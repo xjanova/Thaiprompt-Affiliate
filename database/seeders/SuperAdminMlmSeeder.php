@@ -39,7 +39,7 @@ class SuperAdminMlmSeeder extends Seeder
     public function run(): void
     {
         $this->command->info('');
-        $this->command->info('👑 กำลังตั้งค่า SuperAdmin เป็น Root Leader ของระบบ MLM...');
+        $this->command->info('👑 กำลังตั้งค่า SuperAdmin เป็น Root Leader ของระบบสายงาน...');
         $this->command->info('');
 
         // ตรวจสอบว่าตาราง mlm_members มีอยู่หรือไม่
@@ -65,7 +65,7 @@ class SuperAdminMlmSeeder extends Seeder
             // ถ้าถูก soft-delete ให้ restore กลับมา
             if ($existingMember->trashed()) {
                 $existingMember->restore();
-                $this->command->info('🔄 Restored MlmMember ที่ถูก soft-delete');
+                $this->command->info('🔄 Restored สมาชิกสายงานที่ถูก soft-delete');
             }
 
             // อัพเดท member_code ให้เป็น ADMIN-0001
@@ -77,29 +77,29 @@ class SuperAdminMlmSeeder extends Seeder
             }
 
             $member = $existingMember;
-            $this->command->info("ℹ️  SuperAdmin มี MlmMember อยู่แล้ว (ID: {$member->id})");
+            $this->command->info("ℹ️  SuperAdmin มีสมาชิกสายงานอยู่แล้ว (ID: {$member->id})");
         } else {
             // 3. หา Default MLM Plan
             $plan = $this->getDefaultPlan();
             if (! $plan) {
-                $this->command->error('❌ ไม่พบ MLM Plan - กรุณารัน MlmPlanSeeder ก่อน');
+                $this->command->error('❌ ไม่พบแผนสายงาน - กรุณารัน MlmPlanSeeder ก่อน');
 
                 return;
             }
-            $this->command->info("✅ MLM Plan: {$plan->name}");
+            $this->command->info("✅ แผนสายงาน: {$plan->name}");
 
             // 4. หา Default MLM Package
             $package = $this->getDefaultPackage();
             if (! $package) {
-                $this->command->error('❌ ไม่พบ MLM Package - กรุณารัน MlmPackageSeeder ก่อน');
+                $this->command->error('❌ ไม่พบแพคเกจสายงาน - กรุณารัน MlmPackageSeeder ก่อน');
 
                 return;
             }
-            $this->command->info("✅ MLM Package: {$package->name}");
+            $this->command->info("✅ แพคเกจสายงาน: {$package->name}");
 
             // 5. สร้าง MlmMember สำหรับ SuperAdmin
             $member = $this->createSuperAdminMember($superAdmin, $plan, $package);
-            $this->command->info('✅ สร้าง MlmMember สำหรับ SuperAdmin สำเร็จ!');
+            $this->command->info('✅ สร้างสมาชิกสายงานสำหรับ SuperAdmin สำเร็จ!');
         }
 
         // 6. ตั้งค่า default_sponsor_member_code
@@ -236,6 +236,13 @@ class SuperAdminMlmSeeder extends Seeder
 
         if ($currentValue === $member->member_code) {
             $this->command->info("ℹ️  default_sponsor_member_code ถูกต้องแล้ว: {$member->member_code}");
+
+            return;
+        }
+
+        // เจ้าของตั้งหัวสายไว้เองแล้ว (เช่น หัวสายแม่หมอจันทรา) → seed ตอน deploy ห้ามเขียนทับ
+        if ($currentValue && MlmMember::where('member_code', $currentValue)->exists()) {
+            $this->command->info("ℹ️  default_sponsor_member_code ตั้งไว้แล้ว: {$currentValue} (ไม่เขียนทับ)");
 
             return;
         }

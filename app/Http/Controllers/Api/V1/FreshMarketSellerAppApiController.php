@@ -6,12 +6,14 @@ use App\Models\FreshMarketCategory;
 use App\Models\FreshMarketOrder;
 use App\Models\WalletTransaction;
 use App\Services\FreshMarketSellerEarningsService;
+use App\Services\Pricing\NewShopGpFree;
+use App\Services\Pricing\PricingEngine;
 use App\Support\TaladsodWebUi;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
 /**
- * หน้าร้านตลาดสดในแอป (อ่านอย่างเดียว) — ของที่เดิมต้องเปิดเว็บ
+ * หน้าร้านตลาดไทยพร้อมในแอป (อ่านอย่างเดียว) — ของที่เดิมต้องเปิดเว็บ
  *
  * - GET /fresh-market/seller/earnings      รายได้ร้าน (ตัวเลขชุดเดียวกับหน้าเว็บ /taladsod/seller/earnings)
  * - GET /fresh-market/seller/listing-form  ค่าที่ฟอร์มลงขาย/แก้สินค้าต้องใช้ (หมวดหมู่ หน่วย ความสด เพดานแคชแบ็ค อัตรา GP โควต้า)
@@ -48,13 +50,12 @@ class FreshMarketSellerAppApiController extends FreshMarketApiController
         }
 
         return $this->ok([
+            // ค่า GP ของร้านนี้: gp_free, gp_free_until, gp_rate_after, gp_note ... (ชุดเดียวกับหน้าตั้งราคา)
+            ...PricingEngine::gpStatePayload($summary['gp']),
             'periods' => $periods,
             'daily' => $summary['daily'],
             'pending' => $summary['pending'],
             'gp_debt' => round((float) $summary['gp_debt'], 2),
-            'gp_rate' => (float) $summary['gp_rate'],
-            'gp_free' => (bool) $summary['gp_free'],
-            'gp_free_until' => $summary['gp_free_until']?->toIso8601String(),
             'wallet_balance' => (float) $summary['wallet_balance'],
             'payouts' => $summary['payouts']->map(fn (WalletTransaction $tx) => [
                 'id' => (int) $tx->id,
@@ -115,12 +116,44 @@ class FreshMarketSellerAppApiController extends FreshMarketApiController
             'freshness_levels' => self::FRESHNESS_LEVELS,
             'max_images' => self::MAX_IMAGES,
             'max_cashback_percent' => round((float) $this->marketService->maxCashbackPercent($seller), 2),
-            'gp_rate' => $earnings->currentGpRate($seller),
-            'gp_free' => $earnings->gpPromoActive(),
+            // ค่า GP ของร้านนี้: gp_rate, gp_free, gp_free_until, gp_rate_after, gp_note ...
+            ...PricingEngine::gpStatePayload($earnings->gpState($seller)),
+            // 🏪 (2026-12-19) ช่อง price/store_price = ราคาร้าน · ส่งไรเดอร์ระบบบวก GP บนราคาที่ลูกค้าเห็น (ร้านได้ราคาร้านเต็ม)
+            //    รับเองที่ร้านไม่มี GP · ตลาดไทยพร้อมไม่มี VAT ทุกกรณี — คำนวณตัวอย่างต่อช่องทางได้จาก GET /seller/price-preview?store_price=
+            'price_label' => 'ราคาร้าน (บาท)',
+            'gp_mode' => 'markup',
+            'vat_rate' => 0.0,
+            'pricing_note' => 'ราคาที่กรอก = ราคาร้าน (ลูกค้ารับเองที่ร้านจ่ายราคานี้) · สั่งส่งไรเดอร์ระบบบวก GP ให้อัตโนมัติ ร้านได้ราคาร้านเต็ม · ตลาดไทยพร้อมไม่มี VAT · '.NewShopGpFree::freshRuleText(),
             'can_create_listing' => $canCreate,
             'limit_message' => $canCreate ? null : ((! $seller->is_active || $seller->is_suspended)
                 ? 'ร้านของคุณถูกระงับหรือปิดอยู่ ไม่สามารถลงขายได้'
                 : $this->marketService->listingLimitMessage()),
         ]);
+    }
+
+    /**
+     * GET /api/v1/fresh-market/seller/price-preview?store_price=
+     *
+     * ตัวช่วยตั้งราคา (เจ้าของสั่ง 2026-12-19): กรอกราคาร้าน → เห็นทุกช่องทางว่าลูกค้าจ่ายเท่าไรและร้านได้จริงเท่าไร
+     * ตลาดไทยพร้อมไม่มี VAT ทุกกรณี · ตัวเลขชุดเดียวกับตอนสั่งซื้อจริง (PricingEngine::channelPreview)
+     */
+    public function pricePreview(Request $request): JsonResponse
+    {
+        $seller = $this->sellerOf($request);
+
+        if (! $seller) {
+            return $this->error('NOT_SELLER', 'คุณยังไม่ได้สมัครเป็นผู้ขาย', 403);
+        }
+
+        $data = $this->validateRequest($request, [
+            'store_price' => 'required|numeric|min:0|max:1000000',
+        ], [
+            'store_price.required' => 'กรุณากรอกราคาร้าน',
+            'store_price.numeric' => 'ราคาร้านต้องเป็นตัวเลข',
+            'store_price.min' => 'ราคาร้านต้องไม่ติดลบ',
+            'store_price.max' => 'ราคาร้านสูงเกินไป',
+        ]);
+
+        return $this->ok($this->marketService->pricingPayload($seller, (float) $data['store_price']));
     }
 }

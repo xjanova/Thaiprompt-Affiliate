@@ -19,10 +19,7 @@ return Application::configure(basePath: dirname(__DIR__))
             // Provider routes (Service Booking)
             Route::middleware('web')->group(base_path('routes/provider.php'));
 
-            // Forum routes (Community Forum System)
-            Route::middleware('web')->group(base_path('routes/forum.php'));
-
-            // Fresh Market routes (ตลาดสดไทยพร๊อม)
+            // Fresh Market routes (ตลาดไทยพร้อม)
             Route::middleware('web')->group(base_path('routes/taladsod.php'));
 
             // Admin Mobile API (Flutter app - /api/admin/*)
@@ -73,7 +70,6 @@ return Application::configure(basePath: dirname(__DIR__))
             \App\Http\Middleware\TrackRequestMetrics::class, // Track request/response metrics
             \App\Http\Middleware\TrackPageView::class, // Track page views for analytics
             \App\Http\Middleware\CheckMaintenanceMode::class, // Maintenance mode check
-            // \App\Http\Middleware\LoadTheme::class, // Theme System v2 - Disabled
             // 🔒 (2026-09-25) บัญชีที่ถูกระงับ (users.blocked_at) → ออกจากระบบทันทีทุกหน้า
             \App\Http\Middleware\EnsureAccountActive::class,
         ]);
@@ -87,10 +83,14 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->alias([
             'auth' => \Illuminate\Auth\Middleware\Authenticate::class,
             'guest' => \App\Http\Middleware\RedirectIfAuthenticated::class,
+            // หน้าเข้าสู่ระบบ/สมัครที่เปิดในเบราว์เซอร์ของ LINE → เด้งไป Chrome/Safari (openExternalBrowser=1)
+            'external.browser' => \App\Http\Middleware\OpenInExternalBrowser::class,
             'verified' => \Illuminate\Auth\Middleware\EnsureEmailIsVerified::class,
             'signed' => \Illuminate\Routing\Middleware\ValidateSignature::class,
             'admin' => \App\Http\Middleware\AdminMiddleware::class,
             'admin.api' => \App\Http\Middleware\AdminApiMiddleware::class,
+            // แอดมินทำรายการแล้ว → นับงานค้างใหม่ (ป้ายเมนู / หน้าสรุปแอป)
+            'admin.counts' => \App\Http\Middleware\RefreshAdminWorkCounts::class,
             'super_admin' => \App\Http\Middleware\SuperAdminMiddleware::class,
             'hotel-admin' => \App\Http\Middleware\HotelAdminMiddleware::class,
             'role' => \App\Http\Middleware\CheckRole::class,
@@ -108,18 +108,17 @@ return Application::configure(basePath: dirname(__DIR__))
             'crypto.wallet.exists' => \App\Http\Middleware\EnsureCryptoWalletExists::class,
             'crypto.wallet.active' => \App\Http\Middleware\CheckCryptoWalletStatus::class,
             // API Access Control middleware
-            'api.access' => \App\Http\Middleware\ApiAccessControl::class,
             // LINE OA Security middleware
             'line.webhook.throttle' => \App\Http\Middleware\LineWebhookThrottle::class,
             // Provider LINE connection middleware
             'provider.line.required' => \App\Http\Middleware\EnsureProviderLineConnected::class,
             // User LINE connection middleware (general use)
             'require.line.uid' => \App\Http\Middleware\RequireLineUid::class,
-            // Food Passport API Rate Limiting (CRITICAL for TPIX blockchain protection)
-            'food-passport.ratelimit' => \App\Http\Middleware\FoodPassportRateLimiter::class,
             // Seller/Vendor KYC and Store verification middleware
             'kyc.verified' => \App\Http\Middleware\EnsureKycVerified::class,
             'has.vendor.store' => \App\Http\Middleware\EnsureHasVendorStore::class,
+            // 🤖 (2026-12-25) ระบบบอทแชท/ตลาดบอท เฉพาะคนที่มีแพ็กเกจที่รวมบอท (VendorStore::userHasBotPackage)
+            'bot.package' => \App\Http\Middleware\EnsureBotPackage::class,
             // TPIX Blockchain & Token middleware
             'tpix.token.ownership' => \App\Http\Middleware\CheckTokenOwnership::class,
             'tpix.rate.limit' => \App\Http\Middleware\RateLimitTokenOperations::class,
@@ -127,9 +126,6 @@ return Application::configure(basePath: dirname(__DIR__))
             'tpix.staking.eligible' => \App\Http\Middleware\CheckStakingEligibility::class,
             // Maintenance mode middleware
             'maintenance' => \App\Http\Middleware\CheckMaintenanceMode::class,
-            // Developer & Software License middleware
-            'developer.approved' => \App\Http\Middleware\CheckDeveloperApproved::class,
-            'license.owner' => \App\Http\Middleware\CheckLicenseOwnership::class,
             // SMS Payment Checker middleware
             'smschecker' => \App\Http\Middleware\VerifySmsCheckerDevice::class,
             // 🛵 (2026-10-04) เครื่อง POS ที่ยืนยันแล้ว (X-API-Key + X-Product-Key) — POS → ไรเดอร์ Thai Prompt
@@ -150,15 +146,28 @@ return Application::configure(basePath: dirname(__DIR__))
             // 📸 (2026-10-04) ไรเดอร์รอบ 2: ต้องมีรูปโปรไฟล์ถ่ายสดก่อน (เฉพาะแอป X-App-Build ≥ config profile_photo.min_build)
             //    `profile.photo:availability=online` = บังคับเฉพาะตอนค่าใน request ตรงเงื่อนไข
             'profile.photo' => \App\Http\Middleware\EnsureProfilePhoto::class,
+            // 🪪 (2026-10-04) AI eKYC: ต้องยืนยันตัวตนก่อนสั่งซื้อ/รับงานไรเดอร์/สมัครร้าน (เฉพาะแอป X-App-Build ≥ config ekyc.min_build)
+            //    `ekyc.verified:availability=online` = บังคับเฉพาะตอนค่าใน request ตรงเงื่อนไข
+            //    ⚠️ คนละตัวกับ `kyc.verified` ด้านบน (หน้าเว็บผู้ขาย redirect ไป onboarding)
+            'ekyc.verified' => \App\Http\Middleware\EnsureEkycVerified::class,
         ]);
 
         // Global middleware for IP blocking
         $middleware->append(\App\Http\Middleware\CheckBlockedIp::class);
     })
     ->withExceptions(function (Exceptions $exceptions) {
+        // 🔐 (2026-12-22) PIN ของพนักงานหน้าร้าน (ฟอร์มพนักงานของผู้ขาย) ห้ามค้างใน session
+        $exceptions->dontFlash(['pin_code']);
+
         // 🔐 (2026-09-13) ห้าม flash ความลับกลับลง session ตอน validation ไม่ผ่าน
         //    (ค่าเริ่มต้นกันแค่ password — token บอท Telegram ที่เจ้าของกรอกในหน้าช่องทาง จะถูกเก็บ plaintext ใน session)
         $exceptions->dontFlash(['telegram_bot_token']);
+        // 🔐 (2026-10-29) ฟอร์มเปลี่ยนรหัสผ่านสมาชิกใช้ชื่อ new_password — ค่าเริ่มต้นกันแค่ password → รหัสใหม่ค้างใน session
+        $exceptions->dontFlash(['new_password', 'new_password_confirmation', 'pin', 'pin_confirmation', 'current_pin', 'email_code']);
+        // 🔐 (2026-12-22) คีย์ช่องทางชำระเงินต้องไม่ค้างใน session
+        $exceptions->dontFlash(['credentials', 'test_credentials']);
+        // 🔐 (2026-12-25) ค่าลับ LINE OA ในฟอร์มบอท
+        $exceptions->dontFlash(['line_oa_channel_secret', 'line_oa_access_token']);
 
         // 🚦 (2026-09-25) throttle แบบตัวเลข (throttle:N,M,prefix) ตอบ 429 เป็น JSON ภาษาไทยตามรูปแบบ API กลาง
         //    (ค่าเริ่มต้นของ Laravel คือข้อความอังกฤษ "Too Many Attempts.") — หน้าเว็บปกติใช้หน้า 429 เดิม

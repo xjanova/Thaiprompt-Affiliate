@@ -20,19 +20,19 @@
 
     <x-seller-kit.header title="คูปองร้านค้า" icon="🎟️" crumb="ร้านค้า · การตลาด"
                          subtitle="แจกส่วนลดให้ลูกค้า ดึงลูกค้าใหม่ และกระตุ้นให้ซื้อซ้ำ">
-        <a href="{{ route('seller.coupons.create') }}" class="tp-btn tp-btn-primary">＋ สร้างคูปอง</a>
+        <a href="{{ route('seller.coupons.create') }}" class="tp-btn tp-btn-primary" data-tour="shop.coupons.create">＋ สร้างคูปอง</a>
     </x-seller-kit.header>
 
     @include('seller.marketing.partials.nav')
 
-    <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:14px;">
+    <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:14px;" data-tour="shop.coupons.stats">
         <x-seller-kit.stat label="คูปองทั้งหมด" :value="number_format((int) $stats['total'])" icon="🎟️" tone="info" />
         <x-seller-kit.stat label="เปิดใช้งาน" :value="number_format((int) $stats['active'])" icon="✅" tone="ok" />
         <x-seller-kit.stat label="ถูกใช้ไปแล้ว" :value="number_format((int) $stats['used']).' ครั้ง'" icon="🛒" tone="gold" />
     </div>
 
     @if($coupons->count() > 0)
-        <div style="display:grid; grid-template-columns:repeat(auto-fill,minmax(280px,1fr)); gap:16px;">
+        <div style="display:grid; grid-template-columns:repeat(auto-fill,minmax(280px,1fr)); gap:16px;" data-tour="shop.coupons.list">
             @foreach($coupons as $coupon)
                 @php
                     $expired = $coupon->expires_at && $coupon->expires_at->isPast();
@@ -53,18 +53,18 @@
                                 :disabled="busy[{{ (int) $coupon->id }}]"
                                 class="tp-inset-sm" style="flex:none; width:50px; height:28px; border-radius:99px; border:0; cursor:pointer; position:relative; padding:0;"
                                 :style="{ background: state[{{ (int) $coupon->id }}] ? 'linear-gradient(135deg, var(--accent1), var(--accent2))' : 'var(--surf)' }"
-                                aria-label="เปิด/ปิดคูปอง">
+                                aria-label="เปิด/ปิดคูปอง" @if($loop->first) data-tour="shop.coupons.toggle" @endif>
                             <span style="position:absolute; top:4px; width:20px; height:20px; border-radius:50%; background:var(--sl); box-shadow:var(--raise); transition:left .18s ease;"
                                   :style="{ left: state[{{ (int) $coupon->id }}] ? '26px' : '4px' }"></span>
                         </button>
                     </div>
 
-                    <div class="tp-inset-sm" style="border-radius:12px; padding:9px 12px; display:flex; justify-content:space-between; align-items:center; gap:8px;">
+                    <div class="tp-inset-sm" style="border-radius:12px; padding:9px 12px; display:flex; justify-content:space-between; align-items:center; gap:8px;" @if($loop->first) data-tour="shop.coupons.code" @endif>
                         <code class="tp-num" style="font-weight:800; letter-spacing:.5px; overflow-wrap:anywhere;">{{ $coupon->code }}</code>
                         <button type="button" class="tp-btn tp-btn-sm" @click="copy(@js($coupon->code))">📋 คัดลอก</button>
                     </div>
 
-                    <div style="display:flex; flex-wrap:wrap; gap:6px;">
+                    <div style="display:flex; flex-wrap:wrap; gap:6px;" @if($loop->first) data-tour="shop.coupons.badges" @endif>
                         @if($expired)
                             <x-seller-kit.pill tone="bad">หมดอายุแล้ว</x-seller-kit.pill>
                         @elseif($notStarted)
@@ -86,7 +86,7 @@
                         </div>
                     @endif
 
-                    <div style="display:flex; gap:8px; margin-top:auto;">
+                    <div style="display:flex; gap:8px; margin-top:auto;" @if($loop->first) data-tour="shop.coupons.actions" @endif>
                         <a href="{{ route('seller.coupons.edit', $coupon) }}" class="tp-btn tp-btn-sm" style="flex:1;">✏️ แก้ไข</a>
                         <form method="POST" action="{{ route('seller.coupons.destroy', $coupon) }}" style="flex:1;"
                               onsubmit="return confirm('ลบคูปอง {{ $coupon->code }}? ลูกค้าที่ยังไม่ได้ใช้จะใช้ไม่ได้อีก');">
@@ -104,7 +104,7 @@
     @else
         <div class="tp-card">
             <x-seller-kit.empty icon="🎟️" title="ยังไม่มีคูปอง" text="สร้างคูปองแรก เช่น ลด 10% สำหรับลูกค้าใหม่ หรือส่งฟรีเมื่อซื้อครบ 500 บาท">
-                <a href="{{ route('seller.coupons.create') }}" class="tp-btn tp-btn-primary tp-btn-sm">＋ สร้างคูปองแรก</a>
+                <a href="{{ route('seller.coupons.create') }}" class="tp-btn tp-btn-primary tp-btn-sm" data-tour="shop.coupons.create-first">＋ สร้างคูปองแรก</a>
             </x-seller-kit.empty>
         </div>
     @endif

@@ -1,0 +1,165 @@
+{
+  "id": "shop.product-create-media",
+  "group": "shop",
+  "title": "เพิ่มสินค้า ตอนที่ 2: ค่าส่ง รูป หมวดหมู่ และบันทึก",
+  "summary": "ตั้งวิธีคิดค่าส่ง ใส่รูปสินค้า เลือกหมวดหมู่ ตรวจเงินที่จะได้รับ แล้วบันทึก",
+  "pages": {
+    "web": [
+      "seller.products.create",
+      "seller.products.edit"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "ตอนที่ 2",
+      "body": "ต่อจากข้อมูลและราคา น้อง Eve จะพาตั้งค่าส่ง ใส่รูป เลือกหมวดหมู่ ตรวจราคาที่ลูกค้าจ่ายและเงินที่ร้านได้ แล้วบันทึกสินค้าค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "shipping-method",
+      "title": "วิธีคิดค่าจัดส่ง",
+      "body": "ใช้ค่าส่งของร้าน: คิดตามที่ตั้งในหน้าตั้งค่าร้าน\nส่งฟรี: ร้านออกค่าส่งเอง\nตั้งค่าส่งเอง: กรอกค่าส่งชิ้นแรกและชิ้นถัดไป\nคิดตามน้ำหนัก: ใช้น้ำหนักต่อชิ้น",
+      "target": {
+        "web": "shop.product.shipping-method"
+      },
+      "action": "select",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "shipping-note",
+      "title": "ผลของวิธีที่เลือก",
+      "body": "กล่องนี้อธิบายผลของวิธีที่เลือก เช่น ค่าส่งของร้านตอนนี้เท่าไร และส่งฟรีเมื่อซื้อครบเท่าไร ถ้าเลือกตั้งค่าส่งเองหรือตามน้ำหนัก จะมีช่องให้กรอกเพิ่มเหนือกล่องนี้",
+      "target": {
+        "web": "shop.product.shipping-note"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "main-image",
+      "title": "รูปหลัก",
+      "body": "แตะกรอบเพื่อเลือกรูปจากเครื่อง ใช้ไฟล์ JPG PNG หรือ WebP ไม่เกิน 5MB แนะนำ 1200x1200 พิกเซล ตอนเพิ่มสินค้าใหม่ต้องมีรูปหลัก",
+      "target": {
+        "web": "shop.product.main-image"
+      },
+      "action": "input",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "gallery",
+      "title": "รูปเพิ่มเติม",
+      "body": "ใส่ได้สูงสุด 10 รูป แตะช่อง เพิ่มรูป เพื่อเลือกหลายรูปพร้อมกัน ตอนแก้ไขสินค้า กดกากบาทบนรูปเดิมเพื่อลบ รูปจะถูกลบเมื่อกดบันทึก",
+      "target": {
+        "web": "shop.product.gallery"
+      },
+      "action": "input",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "category",
+      "title": "หมวดหมู่",
+      "body": "เลือกหมวดหลักว่าขายสินค้าประเภทไหน แล้วเลือกประเภทย่อยที่ขึ้นมาต่อ ถ้าไม่ตรงประเภทใด เลือก อื่นๆ ในหมวดนี้ หมวดหมู่ช่วยให้ลูกค้าค้นหาสินค้าเจอ",
+      "target": {
+        "web": "shop.product.category"
+      },
+      "action": "select",
+      "require": true,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "brand",
+      "title": "แบรนด์",
+      "body": "ชื่อแบรนด์หรือผู้ผลิต ไม่กรอกก็ได้",
+      "target": {
+        "web": "shop.product.brand"
+      },
+      "action": "input",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "weight",
+      "title": "น้ำหนัก (กรัม)",
+      "body": "น้ำหนักสินค้าเป็นกรัม ไม่บังคับ ถ้าเลือกคิดค่าส่งตามน้ำหนักแต่ไม่ได้กรอกน้ำหนักจัดส่ง ระบบจะใช้ค่านี้แทน",
+      "target": {
+        "web": "shop.product.weight"
+      },
+      "action": "input",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "dimensions",
+      "title": "ขนาด",
+      "body": "ขนาดสินค้า เช่น 10 x 20 x 5 ซม. ไม่กรอกก็ได้",
+      "target": {
+        "web": "shop.product.dimensions"
+      },
+      "action": "input",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "storefront",
+      "title": "ราคาหน้าร้าน",
+      "body": "ราคาที่ลูกค้าเห็นรวมค่า GP แล้ว ร้านที่จด VAT รวม VAT แล้วด้วย และยอดที่จ่ายจริงเมื่อซื้อ 1 ชิ้นและ 2 ชิ้น รวมค่าส่ง ค่าส่งพัสดุเข้าร้านเต็มจำนวน ไม่หักค่า GP",
+      "target": {
+        "web": "shop.product.storefront-price"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "net",
+      "title": "คุณจะได้รับ",
+      "body": "แสดงรายการหักแต่ละอย่าง และเงินสุทธิที่ร้านได้ต่อชิ้น คำนวณด้วยสูตรเดียวกับตอนแบ่งเงินจริง ถ้ากรอกต้นทุนจะเห็นกำไรด้วย ถ้ามีข้อความเตือนสีแดง ควรแก้ราคาก่อนบันทึก",
+      "target": {
+        "web": "shop.product.net"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "ai-check",
+      "title": "ระบบตรวจสินค้าก่อนบันทึก",
+      "body": "ระบบตรวจชื่อ รายละเอียด และรูปก่อนบันทึก อาจใช้เวลาหลายวินาที ให้รอที่หน้านี้ ถ้ารูปไม่ตรงกับสินค้าหรือเป็นของห้ามขายจะบันทึกไม่ได้และบอกเหตุผล ถ้าขึ้นว่าระบบตรวจไม่พร้อม แปลว่ายังไม่ได้บันทึก รอสักครู่แล้วกดใหม่",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "save",
+      "title": "บันทึกสินค้า",
+      "body": "ตรวจครบแล้วกด บันทึกสินค้า (หน้าแก้ไขคือ บันทึกการแก้ไข) สินค้าใหม่เปิดขายทันทีแล้วกลับไปหน้ารายการ ถ้ามีช่องผิด ระบบแจ้งใต้ช่องนั้น ปุ่ม ยกเลิก กลับโดยไม่บันทึก",
+      "target": {
+        "web": "shop.product.save"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    }
+  ]
+}

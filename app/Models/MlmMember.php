@@ -10,6 +10,15 @@ class MlmMember extends Model
 {
     use HasFactory, SoftDeletes;
 
+    /** ประเภทสมาชิก: ผู้บริโภค (ค่าเริ่มต้น) — อยู่เฉพาะผังผู้บริโภค (PV) */
+    public const TYPE_CONSUMER = 'consumer';
+
+    /** ประเภทสมาชิก: นักธุรกิจ — อยู่ทั้งผังผู้บริโภค และผังผู้บริหาร (รับค่าบริหารสายงานจาก GP) */
+    public const TYPE_BUSINESS = 'business';
+
+    /** @var array<int, string> */
+    public const TYPES = [self::TYPE_CONSUMER, self::TYPE_BUSINESS];
+
     protected $fillable = [
         'user_id',
         'mlm_plan_id',
@@ -44,6 +53,9 @@ class MlmMember extends Model
         'is_qualified',
         'member_code',
         'joining_fee_paid',
+        'member_type',
+        'management_sponsor_id',
+        'business_since',
     ];
 
     protected function casts(): array
@@ -64,6 +76,7 @@ class MlmMember extends Model
             'is_qualified' => 'boolean',
             'joined_at' => 'datetime',
             'last_purchase_at' => 'datetime',
+            'business_since' => 'datetime',
         ];
     }
 
@@ -177,6 +190,46 @@ class MlmMember extends Model
     }
 
     /**
+     * แม่ในผังผู้บริหาร (นักธุรกิจคนที่อยู่เหนือขึ้นไปหนึ่งชั้น) — ผังนี้แยกจากผังผู้บริโภค (unilevel)
+     */
+    public function managementSponsor()
+    {
+        return $this->belongsTo(MlmMember::class, 'management_sponsor_id');
+    }
+
+    /**
+     * ลูกตรงในผังผู้บริหาร (นักธุรกิจที่ต่อสายใต้คนนี้)
+     */
+    public function managementChildren()
+    {
+        return $this->hasMany(MlmMember::class, 'management_sponsor_id');
+    }
+
+    /**
+     * เป็นนักธุรกิจ (อยู่ในผังผู้บริหาร) ไหม — แถวเก่าที่ยังไม่มีค่า = ผู้บริโภค
+     */
+    public function isBusiness(): bool
+    {
+        return $this->member_type === self::TYPE_BUSINESS;
+    }
+
+    /**
+     * ยังเป็นผู้บริโภคและอัปเกรดเป็นนักธุรกิจเองได้ (ปุ่มบนแดชบอร์ด + น้อง Eve ใช้กติกาเดียวกัน)
+     */
+    public function canUpgradeToBusiness(): bool
+    {
+        return ! $this->isBusiness() && $this->status !== 'suspended';
+    }
+
+    /**
+     * Scope สมาชิกนักธุรกิจ
+     */
+    public function scopeBusiness($query)
+    {
+        return $query->where('member_type', self::TYPE_BUSINESS);
+    }
+
+    /**
      * Get all commissions
      */
     public function commissions()
@@ -209,12 +262,40 @@ class MlmMember extends Model
     }
 
     /**
-     * Generate unique member code
+     * รับสมาชิกใหม่ใต้ตัวเองได้ไหม — สมาชิกที่ถูกระงับ (suspended) ใช้รหัสชวนไม่ได้ทุกช่องทาง (เจ้าของสั่ง 2026-12-16)
+     * สมาชิกที่ไม่ active ในเดือนนั้น (inactive) ยังชวนได้ตามเดิม
+     *
+     * 🔒 (2026-12-23) บัญชีผู้ใช้ที่ถูกลบหรือถูกบล็อก = เหมือนสมาชิกถูกระงับ — เดิมดูแค่ status ของแถวสมาชิก
+     *    ซึ่งการบล็อก (User::suspend) ไม่แตะ และการลบบัญชีตั้งเป็น inactive → ลิงก์เก่ายังรับคนเข้าใต้บัญชีที่ปิดไปแล้ว
+     */
+    public function canSponsorNewMembers(): bool
+    {
+        return $this->status !== 'suspended' && $this->hasOpenAccount();
+    }
+
+    /**
+     * บัญชีผู้ใช้ของสมาชิกยังเปิดอยู่ (มีจริง ไม่ถูกลบ ไม่ถูกบล็อก)
+     *
+     * ถาม DB ตรง ๆ ไม่อ่านจาก $this->user — บางจุดโหลด relation มาแค่บางคอลัมน์ (user:id,name) blocked_at จะเป็น null เสมอ
+     */
+    public function hasOpenAccount(): bool
+    {
+        return $this->user_id !== null
+            && User::whereKey($this->user_id)->whereNull('blocked_at')->exists();
+    }
+
+    /** คำนำหน้ารหัสสมาชิกใหม่ (ข้อ 14 เจ้าของตัดสิน 2026-12-19: "TP" แทน "MLM") */
+    public const NEW_MEMBER_CODE_PREFIX = 'TP';
+
+    /**
+     * สร้างรหัสสมาชิกใหม่ที่ไม่ซ้ำ — "TP" + hex 8 ตัว (เช่น TP3FA9C21B)
+     *
+     * รหัสเก่า "MLM…" ยังใช้ได้ตามเดิมทุกช่องทาง (ค้นตรงตัว + รหัสแบบตัดคำนำหน้าที่แอปแสดง — ReferralShareService)
      */
     public static function generateMemberCode(): string
     {
         do {
-            $code = 'MLM'.strtoupper(substr(md5(uniqid(rand(), true)), 0, 8));
+            $code = self::NEW_MEMBER_CODE_PREFIX.strtoupper(substr(md5(uniqid(rand(), true)), 0, 8));
         } while (self::where('member_code', $code)->exists());
 
         return $code;

@@ -4,14 +4,26 @@
  * - หัวน้ำเงินลายกนก: ที่อยู่จัดส่ง · กระดิ่ง · รูปโปรไฟล์ · คำทักทาย (ชื่อฟอนต์มีเชิง)
  * - การ์ดกระเป๋าเงินกระจกขอบทอง: ยอดจริงจาก GET /wallet (โหลดไม่ได้ = บอกให้ลองใหม่ ไม่โชว์ ฿0 ปลอม — PLAY-19)
  *   แตะรูปตาเพื่อซ่อน/แสดงยอด (ไม่บันทึกข้ามการเปิดแอป)
- * - บริการ = ไอคอน 3D ประจำแบรนด์: ตลาดสด · ช้อป · ไรเดอร์ · ร้าน · รถเข็นใกล้ฉัน · กระเป๋าเงิน · ชวนเพื่อน · ดูดวง
+ * - บริการ = ไอคอน 3D ประจำแบรนด์: ตลาดไทยพร้อม · ช้อป · ไลฟ์สด · ไรเดอร์ · ร้าน · รถเข็นใกล้ฉัน · กระเป๋าเงิน · ชวนเพื่อน · ดูดวง
+ *   (ไลฟ์สดยังไม่มีภาพ 3D → ไอคอนเส้นบนวงกลมแดง จนกว่าจะมีภาพชุดแบรนด์)
  * - แบนเนอร์แคมเปญ (placement home) · ร้านเปิดอยู่ใกล้คุณ (เฉพาะคนที่เคยอนุญาตตำแหน่ง/เลือกจังหวัดไว้ — หน้าแรกไม่ขอสิทธิ์เอง)
- * - ร้านที่ติดตาม · เมนูยอดนิยมในตลาดสด
+ * - ร้านที่ติดตาม · เมนูยอดนิยมในตลาดไทยพร้อม
  * - ไม่มีเมนู MLM / คริปโต / ดูคลิปได้เงิน (นโยบาย Google Play)
  */
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { FlatList, Pressable, RefreshControl, ScrollView, StatusBar, StyleSheet, View, useWindowDimensions } from 'react-native';
+import {
+  FlatList,
+  Pressable,
+  RefreshControl,
+  ScrollView,
+  StatusBar,
+  StyleSheet,
+  View,
+  useWindowDimensions,
+  type ImageSourcePropType,
+} from 'react-native';
+import { HUB_ART } from '@/constants/hubArt';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -49,6 +61,7 @@ import {
   type BrandArtName,
   type IconName,
 } from '@/components/ui';
+import { EveDockButton } from '@/components/eve/tour/EveTour';
 import {
   FollowedShopBubble,
   ListingCard,
@@ -57,11 +70,12 @@ import {
   PROVINCE_SEARCH_RADIUS_KM,
   useBuyerLocation,
 } from '@/components/taladsod';
+import { BackToWorkCard } from '@/components/work/BackToWorkCard';
 import { useTheme, spacing, radii, typography, shadowStyle } from '@/theme';
 import { getAvatarUrl, getAvatarInitial } from '@/utils/user';
 import { KANOK_CREST_CLEARANCE } from '@/components/ui/KanokTabBar';
 
-/** คีย์เดียวกับหน้าตลาดสด (พื้นที่ที่ผู้ใช้เลือกไว้) */
+/** คีย์เดียวกับหน้าตลาดไทยพร้อม (พื้นที่ที่ผู้ใช้เลือกไว้) */
 const TALADSOD_AREA_KEY = '@thaiprompt/taladsod_area_v1';
 const NEARBY_RADIUS_KM = 10;
 
@@ -69,6 +83,22 @@ interface ServiceTile {
   id: string;
   title: string;
   art: BrandArtName;
+  /** ภาพแทน BrandArt (จาก constants/hubArt.ts) */
+  image?: ImageSourcePropType;
+  /** ไอคอนเส้นบนวงกลมไล่สีแดง — ใช้กับบริการที่ยังไม่มีภาพ 3D ประจำแบรนด์ (เช่น ไลฟ์สด) */
+  icon?: IconName;
+  /** ป้าย "LIVE" มุมการ์ด */
+  liveBadge?: boolean;
+  route: string;
+  requiresLogin: boolean;
+}
+
+/** การ์ดใหญ่ "วันนี้ต้องการอะไร?" */
+interface IntentCard {
+  id: string;
+  title: string;
+  caption: string;
+  image: ImageSourcePropType;
   route: string;
   requiresLogin: boolean;
 }
@@ -107,11 +137,48 @@ const ServiceTileView = ({ tile, onPress }: { tile: ServiceTile; onPress: () => 
       style={({ pressed }) => [styles.tile, { transform: [{ scale: pressed ? 0.95 : 1 }] }]}
     >
       <View style={[styles.tileCard, { backgroundColor: colors.card }, shadowStyle('md', colors.shadowDark)]}>
-        <BrandArt name={tile.art} size={74} style={styles.tileArt} />
+        {tile.icon ? (
+          <LinearGradient colors={['#FF4D5E', '#D7263D']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.tileIconCircle}>
+            <Icon name={tile.icon} size={30} color="#FFFFFF" />
+          </LinearGradient>
+        ) : tile.image ? (
+          <Image source={tile.image} style={styles.tileImage} contentFit="contain" />
+        ) : (
+          <BrandArt name={tile.art} size={74} style={styles.tileArt} />
+        )}
+        {tile.liveBadge && (
+          <View style={styles.tileLiveBadge}>
+            <Text style={styles.tileLiveText}>LIVE</Text>
+          </View>
+        )}
       </View>
       <Text numberOfLines={1} style={[styles.tileLabel, { color: colors.textStrong }]}>
         {tile.title}
       </Text>
+    </Pressable>
+  );
+};
+
+/** การ์ดใหญ่ "วันนี้ต้องการอะไร?" — ภาพลอยมุมขวา ตัวหนังสือซ้าย */
+const IntentCardView = ({ card, onPress }: { card: IntentCard; onPress: () => void }) => {
+  const { colors } = useTheme();
+  const { run } = usePressGuard(onPress);
+  return (
+    <Pressable
+      onPress={run}
+      accessibilityRole="button"
+      accessibilityLabel={`${card.title} ${card.caption}`}
+      style={({ pressed }) => [styles.intent, { transform: [{ scale: pressed ? 0.97 : 1 }] }]}
+    >
+      <View style={[styles.intentCard, { backgroundColor: colors.card, borderColor: colors.border }, shadowStyle('md', colors.shadowDark)]}>
+        <Image source={card.image} style={styles.intentImage} contentFit="contain" />
+        <Text numberOfLines={1} style={[typography.h3, { color: colors.textStrong }]}>
+          {card.title}
+        </Text>
+        <Text numberOfLines={2} style={[typography.caption, { color: colors.textMuted }]}>
+          {card.caption}
+        </Text>
+      </View>
     </Pressable>
   );
 };
@@ -155,7 +222,7 @@ export default function HomeScreen() {
   const [walletState, setWalletState] = useState<'idle' | 'loading' | 'ready' | 'error'>('idle');
   const [balanceHidden, setBalanceHidden] = useState(false);
   const [isSeller, setIsSeller] = useState(false);
-  /** มีแค่ร้านตลาดสด → ทางเข้า "ร้านของฉัน" พาไปหน้าร้านตลาดสดเลย */
+  /** มีแค่ร้านตลาดไทยพร้อม → ทางเข้าร้านพาไปหน้าร้านตลาดไทยพร้อมเลย */
   const [merchantRoute, setMerchantRoute] = useState('/merchant');
   const [addressLabel, setAddressLabel] = useState<string | null>(null);
   const [nearby, setNearby] = useState<FmNearbyShop[]>([]);
@@ -166,6 +233,8 @@ export default function HomeScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [bannerKey, setBannerKey] = useState(0);
   const mountedRef = useRef(true);
+
+  const merchantTitle = merchantRoute === '/merchant' ? 'ร้าน e-commerce' : 'จัดการร้านตลาดไทยพร้อม';
 
   const taladsodOn = isFeatureEnabled('TALADSOD_ENABLED');
 
@@ -228,8 +297,8 @@ export default function HomeScreen() {
     }
   }, [isAuthenticated]);
 
-  // ---------- ตลาดสด ----------
-  /** พื้นที่ค้นหาร้านโดยไม่ถามสิทธิ์: จังหวัดที่เลือกไว้ในหน้าตลาดสด → GPS ถ้าเคยอนุญาตแล้ว */
+  // ---------- ตลาดไทยพร้อม ----------
+  /** พื้นที่ค้นหาร้านโดยไม่ถามสิทธิ์: จังหวัดที่เลือกไว้ในหน้าตลาดไทยพร้อม → GPS ถ้าเคยอนุญาตแล้ว */
   const resolveArea = useCallback(async (): Promise<{ lat: number; lng: number; radius: number } | null> => {
     try {
       const raw = await AsyncStorage.getItem(TALADSOD_AREA_KEY);
@@ -315,22 +384,73 @@ export default function HomeScreen() {
   const tiles = useMemo(
     () =>
       [
-        taladsodOn && { id: 'taladsod', title: 'ตลาดสด', art: 'basket', route: '/taladsod', requiresLogin: false },
+        taladsodOn && { id: 'taladsod', title: 'ตลาดไทยพร้อม', art: 'basket', route: '/taladsod', requiresLogin: false },
         isFeatureEnabled('SHOPPING_ENABLED') && { id: 'shop', title: 'ช้อปปิ้ง', art: 'bag', route: '/(tabs)/shop', requiresLogin: false },
+        // ไลฟ์สดขายของ — API ต้องล็อกอิน (routes/api_v1/live.php อยู่ใต้ auth:sanctum) · เดิมเข้าได้แค่แถบบนแท็บช้อปตอนมีไลฟ์
+        isFeatureEnabled('SHOPPING_ENABLED') && {
+          id: 'live',
+          title: 'ไลฟ์สด',
+          art: 'bag',
+          icon: 'broadcast',
+          liveBadge: true,
+          route: '/live',
+          requiresLogin: true,
+        },
         isFeatureEnabled('RIDER_ENABLED') && { id: 'rider', title: 'ไรเดอร์', art: 'scooter', route: '/rider', requiresLogin: true },
         isFeatureEnabled('MERCHANT_ENABLED') && isSeller
-          ? { id: 'merchant', title: 'ร้านของฉัน', art: 'store', route: merchantRoute, requiresLogin: true }
+          ? { id: 'merchant', title: merchantTitle, art: 'store', route: merchantRoute, requiresLogin: true }
           : { id: 'stores', title: 'ร้านค้า', art: 'store', route: '/stores', requiresLogin: false },
-        // ไทล์นี้หาตำแหน่งให้ทันทีแล้วโชว์ร้าน/รถเข็นที่เปิดอยู่ใกล้ๆ (ต่างจากไทล์ตลาดสดที่เปิดหน้ารวม)
+        // ยังไม่มีร้าน → ทางลัดเปิดร้าน (หน้า /merchant พาไปสมัครเอง)
+        isFeatureEnabled('MERCHANT_ENABLED') &&
+          !isSeller && { id: 'open-shop', title: 'เปิดร้าน e-commerce', art: 'store', image: HUB_ART.openShop, route: '/merchant', requiresLogin: true },
+        isFeatureEnabled('SERVICES_ENABLED') && {
+          id: 'provider',
+          title: 'รับงานช่าง',
+          art: 'scooter',
+          image: HUB_ART.provider,
+          route: '/provider',
+          requiresLogin: true,
+        },
+        // ไทล์นี้หาตำแหน่งให้ทันทีแล้วโชว์ร้าน/รถเข็นที่เปิดอยู่ใกล้ๆ (ต่างจากไทล์ตลาดไทยพร้อมที่เปิดหน้ารวม)
         taladsodOn && { id: 'carts', title: 'รถเข็นใกล้ฉัน', art: 'cart', route: '/taladsod?nearby=1', requiresLogin: false },
         isFeatureEnabled('WALLET_ENABLED') && { id: 'wallet', title: 'กระเป๋าเงิน', art: 'wallet', route: '/(tabs)/wallet', requiresLogin: true },
         isFeatureEnabled('REFERRAL_ENABLED') && { id: 'referral', title: 'ชวนเพื่อน', art: 'gift', route: '/referral', requiresLogin: true },
         isFeatureEnabled('TAROT_ENABLED') && { id: 'tarot', title: 'ดูดวงฟรี', art: 'tarot', route: '/tarot', requiresLogin: false },
       ].filter(Boolean) as ServiceTile[],
-    [isSeller, merchantRoute, taladsodOn]
+    [isSeller, merchantRoute, merchantTitle, taladsodOn]
   );
 
+  // ---------- วันนี้ต้องการอะไร? (อาหารอยู่ในตลาดไทยพร้อม) ----------
+  const intents = useMemo(
+    () =>
+      [
+        taladsodOn && { id: 'food', title: 'สั่งอาหาร', caption: 'ร้านอร่อยใกล้บ้าน ส่งถึงมือ', image: HUB_ART.food, route: '/taladsod', requiresLogin: false },
+        isFeatureEnabled('SHOPPING_ENABLED') && {
+          id: 'shop',
+          title: 'สั่งของ/ช้อปปิ้ง',
+          caption: 'สินค้าจากร้านทั่วไทย',
+          image: HUB_ART.shop,
+          route: '/(tabs)/shop',
+          requiresLogin: false,
+        },
+        taladsodOn && { id: 'market', title: 'ตลาดไทยพร้อม', caption: 'ของสดจากตลาดใกล้คุณ', image: HUB_ART.market, route: '/taladsod', requiresLogin: false },
+        isFeatureEnabled('SERVICES_ENABLED') && {
+          id: 'services',
+          title: 'เรียกช่าง/บริการ',
+          caption: 'ช่างแอร์ ไฟ ประปา แม่บ้าน นวด',
+          image: HUB_ART.service,
+          route: '/services',
+          requiresLogin: true,
+        },
+      ].filter(Boolean) as IntentCard[],
+    [taladsodOn]
+  );
+
+  // ช่องว่างท้ายแถว ให้กริด 4 คอลัมน์ (space-between) ไม่ถ่างไอเทมแถวสุดท้าย
+  const tileFillers = (4 - (tiles.length % 4)) % 4;
+
   const quickLinks: QuickLink[] = [
+    ...(isAuthenticated ? [{ id: 'mode', title: 'โหมด', icon: 'squares-four' as const, route: '/mode' }] : []),
     { id: 'support', title: 'ช่วยเหลือ', icon: 'headset', route: '/support' },
     { id: 'wiki', title: 'คู่มือ', icon: 'book-open', route: '/wiki' },
     { id: 'settings', title: 'ตั้งค่า', icon: 'gear-six', route: '/settings' },
@@ -493,6 +613,7 @@ export default function HomeScreen() {
                   </View>
                 )}
                 <View style={styles.flex} />
+                <EveDockButton size={42} />
                 {isAuthenticated && <NotificationBell size={42} />}
                 <Pressable
                   onPress={() => (isAuthenticated ? router.push('/(tabs)/profile' as never) : router.push('/login'))}
@@ -555,10 +676,28 @@ export default function HomeScreen() {
               </View>
             </Pressable>
 
+            {/* ใช้โหมดทำงานอยู่ → ทางกลับหน้างาน */}
+            <BackToWorkCard style={styles.backToWork} />
+
+            {/* ---------- วันนี้ต้องการอะไร? ---------- */}
+            {intents.length > 0 && (
+              <View style={styles.intentWrap}>
+                <SectionHeader title="วันนี้ต้องการอะไร?" />
+                <View style={styles.intentGrid}>
+                  {intents.map((card) => (
+                    <IntentCardView key={card.id} card={card} onPress={() => go(card.route, card.requiresLogin)} />
+                  ))}
+                </View>
+              </View>
+            )}
+
             {/* ---------- บริการ ---------- */}
-            <View style={styles.grid}>
+            <View style={[styles.grid, intents.length > 0 && styles.gridAfterIntent]}>
               {tiles.map((tile) => (
                 <ServiceTileView key={tile.id} tile={tile} onPress={() => go(tile.route, tile.requiresLogin)} />
+              ))}
+              {Array.from({ length: tileFillers }).map((_, i) => (
+                <View key={`filler-${i}`} style={styles.tile} />
               ))}
             </View>
 
@@ -615,14 +754,14 @@ export default function HomeScreen() {
                 onPress={() => router.push('/taladsod' as never)}
                 padding={spacing.lg}
                 style={styles.section}
-                accessibilityLabel="ดูร้านที่เปิดอยู่ใกล้คุณในตลาดสด"
+                accessibilityLabel="ดูร้านที่เปิดอยู่ใกล้คุณในตลาดไทยพร้อม"
               >
                 <View style={styles.nearbyPrompt}>
                   <BrandArt name="cart" size={68} />
                   <View style={styles.flex}>
                     <Text style={[typography.h3, { color: colors.textStrong }]}>ร้านรถเข็นใกล้คุณเปิดอยู่ไหม?</Text>
                     <Text style={[typography.bodySm, { color: colors.textMuted }]}>
-                      เลือกพื้นที่ในตลาดสด แล้วเราจะแสดงร้านที่เปิดอยู่ตอนนี้บนหน้าแรก
+                      เลือกพื้นที่ในตลาดไทยพร้อม แล้วเราจะแสดงร้านที่เปิดอยู่ตอนนี้บนหน้าแรก
                     </Text>
                   </View>
                   <Icon name="caret-right" size={18} color={colors.goldDeep} weight="bold" />
@@ -646,7 +785,7 @@ export default function HomeScreen() {
             {popular.length > 0 && (
               <>
                 <SectionHeader
-                  title="เมนูยอดนิยมในตลาดสด"
+                  title="เมนูยอดนิยมในตลาดไทยพร้อม"
                   actionLabel="ดูทั้งหมด"
                   onAction={() => router.push('/taladsod' as never)}
                   style={styles.section}
@@ -884,6 +1023,67 @@ const styles = StyleSheet.create({
   },
   tileArt: {
     marginTop: -14,
+  },
+  tileImage: {
+    width: 62,
+    height: 62,
+    marginTop: -8,
+  },
+  tileIconCircle: {
+    width: 52,
+    height: 52,
+    borderRadius: 26,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: -10,
+  },
+  tileLiveBadge: {
+    position: 'absolute',
+    top: 6,
+    right: 6,
+    paddingHorizontal: 5,
+    paddingVertical: 1,
+    borderRadius: 6,
+    backgroundColor: '#D7263D',
+  },
+  tileLiveText: {
+    color: '#FFFFFF',
+    fontSize: 9,
+    lineHeight: 12,
+    fontWeight: '800',
+    letterSpacing: 0.5,
+  },
+  backToWork: {
+    marginTop: spacing.lg,
+  },
+  intentWrap: {
+    marginTop: spacing.xxl + 6,
+  },
+  intentGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'space-between',
+    rowGap: spacing.md,
+  },
+  intent: {
+    width: '48.5%',
+  },
+  intentCard: {
+    borderRadius: radii.xl,
+    borderWidth: StyleSheet.hairlineWidth,
+    padding: spacing.md,
+    paddingTop: spacing.sm,
+    minHeight: 150,
+    gap: 2,
+  },
+  intentImage: {
+    width: 84,
+    height: 84,
+    alignSelf: 'flex-end',
+    marginBottom: spacing.xs,
+  },
+  gridAfterIntent: {
+    marginTop: spacing.xl,
   },
   tileLabel: {
     fontSize: 12.5,

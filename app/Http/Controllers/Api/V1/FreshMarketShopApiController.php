@@ -8,6 +8,7 @@ use App\Models\FreshMarketSeller;
 use App\Models\FreshMarketShopFollower;
 use App\Models\User;
 use App\Services\FreshMarketShopPresenceService;
+use App\Services\TpixPay\TpixPriceService;
 use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -15,7 +16,7 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Validator;
 
 /**
- * API ร้านตลาดสด: หน้าร้าน + ตำแหน่งร้านสด + ติดตามร้าน + เจ้าของร้านเปิด/ปิด/ส่งตำแหน่ง (รถเข็น/ตลาดนัด)
+ * API ร้านตลาดไทยพร้อม: หน้าร้าน + ตำแหน่งร้านสด + ติดตามร้าน + เจ้าของร้านเปิด/ปิด/ส่งตำแหน่ง (รถเข็น/ตลาดนัด)
  *
  * ผู้ซื้อ (public):  GET /fresh-market/shops/{id} · GET /fresh-market/shops/{id}/location
  * ผู้ซื้อ (sanctum): POST|DELETE /fresh-market/shops/{id}/follow · GET /fresh-market/me/followed-shops
@@ -73,6 +74,8 @@ class FreshMarketShopApiController extends Controller
                 'max_order_quantity' => (int) $l->max_order_quantity,
                 'has_options' => (int) ($l->option_groups_count ?? 0) > 0,
                 'can_order' => $canOrder,
+                // 🪙 ราคาเป็นเหรียญ TPIX (price_tpix, tpix) — คีย์เพิ่ม แอปรุ่นเก่าไม่อ่านก็ไม่พัง
+                ...app(TpixPriceService::class)->apiFields((float) $l->price),
             ])->values(),
         ]), 'ดึงข้อมูลร้านสำเร็จ');
     }
@@ -267,7 +270,8 @@ class FreshMarketShopApiController extends Controller
                 'pickups_updated' => $result['pickups_updated'],
             ]), $result['just_opened']
                 ? 'เปิดร้านแล้ว ผู้ติดตามร้านจะได้รับแจ้งเตือน'
-                : 'อัปเดตร้านเรียบร้อยแล้ว');
+                // กดเปิดนอกเวลาเปิดที่ตั้งไว้ → บอกตรงๆ ว่าลูกค้ายังสั่งไม่ได้
+                : ($result['seller']->ownerClosedMessage() ?? 'อัปเดตร้านเรียบร้อยแล้ว'));
         });
     }
 
@@ -287,6 +291,8 @@ class FreshMarketShopApiController extends Controller
 
         return $this->handle(function () use ($seller, $data) {
             $result = $this->presence->updateLocation($seller, $data['latitude'], $data['longitude'], $data['location_label'] ?? null);
+            // แอปส่งตำแหน่งจริงแล้ว → เบราว์เซอร์ที่เคยเลือกไว้หยุดส่ง
+            $this->presence->claimLiveSharing($seller, 'app');
             $fresh = $result['seller'];
 
             return $this->ok([

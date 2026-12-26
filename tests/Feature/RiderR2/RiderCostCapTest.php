@@ -30,6 +30,7 @@ use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Str;
 use Laravel\Sanctum\Sanctum;
 use PHPUnit\Framework\Attributes\Group;
+use Tests\Feature\RiderR2\Concerns\PinsLegacyRiderFees;
 use Tests\Feature\Shop\Concerns\BuildsShopFixtures;
 use Tests\TestCase;
 
@@ -39,7 +40,7 @@ use Tests\TestCase;
  * กติกา: ค่าส่งที่ร้านออกให้ (ส่งฟรี) + โบนัสไรเดอร์ ≤ รายได้สุทธิของร้านจากออเดอร์นั้น (ยอดหลังส่วนลดร้าน − GP)
  *        ลดค่าส่งที่ออกให้ก่อน (ผู้ซื้อจ่ายส่วนที่เหลือ → subsidy_capped) แล้วลดโบนัส (bonus_capped)
  *
- * ครอบคลุม: สินค้า ฿1 + ส่งฟรี + โบนัส 100 ที่ 15 กม. (ร้านค้า + ตลาดสด) → แพลตฟอร์มไม่จ่ายเกินที่เก็บได้ทุกฝ่าย
+ * ครอบคลุม: สินค้า ฿1 + ส่งฟรี + โบนัส 100 ที่ 15 กม. (ร้านค้า + ตลาดไทยพร้อม) → แพลตฟอร์มไม่จ่ายเกินที่เก็บได้ทุกฝ่าย
  *         · สินค้า ฿20 ไกล (ส่งฟรี+โบนัส / โบนัสอย่างเดียว) · คูปองร้านลดรายได้ → จำกัดใหม่ทั้งตะกร้าและตอนสั่ง
  *         · ร้านที่รายได้พอ → ไม่ถูกจำกัด · ฟังก์ชันเพดานเรียกซ้ำได้ผลเดิม
  */
@@ -47,6 +48,7 @@ use Tests\TestCase;
 class RiderCostCapTest extends TestCase
 {
     use BuildsShopFixtures;
+    use PinsLegacyRiderFees;
     use RefreshDatabase;
 
     /** ~14.9 กม. ตามถนน (เส้นตรง 11.45 กม. × 1.3) → ค่าส่ง 30 + 12.89 × 10 ปัดขึ้น = ฿159 */
@@ -62,6 +64,7 @@ class RiderCostCapTest extends TestCase
         Cache::flush();
 
         $this->setGpRate(10);
+        $this->pinLegacyRiderFees(); // ตัวเลขในเทสคิดจากสูตรค่าส่งเดิม (฿30 รวม 2 กม.)
         Setting::set('pricing.referral_pool_percent', '0', 'float', 'pricing');
         Setting::set('pricing.fresh_market_gp_rate', '10', 'float', 'pricing');
         Setting::set('rider.max_distance_km', '15', 'float', 'rider');
@@ -149,28 +152,28 @@ class RiderCostCapTest extends TestCase
         $this->assertTrue($rider['available']);
         $this->assertEqualsWithDelta(14.89, $rider['distance_km'], 0.01);
         $this->assertEquals(159, $rider['fee_full']);
-        // รายได้ร้าน = 1 − GP 0.10 = 0.90 → ออกค่าส่งได้ 0.90 · โบนัสเหลือ 0
-        $this->assertEquals(0.9, $rider['shop_subsidy']);
+        // ราคา 1 = ราคาออนไลน์ (ราคาร้าน + GP 10%) → รายได้ร้าน = 1 ÷ 1.1 = 0.91 → ออกค่าส่งได้ 0.91 · โบนัสเหลือ 0
+        $this->assertEquals(0.91, $rider['shop_subsidy']);
         $this->assertEquals(0, $rider['shop_bonus']);
-        $this->assertEquals(158.1, $rider['fee'], 'ผู้ซื้อจ่ายค่าส่งส่วนที่ร้านออกไม่ไหว');
+        $this->assertEquals(158.09, $rider['fee'], 'ผู้ซื้อจ่ายค่าส่งส่วนที่ร้านออกไม่ไหว');
         $this->assertTrue($rider['subsidy_capped']);
         $this->assertTrue($rider['bonus_capped']);
         $this->assertFalse($rider['free_delivery']);
         $this->assertEquals(127.2, $rider['rider_total'], 'ไรเดอร์ยังได้ส่วนแบ่งจากค่าส่งเต็ม');
-        $this->assertEquals(158.1, $data['stores'][0]['shipping_fee']);
-        $this->assertEquals(159.1, $data['summary']['grand_total']);
+        $this->assertEquals(158.09, $data['stores'][0]['shipping_fee']);
+        $this->assertEquals(159.09, $data['summary']['grand_total'], '1 + 158.09 (ร้านไม่จด VAT)');
 
         $this->postJson('/api/v1/cart/checkout', ['address_id' => $address->id, 'payment_method' => 'wallet', 'delivery_method' => 'rider'])
             ->assertCreated();
 
         $order = Order::where('user_id', $buyer->id)->firstOrFail();
-        $this->assertEquals(158.1, (float) $order->shipping_fee);
-        $this->assertEquals(159.1, (float) $order->total_amount, 'ยอดที่เก็บ = ยอดที่แสดงในตะกร้า');
-        $this->assertEquals(0.9, (float) $order->delivery_subsidy_amount, 'ล็อกค่าที่จำกัดแล้ว');
+        $this->assertEquals(158.09, (float) $order->shipping_fee);
+        $this->assertEquals(159.09, (float) $order->total_amount, 'ยอดที่เก็บ = ยอดที่แสดงในตะกร้า');
+        $this->assertEquals(0.91, (float) $order->delivery_subsidy_amount, 'ล็อกค่าที่จำกัดแล้ว');
         $this->assertEquals(0, (float) $order->rider_bonus_amount);
 
         [$job] = $this->completeShopOrder($order);
-        $this->assertEquals(159, (float) $job->total_fee, 'งานไรเดอร์ = ค่าส่งเต็ม (ผู้ซื้อ 158.10 + ร้าน 0.90)');
+        $this->assertEquals(159, (float) $job->total_fee, 'งานไรเดอร์ = ค่าส่งเต็ม (ผู้ซื้อ 158.09 + ร้าน 0.91)');
         $this->assertEquals(0, (float) $job->shop_bonus);
 
         $this->assertPlatformNeverPaysMore($order->fresh(), $job->fresh(), $buyer);
@@ -191,33 +194,33 @@ class RiderCostCapTest extends TestCase
         $this->postJson('/api/v1/cart/items', ['product_id' => $product->id, 'quantity' => 1])->assertOk();
         $rider = $this->getJson('/api/v1/cart?delivery_method=rider&address_id='.$address->id)->assertOk()->json('data.stores.0.rider');
 
-        // รายได้ร้าน 20 − 2 = 18 → ออกค่าส่งได้ 18 ผู้ซื้อจ่ายที่เหลือ · โบนัส 30 ถูกตัดเหลือ 0
-        $this->assertGreaterThan(18, $rider['fee_full']);
-        $this->assertEquals(18, $rider['shop_subsidy']);
-        $this->assertEquals(round($rider['fee_full'] - 18, 2), $rider['fee']);
+        // ราคา 20 = ราคาออนไลน์ → รายได้ร้าน 20 ÷ 1.1 = 18.18 → ออกค่าส่งได้ 18.18 ผู้ซื้อจ่ายที่เหลือ · โบนัส 30 ถูกตัดเหลือ 0
+        $this->assertGreaterThan(18.18, $rider['fee_full']);
+        $this->assertEquals(18.18, $rider['shop_subsidy']);
+        $this->assertEquals(round($rider['fee_full'] - 18.18, 2), $rider['fee']);
         $this->assertEquals(0, $rider['shop_bonus']);
         $this->assertTrue($rider['subsidy_capped']);
         $this->assertTrue($rider['bonus_capped']);
 
-        // ร้านไม่ได้เลือกส่งฟรี (โบนัสอย่างเดียว) → ผู้ซื้อจ่ายค่าส่งเต็ม โบนัสเหลือ 18
+        // ร้านไม่ได้เลือกส่งฟรี (โบนัสอย่างเดียว) → ผู้ซื้อจ่ายค่าส่งเต็ม โบนัสเหลือ 18.18
         $store->forceFill(['rider_free_delivery' => false])->save();
         $rider = $this->getJson('/api/v1/cart?delivery_method=rider&address_id='.$address->id)->assertOk()->json('data.stores.0.rider');
         $this->assertEquals($rider['fee_full'], $rider['fee']);
         $this->assertEquals(0, $rider['shop_subsidy']);
-        $this->assertEquals(18, $rider['shop_bonus']);
+        $this->assertEquals(18.18, $rider['shop_bonus']);
         $this->assertFalse($rider['subsidy_capped']);
         $this->assertTrue($rider['bonus_capped']);
-        $this->assertEquals(round($rider['rider_earnings'] + 18, 2), $rider['rider_total']);
+        $this->assertEquals(round($rider['rider_earnings'] + 18.18, 2), $rider['rider_total']);
 
         $this->postJson('/api/v1/cart/checkout', ['address_id' => $address->id, 'payment_method' => 'wallet', 'delivery_method' => 'rider'])
             ->assertCreated();
 
         $order = Order::where('user_id', $buyer->id)->firstOrFail();
-        $this->assertEquals(18, (float) $order->rider_bonus_amount);
+        $this->assertEquals(18.18, (float) $order->rider_bonus_amount);
         $this->assertEquals(0, (float) $order->delivery_subsidy_amount);
 
         [$job] = $this->completeShopOrder($order);
-        $this->assertEquals(18, (float) $job->shop_bonus, 'ไรเดอร์ได้โบนัส = ค่าที่จำกัดแล้วบนออเดอร์');
+        $this->assertEquals(18.18, (float) $job->shop_bonus, 'ไรเดอร์ได้โบนัส = ค่าที่จำกัดแล้วบนออเดอร์');
         $this->assertPlatformNeverPaysMore($order->fresh(), $job->fresh(), $buyer);
     }
 
@@ -265,34 +268,34 @@ class RiderCostCapTest extends TestCase
         Sanctum::actingAs($buyer);
         $this->postJson('/api/v1/cart/items', ['product_id' => $product->id, 'quantity' => 1])->assertOk();
 
-        // ไม่มีคูปอง: รายได้ร้าน 90 พอจ่ายค่าส่ง 31 + โบนัส 10 (ระยะ 2.02 กม. → 30 + 0.2 ปัดขึ้น = 31)
+        // ไม่มีคูปอง: รายได้ร้าน 100 ÷ 1.1 = 90.91 พอจ่ายค่าส่ง 31 + โบนัส 10 (ระยะ 2.02 กม. → 30 + 0.2 ปัดขึ้น = 31)
         $plain = $this->getJson('/api/v1/cart?delivery_method=rider&address_id='.$address->id)->assertOk()->json('data.stores.0');
         $this->assertEquals(31, $plain['rider']['fee_full']);
         $this->assertEquals(0, $plain['shipping_fee']);
         $this->assertEquals(10, $plain['rider']['shop_bonus']);
         $this->assertFalse($plain['rider']['subsidy_capped']);
 
-        // คูปองร้าน ฿70: รายได้ร้าน = (100 − 70) − GP 3 = 27 → ค่าส่งออกได้ 27 ผู้ซื้อจ่าย 4 · โบนัส 0
+        // คูปองร้าน ฿70: รายได้ร้าน = (100 − 70) ÷ 1.1 = 27.27 → ค่าส่งออกได้ 27.27 ผู้ซื้อจ่าย 3.73 · โบนัส 0
         $withCoupon = $this->getJson('/api/v1/cart?delivery_method=rider&address_id='.$address->id.'&coupon_code=RIDERCAP70')
             ->assertOk()->json('data');
         $group = $withCoupon['stores'][0];
         $this->assertNull($withCoupon['coupon_error']);
-        $this->assertEquals(27, $group['rider']['shop_subsidy']);
-        $this->assertEquals(4, $group['rider']['fee']);
+        $this->assertEquals(27.27, $group['rider']['shop_subsidy']);
+        $this->assertEquals(3.73, $group['rider']['fee']);
         $this->assertEquals(0, $group['rider']['shop_bonus']);
         $this->assertTrue($group['rider']['subsidy_capped']);
         $this->assertTrue($group['rider']['bonus_capped']);
-        $this->assertEquals(4, $group['shipping_fee']);
-        $this->assertEquals(34, $group['total'], '100 − 70 + ค่าส่ง 4');
+        $this->assertEquals(3.73, $group['shipping_fee']);
+        $this->assertEquals(33.73, $group['total'], '100 − 70 + ค่าส่ง 3.73 (ร้านไม่จด VAT)');
 
         $this->postJson('/api/v1/cart/checkout', [
             'address_id' => $address->id, 'payment_method' => 'wallet', 'delivery_method' => 'rider', 'coupon_code' => 'RIDERCAP70',
         ])->assertCreated();
 
         $order = Order::where('user_id', $buyer->id)->firstOrFail();
-        $this->assertEquals(34, (float) $order->total_amount, 'ยอดที่เก็บ = ยอดในตะกร้า');
-        $this->assertEquals(4, (float) $order->shipping_fee);
-        $this->assertEquals(27, (float) $order->delivery_subsidy_amount);
+        $this->assertEquals(33.73, (float) $order->total_amount, 'ยอดที่เก็บ = ยอดในตะกร้า');
+        $this->assertEquals(3.73, (float) $order->shipping_fee);
+        $this->assertEquals(27.27, (float) $order->delivery_subsidy_amount);
         $this->assertEquals(0, (float) $order->rider_bonus_amount);
         $this->assertEquals(70, (float) $order->product_discount);
 
@@ -302,7 +305,7 @@ class RiderCostCapTest extends TestCase
     }
 
     // =====================================================
-    // ตลาดสด
+    // ตลาดไทยพร้อม
     // =====================================================
 
     public function test_fresh_market_one_baht_item_is_capped_in_quote_and_order_and_platform_never_pays_more(): void
@@ -318,18 +321,19 @@ class RiderCostCapTest extends TestCase
 
         $this->assertTrue($quote['available']);
         $this->assertEquals(159, $quote['fee_full']);
-        $this->assertEquals(0.9, $quote['shop_subsidy']);
+        // ราคาร้าน 1 → รายได้ร้าน 1 (ผู้ซื้อจ่าย 1 + GP 0.10 · ตลาดไทยพร้อมไม่มี VAT) → ร้านออกค่าส่งได้ 1
+        $this->assertEquals(1, $quote['shop_subsidy']);
         $this->assertEquals(0, $quote['shop_bonus']);
-        $this->assertEquals(158.1, $quote['fee']);
+        $this->assertEquals(158, $quote['fee']);
         $this->assertTrue($quote['subsidy_capped']);
         $this->assertTrue($quote['bonus_capped']);
         $this->assertFalse($quote['free_delivery']);
-        $this->assertEquals(159.1, $quote['grand_total']);
+        $this->assertEquals(159.1, $quote['grand_total'], 'สินค้า 1.10 + ค่าส่ง 158');
 
         // ทางเดิมของแอป (ไม่ส่งยอดสินค้า) ก็ได้ค่าที่จำกัดแล้ว
         $single = $this->getJson('/api/v1/fresh-market/delivery-quote?listing_id='.$listing->id.'&latitude='.$dropLat.'&longitude=100.5210&quantity=1')
             ->assertOk()->json('data');
-        $this->assertEquals(158.1, $single['fee']);
+        $this->assertEquals(158, $single['fee']);
         $this->assertTrue($single['subsidy_capped']);
 
         $order = app(FreshMarketService::class)->createOrderFromItems($buyer, $seller->id, [
@@ -344,8 +348,8 @@ class RiderCostCapTest extends TestCase
         ]);
         $order = FreshMarketOrder::findOrFail($order->id);
 
-        $this->assertEquals(158.1, (float) $order->delivery_fee);
-        $this->assertEquals(0.9, (float) $order->delivery_subsidy_amount);
+        $this->assertEquals(158, (float) $order->delivery_fee);
+        $this->assertEquals(1, (float) $order->delivery_subsidy_amount);
         $this->assertEquals(0, (float) $order->rider_bonus_amount);
         $this->assertEquals(159.1, $order->walletPaidAmount(), 'ยอดที่หัก = grand_total ในใบเสนอราคา');
         $this->assertEquals(159, $order->riderDeliveryFeeCharged());
@@ -361,7 +365,7 @@ class RiderCostCapTest extends TestCase
         $riderGot = $this->riderCredits($job);
         $buyerPaid = $order->walletPaidAmount();
 
-        $this->assertEquals(0.0, $sellerGot, '0.90 − ค่าส่งที่ออกให้ 0.90 = 0 (หักได้ครบ ไม่มีส่วนเกินให้แพลตฟอร์มรับ)');
+        $this->assertEquals(0.0, $sellerGot, '1 − ค่าส่งที่ออกให้ 1 = 0 (หักได้ครบ ไม่มีส่วนเกินให้แพลตฟอร์มรับ)');
         $this->assertEquals(0.0, (float) $order->seller_earning);
         $this->assertEquals(127.2, $riderGot);
         $this->assertGreaterThanOrEqual(0.0, $sellerGot);
@@ -379,12 +383,13 @@ class RiderCostCapTest extends TestCase
         $this->assertEquals(30, $uncapped['shop_bonus'], 'ไม่รู้ยอดสินค้า = ยังไม่จำกัด');
         $this->assertFalse($uncapped['bonus_capped']);
 
-        $capped = $service->quoteDelivery($listing, 13.7291 + 0.07, 100.5210, 20.0);
-        $this->assertEquals(18, $capped['shop_bonus'], 'รายได้ร้าน 20 − GP 2 = 18');
+        // ยอดออนไลน์ 22 = ราคาร้าน 20 + GP 10% → รายได้ร้าน 20 (ถอด GP ออก)
+        $capped = $service->quoteDelivery($listing, 13.7291 + 0.07, 100.5210, 22.0);
+        $this->assertEquals(20, $capped['shop_bonus'], 'รายได้ร้าน = ราคาร้าน 20');
         $this->assertTrue($capped['bonus_capped']);
         $this->assertFalse($capped['subsidy_capped']);
         $this->assertEquals($capped['fee_full'], $capped['fee']);
-        $this->assertEquals(round($capped['rider_earnings'] + 18, 2), $capped['rider_total']);
+        $this->assertEquals(round($capped['rider_earnings'] + 20, 2), $capped['rider_total']);
     }
 
     // =====================================================
@@ -430,7 +435,8 @@ class RiderCostCapTest extends TestCase
         $this->assertEqualsWithDelta(round((float) $job->rider_earnings + (float) $job->shop_bonus, 2), $riderGot, 0.001);
 
         $platformKeeps = round($buyerPaid - $sellerGets - $riderGot, 2);
-        $platformBooked = round((float) $ledger->platform_fee + (float) PlatformTransaction::where('source_type', 'rider_job')
+        // VAT ที่ผู้ซื้อจ่าย (orders.tax_amount) แพลตฟอร์มเก็บไว้นำส่ง → ลงกระเป๋า vat
+        $platformBooked = round((float) $ledger->platform_fee + (float) $order->tax_amount + (float) PlatformTransaction::where('source_type', 'rider_job')
             ->where('source_id', $job->id)->where('sub_type', 'rider_delivery_fee')->sum('amount'), 2);
 
         $this->assertGreaterThanOrEqual(0.0, $platformKeeps, 'แพลตฟอร์มไม่ขาดทุนจากออเดอร์นี้');
@@ -448,6 +454,7 @@ class RiderCostCapTest extends TestCase
     private function makeRider(): Rider
     {
         $user = User::factory()->create();
+        $user->forceFill(['kyc_status' => 'approved', 'kyc_verified_at' => now()])->save(); // ไรเดอร์ต้องผ่าน eKYC ก่อนเปิดรับงาน/รับงาน (2026-10-13)
         Wallet::create(['user_id' => $user->id, 'balance' => 0, 'currency' => 'THB', 'status' => 'active']);
 
         $rider = new Rider;
@@ -460,7 +467,7 @@ class RiderCostCapTest extends TestCase
     }
 
     /**
-     * ร้านตลาดสด (GP 10%) ที่ (13.7291, 100.5210) + สินค้า 1 รายการ · เปิดไรเดอร์
+     * ร้านตลาดไทยพร้อม (GP 10%) ที่ (13.7291, 100.5210) + สินค้า 1 รายการ · เปิดไรเดอร์
      *
      * @param  array<string, mixed>  $sellerOverrides
      * @return array{0: FreshMarketListing, 1: FreshMarketSeller, 2: User}
@@ -469,7 +476,7 @@ class RiderCostCapTest extends TestCase
     {
         FreshMarketSetting::clearCache();
         FreshMarketSetting::create([
-            'brand_name' => 'ตลาดสดทดสอบ', 'ai_provider' => 'groq', 'ai_model' => 'llama-3.3-70b-versatile',
+            'brand_name' => 'ตลาดไทยพร้อมทดสอบ', 'ai_provider' => 'groq', 'ai_model' => 'llama-3.3-70b-versatile',
             'platform_fee_percentage' => 10, 'fee_mode' => 'percentage', 'escrow_enabled' => true, 'cod_enabled' => true,
             'rider_enabled' => true, 'cashback_enabled' => false, 'mlm_commission_enabled' => false,
         ]);
@@ -493,7 +500,7 @@ class RiderCostCapTest extends TestCase
     }
 
     /**
-     * งานไรเดอร์ของออเดอร์ตลาดสดที่ส่งสำเร็จแล้ว + เคลียร์เงินไรเดอร์ (ค่างาน = ค่าส่งเต็มที่ล็อกไว้)
+     * งานไรเดอร์ของออเดอร์ตลาดไทยพร้อมที่ส่งสำเร็จแล้ว + เคลียร์เงินไรเดอร์ (ค่างาน = ค่าส่งเต็มที่ล็อกไว้)
      */
     private function completedFreshMarketJob(FreshMarketOrder $order): RiderJob
     {
@@ -504,7 +511,7 @@ class RiderCostCapTest extends TestCase
         $job = new RiderJob;
         $job->forceFill([
             'rider_id' => $rider->id, 'job_type' => 'fresh_market', 'source_type' => $order->getMorphClass(), 'source_id' => $order->id,
-            'customer_id' => $order->buyer_id, 'title' => 'ส่งของตลาดสด '.$order->order_number,
+            'customer_id' => $order->buyer_id, 'title' => 'ส่งของตลาดไทยพร้อม '.$order->order_number,
             'pickup_address' => 'ร้านผัก', 'pickup_latitude' => 13.7291, 'pickup_longitude' => 100.5210,
             'delivery_address' => '99 ถนนทดสอบ', 'delivery_latitude' => (float) $order->buyer_latitude, 'delivery_longitude' => (float) $order->buyer_longitude,
             'total_fee' => $fee, 'rider_earnings' => $split['rider_earnings'], 'platform_fee' => $split['platform_fee'],

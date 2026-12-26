@@ -1,3 +1,8 @@
+{{-- ขนาดกระดาษและการพิมพ์อัตโนมัติมาจากหน้าตั้งค่า POS (เหมือน seller/pos/receipt) · ไม่มีแถวตั้งค่า = 80 มม. ไม่พิมพ์เอง --}}
+@php
+    $paper = $settings?->receipt_size === '58mm' ? '58mm' : '80mm';
+    $autoPrint = (bool) $settings?->auto_print_receipt;
+@endphp
 <!DOCTYPE html>
 <html lang="th">
 <head>
@@ -21,9 +26,9 @@
         }
 
         .receipt {
-            width: 80mm;
+            width: {{ $paper }};
             margin: 0 auto;
-            padding: 10mm;
+            padding: {{ $paper === '58mm' ? '4mm' : '10mm' }};
         }
 
         .text-center {
@@ -79,6 +84,28 @@
             vertical-align: top;
         }
 
+        /* กระดาษแคบ: ตัวเลขเงินห้ามถูกตัดกลางจำนวน ให้ช่องข้อความเป็นฝ่ายขึ้นบรรทัดใหม่ */
+        td.text-right,
+        th.text-right {
+            white-space: nowrap;
+            padding-left: 4px;
+        }
+
+        td:not(.text-right) {
+            overflow-wrap: anywhere;
+        }
+
+        @if($paper === '58mm')
+        /* 4 คอลัมน์ต้องไม่ล้นขอบกระดาษ 58 มม. */
+        .items-table {
+            font-size: 10px;
+        }
+
+        .items-table .small {
+            font-size: 9px;
+        }
+        @endif
+
         .mt-1 { margin-top: 4px; }
         .mt-2 { margin-top: 8px; }
         .mt-3 { margin-top: 12px; }
@@ -103,9 +130,9 @@
             }
 
             .receipt {
-                width: 80mm;
+                width: {{ $paper }};
                 margin: 0;
-                padding: 5mm;
+                padding: {{ $paper === '58mm' ? '3mm' : '5mm' }};
             }
 
             .no-print {
@@ -113,7 +140,7 @@
             }
 
             @page {
-                size: 80mm auto;
+                size: {{ $paper }} auto;
                 margin: 0;
             }
         }
@@ -154,21 +181,28 @@
 
     <div class="receipt">
         <!-- Store Logo -->
-        @if($transaction->store->logo ?? false)
-            <img src="{{ asset($transaction->store->logo) }}" alt="Logo" class="logo">
+        @php($storeLogoUrl = \App\Services\Shop\ShopPresenter::imageUrl($transaction->store?->store_logo))
+        @if($storeLogoUrl)
+            <img src="{{ $storeLogoUrl }}" alt="โลโก้ร้าน" class="logo">
         @endif
 
         <!-- Store Header -->
+        {{-- ชื่อและเลขผู้เสียภาษีที่ร้านตั้งในหน้าตั้งค่า POS มาก่อนข้อมูลร้าน (เหมือน seller/pos/receipt) --}}
+        @php($storeTitle = $settings?->store_display_name ?: ($transaction->store?->store_name ?: 'ร้านค้า'))
+        @php($storeTaxId = $settings?->tax_id_number ?: $transaction->store?->tax_id)
         <div class="text-center mb-2">
-            <div class="large bold">{{ $transaction->store->name ?? 'ร้านค้า' }}</div>
-            @if($transaction->store->address ?? false)
-                <div class="small">{{ $transaction->store->address }}</div>
+            <div class="large bold">{{ $storeTitle }}</div>
+            @if($transaction->store->store_address ?? false)
+                <div class="small">{{ $transaction->store->store_address }}</div>
             @endif
-            @if($transaction->store->phone ?? false)
-                <div class="small">โทร: {{ $transaction->store->phone }}</div>
+            @if($transaction->store->store_phone ?? false)
+                <div class="small">โทร: {{ $transaction->store->store_phone }}</div>
             @endif
-            @if($transaction->store->tax_id ?? false)
-                <div class="small">เลขประจำตัวผู้เสียภาษี: {{ $transaction->store->tax_id }}</div>
+            @if($storeTaxId)
+                <div class="small">เลขประจำตัวผู้เสียภาษี: {{ $storeTaxId }}</div>
+            @endif
+            @if($settings?->receipt_header)
+                <div class="small mt-1">{{ $settings->receipt_header }}</div>
             @endif
         </div>
 
@@ -177,6 +211,9 @@
         <!-- Receipt Info -->
         <div class="mb-2">
             <div class="text-center large bold mb-1">ใบเสร็จรับเงิน</div>
+            @unless($transaction->canBeRefunded())
+                <div class="text-center bold mb-1">*** {{ $transaction->isRefunded() ? 'คืนเงินแล้ว '.$transaction->refunded_at?->format('d/m/Y H:i') : 'บิลนี้ยกเลิกแล้ว' }} ***</div>
+            @endunless
             <table class="small">
                 <tr>
                     <td style="width: 40%">เลขที่:</td>
@@ -188,7 +225,7 @@
                 </tr>
                 <tr>
                     <td>แคชเชียร์:</td>
-                    <td>{{ $transaction->user->name ?? '-' }}</td>
+                    <td>{{ $transaction->sellerName() }}</td>
                 </tr>
                 @if($transaction->posDevice)
                 <tr>
@@ -265,19 +302,6 @@
             </tr>
             @endif
 
-            @if($settings && $settings->tax_enabled && $transaction->tax_amount > 0)
-            <tr>
-                <td>
-                    @if($settings->tax_inclusive)
-                        ภาษี (รวมใน) {{ number_format($transaction->tax_percentage, 2) }}%:
-                    @else
-                        ภาษี {{ number_format($transaction->tax_percentage, 2) }}%:
-                    @endif
-                </td>
-                <td class="text-right">{{ number_format($transaction->tax_amount, 2) }}</td>
-            </tr>
-            @endif
-
             @if($transaction->service_charge > 0)
             <tr>
                 <td>ค่าบริการ:</td>
@@ -296,6 +320,16 @@
             </tr>
         </table>
 
+        {{-- VAT รวมในราคาแล้ว ไม่บวกเพิ่ม — แพลตฟอร์มนำส่งแทนร้าน (ตลาดไทยพร้อมไม่มี VAT) --}}
+        @if($transaction->tax_amount > 0)
+        <table>
+            <tr>
+                <td>รวม VAT {{ rtrim(rtrim(number_format((float) $transaction->tax_percentage, 2), '0'), '.') }}% แล้ว (แพลตฟอร์มนำส่งแทนร้าน):</td>
+                <td class="text-right">{{ number_format($transaction->tax_amount, 2) }}</td>
+            </tr>
+        </table>
+        @endif
+
         <div class="divider"></div>
 
         <!-- Payment Info -->
@@ -303,22 +337,7 @@
             <tr>
                 <td>วิธีชำระเงิน:</td>
                 <td class="text-right bold">
-                    @switch($transaction->payment_method)
-                        @case('cash')
-                            เงินสด
-                            @break
-                        @case('card')
-                            บัตรเครดิต/เดบิต
-                            @break
-                        @case('qr')
-                            QR Code
-                            @break
-                        @case('e-wallet')
-                            E-Wallet
-                            @break
-                        @default
-                            {{ ucfirst($transaction->payment_method) }}
-                    @endswitch
+                    {{ \App\Models\PosTransaction::paymentLabel($transaction->payment_method) }}
                 </td>
             </tr>
             @if($transaction->payment_method === 'cash')
@@ -359,17 +378,11 @@
 
         <!-- Footer Message -->
         <div class="text-center small mt-2">
-            @if($settings && $settings->receipt_footer_message)
-                <div class="mb-1">{{ $settings->receipt_footer_message }}</div>
+            @if($settings?->receipt_footer)
+                <div class="mb-1">{{ $settings->receipt_footer }}</div>
             @else
                 <div class="mb-1">ขอบคุณที่ใช้บริการ</div>
                 <div class="mb-1">โปรดเก็บใบเสร็จไว้เป็นหลักฐาน</div>
-            @endif
-
-            @if($settings && $settings->return_policy_days)
-                <div class="mt-2">
-                    สามารถเปลี่ยน/คืนสินค้าภายใน {{ $settings->return_policy_days }} วัน
-                </div>
             @endif
         </div>
 
@@ -406,12 +419,10 @@
         }
         @endif
 
-        // Auto print on load (optional - comment out if not needed)
-        // window.onload = function() {
-        //     setTimeout(() => {
-        //         window.print();
-        //     }, 500);
-        // };
+        @if($autoPrint)
+        // ร้านเปิด "พิมพ์ใบเสร็จอัตโนมัติ" ไว้ — รอโลโก้และบาร์โค้ดโหลดครบก่อน
+        window.addEventListener('load', () => setTimeout(() => window.print(), 300));
+        @endif
     </script>
 </body>
 </html>

@@ -7,7 +7,6 @@ use App\Models\FortuneCommission;
 use App\Models\FortuneReading;
 use App\Models\FortuneTellingSetting;
 use App\Models\MlmMember;
-use App\Models\User;
 use App\Services\FortuneCommissionAdminService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -306,6 +305,11 @@ class FortuneCommissionController extends Controller
             'fortune_juntra_l1_percent' => 'sometimes|numeric|min:0|max:100',
             'fortune_juntra_l2_enabled' => 'sometimes|boolean',
             'fortune_juntra_l2_percent' => 'sometimes|numeric|min:0|max:100',
+            // 💰 แผนอัตราเดียวทุกช่องทาง
+            'fortune_flat_plan_enabled' => 'sometimes|boolean',
+            'fortune_flat_min_bill' => 'sometimes|numeric|min:1',
+            'fortune_flat_l1_amount' => 'sometimes|numeric|min:0',
+            'fortune_flat_l2_amount' => 'sometimes|numeric|min:0',
         ]);
 
         $settings = FortuneTellingSetting::first();
@@ -417,7 +421,7 @@ class FortuneCommissionController extends Controller
         $maxDepth = min((int) $request->get('depth', 5), 10);
 
         try {
-            $treeData = $this->buildFortuneTree($member, $maxDepth);
+            $treeData = app(\App\Services\FortuneTreeService::class)->build($member, $maxDepth);
 
             return response()->json([
                 'success' => true,
@@ -434,53 +438,6 @@ class FortuneCommissionController extends Controller
                 'message' => 'เกิดข้อผิดพลาดในการโหลดผังสายงาน',
             ], 500);
         }
-    }
-
-    /**
-     * สร้าง tree data สำหรับผังสายงานดูดวง
-     *
-     * @param  MlmMember  $member  root member
-     * @param  int  $maxDepth  ความลึกสูงสุด
-     * @param  int  $currentDepth  ความลึกปัจจุบัน
-     */
-    private function buildFortuneTree(MlmMember $member, int $maxDepth, int $currentDepth = 0): array
-    {
-        // 🐛 Fix 2026-07-24: เดิมอ่าน field ที่ไม่มีจริงบน MlmMember
-        // (personal_pv → PV โชว์ 0 เสมอ, rank_name → โชว์ '-' เสมอ)
-        // คอลัมน์จริงคือ total_pv และ rank ต้องอ่านผ่าน user->currentRank
-        $member->loadMissing('user.currentRank');
-
-        // ดึงสรุปคอมมิชชั่นดูดวงของสมาชิกคนนี้
-        $commissionStats = FortuneCommission::where('user_id', $member->user_id)
-            ->selectRaw('COUNT(*) as total_count, COALESCE(SUM(amount), 0) as total_amount')
-            ->first();
-
-        $node = [
-            'id' => $member->id,
-            'name' => $member->user?->name ?? 'Unknown',
-            'code' => $member->member_code ?? '-',
-            'avatar' => $member->user?->profile_picture_url,
-            'status' => $member->status ?? 'active',
-            'rank' => $member->user?->currentRank?->name ?? '-',
-            'pv' => (float) ($member->total_pv ?? 0),
-            'total_earnings' => (float) ($commissionStats->total_amount ?? 0),
-            'commission_count' => (int) ($commissionStats->total_count ?? 0),
-            'children' => [],
-        ];
-
-        // ดึง children ถ้ายังไม่เกิน depth
-        if ($currentDepth < $maxDepth) {
-            $children = MlmMember::with('user.currentRank')
-                ->where('original_sponsor_id', $member->id)
-                ->orderBy('created_at', 'asc')
-                ->get();
-
-            foreach ($children as $child) {
-                $node['children'][] = $this->buildFortuneTree($child, $maxDepth, $currentDepth + 1);
-            }
-        }
-
-        return $node;
     }
 
     // ===== Private Methods =====

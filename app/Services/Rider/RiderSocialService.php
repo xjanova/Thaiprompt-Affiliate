@@ -9,7 +9,9 @@ use App\Models\Rider;
 use App\Models\RiderHeart;
 use App\Models\RiderJob;
 use App\Models\User;
+use App\Services\Classroom\TrainingBadge;
 use App\Services\DeliveryFeeCalculator;
+use App\Services\Ekyc\EkycService;
 use App\Services\Media\ProfilePhotoService;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -140,6 +142,21 @@ class RiderSocialService
     }
 
     /**
+     * ผู้ซื้อคนนี้มีสิทธิ์ล็อกไรเดอร์คนนี้หรือไม่ (2026-12-20)
+     * = เป็นไรเดอร์คนโปรดของผู้ซื้อ (CustomerRiderLockService) หรือให้หัวใจครบ rider.lock_min_hearts (กติกาเดิม)
+     * ไม่ได้ตรวจว่าว่างตอนนี้ — ตรวจแยกที่ CustomerRiderLockService::availability / RiderDispatchService::lockableRider
+     */
+    public function buyerMayLock(Rider $rider, int $buyerId): bool
+    {
+        if (! $this->riderLockable($rider) || (int) $rider->user_id === $buyerId) {
+            return false;
+        }
+
+        return app(CustomerRiderLockService::class)->isFavorite($buyerId, (int) $rider->id)
+            || $this->pairHearts((int) $rider->id, $buyerId) >= $this->lockMinHearts();
+    }
+
+    /**
      * ไรเดอร์อยู่ในสถานะที่ถูกล็อกเรียกได้ (อนุมัติแล้ว ไม่ถูกระงับ เป็นไรเดอร์ส่งของ บัญชีผู้ใช้ไม่ถูกบล็อก)
      */
     public function riderLockable(Rider $rider): bool
@@ -154,15 +171,18 @@ class RiderSocialService
     }
 
     /**
-     * ตรวจคำขอล็อกเรียกไรเดอร์ตอนสั่งซื้อ (แอป: ตะกร้าร้านค้า + ออเดอร์ตลาดสด)
+     * ตรวจคำขอล็อกเรียกไรเดอร์ตอนสั่งซื้อ (แอป: ตะกร้าร้านค้า + ออเดอร์ตลาดไทยพร้อม)
+     *
+     * (2026-12-20) ล็อกได้เมื่อเป็นไรเดอร์คนโปรดของผู้ซื้อ หรือให้หัวใจครบ · ส่งร้านมา ($store) = ไรเดอร์ต้องว่างกับร้านนั้นตอนนี้ด้วย
      *
      * @param  mixed  $preferredRiderId  ค่าจากคำขอ (ว่าง = ไม่ได้ขอล็อก)
      * @param  bool  $riderDelivery  เลือกส่งด้วยไรเดอร์หรือไม่
+     * @param  Model|null  $store  ร้าน (VendorStore | FreshMarketSeller) — null = ยังไม่รู้ร้าน (ตรวจว่างทีหลัง)
      * @return int|null id ไรเดอร์ที่ล็อกได้ · null = ไม่ได้ขอล็อก
      *
      * @throws RiderSocialException RIDER_LOCK_NOT_ALLOWED (422)
      */
-    public function resolveCheckoutLock(User $buyer, mixed $preferredRiderId, bool $riderDelivery): ?int
+    public function resolveCheckoutLock(User $buyer, mixed $preferredRiderId, bool $riderDelivery, ?Model $store = null): ?int
     {
         if ($preferredRiderId === null || $preferredRiderId === '' || $preferredRiderId === false) {
             return null;
@@ -179,12 +199,13 @@ class RiderSocialService
         $riderId = (int) $preferredRiderId;
         $min = $this->lockMinHearts();
         $hearts = $this->pairHearts($riderId, (int) $buyer->id);
+        $favorite = app(CustomerRiderLockService::class)->isFavorite((int) $buyer->id, $riderId);
 
-        // ตรวจหัวใจก่อน: ไรเดอร์ที่ไม่มีอยู่จริงได้ 0 ดวงเหมือนกัน (ไม่บอกว่ามี id นี้หรือไม่)
-        if ($hearts < $min) {
+        // ตรวจสิทธิ์ก่อน: ไรเดอร์ที่ไม่มีอยู่จริงไม่ใช่คนโปรดและได้ 0 ดวงเหมือนกัน (ไม่บอกว่ามี id นี้หรือไม่)
+        if (! $favorite && $hearts < $min) {
             throw RiderSocialException::make(
                 self::LOCK_NOT_ALLOWED,
-                "ล็อกเรียกไรเดอร์คนนี้ได้เมื่อคุณให้หัวใจครบ {$min} ดวง (ตอนนี้ {$hearts} ดวง)",
+                "ล็อกได้เฉพาะไรเดอร์คนโปรดของคุณ (กด 💛 หลังไรเดอร์ส่งของถึงมือ) หรือเมื่อให้หัวใจครบ {$min} ดวง (ตอนนี้ {$hearts} ดวง)",
                 422,
                 ['hearts_from_me' => $hearts, 'lock_min_hearts' => $min]
             );
@@ -198,6 +219,11 @@ class RiderSocialService
                 422,
                 ['hearts_from_me' => $hearts, 'lock_min_hearts' => $min]
             );
+        }
+
+        // (2026-12-20) ล็อกได้เฉพาะไรเดอร์ที่ว่างกับร้านนี้ตอนนี้ (ออนไลน์ ไม่ติดงาน ไม่ถูกแบน/บล็อก อยู่ในระยะส่ง)
+        if ($store !== null) {
+            app(CustomerRiderLockService::class)->assertLockableNow($buyer, $riderId, $store);
         }
 
         return $riderId;
@@ -248,6 +274,8 @@ class RiderSocialService
         $points = array_slice($points, 0, self::NEARBY_LIMIT);
 
         $hearts = $this->heartsFromViewer($viewer, array_map(fn ($p) => (int) $p['rider']->id, $points));
+        // ป้ายผ่านการอบรมของทุกคนในรายการ — query เดียว (กัน N+1 ใน personCard)
+        TrainingBadge::prime(array_map(fn ($p) => (int) $p['rider']->user_id, $points));
 
         $out = [];
         foreach ($points as $point) {
@@ -333,12 +361,19 @@ class RiderSocialService
             ->limit(self::FAVORITES_LIMIT)
             ->get();
 
+        // (2026-12-20) ไรเดอร์คนโปรดที่ลูกค้ากด 💛 เอง (ยังไม่เคยให้หัวใจ) ต่อท้ายรายการ
+        $favoriteIds = app(CustomerRiderLockService::class)->favoriteRiderIds((int) $viewer->id);
+        foreach (array_diff($favoriteIds, $rows->pluck('rider_id')->map(fn ($id) => (int) $id)->all()) as $favoriteId) {
+            $rows->push((object) ['rider_id' => $favoriteId, 'hearts' => 0, 'last_heart_at' => null]);
+        }
+
         $riderIds = $rows->pluck('rider_id')->map(fn ($id) => (int) $id)->all();
         if ($riderIds === []) {
             return ['riders' => [], 'lock_min_hearts' => $this->lockMinHearts()];
         }
 
         $riders = Rider::with('user')->whereIn('id', $riderIds)->get()->keyBy('id');
+        TrainingBadge::prime($riders->pluck('user_id')); // ป้ายผ่านการอบรมทั้งรายการ query เดียว
 
         // งานล่าสุดที่ไรเดอร์คนนั้นส่งให้ฉันสำเร็จ
         $lastOrders = RiderJob::query()
@@ -358,9 +393,15 @@ class RiderSocialService
 
             $lastAt = $lastOrders->get((int) $row->rider_id);
 
-            $out[] = array_merge($this->personCard($rider, $viewer, (int) $row->hearts), [
+            $card = $this->personCard($rider, $viewer, (int) $row->hearts);
+            $isFavorite = in_array((int) $row->rider_id, $favoriteIds, true);
+
+            $out[] = array_merge($card, [
                 'online' => $this->isVisibleOnline($rider),
                 'last_order_at' => $lastAt ? Carbon::parse($lastAt)->toIso8601String() : null,
+                'is_favorite' => $isFavorite,
+                // คนโปรด = ล็อกได้ (ยังต้องว่างตอนสั่ง — ตรวจที่ /riders/lock-options)
+                'can_lock' => $card['can_lock'] || ($isFavorite && $this->riderLockable($rider)),
             ]);
         }
 
@@ -394,7 +435,7 @@ class RiderSocialService
     /**
      * PersonCard ของไรเดอร์ (ไม่มีพิกัด/เบอร์โทร/ทะเบียนเต็ม)
      *
-     * @return array{id: int, display_name: string, photo_url: ?string, vehicle_type: ?string, vehicle_label: string,
+     * @return array{id: int, display_name: string, photo_url: ?string, verified: bool, vehicle_type: ?string, vehicle_label: string,
      *               plate_masked: ?string, hearts_total: int, hearts_from_me: int, can_lock: bool}
      */
     public function personCard(Rider $rider, ?User $viewer, ?int $heartsFromMe = null): array
@@ -407,12 +448,18 @@ class RiderSocialService
             'id' => (int) $rider->id,
             'display_name' => self::displayName($rider->full_name),
             'photo_url' => $user ? $this->photoUrl($user, $viewer) : null,
+            // 🪪 ป้ายทอง "ยืนยันตัวตนแล้ว" (AI eKYC / แอดมินอนุมัติ)
+            'verified' => EkycService::badge($user),
+            // 🎓 ป้าย "ผ่านการอบรมไรเดอร์" (ยังไม่ผ่าน = null · รายการเรียก TrainingBadge::prime ไว้ก่อนแล้ว)
+            'training_badge' => TrainingBadge::for((int) $rider->user_id, 'rider'),
             'vehicle_type' => $rider->vehicle_type,
             'vehicle_label' => $this->vehicleLabel($rider),
             'plate_masked' => self::maskPlate($rider->vehicle_plate),
             'hearts_total' => (int) $rider->hearts_count,
             'hearts_from_me' => $heartsFromMe,
             'can_lock' => $viewer !== null && ! $isSelf && $this->canLock($rider, $heartsFromMe),
+            // 🏅 ของแต่งเกียรติยศ {name_color, badges[], frame} (null = ไม่มี · แคชต่อคน)
+            'cosmetics' => app(\App\Services\Gifts\CosmeticService::class)->forUser((int) $rider->user_id),
         ];
     }
 
@@ -424,18 +471,43 @@ class RiderSocialService
      * คีย์ที่เลน social เพิ่มใน RiderJob::toApiSummary()
      *
      * - locked_by_buyer: งานนี้ผู้ซื้อล็อกเรียกไรเดอร์ที่กำลังดูอยู่ (ผู้ดู null = แอดมิน/เจ้าของออเดอร์ → มีการล็อกหรือไม่)
+     * - locked_by_store: ร้านเลือกไรเดอร์ที่กำลังดูอยู่ให้รับก่อน (แยกจากผู้ซื้อ — ไม่โชว์การ์ดผู้ซื้อก่อนรับงาน)
      * - buyer: การ์ดผู้ซื้อ — เฉพาะไรเดอร์ที่รับงานแล้ว หรือไรเดอร์ที่ได้ข้อเสนอเฉพาะตัวจากการล็อก และงานยังไม่จบ
      *
-     * @return array{locked_by_buyer: bool, buyer: array{display_name: string, photo_url: ?string, hearts_given: int}|null}
+     * @return array{locked_by_buyer: bool, locked_by_store: bool, buyer: array{display_name: string, photo_url: ?string, hearts_given: int}|null}
      */
     public function jobSummaryKeys(RiderJob $job, ?Rider $viewer): array
     {
         $preferred = $job->preferred_rider_id !== null ? (int) $job->preferred_rider_id : null;
+        // ร้านเลือกไรเดอร์เอง (2026-12-19) ใช้ preferred_rider_id ช่องเดียวกัน → ต้องแยกจากการล็อกของผู้ซื้อ
+        $byStore = $job->preferred_by_role === 'store';
+
+        if ($viewer === null) {
+            return [
+                'locked_by_buyer' => $preferred !== null && ! $byStore,
+                'locked_by_store' => $preferred !== null && $byStore,
+                'buyer' => null,
+            ];
+        }
+
+        // ไรเดอร์: ป้าย "ล็อกเรียกคุณ" เฉพาะตอนสิทธิ์ยังไม่หมด หรือรับงานนี้แล้ว
+        //   (หมดเวลาแล้วงานเปิดให้ทุกคน — ไม่ควรยังติดป้ายและถูกดันขึ้นบนสุดของรายการ)
+        $forViewer = $preferred !== null
+            && $preferred === (int) $viewer->id
+            && ($this->lockActive($job) || ($job->rider_id !== null && (int) $job->rider_id === (int) $viewer->id));
 
         return [
-            'locked_by_buyer' => $preferred !== null && ($viewer === null || $preferred === (int) $viewer->id),
-            'buyer' => $viewer ? $this->buyerCardFor($job, $viewer) : null,
+            'locked_by_buyer' => $forViewer && ! $byStore,
+            'locked_by_store' => $forViewer && $byStore,
+            'buyer' => $this->buyerCardFor($job, $viewer),
         ];
+    }
+
+    private function lockActive(RiderJob $job): bool
+    {
+        return $job->isOpen()
+            && $job->preferred_until !== null
+            && $job->preferred_until->isFuture();
     }
 
     // =====================================================
@@ -558,7 +630,7 @@ class RiderSocialService
     /**
      * การ์ดผู้ซื้อให้ไรเดอร์ (ชื่อย่อ + รูปลายน้ำ + หัวใจที่ผู้ซื้อคนนี้เคยให้ไรเดอร์คนนี้)
      *
-     * @return array{display_name: string, photo_url: ?string, hearts_given: int}|null
+     * @return array{display_name: string, photo_url: ?string, verified: bool, hearts_given: int}|null
      */
     private function buyerCardFor(RiderJob $job, Rider $viewer): ?array
     {
@@ -567,11 +639,11 @@ class RiderSocialService
         }
 
         $assigned = $job->rider_id !== null && (int) $job->rider_id === (int) $viewer->id;
-        $lockedOffer = $job->isOpen()
-            && $job->preferred_rider_id !== null
+        // ข้อเสนอที่ร้านเลือกให้ (preferred_by_role = store) ไม่ใช่ผู้ซื้อเรียก → ยังไม่เปิดการ์ดผู้ซื้อจนกว่าจะรับงาน
+        $lockedOffer = $job->preferred_rider_id !== null
+            && $job->preferred_by_role !== 'store'
             && (int) $job->preferred_rider_id === (int) $viewer->id
-            && $job->preferred_until !== null
-            && $job->preferred_until->isFuture();
+            && $this->lockActive($job);
 
         if (! $assigned && ! $lockedOffer) {
             return null;
@@ -587,6 +659,9 @@ class RiderSocialService
         return [
             'display_name' => self::displayName($buyer->name),
             'photo_url' => $this->photoUrl($buyer, $viewerUser),
+            'verified' => EkycService::badge($buyer),
+            // 🎓 ป้าย "ผ่านการอบรมผู้ซื้อ" (ยังไม่ผ่าน = null)
+            'training_badge' => TrainingBadge::for($buyer, 'buyer'),
             'hearts_given' => $this->pairHearts((int) $viewer->id, (int) $buyer->id),
         ];
     }
@@ -604,7 +679,7 @@ class RiderSocialService
     }
 
     /**
-     * งานไรเดอร์ของออเดอร์ที่ส่งสำเร็จแล้ว (ล่าสุด) — ตลาดสดดูลิงก์เก่า rider_job_id ด้วย
+     * งานไรเดอร์ของออเดอร์ที่ส่งสำเร็จแล้ว (ล่าสุด) — ตลาดไทยพร้อมดูลิงก์เก่า rider_job_id ด้วย
      */
     private function completedJobFor(Model $order): ?RiderJob
     {

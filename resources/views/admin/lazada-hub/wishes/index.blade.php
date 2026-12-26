@@ -1,4 +1,4 @@
-@extends('layouts.admin-v4')
+@extends('layouts.admin-royal')
 
 @section('title', $pageTitle ?? 'ของที่ลูกค้าอยากได้')
 
@@ -11,49 +11,23 @@
 <div class="space-y-5">
 
     {{-- หัวเรื่อง --}}
-    <div class="tp-card" style="padding:18px 20px;">
-        <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;">
-            <div>
-                <h1 style="font-size:1.35rem;font-weight:800;margin:0;">🎯 ของที่ลูกค้าอยากได้</h1>
-                <p class="tp-muted" style="margin:6px 0 0;font-size:.85rem;line-height:1.6;">
-                    น้อง Eve จดคำขอไว้เมื่อค้นในคลังเราแล้วไม่เจอ —
-                    เลือกคำที่ถูกขอบ่อย แล้วค่อยเติมสินค้าเข้าคลังรอบถัดไป
-                </p>
-            </div>
-            <a href="{{ route('admin.lazada-hub.wishes.export') }}" class="tp-btn">
-                <i class="fas fa-file-csv"></i> ดาวน์โหลด CSV
+    <x-royal.page-header title="ของที่ลูกค้าอยากได้" icon="fa-heart" sub="น้อง Eve จดคำขอไว้เมื่อค้นในคลังเราแล้วไม่เจอ — เลือกคำที่ถูกขอบ่อย แล้วค่อยเติมสินค้าเข้าคลังรอบถัดไป">
+        <a href="{{ route('admin.lazada-hub.wishes.export') }}" class="tr-btn">
+                <i class="fas fa-file-csv" aria-hidden="true"></i> ดาวน์โหลด CSV
             </a>
-        </div>
-    </div>
+    </x-royal.page-header>
 
-    {{-- ตัวเลขสรุป --}}
-    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;">
-        @foreach([
-            ['คำขอทั้งหมด', $stats['total'], 'fa-inbox', 'var(--ink)'],
-            ['คำไม่ซ้ำ', $stats['unique_queries'], 'fa-fingerprint', 'var(--ink)'],
-            ['รอดำเนินการ', $stats['pending'], 'fa-hourglass-half', '#d98e3f'],
-            ['หาไม่เจอเลย', $stats['not_found'], 'fa-magnifying-glass-minus', '#c0392b'],
-            ['เติมให้แล้ว', $stats['fulfilled'], 'fa-circle-check', '#2e8b57'],
-            ['7 วันล่าสุด', $stats['last_7d'], 'fa-calendar-week', 'var(--ink)'],
-        ] as [$label, $val, $icon, $color])
-        <div class="tp-card" style="padding:14px 16px;">
-            <div class="tp-muted" style="font-size:.75rem;display:flex;align-items:center;gap:6px;">
-                <i class="fas {{ $icon }}"></i> {{ $label }}
-            </div>
-            <div class="tp-num" style="font-size:1.5rem;font-weight:800;margin-top:4px;color:{{ $color }};">
-                {{ number_format($val) }}
-            </div>
-        </div>
-        @endforeach
-    </div>
+    <x-royal.stats :items="[
+        ['label' => 'คำขอทั้งหมด', 'value' => number_format($stats['total']), 'icon' => 'fa-inbox', 'note' => 'ไม่ซ้ำ '.number_format($stats['unique_queries'])],
+        ['label' => 'รอดำเนินการ', 'value' => number_format($stats['pending']), 'icon' => 'fa-hourglass-half', 'tone' => 'warning'],
+        ['label' => 'หาไม่เจอเลย', 'value' => number_format($stats['not_found']), 'icon' => 'fa-magnifying-glass-minus', 'tone' => 'danger'],
+        ['label' => 'เติมให้แล้ว', 'value' => number_format($stats['fulfilled']), 'icon' => 'fa-circle-check', 'tone' => 'success'],
+        ['label' => '7 วันล่าสุด', 'value' => number_format($stats['last_7d']), 'icon' => 'fa-calendar-week'],
+    ]" />
 
-    {{-- ตัวกรอง --}}
-    <div class="tp-card" style="padding:14px 16px;">
-        <form method="GET" style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;">
-            <input type="hidden" name="mode" value="{{ $mode }}">
-            <input type="text" name="q" value="{{ $search }}" placeholder="ค้นคำที่ลูกค้าขอ..."
-                   class="tp-input" style="flex:1;min-width:200px;">
-            <select name="status" class="tp-input" style="min-width:150px;">
+    <section class="tr-card">
+        <x-royal.toolbar :action="route('admin.lazada-hub.wishes.index')" search="q" placeholder="ค้นคำที่ลูกค้าขอ..." :keep="['mode']">
+            <select name="status" class="tr-select" aria-label="สถานะ">
                 <option value="">ทุกสถานะ</option>
                 @foreach($statuses as $s)
                     <option value="{{ $s }}" @selected($status === $s)>
@@ -61,120 +35,109 @@
                     </option>
                 @endforeach
             </select>
-            <button type="submit" class="tp-btn tp-btn--primary"><i class="fas fa-filter"></i> กรอง</button>
-            <a href="{{ route('admin.lazada-hub.wishes.index', ['mode' => $mode === 'grouped' ? 'raw' : 'grouped']) }}"
-               class="tp-btn">
-                {{ $mode === 'grouped' ? '📋 ดูรายครั้ง' : '🧮 ดูแบบจัดกลุ่ม' }}
-            </a>
-        </form>
-    </div>
-
-    @if(session('success'))
-        <div class="tp-card" style="padding:12px 16px;border-left:4px solid #2e8b57;">{{ session('success') }}</div>
-    @endif
-    @if(session('error'))
-        <div class="tp-card" style="padding:12px 16px;border-left:4px solid #c0392b;">{{ session('error') }}</div>
-    @endif
-
-    {{-- ตาราง --}}
-    <div class="tp-card" style="padding:0;overflow:hidden;">
+            <x-slot:actions>
+                <a href="{{ route('admin.lazada-hub.wishes.index', ['mode' => $mode === 'grouped' ? 'raw' : 'grouped']) }}" class="tr-btn">
+                    <i class="fas {{ $mode === 'grouped' ? 'fa-list' : 'fa-layer-group' }}" aria-hidden="true"></i> {{ $mode === 'grouped' ? 'ดูรายครั้ง' : 'ดูแบบจัดกลุ่ม' }}
+                </a>
+            </x-slot:actions>
+        </x-royal.toolbar>
         @if($rows->count() === 0)
-            <div style="text-align:center;padding:44px 20px;">
-                <i class="fas fa-comments" style="font-size:2.2rem;opacity:.3;"></i>
-                <p style="margin:14px 0 0;font-weight:600;">ยังไม่มีคำขอจากลูกค้า</p>
-                <p class="tp-muted" style="margin:6px 0 0;font-size:.85rem;">
+            <div class="text-center [padding:44px_20px]">
+                <i class="fas fa-comments text-[2.2rem] [opacity:.3]"></i>
+                <p class="[margin:14px_0_0] font-semibold">ยังไม่มีคำขอจากลูกค้า</p>
+                <p class="text-tr-muted [margin:6px_0_0] text-[.85rem]">
                     เมื่อลูกค้าถามหาสินค้าที่คลังเรายังไม่มี น้อง Eve จะจดไว้ที่นี่อัตโนมัติ
                 </p>
             </div>
         @else
-        <div style="overflow-x:auto;">
-            <table style="width:100%;border-collapse:collapse;font-size:.88rem;">
+        <div class="tr-table-wrap">
+            <table class="tr-table">
                 <thead>
-                    <tr class="tp-inset">
+                    <tr>
                         @if($mode === 'grouped')
-                            <th style="text-align:left;padding:12px 14px;">คำที่ลูกค้าขอ</th>
-                            <th style="text-align:center;padding:12px 10px;">ถูกขอ</th>
-                            <th style="text-align:center;padding:12px 10px;">จำนวนคน</th>
-                            <th style="text-align:center;padding:12px 10px;">หาไม่เจอ</th>
-                            <th style="text-align:right;padding:12px 10px;">งบ</th>
-                            <th style="text-align:left;padding:12px 10px;">ขอล่าสุด</th>
-                            <th style="text-align:center;padding:12px 14px;">จัดการ</th>
+                            <th>คำที่ลูกค้าขอ</th>
+                            <th class="text-center">ถูกขอ</th>
+                            <th class="text-center">จำนวนคน</th>
+                            <th class="text-center">หาไม่เจอ</th>
+                            <th class="num">งบ</th>
+                            <th>ขอล่าสุด</th>
+                            <th class="act text-center">จัดการ</th>
                         @else
-                            <th style="text-align:left;padding:12px 14px;">คำที่ลูกค้าขอ</th>
-                            <th style="text-align:left;padding:12px 10px;">ลูกค้า</th>
-                            <th style="text-align:center;padding:12px 10px;">ผลค้น</th>
-                            <th style="text-align:right;padding:12px 10px;">งบ</th>
-                            <th style="text-align:center;padding:12px 10px;">สถานะ</th>
-                            <th style="text-align:left;padding:12px 10px;">เมื่อ</th>
-                            <th style="text-align:center;padding:12px 14px;">จัดการ</th>
+                            <th>คำที่ลูกค้าขอ</th>
+                            <th>ลูกค้า</th>
+                            <th class="text-center">ผลค้น</th>
+                            <th class="num">งบ</th>
+                            <th class="text-center">สถานะ</th>
+                            <th>เมื่อ</th>
+                            <th class="act text-center">จัดการ</th>
                         @endif
                     </tr>
                 </thead>
                 <tbody>
                 @foreach($rows as $r)
-                    <tr style="border-top:1px solid var(--line);">
+                    <tr class="[border-top:1px_solid_var(--line)]">
                         @if($mode === 'grouped')
-                            <td style="padding:12px 14px;font-weight:600;">{{ $r->sample_query }}</td>
-                            <td style="text-align:center;padding:12px 10px;">
-                                <span class="tp-pill">{{ number_format($r->times_asked) }} ครั้ง</span>
+                            <td class="font-semibold" data-label="คำที่ลูกค้าขอ">{{ $r->sample_query }}</td>
+                            <td class="text-center" data-label="ถูกขอ">
+                                <span class="tr-pill">{{ number_format($r->times_asked) }} ครั้ง</span>
                             </td>
-                            <td style="text-align:center;padding:12px 10px;">{{ number_format($r->distinct_users) }}</td>
-                            <td style="text-align:center;padding:12px 10px;">
+                            <td class="text-center" data-label="จำนวนคน">{{ number_format($r->distinct_users) }}</td>
+                            <td class="text-center" data-label="หาไม่เจอ">
                                 @if($r->times_empty > 0)
-                                    <span style="color:#c0392b;font-weight:700;">{{ $r->times_empty }}</span>
+                                    <span class="[color:var(--tr-danger)] font-bold">{{ $r->times_empty }}</span>
                                 @else
-                                    <span class="tp-muted">—</span>
+                                    <span class="text-tr-muted">—</span>
                                 @endif
                             </td>
-                            <td style="text-align:right;padding:12px 10px;" class="tp-num">
+                            <td data-label="งบ" class="num">
                                 {{ $r->budget_max ? '≤ '.number_format((float) $r->budget_max).'฿' : '—' }}
                             </td>
-                            <td style="padding:12px 10px;" class="tp-muted">
+                            <td data-label="ขอล่าสุด" class="text-tr-muted">
                                 {{ \Illuminate\Support\Carbon::parse($r->last_asked_at)->diffForHumans() }}
                             </td>
-                            <td style="text-align:center;padding:12px 14px;">
-                                <form method="POST" action="{{ route('admin.lazada-hub.wishes.update') }}"
-                                      style="display:inline-flex;gap:6px;">
+                            <td class="act text-center">
+                                <form class="inline-flex gap-[6px]" method="POST" action="{{ route('admin.lazada-hub.wishes.update') }}"
+>
                                     @csrf
                                     <input type="hidden" name="query_key" value="{{ $r->sample_query }}">
-                                    <select name="status" class="tp-input" style="padding:4px 8px;font-size:.8rem;">
+                                    <select name="status" class="tr-select ![padding:4px_8px] !text-[.8rem]">
                                         <option value="fulfilled">เติมให้แล้ว</option>
                                         <option value="searching">กำลังหา</option>
                                         <option value="pending">รอดำเนินการ</option>
                                         <option value="none">ไม่เติม</option>
                                     </select>
-                                    <button class="tp-btn" style="padding:4px 10px;font-size:.8rem;">บันทึก</button>
+                                    <button class="tr-btn ![padding:4px_10px] !text-[.8rem]">บันทึก</button>
                                 </form>
                             </td>
                         @else
-                            <td style="padding:12px 14px;font-weight:600;">{{ $r->query }}</td>
-                            <td style="padding:12px 10px;">{{ $r->user?->name ?? 'ผู้เยี่ยมชม' }}</td>
-                            <td style="text-align:center;padding:12px 10px;">
+                            <td class="font-semibold" data-label="คำที่ลูกค้าขอ">{{ $r->query }}</td>
+                            <td data-label="ลูกค้า">{{ $r->user?->name ?? 'ผู้เยี่ยมชม' }}</td>
+                            <td class="text-center" data-label="ผลค้น">
                                 @if((int) $r->results_found === 0)
-                                    <span style="color:#c0392b;font-weight:700;">ไม่เจอ</span>
+                                    <span class="[color:var(--tr-danger)] font-bold">ไม่เจอ</span>
                                 @else
                                     {{ $r->results_found }}
                                 @endif
                             </td>
-                            <td style="text-align:right;padding:12px 10px;" class="tp-num">
+                            <td data-label="งบ" class="num">
                                 {{ $r->budget ? '≤ '.number_format((float) $r->budget).'฿' : '—' }}
                             </td>
-                            <td style="text-align:center;padding:12px 10px;">
-                                <span class="tp-pill">{{ $r->status }}</span>
+                            <td class="text-center" data-label="สถานะ">
+                                <span class="tr-pill">{{ $r->status }}</span>
                             </td>
-                            <td style="padding:12px 10px;" class="tp-muted">{{ $r->created_at?->diffForHumans() }}</td>
-                            <td style="text-align:center;padding:12px 14px;">
-                                <form method="POST" action="{{ route('admin.lazada-hub.wishes.update') }}"
-                                      style="display:inline-flex;gap:6px;">
+                            <td data-label="เมื่อ" class="text-tr-muted">{{ $r->created_at?->diffForHumans() }}</td>
+                            <td class="act text-center">
+                                <form class="inline-flex gap-[6px]" method="POST" action="{{ route('admin.lazada-hub.wishes.update') }}"
+>
                                     @csrf
                                     <input type="hidden" name="id" value="{{ $r->id }}">
-                                    <select name="status" class="tp-input" style="padding:4px 8px;font-size:.8rem;">
+                                    <select name="status" class="tr-select ![padding:4px_8px] !text-[.8rem]">
                                         <option value="fulfilled">เติมให้แล้ว</option>
                                         <option value="searching">กำลังหา</option>
                                         <option value="pending">รอดำเนินการ</option>
                                         <option value="none">ไม่เติม</option>
                                     </select>
-                                    <button class="tp-btn" style="padding:4px 10px;font-size:.8rem;">บันทึก</button>
+                                    <button class="tr-btn ![padding:4px_10px] !text-[.8rem]">บันทึก</button>
                                 </form>
                             </td>
                         @endif
@@ -183,22 +146,22 @@
                 </tbody>
             </table>
         </div>
-        <div style="padding:12px 16px;">{{ $rows->links() }}</div>
+        <div class="[padding:12px_16px]">{{ $rows->links('components.royal.pagination') }}</div>
         @endif
     </div>
 
     {{-- คำอธิบายวิธีใช้ --}}
-    <div class="tp-card" style="padding:16px 18px;">
-        <h3 style="font-size:.95rem;font-weight:700;margin:0 0 8px;">📌 เอาไปใช้ต่อยังไง</h3>
-        <ol class="tp-muted" style="font-size:.85rem;line-height:1.9;margin:0;padding-left:20px;">
+    <div class="tr-card ![padding:16px_18px]">
+        <h3 class="text-[.95rem] font-bold [margin:0_0_8px]"><i class="fas fa-thumbtack" aria-hidden="true"></i> เอาไปใช้ต่อยังไง</h3>
+        <ol class="text-tr-muted text-[.85rem] [line-height:1.9] m-0 pl-[20px]">
             <li>ดูคำที่ <strong>ถูกขอบ่อย</strong> และ <strong>หาไม่เจอ</strong> — นั่นคือช่องว่างในคลังที่ชัดที่สุด</li>
             <li>กด "ดาวน์โหลด CSV" เอาคำเหล่านั้นไปใช้เป็นคำค้นตอนเก็บสินค้าเข้าคลังรอบถัดไป</li>
             <li>เติมเข้าไฟล์ <code>database/data/lazada-catalog-products.json</code> แล้วรัน
                 <code>php artisan lazada:mu-import 2 --file=...</code></li>
             <li>กลับมาเปลี่ยนสถานะเป็น "เติมให้แล้ว" เพื่อไม่ให้ค้างในคิว</li>
         </ol>
-        <p class="tp-muted" style="font-size:.8rem;margin:10px 0 0;line-height:1.7;">
-            ⚠️ น้อง Eve ค้นสินค้าจาก Lazada สดๆ เองไม่ได้ (ต้องใช้คุกกี้ในเบราว์เซอร์ที่ล็อกอินค้าง
+        <p class="text-tr-muted text-[.8rem] [margin:10px_0_0] [line-height:1.7]">
+            <i class="fas fa-triangle-exclamation" aria-hidden="true"></i> น้อง Eve ค้นสินค้าจาก Lazada สดๆ เองไม่ได้ (ต้องใช้คุกกี้ในเบราว์เซอร์ที่ล็อกอินค้าง
             เซิร์ฟเวอร์ยิงเองไม่ได้) จึงจดคำขอไว้ที่นี่แทน แล้วให้คนเติมเข้าคลังเมื่อพร้อม
         </p>
     </div>

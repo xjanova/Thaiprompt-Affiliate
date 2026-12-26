@@ -77,6 +77,7 @@ class PosPaymentRequestController extends Controller
         $validator = Validator::make($request->all(), [
             'address_id' => 'required|integer|min:1',
             'pin' => 'required|string|max:20',
+            'expected_total' => 'nullable|numeric|min:0',
         ], [
             'address_id.required' => 'กรุณาเลือกที่อยู่จัดส่ง',
             'address_id.integer' => 'ที่อยู่จัดส่งไม่ถูกต้อง',
@@ -99,12 +100,15 @@ class PosPaymentRequestController extends Controller
                 (int) $request->input('address_id'),
                 (string) $request->input('pin'),
                 $idempotencyKey,
-                ClientAppBuild::fromRequest($request) // ไรเดอร์รอบ 2: build แอปที่จ่าย (ตัดสินการสแกนส่งมอบ)
+                ClientAppBuild::fromRequest($request), // ไรเดอร์รอบ 2: build แอปที่จ่าย (ตัดสินการสแกนส่งมอบ)
+                $request->filled('expected_total') ? (float) $request->input('expected_total') : null
             );
 
             return response()->json([
                 'success' => true,
-                'message' => 'ชำระเงินสำเร็จ กำลังหาไรเดอร์มารับสินค้าที่ร้าน',
+                'message' => ($result['rider_requested'] ?? true)
+                    ? 'ชำระเงินสำเร็จ กำลังหาไรเดอร์มารับสินค้าที่ร้าน'
+                    : 'ชำระเงินสำเร็จ ร้านจะเรียกไรเดอร์ให้อีกครั้ง',
                 'data' => $result,
             ]);
         } catch (PosDeliveryException $e) {

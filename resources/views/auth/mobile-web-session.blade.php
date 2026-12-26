@@ -20,7 +20,7 @@
         <div style="text-align:center; margin-bottom:20px;">
             <div class="tp-tile" style="width:60px; height:60px; border-radius:18px; font-size:28px; margin:0 auto 14px;">🔐</div>
             <h1 style="font-size:1.35rem; font-weight:800; color:var(--ink); margin:0;">ยืนยันการเข้าสู่ระบบเว็บไซต์</h1>
-            <p class="tp-muted" style="margin:6px 0 0; font-size:.88rem;">เปิดจากแอปไทยพร๊อมท์ — ตรวจสอบชื่อบัญชีก่อนดำเนินการต่อ</p>
+            <p class="tp-muted" style="margin:6px 0 0; font-size:.88rem;">เปิดจากแอปไทยพร้อม — ตรวจสอบชื่อบัญชีก่อนดำเนินการต่อ</p>
         </div>
 
         {{-- บัญชีที่จะเข้าสู่ระบบ --}}

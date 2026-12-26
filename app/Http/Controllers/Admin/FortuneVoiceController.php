@@ -31,7 +31,7 @@ class FortuneVoiceController extends Controller
     /**
      * Provider ที่รองรับ (ใช้ validate)
      */
-    protected const PROVIDERS = 'minimax,openai_tts,google_tts,gtts';
+    protected const PROVIDERS = 'minimax,openai_tts,google_tts,gtts,xdreamer';
 
     /**
      * แสดงหน้าจัดการเสียง
@@ -182,10 +182,11 @@ class FortuneVoiceController extends Controller
     protected function checkAllProviders(FortuneTellingSetting $settings): array
     {
         $list = [
-            ['name' => 'minimax', 'label' => '🎙️ MiniMax (premium, primary)'],
-            ['name' => 'openai_tts', 'label' => '🎙️ OpenAI TTS (paid)'],
-            ['name' => 'google_tts', 'label' => '🎙️ Google Cloud TTS (ฟรี 1M/เดือน)'],
-            ['name' => 'gtts', 'label' => '🆓 gTTS (Google Translate, ไม่ต้องตั้ง key)'],
+            ['name' => 'minimax', 'label' => 'MiniMax (premium, primary)'],
+            ['name' => 'openai_tts', 'label' => 'OpenAI TTS (paid)'],
+            ['name' => 'google_tts', 'label' => 'Google Cloud TTS (ฟรี 1M/เดือน)'],
+            ['name' => 'gtts', 'label' => 'gTTS (Google Translate, ไม่ต้องตั้ง key)'],
+            ['name' => 'xdreamer', 'label' => 'X-DREAMER · ElevenLabs V3 (เสียงแม่หมอ)'],
         ];
 
         $checks = [];
@@ -194,7 +195,7 @@ class FortuneVoiceController extends Controller
             $available = $instance && $instance->isAvailable();
             $checks[] = array_merge($row, [
                 'available' => $available,
-                'hint' => $available ? '✅ พร้อมใช้' : '❗ ยังตั้งค่าไม่ครบ (ดู "แก้ปัญหาที่พบบ่อย" ด้านล่าง)',
+                'hint' => $available ? 'พร้อมใช้' : 'ยังตั้งค่าไม่ครบ (ดู "แก้ปัญหาที่พบบ่อย" ด้านล่าง)',
                 'is_primary' => ($settings->voice_summary_primary_provider ?? 'minimax') === $row['name'],
                 'in_fallback' => is_array($settings->voice_summary_fallback_providers)
                     && in_array($row['name'], $settings->voice_summary_fallback_providers, true),
@@ -214,6 +215,7 @@ class FortuneVoiceController extends Controller
             'openai_tts' => new OpenAITtsProvider($settings, app(\App\Services\AiApiKeyPoolService::class)),
             'google_tts' => new GoogleCloudTtsProvider($settings),
             'gtts' => new GttsProvider,
+            'xdreamer' => new \App\Services\Tts\XDreamerTtsProvider($settings),
             default => null,
         };
     }
@@ -265,7 +267,7 @@ class FortuneVoiceController extends Controller
         $settings = FortuneTellingSetting::getSettings();
         $settings->update($validated);
 
-        return back()->with('success', '✅ บันทึกการตั้งค่าเสียงสำเร็จ');
+        return back()->with('success', 'บันทึกการตั้งค่าเสียงสำเร็จ');
     }
 
     /**
@@ -301,7 +303,7 @@ class FortuneVoiceController extends Controller
             'voice_config' => $voiceConfig ?: null,
         ]);
 
-        return back()->with('success', '✅ บันทึกคลิป "'.$clip->title.'" สำเร็จ (กดสร้างเสียงใหม่ถ้าแก้ข้อความ)');
+        return back()->with('success', 'บันทึกคลิป "'.$clip->title.'" สำเร็จ (กดสร้างเสียงใหม่ถ้าแก้ข้อความ)');
     }
 
     /**
@@ -420,10 +422,10 @@ class FortuneVoiceController extends Controller
             'upload+mp3' => ' (แปลงเป็น mp3 อัตโนมัติ — พร้อมส่ง Facebook)',
             default => in_array($ext, ['mp3', 'm4a'], true)
                 ? ''
-                : ' ⚠️ ระบบไม่มี ffmpeg แปลงไฟล์ — ฟอร์แมต .'.$ext.' อาจส่งบน Facebook ไม่ได้ (แนะนำ mp3)',
+                : ' ระบบไม่มี ffmpeg แปลงไฟล์ — ฟอร์แมต .'.$ext.' อาจส่งบน Facebook ไม่ได้ (แนะนำ mp3)',
         };
 
-        return back()->with('success', '✅ อัปโหลดเสียงคลิป "'.$clip->title.'" สำเร็จ'.$note);
+        return back()->with('success', 'อัปโหลดเสียงคลิป "'.$clip->title.'" สำเร็จ'.$note);
     }
 
     /**
@@ -434,14 +436,14 @@ class FortuneVoiceController extends Controller
     protected function groupLabels(): array
     {
         return [
-            'sales_nudge' => '🔔 กล่องกระตุ้นการขาย',
-            'consent' => '📜 กติกาก่อนดูดวง',
-            'birthdate' => '🎂 ขั้นตอนกรอกวันเกิด',
-            'payment' => '💰 การชำระเงิน',
-            'welcome' => '👋 ทักทาย',
-            'celtic' => '🔮 Celtic 99 / เลือกไพ่',
-            'deep' => '🌙 ดูดวง 39 (Deep)',
-            'other' => '🎧 อื่นๆ',
+            'sales_nudge' => 'กล่องกระตุ้นการขาย',
+            'consent' => 'กติกาก่อนดูดวง',
+            'birthdate' => 'ขั้นตอนกรอกวันเกิด',
+            'payment' => 'การชำระเงิน',
+            'welcome' => 'ทักทาย',
+            'celtic' => 'Celtic 99 / เลือกไพ่',
+            'deep' => 'ดูดวง 39 (Deep)',
+            'other' => 'อื่นๆ',
         ];
     }
 }

@@ -1,5 +1,5 @@
 /**
- * ตลาดสด — หน้าแรกฝั่งผู้ซื้อ (ธีมรอยัล น้ำเงินกรมท่า-ทอง ตามม็อกที่เจ้าของอนุมัติ)
+ * ตลาดไทยพร้อม — หน้าแรกฝั่งผู้ซื้อ (ธีมรอยัล น้ำเงินกรมท่า-ทอง ตามม็อกที่เจ้าของอนุมัติ)
  *
  * - หัวน้ำเงินลายกนก: ชื่อหน้า + พื้นที่ค้นหาร้าน (แตะเพื่อเปลี่ยน) + ปุ่มออเดอร์/ตะกร้า
  * - ช่องค้นหาเมนู/ร้าน (ค้นจริงผ่าน q ของ API) · หมวดหมู่ · แบนเนอร์ (placement taladsod)
@@ -32,6 +32,7 @@ import {
   tapHaptic,
   type IconName,
 } from '@/components/ui';
+import { EveDockButton } from '@/components/eve/tour/EveTour';
 import { Field, FormSheet } from '@/components/shop';
 import {
   FollowedShopBubble,
@@ -618,9 +619,10 @@ export default function TaladsodHomeScreen() {
             <View style={styles.topRow}>
               <GlassIconButton icon="caret-left" weight="bold" accessibilityLabel="ย้อนกลับ" onPress={goBack} />
               <View style={styles.flex} />
+              <EveDockButton />
               <HeaderIconButton
                 icon="receipt"
-                label="ออเดอร์ตลาดสดของฉัน"
+                label="ออเดอร์ตลาดไทยพร้อมของฉัน"
                 onPress={() => router.push((isAuthenticated ? '/taladsod/orders' : '/login') as never)}
               />
               <TaladsodCartButton />
@@ -629,7 +631,7 @@ export default function TaladsodHomeScreen() {
 
           <View style={styles.hero}>
             <Text accessibilityRole="header" style={[typography.serifLg, { color: colors.onHeader }]}>
-              ตลาดสด
+              ตลาดไทยพร้อม
             </Text>
             <Text style={[typography.bodySm, { color: colors.onHeaderMuted }]}>อาหารร้อนๆ ของสด จากร้านใกล้บ้าน</Text>
             <Pressable
@@ -665,7 +667,7 @@ export default function TaladsodHomeScreen() {
               placeholderTextColor={colors.textFaint}
               returnKeyType="search"
               onSubmitEditing={() => setSearch(searchInput.trim())}
-              accessibilityLabel="ค้นหาเมนูในตลาดสด"
+              accessibilityLabel="ค้นหาเมนูในตลาดไทยพร้อม"
               style={[typography.body, styles.searchInput, { color: colors.textStrong }]}
             />
             {searchInput.length > 0 && (

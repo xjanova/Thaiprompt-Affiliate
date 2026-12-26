@@ -69,7 +69,7 @@ class FreshMarketMobileVendorTest extends TestCase
         FreshMarketSetting::clearCache();
 
         FreshMarketSetting::create([
-            'brand_name' => 'ตลาดสดทดสอบ',
+            'brand_name' => 'ตลาดไทยพร้อมทดสอบ',
             'ai_provider' => 'groq',
             'ai_model' => 'llama-3.3-70b-versatile',
             'platform_fee_percentage' => 0,
@@ -85,6 +85,8 @@ class FreshMarketMobileVendorTest extends TestCase
         Setting::set('pricing.fresh_market_gp_rate', '0', 'float', 'pricing');
         Setting::set('fresh_market.auto_approve_sellers', '1', 'boolean', 'fresh_market');
         Setting::set('rider.require_deposit', '0', 'boolean', 'rider');
+        // ชุดนี้ใช้ปุ่ม "รับของแล้ว" แบบเดิม → ปิดบังคับสแกนรับของที่ร้าน (2026-12-17)
+        Setting::set('rider.pickup_scan_required', '0', 'boolean', 'rider');
         Setting::set('rider.dispatch_mode', 'broadcast', 'string', 'rider');
 
         $this->buyer = User::factory()->create(['name' => 'ผู้ซื้อทดสอบ']);
@@ -563,12 +565,14 @@ class FreshMarketMobileVendorTest extends TestCase
 
         $this->postJson(route('taladsod.seller.close'))->assertOk()->assertJsonPath('data.is_open', false);
 
-        // สลับเป็นร้านประจำที่ (มีที่อยู่ร้าน) → เปิดตามที่อยู่ร้าน ตำแหน่งปัจจุบันถูกลบ
+        // สลับเป็นร้านประจำที่ (มีที่อยู่ร้าน) → ตำแหน่งปัจจุบันถูกลบ
+        // (2026-12-23) เดิมเปิดร้านให้เอง ทั้งที่เจ้าของเพิ่งกดปิด → ตอนนี้คงสถานะเดิมจนกว่าเจ้าของกดเปิด
         $this->postJson(route('taladsod.seller.mobile-mode'), ['is_mobile' => 0])
             ->assertOk()
             ->assertJsonPath('data.is_mobile', false)
-            ->assertJsonPath('data.is_open', true);
+            ->assertJsonPath('data.is_open', false);
         $this->assertNull($this->seller->fresh()->current_latitude);
+        $this->postJson(route('taladsod.seller.open'), [])->assertOk()->assertJsonPath('data.is_open', true);
     }
 
     // ===== Helpers =====
@@ -576,6 +580,7 @@ class FreshMarketMobileVendorTest extends TestCase
     private function makeRider(): Rider
     {
         $user = User::factory()->create();
+        $user->forceFill(['kyc_status' => 'approved', 'kyc_verified_at' => now()])->save(); // ไรเดอร์ต้องผ่าน eKYC ก่อนเปิดรับงาน/รับงาน (2026-10-13)
 
         $rider = new Rider;
         $rider->forceFill([

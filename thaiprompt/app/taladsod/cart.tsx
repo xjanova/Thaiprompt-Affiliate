@@ -1,5 +1,5 @@
 /**
- * ตะกร้าตลาดสด — แยกตามร้าน (1 ร้าน = 1 ออเดอร์)
+ * ตะกร้าตลาดไทยพร้อม — แยกตามร้าน (1 ร้าน = 1 ออเดอร์)
  *
  * - server เป็นข้อมูลหลัก: ทุกการแก้ไขแทนตะกร้าทั้งใบด้วยค่าที่ server ตอบ
  * - กด +/− รัวๆ → รวมเป็นคำสั่งเดียวหลังหยุดกด 450ms
@@ -37,10 +37,13 @@ import {
   Icon,
   PriceText,
   Screen,
+  TpixPrice,
+  TpixTotal,
   formatBaht,
   resultHaptic,
 } from '@/components/ui';
-import { Field, FormSheet, QuantityStepper } from '@/components/shop';
+import { Field, FormSheet, NoticeBanner, QuantityStepper } from '@/components/shop';
+import { useTpixSpot } from '@/stores/tpixPriceStore';
 import {
   OptionPicker,
   ShopAvatar,
@@ -55,6 +58,7 @@ import {
   type OptionSelection,
 } from '@/components/taladsod';
 import { IconTile, Notice, floatBarShadow } from '@/components/taladsod/BuyerParts';
+import { cartFeeView } from '@/components/taladsod/cartFee';
 import {
   fmImageUri,
   getFmCartQuote,
@@ -141,6 +145,8 @@ const LineRow: React.FC<{
             <Text style={[typography.micro, { color: colors.textFaint }]}>{formatBaht(line.unit_price)} × {quantity}</Text>
           )}
         </View>
+        {/* 🪙 ราคาเหรียญ TPIX ของรายการนี้ (server ไม่ส่งป้าย → ใช้ราคาสด) */}
+        <TpixPrice tpix={line.tpix} thb={line.unit_price * quantity} quantity={quantity} spotFallback size="xs" />
         <View style={styles.lineActions}>
           <Pressable
             onPress={onEdit}
@@ -176,6 +182,8 @@ export default function TaladsodCartScreen() {
   const mountedRef = useMountedRef();
   const location = useBuyerLocation();
   const insets = useSafeAreaInsets();
+  // 🪙 ราคา TPIX สด (ใช้กับรายการที่ server ยังไม่ส่งป้ายราคาเหรียญ + ยอดค่าอาหารโดยประมาณ)
+  useTpixSpot(isAuthenticated);
 
   const [refreshing, setRefreshing] = useState(false);
   const [pendingQty, setPendingQty] = useState<Record<number, number>>({});
@@ -391,7 +399,7 @@ export default function TaladsodCartScreen() {
   // ---------- render ----------
   if (!isAuthenticated) {
     return (
-      <Screen title="ตะกร้าตลาดสด" scroll={false}>
+      <Screen title="ตะกร้าตลาดไทยพร้อม" scroll={false}>
         <EmptyState icon="lock-key" title="เข้าสู่ระบบก่อนนะ" message="เข้าสู่ระบบเพื่อดูตะกร้าและสั่งอาหาร" actionLabel="เข้าสู่ระบบ" onAction={() => router.push('/login')} />
       </Screen>
     );
@@ -399,7 +407,7 @@ export default function TaladsodCartScreen() {
 
   if (!cart && loadingCart) {
     return (
-      <Screen title="ตะกร้าตลาดสด" scroll={false}>
+      <Screen title="ตะกร้าตลาดไทยพร้อม" scroll={false}>
         <ActivityIndicator size="large" color={colors.gold} style={styles.loader} />
       </Screen>
     );
@@ -407,7 +415,7 @@ export default function TaladsodCartScreen() {
 
   if (!cart && cartError) {
     return (
-      <Screen title="ตะกร้าตลาดสด" scroll={false}>
+      <Screen title="ตะกร้าตลาดไทยพร้อม" scroll={false}>
         <EmptyState variant="error" message={cartError} onAction={() => useTaladsodCartStore.getState().refresh()} />
       </Screen>
     );
@@ -420,9 +428,10 @@ export default function TaladsodCartScreen() {
   const soloShop = shops.length === 1 ? shops[0] : null;
   // ที่ว่างท้ายเนื้อหา: แถบลอย (แถวสรุป + ปุ่มใหญ่ + ขอบ) หรือ safe area ปกติ
   const bottomSpace = soloShop ? 124 + Math.max(insets.bottom, spacing.md) : insets.bottom;
-  // ค่าส่งโดยประมาณของร้านในแถบลอย (มีเมื่อคำนวณได้แล้วเท่านั้น)
+  // ค่าส่งโดยประมาณของร้านในแถบลอย (มีเมื่อคำนวณได้แล้วเท่านั้น) — ค่าที่ผู้ซื้อจ่ายจริง (ตรงกับหน้าชำระเงิน)
   const soloQuote = soloShop ? quotes[soloShop.seller_id] : undefined;
-  const soloFee = soloShop?.can_checkout && soloQuote?.state === 'ready' && soloQuote.quote.available ? soloQuote.quote.total_fee : null;
+  const soloFee =
+    soloShop?.can_checkout && soloQuote?.state === 'ready' && soloQuote.quote.available ? cartFeeView(soloQuote.quote).buyerFee : null;
 
   const checkoutButton = (shop: FmCartShop, style?: StyleProp<ViewStyle>) => (
     <Button3D
@@ -438,7 +447,7 @@ export default function TaladsodCartScreen() {
 
   return (
     <Screen
-      title="ตะกร้าตลาดสด"
+      title="ตะกร้าตลาดไทยพร้อม"
       subtitle={cart && cart.items_count > 0 ? `${cart.items_count} ชิ้น จาก ${cart.shops_count} ร้าน` : undefined}
       scroll={false}
     >
@@ -469,6 +478,7 @@ export default function TaladsodCartScreen() {
           />
         ) : (
           <>
+            <NoticeBanner tone="info" text="สินค้าร้านค้า ตลาดไทยพร้อม และฝากหิ้ว สั่งรวมกันไม่ได้ ต้องทำแยกคนละออเดอร์" />
             {!coords && (
               <Pressable
                 onPress={askQuoteLocation}
@@ -492,7 +502,8 @@ export default function TaladsodCartScreen() {
 
             {shops.map((shop) => {
               const q = quotes[shop.seller_id];
-              const name = shop.seller?.shop_name || 'ร้านตลาดสด';
+              const feeView = q?.state === 'ready' && q.quote.available ? cartFeeView(q.quote) : null;
+              const name = shop.seller?.shop_name || 'ร้านตลาดไทยพร้อม';
               const reason = !shop.seller?.is_available
                 ? 'ร้านนี้ปิดรับออเดอร์ชั่วคราว'
                 : !shop.is_open
@@ -553,7 +564,15 @@ export default function TaladsodCartScreen() {
                       <View style={styles.sumRow}>
                         <Icon name="bowl-food" size={15} color={colors.textMuted} />
                         <Text style={[typography.bodySm, styles.flex, { color: colors.textMuted }]}>ค่าอาหาร</Text>
-                        <PriceText amount={shop.subtotal} size="sm" tone="strong" />
+                        <View style={styles.sumValue}>
+                          <PriceText amount={shop.subtotal} size="sm" tone="strong" />
+                          <TpixTotal
+                            thb={shop.subtotal}
+                            lines={shop.items.map((l) => ({ tpix: l.tpix, quantity: l.quantity, thb: l.line_total }))}
+                            size="xs"
+                            align="right"
+                          />
+                        </View>
                       </View>
                       {shop.can_checkout && q && (
                         <View style={styles.sumRow}>
@@ -562,7 +581,8 @@ export default function TaladsodCartScreen() {
                             {q.state === 'ready' && q.quote.available
                               ? `ค่าส่งไรเดอร์ (${[
                                   q.quote.distance_km !== null ? formatDistance(q.quote.distance_km) : null,
-                                  q.quote.estimated_duration_minutes ? `~${formatDuration(q.quote.estimated_duration_minutes)}` : null,
+                                  // เวลาวิ่งร้าน → ลูกค้าอย่างเดียว ยังไม่รวมเตรียมของ (ช่วงเวลาเต็มอยู่หน้าชำระเงิน)
+                                  q.quote.estimated_duration_minutes ? `ช่วงส่ง ~${formatDuration(q.quote.estimated_duration_minutes)}` : null,
                                 ]
                                   .filter(Boolean)
                                   .join(' · ')})`
@@ -571,13 +591,25 @@ export default function TaladsodCartScreen() {
                           {q.state === 'loading' ? (
                             <ActivityIndicator size="small" color={colors.gold} />
                           ) : q.state === 'ready' && q.quote.available ? (
-                            <PriceText amount={q.quote.total_fee} size="sm" tone="strong" />
+                            // ค่าส่งที่ผู้ซื้อจ่ายจริง (buyer_fee) — ตรงกับหน้าชำระเงินและยอดที่ server เก็บ
+                            feeView?.free ? (
+                              <Text style={[typography.caption, styles.freeText, { color: colors.success }]}>ส่งฟรี</Text>
+                            ) : (
+                              <PriceText amount={feeView?.buyerFee ?? 0} size="sm" tone="strong" />
+                            )
                           ) : (
                             <Text style={[typography.caption, { color: colors.warning }]}>
                               {q.state === 'ready' ? q.quote.message || 'ส่งไม่ถึง' : 'คำนวณไม่ได้'}
                             </Text>
                           )}
                         </View>
+                      )}
+                      {shop.can_checkout && !!feeView && feeView.shopPays > 0 && (
+                        <Text style={[typography.micro, { color: colors.success }]}>
+                          {feeView.free
+                            ? `ร้านออกค่าส่ง ${formatBaht(feeView.shopPays)} ให้คุณ`
+                            : `ร้านช่วยออกค่าส่ง ${formatBaht(feeView.shopPays)} แล้ว`}
+                        </Text>
                       )}
                       {shop.can_checkout && q?.state === 'ready' && !q.quote.available && (
                         <Text style={[typography.micro, { color: colors.textMuted }]}>นัดรับที่ร้านได้ เลือกตอนชำระเงินนะ</Text>
@@ -622,10 +654,11 @@ export default function TaladsodCartScreen() {
             <ShopAvatar image={soloShop.seller?.shop_image || null} isMobile={!!soloShop.seller?.is_mobile} size={38} isOpen={soloShop.is_open} />
             <View style={styles.flex}>
               <Text numberOfLines={1} style={[typography.serifSm, { color: colors.textStrong }]}>
-                {soloShop.seller?.shop_name || 'ร้านตลาดสด'}
+                {soloShop.seller?.shop_name || 'ร้านตลาดไทยพร้อม'}
               </Text>
               <Text numberOfLines={1} style={[typography.caption, { color: colors.textMuted }]}>
-                {soloShop.items_count} ชิ้น{soloFee !== null ? ` · ค่าส่งประมาณ ${formatBaht(soloFee)}` : ''}
+                {soloShop.items_count} ชิ้น
+                {soloFee !== null ? (soloFee > 0 ? ` · ค่าส่งประมาณ ${formatBaht(soloFee)}` : ' · ส่งฟรี (ร้านออกให้)') : ''}
               </Text>
             </View>
           </View>
@@ -857,6 +890,13 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: spacing.sm,
     minHeight: 26,
+  },
+  sumValue: {
+    flexShrink: 1,
+    alignItems: 'flex-end',
+  },
+  freeText: {
+    fontWeight: '700',
   },
   checkoutBtn: {
     marginTop: spacing.lg,

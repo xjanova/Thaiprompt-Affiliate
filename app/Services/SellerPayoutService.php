@@ -13,6 +13,9 @@ use App\Models\Setting;
 use App\Models\User;
 use App\Models\VendorStore;
 use App\Models\WalletTransaction;
+use App\Services\Pos\PosPlatformVatService;
+use App\Services\Wallet\WalletIncomeSource;
+use App\Support\TransactionGuard;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
@@ -26,7 +29,7 @@ use Illuminate\Support\Facades\Log;
  *     ไว้ในกระเป๋าแพลตฟอร์ม "seller_escrow" (เงินพักรอจ่ายผู้ขาย)
  *  2. ออเดอร์ส่งถึงแล้ว (delivered/completed) + ครบ holding_days (หรือส่งพัสดุแล้วเกิน N วันโดยลูกค้าไม่กดยืนยัน,
  *     หรือสินค้าดิจิทัลล้วนที่จ่ายแล้วครบ holding_days) → releaseLedger()
- *  3. releaseLedger: หักเงินพักออกจาก seller_escrow → หักหนี้ค้าง (ไม่เกิน 50%) → โอนเข้า wallet ผู้ขาย
+ *  3. releaseLedger: หักเงินพักออกจาก seller_escrow → หักหนี้ค้าง (แต่ละก้อนเข้ากระเป๋าแพลตฟอร์มของมันเอง) → โอนเข้า wallet ผู้ขาย
  *     → ledger = paid (ทำครั้งเดียว: lock ออเดอร์ + ledger และเช็ครายการ wallet ที่อ้างอิง ledger เดิม)
  *  4. ผู้ขายถอนเงินผ่าน WithdrawalService ปกติ (KYC + PIN + แอดมินอนุมัติ)
  *
@@ -50,11 +53,27 @@ class SellerPayoutService
 
     public const DEFAULT_SHIPPED_AUTO_RELEASE_DAYS = 14;
 
+    /** sub_type ของเงินหักหนี้ที่เข้ากองทุนคืนเงิน */
+    public const DEBT_COLLECTED_SUB_TYPE = 'debt_collected_from_earnings';
+
+    /**
+     * หนี้ที่ไม่ได้เกิดจากการคืนเงินลูกค้า → เงินที่หักได้ต้องเข้ากระเป๋าของมันเอง ไม่ใช่กองทุนคืนเงิน (2026-12-23)
+     * VAT ขายหน้าร้าน = เงินภาษีที่แพลตฟอร์มต้องนำส่ง · GP / ค่าไรเดอร์ตลาดไทยพร้อม = ค่าธรรมเนียมแพลตฟอร์ม
+     */
+    public const DEBT_SOURCE_WALLETS = [
+        PosPlatformVatService::DEBT_SOURCE => 'vat',
+        FreshMarketService::DEBT_SOURCE_GP => 'fee',
+        FreshMarketService::DEBT_SOURCE_RIDER_COST => 'fee',
+    ];
+
     /** สถานะออเดอร์ที่ถือว่าลูกค้าได้รับของแล้ว */
     public const DELIVERED_STATUSES = ['delivered', 'completed'];
 
     /** ไรเดอร์รอบ 2: สถานะการส่งมอบที่ถือว่าผู้ซื้อได้รับของแล้ว (สแกนครบ / ปลดเงินอัตโนมัติ / แอดมินปล่อย) */
     public const HANDOVER_DONE_STATUSES = ['completed', 'released'];
+
+    /** releaseEligible: ตรวจ ledger ได้ไม่เกิน limit × ค่านี้ ต่อรอบ (กันรอบเดียวไล่ทั้งตารางเมื่อมีรายการถูกข้ามจำนวนมาก) */
+    public const RELEASE_SCAN_FACTOR = 20;
 
     protected WalletService $wallets;
 
@@ -139,7 +158,8 @@ class SellerPayoutService
         $holding = $this->holdingDays();
 
         // ไรเดอร์รอบ 2: เงินพักที่ส่งมอบสำเร็จแล้ว (สแกนครบ/ปลดเงิน/แอดมินปล่อย) → พร้อมจ่ายทันที
-        if ($this->deferredHandoverDone($order)) {
+        // 🏪 รับที่ร้าน: ร้านยืนยันรหัสผู้ซื้อต่อหน้าแล้ว → พร้อมจ่ายทันทีเช่นกัน
+        if ($this->deferredHandoverDone($order) || $order->storePickupDone()) {
             return $order->delivered_at ? Carbon::parse($order->delivered_at) : now();
         }
 
@@ -223,6 +243,12 @@ class SellerPayoutService
                                         ->whereIn('delivery_handovers.status', self::HANDOVER_DONE_STATUSES);
                                 });
                         })
+                        // 0b) 🏪 รับที่ร้าน: ร้านยืนยันรหัสผู้ซื้อแล้ว → จ่ายทันที (ไม่พัก)
+                            ->orWhere(function ($p) {
+                                $p->where('orders.delivery_method', Order::DELIVERY_PICKUP)
+                                    ->whereNotNull('orders.store_picked_up_at')
+                                    ->whereIn('orders.status', self::DELIVERED_STATUSES);
+                            })
                         // 1) ส่งถึงแล้ว + ครบระยะพักเงิน
                             ->orWhere(function ($d) use ($deliveredBefore) {
                                 $d->whereIn('orders.status', self::DELIVERED_STATUSES)
@@ -262,21 +288,47 @@ class SellerPayoutService
      */
     public function releaseEligible(int $limit = 100, ?Carbon $now = null): array
     {
-        $ids = $this->eligibleQuery($now)->limit(max(1, $limit))->pluck('id');
+        $limit = max(1, $limit);
 
-        $result = ['checked' => $ids->count(), 'credited' => 0, 'skipped' => 0, 'failed' => 0, 'total_credited' => 0.0, 'errors' => []];
+        // 🐛 แก้ 2026-12-18: เดิมหยิบแค่ limit รายการแรก (เรียงตาม id) ทุกรอบ — รายการที่ถูกข้าม/ผิดพลาด
+        //    (ร้านถูกระงับ, wallet ปิด, ออเดอร์ยังไม่พร้อม, ไม่พบผู้ขาย) ยังเป็น pending จึงถูกหยิบซ้ำทุกรอบ
+        //    พอรายการแบบนี้กองอยู่ที่ id ต้น ๆ ครบ limit ก็ไม่มีผู้ขายคนอื่นได้เงินอีกเลย
+        //    ตอนนี้ไล่ต่อด้วย id cursor ข้ามรายการที่จ่ายไม่ได้ จนจ่ายได้ครบ limit หรือหมดรายการ
+        //    โดยตรวจไม่เกิน limit × RELEASE_SCAN_FACTOR รายการต่อรอบ
+        $maxChecked = $limit * self::RELEASE_SCAN_FACTOR;
+        $lastId = 0;
 
-        foreach ($ids as $id) {
-            $outcome = $this->releaseLedger((int) $id, $now);
+        $result = ['checked' => 0, 'credited' => 0, 'skipped' => 0, 'failed' => 0, 'total_credited' => 0.0, 'errors' => []];
 
-            if ($outcome['status'] === 'credited') {
-                $result['credited']++;
-                $result['total_credited'] = round($result['total_credited'] + $outcome['credited'], 2);
-            } elseif ($outcome['status'] === 'failed') {
-                $result['failed']++;
-                $result['errors'][] = ['id' => (int) $id, 'reason' => $outcome['reason']];
-            } else {
-                $result['skipped']++;
+        while ($result['credited'] < $limit && $result['checked'] < $maxChecked) {
+            $ids = $this->eligibleQuery($now)
+                ->where('earnings_ledger.id', '>', $lastId)
+                ->limit($limit)
+                ->pluck('id');
+
+            if ($ids->isEmpty()) {
+                break;
+            }
+
+            foreach ($ids as $id) {
+                if ($result['credited'] >= $limit || $result['checked'] >= $maxChecked) {
+                    break;
+                }
+
+                $lastId = (int) $id;
+                $result['checked']++;
+
+                $outcome = $this->releaseLedger((int) $id, $now);
+
+                if ($outcome['status'] === 'credited') {
+                    $result['credited']++;
+                    $result['total_credited'] = round($result['total_credited'] + $outcome['credited'], 2);
+                } elseif ($outcome['status'] === 'failed') {
+                    $result['failed']++;
+                    $result['errors'][] = ['id' => (int) $id, 'reason' => $outcome['reason']];
+                } else {
+                    $result['skipped']++;
+                }
             }
         }
 
@@ -347,7 +399,7 @@ class SellerPayoutService
                     return $this->outcome('skipped', 'store_suspended');
                 }
 
-                $wallet = $this->wallets->getOrCreateWallet($seller);
+                $wallet = $this->wallets->getOrCreateShopWallet($seller);
                 if (! $wallet->isActive()) {
                     Log::warning('SellerPayout: seller wallet inactive, payout postponed', [
                         'ledger_id' => $ledger->id,
@@ -361,11 +413,13 @@ class SellerPayoutService
                 $riderShipping = min($original, $this->riderShippingShare($ledger, $order));
                 $payable = round(max(0.0, $original - $riderShipping), 2);
 
-                // หักหนี้ค้าง (ไม่เกิน 50% ของรายได้ครั้งนี้ ตามนโยบาย DebtCollectionService)
+                // หักหนี้ค้าง (100% ของรายได้ครั้งนี้ ตามนโยบาย DebtCollectionService::INCOME_COLLECTION_RATE)
                 $debtCollected = 0.0;
+                $debtBySource = [];
                 if ($payable > 0) {
                     $debt = $this->debts->collectDebtFromEarning((int) $ledger->user_id, $payable, (int) $ledger->id);
                     $debtCollected = round(min($payable, (float) ($debt['collected'] ?? 0)), 2);
+                    $debtBySource = (array) ($debt['by_source'] ?? []);
                 }
                 $credit = round($payable - $debtCollected, 2);
 
@@ -391,19 +445,9 @@ class SellerPayoutService
                     ]);
                 }
 
-                // เงินที่หักหนี้ → กองทุนคืนเงิน (หนี้เกิดจากการคืนเงินลูกค้าที่แพลตฟอร์มออกไปก่อน)
+                // เงินที่หักหนี้ → กระเป๋าตามที่มาของหนี้ (VAT หน้าร้าน / GP ตลาดไทยพร้อม / ที่เหลือเข้ากองทุนคืนเงิน)
                 if ($debtCollected > 0) {
-                    $debtTx = PlatformWallet::getRefundPoolWallet()->addFunds(
-                        $debtCollected,
-                        'debt_collected_from_earnings',
-                        self::WALLET_REFERENCE_TYPE,
-                        (int) $ledger->id,
-                        ['order_id' => $order->id, 'seller_id' => $seller->id]
-                    );
-                    $debtTx->update([
-                        'related_user_id' => $seller->id,
-                        'description' => "หักหนี้จากรายได้ผู้ขาย ออเดอร์ #{$order->order_number}",
-                    ]);
+                    $this->creditCollectedDebt($debtCollected, $debtBySource, (int) $ledger->id, $order, (int) $seller->id);
                 }
 
                 $walletTx = null;
@@ -419,6 +463,8 @@ class SellerPayoutService
                             'order_id' => $order->id,
                             'order_number' => $order->order_number,
                             'ledger_id' => $ledger->id,
+                            // 🧾 ร้านไม่จด VAT → หัก ณ ที่จ่ายตอนถอนเงินก้อนนี้ (WithdrawalTaxService)
+                            'income_source' => WalletIncomeSource::forLedger($ledger),
                         ]
                     );
                 }
@@ -449,8 +495,11 @@ class SellerPayoutService
                 }
 
                 return $this->outcome('credited', 'ok', $credit, $debtCollected, $riderShipping, $walletTx?->id);
-            });
+            }, TransactionGuard::ATTEMPTS);
         } catch (\Throwable $e) {
+            // ชนล็อก (deadlock) = MySQL ย้อนทั้ง transaction แล้ว → ห้ามไปต่อ ให้เริ่มใหม่ทั้งก้อน
+            TransactionGuard::rethrowIfAborted($e);
+
             Log::error('SellerPayout: release ledger failed', [
                 'ledger_id' => $ledgerId,
                 'error' => $e->getMessage(),
@@ -460,7 +509,7 @@ class SellerPayoutService
         }
 
         if ($notify !== null) {
-            $this->notifySeller(...$notify);
+            NotificationService::sendAfterCommit(fn () => $this->notifySeller(...$notify));
         }
 
         return $outcome;
@@ -505,6 +554,9 @@ class SellerPayoutService
                     ]);
                     $reversed = $amount;
                 } catch (\Throwable $e) {
+                    // ชนล็อก (deadlock) = MySQL ย้อนทั้ง transaction แล้ว → ห้ามไปต่อ ให้เริ่มใหม่ทั้งก้อน
+                    TransactionGuard::rethrowIfAborted($e);
+
                     // escrow ไม่มีเงินก้อนนี้ (ledger เก่าก่อนมีระบบพักเงิน) → แพลตฟอร์มออกส่วนต่างเอง
                     $shortfall = $amount;
                     Log::warning('SellerPayout: escrow reversal shortfall', [
@@ -526,9 +578,73 @@ class SellerPayoutService
     }
 
     /**
+     * แบ่งยอดหนี้ที่หักได้ตามกระเป๋าแพลตฟอร์มปลายทาง — คิดเป็นสตางค์ ผลรวมทุกก้อน = $total เสมอ
+     *
+     * @param  array<string, float>  $bySource  ยอดที่หักได้แยกตาม source_type ของหนี้ (WalletDebt::deductAllDebts)
+     * @return array{vat: float, fee: float, refund_pool: float}
+     */
+    public static function platformWalletSplit(float $total, array $bySource): array
+    {
+        $left = (int) round($total * 100);
+        $parts = ['vat' => 0, 'fee' => 0];
+
+        foreach ($bySource as $source => $amount) {
+            $wallet = self::DEBT_SOURCE_WALLETS[$source] ?? null;
+            if ($wallet === null) {
+                continue;
+            }
+            $take = min($left, max(0, (int) round((float) $amount * 100)));
+            $parts[$wallet] += $take;
+            $left -= $take;
+        }
+
+        return ['vat' => $parts['vat'] / 100, 'fee' => $parts['fee'] / 100, 'refund_pool' => $left / 100];
+    }
+
+    /**
+     * ลงเงินที่หักหนี้ได้เข้ากระเป๋าแพลตฟอร์มแต่ละใบ (เรียกใน transaction ของ releaseLedger — จ่ายซ้ำไม่ได้)
+     *
+     * @param  array<string, float>  $bySource
+     */
+    private function creditCollectedDebt(float $total, array $bySource, int $ledgerId, Order $order, int $sellerId): void
+    {
+        $split = self::platformWalletSplit($total, $bySource);
+        $meta = ['order_id' => $order->id, 'seller_id' => $sellerId, 'debt_by_source' => $bySource];
+        $entries = [];
+
+        if ($split['vat'] > 0) {
+            $entries[] = [
+                app(PlatformRevenueService::class)->collectVat($split['vat'], self::WALLET_REFERENCE_TYPE, $ledgerId, $meta),
+                'VAT ขายหน้าร้านที่ร้านค้างอยู่ หักจากรายได้',
+            ];
+        }
+        if ($split['fee'] > 0) {
+            $entries[] = [
+                PlatformWallet::getFeeWallet()->addFunds($split['fee'], FreshMarketService::PLATFORM_GP_DEBT, self::WALLET_REFERENCE_TYPE, $ledgerId, $meta),
+                'ค่า GP / ค่าไรเดอร์ตลาดไทยพร้อมที่ร้านค้างอยู่ หักจากรายได้',
+            ];
+        }
+        if ($split['refund_pool'] > 0) {
+            $entries[] = [
+                PlatformWallet::getRefundPoolWallet()->addFunds($split['refund_pool'], self::DEBT_COLLECTED_SUB_TYPE, self::WALLET_REFERENCE_TYPE, $ledgerId, $meta),
+                'หักหนี้จากรายได้ผู้ขาย',
+            ];
+        }
+
+        foreach ($entries as [$tx, $label]) {
+            $tx->update([
+                'related_user_id' => $sellerId,
+                'description' => "{$label} ออเดอร์ #{$order->order_number}",
+            ]);
+        }
+    }
+
+    /**
      * สรุปรายได้ผู้ขาย (หน้า wallet ร้านค้า / API)
      *
-     * @return array{pending_amount: float, pending_count: int, waiting_delivery_count: int, next_release_at: ?string, paid_amount: float, paid_count: int, holding_days: int}
+     * awaiting_handover_* = ออเดอร์ไรเดอร์ที่ลูกค้าจ่ายแล้วแต่ยังไม่ส่งมอบ (เงินพัก — ยังไม่มีแถวรายได้ จึงไม่รวมใน pending_amount)
+     *
+     * @return array{pending_amount: float, pending_count: int, waiting_delivery_count: int, awaiting_handover_amount: float, awaiting_handover_count: int, next_release_at: ?string, paid_amount: float, paid_count: int, holding_days: int}
      */
     public function summaryForSeller(int $userId): array
     {
@@ -536,16 +652,67 @@ class SellerPayoutService
 
         $pending = (clone $base)->whereIn('status', [EarningsLedger::STATUS_PENDING, EarningsLedger::STATUS_AVAILABLE]);
         $nextRelease = (clone $pending)->whereNotNull('available_at')->min('available_at');
+        $awaiting = $this->awaitingHandoverFor($userId);
 
         return [
             'pending_amount' => round((float) (clone $pending)->sum('net_amount'), 2),
             'pending_count' => (int) (clone $pending)->count(),
             'waiting_delivery_count' => (int) (clone $pending)->whereNull('available_at')->count(),
+            'awaiting_handover_amount' => $awaiting['amount'],
+            'awaiting_handover_count' => $awaiting['count'],
             'next_release_at' => $nextRelease ? Carbon::parse($nextRelease)->toIso8601String() : null,
             'paid_amount' => round((float) (clone $base)->where('status', EarningsLedger::STATUS_PAID)->sum('net_amount'), 2),
             'paid_count' => (int) (clone $base)->where('status', EarningsLedger::STATUS_PAID)->count(),
             'holding_days' => $this->holdingDays(),
         ];
+    }
+
+    /**
+     * เงินที่ร้านจะได้จากออเดอร์ไรเดอร์ที่จ่ายแล้วแต่ยังไม่ส่งมอบ (settlement_deferred)
+     *
+     * ออเดอร์แบบนี้ยังไม่มีแถว earnings_ledger จนกว่าจะส่งมอบ → หน้า wallet เคยแสดง "รอโอน 0 บาท" ทั้งที่ลูกค้าจ่ายแล้ว
+     * ยอดต่อออเดอร์มาจาก sellerPayoutFor ตัวเดียวกับหน้าออเดอร์ (ประมาณการ — โบนัส/ค่าส่งที่ร้านออกยังเปลี่ยนได้)
+     *
+     * @return array{amount: float, count: int}
+     */
+    public function awaitingHandoverFor(int $userId): array
+    {
+        $satang = 0;
+        $count = 0;
+
+        $orders = Order::query()
+            ->forSeller($userId)
+            ->where('payment_status', 'paid')
+            ->where('settlement_deferred', true)
+            ->whereNotIn('status', ['cancelled', 'refunded'])
+            ->whereNotExists(fn ($q) => $q->selectRaw('1')
+                ->from('earnings_ledger')
+                ->whereColumn('earnings_ledger.source_id', 'orders.id')
+                ->where('earnings_ledger.source_type', 'Order')
+                ->where('earnings_ledger.user_id', $userId)
+                ->where('earnings_ledger.earning_type', EarningsLedger::TYPE_SELLER_SALE)
+                ->where('earnings_ledger.status', '!=', EarningsLedger::STATUS_CANCELLED));
+
+        $distribution = app(OrderDistributionService::class);
+
+        foreach ($orders->lazyById(100) as $order) {
+            try {
+                $payout = $distribution->sellerPayoutFor($order, $userId);
+            } catch (\Throwable $e) {
+                Log::warning('SellerPayout: awaiting handover estimate failed', ['order_id' => $order->id, 'error' => $e->getMessage()]);
+
+                continue;
+            }
+
+            if ($payout === null) {
+                continue;
+            }
+
+            $satang += (int) round(max(0.0, (float) $payout['net_payout']) * 100);
+            $count++;
+        }
+
+        return ['amount' => round($satang / 100, 2), 'count' => $count];
     }
 
     /**
@@ -565,7 +732,8 @@ class SellerPayoutService
         }
 
         // ไรเดอร์รอบ 2: เงินพักที่ส่งมอบสำเร็จแล้ว → ปล่อยทันที (ผู้ซื้อยืนยันรับของแล้ว ไม่ต้องพัก)
-        if ($this->deferredHandoverDone($order)) {
+        // 🏪 รับที่ร้าน: ผู้ซื้อรับของต่อหน้าร้านแล้ว → ปล่อยทันที
+        if ($this->deferredHandoverDone($order) || $order->storePickupDone()) {
             return true;
         }
 
@@ -607,6 +775,39 @@ class SellerPayoutService
         $result = ['credited' => 0, 'total_credited' => 0.0];
 
         if (! (bool) $order->settlement_deferred) {
+            return $result;
+        }
+
+        $ids = EarningsLedger::where('source_type', 'Order')
+            ->where('source_id', $order->id)
+            ->where('earning_type', EarningsLedger::TYPE_SELLER_SALE)
+            ->whereIn('status', [EarningsLedger::STATUS_PENDING, EarningsLedger::STATUS_AVAILABLE])
+            ->orderBy('id')
+            ->pluck('id');
+
+        foreach ($ids as $id) {
+            $outcome = $this->releaseLedger((int) $id);
+            if ($outcome['status'] === 'credited') {
+                $result['credited']++;
+                $result['total_credited'] = round($result['total_credited'] + $outcome['credited'], 2);
+            }
+        }
+
+        return $result;
+    }
+
+    /**
+     * 🏪 รับที่ร้าน: ปล่อยรายได้ร้านทันทีหลังร้านยืนยันรหัสผู้ซื้อ (เรียกจาก SellerOrderService หลัง commit)
+     *
+     * ใช้ releaseLedger ตัวเดียวกับ cron (lock ออเดอร์ + ledger, กันจ่ายซ้ำ) — ยังไม่พร้อม = ข้าม ไม่ error
+     *
+     * @return array{credited: int, total_credited: float}
+     */
+    public function releaseStorePickupOrder(Order $order): array
+    {
+        $result = ['credited' => 0, 'total_credited' => 0.0];
+
+        if (! $order->storePickupDone()) {
             return $result;
         }
 

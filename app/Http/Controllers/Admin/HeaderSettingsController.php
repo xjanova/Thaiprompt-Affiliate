@@ -86,16 +86,11 @@ class HeaderSettingsController extends Controller
         ]);
 
         // Handle checkbox values
+        // เฉพาะช่องที่มีอยู่ในฟอร์มจริง — ช่องที่ฟอร์มไม่มีห้ามถูกเขียนทับเป็น "ปิด" ทุกครั้งที่บันทึก
         $checkboxFields = [
-            'header_border_bottom',
-            'header_shadow_on_scroll',
             'header_blur',
-            'header_transparent',
-            'header_transparent_on_scroll',
             'header_sticky_scroll',
-            'header_hide_on_scroll',
             'header_shrink_on_scroll',
-            'header_gradient',
             'header_show_logo',
             'header_logo_animated',
             'header_3d_enabled',

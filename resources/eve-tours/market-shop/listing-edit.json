@@ -1,0 +1,119 @@
+{
+  "id": "market-shop.listing-edit",
+  "group": "market-shop",
+  "title": "แก้ไขสินค้าตลาดไทยพร้อม",
+  "summary": "แก้ราคา จำนวน รูป ตัวเลือก ปิดขายชั่วคราว หรือลบสินค้า",
+  "pages": {
+    "web": [
+      "taladsod.listing.edit"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "แก้ไขสินค้า",
+      "body": "หน้านี้ใช้แก้เมนูที่ลงขายแล้ว แก้เฉพาะช่องที่ต้องการ แล้วกดบันทึกด้านล่าง ออเดอร์ที่สั่งไปแล้วใช้ราคาเดิมค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "title",
+      "title": "ชื่อเมนู",
+      "body": "ชื่อที่ลูกค้าเห็น ต้องไม่เว้นว่าง ด้านล่างแก้รายละเอียด หมวดหมู่ และความสดได้",
+      "target": {
+        "web": "market-shop.listing.title"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "price",
+      "title": "ราคาร้าน",
+      "body": "แก้เป็นราคาที่ร้านต้องการได้ ระบบคิดราคาที่ลูกค้าเห็นตอนสั่งส่งไรเดอร์ให้ใหม่เอง",
+      "target": {
+        "web": "market-shop.listing.price"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "calc",
+      "title": "ลูกค้าจ่ายเท่าไร ร้านได้เท่าไร",
+      "body": "ใส่ราคาแล้วกรอบนี้จะคำนวณให้ ฝั่งส่งไรเดอร์บวกค่า GP บนราคาร้าน ฝั่งรับเองไม่มี GP ทั้งสองแบบร้านได้ราคาร้านเต็ม",
+      "target": {
+        "web": "market-shop.listing.calc"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "stock",
+      "title": "จำนวนสินค้า",
+      "body": "เลือกทำตามสั่งหรือนับสต็อก ถ้านับสต็อก แก้จำนวนที่มีขายได้ เติมของแล้วเมนูที่ขึ้นว่าหมดจะกลับมาขาย ถ้ามีคนซื้อระหว่างที่คุณแก้ ระบบจะให้กรอกจำนวนใหม่",
+      "target": {
+        "web": "market-shop.listing.stock"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "available",
+      "title": "เปิดขายสินค้านี้",
+      "body": "ปิดสวิตช์เมื่อวันนี้ไม่ขายเมนูนี้ ลูกค้าจะไม่เห็นจนกว่าจะเปิดใหม่ ถ้าแอดมินระงับสินค้าไว้ สวิตช์นี้กดไม่ได้",
+      "target": {
+        "web": "market-shop.listing.available"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "images",
+      "title": "รูปสินค้า",
+      "body": "กด ตั้งเป็นหลัก เพื่อเลือกรูปแรกที่ลูกค้าเห็น กดกากบาทเพื่อเอารูปออก รวมรูปเดิมและรูปใหม่ได้ไม่เกิน 5 รูป รูปจะถูกลบจริงเมื่อกดบันทึก",
+      "target": {
+        "web": "market-shop.listing.images"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "options",
+      "title": "ตัวเลือกของเมนู",
+      "body": "เพิ่มกลุ่มใหม่จากปุ่มเหล่านี้ กลุ่มเดิมอยู่ด้านล่าง ท็อปปิ้งที่หมดชั่วคราวให้แตะ มีขาย ให้เปลี่ยนเป็น หมด ไม่ต้องลบ",
+      "target": {
+        "web": "market-shop.listing.options"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "save",
+      "title": "บันทึกหรือลบ",
+      "body": "กด บันทึกการแก้ไข เพื่อใช้ข้อมูลใหม่ ปุ่ม ลบสินค้า เอาเมนูออกจากร้านถาวร ระบบถามยืนยันก่อน และลบไม่ได้ถ้ายังมีออเดอร์ที่ทำไม่เสร็จ",
+      "target": {
+        "web": "market-shop.listing.save"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    }
+  ]
+}

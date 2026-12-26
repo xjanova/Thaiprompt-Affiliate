@@ -6,6 +6,7 @@ use App\Models\Notification;
 use App\Models\Setting;
 use App\Models\User;
 use App\Services\ExpoPushService;
+use App\Services\VoiceAlerts\OrderPushPolicy;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -31,6 +32,13 @@ use Illuminate\Support\Facades\Schema;
  *   - "จอง" แถวด้วย UPDATE ... WHERE push_sent = 0 (อะตอมมิก) ก่อนส่ง → รันซ้ำ/พร้อมกันส่งครั้งเดียว
  *   - ถ้าโค้ดส่วนอื่นยิง ExpoPushService::sendToUser() หัวข้อ+ข้อความเดียวกันไปแล้วเมื่อครู่
  *     (เช่นงานไรเดอร์ที่ยิง push เองด้วย) → ข้าม push แต่ยังคัดลอกลงกล่องแจ้งเตือนของแอป
+ *     กลับกัน ถ้าสะพานส่งของออเดอร์/งานนั้นไปก่อน ExpoPushService::sendToUser() ข้ามให้เอง
+ *
+ * ⚡ (2026-12-23) เรื่องของออเดอร์และไรเดอร์ (isOrderPush): เข้าคิว tpix-default ทันที ไม่หน่วง 5 วินาที
+ *   - บน production มี worker ตัวเดียว รัน --queue=tpix-default,default,tpix-low → คิวแรกถูกหยิบก่อนเสมอ
+ *     ❌ ห้ามเปลี่ยนเป็นชื่อคิวที่ไม่มี worker (งานค้างเงียบ ร้านไม่ได้ยินออเดอร์)
+ *   - ตรวจออเดอร์/งานซ้ำก่อนยิง (OrderPushPolicy) → รับ/ยกเลิกไปแล้วไม่ดังไล่หลัง · ร้านปิดไม่ใช้เสียงปลุก
+ *   - ส่งไม่ถึงเครื่องไหนเลย → ลองใหม่ได้อีก 2 ครั้ง (ถึงแม้แต่เครื่องเดียว = ไม่ลองซ้ำ)
  *
  * ❌ ห้ามใช้ LINE push แทน (โควต้า 300 ครั้ง/เดือน)
  * สวิตช์ปิดทั้งระบบ: settings.notifications.push_bridge_enabled = false
@@ -39,8 +47,17 @@ class SendNotificationPush implements ShouldQueue
 {
     use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
 
-    /** ห้าม retry อัตโนมัติ — ส่ง push ไปแล้วบางเครื่องแล้ว retry = เด้งซ้ำ */
-    public int $tries = 1;
+    /**
+     * ลองใหม่ได้เฉพาะเรื่องออเดอร์/ไรเดอร์ที่ยังส่งไม่ถึงเครื่องไหนเลย (deliverOrRetry)
+     * ตายกลางทางหลังจองแถวแล้ว = push_sent ยังเป็น true → รอบถัดไปไม่ส่งซ้ำ
+     */
+    public int $tries = 3;
+
+    /** หน่วงก่อนลองใหม่ (วินาที) — ข้อเสนองานไรเดอร์มีอายุแค่ 60 วินาที */
+    public const RETRY_DELAYS = [5, 15];
+
+    /** คิวของเรื่องออเดอร์/ไรเดอร์ — worker หยิบคิวนี้ก่อน default */
+    public const ORDER_QUEUE = 'tpix-default';
 
     public int $timeout = 60;
 
@@ -49,11 +66,18 @@ class SendNotificationPush implements ShouldQueue
 
     public function __construct(public int $notificationId) {}
 
+    /** @return array<int, int> */
+    public function backoff(): array
+    {
+        return self::RETRY_DELAYS;
+    }
+
     /**
      * ส่งงานนี้เข้าคิวแบบปลอดภัย (เรียกจาก NotificationService::create)
      *
-     * - queue แบบ async (database/redis): เข้าคิว default หลัง transaction commit + หน่วง 5 วินาที
-     *   (ให้ push ที่โค้ดต้นทางยิงเองมาก่อน ตัวกันซ้ำจะได้เห็น)
+     * - queue แบบ async (database/redis): เข้าคิวหลัง transaction commit
+     *     · ออเดอร์/ไรเดอร์ → คิว tpix-default ทันที
+     *     · เรื่องอื่น → คิว default + หน่วง 5 วินาที (ให้ push ที่โค้ดต้นทางยิงเองมาก่อน ตัวกันซ้ำจะได้เห็น)
      * - queue แบบ sync: รันหลังส่ง response แล้ว — ห้ามให้การยิง Expo (timeout 30 วิ) ถ่วง request
      */
     public static function dispatchFor(Notification $notification): void
@@ -73,6 +97,14 @@ class SendNotificationPush implements ShouldQueue
                 return;
             }
 
+            if (self::isOrderPush((string) $notification->type, is_array($notification->data) ? $notification->data : [])) {
+                self::dispatch((int) $notification->id)
+                    ->onQueue(self::ORDER_QUEUE)
+                    ->afterCommit();
+
+                return;
+            }
+
             self::dispatch((int) $notification->id)
                 ->onQueue('default')
                 ->afterCommit()
@@ -87,12 +119,29 @@ class SendNotificationPush implements ShouldQueue
     }
 
     /**
+     * เรื่องของออเดอร์หรืองานไรเดอร์ที่รอไม่ได้ไหม (คิวแรก + ลองใหม่เมื่อส่งไม่ถึง)
+     *
+     * ดูจากออเดอร์/งานที่ผูกมา ไม่ดูจากชื่อประเภท — "ร้านที่ติดตามเปิดแล้ว" ส่งทีละหลายพันคน ห้ามมาแซงออเดอร์
+     *
+     * @param  array<string, mixed>  $data
+     */
+    public static function isOrderPush(string $type, array $data): bool
+    {
+        return ! empty($data['voice'])
+            || ! empty($data['job_id'])
+            || ! empty($data['order_id'])
+            || in_array($type, ['delivery_update', 'rider_job_offer', 'rider_job_update'], true);
+    }
+
+    /**
      * แจ้งเตือนแบบไหนต้องส่งต่อเข้ามือถือ
      */
     public static function shouldDispatch(Notification $notification): bool
     {
         // broadcast ถึงทุกคน → ใช้ระบบ push campaign ของแอดมิน (MobilePushNotification) แทน
-        if ($notification->is_broadcast) {
+        // 🔔 (2026-10-16) ยกเว้นแอดมินเลือกผู้ใช้เอง (data.targeted) → ส่งรายคนผ่านสะพานนี้
+        $data = is_array($notification->data) ? $notification->data : [];
+        if ($notification->is_broadcast && empty($data['targeted'])) {
             return false;
         }
 
@@ -156,6 +205,14 @@ class SendNotificationPush implements ShouldQueue
             return;
         }
 
+        $data = is_array($notification->data) ? $notification->data : [];
+
+        // สถานะเปลี่ยนไปแล้วระหว่างรอคิว (ร้านรับแล้ว / ยกเลิก / งานมีคนรับ / ร้านปิด) → ไม่ส่งของเก่า (ยังอยู่ในกล่องแจ้งเตือน)
+        $decision = app(OrderPushPolicy::class)->decide((int) $user->id, (string) $notification->type, $data);
+        if (! $decision['send']) {
+            return;
+        }
+
         // จองแถวแบบอะตอมมิก — รันซ้ำ/พร้อมกันจะมีแค่ตัวเดียวที่ได้ส่ง
         $claimed = Notification::whereKey($notification->id)
             ->where('push_sent', false)
@@ -165,11 +222,10 @@ class SendNotificationPush implements ShouldQueue
         }
 
         // โค้ดต้นทางยิง push หัวข้อ+ข้อความนี้ไปเองแล้วเมื่อครู่ → ไม่ยิงซ้ำ (นับว่าส่งแล้ว)
-        if (ExpoPushService::wasRecentlyPushed((int) $user->id, $title, $body)) {
+        if (ExpoPushService::wasRecentlyPushed((int) $user->id, $title, $body, $data)) {
             return;
         }
 
-        $data = is_array($notification->data) ? $notification->data : [];
         $channel = in_array($data['channel'] ?? null, self::ANDROID_CHANNELS, true)
             ? $data['channel']
             : self::channelFor((string) $notification->type, (string) $notification->priority);
@@ -183,13 +239,17 @@ class SendNotificationPush implements ShouldQueue
         ]);
 
         try {
-            $result = $expo->sendToUser((int) $user->id, $title !== '' ? $title : 'แจ้งเตือน', $body, $payload);
+            $result = $expo->sendToUser((int) $user->id, $title !== '' ? $title : 'แจ้งเตือน', $body, $payload, [
+                'alarm' => $decision['alarm'],
+                'ttl' => $decision['ttl'],
+                'tag' => $decision['tag'],
+            ]);
         } catch (\Throwable $e) {
             $result = ['success' => 0, 'failed' => 1, 'errors' => [$e->getMessage()]];
         }
 
         if (($result['success'] ?? 0) < 1) {
-            // ไม่มีเครื่อง/ส่งไม่ผ่าน → คืนสถานะ (ไม่ retry เพื่อกันเด้งซ้ำ — ผู้ใช้ยังเห็นในกล่องแจ้งเตือน)
+            // ไม่มีเครื่อง/ส่งไม่ผ่าน → คืนสถานะ (ผู้ใช้ยังเห็นในกล่องแจ้งเตือน)
             Notification::whereKey($notification->id)->update(['push_sent' => false, 'push_sent_at' => null]);
 
             if (! empty($result['errors'])) {
@@ -199,7 +259,27 @@ class SendNotificationPush implements ShouldQueue
                     'errors' => array_slice((array) $result['errors'], 0, 3),
                 ]);
             }
+
+            // มีเครื่องแต่ส่งไม่ถึงเลย + เป็นเรื่องออเดอร์/ไรเดอร์ → ลองใหม่ (รอบหน้าตรวจสถานะออเดอร์ใหม่อีกครั้ง)
+            if (($result['failed'] ?? 0) > 0 && self::isOrderPush((string) $notification->type, $data)) {
+                $this->retryLater();
+            }
         }
+    }
+
+    /** คืนงานเข้าคิวเพื่อลองใหม่ (งานที่เข้าคิวไว้ก่อนอัปเดตระบบยังลองได้ครั้งเดียวตามเดิม) */
+    private function retryLater(): void
+    {
+        if (! $this->job) {
+            return;
+        }
+
+        $attempt = $this->attempts();
+        if ($attempt >= ($this->job->maxTries() ?? $this->tries)) {
+            return;
+        }
+
+        $this->release(self::RETRY_DELAYS[$attempt - 1] ?? 15);
     }
 
     /**
@@ -215,14 +295,28 @@ class SendNotificationPush implements ShouldQueue
             $existing = DB::table('user_notifications')
                 ->where('user_id', $user->id)
                 ->where('data->source_notification_id', $notification->id)
-                ->value('id');
-            if ($existing) {
-                return (int) $existing;
-            }
+                ->first(['id', 'title', 'body']);
 
             $data = is_array($notification->data) ? $notification->data : [];
             $data['source_notification_id'] = $notification->id;
             $data['source_type'] = $notification->type;
+
+            if ($existing) {
+                // การเตือนซ้ำของออเดอร์เดิมใช้แถวเดิม (OrderVoiceAlertService) → ปรับข้อความให้เป็นล่าสุด + ขึ้นเป็นยังไม่อ่าน
+                $inboxTitle = mb_substr($title !== '' ? $title : 'แจ้งเตือน', 0, 255);
+                if ($existing->title !== $inboxTitle || $existing->body !== $body) {
+                    DB::table('user_notifications')->where('id', $existing->id)->update([
+                        'title' => $inboxTitle,
+                        'body' => $body,
+                        'data' => json_encode($data, JSON_UNESCAPED_UNICODE),
+                        'is_read' => false,
+                        'read_at' => null,
+                        'updated_at' => now(),
+                    ]);
+                }
+
+                return (int) $existing->id;
+            }
 
             return (int) DB::table('user_notifications')->insertGetId([
                 'user_id' => $user->id,

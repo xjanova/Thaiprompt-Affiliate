@@ -1,0 +1,166 @@
+{
+  "id": "shop.order-shipping",
+  "group": "shop",
+  "title": "จัดการการจัดส่ง",
+  "summary": "ดูออเดอร์ที่รอจัดส่ง จัดส่งแล้ว และส่งสำเร็จ พร้อมปุ่มกรอกเลขพัสดุ เรียกไรเดอร์ และพิมพ์ใบส่งของ",
+  "pages": {
+    "web": [
+      "seller.orders.pending-shipping",
+      "seller.orders.shipped",
+      "seller.orders.delivered"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "การจัดส่งแยกตามขั้นตอน",
+      "body": "รอจัดส่ง: ชำระแล้วหรือเก็บเงินปลายทาง แต่ยังไม่ได้ส่ง\nจัดส่งแล้ว: กำลังเดินทางไปหาลูกค้า\nส่งสำเร็จ: ถึงมือลูกค้าแล้ว",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "tabs",
+      "title": "สลับขั้นตอน",
+      "body": "กดแท็บเพื่อสลับระหว่าง รอจัดส่ง จัดส่งแล้ว ส่งสำเร็จ หรือกลับไปหน้าคำสั่งซื้อทั้งหมด",
+      "target": {
+        "web": "shop.shipping.tabs"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "stats",
+      "title": "สรุปของหน้านี้",
+      "body": "การ์ดสรุปของขั้นตอนนี้ เช่น จำนวนออเดอร์และมูลค่ารวม",
+      "target": {
+        "web": "shop.shipping.stats"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "list",
+      "title": "รายการออเดอร์",
+      "body": "ออเดอร์ของขั้นตอนนี้ เรียงเป็นการ์ดทีละออเดอร์ ถ้าว่างแปลว่าไม่มีงานค้างในขั้นตอนนี้",
+      "target": {
+        "web": "shop.shipping.list"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "card",
+      "title": "ข้อมูลออเดอร์",
+      "body": "เลขที่ ป้ายสถานะ ชื่อและเบอร์ลูกค้า ที่อยู่ (หน้ารอจัดส่ง) และสินค้าที่ต้องเตรียม ส่งด้วยไรเดอร์จะเห็นสถานะไรเดอร์ ส่งพัสดุจะเห็นบริษัทขนส่งและเลขพัสดุ",
+      "target": {
+        "web": "shop.shipping.card"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "actions",
+      "title": "รายได้และปุ่มทำงาน",
+      "body": "ด้านขวาของการ์ดคือรายได้ร้านจากออเดอร์นี้ และปุ่มของขั้นตอนนั้น ด้านล่างการ์ดบอกเวลาที่สั่งและรอมานานเท่าไร",
+      "target": {
+        "web": "shop.shipping.actions"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "tracking",
+      "title": "กรอกเลขพัสดุ",
+      "body": "ออเดอร์ส่งพัสดุ: แพ็กของและส่งให้บริษัทขนส่งแล้ว กดปุ่ม กรอกเลขพัสดุ เพื่อบันทึกเลขให้ลูกค้าติดตามได้ ออเดอร์จะย้ายไปอยู่หน้า จัดส่งแล้ว",
+      "target": {
+        "web": "shop.shipping.tracking"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "call-rider",
+      "title": "เรียกไรเดอร์",
+      "body": "ออเดอร์ส่งด้วยไรเดอร์: เตรียมของให้พร้อมก่อน เลือกขนาดของ ตรวจน้ำหนักรวม ใส่โบนัสไรเดอร์ถ้าต้องการ แล้วเลือกว่าจะแจ้งทุกคนที่ว่างใกล้ร้านหรือเลือกไรเดอร์เอง กดปุ่ม เรียกไรเดอร์ ระบบจะถามยืนยันอีกครั้งก่อนเรียก",
+      "target": {
+        "web": "shop.shipping.call-rider"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "print",
+      "title": "พิมพ์ใบส่งของ",
+      "body": "เปิดใบส่งของในแท็บใหม่ สำหรับพิมพ์แปะกล่องหรือแนบไปกับสินค้า",
+      "target": {
+        "web": "shop.shipping.print"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "update",
+      "title": "อัปเดตสถานะ",
+      "body": "หน้า จัดส่งแล้ว: กด อัปเดตสถานะ เพื่อบันทึกความคืบหน้าระหว่างทาง เช่น กำลังนำส่ง หรือส่งถึงแล้ว",
+      "target": {
+        "web": "shop.shipping.update"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "history",
+      "title": "ประวัติการส่ง",
+      "body": "หน้า ส่งสำเร็จ: กด ประวัติการส่ง เพื่อดูเส้นทางการส่งย้อนหลังของออเดอร์",
+      "target": {
+        "web": "shop.shipping.history"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "chat",
+      "title": "แชทกับลูกค้า",
+      "body": "ปุ่ม แชท เปิดหน้าคุยกับลูกค้าของออเดอร์นี้ เช่น แจ้งเวลาส่งหรือสอบถามรายละเอียด",
+      "target": {
+        "web": "shop.shipping.chat"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "end",
+      "title": "เงินเข้ากระเป๋าเมื่อไร",
+      "body": "ส่งด้วยไรเดอร์หรือลูกค้ามารับที่ร้าน เงินเข้ากระเป๋าทันทีเมื่อส่งมอบ ส่งพัสดุ เงินเข้าหลังลูกค้าได้รับของและครบระยะพักเงิน ดูได้ที่เมนูกระเป๋าเงินค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    }
+  ]
+}

@@ -1,0 +1,48 @@
+/* หน้าแอดมิน: แบบบัตรสมาชิกและบัตรไรเดอร์ (ธีม royal ใช้ตัวแปร --tr-* สลับสว่าง/มืดเอง) */
+.idc-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 16px; }
+.idc-tile { display: flex; flex-direction: column; overflow: hidden; }
+.idc-tile__art { display: grid; place-items: center; height: 216px; padding: 14px; background: var(--tr-sunken); }
+.idc-tile canvas { display: block; max-width: 100%; max-height: 188px; width: auto; height: auto; border-radius: 9px; box-shadow: 0 8px 22px rgba(8, 14, 30, .3); }
+.idc-tile__b { display: flex; flex-direction: column; gap: 10px; flex: 1; padding: 14px 16px 16px; }
+.idc-tile__b h2 { margin: 0; font-size: 15.5px; font-weight: 600; color: var(--tr-ink); }
+.idc-tile__b .tr-btn { margin-top: auto; }
+
+.idc-work { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 18px; align-items: start; }
+.idc-left { position: sticky; top: 84px; }
+.idc-stage { position: relative; margin: 0 auto; max-width: 640px; border-radius: 3.7% / 5.9%; background: var(--tr-sunken); box-shadow: 0 14px 40px -12px rgba(8, 14, 30, .5); user-select: none; -webkit-user-select: none; }
+.idc-stage.is-tall { max-width: 330px; border-radius: 5.9% / 3.7%; }
+.idc-stage > canvas { display: block; width: 100%; height: auto; border-radius: inherit; }
+.idc-hit { position: absolute; padding: 0; border: 0; border-radius: 3px; background: transparent; cursor: grab; touch-action: none; outline: 1.5px dashed transparent; outline-offset: 2px; }
+.idc-hit::before { content: ""; position: absolute; inset: -5px; }
+.idc-hit:hover { outline-color: rgba(255, 255, 255, .8); }
+.idc-hit:active { cursor: grabbing; }
+.idc-hit.is-on { outline: 2px solid #2f7bff; box-shadow: 0 0 0 3.5px rgba(255, 255, 255, .85); }
+.idc-arts { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 10px; }
+.idc-art { padding: 5px; border: 1px solid var(--tr-border); border-radius: 10px; background: var(--tr-surface); font: inherit; font-size: 12px; color: var(--tr-ink); cursor: pointer; }
+.idc-art img { display: block; width: 100%; aspect-ratio: 85.6 / 54; object-fit: cover; border-radius: 6px; margin-bottom: 5px; }
+.idc-arts.is-tall .idc-art img { aspect-ratio: 54 / 85.6; }
+.idc-art.is-on { border-color: var(--tr-gold-line); box-shadow: 0 0 0 2px var(--tr-gold-line); font-weight: 600; }
+.idc-colors { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 12px; }
+.idc-colors input[type="color"] { width: 100%; height: 44px; padding: 4px; border: 1px solid var(--tr-field); border-radius: 10px; background: var(--tr-surface); cursor: pointer; }
+.idc-range { display: grid; grid-template-columns: 1fr auto; gap: 4px 10px; align-items: center; font-size: 13.5px; color: var(--tr-ink); }
+.idc-range input { grid-column: 1 / -1; width: 100%; height: 28px; }
+.idc-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 46px; border-bottom: 1px solid var(--tr-border); }
+.idc-row:last-child { border-bottom: 0; }
+.idc-row > button { flex: 1; min-height: 44px; padding: 0; border: 0; background: none; font: inherit; text-align: left; color: var(--tr-ink); cursor: pointer; }
+.idc-row > button.is-on { font-weight: 600; color: var(--tr-gold-ink); }
+.idc-user { display: grid; grid-template-columns: repeat(2, minmax(0, 480px)); justify-content: center; gap: 20px; }
+.idc-user.is-tall { grid-template-columns: repeat(2, minmax(0, 300px)); }
+.idc-user canvas { display: block; width: 100%; height: auto; border-radius: 3.7% / 5.9%; box-shadow: 0 14px 40px -12px rgba(8, 14, 30, .5); }
+.idc-user.is-tall canvas { border-radius: 5.9% / 3.7%; }
+
+@media (max-width: 1099px) {
+    .idc-work { grid-template-columns: minmax(0, 1fr); }
+    /* มือถือ: บัตรค้างอยู่บนจอระหว่างเลื่อนปรับค่า */
+    .idc-left { top: 64px; z-index: 5; }
+    .idc-stage { max-width: 420px; }
+    .idc-stage.is-tall { max-width: 190px; }
+}
+@media (max-width: 640px) {
+    .idc-user { grid-template-columns: minmax(0, 1fr); }
+    .idc-user.is-tall { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+}

@@ -35,6 +35,7 @@ class PricingEngineProductDbTest extends TestCase
 
         // ค่า pricing เริ่มต้นมาจาก data migration — CI โหลด schema dump ที่ข้ามมันไป ต้องใส่เอง (ก่อนตั้งค่าทับด้านล่าง)
         $this->runDataMigration('2026_09_25_120000_add_admin_gp_rate_and_pricing_settings.php');
+        $this->runDataMigration('2026_12_23_191200_start_new_shop_gp_free_rule.php');
 
         $this->categoryId = (int) DB::table('product_categories')->insertGetId([
             'name' => 'หมวดทดสอบราคา',
@@ -45,7 +46,7 @@ class PricingEngineProductDbTest extends TestCase
 
         $this->setMlm(false);
 
-        // ค่าที่ migration seed คือโปรฯ GP ฟรีช่วงเปิดตัว (0/0/0 + gp_free) — เทสต์ลำดับอำนาจ GP ใช้อัตราจริง
+        // ค่าที่ migration seed คืออัตรามาตรฐาน/ขั้นต่ำ 0 — เทสต์ลำดับอำนาจ GP ใช้อัตราจริง
         Setting::set('pricing.gp_free', '0', 'boolean', 'pricing');
         Setting::set('pricing.default_gp_rate', '15', 'float', 'pricing');
         Setting::set('pricing.min_gp_rate', '5', 'float', 'pricing');
@@ -103,18 +104,19 @@ class PricingEngineProductDbTest extends TestCase
         return Product::findOrFail($id);
     }
 
-    public function test_migration_adds_admin_gp_rate_and_launch_pricing_defaults(): void
+    public function test_migrations_leave_the_campaign_off_and_the_switch_still_works(): void
     {
         $this->assertTrue(Schema::hasColumn('products', 'admin_gp_rate'));
 
         // ค่าที่ migration seed (อ่านจากตารางตรงๆ เพราะ setUp ตั้งค่าทับเพื่อเทสต์อื่น)
         $seeded = DB::table('settings')->whereIn('key', [
-            'pricing.fresh_market_gp_rate', 'pricing.referral_pool_percent',
+            'pricing.gp_free', 'pricing.fresh_market_gp_rate', 'pricing.referral_pool_percent',
         ])->pluck('value', 'key');
-        $this->assertSame('0', (string) $seeded['pricing.fresh_market_gp_rate'], 'GP ตลาดสดช่วงเปิดตัว = 0');
+        $this->assertSame('0', (string) $seeded['pricing.gp_free'], 'ฟรีทั้งระบบปิดแล้ว ใช้เดือนฟรีของร้านใหม่แทน');
+        $this->assertSame('10', (string) $seeded['pricing.fresh_market_gp_rate']);
         $this->assertSame(0.0, (float) $seeded['pricing.referral_pool_percent']);
 
-        // โปรฯ GP ฟรีช่วงเปิดตัว: ร้านที่มีแพ็กเกจ 10% ก็ต้องได้ GP 0 จนกว่าแอดมินจะปิดโปรฯ
+        // แอดมินเปิดแคมเปญพิเศษ: ร้านที่มีแพ็กเกจ 10% ก็ต้องได้ GP 0 จนกว่าแอดมินจะปิด
         Setting::set('pricing.gp_free', '1', 'boolean', 'pricing');
         $seller = $this->sellerWithPackageStore(10);
         $info = (new PricingEngine)->gpRateInfoForProduct($this->product($seller));
@@ -159,7 +161,8 @@ class PricingEngineProductDbTest extends TestCase
         $b = (new PricingEngine)->quoteProduct($product);
 
         $this->assertSame(0.0, $b->referral_pool_amount, 'แอดมินตั้ง PV = 0 ต้องไม่หักค่าแนะนำ');
-        $this->assertSame(180.0, $b->seller_net);
+        // ราคา 200 = ราคาออนไลน์ที่บวก GP 10% แล้ว → ร้านได้ 200 ÷ 1.1
+        $this->assertSame(181.82, $b->seller_net);
     }
 
     public function test_custom_commission_per_pv_is_used_when_not_global(): void
@@ -197,7 +200,8 @@ class PricingEngineProductDbTest extends TestCase
         $b = (new PricingEngine)->quoteProduct($product);
 
         $this->assertSame(0.0, $b->referral_pool_amount);
-        $this->assertSame(180.0, $b->seller_net);
+        // ราคา 200 = ราคาออนไลน์ที่บวก GP 10% แล้ว → ร้านได้ 200 ÷ 1.1
+        $this->assertSame(181.82, $b->seller_net);
     }
 
     public function test_vat_follows_store_registration_flag(): void
@@ -205,6 +209,9 @@ class PricingEngineProductDbTest extends TestCase
         if (! Schema::hasColumn('vendor_stores', 'vat_registered')) {
             $this->markTestSkipped('vendor_stores.vat_registered ยังไม่มี (เพิ่มโดยงานฝั่งร้านค้า)');
         }
+
+        // โหมดเดิม (ปิด VAT ผู้ซื้อ) — ถอด VAT จากเงินร้านตามการจด VAT ของร้าน
+        \App\Models\Setting::set(PricingEngine::KEY_BUYER_VAT_ENABLED, '0', 'boolean', 'pricing');
 
         $seller = $this->sellerWithPackageStore(10);
         $product = $this->product($seller, ['price' => 107]);
@@ -214,6 +221,10 @@ class PricingEngineProductDbTest extends TestCase
         DB::table('vendor_stores')->where('user_id', $seller->id)->update(['vat_registered' => true]);
 
         $this->assertSame(7.0, (new PricingEngine)->quoteProduct($product->fresh())->vat_amount);
+
+        // เปิด VAT ผู้ซื้อ (ค่าเริ่มต้น) → ไม่ถอด VAT จากเงินร้านซ้ำ
+        \App\Models\Setting::set(PricingEngine::KEY_BUYER_VAT_ENABLED, '1', 'boolean', 'pricing');
+        $this->assertSame(0.0, (new PricingEngine)->quoteProduct($product->fresh())->vat_amount);
     }
 
     public function test_item_snapshot_fills_order_item(): void
@@ -226,8 +237,10 @@ class PricingEngineProductDbTest extends TestCase
 
         $this->assertSame(600.0, (float) $item->total);
         $this->assertSame(10.0, (float) $item->commission_rate);
-        $this->assertSame(60.0, (float) $item->commission_amount);
-        $this->assertSame(540.0, (float) $item->seller_earning);
+        // GP บวกเพิ่ม: 600 × 10/110
+        $this->assertSame(54.55, (float) $item->commission_amount);
+        $this->assertSame(545.45, (float) $item->seller_earning);
+        $this->assertSame('markup', $item->gp_mode);
     }
 
     public function test_package_gp_options_lists_active_packages_with_min_clamp(): void

@@ -22,20 +22,19 @@
     $th = 'padding:11px 14px; text-align:left; font-size:10.5px; font-weight:700; color:var(--ink2); text-transform:uppercase; letter-spacing:.4px; white-space:nowrap;';
     $td = 'padding:12px 14px; font-size:13px; color:var(--ink);';
     $row = 'border-top:1px solid color-mix(in srgb, var(--ink2) 13%, transparent);';
-    $newKey = session('new_api_key');
 @endphp
 
 @section('content')
 <div style="display:flex; flex-direction:column; gap:18px;">
 
     <x-seller-kit.header title="เครื่อง POS (Desktop / แท็บเล็ต)" icon="🖥️" crumb="ร้านค้า · POS"
-                         subtitle="สร้าง API Key เพื่อเชื่อมโปรแกรม POS บนเครื่องหน้าร้านเข้ากับร้านของคุณ" />
+                         subtitle="API Key และเครื่องที่เคยลงทะเบียนไว้ของร้าน" />
 
     @include('seller.pos.partials.nav')
 
     <x-seller-kit.errors />
 
-    <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:14px;">
+    <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:14px;" data-tour="shop.pos-terms.stats">
         <x-seller-kit.stat label="API Key ทั้งหมด" :value="number_format($stats['total_api_keys'])" icon="🔑" tone="info" />
         <x-seller-kit.stat label="Key ใช้งานได้" :value="number_format($stats['active_api_keys'])" icon="✅" tone="ok" />
         <x-seller-kit.stat label="เครื่องที่ลงทะเบียน" :value="number_format($stats['total_terminals'])" icon="🖥️" tone="violet" />
@@ -43,58 +42,17 @@
         <x-seller-kit.stat label="ออนไลน์ตอนนี้" :value="number_format($stats['online_terminals'])" icon="📡" tone="ok" hint="เห็นเครื่องภายใน 10 นาที" />
     </div>
 
-    {{-- API Key ใหม่ (แสดงครั้งเดียวหลังสร้าง) --}}
-    @if($newKey)
-        <div class="tp-card" x-data="{ copied: false }" style="border-left:4px solid var(--tp-ok, #5aa07e);">
-            <div style="display:flex; gap:12px; align-items:flex-start; flex-wrap:wrap;">
-                <span class="tp-tile" style="width:44px; height:44px; font-size:20px;" aria-hidden="true">🔑</span>
-                <div style="flex:1; min-width:220px;">
-                    <div class="tp-section-h">สร้าง API Key ใหม่สำเร็จ</div>
-                    <div style="font-size:12.5px; color:var(--ink2); margin-top:3px;">คัดลอกไปวางในโปรแกรม POS ตอนนี้เลย — เพื่อความปลอดภัย Key เต็มจะแสดงเฉพาะครั้งนี้</div>
-                    <div style="display:flex; flex-wrap:wrap; gap:8px; margin-top:10px; align-items:center;">
-                        <code class="tp-inset-sm tp-num" style="padding:10px 14px; border-radius:12px; font-size:13px; overflow-wrap:anywhere; user-select:all;">{{ $newKey }}</code>
-                        <button type="button" class="tp-btn tp-btn-primary tp-btn-sm"
-                                @click="navigator.clipboard.writeText(@js($newKey)).then(() => { copied = true; window.showNotification('คัดลอก API Key แล้ว', 'success'); })">
-                            <span x-text="copied ? '✓ คัดลอกแล้ว' : '📋 คัดลอก'"></span>
-                        </button>
-                    </div>
-                </div>
-            </div>
+    {{-- ปิดการสร้าง Key ใหม่ (2026-12-23) — โปรแกรม POS บนคอมพิวเตอร์ยังเปิดใช้ไม่ได้ --}}
+    <div class="tp-card" style="display:flex; flex-wrap:wrap; align-items:center; gap:14px;" data-tour="shop.pos-terms.notice">
+        <div style="flex:1; min-width:220px;">
+            <div class="tp-section-h">ยังไม่เปิดให้เชื่อมโปรแกรม POS บนคอมพิวเตอร์</div>
+            <div style="font-size:12.5px; color:var(--ink2); margin-top:4px; line-height:1.6;">ขายหน้าร้านผ่านหน้าขายบนเว็บได้ทันที ใช้ได้ทั้งคอมพิวเตอร์ แท็บเล็ต และมือถือ · API Key ที่เคยสร้างไว้บล็อกหรือลบได้ด้านล่าง</div>
         </div>
-    @endif
-
-    <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(300px,1fr)); gap:16px;">
-        {{-- สร้าง API Key --}}
-        <form method="POST" action="{{ route('seller.pos.api-keys.store') }}" class="tp-card" style="display:flex; flex-direction:column; gap:12px;"
-              x-data="{ busy: false }" @submit="busy = true">
-            @csrf
-            <div class="tp-section-h">➕ สร้าง API Key ใหม่</div>
-            <div>
-                <label for="k-name" style="font-size:12.5px; font-weight:700;">ชื่อเรียก (ไม่บังคับ)</label>
-                <input id="k-name" type="text" name="name" maxlength="255" value="{{ old('name') }}" placeholder="เช่น เครื่องหน้าร้าน, แคชเชียร์ 1" class="tp-input" style="margin-top:6px;">
-            </div>
-            <div>
-                <label for="k-desc" style="font-size:12.5px; font-weight:700;">รายละเอียด (ไม่บังคับ)</label>
-                <input id="k-desc" type="text" name="description" maxlength="500" value="{{ old('description') }}" class="tp-input" style="margin-top:6px;">
-            </div>
-            <button type="submit" class="tp-btn tp-btn-primary" :disabled="busy" :style="{ opacity: busy ? .6 : 1 }">🔑 สร้าง API Key</button>
-        </form>
-
-        {{-- วิธีเชื่อมเครื่อง --}}
-        <div class="tp-card" style="background:linear-gradient(120deg, color-mix(in srgb, var(--accent1) 14%, transparent), transparent 70%);">
-            <div class="tp-section-h">📖 วิธีเชื่อมโปรแกรม POS</div>
-            <ol style="margin:10px 0 0; padding-left:20px; font-size:13px; line-height:1.9;">
-                <li>กด “สร้าง API Key” แล้วคัดลอก Key ที่ได้</li>
-                <li>เปิดโปรแกรม POS แล้ววาง Key ในช่อง API Key</li>
-                <li>รหัสร้าน: <code class="tp-inset-sm tp-num" style="padding:2px 8px; border-radius:8px;">{{ $store->id }}</code></li>
-                <li>Server URL: <code class="tp-inset-sm" style="padding:2px 8px; border-radius:8px; overflow-wrap:anywhere;">{{ config('app.url') }}</code></li>
-                <li>กด Activate — เครื่องจะขึ้นในตารางด้านล่าง</li>
-            </ol>
-        </div>
+        <a href="{{ route('seller.pos.terminal') }}" class="tp-btn tp-btn-primary">🛒 เปิดหน้าขาย</a>
     </div>
 
     {{-- ตาราง API Keys --}}
-    <div class="tp-card" style="padding:0; overflow:hidden;">
+    <div class="tp-card" style="padding:0; overflow:hidden;" data-tour="shop.pos-terms.keys">
         <div class="tp-section-h" style="padding:16px 18px;">🔑 API Keys ของร้าน</div>
         @if($apiKeys->count() > 0)
             <div style="overflow-x:auto;">
@@ -140,12 +98,12 @@
                 </table>
             </div>
         @else
-            <x-seller-kit.empty icon="🔑" title="ยังไม่มี API Key" text="สร้าง Key แรกด้านบนเพื่อเชื่อมโปรแกรม POS" />
+            <x-seller-kit.empty icon="🔑" title="ยังไม่มี API Key" text="ไม่ต้องใช้ Key ถ้าขายผ่านหน้าขายบนเว็บ" />
         @endif
     </div>
 
     {{-- ตารางเครื่อง POS --}}
-    <div class="tp-card" style="padding:0; overflow:hidden;">
+    <div class="tp-card" style="padding:0; overflow:hidden;" data-tour="shop.pos-terms.machines">
         <div class="tp-section-h" style="padding:16px 18px;">🖥️ เครื่อง POS ที่ลงทะเบียนแล้ว</div>
         @if($terminals->count() > 0)
             <div style="overflow-x:auto;">
@@ -194,7 +152,7 @@
                 </table>
             </div>
         @else
-            <x-seller-kit.empty icon="🖥️" title="ยังไม่มีเครื่อง POS ลงทะเบียน" text="เมื่อกรอก API Key ในโปรแกรม POS แล้ว เครื่องจะขึ้นที่นี่โดยอัตโนมัติ" />
+            <x-seller-kit.empty icon="🖥️" title="ยังไม่มีเครื่อง POS ลงทะเบียน" text="หน้าขายบนเว็บดูได้ที่เมนูอุปกรณ์" />
         @endif
     </div>
 </div>

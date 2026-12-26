@@ -19,15 +19,30 @@ import {
   registerForPushNotifications,
   addNotificationReceivedListener,
   addNotificationResponseListener,
+  dismissAlerts,
+  ensureNotificationCategories,
+  ensureNotificationChannels,
   getNotificationData,
+  hasPendingNotificationTap,
   setupNotificationHandler,
 } from '@/services/notifications';
+import { OrderAlarmHost } from '@/components/alerts/OrderAlarmHost';
+import { handleIncomingNotification, stopOrderAlarmForData } from '@/components/alerts/orderAlarmService';
 import { stopJobTracking, stopLegacyGpsSharing, syncJobTrackingWithServer } from '@/services/location';
-import { routeForNotification } from '@/utils/notificationRouting';
+import { clearNotificationAction, rememberNotificationAction } from '@/components/alerts/notificationActions';
+import { ActionQueueHost } from '@/components/queue/ActionQueueHost';
+import { ModeDockLayout } from '@/components/work/ModeDock';
+import { resetStartScreen, skipStartScreen } from '@/services/startScreen';
+import { openNotificationTarget } from '@/utils/openNotification';
 import { isRestrictedNotification } from '@/utils/storePolicy';
 import { router } from 'expo-router';
 import { FONT_ASSETS, setFontsEnabled, useTheme } from '@/theme';
-import { ProfilePhotoGate } from '@/components/people/ProfilePhotoGate';
+import { KycGateHost } from '@/components/ekyc/KycGateHost';
+import { RiderPresenceKeeper } from '@/components/rider/RiderPresenceKeeper';
+import { AppUpdateHost } from '@/components/appUpdate/AppUpdateHost';
+import { EveTourProvider, EveTourHost } from '@/components/eve/tour/EveTour';
+import { useEkycStore } from '@/stores/ekycStore';
+import { refreshAllWidgets, resetWidgetsOnLogout } from '@/widgets/widgetTaskHandler';
 
 // ซ่อน native splash screen ทันทีเพื่อให้เห็น custom loading screen
 SplashScreen.hideAsync().catch(() => {});
@@ -94,7 +109,7 @@ const LoadingScreen = () => {
       </View>
 
       <RNText style={loadingStyles.appName}>{APP_INFO.NAME}</RNText>
-      <RNText style={loadingStyles.tagline}>ตลาดสด · ช้อป · ส่งของใกล้บ้าน</RNText>
+      <RNText style={loadingStyles.tagline}>ตลาดไทยพร้อม · ช้อป · ส่งของใกล้บ้าน</RNText>
 
       <View style={loadingStyles.track}>
         <Animated.View style={[loadingStyles.bar, { transform: [{ translateX: barX }] }]} />
@@ -244,9 +259,9 @@ export default function RootLayout() {
       } catch (error) {
         console.error('App prepare error:', error);
       } finally {
-        // ⭐ รอให้ครบเวลาขั้นต่ำก่อนแสดงหน้าแอพ
+        // ⭐ รอให้ครบเวลาขั้นต่ำก่อนแสดงหน้าแอพ — แตะแจ้งเตือนเข้ามา (งานใหม่/ออเดอร์) ไม่หน่วง พาไปหน้านั้นทันทีที่พร้อม
         const elapsed = Date.now() - startTime;
-        const remainingTime = Math.max(0, MIN_LOADING_TIME - elapsed);
+        const remainingTime = hasPendingNotificationTap() ? 0 : Math.max(0, MIN_LOADING_TIME - elapsed);
 
         if (remainingTime > 0) {
           await new Promise((resolve) => setTimeout(resolve, remainingTime));
@@ -282,6 +297,8 @@ export default function RootLayout() {
         sendHeartbeat().catch(() => {});
         // 📍 ไรเดอร์ที่กำลังติดตามตำแหน่งงานอยู่ → ตรวจกับ server ว่างานยังไม่จบ (ไม่มีการติดตาม = ไม่เรียก API)
         syncJobTrackingWithServer({ onlyIfTracking: true }).catch(() => {});
+        // 📱 วิดเจ็ตหน้าจอหลัก (Android): โหลดตัวเลขออเดอร์/งานไรเดอร์ใหม่ทุกครั้งที่กลับเข้าแอป
+        refreshAllWidgets().catch(() => {});
       }
       appState.current = nextAppState;
     });
@@ -302,6 +319,10 @@ export default function RootLayout() {
     try {
       // ตั้งค่า notification handler ก่อน
       setupNotificationHandler();
+      // ช่องแจ้งเตือน Android ต้องมีตั้งแต่เปิดแอป (ทั้งล็อกอินและยังไม่ล็อกอิน) — ไม่มีช่อง = แจ้งเตือนไม่ขึ้นเลย
+      ensureNotificationChannels().catch(() => {});
+      // ปุ่ม "รับงาน" / "รับ 15 นาที" บนแจ้งเตือน (จำไว้ในเครื่อง ใช้ได้แม้แอปปิดอยู่)
+      ensureNotificationCategories().catch(() => {});
 
       // Listener สำหรับเมื่อได้รับ notification (แอพเปิดอยู่)
       receivedSubscription = addNotificationReceivedListener((notification) => {
@@ -322,8 +343,7 @@ export default function RootLayout() {
           }
 
           // แสดง alert เมื่อได้รับ notification (เพราะ app เปิดอยู่)
-          // ใช้ setTimeout เพื่อให้ UI render เสร็จก่อน
-          setTimeout(() => {
+          const showDialog = () => {
             try {
               Alert.alert(
                 title,
@@ -332,9 +352,9 @@ export default function RootLayout() {
                   {
                     text: 'ดูเลย',
                     onPress: () => {
-                      // เปิดหน้าที่เกี่ยวข้อง (เช่น งานไรเดอร์ใหม่ → /rider-jobs) ผ่าน allowlist เดียวกับตอนกดแจ้งเตือน
+                      // เปิดหน้าที่เกี่ยวข้อง (เช่น งานไรเดอร์ใหม่ → หน้างานใบนั้น) ผ่าน allowlist เดียวกับตอนกดแจ้งเตือน
                       const data = notification?.request?.content?.data as Record<string, unknown> | undefined;
-                      router.push(routeForNotification(data) as never);
+                      openNotificationTarget(data).catch((e) => console.warn('Notification navigation error:', e));
                     },
                   },
                   {
@@ -347,7 +367,16 @@ export default function RootLayout() {
             } catch (alertError) {
               console.warn('Alert error:', alertError);
             }
-          }, 100);
+          };
+
+          // 🚨 ออเดอร์/ไรเดอร์: แสดงเป็นแจ้งเตือนมีเสียงบนช่องเดียวกับที่ส่งมา (เดิมเงียบ มีแค่กล่องข้อความ)
+          //    เรื่องอื่น หรือแสดงแจ้งเตือนไม่ได้ → กล่องข้อความแบบเดิม · เสียงทดสอบ/แจ้งเตือนที่แอปแสดงเอง → ไม่ทำอะไร
+          handleIncomingNotification(notification)
+            .catch((): 'dialog' => 'dialog')
+            .then((result) => {
+              // ใช้ setTimeout เพื่อให้ UI render เสร็จก่อน
+              if (result === 'dialog') setTimeout(showDialog, 100);
+            });
         } catch (e) {
           console.warn('Notification received handler error:', e);
         }
@@ -357,17 +386,27 @@ export default function RootLayout() {
       responseSubscription = addNotificationResponseListener((response) => {
         try {
           const data = getNotificationData(response);
+          // แตะแจ้งเตือนออเดอร์ = ร้านเห็นแล้ว → หยุดเสียงเตือนวน
+          stopOrderAlarmForData(data);
           // แจ้งเตือนระบบเครือข่ายที่หลุดมาจากถาดแจ้งเตือน → เปิดแอปหน้าแรกเฉยๆ ไม่พาไปหน้าที่เกี่ยวข้อง
           const content = response?.notification?.request?.content;
           if (isRestrictedNotification({ title: content?.title, body: content?.body, data: content?.data })) {
             return;
           }
 
+          // เปิดแอปเพราะแจ้งเตือน → ไปหน้าของแจ้งเตือน ไม่ใช่หน้าแรกตามโหมดทำงาน
+          skipStartScreen();
+          // กดปุ่ม "รับงาน" / "รับ 15 นาที" → จำไว้ให้หน้างานกดรับต่อทันทีที่โหลดเสร็จ
+          rememberNotificationAction(response?.actionIdentifier, data);
+          // กดปุ่มแล้ว Android ไม่เก็บแจ้งเตือนออกจากถาดให้ (ต่างจากแตะตัวแจ้งเตือน)
+          const trayId = response?.notification?.request?.identifier;
+          if (trayId) dismissAlerts([trayId]).catch(() => {});
+
           // รอ 100ms ให้ router พร้อมก่อน navigate
           setTimeout(() => {
             try {
               // path ผ่าน allowlist แล้ว (PLAY-23: ห้ามพาไป path/URL ใดๆ จาก payload ตรงๆ)
-              router.push(routeForNotification(data) as never);
+              openNotificationTarget(data).catch((e) => console.warn('Notification navigation error:', e));
             } catch (navError) {
               console.warn('Notification navigation error:', navError);
             }
@@ -412,6 +451,14 @@ export default function RootLayout() {
 
     if (!isAuthenticated && wasAuthenticated === true) {
       stopJobTracking().catch(() => {});
+      resetStartScreen();
+      clearNotificationAction();
+      // ข้อมูลยืนยันตัวตน (รูปบัตร/ใบหน้าชั่วคราว + สถานะ) ห้ามค้างข้ามบัญชี
+      useEkycStore.getState().resetAll();
+      // 📱 วิดเจ็ตหน้าจอหลักห้ามค้างยอด/ชื่อร้านของบัญชีเดิม — ล้างแคช + วาดเป็น "เข้าสู่ระบบ" (รอให้ token ถูกลบก่อนเล็กน้อย)
+      setTimeout(() => {
+        resetWidgetsOnLogout().catch(() => {});
+      }, 600);
       return;
     }
     syncJobTrackingWithServer({ onlyIfTracking: true }).catch(() => {});
@@ -422,6 +469,8 @@ export default function RootLayout() {
   useEffect(() => {
     if (!appIsReady || !isAuthenticated || !userId) return;
     registerForPushNotifications().catch(() => {});
+    // 📱 ล็อกอิน/สลับบัญชี → วิดเจ็ตหน้าจอหลักดึงข้อมูลของบัญชีนี้ทันที
+    refreshAllWidgets().catch(() => {});
   }, [appIsReady, isAuthenticated, userId]);
 
   // รอ app + ฟอนต์พร้อม
@@ -430,8 +479,11 @@ export default function RootLayout() {
   }
 
   return (
+    <EveTourProvider>
     <View style={{ flex: 1, backgroundColor: colors.background }}>
       <StatusBar style={isDark ? 'light' : 'dark'} />
+      {/* แถบเมนูล่างของโหมดทำงาน (ไรเดอร์ / ร้านค้า / ช่าง) อยู่ใต้ Stack */}
+      <ModeDockLayout>
       <Stack
         screenOptions={{
           headerShown: false,
@@ -450,14 +502,19 @@ export default function RootLayout() {
         <Stack.Screen name="register" options={{ headerShown: false }} />
         {/* deep link thaiprompt://auth หลังเข้าสู่ระบบบนเว็บ (Facebook / Google / อีเมล) */}
         <Stack.Screen name="auth" options={{ headerShown: false, animation: 'fade' }} />
+        {/* แอพจันทราขอเข้าสู่ระบบด้วยบัญชีนี้ (เปิดจาก modules/juntra-link หลังตรวจผู้เรียกแล้วเท่านั้น) */}
+        <Stack.Screen name="juntra-link" options={{ headerShown: false, animation: 'fade' }} />
         {/* คลิปแนะนำแอป (น้องพร้อม) — เปิดเองครั้งเดียวหลังล็อกอิน / ดูซ้ำจากหน้าตั้งค่า */}
         <Stack.Screen name="intro-video" options={{ headerShown: false, animation: 'fade', presentation: 'fullScreenModal' }} />
 
         {/* Feature Screens - ปิด header ทั้งหมดให้แอพจัดการเอง
-            (หน้า MLM / คริปโต / ดูคลิปได้เงิน ถูกถอดออกจากแอปแล้ว — นโยบาย Google Play) */}
+            (หน้ารายได้ / rank / คริปโต / ดูคลิปได้เงิน ถูกถอดออกจากแอปแล้ว — นโยบาย Google Play) */}
         <Stack.Screen name="shopping" options={{ headerShown: false }} />
         <Stack.Screen name="referral" options={{ headerShown: false }} />
+        {/* ผังสมาชิก — โครงสร้างผังเท่านั้น ไม่มีตัวเลขเงิน (2026-12-18) */}
+        <Stack.Screen name="member-tree" options={{ headerShown: false }} />
         <Stack.Screen name="notifications" options={{ headerShown: false }} />
+        <Stack.Screen name="eve" options={{ headerShown: false }} />
         <Stack.Screen name="support" options={{ headerShown: false }} />
         <Stack.Screen name="kyc" options={{ headerShown: false }} />
         <Stack.Screen name="rider" options={{ headerShown: false }} />
@@ -466,9 +523,12 @@ export default function RootLayout() {
         <Stack.Screen name="product/[id]" options={{ headerShown: false }} />
         <Stack.Screen name="edit-profile" options={{ headerShown: false }} />
 
-        {/* ตลาดสด / ร้านของฉัน */}
+        {/* ตลาดไทยพร้อม / ร้านของฉัน */}
         <Stack.Screen name="taladsod/index" options={{ headerShown: false }} />
         <Stack.Screen name="merchant/index" options={{ headerShown: false }} />
+
+        {/* เลือกโหมดการใช้งาน */}
+        <Stack.Screen name="mode" options={{ headerShown: false, animation: 'slide_from_bottom' }} />
 
         {/* Wallet Screens */}
         <Stack.Screen name="wallet-topup" options={{ headerShown: false }} />
@@ -484,11 +544,29 @@ export default function RootLayout() {
         {/* WebView - เปิดลิงก์เว็บของเรา (allowlist) */}
         <Stack.Screen name="webview" options={{ headerShown: false }} />
 
-        {/* ไรเดอร์รอบ 2: รูปโปรไฟล์ถ่ายสด (บังคับหลังล็อกอิน) — ห้ามปัดย้อนกลับในโหมดบังคับ */}
-        <Stack.Screen name="profile-photo" options={{ headerShown: false, gestureEnabled: false }} />
+        {/* โปรไฟล์ของฉัน: เปลี่ยนรูปโปรไฟล์ (รูปอะไรก็ได้) + สถานะยืนยันตัวตน — เลิกบังคับถ่ายรูปสดแล้ว */}
+        <Stack.Screen name="profile-photo" options={{ headerShown: false }} />
+
+        {/* ยืนยันตัวตนด้วย AI (eKYC) — stack ซ้อนของตัวเอง (app/ekyc/_layout.tsx) */}
+        <Stack.Screen name="ekyc" options={{ headerShown: false }} />
+
+        {/* อัปเดตแอป (Android) — ดาวน์โหลด + ตรวจไฟล์ + ติดตั้งจากเซิร์ฟเวอร์ของเราเอง */}
+        <Stack.Screen name="app-update" options={{ headerShown: false, animation: 'slide_from_bottom' }} />
       </Stack>
-      {/* ยังไม่มีรูปโปรไฟล์ → พาไปถ่ายรูป (ไม่บล็อกหน้าเข้าสู่ระบบ/ข้อตกลง) */}
-      <ProfilePhotoGate />
+      </ModeDockLayout>
+      {/* 🚨 เสียงเตือนวนเมื่อออเดอร์ยังรอร้านกดรับ (ไม่มีหน้าตา) */}
+      <OrderAlarmHost />
+      {/* 📶 ปุ่มสถานะที่กดไว้ตอนเน็ตหลุด → ส่งให้เองเมื่อเน็ตกลับมา (ไม่มีหน้าตา การ์ดของงานนั้นบอกเองว่ารอส่ง) */}
+      <ActionQueueHost />
+      {/* API ตอบ KYC_REQUIRED (ถอนเงิน/ไรเดอร์ออนไลน์/เปิดร้าน e-commerce) → bottom sheet "ยืนยันตัวตนก่อน…" */}
+      <KycGateHost />
+      {/* ไรเดอร์ที่เปิดรับงานอยู่: ส่งตำแหน่งจากทุกหน้าตอนเปิดแอป (คนที่ไม่ใช่ไรเดอร์ไม่ทำอะไรเลย) */}
+      <RiderPresenceKeeper />
+      {/* ตรวจเวอร์ชันใหม่เบื้องหลัง → bottom sheet "มีเวอร์ชันใหม่" / หน้าบังคับอัปเดต (Android เท่านั้น) */}
+      <AppUpdateHost />
+      {/* 🎓 น้อง Eve สอนการใช้งานแบบสปอตไลต์ (บทสอนชุดเดียวกับเว็บ) — ต้องอยู่บนสุดของทุกจอ */}
+      <EveTourHost />
     </View>
+    </EveTourProvider>
   );
 }

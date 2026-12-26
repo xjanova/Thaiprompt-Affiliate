@@ -85,7 +85,7 @@ class HotelReviewController extends Controller
             'pros' => 'nullable|string',
             'cons' => 'nullable|string',
             'guest_type' => 'nullable|string',
-            'images.*' => 'nullable|image|max:5120', // 5MB max
+            'images.*' => 'nullable|image|mimes:jpg,jpeg,png,webp,gif|max:5120', // 5MB max
         ]);
 
         try {
@@ -93,7 +93,7 @@ class HotelReviewController extends Controller
             $images = [];
             if ($request->hasFile('images')) {
                 foreach ($request->file('images') as $image) {
-                    $path = $image->store('reviews', 'public');
+                    $path = app(\App\Services\ImageUploadService::class)->storeCompressed($image, 'reviews');
                     $images[] = $path;
                 }
             }

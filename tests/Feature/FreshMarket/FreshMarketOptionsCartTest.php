@@ -71,7 +71,7 @@ class FreshMarketOptionsCartTest extends TestCase
         FreshMarketSetting::clearCache();
 
         FreshMarketSetting::create([
-            'brand_name' => 'ตลาดสดทดสอบ',
+            'brand_name' => 'ตลาดไทยพร้อมทดสอบ',
             'ai_provider' => 'groq',
             'ai_model' => 'llama-3.3-70b-versatile',
             'platform_fee_percentage' => 10,
@@ -192,10 +192,27 @@ class FreshMarketOptionsCartTest extends TestCase
             2
         );
 
-        $this->assertSame(50.0, $line['base_price']);
-        $this->assertSame(30.0, $line['options_price']);
-        $this->assertSame(80.0, $line['unit_price']);
-        $this->assertSame(160.0, $line['line_total']);
+        // 🧭 (2026-12-19) ค่าเริ่มต้น = ช่องทางออนไลน์ (ส่งไรเดอร์): ทุกส่วนบวก GP 10% บนราคาร้าน
+        $this->assertSame(55.0, $line['base_price']);
+        $this->assertSame(33.0, $line['options_price']);
+        $this->assertSame(88.0, $line['unit_price']);
+        $this->assertSame(176.0, $line['line_total']);
+        // ราคาร้าน (= ร้านได้) แยกไว้ — GP ของบรรทัด = 176 − 160 = 16
+        $this->assertSame(80.0, $line['store_unit_price']);
+        $this->assertSame(160.0, $line['store_line_total']);
+
+        // รับเองที่ร้าน = ราคาร้านล้วน ไม่มี GP
+        $pickup = app(FreshMarketOptionService::class)->resolveLine(
+            $this->krapao->fresh(),
+            [$this->opt['egg']->id, $this->opt['shrimp']->id],
+            2,
+            null,
+            false,
+            \App\Services\Pricing\PricingEngine::CHANNEL_PICKUP
+        );
+        $this->assertSame(80.0, $pickup['unit_price']);
+        $this->assertSame(160.0, $pickup['line_total']);
+        $this->assertSame(0.0, $pickup['gp_rate']);
         // snapshot เรียงตามลำดับกลุ่ม: เนื้อสัตว์ก่อน แล้วค่อยของเพิ่ม
         $this->assertSame(['กุ้ง', 'ไข่ดาว'], array_column($line['selected_options'], 'name'));
     }
@@ -255,7 +272,7 @@ class FreshMarketOptionsCartTest extends TestCase
         $order = $this->service->createOrder($this->buyer, $this->krapao, [
             'quantity' => 1,
             'delivery_type' => 'pickup',
-            'payment_method' => 'cod',
+            'payment_method' => 'wallet',
             'channel' => 'line',
         ]);
 
@@ -281,11 +298,11 @@ class FreshMarketOptionsCartTest extends TestCase
             'channel' => 'api',
         ]);
 
-        // (50+10)×2 + 50×1 + (50+20+10)×1 = 120 + 50 + 80 = 250
+        // (50+10)×2 + 50×1 + (50+20+10)×1 = 120 + 50 + 80 = 250 — รับเองที่ร้าน = ราคาร้าน ไม่มี GP (2026-12-19)
         $this->assertSame(250.0, (float) $order->total_amount);
-        $this->assertSame(25.0, (float) $order->platform_fee);
-        $this->assertSame(225.0, (float) $order->seller_earning);
-        $this->assertSame(10.0, (float) $order->gp_rate);
+        $this->assertSame(0.0, (float) $order->platform_fee);
+        $this->assertSame(250.0, (float) $order->seller_earning);
+        $this->assertSame(0.0, (float) $order->gp_rate);
         $this->assertSame('paid', $order->payment_status);
         $this->assertSame(750.0, $this->balanceOf($this->buyer));
 
@@ -344,7 +361,7 @@ class FreshMarketOptionsCartTest extends TestCase
         $this->assertFreshMarketError('MIXED_SELLERS', fn () => $this->service->createOrderFromItems($this->buyer, $this->seller->id, [
             ['listing_id' => $this->vegetable->id, 'quantity' => 1],
             ['listing_id' => $otherListing->id, 'quantity' => 1],
-        ], ['delivery_type' => 'pickup', 'payment_method' => 'cod']));
+        ], ['delivery_type' => 'pickup', 'payment_method' => 'wallet']));
 
         $this->assertSame(5, (int) $this->vegetable->fresh()->quantity_available);
     }
@@ -394,8 +411,11 @@ class FreshMarketOptionsCartTest extends TestCase
             'price' => 1, // ราคาปลอมจาก client ต้องไม่มีผล
         ])->assertCreated()
             // json_encode ตัด .0 ของเลขทศนิยมที่ลงตัว → ได้ int (ยังเป็น JSON number)
-            ->assertJsonPath('data.shops.0.items.0.unit_price', 80)
-            ->assertJsonPath('data.shops.0.subtotal', 80);
+            // ตะกร้าแสดงราคาส่งไรเดอร์ (ราคาร้าน 80 + GP 10%) และยอดรับเองที่ร้านแยกไว้
+            ->assertJsonPath('data.shops.0.items.0.unit_price', 88)
+            ->assertJsonPath('data.shops.0.items.0.pickup_unit_price', 80)
+            ->assertJsonPath('data.shops.0.subtotal', 88)
+            ->assertJsonPath('data.shops.0.pickup_subtotal', 80);
 
         // หยิบของเดิม+ตัวเลือกเดิมซ้ำ = เพิ่มจำนวนในบรรทัดเดิม
         $this->postJson('/api/v1/fresh-market/cart/items', [
@@ -414,7 +434,8 @@ class FreshMarketOptionsCartTest extends TestCase
             ->assertJsonPath('data.shops_count', 1)
             ->assertJsonPath('data.lines_count', 2)
             ->assertJsonPath('data.items_count', 4)
-            ->assertJsonPath('data.subtotal', 260)
+            ->assertJsonPath('data.subtotal', 286)
+            ->assertJsonPath('data.shops.0.pickup_subtotal', 260)
             ->assertJsonPath('data.shops.0.can_checkout', true)
             ->json('data');
 
@@ -448,6 +469,83 @@ class FreshMarketOptionsCartTest extends TestCase
 
         $this->assertSame(1, FreshMarketOrder::count());
         $this->assertSame(1, WalletTransaction::where('reference_type', FreshMarketService::REF_PAYMENT)->count());
+    }
+
+    public function test_cart_order_is_rejected_when_total_rose_above_what_the_buyer_confirmed(): void
+    {
+        Sanctum::actingAs($this->buyer);
+        $before = $this->balanceOf($this->buyer);
+
+        $this->postJson('/api/v1/fresh-market/cart/items', [
+            'listing_id' => $this->vegetable->id,
+            'quantity' => 2,
+        ])->assertCreated();
+        $seen = (float) $this->getJson('/api/v1/fresh-market/cart')->assertOk()->json('data.subtotal');
+
+        // ร้านขึ้นราคาระหว่างผู้ซื้อเปิดหน้าชำระค้าง
+        $this->vegetable->forceFill(['price' => (float) $this->vegetable->price + 15])->save();
+
+        $this->postJson('/api/v1/fresh-market/orders', [
+            'seller_id' => $this->seller->id,
+            'delivery_type' => 'pickup',
+            'payment_method' => 'wallet',
+            'expected_total' => $seen,
+        ])->assertStatus(409)->assertJsonPath('code', 'PRICE_CHANGED');
+
+        // ไม่สร้างออเดอร์ ไม่ตัดเงิน ตะกร้ายังอยู่
+        $this->assertSame(0, FreshMarketOrder::count());
+        $this->assertSame($before, $this->balanceOf($this->buyer));
+        $this->assertSame(1, FreshMarketCartItem::where('user_id', $this->buyer->id)->count());
+
+        // ผู้ซื้อเห็นยอดใหม่แล้วยืนยัน → สั่งได้ ตัดตามยอดใหม่ (ราคาร้าน +15 × 2 = +30 → ราคาส่งไรเดอร์ +33)
+        $now = (float) $this->getJson('/api/v1/fresh-market/cart')->assertOk()->json('data.subtotal');
+        $this->assertEqualsWithDelta($seen + 33, $now, 0.001);
+        $this->postJson('/api/v1/fresh-market/orders', [
+            'seller_id' => $this->seller->id,
+            'delivery_type' => 'pickup',
+            'payment_method' => 'wallet',
+            'expected_total' => $now,
+        ])->assertCreated();
+
+        // รับเองที่ร้านจ่ายราคาร้าน (65 × 2 = 130) ซึ่งไม่เกินยอดที่ผู้ซื้อยืนยัน
+        $this->assertSame(1, FreshMarketOrder::count());
+        $this->assertSame(130.0, (float) FreshMarketOrder::first()->total_amount);
+        $this->assertEqualsWithDelta($before - 130, $this->balanceOf($this->buyer), 0.001);
+    }
+
+    public function test_single_item_order_is_rejected_when_total_rose_above_what_the_buyer_confirmed(): void
+    {
+        Sanctum::actingAs($this->buyer);
+        $before = $this->balanceOf($this->buyer);
+        $seen = round((float) $this->vegetable->price * 2, 2);
+
+        // ร้านขึ้นราคาระหว่างผู้ซื้อเปิดหน้ายืนยันค้าง (ซื้อชิ้นเดียว ไม่ผ่านตะกร้า)
+        $this->vegetable->forceFill(['price' => (float) $this->vegetable->price + 15])->save();
+
+        $this->postJson('/api/v1/fresh-market/orders', [
+            'listing_id' => $this->vegetable->id,
+            'quantity' => 2,
+            'delivery_type' => 'pickup',
+            'payment_method' => 'wallet',
+            'expected_total' => $seen,
+        ])->assertStatus(409)->assertJsonPath('code', 'PRICE_CHANGED');
+
+        // ไม่สร้างออเดอร์ ไม่ตัดเงิน
+        $this->assertSame(0, FreshMarketOrder::count());
+        $this->assertSame($before, $this->balanceOf($this->buyer));
+
+        // ยืนยันยอดใหม่ → สั่งได้ ตัดตามยอดใหม่
+        $now = $seen + 30;
+        $this->postJson('/api/v1/fresh-market/orders', [
+            'listing_id' => $this->vegetable->id,
+            'quantity' => 2,
+            'delivery_type' => 'pickup',
+            'payment_method' => 'wallet',
+            'expected_total' => $now,
+        ])->assertCreated();
+
+        $this->assertSame(1, FreshMarketOrder::count());
+        $this->assertEqualsWithDelta($before - $now, $this->balanceOf($this->buyer), 0.001);
     }
 
     public function test_cart_update_merge_and_clear(): void
@@ -533,7 +631,9 @@ class FreshMarketOptionsCartTest extends TestCase
             ->assertJsonPath('data.option_groups.0.name', 'เลือกเนื้อสัตว์')
             ->assertJsonPath('data.option_groups.0.min_select', 1)
             ->assertJsonPath('data.option_groups.0.max_select', 1)
-            ->assertJsonPath('data.option_groups.0.options.3.price_delta', 20)
+            // หน้าผู้ซื้อ: ราคาตัวเลือกเป็นราคาส่งไรเดอร์ (บวก GP เหมือนราคาสินค้า) + ราคาร้านแยกไว้
+            ->assertJsonPath('data.option_groups.0.options.3.price_delta', 22)
+            ->assertJsonPath('data.option_groups.0.options.3.store_price_delta', 20)
             ->assertJsonPath('data.option_groups.1.selection_type', 'multi');
 
         // สินค้าทำตามสั่งที่จำนวนเป็น 0 ยังแสดงในรายการ
@@ -672,6 +772,50 @@ class FreshMarketOptionsCartTest extends TestCase
         Storage::disk('public')->assertExists(substr($options[1]->image_url, strlen('/storage/')));
     }
 
+    public function test_web_listing_form_with_blank_freshness_and_cashback_saves_with_defaults(): void
+    {
+        Storage::fake('public');
+        $category = FreshMarketCategory::create(['name' => 'ผักสด', 'slug' => 'fresh-veg-web', 'is_active' => true]);
+
+        // ฟอร์มลงขาย: ความสดค่าเริ่มต้นคือ "ไม่ระบุ" (ค่าว่าง) และช่องแคชแบ็คเว้นว่างได้
+        // เดิมค่าว่างกลายเป็น null ลงคอลัมน์ NOT NULL → ร้านเห็น "ลงขายไม่สำเร็จ" ทั้งที่กรอกครบ
+        $this->actingAs($this->sellerUser)->post(route('taladsod.listing.store'), [
+            'title' => 'ผักบุ้งกำใหญ่',
+            'category_id' => $category->id,
+            'price' => 20,
+            'unit' => 'กำ',
+            'track_stock' => '0',
+            'freshness_level' => '',
+            'cashback_percentage' => '',
+        ])->assertRedirect(route('taladsod.seller.dashboard'));
+
+        $listing = FreshMarketListing::where('title', 'ผักบุ้งกำใหญ่')->firstOrFail();
+        $this->assertSame('สด', $listing->freshness_level);
+        $this->assertEqualsWithDelta(0.0, (float) $listing->cashback_percentage, 0.001);
+
+        // แก้ไขแล้วล้างสองช่องนี้ → บันทึกได้เหมือนกัน
+        $listing->forceFill(['freshness_level' => 'สดมาก'])->save();
+
+        $this->actingAs($this->sellerUser)->put(route('taladsod.listing.update', $listing), [
+            'title' => 'ผักบุ้งกำใหญ่',
+            'category_id' => $category->id,
+            'price' => 25,
+            'unit' => 'กำ',
+            'track_stock' => '0',
+            'is_organic' => '0',
+            'is_available' => '1',
+            'freshness_level' => '',
+            'cashback_percentage' => '',
+        ])->assertRedirect(route('taladsod.seller.listings'));
+
+        $fresh = $listing->fresh();
+        // ราคาที่กรอก = ราคาร้าน · ราคาที่ลูกค้าเห็น (ส่งไรเดอร์) = 25 × 1.10
+        $this->assertEquals(25, (float) $fresh->store_price);
+        $this->assertEquals(27.5, (float) $fresh->price);
+        $this->assertSame('สด', $fresh->freshness_level);
+        $this->assertEqualsWithDelta(0.0, (float) $fresh->cashback_percentage, 0.001);
+    }
+
     // =====================================================
     // หน้าเว็บ (session)
     // =====================================================
@@ -685,7 +829,7 @@ class FreshMarketOptionsCartTest extends TestCase
                 'option_ids' => [$this->opt['chicken']->id],
             ])
             ->assertCreated()
-            ->assertJsonPath('data.subtotal', 100);
+            ->assertJsonPath('data.subtotal', 110); // ราคาส่งไรเดอร์ (50 × 2 + GP 10%)
 
         $this->actingAs($this->buyer)
             ->getJson(route('taladsod.cart.data'))
@@ -704,14 +848,14 @@ class FreshMarketOptionsCartTest extends TestCase
         $response = $this->actingAs($this->buyer)->post(route('taladsod.checkout.store'), [
             'seller_id' => $this->seller->id,
             'delivery_type' => 'pickup',
-            'payment_method' => 'cod',
+            'payment_method' => 'wallet', // 🚫 ไม่มีเก็บเงินปลายทางแล้ว (2026-12-17)
         ]);
 
         $order = FreshMarketOrder::first();
         $this->assertNotNull($order);
         $response->assertRedirect(route('taladsod.orders.show', $order));
         $this->assertSame(100.0, (float) $order->total_amount);
-        $this->assertSame('cod', $order->payment_method);
+        $this->assertSame('wallet', $order->payment_method);
         $this->assertSame(0, FreshMarketCartItem::count());
     }
 
@@ -759,10 +903,10 @@ class FreshMarketOptionsCartTest extends TestCase
         $this->assertSame(1, $groups[1]->maxAllowed());
         $this->assertSame(0, $groups[1]->minRequired());
 
-        // ราคาเมนูจริง: กุ้ง + ไข่ดาว = 80
+        // ราคาเมนูจริง (ราคาร้าน/รับเองที่ร้าน): กุ้ง + ไข่ดาว = 80
         $line = app(FreshMarketOptionService::class)->resolveLine($listing, [
             $groups[0]->options[3]->id, $groups[1]->options[0]->id,
-        ], 1);
+        ], 1, null, false, \App\Services\Pricing\PricingEngine::CHANNEL_PICKUP);
         $this->assertSame(80.0, $line['unit_price']);
         $this->assertSame('/images/taladsod/krapao-shrimp.webp', $line['image_url']);
     }

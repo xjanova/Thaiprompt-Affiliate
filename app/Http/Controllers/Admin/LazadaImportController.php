@@ -144,7 +144,8 @@ class LazadaImportController extends Controller
                 $imported[] = ['id' => $product->id, 'name' => $product->name, 'price' => (float) $product->price];
             } catch (\Throwable $e) {
                 Log::warning('Lazada import: นำเข้าล้มเหลว', ['url' => $row['url'], 'error' => $e->getMessage()]);
-                $errors[] = ['url' => $row['url'], 'error' => $e->getMessage()];
+                // ข้อความไทยจากตัวนำเข้าบอกสาเหตุได้ · ข้อความดิบจากระบบ (SQL/HTTP) ไม่ส่งถึงหน้าจอ
+                $errors[] = ['url' => $row['url'], 'error' => preg_match('/^\p{Thai}/u', $e->getMessage()) ? $e->getMessage() : 'นำเข้าไม่สำเร็จ (รายละเอียดอยู่ใน log)'];
             }
         }
 

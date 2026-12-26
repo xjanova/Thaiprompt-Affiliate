@@ -36,7 +36,7 @@
         @csrf
         @method('PUT')
 
-        <div>
+        <div data-tour="shop.an-set.retention">
             <div class="tp-section-h">🗄️ การเก็บข้อมูล</div>
             <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:14px; margin-top:10px; align-items:end;">
                 <div>
@@ -53,7 +53,7 @@
         </div>
 
         @foreach($groups as [$gTitle, $gItems])
-            <div>
+            <div @if($loop->first) data-tour="shop.an-set.tracking" @endif>
                 <div class="tp-section-h">{{ $gTitle }}</div>
                 <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:10px; margin-top:10px;">
                     @foreach($gItems as [$key, $label, $hint])
@@ -68,14 +68,14 @@
         @endforeach
 
         <div style="display:flex; justify-content:flex-end;">
-            <button type="submit" class="tp-btn tp-btn-primary" :disabled="saving" :style="{ opacity: saving ? .6 : 1 }">
+            <button type="submit" class="tp-btn tp-btn-primary" data-tour="shop.an-set.save" :disabled="saving" :style="{ opacity: saving ? .6 : 1 }">
                 <span x-text="saving ? 'กำลังบันทึก…' : '💾 บันทึกการตั้งค่า'"></span>
             </button>
         </div>
     </form>
 
     {{-- ล้างข้อมูลด้วยตัวเอง --}}
-    <form method="POST" action="{{ route('seller.analytics.cleanup') }}" class="tp-card" style="display:flex; flex-direction:column; gap:12px; border-left:4px solid var(--tp-bad, #d9534f);"
+    <form method="POST" action="{{ route('seller.analytics.cleanup') }}" class="tp-card" style="display:flex; flex-direction:column; gap:12px; border-left:4px solid var(--tp-bad, #d9534f);" data-tour="shop.an-set.cleanup"
           onsubmit="return confirm('ต้องการลบสถิติที่เก่ากว่าจำนวนวันที่กำหนดใช่หรือไม่? ลบแล้วกู้คืนไม่ได้');">
         @csrf
         <div class="tp-section-h">🗑️ ล้างสถิติเก่าด้วยตัวเอง</div>

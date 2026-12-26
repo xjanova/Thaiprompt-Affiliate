@@ -10,6 +10,7 @@ use App\Services\CelticCrossService;
 use App\Services\FortuneChannelManager;
 use App\Services\FortuneConversationService;
 use App\Services\SmsPaymentService;
+use App\Support\AdminErrorText;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -206,6 +207,7 @@ class FortuneCelticCrossController extends Controller
             'cards' => $cards,
             'positions' => FortuneReading::CELTIC_POSITIONS,
             'maxQuestions' => (int) ($settings->celtic_cross_max_questions ?? 0), // 0 = ไม่จำกัด
+            'settings' => $settings, // view ใช้ celtic_cross_qa_window_minutes
             'pageTitle' => "Celtic Cross #{$reading->id}",
         ]);
     }
@@ -267,10 +269,11 @@ class FortuneCelticCrossController extends Controller
                         ."═══════════════════════\n\n"
                         .($response['message'] ?? '');
 
-                    $channelManager->sendResponse($platform, $userId, $response, [
+                    // 🤫 (2026-10-06) แอดมินกดเองกับลูกค้าคนนี้ = ข้อความแอดมินตัวจริง → ด่านเทคโอเวอร์ไม่บล็อก
+                    \App\Services\Fortune\TakeoverSendGuard::asHumanAdmin(fn () => $channelManager->sendResponse($platform, $userId, $response, [
                         'from_admin' => true,
                         'message_tag' => 'POST_PURCHASE_UPDATE',
-                    ]);
+                    ]));
                 }
             }
 
@@ -287,7 +290,7 @@ class FortuneCelticCrossController extends Controller
                 'error' => $e->getMessage(),
             ]);
 
-            return back()->with('error', "❌ Reset ล้มเหลว: {$e->getMessage()}");
+            return back()->with('error', AdminErrorText::from($e, 'Reset ล้มเหลว'));
         }
     }
 
@@ -349,7 +352,8 @@ class FortuneCelticCrossController extends Controller
                     $channelManager = new FortuneChannelManager($settings);
 
                     $name = $reading->facebook_user_name ?? 'เจ้าชะตา';
-                    $channelManager->sendResponse($platform, $userId, [
+                    // 🤫 (2026-10-06) แอดมินกดเองกับลูกค้าคนนี้ = ข้อความแอดมินตัวจริง → ด่านเทคโอเวอร์ไม่บล็อก
+                    \App\Services\Fortune\TakeoverSendGuard::asHumanAdmin(fn () => $channelManager->sendResponse($platform, $userId, [
                         'action' => 'celtic_cancelled',
                         'message' => "🙏 *แอดมินยกเลิกบิลให้แล้วค่ะ คุณ{$name}*\n\n"
                             ."📋 บิล: {$billRef}\n\n"
@@ -359,7 +363,7 @@ class FortuneCelticCrossController extends Controller
                     ], [
                         'from_admin' => true,
                         'message_tag' => 'POST_PURCHASE_UPDATE',
-                    ]);
+                    ]));
                 }
             }
 
@@ -377,7 +381,7 @@ class FortuneCelticCrossController extends Controller
                 'error' => $e->getMessage(),
             ]);
 
-            return back()->with('error', "❌ ยกเลิกล้มเหลว: {$e->getMessage()}");
+            return back()->with('error', AdminErrorText::from($e, 'ยกเลิกล้มเหลว'));
         }
     }
 
@@ -469,7 +473,7 @@ class FortuneCelticCrossController extends Controller
                 'error' => $e->getMessage(),
             ]);
 
-            return back()->with('error', "❌ Force Approve ล้มเหลว: {$e->getMessage()}");
+            return back()->with('error', AdminErrorText::from($e, 'Force Approve ล้มเหลว'));
         }
     }
 
@@ -609,7 +613,8 @@ class FortuneCelticCrossController extends Controller
                 $channelManager = new FortuneChannelManager($settings);
                 $name = $reading->facebook_user_name ?? 'เจ้าชะตา';
 
-                $channelManager->sendResponse($platform, (string) $userId, [
+                // 🤫 (2026-10-06) แอดมินกดเองกับลูกค้าคนนี้ = ข้อความแอดมินตัวจริง → ด่านเทคโอเวอร์ไม่บล็อก
+                \App\Services\Fortune\TakeoverSendGuard::asHumanAdmin(fn () => $channelManager->sendResponse($platform, (string) $userId, [
                     'action' => 'celtic_restored',
                     'message' => "🌙✨ *แม่หมอจันทรากลับมาแล้วค่ะ คุณ{$name}* ✨🌙\n\n"
                         ."🙏 แอดมินเปิดประตูพลังกลับให้แล้ว — เจ้าชะตาคุยต่อกับแม่หมอได้เลย\n\n"
@@ -620,7 +625,7 @@ class FortuneCelticCrossController extends Controller
                 ], [
                     'from_admin' => true,
                     'message_tag' => 'POST_PURCHASE_UPDATE',
-                ]);
+                ]));
             }
 
             Log::info('Celtic admin restore active chat', [
@@ -643,7 +648,7 @@ class FortuneCelticCrossController extends Controller
                 'error' => $e->getMessage(),
             ]);
 
-            return back()->with('error', "❌ คืนสถานะล้มเหลว: {$e->getMessage()}");
+            return back()->with('error', AdminErrorText::from($e, 'คืนสถานะล้มเหลว'));
         }
     }
 
@@ -775,14 +780,15 @@ class FortuneCelticCrossController extends Controller
                         ."💬 พิมพ์คำถามต่อมาได้เลยค่ะ แม่หมอรอฟังอยู่ ✨\n\n"
                         .'🛑 หรือพิมพ์ *"ยุติการทำนาย"* เมื่อพอใจแล้วนะคะ';
 
-                    $pushed = (bool) $channelManager->sendResponse($platform, (string) $userId, [
+                    // 🤫 (2026-10-06) แอดมินกดเองกับลูกค้าคนนี้ = ข้อความแอดมินตัวจริง → ด่านเทคโอเวอร์ไม่บล็อก
+                    $pushed = (bool) \App\Services\Fortune\TakeoverSendGuard::asHumanAdmin(fn () => $channelManager->sendResponse($platform, (string) $userId, [
                         'action' => 'celtic_time_extended',
                         'message' => $msg,
                         'reading' => $reading,
                     ], [
                         'from_admin' => true,
                         'message_tag' => 'POST_PURCHASE_UPDATE',
-                    ]);
+                    ]));
                     $pushNote = $pushed ? ' + แจ้งลูกค้าแล้ว ✓' : ' (push ล้มเหลว — ลูกค้าจะเห็นตอนทักกลับ)';
                 }
             }
@@ -821,7 +827,7 @@ class FortuneCelticCrossController extends Controller
                 'error' => $e->getMessage(),
             ]);
 
-            return back()->with('error', "❌ เพิ่มเวลาล้มเหลว: {$e->getMessage()}");
+            return back()->with('error', AdminErrorText::from($e, 'เพิ่มเวลาล้มเหลว'));
         }
     }
 
@@ -933,7 +939,8 @@ class FortuneCelticCrossController extends Controller
         }
 
         $service = new CelticCrossService($settings);
-        $result = $service->askQuestionAsAdmin($reading, $validated['question']);
+        // 🤫 (2026-10-06) แอดมินกดเองกับลูกค้าคนนี้ = ข้อความแอดมินตัวจริง → ด่านเทคโอเวอร์ไม่บล็อก
+        $result = \App\Services\Fortune\TakeoverSendGuard::asHumanAdmin(fn () => $service->askQuestionAsAdmin($reading, $validated['question']));
 
         $result['platform'] = $platform;
 
@@ -1088,10 +1095,11 @@ class FortuneCelticCrossController extends Controller
                     : $defaultHeader;
                 $response['message'] = $header.($response['message'] ?? '');
 
-                $sent = $cm->sendResponse($platform, $userId, $response, [
+                // 🤫 (2026-10-06, bug-hunt M3) แอดมินกดกู้เอง = แอดมินตัวจริงส่ง — ด่านเทคโอเวอร์ไม่พัก
+                $sent = \App\Services\Fortune\TakeoverSendGuard::asHumanAdmin(fn () => $cm->sendResponse($platform, $userId, $response, [
                     'from_admin' => true,
                     'message_tag' => 'POST_PURCHASE_UPDATE',
-                ]);
+                ]));
 
                 $row['ok'] = (bool) $sent;
                 $row['msg'] = $sent

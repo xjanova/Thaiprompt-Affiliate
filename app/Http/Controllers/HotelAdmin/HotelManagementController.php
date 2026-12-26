@@ -71,21 +71,19 @@ class HotelManagementController extends Controller
             'facilities' => 'nullable|array',
             'facilities.*' => 'exists:hotel_facilities,id',
             'is_active' => 'boolean',
-            'main_image' => 'nullable|image|max:5120', // 5MB max
+            'main_image' => 'nullable|image|mimes:jpg,jpeg,png,webp,gif|max:5120', // 5MB max
             'gallery_images' => 'nullable|array',
-            'gallery_images.*' => 'image|max:5120',
+            'gallery_images.*' => 'image|mimes:jpg,jpeg,png,webp,gif|max:5120',
             'video_url' => 'nullable|url|max:255',
         ]);
 
         // Handle main image upload
         if ($request->hasFile('main_image')) {
+            $validated['main_image'] = app(\App\Services\ImageUploadService::class)->storeCompressed($request->file('main_image'), 'hotels/images');
             // Delete old image
             if ($hotel->main_image) {
                 Storage::disk('public')->delete($hotel->main_image);
             }
-
-            $validated['main_image'] = $request->file('main_image')
-                ->store('hotels/images', 'public');
         }
 
         // Handle gallery images upload
@@ -93,7 +91,7 @@ class HotelManagementController extends Controller
             $galleryImages = [];
 
             foreach ($request->file('gallery_images') as $image) {
-                $galleryImages[] = $image->store('hotels/gallery', 'public');
+                $galleryImages[] = app(\App\Services\ImageUploadService::class)->storeCompressed($image, 'hotels/gallery');
             }
 
             // Merge with existing gallery images

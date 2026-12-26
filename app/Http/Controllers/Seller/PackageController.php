@@ -29,13 +29,18 @@ class PackageController extends Controller
     public function index()
     {
         $user = Auth::user();
-        $store = VendorStore::where('user_id', $user->id)->first();
+        $store = VendorStore::currentFor($user);
 
         $packages = VendorPackage::active()
             ->ordered()
             ->get();
 
-        return view('seller.packages.index', compact('packages', 'store'));
+        // ร้านกดยกเลิกการต่ออายุไว้แล้วหรือยัง (หน้าแสดง "ใช้ได้ถึง..." แทนปุ่มยกเลิก)
+        $renewalCancelled = $store
+            ? $this->subscriptions->currentPaidSubscription($store)?->cancelled_at !== null
+            : false;
+
+        return view('seller.packages.index', compact('packages', 'store', 'renewalCancelled'));
     }
 
     /**
@@ -51,7 +56,7 @@ class PackageController extends Controller
         ]);
 
         $user = Auth::user();
-        $store = VendorStore::where('user_id', $user->id)->firstOrFail();
+        $store = VendorStore::currentQuery($user)->firstOrFail();
         $package = VendorPackage::active()->findOrFail($packageId);
 
         if ($this->subscriptions->isCustomPricing($package)) {
@@ -86,14 +91,14 @@ class PackageController extends Controller
     public function payment($subscriptionId)
     {
         $user = Auth::user();
-        $store = VendorStore::where('user_id', $user->id)->firstOrFail();
+        $store = VendorStore::currentQuery($user)->firstOrFail();
 
         $subscription = VendorSubscription::where('store_id', $store->id)
             ->where('id', $subscriptionId)
             ->with('package')
             ->firstOrFail();
 
-        $wallet = app(WalletService::class)->getOrCreateWallet($user);
+        $wallet = app(WalletService::class)->getOrCreateShopWallet($user);
         $walletBalance = (float) $wallet->balance;
         $walletHasPin = $wallet->hasPIN();
         $totalDue = $this->subscriptions->totalDue($subscription);
@@ -109,13 +114,13 @@ class PackageController extends Controller
     public function processPayment(Request $request, $subscriptionId)
     {
         $user = Auth::user();
-        $store = VendorStore::where('user_id', $user->id)->firstOrFail();
+        $store = VendorStore::currentQuery($user)->firstOrFail();
 
         $subscription = VendorSubscription::where('store_id', $store->id)
             ->where('id', $subscriptionId)
             ->firstOrFail();
 
-        $wallet = app(WalletService::class)->getOrCreateWallet($user);
+        $wallet = app(WalletService::class)->getOrCreateShopWallet($user);
 
         $request->validate([
             'payment_method' => 'required|in:wallet,promptpay_qr,bank_transfer,credit_card',
@@ -150,26 +155,21 @@ class PackageController extends Controller
     public function cancel(Request $request)
     {
         $user = Auth::user();
-        $store = VendorStore::where('user_id', $user->id)->firstOrFail();
+        $store = VendorStore::currentFor($user);
+        if (! $store) {
+            return redirect()->route('seller.onboarding.index')->with('error', 'กรุณาตั้งค่าร้านค้าของคุณก่อน');
+        }
 
-        $subscription = VendorSubscription::where('store_id', $store->id)
-            ->where('status', 'active')
-            ->latest()
-            ->firstOrFail();
+        // ยกเลิก = หยุดต่ออายุ: ร้านจ่ายรอบนี้แล้ว ใช้ต่อได้ถึงวันหมดอายุ แล้วระบบปรับกลับแพ็กเกจฟรีให้
+        $reason = $request->input('reason');
+        $result = $this->subscriptions->cancelAtPeriodEnd($store, is_string($reason) ? $reason : null);
 
-        $subscription->update([
-            'status' => 'cancelled',
-            'cancelled_at' => now(),
-            'cancellation_reason' => $request->reason,
-            'auto_renew' => false,
-        ]);
-
-        $store->update([
-            'subscription_status' => 'cancelled',
-        ]);
+        if (! $result['ok']) {
+            return redirect()->back()->with('error', $result['message']);
+        }
 
         return redirect()
             ->route('seller.dashboard')
-            ->with('success', 'ยกเลิกแพ็คเกจสำเร็จ');
+            ->with('success', $result['message']);
     }
 }

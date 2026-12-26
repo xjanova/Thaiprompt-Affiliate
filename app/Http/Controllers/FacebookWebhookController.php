@@ -7,6 +7,7 @@ use App\Jobs\ProcessFortuneTelling;
 use App\Models\FortuneCommentEngagement;
 use App\Models\FortunePostReaction;
 use App\Models\FortuneReading;
+use App\Models\FortuneStoryEvent;
 use App\Models\FortuneTellingSetting;
 use App\Models\FortuneUserCredit;
 use App\Services\CelticCrossService;
@@ -52,16 +53,6 @@ class FacebookWebhookController extends Controller
      *    ใช้เพื่อ "อธิบาย log" เท่านั้น ห้ามเอาไปเป็นเงื่อนไขว่าเป็นคนจริง
      */
     protected const META_BUSINESS_SUITE_APP_ID = '263902037430900';
-
-    /**
-     * 🚦 กุญแจ circuit breaker ของ auto-like คอมเมนต์
-     *
-     * ตั้งเมื่อ reactToComment ล้ม → หยุดยิงชั่วคราว (ดูเหตุผลเต็มที่ processComment)
-     */
-    protected const REACT_COMMENT_BREAKER_KEY = 'fb_react_comment_breaker';
-
-    /** พักนานเท่าไรเมื่อ breaker ทำงาน (ชั่วโมง) */
-    protected const REACT_COMMENT_BREAKER_HOURS = 6;
 
     protected $facebookService;
 
@@ -412,43 +403,6 @@ class FacebookWebhookController extends Controller
     }
 
     /**
-     * 🏬 กุญแจ breaker แยกตามสาขา
-     *
-     * ⚠️ ห้ามใช้กุญแจกลางตัวเดียว — ระบบมีหลายเพจ (`fortune_pages`) และแต่ละเพจ
-     *    ถือ token คนละใบ สิทธิ์ไม่เท่ากัน เพจที่ไม่มี scope จะลากเพจที่มีไปตายด้วย
-     *    (บทเรียนเดียวกับตอนทำระบบสาขา 2026-08-10 — state ที่ผูกกับ token ต้องแยกต่อเพจเสมอ)
-     */
-    protected function reactCommentBreakerKey(): string
-    {
-        return self::REACT_COMMENT_BREAKER_KEY.':'.(FortunePageContext::currentId() ?? 'default');
-    }
-
-    /**
-     * 🚦 ตัด auto-like ชั่วคราวเมื่อยิงไม่ผ่าน
-     *
-     * เหตุผลที่ต้อง "ตัดวงจร" แทนที่จะปล่อยล้มเงียบ ๆ ต่อไป:
-     *   call ที่ยิงแล้วถูก Meta ปฏิเสธซ้ำ ๆ ทุกวัน = สัญญาณสแปมสะสม
-     *   เคสจริง 2026-08-09 เพจโดน #2022 หลังยิงตกน้ำ 2,327 call/วัน
-     *
-     * log เป็น warning **ครั้งเดียวตอนตัดวงจร** — ไม่ใช่ทุก call
-     * (ของเดิม Log::debug ทุกครั้ง = ท่วม log จนไม่มีใครอ่าน แล้วเลยไม่มีใครเห็นว่าพัง)
-     *
-     * @param  string  $reason  ข้อความ error จาก Graph API
-     */
-    protected function tripReactCommentBreaker(string $reason): void
-    {
-        // ตั้งได้ครั้งเดียวต่อรอบ — Cache::add คืน false ถ้ามีอยู่แล้ว (กัน log ซ้ำ)
-        if (Cache::add($this->reactCommentBreakerKey(), 1, now()->addHours(self::REACT_COMMENT_BREAKER_HOURS))) {
-            Log::warning('🚦 ตัด auto-like คอมเมนต์ชั่วคราว — Graph ปฏิเสธ', [
-                'reason' => mb_substr($reason, 0, 300),
-                'พักถึง' => now()->addHours(self::REACT_COMMENT_BREAKER_HOURS)->toDateTimeString(),
-                'hint' => 'ปกติแปลว่า page token ไม่มี scope pages_manage_engagement',
-                'fortune_page_id' => FortunePageContext::currentId(),
-            ]);
-        }
-    }
-
-    /**
      * 🏬 สร้าง service ใหม่ทั้งชุดด้วย settings ของสาขาปัจจุบัน
      *
      * ⚠️ ต้องเรียก getSettings() ใหม่ทุกครั้ง — ห้ามใช้ $this->settings ตัวเดิม
@@ -509,7 +463,14 @@ class FacebookWebhookController extends Controller
             }
 
             // ประมวลผล postback events (ปุ่ม Get Started, Quick Replies, etc.)
-            if (isset($messaging['postback'])) {
+            // ลิงก์สตอรี่ของคนใหม่มากับ Get Started — ให้ referral ต้อนรับครั้งเดียว
+            $storyStart = str_starts_with((string) ($messaging['postback']['referral']['ref'] ?? ''), 'STORY_')
+                && in_array($messaging['postback']['payload'] ?? '', ['GET_STARTED', 'get_started'], true);
+            if ($storyStart) {
+                if (! $this->processStoryReferral($messaging, $messaging['postback']['referral']['ref'])) {
+                    $this->processPostback($messaging);
+                }
+            } elseif (isset($messaging['postback'])) {
                 $this->processPostback($messaging);
             }
 
@@ -526,7 +487,7 @@ class FacebookWebhookController extends Controller
             $referralRef = $messaging['referral']['ref']
                 ?? $messaging['postback']['referral']['ref']
                 ?? null;
-            if ($referralRef) {
+            if ($referralRef && ! $storyStart) {
                 $this->processMessengerReferral($messaging, $referralRef);
             }
         }
@@ -549,6 +510,28 @@ class FacebookWebhookController extends Controller
                 'sender_id' => $senderId,
                 'ref' => $ref,
             ]);
+
+            if (str_starts_with($ref, 'STORY_')) {
+                $this->processStoryReferral($messaging, $ref);
+
+                return;
+            }
+
+            // 🌐 (2026-11-03) FB web-only — ref แคมเปญ (MONTHLY_CLAIM ฯลฯ) ห้ามจบที่ 'ทำนายฟรี' ในแชท
+            //    → ไม่ claim สิทธิ์ ไม่เปิดไพ่ ส่งกล่องห้องแม่หมอแทน
+            //    มากับ postback/ข้อความ (เช่น GET_STARTED) = ด่านปุ่ม/ข้อความส่งกล่องไปแล้ว → ไม่ส่งซ้ำ
+            if ($this->isFbWebOnlyCustomer($senderId)) {
+                if (! isset($messaging['postback']) && ! isset($messaging['message'])) {
+                    $this->sendFbWebHandoff($senderId, \App\Services\Fortune\WebHandoffCopy::KIND_ROOM, 'referral:'.mb_substr($ref, 0, 40));
+                }
+
+                Log::info('🌐 FB web-only: referral → ห้องแม่หมอ (ไม่ claim ไม่ทำนายในแชท)', [
+                    'sender_id' => $senderId,
+                    'ref' => $ref,
+                ]);
+
+                return;
+            }
 
             $claimService = app(FortuneMonthlyClaimService::class);
             $monthKey = $claimService->parseRefForCurrentMonth($ref);
@@ -608,6 +591,154 @@ class FacebookWebhookController extends Controller
                 'ref' => $ref,
             ]);
         }
+    }
+
+    /** เก็บสตอรี่และป้องกันการนับ webhook ซ้ำ โดยไม่เก็บข้อความของลูกค้า */
+    protected function trackStoryEvent(array $messaging, string $type, array $story): ?FortuneStoryEvent
+    {
+        try {
+            $senderId = (string) ($messaging['sender']['id'] ?? '');
+            $pageId = (string) ($messaging['recipient']['id'] ?? $this->settings->facebook_page_id ?? '');
+            $timestamp = $messaging['timestamp'] ?? null;
+            $inboundAt = is_numeric($timestamp) && $timestamp > 0
+                ? \Carbon\Carbon::createFromTimestampMs((int) $timestamp, config('app.timezone'))
+                : null;
+            $identity = $messaging['message']['mid'] ?? $messaging['postback']['mid']
+                ?? json_encode([$timestamp, $story]);
+            $event = FortuneStoryEvent::firstOrCreate(
+                ['event_key' => hash('sha256', json_encode([$pageId, $senderId, $type, $identity]))],
+                [
+                    'fortune_page_id' => FortunePageContext::currentId(),
+                    'facebook_page_id' => $pageId ?: null,
+                    'facebook_user_id' => $senderId,
+                    'source' => 'story',
+                    'event_type' => $type,
+                    'story_id' => isset($story['id']) ? mb_substr((string) $story['id'], 0, 191) : null,
+                    'story_url' => isset($story['url']) ? (string) $story['url'] : null,
+                    'story_slug' => $story['slug'] ?? null,
+                    'inbound_at' => $inboundAt,
+                ],
+            );
+            Log::info('Facebook: บันทึกที่มาจากสตอรี่', [
+                'sender_id' => $senderId,
+                'story_id' => $event->story_id,
+                'story_url' => $event->story_url,
+                'story_slug' => $event->story_slug,
+                'event_type' => $type,
+                'new' => $event->wasRecentlyCreated,
+            ]);
+
+            return $event;
+        } catch (\Throwable $e) {
+            // โค้ดอาจขึ้นก่อน migration — ห้ามทำให้ flow ดูดวงเดิมหยุด
+            Log::warning('Facebook: บันทึกสตอรี่ไม่สำเร็จ', ['error' => $e->getMessage()]);
+
+            return null;
+        }
+    }
+
+    /** ตัวเลข/วันเกิดต้องเข้าตัวอ่านวันเกิดเดิม แม้ข้อความสั้น */
+    protected function isShortStoryReply(string $text): bool
+    {
+        if (preg_match('/\p{N}/u', $text)) {
+            return false;
+        }
+
+        $letters = preg_replace('/[^\p{L}\p{M}]/u', '', $text);
+
+        return mb_strlen($letters ?? $text) <= 3;
+    }
+
+    /** ตอบเฉพาะ event ใหม่ภายใน 24 ชม. และไม่แทรกบิล/คำทำนายที่รอส่ง */
+    protected function welcomeStoryVisitor(string $senderId, FortuneStoryEvent $event): bool
+    {
+        if ($this->hasPendingStoryReading($senderId)) {
+            return false;
+        }
+
+        // webhook ซ้ำถูกจัดการแล้ว แต่ event เก่า/ไม่มีเวลาต้องคืนทางข้อความเดิม
+        if (! $event->wasRecentlyCreated) {
+            return true;
+        }
+        if (! $event->inbound_at || $event->inbound_at->lte(now()->subHours(24))
+            || $event->inbound_at->gt(now()->addMinutes(5))) {
+            return false;
+        }
+
+        // 🌐 (2026-11-03) FB web-only — ห้ามชวน "บอกวันเกิด" ในแชท (คือการเริ่มดูดวงบน FB) → ห้องแม่หมอ
+        if ($this->isFbWebOnlyCustomer($senderId)) {
+            $this->sendFbWebHandoff($senderId, \App\Services\Fortune\WebHandoffCopy::KIND_ROOM, 'story_welcome');
+            $event->update(['welcomed_at' => now()]);
+
+            return true;
+        }
+
+        if (! $this->facebookService->sendMessage($senderId,
+            'ขอบคุณที่แวะมาจากสตอรี่นะคะ ✨ อยากให้แม่หมอดูเรื่องไหน บอกวัน เดือน ปีเกิดมาได้เลยค่ะ 🔮',
+            ['messaging_type' => 'RESPONSE'])) {
+            return false;
+        }
+        $event->update(['welcomed_at' => now()]);
+
+        return true;
+    }
+
+    /** บิล/คำทำนายที่ยังไม่ส่งต้องมาก่อนข้อความต้อนรับทั้งสองแบบ */
+    protected function hasPendingStoryReading(string $senderId): bool
+    {
+        return FortuneReading::where('facebook_user_id', $senderId)
+            ->where('platform', 'facebook')
+            ->forCurrentFortunePage()
+            ->where(function ($query) {
+                $query->whereNotIn('conversation_status', [FortuneReading::STATUS_COMPLETED, 'cancelled', 'expired', 'celtic_qa_window_expired'])
+                    ->orWhere(function ($paid) {
+                        $paid->where('is_paid', true)
+                            ->whereNotNull('deep_response')->where('deep_response', '!=', '')
+                            ->where(function ($state) {
+                                $state->whereNull('conversation_state')
+                                    ->orWhereRaw("JSON_EXTRACT(conversation_state, '$.reading_sent_directly') IS NULL")
+                                    ->orWhereRaw("JSON_UNQUOTE(JSON_EXTRACT(conversation_state, '$.reading_sent_directly')) != 'true'");
+                            });
+                    });
+            })->exists();
+    }
+
+    /** true = ตอบแล้ว/ซ้ำ/ต้องเงียบ, false = คืน Get Started ให้ flow เดิม */
+    protected function processStoryReferral(array $messaging, string $ref): bool
+    {
+        $senderId = (string) ($messaging['sender']['id'] ?? '');
+        if ($senderId === '') {
+            return true;
+        }
+        $slug = substr($ref, strlen('STORY_'));
+        $event = $slug !== '' && mb_strlen($slug) <= 191
+            ? $this->trackStoryEvent($messaging, 'referral', ['slug' => $slug]) : null;
+
+        // ข้อความ/ปุ่มอื่นใน event เดียวกันมี flow ตอบอยู่แล้ว — เก็บที่มาอย่างเดียว
+        if (isset($messaging['message']) || (isset($messaging['postback'])
+            && ! in_array($messaging['postback']['payload'] ?? '', ['GET_STARTED', 'get_started'], true))) {
+            return true;
+        }
+
+        // referral เป็นการกระทำของลูกค้าเอง — ปั๊มหน้าต่างตามเวลา event จริงเท่านั้น
+        if ($event?->inbound_at && $event->inbound_at->gt(now()->subHours(24))
+            && $event->inbound_at->lte(now()->addMinutes(5))) {
+            Cache::put('fb_last_inbound:'.$senderId, true, $event->inbound_at->copy()->addHours(24));
+        }
+        if (\App\Services\Fortune\TakeoverIngress::intercept('facebook', $senderId, [
+            'kind' => 'postback', 'payload' => $ref,
+        ]) || $this->isAdminActive($senderId) || $this->banService->getActiveBan('facebook', $senderId)) {
+            return true;
+        }
+        // fallback ห้ามแทรกบิลหรือเปิดหน้าต่าง 24 ชม. ใหม่จาก webhook เก่า
+        $timestamp = $messaging['timestamp'] ?? null;
+        if ($this->hasPendingStoryReading($senderId) || ! is_numeric($timestamp)
+            || $timestamp <= now()->subHours(24)->getTimestampMs()
+            || $timestamp > now()->addMinutes(5)->getTimestampMs()) {
+            return true;
+        }
+
+        return $event ? $this->welcomeStoryVisitor($senderId, $event) : false;
     }
 
     /**
@@ -769,6 +900,16 @@ class FacebookWebhookController extends Controller
      */
     protected function dailyModeDmOverride(string $userId, string $name): ?array
     {
+        // 🌐 (2026-11-03) FB web-only — ห้ามชวนบอกวันเกิด/รับดวงฟรีในแชท
+        //    ปุ่มเป็นชุดห้องแม่หมอ [เข้าห้องแม่หมอ][พัก 7 วัน][ไม่ต้องส่งอีก] ข้อความคงของผู้เรียก (ชุด web)
+        //    (ผู้เรียกทั้ง 2 จุดแยกเส้น web-only ออกไปก่อนแล้ว — ตรงนี้คือกันพลาดชั้นที่สอง)
+        if ($this->isFbWebOnlyCustomer($userId)) {
+            return [
+                'message' => null,
+                'quick_replies' => \App\Services\Fortune\WebHandoffCopy::inviteQuickReplies(),
+            ];
+        }
+
         try {
             // ⏰ ยังไม่มีบทความของวันนี้ (ก่อน 06:00 / job พัง) → DM กลับไปแบบ classic
             //    ชวน "บอกวันเกิดรับดวงฟรี" ตอนที่ยังไม่มีของ = สัญญาแล้วส่งไม่ได้
@@ -1162,6 +1303,15 @@ class FacebookWebhookController extends Controller
                 return;
             }
 
+            // 🌐 (2026-11-03) FB web-only — DM ชวนเข้าห้องแม่หมอเท่านั้น
+            //    ไม่มีกล่องดวงรายวัน ไม่มีแบนเนอร์ (อาจมีราคา) ไม่ตั้งธงรอวันเกิด
+            if ($this->isFbWebOnlyCustomer($userId)) {
+                $reaction->dm_success = $this->sendFbWebOnlyReactionInvite($userId, $userName);
+                $reaction->save();
+
+                return;
+            }
+
             $greetingService = app(\App\Services\Fortune\FortuneGreetingService::class);
             $message = $greetingService->buildDailyHoroscopeGreeting($userId, $userName ?? 'คุณ');
 
@@ -1360,37 +1510,25 @@ class FacebookWebhookController extends Controller
             }
         }
 
-        // 👍 Auto-like ทุกคอมเม้นต์ที่มาจาก user (ไม่ใช่จากเพจเอง)
-        //    — ครั้งเดียวต่อ comment_id (cache 24 ชม.)
-        //    — best-effort: ถ้าล้มยังไป flow ต่อได้
-        //    — เปิดใช้ก็ต่อเมื่อ token มี pages_manage_engagement scope
+        // 👍 Auto-like ทุกคอมเม้นต์ที่มาจาก user (ไม่ใช่จากเพจเอง) — ก่อนบอทตอบคอมเมนต์
+        //    ทำตรงนี้ (ตอนรับ webhook) ⇒ ไลค์ขึ้นก่อนคำตอบเสมอ เพราะคำตอบไปทำใน job ทีหลัง
+        //    — ครั้งเดียวต่อ comment_id / circuit breaker รายสาขา → อยู่ใน likeComment() แล้ว
+        //    — best-effort: ล้มยังไป flow ต่อได้
+        //    — ข้ามคอมเมนต์ที่ถูกลบ (verb=remove) และคอมเมนต์สแปม (ถูก moderate + return ไปก่อนหน้านี้)
         //
-        // 🚦 (2026-08-13) CIRCUIT BREAKER — ของเดิมยิงทุกคอมเมนต์แล้วล้มทุกครั้ง
-        //    วัดจาก prod: "React comment ล้มเหลว HTTP 400" = 927 ครั้ง/วัน
-        //    = call ตกน้ำมากกว่า error อื่น ๆ ในระบบรวมกัน 3 เท่า
-        //    และเป็นรูปแบบเดียวกับที่ทำให้เพจโดน #2022 เมื่อ 2026-08-09 (2,327 call/วัน)
-        //    ต้นเหตุ: page token ไม่มี scope `pages_manage_engagement` (ยืนยันจาก debug_token)
-        //
-        //    ⚠️ ที่ไม่มีใครเห็นมาก่อน เพราะ catch เดิมกลืนเป็น Log::debug
-        //       → ต้องไปนับใน log เองถึงจะรู้ว่ามันพัง
-        //
-        //    ล้มครั้งแรก = พัก 6 ชม. แล้วค่อยลองใหม่ 1 ครั้ง (เผื่อวันหลัง scope ถูกเพิ่ม
-        //    ระบบจะกลับมา like เองอัตโนมัติ ไม่ต้องแก้โค้ดซ้ำ)
+        // 🐛 (2026-11-06) ของเดิมล้มทุกครั้ง (~927/วัน) ไม่ใช่เพราะ scope แต่ยิงผิด endpoint
+        //    (/reactions สร้าง reaction ไม่ได้) — ดูรายละเอียดที่ FacebookWebhookService::likeComment
         if (! empty($commentId)
-            && $fromId !== ($this->settings->facebook_page_id ?? null)
-            && ! Cache::has($this->reactCommentBreakerKey())) {
-            $likeKey = "fb_liked_comment_{$commentId}";
-            if (! Cache::has($likeKey)) {
-                try {
-                    $liked = $this->facebookService->reactToComment($commentId, 'LIKE');
-                    if ($liked) {
-                        Cache::put($likeKey, 1, now()->addHours(24));
-                    } else {
-                        $this->tripReactCommentBreaker('reactToComment คืน false');
-                    }
-                } catch (\Throwable $e) {
-                    $this->tripReactCommentBreaker($e->getMessage());
-                }
+            && ($comment['verb'] ?? 'add') !== 'remove'
+            && $fromId !== ($this->settings->facebook_page_id ?? null)) {
+            // 📇 จำว่าใครเป็นเจ้าของคอมเมนต์นี้ — ให้ Private Reply ทุก path รู้ว่ากำลังยิงหาใคร
+            //    (คนที่ Meta ตอบ 10903 จะถูกพักไม่ให้ยิงซ้ำ — ดู FacebookWebhookService::rememberCommentAuthor)
+            $this->facebookService->rememberCommentAuthor($commentId, (string) $fromId);
+
+            try {
+                $this->facebookService->likeComment($commentId);
+            } catch (\Throwable $e) {
+                Log::debug('likeComment ล้ม (non-blocking): '.$e->getMessage());
             }
         }
 
@@ -1401,6 +1539,19 @@ class FacebookWebhookController extends Controller
         if (empty($questions)) {
             // ไม่ใช่คำสั่งดูดวง → ลอง engage ชวนดูดวง
             $this->handleCommentEngagement($comment);
+
+            return;
+        }
+
+        // 🌐 (2026-11-03) FB web-only — คอมเมนต์ "ดูดวง ..." ห้าม dispatch ProcessFortuneTelling
+        //    (ทำนายใต้คอมเมนต์/ใน inbox = ดูดวงบน FB) → Private Reply ชวนเข้าห้องแม่หมอแทน
+        //    ข้ามคอมเมนต์ที่ถูกลบ (verb=remove) และคอมเมนต์ของเพจเอง
+        if ($this->isFbWebOnlyCustomer((string) $fromId)) {
+            if (! empty($commentId)
+                && ($comment['verb'] ?? 'add') !== 'remove'
+                && $fromId !== ($this->settings->facebook_page_id ?? null)) {
+                $this->sendFbWebOnlyCommentEngagement($comment, true, $this->commentReplyAllowedForCurrentPage(), true);
+            }
 
             return;
         }
@@ -1740,23 +1891,14 @@ class FacebookWebhookController extends Controller
             Log::debug('blockCommenterAndRecord: hide/delete ล้ม (คาดไว้ถ้ายังไม่มี scope): '.$e->getMessage());
         }
 
-        // 2) บล็อกบนเพจจริง — ห้าม DM + ห้ามคอมเมนต์/โพสต์
-        // 💡 comment.from.id ใช้เป็น PSID ได้ — ยืนยันจากที่ระบบ DM คนคอมเมนต์ด้วย id นี้สำเร็จมาแล้ว
+        // 2) บริการแบนกลางบล็อกบนเพจและเก็บผลจริง พร้อมรอลองใหม่หากล้มเหลว
         $blocked = false;
         $blockError = null;
-        try {
-            $blocked = $this->facebookService->blockPageUser($fromId);
-            if (! $blocked) {
-                $blockError = $this->facebookService->lastFetchError ?? 'unknown';
-            }
-        } catch (\Throwable $e) {
-            $blockError = $e->getMessage();
-        }
 
         // 3) แบนระดับบอท (บอทเลิกคุยด้วย)
         $botBanned = false;
         try {
-            $this->banService->ban(
+            $ban = $this->banService->ban(
                 'facebook',
                 $fromId,
                 null, // ถาวร
@@ -1765,6 +1907,8 @@ class FacebookWebhookController extends Controller
                 is_string($fromName) ? $fromName : null,
             );
             $botBanned = true;
+            $blocked = $ban->isFullyEnforced();
+            $blockError = $ban->page_block_error;
         } catch (\Throwable $e) {
             Log::warning('blockCommenterAndRecord: ban ระดับบอทล้ม: '.$e->getMessage());
         }
@@ -1859,8 +2003,8 @@ class FacebookWebhookController extends Controller
                 return;
             }
 
-            // ไม่ตอบคอมเม้นต์จากเพจเอง
-            if ($fromId === $this->settings->facebook_page_id) {
+            // ไม่ตอบคอมเม้นต์จากเพจเอง — 🪞 (2026-11-09) รวมเพจสาขาอื่นของเราด้วย (กันลูปบอทข้ามเพจ)
+            if ($this->isOurOwnFacebookPage((string) $fromId)) {
                 Log::info('🗨️ Comment Engagement: Own page comment - skipping');
 
                 return;
@@ -1869,12 +2013,16 @@ class FacebookWebhookController extends Controller
             // 🔕 (2026-06-06) เคารพปุ่ม opt-out/snooze — ลูกค้ากด "พัก 7 วัน" / "ไม่ต้องส่งอีก"
             //   ครอบ comment DM ทุกแบบ (affiliate + template + Job dispatch) ในที่เดียว
             //   ⚠️ guard เฉพาะ outbound — ไม่กระทบ flow จ่ายเงิน/รับคำทำนาย (inbound)
+            // 🙏 (2026-11-05) ตอบคอมเมนต์ทุกคน — ด่านกดพัก DM / แอดมินดูแล / กำลังดูดวง ตัดแค่ DM
+            //    คำขอบคุณใต้โพสต์เป็นของสาธารณะ ไม่รบกวน inbox ⇒ ยังตอบได้
+            $dmBlocked = false;
+
             if (! \App\Models\FortuneUserCredit::canReceiveOutbound($fromId, 'facebook')) {
                 Log::info('🔕 Comment Engagement: ข้าม — ลูกค้าเลือกพัก/ไม่รับ DM', [
                     'user_id' => $fromId,
                 ]);
 
-                return;
+                $dmBlocked = true;
             }
 
             // 🌍 (2026-06-07) ตัวกรองกลุ่มเป้าหมาย — เลือกส่ง/ไม่ส่งตามสัญชาติ (ต่างชาติ) + อายุ
@@ -1900,7 +2048,7 @@ class FacebookWebhookController extends Controller
                         'comment_id' => $commentId,
                     ]);
 
-                    return;
+                    $dmBlocked = true;
                 }
             } catch (\Throwable $e) {
                 // ถ้า takeover service ล้ม → ดำเนินการต่อ best-effort
@@ -1917,7 +2065,7 @@ class FacebookWebhookController extends Controller
                         'comment_id' => $commentId,
                     ]);
 
-                    return;
+                    $dmBlocked = true;
                 }
             } catch (\Throwable $e) {
                 Log::debug('Comment engagement active check failed (non-blocking): '.$e->getMessage());
@@ -1972,10 +2120,10 @@ class FacebookWebhookController extends Controller
             //    🏬 (2026-08-27) โควตาผูกกับ "เพจนี้" ชัดเจน ไม่พึ่งว่า PSID แยกเพจให้เอง
             $pageId = \App\Services\Fortune\FortunePageContext::currentId();
 
-            $allowDm = $isReplyToUs || ! (
+            $allowDm = ! $dmBlocked && ($isReplyToUs || ! (
                 FortuneCommentEngagement::hasDmRecently($fromId, 24, $pageId)
                 || FortunePostReaction::hasDmSuccessRecently($fromId, 24)
-            );
+            ));
 
             //    🎚️ (2026-08-27) เพดานอ่านจากหลังบ้าน + สวิตช์รายเพจ (ค่ากลางเป็นสวิตช์ครอบ)
             $allowPublicReply = $this->commentReplyAllowedForCurrentPage()
@@ -2019,6 +2167,19 @@ class FacebookWebhookController extends Controller
             // → ชวนเข้าร่วม affiliate (ได้ค่าชวน 10 บาท/คน) + 2 ปุ่ม อยาก/ไม่อยาก
             //    ⚠️ เส้นนี้เป็น DM ล้วน — DM ติด cooldown เมื่อไหร่ต้องข้าม ไม่งั้นสิทธิ์
             //       "ตอบคอมเมนต์อย่างเดียว" จะกลายเป็นช่องยิง DM ชวน affiliate ทะลุ cooldown
+            // 🌐 (2026-11-03) FB web-only — ปิดเส้นชวน affiliate ('ค่าชวน 10 บาท', 'เรื่องเงินมาถูกทาง')
+            //    และไม่ใช้ AI เขียน DM (อาจพูดราคา) → ข้อความชวนชุด web + ตอบใต้คอมเมนต์แบบกลาง
+            if ($this->isFbWebOnlyCustomer((string) $fromId)) {
+                // web-only ตอบใต้คอมเมนต์ด้วยประโยค "ทักไปใน inbox แล้ว" — คนที่ถูกตัด DM ห้ามได้ประโยคนี้
+                if ($dmBlocked) {
+                    return;
+                }
+
+                $this->sendFbWebOnlyCommentEngagement($comment, $allowDm, $allowPublicReply);
+
+                return;
+            }
+
             if ($allowDm && $this->isMoneyRelatedComment($message)) {
                 Log::info('💰 Comment Engagement: detected money keyword → affiliate pitch', [
                     'user_id' => $fromId,
@@ -2046,7 +2207,30 @@ class FacebookWebhookController extends Controller
                     ]);
                     $this->sendTemplateEngagement($comment, $allowDm, $allowPublicReply);
                 } else {
-                    ProcessCommentEngagement::dispatch([
+                    // ⏱️ (2026-11-09) งานที่จะตอบใต้คอมเมนต์ → จองจังหวะกับ CommentReplyPacer แล้วหน่วง job
+                    //    (หน่วงสุ่ม + เว้นระยะต่อเพจ + เพดานต่อโพสต์/เพจ) — เดิมตอบภายในไม่กี่วินาทีทุกอัน
+                    //    เกินเพดาน ⇒ ปิดสิทธิ์ตอบสาธารณะรอบนี้ (DM ยังไปตามเดิม)
+                    $delay = null;
+                    if ($allowPublicReply) {
+                        $delay = \App\Services\Fortune\CommentReplyPacer::reserve(
+                            \App\Services\Fortune\CommentReplyPacer::pageKey($this->settings->facebook_page_id ?? null),
+                            is_string($postId) ? $postId : null
+                        );
+                        if ($delay === null) {
+                            $allowPublicReply = false;
+                        }
+                    }
+
+                    if (! $allowDm && ! $allowPublicReply) {
+                        Log::info('Comment Engagement: เกินเพดานตอบคอมเมนต์ + DM ติด cooldown → ข้าม', [
+                            'user_id' => $fromId,
+                            'comment_id' => $commentId,
+                        ]);
+
+                        return;
+                    }
+
+                    $pending = ProcessCommentEngagement::dispatch([
                         'facebook_user_id' => $fromId,
                         'facebook_post_id' => $postId,
                         'facebook_comment_id' => $commentId,
@@ -2058,6 +2242,9 @@ class FacebookWebhookController extends Controller
                         'allow_dm' => $allowDm,
                         'allow_public_reply' => $allowPublicReply,
                     ]);
+                    if ($delay !== null && $delay > 0) {
+                        $pending->delay(now()->addSeconds($delay));
+                    }
                 }
             }
 
@@ -2087,6 +2274,13 @@ class FacebookWebhookController extends Controller
         $postId = $comment['post_id'];
         $commentText = $comment['message'] ?? '';
         $fromName = $comment['from']['name'] ?? 'คุณ';
+
+        // 🌐 (2026-11-03) FB web-only — ใช้ชุดชวนเข้าห้องแม่หมอ (กันพลาด: ผู้เรียกแยกเส้นไปก่อนแล้ว)
+        if ($this->isFbWebOnlyCustomer((string) $fromId)) {
+            $this->sendFbWebOnlyCommentEngagement($comment, $allowDm, $allowPublicReply);
+
+            return;
+        }
 
         // 🚫 (2026-07-31) ห้าม DM ขายซ้ำลูกค้าที่เพิ่งดูดวงแบบจ่ายเงิน
         //   ⚠️ เส้นทางนี้ (โหมด template / queue=sync fallback) **ไม่เคยมีด่านนี้เลย**
@@ -2140,6 +2334,14 @@ class FacebookWebhookController extends Controller
         //   คืนข้อความ = แยกกล่องไม่ผ่าน (นอก 24 ชม.) → รวมเข้ากับ DM ปกติก่อนส่งด้านล่าง
         $pendingHoroscope = $this->sendDailyHoroscopeBox($greetingService, $fromId, $name);
 
+        // 0.9 👍 กด "ถูกใจ" คอมเมนต์ของลูกค้า **ก่อน** ตอบ (ปกติ processComment กดไปแล้ว
+        //     → ตรงนี้เป็น no-op จาก cache; เหลือไว้เป็นด่านสองเผื่อรอบแรกล้มชั่วคราว)
+        try {
+            $this->facebookService->likeComment($commentId);
+        } catch (\Throwable $e) {
+            // non-blocking
+        }
+
         // 1. ตอบคอมเม้นต์ (best-effort — ถ้าล้มยังส่ง DM ต่อได้)
         // 🔁 (2026-08-23) กันตอบซ้ำใต้โพสต์ — เหตุผลเดียวกับใน ProcessCommentEngagement
         //    (DM ล้ม = ไม่บันทึกแถวเพื่อให้ retry ได้ แต่คอมเมนต์ส่งไปแล้ว)
@@ -2158,15 +2360,6 @@ class FacebookWebhookController extends Controller
                     'error' => $e->getMessage(),
                 ]);
             }
-        }
-
-        // 1.5 👍 กด "ถูกใจ" comment ของลูกค้าอัตโนมัติ
-        // - User เห็นว่าเพจ active + ใส่ใจ → engagement rate สูงขึ้น
-        // - FB algorithm boost reach (เพจที่ engage comment ตัวเองได้คะแนนสูง)
-        try {
-            $this->facebookService->reactToComment($commentId, 'LIKE');
-        } catch (\Throwable $e) {
-            // non-blocking
         }
 
         // 1.9 ✂️ (2026-08-23) DM ติด cooldown → จบแค่ตอบคอมเมนต์
@@ -2380,6 +2573,13 @@ class FacebookWebhookController extends Controller
         $commentText = $comment['message'] ?? '';
         $fromName = $comment['from']['name'] ?? 'คุณ';
 
+        // 🌐 (2026-11-03) FB web-only — ห้ามชวน affiliate ('ค่าชวน', 'เรื่องเงินมาถูกทาง') → ชุดห้องแม่หมอ
+        if ($this->isFbWebOnlyCustomer((string) $fromId)) {
+            $this->sendFbWebOnlyCommentEngagement($comment, true, $this->commentReplyAllowedForCurrentPage());
+
+            return;
+        }
+
         // ดึง user profile (fallback ใช้ชื่อจาก comment payload)
         $userProfile = $this->facebookService->getUserProfile($fromId);
         if (! is_array($userProfile)) {
@@ -2399,7 +2599,7 @@ class FacebookWebhookController extends Controller
         $dmMessage = "{$greeting}\n\n"
             ."เห็นเม้นต์เรื่องเงินแล้ว แม่หมอมีทางสร้างรายได้ง่ายๆ ให้ค่ะ\n\n"
             ."💰 ชวนเพื่อนมาดูดวงกับแม่หมอ\n"
-            ."→ ได้ค่าชวน {$this->settings->fortuneLevel1Text(true)}/คน\n\n"
+            ."→ ได้ค่าชวน {$this->settings->fortuneLevel1Text(true, '/คน')}\n\n"
             ."✨ ไม่ต้องลงทุน ไม่มีความเสี่ยง\n"
             ."📌 ชวนได้ไม่จำกัดคน\n\n"
             .'สนใจไหมคะ?';
@@ -2410,7 +2610,9 @@ class FacebookWebhookController extends Controller
         ];
 
         // 1. ตอบคอมเม้นต์ (403 ล้มเหลวได้ถ้าไม่มี pages_manage_engagement)
-        $this->facebookService->replyToComment($commentId, $commentReply);
+        //    🔕 (2026-11-22) เส้นนี้เดิมไม่เช็กสวิตช์เลย — ปิดที่หลังบ้าน = ต้องไม่ตอบ (DM ยังส่ง)
+        $publicReplySent = $this->commentReplyAllowedForCurrentPage()
+            && $this->facebookService->replyToComment($commentId, $commentReply);
 
         // 2. ส่ง DM + Quick Replies ผ่าน Private Replies (bypass 24hr window)
         $this->facebookService->sendQuickReplies($fromId, $dmMessage, $quickReplies, [
@@ -2424,7 +2626,8 @@ class FacebookWebhookController extends Controller
             'facebook_post_id' => $postId,
             'facebook_comment_id' => $commentId,
             'comment_text' => $commentText,
-            'comment_reply' => $commentReply,
+            // ไม่ได้ตอบจริง = ไม่บันทึก (ตัวนับเพดานตอบสาธารณะอ่านคอลัมน์นี้)
+            'comment_reply' => $publicReplySent ? $commentReply : null,
             'dm_message' => $dmMessage,
             'user_profile' => $userProfile,
             'engaged_at' => now(),
@@ -2582,10 +2785,8 @@ class FacebookWebhookController extends Controller
 
         // 🎯 (2026-05-17) Manual control mode — แทนที่ auto-takeover เดิม
         //   user spec: "อัตโนมัติมันไม่เวิร์ค ถอนออกไปก่อน"
-        //   ถ้าปิด handover → ไม่ process /aistop /aistart (Capture ทำไปแล้วข้างบน)
-        if (! ($this->settings->admin_handover_enabled ?? true)) {
-            return;
-        }
+        // 🤫 (2026-10-06) /aistop /aistart = แอดมินสั่งเอง → ทำงานเสมอแม้ปิดสวิตช์ admin_handover_enabled
+        //   (สวิตช์คุมแค่เทคโอเวอร์อัตโนมัติ — เดิมปิดสวิตช์แล้ว /aistop เงียบหายแต่บอทยังคุยแทรกแอดมิน)
 
         // 🎯 ตรวจ slash command — admin พิมพ์ /aistop หรือ /aistart เท่านั้น
         //    ที่จะ trigger pause/resume. ข้อความอื่นๆ ของ admin ปล่อยผ่าน (ไม่ takeover อัตโนมัติ)
@@ -2593,7 +2794,16 @@ class FacebookWebhookController extends Controller
         $isResumeCommand = $this->takeoverService->detectAdminResumeCommand($messageText);
 
         if (! $isPauseCommand && ! $isResumeCommand) {
-            // admin reply ปกติ — ไม่ auto-takeover (Capture ทำไปแล้วข้างบน)
+            // 🤫 (2026-10-06, bug-hunt L12 — กฎใหม่ของเจ้าของ "แอดมินคุย = บอทหยุด")
+            //   เดิม: แอดมินพิมพ์ตอบใน Page Inbox (ไม่ใช่คำสั่ง) → ไม่ทำอะไรกับเทคโอเวอร์เลย บอทคุยแทรกต่อ
+            //   ใหม่: echo ที่ "คนพิมพ์เอง" (ไม่มี app_id) → เริ่ม/ต่อเทคโอเวอร์ให้เหลือ max(30, ค่าที่ตั้ง) นาที
+            //   ⚠️ echo ที่มี app_id ของ Meta Business Suite ไม่นับ — แยกจาก automation ตอบคอมเมนต์ไม่ได้
+            //      (automation ยิงหา 244 คน = จะเทคโอเวอร์ลูกค้าทั้งเพจโดยไม่มีแอดมินคุยจริง)
+            $hasAttachment = ! empty($messaging['message']['attachments']);
+            if ($isHumanTyped && (trim($messageText) !== '' || $hasAttachment)) {
+                $this->ensureTakeoverForAdminEcho($recipientId, $messageText);
+            }
+
             return;
         }
 
@@ -2644,19 +2854,114 @@ class FacebookWebhookController extends Controller
             return;
         }
 
-        // /aistop → manual takeover
+        // /aistop → manual takeover (แอดมินสั่งเอง → force แม้ปิดสวิตช์ · ไม่ระบุนาที = อย่างน้อย 30 นาที)
         $this->takeoverService->takeover(
             $reading,
             FortuneReading::TAKEOVER_REASON_MANUAL,
             null,
             null,
             '/aistop',
+            true,
         );
 
         Log::info('🛑 Facebook /aistop: แอดมินสั่งให้บอทหยุด', [
             'reading_id' => $reading->id,
             'user_id' => $recipientId,
         ]);
+    }
+
+    /**
+     * 🤫 (2026-10-06, bug-hunt L12) แอดมินพิมพ์หาลูกค้าใน Page Inbox → เริ่ม/ต่อเทคโอเวอร์ (บอทหยุดแทรก)
+     *
+     * เทคโอเวอร์ผูกกับบิลล่าสุดของลูกค้า (ด่านนับทุกบิลของคนนั้นอยู่แล้ว) · ไม่มีบิลเลย = สร้าง placeholder
+     * แบบเดียวกับ /aistop · ล้มแบบเงียบ (webhook ต้องตอบ 200 ให้ Meta เสมอ)
+     */
+    protected function ensureTakeoverForAdminEcho(string $recipientId, string $messageText): void
+    {
+        try {
+            $reading = FortuneReading::where(function ($q) use ($recipientId) {
+                $q->where('facebook_user_id', $recipientId)
+                    ->orWhere('platform_user_id', $recipientId);
+            })
+                ->orderByDesc('id')
+                ->first();
+
+            if (! $reading) {
+                $reading = FortuneReading::create([
+                    'facebook_user_id' => $recipientId,
+                    'platform' => 'facebook',
+                    'platform_user_id' => $recipientId,
+                    'reading_type' => 'basic',
+                    'conversation_status' => FortuneReading::STATUS_COMPLETED,
+                    'conversation_state' => ['placeholder' => true, 'source' => 'admin_echo'],
+                    'questions' => [],
+                    'ai_response' => '',
+                    'ai_provider' => 'none',
+                ]);
+            }
+
+            $minutes = $this->takeoverService->ensureAdminTakeover(
+                $reading,
+                null,
+                $messageText !== '' ? $messageText : '[แอดมินส่งไฟล์แนบ]',
+                FortuneReading::TAKEOVER_REASON_AUTO_REPLY,
+            );
+
+            Log::info('🤫 Facebook echo: แอดมินพิมพ์ใน Page Inbox → เทคโอเวอร์ (บอทหยุดแทรก)', [
+                'reading_id' => $reading->id,
+                'user_id' => $recipientId,
+                'minutes_started_or_extended' => $minutes,
+            ]);
+        } catch (\Throwable $e) {
+            Log::warning('🤫 Facebook echo: เริ่ม/ต่อเทคโอเวอร์ไม่สำเร็จ (non-blocking)', [
+                'user_id' => $recipientId,
+                'error' => \App\Support\SafeLog::exceptionMessage($e),
+            ]);
+        }
+    }
+
+    /**
+     * 🤫 (2026-10-06) แปลง messaging event → ข้อมูลขาเข้าของ TakeoverIngress (ชนิด/ข้อความ/รูป)
+     *
+     * ⚠️ สติกเกอร์ FB มาเป็น type=image + sticker_id ([[rule_fb_sticker_arrives_as_image]]) — แยกก่อน
+     *
+     * @return array<string, mixed>
+     */
+    protected function takeoverIngressPayload(array $messaging): array
+    {
+        $message = (array) ($messaging['message'] ?? []);
+        $text = (string) ($message['text'] ?? '');
+
+        if (! empty($message['quick_reply']['payload'])) {
+            return [
+                'kind' => 'quick_reply',
+                'title' => $text,
+                'payload' => (string) $message['quick_reply']['payload'],
+            ];
+        }
+
+        foreach ((array) ($message['attachments'] ?? []) as $attachment) {
+            $type = (string) ($attachment['type'] ?? '');
+            $attachPayload = (array) ($attachment['payload'] ?? []);
+
+            if ($type === 'image') {
+                if (! empty($attachPayload['sticker_id'])) {
+                    return ['kind' => 'sticker', 'text' => $text];
+                }
+
+                return [
+                    'kind' => 'image',
+                    'text' => $text,
+                    'image_url' => (string) ($attachPayload['url'] ?? ''),
+                ];
+            }
+
+            if (in_array($type, ['audio', 'video', 'file'], true)) {
+                return ['kind' => $type, 'text' => $text];
+            }
+        }
+
+        return ['kind' => $text !== '' ? 'text' : 'other', 'text' => $text];
     }
 
     /**
@@ -2720,6 +3025,10 @@ class FacebookWebhookController extends Controller
             }
         }
 
+        // บันทึกที่มาสตอรี่ก่อนด่านที่อาจ return แต่ยังไม่ตอบหรือเปลี่ยนบิล
+        $story = $messaging['message']['reply_to']['story'] ?? null;
+        $storyEvent = is_array($story) ? $this->trackStoryEvent($messaging, 'reply', $story) : null;
+
         // 📩 (2026-08-09) คำสั่งแอดมินเรื่องคอมเมนต์แปะลิงก์ — ตอบผ่าน Messenger (ฟรี)
         //    🛡️ แคบมากโดยตั้งใจ ห้ามกระทบลูกค้าแม้แต่นิดเดียว:
         //       - รหัสผูก = ต้องตรงกับรหัสสุ่มที่เพิ่งออกจากหน้าแอดมิน (อายุ 10 นาที ใช้ครั้งเดียว)
@@ -2742,6 +3051,13 @@ class FacebookWebhookController extends Controller
             } catch (\Throwable $e) {
                 Log::warning('คำสั่งแอดมิน (comment-link) ล้ม (non-blocking): '.$e->getMessage());
             }
+        }
+
+        // 🤫 (2026-10-06, เจ้าของสั่ง) แอดมินเทคโอเวอร์อยู่ → บอทเงียบสนิท ก่อนทุกด่าน/ทุก flow
+        //    (กลับทิศ 2026-05-17 ที่ปล่อยปุ่ม/flow จ่ายเงิน/ข้อความอยากซื้อผ่าน)
+        //    ข้อความถูกจดแชทล็อก + park + เก็บรูปเงียบ ๆ ที่ TakeoverIngress — ของที่จ่ายแล้วส่งตอนจบเทคโอเวอร์
+        if (\App\Services\Fortune\TakeoverIngress::intercept('facebook', $senderId, $this->takeoverIngressPayload($messaging))) {
+            return;
         }
 
         // 🎯 Quick Reply payload — explicit user selection ต้องผ่านก่อน takeover guard
@@ -2865,8 +3181,7 @@ class FacebookWebhookController extends Controller
 
         // 🚫 (2026-05-22) Ban guard — user ที่ถูกแบนห้ามบอทคุยด้วย
         //    ⚠️ ต้องอยู่ "หลัง" pendingDelivery — กันลูกค้าจ่ายแล้วถูกแบนกลางทาง คำทำนายค้าง
-        //    Anti-spam: ตอบเตือนครั้งแรกเท่านั้น (cooldown 1 ชม.) หลังจากนั้นเงียบ
-        //    แอดมินยังคุยได้ผ่าน Page Inbox / admin panel (เพราะใช้ Page API ตรง)
+        //    Facebook บล็อกจากเพจจริงผ่านบริการแบนกลาง และไม่ส่งเตือนซ้ำ
         $activeBan = $this->banService->getActiveBan('facebook', $senderId);
         if ($activeBan !== null) {
             if ($this->banService->shouldNotify($activeBan)) {
@@ -2930,6 +3245,13 @@ class FacebookWebhookController extends Controller
                 'sender_id' => $senderId,
             ]);
 
+            return;
+        }
+
+        // คนตอบสตอรี่ด้วยอีโมจิ/คำสั้น ๆ → ชวนบอกวันเกิด หลังด่านบิล/แบน/สแปม
+        // ข้อความที่มีตัวเลขหรือมีเนื้อหาปกติยังเข้า flow เดิมทุกประการ
+        if ($storyEvent && empty($attachments) && $this->isShortStoryReply($messageText)
+            && $this->welcomeStoryVisitor($senderId, $storyEvent)) {
             return;
         }
 
@@ -3216,6 +3538,15 @@ class FacebookWebhookController extends Controller
                 }
             }
 
+            // 🌐 (2026-11-03) FB web-only — ด่านรูปภาพ (design 1.4)
+            //    ระดับ A (ของจ่ายแล้วกำลังส่ง) → เดินโฟลเดิมด้านล่าง
+            //    ระดับ B (บิลค้างก่อนสลับธง) → ตรวจสลิปของบิลเดิม ตอบสั้น ไม่ออกบิลใหม่
+            //    ระดับ C → ห้ามเรียก SlipOK: คล้ายสลิป = เก็บหลักฐาน+แจ้งแอดมิน / รูปอื่น = กล่องห้องแม่หมอ
+            //    ⚠️ อยู่หลังด่านสแปมรูป (คนยิงรูปรัวยังโดนเงียบ) และก่อน classifier/slip/returning-slip ทุกเส้น
+            if ($userImageUrl && $this->fbWebOnlyImageGate($senderId, $userImageUrl)) {
+                return;
+            }
+
             // 🆕 (2026-05-20 Phase 3b.5) Classify image intent ก่อน routing
             // ⚠️ (2026-05-24) Gate classify ที่ $hasActiveFortune เท่านั้น
             //    User spec: "ห้ามใช้ image_vision กับระบบ chat ทั่วไป เพราะมันเปลืองโควต้า"
@@ -3496,7 +3827,7 @@ class FacebookWebhookController extends Controller
         $picked = $reading->getCelticPickedCount();
         $remain = max(0, 10 - $picked);
 
-        $summaryLine = '📸 แม่หมอ *เก็บรูปที่ลูกส่งมาไว้แล้ว* นะคะ ไม่หายไปไหน';
+        $summaryLine = '📸 แม่หมอ *เก็บรูปที่คุณส่งมาไว้แล้ว* นะคะ ไม่หายไปไหน';
 
         try {
             $captured = app(\App\Services\CelticCrossService::class)
@@ -3513,7 +3844,7 @@ class FacebookWebhookController extends Controller
             }
 
             if (! $captured['captured']) {
-                $summaryLine = '📸 รูปที่ลูกส่งมา แม่หมอยังเปิดดูไม่ได้ตอนนี้ค่ะ — เปิดไพ่ครบแล้วส่งมาใหม่อีกทีนะคะ';
+                $summaryLine = '📸 รูปที่คุณส่งมา แม่หมอยังเปิดดูไม่ได้ตอนนี้ค่ะ — เปิดไพ่ครบแล้วส่งมาใหม่อีกทีนะคะ';
             }
         } catch (\Throwable $e) {
             Log::warning('FB: Celtic pending image capture ล้มเหลว (non-blocking)', [
@@ -3521,7 +3852,7 @@ class FacebookWebhookController extends Controller
                 'reading_id' => $reading->id,
                 'error' => $e->getMessage(),
             ]);
-            $summaryLine = '📸 รูปที่ลูกส่งมา แม่หมอยังเปิดดูไม่ได้ตอนนี้ค่ะ — เปิดไพ่ครบแล้วส่งมาใหม่อีกทีนะคะ';
+            $summaryLine = '📸 รูปที่คุณส่งมา แม่หมอยังเปิดดูไม่ได้ตอนนี้ค่ะ — เปิดไพ่ครบแล้วส่งมาใหม่อีกทีนะคะ';
         }
 
         $this->facebookService->sendMessage(
@@ -3637,6 +3968,23 @@ class FacebookWebhookController extends Controller
     protected function handleSlipImageOnly(string $senderId, ?string $imageUrl = null, bool $hasSticker = false): void
     {
         try {
+            // 🌐 (2026-11-03) FB web-only — แยกระดับก่อนทุกอย่าง (design 1.4)
+            //    A = ของจ่ายแล้วกำลังส่ง → เดินเส้นเดิมทั้งหมดด้านล่าง
+            //    B = บิลค้างจ่ายก่อนสลับธง → ตรวจสลิปของบิลเดิม (ห้ามออก QR/บิลใหม่/revive)
+            //    C = อื่น ๆ → ห้ามเรียก SlipOK / returning-slip (ทางนั้นกู้บิลเก่า = ออกบิลบน FB)
+            $webOnlyTier = $this->fbWebOnlyTier($senderId);
+            if ($webOnlyTier !== null && $webOnlyTier !== self::FB_WEB_ONLY_TIER_PAID) {
+                if (empty($imageUrl) || $hasSticker) {
+                    $this->sendFbWebOnlyImageBox($senderId, 'sticker_web_only');
+                } elseif ($webOnlyTier === self::FB_WEB_ONLY_TIER_PENDING) {
+                    $this->handleFbWebOnlySlipTierB($senderId, $imageUrl);
+                } else {
+                    $this->handleFbWebOnlyImageTierC($senderId, $imageUrl);
+                }
+
+                return;
+            }
+
             // หา reading ที่ user กำลังใช้งานอยู่
             //   🔮 (2026-05-04) ครอบคลุม Celtic active states ด้วย — กันลูกค้าส่งสลิประหว่างเปิดไพ่
             //   แล้วโดนข้อความ "แม่หมอกำลังคำนวณ" ที่ผิดความจริง (ที่จริงต้องเปิดไพ่ต่อ)
@@ -4036,6 +4384,11 @@ class FacebookWebhookController extends Controller
 
     protected function offerProductsOnGesture(string $senderId, string $gestureType): bool
     {
+        // 🌐 (2026-11-03) FB web-only — การ์ดสินค้ามีราคา/ปุ่มซื้อ = ขายในแชท FB → ไม่ยื่น
+        if ($this->isFbWebOnlyCustomer($senderId)) {
+            return false;
+        }
+
         try {
             return app(\App\Services\Fortune\FortuneMuOfferService::class)->send(
                 'facebook',
@@ -4236,17 +4589,7 @@ class FacebookWebhookController extends Controller
                 $displayName,
             );
 
-            // บล็อกบนเพจ FB เฉพาะแบนถาวร — แบน 7 วันหมดอายุเอง แต่ block ไม่หมดอายุ
-            if ($isPermanent) {
-                try {
-                    $this->facebookService->blockPageUser($senderId);
-                } catch (\Throwable $blockErr) {
-                    Log::warning('FB burst-ban: block เพจไม่สำเร็จ (non-blocking)', [
-                        'sender_id' => $senderId,
-                        'error' => $blockErr->getMessage(),
-                    ]);
-                }
-            }
+            // บริการกลางบล็อกบนเพจทั้งชั่วคราว/ถาวร และปลดชั่วคราวผ่าน scheduler
 
             $signalService->markBurstBanned($signal, $displayName);
 
@@ -4279,6 +4622,13 @@ class FacebookWebhookController extends Controller
             return false;
         }
         \Illuminate\Support\Facades\Cache::put($throttleKey, true, now()->addHours(6));
+
+        // 🌐 (2026-11-03) FB web-only — ทักกลับด้วยกล่องห้องแม่หมอ (เดิมเป็นปุ่ม "ดูดวงเลย" ในแชท)
+        if ($this->isFbWebOnlyCustomer($senderId)) {
+            $this->sendFbWebHandoff($senderId, \App\Services\Fortune\WebHandoffCopy::KIND_ROOM, 'gesture_'.$gestureType);
+
+            return true;
+        }
 
         try {
             // 👋 (2026-09-27) ลูกค้าส่งสติกเกอร์/อีโมจิมาทัก → แม่หมอโบกมือกลับเป็นสติกเกอร์ก่อนคำทักทาย
@@ -4357,6 +4707,14 @@ class FacebookWebhookController extends Controller
      */
     protected function sendFacebookAffiliateInvite(string $senderId): void
     {
+        // 🌐 (2026-11-03) FB web-only — ข้อความเดิมพูด "บิล/กระเป๋าเงิน/สายงาน" และพาไป /auth/facebook
+        //    (ตัวตนแตกเป็นหลายบัญชี) → พาเข้าห้องแม่หมอ (สมัครอัตโนมัติด้วยตัวตน FB เดียวกัน)
+        if ($this->isFbWebOnlyCustomer($senderId)) {
+            $this->sendFbWebHandoff($senderId, \App\Services\Fortune\WebHandoffCopy::KIND_ROOM, 'affiliate_interest');
+
+            return;
+        }
+
         // กันส่งซ้ำถี่ — 6 ชม. ต่อ user
         $cacheKey = "fortune:fb_affiliate_invite:{$senderId}";
         if (Cache::has($cacheKey)) {
@@ -4387,7 +4745,7 @@ class FacebookWebhookController extends Controller
                         'template_type' => 'button',
                         'text' => "🎉 ดีใจที่อยากร่วมทีมค่ะ!\n\n"
                             ."💰 แชร์ลิงก์ให้เพื่อนดูดวง\n"
-                            ."รับ {$this->settings->fortuneLevel1Text(true)}/บิล เข้ากระเป๋าตลอดไป\n\n"
+                            ."รับ {$this->settings->fortuneLevel1Text(true, '/บิล')} เข้ากระเป๋าตลอดไป\n\n"
                             ."👇 กดปุ่มด้านล่างเข้าระบบด้วย Facebook\n"
                             .'(ใช้ FB เดียวกันนี้ — เป็นสมาชิกอัตโนมัติ)',
                         'buttons' => [
@@ -4434,7 +4792,7 @@ class FacebookWebhookController extends Controller
                 $this->facebookService->sendMessage(
                     $senderId,
                     "🎉 ดีใจที่อยากร่วมทีมค่ะ!\n\n"
-                    ."💰 แชร์ลิงก์ให้เพื่อนดูดวง รับ {$this->settings->fortuneLevel1Text(true)}/บิล\n\n"
+                    ."💰 แชร์ลิงก์ให้เพื่อนดูดวง รับ {$this->settings->fortuneLevel1Text(true, '/บิล')}\n\n"
                     ."👇 เข้าระบบด้วย Facebook:\n{$fallbackUrl}"
                 );
             } catch (\Throwable $fallbackErr) {
@@ -4600,11 +4958,21 @@ class FacebookWebhookController extends Controller
             ]);
         }
 
+        // 🤫 (2026-10-06, เจ้าของสั่ง) แอดมินเทคโอเวอร์อยู่ → กดปุ่มก็ไม่ทำงาน บอทเงียบ (จดแชทล็อกให้แอดมินเห็น)
+        if (\App\Services\Fortune\TakeoverIngress::intercept('facebook', $senderId, [
+            'kind' => 'postback',
+            'title' => (string) ($messaging['postback']['title'] ?? ''),
+            'payload' => (string) $payload,
+        ])) {
+            return;
+        }
+
         // 🛑 Admin Handover: ถ้าแอดมิน /aistop → บอทข้าม postback
         //
         // 🚨 (2026-05-17) FLOW BYPASS — postback คือ explicit action (กดปุ่ม)
         //   user spec: "กดเลือกแพคเกจแล้ว ต้องเข้า flow จ่ายเงิน อย่าขัด"
         //   postback → bypass takeover เสมอ (Get Started / Persistent Menu / Quick Reply)
+        //   🤫 (2026-10-06) shouldBypassTakeover คืน false เสมอแล้ว — ด่านนี้เป็นชั้นสำรองของ TakeoverIngress ข้างบน
         if ($this->isAdminActive($senderId)) {
             if (! $this->takeoverService->shouldBypassTakeover('facebook', $senderId, '', true)) {
                 Log::info('👨‍💼 Admin /aistop: บอทข้าม postback', [
@@ -4635,6 +5003,18 @@ class FacebookWebhookController extends Controller
         //   sendTypingIndicator(on/off) ยิงหลังจากนี้ ⇒ เบรกที่หัวประหยัด Graph call
         //   2 ครั้งต่อการกด 1 ครั้ง (กด 10 ครั้ง = ประหยัด 20 call เปล่า)
         if ($this->buttonBlockedByFlood($senderId, $payload)) {
+            return;
+        }
+
+        // 🧾 (2026-11-24) ปุ่ม "ใช้ที่เว็บไซต์" ของกล่องเลือกสิทธิ์สลิป — ต้องมาก่อนด่าน whitelist
+        if ($this->handleFbChatSlipWebChoice($senderId, (string) $payload)) {
+            return;
+        }
+
+        // 🌐 (2026-11-03) FB web-only — whitelist ปุ่มที่หัวเส้น postback
+        //    ปุ่มที่ไม่อยู่ใน whitelist (รวมปุ่มเก่าในประวัติแชท) → กล่องพาไปห้องแม่หมอ
+        //    ⚠️ ทำงานเฉพาะลูกค้า FB และธงเปิดเท่านั้น — ธงปิด = พฤติกรรมเดิมทุกปุ่ม
+        if ($this->fbWebOnlyButtonGate($senderId, (string) $payload)) {
             return;
         }
 
@@ -4895,7 +5275,7 @@ class FacebookWebhookController extends Controller
             ."2️⃣ หลังดูดวงเสร็จ → ได้เป็นสมาชิกอัตโนมัติ\n"
             ."3️⃣ รับลิงก์แชร์ส่วนตัว → แชร์ให้เพื่อน\n\n"
             ."💰 รายได้:\n"
-            ."• ชวนคนมาดูดวง → ได้ {$this->settings->fortuneLevel1Text(true)}/คน (Level 1)\n"
+            ."• ชวนคนมาดูดวง → ได้ {$this->settings->fortuneLevel1Text(true, '/คน')} (Level 1)\n"
             ."• เพื่อนชวนต่อ → ได้ส่วนแบ่งอีกชั้น (Level 2)\n\n"
             .'กดปุ่มด้านล่างเพื่อเริ่มเลยค่ะ ✨';
 
@@ -4968,6 +5348,23 @@ class FacebookWebhookController extends Controller
             ."📍 https://xman4289.com\n\n"
             .'💼 สนใจให้ทำระบบให้องค์กร? — ติดต่อได้ที่ xman studio';
 
+        // 🌐 (2026-11-03) FB web-only — เวอร์ชันไม่มีราคา: ปุ่มดูดวง/VIP 99/ชวนเพื่อน → "เข้าห้องแม่หมอ"
+        //    (postback WEB_ROOM — ลิงก์ต่อคนออกตอนกด ใส่ URL ต่อคนในปุ่มนี้ไม่ได้)
+        if ($this->isFbWebOnlyCustomer($senderId)) {
+            $this->sendButtons($senderId, $message, [
+                ['type' => 'web_url', 'title' => '🌐 เยี่ยมชม xman studio', 'url' => 'https://xman4289.com'],
+                [
+                    'type' => 'postback',
+                    'title' => \App\Services\Fortune\WebHandoffCopy::LABEL_WEB_ROOM,
+                    'payload' => \App\Services\Fortune\WebHandoffCopy::PAYLOAD_WEB_ROOM,
+                ],
+            ]);
+
+            Log::info('🔍 About Us shown (web-only)', ['user_id' => $senderId]);
+
+            return;
+        }
+
         // 🌙 (2026-05-23) Deep ปิด → swap ปุ่ม Deep เป็น Celtic ถ้าเปิด ไม่งั้นซ่อน
         $deepEnabledAu = $this->settings->isDeepReadingEnabled();
         $celticEnabledAu = (bool) ($this->settings->enable_celtic_cross ?? false);
@@ -4994,6 +5391,13 @@ class FacebookWebhookController extends Controller
      */
     protected function handleRegisterMenu(string $senderId): void
     {
+        // 🌐 (2026-11-03) FB web-only — ห้ามส่ง /auth/facebook (ตัวตนแตกหลายบัญชี) → ห้องแม่หมอสมัครให้เอง
+        if ($this->isFbWebOnlyCustomer($senderId)) {
+            $this->sendFbWebHandoff($senderId, \App\Services\Fortune\WebHandoffCopy::KIND_ROOM, 'menu_register');
+
+            return;
+        }
+
         $appUrl = rtrim(config('app.url', 'https://main.thaiprompt.online'), '/');
         $registerUrl = $appUrl.'/auth/facebook';
 
@@ -5030,6 +5434,13 @@ class FacebookWebhookController extends Controller
      */
     protected function handleReferralMenu(string $senderId): void
     {
+        // 🌐 (2026-11-03) FB web-only — ข้อความเดิมมีราคา/ค่าแนะนำ/ถอนเงิน → ห้องแม่หมอ (ลิงก์ชวนอยู่บนเว็บ)
+        if ($this->isFbWebOnlyCustomer($senderId)) {
+            $this->sendFbWebHandoff($senderId, \App\Services\Fortune\WebHandoffCopy::KIND_ROOM, 'menu_referral');
+
+            return;
+        }
+
         // ตรวจ membership: มี FortuneReading ที่ is_paid=true หรือไม่
         $isMember = FortuneReading::where('facebook_user_id', $senderId)
             ->where('is_paid', true)
@@ -5058,7 +5469,7 @@ class FacebookWebhookController extends Controller
                 ."🎁 *สิทธิ์ที่ได้รับ:*\n"
                 ."• 💎 กระเป๋าเงินส่วนตัวในระบบ\n"
                 ."• 👥 ลิงก์เชิญเพื่อนพิเศษ\n"
-                ."• 💰 ค่าแนะนำ {$this->settings->fortuneLevel1Text(true)}/คนที่เพื่อนของคุณดูดวง (Level 1)\n"
+                ."• 💰 ค่าแนะนำ {$this->settings->fortuneLevel1Text(true, '/คน')}ที่เพื่อนของคุณดูดวง (Level 1)\n"
                 ."• 🌳 ค่าแนะนำชั้นหลาน (Level 2) อีกชั้น\n"
                 ."• 📊 Dashboard ดูรายได้แบบ real-time\n"
                 ."• 💸 ถอนเงินเข้าบัญชีได้ (หลัง KYC)\n\n"
@@ -5135,6 +5546,16 @@ class FacebookWebhookController extends Controller
      */
     protected function handleGetStarted(string $senderId): void
     {
+        // 🌐 (2026-11-03) FB web-only — ต้อนรับด้วยกล่องห้องแม่หมอทันที (แตะเดียว)
+        //    ไม่มีแบนเนอร์ (อาจมีราคา) / ไม่มีข้อความ 'พิมพ์ ดูดวง'
+        //    ปกติด่านปุ่ม (fbWebOnlyButtonGate) รับ GET_STARTED ไปก่อนแล้ว — ตรงนี้กันพลาดชั้นที่สอง
+        if ($this->isFbWebOnlyCustomer($senderId)) {
+            Cache::forget("fb_user_unreachable:{$senderId}:".now()->format('Y-m-d'));
+            $this->sendFbWebHandoff($senderId, \App\Services\Fortune\WebHandoffCopy::KIND_ROOM, 'get_started');
+
+            return;
+        }
+
         try {
             // ส่ง typing indicator
             $this->facebookService->sendTypingIndicator($senderId);
@@ -5696,6 +6117,16 @@ class FacebookWebhookController extends Controller
             return;
         }
 
+        // 🌐 (2026-11-03) FB web-only — ห้ามทำนายบน FB ทุกเส้น (กันพลาดชั้นสุดท้ายก่อน dispatch)
+        if ($this->isFbWebOnlyCustomer((string) $fromId)) {
+            Log::warning('🌐 FB web-only: processFortuneTelling ถูกเรียกใต้ web-only → ไม่ dispatch', [
+                'facebook_user_id' => $fromId,
+                'is_comment' => $isComment,
+            ]);
+
+            return;
+        }
+
         // เตรียมข้อมูลสำหรับ job
         $jobData = [
             'facebook_user_id' => $fromId,
@@ -5887,6 +6318,1053 @@ class FacebookWebhookController extends Controller
         }
     }
 
+    // ═══════════════════════════════════════════════════════════════
+    // 🌐 (2026-11-03) FB web-only — whitelist ปุ่ม (postback + quick reply)
+    // ═══════════════════════════════════════════════════════════════
+    //   เจ้าของสั่ง: FB แบนเพจที่มีสลิปในแชท ⇒ ห้ามดูดวง/ห้ามรับเงินใน Messenger
+    //   ทุกปุ่มที่ไม่อยู่ใน whitelist (รวมปุ่มเก่าในประวัติแชท + default passthrough)
+    //   ต้องได้ "กล่องพาไปห้องแม่หมอ" เท่านั้น — ไม่มีทางถอยกลับไปออกบิล
+    //   ธงปิด / ลูกค้า LINE = ไม่แตะอะไรเลย
+
+    /**
+     * ปุ่มที่กดได้เสมอใต้ web-only (ไม่เกี่ยวกับเงิน/การทำนาย — design 1.2 ข้อ 5)
+     *
+     * ⚠️ MENU_ABOUT_US / ICEBREAKER_ABOUT พึ่ง T7 ให้ handleAboutUs เป็นเวอร์ชันไม่มีราคา
+     */
+    protected const FB_WEB_ONLY_ALWAYS_ALLOWED = [
+        'INVITE_SNOOZE_7D', 'INVITE_OPTOUT',
+        'LANG_PICKER', 'LANG_TH', 'LANG_LO',
+        'FOLLOW_CONFIRMED',
+        'MENU_ABOUT_US', 'ICEBREAKER_ABOUT',
+    ];
+
+    /**
+     * ปุ่มของโฟลที่ "จ่ายเงินแล้ว" — กดได้เฉพาะลูกค้าที่มีของจ่ายแล้วกำลังส่ง (ระดับ A)
+     *
+     * ลูกค้าที่จ่ายแล้วต้องได้ของจนจบบน FB (เจ้าของสั่ง) — ปุ่มพวกนี้ไม่สร้างบิล
+     * ไม่มีของจ่ายแล้ว = ปุ่มเก่าในประวัติแชท → กล่องห้องแม่หมอ
+     */
+    protected const FB_WEB_ONLY_PAID_FLOW_PAYLOADS = [
+        'CELTIC_READY', 'CELTIC_RESET', 'CELTIC_CONTINUE',
+        'CELTIC_SUGGQ_1', 'CELTIC_SUGGQ_2',
+        'CELTIC_END_ASK', 'CELTIC_END_YES', 'CELTIC_END_NO', 'CELTIC_DONE',
+        'CELTIC_VIEW_LIST',
+        'CELTIC_VIEW_Q1', 'CELTIC_VIEW_Q2', 'CELTIC_VIEW_Q3', 'CELTIC_VIEW_Q4', 'CELTIC_VIEW_Q5',
+        'CELTIC_VIEW_Q6', 'CELTIC_VIEW_Q7', 'CELTIC_VIEW_Q8', 'CELTIC_VIEW_Q9', 'CELTIC_VIEW_Q10',
+        'CELTIC_PREDICT_NOW', 'CELTIC_START_Q',
+        'READ_PREDICTION', 'VIEW_READING', 'VIEW_LAST_READING', 'VIEW_LATER',
+        'BIRTHDATE_CONFIRM_YES', 'BIRTHDATE_CONFIRM_NO',
+        'QUESTION_CONFIRM_YES', 'QUESTION_CONFIRM_NO',
+        'QUESTION_LOVE', 'QUESTION_WORK', 'QUESTION_MONEY', 'QUESTION_HEALTH', 'QUESTION_CUSTOM',
+        'CHECK_STATUS',
+    ];
+
+    /**
+     * ปุ่มที่พาไปเรื่องราคา/จ่ายเงิน → ใช้ข้อความชนิด price ("รายละเอียดแพ็กเกจอยู่ในห้อง")
+     */
+    protected const FB_WEB_ONLY_PRICE_PAYLOADS = [
+        'SHOW_BANK_ACCOUNT', 'REPORT_PAYMENT', 'FOREIGN_CONFIRM_PAY', 'CANCEL_HELP_TRANSFER',
+        'DAILY_VIP_PACKAGES', 'SUBSCRIBE', 'AFFILIATE_RECRUIT_YES',
+        'DELIVERY_CONFIRM_YES', 'DELIVERY_CONFIRM_NO', 'PAY_LATER_ACK_YES', 'PAY_LATER_ACK_NO',
+        'CARD_CONFIRM_YES', 'CARD_CONFIRM_NO',
+    ];
+
+    /** prefix ของปุ่มราคา/จ่ายเงิน */
+    protected const FB_WEB_ONLY_PRICE_PREFIXES = ['TIER_', 'PAY_METHOD_', 'STRIPE_'];
+
+    /**
+     * 🌐 ลูกค้า FB คนนี้อยู่ใต้ web-only ไหม (ใช้ FortuneBotMode::fbWebOnlyFor จุดเดียว)
+     *
+     * fail-closed: เช็คพัง → true (controller นี้รับเฉพาะ FB อยู่แล้ว — ห้ามปล่อยไปออกบิล)
+     * id ที่ไม่ใช่ FB (LINE/tg) → fbWebOnlyFor คืน false เสมอ
+     */
+    protected function isFbWebOnlyCustomer(string $senderId): bool
+    {
+        try {
+            return (new \App\Services\Fortune\FortuneBotMode)->fbWebOnlyFor('facebook', $senderId);
+        } catch (\Throwable $e) {
+            Log::critical('🌐 FB web-only: เช็คธงที่ webhook พัง — ถือว่าเปิด (fail-closed)', [
+                'user_id' => $senderId,
+                'error' => $e->getMessage(),
+            ]);
+
+            return true;
+        }
+    }
+
+    /**
+     * 🌐 ด่าน whitelist ปุ่มใต้ FB web-only — เรียกที่หัว processPostback / handleQuickReply
+     *
+     * @param  string  $senderId  PSID ของลูกค้า
+     * @param  string  $payload  payload ของปุ่ม (postback / quick reply / ป้ายปุ่มที่พิมพ์เอง)
+     * @return bool true = จัดการแล้ว (ส่งกล่องห้องแม่หมอ) ให้ caller return ทันที
+     *              false = ปล่อยไปตาม handler เดิม (ธงปิด / ปุ่มใน whitelist)
+     */
+    protected function fbWebOnlyButtonGate(string $senderId, string $payload): bool
+    {
+        if (! $this->isFbWebOnlyCustomer($senderId)) {
+            return false;
+        }
+
+        $kind = $this->fbWebOnlyButtonKind($senderId, $payload);
+        if ($kind === null) {
+            return false;
+        }
+
+        Log::info('🌐 FB web-only: ปุ่มนอก whitelist → กล่องห้องแม่หมอ', [
+            'user_id' => $senderId,
+            'payload' => mb_substr($payload, 0, 60),
+            'kind' => $kind,
+        ]);
+
+        $this->sendFbWebHandoff($senderId, $kind, 'button:'.$payload);
+
+        return true;
+    }
+
+    /**
+     * 🌐 ตัดสินปุ่มหนึ่งใบใต้ web-only
+     *
+     * @return string|null null = ปล่อยผ่าน (whitelist) / ชนิดข้อความของ WebHandoffCopy = ส่งกล่อง
+     */
+    protected function fbWebOnlyButtonKind(string $senderId, string $payload): ?string
+    {
+        $copy = \App\Services\Fortune\WebHandoffCopy::class;
+
+        // ปุ่มห้องแม่หมอ / ทางเดิมที่ "พาไปเว็บ" → ห้องแม่หมอ
+        if ($payload === $copy::PAYLOAD_WEB_ROOM_HOWTO) {
+            return $copy::KIND_HOWTO;
+        }
+        if (in_array($payload, [$copy::PAYLOAD_WEB_ROOM, 'INVITE_FREE_WEB', 'TRANSFER_GO', 'TRANSFER_GO_LINE', 'GET_STARTED', 'get_started'], true)) {
+            return $copy::KIND_ROOM;
+        }
+
+        // 💚 (2026-11-14 เจ้าของสั่ง) ปุ่ม "ดูแบบเดิมทางไลน์" / ปุ่มไลน์เก่า → การ์ดไลน์แม่หมอ
+        //    คนไม่คุ้นระบบใหม่ต้องมีทางออก — ส่งไอดีไลน์ทันที (ผ่านกล่อง web-only ให้ egress ยอม)
+        if (in_array($payload, [$copy::PAYLOAD_LINE_CLASSIC, 'LINE_ADD_FRIEND', 'LINE_INVITE'], true)) {
+            return $copy::KIND_LINE;
+        }
+
+        // ทางถอย "ทำไม่เป็น / ขอดูในแชทนี้" → ข้อความช่วยเข้าห้อง (ไม่มีทางถอยแล้ว)
+        if (str_starts_with($payload, 'TRANSFER_STAY')) {
+            return $copy::KIND_CANNOT;
+        }
+        if (str_starts_with($payload, 'TRANSFER_')) {
+            return $copy::KIND_ROOM;
+        }
+
+        if (in_array($payload, self::FB_WEB_ONLY_ALWAYS_ALLOWED, true)) {
+            return null;
+        }
+
+        if (in_array($payload, self::FB_WEB_ONLY_PAID_FLOW_PAYLOADS, true)) {
+            try {
+                if ((new \App\Services\Fortune\FortuneBotMode)->fbLegacyPaidInFlight($senderId)) {
+                    return null;
+                }
+            } catch (\Throwable $e) {
+                // fail-closed: เช็คไม่ได้ = ไม่ใช่ legacy → ห้องแม่หมอ
+                Log::critical('🌐 FB web-only: เช็ค legacy-paid ที่ปุ่มพัง → ห้องแม่หมอ', [
+                    'user_id' => $senderId,
+                    'error' => $e->getMessage(),
+                ]);
+            }
+
+            return $copy::KIND_READING;
+        }
+
+        if (in_array($payload, self::FB_WEB_ONLY_PRICE_PAYLOADS, true)) {
+            return $copy::KIND_PRICE;
+        }
+        foreach (self::FB_WEB_ONLY_PRICE_PREFIXES as $prefix) {
+            if (str_starts_with($payload, $prefix)) {
+                return $copy::KIND_PRICE;
+            }
+        }
+
+        // 🔐 (รีวิว) payload ที่เป็น "ข้อความพิมพ์" (ภาษาไทย/มีช่องว่าง เช่นชิป PDPA "ยืนยันลบข้อมูลถาวร")
+        //    ไม่ใช่รหัสปุ่ม → ปล่อยให้ handler เดิมจัดการเป็นข้อความ (ไปเจอด่าน web-only ใน processMessage ต่อ)
+        //    เดิมกลืนเป็นกล่องห้องแม่หมอ = ลูกค้าใช้สิทธิ์ PDPA บน FB ไม่ได้ (design 1.2 ข้อ 5)
+        //    รหัสปุ่มราคา/จ่ายเงินถูกตัดสินไปแล้วข้างบน — ทางนี้ไม่เปิดช่องขาย
+        if (preg_match('/^[\x21-\x7E]+$/', $payload) !== 1) {
+            return null;
+        }
+
+        // ที่เหลือทั้งหมด (MENU_*, DAILY_*, FORTUNE_*, CANCEL_*, default passthrough ...) → ห้องแม่หมอ
+        return $copy::KIND_READING;
+    }
+
+    /**
+     * 🌐 ส่งกล่องห้องแม่หมอ (sendWebHandoff ของ T3) — ไม่มีทางถอยไปออกบิลเด็ดขาด
+     *
+     * sendWebHandoff ส่งเอง (deliver=true) และ fail-closed ในตัวอยู่แล้ว
+     * ชั้นนี้กันเคส conversationService ไม่พร้อม/throw → ส่งข้อความ fail-closed + ปุ่ม WEB_ROOM
+     */
+    protected function sendFbWebHandoff(string $senderId, string $kind, string $source): void
+    {
+        try {
+            $result = $this->conversationService?->sendWebHandoff($senderId, null, [
+                'kind' => $kind,
+                'source' => mb_substr($source, 0, 60),
+                'deliver' => true,
+                'sender' => $this->facebookService,
+            ]);
+
+            if (is_array($result)) {
+                return;
+            }
+        } catch (\Throwable $e) {
+            Log::critical('🌐 FB web-only: sendWebHandoff พังที่ webhook → ส่งข้อความ fail-closed', [
+                'user_id' => $senderId,
+                'source' => $source,
+                'error' => $e->getMessage(),
+            ]);
+        }
+
+        try {
+            $this->facebookService->sendButtonTemplate($senderId, [
+                'text' => \App\Services\Fortune\WebHandoffCopy::FAIL_CLOSED,
+                'quick_replies' => \App\Services\Fortune\WebHandoffCopy::webRoomQuickReply(),
+            ]);
+        } catch (\Throwable $e) {
+            Log::critical('🌐 FB web-only: ส่งข้อความ fail-closed ไม่สำเร็จ', [
+                'user_id' => $senderId,
+                'error' => $e->getMessage(),
+            ]);
+        }
+    }
+
+    // ============================================================
+    // 🌐 (2026-11-03) T7 — รูป/สลิป · คอมเมนต์ · DM ชวน · เมนู ใต้ FB web-only
+    //   ทุกเมธอดชุดนี้ทำงานเฉพาะเมื่อ isFbWebOnlyCustomer() = true (ธงเปิด + id เป็น FB)
+    //   LINE / ธงปิด = ไม่แตะ (ผู้เรียกเช็คก่อนเสมอ)
+    // ============================================================
+
+    /** ระดับ A — มีของที่จ่ายแล้วกำลังส่ง (ทำงานเหมือนเดิมทั้งหมด) */
+    protected const FB_WEB_ONLY_TIER_PAID = 'A';
+
+    /** ระดับ B — มีบิลค้างจ่ายก่อนสลับธง (รับสลิปของบิลเดิม ห้ามออกบิล/QR ใหม่) */
+    protected const FB_WEB_ONLY_TIER_PENDING = 'B';
+
+    /** ระดับ C — อื่น ๆ ทั้งหมด (ไม่เรียก SlipOK เก็บหลักฐานอย่างเดียว) */
+    protected const FB_WEB_ONLY_TIER_OTHER = 'C';
+
+    /** กันส่งกล่องห้องแม่หมอซ้ำจากรูป/สติกเกอร์ที่ส่งติดกัน (วินาที) */
+    protected const FB_WEB_ONLY_IMAGE_BOX_COOLDOWN = 600;
+
+    /** กันแจ้งแอดมินเรื่องสลิปซ้ำต่อคน (นาที) */
+    protected const FB_WEB_ONLY_SLIP_ALERT_COOLDOWN_MINUTES = 30;
+
+    /**
+     * 🌐 ระดับของลูกค้าใต้ FB web-only (design 1.4)
+     *
+     * @return string|null null = ไม่ใช่ web-only (ธงปิด / LINE) → ผู้เรียกเดินโฟลเดิม
+     *                     'A' = legacy paid in-flight · 'B' = บิลค้างจ่ายยังไม่หมดอายุ · 'C' = อื่น ๆ
+     */
+    protected function fbWebOnlyTier(string $senderId): ?string
+    {
+        if (! $this->isFbWebOnlyCustomer($senderId)) {
+            return null;
+        }
+
+        try {
+            $mode = new \App\Services\Fortune\FortuneBotMode;
+            if ($mode->fbLegacyPaidInFlight($senderId)) {
+                return self::FB_WEB_ONLY_TIER_PAID;
+            }
+            if ($mode->fbPendingBillOpen($senderId)) {
+                return self::FB_WEB_ONLY_TIER_PENDING;
+            }
+        } catch (\Throwable $e) {
+            // fail-closed: เช็คไม่ได้ = ระดับ C (เก็บหลักฐาน ไม่เรียก SlipOK ไม่ออกบิล)
+            Log::critical('🌐 FB web-only: เช็คระดับลูกค้าพัง → ระดับ C', [
+                'user_id' => $senderId,
+                'error' => $e->getMessage(),
+            ]);
+        }
+
+        return self::FB_WEB_ONLY_TIER_OTHER;
+    }
+
+    /**
+     * 🌐 ด่านรูปภาพใต้ web-only — เรียกในเส้นรูปของ processMessage
+     *
+     * ระดับ A → false (ปล่อยโฟลเดิม: vision Celtic / สลิปของบิลที่จ่ายแล้ว ฯลฯ)
+     * ระดับ B/C → จัดการใน handleSlipImageOnly แล้วคืน true (caller return ทันที)
+     *
+     * @return bool true = จัดการแล้ว
+     */
+    protected function fbWebOnlyImageGate(string $senderId, string $imageUrl): bool
+    {
+        $tier = $this->fbWebOnlyTier($senderId);
+        if ($tier === null || $tier === self::FB_WEB_ONLY_TIER_PAID) {
+            return false;
+        }
+
+        $this->handleSlipImageOnly($senderId, $imageUrl, false);
+
+        return true;
+    }
+
+    /**
+     * 🅱️ สลิปของบิลค้างจ่ายก่อนสลับธง — ตรวจตามเดิม แต่ตอบสั้น ไม่ขาย ไม่ออกบิล/QR ใหม่
+     *
+     * ลำดับ: fuzzy match (ตัดบิลได้ = ส่งต่อตามเดิม) → ด่านสลิปรัว → เก็บสลิปรอ SlipOK
+     *        → ตอบ "แม่หมอได้รับแล้ว กำลังเช็คให้" + แจ้งแอดมิน
+     * รูปที่ไม่ใช่สลิป → กล่องห้องแม่หมอ
+     */
+    /**
+     * 🔐 (รีวิว) ทิ้งคำถามยืนยันยอด fuzzy ที่ไม่ได้ส่ง (ระดับ B) + แจ้งทีมตรวจยอดเอง
+     */
+    protected function dropFbWebOnlyFuzzyAsk(string $senderId, \App\Models\FortuneReading $bill): void
+    {
+        try {
+            $matcher = new \App\Services\Fortune\FortunePaymentFuzzyMatcher($this->settings);
+            foreach (array_unique(array_filter([$senderId, (string) ($bill->facebook_user_id ?? '')])) as $id) {
+                $matcher->clearPendingConfirmation('facebook', $id);
+            }
+            if ($bill->uniquePaymentAmount) {
+                $matcher->pushAdminAlert($bill, $bill->uniquePaymentAmount, [
+                    'reason' => 'fb_web_only_tier_b_fuzzy_ask — ยอด/ชื่อไม่ตรงพอ ไม่ถามลูกค้าบน FB ตรวจเองในหลังบ้าน',
+                ]);
+            }
+        } catch (\Throwable $e) {
+            Log::warning('🌐 FB web-only: ล้าง fuzzy pending ระดับ B ไม่สำเร็จ', [
+                'user_id' => $senderId,
+                'error' => $e->getMessage(),
+            ]);
+        }
+    }
+
+    protected function handleFbWebOnlySlipTierB(string $senderId, string $imageUrl): void
+    {
+        $copy = \App\Services\Fortune\WebHandoffCopy::class;
+        $bill = (new \App\Services\Fortune\FortuneBotMode)->findFbPendingBill($senderId);
+        if (! $bill) {
+            // บิลหมดอายุระหว่างทาง → ระดับ C
+            $this->handleFbWebOnlyImageTierC($senderId, $imageUrl);
+
+            return;
+        }
+
+        // 1️⃣ fuzzy match — ตัดบิลได้จริงเท่านั้นถึงส่งผลต่อ (กลายเป็นของที่จ่ายแล้ว = ส่งของตามเดิม)
+        //    ผลแบบอื่น (ถามยืนยันยอด/ขอโอนเพิ่ม) ห้ามส่ง — ข้อความพวกนั้นพูดเรื่องเงินในแชท
+        try {
+            $fuzzy = $this->conversationService?->tryFuzzyMatchForSlip($bill);
+
+            // 🔐 (รีวิว) ผล "ถามยืนยันยอด" ถูกเก็บเป็น pending ใน cache แต่เราไม่ส่งคำถาม (มีเรื่องเงิน)
+            //    ถ้าไม่ล้าง "โอเค/ใช่/โอนแล้ว" ครั้งถัดไปจะอนุมัติ SMS ที่ยอด/ชื่อไม่ตรงเข้าบิลโดยลูกค้าไม่รู้ตัว
+            //    → ล้าง pending แล้วส่งให้ทีมตรวจแทน
+            if (is_array($fuzzy) && ($fuzzy['action'] ?? null) === 'fuzzy_ask_confirmation') {
+                $this->dropFbWebOnlyFuzzyAsk($senderId, $bill);
+                $fuzzy = null;
+            }
+
+            if ($fuzzy !== null && (bool) ($bill->fresh()?->is_paid)) {
+                $this->channelManager->sendResponse('facebook', $senderId, $fuzzy, [
+                    'from_admin' => true,
+                    'message_tag' => 'POST_PURCHASE_UPDATE',
+                ]);
+
+                Log::info('🌐 FB web-only: สลิประดับ B → fuzzy ตัดบิลสำเร็จ ส่งของตามเดิม', [
+                    'user_id' => $senderId,
+                    'reading_id' => $bill->id,
+                ]);
+
+                return;
+            }
+        } catch (\Throwable $e) {
+            Log::warning('🌐 FB web-only: fuzzy สลิประดับ B ล้มเหลว (non-blocking)', [
+                'user_id' => $senderId,
+                'reading_id' => $bill->id,
+                'error' => $e->getMessage(),
+            ]);
+        }
+
+        // 2️⃣ ด่านสลิปรัว — เงียบ (ข้อความของด่านเดิมพูดเรื่องสลิป/บิล)
+        try {
+            $floodGate = $this->conversationService?->slipFloodGate('facebook', $senderId, $bill, 'active_bill');
+            if ($floodGate !== null) {
+                Log::info('🌐 FB web-only: สลิประดับ B ติดด่านสลิปรัว → เงียบ', [
+                    'user_id' => $senderId,
+                    'reading_id' => $bill->id,
+                    'action' => $floodGate['action'] ?? null,
+                ]);
+
+                return;
+            }
+        } catch (\Throwable $e) {
+            Log::debug('🌐 FB web-only: slipFloodGate ล้มเหลว (non-blocking)', ['error' => $e->getMessage()]);
+        }
+
+        // 3️⃣ เก็บสลิปรอ SlipOK ตามเดิม (บิลเดิม — ไม่สร้างบิลใหม่)
+        $stored = null;
+        try {
+            $slipSvc = new \App\Services\Fortune\SlipOkService($this->settings);
+            if ($slipSvc->isEnabled() && ! $bill->is_paid && empty($bill->slipok_verified_at)) {
+                $stored = $this->conversationService?->storeIncomingSlipFromUrl($bill, $imageUrl);
+            } else {
+                // SlipOK ปิด → เก็บไว้เงียบ ๆ เผื่อลูกค้าพิมพ์ "โอนแล้ว" (fuzzy ข้อความเดิมย้อนมาใช้)
+                $this->conversationService?->capturePendingSlipFromImage('facebook', $senderId, $imageUrl, null);
+            }
+        } catch (\Throwable $e) {
+            Log::warning('🌐 FB web-only: เก็บสลิประดับ B ล้มเหลว (non-blocking)', [
+                'user_id' => $senderId,
+                'reading_id' => $bill->id,
+                'error' => $e->getMessage(),
+            ]);
+        }
+
+        if ($stored === FortuneConversationService::SLIP_STORE_NOT_SLIP) {
+            $this->sendFbWebOnlyImageBox($senderId, 'image_tier_b');
+
+            return;
+        }
+
+        // 4️⃣ ตอบสั้น ไม่ขาย + แจ้งแอดมิน
+        try {
+            $this->facebookService->sendMessage($senderId, $copy::SLIP_RECEIVED);
+        } catch (\Throwable $e) {
+            Log::warning('🌐 FB web-only: ส่งข้อความรับสลิประดับ B ไม่สำเร็จ', ['error' => $e->getMessage()]);
+        }
+
+        $this->alertAdminFbWebOnlySlip($senderId, self::FB_WEB_ONLY_TIER_PENDING, $bill->id, $bill->slip_image_path ?? null);
+
+        Log::info('🌐 FB web-only: รับสลิประดับ B (บิลก่อนสลับธง)', [
+            'user_id' => $senderId,
+            'reading_id' => $bill->id,
+            'stored' => $stored,
+        ]);
+    }
+
+    /**
+     * 🅲 รูปจากลูกค้าที่ไม่มีบิลค้าง/ของค้าง — **ห้ามเรียก SlipOK**
+     *
+     * ดูเหมือนสลิป → เก็บรูปเป็นหลักฐาน + เข้าคิวแอดมิน + แจ้งแอดมิน + กล่อง "ส่งเรื่องให้ทีมแล้ว"
+     * รูปอื่น → กล่องห้องแม่หมอ (กันรัว 10 นาที)
+     */
+    protected function handleFbWebOnlyImageTierC(string $senderId, string $imageUrl): void
+    {
+        $copy = \App\Services\Fortune\WebHandoffCopy::class;
+
+        if ($this->fbWebOnlyImageLooksLikeSlip($imageUrl)) {
+            $path = $this->storeFbWebOnlySlipEvidence($senderId, $imageUrl);
+
+            // 🧾 (2026-11-10) เจ้าของ: "อยากให้ระบบเก่า ก็สามารถตรวจสลิปได้อยู่ด้วย แม้จะส่งลูกค้ามาเว็บ"
+            //    ตรวจ SlipOK แล้วส่งต่อให้เว็บจันทราจับคู่บิล/เติมกระเป๋า — ตรวจไม่ได้ = ทางเดิมด้านล่าง
+            if ($path !== null && $this->relayFbWebOnlyChatSlip($senderId, $path)) {
+                return;
+            }
+
+            $this->alertAdminFbWebOnlySlip($senderId, self::FB_WEB_ONLY_TIER_OTHER, null, $path);
+            $this->sendFbWebHandoff($senderId, $copy::KIND_SLIP_FORWARDED, 'slip_tier_c');
+
+            Log::warning('🌐 FB web-only: รูปคล้ายสลิประดับ C → เก็บหลักฐาน + แจ้งแอดมิน (ไม่เรียก SlipOK)', [
+                'user_id' => $senderId,
+                'evidence_path' => $path,
+            ]);
+
+            return;
+        }
+
+        $this->sendFbWebOnlyImageBox($senderId, 'image_tier_c');
+    }
+
+    /**
+     * 🧾 (2026-11-10) สลิประดับ C → ตรวจ SlipOK แล้วส่งต่อเว็บจันทรา (JuntraChatSlipRelay)
+     *
+     * @return bool true = ตอบลูกค้าแล้ว (จบที่นี่) · false = ตรวจไม่ได้ ให้ผู้เรียกใช้ทางเดิม
+     */
+    protected function relayFbWebOnlyChatSlip(string $senderId, string $path): bool
+    {
+        $relay = \App\Services\Juntra\JuntraChatSlipRelay::class;
+
+        // 🧾 (2026-11-24) เจ้าของ: "บอกว่าเราไม่ดูในแชทเฟซบุ๊คแล้วเพราะเฟซบุ๊คแบน ให้ไปใช้บริการที่ไลน์หรือเว็บไซต์
+        //    แต่บอทเช็คสลิปไว้ (ใช้ได้ครั้งเดียว ถ้าใช้ไลน์ สลิปนั้นถือว่าถูกใช้แล้ว ไปใช้ที่เว็บไม่ได้)"
+        //    → เก็บสิทธิ์ (held) แล้วให้ลูกค้าเลือกเอง · ไม่มีไอดีไลน์ในหลังบ้าน/ปิดสวิตช์ = เติมเว็บแบบเดิม
+        $hold = $relay::choiceEnabled() && $this->fbChatSlipLineId() !== null;
+
+        try {
+            $result = app($relay)->handle('facebook', $senderId, $path, $hold);
+        } catch (\Throwable $e) {
+            Log::warning('🌐 FB web-only: ส่งต่อสลิปให้เว็บจันทราพัง → ทางเดิม', ['error' => $e->getMessage()]);
+
+            return false;
+        }
+
+        return $this->replyFbChatSlipResult($senderId, $result, $path);
+    }
+
+    /**
+     * 🧾 (2026-11-24) ไอดีไลน์แม่หมอแบบมี @ (null = หลังบ้านไม่ได้ตั้ง → ทำกล่องเลือกไม่ได้)
+     */
+    protected function fbChatSlipLineId(): ?string
+    {
+        return \App\Services\Fortune\WebHandoffCopy::lineId($this->settings->line_bot_basic_id ?? null);
+    }
+
+    /**
+     * 🧾 (2026-11-24) ลูกค้ากดปุ่ม "🌙 ใช้ที่เว็บไซต์" ในกล่องเลือก (payload FBSLIP_WEB_{รหัส})
+     *
+     * ต้องอยู่ก่อนด่าน whitelist ปุ่มของ web-only (ไม่งั้นกลายเป็นกล่องห้องแม่หมอเฉย ๆ)
+     * ปล่อยได้เฉพาะเจ้าของสลิป (PSID เดียวกับคนส่ง) — กดซ้ำได้ผลเดิม · ใช้ที่ไลน์แล้ว = บอกว่าใช้ไปแล้ว
+     *
+     * @return bool true = เป็นปุ่มนี้และจัดการแล้ว
+     */
+    protected function handleFbChatSlipWebChoice(string $senderId, string $payload): bool
+    {
+        $code = \App\Services\Juntra\FbChatSlipChoice::codeFromPayload($payload);
+        if ($code === null) {
+            if (str_starts_with($payload, \App\Services\Juntra\FbChatSlipChoice::PAYLOAD_WEB_PREFIX)) {
+                // ขึ้นต้นถูกแต่รหัสผิดรูป (ปุ่มปลอม/ตัดทอน) — ไม่ปล่อยให้ตกไปเป็นปุ่มอื่น
+                $this->sendFbWebHandoff($senderId, \App\Services\Fortune\WebHandoffCopy::KIND_ROOM, 'fbslip_web_bad');
+
+                return true;
+            }
+
+            return false;
+        }
+
+        $relay = \App\Services\Juntra\JuntraChatSlipRelay::class;
+
+        try {
+            $result = app($relay)->releaseToWeb('facebook', $senderId, $code);
+        } catch (\Throwable $e) {
+            Log::critical('🧾 FB: ปล่อยสิทธิ์สลิปให้เว็บพัง', ['user_id' => $senderId, 'error' => $e->getMessage()]);
+            $this->sendFbWebHandoff($senderId, \App\Services\Fortune\WebHandoffCopy::KIND_SLIP_FORWARDED, 'fbslip_web_error');
+
+            return true;
+        }
+
+        if (($result['outcome'] ?? null) === $relay::NOT_FOUND) {
+            Log::warning('🧾 FB: กดใช้สิทธิ์ที่เว็บแต่ไม่พบสิทธิ์ของคนนี้', ['user_id' => $senderId, 'code' => mb_substr($code, 0, 5).'***']);
+            try {
+                $this->facebookService->sendMessage($senderId, \App\Services\Juntra\FbChatSlipChoice::NOT_FOUND_TEXT);
+            } catch (\Throwable $e) {
+                // ส่งไม่ได้ก็ไม่เป็นไร — ยังมีกล่องห้องแม่หมอตามหลัง
+            }
+            $this->sendFbWebHandoff($senderId, \App\Services\Fortune\WebHandoffCopy::KIND_ROOM, 'fbslip_web_not_found');
+
+            return true;
+        }
+
+        if (! $this->replyFbChatSlipResult($senderId, $result, null)) {
+            $this->sendFbWebHandoff($senderId, \App\Services\Fortune\WebHandoffCopy::KIND_SLIP_FORWARDED, 'fbslip_web_unknown');
+        }
+
+        return true;
+    }
+
+    /**
+     * 🧾 ตอบลูกค้าตามผลของสลิป (ตรวจใหม่ / ส่งรูปเดิมซ้ำ / กดเลือกใช้ที่เว็บ)
+     *
+     * @param  string|null  $path  ไฟล์หลักฐาน (null = มาจากปุ่ม ไม่มีรูปใหม่)
+     * @return bool true = ตอบลูกค้าแล้ว · false = ผู้เรียกใช้ทางเดิม
+     */
+    protected function replyFbChatSlipResult(string $senderId, array $result, ?string $path): bool
+    {
+        $copy = \App\Services\Fortune\WebHandoffCopy::class;
+        $relay = \App\Services\Juntra\JuntraChatSlipRelay::class;
+        $choice = \App\Services\Juntra\FbChatSlipChoice::class;
+
+        $outcome = $result['outcome'] ?? $relay::UNVERIFIED;
+
+        // 🧾 (2026-11-24) เก็บสิทธิ์แล้ว → กล่องเลือก "ใช้ที่ไลน์ / ใช้ที่เว็บไซต์" (ไม่รบกวนแอดมิน — ยังไม่มีอะไรต้องทำ)
+        if ($outcome === $relay::HELD) {
+            if ($this->sendFbChatSlipChoice($senderId, $result)) {
+                return true;
+            }
+
+            // ส่งกล่องไม่ได้ (ไอดีไลน์หาย/Graph ปฏิเสธ) — ไม่ปล่อยให้ลูกค้าค้างโดยไม่รู้รหัส → เติมเว็บแบบเดิม
+            try {
+                $result = app($relay)->releaseToWeb('facebook', $senderId, (string) ($result['claim_code'] ?? ''));
+            } catch (\Throwable $e) {
+                Log::critical('🧾 FB: ส่งกล่องเลือกไม่ได้ และปล่อยให้เว็บก็พัง', ['user_id' => $senderId, 'error' => $e->getMessage()]);
+
+                return false;
+            }
+            $outcome = $result['outcome'] ?? $relay::UNVERIFIED;
+        }
+
+        // 🧾 (2026-11-24) ใช้สิทธิ์ที่ไลน์ไปแล้ว → บอกให้ชัด + การ์ดไลน์แม่หมอ (ไม่ใช่กล่องเว็บ)
+        if ($outcome === $relay::USED_LINE) {
+            try {
+                $this->facebookService->sendMessage($senderId, $choice::USED_ON_LINE_TEXT);
+            } catch (\Throwable $e) {
+                Log::warning('🧾 FB: ส่งข้อความ "ใช้ที่ไลน์แล้ว" ไม่สำเร็จ', ['error' => $e->getMessage()]);
+            }
+            $this->sendFbWebHandoff($senderId, $copy::KIND_LINE, 'slip_used_line');
+
+            return true;
+        }
+
+        if ($outcome === $relay::UNVERIFIED || $relay::customerMessage($result) === null) {
+            return false;
+        }
+
+        // 🧾 (2026-11-11) สอนใช้เว็บให้ถูก: ส่งรูปวิธีเติมเครดิตบนเว็บตามหลังผลตรวจ — สัปดาห์ละครั้งต่อคน (กันรำคาญ)
+        $withGuide = in_array($outcome, $relay::GUIDE_OUTCOMES, true)
+            && Cache::add('fbweb:topup_guide:'.$senderId, 1, now()->addDays($relay::GUIDE_COOLDOWN_DAYS));
+        $message = $relay::customerMessage($result, $withGuide);
+
+        try {
+            $this->facebookService->sendMessage($senderId, $message);
+        } catch (\Throwable $e) {
+            Log::warning('🌐 FB web-only: ส่งผลตรวจสลิปให้ลูกค้าไม่สำเร็จ', ['error' => $e->getMessage()]);
+        }
+
+        if ($withGuide) {
+            try {
+                if (! $this->facebookService->sendImage($senderId, asset($relay::GUIDE_IMAGE_PATH))) {
+                    Cache::forget('fbweb:topup_guide:'.$senderId); // ส่งไม่ถึง = รอบหน้าลองใหม่
+                }
+            } catch (\Throwable $e) {
+                Cache::forget('fbweb:topup_guide:'.$senderId);
+                Log::warning('🌐 FB web-only: ส่งรูปสอนเติมเครดิตไม่สำเร็จ', ['error' => $e->getMessage()]);
+            }
+        }
+
+        // เติมแล้ว = ไม่ต้องรบกวนแอดมิน · ที่เหลือ (รอตรวจ/ซ้ำ/ไม่เจอบัญชี/ผิดบัญชี/เก่า) = เข้าคิว + แจ้งแอดมิน
+        if ($outcome !== $relay::CREDITED) {
+            $this->alertAdminFbWebOnlySlip($senderId, self::FB_WEB_ONLY_TIER_OTHER, null, $path, sprintf(
+                'ตรวจสลิปจากแชทแล้ว: %s · ยอด %s%s',
+                $outcome,
+                isset($result['amount']) ? number_format((float) $result['amount'], 2) : '-',
+                ! empty($result['topup_ref']) ? ' · บิลเว็บ '.$result['topup_ref'] : ''
+            ));
+        }
+
+        $this->sendFbWebHandoff(
+            $senderId,
+            $outcome === $relay::CREDITED ? $copy::KIND_ROOM : $copy::KIND_SLIP_FORWARDED,
+            'slip_tier_c_'.$outcome
+        );
+
+        Log::info('🌐 FB web-only: สลิประดับ C ตรวจแล้วส่งต่อเว็บจันทรา', [
+            'user_id' => $senderId,
+            'outcome' => $outcome,
+            'trans_ref' => $result['trans_ref'] ?? null,
+            'topup_ref' => $result['topup_ref'] ?? null,
+            'evidence_path' => $path,
+        ]);
+
+        return true;
+    }
+
+    /**
+     * 🧾 (2026-11-24) กล่องเลือกที่ใช้สิทธิ์: 💚 ใช้ที่ไลน์ (ลิงก์เปิดแชทไลน์พร้อมรหัส) · 🌙 ใช้ที่เว็บไซต์ (postback)
+     *
+     * @return bool false = ส่งไม่ได้ (ผู้เรียกถอยไปเติมเว็บแบบเดิม)
+     */
+    protected function sendFbChatSlipChoice(string $senderId, array $result): bool
+    {
+        $code = (string) ($result['claim_code'] ?? '');
+        $box = $code !== ''
+            ? \App\Services\Juntra\FbChatSlipChoice::choiceBox((float) ($result['amount'] ?? 0), $code, $this->settings->line_bot_basic_id ?? null)
+            : null;
+        if ($box === null) {
+            return false;
+        }
+
+        try {
+            $sent = $this->facebookService->sendButtonTemplate($senderId, $box);
+        } catch (\Throwable $e) {
+            Log::warning('🧾 FB: ส่งกล่องเลือกไลน์/เว็บไม่สำเร็จ', ['user_id' => $senderId, 'error' => $e->getMessage()]);
+            $sent = false;
+        }
+
+        Log::info('🧾 FB: เก็บสิทธิ์สลิปจากแชท รอลูกค้าเลือกไลน์/เว็บ', [
+            'user_id' => $senderId,
+            'trans_ref' => $result['trans_ref'] ?? null,
+            // รหัสสิทธิ์ = ของมีค่า (ใครถือก็ใช้ในไลน์ได้) → log แค่หัว
+            'claim_code' => mb_substr($code, 0, 5).'***',
+            'sent' => $sent,
+        ]);
+
+        return $sent;
+    }
+
+    /**
+     * กล่องห้องแม่หมอจากรูป/สติกเกอร์ — กันรัว (ส่งรูป 5 ใบติดกัน = กล่องเดียว)
+     */
+    protected function sendFbWebOnlyImageBox(string $senderId, string $source): void
+    {
+        if (! Cache::add('fbweb:img_box:'.$senderId, 1, self::FB_WEB_ONLY_IMAGE_BOX_COOLDOWN)) {
+            Log::debug('🌐 FB web-only: เพิ่งส่งกล่องจากรูปไป → เงียบ', ['user_id' => $senderId]);
+
+            return;
+        }
+
+        $this->sendFbWebHandoff($senderId, \App\Services\Fortune\WebHandoffCopy::KIND_ROOM, $source);
+    }
+
+    /**
+     * รูปนี้ดูเหมือนสลิปไหม (classifier แบบ reliable)
+     *
+     * fail-closed เรื่องเงิน: classifier ล่ม/ตอบไม่ได้ = ถือว่า "อาจเป็นสลิป" → เก็บหลักฐานไว้ก่อน
+     * (เสียแค่พื้นที่เก็บรูป ดีกว่าทิ้งสลิปของลูกค้าที่โอนมาแล้วเงียบ ๆ)
+     */
+    protected function fbWebOnlyImageLooksLikeSlip(string $imageUrl): bool
+    {
+        try {
+            $result = app(ImageIntentClassifier::class)->classify($imageUrl, 'payment_pending', true);
+            $intent = $result['intent'] ?? null;
+
+            if ($intent === ImageIntentClassifier::INTENT_PAYMENT_SLIP) {
+                return true;
+            }
+
+            // classifier ตอบไม่ได้ (failResult: confidence 0 + reason "fallback: ...")
+            return (float) ($result['confidence'] ?? 0) <= 0.0
+                && str_starts_with((string) ($result['reason'] ?? ''), 'fallback');
+        } catch (\Throwable $e) {
+            Log::warning('🌐 FB web-only: classify รูปพัง → ถือว่าอาจเป็นสลิป (เก็บหลักฐาน)', [
+                'error' => $e->getMessage(),
+            ]);
+
+            return true;
+        }
+    }
+
+    /**
+     * เก็บรูปเป็นหลักฐาน (ไม่ผูกบิล ไม่นัด VerifySlipFallbackJob = ไม่มีทางยิง SlipOK)
+     *
+     * @return string|null path ใน disk local (null = ดาวน์โหลด/เก็บไม่สำเร็จ)
+     */
+    protected function storeFbWebOnlySlipEvidence(string $senderId, string $imageUrl): ?string
+    {
+        try {
+            $resp = \Illuminate\Support\Facades\Http::timeout(20)->get($imageUrl);
+            if (! $resp->successful()) {
+                return null;
+            }
+
+            $bytes = $resp->body();
+            if ($bytes === '' || strlen($bytes) > 6 * 1024 * 1024) {
+                return null;
+            }
+
+            $relPath = 'fortune/slips/fbweb_'.md5($senderId).'_'.now()->format('YmdHis').'_'
+                .\Illuminate\Support\Str::lower(\Illuminate\Support\Str::random(6)).'.jpg';
+            \Illuminate\Support\Facades\Storage::disk('local')->put($relPath, $bytes);
+
+            return $relPath;
+        } catch (\Throwable $e) {
+            Log::warning('🌐 FB web-only: เก็บหลักฐานสลิปไม่สำเร็จ', [
+                'user_id' => $senderId,
+                'error' => $e->getMessage(),
+            ]);
+
+            return null;
+        }
+    }
+
+    /**
+     * เข้าคิวแอดมิน (fortune_saved_questions) + แจ้งแอดมิน (Telegram ก่อน — LineAlertService)
+     *
+     * แจ้งซ้ำได้ทุก 30 นาทีต่อคน แต่ "คิว" บันทึกทุกครั้งที่มีหลักฐานใหม่
+     */
+    protected function alertAdminFbWebOnlySlip(string $senderId, string $tier, ?int $readingId, ?string $evidencePath, ?string $note = null): void
+    {
+        $tierLabel = $tier === self::FB_WEB_ONLY_TIER_PENDING
+            ? 'ระดับ B — บิลค้างก่อนย้ายไปเว็บ'
+            : 'ระดับ C — ไม่มีบิลค้าง';
+
+        try {
+            \App\Models\FortuneSavedQuestion::saveQuestion(
+                platformUserId: $senderId,
+                question: "🧾 [FB web-only] ลูกค้าส่งรูปที่อาจเป็นสลิป ({$tierLabel})"
+                    .($readingId ? " · reading #{$readingId}" : '')
+                    .($evidencePath ? " · หลักฐาน: {$evidencePath}" : ' · เก็บรูปไม่สำเร็จ ดูในกล่องข้อความเพจ')
+                    .($note ? ' · '.$note : ''),
+                reason: 'fb_web_only_slip',
+                platform: 'facebook'
+            );
+        } catch (\Throwable $e) {
+            Log::warning('🌐 FB web-only: เข้าคิวแอดมินเรื่องสลิปไม่สำเร็จ', ['error' => $e->getMessage()]);
+        }
+
+        try {
+            if (! Cache::add('fbweb:slip_alert:'.$senderId, 1, now()->addMinutes(self::FB_WEB_ONLY_SLIP_ALERT_COOLDOWN_MINUTES))) {
+                return;
+            }
+
+            app(\App\Services\LineAlertService::class)->alertUnusualActivity(
+                'FB web-only: ลูกค้าส่งรูปที่อาจเป็นสลิปในแชท FB',
+                [
+                    'psid' => $senderId,
+                    'tier' => $tierLabel,
+                    'reading_id' => $readingId ?? '-',
+                    'evidence' => $evidencePath ?? '-',
+                    'slip_check' => $note ?? '-',
+                    'admin_action' => 'ตรวจยอดเงินเข้าแล้วเติมให้ลูกค้าบนเว็บจันทรา (ห้ามตอบเรื่องเงินในแชท FB)',
+                ]
+            );
+        } catch (\Throwable $e) {
+            Log::warning('🌐 FB web-only: แจ้งแอดมินเรื่องสลิปไม่สำเร็จ', ['error' => $e->getMessage()]);
+        }
+    }
+
+    /**
+     * 🌐 ข้อความชวน "เข้าห้องแม่หมอ" สำหรับ DM ขาออก (กดไลก์ / คอมเมนต์)
+     *
+     * ใช้ชุดข้อความ mode='web' เท่านั้น (pickActive ของ T11) — ชุดว่าง = null (ไม่ส่ง ห้ามตกไปชุด all)
+     * $explicitRequest = ลูกค้าคอมเมนต์ขอดูดวงเอง → ชุดว่างใช้ถ้อยคำกลาง WebHandoffCopy แทน (ต้องตอบ)
+     *
+     * @return array{text:string, invite:?\App\Models\FortuneInviteMessage}|null
+     */
+    protected function fbWebOnlyInviteText(string $userId, ?string $name, bool $explicitRequest = false): ?array
+    {
+        $invite = null;
+        try {
+            $invite = \App\Models\FortuneInviteMessage::pickActive('facebook');
+        } catch (\Throwable $e) {
+            Log::warning('🌐 FB web-only: หยิบข้อความชวนชุด web ไม่ได้', ['error' => $e->getMessage()]);
+        }
+
+        if ($invite !== null) {
+            $text = trim((string) $invite->render((string) ($name ?? ''), $userId, 'facebook'));
+            if ($text !== '' && \App\Models\FortuneInviteMessage::isWebSafeText($text, $invite->allowsFreeWord())) {
+                return ['text' => $text, 'invite' => $invite];
+            }
+        }
+
+        if ($explicitRequest) {
+            return [
+                'text' => \App\Services\Fortune\WebHandoffCopy::pickInvite($name, null, false, null, crc32($userId)),
+                'invite' => null,
+            ];
+        }
+
+        return null;
+    }
+
+    /**
+     * 🌐 ตอบคอมเมนต์ใต้ web-only — DM ชวน (Private Reply) + ตอบใต้คอมเมนต์ "แม่หมอทักไปใน inbox แล้ว"
+     *
+     * ห้ามชวนดูดวงในแชท / ห้ามแตะเงิน / ห้ามสร้างลิงก์จาก comment.from.id (ลิงก์ออกตอนลูกค้ากด WEB_ROOM)
+     *
+     * @param  bool  $explicitRequest  คอมเมนต์ขอดูดวงเอง (processComment) — ไม่ข้ามเพราะชุดข้อความว่าง
+     * @return bool true = ส่ง DM ถึงลูกค้า
+     */
+    protected function sendFbWebOnlyCommentEngagement(array $comment, bool $allowDm, bool $allowPublicReply, bool $explicitRequest = false): bool
+    {
+        $copy = \App\Services\Fortune\WebHandoffCopy::class;
+        $fromId = (string) ($comment['from']['id'] ?? '');
+        $commentId = (string) ($comment['comment_id'] ?? '');
+        $postId = $comment['post_id'] ?? null;
+        $commentText = (string) ($comment['message'] ?? '');
+        $name = $comment['from']['name'] ?? null;
+
+        if ($fromId === '' || $commentId === '') {
+            return false;
+        }
+
+        // 🪞 (2026-11-09) คอมเมนต์จากเพจของเราเอง (เพจหลัก/สาขาไหนก็ได้) → ไม่ตอบ ไม่ DM
+        if ($this->isOurOwnFacebookPage($fromId)) {
+            return false;
+        }
+
+        // webhook retry / คอมเมนต์เดิม → ไม่ส่งซ้ำ
+        try {
+            if (FortuneCommentEngagement::hasEngagedComment($commentId)) {
+                return false;
+            }
+        } catch (\Throwable $e) {
+            Log::debug('🌐 FB web-only: เช็คคอมเมนต์ซ้ำไม่ได้ (ไปต่อ)', ['error' => $e->getMessage()]);
+        }
+
+        if (is_string($name) && $name !== '') {
+            try {
+                FortuneUserCredit::rememberName($fromId, 'facebook', $name);
+            } catch (\Throwable $e) {
+                // non-blocking
+            }
+        }
+
+        $dmSent = false;
+        $invite = null;
+        $dmText = null;
+        if ($allowDm) {
+            $picked = $this->fbWebOnlyInviteText($fromId, is_string($name) ? $name : null, $explicitRequest);
+            if ($picked !== null) {
+                $dmText = $picked['text'];
+                $invite = $picked['invite'];
+                try {
+                    // Private Reply (comment_id) — ข้ามกรอบ 24 ชม. ได้ · ปุ่ม WEB_ROOM / พัก / ไม่ต้องส่ง
+                    $dmSent = (bool) $this->facebookService->sendQuickReplies($fromId, $dmText, $copy::inviteQuickReplies(), [
+                        'from_comment_engagement' => true,
+                        'comment_id' => $commentId,
+                    ]);
+                } catch (\Throwable $e) {
+                    Log::warning('🌐 FB web-only: DM ชวนจากคอมเมนต์ไม่สำเร็จ', [
+                        'user_id' => $fromId,
+                        'error' => $e->getMessage(),
+                    ]);
+                }
+            } else {
+                Log::info('🌐 FB web-only: ไม่มีข้อความชวนชุด web → ไม่ DM (ไม่ตกไปชุดเดิม)', ['user_id' => $fromId]);
+            }
+        }
+
+        // ตอบใต้คอมเมนต์ — พูดว่า "ทักไปใน inbox แล้ว" ได้เฉพาะเมื่อ DM ส่งถึงจริงในรอบนี้
+        // 🗨️ (2026-11-09) เดิมตอบประโยคเดียว (COMMENT_REPLY) ทุกคอมเมนต์ — 177/184 อันใน 1 วัน = สัญญาณสแปม
+        //    ตอนนี้แต่งใหม่ทุกครั้งตามเรื่องที่คอมเมนต์ + กันซ้ำต่อเพจ และทยอยตอบผ่านคิว (CommentReplyPacer)
+        //    DM ไม่ได้ส่ง (ติด cooldown) ⇒ คำขอบคุณ/อวยพรเฉย ๆ ห้ามอ้างว่าทักไปแล้ว
+        $publicReplySent = false;
+        $publicReply = null;
+        $replyStatus = 'off';
+        $replyOnceKey = 'fcr:replied:'.$commentId;
+        if ($allowPublicReply && ($dmSent || ! $allowDm) && ! Cache::has($replyOnceKey)) {
+            $pageKey = \App\Services\Fortune\CommentReplyPacer::pageKey($this->settings->facebook_page_id ?? null);
+            $publicReply = \App\Services\Fortune\CommentReplyComposer::compose(
+                $commentText,
+                is_string($name) ? $name : null,
+                $dmSent,
+                $pageKey,
+                $fromId
+            );
+            $replyStatus = $this->deliverCommentReply($commentId, is_string($postId) ? $postId : null, $fromId, $commentText, $publicReply, $pageKey);
+            $publicReplySent = $replyStatus === 'sent';
+        }
+
+        if ($dmSent || $publicReplySent) {
+            try {
+                FortuneCommentEngagement::create([
+                    'facebook_user_id' => $fromId,
+                    'facebook_post_id' => $postId,
+                    'facebook_comment_id' => $commentId,
+                    'comment_text' => $commentText,
+                    // เข้าคิวหน่วงเวลา = ยังไม่ขึ้นจริง ⇒ null ไว้ก่อน (job เติมเมื่อส่งสำเร็จ)
+                    'comment_reply' => $publicReplySent ? $publicReply : null,
+                    'dm_message' => $dmSent ? $dmText : null,
+                    'engaged_at' => now(),
+                ]);
+            } catch (\Throwable $e) {
+                Log::warning('🌐 FB web-only: บันทึก engagement ไม่สำเร็จ', ['error' => $e->getMessage()]);
+            }
+        }
+
+        if ($dmSent && $invite !== null) {
+            try {
+                $invite->recordSend();
+            } catch (\Throwable $e) {
+                // non-blocking
+            }
+        }
+
+        Log::info('🌐 FB web-only: ตอบคอมเมนต์แบบชวนเข้าห้องแม่หมอ', [
+            'user_id' => $fromId,
+            'comment_id' => $commentId,
+            'explicit_request' => $explicitRequest,
+            'dm_sent' => $dmSent,
+            'public_reply' => $replyStatus,
+        ]);
+
+        return $dmSent;
+    }
+
+    /**
+     * ⏱️ (2026-11-09) ส่งคำตอบใต้คอมเมนต์ — มีคิว ⇒ จองจังหวะกับ CommentReplyPacer แล้วหน่วงส่ง / คิว sync ⇒ ส่งทันที
+     *
+     * @return string 'sent' (ขึ้นแล้ว) | 'queued' (รอคิว) | 'skipped' (เกินเพดาน/ซ้ำ) | 'failed' (FB ปฏิเสธ)
+     */
+    protected function deliverCommentReply(string $commentId, ?string $postId, string $userId, string $commentText, string $reply, string $pageKey): string
+    {
+        $replyOnceKey = 'fcr:replied:'.$commentId;
+
+        // คิว sync (dev/เทสต์) — หน่วงไม่ได้ ส่งทันทีแบบเดิม
+        if (config('queue.default', 'sync') === 'sync') {
+            try {
+                // replyToComment คืน false เมื่อ FB ปฏิเสธ (ไม่ throw) — ต้องเช็กค่าที่คืน
+                if ($this->facebookService->replyToComment($commentId, $reply)) {
+                    Cache::put($replyOnceKey, 1, 86400);
+
+                    return 'sent';
+                }
+            } catch (\Throwable $e) {
+                Log::warning('🗨️ ตอบใต้คอมเมนต์ไม่สำเร็จ', ['comment_id' => $commentId, 'error' => $e->getMessage()]);
+            }
+
+            return 'failed';
+        }
+
+        // webhook retry ระหว่างรอคิว → ไม่จองซ้ำ
+        if (! Cache::add('fcr:reply_queued:'.$commentId, 1, 7200)) {
+            return 'skipped';
+        }
+
+        $delay = \App\Services\Fortune\CommentReplyPacer::reserve($pageKey, $postId);
+        if ($delay === null) {
+            return 'skipped';
+        }
+
+        \App\Jobs\SendFacebookCommentReply::dispatch([
+            'comment_id' => $commentId,
+            'post_id' => $postId,
+            'user_id' => $userId,
+            'comment_text' => mb_substr($commentText, 0, 1000),
+            'reply' => $reply,
+        ])->delay(now()->addSeconds($delay));
+
+        return 'queued';
+    }
+
+    /**
+     * 🪞 (2026-11-09) id นี้เป็นเพจของเราเองไหม (เพจที่กำลังทำงาน หรือเพจสาขาใดก็ได้ในระบบ)
+     *
+     * กันบอทตอบคอมเมนต์ของเพจเราเองข้ามสาขา (เพจหลักคอมเมนต์ใต้โพสต์สาขา ฯลฯ) จนเป็นลูป
+     */
+    protected function isOurOwnFacebookPage(?string $fromId): bool
+    {
+        $fromId = (string) $fromId;
+        if ($fromId === '') {
+            return false;
+        }
+
+        if ($fromId === (string) ($this->settings->facebook_page_id ?? '')) {
+            return true;
+        }
+
+        try {
+            return \App\Services\Fortune\FortunePageContext::resolveByExternalId($fromId) !== null;
+        } catch (\Throwable $e) {
+            return false;
+        }
+    }
+
+    /**
+     * 🌐 DM ชวนจากการกดไลก์/รีแอคชันใต้ web-only (ส่งในกรอบ 24 ชม. เท่านั้น — caller เช็คแล้ว)
+     *
+     * @return bool true = ส่งถึงลูกค้า
+     */
+    protected function sendFbWebOnlyReactionInvite(string $userId, ?string $name): bool
+    {
+        $picked = $this->fbWebOnlyInviteText($userId, $name);
+        if ($picked === null) {
+            Log::info('🌐 FB web-only: ไม่มีข้อความชวนชุด web → ไม่ DM จากรีแอคชัน', ['user_id' => $userId]);
+
+            return false;
+        }
+
+        $sent = (bool) $this->facebookService->sendQuickReplies(
+            $userId,
+            $picked['text'],
+            \App\Services\Fortune\WebHandoffCopy::inviteQuickReplies(),
+            ['messaging_type' => 'RESPONSE']
+        );
+
+        if ($sent && $picked['invite'] !== null) {
+            try {
+                $picked['invite']->recordSend();
+            } catch (\Throwable $e) {
+                // non-blocking
+            }
+        }
+
+        return $sent;
+    }
+
     /**
      * 🔮 (2026-06-06) ปุ่ม "ดูดวงเลย" จากข้อความชวน
      *   re-engage → เคลียร์ opt-out/snooze แล้วเข้า flow ดูดวงปกติ (เหมือน MENU_FORTUNE)
@@ -5923,6 +7401,12 @@ class FacebookWebhookController extends Controller
             return false;
         }
 
+        // 🌐 (2026-11-03) FB web-only — ปิดเส้น transfer (ที่ยังมีทางถอยกลับไปออกบิลบน FB)
+        //   ปุ่มพวกนี้ถูกด่าน fbWebOnlyButtonGate พาไปห้องแม่หมอแล้ว
+        if ($this->isFbWebOnlyCustomer($senderId)) {
+            return false;
+        }
+
         try {
             $mode = new \App\Services\Fortune\FortuneBotMode;
 
@@ -5942,6 +7426,14 @@ class FacebookWebhookController extends Controller
      */
     protected function transferGrantStayOnFb(string $senderId): void
     {
+        // 🌐 (2026-11-03) FB web-only — ไม่มีสิทธิ์ "ดูในแชทนี้" อีกแล้ว → พาไปห้องแม่หมอ
+        //   (ด่าน whitelist ดักไว้ก่อนแล้ว ตรงนี้คือชั้นสำรองกันคนเรียกตรง)
+        if ($this->isFbWebOnlyCustomer($senderId)) {
+            $this->sendFbWebHandoff($senderId, \App\Services\Fortune\WebHandoffCopy::KIND_CANNOT, 'transfer_stay_confirm');
+
+            return;
+        }
+
         try {
             (new \App\Services\Fortune\FortuneBotMode)->grantFbFallback('facebook', $senderId);
         } catch (\Throwable $e) {
@@ -5971,6 +7463,14 @@ class FacebookWebhookController extends Controller
      */
     protected function handleInviteFreeWeb(string $senderId): void
     {
+        // 🌐 (2026-11-03) FB web-only — ส่งกล่องห้องแม่หมอเสมอ **ไม่มีทางถอย**
+        //   (เดิมสร้างลิงก์ไม่ได้ → ตกไป handleInviteReadNow = ดูดวง/ออกบิลในแชท ซึ่งห้ามแล้ว)
+        if ($this->isFbWebOnlyCustomer($senderId)) {
+            $this->sendFbWebHandoff($senderId, \App\Services\Fortune\WebHandoffCopy::KIND_ROOM, 'invite_free_web');
+
+            return;
+        }
+
         $webUrl = null;
 
         try {
@@ -6251,6 +7751,18 @@ class FacebookWebhookController extends Controller
             return;
         }
 
+        // 🌐 (2026-11-03) FB web-only — whitelist ที่หัวเส้น quick reply
+        //    ครอบ quick_reply.payload, ป้ายปุ่มที่ลูกค้าพิมพ์เอง (resolveQuickReplyPayloadFromTitle)
+        //    และ postback ที่ตกมาทาง default ของ processPostback
+        // 🧾 (2026-11-24) ปุ่ม "ใช้ที่เว็บไซต์" ของกล่องเลือกสิทธิ์สลิป (เผื่อ FB ส่งมาเป็น quick reply)
+        if ($this->handleFbChatSlipWebChoice($senderId, $payload)) {
+            return;
+        }
+
+        if ($this->fbWebOnlyButtonGate($senderId, $payload)) {
+            return;
+        }
+
         // 🔀 (2026-07-26) โหมด transfer — quick reply ที่เริ่มดูดวงต้องเข้าตัวดักหน้า
         //    (ปุ่มพวกนี้ไม่ผ่าน processPostback เพราะเป็น quick_reply ของข้อความ)
         if ($this->transferShouldRoute($senderId, $payload)) {
@@ -6303,6 +7815,8 @@ class FacebookWebhookController extends Controller
             // ✅ LINE Invite + Affiliate Share (จาก Rich Templates)
             'LINE_ADD_FRIEND' => $this->handleLineAddFriend($senderId),
             'LINE_INVITE' => $this->handleLineAddFriend($senderId),
+            // 💚 (2026-11-14) ปุ่ม "ดูแบบเดิมทางไลน์" ที่ค้างในประวัติแชทหลังปิดธง web-only → ชวนเพิ่มไลน์เหมือนเดิม
+            \App\Services\Fortune\WebHandoffCopy::PAYLOAD_LINE_CLASSIC => $this->handleLineAddFriend($senderId),
             'AFFILIATE_SHARE' => $this->processConversationalMessage($senderId, 'แชร์'),
 
             // 💰 Affiliate Recruitment — Quick Replies จาก comment engagement pitch
@@ -6313,6 +7827,11 @@ class FacebookWebhookController extends Controller
             // 🔕 (2026-06-06) ปุ่มในข้อความชวน (invite) — ดูดวงเลย / พัก 7 วัน / ไม่ต้องส่งอีก
             // 🎁 (2026-07-28) + ดูฟรีที่เว็บ — พาไปห้องแชทแม่หมอบนเว็บจันทรา
             'INVITE_FREE_WEB' => $this->handleInviteFreeWeb($senderId),
+            // 🌐 (2026-11-03) ปุ่มห้องแม่หมอของ FB web-only ที่ค้างในประวัติแชทหลังปิดธง
+            //   ธงเปิด = ด่าน fbWebOnlyButtonGate รับไปก่อนถึงตรงนี้แล้ว
+            //   ธงปิด = ทำเหมือน "ดูฟรีที่เว็บ" เดิม (ห้ามตก default ที่ส่ง payload ดิบเข้า AI)
+            \App\Services\Fortune\WebHandoffCopy::PAYLOAD_WEB_ROOM,
+            \App\Services\Fortune\WebHandoffCopy::PAYLOAD_WEB_ROOM_HOWTO => $this->handleInviteFreeWeb($senderId),
             'INVITE_READ_NOW' => $this->handleInviteReadNow($senderId),
             'INVITE_SNOOZE_7D' => $this->handleInviteSnooze($senderId),
             'INVITE_OPTOUT' => $this->handleInviteOptOut($senderId),

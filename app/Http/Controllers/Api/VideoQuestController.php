@@ -7,10 +7,10 @@ use App\Models\UserQuestProgress;
 use App\Models\UserVideoLevel;
 use App\Models\VideoCoin;
 use App\Models\VideoQuest;
-use App\Models\Wallet;
-use App\Models\WalletTransaction;
+use App\Services\WalletService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 
 class VideoQuestController extends Controller
 {
@@ -98,6 +98,9 @@ class VideoQuestController extends Controller
 
         DB::beginTransaction();
         try {
+            // 🔒 (2026-12-22) ล็อกแถวความคืบหน้าก่อนรับรางวัล — กดรับพร้อมกันสองครั้งต้องได้ครั้งเดียว
+            $progress = UserQuestProgress::whereKey($progress->id)->lockForUpdate()->firstOrFail();
+
             // Claim rewards
             $rewards = $progress->claimRewards();
 
@@ -107,7 +110,8 @@ class VideoQuestController extends Controller
 
             // Add coins
             if ($rewards['coins'] > 0) {
-                $videoCoin = VideoCoin::firstOrCreate(['user_id' => $user->id]);
+                VideoCoin::firstOrCreate(['user_id' => $user->id]);
+                $videoCoin = VideoCoin::where('user_id', $user->id)->lockForUpdate()->first();
                 $videoCoin->addCoins($rewards['coins'], 'earned_quest', 'VideoQuest', $questId, 'Completed quest: '.$quest->name);
             }
 
@@ -122,24 +126,18 @@ class VideoQuestController extends Controller
 
             // Add money to wallet
             if ($rewards['money'] > 0) {
-                $wallet = Wallet::firstOrCreate(['user_id' => $user->id]);
-
-                WalletTransaction::create([
-                    'user_id' => $user->id,
-                    'wallet_id' => $wallet->id,
-                    'type' => 'credit',
-                    'amount' => $rewards['money'],
-                    'balance_before' => $wallet->balance,
-                    'balance_after' => $wallet->balance + $rewards['money'],
-                    'description' => 'Quest reward: '.$quest->name,
-                    'reference_type' => 'VideoQuest',
-                    'reference_id' => $questId,
-                    'status' => 'completed',
-                ]);
-
-                $wallet->balance += $rewards['money'];
-                $wallet->total_income += $rewards['money'];
-                $wallet->save();
+                // 🐛 แก้ 2026-12-22: เดิมใช้ประเภท 'credit' ที่ไม่มีใน enum → รับรางวัลเงินไม่ได้เลยสักครั้ง
+                $wallets = app(WalletService::class);
+                $wallets->deposit(
+                    $wallets->getOrCreateWallet($user),
+                    (float) $rewards['money'],
+                    'รางวัลภารกิจ: '.$quest->name,
+                    'VideoQuest',
+                    (int) $quest->id,
+                    ['quest_progress_id' => $progress->id],
+                    'bonus',
+                    true
+                );
             }
 
             DB::commit();
@@ -155,9 +153,11 @@ class VideoQuestController extends Controller
         } catch (\Exception $e) {
             DB::rollBack();
 
+            Log::error('Quest reward claim failed', ['user_id' => $user->id, 'quest_id' => $quest->id, 'error' => $e->getMessage()]);
+
             return response()->json([
                 'success' => false,
-                'message' => 'Failed to claim reward: '.$e->getMessage(),
+                'message' => 'รับรางวัลไม่สำเร็จ กรุณาลองใหม่อีกครั้ง',
             ], 500);
         }
     }

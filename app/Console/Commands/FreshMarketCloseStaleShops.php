@@ -6,7 +6,7 @@ use App\Services\FreshMarketShopPresenceService;
 use Illuminate\Console\Command;
 
 /**
- * ปิดร้านตลาดสดอัตโนมัติ (ทุก 5 นาที)
+ * ปิดร้านตลาดไทยพร้อมอัตโนมัติ (ทุก 5 นาที)
  *
  * 1) เลยเวลาปิดที่ร้านตั้งไว้ (closes_at) — ร้านเคลื่อนที่ที่ไม่ได้ตั้งเวลา ระบบตั้งให้ 12 ชม. หลังเปิด
  * 2) ร้านเคลื่อนที่ที่เปิดส่งตำแหน่งสด แต่ตำแหน่งเงียบเกิน 30 นาที (แอปปิด/แบตหมด/ลืมกดปิดร้าน)
@@ -20,7 +20,7 @@ class FreshMarketCloseStaleShops extends Command
     protected $signature = 'fresh-market:close-stale-shops
                             {--limit=200 : จำนวนร้านสูงสุดต่อรอบ}';
 
-    protected $description = 'ตลาดสด: ปิดร้านที่เลยเวลาปิด หรือร้านเคลื่อนที่ที่ตำแหน่งสดเงียบเกิน 30 นาที';
+    protected $description = 'ตลาดไทยพร้อม: ปิดร้านที่เลยเวลาปิด หรือร้านเคลื่อนที่ที่ตำแหน่งสดเงียบเกิน 30 นาที';
 
     public function handle(FreshMarketShopPresenceService $presence): int
     {

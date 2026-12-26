@@ -8,7 +8,7 @@
  * - รหัสแนะนำ = referralCode ของผู้ใช้ (ไม่มี = รหัสสมาชิก) · ชวนเพื่อนแบบชั้นเดียว ไม่มีทีม/สายงาน
  */
 
-import React, { useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import {
   View,
   ScrollView,
@@ -23,13 +23,25 @@ import {
 } from 'react-native';
 import { Text, TextInput } from '@/components/ui/Text';
 import { LinearGradient } from 'expo-linear-gradient';
-import Animated, { SlideInDown } from 'react-native-reanimated';
+import { SheetEntrance } from '@/components/ui/SheetEntrance';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { router } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import * as ImagePicker from 'expo-image-picker';
 import * as Clipboard from 'expo-clipboard';
 import { useAuthStore } from '@/stores/authStore';
+import { useWorkMode } from '@/stores/workModeStore';
+import { modeInfo } from '@/components/work/modes';
 import { useAppStore } from '@/stores/appStore';
+import { useEkycStore } from '@/stores/ekycStore';
+import { VerifiedBadge } from '@/components/people/VerifiedBadge';
+import { TrainingSeal } from '@/components/badges/TrustSeals';
+import {
+  TRAINING_ROLE_NAME,
+  certifiedRoles,
+  parseTrainingBadges,
+  pickProfileBadge,
+} from '@/components/badges/trainingBadge';
+import { TrainingInviteCard } from '@/components/classroom/ClassroomKit';
 import { uploadAvatar, changePassword } from '@/services/api';
 import { APP_INFO, isFeatureEnabled } from '@/config/appConfig';
 import { openWebsite } from '@/components/ui/WebsiteButton';
@@ -49,9 +61,11 @@ import {
   tapHaptic,
   type IconName,
 } from '@/components/ui';
+import { EveDockButton } from '@/components/eve/tour/EveTour';
 import { AvatarRing, IconTile, MenuGroup, MenuRow, ThemedSwitch } from '@/components/profile';
 import { useTheme, radii, shadowStyle, spacing, typography, withAlpha } from '@/theme';
 import { KANOK_CREST_CLEARANCE } from '@/components/ui/KanokTabBar';
+import { AppUpdateBadge, useAppUpdateSummary } from '@/components/appUpdate/AppUpdateBadge';
 
 /** ความโค้งของแผ่นเนื้อหาใต้หัวน้ำเงิน (เท่ากับ <Screen>) */
 const SHEET_RADIUS = 26;
@@ -165,15 +179,56 @@ const PasswordField = ({
   );
 };
 
+/** โหมดการใช้งานที่เลือกไว้ → แตะเพื่อเปลี่ยน */
+const ModeMenuGroup: React.FC = () => {
+  const mode = useWorkMode((s) => s.mode);
+  return (
+    <MenuGroup title="การใช้งาน">
+      <MenuRow
+        icon="squares-four"
+        title="โหมดการใช้งาน"
+        subtitle="เลือกหน้าแรกและเมนูให้ตรงกับงานของคุณ"
+        value={modeInfo(mode).label}
+        onPress={() => router.push('/mode' as never)}
+      />
+    </MenuGroup>
+  );
+};
+
 export default function ProfileScreen() {
   const { user, isAuthenticated, logout, refreshUser, updateUser } = useAuthStore();
   const themeMode = useAppStore((state) => state.themeMode);
   const setThemeMode = useAppStore((state) => state.setThemeMode);
   const { colors, gradients, isDark } = useTheme();
   const insets = useSafeAreaInsets();
+  // เวอร์ชันแอป: Android แตะแล้วไปหน้าอัปเดต · มีอัปเดต = ป้ายทอง "มีอัปเดต"
+  const appUpdate = useAppUpdateSummary();
 
   const [refreshing, setRefreshing] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
+
+  // สถานะยืนยันตัวตน (ป้ายทองข้างชื่อ + เมนูยืนยันตัวตน) — โหลดเมื่อเปิดแท็บ (แคช 60 วิ)
+  const kycStatus = useEkycStore((s) => s.status);
+  const kycVerified = !!kycStatus?.verified;
+  const kycSubtitle = kycVerified
+    ? 'ยืนยันแล้ว มีตรายืนยันข้างชื่อ'
+    : kycStatus?.kyc_status === 'pending'
+      ? 'เจ้าหน้าที่กำลังตรวจสอบ'
+      : 'ถ่ายบัตร + ใบหน้า ใช้เวลาราว 1 นาที';
+  useFocusEffect(
+    useCallback(() => {
+      if (isAuthenticated) useEkycStore.getState().loadStatus().catch(() => {});
+    }, [isAuthenticated])
+  );
+
+  // ตรา "ผ่านการอบรม" (ห้องเรียน) จาก /me → training_badges · server รุ่นเก่าไม่ส่ง = ไม่แสดง
+  const trainingBadges = parseTrainingBadges(user?.training_badges);
+  const profileTrainingBadge = pickProfileBadge(trainingBadges);
+  const passedRoles = certifiedRoles(trainingBadges);
+  const classroomSubtitle =
+    passedRoles.length > 0
+      ? `ผ่านแล้ว: ${passedRoles.map((r) => TRAINING_ROLE_NAME[r]).join(' · ')}`
+      : 'อบรมสั้นๆ รับตรา "ผ่านการอบรม" + คะแนนความประพฤติ';
 
   // Password Modal State
   const [showPasswordModal, setShowPasswordModal] = useState(false);
@@ -357,7 +412,7 @@ export default function ProfileScreen() {
   // Handle share referral
   const handleShareReferral = async () => {
     try {
-      const message = `มาใช้ ThaiPrompt สั่งของจากตลาดสดและร้านใกล้บ้านกัน ใช้รหัสแนะนำ ${referralCode} ตอนสมัครนะ\n${referralLink}`;
+      const message = `มาใช้ ThaiPrompt สั่งของจากตลาดไทยพร้อมและร้านใกล้บ้านกัน ใช้รหัสแนะนำ ${referralCode} ตอนสมัครนะ\n${referralLink}`;
       await Share.share({ message });
     } catch (error) {
       console.error('Share error:', error);
@@ -430,7 +485,10 @@ export default function ProfileScreen() {
             <Text accessibilityRole="header" style={[typography.serif, { color: colors.onHeader }]}>
               โปรไฟล์
             </Text>
-            <GlassIconButton icon="gear-six" accessibilityLabel="ตั้งค่า" onPress={() => router.push('/settings')} />
+            <View style={styles.topActions}>
+              <EveDockButton />
+              <GlassIconButton icon="gear-six" accessibilityLabel="ตั้งค่า" onPress={() => router.push('/settings')} />
+            </View>
           </View>
 
           {/* รูป + ชื่อ + บทบาท */}
@@ -454,9 +512,20 @@ export default function ProfileScreen() {
             </Pressable>
 
             <View style={styles.identityText}>
-              <Text numberOfLines={1} style={[typography.serifLg, { color: colors.onHeader }]}>
-                {user?.name}
-              </Text>
+              <View style={styles.nameRow}>
+                <Text numberOfLines={1} style={[typography.serifLg, styles.nameText, { color: colors.onHeader }]}>
+                  {user?.name}
+                </Text>
+                {kycVerified && <VerifiedBadge size={20} />}
+                {!!profileTrainingBadge && (
+                  <TrainingSeal
+                    size={20}
+                    needsRefresh={profileTrainingBadge.needs_refresh}
+                    label={profileTrainingBadge.label}
+                    compact
+                  />
+                )}
+              </View>
               {!!user?.email && (
                 <Text numberOfLines={1} style={[typography.bodySm, styles.email, { color: colors.onHeaderMuted }]}>
                   {user.email}
@@ -517,6 +586,11 @@ export default function ProfileScreen() {
 
         {/* ---------- แผ่นงาช้าง: เมนู ---------- */}
         <View style={[styles.sheet, { backgroundColor: colors.background }]}>
+          {/* แบนเนอร์ชวนผู้ซื้ออบรม (ซ่อนเองเมื่อผ่านแล้ว / server ยังไม่มีห้องเรียน) */}
+          <TrainingInviteCard role="buyer" variant="banner" style={styles.trainingBanner} />
+
+          <ModeMenuGroup />
+
           <MenuGroup title="บัญชี">
             <MenuRow
               icon="user"
@@ -525,9 +599,9 @@ export default function ProfileScreen() {
               onPress={() => router.push('/edit-profile')}
             />
             <MenuRow
-              icon="camera"
-              title="รูปโปรไฟล์ถ่ายสด"
-              subtitle="รูปจริงที่ไรเดอร์และร้านเห็น (มีลายน้ำ)"
+              icon="image"
+              title="เปลี่ยนรูปโปรไฟล์"
+              subtitle="รูปอะไรก็ได้ และดูว่าคนอื่นเห็นคุณแบบไหน"
               onPress={() => router.push('/profile-photo' as never)}
             />
             <MenuRow
@@ -537,10 +611,15 @@ export default function ProfileScreen() {
               onPress={() => setShowPasswordModal(true)}
             />
             <MenuRow
-              icon="shield-check"
-              title="ยืนยันตัวตน (KYC)"
-              subtitle="ยืนยันก่อนถอนเงินเข้าบัญชี"
-              onPress={() => router.push('/kyc')}
+              icon="seal-check"
+              tone={kycVerified ? 'gold' : 'navy'}
+              title="ยืนยันตัวตน"
+              subtitle={kycSubtitle}
+              onPress={() =>
+                router.push(
+                  (kycVerified ? '/profile-photo' : kycStatus?.kyc_status === 'pending' ? '/ekyc/result?from=profile' : '/ekyc?from=profile') as never
+                )
+              }
             />
           </MenuGroup>
 
@@ -558,6 +637,14 @@ export default function ProfileScreen() {
               title="ที่อยู่จัดส่ง"
               subtitle="ปักหมุดให้ไรเดอร์ส่งถึงหน้าบ้าน"
               onPress={() => router.push('/addresses' as never)}
+            />
+            {/* ห้องเรียน — อบรมตามบทบาท (ร้าน / ไรเดอร์ / ผู้ซื้อ) ไม่บังคับ */}
+            <MenuRow
+              icon="graduation-cap"
+              tone={passedRoles.length > 0 ? 'gold' : 'navy'}
+              title="ห้องเรียน"
+              subtitle={classroomSubtitle}
+              onPress={() => router.push('/classroom' as never)}
             />
             {isFeatureEnabled('RIDER_ENABLED') && (
               <MenuRow
@@ -578,39 +665,57 @@ export default function ProfileScreen() {
             {isFeatureEnabled('MERCHANT_ENABLED') && (
               <MenuRow
                 icon="storefront"
-                title="ร้านของฉัน"
-                subtitle="ออเดอร์ใหม่และการจัดส่ง"
+                title="ร้าน e-commerce ของฉัน"
+                subtitle="POS ไลฟ์สด ออเดอร์ และการจัดส่ง"
                 onPress={() => router.push('/merchant' as never)}
+              />
+            )}
+            {isFeatureEnabled('MERCHANT_ENABLED') && isFeatureEnabled('TALADSOD_ENABLED') && (
+              <MenuRow
+                icon="basket"
+                title="จัดการร้านตลาดไทยพร้อม"
+                subtitle="เปิด-ปิดร้าน ออเดอร์ และเมนูอาหาร"
+                onPress={() => router.push('/merchant/taladsod' as never)}
               />
             )}
           </MenuGroup>
 
-          {/* PLAY-08: ชวนเพื่อนแบบชั้นเดียว (ไม่มีทีม/สายงาน) */}
-          {isFeatureEnabled('REFERRAL_ENABLED') && (
+          {/* PLAY-08: ชวนเพื่อน (รหัส/QR/ลิงก์) · ผังสมาชิก (2026-12-18) แสดงแค่โครงสร้างผัง ไม่มีตัวเลขเงิน */}
+          {(isFeatureEnabled('REFERRAL_ENABLED') || isFeatureEnabled('MEMBER_TREE_ENABLED')) && (
             <MenuGroup title="ชวนเพื่อน">
-              <Pressable
-                onPress={() => router.push('/referral')}
-                accessibilityRole="button"
-                accessibilityLabel={`ชวนเพื่อน (รหัส / QR / ลิงก์) ${referralCode}`}
-                style={({ pressed }) => [styles.promo, pressed && { backgroundColor: colors.inset }]}
-              >
-                <View style={[styles.promoArt, { backgroundColor: colors.goldSoft }]}>
-                  <BrandArt name="gift" size={56} />
-                </View>
-                <View style={styles.flex}>
-                  <Text numberOfLines={2} style={[typography.bodyStrong, { color: colors.textStrong }]}>
-                    ชวนเพื่อน (รหัส / QR / ลิงก์)
-                  </Text>
-                  {!!referralCode && (
-                    <View style={[styles.codeChip, { borderColor: colors.gold, backgroundColor: colors.goldSoft }]}>
-                      <Text numberOfLines={1} style={[styles.codeChipText, { color: colors.goldDeep }]}>
-                        {referralCode}
-                      </Text>
-                    </View>
-                  )}
-                </View>
-                <Icon name="caret-right" size={16} color={colors.textFaint} weight="bold" />
-              </Pressable>
+              {isFeatureEnabled('MEMBER_TREE_ENABLED') && (
+                <MenuRow
+                  icon="users-three"
+                  title="ผังสมาชิก"
+                  subtitle="ดูและจัดการสมาชิกที่คุณแนะนำ"
+                  onPress={() => router.push('/member-tree' as never)}
+                />
+              )}
+              {isFeatureEnabled('REFERRAL_ENABLED') && (
+                <Pressable
+                  onPress={() => router.push('/referral')}
+                  accessibilityRole="button"
+                  accessibilityLabel={`ชวนเพื่อน (รหัส / QR / ลิงก์) ${referralCode}`}
+                  style={({ pressed }) => [styles.promo, pressed && { backgroundColor: colors.inset }]}
+                >
+                  <View style={[styles.promoArt, { backgroundColor: colors.goldSoft }]}>
+                    <BrandArt name="gift" size={56} />
+                  </View>
+                  <View style={styles.flex}>
+                    <Text numberOfLines={2} style={[typography.bodyStrong, { color: colors.textStrong }]}>
+                      ชวนเพื่อน (รหัส / QR / ลิงก์)
+                    </Text>
+                    {!!referralCode && (
+                      <View style={[styles.codeChip, { borderColor: colors.gold, backgroundColor: colors.goldSoft }]}>
+                        <Text numberOfLines={1} style={[styles.codeChipText, { color: colors.goldDeep }]}>
+                          {referralCode}
+                        </Text>
+                      </View>
+                    )}
+                  </View>
+                  <Icon name="caret-right" size={16} color={colors.textFaint} weight="bold" />
+                </Pressable>
+              )}
             </MenuGroup>
           )}
 
@@ -623,6 +728,22 @@ export default function ProfileScreen() {
               onPress={() => {
                 openWebsite('/user').catch(() => {});
               }}
+            />
+            {/* เอกสารแต่ละสิทธิ์และคลิปช่องไทยพร้อม อยู่บนเว็บที่เดียว (ตรวจสิทธิ์ที่เซิร์ฟเวอร์ทุกครั้งที่โหลด) */}
+            <MenuRow
+              icon="megaphone"
+              title="เครื่องมือการตลาด"
+              subtitle="โหลดแผ่นพับ รูป สไลด์ และดูคลิปช่องไทยพร้อม"
+              onPress={() => {
+                openWebsite('/user/marketing/library').catch(() => {});
+              }}
+            />
+            {/* แผนที่ผู้จัดการเขต — ทำใหม่ในแอปแล้ว (2026-12-22 เจ้าของสั่ง: ไม่ส่งไปหน้าเว็บ) */}
+            <MenuRow
+              icon="map-trifold"
+              title="แผนที่ผู้จัดการเขต"
+              subtitle="ดูผู้จัดการแต่ละเขต แชทสอบถาม ผู้จัดการเขตจองอำเภอและปักหมุดออฟฟิศได้"
+              onPress={() => router.push('/zone-map')}
             />
           </MenuGroup>
 
@@ -655,6 +776,12 @@ export default function ProfileScreen() {
 
           <MenuGroup title="ช่วยเหลือ">
             <MenuRow
+              icon="chat-circle-dots"
+              title="คุยกับน้อง Eve"
+              subtitle="ถามวิธีใช้ หาสินค้า ตรวจสลิป"
+              onPress={() => router.push('/eve' as never)}
+            />
+            <MenuRow
               icon="book-open"
               title="Wiki คู่มือการใช้งาน"
               subtitle="วิธีใช้งานทุกบริการในแอป"
@@ -669,17 +796,33 @@ export default function ProfileScreen() {
             <MenuRow icon="file-text" title="เงื่อนไขการใช้งาน" onPress={() => router.push('/terms')} />
             <MenuRow icon="handshake" title="ข้อตกลงการใช้งาน" onPress={() => router.push('/agreement')} />
             <MenuRow icon="lock-key" title="นโยบายความเป็นส่วนตัว" onPress={() => router.push('/privacy')} />
-            <MenuRow
-              icon="info"
-              title="เกี่ยวกับแอพ"
-              value={`v${APP_INFO.VERSION}`}
-              onPress={() =>
-                Alert.alert(
-                  APP_INFO.NAME,
-                  `Version ${APP_INFO.VERSION} (Build ${APP_INFO.BUILD_NUMBER})\n\n© ${new Date().getFullYear()} Thaiprompt`
-                )
-              }
-            />
+            {appUpdate.supported ? (
+              <MenuRow
+                icon="info"
+                tone={appUpdate.hasUpdate ? 'gold' : 'navy'}
+                title="เกี่ยวกับแอพ"
+                subtitle={
+                  appUpdate.hasUpdate
+                    ? `v${appUpdate.installedVersion} · มีเวอร์ชัน ${appUpdate.latestVersion} แตะเพื่ออัปเดต`
+                    : appUpdate.label
+                }
+                right={appUpdate.hasUpdate ? <AppUpdateBadge /> : undefined}
+                accessibilityHint="เปิดหน้าอัปเดตแอป"
+                onPress={appUpdate.open}
+              />
+            ) : (
+              <MenuRow
+                icon="info"
+                title="เกี่ยวกับแอพ"
+                value={`v${APP_INFO.VERSION}`}
+                onPress={() =>
+                  Alert.alert(
+                    APP_INFO.NAME,
+                    `Version ${APP_INFO.VERSION} (Build ${APP_INFO.BUILD_NUMBER})\n\n© ${new Date().getFullYear()} Thaiprompt`
+                  )
+                }
+              />
+            )}
           </MenuGroup>
 
           {/* ออกจากระบบ — ปุ่มขอบแดง (ถามยืนยันก่อนเสมอ) */}
@@ -715,9 +858,7 @@ export default function ProfileScreen() {
       >
         <KeyboardAvoidingView style={styles.modalRoot} behavior="padding">
           <View style={[StyleSheet.absoluteFill, { backgroundColor: colors.overlay }]} />
-          <Animated.View
-            entering={SlideInDown.springify().damping(18)}
-            accessibilityViewIsModal
+          <SheetEntrance
             style={[
               styles.modalSheet,
               {
@@ -776,7 +917,7 @@ export default function ProfileScreen() {
               loading={isChangingPassword}
               onPress={handleChangePassword}
             />
-          </Animated.View>
+          </SheetEntrance>
         </KeyboardAvoidingView>
       </Modal>
     </View>
@@ -802,6 +943,10 @@ const styles = StyleSheet.create({
   },
 
   // ---------- หัว ----------
+  topActions: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+  },
   topBar: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -818,6 +963,14 @@ const styles = StyleSheet.create({
   },
   identityText: {
     flex: 1,
+  },
+  nameRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  nameText: {
+    flexShrink: 1,
   },
   email: {
     marginTop: -2,
@@ -878,6 +1031,9 @@ const styles = StyleSheet.create({
     paddingTop: spacing.xxl,
     // เว้นท้ายพ้นยอดซุ้มกนกของแถบล่าง (ยื่นขึ้นมาทับท้ายเนื้อหา)
     paddingBottom: spacing.xxxl + spacing.lg + KANOK_CREST_CLEARANCE,
+  },
+  trainingBanner: {
+    marginBottom: spacing.xl,
   },
   promo: {
     flexDirection: 'row',

@@ -8,8 +8,10 @@ use App\Models\FortuneContentCampaign;
 use App\Models\FortuneContentPost;
 use App\Models\FortuneMysticTopic;
 use App\Models\FortuneTellingSetting;
-use App\Services\Fortune\FortunePageContext;
 use App\Services\Fortune\FacebookContentPolicy;
+use App\Services\Fortune\FortunePageContext;
+use App\Support\FacebookGraphApi;
+use App\Support\OpenAiImageModels;
 use Carbon\Carbon;
 use Exception;
 use Illuminate\Support\Facades\Http;
@@ -83,7 +85,7 @@ class ContentCampaignAutoPostService
      * คนละที่กับ AiGen registry — คีย์ Gemini/OpenAI ของเราอยู่ใน pool (เทสผ่านแล้ว)
      * จึงเปิดเส้นทางนี้ให้เจนภาพด้วยคีย์เดียวกับที่ใช้เขียนบทความได้เลย
      *
-     * ✅ ทุก model ID ยืนยันสดกับ API จริงด้วยคีย์ prod แล้ว 2026-07-12
+     * ✅ ทุก model ID ยืนยันสดกับ API จริงด้วยคีย์ prod แล้ว (Gemini 2026-07-12 · OpenAI 2026-12-25)
      *    (Gemini: GET /v1beta/models · OpenAI: GET /v1/models — กฎ verify-model-ids-live)
      *    ห้ามเพิ่ม ID ใหม่โดยไม่ยิงทดสอบก่อน
      */
@@ -94,12 +96,7 @@ class ContentCampaignAutoPostService
             'gemini-3.1-flash-lite-image' => 'gemini-3.1-flash-lite-image (เบา/ถูกสุด)',
             'gemini-3-pro-image' => 'gemini-3-pro-image (Nano Banana Pro 💰)',
         ],
-        'pool-openai' => [
-            'gpt-image-2' => 'gpt-image-2 (ใหม่สุด 💰)',
-            'gpt-image-1.5' => 'gpt-image-1.5 💰',
-            'gpt-image-1' => 'gpt-image-1 💰',
-            'gpt-image-1-mini' => 'gpt-image-1-mini (ถูกสุดของ OpenAI)',
-        ],
+        'pool-openai' => OpenAiImageModels::MODELS,
     ];
 
     /**
@@ -136,6 +133,10 @@ class ContentCampaignAutoPostService
         ?Carbon $date = null,
         bool $force = false
     ): array {
+        // 🛑 (2026-11-13) เพจที่เจ้าของสั่งหยุดโพสต์ ต้องหยุดตั้งแต่ก่อนสร้าง/ลบคอนเทนต์เดิม (รวม --force)
+        [$pageId] = $this->resolvePageCredentials();
+        (new \App\Support\FacebookPagePostingGuard)->assertAllowed((string) $pageId);
+
         $date = $date ?? now('Asia/Bangkok');
 
         // Normalize slot ผ่าน normalizer กลาง — กัน unique key เพี้ยนจากการแปลงคนละที่
@@ -572,7 +573,7 @@ class ContentCampaignAutoPostService
         $post->update(['image_prompt' => $fullPrompt]);
 
         // โมเดลที่แอดมินเลือก — ลองก่อน ล้มค่อย fallback chain (โพสมีภาพสำคัญกว่าตรงโมเดล)
-        $choice = trim((string) $campaign->image_provider_choice);
+        $choice = self::currentImageChoice($campaign->image_provider_choice);
         if ($choice !== '' && $choice !== 'auto' && str_contains($choice, ':')) {
             [$slug, $model] = explode(':', $choice, 2);
 
@@ -709,6 +710,21 @@ class ContentCampaignAutoPostService
 
             return null;
         }
+    }
+
+    /**
+     * ค่า "slug:model" ที่บันทึกในแคมเปญ — รุ่นภาพ OpenAI ที่ปิดแล้วถูกแทนด้วยรุ่นที่ใช้ได้
+     *
+     * ใช้ทั้งตอนโพสต์จริงและตอนแสดงในหน้าแอดมิน สองที่จึงบอกชื่อเดียวกันเสมอ
+     */
+    public static function currentImageChoice(?string $choice): string
+    {
+        $choice = trim((string) $choice);
+        [$slug, $model] = array_pad(explode(':', $choice, 2), 2, '');
+
+        return in_array($slug, ['pool-openai', 'openai'], true) && $model !== ''
+            ? $slug.':'.OpenAiImageModels::resolve($model)
+            : $choice;
     }
 
     /**
@@ -903,7 +919,7 @@ class ContentCampaignAutoPostService
     /**
      * 🏊 เช็คว่าคีย์ใน pool "เจนภาพได้จริง" ไหม
      *
-     * - pool-openai: GET /v1/models (ฟรี) — มี gpt-image-* ในลิสต์ = บัญชีเข้าถึง image API
+     * - pool-openai: GET /v1/models (ฟรี) — มีรุ่นภาพที่เราใช้ในลิสต์ = บัญชีเข้าถึง image API
      * - pool-gemini: ยิงเจนภาพจิ๋วจริง (shape เดียวกับตอนโพสจริง รวม seed) —
      *   คีย์ free tier 429 ทันที (quota=0, ไม่เสียเงิน) / คีย์ billing เจนสำเร็จ
      *   (~1-2฿ ต่อ 3 วัน — ยอมรับได้ แลกกับ dropdown ที่ไม่หลอก)
@@ -1038,7 +1054,7 @@ class ContentCampaignAutoPostService
 
                 if ($response->successful()) {
                     $ids = collect($response->json('data', []))->pluck('id');
-                    if ($ids->contains(fn ($id) => str_starts_with((string) $id, 'gpt-image-'))) {
+                    if ($ids->intersect(array_keys(OpenAiImageModels::MODELS))->isNotEmpty()) {
                         return true;
                     }
                     $sawDefinitiveNo = true;
@@ -1149,8 +1165,6 @@ class ContentCampaignAutoPostService
 
     /**
      * OpenAI gpt-image (images/generations) → base64 PNG
-     *
-     * ⚠️ ห้ามส่ง response_format — ตระกูล gpt-image ไม่รับพารามิเตอร์นี้ (คืน b64 เป็น default)
      */
     protected function callOpenAiImageApi(AiApiKey $key, string $model, string $prompt): ?string
     {
@@ -1158,12 +1172,7 @@ class ContentCampaignAutoPostService
 
         $response = Http::timeout(120)
             ->withToken($key->api_key)
-            ->post("{$baseUrl}/images/generations", [
-                'model' => $model,
-                'prompt' => mb_substr($prompt, 0, 4000),
-                'n' => 1,
-                'size' => '1024x1024',
-            ]);
+            ->post("{$baseUrl}/images/generations", OpenAiImageModels::body($model, mb_substr($prompt, 0, 4000)));
 
         if (! $response->successful()) {
             Log::warning('ContentCampaign: OpenAI image API ตอบไม่สำเร็จ', [
@@ -1399,14 +1408,14 @@ class ContentCampaignAutoPostService
         $caption = $post->caption ?: 'คอนเทนต์ประจำวัน';
 
         if (! empty($post->image_url)) {
-            $endpoint = "https://graph.facebook.com/v21.0/{$pageId}/photos";
+            $endpoint = FacebookGraphApi::url("/{$pageId}/photos");
             $response = Http::timeout(60)->post($endpoint, [
                 'url' => $post->image_url,
                 'caption' => $caption,
                 'access_token' => $pageToken,
             ]);
         } else {
-            $endpoint = "https://graph.facebook.com/v21.0/{$pageId}/feed";
+            $endpoint = FacebookGraphApi::url("/{$pageId}/feed");
             $response = Http::timeout(60)->post($endpoint, [
                 'message' => $caption,
                 'access_token' => $pageToken,
@@ -1440,7 +1449,7 @@ class ContentCampaignAutoPostService
             }
 
             $response = Http::timeout(30)->delete(
-                "https://graph.facebook.com/v21.0/{$fbPostId}",
+                FacebookGraphApi::url("/{$fbPostId}"),
                 ['access_token' => $pageToken]
             );
 

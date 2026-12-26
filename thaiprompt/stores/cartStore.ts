@@ -27,8 +27,11 @@ import {
   type CartQuery,
   type CartRiderQuote,
   type CartStoreGroup,
+  type DeliveryMethod,
 } from '@/services/api/shopApi';
 import { num, type ApiResult } from '@/services/api/client';
+import { normalizeCartPickup } from '@/utils/storePickup';
+import { normalizeTpixTag } from '@/services/api/tpixApi';
 
 export type { Cart, CartItem, CartStoreGroup };
 
@@ -80,13 +83,22 @@ const normalizeItem = (raw: any): CartItem => ({
   is_available: raw?.is_available !== false,
   unavailable_reason: typeof raw?.unavailable_reason === 'string' ? raw.unavailable_reason : null,
   store: raw?.store && typeof raw.store === 'object' ? { id: num(raw.store.id), name: String(raw.store.name ?? '') } : null,
+  // 🪙 ราคา TPIX ต่อชิ้น — คง undefined ไว้เมื่อ server ไม่ส่ง (ต่างจาก null = server สั่งซ่อน)
+  ...(raw && typeof raw === 'object' && 'tpix' in raw ? { tpix: normalizeTpixTag(raw.tpix) } : {}),
+  ...(raw && typeof raw === 'object' && 'price_tpix' in raw
+    ? { price_tpix: typeof raw.price_tpix === 'string' ? raw.price_tpix : null }
+    : {}),
 });
+
+/** วิธีส่งจาก server — ค่าที่ไม่รู้จักถือเป็นส่งพัสดุ */
+const toDeliveryMethod = (value: unknown): DeliveryMethod =>
+  value === 'rider' || value === 'pickup' ? value : 'parcel';
 
 const nullableNum = (value: unknown): number | null =>
   value === null || value === undefined || value === '' ? null : num(value);
 
 /**
- * ค่าส่งไรเดอร์ของร้าน — key ใหม่ (ไรเดอร์รอบ 2) ใช้ร่วมกับตลาดสดได้
+ * ค่าส่งไรเดอร์ของร้าน — key ใหม่ (ไรเดอร์รอบ 2) ใช้ร่วมกับตลาดไทยพร้อมได้
  * route_polyline รับเฉพาะ string ความยาวพอสมควร (กันข้อมูลแปลกปลอมใหญ่เกิน)
  */
 export const normalizeRiderQuote = (r: any): CartRiderQuote => ({
@@ -118,12 +130,15 @@ const normalizeGroup = (raw: any): CartStoreGroup => ({
   store_name: typeof raw?.store_name === 'string' && raw.store_name ? raw.store_name : 'ร้านค้า',
   items_count: num(raw?.items_count),
   subtotal: num(raw?.subtotal),
-  delivery_method: raw?.delivery_method === 'rider' ? 'rider' : 'parcel',
+  delivery_method: toDeliveryMethod(raw?.delivery_method),
   shipping_fee: num(raw?.shipping_fee),
   parcel_fee: num(raw?.parcel_fee),
   discount: num(raw?.discount),
+  vat: num(raw?.vat),
+  vat_included: num(raw?.vat_included),
   total: num(raw?.total),
   rider: normalizeRiderQuote(raw?.rider),
+  pickup: normalizeCartPickup(raw?.pickup),
   cod: {
     available: raw?.cod?.available === true,
     reason: typeof raw?.cod?.reason === 'string' ? raw.cod.reason : null,
@@ -149,7 +164,7 @@ export const normalizeCart = (raw: any): Cart => {
             has_location: raw.address.has_location === true,
           }
         : null,
-    delivery_method: raw?.delivery_method === 'rider' ? 'rider' : 'parcel',
+    delivery_method: toDeliveryMethod(raw?.delivery_method),
     coupon:
       raw?.coupon && typeof raw.coupon === 'object'
         ? {
@@ -170,11 +185,18 @@ export const normalizeCart = (raw: any): Cart => {
       subtotal: num(s.subtotal),
       shipping_fee: num(s.shipping_fee),
       discount: num(s.discount),
+      vat_rate: num(s.vat_rate),
+      vat: num(s.vat),
+      vat_included: num(s.vat_included),
       grand_total: num(s.grand_total),
       free_shipping_threshold: s.free_shipping_threshold === null || s.free_shipping_threshold === undefined ? null : num(s.free_shipping_threshold),
       amount_to_free_shipping: s.amount_to_free_shipping === null || s.amount_to_free_shipping === undefined ? null : num(s.amount_to_free_shipping),
       rider_available: s.rider_available === true,
+      // server รุ่นเก่าไม่ส่ง = รับที่ร้านใช้ไม่ได้
+      pickup_available: s.pickup_available === true,
+      pickup_supported: typeof s.pickup_available === 'boolean',
       cod_available: s.cod_available === true,
+      ...(typeof s.tpix_payable === 'boolean' ? { tpix_payable: s.tpix_payable } : {}),
     },
   };
 };

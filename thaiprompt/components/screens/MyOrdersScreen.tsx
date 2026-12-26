@@ -1,11 +1,11 @@
 /**
  * MyOrdersScreen — คำสั่งซื้อของฉัน (ใช้ทั้งแท็บ "คำสั่งซื้อ" และหน้า /orders)
  *
- * - หน้าตา: สวิตช์ "ร้านค้า | ตลาดสด" + ชิปสถานะ · การ์ดขาวต่อคำสั่งซื้อ (รูปมุมมน ป้ายสถานะ ยอดทอง)
+ * - หน้าตา: สวิตช์ "ร้านค้า | ตลาดไทยพร้อม" + ชิปสถานะ · การ์ดขาวต่อคำสั่งซื้อ (รูปมุมมน ป้ายสถานะ ยอดทอง)
  * - แท็บสถานะตรงกับ enum ของ orders บน server (SHOP-24) และแสดง status_label จาก server
  * - เปลี่ยนแท็บระหว่างโหลด → ทิ้งผลลัพธ์เก่า (requestId) กันรายการสลับแท็บ
  * - รีเฟรช = pull-to-refresh (ไม่เอาสปินเนอร์เต็มจอมาบัง)
- * - สลับ "ร้านค้า | ตลาดสด" ด้านบน → ตลาดสดใช้ FreshOrdersList (GET /fresh-market/orders)
+ * - สลับ "ร้านค้า | ตลาดไทยพร้อม" ด้านบน → ตลาดไทยพร้อมใช้ FreshOrdersList (GET /fresh-market/orders)
  */
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
@@ -19,6 +19,7 @@ import { Card3D, Chip, EmptyState, Icon, Pill, PriceText, Screen } from '@/compo
 import { FreshOrdersList, OrderSourceSwitch, type OrderSource } from '@/components/taladsod';
 import { MetaItem, ThumbImage } from '@/components/shop';
 import { KANOK_CREST_CLEARANCE } from '@/components/ui/KanokTabBar';
+import { TourTarget } from '@/components/eve/tour/EveTour';
 
 type Filter = 'all' | ShopOrderStatus;
 
@@ -104,8 +105,10 @@ const OrderRow: React.FC<{ order: ShopOrderListItem }> = ({ order }) => {
 
       <View style={[styles.rowBottom, { borderTopColor: colors.divider }]}>
         <MetaItem
-          icon={order.delivery_method === 'rider' ? 'moped' : 'package'}
-          text={`${order.delivery_method === 'rider' ? 'ส่งด้วยไรเดอร์' : 'ส่งพัสดุ'} · ${order.items_count} ชิ้น`}
+          icon={order.delivery_method === 'pickup' ? 'storefront' : order.delivery_method === 'rider' ? 'moped' : 'package'}
+          text={`${
+            order.delivery_method === 'pickup' ? 'รับที่ร้าน' : order.delivery_method === 'rider' ? 'ส่งด้วยไรเดอร์' : 'ส่งพัสดุ'
+          } · ${order.items_count} ชิ้น`}
           style={styles.flex}
         />
         <PriceText amount={order.total_amount} size="md" tone="gold" />
@@ -212,14 +215,17 @@ export const MyOrdersScreen: React.FC<MyOrdersScreenProps> = ({ embedded = false
   };
 
   const sourceSwitch = (
-    <View style={styles.switchWrap}>
-      <OrderSourceSwitch value={source} onChange={setSource} />
-    </View>
+    <TourTarget id="order.my-orders.header">
+      <View style={styles.switchWrap}>
+        <OrderSourceSwitch value={source} onChange={setSource} />
+      </View>
+    </TourTarget>
   );
 
   const header = (
     <View>
       {sourceSwitch}
+      <TourTarget id="order.my-orders.tabs">
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
@@ -235,6 +241,7 @@ export const MyOrdersScreen: React.FC<MyOrdersScreenProps> = ({ embedded = false
           />
         ))}
       </ScrollView>
+      </TourTarget>
     </View>
   );
 
@@ -277,17 +284,27 @@ export const MyOrdersScreen: React.FC<MyOrdersScreenProps> = ({ embedded = false
       <FlatList
         data={orders}
         keyExtractor={(item) => String(item.id)}
-        renderItem={({ item }) => <OrderRow order={item} />}
+        renderItem={({ item, index }) =>
+          index === 0 ? (
+            <TourTarget id="order.my-orders.card">
+              <OrderRow order={item} />
+            </TourTarget>
+          ) : (
+            <OrderRow order={item} />
+          )
+        }
         ListHeaderComponent={header}
         ListEmptyComponent={
-          <EmptyState
-            compact
-            art="bag"
-            title={filter === 'all' ? 'ยังไม่มีคำสั่งซื้อ' : 'ไม่มีคำสั่งซื้อในสถานะนี้'}
-            message="ลองเลือกของดีจากร้านค้าหรือตลาดสดดูไหม"
-            actionLabel="ไปช้อปเลย"
-            onAction={() => router.push('/(tabs)/shop' as never)}
-          />
+          <TourTarget id="order.my-orders.empty">
+            <EmptyState
+              compact
+              art="bag"
+              title={filter === 'all' ? 'ยังไม่มีคำสั่งซื้อ' : 'ไม่มีคำสั่งซื้อในสถานะนี้'}
+              message="ลองเลือกของดีจากร้านค้าหรือตลาดไทยพร้อมดูไหม"
+              actionLabel="ไปช้อปเลย"
+              onAction={() => router.push('/(tabs)/shop' as never)}
+            />
+          </TourTarget>
         }
         ListFooterComponent={
           loadingMore ? <ActivityIndicator color={colors.gold} style={styles.footerLoader} /> : null

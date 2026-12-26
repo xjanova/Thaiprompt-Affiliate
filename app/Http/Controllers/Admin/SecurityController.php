@@ -68,8 +68,8 @@ class SecurityController extends Controller
 
         $validated = $request->validate([
             'turnstile_enabled' => ['nullable'],
-            'turnstile_site_key' => ['nullable', 'string'],
-            'turnstile_secret_key' => ['nullable', 'string'],
+            'turnstile_site_key' => ['nullable', 'string', 'not_regex:/[\r\n]/'], // ค่านี้ถูกเขียนลง .env ห้ามขึ้นบรรทัดใหม่
+            'turnstile_secret_key' => ['nullable', 'string', 'not_regex:/[\r\n]/'], // ค่านี้ถูกเขียนลง .env ห้ามขึ้นบรรทัดใหม่
             'turnstile_bypass_admin' => ['nullable'],
             'turnstile_theme' => ['nullable', 'string', 'in:auto,light,dark'],
             'turnstile_size' => ['nullable', 'string', 'in:normal,compact'],
@@ -140,9 +140,13 @@ class SecurityController extends Controller
     }
 
     /**
-     * Update .env file with Turnstile settings
+     * เขียนค่าตั้งลง .env — ค่า null (ช่องที่เว้นว่าง) = คงค่าเดิมไว้
+     *
+     * เดิมช่องตัวเลขที่เว้นว่างถูกเขียนเป็นค่าว่าง ทำให้ตัวจำกัดการเข้าสู่ระบบล้ม ไม่มีใครล็อกอินได้ (2026-12-22)
+     *
+     * @param  array<string, string|int|null>  $settings
      */
-    protected function updateEnvFile(Request $request)
+    private function writeEnv(array $settings): void
     {
         $envPath = base_path('.env');
 
@@ -152,26 +156,17 @@ class SecurityController extends Controller
 
         $envContent = file_get_contents($envPath);
 
-        $envSettings = [
-            'CLOUDFLARE_TURNSTILE_ENABLED' => $request->has('turnstile_enabled') ? 'true' : 'false',
-            'CLOUDFLARE_TURNSTILE_SITE_KEY' => $request->input('turnstile_site_key', ''),
-            'CLOUDFLARE_TURNSTILE_SECRET_KEY' => $request->input('turnstile_secret_key', ''),
-            'CLOUDFLARE_TURNSTILE_BYPASS_ADMIN' => $request->has('turnstile_bypass_admin') ? 'true' : 'false',
-            'CLOUDFLARE_TURNSTILE_THEME' => $request->input('turnstile_theme', 'auto'),
-            'CLOUDFLARE_TURNSTILE_SIZE' => $request->input('turnstile_size', 'normal'),
-            'CLOUDFLARE_TURNSTILE_LOGIN' => $request->has('turnstile_login') ? 'true' : 'false',
-            'CLOUDFLARE_TURNSTILE_REGISTER' => $request->has('turnstile_register') ? 'true' : 'false',
-            'CLOUDFLARE_TURNSTILE_PASSWORD_CHANGE' => $request->has('turnstile_password_change') ? 'true' : 'false',
-            'CLOUDFLARE_TURNSTILE_PROFILE_UPDATE' => $request->has('turnstile_profile_update') ? 'true' : 'false',
-            'CLOUDFLARE_TURNSTILE_WITHDRAWAL' => $request->has('turnstile_withdrawal') ? 'true' : 'false',
-            'CLOUDFLARE_TURNSTILE_AFFILIATE_APP' => $request->has('turnstile_affiliate_app') ? 'true' : 'false',
-        ];
+        foreach ($settings as $key => $value) {
+            if ($value === null) {
+                continue;
+            }
 
-        foreach ($envSettings as $key => $value) {
+            $line = "{$key}={$value}";
             if (preg_match("/^{$key}=/m", $envContent)) {
-                $envContent = preg_replace("/^{$key}=.*/m", "{$key}={$value}", $envContent);
+                // ใช้ callback — ค่าที่มี $ หรือ \ ต้องไม่ถูกตีความเป็นกลุ่มของ regex
+                $envContent = preg_replace_callback("/^{$key}=.*/m", fn () => $line, $envContent);
             } else {
-                $envContent .= "\n{$key}={$value}";
+                $envContent .= "\n{$line}";
             }
         }
 
@@ -182,37 +177,37 @@ class SecurityController extends Controller
     }
 
     /**
+     * Update .env file with Turnstile settings
+     */
+    protected function updateEnvFile(Request $request)
+    {
+        $this->writeEnv([
+            'CLOUDFLARE_TURNSTILE_ENABLED' => $request->has('turnstile_enabled') ? 'true' : 'false',
+            'CLOUDFLARE_TURNSTILE_SITE_KEY' => (string) $request->input('turnstile_site_key'),
+            'CLOUDFLARE_TURNSTILE_SECRET_KEY' => (string) $request->input('turnstile_secret_key'),
+            'CLOUDFLARE_TURNSTILE_BYPASS_ADMIN' => $request->has('turnstile_bypass_admin') ? 'true' : 'false',
+            'CLOUDFLARE_TURNSTILE_THEME' => $request->input('turnstile_theme'),
+            'CLOUDFLARE_TURNSTILE_SIZE' => $request->input('turnstile_size'),
+            'CLOUDFLARE_TURNSTILE_LOGIN' => $request->has('turnstile_login') ? 'true' : 'false',
+            'CLOUDFLARE_TURNSTILE_REGISTER' => $request->has('turnstile_register') ? 'true' : 'false',
+            'CLOUDFLARE_TURNSTILE_PASSWORD_CHANGE' => $request->has('turnstile_password_change') ? 'true' : 'false',
+            'CLOUDFLARE_TURNSTILE_PROFILE_UPDATE' => $request->has('turnstile_profile_update') ? 'true' : 'false',
+            'CLOUDFLARE_TURNSTILE_WITHDRAWAL' => $request->has('turnstile_withdrawal') ? 'true' : 'false',
+            'CLOUDFLARE_TURNSTILE_AFFILIATE_APP' => $request->has('turnstile_affiliate_app') ? 'true' : 'false',
+        ]);
+    }
+
+    /**
      * Update .env file with Rate Limiting settings
      */
     protected function updateEnvFileRateLimit(Request $request)
     {
-        $envPath = base_path('.env');
-
-        if (! file_exists($envPath)) {
-            return;
-        }
-
-        $envContent = file_get_contents($envPath);
-
-        $envSettings = [
+        $this->writeEnv([
             'RATE_LIMITING_ENABLED' => $request->has('rate_limiting_enabled') ? 'true' : 'false',
-            'RATE_LIMIT_LOGIN_MAX_ATTEMPTS' => $request->input('rate_limit_login_max_attempts', 5),
-            'RATE_LIMIT_LOGIN_DECAY_MINUTES' => $request->input('rate_limit_login_decay_minutes', 15),
-            'RATE_LIMIT_LOGIN_LOCKOUT_MINUTES' => $request->input('rate_limit_login_lockout_minutes', 30),
-        ];
-
-        foreach ($envSettings as $key => $value) {
-            if (preg_match("/^{$key}=/m", $envContent)) {
-                $envContent = preg_replace("/^{$key}=.*/m", "{$key}={$value}", $envContent);
-            } else {
-                $envContent .= "\n{$key}={$value}";
-            }
-        }
-
-        file_put_contents($envPath, $envContent);
-
-        // ลบ config cache ไม่งั้นค่าใหม่ไม่มีผลจนกว่า deploy รอบหน้า
-        \App\Support\EnvFileConfigCache::forget();
+            'RATE_LIMIT_LOGIN_MAX_ATTEMPTS' => $request->input('rate_limit_login_max_attempts'),
+            'RATE_LIMIT_LOGIN_DECAY_MINUTES' => $request->input('rate_limit_login_decay_minutes'),
+            'RATE_LIMIT_LOGIN_LOCKOUT_MINUTES' => $request->input('rate_limit_login_lockout_minutes'),
+        ]);
     }
 
     /**
@@ -364,7 +359,8 @@ class SecurityController extends Controller
         // ✅ ตรวจสอบสิทธิ์ในการดู analytics
         $this->authorize('manage-analytics');
 
-        $days = $request->input('days', 30);
+        // กันค่า days แปลก ๆ จาก query string (เช่น ตัวอักษร) ทำให้หน้าล่ม
+        $days = max(1, min((int) $request->input('days', 30), 365));
 
         $analytics = SecurityLog::getAnalytics($days);
         $autoBanStats = AutoBanService::getStatistics();
@@ -396,7 +392,8 @@ class SecurityController extends Controller
         // ✅ ตรวจสอบสิทธิ์ในการดู analytics
         $this->authorize('manage-analytics');
 
-        $days = $request->input('days', 30);
+        // กันค่า days แปลก ๆ จาก query string (เช่น ตัวอักษร) ทำให้หน้าล่ม
+        $days = max(1, min((int) $request->input('days', 30), 365));
         $analytics = SecurityLog::getAnalytics($days);
 
         return response()->json($analytics);
@@ -432,7 +429,7 @@ class SecurityController extends Controller
             // Notifications
             'auto_ban_notifications_enabled' => ['nullable'],
             'auto_ban_email_enabled' => ['nullable'],
-            'auto_ban_email_recipients' => ['nullable', 'string'],
+            'auto_ban_email_recipients' => ['nullable', 'string', 'not_regex:/[\r\n]/'], // ค่านี้ถูกเขียนลง .env ห้ามขึ้นบรรทัดใหม่
         ]);
 
         // Update .env file
@@ -446,49 +443,28 @@ class SecurityController extends Controller
      */
     protected function updateEnvFileAutoBan(Request $request)
     {
-        $envPath = base_path('.env');
-
-        if (! file_exists($envPath)) {
-            return;
-        }
-
-        $envContent = file_get_contents($envPath);
-
-        $envSettings = [
+        $this->writeEnv([
             'AUTO_BAN_ENABLED' => $request->has('auto_ban_enabled') ? 'true' : 'false',
             // Failed Login
             'AUTO_BAN_FAILED_LOGIN_ENABLED' => $request->has('auto_ban_failed_login_enabled') ? 'true' : 'false',
-            'AUTO_BAN_FAILED_LOGIN_THRESHOLD' => $request->input('auto_ban_failed_login_threshold', 10),
-            'AUTO_BAN_FAILED_LOGIN_TIME_WINDOW' => $request->input('auto_ban_failed_login_time_window', 30),
-            'AUTO_BAN_FAILED_LOGIN_BAN_DURATION' => $request->input('auto_ban_failed_login_ban_duration', 1440),
+            'AUTO_BAN_FAILED_LOGIN_THRESHOLD' => $request->input('auto_ban_failed_login_threshold'),
+            'AUTO_BAN_FAILED_LOGIN_TIME_WINDOW' => $request->input('auto_ban_failed_login_time_window'),
+            'AUTO_BAN_FAILED_LOGIN_BAN_DURATION' => $request->input('auto_ban_failed_login_ban_duration'),
             // Turnstile
             'AUTO_BAN_TURNSTILE_ENABLED' => $request->has('auto_ban_turnstile_enabled') ? 'true' : 'false',
-            'AUTO_BAN_TURNSTILE_THRESHOLD' => $request->input('auto_ban_turnstile_threshold', 15),
-            'AUTO_BAN_TURNSTILE_TIME_WINDOW' => $request->input('auto_ban_turnstile_time_window', 60),
-            'AUTO_BAN_TURNSTILE_BAN_DURATION' => $request->input('auto_ban_turnstile_ban_duration', 720),
+            'AUTO_BAN_TURNSTILE_THRESHOLD' => $request->input('auto_ban_turnstile_threshold'),
+            'AUTO_BAN_TURNSTILE_TIME_WINDOW' => $request->input('auto_ban_turnstile_time_window'),
+            'AUTO_BAN_TURNSTILE_BAN_DURATION' => $request->input('auto_ban_turnstile_ban_duration'),
             // Rate Limit
             'AUTO_BAN_RATE_LIMIT_ENABLED' => $request->has('auto_ban_rate_limit_enabled') ? 'true' : 'false',
-            'AUTO_BAN_RATE_LIMIT_THRESHOLD' => $request->input('auto_ban_rate_limit_threshold', 20),
-            'AUTO_BAN_RATE_LIMIT_TIME_WINDOW' => $request->input('auto_ban_rate_limit_time_window', 60),
-            'AUTO_BAN_RATE_LIMIT_BAN_DURATION' => $request->input('auto_ban_rate_limit_ban_duration', 480),
+            'AUTO_BAN_RATE_LIMIT_THRESHOLD' => $request->input('auto_ban_rate_limit_threshold'),
+            'AUTO_BAN_RATE_LIMIT_TIME_WINDOW' => $request->input('auto_ban_rate_limit_time_window'),
+            'AUTO_BAN_RATE_LIMIT_BAN_DURATION' => $request->input('auto_ban_rate_limit_ban_duration'),
             // Notifications
             'AUTO_BAN_NOTIFICATIONS_ENABLED' => $request->has('auto_ban_notifications_enabled') ? 'true' : 'false',
             'AUTO_BAN_EMAIL_ENABLED' => $request->has('auto_ban_email_enabled') ? 'true' : 'false',
-            'AUTO_BAN_EMAIL_RECIPIENTS' => $request->input('auto_ban_email_recipients', 'admin@example.com'),
-        ];
-
-        foreach ($envSettings as $key => $value) {
-            if (preg_match("/^{$key}=/m", $envContent)) {
-                $envContent = preg_replace("/^{$key}=.*/m", "{$key}={$value}", $envContent);
-            } else {
-                $envContent .= "\n{$key}={$value}";
-            }
-        }
-
-        file_put_contents($envPath, $envContent);
-
-        // ลบ config cache ไม่งั้นค่าใหม่ไม่มีผลจนกว่า deploy รอบหน้า
-        \App\Support\EnvFileConfigCache::forget();
+            'AUTO_BAN_EMAIL_RECIPIENTS' => $request->input('auto_ban_email_recipients'),
+        ]);
     }
 
     /**
@@ -555,7 +531,7 @@ class SecurityController extends Controller
 
             // CSV Rows
             foreach ($logs as $log) {
-                fputcsv($file, [
+                fputcsv($file, array_map([\App\Exports\UnifiedReportExport::class, 'safeCell'], [
                     $log->created_at->format('Y-m-d H:i:s'),
                     $log->event_type,
                     $log->ip_address,
@@ -569,7 +545,7 @@ class SecurityController extends Controller
                     $log->severity,
                     $log->description ?? '-',
                     ($log->is_vpn || $log->is_proxy || $log->is_tor) ? 'Yes' : 'No',
-                ]);
+                ]));
             }
 
             fclose($file);
@@ -588,7 +564,8 @@ class SecurityController extends Controller
         // ✅ ตรวจสอบสิทธิ์ในการ export
         $this->authorize('manage-analytics');
 
-        $days = $request->input('days', 30);
+        // กันค่า days แปลก ๆ จาก query string (เช่น ตัวอักษร) ทำให้หน้าล่ม
+        $days = max(1, min((int) $request->input('days', 30), 365));
         $analytics = SecurityLog::getAnalytics($days);
         $autoBanStats = AutoBanService::getStatistics();
 
@@ -651,46 +628,35 @@ class SecurityController extends Controller
             $query->whereDate('last_seen', '<=', $request->date_to);
         }
 
-        // Sorting
-        $sortBy = $request->input('sort_by', 'last_seen');
-        $sortOrder = $request->input('sort_order', 'desc');
+        // Sorting — ค่าเริ่มต้นใช้ id: last_seen ไม่มี index เดี่ยว ต้องเรียงทั้งตารางหลายล้านแถวทุกครั้งที่เปิดหน้า
+        $sortBy = $request->input('sort_by', 'id');
+        $sortOrder = $request->input('sort_order') === 'asc' ? 'asc' : 'desc';
 
-        $allowedSortFields = ['ip_address', 'threat_type', 'source', 'confidence_score', 'last_seen', 'expires_at'];
+        $allowedSortFields = ['id', 'ip_address', 'threat_type', 'source', 'confidence_score', 'last_seen', 'expires_at'];
         if (in_array($sortBy, $allowedSortFields)) {
             $query->orderBy($sortBy, $sortOrder);
         }
 
-        // Get recent threats with pagination
-        $recentThreats = $query->paginate($request->input('per_page', 20))
+        // Get recent threats with pagination — จำกัดตามตัวเลือกในหน้า กันการโหลดทั้งตารางลงหน่วยความจำ
+        $perPage = max(1, min((int) $request->input('per_page', 20), 100));
+        $recentThreats = $query->paginate($perPage)
             ->appends($request->except('page'));
 
-        // Get threat distribution
-        $threatsByType = ThreatIp::active()
-            ->selectRaw('threat_type, COUNT(*) as count')
-            ->groupBy('threat_type')
-            ->orderBy('count', 'desc')
-            ->get();
+        // สรุปตามประเภท/แหล่งใช้ stats ที่ cache ไว้ — GROUP BY บน 2.9 ล้านแถวตัวละ 10 วินาทีขึ้นไป
+        $threatsByType = collect($stats['by_type'])
+            ->map(fn ($count, $type) => (object) ['threat_type' => $type, 'count' => $count])
+            ->sortByDesc('count')
+            ->values();
 
-        $threatsBySource = ThreatIp::active()
-            ->selectRaw('source, COUNT(*) as count')
-            ->groupBy('source')
-            ->orderBy('count', 'desc')
-            ->get();
+        $threatsBySource = collect($stats['by_source'])
+            ->map(fn ($count, $source) => (object) ['source' => $source, 'count' => $count])
+            ->sortByDesc('count')
+            ->values();
 
         // Get unique values for filters
-        $threatTypes = ThreatIp::active()
-            ->distinct()
-            ->pluck('threat_type')
-            ->filter()
-            ->sort()
-            ->values();
+        $threatTypes = collect($stats['by_type'])->keys()->sort()->values();
 
-        $sources = ThreatIp::active()
-            ->distinct()
-            ->pluck('source')
-            ->filter()
-            ->sort()
-            ->values();
+        $sources = collect($stats['by_source'])->keys()->sort()->values();
 
         return view('admin.security.threat-intelligence', compact(
             'stats',
@@ -703,7 +669,10 @@ class SecurityController extends Controller
     }
 
     /**
-     * Update threat intelligence manually
+     * สั่งอัปเดต threat intelligence จากหน้า admin
+     *
+     * งานจริงใช้เวลาราว 16 นาที รันใน web request ไม่ได้ จึงตั้งธงให้ scheduler รันเบื้องหลัง
+     * response แค่บอกว่ารับคำสั่งแล้ว ความคืบหน้าดูจาก getThreatUpdateProgress
      *
      * ⚠️ CRITICAL: การอัปเดต threat intelligence มีผลกระทบต่อความปลอดภัย
      */
@@ -712,32 +681,15 @@ class SecurityController extends Controller
         // ✅ ตรวจสอบสิทธิ์ในการอัปเดต threat intelligence
         $this->authorize('manage-settings');
 
-        // If this is an AJAX request, run in foreground and return JSON
+        $message = $service->requestBackgroundUpdate()
+            ? 'รับคำสั่งแล้ว ระบบจะเริ่มอัปเดตเบื้องหลังภายใน 1 นาที'
+            : 'กำลังอัปเดต Threat Intelligence อยู่แล้ว';
+
         if ($request->ajax()) {
-            try {
-                $results = $service->updateAllSources();
-
-                return response()->json([
-                    'success' => true,
-                    'message' => "อัปเดต Threat Intelligence สำเร็จ! อัปเดต {$results['total_updated']} รายการ",
-                    'results' => $results,
-                ]);
-            } catch (\Exception $e) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'เกิดข้อผิดพลาด: '.$e->getMessage(),
-                ], 500);
-            }
+            return response()->json(['success' => true, 'message' => $message]);
         }
 
-        // For regular requests, redirect with message
-        try {
-            $results = $service->updateAllSources();
-
-            return back()->with('success', "อัปเดต Threat Intelligence สำเร็จ! อัปเดต {$results['total_updated']} รายการ");
-        } catch (\Exception $e) {
-            return back()->withErrors(['error' => 'เกิดข้อผิดพลาด: '.$e->getMessage()]);
-        }
+        return back()->with('success', $message);
     }
 
     /**
@@ -818,8 +770,8 @@ class SecurityController extends Controller
             'threat_block_tor' => ['nullable'],
             'threat_block_abuse' => ['nullable'],
             'threat_confidence_threshold' => ['nullable', 'integer', 'min:0', 'max:100'],
-            'abuseipdb_api_key' => ['nullable', 'string'],
-            'ipqualityscore_api_key' => ['nullable', 'string'],
+            'abuseipdb_api_key' => ['nullable', 'string', 'not_regex:/[\r\n]/'], // ค่านี้ถูกเขียนลง .env ห้ามขึ้นบรรทัดใหม่
+            'ipqualityscore_api_key' => ['nullable', 'string', 'not_regex:/[\r\n]/'], // ค่านี้ถูกเขียนลง .env ห้ามขึ้นบรรทัดใหม่
             // Schedule settings
             'threat_auto_update_enabled' => ['nullable'],
             'threat_update_frequency' => ['nullable', 'string', 'in:hourly,daily,weekly,custom'],
@@ -884,30 +836,9 @@ class SecurityController extends Controller
      */
     protected function updateEnvFileThreatSettings(Request $request)
     {
-        $envPath = base_path('.env');
-
-        if (! file_exists($envPath)) {
-            return;
-        }
-
-        $envContent = file_get_contents($envPath);
-
-        $envSettings = [
-            'ABUSEIPDB_API_KEY' => $request->input('abuseipdb_api_key', ''),
-            'IPQUALITYSCORE_API_KEY' => $request->input('ipqualityscore_api_key', ''),
-        ];
-
-        foreach ($envSettings as $key => $value) {
-            if (preg_match("/^{$key}=/m", $envContent)) {
-                $envContent = preg_replace("/^{$key}=.*/m", "{$key}={$value}", $envContent);
-            } else {
-                $envContent .= "\n{$key}={$value}";
-            }
-        }
-
-        file_put_contents($envPath, $envContent);
-
-        // ลบ config cache ไม่งั้นค่าใหม่ไม่มีผลจนกว่า deploy รอบหน้า
-        \App\Support\EnvFileConfigCache::forget();
+        $this->writeEnv([
+            'ABUSEIPDB_API_KEY' => (string) $request->input('abuseipdb_api_key'),
+            'IPQUALITYSCORE_API_KEY' => (string) $request->input('ipqualityscore_api_key'),
+        ]);
     }
 }

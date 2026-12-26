@@ -35,10 +35,10 @@ use Mockery;
  * B2  ร้องเรียนตอนไรเดอร์ยังรอผู้รับ (รูปรอบ 1) → ไรเดอร์ยังถือของ: บอกให้เก็บของไว้ · แอดมินคืนเงิน = คืนสต็อก + สั่งนำของคืนร้าน
  * B3  ทางตันหลังผู้ซื้อยืนยัน: ไรเดอร์แจ้งส่งไม่สำเร็จไม่ได้ · ผู้ซื้อสแกนระหว่างรอผู้รับ = ปิดทันที
  *     · งานใหม่ที่ยกเลิกก่อนรับของไม่ทำให้เรื่องเก่าตัดสินไม่ได้ · ผู้ซื้อยืนยันแล้วไรเดอร์เงียบ → ปลดอัตโนมัติ
- * B4  เงินพักรอตัดสิน → ยกเลิก/คืนเงินทางปกติถูกปฏิเสธ (ร้านค้า + ตลาดสด + แอดมิน) ต้องตัดสินที่แผงการส่งมอบ
+ * B4  เงินพักรอตัดสิน → ยกเลิก/คืนเงินทางปกติถูกปฏิเสธ (ร้านค้า + ตลาดไทยพร้อม + แอดมิน) ต้องตัดสินที่แผงการส่งมอบ
  * B5  ยกเลิกชนกับปลดเงิน/สแกน → ไรเดอร์ไม่ได้เงินหลังคืนเงินผู้ซื้อ · ผู้ซื้อได้เงินคืนครั้งเดียว
  * B7  ตัวนับ/ตัวกรองหน้าแอดมินนับเฉพาะเรื่องที่ตัดสินได้จริง
- * B10 ใบเสนอราคาตะกร้าตลาดสด (GP ต่อบรรทัด) = ค่าส่งที่เก็บจริงตอนสั่ง
+ * B10 ใบเสนอราคาตะกร้าตลาดไทยพร้อม (GP ต่อบรรทัด) = ค่าส่งที่เก็บจริงตอนสั่ง
  */
 class HandoverRound2FixesTest extends HandoverTestCase
 {
@@ -156,7 +156,7 @@ class HandoverRound2FixesTest extends HandoverTestCase
         $this->assertSame('completed', $job->fresh()->status);
         $this->assertSame('delivered', $order->fresh()->status);
         $this->assertEqualsWithDelta(32.0, $this->riderEarningCredits($job), 0.001);
-        $this->assertEqualsWithDelta(90.0, $this->walletOf($seller), 0.001, 'ส่งมอบสำเร็จ → ปล่อยเงินร้านทันที');
+        $this->assertEqualsWithDelta(90.0, $this->shopBalance($seller), 0.001, 'ส่งมอบสำเร็จ → ปล่อยเงินร้านทันที');
         $this->assertNotNull($job->fresh()->delivered_latitude, 'ใช้พิกัดรูปรอบ 1 เป็นจุดส่ง');
 
         // รหัส 6 หลักของไรเดอร์ (กล้องใช้ไม่ได้)
@@ -195,7 +195,7 @@ class HandoverRound2FixesTest extends HandoverTestCase
         $this->actingAs($admin)->postJson(route('admin.rider-jobs.handover.release', $old), ['reason' => 'ผู้ซื้อยืนยันรับของแล้ว'])->assertOk();
         $this->assertSame('completed', $old->fresh()->status);
         $this->assertEqualsWithDelta(32.0, $this->riderEarningCredits($old), 0.001);
-        $this->assertEqualsWithDelta(90.0, $this->walletOf($seller), 0.001);
+        $this->assertEqualsWithDelta(90.0, $this->shopBalance($seller), 0.001);
         $this->assertSame('cancelled', $newer->fresh()->status);
 
         // งานใหม่ที่รับของไปแล้ว = แทนงานเก่าจริง → ตัดสินที่งานเก่าไม่ได้
@@ -206,6 +206,46 @@ class HandoverRound2FixesTest extends HandoverTestCase
         RiderJob::whereKey($old2->id)->update(['status' => 'failed', 'failed_at' => now()]);
         $this->makeHandoverJob($order2, $this->makeRider(), 'failed', ['failed_at' => now()]);
         $this->assertFalse($this->handovers()->adminCanResolve($old2->fresh(), $this->handoverOf($old2)));
+    }
+
+    public function test_admin_release_of_old_failed_job_closes_fresh_market_order_that_points_to_newer_cancelled_job(): void
+    {
+        [$service, $listing, $buyer] = $this->freshMarketFixture();
+        $admin = User::factory()->create(['role' => 'admin']);
+
+        // งานแรกถูกปิดเป็น failed หลังไรเดอร์รับของไปแล้ว
+        $order = $this->placeFreshMarketRiderOrder($service, $listing, $buyer);
+        $rider = $this->makeRider();
+        $old = $this->makeFreshMarketJob($order, $rider);
+        $this->handovers()->ensureFor($old);
+        RiderJob::whereKey($old->id)->update(['status' => 'failed', 'failed_at' => now(), 'failure_reason' => 'customer_unreachable']);
+
+        // ร้านเรียกไรเดอร์ใหม่ → งานใหม่ถูกยกเลิกก่อนรับของ: ออเดอร์กลับไปรอเรียกไรเดอร์ แต่ยังชี้ไปที่งานใหม่
+        $newer = $this->makeFreshMarketJob($order, $this->makeRider());
+        RiderJob::whereKey($newer->id)->update([
+            'status' => 'cancelled', 'rider_id' => null, 'picked_up_at' => null, 'cancelled_at' => now(), 'cancelled_by' => 'seller',
+        ]);
+        FreshMarketOrder::whereKey($order->id)->update([
+            'order_status' => FreshMarketOrder::STATUS_READY, 'rider_job_id' => $newer->id, 'rider_id' => null,
+        ]);
+        $this->assertTrue($this->handovers()->adminCanResolve($old->fresh(), $this->handoverOf($old)));
+
+        $this->actingAs($admin)->postJson(route('admin.rider-jobs.handover.release', $old), ['reason' => 'ผู้ซื้อได้รับของแล้ว'])->assertOk();
+
+        // เดิม: ไรเดอร์ได้ค่าวิ่ง แต่ออเดอร์มองงานนี้เป็น "งานเก่าที่ถูกแทนแล้ว" จึงค้างที่รอเรียกไรเดอร์ ร้านไม่ได้เงิน
+        $this->assertSame('completed', $old->fresh()->status);
+        $this->assertGreaterThan(0, $this->riderEarningCredits($old));
+
+        $fresh = $order->fresh();
+        // ส่งถึงแล้วระบบปิดออเดอร์ (โอนเงินร้าน) ต่อทันที → สถานะสุดท้ายเป็น "เสร็จสิ้น" · ถ้าปิดไม่ได้อย่างน้อยต้องเป็น "ส่งถึง"
+        $this->assertContains(
+            $fresh->order_status,
+            [FreshMarketOrder::STATUS_DELIVERED, FreshMarketOrder::STATUS_COMPLETED],
+            'ปล่อยเงินงานเก่า = ออเดอร์ต้องปิดเป็นส่งถึงด้วย'
+        );
+        $this->assertSame((int) $old->id, (int) $fresh->rider_job_id);
+        $this->assertSame((int) $rider->id, (int) $fresh->rider_id);
+        $this->assertSame('cancelled', $newer->fresh()->status);
     }
 
     public function test_buyer_confirmed_without_rider_confirm_auto_completes_after_window(): void
@@ -238,7 +278,7 @@ class HandoverRound2FixesTest extends HandoverTestCase
         $this->assertSame('completed', $job->fresh()->status);
         $this->assertSame('delivered', $order->fresh()->status);
         $this->assertEqualsWithDelta(32.0, $this->riderEarningCredits($job), 0.001);
-        $this->assertEqualsWithDelta(90.0, $this->walletOf($seller), 0.001, 'ส่งมอบสำเร็จ → ปล่อยเงินร้านทันที');
+        $this->assertEqualsWithDelta(90.0, $this->shopBalance($seller), 0.001, 'ส่งมอบสำเร็จ → ปล่อยเงินร้านทันที');
         $this->assertSame('online', $rider->fresh()->availability, 'ไรเดอร์ถือของอยู่ → ว่างรับงานใหม่');
         $this->assertSame(1, Notification::where('user_id', $buyer->id)->where('type', 'handover_completed')->count());
 
@@ -446,13 +486,16 @@ class HandoverRound2FixesTest extends HandoverTestCase
         $this->assertSame('refunded', $order->fresh()->status);
         $this->assertSame('delivering', $job->fresh()->status);
 
-        // ไรเดอร์ยืนยันฝั่งตัวเองได้ (ยังไม่จ่ายเงิน) แต่ผู้ซื้อสแกนปิดงานไม่ได้ → ไม่จ่ายไรเดอร์
-        $this->riderScan($rider, $job, ['code' => $buyerCode] + self::NEAR)->assertOk()->assertJsonPath('data.handover.status', 'rider_confirmed');
+        // ไรเดอร์สแกน (= ปิดงาน) และผู้ซื้อสแกน ปิดงานไม่ได้ทั้งคู่ → ไม่จ่ายไรเดอร์
+        $this->riderScan($rider, $job, ['code' => $buyerCode] + self::NEAR)
+            ->assertStatus(409)
+            ->assertJsonPath('code', 'HANDOVER_NOT_READY');
         $this->buyerScan($buyer, $order, $riderToken)
             ->assertStatus(409)
             ->assertJsonPath('code', 'HANDOVER_NOT_READY');
 
         $this->assertSame('delivering', $job->fresh()->status);
+        $this->assertNull($this->handoverOf($job)->rider_confirmed_at, 'rollback ทั้งก้อน');
         $this->assertNull($this->handoverOf($job)->buyer_confirmed_at, 'rollback ทั้งก้อน');
         $this->assertSame(0.0, $this->riderEarningCredits($job));
         $this->assertEqualsWithDelta(140.0, $this->walletOf($buyer), 0.001);
@@ -535,22 +578,23 @@ class HandoverRound2FixesTest extends HandoverTestCase
     }
 
     // =====================================================
-    // B10 ใบเสนอราคาตะกร้าตลาดสด = ที่เก็บจริง
+    // B10 ใบเสนอราคาตะกร้าตลาดไทยพร้อม = ที่เก็บจริง
     // =====================================================
 
     public function test_fresh_market_cart_quote_fee_equals_charged_fee_with_per_line_gp(): void
     {
+        $this->pinLegacyRiderFees(); // ค่าส่งเต็มต้องเกินรายได้ร้าน 20.10 (สูตรเดิม ขั้นต่ำ ฿30)
         [$service, $listing, $buyer, , $seller] = $this->freshMarketFixture(price: 10.05, sellerOverrides: ['rider_free_delivery' => true]);
         $second = FreshMarketListing::create([
             'seller_id' => $seller->id, 'title' => 'ผักกาดขาว', 'price' => 10.05, 'unit' => 'หัว', 'quantity_available' => 10,
             'latitude' => 13.7291, 'longitude' => 100.5210, 'status' => 'active', 'is_available' => true, 'created_via' => 'web',
         ]);
 
-        // สองบรรทัด ฿10.05 (GP 10%): GP ต่อบรรทัด 1.01 × 2 = 2.02 ≠ GP ทั้งตะกร้า 2.01 → รายได้ร้าน 18.08 (ไม่ใช่ 18.09)
+        // GP บวกบนราคาร้าน (2026-12-19): สองบรรทัดราคาร้าน ฿10.05 → รายได้ร้าน = ราคาร้านรวม 20.10
+        // ผู้ซื้อจ่ายบรรทัดละ 10.05 + GP 10% (ตลาดไทยพร้อมไม่มี VAT)
         $listings = FreshMarketListing::with('seller')->whereIn('id', [$listing->id, $second->id])->get();
-        $perLine = $service->expectedSellerNetForLines($listings->map(fn ($l) => ['listing' => $l, 'line_total' => 10.05])->all());
-        $this->assertEqualsWithDelta(18.08, $perLine, 0.001);
-        $this->assertEqualsWithDelta(18.09, $service->expectedSellerNet($listings->first(), 20.10), 0.001, 'สูตรเดิม (GP ทั้งตะกร้า) ให้ค่าต่างจากตอนสั่ง');
+        $perLine = $service->expectedSellerNetForLines($listings->map(fn ($l) => ['listing' => $l, 'line_total' => 11.06, 'store_line_total' => 10.05])->all());
+        $this->assertEqualsWithDelta(20.10, $perLine, 0.001);
 
         Sanctum::actingAs($buyer);
         $this->postJson('/api/v1/fresh-market/cart/items', ['listing_id' => $listing->id, 'quantity' => 1])->assertCreated();
@@ -560,7 +604,7 @@ class HandoverRound2FixesTest extends HandoverTestCase
 
         $this->assertTrue($quote['available']);
         $this->assertTrue($quote['subsidy_capped'], 'ค่าส่งเต็มเกินรายได้ร้าน → ร้านออกได้ไม่เกินรายได้');
-        $this->assertEqualsWithDelta(18.08, $quote['shop_subsidy'], 0.001);
+        $this->assertEqualsWithDelta(20.10, $quote['shop_subsidy'], 0.001);
 
         $order = $service->createOrderFromItems($buyer, $seller->id, [
             ['listing_id' => $listing->id, 'quantity' => 1],
@@ -625,7 +669,7 @@ class HandoverRound2FixesTest extends HandoverTestCase
     }
 
     /**
-     * จำลองการยกเลิกที่ยังไม่ทันปิดงานไรเดอร์ (เช่น เดิมตลาดสดปิดงานหลัง commit)
+     * จำลองการยกเลิกที่ยังไม่ทันปิดงานไรเดอร์ (เช่น เดิมตลาดไทยพร้อมปิดงานหลัง commit)
      */
     private function deferJobCancellation(): void
     {
@@ -642,7 +686,7 @@ class HandoverRound2FixesTest extends HandoverTestCase
     }
 
     /**
-     * ร้านตลาดสด (GP 10%) + สินค้า + ผู้ซื้อมีเงิน 1,000 · เปิดไรเดอร์
+     * ร้านตลาดไทยพร้อม (GP 10%) + สินค้า + ผู้ซื้อมีเงิน 1,000 · เปิดไรเดอร์
      *
      * @param  array<string, mixed>  $sellerOverrides
      * @return array{0: FreshMarketService, 1: FreshMarketListing, 2: User, 3: User, 4: FreshMarketSeller}
@@ -651,7 +695,7 @@ class HandoverRound2FixesTest extends HandoverTestCase
     {
         FreshMarketSetting::clearCache();
         FreshMarketSetting::create([
-            'brand_name' => 'ตลาดสดทดสอบ',
+            'brand_name' => 'ตลาดไทยพร้อมทดสอบ',
             'ai_provider' => 'groq',
             'ai_model' => 'llama-3.3-70b-versatile',
             'platform_fee_percentage' => 10,
@@ -666,7 +710,7 @@ class HandoverRound2FixesTest extends HandoverTestCase
         Setting::set('pricing.fresh_market_gp_rate', '10', 'float', 'pricing');
         Setting::set('rider.max_distance_km', '15', 'float', 'rider');
 
-        $buyer = $this->makeUser('สมหญิง ตลาดสด', 1000);
+        $buyer = $this->makeUser('สมหญิง ตลาดไทยพร้อม', 1000);
         $sellerUser = $this->makeUser('ร้านผัก');
 
         $seller = FreshMarketSeller::create(array_merge([
@@ -711,7 +755,7 @@ class HandoverRound2FixesTest extends HandoverTestCase
     }
 
     /**
-     * งานไรเดอร์ของออเดอร์ตลาดสด (ไรเดอร์ถือของ กำลังจัดส่ง)
+     * งานไรเดอร์ของออเดอร์ตลาดไทยพร้อม (ไรเดอร์ถือของ กำลังจัดส่ง)
      */
     private function makeFreshMarketJob(FreshMarketOrder $order, Rider $rider): RiderJob
     {
@@ -725,7 +769,7 @@ class HandoverRound2FixesTest extends HandoverTestCase
             'source_type' => $order->getMorphClass(),
             'source_id' => $order->id,
             'customer_id' => $order->buyer_id,
-            'title' => 'ส่งของตลาดสด '.$order->order_number,
+            'title' => 'ส่งของตลาดไทยพร้อม '.$order->order_number,
             'pickup_address' => 'ร้านผักทดสอบ',
             'pickup_latitude' => 13.7291,
             'pickup_longitude' => 100.5210,

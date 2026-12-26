@@ -221,7 +221,9 @@ class ProcessDeepFortuneReadingJob implements ShouldQueue
         // รองรับทั้ง Unix (nohup + &) และ Windows (start /B)
         if (self::isWindows()) {
             // Windows: ใช้ start /B เพื่อรัน background
-            $bgCmd = "start /B {$cmd} >> \"{$logFile}\" 2>&1";
+            // "" = ชื่อหน้าต่าง — start ถือว่า argument ในเครื่องหมายคำพูดตัวแรกเป็น title
+            // ถ้าไม่ใส่ path ของ php จะกลายเป็น title แล้ว Windows เปิดไฟล์ artisan ตรงๆ (เด้ง "Pick an app")
+            $bgCmd = "start \"\" /B {$cmd} >> \"{$logFile}\" 2>&1";
             $descriptors = [
                 0 => ['file', 'NUL', 'r'],   // stdin
                 1 => ['file', 'NUL', 'w'],   // stdout (shell stdout)
@@ -428,7 +430,21 @@ class ProcessDeepFortuneReadingJob implements ShouldQueue
             //   - ใช้ buildFortuneReadyFlexMessage (ปุ่ม "อ่านคำทำนาย" สวยงาม)
             //   - คำทำนายเต็มยังส่งฟรีผ่าน replyMessage ตอน user กดอ่าน/ทักกลับมา
             //   - ตั้ง reading_notification_sent=true → FCS:766 จะส่งคำทำนายเต็มตอน user ตอบกลับ
-            if (! empty($reading->deep_response) && $this->userId) {
+            // 🤫 (2026-10-06) แอดมินเทคโอเวอร์ลูกค้าคนนี้อยู่ → คำทำนายเก็บ DB แล้ว ส่งตอนจบเทคโอเวอร์
+            //    ข้ามก่อนจับล็อก/เพิ่ม reading_notification_retry_count (ห้ามเผาตัวนับระหว่างเทคโอเวอร์)
+            $deferredForTakeover = false;
+            if (! empty($reading->deep_response) && $this->userId
+                && ! $reading->getConversationState('reading_sent_directly', false)
+                && \App\Services\Fortune\TakeoverSendGuard::userIsTakenOver($this->platform, $this->userId)) {
+                \App\Services\Fortune\TakeoverResumeService::deferPaid(
+                    $reading,
+                    \App\Services\Fortune\TakeoverResumeService::ITEM_DEEP_READING,
+                    'Deep 39 — คำทำนายพร้อมแล้ว'
+                );
+                $deferredForTakeover = true;
+            }
+
+            if (! $deferredForTakeover && ! empty($reading->deep_response) && $this->userId) {
                 $alreadySent = $reading->getConversationState('reading_sent_directly', false);
                 $alreadyNotified = $reading->getConversationState('reading_notification_sent', false);
                 $retryCount = (int) $reading->getConversationState('reading_notification_retry_count', 0);
@@ -480,6 +496,8 @@ class ProcessDeepFortuneReadingJob implements ShouldQueue
                             'message' => $headerMessage,
                             'reading' => $reading,
                             'chart_image_url' => $reading->reading_image_url,
+                            // 📈 (2026-10-12) รูปกราฟชีวิต — ส่งต่อจากรูปผัง (null = ไม่มีวันเกิด/วาดไม่ได้)
+                            'lifegraph_image_url' => $reading->getConversationState('lifegraph_image_url'),
                             // 🃏 ส่งรูปไพ่ยิปซีที่ลูกค้าจับได้ด้วย
                             'tarot_image_urls' => collect($reading->getCollectedTarotCards())
                                 ->pluck('image_url')->filter()->values()->all(),

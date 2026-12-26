@@ -6,7 +6,6 @@
 @php
     $actions = $actions ?? [];
     $sellerItems = $order->items->where('seller_id', auth()->id());
-    $sellerNet = $sellerItems->sum('seller_earning');
     $ship = \App\Services\Shop\ShopPresenter::shipping($order);
     $isRider = $order->isRiderDelivery();
     $rider = $isRider ? \App\Services\Shop\ShopPresenter::riderSummary($order) : null;
@@ -23,7 +22,7 @@
     <div style="display:flex; flex-wrap:wrap; gap:16px; align-items:flex-start;">
 
         {{-- ข้อมูลออเดอร์ --}}
-        <div style="flex:1 1 320px; min-width:0;">
+        <div style="flex:1 1 320px; min-width:0;" data-tour="shop.shipping.card">
             <div style="display:flex; flex-wrap:wrap; align-items:center; gap:7px;">
                 <a href="{{ route('seller.orders.show', $order) }}" class="sv4-link tp-num" style="font-size:15px;">#{{ $order->order_number }}</a>
                 @if($mode === 'pending')
@@ -41,7 +40,7 @@
                 @if($isRider)
                     <span class="sv4-pill" style="{{ $ui::pill($ui::INFO) }}">🛵 ไรเดอร์</span>
                 @endif
-                @if($order->has_unread_messages)
+                @if((int) $order->unread_customer_messages_count > 0)
                     <span class="sv4-pill" style="{{ $ui::pill($ui::BAD) }}">💬 ข้อความใหม่</span>
                 @endif
             </div>
@@ -97,10 +96,12 @@
         </div>
 
         {{-- รายได้ + ปุ่ม --}}
-        <div style="flex:0 1 230px; min-width:200px; display:flex; flex-direction:column; gap:8px;">
+        <div style="flex:0 1 230px; min-width:200px; display:flex; flex-direction:column; gap:8px;" data-tour="shop.shipping.actions">
             <div style="text-align:right;">
                 <div style="font-size:11px; color:var(--ink2);">รายได้ร้าน</div>
-                <div class="tp-num" style="font-size:19px; font-weight:800; color:{{ $ui::OK }};">฿{{ number_format($sellerNet, 2) }}</div>
+                <div class="tp-num" style="font-size:19px; font-weight:800; color:{{ $ui::OK }};">
+                    @include('seller.orders.partials.payout-amount', ['order' => $order, 'payout' => $payouts[$order->id] ?? null, 'sellerItems' => $sellerItems])
+                </div>
             </div>
 
             @if($mode === 'pending')
@@ -111,10 +112,18 @@
                         <x-seller-v4.confirm-form :action="route('seller.orders.action', $order->id)"
                                                   :title="$riderAgain ? 'เรียกไรเดอร์อีกครั้ง?' : 'เรียกไรเดอร์ตอนนี้?'"
                                                   message="ระบบจะแจ้งไรเดอร์ใกล้ร้านให้มารับสินค้า กรุณาเตรียมสินค้าให้พร้อมก่อนกด"
-                                                  confirm-label="🛵 เรียกไรเดอร์">
+                                                  confirm-label="🛵 เรียกไรเดอร์" data-tour="shop.shipping.call-rider">
                             <input type="hidden" name="action" value="request_rider">
+                            @include('seller.orders.partials.rider-boost-fields', [
+                                'boost' => app(\App\Services\Shop\SellerOrderService::class)->riderBoostOptions($order),
+                                'compact' => true,
+                            ])
+                            @include('seller.orders.partials.rider-pick-fields', ['order' => $order, 'compact' => true])
                             <button type="submit" class="tp-btn sv4-btn-ok sv4-btn-block">🛵 {{ $riderAgain ? 'เรียกไรเดอร์อีกครั้ง' : 'เรียกไรเดอร์' }}</button>
                         </x-seller-v4.confirm-form>
+                    @elseif(in_array('boost_rider', $actions, true))
+                        {{-- ขนาดของ + โบนัสร้าน (2026-12-16): ยังรอไรเดอร์ → เพิ่มโบนัสได้ --}}
+                        <a href="{{ route('seller.orders.show', $order) }}" class="tp-btn tp-btn-sm sv4-btn-block">💰 ยังไม่มีคนรับ? เพิ่มโบนัส</a>
                     @elseif($riderStatus === 'not_requested' || in_array($riderStatus, \App\Models\RiderJob::TERMINAL_STATUSES, true))
                         {{-- ยังไม่มีงานที่วิ่งอยู่แต่ร้านเรียกไม่ได้ (ยังไม่เปิดส่งด้วยไรเดอร์/ยังไม่ปักหมุดจุดรับของ) --}}
                         <div class="sv4-well" style="font-size:12px; line-height:1.55; color:var(--ink2);">
@@ -123,15 +132,15 @@
                         </div>
                     @endif
                 @else
-                    <a href="{{ route('seller.orders.tracking', $order->id) }}" class="tp-btn tp-btn-primary sv4-btn-block">📝 กรอกเลขพัสดุ</a>
+                    <a href="{{ route('seller.orders.tracking', $order->id) }}" class="tp-btn tp-btn-primary sv4-btn-block" data-tour="shop.shipping.tracking">📝 กรอกเลขพัสดุ</a>
                 @endif
-                <a href="{{ route('seller.orders.print', $order) }}" target="_blank" rel="noopener" class="tp-btn tp-btn-sm sv4-btn-block">🖨️ พิมพ์ใบส่งของ</a>
+                <a href="{{ route('seller.orders.print', $order) }}" target="_blank" rel="noopener" class="tp-btn tp-btn-sm sv4-btn-block" data-tour="shop.shipping.print">🖨️ พิมพ์ใบส่งของ</a>
             @elseif($mode === 'shipped')
-                <a href="{{ route('seller.orders.tracking', $order->id) }}" class="tp-btn tp-btn-primary sv4-btn-block">📍 อัปเดตสถานะ</a>
+                <a href="{{ route('seller.orders.tracking', $order->id) }}" class="tp-btn tp-btn-primary sv4-btn-block" data-tour="shop.shipping.update">📍 อัปเดตสถานะ</a>
             @else
-                <a href="{{ route('seller.orders.tracking', $order->id) }}" class="tp-btn tp-btn-sm sv4-btn-block">📍 ประวัติการส่ง</a>
+                <a href="{{ route('seller.orders.tracking', $order->id) }}" class="tp-btn tp-btn-sm sv4-btn-block" data-tour="shop.shipping.history">📍 ประวัติการส่ง</a>
             @endif
-            <a href="{{ route('seller.orders.tracking', ['orderId' => $order->id, 'tab' => 'chat']) }}" class="tp-btn tp-btn-sm sv4-btn-block">💬 แชท</a>
+            <a href="{{ route('seller.orders.tracking', ['orderId' => $order->id, 'tab' => 'chat']) }}" class="tp-btn tp-btn-sm sv4-btn-block" data-tour="shop.shipping.chat">💬 แชท</a>
             <a href="{{ route('seller.orders.show', $order) }}" class="tp-btn tp-btn-sm sv4-btn-block">ดูรายละเอียด</a>
         </div>
     </div>

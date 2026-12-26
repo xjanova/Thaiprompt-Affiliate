@@ -9,6 +9,8 @@
     $scLive = $scOpen && (bool) ($scPresence['live_location_sharing'] ?? false);
     $scLabel = $scPresence['location_label'] ?? null;
     $scCloses = $scOpen ? ($scPresence['closes_at'] ?? null) : null;
+    // เหตุผลที่ร้านขึ้นก่อน — โฆษณาต้องมีป้ายเสมอ
+    $scRecommend = $shop['recommend'] ?? null;
 @endphp
 <a href="{{ $shop['url'] ?? route('taladsod.seller', $shop['id']) }}" class="ts-shop">
     <span class="ts-avatar">
@@ -20,12 +22,15 @@
     </span>
     <span style="flex:1; min-width:0; display:flex; flex-direction:column; gap:6px;">
         <span style="display:flex; align-items:center; gap:6px; min-width:0;">
-            <b style="font-size:14.5px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">{{ $shop['shop_name'] ?? 'ร้านตลาดสด' }}</b>
+            <b style="font-size:14.5px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">{{ $shop['shop_name'] ?? 'ร้านตลาดไทยพร้อม' }}</b>
             @if(! empty($shop['is_verified']))
                 <i class="fas fa-circle-check" style="color:var(--ts-info); font-size:13px;" title="ร้านยืนยันแล้ว" aria-label="ร้านยืนยันแล้ว"></i>
             @endif
         </span>
         <span class="ts-row" style="gap:6px;">
+            @if($scRecommend)
+                <span class="ts-pill {{ $scRecommend['type'] === 'ad' ? 'ts-tone-muted' : 'ts-tone-gold' }}">{{ $scRecommend['label'] }}</span>
+            @endif
             @if($scOpen)
                 <span class="ts-pill ts-tone-ok"><span class="ts-dot {{ $scLive ? 'live' : '' }}"></span> {{ $scLive ? 'เปิดอยู่ · ตำแหน่งสด' : 'เปิดอยู่' }}</span>
             @else

@@ -48,7 +48,7 @@ class ThaipromptRichMenuController extends Controller
                 ->latest()
                 ->first();
 
-            if ($activeMenu && !empty($activeMenu->editor_config)) {
+            if ($activeMenu && ! empty($activeMenu->editor_config)) {
                 $config = $activeMenu->editor_config;
                 $editorMode = $activeMenu->editor_mode ?? 'config';
                 $imagePath = $activeMenu->image_path;
@@ -68,7 +68,8 @@ class ThaipromptRichMenuController extends Controller
 
         } catch (\Throwable $e) {
             Log::error('ThaipromptRichMenu: โหลด config ล้มเหลว', ['error' => $e->getMessage()]);
-            return response()->json(['success' => false, 'error' => $e->getMessage()], 500);
+
+            return response()->json(['success' => false, 'error' => 'ทำรายการ Rich Menu ไม่สำเร็จ กรุณาลองใหม่'], 500);
         }
     }
 
@@ -94,7 +95,7 @@ class ThaipromptRichMenuController extends Controller
             if ($result['success']) {
                 return response()->json([
                     'success' => true,
-                    'message' => 'Deploy Rich Menu ไทยพร๊อมสำเร็จ!',
+                    'message' => 'Deploy Rich Menu ไทยพร้อมสำเร็จ!',
                     'rich_menu_id' => $result['rich_menu_id'],
                     'image_url' => $result['menu']->image_path
                         ? Storage::disk('public')->url($result['menu']->image_path)
@@ -109,7 +110,8 @@ class ThaipromptRichMenuController extends Controller
 
         } catch (\Throwable $e) {
             Log::error('ThaipromptRichMenu: Deploy ล้มเหลว', ['error' => $e->getMessage()]);
-            return response()->json(['success' => false, 'error' => $e->getMessage()], 500);
+
+            return response()->json(['success' => false, 'error' => 'ทำรายการ Rich Menu ไม่สำเร็จ กรุณาลองใหม่'], 500);
         }
     }
 
@@ -132,7 +134,9 @@ class ThaipromptRichMenuController extends Controller
             ]);
 
         } catch (\Throwable $e) {
-            return response()->json(['success' => false, 'error' => $e->getMessage()], 500);
+            \Illuminate\Support\Facades\Log::error('ThaipromptRichMenuController: '.\App\Support\SafeLog::exceptionMessage($e));
+
+            return response()->json(['success' => false, 'error' => 'ทำรายการ Rich Menu ไม่สำเร็จ กรุณาลองใหม่'], 500);
         }
     }
 }

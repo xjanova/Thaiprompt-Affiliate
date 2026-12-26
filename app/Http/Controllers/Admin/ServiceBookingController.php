@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\ServiceBooking;
 use App\Models\ServiceProvider;
 use App\Services\ServiceBookingService;
+use App\Support\AdminErrorText;
 use Illuminate\Http\Request;
 
 /**
@@ -48,7 +49,7 @@ class ServiceBookingController extends Controller
             });
         }
 
-        $bookings = $query->latest()->paginate(20);
+        $bookings = $query->latest()->paginate(20)->withQueryString();
 
         // สถิติ
         $stats = [
@@ -60,7 +61,11 @@ class ServiceBookingController extends Controller
             'cancelled' => ServiceBooking::cancelled()->count(),
         ];
 
+        // จำนวนต่อแท็บสถานะ
+        $statusCounts = ServiceBooking::selectRaw('status, count(*) as c')->groupBy('status')->pluck('c', 'status');
+
         return view('admin.service-bookings.index', [
+            'statusCounts' => $statusCounts,
             'bookings' => $bookings,
             'stats' => $stats,
             'pageTitle' => 'จัดการการจองบริการ',
@@ -86,7 +91,14 @@ class ServiceBookingController extends Controller
             'review',
         ]);
 
+        // รายชื่อช่างว่างสำหรับหน้าต่างมอบหมายงาน
+        $availableProviders = ServiceProvider::where('status', 'available')
+            ->where('is_active', true)
+            ->orderByDesc('rating')
+            ->get(['id', 'name', 'display_name', 'rating']);
+
         return view('admin.service-bookings.show', [
+            'availableProviders' => $availableProviders,
             'booking' => $serviceBooking,
             'pageTitle' => 'การจอง #'.$serviceBooking->booking_number,
         ]);
@@ -116,7 +128,7 @@ class ServiceBookingController extends Controller
         } catch (\Exception $e) {
             return redirect()
                 ->back()
-                ->with('error', 'เกิดข้อผิดพลาด: '.$e->getMessage());
+                ->with('error', AdminErrorText::from($e));
         }
     }
 
@@ -144,7 +156,7 @@ class ServiceBookingController extends Controller
         } catch (\Exception $e) {
             return redirect()
                 ->back()
-                ->with('error', 'เกิดข้อผิดพลาด: '.$e->getMessage());
+                ->with('error', AdminErrorText::from($e));
         }
     }
 
@@ -163,7 +175,7 @@ class ServiceBookingController extends Controller
                 return [
                     'id' => $provider->id,
                     'name' => $provider->name,
-                    'rating' => $provider->average_rating,
+                    'rating' => $provider->rating,
                     'total_bookings' => $provider->total_bookings,
                     'acceptance_rate' => $provider->acceptance_rate,
                 ];
@@ -204,8 +216,8 @@ class ServiceBookingController extends Controller
      */
     public function export(Request $request)
     {
-        // TODO: Implement export to Excel/PDF
-        return response()->download(/* file path */);
+        // TODO: ยังไม่ได้ทำการส่งออก Excel/PDF — แจ้งผู้ใช้แทนที่จะล้มด้วย 500
+        return redirect()->route('admin.service-bookings.index')->with('info', 'ยังไม่รองรับการส่งออกข้อมูลการจองบริการ');
     }
 
     /**

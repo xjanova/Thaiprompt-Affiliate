@@ -66,12 +66,21 @@ class CreditCardProvider implements PaymentProviderInterface
         return isset($data['status']) && $data['status'] === 'success';
     }
 
+    /**
+     * 🔒 (2026-11-22) ยังไม่ได้ต่อ API คืนเงินของ gateway → ห้ามตอบ "completed" (เดิมตอบ completed ทั้งที่ไม่ได้คืนเงิน)
+     *    ผู้เรียกต้องให้แอดมินคืนเงินที่หน้า gateway เอง (เหมือน PromptPay / โอนธนาคาร / TPIX)
+     */
     public function refund(PaymentTransaction $transaction, float $amount): array
     {
-        // In production, call the gateway refund API
+        \Illuminate\Support\Facades\Log::warning('Credit card refund requested — gateway refund not integrated, manual action required', [
+            'transaction_id' => $transaction->transaction_id,
+            'amount' => $amount,
+        ]);
+
         return [
-            'status' => 'completed',
+            'status' => 'manual_required',
             'refund_amount' => $amount,
+            'message' => 'ระบบยังไม่ได้คืนเงินเข้าบัตรอัตโนมัติ แอดมินต้องคืนเงินที่หน้าผู้ให้บริการชำระเงิน',
         ];
     }
 }

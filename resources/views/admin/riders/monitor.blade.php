@@ -5,181 +5,161 @@
  | JSON: {success, data{generated_at, pending_jobs[], active_jobs[], riders[], stats{pending,manual_needed,active,online,busy,stale}}}
  | กดงานในรายการ/หมุด → ซูมไปที่งาน + ปุ่ม "เปิดหน้างาน" (มอบหมาย/ยกเลิก/สร้างงานใหม่ทำที่หน้า admin.rider-jobs.show)
 --}}
-@extends('layouts.admin-v4')
+@extends('layouts.admin-royal')
 
 @section('title', $pageTitle ?? 'มอนิเตอร์การกระจายงานสด')
 
 @section('content')
 @include('admin.riders.partials.v4-kit')
 @include('admin.riders.partials.leaflet')
-<div x-data="w1DispatchMonitor()" x-init="boot()" style="display:flex; flex-direction:column; gap:16px;">
+<x-royal.page-header title="มอนิเตอร์การกระจายงาน" icon="fa-satellite-dish" :sub="'งานที่รอไรเดอร์ งานที่กำลังวิ่ง และไรเดอร์ออนไลน์ — รีเฟรชอัตโนมัติทุก '.(int) $refreshSeconds.' วินาที'" :back="route('admin.rider-jobs.index')">
+    <a href="{{ route('admin.riders.map') }}" class="tr-btn"><i class="fas fa-map-location-dot" aria-hidden="true"></i> แผนที่ไรเดอร์</a>
+</x-royal.page-header>
 
-    {{-- ===== หัวเรื่อง ===== --}}
-    <div style="display:flex; flex-wrap:wrap; align-items:flex-end; justify-content:space-between; gap:14px;">
-        <div style="display:flex; align-items:center; gap:14px;">
-            <a href="{{ route('admin.rider-jobs.index') }}" class="tp-icon-btn" title="กลับหน้างานไรเดอร์"><i class="fas fa-arrow-left"></i></a>
-            <div>
-                <div style="font-size:11px; color:var(--ink2); font-weight:600; letter-spacing:.4px;">หลังบ้าน · ไรเดอร์ · มอนิเตอร์สด</div>
-                <h1 class="tp-num" style="font-size:clamp(22px,4vw,28px); font-weight:800; margin:4px 0 0; display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
-                    มอนิเตอร์การกระจายงาน
-                    <span class="tp-pill" :style="paused ? pill('mute') : pill('ok')">
-                        <span style="width:7px; height:7px; border-radius:50%;" :style="{ background: paused ? 'var(--ink2)' : 'var(--w-ok)', animation: paused ? 'none' : 'tpPulse 1.4s infinite' }"></span>
-                        <span x-text="paused ? 'หยุดชั่วคราว' : 'LIVE'"></span>
-                    </span>
-                </h1>
-                <div style="font-size:12.5px; color:var(--ink2); margin-top:4px;">งานที่รอไรเดอร์ งานที่กำลังวิ่ง และไรเดอร์ออนไลน์ — รีเฟรชอัตโนมัติทุก {{ (int) $refreshSeconds }} วินาที</div>
-            </div>
-        </div>
-        <div style="display:flex; flex-wrap:wrap; gap:9px; align-items:center;">
-            <span style="font-size:12px; color:var(--ink2);" x-show="!paused">รีเฟรชใน <b class="tp-num" x-text="countdown"></b> วิ</span>
-            <span style="font-size:12px; color:var(--ink2);">ข้อมูลเมื่อ <b class="tp-num" x-text="generatedAt">-</b></span>
-            <button type="button" class="tp-btn tp-btn-sm" @click="paused = !paused; countdown = every">
-                <i class="fas" :class="paused ? 'fa-play' : 'fa-pause'"></i> <span x-text="paused ? 'เล่นต่อ' : 'หยุด'"></span>
-            </button>
-            <button type="button" class="tp-btn tp-btn-sm tp-btn-primary" @click="refresh()" :disabled="loading">
-                <i class="fas fa-rotate" :class="loading ? 'fa-spin' : ''"></i> รีเฟรชตอนนี้
-            </button>
-        </div>
-    </div>
-
-    {{-- ===== สรุปตัวเลข ===== --}}
-    <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(165px,1fr)); gap:12px;">
+<div class="space-y-4 md:space-y-5" x-data="w1DispatchMonitor()" x-init="boot()">
+    {{-- ===== สรุปตัวเลข + ควบคุมการรีเฟรช ===== --}}
+    <div class="tr-card tr-stats">
         <template x-for="card in statCards" :key="card.key">
-            <button type="button" class="tp-card" @click="card.filter && card.filter()"
-                    style="padding:14px 16px; display:flex; align-items:center; gap:11px; border:0; text-align:left; font-family:inherit; color:var(--ink); position:relative;"
-                    :style="card.filter ? { cursor: 'pointer' } : { cursor: 'default' }">
-                <span class="tp-tile" style="width:38px; height:38px; font-size:15px;"
-                      :style="{ background: 'linear-gradient(135deg, var(' + card.v + '), color-mix(in srgb, var(' + card.v + ') 70%, var(--ink)))' }">
-                    <i class="fas" :class="card.icon"></i>
+            <button type="button" class="tr-stat text-left" @click="card.filter && card.filter()" :class="card.filter ? 'cursor-pointer' : 'cursor-default'">
+                <i class="fas" :class="card.icon" :style="{ color: 'var(' + card.v + ')' }" aria-hidden="true"></i>
+                <span class="tr-stat-t">
+                    <span class="tr-stat-l" x-text="card.label"></span>
+                    <span class="tr-stat-v"><b x-text="loaded ? (stats[card.key] ?? 0) : '–'"></b></span>
                 </span>
-                <span>
-                    <span class="tp-num" style="display:block; font-size:22px; font-weight:800; line-height:1;" x-text="loaded ? (stats[card.key] ?? 0) : '–'"></span>
-                    <span style="display:block; font-size:11.5px; color:var(--ink2); margin-top:2px;" x-text="card.label"></span>
-                </span>
-                <span x-show="card.key === 'manual_needed' && (stats.manual_needed || 0) > 0"
-                      style="position:absolute; top:10px; right:10px; width:9px; height:9px; border-radius:50%; background:var(--w-bad); animation:tpPulse 1.2s infinite;"></span>
             </button>
         </template>
     </div>
 
-    <div x-show="error" x-cloak class="tp-card" style="padding:12px 16px; border-left:4px solid var(--w-bad); font-size:13px;">
-        <i class="fas fa-triangle-exclamation" style="color:var(--w-bad);"></i> <span x-text="error"></span>
+    <div class="flex flex-wrap items-center justify-end gap-2">
+        <span class="tr-pill mr-auto" :class="paused ? '' : 'is-success'" x-text="paused ? 'หยุดชั่วคราว' : 'อัปเดตสด'"></span>
+        <span class="text-xs text-tr-muted" x-show="!paused">รีเฟรชใน <b class="tr-num" x-text="countdown"></b> วิ</span>
+        <span class="text-xs text-tr-muted">ข้อมูลเมื่อ <b class="tr-num" x-text="generatedAt">-</b></span>
+        <button type="button" class="tr-btn tr-btn-sm" @click="paused = !paused; countdown = every">
+            <i class="fas" :class="paused ? 'fa-play' : 'fa-pause'" aria-hidden="true"></i> <span x-text="paused ? 'เล่นต่อ' : 'หยุด'"></span>
+        </button>
+        <button type="button" class="tr-btn tr-btn-sm tr-btn-primary" @click="refresh()" :disabled="loading">
+            <i class="fas fa-rotate" :class="loading ? 'fa-spin' : ''" aria-hidden="true"></i> รีเฟรชตอนนี้
+        </button>
+    </div>
+
+    <div x-show="error" x-cloak class="border-l-4 border-l-tr-danger tr-card py-3 px-4 text-sm">
+        <i class="text-tr-danger fas fa-triangle-exclamation"></i> <span x-text="error"></span>
     </div>
 
     {{-- ===== ตัวกรอง ===== --}}
-    <div class="tp-card" style="padding:14px 16px; display:flex; flex-wrap:wrap; gap:8px; align-items:center;">
-        <label class="tp-btn tp-btn-sm" style="cursor:pointer;"><input type="checkbox" x-model="show.pending" @change="draw()" style="accent-color:var(--w-warn);"> <i class="fas fa-box" style="color:var(--w-warn);"></i> งานรอไรเดอร์</label>
-        <label class="tp-btn tp-btn-sm" style="cursor:pointer;"><input type="checkbox" x-model="show.active" @change="draw()" style="accent-color:var(--w-info);"> <i class="fas fa-truck-fast" style="color:var(--w-info);"></i> งานที่กำลังวิ่ง</label>
-        <label class="tp-btn tp-btn-sm" style="cursor:pointer;"><input type="checkbox" x-model="show.riders" @change="draw()" style="accent-color:var(--w-ok);"> <i class="fas fa-motorcycle" style="color:var(--w-ok);"></i> ไรเดอร์</label>
-        <label class="tp-btn tp-btn-sm" style="cursor:pointer;"><input type="checkbox" x-model="manualOnly" @change="draw()" style="accent-color:var(--w-bad);"> <i class="fas fa-hand" style="color:var(--w-bad);"></i> เฉพาะงานที่ต้องจัดเอง</label>
-        <select x-model="jobType" @change="draw()" class="tp-input" style="width:auto; padding:7px 12px; font-size:12.5px;">
+    <div class="tr-card py-3.5 px-4 flex flex-wrap gap-2 items-center">
+        <label class="tr-btn tr-btn-sm cursor-pointer"><input class="tr-check" type="checkbox" x-model="show.pending" @change="draw()"> <i class="text-tr-warning fas fa-box"></i> งานรอไรเดอร์</label>
+        <label class="tr-btn tr-btn-sm cursor-pointer"><input class="tr-check" type="checkbox" x-model="show.active" @change="draw()"> <i class="text-tr-info fas fa-truck-fast"></i> งานที่กำลังวิ่ง</label>
+        <label class="tr-btn tr-btn-sm cursor-pointer"><input class="tr-check" type="checkbox" x-model="show.riders" @change="draw()"> <i class="text-tr-success fas fa-motorcycle"></i> ไรเดอร์</label>
+        <label class="tr-btn tr-btn-sm cursor-pointer"><input class="tr-check" type="checkbox" x-model="manualOnly" @change="draw()"> <i class="text-tr-danger fas fa-hand"></i> เฉพาะงานที่ต้องจัดเอง</label>
+        <select x-model="jobType" @change="draw()" class="tr-select w-auto py-1.5 px-3 text-xs">
             <option value="">งานทุกประเภท</option>
             <template x-for="type in jobTypes()" :key="type.value">
                 <option :value="type.value" x-text="type.label"></option>
             </template>
         </select>
-        <input type="search" x-model="q" @input.debounce.300ms="draw()" class="tp-input" style="flex:1; min-width:180px; padding:8px 12px; font-size:12.5px;" placeholder="ค้นหาเลขงาน ที่อยู่ หรือชื่อไรเดอร์">
+        <input type="search" x-model="q" @input.debounce.300ms="draw()" class="tr-input flex-1 min-w-[180px] py-2 px-3 text-xs" placeholder="ค้นหาเลขงาน ที่อยู่ หรือชื่อไรเดอร์">
     </div>
 
-    <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr)); gap:16px; align-items:start;">
+    <div class="grid grid-cols-[repeat(auto-fit,minmax(min(100%,320px),1fr))] gap-4 items-start">
 
         {{-- ===== แผนที่ ===== --}}
-        <div class="tp-card" style="padding:0; overflow:hidden; grid-column:1 / -1;">
-            <div x-ref="map" style="width:100%; height:min(62vh, 560px); min-height:340px;"></div>
-            <div style="display:flex; flex-wrap:wrap; gap:12px; padding:10px 14px; font-size:11.5px; color:var(--ink2);">
-                <span><span style="display:inline-block; width:10px; height:10px; border-radius:50%; background:var(--w-warn);"></span> จุดรับของ (รอไรเดอร์)</span>
-                <span><span style="display:inline-block; width:10px; height:10px; border-radius:50%; background:var(--w-bad);"></span> ต้องจัดเอง / รอนาน</span>
-                <span><span style="display:inline-block; width:10px; height:10px; border-radius:50%; background:var(--w-info);"></span> จุดส่งของ (งานที่วิ่ง)</span>
-                <span><span style="display:inline-block; width:10px; height:10px; border-radius:50%; background:var(--w-ok);"></span> ไรเดอร์ว่าง</span>
-                <span><span style="display:inline-block; width:10px; height:10px; border-radius:50%; background:var(--w-violet);"></span> ไรเดอร์กำลังส่ง</span>
+        <div class="tr-card tp-card !p-0 overflow-hidden col-span-full">
+            <div class="h-[min(72vh,820px)] w-full min-h-[340px]" x-ref="map"></div>
+            <div class="flex flex-wrap gap-3 py-2.5 px-3.5 text-xs text-tr-muted">
+                <span><span class="bg-tr-warning-fill text-white inline-block w-2.5 h-2.5 rounded-full"></span> จุดรับของ (รอไรเดอร์)</span>
+                <span><span class="bg-tr-danger-fill text-white inline-block w-2.5 h-2.5 rounded-full"></span> ต้องจัดเอง / รอนาน</span>
+                <span><span class="bg-tr-info-fill text-white inline-block w-2.5 h-2.5 rounded-full"></span> จุดส่งของ (งานที่วิ่ง)</span>
+                <span><span class="bg-tr-success-fill text-white inline-block w-2.5 h-2.5 rounded-full"></span> ไรเดอร์ว่าง</span>
+                <span><span class="bg-tr-info-fill text-white inline-block w-2.5 h-2.5 rounded-full"></span> ไรเดอร์กำลังส่ง</span>
             </div>
         </div>
 
         {{-- ===== งานรอไรเดอร์ ===== --}}
-        <div class="tp-card" style="padding:16px;">
-            <div class="tp-section-h" style="margin-bottom:10px;"><i class="fas fa-hourglass-half" style="color:var(--w-warn);"></i> งานรอไรเดอร์ (<span class="tp-num" x-text="pendingList().length"></span>)</div>
-            <div style="display:flex; flex-direction:column; gap:8px; max-height:520px; overflow-y:auto; padding:2px;">
+        <div class="tr-card p-4">
+            <div class="text-base font-semibold mb-2.5"><i class="text-tr-warning fas fa-hourglass-half"></i> งานรอไรเดอร์ (<span class="tr-num" x-text="pendingList().length"></span>)</div>
+            <div class="flex flex-col gap-2 max-h-[520px] overflow-y-auto p-0.5">
                 <template x-for="job in pendingList()" :key="'p' + job.id">
-                    <div class="tp-card" style="padding:11px 13px; cursor:pointer; border-left:4px solid;" @click="focusPending(job)"
-                         :style="{ borderLeftColor: 'var(' + (job.manual_needed || job.age_minutes >= manualAfter ? '--w-bad' : '--w-warn') + ')', boxShadow: selectedKey === 'p' + job.id ? 'var(--inset-sm)' : 'var(--raise)' }">
-                        <div style="display:flex; justify-content:space-between; gap:8px; align-items:center;">
-                            <span class="tp-num" style="font-weight:700; font-size:13px;" x-text="'#' + job.job_number"></span>
-                            <span style="display:flex; gap:5px;">
-                                <span class="tp-pill" x-show="isNew(job)" :style="pill('info')">ใหม่</span>
-                                <span class="tp-pill" x-show="job.manual_needed" :style="pill('bad')"><i class="fas fa-hand"></i> ต้องจัดเอง</span>
-                                <span class="tp-pill" :style="pill(job.age_minutes >= manualAfter ? 'bad' : 'warn')" x-text="minutesLabel(job.age_minutes)"></span>
+                    <div class="tr-card py-2.5 px-3 cursor-pointer" style="border-left:4px solid" @click="focusPending(job)"
+                         :style="{ borderLeftColor: 'var(' + (job.manual_needed || job.age_minutes >= manualAfter ? '--w-bad' : '--w-warn') + ')', outline: selectedKey === 'p' + job.id ? '2px solid var(--tr-gold)' : 'none' }">
+                        <div class="flex justify-between gap-2 items-center">
+                            <span class="tr-num font-bold text-sm" x-text="'#' + job.job_number"></span>
+                            <span class="flex gap-1">
+                                <span class="tr-pill" x-show="isNew(job)" :style="pill('info')">ใหม่</span>
+                                <span class="tr-pill" x-show="job.manual_needed" :style="pill('bad')"><i class="fas fa-hand"></i> ต้องจัดเอง</span>
+                                <span class="tr-pill" :style="pill(job.age_minutes >= manualAfter ? 'bad' : 'warn')" x-text="minutesLabel(job.age_minutes)"></span>
                             </span>
                         </div>
-                        <div style="font-size:12px; color:var(--ink2); margin-top:4px;" x-text="job.job_type_text + ' · ' + km(job.distance_km) + ' · ค่าส่ง ฿' + money(job.total_fee)"></div>
-                        <div style="font-size:12px; margin-top:4px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;"><i class="fas fa-store" style="color:var(--ink2); width:14px;"></i> <span x-text="job.pickup.name || job.pickup.address || '-'"></span></div>
-                        <div style="font-size:12px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--ink2);"><i class="fas fa-flag-checkered" style="width:14px;"></i> <span x-text="job.dropoff.area || job.dropoff.address || '-'"></span></div>
-                        <div style="display:flex; flex-wrap:wrap; gap:5px; margin-top:6px; font-size:11px; color:var(--ink2);">
+                        <div class="text-xs text-tr-muted mt-1" x-text="job.job_type_text + ' · ' + km(job.distance_km) + ' · ค่าส่ง ฿' + money(job.total_fee)"></div>
+                        <div class="text-xs mt-1 overflow-hidden text-ellipsis whitespace-nowrap"><i class="fas fa-store text-tr-muted w-3.5"></i> <span x-text="job.pickup.name || job.pickup.address || '-'"></span></div>
+                        <div class="text-xs overflow-hidden text-ellipsis whitespace-nowrap text-tr-muted"><i class="fas fa-flag-checkered w-3.5"></i> <span x-text="job.dropoff.area || job.dropoff.address || '-'"></span></div>
+                        <div class="flex flex-wrap gap-1 mt-1.5 text-xs text-tr-muted">
                             <span x-text="'รอบกระจาย ' + job.dispatch_round"></span>
                             <span x-show="job.dispatch_radius_km" x-text="'· รัศมี ' + job.dispatch_radius_km + ' กม.'"></span>
                             <span x-text="'· แจ้งแล้ว ' + job.candidates_count + ' คน'"></span>
-                            <span x-show="job.release_count > 0" x-text="'· ถูกคืนงาน ' + job.release_count + ' ครั้ง'" style="color:var(--w-bad);"></span>
+                            <span class="text-tr-danger" x-show="job.release_count > 0" x-text="'· ถูกคืนงาน ' + job.release_count + ' ครั้ง'"></span>
                             <span x-show="job.cod_amount > 0" x-text="'· COD ฿' + money(job.cod_amount)"></span>
                         </div>
-                        <div style="display:flex; gap:6px; margin-top:8px;">
-                            <a :href="job.url" class="tp-btn tp-btn-sm tp-btn-primary" style="flex:1;" @click.stop><i class="fas fa-up-right-from-square"></i> เปิดหน้างาน / มอบหมาย</a>
+                        <div class="flex gap-1.5 mt-2">
+                            <a :href="job.url" class="tr-btn tr-btn-sm tr-btn-primary flex-1" @click.stop><i class="fas fa-up-right-from-square"></i> เปิดหน้างาน / มอบหมาย</a>
                         </div>
                     </div>
                 </template>
-                <div x-show="loaded && pendingList().length === 0" style="text-align:center; color:var(--ink2); font-size:13px; padding:26px 8px;">
-                    <i class="fas fa-mug-hot" style="font-size:22px; opacity:.5; display:block; margin-bottom:6px;"></i>
+                <div class="text-center text-tr-muted text-sm py-6 px-2" x-show="loaded && pendingList().length === 0">
+                    <i class="fas fa-mug-hot text-xl opacity-50 block mb-1.5"></i>
                     ไม่มีงานรอไรเดอร์ตอนนี้
                 </div>
             </div>
         </div>
 
         {{-- ===== งานที่กำลังวิ่ง ===== --}}
-        <div class="tp-card" style="padding:16px;">
-            <div class="tp-section-h" style="margin-bottom:10px;"><i class="fas fa-truck-fast" style="color:var(--w-info);"></i> งานที่กำลังวิ่ง (<span class="tp-num" x-text="activeList().length"></span>)</div>
-            <div style="display:flex; flex-direction:column; gap:8px; max-height:520px; overflow-y:auto; padding:2px;">
+        <div class="tr-card p-4">
+            <div class="text-base font-semibold mb-2.5"><i class="text-tr-info fas fa-truck-fast"></i> งานที่กำลังวิ่ง (<span class="tr-num" x-text="activeList().length"></span>)</div>
+            <div class="flex flex-col gap-2 max-h-[520px] overflow-y-auto p-0.5">
                 <template x-for="job in activeList()" :key="'a' + job.id">
-                    <div class="tp-card" style="padding:11px 13px; cursor:pointer;" @click="focusActive(job)"
-                         :style="{ boxShadow: selectedKey === 'a' + job.id ? 'var(--inset-sm)' : 'var(--raise)' }">
-                        <div style="display:flex; justify-content:space-between; gap:8px; align-items:center;">
-                            <span class="tp-num" style="font-weight:700; font-size:13px;" x-text="'#' + job.job_number"></span>
-                            <span class="tp-pill" :style="pill(job.status === 'picked_up' || job.status === 'delivering' ? 'violet' : 'info')" x-text="job.status_text"></span>
+                    <div class="tr-card py-2.5 px-3 cursor-pointer" @click="focusActive(job)"
+                         :style="{ outline: selectedKey === 'a' + job.id ? '2px solid var(--tr-gold)' : 'none' }">
+                        <div class="flex justify-between gap-2 items-center">
+                            <span class="tr-num font-bold text-sm" x-text="'#' + job.job_number"></span>
+                            <span class="tr-pill" :style="pill(job.status === 'picked_up' || job.status === 'delivering' ? 'violet' : 'info')" x-text="job.status_text"></span>
                         </div>
-                        <div style="font-size:12px; margin-top:4px;"><i class="fas fa-motorcycle" style="color:var(--ink2); width:14px;"></i> <span x-text="job.rider ? job.rider.full_name : 'ไม่มีไรเดอร์'"></span>
-                            <a x-show="job.rider && job.rider.phone" :href="job.rider ? 'tel:' + job.rider.phone : '#'" class="w1-link" @click.stop x-text="job.rider ? job.rider.phone : ''"></a>
+                        <div class="text-xs mt-1"><i class="fas fa-motorcycle text-tr-muted w-3.5"></i> <span x-text="job.rider ? job.rider.full_name : 'ไม่มีไรเดอร์'"></span>
+                            <a x-show="job.rider && job.rider.phone" :href="job.rider ? 'tel:' + job.rider.phone : '#'" class="tr-link" @click.stop x-text="job.rider ? job.rider.phone : ''"></a>
                         </div>
-                        <div style="display:flex; flex-wrap:wrap; gap:5px; margin-top:6px;">
-                            <span class="tp-pill" :style="pill(job.gps_active ? 'ok' : 'bad')"><i class="fas" :class="job.gps_active ? 'fa-satellite-dish' : 'fa-triangle-exclamation'"></i> <span x-text="job.gps_active ? 'GPS ปกติ' : 'GPS หาย'"></span></span>
-                            <span class="tp-pill" x-show="job.gps_warning_count > 0" :style="pill('warn')" x-text="'เตือน GPS ' + job.gps_warning_count + ' ครั้ง'"></span>
-                            <span class="tp-pill" x-show="job.minutes_since_accept !== null" :style="pill(job.minutes_since_accept > 60 ? 'warn' : 'mute')" x-text="'รับงาน ' + minutesLabel(job.minutes_since_accept)"></span>
-                            <span class="tp-pill" x-show="job.cod_amount > 0" :style="pill('gold')" x-text="'COD ฿' + money(job.cod_amount)"></span>
+                        <div class="flex flex-wrap gap-1 mt-1.5">
+                            <span class="tr-pill" :style="pill(job.gps_active ? 'ok' : 'bad')"><i class="fas" :class="job.gps_active ? 'fa-satellite-dish' : 'fa-triangle-exclamation'"></i> <span x-text="job.gps_active ? 'GPS ปกติ' : 'GPS หาย'"></span></span>
+                            <span class="tr-pill" x-show="job.gps_warning_count > 0" :style="pill('warn')" x-text="'เตือน GPS ' + job.gps_warning_count + ' ครั้ง'"></span>
+                            <span class="tr-pill" x-show="job.minutes_since_accept !== null" :style="pill(job.minutes_since_accept > 60 ? 'warn' : 'mute')" x-text="'รับงาน ' + minutesLabel(job.minutes_since_accept)"></span>
+                            <span class="tr-pill" x-show="job.cod_amount > 0" :style="pill('gold')" x-text="'COD ฿' + money(job.cod_amount)"></span>
                         </div>
-                        <a :href="job.url" class="tp-btn tp-btn-sm" style="margin-top:8px; width:100%;" @click.stop><i class="fas fa-up-right-from-square"></i> เปิดหน้างาน</a>
+                        <a :href="job.url" class="tr-btn tr-btn-sm mt-2 w-full" @click.stop><i class="fas fa-up-right-from-square"></i> เปิดหน้างาน</a>
                     </div>
                 </template>
-                <div x-show="loaded && activeList().length === 0" style="text-align:center; color:var(--ink2); font-size:13px; padding:26px 8px;">
+                <div class="text-center text-tr-muted text-sm py-6 px-2" x-show="loaded && activeList().length === 0">
                     ไม่มีงานที่กำลังวิ่ง
                 </div>
             </div>
         </div>
 
         {{-- ===== ไรเดอร์ออนไลน์ ===== --}}
-        <div class="tp-card" style="padding:16px;">
-            <div class="tp-section-h" style="margin-bottom:10px;"><i class="fas fa-users" style="color:var(--w-ok);"></i> ไรเดอร์ออนไลน์ (<span class="tp-num" x-text="riderList().length"></span>)</div>
-            <div style="display:flex; flex-direction:column; gap:8px; max-height:520px; overflow-y:auto; padding:2px;">
+        <div class="tr-card p-4">
+            <div class="text-base font-semibold mb-2.5"><i class="text-tr-success fas fa-users"></i> ไรเดอร์ออนไลน์ (<span class="tr-num" x-text="riderList().length"></span>)</div>
+            <div class="flex flex-col gap-2 max-h-[520px] overflow-y-auto p-0.5">
                 <template x-for="rider in riderList()" :key="'r' + rider.id">
-                    <div class="tp-card" style="padding:10px 12px; cursor:pointer;" @click="focusRider(rider)"
-                         :style="{ boxShadow: selectedKey === 'r' + rider.id ? 'var(--inset-sm)' : 'var(--raise)' }">
-                        <div style="display:flex; justify-content:space-between; gap:8px; align-items:center;">
-                            <span style="font-weight:700; font-size:13px;" x-text="rider.full_name"></span>
-                            <span class="tp-pill" :style="pill(riderTone(rider))" x-text="riderLabel(rider)"></span>
+                    <div class="tr-card py-2.5 px-3 cursor-pointer" @click="focusRider(rider)"
+                         :style="{ outline: selectedKey === 'r' + rider.id ? '2px solid var(--tr-gold)' : 'none' }">
+                        <div class="flex justify-between gap-2 items-center">
+                            <span class="font-bold text-sm" x-text="rider.full_name"></span>
+                            <span class="tr-pill" :style="pill(riderTone(rider))" x-text="riderLabel(rider)"></span>
                         </div>
-                        <div style="font-size:11.5px; color:var(--ink2); margin-top:3px;">
+                        <div class="text-xs text-tr-muted mt-0.5">
                             <span x-text="ago(rider.last_location_update)"></span>
-                            <span x-show="!rider.has_location_consent" style="color:var(--w-bad);"> · ยังไม่ยินยอมแชร์ตำแหน่ง (รับงานไม่ได้)</span>
+                            <span class="text-tr-danger" x-show="!rider.has_location_consent"> · ยังไม่ยินยอมแชร์ตำแหน่ง (รับงานไม่ได้)</span>
                         </div>
-                        <a :href="rider.url" class="w1-link" style="font-size:12px;" @click.stop>โปรไฟล์ →</a>
+                        <a :href="rider.url" class="tr-link text-xs" @click.stop>โปรไฟล์ →</a>
                     </div>
                 </template>
-                <div x-show="loaded && riderList().length === 0" style="text-align:center; color:var(--ink2); font-size:13px; padding:26px 8px;">
+                <div class="text-center text-tr-muted text-sm py-6 px-2" x-show="loaded && riderList().length === 0">
                     ไม่มีไรเดอร์ออนไลน์
                 </div>
             </div>
@@ -386,7 +366,7 @@
             pill(tone) {
                 /* คืนเป็น object เพื่อให้ Alpine รวมกับ style เดิม (ไม่ทับ display ของ x-show) */
                 const v = W1Map.toneVar(tone);
-                return { background: 'color-mix(in srgb, var(' + v + ') 17%, transparent)', color: 'color-mix(in srgb, var(' + v + ') 74%, var(--ink))' };
+                return { color: 'var(' + v + ')' };
             },
             minutesLabel(min) {
                 if (min === null || min === undefined) return '-';

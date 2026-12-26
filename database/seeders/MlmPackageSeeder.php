@@ -36,7 +36,7 @@ class MlmPackageSeeder extends Seeder
      */
     private function freshInstallMode(): void
     {
-        $this->command->info('🌱 Fresh install: Seeding all MLM packages...');
+        $this->command->info('🌱 Fresh install: Seeding all network packages...');
 
         $packages = $this->getAllPackages();
 
@@ -44,7 +44,7 @@ class MlmPackageSeeder extends Seeder
             MlmPackage::create($package);
         }
 
-        $this->command->info('✅ Created 5 MLM Packages: Bronze, Silver, Gold, Diamond, Premier');
+        $this->command->info('✅ Created 5 network packages: Bronze, Silver, Gold, Diamond, Premier');
     }
 
     /**
@@ -52,7 +52,7 @@ class MlmPackageSeeder extends Seeder
      */
     private function updateMode(): void
     {
-        $this->command->warn('⚠️  Existing MLM packages detected!');
+        $this->command->warn('⚠️  Existing network packages detected!');
         $this->command->info('   Running in UPDATE mode (adding missing packages only)...');
 
         $packages = $this->getAllPackages();
@@ -70,7 +70,7 @@ class MlmPackageSeeder extends Seeder
         }
 
         if ($added > 0) {
-            $this->command->info("✅ Added {$added} new MLM packages.");
+            $this->command->info("✅ Added {$added} new network packages.");
         }
 
         if ($skipped > 0) {
@@ -88,8 +88,8 @@ class MlmPackageSeeder extends Seeder
                 'name' => 'Bronze Package',
                 'name_th' => 'แพคเกจ Bronze',
                 'slug' => 'bronze-package',
-                'description' => 'Perfect starter package for new members. Get started with MLM business today!',
-                'description_th' => 'แพคเกจเริ่มต้นที่เหมาะสำหรับสมาชิกใหม่ เริ่มต้นธุรกิจ MLM ได้ง่ายๆ',
+                'description' => 'Perfect starter package for new members. Get started with your network business today!',
+                'description_th' => 'แพคเกจเริ่มต้นที่เหมาะสำหรับสมาชิกใหม่ เริ่มต้นธุรกิจเครือข่ายได้ง่ายๆ',
                 'price' => 990.00,
                 'pv_value' => 990.00,
                 'color' => '#CD7F32',
@@ -97,15 +97,14 @@ class MlmPackageSeeder extends Seeder
                 'sort_order' => 1,
                 'badge' => null,
                 'features' => [
-                    'เริ่มต้นธุรกิจ MLM',
+                    'เริ่มต้นธุรกิจเครือข่าย',
                     'รับค่าคอมมิชชันตามแผนหลัก',
                     'เข้าถึงระบบ Back Office',
                     'สนับสนุนทีมงาน 24/7',
                 ],
                 'products' => [], // จะตั้งค่าภายหลังจากแอดมิน
                 'benefits' => [
-                    'ถอนเงินขั้นต่ำ 500 บาท',
-                    'ถอนได้ 2 ครั้งต่อเดือน',
+                    'ถอนเงินเข้าบัญชีได้ ขั้นต่ำและค่าธรรมเนียมเท่ากันทุกแพ็กเกจ',
                 ],
                 'max_downline' => null, // unlimited
                 'max_withdrawal_per_month' => 2,
@@ -137,8 +136,7 @@ class MlmPackageSeeder extends Seeder
                 ],
                 'products' => [], // จะตั้งค่าภายหลังจากแอดมิน
                 'benefits' => [
-                    'ถอนเงินขั้นต่ำ 300 บาท',
-                    'ถอนได้ 4 ครั้งต่อเดือน',
+                    'ถอนเงินเข้าบัญชีได้ ขั้นต่ำและค่าธรรมเนียมเท่ากันทุกแพ็กเกจ',
                     'รับโบนัสพิเศษ 5%',
                 ],
                 'max_downline' => null,
@@ -172,8 +170,7 @@ class MlmPackageSeeder extends Seeder
                 ],
                 'products' => [], // จะตั้งค่าภายหลังจากแอดมิน
                 'benefits' => [
-                    'ถอนเงินขั้นต่ำ 200 บาท',
-                    'ถอนได้ 8 ครั้งต่อเดือน',
+                    'ถอนเงินเข้าบัญชีได้ ขั้นต่ำและค่าธรรมเนียมเท่ากันทุกแพ็กเกจ',
                     'รับโบนัสพิเศษ 10%',
                     'เครดิตโฆษณาฟรี 1,000 บาท',
                 ],
@@ -209,8 +206,7 @@ class MlmPackageSeeder extends Seeder
                 ],
                 'products' => [], // จะตั้งค่าภายหลังจากแอดมิน
                 'benefits' => [
-                    'ถอนเงินขั้นต่ำ 100 บาท',
-                    'ถอนได้ไม่จำกัดครั้ง',
+                    'ถอนเงินเข้าบัญชีได้ ขั้นต่ำและค่าธรรมเนียมเท่ากันทุกแพ็กเกจ',
                     'รับโบนัสพิเศษ 15%',
                     'เครดิตโฆษณาฟรี 3,000 บาท',
                     'ของขวัญพิเศษรายไตรมาส',
@@ -248,8 +244,7 @@ class MlmPackageSeeder extends Seeder
                 ],
                 'products' => [], // จะตั้งค่าภายหลังจากแอดมิน
                 'benefits' => [
-                    'ถอนเงินไม่มีขั้นต่ำ',
-                    'ถอนได้ไม่จำกัดครั้ง',
+                    'ถอนเงินเข้าบัญชีได้ ขั้นต่ำและค่าธรรมเนียมเท่ากันทุกแพ็กเกจ',
                     'รับโบนัสพิเศษ 20%',
                     'เครดิตโฆษณาฟรี 10,000 บาท',
                     'ของขวัญพิเศษรายเดือน',

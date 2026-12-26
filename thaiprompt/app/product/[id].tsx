@@ -15,11 +15,12 @@
  * - ซื้อเลย: ใส่ตะกร้าแล้วไปหน้าชำระเงิน ไม่ลบของเดิมในตะกร้าโดยไม่ถาม
  */
 
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
   FlatList,
+  Pressable,
   Share,
   StatusBar,
   StyleSheet,
@@ -66,10 +67,12 @@ import {
   RoyalHeader,
   Screen,
   SectionHeader,
+  TpixPrice,
   formatBaht,
   resultHaptic,
 } from '@/components/ui';
 import { useTheme, spacing, typography } from '@/theme';
+import { EveDockButton, TourTarget } from '@/components/eve/tour/EveTour';
 
 /** ลิงก์หน้าสินค้าบนเว็บ (ไม่มีรหัสแนะนำ — แชร์แบบลิงก์สินค้าเฉยๆ) */
 const productWebUrl = (p: ShopProductDetail): string =>
@@ -101,6 +104,8 @@ export default function ProductDetailScreen() {
   const [error, setError] = useState<{ message: string; notFound: boolean } | null>(null);
   const [quantity, setQuantity] = useState(1);
   const [imageIndex, setImageIndex] = useState(0);
+  /** ตัวเลือกที่ลูกค้าเลือกในแต่ละกลุ่ม (null = ยังไม่เลือก) */
+  const [pick, setPick] = useState<(string | null)[]>([]);
   const mountedRef = useRef(true);
 
   useEffect(() => {
@@ -128,6 +133,7 @@ export default function ProductDetailScreen() {
         reviews: Array.isArray(result.data.reviews) ? result.data.reviews : [],
       });
       setQuantity(1);
+      setPick([]);
     } else if (!result.success) {
       setError({ message: result.message, notFound: result.status === 404 });
     }
@@ -142,10 +148,65 @@ export default function ProductDetailScreen() {
   const images = product
     ? (product.images && product.images.length > 0 ? product.images : product.image ? [product.image] : [])
     : [];
-  const hasDiscount = !!product?.original_price && product.original_price > product.price;
-  const maxQty = Math.max(1, Math.min(99, product?.stock ?? 99));
-  const blockReason = product?.purchase_block_reason || (!product?.in_stock ? 'สินค้าหมดชั่วคราว' : null);
-  const canBuy = !!product && !product.is_affiliate && product.can_add_to_cart && !blockReason;
+  // ---------- ตัวเลือกสินค้า (สี/ขนาด) ----------
+  const options = product?.options && product.options.groups.length > 0 ? product.options : null;
+  const variant = useMemo(() => {
+    if (!options) return null;
+    if (options.groups.some((_, gi) => !pick[gi])) return null;
+    return options.variants.find((v) => v.values.every((x, i) => x === pick[i])) ?? null;
+  }, [options, pick]);
+  /** ตัวเลือกนี้ยังเลือกได้ไหม (มีแบบที่ซื้อได้ ตรงกับกลุ่มอื่นที่เลือกไว้) */
+  const optionAvailable = (gi: number, value: string) =>
+    !!options &&
+    options.variants.some(
+      (v) => v.buyable && v.values[gi] === value && v.values.every((x, i) => i === gi || !pick[i] || x === pick[i])
+    );
+  const choose = (gi: number, value: string) => {
+    const next = options ? options.groups.map((_, i) => pick[i] ?? null) : [];
+    next[gi] = next[gi] === value ? null : value;
+    setPick(next);
+  };
+  const optionPrices = options
+    ? (options.variants.some((v) => v.buyable) ? options.variants.filter((v) => v.buyable) : options.variants).map((v) => v.price)
+    : [];
+  const priceFrom = optionPrices.length > 0 ? Math.min(...optionPrices) : product?.price ?? 0;
+  const priceTo = optionPrices.length > 0 ? Math.max(...optionPrices) : priceFrom;
+  const unitPrice = variant ? variant.price : options ? priceFrom : product?.price ?? 0;
+  const missingGroups = options ? options.groups.filter((_, gi) => !pick[gi]).map((g) => g.name) : [];
+
+  const hasDiscount = !options && !!product?.original_price && product.original_price > product.price;
+  const maxQty = options
+    ? Math.max(1, Math.min(99, variant?.stock ?? 99))
+    : Math.max(1, Math.min(99, product?.stock ?? 99));
+  const blockReason = options
+    ? options.block_reason || (!options.variants.some((v) => v.buyable) ? 'สินค้าหมดชั่วคราว' : null)
+    : product?.purchase_block_reason || (!product?.in_stock ? 'สินค้าหมดชั่วคราว' : null);
+  const canBuy = options
+    ? !!product && !product.is_affiliate && !blockReason
+    : !!product && !product.is_affiliate && product.can_add_to_cart && !blockReason;
+
+  // เปลี่ยนตัวเลือก → จำนวนไม่เกินสต็อกของแบบนั้น
+  useEffect(() => {
+    setQuantity((q) => Math.min(q, maxQty));
+  }, [maxQty]);
+
+  /**
+   * id ที่ใส่ตะกร้า: สินค้าที่มีตัวเลือก = id ของแบบที่เลือก
+   * ยังเลือกไม่ครบ / แบบนั้นซื้อไม่ได้ → บอกลูกค้า แล้วคืน null
+   */
+  const resolveBuyId = (): number | null => {
+    if (!product) return null;
+    if (!options) return product.id;
+    if (!variant) {
+      Alert.alert('เลือกตัวเลือกก่อน', `กรุณาเลือก ${missingGroups.join(' และ ')} ก่อนสั่งซื้อ`);
+      return null;
+    }
+    if (!variant.buyable) {
+      Alert.alert('สั่งซื้อไม่ได้', variant.reason || 'ตัวเลือกนี้สั่งซื้อไม่ได้ในขณะนี้');
+      return null;
+    }
+    return variant.id;
+  };
 
   // ---------- หัวลอยบนรูป: เลื่อนพ้นรูปแล้วพื้นน้ำเงิน + ชื่อสินค้าค่อยๆ ปรากฏ (หน้าตาเท่านั้น) ----------
   // จำกัดความสูงบนแท็บเล็ต ไม่ให้รูปกินทั้งจอ
@@ -187,18 +248,28 @@ export default function ProductDetailScreen() {
   };
 
   const handleAddToCart = async () => {
-    if (!product || !requireLogin()) return;
-    const result = await addToCart(product.id, quantity);
-    if (!mountedRef.current) return;
-    if (!result.success) {
-      showAddError('ใส่ตะกร้าไม่สำเร็จ', result);
-      return;
+    // กันกดซ้ำ: server "บวกจำนวนเพิ่ม" ทุกครั้งที่ใส่ตะกร้า (ShopCartService) — แตะรัว/แตะพร้อม "ซื้อเลย" = ของเกิน
+    if (!product || buyingRef.current) return;
+    const buyId = resolveBuyId();
+    if (buyId === null || !requireLogin()) return;
+    buyingRef.current = true;
+    const name = variant ? `${product.name} (${variant.label})` : product.name;
+    const qty = quantity;
+    try {
+      const result = await addToCart(buyId, qty);
+      if (!mountedRef.current) return;
+      if (!result.success) {
+        showAddError('ใส่ตะกร้าไม่สำเร็จ', result);
+        return;
+      }
+      resultHaptic('success');
+      Alert.alert('ใส่ตะกร้าแล้ว', `${name} × ${qty}`, [
+        { text: 'ช้อปต่อ', style: 'cancel' },
+        { text: 'ดูตะกร้า', onPress: () => router.push('/cart') },
+      ]);
+    } finally {
+      buyingRef.current = false;
     }
-    resultHaptic('success');
-    Alert.alert('ใส่ตะกร้าแล้ว', `${product.name} × ${quantity}`, [
-      { text: 'ช้อปต่อ', style: 'cancel' },
-      { text: 'ดูตะกร้า', onPress: () => router.push('/cart') },
-    ]);
   };
 
   /** ไปชำระเงิน — ถ้าตะกร้ามีสินค้าอื่นอยู่ด้วย ถามก่อนว่าจะสั่งรวมหรือไปจัดการตะกร้า (ไม่ลบของผู้ใช้เอง) */
@@ -243,8 +314,10 @@ export default function ProductDetailScreen() {
    * - มีอยู่แล้วคนละจำนวน → ถามก่อนว่าจะสั่งกี่ชิ้น (ไม่บวกเพิ่มเงียบๆ)
    */
   const handleBuyNow = async () => {
-    if (!product || !requireLogin() || buyingRef.current) return;
-    const productId = product.id;
+    if (!product || buyingRef.current) return;
+    const buyId = resolveBuyId();
+    if (buyId === null || !requireLogin()) return;
+    const productId = buyId;
 
     buyingRef.current = true;
     let current: Awaited<ReturnType<typeof refreshCart>>;
@@ -384,6 +457,7 @@ export default function ProductDetailScreen() {
         contentContainerStyle={{ paddingBottom: bottomSpace }}
       >
         {/* ---------- รูปสินค้า (ชนขอบบน) ---------- */}
+        <TourTarget id="order.product.gallery">
         <View style={[styles.hero, { height: heroHeight, backgroundColor: colors.inset }]}>
           {images.length > 0 ? (
             <FlatList
@@ -437,6 +511,7 @@ export default function ProductDetailScreen() {
             </View>
           )}
         </View>
+        </TourTarget>
 
         <View style={[styles.body, { marginTop: -CARD_OVERLAP }]}>
           {/* ---------- ชื่อ + ราคา (การ์ดซ้อนรูป) ---------- */}
@@ -450,11 +525,22 @@ export default function ProductDetailScreen() {
             )}
             <Text style={[typography.serif, styles.name, { color: colors.textStrong }]}>{product.name}</Text>
 
-            <View style={styles.priceRow}>
-              <PriceText amount={product.price} size="xl" tone="gold" />
-              {hasDiscount && <PriceText amount={product.original_price} size="sm" tone="muted" strike bold={false} />}
-            </View>
+            <TourTarget id="order.product.price">
+              <View style={styles.priceRow}>
+                <PriceText amount={unitPrice} size="xl" tone="gold" />
+                {options && !variant && priceTo > priceFrom && (
+                  <>
+                    <Text style={[typography.bodySm, { color: colors.textMuted }]}>ถึง</Text>
+                    <PriceText amount={priceTo} size="md" tone="gold" />
+                  </>
+                )}
+                {hasDiscount && <PriceText amount={product.original_price} size="sm" tone="muted" strike bold={false} />}
+              </View>
+              {/* 🪙 ราคาเหรียญ TPIX ตามราคาจริงจาก DEX (ไม่มีข้อมูล = ไม่แสดง) */}
+              <TpixPrice tpix={product.tpix} variant="detailed" style={styles.tpixBox} />
+            </TourTarget>
 
+            <TourTarget id="order.product.rating">
             <View style={styles.ratingRow}>
               {product.review_count > 0 ? (
                 <>
@@ -471,23 +557,92 @@ export default function ProductDetailScreen() {
                 </Text>
               )}
             </View>
+            </TourTarget>
 
-            {canBuy && product.stock !== null && product.stock !== undefined && (
+            {options && canBuy && (
+              <TourTarget id="order.product.options" filled={!!variant?.buyable}>
+                <View style={styles.options}>
+                  {options.groups.map((group, gi) => (
+                    <View key={`${group.name}-${gi}`} style={styles.optionGroup}>
+                      <Text style={[typography.bodyStrong, { color: colors.textStrong }]}>
+                        {group.name}
+                        {pick[gi] ? <Text style={[typography.bodySm, { color: colors.textMuted }]}>{`: ${pick[gi]}`}</Text> : null}
+                      </Text>
+                      <View style={styles.optionChips} accessibilityRole="radiogroup" accessibilityLabel={group.name}>
+                        {group.values.map((value) => {
+                          const selected = pick[gi] === value;
+                          const available = optionAvailable(gi, value);
+                          return (
+                            <Pressable
+                              key={value}
+                              onPress={() => choose(gi, value)}
+                              accessibilityRole="radio"
+                              accessibilityState={{ selected }}
+                              accessibilityLabel={available ? value : `${value} หมดหรือปิดขาย`}
+                              style={[
+                                styles.optionChip,
+                                {
+                                  backgroundColor: selected ? colors.gold : colors.surface,
+                                  borderColor: selected ? colors.goldDeep : colors.border,
+                                  opacity: available || selected ? 1 : 0.45,
+                                },
+                              ]}
+                            >
+                              <Text
+                                style={[
+                                  typography.bodySm,
+                                  styles.bold,
+                                  {
+                                    color: selected ? colors.textStrong : colors.text,
+                                    textDecorationLine: available ? 'none' : 'line-through',
+                                  },
+                                ]}
+                              >
+                                {value}
+                              </Text>
+                            </Pressable>
+                          );
+                        })}
+                      </View>
+                    </View>
+                  ))}
+                  {variant && !variant.buyable && (
+                    <NoticeBanner tone="danger" text={variant.reason || 'ตัวเลือกนี้สั่งซื้อไม่ได้ในขณะนี้'} />
+                  )}
+                </View>
+              </TourTarget>
+            )}
+
+            {options && canBuy && variant?.buyable && variant.stock !== null && (
               <MetaItem
                 icon="package"
-                text={Number(product.stock) <= 5 ? `เหลือเพียง ${product.stock} ชิ้น` : `มีสินค้า ${product.stock} ชิ้น`}
-                color={Number(product.stock) <= 5 ? colors.warning : colors.textMuted}
+                text={variant.stock <= 5 ? `เหลือเพียง ${variant.stock} ชิ้น` : `มีสินค้า ${variant.stock} ชิ้น`}
+                color={variant.stock <= 5 ? colors.warning : colors.textMuted}
                 style={styles.stock}
               />
             )}
 
+            {!options && canBuy && product.stock !== null && product.stock !== undefined && (
+              <TourTarget id="order.product.stock">
+                <MetaItem
+                  icon="package"
+                  text={Number(product.stock) <= 5 ? `เหลือเพียง ${product.stock} ชิ้น` : `มีสินค้า ${product.stock} ชิ้น`}
+                  color={Number(product.stock) <= 5 ? colors.warning : colors.textMuted}
+                  style={styles.stock}
+                />
+              </TourTarget>
+            )}
+
             {!!blockReason && !product.is_affiliate && (
-              <NoticeBanner tone="danger" text={blockReason} style={styles.blockReason} />
+              <TourTarget id="order.product.unavailable">
+                <NoticeBanner tone="danger" text={blockReason} style={styles.blockReason} />
+              </TourTarget>
             )}
           </Card3D>
 
           {/* ---------- ร้านค้า ---------- */}
           {product.store && (
+            <TourTarget id="order.product.shop">
             <Card3D
               onPress={() => router.push(`/store/${product.store!.id}` as never)}
               padding={spacing.md}
@@ -512,19 +667,22 @@ export default function ProductDetailScreen() {
                 </View>
               </View>
             </Card3D>
+            </TourTarget>
           )}
 
           {/* ---------- รายละเอียด ---------- */}
-          <SectionHeader title="รายละเอียดสินค้า" style={styles.section} />
-          <Card3D padding={spacing.lg} shadow="sm">
-            <Text style={[typography.body, { color: colors.text }]}>
-              {stripHtml(product.description_full || product.description) || 'ร้านยังไม่ได้ใส่รายละเอียดสินค้า'}
-            </Text>
-          </Card3D>
+          <TourTarget id="order.product.details">
+            <SectionHeader title="รายละเอียดสินค้า" style={styles.section} />
+            <Card3D padding={spacing.lg} shadow="sm">
+              <Text style={[typography.body, { color: colors.text }]}>
+                {stripHtml(product.description_full || product.description) || 'ร้านยังไม่ได้ใส่รายละเอียดสินค้า'}
+              </Text>
+            </Card3D>
+          </TourTarget>
 
           {/* ---------- รีวิว ---------- */}
           {product.reviews.length > 0 && (
-            <>
+            <TourTarget id="order.product.reviews">
               <SectionHeader title="รีวิวจากผู้ซื้อ" style={styles.section} />
               <Card3D padding={0} shadow="sm">
                 {product.reviews.slice(0, 5).map((r, index) => (
@@ -560,14 +718,16 @@ export default function ProductDetailScreen() {
                   </View>
                 ))}
               </Card3D>
-            </>
+            </TourTarget>
           )}
 
           {/* ---------- แชร์ (ลิงก์สินค้าเฉยๆ) ---------- */}
-          <View style={styles.shareRow}>
-            <Button3D title="แชร์สินค้า" icon="share-network" variant="secondary" size="sm" onPress={share} style={styles.flex} />
-            <Button3D title="คัดลอกลิงก์" icon="link" variant="secondary" size="sm" onPress={copyLink} style={styles.flex} />
-          </View>
+          <TourTarget id="order.product.save-share">
+            <View style={styles.shareRow}>
+              <Button3D title="แชร์สินค้า" icon="share-network" variant="secondary" size="sm" onPress={share} style={styles.flex} />
+              <Button3D title="คัดลอกลิงก์" icon="link" variant="secondary" size="sm" onPress={copyLink} style={styles.flex} />
+            </View>
+          </TourTarget>
         </View>
       </Animated.ScrollView>
 
@@ -577,6 +737,7 @@ export default function ProductDetailScreen() {
           <LinearGradient colors={gradients.hero} start={{ x: 0, y: 0 }} end={{ x: 0, y: 1 }} style={StyleSheet.absoluteFill} />
         </Animated.View>
         <OnHeaderProvider value>
+          <TourTarget id="order.product.topbar" pointerEvents="box-none">
           <View style={styles.topRow} pointerEvents="box-none">
             <View style={[styles.glassWrap, { backgroundColor: PHOTO_SCRIM }]}>
               <GlassIconButton icon="caret-left" weight="bold" size={42} accessibilityLabel="ย้อนกลับ" onPress={goBack} />
@@ -591,6 +752,7 @@ export default function ProductDetailScreen() {
                 {product.name}
               </Text>
             </Animated.View>
+            <EveDockButton size={42} style={{ backgroundColor: PHOTO_SCRIM }} />
             <View style={[styles.glassWrap, { backgroundColor: PHOTO_SCRIM }]}>
               <GlassIconButton icon="share-network" size={42} accessibilityLabel="แชร์สินค้า" onPress={share} />
             </View>
@@ -600,42 +762,52 @@ export default function ProductDetailScreen() {
               </View>
             )}
           </View>
+          </TourTarget>
         </OnHeaderProvider>
       </View>
 
       {/* ---------- แถบปุ่มล่าง ---------- */}
       <StickyBar>
         {canBuy && (
+          <TourTarget id="order.product.qty">
           <View style={styles.qtyRow}>
             <View style={styles.flex}>
               <Text style={[typography.caption, { color: colors.textMuted }]}>ราคารวม</Text>
-              <PriceText amount={product.price * quantity} size="lg" tone="strong" />
+              <PriceText amount={unitPrice * quantity} size="lg" tone="strong" />
+              {!options && <TpixPrice tpix={product.tpix} thb={product.price * quantity} quantity={quantity} size="xs" />}
             </View>
             <QuantityStepper value={quantity} min={1} max={maxQty} onChange={setQuantity} />
           </View>
+          </TourTarget>
         )}
         <View style={styles.ctaRow}>
           {product.is_affiliate ? (
-            <Button3D title="ซื้อที่ร้านต้นทาง" icon="arrow-square-out" size="lg" fullWidth onPress={openAffiliate} />
+            <TourTarget id="order.product.affiliate-buy" style={styles.tourRow}>
+              <Button3D title="ซื้อที่ร้านต้นทาง" icon="arrow-square-out" size="lg" fullWidth onPress={openAffiliate} />
+            </TourTarget>
           ) : (
             <>
-              <Button3D
-                title="ใส่ตะกร้า"
-                icon="shopping-cart-simple"
-                variant="navy"
-                size="lg"
-                disabled={!canBuy}
-                onPress={handleAddToCart}
-                style={styles.flex}
-              />
-              <Button3D
-                title="ซื้อเลย"
-                icon="lightning"
-                size="lg"
-                disabled={!canBuy}
-                onPress={handleBuyNow}
-                style={styles.flex}
-              />
+              <TourTarget id="order.product.add-cart" filled={canBuy} style={styles.tourRow}>
+                <Button3D
+                  title="ใส่ตะกร้า"
+                  icon="shopping-cart-simple"
+                  variant="navy"
+                  size="lg"
+                  disabled={!canBuy}
+                  onPress={handleAddToCart}
+                  style={styles.flex}
+                />
+              </TourTarget>
+              <TourTarget id="order.product.buy-now" style={styles.tourRow}>
+                <Button3D
+                  title="ซื้อเลย"
+                  icon="lightning"
+                  size="lg"
+                  disabled={!canBuy}
+                  onPress={handleBuyNow}
+                  style={styles.flex}
+                />
+              </TourTarget>
             </>
           )}
         </View>
@@ -706,6 +878,9 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
     marginTop: spacing.xs,
   },
+  tpixBox: {
+    marginTop: spacing.sm,
+  },
   ratingRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -715,6 +890,27 @@ const styles = StyleSheet.create({
   },
   stock: {
     marginTop: spacing.sm,
+  },
+  options: {
+    marginTop: spacing.md,
+    gap: spacing.md,
+  },
+  optionGroup: {
+    gap: spacing.xs,
+  },
+  optionChips: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing.xs,
+  },
+  optionChip: {
+    minHeight: 40,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.xs,
+    borderRadius: 999,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   blockReason: {
     marginTop: spacing.md,
@@ -807,5 +1003,10 @@ const styles = StyleSheet.create({
   ctaRow: {
     flexDirection: 'row',
     gap: spacing.md,
+  },
+  /** กรอบจุดสอนของน้อง Eve รอบปุ่มในแถวล่าง — กว้างเท่าปุ่มเดิม (ปุ่มยืด flex ตามแนวนอน) */
+  tourRow: {
+    flex: 1,
+    flexDirection: 'row',
   },
 });

@@ -6,7 +6,6 @@ use App\Exceptions\SocialLoginRefusedException;
 use App\Http\Controllers\Controller;
 use App\Models\GoogleOAuthSetting;
 use App\Models\MlmMember;
-use App\Models\Setting;
 use App\Models\User;
 use App\Models\Wallet;
 use App\Rules\NotReservedEmailDomain;
@@ -60,6 +59,9 @@ class GoogleLoginController extends Controller
      */
     public function redirect(Request $request): RedirectResponse|View
     {
+        // ล็อกอินปกติ → ทิ้ง flow ของ Juntra ที่ค้าง (ไม่งั้น callback เด้งไป Juntra พร้อม access_denied)
+        app(\App\Services\Auth\FreshSocialOAuth::class)->abandonUnlessStarting($request);
+
         $mobileToken = MobileAppLogin::text($request->query('mobile_token'));
         $mobileState = MobileAppLogin::text($request->query('state'));
         $fromApp = $request->has('mobile_token');
@@ -108,9 +110,16 @@ class GoogleLoginController extends Controller
 
         // รหัสผู้แนะนำ (สมัครใหม่ผ่านลิงก์เชิญ)
         Session::forget('google_login_referral');
-        $ref = MobileAppLogin::text($request->query('ref'));
-        if ($ref !== '' && strlen($ref) <= 64) {
+        // ไม่มี ?ref → ใช้รหัสจากลิงก์เชิญที่เพิ่งเปิด (PendingReferral) ไม่ให้ผู้ชวนหาย
+        $ref = (string) \App\Support\PendingReferral::resolve($request->query('ref'));
+        if ($ref !== '') {
             Session::put('google_login_referral', $ref);
+        }
+
+        // 🧭 (2026-12-17) ประเภทสมาชิกที่เลือกตอนสมัคร (ผู้บริโภค/นักธุรกิจ) — ไม่ส่งมา = ผู้บริโภค
+        Session::forget('google_login_member_type');
+        if (in_array($request->query('member_type'), MlmMember::TYPES, true)) {
+            Session::put('google_login_member_type', $request->query('member_type'));
         }
 
         // มาจากหน้าไหน (login/register) — ใช้พากลับเมื่อผิดพลาด
@@ -127,12 +136,19 @@ class GoogleLoginController extends Controller
      */
     public function callback(Request $request): RedirectResponse|View
     {
+        $bridge = app(\App\Services\Auth\FreshSocialOAuth::class);
+        if ($bridge->active($request) && ! $bridge->acceptCallback($request, 'google')) {
+            return $bridge->deny($request);
+        }
         // ข้อมูลการล็อกอินจากแอป อ่านจาก session เท่านั้น (ใช้ครั้งเดียว)
         $mobile = $this->mobileLogin->pull('google');
         $origin = Session::pull('google_login_origin', 'login');
         $errorRoute = $origin === 'register' ? 'register' : 'login';
 
-        $fail = function (string $message) use ($mobile, $errorRoute): RedirectResponse {
+        $fail = function (string $message) use ($mobile, $errorRoute, $bridge, $request): RedirectResponse {
+            if ($bridge->active($request)) {
+                return $bridge->deny($request);
+            }
             Session::forget(['google_login_redirect', 'google_login_referral']);
 
             if ($mobile) {
@@ -220,6 +236,10 @@ class GoogleLoginController extends Controller
             Session::forget(['google_login_redirect', 'google_login_referral']);
 
             return $this->mobileLogin->authorize($user, $mobile['token'], $mobile['state'], 'google');
+        }
+
+        if ($bridge->active($request)) {
+            return $bridge->complete($request, 'google', $user);
         }
 
         Auth::login($user, true);
@@ -346,7 +366,7 @@ class GoogleLoginController extends Controller
             }
 
             // Wallet พร้อมรับคอมมิชชั่นทันที
-            Wallet::firstOrCreate(
+            Wallet::personal()->firstOrCreate(
                 ['user_id' => $user->id],
                 ['balance' => 0, 'currency' => 'THB', 'status' => 'active']
             );
@@ -356,7 +376,9 @@ class GoogleLoginController extends Controller
                 $sponsor = $this->resolveSponsor();
 
                 if ($sponsor) {
-                    app(FortuneAffiliateService::class)->enrollUserUnderSponsor($user, $sponsor);
+                    $member = app(FortuneAffiliateService::class)->enrollUserUnderSponsor($user, $sponsor);
+                    // เลือกนักธุรกิจ → ต่อเข้าผังผู้บริหารใต้ผู้แนะนำจริง
+                    app(\App\Services\ManagementTreeService::class)->applySignupChoice($member, Session::pull('google_login_member_type'));
                 } else {
                     Log::warning('Google OAuth: ไม่พบผู้แนะนำ — ข้ามการต่อสายงาน', ['user_id' => $user->id]);
                 }
@@ -381,23 +403,11 @@ class GoogleLoginController extends Controller
      */
     protected function resolveSponsor(): ?MlmMember
     {
+        // 2026-12-16: ใช้แกนเดียวกับทุกช่องทาง — รับรหัสเก่า, รหัสของสมาชิกที่ถูกระงับใช้ไม่ได้ (ตกไปผู้แนะนำตั้งต้น)
         $ref = Session::get('google_login_referral');
-        if (is_string($ref) && $ref !== '') {
-            $member = MlmMember::where('member_code', $ref)->first();
-            if ($member) {
-                return $member;
-            }
-        }
+        $sponsor = is_string($ref) && $ref !== '' ? app(\App\Services\ReferralShareService::class)->sponsorFromCode($ref) : null;
 
-        $defaultCode = Setting::get('default_sponsor_member_code');
-        if (! empty($defaultCode)) {
-            $member = MlmMember::where('member_code', $defaultCode)->first();
-            if ($member) {
-                return $member;
-            }
-        }
-
-        return app(FortuneAffiliateService::class)->defaultSponsor();
+        return $sponsor ?? app(FortuneAffiliateService::class)->signupDefaultSponsor();
     }
 
     /**

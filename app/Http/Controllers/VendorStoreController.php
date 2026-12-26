@@ -3,10 +3,10 @@
 namespace App\Http\Controllers;
 
 use App\Models\Product;
-use App\Models\ProductCategory;
 use App\Models\StoreLayoutSetting;
 use App\Models\VendorStore;
 use App\Services\CashbackService;
+use App\Services\Shop\StorefrontService;
 use App\Services\ShippingService;
 use App\Services\WalletService;
 use Illuminate\Http\Request;
@@ -65,110 +65,39 @@ class VendorStoreController extends Controller
             ->with(['owner', 'package'])
             ->firstOrFail();
 
-        // Build products query
-        $query = Product::where('seller_id', $store->user_id)
-            ->where('is_active', true)
-            ->with(['category', 'images']);
-
-        // Category filter
-        if ($request->filled('category')) {
-            $query->whereHas('category', function ($q) use ($request) {
-                $q->where('slug', $request->category);
-            });
-        }
-
-        // Search filter
-        if ($request->filled('search')) {
-            $search = $request->search;
-            $query->where(function ($q) use ($search) {
-                $q->where('name', 'like', "%{$search}%")
-                    ->orWhere('description', 'like', "%{$search}%")
-                    ->orWhere('short_description', 'like', "%{$search}%");
-            });
-        }
-
-        // Price range filter
-        if ($request->filled('min_price')) {
-            $query->where('price', '>=', $request->min_price);
-        }
-        if ($request->filled('max_price')) {
-            $query->where('price', '<=', $request->max_price);
-        }
-
-        // Sort
-        $sortBy = $request->get('sort', 'latest');
-        switch ($sortBy) {
-            case 'price_low':
-                $query->orderBy('price', 'asc');
-                break;
-            case 'price_high':
-                $query->orderBy('price', 'desc');
-                break;
-            case 'popular':
-                $query->orderBy('sales_count', 'desc');
-                break;
-            case 'rating':
-                $query->orderBy('rating_average', 'desc');
-                break;
-            case 'name':
-                $query->orderBy('name', 'asc');
-                break;
-            default: // latest
-                $query->orderBy('created_at', 'desc');
-        }
-
-        $products = $query->paginate(12)->withQueryString();
-
-        // Get categories for this store's products
-        $categories = ProductCategory::whereHas('products', function ($q) use ($store) {
-            $q->where('seller_id', $store->user_id)
-                ->where('is_active', true);
-        })->get();
-
-        // Store statistics
-        $stats = [
-            'total_products' => Product::where('seller_id', $store->user_id)
-                ->where('is_active', true)
-                ->count(),
-            'total_sales' => $store->total_orders ?? 0,
-            'rating' => $store->rating_average ?? 0,
-            'rating_count' => $store->rating_count ?? 0,
-        ];
-
-        // ดึงหรือสร้าง layout settings — ทุกร้านมี StoreLayoutSetting เสมอ
+        // ข้อมูลหน้าร้านทั้งหมดมาจาก StorefrontService (ใช้ร่วมกับหน้าตัวอย่างของผู้ขายและ API แอป)
+        $storefront = app(StorefrontService::class);
         $layoutSettings = StoreLayoutSetting::getOrCreateForUser($store->user_id);
+        $sections = $layoutSettings->getOrderedSections();
 
-        // ดึงสินค้าแนะนำ (featured products)
-        $featuredProducts = null;
-        if ($layoutSettings->show_featured_products) {
-            $featuredProducts = Product::where('seller_id', $store->user_id)
-                ->where('is_active', true)
-                ->where('is_featured', true)
-                ->with(['category', 'images'])
-                ->take($layoutSettings->featured_products_count ?? 8)
-                ->get();
-
-            // ถ้าไม่มีสินค้า featured ให้ดึงสินค้าล่าสุดแทน
-            if ($featuredProducts->isEmpty()) {
-                $featuredProducts = Product::where('seller_id', $store->user_id)
-                    ->where('is_active', true)
-                    ->with(['category', 'images'])
-                    ->latest()
-                    ->take($layoutSettings->featured_products_count ?? 8)
-                    ->get();
-            }
+        $products = $storefront->listing($store, $request);
+        $categories = $storefront->categories($store);
+        $stats = $storefront->stats($store);
+        $featuredProducts = in_array('featured_products', $sections, true)
+            ? $storefront->featured($store, $layoutSettings)
+            : collect();
+        $coupons = in_array('coupons', $sections, true)
+            ? $storefront->coupons($store)->map(fn ($c) => $storefront->couponCard($c))->all()
+            : [];
+        $reviews = ['stats' => ['average' => 0, 'total' => 0, 'distribution_percent' => []], 'items' => []];
+        if (in_array('reviews', $sections, true)) {
+            $raw = $storefront->reviews($store);
+            $reviews = ['stats' => $raw['stats'], 'items' => $raw['items']->map(fn ($r) => $storefront->reviewCard($r))->all()];
         }
+        $isFollowing = $storefront->isFollowing($store, $request->user()?->id);
+        $contact = $storefront->contactLink($store, $layoutSettings);
 
         return view('vendor-store.show-custom', compact(
-            'store', 'products', 'categories', 'stats', 'layoutSettings', 'featuredProducts'
+            'store', 'products', 'categories', 'stats', 'layoutSettings', 'featuredProducts',
+            'coupons', 'reviews', 'isFollowing', 'contact'
         ));
     }
 
     /**
      * แสดงรายละเอียดสินค้าในบริบทของร้านค้า — ใช้ธีมร้านค้าทั้งหมด
      *
-     * @param string $storeSlug slug ของร้านค้า
-     * @param string $productSlug slug ของสินค้า
+     * @param  string  $storeSlug  slug ของร้านค้า
+     * @param  string  $productSlug  slug ของสินค้า
      * @return \Illuminate\View\View
      */
     public function showProduct(string $storeSlug, string $productSlug)
@@ -193,6 +122,9 @@ class VendorStoreController extends Controller
                     $query->orWhere('id', $productSlug);
                 }
             })
+            // 🐛 แก้ 2026-12-18: เดิมกรองแค่ seller_id → สินค้าปิดขาย/ซ่อน/ถูกบล็อก/ยังไม่เผยแพร่ เปิดจากลิงก์ตรงได้
+            //   บุคคลทั่วไปได้ 404 · เจ้าของสินค้าและแอดมินยังดูตัวอย่างได้
+            ->viewableBy(auth()->user())
             ->firstOrFail();
 
         // เพิ่ม view count
@@ -201,7 +133,7 @@ class VendorStoreController extends Controller
         // สินค้าที่เกี่ยวข้อง (จากร้านเดียวกัน)
         $relatedProducts = Product::with(['category', 'seller', 'images'])
             ->where('seller_id', $store->user_id)
-            ->where('is_active', true)
+            ->publicVisible()
             ->where('id', '!=', $product->id)
             ->when($product->category_id, function ($q) use ($product) {
                 $q->where('category_id', $product->category_id);

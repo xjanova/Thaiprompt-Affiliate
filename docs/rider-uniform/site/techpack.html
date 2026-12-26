@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>พิมพ์เขียวตัดชุดไรเดอร์ Thai Prompt</title>
+<meta name="claude:search" content="Garment tech pack for a delivery rider uniform, laid out as printable A4 landscape sheets: flat line drawings of a jacket, pants and polo with numbered logo and stripe placements in centimetres, size charts from S to 3XL in inches, a bill of materials, a quality checklist and a blank order sheet. Also called a sewing spec sheet, production blueprint or uniform specification for a tailor.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Anuphan:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--sur:light-dark(#E9E4D6,#060D1B);--navy:#0C1A33;--gold:#A87E2C;--ink:#14213A;--soft:#55617A;--line:#D9D2BF;--red:#C62828}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--sur);color:var(--ink);font:14.5px/1.5 Anuphan,system-ui,sans-serif;overflow-x:clip}
+.page{background:#fff;color:var(--ink);max-width:1120px;margin:18px auto;padding:22px 26px 26px;border-radius:6px;box-shadow:0 4px 20px #0003}
+.bar{display:flex;flex-wrap:wrap;gap:6px 16px;align-items:baseline;border-bottom:3px solid var(--navy);padding-bottom:8px;margin-bottom:16px}
+.bar h2{margin:0;font-size:22px;line-height:1.2;color:var(--navy)}
+.bar span{color:var(--soft);font-size:13px}
+.bar span:last-child{margin-inline-start:auto}
+h1{font-size:clamp(30px,4.4vw,44px);line-height:1.08;margin:0 0 8px;color:var(--navy)}
+h3{font-size:16px;margin:14px 0 6px;color:var(--navy)}
+p{margin:0 0 8px}
+img{display:block;max-width:100%;height:auto}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:20px;align-items:start}
+.flats{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:10px}
+.flats figure{margin:0;border:1px solid var(--line);border-radius:8px;padding:6px 6px 2px}
+.flats figcaption{text-align:center;font-weight:600;font-size:13.5px;color:var(--soft);padding-bottom:4px}
+svg{display:block;width:100%;height:auto}
+table{width:100%;border-collapse:collapse;font-size:13.5px}
+th,td{border:1px solid var(--line);padding:5px 7px;text-align:start;vertical-align:top}
+th{background:#F4EFE2;color:var(--navy);font-weight:600}
+td.n,th.n{text-align:center;white-space:nowrap}
+.num{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;background:var(--red);color:#fff;font-size:12px;font-weight:700}
+.let{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:4px;background:var(--navy);color:#fff;font-size:12px;font-weight:700}
+.note{font-size:12.5px;color:var(--soft);margin-top:8px}
+.warn{background:#FBF3DD;border-inline-start:4px solid var(--gold);padding:8px 12px;border-radius:4px;margin-top:10px;font-size:13.5px}
+.sw{display:flex;flex-wrap:wrap;gap:8px}
+.sw div{display:flex;gap:8px;align-items:center;border:1px solid var(--line);border-radius:6px;padding:4px 10px 4px 4px;font-size:13px}
+.sw i{width:30px;height:30px;border-radius:4px;border:1px solid #0002}
+.cover{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px}
+.cover img{border-radius:6px}
+ul{margin:4px 0 8px;padding-inline-start:20px}
+li{margin:2px 0}
+.box{display:inline-block;width:14px;height:14px;border:1.5px solid var(--ink);vertical-align:-2px;margin-inline-end:6px;border-radius:2px}
+.toc{display:flex;flex-wrap:wrap;gap:6px;max-width:1120px;margin:14px auto 0;padding:0 8px}
+.toc a{color:light-dark(var(--navy),#E4C06B);background:light-dark(#fff,#10223F);border-radius:99px;padding:5px 12px;font-size:13.5px;text-decoration:none}
+.scroll{overflow-x:auto}
+@media(max-width:820px){.two,.cover{grid-template-columns:minmax(0,1fr)}.page{margin:10px 6px;padding:14px}}
+#p8 table{font-size:12.5px}#p8 th,#p8 td{padding:3px 7px}
+@page{size:A4 landscape;margin:8mm}
+@media print{body{background:#fff}.flats svg{max-height:150mm}.flats{grid-template-columns:repeat(auto-fit,minmax(0,1fr))}.page{height:194mm;overflow:hidden}.toc{display:none}.page{box-shadow:none;margin:0;max-width:none;border-radius:0;padding:0;break-after:page}.page:last-child{break-after:auto}.two{grid-template-columns:minmax(0,1fr) minmax(0,1.25fr)}.cover{grid-template-columns:1fr 1fr}}
+</style>
+</head>
+<body>
+<nav class="toc" aria-label="หน้าในพิมพ์เขียว">
+  <a href="#p1">ปก</a><a href="#p2">แจ็กเก็ต ด้านหน้า</a><a href="#p3">แบบลาย</a><a href="#p4">แจ็กเก็ต ด้านหลัง</a><a href="#p5">ไซส์แจ็กเก็ต</a><a href="#p6">กางเกง</a><a href="#p7">โปโล</a><a href="#p8">วัสดุ</a><a href="#p9">ตรวจงานและใบสั่ง</a>
+</nav>
+
+<!-- หน้า 1 ปก -->
+<section class="page" id="p1">
+  <div class="bar"><h2>พิมพ์เขียวตัดชุด (Tech Pack)</h2><span>Thai Prompt · ยูนิฟอร์มไรเดอร์ รุ่น "กรมท่าเปลวทอง" · ฉบับ 2 · 26 ธ.ค. 2569</span><span>หน้า 1/9</span></div>
+  <div class="cover">
+    <div>
+      <h1>ยูนิฟอร์มไรเดอร์ Thai Prompt</h1>
+      <p>เอกสารนี้ใช้ส่งร้านตัดเย็บ ระบุแบบ ตำแหน่งโลโก้และแถบ ขนาด วัสดุ และวิธีตรวจงาน ระยะตำแหน่งทั้งหมดอ้างอิง<b>ไซส์ M</b> (เซนติเมตร) ส่วนตารางไซส์ใช้หน่วย<b>นิ้ว</b>ตามที่ร้านในไทยใช้กัน</p>
+      <h3>ชิ้นงานในชุด</h3>
+      <table>
+        <tr><th>ชิ้น</th><th>หน้า</th><th>หมายเหตุ</th></tr>
+        <tr><td>แจ็กเก็ตขี่รถ (ชุดหลัก)</td><td class="n">2–5</td><td>ผ้าร่ม + ตาข่าย + แถบสะท้อนแสง</td></tr>
+        <tr><td>กางเกงขายาว</td><td class="n">6</td><td>ขลิบทองข้างขา</td></tr>
+        <tr><td>เสื้อโปโลหน้าร้อน</td><td class="n">7</td><td>ผ้าไมโคร ปกขลิบงาช้าง</td></tr>
+        <tr><td>เสื้อกันฝน หมวก กล่อง</td><td class="n">8</td><td>สเปกย่อ สั่งของสำเร็จแล้วติดลาย</td></tr>
+      </table>
+      <h3>สีหลัก</h3>
+      <div class="sw">
+        <div><i style="background:#0C1A33"></i>กรมท่า #0C1A33</div>
+        <div><i style="background:#10223F"></i>กรมท่ากลาง #10223F</div>
+        <div><i style="background:#CFA349"></i>ทอง #CFA349</div>
+        <div><i style="background:#E4C06B"></i>ทองอ่อน #E4C06B</div>
+        <div><i style="background:#FDF9EE"></i>งาช้าง #FDF9EE</div>
+        <div><i style="background:#B8BEC8"></i>เทปสะท้อนแสง เงิน</div>
+      </div>
+      <div class="warn"><b>ก่อนเริ่มผลิต:</b> ตัดตัวอย่างไซส์ M 1 ชุด ให้ Thai Prompt ลองใส่และอนุมัติก่อน ภาพในหน้านี้เป็นภาพแนวคิด ภาพลายเส้นในหน้าถัดไปคือแบบที่ใช้ตัดจริง · ลายเปลวกนกให้ตัดตามไฟล์ <b>rider-uniform-artwork-1to1.pdf</b> (ขนาดจริงทุกไซส์) ห้ามวาดใหม่จากภาพ</div>
+    </div>
+    <div>
+      <img src="turnaround.jpg" alt="ภาพแนวคิด ด้านหน้า ข้าง หลัง" width="1672" height="941">
+      <img src="street.jpg" alt="ภาพแนวคิดตอนใช้งานจริง" width="1672" height="941" style="margin-top:10px">
+    </div>
+  </div>
+</section>
+
+<!-- หน้า 2 แจ็กเก็ตหน้า -->
+<section class="page" id="p2">
+  <div class="bar"><h2>แจ็กเก็ต · ด้านหน้า แบบและตำแหน่ง</h2><span>ระยะอ้างอิงไซส์ M · หน่วย ซม. · HPS = จุดไหล่ชิดคอ · CF = กึ่งกลางหน้า (แนวซิป)</span><span>หน้า 2/9</span></div>
+  <div class="two">
+    <div class="flats"><figure><svg id="jf" viewBox="-51 -10 102 82" role="img" aria-label="ลายเส้นแจ็กเก็ตด้านหน้า"></svg><figcaption>ด้านหน้า (มองจากคนดู)</figcaption></figure></div>
+    <div><table id="tf"></table>
+      <p class="note">ซ้าย/ขวา ในตารางนับจาก<b>ฝั่งคนใส่</b> · ในภาพลายเส้น ฝั่งคนใส่ซ้ายจะอยู่ทางขวาของภาพ</p>
+    </div>
+  </div>
+</section>
+
+<!-- หน้า 3 แบบลาย -->
+<section class="page" id="p3">
+  <div class="bar"><h2>ลายเปลวกนก · แบบลาย ระยะ และพิกัด</h2><span>ไซส์ M · หน่วย ซม. · ตาราง 1 ช่อง = 5 ซม. · แม่แบบขนาดจริง: rider-uniform-artwork-1to1.pdf</span><span>หน้า 3/9</span></div>
+  <div class="two">
+    <div class="flats"><figure><svg id="pt" viewBox="-29 9 58 61" role="img" aria-label="แบบลายเปลวกนกบนตาราง 5 เซนติเมตร"></svg><figcaption>แผงหน้า (มองจากคนดู) · A = ปลายล่าง · B = ปลายบน</figcaption></figure></div>
+    <div>
+      <h3 style="margin-top:0">ปลายและขนาดของแต่ละเส้น</h3>
+      <div class="scroll"><table id="pk"></table></div>
+      <h3>พิกัดขอบลาย (ระยะลงมาจาก HPS) ใช้ตรวจหลังวางบล็อก</h3>
+      <div class="scroll"><table id="po"></table></div>
+      <p class="note">"ขวา / ซ้าย" = ระยะจากกึ่งกลางหน้า (CF) นับฝั่งคนใส่ · ขวา/ซ้าย 0.4 คือขอบช่องซิป</p>
+      <div class="warn"><b>วิธีติด:</b> 1) รูดซิปปิด 2) วางแม่แบบให้เส้น CF ตรงแนวฟันซิป และเส้นชายตรงขอบบนจั๊มชาย 3) รีดเส้นกลางสองชิ้นให้ต่อกันพอดีที่ซิป (คลาดได้ไม่เกิน 3 มม.) · ลายต้องไม่ทับปากกระเป๋า แผงตาข่าย หรือเทปสะท้อนแสง<br><b>ไซส์อื่น:</b> ย่อ/ขยายจากศูนย์ที่ CF × HPS เป็น S 0.958 · L 1.042 · XL 1.084 · 2XL 1.126 · 3XL 1.168 (ในไฟล์ 1:1 ทำให้ครบแล้ว)</div>
+    </div>
+  </div>
+</section>
+
+<!-- หน้า 4 แจ็กเก็ตหลัง -->
+<section class="page" id="p4">
+  <div class="bar"><h2>แจ็กเก็ต · ด้านหลัง แบบและตำแหน่ง</h2><span>ระยะอ้างอิงไซส์ M · หน่วย ซม. · วัดจากตะเข็บคอหลัง (CB)</span><span>หน้า 4/9</span></div>
+  <div class="two">
+    <div class="flats"><figure><svg id="jb" viewBox="-51 -10 102 82" role="img" aria-label="ลายเส้นแจ็กเก็ตด้านหลัง"></svg><figcaption>ด้านหลัง</figcaption></figure></div>
+    <div><table id="tb"></table>
+      <h3>ตัวอักษรบนชุด (สะกดตามนี้เท่านั้น)</h3>
+      <table>
+        <tr><th>ข้อความ</th><th>ฟอนต์</th><th>สี</th></tr>
+        <tr><td><b>THAI PROMPT</b></td><td>ตัวหนา ไม่มีเชิง (เช่น Anuphan Bold / Montserrat Bold)</td><td>งาช้าง #FDF9EE</td></tr>
+        <tr><td><b>RIDER</b></td><td>ฟอนต์เดียวกัน ตัวหนา</td><td>ทอง #CFA349</td></tr>
+      </table>
+      <p class="note">ห้ามมีคำอื่นเพิ่ม และห้ามขึ้นบรรทัด "THAI" ซ้ำเหนือ THAI PROMPT</p>
+    </div>
+  </div>
+</section>
+
+<!-- หน้า 5 ไซส์แจ็กเก็ต -->
+<section class="page" id="p5">
+  <div class="bar"><h2>แจ็กเก็ต · ตารางไซส์และจุดวัด</h2><span>วัดตัวเสื้อวางราบ · หน่วย นิ้ว · คลาดเคลื่อนได้ ±0.5"</span><span>หน้า 5/9</span></div>
+  <div class="two">
+    <div class="flats"><figure><svg id="jm" viewBox="30 10 340 420" role="img" aria-label="จุดวัดแจ็กเก็ต"></svg><figcaption>จุดวัด</figcaption></figure></div>
+    <div class="scroll"><table id="sj"></table>
+      <p class="note">รอบอกคนใส่ใช้ช่วยเลือกไซส์ · ตัวเลขเป็นค่าตั้งต้นของแจ็กเก็ตทรงหลวมสำหรับขี่รถ ให้ร้านเทียบกับแพทเทิร์นมาตรฐานของร้าน แล้วยืนยันกับตัวอย่างไซส์ M</p>
+    </div>
+  </div>
+</section>
+
+<!-- หน้า 6 กางเกง -->
+<section class="page" id="p6">
+  <div class="bar"><h2>กางเกงขายาว · แบบ ตำแหน่ง และไซส์</h2><span>ตำแหน่ง ซม. (ไซส์ M) · ไซส์ นิ้ว</span><span>หน้า 6/9</span></div>
+  <div class="two">
+    <div class="flats">
+      <figure><svg id="pf" viewBox="100 20 200 420" role="img" aria-label="ลายเส้นกางเกงด้านหน้า"></svg><figcaption>ด้านหน้า</figcaption></figure>
+      <figure><svg id="pm" viewBox="100 10 200 440" role="img" aria-label="จุดวัดกางเกง"></svg><figcaption>จุดวัด</figcaption></figure>
+    </div>
+    <div><table id="tp"></table><h3>ตารางไซส์ (นิ้ว)</h3><div class="scroll"><table id="sp"></table></div></div>
+  </div>
+</section>
+
+<!-- หน้า 7 โปโล -->
+<section class="page" id="p7">
+  <div class="bar"><h2>เสื้อโปโลหน้าร้อน · แบบ ตำแหน่ง และไซส์</h2><span>ตำแหน่ง ซม. (ไซส์ M) · ไซส์ นิ้ว</span><span>หน้า 7/9</span></div>
+  <div class="two">
+    <div class="flats">
+      <figure><svg id="of" viewBox="-39 -8 78 79" role="img" aria-label="ลายเส้นโปโลด้านหน้า"></svg><figcaption>ด้านหน้า</figcaption></figure>
+      <figure><svg id="om" viewBox="60 20 280 390" role="img" aria-label="จุดวัดโปโล"></svg><figcaption>จุดวัด</figcaption></figure>
+    </div>
+    <div><table id="to"></table><h3>ตารางไซส์ (นิ้ว)</h3><div class="scroll"><table id="so"></table></div>
+      <p class="note">ด้านหลังโปโล: ใช้ชุดโลโก้หลังแบบแจ็กเก็ตย่อลง (THAI PROMPT กว้าง 20 · T 18×18 · RIDER กว้าง 10 ซม.) ไม่มีเทปสะท้อนแสง</p>
+    </div>
+  </div>
+</section>
+
+<!-- หน้า 8 วัสดุ -->
+<section class="page" id="p8">
+  <div class="bar"><h2>วัสดุและอุปกรณ์ (BOM)</h2><span>สีทุกชิ้นต้องเทียบกับแผ่นสีหน้า 1 และชิ้นผ้าตัวอย่าง</span><span>หน้า 8/9</span></div>
+  <div class="scroll"><table id="bom"></table></div>
+  <h3>เสื้อกันฝน · หมวก · กล่อง (สเปกย่อ)</h3>
+  <div class="scroll"><table id="acc"></table></div>
+</section>
+
+<!-- หน้า 9 QC + ใบสั่ง -->
+<section class="page" id="p9">
+  <div class="bar"><h2>ตรวจงานก่อนส่งมอบ และใบสั่งผลิต</h2><span>ร้านตรวจทุกข้อกับตัวอย่าง และสุ่มตรวจตอนผลิตจริง</span><span>หน้า 9/9</span></div>
+  <div class="two">
+    <div>
+      <h3>รายการตรวจ (QC)</h3>
+      <ul id="qc" style="list-style:none;padding:0"></ul>
+      <h3>ไฟล์งานศิลป์ที่ต้องส่งร้าน</h3>
+      <div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap">
+        <div style="background:#0C1A33;border-radius:8px;padding:10px"><img src="mark.png" alt="โลโก้ T ของ Thai Prompt" width="96" height="96" style="width:96px"></div>
+        <p style="flex:1 1 220px;margin:0;font-size:13px">ส่งพร้อมเอกสารนี้: <b>rider-uniform-artwork-1to1.pdf</b> (ลายทุกไซส์ โลโก้ ตัวอักษร ขนาดจริง) · <b>thaiprompt-t-logo.svg</b> · <b>flame-stripe-jacket-M.svg</b> / <b>-polo-M.svg</b><br>โลโก้ T ปลายเปลวชี้ขวาบน ห้ามกลับด้าน · เวกเตอร์ถอดจากต้นฉบับ 1254 px ให้ร้านปัก/สกรีนส่งพรูฟให้ดูก่อน</p>
+      </div>
+    </div>
+    <div>
+      <h3>ใบสั่งผลิต (กรอกจำนวน)</h3>
+      <div class="scroll"><table id="ord"></table></div>
+      <h3>ข้อมูลร้าน / ผู้ติดต่อ</h3>
+      <table>
+        <tr><th style="width:38%">ร้านตัดเย็บ</th><td>&nbsp;</td></tr>
+        <tr><th>วันส่งตัวอย่าง</th><td>&nbsp;</td></tr>
+        <tr><th>วันส่งมอบงานจริง</th><td>&nbsp;</td></tr>
+        <tr><th>ผู้อนุมัติฝั่ง Thai Prompt</th><td>&nbsp;</td></tr>
+      </table>
+    </div>
+  </div>
+</section>
+
+<script src="pattern.js"></script>
+<script>
+{
+const NAVY='#0C1A33',MID='#10223F',GOLD='#CFA349',IVORY='#FDF9EE',REF='#B8BEC8',RED='#C62828',OUT='#0A1222';
+const defs=`<defs><pattern id="mesh" width="5" height="5" patternUnits="userSpaceOnUse"><rect width="5" height="5" fill="${MID}"/><circle cx="2.5" cy="2.5" r="1" fill="#2E4A7A"/></pattern><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" fill="${RED}"/></marker></defs>`;
+const pin=(x,y,n)=>`<circle cx="${x}" cy="${y}" r="8" fill="${RED}"/><text x="${x}" y="${y+3.6}" font-size="10" font-weight="700" fill="#fff" text-anchor="middle">${n}</text>`;
+const dim=(x1,y1,x2,y2,l)=>{const mx=(x1+x2)/2,my=(y1+y2)/2;return `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${RED}" stroke-width="1.4" stroke-dasharray="4 3" marker-start="url(#ar)" marker-end="url(#ar)"/><rect x="${mx-8}" y="${my-8}" width="16" height="16" rx="3" fill="${NAVY}"/><text x="${mx}" y="${my+4}" font-size="11" font-weight="700" fill="#fff" text-anchor="middle">${l}</text>`};
+const set=(id,s)=>{document.getElementById(id).innerHTML=defs+s};
+
+/* แจ็กเก็ต (หน่วยในภาพ = ซม. ไซส์ M) */
+const PAT=window.PATTERN;
+const cmDefs=`<defs><pattern id="meshcm" width="1.4" height="1.4" patternUnits="userSpaceOnUse"><rect width="1.4" height="1.4" fill="${MID}"/><circle cx=".7" cy=".7" r=".3" fill="#2E4A7A"/></pattern></defs>`;
+const setCm=(id,s)=>{document.getElementById(id).innerHTML=cmDefs+s};
+const cpin=(x,y,n)=>`<circle cx="${x}" cy="${y}" r="2.2" fill="${RED}"/><text x="${x}" y="${y+.95}" font-size="2.7" font-weight="700" fill="#fff" text-anchor="middle">${n}</text>`;
+const both=s=>s+`<g transform="scale(-1,1)">${s}</g>`;
+const ln=(d,c,w)=>`<path d="${d}" fill="none" stroke="${c}" stroke-width="${w}"/>`;
+const word=(x,top,h,w,t,c)=>`<text x="${x}" y="${top+h}" font-size="${h/0.7}" font-weight="700" textLength="${w}" lengthAdjust="spacingAndGlyphs" text-anchor="middle" fill="${c}">${t}</text>`;
+const logo=(x,y,size)=>`<path transform="translate(${x},${y}) scale(${size})" d="${PAT.logo}" fill="${GOLD}" fill-rule="evenodd"/>`;
+const body=q=>`<path d="M-9,0 L-22.9,5 L-47.2,59.5 L-38.1,63.6 L-27.9,27 L-26,62 L-25.4,66 L25.4,66 L26,62 L27.9,27 L38.1,63.6 L47.2,59.5 L22.9,5 L9,0 Q0,${q} -9,0 Z" fill="${NAVY}" stroke="${OUT}" stroke-width=".35" stroke-linejoin="round"/>`;
+const collar=q=>`<path d="M-9,0 L-8.6,-6 Q0,-7.8 8.6,-6 L9,0 Q0,${q} -9,0 Z" fill="${MID}" stroke="${OUT}" stroke-width=".3"/>`;
+const trims=both(`<path d="M-27.9,27 L-20.9,29 L-19,62 L-26,62 Z" fill="url(#meshcm)" stroke="${OUT}" stroke-width=".2"/>`+
+ ln('M-45.98,56.76 L-36.88,60.86',OUT,.25)+ln('M-9.8,1.2 L-22.3,5.8',REF,2.5)+ln('M-27.9,16 L-24.7,18.2',REF,2.5))+ln('M-26,62 L26,62',OUT,.25);
+setCm('jf',body(7)+trims+collar(7)+
+ PAT.jacket.map(d=>`<path d="${d}" fill="${GOLD}"/>`).join('')+
+ both(ln('M-8.5,2.8 Q-19,6.5 -25,19',GOLD,.5)+ln('M-15.4,44 L-18.2,59.5',GOLD,.7)+`<rect x="-15.9" y="43.4" width="1" height="2" fill="${GOLD}"/>`)+
+ ln('M0,-6.8 L0,66','#8C99B2',.4)+`<rect x="-.7" y="-6" width="1.4" height="2.4" fill="${GOLD}"/>`+
+ logo(5.5,16,7)+word(-9,16,1.1,10.6,'THAI PROMPT',IVORY)+word(-9,17.9,1.3,5.7,'RIDER',GOLD)+
+ cpin(15.5,16,1)+cpin(-16.5,16,2)+cpin(3.5,47,3)+cpin(-17,-2.5,4)+cpin(-33,13,5)+cpin(-23,35,6)+cpin(3.5,26,7)+cpin(-46,67,8)+cpin(10,69,9)+cpin(20,2,10)+cpin(21,49,11));
+setCm('jb',body(2)+trims+collar(2)+
+ ln('M-23.3,10 L23.3,10',REF,2.5)+both(ln('M-13,3 Q-16,32 -12,62',GOLD,.5)+ln('M-29,19.5 L-41.5,59',GOLD,.5))+
+ word(0,14,2.5,24,'THAI PROMPT',IVORY)+logo(-11,20,22)+word(0,45,2.7,12,'RIDER',GOLD)+
+ cpin(16,15.5,12)+cpin(13.5,31,13)+cpin(10,46.5,14)+cpin(-7,6,15)+cpin(-17.5,40,16)+cpin(-39,37,17));
+
+/* แบบลายบนตาราง */
+{
+let g='';
+for(let x=-25;x<=25;x+=5) g+=`<line x1="${x}" y1="12" x2="${x}" y2="67" stroke="#D5D9E2" stroke-width=".12"/><text x="${x}" y="11.3" font-size="1.4" text-anchor="middle" fill="#55617A">${x?(x<0?'ขวา ':'ซ้าย ')+Math.abs(x):'CF'}</text>`;
+for(let y=15;y<=65;y+=5) g+=`<line x1="-25" y1="${y}" x2="25" y2="${y}" stroke="#D5D9E2" stroke-width=".12"/><text x="-25.6" y="${y+.5}" font-size="1.4" text-anchor="end" fill="#55617A">${y}</text>`;
+g+=PAT.jacket.map(d=>`<path d="${d}" fill="${GOLD}" fill-opacity=".9" stroke="${NAVY}" stroke-width=".18"/>`).join('');
+g+=`<line x1="0" y1="12" x2="0" y2="67" stroke="${RED}" stroke-width=".18" stroke-dasharray="1.4 .4 .3 .4"/><line x1="-26" y1="62" x2="26" y2="62" stroke="${RED}" stroke-width=".2" stroke-dasharray="1 .5"/><text x="4" y="64" font-size="1.6" fill="${RED}">ขอบบนจั๊มชาย (HPS+62)</text>`;
+g+=ln('M-20.9,29 L-19,62',MID,.25)+ln('M20.9,29 L19,62',MID,.25)+`<text x="20" y="34" font-size="1.4" fill="${MID}">ตาข่าย</text><text x="-25" y="34" font-size="1.4" fill="${MID}">ตาข่าย</text>`;
+const off={s1:[[-1.6,2],[1.4,-.6]],s2:[[-.6,2.2],[1.5,-.4]],s3:[[.4,-.8],[1.3,-.2]]};
+PAT.measures.forEach((m,i)=>{[['A',m.a,off[m.key][0]],['B',m.b,off[m.key][1]]].forEach(([t,p,o])=>{g+=`<circle cx="${p[0]}" cy="${p[1]}" r=".45" fill="${RED}"/><text x="${p[0]+o[0]}" y="${p[1]+o[1]}" font-size="1.9" font-weight="700" fill="${RED}" text-anchor="middle">${t}${i+1}</text>`})});
+document.getElementById('pt').innerHTML=g;
+}
+
+/* จุดวัดแจ็กเก็ต */
+const jBase=fill=>`<path d="M172,58 L110,78 L60,330 L95,338 L130,150 L128,392 L272,392 L270,150 L305,338 L340,330 L290,78 L228,58 Q200,66 172,58 Z" fill="${fill}" stroke="${OUT}" stroke-width="1.5" stroke-linejoin="round"/>`;
+set('jm',jBase('#fff')+`<path d="M172,58 L172,36 Q200,30 228,36 L228,58" fill="none" stroke="${OUT}"/><line x1="128" y1="372" x2="272" y2="372" stroke="${OUT}"/>`+
+dim(132,162,268,162,'A')+dim(238,58,238,392,'B')+dim(110,70,290,70,'C')+dim(100,74,50,328,'D')+dim(130,404,270,404,'E')+dim(62,318,96,331,'F'));
+
+/* ตารางตำแหน่ง */
+const tbl=(id,head,rows)=>{document.getElementById(id).innerHTML=`<tr>${head.map(h=>`<th${h[1]?' class="n"':''}>${h[0]}</th>`).join('')}</tr>`+rows.map(r=>`<tr>${r.map((c,i)=>`<td${head[i][1]?' class="n"':''}>${c}</td>`).join('')}</tr>`).join('')};
+const P=n=>`<span class="num">${n}</span>`, L=n=>`<span class="let">${n}</span>`;
+const pH=[['#',1],['รายการ'],['ขนาด / ตำแหน่ง (ซม.)'],['วิธีทำ']];
+tbl('tf',pH,[
+ [P(1),'โลโก้ T อกซ้าย','7 × 7 · ขอบบนต่ำจาก HPS 16 · กึ่งกลางห่าง CF 9','ปักทอง หรือ heat transfer ทองเมทัลลิก'],
+ [P(2),'ข้อความ THAI PROMPT / RIDER อกขวา','THAI PROMPT กว้าง 10.6 สูง 1.1 · RIDER กว้าง 5.7 สูง 1.3 · ขอบบนต่ำจาก HPS 16 · กึ่งกลางห่าง CF 9','heat transfer · THAI PROMPT งาช้าง, RIDER ทอง'],
+ [P(3),'แถบเปลวกนก 3 เส้น (บน / กลาง / ล่าง)',`ตามแบบหน้า 3 · ปลายล่างสุดอยู่เหนือจั๊มชายฝั่งขวา · ปลายบนสุดอยู่ HPS+${PAT.measures[0].b[1]} ฝั่งซ้าย · เส้นกลางกว้างสุด ${PAT.measures[1].width} และข้ามซิปเส้นเดียว`,'heat transfer PU ทองเมทัลลิก · <b>ตัดตามไฟล์ 1:1</b> · วางตอนรูดซิปปิด'],
+ [P(4),'เทปสะท้อนแสงไหล่','กว้าง 2.5 · ตามแนวตะเข็บไหล่จากคอถึงหัวไหล่ ทั้งหน้าและหลัง','เย็บตีนผี 2 ข้าง'],
+ [P(5),'แถบสะท้อนแสงต้นแขน','กว้าง 2.5 · รอบแขน · ต่ำจากหัวไหล่ 12','เย็บ 2 ข้าง ปลายเทปซ้อนกัน 1 ใต้แขน'],
+ [P(6),'แผงตาข่ายข้างลำตัว','กว้าง 7 ต่อด้าน (หน้าและหลัง) · จากใต้แขนถึงชาย','ต่อแผงด้วยตะเข็บเดินคู่'],
+ [P(7),'ซิปหน้า','ซิปไนลอน #5 เต็มตัว · มีแถบบังซิปด้านใน','ฟันซิปกรมท่า หัวซิปทอง'],
+ [P(8),'ปลายแขน','จั๊มยางยืดในตัว กว้าง 3','ปลายแขนไม่บานลม'],
+ [P(9),'ชายเสื้อ','จั๊มชายกว้าง 4 · ยางยืดเฉพาะด้านข้าง','ด้านหน้าและหลังเรียบ ไม่ย่น'],
+ [P(10),'ขลิบทองไหล่หน้า','3 มม. · จากโคนคอ (ใต้เทปสะท้อนแสง) โค้งลงถึงแถบสะท้อนต้นแขน ทั้ง 2 ข้าง','สอดในตะเข็บต่อแผงไหล่'],
+ [P(11),'กระเป๋าซิปหน้า 2 ข้าง','ปากเฉียงยาว 16 · ปลายบนห่าง CF 15.4 ที่ HPS+44 · ปลายล่างห่าง CF 18.2 ที่ HPS+59.5 · ไซส์อื่นเลื่อนตามอัตราเดียวกับลาย (หน้า 3)','ซิป #3 กรมท่า หัวซิปทอง · ขลิบทอง 3 มม.']
+]);
+tbl('tb',pH,[
+ [P(12),'ข้อความ THAI PROMPT หลัง','กว้าง 24 · ตัวสูง 2.5 · ขอบบนต่ำจาก CB 14 · กึ่งกลาง','heat transfer งาช้าง'],
+ [P(13),'โลโก้ T หลัง','22 × 22 · ขอบบนต่ำจาก CB 20 · กึ่งกลาง','heat transfer ทองเมทัลลิก'],
+ [P(14),'ข้อความ RIDER หลัง','กว้าง 12 · ตัวสูง 2.7 · ห่างใต้โลโก้ 3 · กึ่งกลาง','heat transfer ทอง'],
+ [P(15),'เทปสะท้อนแสงแนวบ่าหลัง','กว้าง 2.5 · ขวางหลังระหว่างตะเข็บแขน · ต่ำจาก CB 10','เย็บ 2 ข้าง ห้ามงานพิมพ์ทับ'],
+ [P(16),'ขลิบทอง (piping)','ขนาด 3 มม. · ตามตะเข็บต่อแผงหลังจากบ่าถึงชาย ทั้ง 2 ข้าง','สอดในตะเข็บ'],
+ [P(17),'ขลิบทองแขน','3 มม. · ตามตะเข็บแขนด้านหลัง จากแถบสะท้อนแสงถึงจั๊มปลายแขน','สอดในตะเข็บ']
+]);
+
+/* พิกัดลาย */
+const side=x=>x<0?`ขวา ${Math.abs(x)}`:`ซ้าย ${x}`;
+tbl('pk',[['เส้น'],['A ปลายล่าง'],['B ปลายบน'],['กว้างสุด',1],['ยาว A→B',1]],PAT.measures.map((m,i)=>[`<b>${i+1} ${m.name}</b>`,`${side(m.a[0])} · HPS+${m.a[1]}`,`${side(m.b[0])} · HPS+${m.b[1]}`,m.width,m.length]));
+tbl('po',[['ขอบ'],...PAT.offsets.map(x=>[side(x).replace(' ','<br>'),1])],PAT.measures.flatMap((m,i)=>[[`${i+1} บน`,...m.upper.map(v=>v??'—')],[`${i+1} ล่าง`,...m.lower.map(v=>v??'—')]]));
+
+/* ไซส์ */
+const SZ=['S','M','L','XL','2XL','3XL'];
+const sH=[['จุดวัด'],...SZ.map(s=>[s,1])];
+tbl('sj',sH,[
+ [L('A')+' รอบอก (ใต้แขนลงมา 1")',42,44,46,48,50,52],
+ [L('B')+' ความยาวตัว (HPS ถึงชาย)',25,26,27,28,29,30],
+ [L('C')+' ไหล่',17,18,19,20,21,22],
+ [L('D')+' แขนยาว (หัวไหล่ถึงปลายแขน)',23,23.5,24,24.5,25,25.5],
+ [L('E')+' รอบชาย (ยังไม่ยืด)',38,40,42,44,46,48],
+ [L('F')+' รอบปลายแขน (ยังไม่ยืด)',8,8,8.5,8.5,9,9],
+ ['รอบอกคนใส่ (ช่วยเลือกไซส์)','34–36','36–38','38–40','40–42','42–44','44–46']
+]);
+
+/* กางเกง */
+const PT='M150,56 L142,420 L192,420 L200,150 L208,420 L258,420 L250,56 Z';
+set('pf',`<path d="${PT}" fill="${NAVY}" stroke="${OUT}" stroke-width="1.5" stroke-linejoin="round"/><rect x="150" y="40" width="100" height="16" fill="${MID}" stroke="${OUT}"/>
+<path d="M153,56 L145.5,420 M247,56 L254.5,420" stroke="${GOLD}" stroke-width="4"/>
+<path d="M160,70 L168,120 M240,70 L232,120" stroke="#8C99B2" stroke-width="1.4"/><path d="M146,250 L176,250 M254,250 L224,250" stroke="#8C99B2" stroke-width="1.4"/>
+<line x1="200" y1="56" x2="200" y2="120" stroke="${OUT}" stroke-width="1"/>
+${[160,176,200,224,240].map(x=>`<rect x="${x-2}" y="38" width="4" height="20" fill="${MID}" stroke="${OUT}" stroke-width=".8"/>`).join('')}
+<path d="M196,56 Q192,64 194,72 M204,56 Q208,64 206,72" stroke="${IVORY}" fill="none" stroke-width="1"/>`+
+pin(130,200,1)+pin(200,30,2)+pin(184,96,3)+pin(160,242,4)+pin(167,400,5));
+set('pm',`<path d="${PT}" fill="#fff" stroke="${OUT}" stroke-width="1.5"/><rect x="150" y="40" width="100" height="16" fill="#fff" stroke="${OUT}"/>`+
+dim(150,30,250,30,'A')+dim(147,112,253,112,'B')+dim(270,40,270,420,'C')+dim(212,56,212,150,'D')+dim(146,175,199,175,'E')+dim(142,432,192,432,'F'));
+tbl('tp',pH,[
+ [P(1),'ขลิบทองข้างขา','กว้าง 1.5 · ตามตะเข็บข้างจากขอบเอวถึงปลายขา ทั้ง 2 ข้าง','เทปทองเย็บทับ หรือ piping ทอง'],
+ [P(2),'ขอบเอว','สูง 4 · ยางยืดรอบเอว + เชือกผูกด้านใน · หูเข็มขัด 5 หู','กระดุมหน้า 1 เม็ด + ซิปหน้า'],
+ [P(3),'กระเป๋าข้างหน้า','ปากกระเป๋าเฉียง ยาว 16','—'],
+ [P(4),'กระเป๋าข้างขามีซิป (ใส่มือถือ)','ปาก 18 · ต่ำจากขอบเอว 30 ทั้ง 2 ข้าง','ซิป #3 กรมท่า'],
+ [P(5),'แถบสะท้อนแสงปลายขา (ทางเลือก)','กว้าง 2.5 · สูงจากปลายขา 12','ใส่หรือไม่ใส่ ตามที่ Thai Prompt อนุมัติ'],
+ ['—','กระเป๋าหลัง 2 ใบ (ด้านหลัง)','ปากเจาะยาว 13 · ต่ำจากขอบเอว 8','ตามภาพด้านหลังหน้า 1']
+]);
+tbl('sp',sH,[
+ [L('A')+' เอว (ยังไม่ยืด–ยืดสุด)','26–30','28–32','30–34','32–36','34–38','36–40'],
+ [L('B')+' สะโพก',38,40,42,44,46,48],
+ [L('C')+' ยาวทั้งตัว',38,39,39.5,40,40.5,41],
+ [L('D')+' เป้าหน้า',10.5,11,11.5,12,12.5,13],
+ [L('E')+' ต้นขา (วัดรอบ)',23,24,25,26,27,28],
+ [L('F')+' ปลายขา (วัดรอบ)',14,15,15,16,16,17]
+]);
+
+/* โปโล */
+const PO='M172,58 L112,76 L80,160 L112,174 L128,130 L128,380 L272,380 L272,130 L288,174 L320,160 L288,76 L228,58 Q200,64 172,58 Z';
+const poCol=`<path d="M172,58 L182,40 Q200,35 218,40 L228,58 L210,96 L200,70 L190,96 Z" fill="${MID}" stroke="${OUT}" stroke-width="1.2"/>`;
+setCm('of',`<path d="M-8.5,0 L-21.6,4.5 L-36,20 L-28.5,29.5 L-25.4,24 L-25.4,68.6 L25.4,68.6 L25.4,24 L28.5,29.5 L36,20 L21.6,4.5 L8.5,0 Q0,7 -8.5,0 Z" fill="${NAVY}" stroke="${OUT}" stroke-width=".35" stroke-linejoin="round"/>`+
+ both(`<path d="M-25.4,24 L-19.4,26 L-19.4,68.6 L-25.4,68.6 Z" fill="url(#meshcm)" stroke="${OUT}" stroke-width=".2"/>`+ln('M-34.6,18.5 L-27.2,27.9',IVORY,.45)+ln('M-33.3,17.2 L-26,26.5',IVORY,.45))+
+ PAT.polo.map(d=>`<path d="${d}" fill="${GOLD}"/>`).join('')+
+ `<rect x="-1.8" y="3" width="3.6" height="18" fill="${NAVY}" stroke="${OUT}" stroke-width=".25"/>`+[6,11,16].map(y=>`<circle cx="0" cy="${y}" r=".65" fill="${MID}" stroke="#8C99B2" stroke-width=".2"/>`).join('')+
+ `<path d="M-8.5,0 L-6,-4.5 Q0,-6 6,-4.5 L8.5,0 L4.5,9 L0,3 L-4.5,9 Z" fill="${MID}" stroke="${OUT}" stroke-width=".3"/>`+both(ln('M-6.3,-3 L-3.9,7',IVORY,.3))+
+ logo(6,15,6)+word(-9,15,.95,9.2,'THAI PROMPT',IVORY)+word(-9,16.7,1.1,4.9,'RIDER',GOLD)+
+ cpin(15,13,1)+cpin(-15.5,13,2)+cpin(3.5,50,3)+cpin(10,-4,4)+cpin(-33,14,5)+cpin(-22.5,40,6));
+set('om',`<path d="${PO}" fill="#fff" stroke="${OUT}" stroke-width="1.5"/><path d="M172,58 L182,40 Q200,35 218,40 L228,58" fill="none" stroke="${OUT}"/>`+
+dim(130,146,270,146,'A')+dim(240,58,240,380,'B')+dim(112,68,288,68,'C')+dim(104,72,72,156,'D'));
+tbl('to',pH,[
+ [P(1),'โลโก้ T อกซ้าย','6 × 6 · ขอบบนต่ำจาก HPS 15 · กึ่งกลางห่าง CF 9','ปักทอง'],
+ [P(2),'ข้อความ THAI PROMPT / RIDER อกขวา','THAI PROMPT กว้าง 9.2 สูง 0.95 · RIDER กว้าง 4.9 สูง 1.1 · ขอบบนต่ำจาก HPS 15 · กึ่งกลางห่าง CF 9','ปัก หรือ heat transfer'],
+ [P(3),'แถบเปลวกนก','ทรงเดียวกับแจ็กเก็ต 3 เส้น ชิ้นต่อเนื่อง ผ่านใต้สาบกระดุม · ใช้หน้าโปโลในไฟล์ 1:1 (กว้าง 0.92 สูง 1.08 เท่าของแจ็กเก็ต)','heat transfer ทองชนิดบาง ยืดตามผ้า'],
+ [P(4),'ปกเสื้อ','ปกจั๊มทอ กรมท่า · ขลิบงาช้าง 2 เส้น เส้นละ 0.3 ห่างขอบ 1','สาบกระดุม 3 เม็ด'],
+ [P(5),'ขอบแขน','จั๊มแขนทอ · ขลิบงาช้าง 2 เส้นแบบเดียวกับปก','—'],
+ [P(6),'แผงตาข่ายข้าง','กว้าง 6 ต่อด้าน จากใต้แขนถึงชาย','ผ้าตาข่ายระบายอากาศ']
+]);
+tbl('so',sH,[
+ [L('A')+' รอบอก',38,40,42,44,46,48],
+ [L('B')+' ความยาวตัว',26,27,28,29,30,31],
+ [L('C')+' ไหล่',16,17,18,19,20,21],
+ [L('D')+' แขนยาว',8,8.5,9,9,9.5,9.5]
+]);
+
+/* วัสดุ */
+tbl('bom',[['ชิ้น'],['วัสดุ'],['สี'],['ใช้ที่'],['หมายเหตุ']],[
+ ['ผ้าหลักแจ็กเก็ต','Polyester Ripstop 150D–210D เคลือบกันละอองน้ำ (DWR)','กรมท่า #0C1A33','ตัวเสื้อ แขน','ผ้าไม่มันวาว ขอชิ้นผ้าก่อนสั่ง'],
+ ['ผ้าตาข่าย','Polyester air mesh','กรมท่ากลาง #10223F','แผงข้าง ซับใน','ระบายอากาศ'],
+ ['ผ้ากางเกง','ผ้าทวิลยืด (Polyester + Spandex)','กรมท่า #0C1A33','กางเกง','ทนการเสียดสีเบาะรถ'],
+ ['ผ้าโปโล','ผ้าไมโคร / Dry-fit 140–160 แกรม','กรมท่า #0C1A33','โปโล','แห้งไว ไม่ยับ'],
+ ['เทปสะท้อนแสง','เทปสะท้อนแสงแบบเย็บ กว้าง 1" (2.5 ซม.) เกรดชุดทำงาน','เงิน','ไหล่ ต้นแขน บ่าหลัง ปลายขา','ทนซัก 25 ครั้งขึ้นไป'],
+ ['ขลิบ (piping)','Piping 3 มม.','ทอง #CFA349','ไหล่หน้า แผงหลัง แขน และปากกระเป๋าแจ็กเก็ต','—'],
+ ['เทปทองข้างขา','เทปผ้าทอ หรือ PU 1.5 ซม.','ทอง #CFA349','ข้างขากางเกง','—'],
+ ['ซิป','ไนลอน #5 (หน้า) · #3 (กระเป๋า)','ฟันกรมท่า หัวซิปทอง','ซิปหน้าและกระเป๋าแจ็กเก็ต กางเกง','—'],
+ ['จั๊ม / ยางยืด','ยางยืด 3 ซม. (ปลายแขน) · 4 ซม. (ชาย/เอว)','กรมท่า','ปลายแขน ชาย ขอบเอว','—'],
+ ['งานพิมพ์','Heat transfer PU ทองเมทัลลิก / สีงาช้าง','ทอง · งาช้าง','โลโก้ ข้อความ แถบเปลว','ทดสอบซัก 5 รอบไม่ลอก ไม่แตก'],
+ ['งานปัก','ด้ายปักโพลีเอสเตอร์','ทอง #CFA349','โลโก้อก (ถ้าเลือกปัก)','ใช้ thaiprompt-t-logo.svg ทำไฟล์ปัก'],
+ ['ด้ายเย็บ','Polyester 40/2','กรมท่า','ทุกตะเข็บ','—'],
+ ['ป้าย','ป้ายไซส์ + ป้ายวิธีซัก','—','คอหลังด้านใน','—']
+]);
+tbl('acc',[['ชิ้น'],['สเปก'],['การตกแต่ง']],[
+ ['เสื้อกันฝน','ผ้าไนลอนเคลือบ PU กันน้ำ ซีลตะเข็บ มีฮู้ดใส่ใต้หมวกกันน็อกได้ · ใช้ตารางไซส์แจ็กเก็ต +1"','เทปสะท้อนแสงตำแหน่งเดียวกับแจ็กเก็ต ข้อ 4, 5, 15 · โลโก้และข้อความหน้า–หลังแบบแจ็กเก็ต (ไม่มีแถบเปลว)'],
+ ['หมวกกันน็อก','หมวกเปิดหน้าที่ผ่าน มอก. ชิลด์ใส สีกรมท่าด้าน','สติกเกอร์โลโก้ T ด้านข้างทั้ง 2 ข้าง 18 ซม. (ห้ามกลับด้าน) · โลโก้ T 5 ซม. ด้านหน้า'],
+ ['กล่องส่งของ','กล่องบุฉนวนเก็บความร้อน/เย็น 40–45 ลิตร สีกรมท่า','โลโก้ T 20 ซม. + THAI PROMPT ด้านข้างทั้ง 2 ข้าง · ขอบสะท้อนแสง · ช่อง QR งาช้าง 8 × 8 ซม. ที่มุมฝา']
+]);
+
+/* QC และใบสั่ง */
+document.getElementById('qc').innerHTML=[
+ 'สะกด THAI PROMPT และ RIDER ถูกทุกจุด ไม่มีบรรทัด THAI ซ้ำ',
+ 'โลโก้ T หันถูกทิศ (ปลายเปลวชี้ขวาบน) ไม่กลับด้านทั้งหน้าและหลัง',
+ 'ลายเปลวกนก 3 เส้นตรงแม่แบบ 1:1 ของไซส์นั้น (ทาบแล้วคลาดไม่เกิน 5 มม.) ไม่ทับกระเป๋า/ตาข่าย',
+ 'แถบเปลวกนกต่อกันพอดีที่แนวซิปเมื่อรูดปิด (คลาดได้ไม่เกิน 3 มม.)',
+ 'ระยะตำแหน่งโลโก้/ข้อความตรงตามตาราง ±0.5 ซม.',
+ 'เทปสะท้อนแสงไม่บิด ไม่ย่น ไม่ถูกงานพิมพ์ทับ และสะท้อนเมื่อส่องไฟฉาย',
+ 'สีกรมท่าทุกชิ้นมาจากผ้าล็อตเดียวกัน วางเทียบกันแล้วไม่ต่างสี',
+ 'งานพิมพ์ผ่านการซักทดสอบ 5 รอบ ไม่ลอก ไม่แตก',
+ 'ขนาดตัวอย่างตรงตารางไซส์ ±0.5"',
+ 'ตะเข็บเรียบ ไม่มีด้ายเหลือ ซิปรูดลื่น',
+ 'ติดป้ายไซส์ตรงกับขนาดจริง'
+].map(t=>`<li><span class="box"></span>${t}</li>`).join('');
+tbl('ord',[['ชิ้น'],...SZ.map(s=>[s,1]),['รวม',1]],['แจ็กเก็ต','กางเกง','โปโล','เสื้อกันฝน'].map(n=>[n,...Array(7).fill('&nbsp;')]));
+}
+</script>
+</body>
+</html>

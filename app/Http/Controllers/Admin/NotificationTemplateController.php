@@ -14,7 +14,7 @@ class NotificationTemplateController extends Controller
      */
     public function index()
     {
-        $templates = NotificationTemplate::orderBy('created_at', 'desc')->paginate(20);
+        $templates = NotificationTemplate::orderBy('created_at', 'desc')->paginate(20)->withQueryString();
 
         return view('admin.notification-templates.index', compact('templates'));
     }
@@ -50,7 +50,7 @@ class NotificationTemplateController extends Controller
 
         $template = NotificationTemplate::create([
             'name' => $request->name,
-            'slug' => Str::slug($request->name),
+            'slug' => $this->uniqueSlug($request->name),
             'type' => $request->type,
             'title' => $request->title,
             'message' => $request->message,
@@ -62,7 +62,8 @@ class NotificationTemplateController extends Controller
             'action_url' => $request->action_url,
             'action_text' => $request->action_text,
             'description' => $request->description,
-            'is_active' => $request->boolean('is_active', true),
+            // ฟอร์มสร้างมีช่องติ๊กเสมอ — ไม่ส่งมา = ผู้ใช้เอาติ๊กออก
+            'is_active' => $request->boolean('is_active'),
         ]);
 
         return redirect()
@@ -115,7 +116,8 @@ class NotificationTemplateController extends Controller
 
         $template->update([
             'name' => $request->name,
-            'slug' => Str::slug($request->name),
+            // ชื่อไม่เปลี่ยน = คง slug เดิม
+            'slug' => $request->name === $template->name ? $template->slug : $this->uniqueSlug($request->name, $template->id),
             'type' => $request->type,
             'title' => $request->title,
             'message' => $request->message,
@@ -161,6 +163,21 @@ class NotificationTemplateController extends Controller
         return redirect()
             ->back()
             ->with('success', 'อัปเดตสถานะเทมเพลตเรียบร้อยแล้ว');
+    }
+
+    /**
+     * สร้าง slug ที่ไม่ซ้ำ — ชื่อภาษาไทยล้วน Str::slug คืนค่าว่าง จึงชน unique ตั้งแต่เทมเพลตที่สอง
+     */
+    private function uniqueSlug(string $name, ?int $ignoreId = null): string
+    {
+        $base = Str::limit(Str::slug($name) ?: 'template', 200, '');
+        $slug = $base;
+        $i = 2;
+        while (NotificationTemplate::where('slug', $slug)->when($ignoreId, fn ($q) => $q->whereKeyNot($ignoreId))->exists()) {
+            $slug = $base.'-'.$i++;
+        }
+
+        return $slug;
     }
 
     /**

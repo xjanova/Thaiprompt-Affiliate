@@ -42,6 +42,11 @@ class AiApiKeyHealthProbeService
      */
     public function probe(AiApiKey $key): bool
     {
+        // 🎙️ (2026-12-26) ElevenLabs: คีย์จำกัดสิทธิ์อ่านยอดไม่ได้แต่ยังใช้ได้ — ให้ตัว provider เป็นคนตัดสิน
+        if ($key->provider === 'elevenlabs') {
+            return (new Tts\ElevenLabsTtsProvider(\App\Models\FortuneTellingSetting::getGlobalSettings()))->forKey($key)->credits()['success'];
+        }
+
         $request = $this->buildProbeRequest($key);
 
         if (! $request) {
@@ -183,8 +188,16 @@ class AiApiKeyHealthProbeService
 
         // 🎯 ใช้ /models endpoint สำหรับ OpenAI-compatible providers
         //    Gemini มี endpoint แตกต่าง: /models + header x-goog-api-key (ไม่ใส่ ?key= ใน URL)
-        //    Anthropic ไม่มี GET /models — ต้อง POST /messages (ข้าม — admin ตรวจเอง)
+        //    🤖 (2026-10-30) Anthropic มี GET /v1/models แล้ว (x-api-key + anthropic-version) — ฟรี ไม่กิน token
         return match ($key->provider) {
+            'anthropic' => [
+                'url' => "{$baseUrl}/models",
+                'headers' => [
+                    'Content-Type' => 'application/json',
+                    'x-api-key' => $apiKey,
+                    'anthropic-version' => \App\Support\AnthropicMessages::API_VERSION,
+                ],
+            ],
             'openai', 'grok', 'groq', 'qwen', 'openrouter', 'deepseek', 'typhoon', 'xiaomi' => [
                 'url' => "{$baseUrl}/models",
                 'headers' => [

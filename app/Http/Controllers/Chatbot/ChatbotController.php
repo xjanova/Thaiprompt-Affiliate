@@ -2,12 +2,15 @@
 
 namespace App\Http\Controllers\Chatbot;
 
+use App\Http\Controllers\Concerns\SavesBotLineCredentials;
 use App\Http\Controllers\Controller;
 use App\Models\AiBotProfile;
 use App\Models\AiModel;
 use App\Models\AiProvider;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 
 /**
  * Chatbot Controller
@@ -16,6 +19,8 @@ use Illuminate\Support\Facades\Auth;
  */
 class ChatbotController extends Controller
 {
+    use SavesBotLineCredentials;
+
     public function __construct()
     {
         $this->middleware('auth');
@@ -49,10 +54,7 @@ class ChatbotController extends Controller
      */
     public function create()
     {
-        $providers = AiProvider::where('is_active', true)->get();
-        $models = AiModel::where('is_active', true)->get();
-
-        return view('chatbot.create', compact('providers', 'models'));
+        return view('chatbot.create', $this->aiChoices());
     }
 
     /**
@@ -62,47 +64,14 @@ class ChatbotController extends Controller
      */
     public function store(Request $request)
     {
-        // ตรวจสอบข้อมูล
-        $validated = $request->validate([
-            'name' => 'required|string|max:100|regex:/^[a-z0-9\-_]+$/i',
-            'display_name' => 'required|string|max:255',
-            'description' => 'nullable|string|max:1000',
-            'provider_id' => 'required|exists:ai_providers,id',
-            'model_id' => 'required|exists:ai_models,id',
-            'system_prompt' => 'nullable|string|max:10000',
-            'temperature' => 'nullable|numeric|min:0|max:2',
-            'max_tokens' => 'nullable|integer|min:100|max:8000',
-            'top_p' => 'nullable|numeric|min:0|max:1',
-            'frequency_penalty' => 'nullable|numeric|min:-2|max:2',
-            'presence_penalty' => 'nullable|numeric|min:-2|max:2',
-            'is_public' => 'nullable|boolean',
-            'enable_knowledge_base' => 'nullable|boolean',
-            'line_oa_channel_id' => 'nullable|string|max:255',
-            'line_oa_channel_secret' => 'nullable|string|max:255',
-            'line_oa_access_token' => 'nullable|string|max:500',
-        ]);
+        $attributes = $this->validatedBot($request);
 
-        // สร้างบอทใหม่
-        $bot = AiBotProfile::create([
-            'owner_id' => Auth::id(),
-            'name' => $validated['name'],
-            'display_name' => $validated['display_name'],
-            'description' => $validated['description'] ?? null,
-            'provider_id' => $validated['provider_id'],
-            'model_id' => $validated['model_id'],
-            'system_prompt' => $validated['system_prompt'] ?? 'You are a helpful AI assistant.',
-            'temperature' => $validated['temperature'] ?? 0.7,
-            'max_tokens' => $validated['max_tokens'] ?? 2000,
-            'top_p' => $validated['top_p'] ?? 1,
-            'frequency_penalty' => $validated['frequency_penalty'] ?? 0,
-            'presence_penalty' => $validated['presence_penalty'] ?? 0,
-            'is_public' => $request->has('is_public'),
-            'enable_knowledge_base' => $request->has('enable_knowledge_base'),
-            'line_oa_channel_id' => $validated['line_oa_channel_id'] ?? null,
-            'line_oa_channel_secret' => $validated['line_oa_channel_secret'] ?? null,
-            'line_oa_access_token' => $validated['line_oa_access_token'] ?? null,
-            'is_active' => true,
-        ]);
+        $bot = DB::transaction(function () use ($request, $attributes) {
+            $bot = AiBotProfile::create($attributes + ['owner_id' => Auth::id(), 'is_active' => true]);
+            $this->saveLineCredentials($request, $bot);
+
+            return $bot;
+        });
 
         return redirect()
             ->route('chatbot.show', $bot->id)
@@ -120,47 +89,12 @@ class ChatbotController extends Controller
         $user = Auth::user();
         $bot = AiBotProfile::where('owner_id', $user->id)->findOrFail($id);
 
-        // ตรวจสอบข้อมูล
-        $validated = $request->validate([
-            'name' => 'required|string|max:100|regex:/^[a-z0-9\-_]+$/i',
-            'display_name' => 'required|string|max:255',
-            'description' => 'nullable|string|max:1000',
-            'provider_id' => 'required|exists:ai_providers,id',
-            'model_id' => 'required|exists:ai_models,id',
-            'system_prompt' => 'nullable|string|max:10000',
-            'temperature' => 'nullable|numeric|min:0|max:2',
-            'max_tokens' => 'nullable|integer|min:100|max:8000',
-            'top_p' => 'nullable|numeric|min:0|max:1',
-            'frequency_penalty' => 'nullable|numeric|min:-2|max:2',
-            'presence_penalty' => 'nullable|numeric|min:-2|max:2',
-            'is_public' => 'nullable|boolean',
-            'is_active' => 'nullable|boolean',
-            'enable_knowledge_base' => 'nullable|boolean',
-            'line_oa_channel_id' => 'nullable|string|max:255',
-            'line_oa_channel_secret' => 'nullable|string|max:255',
-            'line_oa_access_token' => 'nullable|string|max:500',
-        ]);
+        $attributes = $this->validatedBot($request, $bot);
 
-        // อัปเดตข้อมูลบอท
-        $bot->update([
-            'name' => $validated['name'],
-            'display_name' => $validated['display_name'],
-            'description' => $validated['description'] ?? null,
-            'provider_id' => $validated['provider_id'],
-            'model_id' => $validated['model_id'],
-            'system_prompt' => $validated['system_prompt'] ?? 'You are a helpful AI assistant.',
-            'temperature' => $validated['temperature'] ?? 0.7,
-            'max_tokens' => $validated['max_tokens'] ?? 2000,
-            'top_p' => $validated['top_p'] ?? 1,
-            'frequency_penalty' => $validated['frequency_penalty'] ?? 0,
-            'presence_penalty' => $validated['presence_penalty'] ?? 0,
-            'is_public' => $request->has('is_public'),
-            'is_active' => $request->has('is_active'),
-            'enable_knowledge_base' => $request->has('enable_knowledge_base'),
-            'line_oa_channel_id' => $validated['line_oa_channel_id'] ?? null,
-            'line_oa_channel_secret' => $validated['line_oa_channel_secret'] ?? null,
-            'line_oa_access_token' => $validated['line_oa_access_token'] ?? null,
-        ]);
+        DB::transaction(function () use ($request, $bot, $attributes) {
+            $bot->update($attributes);
+            $this->saveLineCredentials($request, $bot);
+        });
 
         return redirect()
             ->route('chatbot.show', $bot->id)
@@ -194,7 +128,7 @@ class ChatbotController extends Controller
         $user = Auth::user();
 
         $bot = AiBotProfile::where('owner_id', $user->id)
-            ->with(['provider', 'model', 'keywordResponses', 'platformIntegrations'])
+            ->with(['provider', 'model', 'lineIntegration'])
             ->withCount(['activeRentals', 'conversations'])
             ->findOrFail($id);
 
@@ -208,11 +142,9 @@ class ChatbotController extends Controller
     {
         $user = Auth::user();
 
-        $bot = AiBotProfile::where('owner_id', $user->id)->findOrFail($id);
-        $providers = AiProvider::where('is_active', true)->get();
-        $models = AiModel::where('is_active', true)->get();
+        $bot = AiBotProfile::where('owner_id', $user->id)->with('lineIntegration')->findOrFail($id);
 
-        return view('chatbot.edit', compact('bot', 'providers', 'models'));
+        return view('chatbot.edit', compact('bot') + $this->aiChoices($bot));
     }
 
     /**
@@ -264,25 +196,56 @@ class ChatbotController extends Controller
     }
 
     /**
-     * หน้า Analytics
+     * หน้า Analytics: ตัวเลขนับเฉพาะช่วงที่เลือก (?days=7|30|90 ค่าอื่นใช้ 30) ยกเว้น Keywords ยอดนิยมที่เป็นยอดสะสม
      */
-    public function analytics($id)
+    public function analytics(Request $request, $id)
     {
         $user = Auth::user();
 
-        $bot = AiBotProfile::where('owner_id', $user->id)
-            ->with(['conversations', 'usageLogs'])
-            ->findOrFail($id);
+        $bot = AiBotProfile::where('owner_id', $user->id)->findOrFail($id);
+
+        $periods = [7, 30, 90];
+        $days = in_array($request->integer('days'), $periods, true) ? $request->integer('days') : 30;
+        // นับเป็นวันเต็มรวมวันนี้ ยอดรวมกับกราฟจึงใช้ช่วงเดียวกัน และแท่งแรกไม่ใช่ข้อมูลครึ่งวัน
+        $since = today()->subDays($days - 1);
+        $usage = $bot->usageLogs()->where('created_at', '>=', $since);
 
         $stats = [
-            'total_conversations' => $bot->conversations()->count(),
-            'total_messages' => $bot->conversations()->sum('total_messages'),
-            'total_tokens' => $bot->usageLogs()->sum('tokens_used'),
-            'total_cost' => $bot->usageLogs()->sum('cost'),
-            'avg_response_time' => $bot->conversations()->avg('avg_response_time'),
+            // บทสนทนาเดียวคุยต่อกันได้หลายเดือน จึงนับอันที่มีข้อความในช่วงนี้ ไม่ใช่อันที่เริ่มในช่วงนี้
+            'total_conversations' => $bot->conversations()->whereHas('messages', fn ($query) => $query->where('created_at', '>=', $since))->count(),
+            'total_messages' => $bot->messages()->where('ai_messages.created_at', '>=', $since)->count(),
+            'total_tokens' => $usage->sum('total_tokens'),
+            'total_cost' => $usage->sum('cost'),
+            'avg_response_time' => $usage->avg('response_time_ms'),
+            'success_rate' => ($total = $usage->count())
+                ? $usage->clone()->where('status', 'success')->count() / $total * 100
+                : null,
         ];
 
-        return view('chatbot.analytics', compact('bot', 'stats'));
+        // created_at บันทึกตามเวลาของแอป (Asia/Bangkok) DATE() จึงตัดวันตรงกับ $since
+        $conversations = $bot->messages()->where('ai_messages.created_at', '>=', $since)
+            ->selectRaw('DATE(ai_messages.created_at) AS day, COUNT(DISTINCT ai_messages.conversation_id) AS total')
+            ->groupBy('day')->pluck('total', 'day');
+        $tokens = $usage->clone()->selectRaw('DATE(created_at) AS day, SUM(total_tokens) AS total')
+            ->groupBy('day')->pluck('total', 'day');
+
+        // ไล่ทีละวัน วันที่ไม่มีข้อมูลต้องเป็น 0 ไม่ใช่หายไปจากกราฟ
+        $daily = collect(range(0, $days - 1))->map(function (int $offset) use ($since, $conversations, $tokens) {
+            $day = $since->copy()->addDays($offset);
+
+            return [
+                'date' => $day->toDateString(),
+                'label' => $day->locale('th')->translatedFormat('j M'),
+                'conversations' => (int) $conversations->get($day->toDateString(), 0),
+                'tokens' => (int) $tokens->get($day->toDateString(), 0),
+            ];
+        });
+
+        // usage_count เป็นยอดสะสมตั้งแต่สร้าง แยกตามช่วงเวลาไม่ได้
+        $topKeywords = $bot->keywordResponses()->where('usage_count', '>', 0)
+            ->orderByDesc('usage_count')->orderBy('id')->limit(5)->get();
+
+        return view('chatbot.analytics', compact('bot', 'stats', 'periods', 'days', 'daily', 'topKeywords'));
     }
 
     /**
@@ -297,5 +260,109 @@ class ChatbotController extends Controller
             ->findOrFail($id);
 
         return view('chatbot.playground', compact('bot'));
+    }
+
+    /**
+     * ผู้ให้บริการ AI และโมเดลที่เลือกได้ในฟอร์ม
+     *
+     * ตัวที่บอทใช้อยู่ยังแสดงแม้ถูกปิดไปแล้ว ไม่อย่างนั้นแก้ช่องอื่นแล้วบันทึกไม่ได้
+     */
+    private function aiChoices(?AiBotProfile $bot = null): array
+    {
+        $models = AiModel::where('is_active', true)
+            ->when($bot, fn ($query) => $query->orWhere('id', $bot->model_id))
+            ->orderBy('display_name')
+            ->get();
+
+        $providers = AiProvider::whereIn('id', $models->pluck('provider_id'))
+            ->where(fn ($query) => $query->where('is_active', true)
+                ->when($bot, fn ($query) => $query->orWhere('id', $bot->provider_id)))
+            ->orderBy('display_name')
+            ->get();
+
+        // ส่งให้หน้าเว็บเฉพาะที่ใช้แสดง
+        $modelOptions = $models->map(fn (AiModel $model) => [
+            'id' => (string) $model->id,
+            'provider' => (string) $model->provider_id,
+            'label' => $model->display_name.($model->is_active ? '' : ' (ปิดใช้งาน)'),
+        ])->values()->all();
+
+        return compact('providers', 'modelOptions');
+    }
+
+    /**
+     * ตรวจฟอร์มบอท แล้วคืนค่าที่พร้อมบันทึกลง ai_bot_profiles
+     *
+     * ตอนแก้ไข ช่องที่ฟอร์มไม่ได้ส่งมาใช้ค่าเดิมของบอท ไม่รีเซ็ตเป็นค่าเริ่มต้น
+     */
+    private function validatedBot(Request $request, ?AiBotProfile $bot = null): array
+    {
+        // บอทที่สร้างผ่าน API หรือหน้าแอดมินมีชื่อภาษาไทย/เว้นวรรคได้ ถ้าไม่ได้เปลี่ยนชื่อก็ต้องบันทึกได้
+        $keepsName = $bot && $request->input('name') === trim($bot->name);
+
+        $validated = $request->validate([
+            'name' => $keepsName ? 'required|string|max:255' : 'required|string|max:100|regex:/^[a-z0-9\-_]+$/i',
+            'display_name' => 'required|string|max:255',
+            'description' => 'nullable|string|max:1000',
+            'provider_id' => 'bail|required|integer|exists:ai_providers,id',
+            'model_id' => [
+                'bail', 'required', 'integer',
+                Rule::exists('ai_models', 'id')->where('provider_id', $request->integer('provider_id')),
+            ],
+            'system_prompt' => 'nullable|string|max:20000',
+            'temperature' => 'nullable|numeric|min:0|max:2',
+            // บอทที่ตั้งไว้นอกช่วง 100-8000 (API/แอดมินตั้งได้กว้างกว่า) ต้องแก้ช่องอื่นแล้วบันทึกได้
+            'max_tokens' => 'nullable|integer|min:'.min(100, $bot?->max_tokens ?? 100).'|max:'.max(8000, $bot?->max_tokens ?? 8000),
+            'top_p' => 'nullable|numeric|min:0|max:1',
+            'frequency_penalty' => 'nullable|numeric|min:-2|max:2',
+            'presence_penalty' => 'nullable|numeric|min:-2|max:2',
+            'is_public' => 'nullable|boolean',
+            'is_active' => 'nullable|boolean',
+            'enable_knowledge_base' => 'nullable|boolean',
+            ...$this->lineCredentialRules($request, $bot),
+        ], [
+            'name.regex' => 'ชื่อภายในใช้ได้เฉพาะตัวอักษรภาษาอังกฤษ ตัวเลข ขีดกลาง (-) และขีดล่าง (_) ห้ามเว้นวรรค',
+            'provider_id.required' => 'กรุณาเลือกผู้ให้บริการ AI',
+            'model_id.required' => 'กรุณาเลือกโมเดล AI',
+            'model_id.exists' => 'โมเดลที่เลือกไม่ใช่ของผู้ให้บริการ AI นี้ กรุณาเลือกโมเดลใหม่',
+            ...$this->lineCredentialMessages(),
+        ], [
+            'name' => 'ชื่อภายใน',
+            'display_name' => 'ชื่อแสดง',
+            'description' => 'คำอธิบาย',
+            'provider_id' => 'ผู้ให้บริการ AI',
+            'model_id' => 'โมเดล AI',
+            'system_prompt' => 'คำสั่งประจำตัวบอท',
+            'temperature' => 'ความสร้างสรรค์',
+            'max_tokens' => 'ความยาวคำตอบสูงสุด',
+            'top_p' => 'Top P',
+            'frequency_penalty' => 'Frequency Penalty',
+            'presence_penalty' => 'Presence Penalty',
+            'line_oa_channel_id' => 'LINE Channel ID',
+            'line_oa_channel_secret' => 'LINE Channel Secret',
+            'line_oa_access_token' => 'LINE Channel Access Token',
+        ]);
+
+        $attributes = [
+            'name' => $keepsName ? $bot->name : $validated['name'],
+            'display_name' => $validated['display_name'],
+            'provider_id' => $validated['provider_id'],
+            'model_id' => $validated['model_id'],
+        ];
+
+        // สองช่องนี้ลบให้ว่างได้ จึงดูว่าฟอร์มส่งมาหรือไม่ ไม่ใช่ดูว่าว่างหรือไม่
+        foreach (['description' => null, 'system_prompt' => 'You are a helpful AI assistant.'] as $field => $default) {
+            $attributes[$field] = $request->has($field) || ! $bot ? $validated[$field] ?? $default : $bot->{$field};
+        }
+
+        foreach (['temperature' => 0.7, 'max_tokens' => 2000, 'top_p' => 1, 'frequency_penalty' => 0, 'presence_penalty' => 0] as $field => $default) {
+            $attributes[$field] = $validated[$field] ?? $bot?->{$field} ?? $default;
+        }
+
+        foreach (['is_public', 'enable_knowledge_base', ...($bot ? ['is_active'] : [])] as $field) {
+            $attributes[$field] = $request->has($field) ? $request->boolean($field) : (bool) $bot?->{$field};
+        }
+
+        return $attributes;
     }
 }

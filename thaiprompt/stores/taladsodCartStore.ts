@@ -1,5 +1,5 @@
 /**
- * Taladsod Cart Store — แคชบางๆ ของ "ตะกร้าตลาดสดบน server" (แยกจากตะกร้าร้านค้า)
+ * Taladsod Cart Store — แคชบางๆ ของ "ตะกร้าตลาดไทยพร้อมบน server" (แยกจากตะกร้าร้านค้า)
  *
  * หลักการเดียวกับ cartStore:
  *   - server เป็นข้อมูลหลัก: ทุกคำสั่งคืนตะกร้าทั้งใบ → แทน state ทั้งก้อน
@@ -144,7 +144,7 @@ export const useTaladsodCartStore = create<TaladsodCartState>((set, get) => {
   };
 });
 
-// ออกจากระบบ → ล้างตะกร้าตลาดสดในเครื่องทันที
+// ออกจากระบบ → ล้างตะกร้าตลาดไทยพร้อมในเครื่องทันที
 useAuthStore.subscribe((state, prev) => {
   if (prev?.isAuthenticated && !state.isAuthenticated) {
     useTaladsodCartStore.getState().reset();

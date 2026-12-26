@@ -12,27 +12,42 @@ class ClaudeService extends BaseAiService
         $startTime = microtime(true);
 
         try {
-            $response = Http::timeout(120)
+            $payload = [
+                'model' => $this->model->model_identifier,
+                'messages' => $this->formatMessagesForClaude($messages),
+                'max_tokens' => $options['max_tokens'] ?? 4096,
+                'temperature' => $options['temperature'] ?? 0.7,
+            ];
+
+            // 🩹 (2026-12-16) Claude รับ system prompt ผ่านฟิลด์ system แยก
+            //   เดิมกรองข้อความ role=system ทิ้งเฉยๆ → บอทไม่เห็น system prompt และข้อมูลคลังความรู้เลย
+            $system = $this->extractSystemPrompt($messages);
+            if ($system !== '') {
+                $payload['system'] = $system;
+            }
+
+            $response = Http::timeout($options['timeout'] ?? 120)
                 ->withHeaders([
                     'x-api-key' => $this->getApiKey(),
                     'anthropic-version' => '2023-06-01',
                     'Content-Type' => 'application/json',
                 ])
-                ->post($this->getEndpoint().'/messages', [
-                    'model' => $this->model->model_identifier,
-                    'messages' => $this->formatMessagesForClaude($messages),
-                    'max_tokens' => $options['max_tokens'] ?? 4096,
-                    'temperature' => $options['temperature'] ?? 0.7,
-                ]);
+                ->post($this->getEndpoint().'/messages', $payload);
 
             $responseTime = (microtime(true) - $startTime) * 1000;
 
             if ($response->successful()) {
                 $data = $response->json();
 
+                // รวมทุก block ที่เป็นข้อความ (บางรุ่นตอบหลาย block)
+                $text = collect($data['content'] ?? [])
+                    ->where('type', 'text')
+                    ->pluck('text')
+                    ->implode('');
+
                 return [
                     'success' => true,
-                    'content' => $data['content'][0]['text'] ?? '',
+                    'content' => $text,
                     'finish_reason' => $data['stop_reason'] ?? 'end_turn',
                     'usage' => [
                         'prompt_tokens' => $data['usage']['input_tokens'] ?? 0,
@@ -66,10 +81,28 @@ class ClaudeService extends BaseAiService
     private function formatMessagesForClaude(array $messages): array
     {
         // Claude ต้องการ messages เป็น user/assistant สลับกัน
-        // และ system message ต้องแยกออกมา
-        return array_values(array_filter($messages, function ($msg) {
+        // และ system message ต้องแยกออกมา (ส่งผ่าน extractSystemPrompt แทน)
+        return array_values(array_map(fn ($msg) => [
+            'role' => $msg['role'],
+            'content' => $msg['content'],
+        ], array_filter($messages, function ($msg) {
             return $msg['role'] !== 'system';
-        }));
+        })));
+    }
+
+    /**
+     * รวมข้อความ role=system ทั้งหมด (system prompt + ข้อมูลจากคลังความรู้) เป็นข้อความเดียว
+     */
+    private function extractSystemPrompt(array $messages): string
+    {
+        $parts = [];
+        foreach ($messages as $msg) {
+            if (($msg['role'] ?? null) === 'system' && trim((string) ($msg['content'] ?? '')) !== '') {
+                $parts[] = trim((string) $msg['content']);
+            }
+        }
+
+        return implode("\n\n", $parts);
     }
 
     public function chatStream(array $messages, array $options, callable $callback): array

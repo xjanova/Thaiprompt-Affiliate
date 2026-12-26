@@ -21,6 +21,7 @@ class WithdrawalRequest extends Model
         'net_amount',
         'currency',
         'status',
+        'payout_date',
         'payment_method_id',
         'payment_type',
         'payment_details',
@@ -44,7 +45,11 @@ class WithdrawalRequest extends Model
         'fee' => 'decimal:2',
         'tax' => 'decimal:2',
         'net_amount' => 'decimal:2',
+        // สองช่องนี้คิดจากเซิร์ฟเวอร์เท่านั้น — ตั้งใจไม่ใส่ใน $fillable
+        'tax_platform_share' => 'decimal:2',
+        'tax_breakdown' => 'array',
         'payment_details' => 'array',
+        'payout_date' => 'date:Y-m-d',
         'metadata' => 'array',
         'approved_at' => 'datetime',
         'rejected_at' => 'datetime',
@@ -85,11 +90,22 @@ class WithdrawalRequest extends Model
     }
 
     /**
+     * ชื่อกระเป๋าที่ถอน (ส่วนตัว / ร้านตลาดไทยพร้อม / ร้าน e-commerce / ไรเดอร์)
+     */
+    public function getWalletLabelAttribute(): string
+    {
+        return $this->wallet?->type_label ?? 'กระเป๋าส่วนตัว';
+    }
+
+    /**
      * Get the payment method
+     *
+     * withTrashed: ผู้ใช้ลบบัญชีรับเงินได้หลังรายการจบ — ประวัติ/หน้าแอดมินยังต้องเห็นว่าโอนไปบัญชีไหน
+     * (คำขอที่ยังไม่จบใช้บัญชีที่ถูกลบไม่ได้ — PayoutAccountVerificationService::approvalBlockedReason)
      */
     public function paymentMethod()
     {
-        return $this->belongsTo(PaymentMethod::class);
+        return $this->belongsTo(PaymentMethod::class)->withTrashed();
     }
 
     /**
@@ -106,6 +122,26 @@ class WithdrawalRequest extends Model
     public function rejectedBy()
     {
         return $this->belongsTo(User::class, 'rejected_by');
+    }
+
+    /**
+     * ภาษีแยกตามที่มาของเงินเป็นข้อความ (หนึ่งบรรทัดต่อที่มา) — ใช้ในประวัติถอนของสมาชิก ร้านค้า และหน้าตรวจของแอดมิน
+     * ตัวเลขมาจากที่บันทึกไว้ตอนยื่นคำขอ ไม่คิดใหม่ · คำขอเก่าที่ไม่มีรายละเอียด = []
+     *
+     * @return array<int, string>
+     */
+    public function taxLineTexts(): array
+    {
+        $lines = is_array($this->tax_breakdown) ? $this->tax_breakdown : [];
+
+        return array_values(array_map(function (array $line): string {
+            $rate = (float) ($line['rate'] ?? 0);
+            $platform = (float) ($line['platform_share'] ?? 0);
+
+            return ($line['label'] ?? 'รายได้').' ฿'.number_format((float) ($line['amount'] ?? 0), 2)
+                .($rate > 0 ? ' หักภาษี '.rtrim(rtrim(number_format($rate, 2), '0'), '.').'% = ฿'.number_format((float) ($line['tax'] ?? 0), 2) : ' ไม่หักภาษี')
+                .($platform > 0 ? ' (แพลตฟอร์มออกให้อีก ฿'.number_format($platform, 2).')' : '');
+        }, array_filter($lines, 'is_array')));
     }
 
     /**
@@ -227,6 +263,50 @@ class WithdrawalRequest extends Model
     }
 
     /**
+     * สถานะ "ยังไม่จบ" — หักเงินออกจากกระเป๋าแล้ว แต่ยังไม่โอน/ยังไม่คืน
+     */
+    public const OPEN_STATUSES = ['pending', 'approved', 'processing'];
+
+    /**
+     * เฉพาะคำขอที่ยังไม่จบ (รอตรวจ / อนุมัติแล้วรอโอน / กำลังโอน)
+     */
+    public function scopeOpen($query)
+    {
+        return $query->whereIn('status', self::OPEN_STATUSES);
+    }
+
+    /**
+     * คำขอที่นับรวมในรอบโอนเดียวกันของกระเป๋านี้ (ไม่นับที่ยกเลิก/ปฏิเสธ)
+     */
+    public function scopeInRound($query, int $walletId, \DateTimeInterface $payoutDate)
+    {
+        return $query->where('wallet_id', $walletId)
+            ->whereDate('payout_date', $payoutDate->format('Y-m-d'))
+            ->whereNotIn('status', ['rejected', 'cancelled']);
+    }
+
+    /**
+     * ถึงวันโอนแล้ว (คำขอก่อนมีรอบโอน payout_date = null ถือว่าถึงแล้ว)
+     */
+    public function scopeDue($query)
+    {
+        return $query->where(fn ($q) => $q->whereNull('payout_date')->orWhere('payout_date', '<=', today()->toDateString()));
+    }
+
+    public function isDue(): bool
+    {
+        return $this->payout_date === null || $this->payout_date->lte(today());
+    }
+
+    /**
+     * วันโอนเป็นข้อความ (null = คำขอเก่าที่ไม่มีรอบ)
+     */
+    public function getPayoutDateTextAttribute(): ?string
+    {
+        return $this->payout_date ? \App\Support\Wallet\PayoutRound::dateText($this->payout_date) : null;
+    }
+
+    /**
      * Scope for pending requests
      */
     public function scopePending($query)
@@ -264,5 +344,24 @@ class WithdrawalRequest extends Model
     public function scopeRejected($query)
     {
         return $query->where('status', 'rejected');
+    }
+
+    /**
+     * เทียบชื่อบัญชีรับเงินกับชื่อจากบัตร (KYC) — กติกา: ต้องเป็นชื่อเดียวกัน
+     *
+     * ตัดคำนำหน้า/ช่องว่างก่อนเทียบ ด้วยสูตรกลางเดียวกับ KycAutoCheckService
+     *
+     * @return array{kyc_name: string, matched: bool|null} matched = null เมื่อขาดชื่อฝั่งใดฝั่งหนึ่ง (เทียบไม่ได้)
+     */
+    public function accountNameCheck(): array
+    {
+        $kycName = trim(($this->user->thai_first_name ?? '').' '.($this->user->thai_last_name ?? ''));
+        $accountName = (string) ($this->paymentMethod->account_name ?? '');
+        $normalize = fn (string $s): string => str_replace(' ', '', \App\Services\KycAutoCheckService::normalizeName($s));
+
+        return [
+            'kyc_name' => $kycName,
+            'matched' => $kycName !== '' && $accountName !== '' ? $normalize($kycName) === $normalize($accountName) : null,
+        ];
     }
 }

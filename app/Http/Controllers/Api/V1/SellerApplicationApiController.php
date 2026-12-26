@@ -4,7 +4,9 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Api\V1\Concerns\SellerAppResponses;
 use App\Http\Controllers\Controller;
+use App\Models\ClassroomCourse;
 use App\Models\User;
+use App\Services\Classroom\TrainingGate;
 use App\Models\VendorStore;
 use App\Services\Seller\SellerApplicationService;
 use App\Services\Seller\SellerPanelGate;
@@ -65,11 +67,20 @@ class SellerApplicationApiController extends Controller
             return $this->fail('APPLICATION_NOT_ALLOWED', $this->applications->stateMessage($result['state']), 409, $this->payload($user));
         }
 
+        // 🎓 ร้านใหม่ที่ยังสอบไม่ผ่าน = บอกให้ไปสอบ ไม่ใช่ให้รอทีมงานเฉย ๆ
+        $training = app(TrainingGate::class);
+        $store = $this->applications->latestStore($user);
+        $mustStudy = empty($result['auto_approved']) && $store !== null && $training->blocks($store, ClassroomCourse::ROLE_SELLER);
+
         return $this->ok(
             $this->payload($user->fresh()),
-            $result['resubmitted']
-                ? 'ส่งคำขอเปิดร้านใหม่เรียบร้อย ทีมงานจะตรวจสอบโดยเร็ว'
-                : 'ส่งคำขอเปิดร้านเรียบร้อย ทีมงานจะตรวจสอบและแจ้งผลทางการแจ้งเตือน',
+            $mustStudy ? 'ส่งคำขอเปิดร้านเรียบร้อย '.$training->message(ClassroomCourse::ROLE_SELLER) : (! empty($result['auto_approved'])
+                ? (! empty($result['kyc_approved'])
+                    ? 'เปิดร้านเรียบร้อยแล้ว เริ่มลงสินค้าได้เลย'
+                    : 'เปิดร้านเรียบร้อยแล้ว ยืนยันตัวตน (KYC) แล้วเริ่มลงสินค้าได้เลย')
+                : ($result['resubmitted']
+                    ? 'ส่งคำขอเปิดร้านใหม่เรียบร้อย ทีมงานจะตรวจสอบโดยเร็ว'
+                    : 'ส่งคำขอเปิดร้านเรียบร้อย ทีมงานจะตรวจสอบและแจ้งผลทางการแจ้งเตือน')),
             $result['resubmitted'] ? 200 : 201
         );
     }

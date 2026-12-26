@@ -1,0 +1,107 @@
+{
+  "id": "wallet.index",
+  "group": "wallet",
+  "title": "กระเป๋าเงินของฉัน",
+  "summary": "ดูยอดเงิน เมนูเติม ถอน โอน รายการล่าสุด และบัญชีรับเงิน",
+  "pages": {
+    "web": [
+      "user.wallet.index"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "กระเป๋าเงินของฉัน",
+      "body": "หน้านี้คือหน้าหลักของกระเป๋าเงิน ใช้ดูยอดคงเหลือ และไปหน้าฝากเงิน ถอนเงิน โอนเงิน หรือดูประวัติค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "balance",
+      "title": "ยอดเงินคงเหลือ",
+      "body": "เงินที่ใช้ได้ตอนนี้ เงินที่ส่งคำขอถอนไปแล้วถูกหักออกจากยอดนี้ตั้งแต่ตอนส่งคำขอ",
+      "target": {
+        "web": "wallet.index.balance"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "alert",
+      "title": "กล่องแจ้งเตือน",
+      "body": "กระเป๋าเงินของคุณถูกล็อก: ถ้าใส่ PIN ผิดครบ 5 ครั้ง ระบบล็อก 30 นาทีแล้วใช้ได้เอง ถ้าไม่มีเวลาปลดล็อกบอกไว้ ให้ติดต่อฝ่ายสนับสนุน\nคุณมีหนี้ค้างชำระ: กดกล่องเพื่อดูรายการ ระบบหักจากรายได้ครั้งถัดไปให้เอง",
+      "target": {
+        "web": "wallet.index.alert"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "shops",
+      "title": "กระเป๋าแต่ละใบ",
+      "body": "ถ้ามีร้านหรือเป็นไรเดอร์ เงินจะแยกเป็นคนละใบ\nกระเป๋าส่วนตัว: เติมเงิน ซื้อของ และค่าแนะนำ\nกระเป๋าร้านตลาดไทยพร้อม: ยอดขายจากร้านในตลาด\nกระเป๋าร้าน e-commerce: ยอดขายจากร้านที่มี POS และไลฟ์สด\nกระเป๋าไรเดอร์: ค่าส่งและเงินประกัน\nถอนและเติมแยกใบ ย้ายเงินข้ามใบไม่ได้ แต่ละใบบอกวันโอนของตัวเอง",
+      "target": {
+        "web": "wallet.index.shop"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "menu",
+      "title": "เมนูกระเป๋าเงิน",
+      "body": "ฝากเงิน: เติมเงินเข้ากระเป๋า\nถอนเงิน: ส่งเงินเข้าบัญชีธนาคารหรือพร้อมเพย์\nโอนเงิน: ส่งให้สมาชิกคนอื่น\nประวัติ: รายการเข้าออกทั้งหมด\nQR รับเงิน: ให้คนอื่นสแกนโอนมาหาคุณ\nสแกนจ่าย: สแกน QR ของสมาชิกคนอื่น",
+      "target": {
+        "web": "wallet.index.menu"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "stats",
+      "title": "ตัวเลขสรุป",
+      "body": "รายรับและรายจ่ายทั้งหมดตั้งแต่เปิดกระเป๋า ยอด Cashback และจำนวนธุรกรรม ตัวเลขนี้เป็นยอดสะสม ไม่ใช่ยอดที่ถอนได้",
+      "target": {
+        "web": "wallet.index.stats"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "recent",
+      "title": "รายการธุรกรรมล่าสุด",
+      "body": "แสดง 10 รายการล่าสุด เครื่องหมายบวกคือเงินเข้า เครื่องหมายลบคือเงินออก กด ดูทั้งหมด เพื่อค้นย้อนหลัง",
+      "target": {
+        "web": "wallet.index.recent"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "accounts",
+      "title": "ช่องทางรับเงิน",
+      "body": "บัญชีที่ใช้รับเงินตอนถอน กด จัดการ หรือ เพิ่มบัญชี เพื่อเพิ่มบัญชีและส่งรูปหน้าสมุดบัญชี ควรทำไว้ก่อนวันที่จะถอน เพราะต้องรอแอดมินตรวจ",
+      "target": {
+        "web": "wallet.index.accounts"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    }
+  ]
+}

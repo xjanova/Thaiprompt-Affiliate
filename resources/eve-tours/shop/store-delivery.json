@@ -1,0 +1,155 @@
+{
+  "id": "shop.store-delivery",
+  "group": "shop",
+  "title": "ตั้งค่าร้าน ตอนที่ 2: ค่าส่ง ไรเดอร์ และโซเชียล",
+  "summary": "ตั้งยอดขั้นต่ำ ค่าส่งของร้าน รีวิวสินค้า ส่งด้วยไรเดอร์ จุดรับของ และลิงก์โซเชียล แล้วบันทึก",
+  "pages": {
+    "web": [
+      "seller.store.settings"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "การขายและการจัดส่ง",
+      "body": "ตอนที่ 2 สอนการตั้งค่าการขาย ค่าส่งพัสดุ การส่งด้วยไรเดอร์ การให้ลูกค้ามารับที่ร้าน และโซเชียลมีเดีย แล้วจบที่ปุ่มบันทึกค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "min-order",
+      "title": "ยอดสั่งซื้อขั้นต่ำ",
+      "body": "ยอดสั่งซื้อขั้นต่ำต่อออเดอร์ของร้าน เป็นบาท",
+      "target": {
+        "web": "shop.store.min-order"
+      },
+      "action": "input",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "shipping-fees",
+      "title": "ค่าส่งพัสดุของร้าน",
+      "body": "ค่าส่งเริ่มต้นต่อออเดอร์: คิดครั้งเดียวต่อออเดอร์\nส่งฟรีเมื่อซื้อครบ: ยอดที่ได้ส่งฟรี\nตามน้ำหนัก: ค่ากิโลแรกและกิโลถัดไป\nค่าส่งมีขั้นต่ำตามที่บอกใต้ช่อง ช่องว่างใช้ค่ามาตรฐานของระบบ ค่าส่งพัสดุเข้าร้านเต็มจำนวน",
+      "target": {
+        "web": "shop.store.shipping-fees"
+      },
+      "action": "input",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "colors",
+      "title": "สีหน้าร้าน",
+      "body": "สีหลักและสีรองของหน้าร้าน กดกล่องสีเพื่อเลือกสีใหม่",
+      "target": {
+        "web": "shop.store.colors"
+      },
+      "action": "input",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "cod-reviews",
+      "title": "รีวิวสินค้า",
+      "body": "เปิดให้ลูกค้ารีวิวสินค้า: รีวิวช่วยเพิ่มความน่าเชื่อถือ",
+      "target": {
+        "web": "shop.store.cod-reviews"
+      },
+      "action": "select",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "rider-switch",
+      "title": "ส่งด้วยไรเดอร์",
+      "body": "เปิดแล้วลูกค้าเลือกส่งด้วยไรเดอร์ของแพลตฟอร์มได้ ค่าส่งคิดตามระยะทาง ต้องปักหมุดจุดรับของด้านล่างก่อนจึงจะบันทึกได้",
+      "target": {
+        "web": "shop.store.rider-switch"
+      },
+      "action": "select",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "pickup-switch",
+      "title": "ให้ลูกค้ามารับที่ร้าน",
+      "body": "ไม่มีค่าส่งและไม่มีค่า GP ต้องปักหมุดจุดรับของก่อนจึงจะบันทึกได้ เตรียมของเสร็จให้กด พร้อมให้รับ ในหน้าคำสั่งซื้อ ลูกค้ามาถึงแล้วสแกน QR หรือกรอกรหัสรับของ เงินเข้ากระเป๋าร้านทันที",
+      "target": {
+        "web": "shop.store.pickup-switch"
+      },
+      "action": "select",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "pickup-address",
+      "title": "ที่อยู่จุดรับของ",
+      "body": "บอกไรเดอร์และลูกค้าว่าต้องมารับที่ไหน ใส่จุดสังเกตได้ เช่น ตึกสีเหลือง ว่างไว้ระบบใช้ที่อยู่ร้าน",
+      "target": {
+        "web": "shop.store.pickup-address"
+      },
+      "action": "input",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "rider-distance",
+      "title": "ระยะส่งไกลสุด",
+      "body": "ส่งได้ไกลสุดเป็นกิโลเมตร ลูกค้าที่อยู่ไกลกว่านี้จะเลือกส่งด้วยไรเดอร์ไม่ได้ ว่างไว้ใช้เพดานของระบบ ข้างกันมีลิงก์ไปหน้าไรเดอร์ของร้าน",
+      "target": {
+        "web": "shop.store.rider-distance"
+      },
+      "action": "input",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "map",
+      "title": "ปักหมุดจุดรับของ",
+      "body": "แตะบนแผนที่หรือลากหมุดไปยังจุดที่ไรเดอร์มารับของ หรือกด ใช้ตำแหน่งปัจจุบัน ถ้าอยู่ที่ร้าน ช่องละติจูดและลองจิจูดจะเติมให้เอง",
+      "target": {
+        "web": "shop.store.map"
+      },
+      "action": "input",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "social",
+      "title": "โซเชียลมีเดีย",
+      "body": "ใส่ลิงก์ Facebook Instagram X และ TikTok แบบเต็มที่ขึ้นต้นด้วย https:// ส่วน LINE ใส่เป็น LINE OA ID",
+      "target": {
+        "web": "shop.store.social"
+      },
+      "action": "input",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "save",
+      "title": "บันทึกการตั้งค่า",
+      "body": "ตรวจครบแล้วกด บันทึกการตั้งค่า เพื่อบันทึกทุกส่วนในหน้านี้พร้อมกัน ถ้ามีช่องผิด ระบบแจ้งข้อความสีแดงใต้ช่องนั้น ปุ่ม ยกเลิก กลับแดชบอร์ดโดยไม่บันทึก",
+      "target": {
+        "web": "shop.store.save"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    }
+  ]
+}

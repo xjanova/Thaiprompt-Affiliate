@@ -13,7 +13,7 @@ class FortuneCreateWallets extends Command
 {
     protected $signature = 'fortune:create-wallets';
 
-    protected $description = 'สร้าง Wallet ให้ MlmMember ทุกคนที่ยังไม่มี';
+    protected $description = 'สร้าง Wallet ให้สมาชิกสายงานทุกคนที่ยังไม่มี';
 
     public function handle(): int
     {
@@ -21,7 +21,7 @@ class FortuneCreateWallets extends Command
         $created = 0;
 
         foreach ($members as $member) {
-            $wallet = Wallet::where('user_id', $member->user_id)->first();
+            $wallet = Wallet::personal()->where('user_id', $member->user_id)->first();
             if (! $wallet) {
                 Wallet::create([
                     'user_id' => $member->user_id,

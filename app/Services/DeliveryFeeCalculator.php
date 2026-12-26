@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Exceptions\RiderJobException;
+use App\Models\FreshMarketSeller;
 use App\Models\Setting;
 use App\Services\Routing\RouteResult;
 use App\Services\Routing\RouteService;
@@ -13,7 +14,7 @@ use Illuminate\Support\Facades\Log;
 /**
  * คำนวณค่าส่งไรเดอร์ + ส่วนแบ่งไรเดอร์/แพลตฟอร์ม (แหล่งความจริงเดียวของระบบ)
  *
- * ทุกที่ที่ต้องรู้ค่าส่ง (หน้าชำระเงิน, ตลาดสด, สร้างงานไรเดอร์) ต้องเรียก quote() ตัวนี้
+ * ทุกที่ที่ต้องรู้ค่าส่ง (หน้าชำระเงิน, ตลาดไทยพร้อม, สร้างงานไรเดอร์) ต้องเรียก quote() ตัวนี้
  * เพื่อให้ "ค่าส่งที่ลูกค้าจ่าย" = "total_fee ของงานไรเดอร์" เสมอ
  *
  * สูตร:
@@ -46,6 +47,9 @@ class DeliveryFeeCalculator
     /** เขตเวลาที่ใช้ตัดสินกลางคืน/ชั่วโมงเร่งด่วน */
     public const TIMEZONE = 'Asia/Bangkok';
 
+    /** เวลารับของ/ส่งมอบที่บวกในเวลาวิ่งส่ง (นาที) */
+    private const PICKUP_BUFFER_MINUTES = 5;
+
     /** โบนัสไรเดอร์ที่ร้านตั้งได้สูงสุด (บาท/ออเดอร์) — ตรงกับ validation ของ PUT /seller/rider-pay */
     public const MAX_SHOP_BONUS = 100.0;
 
@@ -57,10 +61,13 @@ class DeliveryFeeCalculator
     public const DEFAULTS = [
         'rider.dispatch_mode' => 'broadcast',
         'rider.require_deposit' => false,
-        'rider.base_fee' => 30.0,
+        // (2026-12-20 เจ้าของ: ค่าส่งขั้นต่ำของระบบ ฿10) — 1 กม.แรก ฿10 แล้วกิโลละ ฿10
+        //   1 กม. = 10 · 2 กม. = 20 · 3 กม. = 30 · 5 กม. = 50 · 10 กม. = 100 · 15 กม. = 150
+        //   (เดิม 30 บาทรวม 2 กม.แรก + 10/กม. → ระยะสั้นแพงเกิน · ระยะไกลเท่าเดิมลบ 10 บาท)
+        'rider.base_fee' => 10.0,
         'rider.per_km_fee' => 10.0,
-        'rider.free_km' => 2.0,
-        'rider.min_fee' => 30.0,
+        'rider.free_km' => 1.0,
+        'rider.min_fee' => 10.0,
         'rider.max_distance_km' => 15.0,
         'rider.road_factor' => 1.3,
         'rider.rider_share_percent' => 80.0,
@@ -93,13 +100,76 @@ class DeliveryFeeCalculator
         'rider.handover_auto_release_hours' => 24,
         // รอบแก้ 2: ผู้ซื้อสแกนยืนยันรับของแล้วแต่ไรเดอร์ยืนยันไม่ได้ (มือถือดับ) → ปลดเงินอัตโนมัติหลังกี่นาที
         'rider.handover_buyer_confirmed_release_minutes' => 30,
+        // (2026-12-17) เก็บกวาดงานค้างจากกติกาเดิม: ไรเดอร์สแกนแล้วแต่ผู้ซื้อไม่สแกนกลับ → ปลดเงินอัตโนมัติหลังกี่นาที
+        // (กติกาใหม่ไรเดอร์สแกน = ปิดงานทันที ไม่มีงานใหม่เข้าสถานะนี้)
+        'rider.handover_rider_confirmed_release_minutes' => 60,
+        // สแกนรับของที่ร้าน (2026-12-17): งานที่มีออเดอร์ต้นทาง ไรเดอร์ต้องสแกน QR/กรอกรหัสของร้านที่ร้าน (ปิด = กดปุ่ม "รับของแล้ว" แบบเดิม)
+        // ⚠️ ค่าเริ่มต้นปิดไว้ก่อน: แอปไรเดอร์รุ่นเก่าไม่มีปุ่มสแกน และหน้าออเดอร์ร้านบนเว็บยังไม่โชว์ QR
+        //    เปิดในหน้าแอดมินหลังแอปรุ่นใหม่ขึ้นสโตร์ + ขยับ RIDER_MIN_APP_BUILD แล้วเท่านั้น
+        'rider.pickup_scan_required' => false,
         // ล็อกเรียกไรเดอร์: ผู้ซื้อคนนั้นต้องให้หัวใจไรเดอร์คนนั้นอย่างน้อยกี่ดวง (เกิน 10 = 11) · สิทธิ์รับก่อนกี่วินาที
         'rider.lock_min_hearts' => 11,
         'rider.lock_offer_seconds' => 60,
         // ไรเดอร์ใกล้ฉัน: รัศมี (กม.) · เบลอตำแหน่ง (ม.)
         'rider.nearby_radius_km' => 3.0,
         'rider.nearby_fuzz_m' => 200,
+        // ===== กติกาตัดเวลา (2026-10-13 เจ้าของระบบตัดสินแล้ว) — นับจากรอบหาไรเดอร์ปัจจุบัน (rider_jobs.search_started_at) =====
+        // หาไรเดอร์ไม่ได้: ผู้ซื้อยกเลิก+คืนเงินเต็มได้หลังกี่นาที · ระบบยกเลิก+คืนเงินเอง (ร้านไม่ได้เงิน) หลังกี่นาที
+        'rider.no_rider_buyer_cancel_minutes' => 30,
+        'rider.no_rider_auto_cancel_minutes' => 60,
+        // ไรเดอร์รับงานแล้ว GPS หาย: ก่อนรับของ → คืนงานเข้าคิวอัตโนมัติ · หลังรับของ → แจ้งแอดมิน+ผู้ซื้อ (ครั้งเดียวต่อเหตุการณ์)
+        'rider.gps_lost_release_minutes' => 10,
+        // ===== ขนาดของ + โบนัสรายออเดอร์ที่ร้านเติมเอง (2026-12-16) =====
+        // เพดานโบนัสต่อออเดอร์ (รวมโบนัสร้านที่ล็อกตอนสั่ง) · โบนัสที่แนะนำตามขนาด · แจ้งร้านให้เพิ่มโบนัสหลังรอกี่นาที
+        'rider.max_order_bonus' => 200.0,
+        'rider.size_bonus_hint_medium' => 20.0,
+        'rider.size_bonus_hint_large' => 50.0,
+        'rider.boost_nudge_minutes' => 5,
+        // ===== เงินประกันไรเดอร์แบบผ่อนหักจากค่าวิ่ง (2026-12-17) =====
+        // ไรเดอร์เลือกยอดหักต่อบิลเอง (riders.deposit_per_bill) · แอดมินตั้งยอดรวม + ขั้นต่ำ/สูงสุดต่อบิล (0 = ไม่จำกัด)
+        // ค่าจริงใน DB ตั้งโดย migration 2026_12_17_190000 (เปิด + ยอดรวม 500) — ด้านล่างเป็นค่าสำรองเมื่อไม่มีแถว
+        // ดู App\Services\Rider\RiderDepositService
+        'rider.deposit_installment_enabled' => false,
+        'rider.deposit_target_amount' => 500.0,
+        'rider.deposit_min_per_bill' => 0.0,
+        'rider.deposit_max_per_bill' => 0.0,
+        // รับงานบิลรวมได้ไม่เกิน N เท่าของเงินประกันที่วางแล้ว (0 = ไม่จำกัด) · บิลต่ำกว่า free_order_limit รับได้ทุกคน
+        'rider.deposit_order_multiplier' => 2.0,
+        'rider.deposit_free_order_limit' => 200.0,
+        // ===== น้ำหนักของ (2026-12-20) =====
+        // ของหนักเกิน weight_free_kg → ร้านต้องเพิ่มค่าของหนักให้ไรเดอร์ กิโลละ weight_fee_per_kg (นับเศษเป็นกิโลเต็ม)
+        // เกิน weight_max_kg = เกินที่มอเตอร์ไซค์รับได้ → เตือนร้านแรง ๆ (ไม่บล็อก)
+        'rider.weight_free_kg' => 1.0,
+        'rider.weight_fee_per_kg' => 5.0,
+        'rider.weight_max_kg' => 20.0,
+        // ===== ฝากซื้อจากสาขาแบรนด์ (2026-12-22) — ปิดไว้จนกว่าแอปไรเดอร์รุ่นที่แจ้งราคาได้จะขึ้นสโตร์ =====
+        'rider.errand_enabled' => false,
+        'rider.errand_min_fee' => 20.0,
+        // ค่าอ้อมไปร้าน (เจ้าของตัดสิน 2026-12-22): ฟรี 2 กม.แรก ที่เกินกิโลละ 10
+        'rider.errand_detour_free_km' => 2.0,
+        'rider.errand_detour_per_km' => 10.0,
+        'rider.errand_max_budget' => 3000.0,
+        // เกิน rider.max_distance_km ต้องมีทิปขั้นต่ำ · เกิน errand_max_km สั่งไม่ได้
+        'rider.errand_max_km' => 30.0,
+        'rider.errand_far_min_tip' => 30.0,
+        'rider.errand_approve_minutes' => 10,
+        // ยกเลิกหลังไรเดอร์เดินทางแล้ว ไรเดอร์ได้กี่ % ของรายได้ค่าส่ง (หักจากผู้ซื้อ)
+        'rider.errand_cancel_percent' => 50.0,
     ];
+
+    /**
+     * ขนาดของที่ร้านเลือกตอนเรียกไรเดอร์ (ไรเดอร์เห็นก่อนกดรับงาน)
+     *
+     * @var array<string, string>
+     */
+    public const PACKAGE_SIZES = [
+        'small' => 'ของชิ้นเล็ก',
+        'medium' => 'ของขนาดกลาง',
+        'large' => 'ของชิ้นใหญ่/หนัก',
+    ];
+
+    /** ขนาดเริ่มต้นเมื่อร้านไม่ได้เลือก */
+    public const DEFAULT_PACKAGE_SIZE = 'small';
 
     /**
      * รัศมีโลก (กม.)
@@ -170,11 +240,28 @@ class DeliveryFeeCalculator
     }
 
     /**
-     * ระยะทางอยู่ในพื้นที่ให้บริการหรือไม่
+     * ระยะส่งไกลสุดของร้านนี้ (กม.) = ค่าที่ร้านตั้ง (rider_max_distance_km) แต่ไม่เกินเพดานระบบ
+     *
+     * ร้านไม่ได้ตั้ง/ตั้ง 0 = ใช้เพดานระบบ rider.max_distance_km (2026-12-19 เจ้าของ: "ให้ร้านค้ากำหนดว่าส่งได้ไม่เกินกี่กิโล")
      */
-    public function isWithinServiceArea(float $distanceKm): bool
+    public function maxDistanceKmFor(?Model $store): float
     {
-        return $distanceKm <= $this->maxDistanceKm();
+        $system = $this->maxDistanceKm();
+        $own = $store?->getAttribute('rider_max_distance_km');
+
+        if (is_numeric($own) && (float) $own > 0) {
+            return round(min($system, (float) $own), 2);
+        }
+
+        return $system;
+    }
+
+    /**
+     * ระยะทางอยู่ในพื้นที่ให้บริการหรือไม่ (ส่งร้านมา = ใช้ระยะไกลสุดที่ร้านตั้ง)
+     */
+    public function isWithinServiceArea(float $distanceKm, ?Model $store = null): bool
+    {
+        return $distanceKm <= $this->maxDistanceKmFor($store);
     }
 
     /**
@@ -226,7 +313,7 @@ class DeliveryFeeCalculator
      *
      * @param  Model|null  $store  ร้านต้นทาง (VendorStore / FreshMarketSeller) — อ่าน rider_bonus, rider_bonus_peak, rider_free_delivery
      * @param  CarbonInterface|null  $at  เวลาที่ใช้ตัดสินกลางคืน/ชั่วโมงเร่งด่วน (null = ตอนนี้)
-     * @return array{distance_km: float, base_fee: float, distance_fee: float, total_fee: float, rider_earnings: float, platform_fee: float, estimated_duration_minutes: int, within_service_area: bool, max_distance_km: float, distance_source: string, route_polyline: ?string, surcharge: float, shop_bonus: float, shop_subsidy: float, free_delivery: bool, buyer_fee: float, rider_total: float, subsidy_capped: bool, bonus_capped: bool}
+     * @return array{distance_km: float, base_fee: float, distance_fee: float, total_fee: float, rider_earnings: float, platform_fee: float, estimated_duration_minutes: int, prep_minutes: int, rider_to_shop_minutes: int, eta_min_minutes: int, eta_max_minutes: int, within_service_area: bool, max_distance_km: float, distance_source: string, route_polyline: ?string, surcharge: float, shop_bonus: float, shop_subsidy: float, free_delivery: bool, buyer_fee: float, rider_total: float, subsidy_capped: bool, bonus_capped: bool}
      *
      * @throws RiderJobException INVALID_LOCATION เมื่อพิกัดไม่ถูกต้อง
      */
@@ -272,7 +359,7 @@ class DeliveryFeeCalculator
      *
      * @param  Model|null  $store  ร้านต้นทาง (อ่าน rider_bonus, rider_bonus_peak, rider_free_delivery)
      * @param  RouteResult|null  $route  ผลเส้นทาง (ให้ distance_source, route_polyline, เวลาเดินทางจริง)
-     * @return array{distance_km: float, base_fee: float, distance_fee: float, total_fee: float, rider_earnings: float, platform_fee: float, estimated_duration_minutes: int, within_service_area: bool, max_distance_km: float, distance_source: string, route_polyline: ?string, surcharge: float, shop_bonus: float, shop_subsidy: float, free_delivery: bool, buyer_fee: float, rider_total: float, subsidy_capped: bool, bonus_capped: bool}
+     * @return array{distance_km: float, base_fee: float, distance_fee: float, total_fee: float, rider_earnings: float, platform_fee: float, estimated_duration_minutes: int, prep_minutes: int, rider_to_shop_minutes: int, eta_min_minutes: int, eta_max_minutes: int, within_service_area: bool, max_distance_km: float, distance_source: string, route_polyline: ?string, surcharge: float, shop_bonus: float, shop_subsidy: float, free_delivery: bool, buyer_fee: float, rider_total: float, subsidy_capped: bool, bonus_capped: bool}
      */
     public function quoteForDistance(float $distanceKm, ?Model $store = null, ?CarbonInterface $at = null, ?RouteResult $route = null): array
     {
@@ -302,6 +389,10 @@ class DeliveryFeeCalculator
         $shopBonus = $this->shopBonusFor($store, $at);
         $freeDelivery = self::storeFreeDelivery($store);
 
+        $durationMinutes = $route !== null
+            ? $route->duration_minutes + self::PICKUP_BUFFER_MINUTES
+            : $this->estimateDurationMinutes($distanceKm);
+
         return [
             'distance_km' => $distanceKm,
             'base_fee' => $baseFee,
@@ -309,11 +400,12 @@ class DeliveryFeeCalculator
             'total_fee' => $totalFee,
             'rider_earnings' => $split['rider_earnings'],
             'platform_fee' => $split['platform_fee'],
-            'estimated_duration_minutes' => $route !== null
-                ? $route->duration_minutes + 5
-                : $this->estimateDurationMinutes($distanceKm),
-            'within_service_area' => $this->isWithinServiceArea($distanceKm),
-            'max_distance_km' => round($this->maxDistanceKm(), 2),
+            // เวลาวิ่งส่งอย่างเดียว (ร้าน → ลูกค้า + รับของ 5 นาที) — ไม่ใช่เวลาที่ลูกค้าจะได้ของ
+            'estimated_duration_minutes' => $durationMinutes,
+            // ⏱️ (2026-12-23) ช่วงเวลาที่ลูกค้าจะได้ของ: เตรียมของ + ไรเดอร์ไปร้าน + วิ่งส่ง
+            ...$this->etaRange($durationMinutes, $store),
+            'within_service_area' => $this->isWithinServiceArea($distanceKm, $store),
+            'max_distance_km' => round($this->maxDistanceKmFor($store), 2),
             // ===== ไรเดอร์รอบ 2 =====
             'distance_source' => $route?->source ?? RouteResult::SOURCE_HAVERSINE,
             'route_polyline' => $route?->polyline,
@@ -450,6 +542,113 @@ class DeliveryFeeCalculator
     }
 
     /**
+     * ขนาดของที่ถูกต้อง (ค่าเสีย/ว่าง = small)
+     */
+    public static function normalizePackageSize(mixed $size): string
+    {
+        $size = is_string($size) ? strtolower(trim($size)) : '';
+
+        return array_key_exists($size, self::PACKAGE_SIZES) ? $size : self::DEFAULT_PACKAGE_SIZE;
+    }
+
+    /**
+     * ชื่อขนาดของภาษาไทย
+     */
+    public static function packageSizeLabel(mixed $size): string
+    {
+        return self::PACKAGE_SIZES[self::normalizePackageSize($size)];
+    }
+
+    /**
+     * โบนัสที่แนะนำให้ร้านเติมตามขนาดของ (บาท) — แนะนำเท่านั้น ไม่บังคับ
+     */
+    public function sizeBonusHint(mixed $size): float
+    {
+        return match (self::normalizePackageSize($size)) {
+            'medium' => round(max(0.0, $this->floatSetting('rider.size_bonus_hint_medium')), 2),
+            'large' => round(max(0.0, $this->floatSetting('rider.size_bonus_hint_large')), 2),
+            default => 0.0,
+        };
+    }
+
+    /**
+     * กติกาน้ำหนักของ (2026-12-20) — ค่าของหนักที่ร้านต้องจ่ายเพิ่มให้ไรเดอร์
+     *
+     * เจ้าของ: "ถ้าของหนัก ร้านต้องเพิ่มค่าไรเดอร์ และระบบต้องเตือน เช่นเกิน 1 กก. คิดกิโลละ..."
+     *   extra_kg       = น้ำหนักส่วนที่เกิน weight_free_kg ปัดขึ้นเป็นกิโลเต็ม (1.2 กก. → 1 กิโล)
+     *   surcharge      = extra_kg × weight_fee_per_kg
+     *   required_bonus = โบนัสไรเดอร์ขั้นต่ำที่ร้านต้องตั้ง = max(surcharge, ฿10) เมื่อมีค่าของหนัก
+     *                    (โบนัสที่ร้านตั้งเริ่มที่ ShippingService::MIN_CHARGE_FEE อยู่แล้ว)
+     *   is_overweight  = เกิน weight_max_kg (เกินที่มอเตอร์ไซค์รับได้) → เตือนแรง ไม่บล็อก
+     *
+     * @param  float|null  $weightKg  น้ำหนักรวม (กก.) · null/0 = ไม่ทราบหรือเบา
+     * @return array{weight_kg: ?float, free_kg: float, per_kg: float, max_kg: float, extra_kg: int, surcharge: float, required_bonus: float, is_heavy: bool, is_overweight: bool}
+     */
+    public function weightRule(?float $weightKg): array
+    {
+        $freeKg = round(max(0.0, $this->floatSetting('rider.weight_free_kg')), 2);
+        $perKg = round(max(0.0, $this->floatSetting('rider.weight_fee_per_kg')), 2);
+        $maxKg = round(max(0.0, $this->floatSetting('rider.weight_max_kg')), 2);
+        $weight = $weightKg !== null && $weightKg > 0 ? round($weightKg, 2) : null;
+
+        // ปัดเศษ 3 ตำแหน่งก่อน ceil กันเศษทศนิยมลอย (2.0000001 → 2 ไม่ใช่ 3)
+        $extraKg = $weight !== null ? (int) ceil(round(max(0.0, $weight - $freeKg), 3)) : 0;
+        $surcharge = round($extraKg * $perKg, 2);
+
+        return [
+            'weight_kg' => $weight,
+            'free_kg' => $freeKg,
+            'per_kg' => $perKg,
+            'max_kg' => $maxKg,
+            'extra_kg' => $extraKg,
+            'surcharge' => $surcharge,
+            // ปัดขึ้นเป็นบาทเต็ม — โบนัสตั้งทีละบาท (ค่ากิโลละ ฿2.5 × 5 = 12.5 → ต้องตั้ง ฿13)
+            'required_bonus' => $surcharge > 0 ? (float) ceil(round(max($surcharge, (float) ShippingService::MIN_CHARGE_FEE), 2)) : 0.0,
+            'is_heavy' => $extraKg > 0,
+            'is_overweight' => $weight !== null && $maxKg > 0 && $weight > $maxKg,
+        ];
+    }
+
+    /**
+     * ข้อความเตือนร้านเรื่องน้ำหนัก (null = ไม่ต้องเตือน)
+     *
+     * @param  array<string, mixed>  $rule  ผลจาก weightRule()
+     */
+    public static function weightWarning(array $rule): ?string
+    {
+        if (empty($rule['is_heavy']) && empty($rule['is_overweight'])) {
+            return null;
+        }
+
+        $kg = rtrim(rtrim(number_format((float) $rule['weight_kg'], 2), '0'), '.');
+        $need = number_format((float) $rule['required_bonus'], 0);
+
+        if (! empty($rule['is_overweight'])) {
+            $max = rtrim(rtrim(number_format((float) $rule['max_kg'], 2), '0'), '.');
+            $fee = (float) $rule['required_bonus'] > 0 ? " · ต้องเพิ่มค่าของหนักให้ไรเดอร์อย่างน้อย ฿{$need}" : '';
+
+            return "⚠️ ของหนัก {$kg} กก. เกินที่ไรเดอร์มอเตอร์ไซค์รับได้ ({$max} กก.) — ควรแยกส่งหลายรอบ ไรเดอร์อาจไม่รับงาน{$fee}";
+        }
+
+        if ((float) $rule['required_bonus'] <= 0) {
+            return null; // แอดมินตั้งค่าของหนักเป็น 0 = ไม่เก็บเพิ่ม ไม่ต้องเตือน
+        }
+
+        $free = rtrim(rtrim(number_format((float) $rule['free_kg'], 2), '0'), '.');
+        $per = number_format((float) $rule['per_kg'], 0);
+
+        return "ของหนัก {$kg} กก. (เกิน {$free} กก.) — ต้องเพิ่มค่าของหนักให้ไรเดอร์อย่างน้อย ฿{$need} (กิโลละ ฿{$per})";
+    }
+
+    /**
+     * เพดานโบนัสไรเดอร์ต่อออเดอร์ (บาท) — รวมโบนัสร้านที่ล็อกตอนสั่ง + ที่ร้านเพิ่มเอง · ไม่ต่ำกว่าเพดานโบนัสร้าน
+     */
+    public function maxOrderBonus(): float
+    {
+        return round(max(self::MAX_SHOP_BONUS, $this->floatSetting('rider.max_order_bonus')), 2);
+    }
+
+    /**
      * ร้านเลือก "ส่งฟรี" (ร้านออกค่าส่งทั้งหมด) หรือไม่
      */
     public static function storeFreeDelivery(?Model $store): bool
@@ -503,7 +702,50 @@ class DeliveryFeeCalculator
     {
         $speed = max(5.0, $this->floatSetting('rider.avg_speed_kmh'));
 
-        return (int) ceil($distanceKm / $speed * 60) + 5;
+        return (int) ceil($distanceKm / $speed * 60) + self::PICKUP_BUFFER_MINUTES;
+    }
+
+    /**
+     * ⏱️ ช่วงเวลาที่ลูกค้าจะได้ของนับจากกดสั่ง (นาที) — หน้าชำระเงินแสดงเป็นช่วง ห้ามแปลงเป็นเวลานาฬิกา
+     *
+     * เดิมแอปบอก "ส่งถึงราว 12:15" จากเวลาวิ่งส่งอย่างเดียว ไม่รวมร้านทำอาหาร/หาไรเดอร์ → ดูเหมือนส่งช้าทุกออเดอร์
+     *
+     * - เร็วสุด = ร้านเตรียมของไปพร้อมกับที่ไรเดอร์วิ่งมา (นับอันที่นานกว่า) + เวลาวิ่งส่ง
+     * - ช้าสุด  = เตรียมของ + ไรเดอร์ไปร้าน + เวลาวิ่งส่ง + รับของ 5 นาที
+     * - ปัดเป็นช่วงละ 5 นาที (เร็วสุดปัดลง ช้าสุดปัดขึ้น) เพราะเป็นค่าประมาณ
+     *
+     * เวลาเผื่อแก้ได้ที่ config/rider.php → eta (ร้านตลาดไทยพร้อม/อาหารใช้เวลาเตรียมคนละค่ากับร้านค้าทั่วไป)
+     *
+     * @param  int  $durationMinutes  เวลาวิ่งส่ง + รับของ (estimated_duration_minutes)
+     * @return array{prep_minutes: int, rider_to_shop_minutes: int, eta_min_minutes: int, eta_max_minutes: int}
+     */
+    public function etaRange(int $durationMinutes, ?Model $store = null): array
+    {
+        $prep = $store instanceof FreshMarketSeller
+            ? $this->etaAllowance('prep_minutes_food', 15)
+            : $this->etaAllowance('prep_minutes_parcel', 10);
+        $toShop = $this->etaAllowance('rider_to_shop_minutes', 10);
+        $drive = max(1, $durationMinutes - self::PICKUP_BUFFER_MINUTES);
+
+        $min = max($prep, $toShop) + $drive;
+        $max = $prep + $toShop + $drive + self::PICKUP_BUFFER_MINUTES;
+
+        return [
+            'prep_minutes' => $prep,
+            'rider_to_shop_minutes' => $toShop,
+            'eta_min_minutes' => max(5, intdiv($min, 5) * 5),
+            'eta_max_minutes' => (int) ceil($max / 5) * 5,
+        ];
+    }
+
+    /**
+     * เวลาเผื่อ 1 ค่าจาก config/rider.php → eta (โหมด overrides ของเทสต์ไม่มี config → ใช้ค่าเริ่มต้น)
+     */
+    private function etaAllowance(string $key, int $default): int
+    {
+        $value = $this->overrides === null ? config('rider.eta.'.$key, $default) : ($this->overrides['rider.eta.'.$key] ?? $default);
+
+        return max(0, min(240, is_numeric($value) ? (int) $value : $default));
     }
 
     /**

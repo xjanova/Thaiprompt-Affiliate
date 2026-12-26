@@ -1,214 +1,137 @@
-@extends('layouts.admin-v3')
+@extends('layouts.admin-royal')
 
 @section('title', 'Security Analytics')
 
 @section('content')
-<div x-data="{ period: {{ $days }} }" class="space-y-6">
-    <!-- Header -->
-    <div class="flex justify-between items-center">
-        <div>
-            <h1 class="text-2xl font-bold text-gray-900">📊 Security Analytics</h1>
-            <p class="text-gray-600 dark:text-gray-400 mt-1">ข้อมูลสถิติและวิเคราะห์ความปลอดภัย</p>
-        </div>
-        <div class="flex gap-3">
-            <!-- Period Selector -->
-            <select x-model="period" @change="window.location.href = '{{ route('admin.security.analytics') }}?days=' + period"
-                    class="px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-xl focus:ring-2 focus:ring-indigo-500">
-                <option value="7">7 วันล่าสุด</option>
-                <option value="30">30 วันล่าสุด</option>
-                <option value="60">60 วันล่าสุด</option>
-                <option value="90">90 วันล่าสุด</option>
-            </select>
+<div x-data="{ period: {{ (int) $days }} }" class="space-y-4 md:space-y-5">
+    <x-royal.page-header title="สถิติความปลอดภัย" icon="fa-chart-column" sub="ข้อมูลสถิติและวิเคราะห์ความปลอดภัย" :back="route('admin.security.index')">
+        <select x-model="period" @change="window.location.href = '{{ route('admin.security.analytics') }}?days=' + period" class="tr-select w-auto" aria-label="ช่วงเวลา">
+            <option value="7">7 วันล่าสุด</option>
+            <option value="30">30 วันล่าสุด</option>
+            <option value="60">60 วันล่าสุด</option>
+            <option value="90">90 วันล่าสุด</option>
+        </select>
+        <a href="{{ route('admin.security.export.logs') }}" class="tr-btn"><i class="fas fa-file-csv" aria-hidden="true"></i>Export CSV</a>
+        <a href="{{ route('admin.security.export.analytics', ['days' => $days]) }}" class="tr-btn tr-btn-primary"><i class="fas fa-file-code" aria-hidden="true"></i>Export JSON</a>
+    </x-royal.page-header>
 
-            <!-- Export Buttons -->
-            <a href="{{ route('admin.security.export.logs') }}"
-               class="px-4 py-2 bg-green-600 text-white rounded-xl hover:bg-green-700 transition flex items-center gap-2">
-                <span>📥</span>
-                <span>Export CSV</span>
-            </a>
-            <a href="{{ route('admin.security.export.analytics', ['days' => $days]) }}"
-               class="px-4 py-2 bg-blue-600 text-white rounded-xl hover:bg-blue-700 transition flex items-center gap-2">
-                <span>📊</span>
-                <span>Export JSON</span>
-            </a>
-        </div>
+    <x-royal.stats :items="[
+        ['label' => 'Auto-Ban ทั้งหมด', 'value' => number_format($autoBanStats['total_auto_bans']), 'icon' => 'fa-gavel'],
+        ['label' => 'Auto-Ban วันนี้', 'value' => number_format($autoBanStats['auto_bans_today']), 'icon' => 'fa-fire', 'tone' => 'warning'],
+        ['label' => 'Auto-Ban สัปดาห์นี้', 'value' => number_format($autoBanStats['auto_bans_this_week']), 'icon' => 'fa-calendar-week', 'tone' => 'info'],
+        ['label' => 'IP ที่ถูกแบนอยู่', 'value' => number_format($autoBanStats['currently_banned']), 'icon' => 'fa-ban', 'tone' => 'danger'],
+    ]" />
+
+    <x-royal.stats :items="[
+        ['label' => 'เหตุการณ์ทั้งหมด', 'value' => number_format($analytics['total_events']), 'icon' => 'fa-list', 'note' => 'ในช่วง '.$days.' วันที่ผ่านมา'],
+        ['label' => 'ระดับ Critical', 'value' => number_format($analytics['by_severity']['critical'] ?? 0), 'icon' => 'fa-circle-exclamation', 'tone' => 'danger'],
+        ['label' => 'เข้าผ่าน VPN/Proxy', 'value' => number_format($analytics['vpn_proxy_count']), 'icon' => 'fa-shield-halved', 'tone' => 'warning'],
+    ]" />
+
+    <div class="grid grid-cols-1 xl:grid-cols-2 gap-4">
+        <x-royal.card title="เหตุการณ์ความปลอดภัยรายวัน" icon="fa-chart-line">
+            @if(count($timelineAll))
+                <div class="relative h-[300px]"><canvas id="timelineAllChart"></canvas></div>
+            @else
+                <x-royal.empty icon="fa-chart-line" title="ยังไม่มีข้อมูลในช่วงนี้" />
+            @endif
+        </x-royal.card>
+        <x-royal.card title="Login ล้มเหลวรายวัน" icon="fa-lock">
+            @if(count($timelineFailedLogins))
+                <div class="relative h-[300px]"><canvas id="timelineFailedLoginsChart"></canvas></div>
+            @else
+                <x-royal.empty icon="fa-lock" title="ยังไม่มีข้อมูลในช่วงนี้" />
+            @endif
+        </x-royal.card>
     </div>
 
-    <!-- Auto-Ban Statistics -->
-    <div class="grid grid-cols-1 md:grid-cols-4 gap-6">
-        <div class="style="background: var(--arrow-x-accent-gradient)" rounded-xl shadow-lg p-6 text-white">
-            <div class="flex items-center justify-between">
-                <div>
-                    <p class="text-purple-100 text-sm font-medium">Auto-Bans ทั้งหมด</p>
-                    <p class="text-3xl font-bold mt-2">{{ number_format($autoBanStats['total_auto_bans']) }}</p>
-                </div>
-                <div class="text-5xl opacity-50">🚫</div>
-            </div>
-        </div>
-
-        <div class="bg-gradient-to-br from-red-500 to-red-600 rounded-xl shadow-lg p-6 text-white">
-            <div class="flex items-center justify-between">
-                <div>
-                    <p class="text-red-100 text-sm font-medium">Auto-Bans วันนี้</p>
-                    <p class="text-3xl font-bold mt-2">{{ number_format($autoBanStats['auto_bans_today']) }}</p>
-                </div>
-                <div class="text-5xl opacity-50">🔥</div>
-            </div>
-        </div>
-
-        <div class="bg-gradient-to-br from-orange-500 to-orange-600 rounded-xl shadow-lg p-6 text-white">
-            <div class="flex items-center justify-between">
-                <div>
-                    <p class="text-orange-100 text-sm font-medium">Auto-Bans สัปดาห์นี้</p>
-                    <p class="text-3xl font-bold mt-2">{{ number_format($autoBanStats['auto_bans_this_week']) }}</p>
-                </div>
-                <div class="text-5xl opacity-50">📅</div>
-            </div>
-        </div>
-
-        <div class="bg-gradient-to-br from-indigo-500 to-indigo-600 rounded-xl shadow-lg p-6 text-white">
-            <div class="flex items-center justify-between">
-                <div>
-                    <p class="text-indigo-100 text-sm font-medium">IP ที่ถูกแบนอยู่</p>
-                    <p class="text-3xl font-bold mt-2">{{ number_format($autoBanStats['currently_banned']) }}</p>
-                </div>
-                <div class="text-5xl opacity-50">⛔</div>
-            </div>
-        </div>
-    </div>
-
-    <!-- Event Statistics -->
-    <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
-        <div class="glass-fusion rounded-xl shadow-md p-6" hover:scale-105 transition-transform border border-white/20 dark:border-white/10>
-            <h3 class="text-lg font-semibold text-gray-900 mb-4">📈 Total Events</h3>
-            <p class="text-4xl font-bold text-indigo-600">{{ number_format($analytics['total_events']) }}</p>
-            <p class="text-sm text-gray-500 dark:text-gray-400 mt-2">ในช่วง {{ $days }} วันที่ผ่านมา</p>
-        </div>
-
-        <div class="glass-fusion rounded-xl shadow-md p-6" hover:scale-105 transition-transform border border-white/20 dark:border-white/10>
-            <h3 class="text-lg font-semibold text-gray-900 mb-4">🔴 Critical Events</h3>
-            <p class="text-4xl font-bold text-red-600">{{ number_format($analytics['by_severity']['critical'] ?? 0) }}</p>
-            <p class="text-sm text-gray-500 dark:text-gray-400 mt-2">ระดับ Critical</p>
-        </div>
-
-        <div class="glass-fusion rounded-xl shadow-md p-6" hover:scale-105 transition-transform border border-white/20 dark:border-white/10>
-            <h3 class="text-lg font-semibold text-gray-900 mb-4">🛡️ VPN/Proxy Detected</h3>
-            <p class="text-4xl font-bold text-orange-600">{{ number_format($analytics['vpn_proxy_count']) }}</p>
-            <p class="text-sm text-gray-500 dark:text-gray-400 mt-2">การเข้าถึงผ่าน VPN/Proxy</p>
-        </div>
-    </div>
-
-    <!-- Timeline Charts -->
-    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <!-- All Events Timeline -->
-        <div class="glass-fusion rounded-xl shadow-md p-6" hover:scale-105 transition-transform border border-white/20 dark:border-white/10>
-            <h3 class="text-lg font-semibold text-gray-900 mb-4">📊 Security Events Timeline</h3>
-            <div style="position: relative; height: 300px;">
-                <canvas id="timelineAllChart"></canvas>
-            </div>
-        </div>
-
-        <!-- Failed Logins Timeline -->
-        <div class="glass-fusion rounded-xl shadow-md p-6" hover:scale-105 transition-transform border border-white/20 dark:border-white/10>
-            <h3 class="text-lg font-semibold text-gray-900 mb-4">🔐 Failed Login Attempts</h3>
-            <div style="position: relative; height: 300px;">
-                <canvas id="timelineFailedLoginsChart"></canvas>
-            </div>
-        </div>
-    </div>
-
-    <!-- Event Type & Severity Distribution -->
-    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <!-- Event Types -->
-        <div class="glass-fusion rounded-xl shadow-md p-6" hover:scale-105 transition-transform border border-white/20 dark:border-white/10>
-            <h3 class="text-lg font-semibold text-gray-900 mb-4">📋 Event Types Distribution</h3>
-            <div style="position: relative; height: 300px;">
-                <canvas id="eventTypesChart"></canvas>
-            </div>
-        </div>
-
-        <!-- Severity Levels -->
-        <div class="glass-fusion rounded-xl shadow-md p-6" hover:scale-105 transition-transform border border-white/20 dark:border-white/10>
-            <h3 class="text-lg font-semibold text-gray-900 mb-4">⚠️ Severity Levels</h3>
-            <div style="position: relative; height: 300px;">
-                <canvas id="severityChart"></canvas>
-            </div>
-        </div>
-    </div>
-
-    <!-- Geographic Distribution -->
-    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <!-- Top Countries -->
-        <div class="glass-fusion rounded-xl shadow-md p-6" hover:scale-105 transition-transform border border-white/20 dark:border-white/10>
-            <h3 class="text-lg font-semibold text-gray-900 mb-4">🌍 Top Countries</h3>
-            <div style="position: relative; height: 300px;">
-                <canvas id="countriesChart"></canvas>
-            </div>
-        </div>
-
-        <!-- Country List -->
-        <div class="glass-fusion rounded-xl shadow-md p-6" hover:scale-105 transition-transform border border-white/20 dark:border-white/10>
-            <h3 class="text-lg font-semibold text-gray-900 mb-4">🗺️ Geographic Distribution</h3>
-            <div class="space-y-3 max-h-96 overflow-y-auto">
-                @foreach($analytics['by_country'] as $country)
-                <div class="flex items-center justify-between p-3 bg-gray-100/50 dark:bg-gray-800/50/50 dark:bg-gray-800/50 rounded-xl">
-                    <div class="flex items-center gap-3">
-                        <span class="text-2xl">{{ \App\Services\IpIntelligenceService::getCountryFlag($country['country_code']) }}</span>
-                        <div>
-                            <p class="font-medium text-gray-900">{{ $country['country_name'] }}</p>
-                            <p class="text-sm text-gray-500 dark:text-gray-400">{{ $country['country_code'] }}</p>
-                        </div>
+    <div class="grid grid-cols-1 xl:grid-cols-2 gap-4">
+        <x-royal.card title="ประเภทเหตุการณ์" icon="fa-list-check">
+            @if(count($analytics['by_event_type']))
+                <div class="relative h-[300px]"><canvas id="eventTypesChart"></canvas></div>
+            @else
+                <x-royal.empty icon="fa-list-check" title="ยังไม่มีข้อมูลในช่วงนี้" />
+            @endif
+        </x-royal.card>
+        <x-royal.card title="ระดับความรุนแรง" icon="fa-triangle-exclamation">
+            @if(count($analytics['by_severity']))
+                <div class="relative h-[300px]"><canvas id="severityChart"></canvas></div>
+            @else
+                <x-royal.empty icon="fa-triangle-exclamation" title="ยังไม่มีข้อมูลในช่วงนี้" />
+            @endif
+        </x-royal.card>
+        <x-royal.card title="ประเทศที่พบมากสุด" icon="fa-globe">
+            @if(count($analytics['by_country']))
+                <div class="relative h-[300px]"><canvas id="countriesChart"></canvas></div>
+            @else
+                <x-royal.empty icon="fa-globe" title="ยังไม่มีข้อมูลในช่วงนี้" />
+            @endif
+        </x-royal.card>
+        <x-royal.card title="การกระจายตามประเทศ" icon="fa-map-location-dot">
+            <div class="space-y-2 max-h-80 overflow-y-auto">
+                @forelse($analytics['by_country'] as $country)
+                <div class="flex items-center justify-between gap-3 p-3 rounded-lg bg-tr-sunken">
+                    <div class="min-w-0">
+                        <p class="font-medium text-tr-ink">{{ $country['country_name'] }}</p>
+                        <p class="text-sm text-tr-muted">{{ $country['country_code'] }}</p>
                     </div>
-                    <span class="text-lg font-bold text-indigo-600">{{ number_format($country['count']) }}</span>
+                    <span class="text-lg font-bold text-tr-ink">{{ number_format($country['count']) }}</span>
                 </div>
-                @endforeach
+                @empty
+                <x-royal.empty icon="fa-globe" title="ยังไม่มีข้อมูลในช่วงนี้" />
+                @endforelse
             </div>
-        </div>
+        </x-royal.card>
     </div>
 
-    <!-- OS & Browser Distribution -->
-    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <!-- Operating Systems -->
-        <div class="glass-fusion rounded-xl shadow-md p-6" hover:scale-105 transition-transform border border-white/20 dark:border-white/10>
-            <h3 class="text-lg font-semibold text-gray-900 mb-4">💻 Operating Systems</h3>
-            <div style="position: relative; height: 300px;">
-                <canvas id="osChart"></canvas>
-            </div>
-        </div>
-
-        <!-- Browsers -->
-        <div class="glass-fusion rounded-xl shadow-md p-6" hover:scale-105 transition-transform border border-white/20 dark:border-white/10>
-            <h3 class="text-lg font-semibold text-gray-900 mb-4">🌐 Browsers</h3>
-            <div style="position: relative; height: 300px;">
-                <canvas id="browserChart"></canvas>
-            </div>
-        </div>
-    </div>
-
-    <!-- Device Types -->
-    <div class="glass-fusion rounded-xl shadow-md p-6" hover:scale-105 transition-transform border border-white/20 dark:border-white/10>
-        <h3 class="text-lg font-semibold text-gray-900 mb-4">📱 Device Types</h3>
-        <div style="position: relative; height: 200px;">
-            <canvas id="deviceChart"></canvas>
-        </div>
+    <div class="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-4">
+        <x-royal.card title="ระบบปฏิบัติการ" icon="fa-desktop">
+            @if(count($analytics['by_os']))
+                <div class="relative h-[260px]"><canvas id="osChart"></canvas></div>
+            @else
+                <x-royal.empty icon="fa-desktop" title="ยังไม่มีข้อมูลในช่วงนี้" />
+            @endif
+        </x-royal.card>
+        <x-royal.card title="เบราว์เซอร์" icon="fa-window-maximize">
+            @if(count($analytics['by_browser']))
+                <div class="relative h-[260px]"><canvas id="browserChart"></canvas></div>
+            @else
+                <x-royal.empty icon="fa-window-maximize" title="ยังไม่มีข้อมูลในช่วงนี้" />
+            @endif
+        </x-royal.card>
+        <x-royal.card title="ประเภทอุปกรณ์" icon="fa-mobile-screen" class="lg:col-span-2 xl:col-span-1">
+            @if(count($analytics['by_device']))
+                <div class="relative h-[260px]"><canvas id="deviceChart"></canvas></div>
+            @else
+                <x-royal.empty icon="fa-mobile-screen" title="ยังไม่มีข้อมูลในช่วงนี้" />
+            @endif
+        </x-royal.card>
     </div>
 </div>
+@endsection
 
 @push('scripts')
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 <script>
 document.addEventListener('DOMContentLoaded', function() {
+    if (typeof Chart === 'undefined') return; // โหลด CDN ไม่ได้ → ปล่อยการ์ดว่างไว้ ไม่โยน error
+
     // Chart.js default configuration
-    Chart.defaults.color = '#6B7280';
-    Chart.defaults.font.family = "'Inter', sans-serif";
+    const css = getComputedStyle(document.documentElement);
+    Chart.defaults.color = css.getPropertyValue('--tr-muted').trim() || '#6B7280';
+    Chart.defaults.borderColor = css.getPropertyValue('--tr-line').trim() || 'rgba(0,0,0,.1)';
+    Chart.defaults.font.family = getComputedStyle(document.body).fontFamily;
+    // กราฟที่ไม่มีข้อมูลจะไม่มี canvas ในหน้า → ข้าม
+    const make = (id, config) => { const el = document.getElementById(id); if (el) new Chart(el, config); };
 
     // Timeline - All Events
-    new Chart(document.getElementById('timelineAllChart'), {
+    make('timelineAllChart', {
         type: 'line',
         data: {
-            labels: {!! json_encode(array_keys($timelineAll)) !!},
+            labels: @js(array_keys($timelineAll)),
             datasets: [{
                 label: 'Security Events',
-                data: {!! json_encode(array_values($timelineAll)) !!},
+                data: @js(array_values($timelineAll)),
                 borderColor: 'rgb(99, 102, 241)',
                 backgroundColor: 'rgba(99, 102, 241, 0.1)',
                 tension: 0.4,
@@ -228,13 +151,13 @@ document.addEventListener('DOMContentLoaded', function() {
     });
 
     // Timeline - Failed Logins
-    new Chart(document.getElementById('timelineFailedLoginsChart'), {
+    make('timelineFailedLoginsChart', {
         type: 'line',
         data: {
-            labels: {!! json_encode(array_keys($timelineFailedLogins)) !!},
+            labels: @js(array_keys($timelineFailedLogins)),
             datasets: [{
                 label: 'Failed Logins',
-                data: {!! json_encode(array_values($timelineFailedLogins)) !!},
+                data: @js(array_values($timelineFailedLogins)),
                 borderColor: 'rgb(239, 68, 68)',
                 backgroundColor: 'rgba(239, 68, 68, 0.1)',
                 tension: 0.4,
@@ -254,12 +177,12 @@ document.addEventListener('DOMContentLoaded', function() {
     });
 
     // Event Types
-    new Chart(document.getElementById('eventTypesChart'), {
+    make('eventTypesChart', {
         type: 'doughnut',
         data: {
-            labels: {!! json_encode(array_keys($analytics['by_event_type'])) !!},
+            labels: @js(array_keys($analytics['by_event_type'])),
             datasets: [{
-                data: {!! json_encode(array_values($analytics['by_event_type'])) !!},
+                data: @js(array_values($analytics['by_event_type'])),
                 backgroundColor: [
                     'rgb(239, 68, 68)',
                     'rgb(251, 146, 60)',
@@ -286,7 +209,7 @@ document.addEventListener('DOMContentLoaded', function() {
     });
 
     // Severity Levels
-    new Chart(document.getElementById('severityChart'), {
+    make('severityChart', {
         type: 'pie',
         data: {
             labels: ['Critical', 'High', 'Medium', 'Low'],
@@ -317,13 +240,13 @@ document.addEventListener('DOMContentLoaded', function() {
     });
 
     // Countries
-    new Chart(document.getElementById('countriesChart'), {
+    make('countriesChart', {
         type: 'bar',
         data: {
-            labels: {!! json_encode(array_map(function($c) { return $c['country_name']; }, $analytics['by_country'])) !!},
+            labels: @js(array_map(fn ($c) => $c['country_name'], $analytics['by_country'])),
             datasets: [{
                 label: 'Events',
-                data: {!! json_encode(array_map(function($c) { return $c['count']; }, $analytics['by_country'])) !!},
+                data: @js(array_map(fn ($c) => $c['count'], $analytics['by_country'])),
                 backgroundColor: 'rgb(99, 102, 241)',
             }]
         },
@@ -341,12 +264,12 @@ document.addEventListener('DOMContentLoaded', function() {
     });
 
     // Operating Systems
-    new Chart(document.getElementById('osChart'), {
+    make('osChart', {
         type: 'doughnut',
         data: {
-            labels: {!! json_encode(array_keys($analytics['by_os'])) !!},
+            labels: @js(array_keys($analytics['by_os'])),
             datasets: [{
-                data: {!! json_encode(array_values($analytics['by_os'])) !!},
+                data: @js(array_values($analytics['by_os'])),
                 backgroundColor: [
                     'rgb(59, 130, 246)',
                     'rgb(168, 85, 247)',
@@ -371,12 +294,12 @@ document.addEventListener('DOMContentLoaded', function() {
     });
 
     // Browsers
-    new Chart(document.getElementById('browserChart'), {
+    make('browserChart', {
         type: 'doughnut',
         data: {
-            labels: {!! json_encode(array_keys($analytics['by_browser'])) !!},
+            labels: @js(array_keys($analytics['by_browser'])),
             datasets: [{
-                data: {!! json_encode(array_values($analytics['by_browser'])) !!},
+                data: @js(array_values($analytics['by_browser'])),
                 backgroundColor: [
                     'rgb(234, 179, 8)',
                     'rgb(251, 146, 60)',
@@ -401,13 +324,13 @@ document.addEventListener('DOMContentLoaded', function() {
     });
 
     // Device Types
-    new Chart(document.getElementById('deviceChart'), {
+    make('deviceChart', {
         type: 'bar',
         data: {
-            labels: {!! json_encode(array_keys($analytics['by_device'])) !!},
+            labels: @js(array_keys($analytics['by_device'])),
             datasets: [{
                 label: 'Devices',
-                data: {!! json_encode(array_values($analytics['by_device'])) !!},
+                data: @js(array_values($analytics['by_device'])),
                 backgroundColor: [
                     'rgb(99, 102, 241)',
                     'rgb(168, 85, 247)',
@@ -430,4 +353,3 @@ document.addEventListener('DOMContentLoaded', function() {
 });
 </script>
 @endpush
-@endsection

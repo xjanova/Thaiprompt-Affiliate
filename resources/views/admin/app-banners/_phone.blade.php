@@ -22,7 +22,7 @@
         background:linear-gradient(135deg, var(--accent1), var(--accent2)); color:var(--ab-on, #fff); box-shadow:var(--raise); }
     .ab-slides { display:grid; grid-template-columns:minmax(0, 1fr); }
     .ab-slides > .ab-slide { grid-area:1 / 1; min-width:0; }
-    .ab-slide { position:relative; margin:0 12px; aspect-ratio:2 / 1; border-radius:18px; overflow:hidden; background:var(--surf); box-shadow:var(--card-shadow-sm); }
+    .ab-slide { position:relative; margin:0 12px; aspect-ratio:2 / 1; border-radius:18px; overflow:hidden; background:#24324A; box-shadow:var(--card-shadow-sm); }
     .ab-slide img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
     .ab-scrim { position:absolute; inset:0; background:linear-gradient(90deg, rgba(0,0,0,.66) 0%, rgba(0,0,0,.32) 55%, rgba(0,0,0,0) 100%); }
     .ab-copy { position:absolute; left:12px; right:40%; bottom:10px; top:10px; display:flex; flex-direction:column; justify-content:center; gap:4px; color:var(--ab-on, #fff); text-shadow:0 1px 3px rgba(0,0,0,.45); }
@@ -43,12 +43,12 @@
     <div class="ab-screen">
         <div class="ab-notch" aria-hidden="true"></div>
         <div class="ab-status" aria-hidden="true">
-            <span class="tp-num">9:41</span>
-            <span style="display:flex; gap:5px;"><i class="fas fa-signal"></i><i class="fas fa-wifi"></i><i class="fas fa-battery-three-quarters"></i></span>
+            <span class="tr-num">9:41</span>
+            <span class="flex gap-1"><i class="fas fa-signal"></i><i class="fas fa-wifi"></i><i class="fas fa-battery-three-quarters"></i></span>
         </div>
         <div class="ab-appbar">
-            <span style="font-weight:800; font-size:13px;"><i class="fas fa-bolt"></i> ไทยพร้อม</span>
-            <span class="tp-pill" style="background:rgba(255,255,255,.22); color:var(--ab-on, #fff);" x-text="placementLabel"></span>
+            <span class="font-bold text-sm"><i class="fas fa-bolt"></i> ไทยพร้อม</span>
+            <span class="tr-pill" style="background:rgba(255,255,255,.22); color:var(--ab-on, #fff);" x-text="placementLabel"></span>
         </div>
 
         <template x-if="slides.length === 0">
@@ -75,10 +75,10 @@
                 <button type="button" :class="i === current ? 'on' : ''" @click="go(i)" :aria-label="'สไลด์ที่ ' + (i + 1)"></button>
             </template>
         </div>
-        <div x-show="slides.length <= 1" style="height:14px;"></div>
+        <div class="h-3.5" x-show="slides.length <= 1"></div>
 
         <div class="ab-skel"></div>
-        <div class="ab-skel" style="height:80px;"></div>
-        <div class="ab-skel" style="height:40px; width:60%;"></div>
+        <div class="ab-skel h-20"></div>
+        <div class="ab-skel h-10 w-[60%]"></div>
     </div>
 </div>

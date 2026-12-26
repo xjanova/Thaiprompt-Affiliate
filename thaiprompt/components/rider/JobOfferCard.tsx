@@ -17,6 +17,7 @@ import { useTheme, radii, spacing, typography } from '@/theme';
 import { PersonAvatar } from '@/components/people/PersonAvatar';
 import type { RiderJobSummary } from '@/services/api/riderApi';
 import { personPhotoUri } from '@/services/api/handoverApi';
+import { isVerifiedFlag } from '@/components/people/VerifiedBadge';
 import {
   distanceSourceLabel,
   formatKm,
@@ -27,6 +28,7 @@ import {
 } from './riderHelpers';
 import { IconTile, MapTag, NavyCard, jobTypeIcon } from './RiderVisuals';
 import { RouteSketch, hasDrawableRoute } from './RouteSketch';
+import { JobCargoList, hasCargo, hasCargoItems } from './JobCargoList';
 
 export interface JobOfferCardProps {
   job: RiderJobSummary;
@@ -53,7 +55,16 @@ const LockedBanner: React.FC<{ job: RiderJobSummary }> = ({ job }) => {
       accessibilityLabel={`${name} ล็อกเรียกคุณโดยตรง${hearts > 0 ? ` ให้หัวใจคุณ ${hearts} ดวง` : ''}`}
     >
       {/* รูปลูกค้าผ่าน allowlist เดียวกับฝั่งผู้ซื้อ (รูปลายน้ำจากเว็บเราเท่านั้น — L5) */}
-      <PersonAvatar uri={personPhotoUri(job.buyer?.photo_url)} name={name} size={44} ring="none" />
+      <PersonAvatar
+        uri={personPhotoUri(job.buyer?.photo_url)}
+        name={name}
+        size={44}
+        ring="none"
+        verified={isVerifiedFlag(job.buyer?.verified)}
+        training={job.buyer?.training_badge}
+        trainingRole="buyer"
+        surfaceColor={colors.dangerSoft}
+      />
       <View style={styles.flex}>
         <Text numberOfLines={1} style={[typography.bodyStrong, { color: colors.textStrong }]}>
           {name}ล็อกเรียกคุณโดยตรง
@@ -133,6 +144,9 @@ const LegRow: React.FC<{
   );
 };
 
+/** ของขนาดกลาง/ใหญ่ = แสดงป้ายบนการ์ด (ชิ้นเล็ก/server รุ่นเก่า = ไม่แสดง) */
+const isBigPackage = (size?: string | null): boolean => size === 'medium' || size === 'large';
+
 // =====================================================
 // การ์ด
 // =====================================================
@@ -154,6 +168,11 @@ export const JobOfferCard: React.FC<JobOfferCardProps> = ({ job, accepting, disa
       <MapTag icon={jobTypeIcon(job.job_type)} label={job.job_type_text || 'งานส่ง'} />
       <View style={styles.tagsRight}>
         {locked && <Pill label="ล็อกเรียก" tone="danger" icon="heart" />}
+        {/* ขนาดของ + โบนัสร้าน (2026-12-16): ของใหญ่ให้เห็นก่อนกดรับ · ร้านเพิ่มโบนัสระหว่างรอ */}
+        {!!job.bonus_raised && <Pill label="ร้านเพิ่มโบนัส" tone="success" icon="coins" />}
+        {isBigPackage(job.package_size) && (
+          <Pill label={job.package_size_text || 'ของชิ้นใหญ่'} tone="warning" icon="package" />
+        )}
         {!!job.created_at && <MapTag icon="clock" label={formatTime(job.created_at)} iconColor={colors.textMuted} />}
       </View>
     </View>
@@ -166,7 +185,7 @@ export const JobOfferCard: React.FC<JobOfferCardProps> = ({ job, accepting, disa
       padding={0}
       radius={radii.xl}
       gradientBorder={highlight}
-      accessibilityLabel={`${locked ? 'ลูกค้าล็อกเรียกคุณ ' : ''}งาน ${job.title} ได้รับ ${total} บาท`}
+      accessibilityLabel={`${locked ? 'ลูกค้าล็อกเรียกคุณ ' : ''}งาน ${job.title}${isBigPackage(job.package_size) ? ` ${job.package_size_text || 'ของชิ้นใหญ่'}` : ''}${job.cargo?.is_heavy && job.cargo.weight_kg ? ` ของหนัก ${job.cargo.weight_kg} กิโลกรัม` : ''} ได้รับ ${total} บาท`}
       accessibilityHint="แตะเพื่อดูรายละเอียดงาน"
     >
       {hasRoute && (
@@ -200,7 +219,8 @@ export const JobOfferCard: React.FC<JobOfferCardProps> = ({ job, accepting, disa
 
         {/* ---------- ชิปสรุป ---------- */}
         <View style={styles.chips}>
-          {!!eta && <Pill label={`รวม ${eta}`} tone="neutral" icon="clock" />}
+          {/* เวลาจากร้านถึงลูกค้าเท่านั้น — ยังไม่รวมช่วงขี่ไปร้าน (ห้ามใช้คำว่า "รวม") */}
+          {!!eta && <Pill label={`ช่วงส่ง ${eta}`} tone="neutral" icon="clock" />}
           {job.is_cod ? (
             <Pill label={`เก็บเงินปลายทาง ${formatBaht(job.cod_amount)}`} tone="warning" icon="money" />
           ) : (
@@ -208,7 +228,16 @@ export const JobOfferCard: React.FC<JobOfferCardProps> = ({ job, accepting, disa
           )}
         </View>
 
-        {!!job.items_summary && (
+        {/* ของที่ต้องส่ง + รูป + ป้ายของหนัก (2026-12-20) — เห็นก่อนกดรับ */}
+        {/*   ไม่มีรายการ (งานเก่า/อ่านรายการไม่ได้) แต่มีน้ำหนัก = ป้ายน้ำหนัก + ข้อความสรุปเดิม */}
+        {hasCargo(job.cargo) && (
+          <View style={[styles.itemsRow, { borderTopColor: colors.divider }]}>
+            <View style={styles.flex}>
+              <JobCargoList cargo={job.cargo} compact />
+            </View>
+          </View>
+        )}
+        {!hasCargoItems(job.cargo) && !!job.items_summary && (
           <View style={[styles.itemsRow, { borderTopColor: colors.divider }]}>
             <Icon name="receipt" size={16} color={colors.textMuted} />
             <Text style={[typography.bodySm, styles.flex, { color: colors.text }]} numberOfLines={2}>
@@ -275,6 +304,9 @@ const styles = StyleSheet.create({
   tagsRight: {
     flexDirection: 'row',
     alignItems: 'center',
+    flexWrap: 'wrap',
+    justifyContent: 'flex-end',
+    flexShrink: 1,
     gap: spacing.xs,
   },
   locked: {

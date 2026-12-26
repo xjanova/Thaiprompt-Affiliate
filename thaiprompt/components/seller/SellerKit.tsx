@@ -1,5 +1,5 @@
 /**
- * ชิ้นส่วนหน้าตาของหลังร้านในแอป (สมัครเปิดร้าน / สินค้า / ตั้งค่าร้าน)
+ * ชิ้นส่วนหน้าตาของหลังร้านในแอป (สมัครเปิดร้าน e-commerce / สินค้า / ตั้งค่าร้าน)
  *
  * - Skeleton / ProductListSkeleton / FormSkeleton  โครงกระพริบตอนโหลดครั้งแรก (ไม่ใช้สปินเนอร์เต็มจอ)
  * - SellerGateNotice  การ์ดอธิบายว่าทำไมยังจัดการร้านไม่ได้ + ปุ่มไปทำขั้นถัดไป (สมัคร/KYC/แพ็กเกจ/ติดต่อทีมงาน)
@@ -103,7 +103,7 @@ export const isGateFailure = (failure: { code?: string } | null | undefined): bo
 
 /**
  * การ์ดอธิบายด่านผู้ขาย พร้อมขั้นถัดไปที่ทำได้ทันที
- * NOT_A_SELLER → สมัครเปิดร้าน · STORE_PENDING → ดูสถานะคำขอ · SELLER_KYC_REQUIRED → ยืนยันตัวตน
+ * NOT_A_SELLER → สมัครเปิดร้าน e-commerce · STORE_PENDING → ดูสถานะคำขอ · SELLER_KYC_REQUIRED → ยืนยันตัวตน
  * PACKAGE_REQUIRED → เลือกแพ็กเกจบนเว็บ · STORE_SUSPENDED → ติดต่อทีมงาน
  */
 export const SellerGateNotice: React.FC<SellerGateNoticeProps> = ({ failure, style }) => {
@@ -129,14 +129,14 @@ export const SellerGateNotice: React.FC<SellerGateNoticeProps> = ({ failure, sty
         title = applicationState === 'role_not_eligible' ? 'บัญชีนี้เปิดร้านเองไม่ได้' : 'ยังไม่มีร้านค้า';
         body =
           applicationState === 'role_not_eligible'
-            ? 'บัญชีของคุณมีบทบาทเฉพาะอยู่แล้ว หากต้องการเปิดร้านค้าด้วย กรุณาติดต่อทีมงาน'
+            ? 'บัญชีของคุณมีบทบาทเฉพาะอยู่แล้ว หากต้องการเปิดร้าน e-commerce ด้วย กรุณาติดต่อทีมงาน'
             : 'สมัครเปิดร้านในแอปได้เลย ทีมงานตรวจสอบแล้วแจ้งผลทางการแจ้งเตือน';
         action =
           applicationState === 'role_not_eligible' ? (
             <Button3D title="ติดต่อทีมงาน" icon="headset" variant="secondary" fullWidth onPress={() => router.push('/support')} />
           ) : (
             <Button3D
-              title={applicationState === 'rejected' ? 'แก้ไขแล้วยื่นคำขอใหม่' : 'สมัครเปิดร้าน'}
+              title={applicationState === 'rejected' ? 'แก้ไขแล้วยื่นคำขอใหม่' : 'สมัครเปิดร้าน e-commerce'}
               icon="storefront"
               iconRight="arrow-right"
               size="lg"
@@ -159,7 +159,7 @@ export const SellerGateNotice: React.FC<SellerGateNoticeProps> = ({ failure, sty
       icon = 'identification-card';
       tone = 'warning';
       action = (
-        <Button3D title="ยืนยันตัวตน (KYC)" icon="identification-card" iconRight="arrow-right" size="lg" fullWidth onPress={() => router.push('/kyc')} />
+        <Button3D title="ยืนยันตัวตน (KYC)" icon="identification-card" iconRight="arrow-right" size="lg" fullWidth onPress={() => router.push('/ekyc?from=seller' as never)} />
       );
       break;
     case 'PACKAGE_REQUIRED':

@@ -64,8 +64,8 @@
     @forelse($products as $product)
     @php
         $discount = 0;
-        if ($product->compare_at_price && $product->compare_at_price > $product->price) {
-            $discount = round((($product->compare_at_price - $product->price) / $product->compare_at_price) * 100);
+        if ($product->discount_percentage) {
+            $discount = $product->discount_percentage;
         }
 
         // คำนวณ PV — ใช้ mlm_product_pv ถ้ามี ไม่งั้น fallback ไป pv_value บนสินค้า (สินค้า affiliate)
@@ -215,7 +215,7 @@
                             <path d="M8 16.5a1.5 1.5 0 11-3 0 1.5 1.5 0 013 0zM15 16.5a1.5 1.5 0 11-3 0 1.5 1.5 0 013 0z"/>
                             <path d="M3 4a1 1 0 00-1 1v10a1 1 0 001 1h1.05a2.5 2.5 0 014.9 0H10a1 1 0 001-1V5a1 1 0 00-1-1H3zM14 7a1 1 0 00-1 1v6.05A2.5 2.5 0 0115.95 16H17a1 1 0 001-1v-5a1 1 0 00-.293-.707l-2-2A1 1 0 0015 7h-1z"/>
                         </svg>
-                        ค่าส่ง ฿{{ number_format($product->shipping_fee, 0) }}
+                        ค่าส่ง {{ \App\Services\ShippingService::baht(once(fn () => app(\App\Services\ShippingService::class))->buyerFee($product, (float) $product->shipping_fee)) }}
                     </span>
                 </div>
                 @endif
@@ -237,9 +237,9 @@
                     <span class="text-sm md:text-lg font-bold text-red-600 dark:text-red-500">
                         ฿{{ number_format($product->price, 0) }}
                     </span>
-                    @if($product->compare_at_price && $product->compare_at_price > $product->price)
+                    @if($product->discount_percentage)
                     <span class="text-xs text-gray-400 line-through">
-                        ฿{{ number_format($product->compare_at_price, 0) }}
+                        ฿{{ number_format($product->shown_compare_at_price, 0) }}
                     </span>
                     @endif
                 </div>

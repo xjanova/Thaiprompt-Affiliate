@@ -1,12 +1,12 @@
 {{--
- | ออเดอร์ตลาดสดของฉัน (taladsod.orders) — ธีม V4 (frontend-v4)
+ | ออเดอร์ตลาดไทยพร้อมของฉัน (taladsod.orders) — ธีม V4 (frontend-v4)
  | Controller: FreshMarket\HomeController@orders
  | ตัวแปร: $orders (paginator + seller, listing, items), $statusFilter (?string), $statuses [status => ป้ายไทย]
  | ยกเลิก: PUT taladsod.orders.cancel {reason?} — แสดงเมื่อ $order->canBeCancelled('buyer') (มีกล่องยืนยัน)
  --}}
 @extends('layouts.frontend-v4')
 
-@section('title', 'ออเดอร์ตลาดสดของฉัน')
+@section('title', 'ออเดอร์ตลาดไทยพร้อมของฉัน')
 
 @section('meta')
     <meta name="robots" content="noindex">
@@ -27,11 +27,11 @@
         @include('taladsod.partials.nav', ['active' => 'orders'])
 
         <div class="ts-row" style="justify-content:space-between; margin:6px 0 12px;">
-            <h1 class="sf-h1">ออเดอร์ตลาดสดของฉัน</h1>
+            <h1 class="sf-h1">ออเดอร์ตลาดไทยพร้อมของฉัน</h1>
             <a href="{{ route('taladsod.home') }}" class="tp-btn"><i class="fas fa-basket-shopping" aria-hidden="true"></i> สั่งเพิ่ม</a>
         </div>
 
-        <div class="sf-scroll" role="tablist" aria-label="กรองตามสถานะ">
+        <div data-tour="market.orders.filters" class="sf-scroll" role="tablist" aria-label="กรองตามสถานะ">
             @foreach($filters as $key => $label)
                 @php $isOn = ($key === 'all' && ! $statusFilter) || $key === $statusFilter; @endphp
                 <a href="{{ route('taladsod.orders', $key === 'all' ? [] : ['status' => $key]) }}" class="sf-chip {{ $isOn ? 'is-on' : '' }}" role="tab" aria-selected="{{ $isOn ? 'true' : 'false' }}">{{ $label }}</a>
@@ -46,12 +46,12 @@
                     $more = max(0, $lines->count() - 1);
                     $tone = $ui::orderTone($order->order_status);
                 @endphp
-                <article class="tp-card tp-card-hover" style="padding:16px;">
+                <article data-tour="market.orders.card" class="tp-card tp-card-hover" style="padding:16px;">
                     <div class="ts-row" style="justify-content:space-between; gap:8px;">
                         <div class="ts-row" style="gap:8px; min-width:0;">
                             <span class="ts-avatar" style="width:38px; height:38px; border-radius:12px; font-size:14px;">{{ $ui::initial($order->seller?->shop_name) }}</span>
                             <div style="min-width:0;">
-                                <b style="display:block; font-size:14.5px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">{{ $order->seller?->shop_name ?? 'ร้านตลาดสด' }}</b>
+                                <b style="display:block; font-size:14.5px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">{{ $order->seller?->shop_name ?? 'ร้านตลาดไทยพร้อม' }}</b>
                                 <span class="ts-muted ts-small">#{{ $order->order_number }} · {{ $ui::shortDate($order->created_at) }}</span>
                             </div>
                         </div>
@@ -67,7 +67,7 @@
                             @endif
                         </span>
                         <span style="flex:1; min-width:0;">
-                            <b style="display:block; font-size:14px; overflow-wrap:anywhere;">{{ $first?->title ?? 'สินค้าตลาดสด' }} × {{ (int) ($first?->quantity ?? $order->quantity) }}</b>
+                            <b style="display:block; font-size:14px; overflow-wrap:anywhere;">{{ $first?->title ?? 'สินค้าตลาดไทยพร้อม' }} × {{ (int) ($first?->quantity ?? $order->quantity) }}</b>
                             @if($first && $first->optionsLabel() !== '')
                                 <span class="ts-muted ts-small" style="display:block;">{{ $first->optionsLabel() }}</span>
                             @endif
@@ -98,11 +98,11 @@
                     </div>
                 </article>
             @empty
-                <div class="tp-card ts-empty" style="padding:44px 18px;">
-                    <span class="em" aria-hidden="true">🧾</span>
-                    <b style="font-size:16px;">{{ $statusFilter ? 'ไม่มีออเดอร์ในสถานะนี้' : 'ยังไม่มีออเดอร์ตลาดสด' }}</b>
+                <div data-tour="market.orders.empty" class="tp-card ts-empty" style="padding:44px 18px;">
+                    <span class="em tp-tile" aria-hidden="true"><i class="fas fa-receipt"></i></span>
+                    <b style="font-size:16px;">{{ $statusFilter ? 'ไม่มีออเดอร์ในสถานะนี้' : 'ยังไม่มีออเดอร์ตลาดไทยพร้อม' }}</b>
                     <span class="ts-muted">ร้านอร่อยใกล้บ้านรออยู่ สั่งครั้งแรกได้เลย</span>
-                    <a href="{{ route('taladsod.home') }}" class="ts-btn3d ts-tone-gold"><i class="fas fa-carrot" aria-hidden="true"></i> ไปตลาดสด</a>
+                    <a href="{{ route('taladsod.home') }}" class="ts-btn3d ts-tone-gold"><i class="fas fa-carrot" aria-hidden="true"></i> ไปตลาดไทยพร้อม</a>
                 </div>
             @endforelse
         </div>

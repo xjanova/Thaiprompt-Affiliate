@@ -46,7 +46,8 @@ class FortuneChatLogService
      *
      * @param  string  $platform  'facebook' | 'line'
      * @param  string  $userId  platform user id (FB PSID / LINE userId)
-     * @param  string  $role  'user' | 'bot' | 'admin'
+     * @param  string  $role  'user' | 'bot' | 'admin' | 'system'
+     *                        🤫 (2026-10-06) 'system' = บันทึกของระบบ เช่น "บอทงดส่งเพราะแอดมินเทคโอเวอร์อยู่"
      */
     public function record(string $platform, string $userId, string $role, ?string $text, array $meta = []): void
     {
@@ -58,7 +59,7 @@ class FortuneChatLogService
         try {
             $key = $this->key($platform, $userId);
             $entry = json_encode(array_filter([
-                'role' => in_array($role, ['user', 'bot', 'admin'], true) ? $role : 'user',
+                'role' => in_array($role, ['user', 'bot', 'admin', 'system'], true) ? $role : 'user',
                 'text' => mb_substr($text, 0, self::MAX_TEXT),
                 'ts' => Carbon::now(self::TZ)->toIso8601String(),
                 'ai' => $meta['ai'] ?? null,
@@ -105,6 +106,58 @@ class FortuneChatLogService
             return $out;
         } catch (\Throwable $e) {
             return [];
+        }
+    }
+
+    /**
+     * ข้อความล่าสุดของลูกค้าวันนี้ (อ่านตัวเดียวด้วย LINDEX -1 — ไม่ดึงทั้งบทสนทนา)
+     *
+     * ใช้ในรายการกล่องแชทของแอปแอดมินที่ต้องการแค่ "ใครพูดล่าสุด" ทีละหลายสิบแถว
+     *
+     * @return array{role:string,text:string,ts:?string,ai:?string,by:?string,image_url:?string}|null
+     */
+    public function getLastForCustomer(string $platform, string $userId): ?array
+    {
+        if ($userId === '' || ! $this->available()) {
+            return null;
+        }
+        try {
+            $raw = Redis::connection()->lindex($this->key($platform, $userId), -1);
+            if ($raw === null || $raw === false || $raw === '') {
+                return null;
+            }
+            $d = json_decode((string) $raw, true);
+
+            return is_array($d) && isset($d['text']) ? $d : null;
+        } catch (\Throwable $e) {
+            return null;
+        }
+    }
+
+    /**
+     * 🤫 (2026-10-06) ข้อความล่าสุดที่ "ไม่ใช่บันทึกของระบบ" (role=system เช่น "บอทงดส่ง") — อ่านแค่ท้าย ๆ ไม่ดึงทั้งบทสนทนา
+     *
+     * ใช้ตัดสิน "ลูกค้ารอคำตอบอยู่ไหม" ในแอปแอดมิน — บรรทัดระบบที่ต่อท้ายข้อความลูกค้าต้องไม่ทำให้ unread หาย
+     *
+     * @return array{role:string,text:string,ts:?string,ai:?string,by:?string,image_url:?string}|null
+     */
+    public function getLastNonSystemForCustomer(string $platform, string $userId, int $scan = 20): ?array
+    {
+        if ($userId === '' || ! $this->available()) {
+            return null;
+        }
+        try {
+            $raw = Redis::connection()->lrange($this->key($platform, $userId), -max(1, $scan), -1);
+            foreach (array_reverse((array) $raw) as $line) {
+                $d = json_decode((string) $line, true);
+                if (is_array($d) && isset($d['text']) && ($d['role'] ?? 'user') !== 'system') {
+                    return $d;
+                }
+            }
+
+            return null;
+        } catch (\Throwable $e) {
+            return null;
         }
     }
 

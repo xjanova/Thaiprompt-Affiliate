@@ -4,18 +4,24 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Exceptions\ShopException;
 use App\Http\Controllers\Controller;
+use App\Models\EarningsLedger;
+use App\Models\FreshMarketOrder;
+use App\Models\FreshMarketSeller;
 use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\OrderMessage;
 use App\Models\OrderTrackingHistory;
+use App\Models\RiderJob;
 use App\Models\ShippingProvider;
 use App\Models\User;
 use App\Models\VendorStore;
+use App\Services\OrderDistributionService;
 use App\Services\Shop\OrderChatIdempotency;
 use App\Services\Shop\OrderChatNotifier;
 use App\Services\Shop\SellerOrderService;
 use App\Services\Shop\ShopPresenter;
 use App\Support\Shop\PaymentMethod;
+use App\Support\Shop\ShopDeclineReasons;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
@@ -36,8 +42,18 @@ class SellerOrderApiController extends Controller
     /** ตัวกรองรายการที่แอปใช้ → เงื่อนไข */
     private const FILTERS = ['all', 'to_confirm', 'to_ship', 'shipping', 'delivered', 'completed', 'cancelled', 'awaiting_payment', 'unread_chat'];
 
+    /** กระดานรวม: ออเดอร์ที่ยังทำไม่เสร็จ ร้านละไม่เกินกี่ใบ (เก่าสุดก่อน) */
+    private const BOARD_LIMIT = 40;
+
     /** ออเดอร์สถานะนี้ปิดแชท (เหมือนฝั่งผู้ซื้อ OrderApiController::sendMessage) */
     private const CHAT_CLOSED_STATUSES = ['cancelled', 'refunded'];
+
+    /**
+     * ยอดที่จ่ายจริงของออเดอร์ในหน้ารายการปัจจุบัน (order_id => net_amount) — เติมใน index()
+     *
+     * @var array<int, float>
+     */
+    private array $paidOut = [];
 
     public function __construct(private readonly SellerOrderService $service) {}
 
@@ -68,6 +84,19 @@ class SellerOrderApiController extends Controller
 
         $perPage = max(1, min(50, (int) $request->input('per_page', 20)));
         $orders = $query->paginate($perPage);
+        // 🎓 ป้ายผ่านการอบรมผู้ซื้อของทุกแถวในหน้านี้ — query เดียว (กัน N+1 ใน presentListItem)
+        \App\Services\Classroom\TrainingBadge::prime($orders->getCollection()->pluck('user_id'));
+        // 💰 ยอดที่ร้านได้รับจริงของออเดอร์ที่แบ่งเงินแล้ว — query เดียวทั้งหน้า (ออเดอร์ที่ยังไม่แบ่ง = null ดูยอดประมาณการในหน้ารายละเอียด)
+        $this->paidOut = EarningsLedger::query()
+            ->where('source_type', 'Order')
+            ->whereIn('source_id', $orders->getCollection()->pluck('id'))
+            ->where('user_id', $sellerId)
+            ->where('earning_type', EarningsLedger::TYPE_SELLER_SALE)
+            ->where('status', '!=', EarningsLedger::STATUS_CANCELLED)
+            ->orderBy('id')
+            ->pluck('net_amount', 'source_id')
+            ->map(fn ($amount) => round((float) $amount, 2))
+            ->all();
 
         return response()->json([
             'success' => true,
@@ -80,6 +109,108 @@ class SellerOrderApiController extends Controller
                 ],
             ],
         ]);
+    }
+
+    /**
+     * 📋 (2026-12-25) GET /api/v1/seller/board — กระดานออเดอร์ที่ยังทำไม่เสร็จของทั้งสองร้านในคำขอเดียว
+     *
+     * แอปแสดงเป็น 3 ช่อง (column): new = รอรับ · doing = กำลังทำ · ready = เสร็จแล้ว รอไรเดอร์/ลูกค้ามารับ
+     * เก่าสุดขึ้นก่อน (ทำตามคิว) · ของออกจากร้านแล้วไม่อยู่บนกระดาน (ดูต่อในหน้ารายการของแต่ละร้าน)
+     *
+     * online / fresh_market = null เมื่อบัญชีนี้ไม่มีร้านแบบนั้นหรือร้านใช้งานไม่ได้ (เหตุผลอยู่ใน blocked.*)
+     */
+    public function board(Request $request): JsonResponse
+    {
+        $user = $request->user();
+        $denied = $this->denySeller($user);
+        $freshSeller = FreshMarketSeller::where('user_id', $user->id)->first();
+
+        if ($denied && ! $freshSeller) {
+            return $denied;
+        }
+
+        return response()->json([
+            'success' => true,
+            'message' => 'ดึงกระดานออเดอร์สำเร็จ',
+            'data' => [
+                'online' => $denied ? null : $this->onlineBoard((int) $user->id),
+                'fresh_market' => $freshSeller ? $this->freshMarketBoard($freshSeller) : null,
+                // ร้านตลาดไทยพร้อมปิดอยู่ = ลูกค้าสั่งไม่ได้ (เปิดกระดานค้างไว้ต้องรู้)
+                'fresh_market_open' => $freshSeller?->isOpenNow(),
+                'blocked' => [
+                    'online' => $denied ? ($denied->getData(true)['code'] ?? null) : null,
+                    'fresh_market' => $freshSeller ? null : 'NOT_SELLER',
+                ],
+                // แอปนับถอยหลังจากเวลาเครื่องร้าน — นาฬิกาเครื่องเพี้ยนก็ยังตรง
+                'server_time' => now()->toIso8601String(),
+            ],
+        ]);
+    }
+
+    /**
+     * @return array<int, array<string, mixed>>
+     */
+    private function onlineBoard(int $sellerId): array
+    {
+        $orders = Order::forSeller($sellerId)
+            ->with(['items', 'user:id,name'])
+            ->withCount(['unreadMessages as unread_customer_messages_count' => fn ($q) => $q->where('sender_type', 'customer')])
+            ->where(fn ($q) => $q
+                ->where(fn ($new) => $this->applyFilter($new, 'to_confirm'))
+                ->orWhere('status', 'processing'))
+            ->oldest('id')
+            ->limit(self::BOARD_LIMIT)
+            ->get();
+
+        \App\Services\Classroom\TrainingBadge::prime($orders->pluck('user_id'));
+
+        return $orders->map(function (Order $order) use ($sellerId) {
+            $rider = ShopPresenter::riderSummary($order);
+            // ยังไม่ได้เรียก / งานเก่าจบไปแล้ว = ของยังอยู่ขั้นทำ ร้านต้องกดเรียกไรเดอร์ (อีกครั้ง)
+            if ($rider !== null && ($rider['status'] === 'not_requested' || in_array($rider['status'], RiderJob::TERMINAL_STATUSES, true))) {
+                $rider = null;
+            }
+            $actions = $this->service->allowedActions($order, $sellerId);
+
+            return $this->presentListItem($order, $sellerId) + [
+                'column' => match (true) {
+                    // เรียกไรเดอร์แล้ว / แจ้งลูกค้ามารับแล้ว = ของเสร็จแล้ว รอคนมาเอา
+                    $rider !== null || $order->pickup_ready_at !== null => 'ready',
+                    in_array('confirm', $actions, true) => 'new',
+                    default => 'doing',
+                },
+                'items' => $order->items->where('seller_id', $sellerId)->map(fn (OrderItem $item) => [
+                    'name' => (string) $item->product_name,
+                    'quantity' => (int) $item->quantity,
+                ])->values(),
+                'note' => $order->customer_notes,
+                'rider' => $rider,
+                'allowed_actions' => $actions,
+            ];
+        })->values()->all();
+    }
+
+    /**
+     * @return array<int, array<string, mixed>>
+     */
+    private function freshMarketBoard(FreshMarketSeller $seller): array
+    {
+        $columns = [
+            FreshMarketOrder::STATUS_PENDING => 'new',
+            FreshMarketOrder::STATUS_ACCEPTED => 'doing',
+            FreshMarketOrder::STATUS_PREPARING => 'doing',
+            FreshMarketOrder::STATUS_READY => 'ready',
+        ];
+
+        return FreshMarketOrder::where('seller_id', $seller->id)
+            ->whereIn('order_status', array_keys($columns))
+            ->with(['buyer', 'listing', 'seller', 'riderJob.rider', 'items'])
+            ->oldest('id')
+            ->limit(self::BOARD_LIMIT)
+            ->get()
+            ->map(fn (FreshMarketOrder $order) => $order->toApiArray('seller') + ['column' => $columns[$order->order_status]])
+            ->values()
+            ->all();
     }
 
     /**
@@ -106,7 +237,8 @@ class SellerOrderApiController extends Controller
 
     /**
      * POST /api/v1/seller/orders/{id}/action
-     * body: {action: confirm|request_rider|ship|deliver|cancel, tracking_number?, shipping_provider_id?, provider?, estimated_delivery_at?, reason?}
+     * body: {action: confirm|request_rider|boost_rider|ship|deliver|pickup_ready|pickup_complete|cancel, code? (pickup_complete), tracking_number?, shipping_provider_id?, provider?, estimated_delivery_at?, reason?,
+     *        package_size? (small|medium|large), rider_bonus? (โบนัสรวมที่ต้องการ — request_rider/boost_rider)}
      */
     public function action(Request $request, int $id): JsonResponse
     {
@@ -121,14 +253,28 @@ class SellerOrderApiController extends Controller
             'shipping_provider_id' => 'nullable|integer|exists:shipping_providers,id',
             'provider' => 'nullable|string|max:100',
             'estimated_delivery_at' => 'nullable|date|after_or_equal:today',
-            'reason' => 'required_if:action,cancel|nullable|string|max:500',
-        ], [
+            // ขนาดของ + โบนัสร้าน (2026-12-16): ใช้กับ request_rider / boost_rider
+            'package_size' => 'nullable|in:small,medium,large',
+            'rider_bonus' => 'nullable|numeric|min:0|max:100000',
+            'package_weight_kg' => 'nullable|numeric|min:0|max:500', // ⚖️ น้ำหนักของที่ร้านกรอก (2026-12-20)
+            // 🛵 (2026-12-19) ร้านเลือกไรเดอร์: nearby = ยิงหาไรเดอร์ว่างใกล้ร้านทุกคน · rider = ให้สิทธิ์ไรเดอร์ที่เลือก (pick_rider_id) รับก่อน
+            'rider_pick' => 'nullable|in:nearby,rider',
+            'pick_rider_id' => 'nullable|required_if:rider_pick,rider|integer|min:1',
+            // 🏪 รับที่ร้าน: ข้อความจาก QR ของผู้ซื้อ (tp-pickup:{order_id}:{code}) หรือรหัส 6 หลักที่พิมพ์เอง
+            'code' => 'required_if:action,pickup_complete|nullable|string|max:64',
+        ] + ShopDeclineReasons::rules($request->input('action') === 'cancel'), [
+            'package_size.in' => 'ขนาดของไม่ถูกต้อง',
+            'rider_bonus.numeric' => 'โบนัสต้องเป็นตัวเลข',
+            'rider_bonus.min' => 'โบนัสต้องไม่ติดลบ',
+            'package_weight_kg.*' => 'น้ำหนักต้องเป็นตัวเลข 0 – 500 กก.',
+            'rider_pick.in' => 'รูปแบบการเรียกไรเดอร์ไม่ถูกต้อง',
+            'pick_rider_id.required_if' => 'กรุณาเลือกไรเดอร์',
+            'code.required_if' => 'กรุณาสแกน QR หรือกรอกรหัสรับของ 6 หลักของลูกค้า',
             'action.required' => 'กรุณาระบุคำสั่ง',
             'action.in' => 'คำสั่งไม่ถูกต้อง',
             'tracking_number.required_if' => 'กรุณากรอกหมายเลขพัสดุ',
             'shipping_provider_id.exists' => 'ไม่พบบริษัทขนส่งที่เลือก',
-            'reason.required_if' => 'กรุณาระบุเหตุผลในการยกเลิก',
-        ]);
+        ] + ShopDeclineReasons::messages());
 
         if ($validator->fails()) {
             return response()->json([
@@ -146,22 +292,32 @@ class SellerOrderApiController extends Controller
 
         try {
             $updated = $this->service->perform($order, $seller, (string) $request->input('action'), $request->only([
-                'tracking_number', 'shipping_provider_id', 'provider', 'estimated_delivery_at', 'reason',
-            ]));
+                'tracking_number', 'shipping_provider_id', 'provider', 'estimated_delivery_at', 'reason', 'reason_code', 'code',
+                'package_size', 'rider_bonus', 'rider_pick', 'pick_rider_id', 'package_weight_kg',
+            ]) + ['channel' => 'app']);
 
             $fresh = $this->findForSeller((int) $seller->id, $updated->id) ?? $updated;
+
+            // 🛵 (2026-12-23) บอกร้านตรงๆ ว่างานไปหาไรเดอร์ที่เลือกจริงไหม (null = ไม่ได้เลือกไรเดอร์)
+            $pickOutcome = $request->input('action') === 'request_rider'
+                ? app(\App\Services\RiderDispatchService::class)->storePickOutcome($fresh, $request->input('rider_pick'), $request->input('pick_rider_id'))
+                : null;
 
             return response()->json([
                 'success' => true,
                 'message' => match ((string) $request->input('action')) {
                     'confirm' => 'ยืนยันคำสั่งซื้อแล้ว',
-                    'request_rider' => 'เรียกไรเดอร์แล้ว ระบบกำลังหาไรเดอร์ใกล้ร้าน',
+                    'request_rider' => $pickOutcome['message'] ?? 'เรียกไรเดอร์แล้ว ระบบกำลังหาไรเดอร์ใกล้ร้าน',
+                    'boost_rider' => 'อัปเดตโบนัสแล้ว ระบบแจ้งไรเดอร์ใกล้ร้านอีกรอบ',
                     'ship' => 'บันทึกการจัดส่งแล้ว',
                     'deliver' => 'ยืนยันส่งถึงแล้ว',
+                    'pickup_ready' => 'แจ้งลูกค้าว่าสินค้าพร้อมให้รับแล้ว',
+                    'pickup_complete' => 'ส่งมอบสินค้าที่ร้านสำเร็จ เงินเข้ากระเป๋าร้านแล้ว',
                     'cancel' => 'ยกเลิกคำสั่งซื้อแล้ว',
                     default => 'ดำเนินการแล้ว',
                 },
-                'data' => $this->presentDetail($fresh, (int) $seller->id),
+                'pick_outcome' => $pickOutcome,
+                'data' => $this->presentDetail($fresh, (int) $seller->id) + ['pick_outcome' => $pickOutcome],
             ]);
         } catch (ShopException $e) {
             return $e->toJsonResponse();
@@ -343,6 +499,8 @@ class SellerOrderApiController extends Controller
                 'chat' => [
                     'can_send' => $this->chatOpen($order),
                     'customer_name' => $order->user?->name ?? 'ลูกค้า',
+                    // 🎓 (2026-10-16) ลูกค้าผ่านการอบรมผู้ซื้อ (ยังไม่ผ่าน = null)
+                    'customer_training_badge' => $order->user_id ? \App\Services\Classroom\TrainingBadge::for((int) $order->user_id, 'buyer') : null,
                 ],
             ],
         ]);
@@ -417,7 +575,7 @@ class SellerOrderApiController extends Controller
         try {
             $attachmentPath = null;
             if ($request->hasFile('attachment')) {
-                $attachmentPath = $request->file('attachment')->store('order-messages/'.$order->id, 'public');
+                $attachmentPath = app(\App\Services\ImageUploadService::class)->storeCompressed($request->file('attachment'), 'order-messages/'.$order->id);
             }
 
             $message = OrderMessage::send(
@@ -612,18 +770,38 @@ class SellerOrderApiController extends Controller
             'payment_method_label' => PaymentMethod::labelTh($order->payment_method),
             'delivery_method' => $order->delivery_method ?? Order::DELIVERY_PARCEL,
             'customer_name' => $order->user?->name ?? 'ลูกค้า',
+            // 🎓 (2026-10-16) ลูกค้าผ่านการอบรมผู้ซื้อ (ยังไม่ผ่าน = null · index() เรียก TrainingBadge::prime ไว้แล้ว)
+            'customer_training_badge' => $order->user_id ? \App\Services\Classroom\TrainingBadge::for((int) $order->user_id, 'buyer') : null,
             'items_count' => (int) $items->sum('quantity'),
             'first_item' => $first ? [
                 'product_name' => (string) $first->product_name,
                 'product_image' => ShopPresenter::imageUrl($first->product_image),
             ] : null,
             'seller_total' => round((float) $items->sum('total'), 2),
+            // seller_earning = ค่าสินค้าหลังหัก GP (ยังไม่ใช่เงินที่เข้าร้าน) · net_payout = ยอดที่ร้านได้รับจริงหลังแบ่งเงิน (ยังไม่แบ่ง = null)
             'seller_earning' => round((float) $items->sum('seller_earning'), 2),
+            'net_payout' => $this->paidOut[(int) $order->id] ?? null,
             'is_multi_seller' => $order->isMultiSeller(),
             'unread_messages' => (int) ($order->unread_customer_messages_count ?? 0),
             'last_message_at' => $order->last_message_at?->toISOString(),
             'created_at' => $order->created_at?->toISOString(),
         ];
+    }
+
+    /**
+     * ยอดที่ร้านได้รับจริงของออเดอร์ (ล้ม = null ไม่ให้หน้ารายละเอียดออเดอร์พังเพราะตัวเลขเสริม)
+     *
+     * @return array<string, mixed>|null
+     */
+    private function payoutFor(Order $order, int $sellerId): ?array
+    {
+        try {
+            return app(OrderDistributionService::class)->sellerPayoutFor($order, $sellerId);
+        } catch (\Throwable $e) {
+            Log::warning('SellerOrderApi: payout preview failed', ['order_id' => $order->id, 'error' => $e->getMessage()]);
+
+            return null;
+        }
     }
 
     /**
@@ -664,6 +842,8 @@ class SellerOrderApiController extends Controller
             ],
             'customer' => [
                 'name' => $order->user?->name ?? 'ลูกค้า',
+                // 🎓 (2026-10-13) ผู้ซื้อผ่านการอบรมผู้ซื้อ (ยังไม่ผ่าน = null)
+                'training_badge' => $order->user_id ? \App\Services\Classroom\TrainingBadge::for((int) $order->user_id, 'buyer') : null,
             ],
             'shipping' => $shipping,
             'items' => $items->map(fn (OrderItem $item) => ShopPresenter::orderItem($item) + [
@@ -679,6 +859,9 @@ class SellerOrderApiController extends Controller
                 // ค่าส่งของออเดอร์ร้านเดียว (ลูกค้าจ่าย) — ออเดอร์หลายร้านไม่แสดง
                 'shipping_fee' => $single ? round((float) $order->shipping_fee, 2) : null,
                 'order_total' => $single ? round((float) $order->total_amount, 2) : null,
+                // 💰 ยอดที่ร้านได้รับจริง (หักโบนัสไรเดอร์/ค่าส่งที่ร้านออกแทน/VAT/ค่าแนะนำ + ค่าส่งพัสดุที่ร้านได้)
+                //    final = true: จ่ายแล้วตามนี้ · false: ประมาณการจากอัตราปัจจุบัน · null: ออเดอร์ยกเลิก/คำนวณไม่ได้
+                'payout' => $this->payoutFor($order, $sellerId),
             ],
             'tracking' => [
                 'tracking_number' => $single ? $order->tracking_number : null,
@@ -687,6 +870,10 @@ class SellerOrderApiController extends Controller
                 'estimated_delivery_at' => $order->estimated_delivery_at?->toISOString(),
             ],
             'rider' => ShopPresenter::riderSummary($order),
+            // 💛 (2026-12-20) ลูกค้าล็อกไรเดอร์คนโปรด — pick_disabled = ร้านเลือกไรเดอร์คนอื่นไม่ได้
+            'customer_rider_lock' => app(\App\Services\Rider\CustomerRiderLockService::class)->presentFor($order, 'store'),
+            // 🏪 รับที่ร้าน (ไม่มีรหัสของผู้ซื้อ — ร้านต้องได้จาก QR/การบอกของผู้ซื้อที่หน้าร้านเท่านั้น)
+            'pickup' => ShopPresenter::sellerPickup($order),
             'tracking_history' => $order->trackingHistory
                 ->filter(function (OrderTrackingHistory $h) use ($sellerId, $single) {
                     if ($single) {
@@ -708,6 +895,12 @@ class SellerOrderApiController extends Controller
                 ])
                 ->values(),
             'allowed_actions' => $this->service->allowedActions($order, $sellerId),
+            // ปุ่มเรียกไรเดอร์ถูกซ่อนเพราะตั้งค่าร้านไม่พร้อม → บอกเหตุผล (null = ไม่ติด)
+            'rider_request_blocked_reason' => $this->service->riderRequestBlockedReason($order, $sellerId),
+            // ขนาดของ + โบนัสร้าน (2026-12-16): ตัวเลือกให้แอปตอนกดเรียกไรเดอร์ / เพิ่มโบนัสระหว่างรอ · null = ไม่ได้ส่งด้วยไรเดอร์
+            'rider_boost' => $order->isRiderDelivery() && $single
+                ? $this->service->riderBoostOptions($order)
+                : null,
             'chat' => [
                 'unread' => $this->unreadCustomerMessages($order),
                 'can_send' => $this->chatOpen($order),
@@ -733,7 +926,19 @@ class SellerOrderApiController extends Controller
             return null;
         }
 
-        $store = VendorStore::where('user_id', $user->id)->orderBy('id')->first();
+        // ร้านปัจจุบันตัวเดียวกับ SellerPanelGate (ร้านล่าสุด) — เดิมหยิบร้านแรกสุด ผลจึงไม่ตรงกับหน้าอื่น
+        $store = VendorStore::currentFor($user);
+
+        // ร้านใหม่รอทีมงานอนุมัติ → บอกตรงๆ (เดิมตอบว่า "ถูกระงับ" ทำให้ผู้ขายใหม่ตกใจ)
+        if ($store && $store->isPendingApproval()) {
+            return response()->json([
+                'success' => false,
+                'code' => 'STORE_PENDING',
+                'message' => 'ร้านค้าของคุณกำลังรอทีมงานอนุมัติ',
+                'data' => ['application_state' => 'pending'],
+            ], 403);
+        }
+
         if ($store && $store->isBlockedFromSelling()) {
             return response()->json([
                 'success' => false,
@@ -751,7 +956,7 @@ class SellerOrderApiController extends Controller
         return response()->json([
             'success' => false,
             'code' => ShopException::NOT_A_SELLER,
-            'message' => 'บัญชีนี้ยังไม่ได้เปิดร้านค้า',
+            'message' => 'บัญชีนี้ยังไม่ได้เปิดร้าน e-commerce',
         ], 403);
     }
 

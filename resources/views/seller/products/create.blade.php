@@ -13,6 +13,8 @@
 
     <x-seller-v4.errors />
 
+    <x-eve.product-entry channel="shop" surface="seller" />
+
     @include('seller.products.partials.form', ['product' => null])
 </div>
 @endsection

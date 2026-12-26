@@ -182,6 +182,7 @@ class RankSeeder extends Seeder
                 'min_referrals' => 0,
                 'min_sales' => 0,
                 'monthly_maintenance_pv' => 0,
+                // ค่าธรรมเนียมถอนเท่ากันทุกยศ (ระบบไม่มีส่วนลดตามยศ) — ห้ามใส่ตัวเลขที่ไม่ได้ใช้จริง
                 'withdrawal_fee_discount' => 0,
                 'max_withdrawals_per_month' => 2,
                 'is_active' => true,
@@ -233,7 +234,7 @@ class RankSeeder extends Seeder
                 'min_referrals' => 5,
                 'min_sales' => 10000,
                 'monthly_maintenance_pv' => 50,
-                'withdrawal_fee_discount' => 5,
+                'withdrawal_fee_discount' => 0,
                 'max_withdrawals_per_month' => 4,
                 'is_active' => true,
                 'is_default' => false,
@@ -242,7 +243,7 @@ class RankSeeder extends Seeder
                 'requirements' => [
                     ['type' => 'points', 'name' => 'Earn 100 Points', 'name_th' => 'รับคะแนน 100 แต้ม', 'target' => 100, 'unit' => 'แต้ม'],
                     ['type' => 'referrals', 'name' => '5 Referrals', 'name_th' => 'แนะนำ 5 คน', 'target' => 5, 'unit' => 'คน'],
-                    ['type' => 'sales', 'name' => '฿10,000 Sales', 'name_th' => 'ยอดขาย 10,000 บาท', 'target' => 10000, 'unit' => 'บาท'],
+                    ['type' => 'sales', 'name' => '฿10,000 Earned Commission', 'name_th' => 'คอมมิชชันสะสม 10,000 บาท', 'target' => 10000, 'unit' => 'บาท'],
                 ],
                 'bonuses' => [
                     ['type' => 'one_time', 'name' => 'Silver Promotion Bonus', 'name_th' => 'โบนัสเลื่อนระดับเงิน', 'amount' => 500, 'auto_apply' => true],
@@ -273,7 +274,7 @@ class RankSeeder extends Seeder
                 'min_referrals' => 20,
                 'min_sales' => 50000,
                 'monthly_maintenance_pv' => 100,
-                'withdrawal_fee_discount' => 10,
+                'withdrawal_fee_discount' => 0,
                 'max_withdrawals_per_month' => 8,
                 'is_active' => true,
                 'is_default' => false,
@@ -282,7 +283,7 @@ class RankSeeder extends Seeder
                 'requirements' => [
                     ['type' => 'points', 'name' => 'Earn 500 Points', 'name_th' => 'รับคะแนน 500 แต้ม', 'target' => 500, 'unit' => 'แต้ม'],
                     ['type' => 'referrals', 'name' => '20 Referrals', 'name_th' => 'แนะนำ 20 คน', 'target' => 20, 'unit' => 'คน'],
-                    ['type' => 'sales', 'name' => '฿50,000 Sales', 'name_th' => 'ยอดขาย 50,000 บาท', 'target' => 50000, 'unit' => 'บาท'],
+                    ['type' => 'sales', 'name' => '฿50,000 Earned Commission', 'name_th' => 'คอมมิชชันสะสม 50,000 บาท', 'target' => 50000, 'unit' => 'บาท'],
                     ['type' => 'active_referrals', 'name' => '10 Active Members', 'name_th' => 'สมาชิกที่ Active 10 คน', 'target' => 10, 'unit' => 'คน'],
                 ],
                 'bonuses' => [
@@ -315,7 +316,7 @@ class RankSeeder extends Seeder
                 'min_referrals' => 50,
                 'min_sales' => 200000,
                 'monthly_maintenance_pv' => 200,
-                'withdrawal_fee_discount' => 20,
+                'withdrawal_fee_discount' => 0,
                 'max_withdrawals_per_month' => 15,
                 'is_active' => true,
                 'is_default' => false,
@@ -324,7 +325,7 @@ class RankSeeder extends Seeder
                 'requirements' => [
                     ['type' => 'points', 'name' => 'Earn 2000 Points', 'name_th' => 'รับคะแนน 2,000 แต้ม', 'target' => 2000, 'unit' => 'แต้ม'],
                     ['type' => 'referrals', 'name' => '50 Referrals', 'name_th' => 'แนะนำ 50 คน', 'target' => 50, 'unit' => 'คน'],
-                    ['type' => 'sales', 'name' => '฿200,000 Sales', 'name_th' => 'ยอดขาย 200,000 บาท', 'target' => 200000, 'unit' => 'บาท'],
+                    ['type' => 'sales', 'name' => '฿200,000 Earned Commission', 'name_th' => 'คอมมิชชันสะสม 200,000 บาท', 'target' => 200000, 'unit' => 'บาท'],
                     ['type' => 'active_referrals', 'name' => '25 Active Members', 'name_th' => 'สมาชิกที่ Active 25 คน', 'target' => 25, 'unit' => 'คน'],
                     ['type' => 'team_sales', 'name' => '฿500,000 Team Sales', 'name_th' => 'ยอดขายทีม 500,000 บาท', 'target' => 500000, 'unit' => 'บาท'],
                 ],
@@ -359,7 +360,7 @@ class RankSeeder extends Seeder
                 'min_referrals' => 100,
                 'min_sales' => 1000000,
                 'monthly_maintenance_pv' => 300,
-                'withdrawal_fee_discount' => 30,
+                'withdrawal_fee_discount' => 0,
                 'max_withdrawals_per_month' => null, // ไม่จำกัด
                 'is_active' => true,
                 'is_default' => false,
@@ -368,7 +369,7 @@ class RankSeeder extends Seeder
                 'requirements' => [
                     ['type' => 'points', 'name' => 'Earn 10,000 Points', 'name_th' => 'รับคะแนน 10,000 แต้ม', 'target' => 10000, 'unit' => 'แต้ม'],
                     ['type' => 'referrals', 'name' => '100 Referrals', 'name_th' => 'แนะนำ 100 คน', 'target' => 100, 'unit' => 'คน'],
-                    ['type' => 'sales', 'name' => '฿1,000,000 Sales', 'name_th' => 'ยอดขาย 1,000,000 บาท', 'target' => 1000000, 'unit' => 'บาท'],
+                    ['type' => 'sales', 'name' => '฿1,000,000 Earned Commission', 'name_th' => 'คอมมิชชันสะสม 1,000,000 บาท', 'target' => 1000000, 'unit' => 'บาท'],
                     ['type' => 'active_referrals', 'name' => '50 Active Members', 'name_th' => 'สมาชิกที่ Active 50 คน', 'target' => 50, 'unit' => 'คน'],
                     ['type' => 'team_sales', 'name' => '฿2,000,000 Team Sales', 'name_th' => 'ยอดขายทีม 2,000,000 บาท', 'target' => 2000000, 'unit' => 'บาท'],
                 ],
@@ -404,7 +405,7 @@ class RankSeeder extends Seeder
                 'min_referrals' => 200,
                 'min_sales' => 2500000,
                 'monthly_maintenance_pv' => 500,
-                'withdrawal_fee_discount' => 40,
+                'withdrawal_fee_discount' => 0,
                 'max_withdrawals_per_month' => null,
                 'is_active' => true,
                 'is_default' => false,
@@ -413,7 +414,7 @@ class RankSeeder extends Seeder
                 'requirements' => [
                     ['type' => 'points', 'name' => 'Earn 25,000 Points', 'name_th' => 'รับคะแนน 25,000 แต้ม', 'target' => 25000, 'unit' => 'แต้ม'],
                     ['type' => 'referrals', 'name' => '200 Referrals', 'name_th' => 'แนะนำ 200 คน', 'target' => 200, 'unit' => 'คน'],
-                    ['type' => 'sales', 'name' => '฿2,500,000 Sales', 'name_th' => 'ยอดขาย 2,500,000 บาท', 'target' => 2500000, 'unit' => 'บาท'],
+                    ['type' => 'sales', 'name' => '฿2,500,000 Earned Commission', 'name_th' => 'คอมมิชชันสะสม 2,500,000 บาท', 'target' => 2500000, 'unit' => 'บาท'],
                     ['type' => 'active_referrals', 'name' => '100 Active Members', 'name_th' => 'สมาชิกที่ Active 100 คน', 'target' => 100, 'unit' => 'คน'],
                     ['type' => 'team_sales', 'name' => '฿5,000,000 Team Sales', 'name_th' => 'ยอดขายทีม 5,000,000 บาท', 'target' => 5000000, 'unit' => 'บาท'],
                     ['type' => 'diamond_legs', 'name' => '2 Diamond Legs', 'name_th' => 'มีลูกทีมระดับเพชร 2 คน', 'target' => 2, 'unit' => 'คน'],
@@ -449,7 +450,7 @@ class RankSeeder extends Seeder
                 'min_referrals' => 350,
                 'min_sales' => 5000000,
                 'monthly_maintenance_pv' => 1000,
-                'withdrawal_fee_discount' => 50,
+                'withdrawal_fee_discount' => 0,
                 'max_withdrawals_per_month' => null,
                 'is_active' => true,
                 'is_default' => false,
@@ -458,7 +459,7 @@ class RankSeeder extends Seeder
                 'requirements' => [
                     ['type' => 'points', 'name' => 'Earn 50,000 Points', 'name_th' => 'รับคะแนน 50,000 แต้ม', 'target' => 50000, 'unit' => 'แต้ม'],
                     ['type' => 'referrals', 'name' => '350 Referrals', 'name_th' => 'แนะนำ 350 คน', 'target' => 350, 'unit' => 'คน'],
-                    ['type' => 'sales', 'name' => '฿5,000,000 Sales', 'name_th' => 'ยอดขาย 5,000,000 บาท', 'target' => 5000000, 'unit' => 'บาท'],
+                    ['type' => 'sales', 'name' => '฿5,000,000 Earned Commission', 'name_th' => 'คอมมิชชันสะสม 5,000,000 บาท', 'target' => 5000000, 'unit' => 'บาท'],
                     ['type' => 'active_referrals', 'name' => '200 Active Members', 'name_th' => 'สมาชิกที่ Active 200 คน', 'target' => 200, 'unit' => 'คน'],
                     ['type' => 'team_sales', 'name' => '฿10,000,000 Team Sales', 'name_th' => 'ยอดขายทีม 10,000,000 บาท', 'target' => 10000000, 'unit' => 'บาท'],
                     ['type' => 'crown_legs', 'name' => '3 Crown Legs', 'name_th' => 'มีลูกทีมระดับมงกุฎ 3 คน', 'target' => 3, 'unit' => 'คน'],
@@ -506,7 +507,7 @@ class RankSeeder extends Seeder
                 'min_referrals' => 500,
                 'min_sales' => 10000000,
                 'monthly_maintenance_pv' => 2000,
-                'withdrawal_fee_discount' => 100, // ฟรีค่าธรรมเนียม
+                'withdrawal_fee_discount' => 0,
                 'max_withdrawals_per_month' => null,
                 'is_active' => true,
                 'is_default' => false,
@@ -515,7 +516,7 @@ class RankSeeder extends Seeder
                 'requirements' => [
                     ['type' => 'points', 'name' => 'Earn 100,000 Points', 'name_th' => 'รับคะแนน 100,000 แต้ม', 'target' => 100000, 'unit' => 'แต้ม'],
                     ['type' => 'referrals', 'name' => '500 Referrals', 'name_th' => 'แนะนำ 500 คน', 'target' => 500, 'unit' => 'คน'],
-                    ['type' => 'sales', 'name' => '฿10,000,000 Sales', 'name_th' => 'ยอดขาย 10,000,000 บาท', 'target' => 10000000, 'unit' => 'บาท'],
+                    ['type' => 'sales', 'name' => '฿10,000,000 Earned Commission', 'name_th' => 'คอมมิชชันสะสม 10,000,000 บาท', 'target' => 10000000, 'unit' => 'บาท'],
                     ['type' => 'active_referrals', 'name' => '300 Active Members', 'name_th' => 'สมาชิกที่ Active 300 คน', 'target' => 300, 'unit' => 'คน'],
                     ['type' => 'team_sales', 'name' => '฿25,000,000 Team Sales', 'name_th' => 'ยอดขายทีม 25,000,000 บาท', 'target' => 25000000, 'unit' => 'บาท'],
                     ['type' => 'royal_legs', 'name' => '3 Royal Legs', 'name_th' => 'มีลูกทีมระดับรอยัล 3 คน', 'target' => 3, 'unit' => 'คน'],
@@ -534,7 +535,6 @@ class RankSeeder extends Seeder
                     ['type' => 'monthly', 'name' => 'Legend Monthly Bonus', 'name_th' => 'โบนัสรายเดือนตำนาน', 'amount' => 100000],
                     ['type' => 'commission', 'name' => 'Ultimate Commission Boost', 'name_th' => 'เพิ่มค่าคอมมิชชันสูงสุด', 'percentage' => 30.00],
                     ['type' => 'privilege', 'name' => 'Global Bonus Pool', 'name_th' => 'แบ่งปันกำไรทั่วโลก', 'reward_type' => 'global_bonus_pool', 'reward_details' => 'รับส่วนแบ่ง 2% จากกำไรทั่วโลกรายเดือน'],
-                    ['type' => 'privilege', 'name' => 'No Withdrawal Fee', 'name_th' => 'ไม่มีค่าธรรมเนียมถอน', 'reward_type' => 'unlimited_withdrawals', 'reward_details' => 'ถอนฟรีไม่จำกัด'],
                 ],
             ],
         ];

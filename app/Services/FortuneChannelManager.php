@@ -52,6 +52,74 @@ class FortuneChannelManager
      */
     public const PLATFORM_TELEGRAM = 'telegram';
 
+    /** 🖼️ (2026-10-12) ท้ายชุดตัวอย่างตอนลูกค้ากำลังจะยกเลิก — ยังต้องบอกทางยืนยันยกเลิก (คำสั่งเดียวกับข้อความถามเดิม) */
+    private const SHOWCASE_CANCEL_TAIL = 'บิลเดิมยังโอนได้ตามปกตินะคะ ถ้ายังต้องการยกเลิก พิมพ์ "ยืนยันยกเลิก" ได้เลยค่ะ 🙏';
+
+    // ============================================================
+    // 🌐 (2026-11-03) FB web-only — ด่าน egress ของ ChannelManager (T8)
+    // ============================================================
+    //
+    // ด่านหลักอยู่ขาเข้า (WebOnlyGate ใน FCS) — ตรงนี้คือชั้นกันรั่วก่อนเรนเดอร์
+    // ถ้า action เรื่องเงิน/ทำนายหลุดมาถึงนี่ใต้ FB web-only = ต้นทางมีรู
+    //   → ไม่เรนเดอร์ของเดิม ส่ง "กล่องพาไปห้องแม่หมอ" แทน + Log::critical
+    // ทำงานเฉพาะผู้รับ facebook ที่ fbWebOnlyFor() = true — LINE/Telegram ไม่ผ่านด่านนี้เลย
+
+    /**
+     * 🌐 action ขาย/เรื่องเงิน — บล็อก **เสมอ** ใต้ FB web-only
+     *    (แม้ลูกค้ามีของที่จ่ายแล้วค้างส่ง: เจ้าของสั่ง "ส่งของให้จบอย่างเดียว" ห้ามขายเพิ่มใน FB)
+     */
+    public const FB_WEB_ONLY_SALE_ACTIONS = [
+        'pending_payment', 'celtic_pending_payment', 'celtic_pending_payment_reuse',
+        'payment_lock_pending', 'payment_lock_revived', 'payment_lock_admin',
+        'deliver_with_qr', 'awaiting_payment_method',
+        'pending_stripe_payment', 'pending_stripe_payment_reminder',
+        'waiting_payment', 'waiting_payment_reply',
+        'payment_info', 'bank_account_info', 'international_payment_info',
+        'foreign_card_confirm', 'foreign_service_confirm',
+        'tier_choice', 'tier_choice_invalid', 'tier_choice_chitchat',
+        'pricing_menu', 'prepay_package_choice', 'consent_gate', 'deep_promo_ended',
+        'payment_expired', 'payment_check_pending', 'payment_check_expired',
+        'cancel_dialog_ask', 'cancel_reason_prompt', 'cancelled_to_chat',
+        'ai_limit', 'check_remaining', 'check_status', 'my_bills_list',
+        'view_reading_celtic_pending', 'view_reading_deep_pending',
+        'transfer_box', 'transfer_stay_confirm', 'line_add_friend',
+        'share_link', 'downline_info', 'earnings_info', 'ai_rebuttal',
+    ];
+
+    /**
+     * 🌐 action ที่ "เริ่ม/เดินโฟลดูดวง" — บล็อกถ้าลูกค้าไม่ใช่ legacy-paid
+     *    (ของที่จ่ายแล้วกำลังส่ง = ปล่อยผ่านให้ส่งจนจบตามเดิม)
+     */
+    public const FB_WEB_ONLY_READING_ACTIONS = [
+        'awaiting_confirmation', 'collecting_birthdate',
+        'collecting_questions', 'need_more_questions', 'retry_question',
+        'basic_done', 'ai_redirect_deep_reading', 'draw_tarot_card',
+        'free_card_drawn', 'free_card_declined', 'free_card_chitchat',
+        'free_card_draw_failed', 'free_card_ai_failed',
+        'awaiting_tarot_intention', 'awaiting_tarot_draw',
+        'awaiting_birthdate_confirmation', 'awaiting_question_confirmation',
+        'deep_card_drawn', 'daily_horoscope_sent', 'declined', 'cancelled', 'help',
+    ];
+
+    /**
+     * 🔐 (รีวิว) action ที่ "เริ่มของใหม่" (ดวงพื้นฐานฟรี + upsell / ไพ่ฟรี / ดวงรายวัน / ชวนดูลึก)
+     *    ระดับ A ไม่ปลดล็อกให้ — ปลดเฉพาะเมื่อบิลในผลเป็นบิลที่จ่ายแล้วจริง (= การส่งของที่จ่ายแล้ว)
+     *    เดิม basic_done ของลูกค้าระดับ A ส่ง upsell มีราคา + ปุ่ม DEEP_READING_ACCEPT ออกไปบน FB
+     */
+    public const FB_WEB_ONLY_NEW_READING_ACTIONS = [
+        'basic_done', 'ai_redirect_deep_reading', 'draw_tarot_card',
+        'free_card_drawn', 'free_card_declined', 'free_card_chitchat',
+        'free_card_draw_failed', 'free_card_ai_failed', 'daily_horoscope_sent',
+    ];
+
+    /**
+     * 🌐 payload ปุ่ม quick reply ที่พาไปขาย/เริ่มดูดวงในแชท — ใต้ FB web-only ตัดทิ้งแล้วแทนด้วย WEB_ROOM
+     */
+    public const FB_WEB_ONLY_SALE_PAYLOAD_PATTERN = '/^(?:TIER_|PAY_METHOD_|STRIPE_|START_FORTUNE|DEEP_FORTUNE|MENU_FORTUNE|MENU_DEEP|FREE_CARD_|FORTUNE_BASIC|TRANSFER_|LINE_INVITE|FORTUNE_EARN_INFO|AFFILIATE_SHARE|SHOW_BANK_ACCOUNT|REPORT_PAYMENT|FOREIGN_CONFIRM_PAY|CARD_CONFIRM_|INVITE_READ_NOW|INVITE_FREE_WEB|CANCEL_HELP_TRANSFER)/';
+
+    /** 🌐 ป้ายปุ่มที่มีราคา/คำเรื่องเงิน (ปุ่มที่ไม่มี payload ชัด เช่น ลูกค้าพิมพ์ตามป้าย) */
+    public const FB_WEB_ONLY_SALE_TITLE_PATTERN = '/(?:\d\s*(?:บาท|฿)|฿|ค่าครู|โอน|ดูดวง)/u';
+
     public function __construct(?FortuneTellingSetting $settings = null)
     {
         $this->settings = $settings ?? FortuneTellingSetting::getSettings();
@@ -483,6 +551,13 @@ class FortuneChannelManager
         //   ตั้งตรงนี้ = ครอบทุก reading ที่ถูกสร้างจาก redirect helper ให้ platform ตรงกับ id จริง
         $this->conversationService->setPlatform($platform);
 
+        // 🤫 (2026-10-06, เจ้าของสั่ง) แอดมินเทคโอเวอร์ลูกค้าคนนี้อยู่ → บอทห้ามส่งอะไรเลย
+        //    คืน false = "ไม่ได้ส่ง" → ผู้เรียกต้องไม่ mark ว่าส่งแล้ว (ของที่จ่ายแล้วถูกพักไว้ส่งตอนจบเทคโอเวอร์)
+        //    ด่านชั้นส่งของแต่ละแพลตฟอร์มบล็อกซ้ำอีกชั้นอยู่แล้ว — ตรงนี้ตัดก่อนเสีย query/เรนเดอร์
+        if (\App\Services\Fortune\TakeoverSendGuard::blocks($platform, $userId, 'sendResponse:'.$action, $message !== '' ? $message : null)) {
+            return false;
+        }
+
         // ✅ Silent skip actions — ข้ามเงียบๆ ไม่ส่งข้อความตอบใดๆ
         // 🩹 (2026-05-08) เพิ่ม smart_skip / silent_skip / silent_warning
         //   เดิม fall through ไป default ทำให้ส่ง "ระบบกำลังดำเนินการ 🙏" — ตรงข้ามกับ intent
@@ -569,7 +644,19 @@ class FortuneChannelManager
 
         // สำหรับ LINE ใช้ Flex Message ที่สวยงาม
         if ($platform === self::PLATFORM_LINE && $platformService instanceof LineFortuneService) {
-            return $this->sendLineResponse($platformService, $userId, $result, $extra);
+            $sent = $this->sendLineResponse($platformService, $userId, $result, $extra);
+
+            // 🔮 (2026-10-24) สลับเมนูช่วงทำนาย ↔ เมนูหลักตามสถานะบิล (วิ่งใน queue ไม่หน่วงคำตอบ)
+            try {
+                \App\Services\Fortune\FortunePredictionMenu::queueSync($userId);
+            } catch (\Throwable $menuErr) {
+                Log::debug('FortuneChannelManager: queue เมนูช่วงทำนายไม่สำเร็จ (non-blocking)', [
+                    'user_id' => $userId,
+                    'error' => $menuErr->getMessage(),
+                ]);
+            }
+
+            return $sent;
         }
 
         // สำหรับ Facebook ใช้ Button/Generic Template ที่สวยงาม
@@ -643,11 +730,67 @@ class FortuneChannelManager
      * ⚠️ ไม่แตะ SMS Payment / UniquePaymentAmount / confirmPayment()
      * เปลี่ยนแค่วิธี display ข้อมูล (จาก text → Button Template)
      */
+    /**
+     * 🖼️ (2026-10-12) ชุดตัวอย่างตอนปิดการขาย (FB/Telegram) — ภาพทีละรูป แล้วข้อความยืนยัน
+     *   ต้องส่ง "ก่อน" ข้อความนำ + การ์ดแพคเกจ (ของที่ตามหลังการ์ด/quick reply ดันปุ่มหาย)
+     *   ล้ม = ข้ามเงียบ ๆ ไม่ขวางการ์ด · ใครได้/ไม่ได้ ดู FortuneSalesShowcase::claim()
+     */
+    private function sendSalesShowcaseFacebook(FortuneMessengerSender $fbService, string $userId, array $extra, bool $deepEnabled, bool $celticEnabled, mixed $deepPrice, mixed $celticPrice, string $trigger = 'menu'): void
+    {
+        $urls = \App\Services\Fortune\FortuneSalesShowcase::imageUrls($celticEnabled);
+        if ($urls === [] || ! \App\Services\Fortune\FortuneSalesShowcase::claim($userId, $trigger)) {
+            return;
+        }
+
+        try {
+            foreach ($urls as $url) {
+                $fbService->sendImage($userId, $url, null, $extra);
+                usleep(500000);
+            }
+            $fbService->sendMessage($userId, \App\Services\Fortune\FortuneSalesShowcase::text($deepEnabled, $celticEnabled, $deepPrice, $celticPrice), $extra);
+        } catch (\Throwable $e) {
+            Log::warning('FB sales showcase: ส่งชุดตัวอย่างไม่สำเร็จ', ['user_id' => $userId, 'error' => $e->getMessage()]);
+        }
+    }
+
+    /**
+     * 🖼️ (2026-10-12) ชุดตัวอย่างตอนปิดการขาย (LINE) — คืน [ภาพ, ข้อความ] ให้รวมเข้า reply เดียวกับการ์ด
+     *   ⚠️ reply ได้ 5 กล่อง (sendMessagesWithReplyFallback ตัดเกินทิ้งเงียบ ๆ) → ภาพ ≤ 3 + ข้อความ 1 + การ์ด 1
+     *      ข้อความชุดตัวอย่างต้องรวมกับข้อความนำในกล่องเดียว และการ์ดต้องอยู่ท้ายสุด (quick reply ติดกล่องสุดท้าย)
+     *
+     * @return array{0: list<array>, 1: string}
+     */
+    private function lineSalesShowcase(LineFortuneService $lineService, string $userId, bool $deepEnabled, bool $celticEnabled, mixed $deepPrice, mixed $celticPrice, string $trigger = 'menu'): array
+    {
+        $urls = \App\Services\Fortune\FortuneSalesShowcase::imageUrls($celticEnabled);
+        if ($urls === [] || ! \App\Services\Fortune\FortuneSalesShowcase::claim($userId, $trigger)) {
+            return [[], ''];
+        }
+
+        try {
+            return [
+                array_map(fn (string $u) => $lineService->buildImageObject($u), array_slice($urls, 0, 3)),
+                \App\Services\Fortune\FortuneSalesShowcase::text($deepEnabled, $celticEnabled, $deepPrice, $celticPrice),
+            ];
+        } catch (\Throwable $e) {
+            Log::warning('LINE sales showcase: ประกอบชุดตัวอย่างไม่สำเร็จ', ['user_id' => $userId, 'error' => $e->getMessage()]);
+
+            return [[], ''];
+        }
+    }
+
     protected function sendFacebookResponse(FortuneMessengerSender $fbService, string $userId, array $result, array $extra = []): bool
     {
         $action = $result['action'] ?? 'unknown';
         $message = $result['message'] ?? '';
         $reading = $result['reading'] ?? null;
+
+        // 🌐 (2026-11-03) FB web-only egress guard — action เงิน/ทำนายที่หลุดมา → กล่องพาไปห้องแม่หมอแทน
+        //    คืน null = ไม่เกี่ยว (ธงปิด / LINE / Telegram / action ปกติ / ของที่จ่ายแล้ว) → เรนเดอร์ตามเดิม
+        $guarded = $this->maybeBlockFbWebOnlyEgress($fbService, $userId, $result, $extra);
+        if ($guarded !== null) {
+            return $guarded;
+        }
 
         // 🔔 (2026-05-03 v2) Apply payment warning prefix if set by PayFirstGateTrait
         //    ยกเว้น actions ที่เกี่ยวกับ payment โดยตรง (ไม่ต้องเตือนซ้ำ)
@@ -764,7 +907,16 @@ class FortuneChannelManager
                 // 🛑 (2026-05-15 v2) AI-driven cancel dialogue — ไม่ต้องมี Quick Reply (ให้ลูกค้าพิมพ์อิสระ)
                 //   AI ฟัง + decide ตีความเจตนาจริง
                 //   มี escape hatch: "ยืนยันยกเลิก" (พิมพ์เอง)
-                'cancel_dialog_ask', 'cancel_dialog_continue' => $fbService->sendMessage($userId, $message, $extra),
+                'cancel_dialog_continue' => $fbService->sendMessage($userId, $message, $extra),
+                // 🖼️ (2026-10-12, owner) กำลังจะยกเลิกบิล → ส่งชุดตัวอย่าง "แทน" คำถามว่ายกเลิกเพราะอะไร
+                //   (เฉพาะคนที่ยังไม่เคยได้ · เคยได้แล้ว = คำถามเดิม) · ทางยืนยันยกเลิกยังบอกไว้ท้ายกล่อง
+                'cancel_dialog_ask' => (function () use ($fbService, $userId, $message, $extra) {
+                    $show = \App\Services\Fortune\FortuneSalesShowcase::prepare($userId, 'cancel', $this->settings);
+
+                    return $show !== null
+                        ? \App\Services\Fortune\FortuneSalesShowcase::send($fbService, $userId, $show, null, self::SHOWCASE_CANCEL_TAIL, null, $extra)
+                        : $fbService->sendMessage($userId, $message, $extra);
+                })(),
 
                 // 🛑 (2026-05-15 v2) ยกเลิก + กลับเข้า normal chat
                 'cancelled_to_chat' => $fbService->sendQuickReplies($userId, $message, [
@@ -789,7 +941,7 @@ class FortuneChannelManager
                 'ai_redirect_deep_reading' => $this->sendFacebookDeepReadingRedirect($fbService, $richService, $userId, $result),
 
                 // keyword matched, AI chat, throttle, busy ฯลฯ → ส่ง text + Quick Replies
-                'keyword_matched', 'ai_chat_response', 'fortune_throttled', 'busy', 'busy_processing',
+                'keyword_matched', 'ai_chat_response', 'ai_chat_hold', 'fortune_throttled', 'busy', 'busy_processing',
                 'bank_account_info', 'partial', 'processing', 'queued',
                 // 🃏 (2026-07-25) กล่อง "ได้ไพ่ X ความหมาย..." ตอนเปิดไพ่ Deep 39
                 //   (แยก action ออกจาก 'processing' — LINE ต้องส่งข้อความนี้ ไม่ใช่ Flex "กำลังสร้าง")
@@ -905,6 +1057,11 @@ class FortuneChannelManager
                                 'qa_window' => $tierMeta['qa_window'] ?? 15,
                                 'q_limit_text' => $tierMeta['q_limit_text'] ?? 'ไม่จำกัด',
                             ]);
+
+                            // 🖼️ (2026-10-12) ลูกค้าใหม่: ภาพตัวอย่างของที่จะได้ ก่อนข้อความนำ + การ์ด
+                            if ($template !== null) {
+                                $this->sendSalesShowcaseFacebook($fbService, $userId, $extra, $deepEnabled && ! $celticOnlyIntro, $celticEnabled, $result['deep_price'] ?? null, $result['celtic_price'] ?? null);
+                            }
 
                             // 🚪 ข้อความนำต้องส่งก่อนการ์ด — generic template ไม่มีที่ให้ใส่ข้อความ
                             //    และเป็นที่เดียวที่บอกทางออก "ไว้คราวหน้า" ให้ลูกค้าที่ไม่อยากดู
@@ -1099,6 +1256,11 @@ class FortuneChannelManager
                                 'q_limit_text' => $pricing['q_limit_text'] ?? 'ไม่จำกัด',
                             ]);
 
+                            // 🖼️ (2026-10-12) ลูกค้าใหม่: ภาพตัวอย่างของที่จะได้ ก่อนข้อความนำ + การ์ด
+                            if ($template !== null) {
+                                $this->sendSalesShowcaseFacebook($fbService, $userId, $extra, $deepEnabled, $celticEnabled, $pricing['deep_price'] ?? null, $pricing['celtic_price'] ?? null);
+                            }
+
                             // 🚪 ข้อความนำต้องมาก่อนการ์ด — generic template ไม่มีที่ให้ใส่ข้อความ
                             //    ประกอบ template ให้เสร็จก่อนค่อยส่ง intro จะได้ไม่ส่ง intro ทิ้งเปล่า
                             if ($template !== null
@@ -1155,9 +1317,14 @@ class FortuneChannelManager
 
                     // 🙏 (2026-05-14) AI follow-up — แม่หมออธิบาย "ค่าครู" แบบสนทนา ปรับ tone ตาม persona
                     // Delay 4s ให้กล่องราคาขึ้นก่อน — graceful degradation ถ้า queue ไม่รัน
+                    //   🌐 (2026-11-03) FB web-only → ห้าม dispatch (job อธิบาย "ค่าครู" = ข้อความเรื่องเงินเข้า Messenger)
+                    //      ปกติไม่ถึงตรงนี้เพราะ egress guard ตัด pricing_menu ไปแล้ว — ชั้นนี้กันกรณีหลุด
+                    //      (job ที่ค้างคิวก่อนสลับธง = T10 เช็คซ้ำใน handle())
                     try {
-                        \App\Jobs\SendPricingFollowUpJob::dispatch($fbService->getPlatformName(), $userId, $pricing)
-                            ->delay(now()->addSeconds(4));
+                        if (! $this->fbWebOnlyEgressActive($fbService, $userId)) {
+                            \App\Jobs\SendPricingFollowUpJob::dispatch($fbService->getPlatformName(), $userId, $pricing)
+                                ->delay(now()->addSeconds(4));
+                        }
                     } catch (\Throwable $e) {
                         \Illuminate\Support\Facades\Log::warning('Pricing followup dispatch fail', ['err' => $e->getMessage()]);
                     }
@@ -1512,12 +1679,13 @@ class FortuneChannelManager
                             //   เคสจริง reading 4211 (บิล H8518): race admin ask + ลูกค้าพิมพ์พร้อมกัน
                             //   + orphan record (AI fail) → orderByDesc mark ผิด row → row ที่ push จริง
                             //   ไม่ถูก mark → cron redeliver ส่งซ้ำ → ลูกค้าเห็นคำตอบ 2 ครั้ง
-                            //   ใหม่: mark ตาม sequence ที่ push จริง (ส่งจาก trait/admin) — fallback orderByDesc
+                            //   ใหม่: mark ตาม sequence ที่ push จริง (ส่งจาก trait/admin)
+                            // ไม่มี sequence = ไม่ใช่คำตอบรายข้อ (ชวนถามต่อ / ดีบัก) → ไม่หมายข้อไหนเลย
+                            //   เดาเมื่อไหร่ คำตอบที่ยังไม่ถึงลูกค้าจะกลายเป็น "ส่งแล้ว" และไม่มีใครตามส่งให้
                             $seq = $result['sequence'] ?? null;
-                            $q = $seq !== null
-                                ? $reading->celticQuestions()->where('sequence', (int) $seq)->whereNotNull('answered_at')->first()
-                                : $reading->celticQuestions()->whereNotNull('answered_at')->orderByDesc('sequence')->first();
-                            $q?->markDelivered();
+                            if ($seq !== null) {
+                                $reading->celticQuestions()->where('sequence', (int) $seq)->whereNotNull('answered_at')->first()?->markDelivered();
+                            }
                         } catch (\Throwable $e) {
                             \Log::debug('FB Celtic: markDelivered fail (non-blocking)', ['error' => $e->getMessage()]);
                         }
@@ -1576,10 +1744,13 @@ class FortuneChannelManager
                 //   🛡️ U1 fix (2026-05-14): propagate $extra ทุก sendImage/sendMessage
                 //      กัน silent fail ถ้า flow นี้ถูกเรียกนอก 24h window (scheduled/admin retry)
                 'celtic_review_log' => (function () use ($fbService, $userId, $message, $result, $extra) {
-                    // 🖼️ ส่งภาพไพ่ก่อน (ที่ระลึก)
-                    if (! empty($result['celtic_summary_image_url'])) {
+                    // 🖼️ ส่งภาพก่อน (ที่ระลึก) — ลำดับเดียวกับบทสรุป: ผังดวง → ภาพไพ่ → กราฟชีวิต (2026-10-12)
+                    foreach (['chart_image_url', 'celtic_summary_image_url', 'lifegraph_image_url'] as $imgKey) {
+                        if (empty($result[$imgKey])) {
+                            continue;
+                        }
                         try {
-                            $fbService->sendImage($userId, $result['celtic_summary_image_url'], null, $extra);
+                            $fbService->sendImage($userId, $result[$imgKey], null, $extra);
                             usleep(500000);
                         } catch (\Throwable $e) {
                             // ignore image fail
@@ -1634,6 +1805,15 @@ class FortuneChannelManager
                     if (! empty($result['celtic_summary_image_url'])) {
                         try {
                             $fbService->sendImage($userId, $result['celtic_summary_image_url']);
+                            usleep(500000);
+                        } catch (\Throwable $e) {
+                            // ignore image fail
+                        }
+                    }
+                    // 📈 (2026-10-12) รูปกราฟชีวิต — ต่อจากภาพไพ่ ก่อนข้อความบทสรุป
+                    if (! empty($result['lifegraph_image_url'])) {
+                        try {
+                            $fbService->sendImage($userId, $result['lifegraph_image_url']);
                             usleep(500000);
                         } catch (\Throwable $e) {
                             // ignore image fail
@@ -1708,6 +1888,9 @@ class FortuneChannelManager
                 // 📚 (2026-05-09) ประวัติบิล — ส่งข้อความ list + Quick Reply ปุ่มเลือกบิล
                 //   handleMyBills คืน quick_replies = [['title','text','payload']] (FB format)
                 'my_bills_list' => (function () use ($fbService, $userId, $message, $result, $extra) {
+                    // 📚 (2026-11-15) ปุ่มไปดูประวัติบนเว็บจันทรา — ส่งก่อนรายการ ให้ปุ่มเลือกบิลยังเป็นข้อความสุดท้าย
+                    $this->sendFacebookWebHistoryButton($fbService, $userId, $result['web_bills_url'] ?? null, null, $extra);
+
                     $quickReplies = $result['quick_replies'] ?? [];
                     if (empty($quickReplies)) {
                         return $fbService->sendMessage($userId, $message, $extra);
@@ -1717,9 +1900,11 @@ class FortuneChannelManager
                 })(),
 
                 // ประวัติบิลว่าง — ส่งข้อความ + ปุ่ม "ดูดวง"
-                'my_bills_empty' => $fbService->sendQuickReplies($userId, $message, [
-                    ['title' => '🔮 ดูดวงเลย', 'payload' => 'ดูดวง'],
-                ], $extra),
+                // 📚 (2026-11-15) มีลิงก์เว็บ → การ์ดข้อความเดิม + ปุ่มไปดูประวัติบนเว็บจันทรา · ส่งไม่ได้ค่อยตกแบบเดิม
+                'my_bills_empty' => $this->sendFacebookWebHistoryButton($fbService, $userId, $result['web_bills_url'] ?? null, $message, $extra)
+                    || $fbService->sendQuickReplies($userId, $message, [
+                        ['title' => '🔮 ดูดวงเลย', 'payload' => 'ดูดวง'],
+                    ], $extra),
 
                 // อื่นๆ → ส่ง text ธรรมดา
                 // 🌍 (2026-06-03) ลูกค้าต่างชาติ — ถามยืนยัน + ปุ่ม "แน่ใจ จ่ายเงินไทยได้"
@@ -2367,6 +2552,20 @@ class FortuneChannelManager
                 Log::warning('Facebook: ส่ง chart ไม่สำเร็จ', ['error' => $e->getMessage()]);
             }
         }
+        // 📈 (2026-10-12) รูปกราฟชีวิต (บิล 39) — ต่อจากรูปผัง · ทางส่งที่ไม่ได้ใส่ key มา (reply/ดูคำทำนายล่าสุด) อ่านจาก state ของบิล
+        $lifeGraphUrl = $skipDrawImages ? null : ($result['lifegraph_image_url'] ?? null);
+        if ($lifeGraphUrl === null && ! $skipDrawImages && $chartUrl && ($result['action'] ?? '') === 'view_reading_deep'
+            && ($result['reading'] ?? null) instanceof \App\Models\FortuneReading) {
+            $lifeGraphUrl = $result['reading']->getConversationState('lifegraph_image_url');
+        }
+        if ($lifeGraphUrl) {
+            try {
+                $fbService->sendImage($userId, $lifeGraphUrl);
+                usleep(500000);
+            } catch (\Exception $e) {
+                Log::warning('Facebook: ส่งรูปกราฟชีวิตไม่สำเร็จ', ['error' => $e->getMessage()]);
+            }
+        }
 
         // ส่ง QR code (ถ้ามี)
         $paymentQrUrl = $result['payment_qr_url'] ?? null;
@@ -2410,9 +2609,29 @@ class FortuneChannelManager
             $quickReplies = $transferQr;
         }
 
+        // 🌐 (2026-11-03) FB web-only — ปุ่มขาย/เริ่มดูดวงในแชท (รวม [OFFER_FORTUNE]) → WEB_ROOM
+        //    ⚠️ ทำหลังทุกขั้นที่ประกอบปุ่ม — ปุ่มจาก RichMessageService/fallback/transfer ต้องผ่านตัวกรองหมด
+        if ($this->fbWebOnlyEgressActive($fbService, $userId)) {
+            $quickReplies = $this->filterFbWebOnlyQuickReplies((array) $quickReplies, $offerFortune);
+        }
+
         $sent = ! empty($quickReplies)
             ? $fbService->sendQuickReplies($userId, $message, $quickReplies, $extra)
             : $fbService->sendMessage($userId, $message, $extra);
+
+        // 🔐 (รีวิว) FB web-only: ข้อความมีคำเรื่องเงิน → ด่านชั้นส่ง (T9) บล็อกทั้งข้อความ = ลูกค้าได้ความเงียบ
+        //    → ส่งกล่องพาไปห้องแม่หมอแทน (ไม่มีคำเงิน) ให้ลูกค้ามีทางไปต่อเสมอ · LINE/Telegram ไม่เข้าเงื่อนไขนี้
+        if (! $sent
+            && empty($result['web_handoff'])
+            && \App\Services\FacebookWebhookService::containsMoneyText($message)
+            && $this->fbWebOnlyEgressActive($fbService, $userId, $result['reading'] ?? null)) {
+            Log::warning('🌐 FB web-only: ข้อความถูกด่านเงินชั้นส่งบล็อก — ส่งกล่องห้องแม่หมอแทนความเงียบ', [
+                'user_id' => $userId,
+                'action' => $action,
+            ]);
+
+            return $this->sendFbWebOnlyEgressHandoff($fbService, $userId, \App\Services\Fortune\WebHandoffCopy::KIND_ROOM, $action, $extra);
+        }
 
         // 🌙 (2026-05-22) Pro Session follow-up — กล่องที่ 2 บอก "หมออยู่ตอบเพิ่ม 10 นาที"
         //   User spec 2026-05-22: "กล่องข้อความต่อท้ายคำทำนายเพิ่มว่า
@@ -2446,6 +2665,18 @@ class FortuneChannelManager
             return null;
         }
 
+        // 🌐 (2026-11-03) FB web-only — ปุ่มท้ายข้อความคุยเล่น = "🌙 เข้าห้องแม่หมอ" ปุ่มเดียว
+        //    (ไม่มี TRANSFER_GO / TRANSFER_GO_LINE — ไม่มีทางไป LINE และไม่มี "ดูดวงฟรี")
+        //    ไม่สนโหมด/rollout/ทางถอย — web-only ครอบลูกค้า FB 100%
+        try {
+            if ((new \App\Services\Fortune\FortuneBotMode($this->settings))->fbWebOnlyFor(self::PLATFORM_FACEBOOK, $userId)) {
+                return \App\Services\Fortune\WebHandoffCopy::webRoomQuickReply();
+            }
+        } catch (\Throwable $e) {
+            // fail-closed ในบริบท FB: เช็คไม่ได้ = ใช้ปุ่มห้องแม่หมอ (ไม่ตกไปปุ่มขาย)
+            return \App\Services\Fortune\WebHandoffCopy::webRoomQuickReply();
+        }
+
         try {
             $mode = new \App\Services\Fortune\FortuneBotMode($this->settings);
 
@@ -2462,6 +2693,223 @@ class FortuneChannelManager
 
             return null;
         }
+    }
+
+    /**
+     * 🌐 (2026-11-03) ผู้รับ FB คนนี้อยู่ใต้ FB web-only ไหม (ระดับ egress)
+     *
+     * - sender ไม่ใช่ facebook (Telegram ที่ใช้ตัวเรนเดอร์เดียวกัน) → false เสมอ
+     * - ตัดสินด้วย FortuneBotMode::fbWebOnlyFor (id LINE/tg_ = false, PSID = ดูธง)
+     * - เช็คพังในบริบท FB → true (fail-closed ห้ามตกไปเรนเดอร์ของขาย)
+     *
+     * @param  mixed  $reading  บิลที่เกี่ยวข้อง (ถ้ามี — platform ของบิลใช้ประกอบการ resolve)
+     */
+    protected function fbWebOnlyEgressActive(FortuneMessengerSender $fbService, string $userId, mixed $reading = null): bool
+    {
+        if ($fbService->getPlatformName() !== self::PLATFORM_FACEBOOK) {
+            return false;
+        }
+
+        try {
+            return (new \App\Services\Fortune\FortuneBotMode($this->settings))->fbWebOnlyFor(
+                self::PLATFORM_FACEBOOK,
+                $userId,
+                $reading instanceof FortuneReading ? $reading : null
+            );
+        } catch (\Throwable $e) {
+            Log::critical('🌐 FB web-only egress: เช็คธงไม่ได้ — ถือว่าเปิด (fail-closed)', [
+                'user_id' => $userId,
+                'error' => $e->getMessage(),
+            ]);
+
+            return true;
+        }
+    }
+
+    /**
+     * 🌐 (2026-11-03) ด่าน egress — action เงิน/ทำนายใต้ FB web-only → ส่งกล่องพาไปห้องแม่หมอแทน
+     *
+     * กติกา:
+     *  - ผลที่มาจาก sendWebHandoff (web_handoff=true) → ผ่านเสมอ
+     *  - action ใน FB_WEB_ONLY_SALE_ACTIONS หรือผลที่พก QR จ่ายเงิน → บล็อกเสมอ (แม้ legacy-paid)
+     *  - action ใน FB_WEB_ONLY_READING_ACTIONS → บล็อกเว้นแต่บิลในผลจ่ายแล้ว หรือ fbLegacyPaidInFlight
+     *  - อื่น ๆ (คุยเล่น, ยืนยันสลิป, PDPA, ส่งคำทำนายที่จ่ายแล้ว ฯลฯ) → ผ่าน
+     *
+     * @return bool|null null = ไม่บล็อก (ให้เรนเดอร์ตามเดิม) · bool = บล็อกแล้ว ผลการส่งกล่องแทน
+     */
+    protected function maybeBlockFbWebOnlyEgress(FortuneMessengerSender $fbService, string $userId, array $result, array $extra = []): ?bool
+    {
+        if (! empty($result['web_handoff'])) {
+            return null;
+        }
+
+        $action = (string) ($result['action'] ?? 'unknown');
+        $carriesPaymentQr = ! empty($result['payment_qr_url']);
+        $isSale = $carriesPaymentQr || in_array($action, self::FB_WEB_ONLY_SALE_ACTIONS, true);
+        $isReading = in_array($action, self::FB_WEB_ONLY_READING_ACTIONS, true);
+
+        if (! $isSale && ! $isReading) {
+            return null;
+        }
+
+        $reading = $result['reading'] ?? null;
+        if (! $this->fbWebOnlyEgressActive($fbService, $userId, $reading)) {
+            return null;
+        }
+
+        // ของที่จ่ายแล้ว (ระดับ A) → ส่งต่อให้จบ — เฉพาะโฟลทำนาย ไม่ปลดล็อกการขาย
+        // 🔐 (รีวิว) action "เริ่มของใหม่" ปลดได้เฉพาะเมื่อบิลในผลจ่ายแล้วจริง (ไม่ใช่แค่ลูกค้าเคยจ่ายบิลอื่น)
+        if (! $isSale) {
+            $startsSomethingNew = in_array($action, self::FB_WEB_ONLY_NEW_READING_ACTIONS, true);
+            $paidReading = $reading instanceof FortuneReading && $reading->is_paid;
+            if ($paidReading || (! $startsSomethingNew && $this->fbWebOnlyEgressLegacyPaid($userId, $reading))) {
+                return null;
+            }
+        }
+
+        Log::critical('🌐 FB web-only egress: action เงิน/ทำนายหลุดมาถึงทางออก FB — ส่งกล่องห้องแม่หมอแทน', [
+            'action' => $action,
+            'user_id' => $userId,
+            'reading_id' => $reading instanceof FortuneReading ? $reading->id : null,
+            'kind' => $isSale ? 'sale' : 'reading',
+            'payment_qr' => $carriesPaymentQr,
+        ]);
+
+        return $this->sendFbWebOnlyEgressHandoff($fbService, $userId, $this->fbWebOnlyEgressKind($action, $isSale), $action, $extra);
+    }
+
+    /**
+     * 🌐 ลูกค้าระดับ A (ของที่จ่ายแล้วกำลังส่ง) ไหม — บิลในผลจ่ายแล้ว หรือ FortuneBotMode::fbLegacyPaidInFlight
+     *    เช็คพัง → false (fail-closed: ไม่ปลดล็อก)
+     */
+    protected function fbWebOnlyEgressLegacyPaid(string $userId, mixed $reading = null): bool
+    {
+        try {
+            if ($reading instanceof FortuneReading && $reading->is_paid) {
+                return true;
+            }
+
+            return (new \App\Services\Fortune\FortuneBotMode($this->settings))->fbLegacyPaidInFlight($userId);
+        } catch (\Throwable $e) {
+            Log::critical('🌐 FB web-only egress: เช็ค legacy-paid ไม่ได้ — ถือว่าไม่ใช่ (fail-closed)', [
+                'user_id' => $userId,
+                'error' => $e->getMessage(),
+            ]);
+
+            return false;
+        }
+    }
+
+    /**
+     * 🌐 ชนิดข้อความในกล่อง (WebHandoffCopy::KIND_*) ตาม action ที่ถูกบล็อก
+     */
+    protected function fbWebOnlyEgressKind(string $action, bool $isSale): string
+    {
+        if (! $isSale) {
+            return \App\Services\Fortune\WebHandoffCopy::KIND_READING;
+        }
+
+        // 💚 (2026-11-14) โฟลเดิมอยากชวนเพิ่มไลน์ → การ์ดไลน์แม่หมอ (ไม่ใช่กล่องห้องเฉยๆ)
+        if ($action === 'line_add_friend') {
+            return \App\Services\Fortune\WebHandoffCopy::KIND_LINE;
+        }
+
+        return in_array($action, [
+            'tier_choice', 'tier_choice_invalid', 'tier_choice_chitchat', 'pricing_menu',
+            'prepay_package_choice', 'deep_promo_ended', 'consent_gate',
+            'payment_info', 'bank_account_info', 'international_payment_info',
+        ], true)
+            ? \App\Services\Fortune\WebHandoffCopy::KIND_PRICE
+            : \App\Services\Fortune\WebHandoffCopy::KIND_ROOM;
+    }
+
+    /**
+     * 🌐 ส่งกล่องพาไปห้องแม่หมอแทนของที่ถูกบล็อก
+     *
+     * ใช้ sendWebHandoff (สร้าง handoff + บันทึกบทสนทนา + fail-closed ในตัว) แล้วส่งเองผ่าน sender ของรอบนี้
+     * ⚠️ ห้ามตกกลับไปส่ง $message เดิม — ทุกทางที่พังจบที่ข้อความ FAIL_CLOSED + ปุ่ม WEB_ROOM
+     */
+    protected function sendFbWebOnlyEgressHandoff(FortuneMessengerSender $fbService, string $userId, string $kind, string $action, array $extra = []): bool
+    {
+        $payload = null;
+
+        try {
+            $handoff = $this->conversationService->sendWebHandoff($userId, null, [
+                'kind' => $kind,
+                'source' => 'egress_guard',
+                'save_user_message' => false,
+            ]);
+            if (is_array($handoff) && ! empty($handoff['fb_template']) && is_array($handoff['fb_template'])) {
+                $payload = $handoff['fb_template'];
+            }
+        } catch (\Throwable $e) {
+            Log::critical('🌐 FB web-only egress: sendWebHandoff พัง — ส่งข้อความ fail-closed แทน', [
+                'action' => $action,
+                'user_id' => $userId,
+                'error' => $e->getMessage(),
+            ]);
+        }
+
+        $payload ??= [
+            'text' => \App\Services\Fortune\WebHandoffCopy::FAIL_CLOSED,
+            'quick_replies' => \App\Services\Fortune\WebHandoffCopy::webRoomQuickReply(),
+        ];
+
+        try {
+            return (bool) $fbService->sendButtonTemplate($userId, $payload, $extra);
+        } catch (\Throwable $e) {
+            Log::error('🌐 FB web-only egress: ส่งกล่องห้องแม่หมอไม่สำเร็จ', [
+                'action' => $action,
+                'user_id' => $userId,
+                'error' => $e->getMessage(),
+            ]);
+
+            return false;
+        }
+    }
+
+    /**
+     * 🌐 (2026-11-03) กรองปุ่ม quick reply ใต้ FB web-only
+     *
+     * ตัดปุ่มขาย/เริ่มดูดวงในแชท (payload ตาม FB_WEB_ONLY_SALE_PAYLOAD_PATTERN หรือป้ายมีราคา)
+     * ถ้าตัดไปอย่างน้อย 1 ปุ่ม หรือ AI ใส่ [OFFER_FORTUNE] → แนบ "🌙 เข้าห้องแม่หมอ" (ไม่ซ้ำ)
+     *
+     * @param  array<int, array<string, mixed>>  $quickReplies
+     * @return array<int, array<string, mixed>>
+     */
+    protected function filterFbWebOnlyQuickReplies(array $quickReplies, bool $offerFortune = false): array
+    {
+        $kept = [];
+        $removed = 0;
+        $hasWebRoom = false;
+
+        foreach ($quickReplies as $qr) {
+            $payload = is_array($qr) ? (string) ($qr['payload'] ?? '') : '';
+            $title = is_array($qr) ? (string) ($qr['title'] ?? '') : (string) $qr;
+
+            if ($payload === \App\Services\Fortune\WebHandoffCopy::PAYLOAD_WEB_ROOM) {
+                $hasWebRoom = true;
+                $kept[] = $qr;
+
+                continue;
+            }
+
+            if (($payload !== '' && preg_match(self::FB_WEB_ONLY_SALE_PAYLOAD_PATTERN, $payload) === 1)
+                || preg_match(self::FB_WEB_ONLY_SALE_TITLE_PATTERN, $title) === 1) {
+                $removed++;
+
+                continue;
+            }
+
+            $kept[] = $qr;
+        }
+
+        if (($removed > 0 || $offerFortune) && ! $hasWebRoom) {
+            $kept = array_merge($kept, \App\Services\Fortune\WebHandoffCopy::webRoomQuickReply());
+        }
+
+        // FB รับ quick reply ได้ไม่เกิน 13 ปุ่ม
+        return array_slice(array_values($kept), 0, 13);
     }
 
     /**
@@ -2724,6 +3172,12 @@ class FortuneChannelManager
             'reading_id' => $reading?->id ?? null,
         ]);
 
+        // 🌙 (2026-10-30) กล่องแจ้ง "AI ตอบไม่ทัน" คือ ping ตามกฎข้อ 1 — reply เท่านั้น ห้าม push
+        //   ต้องอยู่นอก match: ส่งไม่สำเร็จใน match จะตกไป sendMessageWithReplyFallback ซึ่ง push เอง
+        if ($action === 'ai_chat_hold') {
+            return $this->sendLineHoldReply($lineService, $message, $replyToken, $result['quick_reply_options'] ?? []);
+        }
+
         // ⚡ ใช้ Flex Message สวยงามทุก action — ห่อด้วย try-catch เพื่อ fallback เป็น text ถ้า Flex ล้มเหลว
         try {
             $sent = match ($action) {
@@ -2757,6 +3211,21 @@ class FortuneChannelManager
                 'awaiting_tarot_intention' => $this->sendLineMessageWithQuickReply($lineService, $userId, $message, $replyToken, [
                     ['label' => '🧘 พร้อมแล้ว', 'text' => 'พร้อม'],
                 ]),
+
+                // 🧭 (2026-10-24) เตือนขั้นที่รออยู่ระหว่างทำนาย + กล่องถามเวลาเกิด Celtic
+                //   ทั้งคู่มีปุ่มใน $result['quick_replies'] (รูปแบบ title/text) — เดิม celtic_ask_birthtime
+                //   ตกไป default (sendLineFallbackResponse) = ปุ่ม "ไม่ทราบ" หายเงียบฝั่ง LINE
+                //   reply-first + push fallback ในตัว · ไม่มีปุ่ม = text ล้วน
+                'celtic_step_reminder', 'celtic_ask_birthtime' => $this->sendLineMessageWithQuickReply(
+                    $lineService,
+                    $userId,
+                    $message,
+                    $replyToken,
+                    array_map(
+                        fn ($qr) => ['label' => $qr['title'] ?? $qr['label'] ?? '', 'text' => $qr['text'] ?? ''],
+                        array_filter((array) ($result['quick_replies'] ?? []), fn ($qr) => is_array($qr) && ! empty($qr['text']))
+                    )
+                ),
 
                 // 📅 (2026-05-01) ทวนวันเกิด → quick reply ใช่/ไม่ใช่ (LINE)
                 'awaiting_birthdate_confirmation' => $this->sendLineMessageWithQuickReply($lineService, $userId, $message, $replyToken, [
@@ -2848,7 +3317,16 @@ class FortuneChannelManager
                 ),
 
                 // 🛑 (2026-05-15 v2) AI-driven cancel dialogue — text only, no Quick Reply
-                'cancel_dialog_ask', 'cancel_dialog_continue' => $lineService->sendMessageWithReplyFallback($userId, $message, $replyToken),
+                'cancel_dialog_continue' => $lineService->sendMessageWithReplyFallback($userId, $message, $replyToken),
+                // 🖼️ (2026-10-12, owner) กำลังจะยกเลิกบิล → ชุดตัวอย่าง "แทน" คำถามว่ายกเลิกเพราะอะไร (reply เดียว ≤ 4 กล่อง)
+                //   เฉพาะคนที่ยังไม่เคยได้ · เคยได้แล้ว = คำถามเดิม
+                'cancel_dialog_ask' => (function () use ($lineService, $userId, $message, $replyToken) {
+                    $show = \App\Services\Fortune\FortuneSalesShowcase::prepare($userId, 'cancel', $this->settings);
+
+                    return $show !== null
+                        ? \App\Services\Fortune\FortuneSalesShowcase::send($lineService, $userId, $show, null, self::SHOWCASE_CANCEL_TAIL, $replyToken)
+                        : $lineService->sendMessageWithReplyFallback($userId, $message, $replyToken);
+                })(),
 
                 // 🛑 (2026-05-15 v2) ยกเลิก + กลับเข้า normal chat
                 'cancelled_to_chat' => $this->sendLineMessageWithQuickReply(
@@ -3091,11 +3569,17 @@ class FortuneChannelManager
                                 ? [['label' => '🙏 ไว้คราวหน้า', 'text' => 'ไว้คราวหน้า']]
                                 : [['label' => '❌ ยกเลิก', 'text' => 'ยกเลิก']];
                             $welcome = trim((string) ($tierMeta['welcome_line'] ?? ''));
-                            $flexMsgs = [];
-                            if ($welcome !== '') {
-                                $flexMsgs[] = $lineService->buildTextObject(
-                                    $welcome."\n\nเลือกแพคเกจที่ถูกใจ กดปุ่มในกล่องได้เลยค่ะ 👇\nยังไม่แน่ใจ พิมพ์ถามแม่หมอก่อนได้ ไม่คิดค่าใช้จ่ายค่ะ"
-                                );
+                            // 🖼️ (2026-10-12) ลูกค้าใหม่: ภาพตัวอย่าง (≤3) + ข้อความรวมกล่องเดียวกับคำต้อนรับ → รวม ≤ 5 กล่อง
+                            [$showImgs, $showText] = $offerFree
+                                ? [[], '']
+                                : $this->lineSalesShowcase($lineService, $userId, $deepEnabled && ! $celticOnlyIntro, $celticEnabled, $result['deep_price'] ?? null, $result['celtic_price'] ?? null);
+                            $lead = array_filter([
+                                $showText,
+                                $welcome !== '' ? $welcome."\n\nเลือกแพคเกจที่ถูกใจ กดปุ่มในกล่องได้เลยค่ะ 👇\nยังไม่แน่ใจ พิมพ์ถามแม่หมอก่อนได้ ไม่คิดค่าใช้จ่ายค่ะ" : '',
+                            ]);
+                            $flexMsgs = $showImgs;
+                            if ($lead !== []) {
+                                $flexMsgs[] = $lineService->buildTextObject(implode("\n\n", $lead));
                             }
                             $flexMsgs[] = $lineService->buildFlexObject($tierFlex, '💎 เลือกแพคเกจดูดวงกับแม่หมอจันทรา', $declineQr);
 
@@ -3198,8 +3682,12 @@ class FortuneChannelManager
                             ]);
 
                             if ($flex !== null) {
+                                // 🖼️ (2026-10-12) ลูกค้าใหม่: ภาพตัวอย่าง (≤3) + ข้อความรวมกล่องเดียวกับข้อความนำ → รวม ≤ 5 กล่อง
+                                [$showImgs, $showText] = $this->lineSalesShowcase($lineService, $userId, $deepEnabled, $celticEnabled, $pricing['deep_price'] ?? null, $pricing['celtic_price'] ?? null);
+                                $intro = $cardBuilder->intro($celticOnlyIntro);
                                 $cardSent = (bool) $lineService->sendMessagesWithReplyFallback($userId, [
-                                    $lineService->buildTextObject($cardBuilder->intro($celticOnlyIntro)),
+                                    ...$showImgs,
+                                    $lineService->buildTextObject($showText !== '' ? $showText."\n\n".$intro : $intro),
                                     $lineService->buildFlexObject(
                                         $flex,
                                         '💎 อัตราค่าครูของแม่หมอจันทรา',
@@ -3708,11 +4196,12 @@ class FortuneChannelManager
                     // 🐛 (2026-05-29) mark ตรง row by sequence — เลิกเดา orderByDesc (กัน race/orphan → mark ผิด row → ซ้ำ)
                     if ($textOk && $reading) {
                         try {
+                            // ไม่มี sequence = ไม่ใช่คำตอบรายข้อ (ชวนถามต่อ / ดีบัก) → ไม่หมายข้อไหนเลย
+                            //   เดาเมื่อไหร่ คำตอบที่ยังไม่ถึงลูกค้าจะกลายเป็น "ส่งแล้ว" และไม่มีใครตามส่งให้
                             $seq = $result['sequence'] ?? null;
-                            $q = $seq !== null
-                                ? $reading->celticQuestions()->where('sequence', (int) $seq)->whereNotNull('answered_at')->first()
-                                : $reading->celticQuestions()->whereNotNull('answered_at')->orderByDesc('sequence')->first();
-                            $q?->markDelivered();
+                            if ($seq !== null) {
+                                $reading->celticQuestions()->where('sequence', (int) $seq)->whereNotNull('answered_at')->first()?->markDelivered();
+                            }
                         } catch (\Throwable $e) {
                             \Log::debug('LINE Celtic: markDelivered fail (non-blocking)', ['error' => $e->getMessage()]);
                         }
@@ -3766,6 +4255,13 @@ class FortuneChannelManager
                     //   💸 ยังประหยัด push: chunk ละ 5 objects, ก้อนแรกใช้ reply (ฟรี)
                     //   เคสปกติ (สรุป ≤3 กล่อง + รูป 2) = 5 objects = reply เดียวจบ (0 push)
                     $textChunks = $lineService->splitTextForFlexPublic($message, 4500);
+                    // 📈 (2026-10-12) รูปกราฟชีวิต — ชุด reply ยังมีที่ = วางต่อจากภาพไพ่ก่อนข้อความ (ฟรี ปุ่ม 🎧 อยู่ที่กล่องท้ายเหมือนเดิม)
+                    //   ไม่มีที่ = ส่งแยกหลังบทสรุป (ดูด้านล่าง) — ห้ามดันข้อความบทสรุปที่จ่ายเงินไปอยู่ชุด push
+                    $lifeGraphUrl = $result['lifegraph_image_url'] ?? null;
+                    $lifeGraphInline = $lifeGraphUrl && count($endMsgs) + 1 + count($textChunks) <= 5;
+                    if ($lifeGraphInline) {
+                        $endMsgs[] = $lineService->buildImageObject($lifeGraphUrl);
+                    }
                     // 🎧 (2026-06-25) มีบทสรุปพร้อมอ่านเสียง → แนบปุ่ม "🎧 อ่านให้ฟัง" ที่กล่องสุดท้าย
                     //   owner 2026-06-25: ปุ่มอย่างเดียว — ไม่ auto-push เสียง (กัน push quota)
                     //   กดปุ่ม → ส่ง text "อ่านให้ฟัง" → handleCelticVoiceReadRequest (throttle 60s)
@@ -3795,6 +4291,21 @@ class FortuneChannelManager
                     //   เดิมมันเหมาว่า "reading completed = สรุปถึงแล้ว" → ตอนโควต้าหมด สรุป push ไม่ออก
                     //   แต่คำตอบทุกข้อถูก stamp delivered ทิ้ง = ของหายแบบไม่มีร่องรอย (เคสจริง reading 11594)
                     $this->markCelticSummaryDelivery($result['reading'] ?? null, $sent);
+
+                    // 📈 (2026-10-12) รูปกราฟชีวิตที่ไม่มีที่ในชุด reply — แยกส่งหลังบทสรุป ไม่นับในสถานะส่งบทสรุป
+                    //   (รูปนี้ส่งไม่ออก = บทสรุปถึงแล้ว ห้ามทำให้ส่งซ้ำ) · ย้ายปุ่ม 🎧 มาติดที่รูป ไม่งั้นปุ่มหายจากแชท
+                    if ($sent && $lifeGraphUrl && ! $lifeGraphInline) {
+                        try {
+                            $img = $lineService->buildImageObject($lifeGraphUrl);
+                            if (! empty($result['voice_on_demand_ready'])) {
+                                $img['quickReply'] = $lineService->buildTextObject('-', [['label' => '🎧 อ่านให้ฟัง', 'text' => 'อ่านให้ฟัง']])['quickReply'];
+                            }
+                            usleep(500000);
+                            $lineService->sendMessagesWithReplyFallback($userId, [$img], null);
+                        } catch (\Throwable $e) {
+                            Log::warning('LINE: ส่งรูปกราฟชีวิต (บทสรุป 99) ไม่สำเร็จ', ['error' => $e->getMessage()]);
+                        }
+                    }
 
                     // ⭐ (2026-06-17) ชวนรีวิวเพจ FB — push bubble ปุ่มถัดจากข้อความสรุป VIP (ถ้าเข้าเงื่อนไข)
                     $this->sendReviewInviteLine($lineService, $userId, $result);
@@ -3853,8 +4364,11 @@ class FortuneChannelManager
                         : '🙏 ขอบคุณที่ใช้บริการแม่หมอจันทรานะคะ ✨';
 
                     $objs = [];
-                    if (! empty($result['celtic_summary_image_url'])) {
-                        $objs[] = $lineService->buildImageObject($result['celtic_summary_image_url']);
+                    // ผังดวง → ภาพไพ่ → 📈 กราฟชีวิต (2026-10-12 ลำดับเดียวกับบทสรุป) — ส่งเป็นชุดละ 5 ด้านล่าง ไม่โดนตัดทิ้ง
+                    foreach (['chart_image_url', 'celtic_summary_image_url', 'lifegraph_image_url'] as $imgKey) {
+                        if (! empty($result[$imgKey])) {
+                            $objs[] = $lineService->buildImageObject($result[$imgKey]);
+                        }
                     }
                     $objs[] = $lineService->buildTextObject($message);
                     foreach ((array) ($result['celtic_conversation_overflow'] ?? []) as $segment) {
@@ -3918,7 +4432,8 @@ class FortuneChannelManager
                     if (! empty($billsData)) {
                         try {
                             $billsFlex = $lineService->buildFlexObject(
-                                $lineService->buildMyBillsFlexMessage($billsData),
+                                // 📚 (2026-11-15) + ปุ่มท้ายกล่องไปดูประวัติบนเว็บจันทรา (บิลฝั่งเว็บไม่อยู่ในรายการนี้)
+                                $lineService->buildMyBillsFlexMessage($billsData, $result['web_bills_url'] ?? null),
                                 '📚 คำทำนายย้อนหลังของคุณ',
                                 [['label' => '🔮 ดูดวงใหม่', 'text' => 'ดูดวง']]
                             );
@@ -3948,9 +4463,11 @@ class FortuneChannelManager
                 })(),
 
                 // ประวัติบิลว่าง — ส่งข้อความ + Quick Reply "ดูดวง"
-                'my_bills_empty' => $this->sendLineMessageWithQuickReply($lineService, $userId, $message, $replyToken, [
-                    ['label' => '🔮 ดูดวงเลย', 'text' => 'ดูดวง'],
-                ]),
+                // 📚 (2026-11-15) มีลิงก์เว็บ → Flex ข้อความเดิม + ปุ่มไปดูประวัติบนเว็บจันทรา · ส่งไม่ได้ค่อยตกแบบเดิม
+                'my_bills_empty' => $this->sendLineMyBillsEmptyWithWebButton($lineService, $userId, $message, $replyToken, $result['web_bills_url'] ?? null)
+                    || $this->sendLineMessageWithQuickReply($lineService, $userId, $message, $replyToken, [
+                        ['label' => '🔮 ดูดวงเลย', 'text' => 'ดูดวง'],
+                    ]),
 
                 // อื่นๆ → Flex ข้อผิดพลาด (fallback สวยกว่า text ธรรมดา)
                 // 🌍 (2026-06-03) ลูกค้าต่างชาติ — ถามยืนยัน + ปุ่ม "แน่ใจ จ่ายเงินไทยได้"
@@ -4062,6 +4579,32 @@ class FortuneChannelManager
 
             return $lineService->sendMessageWithReplyFallback($userId, mb_substr($fallbackText, 0, 2000), $replyToken);
         }
+    }
+
+    /**
+     * 🌙 (2026-10-30) ส่งกล่องแจ้ง "AI ตอบไม่ทัน" ด้วย replyToken อย่างเดียว
+     *
+     * ⚠️ ห้ามเปลี่ยนไปใช้ sendMessageWithReplyFallback / sendLineMessageWithQuickReply — สองตัวนั้นตกไป push
+     *
+     * @param  array<int,array{label:string,text:string}>  $quickReplies
+     * @return bool false = ไม่มี token หรือ token ใช้ไม่ได้ (ไม่มีอะไรถูกส่ง)
+     */
+    protected function sendLineHoldReply(LineFortuneService $lineService, string $message, ?string $replyToken, array $quickReplies): bool
+    {
+        if (empty($replyToken)) {
+            return false;
+        }
+
+        $textMessage = ['type' => 'text', 'text' => $message];
+
+        if ($quickReplies !== []) {
+            $textMessage['quickReply'] = ['items' => array_map(fn (array $reply) => [
+                'type' => 'action',
+                'action' => ['type' => 'message', 'label' => $reply['label'], 'text' => $reply['text']],
+            ], $quickReplies)];
+        }
+
+        return $lineService->replyMessage($replyToken, [$textMessage]);
     }
 
     /**
@@ -5353,6 +5896,11 @@ class FortuneChannelManager
                 if ($chartUrl) {
                     $trailing[] = $lineService->buildImageObject($chartUrl);
                 }
+                // 📈 (2026-10-12) รูปกราฟชีวิต — ต่อจากรูปผัง (บิลที่สร้างก่อนมีฟีเจอร์ = ไม่มีรูป)
+                $lifeGraphUrl = $result['lifegraph_image_url'] ?? $reading?->getConversationState('lifegraph_image_url');
+                if ($lifeGraphUrl) {
+                    $trailing[] = $lineService->buildImageObject($lifeGraphUrl);
+                }
                 // 🌙 (2026-07-25) กล่อง "แม่หมออยู่ตอบเพิ่ม N นาที" — เดิมมีแต่ FB (LINE ขาดหายทั้งก้อน)
                 //   ลูกค้า LINE เลยไม่รู้ว่าถามต่อได้ + ไม่ได้ปุ่ม 🎧 อ่านให้ฟัง แล้วมาโดน nudge ตามทีหลัง
                 //   ใส่เป็น object ในชุดเดิม = ได้ฟีเจอร์เพิ่มโดย **ไม่เพิ่ม push**
@@ -5383,7 +5931,14 @@ class FortuneChannelManager
                     ];
                 }
                 usleep(500_000); // 0.5s — กัน LINE 429 (ห้ามต่ำกว่า 0.5s)
-                $lineService->sendMessagesWithReplyFallback($userId, $trailing, null);
+                // 📈 (2026-10-12) ไพ่ 3 + ผัง + กราฟชีวิต + กล่องคุยต่อ = 6 ชิ้น เกิน 5/call
+                //   sendMessagesWithReplyFallback ตัดเหลือ 5 เงียบ ๆ (กล่องคุยต่อหาย) ⇒ ส่งทีละชุด 5
+                foreach (array_chunk($trailing, 5) as $ti => $batch) {
+                    if ($ti > 0) {
+                        usleep(500_000);
+                    }
+                    $lineService->sendMessagesWithReplyFallback($userId, $batch, null);
+                }
             } catch (\Exception $e) {
                 // ไม่สำคัญ ข้ามได้
                 Log::warning('FortuneChannelManager: ส่ง chart+thankyou ไม่สำเร็จ (view_reading)', ['error' => $e->getMessage()]);
@@ -5864,6 +6419,83 @@ class FortuneChannelManager
             $replyToken,
             $this->getDefaultQuickReplies($offerFortune)
         );
+    }
+
+    /**
+     * 📚 (2026-11-15) LINE: กล่อง "ยังไม่มีบิล" พร้อมปุ่มไปดูประวัติบนเว็บจันทรา
+     *
+     * ส่งด้วย reply ก่อนเสมอ (ฟรี) — ตกไป push เฉพาะเมื่อ reply ไม่ได้ เหมือนเส้นเดิม
+     *
+     * @return bool true = ส่งถึงลูกค้าแล้ว · false = ไม่มีลิงก์/ส่งไม่ได้ ให้ caller ส่งแบบเดิม
+     */
+    protected function sendLineMyBillsEmptyWithWebButton(LineFortuneService $lineService, string $userId, string $message, ?string $replyToken, ?string $webHistoryUrl): bool
+    {
+        if (empty($webHistoryUrl)) {
+            return false;
+        }
+
+        try {
+            $bubble = $lineService->buildMyBillsEmptyFlexMessage($message, $webHistoryUrl);
+            // ลิงก์ใช้ไม่ได้ → ไม่มี footer → ไม่มีอะไรดีกว่าข้อความเดิม
+            if (empty($bubble['footer'])) {
+                return false;
+            }
+
+            return $lineService->sendMessagesWithReplyFallback(
+                $userId,
+                [$lineService->buildFlexObject($bubble, mb_substr($message, 0, 300))],
+                $replyToken
+            );
+        } catch (\Throwable $e) {
+            \Log::warning('LINE my_bills_empty: Flex ปุ่มเว็บล้มเหลว — fallback text', [
+                'user_id' => $userId,
+                'error' => $e->getMessage(),
+            ]);
+
+            return false;
+        }
+    }
+
+    /**
+     * 📚 (2026-11-15) Facebook: การ์ดปุ่มไปดูประวัติคำทำนายบนเว็บจันทรา
+     *
+     * ⚠️ ข้อความ/ป้ายปุ่มห้ามมีคำเรื่องเงิน (คำสั่งดูบิล, ราคา) — ด่าน FB web-only จะบล็อกทั้งการ์ด
+     *
+     * @param  mixed  $fbService  FacebookWebhookService
+     * @param  string|null  $message  ข้อความหลักที่จะขึ้นบนการ์ด · null = ใช้คำอธิบายสั้นอย่างเดียว
+     * @return bool true = ส่งการ์ดสำเร็จ
+     */
+    protected function sendFacebookWebHistoryButton($fbService, string $userId, ?string $webHistoryUrl, ?string $message = null, array $extra = []): bool
+    {
+        if (empty($webHistoryUrl) || ! preg_match('#^https?://#i', $webHistoryUrl)) {
+            return false;
+        }
+
+        $hint = '🌙 ถ้าเคยดูดวงบนเว็บจันทรา รายการฝั่งเว็บดูได้ที่ปุ่มด้านล่างค่ะ';
+        $text = $message !== null && trim($message) !== '' ? trim($message)."\n\n".$hint : $hint;
+
+        try {
+            return (bool) $fbService->sendButtonTemplate($userId, [
+                'attachment' => [
+                    'type' => 'template',
+                    'payload' => [
+                        'template_type' => 'button',
+                        // Facebook จำกัดข้อความการ์ดปุ่ม 640 ตัว
+                        'text' => mb_substr($text, 0, 640),
+                        'buttons' => [
+                            ['type' => 'web_url', 'title' => '🌙 ประวัติบนเว็บ', 'url' => $webHistoryUrl],
+                        ],
+                    ],
+                ],
+            ], $extra);
+        } catch (\Throwable $e) {
+            \Log::warning('FB my_bills: การ์ดปุ่มเว็บล้มเหลว (non-blocking)', [
+                'user_id' => $userId,
+                'error' => $e->getMessage(),
+            ]);
+
+            return false;
+        }
     }
 
     protected function sendLineMessageWithQuickReply(LineFortuneService $lineService, string $userId, string $message, ?string $replyToken, array $quickReplies): bool

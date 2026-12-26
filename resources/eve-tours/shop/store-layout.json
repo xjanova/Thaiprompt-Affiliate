@@ -1,0 +1,179 @@
+{
+  "id": "shop.store-layout",
+  "group": "shop",
+  "title": "ปรับแต่งหน้าร้าน",
+  "summary": "เลือกเทมเพลต จัดลำดับและเปิดปิดส่วนต่างๆ ตั้งสีและ SEO แล้วดูตัวอย่างหน้าร้าน",
+  "pages": {
+    "web": [
+      "seller.store.layout.index"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "แต่งหน้าร้าน",
+      "body": "หน้านี้ใช้แต่งหน้าร้านที่ลูกค้าเห็น ทุกการเปลี่ยนแปลงบันทึกอัตโนมัติ ไม่ต้องกดปุ่มบันทึก น้อง Eve จะพาดูทีละส่วนค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "status",
+      "title": "สถานะการบันทึก",
+      "body": "ขึ้น บันทึกอัตโนมัติแล้ว เมื่อเรียบร้อย ถ้าขึ้น บันทึกไม่สำเร็จ ให้ตรวจอินเทอร์เน็ตแล้วแก้ใหม่อีกครั้ง",
+      "target": {
+        "web": "shop.layout.status"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "devices",
+      "title": "ขนาดหน้าจอตัวอย่าง",
+      "body": "ปุ่มรูปจอ 3 ปุ่ม ใช้ดูตัวอย่างหน้าร้านแบบคอมพิวเตอร์ แท็บเล็ต และมือถือ",
+      "target": {
+        "web": "shop.layout.devices"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "view-store",
+      "title": "ดูหน้าร้านจริง",
+      "body": "เปิดหน้าร้านของคุณในแท็บใหม่ เพื่อดูผลแบบที่ลูกค้าเห็น",
+      "target": {
+        "web": "shop.layout.view-store"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "mtabs",
+      "title": "สลับมุมมอง",
+      "body": "บนจอเล็ก ใช้แท็บนี้สลับดู ส่วนของร้าน การตั้งค่าของส่วนที่เลือก และตัวอย่างหน้าร้าน",
+      "target": {
+        "web": "shop.layout.mtabs"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "sections",
+      "title": "ส่วนต่าง ๆ ของหน้าร้าน",
+      "body": "ลากที่จุดจับด้านซ้ายเพื่อเรียงลำดับ ใช้สวิตช์เพื่อแสดงหรือซ่อน และแตะชื่อส่วนเพื่อเปิดการตั้งค่า ลำดับและการเปิดปิดนี้ใช้กับหน้าร้านในแอปด้วย ยกเว้นส่วนที่เขียนว่า เว็บเท่านั้น",
+      "target": {
+        "web": "shop.layout.sections"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "edit",
+      "title": "ตั้งค่าส่วนที่เลือก",
+      "body": "แผงตั้งค่าของส่วนที่เลือก เช่น รูปปกหัวร้าน รูปสไลด์ หรือการแสดงชื่อร้าน แก้แล้วตัวอย่างจะเปลี่ยนตาม",
+      "target": {
+        "web": "shop.layout.edit"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "preview",
+      "title": "ตัวอย่างหน้าร้าน",
+      "body": "แสดงผลการแก้ไขทันที ใช้ตรวจก่อนลูกค้าเห็น",
+      "target": {
+        "web": "shop.layout.preview"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "tab-template",
+      "title": "แท็บเทมเพลต",
+      "body": "กดแท็บ เทมเพลต เพื่อดูแบบหน้าร้านสำเร็จรูป",
+      "target": {
+        "web": "shop.layout.tab-template"
+      },
+      "action": "click",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "templates",
+      "title": "เลือกเทมเพลต",
+      "body": "แต่ละเทมเพลตมีภาพตัวอย่าง สี และคำอธิบาย กด ใช้เทมเพลตนี้ เพื่อเปลี่ยนแบบ ระบบถามยืนยันก่อน สีร้านจะเปลี่ยนตามเทมเพลต แต่รูป ข้อความ และลำดับส่วนยังอยู่ครบ",
+      "target": {
+        "web": "shop.layout.templates"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "tab-theme",
+      "title": "แท็บธีม & SEO",
+      "body": "กดแท็บ ธีม & SEO เพื่อตั้งสีและข้อมูลสำหรับการค้นหา",
+      "target": {
+        "web": "shop.layout.tab-theme"
+      },
+      "action": "click",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "theme",
+      "title": "สีและ SEO",
+      "body": "ตั้งสีหลัก สีรอง และสีเน้นของร้าน ส่วน SEO คือชื่อหน้าร้าน คำอธิบาย และคำค้นหา ที่ช่วยให้คนเจอร้านบน Google หัวข้อ CSS เพิ่มเติม สำหรับผู้ที่เขียนโค้ดเป็น",
+      "target": {
+        "web": "shop.layout.theme"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "reset",
+      "title": "รีเซ็ตหน้าร้าน",
+      "body": "ใช้เมื่ออยากเริ่มแต่งใหม่ทั้งหมด ระบบถามยืนยันก่อน รูปปก สไลด์ ข้อความ ลิงก์โซเชียล และ SEO จะถูกลบถาวร กู้คืนไม่ได้",
+      "target": {
+        "web": "shop.layout.reset"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "tab-sections",
+      "title": "กลับไปรายการส่วน",
+      "body": "กดแท็บ ส่วนต่าง ๆ เพื่อกลับไปจัดลำดับและตั้งค่าแต่ละส่วนต่อค่ะ",
+      "target": {
+        "web": "shop.layout.tab-sections"
+      },
+      "action": "click",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    }
+  ]
+}

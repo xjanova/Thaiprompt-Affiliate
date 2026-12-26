@@ -6,6 +6,9 @@
  *   2. ส่งพิกัดปัจจุบันไปพร้อมคำขอ → server รับงานให้ได้ทันที
  *   3. ยังไม่เคยยินยอมแชร์ตำแหน่งให้ลูกค้า → ถามต่อ (ข้ามได้ แต่ต้องยอมรับก่อนรับงานแรก)
  *   4. เสนอ "ติดตามต่อแม้ปิดหน้าจอ" ครั้งเดียว (ข้ามได้)
+ *
+ * Android ที่ให้แค่ตำแหน่งโดยประมาณ = เริ่มรับงานไม่ได้ (บอกวิธีเปิด + ปุ่มไปตั้งค่า)
+ * ทุกผลลัพธ์รายงานเข้า riderPresenceStore → ตัวส่งตำแหน่งกลาง (RiderPresenceKeeper) เริ่ม/หยุดตาม
  */
 
 import { useCallback } from 'react';
@@ -14,9 +17,14 @@ import { router } from 'expo-router';
 import { resultHaptic } from '@/components/ui';
 import { num } from '@/services/api/client';
 import { setRiderAvailability, updateRiderPermissions } from '@/services/api/riderApi';
-import { getCurrentCoords } from '@/services/location';
+import { getCurrentCoords, RECENT_FIX_MAX_AGE_MS } from '@/services/location';
 import { isProfilePhotoRequired, promptProfilePhoto } from '@/components/people/profilePhotoPrompt';
-import type { RiderPermissionFlow } from './useRiderPermissionFlow';
+import { guardKycRequired } from '@/services/ekyc/kycGate';
+import { useAuthStore } from '@/stores/authStore';
+import { useRiderPresenceStore } from './riderPresenceStore';
+import { showPreciseLocationHelp, type RiderPermissionFlow } from './useRiderPermissionFlow';
+
+const currentUserId = (): number | null => useAuthStore.getState().user?.id ?? null;
 
 export const useRiderAvailability = (flow: RiderPermissionFlow) => {
   const goOnline = useCallback(
@@ -26,14 +34,19 @@ export const useRiderAvailability = (flow: RiderPermissionFlow) => {
         if (!granted) {
           return false;
         }
+        if (!(await flow.requirePrecise())) {
+          return false;
+        }
 
-        const coords = await getCurrentCoords({ accuracy: 'high', timeoutMs: 8000 });
+        const userId = currentUserId();
+        const coords = await getCurrentCoords({ accuracy: 'high', timeoutMs: 8000, maxAgeMs: RECENT_FIX_MAX_AGE_MS });
         const result = await setRiderAvailability(
           'online',
           coords ? { latitude: coords.latitude, longitude: coords.longitude } : undefined
         );
 
         if (result.success) {
+          useRiderPresenceStore.getState().report(userId, { type: 'user_online' });
           resultHaptic('success');
           if (!options.hasConsent) {
             await flow.requestConsent();
@@ -53,7 +66,12 @@ export const useRiderAvailability = (flow: RiderPermissionFlow) => {
 
         resultHaptic('error');
 
-        // ยังไม่มีรูปโปรไฟล์ถ่ายสด (แอป build ≥ 43) → พาไปถ่ายรูปแล้วกลับมาเริ่มรับงาน (U8)
+        // ยังไม่ยืนยันตัวตน (แอป build ≥ 44) → sheet "ยืนยันตัวตนก่อนเริ่มรับงาน" แล้วกลับมากดออนไลน์ใหม่
+        if (guardKycRequired(result, 'rider')) {
+          return false;
+        }
+
+        // ยังไม่มีรูปโปรไฟล์ (แอป build ≥ 43) → พาไปเพิ่มรูปแล้วกลับมาเริ่มรับงาน (U8)
         if (isProfilePhotoRequired(result)) {
           promptProfilePhoto('rider');
           return false;
@@ -69,6 +87,12 @@ export const useRiderAvailability = (flow: RiderPermissionFlow) => {
                 router.push((activeId > 0 ? `/rider-job-detail?id=${activeId}` : '/rider-job-detail') as never),
             },
           ]);
+          return false;
+        }
+
+        // server เห็นว่าเครื่องนี้ส่งแต่ตำแหน่งโดยประมาณ → พาไปเปิดตำแหน่งแม่นยำ
+        if (result.code === 'LOCATION_NOT_PRECISE') {
+          showPreciseLocationHelp();
           return false;
         }
 
@@ -98,11 +122,19 @@ export const useRiderAvailability = (flow: RiderPermissionFlow) => {
   );
 
   const goOffline = useCallback(async (): Promise<boolean> => {
+    const userId = currentUserId();
+    const presence = useRiderPresenceStore.getState();
+    const wasOnline = presence.presence.online;
+    // จดไว้ก่อนยิงว่า "กดปิดเอง" — รอบส่งตำแหน่งที่ค้างอยู่จะได้ไม่เข้าใจผิดว่าระบบปิดรับงานให้
+    presence.report(userId, { type: 'user_offline' });
     const result = await setRiderAvailability('offline');
     if (result.success) {
+      // จดซ้ำหลัง server ปิดจริง — สถานะที่ถามไว้ระหว่างนี้ (ยังตอบว่าออนไลน์) จะไม่ถูกนำมาใช้
+      presence.report(userId, { type: 'user_offline' });
       resultHaptic('success');
       return true;
     }
+    if (wasOnline) presence.report(userId, { type: 'user_online' });
     resultHaptic('error');
     if (result.code === 'HAS_ACTIVE_JOB') {
       Alert.alert('ยังหยุดรับงานไม่ได้', 'ส่งงานที่ค้างอยู่ให้เสร็จก่อนนะ');

@@ -1,662 +1,371 @@
-@extends('layouts.user-v4')
+{{--
+    จำลองปันผล (ธีมโนวา) — IncomePlanController@dividend
+    ตัวแปร: $rates (IncomePlanRates::forAudience) · $viewAs / $viewChoices (IncomePlanAudience) · $hasTeam (ดึงจำนวนทีมจริงได้)
+    ⚠️ ก้อนที่ผู้ดูไม่มีสิทธิ์เห็นไม่มีคีย์ใน $rates['gp'] (zone = ผู้จัดการเขต · lead = CEO) ทุกจุดต้องเช็คจากคีย์ ห้ามเอ่ยชื่อก้อนนั้นนอกเงื่อนไข
+--}}
+@extends('layouts.user-nova')
 
-@section('title', 'เครื่องคำนวณ TPIX Staking')
+@section('title', 'จำลองปันผล')
+
+@include('user.mlm.partials.plan-assets')
+
+@php
+    $n = fn ($v) => rtrim(rtrim(number_format((float) $v, 2), '0'), '.');
+    $gp = $rates['gp'];
+    $seesZone = isset($gp['zone']);
+    $seesLead = isset($gp['lead']);
+    $depth = count($gp['levels']);
+    $pvLevels = count($rates['pv']['levels']);
+    $riderShare = $rates['rider']['share'];
+    $kept = 100 - $riderShare;
+    // ส่วนที่นำมาแบ่ง คิดเป็น % ของค่าส่ง/ค่าหิ้วเต็มจำนวน
+    $pool = $rates['trip']['enabled'] ? $kept * $rates['trip']['pool'] / 100 : 0;
+    $ofFee = fn (string $part) => $pool * ($gp[$part] ?? 0) / 100;
+
+    // ก้อนเงินที่นำมาแบ่ง (ซ้ายของแผนภาพ) · ผู้รับ (ขวา) — ลำดับนี้คู่กับชุดสีที่ตรวจตาบอดสีแล้ว
+    $sources = ['gp' => 'GP', 'trip' => 'ค่าส่ง', 'errand' => 'ค่าหิ้ว', 'pv' => 'PV'];
+    $targets = array_filter([
+        'rider' => ['ไรเดอร์', 'ได้ '.$n($riderShare).'% ของค่าส่งและค่าหิ้วทันทีที่ปิดงาน โบนัสร้านและทิปได้เต็มอีกต่างหาก'],
+        'team' => ['นักธุรกิจ '.$depth.' ชั้น', 'แบ่งให้นักธุรกิจ '.$depth.' ชั้นเหนือคนซื้อ ชั้นที่ไม่มีคนเข้ากระเป๋ากลาง'],
+        'referral' => ['ผู้แนะนำ '.$pvLevels.' ชั้น', 'คนที่พาคนซื้อเข้ามา '.$pvLevels.' ชั้น คิดจาก PV ที่ร้านตั้งไว้ในสินค้า'],
+        'zone' => $seesZone ? ['ผู้จัดการเขต', 'ผู้จัดการอำเภอที่ร้านตั้งอยู่ได้คนเดียวทั้งก้อน'] : null,
+        'lead' => $seesLead ? ['CEO', 'เห็นเฉพาะ CEO และแอดมิน'] : null,
+        'system' => ['แพลตฟอร์ม', $seesLead ? 'ส่วนที่เหลืออยู่ในกระเป๋าแพลตฟอร์ม' : 'ค่าดูแลระบบ เซิร์ฟเวอร์ ทีมงาน และการบริหารทั้งหมด'],
+        'pool' => ['กองค่าแนะนำ', 'PV ที่ยังไม่ได้จ่ายให้ใคร พักไว้ในกองค่าแนะนำของระบบ'],
+    ]);
+    $targetNames = array_map(fn ($t) => $t[0], $targets);
+
+    // กติกาแบ่งวันนี้: % ของ GP และ % ของค่าส่ง/ค่าหิ้วเต็มจำนวน
+    $feeSystem = $kept - $ofFee('team') - $ofFee('zone') - $ofFee('lead');
+    $ofGp = fn (string $part) => $gp['enabled'] ? $gp[$part] : 0;
+    $rules = array_filter([
+        'rider' => [0, $riderShare],
+        'team' => [$ofGp('team'), $ofFee('team')],
+        'zone' => $seesZone ? [$ofGp('zone'), $ofFee('zone')] : null,
+        'lead' => $seesLead ? [$ofGp('lead'), $ofFee('lead')] : null,
+        'system' => [$gp['enabled'] ? $gp['system'] : 100, $feeSystem],
+    ]);
+    $viewNames = ['member' => 'สมาชิกทั่วไป', 'keyman' => 'ผู้จัดการเขต', 'lead' => 'CEO และแอดมิน'];
+@endphp
 
 @section('content')
-{{--
-    TPIX Staking Calculator (Theme V4 "นวลทองคำ")
-    ============================================
-    หน้าคำนวณผลตอบแทนจากการ Staking เหรียญ TPIX
-    - คำนวณ staking rewards ตามเวลา
-    - Lock period options (30, 90, 180, 365 วัน)
-    - APY แตกต่างกันตาม lock period (30% - 120%)
-    - Auto-compound option + Real-time animation
-    - กราฟใช้ Chart.js (กราฟจริงเพื่อ core functionality — คงไว้ตามกฎ V4)
+<div class="nvm-stack nvm-pl" x-data="nvmPlanDividend(@js(route('user.mlm.plan-team')), @js($sources), @js($targetNames))">
 
-    APY Structure (ตามเอกสาร TPIX):
-    - 30 วัน → 30% APY
-    - 90 วัน → 60% APY
-    - 180 วัน → 90% APY
-    - 365 วัน → 120% APY (Max)
---}}
+<section class="nvm-ph" aria-labelledby="nvm-pld-h">
+    <div class="nvm-ph__in">
+        <div class="nvm-ph__txt">
+            <div class="nvm-eyebrow nvm-latin">Profit sharing</div>
+            <h1 id="nvm-pld-h">หนึ่งออเดอร์ เงินไปหาใครบ้าง</h1>
+            <p class="nvm-ph__lead">ทั้ง GP ค่าส่งไรเดอร์ ค่าหิ้ว และ PV แบ่งต่อให้คนที่ช่วยกันทำให้ออเดอร์นี้เกิดขึ้น ลองปรับตัวเลขแล้วดูเส้นเงินเปลี่ยนตาม</p>
+            <div class="nvm-pl-live">ใช้สัดส่วนเดียวกับที่ระบบแบ่งเงินจริงวันนี้</div>
+        </div>
+        <img class="nvm-ph__art" src="{{ asset('images/nova/mascot/present.webp') }}" alt="" width="200" height="200">
+    </div>
+</section>
 
-<div style="display:flex; flex-direction:column; gap:18px;"
-     x-data="tpixStakingCalculator()"
-     x-init="init()">
+@if(count($viewChoices) > 1)
+    <nav class="nvm-pl-as" aria-label="เลือกมุมมองตามสิทธิ์">
+        <span><svg class="nvm-ico" aria-hidden="true"><use href="#nvm-i-lock"/></svg>ดูแบบที่คนนี้เห็น</span>
+        <div class="nvm-seg">
+            @foreach($viewChoices as $choice)
+                <a href="{{ route('user.mlm.dividend-simulator', $loop->last ? [] : ['as' => $choice]) }}" @class(['is-on' => $viewAs === $choice]) @if($viewAs === $choice) aria-current="page" @endif>{{ $viewNames[$choice] }}</a>
+            @endforeach
+        </div>
+    </nav>
+@endif
 
-    {{-- ── Hero ───────────────────────────────────────────────── --}}
-    <div class="tp-card" style="padding:0; overflow:hidden;">
-        <div style="padding:20px 24px; background:linear-gradient(120deg, color-mix(in srgb, var(--accent1) 16%, transparent), transparent 70%);">
-            <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:16px;">
-                <div style="display:flex; align-items:center; gap:14px;">
-                    <span class="tp-tile" style="width:56px; height:56px; border-radius:18px; font-size:26px;"><i class="fas fa-coins" style="color:#fff;"></i></span>
-                    <div>
-                        <h1 style="font-size:clamp(20px,4vw,26px); font-weight:800; margin:0;">🪙 เครื่องคำนวณ TPIX Staking</h1>
-                        <div style="font-size:12.5px; color:var(--ink2); margin-top:3px;">คำนวณผลตอบแทนจากการ Staking เหรียญ TPIX ของคุณ</div>
-                    </div>
-                </div>
-                <a href="{{ route('user.dashboard') }}" class="tp-icon-btn" title="กลับหน้าหลัก" style="text-decoration:none;">
-                    <i class="fas fa-arrow-left"></i>
-                </a>
-            </div>
+{{-- ═══ หนึ่งออเดอร์ ═══ --}}
+<section class="nvm-card nvm-box" data-tour="marketing.dividend-sim.order" aria-labelledby="nvm-pld-one-h">
+    <div class="nvm-sec-h"><div><h2 id="nvm-pld-one-h">ตั้งค่าออเดอร์ตัวอย่าง</h2></div></div>
+    <div class="nvm-pl-choice">
+        <div class="nvm-seg" role="group" aria-label="ประเภทออเดอร์">
+            @foreach(['online' => 'ร้าน e-commerce', 'fresh' => 'ตลาดไทยพร้อม', 'errand' => 'ฝากซื้อ'] as $key => $label)
+                <button type="button" :class="{ 'is-on': order.kind === '{{ $key }}' }" :aria-pressed="order.kind === '{{ $key }}'" @click="order.kind = '{{ $key }}'">{{ $label }}</button>
+            @endforeach
+        </div>
+        @unless($rates['trip']['errand_open'])
+            <span class="nvm-chip nvm-chip--warn" x-show="order.kind === 'errand'" x-cloak>ฝากซื้อยังไม่เปิดให้ใช้</span>
+        @endunless
+        <label class="nvm-pl-check" x-show="order.kind !== 'errand'"><input type="checkbox" x-model="order.rider">ส่งด้วยไรเดอร์</label>
+        <label class="nvm-pl-check" x-show="order.kind !== 'errand'"><input type="checkbox" x-model="order.firstMonth">ร้านใหม่ {{ $rates['shop']['free_months'] }} เดือนแรก GP 0%</label>
+    </div>
+    <div class="nvm-pl-choice" x-show="order.kind === 'online'">
+        <span>แพ็กเกจร้าน</span>
+        <div class="nvm-seg" role="group" aria-label="แพ็กเกจร้าน">
+            @foreach($rates['shop']['packages'] as $pkg)
+                <button type="button" :class="{ 'is-on': order.pkg === @js($pkg['slug']) }" :aria-pressed="order.pkg === @js($pkg['slug'])" @click="order.pkg = @js($pkg['slug'])">{{ $pkg['name'] }} {{ $n($pkg['rate']) }}%</button>
+            @endforeach
         </div>
     </div>
-
-    {{-- ── แผงตั้งค่าการคำนวณ ─────────────────────────────────── --}}
-    <div class="tp-card" style="padding:20px 22px;">
-        <div class="tp-section-h" style="margin-bottom:16px;">
-            <i class="fas fa-sliders-h" style="color:var(--deep1); margin-right:6px;"></i> ตั้งค่าการคำนวณ
+    <div class="nvm-pl-fields">
+        <div x-show="order.kind !== 'errand'"><x-nova.plan-slider model="order.price" label="ราคาร้านของออเดอร์นี้" :min="20" :max="5000" :step="10" unit="บาท"/></div>
+        <div x-show="order.kind === 'errand' || order.rider"><x-nova.plan-slider model="order.km" label="ระยะทางส่ง" :min="0.5" :max="$rates['rider']['max_km']" :step="0.5" unit="กม."/></div>
+        <div x-show="order.kind === 'errand'" x-cloak><x-nova.plan-slider model="order.fee" label="ค่าหิ้วที่ตกลงกัน" :max="500" :step="5" unit="บาท" hint="ราคาสินค้าหน้าร้านคืนให้ไรเดอร์เต็มจำนวน จึงไม่นำมาแบ่ง"/></div>
+        <div x-show="order.kind === 'online'"><x-nova.plan-slider model="order.pv" label="PV ที่ร้านให้" :max="500" :step="1" unit="PV" hint="หักจากเงินร้าน ไปเป็นค่าแนะนำของคนที่พาลูกค้ามา"/>
+            <p class="nvm-pl-field__hint nvm-pl-over" role="status" x-show="pvOver" x-cloak>ร้านตั้ง PV ได้ไม่เกิน {{ $n($rates['shop']['pv_max_percent']) }}% ของราคา ออเดอร์นี้จึงคิดที่ <b x-text="baht(pvMax)"></b> PV</p>
         </div>
+        <div x-show="order.kind !== 'errand'"><x-nova.plan-slider model="order.promo" label="คูปองและแคชแบ็กที่ระบบออกให้" :max="200" :step="1" unit="บาท" hint="หักจาก GP ก่อน ที่เหลือจึงแบ่ง"/></div>
+    </div>
+</section>
 
-        <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(210px,1fr)); gap:16px;">
+<section class="nvm-card nvm-box nvm-pl-stage" aria-labelledby="nvm-pld-flow-h">
+    <div class="nvm-sec-h">
+        <div><h2 id="nvm-pld-flow-h">เงินที่แบ่งได้ <span class="nvm-pl-em"><span x-text="baht(splitTotal)"></span> บาท</span> ไปที่ไหน</h2></div>
+    </div>
+    <p class="nvm-pl-note" x-show="order.kind !== 'errand'">ลูกค้าเห็นราคา <b x-text="baht(flow.online)"></b> บาท<span x-show="flow.fee > 0"> และค่าส่ง <b x-text="baht(flow.fee)"></b> บาท</span> · ร้านได้ราคาร้าน <b x-text="baht(flow.shopGets)"></b> บาท<span x-show="flow.pv > 0"> หลังให้ PV</span></p>
+    <p class="nvm-pl-note" x-show="order.kind === 'errand'" x-cloak>ค่าส่ง <b x-text="baht(flow.fee)"></b> บาท ค่าหิ้ว <b x-text="baht(order.fee)"></b> บาท</p>
 
-            {{-- จำนวน TPIX ที่ Stake --}}
-            <div>
-                <label style="display:block; font-size:13px; font-weight:700; color:var(--ink); margin-bottom:8px;">
-                    <i class="fas fa-coins" style="color:var(--deep1); margin-right:6px;"></i> จำนวน TPIX ที่ Stake
-                </label>
-                <div style="position:relative;">
-                    <input type="number"
-                           x-model.number="config.stakingAmount"
-                           @input="calculateRewards()"
-                           step="100"
-                           min="0"
-                           class="tp-input tp-num"
-                           style="width:100%; padding-right:56px; font-size:16px; font-weight:700;">
-                    <span style="position:absolute; right:14px; top:50%; transform:translateY(-50%); font-size:12px; font-weight:700; color:var(--deep1);">TPIX</span>
-                </div>
-                <div style="margin-top:6px; font-size:11px; color:var(--ink2);">ขั้นต่ำ: 100 TPIX</div>
-            </div>
-
-            {{-- Lock Period --}}
-            <div>
-                <label style="display:block; font-size:13px; font-weight:700; color:var(--ink); margin-bottom:8px;">
-                    <i class="fas fa-lock" style="color:#5689b8; margin-right:6px;"></i> ระยะเวลา Lock
-                </label>
-                <select x-model="config.lockPeriod"
-                        @change="updateAPY(); calculateRewards()"
-                        class="tp-input"
-                        style="width:100%; font-size:15px; font-weight:700;">
-                    <option value="30">30 วัน (APY 30%)</option>
-                    <option value="90">90 วัน (APY 60%)</option>
-                    <option value="180">180 วัน (APY 90%)</option>
-                    <option value="365">365 วัน (APY 120%)</option>
-                </select>
-                <div style="margin-top:6px; font-size:11px; color:var(--ink2);">ระยะเวลาที่ล็อค TPIX</div>
-            </div>
-
-            {{-- APY (Auto-calculated) --}}
-            <div>
-                <label style="display:block; font-size:13px; font-weight:700; color:var(--ink); margin-bottom:8px;">
-                    <i class="fas fa-chart-line" style="color:#5aa07e; margin-right:6px;"></i> อัตราผลตอบแทน (APY)
-                </label>
-                <div style="display:flex; align-items:center; justify-content:space-between; padding:13px 14px; border-radius:13px; box-shadow:var(--inset-sm); font-size:16px; font-weight:800; color:#5aa07e;">
-                    <span class="tp-num" x-text="config.apy"></span>
-                    <span style="font-size:13px;">%</span>
-                </div>
-                <div style="margin-top:6px; font-size:11px; color:var(--ink2);">คำนวณอัตโนมัติตาม Lock Period</div>
-            </div>
-
-            {{-- Auto Compound --}}
-            <div>
-                <label style="display:block; font-size:13px; font-weight:700; color:var(--ink); margin-bottom:8px;">
-                    <i class="fas fa-sync-alt" style="color:var(--accent2); margin-right:6px;"></i> Auto-Compound
-                </label>
-                <label style="display:flex; align-items:center; gap:12px; cursor:pointer; padding:11px 14px; border-radius:13px; box-shadow:var(--inset-sm);">
-                    <input type="checkbox"
-                           x-model="config.autoCompound"
-                           @change="calculateRewards()"
-                           style="position:absolute; opacity:0; width:0; height:0;">
-                    <span style="position:relative; flex-shrink:0; width:48px; height:26px; border-radius:20px; transition:background .25s; box-shadow:var(--inset-sm);"
-                          :style="config.autoCompound ? 'background:linear-gradient(90deg,var(--accent1),var(--accent2));' : 'background:color-mix(in srgb,var(--ink2) 28%,transparent);'">
-                        <span style="position:absolute; top:3px; left:3px; width:20px; height:20px; border-radius:50%; background:#fff; box-shadow:0 1px 3px rgba(0,0,0,.3); transition:transform .25s; display:flex; align-items:center; justify-content:center; font-size:10px;"
-                              :style="config.autoCompound ? 'transform:translateX(22px);' : ''">
-                            <i class="fas" :class="config.autoCompound ? 'fa-check' : 'fa-times'" :style="config.autoCompound ? 'color:var(--deep1);' : 'color:var(--ink2);'"></i>
-                        </span>
-                    </span>
-                    <span style="font-size:13px; font-weight:700;" x-text="config.autoCompound ? 'เปิดใช้งาน' : 'ปิดใช้งาน'"></span>
-                </label>
-                <div style="margin-top:6px; font-size:11px; color:var(--ink2);">นำรางวัลกลับไป stake อัตโนมัติ</div>
-            </div>
+    <div class="nvm-pl-flowmap" x-show="splitTotal > 0" :style="{ '--H': chart.height + 'px' }">
+        <ul class="nvm-pl-from" aria-label="ก้อนเงินที่นำมาแบ่ง">
+            @foreach($sources as $key => $label)
+                <li x-show="flow.from.{{ $key }} > 0" :class="{ 'is-dim': focus !== '' && focus !== '{{ $key }}' && ! (flow.sources.{{ $key }}[focus] > 0) }">
+                    <button type="button" :aria-pressed="focus === '{{ $key }}'" @click="toggleFocus('{{ $key }}')"><small>{{ $label }}</small><b x-text="baht(flow.from.{{ $key }})"></b></button>
+                </li>
+            @endforeach
+        </ul>
+        <div class="nvm-pl-river" aria-hidden="true">
+            <svg viewBox="0 0 100 100" preserveAspectRatio="none">
+                @foreach($sources as $s => $sourceLabel)
+                    @foreach($targets as $t => $target)
+                        <path class="is-{{ $t }}" :class="{ 'is-dim': dim('{{ $s }}', '{{ $t }}') }" :d="chart.paths['{{ $s }}>{{ $t }}'] || ''"/>
+                    @endforeach
+                @endforeach
+            </svg>
+            @foreach($sources as $s => $sourceLabel)<i class="is-from" :style="bar('from-{{ $s }}')"></i>@endforeach
+            @foreach($targets as $t => $target)<i class="is-to is-{{ $t }}" :style="bar('to-{{ $t }}')"></i>@endforeach
         </div>
-
-        {{-- ปุ่มดำเนินการ --}}
-        <div style="margin-top:18px; display:flex; flex-wrap:wrap; gap:12px;">
-            <button @click="startSimulation()"
-                    :disabled="isSimulating"
-                    class="tp-btn tp-btn-primary"
-                    style="flex:1; min-width:200px; justify-content:center; font-size:15px; padding:13px 24px;"
-                    :style="isSimulating ? 'opacity:.6; cursor:not-allowed;' : ''">
-                <i class="fas" :class="isSimulating ? 'fa-spinner fa-spin' : 'fa-play'"></i>
-                <span x-text="isSimulating ? 'กำลังคำนวณ...' : '▶️ เริ่มคำนวณ'"></span>
-            </button>
-
-            <button @click="resetSimulation()"
-                    class="tp-btn"
-                    style="justify-content:center; font-size:15px; padding:13px 24px;">
-                <i class="fas fa-redo"></i> รีเซ็ต
-            </button>
-        </div>
+        <ul class="nvm-pl-to" aria-label="ผู้รับส่วนแบ่ง">
+            @foreach($targets as $key => [$label, $about])
+                <li class="is-{{ $key }}" x-show="flow.to.{{ $key }} > 0" :class="{ 'is-dim': focus !== '' && focus !== '{{ $key }}' && ! (flow.sources[focus] && flow.sources[focus].{{ $key }} > 0) }">
+                    <button type="button" :aria-pressed="focus === '{{ $key }}'" @click="toggleFocus('{{ $key }}')"><small>{{ $label }}</small><b><span x-text="baht(flow.to.{{ $key }})"></span> บาท</b></button>
+                </li>
+            @endforeach
+        </ul>
+    </div>
+    <p class="nvm-pl-how" x-show="splitTotal <= 0" x-cloak>ออเดอร์นี้ยังไม่มีเงินให้แบ่ง ลองเปิด ส่งด้วยไรเดอร์ หรือปรับราคาและ PV</p>
+    <div class="nvm-pl-read" x-show="splitTotal > 0" aria-live="polite">
+        <span x-show="focus === ''">แตะชื่อผู้รับหรือก้อนเงิน เพื่อดูเฉพาะเส้นนั้น</span>
+        @foreach($sources as $key => $label)
+            <span x-show="focus === '{{ $key }}'" x-cloak><b>{{ $label }} <span x-text="baht(flow.from.{{ $key }})"></span> บาท</b> {{ ['gp' => 'บวกอยู่บนราคาร้าน แบ่งเมื่อพ้นช่วงคืนสินค้า', 'trip' => 'ลูกค้าจ่ายตามระยะทาง แบ่งทันทีเมื่อส่งสำเร็จ', 'errand' => 'ไรเดอร์ตั้งและลูกค้ายืนยันก่อนซื้อ แบ่งเมื่อส่งสำเร็จ', 'pv' => 'ร้านเป็นคนให้ ทีมงานตรวจก่อนเงินเข้ากระเป๋าผู้แนะนำ'][$key] }}</span>
+        @endforeach
+        @foreach($targets as $key => [$label, $about])
+            <span x-show="focus === '{{ $key }}'" x-cloak><b>{{ $label }}</b> <span x-text="madeOf('{{ $key }}')"></span> บาท · {{ $about }}</span>
+        @endforeach
     </div>
 
-    {{-- ── ระหว่างจำลอง (Animation) ───────────────────────────── --}}
-    <div x-show="isSimulating"
-         x-transition:enter="transition ease-out duration-300"
-         x-transition:enter-start="opacity-0 scale-95"
-         x-transition:enter-end="opacity-100 scale-100"
-         x-cloak
-         style="display:flex; flex-direction:column; gap:16px;">
-
-        {{-- การ์ดความคืบหน้า --}}
-        <div class="tp-card" style="padding:0; overflow:hidden;">
-            <div style="padding:28px 24px; text-align:center; background:linear-gradient(120deg, color-mix(in srgb, var(--accent1) 18%, transparent), transparent 72%);">
-                <div style="font-size:16px; font-weight:700; margin-bottom:10px;">กำลังคำนวณ...</div>
-                <div class="tp-num" style="font-size:clamp(38px,8vw,60px); font-weight:800; line-height:1.1; color:var(--deep1);">
-                    วันที่ <span x-text="simulation.currentDay"></span>
-                </div>
-                <div style="font-size:14px; color:var(--ink2); margin-top:4px;">
-                    จาก <span x-text="config.lockPeriod"></span> วัน
-                </div>
-
-                {{-- Progress Bar --}}
-                <div style="margin-top:18px; height:14px; border-radius:20px; box-shadow:var(--inset-sm); overflow:hidden;">
-                    <div style="height:100%; border-radius:20px; background:linear-gradient(90deg,var(--accent1),var(--accent2)); transition:width .5s ease;"
-                         :style="`width:${(simulation.currentDay / config.lockPeriod) * 100}%`"></div>
-                </div>
-                <div style="margin-top:8px; font-size:12px; color:var(--ink2);">
-                    ความคืบหน้า: <span x-text="Math.floor((simulation.currentDay / config.lockPeriod) * 100)"></span>%
-                </div>
-            </div>
-        </div>
-
-        {{-- สถิติ Real-time 4 ใบ --}}
-        <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:16px;">
-
-            {{-- TPIX ที่ Stake --}}
-            <div class="tp-card" style="padding:18px;">
-                <span class="tp-tile" style="width:42px; height:42px; border-radius:13px; font-size:17px;"><i class="fas fa-coins" style="color:#fff;"></i></span>
-                <div class="tp-num" style="font-size:24px; font-weight:800; margin-top:12px;"><span x-text="formatNumber(simulation.currentStake)"></span></div>
-                <div style="font-size:12.5px; color:var(--ink2); margin-top:2px;">TPIX ที่ Stake</div>
-            </div>
-
-            {{-- รางวัลวันนี้ --}}
-            <div class="tp-card" style="padding:18px;">
-                <span class="tp-tile" style="width:42px; height:42px; border-radius:13px; font-size:17px; background:color-mix(in srgb, #5aa07e 18%, transparent);"><i class="fas fa-gift" style="color:#5aa07e;"></i></span>
-                <div class="tp-num" style="font-size:24px; font-weight:800; margin-top:12px;"><span x-text="formatNumber(simulation.dailyReward)"></span></div>
-                <div style="font-size:12.5px; color:var(--ink2); margin-top:2px;">รางวัลวันนี้</div>
-            </div>
-
-            {{-- รางวัลสะสม --}}
-            <div class="tp-card" style="padding:18px;">
-                <span class="tp-tile" style="width:42px; height:42px; border-radius:13px; font-size:17px; background:color-mix(in srgb, #5689b8 18%, transparent);"><i class="fas fa-chart-line" style="color:#5689b8;"></i></span>
-                <div class="tp-num" style="font-size:24px; font-weight:800; margin-top:12px;"><span x-text="formatNumber(simulation.totalRewards)"></span></div>
-                <div style="font-size:12.5px; color:var(--ink2); margin-top:2px;">รางวัลสะสมทั้งหมด</div>
-            </div>
-
-            {{-- TPIX รวม --}}
-            <div class="tp-card" style="padding:18px;">
-                <span class="tp-tile" style="width:42px; height:42px; border-radius:13px; font-size:17px; background:color-mix(in srgb, #e0a52e 18%, transparent);"><i class="fas fa-wallet" style="color:#e0a52e;"></i></span>
-                <div class="tp-num" style="font-size:24px; font-weight:800; margin-top:12px; color:var(--deep1);"><span x-text="formatNumber(simulation.totalTPIX)"></span></div>
-                <div style="font-size:12.5px; color:var(--ink2); margin-top:2px;">TPIX รวมทั้งหมด</div>
-            </div>
-        </div>
+    <h3 class="nvm-pl-h3">กติกาแบ่งวันนี้</h3>
+    <div class="nvm-pl-scroll">
+        <table class="nvm-pl-table nvm-pl-rules">
+            <thead><tr><th scope="col">ใครได้</th><th scope="col">จาก GP</th><th scope="col">จากค่าส่งและค่าหิ้ว</th><th scope="col">ออเดอร์นี้ (บาท)</th></tr></thead>
+            <tbody>
+                @foreach($rules as $key => [$gpShare, $feeShare])
+                    <tr><th scope="row" class="is-{{ $key }}">{{ $targets[$key][0] }}</th><td>{{ $gpShare > 0 ? $n($gpShare).'%' : '–' }}</td><td>{{ $feeShare > 0 ? $n($feeShare).'%' : '–' }}</td><td x-text="baht(flow.to.{{ $key }})"></td></tr>
+                @endforeach
+                <tr><th scope="row" class="is-referral">{{ $targets['referral'][0] }}</th><td colspan="2">{{ collect($rates['pv']['levels'])->map(fn ($l) => $n($l['percentage']))->implode(' / ') }}% ของ PV</td><td x-text="baht(flow.to.referral)"></td></tr>
+            </tbody>
+        </table>
     </div>
+</section>
 
-    {{-- ── ผลลัพธ์ ─────────────────────────────────────────────── --}}
-    <div x-show="showResults"
-         x-transition:enter="transition ease-out duration-300"
-         x-transition:enter-start="opacity-0 scale-95"
-         x-transition:enter-end="opacity-100 scale-100"
-         x-cloak
-         style="display:flex; flex-direction:column; gap:18px;">
+<div class="nvm-pl-main">
+<div class="nvm-pl-cards">
+    {{-- ═══ ทีมนักธุรกิจ ═══ --}}
+    <section class="nvm-card nvm-pl-card" aria-labelledby="nvm-pld-team-h">
+        <div class="nvm-pl-card__h">
+            <img src="{{ asset('images/nova/deco/coins.webp') }}" alt="" width="52" height="52" loading="lazy">
+            <div class="nvm-pl-card__t"><h2 id="nvm-pld-team-h">สายงานนักธุรกิจ {{ $depth }} ชั้น</h2><p>ทั้งทีมสั่งออเดอร์แบบด้านบนทุกเดือน</p></div>
+            <div class="nvm-pl-card__sum"><b x-text="baht(dividend.total)"></b><small>บาทต่อเดือน</small></div>
+        </div>
+        <div class="nvm-pl-fields" data-tour="marketing.dividend-sim.team">
+            <x-nova.plan-slider model="direct" label="คนที่คุณชวนตรง" :max="100" unit="คน"/>
+            <x-nova.plan-slider model="spread" label="แต่ละคนชวนต่อ" :max="10" :step="0.5" unit="คน"/>
+            <x-nova.plan-slider model="depth" label="ทีมลึกกี่ชั้น" :min="1" :max="max(1, $depth)" unit="ชั้น"/>
+            <x-nova.plan-slider model="orders" label="แต่ละคนสั่งต่อเดือน" :max="60" unit="ออเดอร์"/>
+        </div>
+        <div class="nvm-pl-bar">
+            @if($hasTeam)
+                <button type="button" class="nvm-btn nvm-btn--line nvm-btn--sm" :disabled="busy" @click="useMyTeam()"><span x-text="busy ? 'กำลังดึงข้อมูล' : 'ใช้ทีมจริงของฉัน'">ใช้ทีมจริงของฉัน</span></button>
+            @endif
+            <button type="button" class="nvm-btn nvm-btn--line nvm-btn--sm" x-show="manual" x-cloak @click="follow()">กลับไปใช้แถบเลื่อน</button>
+        </div>
+        <p class="nvm-pl-note" role="status" x-show="message" x-text="message" x-cloak></p>
+        <p class="nvm-pl-note" x-show="capped" x-cloak>แบบจำลองจำกัดทั้งทีมไว้ที่ <span x-text="baht(people)"></span> คน เพื่อให้ตัวเลขอยู่ในขอบเขตที่เป็นไปได้</p>
 
-        {{-- สรุปผล 4 ใบ --}}
-        <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:16px;">
-
-            {{-- TPIX ที่ Stake --}}
-            <div class="tp-card" style="padding:20px; text-align:center;">
-                <div style="font-size:40px;">💰</div>
-                <div class="tp-num" style="font-size:26px; font-weight:800; color:var(--deep1); margin-top:8px;"><span x-text="formatNumber(config.stakingAmount)"></span></div>
-                <div style="font-size:12.5px; font-weight:600; color:var(--ink2); margin-top:2px;">TPIX ที่ Stake</div>
+        <ul class="nvm-pl-key" aria-hidden="true"><li class="is-gp">จาก GP</li><li class="is-trip">จากค่าส่งและค่าหิ้ว</li></ul>
+        <div class="nvm-pl-chart" data-tour="marketing.dividend-sim.chart" @mouseleave="hover = null">
+            <div class="nvm-pl-axis" aria-hidden="true"><span x-text="short(axisMax)"></span><span x-text="short(axisMax / 2)"></span><span>0</span></div>
+            <div class="nvm-pl-cols" :class="{ 'has-hover': hover !== null }">
+                <template x-for="(row, i) in dividend.rows" :key="row.level">
+                    <button type="button" :class="{ 'is-hot': hover === i }" :aria-label="'ชั้น ' + row.level + ' ' + baht(row.people) + ' คน รวม ' + baht(row.total) + ' บาท'" @mouseenter="hover = i" @focus="hover = i" @blur="hover = null" @click="hover = i">
+                        <i class="is-trip" :style="{ '--h': (row.trip / axisMax * 100) + '%' }"></i>
+                        <i :style="{ '--h': (row.gp / axisMax * 100) + '%' }"></i>
+                    </button>
+                </template>
             </div>
-
-            {{-- รางวัลทั้งหมด --}}
-            <div class="tp-card" style="padding:20px; text-align:center;">
-                <div style="font-size:40px;">🎁</div>
-                <div class="tp-num" style="font-size:26px; font-weight:800; color:#5aa07e; margin-top:8px;"><span x-text="formatNumber(results.totalRewards)"></span></div>
-                <div style="font-size:12.5px; font-weight:600; color:var(--ink2); margin-top:2px;">รางวัลทั้งหมด</div>
-            </div>
-
-            {{-- ROI --}}
-            <div class="tp-card" style="padding:20px; text-align:center;">
-                <div style="font-size:40px;">📈</div>
-                <div class="tp-num" style="font-size:26px; font-weight:800; color:#5689b8; margin-top:8px;"><span x-text="formatNumber(results.roi)"></span>%</div>
-                <div style="font-size:12.5px; font-weight:600; color:var(--ink2); margin-top:2px;">ผลตอบแทน (ROI)</div>
-            </div>
-
-            {{-- TPIX ที่ได้รับ --}}
-            <div class="tp-card" style="padding:20px; text-align:center;">
-                <div style="font-size:40px;">🚀</div>
-                <div class="tp-num" style="font-size:26px; font-weight:800; color:#e0a52e; margin-top:8px;"><span x-text="formatNumber(results.finalTPIX)"></span></div>
-                <div style="font-size:12.5px; font-weight:600; color:var(--ink2); margin-top:2px;">TPIX ทั้งหมดที่ได้</div>
-            </div>
+            <div class="nvm-pl-ticks" aria-hidden="true"><template x-for="row in dividend.rows" :key="row.level"><span x-text="row.level === 1 || row.level % 5 === 0 ? row.level : ''"></span></template></div>
+        </div>
+        <div class="nvm-pl-read" x-show="active" x-cloak>
+            <b x-text="(hover === null ? 'ชั้นที่ได้มากที่สุด ชั้น ' : 'ชั้น ') + (active ? active.level : '')"></b>
+            <span><span x-text="active ? baht(active.people) : 0"></span> คน</span>
+            <span>GP <span x-text="active ? baht(active.gp) : 0"></span></span>
+            <span>ค่าส่ง <span x-text="active ? baht(active.trip) : 0"></span></span>
+            <span>รวม <b><span x-text="active ? baht(active.total) : 0"></span> บาท</b></span>
         </div>
 
-        {{-- ตารางรายละเอียดรายวัน --}}
-        <div class="tp-card" style="padding:0; overflow:hidden;">
-            <div style="padding:18px 20px; border-bottom:1px solid color-mix(in srgb, var(--ink2) 13%, transparent);">
-                <div class="tp-section-h"><i class="fas fa-table" style="color:var(--deep1); margin-right:6px;"></i> รายละเอียดรางวัลแต่ละวัน</div>
-            </div>
-            <div style="overflow-x:auto;">
-                <table style="width:100%; border-collapse:collapse; font-size:13px;">
-                    <thead>
-                        <tr style="text-align:left; color:var(--ink2); box-shadow:var(--inset-sm);">
-                            <th style="padding:12px 16px; font-size:10.5px; font-weight:700; text-transform:uppercase; letter-spacing:.4px;">วันที่</th>
-                            <th style="padding:12px 16px; font-size:10.5px; font-weight:700; text-transform:uppercase; letter-spacing:.4px; text-align:right;">TPIX ที่ Stake</th>
-                            <th style="padding:12px 16px; font-size:10.5px; font-weight:700; text-transform:uppercase; letter-spacing:.4px; text-align:right;">รางวัลวันนี้</th>
-                            <th style="padding:12px 16px; font-size:10.5px; font-weight:700; text-transform:uppercase; letter-spacing:.4px; text-align:right;">รางวัลสะสม</th>
-                            <th style="padding:12px 16px; font-size:10.5px; font-weight:700; text-transform:uppercase; letter-spacing:.4px; text-align:right;">TPIX รวม</th>
+        <div class="nvm-pl-bar">
+            <button type="button" class="nvm-btn nvm-btn--line nvm-btn--sm" :aria-expanded="table ? 'true' : 'false'" @click="table = ! table" x-text="table ? 'ซ่อนตาราง' : 'ดูตารางและแก้จำนวนคนแต่ละชั้น'">ดูตารางและแก้จำนวนคนแต่ละชั้น</button>
+        </div>
+        <div class="nvm-pl-scroll" x-show="table" x-cloak>
+            <table class="nvm-pl-table">
+                <thead><tr><th scope="col">ชั้น</th><th scope="col">ส่วนแบ่งของชั้น</th><th scope="col">จำนวนคน</th><th scope="col">คนละ (บาท)</th><th scope="col">รวม (บาท)</th></tr></thead>
+                <tbody>
+                    <template x-for="(row, i) in dividend.rows" :key="row.level">
+                        <tr>
+                            <td x-text="row.level"></td>
+                            <td x-text="baht(row.share) + '%'"></td>
+                            <td><input type="number" inputmode="numeric" min="0" :value="row.people" :aria-label="'จำนวนคนชั้น ' + row.level" @change="setCount(i, $event.target.value)"></td>
+                            <td x-text="baht(row.each)"></td>
+                            <td x-text="baht(row.total)"></td>
                         </tr>
-                    </thead>
+                    </template>
+                </tbody>
+                <tfoot><tr><td colspan="2">รวม</td><td x-text="baht(people)"></td><td></td><td x-text="baht(dividend.total)"></td></tr></tfoot>
+            </table>
+        </div>
+        <p class="nvm-pl-note">ต้องอัปเกรดเป็นนักธุรกิจก่อน อัปเกรดฟรี</p>
+    </section>
+
+    {{-- ═══ ค่าแนะนำ PV ═══ --}}
+    <section class="nvm-card nvm-pl-card" data-tour="marketing.dividend-sim.referral" aria-labelledby="nvm-pld-pv-h">
+        <div class="nvm-pl-card__h">
+            <img src="{{ asset('images/nova/icons/basket.webp') }}" alt="" width="52" height="52" loading="lazy">
+            <div class="nvm-pl-card__t"><h2 id="nvm-pld-pv-h">ค่าแนะนำ PV {{ $pvLevels }} ชั้น</h2><p>ทีมเดียวกันให้อีกก้อน เมื่อซื้อสินค้าที่มี PV</p></div>
+            <div class="nvm-pl-card__sum"><b x-text="baht(referral.total)"></b><small>บาทต่อเดือน</small></div>
+        </div>
+        <p class="nvm-pl-how nvm-pl-how--top" x-show="order.kind !== 'online'" x-cloak>ออเดอร์แบบนี้ไม่มี PV เลือก ร้าน e-commerce ด้านบนเพื่อดูก้อนนี้</p>
+        <div x-show="order.kind === 'online'">
+            @if($rates['pv']['ranks'] !== [])
+                <div class="nvm-field nvm-pl-rank nvm-pl-rank--top">
+                    <label class="nvm-label" for="nvm-pld-rank">ยศของคุณ</label>
+                    <select id="nvm-pld-rank" class="nvm-input" x-model.number="rank">
+                        @foreach($rates['pv']['ranks'] as $i => $rank)
+                            <option value="{{ $i }}">{{ $rank['name'] }} ได้ {{ $n($rank['multiplier']) }} เท่า</option>
+                        @endforeach
+                    </select>
+                </div>
+            @endif
+            <div class="nvm-pl-scroll">
+                <table class="nvm-pl-table">
+                    <thead><tr><th scope="col">ชั้น</th><th scope="col">% ของ PV</th><th scope="col">จำนวนคน</th><th scope="col">คนละ (บาท)</th><th scope="col">รวม (บาท)</th></tr></thead>
                     <tbody>
-                        <template x-for="(day, index) in results.dailyBreakdown" :key="index">
-                            <tr style="border-top:1px solid color-mix(in srgb, var(--ink2) 13%, transparent);">
-                                <td style="padding:12px 16px; white-space:nowrap; font-weight:600;">วันที่ <span class="tp-num" x-text="day.day"></span></td>
-                                <td class="tp-num" style="padding:12px 16px; text-align:right; white-space:nowrap; font-weight:700; color:var(--deep1);"><span x-text="formatNumber(day.stake)"></span></td>
-                                <td class="tp-num" style="padding:12px 16px; text-align:right; white-space:nowrap; font-weight:700; color:#5aa07e;"><span x-text="formatNumber(day.dailyReward)"></span></td>
-                                <td class="tp-num" style="padding:12px 16px; text-align:right; white-space:nowrap; font-weight:700; color:#5689b8;"><span x-text="formatNumber(day.totalRewards)"></span></td>
-                                <td class="tp-num" style="padding:12px 16px; text-align:right; white-space:nowrap; font-weight:700; color:#e0a52e;"><span x-text="formatNumber(day.totalTPIX)"></span></td>
-                            </tr>
+                        <template x-for="row in referral.rows" :key="row.level">
+                            <tr><td x-text="row.level"></td><td x-text="baht(row.percentage) + '%'"></td><td x-text="baht(row.people)"></td><td x-text="baht(row.each)"></td><td x-text="baht(row.total)"></td></tr>
                         </template>
                     </tbody>
-                    <tfoot>
-                        <tr style="border-top:2px solid color-mix(in srgb, var(--ink2) 20%, transparent); box-shadow:var(--inset-sm);">
-                            <td colspan="3" style="padding:14px 16px; text-align:right; font-size:13px; font-weight:700;">รวมทั้งหมด:</td>
-                            <td class="tp-num" style="padding:14px 16px; text-align:right; font-size:15px; font-weight:800; color:#5aa07e;"><span x-text="formatNumber(results.totalRewards)"></span></td>
-                            <td class="tp-num" style="padding:14px 16px; text-align:right; font-size:15px; font-weight:800; color:#e0a52e;"><span x-text="formatNumber(results.finalTPIX)"></span></td>
-                        </tr>
-                    </tfoot>
                 </table>
             </div>
         </div>
+        @if($rates['pv']['own_pv'] > 0)
+            <p class="nvm-pl-note">จ่ายเมื่อเดือนนั้นคุณมียอดของตัวเอง {{ $n($rates['pv']['own_pv']) }} PV หรือมีบิลดูดวงที่จ่ายแล้ว 1 บิล</p>
+        @endif
+    </section>
 
-        {{-- กราฟ (Chart.js — กราฟจริงเพื่อ core functionality) --}}
-        <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(300px,1fr)); gap:16px;">
-
-            {{-- Growth Chart --}}
-            <div class="tp-card" style="padding:20px;">
-                <div class="tp-section-h" style="margin-bottom:14px;"><i class="fas fa-chart-area" style="color:var(--deep1); margin-right:6px;"></i> กราฟการเติบโตของ TPIX</div>
-                <div style="position:relative; height:300px;">
-                    <canvas id="growth-chart"></canvas>
-                </div>
-            </div>
-
-            {{-- Rewards Distribution --}}
-            <div class="tp-card" style="padding:20px;">
-                <div class="tp-section-h" style="margin-bottom:14px;"><i class="fas fa-chart-pie" style="color:var(--accent2); margin-right:6px;"></i> สัดส่วนผลตอบแทน</div>
-                <div style="position:relative; height:300px;">
-                    <canvas id="distribution-chart"></canvas>
-                </div>
-            </div>
+    {{-- ═══ ไรเดอร์ ═══ --}}
+    <section class="nvm-card nvm-pl-card" data-tour="marketing.dividend-sim.rider" aria-labelledby="nvm-pld-rd-h">
+        <div class="nvm-pl-card__h">
+            <img src="{{ asset('images/nova/icons/scooter.webp') }}" alt="" width="52" height="52" loading="lazy">
+            <div class="nvm-pl-card__t"><h2 id="nvm-pld-rd-h">วิ่งงานไรเดอร์</h2><p>ได้ {{ $n($riderShare) }}% ของค่าส่ง งานระยะ <span x-text="baht(order.km)"></span> กม. ได้งานละ <span x-text="baht(tripPay.rider)"></span> บาท</p></div>
+            <label class="nvm-pl-check"><input type="checkbox" x-model="on.rider">รวมในยอดของฉัน</label>
         </div>
-
-        {{-- Call to Action --}}
-        <div class="tp-card" style="padding:0; overflow:hidden;">
-            <div style="padding:28px 24px; text-align:center; background:linear-gradient(120deg, color-mix(in srgb, var(--accent1) 20%, transparent), transparent 74%);">
-                <h3 style="font-size:clamp(22px,5vw,30px); font-weight:800; margin:0;">🎉 เริ่ม Stake TPIX วันนี้!</h3>
-                <p style="font-size:14px; color:var(--ink2); margin:10px 0 18px;">รับผลตอบแทนสูงสุด 120% ต่อปี ด้วยระบบ TPIX Staking</p>
-                <div style="display:flex; gap:12px; justify-content:center; flex-wrap:wrap;">
-                    <button @click="window.location.href='{{ route('user.dashboard') }}'" class="tp-btn tp-btn-primary" style="font-size:15px; padding:13px 24px;">
-                        <i class="fas fa-rocket"></i> เริ่มต้น Stake!
-                    </button>
-                    <button @click="resetSimulation(); startSimulation()" class="tp-btn" style="font-size:15px; padding:13px 24px;">
-                        <i class="fas fa-redo"></i> คำนวณอีกครั้ง
-                    </button>
-                </div>
+        <div x-show="on.rider" x-cloak>
+            <div class="nvm-pl-fields">
+                <x-nova.plan-slider model="jobs" label="งานต่อวัน" :max="40" unit="งาน"/>
+                <x-nova.plan-slider model="days" label="วันที่วิ่งต่อเดือน" :max="31" unit="วัน"/>
             </div>
+            <p class="nvm-pl-how">เดือนละ <b><span x-text="baht(riderIncome)"></span> บาท</b> ยังไม่หักค่าน้ำมัน</p>
         </div>
-    </div>
+        @if($pool > 0)
+            <p class="nvm-pl-note">ระบบหัก {{ $n($kept) }}% แต่เก็บไว้ไม่หมด นำ {{ $n($pool) }}% ของค่าส่งกลับไปแบ่งต่อ โดยนักธุรกิจ {{ $depth }} ชั้นเหนือคนซื้อได้ {{ $n($ofFee('team')) }}% ของค่าส่ง</p>
+        @endif
+    </section>
+
+    {{-- ═══ ดูดวง ═══ --}}
+    <section class="nvm-card nvm-pl-card" aria-labelledby="nvm-pld-ft-h">
+        <div class="nvm-pl-card__h">
+            <img src="{{ asset('images/nova/icons/tarot.webp') }}" alt="" width="52" height="52" loading="lazy">
+            <div class="nvm-pl-card__t"><h2 id="nvm-pld-ft-h">แนะนำดูดวง</h2><p>เพื่อนที่แนะนำตรงบิลละ {{ $n($rates['fortune']['level1']) }} บาท เพื่อนของเพื่อนบิลละ {{ $n($rates['fortune']['level2']) }} บาท</p></div>
+            <label class="nvm-pl-check"><input type="checkbox" x-model="on.fortune">รวมในยอดของฉัน</label>
+        </div>
+        <div x-show="on.fortune" x-cloak>
+            <div class="nvm-pl-fields">
+                <x-nova.plan-slider model="fortuneDirect" label="บิลจากเพื่อนที่แนะนำตรง" :max="500" unit="บิล"/>
+                <x-nova.plan-slider model="fortuneSecond" label="บิลจากเพื่อนของเพื่อน" :max="500" unit="บิล"/>
+            </div>
+            <p class="nvm-pl-how">เดือนละ <b><span x-text="baht(fortuneIncome)"></span> บาท</b> {{ $rates['fortune']['condition'] }}</p>
+        </div>
+    </section>
+
+    @if($seesZone)
+    {{-- ═══ ผู้จัดการเขต (คีย์แมนขึ้นไป) ═══ --}}
+    <section class="nvm-card nvm-pl-card nvm-pl-private" aria-labelledby="nvm-pld-zn-h">
+        <span class="nvm-pl-only"><svg class="nvm-ico" aria-hidden="true"><use href="#nvm-i-lock"/></svg>สมาชิกทั่วไปไม่เห็นส่วนนี้</span>
+        <div class="nvm-pl-card__h">
+            <img src="{{ asset('images/nova/deco/scroll.webp') }}" alt="" width="52" height="52" loading="lazy">
+            <div class="nvm-pl-card__t"><h2 id="nvm-pld-zn-h">ผู้จัดการเขต</h2><p>{{ $n($gp['zone']) }}% ของ GP ร้านในอำเภอ{{ $pool > 0 ? ' และ '.$n($ofFee('zone')).'% ของค่าส่งและค่าหิ้วที่ไรเดอร์รับของในอำเภอ' : '' }}</p></div>
+            <label class="nvm-pl-check"><input type="checkbox" x-model="on.zone">รวมในยอดของฉัน</label>
+        </div>
+        <x-nova.plan-slider model="zoneOrders" label="ออเดอร์แบบนี้ในเขตต่อเดือน" :max="20000" :step="50" unit="ออเดอร์"/>
+        <p class="nvm-pl-how">ออเดอร์ละ <span x-text="baht(flow.to.zone)"></span> บาท · เดือนละ <b><span x-text="baht(monthly('zone', zoneOrders))"></span> บาท</b></p>
+        <p class="nvm-pl-note">หนึ่งอำเภอมีผู้จัดการคนเดียวและต้องได้รับอนุมัติ ไม่หารกับคีย์แมนคนอื่น อำเภอที่ไม่มีผู้จัดการ เงินเข้ากระเป๋ากลาง</p>
+    </section>
+    @endif
+
+    @if($seesLead)
+    {{-- ═══ CEO และภาพรวมทั้งระบบ ═══ --}}
+    <section class="nvm-card nvm-pl-card nvm-pl-private" aria-labelledby="nvm-pld-ld-h">
+        <span class="nvm-pl-only"><svg class="nvm-ico" aria-hidden="true"><use href="#nvm-i-lock"/></svg>เห็นเฉพาะ CEO และแอดมิน</span>
+        <div class="nvm-pl-card__h">
+            <img src="{{ asset('images/nova/deco/elephant.webp') }}" alt="" width="52" height="52" loading="lazy">
+            <div class="nvm-pl-card__t"><h2 id="nvm-pld-ld-h">CEO และภาพรวมทั้งระบบ</h2><p>CEO ได้ {{ $n($gp['lead']) }}% ของ GP{{ $pool > 0 ? ' และ '.$n($ofFee('lead')).'% ของค่าส่งและค่าหิ้ว' : '' }}</p></div>
+            <label class="nvm-pl-check"><input type="checkbox" x-model="on.lead">รวมในยอดของฉัน</label>
+        </div>
+        <x-nova.plan-slider model="companyOrders" label="ออเดอร์แบบนี้ทั้งระบบต่อเดือน" :max="200000" :step="500" unit="ออเดอร์"/>
+        <ul class="nvm-pl-parts">
+            @foreach($targets as $key => [$label, $about])
+                <li class="is-{{ $key }}" x-show="flow.to.{{ $key }} > 0"><small>{{ $label }}</small><b><span x-text="baht(monthly('{{ $key }}', companyOrders))"></span> บาท</b><p>ออเดอร์ละ <span x-text="baht(flow.to.{{ $key }})"></span> บาท</p></li>
+            @endforeach
+        </ul>
+        <p class="nvm-pl-note">คิดแบบทุกชั้นและทุกเขตมีผู้รับครบ ส่วนที่ไม่มีผู้รับเข้ากระเป๋ากลาง</p>
+    </section>
+    @endif
 </div>
 
-{{-- JavaScript with Alpine.js + Chart.js --}}
-@push('scripts')
-<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-<script>
-/**
- * TPIX Staking Calculator Component
- * ===================================
- * คำนวณผลตอบแทนจากการ Staking TPIX
- *
- * Features:
- * - รองรับ Lock Period 30, 90, 180, 365 วัน
- * - APY แตกต่างกันตาม Lock Period (30% - 120%)
- * - Auto-compound option
- * - Real-time animation
- * - Charts visualization (Chart.js)
- *
- * @returns object Alpine.js component
- */
-function tpixStakingCalculator() {
-    return {
-        // ===== State Management =====
+{{-- ═══ สรุป ═══ --}}
+<aside class="nvm-pl-side" data-tour="marketing.dividend-sim.result" id="nvm-pl-sum" aria-labelledby="nvm-pld-sum-h">
+    <div class="nvm-pl-sum">
+        <h2 class="nvm-pl-sum__k" id="nvm-pld-sum-h">ยอดของฉันต่อเดือน</h2>
+        <p class="nvm-pl-big" aria-live="polite"><span x-text="baht(total)">0</span><small>บาท</small></p>
+        <ul class="nvm-pl-rows">
+            @foreach(array_filter(['team' => 'สายงานนักธุรกิจ '.$depth.' ชั้น', 'referral' => 'ค่าแนะนำ PV '.$pvLevels.' ชั้น', 'rider' => 'วิ่งงานไรเดอร์', 'fortune' => 'แนะนำดูดวง', 'zone' => $seesZone ? 'ผู้จัดการเขต' : null, 'lead' => $seesLead ? 'CEO' : null]) as $key => $label)
+                <li @if(! in_array($key, ['team', 'referral'], true)) x-show="on.{{ $key }}" x-cloak @endif><span>{{ $label }}</span><b x-text="baht(part('{{ $key }}'))"></b><i :style="width('{{ $key }}')"></i></li>
+            @endforeach
+        </ul>
+        <dl class="nvm-pl-pay">
+            <dt>ค่าธรรมเนียมถอน</dt><dd x-text="(out.fee > 0 ? '-' : '') + baht(out.fee)"></dd>
+            <dt>ภาษีหัก ณ ที่จ่าย</dt><dd x-text="(out.tax > 0 ? '-' : '') + baht(out.tax)"></dd>
+            <dt class="is-total">โอนเข้าบัญชี</dt><dd class="is-total" x-text="baht(out.net)"></dd>
+        </dl>
+        <p class="nvm-pl-fine" x-show="out.belowMin" x-cloak>ถอนได้ขั้นต่ำครั้งละ {{ $n($rates['withdraw']['min']) }} บาท เก็บยอดให้ถึงก่อนแล้วค่อยถอน</p>
+        <p class="nvm-pl-fine">ภาษี {{ $n($rates['withdraw']['tax']['general']) }}% ส่วนเงินวิ่งงานไรเดอร์ {{ $n($rates['withdraw']['tax']['rider']) }}% ไม่มีค่าหัวจากการชวนคน รายได้เกิดเมื่อมีออเดอร์จริงเท่านั้น ตัวเลขนี้เป็นตัวอย่างวิธีคิด ไม่ใช่การรับประกันรายได้</p>
+    </div>
+</aside>
+</div>
 
-        // การตั้งค่าการคำนวณ
-        config: {
-            stakingAmount: 10000,    // จำนวน TPIX ที่ stake
-            lockPeriod: 365,         // ระยะเวลา lock (วัน)
-            apy: 120,                // APY (%) - Max 120% สำหรับ 365 วัน
-            autoCompound: true,      // auto-compound รางวัลหรือไม่
-        },
+@include('user.mlm.partials.plan-status')
 
-        // ข้อมูลการจำลอง (ระหว่างคำนวณ)
-        simulation: {
-            currentDay: 0,           // วันที่กำลังคำนวณ
-            currentStake: 0,         // TPIX ที่ stake ปัจจุบัน
-            dailyReward: 0,          // รางวัลวันนี้
-            totalRewards: 0,         // รางวัลสะสม
-            totalTPIX: 0,            // TPIX รวมทั้งหมด
-        },
-
-        // ผลลัพธ์การคำนวณ
-        results: {
-            totalRewards: 0,         // รางวัลทั้งหมด
-            roi: 0,                  // ผลตอบแทน (%)
-            finalTPIX: 0,            // TPIX ทั้งหมดที่ได้
-            dailyBreakdown: [],      // รายละเอียดแต่ละวัน
-        },
-
-        // สถานะของ UI
-        isSimulating: false,         // กำลังจำลองหรือไม่
-        showResults: false,          // แสดงผลลัพธ์หรือไม่
-
-        // Chart instances
-        growthChart: null,
-        distributionChart: null,
-
-        // ===== Lifecycle Methods =====
-
-        // เริ่มต้น component
-        init() {
-            // อัพเดท APY ตาม lock period เริ่มต้น
-            this.updateAPY();
-
-            console.log('🪙 TPIX Staking Calculator initialized');
-        },
-
-        // ===== Methods =====
-
-        /**
-         * อัพเดท APY ตาม Lock Period
-         *
-         * ตามเอกสาร TPIX:
-         * - 30 วัน = 30% APY
-         * - 90 วัน = 60% APY
-         * - 180 วัน = 90% APY
-         * - 365 วัน = 120% APY (Max)
-         */
-        updateAPY() {
-            const apyMap = {
-                30: 30,      // 30 วัน = 30% APY
-                90: 60,      // 90 วัน = 60% APY
-                180: 90,     // 180 วัน = 90% APY
-                365: 120,    // 365 วัน = 120% APY (Max)
-            };
-
-            this.config.apy = apyMap[this.config.lockPeriod] || 120;
-        },
-
-        // คำนวณรางวัลรายวัน
-        calculateDailyReward(currentStake) {
-            // Daily APY = APY / 365
-            const dailyAPY = this.config.apy / 365 / 100;
-            return currentStake * dailyAPY;
-        },
-
-        // เริ่มการจำลอง
-        async startSimulation() {
-            // ป้องกันการกดซ้ำ
-            if (this.isSimulating) return;
-
-            // Validation
-            if (this.config.stakingAmount < 100) {
-                if (window.showNotification) {
-                    window.showNotification('กรุณากรอกจำนวน TPIX ขั้นต่ำ 100 TPIX', 'error');
-                } else {
-                    alert('กรุณากรอกจำนวน TPIX ขั้นต่ำ 100 TPIX');
-                }
-                return;
-            }
-
-            // เริ่มจำลอง
-            this.isSimulating = true;
-            this.showResults = false;
-
-            // Reset simulation data
-            this.simulation.currentDay = 0;
-            this.simulation.currentStake = this.config.stakingAmount;
-            this.simulation.dailyReward = 0;
-            this.simulation.totalRewards = 0;
-            this.simulation.totalTPIX = this.config.stakingAmount;
-
-            // Reset results
-            this.results.dailyBreakdown = [];
-
-            // จำลองแต่ละวัน
-            for (let day = 1; day <= this.config.lockPeriod; day++) {
-                this.simulation.currentDay = day;
-
-                // คำนวณรางวัลวันนี้
-                const dailyReward = this.calculateDailyReward(this.simulation.currentStake);
-                this.simulation.dailyReward = dailyReward;
-                this.simulation.totalRewards += dailyReward;
-
-                // Auto-compound: นำรางวัลกลับไป stake
-                if (this.config.autoCompound) {
-                    this.simulation.currentStake += dailyReward;
-                }
-
-                // คำนวณ TPIX รวม
-                this.simulation.totalTPIX = this.simulation.currentStake +
-                    (this.config.autoCompound ? 0 : this.simulation.totalRewards);
-
-                // บันทึกข้อมูลรายวัน (เฉพาะบางวันเพื่อประสิทธิภาพ)
-                if (day === 1 ||
-                    day === 7 ||
-                    day === 14 ||
-                    day === 30 ||
-                    day === 60 ||
-                    day === 90 ||
-                    day === 180 ||
-                    day === 365 ||
-                    day === this.config.lockPeriod) {
-
-                    this.results.dailyBreakdown.push({
-                        day: day,
-                        stake: this.simulation.currentStake,
-                        dailyReward: dailyReward,
-                        totalRewards: this.simulation.totalRewards,
-                        totalTPIX: this.simulation.totalTPIX,
-                    });
-                }
-
-                // หน่วงเวลาเพื่อให้เห็น animation (ปรับความเร็วตาม lock period)
-                const delay = this.config.lockPeriod > 90 ? 20 : 50;
-                await this.sleep(delay);
-            }
-
-            // คำนวณผลลัพธ์สุดท้าย
-            this.results.totalRewards = this.simulation.totalRewards;
-            this.results.finalTPIX = this.simulation.totalTPIX;
-            this.results.roi = ((this.results.finalTPIX - this.config.stakingAmount) /
-                                this.config.stakingAmount) * 100;
-
-            // แสดงผลลัพธ์
-            this.isSimulating = false;
-            this.showResults = true;
-
-            // สร้าง charts
-            await this.$nextTick();
-            this.createCharts();
-        },
-
-        // สร้าง Charts (Chart.js)
-        createCharts() {
-            // Growth Chart
-            const ctx1 = document.getElementById('growth-chart');
-            if (this.growthChart) {
-                this.growthChart.destroy();
-            }
-
-            this.growthChart = new Chart(ctx1, {
-                type: 'line',
-                data: {
-                    labels: this.results.dailyBreakdown.map(d => `วันที่ ${d.day}`),
-                    datasets: [
-                        {
-                            label: 'TPIX ที่ Stake',
-                            data: this.results.dailyBreakdown.map(d => d.stake),
-                            borderColor: 'rgb(147, 51, 234)',
-                            backgroundColor: 'rgba(147, 51, 234, 0.1)',
-                            tension: 0.4,
-                            fill: true,
-                        },
-                        {
-                            label: 'รางวัลสะสม',
-                            data: this.results.dailyBreakdown.map(d => d.totalRewards),
-                            borderColor: 'rgb(34, 197, 94)',
-                            backgroundColor: 'rgba(34, 197, 94, 0.1)',
-                            tension: 0.4,
-                            fill: true,
-                        },
-                        {
-                            label: 'TPIX รวม',
-                            data: this.results.dailyBreakdown.map(d => d.totalTPIX),
-                            borderColor: 'rgb(249, 115, 22)',
-                            backgroundColor: 'rgba(249, 115, 22, 0.1)',
-                            tension: 0.4,
-                            fill: true,
-                        }
-                    ]
-                },
-                options: {
-                    responsive: true,
-                    maintainAspectRatio: false,
-                    plugins: {
-                        legend: {
-                            display: true,
-                            position: 'bottom'
-                        }
-                    },
-                    scales: {
-                        y: {
-                            beginAtZero: true,
-                            ticks: {
-                                callback: value => this.formatNumber(value) + ' TPIX'
-                            }
-                        }
-                    }
-                }
-            });
-
-            // Distribution Chart
-            const ctx2 = document.getElementById('distribution-chart');
-            if (this.distributionChart) {
-                this.distributionChart.destroy();
-            }
-
-            this.distributionChart = new Chart(ctx2, {
-                type: 'doughnut',
-                data: {
-                    labels: ['TPIX เริ่มต้น', 'รางวัลที่ได้รับ'],
-                    datasets: [{
-                        data: [
-                            this.config.stakingAmount,
-                            this.results.totalRewards
-                        ],
-                        backgroundColor: [
-                            'rgb(147, 51, 234)',
-                            'rgb(34, 197, 94)'
-                        ]
-                    }]
-                },
-                options: {
-                    responsive: true,
-                    maintainAspectRatio: false,
-                    plugins: {
-                        legend: {
-                            position: 'bottom'
-                        }
-                    }
-                }
-            });
-        },
-
-        // รีเซ็ตการจำลอง
-        resetSimulation() {
-            this.isSimulating = false;
-            this.showResults = false;
-
-            this.simulation.currentDay = 0;
-            this.simulation.currentStake = 0;
-            this.simulation.dailyReward = 0;
-            this.simulation.totalRewards = 0;
-            this.simulation.totalTPIX = 0;
-
-            this.results.totalRewards = 0;
-            this.results.roi = 0;
-            this.results.finalTPIX = 0;
-            this.results.dailyBreakdown = [];
-
-            // ทำลาย charts
-            if (this.growthChart) {
-                this.growthChart.destroy();
-                this.growthChart = null;
-            }
-            if (this.distributionChart) {
-                this.distributionChart.destroy();
-                this.distributionChart = null;
-            }
-        },
-
-        // คำนวณรางวัล (ไม่แสดง animation)
-        calculateRewards() {
-            // คำนวณแบบง่ายเพื่อแสดงตัวอย่าง
-            const dailyAPY = this.config.apy / 365 / 100;
-            let stake = this.config.stakingAmount;
-            let totalRewards = 0;
-
-            for (let day = 1; day <= this.config.lockPeriod; day++) {
-                const dailyReward = stake * dailyAPY;
-                totalRewards += dailyReward;
-
-                if (this.config.autoCompound) {
-                    stake += dailyReward;
-                }
-            }
-
-            // อัพเดท simulation preview (ไม่แสดง animation)
-            this.simulation.totalRewards = totalRewards;
-            this.simulation.totalTPIX = stake + (this.config.autoCompound ? 0 : totalRewards);
-        },
-
-        // ===== Utility Methods =====
-
-        // จัดรูปแบบตัวเลข (เพิ่ม comma)
-        formatNumber(num) {
-            return Math.floor(num).toLocaleString('en-US', {
-                maximumFractionDigits: 2
-            });
-        },
-
-        // หน่วงเวลา (สำหรับ animation)
-        sleep(ms) {
-            return new Promise(resolve => setTimeout(resolve, ms));
-        },
-    };
-}
-
-// Export สำหรับใช้ใน Alpine.js
-window.tpixStakingCalculator = tpixStakingCalculator;
-</script>
-@endpush
+<button type="button" class="nvm-pl-dock" @click="document.getElementById('nvm-pl-sum').scrollIntoView({ behavior: 'smooth' })">
+    <span><small>ยอดของฉันต่อเดือน</small><b><span x-text="baht(total)"></span> บาท</b></span>
+    <span>ดูยอดถอน<svg class="nvm-ico"><use href="#nvm-i-arrow"/></svg></span>
+</button>
+</div>
 @endsection

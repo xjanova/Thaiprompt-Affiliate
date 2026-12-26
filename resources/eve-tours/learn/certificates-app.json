@@ -1,0 +1,50 @@
+{
+  "id": "learn.certificates-app",
+  "group": "learn",
+  "title": "ใบประกาศของฉัน",
+  "summary": "เปิด แชร์ และตรวจข้อมูลใบประกาศ",
+  "pages": {
+    "web": [],
+    "app": [
+      "classroom/certificates"
+    ]
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "ใบประกาศของฉัน",
+      "body": "หน้านี้เก็บใบประกาศที่ได้หลังเรียนจบหลักสูตรค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "card",
+      "title": "ข้อมูลใบประกาศ",
+      "body": "แต่ละการ์ดบอกชื่อหลักสูตร ผู้รับ วันที่ออก คะแนนสอบถ้ามี และเลขที่ แตะค้างที่เลขที่เพื่อคัดลอกได้",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "actions",
+      "title": "เปิดและแชร์",
+      "body": "เปิดใบประกาศ จะเปิดหน้าตรวจสอบบนเว็บไซต์\nแชร์ ส่งชื่อหลักสูตร ชื่อผู้รับ เลขที่ และลิงก์ให้คนอื่น\nดูหลักสูตร กลับไปทบทวนบทเรียน",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "empty",
+      "title": "ถ้ายังไม่มีใบประกาศ",
+      "body": "แตะ ไปเลือกหลักสูตร แล้วเรียนให้ครบทุกบท ถ้าหลักสูตรมีแบบทดสอบต้องสอบผ่านด้วย",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    }
+  ]
+}

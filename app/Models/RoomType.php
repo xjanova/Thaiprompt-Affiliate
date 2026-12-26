@@ -131,6 +131,24 @@ class RoomType extends Model
     }
 
     /**
+     * ราคาห้องต่อคืนที่แขกเห็น (ราคาที่โรงแรมตั้ง + GP) — ใช้ในหน้าที่แขกเห็นแทน base_price
+     */
+    public function getGuestPriceAttribute(): float
+    {
+        return app(\App\Services\Pricing\PricingEngine::class)->hotelGuestPrice((float) $this->base_price, $this->hotel);
+    }
+
+    /**
+     * ราคาวันหยุดที่แขกเห็น (null = ไม่มีราคาวันหยุด)
+     */
+    public function getGuestWeekendPriceAttribute(): ?float
+    {
+        return $this->weekend_price !== null
+            ? app(\App\Services\Pricing\PricingEngine::class)->hotelGuestPrice((float) $this->weekend_price, $this->hotel)
+            : null;
+    }
+
+    /**
      * Get price for specific date
      */
     public function getPriceForDate($date)

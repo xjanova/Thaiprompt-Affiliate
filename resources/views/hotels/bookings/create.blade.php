@@ -247,10 +247,13 @@
                             <span class="text-gray-600 dark:text-gray-400">ภาษี (7%)</span>
                             <span class="font-medium dark:text-white">฿{{ number_format($pricing['tax_amount']) }}</span>
                         </div>
+                        {{-- ไม่มีค่าบริการแยกแล้ว (2026-12-19) — แสดงเฉพาะรายการเก่าที่ยังมีค่า --}}
+                        @if(($pricing['service_charge'] ?? 0) > 0)
                         <div class="flex justify-between">
-                            <span class="text-gray-600 dark:text-gray-400">ค่าบริการ (10%)</span>
+                            <span class="text-gray-600 dark:text-gray-400">ค่าบริการ</span>
                             <span class="font-medium dark:text-white">฿{{ number_format($pricing['service_charge']) }}</span>
                         </div>
+                        @endif
                         @if($pricing['discount_amount'] > 0)
                             <div class="flex justify-between text-green-600 dark:text-green-400">
                                 <span>ส่วนลด</span>

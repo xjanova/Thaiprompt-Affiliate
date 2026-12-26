@@ -7,6 +7,7 @@ use App\Models\FreshMarketCartItem;
 use App\Models\FreshMarketListing;
 use App\Models\FreshMarketListingOption;
 use App\Models\FreshMarketListingOptionGroup;
+use App\Services\Pricing\PricingEngine;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Collection;
@@ -15,7 +16,7 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 
 /**
- * FreshMarketOptionService - ตัวเลือกสินค้าตลาดสด
+ * FreshMarketOptionService - ตัวเลือกสินค้าตลาดไทยพร้อม
  *
  * 1) คำนวณราคาต่อบรรทัดฝั่งเซิร์ฟเวอร์เท่านั้น: ราคาต่อชิ้น = ราคาสินค้า + Σ ราคาเพิ่มของตัวเลือกที่เลือก
  *    ตรวจกติกากลุ่ม (บังคับ, เลือกเดี่ยว/หลายอย่าง, ขั้นต่ำ/สูงสุด, ตัวเลือกต้องเป็นของสินค้านี้, ตัวเลือกยังเปิดขาย)
@@ -46,14 +47,40 @@ class FreshMarketOptionService
     /**
      * ตรวจตัวเลือกที่เลือก + คำนวณราคาของหนึ่งบรรทัด (สินค้า + ตัวเลือก × จำนวน)
      *
+     * 🧭 ราคาตามช่องทาง (เจ้าของสั่ง 2026-12-19):
+     *  - ราคาร้าน (store_price) + ราคาเพิ่มของตัวเลือก (price_delta) = ราคาที่ร้านตั้ง ("ราคาร้าน")
+     *  - online (ส่งไรเดอร์): ทุกส่วนบวก GP = ราคาร้าน × (1 + GP%) ปัดสตางค์ทีละส่วน (สินค้า, ตัวเลือกแต่ละตัว)
+     *    → ตัวเลขที่ผู้ซื้อเห็นในหน้าสินค้า (price + ตัวเลือก) ตรงกับยอดที่เก็บจริงทุกสตางค์
+     *  - pickup (รับเองที่ร้าน): ราคาร้านล้วน ไม่มี GP
+     *  - store_line_total = ยอดราคาร้านของบรรทัด = เงินที่ร้านได้ · GP ของบรรทัด = line_total − store_line_total
+     *  - ตลาดไทยพร้อมไม่มี VAT ทุกกรณี
+     *
      * @param  mixed  $optionIds  รหัสตัวเลือกที่ผู้ซื้อเลือก (array ของ id)
      * @param  bool  $applyDefaults  true = กลุ่มบังคับที่ยังไม่ได้เลือก ใช้ตัวเลือกที่ถูกที่สุดให้อัตโนมัติ (ช่องทางที่ยังเลือกตัวเลือกไม่ได้ เช่น LINE)
-     * @return array{listing_id: int, quantity: int, image_url: ?string, option_ids: array<int,int>, selected_options: array<int, array>, base_price: float, options_price: float, unit_price: float, line_total: float, note: ?string}
+     * @param  string  $channel  PricingEngine::CHANNEL_ONLINE (ค่าเริ่มต้น = ราคาที่ผู้ซื้อเห็น) | CHANNEL_PICKUP
+     * @param  float|null  $gpRate  อัตรา GP (%) ของช่องทางออนไลน์ (null = อ่านอัตราปัจจุบันของสินค้า)
+     * @return array{listing_id: int, quantity: int, image_url: ?string, option_ids: array<int,int>, selected_options: array<int, array>, base_price: float, options_price: float, unit_price: float, line_total: float, note: ?string, channel: string, gp_rate: float, store_base_price: float, store_options_price: float, store_unit_price: float, store_line_total: float}
      *
      * @throws FreshMarketException INVALID_QUANTITY | INVALID_OPTION | OPTION_UNAVAILABLE | OPTION_REQUIRED | OPTION_LIMIT
      */
-    public function resolveLine(FreshMarketListing $listing, mixed $optionIds, int $quantity, ?string $note = null, bool $applyDefaults = false): array
-    {
+    public function resolveLine(
+        FreshMarketListing $listing,
+        mixed $optionIds,
+        int $quantity,
+        ?string $note = null,
+        bool $applyDefaults = false,
+        string $channel = PricingEngine::CHANNEL_ONLINE,
+        ?float $gpRate = null
+    ): array {
+        $engine = app(PricingEngine::class);
+        $online = $channel === PricingEngine::CHANNEL_ONLINE;
+        // รับที่ร้าน = ไม่มี GP · ออนไลน์ = อัตรา GP ของร้านนี้ตอนนี้ (สมาชิกรายเดือนโหมด subscription = 0)
+        $rate = $online
+            ? max(0.0, (float) ($gpRate ?? app(FreshMarketService::class)->gpRateFor($listing)))
+            : 0.0;
+        // ราคาช่องทางของ 1 ส่วน (ราคาร้าน → ราคาออนไลน์เมื่อส่งไรเดอร์)
+        $toChannel = fn (float $storeAmount): float => $online ? $engine->onlinePrice($storeAmount, $rate) : round($storeAmount, 2);
+
         if ($quantity < 1 || $quantity > 999) {
             throw FreshMarketException::make('INVALID_QUANTITY', 'จำนวนสินค้าไม่ถูกต้อง (1-999)', 422);
         }
@@ -145,6 +172,7 @@ class FreshMarketOptionService
         $selected = [];
         $finalIds = [];
         $optionsPrice = 0.0;
+        $storeOptionsPrice = 0.0;
 
         foreach ($groups as $group) {
             foreach ($group->options as $option) {
@@ -152,8 +180,11 @@ class FreshMarketOptionService
                     continue;
                 }
 
-                $delta = round((float) $option->price_delta, 2);
+                // ราคาเพิ่มที่ร้านตั้ง = ราคาร้าน · ผู้ซื้อจ่ายตามช่องทาง (snapshot price_delta = ที่ผู้ซื้อจ่ายจริง)
+                $storeDelta = round((float) $option->price_delta, 2);
+                $delta = $toChannel($storeDelta);
                 $optionsPrice += $delta;
+                $storeOptionsPrice += $storeDelta;
                 $finalIds[] = (int) $option->id;
                 $selected[] = [
                     'group_id' => (int) $group->id,
@@ -161,15 +192,20 @@ class FreshMarketOptionService
                     'option_id' => (int) $option->id,
                     'name' => $option->name,
                     'price_delta' => $delta,
+                    'store_price_delta' => $storeDelta,
                 ];
             }
         }
 
-        $basePrice = round((float) $listing->price, 2);
+        // ราคาร้าน (store_price · ข้อมูลเก่าที่ยังไม่มี = price) → ราคาช่องทาง
+        $storeBasePrice = $engine->storePriceOf($listing);
+        $basePrice = $toChannel($storeBasePrice);
         $optionsPrice = round($optionsPrice, 2);
+        $storeOptionsPrice = round($storeOptionsPrice, 2);
         $unitPrice = round($basePrice + $optionsPrice, 2);
+        $storeUnitPrice = round($storeBasePrice + $storeOptionsPrice, 2);
 
-        if ($unitPrice < 0) {
+        if ($unitPrice < 0 || $storeUnitPrice < 0) {
             throw FreshMarketException::make('INVALID_OPTION', 'ราคาสินค้าหลังเลือกตัวเลือกไม่ถูกต้อง', 422);
         }
 
@@ -202,6 +238,12 @@ class FreshMarketOptionService
             'unit_price' => $unitPrice,
             'line_total' => round($unitPrice * $quantity, 2),
             'note' => $note !== null && $note !== '' ? mb_substr($note, 0, 255) : null,
+            'channel' => $online ? PricingEngine::CHANNEL_ONLINE : PricingEngine::CHANNEL_PICKUP,
+            'gp_rate' => round($rate, 2),
+            'store_base_price' => $storeBasePrice,
+            'store_options_price' => $storeOptionsPrice,
+            'store_unit_price' => $storeUnitPrice,
+            'store_line_total' => round($storeUnitPrice * $quantity, 2),
         ];
     }
 
@@ -227,13 +269,35 @@ class FreshMarketOptionService
 
     /**
      * กลุ่มตัวเลือกในรูป API (ฝั่งผู้ซื้อซ่อนตัวเลือกที่ปิดขายได้)
+     *
+     * @param  bool  $buyerPrices  true = หน้าผู้ซื้อ: price_delta เป็นราคาออนไลน์ (บวก GP แบบเดียวกับ price ของสินค้า)
+     *                             + store_price_delta = ราคาร้าน (ราคารับเองที่ร้าน) · false = หน้าร้าน: price_delta = ราคาร้านที่ตั้งไว้
      */
-    public function groupsForApi(FreshMarketListing $listing, bool $includeUnavailable = true): array
+    public function groupsForApi(FreshMarketListing $listing, bool $includeUnavailable = true, bool $buyerPrices = false): array
     {
-        return $this->groupsOf($listing)
+        $groups = $this->groupsOf($listing)
             ->map(fn (FreshMarketListingOptionGroup $g) => $g->toApiArray($includeUnavailable))
             ->values()
             ->all();
+
+        if (! $buyerPrices || $groups === []) {
+            return $groups;
+        }
+
+        $engine = app(PricingEngine::class);
+        $rate = app(FreshMarketService::class)->gpRateFor($listing);
+
+        foreach ($groups as &$group) {
+            foreach ($group['options'] as &$option) {
+                $storeDelta = round((float) ($option['price_delta'] ?? 0), 2);
+                $option['store_price_delta'] = $storeDelta;
+                $option['price_delta'] = $engine->onlinePrice($storeDelta, $rate);
+            }
+            unset($option);
+        }
+        unset($group);
+
+        return $groups;
     }
 
     // ╔══════════════════════════════════════════╗
@@ -297,7 +361,7 @@ class FreshMarketOptionService
             // รับเฉพาะรูปในเว็บเราเอง (/storage/... หรือ /images/...) — กันลิงก์ภายนอก
             // saveOption() ตรวจต่อว่าเป็นรูปของสินค้านี้/รูปคลังระบบเท่านั้น (ชี้ไปไฟล์ของร้านอื่นไม่ได้)
             "{$p}image_url" => ['nullable', 'string', 'max:255', 'regex:#^/(storage|images)/[A-Za-z0-9._/\-]+$#'],
-            "{$p}image" => 'nullable|image|max:5120',
+            "{$p}image" => 'nullable|image|mimes:jpg,jpeg,png,webp|max:5120',
             "{$p}remove_image" => 'nullable|boolean',
         ];
     }
@@ -314,6 +378,7 @@ class FreshMarketOptionService
             'option_groups.*.options.*.name.required' => 'กรุณากรอกชื่อตัวเลือก',
             'option_groups.*.options.*.price_delta.min' => 'ราคาเพิ่มต้องไม่ติดลบ',
             'option_groups.*.options.*.image.image' => 'รูปตัวเลือกต้องเป็นไฟล์รูปภาพ',
+            'option_groups.*.options.*.image.mimes' => 'รูปตัวเลือกต้องเป็นไฟล์ JPG, PNG หรือ WEBP เท่านั้น',
             'option_groups.*.options.*.image.max' => 'รูปตัวเลือกต้องไม่เกิน 5MB',
             'option_groups.*.options.*.image_url.regex' => 'ลิงก์รูปตัวเลือกไม่ถูกต้อง',
             'option_groups.max' => 'ตั้งกลุ่มตัวเลือกได้ไม่เกิน '.self::MAX_GROUPS.' กลุ่ม',
@@ -321,6 +386,7 @@ class FreshMarketOptionService
             'options.min' => 'กลุ่มต้องมีตัวเลือกอย่างน้อย 1 รายการ',
             'name.required' => 'กรุณากรอกชื่อ',
             'price_delta.min' => 'ราคาเพิ่มต้องไม่ติดลบ',
+            'image.mimes' => 'รูปต้องเป็นไฟล์ JPG, PNG หรือ WEBP เท่านั้น',
             'image_url.regex' => 'ลิงก์รูปไม่ถูกต้อง',
         ];
     }
@@ -568,7 +634,7 @@ class FreshMarketOptionService
     public function storeImage(UploadedFile $image, ?int $listingId = null): string
     {
         $dir = $listingId ? self::IMAGE_DIR.'/'.$listingId : self::IMAGE_DIR;
-        $path = $image->store($dir, 'public');
+        $path = app(\App\Services\ImageUploadService::class)->storeCompressed($image, $dir, format: 'jpg');
 
         return '/storage/'.$path;
     }

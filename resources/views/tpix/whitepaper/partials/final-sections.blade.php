@@ -80,7 +80,7 @@
                         <td class="p-4 text-center text-gray-600 dark:text-gray-400">5-10%</td>
                     </tr>
                     <tr class="border-b border-gray-100 dark:border-gray-800">
-                        <td class="p-4 font-semibold text-gray-900 dark:text-white">Built-in MLM</td>
+                        <td class="p-4 font-semibold text-gray-900 dark:text-white">Built-in Network</td>
                         <td class="p-4 text-center text-green-600 dark:text-green-400 font-bold">✅ (11.5%)</td>
                         <td class="p-4 text-center text-red-600 dark:text-red-400">❌</td>
                         <td class="p-4 text-center text-red-600 dark:text-red-400">❌</td>
@@ -111,7 +111,7 @@
             </div>
             <div class="glass rounded-3xl p-6 text-center feature-card">
                 <div class="text-5xl mb-4">🎁</div>
-                <h4 class="text-xl font-bold text-gray-900 dark:text-white mb-3">Built-in MLM System</h4>
+                <h4 class="text-xl font-bold text-gray-900 dark:text-white mb-3">Built-in Network System</h4>
                 <p class="text-sm text-gray-600 dark:text-gray-400">11.5% commission ใน protocol</p>
             </div>
         </div>
@@ -261,7 +261,7 @@
                 <div x-show="openFaq === 1" x-cloak class="px-6 pb-6">
                     <p class="text-gray-700 dark:text-gray-300">
                         TPIX เป็น native cryptocurrency ที่มี blockchain ของตัวเอง ออกแบบมาเพื่อใช้ในระบบนิเวศ Thaiprompt Affiliate
-                        รองรับ E-commerce, AI services, Supply chain และ MLM system โดยมีจุดเด่นคือความเร็วสูง (1,500 TPS),
+                        รองรับ E-commerce, AI services, Supply chain และระบบสายงาน โดยมีจุดเด่นคือความเร็วสูง (1,500 TPS),
                         ค่าธรรมเนียมต่ำ (<$0.01), และ Built-in Staking (APY 30-120%)
                     </p>
                 </div>
@@ -281,7 +281,7 @@
                     <ul class="list-disc list-inside space-y-1 text-sm text-gray-600 dark:text-gray-400">
                         <li>Block time: 2s vs. 12s</li>
                         <li>Instant finality vs. ~6 minutes</li>
-                        <li>Built-in MLM system (11.5% commission)</li>
+                        <li>Built-in Network system (11.5% commission)</li>
                         <li>Native staking 30-120% APY</li>
                         <li>Fixed supply 7B vs. inflationary</li>
                     </ul>
@@ -315,12 +315,12 @@
             <div class="glass rounded-2xl overflow-hidden">
                 <button @click="openFaq = openFaq === 4 ? 0 : 4"
                         class="w-full text-left p-6 flex items-center justify-between hover:bg-gray-50 dark:hover:bg-gray-800 transition">
-                    <h4 class="text-lg font-bold text-gray-900 dark:text-white">MLM Commission คำนวณอย่างไร?</h4>
+                    <h4 class="text-lg font-bold text-gray-900 dark:text-white">คอมมิชชั่นสายงานคำนวณอย่างไร?</h4>
                     <i class="fas fa-chevron-down transition-transform" :class="{ 'rotate-180': openFaq === 4 }"></i>
                 </button>
                 <div x-show="openFaq === 4" x-cloak class="px-6 pb-6">
                     <p class="text-gray-700 dark:text-gray-300 mb-3">
-                        ระบบ MLM 5 ระดับพร้อม commission รวม 11.5%:
+                        ระบบสายงาน 5 ระดับพร้อม commission รวม 11.5%:
                     </p>
                     <ul class="list-disc list-inside space-y-1 text-sm text-gray-600 dark:text-gray-400 mb-3">
                         <li>Level 1 (Direct): 5%</li>
@@ -412,7 +412,7 @@
                 <h3 class="text-2xl font-bold mb-3">Multiple Revenue Streams</h3>
                 <ul class="space-y-2 text-sm text-white/90">
                     <li>• Staking: 30-120% APY passive income</li>
-                    <li>• MLM Commission: 11.5% from referrals</li>
+                    <li>• Network Commission: 11.5% from referrals</li>
                     <li>• Price appreciation: 100x target</li>
                     <li>• Platform fees redistribution to holders</li>
                 </ul>

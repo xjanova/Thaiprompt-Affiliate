@@ -75,25 +75,24 @@ class FortuneCommissionAdminService
     /**
      * สถิติรูปเดียวกับ FortuneCommission::getStats แต่นับจาก query ที่ส่งมา
      *   (หลังบ้านจันทราเห็นเฉพาะค่าแนะนำจากบิลจันทรา — getStats นับทั้งระบบ)
+     *   ยอดเงินรวมและยอดราย level ไม่นับรายการที่ถูกปฏิเสธ/ดึงคืน · total_count นับทุกสถานะ
      */
     public function statsFor(Builder $base): array
     {
-        $sum = fn (?string $status = null, ?int $level = null) => (float) (clone $base)
+        $sum = fn (string $status) => (float) (clone $base)->where('status', $status)->sum('amount');
+        $count = fn (?string $status = null) => (clone $base)
             ->when($status, fn ($q) => $q->where('status', $status))
-            ->when($level, fn ($q) => $q->where('level', $level))
-            ->sum('amount');
-        $count = fn (?string $status = null, ?int $level = null) => (clone $base)
-            ->when($status, fn ($q) => $q->where('status', $status))
-            ->when($level, fn ($q) => $q->where('level', $level))
             ->count();
+
+        $earned = (clone $base)->earned();
 
         return [
             'total_count' => $count(),
-            'total_amount' => $sum(),
-            'l1_count' => $count(null, 1),
-            'l1_amount' => $sum(null, 1),
-            'l2_count' => $count(null, 2),
-            'l2_amount' => $sum(null, 2),
+            'total_amount' => (float) (clone $earned)->sum('amount'),
+            'l1_count' => (clone $earned)->level1()->count(),
+            'l1_amount' => (float) (clone $earned)->level1()->sum('amount'),
+            'l2_count' => (clone $earned)->level2()->count(),
+            'l2_amount' => (float) (clone $earned)->level2()->sum('amount'),
             'pending_count' => $count(FortuneCommission::STATUS_PENDING),
             'pending_amount' => $sum(FortuneCommission::STATUS_PENDING),
             'approved_count' => $count(FortuneCommission::STATUS_APPROVED),
@@ -101,6 +100,7 @@ class FortuneCommissionAdminService
             'paid_count' => $count(FortuneCommission::STATUS_PAID),
             'paid_amount' => $sum(FortuneCommission::STATUS_PAID),
             'rejected_count' => $count(FortuneCommission::STATUS_REJECTED),
+            'rejected_amount' => $sum(FortuneCommission::STATUS_REJECTED),
         ];
     }
 
@@ -202,7 +202,7 @@ class FortuneCommissionAdminService
                         throw new \RuntimeException("บิล {$reading->bill_reference} คืนเงินลูกค้าแล้ว — จ่ายค่าแนะนำไม่ได้");
                     }
 
-                    $wallet = Wallet::where('user_id', $commission->user_id)->lockForUpdate()->first();
+                    $wallet = Wallet::personal()->where('user_id', $commission->user_id)->lockForUpdate()->first();
                     if (! $wallet) {
                         $wallet = Wallet::create([
                             'user_id' => $commission->user_id,
@@ -314,6 +314,10 @@ class FortuneCommissionAdminService
             'fortune_juntra_l1_percent' => (float) ($settings->fortune_juntra_l1_percent ?? 10),
             'fortune_juntra_l2_enabled' => (bool) ($settings->fortune_juntra_l2_enabled ?? true),
             'fortune_juntra_l2_percent' => (float) ($settings->fortune_juntra_l2_percent ?? 5),
+            'fortune_flat_plan_enabled' => $settings->isFortuneFlatPlanEnabled(),
+            'fortune_flat_min_bill' => $settings->fortuneFlatMinBill(),
+            'fortune_flat_l1_amount' => (float) ($settings->fortune_flat_l1_amount ?? 20),
+            'fortune_flat_l2_amount' => (float) ($settings->fortune_flat_l2_amount ?? 2),
             'fortune_central_fallback_enabled' => (bool) $settings->isFortuneCentralFallbackEnabled(),
         ];
     }

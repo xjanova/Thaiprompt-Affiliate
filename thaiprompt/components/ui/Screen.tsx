@@ -18,7 +18,6 @@
 import React from 'react';
 import {
   RefreshControl,
-  ScrollView,
   StatusBar,
   StyleSheet,
   View,
@@ -27,6 +26,8 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
+// ScrollView ที่น้อง Eve เลื่อนไปหาจุดที่สอนได้ (พฤติกรรมเหมือน ScrollView เดิมทุกอย่าง)
+import { EveDockButton, TourScrollView } from '@/components/eve/tour/EveTour';
 import { useTheme, spacing, typography } from '@/theme';
 import { Text } from './Text';
 import { RoyalHeader, GlassIconButton, OnHeaderProvider } from './RoyalHeader';
@@ -96,6 +97,8 @@ export const ScreenHeader: React.FC<ScreenHeaderProps> = ({
             <View style={styles.right}>{right}</View>
           </OnHeaderProvider>
         ) : null}
+        {/* น้อง Eve ที่ผู้ใช้ปิดปุ่มลอยไว้ */}
+        <EveDockButton />
       </View>
     </RoyalHeader>
   );
@@ -134,7 +137,7 @@ export const Screen: React.FC<ScreenProps> = ({
   const hasHeader = !!title;
 
   const body = scroll ? (
-    <ScrollView
+    <TourScrollView
       style={styles.flex}
       contentContainerStyle={[
         { paddingHorizontal: spacing.screen, paddingTop: hasHeader ? spacing.xl : spacing.sm, paddingBottom: bottomPad },
@@ -155,7 +158,7 @@ export const Screen: React.FC<ScreenProps> = ({
       }
     >
       {children}
-    </ScrollView>
+    </TourScrollView>
   ) : (
     <View style={[styles.flex, hasHeader && { paddingTop: spacing.sm }, contentStyle]}>{children}</View>
   );

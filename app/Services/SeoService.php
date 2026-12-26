@@ -95,7 +95,7 @@ class SeoService
             'url' => $siteUrl,
             // ไม่ได้ตั้งโลโก้ → ใช้เครื่องหมาย T ของแบรนด์ Thai Prompt (สี่เหลี่ยมจัตุรัส 512px ตามที่ Google แนะนำ)
             'logo' => $logo ? $this->getFullUrl($logo) : asset('images/brand/thaiprompt-mark.png'),
-            'description' => Setting::get('site_description', 'ระบบ Affiliate Marketing MLM อันดับ 1 ของไทย'),
+            'description' => Setting::get('site_description', 'ระบบ Affiliate Marketing และสายงาน อันดับ 1 ของไทย'),
             'contactPoint' => [
                 '@type' => 'ContactPoint',
                 'contactType' => 'customer service',
@@ -144,7 +144,7 @@ class SeoService
             'name' => $siteName,
             'url' => $siteUrl,
             'inLanguage' => app()->getLocale(),
-            'description' => Setting::get('site_description', 'ระบบ Affiliate Marketing MLM อันดับ 1 ของไทย'),
+            'description' => Setting::get('site_description', 'ระบบ Affiliate Marketing และสายงาน อันดับ 1 ของไทย'),
         ];
     }
 

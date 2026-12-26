@@ -73,7 +73,7 @@ return [
 
     /*
     | 🛵 ผู้ช่วยตั้งค่าตอบแทนไรเดอร์ของร้าน — AI แค่ "เรียบเรียงคำแนะนำภาษาไทย" (ตัวเลขมาจากสูตรเสมอ)
-    | ใช้ AI pool + ผู้ให้บริการเดียวกับตลาดสด (FreshMarketSetting ai_provider/ai_model)
+    | ใช้ AI pool + ผู้ให้บริการเดียวกับตลาดไทยพร้อม (FreshMarketSetting ai_provider/ai_model)
     */
     'rider_pay_ai' => [
         'enabled' => (bool) env('RIDER_PAY_AI_ENABLED', true),
@@ -92,6 +92,13 @@ return [
         'channel_access_token' => env('LINE_CHANNEL_ACCESS_TOKEN'),
         'fresh_market_add_friend_url' => env('LINE_FRESH_MARKET_ADD_FRIEND_URL'),
         'thaiprompt_add_friend_url' => env('LINE_THAIPROMPT_ADD_FRIEND_URL'),
+        // ให้หน้ายินยอม LINE Login ชวนเพิ่มเพื่อน OA (bot_prompt) หรือไม่
+        // LINE จะชวน OA ที่ "ผูกกับ Login channel" ใน LINE Developers ไม่ใช่ OA ของ Messaging token
+        // prod (2026-12-17): Login channel อยู่ provider จันทรา → ชวนเพิ่ม OA จันทรา จึงปิดไว้ก่อน
+        // เปิด (true) ได้เมื่อผูก Login channel กับ OA Thaiprompt แล้วเท่านั้น
+        'login_bot_prompt' => (bool) env('LINE_LOGIN_BOT_PROMPT', false),
+        // บอท AI (ai_bot_profiles.id) ที่ตอบแชทใน LINE OA หลัก — ว่าง = ใช้บอทของแอดมินตัวแรกที่เปิดอยู่
+        'main_ai_bot_id' => env('LINE_MAIN_AI_BOT_ID'),
     ],
 
     /*
@@ -195,23 +202,12 @@ return [
 
     'anthropic' => [
         'api_key' => env('ANTHROPIC_API_KEY', ''),
-        'model' => env('AI_MODEL_CLAUDE', 'claude-haiku-4-5-20251001'),
+        'model' => env('AI_MODEL_CLAUDE', 'claude-haiku-5-5'),
     ],
 
     'openai' => [
         'api_key' => env('OPENAI_API_KEY', ''),
-        'model' => env('AI_MODEL_OPENAI', 'gpt-4o-mini'),
-    ],
-
-    'gemini' => [
-        'api_key' => env('GEMINI_API_KEY', ''),
-        'model' => env('AI_MODEL_GEMINI', 'gemini-2.5-flash'),
-        'tts_model' => env('AI_TTS_MODEL', 'gemini-2.5-flash-preview-tts'),
-    ],
-
-    // แชทน้องหญิงในแอพ (Api\V1\AiChatApiController) — gemini / claude / openai
-    'nongying_chat' => [
-        'provider' => env('AI_PROVIDER', 'gemini'),
+        'model' => env('AI_MODEL_OPENAI', 'gpt-6-luna'),
     ],
 
     /*
@@ -236,13 +232,11 @@ return [
     | GitHub
     |--------------------------------------------------------------------------
     |
-    | token: อ่าน release ของ repo (app:backfill-releases) — ว่างได้ถ้า repo เป็น public
     | webhook_secret: ตรวจลายเซ็น webhook — ว่าง = ปฏิเสธ webhook ทั้งหมด
     |
     */
 
     'github' => [
-        'token' => env('GITHUB_TOKEN', ''),
         'webhook_secret' => env('GITHUB_WEBHOOK_SECRET', ''),
     ],
 
@@ -262,19 +256,6 @@ return [
 
     'ipqualityscore' => [
         'api_key' => env('IPQUALITYSCORE_API_KEY', ''),
-    ],
-
-    /*
-    |--------------------------------------------------------------------------
-    | Huggingface
-    |--------------------------------------------------------------------------
-    |
-    | token ดาวน์โหลดโมเดล AI ของแอพ thaiapp — รับได้ 3 ชื่อ env ตามที่เคยใช้กันมา
-    |
-    */
-
-    'huggingface' => [
-        'token' => env('HF_TOKEN') ?: env('HUGGING_FACE_TOKEN') ?: env('HUGGINGFACE_TOKEN') ?: '',
     ],
 
     'google_cloud' => [
@@ -350,11 +331,36 @@ return [
     |
     */
 
+    /*
+    | TPIX TRADE — แจ้งทันทีเมื่อผล KYC ของสมาชิกที่เคยอนุญาตให้ TPIX อ่านผล (OAuth scope kyc) เปลี่ยน
+    | ส่งแค่ sub (users.id) — TPIX ถามผลจริงกลับมาที่ /api/oauth/kyc ด้วย token ของสมาชิกคนนั้นเอง
+    | secret ต้องตรงกับ THAIPROMPT_WEBHOOK_SECRET ฝั่ง TPIX · ว่าง = ปิด (TPIX ยังถามเองทุก 10 นาทีเหมือนเดิม)
+    */
+    'tpix_kyc_webhook' => [
+        'url' => env('TPIX_KYC_WEBHOOK_URL', 'https://tpix.online/api/v1/kyc/thaiprompt/webhook'),
+        'secret' => env('TPIX_KYC_WEBHOOK_SECRET'),
+        // Passport client id ของ TPIX TRADE (prod = 3) — แจ้งเฉพาะสมาชิกที่มี token ของ client นี้
+        'client_id' => env('TPIX_OAUTH_CLIENT_ID', '3'),
+    ],
+
     'juntra' => [
         // เว็บแม่หมอจันทรา (โดเมนไทย จันทรา.online ในรูป punycode) — ปุ่ม/เมนู "ดูดวง" ทุกหน้าสาธารณะพาไปที่นี่
         'url' => rtrim((string) env('JUNTRA_URL', 'https://xn--82c4af5bzdj.online'), '/'),
         // ส่วนดูดวง/ไพ่ทาโรต์บนเว็บนี้ (/tarot/*, /horoscope/*) เด้งไปเว็บจันทราทั้งหมด — false = หน้าเดิมกลับมาทำงาน
         'redirect_fortune' => (bool) env('JUNTRA_REDIRECT_FORTUNE', true),
+        // 🌳 (2026-12-21) ลิงก์ดูผังจากแชทชี้ทางลัด จันทรา.online/go/mlm (ตรวจว่าทางลัดขึ้นแล้วก่อนใช้) — false = ลิงก์ gateway เดิม
+        'direct_network_links' => (bool) env('JUNTRA_DIRECT_NETWORK_LINKS', true),
+        // 🧾 (2026-11-10) สลิปที่ส่งในแชทเพจ (โหมด web-only ไม่มีบิลค้าง) → ตรวจ SlipOK แล้วส่งต่อให้เว็บจันทราเติมกระเป๋า
+        //    false = กลับไปแบบเดิม: เก็บรูปเป็นหลักฐาน + แจ้งแอดมิน (ไม่ยิง SlipOK)
+        'chat_slip_relay' => (bool) env('JUNTRA_CHAT_SLIP_RELAY', true),
+        // 🧾 (2026-11-24) ตรวจสลิปแล้ว "เก็บสิทธิ์" ให้ลูกค้าเลือกใช้ที่ไลน์หรือเว็บ (ใช้ได้ที่เดียว)
+        //    false = เติมกระเป๋าเว็บอัตโนมัติแบบเดิม (สลิปที่เก็บสิทธิ์ไว้แล้วยังกดเลือกได้ตามปกติ)
+        'chat_slip_choice' => (bool) env('JUNTRA_CHAT_SLIP_CHOICE', true),
+        // token กดกริ่งเฉพาะทาง ต้องตรงกับ THAIPROMPT_CHAT_SLIP_PING_TOKEN ฝั่ง juntraweb (อย่างน้อย 32 ตัว)
+        'chat_slip_ping_token' => env('JUNTRA_CHAT_SLIP_PING_TOKEN'),
+        // 🧭 (2026-11-14) โหมดง่าย — หน้าวิซาร์ดทีละขั้นพร้อมเสียงบนเว็บจันทรา (path ล้วน เช่น /easy)
+        //    ว่าง = ไม่แสดงปุ่ม "ให้แม่หมอพาทำ" ในแชท FB · เปิดหลังเว็บจันทรา deploy หน้า /easy แล้วเท่านั้น
+        'easy_mode_path' => (string) env('JUNTRA_EASY_MODE_PATH', ''),
         'server_client_ids' => array_values(array_filter(array_map(
             'trim',
             explode(',', (string) env('JUNTRA_SERVER_CLIENT_IDS', ''))

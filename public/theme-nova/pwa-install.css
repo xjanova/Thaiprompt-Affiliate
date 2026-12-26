@@ -1,0 +1,81 @@
+/*
+ * แถบชวนติดตั้งแอป (resources/views/components/pwa/install.blade.php)
+ * ไฟล์แยก เพราะใช้ข้ามธีม (หน้าแรก V4 / ล็อกอิน / สมาชิกโนวา / แอดมิน V4) ที่โหลด CSS ต่างกัน
+ * สีแบรนด์: กรมท่า #0C1A33 + ทอง
+ */
+.tp-pwa {
+    position: fixed;
+    left: 12px;
+    right: 12px;
+    bottom: calc(var(--tp-pwa-bottom, 16px) + env(safe-area-inset-bottom, 0px));
+    z-index: 9990;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    max-width: 460px;
+    margin: 0 auto;
+    padding: 12px 14px;
+    border-radius: 18px;
+    background: linear-gradient(180deg, #13284d, #0c1a33);
+    border: 1px solid rgba(245, 210, 127, 0.35);
+    box-shadow: 0 18px 40px rgba(6, 11, 28, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+    color: #fbf6ea;
+    font-family: Anuphan, Kanit, system-ui, -apple-system, 'Segoe UI', sans-serif;
+    opacity: 0;
+    transform: translateY(16px);
+    transition: opacity 0.22s ease, transform 0.22s ease;
+}
+.tp-pwa[hidden] { display: none; }
+.tp-pwa.is-in { opacity: 1; transform: none; }
+
+.tp-pwa__icon {
+    flex: 0 0 48px;
+    width: 48px;
+    height: 48px;
+    border-radius: 12px;
+    box-shadow: 0 0 0 1px rgba(245, 210, 127, 0.4);
+}
+.tp-pwa__body { flex: 1 1 auto; min-width: 0; }
+.tp-pwa__title { margin: 0 0 2px; font-size: 15px; font-weight: 700; color: #f5d27f; line-height: 1.3; }
+.tp-pwa__text { margin: 0; font-size: 13px; line-height: 1.45; color: rgba(246, 239, 221, 0.82); }
+.tp-pwa__text b { color: #fbf6ea; }
+.tp-pwa__share {
+    display: inline-flex;
+    vertical-align: -3px;
+    padding: 1px 3px;
+    border-radius: 5px;
+    background: rgba(255, 255, 255, 0.12);
+    color: #8fc2ff;
+}
+
+/* โหมด: prompt = มีปุ่มติดตั้ง · ios = บอกวิธีกดแชร์ */
+.tp-pwa[data-mode='prompt'] .tp-pwa__text--ios,
+.tp-pwa[data-mode='ios'] .tp-pwa__text--prompt,
+.tp-pwa[data-mode='ios'] .tp-pwa__go { display: none; }
+
+.tp-pwa__actions { display: flex; flex-direction: column; gap: 6px; flex: 0 0 auto; }
+.tp-pwa__go,
+.tp-pwa__close {
+    min-height: 36px;
+    padding: 0 16px;
+    border: 0;
+    border-radius: 999px;
+    font: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    white-space: nowrap;
+}
+.tp-pwa__go { background: linear-gradient(180deg, #fbe3a8, #d4a64a); color: #1a1405; }
+.tp-pwa__go:hover { filter: brightness(1.06); }
+.tp-pwa__close { background: transparent; color: rgba(246, 239, 221, 0.7); min-height: 28px; font-weight: 500; font-size: 13px; }
+.tp-pwa__close:hover { color: #fbf6ea; }
+.tp-pwa__go:focus-visible,
+.tp-pwa__close:focus-visible { outline: 2px solid #f5d27f; outline-offset: 2px; }
+
+@media (min-width: 768px) {
+    .tp-pwa { left: auto; right: 24px; bottom: 24px; margin: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .tp-pwa { transition: none; }
+}

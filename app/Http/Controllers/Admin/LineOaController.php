@@ -11,6 +11,15 @@ use Illuminate\Http\Request;
 class LineOaController extends Controller
 {
     /**
+     * ค่าเชื่อมต่อ LINE — แก้ได้เฉพาะ Super Admin (gate manage-login-security)
+     */
+    private const CONNECTION_FIELDS = [
+        'login_channel_id', 'channel_secret', 'clear_channel_secret', 'redirect_uri',
+        'mobile_login_channel_id', 'mobile_login_channel_secret', 'clear_mobile_login_channel_secret',
+        'messaging_channel_id', 'channel_access_token', 'clear_channel_access_token',
+    ];
+
+    /**
      * Show LINE OA settings page
      */
     public function index()
@@ -25,6 +34,11 @@ class LineOaController extends Controller
      */
     public function update(Request $request)
     {
+        // 🔒 หน้าจอของแอดมินธรรมดาไม่ส่งช่องกลุ่มนี้มา (ช่องที่ไม่ส่ง = คงค่าเดิม) · ส่งมา = ต้องเป็น Super Admin
+        if ($request->hasAny(self::CONNECTION_FIELDS)) {
+            $this->authorize('manage-login-security');
+        }
+
         $validated = $request->validate([
             'login_channel_id' => ['nullable', 'string', 'max:255'],
             'channel_secret' => ['nullable', 'string', 'max:255'],
@@ -44,6 +58,15 @@ class LineOaController extends Controller
             'registration_success_message' => ['nullable', 'string'],
             'is_active' => ['boolean'],
         ]);
+
+        // หน้าเว็บไม่พิมพ์รหัสลับเดิมกลับมา: เว้นว่าง = คงค่าเดิม · จะลบต้องติ๊กสั่งลบ
+        foreach (['channel_secret', 'mobile_login_channel_secret', 'channel_access_token'] as $secret) {
+            if ($request->boolean('clear_'.$secret)) {
+                $validated[$secret] = null;
+            } elseif (! $request->filled($secret)) {
+                unset($validated[$secret]);
+            }
+        }
 
         $settings = LineOaSetting::first();
 
@@ -96,11 +119,11 @@ class LineOaController extends Controller
         $query = \App\Models\LineLoginLog::with('user')
             ->orderBy('created_at', 'desc');
 
-        if ($request->has('action')) {
+        if ($request->filled('action')) {
             $query->where('action', $request->action);
         }
 
-        if ($request->has('search')) {
+        if ($request->filled('search')) {
             $query->where(function ($q) use ($request) {
                 $q->where('line_user_id', 'like', '%'.$request->search.'%')
                     ->orWhereHas('user', function ($q) use ($request) {
@@ -110,7 +133,7 @@ class LineOaController extends Controller
             });
         }
 
-        $logs = $query->paginate(50);
+        $logs = $query->paginate(50)->withQueryString();
 
         return view('admin.line-oa.logs', compact('logs'));
     }
@@ -124,66 +147,6 @@ class LineOaController extends Controller
         $results = $lineService->testConnection();
 
         return response()->json($results);
-    }
-
-    /**
-     * Quick update LINE OA settings (สำหรับ Quick Settings Panel)
-     *
-     * รับ PATCH request จาก Quick Settings Panel เพื่ออัพเดทการตั้งค่าแบบรวดเร็ว
-     * รองรับการอัพเดทเฉพาะ field ที่ส่งมา
-     *
-     * @return \Illuminate\Http\JsonResponse
-     */
-    public function quickUpdate(Request $request)
-    {
-        // ตรวจสอบข้อมูลที่ส่งมา (อนุญาตเฉพาะ boolean fields)
-        $validated = $request->validate([
-            'is_active' => ['sometimes', 'boolean'],
-            'enable_line_messaging' => ['sometimes', 'boolean'],
-            'require_line_registration' => ['sometimes', 'boolean'],
-        ]);
-
-        try {
-            // ดึงการตั้งค่าปัจจุบัน หรือสร้างใหม่ถ้ายังไม่มี
-            $settings = LineOaSetting::first();
-
-            if (! $settings) {
-                $settings = LineOaSetting::create(array_merge([
-                    'is_active' => false,
-                    'enable_line_messaging' => false,
-                    'require_line_registration' => false,
-                ], $validated));
-            } else {
-                // อัพเดทเฉพาะ fields ที่ส่งมา
-                $settings->update($validated);
-            }
-
-            // ล้าง cache
-            LineOaSetting::clearCache();
-
-            // สร้างข้อความแจ้งเตือนตามการเปลี่ยนแปลง
-            $message = $this->generateQuickUpdateMessage($validated);
-
-            return response()->json([
-                'success' => true,
-                'message' => $message,
-                'settings' => [
-                    'is_active' => $settings->is_active,
-                    'enable_line_messaging' => $settings->enable_line_messaging,
-                    'require_line_registration' => $settings->require_line_registration,
-                ],
-            ]);
-        } catch (\Exception $e) {
-            \Log::error('LINE Quick Update Error: '.$e->getMessage(), [
-                'request' => $request->all(),
-                'trace' => $e->getTraceAsString(),
-            ]);
-
-            return response()->json([
-                'success' => false,
-                'message' => 'ไม่สามารถอัพเดทการตั้งค่าได้: '.$e->getMessage(),
-            ], 500);
-        }
     }
 
     /**

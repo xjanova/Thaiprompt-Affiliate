@@ -1,160 +1,93 @@
-{{--
-/**
- * หน้า Device & Browser Analytics
- */
---}}
+@extends('layouts.admin-royal')
 
-@extends('layouts.admin-v3')
-
-@section('title', 'Device Analytics')
+@section('title', 'อุปกรณ์และเบราว์เซอร์')
 
 @section('content')
-<div class="container mx-auto px-4 py-8">
-    {{-- Header --}}
-    <div class="flex flex-col md:flex-row md:items-center md:justify-between mb-8">
-        <div>
-            <h1 class="text-3xl font-bold text-gray-900 dark:text-white flex items-center gap-3">
-                <span class="text-3xl">📱</span>
-                อุปกรณ์และ Browser
-            </h1>
-            <p class="mt-2 text-gray-600 dark:text-gray-400">
-                วิเคราะห์อุปกรณ์ที่ผู้เข้าชมใช้
-            </p>
-        </div>
+@php
+    $deviceNames = ['desktop' => ['คอมพิวเตอร์', 'fa-desktop'], 'mobile' => ['มือถือ', 'fa-mobile-screen'], 'tablet' => ['แท็บเล็ต', 'fa-tablet-screen-button']];
+    $groups = [
+        ['id' => 'browserChart', 'title' => 'เบราว์เซอร์ที่ใช้', 'icon' => 'fa-globe', 'col' => 'เบราว์เซอร์', 'field' => 'browser', 'rows' => $browserStats],
+        ['id' => 'platformChart', 'title' => 'ระบบปฏิบัติการ', 'icon' => 'fa-laptop', 'col' => 'ระบบ', 'field' => 'platform', 'rows' => $platformStats],
+    ];
+@endphp
 
-        <div class="mt-4 md:mt-0 flex items-center gap-4">
-            <select onchange="window.location.href = '?period=' + this.value"
-                    class="px-4 py-2 bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded-lg">
-                <option value="7days" {{ $period === '7days' ? 'selected' : '' }}>7 วันล่าสุด</option>
-                <option value="30days" {{ $period === '30days' ? 'selected' : '' }}>30 วันล่าสุด</option>
-            </select>
+<x-royal.page-header title="อุปกรณ์และเบราว์เซอร์" icon="fa-mobile-screen" sub="อุปกรณ์ที่ผู้เข้าชมใช้ (ไม่นับบอต)">
+    @include('admin.analytics.page-views._period')
+</x-royal.page-header>
 
-            <a href="{{ route('admin.analytics.page-views.index') }}"
-               class="px-4 py-2 bg-gray-600 hover:bg-gray-700 text-white rounded-lg flex items-center gap-2 transition">
-                <i class="fas fa-arrow-left"></i>
-                <span>กลับ</span>
-            </a>
-        </div>
-    </div>
+<div class="space-y-4 md:space-y-5">
+    @include('admin.analytics.page-views._tabs')
 
-    {{-- Device Cards --}}
-    <div class="grid grid-cols-1 sm:grid-cols-3 gap-6 mb-8">
-        @foreach($deviceStats as $device)
+    @if($deviceStats->isNotEmpty())
         @php
-            $icons = ['desktop' => '🖥️', 'mobile' => '📱', 'tablet' => '📲'];
-            $colors = ['desktop' => 'from-blue-500 to-blue-600', 'mobile' => 'from-green-500 to-green-600', 'tablet' => 'from-purple-500 to-purple-600'];
-            $icon = $icons[$device->device_type] ?? '📟';
-            $color = $colors[$device->device_type] ?? 'from-gray-500 to-gray-600';
+            $deviceItems = $deviceStats->map(function ($device) use ($deviceNames) {
+                $meta = $deviceNames[$device->device_type] ?? [$device->device_type ?: 'ไม่ทราบ', 'fa-circle-question'];
+
+                return ['label' => $meta[0], 'icon' => $meta[1], 'value' => number_format($device->views), 'unit' => 'ครั้ง'];
+            })->values()->all();
         @endphp
-        <div class="bg-gradient-to-r {{ $color }} rounded-xl shadow-lg p-6 text-white">
-            <div class="flex items-center justify-between">
-                <div>
-                    <p class="text-lg opacity-90">{{ ucfirst($device->device_type ?? 'Unknown') }}</p>
-                    <p class="text-4xl font-bold mt-2">{{ number_format($device->views) }}</p>
+        <x-royal.stats :items="$deviceItems" />
+    @endif
+
+    <div class="grid xl:grid-cols-2 gap-4 md:gap-5">
+        @foreach($groups as $group)
+            <x-royal.card :title="$group['title']" :icon="$group['icon']" flush>
+                @if($group['rows']->isNotEmpty())
+                    {{-- แท่งแนวนอนสีเดียว: หมวดมีได้หลายสิบ ใช้สีแยกหมวดไม่ไหว --}}
+                    <div class="px-5 pb-3"><div class="relative h-64"><canvas id="{{ $group['id'] }}" role="img" aria-label="กราฟ{{ $group['title'] }}"></canvas></div></div>
+                @endif
+                <div class="tr-table-wrap">
+                    <table class="tr-table">
+                        <thead><tr><th>{{ $group['col'] }}</th><th class="num">ครั้ง</th></tr></thead>
+                        <tbody>
+                            @forelse($group['rows'] as $row)
+                                <tr>
+                                    <td data-label="{{ $group['col'] }}">{{ $row->{$group['field']} }}</td>
+                                    <td data-label="ครั้ง" class="num">{{ number_format($row->views) }}</td>
+                                </tr>
+                            @empty
+                                <tr><td colspan="2" class="full"><x-royal.empty /></td></tr>
+                            @endforelse
+                        </tbody>
+                    </table>
                 </div>
-                <span class="text-5xl">{{ $icon }}</span>
-            </div>
-        </div>
+            </x-royal.card>
         @endforeach
     </div>
-
-    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {{-- Browser Stats --}}
-        <div class="bg-white dark:bg-gray-800 rounded-xl shadow-lg border border-gray-200 dark:border-gray-700 overflow-hidden">
-            <div class="p-6 border-b border-gray-200 dark:border-gray-700">
-                <h3 class="text-lg font-semibold text-gray-900 dark:text-white flex items-center gap-2">
-                    <span>🌐</span>
-                    Browser ที่ใช้
-                </h3>
-            </div>
-            <div class="p-6">
-                <div class="h-64">
-                    <canvas id="browserChart"></canvas>
-                </div>
-            </div>
-            <div class="overflow-x-auto">
-                <table class="w-full">
-                    <tbody class="divide-y divide-gray-200 dark:divide-gray-700">
-                        @foreach($browserStats as $browser)
-                        <tr class="hover:bg-gray-50 dark:hover:bg-gray-700/30">
-                            <td class="px-6 py-3 text-sm text-gray-900 dark:text-white">{{ $browser->browser }}</td>
-                            <td class="px-6 py-3 text-right text-sm font-semibold text-blue-600 dark:text-blue-400">{{ number_format($browser->views) }}</td>
-                        </tr>
-                        @endforeach
-                    </tbody>
-                </table>
-            </div>
-        </div>
-
-        {{-- Platform Stats --}}
-        <div class="bg-white dark:bg-gray-800 rounded-xl shadow-lg border border-gray-200 dark:border-gray-700 overflow-hidden">
-            <div class="p-6 border-b border-gray-200 dark:border-gray-700">
-                <h3 class="text-lg font-semibold text-gray-900 dark:text-white flex items-center gap-2">
-                    <span>💻</span>
-                    ระบบปฏิบัติการ
-                </h3>
-            </div>
-            <div class="p-6">
-                <div class="h-64">
-                    <canvas id="platformChart"></canvas>
-                </div>
-            </div>
-            <div class="overflow-x-auto">
-                <table class="w-full">
-                    <tbody class="divide-y divide-gray-200 dark:divide-gray-700">
-                        @foreach($platformStats as $platform)
-                        <tr class="hover:bg-gray-50 dark:hover:bg-gray-700/30">
-                            <td class="px-6 py-3 text-sm text-gray-900 dark:text-white">{{ $platform->platform }}</td>
-                            <td class="px-6 py-3 text-right text-sm font-semibold text-purple-600 dark:text-purple-400">{{ number_format($platform->views) }}</td>
-                        </tr>
-                        @endforeach
-                    </tbody>
-                </table>
-            </div>
-        </div>
-    </div>
 </div>
+@endsection
 
 @push('scripts')
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 <script>
-document.addEventListener('DOMContentLoaded', function() {
-    const browserData = @json($browserStats);
-    new Chart(document.getElementById('browserChart').getContext('2d'), {
-        type: 'doughnut',
-        data: {
-            labels: browserData.map(d => d.browser),
-            datasets: [{
-                data: browserData.map(d => d.views),
-                backgroundColor: ['#3b82f6', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#ec4899', '#06b6d4', '#84cc16'],
-                borderWidth: 0,
-            }]
-        },
-        options: {
-            responsive: true,
-            maintainAspectRatio: false,
-            plugins: { legend: { position: 'right', labels: { boxWidth: 12 } } }
-        }
-    });
+(function () {
+    const sets = {
+        browserChart: @json($browserStats->map(fn ($r) => ['label' => $r->browser, 'views' => (int) $r->views])->values()),
+        platformChart: @json($platformStats->map(fn ($r) => ['label' => $r->platform, 'views' => (int) $r->views])->values()),
+    };
+    const css = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+    let charts = [];
 
-    const platformData = @json($platformStats);
-    new Chart(document.getElementById('platformChart').getContext('2d'), {
-        type: 'doughnut',
-        data: {
-            labels: platformData.map(d => d.platform),
-            datasets: [{
-                data: platformData.map(d => d.views),
-                backgroundColor: ['#8b5cf6', '#ec4899', '#06b6d4', '#84cc16', '#f97316', '#3b82f6', '#10b981', '#ef4444'],
-                borderWidth: 0,
-            }]
-        },
-        options: {
-            responsive: true,
-            maintainAspectRatio: false,
-            plugins: { legend: { position: 'right', labels: { boxWidth: 12 } } }
-        }
-    });
-});
+    function render() {
+        if (typeof Chart === 'undefined') return;
+        charts.forEach((c) => c.destroy());
+        charts = [];
+        Chart.defaults.font.family = css('--tr-font');
+        const axis = { ticks: { color: css('--tr-muted') }, grid: { color: css('--tr-line') } };
+        Object.entries(sets).forEach(([id, rows]) => {
+            const canvas = document.getElementById(id);
+            if (!canvas) return;
+            const top = rows.slice(0, 8);
+            charts.push(new Chart(canvas, {
+                type: 'bar',
+                data: { labels: top.map((r) => r.label), datasets: [{ label: 'ครั้ง', data: top.map((r) => r.views), backgroundColor: css('--tr-chart'), borderRadius: 4 }] },
+                options: { indexAxis: 'y', responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { x: { ...axis, beginAtZero: true }, y: axis } },
+            }));
+        });
+    }
+
+    render();
+    new MutationObserver(render).observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+})();
 </script>
 @endpush
-@endsection

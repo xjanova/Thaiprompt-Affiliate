@@ -6,6 +6,7 @@ use App\Models\AiBotProfile;
 use App\Models\AiConversation;
 use App\Models\AiMessage;
 use App\Models\User;
+use Illuminate\Support\Facades\Log;
 
 class ConversationManager
 {
@@ -21,8 +22,28 @@ class ConversationManager
         $this->aiService = AiServiceFactory::createFromBot($bot);
 
         // Initialize RAG service if knowledge base is enabled
-        $this->ragService = $bot->enable_knowledge_base ? new RagService : null;
+        // 🩹 (2026-12-16) สร้าง RagService ไม่ได้ (เช่น ไม่มี provider OpenAI สำหรับ embedding)
+        //   ต้องไม่ทำให้แชททั้งหมดล้ม → ตอบต่อแบบไม่มีคลังความรู้ และเขียน log ไว้
+        $this->ragService = null;
+        if ($bot->enable_knowledge_base) {
+            try {
+                $this->ragService = new RagService;
+            } catch (\Throwable $e) {
+                Log::warning('ConversationManager: เปิดคลังความรู้ไม่ได้ ตอบต่อโดยไม่ใช้คลังความรู้', [
+                    'bot_id' => $bot->id,
+                    'error' => $e->getMessage(),
+                ]);
+            }
+        }
     }
+
+    /**
+     * จำนวนข้อความย้อนหลังสูงสุดที่ส่งให้ AI ต่อครั้ง
+     *
+     * 🩹 (2026-12-16) เดิมคิดจาก context window ของโมเดล (70% / 200 tokens)
+     *   โมเดลใหม่ context 1M tokens → ส่งย้อนหลังได้ ~3,600 ข้อความ ค่าใช้จ่ายโตไม่หยุด
+     */
+    private const MAX_CONTEXT_MESSAGES = 20;
 
     /**
      * เริ่มบทสนทนาใหม่
@@ -78,7 +99,7 @@ class ConversationManager
 
         if (! $response['success']) {
             // บันทึก error
-            $this->aiService->logUsage(
+            $this->safeLogUsage(
                 $conversation,
                 ['messages' => $messages],
                 $response,
@@ -93,6 +114,25 @@ class ConversationManager
             ];
         }
 
+        // AI ตอบกลับมา "สำเร็จ" แต่เนื้อหาว่าง (เกิดได้กับโมเดล reasoning ที่ใช้โควตา token ไปกับการคิดจนหมด)
+        // ถือเป็นความล้มเหลว: ไม่บันทึกข้อความว่างลงประวัติ (รอบถัดไปผู้ให้บริการบางรายปฏิเสธประวัติที่มีข้อความว่าง)
+        // และให้ผู้เรียกส่งข้อความขออภัยแทนการส่งข้อความว่างให้ลูกค้า
+        if (trim((string) ($response['content'] ?? '')) === '') {
+            $this->safeLogUsage(
+                $conversation,
+                ['messages' => $messages],
+                $response,
+                $responseTime,
+                'error',
+                'AI returned an empty reply'
+            );
+
+            return [
+                'success' => false,
+                'error' => 'AI returned an empty reply',
+            ];
+        }
+
         // บันทึกคำตอบจาก AI
         $assistantMessage = $conversation->addMessage('assistant', $response['content'], [
             'tokens_used' => $response['usage']['total_tokens'] ?? 0,
@@ -102,7 +142,7 @@ class ConversationManager
         ]);
 
         // บันทึก usage log
-        $this->aiService->logUsage(
+        $this->safeLogUsage(
             $conversation,
             ['messages' => $messages],
             $response,
@@ -112,12 +152,19 @@ class ConversationManager
 
         // Log RAG usage if applicable
         if ($ragResult && ! empty($ragResult['chunks_used']) && $ragResult['chunks_used']->isNotEmpty()) {
-            $this->ragService->logUsage(
-                $conversation,
-                $assistantMessage,
-                $userMessage,
-                $ragResult
-            );
+            try {
+                $this->ragService->logUsage(
+                    $conversation,
+                    $assistantMessage,
+                    $userMessage,
+                    $ragResult
+                );
+            } catch (\Throwable $e) {
+                Log::warning('ConversationManager: บันทึกการใช้คลังความรู้ไม่สำเร็จ', [
+                    'conversation_id' => $conversation->id,
+                    'error' => $e->getMessage(),
+                ]);
+            }
         }
 
         return [
@@ -131,6 +178,29 @@ class ConversationManager
     }
 
     /**
+     * บันทึก usage log โดยไม่ให้ความผิดพลาดของการบันทึกไปขวางการส่งคำตอบให้ลูกค้า
+     *
+     * 🩹 (2026-12-16) การบันทึกเป็นงานเสริม ถ้าพัง (DB/คอลัมน์/สิทธิ์เมธอด) ต้องเขียน log แล้วไปต่อ
+     */
+    private function safeLogUsage(
+        AiConversation $conversation,
+        array $request,
+        array $response,
+        float $responseTimeMs,
+        string $status = 'success',
+        ?string $errorMessage = null
+    ): void {
+        try {
+            $this->aiService->logUsage($conversation, $request, $response, $responseTimeMs, $status, $errorMessage);
+        } catch (\Throwable $e) {
+            Log::warning('ConversationManager: บันทึก AI usage log ไม่สำเร็จ', [
+                'conversation_id' => $conversation->id,
+                'error' => $e->getMessage(),
+            ]);
+        }
+    }
+
+    /**
      * สร้าง context สำหรับส่งไปยัง AI
      */
     private function buildContext(AiConversation $conversation, array $options): array
@@ -138,21 +208,36 @@ class ConversationManager
         $messages = [];
 
         // เพิ่ม system prompt
-        if ($this->bot->system_prompt) {
+        // extra_system_prompt = กติกาเฉพาะช่องทาง (เช่น LINE ไม่แสดง markdown) ที่ผู้เรียกแนบมา
+        // ต่อท้ายคำสั่งของบอทเป็นข้อความ system ก้อนเดียว (ผู้ให้บริการบางรายรับ system ได้ก้อนเดียว)
+        $systemPrompt = trim((string) ($this->bot->system_prompt ?? ''));
+        $extraSystemPrompt = trim((string) ($options['extra_system_prompt'] ?? ''));
+        if ($extraSystemPrompt !== '') {
+            $systemPrompt = $systemPrompt === '' ? $extraSystemPrompt : $systemPrompt."\n\n".$extraSystemPrompt;
+        }
+
+        if ($systemPrompt !== '') {
             $messages[] = [
                 'role' => 'system',
-                'content' => $this->bot->system_prompt,
+                'content' => $systemPrompt,
             ];
         }
 
         // ดึงข้อความล่าสุด (จำกัดจำนวนตาม context_size)
         $contextSize = $options['context_size'] ?? $this->getOptimalContextSize();
+        $contextSize = max(1, min((int) $contextSize, self::MAX_CONTEXT_MESSAGES));
 
         $recentMessages = $conversation->messages()
-            ->orderBy('created_at', 'desc')
+            // messages() เรียงเก่า→ใหม่มาแล้ว ต้องใช้ reorder() ไม่งั้นได้ข้อความเก่าสุดแทนข้อความล่าสุด
+            ->reorder('created_at', 'desc')
+            // คำถามกับคำตอบมักถูกบันทึกในวินาทีเดียวกัน — เรียงด้วย created_at อย่างเดียวลำดับจะสลับได้
+            // (AI เห็นคำตอบมาก่อนคำถาม หรือข้อความล่าสุดไม่ใช่ของลูกค้า) จึงต้องเรียง id กำกับ
+            ->orderBy('id', 'desc')
             ->limit($contextSize)
             ->get()
             ->reverse()
+            // ตัดหัวตรงคำตอบพอดี = AI เห็นคำตอบที่ไม่มีคำถาม → เริ่มที่ข้อความของลูกค้าเสมอ
+            ->skipUntil(fn (AiMessage $message) => $message->role === 'user')
             ->values();
 
         foreach ($recentMessages as $message) {
@@ -180,6 +265,9 @@ class ConversationManager
      */
     private function getAiOptions(array $overrides = []): array
     {
+        // ตัวเลือกที่ใช้ภายใน ConversationManager เอง ไม่ใช่พารามิเตอร์ของโมเดล → ไม่ส่งต่อให้ผู้ให้บริการ AI
+        unset($overrides['extra_system_prompt']);
+
         return array_merge([
             'temperature' => $this->bot->temperature ?? 0.7,
             'max_tokens' => $this->bot->max_tokens ?? 2000,
@@ -225,7 +313,7 @@ class ConversationManager
      */
     public function pruneOldMessages(AiConversation $conversation, int $keepLast = 50): int
     {
-        $allMessages = $conversation->messages()->orderBy('created_at', 'desc')->get();
+        $allMessages = $conversation->messages()->reorder('created_at', 'desc')->orderBy('id', 'desc')->get();
 
         if ($allMessages->count() <= $keepLast) {
             return 0;

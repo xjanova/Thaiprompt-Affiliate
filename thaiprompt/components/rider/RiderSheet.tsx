@@ -9,9 +9,9 @@
 import React from 'react';
 import { KeyboardAvoidingView, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Text } from '@/components/ui/Text';
-import Animated, { SlideInDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { IconSlot } from '@/components/ui';
+import { SheetEntrance, useBackdropGuard } from '@/components/ui/SheetEntrance';
 import { useTheme, spacing, radii, typography, shadowStyle, toneColors, type Tone } from '@/theme';
 
 export interface RiderSheetProps {
@@ -43,6 +43,7 @@ export const RiderSheet: React.FC<RiderSheetProps> = ({
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const t = toneColors(tone, colors);
+  const guardBackdrop = useBackdropGuard(visible);
 
   const close = () => {
     if (!busy) onClose();
@@ -54,13 +55,11 @@ export const RiderSheet: React.FC<RiderSheetProps> = ({
       <KeyboardAvoidingView style={styles.root} behavior="padding">
         <Pressable
           style={[StyleSheet.absoluteFill, { backgroundColor: colors.overlay }]}
-          onPress={close}
+          onPress={guardBackdrop(close)}
           accessibilityRole="button"
           accessibilityLabel="ปิด"
         />
-        <Animated.View
-          entering={SlideInDown.springify().damping(18)}
-          accessibilityViewIsModal
+        <SheetEntrance
           style={[
             styles.sheet,
             {
@@ -99,7 +98,7 @@ export const RiderSheet: React.FC<RiderSheetProps> = ({
           </ScrollView>
 
           {!!footer && <View style={styles.footer}>{footer}</View>}
-        </Animated.View>
+        </SheetEntrance>
       </KeyboardAvoidingView>
     </Modal>
   );

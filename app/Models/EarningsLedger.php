@@ -113,14 +113,6 @@ class EarningsLedger extends Model
     }
 
     /**
-     * คำขอเบิกเงิน
-     */
-    public function payoutRequest(): BelongsTo
-    {
-        return $this->belongsTo(PayoutRequest::class);
-    }
-
-    /**
      * Wallet Transaction
      */
     public function walletTransaction(): BelongsTo
@@ -204,19 +196,6 @@ class EarningsLedger extends Model
     }
 
     /**
-     * ทำให้จ่ายแล้ว
-     */
-    public function markAsPaid(int $payoutRequestId, ?int $walletTransactionId = null): bool
-    {
-        return $this->update([
-            'status' => self::STATUS_PAID,
-            'paid_at' => now(),
-            'payout_request_id' => $payoutRequestId,
-            'wallet_transaction_id' => $walletTransactionId,
-        ]);
-    }
-
-    /**
      * ระงับ
      */
     public function hold(): bool
@@ -272,7 +251,7 @@ class EarningsLedger extends Model
         return match ($this->earning_type) {
             self::TYPE_SELLER_SALE => 'รายได้จากการขาย',
             self::TYPE_SERVICE_PROVIDER => 'รายได้จากบริการ',
-            self::TYPE_MLM_COMMISSION => 'คอมมิชชัน MLM',
+            self::TYPE_MLM_COMMISSION => 'คอมมิชชันสายงาน',
             self::TYPE_AFFILIATE_COMMISSION => 'คอมมิชชัน Affiliate',
             self::TYPE_REFERRAL_BONUS => 'โบนัสแนะนำ',
             self::TYPE_OTHER => 'อื่นๆ',

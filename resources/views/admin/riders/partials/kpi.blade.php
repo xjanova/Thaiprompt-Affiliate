@@ -12,23 +12,23 @@
         'violet' => '--w-violet',
     ][$kpiTone ?? ''] ?? null;
     $kpiTileStyle = $kpiVar
-        ? 'background:linear-gradient(135deg, var('.$kpiVar.'), color-mix(in srgb, var('.$kpiVar.') 70%, var(--ink)));'
+        ? 'background:var('.$kpiVar.');'
         : '';
     $kpiTag = ! empty($kpiHref) ? 'a' : 'div';
 @endphp
 <{{ $kpiTag }} @if(! empty($kpiHref)) href="{{ $kpiHref }}" @endif class="tp-card {{ ! empty($kpiHref) ? 'tp-card-hover' : '' }}"
      style="padding:16px; display:flex; align-items:center; gap:12px; text-decoration:none; color:var(--ink); position:relative; min-width:0;">
-    <span class="tp-tile" style="width:42px; height:42px; font-size:17px; {{ $kpiTileStyle }}">
+    <span class="grid shrink-0 place-items-center rounded-xl border border-tr-gold-line bg-tr-raised text-tr-gold-ink w-[42px] h-[42px] text-base" style="{{ $kpiTileStyle }}">
         <i class="fas {{ $kpiIcon ?? 'fa-chart-simple' }}"></i>
     </span>
-    <span style="min-width:0;">
-        <span class="tp-num" style="display:block; font-size:clamp(17px,2.1vw,23px); font-weight:800; line-height:1.15; overflow-wrap:anywhere;">{{ $kpiValue ?? '0' }}</span>
-        <span style="display:block; font-size:12px; color:var(--ink2); margin-top:3px;">{{ $kpiLabel ?? '' }}</span>
+    <span class="min-w-0">
+        <span class="text-2xl tr-num block font-bold leading-tight" style="overflow-wrap:anywhere">{{ $kpiValue ?? '0' }}</span>
+        <span class="block text-xs text-tr-muted mt-0.5">{{ $kpiLabel ?? '' }}</span>
         @if (! empty($kpiHint))
-            <span style="display:block; font-size:11px; color:var(--ink2); opacity:.85;">{{ $kpiHint }}</span>
+            <span class="block text-xs text-tr-muted opacity-85">{{ $kpiHint }}</span>
         @endif
     </span>
     @if (! empty($kpiPulse))
-        <span style="position:absolute; top:12px; right:12px; width:9px; height:9px; border-radius:50%; background:var({{ $kpiVar ?? '--w-warn' }}); animation:tpPulse 1.4s ease-in-out infinite;"></span>
+        <span class="absolute w-[9px] h-[9px] rounded-full" style="top:12px; right:12px; background:var({{ $kpiVar ?? '--w-warn' }}); animation:tpPulse 1.4s ease-in-out infinite"></span>
     @endif
 </{{ $kpiTag }}>

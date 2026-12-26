@@ -48,6 +48,16 @@ class FortuneCelticAftercareClose extends Command
         $limit = (int) $this->option('limit');
         $specificId = $this->option('id');
 
+        // ⏸️ (2026-10-06, bug-hunt L11) ปิดเทคโอเวอร์ที่หมดเวลาแล้วก่อนตัดสิน — ตอนปิดจะเลื่อนนาฬิกาเซสชันที่จ่ายแล้ว
+        //    ออกไปเท่าช่วงที่แอดมินคุย · ไม่งั้นรอบนี้ปิดเซสชันทิ้งก่อน expire-conversations (ทุก 5 นาที) มาเลื่อนให้
+        if (! $dry) {
+            try {
+                app(\App\Services\FortuneTakeoverService::class)->cleanupExpired();
+            } catch (\Throwable $e) {
+                // ไม่ critical — expire-conversations กวาดให้ภายใน 5 นาที
+            }
+        }
+
         $settings = FortuneTellingSetting::getSettings();
 
         if (! $settings->isCelticAftercareEnabled()) {
@@ -90,6 +100,11 @@ class FortuneCelticAftercareClose extends Command
 
         foreach ($candidates as $reading) {
             try {
+                // 🤫 (2026-10-06) แอดมินเทคโอเวอร์ลูกค้าคนนี้อยู่ → ข้าม (ไม่เรียก AI · ไม่เพิ่มตัวนับ · ไม่ปิดบิล · ไม่ส่ง) — จบเทคโอเวอร์แล้วรอบถัดไปทำต่อ
+                if (\App\Services\Fortune\TakeoverSendGuard::readingIsTakenOver($reading)) {
+                    continue;
+                }
+
                 $platform = $reading->platform
                     ?? (\App\Services\Fortune\FortuneRecipient::platformFromUserId((string) ($reading->platform_user_id ?? $reading->facebook_user_id ?? '')));
                 $userId = $reading->platform_user_id ?? $reading->facebook_user_id;

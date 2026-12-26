@@ -142,12 +142,68 @@ class LineFortuneWebhookController extends Controller
             'source' => $event['source'] ?? null,
         ]);
 
+        // 🤫 (2026-10-06) ผูก replyToken → เจ้าของ เพื่อให้ replyMessage() รู้ว่ากำลังตอบใคร (ด่านเทคโอเวอร์ชั้นส่ง)
+        $eventUserId = $event['source']['userId'] ?? null;
+        \App\Services\Fortune\TakeoverSendGuard::bindReplyToken($event['replyToken'] ?? null, 'line', $eventUserId);
+
+        // 🤫 (2026-10-06, เจ้าของสั่ง) แอดมินเทคโอเวอร์อยู่ → บอทเงียบสนิทก่อนทุกด่าน/ทุก flow
+        //    (กลับทิศ 2026-05-17 ที่ปล่อยปุ่ม/flow จ่ายเงินผ่าน) — ข้อความจดแชทล็อก + park + เก็บรูปเงียบ ๆ
+        //    ⚠️ ไม่เผา replyToken ตรงนี้ — ไม่มีอะไรส่ง (unfollow ไม่มีอะไรส่งอยู่แล้ว ปล่อยผ่าน)
+        if (in_array($eventType, ['message', 'postback', 'follow'], true)
+            && \App\Services\Fortune\TakeoverIngress::intercept('line', $eventUserId, $this->takeoverIngressPayload($event))) {
+            // ฝาก token ที่ไม่ได้ใช้ไว้ ~55 วิ — แอดมินคืนงานทันเวลา = กล่อง "ทำต่อได้เลย" ตอบฟรีแทน push
+            if ($eventUserId && ! empty($event['replyToken'])) {
+                \App\Services\Fortune\ReplyTokenVault::remember('line', $eventUserId, $event['replyToken']);
+            }
+
+            return;
+        }
+
         match ($eventType) {
             'message' => $this->handleMessageEvent($event),
             'follow' => $this->handleFollowEvent($event),
             'unfollow' => $this->handleUnfollowEvent($event),
             'postback' => $this->handlePostbackEvent($event),
             default => Log::debug('LINE Webhook: Unhandled event type', ['type' => $eventType]),
+        };
+    }
+
+    /**
+     * 🤫 (2026-10-06) แปลง LINE event → ข้อมูลขาเข้าของ TakeoverIngress (ชนิด/ข้อความ/ตัวโหลดรูปแบบขี้เกียจ)
+     *
+     * รูป LINE ไม่มี URL สาธารณะ — ต้องโหลดผ่าน content API (ใช้ token) → ส่งเป็น closure ให้โหลดเฉพาะตอนถูกเทคโอเวอร์
+     *
+     * @return array<string, mixed>
+     */
+    protected function takeoverIngressPayload(array $event): array
+    {
+        $type = (string) ($event['type'] ?? '');
+
+        if ($type === 'postback') {
+            $data = (string) ($event['postback']['data'] ?? '');
+
+            return ['kind' => 'postback', 'title' => $data, 'payload' => $data];
+        }
+
+        if ($type === 'follow') {
+            return ['kind' => 'follow'];
+        }
+
+        $message = (array) ($event['message'] ?? []);
+        $messageType = (string) ($message['type'] ?? '');
+        $messageId = (string) ($message['id'] ?? '');
+
+        return match ($messageType) {
+            'text' => ['kind' => 'text', 'text' => (string) ($message['text'] ?? '')],
+            'image' => [
+                'kind' => 'image',
+                'image_fetcher' => $messageId !== '' ? fn () => $this->downloadLineImageAsBase64($messageId) : null,
+            ],
+            'sticker' => ['kind' => 'sticker'],
+            'audio' => ['kind' => 'audio'],
+            'video' => ['kind' => 'video'],
+            'file' => ['kind' => 'file'],
+            default => ['kind' => 'other'],
         };
     }
 
@@ -570,6 +626,17 @@ class LineFortuneWebhookController extends Controller
         // ========================================
         if (preg_match('/^ref_([A-Za-z0-9]{32})$/i', trim($messageText), $matches)) {
             $this->handleReferralTokenMessage($userId, $matches[1], $replyToken);
+
+            return;
+        }
+
+        // ========================================
+        // 🧾 (2026-11-24) รหัสสิทธิ์จากสลิปที่ส่งในแชทเพจเฟซบุ๊ค (FB-XXXXXXXX) — ใช้ได้ครั้งเดียว
+        //   ลูกค้าแตะปุ่ม "ใช้ที่ไลน์" ในแชทเพจ → ข้อความรหัสขึ้นในช่องพิมพ์ → ส่ง → เปิดดวงตามยอด
+        //   ต้องอยู่ก่อนด่าน /aistop (เป็นเรื่องเงินที่ลูกค้าจ่ายแล้ว ห้ามเงียบ)
+        // ========================================
+        if (($fbSlipCode = \App\Services\Juntra\FbChatSlipChoice::codeFromText($messageText)) !== null) {
+            $this->handleFbChatSlipClaim($userId, $fbSlipCode, $replyToken);
 
             return;
         }
@@ -1028,9 +1095,54 @@ class LineFortuneWebhookController extends Controller
         }
 
         return "🎬 อยากมีรายได้เสริมจากการชวนเพื่อนดูดวงไหมคะ\n"
-            ."ดูคลิปนี้ 5 นาที เข้าใจครบ เริ่มได้เลย\n\n"
+            ."ดูคลิปนี้จบ เข้าใจครบ เริ่มได้เลย\n\n"
             .$url."\n\n"
             .'(พิมพ์ "บรรยายแผน" เมื่อไหร่ก็ได้ เพื่อดูอีกครั้งค่ะ)';
+    }
+
+    /** 🧾 (2026-11-24) เพดานส่งรหัสสิทธิ์ที่ไม่มีอยู่จริงต่อคน (กันสุ่มเดารหัส) */
+    protected const FB_SLIP_CLAIM_MAX_MISSES = 10;
+
+    /**
+     * 🧾 (2026-11-24) ลูกค้าส่งรหัสสิทธิ์สลิปจากแชทเพจ → ใช้สิทธิ์ในไลน์ (ครั้งเดียว ใช้ที่เว็บไม่ได้อีก)
+     *
+     * ตอบด้วย reply token เสมอ (ฟรี) — push มีโควตา 300/เดือน
+     */
+    protected function handleFbChatSlipClaim(string $lineUserId, string $code, ?string $replyToken): void
+    {
+        $choice = \App\Services\Juntra\FbChatSlipChoice::class;
+        $missKey = 'fortune:fbslip_claim_miss:'.$lineUserId;
+
+        if ((int) \Illuminate\Support\Facades\Cache::get($missKey, 0) >= self::FB_SLIP_CLAIM_MAX_MISSES) {
+            Log::warning('🧾 LINE: ส่งรหัสสิทธิ์ผิดเกินเพดาน → ไม่ตรวจ', ['user_id' => $lineUserId]);
+            $resp = ['action' => 'fb_chat_slip_too_many_tries', 'message' => $choice::LINE_TOO_MANY_TRIES_TEXT, 'reading' => null];
+        } else {
+            try {
+                $resp = $this->conversationService->redeemFbChatSlipOnLine($lineUserId, $code);
+            } catch (\Throwable $e) {
+                Log::critical('🧾 LINE: ใช้สิทธิ์สลิปจากเพจพัง', ['user_id' => $lineUserId, 'error' => $e->getMessage()]);
+                $resp = ['action' => 'fb_chat_slip_error', 'message' => $choice::withCode($choice::LINE_ERROR_TEXT, $code), 'reading' => null];
+            }
+
+            if (! empty($resp['not_found'])) {
+                // นับเฉพาะรหัสที่ไม่มีอยู่จริง — เพดานรีเซ็ตเองใน 1 ชม.
+                \Illuminate\Support\Facades\Cache::add($missKey, 0, now()->addHour());
+                \Illuminate\Support\Facades\Cache::increment($missKey);
+            }
+        }
+
+        Log::info('🧾 LINE: รหัสสิทธิ์สลิปจากเพจ', [
+            'user_id' => $lineUserId,
+            'code' => mb_substr($code, 0, 5).'***',
+            'action' => $resp['action'] ?? null,
+        ]);
+
+        $this->channelManager->sendResponse(
+            FortuneChannelManager::PLATFORM_LINE,
+            $lineUserId,
+            $resp,
+            ['reply_token' => $replyToken, 'from_admin' => true, 'message_tag' => 'POST_PURCHASE_UPDATE']
+        );
     }
 
     /**
@@ -1043,21 +1155,19 @@ class LineFortuneWebhookController extends Controller
     {
         try {
             // 1. หา FortuneReferral จาก token
-            $referral = FortuneReferral::where('referral_token', $token)
-                ->where('status', FortuneReferral::STATUS_PENDING)
-                ->where('expires_at', '>', now())
-                ->first();
+            //    ลิงก์ใช้ได้หลายคนและไม่หมดอายุ — ไม่กรองสถานะ/วันหมดอายุ (claimFor แยกแถวให้แต่ละคน)
+            $referral = FortuneReferral::where('referral_token', $token)->first();
 
-            if (! $referral) {
-                // token หมดอายุหรือไม่ถูกต้อง
-                Log::info('LINE Webhook: ref_ token ไม่ถูกต้องหรือหมดอายุ', [
+            if (! $referral || ! $referral->referrerUser) {
+                // token ไม่ถูกต้อง หรือบัญชีผู้เชิญถูกลบแล้ว
+                Log::info('LINE Webhook: ref_ token ไม่ถูกต้อง', [
                     'token' => $token,
                     'line_user_id' => $lineUserId,
                 ]);
 
                 if ($replyToken) {
                     $this->lineService->replyMessage($replyToken, [
-                        ['type' => 'text', 'text' => "⏰ ลิงก์เชิญนี้หมดอายุแล้วค่ะ\n\nกรุณาขอลิงก์ใหม่จากผู้เชิญนะคะ\n\nหรือพิมพ์ \"ดูดวง\" เพื่อเริ่มดูดวงได้เลยค่ะ 🔮"],
+                        ['type' => 'text', 'text' => "⏰ ลิงก์เชิญนี้ใช้ไม่ได้แล้วค่ะ\n\nกรุณาขอลิงก์ใหม่จากผู้เชิญนะคะ\n\nหรือพิมพ์ \"ดูดวง\" เพื่อเริ่มดูดวงได้เลยค่ะ 🔮"],
                     ]);
                 }
 
@@ -1065,13 +1175,37 @@ class LineFortuneWebhookController extends Controller
             }
 
             // 2. ตรวจว่า LINE user นี้ถูกจับคู่กับ referral อื่นอยู่แล้วหรือไม่
+            //   🗓️ (F15) แถว followed บล็อกเฉพาะที่ยังไม่หมดอายุ — เดิมแถวที่หมดอายุไปแล้วบล็อกลิงก์ใหม่ตลอดไป
+            //   แถว converted = เป็นสมาชิกแล้ว บล็อกเสมอเหมือนเดิม
             $existingReferral = FortuneReferral::where('referred_line_user_id', $lineUserId)
-                ->whereIn('status', [FortuneReferral::STATUS_FOLLOWED, FortuneReferral::STATUS_CONVERTED])
+                ->where(function ($q) {
+                    $q->where('status', FortuneReferral::STATUS_CONVERTED)
+                        ->orWhere(function ($q2) {
+                            $q2->where('status', FortuneReferral::STATUS_FOLLOWED)
+                                ->where(function ($q3) {
+                                    $q3->whereNull('expires_at')->orWhere('expires_at', '>', now());
+                                });
+                        });
+                })
                 ->first();
 
-            if ($existingReferral) {
-                Log::info('LINE Webhook: LINE user มี referral อยู่แล้ว', [
-                    'existing_referral_id' => $existingReferral->id,
+            // 🚫 (F34) เจ้าของลิงก์กดเอง หรือเป็นสมาชิก/ลูกค้าที่ผูกผู้แนะนำอยู่แล้ว → ไม่สร้างแถว followed
+            //   (ผู้แนะนำของสมาชิกเดิมเปลี่ยนไม่ได้อยู่แล้ว แถว followed ที่สร้างไว้จะค้าง "กำลังดำเนินการ" ตลอดไป)
+            $alreadyMemberReason = null;
+            if (! $existingReferral) {
+                $existingUser = app(\App\Services\FortuneAffiliateService::class)->findExistingUser($lineUserId, 'line');
+                if ($existingUser && (int) $existingUser->id === (int) $referral->referrer_user_id) {
+                    $alreadyMemberReason = 'self_referral';
+                } elseif ($existingUser && \App\Models\MlmMember::where('user_id', $existingUser->id)->exists()) {
+                    $alreadyMemberReason = 'existing_member';
+                }
+            }
+
+            if ($existingReferral || $alreadyMemberReason) {
+                Log::info('LINE Webhook: LINE user มี referral อยู่แล้ว / เป็นสมาชิกอยู่แล้ว — ไม่ผูกลิงก์นี้', [
+                    'existing_referral_id' => $existingReferral?->id,
+                    'reason' => $alreadyMemberReason ?? 'existing_referral',
+                    'referral_id' => $referral->id,
                     'line_user_id' => $lineUserId,
                 ]);
 
@@ -1094,7 +1228,7 @@ class LineFortuneWebhookController extends Controller
             }
 
             // 4. Mark referral as "followed" + บันทึก LINE user ID
-            $referral->markAsFollowed($lineUserId);
+            $referral = $referral->claimFor($lineUserId);
 
             // 5. อัพเดท MlmProspect ที่เชื่อมกัน
             if ($referral->mlm_prospect_id) {
@@ -1119,12 +1253,18 @@ class LineFortuneWebhookController extends Controller
                 'display_name' => $userName,
             ]);
 
-            // 6. ส่ง Welcome + แนะนำให้ดูดวง
+            // 6. ต่อสายใต้ผู้เชิญทันที (ไม่สำเร็จ = แถว followed รอต่อตอนมีบิลแรก)
+            $enrolled = app(\App\Services\FortuneAffiliateService::class)->enrollInvitedLineUser($lineUserId, [
+                'name' => $userName ?: null,
+                'picture_url' => $profile['picture_url'] ?? null,
+            ]);
+
+            // 7. ส่ง Welcome + แนะนำให้ดูดวง
             $referrerName = $referral->referrerUser?->name ?? 'เพื่อน';
 
             if ($replyToken) {
                 $this->lineService->replyMessage($replyToken, [
-                    ['type' => 'text', 'text' => '🎉 ยินดีต้อนรับค่ะ'.($userName ? " คุณ{$userName}" : '')."\n\nคุณ{$referrerName} เชิญคุณมาดูดวงค่ะ\n\n🔮 พิมพ์ \"ดูดวง\" เพื่อเริ่มดูดวงได้เลยนะคะ ✨"],
+                    ['type' => 'text', 'text' => '🎉 ยินดีต้อนรับค่ะ'.($userName ? " คุณ{$userName}" : '')."\n\nคุณ{$referrerName} เชิญคุณมาดูดวงค่ะ".($enrolled ? "\n✅ ต่อสายงานให้เรียบร้อยแล้ว" : '')."\n\n🔮 พิมพ์ \"ดูดวง\" เพื่อเริ่มดูดวงได้เลยนะคะ ✨"],
                 ]);
             }
 
@@ -1383,8 +1523,9 @@ class LineFortuneWebhookController extends Controller
         try {
             $linkService = app(\App\Services\FortuneWebLinkService::class);
 
-            if (! $linkService->isEnabled()) {
-                Log::warning('LINE view_network: enable_web_fortune_button ปิดอยู่ — แจ้งลูกค้าแทนส่งลิงก์', [
+            // 🌳 (2026-12-21) ไม่ผูกกับสวิตช์ดูดวงบนเว็บแล้ว — ผังใช้ได้เมื่อระบบค่าแนะนำเปิด
+            if (! $linkService->networkLinksEnabled()) {
+                Log::warning('LINE view_network: ระบบค่าแนะนำดูดวงปิดอยู่ — แจ้งลูกค้าแทนส่งลิงก์', [
                     'user_id' => $userId,
                 ]);
                 $this->lineService->sendMessageWithReplyFallback(
@@ -1396,7 +1537,7 @@ class LineFortuneWebhookController extends Controller
                 return;
             }
 
-            $magicLink = $linkService->generateChatLink('line', $userId, '/mlm');
+            $magicLink = $linkService->generateNetworkLink('line', $userId);
 
             $flex = [
                 'type' => 'bubble',
@@ -1516,7 +1657,7 @@ class LineFortuneWebhookController extends Controller
                     ['type' => 'text', 'text' => '💰 รายได้', 'weight' => 'bold', 'margin' => 'md', 'size' => 'md'],
                     [
                         'type' => 'text',
-                        'text' => "• ชวนคนมาดูดวง → {$this->settings->fortuneLevel1Text(true)}/คน (Level 1)\n• เพื่อนชวนต่อ → ส่วนแบ่ง Level 2",
+                        'text' => "• ชวนคนมาดูดวง → {$this->settings->fortuneLevel1Text(true, '/คน')} (Level 1)\n• เพื่อนชวนต่อ → ส่วนแบ่ง Level 2",
                         'wrap' => true,
                         'size' => 'sm',
                         'margin' => 'sm',
@@ -1556,7 +1697,7 @@ class LineFortuneWebhookController extends Controller
             $this->lineService->replyMessage($replyToken, $messages);
         } else {
             // fallback เป็น text เมื่อ reply token หมดอายุ
-            $fallback = "🎉 วิธีเริ่มง่ายๆ 3 ขั้น\n\n1️⃣ ดูดวง {$deepPrice} บาท\n2️⃣ ได้เป็นสมาชิก\n3️⃣ แชร์ลิงก์ได้เลย\n\n💰 ชวนคน → {$this->settings->fortuneLevel1Text(true)}/คน\n\nพิมพ์ \"ดูดวง\" เพื่อเริ่มค่ะ";
+            $fallback = "🎉 วิธีเริ่มง่ายๆ 3 ขั้น\n\n1️⃣ ดูดวง {$deepPrice} บาท\n2️⃣ ได้เป็นสมาชิก\n3️⃣ แชร์ลิงก์ได้เลย\n\n💰 ชวนคน → {$this->settings->fortuneLevel1Text(true, '/คน')}\n\nพิมพ์ \"ดูดวง\" เพื่อเริ่มค่ะ";
             $this->lineService->sendMessageWithReplyFallback($userId, $fallback, null);
         }
         Log::info('💰 LINE Affiliate YES clicked', ['user_id' => $userId]);
@@ -1592,7 +1733,7 @@ class LineFortuneWebhookController extends Controller
                     ['type' => 'separator', 'margin' => 'md'],
                     [
                         'type' => 'text',
-                        'text' => "แม่หมอมีทางให้ค่ะ\n\nชวนเพื่อนมาดูดวง\nได้ค่าชวน {$this->settings->fortuneLevel1Text(true)}/คน\n\n✨ ไม่ต้องลงทุน\n📌 ชวนได้ไม่จำกัด",
+                        'text' => "แม่หมอมีทางให้ค่ะ\n\nชวนเพื่อนมาดูดวง\nได้ค่าชวน {$this->settings->fortuneLevel1Text(true, '/คน')}\n\n✨ ไม่ต้องลงทุน\n📌 ชวนได้ไม่จำกัด",
                         'wrap' => true,
                         'size' => 'sm',
                         'margin' => 'md',
@@ -1625,7 +1766,7 @@ class LineFortuneWebhookController extends Controller
 
         $messages = [[
             'type' => 'flex',
-            'altText' => '💰 รายได้เสริม — ชวนเพื่อนได้ '.$this->settings->fortuneLevel1Text(true).'/คน',
+            'altText' => '💰 รายได้เสริม — ชวนเพื่อนได้ '.$this->settings->fortuneLevel1Text(true, '/คน'),
             'contents' => $flex,
         ]];
 
@@ -1633,7 +1774,7 @@ class LineFortuneWebhookController extends Controller
             $this->lineService->replyMessage($replyToken, $messages);
         } else {
             // fallback: ส่งเป็น text (ไม่ใช่ flex) ถ้าไม่มี reply token
-            $fallbackText = "💰 รายได้เสริม\n\nชวนเพื่อนมาดูดวงกับแม่หมอ ได้ค่าชวน {$this->settings->fortuneLevel1Text(true)}/คน\n\nพิมพ์ \"อยาก\" ถ้าสนใจ หรือ \"ไม่อยาก\" เพื่อข้ามค่ะ";
+            $fallbackText = "💰 รายได้เสริม\n\nชวนเพื่อนมาดูดวงกับแม่หมอ ได้ค่าชวน {$this->settings->fortuneLevel1Text(true, '/คน')}\n\nพิมพ์ \"อยาก\" ถ้าสนใจ หรือ \"ไม่อยาก\" เพื่อข้ามค่ะ";
             $this->lineService->sendMessageWithReplyFallback($userId, $fallbackText, null);
         }
 
@@ -2348,7 +2489,7 @@ class LineFortuneWebhookController extends Controller
         $picked = $reading->getCelticPickedCount();
         $remain = max(0, 10 - $picked);
 
-        $summaryLine = '📸 แม่หมอ *เก็บรูปที่ลูกส่งมาไว้แล้ว* นะคะ ไม่หายไปไหน';
+        $summaryLine = '📸 แม่หมอ *เก็บรูปที่คุณส่งมาไว้แล้ว* นะคะ ไม่หายไปไหน';
 
         try {
             $base64 = $cachedBase64 ?: (empty($messageId) ? null : $this->downloadLineImageAsBase64($messageId));
@@ -2369,10 +2510,10 @@ class LineFortuneWebhookController extends Controller
                 }
 
                 if (! $captured['captured']) {
-                    $summaryLine = '📸 รูปที่ลูกส่งมา แม่หมอยังเปิดดูไม่ได้ตอนนี้ค่ะ — เปิดไพ่ครบแล้วส่งมาใหม่อีกทีนะคะ';
+                    $summaryLine = '📸 รูปที่คุณส่งมา แม่หมอยังเปิดดูไม่ได้ตอนนี้ค่ะ — เปิดไพ่ครบแล้วส่งมาใหม่อีกทีนะคะ';
                 }
             } else {
-                $summaryLine = '📸 รูปที่ลูกส่งมา แม่หมอยังเปิดดูไม่ได้ตอนนี้ค่ะ — เปิดไพ่ครบแล้วส่งมาใหม่อีกทีนะคะ';
+                $summaryLine = '📸 รูปที่คุณส่งมา แม่หมอยังเปิดดูไม่ได้ตอนนี้ค่ะ — เปิดไพ่ครบแล้วส่งมาใหม่อีกทีนะคะ';
             }
         } catch (\Throwable $e) {
             Log::warning('LINE: Celtic pending image capture ล้มเหลว (non-blocking)', [
@@ -2380,7 +2521,7 @@ class LineFortuneWebhookController extends Controller
                 'reading_id' => $reading->id,
                 'error' => $e->getMessage(),
             ]);
-            $summaryLine = '📸 รูปที่ลูกส่งมา แม่หมอยังเปิดดูไม่ได้ตอนนี้ค่ะ — เปิดไพ่ครบแล้วส่งมาใหม่อีกทีนะคะ';
+            $summaryLine = '📸 รูปที่คุณส่งมา แม่หมอยังเปิดดูไม่ได้ตอนนี้ค่ะ — เปิดไพ่ครบแล้วส่งมาใหม่อีกทีนะคะ';
         }
 
         $this->lineService->sendMessageWithReplyFallback(
@@ -2648,13 +2789,19 @@ class LineFortuneWebhookController extends Controller
                         if (! empty($b64)) {
                             $stored = $this->conversationService->storeIncomingSlipFromBase64($activeReading, $b64);
                             if ($stored === \App\Services\FortuneConversationService::SLIP_STORE_OK) {
-                                $this->lineService->sendMessageWithReplyFallback(
-                                    $userId,
-                                    "🌙 ได้รับรูปแล้วค่ะ ขอบคุณนะคะ\n\n"
+                                $slipText = "🌙 ได้รับรูปแล้วค่ะ ขอบคุณนะคะ\n\n"
                                     ."⏳ ถ้าเป็น*สลิปการโอน* ระบบกำลังตรวจสอบให้ — ถ้าโอนเข้าจริง จะตัดบิลและเริ่มดูดวงให้ภายใน 1 นาที ✨\n\n"
-                                    .'💡 อยากให้เช็คทันที พิมพ์ "เช็คสถานะ" ได้เลยค่ะ',
-                                    $replyToken
-                                );
+                                    .'💡 อยากให้เช็คทันที กดปุ่ม "เช็คสถานะ" ด้านล่าง หรือพิมพ์ "เช็ค" ได้เลยค่ะ';
+
+                                // 🔘 (2026-12-24) แนบปุ่มให้แตะ — reply ก่อน (ฟรี) ส่งไม่ได้ค่อยใช้เส้นเดิม
+                                $slipReplied = $replyToken && $this->lineService->replyMessage($replyToken, [
+                                    $this->lineService->buildTextObject($slipText, [
+                                        ['label' => '🔄 เช็คสถานะ', 'text' => 'เช็คสถานะ'],
+                                    ]),
+                                ]);
+                                if (! $slipReplied) {
+                                    $this->lineService->sendMessage($userId, str_replace('กดปุ่ม "เช็คสถานะ" ด้านล่าง หรือพิมพ์', 'พิมพ์', $slipText));
+                                }
 
                                 Log::info('LINE: เก็บสลิป → รอ SlipOK fallback', [
                                     'user_id' => $userId,
@@ -2916,7 +3063,7 @@ class LineFortuneWebhookController extends Controller
             }
             $messages = array_slice($messages, 0, 5);
 
-            foreach (['celtic_finale_chart_url', 'celtic_finale_image_url'] as $key) {
+            foreach (['celtic_finale_chart_url', 'celtic_finale_image_url', 'celtic_finale_lifegraph_url'] as $key) {
                 if (count($messages) >= 5) {
                     break;
                 }
@@ -3002,7 +3149,11 @@ class LineFortuneWebhookController extends Controller
             }
 
             // 🔒 เส้น push กำลังถือ lock ส่งอยู่ → อย่าชิงส่งซ้อน (เหตุผลเดียวกับ deliverInFlight เดิม)
-            if (\Illuminate\Support\Facades\Cache::has("fortune:deep_deliver:{$reading->id}")) {
+            // 🔒 (2026-10-06, bug-hunt L9) จับล็อกแบบ atomic (Cache::add) แทน "ดูว่ามีไหม" — ทักกลับครั้งแรกหลังเทคโอเวอร์หมดเวลา
+            //    job ส่งของที่พัก (fortune:process-deep) ออกตัวพร้อมทางนี้ · ดูแล้วค่อยส่ง = ผ่านพร้อมกันได้ทั้งคู่
+            //    LINE ให้ทาง reply (ฟรี) นี้ได้ก่อน — job รอดูผล (TakeoverResumeService prefer-reply) · ส่งไม่ออก = ปล่อยล็อกคืน
+            $deliverLockKey = "fortune:deep_deliver:{$reading->id}";
+            if (! \Illuminate\Support\Facades\Cache::add($deliverLockKey, 1, 600)) {
                 return false;
             }
 
@@ -3020,9 +3171,16 @@ class LineFortuneWebhookController extends Controller
                 $messages[] = ['type' => 'text', 'text' => $chunk];
             }
 
-            $ok = $this->lineService->replyMessage($replyToken, $messages);
+            try {
+                $ok = $this->lineService->replyMessage($replyToken, $messages);
+            } catch (\Throwable $sendErr) {
+                \Illuminate\Support\Facades\Cache::forget($deliverLockKey);
+
+                throw $sendErr;
+            }
 
             if (! $ok) {
+                \Illuminate\Support\Facades\Cache::forget($deliverLockKey); // ให้ job/cron ตามส่งได้
                 Log::warning('LINE parked deep: reply ล้มเหลว — คงค้างไว้ให้รอบหน้า', [
                     'user_id' => $userId,
                     'reading_id' => $reading->id,

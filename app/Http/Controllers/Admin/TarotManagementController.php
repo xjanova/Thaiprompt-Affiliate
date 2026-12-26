@@ -99,18 +99,21 @@ class TarotManagementController extends Controller
             'reversed_meaning_th' => 'nullable|string',
             'keywords_en' => 'nullable|string',
             'keywords_th' => 'nullable|string',
-            'image' => 'nullable|image|max:20480', // 20 MB (2026-05-04)
+            'image' => 'nullable|image|mimes:jpg,jpeg,png,webp,gif|max:20480', // 20 MB (2026-05-04)
             'is_active' => 'boolean',
         ]);
 
         $data = $request->except(['image', 'keywords_en', 'keywords_th']);
 
-        // Handle keywords
-        if ($request->keywords_en) {
-            $data['keywords_en'] = array_map('trim', explode(',', $request->keywords_en));
-        }
-        if ($request->keywords_th) {
-            $data['keywords_th'] = array_map('trim', explode(',', $request->keywords_th));
+        // checkbox ที่ไม่ติ๊กจะไม่ถูกส่งมา ต้องอ่านเป็น boolean เอง ไม่งั้นปิดใช้งานไม่ได้
+        $data['is_active'] = $request->boolean('is_active');
+
+        // คำสำคัญ: ช่องที่ส่งมาว่าง = ลบคำสำคัญเดิม
+        foreach (['keywords_en', 'keywords_th'] as $field) {
+            if ($request->has($field)) {
+                $words = array_values(array_filter(array_map('trim', explode(',', (string) $request->input($field))), 'strlen'));
+                $data[$field] = $words ?: null;
+            }
         }
 
         // Handle image upload - แปลงเป็น WebP และ resize ให้พอดีกับขนาดการ์ด
@@ -151,31 +154,32 @@ class TarotManagementController extends Controller
             'reversed_meaning_th' => 'nullable|string',
             'keywords_en' => 'nullable|string',
             'keywords_th' => 'nullable|string',
-            'image' => 'nullable|image|max:20480', // 20 MB (2026-05-04)
+            'image' => 'nullable|image|mimes:jpg,jpeg,png,webp,gif|max:20480', // 20 MB (2026-05-04)
             'is_active' => 'boolean',
         ]);
 
         $data = $request->except(['image', 'keywords_en', 'keywords_th']);
 
-        // Handle keywords
-        if ($request->keywords_en) {
-            $data['keywords_en'] = array_map('trim', explode(',', $request->keywords_en));
-        }
-        if ($request->keywords_th) {
-            $data['keywords_th'] = array_map('trim', explode(',', $request->keywords_th));
+        // checkbox ที่ไม่ติ๊กจะไม่ถูกส่งมา ต้องอ่านเป็น boolean เอง ไม่งั้นปิดใช้งานไม่ได้
+        $data['is_active'] = $request->boolean('is_active');
+
+        // คำสำคัญ: ช่องที่ส่งมาว่าง = ลบคำสำคัญเดิม
+        foreach (['keywords_en', 'keywords_th'] as $field) {
+            if ($request->has($field)) {
+                $words = array_values(array_filter(array_map('trim', explode(',', (string) $request->input($field))), 'strlen'));
+                $data[$field] = $words ?: null;
+            }
         }
 
         // Handle image upload - แปลงเป็น WebP และ resize ให้พอดีกับขนาดการ์ด
         if ($request->hasFile('image')) {
-            // ลบรูปเก่า (ใช้ raw value จาก DB ไม่ใช่ accessor)
+            // อัพโหลดรูปใหม่ให้ผ่านก่อน แล้วค่อยลบรูปเก่า (ใช้ raw value จาก DB ไม่ใช่ accessor)
             $oldImagePath = $card->getRawImageUrl();
+            $path = $this->imageService->uploadTarotCard($request->file('image'));
+            $data['image_url'] = '/storage/'.$path;
             if ($oldImagePath) {
                 $this->imageService->deleteTarotImage($oldImagePath);
             }
-
-            // อัพโหลดรูปใหม่
-            $path = $this->imageService->uploadTarotCard($request->file('image'));
-            $data['image_url'] = '/storage/'.$path;
 
             // Log for debugging
             \Log::info('Tarot card image uploaded', [
@@ -226,7 +230,7 @@ class TarotManagementController extends Controller
             $card = TarotCard::findOrFail($id);
 
             $request->validate([
-                'image' => 'required|image|max:20480', // 20 MB (2026-05-04)
+                'image' => 'required|image|mimes:jpg,jpeg,png,webp,gif|max:20480', // 20 MB (2026-05-04)
             ]);
 
             if (! $request->hasFile('image')) {
@@ -238,16 +242,15 @@ class TarotManagementController extends Controller
 
             $file = $request->file('image');
 
-            // ลบรูปเก่า
             $oldImagePath = $card->getRawImageUrl();
-            if ($oldImagePath) {
-                $this->imageService->deleteTarotImage($oldImagePath);
-            }
 
             // ลองอัพโหลดแบบ WebP ก่อน
             try {
                 $path = $this->imageService->uploadTarotCard($file);
                 $imageUrl = '/storage/'.$path;
+            } catch (\Illuminate\Validation\ValidationException $e) {
+                // รูปใหญ่เกินที่เปิดได้ → แจ้งแอดมิน ไม่เก็บไฟล์ดิบ
+                throw $e;
             } catch (\Exception $e) {
                 // Fallback: อัพโหลดแบบปกติถ้า WebP ไม่ทำงาน
                 \Log::warning('WebP conversion failed, using fallback', ['error' => $e->getMessage()]);
@@ -257,8 +260,11 @@ class TarotManagementController extends Controller
                 $imageUrl = '/storage/'.$path;
             }
 
-            // อัพเดท database
+            // อัพเดท database แล้วค่อยลบรูปเก่า
             $card->update(['image_url' => $imageUrl]);
+            if ($oldImagePath) {
+                $this->imageService->deleteTarotImage($oldImagePath);
+            }
 
             \Log::info('Tarot card image uploaded via AJAX', [
                 'card_id' => $card->id,
@@ -287,7 +293,7 @@ class TarotManagementController extends Controller
 
             return response()->json([
                 'success' => false,
-                'message' => 'เกิดข้อผิดพลาด: '.$e->getMessage(),
+                'message' => 'อัพโหลดรูปไม่สำเร็จ กรุณาลองใหม่อีกครั้ง',
             ], 500);
         }
     }
@@ -324,15 +330,25 @@ class TarotManagementController extends Controller
         ]);
 
         $data = $request->all();
+        $data['is_active'] = $request->boolean('is_active');
+        // ช่อง "ฟรีครั้งแรก" ถูกปิดไว้เมื่อราคา 0 จึงอ่านค่าเฉพาะตอนมีราคา
+        if ((float) $request->input('price') > 0) {
+            $data['is_free_first'] = $request->boolean('is_free_first');
+        }
 
         if (empty($data['slug'])) {
-            $data['slug'] = Str::slug($request->name_en);
+            // slug ต้องไม่ซ้ำ (คอลัมน์ unique) และไม่ว่างแม้ชื่อไม่มีตัวอักษรละติน
+            $base = Str::slug($request->name_en) ?: 'category';
+            $data['slug'] = $base;
+            for ($i = 2; TarotReadingCategory::where('slug', $data['slug'])->exists(); $i++) {
+                $data['slug'] = $base.'-'.$i;
+            }
         }
 
         TarotReadingCategory::create($data);
 
         return redirect()->route('admin.tarot.categories.index')
-            ->with('success', 'Category created successfully');
+            ->with('success', 'สร้างหมวดหมู่สำเร็จ');
     }
 
     public function categoriesEdit($id)
@@ -361,15 +377,20 @@ class TarotManagementController extends Controller
         ]);
 
         $data = $request->all();
+        $data['is_active'] = $request->boolean('is_active');
+        if ((float) $request->input('price') > 0) {
+            $data['is_free_first'] = $request->boolean('is_free_first');
+        }
 
+        // ไม่ส่ง slug มา = คง slug เดิม (ห้ามสร้างใหม่จากชื่อ ลิงก์เดิมจะพัง)
         if (empty($data['slug'])) {
-            $data['slug'] = Str::slug($request->name_en);
+            unset($data['slug']);
         }
 
         $category->update($data);
 
         return redirect()->route('admin.tarot.categories.index')
-            ->with('success', 'Category updated successfully');
+            ->with('success', 'บันทึกหมวดหมู่สำเร็จ');
     }
 
     public function categoriesDestroy($id)
@@ -378,7 +399,7 @@ class TarotManagementController extends Controller
         $category->delete();
 
         return redirect()->route('admin.tarot.categories.index')
-            ->with('success', 'Category deleted successfully');
+            ->with('success', 'ลบหมวดหมู่สำเร็จ');
     }
 
     /**
@@ -395,7 +416,7 @@ class TarotManagementController extends Controller
     {
         $request->validate([
             'name' => 'required|string|max:255',
-            'image' => 'required|image|max:20480', // 20 MB (2026-05-04)
+            'image' => 'required|image|mimes:jpg,jpeg,png,webp,gif|max:20480', // 20 MB (2026-05-04)
             'is_default' => 'boolean',
             'is_active' => 'boolean',
         ]);
@@ -403,11 +424,16 @@ class TarotManagementController extends Controller
         // อัพโหลดรูปหลังไพ่ - แปลงเป็น WebP และ resize ให้พอดี
         $path = $this->imageService->uploadTarotCardBack($request->file('image'));
 
+        // รูปเริ่มต้นมีได้ใบเดียว
+        if ($request->boolean('is_default')) {
+            TarotCardBackImage::query()->update(['is_default' => false]);
+        }
+
         TarotCardBackImage::create([
             'name' => $request->name,
             'image_url' => '/storage/'.$path,
             'is_default' => $request->boolean('is_default'),
-            'is_active' => $request->boolean('is_active', true),
+            'is_active' => $request->boolean('is_active'),
             'sort_order' => TarotCardBackImage::max('sort_order') + 1,
         ]);
 
@@ -426,7 +452,7 @@ class TarotManagementController extends Controller
         $cardBack->save();
 
         return redirect()->route('admin.tarot.card-backs.index')
-            ->with('success', 'Default card back set successfully');
+            ->with('success', 'ตั้งรูปหลังไพ่เริ่มต้นแล้ว');
     }
 
     public function cardBacksDestroy($id)
@@ -481,24 +507,19 @@ class TarotManagementController extends Controller
             'animation_speed' => 'nullable|in:slow,medium,fast',
         ]);
 
-        foreach ($request->all() as $key => $value) {
-            if ($key === '_token') {
-                continue;
-            }
-
-            $type = 'string';
-            if (in_array($key, ['enable_tarot_system', 'allow_guest_readings', 'show_reversed_cards', 'enable_ai_interpretation'])) {
-                $type = 'boolean';
-                $value = $request->boolean($key);
-            } elseif (in_array($key, ['save_readings_days'])) {
-                $type = 'integer';
-            }
-
-            TarotSetting::set($key, $value, $type);
+        // บันทึกเฉพาะคีย์ที่หน้านี้ดูแล · checkbox ที่ไม่ติ๊กไม่ถูกส่งมา = ปิด
+        foreach (['enable_tarot_system', 'allow_guest_readings', 'show_reversed_cards', 'enable_ai_interpretation'] as $key) {
+            TarotSetting::set($key, $request->boolean($key), 'boolean');
+        }
+        if ($request->filled('save_readings_days')) {
+            TarotSetting::set('save_readings_days', (int) $request->input('save_readings_days'), 'integer');
+        }
+        if ($request->filled('animation_speed')) {
+            TarotSetting::set('animation_speed', $request->input('animation_speed'));
         }
 
         return redirect()->route('admin.tarot.settings')
-            ->with('success', 'Settings updated successfully');
+            ->with('success', 'บันทึกการตั้งค่าสำเร็จ');
     }
 
     /**
@@ -526,7 +547,7 @@ class TarotManagementController extends Controller
         $reading->delete();
 
         return redirect()->route('admin.tarot.readings.index')
-            ->with('success', 'Reading deleted successfully');
+            ->with('success', 'ลบประวัติการทำนายแล้ว');
     }
 
     /**

@@ -1,0 +1,106 @@
+{
+  "id": "order.official-shop",
+  "group": "order",
+  "title": "ร้านค้าทางการ",
+  "summary": "ค้นหา กรอง และเลือกซื้อสินค้าจากร้านค้าทางการของไทยพร้อม",
+  "pages": {
+    "web": [
+      "official-shop.index",
+      "official-shop.featured",
+      "official-shop.category"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "ร้านค้าทางการ",
+      "body": "ร้านนี้เป็นร้านของไทยพร้อมเอง มีหน้ารวม หน้าสินค้าแนะนำ และหน้าแยกตามหมวด วิธีเลือกซื้อเหมือนกันทุกหน้าค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "search",
+      "title": "ค้นหาในร้านทางการ",
+      "body": "พิมพ์ชื่อสินค้าแล้วกด ค้นหา ช่องนี้หาเฉพาะสินค้าของร้านทางการ",
+      "target": {
+        "web": "order.official.search"
+      },
+      "action": "input",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "categories",
+      "title": "เลือกหมวด",
+      "body": "แตะหมวดเพื่อดูสินค้าเฉพาะหมวดนั้น หลังจบการสอน เลื่อนแถวไปทางซ้ายเพื่อดูหมวดเพิ่ม",
+      "target": {
+        "web": "order.official.categories"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "filter",
+      "title": "กรองและเรียง",
+      "body": "เลือกยี่ห้อ ใส่ช่วงราคาเป็นบาท และเลือกลำดับ แล้วกด กรอง กด ล้าง เพื่อกลับมาดูทุกชิ้น",
+      "target": {
+        "web": "order.official.filter"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "back",
+      "title": "กลับไปหน้ารวม",
+      "body": "กด ร้านค้าทางการทั้งหมด เพื่อกลับหน้ารวมของร้าน ในหน้าหมวด กล่อง เรียง ข้างกันใช้เปลี่ยนลำดับสินค้า เลือกแล้วหน้าจะโหลดใหม่ทันที",
+      "target": {
+        "web": "order.official.back"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "grid",
+      "title": "การ์ดสินค้า",
+      "body": "แตะรูปหรือชื่อเพื่อดูรายละเอียด ปุ่ม ใส่ตะกร้า เพิ่มสินค้า 1 ชิ้น รูปหัวใจใช้บันทึกเป็นรายการโปรด บางชิ้นซื้อด้วย Coins ได้ ดูได้ในหน้าสินค้า",
+      "target": {
+        "web": "order.official.grid"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "empty",
+      "title": "ยังไม่มีสินค้าให้แสดง",
+      "body": "ถ้าไม่พบสินค้า ลองเปลี่ยนคำค้นหรือล้างตัวกรอง แล้วดูสินค้าทั้งหมดอีกครั้ง",
+      "target": {
+        "web": "order.official.empty"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "next",
+      "title": "ขั้นต่อไป",
+      "body": "เปิดหน้าสินค้าแล้วเรียกน้อง Eve เลือกเรื่อง ดูรายละเอียดสินค้าและใส่ตะกร้า เพื่อเรียนต่อ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    }
+  ]
+}

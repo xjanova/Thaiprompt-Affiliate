@@ -13,6 +13,7 @@ import {
   validateToken,
   loadAuthToken,
   setAuthHeader,
+  setAuthExpiredHandler,
   getLineLoginUrl as apiGetLineLoginUrl,
   lineLoginCallback as apiLineLoginCallback,
   initWebAuth,
@@ -49,11 +50,12 @@ interface AuthState {
   // Actions
   initialize: () => Promise<void>;
   login: (email: string, password: string) => Promise<boolean>;
-  loginWithLine: () => Promise<{ success: boolean; authUrl?: string; message?: string }>;
+  loginWithLine: (referralCode?: string) => Promise<{ success: boolean; authUrl?: string; state?: string; message?: string }>;
   handleLineCallback: (code: string, state: string, referralCode?: string) => Promise<boolean>;
   // Web-Based Login (PKCE) - ปลอดภัยกว่า direct login
   // provider = เว็บพาไปหน้าอนุญาตของ LINE / Facebook / Google ทันที
-  loginWithWeb: (deviceId: string, deviceName: string, provider?: SocialProvider) => Promise<{ success: boolean; loginUrl?: string; message?: string }>;
+  // referralCode = รหัสชวนเพื่อน (ถ้ามี) ใช้ตอนสร้างบัญชีใหม่
+  loginWithWeb: (deviceId: string, deviceName: string, provider?: SocialProvider, referralCode?: string) => Promise<{ success: boolean; loginUrl?: string; message?: string }>;
   handleWebAuthCallback: (authCode: string, state: string) => Promise<boolean>;
   logout: () => Promise<void>;
   /**
@@ -312,19 +314,21 @@ export const useAuthStore = create<AuthState>((set, get) => ({
 
   /**
    * Login with LINE - ขอ URL สำหรับ LINE Login
-   * @returns authUrl สำหรับเปิดใน WebBrowser
+   * @param referralCode รหัสชวนเพื่อน (เซิร์ฟเวอร์จำไว้คู่กับ state)
+   * @returns authUrl สำหรับเปิดใน WebBrowser + state ของรอบนี้
    */
-  loginWithLine: async () => {
+  loginWithLine: async (referralCode?: string) => {
     try {
       set({ isLoading: true, error: null });
 
-      const response = await apiGetLineLoginUrl();
+      const response = await apiGetLineLoginUrl(referralCode);
 
       if (response.success && response.data) {
         set({ lineLoginState: response.data.state, isLoading: false });
         return {
           success: true,
           authUrl: response.data.authUrl,
+          state: response.data.state,
         };
       }
 
@@ -413,14 +417,14 @@ export const useAuthStore = create<AuthState>((set, get) => ({
    * 5. เว็บ redirect กลับ app ด้วย auth_code
    * 6. App ส่ง auth_code + code_verifier → ได้ access_token
    */
-  loginWithWeb: async (deviceId: string, deviceName: string, provider?: SocialProvider) => {
+  loginWithWeb: async (deviceId: string, deviceName: string, provider?: SocialProvider, referralCode?: string) => {
     try {
       set({ isLoading: true, error: null });
 
       // สร้าง code_verifier สำหรับ PKCE
       const codeVerifier = generateCodeVerifier();
 
-      const response = await initWebAuth(deviceId, deviceName, codeVerifier, provider);
+      const response = await initWebAuth(deviceId, deviceName, codeVerifier, provider, referralCode);
 
       if (response.success && response.data) {
         // เก็บ code_verifier และ state ไว้สำหรับใช้ตอน exchange
@@ -588,6 +592,14 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   },
 
   clearSession: async (message?: string | null) => {
+    set({
+      user: null,
+      token: null,
+      isAuthenticated: false,
+      isLoading: false,
+      isOfflineMode: false,
+      error: message || null,
+    });
     try {
       await clearAuthToken();
       await clearStoredPushToken();
@@ -597,14 +609,6 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     resetSellerCache();
     resetFreshMarketSellerCache();
     clearBannerCache();
-    set({
-      user: null,
-      token: null,
-      isAuthenticated: false,
-      isLoading: false,
-      isOfflineMode: false,
-      error: message || null,
-    });
   },
 
   /**
@@ -659,6 +663,10 @@ export const useAuthStore = create<AuthState>((set, get) => ({
 }));
 
 // F-platform: บัญชีถูกระงับ (403 ACCOUNT_SUSPENDED จาก API ใดก็ได้) → ออกจากระบบในเครื่อง + แสดงข้อความบนหน้า login
+setAuthExpiredHandler(() =>
+  useAuthStore.getState().clearSession('เซสชันหมดอายุ กรุณาเข้าสู่ระบบใหม่อีกครั้ง')
+);
+
 setAccountSuspendedHandler((message) => {
   const { isAuthenticated, clearSession } = useAuthStore.getState();
   if (isAuthenticated) {

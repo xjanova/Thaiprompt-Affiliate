@@ -1,7 +1,7 @@
 @extends('layouts.frontend-v4')
 
-@section('title', 'การรับประกันซอฟต์แวร์ · ไทยพร๊อมท์')
-@section('meta_description', 'การรับประกันซอฟต์แวร์ไทยพร๊อมท์ โดย บริษัท เอ็กซ์แมน เอ็นเตอร์ไพรส์ จำกัด (XMAN ENTERPRISE CO., LTD.)')
+@section('title', 'การรับประกันซอฟต์แวร์ · ไทยพร้อม')
+@section('meta_description', 'การรับประกันซอฟต์แวร์ไทยพร้อม โดย บริษัท เอ็กซ์แมน เอ็นเตอร์ไพรส์ จำกัด (XMAN ENTERPRISE CO., LTD.)')
 
 @push('styles')
 <style>
@@ -19,7 +19,7 @@
 @endpush
 
 @section('content')
-{{-- แถบหัว/ท้ายสาธารณะ (เปิด shop.nova_public = ธีมโนวา) — หน้านี้เดิมไม่มีเมนูให้กลับไปหน้าอื่น --}}
+{{-- แถบหัว/ท้ายสาธารณะ — หน้านี้เดิมไม่มีเมนูให้กลับไปหน้าอื่น --}}
 <x-theme-v4.public-header />
 <div style="max-width:920px; margin:0 auto; padding:40px clamp(16px,3vw,40px) 60px;">
     <div style="text-align:center; margin-bottom:28px;">
@@ -29,7 +29,7 @@
     </div>
 
     <div class="tp-card legal-doc" style="padding:clamp(20px,4vw,40px);">
-        <p>เอกสารฉบับนี้ระบุเงื่อนไขการรับประกันซอฟต์แวร์ของแพลตฟอร์ม <strong>ไทยพร๊อมท์ (Thaiprompt / TP-Affiliate)</strong> ซึ่งพัฒนาและให้การรับประกันโดย <strong>บริษัท เอ็กซ์แมน เอ็นเตอร์ไพรส์ จำกัด</strong> (XMAN ENTERPRISE CO., LTD.) ผู้ใช้บริการที่ยอมรับข้อกำหนดการใช้งานถือว่าได้รับทราบและยอมรับเงื่อนไขการรับประกันนี้แล้ว</p>
+        <p>เอกสารฉบับนี้ระบุเงื่อนไขการรับประกันซอฟต์แวร์ของแพลตฟอร์ม <strong>ไทยพร้อม (Thaiprompt / TP-Affiliate)</strong> ซึ่งพัฒนาและให้การรับประกันโดย <strong>บริษัท เอ็กซ์แมน เอ็นเตอร์ไพรส์ จำกัด</strong> (XMAN ENTERPRISE CO., LTD.) ผู้ใช้บริการที่ยอมรับข้อกำหนดการใช้งานถือว่าได้รับทราบและยอมรับเงื่อนไขการรับประกันนี้แล้ว</p>
 
         <h2><span>🛡️</span> 1. ขอบเขตการรับประกัน</h2>
         <p>บริษัทรับประกันว่าซอฟต์แวร์จะทำงานได้ตามคุณสมบัติหลักที่ระบุไว้ในเอกสารหรือหน้าบริการอย่างมีนัยสำคัญ ภายใต้การใช้งานตามปกติและตามวัตถุประสงค์ที่กำหนด การรับประกันครอบคลุม:</p>
@@ -78,7 +78,7 @@
 
         <h2><span>📬</span> 8. ติดต่อเรื่องการรับประกัน</h2>
         <ul>
-            <li>อีเมล: <strong>xjanovax@gmail.com</strong></li>
+            <li>อีเมล: <strong>{{ \App\Support\ContactInfo::supportEmail() }}</strong></li>
             <li>เว็บไซต์บริการ: <strong>main.thaiprompt.online</strong></li>
             <li>เว็บไซต์บริษัท: <strong>xman4289.com</strong></li>
         </ul>

@@ -113,7 +113,8 @@ class PosClockRecord extends Model
      */
     public function workShift(): BelongsTo
     {
-        return $this->belongsTo(WorkShift::class);
+        // กะที่ร้านลบไปแล้วยังต้องใช้คำนวณเวลาสาย/OT ของบันทึกเก่า
+        return $this->belongsTo(WorkShift::class)->withTrashed();
     }
 
     /**
@@ -141,17 +142,126 @@ class PosClockRecord extends Model
         ]);
 
         // คำนวณความล่าช้า
-        if ($this->workShift) {
-            $scheduledStart = Carbon::parse($this->work_date->format('Y-m-d').' '.$this->workShift->start_time);
-            $lateMinutes = $now->gt($scheduledStart) ? $now->diffInMinutes($scheduledStart) : 0;
+        $lateMinutes = $this->lateMinutesFor($now);
+        if ($lateMinutes > 0) {
+            $this->update([
+                'late_minutes' => $lateMinutes,
+                'status' => 'late',
+            ]);
+        }
+    }
 
-            if ($lateMinutes > 0) {
-                $this->update([
-                    'late_minutes' => $lateMinutes,
-                    'status' => 'late',
-                ]);
+    /**
+     * เวลามาสาย (นาที) ถ้าเข้างานเวลานี้
+     *
+     * ⚠️ Carbon 3 คืนค่าติดลบเมื่อสลับลำดับ — ต้องเรียก diffInMinutes จากเวลาที่มาก่อนเสมอ
+     */
+    private function lateMinutesFor(Carbon $clockIn): int
+    {
+        if (! $this->workShift) {
+            return 0;
+        }
+
+        $scheduledStart = Carbon::parse($this->work_date->format('Y-m-d').' '.$this->workShift->start_time);
+
+        return $clockIn->gt($scheduledStart) ? (int) $scheduledStart->diffInMinutes($clockIn) : 0;
+    }
+
+    /**
+     * ชั่วโมงทำงาน / OT / ออกก่อน (นาที) ของช่วงเวลาที่กำหนด
+     *
+     * @return array{worked_minutes: int, overtime_minutes: int, early_out_minutes: int}
+     */
+    private function minutesFor(?Carbon $clockIn, Carbon $clockOut): array
+    {
+        $overtime = 0;
+        $earlyOut = 0;
+
+        if ($this->workShift) {
+            $scheduledEnd = Carbon::parse($this->work_date->format('Y-m-d').' '.$this->workShift->end_time);
+
+            if ($this->workShift->crosses_midnight) {
+                $scheduledEnd->addDay();
+            }
+
+            if ($clockOut->gt($scheduledEnd)) {
+                $overtime = (int) $scheduledEnd->diffInMinutes($clockOut);
+            } else {
+                $earlyOut = (int) $clockOut->diffInMinutes($scheduledEnd);
             }
         }
+
+        $present = $clockIn ? max(0, (int) $clockIn->diffInMinutes($clockOut)) : 0;
+        $break = (int) $this->break_minutes > 0 ? (int) $this->break_minutes : $this->shiftBreakFor($present);
+
+        return [
+            'worked_minutes' => max(0, $present - $break),
+            'overtime_minutes' => $overtime,
+            'early_out_minutes' => $earlyOut,
+        ];
+    }
+
+    /**
+     * เวลาพักของกะ (นาที) ที่ต้องหักเมื่อพนักงานไม่ได้ลงเวลาพักเอง
+     *
+     * อยู่ครบกะ → หักเต็มตามที่กะตั้งไว้ · อยู่ไม่ครบ → หักเฉพาะส่วนที่เกินชั่วโมงงานจริงของกะ
+     * (ไม่มีขั้นกระโดด: มาสาย 1 นาทีต้องไม่ได้ชั่วโมงมากกว่าคนที่มาตรงเวลา และคนที่ทำไม่ถึงชั่วโมงงานไม่ถูกหัก)
+     *
+     * @example กะ 08:00-17:00 พัก 60: อยู่ 540 นาที → 60 · อยู่ 530 → 50 · อยู่ 480 → 0
+     */
+    private function shiftBreakFor(int $presentMinutes): int
+    {
+        $break = (int) ($this->workShift?->break_duration_minutes ?? 0);
+        if ($break <= 0) {
+            return 0;
+        }
+
+        $day = $this->work_date->format('Y-m-d');
+        $start = Carbon::parse($day.' '.$this->workShift->start_time);
+        $end = Carbon::parse($day.' '.$this->workShift->end_time);
+        if ($this->workShift->crosses_midnight) {
+            $end->addDay();
+        }
+
+        $planned = (int) $start->diffInMinutes($end) - $break;
+
+        // กะตั้งเวลาไว้ผิด (พักนานกว่ากะ) → ไม่เดาหัก
+        return $planned > 0 ? min($break, max(0, $presentMinutes - $planned)) : 0;
+    }
+
+    /**
+     * แก้เวลาเข้า-ออกย้อนหลังโดยผู้มีสิทธิ์ของร้าน — ต่อประวัติใน notes ทุกครั้ง เวลาเดิมไม่หาย
+     */
+    public function correct(Carbon $clockIn, ?Carbon $clockOut, User $by, string $reason): void
+    {
+        $show = fn (?Carbon $time) => $time?->format('d/m/Y H:i') ?? 'ไม่มี';
+        // ฟอร์มส่งมาละเอียดแค่นาที — ช่องที่ไม่ได้แก้ให้คงวินาทีเดิมไว้
+        $keep = fn (?Carbon $new, ?Carbon $old) => $show($new) === $show($old) ? $old : $new;
+        $newIn = $keep($clockIn, $this->clock_in_at);
+        $newOut = $keep($clockOut, $this->clock_out_at);
+
+        $history = sprintf(
+            '%s แก้โดย %s (#%d) · เข้า %s → %s · ออก %s → %s · เหตุผล: %s',
+            $show(now()), $by->name, $by->id,
+            $show($this->clock_in_at), $show($newIn), $show($this->clock_out_at), $show($newOut), $reason,
+        );
+        $late = $this->lateMinutesFor($newIn);
+
+        $this->update([
+            'clock_in_at' => $newIn,
+            'clock_in_method' => $show($newIn) === $show($this->clock_in_at) ? $this->clock_in_method : 'manual',
+            'clock_out_at' => $newOut,
+            'clock_out_method' => $newOut === null ? null : ($show($newOut) === $show($this->clock_out_at) ? $this->clock_out_method : 'manual'),
+            'clock_out_notes' => null,
+            'status' => $newOut ? 'clocked_out' : ($late > 0 ? 'late' : 'clocked_in'),
+            'late_minutes' => $late,
+            ...($newOut ? $this->minutesFor($newIn, $newOut) : []),
+            'is_modified' => true,
+            'modified_by' => $by->id,
+            'modified_at' => now(),
+            'modification_reason' => $reason,
+            'notes' => trim($this->notes."\n".$history),
+        ]);
     }
 
     /**
@@ -161,40 +271,32 @@ class PosClockRecord extends Model
     {
         $now = now();
 
-        // คำนวณเวลาทำงาน
-        $workedMinutes = 0;
-        if ($this->clock_in_at) {
-            $workedMinutes = $this->clock_in_at->diffInMinutes($now) - $this->break_minutes;
-        }
-
-        // คำนวณ OT และออกก่อน
-        $overtimeMinutes = 0;
-        $earlyOutMinutes = 0;
-
-        if ($this->workShift) {
-            $scheduledEnd = Carbon::parse($this->work_date->format('Y-m-d').' '.$this->workShift->end_time);
-
-            if ($this->workShift->crosses_midnight) {
-                $scheduledEnd->addDay();
-            }
-
-            if ($now->gt($scheduledEnd)) {
-                $overtimeMinutes = $now->diffInMinutes($scheduledEnd);
-            } elseif ($now->lt($scheduledEnd)) {
-                $earlyOutMinutes = $scheduledEnd->diffInMinutes($now);
-            }
-        }
-
         $this->update([
             'clock_out_at' => $now,
             'clock_out_method' => $method,
             'status' => 'clocked_out',
-            'worked_minutes' => $workedMinutes,
-            'overtime_minutes' => $overtimeMinutes,
-            'early_out_minutes' => $earlyOutMinutes,
+            ...$this->minutesFor($this->clock_in_at, $now),
             'clock_out_notes' => $options['notes'] ?? null,
             'clock_out_latitude' => $options['latitude'] ?? null,
             'clock_out_longitude' => $options['longitude'] ?? null,
+        ]);
+    }
+
+    /**
+     * กลับเข้างานต่อหลังลงเวลาออกไปแล้ว (กะเดิม วันเดิม) — ช่วงที่ออกไปนับเป็นเวลาพัก
+     */
+    public function reopen(): void
+    {
+        $awayMinutes = (int) $this->clock_out_at->diffInMinutes(now());
+
+        $this->update([
+            'break_minutes' => (int) $this->break_minutes + $awayMinutes,
+            'clock_out_at' => null,
+            'clock_out_method' => null,
+            'status' => $this->late_minutes > 0 ? 'late' : 'clocked_in',
+            'worked_minutes' => 0,
+            'overtime_minutes' => 0,
+            'early_out_minutes' => 0,
         ]);
     }
 
@@ -217,7 +319,7 @@ class PosClockRecord extends Model
         $breakMinutes = 0;
 
         if ($this->break_start_at) {
-            $breakMinutes = $this->break_start_at->diffInMinutes(now());
+            $breakMinutes = (int) $this->break_start_at->diffInMinutes(now());
         }
 
         $this->update([
@@ -246,6 +348,18 @@ class PosClockRecord extends Model
     public function getWorkedHoursAttribute(): float
     {
         return round($this->worked_minutes / 60, 2);
+    }
+
+    /**
+     * เวลาพักที่หักออกจากชั่วโมงทำงานของบันทึกนี้ (นาที) — ทั้งที่ลงเวลาเองและที่หักตามกะ
+     */
+    public function getBreakTakenMinutesAttribute(): int
+    {
+        if (! $this->clock_in_at || ! $this->clock_out_at) {
+            return (int) $this->break_minutes;
+        }
+
+        return max(0, (int) $this->clock_in_at->diffInMinutes($this->clock_out_at) - (int) $this->worked_minutes);
     }
 
     /**
@@ -317,10 +431,18 @@ class PosClockRecord extends Model
      */
     public static function createForToday(int $staffId, ?int $shiftId = null): self
     {
+        return static::createForDate($staffId, now()->toDateString(), $shiftId);
+    }
+
+    /**
+     * หาหรือสร้าง record ของวันที่กำหนด (หนึ่งแถวต่อพนักงานต่อวันต่อกะ)
+     */
+    public static function createForDate(int $staffId, string $workDate, ?int $shiftId = null): self
+    {
         return static::firstOrCreate(
             [
                 'pos_staff_assignment_id' => $staffId,
-                'work_date' => now()->toDateString(),
+                'work_date' => $workDate,
                 'work_shift_id' => $shiftId,
             ],
             [

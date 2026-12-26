@@ -110,7 +110,7 @@ trait PendingPaymentListenerTrait
 
         // 💸 แจ้งว่าโอนแล้ว — ปกติถูกเส้นตรวจยอด/สลิปดักไปก่อนถึงตัวฟัง
         //   แต่บิล 99 ตกมาถึงนี่ได้ (ตรวจสลิปแล้วไม่คืนคำตอบ) → ต้องขอสลิป ไม่ใช่ "ส่งต่อแอดมิน"
-        if ($this->isPaymentClaimRequest($message, true)) {
+        if ($this->isPaymentClaimRequest($message, true) || $this->pendingListenIsBareCheckRequest($message)) {
             return 'claim';
         }
 
@@ -160,6 +160,12 @@ trait PendingPaymentListenerTrait
             return 'problem';
         }
 
+        // 🙋 (2026-12-24) คำถามเรื่องบริการระหว่างรอโอน — เดิมตกไปคำตอบกลาง "ส่งต่อแอดมิน/ติดเรื่องโอนตรงไหน"
+        $serviceQuestion = $this->pendingListenServiceQuestion($noSpace);
+        if ($serviceQuestion !== null) {
+            return $serviceQuestion;
+        }
+
         // ⏳ ขอเวลา — ⚠️ "เดี๋ยวนี้" แปลว่า "ตอนนี้" ไม่ใช่ขอเวลา ("เดี๋ยวนี้เดือดร้อน...")
         $waitText = str_replace('เดี๋ยวนี้', '', $noSpace);
         foreach ([
@@ -188,6 +194,55 @@ trait PendingPaymentListenerTrait
         // มีเครื่องหมายคำถาม = งง/ถามอยู่ ("?" / "ค่ะ?") → ห้ามนับเป็นคำรับทราบ (จะโดนเงียบใส่)
         if (! preg_match('/[?？]/u', $message) && $this->pendingListenIsPureAck($text)) {
             return 'ack';
+        }
+
+        return null;
+    }
+
+    /**
+     * ขอให้เช็คยอดแบบสั้น ๆ — "เช็ค" / "เช็คทันที" / "ช่วยเช็คให้หน่อยค่ะ" / "ตรวจเลย"
+     *
+     * ที่มา: บอทเขียนเองว่า 'อยากให้เช็คทันที พิมพ์ "เช็คสถานะ"' แล้วลูกค้าพิมพ์ "เช็คทันที" ตาม (บิล 14727)
+     * ⚠️ ต้องตรงทั้งข้อความ และใช้เฉพาะตอนมีบิลรอโอนเท่านั้น — "เช็คดวงให้หน่อย" ต้องไม่ติด
+     */
+    public function pendingListenIsBareCheckRequest(string $message): bool
+    {
+        $noSpace = str_replace(' ', '', $this->normalizeUserInput($message));
+
+        // normalizeUserInput ตัด "ที" ท้ายคำ → "เช็คทันที" เหลือ "เช็คทัน"
+        return (bool) preg_match(
+            '/^(แม่หมอ|หมอ|รบกวน|ช่วย|ขอ)*(เช็[คก]|เช[คก]|ตรวจสอบ|ตรวจ)'
+            .'(ดู|ให้|ได้|ทันที|ทัน|เลย|ตอนนี้|เดี๋ยวนี้|อีกครั้ง|อีกที|อีก|ซ้ำ|หน่อย|ที)*$/u',
+            $noSpace
+        );
+    }
+
+    /**
+     * คำถามเรื่องบริการที่มีคำตอบตายตัว: คิว / พิมพ์หรือโทร / โอนเพิ่ม
+     *
+     * @param  string  $noSpace  ข้อความที่ normalize + ตัดช่องว่างแล้ว
+     * @return string|null 'queue' | 'chat_or_call' | 'topup' | null
+     */
+    protected function pendingListenServiceQuestion(string $noSpace): ?string
+    {
+        // "โอนเพิ่มอีก .40 บาทได้ไหม" / "ต้องโอนเพิ่มไหม" — ต้องเป็นคำถาม (เรื่องเล่า "โอนเพิ่มให้แฟน" ไม่ติด)
+        if (preg_match('/(โอน|จ่าย|เติม)(เงิน)?(เพิ่ม|ส่วนต่าง|ส่วนที่ขาด).{0,20}(ไหม|มั้ย|มัย|หรือเปล่า|รึเปล่า|เท่าไ|ยังไง)/u', $noSpace)) {
+            return 'topup';
+        }
+
+        // "แบบพิมพ์หรือโทร" — ไม่จับ "โทรหา/โทรมา" เดี่ยว ๆ (คำถามดูดวง "เขาจะโทรมาไหม")
+        if (preg_match('/(พิมพ์|แชท|แชต).{0,8}(หรือ|รึ).{0,8}(โทร|คอล)/u', $noSpace)
+            || preg_match('/(โทร|คอล).{0,8}(หรือ|รึ).{0,8}(พิมพ์|แชท|แชต)/u', $noSpace)
+            || (preg_match('/(โทรคุย|คุยสาย|ว[ิี]ดีโอคอล|วิดีโอคอล|ดูทางโทรศัพท์|ดูผ่านโทรศัพท์)/u', $noSpace)
+                && ! preg_match('/(เขา|เค้า|แฟน)/u', $noSpace))) {
+            return 'chat_or_call';
+        }
+
+        // "ได้คิวตอนไหน" / "รอคิวนานไหม" — ⚠️ "คิวอาร์" ไม่ใช่คิว
+        if (preg_match('/คิว(?!อา).{0,12}(ตอนไหน|เมื่อไ|กี่|ไหม|มั้ย|นาน|หรือยัง|รึยัง|เท่าไ|วันไหน)/u', $noSpace)
+            || preg_match('/(กี่|รอ|ถึง|นาน).{0,6}คิว(?!อา)/u', $noSpace)
+            || preg_match('/(ได้ดู|เริ่มดู|ได้เปิดไพ่|เริ่มเปิดไพ่)(ดวง)?(ตอนไหน|เมื่อไ|กี่โมง)/u', $noSpace)) {
+            return 'queue';
         }
 
         return null;
@@ -333,6 +388,12 @@ trait PendingPaymentListenerTrait
         $intent = $this->classifyPendingPaymentListening($messageText);
         $userId = (string) ($reading->facebook_user_id ?: $reading->platform_user_id);
 
+        // 🌐 (2026-11-03) FB web-only — บิลค้างระดับ B: ห้ามแนบสรุปยอด/QR/ทวง และห้ามให้ AI คุยเรื่องโอน
+        //   ตอบสั้น ไม่ขาย + ส่งต่อแอดมิน (design 1.4) · LINE ไม่ผ่านด่านนี้
+        if (FbWebOnlyOutboundGuard::blocks($reading->platform, $userId, $reading, 'pending_payment_listener')) {
+            return $this->respondWhilePendingPaymentFbWebOnly($reading, $messageText, $intent, $userId);
+        }
+
         // ⏰ บิลเลยเวลาแล้วแต่ตัวเก็บกวาดยังไม่ปิด (บิล 99 — บิล 39 ถูกปิดก่อนถึงตรงนี้)
         //   ห้ามบอก "ไม่ต้องรีบ รอได้" กับบิลที่หมดอายุ → บอกตรงๆ + ทางไปต่อ
         $expiresAt = $ctx['expires_at'] ?? null;
@@ -405,6 +466,84 @@ trait PendingPaymentListenerTrait
 
         // ค. AI ไม่ได้ผล → ตอบตามเจตนาที่จับได้
         return $this->pendingListenDeterministicReply($reading, $messageText, $intent ?? 'unknown', $ctx, $birth['prefix']);
+    }
+
+    /**
+     * 🌐 (2026-11-03) ตอบลูกค้า FB ที่มีบิลค้าง (ระดับ B) ใต้ FB web-only
+     *
+     * ต่างจากเส้นปกติ:
+     *  - ไม่มีบรรทัดสรุปยอด/QR/เวลาหมดอายุ (footer / partial_line) และไม่ทวง
+     *  - ไม่เรียก AI (พรอมต์รอโอนพูดเรื่องโอนเงินโดยกำเนิด = ชั้นส่งจะบล็อก ลูกค้าได้ความเงียบ)
+     *  - ทุกเรื่องที่ไม่ใช่คำรับทราบ ส่งต่อแอดมิน (เพดานเดิม 3 ข้อความ / 10 นาที / บิล)
+     *  - ตอบด้วยกล่องพาไปห้องแม่หมอ (sendWebHandoff — action transfer_box + web_handoff=true ผ่าน egress ได้)
+     *    "โอนแล้ว" → KIND_SLIP_FORWARDED · อื่น ๆ → KIND_ROOM · ภายใน 10 นาทีตอบครั้งเดียว
+     *  - ยังเก็บข้อมูลเกิดลงบิลตามเดิม (เป็นข้อมูล ไม่ใช่การขาย)
+     *
+     * @return array response ของ handler (transfer_box หรือ silent_skip)
+     */
+    protected function respondWhilePendingPaymentFbWebOnly(FortuneReading $reading, string $messageText, ?string $intent, string $userId): array
+    {
+        $silent = [
+            'action' => 'silent_skip',
+            'message' => null,
+            'reading' => $reading,
+        ];
+
+        try {
+            $this->pendingListenCaptureBirthInfo($reading, $messageText);
+        } catch (\Throwable $e) {
+            // เก็บวันเกิดไม่ได้ ไม่กระทบการตอบ
+        }
+
+        // คำรับทราบล้วน → เงียบ (ไม่มีอะไรต้องตอบ และห้ามทวง)
+        if (in_array($intent, ['ack', 'thanks'], true)) {
+            return $silent;
+        }
+
+        if ($userId !== '' && $this->pendingListenAdminQuotaLeft($reading)) {
+            $this->pendingListenNotifyAdmin($reading, $userId, $messageText);
+        }
+
+        // ตอบไปแล้วใน 10 นาที → เงียบ แต่จดข้อความลูกค้าไว้ในประวัติ (แอดมิน/แม่หมอบนเว็บเห็นต่อ)
+        $state = $this->pendingListenState($reading);
+        if ($this->pendingListenWithin($state['intents']['fb_web_only'] ?? null, $this->pendingListenWindowMinutes())) {
+            if ($userId !== '') {
+                $this->pendingListenRecordTurn($userId, 'user', $messageText);
+            }
+
+            return $silent;
+        }
+
+        if ($userId === '' || ! method_exists($this, 'sendWebHandoff')) {
+            return $silent;
+        }
+
+        try {
+            $response = $this->sendWebHandoff($userId, $messageText, [
+                'kind' => $intent === 'claim' ? WebHandoffCopy::KIND_SLIP_FORWARDED : WebHandoffCopy::KIND_ROOM,
+                'source' => 'pending_payment_listener',
+            ]);
+        } catch (\Throwable $e) {
+            Log::warning('🌐 FB web-only: รอโอน — ส่งกล่องพาไปห้องแม่หมอไม่สำเร็จ (เงียบไว้ ไม่ทวงเงิน)', [
+                'reading_id' => $reading->id,
+                'error' => $e->getMessage(),
+            ]);
+
+            return $silent;
+        }
+
+        if (! is_array($response)) {
+            return $silent;
+        }
+
+        $this->pendingListenMarkSpoke($reading, $state, 'fb_web_only', false);
+
+        Log::info('🌐 FB web-only: รอโอน — ตอบสั้นด้วยกล่องห้องแม่หมอ (ไม่แนบยอดบิล)', [
+            'reading_id' => $reading->id,
+            'intent' => $intent,
+        ]);
+
+        return $response;
     }
 
     /**
@@ -496,11 +635,11 @@ trait PendingPaymentListenerTrait
             //   (ยังไม่ทำนาย = พิมพ์ใหม่ทับได้ทันที · หลังจ่ายเงินทั้ง 39/99 ทวนวันเกิดที่ใช้ให้เห็นอีกรอบ)
             return [
                 'reply' => $only
-                    ? "📝 แม่หมอบันทึกข้อมูลเกิดของลูกลงบิลให้แล้วนะคะ\n".$saved
+                    ? "📝 แม่หมอบันทึกข้อมูลเกิดของคุณลงบิลให้แล้วนะคะ\n".$saved
                         ."\n\nโอนเสร็จเมื่อไหร่ แม่หมอใช้ข้อมูลนี้ผูกดวงให้เลยค่ะ ✨"
-                        ."\n_(ถ้าไม่ใช่ของลูกเอง พิมพ์วันเกิดของลูกมาทับได้เลยนะคะ)_"
+                        ."\n_(ถ้าไม่ใช่ของคุณเอง พิมพ์วันเกิดของคุณมาทับได้เลยนะคะ)_"
                     : null,
-                'prefix' => "📝 แม่หมอบันทึกข้อมูลเกิดของลูกลงบิลให้แล้วค่ะ\n".$saved,
+                'prefix' => "📝 แม่หมอบันทึกข้อมูลเกิดของคุณลงบิลให้แล้วค่ะ\n".$saved,
                 'hint' => 'ระบบบันทึกข้อมูลเกิดลงบิลแล้ว และทวนให้ลูกค้าในบรรทัดแรกของคำตอบแล้ว'
                     .' → ห้ามพูดเรื่องวันเกิด/เวลาเกิด/จังหวัดเกิดซ้ำ ตอบเฉพาะเรื่องอื่นที่ลูกค้าพูดมา',
             ];
@@ -571,6 +710,8 @@ trait PendingPaymentListenerTrait
         //   เพดาน 3 ข้อความ / 10 นาที / บิล — กันหน้า "คำถามที่ AI ตอบไม่ได้" ท่วมตอน AI ล่มแล้วโดนพิมพ์รัว
         if ($intent === 'unknown' && $this->pendingListenAdminQuotaLeft($reading)) {
             $this->pendingListenNotifyAdmin($reading, $userId, $messageText);
+            // บอกลูกค้าว่า "ส่งต่อแอดมินแล้ว" ได้เฉพาะรอบที่ส่งต่อจริง
+            $ctx['admin_notified'] = $userId !== '';
         }
 
         $silent = in_array($intent, ['ack', 'thanks'], true)
@@ -611,7 +752,7 @@ trait PendingPaymentListenerTrait
             $reply = $prefix."\n\n".$reply;
         }
         // เจตนาที่ลูกค้าจ่ายตอนนี้ไม่ได้ / แค่ตอบรับ / บิลหมดอายุ → ไม่แนบยอดบิลต่อท้าย (ไม่ทวง)
-        $withFooter = ! in_array($intent, ['ack', 'thanks', 'apology', 'later', 'no_money', 'wait', 'keep_bill', 'expired'], true);
+        $withFooter = ! in_array($intent, ['ack', 'thanks', 'apology', 'later', 'no_money', 'wait', 'keep_bill', 'expired', 'queue', 'chat_or_call', 'unknown'], true);
         $footer = $this->pendingListenFooterIfDue($reading, $state, $ctx, $withFooter);
         $message = $reply.$footer['text'];
 
@@ -636,7 +777,7 @@ trait PendingPaymentListenerTrait
     }
 
     /**
-     * ข้อความตายตัวของแต่ละเจตนา — เรียกลูกค้าว่า "ลูก" แม่หมอเป็นผู้หญิง (ค่ะ/นะคะ)
+     * ข้อความตายตัวของแต่ละเจตนา — เรียกลูกค้าว่า "คุณ" (owner 2026-11-10 เลิกใช้ "ลูก") แม่หมอเป็นผู้หญิง (ค่ะ/นะคะ)
      *
      * ❌ ห้ามเร่ง/ทวงในเจตนาที่ลูกค้าจ่ายตอนนี้ไม่ได้ ([[rule_hardship_is_not_a_buy_signal]])
      * ❌ ห้ามแต่งวิธีจ่ายที่ไม่มีจริง — ญาติโอนแทนยังเป็นพร้อมเพย์/บัญชีเดิม ระบบจับคู่ด้วยทศนิยม
@@ -663,15 +804,20 @@ trait PendingPaymentListenerTrait
             'no_money' => 'ไม่เป็นไรเลยนะคะ 🙏 เรื่องเงินไม่ต้องฝืนเลยค่ะ '
                 .($until !== '' ? "บิลนี้เปิดไว้ถึง {$until} ถ้าไม่ทันก็ไม่เป็นไร " : '')
                 .'พร้อมเมื่อไหร่ค่อยทักแม่หมอมาใหม่ได้เลยนะคะ',
-            'problem' => 'ติดตรงไหนคะลูก เล่าให้แม่หมอฟังได้เลยนะคะ 🙏 '
+            'problem' => 'ติดตรงไหนคะ เล่าให้แม่หมอฟังได้เลยนะคะ 🙏 '
                 .'เช่น ไม่มีบัญชี/แอปธนาคาร · สแกน QR ไม่ได้ · อยู่ต่างประเทศ — แม่หมอช่วยหาทางให้ค่ะ',
             'wait' => "ได้เลยค่ะ ไม่ต้องรีบนะคะ 🙏 บิลนี้เปิดรอไว้{$untilPart} โอนเสร็จแม่หมอรู้เองแล้วเปิดไพ่ให้ทันทีค่ะ",
-            'apology' => 'ไม่เป็นไรเลยค่ะลูก 🙏 ค่อยเป็นค่อยไปนะคะ มีอะไรติดขัดบอกแม่หมอได้เลยค่ะ',
-            'greeting' => 'สวัสดีค่ะลูก 🙏 แม่หมอรออยู่นะคะ มีอะไรติดขัดเรื่องการโอนบอกแม่หมอได้เลยค่ะ',
-            'thanks' => 'ยินดีค่ะลูก 🙏 โอนเสร็จแม่หมอรู้เองอัตโนมัติ แล้วเปิดไพ่ให้ทันทีนะคะ',
+            'apology' => 'ไม่เป็นไรเลยค่ะ 🙏 ค่อยเป็นค่อยไปนะคะ มีอะไรติดขัดบอกแม่หมอได้เลยค่ะ',
+            'greeting' => 'สวัสดีค่ะ 🙏 แม่หมอรออยู่นะคะ มีอะไรติดขัดเรื่องการโอนบอกแม่หมอได้เลยค่ะ',
+            'thanks' => 'ยินดีค่ะ 🙏 โอนเสร็จแม่หมอรู้เองอัตโนมัติ แล้วเปิดไพ่ให้ทันทีนะคะ',
             'ack' => 'ค่ะ 🙏 แม่หมอรออยู่นะคะ โอนเสร็จแม่หมอรู้เองอัตโนมัติ แล้วเปิดไพ่ให้ทันทีค่ะ',
-            default => 'แม่หมออ่านที่ลูกพิมพ์มาแล้วนะคะ 🙏 เรื่องนี้แม่หมอส่งต่อให้แอดมินช่วยดูอีกทางด้วยค่ะ '
-                .'ระหว่างนี้ติดเรื่องการโอนตรงไหน เล่าเพิ่มได้เลยนะคะ',
+            'queue' => 'ไม่ต้องรอคิวค่ะ 🙏 ยอดเข้าระบบเมื่อไหร่ แม่หมอเริ่มให้ทันทีในแชทนี้เลยนะคะ',
+            'chat_or_call' => 'ดูผ่านการพิมพ์คุยกันในแชทนี้เลยค่ะ 🙏 ไม่ต้องโทรนะคะ คุณพิมพ์ถาม แม่หมอตอบให้ในแชท ย้อนกลับมาอ่านได้ด้วยค่ะ',
+            'topup' => 'ถ้าโอนมาแล้วแต่ยอดยังไม่ครบ ส่งรูปสลิปมาในแชทนี้ก่อนนะคะ 🙏 แม่หมอเช็คแล้วจะบอกยอดที่ต้องโอนเพิ่มให้ค่ะ '
+                ."ถ้ายังไม่ได้โอน โอนครั้งเดียว ฿{$amount} ให้ตรงทศนิยมได้เลยค่ะ",
+            default => ! empty($ctx['admin_notified'])
+                ? 'เรื่องนี้แม่หมอยังตอบให้ชัดไม่ได้ค่ะ 🙏 ส่งข้อความของคุณให้แอดมินดูต่อแล้วนะคะ ถ้ามีรายละเอียดเพิ่ม พิมพ์ต่อได้เลยค่ะ'
+                : 'แม่หมอยังไม่แน่ใจว่าคุณหมายถึงเรื่องไหนค่ะ 🙏 พิมพ์บอกเพิ่มอีกนิดได้ไหมคะ',
         };
     }
 
@@ -688,6 +834,9 @@ trait PendingPaymentListenerTrait
             'third_party' => 'ลูกค้าจะให้คนอื่นโอนแทน → ตอบว่าได้เลย ใครโอนก็ได้ ขอแค่ยอดตรงทศนิยม โอนแล้วส่งรูปสลิปมาในแชทได้',
             'no_money' => 'ลูกค้าติดขัดเรื่องเงิน → เห็นใจ ห้ามชวน/เร่งให้โอนเด็ดขาด บอกว่าไม่ต้องฝืน พร้อมเมื่อไหร่ค่อยกลับมา',
             'problem' => 'ลูกค้าบอกว่ามีปัญหาแต่ยังไม่ได้บอกว่าอะไร → ถามสั้นๆ ว่าติดตรงไหน',
+            'queue' => 'ลูกค้าถามเรื่องคิว/จะได้ดูเมื่อไหร่ → ตอบว่าไม่ต้องรอคิว ยอดเข้าระบบแล้วแม่หมอเริ่มให้ทันทีในแชทนี้',
+            'chat_or_call' => 'ลูกค้าถามว่าดูแบบพิมพ์หรือโทร → ตอบว่าดูผ่านการพิมพ์คุยในแชทนี้ ไม่มีการโทร',
+            'topup' => 'ลูกค้าถามเรื่องโอนเพิ่ม/ยอดไม่ครบ → ถ้าโอนมาแล้วบางส่วนให้ส่งรูปสลิปมาก่อน ระบบเช็คแล้วบอกยอดที่ขาด ถ้ายังไม่ได้โอนให้โอนยอดบิลครั้งเดียวตรงทศนิยม ห้ามยืนยันเองว่ารับเงินแล้ว',
             'wait' => 'ลูกค้าขอเวลาสักครู่ → รับทราบสั้นๆ ไม่ต้องรีบ',
             'apology' => 'ลูกค้าขอโทษ → บอกว่าไม่เป็นไร',
             'greeting' => 'ลูกค้าทักทาย → ทักกลับสั้นๆ',

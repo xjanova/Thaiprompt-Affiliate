@@ -11,16 +11,17 @@ use App\Models\OrderTrackingHistory;
 use App\Models\PosDeliveryRequest;
 use App\Models\PosTerminal;
 use App\Models\Product;
-use App\Models\ShippingAddress;
 use App\Models\User;
 use App\Models\VendorStore;
 use App\Models\Wallet;
+use App\Services\Moderation\PartyModerationService;
 use App\Services\NotificationService;
+use App\Services\Pricing\PricingEngine;
+use App\Services\Rider\RiderSenderBoostService;
 use App\Services\RiderDispatchService;
 use App\Services\Shop\PosRequestLines;
 use App\Services\Shop\ShopCartService;
 use App\Services\Shop\ShopCheckoutService;
-use App\Services\Shop\ShopPresenter;
 use App\Services\WalletService;
 use App\Support\Shop\PaymentMethod;
 use Illuminate\Database\QueryException;
@@ -58,6 +59,7 @@ class PosDeliveryRequestService
         private readonly WalletService $wallets,
         private readonly RiderDispatchService $dispatch,
         private readonly NotificationService $notifications,
+        private readonly RiderSenderBoostService $boost,
     ) {}
 
     // =====================================================
@@ -245,41 +247,27 @@ class PosDeliveryRequestService
         $store = $request->store;
         $lines = $this->lines->forRequest($request);
 
-        // สินค้าทุกชิ้นยังสั่งได้ไหม (สูตรเดียวกับตะกร้า/checkout)
-        $qtyByProduct = $lines->groupBy('product_id')->map(fn ($rows) => (int) $rows->sum('quantity'));
-        $blockReason = null;
-        foreach ($lines as $line) {
-            $reason = $this->carts->lineBlockReason($line, (int) ($qtyByProduct[$line->product_id] ?? 0));
-            if ($reason !== null) {
-                $blockReason = $reason;
-                break;
-            }
-        }
+        // 💰 ราคา/VAT/ค่าส่ง ใช้สูตรเดียวกับตะกร้าและตอนตัดเงินจริง (ShopCartService::quoteLines) ห้ามคิดเองที่นี่
+        $quote = $this->carts->quoteLines($user, $lines, [
+            'address_id' => $addressId,
+            'delivery_method' => Order::DELIVERY_RIDER,
+        ]);
 
-        // ที่อยู่: ระบุมา → ต้องเป็นของผู้ใช้ · ไม่ระบุ → ที่อยู่หลัก (หรือล่าสุด) แบบเดียวกับ checkout
-        $addressNotFound = false;
-        if ($addressId !== null) {
-            $address = ShippingAddress::where('user_id', $user->id)->find($addressId);
-            $addressNotFound = $address === null;
-        } else {
-            $address = ShippingAddress::where('user_id', $user->id)
-                ->orderByDesc('is_default')
-                ->orderByDesc('id')
-                ->first();
-        }
+        // ที่อยู่: ระบุมา → ต้องเป็นของผู้ใช้ (quoteLines ถอยไปใช้ที่อยู่หลัก — ที่นี่ต้องบอกว่าไม่พบ) · ไม่ระบุ → ที่อยู่หลัก
+        $addressNotFound = $addressId !== null && (int) ($quote['address']['id'] ?? 0) !== $addressId;
+        $address = $addressNotFound ? null : $quote['address'];
 
-        $group = null;
-        if ($blockReason === null && $lines->isNotEmpty()) {
-            $group = $this->carts->buildGroups($lines, $address, 'rider')[0] ?? null;
-        }
+        $blockReason = collect($quote['items'])->pluck('unavailable_reason')->filter()->first();
+        $group = $blockReason === null ? ($quote['stores'][0] ?? null) : null;
 
         $riderAvailable = $group !== null && ($group['rider']['available'] ?? false) === true;
         $message = match (true) {
             $blockReason !== null => 'สินค้าบางรายการไม่พร้อมขายแล้ว ('.$blockReason.') กรุณาติดต่อร้าน',
             $lines->isEmpty() => 'คำขอนี้ไม่มีรายการสินค้า กรุณาติดต่อร้าน',
+            ($storeReason = $this->storeBlockReason($user, $store)) !== null => $storeReason,
             $addressNotFound => 'ไม่พบที่อยู่จัดส่งนี้',
             $address === null => 'กรุณาเลือกที่อยู่ที่ปักหมุดไว้',
-            ! $address->hasLocation() => 'ที่อยู่นี้ยังไม่ได้ปักหมุด',
+            ! $address['has_location'] => 'ที่อยู่นี้ยังไม่ได้ปักหมุด',
             ! $riderAvailable => (string) ($group['rider']['reason'] ?? 'ส่งด้วยไรเดอร์ไม่ได้ในขณะนี้'),
             default => null,
         };
@@ -287,26 +275,24 @@ class PosDeliveryRequestService
 
         $items = [];
         $subtotal = 0.0;
-        foreach ($lines as $line) {
-            $product = $line->product;
-            $price = $product ? round((float) $product->price, 2) : round((float) $line->price, 2);
-            $qty = (int) $line->quantity;
-            $subtotal += $price * $qty;
+        foreach ($quote['items'] as $row) {
+            $subtotal += (float) $row['line_total'];
 
             $items[] = [
-                'product_id' => (int) $line->product_id,
-                'name' => (string) ($product?->name ?? $this->storedName($request, (int) $line->product_id)),
-                'qty' => $qty,
-                'price' => $price,
-                'line_total' => round($price * $qty, 2),
-                'image_url' => $product ? (ShopPresenter::productImages($product)[0] ?? null) : null,
+                'product_id' => (int) $row['product_id'],
+                'name' => $lines->firstWhere('id', $row['id'])?->product ? (string) $row['name'] : $this->storedName($request, (int) $row['product_id']),
+                'qty' => (int) $row['quantity'],
+                'price' => (float) $row['unit_price'],
+                'line_total' => (float) $row['line_total'],
+                'image_url' => $row['image'],
             ];
         }
         $subtotal = round($subtotal, 2);
 
-        $fee = $riderAvailable ? round((float) $group['rider']['fee'], 2) : null;
-        $total = round($subtotal + (float) ($fee ?? 0), 2);
-        $balance = round((float) (Wallet::where('user_id', $user->id)->value('balance') ?? 0), 2);
+        $fee = $riderAvailable ? round((float) $group['shipping_fee'], 2) : null;
+        $total = $riderAvailable ? round((float) $group['total'], 2) : $subtotal;
+        // จ่ายได้จากกระเป๋าส่วนตัวใบเดียว (กระเป๋าร้าน/ไรเดอร์ใช้ซื้อของไม่ได้)
+        $balance = round((float) (Wallet::personal()->where('user_id', $user->id)->value('balance') ?? 0), 2);
 
         return [
             'token' => (string) $request->token,
@@ -321,15 +307,15 @@ class PosDeliveryRequestService
             'note' => $request->note,
             'subtotal' => $subtotal,
             'address' => $address ? [
-                'id' => (int) $address->id,
-                'label' => (string) ($address->recipient_name ?? ''),
-                'line' => (string) $address->full_address,
-                'has_location' => $address->hasLocation(),
+                'id' => (int) $address['id'],
+                'label' => (string) ($address['recipient_name'] ?? ''),
+                'line' => (string) $address['full_address'],
+                'has_location' => (bool) $address['has_location'],
             ] : null,
             'rider' => [
                 'available' => $riderAvailable,
                 'fee' => $fee,
-                'distance_km' => $group !== null && $group['rider']['distance_km'] !== null ? round((float) $group['rider']['distance_km'], 2) : null,
+                'distance_km' => $address !== null && $group !== null && $group['rider']['distance_km'] !== null ? round((float) $group['rider']['distance_km'], 2) : null,
                 'message' => $message,
             ],
             'total' => $total,
@@ -344,11 +330,13 @@ class PosDeliveryRequestService
      * $clientAppBuild = build ของแอปผู้จ่าย (header X-App-Build) — ไรเดอร์รอบ 2 ใช้ตัดสินตอนไรเดอร์รับงานว่า
      * งานต้อง "สแกนส่งมอบสองฝ่าย" (handover_required) หรือใช้ปุ่มส่งของแบบเดิม (ClientAppBuild / RiderJob::handoverRequiredOnAccept)
      *
-     * @return array{order_id: int, order_number: string, total: float, track_path: string}
+     * $expectedTotal = ยอดที่ลูกค้าเห็นตอนยืนยัน — คิดได้มากกว่านั้น = PRICE_CHANGED ไม่ตัดเงิน (กฎเดียวกับ /cart/checkout)
+     *
+     * @return array{order_id: int, order_number: string, total: float, track_path: string, rider_requested: bool}
      *
      * @throws PosDeliveryException
      */
-    public function pay(User $user, string $rawToken, int $addressId, string $pin, string $idempotencyKey, ?int $clientAppBuild = null): array
+    public function pay(User $user, string $rawToken, int $addressId, string $pin, string $idempotencyKey, ?int $clientAppBuild = null, ?float $expectedTotal = null): array
     {
         $token = PosDeliveryRequest::normalizeToken($rawToken);
         if ($token === null) {
@@ -373,7 +361,7 @@ class PosDeliveryRequestService
 
         try {
             /** @var Order $order */
-            [$order, $request] = DB::transaction(function () use ($request, $user, $addressId, $clientAppBuild) {
+            [$order, $request] = DB::transaction(function () use ($request, $user, $addressId, $clientAppBuild, $expectedTotal) {
                 // ล็อกแถวคำขอ → จ่ายพร้อมกัน 2 คน/กดซ้ำ จะมีแค่คนแรกที่ผ่าน
                 $locked = PosDeliveryRequest::whereKey($request->id)->lockForUpdate()->first();
                 if (! $locked) {
@@ -387,6 +375,7 @@ class PosDeliveryRequestService
                     'delivery_method' => Order::DELIVERY_RIDER,
                     'note' => $locked->note,
                     'source' => 'pos',
+                    'expected_total' => $expectedTotal,
                     // ไรเดอร์รอบ 2: build แอปที่จ่าย → ออเดอร์ (client_app_build) ตัดสินการสแกนส่งมอบ เหมือน /cart/checkout
                     'client_app_build' => $clientAppBuild,
                 ], null, fn () => $this->lines->lockedSource($locked, $user));
@@ -421,13 +410,14 @@ class PosDeliveryRequestService
         }
 
         // หลัง commit: เรียกไรเดอร์ + บันทึกประวัติการติดตาม (เหมือนร้านกด "เรียกไรเดอร์")
-        $this->requestRider($order, $request);
+        $riderRequested = $this->requestRider($order, $request);
 
         $result = [
             'order_id' => (int) $order->id,
             'order_number' => (string) $order->order_number,
             'total' => round((float) $order->total_amount, 2),
             'track_path' => '/order/'.$order->id,
+            'rider_requested' => $riderRequested,
         ];
 
         // เงินตัดแล้ว — cache ล่มต้องไม่ทำให้ตอบว่าล้มเหลว (ส่งซ้ำจะได้ REQUEST_ALREADY_PAID แทน)
@@ -555,7 +545,8 @@ class PosDeliveryRequestService
                 continue;
             }
 
-            $price = round((float) $product->price, 2);
+            // ราคาส่งถึงบ้าน = ราคาออนไลน์ (ตัวเดียวกับที่ลูกค้าเห็นและจ่าย) ไม่ใช่ราคาหน้าร้าน
+            $price = $this->carts->unitPriceForChannel($product, PricingEngine::CHANNEL_ONLINE);
             $subtotal += $price * $qty;
             $items[] = [
                 'product_id' => (int) $product->id,
@@ -716,6 +707,24 @@ class PosDeliveryRequestService
     }
 
     /**
+     * เหตุผลที่ลูกค้าคนนี้สั่งจากร้านนี้ไม่ได้ (null = สั่งได้) — กฎเดียวกับ ShopCheckoutService::createOrders
+     * บอกตั้งแต่ใบเสนอราคา ลูกค้าไม่ต้องใส่ PIN แล้วค่อยรู้
+     */
+    private function storeBlockReason(User $user, ?VendorStore $store): ?string
+    {
+        if (! $store) {
+            return 'ไม่พบร้านของคำขอนี้ กรุณาติดต่อร้าน';
+        }
+
+        if ((int) $store->user_id === (int) $user->id) {
+            return 'ร้านนี้เป็นร้านของคุณเอง สั่งซื้อไม่ได้';
+        }
+
+        return app(PartyModerationService::class)->orderBlockReason((int) $user->id, (int) $store->user_id)
+            ?? $store->orderBlockReason();
+    }
+
+    /**
      * ผลสำหรับผู้ใช้ที่จ่ายคำขอนี้ไปแล้ว (แอปพาไปหน้าออเดอร์)
      *
      * @return array<string, mixed>
@@ -799,10 +808,20 @@ class PosDeliveryRequestService
      *
      * ล้มเหลว (นอกพื้นที่ / พิกัดไม่ครบ / ระบบล่ม) → log แล้วปล่อยออเดอร์ไว้ให้ร้าน/แอดมินกด "เรียกไรเดอร์" เอง
      * เงินลูกค้าไม่หาย (ออเดอร์จ่ายแล้ว เงินพักไว้ตามระบบเดิม)
+     *
+     * ⚖️ ของหนักที่ร้านต้องออกค่าของหนัก → ไม่เรียกให้เอง (หักเงินร้านโดยร้านไม่รู้ไม่ได้) แจ้งร้านให้กดเรียกเอง
+     *
+     * @return bool เรียกไรเดอร์แล้วหรือไม่
      */
-    private function requestRider(Order $order, PosDeliveryRequest $request): void
+    private function requestRider(Order $order, PosDeliveryRequest $request): bool
     {
         try {
+            if ($this->boost->needsShopDecision($order)) {
+                $this->notifyHeavyOrder($order, $request);
+
+                return false;
+            }
+
             $job = $this->dispatch->createJobForSource($order, self::JOB_TYPE);
         } catch (RiderJobException $e) {
             Log::warning('PosDelivery: rider dispatch refused — left for seller/admin request-rider', [
@@ -811,14 +830,14 @@ class PosDeliveryRequestService
                 'rider_code' => $e->errorCode,
             ]);
 
-            return;
+            return false;
         } catch (\Throwable $e) {
             Log::error('PosDelivery: rider dispatch failed — left for seller/admin request-rider', [
                 'order_id' => $order->id,
                 'request_id' => $request->id,
             ] + self::safeError($e));
 
-            return;
+            return false;
         }
 
         try {
@@ -853,6 +872,32 @@ class PosDeliveryRequestService
                 'order_id' => $order->id,
                 'request_id' => $request->id,
             ] + self::safeError($e));
+        }
+
+        return true;
+    }
+
+    /**
+     * แจ้งเจ้าของร้านในแอปว่าออเดอร์นี้ของหนัก ต้องยืนยันค่าของหนักแล้วกดเรียกไรเดอร์เอง
+     */
+    private function notifyHeavyOrder(Order $order, PosDeliveryRequest $request): void
+    {
+        try {
+            $seller = User::find((int) (VendorStore::whereKey($request->store_id)->value('user_id') ?? 0));
+            if ($seller) {
+                $this->notifications->create(
+                    $seller,
+                    'shop_order',
+                    'ออเดอร์จาก POS เป็นของหนัก ต้องกดเรียกไรเดอร์เอง',
+                    'ออเดอร์ '.$order->order_number.' จ่ายแล้ว กรุณาตรวจค่าของหนักที่ร้านออกให้ไรเดอร์ แล้วกดเรียกไรเดอร์',
+                    ['type' => 'shop_order', 'role' => 'seller', 'order_id' => (int) $order->id],
+                    null,
+                    'ดูออเดอร์',
+                    'high'
+                );
+            }
+        } catch (\Throwable $e) {
+            Log::warning('PosDelivery: heavy order notice failed', ['order_id' => $order->id] + self::safeError($e));
         }
     }
 

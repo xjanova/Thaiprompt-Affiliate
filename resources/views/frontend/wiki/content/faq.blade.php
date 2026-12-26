@@ -40,7 +40,7 @@
             </button>
             <div x-show="open" x-transition class="px-6 pb-6 border-t border-gray-200 dark:border-gray-700">
                 <p class="leading-relaxed text-gray-600 dark:text-gray-300 mt-4">
-                    ThaiPrompt Affiliate เป็นแพลตฟอร์ม All-in-One สำหรับธุรกิจ MLM, E-commerce, AI Bot และอื่นๆ อีกมากมาย
+                    ThaiPrompt Affiliate เป็นแพลตฟอร์ม All-in-One สำหรับธุรกิจเครือข่าย, E-commerce, AI Bot และอื่นๆ อีกมากมาย
                     พัฒนาด้วย Laravel 11 และ Modern Web Technologies ออกแบบมาเพื่อรองรับธุรกิจในประเทศไทยและอาเซียน
                     โดยมีฟีเจอร์มากกว่า 30 หมวดหมู่ ครอบคลุมทุกความต้องการทางธุรกิจ
                 </p>
@@ -62,7 +62,7 @@
                     มีหลายรูปแบบการใช้งานตามความต้องการ:
                 </p>
                 <ul class="leading-loose text-gray-600 dark:text-gray-300 mt-2">
-                    <li><strong>Free Tier:</strong> สมัครสมาชิกและเริ่มต้น MLM ได้ฟรี</li>
+                    <li><strong>Free Tier:</strong> สมัครสมาชิกและเริ่มต้นสายงานได้ฟรี</li>
                     <li><strong>Standard License:</strong> สำหรับ SME ที่ต้องการใช้งานเต็มรูปแบบ</li>
                     <li><strong>Business License:</strong> สำหรับองค์กรขนาดกลาง</li>
                     <li><strong>Enterprise License:</strong> สำหรับองค์กรขนาดใหญ่พร้อม Source Code</li>
@@ -124,7 +124,7 @@
 {{-- MLM FAQs --}}
 <section class="wiki-section">
     <h2 class="text-2xl font-bold mb-6 text-gray-900 dark:text-white">
-        💎 คำถามเกี่ยวกับ MLM & Affiliate
+        💎 คำถามเกี่ยวกับสายงาน & Affiliate
     </h2>
 
     <div class="flex flex-col gap-4">
@@ -132,7 +132,7 @@
         <div x-data="{ open: false }" class="bg-white dark:bg-gray-800 border-2 border-gray-200 dark:border-gray-700 rounded-xl overflow-hidden">
             <button @click="open = !open" class="w-full p-6 flex justify-between items-center bg-transparent border-none cursor-pointer text-left">
                 <h4 class="font-bold m-0 text-gray-900 dark:text-white">
-                    🌳 ระบบ MLM รองรับแผนอะไรบ้าง?
+                    🌳 ระบบสายงานรองรับแผนอะไรบ้าง?
                 </h4>
                 <svg :class="open ? 'rotate-180' : ''" class="w-6 h-6 transition-transform duration-300 text-gray-600 dark:text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
@@ -140,7 +140,7 @@
             </button>
             <div x-show="open" x-transition class="px-6 pb-6 border-t border-gray-200 dark:border-gray-700">
                 <p class="leading-relaxed text-gray-600 dark:text-gray-300 mt-4">
-                    ระบบรองรับหลายแผน MLM ที่นิยม:
+                    ระบบรองรับหลายแผนสายงานที่นิยม:
                 </p>
                 <div class="wiki-grid wiki-grid-3 mt-4">
                     <div class="bg-primary-50 dark:bg-primary-900/30 p-4 rounded-lg">
@@ -198,7 +198,7 @@
             </button>
             <div x-show="open" x-transition class="px-6 pb-6 border-t border-gray-200 dark:border-gray-700">
                 <p class="leading-relaxed text-gray-600 dark:text-gray-300 mt-4">
-                    ดู Genealogy Tree ได้ที่ <strong>User Dashboard → MLM → Genealogy</strong>
+                    ดู Genealogy Tree ได้ที่ <strong>User Dashboard → สายงาน → Genealogy</strong>
                 </p>
                 <p class="leading-relaxed text-gray-600 dark:text-gray-300 mt-2">
                     มีหลายมุมมอง:
@@ -442,7 +442,7 @@ php artisan optimize</code></pre>
             <a href="#" class="inline-flex items-center gap-2 px-8 py-4 bg-green-500 hover:bg-green-600 text-white no-underline rounded-xl font-bold transition-all duration-300 hover:-translate-y-1 hover:shadow-lg">
                 💬 LINE Official
             </a>
-            <a href="mailto:support@thaiprompt.com" class="inline-flex items-center gap-2 px-8 py-4 bg-white dark:bg-gray-800 text-primary-500 no-underline rounded-xl font-bold border-2 border-primary-500 transition-all duration-300 hover:-translate-y-1 hover:shadow-lg hover:bg-primary-50 dark:hover:bg-primary-900/20">
+            <a href="mailto:{{ \App\Support\ContactInfo::supportEmail() }}" class="inline-flex items-center gap-2 px-8 py-4 bg-white dark:bg-gray-800 text-primary-500 no-underline rounded-xl font-bold border-2 border-primary-500 transition-all duration-300 hover:-translate-y-1 hover:shadow-lg hover:bg-primary-50 dark:hover:bg-primary-900/20">
                 📧 Email Support
             </a>
         </div>

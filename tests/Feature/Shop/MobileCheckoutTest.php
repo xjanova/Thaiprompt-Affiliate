@@ -30,7 +30,7 @@ use Tests\TestCase;
  *   - SHOP-06/CC-05 ยกเลิกออเดอร์ที่ยังไม่จ่ายไม่คืนเงิน/ไม่คืนสต็อก · ยกเลิกที่จ่ายแล้วคืนเงินครั้งเดียว
  *   - SHOP-09     คูปองตรวจกับตาราง coupons จริง ใช้ได้คนละครั้ง
  *   - SHOP-19/SELLER-20 สินค้าที่ถูกบล็อกสั่งไม่ได้
- *   - COD ใช้ได้เฉพาะส่งด้วยไรเดอร์ → ออเดอร์ค้างจ่าย (pending) + จองสต็อก
+ *   - COD ถูกปฏิเสธทุกกรณี (2026-12-17 ยกเลิกเก็บเงินปลายทาง — ต้องเติมเงินเข้ากระเป๋าก่อน)
  */
 #[Group('shop')]
 class MobileCheckoutTest extends TestCase
@@ -68,7 +68,10 @@ class MobileCheckoutTest extends TestCase
         $this->postJson('/api/v1/cart/items', ['product_id' => $product->id, 'quantity' => 2])
             ->assertOk()
             ->assertJsonPath('success', true)
-            ->assertJsonPath('data.summary.subtotal', 200);
+            ->assertJsonPath('data.summary.subtotal', 200)
+            ->assertJsonPath('data.summary.vat', 0)
+            ->assertJsonPath('data.summary.vat_included', 0)
+            ->assertJsonPath('data.summary.grand_total', 200);
 
         $response = $this->postJson('/api/v1/cart/checkout', [
             'address_id' => $address->id,
@@ -89,6 +92,8 @@ class MobileCheckoutTest extends TestCase
         $this->assertNotNull($order->stock_deducted_at);
         $this->assertEquals(200.0, (float) $order->subtotal);
         $this->assertEquals(0.0, (float) $order->shipping_fee);
+        // ร้านไม่จด VAT → ไม่คิด VAT กับลูกค้า (เจ้าของสั่ง 2026-12-25 · ร้านจด VAT ดู ShopVatRuleTest)
+        $this->assertEquals(0.0, (float) $order->tax_amount);
         $this->assertEquals(200.0, (float) $order->total_amount);
         $this->assertSame('ผู้รับ ทดสอบ', $order->shipping_address_snapshot['recipient_name']);
 
@@ -101,8 +106,9 @@ class MobileCheckoutTest extends TestCase
         $this->assertEquals(200.0, (float) $item->subtotal);
         $this->assertEquals(200.0, (float) $item->total);
         $this->assertEquals(10.0, (float) $item->commission_rate, 'GP rate ต้องมาจาก PricingEngine');
-        $this->assertEquals(20.0, (float) $item->commission_amount);
-        $this->assertEquals(180.0, (float) $item->seller_earning);
+        // ราคา 100 คือราคาออนไลน์ (ราคาร้าน + GP 10%) → GP = 200 − 200/1.1 = 18.18 ร้านได้ราคาร้าน 181.82
+        $this->assertEquals(18.18, (float) $item->commission_amount);
+        $this->assertEquals(181.82, (float) $item->seller_earning);
 
         // หักเงินครั้งเดียวตามยอดจริง
         $this->assertEquals(800.0, $this->walletBalance($buyer));
@@ -213,9 +219,9 @@ class MobileCheckoutTest extends TestCase
     // COD
     // =====================================================
 
-    public function test_cod_with_rider_delivery_creates_pending_order_and_reserves_stock(): void
+    public function test_cod_with_rider_delivery_is_rejected_even_when_legacy_setting_allows_it(): void
     {
-        // ไรเดอร์รอบ 2: ค่าเริ่มต้นปิด COD กับงานไรเดอร์ (ต้องจ่ายก่อน) — เทสต์นี้ตรวจทาง COD ที่แอดมินเปิดเองได้
+        // 🚫 (2026-12-17) ไม่มีเก็บเงินปลายทางแล้ว — ค่าเก่า rider.allow_cod เปิดค้างไว้ก็สั่ง COD ไม่ได้
         Setting::set('rider.allow_cod', '1', 'boolean', 'rider');
         [$seller, $store] = $this->makeSellerWithStore(['rider_delivery_enabled' => true]);
         $product = $this->makeProduct($seller, $store, ['price' => 150, 'stock_quantity' => 5]);
@@ -228,28 +234,20 @@ class MobileCheckoutTest extends TestCase
         $this->getJson('/api/v1/cart?delivery_method=rider&address_id='.$address->id)
             ->assertOk()
             ->assertJsonPath('data.stores.0.rider.available', true)
-            ->assertJsonPath('data.stores.0.cod.available', true);
+            ->assertJsonPath('data.stores.0.cod.available', false)
+            ->assertJsonPath('data.summary.cod_available', false);
 
         $this->postJson('/api/v1/cart/checkout', [
             'address_id' => $address->id,
             'payment_method' => 'cod',
             'delivery_method' => 'rider',
         ])
-            ->assertCreated()
-            ->assertJsonPath('data.payment_status', 'cod')
-            ->assertJsonPath('data.orders.0.status', 'pending')
-            ->assertJsonPath('data.orders.0.payment_status', 'pending')
-            ->assertJsonPath('data.orders.0.delivery_method', 'rider');
+            ->assertStatus(422)
+            ->assertJsonPath('code', 'COD_NOT_AVAILABLE')
+            ->assertJsonPath('message', \App\Support\Shop\PaymentMethod::COD_DISABLED_MESSAGE);
 
-        $order = Order::where('user_id', $buyer->id)->firstOrFail();
-        $this->assertSame('cod', $order->payment_method);
-        $this->assertSame('pending', $order->status);
-        $this->assertSame('pending', $order->payment_status);
-        $this->assertTrue((float) $order->shipping_fee > 0, 'ค่าส่งไรเดอร์ต้องมาจากระยะทางจริง');
-        $this->assertEquals(round(150 + (float) $order->shipping_fee, 2), (float) $order->total_amount);
-        $this->assertNotNull($order->stock_deducted_at);
-        $this->assertSame(4, (int) $product->fresh()->stock_quantity);
-        $this->assertEquals((float) $order->total_amount, $order->riderCodAmount());
+        $this->assertSame(0, Order::where('user_id', $buyer->id)->count());
+        $this->assertSame(5, (int) $product->fresh()->stock_quantity, 'ถูกปฏิเสธต้องไม่ตัดสต็อก');
         $this->assertEquals(0.0, $this->walletBalance($buyer));
     }
 
@@ -375,6 +373,7 @@ class MobileCheckoutTest extends TestCase
         $this->postJson('/api/v1/cart/promo', ['code' => 'shop10'])
             ->assertOk()
             ->assertJsonPath('data.coupon.discount', 20)
+            ->assertJsonPath('data.summary.vat', 0)
             ->assertJsonPath('data.summary.grand_total', 180);
 
         $this->postJson('/api/v1/cart/checkout', [
@@ -388,6 +387,7 @@ class MobileCheckoutTest extends TestCase
         $this->assertEquals(20.0, (float) $order->product_discount);
         $this->assertEquals(0.0, (float) $order->shipping_discount);
         $this->assertSame('store', $order->discount_funded_by, 'คูปองของร้าน = ร้านออกเงินส่วนลด');
+        $this->assertEquals(0.0, (float) $order->tax_amount);
         $this->assertEquals(180.0, (float) $order->total_amount);
         $this->assertEquals(820.0, $this->walletBalance($buyer));
 
@@ -400,7 +400,7 @@ class MobileCheckoutTest extends TestCase
         $item = OrderItem::where('order_id', $order->id)->firstOrFail();
         $this->assertEquals(20.0, (float) $item->discount_amount);
         $this->assertEquals(180.0, (float) $item->total, 'ร้านออกส่วนลด → ยอดขายสุทธิของรายการลดลง');
-        $this->assertEquals(18.0, (float) $item->commission_amount, 'GP คิดจากยอดหลังลด');
+        $this->assertEquals(16.36, (float) $item->commission_amount, 'GP คิดจากยอดหลังลด (180 − 180/1.1)');
 
         $this->assertSame(1, (int) Coupon::where('code', 'SHOP10')->value('used_count'));
         $this->assertSame(1, DB::table('coupon_usages')->where('order_id', $order->id)->count());

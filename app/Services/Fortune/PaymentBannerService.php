@@ -354,7 +354,7 @@ class PaymentBannerService
 
         if (file_exists($thaiFont)) {
             // หัวเรื่องไทย
-            $this->drawCenteredText($img, '🌙 หมอจันทรา', $thaiFont, 56, $titleY, $gold, $W);
+            $this->drawCenteredText($img, 'หมอจันทรา', $thaiFont, 56, $titleY, $gold, $W);
             $this->drawCenteredText($img, 'PromptPay Payment', $latinFont, 32, $titleY + 70, $silver, $W);
         } else {
             // Fallback: built-in font

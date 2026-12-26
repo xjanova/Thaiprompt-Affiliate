@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Facades\DB;
 
 class PosSession extends Model
 {
@@ -31,6 +32,9 @@ class PosSession extends Model
         'total_refund_amount',
         'opening_notes',
         'closing_notes',
+        // พนักงานที่ลงเวลาใช้เครื่องอยู่ตอนเปิด/ปิดกะ (null = บัญชีร้าน)
+        'opened_staff_assignment_id',
+        'closed_staff_assignment_id',
     ];
 
     protected $casts = [
@@ -63,6 +67,32 @@ class PosSession extends Model
     public function transactions(): HasMany
     {
         return $this->hasMany(PosTransaction::class);
+    }
+
+    /**
+     * บิลที่จ่ายเงินคืนในกะนี้ (บิลอาจขายไว้ตั้งแต่กะก่อน)
+     */
+    public function refundedTransactions(): HasMany
+    {
+        return $this->hasMany(PosTransaction::class, 'refund_session_id');
+    }
+
+    /**
+     * เงินสดที่ใส่เข้า/หยิบออกจากลิ้นชักระหว่างกะ
+     */
+    public function cashMovements(): HasMany
+    {
+        return $this->hasMany(PosCashMovement::class);
+    }
+
+    public function openedStaff(): BelongsTo
+    {
+        return $this->belongsTo(PosStaffAssignment::class, 'opened_staff_assignment_id')->withTrashed();
+    }
+
+    public function closedStaff(): BelongsTo
+    {
+        return $this->belongsTo(PosStaffAssignment::class, 'closed_staff_assignment_id')->withTrashed();
     }
 
     /**
@@ -101,19 +131,76 @@ class PosSession extends Model
         return $this->status === 'closed' || $this->status === 'forced_close';
     }
 
-    public function closeSession(float $closingCash, ?string $notes = null): void
+    /**
+     * เงินสดที่ควรมีในลิ้นชักตอนนี้ = เงินเริ่มต้น + ขายเงินสด − คืนเงินสด + ใส่เพิ่ม − หยิบออก
+     *
+     * กะที่ปิดแล้วใช้ค่าที่บันทึกไว้ตอนปิด (รายงานกะเก่าต้องไม่เปลี่ยน)
+     */
+    public function expectedCash(): float
     {
-        $expectedCash = $this->opening_cash + $this->total_cash_sales - $this->total_refund_amount;
-        $difference = $closingCash - $expectedCash;
+        if ($this->isClosed() && $this->expected_cash !== null) {
+            return (float) $this->expected_cash;
+        }
 
-        $this->update([
-            'closed_at' => now(),
-            'status' => 'closed',
-            'closing_cash' => $closingCash,
-            'expected_cash' => $expectedCash,
-            'cash_difference' => $difference,
-            'closing_notes' => $notes,
-        ]);
+        $moves = $this->cashMovementTotals();
+        $satang = fn ($amount): int => (int) round((float) $amount * 100);
+
+        return ($satang($this->opening_cash)
+            + $satang($this->total_cash_sales)
+            - $satang($this->total_refund_amount)
+            + $satang($moves['in'])
+            - $satang($moves['out'])) / 100;
+    }
+
+    /**
+     * ยอดเงินที่ใส่เข้า/หยิบออกระหว่างกะ
+     *
+     * @return array{in: float, out: float}
+     */
+    public function cashMovementTotals(): array
+    {
+        $totals = $this->cashMovements()->toBase()
+            ->selectRaw('type, SUM(amount) as total')
+            ->groupBy('type')
+            ->pluck('total', 'type');
+
+        return [
+            'in' => round((float) ($totals[PosCashMovement::TYPE_IN] ?? 0), 2),
+            'out' => round((float) ($totals[PosCashMovement::TYPE_OUT] ?? 0), 2),
+        ];
+    }
+
+    /**
+     * ปิดกะด้วยเงินสดที่นับได้จริง — ปิดได้ครั้งเดียว
+     *
+     * ล็อกแถวก่อนอ่านยอด: บิลที่กำลังบันทึกอยู่ต้องลงยอดเสร็จก่อน และกดปิดซ้ำต้องไม่ทับยอดที่นับไว้
+     *
+     * @return bool false = กะนี้ปิดไปแล้ว ไม่มีอะไรเปลี่ยน
+     */
+    public function closeSession(float $closingCash, ?string $notes = null, ?int $staffAssignmentId = null): bool
+    {
+        return DB::transaction(function () use ($closingCash, $notes, $staffAssignmentId) {
+            $locked = static::whereKey($this->getKey())->lockForUpdate()->first();
+            $closed = (bool) $locked?->isOpen();
+
+            if ($closed) {
+                $expectedCash = $locked->expectedCash();
+
+                $locked->update([
+                    'closed_at' => now(),
+                    'status' => 'closed',
+                    'closing_cash' => $closingCash,
+                    'expected_cash' => $expectedCash,
+                    'cash_difference' => round($closingCash - $expectedCash, 2),
+                    'closing_notes' => $notes,
+                    'closed_staff_assignment_id' => $staffAssignmentId,
+                ]);
+            }
+
+            $this->refresh();
+
+            return $closed;
+        });
     }
 
     public function forceClose(?string $reason = null): void
@@ -121,7 +208,7 @@ class PosSession extends Model
         $this->update([
             'closed_at' => now(),
             'status' => 'forced_close',
-            'closing_notes' => $reason ?? 'Force closed by system',
+            'closing_notes' => $reason ?? 'ระบบปิดกะให้',
         ]);
     }
 

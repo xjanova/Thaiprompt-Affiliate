@@ -1,0 +1,95 @@
+{
+  "id": "site.stores",
+  "group": "site",
+  "title": "หาร้านค้า",
+  "summary": "เลือกดูร้านตลาดไทยพร้อมหรือร้าน e-commerce เลือกหมวด เรียงลำดับ ดูร้านแนะนำ และติดดาวร้านที่ชอบ",
+  "pages": {
+    "web": [
+      "storefront.stores"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "หน้ารวมร้านค้า",
+      "body": "หน้านี้รวมร้านทั้งสองแบบของไทยพร้อม แยกกันคนละส่วน คือร้านตลาดไทยพร้อม และร้าน e-commerce ค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "type",
+      "title": "เลือกแบบร้าน",
+      "body": "ตลาดไทยพร้อม คืออาหารและของสดจากร้านใกล้บ้าน\nร้าน e-commerce คือร้านที่ส่งพัสดุทั่วไทย\nทั้งหมด แสดงทั้งสองแบบ แยกคนละส่วน",
+      "target": {
+        "web": "site.stores.type"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "search",
+      "title": "ค้นหาชื่อร้าน",
+      "body": "พิมพ์ชื่อร้าน หรือคำในคำอธิบายร้าน แล้วกด ค้นหา ช่องนี้หาร้าน ไม่ได้หาสินค้า ถ้าจะหาสินค้า ให้ใช้หน้าร้านค้า",
+      "target": {
+        "web": "site.stores.search"
+      },
+      "action": "input",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "filter",
+      "title": "กรองและเรียงร้าน",
+      "body": "ร้านแนะนำ แสดงเฉพาะร้านที่ระบบแนะนำ\nที่ติดดาว แสดงเฉพาะร้านที่คุณติดดาวไว้\nเรียง เลือกได้ว่าจะดูร้านแนะนำก่อน คะแนนสูงสุด ร้านใหม่ล่าสุด สินค้ามากสุด หรือเรียงตามชื่อ เลือกแล้วหน้าจะโหลดใหม่ทันที",
+      "target": {
+        "web": "site.stores.filter"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "grid",
+      "title": "การ์ดร้านและหมวด",
+      "body": "แต่ละการ์ดคือ 1 ร้าน ป้ายมุมบนบอกว่าเป็นร้านแบบไหน แตะการ์ดเพื่อเข้าร้าน กดหมวดเหนือการ์ดเพื่อดูเฉพาะร้านที่ขายของหมวดนั้น\nกดรูปดาวเพื่อติดดาวร้านที่ชอบ ต้องเข้าสู่ระบบก่อน ร้านที่ติดดาวจะส่งแจ้งเตือนถึงคุณได้",
+      "target": {
+        "web": "site.stores.grid"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "pager",
+      "title": "ดูร้านเพิ่ม",
+      "body": "ถ้ามีร้านมากกว่า 1 หน้า กดเลขหน้าตรงนี้เพื่อดูร้านถัดไป",
+      "target": {
+        "web": "site.stores.pager"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "empty",
+      "title": "ไม่พบร้านค้า",
+      "body": "ไม่มีร้านตรงกับคำที่ค้นหา ลองใช้คำสั้นลง หรือกด ดูร้านทั้งหมด",
+      "target": {
+        "web": "site.stores.empty"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    }
+  ]
+}

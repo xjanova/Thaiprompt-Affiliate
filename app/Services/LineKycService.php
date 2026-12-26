@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\KycVerification;
 use App\Models\User;
+use App\Services\Kyc\KycDocumentStorage;
 use App\Services\OCR\ThaiIdCardOcrService;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
@@ -120,6 +121,16 @@ class LineKycService
         User $user,
         string $imageType = 'id_card'
     ): array {
+        // 🪪 ยืนยันตัวตนแล้ว (รวม AI eKYC) — ไม่รับรูปเข้า flow เดิม ไม่งั้นสถานะถูกดึงกลับเป็น pending
+        // (ไม่ส่งข้อความ LINE ตรงนี้ — push มีโควตา 300/เดือน · ผู้เรียกตอบผ่าน reply ได้เอง)
+        if ($user->isKycVerified()) {
+            return [
+                'success' => false,
+                'message' => 'บัญชีนี้ยืนยันตัวตนเรียบร้อยแล้ว',
+                'already_verified' => true,
+            ];
+        }
+
         try {
             // 1. ดาวน์โหลดรูปภาพจาก LINE
             $imageData = $this->downloadLineImage($messageId);
@@ -175,8 +186,8 @@ class LineKycService
      */
     protected function processIdCardImage(User $user, string $imagePath, string $lineUserId): array
     {
-        // 1. ใช้ OCR แปลงข้อความจากบัตร
-        $ocrResult = $this->ocrService->extractData($imagePath);
+        // 1. ใช้ OCR แปลงข้อความจากบัตร (รูปอยู่บน private disk)
+        $ocrResult = $this->ocrService->extractData($imagePath, KycDocumentStorage::DISK);
 
         // 2. ตรวจสอบผลลัพธ์ OCR
         if (! $ocrResult['success']) {
@@ -194,8 +205,9 @@ class LineKycService
         }
 
         // 3. สร้างหรืออัพเดท KYC Verification
+        // แตะเฉพาะคำขอแบบเดิม (manual) — แถว AI eKYC ของผู้ใช้ห้ามถูกเขียนทับ
         $kyc = KycVerification::updateOrCreate(
-            ['user_id' => $user->id],
+            ['user_id' => $user->id, 'method' => KycVerification::METHOD_MANUAL],
             [
                 'id_card_image' => $imagePath,
                 'extracted_data' => $ocrResult['data'] ?? null,
@@ -239,7 +251,10 @@ class LineKycService
     protected function processSelfieImage(User $user, string $imagePath, string $lineUserId): array
     {
         // 1. ตรวจสอบว่ามี KYC record อยู่แล้วหรือไม่
-        $kyc = KycVerification::where('user_id', $user->id)->first();
+        $kyc = KycVerification::where('user_id', $user->id)
+            ->where('method', KycVerification::METHOD_MANUAL)
+            ->latest('id')
+            ->first();
 
         if (! $kyc) {
             $message = "❌ กรุณาส่งรูปบัตรประชาชนก่อน\n\nพิมพ์ 'KYC' เพื่อเริ่มต้นใหม่";
@@ -273,7 +288,12 @@ class LineKycService
         $this->sendLineMessage($lineUserId, $successMessage);
 
         // 5. ส่ง notification ไปยัง Admin
-        $this->notificationService->notifyAdminsNewKycSubmission($kyc);
+        // 🐛 (2026-12-25) เดิมเรียก method ที่ไม่มีอยู่จริง → แอดมินไม่ได้แจ้งเตือน และขั้นตอนนี้ล้มทั้งที่รูปบันทึกแล้ว
+        try {
+            $this->notificationService->notifyAdminNewKyc($kyc->loadMissing('user'));
+        } catch (\Throwable $e) {
+            Log::warning('LINE KYC: notify admins failed', ['kyc_id' => $kyc->id, 'error' => class_basename($e)]);
+        }
 
         // 6. บันทึก log
         Log::info('LINE KYC: Selfie processed', [
@@ -348,21 +368,22 @@ class LineKycService
     protected function saveImage(string $imageContent, int $userId, string $type): array
     {
         try {
-            // สร้างชื่อไฟล์แบบ unique
+            // สร้างชื่อไฟล์แบบสุ่ม
+            // 🔒 (2026-10-29) private disk (kyc-private/{user_id}) — เดิม public disk เปิดจาก /storage/… ได้ทุกคน
+            //    และชื่อสุ่มแค่ 16 ตัว · แอดมินดูผ่าน admin.kyc.image
             $filename = sprintf(
-                'kyc/%s/%s_%s.jpg',
-                $userId,
+                '%s/%s_%s.jpg',
+                app(KycDocumentStorage::class)->directoryFor($userId),
                 $type,
-                Str::random(16)
+                Str::random(40)
             );
 
             // บันทึกไฟล์
-            Storage::disk('public')->put($filename, $imageContent);
+            Storage::disk(KycDocumentStorage::DISK)->put($filename, $imageContent);
 
             return [
                 'success' => true,
                 'path' => $filename,
-                'url' => Storage::disk('public')->url($filename),
             ];
 
         } catch (\Exception $e) {

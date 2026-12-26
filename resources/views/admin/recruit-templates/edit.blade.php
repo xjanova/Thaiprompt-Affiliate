@@ -1,257 +1,210 @@
-@extends('layouts.admin-v3')
+{{--
+    แก้ไขแม่แบบหน้ารับสมัคร — ธีม V4 (2026-12-18 ยกจาก v3)
+    ส่ง PUT admin.recruit-templates.update · ชื่อช่องเหมือนเดิมทุกช่อง (ดู create.blade.php)
+    🐛 แก้ (2026-12-18):
+      - ติ๊กช่องตั้งค่า/เปิดใช้งานออกแล้วบันทึกไม่ได้ (checkbox ที่ไม่ติ๊กไม่ถูกส่ง → ค่าเดิมค้าง) → มี hidden 0 นำหน้า
+      - ลบประโยชน์/ฟีเจอร์ออกหมดแล้วบันทึก รายการเดิมยังอยู่ (ไม่มีช่องถูกส่ง) → ส่งค่าว่างเมื่อไม่มีรายการ
+      - ช่องที่เว้นว่างทำให้ validate ไม่ผ่านเป็นภาษาอังกฤษ → ส่งเฉพาะข้อที่มีข้อความ
+      - กดบันทึกซ้ำได้ → มี busy กันกดซ้ำ
+    แม่แบบหลัก: เอาออกจากหน้านี้ไม่ได้ (ต้องมีแม่แบบหลักเสมอ — controller ห้ามลบแม่แบบหลัก)
+      → เปลี่ยนด้วยปุ่ม "ตั้งเป็นหลัก" ที่แม่แบบอื่น · ไม่ส่ง is_default เมื่อเป็นแม่แบบหลักอยู่แล้ว (ค่าไม่เปลี่ยน)
+    หมายเหตุ: ฟอร์มชุดเดียวกับ create.blade.php แก้ช่องไหนให้แก้ทั้งสองไฟล์
+--}}
+@extends('layouts.admin-royal')
 
-@section('title', 'แก้ไขเทมเพลต: ' . $template->title)
+@section('own-errors', '1')
+
+@section('title', 'แก้ไขแม่แบบ · '.$template->title)
+
+@php
+    // รายการประโยชน์/ฟีเจอร์ — ส่งไม่ผ่านแล้วกลับมา ใช้ค่าที่กรอกไว้ (ล้างหมดแล้วส่ง = ไม่มีรายการ)
+    $listFrom = fn ($items) => array_values(array_map(fn ($v) => is_scalar($v) ? (string) $v : '', (array) $items));
+    $hasOld = session()->hasOldInput();
+    $benefits = $listFrom($hasOld ? old('benefits') : ($template->benefits ?? []));
+    $features = $listFrom($hasOld ? old('features') : ($template->features ?? []));
+    $usedCount = $template->customizations()->count();
+@endphp
 
 @section('content')
-<div class="container-fluid px-4 py-6" x-data="templateForm()">
-    {{-- Header --}}
-    <div class="flex flex-col md:flex-row md:items-center md:justify-between mb-8">
-        <div>
-            <h1 class="text-3xl font-bold bg-gradient-to-r from-blue-600 via-purple-600 to-pink-600 bg-clip-text text-transparent">
-                แก้ไขเทมเพลต
-            </h1>
-            <p class="mt-2 text-gray-600 dark:text-gray-400">
-                {{ $template->title }}
-            </p>
-        </div>
-        <div class="mt-4 md:mt-0 flex gap-3">
-            <a href="{{ route('admin.recruit-templates.preview', $template) }}" target="_blank"
-               class="inline-flex items-center px-6 py-3 bg-green-500 hover:bg-green-600 text-white rounded-xl shadow-lg hover:shadow-xl transition-all duration-300">
-                <svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path>
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"></path>
-                </svg>
-                ดูตัวอย่าง
-            </a>
-            <a href="{{ route('admin.recruit-templates.index') }}"
-               class="inline-flex items-center px-6 py-3 bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-200 rounded-xl shadow-lg hover:shadow-xl transition-all duration-300 border border-gray-200 dark:border-gray-700">
-                <svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"></path>
-                </svg>
-                กลับ
-            </a>
-        </div>
-    </div>
+<div class="min-w-0 space-y-4 md:space-y-5">
+    <x-royal.page-header icon="fa-file-lines" :back="route('admin.recruit-templates.index')" class="!mb-0" title="แก้ไขแม่แบบ">
+        <x-slot:sub>{{ $template->title }} · แก้แล้วมีผลกับหน้ารับสมัครของแม่ทีมที่ใช้แม่แบบนี้ทุกคน ({{ number_format($usedCount) }} คน)</x-slot:sub>
+            <a href="{{ route('admin.recruit-templates.preview', $template) }}" target="_blank" rel="noopener" class="tr-btn"><i class="fas fa-eye"></i> ดูตัวอย่าง</a>
+            <a href="{{ route('admin.recruit-templates.show', $template) }}" class="tr-btn"><i class="fas fa-circle-info"></i> รายละเอียด</a>
+    </x-royal.page-header>
 
-    {{-- Error Messages --}}
     @if($errors->any())
-        <div class="mb-6 bg-red-50 dark:bg-red-900 border border-red-200 dark:border-red-700 text-red-800 dark:text-red-200 px-6 py-4 rounded-xl shadow-lg">
-            <div class="flex items-start">
-                <svg class="w-5 h-5 mr-3 flex-shrink-0 mt-0.5" fill="currentColor" viewBox="0 0 20 20">
-                    <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z" clip-rule="evenodd"></path>
-                </svg>
-                <div class="flex-1">
-                    <h3 class="font-semibold mb-2">กรุณาแก้ไขข้อผิดพลาดต่อไปนี้:</h3>
-                    <ul class="list-disc list-inside space-y-1">
-                        @foreach($errors->all() as $error)
-                            <li>{{ $error }}</li>
-                        @endforeach
+        <div class="tr-alert is-danger" role="alert">
+            <i class="fas fa-circle-exclamation"></i>
+            <div>บันทึกไม่สำเร็จ — ตรวจช่องที่มีข้อความสีแดง<ul>@foreach($errors->all() as $message)<li>{{ $message }}</li>@endforeach</ul></div>
+        </div>
+    @endif
+
+    <form method="POST" action="{{ route('admin.recruit-templates.update', $template) }}" class="space-y-4"
+          x-data="mldRecruitForm(@js(['benefits' => $benefits, 'features' => $features]))"
+          @pageshow.window="busy = false"
+          @submit="if (busy) { $event.preventDefault(); return; } busy = true">
+        @csrf
+        @method('PUT')
+
+        <div class="grid gap-4 md:gap-5 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] items-start">
+            <div class="flex flex-col gap-4 min-w-0">
+                <section class="tr-card">
+                {{-- ===== ข้อมูลแม่แบบ ===== --}}
+                <x-royal.section title="ข้อมูลแม่แบบ" icon="fa-file-lines">
+                    <div class="grid gap-3.5 items-end grid-cols-[repeat(auto-fit,minmax(min(100%,220px),1fr))]">
+                        <label class="flex flex-col gap-1.5 min-w-0 col-span-full">
+                            <span class="tr-label">ชื่อแม่แบบ *</span>
+                            <input type="text" name="title" value="{{ old('title', $template->title) }}" class="tr-input" maxlength="255" required>
+                            @error('title')<span class="tr-error">{{ $message }}</span>@enderror
+                        </label>
+                        <label class="flex flex-col gap-1.5 min-w-0 col-span-full">
+                            <span class="tr-label">คำอธิบาย (แอดมินเห็นเท่านั้น)</span>
+                            <textarea name="description" rows="2" class="tr-textarea">{{ old('description', $template->description) }}</textarea>
+                            @error('description')<span class="tr-error">{{ $message }}</span>@enderror
+                        </label>
+                    </div>
+                </x-royal.section>
+
+                {{-- ===== ข้อความ ===== --}}
+                <x-royal.section title="ข้อความบนหน้ารับสมัคร" icon="fa-comment-dots">
+                    <div class="grid gap-3.5 items-end grid-cols-[repeat(auto-fit,minmax(min(100%,220px),1fr))]">
+                        <label class="flex flex-col gap-1.5 min-w-0 col-span-full">
+                            <span class="tr-label">ข้อความต้อนรับ *</span>
+                            <textarea name="welcome_message" rows="5" class="tr-textarea" required>{{ old('welcome_message', $template->welcome_message) }}</textarea>
+                            <span class="tr-help">ข้อความแรกที่ผู้มุ่งหวังเห็นเมื่อเปิดหน้ารับสมัคร</span>
+                            @error('welcome_message')<span class="tr-error">{{ $message }}</span>@enderror
+                        </label>
+                        <label class="flex flex-col gap-1.5 min-w-0 col-span-full">
+                            <span class="tr-label">ข้อความชักชวน</span>
+                            <textarea name="pitch_message" rows="5" class="tr-textarea">{{ old('pitch_message', $template->pitch_message) }}</textarea>
+                            <span class="tr-help">เหตุผลที่ควรสมัคร · ขึ้นบรรทัดใหม่ได้</span>
+                            @error('pitch_message')<span class="tr-error">{{ $message }}</span>@enderror
+                        </label>
+                    </div>
+                </x-royal.section>
+
+                {{-- ===== รายการประโยชน์ / ฟีเจอร์ ===== --}}
+                @foreach([
+                    'benefits' => ['ประโยชน์ที่ได้รับ', 'fa-gift', 'เช่น สมัครฟรี ไม่มีค่าแรกเข้า', 'ประโยชน์'],
+                    'features' => ['ฟีเจอร์ที่ได้รับ', 'fa-wand-magic-sparkles', 'เช่น รับ QR Code และลิงก์ส่วนตัว', 'ฟีเจอร์'],
+                ] as $listKey => [$listTitle, $listIcon, $listPlaceholder, $listNoun])
+                    <x-royal.section :title="$listTitle" :icon="$listIcon" hint="ข้อที่เว้นว่างจะไม่ถูกบันทึก">
+                        <div class="flex flex-col gap-2.5">
+                            <template x-for="(item, i) in {{ $listKey }}" :key="i">
+                                <div class="flex flex-wrap gap-2">
+                                    <input type="text" class="tr-input flex-1 min-w-0" x-model="{{ $listKey }}[i]"
+                                           placeholder="{{ $listPlaceholder }}" :aria-label="'{{ $listNoun }}ข้อที่ ' + (i + 1)">
+                                    <button type="button" class="tr-btn" @click="remove('{{ $listKey }}', i)" :aria-label="'ลบ{{ $listNoun }}ข้อที่ ' + (i + 1)"><i class="fas fa-xmark"></i></button>
+                                </div>
+                            </template>
+                        </div>
+                        <div class="flex flex-wrap gap-2 mt-3">
+                            <button type="button" class="tr-btn" @click="add('{{ $listKey }}')"><i class="fas fa-plus"></i> เพิ่ม{{ $listNoun }}</button>
+                        </div>
+                        @error($listKey)<p class="tr-error">{{ $message }}</p>@enderror
+                        @error($listKey.'.*')<p class="tr-error">{{ $message }}</p>@enderror
+                        {{-- ส่งเฉพาะข้อที่มีข้อความ · ว่างทั้งหมด = ส่งค่าว่าง (ล้างรายการเดิม) --}}
+                        <template x-for="value in filled('{{ $listKey }}')"><input type="hidden" name="{{ $listKey }}[]" :value="value"></template>
+                        <template x-if="filled('{{ $listKey }}').length === 0"><input type="hidden" name="{{ $listKey }}" value=""></template>
+                </x-royal.section>
+                @endforeach
+                </section>
+            </div>
+
+            <div class="flex flex-col gap-4 min-w-0">
+                {{-- ===== การตั้งค่าหน้า ===== --}}
+                <div class="tr-card tr-card-body">
+                    <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 mb-3 text-base font-bold [&>span]:flex [&>span]:items-center [&>span]:gap-2 [&>span>i]:text-tr-gold-ink [&>i]:text-tr-gold-ink [&>small]:text-xs [&>small]:font-medium [&>small]:text-tr-muted"><span><i class="fas fa-sliders"></i> การตั้งค่าหน้า</span></div>
+                    @foreach([
+                        'require_line_friend' => 'บังคับเพิ่มเพื่อน LINE OA ก่อนสมัคร',
+                        'show_team_leader_info' => 'แสดงข้อมูลแม่ทีม',
+                        'show_statistics' => 'แสดงสถิติ',
+                    ] as $field => $fieldLabel)
+                        <input type="hidden" name="{{ $field }}" value="0">
+                        <label class="flex items-center gap-2.5 min-h-[40px] cursor-pointer [&>input]:w-[18px] [&>input]:h-[18px]">
+                            <input type="checkbox" name="{{ $field }}" value="1" @checked(old($field, $template->{$field}))>
+                            <span>{{ $fieldLabel }}</span>
+                        </label>
+                        @error($field)<p class="tr-error">{{ $message }}</p>@enderror
+                    @endforeach
+                </div>
+
+                {{-- ===== สถานะ ===== --}}
+                <div class="tr-card tr-card-body">
+                    <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 mb-3 text-base font-bold [&>span]:flex [&>span]:items-center [&>span]:gap-2 [&>span>i]:text-tr-gold-ink [&>i]:text-tr-gold-ink [&>small]:text-xs [&>small]:font-medium [&>small]:text-tr-muted"><span><i class="fas fa-toggle-on"></i> สถานะ</span></div>
+                    <input type="hidden" name="is_active" value="0">
+                    <label class="flex items-center gap-2.5 min-h-[40px] cursor-pointer [&>input]:w-[18px] [&>input]:h-[18px]">
+                        <input type="checkbox" name="is_active" value="1" @checked(old('is_active', $template->is_active))>
+                        <span>เปิดใช้งานแม่แบบนี้</span>
+                    </label>
+                    @if($usedCount > 0)
+                        <p class="text-xs text-tr-muted">ปิดแล้ว แม่ทีม {{ number_format($usedCount) }} คนที่ใช้อยู่จะเห็นแม่แบบหลักแทน</p>
+                    @endif
+                    @error('is_active')<p class="tr-error">{{ $message }}</p>@enderror
+
+                    <div class="tr-divider mt-3"></div>
+                    @if($template->is_default)
+                        <div class="flex flex-wrap gap-2 mt-2.5"><span class="tr-pill is-warning"><i class="fas fa-star"></i> แม่แบบหลัก</span></div>
+                        <p class="text-xs text-tr-muted mt-3">ต้องมีแม่แบบหลักเสมอ — เปลี่ยนได้โดยกด “ตั้งเป็นหลัก” ที่แม่แบบอื่นในหน้ารายการ</p>
+                    @else
+                        <label class="flex items-center gap-2.5 min-h-[40px] cursor-pointer [&>input]:w-[18px] [&>input]:h-[18px] mt-3">
+                            <input type="checkbox" name="is_default" value="1" @checked(old('is_default'))>
+                            <span>ตั้งเป็นแม่แบบหลัก</span>
+                        </label>
+                        <p class="text-xs text-tr-muted">ติ๊กแล้วแม่แบบหลักเดิมจะถูกยกเลิก · แม่ทีมใหม่เริ่มด้วยแม่แบบหลัก</p>
+                    @endif
+                    @error('is_default')<p class="tr-error">{{ $message }}</p>@enderror
+                </div>
+
+                {{-- ===== สรุป ===== --}}
+                <div class="tr-card tr-card-body">
+                    <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 mb-3 text-base font-bold [&>span]:flex [&>span]:items-center [&>span]:gap-2 [&>span>i]:text-tr-gold-ink [&>i]:text-tr-gold-ink [&>small]:text-xs [&>small]:font-medium [&>small]:text-tr-muted"><span><i class="fas fa-circle-info"></i> แม่แบบนี้ตอนนี้</span></div>
+                    <ul class="list-none m-0 p-0 divide-y divide-tr-border [&>li]:flex [&>li]:items-center [&>li]:justify-between [&>li]:gap-2.5 [&>li]:py-2 [&>li.is-stack]:flex-col [&>li.is-stack]:items-stretch [&_.amt]:font-bold [&_.amt]:whitespace-nowrap [&_.amt]:text-right [&_.amt_small]:block [&_.amt_small]:text-xs [&_.amt_small]:text-tr-muted">
+                        <li><span>แม่ทีมที่ใช้</span><span class="amt">{{ number_format($usedCount) }} คน</span></li>
+                        <li><span>สร้างเมื่อ</span><span class="amt">{{ $template->created_at?->locale('th')->translatedFormat('j M Y H:i') ?? '-' }}</span></li>
+                        <li><span>แก้ไขล่าสุด</span><span class="amt">{{ $template->updated_at?->locale('th')->translatedFormat('j M Y H:i') ?? '-' }}</span></li>
                     </ul>
                 </div>
             </div>
         </div>
-    @endif
 
-    {{-- Form --}}
-    <form action="{{ route('admin.recruit-templates.update', $template) }}" method="POST">
-        @csrf
-        @method('PUT')
-
-        <div class="space-y-6">
-            {{-- Basic Info --}}
-            <div class="bg-white dark:bg-gray-800 rounded-2xl shadow-xl border border-gray-200 dark:border-gray-700 p-6">
-                <h3 class="text-xl font-bold text-gray-900 dark:text-white mb-6">ข้อมูลพื้นฐาน</h3>
-
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-                    <div class="md:col-span-2">
-                        <label for="title" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                            ชื่อเทมเพลต <span class="text-red-500">*</span>
-                        </label>
-                        <input type="text" name="title" id="title" value="{{ old('title', $template->title) }}" required
-                               class="w-full px-4 py-3 rounded-xl border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all">
-                    </div>
-
-                    <div class="md:col-span-2">
-                        <label for="description" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                            คำอธิบาย
-                        </label>
-                        <textarea name="description" id="description" rows="3"
-                                  class="w-full px-4 py-3 rounded-xl border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all">{{ old('description', $template->description) }}</textarea>
-                    </div>
-                </div>
-            </div>
-
-            {{-- Messages --}}
-            <div class="bg-white dark:bg-gray-800 rounded-2xl shadow-xl border border-gray-200 dark:border-gray-700 p-6">
-                <h3 class="text-xl font-bold text-gray-900 dark:text-white mb-6">ข้อความต้อนรับและแนะนำ</h3>
-
-                <div class="space-y-6">
-                    <div>
-                        <label for="welcome_message" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                            ข้อความต้อนรับ <span class="text-red-500">*</span>
-                        </label>
-                        <textarea name="welcome_message" id="welcome_message" rows="5" required
-                                  class="w-full px-4 py-3 rounded-xl border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all">{{ old('welcome_message', $template->welcome_message) }}</textarea>
-                        <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">ข้อความแรกที่ผู้มุ่งหวังจะเห็น</p>
-                    </div>
-
-                    <div>
-                        <label for="pitch_message" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                            ข้อความชักชวน
-                        </label>
-                        <textarea name="pitch_message" id="pitch_message" rows="5"
-                                  class="w-full px-4 py-3 rounded-xl border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all">{{ old('pitch_message', $template->pitch_message) }}</textarea>
-                        <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">ข้อความโน้มน้าวใจให้สมัคร</p>
-                    </div>
-                </div>
-            </div>
-
-            {{-- Benefits --}}
-            <div class="bg-white dark:bg-gray-800 rounded-2xl shadow-xl border border-gray-200 dark:border-gray-700 p-6">
-                <div class="flex items-center justify-between mb-6">
-                    <h3 class="text-xl font-bold text-gray-900 dark:text-white">ประโยชน์ที่ได้รับ</h3>
-                    <button type="button" @click="addBenefit()"
-                            class="inline-flex items-center px-4 py-2 bg-blue-500 hover:bg-blue-600 text-white rounded-lg text-sm transition-colors">
-                        <svg class="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path>
-                        </svg>
-                        เพิ่มประโยชน์
-                    </button>
-                </div>
-
-                <div class="space-y-3">
-                    <template x-for="(benefit, index) in benefits" :key="index">
-                        <div class="flex gap-3">
-                            <input type="text" :name="'benefits[' + index + ']'" x-model="benefits[index]"
-                                   placeholder="ระบุประโยชน์..."
-                                   class="flex-1 px-4 py-3 rounded-xl border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all">
-                            <button type="button" @click="removeBenefit(index)"
-                                    class="px-4 py-2 bg-red-500 hover:bg-red-600 text-white rounded-lg transition-colors">
-                                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
-                                </svg>
-                            </button>
-                        </div>
-                    </template>
-                </div>
-            </div>
-
-            {{-- Features --}}
-            <div class="bg-white dark:bg-gray-800 rounded-2xl shadow-xl border border-gray-200 dark:border-gray-700 p-6">
-                <div class="flex items-center justify-between mb-6">
-                    <h3 class="text-xl font-bold text-gray-900 dark:text-white">ฟีเจอร์ที่ได้รับ</h3>
-                    <button type="button" @click="addFeature()"
-                            class="inline-flex items-center px-4 py-2 bg-blue-500 hover:bg-blue-600 text-white rounded-lg text-sm transition-colors">
-                        <svg class="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path>
-                        </svg>
-                        เพิ่มฟีเจอร์
-                    </button>
-                </div>
-
-                <div class="space-y-3">
-                    <template x-for="(feature, index) in features" :key="index">
-                        <div class="flex gap-3">
-                            <input type="text" :name="'features[' + index + ']'" x-model="features[index]"
-                                   placeholder="ระบุฟีเจอร์..."
-                                   class="flex-1 px-4 py-3 rounded-xl border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all">
-                            <button type="button" @click="removeFeature(index)"
-                                    class="px-4 py-2 bg-red-500 hover:bg-red-600 text-white rounded-lg transition-colors">
-                                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
-                                </svg>
-                            </button>
-                        </div>
-                    </template>
-                </div>
-            </div>
-
-            {{-- Settings --}}
-            <div class="bg-white dark:bg-gray-800 rounded-2xl shadow-xl border border-gray-200 dark:border-gray-700 p-6">
-                <h3 class="text-xl font-bold text-gray-900 dark:text-white mb-6">การตั้งค่า</h3>
-
-                <div class="space-y-4">
-                    <label class="flex items-center cursor-pointer">
-                        <input type="checkbox" name="require_line_friend" value="1" {{ old('require_line_friend', $template->require_line_friend) ? 'checked' : '' }}
-                               class="w-5 h-5 text-blue-600 bg-gray-100 dark:bg-gray-700 border-gray-300 dark:border-gray-600 rounded focus:ring-blue-500">
-                        <span class="ml-3 text-sm font-medium text-gray-900 dark:text-white">
-                            บังคับเพิ่มเพื่อน LINE OA ก่อนสมัคร
-                        </span>
-                    </label>
-
-                    <label class="flex items-center cursor-pointer">
-                        <input type="checkbox" name="show_team_leader_info" value="1" {{ old('show_team_leader_info', $template->show_team_leader_info) ? 'checked' : '' }}
-                               class="w-5 h-5 text-blue-600 bg-gray-100 dark:bg-gray-700 border-gray-300 dark:border-gray-600 rounded focus:ring-blue-500">
-                        <span class="ml-3 text-sm font-medium text-gray-900 dark:text-white">
-                            แสดงข้อมูลแม่ทีม
-                        </span>
-                    </label>
-
-                    <label class="flex items-center cursor-pointer">
-                        <input type="checkbox" name="show_statistics" value="1" {{ old('show_statistics', $template->show_statistics) ? 'checked' : '' }}
-                               class="w-5 h-5 text-blue-600 bg-gray-100 dark:bg-gray-700 border-gray-300 dark:border-gray-600 rounded focus:ring-blue-500">
-                        <span class="ml-3 text-sm font-medium text-gray-900 dark:text-white">
-                            แสดงสถิติ
-                        </span>
-                    </label>
-
-                    <label class="flex items-center cursor-pointer">
-                        <input type="checkbox" name="is_active" value="1" {{ old('is_active', $template->is_active) ? 'checked' : '' }}
-                               class="w-5 h-5 text-blue-600 bg-gray-100 dark:bg-gray-700 border-gray-300 dark:border-gray-600 rounded focus:ring-blue-500">
-                        <span class="ml-3 text-sm font-medium text-gray-900 dark:text-white">
-                            เปิดใช้งาน
-                        </span>
-                    </label>
-
-                    <label class="flex items-center cursor-pointer">
-                        <input type="checkbox" name="is_default" value="1" {{ old('is_default', $template->is_default) ? 'checked' : '' }}
-                               class="w-5 h-5 text-blue-600 bg-gray-100 dark:bg-gray-700 border-gray-300 dark:border-gray-600 rounded focus:ring-blue-500">
-                        <span class="ml-3 text-sm font-medium text-gray-900 dark:text-white">
-                            ตั้งเป็นเทมเพลต Default
-                        </span>
-                    </label>
-                </div>
-            </div>
-
-            {{-- Submit Button --}}
-            <div class="flex justify-end gap-4">
-                <a href="{{ route('admin.recruit-templates.index') }}"
-                   class="px-6 py-3 bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300 rounded-xl hover:bg-gray-300 dark:hover:bg-gray-600 transition-colors">
-                    ยกเลิก
-                </a>
-                <button type="submit"
-                        class="px-6 py-3 bg-gradient-to-r from-blue-500 to-purple-600 text-white rounded-xl shadow-lg hover:shadow-xl transition-all duration-300">
-                    บันทึกการแก้ไข
-                </button>
-            </div>
+        <div class="tr-savebar">
+            <span class="flex-1"></span>
+            <a href="{{ route('admin.recruit-templates.show', $template) }}" class="tr-btn">ยกเลิก</a>
+            <button type="submit" class="tr-btn tr-btn-primary" :disabled="busy">
+                <i class="fas" :class="busy ? 'fa-spinner fa-spin' : 'fa-floppy-disk'"></i>
+                <span x-text="busy ? 'กำลังบันทึก…' : 'บันทึกการแก้ไข'">บันทึกการแก้ไข</span>
+            </button>
         </div>
     </form>
 </div>
+@endsection
 
 @push('scripts')
 <script>
-function templateForm() {
-    return {
-        benefits: @json(old('benefits', $template->benefits ?? [''])),
-        features: @json(old('features', $template->features ?? [''])),
-
-        addBenefit() {
-            this.benefits.push('');
-        },
-
-        removeBenefit(index) {
-            this.benefits.splice(index, 1);
-        },
-
-        addFeature() {
-            this.features.push('');
-        },
-
-        removeFeature(index) {
-            this.features.splice(index, 1);
-        }
+    /**
+     * ฟอร์มแม่แบบหน้ารับสมัคร — รายการประโยชน์/ฟีเจอร์ที่เพิ่ม-ลบได้ + กันกดบันทึกซ้ำ
+     * ช่องที่พิมพ์ไม่มี name · ค่าที่ส่งจริงมาจาก filled() (ตัดช่องว่างทิ้ง)
+     */
+    function mldRecruitForm(cfg) {
+        const clean = (list) => (Array.isArray(list) ? list : []).map((v) => (v === null || v === undefined ? '' : String(v)));
+        return {
+            benefits: clean(cfg.benefits),
+            features: clean(cfg.features),
+            busy: false,
+            init() {
+                // มีช่องว่างให้พิมพ์อย่างน้อยหนึ่งช่องเสมอ
+                if (!this.benefits.length) this.benefits.push('');
+                if (!this.features.length) this.features.push('');
+            },
+            add(key) { this[key].push(''); },
+            remove(key, i) {
+                this[key].splice(i, 1);
+                if (!this[key].length) this[key].push('');
+            },
+            filled(key) { return this[key].map((v) => String(v).trim()).filter((v) => v !== ''); },
+        };
     }
-}
 </script>
 @endpush
-@endsection

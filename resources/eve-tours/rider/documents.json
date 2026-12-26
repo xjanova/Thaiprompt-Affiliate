@@ -1,0 +1,167 @@
+{
+  "id": "rider.documents",
+  "group": "rider",
+  "title": "หน้าเอกสารไรเดอร์",
+  "summary": "รู้ว่าต้องใช้เอกสารอะไร อัปโหลดอย่างไร และเปลี่ยนเอกสารหลังอนุมัติแล้วเป็นอย่างไร",
+  "pages": {
+    "web": [
+      "user.rider.documents"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "เอกสารไรเดอร์",
+      "body": "หน้านี้ใช้อัปโหลดเอกสารประกอบการสมัครไรเดอร์ และเปลี่ยนเอกสารเมื่อหมดอายุ เอกสารเก็บแบบส่วนตัว เปิดดูได้เฉพาะคุณและทีมงานที่ตรวจ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "summary",
+      "title": "เอกสารที่ต้องมี",
+      "body": "บรรทัดด้านบนบอกเอกสารที่ต้องมีตามยานพาหนะของคุณ ทุกคนต้องมีบัตรประชาชนและรูปถ่ายหน้าตรง ถ้าใช้มอเตอร์ไซค์หรือรถยนต์ ต้องมีใบอนุญาตขับขี่และสำเนาทะเบียนรถด้วย ป้ายนี้นับว่าอัปโหลดแล้วกี่รายการ",
+      "target": {
+        "web": "rider.documents.summary"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "progress",
+      "title": "ความครบของเอกสาร",
+      "body": "แถบนี้บอกเป็นเปอร์เซ็นต์ว่าเอกสารที่จำเป็นครบแค่ไหน ต้องครบ 100% ก่อน\nทีมงานจะอนุมัติได้เมื่อครบ 3 อย่าง คือ เอกสารครบ ยืนยันตัวตน (KYC) ผ่าน และยินยอม PDPA (การเก็บและใช้ข้อมูลส่วนบุคคล) ในใบสมัครแล้ว",
+      "target": {
+        "web": "rider.documents.progress"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "alert",
+      "title": "ผลการตรวจ",
+      "body": "ถ้าใบสมัครไม่ผ่าน กล่องนี้บอกเหตุผล ให้แก้เอกสารแล้วกด ส่งใบสมัครใหม่\nถ้าเพิ่งเปลี่ยนเอกสาร จะแจ้งว่ารอทีมงานตรวจ ระหว่างนี้ยังเปิดรับงานไม่ได้",
+      "target": {
+        "web": "rider.documents.alert"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "missing",
+      "title": "เอกสารที่ยังขาด",
+      "body": "กล่องนี้บอกชื่อเอกสารที่ยังไม่ได้อัปโหลด อัปโหลดให้ครบตามรายการนี้",
+      "target": {
+        "web": "rider.documents.missing"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "complete",
+      "title": "เอกสารครบแล้ว",
+      "body": "เมื่ออัปโหลดครบระหว่างรออนุมัติ จะเห็นกล่องนี้ กด ดูสถานะใบสมัคร เพื่อดูว่ายังต้องยืนยันตัวตนหรือยินยอม PDPA อีกหรือไม่ ถ้ายังขาด ทีมงานจะยังอนุมัติไม่ได้ เมื่อตรวจเสร็จระบบส่งผลทางการแจ้งเตือน",
+      "target": {
+        "web": "rider.documents.complete"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "approved-note",
+      "title": "เปลี่ยนเอกสารหลังอนุมัติ",
+      "body": "อัปโหลดใหม่ได้เมื่อเอกสารหมดอายุหรือเปลี่ยนแปลง ถ้าเปลี่ยนบัตรประชาชน ใบขับขี่ หรือทะเบียนรถ ต้องรอทีมงานตรวจใหม่ และระบบจะปิดรับงานชั่วคราว ก่อนอัปโหลดระบบจะถามยืนยันอีกครั้ง",
+      "target": {
+        "web": "rider.documents.approved-note"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "cards",
+      "title": "การ์ดเอกสาร",
+      "body": "มีการ์ดละ 1 เอกสาร คือ บัตรประชาชน ใบอนุญาตขับขี่ สำเนาทะเบียนรถ และรูปถ่ายหน้าตรง ทุกการ์ดใช้วิธีเดียวกัน น้อง Eve จะพาดูการ์ดแรกเป็นตัวอย่าง",
+      "target": {
+        "web": "rider.documents.cards"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "card-head",
+      "title": "ชื่อและสถานะเอกสาร",
+      "body": "บอกชื่อเอกสาร และบอกว่า จำเป็น หรือ ไม่บังคับสำหรับยานพาหนะนี้ ป้ายด้านขวาบอกว่า อัปโหลดแล้ว หรือ ยังไม่อัปโหลด ใต้หัวการ์ดคือรูปตัวอย่าง ถ้าส่งแล้วแตะเพื่อเปิดดูได้",
+      "target": {
+        "web": "rider.documents.card-head"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "file",
+      "title": "เลือกรูปเอกสาร",
+      "body": "แตะช่องนี้เพื่อเลือกรูปจากเครื่องหรือถ่ายรูปใหม่ ใช้ไฟล์ jpg, png, webp หรือ heic ขนาดไม่เกิน 10MB ข้อความใต้ช่องบอกวิธีถ่ายเอกสารนี้ให้ผ่าน\nลองเลือกรูปได้เลย หรือกด ถัดไป",
+      "target": {
+        "web": "rider.documents.file"
+      },
+      "action": "input",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "upload",
+      "title": "กดอัปโหลด",
+      "body": "เลือกรูปแล้วกดปุ่ม อัปโหลด (ถ้าเคยส่งแล้วจะเป็น อัปโหลดใหม่) ระหว่างส่งจะเห็นแถบความคืบหน้า เมื่อสำเร็จป้ายจะเปลี่ยนเป็น อัปโหลดแล้ว กดปุ่มนี้ได้หลังจบการสอน",
+      "target": {
+        "web": "rider.documents.upload"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "tips",
+      "title": "เคล็ดลับให้ผ่านเร็ว",
+      "body": "ถ่ายในที่สว่าง ไม่มีแสงสะท้อน เห็นเอกสารครบทั้งใบ ตัวอักษรชัด และชื่อในเอกสารตรงกับใบสมัคร",
+      "target": {
+        "web": "rider.documents.tips"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "next",
+      "title": "ไปต่อ",
+      "body": "เมื่อเอกสารครบแล้ว กดปุ่มในกล่องนี้ ถ้ายังรออนุมัติจะเป็น ดูสถานะใบสมัคร ถ้าอนุมัติแล้วจะเป็น กลับแดชบอร์ด",
+      "target": {
+        "web": "rider.documents.next"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    }
+  ]
+}

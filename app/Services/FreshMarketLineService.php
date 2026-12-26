@@ -8,7 +8,7 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 
 /**
- * FreshMarketLineService - บริการส่งข้อความผ่าน LINE OA ตลาดสด
+ * FreshMarketLineService - บริการส่งข้อความผ่าน LINE OA ตลาดไทยพร้อม
  *
  * ใช้ credentials แยกจากระบบดูดวง (FreshMarketSetting)
  * ตาม pattern ของ LineFortuneService
@@ -123,6 +123,38 @@ class FreshMarketLineService
     }
 
     /**
+     * แสดง loading animation ("กำลังพิมพ์...") ระหว่างรอ AI คิดคำตอบ
+     *
+     * ฟรี ไม่กินโควตา push และไม่กิน replyToken (คนละ endpoint) — ดู .claude/LINE_MESSAGING_RULES.md
+     * ล้มเหลวได้เงียบๆ (เป็นแค่ตัวบอกสถานะ ต้องไม่ทำให้การตอบจริงพัง)
+     *
+     * @param  int  $loadingSeconds  5-60 วินาที (LINE บังคับให้หาร 5 ลงตัว) — หายเองเมื่อข้อความตอบกลับไปถึง
+     */
+    public function showLoadingAnimation(string $userId, int $loadingSeconds = 20): bool
+    {
+        if (empty($this->channelAccessToken) || $userId === '') {
+            return false;
+        }
+
+        $loadingSeconds = max(5, min(60, (int) (round($loadingSeconds / 5) * 5)));
+
+        try {
+            return Http::withToken($this->channelAccessToken)
+                ->connectTimeout(3)
+                ->timeout(5)
+                ->post(self::API_ENDPOINT.'/chat/loading/start', [
+                    'chatId' => $userId,
+                    'loadingSeconds' => $loadingSeconds,
+                ])
+                ->successful();
+        } catch (\Throwable $e) {
+            Log::debug('FreshMarketLine: loading animation ล้มเหลว', ['error' => $e->getMessage()]);
+
+            return false;
+        }
+    }
+
+    /**
      * ส่งข้อความแบบ Push
      */
     public function pushMessage(string $userId, array $messages): bool
@@ -146,7 +178,7 @@ class FreshMarketLineService
     /**
      * ส่ง Flex Message
      */
-    public function sendFlexMessage(string $userId, array $flexContent, string $altText = 'ตลาดสดไทยพร๊อม'): bool
+    public function sendFlexMessage(string $userId, array $flexContent, string $altText = 'ตลาดไทยพร้อม'): bool
     {
         return $this->pushMessage($userId, [
             [
@@ -160,7 +192,7 @@ class FreshMarketLineService
     /**
      * ตอบกลับด้วย Flex Message
      */
-    public function replyFlexMessage(string $replyToken, array $flexContent, string $altText = 'ตลาดสดไทยพร๊อม'): bool
+    public function replyFlexMessage(string $replyToken, array $flexContent, string $altText = 'ตลาดไทยพร้อม'): bool
     {
         return $this->replyMessage($replyToken, [
             [
@@ -252,54 +284,99 @@ class FreshMarketLineService
     // ===== Flex Message Builders =====
 
     /**
+     * จำนวนเงินที่แสดงให้ผู้ซื้อ — มีเศษสตางค์ต้องเห็นสตางค์ (ยอดที่กดยืนยันต้องเท่ากับยอดที่หักจริง)
+     */
+    public static function baht(float|int|string|null $amount): string
+    {
+        $satang = (int) round((float) $amount * 100);
+
+        return '฿'.number_format($satang / 100, $satang % 100 === 0 ? 0 : 2);
+    }
+
+    /**
+     * รูปที่ LINE รับได้ในการ์ด: URL เต็ม https และเป็น JPEG/PNG เท่านั้น — ใช้ไม่ได้คืน null (การ์ดไม่มีรูปดีกว่า LINE ปฏิเสธทั้งข้อความ)
+     *
+     * รูปในระบบเก็บเป็น path สั้น (/storage/...) และบางรูปเป็น .webp ซึ่ง LINE ไม่รับ
+     */
+    public static function flexImageUrl(?string $path): ?string
+    {
+        $path = trim((string) $path);
+        if ($path === '') {
+            return null;
+        }
+
+        $clean = (string) parse_url($path, PHP_URL_PATH);
+        if (! preg_match('/\.(?:jpe?g|png)$/i', $clean)) {
+            return null;
+        }
+
+        $url = preg_match('~^https?://~i', $path) ? $path : url($path);
+        // ชื่อไฟล์ภาษาไทย/เว้นวรรค ต้องเข้ารหัสก่อน
+        $url = (string) preg_replace_callback('/[^\x21-\x7E]+/', static fn (array $m): string => rawurlencode($m[0]), $url);
+
+        return str_starts_with($url, 'https://') && strlen($url) <= 2000 ? $url : null;
+    }
+
+    /**
      * สร้าง Flex Message สินค้า
+     *
+     * distance = null → ไม่แสดงระยะทาง · can_order = false (ร้านปิด) → ไม่มีปุ่มสั่งซื้อ
      */
     public function buildListingFlex(array $listing): array
     {
         $primaryColor = $this->settings->line_flex_primary_color ?? '#22C55E';
-        $distance = $listing['distance'] ?? '?';
+        $distance = $listing['distance'] ?? null;
         $shopName = mb_substr($listing['shop_name'] ?? 'ร้านค้า', 0, 20);
         $title = mb_substr($listing['title'] ?? 'สินค้า', 0, 30);
-        $priceText = '฿' . number_format($listing['price'] ?? 0, 0) . '/' . ($listing['unit'] ?? 'ชิ้น');
+        $priceText = self::baht($listing['price'] ?? 0).'/'.($listing['unit'] ?? 'ชิ้น');
+        $image = self::flexImageUrl($listing['image'] ?? null);
+        $canOrder = (bool) ($listing['can_order'] ?? true);
+        $hasDistance = $distance !== null && $distance !== '';
 
-        return [
+        $hero = $image === null ? null : [
+            'type' => 'box',
+            'layout' => 'vertical',
+            'contents' => array_values(array_filter([
+                [
+                    'type' => 'image',
+                    'url' => $image,
+                    'size' => 'full',
+                    'aspectRatio' => '4:3',
+                    'aspectMode' => 'cover',
+                ],
+                // Badge ระยะทาง (ซ้อนทับรูป)
+                $hasDistance ? [
+                    'type' => 'box',
+                    'layout' => 'horizontal',
+                    'position' => 'absolute',
+                    'offsetTop' => '8px',
+                    'offsetEnd' => '8px',
+                    'contents' => [
+                        [
+                            'type' => 'text',
+                            'text' => "📍 {$distance} กม.",
+                            'size' => 'xxs',
+                            'color' => '#FFFFFF',
+                        ],
+                    ],
+                    'backgroundColor' => '#00000088',
+                    'cornerRadius' => '12px',
+                    'paddingAll' => '4px',
+                    'paddingStart' => '8px',
+                    'paddingEnd' => '8px',
+                ] : null,
+            ])),
+            'paddingAll' => '0px',
+        ];
+
+        $shopLine = "🏪 {$shopName}"
+            .($image === null && $hasDistance ? " · 📍 {$distance} กม." : '')
+            .($canOrder ? '' : ' · ร้านปิดอยู่');
+
+        return array_filter([
             'type' => 'bubble',
             'size' => 'kilo',
-            'hero' => [
-                'type' => 'box',
-                'layout' => 'vertical',
-                'contents' => [
-                    [
-                        'type' => 'image',
-                        'url' => $listing['image'] ?? url('/images/fresh-market/default-product.png'),
-                        'size' => 'full',
-                        'aspectRatio' => '4:3',
-                        'aspectMode' => 'cover',
-                    ],
-                    // Badge ระยะทาง (ซ้อนทับรูป)
-                    [
-                        'type' => 'box',
-                        'layout' => 'horizontal',
-                        'position' => 'absolute',
-                        'offsetTop' => '8px',
-                        'offsetEnd' => '8px',
-                        'contents' => [
-                            [
-                                'type' => 'text',
-                                'text' => "📍 {$distance} กม.",
-                                'size' => 'xxs',
-                                'color' => '#FFFFFF',
-                            ],
-                        ],
-                        'backgroundColor' => '#00000088',
-                        'cornerRadius' => '12px',
-                        'paddingAll' => '4px',
-                        'paddingStart' => '8px',
-                        'paddingEnd' => '8px',
-                    ],
-                ],
-                'paddingAll' => '0px',
-            ],
+            'hero' => $hero,
             'body' => [
                 'type' => 'box',
                 'layout' => 'vertical',
@@ -323,7 +400,7 @@ class FreshMarketLineService
                     ],
                     [
                         'type' => 'text',
-                        'text' => "🏪 {$shopName}",
+                        'text' => $shopLine,
                         'size' => 'xs',
                         'color' => '#888888',
                     ],
@@ -334,8 +411,8 @@ class FreshMarketLineService
                 'layout' => 'horizontal',
                 'spacing' => 'sm',
                 'paddingAll' => '10px',
-                'contents' => [
-                    [
+                'contents' => array_values(array_filter([
+                    $canOrder ? [
                         'type' => 'button',
                         'style' => 'primary',
                         'color' => $primaryColor,
@@ -343,10 +420,10 @@ class FreshMarketLineService
                         'action' => [
                             'type' => 'postback',
                             'label' => '🛒 สั่งซื้อ',
-                            'data' => 'action=order&listing_id=' . ($listing['id'] ?? 0),
-                            'displayText' => 'สั่งซื้อ ' . $title,
+                            'data' => 'action=order&listing_id='.($listing['id'] ?? 0),
+                            'displayText' => 'สั่งซื้อ '.$title,
                         ],
-                    ],
+                    ] : null,
                     [
                         'type' => 'button',
                         'style' => 'secondary',
@@ -354,12 +431,13 @@ class FreshMarketLineService
                         'action' => [
                             'type' => 'uri',
                             'label' => '📋 ดูเพิ่ม',
-                            'uri' => url('/taladsod/listing/' . ($listing['slug'] ?? '')),
+                            // route() เข้ารหัส slug ภาษาไทยให้ — LINE ปฏิเสธลิงก์ที่มีอักษรไทยดิบ
+                            'uri' => ! empty($listing['slug']) ? route('taladsod.listing', $listing['slug']) : route('taladsod.home'),
                         ],
                     ],
-                ],
+                ])),
             ],
-        ];
+        ], static fn ($part): bool => $part !== null);
     }
 
     /**
@@ -399,16 +477,18 @@ class FreshMarketLineService
         $total = $order['total'] ?? ($subtotal + $deliveryFee);
         $deliveryLabel = $order['delivery_type_label'] ?? '🏪 นัดรับเอง';
         $unit = $order['unit'] ?? 'ชิ้น';
+        // รหัสของใบสรุปนี้ — ปุ่มใช้ได้เฉพาะใบล่าสุดที่ยังไม่ได้กด (การ์ดเก่าในแชทกดแล้วไม่สั่ง/ไม่ยกเลิกอย่างอื่น)
+        $reviewToken = '&r='.urlencode((string) ($order['review_token'] ?? ''));
 
         // สร้างรายละเอียดราคา
         $priceRows = [
             $this->buildFlexRow("📦 {$title}", "x{$quantity} {$unit}"),
-            $this->buildFlexRow('💵 ราคา/หน่วย', '฿' . number_format($unitPrice, 0)),
-            $this->buildFlexRow('🛒 ค่าสินค้า', '฿' . number_format($subtotal, 0)),
+            $this->buildFlexRow('💵 ราคา/หน่วย', self::baht($unitPrice)),
+            $this->buildFlexRow('🛒 ค่าสินค้า', self::baht($subtotal)),
         ];
 
         if ($deliveryFee > 0) {
-            $priceRows[] = $this->buildFlexRow('🚚 ค่าจัดส่ง', '฿' . number_format($deliveryFee, 0));
+            $priceRows[] = $this->buildFlexRow('🚚 ค่าจัดส่ง', self::baht($deliveryFee));
         }
 
         $priceRows[] = ['type' => 'separator', 'margin' => 'md'];
@@ -418,7 +498,7 @@ class FreshMarketLineService
             'margin' => 'md',
             'contents' => [
                 ['type' => 'text', 'text' => '💰 รวมทั้งหมด', 'weight' => 'bold', 'size' => 'md', 'flex' => 0],
-                ['type' => 'text', 'text' => '฿' . number_format($total, 0), 'weight' => 'bold', 'size' => 'lg', 'color' => $primaryColor, 'align' => 'end'],
+                ['type' => 'text', 'text' => self::baht($total), 'weight' => 'bold', 'size' => 'lg', 'color' => $primaryColor, 'align' => 'end'],
             ],
         ];
         $priceRows[] = [
@@ -465,7 +545,7 @@ class FreshMarketLineService
                         'action' => [
                             'type' => 'postback',
                             'label' => '✅ ยืนยันสั่งซื้อ',
-                            'data' => 'action=confirm_order&order_id=' . ($order['id'] ?? 0),
+                            'data' => 'action=confirm_order&order_id='.($order['id'] ?? 0).$reviewToken,
                             'displayText' => 'ยืนยัน',
                         ],
                     ],
@@ -476,7 +556,7 @@ class FreshMarketLineService
                         'action' => [
                             'type' => 'postback',
                             'label' => '❌ ยกเลิก',
-                            'data' => 'action=cancel_order&order_id=' . ($order['id'] ?? 0),
+                            'data' => 'action=cancel_order&order_id='.($order['id'] ?? 0).$reviewToken,
                             'displayText' => 'ยกเลิก',
                         ],
                     ],
@@ -533,12 +613,12 @@ class FreshMarketLineService
                 'spacing' => 'md',
                 'contents' => [
                     $this->buildFlexRow("📦 {$title}", "x{$quantity} {$unit}"),
-                    $this->buildFlexRow('💰 ยอดรวม', '฿' . number_format($total, 0)),
+                    $this->buildFlexRow('💰 ยอดรวม', self::baht($total)),
                     $this->buildFlexRow('📍 วิธีรับ', $deliveryLabel),
                     ['type' => 'separator', 'margin' => 'md'],
                     [
                         'type' => 'text',
-                        'text' => '⏳ รอผู้ขายรับออเดอร์ค่ะ',
+                        'text' => '⏳ รอผู้ขายรับออเดอร์ครับ',
                         'size' => 'sm',
                         'color' => '#FF8C00',
                         'margin' => 'md',
@@ -559,7 +639,7 @@ class FreshMarketLineService
                         'action' => [
                             'type' => 'postback',
                             'label' => '📦 เช็คสถานะออเดอร์',
-                            'data' => 'action=track_order&order_id=' . ($order['id'] ?? 0),
+                            'data' => 'action=track_order&order_id='.($order['id'] ?? 0),
                             'displayText' => 'สถานะ',
                         ],
                     ],
@@ -787,10 +867,13 @@ class FreshMarketLineService
     // ===== Rider Dispatch Flex Messages =====
 
     /**
-     * สร้าง Flex Message เสนองานให้ไรเดอร์ (มีปุ่มรับ/ปฏิเสธ)
+     * สร้าง Flex Message แจ้งงานให้ไรเดอร์ (ปุ่มเดียว: เปิดแอปเพื่อรับงาน)
      *
-     * @param array $job ข้อมูลงาน: job_id, job_number, title, pickup_address, delivery_address,
-     *                   distance_km, total_fee, rider_earnings, dispatch_type
+     * (2026-10-13) owner ตัดสิน: ไรเดอร์รับงานผ่านแอปเท่านั้น — การ์ดนี้ห้ามมีปุ่มรับ/ปฏิเสธใน LINE อีก
+     * (ตอนนี้ไม่มีโค้ดส่งการ์ดนี้ · ถ้าจะส่งต้องเป็น reply เท่านั้น ห้าม push — โควต้า OA 300 ครั้ง/เดือน)
+     *
+     * @param  array  $job  ข้อมูลงาน: job_id, job_number, title, pickup_address, delivery_address,
+     *                      distance_km, total_fee, rider_earnings, dispatch_type
      * @return array Flex Bubble
      */
     public function buildRiderJobOfferFlex(array $job): array
@@ -833,7 +916,7 @@ class FreshMarketLineService
                 'contents' => [
                     [
                         'type' => 'text',
-                        'text' => $job['title'] ?? 'ส่งของตลาดสด',
+                        'text' => $job['title'] ?? 'ส่งของตลาดไทยพร้อม',
                         'weight' => 'bold',
                         'size' => 'md',
                         'wrap' => true,
@@ -926,18 +1009,10 @@ class FreshMarketLineService
                         'style' => 'primary',
                         'color' => $primaryColor,
                         'action' => [
-                            'type' => 'postback',
-                            'label' => '✅ รับงาน',
-                            'data' => 'action=rider_accept_job&job_id=' . ($job['job_id'] ?? 0),
-                        ],
-                    ],
-                    [
-                        'type' => 'button',
-                        'style' => 'secondary',
-                        'action' => [
-                            'type' => 'postback',
-                            'label' => '❌ ปฏิเสธ',
-                            'data' => 'action=rider_reject_job&job_id=' . ($job['job_id'] ?? 0),
+                            // รับงานในแอปเท่านั้น → ปุ่มเปิดหน้าดาวน์โหลด/เปิดแอป (ไม่มี postback รับงาน)
+                            'type' => 'uri',
+                            'label' => '📲 รับงานในแอป',
+                            'uri' => url((string) config('rider.app_download_path', '/app/download')),
                         ],
                     ],
                 ],

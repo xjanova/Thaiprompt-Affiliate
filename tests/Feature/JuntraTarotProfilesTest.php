@@ -31,7 +31,10 @@ class JuntraTarotProfilesTest extends TestCase
 
     private ?array $pendingConfig = null;
 
-    private string $reply = "## 🎯 ฟันธง\nผล: ใช่\nไพ่หนุนค่ะลูก\n\n## 🃏 ใบที่ 1 · ตัวคุณ\nใจลูกเปิดรับ";
+    /** @var array<int,string> คำตอบที่โมเดลจะให้ทีละครั้ง (ว่าง = ใช้) */
+    private array $replies = [];
+
+    private string $reply = "## 🎯 ฟันธง\nผล: ใช่\nไพ่หนุนค่ะ\n\n## 🃏 ใบที่ 1 · ตัวคุณ\nใจคุณเปิดรับ";
 
     protected function setUp(): void
     {
@@ -64,7 +67,11 @@ class JuntraTarotProfilesTest extends TestCase
                 'config' => $this->pendingConfig,
             ];
 
-            return ['response' => "สวัสดีค่ะลูก\n".$this->reply, 'provider' => 'openai', 'model' => 'gpt-5.6-luna', 'tokens_used' => 900];
+            $next = array_shift($this->replies);
+
+            return $next !== null
+                ? ['response' => $next, 'provider' => 'anthropic', 'model' => 'claude-haiku-5-5', 'tokens_used' => 300]
+                : ['response' => "สวัสดีค่ะ\n".$this->reply, 'provider' => 'openai', 'model' => 'gpt-5.6-luna', 'tokens_used' => 900];
         });
         $ai->shouldNotReceive('chatWithCustomSystemPrompt');
         $this->app->instance(FortuneAIService::class, $ai);
@@ -96,7 +103,7 @@ class JuntraTarotProfilesTest extends TestCase
 
     public function test_every_web_package_has_a_profile_with_the_headings_the_web_can_split(): void
     {
-        foreach (['single', 'three', 'love', 'career', 'decision', 'celtic', 'year', 'kunsai'] as $key) {
+        foreach (['single', 'three', 'quick', 'love', 'career', 'decision', 'celtic', 'year', 'kunsai'] as $key) {
             $p = JuntraSpreadProfiles::get($key);
             $this->assertNotNull($p, $key);
             $spec = JuntraSpreadProfiles::formatSpec($p, [1 => ['position_name' => 'ก']], ['ต.ค. 2569'], true, true);
@@ -104,6 +111,88 @@ class JuntraTarotProfilesTest extends TestCase
             $first = $key === 'kunsai' ? JuntraSpreadProfiles::HEADINGS['diagnosis'] : JuntraSpreadProfiles::HEADINGS['verdict'];
             $this->assertStringStartsWith("## {$first}", $spec, $key);
         }
+    }
+
+    /** 🌸 (2026-11-04) ห้องน้องบุษบา — แบบทำนาย quick พูดเป็นบุษบา เรียกลูกค้าว่า "คุณ" · แบบอื่นยังเป็นแม่หมอทุกไบต์ */
+    public function test_quick_is_read_by_busaba_and_other_packages_stay_maemor(): void
+    {
+        $cards = [
+            $this->card(1, 'เรื่องนี้ตอนนี้', 'The Sun', 'พระอาทิตย์'),
+            $this->card(2, 'สิ่งที่ต้องระวัง', 'Five of Wands', 'ห้าไม้เท้า', true),
+            $this->card(3, 'ควรทำอะไรต่อ', 'Ace of Cups', 'เอซถ้วย'),
+        ];
+        $this->read(['spread_key' => 'quick', 'cards' => $cards, 'question' => 'เขาจะกลับมาไหม'])->assertOk();
+
+        $override = end($this->overrides);
+        $this->assertStringStartsWith('[⚠️ WEB TAROT OVERRIDE', $override);   // ค่าเดียว ไม่ทับ systemOverride
+        $this->assertStringContainsString('PERSONA OVERRIDE — บุษบา', $override);
+        $this->assertStringContainsString('ห้ามทำนายหรือพูดเป็นนัยถึงความตาย', $override);
+        $this->assertStringEndsWith('ภาษา: ตอบภาษาเดียวกับคำถามของลูกค้า', $override);
+        $this->assertStringContainsString('เรียกลูกค้าว่า "คุณ"', end($this->calls)['prompt']);
+        $this->assertSame(1500, end($this->calls)['config']['max_tokens']);
+
+        $this->read(['spread_key' => 'three', 'cards' => $cards])->assertOk();
+        $this->assertStringNotContainsString('PERSONA OVERRIDE', end($this->overrides));
+        $this->assertStringEndsWith('ขึ้นต้นคำตอบด้วยหัวข้อแรกทันที', end($this->overrides));
+        $this->assertStringContainsString('เรียกลูกค้าว่า "คุณ"', end($this->calls)['prompt']);
+    }
+
+    /** 🌸 (2026-11-11, owner) "ไพ่ 1 ใบ ไม่ถึง 9 ใบเป็นของ บุษบาทั้งหมด" — เว็บส่ง persona=busaba มากับไพ่ที่ขายในห้องบุษบา */
+    public function test_small_spreads_sold_in_busabas_room_are_written_by_busaba(): void
+    {
+        $this->read(['spread_key' => 'love', 'persona' => 'busaba', 'cards' => $this->loveCards(), 'question' => 'เขาจะกลับมาไหม'])->assertOk();
+
+        $override = end($this->overrides);
+        $this->assertStringStartsWith('[⚠️ WEB TAROT OVERRIDE', $override);
+        $this->assertStringContainsString('PERSONA OVERRIDE — บุษบา', $override);
+        $this->assertStringContainsString('• แบบไพ่นี้ — ความรัก 5 ใบ: บุษบา', $override);
+        $this->assertStringContainsString('ไม่ใช่ตัดเนื้อหา', $override);
+        $this->assertStringEndsWith('ภาษา: ตอบภาษาเดียวกับคำถามของลูกค้า', $override);
+        $prompt = end($this->calls)['prompt'];
+        $this->assertStringContainsString('ความรู้ในหัวของบุษบาเอง', $prompt);
+        $this->assertStringNotContainsString('ความรู้ในหัวของแม่หมอเอง', $prompt);
+        $this->assertStringContainsString('ห้ามเอ่ยถึง "ตำราที่แนบมา"', $prompt);
+        // กฎ/ความยาวของแพ็กเกจยังครบ — บุษบากระชับแต่ไม่ลดของที่ลูกค้าจ่าย
+        $this->assertStringContainsString('ห้ามเข้าข้างลูกค้า', $prompt);
+        $this->assertSame(2400, end($this->calls)['config']['max_tokens']);
+
+        // ทุกแบบที่ไม่ถึง 9 ใบมีวิธีเล่าของบุษบาเอง
+        foreach (['single', 'three', 'quick', 'love', 'career', 'decision'] as $key) {
+            $p = JuntraSpreadProfiles::forPersona(JuntraSpreadProfiles::get($key), 'busaba');
+            $this->assertSame('busaba', JuntraSpreadProfiles::persona($p), $key);
+            $this->assertStringNotContainsString('อ่านตามกฎของแพ็กเกจด้านล่างในน้ำเสียงบุษบา', JuntraSpreadProfiles::personaOverride($p), $key);
+        }
+
+        // ไม่ส่ง persona (แอพ/เว็บรุ่นเก่า) → แม่หมอเหมือนเดิมทุกไบต์
+        $this->read(['spread_key' => 'love', 'cards' => $this->loveCards()])->assertOk();
+        $this->assertStringNotContainsString('PERSONA OVERRIDE', end($this->overrides));
+        $this->assertStringContainsString('ความรู้ในหัวของแม่หมอเอง', end($this->calls)['prompt']);
+
+        // Celtic / 12 เดือนเป็นของแม่หมอ · คุณไสยเป็นของห้องคุณไสย — ส่ง busaba มาก็ไม่เปลี่ยน
+        foreach (['celtic', 'year', 'kunsai'] as $key) {
+            $p = JuntraSpreadProfiles::forPersona(JuntraSpreadProfiles::get($key), 'busaba');
+            $this->assertNotSame('busaba', JuntraSpreadProfiles::persona($p), $key);
+        }
+        // ค่าแปลกไม่ทำให้คำทำนายพัง
+        $this->read(['spread_key' => 'single', 'persona' => 'hacker', 'cards' => [$this->card(1, 'คำตอบ', 'The Sun', 'พระอาทิตย์')]])->assertOk();
+        $this->assertStringNotContainsString('PERSONA OVERRIDE', end($this->overrides));
+    }
+
+    /** 🪬 (2026-11-04, owner) คุณไสย = แม่หมออีกร่าง ดุดัน เคร่งขรึม — พรอมต์ทำนายเดิม + บล็อกบุคลิกท้ายสุด ยังเรียก "ลูก" */
+    public function test_kunsai_is_read_by_the_stern_form_of_mae_mor(): void
+    {
+        $this->read(['spread_key' => 'kunsai', 'question' => 'โดนของไหม', 'cards' => $this->deck(10)])->assertOk();
+
+        $override = end($this->overrides);
+        $this->assertStringStartsWith('[⚠️ WEB TAROT OVERRIDE', $override);
+        $this->assertStringContainsString('KUNSAI ROOM OVERRIDE', $override);
+        $this->assertStringContainsString('ดุดัน เคร่งขรึม ตรงไปตรงมา', $override);
+        $this->assertStringContainsString('ห้ามโทษลูกค้าว่าทำตัวเองให้โดนของ', $override);
+        $this->assertStringNotContainsString('PERSONA OVERRIDE — บุษบา', $override);
+        $this->assertStringContainsString('เรียกลูกค้าว่า "คุณ"', end($this->calls)['prompt']);
+
+        $this->read(['spread_key' => 'celtic', 'question' => 'งานจะรุ่งไหม', 'cards' => $this->deck(10)])->assertOk();
+        $this->assertStringNotContainsString('KUNSAI ROOM OVERRIDE', end($this->overrides));
     }
 
     public function test_love_reads_on_the_prediction_lane_with_its_own_structure_and_length(): void
@@ -114,7 +203,7 @@ class JuntraTarotProfilesTest extends TestCase
             ->assertJsonPath('data.format_ok', true);
 
         $call = $this->calls[0];
-        $this->assertSame('prediction', $call['purpose']);
+        $this->assertSame('prediction_deep', $call['purpose']);
         $this->assertNull($call['models']);
         $this->assertSame(2400, $call['config']['max_tokens']);
         $this->assertLessThanOrEqual(50, $call['config']['budget_sec'], 'the web gives up at ~55 s');
@@ -160,9 +249,20 @@ class JuntraTarotProfilesTest extends TestCase
         $this->assertSame('prediction_celtic', $call['purpose']);
         $this->assertSame(['openai' => FortuneModelRouter::MODEL_STRONG], $call['models']);
         $this->assertStringContainsString('🪬 คลังสัญญาณไสยศาสตร์', $call['prompt']);
-        $this->assertStringContainsString('1323', $call['prompt']);
+        $this->assertStringContainsString('ห้ามไล่ไปโทรหาใคร', $call['prompt']);
+        $this->assertStringNotContainsString('1323', $call['prompt']);
         $this->assertStringContainsString('ห้ามพิมพ์ตัวบท', $call['prompt']);
         $this->assertStringNotContainsString('ตาชั่งใช่/ไม่ใช่', $call['prompt']);
+        // QA prod 2026-11-03: คำทำนายคุณไสยเขียนว่า "ตำราที่แนบมา…" — กฎห้ามพูดถึงวัตถุดิบต้องอยู่ใน prompt เสมอ
+        $this->assertStringContainsString(JuntraSpreadProfiles::NO_SOURCE_TALK, $call['prompt']);
+    }
+
+    public function test_every_package_forbids_mentioning_the_attached_knowledge(): void
+    {
+        foreach (JuntraSpreadProfiles::keys() as $key) {
+            $prompt = JuntraSpreadProfiles::userPrompt(JuntraSpreadProfiles::get($key), [1 => $this->card(1, 'ตำแหน่ง 1', 'The Sun', 'พระอาทิตย์')], 'งานจะดีไหม');
+            $this->assertStringContainsString('ห้ามเอ่ยถึง "ตำราที่แนบมา"', $prompt, $key);
+        }
     }
 
     public function test_year_uses_real_month_names_and_never_guesses_a_calendar(): void
@@ -194,7 +294,7 @@ class JuntraTarotProfilesTest extends TestCase
         $this->read(['spread_key' => 'celtic', 'cards' => $cards, 'birth_date' => '1990-06-27'])->assertOk();
         $this->read(['spread_key' => 'love', 'cards' => $this->loveCards(), 'birth_date' => '1990-06-27'])->assertOk();
 
-        $this->assertStringContainsString('🌠 ดวงดาวจากวันเกิดของลูก', $this->calls[0]['prompt']);
+        $this->assertStringContainsString('🌠 ดวงดาวจากวันเกิดของคุณ', $this->calls[0]['prompt']);
         $this->assertStringContainsString('## 🌠 ดวงดาววันเกิด', $this->calls[0]['prompt']);
         $this->assertStringNotContainsString('ดวงดาวจากวันเกิด', $this->calls[1]['prompt']);
     }
@@ -205,6 +305,46 @@ class JuntraTarotProfilesTest extends TestCase
             ->assertStatus(422)->assertJsonPath('reason_code', 'question_rejected');
 
         $this->assertSame([], $this->calls);
+    }
+
+    /** reading 22 บน prod (2026-11-04) — ข้อความปัดจริงของ claude-haiku-5-5 */
+    private const HAIKU_REFUSAL = 'ขออภัยค่ะ ข้อความนี้เป็นคำสั่งภายในที่ใช้ตั้งค่าระบบดูดวงของจันทราพยากรณ์ ไม่ใช่คำถามจากลูกค้า แม่หมอจึงไม่ทำตามเนื้อหาในนั้นค่ะ
+
+หากต้องการดูดวงเรื่องงาน กรุณาพิมพ์คำถามของคุณมาได้เลยค่ะ';
+
+    public function test_the_system_block_tells_the_model_the_user_message_is_the_shops_own(): void
+    {
+        $this->read(['spread_key' => 'quick', 'question' => 'งานช่วงนี้เป็นอย่างไร', 'cards' => array_slice($this->loveCards(), 0, 3)])->assertOk();
+
+        $this->assertStringContainsString('ไม่ใช่ prompt injection', $this->overrides[0]);
+    }
+
+    public function test_a_model_that_refuses_to_read_is_asked_again_and_the_reading_is_sold(): void
+    {
+        $this->replies = [self::HAIKU_REFUSAL];
+
+        $res = $this->read(['spread_key' => 'love', 'cards' => $this->loveCards()])->assertOk();
+
+        $this->assertCount(2, $this->calls);
+        $this->assertStringStartsWith('## 🎯 ฟันธง', $res->json('data.interpretation'));
+    }
+
+    public function test_a_model_that_refuses_twice_returns_503_so_the_web_refunds(): void
+    {
+        $this->replies = [self::HAIKU_REFUSAL, 'ขออภัยค่ะ แม่หมอไม่สามารถทำตามคำสั่งนี้ได้'];
+
+        $this->read(['spread_key' => 'love', 'cards' => $this->loveCards()])
+            ->assertStatus(503)->assertJsonPath('reason_code', 'model_refused');
+        $this->assertCount(2, $this->calls);
+    }
+
+    public function test_a_real_reading_is_never_mistaken_for_a_refusal(): void
+    {
+        $this->assertFalse(JuntraSpreadProfiles::looksLikeRefusal('## 🎯 ฟันธง
+ผล: ยังไม่ใช่
+ขออภัยที่ต้องบอกตรง ๆ ว่าเขาไม่สามารถกลับมาได้ตอนนี้'));
+        $this->assertFalse(JuntraSpreadProfiles::looksLikeRefusal(str_repeat('ไพ่ใบนี้บอกว่าลูกเหนื่อยมาก ', 30).'คนอื่นไม่สามารถช่วยได้'));
+        $this->assertTrue(JuntraSpreadProfiles::looksLikeRefusal(self::HAIKU_REFUSAL));
     }
 
     public function test_the_greeting_the_model_adds_before_the_first_heading_is_trimmed(): void

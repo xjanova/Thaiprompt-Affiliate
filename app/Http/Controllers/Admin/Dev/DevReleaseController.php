@@ -369,6 +369,9 @@ class DevReleaseController extends Controller
      */
     public function publish($tag)
     {
+        // $tag ถูกนำไปต่อในคำสั่ง shell ต้องเป็นรูปแบบชื่อ tag เท่านั้น
+        abort_unless((bool) preg_match('/^[A-Za-z0-9][A-Za-z0-9._-]*\z/', (string) $tag), 404);
+
         try {
             // Use GitHub CLI to publish draft
             $result = Process::run("gh release edit {$tag} --draft=false");
@@ -398,6 +401,9 @@ class DevReleaseController extends Controller
      */
     public function delete($tag)
     {
+        // $tag ถูกนำไปต่อในคำสั่ง shell ต้องเป็นรูปแบบชื่อ tag เท่านั้น
+        abort_unless((bool) preg_match('/^[A-Za-z0-9][A-Za-z0-9._-]*\z/', (string) $tag), 404);
+
         try {
             // Delete from GitHub
             $result = Process::run("gh release delete {$tag} --yes");

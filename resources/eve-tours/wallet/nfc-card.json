@@ -1,0 +1,83 @@
+{
+  "id": "wallet.nfc-card",
+  "group": "wallet",
+  "title": "จัดการการ์ด NFC",
+  "summary": "เติมเงินเข้าการ์ด ปิดการ์ด ตั้งวงเงิน และตั้งเติมเงินอัตโนมัติ",
+  "pages": {
+    "web": [
+      "user.nfc.show"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "จัดการการ์ด NFC",
+      "body": "หน้านี้ใช้ดูยอดและตั้งค่าการ์ดใบที่เลือกค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "balance",
+      "title": "ยอดเงินในการ์ด",
+      "body": "กด เติมเงินจากกระเป๋า แล้วกรอกยอดกับ PIN กระเป๋าเงิน 6 หลัก เงินหักจากกระเป๋าทันที\nถ้าเห็นปุ่ม ผูกกระเป๋าเงิน แทน ให้กดผูกก่อนจึงเติมได้",
+      "target": {
+        "web": "wallet.nfc-card.balance"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "recent",
+      "title": "ธุรกรรมล่าสุด",
+      "body": "รายการแตะจ่ายและเติมเงินล่าสุดของการ์ดใบนี้ กด ดูทั้งหมด เพื่อดูย้อนหลัง",
+      "target": {
+        "web": "wallet.nfc-card.recent"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "status",
+      "title": "สถานะการ์ด",
+      "body": "ถ้าการ์ดหายหรือไม่ได้อยู่กับตัว กด ปิดการใช้งานการ์ด แล้วยืนยัน ระหว่างปิดจะแตะจ่ายไม่ได้ เจอการ์ดแล้วกด เปิดใช้งานการ์ด",
+      "target": {
+        "web": "wallet.nfc-card.status"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "limits",
+      "title": "วงเงินการใช้จ่าย",
+      "body": "กด แก้ไข เพื่อตั้งวงเงินรายวัน รายเดือน และต่อรายการ แล้วกด บันทึก ตั้งต่ำไว้ช่วยลดความเสียหายถ้าการ์ดหาย ใส่ 0 แปลว่าใช้จ่ายไม่ได้",
+      "target": {
+        "web": "wallet.nfc-card.limits"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "auto",
+      "title": "เติมเงินอัตโนมัติ",
+      "body": "ต้องผูกกระเป๋าเงินก่อน กด ตั้งค่า ติ๊กเปิดใช้งาน ใส่ยอดขั้นต่ำในการ์ดและจำนวนที่เติมแต่ละครั้ง แล้วกด บันทึก ถ้าไม่ต้องการให้เอาเครื่องหมายออกแล้วบันทึก",
+      "target": {
+        "web": "wallet.nfc-card.auto"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    }
+  ]
+}

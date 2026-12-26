@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\ServiceProvider;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 
 /**
  * ServiceProviderController - จัดการผู้ให้บริการ (Admin)
@@ -20,7 +21,7 @@ class ServiceProviderController extends Controller
      */
     public function index(Request $request)
     {
-        $query = ServiceProvider::with(['user', 'services']);
+        $query = ServiceProvider::with(['user', 'categories']);
 
         // กรองตามสถานะการยืนยัน
         if ($request->filled('status')) {
@@ -45,7 +46,7 @@ class ServiceProviderController extends Controller
             });
         }
 
-        $providers = $query->latest()->paginate(20);
+        $providers = $query->latest()->paginate(20)->withQueryString();
 
         // สถิติ
         $stats = [
@@ -84,15 +85,16 @@ class ServiceProviderController extends Controller
     public function store(Request $request)
     {
         $validated = $request->validate([
-            'user_id' => 'required|exists:users,id',
+            'user_id' => ['required', 'exists:users,id', Rule::unique('service_providers', 'user_id')->withoutTrashed()],
             'name' => 'required|string|max:255',
             'email' => 'nullable|email|max:255',
             'phone' => 'required|string|max:20',
-            'address' => 'nullable|string',
             'description' => 'nullable|string',
             'id_card_number' => 'nullable|string|max:20',
         ]);
 
+        // แอดมินเพิ่มให้ = เจ้าตัวเป็นเจ้าของบัญชีเอง เหมือนตอนสมัครเอง (owner_id บังคับกรอกในตาราง)
+        $validated['owner_id'] = $validated['user_id'];
         $validated['verification_status'] = 'approved';
         $validated['is_active'] = true;
 
@@ -112,7 +114,6 @@ class ServiceProviderController extends Controller
     {
         $serviceProvider->load([
             'user',
-            'services',
             'bookings' => fn ($q) => $q->latest()->limit(10),
         ]);
 
@@ -146,7 +147,6 @@ class ServiceProviderController extends Controller
             'name' => 'required|string|max:255',
             'email' => 'nullable|email|max:255',
             'phone' => 'required|string|max:20',
-            'address' => 'nullable|string',
             'description' => 'nullable|string',
         ]);
 
@@ -184,7 +184,12 @@ class ServiceProviderController extends Controller
             'is_active' => true,
         ]);
 
-        // TODO: ส่ง notification ไปยังผู้ให้บริการ
+        $this->notifyProvider(
+            $serviceProvider,
+            'service_provider_approved',
+            '🎉 อนุมัติบัญชีช่างแล้ว',
+            'เปิดแอปแล้วกด "เปิดรับงาน" เพื่อเริ่มรับงานบริการได้เลย'
+        );
 
         return redirect()
             ->back()
@@ -207,11 +212,39 @@ class ServiceProviderController extends Controller
             'rejection_reason' => $validated['reason'],
         ]);
 
-        // TODO: ส่ง notification ไปยังผู้ให้บริการ
+        $this->notifyProvider(
+            $serviceProvider,
+            'service_provider_rejected',
+            'ใบสมัครช่างยังไม่ผ่าน',
+            'เหตุผล: '.$validated['reason']
+        );
 
         return redirect()
             ->back()
             ->with('success', 'ปฏิเสธผู้ให้บริการสำเร็จ');
+    }
+
+    /**
+     * แจ้งผลการสมัครถึงช่าง (กล่องแจ้งเตือนแอป + push) — ส่งไม่ออกต้องไม่ทำให้การอนุมัติล้ม
+     */
+    private function notifyProvider(ServiceProvider $provider, string $type, string $title, string $message): void
+    {
+        try {
+            if ($provider->user) {
+                app(\App\Services\NotificationService::class)->create(
+                    $provider->user,
+                    $type,
+                    $title,
+                    $message,
+                    ['provider_id' => $provider->id, 'channel' => 'important'],
+                    null,
+                    'ดูสถานะ',
+                    'high'
+                );
+            }
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::warning('Provider approval notify failed', ['provider_id' => $provider->id, 'error' => $e->getMessage()]);
+        }
     }
 
     /**

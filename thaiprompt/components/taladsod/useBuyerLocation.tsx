@@ -19,9 +19,9 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, Linking } from 'react-native';
 import * as Location from 'expo-location';
 import { ConsentSheet, resultHaptic, type ConsentReason, type IconName } from '@/components/ui';
-import { getCurrentCoords, isLocationServiceEnabled, type Coords } from '@/services/location';
+import { getCurrentCoords, isLocationServiceEnabled, RECENT_FIX_MAX_AGE_MS, type Coords } from '@/services/location';
 
-export type BuyerLocationReason = 'nearby' | 'delivery' | 'share' | 'riders';
+export type BuyerLocationReason = 'nearby' | 'delivery' | 'share' | 'riders' | 'zone';
 
 interface SheetCopy {
   icon: IconName;
@@ -75,6 +75,17 @@ const COPY: Record<BuyerLocationReason, SheetCopy> = {
       { icon: 'users-three', text: 'แสดงไรเดอร์ในรัศมีไม่กี่กิโลเมตร ตำแหน่งไรเดอร์เป็นแบบคร่าวๆ เพื่อความเป็นส่วนตัว' },
       { icon: 'lock', text: 'ใช้เฉพาะตอนเปิดหน้านี้ ไม่ติดตามเบื้องหลัง และไรเดอร์ไม่เห็นตำแหน่งของคุณ' },
       { icon: 'smiley', text: 'ไม่อนุญาตก็ได้ ระบบจะใช้ที่อยู่หลักที่ปักหมุดไว้แทน' },
+    ],
+    acceptLabel: 'อนุญาตใช้ตำแหน่ง',
+  },
+  zone: {
+    icon: 'map-pin',
+    title: 'หาผู้จัดการเขตใกล้คุณ',
+    description: 'ขอใช้ตำแหน่งตอนนี้ เพื่อบอกว่าคุณอยู่เขตไหน และใครดูแลเขตนั้นกับเขตรอบๆ',
+    reasons: [
+      { icon: 'users-three', text: 'แสดงผู้จัดการเขตที่ดูแลพื้นที่ใกล้คุณ ให้แชทหรือร้องเรียนได้ตรงเขต' },
+      { icon: 'lock', text: 'ใช้หาเขตเท่านั้น ไม่บันทึกตำแหน่ง ไม่ติดตามเบื้องหลัง และผู้จัดการเขตไม่เห็น' },
+      { icon: 'smiley', text: 'ไม่อนุญาตก็ได้ เลือกอำเภอเองแทนได้เลย' },
     ],
     acceptLabel: 'อนุญาตใช้ตำแหน่ง',
   },
@@ -136,7 +147,8 @@ export const useBuyerLocation = (): BuyerLocationFlow => {
 
   const readCoords = useCallback(async (): Promise<Coords | null> => {
     if (mountedRef.current) setLocating(true);
-    const coords = await getCurrentCoords({ accuracy: 'high', timeoutMs: 9000 });
+    // ผู้ซื้อกด "ใช้ตำแหน่งของฉัน" เอง (ใช้ปักหมุดจุดส่ง/คิดค่าส่งด้วย) → ไม่ใช้ตำแหน่งเก่าเกิน 60 วิ
+    const coords = await getCurrentCoords({ accuracy: 'high', timeoutMs: 9000, maxAgeMs: RECENT_FIX_MAX_AGE_MS });
     if (mountedRef.current) setLocating(false);
     if (coords) {
       lastCoords = { coords, at: Date.now() };

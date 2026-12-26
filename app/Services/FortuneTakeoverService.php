@@ -39,6 +39,11 @@ class FortuneTakeoverService
     protected const CUSTOMER_HANDOFF_COOLDOWN_SECONDS = 60;
 
     /**
+     * 🤫 (2026-10-06) เวลาขั้นต่ำของเทคโอเวอร์ที่แอดมินสั่งเองโดยไม่ระบุนาที
+     */
+    public const ADMIN_TAKEOVER_DEFAULT_MINUTES = 30;
+
+    /**
      * ดึง settings สดจาก singleton (ไม่ cache ใน instance — กัน Octane/Swoole stale)
      */
     protected function settings(): FortuneTellingSetting
@@ -64,14 +69,13 @@ class FortuneTakeoverService
             return false;
         }
 
-        // ถ้าปิดระบบไว้ → ไม่เทคโอเวอร์เลย (ป้องกันบอทหยุดโดยไม่ตั้งใจ)
-        if (! $this->settings()->isTakeoverEnabled()) {
-            return false;
-        }
+        // 🤫 (2026-10-06) สวิตช์ admin_handover_enabled คุมเฉพาะ "เทคโอเวอร์อัตโนมัติ" (ลูกค้าขอคุยกับคน)
+        //    เดิม: ปิดสวิตช์ = แม้แอดมินกดเทคโอเวอร์เองบอทก็ยังคุยแทรก → ตอนนี้แอดมินสั่งเองนับเสมอ
+        $autoEnabled = $this->settings()->isTakeoverEnabled();
 
-        // Fast path: เช็ค Cache ก่อน
+        // Fast path: เช็ค Cache ก่อน (เฉพาะตอนสวิตช์เปิด — ปิดอยู่ต้องรู้เหตุผลของเทคโอเวอร์จาก DB)
         $cacheKey = $reading->getTakeoverCacheKey();
-        if (Cache::has($cacheKey)) {
+        if ($autoEnabled && Cache::has($cacheKey)) {
             return true;
         }
 
@@ -79,7 +83,8 @@ class FortuneTakeoverService
         // refresh เพื่อให้ได้ค่าล่าสุด (ข้าม attribute cache ในอ็อบเจ็กต์)
         $reading->refresh();
 
-        $active = $reading->isAdminTakenOver();
+        $active = $reading->isAdminTakenOver()
+            && ($autoEnabled || $reading->admin_takeover_reason !== FortuneReading::TAKEOVER_REASON_CUSTOMER_REQUEST);
 
         // ถ้า active + มีเวลาเหลือจริง → เติม cache (กัน stale cache)
         if ($active && $reading->admin_takeover_until) {
@@ -93,20 +98,17 @@ class FortuneTakeoverService
     }
 
     /**
-     * 🎯 (2026-05-17) ตรวจว่าควร bypass takeover หรือไม่ (DRY helper)
+     * 🤫 (2026-10-06, เจ้าของสั่ง) เทคโอเวอร์อยู่ = **ไม่มีอะไร bypass แล้ว** — คืน false เสมอ
      *
-     * ใช้แทน raw isActiveByPlatform() ในทุก webhook entry point เพื่อให้
-     * /aistop ไม่หยุด flow ที่ลูกค้ากำลังจ่ายเงิน / รับคำทำนาย
+     * เจ้าของ: "ถ้าเทคโอเวอร์คือแอดมินคุยแล้ว บอทต้องหยุดแทรกก่อน"
      *
-     * Return true = bypass (ดำเนิน flow ต่อ แม้ takeover active)
+     * ของเดิม (2026-05-17) ปล่อยผ่าน: กดปุ่ม / สถานะล็อก (จ่าย-กรอกข้อมูล-Celtic) / คำทำนายที่จ่ายแล้วรอส่ง /
+     * ข้อความอยากซื้อ ("39", "99", "ดูดวง") → บอทพูดแทรกแอดมินกลางบทสนทนา
+     * ของใหม่: ลูกค้าที่ถูกเทคโอเวอร์ → บอทเงียบสนิท (ข้อความขาเข้าถูกจด/park/เก็บสลิปที่ TakeoverIngress)
+     * ของที่จ่ายเงินแล้วไม่หาย — พักไว้ใน conversation_state.takeover_deferred แล้วส่งครั้งเดียวตอนจบเทคโอเวอร์
+     * (TakeoverResumeService) · คงเมธอดไว้ให้ 7 ด่านเดิมเรียกได้ (ด่านทั้งหมดจึงบล็อก)
      *
-     * Bypass logic:
-     *   1. $isExplicitAction = true (Quick Reply / Postback — กดปุ่ม)
-     *   2. มี locked state (กำลังจ่าย / กรอกข้อมูล / Celtic active)
-     *   3. paid + รอ delivery (deep_response saved รอ user ทัก)
-     *   4. ข้อความเป็น buying intent ("39", "99", "ดูดวง", "ราคา", ฯลฯ)
-     *
-     * @param  bool  $isExplicitAction  true ถ้ามาจาก Quick Reply / Postback
+     * @param  bool  $isExplicitAction  (ไม่ใช้แล้ว — กดปุ่มก็ไม่ bypass)
      */
     public function shouldBypassTakeover(
         string $platform,
@@ -114,34 +116,6 @@ class FortuneTakeoverService
         string $messageText = '',
         bool $isExplicitAction = false,
     ): bool {
-        if ($isExplicitAction) {
-            return true;
-        }
-
-        $platformColumn = $platform === 'facebook' ? 'facebook_user_id' : 'platform_user_id';
-        $hasActiveFlow = FortuneReading::where($platformColumn, $platformUserId)
-            ->where(function ($q) {
-                $q->whereIn('conversation_status', FortuneReading::LOCKED_FLOW_STATUSES)
-                    ->orWhere(function ($sub) {
-                        $sub->where('is_paid', true)
-                            ->where('conversation_status', FortuneReading::STATUS_COMPLETED)
-                            ->whereNotNull('deep_response')
-                            ->where('deep_response', '!=', '');
-                    });
-            })
-            ->where('created_at', '>=', now()->subDays(7))
-            ->exists();
-
-        if ($hasActiveFlow) {
-            return true;
-        }
-
-        if ($messageText !== ''
-            && app(\App\Services\FortuneConversationService::class)->messageHasBuyingIntent($messageText)
-        ) {
-            return true;
-        }
-
         return false;
     }
 
@@ -155,47 +129,10 @@ class FortuneTakeoverService
      */
     public function isActiveByPlatform(string $platform, string $platformUserId): bool
     {
-        if (! $this->settings()->isTakeoverEnabled()) {
-            return false;
-        }
-
-        $cacheKey = "fortune_admin_active:{$platform}:{$platformUserId}";
-
-        // Fast path: Cache
-        if (Cache::has($cacheKey)) {
-            return true;
-        }
-
-        // ค้นหา reading ล่าสุดของ user นี้ (เฉพาะที่ยังเปิดอยู่)
-        $reading = FortuneReading::where(function ($q) use ($platform, $platformUserId) {
-            // Match platform ปกติ
-            $q->where(function ($sub) use ($platform, $platformUserId) {
-                $sub->where('platform', $platform)
-                    ->where('platform_user_id', $platformUserId);
-            });
-
-            // Legacy Facebook: rows เก่าอาจไม่มี platform/platform_user_id
-            // ให้ match facebook_user_id โดยไม่ filter platform (กัน legacy rows)
-            if ($platform === 'facebook') {
-                $q->orWhere('facebook_user_id', $platformUserId);
-            }
-        })
-            ->whereNotNull('admin_takeover_until')
-            ->where('admin_takeover_until', '>', now())
-            ->latest()
-            ->first();
-
-        if (! $reading) {
-            return false;
-        }
-
-        // เติม cache เฉพาะเมื่อ TTL > 0 (กัน stale true cache 1 วิ เมื่อเวลาหมดแล้ว)
-        $ttl = (int) now()->diffInSeconds($reading->admin_takeover_until, false);
-        if ($ttl > 0) {
-            Cache::put($cacheKey, true, $ttl);
-        }
-
-        return true;
+        // 🤫 (2026-10-06) ใช้ตัวเช็คกลางตัวเดียวกับชั้นส่ง (TakeoverSendGuard) — ทุกบิลของลูกค้าคนนี้
+        //    + เทคโอเวอร์ที่แอดมินสั่งเองนับเสมอแม้ปิดสวิตช์ admin_handover_enabled (สวิตช์คุมแค่แบบอัตโนมัติ)
+        //    DB เป็นความจริง (cache:clear แล้วยังถูก) · เช็คพัง = false (fail open ธรรมเนียมเดิม)
+        return \App\Services\Fortune\TakeoverSendGuard::userIsTakenOver($platform, $platformUserId);
     }
 
     // ============================================================
@@ -210,7 +147,7 @@ class FortuneTakeoverService
      * @param  int|null  $adminId  user_id ของแอดมิน (null ถ้ามาจากลูกค้า)
      * @param  int|null  $minutes  ระยะเวลา (นาที) — null = ใช้ default
      * @param  string|null  $messagePreview  ข้อความที่ trigger
-     * @return int  นาทีที่เทคโอเวอร์จริง
+     * @return int นาทีที่เทคโอเวอร์จริง
      */
     public function takeover(
         FortuneReading $reading,
@@ -243,18 +180,33 @@ class FortuneTakeoverService
         }
 
         // ใช้ default ถ้าไม่ระบุ
-        $minutes = $minutes ?: $this->settings()->getTakeoverDefaultMinutes();
+        // 🤫 (2026-10-06) แอดมินสั่งเอง (manual / พิมพ์ในกล่องแชท) ไม่ระบุนาที → อย่างน้อย 30 นาที
+        //    migration 2026_04_27_130000 ตั้ง admin_handover_timeout = 1 (นาที) — /aistop เลยหมดอายุใน 1 นาที
+        //    แล้วบอทกลับมาพูดแทรกแอดมิน · ค่าที่ตั้งไว้ยาวกว่า 30 ยังใช้ค่าที่ตั้ง (แอดมินตั้งใจ)
+        //    เทคโอเวอร์อัตโนมัติ (ลูกค้าขอคุยกับคน) ใช้ค่าตั้งเดิม
+        if (! $minutes) {
+            $configured = $this->settings()->getTakeoverDefaultMinutes();
+            $minutes = in_array($reason, [FortuneReading::TAKEOVER_REASON_MANUAL, FortuneReading::TAKEOVER_REASON_AUTO_REPLY], true)
+                ? max(self::ADMIN_TAKEOVER_DEFAULT_MINUTES, $configured)
+                : $configured;
+        }
         $minutes = max(1, min(1440, $minutes)); // 1 นาที - 24 ชั่วโมง
 
         $until = now()->addMinutes($minutes);
 
+        // 🤫 (2026-10-06) เทคโอเวอร์ซ้ำบนบิลที่ยังเทคโอเวอร์อยู่ = ช่วงเดิมต่อเนื่อง → คงเวลาเริ่มเดิม
+        //    (ใช้คำนวณ "นาฬิกาเซสชันที่หยุดเดินระหว่างแอดมินคุย" ตอนจบ — เริ่มใหม่ทุกครั้ง = เลื่อนนาฬิกาน้อยไป)
+        $startedAt = ($reading->isAdminTakenOver() && $reading->admin_takeover_started_at)
+            ? $reading->admin_takeover_started_at
+            : now();
+
         // บันทึกใน DB (transaction เพื่อให้ log + reading อัพเดตพร้อมกัน)
-        DB::transaction(function () use ($reading, $reason, $adminId, $minutes, $messagePreview, $until) {
+        DB::transaction(function () use ($reading, $reason, $adminId, $minutes, $messagePreview, $until, $startedAt) {
             $reading->update([
                 'admin_takeover_until' => $until,
                 'admin_takeover_by' => $adminId,
                 'admin_takeover_reason' => $reason,
-                'admin_takeover_started_at' => now(),
+                'admin_takeover_started_at' => $startedAt,
             ]);
 
             FortuneTakeoverLog::create([
@@ -284,6 +236,8 @@ class FortuneTakeoverService
             }
         }
 
+        $this->forgetGuardMemo($reading);
+
         Log::info('🎯 FortuneTakeover: เริ่มเทคโอเวอร์', [
             'reading_id' => $reading->id,
             'platform' => $reading->platform,
@@ -299,52 +253,171 @@ class FortuneTakeoverService
     /**
      * สั่งให้ AI กลับมาทำงาน
      *
-     * @param  FortuneReading  $reading
      * @param  int|null  $adminId  user_id ของแอดมิน (null ถ้า auto-expire)
      * @param  bool  $fromCommand  มาจากคำสั่ง /ai หรือปุ่ม
+     * @param  bool  $deliverDeferred  🤫 (2026-10-06) true = ส่งของที่จ่ายแล้วแต่ถูกพักไว้ระหว่างเทคโอเวอร์
+     *                                 false = แอดมินบอก "จัดการเองแล้ว ไม่ต้องส่ง" → ล้างรายการพักทิ้ง
      */
     public function resume(
         FortuneReading $reading,
         ?int $adminId = null,
         bool $fromCommand = false,
+        bool $deliverDeferred = true,
     ): void {
-        // ถ้าไม่ได้เทคโอเวอร์อยู่ → ไม่ต้องทำอะไร
+        $reading->refresh();
+
+        // 🤫 (2026-10-06, bug-hunt L5) ด่านบอทเงียบนับ "ต่อลูกค้า" (ทุกบิลของคนนั้น) → คืนงานต้องปิดทุกบิลของคนนั้นด้วย
+        //    เดิมปิดแค่บิลที่กด → API ตอบ "คืนงานแล้ว" แต่บอทยังเงียบเพราะบิลอื่นยังเทคโอเวอร์ค้าง
+        //    และ deliver_deferred=false ถูกเมินเงียบ ๆ (ของที่พักรอบิลสุดท้ายจบ)
+        $active = $this->customerTakeoverReadings($reading);
+
+        if ($active->isEmpty()) {
+            // ไม่มีเทคโอเวอร์ค้างแล้ว แต่อาจมีของที่พักค้าง (เช่น บิลอื่นของลูกค้าเพิ่งหมดเวลา)
+            //    → ให้ตัวส่งของที่พักไว้ตัดสินเอง (มันเช็คซ้ำว่าลูกค้ายังถูกเทคโอเวอร์อยู่ไหม)
+            \App\Services\Fortune\TakeoverResumeService::afterTakeoverEnded($reading, $deliverDeferred, $adminId);
+
+            return;
+        }
+
+        // ช่วงเทคโอเวอร์ = ตั้งแต่บิลแรกที่เริ่ม จนถึงตอนนี้ (ใช้เลื่อนนาฬิกาเซสชันที่จ่ายแล้ว)
+        //   บิลที่หมดเวลาไปแล้วแต่ cron ยังไม่กวาด = จบที่เวลาหมดของมัน (หลังจากนั้นบอทกลับมาทำงานแล้ว ห้ามนับ)
+        $episodeStart = $active->pluck('admin_takeover_started_at')->filter()->min();
+        $episodeEnd = $active
+            ->map(fn (FortuneReading $r) => ($r->admin_takeover_until && $r->admin_takeover_until->lessThan(now()))
+                ? $r->admin_takeover_until
+                : now())
+            ->max();
+
+        DB::transaction(function () use ($active, $adminId, $fromCommand) {
+            foreach ($active as $r) {
+                $r->update([
+                    'admin_takeover_until' => null,
+                    // เก็บ admin_takeover_by + started_at ไว้เป็น audit trail
+                ]);
+
+                FortuneTakeoverLog::create([
+                    'fortune_reading_id' => $r->id,
+                    'user_id' => $adminId,
+                    'action' => FortuneTakeoverLog::ACTION_RESUME,
+                    'reason' => $fromCommand ? 'command' : 'manual',
+                    'platform' => $r->platform,
+                ]);
+            }
+        });
+
+        // ล้าง cache ทั้งหมด
+        foreach ($active as $r) {
+            $this->clearCaches($r);
+        }
+        $this->forgetGuardMemo($reading);
+        $reading->refresh();
+
+        Log::info('✨ FortuneTakeover: AI กลับมาทำงาน', [
+            'reading_id' => $reading->id,
+            'ended_readings' => $active->pluck('id')->all(),
+            'admin_id' => $adminId,
+            'from_command' => $fromCommand,
+            'deliver_deferred' => $deliverDeferred,
+        ]);
+
+        // 🤫 (2026-10-06) ส่งของที่จ่ายแล้วแต่ถูกพักไว้ระหว่างเทคโอเวอร์ (ตามลำดับ) — หรือล้างทิ้งถ้าแอดมินจัดการเองแล้ว
+        //    + เลื่อนนาฬิกาเซสชันที่จ่ายแล้ว + ล้างคำถามที่ค้าง (แอดมินคุยไปแล้ว)
+        \App\Services\Fortune\TakeoverResumeService::afterTakeoverEnded($reading, $deliverDeferred, $adminId, [
+            'ended' => true,
+            'episode_start' => $episodeStart,
+            'episode_end' => $episodeEnd ?? now(),
+        ]);
+    }
+
+    /**
+     * 🤫 (2026-10-06, bug-hunt L10) แอดมินส่งข้อความไม่ออก และ request นั้นเป็นคน "เริ่ม" เทคโอเวอร์ → ถอยกลับ
+     *
+     * ไม่ใช่การคืนงานปกติ: ไม่ล้างคำถามที่ค้าง (แอดมินยังไม่ได้คุยอะไรเลย) — แค่ปิดเทคโอเวอร์ที่เพิ่งเปิด
+     */
+    public function revertAdminTakeover(FortuneReading $reading, ?int $adminId = null, ?int $takeoverLogId = null): void
+    {
         $reading->refresh();
         if (empty($reading->admin_takeover_until)) {
             return;
         }
 
-        DB::transaction(function () use ($reading, $adminId, $fromCommand) {
-            $reading->update([
-                'admin_takeover_until' => null,
-                // เก็บ admin_takeover_by + started_at ไว้เป็น audit trail
-            ]);
+        $removedLog = false;
+        DB::transaction(function () use ($reading, $adminId, $takeoverLogId, &$removedLog) {
+            $reading->update(['admin_takeover_until' => null]);
 
-            FortuneTakeoverLog::create([
-                'fortune_reading_id' => $reading->id,
-                'user_id' => $adminId,
-                'action' => FortuneTakeoverLog::ACTION_RESUME,
-                'reason' => $fromCommand ? 'command' : 'manual',
-                'platform' => $reading->platform,
-            ]);
+            // เทคโอเวอร์ที่เปิดแล้วถอยภายใน request เดียวกัน = ไม่เคยมีผลจริง (ข้อความไม่ถึงลูกค้า)
+            //   → ลบบันทึก "เริ่มเทคโอเวอร์" ของ request นี้ทิ้ง ไม่เขียน "คืนงาน" เพิ่ม
+            //   ไม่งั้นคิว "ลูกค้าขอคุยกับคน" (CustomerRequestQueue) นับว่าแอดมินรับเรื่องแล้ว ทั้งที่ลูกค้าไม่ได้อะไรเลย
+            if ($takeoverLogId) {
+                $removedLog = FortuneTakeoverLog::query()
+                    ->whereKey($takeoverLogId)
+                    ->where('fortune_reading_id', $reading->id)
+                    ->where('action', FortuneTakeoverLog::ACTION_TAKEOVER)
+                    ->delete() > 0;
+            }
+
+            if (! $removedLog) {
+                FortuneTakeoverLog::create([
+                    'fortune_reading_id' => $reading->id,
+                    'user_id' => $adminId,
+                    'action' => FortuneTakeoverLog::ACTION_RESUME,
+                    'reason' => 'reverted_send_failed',
+                    'platform' => $reading->platform,
+                ]);
+            }
         });
 
-        // ล้าง cache ทั้งหมด
         $this->clearCaches($reading);
+        $this->forgetGuardMemo($reading);
 
-        Log::info('✨ FortuneTakeover: AI กลับมาทำงาน', [
+        Log::info('↩️ FortuneTakeover: ส่งข้อความแอดมินไม่ออก — ถอยเทคโอเวอร์ที่เพิ่งเปิด', [
             'reading_id' => $reading->id,
             'admin_id' => $adminId,
-            'from_command' => $fromCommand,
+            'takeover_log_removed' => $removedLog,
         ]);
+
+        \App\Services\Fortune\TakeoverResumeService::afterTakeoverEnded($reading, true, $adminId, [
+            'ended' => true,
+            'clear_pending' => false,
+        ]);
+    }
+
+    /**
+     * บิลของลูกค้าเจ้าของบิลนี้ที่ยังมีเทคโอเวอร์ค้าง (ยังไม่หมดเวลา หรือหมดแล้วแต่ยังไม่ถูกปิด)
+     *
+     * @return \Illuminate\Support\Collection<int, FortuneReading>
+     */
+    protected function customerTakeoverReadings(FortuneReading $reading): \Illuminate\Support\Collection
+    {
+        $userId = \App\Services\Fortune\FortuneRecipient::userIdOf($reading);
+        if ($userId === '') {
+            return empty($reading->admin_takeover_until) ? collect() : collect([$reading]);
+        }
+
+        return FortuneReading::query()
+            ->where(function ($q) use ($userId) {
+                $q->where('platform_user_id', $userId)->orWhere('facebook_user_id', $userId);
+            })
+            ->whereNotNull('admin_takeover_until')
+            ->get();
+    }
+
+    /**
+     * ลืมผลเช็คเทคโอเวอร์ที่ memo ไว้ของลูกค้าเจ้าของบิลนี้ (สถานะเพิ่งเปลี่ยน)
+     */
+    protected function forgetGuardMemo(FortuneReading $reading): void
+    {
+        try {
+            \App\Services\Fortune\TakeoverSendGuard::forget(\App\Services\Fortune\FortuneRecipient::userIdOf($reading));
+        } catch (\Throwable $e) {
+            // memo เป็นแค่ตัวช่วย
+        }
     }
 
     /**
      * ต่อเวลาเทคโอเวอร์
      *
-     * @param  FortuneReading  $reading
      * @param  int  $minutes  เวลาที่ต้องการเพิ่ม
-     * @param  int|null  $adminId
      */
     public function extend(FortuneReading $reading, int $minutes, ?int $adminId = null): int
     {
@@ -386,6 +459,7 @@ class FortuneTakeoverService
         if ($ttlSeconds > 0) {
             Cache::put($cacheKey, true, $ttlSeconds);
         }
+        $this->forgetGuardMemo($reading);
 
         Log::info('⏱ FortuneTakeover: ต่อเวลา', [
             'reading_id' => $reading->id,
@@ -394,6 +468,81 @@ class FortuneTakeoverService
         ]);
 
         return $minutes;
+    }
+
+    /**
+     * 🤫 (2026-10-06) แอดมินพิมพ์หาลูกค้า = แอดมินคุยอยู่ → ต้องอยู่ในเทคโอเวอร์ (บอทหยุดแทรก)
+     *
+     * - ยังไม่ได้เทคโอเวอร์ → เริ่มเทคโอเวอร์ (force แม้ปิดสวิตช์ · max(30, ค่าที่ตั้ง) นาที)
+     * - เทคโอเวอร์อยู่แต่เหลือไม่ถึง max(30, ค่าที่ตั้ง) → ต่อให้เหลืออย่างน้อยเท่านั้น
+     *   (แอดมินคุยต่อเนื่อง บอทต้องไม่โผล่กลับมากลางบทสนทนา)
+     *
+     * @return int นาทีที่เริ่ม/ต่อ (0 = ไม่ต้องทำอะไร)
+     */
+    public function ensureAdminTakeover(
+        FortuneReading $reading,
+        ?int $adminId = null,
+        ?string $messagePreview = null,
+        string $reason = FortuneReading::TAKEOVER_REASON_MANUAL,
+    ): int {
+        return $this->ensureAdminTakeoverDetailed($reading, $adminId, $messagePreview, $reason)['minutes'];
+    }
+
+    /**
+     * เหมือน ensureAdminTakeover() แต่บอกด้วยว่า "เริ่มใหม่" หรือ "ต่อเวลา" (ใช้ถอยกลับตอนส่งไม่ออก — L10)
+     *
+     * @return array{minutes: int, started: bool, takeover_log_id: ?int}
+     */
+    public function ensureAdminTakeoverDetailed(
+        FortuneReading $reading,
+        ?int $adminId = null,
+        ?string $messagePreview = null,
+        string $reason = FortuneReading::TAKEOVER_REASON_MANUAL,
+    ): array {
+        $reading->refresh();
+
+        // ลูกค้าคนนี้ถูกเทคโอเวอร์อยู่แล้วด้วยบิลไหนก็ได้ = "ต่อ" ไม่ใช่ "เริ่ม"
+        $userId = \App\Services\Fortune\FortuneRecipient::userIdOf($reading);
+        $customerWasTakenOver = $userId !== ''
+            && \App\Services\Fortune\TakeoverSendGuard::userIsTakenOver($reading->platform ?: 'facebook', $userId, true);
+
+        if (! $reading->isAdminTakenOver()) {
+            $minutes = $this->takeover($reading, $reason, $adminId, null, $messagePreview, true);
+            $started = ! $customerWasTakenOver && $minutes > 0;
+
+            return [
+                'minutes' => $minutes,
+                'started' => $started,
+                // บันทึก "เริ่มเทคโอเวอร์" ของ request นี้ — ถอยกลับ (ส่งไม่ออก) จะลบแถวนี้ทิ้ง
+                'takeover_log_id' => $started
+                    ? FortuneTakeoverLog::query()
+                        ->where('fortune_reading_id', $reading->id)
+                        ->where('action', FortuneTakeoverLog::ACTION_TAKEOVER)
+                        ->orderByDesc('id')
+                        ->value('id')
+                    : null,
+            ];
+        }
+
+        $minimumSeconds = $this->adminTakeoverMinutes() * 60;
+        $remaining = $reading->takeoverRemainingSeconds();
+        if ($remaining >= $minimumSeconds) {
+            return ['minutes' => 0, 'started' => false, 'takeover_log_id' => null];
+        }
+
+        return [
+            'minutes' => $this->extend($reading, (int) ceil(($minimumSeconds - $remaining) / 60), $adminId),
+            'started' => false,
+            'takeover_log_id' => null,
+        ];
+    }
+
+    /**
+     * นาทีของเทคโอเวอร์ที่แอดมินสั่งเอง/พิมพ์เอง = max(30, ค่าที่ตั้ง) — prod ตั้ง admin_handover_timeout = 1
+     */
+    public function adminTakeoverMinutes(): int
+    {
+        return max(self::ADMIN_TAKEOVER_DEFAULT_MINUTES, (int) $this->settings()->getTakeoverDefaultMinutes());
     }
 
     /**
@@ -482,7 +631,7 @@ class FortuneTakeoverService
             // 2. Starts-with + word break (กัน substring กลางข้อความ)
             //    "ขอแม่หมอ" + space/punct → match
             //    "ขอแม่หมอดูดวง" → ไม่ match (ไม่มี boundary หลัง keyword)
-            $pattern = '/^' . preg_quote($k, '/') . '(\s|[!?,.ๆฯ]|$)/u';
+            $pattern = '/^'.preg_quote($k, '/').'(\s|[!?,.ๆฯ]|$)/u';
             if (preg_match($pattern, $lower) || preg_match($pattern, $normalized)) {
                 return true;
             }
@@ -578,20 +727,66 @@ class FortuneTakeoverService
     {
         $expired = FortuneReading::takeoverExpired()->get();
 
+        $count = 0;
         foreach ($expired as $reading) {
-            DB::transaction(function () use ($reading) {
-                $reading->update(['admin_takeover_until' => null]);
-
-                FortuneTakeoverLog::create([
-                    'fortune_reading_id' => $reading->id,
-                    'action' => FortuneTakeoverLog::ACTION_AUTO_EXPIRE,
-                    'platform' => $reading->platform,
-                ]);
-            });
-
-            $this->clearCaches($reading);
+            if ($this->expireOne($reading)) {
+                $count++;
+            }
         }
 
-        return $expired->count();
+        return $count;
+    }
+
+    /**
+     * ปิดเทคโอเวอร์ที่หมดเวลาแล้วของบิลเดียว + ส่งของที่พักไว้ (ใช้ทั้ง cron และ "ทักมาหลังหมดเวลา")
+     *
+     * 🔒 อัปเดตแบบมีเงื่อนไข (ยังหมดเวลาอยู่จริง) — cron กับ webhook ชนกันได้ ห้ามปิดซ้ำ/ส่งของซ้ำ
+     *    และห้ามปิดเทคโอเวอร์ที่แอดมินเพิ่งต่อเวลาเข้ามาระหว่างนั้น
+     *
+     * @return bool true = ปิดได้ (ตัวนี้เป็นคนปิด)
+     */
+    public function expireOne(FortuneReading $reading, bool $inbound = false): bool
+    {
+        // ช่วงเทคโอเวอร์จริง = เวลาเริ่ม → เวลาหมด (ไม่ใช่ตอน cron มากวาด — ระหว่างนั้นบอทกลับมาทำงานแล้ว)
+        $episodeStart = $reading->admin_takeover_started_at;
+        $episodeEnd = $reading->admin_takeover_until;
+
+        $closed = DB::transaction(function () use ($reading) {
+            $affected = FortuneReading::query()
+                ->whereKey($reading->id)
+                ->whereNotNull('admin_takeover_until')
+                ->where('admin_takeover_until', '<=', now())
+                ->update(['admin_takeover_until' => null]);
+
+            if ($affected === 0) {
+                return false;
+            }
+
+            FortuneTakeoverLog::create([
+                'fortune_reading_id' => $reading->id,
+                'action' => FortuneTakeoverLog::ACTION_AUTO_EXPIRE,
+                'platform' => $reading->platform,
+            ]);
+
+            return true;
+        });
+
+        if (! $closed) {
+            return false;
+        }
+
+        $this->clearCaches($reading);
+        $this->forgetGuardMemo($reading);
+        $reading->refresh();
+
+        // 🤫 (2026-10-06) หมดเวลา = จบเทคโอเวอร์ → ส่งของที่จ่ายแล้วแต่ถูกพักไว้ + เลื่อนนาฬิกาเซสชัน + ล้างคำถามค้าง
+        \App\Services\Fortune\TakeoverResumeService::afterTakeoverEnded($reading, true, null, [
+            'ended' => true,
+            'episode_start' => $episodeStart,
+            'episode_end' => ($episodeEnd && $episodeEnd->lessThan(now())) ? $episodeEnd : now(),
+            'inbound' => $inbound,
+        ]);
+
+        return true;
     }
 }

@@ -231,7 +231,7 @@ class EmailTemplateSeeder extends Seeder
         <p><strong>บัญชีปลายทาง:</strong> {{account_number}}</p>
         <p><strong>วันที่ประมวลผล:</strong> {{processed_date}}</p>
     </div>
-    <p>เงินจะถูกโอนเข้าบัญชีของคุณภายใน 1-3 วันทำการ</p>
+    <p>เงินจะถูกโอนเข้าบัญชีของคุณตามรอบโอนของกระเป๋าที่ถอน</p>
     <div style="text-align: center; margin: 30px 0;">
         <a href="{{withdrawal_url}}" style="background-color: #3B82F6; color: white; padding: 12px 30px; text-decoration: none; border-radius: 5px; display: inline-block;">
             ดูรายละเอียด
@@ -253,7 +253,7 @@ class EmailTemplateSeeder extends Seeder
 บัญชีปลายทาง: {{account_number}}
 วันที่ประมวลผล: {{processed_date}}
 
-เงินจะถูกโอนเข้าบัญชีของคุณภายใน 1-3 วันทำการ
+เงินจะถูกโอนเข้าบัญชีของคุณตามรอบโอนของกระเป๋าที่ถอน
 
 ดูรายละเอียด: {{withdrawal_url}}
 

@@ -53,7 +53,7 @@ class RiderCodSettlementTest extends MoneyTestCase
         app(RiderEarningService::class)->settle($job);
 
         $this->assertNotNull($job->fresh()->cod_settled_at);
-        $this->assertEqualsWithDelta(92.0, $this->walletBalance($rider->user), 0.001);
+        $this->assertEqualsWithDelta(92.0, $this->riderBalance($rider->user), 0.001);
         $this->assertSame('paid', $order->fresh()->payment_status);
         $this->assertSame(1, EarningsLedger::where('source_type', 'Order')->where('source_id', $order->id)->where('user_id', $seller->id)->count());
     }
@@ -93,23 +93,27 @@ class RiderCodSettlementTest extends MoneyTestCase
         $this->assertEqualsWithDelta(108.0, RiderJob::codReserveForUser((int) $rider->user_id), 0.001);
 
         $wallets = app(WalletService::class);
-        $from = Wallet::where('user_id', $rider->user_id)->firstOrFail();
-        $to = $wallets->getOrCreateWallet($this->makeUser('ผู้รับโอน'));
+        $from = Wallet::where('user_id', $rider->user_id)->rider()->firstOrFail();
+        Wallet::where('user_id', $rider->user_id)->update(['pin_hash' => password_hash('482913', PASSWORD_DEFAULT)]);
 
         try {
-            $wallets->transfer($from, $to, 150, '');
-            $this->fail('ต้องโอนยอดที่ติดภาระ COD ไม่ได้');
+            $wallets->withdraw($from->fresh(), 150, '482913');
+            $this->fail('ต้องถอนยอดที่ติดภาระ COD ไม่ได้');
         } catch (\Exception $e) {
             $this->assertStringContainsString('เก็บปลายทาง', $e->getMessage());
         }
-        $this->assertEqualsWithDelta(200.0, $this->walletBalance($rider->user), 0.001);
 
-        // ส่วนที่ไม่ติดภาระ (200 − 108 = 92) ยังโอนได้
-        $wallets->transfer($from->fresh(), $to->fresh(), 50, '');
-        $this->assertEqualsWithDelta(150.0, $this->walletBalance($rider->user), 0.001);
+        // กระเป๋าไรเดอร์โอนให้คนอื่นไม่ได้เลย ไม่ว่าจะติดภาระหรือไม่ (เจ้าของสั่ง 2026-12-25)
+        try {
+            $wallets->transfer($from->fresh(), $wallets->getOrCreateWallet($this->makeUser('ผู้รับโอน')), 50, '', 'โอน', true);
+            $this->fail('กระเป๋าไรเดอร์ต้องโอนออกไม่ได้');
+        } catch (\Exception $e) {
+            $this->assertStringContainsString('โอนได้เฉพาะระหว่างกระเป๋าส่วนตัว', $e->getMessage());
+        }
+        $this->assertEqualsWithDelta(200.0, $this->riderBalance($rider->user), 0.001);
 
         // ผู้ใช้ทั่วไป (ไม่ใช่ไรเดอร์) ไม่มีภาระ
-        $this->assertSame(0.0, RiderJob::codReserveForUser((int) $to->user_id));
+        $this->assertSame(0.0, RiderJob::codReserveForUser((int) $this->makeUser('สมาชิกทั่วไป')->id));
     }
 
     public function test_account_deletion_is_blocked_while_cod_is_unsettled(): void
@@ -201,7 +205,8 @@ class RiderCodSettlementTest extends MoneyTestCase
     private function makeRider(float $walletBalance): Rider
     {
         $user = $this->makeUser('ไรเดอร์');
-        Wallet::where('user_id', $user->id)->update(['balance' => $walletBalance]);
+        $user->forceFill(['kyc_status' => 'approved', 'kyc_verified_at' => now()])->save(); // ไรเดอร์ต้องผ่าน eKYC ก่อนเปิดรับงาน/รับงาน (2026-10-13)
+        $this->setRiderBalance($user, $walletBalance);
 
         $rider = new Rider;
         $rider->forceFill([

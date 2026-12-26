@@ -9,11 +9,16 @@
         'name' => (string) $p->name,
         'sku' => (string) ($p->sku ?? ''),
         'barcode' => (string) ($p->barcode ?? ''),
-        'price' => round((float) $p->price, 2),
+        // ราคาขายหน้าร้าน = ราคาร้าน (ไม่มี GP) — คิดจากเซิร์ฟเวอร์ (PosPlatformVatService::unitPrice)
+        'price' => round((float) ($posPrices[$p->id] ?? $p->price), 2),
         'stock' => (float) ($p->stock_quantity ?? 0),
         'track' => (bool) $p->track_inventory,
         'category_id' => $p->category_id ? (int) $p->category_id : null,
         'image' => $p->main_image_url ?? null,
+        // ตัวเลือก (สี/ขนาด): ชื่อมีตัวเลือกต่อท้าย ห้ามตัดท้าย ไม่งั้นแยกไม่ออกว่าแบบไหน
+        'isOption' => $p->isVariant(),
+        // ยิงรหัสของสินค้าหลัก → แสดงตัวเลือกของสินค้านั้นให้แตะ
+        'codes' => $p->parentCodes(),
     ])->values();
 
     // วิธีชำระที่เปิดใช้ในตั้งค่า POS (กรองให้เหลือเฉพาะค่าที่ API รับ)
@@ -23,15 +28,21 @@
         $enabledPay = ['cash'];
     }
 
+    $sellerShift = ['session' => $session, 'from' => 'terminal'];
     $posConfig = [
         'deviceId' => (int) $device->id,
         'sessionId' => (int) $session->id,
-        'taxEnabled' => (bool) $settings->tax_enabled,
-        'taxRate' => (float) ($settings->tax_percentage ?? 0),
-        'taxInclusive' => (bool) $settings->tax_inclusive,
-        'allowDiscount' => $settings->allow_discounts !== false,
+        // VAT ขายหน้าร้าน: รวมในราคาแล้วเสมอ แพลตฟอร์มหักจากเงินร้านแล้วนำส่งแทน (ร้านไม่จด VAT และตลาดไทยพร้อม = ไม่มี VAT)
+        'taxEnabled' => (bool) $vatConfig['tax_enabled'],
+        'taxRate' => (float) $vatConfig['tax_percentage'],
+        'taxInclusive' => true,
+        'vatNote' => $vatConfig['vat_note_th'],
+        'allowDiscount' => $settings->allow_discounts !== false && $canDiscount,
         'maxDiscountPct' => (float) ($settings->max_discount_percentage ?? 100),
-        'preventNegative' => (bool) $settings->prevent_negative_stock,
+        // เซิร์ฟเวอร์ไม่ให้ขายเกินสต็อกเสมอ → หน้าจอต้องบอกตรงกัน (ไม่ใช้ค่าเก่าที่ร้านเคยปิดไว้)
+        'preventNegative' => true,
+        'serviceChargePct' => $settings->service_charge_enabled ? (float) $settings->service_charge_percentage : 0,
+        'openShiftUrl' => route('pos.session.open', ['device_code' => $device->device_code, 'from' => 'terminal']),
         'showImages' => $settings->show_product_images !== false,
         'showStock' => $settings->show_stock_levels !== false,
         'autoPrint' => (bool) $settings->auto_print_receipt,
@@ -46,16 +57,25 @@
 
     <x-seller-kit.header title="ขายหน้าร้าน" icon="🛒" crumb="ร้านค้า · POS"
                          :subtitle="($store->store_name ?? 'ร้านของฉัน').' · '.$device->device_name">
-        <span class="tp-pill tp-pill-soft">🔐 เซสชัน #{{ $session->id }}</span>
-        <a href="{{ route('seller.pos.transactions') }}" class="tp-btn tp-btn-sm">🧾 รายการขาย</a>
-        <a href="{{ route('seller.pos.index') }}" class="tp-btn tp-btn-sm">← ภาพรวม POS</a>
+        <span class="tp-pill tp-pill-soft" data-tour="shop.pos-term.session">🔐 กะเปิด {{ $session->opened_at?->format('d/m H:i') }} น.</span>
+        <a href="{{ route('pos.cashier', ['device_code' => $device->device_code]) }}" class="tp-btn tp-btn-sm" data-tour="shop.pos-term.staff">👤 {{ $currentStaff?->staff_name_th ?? 'ลงเวลาพนักงาน' }}</a>
+        <a href="{{ route('pos.session.report', $sellerShift) }}" class="tp-btn tp-btn-sm" data-tour="shop.pos-term.bills">🧾 บิลกะนี้ / คืนเงิน</a>
+        <button type="button" class="tp-btn tp-btn-sm" @click="$dispatch('pos-cash-open')">💵 เงินเข้า-ออก</button>
+        <a href="{{ route('pos.session.close', $sellerShift) }}" class="tp-btn tp-btn-primary tp-btn-sm" data-tour="shop.pos-term.close">🔒 ปิดกะ</a>
     </x-seller-kit.header>
+
+    @if($session->opened_at && ! $session->opened_at->isToday())
+        <div class="tp-card" role="status" style="padding:12px 16px; border-left:4px solid var(--tp-warn, #d98e2b); display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px; font-size:13px;">
+            <span>กะนี้เปิดค้างตั้งแต่ {{ $session->opened_at->format('d/m/Y H:i') }} น. ควรนับเงินและปิดกะก่อนขายต่อ</span>
+            <a href="{{ route('pos.session.close', $sellerShift) }}" class="tp-btn tp-btn-sm">นับเงินและปิดกะ</a>
+        </div>
+    @endif
 
     <div style="display:flex; flex-wrap:wrap; gap:16px; align-items:flex-start;">
 
         {{-- ─────────── ฝั่งสินค้า ─────────── --}}
         <div class="tp-card" style="padding:16px; min-width:0; flex:2 1 460px;">
-            <div style="position:relative;">
+            <div style="position:relative;" data-tour="shop.pos-term.search">
                 <span aria-hidden="true" style="position:absolute; left:14px; top:50%; transform:translateY(-50%); color:var(--ink2);"><i class="fas fa-magnifying-glass"></i></span>
                 <input type="search" x-ref="search" x-model="search" @keydown.enter.prevent="scanEnter()"
                        class="tp-input" style="padding-left:40px;" autocomplete="off"
@@ -63,7 +83,7 @@
             </div>
 
             {{-- หมวดหมู่ --}}
-            <div style="display:flex; gap:6px; overflow-x:auto; padding:12px 2px 4px; scrollbar-width:none;">
+            <div style="display:flex; gap:6px; overflow-x:auto; padding:12px 2px 4px; scrollbar-width:none;" data-tour="shop.pos-term.categories">
                 <button type="button" class="tp-btn tp-btn-sm" @click="category = null"
                         :class="category === null ? 'tp-btn-primary' : ''">ทั้งหมด</button>
                 @foreach($categories as $category)
@@ -74,7 +94,7 @@
             </div>
 
             {{-- กริดสินค้า --}}
-            <div style="display:grid; grid-template-columns:repeat(auto-fill,minmax(138px,1fr)); gap:12px; margin-top:10px; max-height:68vh; overflow-y:auto; padding:4px;">
+            <div style="display:grid; grid-template-columns:repeat(auto-fill,minmax(138px,1fr)); gap:12px; margin-top:10px; max-height:68vh; overflow-y:auto; padding:4px;" data-tour="shop.pos-term.products">
                 <template x-for="p in filtered" :key="p.id">
                     <button type="button" @click="add(p)" class="tp-card tp-card-hover"
                             :disabled="isSoldOut(p)"
@@ -85,7 +105,7 @@
                                 <template x-if="!p.image"><span aria-hidden="true">📦</span></template>
                             </div>
                         </template>
-                        <div style="font-size:12.5px; font-weight:700; line-height:1.35; min-height:34px; overflow:hidden; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical;" x-text="p.name"></div>
+                        <div style="font-size:12.5px; font-weight:700; line-height:1.35; min-height:34px; overflow:hidden; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical;" :style="{ '-webkit-line-clamp': p.isOption ? 'unset' : '2' }" x-text="p.name"></div>
                         <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-top:6px;">
                             <span class="tp-num" style="font-weight:800; color:var(--deep1); font-size:13.5px;" x-text="money(p.price)"></span>
                             <span x-show="cfg.showStock && p.track" style="font-size:10.5px; color:var(--ink2);" x-text="'เหลือ ' + p.stock"></span>
@@ -105,7 +125,7 @@
                 <button type="button" x-show="cart.length" @click="clearCart()" class="tp-btn tp-btn-sm" style="color:var(--tp-bad, #d9534f);">ล้างทั้งหมด</button>
             </div>
 
-            <div style="display:flex; flex-direction:column; gap:8px; margin-top:12px; max-height:42vh; overflow-y:auto; padding:2px;">
+            <div style="display:flex; flex-direction:column; gap:8px; margin-top:12px; max-height:42vh; overflow-y:auto; padding:2px;" data-tour="shop.pos-term.cart">
                 <template x-if="cart.length === 0">
                     <div style="text-align:center; padding:26px 8px; color:var(--ink2); font-size:13px;">
                         <div style="font-size:34px;" aria-hidden="true">🛒</div>
@@ -133,7 +153,7 @@
 
             <hr class="tp-divider" style="margin:14px 0;">
 
-            <div style="display:flex; flex-direction:column; gap:8px; font-size:13px;">
+            <div style="display:flex; flex-direction:column; gap:8px; font-size:13px;" data-tour="shop.pos-term.totals">
                 <div style="display:flex; justify-content:space-between;"><span style="color:var(--ink2);">ยอดรวม</span><span class="tp-num" x-text="money(subtotal)"></span></div>
                 <template x-if="cfg.allowDiscount">
                     <div style="display:flex; justify-content:space-between; align-items:center; gap:10px;">
@@ -141,19 +161,31 @@
                         <input id="pos-discount" type="number" min="0" step="0.01" x-model.number="discount" @change="clampDiscount()" class="tp-input tp-num" style="width:120px; text-align:right; padding:7px 10px;">
                     </div>
                 </template>
+                @if($settings->allow_discounts !== false && ! $canDiscount)
+                    <div style="font-size:12px; color:var(--ink2);">ส่วนลด: {{ $currentStaff ? $currentStaff->staff_name_th.' ไม่มีสิทธิ์ให้ส่วนลด' : 'ให้พนักงานที่มีสิทธิ์ให้ส่วนลดลงเวลาก่อน' }}</div>
+                @endif
+                <div x-show="serviceCharge > 0" style="display:flex; justify-content:space-between;"><span style="color:var(--ink2);" x-text="'ค่าบริการ ' + cfg.serviceChargePct + '%'"></span><span class="tp-num" x-text="money(serviceCharge)"></span></div>
+                {{-- VAT รวมในราคาแล้ว ไม่บวกเพิ่ม — แพลตฟอร์มหักจากเงินร้านแล้วนำส่งแทน --}}
                 <template x-if="cfg.taxEnabled && cfg.taxRate > 0">
-                    <div style="display:flex; justify-content:space-between;">
-                        <span style="color:var(--ink2);" x-text="'VAT ' + cfg.taxRate + '%' + (cfg.taxInclusive ? ' (รวมในราคาแล้ว)' : '')"></span>
-                        <span class="tp-num" x-text="money(tax)"></span>
+                    <div style="display:flex; flex-direction:column; gap:4px;">
+                        <div style="display:flex; justify-content:space-between;">
+                            <span style="color:var(--ink2);" x-text="'รวม VAT ' + cfg.taxRate + '% แล้ว'"></span>
+                            <span class="tp-num" style="color:var(--ink2);" x-text="money(tax)"></span>
+                        </div>
+                        <div style="display:flex; justify-content:space-between; font-size:12px;">
+                            <span style="color:var(--ink2);">ร้านได้รับจริง (หลังแพลตฟอร์มหัก VAT)</span>
+                            <span class="tp-num" style="font-weight:700;" x-text="money(total - tax)"></span>
+                        </div>
                     </div>
                 </template>
+                <div style="font-size:11px; color:var(--ink2);" x-show="cfg.vatNote" x-text="cfg.vatNote"></div>
                 <div style="display:flex; justify-content:space-between; align-items:baseline; padding-top:8px; border-top:1px solid color-mix(in srgb, var(--ink2) 20%, transparent);">
                     <span style="font-weight:800;">รวมทั้งสิ้น</span>
                     <span class="tp-num" style="font-size:24px; font-weight:800; color:var(--deep1);" x-text="money(total)"></span>
                 </div>
             </div>
 
-            <button type="button" class="tp-btn tp-btn-primary" style="width:100%; height:52px; font-size:15px; margin-top:14px;"
+            <button type="button" data-tour="shop.pos-term.pay" class="tp-btn tp-btn-primary" style="width:100%; height:52px; font-size:15px; margin-top:14px;"
                     :disabled="cart.length === 0" :style="{ opacity: cart.length === 0 ? .5 : 1, cursor: cart.length === 0 ? 'not-allowed' : 'pointer' }"
                     @click="openPay()">💳 ชำระเงิน</button>
         </div>
@@ -176,8 +208,19 @@
                 </template>
             </div>
 
-            <label for="pos-paid" style="display:block; margin-top:14px; font-size:12.5px; font-weight:700;">จำนวนเงินที่รับ</label>
-            <input id="pos-paid" type="number" min="0" step="0.01" x-model.number="paid" class="tp-input tp-num" style="margin-top:6px; font-size:18px;">
+            <div x-show="method === 'cash'">
+                <label for="pos-paid" style="display:block; margin-top:14px; font-size:12.5px; font-weight:700;">จำนวนเงินที่รับ</label>
+                <input id="pos-paid" type="number" inputmode="decimal" min="0" step="0.01" x-model.number="paid" class="tp-input tp-num" style="margin-top:6px; font-size:18px;">
+            </div>
+            {{-- ร้านต้องเห็นเงินเข้าก่อน — ระบบไม่ได้รับเงิน QR/บัตร/โอนแทนร้าน --}}
+            <div x-show="method !== 'cash'" style="margin-top:14px;">
+                <label class="tp-inset-sm" style="display:flex; align-items:center; gap:12px; min-height:52px; padding:10px 14px; border-radius:14px; cursor:pointer;">
+                    <input type="checkbox" x-model="received" style="width:22px; height:22px; flex:none; accent-color:var(--accent1);">
+                    <span style="font-size:14px; font-weight:700;">ได้รับเงินแล้ว
+                        <span style="display:block; font-size:11.5px; font-weight:400; color:var(--ink2);">เช็กเงินเข้าในแอปธนาคารหรือเครื่องรูดบัตรก่อนติ๊ก</span>
+                    </span>
+                </label>
+            </div>
             <template x-if="method === 'cash'">
                 <div style="display:flex; flex-wrap:wrap; gap:6px; margin-top:8px;">
                     <template x-for="n in quickCash" :key="n">
@@ -185,13 +228,13 @@
                     </template>
                 </div>
             </template>
-            <template x-if="change > 0">
+            <template x-if="method === 'cash' && change > 0">
                 <div style="margin-top:10px; display:flex; justify-content:space-between; align-items:baseline;">
                     <span style="font-size:12.5px; color:var(--ink2);">เงินทอน</span>
                     <span class="tp-num" style="font-size:22px; font-weight:800; color:var(--tp-ok, #4f9a74);" x-text="money(change)"></span>
                 </div>
             </template>
-            <div x-show="paid < total" style="margin-top:8px; font-size:12px; color:var(--tp-bad, #d9534f);">จำนวนเงินที่รับยังไม่ครบยอด</div>
+            <div x-show="method === 'cash' && short" style="margin-top:8px; font-size:12px; color:var(--tp-bad, #d9534f);">จำนวนเงินที่รับยังไม่ครบยอด</div>
 
             <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:14px;">
                 <div>
@@ -207,7 +250,7 @@
             <div style="display:grid; grid-template-columns:1fr 1.4fr; gap:10px; margin-top:18px;">
                 <button type="button" class="tp-btn" @click="closePay()" :disabled="busy">ยกเลิก</button>
                 <button type="button" class="tp-btn tp-btn-primary" @click="submit()"
-                        :disabled="busy || paid < total" :style="{ opacity: (busy || paid < total) ? .55 : 1 }">
+                        :disabled="busy || !canSubmit" :style="{ opacity: (busy || !canSubmit) ? .55 : 1 }">
                     <span x-show="!busy">✓ ยืนยันการขาย</span>
                     <span x-show="busy">กำลังบันทึก…</span>
                 </button>
@@ -215,12 +258,15 @@
         </div>
       </div>
     </div>
+
+    @include('pos.cashier.partials.cash-drawer-dialog', ['session' => $session, 'confirm' => $drawerConfirm])
 </div>
 @endsection
 
 @push('scripts')
+@include('pos.cashier.partials.sale-guard')
 <script>
-    // หน้าขายหน้าร้าน POS — คำนวณยอดด้วยเลขทศนิยม 2 ตำแหน่งเสมอ (กันเศษทศนิยมเพี้ยนข้ามเครื่อง)
+    // หน้าขายหน้าร้าน POS — คิดยอดเป็นสตางค์สูตรเดียวกับเซิร์ฟเวอร์ (PosSaleService) ยอดบนจอจึงตรงกับบิลเสมอ
     function posTerminal(products, cfg) {
         const r2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
         const fmt = new Intl.NumberFormat('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -238,25 +284,31 @@
             customerName: '',
             customerPhone: '',
             busy: false,
+            received: false,
+            guard: posSaleGuard(),
+            pickingOption: false,
 
             get filtered() {
                 const q = this.search.trim().toLowerCase();
                 return this.products.filter((p) => {
                     const okCat = this.category === null || p.category_id === this.category;
-                    const okQ = !q || p.name.toLowerCase().includes(q) || p.sku.toLowerCase().includes(q) || p.barcode.toLowerCase().includes(q);
+                    const okQ = !q || p.name.toLowerCase().includes(q) || p.sku.toLowerCase().includes(q) || p.barcode.toLowerCase().includes(q) || p.codes.some((c) => c.includes(q));
                     return okCat && okQ;
                 });
             },
             get itemCount() { return this.cart.reduce((s, i) => s + (Number(i.quantity) || 0), 0); },
-            get subtotal() { return r2(this.cart.reduce((s, i) => s + r2(i.price * i.quantity), 0)); },
-            get net() { return r2(Math.max(0, this.subtotal - r2(this.discount))); },
+            get subtotalS() { return this.cart.reduce((s, i) => s + posSatang(i.price) * (Number(i.quantity) || 0), 0); },
+            get subtotal() { return this.subtotalS / 100; },
+            get netS() { return Math.max(0, this.subtotalS - posSatang(this.discount)); },
+            get serviceCharge() { return posPercent(this.netS, this.cfg.serviceChargePct) / 100; },
+            // VAT รวมในราคาแล้ว (ถอด 7/107) — ไม่บวกเพิ่มที่หน้าร้าน ยอดที่ลูกค้าจ่าย = ยอดหลังส่วนลด
             get tax() {
                 if (!this.cfg.taxEnabled || !this.cfg.taxRate) return 0;
-                return this.cfg.taxInclusive
-                    ? r2(this.net * this.cfg.taxRate / (100 + this.cfg.taxRate))
-                    : r2(this.net * this.cfg.taxRate / 100);
+                return r2(this.total * this.cfg.taxRate / (100 + this.cfg.taxRate));
             },
-            get total() { return this.cfg.taxEnabled && !this.cfg.taxInclusive ? r2(this.net + this.tax) : this.net; },
+            get total() { return (this.netS + posSatang(this.serviceCharge)) / 100; },
+            get short() { return posSatang(this.paid) < posSatang(this.total); },
+            get canSubmit() { return this.method === 'cash' ? !this.short : this.received; },
             get change() { return r2(Math.max(0, r2(this.paid) - this.total)); },
             get quickCash() {
                 const t = this.total;
@@ -277,15 +329,34 @@
                 } else {
                     this.cart.push({ id: p.id, name: p.name, price: r2(p.price), quantity: 1, product: p });
                 }
+                // แตะเลือกสี/ขนาดหลังยิงรหัสสินค้าหลักแล้ว → พร้อมยิงชิ้นต่อไป
+                // (ไม่งั้นการยิงครั้งหน้าไปกดปุ่มสินค้าเดิมซ้ำ)
+                if (this.pickingOption) {
+                    this.pickingOption = false;
+                    this.search = '';
+                    this.$nextTick(() => this.$refs.search.focus());
+                }
             },
             scanEnter() {
                 const q = this.search.trim().toLowerCase();
                 if (!q) return;
                 const exact = this.products.find((p) => p.barcode.toLowerCase() === q || p.sku.toLowerCase() === q);
+                // รหัสของสินค้าหลัก: ให้แตะเลือกสี/ขนาดเอง ไม่หยิบแทน แม้เหลือแบบเดียว
+                if (!exact && this.products.some((p) => p.codes.includes(q))) {
+                    this.category = null;
+                    window.showNotification('สินค้านี้มีตัวเลือก แตะเลือกสี/ขนาดที่ลูกค้าต้องการ', 'info');
+                    this.$refs.search.select();
+                    this.pickingOption = true;
+                    return;
+                }
                 const pick = exact || (this.filtered.length === 1 ? this.filtered[0] : null);
                 if (pick) { this.add(pick); this.search = ''; }
             },
-            remove(i) { this.cart.splice(i, 1); this.clampDiscount(); },
+            remove(i) {
+                this.cart.splice(i, 1);
+                this.clampDiscount();
+                if (!this.cart.length) this.startNewBill();
+            },
             step(i, d) {
                 const row = this.cart[i];
                 const next = row.quantity + d;
@@ -300,26 +371,42 @@
                 row.quantity = q;
             },
             clampDiscount() {
-                const max = r2(this.subtotal * this.cfg.maxDiscountPct / 100);
+                const max = posPercent(this.subtotalS, this.cfg.maxDiscountPct) / 100;
                 this.discount = Math.min(Math.max(0, r2(this.discount)), max);
             },
-            clearCart() {
-                if (confirm('ต้องการล้างรายการทั้งหมดใช่หรือไม่?')) { this.cart = []; this.discount = 0; }
+            applyNewPrices(data) {
+                const prices = data.unit_prices || {};
+                this.products.forEach((p) => { if (prices[p.id] !== undefined) p.price = Number(prices[p.id]); });
+                this.cart.forEach((i) => { if (prices[i.id] !== undefined) i.price = Number(prices[i.id]); });
+                if (data.service_charge_percentage !== undefined) this.cfg.serviceChargePct = Number(data.service_charge_percentage);
+                this.clampDiscount();
+                this.setMethod(this.method);
             },
-            setMethod(m) { this.method = m; if (m !== 'cash') this.paid = this.total; },
+            clearCart() {
+                if (confirm('ต้องการล้างรายการทั้งหมดใช่หรือไม่?')) { this.cart = []; this.discount = 0; this.startNewBill(); }
+            },
+            // ตะกร้าว่าง = จบบิลเดิม ลูกค้าคนถัดไปที่ซื้อเหมือนกันต้องเป็นบิลใหม่
+            startNewBill() {
+                if (this.guard.abandon()) window.showNotification(POS_UNSURE_BILL, 'warning');
+            },
+            setMethod(m) { this.method = m; this.paid = this.total; this.received = false; },
             openPay() {
                 if (!this.cart.length) return;
                 this.clampDiscount();
-                this.paid = this.total;
+                this.setMethod(this.method);
                 this.payOpen = true;
             },
             closePay() { if (!this.busy) this.payOpen = false; },
 
             async submit() {
                 // กันกดซ้ำ (double-tap) ระหว่างรอเซิร์ฟเวอร์
-                if (this.busy || this.paid < this.total || !this.cart.length) return;
+                if (this.busy || !this.canSubmit || !this.cart.length) return;
+                const saleId = this.guard.keyFor(JSON.stringify([this.cart.map((i) => [i.id, i.quantity, i.price]), this.total]));
+                if (!saleId) return;
                 this.busy = true;
                 const payload = {
+                    client_sale_id: saleId,
+                    payment_confirmed: this.method === 'cash' || this.received,
                     device_id: this.cfg.deviceId,
                     session_id: this.cfg.sessionId,
                     items: this.cart.map((i) => ({ product_id: i.id, quantity: i.quantity, unit_price: i.price, discount: 0 })),
@@ -328,7 +415,7 @@
                     tax_amount: this.tax,
                     total_amount: this.total,
                     payment_method: this.method,
-                    payment_amount: r2(this.paid),
+                    payment_amount: this.method === 'cash' ? r2(this.paid) : this.total,
                     customer_name: this.customerName || null,
                     customer_phone: this.customerPhone || null,
                 };
@@ -343,20 +430,27 @@
                         body: JSON.stringify(payload),
                     });
                     const data = await res.json().catch(() => ({}));
+                    this.guard.settle(res, data);
                     if (res.ok && data.success) {
+                        this.guard.done();
                         // ตัดสต็อกฝั่งหน้าจอให้ตรงกับเซิร์ฟเวอร์
                         this.cart.forEach((i) => { if (i.product.track) i.product.stock = r2(i.product.stock - i.quantity); });
                         this.cart = []; this.discount = 0; this.customerName = ''; this.customerPhone = '';
                         this.payOpen = false;
-                        window.showNotification(data.message || 'บันทึกการขายสำเร็จ', 'success');
+                        window.showNotification(data.message || 'บันทึกการขายสำเร็จ', data.duplicate ? 'info' : 'success');
                         if (data.receipt_url) window.open(data.receipt_url, '_blank', 'noopener');
-                    } else if (res.status === 422 && data.errors) {
-                        window.showNotification(Object.values(data.errors)[0][0] || 'ข้อมูลไม่ถูกต้อง', 'error');
+                    } else if (res.status === 422 && data.code === 'PRICE_CHANGED') {
+                        // ราคาร้านเปลี่ยนระหว่างขาย — อัปเดตราคาในตะกร้าให้เลย แล้วให้คนขายแจ้งลูกค้าก่อนกดใหม่
+                        this.applyNewPrices(data);
+                        window.showNotification(data.message, 'warning');
+                    } else if (data.code === 'SESSION_CLOSED') {
+                        if (confirm(data.message + '\n\nเปิดกะใหม่ตอนนี้ไหม รายการในตะกร้าจะหาย')) window.location.href = this.cfg.openShiftUrl;
                     } else {
-                        window.showNotification(data.message || 'บันทึกการขายไม่สำเร็จ กรุณาลองใหม่', 'error');
+                        window.showNotification(posErrorText(res, data), 'error');
                     }
                 } catch (e) {
-                    window.showNotification('เชื่อมต่อเซิร์ฟเวอร์ไม่ได้ กรุณาตรวจสอบอินเทอร์เน็ตแล้วลองใหม่', 'error');
+                    this.guard.unknown = true;
+                    window.showNotification('เน็ตหลุด ยังไม่รู้ว่าบันทึกสำเร็จไหม กดยืนยันการขายอีกครั้งได้เลย ระบบไม่บันทึกซ้ำ', 'error');
                 } finally {
                     this.busy = false;
                     this.$nextTick(() => this.$refs.search && this.$refs.search.focus());

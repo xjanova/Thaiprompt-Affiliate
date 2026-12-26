@@ -9,6 +9,7 @@ use App\Models\FortuneTellingSetting;
 use App\Services\AiGen\CloudflareAiProvider;
 use App\Services\FacebookWebhookService;
 use App\Services\LineFortuneService;
+use App\Support\AdminErrorText;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 
@@ -260,7 +261,7 @@ class FortuneChannelController extends Controller
 
         return redirect()
             ->route('admin.fortune.channels.index')
-            ->with('success', 'บันทึกบอทแจ้งเตือนแล้ว — ส่งข้อความทดสอบไปที่ Telegram ของคุณเรียบร้อย ✈️');
+            ->with('success', 'บันทึกบอทแจ้งเตือนแล้ว — ส่งข้อความทดสอบไปที่ Telegram ของคุณเรียบร้อย');
     }
 
     /**
@@ -522,7 +523,7 @@ class FortuneChannelController extends Controller
 
             return response()->json([
                 'success' => false,
-                'message' => 'เกิดข้อผิดพลาด: '.$e->getMessage(),
+                'message' => AdminErrorText::from($e),
             ]);
         }
     }
@@ -652,7 +653,7 @@ class FortuneChannelController extends Controller
 
             return response()->json([
                 'success' => false,
-                'message' => 'เกิดข้อผิดพลาด: '.$e->getMessage(),
+                'message' => AdminErrorText::from($e),
             ]);
         }
     }
@@ -683,7 +684,7 @@ class FortuneChannelController extends Controller
         } catch (\Exception $e) {
             return response()->json([
                 'success' => false,
-                'message' => 'เกิดข้อผิดพลาด: '.$e->getMessage(),
+                'message' => AdminErrorText::from($e),
             ]);
         }
     }
@@ -727,7 +728,7 @@ class FortuneChannelController extends Controller
         } catch (\Exception $e) {
             return response()->json([
                 'success' => false,
-                'message' => 'เกิดข้อผิดพลาด: '.$e->getMessage(),
+                'message' => AdminErrorText::from($e),
             ]);
         }
     }
@@ -812,7 +813,7 @@ class FortuneChannelController extends Controller
 
             return response()->json([
                 'success' => false,
-                'message' => 'เกิดข้อผิดพลาด: '.$e->getMessage(),
+                'message' => AdminErrorText::from($e),
             ]);
         }
     }
@@ -833,7 +834,7 @@ class FortuneChannelController extends Controller
         // ดึงสถิติ Facebook
         $fbStats = [
             'total_readings' => FortuneReading::where('platform', 'facebook')->count(),
-            'total_deep' => FortuneReading::where('platform', 'facebook')->where('is_deep_reading', true)->count(),
+            'total_deep' => FortuneReading::where('platform', 'facebook')->deep()->count(),
             'unique_users' => FortuneReading::where('platform', 'facebook')->distinct('platform_user_id')->count('platform_user_id'),
             'total_revenue' => FortuneReading::where('platform', 'facebook')->where('is_paid', true)->sum('amount_paid'),
             'recent_readings' => FortuneReading::where('platform', 'facebook')
@@ -847,8 +848,8 @@ class FortuneChannelController extends Controller
         if (class_exists(\App\Models\FortuneCommentEngagement::class)) {
             $commentStats = [
                 'total' => \App\Models\FortuneCommentEngagement::count(),
-                'replied' => \App\Models\FortuneCommentEngagement::where('status', 'replied')->count(),
-                'dm_sent' => \App\Models\FortuneCommentEngagement::where('dm_sent', true)->count(),
+                'replied' => \App\Models\FortuneCommentEngagement::whereNotNull('comment_reply')->count(),
+                'dm_sent' => \App\Models\FortuneCommentEngagement::whereNotNull('dm_message')->count(),
             ];
         }
 

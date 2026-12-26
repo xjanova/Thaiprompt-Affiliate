@@ -1,0 +1,95 @@
+{
+  "id": "learn.ticket-create",
+  "group": "learn",
+  "title": "สร้างตั๋วช่วยเหลือ",
+  "summary": "กรอกเรื่อง หัวข้อ และรายละเอียด แล้วส่งให้ทีมงาน",
+  "pages": {
+    "web": [
+      "user.tickets.create"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "แจ้งเรื่องถึงทีมงาน",
+      "body": "หน้านี้ใช้แจ้งปัญหาหรือสอบถามทีมงาน น้อง Eve จะพากรอกทีละช่อง ตั๋วจะถูกส่งเมื่อคุณกดปุ่มส่งเองเท่านั้นค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "category",
+      "title": "เลือกเรื่อง",
+      "body": "แตะ 1 ตัวเลือกที่ตรงกับปัญหาที่สุด ช่องนี้บังคับ เลือกให้ตรงเพื่อให้ทีมงานแยกเรื่องได้เร็ว",
+      "target": {
+        "web": "learn.ticket-create.category"
+      },
+      "action": "select",
+      "require": true,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "subject",
+      "title": "หัวข้อ",
+      "body": "เขียนสั้นๆ ว่าเกิดอะไรขึ้น เช่น ถอนเงินแล้วยังไม่เข้าบัญชี ช่องนี้บังคับ ไม่เกิน 255 ตัวอักษร",
+      "target": {
+        "web": "learn.ticket-create.subject"
+      },
+      "action": "input",
+      "require": true,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "detail",
+      "title": "รายละเอียด",
+      "body": "เล่าว่าเกิดอะไร เมื่อไร กำลังทำขั้นตอนไหน และเห็นข้อความอะไรบนจอ ถ้าเป็นเรื่องเงินหรือคำสั่งซื้อ ให้ใส่เลขรายการ วันเวลา และยอดเงิน\nช่องนี้บังคับ และห้ามใส่รหัสผ่าน PIN หรือรหัส OTP",
+      "target": {
+        "web": "learn.ticket-create.detail"
+      },
+      "action": "input",
+      "require": true,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "priority",
+      "title": "ความเร่งด่วน",
+      "body": "ระบบเลือก ปกติ ไว้ให้แล้ว เปลี่ยนเป็น เร่งด่วน เมื่อกระทบเงินหรือใช้งานไม่ได้ หรือ ไม่เร่งด่วน ถ้าแค่สอบถาม",
+      "target": {
+        "web": "learn.ticket-create.priority"
+      },
+      "action": "select",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "submit",
+      "title": "ส่งตั๋ว",
+      "body": "ตรวจข้อความแล้วกด ส่งตั๋ว ระบบจะเปิดหน้าตั๋วที่เพิ่งสร้างให้ คำตอบของทีมงานจะอยู่ในหน้านั้น\nปุ่ม ยกเลิก กลับไปหน้ารายการโดยไม่ส่ง\nหน้านี้แนบรูปหรือไฟล์ไม่ได้ ให้พิมพ์ข้อความที่เห็นบนจอแทน",
+      "target": {
+        "web": "learn.ticket-create.submit"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "tips",
+      "title": "คำแนะนำ",
+      "body": "กรอบนี้สรุปสิ่งที่ช่วยให้ทีมงานตอบได้เร็วขึ้น อ่านทวนก่อนส่งได้ ทีมงานไม่เคยขอรหัสผ่าน PIN หรือ OTP",
+      "target": {
+        "web": "learn.ticket-create.tips"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    }
+  ]
+}

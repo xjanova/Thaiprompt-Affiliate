@@ -34,10 +34,27 @@ class MlmReferralBonusService
      * เรียกใช้หลังจากออเดอร์ได้รับชำระเงินแล้ว
      *
      * @param  Order  $order  ออเดอร์ที่ชำระแล้ว
+     * @param  float|null  $maxAmount  เพดานจาก budget ของออเดอร์ (audit F5 / M3) — null = ไม่จำกัด (ผู้เรียกเดิม)
+     *                                 0 หรือน้อยกว่า = ออเดอร์นี้ไม่มีเงินรองรับ → ไม่สร้างแถว (สิทธิ์ออเดอร์แรกไม่ถูกใช้)
      * @return MlmCommission|null รายการคอมมิชชันที่สร้าง หรือ null ถ้าไม่ผ่านเงื่อนไข
      */
-    public function calculateReferralBonus(Order $order): ?MlmCommission
+    public function calculateReferralBonus(Order $order, ?float $maxAmount = null): ?MlmCommission
     {
+        // 🛡️ F5: ออเดอร์ที่ไม่มีเงินเข้ากองเลย ห้ามสร้างค่าแนะนำ (เดิมจ่าย 100 จากเงินกองของออเดอร์อื่น)
+        if ($maxAmount !== null && $maxAmount <= 0) {
+            Log::info('Direct referral bonus skipped: order budget is zero', [
+                'order_id' => $order->id,
+                'max_amount' => $maxAmount,
+            ]);
+
+            return null;
+        }
+
+        // 🪙 M15: ซื้อด้วย Coins ไม่มีค่าแนะนำ
+        if ($order->isPaidWithCoins()) {
+            return null;
+        }
+
         // ตรวจสอบว่าเปิดใช้ระบบผังสายเลือด (Genealogy) หรือไม่
         if (! MlmGlobalSetting::get('genealogy_enabled', true)) {
             Log::debug('Genealogy commission system disabled', ['order_id' => $order->id]);
@@ -76,13 +93,26 @@ class MlmReferralBonusService
             return null;
         }
 
+        // 🛡️ 2026-12-18: ผู้แนะนำที่ถูกระงับ (สมาชิกไม่ active หรือบัญชีถูกบล็อก) ไม่ได้ค่าแนะนำ
+        if (! $this->isSponsorInGoodStanding($originalSponsor)) {
+            Log::info('Direct referral bonus skipped: sponsor suspended or inactive', [
+                'order_id' => $order->id,
+                'sponsor_member_id' => $originalSponsor->id,
+                'sponsor_status' => $originalSponsor->status,
+            ]);
+
+            return null;
+        }
+
         // ตรวจสอบยอดสั่งซื้อขั้นต่ำ
-        // ⚠️ แก้ไข: ใช้ total_amount แทน total (Order model มี field total_amount)
+        // 🧭 2026-12-19: ฐาน = ยอดที่ผู้ซื้อจ่ายไม่รวม VAT ผู้ซื้อ (Order::mlmSalesAmount) — VAT ไม่ใช่ยอดขาย
+        //    ออเดอร์เก่า (tax_amount = 0) ได้ฐานเท่า total_amount เดิม
+        $salesBase = $order->mlmSalesAmount();
         $minOrder = MlmGlobalSetting::get('direct_referral_bonus_min_order', 0);
-        if ($order->total_amount < $minOrder) {
+        if ($salesBase < $minOrder) {
             Log::debug('Order total below minimum for referral bonus', [
                 'order_id' => $order->id,
-                'order_total' => $order->total_amount,
+                'order_total' => $salesBase,
                 'min_order' => $minOrder,
             ]);
 
@@ -127,20 +157,45 @@ class MlmReferralBonusService
         }
 
         // คำนวณจำนวนเงินค่าแนะนำ
-        // ⚠️ แก้ไข: ใช้ total_amount แทน total
-        $bonusAmount = $this->calculateBonusAmount($order->total_amount);
+        // แบบ % คิดจากยอดไม่รวม VAT ผู้ซื้อ (ฐานเดียวกับยอดขั้นต่ำด้านบน)
+        $bonusAmount = $this->calculateBonusAmount($salesBase);
 
         if ($bonusAmount <= 0) {
             Log::debug('Calculated bonus amount is zero', [
                 'order_id' => $order->id,
-                'order_total' => $order->total_amount,
+                'order_total' => $salesBase,
             ]);
 
             return null;
         }
 
+        // 🛡️ F5: ไม่เกินเงินที่ออเดอร์นี้จ่ายได้ (ส่วนที่เหลือหลัง unilevel จะถูกตัดอีกครั้งใน processOrderCommissions)
+        $note = null;
+        if ($maxAmount !== null && $bonusAmount > $maxAmount) {
+            $note = 'ตัดตาม budget ของออเดอร์: ฿'.number_format($bonusAmount, 2).' → ฿'.number_format($maxAmount, 2);
+            $bonusAmount = round($maxAmount, 2);
+        }
+
         // สร้างรายการ commission
-        return $this->createReferralCommission($originalSponsor, $buyerMember, $order, $bonusAmount);
+        return $this->createReferralCommission($originalSponsor, $buyerMember, $order, $bonusAmount, $note);
+    }
+
+    /**
+     * ผู้แนะนำอยู่ในสถานะรับค่าแนะนำได้ — สมาชิก status = active และบัญชีผู้ใช้ไม่ถูกระงับ (users.blocked_at)
+     *
+     * ไม่ใช้เกณฑ์รักษายอด PV รายเดือน (MlmRetentionHelper) — ค่าแนะนำตรงเดิมไม่ผูกกับการรักษายอด
+     */
+    protected function isSponsorInGoodStanding(MlmMember $sponsor): bool
+    {
+        // ระงับ = สถานะ suspended หรือบัญชีผู้ใช้ถูกบล็อก
+        // (สมาชิก inactive ที่แค่ยอด PV ไม่ถึงยังได้ค่าแนะนำตรงตามกติกาเดิม)
+        if ($sponsor->status === 'suspended') {
+            return false;
+        }
+
+        $user = $sponsor->user;
+
+        return $user !== null && ! $user->isSuspended();
     }
 
     /**
@@ -179,14 +234,16 @@ class MlmReferralBonusService
      * @param  MlmMember  $buyer  ผู้ซื้อ (ลูกทีมตรง)
      * @param  Order  $order  ออเดอร์
      * @param  float  $amount  จำนวนเงิน
+     * @param  string|null  $note  หมายเหตุเพิ่ม (เช่น ถูกตัดตาม budget ของออเดอร์)
      */
     protected function createReferralCommission(
         MlmMember $sponsor,
         MlmMember $buyer,
         Order $order,
-        float $amount
+        float $amount,
+        ?string $note = null
     ): MlmCommission {
-        return DB::transaction(function () use ($sponsor, $buyer, $order, $amount) {
+        return DB::transaction(function () use ($sponsor, $buyer, $order, $amount, $note) {
             // ⚠️ แก้ไข: ใช้ total_amount แทน total
             $commission = MlmCommission::create([
                 'mlm_member_id' => $sponsor->id,
@@ -200,9 +257,10 @@ class MlmReferralBonusService
                 'pv_amount' => 0, // ไม่เกี่ยวกับ PV
                 'sales_amount' => $order->total_amount,
                 'commission_amount' => $amount,
-                'percentage' => $this->getPercentageForRecord($order->total_amount, $amount),
+                // % ที่บันทึกคิดจากฐานเดียวกับตอนคำนวณ (ไม่รวม VAT ผู้ซื้อ)
+                'percentage' => $this->getPercentageForRecord($order->mlmSalesAmount(), $amount),
                 'status' => 'pending',
-                'notes' => 'ค่าแนะนำตรงจากออเดอร์ #'.$order->order_number,
+                'notes' => 'ค่าแนะนำตรงจากออเดอร์ #'.$order->order_number.($note ? ' | '.$note : ''),
             ]);
 
             Log::info('Direct referral bonus created', [

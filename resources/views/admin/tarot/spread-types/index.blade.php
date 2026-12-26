@@ -1,28 +1,35 @@
-@extends('layouts.admin-v3')
+@extends('layouts.admin-royal')
 
 @section('title', 'รูปแบบการเปิดไพ่')
 
 @section('content')
-<div class="container mx-auto px-4 py-8">
-    <h1 class="text-3xl font-bold mb-6">รูปแบบการเปิดไพ่</h1>
+<x-royal.page-header title="รูปแบบการเปิดไพ่" icon="fa-table-cells-large" sub="รูปแบบที่ระบบมีให้เลือกตอนดูดวง" />
 
-    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-        @foreach($spreadTypes as $spread)
-        <div class="glass-fusion rounded-xl shadow p-6" hover:scale-105 transition-transform border border-white/20 dark:border-white/10>
-            <h3 class="text-xl font-bold mb-2">{{ $spread->name_th }}</h3>
-            <p class="text-gray-600 dark:text-gray-400 mb-3">{{ $spread->description_th }}</p>
-            <div class="flex items-center justify-between">
-                <span class="bg-purple-100 text-purple-800 px-3 py-1 rounded-full text-sm">
-                    {{ $spread->card_count }} ใบ
-                </span>
-                @if($spread->is_active)
-                    <span class="text-green-600 text-sm">● Active</span>
-                @else
-                    <span class="text-gray-400 text-sm">● Inactive</span>
-                @endif
-            </div>
+<div class="space-y-4 md:space-y-5">
+    @include('admin.tarot._tabs')
+
+<section class="tr-card">
+    @if($spreadTypes->isEmpty())
+        <x-royal.empty title="ยังไม่มีรูปแบบการเปิดไพ่" />
+    @else
+        <div class="tr-table-wrap">
+            <table class="tr-table">
+                <thead>
+                    <tr><th>รูปแบบ</th><th>คำอธิบาย</th><th class="num">จำนวนไพ่</th><th>สถานะ</th></tr>
+                </thead>
+                <tbody>
+                    @foreach($spreadTypes as $spread)
+                        <tr>
+                            <td data-label="รูปแบบ"><span class="font-medium text-tr-ink">{{ $spread->name_th }}</span></td>
+                            <td data-label="คำอธิบาย">{{ $spread->description_th ?: '-' }}</td>
+                            <td data-label="จำนวนไพ่" class="num">{{ $spread->card_count }} ใบ</td>
+                            <td data-label="สถานะ"><x-royal.status :value="$spread->is_active ? 'active' : 'inactive'" /></td>
+                        </tr>
+                    @endforeach
+                </tbody>
+            </table>
         </div>
-        @endforeach
-    </div>
+    @endif
+</section>
 </div>
 @endsection

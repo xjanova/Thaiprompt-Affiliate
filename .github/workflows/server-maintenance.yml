@@ -26,7 +26,7 @@ on:
 jobs:
   maintenance:
     name: Run Maintenance — ${{ inputs.action }}
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-latest  # public repo: GitHub-hosted (back to [self-hosted, linux, cluadex] if made private again)
 
     steps:
       - name: Validate confirmation for destructive actions

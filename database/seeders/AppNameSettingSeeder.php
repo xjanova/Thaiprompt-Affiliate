@@ -36,11 +36,11 @@ class AppNameSettingSeeder extends Seeder
 
         Setting::create([
             'key' => 'app_name',
-            'value' => 'ร้านค้าชุมชนไทยพร๊อม',
+            'value' => 'ร้านค้าชุมชนไทยพร้อม',
             'type' => 'string',
             'group' => 'general',
         ]);
 
-        $this->command->info('✅ App name created successfully: ร้านค้าชุมชนไทยพร๊อม');
+        $this->command->info('✅ App name created successfully: ร้านค้าชุมชนไทยพร้อม');
     }
 }

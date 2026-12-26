@@ -5,8 +5,8 @@
  --}}
 @extends('layouts.frontend-v4')
 
-@section('title', 'ร้านค้าทางการ ไทยพร๊อมท์ - สินค้าของแท้')
-@section('meta_description', 'ร้านค้าทางการของไทยพร๊อมท์ สินค้าคุณภาพจากแพลตฟอร์มโดยตรง รับประกันของแท้ 100%')
+@section('title', 'ร้านค้าทางการ ไทยพร้อม - สินค้าของแท้')
+@section('meta_description', 'ร้านค้าทางการของไทยพร้อม สินค้าคุณภาพจากแพลตฟอร์มโดยตรง รับประกันของแท้ 100%')
 
 @php
     $ofQ = fn (string $key) => is_scalar(request($key)) ? (string) request($key) : '';
@@ -36,7 +36,7 @@
 
 <main style="flex:1; padding-bottom:40px;">
     @include('shop.official._hero', [
-        'ohTitle' => 'ร้านค้าทางการ ไทยพร๊อมท์',
+        'ohTitle' => 'ร้านค้าทางการ ไทยพร้อม',
         'ohSubtitle' => 'สินค้าคัดสรรจากแพลตฟอร์มโดยตรง รับประกันของแท้ บริการหลังการขายครบ',
         'ohStats' => [
             ['value' => $stats['official'] ?? 0, 'label' => 'สินค้า'],
@@ -53,10 +53,10 @@
 
     @if($categories && $categories->count() > 0)
         <section class="sf-wrap" style="padding-top:16px;">
-            <div class="sf-scroll">
-                <a href="{{ route('official-shop.index') }}" class="sf-chip is-on"><i class="fas fa-border-all"></i> ทั้งหมด</a>
+            <div data-tour="order.official.categories" class="sf-scroll">
+                <a href="{{ route('official-shop.index') }}" class="sf-chip is-on"><img class="sf-chip-ic" src="{{ \App\Support\Shop\CategoryIcons::url('all', \App\Support\Shop\CategoryIcons::MAIN_SITE_SET) }}" alt="" width="48" height="48" decoding="async"> ทั้งหมด</a>
                 @foreach($categories as $cat)
-                    <a href="{{ route('official-shop.category', $cat->slug) }}" class="sf-chip">{{ $cat->name }}</a>
+                    <a href="{{ route('official-shop.category', $cat->slug) }}" class="sf-chip"><img class="sf-chip-ic" src="{{ \App\Support\Shop\CategoryIcons::forCategory($cat, \App\Support\Shop\CategoryIcons::MAIN_SITE_SET) }}" alt="" width="48" height="48" loading="lazy" decoding="async">{{ $cat->name }}</a>
                 @endforeach
             </div>
         </section>
@@ -71,7 +71,7 @@
                 </div>
                 <a href="{{ route('official-shop.featured') }}" class="sf-btn3d" style="min-height:44px;">ดูทั้งหมด <i class="fas fa-arrow-right"></i></a>
             </div>
-            <div class="sf-scroll">
+            <div data-tour="order.official.featured" class="sf-scroll">
                 @foreach($featuredProducts as $fp)
                     <div style="width:180px; flex:none;">
                         <x-theme-v4.product-card :product="$fp" :href="$ofHref($fp)" :favorited="in_array((int) $fp->id, $ofFav, true)" />
@@ -82,7 +82,7 @@
     @endif
 
     <section class="sf-wrap sf-section" id="products">
-        <form method="GET" action="{{ route('official-shop.index') }}" class="tp-card" style="display:flex; flex-wrap:wrap; align-items:flex-end; gap:10px; margin-bottom:16px;">
+        <form data-tour="order.official.filter" method="GET" action="{{ route('official-shop.index') }}" class="tp-card" style="display:flex; flex-wrap:wrap; align-items:flex-end; gap:10px; margin-bottom:16px;">
             @if($ofSearch !== '')
                 <input type="hidden" name="search" value="{{ $ofSearch }}">
             @endif
@@ -126,7 +126,7 @@
         </div>
 
         @if($products->count() > 0)
-            <div class="sf-grid">
+            <div data-tour="order.official.grid" class="sf-grid">
                 @foreach($products as $product)
                     <x-theme-v4.product-card :product="$product" :href="$ofHref($product)" :favorited="in_array((int) $product->id, $ofFav, true)" />
                 @endforeach
@@ -135,7 +135,7 @@
                 <div style="margin-top:20px;">{{ $products->links(view()->exists('vendor.pagination.tp-v4') ? 'vendor.pagination.tp-v4' : null) }}</div>
             @endif
         @else
-            <div class="tp-card" style="text-align:center; padding:40px 16px;">
+            <div data-tour="order.official.empty" class="tp-card" style="text-align:center; padding:40px 16px;">
                 <div style="font-size:44px;" aria-hidden="true">🔎</div>
                 <h3 style="margin:10px 0 6px; font-size:18px; font-weight:800; color:var(--ink);">ไม่พบสินค้าที่ตรงกับตัวกรอง</h3>
                 <a href="{{ route('official-shop.index') }}" class="sf-btn3d" style="margin-top:8px;">ดูสินค้าทั้งหมด</a>

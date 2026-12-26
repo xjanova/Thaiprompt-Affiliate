@@ -11,7 +11,6 @@
 
 <div
     x-data="floatingTools()"
-    x-init="init()"
     class="fixed {{ $fabPosition === 'bottom-left' ? 'left-6' : 'right-6' }} bottom-6 z-50"
     @mouseenter="expanded = true"
     @mouseleave="expanded = false"

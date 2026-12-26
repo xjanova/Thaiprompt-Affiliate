@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Middleware\EnsureAccountActive;
 use App\Models\User;
 use App\Services\PushTokenService;
+use App\Services\Security\OwnerConfirmationService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
@@ -48,7 +49,8 @@ class AuthController extends Controller
             ], 403);
         }
 
-        $token = $user->createToken('mobile-app')->plainTextToken;
+        $proven = app(OwnerConfirmationService::class)->provesOwner($user, OwnerConfirmationService::PASSWORD);
+        $token = $user->createToken('mobile-app', OwnerConfirmationService::tokenAbilities($proven))->plainTextToken;
 
         // ดึง wallet_address จาก wallet relationship
         $walletAddress = $user->wallet?->wallet_address;
@@ -59,8 +61,8 @@ class AuthController extends Controller
             'data' => [
                 'user' => array_merge($user->toArray(), [
                     'wallet_address' => $walletAddress,
-                    'referralCode' => $user->referral_code,
-                    'referralLink' => url('/register?ref='.$user->referral_code),
+                    'referralCode' => $code = app(\App\Services\ReferralShareService::class)->codeFor($user),
+                    'referralLink' => app(\App\Services\ReferralShareService::class)->linkFor($code),
                     'is_super_admin' => $user->is_super_admin ?? false,
                 ]),
                 'token' => $token,
@@ -146,14 +148,19 @@ class AuthController extends Controller
             'success' => true,
             'data' => array_merge($user->toArray(), [
                 'wallet_address' => $walletAddress,
-                'referralCode' => $user->referral_code,
-                'referralLink' => url('/register?ref='.$user->referral_code),
+                'referralCode' => $code = app(\App\Services\ReferralShareService::class)->codeFor($user),
+                'referralLink' => app(\App\Services\ReferralShareService::class)->linkFor($code),
                 'is_super_admin' => $user->is_super_admin ?? false,
 
                 // SSO-link state for juntra (and any other federated client)
                 'line_user_id' => $user->line_user_id,
                 'facebook_user_id' => $fbPsid,
                 'signup_via' => $signupVia,
+
+                // 🪪 (2026-10-04) ป้ายทอง "ยืนยันตัวตนแล้ว" (AI eKYC / แอดมินอนุมัติ)
+                'verified' => $user->isKycVerified(),
+                // 🎓 (2026-10-13) ป้าย "ผ่านการอบรม" ต่อบทบาท {seller, rider, buyer} (ยังไม่ผ่าน = null)
+                'training_badges' => \App\Services\Classroom\TrainingBadge::allFor($user),
             ]),
         ]);
     }

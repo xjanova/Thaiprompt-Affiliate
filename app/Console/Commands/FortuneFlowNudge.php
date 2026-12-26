@@ -16,7 +16,8 @@ use Illuminate\Support\Facades\Log;
  * 🔔 (2026-06-20) Flow Nudge — กระตุ้นลูกค้าที่ค้างขั้น "เลือกแพคเกจ" / "กล่องกติกา (ก่อนกดโอนค่าบูชาครู)"
  *
  * user spec:
- *   - ขั้นเลือกแพคเกจ (tier_choice): เงียบ/ไม่เลือก > 1 นาที → ส่งกล่อง "เลือกได้เลยนะคะ" + ปุ่มแพคเกจ
+ *   - ขั้นเลือกแพคเกจ (tier_choice): เงียบ/ไม่เลือก > 3 นาที → ชุดตัวอย่างสิ่งที่จะได้รับ (FortuneSalesShowcase)
+ *     (2026-10-12, owner: กล่อง "เลือกได้เลยนะคะ" + ปุ่มแพคเกจ ยกเลิกแล้ว · เคยได้ชุดตัวอย่างแล้ว = ไม่ส่งอะไร)
  *   - ขั้นกล่องกติกา (consent gate): เงียบ > 1 นาที → ส่งกล่อง "เมื่อพร้อมโอนค่าบูชาครู กดพร้อม..." + ปุ่มพร้อมบูชาครู
  *   - เงียบ > 30 นาที → ออกจากโฟลว์อัตโนมัติ "เงียบๆ" เฉพาะที่ยังไม่สร้างบิลใดๆ (ไม่ส่งข้อความ)
  *
@@ -143,6 +144,13 @@ class FortuneFlowNudge extends Command
             return;
         }
 
+        // 🤫 (2026-10-06) แอดมินเทคโอเวอร์ลูกค้าคนนี้อยู่ → ไม่ nudge/ไม่ปิดเมนู/ไม่ส่ง (ทิ้งเลย ไม่พัก — เป็นของชวนซื้อ)
+        if (\App\Services\Fortune\TakeoverSendGuard::readingIsTakenOver($reading)) {
+            $stats['skip']++;
+
+            return;
+        }
+
         // marker ต้องมี (กัน reading เก่าก่อนมีฟีเจอร์ — ไม่แตะ)
         $shownAtRaw = $reading->getConversationState($anchorKey);
         if (empty($shownAtRaw)) {
@@ -216,6 +224,14 @@ class FortuneFlowNudge extends Command
             }
             $this->line("  #{$reading->id} [{$step}] EXIT (silent {$silenceSec}s)");
             $stats['exit']++;
+
+            return;
+        }
+
+        // 🌐 (2026-11-03) FB web-only — ห้ามส่งกล่องเลือกแพคเกจ/กล่อง "พร้อมโอนค่าบูชาครู" ใน Messenger
+        //   (อยู่ใต้ EXIT — การปิดเมนูค้างเงียบ ๆ ยังทำตามเดิม ส่วนการเสนอสินค้าตอน exit ถูกกันใน offerProductsOnExit)
+        if (\App\Services\Fortune\FbWebOnlyOutboundGuard::blocks($platform, $userId, $reading, 'flow_nudge')) {
+            $stats['skip']++;
 
             return;
         }
@@ -299,7 +315,26 @@ class FortuneFlowNudge extends Command
             }
 
             try {
-                $ok = $service->sendQuickReplies($userId, $message, $buttons);
+                // 🖼️ (2026-10-12, owner) ลูกค้านิ่งนาน → ชุดตัวอย่าง (ภาพดวงดาว · ไพ่ 10 ใบ · กราฟชีวิต "ไม่ควรพลาด")
+                //   ขั้นเลือกแพคเกจ: กล่อง "เลือกได้เลยนะคะ" ยกเลิกแล้ว — ส่งชุดตัวอย่างแทน · เคยได้แล้ว = ไม่ส่งอะไร
+                //   ขั้นกล่องกติกา: ชุดตัวอย่าง (ถ้ายังไม่เคยได้) แล้วกล่อง "พร้อมบูชาครู" เดิม — ปุ่มนั้นคือทางไปจ่าย ห้ามหาย
+                $show = \App\Services\Fortune\FortuneSalesShowcase::prepare($userId, 'idle', $settings);
+                $showSent = $show !== null && \App\Services\Fortune\FortuneSalesShowcase::send($service, $userId, $show);
+                if ($step === 'tier_choice') {
+                    $ok = $showSent;
+                    if (! $ok) {
+                        // ไม่มีอะไรจะส่ง — ติดธงว่าใช้สิทธิ์กระตุ้นขั้นนี้แล้ว กัน cron วนกลับมาทุกนาที
+                        $latest = $reading->fresh();
+                        if ($latest !== null && (string) $latest->conversation_status === $loadedStatus) {
+                            $latest->setConversationState('flow_nudge_sent_at', now()->toIso8601String());
+                        }
+                        $stats['skip']++;
+
+                        return;
+                    }
+                } else {
+                    $ok = $service->sendQuickReplies($userId, $message, $buttons);
+                }
                 if ($ok) {
                     // 🔒 (2026-09-14) ส่งข้อความกินเวลา — อ่านแถวสดอีกรอบก่อนเขียนธง
                     //   setConversationState เขียน state ทั้งก้อนจากสำเนาในมือ ถ้าแถวกลายเป็นบิลไปแล้ว
@@ -404,6 +439,11 @@ class FortuneFlowNudge extends Command
 
         // ข้อมูล platform เพี้ยน → ห้ามยิง (เหตุผลเดียวกับด่าน nudge ด้านล่าง)
         if ($platform === 'line' && ! preg_match('/^U[0-9a-f]{32}$/i', $userId)) {
+            return;
+        }
+
+        // 🌐 (2026-11-03) FB web-only — ไม่ทิ้งการ์ดขายของใน Messenger ตอนปิดเมนู
+        if (\App\Services\Fortune\FbWebOnlyOutboundGuard::blocks($platform, $userId, $reading, 'flow_nudge_exit_offer')) {
             return;
         }
 

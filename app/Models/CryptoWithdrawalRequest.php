@@ -11,6 +11,12 @@ class CryptoWithdrawalRequest extends Model
 {
     use HasFactory, SoftDeletes;
 
+    /** กำลังส่งขึ้นเชน มี worker ถืออยู่ตัวเดียว — ห้ามส่งซ้ำ ห้ามคืนยอด */
+    public const STATUS_SENDING = 'sending';
+
+    /** ส่งแล้วแต่บันทึกไม่ครบ หรือไม่แน่ใจว่าส่งไปหรือยัง — แอดมินต้องตรวจบนเชนก่อน */
+    public const STATUS_SEND_REVIEW = 'send_review';
+
     protected $fillable = [
         'user_id',
         'crypto_wallet_id',
@@ -59,6 +65,8 @@ class CryptoWithdrawalRequest extends Model
         'platform_fee' => 'decimal:18',
         'total_fee' => 'decimal:18',
         'net_amount' => 'decimal:18',
+        'locked_amount' => 'decimal:18',
+        'send_started_at' => 'datetime',
         'requires_admin_approval' => 'boolean',
         'approved_at' => 'datetime',
         'rejected_at' => 'datetime',
@@ -317,6 +325,14 @@ class CryptoWithdrawalRequest extends Model
     public function currency()
     {
         return $this->belongsTo(CryptoCurrency::class, 'crypto_currency_id');
+    }
+
+    /**
+     * ที่อยู่ที่ถูกหักยอดไว้ให้คำขอนี้ (รวมที่ผู้ใช้ลบไปแล้ว)
+     */
+    public function lockedAddress()
+    {
+        return $this->belongsTo(CryptoAddress::class, 'locked_address_id')->withTrashed();
     }
 
     /**

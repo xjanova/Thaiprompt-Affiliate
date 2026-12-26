@@ -82,13 +82,20 @@ class FortuneProSessionAnswerRecover extends Command
 
         $candidates = FortuneReading::query()
             ->where('is_paid', true)
-            ->where('paid_at', '>=', now()->subMinutes(1440))
+            // 🛟 (2026-11-07 FTU-261105-Y7178) จ่าย **หรือ** เปิด session ใน 24 ชม. — บิลที่ทำนายใหม่ทีหลัง
+            //   (จ่ายมาเกินวัน) เดิมตกรอบ ⇒ คำถามค้างของ session รอบใหม่ไม่มีตาข่ายกู้
+            ->proSessionRecentSince(now()->subMinutes(1440))
             ->where('updated_at', '>=', now()->subMinutes($lookbackMin))
             ->orderBy('updated_at', 'asc')
             ->limit($limit)
             ->get();
 
         foreach ($candidates as $reading) {
+            // 🤫 (2026-10-06) แอดมินเทคโอเวอร์ลูกค้าคนนี้อยู่ → ข้าม (ไม่เรียก AI · ไม่เพิ่มตัวนับ · ไม่ปิดบิล · ไม่ส่ง) — จบเทคโอเวอร์แล้วรอบถัดไปทำต่อ
+            if (\App\Services\Fortune\TakeoverSendGuard::readingIsTakenOver($reading)) {
+                continue;
+            }
+
             $userId = (string) ($reading->platform_user_id ?: $reading->facebook_user_id ?: '');
             if ($userId === '') {
                 continue;

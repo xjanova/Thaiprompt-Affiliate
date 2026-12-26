@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\MobileAuthToken;
 use App\Models\User;
 use App\Services\Auth\MobileAppLogin;
+use App\Services\Security\OwnerConfirmationService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -103,6 +104,9 @@ class MobileAuthController extends Controller
                 'token' => $loginToken,
                 'state' => $state,
                 'provider' => MobileAppLogin::isSupportedProvider($provider) ? $provider : null,
+                // 🎁 (2026-12-16) รหัสชวนเพื่อนที่ผู้ใช้กรอกในแอป → ส่งต่อไปปุ่ม Facebook/Google (?ref=)
+                //    ใช้เฉพาะตอนสร้างบัญชีใหม่ · รูปแบบผิด = ตัดทิ้งเงียบๆ (แอปรุ่นเก่าไม่ส่งมา = เหมือนเดิม)
+                'ref' => MobileAppLogin::referralCode($request->input('referral_code')),
             ]));
 
             Log::info('Mobile auth init', [
@@ -229,7 +233,7 @@ class MobileAuthController extends Controller
 
             // สร้าง API token
             $tokenName = 'mobile-app-'.substr($mobileAuthToken->device_id, 0, 8);
-            $apiToken = $user->createToken($tokenName)->plainTextToken;
+            $apiToken = $user->createToken($tokenName, OwnerConfirmationService::tokenAbilities((bool) $mobileAuthToken->owner_proven))->plainTextToken;
 
             Log::info('Mobile auth exchange success', [
                 'user_id' => $user->id,
@@ -250,7 +254,8 @@ class MobileAuthController extends Controller
                         'referral_code' => $user->referral_code,
                         'rank_id' => $user->rank_id,
                         'rank_name' => $user->rank?->name,
-                        'wallet_balance' => $user->wallet_balance ?? 0,
+                        // ยอดจริงอยู่ที่ตาราง wallets (users ไม่มีคอลัมน์ wallet_balance)
+                        'wallet_balance' => (float) ($user->wallet?->balance ?? 0),
                         'line_user_id' => $user->line_user_id,
                         'line_display_name' => $user->line_display_name,
                         'is_verified' => $user->is_verified ?? false,

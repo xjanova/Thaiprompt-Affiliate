@@ -453,6 +453,8 @@ const PosPayContent: React.FC<{ token: string }> = ({ token }) => {
 
   const mountedRef = useRef(true);
   const quoteReqRef = useRef(0);
+  /** ยอดที่แสดงในแผ่น PIN ตอนเปิด (ส่งให้ server เทียบก่อนตัดเงิน) */
+  const confirmedTotalRef = useRef<number | null>(null);
   const hasQuoteRef = useRef(false);
   const knownAddressIdsRef = useRef<Set<number> | null>(null);
   const focusCountRef = useRef(0);
@@ -638,6 +640,7 @@ const PosPayContent: React.FC<{ token: string }> = ({ token }) => {
       `จ่าย ${formatBaht(quote.total, { decimals: 2 })} ให้ ${quote.store?.name || 'ร้านค้า'} ` +
         `(ค่าสินค้า ${formatBaht(quote.subtotal, { decimals: 2 })} + ${feeText}) จากกระเป๋าเงิน`
     );
+    confirmedTotalRef.current = quote.total;
     setPin('');
     setPinError(null);
     setPinSheet(true);
@@ -783,7 +786,11 @@ const PosPayContent: React.FC<{ token: string }> = ({ token }) => {
     setPinError(null);
 
     try {
-      const res = await payPosRequest(token, { address_id: addressId, pin }, idempotencyKey);
+      const res = await payPosRequest(
+        token,
+        { address_id: addressId, pin, expected_total: confirmedTotalRef.current ?? undefined },
+        idempotencyKey
+      );
       if (!mountedRef.current) return;
 
       if (res.success) {

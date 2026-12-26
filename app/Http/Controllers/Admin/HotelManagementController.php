@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Hotel;
 use App\Models\HotelFacility;
 use App\Models\User;
+use App\Support\AdminErrorText;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -25,7 +26,7 @@ class HotelManagementController extends Controller
         $query = Hotel::with(['owner', 'roomTypes']);
 
         // Search
-        if ($request->has('search')) {
+        if ($request->filled('search')) {
             $search = $request->search;
             $query->where(function ($q) use ($search) {
                 $q->where('name', 'LIKE', "%{$search}%")
@@ -35,16 +36,16 @@ class HotelManagementController extends Controller
         }
 
         // Filter by type
-        if ($request->has('type')) {
+        if ($request->filled('type')) {
             $query->where('type', $request->type);
         }
 
         // Filter by status
-        if ($request->has('status')) {
+        if ($request->filled('status')) {
             $query->where('is_active', $request->status === 'active');
         }
 
-        $hotels = $query->orderBy('created_at', 'DESC')->paginate(20);
+        $hotels = $query->orderBy('created_at', 'DESC')->paginate(20)->withQueryString();
 
         $stats = [
             'total' => Hotel::count(),
@@ -62,7 +63,7 @@ class HotelManagementController extends Controller
     public function create()
     {
         $facilities = HotelFacility::active()->ordered()->get();
-        $owners = User::role('hotel_owner')->get(); // Assuming role-based users
+        $owners = $this->ownerOptions();
 
         return view('admin.hotels.create', compact('facilities', 'owners'));
     }
@@ -87,8 +88,8 @@ class HotelManagementController extends Controller
             'phone' => 'nullable|string',
             'email' => 'nullable|email',
             'website' => 'nullable|url',
-            'main_image' => 'nullable|image|max:5120',
-            'gallery_images.*' => 'nullable|image|max:5120',
+            'main_image' => 'nullable|image|mimes:jpg,jpeg,png,webp,gif|max:5120',
+            'gallery_images.*' => 'nullable|image|mimes:jpg,jpeg,png,webp,gif|max:5120',
             'type' => 'required|in:hotel,resort,hostel,apartment,villa,guesthouse',
             'star_rating' => 'nullable|integer|min:1|max:5',
             'check_in_time' => 'nullable',
@@ -100,21 +101,26 @@ class HotelManagementController extends Controller
             'is_featured' => 'boolean',
             'owner_id' => 'nullable|exists:users,id',
             'commission_rate' => 'nullable|numeric|min:0|max:100',
+            // อัตรา GP ที่บวกบนราคาห้อง (ว่าง = อัตรามาตรฐาน) — ไม่มีค่าบริการแยก
+            'gp_rate' => 'nullable|numeric|min:0|max:100',
             'facilities' => 'nullable|array',
             'facilities.*' => 'exists:hotel_facilities,id',
+            'meta_title' => 'nullable|string|max:255',
+            'meta_description' => 'nullable|string|max:500',
+            'meta_keywords' => 'nullable|string|max:500',
         ]);
 
         try {
             // Handle main image upload
             if ($request->hasFile('main_image')) {
-                $validated['main_image'] = $request->file('main_image')->store('hotels', 'public');
+                $validated['main_image'] = app(\App\Services\ImageUploadService::class)->storeCompressed($request->file('main_image'), 'hotels');
             }
 
             // Handle gallery images
             $galleryImages = [];
             if ($request->hasFile('gallery_images')) {
                 foreach ($request->file('gallery_images') as $image) {
-                    $galleryImages[] = $image->store('hotels/gallery', 'public');
+                    $galleryImages[] = app(\App\Services\ImageUploadService::class)->storeCompressed($image, 'hotels/gallery');
                 }
             }
             $validated['gallery_images'] = $galleryImages;
@@ -134,11 +140,11 @@ class HotelManagementController extends Controller
 
             return redirect()
                 ->route('admin.hotels.show', $hotel->id)
-                ->with('success', 'Hotel created successfully!');
+                ->with('success', 'เพิ่มโรงแรมแล้ว');
         } catch (\Exception $e) {
             return back()
                 ->withInput()
-                ->with('error', 'Failed to create hotel: '.$e->getMessage());
+                ->with('error', AdminErrorText::from($e));
         }
     }
 
@@ -169,7 +175,8 @@ class HotelManagementController extends Controller
     {
         $hotel = Hotel::with('facilities')->findOrFail($id);
         $facilities = HotelFacility::active()->ordered()->get();
-        $owners = User::role('hotel_owner')->get();
+        // รวมเจ้าของคนปัจจุบันเสมอ — ไม่เช่นนั้นกดบันทึกแล้วเจ้าของหลุด
+        $owners = $this->ownerOptions($hotel->owner_id);
 
         return view('admin.hotels.edit', compact('hotel', 'facilities', 'owners'));
     }
@@ -196,7 +203,7 @@ class HotelManagementController extends Controller
             'phone' => 'nullable|string',
             'email' => 'nullable|email',
             'website' => 'nullable|url',
-            'main_image' => 'nullable|image|max:5120',
+            'main_image' => 'nullable|image|mimes:jpg,jpeg,png,webp,gif|max:5120',
             'type' => 'required|in:hotel,resort,hostel,apartment,villa,guesthouse',
             'star_rating' => 'nullable|integer|min:1|max:5',
             'check_in_time' => 'nullable',
@@ -208,34 +215,49 @@ class HotelManagementController extends Controller
             'is_featured' => 'boolean',
             'owner_id' => 'nullable|exists:users,id',
             'commission_rate' => 'nullable|numeric|min:0|max:100',
+            // อัตรา GP ที่บวกบนราคาห้อง (ว่าง = อัตรามาตรฐาน) — ไม่มีค่าบริการแยก
+            'gp_rate' => 'nullable|numeric|min:0|max:100',
             'facilities' => 'nullable|array',
+            'facilities.*' => 'exists:hotel_facilities,id',
+            'gallery_images.*' => 'nullable|image|mimes:jpg,jpeg,png,webp,gif|max:5120',
+            'meta_title' => 'nullable|string|max:255',
+            'meta_description' => 'nullable|string|max:500',
+            'meta_keywords' => 'nullable|string|max:500',
         ]);
 
         try {
             // Handle main image upload
             if ($request->hasFile('main_image')) {
+                $validated['main_image'] = app(\App\Services\ImageUploadService::class)->storeCompressed($request->file('main_image'), 'hotels');
                 // Delete old image
                 if ($hotel->main_image) {
                     Storage::disk('public')->delete($hotel->main_image);
                 }
-                $validated['main_image'] = $request->file('main_image')->store('hotels', 'public');
+            }
+
+            // รูปแกลเลอรี่ที่อัปโหลดเพิ่ม — ต่อท้ายของเดิม
+            unset($validated['gallery_images']);
+            if ($request->hasFile('gallery_images')) {
+                $gallery = $hotel->gallery_images ?? [];
+                foreach ($request->file('gallery_images') as $image) {
+                    $gallery[] = app(\App\Services\ImageUploadService::class)->storeCompressed($image, 'hotels/gallery');
+                }
+                $validated['gallery_images'] = $gallery;
             }
 
             // Update hotel
             $hotel->update($validated);
 
-            // Sync facilities
-            if ($request->has('facilities')) {
-                $hotel->facilities()->sync($request->facilities);
-            }
+            // Sync facilities (ไม่ติ๊กเลย = เอาออกทั้งหมด)
+            $hotel->facilities()->sync($request->input('facilities', []));
 
             return redirect()
                 ->route('admin.hotels.show', $hotel->id)
-                ->with('success', 'Hotel updated successfully!');
+                ->with('success', 'บันทึกข้อมูลโรงแรมแล้ว');
         } catch (\Exception $e) {
             return back()
                 ->withInput()
-                ->with('error', 'Failed to update hotel: '.$e->getMessage());
+                ->with('error', AdminErrorText::from($e));
         }
     }
 
@@ -248,7 +270,7 @@ class HotelManagementController extends Controller
 
         // Check if hotel has bookings
         if ($hotel->bookings()->whereIn('status', ['pending', 'confirmed', 'checked_in'])->exists()) {
-            return back()->with('error', 'Cannot delete hotel with active bookings.');
+            return back()->with('error', 'ลบไม่ได้ โรงแรมนี้ยังมีการจองค้างอยู่');
         }
 
         try {
@@ -267,9 +289,9 @@ class HotelManagementController extends Controller
 
             return redirect()
                 ->route('admin.hotels.index')
-                ->with('success', 'Hotel deleted successfully.');
+                ->with('success', 'ลบโรงแรมแล้ว');
         } catch (\Exception $e) {
-            return back()->with('error', 'Failed to delete hotel: '.$e->getMessage());
+            return back()->with('error', AdminErrorText::from($e));
         }
     }
 
@@ -281,7 +303,7 @@ class HotelManagementController extends Controller
         $hotel = Hotel::findOrFail($id);
         $hotel->update(['is_active' => ! $hotel->is_active]);
 
-        return back()->with('success', 'Hotel status updated.');
+        return back()->with('success', 'อัปเดตสถานะโรงแรมแล้ว');
     }
 
     /**
@@ -292,6 +314,19 @@ class HotelManagementController extends Controller
         $hotel = Hotel::findOrFail($id);
         $hotel->update(['is_featured' => ! $hotel->is_featured]);
 
-        return back()->with('success', 'Featured status updated.');
+        return back()->with('success', 'อัปเดตสถานะแนะนำแล้ว');
+    }
+
+    /**
+     * ตัวเลือกเจ้าของโรงแรมในฟอร์ม
+     */
+    private function ownerOptions(?int $currentId = null)
+    {
+        return User::where(function ($q) use ($currentId) {
+            $q->where('is_hotel_admin', true)->orWhere('role', 'hotel_owner');
+            if ($currentId) {
+                $q->orWhere('id', $currentId);
+            }
+        })->orderBy('name')->get(['id', 'name']);
     }
 }

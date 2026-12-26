@@ -2,19 +2,38 @@
 
 namespace App\Services;
 
+use App\Models\Hotel;
 use App\Models\HotelSpecialOffer;
 use App\Models\RoomType;
+use App\Services\Pricing\PricingEngine;
 use Carbon\Carbon;
 use Carbon\CarbonPeriod;
 
+/**
+ * คำนวณราคาจองห้องพัก
+ *
+ * 🧭 เจ้าของสั่ง 2026-12-19: โรงแรมไม่มี "ค่าบริการ" แยก — GP คือส่วนที่แพลตฟอร์มบวกบนราคาห้องให้อัตโนมัติ
+ *  - ราคาที่แขกเห็น = ราคาห้องที่โรงแรมตั้ง × (1 + GP%) — แขกไม่เห็น GP แยก เห็นแค่ราคาห้อง + VAT
+ *  - VAT 7% = (ราคาที่แขกเห็น − ส่วนลด) × 7% (ปิด VAT ผู้ซื้อในค่าตั้ง = 0)
+ *  - โรงแรมได้รับ = ยอดหลังส่วนลด − GP (ไม่มีส่วนลด = ราคาห้องเต็ม)
+ * ทุกตัวเลขมาจาก PricingEngine ชุดเดียวกับร้านค้า
+ */
 class HotelPricingService
 {
-    protected $taxRate = 7; // 7% VAT
+    private ?PricingEngine $engine = null;
 
-    protected $serviceChargeRate = 10; // 10% service charge
+    private function engine(): PricingEngine
+    {
+        return $this->engine ??= app(PricingEngine::class);
+    }
 
     /**
-     * Calculate booking price
+     * คำนวณราคาจองทั้งหมด
+     *
+     * คืนค่า (ยอดเงินทุกตัวปัดสตางค์):
+     *  room_price = ราคาที่แขกเห็นเฉลี่ยต่อห้องต่อคืน, subtotal = ราคาห้องที่แขกเห็นรวม (รวม GP แล้ว),
+     *  tax_amount = VAT, service_charge = 0 (เลิกใช้), discount_amount, total_amount,
+     *  hotel_subtotal = ราคาห้องที่โรงแรมตั้งรวม, platform_gp_rate, platform_gp_amount, hotel_net_amount
      */
     public function calculateBookingPrice(
         RoomType $roomType,
@@ -35,12 +54,18 @@ class HotelPricingService
             $children
         );
 
-        $subtotal = $roomPrice;
+        $engine = $this->engine();
+        $hotel = $roomType->hotel;
+        $gpRate = $engine->gpRateForHotel($hotel);
 
-        // Apply discount if promo code provided
-        $discount = 0;
+        // ราคาที่แขกเห็น = ราคาห้องที่โรงแรมตั้ง + GP (บวกให้อัตโนมัติ)
+        $hotelSubtotal = round((float) $roomPrice, 2);
+        $subtotal = $engine->onlinePrice($hotelSubtotal, $gpRate);
+
+        // ส่วนลดจากโปรของโรงแรม คิดบนราคาที่แขกเห็น ไม่เกินยอดห้อง
+        $discount = 0.0;
         if ($promoCode) {
-            $discount = $this->applyPromoCode(
+            $discount = (float) $this->applyPromoCode(
                 $roomType,
                 $promoCode,
                 $checkIn,
@@ -48,21 +73,34 @@ class HotelPricingService
                 $subtotal
             );
         }
+        $discount = round(min(max(0.0, $discount), $subtotal), 2);
 
-        // Calculate tax and service charge
-        $tax = $subtotal * ($this->taxRate / 100);
-        $serviceCharge = $subtotal * ($this->serviceChargeRate / 100);
+        // VAT บนยอดหลังส่วนลด · ไม่มีค่าบริการแยก (GP อยู่ในราคาห้องแล้ว ห้ามคิดซ้ำ)
+        $taxable = round($subtotal - $discount, 2);
+        $tax = $engine->buyerVat($taxable);
+        $total = round($taxable + $tax, 2);
 
-        // Calculate total
-        $total = $subtotal + $tax + $serviceCharge - $discount;
+        // เงินที่โรงแรมได้ = ยอดหลังส่วนลด − GP (สูตร markup เดียวกับร้านค้า)
+        $split = $engine->breakdown($taxable, 1, [
+            'gp_rate' => $gpRate,
+            'gp_mode' => PricingEngine::GP_MODE_MARKUP,
+            'mlm_enabled' => false,
+            'vat_registered' => false,
+        ]);
+
+        $nights = max(1, Carbon::parse($checkIn)->diffInDays(Carbon::parse($checkOut)));
 
         return [
-            'room_price' => $roomPrice / $rooms, // Price per room per night
+            'room_price' => round($subtotal / max(1, (int) $rooms) / $nights, 2), // ราคาที่แขกเห็นต่อห้องต่อคืน (เฉลี่ย)
             'subtotal' => $subtotal,
             'tax_amount' => $tax,
-            'service_charge' => $serviceCharge,
+            'service_charge' => 0.0,
             'discount_amount' => $discount,
             'total_amount' => $total,
+            'hotel_subtotal' => $hotelSubtotal,
+            'platform_gp_rate' => $gpRate,
+            'platform_gp_amount' => $split->gp_amount,
+            'hotel_net_amount' => $split->seller_net,
             'currency' => 'THB',
             'breakdown' => $this->getPriceBreakdown(
                 $roomType,
@@ -124,10 +162,13 @@ class HotelPricingService
     ) {
         $period = CarbonPeriod::create($checkIn, $checkOut)->excludeEndDate();
         $breakdown = [];
+        // รายการที่แขกเห็น = ราคาที่บวก GP แล้ว
+        $engine = $this->engine();
+        $gpRate = $engine->gpRateForHotel($roomType->hotel);
 
         foreach ($period as $date) {
             $dateStr = $date->format('Y-m-d');
-            $price = $roomType->getPriceForDate($dateStr);
+            $price = $engine->onlinePrice((float) $roomType->getPriceForDate($dateStr), $gpRate);
 
             $breakdown[] = [
                 'date' => $dateStr,
@@ -148,7 +189,7 @@ class HotelPricingService
             $extraCharges[] = [
                 'type' => 'extra_adults',
                 'description' => "Extra {$extraAdults} adult(s)",
-                'amount' => $extraAdults * $roomType->extra_adult_price * $nights * $rooms,
+                'amount' => $engine->onlinePrice($extraAdults * (float) $roomType->extra_adult_price * $nights * $rooms, $gpRate),
             ];
         }
 
@@ -158,7 +199,7 @@ class HotelPricingService
             $extraCharges[] = [
                 'type' => 'extra_children',
                 'description' => "Extra {$extraChildren} child(ren)",
-                'amount' => $extraChildren * $roomType->extra_child_price * $nights * $rooms,
+                'amount' => $engine->onlinePrice($extraChildren * (float) $roomType->extra_child_price * $nights * $rooms, $gpRate),
             ];
         }
 
@@ -228,23 +269,36 @@ class HotelPricingService
     }
 
     /**
-     * Set custom tax rate
+     * ฉีด PricingEngine (เทสต์)
      */
-    public function setTaxRate($rate)
+    public function setEngine(PricingEngine $engine): static
     {
-        $this->taxRate = $rate;
+        $this->engine = $engine;
 
         return $this;
     }
 
     /**
-     * Set custom service charge rate
+     * ตัวช่วยตั้งราคาห้องสำหรับโรงแรม/แอดมิน: ราคาห้องที่โรงแรมตั้ง → แขกจ่ายเท่าไร และโรงแรมได้เท่าไร
+     *
+     * @return array{hotel_price: float, gp_rate: float, gp_label: string, guest_price: float, buyer_vat: float, guest_pays: float, gp_amount: float, hotel_net: float}
      */
-    public function setServiceChargeRate($rate)
+    public function pricePreview(float $hotelPrice, ?Hotel $hotel): array
     {
-        $this->serviceChargeRate = $rate;
+        $engine = $this->engine();
+        $info = $engine->gpRateInfoForHotel($hotel);
+        $row = $engine->channelPreview($hotelPrice, $info['rate'], false, ['mlm_enabled' => false, 'vat_on_top' => true], [PricingEngine::CHANNEL_ONLINE])[PricingEngine::CHANNEL_ONLINE];
 
-        return $this;
+        return [
+            'hotel_price' => round(max(0.0, $hotelPrice), 2),
+            'gp_rate' => $info['rate'],
+            'gp_label' => $info['label_th'],
+            'guest_price' => $row['unit_price'],
+            'buyer_vat' => $row['buyer_vat'],
+            'guest_pays' => $row['customer_pays'],
+            'gp_amount' => $row['gp_amount'],
+            'hotel_net' => $row['seller_net'],
+        ];
     }
 
     /**
@@ -260,10 +314,11 @@ class HotelPricingService
         $nights = 0;
 
         foreach ($period as $date) {
-            $totalPrice += $roomType->getPriceForDate($date->format('Y-m-d'));
+            $totalPrice += (float) $roomType->getPriceForDate($date->format('Y-m-d'));
             $nights++;
         }
 
-        return $nights > 0 ? $totalPrice / $nights : 0;
+        // ราคาเฉลี่ยที่แขกเห็น (บวก GP แล้ว)
+        return $nights > 0 ? $this->engine()->hotelGuestPrice($totalPrice / $nights, $roomType->hotel) : 0;
     }
 }

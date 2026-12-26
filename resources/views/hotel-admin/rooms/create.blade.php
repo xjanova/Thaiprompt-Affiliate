@@ -101,6 +101,8 @@
                                 </div>
                             </div>
                         </div>
+                        {{-- ตัวช่วยตั้งราคา: ราคาที่แขกเห็น (บวก GP) + เงินที่โรงแรมได้จริง (เจ้าของสั่ง 2026-12-19) --}}
+                        <x-hotel-price-preview :hotel="\App\Models\Hotel::where('owner_id', auth()->id())->orderBy('id')->first()" input="base_price" />
                     </div>
                 </div>
 

@@ -1,0 +1,80 @@
+/*
+ * คลังเอกสารและคลิป (ธีมโนวาเต็ม) — คลาสเฉพาะหน้านี้ขึ้นต้นด้วย nvm-mk-
+ * ใช้ตัวแปร --nvm-* / --nv-* จาก nova-member.css (สลับโหมดมืดผ่าน html.dark) · ออกแบบจากจอ 375px ขึ้นไป
+ */
+
+.nvm-mk-rights { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; margin-top: 14px; font-size: 13px; color: var(--nv-on-night-2); }
+
+.nvm-mk-tabs { margin-bottom: 14px; }
+.nvm-mk-tabs button { flex: none; height: 38px; padding: 0 15px; border: 0; border-radius: 999px; background: transparent; font: inherit; font-size: 13.5px; font-weight: 600; color: var(--nvm-ink-3); cursor: pointer; }
+.nvm-mk-tabs button.is-on { background: var(--nvm-paper); color: var(--nvm-gold-ink); box-shadow: 0 2px 8px -2px rgba(20, 26, 43, .25), inset 0 0 0 1px var(--nvm-line-2); }
+
+/* ── เอกสาร ─────────────────────────────────────────── */
+.nvm-mk-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr)); gap: 16px; }
+.nvm-mk-doc { display: flex; flex-direction: column; overflow: hidden; }
+.nvm-mk-doc__pic { height: 190px; display: grid; place-items: center; overflow: hidden; background: var(--nvm-paper-2); box-shadow: inset 0 -1px 0 var(--nvm-line); color: var(--nvm-gold-ink); }
+.nvm-mk-doc__pic img { width: 100%; height: 100%; object-fit: cover; object-position: center top; }
+.nvm-mk-doc__pic .nvm-ico { width: 44px; height: 44px; }
+.nvm-mk-doc__body { flex: 1; display: flex; flex-direction: column; padding: 16px 18px 18px; }
+.nvm-mk-doc__tags { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 9px; }
+.nvm-mk-doc__tags .nvm-chip { height: auto; min-height: 22px; padding: 2px 9px; white-space: normal; }
+.nvm-mk-doc h3, .nvm-mk-clip h3 { margin: 0; font-family: var(--nvm-font-display); font-weight: 700; line-height: 1.4; color: var(--nvm-ink); overflow-wrap: anywhere; }
+.nvm-mk-doc h3 { font-size: 16.5px; }
+.nvm-mk-doc p { margin: 5px 0 0; font-size: 13px; line-height: 1.55; color: var(--nvm-ink-3); }
+
+.nvm-mk-files { list-style: none; margin: auto 0 0; padding: 14px 0 0; display: flex; flex-direction: column; gap: 8px; }
+.nvm-mk-files li { display: flex; align-items: stretch; gap: 8px; }
+.nvm-mk-file { flex: 1; min-width: 0; display: flex; align-items: center; gap: 11px; min-height: 48px; padding: 7px 13px; border-radius: 14px; text-decoration: none; color: var(--nvm-ink); background: var(--nvm-paper-2); box-shadow: inset 0 0 0 1px var(--nvm-line-2); transition: background .2s; }
+.nvm-mk-file:hover { background: color-mix(in srgb, var(--nv-gold-400) 14%, var(--nvm-paper-2)); }
+.nvm-mk-file .nvm-ico { flex: none; width: 19px; height: 19px; color: var(--nvm-gold-ink); }
+.nvm-mk-file span { min-width: 0; }
+.nvm-mk-file b { display: block; font-size: 14px; line-height: 1.35; overflow-wrap: anywhere; }
+.nvm-mk-file small { display: block; font-size: 11.5px; color: var(--nvm-ink-3); }
+.nvm-mk-peek { flex: none; display: grid; place-items: center; min-width: 62px; padding: 0 10px; border-radius: 14px; font-size: 13px; font-weight: 600; text-decoration: none; color: var(--nvm-gold-ink); }
+.nvm-mk-peek:hover { background: color-mix(in srgb, var(--nv-gold-400) 12%, transparent); }
+
+/* ── คลิป ───────────────────────────────────────────── */
+.nvm-mk-channel { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; padding: 14px 18px; margin-bottom: 14px; }
+.nvm-mk-channel > div { flex: 1; min-width: 150px; }
+.nvm-mk-channel b { display: block; font-size: 15px; color: var(--nvm-ink); }
+.nvm-mk-channel small { display: block; font-size: 12.5px; color: var(--nvm-ink-3); }
+
+/* ปุ่มเล่นสีแดงของ YouTube */
+.nvm-mk-play { flex: none; display: grid; place-items: center; width: 48px; height: 34px; border-radius: 10px; background: #f00; }
+.nvm-mk-play::before { content: ""; margin-left: 3px; border-left: 13px solid #fff; border-top: 8px solid transparent; border-bottom: 8px solid transparent; }
+
+.nvm-mk-clips { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr)); gap: 16px; }
+.nvm-mk-clip { display: flex; flex-direction: column; overflow: hidden; }
+.nvm-mk-clip__pic { position: relative; display: block; aspect-ratio: 16 / 9; overflow: hidden; background: #0d1427; }
+.nvm-mk-clip__pic img { width: 100%; height: 100%; object-fit: cover; transition: transform .35s var(--nv-ease); }
+.nvm-mk-clip__pic:hover img { transform: scale(1.04); }
+.nvm-mk-clip__pic .nvm-mk-play { position: absolute; inset: 0; margin: auto; opacity: .94; }
+.nvm-mk-clip__time, .nvm-mk-clip__short { position: absolute; bottom: 8px; padding: 2px 7px; border-radius: 6px; font-size: 11.5px; font-weight: 600; color: #fff; background: rgba(0, 0, 0, .78); }
+.nvm-mk-clip__time { right: 8px; }
+.nvm-mk-clip__short { left: 8px; }
+.nvm-mk-clip__body { flex: 1; display: flex; flex-direction: column; align-items: flex-start; gap: 12px; padding: 13px 15px 15px; }
+.nvm-mk-clip h3 { flex: 1; font-size: 14.5px; }
+.nvm-mk-clip__body .nvm-chip { height: auto; min-height: 24px; padding: 3px 9px; white-space: normal; }
+.nvm-mk-clip__acts { display: flex; flex-wrap: wrap; gap: 8px; width: 100%; }
+.nvm-mk-clip__acts .nvm-btn { flex: 1 1 auto; height: 40px; }
+
+@media (max-width: 767px) {
+    .nvm-mk-doc__pic { height: 170px; }
+    /* คลิปเป็นแถวกะทัดรัด: รูปซ้าย ข้อความกับปุ่มขวา (30 กว่าคลิปเรียงการ์ดใหญ่แล้วเลื่อนยาวเกินไป) */
+    .nvm-mk-clips { gap: 10px; }
+    .nvm-mk-clip { flex-direction: row; }
+    .nvm-mk-clip__pic { flex: none; width: 128px; aspect-ratio: auto; min-height: 96px; }
+    .nvm-mk-clip__pic img { position: absolute; inset: 0; }
+    .nvm-mk-clip__pic .nvm-mk-play { transform: scale(.8); }
+    .nvm-mk-clip__time { right: 6px; bottom: 6px; }
+    .nvm-mk-clip__short { left: 6px; bottom: 6px; }
+    .nvm-mk-clip__body { gap: 9px; min-width: 0; padding: 11px 12px; }
+    .nvm-mk-clip h3 { font-size: 14px; }
+    .nvm-mk-clip__acts { gap: 6px; }
+    .nvm-mk-clip__acts .nvm-btn { padding: 0 8px; font-size: 13px; }
+    .nvm-mk-clip__acts .nvm-ico { display: none; }
+    .nvm-mk-channel .nvm-btn { flex: 1 1 auto; height: 42px; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .nvm-mk-clip__pic img { transition: none; }
+}

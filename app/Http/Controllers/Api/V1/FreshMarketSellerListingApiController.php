@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Exceptions\FreshMarketException;
 use App\Models\FreshMarketListing;
 use App\Models\FreshMarketListingOption;
 use App\Models\FreshMarketListingOptionGroup;
@@ -13,7 +14,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
 /**
- * ร้านจัดการสินค้าตลาดสดของตัวเอง (API แอปฝั่งร้าน)
+ * ร้านจัดการสินค้าตลาดไทยพร้อมของตัวเอง (API แอปฝั่งร้าน)
  *
  * - รายการสินค้าของร้าน / รายละเอียด / ลบ / รูปสินค้า
  * - กลุ่มตัวเลือก + ตัวเลือก (สร้าง/แก้/ลบ/รูป) — ส่งทั้งชุด (sync) หรือทีละรายการก็ได้
@@ -117,11 +118,12 @@ class FreshMarketSellerListingApiController extends FreshMarketApiController
 
         $data = $this->validateRequest($request, [
             'images' => 'required|array|min:1|max:5',
-            'images.*' => 'image|max:5120',
+            'images.*' => 'image|mimes:jpg,jpeg,png,webp|max:5120',
             'replace' => 'nullable|boolean',
         ], [
             'images.required' => 'กรุณาเลือกรูปสินค้า',
             'images.*.image' => 'ไฟล์ต้องเป็นรูปภาพ',
+            'images.*.mimes' => 'รูปต้องเป็นไฟล์ JPG, PNG หรือ WEBP เท่านั้น',
             'images.*.max' => 'รูปต้องไม่เกิน 5MB',
         ]);
 
@@ -132,8 +134,15 @@ class FreshMarketSellerListingApiController extends FreshMarketApiController
             return $this->error('TOO_MANY_IMAGES', 'รูปสินค้ารวมกันได้ไม่เกิน 5 รูป', 422);
         }
 
+        // 🛡️ AI ตรวจรูปใหม่เทียบกับสินค้าเดิม ก่อนเก็บไฟล์
+        try {
+            $this->marketService->assertListingContent($seller, 'api', [], \App\Services\ProductSafety\ProductContentGuard::uploadedFiles($request->file('images')), null, [], $listing);
+        } catch (FreshMarketException $e) {
+            return $this->error($e->errorCode(), $e->getMessage(), $e->httpStatus());
+        }
+
         foreach ($request->file('images', []) as $image) {
-            $current[] = '/storage/'.$image->store('fresh-market', 'public');
+            $current[] = '/storage/'.app(\App\Services\ImageUploadService::class)->storeCompressed($image, 'fresh-market', format: 'jpg');
         }
 
         $main = $listing->main_image_url && in_array($listing->main_image_url, $current, true)
@@ -240,6 +249,7 @@ class FreshMarketSellerListingApiController extends FreshMarketApiController
         );
 
         return $this->handle(function () use ($request, $listing, $data) {
+            $this->assertOptionContent($listing, $data['option_groups'] ?? [], $request->file('option_groups'));
             $this->optionService()->syncGroups($listing, $data['option_groups'] ?? [], $request);
 
             return $this->ok($this->groupsPayload($listing), 'บันทึกตัวเลือกสินค้าแล้ว');
@@ -267,6 +277,7 @@ class FreshMarketSellerListingApiController extends FreshMarketApiController
         );
 
         return $this->handle(function () use ($request, $listing, $data) {
+            $this->assertOptionContent($listing, [$data], $request->file('options'));
             $this->optionService()->saveGroup($listing, $data, null, $request);
 
             return $this->ok($this->groupsPayload($listing), 'เพิ่มกลุ่มตัวเลือกแล้ว', 201);
@@ -294,6 +305,7 @@ class FreshMarketSellerListingApiController extends FreshMarketApiController
         );
 
         return $this->handle(function () use ($request, $listing, $group, $data) {
+            $this->assertOptionContent($listing, [$data], $request->file('options'));
             $this->optionService()->saveGroup($listing, $data, $group, $request);
 
             return $this->ok($this->groupsPayload($listing), 'บันทึกกลุ่มตัวเลือกแล้ว');
@@ -339,6 +351,7 @@ class FreshMarketSellerListingApiController extends FreshMarketApiController
         $data = $this->validateRequest($request, FreshMarketOptionService::optionRules(), FreshMarketOptionService::validationMessages());
 
         return $this->handle(function () use ($request, $listing, $group, $data) {
+            $this->assertOptionContent($listing, [['options' => [$data]]], $request->file('image'));
             $this->optionService()->saveOption($group, $data, null, $request->file('image'), (int) ($data['sort_order'] ?? 0));
 
             return $this->ok($this->groupsPayload($listing), 'เพิ่มตัวเลือกแล้ว', 201);
@@ -361,6 +374,7 @@ class FreshMarketSellerListingApiController extends FreshMarketApiController
 
         return $this->handle(function () use ($request, $listing, $group, $option, $data) {
             // เปลี่ยน/เอารูปออก → saveOption ลบไฟล์เดิมให้เอง (เฉพาะไฟล์ที่ไม่มีตัวเลือก/ออเดอร์ไหนใช้แล้ว)
+            $this->assertOptionContent($listing, [['options' => [$data]]], $request->file('image'));
             $this->optionService()->saveOption($group, $data, $option, $request->file('image'));
 
             return $this->ok($this->groupsPayload($listing), 'บันทึกตัวเลือกแล้ว');
@@ -378,14 +392,16 @@ class FreshMarketSellerListingApiController extends FreshMarketApiController
             return $error;
         }
 
-        $this->validateRequest($request, ['image' => 'required|image|max:5120'], [
+        $this->validateRequest($request, ['image' => 'required|image|mimes:jpg,jpeg,png,webp|max:5120'], [
             'image.required' => 'กรุณาเลือกรูป',
             'image.image' => 'ไฟล์ต้องเป็นรูปภาพ',
+            'image.mimes' => 'รูปต้องเป็นไฟล์ JPG, PNG หรือ WEBP เท่านั้น',
             'image.max' => 'รูปต้องไม่เกิน 5MB',
         ]);
 
         return $this->handle(function () use ($request, $listing, $group, $option) {
             // รูปเดิมถูกลบโดย saveOption เมื่อไม่มีใครใช้แล้ว (รูปในออเดอร์เก่ายังอยู่)
+            $this->assertOptionContent($listing, [], $request->file('image'));
             $this->optionService()->saveOption($group, [], $option, $request->file('image'));
 
             return $this->ok($this->groupsPayload($listing), 'อัปโหลดรูปตัวเลือกแล้ว');
@@ -418,11 +434,37 @@ class FreshMarketSellerListingApiController extends FreshMarketApiController
     // ===== Helpers =====
 
     /**
+     * 🛡️ AI ตรวจตัวเลือกสินค้า — เฉพาะชื่อที่ยังไม่มีในสินค้านี้ หรือรูปใหม่ (แก้ราคา/เปิดปิด ไม่เรียก AI)
+     *
+     * @param  array<int, mixed>  $groups  กลุ่มที่กำลังบันทึก (บางส่วนหรือทั้งชุด)
+     *
+     * @throws FreshMarketException
+     */
+    protected function assertOptionContent(FreshMarketListing $listing, array $groups, mixed $files): void
+    {
+        $existing = $this->optionService()->groupsForApi($listing, true);
+        $known = collect($existing)->flatMap(fn ($g) => [$g['name'] ?? null, ...collect($g['options'] ?? [])->pluck('name')])->filter();
+        $names = collect($groups)->flatMap(fn ($g) => [$g['name'] ?? null, ...collect($g['options'] ?? [])->pluck('name')])->filter();
+        $images = \App\Services\ProductSafety\ProductContentGuard::uploadedFiles($files);
+
+        if ($images === [] && $names->diff($known)->isEmpty()) {
+            return;
+        }
+
+        app(\App\Services\ProductSafety\ProductContentGuard::class)->assertFreshMarket(auth()->id(), 'api', [
+            'name' => $listing->title,
+            'description' => $listing->description,
+            'options' => $names->implode(', '),
+        ], [], $images);
+    }
+
+    /**
      * ข้อมูลสินค้าสำหรับเจ้าของร้าน (รวมสถานะ + กลุ่มตัวเลือกทั้งหมด รวมที่ปิดขาย)
      */
     protected function ownerListing(FreshMarketListing $listing): array
     {
-        return array_merge($this->listingSummary($listing), [
+        // price = ราคาร้านที่ร้านตั้ง · online_price = ราคาที่ลูกค้าสั่งส่งไรเดอร์เห็น · channel_preview = ร้านได้จริงแต่ละช่องทาง
+        return array_merge($this->listingSummary($listing), $this->sellerPricingFields($listing), [
             'status' => $listing->status,
             'is_available' => (bool) $listing->is_available,
             'category_id' => $listing->category_id !== null ? (int) $listing->category_id : null,
@@ -467,7 +509,23 @@ class FreshMarketSellerListingApiController extends FreshMarketApiController
             return [$seller, null, $this->error('LISTING_NOT_FOUND', 'ไม่พบสินค้า หรือคุณไม่มีสิทธิ์แก้ไข', 404)];
         }
 
+        if ($error = $this->suspendedWriteError($request, $seller)) {
+            return [$seller, null, $error];
+        }
+
         return [$seller, $listing, null];
+    }
+
+    /**
+     * ร้านถูกระงับ/ปิดใช้งาน → คำสั่งที่แก้ข้อมูล (POST/PUT/PATCH/DELETE) ทำไม่ได้ · ดูข้อมูล (GET) ได้ตามเดิม
+     */
+    protected function suspendedWriteError(Request $request, FreshMarketSeller $seller): ?JsonResponse
+    {
+        if ($request->isMethodSafe() || $seller->canOperate()) {
+            return null;
+        }
+
+        return $this->error('SELLER_SUSPENDED', FreshMarketSeller::SUSPENDED_ACTION_MESSAGE, 403);
     }
 
     /**
@@ -488,6 +546,10 @@ class FreshMarketSellerListingApiController extends FreshMarketApiController
 
         if (! $group || ! $listing) {
             return [null, null, $this->error('OPTION_GROUP_NOT_FOUND', 'ไม่พบกลุ่มตัวเลือก หรือคุณไม่มีสิทธิ์แก้ไข', 404)];
+        }
+
+        if ($error = $this->suspendedWriteError($request, $seller)) {
+            return [null, null, $error];
         }
 
         return [$group, $listing, null];
@@ -511,6 +573,10 @@ class FreshMarketSellerListingApiController extends FreshMarketApiController
 
         if (! $option || ! $option->group || ! $listing) {
             return [null, null, null, $this->error('OPTION_NOT_FOUND', 'ไม่พบตัวเลือก หรือคุณไม่มีสิทธิ์แก้ไข', 404)];
+        }
+
+        if ($error = $this->suspendedWriteError($request, $seller)) {
+            return [null, null, null, $error];
         }
 
         return [$option, $option->group, $listing, null];

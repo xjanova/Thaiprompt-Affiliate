@@ -1,0 +1,80 @@
+{
+  "id": "marketing.affiliate-products",
+  "group": "marketing",
+  "title": "สินค้าน่าแนะนำต่อ",
+  "summary": "ค้นหาสินค้า อ่านการ์ดสินค้า เปิดหน้าสินค้าเพื่อแชร์ และเข้าใจว่าค่าแนะนำมาจากไหน",
+  "pages": {
+    "web": [
+      "user.marketplace.products"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "สินค้าน่าแนะนำต่อ",
+      "body": "หน้านี้รวมสินค้าที่เปิดขายและยังมีของ ใช้เลือกสินค้าไปแนะนำให้คนรู้จัก น้อง Eve จะพาดูการค้นหา การ์ดสินค้า และวิธีแชร์ค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "filter",
+      "title": "ค้นหาและกรอง",
+      "body": "พิมพ์ชื่อสินค้า เลือกหมวดหมู่ ใส่ช่วงราคา หรือเลือกการเรียงลำดับ แล้วกด ค้นหา ใช้แค่ช่องเดียวก็ได้ ปุ่ม ล้าง จะขึ้นหลังกรองแล้ว",
+      "target": {
+        "web": "marketing.affiliate.filter"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "price",
+      "title": "ราคาและคะแนน PV",
+      "body": "ราคาที่ผู้ซื้อเห็น ถ้ามีราคาขีดฆ่า คือราคาเดิมก่อนลด ป้าย PV บนรูปคือคะแนนที่ใช้คิดค่าแนะนำ สินค้าที่ไม่มีป้าย PV ไม่มีค่าแนะนำจากการซื้อ",
+      "target": {
+        "web": "marketing.affiliate.price"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "open",
+      "title": "ดูสินค้าและแชร์",
+      "body": "ปุ่มนี้เปิดหน้าสินค้าในแท็บใหม่ ในหน้านั้นกดปุ่ม แชร์ เพื่อส่งต่อหรือคัดลอกลิงก์ แล้ววางใน LINE หรือ Facebook ได้",
+      "target": {
+        "web": "marketing.affiliate.open"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "referral",
+      "title": "ลิงก์สินค้าไม่มีรหัสของคุณ",
+      "body": "ลิงก์จากปุ่ม แชร์ เป็นลิงก์หน้าสินค้าทั่วไป ระบบคิดค่าแนะนำจากสายงานของผู้ซื้อ ถ้าเพื่อนยังไม่เป็นสมาชิก ให้ส่งลิงก์จากหน้า ลิงก์แนะนำเพื่อน ให้สมัครก่อน แล้วค่อยส่งลิงก์สินค้า",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "howto",
+      "title": "ขั้นตอนโดยย่อ",
+      "body": "กรอบนี้สรุปตั้งแต่ชวนเข้าสายจนได้ค่าแนะนำ ตัวเลขตัวอย่างข้างๆ เป็นการสมมติ อย่านำไปบอกผู้อื่นว่าเป็นรายได้ที่แน่นอน",
+      "target": {
+        "web": "marketing.affiliate.howto"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    }
+  ]
+}

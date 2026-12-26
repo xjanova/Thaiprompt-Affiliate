@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Services\LineMessageAnalyticsService;
+use App\Support\AdminErrorText;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -31,31 +32,6 @@ class LineMessageAnalyticsController extends Controller
     public function __construct(LineMessageAnalyticsService $analyticsService)
     {
         $this->analyticsService = $analyticsService;
-    }
-
-    /**
-     * แสดง dashboard หลัก
-     *
-     * @return \Illuminate\View\View
-     */
-    public function dashboard(Request $request)
-    {
-        // ดึง period จาก request (default: week)
-        $period = $request->get('period', 'week');
-
-        // Validate period
-        if (! in_array($period, ['today', 'week', 'month', 'all'])) {
-            $period = 'week';
-        }
-
-        // ดึงข้อมูลสำหรับ dashboard
-        $data = $this->analyticsService->getDashboardSummary($period);
-
-        return view('admin.line-analytics.dashboard', [
-            'pageTitle' => 'LINE Message Analytics',
-            'period' => $period,
-            'data' => $data,
-        ]);
     }
 
     /**
@@ -173,7 +149,7 @@ class LineMessageAnalyticsController extends Controller
         } catch (\Exception $e) {
             return response()->json([
                 'success' => false,
-                'message' => 'ล้าง cache ล้มเหลว: '.$e->getMessage(),
+                'message' => AdminErrorText::from($e, 'ล้าง cache ล้มเหลว'),
             ], 500);
         }
     }

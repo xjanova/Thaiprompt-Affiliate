@@ -2,11 +2,7 @@
 
 namespace Database\Seeders;
 
-use App\Models\AiGenPackage;
-use App\Models\AiGenPromotion;
 use App\Models\AiGenProvider;
-use App\Models\AiGenQuota;
-use App\Models\Setting;
 use Illuminate\Database\Seeder;
 
 class AiGenSeeder extends Seeder
@@ -79,13 +75,13 @@ class AiGenSeeder extends Seeder
         $this->setConfigIfMissing($grok, 'api_key', '', true);
         $this->setConfigIfMissing($grok, 'api_endpoint', 'https://api.x.ai/v1', false);
 
-        // 4. OpenAI (DALL-E 3 / gpt-image-1) ⭐ ยอดนิยม
+        // 4. OpenAI (gpt-image-2.6) ⭐ ยอดนิยม
         $openai = AiGenProvider::updateOrCreate(
             ['slug' => 'openai'],
             [
-                'name' => 'OpenAI (DALL-E 3)',
+                'name' => 'OpenAI (gpt-image-2.6)',
                 'type' => 'image',
-                'description' => 'เจนภาพด้วย DALL-E 3 และ gpt-image-1 จาก OpenAI - คุณภาพสูง เข้าใจ prompt ได้ดี',
+                'description' => 'เจนภาพด้วย gpt-image-2.6 จาก OpenAI - คุณภาพสูง เข้าใจ prompt ได้ดี',
                 'api_docs_url' => 'https://platform.openai.com/api-keys',
                 'supported_features' => ['text-to-image'],
                 'is_active' => false,
@@ -350,146 +346,12 @@ class AiGenSeeder extends Seeder
         );
 
         $this->command->info('✅ Seed AI Providers ทั้งหมด 19 ตัว สำเร็จ!');
-
-        // =====================================================================
-        // 📦 PACKAGES
-        // =====================================================================
-
-        AiGenPackage::updateOrCreate(
-            ['slug' => 'starter'],
-            [
-                'name' => 'Starter',
-                'description' => 'Perfect for trying out AI generation',
-                'price' => 299.00,
-                'currency' => 'THB',
-                'image_credits' => 50,
-                'video_credits' => 10,
-                'duration_days' => 30,
-                'is_recurring' => false,
-                'recurring_period' => null,
-                'features' => ['50 Image Credits', '10 Video Credits', '30 Days Access', 'Standard Quality'],
-                'provider_access' => null,
-                'is_active' => true,
-                'is_popular' => false,
-                'sort_order' => 1,
-            ]
-        );
-
-        AiGenPackage::updateOrCreate(
-            ['slug' => 'professional'],
-            [
-                'name' => 'Professional',
-                'description' => 'For content creators and professionals',
-                'price' => 799.00,
-                'currency' => 'THB',
-                'image_credits' => 200,
-                'video_credits' => 50,
-                'duration_days' => 30,
-                'is_recurring' => true,
-                'recurring_period' => 'monthly',
-                'features' => ['200 Image Credits', '50 Video Credits', 'Monthly Recurring', 'High Quality', 'Priority Support'],
-                'provider_access' => null,
-                'is_active' => true,
-                'is_popular' => true,
-                'sort_order' => 2,
-            ]
-        );
-
-        AiGenPackage::updateOrCreate(
-            ['slug' => 'enterprise'],
-            [
-                'name' => 'Enterprise',
-                'description' => 'Unlimited power for teams and businesses',
-                'price' => 1999.00,
-                'currency' => 'THB',
-                'image_credits' => 1000,
-                'video_credits' => 200,
-                'duration_days' => 30,
-                'is_recurring' => true,
-                'recurring_period' => 'monthly',
-                'features' => ['1000 Image Credits', '200 Video Credits', 'Monthly Recurring', 'Ultra Quality', '24/7 Priority Support', 'API Access'],
-                'provider_access' => null,
-                'is_active' => true,
-                'is_popular' => false,
-                'sort_order' => 3,
-            ]
-        );
-
-        // =====================================================================
-        // 🎯 QUOTAS
-        // =====================================================================
-
-        AiGenQuota::updateOrCreate(
-            ['name' => 'Default Free Quota'],
-            [
-                'description' => 'Free quota for all registered users',
-                'free_image_daily' => 3,
-                'free_image_monthly' => 20,
-                'free_video_daily' => 1,
-                'free_video_monthly' => 5,
-                'role' => null,
-                'is_active' => true,
-                'is_default' => true,
-            ]
-        );
-
-        AiGenQuota::updateOrCreate(
-            ['name' => 'Admin Unlimited'],
-            [
-                'description' => 'Unlimited access for administrators',
-                'free_image_daily' => 999999,
-                'free_image_monthly' => 999999,
-                'free_video_daily' => 999999,
-                'free_video_monthly' => 999999,
-                'role' => 'admin',
-                'is_active' => true,
-                'is_default' => false,
-            ]
-        );
-
-        // =====================================================================
-        // ⚙️ SETTINGS
-        // =====================================================================
-
-        $this->command->info('🔧 กำลังตั้งค่า AI Gen settings...');
-
-        Setting::set('ai_gen_wallet_enabled', false, 'boolean', 'ai_gen');
-        Setting::set('ai_gen_wallet_cost_image', 5, 'float', 'ai_gen');
-        Setting::set('ai_gen_wallet_cost_video', 20, 'float', 'ai_gen');
-        Setting::set('ai_gen_system_enabled', true, 'boolean', 'ai_gen');
-        Setting::set('ai_gen_max_daily_generations', 100, 'integer', 'ai_gen');
-        Setting::set('ai_gen_max_prompt_length', 1000, 'integer', 'ai_gen');
-        Setting::set('ai_gen_allow_nsfw', false, 'boolean', 'ai_gen');
-        Setting::set('ai_gen_default_provider', '', 'string', 'ai_gen');
-        Setting::set('ai_gen_max_storage_mb', 500, 'integer', 'ai_gen');
-        Setting::set('ai_gen_auto_cleanup_days', 30, 'integer', 'ai_gen');
-
-        // =====================================================================
-        // 🎉 PROMOTIONS
-        // =====================================================================
-
-        AiGenPromotion::updateOrCreate(
-            ['code' => 'WELCOME50'],
-            [
-                'name' => 'ยินดีต้อนรับ - ส่วนลด 50%',
-                'description' => 'ส่วนลด 50% สำหรับสมาชิกใหม่',
-                'type' => 'discount_percent',
-                'value' => 50,
-                'code' => 'WELCOME50',
-                'applies_to' => 'all',
-                'max_uses_per_user' => 3,
-                'is_active' => true,
-            ]
-        );
-
-        $this->command->info('✅ AI Gen system seeded successfully!');
     }
 
     /**
      * ตั้งค่า provider config เฉพาะเมื่อยังไม่มีค่า — กัน admin token ถูก wipe ทุกครั้งที่ deploy รัน seeder
      *
      * @param  \App\Models\AiGenProvider  $provider
-     * @param  string  $key
      * @param  string  $defaultValue  ค่าเริ่มต้น (มักเป็น '' ให้ admin กรอกเอง)
      * @param  bool  $isEncrypted  เข้ารหัสก่อนเก็บไหม (สำหรับ api_key)
      */

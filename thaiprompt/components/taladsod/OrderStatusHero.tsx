@@ -1,5 +1,5 @@
 /**
- * OrderStatusHero — การ์ดสถานะหลักของหน้าติดตามออเดอร์ตลาดสด (ผู้ซื้อ)
+ * OrderStatusHero — การ์ดสถานะหลักของหน้าติดตามออเดอร์ตลาดไทยพร้อม (ผู้ซื้อ)
  *
  * - พื้นน้ำเงินกรมท่าแบบหัวหน้าจอ (RoyalHeader) · โหมดมืด = แผ่นกระจกมิดไนท์ + ขอบบาง
  * - แถบความคืบหน้าทอง 4 จุด + ภาพ 3D วิ่งตามสถานะ (ไรเดอร์ส่ง = สกู๊ตเตอร์ · นัดรับ = ถุงช้อปปิ้ง)
@@ -94,7 +94,7 @@ export const OrderStatusHero: React.FC<OrderStatusHeroProps> = ({ order, childre
   );
 
   const meta: { icon: IconName; text: string }[] = [
-    { icon: 'storefront', text: order.seller?.shop_name || 'ร้านตลาดสด' },
+    { icon: 'storefront', text: order.seller?.shop_name || 'ร้านตลาดไทยพร้อม' },
     { icon: isRider ? 'moped' : 'shopping-bag-open', text: isRider ? 'ไรเดอร์ส่ง' : 'นัดรับที่ร้าน' },
     { icon: order.payment_method === 'cod' ? 'money' : 'wallet', text: payment },
   ];

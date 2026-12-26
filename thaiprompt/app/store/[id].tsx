@@ -6,9 +6,12 @@
  * - อ่าน data[] + pagination.has_more ตาม contract ใหม่ (เดิมอ่าน .items จึงว่างเสมอ)
  * - ค้นหาในร้าน (หน่วง 400ms) · เรียงลำดับ · เลื่อนโหลดเพิ่ม · ดึงลงเพื่อรีเฟรช
  * - ตัวเลขร้านเป็นค่าจริงทั้งหมด (ไม่มีอัตราตอบกลับสมมติ)
+ * - 🎨 (2026-12-19) หน้าร้านที่ผู้ขายจัดเอง (data.storefront): ธีมตามเทมเพลต (Royal Night มืด / Fresh Cream / Gallery)
+ *   ส่วนต่าง ๆ เรียงตามที่ร้านจัดบนเว็บ — แบนเนอร์ · คูปอง · หมวดหมู่ (กรองสินค้า) · สินค้าแนะนำ · โปรโมชัน · รีวิว
+ *   ปุ่มติดตามร้าน + ติดต่อร้าน · server รุ่นเก่า (ไม่มี storefront) = หน้าตาเดิมทุกอย่าง
  */
 
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
@@ -23,10 +26,39 @@ import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useAuthStore } from '@/stores/authStore';
-import { getStore, getStoreProducts, type ShopProduct, type StoreDetail } from '@/services/api/shopApi';
-import { Card3D, Chip, EmptyState, Icon, Pill, RoyalHeader, Screen, SectionHeader } from '@/components/ui';
-import { CartButton, MetaItem, ProductCard, SearchField, StoreLogo, formatThaiDateTime } from '@/components/shop';
-import { useTheme, shadowStyle, spacing, typography } from '@/theme';
+import {
+  getStore,
+  getStoreProducts,
+  isStoreClosed,
+  setStoreFollow,
+  type ShopProduct,
+  type StoreDetail,
+} from '@/services/api/shopApi';
+import { todayHoursLabel } from '@/utils/storeHours';
+import { Button3D, Card3D, Chip, EmptyState, Icon, Pill, RoyalHeader, Screen, SectionHeader } from '@/components/ui';
+import {
+  CartButton,
+  MetaItem,
+  ProductCard,
+  SearchField,
+  StoreLogo,
+  StorefrontCategories,
+  StorefrontCoupons,
+  StorefrontFeatured,
+  StorefrontPromotion,
+  StorefrontReviews,
+  StorefrontSlides,
+  formatThaiDateTime,
+  openContact,
+  storefrontTheme,
+} from '@/components/shop';
+import { VerifiedBadge, isVerifiedFlag } from '@/components/people/VerifiedBadge';
+import { TrainingSeal } from '@/components/badges/TrustSeals';
+import { parseTrainingBadge } from '@/components/badges/trainingBadge';
+import { DecoratedName } from '@/components/gifts';
+import { normalizeUserCosmetics } from '@/services/api/giftsApi';
+import { ThemeOverrideProvider, useTheme, shadowStyle, spacing, typography } from '@/theme';
+import { TourTarget } from '@/components/eve/tour/EveTour';
 
 const PER_PAGE = 20;
 
@@ -44,12 +76,28 @@ const HERO_RADIUS = 22;
 export default function StoreDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const storeId = String(id || '');
-  const { colors, gradients } = useTheme();
+  const appTheme = useTheme();
   const { width } = useWindowDimensions();
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
   const cardWidth = Math.floor((width - spacing.screen * 2 - spacing.md) / 2);
 
   const [store, setStore] = useState<StoreDetail | null>(null);
+  // ธีมของเทมเพลตร้าน (null = ธีมแอปปกติ) — ครอบทั้งจอด้วย ThemeOverrideProvider ด้านล่าง
+  const storefront = store?.storefront ?? null;
+  const storeTheme = useMemo(() => storefrontTheme(storefront), [storefront]);
+  // 🏅 สีชื่อ/ป้าย/กรอบเกียรติยศของเจ้าของร้าน (null = หัวร้านแบบเดิม)
+  const ownerCosmetics = useMemo(() => normalizeUserCosmetics(store?.owner_cosmetics), [store?.owner_cosmetics]);
+  const logoFrameColors = ownerCosmetics?.frame?.colors ?? [];
+  const { colors, gradients } = storeTheme ?? appTheme;
+  const [categoryId, setCategoryId] = useState<number | null>(null);
+  const [following, setFollowing] = useState(false);
+  const [followerCount, setFollowerCount] = useState(0);
+  const [followBusy, setFollowBusy] = useState(false);
+  const [followError, setFollowError] = useState<string | null>(null);
+  // ป้ายทองเจ้าของร้าน (ยืนยันตัวตนด้วย eKYC แล้ว) — server ส่ง owner_verified มา ห้ามเดาเอง
+  const ownerVerified = isVerifiedFlag(store?.owner_verified);
+  // ตรา "ผ่านการอบรม" ของร้าน (ห้องเรียน) — server รุ่นเก่าไม่ส่ง = null ไม่แสดง
+  const storeTraining = parseTrainingBadge(store?.training_badge, 'seller');
   const [storeError, setStoreError] = useState<{ message: string; notFound: boolean } | null>(null);
   const [products, setProducts] = useState<ShopProduct[]>([]);
   const [page, setPage] = useState(1);
@@ -86,6 +134,8 @@ export default function StoreDetailScreen() {
     if (!mountedRef.current) return;
     if (result.success && result.data) {
       setStore(result.data);
+      setFollowing(!!result.data.storefront?.is_following);
+      setFollowerCount(Number(result.data.follower_count) || 0);
       setStoreError(null);
     } else if (!result.success) {
       setStoreError({ message: result.message, notFound: result.status === 404 });
@@ -110,6 +160,7 @@ export default function StoreDetailScreen() {
         sort: sortSpec.sort,
         order: sortSpec.order,
         ...(search ? { search } : {}),
+        ...(categoryId ? { category_id: categoryId } : {}),
       });
       if (!mountedRef.current || requestId !== requestIdRef.current) return;
 
@@ -131,7 +182,7 @@ export default function StoreDetailScreen() {
       setRefreshing(false);
       setLoadingMore(false);
     },
-    [isAuthenticated, storeId, sort, search]
+    [isAuthenticated, storeId, sort, search, categoryId]
   );
 
   useEffect(() => {
@@ -145,6 +196,23 @@ export default function StoreDetailScreen() {
   const onRefresh = () => {
     loadStore();
     loadProducts('refresh', 1);
+  };
+
+  // ติดตาม/เลิกติดตาม — ระบุสถานะที่ต้องการ (กดซ้ำไม่สลับกลับ) · ปุ่มกันกดซ้อนระหว่างรอ
+  const toggleFollow = async () => {
+    if (followBusy || !/^\d+$/.test(storeId)) return;
+    const want = !following;
+    setFollowBusy(true);
+    setFollowError(null);
+    const result = await setStoreFollow(storeId, want);
+    if (!mountedRef.current) return;
+    setFollowBusy(false);
+    if (result.success && result.data) {
+      setFollowing(!!result.data.following);
+      setFollowerCount(Number(result.data.follower_count) || 0);
+    } else if (!result.success) {
+      setFollowError(result.message);
+    }
   };
 
   if (!isAuthenticated) {
@@ -176,17 +244,79 @@ export default function StoreDetailScreen() {
     );
   }
 
+  // ลำดับส่วนตามที่ร้านจัด — header = การ์ดหัวร้าน · all_products = รายการสินค้า (FlatList)
+  // แอปแสดงรายการสินค้าเสมอแม้ร้านปิดส่วนนี้บนเว็บ (ลูกค้าต้องซื้อได้) โดยวางไว้ท้ายสุดแทน
+  const sectionKeys = (storefront?.sections ?? []).map((s) => String(s.key)).filter((k) => k !== 'header');
+  const productsAt = sectionKeys.indexOf('all_products');
+  const sectionsBefore = productsAt === -1 ? sectionKeys : sectionKeys.slice(0, productsAt);
+  const sectionsAfter = productsAt === -1 ? [] : sectionKeys.slice(productsAt + 1);
+  const activeCategory = categoryId ? storefront?.categories?.find((c) => c.id === categoryId) ?? null : null;
+
+  const renderSection = (key: string) => {
+    if (!storefront) return null;
+    switch (key) {
+      case 'slider':
+        return <StorefrontSlides key={key} slides={storefront.slides} />;
+      case 'coupons':
+        return (
+          <TourTarget key={key} id="order.store.coupons">
+            <StorefrontCoupons coupons={storefront.coupons} iconUrl={storefront.section_icons?.coupons} />
+          </TourTarget>
+        );
+      case 'categories':
+        return (
+          <TourTarget key={key} id="order.store.categories">
+            <StorefrontCategories
+              title={storefront.categories_title}
+              categories={storefront.categories}
+              selected={categoryId}
+              onSelect={setCategoryId}
+              iconUrl={storefront.section_icons?.categories}
+              allIconUrl={storefront.categories_all_icon}
+            />
+          </TourTarget>
+        );
+      case 'featured_products':
+        return (
+          <TourTarget key={key} id="order.store.featured">
+            <StorefrontFeatured
+              title={storefront.featured_title}
+              products={storefront.featured}
+              iconUrl={storefront.section_icons?.featured}
+            />
+          </TourTarget>
+        );
+      case 'promotion':
+        return <StorefrontPromotion key={key} promotion={storefront.promotion} />;
+      case 'reviews':
+        return (
+          <TourTarget key={key} id="order.store.reviews">
+            <StorefrontReviews reviews={storefront.reviews} iconUrl={storefront.section_icons?.reviews} />
+          </TourTarget>
+        );
+      default:
+        return null;
+    }
+  };
+
   const rating = Number(store?.rating) || 0;
   const ratingCount = Number(store?.rating_count) || 0;
+  const todayLabel = todayHoursLabel(store?.opening_hours);
 
   const header = (
     <View>
       {/* หัวร้าน */}
+      <TourTarget id="order.store.header">
       <Card3D padding={0} radius={HERO_RADIUS} gradientBorder shadow="lg" style={styles.hero}>
         <View style={styles.bannerBox}>
-          {store?.banner ? (
+          {storefront?.header?.cover || store?.banner ? (
             <>
-              <Image source={{ uri: store.banner }} style={StyleSheet.absoluteFill} contentFit="cover" transition={150} />
+              <Image
+                source={{ uri: (storefront?.header?.cover || store?.banner) as string }}
+                style={StyleSheet.absoluteFill}
+                contentFit="cover"
+                transition={150}
+              />
               <LinearGradient colors={gradients.bannerScrim} style={StyleSheet.absoluteFill} />
             </>
           ) : (
@@ -196,9 +326,23 @@ export default function StoreDetailScreen() {
         </View>
         <View style={styles.heroBody}>
           <View style={styles.heroRow}>
-            <View style={[styles.logoFrame, { backgroundColor: colors.card }, shadowStyle('md', colors.shadowDark)]}>
-              <StoreLogo uri={store?.logo} size={72} radius={20} />
-            </View>
+            {logoFrameColors.length > 0 ? (
+              // 🏅 กรอบเกียรติยศรอบโลโก้ร้าน (ไล่สีตามของที่ได้รับ)
+              <LinearGradient
+                colors={(logoFrameColors.length === 1 ? [logoFrameColors[0], logoFrameColors[0]] : logoFrameColors) as [string, string, ...string[]]}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 1 }}
+                style={[styles.logoFrame, styles.logoFrameHonor, shadowStyle('md', colors.shadowDark)]}
+                accessible
+                accessibilityLabel={`กรอบ${ownerCosmetics!.frame!.name_th} ได้รับจาก ${ownerCosmetics!.frame!.given_by}`}
+              >
+                <StoreLogo uri={store?.logo} size={72} radius={20} />
+              </LinearGradient>
+            ) : (
+              <View style={[styles.logoFrame, { backgroundColor: colors.card }, shadowStyle('md', colors.shadowDark)]}>
+                <StoreLogo uri={store?.logo} size={72} radius={20} />
+              </View>
+            )}
             {!!store?.joinedAt && (
               <MetaItem
                 icon="calendar-blank"
@@ -210,26 +354,97 @@ export default function StoreDetailScreen() {
           </View>
 
           <View style={styles.nameRow}>
-            <Text numberOfLines={2} style={[typography.serif, styles.name, { color: colors.textStrong }]}>
-              {store?.name || 'ร้านค้า'}
-            </Text>
+            <DecoratedName
+              name={store?.name || 'ร้านค้า'}
+              cosmetics={ownerCosmetics}
+              numberOfLines={2}
+              badgeSize={22}
+              style={[typography.serif, styles.name, { color: colors.textStrong }]}
+            />
             {store?.is_verified && <Icon name="seal-check" size={20} color={colors.goldDeep} weight="fill" />}
           </View>
 
-          {(store?.is_verified || store?.rider_delivery || store?.cod_available) && (
+          {(store?.is_verified || ownerVerified || !!storeTraining || store?.rider_delivery || store?.cod_available) && (
             <View style={styles.pills}>
               {store?.is_verified && <Pill label="ร้านยืนยันแล้ว" tone="success" icon="seal-check" />}
+              {ownerVerified && (
+                <View style={styles.ownerBadge} accessible accessibilityLabel="เจ้าของร้านยืนยันตัวตนแล้ว">
+                  <VerifiedBadge size={15} />
+                  <Text style={[typography.caption, { color: colors.success }]}>เจ้าของร้านยืนยันตัวตนแล้ว</Text>
+                </View>
+              )}
+              {!!storeTraining && (
+                <TrainingSeal size={15} withLabel label={storeTraining.label} needsRefresh={storeTraining.needs_refresh} />
+              )}
               {store?.rider_delivery && <Pill label="ไรเดอร์ส่ง" tone="gold" icon="moped" />}
-              {store?.cod_available && <Pill label="เก็บเงินปลายทาง" tone="info" icon="money" />}
+              {/* (2026-12-20) ไม่มีเก็บเงินปลายทางแล้วตั้งแต่ 2026-12-17 — เลิกแสดงป้ายนี้ */}
             </View>
           )}
 
-          {!!store?.description && (
+          {isStoreClosed(store) ? (
+            <View
+              style={[styles.closedBanner, { backgroundColor: colors.dangerSoft }]}
+              accessible
+              accessibilityRole="alert"
+              accessibilityLabel={`ร้านปิดอยู่ ${store?.closed_reason ?? ''}`}
+            >
+              <Icon name="clock" size={18} color={colors.danger} />
+              <View style={styles.flexOne}>
+                <Text style={[typography.bodyStrong, { color: colors.danger }]}>ร้านปิดอยู่</Text>
+                <Text style={[typography.caption, { color: colors.text }]}>
+                  {store?.closed_reason || 'ตอนนี้ร้านยังไม่รับออเดอร์ ดูสินค้าไว้ก่อนได้ แล้วกลับมาสั่งตอนร้านเปิดนะ'}
+                </Text>
+                {!!todayLabel && <Text style={[typography.micro, { color: colors.textMuted }]}>{todayLabel}</Text>}
+              </View>
+            </View>
+          ) : todayLabel ? (
+            <View style={styles.hoursLine}>
+              <Icon name="clock" size={14} color={colors.success} />
+              <Text style={[typography.caption, { color: colors.textMuted }]}>{todayLabel}</Text>
+            </View>
+          ) : null}
+
+          {!!store?.description && storefront?.header?.show_description !== false && (
             <Text numberOfLines={4} style={[typography.bodySm, styles.description, { color: colors.textMuted }]}>
               {store.description}
             </Text>
           )}
 
+          {!!storefront && (!storefront.is_owner || !!storefront.contact) && (
+            <TourTarget id="order.store.actions">
+            <View style={styles.actions}>
+              {!storefront.is_owner && (
+              <Button3D
+                title={following ? 'ติดตามแล้ว' : 'ติดตามร้าน'}
+                icon={following ? 'check' : 'plus'}
+                variant={following ? 'secondary' : 'primary'}
+                size="sm"
+                loading={followBusy}
+                onPress={toggleFollow}
+                accessibilityLabel={following ? 'เลิกติดตามร้านนี้' : 'ติดตามร้านนี้'}
+                style={styles.flexOne}
+              />
+              )}
+              {!!storefront.contact && (
+                <Button3D
+                  title={storefront.contact.label}
+                  icon={storefront.contact.href.startsWith('tel:') ? 'phone' : 'chat-circle-dots'}
+                  variant="secondary"
+                  size="sm"
+                  onPress={() => openContact(storefront.contact?.href)}
+                  style={styles.flexOne}
+                />
+              )}
+            </View>
+            </TourTarget>
+          )}
+          {!!followError && (
+            <Text accessibilityRole="alert" style={[typography.caption, styles.followError, { color: colors.danger }]}>
+              {followError}
+            </Text>
+          )}
+
+          {storefront?.header?.show_stats !== false && (
           <View style={[styles.stats, { borderTopColor: colors.divider }]}>
             <View style={styles.stat}>
               <Text style={[typography.h3, styles.statValue, { color: colors.textStrong }]}>{Number(store?.product_count) || 0}</Text>
@@ -247,27 +462,40 @@ export default function StoreDetailScreen() {
             </View>
             <View style={[styles.statDivider, { backgroundColor: colors.divider }]} />
             <View style={styles.stat}>
-              <Text style={[typography.h3, styles.statValue, { color: colors.textStrong }]}>{Number(store?.follower_count) || 0}</Text>
+              <Text style={[typography.h3, styles.statValue, { color: colors.textStrong }]}>{followerCount}</Text>
               <Text style={[typography.micro, { color: colors.textMuted }]}>ผู้ติดตาม</Text>
             </View>
           </View>
+          )}
         </View>
       </Card3D>
+      </TourTarget>
+
+      {/* ส่วนที่ร้านจัดไว้ก่อน "สินค้าทั้งหมด" */}
+      {sectionsBefore.map(renderSection)}
 
       {/* ค้นหาในร้าน */}
-      <SearchField
-        value={searchInput}
-        onChangeText={setSearchInput}
-        placeholder="ค้นหาสินค้าในร้านนี้"
-        returnKeyType="search"
-        onSubmitEditing={() => setSearch(searchInput.trim())}
-        accessibilityLabel="ค้นหาสินค้าในร้าน"
-        maxLength={100}
+      <TourTarget id="order.store.filter">
+        <SearchField
+          value={searchInput}
+          onChangeText={setSearchInput}
+          placeholder="ค้นหาสินค้าในร้านนี้"
+          returnKeyType="search"
+          onSubmitEditing={() => setSearch(searchInput.trim())}
+          accessibilityLabel="ค้นหาสินค้าในร้าน"
+          maxLength={100}
+        />
+      </TourTarget>
+
+      <SectionHeader
+        title={search ? `ผลการค้นหา "${search}"` : activeCategory ? `หมวด ${activeCategory.name}` : 'สินค้าในร้าน'}
+        actionLabel={activeCategory ? 'ดูทั้งหมด' : undefined}
+        onAction={activeCategory ? () => setCategoryId(null) : undefined}
+        style={styles.section}
       />
 
-      <SectionHeader title={search ? `ผลการค้นหา "${search}"` : 'สินค้าในร้าน'} style={styles.section} />
-
       {/* เรียงลำดับ */}
+      <TourTarget id="order.store.sort">
       <View style={styles.sortRow}>
         <View style={[styles.sortIcon, { backgroundColor: colors.card, borderColor: colors.border }]}>
           <Icon name="sliders-horizontal" size={16} color={colors.goldDeep} weight="bold" />
@@ -278,17 +506,27 @@ export default function StoreDetailScreen() {
           ))}
         </ScrollView>
       </View>
+      </TourTarget>
     </View>
   );
 
   return (
+    <ThemeOverrideProvider theme={storeTheme}>
     <Screen title={store?.name || 'ร้านค้า'} scroll={false} right={<CartButton />}>
       <FlatList
         data={products}
         keyExtractor={(item) => String(item.id)}
         numColumns={2}
         columnWrapperStyle={styles.column}
-        renderItem={({ item }) => <ProductCard product={item} width={cardWidth} />}
+        renderItem={({ item, index }) =>
+          index === 0 ? (
+            <TourTarget id="order.store.grid">
+              <ProductCard product={item} width={cardWidth} />
+            </TourTarget>
+          ) : (
+            <ProductCard product={item} width={cardWidth} />
+          )
+        }
         ListHeaderComponent={header}
         ListEmptyComponent={
           loading ? (
@@ -296,15 +534,23 @@ export default function StoreDetailScreen() {
           ) : productsError ? (
             <EmptyState compact variant="error" message={productsError} onAction={() => loadProducts('initial', 1)} />
           ) : (
-            <EmptyState
-              compact
-              art="bag"
-              title={search ? 'ไม่พบสินค้าที่ค้นหา' : 'ร้านนี้ยังไม่มีสินค้า'}
-              message={search ? 'ลองใช้คำค้นอื่นนะ' : 'แวะมาดูใหม่เร็วๆ นี้นะ'}
-            />
+            <TourTarget id="order.store.empty">
+              <EmptyState
+                compact
+                art="bag"
+                title={search ? 'ไม่พบสินค้าที่ค้นหา' : activeCategory ? 'หมวดนี้ยังไม่มีสินค้า' : 'ร้านนี้ยังไม่มีสินค้า'}
+                message={search ? 'ลองใช้คำค้นอื่นนะ' : activeCategory ? 'ลองดูหมวดอื่นของร้านนะ' : 'แวะมาดูใหม่เร็วๆ นี้นะ'}
+              />
+            </TourTarget>
           )
         }
-        ListFooterComponent={loadingMore ? <ActivityIndicator color={colors.gold} style={styles.footer} /> : <View style={styles.footerSpace} />}
+        ListFooterComponent={
+          <View>
+            {loadingMore ? <ActivityIndicator color={colors.gold} style={styles.footer} /> : null}
+            {sectionsAfter.length > 0 && <View style={styles.after}>{sectionsAfter.map(renderSection)}</View>}
+            <View style={styles.footerSpace} />
+          </View>
+        }
         contentContainerStyle={styles.list}
         onEndReached={() => {
           if (hasMore && !loadingMore && !loading && !refreshing) loadProducts('more', page + 1);
@@ -323,10 +569,39 @@ export default function StoreDetailScreen() {
         showsVerticalScrollIndicator={false}
       />
     </Screen>
+    </ThemeOverrideProvider>
   );
 }
 
 const styles = StyleSheet.create({
+  closedBanner: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: spacing.sm,
+    padding: spacing.md,
+    borderRadius: 14,
+    marginTop: spacing.md,
+  },
+  hoursLine: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    marginTop: spacing.sm,
+  },
+  flexOne: {
+    flex: 1,
+  },
+  actions: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+    marginTop: spacing.md,
+  },
+  followError: {
+    marginTop: spacing.xs,
+  },
+  after: {
+    marginTop: spacing.xl,
+  },
   list: {
     paddingHorizontal: spacing.screen,
     paddingTop: spacing.md,
@@ -359,6 +634,10 @@ const styles = StyleSheet.create({
     padding: 3,
     borderRadius: 23,
   },
+  logoFrameHonor: {
+    padding: 4,
+    borderRadius: 24,
+  },
   joined: {
     flex: 1,
     marginBottom: spacing.xs,
@@ -368,6 +647,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 6,
     marginTop: spacing.md,
+  },
+  ownerBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
   },
   name: {
     flexShrink: 1,

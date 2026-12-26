@@ -4,6 +4,7 @@ namespace App\Services\Rider;
 
 use App\Exceptions\HandoverException;
 use App\Exceptions\RiderJobException;
+use App\Models\BrandErrand;
 use App\Models\DeliveryHandover;
 use App\Models\EarningsLedger;
 use App\Models\FreshMarketOrder;
@@ -14,11 +15,14 @@ use App\Models\RiderHeart;
 use App\Models\RiderJob;
 use App\Models\User;
 use App\Models\WalletTransaction;
+use App\Services\Classroom\TrainingBadge;
 use App\Services\DeliveryFeeCalculator;
+use App\Services\Ekyc\EkycService;
 use App\Services\FreshMarketService;
 use App\Services\Media\ProfilePhotoService;
 use App\Services\NotificationService;
 use App\Services\RiderEarningService;
+use App\Services\RiderGpsTrackingService;
 use App\Services\RiderJobService;
 use App\Services\RiderNotificationService;
 use Illuminate\Database\Eloquent\Model;
@@ -35,14 +39,16 @@ use Illuminate\Support\Facades\Storage;
  * กติกาเจ้าของระบบ: เงินผู้ซื้อพักไว้ ไม่แบ่งให้ใคร (ร้าน/ไรเดอร์/ผู้แนะนำ/เงินคืน) จนกว่าส่งมอบสำเร็จ
  *
  * ปิดงานได้ 4 ทาง:
- *   1. สแกนใส่กัน — ไรเดอร์สแกน QR ของผู้ซื้อ (หรือกรอกรหัส 6 หลักของผู้ซื้อ)
- *      + ผู้ซื้อสแกน QR ของไรเดอร์ (หรือกรอกรหัส 6 หลักของไรเดอร์)
- *      ครบสองฝ่าย → งาน delivering → delivered → completed + การส่งมอบ completed ใน transaction เดียว
+ *   1. ไรเดอร์สแกน QR ของผู้ซื้อ (หรือกรอกรหัส 6 หลักของผู้ซื้อ) ในรัศมีจุดส่ง → ปิดงานทันที
+ *      (2026-12-17 กติกาเจ้าของระบบ — เดิมต้องสแกนใส่กันสองฝ่าย) งาน delivering → delivered → completed
+ *      + การส่งมอบ completed ใน transaction เดียว · ผู้ซื้อสแกน QR ของไรเดอร์ก่อนได้ (ไม่บังคับ) แล้วไรเดอร์สแกนปิด
  *   2. ผู้ซื้อไม่ออกมารับ — รูปรอบ 1 ที่จุดส่ง (เริ่มนับรอ) → ครบเวลารอ → รูปรอบ 2 → งาน awaiting_release
  *      (ไรเดอร์ว่างรับงานใหม่) → ปลดเงินอัตโนมัติเมื่อครบ rider.handover_auto_release_hours ถ้าผู้ซื้อไม่ร้องเรียน
  *   3. ผู้ซื้อกด "ได้รับของแล้ว" ระหว่างทางสำรอง (รอผู้รับ/วางของแล้ว) → ปิดทันที (method buyer_confirm)
  *      ผู้ซื้อสแกน QR/กรอกรหัสของไรเดอร์ระหว่างไรเดอร์รอผู้รับ → ปิดทันทีเช่นกัน (method qr/code — รอบแก้ 2)
  *      ผู้ซื้อยืนยันแล้วแต่ไรเดอร์ยืนยันไม่ได้ → ปลดอัตโนมัติหลัง rider.handover_buyer_confirmed_release_minutes (รอบแก้ 2)
+ *      งานค้างจากกติกาเดิม (ไรเดอร์สแกนแล้ว ผู้ซื้อไม่สแกนกลับ) → ปลดอัตโนมัติหลัง
+ *      rider.handover_rider_confirmed_release_minutes นับจาก rider_confirmed_at ถ้าผู้ซื้อไม่ร้องเรียน
  *   4. ร้องเรียน → ไรเดอร์ถูกปล่อย (งาน awaiting_release) → แอดมินตัดสิน: ปล่อยเงิน หรือคืนเงินผู้ซื้อเต็มจำนวน
  *
  * รอบแก้ 2: ระหว่างเงินพักรอตัดสิน (วางของแล้ว/ร้องเรียน/ผู้ซื้อยืนยันแล้ว) การยกเลิก/คืนเงินทางปกติถูกปฏิเสธ
@@ -77,6 +83,9 @@ class HandoverService
     public const SOURCE_SHOP = 'shop';
 
     public const SOURCE_FRESH_MARKET = 'fresh-market';
+
+    /** ฝากซื้อจากสาขาแบรนด์ (BrandErrand) */
+    public const SOURCE_BRAND_ERRAND = 'brand-errand';
 
     public const DISPUTE_REASONS = ['not_received', 'wrong_item', 'damaged', 'other'];
 
@@ -208,6 +217,12 @@ class HandoverService
             }
 
             $this->assertScannable($lockedJob, $locked);
+
+            // (2026-12-17) ไรเดอร์สแกน = ปิดงานทันที → ผู้ซื้อมักสแกนคนเดียว (ยังไม่มี rider_confirmed)
+            // ออเดอร์ถูกยกเลิก/คืนเงินแล้ว → ห้ามบันทึก buyer_confirmed (ไม่งั้นค้างรอปลดเงินอัตโนมัติที่ไม่มีวันสำเร็จ)
+            if ($this->sourceClosed($lockedJob, true)) {
+                throw HandoverException::notReady('ออเดอร์นี้ถูกยกเลิกหรือคืนเงินไปแล้ว ปิดการส่งมอบไม่ได้ หากมีปัญหากรุณาติดต่อทีมงาน');
+            }
 
             $locked->buyer_confirmed_at = now();
 
@@ -483,16 +498,13 @@ class HandoverService
                 'method' => $method,
             ]);
 
-            if ($locked->buyer_confirmed_at !== null) {
-                $this->completeLocked($lockedJob, $locked, $method);
+            // (2026-12-17 กติกาเจ้าของระบบ) ไรเดอร์สแกน QR/รหัสของผู้ซื้อที่จุดส่ง = ปิดงานทันที
+            // ผู้ซื้อยื่น QR ที่หมุนเวียนบนจอตัวเองให้สแกน (หรืออ่านรหัสให้) = ยืนยันว่าได้รับของแล้ว
+            // ไม่ต้องรอผู้ซื้อสแกน QR ของไรเดอร์กลับ (เดิมต้องสแกนใส่กัน งานค้างที่ rider_confirmed เมื่อผู้ซื้อไม่สแกนกลับ)
+            // → แบ่งเงินร้าน + จ่ายไรเดอร์ + คำนวณคอมสายงาน ตามปกติ (afterCompleted / OrderObserver)
+            $this->completeLocked($lockedJob, $locked, $method);
 
-                return true;
-            }
-
-            $locked->status = DeliveryHandover::STATUS_RIDER_CONFIRMED;
-            $locked->save();
-
-            return false;
+            return true;
         });
 
         $job->refresh()->unsetRelation('handover');
@@ -663,6 +675,8 @@ class HandoverService
      *   2. รอบแก้ 2 (B3): ผู้ซื้อยืนยันรับของแล้ว (buyer_confirmed) แต่ไรเดอร์ไม่ได้ยืนยันจนครบเวลา
      *      (rider.handover_buyer_confirmed_release_minutes) → completed (method เดิม qr/code) — ผู้ซื้อยืนยันรับของแล้ว
      *      ค่าส่งไรเดอร์ไม่ควรขึ้นกับมือถือไรเดอร์
+     *   3. (2026-12-17) ไรเดอร์สแกน QR/รหัสของผู้ซื้อในรัศมีจุดส่งแล้ว (rider_confirmed) แต่ผู้ซื้อไม่สแกนกลับ
+     *      และไม่ร้องเรียนจนครบ rider.handover_rider_confirmed_release_minutes → completed (method เดิม qr/code)
      *
      * รอบแก้ 2 (B5): ตรวจซ้ำหลังล็อกแถวงาน + ล็อกแถวออเดอร์ — ออเดอร์ถูกยกเลิก/คืนเงินไปแล้ว = ห้ามจ่ายไรเดอร์
      * → ปิดงานเป็นส่งไม่สำเร็จ + ปิดเรื่องการส่งมอบ (closeLockedForClosedSource) แล้วแจ้งไรเดอร์/แอดมิน
@@ -695,12 +709,29 @@ class HandoverService
             ->limit($limit)
             ->pluck('rider_job_id');
 
+        // (2026-12-17) งานค้างจากกติกาเดิม (ต้องสแกนใส่กัน): ไรเดอร์สแกนยืนยันในรัศมีจุดส่งแล้ว แต่ผู้ซื้อไม่สแกนกลับ
+        // กติกาใหม่ไรเดอร์สแกน = ปิดงานทันที จึงไม่มีงานใหม่เข้าสถานะนี้ — นับเวลาจาก rider_confirmed_at
+        // (แถวเก่าไม่มี auto_release_at) ครบเวลาและไม่ร้องเรียน → ปิดงาน แบ่งเงินตามปกติ
+        $riderConfirmedIds = DeliveryHandover::query()
+            ->where('status', DeliveryHandover::STATUS_RIDER_CONFIRMED)
+            ->whereNotNull('rider_confirmed_at')
+            ->where('rider_confirmed_at', '<=', now()->subMinutes($this->riderConfirmedReleaseMinutes()))
+            ->whereNull('buyer_confirmed_at')
+            ->whereNull('disputed_at')
+            ->whereIn('rider_job_id', RiderJob::query()->whereIn('status', self::JOB_HANDOVER_STATUSES)->select('id'))
+            ->orderBy('rider_confirmed_at')
+            ->limit($limit)
+            ->pluck('rider_job_id');
+
         $candidates = [];
         foreach ($fallbackIds as $jobId) {
             $candidates[] = [(int) $jobId, 'fallback'];
         }
         foreach ($buyerConfirmedIds as $jobId) {
             $candidates[] = [(int) $jobId, 'buyer_confirmed'];
+        }
+        foreach ($riderConfirmedIds as $jobId) {
+            $candidates[] = [(int) $jobId, 'rider_confirmed'];
         }
 
         $released = 0;
@@ -732,7 +763,8 @@ class HandoverService
                     if ($mode === 'fallback') {
                         $this->completeLocked($lockedJob, $locked, 'fallback', DeliveryHandover::STATUS_RELEASED);
                     } else {
-                        // ไรเดอร์ไม่ได้ยืนยัน → ไม่มีพิกัดตอนส่ง (completeHandoverLocked รับค่าว่างได้)
+                        // buyer_confirmed: ไรเดอร์ไม่ได้ยืนยัน → ไม่มีพิกัดตอนส่ง (completeHandoverLocked รับค่าว่างได้)
+                        // rider_confirmed: ใช้พิกัดตอนไรเดอร์สแกน (completeLocked อ่านจาก rider_confirm_*)
                         $this->completeLocked($lockedJob, $locked, $locked->method === 'code' ? 'code' : 'qr');
                     }
 
@@ -759,11 +791,24 @@ class HandoverService
     /**
      * ครบเงื่อนไขปลดเงินอัตโนมัติไหม (เรียกหลังล็อกคู่แล้ว)
      *
-     * @param  string  $mode  fallback | buyer_confirmed
+     * @param  string  $mode  fallback | buyer_confirmed | rider_confirmed
      */
     private function dueForAutoRelease(RiderJob $lockedJob, DeliveryHandover $locked, string $mode): bool
     {
-        if ($locked->disputed_at !== null || $locked->auto_release_at === null || $locked->auto_release_at->isFuture()) {
+        if ($locked->disputed_at !== null) {
+            return false;
+        }
+
+        // งานค้างจากกติกาเดิม: นับจากเวลาที่ไรเดอร์สแกน (แถวเก่าไม่มี auto_release_at)
+        if ($mode === 'rider_confirmed') {
+            return $locked->status === DeliveryHandover::STATUS_RIDER_CONFIRMED
+                && $locked->rider_confirmed_at !== null
+                && $locked->rider_confirmed_at->lte(now()->subMinutes($this->riderConfirmedReleaseMinutes()))
+                && $locked->buyer_confirmed_at === null
+                && in_array($lockedJob->status, self::JOB_HANDOVER_STATUSES, true);
+        }
+
+        if ($locked->auto_release_at === null || $locked->auto_release_at->isFuture()) {
             return false;
         }
 
@@ -776,6 +821,15 @@ class HandoverService
             && $locked->buyer_confirmed_at !== null
             && $locked->rider_confirmed_at === null
             && in_array($lockedJob->status, self::JOB_HANDOVER_STATUSES, true);
+    }
+
+    /**
+     * ไรเดอร์สแกนยืนยันแล้วแต่ผู้ซื้อไม่สแกนกลับ → ปลดเงินอัตโนมัติหลังกี่นาที (ผู้ซื้อร้องเรียนได้ก่อนเวลานี้)
+     * (rider.handover_rider_confirmed_release_minutes ค่าเริ่มต้น 60 · ขั้นต่ำ 10)
+     */
+    public function riderConfirmedReleaseMinutes(): int
+    {
+        return max(10, $this->config->intSetting('rider.handover_rider_confirmed_release_minutes'));
     }
 
     /**
@@ -843,6 +897,9 @@ class HandoverService
         $handover = $job->handover()->first();
         $riderHoldsItem = $handover ? ! $this->itemLeftWithBuyer($job, $handover) : true;
         $riderUserId = $this->riderUserIdFor($job);
+        // งานล้มหลังรับของ → ระบบจ่ายค่าวิ่งครึ่งหนึ่งเอง (2026-12-19 ข้อ 9) · ข้อความต้องตรงกับที่จ่ายจริง
+        $halfNotice = RiderEarningService::failedHalfFeeNotice($job);
+        $riderPayText = $halfNotice ?? 'ทีมงานจะติดต่อเรื่องค่าวิ่ง';
 
         if ($riderUserId) {
             $this->notifier->notifyUsers(
@@ -850,8 +907,8 @@ class HandoverService
                 'handover_resolved',
                 'ออเดอร์ถูกยกเลิก',
                 $riderHoldsItem
-                    ? "ออเดอร์ของงาน #{$job->job_number} ถูกยกเลิกและคืนเงินผู้ซื้อแล้ว กรุณานำสินค้าคืนร้าน ทีมงานจะติดต่อเรื่องค่าวิ่ง"
-                    : "ออเดอร์ของงาน #{$job->job_number} ถูกยกเลิกและคืนเงินผู้ซื้อแล้ว ไม่ต้องนำสินค้าคืนร้าน ทีมงานจะติดต่อเรื่องค่าวิ่ง",
+                    ? "ออเดอร์ของงาน #{$job->job_number} ถูกยกเลิกและคืนเงินผู้ซื้อแล้ว กรุณานำสินค้าคืนร้าน {$riderPayText}"
+                    : "ออเดอร์ของงาน #{$job->job_number} ถูกยกเลิกและคืนเงินผู้ซื้อแล้ว ไม่ต้องนำสินค้าคืนร้าน {$riderPayText}",
                 $this->pushData($job, 'rider', ['resolution' => 'refund']),
                 null,
                 'high',
@@ -860,7 +917,8 @@ class HandoverService
 
         $this->notifier->notifyAdmins(
             'ปิดงานส่งมอบ: ออเดอร์ถูกยกเลิกก่อนปลดเงิน',
-            "งาน #{$job->job_number}: {$reason} — ไรเดอร์ยังไม่ได้ค่าส่ง กรุณาตรวจสอบค่าวิ่งให้ไรเดอร์"
+            "งาน #{$job->job_number}: {$reason} — "
+                .($halfNotice !== null ? $halfNotice.' ไม่ต้องจ่ายเพิ่มเอง' : 'ไรเดอร์ยังไม่ได้ค่าส่ง กรุณาตรวจสอบค่าวิ่งให้ไรเดอร์')
                 .($riderHoldsItem ? ' และประสานนำสินค้าคืนร้าน' : ' (สินค้าอยู่กับผู้ซื้อแล้ว)'),
             array_merge($this->pushBase($job), ['resolution' => 'refund']),
             $this->adminJobUrl($job),
@@ -900,6 +958,8 @@ class HandoverService
             if ($this->sourceClosed($lockedJob, true)) {
                 throw HandoverException::notReady('ออเดอร์นี้ถูกยกเลิกหรือคืนเงินไปแล้ว ปล่อยเงินไม่ได้ (ใช้ "คืนเงินผู้ซื้อ" เพื่อปิดเรื่อง)');
             }
+
+            $this->repointFreshMarketOrder($lockedJob);
 
             $locked->forceFill([
                 'resolved_at' => now(),
@@ -998,8 +1058,10 @@ class HandoverService
                     }
                     $source->fresh()->cancel($reason, (int) $admin->id, 'admin');
                 } elseif ($source instanceof FreshMarketOrder) {
-                    // ออเดอร์ตลาดสดเป็น delivery_failed แล้ว (hook ของงาน) → cancelOrder ไม่คืนสต็อกเอง
+                    // ออเดอร์ตลาดไทยพร้อมเป็น delivery_failed แล้ว (hook ของงาน) → cancelOrder ไม่คืนสต็อกเอง
                     app(FreshMarketService::class)->cancelOrder($source->fresh(), $reason, 'admin', $admin);
+                } elseif ($source instanceof BrandErrand) {
+                    app(\App\Services\BrandErrandService::class)->resolveReview($source, 'refund', $admin, $note);
                 }
             });
         });
@@ -1105,7 +1167,7 @@ class HandoverService
      * ออเดอร์นี้มีงานไรเดอร์ที่ "เงินพักรอตัดสินการส่งมอบ" อยู่หรือไม่ → ข้อความไทยสำหรับปฏิเสธ (null = ยกเลิก/คืนเงินทางปกติได้)
      *
      * พักอยู่ = ไรเดอร์วางของแล้วรอปลดเงิน (awaiting_release) · ผู้ซื้อร้องเรียนค้างอยู่ · ผู้ซื้อยืนยันรับของแล้วแต่งานยังไม่ปิด
-     * ระหว่างนี้การยกเลิก/คืนเงินทางปกติ (ผู้ซื้อ/ร้าน/แอดมิน/ตลาดสด) ถูกปฏิเสธ — เรื่องเงินและสต็อกตัดสินที่แผง
+     * ระหว่างนี้การยกเลิก/คืนเงินทางปกติ (ผู้ซื้อ/ร้าน/แอดมิน/ตลาดไทยพร้อม) ถูกปฏิเสธ — เรื่องเงินและสต็อกตัดสินที่แผง
      * "การส่งมอบ" ของงานไรเดอร์ (adminRelease / adminRefund) เท่านั้น (ไม่งั้นไรเดอร์ถูกสั่งให้นำของคืนร้านทั้งที่ของอยู่กับผู้ซื้อ
      * สต็อกถูกคืน และไรเดอร์ไม่ได้ค่าส่ง)
      *
@@ -1400,15 +1462,17 @@ class HandoverService
     }
 
     /**
-     * หลัง commit: จ่ายไรเดอร์ → ปิดออเดอร์ตลาดสด (โอนเงินร้าน) → แจ้งผู้ซื้อ/ไรเดอร์/ร้าน (ครั้งเดียวต่อการปิด)
+     * หลัง commit: จ่ายไรเดอร์ → ปิดออเดอร์ตลาดไทยพร้อม (โอนเงินร้าน) → แจ้งผู้ซื้อ/ไรเดอร์/ร้าน (ครั้งเดียวต่อการปิด)
      */
     private function afterCompleted(RiderJob $job, bool $notify = true): void
     {
-        $this->jobs->settleEarnings($job);
+        // ไรเดอร์ได้ข้อความเรื่องรายได้จากการส่งมอบอยู่แล้ว (ด้านล่าง "ส่งมอบสำเร็จ รายได้ ฿X เข้ากระเป๋าแล้ว"
+        // หรือ notifyResolved ตอนแอดมินปล่อย) → ปิดแจ้งเงินเข้าของ RiderEarningService ไม่ให้ push ซ้ำ
+        $this->jobs->settleEarnings($job, false);
 
         $source = $job->deliverableSource();
 
-        // ตลาดสด: ผู้ซื้อยืนยันด้วยการสแกนแล้ว (หรือครบเวลา/แอดมินปล่อย) → ปิดออเดอร์ โอนเงินร้านทันที
+        // ตลาดไทยพร้อม: ผู้ซื้อยืนยันด้วยการสแกนแล้ว (หรือครบเวลา/แอดมินปล่อย) → ปิดออเดอร์ โอนเงินร้านทันที
         if ($source instanceof FreshMarketOrder) {
             try {
                 $order = $source->fresh();
@@ -1429,7 +1493,7 @@ class HandoverService
         $buyerId = $this->buyerUserIdFor($fresh);
         $riderUserId = $this->riderUserIdFor($fresh);
         $sellerIds = $this->sellerUserIdsFor($fresh);
-        $earned = round((float) $fresh->rider_earnings + $this->riderBonus($fresh), 2);
+        $earned = round((float) $fresh->rider_earnings + $this->riderBonus($fresh) + (float) $fresh->carry_fee, 2);
 
         $this->notifier->notifyUsers(
             [$buyerId],
@@ -1478,9 +1542,11 @@ class HandoverService
             $buyerMessage = $alreadyClosed
                 ? "ทีมงานปิดเรื่องร้องเรียนแล้ว {$orderText}ถูกยกเลิกและคืนเงินให้คุณไปก่อนหน้านี้ งาน #{$job->job_number}"
                 : "ทีมงานตรวจสอบแล้ว ยกเลิก{$orderText}และคืนเงินเต็มจำนวน (รวมค่าส่ง) เข้ากระเป๋าเงินของคุณแล้ว งาน #{$job->job_number}";
+            // งานล้มหลังรับของ → ระบบจ่ายค่าวิ่งครึ่งหนึ่งเอง · ไม่เข้าเกณฑ์ = ไม่มีรายได้ค่าส่งเหมือนเดิม
+            $riderPayText = RiderEarningService::failedHalfFeeNotice($job) ?? 'งานนี้ไม่มีรายได้ค่าส่ง';
             $riderMessage = $riderHoldsItem
-                ? "ทีมงานตัดสินคืนเงินผู้ซื้อ ออเดอร์ถูกยกเลิก กรุณานำสินค้าคืนร้าน งานนี้ไม่มีรายได้ค่าส่ง งาน #{$job->job_number}"
-                : "ทีมงานตัดสินคืนเงินผู้ซื้อ งานนี้ไม่มีรายได้ค่าส่ง งาน #{$job->job_number}";
+                ? "ทีมงานตัดสินคืนเงินผู้ซื้อ ออเดอร์ถูกยกเลิก กรุณานำสินค้าคืนร้าน {$riderPayText} งาน #{$job->job_number}"
+                : "ทีมงานตัดสินคืนเงินผู้ซื้อ {$riderPayText} งาน #{$job->job_number}";
             $sellerMessage = "ทีมงานตัดสินคืนเงินผู้ซื้อ {$orderText}ถูกยกเลิก ไม่มีรายได้จากออเดอร์นี้ งาน #{$job->job_number}";
         } else {
             $buyerMessage = "ทีมงานตรวจสอบแล้ว ยืนยันว่าส่งมอบสำเร็จ งาน #{$job->job_number}";
@@ -1513,6 +1579,9 @@ class HandoverService
      */
     private function lockPair(RiderJob $job): array
     {
+        // ออเดอร์ก่อนงาน: ปิดงาน/ปลดเงินแตะออเดอร์ต่อ (sourceClosed/completeLocked) · ยกเลิกออเดอร์ล็อกออเดอร์ก่อนเหมือนกัน
+        $job->lockSourceForUpdate();
+
         /** @var RiderJob|null $lockedJob */
         $lockedJob = RiderJob::whereKey($job->id)->lockForUpdate()->first();
         if (! $lockedJob) {
@@ -1642,7 +1711,7 @@ class HandoverService
         $geofence = max(10, $this->config->intSetting('rider.handover_geofence_m'));
 
         if ($distance > $geofence) {
-            throw HandoverException::tooFar($distance, $geofence);
+            throw HandoverException::tooFar($distance, $geofence, RiderGpsTrackingService::preciseLocationHint($rider));
         }
 
         $serverDistance = $this->serverDistanceToDropoff($job, $rider);
@@ -1719,13 +1788,14 @@ class HandoverService
     /**
      * ออเดอร์ของผู้ซื้อคนนี้ + งานไรเดอร์ล่าสุดของออเดอร์
      *
-     * @return array{0: Order|FreshMarketOrder, 1: RiderJob}
+     * @return array{0: Order|FreshMarketOrder|BrandErrand, 1: RiderJob}
      */
     private function resolveBuyerJob(User $buyer, string $source, int $orderId): array
     {
         $order = match ($source) {
             self::SOURCE_SHOP => Order::whereKey($orderId)->where('user_id', $buyer->id)->first(),
             self::SOURCE_FRESH_MARKET => FreshMarketOrder::whereKey($orderId)->where('buyer_id', $buyer->id)->first(),
+            self::SOURCE_BRAND_ERRAND => BrandErrand::whereKey($orderId)->where('buyer_id', $buyer->id)->first(),
             default => null,
         };
 
@@ -1906,6 +1976,10 @@ class HandoverService
             'id' => (int) $rider->id,
             'display_name' => self::shortName((string) $rider->full_name),
             'photo_url' => $rider->user ? app(ProfilePhotoService::class)->urlFor($rider->user, $viewer) : null,
+            // 🪪 ป้ายทอง "ยืนยันตัวตนแล้ว"
+            'verified' => EkycService::badge($rider->user),
+            // 🎓 ป้าย "ผ่านการอบรมไรเดอร์" (ยังไม่ผ่าน = null)
+            'training_badge' => TrainingBadge::for((int) $rider->user_id, 'rider'),
             'vehicle_type' => $rider->vehicle_type,
             'vehicle_label' => $vehicleLabel !== '' ? $vehicleLabel : $rider->vehicle_type_text,
             'plate_masked' => self::maskPlate($rider->vehicle_plate),
@@ -1926,6 +2000,9 @@ class HandoverService
             'id' => (int) $buyer->id,
             'display_name' => self::shortName((string) $buyer->name),
             'photo_url' => app(ProfilePhotoService::class)->urlFor($buyer, $viewer),
+            'verified' => EkycService::badge($buyer),
+            // 🎓 ป้าย "ผ่านการอบรมผู้ซื้อ" (ยังไม่ผ่าน = null)
+            'training_badge' => TrainingBadge::for($buyer, 'buyer'),
         ];
     }
 
@@ -1957,6 +2034,10 @@ class HandoverService
             ->where('type', 'deposit')
             ->sum('amount'), 2);
         $bonus = $this->riderBonus($job);
+
+        if ($order instanceof BrandErrand) {
+            return $this->errandSettlement($order, $riderAmount);
+        }
 
         if ($order instanceof FreshMarketOrder) {
             $sellerUserId = (int) ($order->seller?->user_id ?? 0);
@@ -2032,6 +2113,34 @@ class HandoverService
     }
 
     /**
+     * สรุปเงินของงานฝากซื้อ: ไม่มีร้านในระบบ ค่าสินค้าคืนให้ไรเดอร์ที่ออกเงินซื้อ
+     *
+     * @return array<string, mixed>
+     */
+    private function errandSettlement(BrandErrand $errand, float $riderAmount): array
+    {
+        $goods = $errand->goodsTotal();
+        $paid = round($errand->paid_amount - max(0.0, $errand->budget_amount - $goods), 2);
+        $riderTotal = round($riderAmount + (float) $errand->item_price + $errand->riderServiceFee(), 2);
+        $platform = round($paid - $riderTotal, 2);
+
+        return [
+            'total_paid' => $paid,
+            'seller_amount' => 0.0,
+            'rider_amount' => $riderTotal,
+            'referrer_amount' => 0.0,
+            'platform_amount' => $platform,
+            'lines' => [
+                ['key' => 'items', 'label' => 'ค่าสินค้าหน้าร้าน', 'amount' => round((float) $errand->item_price, 2), 'note' => 'ราคาที่คุณยืนยัน'],
+                ['key' => 'service_fee', 'label' => 'ค่าหิ้วของไรเดอร์', 'amount' => round((float) $errand->service_fee, 2), 'note' => null],
+                ['key' => 'delivery', 'label' => 'ค่าส่งที่คุณจ่าย', 'amount' => $errand->delivery_fee, 'note' => null],
+                ['key' => 'rider', 'label' => 'ไรเดอร์ได้รับ', 'amount' => $riderTotal, 'note' => 'รวมค่าสินค้าที่ออกเงินซื้อให้'.($errand->rider_bonus_amount > 0 ? ' และทิป' : '')],
+                ['key' => 'platform', 'label' => 'ค่าบริการแพลตฟอร์ม', 'amount' => $platform, 'note' => null],
+            ],
+        ];
+    }
+
+    /**
      * โบนัสที่ร้านเติมให้ไรเดอร์ของงานนี้ (ค่าบนงาน → ไม่มีให้ดูค่าที่ล็อกไว้บนออเดอร์)
      */
     public function riderBonus(RiderJob $job): float
@@ -2070,8 +2179,9 @@ class HandoverService
     {
         return [
             'source' => RiderNotificationService::sourceKey($job),
-            'order_id' => $job->source_id ? (int) $job->source_id : null,
+            'order_id' => RiderNotificationService::appOrderId($job),
             'job_id' => (int) $job->id,
+            ...RiderNotificationService::errandKey($job),
         ];
     }
 
@@ -2111,6 +2221,31 @@ class HandoverService
      * @param  bool  $lock  true = ล็อกแถวออเดอร์ก่อนอ่าน (ภายใน transaction ที่ล็อกงานแล้ว — ลำดับ งาน → ออเดอร์ เดียวกับ hook
      *                      ของงาน) → เห็นค่าที่ commit ล่าสุด และรอคำสั่งยกเลิกที่ยังไม่ commit ให้จบก่อน (B5)
      */
+    /**
+     * ให้ออเดอร์ตลาดไทยพร้อมชี้กลับมาที่งานเก่า (failed) ที่แอดมินกำลังตัดสินปล่อยเงิน
+     *
+     * กรณี: งานนี้ถูกปิดเป็น failed → ร้านเรียกไรเดอร์ใหม่ → งานใหม่ถูกยกเลิกก่อนรับของ (adminCanResolve ยังให้ตัดสินงานนี้ได้)
+     * ออเดอร์ยังชี้ rider_job_id ไปที่งานใหม่ → FreshMarketOrder::onRiderJobStatusChanged มองงานนี้เป็น "งานเก่าที่ถูกแทนแล้ว"
+     * แล้วไม่สนใจ ผลคือไรเดอร์ได้ค่าวิ่ง แต่ออเดอร์ไม่เปลี่ยนเป็นส่งถึง และร้านไม่ได้เงิน
+     * ต้องเรียกใน transaction หลังล็อกแถวออเดอร์แล้ว (sourceClosed(..., true))
+     */
+    private function repointFreshMarketOrder(RiderJob $job): void
+    {
+        if ($job->status !== 'failed') {
+            return;
+        }
+
+        $source = $job->deliverableSource();
+        if (! $source instanceof FreshMarketOrder) {
+            return;
+        }
+
+        FreshMarketOrder::whereKey($source->id)
+            ->whereNotNull('rider_job_id')
+            ->where('rider_job_id', '!=', $job->id)
+            ->update(['rider_job_id' => $job->id, 'rider_id' => $job->rider_id]);
+    }
+
     private function sourceClosed(RiderJob $job, bool $lock = false): bool
     {
         $source = $job->deliverableSource();
@@ -2125,6 +2260,12 @@ class HandoverService
             $status = FreshMarketOrder::whereKey($source->id)->when($lock, fn ($q) => $q->lockForUpdate())->value('order_status');
 
             return in_array($status, FreshMarketOrder::TERMINAL_STATUSES, true);
+        }
+
+        if ($source instanceof BrandErrand) {
+            $status = BrandErrand::whereKey($source->id)->when($lock, fn ($q) => $q->lockForUpdate())->value('status');
+
+            return in_array($status, BrandErrand::TERMINAL_STATUSES, true);
         }
 
         return false;

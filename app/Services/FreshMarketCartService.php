@@ -12,7 +12,7 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 /**
- * FreshMarketCartService - ตะกร้าตลาดสด (ฝั่งเซิร์ฟเวอร์ = ข้อมูลหลักของแอปและเว็บ)
+ * FreshMarketCartService - ตะกร้าตลาดไทยพร้อม (ฝั่งเซิร์ฟเวอร์ = ข้อมูลหลักของแอปและเว็บ)
  *
  * - ตะกร้าแยกตามร้าน: ผู้ซื้อหยิบของได้หลายร้าน แต่ชำระทีละร้าน (1 ร้าน = 1 ออเดอร์)
  * - ไม่เก็บราคาในตะกร้า: ทุกครั้งที่ดูตะกร้าคำนวณราคาใหม่จากราคาสินค้า/ตัวเลือกปัจจุบัน
@@ -244,18 +244,7 @@ class FreshMarketCartService
         // ไรเดอร์รอบ 2: ผู้ซื้อจ่าย fee (= buyer_fee — ร้านเลือกส่งฟรีได้) ไม่ใช่ total_fee (ค่าส่งเต็ม)
         $buyerFee = $quote['available'] ? (float) ($quote['fee'] ?? $quote['total_fee']) : 0.0;
 
-        // COD ต่อตะกร้า: ยอดที่ไรเดอร์ต้องเก็บต้องไม่เกินวงเงิน (กติกาเดียวกับตอนสร้างออเดอร์)
-        if ($quote['available'] && ! empty($quote['cod']['available'])) {
-            $codLimit = app(\App\Services\DeliveryFeeCalculator::class)->maxCodAmount();
-            if (round($subtotal + $buyerFee, 2) > $codLimit) {
-                $quote['cod'] = [
-                    'available' => false,
-                    'reason' => $codLimit > 0
-                        ? 'ยอดเกินวงเงินเก็บเงินปลายทาง '.number_format($codLimit, 2).' บาท'
-                        : 'ขณะนี้ปิดรับเก็บเงินปลายทาง',
-                ];
-            }
-        }
+        // 🚫 (2026-12-17) ไม่มีเก็บเงินปลายทางแล้ว — quote['cod'] จาก quoteDelivery ปิดอยู่เสมอ ไม่ต้องเทียบวงเงิน COD
 
         return array_merge($quote, [
             'subtotal' => $subtotal,
@@ -286,7 +275,12 @@ class FreshMarketCartService
         foreach ($valid as $line) {
             $listing = $listings->get((int) $line['listing_id']);
             if ($listing) {
-                $lines[] = ['listing' => $listing, 'line_total' => (float) $line['line_total']];
+                // ร้านได้ = ยอดราคาร้าน (GP บวกบนราคาร้าน ไม่หักจากร้าน)
+                $lines[] = [
+                    'listing' => $listing,
+                    'line_total' => (float) $line['line_total'],
+                    'store_line_total' => (float) $line['pickup_line_total'],
+                ];
             }
         }
 
@@ -300,7 +294,26 @@ class FreshMarketCartService
      *
      * @throws FreshMarketException CART_EMPTY + ข้อผิดพลาดของ createOrderFromItems
      */
-    public function checkout(User $user, int $sellerId, array $data): FreshMarketOrder
+    public function checkout(User $user, int $sellerId, array $data, ?float $maxGrandTotal = null): FreshMarketOrder
+    {
+        ['items' => $items, 'cart_item_ids' => $cartItemIds] = $this->checkoutLines($user, $sellerId);
+
+        unset($data['items'], $data['apply_default_options']);
+
+        // $maxGrandTotal = ยอดที่ผู้ซื้อเห็นตอนกดยืนยัน (null = ไม่ตรวจ) — เกิน = PRICE_CHANGED ไม่สร้างออเดอร์ ไม่ตัดเงิน
+        return $this->market->createOrderFromItems($user, $sellerId, $items, array_merge($data, [
+            'cart_item_ids' => $cartItemIds,
+        ]), $maxGrandTotal);
+    }
+
+    /**
+     * รายการสั่งซื้อจากตะกร้าของร้านเดียว (ใช้ร่วมกับการจ่ายล่วงหน้าด้วยเหรียญ TPIX ที่เก็บรายการไว้ก่อนสั่งจริง)
+     *
+     * @return array{items: array<int, array{listing_id: int, quantity: int, option_ids: array<int, int>, note: ?string}>, cart_item_ids: array<int, int>}
+     *
+     * @throws FreshMarketException CART_EMPTY
+     */
+    public function checkoutLines(User $user, int $sellerId): array
     {
         $rows = FreshMarketCartItem::where('user_id', $user->id)
             ->where('seller_id', $sellerId)
@@ -311,18 +324,15 @@ class FreshMarketCartService
             throw FreshMarketException::make('CART_EMPTY', 'ยังไม่มีสินค้าของร้านนี้ในตะกร้า', 422);
         }
 
-        $items = $rows->map(fn (FreshMarketCartItem $row) => [
-            'listing_id' => (int) $row->listing_id,
-            'quantity' => (int) $row->quantity,
-            'option_ids' => $row->normalizedOptionIds(),
-            'note' => $row->note,
-        ])->all();
-
-        unset($data['items'], $data['apply_default_options']);
-
-        return $this->market->createOrderFromItems($user, $sellerId, $items, array_merge($data, [
+        return [
+            'items' => $rows->map(fn (FreshMarketCartItem $row) => [
+                'listing_id' => (int) $row->listing_id,
+                'quantity' => (int) $row->quantity,
+                'option_ids' => $row->normalizedOptionIds(),
+                'note' => $row->note,
+            ])->all(),
             'cart_item_ids' => $rows->pluck('id')->map(fn ($id) => (int) $id)->all(),
-        ]));
+        ];
     }
 
     // ╔══════════════════════════════════════════╗
@@ -403,6 +413,8 @@ class FreshMarketCartService
             'lines_count' => $lines->count(),
             'items_count' => (int) $lines->sum('quantity'),
             'subtotal' => round((float) $valid->sum('line_total'), 2),
+            // ยอดสินค้าถ้ารับเองที่ร้าน (ราคาร้าน ไม่มี GP) — subtotal = ยอดส่งไรเดอร์ (ราคาออนไลน์)
+            'pickup_subtotal' => round((float) $valid->sum('pickup_line_total'), 2),
             'issues_count' => $issues,
             'is_open' => $shopOpen,
             'can_checkout' => $shopVisible && $shopOpen && $issues === 0 && $lines->isNotEmpty(),
@@ -460,6 +472,9 @@ class FreshMarketCartService
             'options_price' => $priced['options_price'] ?? 0.0,
             'unit_price' => $unitPrice,
             'line_total' => round($unitPrice * $quantity, 2),
+            // ราคารับเองที่ร้าน (= ราคาร้าน ไม่มี GP) — หน้าเช็คเอาต์ใช้แสดงยอดเมื่อเลือก "รับเอง" · ไม่มี VAT
+            'pickup_unit_price' => $priced['store_unit_price'] ?? $unitPrice,
+            'pickup_line_total' => $priced['store_line_total'] ?? round($unitPrice * $quantity, 2),
             'track_stock' => $listing ? $listing->tracksStock() : true,
             'max_order_quantity' => $listing ? (int) $listing->max_order_quantity : 0,
             'is_valid' => $issue === null,

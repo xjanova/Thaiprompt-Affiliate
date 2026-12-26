@@ -4,7 +4,6 @@ namespace App\Services;
 
 use App\Models\EarningsLedger;
 use App\Models\Order;
-use App\Models\Refund;
 use App\Models\User;
 use App\Models\WalletDebt;
 use Illuminate\Support\Facades\DB;
@@ -19,6 +18,144 @@ use Illuminate\Support\Facades\Log;
  */
 class DebtCollectionService
 {
+    /** สัดส่วนของรายได้ครั้งถัดไปที่ใช้หักหนี้ (เจ้าของตัดสิน M7 = 100%) */
+    public const INCOME_COLLECTION_RATE = 1.0;
+
+    /** reference_type ของรายการหักหนี้จากกระเป๋า (เงินเข้ากระเป๋าแล้วถูกหักทันที) */
+    public const WALLET_REF_DEBT_COLLECTION = 'WalletDebtCollection';
+
+    /**
+     * หนี้ที่ระบบต้นทางเก็บเอง (ไม่บล็อกการถอน/โอน และไม่ถูกหักจากรายได้อื่นเข้ากองทุนคืนเงิน)
+     *
+     * ค่า GP / ต้นทุนไรเดอร์ตลาดไทยพร้อม: ออกแบบให้ร้านค้าขายต่อได้ระหว่างมีหนี้ (เพดาน fresh_market.max_seller_gp_debt)
+     * และหักจากยอดโอนรอบถัดไปของร้านเอง (เงินต้องเข้ากระเป๋า GP ไม่ใช่ refund_pool)
+     * ⚠️ ขอให้เจ้าของยืนยัน: M7 เขียนว่า "ทุกระบบ" — ถ้าต้องการให้หนี้ตลาดไทยพร้อมบล็อกการถอนด้วย ให้ลบออกจากรายการนี้
+     */
+    public const SELF_COLLECTED_DEBT_SOURCES = [
+        FreshMarketService::DEBT_SOURCE_GP,
+        FreshMarketService::DEBT_SOURCE_RIDER_COST,
+        // VAT ขายหน้าร้าน (POS) ที่แพลตฟอร์มนำส่งแทนร้าน — เกิดทุกบิล ถ้าบล็อกการถอน ร้านที่ขายหน้าร้านทุกวันจะถอนไม่ได้เลย
+        // หักจากรายได้ที่แพลตฟอร์มโอนให้ร้านรอบถัดไป (SellerPayoutService → collectDebtFromEarning) — เจ้าของสั่ง 2026-12-19
+        \App\Services\Pos\PosPlatformVatService::DEBT_SOURCE,
+    ];
+
+    /**
+     * query หนี้ที่ยังค้างซึ่งบล็อกการถอน/โอน และถูกหักจากรายได้ครั้งถัดไป (M7)
+     */
+    public static function blockingDebtQuery(int $userId)
+    {
+        return WalletDebt::forUser($userId)
+            ->active()
+            ->where('remaining_amount', '>', 0)
+            ->where(fn ($q) => $q->whereNull('source_type')->orWhereNotIn('source_type', self::SELF_COLLECTED_DEBT_SOURCES));
+    }
+
+    /**
+     * มีหนี้ค้างอยู่ไหม (M7: ระหว่างมีหนี้ห้ามถอน/โอนเงินออก)
+     */
+    public static function hasActiveDebt(int $userId): bool
+    {
+        return self::blockingDebtQuery($userId)->exists();
+    }
+
+    /**
+     * ยอดหนี้ที่บล็อกการถอน/โอน
+     */
+    public static function blockingDebtTotal(int $userId): float
+    {
+        return round((float) self::blockingDebtQuery($userId)->sum('remaining_amount'), 2);
+    }
+
+    /**
+     * ข้อความไทยเมื่อถอนไม่ได้เพราะมีหนี้ (null = ไม่มีหนี้)
+     */
+    public static function withdrawalBlockedMessage(int $userId): ?string
+    {
+        $total = self::blockingDebtTotal($userId);
+        if ($total <= 0) {
+            return null;
+        }
+
+        return 'ยังถอนหรือโอนเงินออกไม่ได้ เนื่องจากมียอดค้างชำระ '.number_format($total, 2)
+            .' บาท (เช่น ลูกค้าได้เงินคืน หรือค่าแนะนำถูกดึงคืน) ระบบจะหักจากรายได้ครั้งถัดไปโดยอัตโนมัติ เมื่อชำระครบจึงทำรายการได้';
+    }
+
+    /**
+     * 🧾 M7: หักหนี้จากเงินที่เพิ่งเข้ากระเป๋า (รายได้ครั้งถัดไป) — เรียกใน transaction เดียวกับการจ่ายเงินเข้ากระเป๋า
+     *
+     * - หักได้ไม่เกิน min(หนี้คงค้าง, เงินที่เพิ่งเข้า × 100%, ยอดในกระเป๋า) → กระเป๋าไม่มีวันติดลบ
+     * - เงินที่หักได้เข้ากองทุนคืนเงิน (refund_pool) แบบเดียวกับ SellerPayoutService — หนี้เกิดจากเงินที่แพลตฟอร์มออกไปก่อน
+     * - หักหนี้ตาม priority (WalletDebt::deductAllDebts ล็อกแถวหนี้)
+     *
+     * @return float ยอดที่หักได้จริง
+     */
+    public function collectFromWalletIncome(int $userId, float $incomeAmount, string $referenceType, int $referenceId, string $label): float
+    {
+        $incomeAmount = round($incomeAmount, 2);
+        if ($incomeAmount <= 0 || ! self::hasActiveDebt($userId)) {
+            return 0.0;
+        }
+
+        return DB::transaction(function () use ($userId, $incomeAmount, $referenceType, $referenceId, $label) {
+            $debts = self::blockingDebtQuery($userId)->byPriority()->lockForUpdate()->get();
+            $totalDebt = round((float) $debts->sum('remaining_amount'), 2);
+
+            $wallet = \App\Models\Wallet::personal()->where('user_id', $userId)->lockForUpdate()->first();
+            if (! $wallet || $totalDebt <= 0 || ! $wallet->isActive()) {
+                return 0.0;
+            }
+
+            $take = round(min($totalDebt, $incomeAmount * self::INCOME_COLLECTION_RATE, max(0.0, (float) $wallet->balance)), 2);
+            if ($take <= 0) {
+                return 0.0;
+            }
+
+            app(WalletService::class)->deductForService(
+                $wallet,
+                $take,
+                mb_substr("หักหนี้ค้างชำระจากรายได้ ({$label})", 0, 500),
+                self::WALLET_REF_DEBT_COLLECTION,
+                (int) $debts->first()->id,
+                ['income_reference_type' => $referenceType, 'income_reference_id' => $referenceId, 'debt_ids' => $debts->pluck('id')->all()]
+            );
+
+            // หักเฉพาะหนี้ชุดเดียวกับที่ล็อกไว้ (ไม่แตะหนี้ที่ระบบต้นทางเก็บเอง)
+            $collected = 0.0;
+            $left = $take;
+            foreach ($debts as $debt) {
+                if ($left <= 0) {
+                    break;
+                }
+                $got = round((float) $debt->deduct($left), 2);
+                $collected = round($collected + $got, 2);
+                $left = round($left - $got, 2);
+            }
+
+            if ($collected > 0) {
+                $tx = \App\Models\PlatformWallet::getRefundPoolWallet()->addFunds(
+                    $collected,
+                    'debt_collected_from_income',
+                    $referenceType,
+                    $referenceId,
+                    ['user_id' => $userId, 'label' => $label]
+                );
+                $tx->update([
+                    'related_user_id' => $userId,
+                    'description' => mb_substr("หักหนี้จากรายได้ ({$label})", 0, 255),
+                ]);
+
+                Log::info('Debt collected from wallet income', [
+                    'user_id' => $userId,
+                    'income' => $incomeAmount,
+                    'collected' => $collected,
+                    'reference' => [$referenceType, $referenceId],
+                ]);
+            }
+
+            return $collected;
+        });
+    }
+
     /**
      * สร้างหนี้จาก Refund
      *
@@ -80,14 +217,16 @@ class DebtCollectionService
                 'source' => "{$sourceType}#{$sourceId}",
             ]);
 
-            // ส่ง Notification แจ้งหนี้ใหม่
-            try {
-                if ($user) {
-                    app(NotificationService::class)->notifyDebtCreated($user, $debt);
+            // ส่ง Notification แจ้งหนี้ใหม่ — หลัง commit (แจ้งเตือนชนล็อกห้ามล้มการคืนเงินทั้งก้อน)
+            NotificationService::sendAfterCommit(function () use ($user, $debt) {
+                try {
+                    if ($user) {
+                        app(NotificationService::class)->notifyDebtCreated($user, $debt);
+                    }
+                } catch (\Exception $e) {
+                    Log::warning('ส่ง Notification หนี้ใหม่ล้มเหลว', ['debt_id' => $debt->id, 'error' => $e->getMessage()]);
                 }
-            } catch (\Exception $e) {
-                Log::warning('ส่ง Notification หนี้ใหม่ล้มเหลว', ['debt_id' => $debt->id, 'error' => $e->getMessage()]);
-            }
+            });
 
             return $debt;
         });
@@ -98,12 +237,15 @@ class DebtCollectionService
      */
     protected function getAvailableBalance(int $userId): float
     {
-        $user = User::find($userId);
-        if (! $user || ! $user->wallet) {
+        // อ่านภายใต้ล็อก (เรียกใน transaction ของ createDebtFromRefund) — ยอดต้องไม่ขยับก่อนถึงตอนหัก
+        // หนี้จากการคืนเงินออเดอร์เป็นของร้าน → หักจากกระเป๋าร้าน
+        $wallet = \App\Models\Wallet::shop()->where('user_id', $userId)->lockForUpdate()->first();
+        // กระเป๋าถูกระงับ/ล็อกหักเงินไม่ได้ → ถือว่าไม่มีเงินให้หัก ทั้งยอดกลายเป็นหนี้
+        if (! $wallet || ! $wallet->isActive()) {
             return 0;
         }
 
-        return max(0, $user->wallet->balance ?? 0);
+        return max(0, (float) $wallet->balance);
     }
 
     /**
@@ -111,24 +253,15 @@ class DebtCollectionService
      */
     protected function deductFromWallet(User $user, float $amount, string $sourceType, int $sourceId, string $reason): void
     {
-        if (! $user->wallet) {
+        $amount = round($amount, 2);
+        $wallet = $user->shopWallet()->first();
+        if (! $wallet || $amount <= 0) {
             return;
         }
 
-        $user->wallet->decrement('balance', $amount);
-
-        // บันทึก transaction
-        if (method_exists($user->wallet, 'transactions')) {
-            $user->wallet->transactions()->create([
-                'user_id' => $user->id,
-                'type' => 'refund_deduction',
-                'amount' => -$amount,
-                'balance_after' => $user->wallet->fresh()->balance,
-                'description' => $reason,
-                'reference_type' => $sourceType,
-                'reference_id' => $sourceId,
-            ]);
-        }
+        // 🐛 แก้ 2026-12-22: เดิมใช้ประเภท 'refund_deduction' (ไม่มีใน enum) ยอดติดลบ และไม่ใส่ balance_before
+        //    → ล้มทุกครั้ง · ตอนนี้หักภายใต้ล็อกแถวผ่าน WalletService (ยอดไม่พอ = โยน error ให้ย้อนทั้งรายการ)
+        app(WalletService::class)->deductForService($wallet, $amount, $reason, $sourceType, $sourceId, ['purpose' => 'refund_deduction']);
     }
 
     /**
@@ -144,33 +277,38 @@ class DebtCollectionService
                 'has_debt' => false,
                 'total_debt' => 0,
                 'collected' => 0,
+                'by_source' => [],
                 'remaining_earning' => $earningAmount,
             ];
         }
 
-        // หักหนี้ (สูงสุด 50% ของรายได้)
-        $maxDeduction = $earningAmount * 0.5;
+        // 🧾 M7: หักหนี้จากรายได้ครั้งถัดไป 100% (เดิม 50% — หนี้ค้างนานและผู้ใช้ถอนส่วนที่เหลือออกไปได้)
+        $maxDeduction = $earningAmount * self::INCOME_COLLECTION_RATE;
         $toDeduct = min($totalDebt, $maxDeduction);
 
         $result = WalletDebt::deductAllDebts($userId, $toDeduct, $earningId);
 
-        // ส่ง Notification แจ้งว่าถูกหักหนี้จากรายได้
+        // ส่ง Notification แจ้งว่าถูกหักหนี้จากรายได้ — หลัง commit (ผู้เรียกกำลังจ่ายรายได้อยู่ใน transaction)
         if ($result['total_deducted'] > 0) {
-            try {
-                $user = User::find($userId);
-                if ($user) {
-                    $remainingDebt = WalletDebt::getTotalDebtForUser($userId);
-                    app(NotificationService::class)->notifyDebtCollected($user, $result['total_deducted'], $remainingDebt);
+            NotificationService::sendAfterCommit(function () use ($userId, $result) {
+                try {
+                    $user = User::find($userId);
+                    if ($user) {
+                        $remainingDebt = WalletDebt::getTotalDebtForUser($userId);
+                        app(NotificationService::class)->notifyDebtCollected($user, $result['total_deducted'], $remainingDebt);
+                    }
+                } catch (\Exception $e) {
+                    Log::warning('ส่ง Notification หักหนี้ล้มเหลว', ['user_id' => $userId, 'error' => $e->getMessage()]);
                 }
-            } catch (\Exception $e) {
-                Log::warning('ส่ง Notification หักหนี้ล้มเหลว', ['user_id' => $userId, 'error' => $e->getMessage()]);
-            }
+            });
         }
 
         return [
             'has_debt' => true,
             'total_debt' => $totalDebt,
             'collected' => $result['total_deducted'],
+            // แยกตามที่มาของหนี้ — ผู้เรียกต้องลงแต่ละก้อนเข้ากระเป๋าแพลตฟอร์มของมันเอง (SellerPayoutService::platformWalletSplit)
+            'by_source' => $result['by_source'],
             'remaining_earning' => $earningAmount - $result['total_deducted'],
         ];
     }
@@ -445,7 +583,8 @@ class DebtCollectionService
             'all_debts' => $debts,
             'has_active_debt' => $activeDebts->count() > 0,
             'oldest_debt_date' => $activeDebts->min('created_at'),
-            'total_paid' => $debts->where('status', WalletDebt::STATUS_PAID)->sum('original_amount'),
+            // 🐛 (2026-10-29) เดิมนับเฉพาะหนี้ที่ชำระครบ — ยอดที่ถูกหักไปบางส่วนแล้วไม่ถูกนับ อัตราชำระบนหน้าเว็บต่ำกว่าจริง
+            'total_paid' => $debts->sum('deducted_amount'),
         ];
     }
 

@@ -490,7 +490,7 @@ class EveAdminBrain
     {
         $sources = [
             'fortune_commissions' => ['amount', 'สายดูดวง'],
-            'mlm_commissions' => ['commission_amount', 'สาย MLM'],
+            'mlm_commissions' => ['commission_amount', 'สายงาน'],
             'marketplace_commissions' => ['commission_amount', 'สายมาร์เก็ตเพลส'],
         ];
 

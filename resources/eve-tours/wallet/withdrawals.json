@@ -1,0 +1,95 @@
+{
+  "id": "wallet.withdrawals",
+  "group": "wallet",
+  "title": "คำขอถอนเงินของฉัน",
+  "summary": "ดูสถานะคำขอถอนเงิน ยอดที่ได้รับ สลิปโอน และยกเลิกคำขอที่ยังรอ",
+  "pages": {
+    "web": [
+      "user.wallet.withdrawals"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "คำขอถอนเงินของฉัน",
+      "body": "หน้านี้ใช้ดูว่าเงินที่ขอถอนถึงขั้นไหนแล้ว และยกเลิกคำขอที่ยังไม่ได้ตรวจค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "new",
+      "title": "ปุ่ม ถอนเงิน",
+      "body": "ไปหน้าส่งคำขอถอนเงินใหม่",
+      "target": {
+        "web": "wallet.withdrawals.new"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "stats",
+      "title": "ตัวเลขสรุป",
+      "body": "ยอดที่ขอถอนทั้งหมด จำนวนที่รอตรวจสอบ จำนวนที่โอนสำเร็จ และจำนวนที่ถูกปฏิเสธ",
+      "target": {
+        "web": "wallet.withdrawals.stats"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "list",
+      "title": "รายการคำขอ",
+      "body": "ตัวเลขใหญ่ทางขวาคือเงินที่จะเข้าบัญชีหลังหักค่าธรรมเนียมและภาษี ด้านซ้ายบอกบัญชีปลายทาง รหัสคำขอ และยอดที่หัก\nรายการที่ถูกปฏิเสธมีเหตุผลบอก รายการที่มีหลักฐานโอนกด ดูสลิปโอน ได้",
+      "target": {
+        "web": "wallet.withdrawals.list"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "cancel",
+      "title": "ยกเลิกคำขอ",
+      "body": "ทำได้เฉพาะรายการที่ขึ้นว่า รอดำเนินการ กด ยกเลิกคำขอ แล้วกด ยืนยันยกเลิก เงินคืนเข้ากระเป๋าเต็มยอดที่ขอถอน ไม่เสียค่าธรรมเนียม ถ้าอนุมัติแล้วจะยกเลิกเองไม่ได้",
+      "target": {
+        "web": "wallet.withdrawals.list"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "status",
+      "title": "ความหมายของสถานะ",
+      "body": "รอดำเนินการ: ยังไม่ได้ตรวจ\nอนุมัติแล้ว: รอโอน\nสำเร็จ: โอนเข้าบัญชีแล้ว\nถูกปฏิเสธ: เงินคืนเข้ากระเป๋าเต็มยอด แก้ตามเหตุผลแล้วส่งคำขอใหม่ได้",
+      "target": {
+        "web": "wallet.withdrawals.status"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "timeline",
+      "title": "ระยะเวลาดำเนินการ",
+      "body": "บอกเวลาตรวจและวันโอนของกระเป๋าแต่ละใบ ถ้าเลยรอบแล้วเงินยังไม่เข้า ให้ติดต่อฝ่ายสนับสนุนพร้อมรหัสคำขอ",
+      "target": {
+        "web": "wallet.withdrawals.timeline"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    }
+  ]
+}

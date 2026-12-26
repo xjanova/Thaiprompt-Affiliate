@@ -1,0 +1,68 @@
+{
+  "id": "market-shop.earnings-app",
+  "group": "market-shop",
+  "title": "รายได้ร้านตลาดไทยพร้อม",
+  "summary": "ดูเงินที่ร้านได้ เงินที่รอเข้า และไปถอนเงิน",
+  "pages": {
+    "web": [],
+    "app": [
+      "merchant/taladsod/earnings"
+    ]
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "รายได้ร้าน",
+      "body": "หน้านี้บอกเงินที่ร้านได้จากตลาดไทยพร้อม นับเฉพาะออเดอร์ที่สำเร็จแล้วค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "period",
+      "title": "เลือกช่วงเวลา",
+      "body": "แตะช่วงเวลาด้านบนเพื่อเปลี่ยนตัวเลข ตัวใหญ่คือรายรับสุทธิ ใต้ลงมามีจำนวนออเดอร์สำเร็จ ยอดขาย และค่า GP",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "gp",
+      "title": "ค่า GP",
+      "body": "ข้อความใต้การ์ดบอกว่ายังอยู่ในช่วงฟรีหรือคิดอัตราเท่าไร ค่า GP บวกบนราคาที่ลูกค้าจ่าย ร้านได้ราคาที่ตั้งไว้",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "chart",
+      "title": "กราฟ 14 วัน",
+      "body": "แตะแท่งเพื่อดูรายได้และจำนวนออเดอร์ของวันนั้น",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "pending",
+      "title": "เงินที่กำลังจะได้",
+      "body": "ออเดอร์ที่ยังไม่จบ ส่วนที่ลูกค้าจ่ายผ่านกระเป๋าเงินจะเข้าร้านเมื่อลูกค้ารับของ ถ้ามีค่า GP รอส่งให้ระบบ จะหักจากออเดอร์ถัดไป",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "withdraw",
+      "title": "ถอนเงิน",
+      "body": "เลื่อนลงล่างสุด มีรายการเงินเข้าและยอดในกระเป๋าเงิน แตะ ถอนเงิน เพื่อถอนเข้าบัญชี ต้องยืนยันตัวตนให้ผ่านก่อนจึงถอนได้",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    }
+  ]
+}

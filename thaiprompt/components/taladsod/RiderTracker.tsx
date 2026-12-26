@@ -1,5 +1,5 @@
 /**
- * RiderTracker — ติดตามไรเดอร์แบบสด + แชร์ตำแหน่งของฉันให้ไรเดอร์ (ออเดอร์ร้านค้าและตลาดสด)
+ * RiderTracker — ติดตามไรเดอร์แบบสด + แชร์ตำแหน่งของฉันให้ไรเดอร์ (ออเดอร์ร้านค้าและตลาดไทยพร้อม)
  *
  * - GET /orders/{source}/{id}/rider-location ทุก 15 วินาที เฉพาะตอนหน้าจอเปิดอยู่ (ออกจากหน้า = หยุด)
  * - งานไรเดอร์จบแล้ว / ไม่พบออเดอร์ → หยุด poll เอง
@@ -17,8 +17,9 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { Text } from '@/components/ui/Text';
 import { Button3D, Icon, LiveMap, Pill, resultHaptic, type LiveMapMarker } from '@/components/ui';
 import { callPhone } from '@/components/shop';
+import { TrustSeals } from '@/components/badges/TrustSeals';
 import { useTheme, radii, spacing, typography } from '@/theme';
-import { getCurrentCoords } from '@/services/location';
+import { getCurrentCoords, RECENT_FIX_MAX_AGE_MS } from '@/services/location';
 import {
   getDeliveryRiderLocation,
   shareDeliveryLocation,
@@ -29,6 +30,7 @@ import { useFocusedInterval, useMountedRef } from './hooks';
 import { distanceText, timeAgoText } from './helpers';
 import { useBuyerLocation } from './useBuyerLocation';
 import { IconTile, LiveDot, TileButton } from './BuyerParts';
+import { riderEtaText, riderTargetOf } from '@/components/rider/riderEtaText';
 
 export interface RiderTrackerProps {
   source: DeliverySource;
@@ -142,7 +144,8 @@ export const RiderTracker: React.FC<RiderTrackerProps> = ({
   const sendMs = (info?.customer_send_interval_seconds || 30) * 1000;
 
   const sendLocation = useCallback(async () => {
-    const coords = await getCurrentCoords({ accuracy: 'high', timeoutMs: 8000 });
+    // ไรเดอร์ใช้ตำแหน่งนี้หาตัวผู้ซื้อ → ไม่ส่งตำแหน่งเก่าของเครื่อง (รอบหน้าลองใหม่)
+    const coords = await getCurrentCoords({ accuracy: 'high', timeoutMs: 8000, maxAgeMs: RECENT_FIX_MAX_AGE_MS });
     if (!coords || !mountedRef.current) return;
     const res = await shareDeliveryLocation(source, orderId, true, coords);
     if (!mountedRef.current) return;
@@ -240,7 +243,10 @@ export const RiderTracker: React.FC<RiderTrackerProps> = ({
 
   const rider = info.rider;
   const loc = info.rider_location;
-  const riderToDrop = loc ? distanceText(loc, info.dropoff || dropoffFallback) : null;
+  // ก่อนรับของวัดถึงร้าน หลังรับของวัดถึงจุดส่ง (ระยะถึงบ้านตอนไรเดอร์ยังไม่ถึงร้านไม่มีความหมาย)
+  const target = riderTargetOf(info.job?.status);
+  const toTarget = loc && target ? distanceText(loc, target === 'pickup' ? info.pickup : info.dropoff || dropoffFallback) : null;
+  const etaText = riderEtaText(info, 'buyer');
   const reasonText = info.reason ? REASON_TEXT[info.reason] || info.reason_text : info.reason_text;
   const statusText =
     !info.has_rider_job || info.reason === 'waiting_for_rider'
@@ -248,7 +254,7 @@ export const RiderTracker: React.FC<RiderTrackerProps> = ({
       : info.job?.status_text || reasonText || 'กำลังติดตามสถานะ';
   const caption = loc
     ? `${loc.is_stale ? 'ตำแหน่งไรเดอร์ไม่อัปเดตสักพัก · ' : ''}อัปเดต ${timeAgoText(loc.updated_at) || 'ล่าสุด'}${
-        riderToDrop ? ` · ห่างจุดส่ง ~${riderToDrop}` : ''
+        toTarget ? ` · ห่าง${target === 'pickup' ? 'ร้าน' : 'จุดส่ง'} ~${toTarget}` : ''
       }`
     : reasonText && reasonText !== statusText
       ? reasonText
@@ -264,7 +270,15 @@ export const RiderTracker: React.FC<RiderTrackerProps> = ({
       {/* ---------- สถานะงานส่ง ---------- */}
       <View style={styles.statusRow}>
         <IconTile icon="moped" tone={live ? 'success' : 'navy'} weight="fill" />
-        <Text style={[typography.bodyStrong, styles.flex, { color: colors.textStrong }]}>{statusText}</Text>
+        <View style={styles.flex}>
+          <Text style={[typography.bodyStrong, { color: colors.textStrong }]}>{statusText}</Text>
+          {/* เวลาถึงคิดใหม่ทุกครั้งที่ดึงตำแหน่ง · ตำแหน่งเก่า = server ไม่ส่ง = ไม่แสดง */}
+          {live && !!etaText && (
+            <Text style={[typography.bodySm, { color: colors.success }]} accessibilityLiveRegion="polite">
+              {etaText}
+            </Text>
+          )}
+        </View>
         {live && <Pill label="สด" tone="success" icon={<LiveDot size={6} />} />}
       </View>
 
@@ -283,6 +297,8 @@ export const RiderTracker: React.FC<RiderTrackerProps> = ({
               <Text numberOfLines={1} style={[typography.bodyStrong, styles.name, { color: colors.textStrong }]}>
                 {rider.name || 'ไรเดอร์'}
               </Text>
+              {/* ตรายืนยันตัวตน + ตราผ่านการอบรม (server รุ่นเก่าไม่ส่ง = ไม่แสดง) */}
+              <TrustSeals verified={rider.verified} training={rider.training_badge} size={15} compact />
               {!!rider.rating && (
                 <View style={[styles.rating, { backgroundColor: colors.goldSoft }]}>
                   <Icon name="star" size={12} color={colors.gold} weight="fill" />

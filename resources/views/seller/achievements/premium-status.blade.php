@@ -21,7 +21,7 @@
         @php
             [$hLabel, $hTone] = $statusMap[$history->status] ?? [$history->status, 'muted'];
         @endphp
-        <div class="tp-card" style="display:flex; flex-wrap:wrap; gap:14px; align-items:center;">
+        <div class="tp-card" style="display:flex; flex-wrap:wrap; gap:14px; align-items:center;" data-tour="shop.ach.history">
             <span class="tp-tile" style="width:54px; height:54px; font-size:26px;" aria-hidden="true">💎</span>
             <div style="flex:1; min-width:220px;">
                 <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
@@ -42,7 +42,7 @@
 
     @include('seller.achievements.partials.premium-progress', ['premiumReport' => $premiumReport, 'showCriteria' => true])
 
-    <div class="tp-card" style="background:linear-gradient(120deg, color-mix(in srgb, var(--accent1) 14%, transparent), transparent 70%);">
+    <div class="tp-card" style="background:linear-gradient(120deg, color-mix(in srgb, var(--accent1) 14%, transparent), transparent 70%);" data-tour="shop.ach.benefits">
         <div class="tp-section-h">🌟 สิทธิพิเศษของร้าน Premium</div>
         <ul style="margin:8px 0 0; padding-left:18px; font-size:13px; line-height:1.8;">
             <li>ป้าย Premium บนหน้าร้านและการ์ดสินค้า</li>

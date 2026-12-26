@@ -14,7 +14,7 @@ use Illuminate\Support\Facades\Log;
  * DeliveryTrackingService - ผู้ซื้อติดตามไรเดอร์ + แชร์ตำแหน่งตัวเองให้ไรเดอร์ (ยินยอมทั้งสองฝ่าย)
  *
  * ใช้ร่วมกันระหว่าง API แอป (/api/v1/orders/{source}/{id}/...) และหน้าเว็บ (session)
- * รองรับออเดอร์ 2 แบบ: source = shop (ร้านค้า App\Models\Order) | fresh-market (ตลาดสด FreshMarketOrder)
+ * รองรับออเดอร์ 2 แบบ: source = shop (ร้านค้า App\Models\Order) | fresh-market (ตลาดไทยพร้อม FreshMarketOrder)
  *
  * กติกาความเป็นส่วนตัว:
  *   - เห็นได้เฉพาะออเดอร์ของตัวเอง (คนอื่นได้ 404 เหมือนไม่มีออเดอร์นี้)
@@ -54,7 +54,7 @@ class DeliveryTrackingService
     }
 
     /**
-     * งานไรเดอร์ของออเดอร์: งานที่ยังไม่จบล่าสุด → (ตลาดสด) งานที่ผูกไว้ในออเดอร์ → งานล่าสุด
+     * งานไรเดอร์ของออเดอร์: งานที่ยังไม่จบล่าสุด → (ตลาดไทยพร้อม) งานที่ผูกไว้ในออเดอร์ → งานล่าสุด
      */
     public function jobFor(Model $order): ?RiderJob
     {
@@ -99,6 +99,8 @@ class DeliveryTrackingService
                 'rider' => null,
                 'rider_location' => null,
                 'location_available' => false,
+                'eta_minutes' => null,
+                'eta_target' => null,
                 'reason' => 'no_rider_job',
                 'reason_text' => 'ออเดอร์นี้ยังไม่มีงานไรเดอร์',
                 'pickup' => null,
@@ -108,10 +110,11 @@ class DeliveryTrackingService
             ];
         }
 
-        $job->loadMissing('rider');
+        $job->loadMissing('rider.user');
         $active = $job->isTrackable();
         $gps = new RiderGpsTrackingService;
         $riderLocation = null;
+        $eta = ['eta_minutes' => null, 'eta_target' => null];
         $reason = null;
 
         if ($job->status === 'pending') {
@@ -133,6 +136,7 @@ class DeliveryTrackingService
                 'gps_active' => (bool) ($location['gps_active'] ?? false),
                 'is_stale' => ! ($location['available'] ?? false),
             ];
+            $eta = ['eta_minutes' => $location['eta_minutes'] ?? null, 'eta_target' => $location['eta_target'] ?? null];
 
             if ($riderLocation['is_stale']) {
                 $reason = 'gps_stale';
@@ -160,9 +164,16 @@ class DeliveryTrackingService
                 'vehicle_plate' => $rider->vehicle_plate,
                 'phone' => $rider->phone,
                 'rating' => round((float) $rider->rating, 2),
+                // 🪪 ป้ายทอง "ยืนยันตัวตนแล้ว" (สร้างแบบเดียวกับ ShopPresenter)
+                'verified' => \App\Services\Ekyc\EkycService::badge($rider->user),
+                // 🎓 ป้าย "ผ่านการอบรมไรเดอร์" (ยังไม่ผ่าน = null)
+                'training_badge' => \App\Services\Classroom\TrainingBadge::for((int) $rider->user_id, 'rider'),
             ] : null,
             'rider_location' => $riderLocation,
             'location_available' => $riderLocation !== null && ! $riderLocation['is_stale'],
+            // ⏱️ (2026-12-23) เวลาถึงโดยประมาณ — eta_target: pickup = ถึงร้าน · dropoff = ถึงจุดส่ง (ตำแหน่งเก่าเกิน 5 นาที = null)
+            'eta_minutes' => $eta['eta_minutes'],
+            'eta_target' => $eta['eta_target'],
             'reason' => $reason,
             'reason_text' => $this->reasonText($reason),
             'pickup' => $active && $job->pickup_latitude !== null ? [

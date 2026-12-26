@@ -1,5 +1,5 @@
 {{--
- | ตะกร้าตลาดสด (taladsod.cart) — แยกตามร้าน ชำระทีละร้าน — ธีม V4 (frontend-v4)
+ | ตะกร้าตลาดไทยพร้อม (taladsod.cart) — แยกตามร้าน ชำระทีละร้าน — ธีม V4 (frontend-v4)
  | Controller: FreshMarket\CartController@index
  | ตัวแปร: $cart {shops[{seller{id,shop_name,shop_image,is_mobile,is_open,closed_message}, seller_id, items[], items_count, subtotal, issues_count, can_checkout}], items_count, subtotal},
  |         $settings, $paymentMethods, $riderEnabled
@@ -8,7 +8,7 @@
  --}}
 @extends('layouts.frontend-v4')
 
-@section('title', 'ตะกร้าตลาดสด')
+@section('title', 'ตะกร้าตลาดไทยพร้อม')
 
 @section('meta')
     <meta name="robots" content="noindex">
@@ -36,15 +36,17 @@
 
         <div class="ts-row" style="justify-content:space-between; margin:6px 0 16px;">
             <div>
-                <h1 class="sf-h1">ตะกร้าตลาดสด</h1>
+                <h1 class="sf-h1">ตะกร้าตลาดไทยพร้อม</h1>
                 <p class="ts-muted" style="margin:6px 0 0; font-size:13.5px;">สินค้าแยกตามร้าน — ชำระเงินทีละร้าน แต่ละร้านได้ 1 ออเดอร์</p>
             </div>
             <a href="{{ route('taladsod.home') }}" class="tp-btn"><i class="fas fa-plus" aria-hidden="true"></i> เลือกซื้อต่อ</a>
         </div>
 
+        <x-theme-v4.separate-order-note current="market" style="margin-bottom:16px;" />
+
         @if(count($shops) === 0)
-            <div class="tp-card ts-empty" style="padding:48px 18px;">
-                <span class="em" aria-hidden="true">🧺</span>
+            <div data-tour="market.cart.empty" class="tp-card ts-empty" style="padding:48px 18px;">
+                <span class="em tp-tile" aria-hidden="true"><i class="fas fa-basket-shopping"></i></span>
                 <b style="font-size:17px;">ตะกร้ายังว่างอยู่</b>
                 <span class="ts-muted">ไปดูร้านที่เปิดอยู่ใกล้คุณ แล้วหยิบเมนูโปรดใส่ตะกร้าได้เลย</span>
                 <a href="{{ route('taladsod.home') }}#near-me" class="ts-btn3d ts-tone-gold"><i class="fas fa-map-location-dot" aria-hidden="true"></i> ดูร้านใกล้ฉัน</a>
@@ -59,7 +61,7 @@
                         @endphp
                         <section class="tp-card" style="padding:16px;" x-show="shop({{ $sid }})" x-transition.opacity aria-label="ตะกร้าร้าน {{ $sInfo['shop_name'] ?? '' }}">
                             {{-- หัวร้าน --}}
-                            <div class="ts-row" style="justify-content:space-between; gap:10px; padding-bottom:10px; border-bottom:1px solid color-mix(in srgb, var(--ink2) 16%, transparent);">
+                            <div data-tour="market.cart.shop" class="ts-row" style="justify-content:space-between; gap:10px; padding-bottom:10px; border-bottom:1px solid color-mix(in srgb, var(--ink2) 16%, transparent);">
                                 <a href="{{ route('taladsod.seller', $sid) }}" class="ts-row" style="gap:10px; text-decoration:none; color:var(--ink); flex-wrap:nowrap; min-width:0;">
                                     <span class="ts-avatar" style="width:42px; height:42px; border-radius:14px; font-size:16px;">
                                         @if(! empty($sInfo['shop_image']))
@@ -88,7 +90,7 @@
                             {{-- รายการ --}}
                             @foreach($shop['items'] as $line)
                                 @php $lid = (int) $line['id']; @endphp
-                                <div class="ts-line" x-show="line({{ $lid }})">
+                                <div data-tour="market.cart.line" class="ts-line" x-show="line({{ $lid }})">
                                     <a href="{{ $line['slug'] ? route('taladsod.listing', $line['slug']) : '#' }}" class="sf-thumb" style="width:72px; height:72px;">
                                         @if($line['image_url'])
                                             <img src="{{ $line['image_url'] }}" alt="" loading="lazy">
@@ -128,7 +130,7 @@
                             @endforeach
 
                             {{-- สรุปร้าน --}}
-                            <div class="ts-stack" style="gap:10px; padding-top:12px;">
+                            <div data-tour="market.cart.checkout" class="ts-stack" style="gap:10px; padding-top:12px;">
                                 <div class="ts-kv"><span>ยอดสินค้า (<span x-text="shop({{ $sid }})?.items_count">{{ (int) $shop['items_count'] }}</span> ชิ้น)</span><b class="ts-money" style="font-size:18px;">฿<span x-text="money(shop({{ $sid }})?.subtotal)">{{ $ui::money($shop['subtotal']) }}</span></b></div>
                                 <p class="ts-help" style="margin:0;">ค่าส่ง (ถ้าให้ไรเดอร์ส่ง) คำนวณตามระยะทางในหน้าถัดไป</p>
                                 <template x-if="shop({{ $sid }}) && !shop({{ $sid }}).can_checkout">
@@ -144,7 +146,7 @@
                     @endforeach
 
                     <div class="tp-card ts-empty" x-show="(cart.shops || []).length === 0" x-cloak>
-                        <span class="em" aria-hidden="true">🧺</span>
+                        <span class="em tp-tile" aria-hidden="true"><i class="fas fa-basket-shopping"></i></span>
                         <b>ตะกร้าว่างแล้ว</b>
                         <a href="{{ route('taladsod.home') }}" class="ts-btn3d ts-tone-gold sm">เลือกซื้อต่อ</a>
                     </div>
@@ -156,6 +158,9 @@
                         <div class="ts-kv"><span>จำนวนร้าน</span><b x-text="(cart.shops || []).length">{{ count($shops) }}</b></div>
                         <div class="ts-kv"><span>จำนวนสินค้า</span><b x-text="cart.items_count">{{ (int) ($cart['items_count'] ?? 0) }}</b></div>
                         <div class="sf-total"><span class="ts-muted">ยอดสินค้ารวม</span><span class="tp-num">฿<span x-text="money(cart.subtotal)">{{ $ui::money($cart['subtotal'] ?? 0) }}</span></span></div>
+                        {{-- 🪙 ยอดเป็นเหรียญ TPIX (เซิร์ฟเวอร์คำนวณ) — ตะกร้าเปลี่ยนแล้วยอดบาทไม่ตรง จึงซ่อน (ยอดจริงคิดตอนชำระเงิน) --}}
+                        @php $tsTpixThb = round((float) ($cart['subtotal'] ?? 0), 2); @endphp
+                        <div style="text-align:right; margin-top:-4px;" x-show="Math.abs(Number(cart.subtotal || 0) - {{ $tsTpixThb }}) < 0.005"><x-tpix-price :thb="$tsTpixThb" /></div>
                         <div class="ts-stack" style="gap:6px;">
                             @if(in_array('wallet', $paymentMethods, true))
                                 <span class="ts-pill ts-tone-info" style="align-self:flex-start;"><i class="fas fa-wallet" aria-hidden="true"></i> จ่ายด้วยกระเป๋าเงิน (ระบบถือเงินไว้จนได้รับของ)</span>

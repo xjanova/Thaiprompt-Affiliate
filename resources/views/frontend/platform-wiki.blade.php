@@ -822,7 +822,7 @@
                     <li><a href="#unique-features">ฟีเจอร์ที่ไม่มีใครทำ</a></li>
                 </ul>
             </li>
-            <li><a href="#mlm-system">ระบบ MLM (เชิงลึก)</a>
+            <li><a href="#mlm-system">ระบบสายงาน (เชิงลึก)</a>
                 <ul class="sub-menu">
                     <li><a href="#unilevel">Unilevel Plan</a></li>
                     <li><a href="#binary">Binary Plan</a></li>
@@ -854,16 +854,6 @@
                     <li><a href="#tpix-utility">TPIX Utility</a></li>
                     <li><a href="#tpix-dex">DEX & Liquidity</a></li>
                     <li><a href="#tpix-staking">Staking Pools</a></li>
-                    <li><a href="#tpix-carbon">Carbon Credit</a></li>
-                </ul>
-            </li>
-            <li><a href="#food-passport">🥬 Food Passport</a>
-                <ul class="sub-menu">
-                    <li><a href="#food-passport-why">ทำไมต้องมี</a></li>
-                    <li><a href="#food-passport-journey">Supply Chain Journey</a></li>
-                    <li><a href="#food-passport-data">ข้อมูลที่บันทึก</a></li>
-                    <li><a href="#food-passport-qr">QR Code</a></li>
-                    <li><a href="#food-passport-carbon">Carbon Calculator</a></li>
                 </ul>
             </li>
             <li><a href="#ai-integration">🤖 AI & LINE Bot</a>
@@ -880,8 +870,6 @@
                     <li><a href="#payroll">Payroll System</a></li>
                 </ul>
             </li>
-            <li><a href="#academy">🎓 Academy & Learning</a></li>
-            <li><a href="#software-sales">💻 Software Sales System</a></li>
             <li><a href="#ticket-system">🎫 Support Ticket System</a></li>
             <li><a href="#pos-system">🏪 POS System</a></li>
             <li><a href="#security">🔒 ระบบรักษาความปลอดภัย</a>
@@ -923,7 +911,7 @@
             <x-art.backdrop image="hero-wiki" tone="light" :opacity="0.85" mask="fade-bottom" />
             <div style="position:relative;">
             <h1 class="wiki-title">Thaiprompt Affiliate Platform</h1>
-            <p class="wiki-subtitle">สารานุกรมความรู้ฉบับสมบูรณ์ - แพลตฟอร์ม MLM & E-Commerce แห่งอนาคต</p>
+            <p class="wiki-subtitle">สารานุกรมความรู้ฉบับสมบูรณ์ - แพลตฟอร์ม Affiliate & E-Commerce แห่งอนาคต</p>
             <div class="flex gap-4 mt-4">
                 <span class="wiki-badge wiki-badge-green">v{{ $stats['version'] ?? '1.159.0' }}</span>
                 <span class="wiki-badge wiki-badge-blue">Production Ready</span>
@@ -934,20 +922,20 @@
 
         <!-- Introduction -->
         <section id="introduction" class="wiki-section">
-            <h2>📖 บทนำ: แพลตฟอร์มที่จะเปลี่ยนวงการ MLM ไทย</h2>
+            <h2>📖 บทนำ: แพลตฟอร์มที่จะเปลี่ยนวงการธุรกิจเครือข่ายไทย</h2>
 
             <p>
-                <strong>Thaiprompt Affiliate Platform</strong> คือแพลตฟอร์ม Multi-Level Marketing (MLM) และ E-Commerce แบบครบวงจร
+                <strong>Thaiprompt Affiliate Platform</strong> คือแพลตฟอร์ม Network Marketing และ E-Commerce แบบครบวงจร
                 ที่ออกแบบมาเพื่อตอบโจทย์ธุรกิจยุคดิจิทัลในประเทศไทย โดยผสานเทคโนโลยี AI, Blockchain Concept, และ LINE Official Account
                 เข้าด้วยกันอย่างลงตัว
             </p>
 
             <div class="info-box research">
                 <h4>📊 สถิติที่น่าสนใจ</h4>
-                <p><strong>ตลาด MLM ในไทย:</strong></p>
+                <p><strong>ตลาดธุรกิจเครือข่ายในไทย:</strong></p>
                 <ul>
-                    <li>มูลค่าตลาด MLM ไทยปี 2024 อยู่ที่ประมาณ <strong>120,000 ล้านบาท</strong></li>
-                    <li>มีผู้ประกอบการ MLM มากกว่า <strong>2.5 ล้านคน</strong></li>
+                    <li>มูลค่าตลาดธุรกิจเครือข่ายไทยปี 2024 อยู่ที่ประมาณ <strong>120,000 ล้านบาท</strong></li>
+                    <li>มีผู้ประกอบการธุรกิจเครือข่ายมากกว่า <strong>2.5 ล้านคน</strong></li>
                     <li>อัตราการเติบโต <strong>15-20% ต่อปี</strong></li>
                     <li>แต่มีเพียง <strong>5%</strong> ที่ใช้เทคโนโลยีที่ทันสมัย</li>
                 </ul>
@@ -956,7 +944,7 @@
 
             <h3>🎯 วิสัยทัศน์ (Vision)</h3>
             <p>
-                <em>"มุ่งสู่การเป็นแพลตฟอร์ม MLM & E-Commerce อันดับ 1 ของไทยที่ใช้เทคโนโลยี AI และระบบอัตโนมัติขั้นสูง
+                <em>"มุ่งสู่การเป็นแพลตฟอร์ม Affiliate & E-Commerce อันดับ 1 ของไทยที่ใช้เทคโนโลยี AI และระบบอัตโนมัติขั้นสูง
                 เพื่อสร้างโอกาสทางธุรกิจที่ยุติธรรมและโปร่งใสสำหรับคนไทยทุกคน"</em>
             </p>
 
@@ -988,11 +976,11 @@
             <div class="timeline">
                 <div class="timeline-item">
                     <h4 class="font-bold">Q1 2024 - เริ่มต้นโครงการ</h4>
-                    <p>ทีมพัฒนาเริ่มวิจัยและออกแบบระบบ MLM ที่ตอบโจทย์คนไทย</p>
+                    <p>ทีมพัฒนาเริ่มวิจัยและออกแบบระบบสายงานที่ตอบโจทย์คนไทย</p>
                 </div>
                 <div class="timeline-item">
                     <h4 class="font-bold">Q2 2024 - พัฒนา Core System</h4>
-                    <p>สร้าง Laravel 11 foundation, ระบบ MLM Dual Plan, และ E-Commerce</p>
+                    <p>สร้าง Laravel 11 foundation, ระบบสายงาน Dual Plan, และ E-Commerce</p>
                 </div>
                 <div class="timeline-item">
                     <h4 class="font-bold">Q3 2024 - AI Integration</h4>
@@ -1021,8 +1009,8 @@
                 <ul class="space-y-2">
                     <li><strong>1. รายได้ไม่เพียงพอ:</strong> เงินเดือนค่าครองชีพสูง แต่รายได้ไม่เพิ่มตาม</li>
                     <li><strong>2. ขาดโอกาสทางธุรกิจ:</strong> ทุนน้อย ไม่มีทักษะ ไม่กล้าเริ่มต้น</li>
-                    <li><strong>3. ถูกหลอกในธุรกิจ MLM:</strong> ระบบไม่โปร่งใส มีการโกง</li>
-                    <li><strong>4. ไม่มีเครื่องมือที่เหมาะสม:</strong> ระบบ MLM เก่าๆ ไม่มี AI ไม่มีอัตโนมัติ</li>
+                    <li><strong>3. ถูกหลอกในธุรกิจเครือข่าย:</strong> ระบบไม่โปร่งใส มีการโกง</li>
+                    <li><strong>4. ไม่มีเครื่องมือที่เหมาะสม:</strong> ระบบสายงานเก่าๆ ไม่มี AI ไม่มีอัตโนมัติ</li>
                     <li><strong>5. Digital Divide:</strong> คนต่างจังหวัดเข้าถึงเทคโนโลยีได้ยาก</li>
                 </ul>
             </div>
@@ -1039,14 +1027,14 @@
                 </div>
                 <div class="stat-card">
                     <div class="stat-number">40%</div>
-                    <div class="stat-label">ของผู้ทำ MLM ขาดทุน</div>
+                    <div class="stat-label">ของผู้ทำธุรกิจเครือข่ายขาดทุน</div>
                 </div>
             </div>
 
             <h3 id="market-gap">🎯 ช่องว่างในตลาด: โอกาสทองที่รออยู่</h3>
 
             <p>
-                จากการวิจัยตลาด เราพบว่ามี <strong>ช่องว่างขนาดใหญ่</strong> ในตลาด MLM ไทย ที่ยังไม่มีใครทำได้ดีพอ:
+                จากการวิจัยตลาด เราพบว่ามี <strong>ช่องว่างขนาดใหญ่</strong> ในตลาดธุรกิจเครือข่ายไทย ที่ยังไม่มีใครทำได้ดีพอ:
             </p>
 
             <table class="wiki-table">
@@ -1089,7 +1077,7 @@
             <div class="info-box success">
                 <h4>💡 ทำไมคนไทยจะรอดได้ด้วยแพลตฟอร์มนี้?</h4>
                 <ol class="space-y-2">
-                    <li><strong>สร้างรายได้เสริมที่แท้จริง:</strong> ระบบ MLM ที่ยุติธรรม ไม่มีการโกง</li>
+                    <li><strong>สร้างรายได้เสริมที่แท้จริง:</strong> ระบบสายงานที่ยุติธรรม ไม่มีการโกง</li>
                     <li><strong>ใช้งานง่าย:</strong> ไม่ต้องเป็นมือโปร ก็ใช้ได้</li>
                     <li><strong>AI ช่วยทำงาน:</strong> ลดภาระงาน เพิ่มประสิทธิภาพ</li>
                     <li><strong>เข้าถึงได้ทุกที่:</strong> มีแค่มือถือก็ทำธุรกิจได้</li>
@@ -1116,7 +1104,7 @@
             <div class="grid grid-cols-1 md:grid-cols-3 gap-6 my-8">
                 <div class="feature-card">
                     <div class="feature-icon">🔄</div>
-                    <h4>1. MLM Engine</h4>
+                    <h4>1. Network Engine</h4>
                     <p><strong>Dual Plan System</strong></p>
                     <ul class="text-sm text-gray-700 mt-2 space-y-1">
                         <li>✓ Unilevel Plan (7 ระดับ)</li>
@@ -1174,7 +1162,7 @@
                 <ul class="mt-2 space-y-1">
                     <li>👤 <strong>Individual:</strong> คนทำงานประจำที่ต้องการรายได้เสริม</li>
                     <li>🏪 <strong>SME:</strong> ร้านค้าขนาดเล็กที่ต้องการขยายช่องทางขาย</li>
-                    <li>🏢 <strong>Enterprise:</strong> บริษัทที่ต้องการระบบ MLM ครบวงจร</li>
+                    <li>🏢 <strong>Enterprise:</strong> บริษัทที่ต้องการระบบสายงานครบวงจร</li>
                 </ul>
             </div>
         </section>
@@ -1184,7 +1172,7 @@
             <h2>🇹🇭 ทำไมต้องเลือกเรา - The Thai Advantage</h2>
 
             <p class="text-xl font-semibold text-gray-800 mb-6">
-                เราไม่ใช่แค่แพลตฟอร์ม MLM อีกหนึ่งตัว — <span class="text-transparent bg-clip-text bg-gradient-to-r from-purple-600 to-pink-600">เราคือการปฏิวัติวงการที่สร้างโดยคนไทย เพื่อคนไทย</span>
+                เราไม่ใช่แค่แพลตฟอร์มธุรกิจเครือข่ายอีกหนึ่งตัว — <span class="text-transparent bg-clip-text bg-gradient-to-r from-purple-600 to-pink-600">เราคือการปฏิวัติวงการที่สร้างโดยคนไทย เพื่อคนไทย</span>
             </p>
 
             <div class="info-box success mb-8">
@@ -1251,9 +1239,9 @@
                 </thead>
                 <tbody>
                     <tr>
-                        <td><strong>MLM Systems</strong></td>
+                        <td><strong>Network Systems</strong></td>
                         <td>8+ ปี</td>
-                        <td>12 แพลตฟอร์ม MLM ชั้นนำในไทย</td>
+                        <td>12 แพลตฟอร์มธุรกิจเครือข่ายชั้นนำในไทย</td>
                     </tr>
                     <tr>
                         <td><strong>E-Commerce</strong></td>
@@ -1336,7 +1324,7 @@
                         <div class="flex-1">
                             <h4 class="text-xl font-bold text-purple-800 mb-2">Commission Simulator (ระบบจำลองค่าคอม)</h4>
                             <p class="mb-3">
-                                <strong>ปัญหาเก่า:</strong> สมาชิก MLM ส่วนใหญ่ไม่เข้าใจว่า "ถ้าฉันชวนคน 10 คน แต่ละคนซื้อ ฿5,000 ฉันจะได้ค่าคอมเท่าไหร่?"
+                                <strong>ปัญหาเก่า:</strong> สมาชิกธุรกิจเครือข่ายส่วนใหญ่ไม่เข้าใจว่า "ถ้าฉันชวนคน 10 คน แต่ละคนซื้อ ฿5,000 ฉันจะได้ค่าคอมเท่าไหร่?"
                                 ต้องคำนวณเอง ซับซ้อน ผิดพลาดบ่อย
                             </p>
                             <p class="mb-3">
@@ -1350,7 +1338,7 @@
                             </ul>
                             <div class="mt-3 bg-purple-50 p-4 rounded-lg">
                                 <p class="text-sm font-semibold text-purple-800">
-                                    🏆 <strong>ไม่มีแพลตฟอร์ม MLM ไหนในโลกมีฟีเจอร์นี้</strong> — เราทำเป็นรายแรก!
+                                    🏆 <strong>ไม่มีแพลตฟอร์มธุรกิจเครือข่ายไหนในโลกมีฟีเจอร์นี้</strong> — เราทำเป็นรายแรก!
                                 </p>
                             </div>
                         </div>
@@ -1491,10 +1479,10 @@
 
         <!-- MLM System Deep Dive -->
         <section id="mlm-system" class="wiki-section">
-            <h2>🔄 ระบบ MLM (Multi-Level Marketing) - เจาะลึกทุกมิติ</h2>
+            <h2>🔄 ระบบสายงาน (Network Marketing) - เจาะลึกทุกมิติ</h2>
 
             <p>
-                ระบบ MLM ของเราคือหัวใจหลักของแพลตฟอร์ม ออกแบบมาให้ <strong>ยุติธรรม, โปร่งใส, และตรวจสอบได้</strong>
+                ระบบสายงานของเราคือหัวใจหลักของแพลตฟอร์ม ออกแบบมาให้ <strong>ยุติธรรม, โปร่งใส, และตรวจสอบได้</strong>
                 ทุกขั้นตอน ด้วย <strong>Dual Plan System</strong> ที่เป็นเอกลักษณ์
             </p>
 
@@ -1502,7 +1490,7 @@
 
             <h4>🎯 หลักการทำงาน</h4>
             <p>
-                <strong>Unilevel Plan</strong> คือระบบ MLM แบบคลาสสิกที่ให้คุณสามารถ <strong>สร้างเครือข่ายกว้าง</strong>
+                <strong>Unilevel Plan</strong> คือระบบสายงานแบบคลาสสิกที่ให้คุณสามารถ <strong>สร้างเครือข่ายกว้าง</strong>
                 ได้ไม่จำกัด โดยไม่มีข้อจำกัดในจำนวน Frontline (คนที่คุณชวนโดยตรง)
             </p>
 
@@ -1892,7 +1880,7 @@
             <h3 id="commission-engine">⚙️ Commission Engine - กลไกการคำนวณอัตโนมัติ</h3>
 
             <p>
-                <strong>Commission Engine</strong> คือหัวใจของระบบ MLM ที่ทำหน้าที่:
+                <strong>Commission Engine</strong> คือหัวใจของระบบสายงานที่ทำหน้าที่:
             </p>
 
             <ol class="space-y-3">
@@ -1979,9 +1967,9 @@ function calculateCommission($order) {
             <h2>🎯 Commission Simulator - ระบบจำลองค่าคอมมิชชั่น</h2>
 
             <div class="info-box research mb-6">
-                <h4>🏆 World's First MLM Commission Simulator</h4>
+                <h4>🏆 World's First Network Commission Simulator</h4>
                 <p class="text-lg font-semibold">
-                    <strong>นี่คือฟีเจอร์ที่ไม่มีแพลตฟอร์ม MLM ไหนในโลกมี!</strong>
+                    <strong>นี่คือฟีเจอร์ที่ไม่มีแพลตฟอร์มธุรกิจเครือข่ายไหนในโลกมี!</strong>
                     หลังจากวิจัยและศึกษาคู่แข่งกว่า 50 แพลตฟอร์มทั่วโลก
                     เราพบว่า <span class="text-pink-600 font-bold">ไม่มีใครทำเครื่องมือจำลองค่าคอมมิชชั่นแบบ Interactive</span>
                 </p>
@@ -1993,7 +1981,7 @@ function calculateCommission($order) {
                 <div class="bg-red-50 border-2 border-red-300 rounded-xl p-6">
                     <h4 class="text-red-800 font-bold text-lg mb-4 flex items-center gap-2">
                         <span class="text-3xl">😩</span>
-                        ปัญหาของสมาชิก MLM
+                        ปัญหาของสมาชิกธุรกิจเครือข่าย
                     </h4>
                     <ul class="space-y-3 text-red-700">
                         <li class="flex items-start gap-2">
@@ -2267,7 +2255,7 @@ class CommissionSimulator {
                 <div class="text-center p-6 bg-gradient-to-br from-purple-50 to-purple-100 rounded-xl border-2 border-purple-300">
                     <div class="text-5xl mb-3">🎓</div>
                     <h4 class="font-bold text-lg mb-2 text-purple-800">Education</h4>
-                    <p class="text-sm text-gray-700">สมาชิกเข้าใจระบบ MLM ลึกซึ้งขึ้น ไม่เชื่อแค่คำพูด</p>
+                    <p class="text-sm text-gray-700">สมาชิกเข้าใจระบบสายงานลึกซึ้งขึ้น ไม่เชื่อแค่คำพูด</p>
                 </div>
 
                 <div class="text-center p-6 bg-gradient-to-br from-green-50 to-green-100 rounded-xl border-2 border-green-300">
@@ -2288,7 +2276,7 @@ class CommissionSimulator {
                     <div class="text-6xl mb-4">🏆</div>
                     <h3 class="text-3xl font-bold mb-4">World's First!</h3>
                     <p class="text-xl mb-2">
-                        "หลังจากวิจัยแพลตฟอร์ม MLM ทั่วโลก เราภูมิใจที่จะประกาศว่า"
+                        "หลังจากวิจัยแพลตฟอร์มธุรกิจเครือข่ายทั่วโลก เราภูมิใจที่จะประกาศว่า"
                     </p>
                     <p class="text-2xl font-bold mb-4">
                         🌟 เราเป็นแพลตฟอร์มแรกและเพียงแห่งเดียวที่มี Commission Simulator 🌟
@@ -2323,7 +2311,7 @@ class CommissionSimulator {
             <h3>🎯 ทำไมต้องเป็น Multi-Vendor?</h3>
 
             <div class="info-box">
-                <h4>💡 ปัญหาของระบบ MLM แบบเดิม</h4>
+                <h4>💡 ปัญหาของระบบสายงานแบบเดิม</h4>
                 <ul>
                     <li>❌ ขายได้แค่สินค้าของบริษัทเท่านั้น</li>
                     <li>❌ ถ้าสินค้าไม่ดี ก็ไม่มีทางเลือก</li>
@@ -2339,7 +2327,7 @@ class CommissionSimulator {
                     <li>✓ นำสินค้าของตัวเองมาขาย</li>
                     <li>✓ กำหนดราคาเองได้</li>
                     <li>✓ สร้าง Brand ของตัวเอง</li>
-                    <li>✓ มีรายได้จากการขายสินค้า + MLM</li>
+                    <li>✓ มีรายได้จากการขายสินค้า + สายงาน</li>
                 </ul>
             </div>
 
@@ -2435,17 +2423,17 @@ class CommissionSimulator {
                     <tr>
                         <td><strong>Vendor (ผู้ขาย)</strong></td>
                         <td>ขายสินค้าของตัวเอง</td>
-                        <td>70-90% ของราคาขาย</td>
+                        <td>ได้เต็มราคาร้านที่ตั้งไว้</td>
                     </tr>
                     <tr>
                         <td><strong>Platform (Admin)</strong></td>
-                        <td>Platform Fee จาก Vendor</td>
-                        <td>10-30% ของราคาขาย</td>
+                        <td>ค่า GP ที่บวกบนราคาร้านตอนลูกค้าสั่งออนไลน์</td>
+                        <td>{{ \App\Services\Pricing\NewShopGpFree::storeRuleText() }} · ตลาดไทยพร้อม {{ \App\Services\Pricing\NewShopGpFree::rateText(\App\Services\Pricing\PricingEngine::FRESH_MARKET_GP_RATE) }}%</td>
                     </tr>
                     <tr>
                         <td><strong>Affiliate (ผู้แนะนำ)</strong></td>
                         <td>Commission จากการแนะนำ</td>
-                        <td>MLM Commission (Unilevel + Binary)</td>
+                        <td>Network Commission (Unilevel + Binary)</td>
                     </tr>
                     <tr>
                         <td><strong>Buyer (ผู้ซื้อ)</strong></td>
@@ -2997,11 +2985,16 @@ Step 9: Payment Settlement
 
             <div class="info-box warning">
                 <h4>⚠️ ข้อจำกัดการถอนเงิน</h4>
+                {{-- ตัวเลขจากค่าตั้งจริงทุกตัว --}}
+                @php($withdrawRules = app(\App\Services\WithdrawalService::class)->policyTexts())
                 <ul>
-                    <li><strong>ขั้นต่ำ:</strong> ฿500/ครั้ง</li>
-                    <li><strong>สูงสุด:</strong> ฿100,000/วัน</li>
-                    <li><strong>ค่าธรรมเนียม:</strong> ฿20-50 ต่อครั้ง (ขึ้นอยู่กับ Rank)</li>
-                    <li><strong>ระยะเวลา:</strong> 1-3 วันทำการ</li>
+                    <li><strong>ขั้นต่ำ:</strong> {{ $withdrawRules['min'] }} ต่อครั้ง</li>
+                    <li><strong>สูงสุด:</strong> {{ $withdrawRules['max'] }} ต่อครั้ง</li>
+                    <li><strong>ค่าธรรมเนียม:</strong> {{ $withdrawRules['fee'] }} (เท่ากันทุก Rank)</li>
+                    @if($withdrawRules['tax'])
+                        <li><strong>ภาษี:</strong> {{ $withdrawRules['tax'] }}</li>
+                    @endif
+                    <li><strong>ระยะเวลา:</strong> {{ $withdrawRules['schedule'] }}</li>
                 </ul>
             </div>
 
@@ -3621,11 +3614,6 @@ Step 9: Payment Settlement
                         <td class="text-green-600 font-bold">โบนัส +10%</td>
                     </tr>
                     <tr>
-                        <td><strong>🌱 Carbon Credit</strong></td>
-                        <td>ซื้อ Carbon Credit ด้วย TPIX</td>
-                        <td>Direct Purchase</td>
-                    </tr>
-                    <tr>
                         <td><strong>🗳️ Governance</strong></td>
                         <td>โหวตทิศทางแพลตฟอร์ม</td>
                         <td>1 TPIX = 1 Vote</td>
@@ -3705,31 +3693,12 @@ Step 9: Payment Settlement
                 </div>
             </div>
 
-            <h3 id="tpix-carbon">🌱 Carbon Credit Integration</h3>
-
-            <p>
-                TPIX เชื่อมโยงกับระบบ <strong>Carbon Credit</strong> ผ่าน Food Passport
-                ฟาร์มที่ลด Carbon Footprint สามารถสร้าง Carbon Credit และขายบน TPIX DEX
-            </p>
-
-            <div class="info-box success">
-                <h4>♻️ Carbon Credit Flow</h4>
-                <ol class="mt-2 space-y-2">
-                    <li><strong>1. ฟาร์มบันทึกข้อมูล:</strong> ใช้ Food Passport บันทึกกิจกรรมลด Carbon</li>
-                    <li><strong>2. ระบบคำนวณ:</strong> AI คำนวณ Carbon Footprint Reduction</li>
-                    <li><strong>3. Mint Credit:</strong> สร้าง Carbon Credit Token (1 Credit = 1 Ton CO2)</li>
-                    <li><strong>4. Trade on DEX:</strong> ขาย Carbon Credit แลก TPIX</li>
-                    <li><strong>5. Buyer Offset:</strong> องค์กรซื้อ Credit เพื่อ Offset</li>
-                </ol>
-            </div>
-
             <div class="info-box">
                 <h4>🔗 TPIX เชื่อมโยงกับระบบอื่น</h4>
                 <ul class="mt-2 space-y-1">
                     <li>• <strong>Wallet:</strong> Sync ยอด TPIX กับ THB Wallet อัตโนมัติ</li>
                     <li>• <strong>E-Commerce:</strong> ชำระค่าสินค้าด้วย TPIX ลด 5%</li>
-                    <li>• <strong>MLM Commission:</strong> รับค่าคอมเป็น TPIX โบนัส +10%</li>
-                    <li>• <strong>Food Passport:</strong> Carbon Credit Trading</li>
+                    <li>• <strong>คอมมิชชั่นสายงาน:</strong> รับค่าคอมเป็น TPIX โบนัส +10%</li>
                     <li>• <strong>Games:</strong> รางวัลเกมจ่ายเป็น TPIX/NFT</li>
                 </ul>
             </div>
@@ -3775,287 +3744,8 @@ Step 9: Payment Settlement
                         <td>Pool DEX</td>
                         <td>token_a, token_b, reserve_a, reserve_b, fee_rate</td>
                     </tr>
-                    <tr>
-                        <td><code>CarbonCredit</code></td>
-                        <td>Carbon Credit Token</td>
-                        <td>farm_id, amount_tons, verification_status, tx_hash</td>
-                    </tr>
                 </tbody>
             </table>
-        </section>
-
-        <!-- Food Passport Section -->
-        <section id="food-passport" class="wiki-section">
-            <h2>🥬 Food Passport - ระบบตรวจสอบย้อนกลับอาหาร</h2>
-
-            <p>
-                <strong>Food Passport</strong> คือระบบ <strong>Farm-to-Fork Traceability</strong>
-                ที่ติดตามสินค้าเกษตรตั้งแต่ฟาร์มจนถึงผู้บริโภค พร้อมบันทึกลง Blockchain
-            </p>
-
-            <h3 id="food-passport-why">🎯 ทำไมต้องมี Food Passport?</h3>
-
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-6 my-6">
-                <div class="info-box warning">
-                    <h4>⚠️ ปัญหาในปัจจุบัน</h4>
-                    <ul class="mt-2 space-y-1">
-                        <li>• ไม่รู้ที่มาของอาหาร</li>
-                        <li>• สารเคมีตกค้าง</li>
-                        <li>• การปลอมแปลงสินค้า Organic</li>
-                        <li>• ไม่มีความโปร่งใสใน Supply Chain</li>
-                    </ul>
-                </div>
-                <div class="info-box success">
-                    <h4>✅ Food Passport แก้ปัญหา</h4>
-                    <ul class="mt-2 space-y-1">
-                        <li>• Scan QR เห็นที่มาทันที</li>
-                        <li>• บันทึกการใช้ปุ๋ย/ยาทุกครั้ง</li>
-                        <li>• Blockchain ป้องกันการปลอมแปลง</li>
-                        <li>• Carbon Footprint โปร่งใส</li>
-                    </ul>
-                </div>
-            </div>
-
-            <h3 id="food-passport-journey">🚚 Supply Chain Journey</h3>
-
-            <div class="feature-card">
-                <div class="grid grid-cols-2 md:grid-cols-6 gap-2 text-center">
-                    <div class="p-3 bg-green-100 dark:bg-green-900/30 rounded-xl">
-                        <div class="text-2xl">🌾</div>
-                        <div class="text-xs font-bold mt-1">1. FARM</div>
-                        <div class="text-xs text-gray-600">ปลูก/เลี้ยง</div>
-                    </div>
-                    <div class="p-3 bg-yellow-100 dark:bg-yellow-900/30 rounded-xl">
-                        <div class="text-2xl">🧺</div>
-                        <div class="text-xs font-bold mt-1">2. HARVEST</div>
-                        <div class="text-xs text-gray-600">เก็บเกี่ยว</div>
-                    </div>
-                    <div class="p-3 bg-orange-100 dark:bg-orange-900/30 rounded-xl">
-                        <div class="text-2xl">🏭</div>
-                        <div class="text-xs font-bold mt-1">3. PROCESS</div>
-                        <div class="text-xs text-gray-600">แปรรูป</div>
-                    </div>
-                    <div class="p-3 bg-blue-100 dark:bg-blue-900/30 rounded-xl">
-                        <div class="text-2xl">🚛</div>
-                        <div class="text-xs font-bold mt-1">4. DISTRIBUTE</div>
-                        <div class="text-xs text-gray-600">กระจายสินค้า</div>
-                    </div>
-                    <div class="p-3 bg-purple-100 dark:bg-purple-900/30 rounded-xl">
-                        <div class="text-2xl">🏪</div>
-                        <div class="text-xs font-bold mt-1">5. RETAIL</div>
-                        <div class="text-xs text-gray-600">ร้านค้า</div>
-                    </div>
-                    <div class="p-3 bg-pink-100 dark:bg-pink-900/30 rounded-xl">
-                        <div class="text-2xl">👨‍👩‍👧</div>
-                        <div class="text-xs font-bold mt-1">6. CONSUMER</div>
-                        <div class="text-xs text-gray-600">ผู้บริโภค</div>
-                    </div>
-                </div>
-            </div>
-
-            <h3 id="food-passport-data">📝 ข้อมูลที่บันทึกในแต่ละขั้นตอน</h3>
-
-            <table class="wiki-table">
-                <thead>
-                    <tr>
-                        <th>ขั้นตอน</th>
-                        <th>ข้อมูลที่บันทึก</th>
-                        <th>ผู้บันทึก</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr>
-                        <td><strong>🌾 Farm</strong></td>
-                        <td>ที่ตั้งฟาร์ม, ใบรับรอง (GAP/Organic), วันปลูก, พันธุ์พืช</td>
-                        <td>เกษตรกร</td>
-                    </tr>
-                    <tr>
-                        <td><strong>🧪 การดูแล</strong></td>
-                        <td>ปุ๋ยที่ใช้, ยาฆ่าแมลง (ถ้ามี), การให้น้ำ, สภาพอากาศ</td>
-                        <td>เกษตรกร</td>
-                    </tr>
-                    <tr>
-                        <td><strong>🧺 Harvest</strong></td>
-                        <td>วันเก็บเกี่ยว, น้ำหนัก, รูปถ่าย, AI Quality Check</td>
-                        <td>เกษตรกร</td>
-                    </tr>
-                    <tr>
-                        <td><strong>🏭 Processing</strong></td>
-                        <td>กระบวนการแปรรูป, อุณหภูมิ, เวลา, Batch Number</td>
-                        <td>โรงงาน</td>
-                    </tr>
-                    <tr>
-                        <td><strong>🚛 Transport</strong></td>
-                        <td>อุณหภูมิ (IoT), เส้นทาง, เวลา, พนักงานขนส่ง</td>
-                        <td>Logistics</td>
-                    </tr>
-                    <tr>
-                        <td><strong>🏪 Retail</strong></td>
-                        <td>วันรับสินค้า, สถานที่จัดเก็บ, วันหมดอายุ</td>
-                        <td>ร้านค้า</td>
-                    </tr>
-                </tbody>
-            </table>
-
-            <h3 id="food-passport-qr">📱 QR Code - สิ่งที่ผู้บริโภคเห็น</h3>
-
-            <div class="feature-card">
-                <div class="bg-white dark:bg-gray-800 rounded-xl p-6 max-w-md mx-auto border-2 border-gray-200">
-                    <div class="text-center mb-4">
-                        <div class="text-4xl">🥬</div>
-                        <h4 class="text-xl font-bold">ผักกาดหอม Organic</h4>
-                        <p class="text-sm text-gray-600">สวนผักลุงทอง, เชียงใหม่</p>
-                    </div>
-                    <div class="border-t pt-4 space-y-3">
-                        <div class="flex justify-between text-sm">
-                            <span>📍 Journey:</span>
-                            <span class="font-mono">ฟาร์ม → โรงคัด → ขนส่ง → ร้าน</span>
-                        </div>
-                        <div class="flex justify-between text-sm">
-                            <span>📅 วันปลูก:</span>
-                            <span>1 ต.ค. 2567</span>
-                        </div>
-                        <div class="flex justify-between text-sm">
-                            <span>📅 วันเก็บ:</span>
-                            <span>15 พ.ย. 2567</span>
-                        </div>
-                        <div class="flex justify-between text-sm">
-                            <span>🧪 ยาฆ่าแมลง:</span>
-                            <span class="text-green-600 font-bold">ไม่ใช้ ✓</span>
-                        </div>
-                        <div class="flex justify-between text-sm">
-                            <span>🌱 ปุ๋ย:</span>
-                            <span class="text-green-600 font-bold">อินทรีย์ 100% ✓</span>
-                        </div>
-                        <div class="flex justify-between text-sm">
-                            <span>🌍 Carbon:</span>
-                            <span>0.12 kg CO2e / กก.</span>
-                        </div>
-                        <div class="flex justify-between text-sm">
-                            <span>🏆 Eco Score:</span>
-                            <span class="text-green-600 font-bold text-xl">A</span>
-                        </div>
-                        <div class="flex justify-between text-sm">
-                            <span>⭐ Rating:</span>
-                            <span>4.8/5 (234 reviews)</span>
-                        </div>
-                    </div>
-                    <div class="mt-4 grid grid-cols-2 gap-2">
-                        <button class="w-full py-2 bg-blue-500 text-white text-sm rounded-lg">ดูรายละเอียด</button>
-                        <button class="w-full py-2 bg-green-500 text-white text-sm rounded-lg">ซื้อเลย</button>
-                    </div>
-                </div>
-            </div>
-
-            <h3 id="food-passport-carbon">🌍 Carbon Footprint Calculator</h3>
-
-            <div class="info-box">
-                <h4>🧮 ปัจจัยที่ใช้คำนวณ Carbon Footprint</h4>
-                <div class="grid grid-cols-2 md:grid-cols-3 gap-4 mt-4">
-                    <div>
-                        <div class="font-bold">🌾 การเพาะปลูก</div>
-                        <ul class="text-sm">
-                            <li>• ประเภทฟาร์ม (Organic/ทั่วไป)</li>
-                            <li>• พื้นที่ปลูก</li>
-                        </ul>
-                    </div>
-                    <div>
-                        <div class="font-bold">🧪 ปัจจัยการผลิต</div>
-                        <ul class="text-sm">
-                            <li>• ปริมาณปุ๋ยเคมี</li>
-                            <li>• ปริมาณยาฆ่าแมลง</li>
-                        </ul>
-                    </div>
-                    <div>
-                        <div class="font-bold">⚡ พลังงาน</div>
-                        <ul class="text-sm">
-                            <li>• การใช้เครื่องจักร</li>
-                            <li>• ระบบให้น้ำ</li>
-                        </ul>
-                    </div>
-                    <div>
-                        <div class="font-bold">🚛 การขนส่ง</div>
-                        <ul class="text-sm">
-                            <li>• ระยะทาง</li>
-                            <li>• ประเภทพาหนะ</li>
-                        </ul>
-                    </div>
-                    <div>
-                        <div class="font-bold">❄️ การจัดเก็บ</div>
-                        <ul class="text-sm">
-                            <li>• ห้องเย็น</li>
-                            <li>• ระยะเวลา</li>
-                        </ul>
-                    </div>
-                    <div>
-                        <div class="font-bold">📦 บรรจุภัณฑ์</div>
-                        <ul class="text-sm">
-                            <li>• ประเภทวัสดุ</li>
-                            <li>• น้ำหนัก</li>
-                        </ul>
-                    </div>
-                </div>
-            </div>
-
-            <h3 id="food-passport-models">🗄️ Database Models ที่เกี่ยวข้อง</h3>
-
-            <table class="wiki-table">
-                <thead>
-                    <tr>
-                        <th>Model</th>
-                        <th>หน้าที่</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr>
-                        <td><code>Farm</code></td>
-                        <td>ข้อมูลฟาร์ม (ที่ตั้ง, เจ้าของ, พื้นที่, ประเภท)</td>
-                    </tr>
-                    <tr>
-                        <td><code>FarmCertification</code></td>
-                        <td>ใบรับรอง (Organic, GAP, GMP)</td>
-                    </tr>
-                    <tr>
-                        <td><code>FoodProduct</code></td>
-                        <td>สินค้าเกษตร (พืช, ผัก, ผลไม้, เนื้อสัตว์)</td>
-                    </tr>
-                    <tr>
-                        <td><code>SupplyChainStep</code></td>
-                        <td>แต่ละขั้นตอนใน Supply Chain</td>
-                    </tr>
-                    <tr>
-                        <td><code>QrCode</code></td>
-                        <td>QR Code ของสินค้าแต่ละชิ้น</td>
-                    </tr>
-                    <tr>
-                        <td><code>CarbonFootprint</code></td>
-                        <td>ข้อมูล Carbon ของแต่ละสินค้า</td>
-                    </tr>
-                    <tr>
-                        <td><code>IoTReading</code></td>
-                        <td>ข้อมูลจาก Sensor (อุณหภูมิ, ความชื้น)</td>
-                    </tr>
-                    <tr>
-                        <td><code>ConsumerScan</code></td>
-                        <td>ประวัติการ Scan QR จากผู้บริโภค</td>
-                    </tr>
-                    <tr>
-                        <td><code>FoodReview</code></td>
-                        <td>รีวิวจากผู้บริโภค</td>
-                    </tr>
-                </tbody>
-            </table>
-
-            <div class="info-box success">
-                <h4>🔗 Food Passport เชื่อมโยงกับระบบอื่น</h4>
-                <ul class="mt-2 space-y-1">
-                    <li>• <strong>TPIX Blockchain:</strong> บันทึก Hash ทุก Transaction</li>
-                    <li>• <strong>Carbon Credit:</strong> ฟาร์ม Organic สร้าง Carbon Credit ขายได้</li>
-                    <li>• <strong>E-Commerce:</strong> ขายสินค้า Traceability ในตลาด</li>
-                    <li>• <strong>MLM:</strong> สินค้า Food Passport ได้ PV x2</li>
-                    <li>• <strong>AI Vision:</strong> ตรวจคุณภาพสินค้าอัตโนมัติ</li>
-                </ul>
-            </div>
         </section>
 
         <!-- AI & LINE Bot Section -->
@@ -4177,7 +3867,7 @@ Step 9: Payment Settlement
             <h2>🏨 Hotel Booking System - ระบบจองโรงแรมออนไลน์</h2>
 
             <p>
-                ระบบจองโรงแรมที่ <strong>บูรณาการเต็มรูปแบบ</strong> กับ MLM และ E-Commerce
+                ระบบจองโรงแรมที่ <strong>บูรณาการเต็มรูปแบบ</strong> กับสายงานและ E-Commerce
                 ทำให้สมาชิกสามารถจองโรงแรม พักผ่อน และ <strong>รับค่าคอมมิชชั่น</strong> จากการแนะนำได้
             </p>
 
@@ -4207,7 +3897,7 @@ Step 9: Payment Settlement
 
             <div class="info-box success">
                 <h4>💰 รับค่าคอมมิชชั่นจากการจองโรงแรม</h4>
-                <p>สมาชิกที่แนะนำการจองโรงแรมจะได้รับค่าคอมมิชชั่นตามระบบ MLM</p>
+                <p>สมาชิกที่แนะนำการจองโรงแรมจะได้รับค่าคอมมิชชั่นตามระบบสายงาน</p>
                 <ul class="mt-2">
                     <li>• Direct Referral: <strong>5-10% ของมูลค่าการจอง</strong></li>
                     <li>• Unilevel Commission: <strong>1-3% จาก Downline</strong></li>
@@ -4418,157 +4108,6 @@ Step 9: Payment Settlement
             </ul>
         </section>
 
-        <!-- Academy & Learning Section -->
-        <section id="academy" class="wiki-section">
-            <h2>🎓 Academy & Learning Center - ศูนย์การเรียนรู้ออนไลน์</h2>
-
-            <p>
-                แพลตฟอร์มการเรียนรู้ออนไลน์แบบครบวงจร สำหรับ <strong>อบรมสมาชิก MLM</strong> และ
-                <strong>สร้างหลักสูตรขาย</strong> เพื่อสร้างรายได้เพิ่ม
-            </p>
-
-            <h3>📚 Course Management</h3>
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-6 my-6">
-                <div class="feature-card">
-                    <div class="feature-icon">🎬</div>
-                    <h4>สร้างหลักสูตร</h4>
-                    <ul class="text-sm mt-2 space-y-1">
-                        <li>✓ อัปโหลดวิดีโอบทเรียน</li>
-                        <li>✓ เอกสารประกอบการสอน (PDF, PPT)</li>
-                        <li>✓ แบบทดสอบ (Quiz)</li>
-                        <li>✓ กำหนดราคาและโปรโมชั่น</li>
-                    </ul>
-                </div>
-                <div class="feature-card">
-                    <div class="feature-icon">👨‍🏫</div>
-                    <h4>Instructor Dashboard</h4>
-                    <ul class="text-sm mt-2 space-y-1">
-                        <li>✓ จัดการหลักสูตรและเนื้อหา</li>
-                        <li>✓ ติดตามยอดขาย</li>
-                        <li>✓ ดูรายงานนักเรียน</li>
-                        <li>✓ ตอบคำถามนักเรียน</li>
-                    </ul>
-                </div>
-            </div>
-
-            <h3>🎯 Learning Features</h3>
-            <div class="info-box">
-                <h4>สำหรับนักเรียน</h4>
-                <ul class="mt-2 space-y-1">
-                    <li>• <strong>Video Streaming:</strong> ดูวิดีโอคุณภาพ HD</li>
-                    <li>• <strong>Progress Tracking:</strong> ติดตามความก้าวหน้า</li>
-                    <li>• <strong>Quiz & Exam:</strong> ทำแบบทดสอบ</li>
-                    <li>• <strong>Certificate:</strong> ใบประกาศนียบัตรอิเล็กทรอนิกส์</li>
-                    <li>• <strong>Discussion Forum:</strong> ถามตอบกับเพื่อนและครู</li>
-                </ul>
-            </div>
-
-            <h3>💰 สร้างรายได้จากการสอน</h3>
-            <div class="info-box success">
-                <h4>💡 ตัวอย่าง: ขายหลักสูตรออนไลน์</h4>
-                <p><strong>สมมติ:</strong> คุณสร้างหลักสูตร "MLM Marketing 101"</p>
-                <ul class="mt-2">
-                    <li>• ราคาหลักสูตร: <strong>฿1,990</strong></li>
-                    <li>• มีคนซื้อ 100 คน = <strong>฿199,000</strong></li>
-                    <li>• Platform รับ 20% = ฿39,800</li>
-                    <li>• คุณได้: <strong>฿159,200</strong></li>
-                </ul>
-                <p class="text-sm mt-2 font-bold">พร้อม Passive Income ตราบที่หลักสูตรยังขายได้!</p>
-            </div>
-
-            <h3>🏆 Gamification</h3>
-            <p>เพิ่มความสนุกในการเรียนรู้ด้วยระบบรางวัลและแต้ม</p>
-            <ul class="mt-2 space-y-1">
-                <li>• <strong>Points & Badges:</strong> รับแต้มและเหรียญเมื่อจบบทเรียน</li>
-                <li>• <strong>Leaderboard:</strong> แข่งขันกับเพื่อน</li>
-                <li>• <strong>Achievements:</strong> ปลดล็อคความสำเร็จ</li>
-                <li>• <strong>Rewards:</strong> แลกของรางวัล</li>
-            </ul>
-        </section>
-
-        <!-- Software Sales System Section -->
-        <section id="software-sales" class="wiki-section">
-            <h2>💻 Software Sales System - ระบบขายซอฟต์แวร์และ License</h2>
-
-            <p>
-                ระบบจัดการการขาย <strong>Software Products</strong> และ <strong>License Management</strong>
-                สำหรับขายซอฟต์แวร์, SaaS, และบริการต่างๆ
-            </p>
-
-            <h3>📦 Product Types</h3>
-            <div class="grid grid-cols-1 md:grid-cols-3 gap-6 my-6">
-                <div class="feature-card">
-                    <div class="text-4xl mb-3">💿</div>
-                    <h4>Software License</h4>
-                    <p class="text-sm mt-2">ขาย License Keys สำหรับซอฟต์แวร์</p>
-                </div>
-                <div class="feature-card">
-                    <div class="text-4xl mb-3">☁️</div>
-                    <h4>SaaS Subscription</h4>
-                    <p class="text-sm mt-2">บริการแบบ Subscription รายเดือน/รายปี</p>
-                </div>
-                <div class="feature-card">
-                    <div class="text-4xl mb-3">🔧</div>
-                    <h4>Custom Software</h4>
-                    <p class="text-sm mt-2">รับพัฒนาซอฟต์แวร์ตามสั่ง</p>
-                </div>
-            </div>
-
-            <h3>🔑 License Management</h3>
-            <table class="wiki-table">
-                <thead>
-                    <tr>
-                        <th>Feature</th>
-                        <th>Description</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr>
-                        <td><strong>License Generation</strong></td>
-                        <td>สร้าง License Key อัตโนมัติ</td>
-                    </tr>
-                    <tr>
-                        <td><strong>Activation System</strong></td>
-                        <td>ระบบ Activate License ออนไลน์</td>
-                    </tr>
-                    <tr>
-                        <td><strong>Expiration Tracking</strong></td>
-                        <td>ติดตามวันหมดอายุ License</td>
-                    </tr>
-                    <tr>
-                        <td><strong>Auto Renewal</strong></td>
-                        <td>ต่ออายุอัตโนมัติสำหรับ Subscription</td>
-                    </tr>
-                    <tr>
-                        <td><strong>Device Limit</strong></td>
-                        <td>จำกัดจำนวนอุปกรณ์ที่ใช้งาน</td>
-                    </tr>
-                </tbody>
-            </table>
-
-            <h3>📊 Quotation System</h3>
-            <div class="info-box">
-                <h4>ระบบใบเสนอราคา</h4>
-                <p>สร้างใบเสนอราคาแบบมืออาชีพสำหรับลูกค้าองค์กร</p>
-                <ul class="mt-2 space-y-1">
-                    <li>• สร้างใบเสนอราคา PDF อัตโนมัติ</li>
-                    <li>• กำหนดส่วนลดและเงื่อนไข</li>
-                    <li>• ติดตามสถานะ (Draft, Sent, Approved, Rejected)</li>
-                    <li>• แปลงเป็นใบแจ้งหนี้เมื่ออนุมัติ</li>
-                </ul>
-            </div>
-
-            <div class="info-box success">
-                <h4>💰 ค่าคอมมิชชั่นจากการขายซอฟต์แวร์</h4>
-                <p>สมาชิกที่ขายซอฟต์แวร์จะได้รับค่าคอมสูงกว่าสินค้าทั่วไป</p>
-                <ul class="mt-2">
-                    <li>• Direct Sale: <strong>20-30%</strong></li>
-                    <li>• Subscription Renewal: <strong>10% ทุกเดือน</strong></li>
-                    <li>• Upline Bonus: <strong>5%</strong></li>
-                </ul>
-            </div>
-        </section>
-
         <!-- Ticket System Section -->
         <section id="ticket-system" class="wiki-section">
             <h2>🎫 Support Ticket System - ระบบแจ้งปัญหาและ Support</h2>
@@ -4660,7 +4199,7 @@ Step 9: Payment Settlement
             <h2>🏪 POS System - ระบบขายหน้าร้าน Point of Sale</h2>
 
             <p>
-                ระบบ POS แบบครบวงจร สำหรับ <strong>ขายสินค้าหน้าร้าน</strong> พร้อมบูรณาการกับระบบ MLM และ E-Commerce
+                ระบบ POS แบบครบวงจร สำหรับ <strong>ขายสินค้าหน้าร้าน</strong> พร้อมบูรณาการกับระบบสายงานและ E-Commerce
                 ทำให้การขายออนไลน์และออฟไลน์เป็นหนึ่งเดียว
             </p>
 
@@ -4749,8 +4288,8 @@ Step 9: Payment Settlement
                 <h4>🔄 Omnichannel Integration</h4>
                 <p><strong>เชื่อมต่อการขายทุกช่องทาง:</strong></p>
                 <ul class="mt-2 space-y-1">
-                    <li>• ขายหน้าร้าน → บันทึกยอดใน MLM</li>
-                    <li>• สมาชิก MLM → รับค่าคอมจากยอดขาย POS</li>
+                    <li>• ขายหน้าร้าน → บันทึกยอดในสายงาน</li>
+                    <li>• สมาชิกสายงาน → รับค่าคอมจากยอดขาย POS</li>
                     <li>• สต็อกสินค้า → ซิงค์กับ E-Commerce</li>
                     <li>• ลูกค้า → ข้อมูลเดียวกันทุกช่องทาง</li>
                 </ul>
@@ -5225,7 +4764,7 @@ class Affiliate extends Model {
                 </div>
                 <div class="stat-card">
                     <div class="stat-number">35%</div>
-                    <div class="stat-label">MLM Platform Fee</div>
+                    <div class="stat-label">Network Platform Fee</div>
                 </div>
                 <div class="stat-card">
                     <div class="stat-number">25%</div>
@@ -5279,7 +4818,7 @@ class Affiliate extends Model {
                 </p>
                 <ul>
                     <li>• <strong>Low CAC:</strong> ใช้ Referral Marketing (ปากต่อปาก)</li>
-                    <li>• <strong>High LTV:</strong> ลูกค้าอยู่กับเรานาน เพราะมีรายได้จาก MLM</li>
+                    <li>• <strong>High LTV:</strong> ลูกค้าอยู่กับเรานาน เพราะมีรายได้จากสายงาน</li>
                     <li>• <strong>Network Effect:</strong> ยิ่งมีคนเยอะ ยิ่งมีคนสนใจมากขึ้น</li>
                     <li>• <strong>Recurring Revenue:</strong> รายได้ทุกเดือนจาก Active Users</li>
                 </ul>
@@ -5438,7 +4977,7 @@ class Affiliate extends Model {
                         <td>User, Role, Permission, UserProfile, UserSetting</td>
                     </tr>
                     <tr>
-                        <td><strong>🔄 MLM System</strong></td>
+                        <td><strong>🔄 Network System</strong></td>
                         <td>35+</td>
                         <td>Affiliate, Commission, Rank, PvHistory, BinaryNode</td>
                     </tr>
@@ -5461,11 +5000,6 @@ class Affiliate extends Model {
                         <td><strong>🔗 TPIX Blockchain</strong></td>
                         <td>20+</td>
                         <td>TpixTransaction, StakingPool, LiquidityPool</td>
-                    </tr>
-                    <tr>
-                        <td><strong>🥬 Food Passport</strong></td>
-                        <td>15+</td>
-                        <td>Farm, FoodProduct, SupplyChainStep, CarbonFootprint</td>
                     </tr>
                     <tr>
                         <td><strong>🤖 AI Bot</strong></td>
@@ -5509,7 +5043,7 @@ class Affiliate extends Model {
                         </ul>
                     </div>
                     <div>
-                        <h5 class="font-bold mb-2">🔄 MLM Services</h5>
+                        <h5 class="font-bold mb-2">🔄 Network Services</h5>
                         <ul class="text-sm space-y-1">
                             <li>• <code>RankingService</code> - 10,028 lines</li>
                             <li>• <code>BinaryTreeService</code> - 4,500+ lines</li>
@@ -5543,7 +5077,7 @@ class Affiliate extends Model {
             <div class="grid grid-cols-1 md:grid-cols-3 gap-6 my-6">
                 <div class="stat-card">
                     <div class="stat-number">฿120B</div>
-                    <div class="stat-label">MLM Market Size (Thailand)</div>
+                    <div class="stat-label">Network Marketing Market Size (Thailand)</div>
                 </div>
                 <div class="stat-card">
                     <div class="stat-number">฿700B</div>
@@ -5572,7 +5106,7 @@ class Affiliate extends Model {
                         <td class="text-green-600 font-bold">3,500 ล้าน</td>
                     </tr>
                     <tr>
-                        <td><strong>MLM/Direct Sales</strong></td>
+                        <td><strong>Network Marketing/Direct Sales</strong></td>
                         <td>80,000 ล้าน</td>
                         <td>2%</td>
                         <td class="text-green-600 font-bold">1,600 ล้าน</td>
@@ -5596,7 +5130,7 @@ class Affiliate extends Model {
                 </tbody>
             </table>
 
-            <h3 id="investor-revenue">💰 Revenue Model - 8 ช่องทางรายได้</h3>
+            <h3 id="investor-revenue">💰 Revenue Model - 7 ช่องทางรายได้</h3>
 
             <div class="feature-card">
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -5636,21 +5170,12 @@ class Affiliate extends Model {
                         </ul>
                     </div>
                     <div class="p-4 border rounded-xl">
-                        <h5 class="font-bold text-lg mb-2">6. 🥬 Food Passport</h5>
-                        <p class="text-sm text-gray-600">บริการ Traceability</p>
-                        <ul class="text-xs mt-2 space-y-1">
-                            <li>• Farm Registration: 1,990฿/ปี</li>
-                            <li>• QR Code: 0.50฿/ชิ้น</li>
-                            <li>• Carbon Credit: 5% commission</li>
-                        </ul>
-                    </div>
-                    <div class="p-4 border rounded-xl">
-                        <h5 class="font-bold text-lg mb-2">7. 🏨 Booking Commission</h5>
+                        <h5 class="font-bold text-lg mb-2">6. 🏨 Booking Commission</h5>
                         <p class="text-sm text-gray-600">8-15% จาก Hotel/Service</p>
                         <p class="text-xs mt-2">Volume: 10M/เดือน → <strong class="text-green-600">800K-1.5M/เดือน</strong></p>
                     </div>
                     <div class="p-4 border rounded-xl">
-                        <h5 class="font-bold text-lg mb-2">8. 🎮 Games & Entertainment</h5>
+                        <h5 class="font-bold text-lg mb-2">7. 🎮 Games & Entertainment</h5>
                         <p class="text-sm text-gray-600">Tarot, Lottery, Mini Games</p>
                         <ul class="text-xs mt-2 space-y-1">
                             <li>• Tarot: 50K × 50฿ = <strong>2.5M/เดือน</strong></li>
@@ -5672,7 +5197,7 @@ class Affiliate extends Model {
                                 <td class="text-right">150 บาท/user</td>
                             </tr>
                             <tr>
-                                <td>Referral (MLM)</td>
+                                <td>Referral (Network)</td>
                                 <td class="text-right text-green-600">50 บาท/user</td>
                             </tr>
                             <tr>
@@ -5806,12 +5331,11 @@ class Affiliate extends Model {
                 <h4 class="text-xl font-bold mb-4">ทำไมเราถึงชนะคู่แข่ง?</h4>
                 <ol class="space-y-3">
                     <li><strong>1. Technology Stack:</strong> ใช้เทคโนโลยีที่ทันสมัยกว่า (AI, Blockchain Concept) - 438 Models, 141 Services</li>
-                    <li><strong>2. All-in-One Platform:</strong> ไม่ต้องใช้หลายแอป - MLM + E-Commerce + Wallet + AI รวมในที่เดียว</li>
+                    <li><strong>2. All-in-One Platform:</strong> ไม่ต้องใช้หลายแอป - สายงาน + E-Commerce + Wallet + AI รวมในที่เดียว</li>
                     <li><strong>3. Transparency:</strong> ระบบโปร่งใส ตรวจสอบได้ทุกขั้นตอน บันทึกลง Blockchain</li>
                     <li><strong>4. Low Cost:</strong> ค่าใช้จ่ายต่ำกว่า เพราะใช้ AI Automation - ลดค่า Customer Service 70%</li>
-                    <li><strong>5. Network Effect:</strong> ยิ่งมีคนใช้ ยิ่งมีค่า - MLM สร้าง Viral Growth</li>
+                    <li><strong>5. Network Effect:</strong> ยิ่งมีคนใช้ ยิ่งมีค่า - สายงานสร้าง Viral Growth</li>
                     <li><strong>6. Thai-First:</strong> พัฒนาโดยคนไทย เข้าใจตลาดไทย - เงินหมุนเวียนในประเทศ</li>
-                    <li><strong>7. Carbon Credit:</strong> รายได้จาก ESG/Sustainability - ตลาด Carbon Credit โตปีละ 30%</li>
                 </ol>
             </div>
 
@@ -6243,7 +5767,7 @@ class Affiliate extends Model {
                 <p class="text-gray-700 dark:text-gray-300 mb-6">
                     ต้องการข้อมูลเชิงลึกเพิ่มเติม? อ่าน TPIX Whitepaper ฉบับเต็ม
                 </p>
-                <a href="{{ route('tpix.whitepaper') }}" class="inline-block px-8 py-4 bg-gradient-to-r from-purple-600 to-pink-600 text-white text-lg font-bold rounded-full hover:shadow-2xl transition">
+                <a href="{{ route('tpix.whitepaper.index') }}" class="inline-block px-8 py-4 bg-gradient-to-r from-purple-600 to-pink-600 text-white text-lg font-bold rounded-full hover:shadow-2xl transition">
                     ดู Whitepaper ฉบับเต็ม →
                 </a>
             </div>
@@ -6257,10 +5781,9 @@ class Affiliate extends Model {
     <h4>Quick Jump</h4>
     <ul>
         <li><a href="#introduction">บทนำ</a></li>
-        <li><a href="#mlm-system">MLM</a></li>
+        <li><a href="#mlm-system">สายงาน</a></li>
         <li><a href="#ecommerce">E-Commerce</a></li>
         <li><a href="#tpix-blockchain">TPIX</a></li>
-        <li><a href="#food-passport">Food Passport</a></li>
         <li><a href="#for-investors">นักลงทุน</a></li>
     </ul>
 </div>

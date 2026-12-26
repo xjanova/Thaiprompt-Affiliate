@@ -66,17 +66,21 @@ class FortuneMysticController extends Controller
             'mystic_content_enabled' => 'sometimes|boolean',
 
             // Schedule (รับเป็น array หรือ comma-separated)
-            'mystic_content_schedule' => 'nullable|array',
+            'mystic_content_schedule' => 'nullable|array|required_if_accepted:mystic_content_enabled',
             'mystic_content_schedule.*' => 'string|regex:/^\d{1,2}(:\d{2})?$/',
 
             // Caption length + hashtag count
             'mystic_content_caption_min' => 'integer|min:100|max:2000',
-            'mystic_content_caption_max' => 'integer|min:200|max:3000',
+            'mystic_content_caption_max' => 'integer|min:200|max:3000|gte:mystic_content_caption_min',
             'mystic_content_hashtag_count' => 'integer|min:0|max:10',
 
             // API keys (optional — เว้นว่างได้ ใช้ free duckduckgo อย่างเดียวก็ได้)
             'tavily_api_key' => 'nullable|string|max:500',
             'brave_search_api_key' => 'nullable|string|max:500',
+        ], [
+            'mystic_content_schedule.required_if_accepted' => 'เปิดโพสอัตโนมัติต้องมีเวลาโพสอย่างน้อย 1 ช่วง',
+            'mystic_content_schedule.*' => 'เวลาโพสไม่ถูกต้อง',
+            'mystic_content_caption_max.gte' => 'ความยาวสูงสุดต้องไม่น้อยกว่าความยาวต่ำสุด',
         ]);
 
         $settings = FortuneTellingSetting::getSettings();
@@ -128,7 +132,7 @@ class FortuneMysticController extends Controller
 
         return redirect()
             ->route('admin.fortune.mystic.index')
-            ->with('success', 'บันทึกการตั้งค่าสำเร็จ ✅');
+            ->with('success', 'บันทึกการตั้งค่าสำเร็จ');
     }
 
     /**
@@ -151,22 +155,26 @@ class FortuneMysticController extends Controller
         ]);
 
         $topic->name_th = $validated['name_th'] ?? $topic->name_th;
-        $topic->description_th = $validated['description_th'] ?? $topic->description_th;
-        $topic->emoji = $validated['emoji'] ?? $topic->emoji;
+        // ช่องที่ส่งมาแต่ว่าง = ตั้งใจล้างค่า · ช่องที่ไม่ได้ส่งมา = คงเดิม
+        foreach (['description_th', 'emoji'] as $field) {
+            if (array_key_exists($field, $validated)) {
+                $topic->{$field} = $validated[$field];
+            }
+        }
         $topic->is_enabled = $request->boolean('is_enabled');
         $topic->sort_order = $validated['sort_order'] ?? $topic->sort_order;
 
         // แปลง textarea → array (split by newline + trim + filter empty)
-        $topic->sub_topic_pool = $this->textToArray($validated['sub_topic_pool_text'] ?? null, $topic->sub_topic_pool);
-        $topic->hashtag_pool = $this->textToArray($validated['hashtag_pool_text'] ?? null, $topic->hashtag_pool);
-        $topic->image_keywords = $this->textToArray($validated['image_keywords_text'] ?? null, $topic->image_keywords);
-        $topic->search_queries = $this->textToArray($validated['search_queries_text'] ?? null, $topic->search_queries);
+        $topic->sub_topic_pool = $this->poolFrom($validated, 'sub_topic_pool_text', $topic->sub_topic_pool);
+        $topic->hashtag_pool = $this->poolFrom($validated, 'hashtag_pool_text', $topic->hashtag_pool);
+        $topic->image_keywords = $this->poolFrom($validated, 'image_keywords_text', $topic->image_keywords);
+        $topic->search_queries = $this->poolFrom($validated, 'search_queries_text', $topic->search_queries);
 
         $topic->save();
 
         return redirect()
             ->route('admin.fortune.mystic.index')
-            ->with('success', "อัพเดทหมวด \"{$topic->name_th}\" สำเร็จ ✅");
+            ->with('success', "อัพเดทหมวด \"{$topic->name_th}\" สำเร็จ");
     }
 
     /**
@@ -229,6 +237,18 @@ class FortuneMysticController extends Controller
             'error_message' => $post->error_message,
             'posted_at' => $post->posted_at?->toDateTimeString(),
         ]);
+    }
+
+    /**
+     * อ่านคลังคำ 1 ช่องจากฟอร์ม — ไม่ได้ส่งมาคงของเดิม, ส่งมาว่างคือล้างทั้งช่อง
+     *
+     * @param  array<string, mixed>  $validated
+     */
+    protected function poolFrom(array $validated, string $field, ?array $current): array
+    {
+        return array_key_exists($field, $validated)
+            ? $this->textToArray($validated[$field] ?? '')
+            : ($current ?? []);
     }
 
     /**

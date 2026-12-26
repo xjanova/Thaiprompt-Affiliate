@@ -10,7 +10,7 @@ use Illuminate\Support\Facades\Log;
  * คำแนะนำการตั้งส่วนแบ่งรายได้ของ "แพลตฟอร์ม" (หน้าแอดมิน ส่วนแบ่งรายได้ & GP)
  *
  * แนวคิดเดียวกับ StrategyAdvisor ของผู้ขาย แต่มองจากฝั่งแพลตฟอร์ม:
- *  - ช่วงเปิดตัวคง GP 0% เพื่อดึงร้านค้า → เริ่มเก็บ 8–15% เมื่อมีออเดอร์สำเร็จถึงเป้า
+ *  - ร้านเปิดใหม่ฟรีค่า GP เดือนแรก → ร้าน e-commerce คิดตามแพ็กเกจ (5–15%) ร้านตลาดไทยพร้อม 10% คงที่ (เจ้าของสั่ง 2026-12-23)
  *  - ไรเดอร์ควรได้ ≥ 80% ของค่าส่งเพื่อดึงไรเดอร์เข้าระบบ
  *  - ค่าแนะนำ (เฉพาะเว็บ) ควรจ่ายจากส่วน GP ของแพลตฟอร์ม ไม่ใช่หักจากราคาผู้ขาย
  *
@@ -18,19 +18,13 @@ use Illuminate\Support\Facades\Log;
  */
 class PlatformShareAdvisor
 {
-    /** ออเดอร์สำเร็จ (อีคอมเมิร์ซ + ตลาดสด) ที่ควรมีก่อนเริ่มเก็บ GP */
-    public const GP_START_ORDER_MILESTONE = 300;
+    /** ช่วงอัตรา GP ของแพ็กเกจร้านที่ขายอยู่ (%) — ในช่วงนี้ถือว่าปกติ ไม่เตือนว่าสูงหรือต่ำ */
+    public const PACKAGE_GP_MIN = 5.0;
 
-    /** ช่วง GP ที่แนะนำหลังหมดโปรฯ เปิดตัว (%) */
-    public const RECOMMENDED_GP_MIN = 8.0;
-
-    public const RECOMMENDED_GP_MAX = 15.0;
+    public const PACKAGE_GP_MAX = 15.0;
 
     /** ส่วนแบ่งไรเดอร์ขั้นต่ำที่แนะนำ (% ของค่าส่ง) */
     public const RECOMMENDED_RIDER_SHARE = 80.0;
-
-    /** GP ตลาดสดสูงสุดที่แนะนำ (%) — ของสดกำไรต่อชิ้นต่ำ */
-    public const RECOMMENDED_FRESH_GP_MAX = 5.0;
 
     /** อัตรา VAT ปัจจุบันของไทย (%) */
     public const THAI_VAT_RATE = 7.0;
@@ -38,7 +32,7 @@ class PlatformShareAdvisor
     /**
      * ตัวเลขประกอบการแนะนำจากฐานข้อมูล (อ่านไม่ได้ = 0)
      *
-     * @return array{completed_orders: int, shop_orders: int, fresh_orders: int, shops: int, fresh_sellers: int, riders: int}
+     * @return array{completed_orders: int, shop_orders: int, fresh_orders: int, shops: int, fresh_sellers: int, gp_free_shops: int, riders: int}
      */
     public function stats(): array
     {
@@ -61,6 +55,9 @@ class PlatformShareAdvisor
             'fresh_orders' => $freshOrders,
             'shops' => $count(fn () => DB::table('vendor_stores')->whereNull('deleted_at')->where('status', 'active')->where('is_active', true)->count()),
             'fresh_sellers' => $count(fn () => DB::table('fresh_market_sellers')->whereNull('deleted_at')->where('is_active', true)->count()),
+            // ร้านที่ยังอยู่ในเดือนฟรีค่า GP (ร้าน e-commerce + ตลาดไทยพร้อม)
+            'gp_free_shops' => $count(fn () => DB::table('vendor_stores')->whereNull('deleted_at')->where('status', 'active')->where('gp_free_until', '>=', now())->count())
+                + $count(fn () => DB::table('fresh_market_sellers')->whereNull('deleted_at')->where('is_active', true)->where('gp_free_until', '>=', now())->count()),
             'riders' => $count(fn () => DB::table('riders')->whereNull('deleted_at')->where('status', 'approved')->count()),
         ];
     }
@@ -68,9 +65,9 @@ class PlatformShareAdvisor
     /**
      * คำแนะนำจากค่าตั้ง (ค่าที่บันทึกแล้วหรือค่าร่างในฟอร์ม)
      *
-     * @param  array{gp_free: bool, gp_free_until: ?string, default_gp_rate: float, min_gp_rate: float, fresh_market_gp_rate: float, referral_pool_percent: float, vat_rate: float, rider_share_percent: float, mlm_enabled?: bool}  $s
+     * @param  array{gp_free: bool, gp_free_until: ?string, default_gp_rate: float, min_gp_rate: float, referral_pool_percent: float, vat_rate: float, rider_share_percent: float, mlm_enabled?: bool}  $s
      * @param  array<string, int>  $stats  จาก stats()
-     * @return array{items: array<int, array{level: string, icon: string, title: string, message: string}>, milestone: array{target: int, completed: int, percent: float, reached: bool}, promo_active: bool, promo_ends_at: ?string}
+     * @return array{items: array<int, array{level: string, icon: string, title: string, message: string}>, promo_active: bool, promo_ends_at: ?string}
      */
     public function advise(array $s, array $stats, ?\DateTimeInterface $at = null): array
     {
@@ -79,8 +76,7 @@ class PlatformShareAdvisor
 
         $defaultGp = (float) $s['default_gp_rate'];
         $minGp = (float) $s['min_gp_rate'];
-        $effectiveAfterPromo = max($defaultGp, $minGp);
-        $freshGp = (float) $s['fresh_market_gp_rate'];
+        $effectiveDefault = max($defaultGp, $minGp);
         $pool = (float) $s['referral_pool_percent'];
         $share = (float) $s['rider_share_percent'];
         $vat = (float) $s['vat_rate'];
@@ -90,71 +86,41 @@ class PlatformShareAdvisor
         $promoOn = (bool) $s['gp_free'];
         $promoActive = $promoOn && ($promoEnd === null || $now->lessThanOrEqualTo($promoEnd));
 
-        $completed = (int) ($stats['completed_orders'] ?? 0);
-        $target = self::GP_START_ORDER_MILESTONE;
-        $milestone = [
-            'target' => $target,
-            'completed' => $completed,
-            'percent' => round(min(100, $completed / max(1, $target) * 100), 1),
-            'reached' => $completed >= $target,
-        ];
+        // ----- กติกาค่า GP ที่ใช้อยู่ (เจ้าของสั่ง 2026-12-23) -----
+        $items[] = $this->item('good', 'fa-store', 'ร้านเปิดใหม่ฟรีค่า GP เดือนแรก',
+            'จากนั้นร้าน e-commerce คิดตามแพ็กเกจที่ใช้ (ปกติ '.$this->fmt(self::PACKAGE_GP_MIN).'–'.$this->fmt(self::PACKAGE_GP_MAX).'%) ร้านตลาดไทยพร้อม '
+            .$this->fmt(PricingEngine::FRESH_MARKET_GP_RATE).'% เท่ากันทุกร้าน — ตอนนี้มีร้าน e-commerce '.number_format((int) ($stats['shops'] ?? 0))
+            .' ร้าน ร้านตลาดไทยพร้อม '.number_format((int) ($stats['fresh_sellers'] ?? 0)).' ร้าน อยู่ในเดือนฟรี '.number_format((int) ($stats['gp_free_shops'] ?? 0)).' ร้าน');
 
-        $shopsTotal = (int) ($stats['shops'] ?? 0) + (int) ($stats['fresh_sellers'] ?? 0);
-
-        // ----- GP อีคอมเมิร์ซ / โปรฯ เปิดตัว -----
+        // ----- แคมเปญพิเศษทั้งระบบ -----
         if ($promoActive) {
-            $items[] = $this->item('good', 'fa-gift', 'คง GP 0% ช่วงเปิดตัว',
-                'ตอนนี้ไม่เก็บค่า GP ทุกร้าน ช่วยดึงร้านเล็ก รถเข็น ตลาดนัดเข้าระบบ (มีร้านค้าแล้ว '.number_format($shopsTotal).' ร้าน)');
-
-            if ($milestone['reached']) {
-                $items[] = $this->item('info', 'fa-flag-checkered', 'ถึงเป้าออเดอร์แล้ว เริ่มวางแผนเก็บ GP ได้',
-                    'มีออเดอร์สำเร็จ '.number_format($completed).' ออเดอร์ (เป้า '.number_format($target).') — แนะนำเริ่มเก็บ GP '
-                    .$this->fmt(self::RECOMMENDED_GP_MIN).'–'.$this->fmt(self::RECOMMENDED_GP_MAX).'% โดยตั้งวันสิ้นสุดโปรฯ และแจ้งร้านค้าล่วงหน้าอย่างน้อย 30 วัน');
-            } else {
-                $items[] = $this->item('info', 'fa-route', 'แผนเริ่มเก็บ GP',
-                    'เมื่อมีออเดอร์สำเร็จครบ '.number_format($target).' ออเดอร์ (ตอนนี้ '.number_format($completed).') ค่อยเริ่มเก็บ GP '
-                    .$this->fmt(self::RECOMMENDED_GP_MIN).'–'.$this->fmt(self::RECOMMENDED_GP_MAX).'% และแจ้งร้านค้าล่วงหน้าอย่างน้อย 30 วัน');
-            }
+            $items[] = $this->item('warn', 'fa-gift', 'แคมเปญพิเศษเปิดอยู่: ทุกร้านไม่มีค่า GP',
+                'ร้านที่หมดเดือนฟรีแล้วก็ยังไม่ถูกคิดค่า GP ระหว่างนี้แพลตฟอร์มไม่มีรายได้จาก GP'
+                .($promoEnd !== null ? ' (ถึง '.$promoEnd->format('d/m/Y').')' : ''));
 
             if ($promoEnd === null) {
-                $items[] = $this->item('info', 'fa-calendar', 'ยังไม่ได้กำหนดวันสิ้นสุดโปรฯ',
-                    'โปรฯ จะฟรีไปเรื่อยๆ จนกว่าจะปิดเอง ถ้าจะเริ่มเก็บ GP ให้ตั้งวันสิ้นสุดล่วงหน้า ระบบจะเปลี่ยนเป็นอัตรามาตรฐานเองเมื่อพ้นวันนั้น');
+                $items[] = $this->item('info', 'fa-calendar', 'แคมเปญยังไม่มีวันสิ้นสุด',
+                    'แคมเปญจะฟรีไปเรื่อย ๆ จนกว่าจะปิดเอง ถ้าต้องการให้จบเองให้ตั้งวันสิ้นสุด แต่ละร้านจะกลับไปใช้อัตราของตัวเองเมื่อพ้นวันนั้น');
             } else {
                 $daysLeft = (int) ceil($now->diffInDays($promoEnd, false));
                 if ($daysLeft <= 14) {
-                    $items[] = $this->item('warn', 'fa-hourglass-half', 'โปรฯ GP ฟรีใกล้หมดแล้ว',
-                        'เหลืออีก '.max(0, $daysLeft).' วัน (ถึง '.$promoEnd->format('d/m/Y').') หลังจากนั้นเก็บ GP '
-                        .$this->fmt($effectiveAfterPromo).'% — แจ้งร้านค้าให้ทราบล่วงหน้า');
+                    $items[] = $this->item('info', 'fa-hourglass-half', 'แคมเปญใกล้หมดแล้ว',
+                        'เหลืออีก '.max(0, $daysLeft).' วัน (ถึง '.$promoEnd->format('d/m/Y').') หลังจากนั้นแต่ละร้านกลับไปใช้อัตราของตัวเอง');
                 }
             }
-
-            if ($effectiveAfterPromo <= 0) {
-                $items[] = $this->item('warn', 'fa-triangle-exclamation', 'อัตรา GP หลังหมดโปรฯ ยังเป็น 0%',
-                    'ตั้ง "อัตรา GP มาตรฐาน" ที่จะใช้หลังเปิดตัวไว้ก่อน (แนะนำ '
-                    .$this->fmt(self::RECOMMENDED_GP_MIN).'–'.$this->fmt(self::RECOMMENDED_GP_MAX).'%) ไม่งั้นเมื่อปิดโปรฯ แพลตฟอร์มจะยังไม่มีรายได้จาก GP');
-            }
-        } else {
-            if ($promoOn && $promoEnd !== null && $now->greaterThan($promoEnd)) {
-                $items[] = $this->item('warn', 'fa-calendar-xmark', 'โปรฯ GP ฟรีหมดอายุแล้ว',
-                    'สิ้นสุดเมื่อ '.$promoEnd->format('d/m/Y').' ตอนนี้ระบบเก็บ GP '.$this->fmt($effectiveAfterPromo).'% ตามอัตรามาตรฐาน/แพ็กเกจร้าน');
-            }
-
-            if ($effectiveAfterPromo < self::RECOMMENDED_GP_MIN) {
-                $items[] = $this->item('info', 'fa-arrow-trend-down', 'GP ต่ำกว่าช่วงที่แนะนำ',
-                    'GP '.$this->fmt($effectiveAfterPromo).'% ต่ำกว่า '.$this->fmt(self::RECOMMENDED_GP_MIN).'% รายได้แพลตฟอร์มอาจไม่พอค่าระบบ ค่าการตลาด และค่าชำระเงิน');
-            } elseif ($effectiveAfterPromo > self::RECOMMENDED_GP_MAX) {
-                $items[] = $this->item('warn', 'fa-arrow-trend-up', 'GP สูงกว่าช่วงที่แนะนำ',
-                    'GP '.$this->fmt($effectiveAfterPromo).'% สูงกว่า '.$this->fmt(self::RECOMMENDED_GP_MAX).'% ร้านเล็กอาจขึ้นราคาหรือย้ายไปขายช่องทางอื่น');
-            } else {
-                $items[] = $this->item('good', 'fa-circle-check', 'GP อยู่ในช่วงที่แนะนำ',
-                    'GP '.$this->fmt($effectiveAfterPromo).'% อยู่ในช่วง '.$this->fmt(self::RECOMMENDED_GP_MIN).'–'.$this->fmt(self::RECOMMENDED_GP_MAX).'% ร้านค้ายังมีกำไรและแพลตฟอร์มมีรายได้');
-            }
+        } elseif ($promoOn && $promoEnd !== null) {
+            $items[] = $this->item('info', 'fa-calendar-xmark', 'แคมเปญฟรีค่า GP หมดแล้ว',
+                'สิ้นสุดเมื่อ '.$promoEnd->format('d/m/Y').' ตอนนี้แต่ละร้านใช้อัตราของตัวเอง ปิดสวิตช์แคมเปญได้เลย');
         }
 
-        // ----- GP ตลาดสด -----
-        if (! $promoActive && $freshGp > self::RECOMMENDED_FRESH_GP_MAX) {
-            $items[] = $this->item('warn', 'fa-carrot', 'GP ตลาดสดค่อนข้างสูง',
-                'ของสด/อาหารกำไรต่อชิ้นต่ำ แนะนำ GP ตลาดสด 0–'.$this->fmt(self::RECOMMENDED_FRESH_GP_MAX).'% (ตอนนี้ '.$this->fmt($freshGp).'%)');
+        // ----- อัตรามาตรฐาน / ขั้นต่ำ -----
+        if ($minGp > self::PACKAGE_GP_MIN) {
+            $items[] = $this->item('warn', 'fa-arrow-trend-up', 'อัตราขั้นต่ำสูงกว่าแพ็กเกจที่ขาย',
+                'ขั้นต่ำ '.$this->fmt($minGp).'% จะดันอัตราของแพ็กเกจที่ต่ำกว่านี้ขึ้น ร้านที่ซื้อแพ็กเกจไว้จะไม่ได้อัตราที่ประกาศ');
+        }
+        if ($effectiveDefault > self::PACKAGE_GP_MAX) {
+            $items[] = $this->item('warn', 'fa-arrow-trend-up', 'อัตรามาตรฐานสูงกว่าทุกแพ็กเกจ',
+                'ร้านที่ไม่มีแพ็กเกจจะเสีย '.$this->fmt($effectiveDefault).'% สูงกว่าแพ็กเกจฟรี ('.$this->fmt(self::PACKAGE_GP_MAX).'%)');
         }
 
         // ----- ส่วนแบ่งไรเดอร์ -----
@@ -168,7 +134,7 @@ class PlatformShareAdvisor
         }
 
         // ----- ค่าแนะนำ (เฉพาะเว็บ) -----
-        $gpNow = $promoActive ? 0.0 : $effectiveAfterPromo;
+        $gpNow = $promoActive ? 0.0 : $effectiveDefault;
         if ($pool > 0) {
             if (! $mlmEnabled) {
                 $items[] = $this->item('info', 'fa-people-arrows', 'ระบบแนะนำปิดอยู่',
@@ -193,14 +159,13 @@ class PlatformShareAdvisor
 
         return [
             'items' => $items,
-            'milestone' => $milestone,
             'promo_active' => $promoActive,
             'promo_ends_at' => $promoEnd?->toIso8601String(),
         ];
     }
 
     /**
-     * วันสิ้นสุดโปรฯ ("YYYY-MM-DD" = ฟรีถึงสิ้นวันนั้น) — อ่านไม่ออก = null
+     * วันสิ้นสุดแคมเปญ ("YYYY-MM-DD" = ฟรีถึงสิ้นวันนั้น) — อ่านไม่ออก = null
      */
     public function parseEnd(?string $raw): ?Carbon
     {

@@ -1,9 +1,11 @@
-@extends('layouts.admin-v4')
+@extends('layouts.admin-royal')
+
+@section('own-errors', '1')
 
 @section('title', 'แก้ไขร้าน ' . $store->store_name)
 
 @php
-    $bad = 'var(--tp-bad,#d9534f)';
+    $bad = 'var(--tr-danger)';
     $lbl = 'display:block; font-size:12px; color:var(--ink2); font-weight:600; margin-bottom:6px;';
     $hint = 'font-size:11.5px; color:var(--ink2); margin-top:5px; line-height:1.5;';
     $check = 'display:flex; align-items:flex-start; gap:10px; font-size:13px; cursor:pointer; padding:12px 13px; border-radius:13px;';
@@ -17,56 +19,40 @@
     };
     $switches = array_values(array_filter([
         $activeLocked ? null : ['is_active', 'เปิดขาย', 'ร้านรับออเดอร์ได้ (ปิดชั่วคราวได้ที่นี่ ถ้าต้องการระงับพร้อมเหตุผลใช้หน้ารายละเอียดร้าน)', (bool) $store->is_active],
-        ['is_verified', 'ร้านยืนยันแล้ว', 'แสดงป้าย ✓ ยืนยันแล้ว บนหน้าร้าน', (bool) $store->is_verified],
+        ['is_verified', 'ร้านยืนยันแล้ว', 'แสดงป้าย "ยืนยันแล้ว" บนหน้าร้าน', (bool) $store->is_verified],
         ['is_featured_home', 'ร้านแนะนำหน้าแรก', 'เรียงลำดับได้ที่หน้า "ร้านแนะนำ"', (bool) $store->is_featured_home],
-        ['vat_registered', 'จดทะเบียน VAT', 'ระบบหัก VAT 7/107 จากยอดขายตอนแบ่งเงิน แล้วนำส่งแทนร้าน — ต้องมีเลขผู้เสียภาษี 13 หลัก', (bool) $store->vat_registered],
+        ['vat_registered', 'จดทะเบียน VAT', 'เปิด: '.\App\Support\Shop\ShopVatNote::for(true)['title'].' (ต้องมีเลขผู้เสียภาษี 13 หลัก) · ปิด: '.\App\Support\Shop\ShopVatNote::for(false)['note'], (bool) $store->vat_registered],
         ['rider_delivery_enabled', 'ส่งด้วยไรเดอร์', $store->hasPickupLocation() ? 'ร้านตั้งจุดรับของแล้ว' : 'ร้านยังไม่ตั้งจุดรับของ — เปิดไม่ได้จนกว่าร้านจะตั้งค่า', (bool) $store->rider_delivery_enabled],
     ]));
 @endphp
 
 @section('content')
-<div style="display:flex; flex-direction:column; gap:18px;">
+<x-royal.page-header :title="'แก้ไขร้าน '.($store->store_name)" icon="fa-pen" :sub="'เจ้าของ: '.($store->user?->name ?? '-').' · '.($store->user?->email)">
+        <a href="{{ route('admin.storefront.vendor-stores.show', $store) }}" class="tr-btn"><i class="fas fa-arrow-left" aria-hidden="true"></i> กลับหน้าร้าน</a>
+    </x-royal.page-header>
 
-    <div style="display:flex; flex-wrap:wrap; align-items:flex-end; justify-content:space-between; gap:14px;">
-        <div style="min-width:0;">
-            <div style="font-size:11px; color:var(--ink2); font-weight:600; letter-spacing:.4px;">หลังบ้าน · ร้านค้า · แก้ไข</div>
-            <h1 style="font-size:clamp(20px,4vw,27px); font-weight:800; margin:4px 0 0; overflow-wrap:anywhere;">แก้ไขร้าน {{ $store->store_name }}</h1>
-            <div style="font-size:12.5px; color:var(--ink2); margin-top:4px;">เจ้าของ: {{ $store->user?->name ?? '-' }} · {{ $store->user?->email }}</div>
-        </div>
-        <a href="{{ route('admin.storefront.vendor-stores.show', $store) }}" class="tp-btn tp-btn-sm"><i class="fas fa-arrow-left"></i> กลับหน้าร้าน</a>
-    </div>
-
-    @if($errors->any())
-        <div class="tp-card" style="padding:14px 18px; border-left:4px solid {{ $bad }};">
-            <div style="font-weight:700; color:{{ $bad }}; margin-bottom:6px;"><i class="fas fa-circle-exclamation"></i> บันทึกไม่สำเร็จ</div>
-            <ul style="margin:0; padding-left:18px; font-size:13px;">
-                @foreach($errors->all() as $error)<li>{{ $error }}</li>@endforeach
-            </ul>
-        </div>
-    @endif
+<div class="space-y-4 md:space-y-5">
 
     <form method="POST" action="{{ route('admin.storefront.vendor-stores.update', $store) }}"
-          style="display:flex; flex-wrap:wrap; gap:16px; align-items:flex-start;"
           x-data="{ busy: false, primary: @js((string) old('primary_color', $store->primary_color ?: '#f97316')), secondary: @js((string) old('secondary_color', $store->secondary_color ?: '#ec4899')) }"
-          @submit="busy = true">
+          @submit="busy = true" data-once>
         @csrf
         @method('PUT')
 
-        <div style="flex:2 1 420px; min-width:0; display:flex; flex-direction:column; gap:16px;">
-            <div class="tp-card">
-                <div class="tp-section-h" style="margin-bottom:12px;"><i class="fas fa-store" style="color:var(--accent1);"></i> ข้อมูลร้าน</div>
-                <label style="{{ $lbl }}">ชื่อร้าน <span style="color:{{ $bad }};">*</span></label>
-                <input type="text" name="store_name" value="{{ old('store_name', $store->store_name) }}" required maxlength="255" class="tp-input">
-                <label style="{{ $lbl }} margin-top:12px;">คำอธิบายร้าน</label>
-                <textarea name="store_description" rows="4" maxlength="1000" class="tp-input">{{ old('store_description', $store->store_description) }}</textarea>
-            </div>
+<section class="tr-card tr-card p-0">
+        
+            <x-royal.section title="ข้อมูลร้าน" icon="fa-store">
+                <label class="block text-[12px] text-tr-muted font-semibold mb-[6px]">ชื่อร้าน <span style="color:{{ $bad }};">*</span></label>
+                <input type="text" name="store_name" value="{{ old('store_name', $store->store_name) }}" required maxlength="255" class="tr-input">
+                <label class="block text-[12px] text-tr-muted font-semibold mb-[6px] mt-[12px]">คำอธิบายร้าน</label>
+                <textarea name="store_description" rows="4" maxlength="1000" class="tr-textarea">{{ old('store_description', $store->store_description) }}</textarea>
+</x-royal.section>
 
-            <div class="tp-card">
-                <div class="tp-section-h" style="margin-bottom:12px;"><i class="fas fa-percent" style="color:var(--accent1);"></i> แพ็กเกจและ GP</div>
-                <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr)); gap:14px;">
+            <x-royal.section title="แพ็กเกจและ GP" icon="fa-percent">
+                <div class="grid [grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr))] gap-[14px]">
                     <div>
-                        <label style="{{ $lbl }}">แพ็กเกจร้าน</label>
-                        <select name="package_id" class="tp-input">
+                        <label class="block text-[12px] text-tr-muted font-semibold mb-[6px]">แพ็กเกจร้าน</label>
+                        <select name="package_id" class="tr-select">
                             <option value="">— ไม่มีแพ็กเกจ (ใช้อัตรา GP ของร้าน) —</option>
                             @foreach($packages as $package)
                                 <option value="{{ $package->id }}" @selected((string) old('package_id', $store->package_id) === (string) $package->id)>
@@ -74,75 +60,87 @@
                                 </option>
                             @endforeach
                         </select>
-                        <div style="{{ $hint }}">เปลี่ยนแพ็กเกจโดยแอดมินจะไม่เก็บเงินร้าน — อัตรา GP ของแพ็กเกจมีผลกับออเดอร์ใหม่ทันที</div>
+                        <div class="text-xs text-tr-muted mt-[5px] [line-height:1.5]">เปลี่ยนแพ็กเกจโดยแอดมินจะไม่เก็บเงินร้าน — อัตรา GP ของแพ็กเกจมีผลกับออเดอร์ใหม่ทันที</div>
                     </div>
                     <div>
-                        <label style="{{ $lbl }}">อัตรา GP ของร้าน (%)</label>
-                        <input type="number" name="commission_rate" step="0.01" min="0" max="100" value="{{ old('commission_rate', $store->commission_rate) }}" class="tp-input tp-num">
-                        <div style="{{ $hint }}">ใช้เฉพาะร้านที่ไม่มีแพ็กเกจ · ถ้าเปิดโปรฯ GP ฟรี ระบบจะไม่เก็บ GP จนกว่าโปรฯ จะจบ</div>
+                        <label class="block text-[12px] text-tr-muted font-semibold mb-[6px]">อัตรา GP ของร้าน (%)</label>
+                        <input type="number" name="commission_rate" step="0.01" min="0" max="100" value="{{ old('commission_rate', $store->commission_rate) }}" class="tr-input tr-num">
+                        <div class="text-xs text-tr-muted mt-[5px] [line-height:1.5]">ใช้เฉพาะร้านที่ไม่มีแพ็กเกจ · ระหว่างเดือนฟรีของร้านใหม่หรือแคมเปญฟรีค่า GP ระบบไม่คิดค่า GP</div>
                     </div>
                 </div>
-            </div>
 
-            <div class="tp-card">
-                <div class="tp-section-h" style="margin-bottom:12px;"><i class="fas fa-palette" style="color:var(--accent1);"></i> สีหน้าร้าน</div>
-                <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr)); gap:14px;">
+                {{-- 🎁 ร้านใหม่ฟรีค่า GP เดือนแรก — แก้วันได้ ต้องใส่เหตุผล (บันทึกประวัติ) · เว้นวันเดิมไว้ = ไม่เปลี่ยน --}}
+                <div class="rounded-lg border border-tr-border bg-tr-sunken [padding:12px_14px] mt-[14px]">
+                    <div class="text-[13px] font-bold"><i class="fas fa-gift" aria-hidden="true"></i> {{ $gpFreeUntil ? 'ฟรีค่า GP ถึง '.$gpFreeUntil->format('d/m/Y').($gpFreeUntil->isPast() ? ' (จบแล้ว)' : '') : 'ร้านนี้ยังไม่ได้เริ่มเดือนฟรีค่า GP' }}</div>
+                    <div class="text-xs text-tr-muted mt-[3px] [line-height:1.5]">{{ $gp['note'] }}</div>
+                    <div class="grid [grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr))] gap-[14px] mt-[12px]">
+                        <div>
+                            <label class="block text-[12px] text-tr-muted font-semibold mb-[6px]" for="gp_free_until">ฟรีค่า GP ถึงวันที่</label>
+                            <input id="gp_free_until" type="date" name="gp_free_until" value="{{ old('gp_free_until', $gpFreeUntil?->format('Y-m-d')) }}"
+                                   max="{{ now()->addYear()->format('Y-m-d') }}" class="tr-input tr-num">
+                            @error('gp_free_until')<div class="text-[12px] mt-[5px]" style="color:{{ $bad }};">{{ $message }}</div>@enderror
+                        </div>
+                        <div>
+                            <label class="block text-[12px] text-tr-muted font-semibold mb-[6px]" for="gp_free_note">เหตุผลที่เปลี่ยนวัน</label>
+                            <input id="gp_free_note" type="text" name="gp_free_note" value="{{ old('gp_free_note') }}" maxlength="300" class="tr-input" placeholder="จำเป็นเมื่อเปลี่ยนวัน">
+                            @error('gp_free_note')<div class="text-[12px] mt-[5px]" style="color:{{ $bad }};">{{ $message }}</div>@enderror
+                        </div>
+                    </div>
+                    <div class="text-xs text-tr-muted mt-[5px] [line-height:1.5]">ฟรีถึงสิ้นวันที่เลือก ราคาร้านไม่เปลี่ยน ราคาออนไลน์ที่ลูกค้าเห็นปรับตามให้เอง</div>
+                </div>
+</x-royal.section>
+
+            <x-royal.section title="สีหน้าร้าน" icon="fa-palette">
+                <div class="grid [grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr))] gap-[14px]">
                     <div>
-                        <label style="{{ $lbl }}">สีหลัก</label>
-                        <div style="display:flex; gap:10px; align-items:center;">
-                            <input type="color" x-model="primary" aria-label="เลือกสีหลัก" style="width:48px; height:44px; border:0; padding:0; background:transparent; cursor:pointer; flex:none;">
+                        <label class="block text-[12px] text-tr-muted font-semibold mb-[6px]">สีหลัก</label>
+                        <div class="flex gap-[10px] items-center">
+                            <input class="w-[48px] h-[44px] border-0 p-0 [background:transparent] cursor-pointer flex-none" type="color" x-model="primary" aria-label="เลือกสีหลัก">
                             <input type="text" name="primary_color" x-model="primary" required maxlength="7" pattern="#?([0-9A-Fa-f]{3}|[0-9A-Fa-f]{6})"
-                                   title="รหัสสี เช่น #f97316" class="tp-input tp-num">
+                                   title="รหัสสี เช่น #f97316" class="tr-input tr-num">
                         </div>
                     </div>
                     <div>
-                        <label style="{{ $lbl }}">สีรอง</label>
-                        <div style="display:flex; gap:10px; align-items:center;">
-                            <input type="color" x-model="secondary" aria-label="เลือกสีรอง" style="width:48px; height:44px; border:0; padding:0; background:transparent; cursor:pointer; flex:none;">
+                        <label class="block text-[12px] text-tr-muted font-semibold mb-[6px]">สีรอง</label>
+                        <div class="flex gap-[10px] items-center">
+                            <input class="w-[48px] h-[44px] border-0 p-0 [background:transparent] cursor-pointer flex-none" type="color" x-model="secondary" aria-label="เลือกสีรอง">
                             <input type="text" name="secondary_color" x-model="secondary" required maxlength="7" pattern="#?([0-9A-Fa-f]{3}|[0-9A-Fa-f]{6})"
-                                   title="รหัสสี เช่น #ec4899" class="tp-input tp-num">
+                                   title="รหัสสี เช่น #ec4899" class="tr-input tr-num">
                         </div>
                     </div>
                 </div>
-                <div style="{{ $hint }}">รหัสสี 6 หลักแบบ #rrggbb (หรือย่อ #rgb) — เว้นว่างไม่ได้</div>
-                <div style="height:44px; border-radius:13px; margin-top:12px;" :style="{ background: 'linear-gradient(90deg,' + primary + ',' + secondary + ')' }"></div>
-            </div>
-        </div>
+                <div class="text-xs text-tr-muted mt-[5px] [line-height:1.5]">รหัสสี 6 หลักแบบ #rrggbb (หรือย่อ #rgb) — เว้นว่างไม่ได้</div>
+                <div class="h-[44px] rounded-[13px] mt-[12px]" :style="{ background: 'linear-gradient(90deg,' + primary + ',' + secondary + ')' }"></div>
+</x-royal.section>
 
-        <div style="flex:1 1 280px; min-width:0; display:flex; flex-direction:column; gap:16px;">
-            <div class="tp-card">
-                <div class="tp-section-h" style="margin-bottom:10px;"><i class="fas fa-toggle-on" style="color:var(--accent1);"></i> สถานะและการตั้งค่า</div>
-                <div style="display:flex; flex-direction:column; gap:8px;">
+        
+            <x-royal.section title="สถานะและการตั้งค่า" icon="fa-toggle-on">
+                <div class="flex flex-col gap-[8px]">
                     @if($activeLocked)
-                        <div class="tp-well" style="{{ $check }} cursor:default;">
-                            <i class="fas fa-lock" style="color:var(--ink2); margin-top:3px;"></i>
-                            <span><span style="font-weight:700;">เปิดขาย: ปิดอยู่</span><br><span style="font-size:11.5px; color:var(--ink2);">{{ $activeLockedText }}</span></span>
+                        <div class="rounded-lg border border-tr-border bg-tr-sunken flex items-start gap-[10px] text-[13px] cursor-pointer [padding:12px_13px] rounded-[13px] [cursor:default]">
+                            <i class="fas fa-lock text-tr-muted mt-[3px]"></i>
+                            <span><span class="font-bold">เปิดขาย: ปิดอยู่</span><br><span class="text-xs text-tr-muted">{{ $activeLockedText }}</span></span>
                         </div>
                     @endif
                     @foreach($switches as [$name, $label, $desc, $value])
                         <input type="hidden" name="{{ $name }}" value="0">
-                        <label class="tp-well" style="{{ $check }}">
-                            <input type="checkbox" name="{{ $name }}" value="1" @checked((bool) old($name, $value)) style="accent-color:var(--accent1); width:18px; height:18px; margin-top:2px; flex:none;">
-                            <span><span style="font-weight:700;">{{ $label }}</span><br><span style="font-size:11.5px; color:var(--ink2);">{{ $desc }}</span></span>
+                        <label class="rounded-lg border border-tr-border bg-tr-sunken flex items-start gap-[10px] text-[13px] cursor-pointer [padding:12px_13px] rounded-[13px]">
+                            <input class="[accent-color:var(--accent1)] w-[18px] h-[18px] mt-[2px] flex-none" type="checkbox" name="{{ $name }}" value="1" @checked((bool) old($name, $value))>
+                            <span><span class="font-bold">{{ $label }}</span><br><span class="text-xs text-tr-muted">{{ $desc }}</span></span>
                         </label>
                     @endforeach
                 </div>
 
                 {{-- เลขผู้เสียภาษี: บังคับ 13 หลักเมื่อจดทะเบียน VAT (ตรวจที่ controller แบบเดียวกับฝั่งผู้ขาย + บันทึกประวัติ) --}}
-                <label style="{{ $lbl }} margin-top:14px;">เลขประจำตัวผู้เสียภาษี</label>
+                <label class="block text-[12px] text-tr-muted font-semibold mb-[6px] mt-[14px]">เลขประจำตัวผู้เสียภาษี</label>
                 <input type="text" name="tax_id" value="{{ old('tax_id', $store->tax_id) }}" maxlength="50" inputmode="numeric"
-                       class="tp-input tp-num" placeholder="13 หลัก เช่น 0105561234567">
-                @error('tax_id')<div style="font-size:12px; color:{{ $bad }}; margin-top:5px;">{{ $message }}</div>@enderror
-                <div style="{{ $hint }}">จำเป็นเมื่อเปิด "จดทะเบียน VAT" · การเปลี่ยน VAT แพ็กเกจ และอัตรา GP ถูกบันทึกประวัติทุกครั้ง</div>
-            </div>
+                       class="tr-input tr-num" placeholder="13 หลัก เช่น 0105561234567">
+                @error('tax_id')<div class="text-[12px] mt-[5px]" style="color:{{ $bad }};">{{ $message }}</div>@enderror
+                <div class="text-xs text-tr-muted mt-[5px] [line-height:1.5]">จำเป็นเมื่อเปิด "จดทะเบียน VAT" · การเปลี่ยน VAT แพ็กเกจ และอัตรา GP ถูกบันทึกประวัติทุกครั้ง</div>
+</x-royal.section>
+</section>
 
-            <div style="display:flex; gap:10px;">
-                <a href="{{ route('admin.storefront.vendor-stores.show', $store) }}" class="tp-btn" style="flex:1;">ยกเลิก</a>
-                <button type="submit" class="tp-btn tp-btn-primary" style="flex:1;" :disabled="busy">
-                    <i class="fas" :class="busy ? 'fa-spinner fa-spin' : 'fa-floppy-disk'"></i> บันทึก
-                </button>
-            </div>
-        </div>
-    </form>
+<x-royal.savebar label="บันทึก" :cancel="route('admin.storefront.vendor-stores.show', $store)" />
+</form>
 </div>
 @endsection

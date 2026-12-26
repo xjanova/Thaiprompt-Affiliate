@@ -5,11 +5,13 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 
 /**
- * IdCardSetting Model
+ * แบบบัตรที่แอดมินปรับ แยกตามประเภทบัตรและระดับ
  *
- * เก็บการตั้งค่า Virtual ID Card สำหรับแต่ละระดับ Rank
- * รวมถึงตำแหน่งขององค์ประกอบต่างๆ บนบัตร
+ * ใช้เฉพาะ card_type + rank_level + design (ดู App\Services\IdCardService)
+ * คอลัมน์ background_* / *_position / effects เป็นของระบบบัตรเดิม (2025-11) เก็บไว้เฉย ๆ ไม่ได้ใช้วาดบัตรแล้ว
  *
+ * @property string $card_type member|rider
+ * @property array<string, mixed>|null $design ค่าที่แอดมินปรับ (ว่าง = แบบเริ่มต้นใน config/id_cards.php)
  * @property int $id
  * @property int|null $rank_level ระดับ Rank (1-8, null = ใช้กับทุกระดับ)
  * @property string $name ชื่อการตั้งค่า
@@ -52,6 +54,8 @@ class IdCardSetting extends Model
      * @var array<string>
      */
     protected $fillable = [
+        'card_type',
+        'design',
         'rank_level',
         'name',
         'name_th',
@@ -83,6 +87,7 @@ class IdCardSetting extends Model
      * @var array<string, string>
      */
     protected $casts = [
+        'design' => 'array',
         'rank_level' => 'integer',
         'overlay_opacity' => 'integer',
         'background_gradient' => 'array',
@@ -107,152 +112,10 @@ class IdCardSetting extends Model
      * @var array<string, mixed>
      */
     protected $attributes = [
+        'card_type' => 'member',
         'background_type' => 'gradient',
         'overlay_opacity' => 0,
         'is_active' => true,
         'is_default' => false,
     ];
-
-    /**
-     * Scope สำหรับดึง settings ที่ active
-     *
-     * @param  \Illuminate\Database\Eloquent\Builder  $query
-     * @return \Illuminate\Database\Eloquent\Builder
-     */
-    public function scopeActive($query)
-    {
-        return $query->where('is_active', true);
-    }
-
-    /**
-     * Scope สำหรับดึง settings ตาม rank level
-     *
-     * @param  \Illuminate\Database\Eloquent\Builder  $query
-     * @return \Illuminate\Database\Eloquent\Builder
-     */
-    public function scopeForRank($query, ?int $rankLevel)
-    {
-        return $query->where(function ($q) use ($rankLevel) {
-            $q->where('rank_level', $rankLevel)
-                ->orWhereNull('rank_level');
-        });
-    }
-
-    /**
-     * ดึงการตั้งค่าที่ active สำหรับ rank ที่ระบุ
-     */
-    public static function getActiveSettingsForRank(int $rankLevel): ?self
-    {
-        // ลองหาสำหรับ rank นี้โดยเฉพาะ
-        $settings = self::active()
-            ->where('rank_level', $rankLevel)
-            ->first();
-
-        // ถ้าไม่พบ ใช้ค่า default (rank_level = null)
-        if (! $settings) {
-            $settings = self::active()
-                ->whereNull('rank_level')
-                ->where('is_default', true)
-                ->first();
-        }
-
-        return $settings;
-    }
-
-    /**
-     * ดึงตำแหน่งเริ่มต้นสำหรับองค์ประกอบทั้งหมด
-     */
-    public static function getDefaultPositions(): array
-    {
-        return [
-            'logo_position' => ['x' => 24, 'y' => 24, 'visible' => true, 'width' => 48, 'height' => 48],
-            'profile_position' => ['x' => 24, 'y' => 'bottom-24', 'visible' => true, 'width' => 80, 'height' => 80],
-            'name_position' => ['x' => 112, 'y' => 'bottom-64', 'visible' => true],
-            'rank_badge_position' => ['x' => 'right-24', 'y' => 24, 'visible' => true],
-            'member_number_position' => ['x' => 112, 'y' => 'bottom-32', 'visible' => true],
-            'qr_position' => ['x' => 'right-24', 'y' => 'bottom-24', 'visible' => true, 'width' => 56, 'height' => 56],
-            'member_since_position' => ['x' => 'right-24', 'y' => 'bottom-64', 'visible' => true],
-            'stars_position' => ['x' => 'profile-bottom', 'y' => 'profile-right', 'visible' => true],
-        ];
-    }
-
-    /**
-     * ดึง gradient เริ่มต้นสำหรับแต่ละ rank
-     */
-    public static function getDefaultGradientForRank(int $rankLevel): array
-    {
-        $gradients = [
-            1 => ['from' => '#B45309', 'via' => '#C2410C', 'to' => '#92400E', 'direction' => 'br'],
-            2 => ['from' => '#9CA3AF', 'via' => '#D1D5DB', 'to' => '#6B7280', 'direction' => 'br'],
-            3 => ['from' => '#EAB308', 'via' => '#F59E0B', 'to' => '#D97706', 'direction' => 'br'],
-            4 => ['from' => '#CBD5E1', 'via' => '#E2E8F0', 'to' => '#94A3B8', 'direction' => 'br'],
-            5 => ['from' => '#22D3EE', 'via' => '#0EA5E9', 'to' => '#3B82F6', 'direction' => 'br'],
-            6 => ['from' => '#F59E0B', 'via' => '#FBBF24', 'to' => '#F97316', 'direction' => 'br'],
-            7 => ['from' => '#9333EA', 'via' => '#8B5CF6', 'to' => '#4F46E5', 'direction' => 'br'],
-            8 => ['from' => '#EC4899', 'via' => '#9333EA', 'to' => '#4F46E5', 'direction' => 'br'],
-        ];
-
-        return $gradients[$rankLevel] ?? $gradients[1];
-    }
-
-    /**
-     * รวม settings กับตำแหน่งเริ่มต้น
-     */
-    public function getMergedPositions(): array
-    {
-        $defaults = self::getDefaultPositions();
-
-        return [
-            'logo' => array_merge($defaults['logo_position'], $this->logo_position ?? []),
-            'profile' => array_merge($defaults['profile_position'], $this->profile_position ?? []),
-            'name' => array_merge($defaults['name_position'], $this->name_position ?? []),
-            'rank_badge' => array_merge($defaults['rank_badge_position'], $this->rank_badge_position ?? []),
-            'member_number' => array_merge($defaults['member_number_position'], $this->member_number_position ?? []),
-            'qr' => array_merge($defaults['qr_position'], $this->qr_position ?? []),
-            'member_since' => array_merge($defaults['member_since_position'], $this->member_since_position ?? []),
-            'stars' => array_merge($defaults['stars_position'], $this->stars_position ?? []),
-        ];
-    }
-
-    /**
-     * แปลงเป็น CSS background
-     */
-    public function getBackgroundCss(): string
-    {
-        switch ($this->background_type) {
-            case 'color':
-                return "background-color: {$this->background_color};";
-
-            case 'image':
-                $overlay = $this->overlay_color && $this->overlay_opacity > 0
-                    ? "linear-gradient({$this->overlay_color}".($this->overlay_opacity / 100).", {$this->overlay_color}".($this->overlay_opacity / 100).'), '
-                    : '';
-
-                return "background: {$overlay}url('{$this->background_image}') center/cover no-repeat;";
-
-            case 'gradient':
-            default:
-                if (! $this->background_gradient) {
-                    return 'background: linear-gradient(to bottom right, #8B5CF6, #EC4899);';
-                }
-
-                $g = $this->background_gradient;
-                $direction = $g['direction'] ?? 'br';
-                $directionMap = [
-                    'r' => 'to right',
-                    'l' => 'to left',
-                    't' => 'to top',
-                    'b' => 'to bottom',
-                    'br' => 'to bottom right',
-                    'bl' => 'to bottom left',
-                    'tr' => 'to top right',
-                    'tl' => 'to top left',
-                ];
-                $dir = $directionMap[$direction] ?? 'to bottom right';
-
-                $colors = array_filter([$g['from'] ?? null, $g['via'] ?? null, $g['to'] ?? null]);
-
-                return "background: linear-gradient({$dir}, ".implode(', ', $colors).');';
-        }
-    }
 }

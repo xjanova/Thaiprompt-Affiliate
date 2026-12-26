@@ -1,6 +1,6 @@
 {{--
- | แถบเมนูตลาดสด (หน้าผู้ซื้อ/หน้าสาธารณะ) — ใต้ส่วนหัวสาธารณะ
- | ใช้: @include('taladsod.partials.nav', ['active' => 'home|search|cart|orders|shop'])
+ | แถบเมนูตลาดไทยพร้อม (หน้าผู้ซื้อ/หน้าสาธารณะ) — ใต้ส่วนหัวสาธารณะ
+ | ใช้: @include('taladsod.partials.nav', ['active' => 'home|search|brands|cart|orders|shop'])
  | ป้ายจำนวนในตะกร้าอัปเดตสดเมื่อมีอีเวนต์ ts-cart-count {count}
  --}}
 @php
@@ -19,17 +19,18 @@
     }
 
     $tnItems = [
-        ['key' => 'home', 'label' => 'ตลาดสด', 'icon' => 'fa-carrot', 'href' => route('taladsod.home')],
+        ['key' => 'home', 'label' => 'ตลาดไทยพร้อม', 'icon' => 'fa-carrot', 'href' => route('taladsod.home')],
         ['key' => 'search', 'label' => 'ค้นหา', 'icon' => 'fa-magnifying-glass', 'href' => route('taladsod.search')],
+        ['key' => 'brands', 'label' => 'ร้านใกล้คุณ', 'icon' => 'fa-map-location-dot', 'href' => route('taladsod.brands.index')],
         ['key' => 'cart', 'label' => 'ตะกร้า', 'icon' => 'fa-basket-shopping', 'href' => route('taladsod.cart'), 'badge' => true],
         ['key' => 'orders', 'label' => 'ออเดอร์ของฉัน', 'icon' => 'fa-receipt', 'href' => route('taladsod.orders')],
     ];
 
     $tnItems[] = $tnIsSeller
-        ? ['key' => 'shop', 'label' => 'ร้านของฉัน', 'icon' => 'fa-store', 'href' => route('taladsod.seller.dashboard')]
-        : ['key' => 'open-shop', 'label' => 'เปิดร้านฟรี', 'icon' => 'fa-store', 'href' => route('taladsod.landing.seller'), 'cta' => true];
+        ? ['key' => 'shop', 'label' => 'จัดการร้านตลาดไทยพร้อม', 'icon' => 'fa-store', 'href' => route('taladsod.seller.dashboard')]
+        : ['key' => 'open-shop', 'label' => 'เปิดร้านตลาดไทยพร้อม', 'icon' => 'fa-store', 'href' => route('taladsod.landing.seller'), 'cta' => true];
 @endphp
-<nav class="ts-nav" aria-label="เมนูตลาดสด" x-data="{ cartCount: {{ $tnCart }} }" x-on:ts-cart-count.window="cartCount = Number($event.detail.count) || 0">
+<nav data-tour="market.nav.menu" class="ts-nav" aria-label="เมนูตลาดไทยพร้อม" x-data="{ cartCount: {{ $tnCart }} }" x-on:ts-cart-count.window="cartCount = Number($event.detail.count) || 0">
     @foreach($tnItems as $item)
         <a href="{{ $item['href'] }}"
            class="{{ $tnActive === $item['key'] ? 'is-on' : '' }} {{ ! empty($item['cta']) ? 'is-cta' : '' }}"

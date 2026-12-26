@@ -8,7 +8,7 @@ use Illuminate\Http\Resources\Json\JsonResource;
 /**
  * Resource สำหรับ AiBotProfile (Admin Mobile API)
  *
- * ไม่เปิดเผย LINE OA tokens (line_oa_*_token, line_oa_channel_secret)
+ * ไม่เปิดเผยค่าลับของ LINE OA (อยู่ใน chatbot_platform_integrations)
  */
 class AiBotResource extends JsonResource
 {
@@ -17,9 +17,9 @@ class AiBotResource extends JsonResource
         return [
             'id' => $this->id,
             'name' => $this->name,
-            'display_name' => $this->display_name ?? $this->name,
+            'display_name' => $this->display_name,
             'description' => $this->description,
-            'avatar_url' => $this->avatar_url,
+            'avatar_url' => null, // ตารางไม่มีคอลัมน์รูปบอท — คงคีย์ไว้ให้แอปแอดมิน
 
             // Provider + model
             'provider' => $this->whenLoaded('provider', fn () => [
@@ -45,13 +45,13 @@ class AiBotResource extends JsonResource
             'capabilities' => [
                 'knowledge_base' => (bool) $this->enable_knowledge_base,
                 'web_search' => (bool) $this->enable_web_search,
-                'code_interpreter' => (bool) $this->enable_code_interpreter,
+                'code_interpreter' => false, // ยังไม่มีความสามารถนี้ — คงคีย์ไว้ให้แอปแอดมิน
             ],
 
             // LINE OA — แสดงเฉพาะ channel_id (กัน token)
             'line_oa' => [
-                'channel_id' => $this->line_oa_channel_id,
-                'is_connected' => ! empty($this->line_oa_access_token),
+                'channel_id' => $this->lineIntegration?->line_channel_id,
+                'is_connected' => $this->hasLineOaConfigured(),
             ],
 
             // Status

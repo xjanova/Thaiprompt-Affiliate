@@ -12,11 +12,11 @@
     <x-seller-kit.errors />
 
     <div style="display:flex; flex-wrap:wrap; gap:16px; align-items:flex-start;">
-        <form method="POST" action="{{ route('seller.staff.departments.store') }}" class="tp-card" style="flex:1 1 280px; display:flex; flex-direction:column; gap:12px;"
+        <form method="POST" action="{{ route('seller.staff.departments.store') }}" data-tour="shop.staff-dept.form" class="tp-card" style="flex:1 1 280px; display:flex; flex-direction:column; gap:12px;"
               x-data="{ saving: false }" @submit="saving = true">
             @csrf
             <div class="tp-section-h">＋ เพิ่มแผนก</div>
-            <div>
+            <div data-tour="shop.staff-dept.name">
                 <label for="d-name" style="font-size:12.5px; font-weight:700;">ชื่อแผนก <span style="color:var(--tp-bad, #d9534f);">*</span></label>
                 <input id="d-name" type="text" name="name" required maxlength="255" value="{{ old('name') }}" placeholder="เช่น ฝ่ายขาย" class="tp-input" style="margin-top:6px;">
             </div>
@@ -28,10 +28,10 @@
                 <label for="d-desc" style="font-size:12.5px; font-weight:700;">คำอธิบาย</label>
                 <textarea id="d-desc" name="description" rows="2" class="tp-input" style="margin-top:6px; resize:vertical;">{{ old('description') }}</textarea>
             </div>
-            <button type="submit" class="tp-btn tp-btn-primary" :disabled="saving" :style="{ opacity: saving ? .6 : 1 }">บันทึกแผนก</button>
+            <button type="submit" class="tp-btn tp-btn-primary" data-tour="shop.staff-dept.save" :disabled="saving" :style="{ opacity: saving ? .6 : 1 }">บันทึกแผนก</button>
         </form>
 
-        <div class="tp-card" style="flex:2 1 360px; padding:0; overflow:hidden;">
+        <div class="tp-card" style="flex:2 1 360px; padding:0; overflow:hidden;" data-tour="shop.staff-dept.list">
             <div class="tp-section-h" style="padding:16px 18px;">🏢 แผนกทั้งหมด ({{ number_format($departments->count()) }})</div>
             @forelse($departments as $dept)
                 <div style="display:flex; align-items:center; gap:12px; padding:12px 18px; border-top:1px solid color-mix(in srgb, var(--ink2) 13%, transparent);">

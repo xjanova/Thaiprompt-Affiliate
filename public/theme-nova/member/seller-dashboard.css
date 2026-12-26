@@ -1,0 +1,173 @@
+/* =====================================================================
+   ธีมโนวา — แดชบอร์ดร้านค้า /seller/dashboard (ดีไซน์ v5 · 2026-12-20 · ต้นแบบจาก ChatGPT)
+   ต้นแบบภาพ: docs/design/seller-dashboard-v5/ (เดสก์ท็อปสว่าง/มืด + มือถือ)
+   โหลดเฉพาะ resources/views/seller/dashboard.blade.php (ต่อจาก nova-member.css)
+   ทุกคลาสขึ้นต้นด้วย nvm-sd- · สีอ้างตัวแปร --nvm-* เท่านั้น (สว่าง/มืดสลับตาม html.dark เอง)
+   ===================================================================== */
+
+/* ── ผังหน้า: คอลัมน์หลัก + คอลัมน์ข้าง ─────────────────── */
+.nvm-sd-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(300px, 360px); gap: 18px; align-items: start; }
+.nvm-sd-col { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
+
+/* ── หัวร้าน ───────────────────────────────────────────── */
+.nvm-sd-head { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 18px; padding: 16px 20px; }
+.nvm-sd-logo { width: 64px; height: 64px; flex: none; border-radius: 18px; object-fit: cover; box-shadow: 0 0 0 1px var(--nvm-line-2), 0 8px 18px -10px rgba(20, 26, 43, .5); }
+.nvm-sd-logo--ph { display: grid; place-items: center; color: var(--nv-gold-200); background: linear-gradient(160deg, var(--nv-navy-700), var(--nv-navy-900)); }
+.nvm-sd-logo--ph .nvm-ico { width: 30px; height: 30px; }
+.nvm-sd-head__txt { flex: 1; min-width: 200px; }
+.nvm-sd-head h1 { margin: 0; font-family: var(--nvm-font-display); font-weight: 700; font-size: clamp(20px, 2.4vw, 26px); line-height: 1.25; color: var(--nvm-ink); overflow-wrap: anywhere; }
+.nvm-sd-tags { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 7px; }
+.nvm-sd-tags .nvm-chip { height: 24px; }
+.nvm-sd-slug { max-width: 100%; overflow: hidden; text-overflow: ellipsis; color: var(--nvm-gold-ink) !important; background: color-mix(in srgb, var(--nv-gold-400) 14%, transparent) !important; text-decoration: none; }
+.nvm-sd-head__acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+
+/* ── KPI ───────────────────────────────────────────────── */
+.nvm-sd-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+.nvm-sd-kpi { display: flex; flex-direction: column; padding: 15px 16px 12px; min-width: 0; text-decoration: none; overflow: hidden; }
+a.nvm-sd-kpi:hover { transform: translateY(-2px); box-shadow: var(--nvm-shadow-lg), inset 0 0 0 1px var(--nvm-line-2); }
+.nvm-sd-kpi__top { display: flex; align-items: center; gap: 10px; }
+.nvm-sd-tile { width: 38px; height: 38px; flex: none; border-radius: 12px; display: grid; place-items: center; color: var(--nvm-gold-ink); background: color-mix(in srgb, var(--nv-gold-400) 16%, transparent); }
+.nvm-sd-tile .nvm-ico { width: 19px; height: 19px; }
+.nvm-sd-kpi__lbl { font-size: 12.5px; font-weight: 600; color: var(--nvm-ink-2); line-height: 1.3; }
+.nvm-sd-kpi__val { font-family: var(--nvm-font-display); font-weight: 700; font-size: clamp(21px, 2vw, 26px); line-height: 1.15; margin-top: 10px; color: var(--nvm-ink); overflow-wrap: anywhere; }
+.nvm-sd-kpi__foot { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 7px; margin-top: 5px; min-height: 22px; font-size: 11.5px; color: var(--nvm-ink-3); }
+.nvm-sd-kpi .nvm-spark { height: 30px; margin-top: auto; padding-top: 6px; }
+
+/* ── กราฟรายได้ (เส้นพื้นทอง · Alpine) ─────────────────── */
+.nvm-sd-chart { padding: 18px 20px 14px; }
+.nvm-sd-chart .nvm-sec-h { flex-wrap: wrap; align-items: center; row-gap: 10px; }
+.nvm-sd-sum { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin: -6px 0 10px; }
+.nvm-sd-sum b { font-family: var(--nvm-font-display); font-size: 24px; color: var(--nvm-ink); }
+.nvm-sd-sum span { font-size: 12.5px; color: var(--nvm-ink-3); }
+.nvm-sd-plot { position: relative; height: 230px; margin-left: 46px; }
+.nvm-sd-plot svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.nvm-sd-plot .grid line { stroke: var(--nvm-track); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.nvm-sd-plot .area { fill: url(#nvm-sd-area); }
+.nvm-sd-plot .line { fill: none; stroke: #d4a64a; stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+html.dark .nvm-sd-plot .line { stroke: #f0c96a; filter: drop-shadow(0 0 6px rgba(240, 201, 106, .55)); }
+.nvm-sd-yax { position: absolute; left: -46px; top: 0; bottom: 0; width: 40px; display: flex; flex-direction: column; justify-content: space-between; text-align: right; font-size: 10.5px; color: var(--nvm-ink-3); transform: translateY(-6px); pointer-events: none; }
+.nvm-sd-xax { display: flex; justify-content: space-between; gap: 4px; margin: 8px 0 0 46px; font-size: 10.5px; color: var(--nvm-ink-3); white-space: nowrap; }
+.nvm-sd-dot { position: absolute; width: 11px; height: 11px; margin: -5.5px 0 0 -5.5px; border-radius: 50%; background: #f0c96a; box-shadow: 0 0 0 3px var(--nvm-paper), 0 0 0 4px rgba(212, 166, 74, .55), 0 0 14px rgba(240, 201, 106, .9); pointer-events: none; transition: left .12s, top .12s; }
+.nvm-sd-tip { position: absolute; transform: translate(-50%, calc(-100% - 14px)); padding: 5px 9px; border-radius: 9px; font-size: 11.5px; font-weight: 700; white-space: nowrap; color: var(--nv-gold-100); background: var(--nv-navy-900); box-shadow: 0 6px 16px -6px rgba(0, 0, 0, .6), inset 0 0 0 1px rgba(245, 210, 127, .3); pointer-events: none; z-index: 2; }
+.nvm-sd-tip small { display: block; font-weight: 500; font-size: 10.5px; color: var(--nv-on-night-2); }
+.nvm-sd-hit { position: absolute; inset: 0; cursor: crosshair; }
+
+/* ── คำสั่งซื้อล่าสุด (ตารางบนจอใหญ่ · การ์ดบนมือถือ) ──── */
+.nvm-sd-orders { display: flex; flex-direction: column; }
+.nvm-sd-orow { display: grid; grid-template-columns: minmax(150px, 1.3fr) minmax(130px, 1.3fr) minmax(90px, .8fr) minmax(100px, .9fr) minmax(110px, .9fr) 18px; align-items: center; gap: 10px; padding: 11px 10px; border-top: 1px solid var(--nvm-line); text-decoration: none; color: var(--nvm-ink) !important; font-size: 13.5px; border-radius: 12px; transition: background .2s; }
+.nvm-sd-orow:hover { background: color-mix(in srgb, var(--nv-gold-400) 8%, transparent); }
+.nvm-sd-orow--h { border-top: 0; padding-block: 8px; font-size: 11.5px; font-weight: 700; color: var(--nvm-ink-3) !important; background: var(--nvm-track); }
+.nvm-sd-orow--h:hover { background: var(--nvm-track); }
+.nvm-sd-orow--h + .nvm-sd-orow { border-top: 0; }
+.nvm-sd-ono { font-weight: 700; font-size: 12.5px; color: var(--nvm-gold-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.nvm-sd-who { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.nvm-sd-who i { width: 28px; height: 28px; flex: none; border-radius: 9px; display: grid; place-items: center; font-style: normal; font-size: 12px; font-weight: 800; color: var(--nv-gold-200); background: linear-gradient(160deg, var(--nv-navy-700), var(--nv-navy-900)); }
+.nvm-sd-who span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nvm-sd-amt { font-weight: 700; text-align: right; white-space: nowrap; }
+.nvm-sd-st { text-align: center; }
+.nvm-sd-date { text-align: right; font-size: 12.5px; color: var(--nvm-ink-2); white-space: nowrap; }
+.nvm-sd-date small { display: block; font-size: 11px; color: var(--nvm-ink-3); }
+.nvm-sd-orow > .nvm-ico { width: 16px; height: 16px; color: var(--nvm-ink-3); }
+
+/* ── สินค้าขายดี ────────────────────────────────────────── */
+.nvm-sd-top { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; }
+.nvm-sd-prod { position: relative; display: flex; flex-direction: column; gap: 8px; min-width: 0; text-decoration: none; color: var(--nvm-ink) !important; }
+.nvm-sd-prod__img { position: relative; aspect-ratio: 1 / 1; border-radius: 16px; overflow: hidden; display: grid; place-items: center; color: var(--nvm-ink-3); background: var(--nvm-paper-2); box-shadow: inset 0 0 0 1px var(--nvm-line); }
+.nvm-sd-prod__img img { width: 100%; height: 100%; object-fit: cover; transition: transform .5s var(--nv-ease); }
+.nvm-sd-prod:hover .nvm-sd-prod__img img { transform: scale(1.05); }
+.nvm-sd-prod__img .nvm-ico { width: 34px; height: 34px; opacity: .6; }
+.nvm-sd-rank { position: absolute; top: 7px; left: 7px; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-size: 12.5px; font-weight: 800; color: #1a1405; background: var(--nv-btn-gold); box-shadow: 0 4px 10px -4px rgba(0, 0, 0, .5); }
+.nvm-sd-prod b { font-size: 13px; font-weight: 600; line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.nvm-sd-prod__price { font-family: var(--nvm-font-display); font-weight: 700; font-size: 15px; color: var(--nvm-gold-ink); }
+.nvm-sd-prod small { font-size: 11.5px; color: var(--nvm-ink-3); }
+
+/* ── สิ่งที่ต้องทำวันนี้ ───────────────────────────────── */
+.nvm-sd-todo { list-style: none; margin: 0; padding: 0; }
+.nvm-sd-todo a { display: flex; align-items: center; gap: 11px; padding: 11px 4px; border-top: 1px solid var(--nvm-line); text-decoration: none; color: var(--nvm-ink) !important; font-size: 14px; border-radius: 10px; transition: background .2s, padding .2s; }
+.nvm-sd-todo li:first-child a { border-top: 0; }
+.nvm-sd-todo a:hover { background: color-mix(in srgb, var(--nv-gold-400) 8%, transparent); padding-inline: 8px; }
+.nvm-sd-todo a > .nvm-ico:first-child { color: var(--nvm-gold-ink); }
+.nvm-sd-todo__l { flex: 1; min-width: 0; }
+.nvm-sd-todo .nvm-chip { min-width: 30px; justify-content: center; }
+.nvm-sd-todo a > .nvm-ico:last-child { width: 15px; height: 15px; color: var(--nvm-ink-3); }
+.nvm-sd-todo .is-zero { opacity: .62; }
+.nvm-sd-allok { display: flex; align-items: center; gap: 8px; margin: -4px 0 8px; padding: 8px 11px; border-radius: 12px; font-size: 12.5px; color: var(--nvm-good); background: var(--nvm-good-bg); }
+.nvm-sd-allok .nvm-ico { width: 16px; height: 16px; }
+
+/* ── ทางลัด ────────────────────────────────────────────── */
+.nvm-sd-acts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.nvm-sd-act { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 7px; min-height: 78px; padding: 10px 6px; border-radius: 16px; text-align: center; text-decoration: none; font-size: 12.5px; font-weight: 600; line-height: 1.3; color: var(--nvm-ink) !important; background: var(--nvm-paper-2); box-shadow: inset 0 0 0 1px var(--nvm-line); transition: transform .25s var(--nv-ease), box-shadow .25s, background .25s; }
+.nvm-sd-act .nvm-ico { width: 24px; height: 24px; color: var(--nvm-gold-ink); transition: transform .3s var(--nv-ease); }
+.nvm-sd-act:hover { transform: translateY(-2px); background: color-mix(in srgb, var(--nv-gold-400) 12%, var(--nvm-paper)); box-shadow: inset 0 0 0 1px var(--nvm-line-2), 0 10px 20px -14px rgba(20, 26, 43, .5); }
+.nvm-sd-act:hover .nvm-ico { transform: scale(1.1); }
+
+/* ── สถิติร้าน 4 ช่อง ─────────────────────────────────── */
+.nvm-sd-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); padding: 14px 6px; }
+.nvm-sd-stat { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 2px 4px; text-align: center; min-width: 0; text-decoration: none; color: var(--nvm-ink) !important; }
+.nvm-sd-stat + .nvm-sd-stat { border-left: 1px solid var(--nvm-line); }
+.nvm-sd-stat .nvm-ico { width: 20px; height: 20px; color: var(--nvm-gold-ink); }
+.nvm-sd-stat small { font-size: 11px; color: var(--nvm-ink-3); line-height: 1.25; min-height: 2.5em; display: flex; align-items: center; }
+.nvm-sd-stat b { font-family: var(--nvm-font-display); font-size: 19px; line-height: 1.1; overflow-wrap: anywhere; }
+.nvm-sd-star { color: var(--nv-gold-500); }
+
+/* ── ทิป/ของขวัญ ───────────────────────────────────────── */
+.nvm-sd-gift { display: flex; align-items: center; gap: 12px; padding: 14px 18px; }
+.nvm-sd-gift__txt { flex: 1; min-width: 0; }
+.nvm-sd-gift__txt b { display: block; font-size: 14px; }
+.nvm-sd-gift__txt small { font-size: 11.5px; color: var(--nvm-ink-3); }
+.nvm-sd-gift__amt { font-family: var(--nvm-font-display); font-weight: 700; font-size: 21px; color: var(--nvm-gold-ink); white-space: nowrap; }
+
+/* ── คำขวัญ (กรอบทอง) ─────────────────────────────────── */
+.nvm-sd-quote { position: relative; padding: 18px 20px 14px; text-align: center; overflow: hidden; background: radial-gradient(120% 90% at 50% 0%, color-mix(in srgb, var(--nv-gold-400) 16%, transparent), transparent 70%), var(--nvm-paper); box-shadow: var(--nvm-shadow), inset 0 0 0 1.5px color-mix(in srgb, var(--nv-gold-500) 70%, transparent); }
+.nvm-sd-quote::before, .nvm-sd-quote::after { content: ""; position: absolute; width: 44px; height: 44px; border: 2px solid var(--nv-gold-500); opacity: .55; pointer-events: none; }
+.nvm-sd-quote::before { top: 7px; left: 7px; border-right: 0; border-bottom: 0; border-radius: 14px 0 0 0; }
+.nvm-sd-quote::after { right: 7px; bottom: 7px; border-left: 0; border-top: 0; border-radius: 0 0 14px 0; }
+.nvm-sd-quote small { display: block; font-size: 11.5px; font-weight: 700; color: var(--nvm-gold-ink); letter-spacing: .02em; }
+.nvm-sd-quote p { margin: 6px 0 0; font-family: var(--nvm-font-display); font-weight: 700; font-size: 16.5px; line-height: 1.55; color: var(--nvm-ink); overflow-wrap: anywhere; min-height: 3.1em; }
+.nvm-sd-quote em { display: block; margin-top: 4px; font-size: 12px; color: var(--nvm-ink-3); }
+.nvm-sd-dots { display: flex; justify-content: center; gap: 6px; margin-top: 10px; }
+.nvm-sd-dots button { width: 7px; height: 7px; padding: 0; border: 0; border-radius: 99px; cursor: pointer; background: color-mix(in srgb, var(--nvm-ink-3) 40%, transparent); transition: width .3s var(--nv-ease), background .3s; }
+.nvm-sd-dots button.is-on { width: 20px; background: var(--nv-gold-500); }
+
+/* ── จอกลาง: คอลัมน์ข้างลงไปเรียงต่อ (2 คอลัมน์ย่อย) ─────── */
+@media (max-width: 1279px) {
+    .nvm-sd-grid { grid-template-columns: minmax(0, 1fr); }
+    .nvm-sd-col--side { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+    .nvm-sd-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+/* ── มือถือ: ลำดับตามต้นแบบ (KPI → สิ่งที่ต้องทำ/ทางลัด → กราฟ → ออเดอร์ ...) ── */
+@media (max-width: 767px) {
+    .nvm-sd-grid, .nvm-sd-col, .nvm-sd-col--side { display: flex; flex-direction: column; align-items: stretch; gap: 14px; }
+    .nvm-sd-grid .nvm-sd-col { display: contents; }
+    .nvm-sd-o1 { order: 1; } .nvm-sd-o2 { order: 2; } .nvm-sd-o3 { order: 3; } .nvm-sd-o4 { order: 4; } .nvm-sd-o5 { order: 5; }
+    .nvm-sd-o6 { order: 6; } .nvm-sd-o7 { order: 7; } .nvm-sd-o8 { order: 8; } .nvm-sd-o9 { order: 9; }
+    .nvm-sd-head { padding: 14px; }
+    .nvm-sd-logo { width: 56px; height: 56px; border-radius: 15px; }
+    .nvm-sd-head__acts { width: 100%; display: grid; grid-template-columns: 1fr 1fr; }
+    .nvm-sd-head__acts .nvm-btn--gold { grid-column: 1 / -1; order: -1; height: 46px; }
+    .nvm-sd-kpis { gap: 10px; }
+    .nvm-sd-kpi { padding: 13px 13px 10px; }
+    .nvm-sd-tile { width: 32px; height: 32px; border-radius: 10px; }
+    .nvm-sd-plot { height: 180px; margin-left: 38px; }
+    .nvm-sd-yax { left: -38px; width: 33px; }
+    .nvm-sd-xax { margin-left: 38px; }
+    .nvm-sd-xax span:nth-child(even) { display: none; }
+    .nvm-sd-orow--h { display: none; }
+    .nvm-sd-orow { grid-template-columns: minmax(0, 1fr) auto 14px; grid-template-areas: "no amt go" "who st go" "date date go"; gap: 4px 10px; padding: 12px 10px; margin-top: 8px; border: 0; background: var(--nvm-paper-2); box-shadow: inset 0 0 0 1px var(--nvm-line); }
+    .nvm-sd-orow + .nvm-sd-orow { border-top: 0; }
+    .nvm-sd-ono { grid-area: no; } .nvm-sd-who { grid-area: who; } .nvm-sd-amt { grid-area: amt; }
+    .nvm-sd-st { grid-area: st; text-align: right; } .nvm-sd-date { grid-area: date; text-align: left; }
+    .nvm-sd-date small { display: inline; margin-left: 4px; }
+    .nvm-sd-orow > .nvm-ico { grid-area: go; }
+    .nvm-sd-top { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; padding-bottom: 6px; margin-inline: -4px; padding-inline: 4px; }
+    .nvm-sd-prod { flex: 0 0 42%; scroll-snap-align: start; }
+}
+@media (max-width: 380px) {
+    .nvm-sd-acts { gap: 8px; }
+    .nvm-sd-act { min-height: 70px; font-size: 11.5px; }
+    .nvm-sd-stat b { font-size: 16px; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .nvm-sd-dot, .nvm-sd-act, .nvm-sd-act .nvm-ico, .nvm-sd-prod__img img, .nvm-sd-dots button { transition: none; }
+}

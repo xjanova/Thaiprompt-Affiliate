@@ -122,6 +122,29 @@ class SiteSetting extends Model
     ];
 
     /**
+     * ที่ดาวน์โหลดแอป SmsChecker เมื่อแอดมินไม่ได้ตั้งไว้ — APK ส่งผ่าน xman4289.com
+     *
+     * 2026-11-21 repo SmsChecker เป็น private: ลิงก์ github.com/xjanova/SmsChecker/releases ตอบ 404
+     * และกฎเจ้าของ (2026-09-24) ห้ามให้ลูกค้า/ร้านค้าเห็นลิงก์ GitHub อยู่แล้ว
+     */
+    public const SMSCHECKER_APP_DOWNLOAD_URL = 'https://xman4289.com/smschecker/download/apk';
+
+    /**
+     * URL ดาวน์โหลดแอป SmsChecker ที่แสดงให้แอดมินและร้านค้า
+     * ค่าที่บันทึกไว้เป็นลิงก์ GitHub (ค่าเริ่มต้นเดิม) ถือว่าไม่ได้ตั้ง — ลิงก์นั้นใช้ไม่ได้แล้ว
+     */
+    public function smsCheckerAppDownloadUrl(): string
+    {
+        $url = trim((string) $this->smschecker_app_download_url);
+
+        if ($url === '' || preg_match('#^https?://(www\.)?github\.com/#i', $url)) {
+            return self::SMSCHECKER_APP_DOWNLOAD_URL;
+        }
+
+        return $url;
+    }
+
+    /**
      * ดึงการตั้งค่าเว็บไซต์ (แบบ Singleton พร้อม Cache)
      */
     public static function getSetting(): SiteSetting

@@ -10,8 +10,12 @@ use App\Models\PlatformWallet;
 use App\Models\Product;
 use App\Models\RiderJob;
 use App\Models\User;
+use App\Models\Wallet;
 use App\Models\WalletDebt;
 use App\Models\WalletTransaction;
+use App\Services\Wallet\WalletIncomeSource;
+use App\Services\Wallet\WalletTopupPackageService;
+use App\Support\TransactionGuard;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
@@ -25,6 +29,7 @@ use Illuminate\Support\Facades\Log;
  *  3. รายได้ผู้ขาย: ยังไม่จ่าย = ยกเลิก + ดึงเงินพักออกจาก seller_escrow / จ่ายแล้ว = หักคืนจาก wallet ผู้ขาย ไม่พอ = หนี้
  *     + ไรเดอร์รอบ 2: ไรเดอร์ส่งสำเร็จแล้ว → ต้นทุนไรเดอร์ที่ร้านเลือกจ่าย (โบนัส/ส่งฟรี) หักคืนจากร้าน ไม่พอ = หนี้
  *  4. คอม MLM: ยังไม่จ่าย = ยกเลิก / จ่ายแล้ว = หักคืน (เงินที่หักคืนกลับเข้ากองทุน MLM)
+ *     4b. ส่วนแบ่ง GP (CEO/ฝ่ายบริหาร/ค่าบริหารสายงาน/กระเป๋ากลาง) หักคืนกลับเข้ากระเป๋า fee ไม่พอ = หนี้
  *  5. ย้อนรายการเงินเข้ากระเป๋าแพลตฟอร์มของออเดอร์ (GP, VAT, กองทุน MLM, ร้านทางการ, ส่วนลดคูปอง)
  *  6. ออเดอร์ → status = refunded, payment_status = refunded
  *
@@ -39,8 +44,11 @@ class RefundService
     /** reference_type ของรายการหักคืนต้นทุนไรเดอร์จาก wallet ร้าน */
     public const WALLET_REF_RIDER_COST = 'OrderRiderCostClawback';
 
+    /** source_type ของหนี้ส่วนแบ่ง GP ที่หักคืนจากผู้รับไม่พอ (GpSplitService) */
+    public const DEBT_SOURCE_GP_SPLIT = 'GpSplitClawback';
+
     /** หนี้ทุกชนิดที่เกิดจากการคืนเงินออเดอร์ (รายงาน/สถิติ) */
-    public const DEBT_SOURCE_TYPES = ['SellerClawback', 'MlmClawback', 'CashbackClawback', self::DEBT_SOURCE_RIDER_COST];
+    public const DEBT_SOURCE_TYPES = ['SellerClawback', 'MlmClawback', 'CashbackClawback', self::DEBT_SOURCE_RIDER_COST, self::DEBT_SOURCE_GP_SPLIT];
 
     protected MlmCommissionClawbackService $mlmClawbackService;
 
@@ -73,6 +81,8 @@ class RefundService
         $notifyCustomer = null;
 
         $report = DB::transaction(function () use ($order, $adminId, $reason, &$notifyCustomer) {
+            $notifyCustomer = null; // ลองใหม่หลังชนล็อก → เริ่มนับใหม่
+
             /** @var Order|null $locked */
             $locked = Order::whereKey($order->id)->lockForUpdate()->first();
             if (! $locked) {
@@ -102,7 +112,9 @@ class RefundService
             $report['rider_fee_withheld'] = $this->settleRiderJobsBeforeRefund($locked, $reason);
 
             // 1. คืนเงินลูกค้า
-            $report['customer_refund'] = $this->refundToCustomer($locked, $reason, (float) $report['rider_fee_withheld']);
+            //    แพ็กเกจเติมกระเป๋าที่เงินเข้าไปแล้ว ไม่คืนซ้ำ (ลูกค้าถือเงินก้อนนั้นอยู่ในกระเป๋าแล้ว)
+            $topupCredited = app(WalletTopupPackageService::class)->creditedAmount($locked);
+            $report['customer_refund'] = $this->refundToCustomer($locked, $reason, (float) $report['rider_fee_withheld'], $topupCredited);
             $report['summary']['total_customer_refund'] = $report['customer_refund']['amount'];
 
             // 2. เรียกเงินคืน (cashback) กลับ
@@ -123,9 +135,42 @@ class RefundService
             $report['summary']['total_mlm_clawback'] = (float) ($report['mlm_clawback']['total_clawback_amount'] ?? 0);
             $this->returnMlmClawbackToPool($locked, $report['mlm_clawback']);
 
+            // 4b. ส่วนแบ่ง GP (CEO/ฝ่ายบริหาร/ค่าบริหารสายงาน/กระเป๋ากลาง) → ดึงคืนเข้ากระเป๋า fee ก่อนย้อน order_fee
+            //     ผู้รับเงินไม่พอ = หนี้ (หักจากรายได้ครั้งต่อไป) — แพลตฟอร์มรับส่วนที่ดึงไม่ได้ในขั้นที่ 5
+            $gpSplitDebts = [];
+            $report['gp_split_clawback'] = app(GpSplitService::class)->reverseOrder(
+                $locked,
+                function (int $userId, float $amount, \App\Models\GpSplitPayout $row) use ($locked, $reason, $adminId, &$gpSplitDebts) {
+                    $res = $this->deductOrDebt(
+                        $userId,
+                        $amount,
+                        'GpSplitClawback',
+                        (int) $row->id,
+                        "หักคืนส่วนแบ่ง GP — คืนเงินออเดอร์ #{$locked->order_number}",
+                        self::DEBT_SOURCE_GP_SPLIT,
+                        (int) $locked->id,
+                        "หักคืนส่วนแบ่ง GP จากออเดอร์ #{$locked->order_number}: {$reason}",
+                        $adminId,
+                        2,
+                        ['order_number' => $locked->order_number, 'gp_split_payout_id' => $row->id, 'role' => $row->role]
+                    );
+                    if (! empty($res['debt_id'])) {
+                        $gpSplitDebts[] = $res['debt_id'];
+                    }
+
+                    return $res['deducted'];
+                }
+            );
+            $report['gp_split_clawback']['debts_created'] = $gpSplitDebts;
+
             // 5. ย้อนรายการเงินเข้ากระเป๋าแพลตฟอร์ม + คืนรายจ่ายส่วนลดคูปอง
             //    คืนรายจ่ายเท่าที่เคยลงไว้จริงเท่านั้น (คูปองของร้านไม่เคยเป็นรายจ่ายแพลตฟอร์ม → ไม่มีอะไรให้คืน)
-            $report['platform_adjustments'] = $this->adjustPlatformWallets($locked, $reason);
+            //    F32: กองทุน MLM ย้อนได้ไม่เกิน "เงินของออเดอร์นี้ที่ยังอยู่ในกอง" (เก็บ − จ่ายที่ดึงคืนไม่ได้)
+            $report['platform_adjustments'] = $this->adjustPlatformWallets(
+                $locked,
+                $reason,
+                (float) ($report['mlm_clawback']['own_unrecovered_amount'] ?? 0)
+            );
             $discountExpense = $this->expenses->findExpense('fee', 'order_discount', 'Order', (int) $locked->id);
             if ($discountExpense && (float) $discountExpense->amount > 0) {
                 $this->expenses->reverseExpense('fee', (float) $discountExpense->amount, 'order_discount', 'Order', (int) $locked->id,
@@ -142,7 +187,7 @@ class RefundService
                     $debts[] = $row['debt_id'];
                 }
             }
-            $debts = array_merge($debts, $report['mlm_clawback']['debts_created'] ?? []);
+            $debts = array_merge($debts, $report['mlm_clawback']['debts_created'] ?? [], $report['gp_split_clawback']['debts_created'] ?? []);
             $report['debts_created'] = array_values(array_unique($debts));
             $report['summary']['total_debts_created'] = count($report['debts_created']);
 
@@ -167,10 +212,15 @@ class RefundService
             }
 
             return $report;
-        });
+        }, TransactionGuard::ATTEMPTS);
 
         if ($notifyCustomer !== null) {
-            $this->notifyCustomerRefunded(...$notifyCustomer);
+            NotificationService::sendAfterCommit(fn () => $this->notifyCustomerRefunded(...$notifyCustomer));
+        }
+
+        // 🔔 แจ้งผู้ขายที่รายได้ถูกยกเลิก/หักคืน (เดิมเงียบ) — หลัง commit · แจ้งไม่สำเร็จห้ามกระทบการคืนเงิน
+        if (empty($report['already_refunded'])) {
+            $this->notifySellersOfReversal($report['seller_clawback'] ?? [], (string) $order->order_number, $reason);
         }
 
         return $report;
@@ -189,35 +239,46 @@ class RefundService
         try {
             app(RiderDispatchService::class)->cancelJobsForSource($order, 'admin', mb_substr('คืนเงินคำสั่งซื้อ: '.$reason, 0, 500));
         } catch (\Throwable $e) {
-            Log::warning('Refund: cancel rider jobs failed', ['order_id' => $order->id, 'error' => $e->getMessage()]);
+            // 🔒 ยกเลิกงานไรเดอร์ไม่สำเร็จ (รวม deadlock) → ห้ามคืนเงินต่อ (ไรเดอร์อาจยังวิ่งส่งของที่คืนเงินไปแล้ว) ให้ธุรกรรมย้อนกลับ
+            Log::error('Refund: cancel rider jobs failed — refund aborted', ['order_id' => $order->id, 'error' => $e->getMessage()]);
+
+            throw $e;
         }
 
+        // รวมค่าส่งของ "ทุก" งานที่ส่งสำเร็จ (ออเดอร์ที่ส่งซ้ำ/หลายงานเดิมหักแค่งานล่าสุด)
         $completedFee = (float) RiderJob::forSource($order)
             ->where('status', 'completed')
-            ->latest('id')
-            ->value('total_fee');
+            ->sum('total_fee');
 
         // ไรเดอร์รอบ 2: ร้านออกค่าส่งให้ (ส่งฟรี) → หักจากยอดคืนได้ไม่เกินค่าส่งที่ผู้ซื้อจ่ายเอง
         // (งานส่งไม่สำเร็จ/ยังไม่ส่งมอบ = ไม่มีงาน completed → คืนเต็มจำนวน)
         if ((bool) $order->settlement_deferred) {
-            $completedFee = min($completedFee, max(0.0, (float) $order->shipping_fee - (float) ($order->shipping_discount ?? 0)));
+            // ค่าวิ่งไรเดอร์เป็นยอดก่อน VAT → เทียบกับค่าส่งที่ผู้ซื้อจ่ายส่วนที่ไม่ใช่ VAT
+            $completedFee = min($completedFee, max(0.0, $order->withoutVat((float) $order->shipping_fee) - $order->shippingDiscountWithoutVat()));
         }
 
-        return round(min(max(0.0, $completedFee), max(0.0, (float) $order->total_amount)), 2);
+        $withheld = round(min(max(0.0, $completedFee), max(0.0, (float) $order->total_amount)), 2);
+
+        // 🛵 (เจ้าของตัดสิน 2026-12-19 ข้อ 9) งานล้มหลังรับของเพราะฝั่งลูกค้า → ค่าวิ่งครึ่งหนึ่งหักจากเงินคืน
+        $withheld += app(RiderEarningService::class)->withheldFromRefund($order, round((float) $order->total_amount - $withheld, 2));
+
+        return round($withheld, 2);
     }
 
     /**
      * คืนเงินลูกค้าเข้า wallet (ครั้งเดียวต่อออเดอร์)
      *
      * @param  float  $withheld  ส่วนที่คืนไม่ได้ (ค่าส่งที่จ่ายไรเดอร์ไปแล้ว)
+     * @param  float  $topupCredited  ยอดแพ็กเกจเติมกระเป๋าที่เงินเข้ากระเป๋าลูกค้าไปแล้ว (ไม่คืนซ้ำ)
      */
-    protected function refundToCustomer(Order $order, string $reason, float $withheld = 0.0): array
+    protected function refundToCustomer(Order $order, string $reason, float $withheld = 0.0, float $topupCredited = 0.0): array
     {
-        $amount = round(max(0.0, (float) $order->total_amount - max(0.0, $withheld)), 2);
+        $amount = round(max(0.0, (float) $order->total_amount - max(0.0, $withheld) - max(0.0, $topupCredited)), 2);
         $result = [
             'customer_id' => (int) $order->user_id,
             'amount' => $amount,
             'withheld_rider_fee' => round(max(0.0, $withheld), 2),
+            'withheld_topup' => round(max(0.0, $topupCredited), 2),
             'method' => 'wallet',
             'status' => 'completed',
             'wallet_transaction_id' => null,
@@ -247,7 +308,7 @@ class RefundService
         }
 
         $wallet = $this->wallets->getOrCreateWallet($customer);
-        if (! $wallet->isActive()) {
+        if (! $wallet->canReceiveRefund()) {
             throw new \DomainException('กระเป๋าเงินของลูกค้าถูกระงับอยู่ กรุณาปลดระงับก่อนคืนเงิน');
         }
 
@@ -258,7 +319,8 @@ class RefundService
             'Order',
             (int) $order->id,
             ['order_number' => $order->order_number, 'reason' => $reason],
-            'refund'
+            'refund',
+            true // ล็อก PIN ชั่วคราวรับเงินคืนได้ (ตรวจ canReceiveRefund แล้ว)
         );
 
         $result['wallet_transaction_id'] = $tx->id;
@@ -346,6 +408,16 @@ class RefundService
                 $row['escrow_reversed'] = $reverse['escrow_reversed'];
             } elseif (in_array($ledger->status, [EarningsLedger::STATUS_PAID, EarningsLedger::STATUS_PROCESSING], true)) {
                 $amount = round((float) $ledger->net_amount, 2);
+
+                // 🐛 แก้ 2026-12-18: ตอนจ่าย (SellerPayoutService::releaseLedger) net_amount ถูกเขียนทับเป็นยอดที่เข้า wallet จริง
+                //    (ยอดที่ควรได้ − หนี้เก่าที่หักไป) → เดิมหักคืนแค่ net_amount ผู้ขายจึงได้ล้างหนี้ฟรีจากออเดอร์ที่ถูกคืนเงิน
+                //    ต้องหักคืนเท่าที่ผู้ขายได้ประโยชน์จริง = ยอดเข้า wallet + หนี้ที่การจ่ายครั้งนี้หักชำระให้ (breakdown.payout.debt_collected)
+                //    ledger เก่าที่ไม่มีข้อมูล payout → ใช้ net_amount ตามเดิม
+                $payoutInfo = is_array($ledger->breakdown) ? ($ledger->breakdown['payout'] ?? null) : null;
+                if (is_array($payoutInfo)) {
+                    $amount = round($amount + max(0.0, (float) ($payoutInfo['debt_collected'] ?? 0)), 2);
+                }
+
                 $row['clawback_amount'] = $amount;
 
                 if ($amount > 0) {
@@ -360,7 +432,9 @@ class RefundService
                         "หักคืนรายได้จากออเดอร์ #{$order->order_number} (ลูกค้าได้รับเงินคืน): {$reason}",
                         $adminId,
                         1,
-                        ['order_number' => $order->order_number, 'ledger_id' => $ledger->id]
+                        // หักคืนจากเงินก้อนเดียวกับที่เคยได้ (ภาษีตอนถอนคิดจากที่มาของเงินที่เหลือ)
+                        ['order_number' => $order->order_number, 'ledger_id' => $ledger->id, 'income_source' => WalletIncomeSource::forLedger($ledger)],
+                        Wallet::TYPE_SHOP
                     );
                     $row['deducted_from_wallet'] = $clawed['deducted'];
                     $row['debt_id'] = $clawed['debt_id'];
@@ -411,7 +485,7 @@ class RefundService
         $bonus = round(max(0.0, (float) $order->rider_bonus_amount), 2);
         $subsidy = round(max(0.0, (float) $order->delivery_subsidy_amount), 2);
         $storeShippingDiscount = $order->getAttribute('discount_funded_by') === 'store'
-            ? round(max(0.0, (float) ($order->shipping_discount ?? 0)), 2)
+            ? round(max(0.0, $order->shippingDiscountWithoutVat()), 2)
             : 0.0;
         $total = round($bonus + $subsidy + $storeShippingDiscount, 2);
 
@@ -442,7 +516,14 @@ class RefundService
                     'rider_bonus_amount' => $bonus,
                     'delivery_subsidy_amount' => $subsidy,
                     'store_shipping_discount' => $storeShippingDiscount,
-                ]
+                    'income_source' => WalletIncomeSource::forLedger(EarningsLedger::where('source_type', 'Order')
+                        ->where('source_id', $order->id)
+                        ->where('user_id', (int) $sellerId)
+                        ->where('earning_type', EarningsLedger::TYPE_SELLER_SALE)
+                        ->latest('id')
+                        ->first(['id', 'breakdown'])),
+                ],
+                Wallet::TYPE_SHOP
             );
 
             $rows[] = [
@@ -464,7 +545,7 @@ class RefundService
     protected function riderCostWeights(Order $order): array
     {
         try {
-            $officialId = (int) Product::getOfficialSellerId();
+            $officialId = (int) Product::findOfficialSellerId();
         } catch (\Throwable $e) {
             $officialId = 0;
         }
@@ -504,10 +585,19 @@ class RefundService
 
     /**
      * ย้อนรายการเงินเข้ากระเป๋าแพลตฟอร์มของออเดอร์ (ยกเว้นเงินพักผู้ขาย ซึ่งย้อนราย ledger แล้ว)
+     *
+     * 🛡️ F32: เดิมย้อนแบบ "ทั้งก้อนหรือไม่ย้อนเลย" — กองเหลือน้อยกว่ายอดเดิมแม้นิดเดียว = ไม่ย้อนเลย
+     *    แล้วบันทึก shortfall เต็มจำนวน (กองค้างเงินของออเดอร์ที่คืนแล้ว รายงานขาดเกินจริง)
+     *    ตอนนี้: ย้อนเท่าที่มี ส่วนที่ขาดจริงเท่านั้นเป็น shortfall
+     *    กองทุน MLM: ย้อนได้ไม่เกิน ยอดที่เก็บ − คอมของออเดอร์นี้ที่จ่ายไปแล้วแต่ดึงคืนไม่ได้ (เป็นหนี้)
+     *    → ไม่ไปหยิบเงินกองของออเดอร์อื่นมาปิดส่วนที่เป็นหนี้ (ส่วนนั้นบันทึกเป็น shortfall ผูกกับหนี้)
+     *
+     * @param  float  $mlmPoolUnrecovered  คอมของออเดอร์นี้ที่จ่ายแล้วแต่ดึงคืนไม่ได้ (หนี้ MlmClawback)
      */
-    protected function adjustPlatformWallets(Order $order, string $reason): array
+    protected function adjustPlatformWallets(Order $order, string $reason, float $mlmPoolUnrecovered = 0.0): array
     {
         $adjustments = [];
+        $mlmPoolUnrecovered = round(max(0.0, $mlmPoolUnrecovered), 2);
 
         // เฉพาะรายการที่เกิดจากการแบ่งเงิน (GP, VAT, กองทุน MLM, ร้านทางการ) — ไม่รวมเงินพักผู้ขาย
         // (ย้อนราย ledger แล้ว) และไม่รวมรายการคืนรายจ่ายโปรที่เพิ่งสร้างในการคืนเงินครั้งนี้
@@ -552,28 +642,60 @@ class RefundService
                 'original_sub_type' => $tx->sub_type,
                 'reversed_amount' => 0.0,
                 'shortfall' => 0.0,
+                'shortfall_from_debts' => 0.0,
             ];
 
-            try {
-                $reversal = $wallet->deductFunds($amount, 'refund_reversal', 'Order', (int) $order->id, [
-                    'original_tx_id' => $tx->id,
-                    'original_sub_type' => $tx->sub_type,
-                    'order_number' => $order->order_number,
-                    'reason' => $reason,
-                ]);
-                $reversal->update([
-                    'related_user_id' => $tx->related_user_id,
-                    'description' => mb_substr("ย้อนรายการ ({$tx->sub_type}) — คืนเงินออเดอร์ #{$order->order_number}", 0, 255),
-                ]);
-                $row['reversed_amount'] = $amount;
-            } catch (\Throwable $e) {
-                // เงินในกระเป๋าถูกใช้ไปแล้ว → แพลตฟอร์มรับภาระส่วนต่าง (ลูกค้ายังได้เงินคืนครบ)
-                $row['shortfall'] = $amount;
+            // ยอดที่ควรย้อน: กองทุน MLM หักส่วนที่ออกไปเป็นคอมแล้วดึงคืนไม่ได้ (ใช้ได้ครั้งเดียว — รายการ pool แรก)
+            $target = $amount;
+            if ($tx->sub_type === 'mlm_commission_pool' && $mlmPoolUnrecovered > 0) {
+                $row['shortfall_from_debts'] = round(min($amount, $mlmPoolUnrecovered), 2);
+                $target = round($amount - $row['shortfall_from_debts'], 2);
+                $mlmPoolUnrecovered = round($mlmPoolUnrecovered - $row['shortfall_from_debts'], 2);
+            }
+
+            // ย้อนเท่าที่กระเป๋ามีจริง (ล็อกแถวเพื่ออ่านยอดล่าสุด — deductFunds ล็อกซ้ำในตัว)
+            $available = round(max(0.0, (float) PlatformWallet::whereKey($wallet->id)->lockForUpdate()->value('balance')), 2);
+            $take = round(min($target, $available), 2);
+
+            if ($take > 0) {
+                try {
+                    $reversal = $wallet->deductFunds($take, 'refund_reversal', 'Order', (int) $order->id, [
+                        'original_tx_id' => $tx->id,
+                        'original_sub_type' => $tx->sub_type,
+                        'original_amount' => $amount,
+                        'shortfall' => round($amount - $take, 2),
+                        'shortfall_from_debts' => $row['shortfall_from_debts'],
+                        'order_number' => $order->order_number,
+                        'reason' => $reason,
+                    ]);
+                    $reversal->update([
+                        'related_user_id' => $tx->related_user_id,
+                        'description' => mb_substr("ย้อนรายการ ({$tx->sub_type}) — คืนเงินออเดอร์ #{$order->order_number}", 0, 255),
+                    ]);
+                    $row['reversed_amount'] = $take;
+                } catch (\Throwable $e) {
+                    // ชนล็อก (deadlock) = MySQL ย้อนทั้ง transaction แล้ว → ห้ามไปต่อ ให้เริ่มใหม่ทั้งก้อน
+                    TransactionGuard::rethrowIfAborted($e);
+
+                    Log::warning('Refund: platform wallet reversal failed', [
+                        'order_id' => $order->id,
+                        'wallet' => $wallet->slug,
+                        'amount' => $take,
+                        'error' => $e->getMessage(),
+                    ]);
+                }
+            }
+
+            // ส่วนที่ย้อนไม่ได้ → แพลตฟอร์มรับภาระ (ลูกค้ายังได้เงินคืนครบ) — ส่วนที่มาจากหนี้จะได้คืนตอนเก็บหนี้
+            $row['shortfall'] = round($amount - $row['reversed_amount'], 2);
+            if ($row['shortfall'] > 0) {
                 Log::warning('Refund: platform wallet reversal shortfall', [
                     'order_id' => $order->id,
                     'wallet' => $wallet->slug,
                     'amount' => $amount,
-                    'error' => $e->getMessage(),
+                    'reversed' => $row['reversed_amount'],
+                    'shortfall' => $row['shortfall'],
+                    'shortfall_from_debts' => $row['shortfall_from_debts'],
                 ]);
             }
 
@@ -596,7 +718,7 @@ class RefundService
         $tx = PlatformWallet::getMlmPoolWallet()->addFunds($returned, 'mlm_clawback_return', 'OrderRefund', (int) $order->id, [
             'order_number' => $order->order_number,
         ]);
-        $tx->update(['description' => "คอม MLM ที่หักคืน (คืนเงินออเดอร์ #{$order->order_number})"]);
+        $tx->update(['description' => "คอมสายงานที่หักคืน (คืนเงินออเดอร์ #{$order->order_number})"]);
     }
 
     /**
@@ -615,24 +737,30 @@ class RefundService
         string $debtReason,
         ?int $adminId,
         int $priority,
-        array $metadata
+        array $metadata,
+        string $walletType = Wallet::TYPE_PERSONAL
     ): array {
         $amount = round($amount, 2);
         $deducted = 0.0;
         $debtId = null;
 
         $user = User::withTrashed()->find($userId);
-        $wallet = $user ? $this->wallets->getOrCreateWallet($user) : null;
+        $wallet = $user ? $this->wallets->walletOfType($user, $walletType) : null;
 
-        if ($wallet && $wallet->isActive()) {
+        // 🔐 (2026-12-22) ล็อก PIN ชั่วคราวก็หักคืนได้ (กติกาเดียวกับตอนรับเงินคืน) — เดิมได้เงินคืนเต็มแต่ Cash Back กลายเป็นหนี้
+        //    ทั้งที่เงินอยู่ในกระเป๋าใบเดียวกัน = ใส่ PIN ผิดก่อนยกเลิกออเดอร์แล้วเก็บ Cash Back ไว้ได้ทุกครั้ง
+        if ($wallet && $wallet->status === 'active') {
             $balance = round((float) $wallet->fresh()->balance, 2);
             $take = round(min($balance, $amount), 2);
 
             if ($take > 0) {
                 try {
-                    $this->wallets->deductForService($wallet, $take, $walletDescription, $walletRefType, $walletRefId, $metadata);
+                    $this->wallets->deductForService($wallet, $take, $walletDescription, $walletRefType, $walletRefId, $metadata, 'fee', true);
                     $deducted = $take;
                 } catch (\Throwable $e) {
+                    // ชนล็อก (deadlock) = MySQL ย้อนทั้ง transaction แล้ว → ห้ามไปต่อ ให้เริ่มใหม่ทั้งก้อน
+                    TransactionGuard::rethrowIfAborted($e);
+
                     Log::warning('Refund clawback: wallet deduction failed, converting to debt', [
                         'user_id' => $userId,
                         'amount' => $take,
@@ -655,7 +783,8 @@ class RefundService
                 array_merge($metadata, ['partial_deducted' => $deducted])
             );
             $debtId = $debt->id;
-            $this->notifyDebtCreated($userId, $debt);
+            // แจ้งหลัง commit — การคืนเงินที่ถูกย้อนต้องไม่แจ้งหนี้ที่ไม่มีจริง
+            NotificationService::sendAfterCommit(fn () => $this->notifyDebtCreated($userId, $debt));
         }
 
         return ['deducted' => $deducted, 'debt_id' => $debtId];
@@ -775,6 +904,69 @@ class RefundService
         } catch (\Throwable $e) {
             Log::warning('Refund: notify customer failed', ['user_id' => $userId, 'error' => $e->getMessage()]);
         }
+    }
+
+    /**
+     * แจ้งผู้ขายว่ารายได้ของออเดอร์ถูกยกเลิก (ยังไม่จ่าย) หรือถูกหักคืน (จ่ายแล้ว) เพราะลูกค้าได้รับเงินคืน
+     *
+     * เรียกหลังธุรกรรมคืนเงิน commit แล้ว (DB::afterCommit — ถ้าผู้เรียกครอบธุรกรรมไว้ จะส่งหลังธุรกรรมนอกสุด)
+     *
+     * @param  array<int, array<string, mixed>>  $rows  report['seller_clawback']
+     */
+    protected function notifySellersOfReversal(array $rows, string $orderNumber, string $reason): void
+    {
+        $perSeller = [];
+        foreach ($rows as $row) {
+            if (($row['action'] ?? 'none') === 'none' || empty($row['user_id'])) {
+                continue;
+            }
+            $userId = (int) $row['user_id'];
+            $perSeller[$userId] ??= ['cancelled' => 0.0, 'clawed' => 0.0];
+            if ((float) ($row['clawback_amount'] ?? 0) > 0) {
+                $perSeller[$userId]['clawed'] += (float) $row['clawback_amount'];
+            } else {
+                $perSeller[$userId]['cancelled'] += (float) ($row['net_amount'] ?? 0);
+            }
+        }
+
+        if ($perSeller === []) {
+            return;
+        }
+
+        DB::afterCommit(function () use ($perSeller, $orderNumber, $reason) {
+            foreach ($perSeller as $userId => $sums) {
+                try {
+                    $user = User::find($userId);
+                    if (! $user) {
+                        continue;
+                    }
+
+                    $parts = [];
+                    if ($sums['cancelled'] > 0) {
+                        $parts[] = 'ยกเลิกรายได้ที่ยังไม่จ่าย '.number_format($sums['cancelled'], 2).' บาท';
+                    }
+                    if ($sums['clawed'] > 0) {
+                        $parts[] = 'หักคืนรายได้ที่จ่ายไปแล้ว '.number_format($sums['clawed'], 2).' บาท (หักจากกระเป๋าเงิน ส่วนที่ไม่พอบันทึกเป็นยอดค้างชำระ)';
+                    }
+                    if ($parts === []) {
+                        $parts[] = 'ยกเลิกรายได้ของคำสั่งซื้อนี้แล้ว';
+                    }
+
+                    app(NotificationService::class)->create(
+                        $user,
+                        'seller_earning_reversed',
+                        'รายได้จากคำสั่งซื้อ #'.$orderNumber.' ถูกยกเลิก',
+                        'ลูกค้าได้รับเงินคืนคำสั่งซื้อ #'.$orderNumber.' — '.implode(' · ', $parts).' · เหตุผล: '.mb_substr($reason, 0, 200),
+                        ['order_number' => $orderNumber, 'cancelled_amount' => round($sums['cancelled'], 2), 'clawback_amount' => round($sums['clawed'], 2)],
+                        '/seller/dashboard',
+                        'ดูหลังร้าน',
+                        'high'
+                    );
+                } catch (\Throwable $e) {
+                    Log::warning('Refund: notify seller of earning reversal failed', ['user_id' => $userId, 'error' => $e->getMessage()]);
+                }
+            }
+        });
     }
 
     protected function notifyDebtCreated(int $userId, WalletDebt $debt): void

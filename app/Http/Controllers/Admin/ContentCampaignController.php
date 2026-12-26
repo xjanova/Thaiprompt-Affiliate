@@ -76,7 +76,7 @@ class ContentCampaignController extends Controller
             $availableProviders = AiApiKey::available()
                 ->distinct()
                 ->pluck('provider')
-                ->filter(fn ($p) => $p !== 'minimax')
+                ->filter(fn ($p) => ! in_array($p, AiApiKey::VOICE_PROVIDERS, true))
                 ->values()
                 ->all();
         } catch (\Throwable $e) {
@@ -280,7 +280,7 @@ class ContentCampaignController extends Controller
             'image_provider_choice' => ['nullable', 'string', 'max:50', 'regex:/^(auto|[a-z0-9\-]+:[A-Za-z0-9._\/\-]+)$/'],
 
             // 🤖 โมเดลเจนบทความ — provider ต้องเป็นตัวที่ระบบรู้จัก (minimax = TTS ห้ามใช้เขียนบทความ)
-            'text_provider' => 'nullable|string|in:'.implode(',', array_diff(array_keys(AiApiKey::PROVIDERS), ['minimax'])),
+            'text_provider' => 'nullable|string|in:'.implode(',', array_diff(array_keys(AiApiKey::PROVIDERS), AiApiKey::VOICE_PROVIDERS)),
             'text_model' => 'nullable|string|max:120',
 
             // Pools — textarea 1 บรรทัด/รายการ

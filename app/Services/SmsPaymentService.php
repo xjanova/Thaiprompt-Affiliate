@@ -5,10 +5,12 @@ namespace App\Services;
 use App\Jobs\ProcessDeepFortuneReadingJob;
 use App\Models\FortuneReading;
 use App\Models\FortuneTellingSetting;
+use App\Models\Order;
 use App\Models\PaymentTransaction;
 use App\Models\SmsCheckerDevice;
 use App\Models\SmsPaymentNotification;
 use App\Models\UniquePaymentAmount;
+use App\Support\TransactionGuard;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
@@ -20,6 +22,9 @@ use Illuminate\Support\Facades\Log;
  */
 class SmsPaymentService
 {
+    /** @var array<int, true> บิลดูดวงที่ส่งกล่อง "ตัดบิลเรียบร้อย" ไปแล้วในคำขอนี้ (ดู sendPaidBoxOnce) */
+    private array $paidBoxSent = [];
+
     /**
      * ประมวลผล SMS payment notification ที่ได้รับจาก Android App
      *
@@ -85,6 +90,7 @@ class SmsPaymentService
             $specialAmountHandled = false;
             $matchedModel = null; // เก็บ model ที่ match ได้เพื่อส่งกลับให้แอพแสดงบิล
             $matchedModelType = null;
+            $closedBillReview = false; // 🧾 ยอดตรงกับบิลอีคอมเมิร์ซที่ปิด/ยกเลิกไปแล้ว → ปักธงให้แอดมินแล้ว
 
             // 🗑️ (2026-08-29, owner "มันมาก่อกวนอีกแล้ว โอน 1 สตางค์") เศษสตางค์ = ก่อกวน ไม่ใช่การจ่ายเงิน
             //
@@ -142,12 +148,18 @@ class SmsPaymentService
             }
 
             if ($notification->type === 'credit') {
+                // 🔒 (2026-12-18) บิลดูดวง/ยอดพิเศษ/เงินดูดวงกำพร้า เป็นของแพลตฟอร์ม — รับเงินเข้าบัญชีแพลตฟอร์มเท่านั้น
+                //   เดิมทุกด่านดูดวงไม่ดูว่า SMS มาจากเครื่องของใคร → เงินเข้าบัญชีร้านค้าที่ยอดบังเอิญตรง
+                //   (หรือร้านที่ถือคีย์เครื่องตัวเองยิง SMS ปลอม) ตัดบิลดูดวงของแพลตฟอร์มได้
+                //   ตอนนี้: เครื่องร้านค้า → จับคู่เฉพาะบิลอีคอมเมิร์ซของร้านตัวเอง (attemptMatch กรองร้านอยู่แล้ว)
+                $platformDevice = $device->isAdminDevice();
+
                 // ขั้นที่ 1: ตรวจสอบว่าเป็นยอดดูดวง (unique amount ที่สร้างจาก conversation)
-                $fortuneReadingHandled = $this->handleFortuneReadingPayment($notification);
+                $fortuneReadingHandled = $platformDevice && $this->handleFortuneReadingPayment($notification);
 
                 // ขั้นที่ 1.5: บิลเพิ่งถูกตัดไปก่อน SMS ใบนี้ถึง (แอดมิน/แอพกดอนุมัติระหว่างรอ)
                 //   → SMS ใบนี้คือหลักฐานของบิลนั้น ผูกให้ ไม่ใช่เงินกำพร้า
-                if (! $fortuneReadingHandled) {
+                if (! $fortuneReadingHandled && $platformDevice) {
                     $fortuneReadingHandled = $this->attachSmsToRecentlyCutBill($notification) !== null;
                 }
 
@@ -167,13 +179,18 @@ class SmsPaymentService
                         $matchedModel = PaymentTransaction::find($notification->matched_transaction_id);
                         $matchedModelType = 'payment_transaction';
                     }
+
+                    // 🧾 (2026-10-13) ยอดจองของบิลอีคอมเมิร์ซตรงเป๊ะ แต่บิล/ออเดอร์ถูกปิดไปแล้ว
+                    //   attemptMatch ปักธงให้แอดมินคืนเงินแล้ว (เดิมเคสนี้ตอบ matched=true ด่านด้านล่างจึงไม่เคยเห็นเงินก้อนนี้)
+                    //   → ข้ามด่านกู้ของดูดวงด้านล่าง ห้ามหยิบเงินก้อนนี้ไปตัดบิลอื่นหรือปักธงซ้ำ
+                    $closedBillReview = ! $matched && $notification->isClosedBillReview();
                 }
 
                 // 🎯 ขั้นที่ 2.5 (2026-09-02, บิล FTU-260902-E0187) บิล "โอนขาด" — ลูกค้าโอนตาม
                 //    "เลขที่บอทพูด" ไม่ใช่เลขที่ QR จอง → ยอดไม่ตรง UPA → ตกร่องเงียบ
                 //    วางไว้ "หลัง" ทั้ง fortune-UPA และ ecommerce match — เป็นด่านกู้ ไม่ใช่ด่านหลัก
                 //    (ห้ามวางก่อน ไม่งั้นยอดของอีคอมเมิร์ซอาจโดนบิลดูดวงดูดไปก่อน)
-                if (! $fortuneReadingHandled && ! $matched) {
+                if ($platformDevice && ! $fortuneReadingHandled && ! $matched && ! $closedBillReview) {
                     $partialOwner = $this->findPartialTopupOwner($notification);
 
                     if ($partialOwner !== null) {
@@ -206,7 +223,7 @@ class SmsPaymentService
                     }
                 }
 
-                if (! $fortuneReadingHandled && ! $matched) {
+                if ($platformDevice && ! $fortuneReadingHandled && ! $matched && ! $closedBillReview) {
                     // ขั้นที่ 3: ตรวจจับยอดพิเศษ (เช่น 29.99 = ดูดวง)
                     // สร้าง FortuneReading อัตโนมัติเป็น "บิลลอย" ถ้า match ไม่ได้กับ unique amount
                     $specialAmountHandled = $this->handleSpecialAmount($notification);
@@ -221,8 +238,23 @@ class SmsPaymentService
                 //    เคสที่เกิด: บิลถูกยกเลิกไปแล้ว (auto/user) → ลูกค้ามาจ่ายข้ามวัน → SMS เข้า
                 //    → ระบบไม่ match (เพราะ UPA cancelled/expired เกิน grace) → เงินค้าง
                 //    Fix: flag notification + ส่ง FCM push ให้ admin ตรวจสอบ + จ่ายคืน/สร้าง reading manual
-                if (! $fortuneReadingHandled && ! $matched && ! $specialAmountHandled) {
-                    $this->flagOrphanFortunePayment($notification);
+                if (! $fortuneReadingHandled && ! $matched && ! $specialAmountHandled && ! $closedBillReview) {
+                    // ด่านเงินดูดวงกำพร้าทำงานก่อนเสมอ (พฤติกรรมเดิมทุกประการ — ปักธง + push แอดมิน)
+                    //   เครื่องร้านค้า = ไม่ใช่เงินดูดวง → ข้ามไปด่านบิลอีคอมเมิร์ซที่ปิดแล้วของร้านเลย
+                    $orphanFortuneFlagged = $platformDevice && $this->flagOrphanFortunePayment($notification);
+
+                    // 🧾 (2026-10-13) ไม่ใช่ยอดดูดวง → ยอดตรงกับยอดจองของบิลอีคอมเมิร์ซที่ปิด/ยกเลิกไปแล้วไหม
+                    //   → บอกแอดมินว่าเงินก้อนนี้ของออเดอร์ไหน (ไม่ผูกบิล) · ยอดดูดวงไม่ถูกแย่งไปชี้ออเดอร์คนอื่น
+                    if (! $orphanFortuneFlagged) {
+                        $closedBillReview = $notification->flagIfPaidToClosedBill();
+                    }
+
+                    // 🌐 (2026-11-03 FB web-only) หลังจุดตัด T0 รูป QR เก่ายังค้างในแชท FB → ลูกค้าโอนยอดแพ็กเกจไหนก็ได้
+                    //   (Celtic 99 / ดูดวงเชิงลึก / สมาชิก) ทั้งที่ไม่มีบิลแล้ว → ปักธงให้แอดมินทุกราคาแพ็กเกจ
+                    //   วาง "หลัง" ด่านบิลอีคอมเมิร์ซที่ปิดแล้ว — ยอดของร้านค้าที่ตรงราคาแพ็กเกจต้องชี้ไปที่ออเดอร์ก่อน
+                    if ($platformDevice && ! $orphanFortuneFlagged && ! $closedBillReview) {
+                        $orphanFortuneFlagged = $this->flagFbWebOnlyPackageOrphan($notification);
+                    }
                 }
             }
 
@@ -261,7 +293,7 @@ class SmsPaymentService
                 'matched_model' => $matchedModel,
                 'matched_model_type' => $matchedModelType,
             ];
-        });
+        }, TransactionGuard::ATTEMPTS);
     }
 
     /**
@@ -490,7 +522,6 @@ class SmsPaymentService
                 $q->whereNull('transaction_type')
                     ->orWhere('transaction_type', '!=', 'fortune_reading');
             })
-            ->with('transaction.order')
             ->get();
 
         foreach ($expiredUniqueAmounts as $uniqueAmount) {
@@ -500,47 +531,7 @@ class SmsPaymentService
             //    ตอนนี้ใช้ค่าที่มีใน enum (transaction = cancelled, order.payment_status = failed)
             //    และครอบทีละแถว → แถวที่มีปัญหาไม่ลากแถวอื่น/ขั้นอื่นพังตาม
             try {
-                DB::transaction(function () use ($uniqueAmount, &$stats) {
-                    $transaction = $uniqueAmount->transaction;
-
-                    // ยกเลิก PaymentTransaction ถ้ายังเป็น pending/processing
-                    if ($transaction && in_array($transaction->status, ['pending', 'processing'], true)) {
-                        $transaction->update([
-                            'status' => 'cancelled',
-                            'notes' => 'หมดเวลาชำระเงิน (30 นาที) - ยกเลิกโดยระบบอัตโนมัติ',
-                        ]);
-                        $stats['cancelled_transactions']++;
-
-                        Log::info('SMS Payment: ยกเลิก PaymentTransaction หมดเวลา', [
-                            'transaction_id' => $transaction->id,
-                            'amount' => $uniqueAmount->unique_amount,
-                        ]);
-
-                        // ยกเลิก Order ถ้ายังเป็น pending และยังไม่ได้ชำระ (lock กันชนกับการยืนยันสลิปพร้อมกัน)
-                        $order = $transaction->order_id
-                            ? \App\Models\Order::whereKey($transaction->order_id)->lockForUpdate()->first()
-                            : null;
-
-                        if ($order && $order->status === 'pending' && $order->payment_status === 'pending') {
-                            $order->update([
-                                'status' => 'cancelled',
-                                'payment_status' => 'failed',
-                                'cancelled_at' => now(),
-                                'cancellation_reason' => 'หมดเวลาชำระเงิน (30 นาที) - ระบบยกเลิกอัตโนมัติ',
-                            ]);
-                            $stats['cancelled_orders']++;
-
-                            Log::info('SMS Payment: ยกเลิก Order หมดเวลา', [
-                                'order_id' => $order->id,
-                                'order_number' => $order->order_number,
-                            ]);
-                        }
-                    }
-
-                    // อัปเดต unique amount เป็น expired (enum ของ unique_payment_amounts มีค่านี้)
-                    $uniqueAmount->update(['status' => 'expired']);
-                    $stats['expired_amounts']++;
-                });
+                $this->expireUnpaidTransaction($uniqueAmount->transaction_id, $uniqueAmount->id, $stats);
             } catch (\Throwable $e) {
                 Log::error('SMS Payment cleanup: expire unique amount failed', [
                     'unique_amount_id' => $uniqueAmount->id,
@@ -548,6 +539,40 @@ class SmsPaymentService
                 ]);
             }
         }
+
+        // ========================================
+        // ขั้นที่ 1.2: บิลรอชำระที่ยอดจองถูก generate() พลิกเป็น 'expired' ไปก่อน cleanup จะเห็น
+        // ========================================
+        // 🐛 (2026-10-13) UniquePaymentAmount::generate() พลิกยอดจองที่หมดเวลาทุกแถวเป็น 'expired' ทุกครั้งที่มีบิลใหม่
+        //    แต่ขั้นที่ 1 หาเฉพาะ 'reserved' → บิลพวกนี้ไม่ถูกปิด ออเดอร์ค้าง pending ตลอดกาล คูปองถูกกินฟรี
+        //    → หาจากฝั่งบิลแทน: บิลพร้อมเพย์/โอนที่ยังรอจ่าย ซึ่งยอดจองหมดเวลาแล้วและไม่มียอดจองที่ยังใช้ได้เหลือ
+        //    เฉพาะบิลออเดอร์ (order_payment) — บิลเติมเงิน/ทาโรต์คงพฤติกรรมเดิม (ไม่ขยายผลเกินโจทย์ออเดอร์ค้าง)
+        $strandedTransactionIds = PaymentTransaction::whereIn('status', ['pending', 'processing'])
+            ->where('type', 'order_payment')
+            ->whereIn('payment_method', ['promptpay', 'bank_transfer'])
+            ->whereExists(function ($q) {
+                $this->uniqueAmountOfTransaction($q)->where('unique_payment_amounts.status', 'expired');
+            })
+            ->whereNotExists(function ($q) {
+                $this->uniqueAmountOfTransaction($q)->whereIn('unique_payment_amounts.status', ['reserved', 'used']);
+            })
+            ->orderBy('id')
+            ->limit(500)
+            ->pluck('id');
+
+        foreach ($strandedTransactionIds as $transactionId) {
+            try {
+                $this->expireUnpaidTransaction((int) $transactionId, null, $stats);
+            } catch (\Throwable $e) {
+                Log::error('SMS Payment cleanup: expire stranded transaction failed', [
+                    'transaction_id' => $transactionId,
+                    'error' => $e->getMessage(),
+                ]);
+            }
+        }
+
+        // ขั้นที่ 1.3: ออเดอร์ที่ไม่เคยจ่ายและไม่มียอดจองให้ขั้นที่ 1/1.2 เห็น (บัตร / ยังไม่เคยเปิดหน้าจ่าย)
+        $this->expireAbandonedOrders($stats);
 
         // ========================================
         // ขั้นที่ 1.5: ล้าง FortuneReading ที่หมดเวลา (หลัง grace period)
@@ -634,6 +659,209 @@ class SmsPaymentService
     }
 
     /**
+     * 🧹 (2026-10-13) ปิดบิลรอชำระที่หมดเวลา 1 ใบ (+ ยอดจองของบิล) แล้วยกเลิกออเดอร์ผ่านทางยกเลิกปกติ
+     *
+     * เดิม update ตาราง orders ตรงๆ:
+     *   - ไม่คืนสิทธิ์คูปอง / สต็อก ไม่ยกเลิกงานไรเดอร์ ไม่บันทึกประวัติออเดอร์
+     *   - ยกเลิกทั้งออเดอร์ทันทีที่ยอดจองใบ "เก่า" หมดเวลา แม้ลูกค้าเพิ่งกดขอ QR ใหม่ที่ยังจ่ายได้
+     *     → ลูกค้าโอนตาม QR ใหม่ = เงินเข้าออเดอร์ที่ถูกยกเลิก (completeOrderPayment แค่ log) ไม่มีของ ไม่มีใครคืนเงิน
+     * ตอนนี้:
+     *   - ยกเลิกออเดอร์เฉพาะที่ยัง pending + ยังไม่จ่าย และไม่มีบิลอื่นที่ยังจ่ายได้ (orderHasLivePayment)
+     *   - ยกเลิกผ่าน Order::cancel (คืนคูปอง/สต็อก + ปิดบิลที่เหลือ + ปล่อยยอดจอง) · payment_status = failed เหมือนเดิม
+     *
+     * ทำซ้ำได้ทุก 5 นาที: บิลที่ปิดแล้ว / ออเดอร์ที่ยกเลิกแล้ว / ยอดจองที่ไม่ใช่ reserved = ข้าม
+     * ลำดับล็อกเดียวกับ Order::cancel (ออเดอร์ → บิล → ยอดจอง)
+     *
+     * @param  int|null  $transactionId  PaymentTransaction ที่หมดเวลา (null = ยอดจองที่ไม่มีบิล)
+     * @param  int|null  $uniqueAmountId  ยอดจองที่หมดเวลา (ขั้นที่ 1) — ตั้งเป็น expired ถ้ายัง reserved
+     */
+    protected function expireUnpaidTransaction(?int $transactionId, ?int $uniqueAmountId, array &$stats): void
+    {
+        DB::transaction(function () use ($transactionId, $uniqueAmountId, &$stats) {
+            $orderId = $transactionId ? PaymentTransaction::whereKey($transactionId)->value('order_id') : null;
+            $order = $orderId ? Order::whereKey($orderId)->lockForUpdate()->first() : null;
+            $transaction = $transactionId ? PaymentTransaction::whereKey($transactionId)->lockForUpdate()->first() : null;
+
+            // ยอดจองหมดเวลา → expired (enum ของ unique_payment_amounts มีค่านี้) · ก่อนยกเลิกออเดอร์ = Order::cancel ไม่ต้องปล่อยซ้ำ
+            if ($uniqueAmountId !== null) {
+                $stats['expired_amounts'] += UniquePaymentAmount::whereKey($uniqueAmountId)
+                    ->where('status', 'reserved')
+                    ->update(['status' => 'expired']);
+            }
+
+            if (! $transaction || ! in_array($transaction->status, ['pending', 'processing'], true)) {
+                return;
+            }
+
+            // 🧾 (2026-12-25) ลูกค้าแนบสลิปแล้ว = โอนแล้ว รอตรวจ — ยอดจองหมดเวลาได้ แต่ห้ามยกเลิกบิล
+            if ($transaction->payment_method === PaymentGatewayService::BANK_SLIP_METHOD) {
+                return;
+            }
+
+            $transaction->update([
+                'status' => 'cancelled',
+                'notes' => 'หมดเวลาชำระเงิน (30 นาที) - ยกเลิกโดยระบบอัตโนมัติ',
+            ]);
+            $stats['cancelled_transactions']++;
+
+            Log::info('SMS Payment: ยกเลิก PaymentTransaction หมดเวลา', [
+                'transaction_id' => $transaction->id,
+                'amount' => $transaction->amount,
+            ]);
+
+            // ไม่มีออเดอร์ / จ่ายแล้ว / ยกเลิกแล้ว / ร้านรับไปทำแล้ว → ไม่แตะออเดอร์
+            if (! $order || $order->status !== 'pending' || $order->payment_status !== 'pending') {
+                return;
+            }
+
+            // ลูกค้ากดชำระใหม่ (QR ใหม่ยังไม่หมดเวลา) → ห้ามยกเลิกออเดอร์ ไม่งั้นเงินที่โอนตาม QR ใหม่จะเข้าออเดอร์ที่ยกเลิก
+            if ($this->orderHasLivePayment($order)) {
+                Log::info('SMS Payment: บิลเก่าหมดเวลาแต่ออเดอร์ยังมีบิลที่จ่ายได้ — ไม่ยกเลิกออเดอร์', [
+                    'order_id' => $order->id,
+                    'expired_transaction_id' => $transaction->id,
+                ]);
+
+                return;
+            }
+
+            // บิลค้างเก่าเกิน 48 ชม. (ตกค้างก่อนแก้ ขั้นที่ 1.2 เพิ่งมาเก็บ) → ยกเลิกเงียบ ไม่ส่งแจ้งเตือน "ออเดอร์ถูกยกเลิก"
+            //   ทีละหลายร้อยใบหลัง deploy · บิลที่หมดเวลาตามปกติ (~24 ชม.) ยังแจ้งผู้ซื้อเหมือนเดิม
+            $cancel = fn () => $order->cancel('หมดเวลาชำระเงิน (30 นาที) - ระบบยกเลิกอัตโนมัติ', null, 'system');
+            if ($transaction->created_at !== null && $transaction->created_at->lt(now()->subHours(48))) {
+                NotificationService::muteUsersDuring([(int) $order->user_id], $cancel);
+            } else {
+                $cancel();
+            }
+
+            // คงความหมายเดิมของงานนี้: ออเดอร์ที่หมดเวลาจ่าย = payment_status failed (ระดับ query ไม่ยิง event แจ้งเตือนซ้ำ)
+            Order::whereKey($order->id)
+                ->where('status', 'cancelled')
+                ->where('payment_status', 'pending')
+                ->update(['payment_status' => 'failed']);
+            $stats['cancelled_orders']++;
+
+            Log::info('SMS Payment: ยกเลิก Order หมดเวลา', [
+                'order_id' => $order->id,
+                'order_number' => $order->order_number,
+            ]);
+        });
+    }
+
+    /** ออเดอร์ที่ไม่จ่ายเกินกี่ชั่วโมงจึงยกเลิก (เท่ากับอายุยอดจองของพร้อมเพย์/โอน) */
+    private const ABANDONED_ORDER_HOURS = 24;
+
+    /**
+     * 🧹 (2026-12-22) ยกเลิกออเดอร์ร้านค้าที่ไม่จ่ายเงินเกิน 24 ชม. และไม่มีบิลที่ยังจ่ายได้
+     *
+     * ขั้นที่ 1/1.2 ไล่จากยอดจองทศนิยม (มีเฉพาะพร้อมเพย์/โอนที่ออก QR แล้ว) → ออเดอร์บัตรเครดิต และออเดอร์ที่
+     * ไม่เคยเปิดหน้าจ่าย ค้าง "รอชำระ" ตลอดไป คูปอง/โควตาราคาไลฟ์ถูกกินฟรี
+     *
+     * ไม่แตะ: ออเดอร์พร้อมเพย์/โอนที่ออกเลขบัญชี/ยอดให้ลูกค้าไปแล้ว (บิล processing) — อาจโอนแล้วรอแอดมินตรวจ
+     * จ่ายบัตรเข้ามาทีหลังการยกเลิก = PaymentService คืนเงินเข้ากระเป๋าลูกค้าให้เอง
+     */
+    protected function expireAbandonedOrders(array &$stats): void
+    {
+        $qrMethods = ['promptpay', 'bank_transfer'];
+
+        $orderIds = Order::query()
+            ->where('status', 'pending')
+            ->where('payment_status', 'pending')
+            ->whereIn('payment_method', [...$qrMethods, 'credit_card', 'paysolutions', 'wallet'])
+            ->where('created_at', '<=', now()->subHours(self::ABANDONED_ORDER_HOURS))
+            ->whereNotExists(function ($q) use ($qrMethods) {
+                $q->select(DB::raw(1))->from('payment_transactions')
+                    ->whereColumn('payment_transactions.order_id', 'orders.id')
+                    ->where('payment_transactions.type', 'order_payment')
+                    ->where('payment_transactions.status', 'processing')
+                    ->whereIn('payment_transactions.payment_method', $qrMethods);
+            })
+            ->whereNotExists(function ($q) {
+                $q->select(DB::raw(1))->from('payment_transactions')
+                    ->whereColumn('payment_transactions.order_id', 'orders.id')
+                    ->whereIn('payment_transactions.status', ['pending', 'processing'])
+                    ->where(fn ($q2) => $q2->whereNull('payment_transactions.expired_at')->orWhere('payment_transactions.expired_at', '>', now()));
+            })
+            ->orderBy('id')
+            ->limit(200)
+            ->pluck('id');
+
+        foreach ($orderIds as $orderId) {
+            try {
+                DB::transaction(function () use ($orderId, &$stats) {
+                    $order = Order::whereKey($orderId)->lockForUpdate()->first();
+
+                    // เพิ่งจ่าย / ยกเลิก / กดจ่ายใหม่ระหว่างนี้ → ไม่แตะ
+                    if (! $order || $order->status !== 'pending' || $order->payment_status !== 'pending' || $this->orderHasLivePayment($order)) {
+                        return;
+                    }
+
+                    // ค้างมานาน (ก่อนมีขั้นตอนนี้) → ยกเลิกเงียบ ไม่ส่งแจ้งเตือนทีละหลายร้อยใบหลัง deploy
+                    $cancel = fn () => $order->cancel('ไม่ชำระเงินภายใน '.self::ABANDONED_ORDER_HOURS.' ชั่วโมง - ระบบยกเลิกอัตโนมัติ', null, 'system');
+                    if ($order->created_at->lt(now()->subHours(self::ABANDONED_ORDER_HOURS * 2))) {
+                        NotificationService::muteUsersDuring([(int) $order->user_id], $cancel);
+                    } else {
+                        $cancel();
+                    }
+
+                    Order::whereKey($order->id)
+                        ->where('status', 'cancelled')
+                        ->where('payment_status', 'pending')
+                        ->update(['payment_status' => 'failed']);
+                    $stats['cancelled_orders']++;
+
+                    Log::info('SMS Payment: ยกเลิก Order ที่ไม่ชำระเงิน', ['order_id' => $order->id, 'order_number' => $order->order_number]);
+                });
+            } catch (\Throwable $e) {
+                Log::error('SMS Payment cleanup: expire abandoned order failed', ['order_id' => $orderId, 'error' => $e->getMessage()]);
+            }
+        }
+    }
+
+    /**
+     * ออเดอร์ยังมีบิลรอชำระที่ "ยังจ่ายได้" อยู่ไหม
+     *
+     *   - บิลพร้อมเพย์/โอน: ยอดจองยัง reserved และยังไม่หมดเวลา (SMS ยังจับคู่ตัดบิลได้)
+     *   - บิลที่ไม่มียอดจอง (ช่องทางอื่น / ระบบ SMS ปิด): ดูเวลาหมดอายุของบิลเอง
+     */
+    private function orderHasLivePayment(Order $order): bool
+    {
+        return PaymentTransaction::where('order_id', $order->id)
+            ->where('type', 'order_payment')
+            ->whereIn('status', ['pending', 'processing'])
+            ->where(function ($q) {
+                $q->whereExists(function ($u) {
+                    $this->uniqueAmountOfTransaction($u)
+                        ->where('unique_payment_amounts.status', 'reserved')
+                        ->where('unique_payment_amounts.expires_at', '>', now());
+                })->orWhere(function ($q2) {
+                    $q2->whereNotExists(function ($u) {
+                        $this->uniqueAmountOfTransaction($u);
+                    })->where(function ($q3) {
+                        $q3->whereNull('expired_at')->orWhere('expired_at', '>', now());
+                    });
+                });
+            })
+            ->exists();
+    }
+
+    /**
+     * sub-query: ยอดจองของ PaymentTransaction แถวนอก (ไม่รวมยอดดูดวง/จันทรา ที่ transaction_id ชี้ตารางอื่น)
+     *
+     * @param  \Illuminate\Database\Query\Builder  $query
+     * @return \Illuminate\Database\Query\Builder
+     */
+    private function uniqueAmountOfTransaction($query)
+    {
+        return $query->select(DB::raw(1))
+            ->from('unique_payment_amounts')
+            ->whereColumn('unique_payment_amounts.transaction_id', 'payment_transactions.id')
+            ->where(function ($t) {
+                $t->whereNull('unique_payment_amounts.transaction_type')
+                    ->orWhereNotIn('unique_payment_amounts.transaction_type', ['fortune_reading', UniquePaymentAmount::TYPE_JUNTRAWEB_TOPUP]);
+            });
+    }
+
+    /**
      * ตรวจจับและจัดการยอดเงินพิเศษ (เช่น 29.99 = ดูดวง)
      *
      * ถ้ายอดตรงกับ config 'smschecker.special_amounts':
@@ -694,8 +922,9 @@ class SmsPaymentService
      * @param  string|null  $reasonOverride  (2026-09-02) ระบุเหตุผลเอง = **ข้ามด่านช่วงราคา**
      *                                       ด่านเดิมรับเฉพาะ [deep_price, deep_price+1) → ยอดบิลโอนขาด (เช่น ฿32.38) ตกร่อง
      *                                       แบบ "ไม่มี log ไม่มี push" เลย เพราะไม่อยู่ในช่วงราคาเต็ม
+     * @return bool true = ปักธงเงินดูดวงกำพร้าแล้ว · false = ยอดไม่อยู่ในช่วงดูดวง (ไม่ได้ทำอะไร)
      */
-    protected function flagOrphanFortunePayment(SmsPaymentNotification $notification, ?string $reasonOverride = null): void
+    protected function flagOrphanFortunePayment(SmsPaymentNotification $notification, ?string $reasonOverride = null, ?float $expectedPriceOverride = null): bool
     {
         $amount = (float) $notification->amount;
 
@@ -714,28 +943,41 @@ class SmsPaymentService
             $fortunePrice = 39.0; // default
         }
 
+        // 🌐 (2026-11-03 FB web-only) ผู้เรียกระบุราคาแพ็กเกจที่ยอดนี้ตรงมาเอง (เช่น Celtic 99) → ใช้เป็นช่วงที่คาด/แจ้งแอดมิน
+        if ($expectedPriceOverride !== null && $expectedPriceOverride > 0) {
+            $fortunePrice = $expectedPriceOverride;
+        }
+
         // Range check: amount ต้องอยู่ในช่วง [price, price + 1]
         // เช่น price=39 → match 39.00 ถึง 39.99 (รองรับ unique decimal suffix)
         // กัน edge: ถ้า admin ตั้งราคา 40 → match 40.00 ถึง 40.99
         if ($reasonOverride === null && ($amount < $fortunePrice || $amount >= ($fortunePrice + 1.0))) {
-            return; // ยอดไม่อยู่ในช่วง fortune — ไม่ใช่ orphan ของระบบนี้
+            return false; // ยอดไม่อยู่ในช่วง fortune — ไม่ใช่ orphan ของระบบนี้
         }
 
         // Mark notification — admin จะเห็นใน UI พร้อม flag
         // 🩹 (2026-05-05) Defensive: enum 'requires_admin_review' อาจยังไม่ถูก migrate
         //                  → ลอง update เต็ม → ถ้า SQL truncation error → fallback แค่ raw_data
         //                  → กัน exception bubble up ทำให้ payment flow พัง
-        $rawDataMerged = array_merge((array) ($notification->raw_data ?? []), [
+        // 🩹 (2026-11-03) ตารางนี้ไม่มีคอลัมน์ raw_data (และไม่อยู่ใน $fillable) → ธง/เหตุผลเดิมถูกทิ้งเงียบมาตลอด
+        //    เก็บลง raw_payload (JSON) แบบเดียวกับ CLOSED_BILL_REVIEW_KEY แทน — แอดมินจะเห็นเหตุผล
+        //    เช่น fb_web_only_orphan_package_price (เงินกำพร้าหลังเปิดโหมด FB ดูดวงบนเว็บเท่านั้น)
+        $rawPayload = json_decode((string) ($notification->raw_payload ?? ''), true);
+        if (! is_array($rawPayload)) {
+            $rawPayload = ($notification->raw_payload ?? '') === '' ? [] : ['original' => $notification->raw_payload];
+        }
+        $rawDataMerged = array_merge($rawPayload, [
             'orphan_fortune_payment' => true,
             'orphan_reason' => $reasonOverride ?: 'amount_in_fortune_range_but_no_matching_bill',
             'expected_price_range' => [$fortunePrice, $fortunePrice + 0.99],
             'flagged_at' => now()->toIso8601String(),
         ]);
+        $rawPayloadJson = json_encode($rawDataMerged, JSON_UNESCAPED_UNICODE);
 
         try {
             $notification->update([
                 'status' => 'requires_admin_review',
-                'raw_data' => $rawDataMerged,
+                'raw_payload' => $rawPayloadJson,
             ]);
         } catch (\Illuminate\Database\QueryException $sqlErr) {
             // เคสจริง production (2026-05-05): enum status ยังไม่มี 'requires_admin_review'
@@ -747,7 +989,7 @@ class SmsPaymentService
                 'hint' => 'ต้องรัน migration 2026_05_05_000100_add_requires_admin_review_to_sms_notifications_status_enum',
             ]);
             try {
-                $notification->update(['raw_data' => $rawDataMerged]);
+                $notification->update(['raw_payload' => $rawPayloadJson]);
             } catch (\Throwable $rawErr) {
                 Log::critical('SMS Payment: fallback raw_data update ก็ล้ม — admin ต้อง check log', [
                     'notification_id' => $notification->id,
@@ -774,6 +1016,94 @@ class SmsPaymentService
                 'error' => $fcmErr->getMessage(),
             ]);
         }
+
+        return true;
+    }
+
+    /**
+     * 🌐 (2026-11-03 FB web-only) ปักธงเงินกำพร้า "ทุกราคาแพ็กเกจ" ที่เข้ามาหลังจุดตัด T0
+     *
+     * เหตุผล: เมื่อเปิดธง facebook_web_only แชท FB เลิกออกบิลแล้ว แต่รูป QR / ยอดเดิมยังอยู่ในประวัติแชท
+     *   ลูกค้าบางคนจะโอนตามรูปเก่า (Celtic 99, เชิงลึก 39, สมาชิกรายเดือน/รายปี) → ไม่มีบิลให้จับคู่
+     *   ด่านเดิม flagOrphanFortunePayment() รับแค่ช่วงราคาเชิงลึก → ยอด Celtic 99 ตกร่องเงียบ ไม่มีใครรู้
+     *
+     * เงื่อนไข (ทุกข้อ):
+     *   1. ธง FB web-only เปิดอยู่ (อ่านธงพัง = ถือว่าเปิด — ปักธงเกินดีกว่าเงินหายเงียบ)
+     *   2. เวลาของ SMS (sms_timestamp → created_at) ไม่ก่อน fb_web_only_since
+     *      (ไม่มีเวลาจุดตัด = ถือว่าผ่าน — fail-closed เช่นกัน)
+     *   3. ยอดอยู่ในช่วง [ราคา, ราคา+1) ของแพ็กเกจใดก็ได้ที่ราคา > 0
+     *
+     * ⚠️ แค่ปักธงให้แอดมินตรวจ (requires_admin_review + FCM) — ไม่สร้างบิล ไม่ revive บิล FB ไม่ส่งอะไรหาลูกค้า
+     *    LINE ไม่กระทบ: เส้นนี้ทำงานเฉพาะเงินที่ไม่มีบิลจับคู่ได้อยู่แล้ว (บิล LINE ที่ยังเปิดอยู่ถูกจับคู่ไปก่อนถึงตรงนี้)
+     *
+     * @return bool true = ปักธงแล้ว
+     *
+     * @example
+     * // ธงเปิดตั้งแต่เมื่อวาน · SMS ยอด 99.37 เข้าวันนี้ ไม่มีบิล → ปักธง reason=fb_web_only_orphan_package_price
+     */
+    protected function flagFbWebOnlyPackageOrphan(SmsPaymentNotification $notification): bool
+    {
+        try {
+            if ($notification->type !== null && $notification->type !== 'credit') {
+                return false;
+            }
+
+            $settings = FortuneTellingSetting::getSettings();
+            $mode = new \App\Services\Fortune\FortuneBotMode($settings);
+
+            if (! $mode->fbWebOnly()) {
+                return false;
+            }
+
+            $since = $mode->fbWebOnlySince();
+            $receivedAt = $notification->sms_timestamp ?? $notification->created_at;
+            if ($since !== null && $receivedAt !== null) {
+                $receivedAt = $receivedAt instanceof \Carbon\CarbonInterface ? $receivedAt : \Illuminate\Support\Carbon::parse($receivedAt);
+                if ($receivedAt->lt($since)) {
+                    return false; // เงินก่อนจุดตัด — ด่านเดิมดูแลตามปกติ
+                }
+            }
+
+            $price = $this->matchFortunePackagePrice((float) $notification->amount, $settings);
+            if ($price === null) {
+                return false;
+            }
+
+            return $this->flagOrphanFortunePayment($notification, 'fb_web_only_orphan_package_price', $price);
+        } catch (\Throwable $e) {
+            Log::warning('🌐 SMS Payment: ตรวจเงินกำพร้าแพ็กเกจ (FB web-only) ล้ม — ข้าม', [
+                'notification_id' => $notification->id,
+                'error' => $e->getMessage(),
+            ]);
+
+            return false;
+        }
+    }
+
+    /**
+     * 🌐 หาราคาแพ็กเกจที่ยอดนี้ตกอยู่ในช่วง [ราคา, ราคา+1) — รองรับเศษสตางค์ของยอดเฉพาะ
+     *
+     * แพ็กเกจที่นับ: ดูดวงเชิงลึก · ดูดวงปกติ (ถ้ามีราคา) · Celtic Cross · สมาชิกรายเดือน · สมาชิกรายปี
+     *
+     * @return float|null ราคาแพ็กเกจที่ตรง · null = ไม่ตรงแพ็กเกจไหน
+     */
+    protected function matchFortunePackagePrice(float $amount, FortuneTellingSetting $settings): ?float
+    {
+        $prices = [
+            (float) ($settings->deep_reading_price ?? 0),
+            (float) ($settings->reading_price ?? 0),
+            (float) ($settings->celtic_cross_price ?? 99.0),
+            (float) ($settings->subscription_monthly_price ?? 0),
+            (float) ($settings->subscription_yearly_price ?? 0),
+        ];
+
+        foreach ($prices as $price) {
+            if ($price > 0 && $amount >= $price && $amount < $price + 1.0) {
+                return $price;
+            }
+        }
+
+        return null;
     }
 
     /**
@@ -1375,11 +1705,11 @@ class SmsPaymentService
                     ."⏳ ใช้เวลา 1-3 นาที — ขอให้เจ้าชะตารอสักครู่\n"
                     .'จะส่งคำทำนายให้ทันทีเมื่อพร้อมนะคะ 🙏';
 
-                $pushSent = $channelManager->sendResponse($platform, $userId, [
+                $pushSent = $this->sendPaidBoxOnce($reading, fn () => $channelManager->sendResponse($platform, $userId, [
                     'action' => 'payment_confirmed_wait',
                     'message' => $paymentConfirmedMessage,
                     'reading' => $reading,
-                ], ['from_admin' => true, 'message_tag' => 'POST_PURCHASE_UPDATE']);
+                ], ['from_admin' => true, 'message_tag' => 'POST_PURCHASE_UPDATE']));
 
                 Log::info('SMS Payment: push แจ้ง "ชำระเงินเรียบร้อย" สำเร็จ', [
                     'reading_id' => $reading->id,
@@ -1474,6 +1804,8 @@ class SmsPaymentService
                 return true;
 
             } catch (\Exception $e) {
+                TransactionGuard::rethrowIfAborted($e);
+
                 Log::error('SMS Payment: dispatch job ล้มเหลว — ลอง sync fallback', [
                     'reading_id' => $reading->id,
                     'platform' => $platform,
@@ -1653,6 +1985,28 @@ class SmsPaymentService
     }
 
     /**
+     * ส่งกล่อง "ตัดบิลเรียบร้อย" ครั้งเดียวต่อบิลในคำขอนี้
+     *
+     * processNotification เริ่มใหม่ทั้งก้อนเมื่อฐานข้อมูลชนล็อก — ข้อความที่ส่งออกไปแล้วย้อนไม่ได้
+     * รอบถัดไปจึงบันทึกเงินใหม่อย่างเดียว ไม่ส่งข้อความซ้ำ (LINE push มีโควต้า)
+     *
+     * @param  callable(): mixed  $send
+     */
+    private function sendPaidBoxOnce(FortuneReading $reading, callable $send): bool
+    {
+        if (isset($this->paidBoxSent[$reading->id])) {
+            return true;
+        }
+
+        $sent = (bool) $send();
+        if ($sent) {
+            $this->paidBoxSent[$reading->id] = true;
+        }
+
+        return $sent;
+    }
+
+    /**
      * 🔮 จัดการ Celtic Cross payment matched — push "เริ่มเปิดไพ่ใบที่ 1/10" ทันที
      *
      * ต่างจาก 39฿ flow:
@@ -1709,11 +2063,26 @@ class SmsPaymentService
             $celticResponse['message'] = $billConfirmHeader.($celticResponse['message'] ?? '');
 
             // 3. Push ผ่าน channel manager (ใช้ POST_PURCHASE_UPDATE tag)
+            // 🤫 (2026-10-06) แอดมินเทคโอเวอร์อยู่ → ตัดบิล/เปลี่ยนสถานะ/คอมมิชชั่นเหมือนเดิมทุกอย่าง
+            //    แต่กล่อง "ตัดบิล + เริ่มเปิดไพ่" ถูกพักไว้ส่งตอนจบเทคโอเวอร์ + แจ้งแอดมิน (ไม่ใช่โควตาลูกค้า)
             $channelManager = new FortuneChannelManager($settings);
-            $pushSent = $channelManager->sendResponse($platform, $userId, $celticResponse, [
+            $celticSendOptions = [
                 'from_admin' => true,
                 'message_tag' => 'POST_PURCHASE_UPDATE',
-            ]);
+            ];
+            if (\App\Services\Fortune\TakeoverSendGuard::userIsTakenOver($platform, $userId)) {
+                $reading->refresh();
+                \App\Services\Fortune\TakeoverResumeService::deferPaid(
+                    $reading,
+                    \App\Services\Fortune\TakeoverResumeService::ITEM_CELTIC_START,
+                    'Celtic 99 — กล่องตัดบิล + เริ่มเปิดไพ่',
+                    $celticResponse,
+                    $celticSendOptions
+                );
+                $pushSent = false;
+            } else {
+                $pushSent = $this->sendPaidBoxOnce($reading, fn () => $channelManager->sendResponse($platform, $userId, $celticResponse, $celticSendOptions));
+            }
 
             Log::info('SMS Payment (Celtic): push เริ่มเปิดไพ่ สำเร็จ', [
                 'reading_id' => $reading->id,
@@ -1751,6 +2120,9 @@ class SmsPaymentService
                     $channelManager
                 );
             } catch (\Throwable $affErr) {
+                // ชนล็อก = การยืนยันจ่ายเงินที่ทำไว้ข้างบนถูกย้อนไปด้วยแล้ว → ให้เริ่มใหม่ทั้งก้อน
+                TransactionGuard::rethrowIfAborted($affErr);
+
                 // ห้าม error กระทบการ push first card (ที่สำเร็จไปแล้ว)
                 Log::warning('SMS Payment (Celtic): auto-register + commission ล้มเหลว (ไม่ critical)', [
                     'reading_id' => $reading->id,
@@ -1761,6 +2133,9 @@ class SmsPaymentService
 
             return true;
         } catch (\Throwable $e) {
+            // ชนล็อก = is_paid ถูกย้อนไปแล้ว ห้ามตอบว่าจับคู่สำเร็จ
+            TransactionGuard::rethrowIfAborted($e);
+
             Log::critical('SMS Payment (Celtic): handleCelticPaymentMatched ล้มเหลว', [
                 'reading_id' => $reading->id,
                 'platform' => $platform,
@@ -1865,6 +2240,7 @@ class SmsPaymentService
             //              webhook return ทันที, job retry backoff 10s/30s ใน background
             $channelManager = new FortuneChannelManager($settings);
             $pushSent = false;
+            $deferredForTakeover = false;
 
             try {
                 // 🔁 (2026-06-08) ถ้า reuse วันเกิด → ส่ง action ตั้งจิตเปิดไพ่ + ปุ่ม "พร้อมเปิดไพ่"
@@ -1883,10 +2259,26 @@ class SmsPaymentService
                     $pushPayload['show_quick_replies'] = true;
                 }
 
-                $pushSent = $channelManager->sendResponse($platform, $userId, $pushPayload, [
+                $payFirstSendOptions = [
                     'from_admin' => true,
                     'message_tag' => 'POST_PURCHASE_UPDATE',
-                ]);
+                ];
+
+                // 🤫 (2026-10-06) แอดมินเทคโอเวอร์อยู่ → ตัดบิล/เปลี่ยนสถานะเหมือนเดิม แต่กล่องขอวันเกิดถูกพักไว้
+                //    ส่งตอนจบเทคโอเวอร์ (ไม่ dispatch RetryPayFirstPushJob — ไม่เผาตัวนับ retry ระหว่างเทคโอเวอร์)
+                if (\App\Services\Fortune\TakeoverSendGuard::userIsTakenOver($platform, $userId)) {
+                    $reading->refresh();
+                    \App\Services\Fortune\TakeoverResumeService::deferPaid(
+                        $reading,
+                        \App\Services\Fortune\TakeoverResumeService::ITEM_PAYFIRST_BIRTHDATE,
+                        'Deep 39 (จ่ายก่อน) — กล่องขอวันเกิด/ตั้งจิต',
+                        $pushPayload,
+                        $payFirstSendOptions
+                    );
+                    $deferredForTakeover = true;
+                } else {
+                    $pushSent = $this->sendPaidBoxOnce($reading, fn () => $channelManager->sendResponse($platform, $userId, $pushPayload, $payFirstSendOptions));
+                }
             } catch (\Throwable $pushErr) {
                 Log::warning('SMS Payment (Pay-First): push inline fail — จะ dispatch async job', [
                     'reading_id' => $reading->id,
@@ -1894,7 +2286,9 @@ class SmsPaymentService
                 ]);
             }
 
-            if ($pushSent) {
+            if ($deferredForTakeover) {
+                // พักไว้แล้ว — ไม่ต้อง retry
+            } elseif ($pushSent) {
                 // mark resent_at เพื่อ scheduler dedup
                 $reading->setConversationState('birthdate_resent_at', now()->toIso8601String());
             } else {
@@ -1953,6 +2347,9 @@ class SmsPaymentService
 
             return true;
         } catch (\Throwable $e) {
+            // ชนล็อก = is_paid ถูกย้อนไปแล้ว ห้ามตอบว่าจับคู่สำเร็จ
+            TransactionGuard::rethrowIfAborted($e);
+
             Log::critical('SMS Payment (Pay-First Deep 39): handleDeepPayFirstPaymentMatched ล้มเหลว', [
                 'reading_id' => $reading->id,
                 'platform' => $platform,

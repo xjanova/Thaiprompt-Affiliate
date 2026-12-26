@@ -1,114 +1,91 @@
-@extends('layouts.seller')
+@extends('layouts.seller-v4')
 
 @section('title', 'รายงานยอดขาย')
 
+{{--
+ | รายงานยอดขายของร้าน — ย้ายจากเปลือก Arrow X มาเปลือกร้านค้า (โนวา) 2026-12-18
+ | ข้อมูลและการคำนวณเหมือนเดิมทุกตัว เปลี่ยนแค่หน้าตา (คลาส tp-* + ตัวแปรสีของธีม)
+ --}}
+@php
+    $srTh = 'padding:13px 16px; font-size:11px; font-weight:700; color:var(--ink2); letter-spacing:.4px;';
+@endphp
+
 @section('content')
-<div class="space-y-6 pb-20 lg:pb-6">
-    <!-- Header -->
-    <div class="bg-gradient-to-r from-blue-600 via-indigo-600 to-purple-600 rounded-2xl shadow-2xl p-8 text-white relative overflow-hidden">
-        <div class="absolute top-0 right-0 -mt-4 -mr-4 w-40 h-40 bg-white opacity-10 rounded-full"></div>
-        <div class="relative z-10">
-            <div class="flex items-center gap-3 mb-4">
-                <a href="{{ route('seller.dashboard') }}" class="p-2 bg-white bg-opacity-20 hover:bg-opacity-30 rounded-lg transition">
-                    ← กลับ
-                </a>
-                <h1 class="text-3xl md:text-4xl font-bold">📊 รายงานยอดขาย</h1>
+<div style="display:flex; flex-direction:column; gap:18px;">
+
+    <x-seller-v4.header title="รายงานยอดขาย" subtitle="รายงานและวิเคราะห์ยอดขายของคุณ" icon="📊" :back="route('seller.dashboard')">
+        <a href="{{ route('seller.analytics.index') }}" class="tp-btn tp-btn-primary" data-tour="shop.sales.analytics" style="padding:10px 18px; text-decoration:none; font-weight:700; font-size:13.5px;">ดู Analytics</a>
+    </x-seller-v4.header>
+
+    {{-- ตัวเลขสรุป --}}
+    <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(190px, 1fr)); gap:14px;" data-tour="shop.sales.stats">
+        @foreach([
+            ['💰', 'รายได้สินค้ารวม (หลังหักค่าธรรมเนียม)', '฿'.number_format($salesTotals['earning_total'], 2)],
+            ['📦', 'รายการทั้งหมด', number_format($salesTotals['line_count'])],
+            ['📈', 'เฉลี่ยต่อรายการ', '฿'.number_format($salesTotals['average'], 2)],
+            ['✅', 'สำเร็จ', number_format($salesTotals['completed_count'])],
+        ] as [$srIcon, $srLabel, $srValue])
+            <div class="tp-card" style="padding:18px 20px; display:flex; align-items:center; gap:14px;">
+                <span class="tp-tile" style="width:46px; height:46px; border-radius:14px; font-size:21px; flex:none;">{{ $srIcon }}</span>
+                <div style="min-width:0;">
+                    <div style="font-size:12.5px; color:var(--ink2); font-weight:600;">{{ $srLabel }}</div>
+                    <div class="tp-num" style="font-size:22px; font-weight:800; color:var(--ink); overflow-wrap:anywhere;">{{ $srValue }}</div>
+                </div>
             </div>
-            <p class="text-blue-100">รายงานและวิเคราะห์ยอดขายของคุณ</p>
-        </div>
+        @endforeach
     </div>
 
-    <!-- Quick Stats -->
-    <div class="grid grid-cols-1 md:grid-cols-4 gap-6">
-        <div class="bg-gradient-to-br from-green-500 to-emerald-600 rounded-xl shadow-lg p-6 text-white">
-            <div class="text-3xl mb-2">💰</div>
-            <p class="text-white text-opacity-80 text-sm mb-1">ยอดขายรวม</p>
-            <p class="text-2xl font-bold">฿{{ number_format($salesData->sum(function($item) { return $item->order->payment_status === 'paid' ? $item->seller_earning : 0; }), 2) }}</p>
-        </div>
-
-        <div class="bg-gradient-to-br from-blue-500 to-indigo-600 rounded-xl shadow-lg p-6 text-white">
-            <div class="text-3xl mb-2">📦</div>
-            <p class="text-white text-opacity-80 text-sm mb-1">รายการทั้งหมด</p>
-            <p class="text-2xl font-bold">{{ $salesData->total() }}</p>
-        </div>
-
-        <div class="bg-gradient-to-br from-purple-500 to-pink-600 rounded-xl shadow-lg p-6 text-white">
-            <div class="text-3xl mb-2">📈</div>
-            <p class="text-white text-opacity-80 text-sm mb-1">ยอดขายเฉลี่ย</p>
-            <p class="text-2xl font-bold">฿{{ $salesData->count() > 0 ? number_format($salesData->sum(function($item) { return $item->order->payment_status === 'paid' ? $item->seller_earning : 0; }) / $salesData->count(), 2) : '0.00' }}</p>
-        </div>
-
-        <div class="bg-gradient-to-br from-orange-500 to-red-600 rounded-xl shadow-lg p-6 text-white">
-            <div class="text-3xl mb-2">✓</div>
-            <p class="text-white text-opacity-80 text-sm mb-1">สำเร็จ</p>
-            <p class="text-2xl font-bold">{{ $salesData->where('status', 'completed')->count() }}</p>
-        </div>
-    </div>
-
-    <!-- Sales Table -->
-    <div class="bg-white rounded-2xl shadow-xl p-6">
-        <div class="flex items-center justify-between mb-6">
-            <h2 class="text-xl font-bold text-gray-900 flex items-center gap-2">
-                <span>📝</span>
-                <span>รายการขาย</span>
-            </h2>
-            <a href="{{ route('seller.analytics.index') }}" class="px-4 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 transition">
-                ดู Analytics
-            </a>
+    {{-- ตารางรายการขาย --}}
+    <div class="tp-card" style="padding:0; overflow:hidden;" data-tour="shop.sales.table">
+        <div style="padding:18px 20px 12px;">
+            <h2 class="tp-section-h" style="margin:0;">📝 รายการขาย</h2>
         </div>
 
         @if($salesData->count() > 0)
-            <div class="overflow-x-auto">
-                <table class="w-full">
+            <div style="overflow-x:auto;">
+                <table style="width:100%; border-collapse:collapse; min-width:760px;">
                     <thead>
-                        <tr class="border-b border-gray-200">
-                            <th class="text-left py-3 px-4 text-sm font-semibold text-gray-700">เลขที่คำสั่งซื้อ</th>
-                            <th class="text-left py-3 px-4 text-sm font-semibold text-gray-700">สินค้า</th>
-                            <th class="text-center py-3 px-4 text-sm font-semibold text-gray-700">จำนวน</th>
-                            <th class="text-right py-3 px-4 text-sm font-semibold text-gray-700">รายได้</th>
-                            <th class="text-center py-3 px-4 text-sm font-semibold text-gray-700">สถานะ</th>
-                            <th class="text-center py-3 px-4 text-sm font-semibold text-gray-700">วันที่</th>
+                        <tr style="background:color-mix(in srgb, var(--ink2) 8%, transparent);">
+                            <th style="{{ $srTh }} text-align:left;">เลขที่คำสั่งซื้อ</th>
+                            <th style="{{ $srTh }} text-align:left;">สินค้า</th>
+                            <th style="{{ $srTh }} text-align:center;">จำนวน</th>
+                            <th style="{{ $srTh }} text-align:right;">รายได้</th>
+                            <th style="{{ $srTh }} text-align:center;">สถานะ</th>
+                            <th style="{{ $srTh }} text-align:center;">วันที่</th>
                         </tr>
                     </thead>
                     <tbody>
                         @foreach($salesData as $item)
-                            <tr class="border-b border-gray-100 hover:bg-gray-50">
-                                <td class="py-4 px-4">
-                                    <a href="{{ route('seller.orders.show', $item->order_id) }}" class="text-indigo-600 hover:text-indigo-800 font-semibold">
+                            @php
+                                $srLabel = \App\Support\Seller\SellerUi::itemStatusLabel($item->status);
+                                $srColor = \App\Support\Seller\SellerUi::orderStatusColor($item->status);
+                                $srVariant = \App\Services\Shop\ShopPresenter::variantLabel($item);
+                            @endphp
+                            <tr style="border-top:1px solid color-mix(in srgb, var(--ink2) 13%, transparent);">
+                                <td style="padding:14px 16px;">
+                                    <a href="{{ route('seller.orders.show', $item->order_id) }}" style="color:var(--deep1); font-weight:700; text-decoration:none;">
                                         #{{ $item->order->order_number }}
                                     </a>
                                 </td>
-                                <td class="py-4 px-4">
-                                    <p class="font-semibold text-gray-900">{{ $item->product->name ?? 'N/A' }}</p>
-                                    @if($item->variant_name)
-                                        <p class="text-xs text-gray-500">{{ $item->variant_name }}</p>
+                                <td style="padding:14px 16px;">
+                                    <p style="font-weight:700; color:var(--ink); margin:0; font-size:13.5px;">{{ $item->product_name ?: ($item->product->name ?? '-') }}</p>
+                                    @if($srVariant)
+                                        <p style="font-size:11.5px; color:var(--ink2); margin:2px 0 0;">ตัวเลือก: {{ $srVariant }}</p>
                                     @endif
                                 </td>
-                                <td class="py-4 px-4 text-center">
-                                    <span class="inline-block px-3 py-1 bg-gray-100 text-gray-800 rounded-full text-sm font-semibold">
-                                        {{ $item->quantity }}
-                                    </span>
+                                <td style="padding:14px 16px; text-align:center;">
+                                    <span class="tp-pill tp-pill-soft tp-num">{{ $item->quantity }}</span>
                                 </td>
-                                <td class="py-4 px-4 text-right">
-                                    <p class="font-bold text-green-600">฿{{ number_format($item->seller_earning, 2) }}</p>
-                                    <p class="text-xs text-gray-500">ราคา: ฿{{ number_format($item->price * $item->quantity, 2) }}</p>
+                                <td style="padding:14px 16px; text-align:right;" @if($loop->first) data-tour="shop.sales.earning" @endif>
+                                    <p class="tp-num" style="font-weight:800; color:#5aa07e; margin:0;">฿{{ number_format($item->seller_earning, 2) }}</p>
+                                    <p style="font-size:11.5px; color:var(--ink2); margin:2px 0 0;">ยอดขาย: ฿{{ number_format((float) $item->total, 2) }}</p>
                                 </td>
-                                <td class="py-4 px-4 text-center">
-                                    @if($item->status === 'completed')
-                                        <span class="inline-block px-3 py-1 bg-green-100 text-green-800 rounded-full text-xs font-semibold">สำเร็จ</span>
-                                    @elseif($item->status === 'processing')
-                                        <span class="inline-block px-3 py-1 bg-blue-100 text-blue-800 rounded-full text-xs font-semibold">กำลังดำเนินการ</span>
-                                    @elseif($item->status === 'pending')
-                                        <span class="inline-block px-3 py-1 bg-yellow-100 text-yellow-800 rounded-full text-xs font-semibold">รอดำเนินการ</span>
-                                    @elseif($item->status === 'cancelled')
-                                        <span class="inline-block px-3 py-1 bg-red-100 text-red-800 rounded-full text-xs font-semibold">ยกเลิก</span>
-                                    @else
-                                        <span class="inline-block px-3 py-1 bg-gray-100 text-gray-800 rounded-full text-xs font-semibold">{{ $item->status }}</span>
-                                    @endif
+                                <td style="padding:14px 16px; text-align:center;">
+                                    <span class="tp-pill" style="color:{{ $srColor }}; background:color-mix(in srgb, {{ $srColor }} 14%, transparent);">{{ $srLabel }}</span>
                                 </td>
-                                <td class="py-4 px-4 text-center text-sm text-gray-600">
+                                <td style="padding:14px 16px; text-align:center; font-size:13px; color:var(--ink);">
                                     {{ $item->created_at->format('d/m/Y') }}<br>
-                                    <span class="text-xs text-gray-400">{{ $item->created_at->format('H:i') }}</span>
+                                    <span style="font-size:11.5px; color:var(--ink2);">{{ $item->created_at->format('H:i') }}</span>
                                 </td>
                             </tr>
                         @endforeach
@@ -116,18 +93,15 @@
                 </table>
             </div>
 
-            <!-- Pagination -->
-            <div class="mt-6">
+            <div style="padding:16px 20px;">
                 {{ $salesData->links() }}
             </div>
         @else
-            <div class="text-center py-12">
-                <span class="text-6xl block mb-4">📊</span>
-                <p class="text-gray-500 text-lg font-medium mb-2">ยังไม่มียอดขาย</p>
-                <p class="text-gray-400 text-sm mb-6">เริ่มขายสินค้าเพื่อดูรายงานยอดขาย</p>
-                <a href="{{ route('seller.products.index') }}" class="inline-block px-6 py-3 bg-gradient-to-r from-indigo-600 to-purple-600 text-white font-semibold rounded-lg hover:opacity-90 transition">
-                    จัดการสินค้า
-                </a>
+            <div style="text-align:center; padding:48px 24px 56px;">
+                <span style="font-size:52px; display:block; margin-bottom:12px;">📊</span>
+                <h3 style="font-size:17px; font-weight:800; color:var(--ink); margin:0 0 6px;">ยังไม่มียอดขาย</h3>
+                <p style="color:var(--ink2); font-size:14px; margin:0 0 20px;">เริ่มขายสินค้าเพื่อดูรายงานยอดขาย</p>
+                <a href="{{ route('seller.products.index') }}" class="tp-btn tp-btn-primary" style="display:inline-block; padding:11px 22px; text-decoration:none; font-weight:700;">จัดการสินค้า</a>
             </div>
         @endif
     </div>

@@ -1,0 +1,89 @@
+{
+  "id": "network.mlm-commissions",
+  "group": "network",
+  "title": "คอมมิชชั่นสายงาน",
+  "summary": "อ่านยอดแต่ละสถานะ กรองรายการ และรู้ว่าได้จากใคร ชั้นไหน จ่ายแล้วหรือยัง",
+  "pages": {
+    "web": [
+      "user.mlm.commissions"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "คอมมิชชั่นสายงาน",
+      "body": "หน้านี้เป็นประวัติคอมมิชชั่นจากคะแนน PV ของทีม บอกว่าได้จากใคร ชั้นไหน และจ่ายแล้วหรือยังค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "kpis",
+      "title": "ยอดแต่ละสถานะ",
+      "body": "รอดำเนินการ คือรอแอดมินตรวจ\nอนุมัติแล้ว คือผ่านการตรวจ รอโอนเข้ากระเป๋า\nจ่ายแล้ว คือเข้ากระเป๋าเงินแล้ว ใช้หรือถอนได้\nจ่ายเดือนนี้ คือยอดที่เข้ากระเป๋าในเดือนนี้",
+      "target": {
+        "web": "network.mlm-commissions.kpis"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "filter",
+      "title": "ค้นหารายการ",
+      "body": "เลือกประเภท หรือสถานะ แล้วกด ค้นหา ถ้าต้องการดูทุกรายการให้กด ล้าง หรือเลือก ทั้งหมด ทั้งสองช่อง",
+      "target": {
+        "web": "network.mlm-commissions.filter"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "row",
+      "title": "อ่านแต่ละแถว",
+      "body": "เรียงจากใหม่ไปเก่า บอกวันที่ ประเภท ชั้น ชื่อคนที่ซื้อ จำนวนเงิน และสถานะ บนมือถือให้เลื่อนตารางไปทางซ้ายเพื่อดูสถานะและหมายเหตุ",
+      "target": {
+        "web": "network.mlm-commissions.row"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "empty",
+      "title": "ยังไม่มีรายการ",
+      "body": "ถ้าเลือกตัวกรองไว้ ให้กด ล้าง ก่อน ถ้ายังไม่มี แปลว่ายังไม่มีการซื้อในทีมที่ให้คอมมิชชั่นกับคุณ",
+      "target": {
+        "web": "network.mlm-commissions.empty"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "void",
+      "title": "รายการที่ไม่ได้เงิน",
+      "body": "ไม่อนุมัติ ดูเหตุผลที่ช่องหมายเหตุ\nยกเลิก รายการถูกยกเลิกก่อนจ่าย เช่น ผู้ซื้อคืนสินค้า\nเรียกคืน จ่ายไปแล้วแต่ถูกหักกลับ เพราะออเดอร์ถูกคืนเงิน",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "other",
+      "title": "ค่าบริหารดูที่ไหน",
+      "body": "ค่าบริหารสายงานจาก GP ค่าเที่ยวไรเดอร์ และค่าหิ้ว ไม่อยู่ในหน้านี้ ให้ดูที่หน้า ผังผู้บริหาร ส่วนยอดรวมกับค่าแนะนำจาก Marketplace ดูที่หน้า คอมมิชชั่นของฉัน",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    }
+  ]
+}

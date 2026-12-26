@@ -3,74 +3,116 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\MlmGlobalSetting;
+use App\Models\MlmMember;
 use App\Models\MlmPlan;
+use App\Services\ReferralShareService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 
 class MlmPlanController extends Controller
 {
+    /**
+     * แผน MLM → หน้าตั้งค่า MLM (ระบบใช้แผนเดียวทั้งระบบ ตั้งอัตรา/ชั้นที่นั่นที่เดียว)
+     *
+     * (2026-12-18) หน้าเดิมบรรยาย Binary · 10 ระดับ · Matching · Placement 4 แบบ ซึ่งไม่ตรงระบบที่ใช้อยู่แล้ว
+     */
     public function index()
     {
-        $plans = MlmPlan::orderBy('sort_order')->get();
-
-        return view('admin.mlm.plans.index', compact('plans'));
-    }
-
-    public function create()
-    {
-        return view('admin.mlm.plans.create-package');
+        return redirect()->route('admin.mlm.settings.index')
+            ->with('info', 'ระบบใช้แผนคอมมิชชันเดียวทั้งระบบ — ตั้งอัตราคอม PV และจำนวนชั้นได้ที่หน้านี้');
     }
 
     /**
-     * แสดงผังสายงานแบบ Classic
+     * ผังผู้บริโภค (PV) — มุมมองหลัก (การ์ดสมาชิก ลาก/ซูม/เจาะสายงาน)
      *
      * @return \Illuminate\View\View
      */
-    public function genealogy()
+    public function genealogy(Request $request)
     {
-        $members = \App\Models\MlmMember::with('user')->orderBy('created_at', 'desc')->limit(100)->get();
-
-        return view('admin.mlm.genealogy.index', compact('members'));
+        return view('admin.mlm.genealogy.index', $this->treePageData($request));
     }
 
     /**
-     * แสดงผังสายงานแบบ Workflow (n8n style)
-     * รองรับการลาก nodes และเส้นเชื่อมต่อได้อิสระ
+     * ผังผู้บริโภค (PV) — มุมมองผังงาน (ลากโหนดได้อิสระ แบบ n8n)
      *
      * @return \Illuminate\View\View
      */
-    public function genealogyWorkflow()
+    public function genealogyWorkflow(Request $request)
     {
-        $members = \App\Models\MlmMember::with('user')->orderBy('created_at', 'desc')->limit(100)->get();
-
-        return view('admin.mlm.genealogy.workflow', compact('members'));
+        return view('admin.mlm.genealogy.workflow', $this->treePageData($request));
     }
 
     /**
-     * แสดงผังสายเลือด (Bloodline) แบบ Classic
-     * แสดงเส้นทางจาก root (บริษัท) ลงมาถึงสมาชิกที่เลือก
+     * สายเลือด — เส้นทางจากบนสุดของสายลงมาถึงสมาชิกที่เลือก
      *
      * @return \Illuminate\View\View
      */
-    public function bloodline()
+    public function bloodline(Request $request)
     {
-        $members = \App\Models\MlmMember::with('user')->orderBy('created_at', 'desc')->limit(100)->get();
-
-        return view('admin.mlm.genealogy.bloodline', compact('members'));
+        return view('admin.mlm.genealogy.bloodline', $this->treePageData($request));
     }
 
     /**
-     * แสดงผังสายเลือด (Bloodline) แบบ Workflow (n8n style)
-     * แสดงเส้นทางจาก root (บริษัท) ลงมาถึงสมาชิกที่เลือก
-     * รองรับการลาก nodes และเส้นเชื่อมต่อได้อิสระ
+     * สายเลือดแบบผังงาน — เส้นทางเดียวกับหน้าสายเลือด แต่ลากโหนดได้อิสระ
      *
      * @return \Illuminate\View\View
      */
-    public function bloodlineWorkflow()
+    public function bloodlineWorkflow(Request $request)
     {
-        $members = \App\Models\MlmMember::with('user')->orderBy('created_at', 'desc')->limit(100)->get();
+        return view('admin.mlm.genealogy.bloodline-workflow', $this->treePageData($request));
+    }
 
-        return view('admin.mlm.genealogy.bloodline-workflow', compact('members'));
+    /**
+     * ข้อมูลร่วมของหน้าผังทั้ง 4 มุมมอง (ผังหลัก / ผังงาน / สายเลือด / สายเลือดแบบผังงาน)
+     *
+     * - รายชื่อในช่องค้นหา = สมาชิกล่าสุด 100 คน (+ คนที่ระบุใน ?member= ถ้าไม่อยู่ในรายชื่อ)
+     * - ?member= รับได้ทั้ง id และรหัสสมาชิก (รหัสแบบสั้นที่แอปแสดงก็ได้) — ไม่พบ = แจ้งในหน้า แล้วเปิดคนล่าสุดแทน
+     * - binaryEnabled: ตัวเลือก/ป้ายไบนารีแสดงเฉพาะเมื่อเปิดในตั้งค่า MLM
+     * - managementUrl: ลิงก์หน้า "ผังผู้บริหาร" (admin.mlm.genealogy.management)
+     */
+    private function treePageData(Request $request): array
+    {
+        $members = MlmMember::with('user')->orderBy('created_at', 'desc')->limit(100)->get();
+
+        // อ่าน ?member= อย่างปลอดภัย (กัน ?member[]=… และค่ายาวผิดปกติ)
+        $raw = $request->query('member');
+        $wanted = is_string($raw) ? Str::limit(trim($raw), 40, '') : '';
+
+        $focus = null;
+        $memberNotFound = null;
+        if ($wanted !== '') {
+            if (ctype_digit($wanted)) {
+                $focus = MlmMember::with('user')->find((int) $wanted);
+            }
+            if (! $focus) {
+                $focus = MlmMember::with('user')
+                    ->where('member_code', ReferralShareService::fullMemberCode($wanted))
+                    ->first();
+            }
+
+            if (! $focus) {
+                $memberNotFound = $wanted;
+            } elseif (! $members->contains('id', $focus->id)) {
+                $members->prepend($focus);
+            }
+        }
+
+        $memberSearchList = $members->map(fn (MlmMember $m) => [
+            'id' => $m->id,
+            'code' => $m->member_code,
+            'name' => $m->user->name ?? 'ไม่ระบุชื่อ',
+            'business' => $m->isBusiness(),
+        ])->values()->all();
+
+        return [
+            'members' => $members,
+            'memberSearchList' => $memberSearchList,
+            'focusMemberId' => $focus?->id,
+            'memberNotFound' => $memberNotFound,
+            'binaryEnabled' => filter_var(MlmGlobalSetting::get('binary_enabled', false), FILTER_VALIDATE_BOOLEAN),
+            'managementUrl' => route('admin.mlm.genealogy.management'),
+        ];
     }
 
     public function store(Request $request)
@@ -121,7 +163,7 @@ class MlmPlanController extends Controller
 
         return redirect()
             ->route('admin.mlm.plans.index')
-            ->with('success', 'MLM Package created successfully');
+            ->with('success', 'Network package created successfully');
     }
 
     // Note: Edit และ Update ถูกลบออก เพราะแผน MLM หลักไม่ควรแก้ไขผ่าน UI
@@ -137,7 +179,7 @@ class MlmPlanController extends Controller
 
         return redirect()
             ->route('admin.mlm.plans.index')
-            ->with('success', 'MLM Plan deleted successfully');
+            ->with('success', 'Network plan deleted successfully');
     }
 
     public function toggleStatus(MlmPlan $plan)

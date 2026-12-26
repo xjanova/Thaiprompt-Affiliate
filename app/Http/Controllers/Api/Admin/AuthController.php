@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\Admin;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\Admin\AdminUserResource;
 use App\Models\User;
+use App\Services\Security\OwnerConfirmationService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
@@ -13,7 +14,6 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
-use PragmaRX\Google2FA\Google2FA;
 
 /**
  * Admin Mobile API: AuthController
@@ -175,19 +175,9 @@ class AuthController extends Controller
             return $this->error('บัญชีนี้ไม่ได้เปิด 2FA', 400, null, '2FA_NOT_ENABLED');
         }
 
-        $google2fa = new Google2FA;
-
         try {
-            // decrypt secret (TwoFactorUserSetting cast google2fa_secret as encrypted ส่วนใหญ่)
-            $secret = $twoFactor->google2fa_secret;
-            // ลอง decrypt ถ้า encrypt อยู่ ถ้าไม่ใช่ Crypt:: throw exception
-            try {
-                $secret = decrypt($secret);
-            } catch (\Throwable $e) {
-                // raw secret (ไม่ได้ encrypt)
-            }
-
-            $valid = $google2fa->verifyKey($secret, $request->code, 2);
+            // ตรวจแบบเดียวกับหน้าเว็บ · อ่าน secret ไม่ออก = ไม่ผ่าน
+            $valid = $twoFactor->verifyGoogle2FACode((string) $request->code);
         } catch (\Throwable $e) {
             Log::error('2FA verification error', ['error' => $e->getMessage(), 'user_id' => $user->id]);
 
@@ -242,6 +232,9 @@ class AuthController extends Controller
      */
     public function logout(Request $request): JsonResponse
     {
+        // 🔔 (v3) เครื่องที่ออกจากระบบต้องเลิกได้แจ้งเตือนคิวงาน — ลบ push token ของ Sanctum token นี้ (+ push_token ใน body ถ้ามี)
+        DevicesController::forgetOnLogout($request, false);
+
         $request->user()->currentAccessToken()->delete();
 
         return $this->success(null, 'ออกจากระบบสำเร็จ');
@@ -252,6 +245,9 @@ class AuthController extends Controller
      */
     public function logoutAll(Request $request): JsonResponse
     {
+        // 🔔 (v3) ออกทุกเครื่อง = ลบ push token ทุกเครื่องของแอดมินคนนี้
+        DevicesController::forgetOnLogout($request, true);
+
         $count = $request->user()->tokens()->delete();
 
         return $this->success(['revoked_count' => $count], 'ออกจากระบบทุกอุปกรณ์สำเร็จ');
@@ -271,8 +267,13 @@ class AuthController extends Controller
             $tokenName .= ' ('.\Illuminate\Support\Str::limit($deviceName, 24, '').')';
         }
 
+        // 🔒 รหัสผ่านที่รีเซ็ตผ่านอีเมลซึ่งเพิ่งเพิ่มได้ ยังไม่พิสูจน์ตัวเจ้าของ (เหมือนแอปสมาชิก) เว้นแต่ใช้ 2FA อยู่ก่อนแล้ว
+        $confirm = app(OwnerConfirmationService::class);
+        $proven = $confirm->provesOwner($user, OwnerConfirmationService::PASSWORD)
+            || ! $confirm->needed($user, OwnerConfirmationService::ADMIN_PAIR);
+
         // ออก token พร้อม ability 'admin'
-        return $user->createToken($tokenName, ['admin'])->plainTextToken;
+        return $user->createToken($tokenName, OwnerConfirmationService::tokenAbilities($proven, ['admin']))->plainTextToken;
     }
 
     private function challengeKey(string $token): string

@@ -21,10 +21,16 @@
  * 4. usesCleartextTraffic — เปิดเฉพาะตอน build ทดสอบกับ backend ในเครื่อง
  *    (ตั้ง EXPO_PUBLIC_API_URL=http://10.0.2.2:8765/api/v1) เพราะ release build บล็อก HTTP ธรรมดา
  *    build ปกติ (ไม่ตั้ง EXPO_PUBLIC_API_URL หรือเป็น https) = ไม่แตะ manifest เลย
+ *
+ * 5. ล็อกเวอร์ชัน Google ML Kit (eKYC) — แพ็กเกจขอแบบลอย 16.+ / 17.+ → plugins/withMlkitVersionPin.js
+ *
+ * 6. EXPO_PUBLIC_DISTRIBUTION=play — build ที่ส่งขึ้น Google Play: บล็อก REQUEST_INSTALL_PACKAGES
+ *    และแอปปิดระบบดาวน์โหลด-ติดตั้ง APK ในตัว (นโยบาย Play ห้ามอัปเดตตัวเองนอก Play)
  */
 
 const fs = require('fs');
 const path = require('path');
+const withMlkitVersionPin = require('./plugins/withMlkitVersionPin');
 
 // ต้องเปิด cleartext หรือไม่ — จริงเฉพาะเมื่อชี้ API ไปที่ http:// (QA ในเครื่องเท่านั้น)
 const needsCleartextForLocalQa = /^http:\/\//i.test((process.env.EXPO_PUBLIC_API_URL || '').trim());
@@ -79,6 +85,8 @@ function withJuntraPackageQuery(config) {
 const buildProfile = process.env.EAS_BUILD_PROFILE || '';
 const isDevelopmentVariant =
   process.env.APP_VARIANT === 'development' || buildProfile === 'development';
+// build ที่ส่งขึ้น Google Play (ไม่ตั้ง = APK แจกผ่านเว็บ มีระบบอัปเดตในตัว)
+const isPlayDistribution = (process.env.EXPO_PUBLIC_DISTRIBUTION || '').trim() === 'play';
 
 /**
  * หา path ของ google-services.json
@@ -122,6 +130,11 @@ module.exports = ({ config }) => {
     (permission) =>
       !(isDevelopmentVariant && permission === 'android.permission.SYSTEM_ALERT_WINDOW')
   );
+  // 6. build Google Play (EXPO_PUBLIC_DISTRIBUTION=play): ห้ามอัปเดตตัวเองนอก Play → ตัดสิทธิ์ติดตั้งแพ็กเกจ
+  //    (JS ฝั่งแอปปิดระบบอัปเดตในตัวด้วยค่าเดียวกัน — config/distribution.ts)
+  if (isPlayDistribution && !blockedPermissions.includes('android.permission.REQUEST_INSTALL_PACKAGES')) {
+    blockedPermissions.push('android.permission.REQUEST_INSTALL_PACKAGES');
+  }
 
   const finalConfig = {
     ...config,
@@ -134,7 +147,8 @@ module.exports = ({ config }) => {
   };
 
   // ทุก build: ให้มองเห็นแอปจันทรา (ปุ่มเปิดแอปจันทราในหน้าดูดวง)
-  const withJuntra = withJuntraPackageQuery(finalConfig);
+  // + ล็อกเวอร์ชัน ML Kit (eKYC) ที่แพ็กเกจขอแบบลอย 16.+ / 17.+ ให้ build ซ้ำได้ผลเดิม
+  const withJuntra = withMlkitVersionPin(withJuntraPackageQuery(finalConfig));
 
   // build ปกติ: ไม่แตะ cleartext — เปิดเฉพาะ QA ที่ชี้ http:// เท่านั้น
   if (!needsCleartextForLocalQa) {

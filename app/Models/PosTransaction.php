@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use App\Services\Pos\PosPlatformVatService;
+use App\Services\Pos\PosReceiptNumberService;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -49,6 +51,13 @@ class PosTransaction extends Model
         'notes',
         'refund_reason',
         'refunded_at',
+        // เลขที่หน้าจอสร้างตอนเปิดหน้าต่างชำระเงิน — ส่งซ้ำได้บิลเดิม (unique ต่อร้าน)
+        'client_sale_id',
+        // พนักงานที่ลงเวลาใช้เครื่องอยู่ตอนขาย (null = บัญชีร้าน)
+        'pos_staff_assignment_id',
+        // กะที่จ่ายเงินคืน + พนักงานที่กดคืน
+        'refund_session_id',
+        'refund_staff_assignment_id',
     ];
 
     protected $casts = [
@@ -108,6 +117,27 @@ class PosTransaction extends Model
     }
 
     /**
+     * พนักงานที่ขายบิลนี้ (ลบพนักงานไปแล้วยังต้องเห็นชื่อในบิลเก่า)
+     */
+    public function staff(): BelongsTo
+    {
+        return $this->belongsTo(PosStaffAssignment::class, 'pos_staff_assignment_id')->withTrashed();
+    }
+
+    public function refundStaff(): BelongsTo
+    {
+        return $this->belongsTo(PosStaffAssignment::class, 'refund_staff_assignment_id')->withTrashed();
+    }
+
+    /**
+     * กะที่จ่ายเงินคืนของบิลนี้ (อาจเป็นคนละกะกับตอนขาย)
+     */
+    public function refundSession(): BelongsTo
+    {
+        return $this->belongsTo(PosSession::class, 'refund_session_id');
+    }
+
+    /**
      * Scopes
      */
     public function scopeCompleted($query)
@@ -153,38 +183,63 @@ class PosTransaction extends Model
         return $this->status === 'refunded';
     }
 
+    /**
+     * คืนเงินทั้งบิลได้หรือไม่ — ลงมือคืนที่ PosRefundService (ล็อกแถว · คืนสต็อก · ลงยอดกะ) ที่เดียว
+     */
     public function canBeRefunded(): bool
     {
-        return $this->status === 'completed' && ! $this->isRefunded();
+        return $this->status === 'completed';
     }
 
-    public function refund(?string $reason = null, ?int $userId = null): void
+    /**
+     * ชื่อคนขายที่แสดงในบิลและรายงาน — พนักงานที่ลงเวลาอยู่ตอนขาย ไม่มีก็ใช้บัญชีร้าน
+     */
+    public function sellerName(): string
     {
-        if (! $this->canBeRefunded()) {
-            throw new \Exception('Transaction cannot be refunded');
-        }
-
-        $this->update([
-            'status' => 'refunded',
-            'payment_status' => 'refunded',
-            'refund_reason' => $reason,
-            'refunded_at' => now(),
-            'approved_by' => $userId,
-        ]);
-
-        // Restore stock for each item
-        foreach ($this->items as $item) {
-            if ($item->product) {
-                $item->product->increment('stock_quantity', $item->quantity);
-            }
-        }
+        return $this->staff?->staff_name_th ?? $this->user?->name ?? '-';
     }
 
+    /** ชื่อวิธีชำระเงินที่แสดงให้ร้านและลูกค้าเห็น */
+    public const PAYMENT_LABELS = [
+        'cash' => 'เงินสด',
+        'card' => 'บัตร',
+        'qr' => 'QR พร้อมเพย์',
+        'bank_transfer' => 'โอนเงิน',
+        'e-wallet' => 'E-Wallet',
+        'credit' => 'เครดิต',
+        'multiple' => 'หลายวิธี',
+        'other' => 'อื่น ๆ',
+    ];
+
+    public static function paymentLabel(?string $method): string
+    {
+        return self::PAYMENT_LABELS[$method] ?? 'อื่น ๆ';
+    }
+
+    /**
+     * VAT ที่แพลตฟอร์มหักจากเงินร้านของบิลนี้ (บิลที่ยกเลิก/คืนเงิน = 0)
+     */
+    public function vatWithheld(): float
+    {
+        return ($this->status ?? 'completed') === 'completed' ? round((float) $this->tax_amount, 2) : 0.0;
+    }
+
+    /**
+     * เงินที่ร้านได้จริงจากบิลนี้ = ยอดขาย − VAT ที่แพลตฟอร์มหัก
+     */
+    public function shopNetAmount(): float
+    {
+        return round((float) $this->total_amount - $this->vatWithheld(), 2);
+    }
+
+    /**
+     * คำนวณยอดของบิล — VAT รวมอยู่ในราคาแล้ว (แพลตฟอร์มถอด 7/107 จากยอดขาย ไม่บวกเพิ่มที่หน้าร้าน)
+     */
     public function calculateTotals(array $items, ?float $discountPercentage = null, ?float $discountAmount = null): array
     {
         $subtotal = collect($items)->sum('subtotal');
 
-        // Calculate discount
+        // ส่วนลด
         $discount = 0;
         if ($discountAmount) {
             $discount = $discountAmount;
@@ -194,15 +249,16 @@ class PosTransaction extends Model
 
         $afterDiscount = $subtotal - $discount;
 
-        // Calculate tax
-        $taxPercentage = $this->tax_percentage ?? 7.00;
-        $taxAmount = $afterDiscount * ($taxPercentage / 100);
-
-        // Calculate service charge
+        // ค่าบริการของร้าน (ถ้ามี)
         $serviceCharge = $this->service_charge ?? 0;
 
-        // Calculate total
-        $total = $afterDiscount + $taxAmount + $serviceCharge;
+        // ยอดรวม — ไม่บวก VAT เพิ่ม
+        $total = $afterDiscount + $serviceCharge;
+
+        // VAT ที่แพลตฟอร์มหักจากยอดขาย (ตลาดไทยพร้อม = 0)
+        $vat = app(PosPlatformVatService::class);
+        $taxPercentage = $vat->rateForStore($this->store_id);
+        $taxAmount = $vat->vatFor((float) $total, $this->store_id);
 
         return [
             'subtotal' => round($subtotal, 2),
@@ -228,9 +284,12 @@ class PosTransaction extends Model
         return 'POS-'.date('Ymd').'-'.strtoupper(substr(md5(uniqid()), 0, 8));
     }
 
+    /**
+     * เลขใบเสร็จ — ใช้ตัวออกเลขต่อร้านตัวเดียวกันทุกหน้าขาย
+     */
     public function generateReceiptNumber(): string
     {
-        return 'RCP-'.date('YmdHis').'-'.str_pad(rand(1, 9999), 4, '0', STR_PAD_LEFT);
+        return app(PosReceiptNumberService::class)->next($this->store_id);
     }
 
     /**
@@ -249,6 +308,35 @@ class PosTransaction extends Model
             }
             if (empty($transaction->transaction_date)) {
                 $transaction->transaction_date = now();
+            }
+        });
+
+        // 🧾 VAT ขายหน้าร้าน (เจ้าของสั่ง 2026-12-19): คำนวณใหม่จากยอดขายจริงทุกครั้ง ไม่เชื่อค่าที่เครื่อง POS ส่งมา
+        //    ราคารวม VAT แล้ว → tax_amount = ยอดขาย × 7/107 (ตลาดไทยพร้อม = 0) · ไม่บวกเพิ่มที่หน้าร้าน
+        static::saving(function (PosTransaction $transaction) {
+            $status = $transaction->status ?? 'completed';
+            if ($status !== 'completed') {
+                return;
+            }
+
+            if (! $transaction->exists || $transaction->isDirty(['total_amount', 'store_id'])) {
+                $vat = app(PosPlatformVatService::class);
+                $transaction->tax_amount = $vat->vatFor((float) $transaction->total_amount, $transaction->store_id);
+                $transaction->tax_percentage = $vat->rateForStore($transaction->store_id);
+            }
+        });
+
+        // บันทึก VAT ที่แพลตฟอร์มนำส่ง + หนี้ VAT ของร้าน (ครั้งเดียวต่อรายการ) / ยกเลิกเมื่อคืนเงินหรือยกเลิกบิล
+        static::saved(function (PosTransaction $transaction) {
+            $status = $transaction->status ?? 'completed';
+            $vat = app(PosPlatformVatService::class);
+
+            if ($status === 'completed') {
+                if ($transaction->wasRecentlyCreated || $transaction->wasChanged(['status', 'total_amount', 'tax_amount'])) {
+                    $vat->settle($transaction);
+                }
+            } elseif (in_array($status, ['refunded', 'void'], true) && $transaction->wasChanged('status')) {
+                $vat->reverse($transaction);
             }
         });
 

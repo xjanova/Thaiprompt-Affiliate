@@ -79,7 +79,8 @@ export const NEUTRAL_REFERRAL_LABEL = 'ค่าแนะนำ';
  */
 export const walletTransactionTitle = (title: unknown, referenceType: unknown, isIncome: boolean): string => {
   const text = typeof title === 'string' ? title.trim() : '';
-  if (isMlmType(referenceType) || (hasRestrictedText(text) && /คอม|commission/i.test(text))) {
+  // ค่าบริหารสายงาน (ส่วนแบ่ง GP ผังบริหาร — server จดเป็นรายการของออเดอร์) ก็เป็นรายได้จากเครือข่าย → ค่าแนะนำ (2026-12-16)
+  if (isMlmType(referenceType) || (hasRestrictedText(text) && /คอม|commission|ค่าบริหาร/i.test(text))) {
     return isIncome ? NEUTRAL_REFERRAL_LABEL : `ปรับยอด${NEUTRAL_REFERRAL_LABEL}`;
   }
   if (isRestrictedFinanceType(referenceType) || hasRestrictedText(text)) {
@@ -95,12 +96,15 @@ export const walletReferenceLabel = (referenceType: unknown, isIncome: boolean):
   const type = referenceType.toLowerCase();
   if (isMlmType(type)) return NEUTRAL_REFERRAL_LABEL;
   if (isRestrictedFinanceType(type)) return fallback;
-  if (type.includes('withdraw')) return 'ถอนเงิน';
+  // เงินประกันไรเดอร์ (rider_deposit / rider_deposit_topup = เงินออก · rider_deposit_refund = ได้คืน) — ชื่อมีคำว่า deposit แต่ไม่ใช่การเติมเงิน
+  if (type.startsWith('rider_deposit')) return type.includes('refund') ? 'คืนเงินประกันไรเดอร์' : 'เงินประกันไรเดอร์';
+  // เงินเข้าของรายการถอน = คำขอที่ถูกยกเลิก/ปฏิเสธ (withdrawal_refund)
+  if (type.includes('withdraw')) return isIncome ? 'คืนเงินคำขอถอน' : 'ถอนเงิน';
   if (type.includes('topup') || type.includes('deposit')) return 'เติมเงิน';
   if (type.includes('refund')) return 'คืนเงิน';
   if (type.includes('transfer')) return 'โอนเงิน';
   if (type.includes('rider') || type.includes('delivery')) return 'ค่าส่ง';
-  if (type.includes('fresh_market') || type.includes('freshmarket')) return 'ตลาดสด';
+  if (type.includes('fresh_market') || type.includes('freshmarket')) return 'ตลาดไทยพร้อม';
   if (type.includes('order') || type.includes('purchase') || type.includes('payment')) return 'คำสั่งซื้อ';
   if (type.includes('referral')) return NEUTRAL_REFERRAL_LABEL;
   return fallback;

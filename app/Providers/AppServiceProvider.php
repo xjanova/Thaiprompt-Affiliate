@@ -2,17 +2,23 @@
 
 namespace App\Providers;
 
+use App\Database\GuardedMySqlConnection;
 use App\Events\NewTransactionCreated;
+use App\Http\Controllers\Auth\SocialAccessTokenController;
+use App\Http\Controllers\Auth\SocialOAuthController;
+use App\Http\Middleware\BindFreshSocialAuthorization;
 use App\Listeners\SendNewTransactionFcmNotification;
 use Carbon\Carbon;
+use Illuminate\Database\Connection;
 use Illuminate\Pagination\Paginator;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
-use Laravel\Passport\Http\Controllers\AccessTokenController;
 use Laravel\Passport\Http\Controllers\ApproveAuthorizationController;
 use Laravel\Passport\Http\Controllers\AuthorizationController;
 use Laravel\Passport\Http\Controllers\DenyAuthorizationController;
@@ -25,14 +31,19 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
+        // 🔒 (2026-12-22) ชนล็อก (deadlock) กลาง transaction แล้วห้ามเขียนต่อครึ่งๆ กลางๆ — ดู GuardedMySqlConnection
+        Connection::resolverFor('mysql', fn ($pdo, $database, $prefix, $config) => new GuardedMySqlConnection($pdo, $database, $prefix, $config));
+
         // Register WalletService as singleton
         $this->app->singleton(\App\Services\WalletService::class);
 
-        // Register InvestmentService as singleton
-        $this->app->singleton(\App\Services\InvestmentService::class);
+        // 🔔 (2026-10-13) FCM client ตัวเดียวต่อ process — เก็บ access token ของ Google ไว้ใช้ซ้ำจนใกล้หมดอายุ
+        //    (เดิมสร้างใหม่ทุกข้อความ = แลก token ใหม่ทุก push · ส่งหลายเครื่องในงานเดียวช้าเกินจำเป็น)
+        $this->app->singleton(\App\Services\Fcm\FcmHttpV1Client::class);
 
-        // Register StakingService as singleton
-        $this->app->singleton(\App\Services\StakingService::class);
+        // 🪙 (2026-10-13) ชำระด้วย TPIX — ตั้งค่า/ราคาจำในโปรเซสแบบมีอายุ (หน้ารายการสินค้าเรียกหลายสิบครั้ง)
+        $this->app->singleton(\App\Services\TpixPay\TpixPaySettings::class);
+        $this->app->singleton(\App\Services\TpixPay\TpixPriceService::class);
 
         // 🌙 (2026-06-07) Bind FortuneTellingSetting → live DB row (getSettings)
         //   ปัญหา: service ที่ constructor เป็น `?FortuneTellingSetting $settings = null`
@@ -109,6 +120,19 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        // 🛑 (2026-11-13) ด่านกันโพสต์ลงเพจ Facebook ที่เจ้าของสั่งหยุด — เช็คทุกคำขอก่อนออกจากเครื่อง
+        //    (รวมรอบ retry และ worker ที่ถือค่าเก่า) ดู App\Support\FacebookPagePostingGuard
+        \Illuminate\Support\Facades\Http::globalRequestMiddleware(new \App\Support\FacebookPagePostingGuard);
+
+        // 🧹 (2026-12-23) งานคิวก่อนหน้าลืมปิด transaction → ปิดก่อนหยิบงานถัดไป
+        //    ปล่อยค้างแล้วเคยชนล็อก = connection ปฏิเสธทุกงานหลังจากนั้นจนกว่า worker จะเริ่มใหม่ (GuardedMySqlConnection)
+        Event::listen(\Illuminate\Queue\Events\Looping::class, function () {
+            while (DB::transactionLevel() > 0) {
+                Log::error('Queue: งานก่อนหน้าเปิด transaction ค้างไว้ — ย้อนทิ้งก่อนทำงานถัดไป');
+                DB::rollBack();
+            }
+        });
+
         // ✅ ตรวจสอบและสร้าง storage directories ที่จำเป็น
         // แก้ปัญหา session storage error เมื่อ directory ไม่มีอยู่
         $this->ensureStorageDirectoriesExist();
@@ -126,6 +150,10 @@ class AppServiceProvider extends ServiceProvider
             'read' => 'อ่านข้อมูลพื้นฐาน',
             'profile' => 'เข้าถึงชื่อโปรไฟล์',
             'email' => 'เข้าถึงอีเมล',
+            // 🪪 (2026-10-09) TPIX TRADE ใช้ผล KYC ของ Thaiprompt แทนการให้ลูกค้ายืนยันซ้ำ
+            //   ส่งแค่ "ผ่าน/ไม่ผ่าน + วันที่" — ไม่มีเลขบัตร ชื่อ วันเกิด หรือรูป (ดู OAuthKycStatusController)
+            //   ข้อความนี้คือสิ่งที่ลูกค้าเห็นบนหน้าขออนุญาต — แก้แล้วต้องตรงกับที่ส่งจริงเสมอ
+            'kyc' => 'ดูผลการยืนยันตัวตน (ผ่านหรือยัง และวันที่ผ่าน) — ไม่รวมเลขบัตร ชื่อ วันเกิด หรือรูปถ่าย',
         ]);
         Passport::setDefaultScope(['read', 'profile', 'email']);
         Passport::tokensExpireIn(now()->addDays(15));
@@ -133,6 +161,11 @@ class AppServiceProvider extends ServiceProvider
 
         // 🔐 คู่กับ Passport::ignoreRoutes() ใน register() — ประกาศเองเฉพาะเส้นที่ใช้
         $this->registerPassportRoutes();
+
+        // 🚦 (2026-11-03 FB web-only) named limiter ของ /api/v1/juntra/server/* (jwsrv/jwchat/jwpay/jwread/jwaff)
+        //   แชทนับต่อลูกค้า (user_ref) + เพดานรวม — ตัวเลขอยู่ที่ config/ratelimit.php → juntra_server
+        //   ⚠️ route อ้างชื่อเหล่านี้ — ไม่ลงทะเบียน = ThrottleRequests แปลงชื่อเป็นเลข 0 = บล็อกทุกคำขอ
+        \App\Support\JuntraServerRateLimits::register();
 
         // 🚫 (2026-09-26) ห้ามรัน migrate ตอนบูตแอป — เคยมี autoRunPendingMigrations() ตรงนี้
         //   ซึ่งรันในทุกโปรเซส (php-fpm / cron / artisan ของ deploy.sh ก่อน composer + migrate:smart)
@@ -176,6 +209,9 @@ class AppServiceProvider extends ServiceProvider
             //   memo ของงานก่อนหน้าจะค้าง ทำให้งานถัดไปของ "คนละคน" ได้ผลของคนก่อน
             \App\Services\Fortune\NavFloodGuard::flushSeen();
 
+            // 🤫 (2026-10-06) memo ผลเช็คเทคโอเวอร์ "ต่อ job" — เริ่มใหม่ทุก job ห้ามค้างข้าม job ใน worker รันยาว
+            \App\Services\Fortune\TakeoverSendGuard::beginMemoScope();
+
             // 🏬 คืนค่า context ของสาขาจาก payload (null = งานที่ไม่ผูกสาขา)
             try {
                 $payload = $event->job->payload();
@@ -196,11 +232,17 @@ class AppServiceProvider extends ServiceProvider
         //    ไม่งั้น job ถัดไปที่ไม่ผูกสาขาจะสืบทอดสาขาของ job ก่อนหน้าไปใช้
         Queue::after(function () {
             \App\Services\Fortune\FortunePageContext::forget();
+            \App\Services\Fortune\TakeoverSendGuard::endMemoScope();
         });
 
         Queue::failing(function () {
             \App\Services\Fortune\FortunePageContext::forget();
+            \App\Services\Fortune\TakeoverSendGuard::endMemoScope();
         });
+
+        // ฟอร์มหลังบ้าน: เว้นว่างช่องที่คอลัมน์บังคับมีค่า = คงค่าเดิม ไม่ใช่หน้า 500
+        \App\Support\BlankFields::guardAdminForms();
+        \App\Support\AutoSlug::guardAdminForms();
 
         // เพิ่ม Carbon macro สำหรับแสดงวันที่ภาษาไทย
         Carbon::macro('thaidate', function (string $format = 'j M Y') {
@@ -217,23 +259,33 @@ class AppServiceProvider extends ServiceProvider
                 9 => 'กันยายน', 10 => 'ตุลาคม', 11 => 'พฤศจิกายน', 12 => 'ธันวาคม',
             ];
 
-            $result = $this->format($format);
+            // แปลงทีละตัวรูปแบบ — ห้ามแทนที่ในข้อความที่จัดรูปแบบแล้ว เพราะเลขปีสองหลักไปทับวันที่/เวลา
+            // (ปี 2026: วันที่ 26 เคยแสดงเป็น 69 และ 13:26 เป็น 13:69)
             $month = (int) $this->format('n');
-            $thaiYear = $this->format('Y') + 543;
-
-            // แทนที่ชื่อเดือนแบบเต็ม (F)
-            $result = str_replace($this->format('F'), $thaiMonthsFull[$month], $result);
-            // แทนที่ชื่อเดือนแบบย่อ (M)
-            $result = str_replace($this->format('M'), $thaiMonths[$month], $result);
-            // แทนที่ปี ค.ศ. เป็น พ.ศ. (Y หรือ y)
-            $result = str_replace($this->format('Y'), $thaiYear, $result);
-            $result = str_replace($this->format('y'), substr($thaiYear, -2), $result);
+            $thaiYear = (string) ((int) $this->format('Y') + 543);
+            $result = '';
+            foreach (preg_split('/(\\\\.)|/u', $format, -1, PREG_SPLIT_NO_EMPTY | PREG_SPLIT_DELIM_CAPTURE) as $token) {
+                $result .= match (true) {
+                    $token === 'F' => $thaiMonthsFull[$month],
+                    $token === 'M' => $thaiMonths[$month],
+                    $token === 'Y' => $thaiYear,
+                    $token === 'y' => substr($thaiYear, -2),
+                    strlen($token) === 1 || $token[0] === '\\' => $this->format($token),
+                    default => $token,
+                };
+            }
 
             return $result;
         });
 
         // Register KYC Verification Observer for Admin Notifications
         \App\Models\KycVerification::observe(\App\Observers\KycVerificationObserver::class);
+
+        // ผล KYC เปลี่ยน → แจ้ง TPIX TRADE ทันที (เฉพาะสมาชิกที่เคยอนุญาตให้ TPIX อ่านผล)
+        \App\Models\User::observe(\App\Observers\UserKycStatusObserver::class);
+
+        // KYC ผ่าน → คำขอเปิดร้านที่ค้างอยู่ได้รับอนุมัติทันที
+        \App\Models\User::observe(\App\Observers\SellerStoreKycObserver::class);
 
         // Register Ticket Observer for Admin Notifications
         \App\Models\Ticket::observe(\App\Observers\TicketObserver::class);
@@ -247,12 +299,6 @@ class AppServiceProvider extends ServiceProvider
         // Register Product Observer for Image Cleanup
         \App\Models\Product::observe(\App\Observers\ProductObserver::class);
 
-        // Register Food Passport Observers
-        \App\Models\FoodProduct::observe(\App\Observers\FoodProductObserver::class);
-        \App\Models\ProductJourney::observe(\App\Observers\ProductJourneyObserver::class);
-        \App\Models\QualityCheckpoint::observe(\App\Observers\QualityCheckpointObserver::class);
-        \App\Models\CarbonCredit::observe(\App\Observers\CarbonCreditObserver::class);
-
         // Register MLM Member Observer — สร้าง FortuneReferral อัตโนมัติเมื่อมีสมาชิกใหม่
         \App\Models\MlmMember::observe(\App\Observers\MlmMemberObserver::class);
 
@@ -262,6 +308,13 @@ class AppServiceProvider extends ServiceProvider
             NewTransactionCreated::class,
             SendNewTransactionFcmNotification::class
         );
+
+        // 🔗 (2026-12-18) เข้าสู่ระบบ/สมัครสำเร็จ → ลืมรหัสผู้ชวนที่จำไว้ ไม่ให้ค้างไปติดคนถัดไปที่ใช้เครื่องเดียวกัน
+        Event::listen(\Illuminate\Auth\Events\Login::class, function () {
+            if (request()->hasSession()) {
+                \App\Support\PendingReferral::forget();
+            }
+        });
 
         // แชร์ตัวแปร $freeFortuneEnabled ให้ทุก view ในระบบดูดวงสาธารณะ
         // ใช้ซ่อน/แสดงคำว่า "ดูดวงฟรี" เมื่อ admin ตั้งโควต้าฟรีเป็น 0 ทั้งหมด
@@ -315,20 +368,24 @@ class AppServiceProvider extends ServiceProvider
             'prefix' => config('passport.path', 'oauth'),
             'as' => 'passport.',
         ], function () {
-            Route::post('/token', [AccessTokenController::class, 'issueToken'])
+            Route::post('/token', [SocialAccessTokenController::class, 'issueToken'])
                 ->middleware('throttle')
                 ->name('token');
 
             Route::get('/authorize', [AuthorizationController::class, 'authorize'])
-                ->middleware('web')
+                ->middleware(['web', BindFreshSocialAuthorization::class])
                 ->name('authorizations.authorize');
+
+            Route::get('/social/authorize', [SocialOAuthController::class, 'start'])
+                ->middleware(['web', 'throttle:30,1'])
+                ->name('social.authorize');
 
             // ลอกนิพจน์นี้จาก vendor ตรงๆ ห้ามย่อ — โปรเจกต์ไม่มี config/passport.php
             // แต่ PassportServiceProvider mergeConfigFrom config ของตัวเองที่ตั้ง
             // 'guard' => 'web' ไว้ → ผลลัพธ์จริงคือ 'auth:web' (ไม่ใช่ 'auth' เฉยๆ)
             $guard = config('passport.guard');
 
-            Route::middleware(['web', $guard ? 'auth:'.$guard : 'auth'])->group(function () {
+            Route::middleware(['web', $guard ? 'auth:'.$guard : 'auth', BindFreshSocialAuthorization::class])->group(function () {
                 Route::post('/authorize', [ApproveAuthorizationController::class, 'approve'])
                     ->name('authorizations.approve');
 

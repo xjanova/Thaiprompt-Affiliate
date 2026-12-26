@@ -9,13 +9,18 @@ use App\Models\OrderItem;
 use App\Models\Product;
 use App\Models\Slogan;
 use App\Models\VendorStore;
+use App\Models\Wallet;
 use App\Models\WalletSetting;
 use App\Models\WithdrawalRequest;
-use App\Rules\NotReservedEmailDomain;
+use App\Services\AccountEmailChangeService;
 use App\Services\ImageUploadService;
+use App\Services\Security\AccountPassword;
 use App\Services\SellerPayoutService;
+use App\Services\Shop\SellerOrderService;
+use App\Services\Wallet\WithdrawalTaxService;
 use App\Services\WalletService;
 use App\Services\WithdrawalService;
+use App\Support\Wallet\PayoutRound;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
@@ -34,8 +39,8 @@ class DashboardController extends Controller
         $user = Auth::user();
         $sellerId = $user->id;
 
-        // ดึง vendor store ที่มีอยู่ (middleware รับประกันว่าจะมี)
-        $store = VendorStore::where('user_id', $sellerId)->first();
+        // ดึง vendor store ที่มีอยู่ (middleware รับประกันว่าจะมี) — ร้านปัจจุบันตัวเดียวกับ EnsureHasVendorStore
+        $store = VendorStore::currentFor($sellerId);
 
         // ถ้าไม่มี store (ไม่ควรเกิดขึ้นเพราะมี middleware) ให้ redirect ไป onboarding
         if (! $store) {
@@ -46,14 +51,14 @@ class DashboardController extends Controller
         // Get package information
         $package = $store->package;
 
-        // Sales statistics
-        $totalSales = OrderItem::where('seller_id', $sellerId)->count();
-        $pendingSales = OrderItem::where('seller_id', $sellerId)
-            ->whereIn('status', ['pending', 'processing'])
-            ->count();
-        $completedSales = OrderItem::where('seller_id', $sellerId)
-            ->where('status', 'completed')
-            ->count();
+        // จำนวนออเดอร์ (นับออเดอร์ไม่ซ้ำ — เดิมนับจำนวนบรรทัดสินค้า ออเดอร์ 3 สินค้าจึงขึ้นเป็น 3 ออเดอร์)
+        $orderCount = fn (?array $statuses = null): int => (int) OrderItem::where('seller_id', $sellerId)
+            ->when($statuses !== null, fn ($q) => $q->whereIn('status', $statuses))
+            ->distinct()
+            ->count('order_id');
+        $totalSales = $orderCount();
+        $pendingSales = $orderCount(['pending', 'processing']);
+        $completedSales = $orderCount(['completed']);
 
         // Revenue statistics
         $totalRevenue = OrderItem::where('seller_id', $sellerId)
@@ -82,8 +87,10 @@ class DashboardController extends Controller
         $previousMonthRevenue = OrderItem::where('seller_id', $sellerId)
             ->whereHas('order', function ($q) {
                 $q->where('payment_status', 'paid')
-                    ->whereMonth('created_at', now()->subMonth()->month)
-                    ->whereYear('created_at', now()->subMonth()->year);
+                    // subMonthNoOverflow: วันที่ 29-31 ใช้ subMonth() แล้วล้นกลับมาเดือนเดิม (31 ธ.ค. → 1 ธ.ค.)
+                    //    ทำให้ "เดือนก่อน" = เดือนนี้ และ % การเติบโตเป็น 0 เสมอ
+                    ->whereMonth('created_at', now()->subMonthNoOverflow()->month)
+                    ->whereYear('created_at', now()->subMonthNoOverflow()->year);
             })
             ->sum('seller_earning');
 
@@ -95,7 +102,8 @@ class DashboardController extends Controller
         // Monthly revenue for the last 12 months
         $monthlyRevenue = collect();
         for ($i = 11; $i >= 0; $i--) {
-            $date = now()->subMonths($i);
+            // เริ่มจากวันที่ 1 ก่อนถอยเดือน — วันที่ 29-31 ถอยตรงๆ แล้วเดือนซ้ำ/ข้าม (เช่น ก.พ. หายจากกราฟ)
+            $date = now()->startOfMonth()->subMonths($i);
             $revenue = OrderItem::where('seller_id', $sellerId)
                 ->whereHas('order', function ($q) use ($date) {
                     $q->where('payment_status', 'paid')
@@ -111,10 +119,17 @@ class DashboardController extends Controller
         }
 
         // Product stats
-        $totalProducts = Product::where('seller_id', $sellerId)->count();
-        $activeProducts = Product::where('seller_id', $sellerId)->where('is_active', true)->count();
-        $outOfStockProducts = Product::where('seller_id', $sellerId)->outOfStock()->count();
-        $lowStockProducts = Product::where('seller_id', $sellerId)->lowStock()->count();
+        $totalProducts = Product::where('seller_id', $sellerId)->whereNull('parent_product_id')->count();
+        $activeProducts = Product::where('seller_id', $sellerId)->whereNull('parent_product_id')->where('is_active', true)->count();
+        $outOfStockProducts = Product::where('seller_id', $sellerId)->whereNull('parent_product_id')->outOfStock()->count();
+        $lowStockProducts = Product::where('seller_id', $sellerId)->whereNull('parent_product_id')->lowStock()->count();
+
+        // 📈 (2026-12-20 · ดีไซน์ v5) รายได้รายวัน 30 วันล่าสุด — ให้ปุ่ม 7 วัน / 30 วัน บนกราฟ
+        //    คิวรีเดียว group ตามวันที่ของออเดอร์ (เงื่อนไขเดียวกับกราฟรายเดือน: ออเดอร์ชำระแล้ว + seller_earning)
+        $dailyRevenue = $this->dailyRevenue($sellerId, 30);
+
+        // ✅ (2026-12-20 · ดีไซน์ v5) "สิ่งที่ต้องทำวันนี้" — นับของที่ร้านต้องลงมือ แต่ละตัวพังเองได้ไม่ล้มทั้งหน้า
+        $todo = $this->todoCounts($sellerId, $store, (int) $lowStockProducts + (int) $outOfStockProducts);
 
         // Recent orders
         $recentOrders = Order::with(['items' => function ($q) use ($sellerId) {
@@ -124,14 +139,23 @@ class DashboardController extends Controller
                 $q->where('seller_id', $sellerId);
             })
             ->latest()
-            ->take(10)
+            ->take(6)
             ->get();
 
-        // Top selling products
-        $topProducts = Product::where('seller_id', $sellerId)
+        // Top selling products (โหลดรูปมาด้วย — เดิมหน้าเรียก images ทีละสินค้า = N+1)
+        $topProducts = Product::with('images')
+            ->where('seller_id', $sellerId)
             ->orderBy('sales_count', 'desc')
             ->take(5)
             ->get();
+
+        // 🎁 ยอดทิป/ของขวัญที่ร้านได้รับ (ทุกประเภท เหมือนการ์ดเดิม) — แสดงยอดรวมย่อในคอลัมน์ขวา
+        $giftTotals = ['count' => 0, 'amount' => 0.0];
+        try {
+            $giftTotals = app(\App\Services\Gifts\GiftService::class)->receivedTotals((int) $sellerId);
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::warning('Seller dashboard: gift totals failed', ['user_id' => $sellerId, 'error' => $e->getMessage()]);
+        }
 
         // ผู้เยี่ยมชมร้าน 30 วันล่าสุด (นับผู้เยี่ยมชมไม่ซ้ำจาก vendor_store_visits — เดิมเป็นเลขสุ่ม audit SELLER-23)
         $totalVisitors = 0;
@@ -169,8 +193,83 @@ class DashboardController extends Controller
             'topProducts',
             'totalVisitors',
             'conversionRate',
-            'slogans'
+            'slogans',
+            'dailyRevenue',
+            'todo',
+            'giftTotals'
         ));
+    }
+
+    /**
+     * รายได้รายวันย้อนหลัง N วัน (รวมวันนี้) — วันที่ไม่มียอดเติม 0 ให้ครบทุกวัน
+     *
+     * @param  int  $sellerId  ผู้ขาย
+     * @param  int  $days  จำนวนวันย้อนหลัง
+     * @return array<int, array{date: string, total: float}> เรียงจากเก่าไปใหม่ date = Y-m-d
+     */
+    private function dailyRevenue(int $sellerId, int $days): array
+    {
+        $from = today()->subDays($days - 1);
+
+        $rows = [];
+        try {
+            $rows = OrderItem::query()
+                ->join('orders', 'orders.id', '=', 'order_items.order_id')
+                ->where('order_items.seller_id', $sellerId)
+                ->where('orders.payment_status', 'paid')
+                ->where('orders.created_at', '>=', $from)
+                ->selectRaw('DATE(orders.created_at) as d, SUM(order_items.seller_earning) as total')
+                ->groupBy('d')
+                ->pluck('total', 'd')
+                ->all();
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::warning('Seller dashboard: daily revenue failed', ['seller_id' => $sellerId, 'error' => $e->getMessage()]);
+        }
+
+        $out = [];
+        for ($i = 0; $i < $days; $i++) {
+            $d = $from->copy()->addDays($i)->toDateString();
+            $out[] = ['date' => $d, 'total' => round((float) ($rows[$d] ?? 0), 2)];
+        }
+
+        return $out;
+    }
+
+    /**
+     * ตัวเลข "สิ่งที่ต้องทำวันนี้" ของร้าน
+     *
+     * - ship: ออเดอร์ที่ต้องส่งแต่ยังไม่มีเลขพัสดุ (เงื่อนไขเดียวกับหน้า "รอจัดส่ง" รวมเก็บเงินปลายทาง)
+     * - stock: สินค้าใกล้หมด + หมดสต็อก
+     * - reviews: รีวิวร้านที่มีข้อความแต่ร้านยังไม่ตอบ
+     * - chats: บทสนทนาในออเดอร์ที่มีข้อความลูกค้ายังไม่อ่าน
+     *
+     * @return array{ship: int, stock: int, reviews: int, chats: int}
+     */
+    private function todoCounts(int $sellerId, VendorStore $store, int $stockAlerts): array
+    {
+        $count = function (string $key, callable $fn): int {
+            try {
+                return (int) $fn();
+            } catch (\Throwable $e) {
+                \Illuminate\Support\Facades\Log::warning("Seller dashboard: todo {$key} failed", ['error' => $e->getMessage()]);
+
+                return 0;
+            }
+        };
+
+        $sellerOrders = fn () => Order::whereHas('items', fn ($q) => $q->where('seller_id', $sellerId));
+
+        return [
+            'ship' => $count('ship', fn () => SellerOrderService::waitingToShip($sellerId)->count()),
+            'stock' => $stockAlerts,
+            'reviews' => $count('reviews', fn () => \App\Models\StoreRating::where('store_id', $store->id)
+                ->approved()
+                ->whereNull('seller_response')
+                ->withComment()
+                ->count()),
+            // นับเฉพาะข้อความ "จากลูกค้า" ที่ร้านยังไม่อ่าน — ธง has_unread_messages รวมข้อความของร้านที่ลูกค้ายังไม่อ่านด้วย
+            'chats' => $count('chats', fn () => SellerOrderService::whereCustomerUnread($sellerOrders())->count()),
+        ];
     }
 
     /**
@@ -215,22 +314,31 @@ class DashboardController extends Controller
     {
         $user = Auth::user();
 
+        // 🔒 (2026-10-29) เดิมหน้านี้เปลี่ยนอีเมลได้ทันทีโดยไม่ยืนยันตัวตน = อีกทางยึดบัญชีด้วย session ที่ขโมยมา
+        //    การเปลี่ยนอีเมลทำได้ที่หน้าโปรไฟล์สมาชิกที่เดียว (AccountEmailChangeService)
+        if (app(AccountEmailChangeService::class)->isChange($user, $request->input('email'))) {
+            return back()->withInput($request->except(['current_password', 'new_password', 'new_password_confirmation']))
+                ->withErrors(['email' => 'เปลี่ยนอีเมลได้ที่หน้าโปรไฟล์สมาชิก (ต้องยืนยันตัวตนก่อน) ข้อมูลยังไม่ถูกบันทึก']);
+        }
+
+        // 🔑 สมัครผ่าน LINE และยังไม่เคยตั้งรหัสผ่าน: ตั้งที่หน้าโปรไฟล์สมาชิกที่เดียว (มีขั้นยืนยันตัวเจ้าของ)
+        if ($request->filled('new_password') && app(AccountPassword::class)->neverSet($user)) {
+            return back()->withInput($request->except(['current_password', 'new_password', 'new_password_confirmation']))
+                ->withErrors(['new_password' => 'บัญชีนี้สมัครผ่าน LINE ตั้งรหัสผ่านได้ที่หน้าโปรไฟล์สมาชิก ข้อมูลยังไม่ถูกบันทึก']);
+        }
+
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
-            'email' => ['required', 'email', 'max:255', 'unique:users,email,'.$user->id, new NotReservedEmailDomain],
+            // อีเมลเปลี่ยนที่นี่ไม่ได้แล้ว (ด้านบน) — ไม่ต้องตรวจโดเมนสงวนกับอีเมลเดิมที่ระบบตั้งให้
+            'email' => ['required', 'email', 'max:255', 'unique:users,email,'.$user->id],
             'phone' => ['nullable', 'string', 'max:20'],
             'profile_picture' => ['nullable', 'image', 'mimes:jpeg,png,gif,webp', 'max:5120'], // 5MB max
-            'current_password' => ['nullable', 'string'],
+            'current_password' => ['nullable', 'required_with:new_password', 'string'],
             'new_password' => ['nullable', 'string', Password::min(8)->mixedCase()->numbers(), 'confirmed'],
         ]);
 
         // Handle profile picture upload
         if ($request->hasFile('profile_picture')) {
-            // ลบรูปเดิมถ้ามี
-            if ($user->profile_picture) {
-                $imageUploadService->deleteImage($user->profile_picture);
-            }
-
             // อัพโหลดรูปใหม่ (แปลงเป็น WebP อัตโนมัติ)
             $validated['profile_picture'] = $imageUploadService->uploadImage(
                 $request->file('profile_picture'),
@@ -239,6 +347,12 @@ class DashboardController extends Controller
                 800,
                 90
             );
+
+            // ลบรูปเดิมหลังรูปใหม่ผ่านแล้วเท่านั้น (รูปใหม่ใช้ไม่ได้ รูปเดิมต้องยังอยู่)
+            // 🔒 แก้ 2026-12-18: ลบเฉพาะไฟล์ในโฟลเดอร์ avatars/ — ค่าเก่าที่ชี้ไปไฟล์อื่นต้องไม่ถูกลบ
+            if ($user->profile_picture) {
+                $imageUploadService->deleteAvatar($user->profile_picture);
+            }
         }
 
         // Handle password change
@@ -254,8 +368,8 @@ class DashboardController extends Controller
             $validated['password'] = Hash::make($request->new_password);
         }
 
-        // Remove password fields from validated array
-        unset($validated['current_password'], $validated['new_password']);
+        // Remove password fields from validated array (อีเมลคงค่าเดิมตรงตัว)
+        unset($validated['current_password'], $validated['new_password'], $validated['email']);
 
         $user->update($validated);
 
@@ -331,16 +445,31 @@ class DashboardController extends Controller
         $user = Auth::user();
         $sellerId = $user->id;
 
-        // Get sales report data
-        $salesData = OrderItem::where('seller_id', $sellerId)
+        // เงื่อนไขเดียวใช้ทั้งรายการและยอดรวม
+        $base = OrderItem::where('seller_id', $sellerId)
             ->whereHas('order', function ($q) {
                 $q->where('payment_status', 'paid');
-            })
+            });
+
+        $salesData = (clone $base)
             ->with('order', 'product')
             ->latest()
             ->paginate(20);
 
-        return view('seller.reports.sales', compact('user', 'salesData'));
+        // ยอดรวมของทุกหน้า (เดิมบวกเฉพาะ 20 แถวในหน้านั้น — เปลี่ยนหน้าแล้วยอดรวมเปลี่ยน)
+        $totals = (clone $base)
+            ->selectRaw("COUNT(*) as line_count, COALESCE(SUM(seller_earning), 0) as earning_total, COALESCE(SUM(CASE WHEN status = 'completed' THEN 1 ELSE 0 END), 0) as completed_count")
+            ->toBase()
+            ->first();
+        $lineCount = (int) ($totals->line_count ?? 0);
+        $salesTotals = [
+            'line_count' => $lineCount,
+            'earning_total' => round((float) ($totals->earning_total ?? 0), 2),
+            'average' => $lineCount > 0 ? round((float) $totals->earning_total / $lineCount, 2) : 0.0,
+            'completed_count' => (int) ($totals->completed_count ?? 0),
+        ];
+
+        return view('seller.reports.sales', compact('user', 'salesData', 'salesTotals'));
     }
 
     /**
@@ -355,7 +484,7 @@ class DashboardController extends Controller
         $walletService = app(WalletService::class);
 
         // ดึงข้อมูลกระเป๋าเงิน
-        $wallet = $walletService->getOrCreateWallet($user);
+        $wallet = $walletService->getOrCreateShopWallet($user);
         $balance = $wallet->balance;
 
         // ดึงธุรกรรมล่าสุด
@@ -364,10 +493,8 @@ class DashboardController extends Controller
             ->take(10)
             ->get();
 
-        // ดึงคำขอถอนเงินที่รอดำเนินการ
-        $pendingWithdrawals = WithdrawalRequest::where('user_id', $user->id)
-            ->whereIn('status', ['pending', 'processing'])
-            ->sum('amount');
+        // ดึงคำขอถอนเงินที่ยังไม่จบ (รวม "อนุมัติแล้วรอโอน" — เงินออกจากกระเป๋าไปแล้ว ชุดสถานะเดียวกับ API แอป)
+        $pendingWithdrawals = $wallet->pendingWithdrawalAmount();
 
         // รายได้จากการขาย (รอโอน / โอนแล้ว)
         $earningsSummary = app(SellerPayoutService::class)->summaryForSeller((int) $user->id);
@@ -379,6 +506,7 @@ class DashboardController extends Controller
 
         return view('seller.wallet.index', compact(
             'user',
+            'wallet',
             'balance',
             'transactions',
             'pendingWithdrawals',
@@ -396,41 +524,87 @@ class DashboardController extends Controller
         $walletService = app(WalletService::class);
 
         // ดึงข้อมูลกระเป๋าเงิน
-        $wallet = $walletService->getOrCreateWallet($user);
+        $wallet = $walletService->getOrCreateShopWallet($user);
         $balance = $wallet->balance;
 
         // ดึงช่องทางรับเงินของผู้ใช้
-        $paymentMethods = $user->paymentMethods()->active()->get();
+        $allMethods = $user->paymentMethods()->active()->get();
+        $paymentMethods = $allMethods->filter(fn ($method) => $method->allowsWallet(Wallet::TYPE_SHOP))->values();
+        $hasOtherAccounts = $paymentMethods->isEmpty() && $allMethods->isNotEmpty();
 
         // ดึงคำขอถอนเงินล่าสุด
-        $recentWithdrawals = WithdrawalRequest::where('user_id', $user->id)
+        $recentWithdrawals = WithdrawalRequest::with('wallet')->where('user_id', $user->id)
             ->latest()
             ->take(5)
             ->get();
 
         // ค่าธรรมเนียมและขั้นต่ำในการถอน (ค่าเดียวกับที่ WithdrawalService ใช้ตรวจจริง)
+        $taxes = app(WithdrawalTaxService::class);
         $withdrawalSettings = [
             'min_amount' => (float) WalletSetting::get('withdrawal_min_amount', 0),
             'max_amount' => (float) WalletSetting::get('withdrawal_max_amount', 999999999),
-            'fee_type' => (string) WalletSetting::get('withdrawal_fee_type', 'percentage'),
-            'fee_amount' => (float) WalletSetting::get('withdrawal_fee_amount', 0),
+            // ข้อความกติกาค่าธรรมเนียม/ภาษี (ตัวเลขจริงต่อยอดถอนมาจาก withdrawPreview ที่เดียว)
+            'fee_text' => app(WithdrawalService::class)->feeText(Wallet::TYPE_SHOP),
+            // 📅 รอบโอนของกระเป๋าร้านค้า
+            'payout_text' => PayoutRound::text(Wallet::TYPE_SHOP),
+            'payout_next' => PayoutRound::dateText(PayoutRound::next(Wallet::TYPE_SHOP)),
+            'payout_cutoff' => PayoutRound::CUTOFF_TEXT,
+            // กติกาภาษีตามที่มาของเงิน (ที่มาที่ร้านมีเงินอยู่จริงขึ้นก่อน · ว่าง = ปิดการหักภาษี)
+            'tax_policy' => $taxes->policy($user, $wallet),
+            'tax_mixed_note' => $taxes->mixedNote(),
             'requires_pin' => $wallet->hasPIN(),
             'kyc_verified' => $user->isKycVerified(),
+            // 🏦 (2026-12-21) เปิดอยู่ = ถอนได้เฉพาะบัญชีที่แอดมินยืนยันหน้าสมุดบัญชีแล้ว (ตรวจจริงใน WithdrawalService)
+            'require_verified_bank' => \App\Services\PayoutAccountVerificationService::requiredForWithdrawal(),
         ];
+
+        // 🧾 มียอดค้างชำระ → บอกก่อนกรอกฟอร์ม (null = ไม่มี) ข้อความเดียวกับหน้าถอนเงินของสมาชิก
+        $debtMessage = \App\Services\DebtCollectionService::withdrawalBlockedMessage((int) $user->id);
 
         return view('seller.wallet.withdraw', compact(
             'user',
             'wallet',
             'balance',
             'paymentMethods',
+            'hasOtherAccounts',
             'recentWithdrawals',
-            'withdrawalSettings'
+            'withdrawalSettings',
+            'debtMessage'
         ));
     }
 
     /**
-     * ส่งคำขอถอนเงินของร้านค้า
+     * ค่าธรรมเนียม ภาษี และยอดที่จะได้รับจริงของยอดถอนที่กรอก (JSON) — GET /seller/wallet/withdraw/preview?amount=
+     *
+     * ใช้สูตรเดียวกับตอนสร้างคำขอจริง (WithdrawalService) หน้าเว็บไม่คิดเลขเอง
      */
+    public function withdrawPreview(Request $request): \Illuminate\Http\JsonResponse
+    {
+        $validator = \Illuminate\Support\Facades\Validator::make($request->all(), [
+            'amount' => 'required|numeric|min:0.01|max:99999999|decimal:0,2',
+        ], $this->withdrawAmountMessages());
+
+        if ($validator->fails()) {
+            return response()->json(['success' => false, 'message' => $validator->errors()->first('amount')], 422);
+        }
+
+        $amount = round((float) $request->input('amount'), 2);
+
+        return response()->json(['success' => true, 'data' => app(WithdrawalService::class)->preview(Auth::user(), $amount, Wallet::TYPE_SHOP)]);
+    }
+
+    /** @return array<string, string> */
+    private function withdrawAmountMessages(): array
+    {
+        return [
+            'amount.required' => 'กรุณาระบุจำนวนเงิน',
+            'amount.numeric' => 'จำนวนเงินต้องเป็นตัวเลข',
+            'amount.min' => 'จำนวนเงินต้องมากกว่า 0',
+            'amount.max' => 'จำนวนเงินสูงเกินไป',
+            'amount.decimal' => 'จำนวนเงินมีทศนิยมได้ไม่เกิน 2 ตำแหน่ง',
+        ];
+    }
+
     /**
      * ส่งคำขอถอนเงินของร้านค้า
      *
@@ -441,10 +615,10 @@ class DashboardController extends Controller
     public function submitWithdrawal(Request $request)
     {
         $user = Auth::user();
-        $wallet = app(WalletService::class)->getOrCreateWallet($user);
+        $wallet = app(WalletService::class)->getOrCreateShopWallet($user);
 
         $request->validate([
-            'amount' => 'required|numeric|min:1',
+            'amount' => 'required|numeric|min:1|max:99999999|decimal:0,2',
             'payment_method_id' => [
                 'required',
                 \Illuminate\Validation\Rule::exists('payment_methods', 'id')
@@ -453,22 +627,24 @@ class DashboardController extends Controller
                     ->whereNull('deleted_at'),
             ],
             'user_note' => 'nullable|string|max:500',
+            'expected_net_amount' => 'nullable|numeric',
             'pin' => $wallet->hasPIN() ? 'required|string|max:20' : 'nullable|string|max:20',
-        ], [
-            'amount.required' => 'กรุณาระบุจำนวนเงิน',
-            'amount.numeric' => 'จำนวนเงินต้องเป็นตัวเลข',
-            'amount.min' => 'จำนวนเงินต้องมากกว่า 0',
+        ], $this->withdrawAmountMessages() + [
             'payment_method_id.required' => 'กรุณาเลือกช่องทางรับเงิน',
             'payment_method_id.exists' => 'ไม่พบช่องทางรับเงินที่เลือก',
             'pin.required' => 'กรุณากรอก PIN กระเป๋าเงิน',
+            'expected_net_amount.numeric' => WithdrawalService::AMOUNTS_CHANGED_MESSAGE,
         ]);
+
+        // 🔐 PIN และโทเคนตรวจบอทห้ามถูกเก็บลง session ตอนส่งไม่ผ่าน
+        $keepInput = $request->except(['pin', 'cf-turnstile-response', 'expected_net_amount']);
 
         $amount = round((float) $request->input('amount'), 2);
 
         // กันกดส่งซ้ำ: คำขอเดียวกันภายใน 10 วินาที
         $lock = \Illuminate\Support\Facades\Cache::lock('seller-withdraw:'.$user->id, 10);
         if (! $lock->get()) {
-            return back()->withErrors(['amount' => 'กำลังส่งคำขอถอนเงินก่อนหน้า กรุณารอสักครู่'])->withInput();
+            return back()->withErrors(['amount' => 'กำลังส่งคำขอถอนเงินก่อนหน้า กรุณารอสักครู่'])->withInput($keepInput);
         }
 
         try {
@@ -477,21 +653,23 @@ class DashboardController extends Controller
                 $amount,
                 (int) $request->input('payment_method_id'),
                 $request->input('user_note'),
-                $request->input('pin')
+                $request->input('pin'),
+                $request->filled('expected_net_amount') ? (float) $request->input('expected_net_amount') : null,
+                Wallet::TYPE_SHOP
             );
 
             $withdrawal->update([
                 'metadata' => array_merge($withdrawal->metadata ?? [], [
                     'source' => 'seller_dashboard',
-                    'store_id' => VendorStore::where('user_id', $user->id)->value('id'),
+                    'store_id' => VendorStore::currentQuery($user)->value('id'),
                 ]),
             ]);
 
             return redirect()
                 ->route('seller.wallet.withdrawals')
-                ->with('success', 'ส่งคำขอถอนเงินสำเร็จ รหัสคำขอ '.$withdrawal->request_id.' กรุณารอการอนุมัติ');
+                ->with('success', 'ส่งคำขอถอนเงินสำเร็จ รหัสคำขอ '.$withdrawal->request_id.' รอบโอน'.$withdrawal->payout_date_text);
         } catch (\Throwable $e) {
-            return back()->withErrors(['amount' => $this->withdrawErrorMessage($e)])->withInput();
+            return back()->withErrors(['amount' => $this->withdrawErrorMessage($e)])->withInput($keepInput);
         } finally {
             $lock->release();
         }
@@ -504,7 +682,7 @@ class DashboardController extends Controller
     {
         $user = Auth::user();
 
-        $withdrawals = WithdrawalRequest::where('user_id', $user->id)
+        $withdrawals = WithdrawalRequest::with('wallet')->where('user_id', $user->id)
             ->with('paymentMethod')
             ->latest()
             ->paginate(15);
@@ -569,7 +747,7 @@ class DashboardController extends Controller
     public function settings()
     {
         $user = Auth::user();
-        $store = VendorStore::where('user_id', $user->id)->first();
+        $store = VendorStore::currentFor($user);
 
         return view('seller.settings', compact('user', 'store'));
     }

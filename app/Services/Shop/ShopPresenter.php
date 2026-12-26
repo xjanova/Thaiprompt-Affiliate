@@ -53,7 +53,7 @@ class ShopPresenter
     public static function product(Product $product, ?VendorStore $store = null): array
     {
         $price = round((float) $product->price, 2);
-        $compare = $product->compare_at_price !== null ? round((float) $product->compare_at_price, 2) : null;
+        $compare = $product->shown_compare_at_price;
         $onSale = $compare !== null && $compare > $price;
         $stock = $product->track_inventory ? max(0, (int) $product->stock_quantity) : null;
         $inStock = $product->isInStock();
@@ -91,7 +91,26 @@ class ShopPresenter
             'can_add_to_cart' => ! $product->is_affiliate && $inStock,
             'seller_id' => (int) $product->seller_id,
             'store' => $store instanceof VendorStore ? self::storeBrief($store) : null,
+            // 🪙 ราคาเป็นเหรียญ TPIX (price_tpix, tpix) — คีย์เพิ่มต่อท้าย แอปรุ่นเก่าไม่อ่านก็ไม่พัง
+            ...self::productTpix($product, $price),
         ];
+    }
+
+    /**
+     * ฟิลด์ราคา TPIX ของสินค้า (ราคาคงที่ใช้เฉพาะ Official Shop — TpixPriceService กรองให้)
+     *
+     * สินค้า affiliate ซื้อและจ่ายที่แพลตฟอร์มนอก → ไม่มีราคา TPIX (null) เหมือนหน้าเว็บ
+     *
+     * @return array{price_tpix: string|null, tpix: array<string, mixed>|null}
+     */
+    public static function productTpix(Product $product, float|int|string|null $price = null): array
+    {
+        // สินค้า Lazada (affiliate/ดึงเข้ามาขาย) ไม่แสดงราคา TPIX
+        if (\App\Services\TpixPay\TpixPriceService::isExternalProduct($product)) {
+            return ['price_tpix' => null, 'tpix' => null];
+        }
+
+        return app(\App\Services\TpixPay\TpixPriceService::class)->apiFieldsForProduct($product, $price);
     }
 
     /**
@@ -165,8 +184,17 @@ class ShopPresenter
             'followerCount' => (int) ($store->followers_count ?? 0),
             'follower_count' => (int) ($store->followers_count ?? 0),
             'joinedAt' => $store->created_at?->format('Y-m-d'),
+            // 🕘 (2026-11-19) ร้านพัก/นอกเวลา → แอปขึ้นป้าย "ร้านปิดอยู่" ก่อนลูกค้าหยิบใส่ตะกร้า
+            'is_open' => $store->orderBlockReason() === null,
+            'closed_reason' => $store->orderBlockReason(),
+            'opening_hours' => \App\Support\Shop\StoreHours::normalize($store->opening_hours),
             'rider_delivery' => $store->canUseRiderDelivery(),
-            'cod_available' => $store->canUseRiderDelivery(),
+            // 🚫 (2026-12-17) ยกเลิกเก็บเงินปลายทางทุกช่องทาง — คงคีย์ไว้ให้แอปรุ่นเก่า (false เสมอ ไม่โฆษณา COD บนหน้าร้าน)
+            'cod_available' => false,
+            // 🪪 (2026-10-04) เจ้าของร้านยืนยันตัวตนแล้ว (ป้ายทองข้างชื่อร้านในแอป) — คนละเรื่องกับ is_verified ของร้าน
+            'owner_verified' => \App\Services\Ekyc\EkycService::badge($store->user),
+            // 🎓 (2026-10-13) เจ้าของร้านผ่านการอบรมผู้ขาย (ตรากลมกรมท่าขอบทอง ข้างป้ายยืนยันตัวตน) — ยังไม่ผ่าน = null
+            'training_badge' => \App\Services\Classroom\TrainingBadge::for((int) $store->user_id, 'seller'),
         ];
     }
 
@@ -255,6 +283,8 @@ class ShopPresenter
             'id' => (int) $item->id,
             'product_id' => (int) $item->product_id,
             'product_name' => (string) $item->product_name,
+            // ตัวเลือกที่ลูกค้าซื้อ เช่น "แดง / L" (null = สินค้าไม่มีตัวเลือก)
+            'variant_label' => self::variantLabel($item),
             'product_image' => self::imageUrl($item->product_image),
             'attributes' => $item->product_attributes,
             'quantity' => (int) $item->quantity,
@@ -268,6 +298,77 @@ class ShopPresenter
                 ? ($item->relationLoaded('reviews') ? $item->reviews->isEmpty() : ! $item->hasReview())
                 : false,
         ];
+    }
+
+    /**
+     * ตัวเลือกสินค้าของรายการในออเดอร์ (ร้านต้องหยิบให้ถูกแบบ)
+     *
+     * แถวตัวเลือกตั้งชื่อเป็น "ชื่อสินค้าหลัก (ตัวเลือก)" ตอนสั่งซื้อ → ยึดชื่อที่ล็อกไว้ในออเดอร์ก่อน
+     * (ร้านแก้ชื่อตัวเลือกทีหลังไม่กระทบออเดอร์เก่า) อ่านจากชื่อไม่ได้จึงใช้ค่าปัจจุบันของสินค้า
+     */
+    public static function variantLabel(OrderItem $item): ?string
+    {
+        if (! $item->product_id) {
+            return null;
+        }
+
+        $product = $item->relationLoaded('product') && $item->product
+            ? $item->product
+            : Product::withTrashed()->find($item->product_id, ['id', 'parent_product_id', 'variant_label']);
+
+        if (! $product || ! $product->isVariant()) {
+            return null;
+        }
+
+        $label = trim((string) $product->variant_label);
+        $name = trim((string) $item->product_name);
+
+        if ($label !== '' && str_ends_with($name, '('.$label.')')) {
+            return $label;
+        }
+
+        // ชื่อตัวเลือกถูกแก้หลังสั่งซื้อ → เอาวงเล็บสุดท้ายจากชื่อที่ล็อกไว้ในออเดอร์
+        if (preg_match('/\(([^()]+)\)$/u', $name, $m)) {
+            return trim($m[1]);
+        }
+
+        return $label !== '' ? $label : null;
+    }
+
+    /**
+     * ยอดคืนเงินของออเดอร์ที่คืนเงินแล้ว (ผู้ซื้อต้องรู้ว่าได้คืนเท่าไร และถูกหักค่าวิ่งไรเดอร์เท่าไร)
+     *
+     * refunded_amount = เงินที่เข้ากระเป๋าผู้ซื้อจริง (อ่านจากธุรกรรมคืนเงินของออเดอร์) · null = ยังไม่คืน หรือคืนนอกระบบกระเป๋า
+     *
+     * @return array{refunded_amount: float|null, withheld_rider_fee: float}
+     */
+    public static function refundSummary(Order $order): array
+    {
+        if ($order->payment_status !== 'refunded') {
+            return ['refunded_amount' => null, 'withheld_rider_fee' => 0.0];
+        }
+
+        $refund = \App\Models\WalletTransaction::query()
+            ->where('reference_type', 'Order')
+            ->where('reference_id', $order->id)
+            ->where('user_id', $order->user_id)
+            ->where('type', 'refund')
+            ->first(['id', 'amount']);
+
+        if (! $refund) {
+            return ['refunded_amount' => null, 'withheld_rider_fee' => 0.0];
+        }
+
+        $refunded = round((float) $refund->amount, 2);
+
+        // ส่วนต่างของออเดอร์ไรเดอร์ = ค่าวิ่งที่หักไว้ (ออเดอร์แบบอื่นไม่มีค่าวิ่งให้หัก)
+        $withheld = $order->isRiderDelivery()
+            ? round(max(0.0, (float) $order->total_amount
+                - app(\App\Services\Wallet\WalletTopupPackageService::class)->creditedAmount($order)
+                - $refunded), 2)
+            : 0.0;
+
+        return ['refunded_amount' => $refunded, 'withheld_rider_fee' => $withheld];
     }
 
     /**
@@ -300,11 +401,97 @@ class ShopPresenter
                 'vehicle_type' => $rider->vehicle_type,
                 'vehicle_plate' => $rider->vehicle_plate,
                 'phone' => $rider->phone ?? null,
+                // 🪪 ป้ายทอง "ยืนยันตัวตนแล้ว"
+                'verified' => \App\Services\Ekyc\EkycService::badge($rider->user),
+                // 🎓 ป้าย "ผ่านการอบรมไรเดอร์" (ยังไม่ผ่าน = null)
+                'training_badge' => \App\Services\Classroom\TrainingBadge::for((int) $rider->user_id, 'rider'),
             ] : null,
             // หน้าติดตามไรเดอร์แบบสด (เว็บ /taladsod/track/{token}) — มีเฉพาะระหว่างงานยังไม่จบ
             'tracking_url' => $active ? $job->tracking_url : null,
+            // ⏱️ (2026-12-23) เวลาถึงโดยประมาณ eta_minutes + eta_target (pickup = ถึงร้าน · dropoff = ถึงจุดส่ง · บอกไม่ได้ = null)
+            ...\App\Support\RiderEta::forJob($job),
             'delivered_at' => $job->delivered_at?->toISOString(),
         ];
+    }
+
+    /**
+     * 🏪 ข้อมูลรับที่ร้านสำหรับผู้ซื้อ
+     *
+     * code / qr_payload ส่งเฉพาะ: ผู้ที่ล็อกอินเป็นเจ้าของออเดอร์ + จ่ายเงินแล้ว + ยังไม่ได้รับของ/ยกเลิก
+     * qr_payload = "tp-pickup:{order_id}:{code}" — แอปร้านสแกนแล้วส่งข้อความนี้ทั้งก้อนเป็น code ได้เลย
+     *
+     * @return array<string, mixed>|null
+     */
+    public static function buyerPickup(Order $order): ?array
+    {
+        if (! $order->isStorePickup()) {
+            return null;
+        }
+
+        $store = $order->resolveStore();
+        $open = $order->isPaid() && $order->store_picked_up_at === null
+            && ! in_array($order->status, Order::TERMINAL_STATUSES, true);
+        $showCode = $open && (int) auth()->id() === (int) $order->user_id && (string) $order->pickup_code !== '';
+
+        return [
+            'point' => $store ? $store->storePickupPoint() : null,
+            'status' => self::pickupStatus($order),
+            'status_label' => self::pickupStatusLabel($order),
+            'ready_at' => $order->pickup_ready_at?->toISOString(),
+            'picked_up_at' => $order->store_picked_up_at?->toISOString(),
+            'code' => $showCode ? (string) $order->pickup_code : null,
+            'qr_payload' => $showCode ? 'tp-pickup:'.$order->id.':'.$order->pickup_code : null,
+        ];
+    }
+
+    /**
+     * 🏪 ข้อมูลรับที่ร้านสำหรับร้าน (ไม่มีรหัสของผู้ซื้อเด็ดขาด)
+     *
+     * @return array<string, mixed>|null
+     */
+    public static function sellerPickup(Order $order): ?array
+    {
+        if (! $order->isStorePickup()) {
+            return null;
+        }
+
+        return [
+            'status' => self::pickupStatus($order),
+            'status_label' => self::pickupStatusLabel($order),
+            'ready_at' => $order->pickup_ready_at?->toISOString(),
+            'picked_up_at' => $order->store_picked_up_at?->toISOString(),
+            // กรอกรหัสผิดครบ 5 ครั้ง → ล็อกถึงเวลานี้
+            'code_locked_until' => $order->pickup_code_locked_until?->isFuture() ? $order->pickup_code_locked_until->toISOString() : null,
+        ];
+    }
+
+    /**
+     * 🏪 สถานะรับที่ร้าน: awaiting_payment | preparing | ready | picked_up | cancelled
+     */
+    private static function pickupStatus(Order $order): string
+    {
+        if ($order->store_picked_up_at !== null) {
+            return 'picked_up';
+        }
+        if (in_array($order->status, ['cancelled', 'refunded'], true)) {
+            return 'cancelled';
+        }
+        if (! $order->isPaid()) {
+            return 'awaiting_payment';
+        }
+
+        return $order->pickup_ready_at !== null ? 'ready' : 'preparing';
+    }
+
+    private static function pickupStatusLabel(Order $order): string
+    {
+        return match (self::pickupStatus($order)) {
+            'picked_up' => 'รับสินค้าที่ร้านแล้ว',
+            'cancelled' => 'ยกเลิกแล้ว',
+            'awaiting_payment' => 'รอชำระเงิน',
+            'ready' => 'พร้อมให้รับที่ร้าน',
+            default => 'ร้านกำลังเตรียมสินค้า',
+        };
     }
 
     /**
@@ -315,6 +502,7 @@ class ShopPresenter
     public static function order(Order $order): array
     {
         $order->loadMissing(['items', 'store']);
+        $canCancel = $order->canBeCancelled();
 
         return [
             'id' => (int) $order->id,
@@ -331,7 +519,14 @@ class ShopPresenter
             'subtotal' => round((float) $order->subtotal, 2),
             'shipping_fee' => round((float) $order->shipping_fee, 2),
             'discount' => round((float) $order->discount_amount, 2),
+            // vat = VAT ที่บวกเพิ่มตอนชำระ (เฉพาะออเดอร์ก่อน 2026-12-25 · แอปรุ่นเก่าแสดงเป็นแถวบวกเพิ่ม)
+            // vat_included = VAT ที่อยู่ในราคาสินค้าและค่าส่งแล้ว (ร้านจด VAT) · ร้านไม่จด VAT = 0 ทั้งคู่
+            'vat' => $order->addedVatAmount(),
+            'vat_included' => $order->includedVatAmount(),
+            'vat_rate' => round((float) $order->vat_percentage, 2),
             'total_amount' => round((float) $order->total_amount, 2),
+            // คืนเงินแล้ว: refunded_amount = ยอดที่เข้ากระเป๋าจริง · withheld_rider_fee = ค่าวิ่งไรเดอร์ที่หักไว้
+            ...self::refundSummary($order),
             'currency' => 'THB',
             'shipping' => self::shipping($order),
             'items' => $order->items->map(fn (OrderItem $item) => self::orderItem($item))->values()->all(),
@@ -340,15 +535,23 @@ class ShopPresenter
             'shipping_provider' => $order->shipping_provider,
             'tracking_url' => $order->tracking_url,
             'rider' => self::riderSummary($order),
-            'can_cancel' => $order->canBeCancelled(),
+            // 🏪 รับที่ร้าน: ที่อยู่ร้าน + รหัส/QR ที่ผู้ซื้อยื่นให้ร้าน (null = ไม่ได้เลือกรับที่ร้าน)
+            'pickup' => self::buyerPickup($order),
+            'can_cancel' => $canCancel,
+            // กติกาตัดเวลา (2026-10-13): ชื่อเดียวกับออเดอร์ตลาดไทยพร้อม — แอปแสดงปุ่ม + เหตุผล (หาไรเดอร์ไม่ได้เกินเวลา)
+            'buyer_can_cancel' => $canCancel,
+            'buyer_cancel_note' => $order->buyerCancelNote($canCancel),
             'can_pay' => $order->canRetryPayment() && ! $order->isCod(),
-            'can_confirm_received' => $order->status === 'delivered',
+            'can_confirm_received' => $order->canConfirmReceived(),
             'cancellation_reason' => $order->cancellation_reason,
             'created_at' => $order->created_at?->toISOString(),
             'paid_at' => $order->paid_at?->toISOString(),
             'shipped_at' => $order->shipped_at?->toISOString(),
             'delivered_at' => $order->delivered_at?->toISOString(),
             'cancelled_at' => $order->cancelled_at?->toISOString(),
+            // 💛 (2026-12-20) ลูกค้าล็อกไรเดอร์คนโปรด (null = ไม่ได้ล็อก) + ปุ่มไรเดอร์คนโปรดหลังส่งถึง
+            'customer_rider_lock' => app(\App\Services\Rider\CustomerRiderLockService::class)->presentFor($order, 'buyer'),
+            'favorite_rider' => auth()->user() ? app(\App\Services\Rider\CustomerRiderLockService::class)->deliveredRiderFor($order, auth()->user()) : null,
         ];
     }
 
@@ -431,6 +634,14 @@ class ShopPresenter
 
         if (isset($gatewayResponse['deep_link'])) {
             $response['deep_link'] = $gatewayResponse['deep_link'];
+        }
+
+        // 🪙 (2026-10-13) เหรียญ TPIX — ยอดเหรียญตรงตัว กระเป๋ารับเงิน QR และลิงก์หน้าจ่าย (แอปเปิด pay_url ได้เลย)
+        if ($transaction->payment_method === 'tpix') {
+            $response['tpix'] = \App\Services\TpixPay\TpixPaymentPresenter::forTransaction($transaction, $paymentData);
+            if (! empty($response['tpix']['pay_url'])) {
+                $response['redirect_url'] = $response['tpix']['pay_url'];
+            }
         }
 
         if ($transaction->payment_method === 'bank_transfer' && isset($gatewayResponse['bank_name'])) {

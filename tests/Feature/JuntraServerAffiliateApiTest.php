@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\FortuneCommission;
 use App\Models\FortuneReading;
 use App\Models\FortuneTellingSetting;
+use App\Models\FortuneWebFunnelEvent;
 use App\Models\JuntraAccount;
 use App\Models\MlmMember;
 use App\Models\User;
@@ -102,6 +103,11 @@ class JuntraServerAffiliateApiTest extends TestCase
             ->assertJsonPath('data.sponsor.member_code', 'ROOT0001')
             ->assertJsonPath('data.referral.applied', false)
             ->assertJsonPath('data.referral.reason_code', 'invalid_code');
+
+        // ตั้งหัวสายไว้ → เว็บจันทราต้องใช้คนเดียวกับทุกช่องทาง
+        $this->activeMember('HEAD0001');
+        \App\Models\Setting::set('default_sponsor_member_code', 'HEAD0001');
+        $this->ensure(520, 'ไม่มีคนชวน 2')->assertStatus(201)->assertJsonPath('data.sponsor.member_code', 'HEAD0001');
     }
 
     public function test_linked_customer_uses_their_own_thaiprompt_account(): void
@@ -176,6 +182,66 @@ class JuntraServerAffiliateApiTest extends TestCase
             'user_id' => $real->id,
             'level' => 1,
         ]);
+    }
+
+    /** (2026-12-23) ผู้แนะนำจริงและแม่ผังผู้บริหารที่ชี้ตำแหน่งเงาต้องย้ายตาม — ไม่งั้นค่า GP ข้ามบัญชีจริงของคนเดียวกัน */
+    public function test_merge_repoints_referrer_and_management_links_to_the_surviving_position(): void
+    {
+        [$real, $realMember] = $this->activeMember('REAL0001', $this->rootMember);
+        $this->rootMember->forceFill(['member_type' => MlmMember::TYPE_BUSINESS, 'business_since' => now()])->save();
+        $shadowCode = $this->bill(9122, 722, 99)->json('data.member_code');
+        $shadow = MlmMember::where('member_code', $shadowCode)->firstOrFail();
+        $shadow->forceFill(['member_type' => MlmMember::TYPE_BUSINESS, 'business_since' => now()->subDay(), 'management_sponsor_id' => $this->rootMember->id])->save();
+        $this->bill(9123, 723, 99, referral: $shadowCode)->assertStatus(201);
+        $friend = MlmMember::where('user_id', JuntraAccount::where('juntra_user_id', 723)->value('user_id'))->firstOrFail();
+        $friend->forceFill(['original_sponsor_id' => $shadow->id, 'member_type' => MlmMember::TYPE_BUSINESS, 'business_since' => now(), 'management_sponsor_id' => $shadow->id])->save();
+        $shadow->forceFill(['total_direct_referrals' => 1])->save();
+        $before = (int) $realMember->fresh()->total_direct_referrals;
+
+        $this->ensure(722, 'ลูกค้าผูกแล้ว', thaipromptUserId: $real->id)->assertOk();
+
+        $friend->refresh();
+        $realMember->refresh();
+        $this->assertSame($realMember->id, (int) $friend->original_sponsor_id, 'ผู้แนะนำต้องเป็นบัญชีจริง');
+        $this->assertSame($realMember->id, (int) $friend->management_sponsor_id);
+        $this->assertTrue($realMember->isBusiness(), 'สิทธิ์นักธุรกิจของเงาเป็นของคนเดียวกัน');
+        $this->assertSame($this->rootMember->id, (int) $realMember->management_sponsor_id);
+        $this->assertSame(0, (int) $shadow->fresh()->total_direct_referrals);
+        $this->assertSame($before + 1, (int) $realMember->total_direct_referrals);
+
+        // ไล่สายผู้บริหารจากเพื่อน: ชั้น 1 = บัญชีจริง ไม่ผ่านตำแหน่งที่ปิดแล้ว
+        $chain = app(\App\Services\ManagementTreeService::class)->uplineChain($friend, 5);
+        $this->assertSame([$realMember->id, $this->rootMember->id], collect($chain)->pluck('id')->map(fn ($id) => (int) $id)->all());
+    }
+
+    /** ย้ายแล้วผังจะวน = คงไว้ตามเดิม (บัญชีจริงถูกชวนโดยคนที่เงาชวนมา) */
+    public function test_moving_links_never_creates_a_cycle(): void
+    {
+        $tree = app(\App\Services\ManagementTreeService::class);
+        $business = fn (string $code, ?MlmMember $ref, ?MlmMember $parent) => tap(
+            $this->member(User::factory()->create(), $ref, $code)
+        )->update(['original_sponsor_id' => $ref?->id, 'member_type' => MlmMember::TYPE_BUSINESS, 'business_since' => now(), 'management_sponsor_id' => $parent?->id]);
+
+        $shadow = $business('LOOPSHDW', $this->rootMember, null);
+        $middle = $business('LOOPMID1', $shadow, $shadow);
+        $real = $business('LOOPREAL', $middle, $middle);
+        $other = $business('LOOPOTHR', $shadow, $shadow);
+
+        $result = $tree->moveLinksToSurvivingMember($shadow->fresh(), $real->fresh());
+
+        $this->assertSame([(int) $middle->id], $result['kept']);
+        $this->assertSame($shadow->id, (int) $middle->fresh()->original_sponsor_id);
+        $this->assertSame($shadow->id, (int) $middle->fresh()->management_sponsor_id);
+        $this->assertSame($real->id, (int) $other->fresh()->original_sponsor_id);
+        $this->assertSame($real->id, (int) $other->fresh()->management_sponsor_id);
+        // ไล่จากทุกคนต้องถึงสุดสาย ไม่วน
+        foreach ([$middle, $real, $other] as $m) {
+            $seen = [];
+            for ($id = $m->id; $id !== null; $id = MlmMember::whereKey($id)->value('management_sponsor_id')) {
+                $this->assertArrayNotHasKey($id, $seen, 'ผังผู้บริหารวน');
+                $seen[$id] = true;
+            }
+        }
     }
 
     /** คงตำแหน่งบัญชีจริง → ตำแหน่งนั้นไม่ใช่ของที่จันทราสร้าง · ลิงก์เชิญเดิมของเงายังพามาหาบัญชีจริง */
@@ -570,6 +636,38 @@ class JuntraServerAffiliateApiTest extends TestCase
             'thaiprompt_user_id' => $thaipromptUserId,
             'referral_code' => $referral,
         ], fn ($v) => $v !== null));
+    }
+
+    /**
+     * 📈 (2026-11-14) ตัวนับ FB → เว็บ ขั้น 4 — บิลของลูกค้าที่มาจากลิงก์ในแชทเพจนับ "ซื้อคำทำนาย"
+     *   บิลละครั้ง (ส่งซ้ำไม่นับ) · ลูกค้าเว็บทั่วไป/บิลย้อนหลัง ไม่นับ · ลงวันตามเวลาที่จ่ายจริง
+     */
+    public function test_paid_bill_of_a_customer_from_the_fb_link_is_counted_once(): void
+    {
+        // ลูกค้าเว็บทั่วไป (ไม่เคยแตะลิงก์จากเพจ) → ไม่นับ
+        $this->bill(9201, 921, 39)->assertStatus(201);
+        $this->assertSame(0, FortuneWebFunnelEvent::count());
+
+        // ลูกค้าคนเดียวกันเคยแตะลิงก์จากเพจ (สาขา 3) → บิลถัดไปนับ
+        $tpUser = (int) JuntraAccount::where('juntra_user_id', 921)->value('user_id');
+        FortuneWebFunnelEvent::query()->insert([
+            'event' => FortuneWebFunnelEvent::LINK_OPENED, 'platform_user_id' => '7001', 'thaiprompt_user_id' => $tpUser,
+            'fortune_page_id' => 3, 'source' => 'new_account', 'created_at' => now()->subHour(),
+        ]);
+        \Illuminate\Support\Facades\Cache::flush();
+
+        $paidAt = now()->subMinutes(20)->startOfMinute();
+        $payload = ['bill_id' => 9202, 'user_ref' => 921, 'name' => 'ลูกค้า 921', 'amount' => 99.5,
+            'product' => 'tarot_celtic', 'paid_at' => $paidAt->toIso8601String()];
+        $this->postJson('/api/v1/juntra/server/affiliate/bills', $payload)->assertStatus(201);
+        $this->postJson('/api/v1/juntra/server/affiliate/bills', $payload)->assertOk();
+
+        $paid = FortuneWebFunnelEvent::where('event', FortuneWebFunnelEvent::PAID)->sole();
+        $this->assertSame($tpUser, $paid->thaiprompt_user_id);
+        $this->assertSame('bill:9202', $paid->source);
+        $this->assertSame('99.50', (string) $paid->amount);
+        $this->assertSame('921', $paid->juntra_user_ref);
+        $this->assertTrue($paid->created_at->equalTo($paidAt), 'ลงวันตามเวลาที่จ่ายจริง');
     }
 
     private function assertCommission(int $billId, int $recipientId, int $level, string $amount, string $rate): void

@@ -126,7 +126,12 @@ Route::middleware(['kyc.verified', 'has.vendor.store'])->group(function () {
     Route::prefix('wallet')->name('wallet.')->group(function () {
         Route::get('/', [DashboardController::class, 'walletIndex'])->name('index');
         Route::get('/withdraw', [DashboardController::class, 'walletWithdraw'])->name('withdraw');
-        Route::post('/withdraw', [DashboardController::class, 'submitWithdrawal'])->name('withdraw.submit');
+        // ค่าธรรมเนียม/ภาษี/ยอดโอนจริงของยอดที่กรอก (JSON) — หน้าเว็บไม่คิดเลขเอง
+        Route::get('/withdraw/preview', [DashboardController::class, 'withdrawPreview'])->middleware('throttle:60,1,seller-withdraw-preview')->name('withdraw.preview');
+        // 🔐 ตรวจบอท + 2FA ชุดเดียวกับหน้าถอนเงินของสมาชิก (user.wallet.withdraw.submit)
+        Route::post('/withdraw', [DashboardController::class, 'submitWithdrawal'])
+            ->middleware(['turnstile:withdrawal_request', 'two-factor:withdrawal'])
+            ->name('withdraw.submit');
         Route::get('/withdrawals', [DashboardController::class, 'withdrawals'])->name('withdrawals');
         Route::delete('/withdrawal/{id}/cancel', [DashboardController::class, 'cancelWithdrawal'])->name('withdrawal.cancel');
     });
@@ -173,6 +178,35 @@ Route::middleware(['kyc.verified', 'has.vendor.store'])->group(function () {
     });
 
     // ========================================
+    // LIVE SELLING - ไลฟ์สดขายของ (เว็บ: เตรียมไลฟ์/ดูผล · เริ่มออกอากาศทำจากแอปเท่านั้น)
+    // ========================================
+    Route::prefix('live')->name('live.')->group(function () {
+        $live = \App\Http\Controllers\Seller\LiveController::class;
+
+        Route::get('/', [$live, 'index'])->name('index');
+        Route::get('/create', [$live, 'create'])->name('create');
+        Route::post('/', [$live, 'store'])->middleware('throttle:20,1')->name('store');
+
+        // ปลายทางส่งต่อ (Facebook / YouTube / TikTok) + แพ็กส่งต่อ — ต้องอยู่ก่อน /{session}
+        Route::get('/restream', [$live, 'restream'])->name('restream');
+        Route::post('/restream/destinations', [$live, 'saveDestination'])->middleware('throttle:30,1')->name('destinations.store');
+        Route::put('/restream/destinations/{destination}', [$live, 'saveDestination'])->whereNumber('destination')->middleware('throttle:30,1')->name('destinations.update');
+        Route::delete('/restream/destinations/{destination}', [$live, 'deleteDestination'])->whereNumber('destination')->name('destinations.destroy');
+        Route::post('/restream/pass', [$live, 'buyPass'])->middleware('throttle:6,1')->name('pass.buy');
+
+        Route::delete('/bans/{user}', [$live, 'unban'])->whereNumber('user')->name('bans.destroy');
+
+        Route::get('/{session}', [$live, 'show'])->whereNumber('session')->name('show');
+        Route::put('/{session}', [$live, 'update'])->whereNumber('session')->name('update');
+        Route::post('/{session}/products', [$live, 'saveProduct'])->whereNumber('session')->middleware('throttle:60,1')->name('products.save');
+        Route::delete('/{session}/products/{product}', [$live, 'removeProduct'])->whereNumber(['session', 'product'])->name('products.destroy');
+        Route::post('/{session}/pin', [$live, 'pin'])->whereNumber('session')->name('pin');
+        Route::post('/{session}/end', [$live, 'end'])->whereNumber('session')->name('end');
+        Route::post('/{session}/comments/{comment}/hide', [$live, 'hideComment'])->whereNumber(['session', 'comment'])->name('comments.hide');
+        Route::post('/{session}/bans', [$live, 'ban'])->whereNumber('session')->name('bans.store');
+    });
+
+    // ========================================
     // AI SALES ASSISTANT
     // ========================================
     Route::prefix('ai-assistant')->name('ai-assistant.')->group(function () {
@@ -191,6 +225,10 @@ Route::middleware(['kyc.verified', 'has.vendor.store'])->group(function () {
     Route::prefix('store')->name('store.')->group(function () {
         Route::get('/settings', [StoreController::class, 'settings'])->name('settings');
         Route::put('/settings', [StoreController::class, 'update'])->name('update');
+        // 🧾 คำขอยืนยันว่าจดทะเบียน VAT (แอดมินตรวจก่อนมีผล)
+        Route::post('/vat-request', [StoreController::class, 'requestVat'])->middleware('throttle:10,1,seller-vat-request')->name('vat-request');
+        // พัก/เปิดรับออเดอร์จากแดชบอร์ด
+        Route::post('/accepting-orders', [StoreController::class, 'toggleAcceptingOrders'])->middleware('throttle:30,1,seller-accepting-orders')->name('accepting-orders');
 
         // ========================================
         // STORE LAYOUT CUSTOMIZATION
@@ -235,8 +273,11 @@ Route::middleware(['kyc.verified', 'has.vendor.store'])->group(function () {
     // ========================================
     Route::prefix('products')->name('products.')->group(function () {
         Route::get('/', [ProductController::class, 'index'])->name('index');
-        Route::get('/create', [ProductController::class, 'create'])->name('create');
-        Route::post('/', [ProductController::class, 'store'])->name('store');
+        // 💎 จำนวนสินค้าสูงสุดตามแพ็กเกจร้าน: บังคับเฉพาะตอนเพิ่มสินค้าใหม่ (สินค้าเดิมไม่ถูกแตะ)
+        Route::get('/create', [ProductController::class, 'create'])
+            ->middleware(\App\Http\Middleware\EnsureWithinProductLimit::class)->name('create');
+        Route::post('/', [ProductController::class, 'store'])
+            ->middleware(\App\Http\Middleware\EnsureWithinProductLimit::class)->name('store');
         Route::get('/{id}/edit', [ProductController::class, 'edit'])->name('edit');
         Route::put('/{id}', [ProductController::class, 'update'])->name('update');
         Route::delete('/{id}', [ProductController::class, 'destroy'])->name('destroy');
@@ -257,6 +298,16 @@ Route::middleware(['kyc.verified', 'has.vendor.store'])->group(function () {
     });
 
     // ========================================
+    // 🧾 ขอใบกำกับภาษี — VAT ที่แพลตฟอร์มชำระแทนร้าน (2026-12-19 · เฉพาะร้านจด VAT · ขอได้ครั้งเดียวต่อรายการ)
+    // ========================================
+    Route::prefix('tax-invoices')->name('tax-invoices.')->group(function () {
+        Route::get('/', [\App\Http\Controllers\Seller\TaxInvoiceController::class, 'index'])->name('index');
+        Route::post('/', [\App\Http\Controllers\Seller\TaxInvoiceController::class, 'store'])->middleware('throttle:10,1')->name('store');
+        Route::get('/{taxInvoice}', [\App\Http\Controllers\Seller\TaxInvoiceController::class, 'show'])->name('show');
+        Route::post('/{taxInvoice}/cancel', [\App\Http\Controllers\Seller\TaxInvoiceController::class, 'cancel'])->middleware('throttle:10,1')->name('cancel');
+    });
+
+    // ========================================
     // E-COMMERCE ORDER MANAGEMENT
     // ========================================
     Route::prefix('orders')->name('orders.')->group(function () {
@@ -273,6 +324,9 @@ Route::middleware(['kyc.verified', 'has.vendor.store'])->group(function () {
         // 🛒 (2026-09-25) ปุ่มร้าน: confirm | request_rider | ship | deliver | cancel (SellerOrderService เดียวกับแอป)
         Route::post('/{orderId}/action', [OrderManagementController::class, 'action'])
             ->whereNumber('orderId')->middleware('throttle:30,1,web-seller-order-action')->name('action');
+        // 🛵 (2026-12-19) ร้านเลือกไรเดอร์ตอนเรียก: ว่างใกล้ร้าน + คนโปรด (คะแนนดาว/งาน/ความน่าเชื่อถือ)
+        Route::get('/{orderId}/rider-candidates', [\App\Http\Controllers\Seller\StoreRiderController::class, 'candidates'])
+            ->whereNumber('orderId')->middleware('throttle:60,1')->name('rider-candidates');
         Route::get('/{id}/print', [OrderManagementController::class, 'print'])->name('print');
         // Order Tracking & Chat (V2)
         Route::get('/{orderId}/tracking-manage', [OrderManagementController::class, 'tracking'])->name('tracking');
@@ -280,6 +334,24 @@ Route::middleware(['kyc.verified', 'has.vendor.store'])->group(function () {
         Route::get('/{orderId}/messages', [OrderManagementController::class, 'getMessages'])->name('messages');
         Route::post('/{orderId}/messages', [OrderManagementController::class, 'sendMessage'])->name('messages.send');
         Route::post('/{orderId}/messages/read', [OrderManagementController::class, 'markMessagesRead'])->name('messages.read');
+    });
+
+    // ========================================
+    // 🛵 ไรเดอร์ของร้าน: คนโปรด + แบน (2026-12-19)
+    // ========================================
+    Route::prefix('riders')->name('riders.')->group(function () {
+        Route::get('/', [\App\Http\Controllers\Seller\StoreRiderController::class, 'index'])->name('index');
+        Route::post('/{riderId}/favorite', [\App\Http\Controllers\Seller\StoreRiderController::class, 'favorite'])
+            ->whereNumber('riderId')->middleware('throttle:30,1')->name('favorite');
+        Route::post('/{riderId}/ban', [\App\Http\Controllers\Seller\StoreRiderController::class, 'ban'])
+            ->whereNumber('riderId')->middleware('throttle:20,1')->name('ban');
+    });
+
+    // ⚖️ ออเดอร์ที่ต้องชี้แจง: จ่ายแล้วแต่ร้านปฏิเสธ/ไม่กดรับ (2026-12-23)
+    Route::prefix('order-cases')->name('order-cases.')->group(function () {
+        Route::get('/', [\App\Http\Controllers\Seller\OrderCaseController::class, 'index'])->name('index');
+        Route::post('/{caseId}/reason', [\App\Http\Controllers\Seller\OrderCaseController::class, 'reason'])
+            ->whereNumber('caseId')->middleware('throttle:20,1,web-shop-case-reason')->name('reason');
     });
 
     // ========================================
@@ -405,6 +477,8 @@ Route::middleware(['kyc.verified', 'has.vendor.store'])->group(function () {
         Route::get('/{employee}/edit', [StaffController::class, 'edit'])->name('edit');
         Route::put('/{employee}', [StaffController::class, 'update'])->name('update');
         Route::delete('/{employee}', [StaffController::class, 'destroy'])->name('destroy');
+        // แก้เวลาเข้า-ออกงานที่ลงผิดหรือลืมลง
+        Route::put('/{employee}/clock-records/{record}', [StaffController::class, 'updateClockRecord'])->name('clock-records.update');
 
         // Departments
         Route::get('/manage/departments', [StaffController::class, 'departments'])->name('departments');

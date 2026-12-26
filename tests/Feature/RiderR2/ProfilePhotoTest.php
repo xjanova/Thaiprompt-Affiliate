@@ -326,19 +326,20 @@ class ProfilePhotoTest extends TestCase
         $this->assertNotSame($before, $service->viewerCode(42));
     }
 
-    public function test_legacy_avatar_returned_only_to_its_owner_when_no_live_photo(): void
+    public function test_legacy_avatar_is_visible_to_everyone_when_no_live_photo(): void
     {
         $service = app(ProfilePhotoService::class);
 
         $withLine = User::factory()->create(['line_picture_url' => 'https://profile.line-scdn.net/abc']);
         $other = User::factory()->create();
 
-        // เจ้าของเห็นรูปเดิมของตัวเอง (หน้าโปรไฟล์ / ก่อนถ่ายรูปสด)
+        // เจ้าของเห็นรูปเดิมของตัวเอง (หน้าโปรไฟล์)
         $this->assertSame('https://profile.line-scdn.net/abc', $service->urlFor($withLine, $withLine));
 
-        // คนอื่น / ไม่รู้ผู้ดู → ไม่ได้รูปเดิม (ไม่มีลายน้ำ + URL ถาวร) จนกว่าจะถ่ายรูปสด (money-review M5)
-        $this->assertNull($service->urlFor($withLine, $other));
-        $this->assertNull($service->urlFor($withLine, null));
+        // 🪪 (2026-10-04 · AI eKYC) เจ้าของสั่ง: รูปโปรไฟล์ = รูปที่ผู้ใช้เลือก ทุกคนเห็น
+        //    ความน่าเชื่อถือมาจากป้าย "ยืนยันตัวตนแล้ว" ไม่ใช่จากรูป (ยกเลิกกติกา money-review M5 เดิม)
+        $this->assertSame('https://profile.line-scdn.net/abc', $service->urlFor($withLine, $other));
+        $this->assertSame('https://profile.line-scdn.net/abc', $service->urlFor($withLine, null));
 
         $nothing = User::factory()->create(['line_picture_url' => null, 'profile_picture' => null]);
         $this->assertNull($service->urlFor($nothing, $nothing), 'ไม่มีรูปเลย = null (ไม่ใช่รูปตัวอักษรอัตโนมัติ)');
@@ -421,8 +422,10 @@ class ProfilePhotoTest extends TestCase
                 ->assertJsonPath('code', 'PROFILE_PHOTO_REQUIRED')
                 ->assertJsonPath('message', 'กรุณาถ่ายรูปโปรไฟล์ก่อนใช้งานส่วนนี้');
 
-            $this->postJson($route, [], ['X-App-Build' => '57'])
-                ->assertJsonPath('code', 'PROFILE_PHOTO_REQUIRED');
+            // แอปรุ่น eKYC (≥ 44) ไม่มีหน้าถ่ายรูปสดแล้ว → ด่านรูปไม่บังคับ (ใช้ด่าน eKYC แทน)
+            foreach (['44', '57'] as $build) {
+                $this->assertNotSame(EnsureProfilePhoto::CODE, $this->postJson($route, [], ['X-App-Build' => $build])->json('code'), "{$route} build {$build}");
+            }
         }
 
         // ปิดฟีเจอร์ → ไม่บังคับ
@@ -437,16 +440,16 @@ class ProfilePhotoTest extends TestCase
         }
     }
 
-    public function test_rider_going_offline_is_never_blocked_but_online_requires_photo(): void
+    public function test_rider_going_offline_is_never_blocked_but_old_app_cannot_go_online(): void
     {
         $rider = $this->makeRider();
         Sanctum::actingAs($rider->user);
         $headers = ['X-App-Build' => '43'];
 
-        // เปิดรับงานโดยยังไม่มีรูป → 422
+        // (2026-10-13) แอป build 43 เปิดรับงานไม่ได้แล้ว ต้องอัปเดตแอปก่อน (426) — ด่านรูปโปรไฟล์ของ build 43 จึงไม่ถึงตอนเปิดรับงาน
         $this->postJson('/api/v1/rider/availability', ['availability' => 'online', 'latitude' => 13.73, 'longitude' => 100.52], $headers)
-            ->assertStatus(422)
-            ->assertJsonPath('code', 'PROFILE_PHOTO_REQUIRED');
+            ->assertStatus(426)
+            ->assertJsonPath('code', 'APP_UPDATE_REQUIRED');
 
         // ปิดรับงานต้องได้เสมอ (ไรเดอร์ที่ online ค้างอยู่ก่อนอัปเดตแอป)
         $rider->forceFill(['availability' => 'online'])->save();
@@ -509,6 +512,7 @@ class ProfilePhotoTest extends TestCase
     private function makeRider(): Rider
     {
         $user = User::factory()->create();
+        $user->forceFill(['kyc_status' => 'approved', 'kyc_verified_at' => now()])->save(); // ไรเดอร์ต้องผ่าน eKYC ก่อนเปิดรับงาน/รับงาน (2026-10-13)
 
         $rider = new Rider;
         $rider->forceFill([

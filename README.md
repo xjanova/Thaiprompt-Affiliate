@@ -78,8 +78,6 @@
 
 5. **🏨 Industry-Specific Solutions**
    - Hotel Booking System
-   - Food Passport & Traceability
-   - Software Sales Platform
    - Accounting System
 
 ### 📊 Scale & Complexity
@@ -100,7 +98,6 @@
 - ✅ **Enterprise Companies** - ต้องการระบบ Affiliate แบบครบวงจร
 - ✅ **MLM/Network Marketing** - สร้างเครือข่ายการตลาดหลายระดับ
 - ✅ **E-Commerce Platforms** - Marketplace พร้อม Affiliate System
-- ✅ **SaaS Providers** - ขายซอฟต์แวร์พร้อมระบบ License
 - ✅ **Blockchain Projects** - รวม Crypto/Token System
 - ✅ **AI/Chatbot Services** - ระบบ LINE Bot และ AI
 - ✅ **System Integrators** - นำไปต่อยอดและปรับแต่ง
@@ -239,7 +236,6 @@
 - ✅ **2C2P**
 - ✅ **Bank Transfer**
 - ✅ **Crypto Payment** (TPIX, USDT, ETH)
-- ✅ Installment Plans
 - ✅ Auto-reconciliation
 
 #### 📊 Financial Reports
@@ -427,25 +423,8 @@
 - ✅ Guest Management
 - ✅ Housekeeping Module
 
-#### 🍽️ Food Passport & Traceability
-- ✅ Product Tracking
-- ✅ QR Code Traceability
-- ✅ Supply Chain Management
-- ✅ Certificate Management
-- ✅ Quality Control
-- ✅ Carbon Footprint Tracking
-- ✅ Blockchain Verification
-
 </td>
 <td width="50%">
-
-#### 💼 Software Sales Platform
-- ✅ Software License Management
-- ✅ License Activation System
-- ✅ Quotation Generation
-- ✅ Customer Management
-- ✅ Renewal Management
-- ✅ Support Ticketing
 
 #### 📊 Accounting System
 - ✅ Chart of Accounts
@@ -721,7 +700,6 @@ Thaiprompt-Affiliate/
 │   │   ├── TPIXStake.php
 │   │   ├── CryptoWallet.php
 │   │   ├── HotelBooking.php
-│   │   ├── SoftwareQuotation.php
 │   │   ├── TarotReading.php
 │   │   └── ... (370+ more models)
 │   ├── 📁 Notifications/                 # Push/Email notifications
@@ -735,7 +713,6 @@ Thaiprompt-Affiliate/
 │       ├── NotificationService.php      # (14,104 lines)
 │       ├── LicenseService.php
 │       ├── AICoreService.php
-│       ├── BlockchainRecordService.php
 │       ├── CacheManagementService.php
 │       └── ... (42+ more services)
 │
@@ -810,7 +787,6 @@ Thaiprompt-Affiliate/
 │   ├── user.php                        # (24KB) User dashboard
 │   ├── seller.php                      # (10KB) Seller routes
 │   ├── hotel-admin.php                 # (7KB) Hotel system
-│   ├── software_sales.php              # (7KB) Software sales
 │   ├── bot_automation.php              # (9KB) Bot automation
 │   ├── pos.php                         # (2KB) Point of sale
 │   └── console.php                     # Artisan commands
@@ -1001,23 +977,6 @@ hotel_room_types               -- ประเภทห้อง
 hotel_amenities                -- สิ่งอำนวยความสะดวก
 ```
 
-#### Food Passport Tables (20+)
-```sql
-food_products                  -- สินค้าอาหาร
-food_certifications            -- ใบรับรอง
-food_traceability              -- การติดตาม
-carbon_footprint_records       -- บันทึก carbon footprint
-quality_controls               -- การควบคุมคุณภาพ
-```
-
-#### Software Sales Tables (10+)
-```sql
-software_products              -- ซอฟต์แวร์
-software_licenses              -- ลิขสิทธิ์
-software_quotations            -- ใบเสนอราคา
-software_customers             -- ลูกค้า
-```
-
 #### Accounting Tables (15+)
 ```sql
 accounting_chart_of_accounts   -- ผังบัญชี
@@ -1120,7 +1079,6 @@ app/Services/
 │
 ├── LicenseService.php             // 🔐 License validation
 ├── AICoreService.php              // 🤖 AI processing
-├── BlockchainRecordService.php    // ⛓️ Blockchain integration
 ├── CacheManagementService.php     // 🚀 Cache optimization
 └── ... (42+ more services)
 ```
@@ -1962,36 +1920,7 @@ class Product extends Model {
 
 ---
 
-### 6️⃣ Food Passport & Traceability
-
-**เอกสาร:** [API Documentation - Food Passport](API-DOCS.md#food-passport)
-
-#### Traceability Chain
-```
-Farm/Producer
-    ↓ (QR Code)
-Processing Plant
-    ↓ (QR Code)
-Quality Control
-    ↓ (QR Code)
-Distribution Center
-    ↓ (QR Code)
-Retail Store
-    ↓ (QR Code)
-Consumer
-```
-
-#### Features
-- ✅ QR Code Generation
-- ✅ Blockchain Verification
-- ✅ Certificate Upload
-- ✅ Carbon Footprint Calculation
-- ✅ Supply Chain Tracking
-- ✅ Quality Audit Logs
-
----
-
-### 7️⃣ Hotel Booking System
+### 6️⃣ Hotel Booking System
 
 #### Booking Flow
 ```
@@ -2699,9 +2628,7 @@ php artisan app:update
 - **[VIDEO_REWARD_SYSTEM_README.md](VIDEO_REWARD_SYSTEM_README.md)** - Video rewards
 
 #### 🏨 Industry Solutions
-- **[SOFTWARE_SALES_SYSTEM.md](SOFTWARE_SALES_SYSTEM.md)** - Software sales
 - **[README-ACCOUNTING.md](README-ACCOUNTING.md)** - Accounting system
-- **API Documentation (Food Passport in API-DOCS.md)**
 
 #### 🔧 System & Utilities
 - **[API-DOCS.md](API-DOCS.md)** - Complete API reference

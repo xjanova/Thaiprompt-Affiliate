@@ -1,9 +1,11 @@
 /**
- * ชำระเงินตลาดสด (ร้านเดียว) — POST /fresh-market/orders {seller_id, ...} แบบ "จากตะกร้า"
+ * ชำระเงินตลาดไทยพร้อม (ร้านเดียว) — POST /fresh-market/orders {seller_id, ...} แบบ "จากตะกร้า"
  *
  * - รับของ: ไรเดอร์ส่ง (ปักหมุดด้วย GPS / ที่อยู่ที่บันทึกไว้ / แตะแผนที่) หรือ นัดรับที่ร้าน
  * - ค่าส่งไรเดอร์: GET /cart/quote ทุกครั้งที่หมุดเปลี่ยน (หน่วง 500ms) · นอกระยะ → เสนอนัดรับแทน
- * - จ่าย: กระเป๋าเงิน / เก็บเงินปลายทาง (ตาม config ของระบบ)
+ * - จ่าย: กระเป๋าเงินเท่านั้น (🚫 2026-12-17 ยกเลิกเก็บเงินปลายทาง — ยอดไม่พอให้เติมเงินเข้ากระเป๋าก่อน)
+ *         · 🪙 เหรียญ TPIX (config.tpix.enabled + รู้ราคา) → ได้ใบเสนอยอด แล้วไปหน้า /tpix-pay/{reference}
+ *           ได้เหรียญแล้ว server เติมเข้ากระเป๋าแล้วสั่งด้วยกระเป๋าเงินให้ (escrow เหมือนจ่ายด้วยกระเป๋า)
  * - ไรเดอร์ส่ง: ต้องได้ค่าส่ง (quote ready + ส่งได้) ก่อนถึงสั่งได้ — คำนวณไม่สำเร็จ = ปุ่มกลายเป็น "คำนวณค่าส่งใหม่"
  *   (กันกล่องยืนยันตัดเงินแสดงยอดที่ยังไม่รวมค่าส่ง ขณะที่ server คิดค่าส่งเองแล้วตัดจริง)
  * - กันสั่งซ้ำ: ปุ่มล็อกระหว่างส่ง + server ล้างตะกร้าร้านนั้นในธุรกรรมเดียว (กดซ้ำ = CART_EMPTY)
@@ -56,6 +58,7 @@ import {
   getShop,
   getTaladsodConfig,
   placeFmOrderFromCart,
+  startFmTpixCheckout,
   type FmConfig,
   type FmDeliveryType,
   type FmOrder,
@@ -64,7 +67,7 @@ import {
   type FmShopDetail,
 } from '@/services/api/taladsodApi';
 import { getAddresses, type Address } from '@/services/api/shopApi';
-import { formatDistance, formatDuration } from '@/services/location';
+import { calculateDistance, formatDistance } from '@/services/location';
 import {
   EscrowNotice,
   RiderChoiceBlock,
@@ -72,18 +75,28 @@ import {
   RiderRouteBlock,
   type RiderQuoteView,
 } from '@/components/checkout/RiderDeliveryPanel';
-import { getFavoriteRiders, DEFAULT_LOCK_MIN_HEARTS } from '@/services/api/riderSocialApi';
-import type { PersonCard } from '@/services/api/handoverApi';
+import { quoteTimeText } from '@/components/checkout/deliveryTime';
+import { getRiderLockOptions, DEFAULT_LOCK_MIN_HEARTS, type LockOptionRider } from '@/services/api/riderSocialApi';
 import { isPreferredChoiceValid, usePreferredRiderStore } from '@/stores/preferredRiderStore';
 import { promptProfilePhoto } from '@/components/people/profilePhotoPrompt';
+import { guardKycRequired } from '@/services/ekyc/kycGate';
+import { estimateTpixTotal, formatTpix, rememberTpixPayment } from '@/services/api/tpixApi';
+import { useTpixSpot } from '@/stores/tpixPriceStore';
+import { IS_PLAY_BUILD } from '@/config/distribution';
 import { useTheme, radii, spacing, typography } from '@/theme';
 
 type Pin = { latitude: number; longitude: number; source: 'gps' | 'saved' | 'map' };
+/** วิธีจ่ายบนหน้านี้ = วิธีของตลาดไทยพร้อม + เหรียญ TPIX (เส้นแยก: ได้ใบเสนอยอดก่อน) */
+type PayChoice = FmPaymentMethod | 'tpix';
 
-/** แปลงค่าส่งตลาดสด → รูปแบบที่ชิ้นส่วนหน้าชำระเงินใช้ */
+/** แปลงค่าส่งตลาดไทยพร้อม → รูปแบบที่ชิ้นส่วนหน้าชำระเงินใช้ */
 const toRiderView = (q: FmQuote): RiderQuoteView => ({
   distance_km: q.distance_km,
   estimated_minutes: q.estimated_duration_minutes,
+  prep_minutes: q.prep_minutes,
+  rider_to_shop_minutes: q.rider_to_shop_minutes,
+  eta_min_minutes: q.eta_min_minutes,
+  eta_max_minutes: q.eta_max_minutes,
   distance_source: q.distance_source,
   route_polyline: q.route_polyline,
   buyer_fee: q.buyer_fee,
@@ -119,10 +132,12 @@ export default function TaladsodCheckoutScreen() {
 
   const [config, setConfig] = useState<FmConfig | null>(null);
   const [configError, setConfigError] = useState<string | null>(null);
+  /** โหลดตะกร้าไม่สำเร็จ (ยังไม่มีตะกร้าในเครื่อง) → แสดงข้อความ + ปุ่มลองใหม่ แทนวงหมุนไม่รู้จบ */
+  const [cartError, setCartError] = useState<string | null>(null);
   const [shop, setShop] = useState<FmShopDetail | null>(null);
   const [addresses, setAddresses] = useState<Address[]>([]);
   const [deliveryType, setDeliveryType] = useState<FmDeliveryType>('rider');
-  const [payment, setPayment] = useState<FmPaymentMethod>('wallet');
+  const [payment, setPayment] = useState<PayChoice>('wallet');
   const [pin, setPin] = useState<Pin | null>(null);
   const [selectedAddressId, setSelectedAddressId] = useState<number | null>(null);
   const [addressText, setAddressText] = useState('');
@@ -136,9 +151,10 @@ export default function TaladsodCheckoutScreen() {
   const [done, setDone] = useState(false);
 
   // ไรเดอร์คนโปรด (ล็อกเรียก)
-  const [lockable, setLockable] = useState<PersonCard[]>([]);
+  // 💛 (2026-12-20) คนโปรดที่ล็อกกับร้านนี้ได้ + สถานะว่างตอนนี้ (GET /riders/lock-options) — ล็อกได้เฉพาะคนที่ว่าง
+  const [lockable, setLockable] = useState<LockOptionRider[]>([]);
   const [favoritesLoading, setFavoritesLoading] = useState(false);
-  const [lockMinHearts, setLockMinHearts] = useState(DEFAULT_LOCK_MIN_HEARTS);
+  const [lockOfferSeconds, setLockOfferSeconds] = useState(60);
   const [preferredRiderId, setPreferredRiderId] = useState<number | null>(null);
   const favoritesLoadedRef = useRef(false);
 
@@ -147,6 +163,8 @@ export default function TaladsodCheckoutScreen() {
   const attemptsRef = useRef(0);
   const placingRef = useRef(false);
   const defaultsAppliedRef = useRef(false);
+  /** ข้อความที่อยู่ที่เติมให้อัตโนมัติจากที่อยู่ที่บันทึกไว้ + พิกัดของที่อยู่นั้น (null = ผู้ซื้อพิมพ์เอง) */
+  const savedAddressRef = useRef<{ text: string; latitude: number; longitude: number } | null>(null);
 
   // ---------- โหลดข้อมูลตั้งต้น ----------
   const loadConfig = useCallback(async () => {
@@ -160,10 +178,25 @@ export default function TaladsodCheckoutScreen() {
     }
   }, [mountedRef]);
 
+  const loadCart = useCallback(async () => {
+    setCartError(null);
+    const res = await useTaladsodCartStore
+      .getState()
+      .refresh()
+      .catch(() => null);
+    if (!mountedRef.current) return;
+    if (!res || !res.success) setCartError(res?.message || 'โหลดตะกร้าไม่สำเร็จ ตรวจสอบอินเทอร์เน็ตแล้วลองใหม่นะ');
+  }, [mountedRef]);
+
+  /** ลองใหม่จากหน้าข้อผิดพลาด: โหลดตะกร้า + ตั้งค่าที่ยังขาด */
+  const retryInitial = useCallback(async () => {
+    await Promise.all([loadCart(), config ? Promise.resolve() : loadConfig()]);
+  }, [loadCart, loadConfig, config]);
+
   useEffect(() => {
     if (!isAuthenticated || !sellerId) return;
     loadConfig();
-    useTaladsodCartStore.getState().refresh().catch(() => {});
+    loadCart();
     getShop(sellerId).then((res) => {
       if (mountedRef.current && res.success) setShop(res.data);
     });
@@ -177,7 +210,7 @@ export default function TaladsodCheckoutScreen() {
         baselineOrderIdRef.current = res.data.orders.reduce((max, o) => Math.max(max, o.id), 0);
       }
     });
-  }, [isAuthenticated, sellerId, loadConfig, mountedRef]);
+  }, [isAuthenticated, sellerId, loadConfig, loadCart, mountedRef]);
 
   const pinnedAddresses = useMemo(
     () => addresses.filter((a) => a.has_location && Number.isFinite(Number(a.latitude)) && Number.isFinite(Number(a.longitude))),
@@ -186,9 +219,28 @@ export default function TaladsodCheckoutScreen() {
 
   const chooseAddress = useCallback((a: Address) => {
     setSelectedAddressId(a.id);
+    const text = a.full_address || [a.address_line_1, a.district, a.province].filter(Boolean).join(' ');
     setPin({ latitude: Number(a.latitude), longitude: Number(a.longitude), source: 'saved' });
-    setAddressText(a.full_address || [a.address_line_1, a.district, a.province].filter(Boolean).join(' '));
+    setAddressText(text);
+    savedAddressRef.current = { text, latitude: Number(a.latitude), longitude: Number(a.longitude) };
     setAddressError(null);
+  }, []);
+
+  /**
+   * หมุดจุดส่งถูกย้าย (GPS / แตะแผนที่) — ถ้าย้ายไปไกลจากที่อยู่ที่บันทึกไว้เกิน 150 ม. แต่ข้อความยังเป็นของที่อยู่เดิม
+   * → ล้างข้อความให้กรอกใหม่ (ค่าส่งคิดตามหมุด แต่ไรเดอร์อ่านข้อความด้วย: เดิมค่าส่งคิดไปออฟฟิศ ไรเดอร์เห็นที่อยู่บ้าน)
+   * ขยับหมุดเล็กน้อยเพื่อให้ตรงประตูบ้าน ไม่ล้าง
+   */
+  const detachSavedAddressText = useCallback((latitude: number, longitude: number, currentText: string) => {
+    const saved = savedAddressRef.current;
+    if (!saved) return;
+    const movedM = calculateDistance(saved.latitude, saved.longitude, latitude, longitude) * 1000;
+    if (movedM <= 150) return;
+    savedAddressRef.current = null;
+    if (currentText.trim() === saved.text.trim()) {
+      setAddressText('');
+      setAddressError('หมุดจุดส่งย้ายไปที่ใหม่แล้ว บอกที่อยู่หรือจุดสังเกตของจุดนี้ให้ไรเดอร์หน่อยนะ');
+    }
   }, []);
 
   // ค่าเริ่มต้นครั้งแรก: ไรเดอร์ถ้าเปิดใช้ · จ่ายด้วยกระเป๋าถ้ามี · ที่อยู่หลักที่ปักหมุดแล้ว
@@ -196,7 +248,7 @@ export default function TaladsodCheckoutScreen() {
     if (!config || defaultsAppliedRef.current) return;
     defaultsAppliedRef.current = true;
     setDeliveryType(config.rider_enabled ? 'rider' : 'pickup');
-    setPayment(config.payment_methods.includes('wallet') ? 'wallet' : config.payment_methods[0] || 'cod');
+    setPayment('wallet');
   }, [config]);
 
   useEffect(() => {
@@ -235,27 +287,29 @@ export default function TaladsodCheckoutScreen() {
     selectionHaptic();
     setPin({ latitude: coords.latitude, longitude: coords.longitude, source: 'gps' });
     setSelectedAddressId(null);
+    detachSavedAddressText(coords.latitude, coords.longitude, addressText);
   };
 
   // ---------- ไรเดอร์คนโปรด ----------
   const loadFavorites = useCallback(async () => {
-    if (!isAuthenticated) return;
+    if (!isAuthenticated || !sellerId) return;
+    favoritesLoadedRef.current = true;
     setFavoritesLoading(true);
-    const res = await getFavoriteRiders();
+    const res = await getRiderLockOptions('fresh-market', sellerId);
     if (!mountedRef.current) return;
     setFavoritesLoading(false);
-    favoritesLoadedRef.current = true;
     if (!res.success) return; // โหลดไม่ได้ = จับคู่อัตโนมัติอย่างเดียว
-    setLockMinHearts(res.data.lock_min_hearts);
-    const list = res.data.riders.filter((r) => r.can_lock);
+    setLockOfferSeconds(res.data.lock_seconds);
+    const list = res.data.riders;
     setLockable(list);
+    const free = (id: number) => list.some((r) => r.id === id && r.availability?.lockable !== false);
     const stored = usePreferredRiderStore.getState().validFor(userId);
     setPreferredRiderId((prev) => {
-      if (prev && list.some((r) => r.id === prev)) return prev;
-      if (stored && list.some((r) => r.id === stored.rider.id)) return stored.rider.id;
+      if (prev && free(prev)) return prev;
+      if (stored && free(stored.rider.id)) return stored.rider.id;
       return null;
     });
-  }, [isAuthenticated, userId, mountedRef]);
+  }, [isAuthenticated, userId, sellerId, mountedRef]);
 
   useEffect(() => {
     if (deliveryType !== 'rider' || favoritesLoadedRef.current) return;
@@ -267,10 +321,14 @@ export default function TaladsodCheckoutScreen() {
   useEffect(() => {
     // ของบัญชีนี้ + ไม่เกิน 2 ชั่วโมง (เกณฑ์เดียวกับ validFor — M5)
     if (!isPreferredChoiceValid(preferredChoice, userId)) return;
-    if (lockable.some((r) => r.id === preferredChoice.rider.id)) {
-      setPreferredRiderId(preferredChoice.rider.id);
+    const known = lockable.find((r) => r.id === preferredChoice.rider.id);
+    if (known) {
+      // อยู่ในรายการแต่ไม่ว่างตอนนี้ (ติดงาน/ออฟไลน์) → เลือกไม่ได้
+      if (known.availability?.lockable !== false) setPreferredRiderId(preferredChoice.rider.id);
     } else if (preferredChoice.rider.can_lock && favoritesLoadedRef.current) {
-      setLockable((prev) => [preferredChoice.rider, ...prev.filter((r) => r.id !== preferredChoice.rider.id)]);
+      // ไม่รู้คะแนน = ไม่แสดงบรรทัดดาว (ไม่ใส่ 0 ให้ดูเหมือนไม่มีคะแนน)
+      const extra = { ...preferredChoice.rider, is_favorite: false } as LockOptionRider;
+      setLockable((prev) => [extra, ...prev.filter((r) => r.id !== extra.id)]);
       setPreferredRiderId(preferredChoice.rider.id);
     }
   }, [preferredChoice, userId, lockable]);
@@ -285,22 +343,38 @@ export default function TaladsodCheckoutScreen() {
   const readyQuote = deliveryType === 'rider' && quote.state === 'ready' && quote.quote.available ? quote.quote : null;
   // ค่าส่งที่ผู้ซื้อจ่ายจริง (ร้านออกค่าส่งให้ = 0) — server คิดเองอีกครั้งตอนสั่ง
   const fee = readyQuote ? readyQuote.buyer_fee : 0;
-  /** ส่งด้วยไรเดอร์แต่ server บอกว่าเก็บเงินปลายทางไม่ได้ (ต้องชำระก่อน เงินพักไว้) */
-  const codBlockedReason =
-    deliveryType === 'rider' && readyQuote?.cod && !readyQuote.cod.available
-      ? readyQuote.cod.reason || 'ส่งด้วยไรเดอร์ต้องชำระก่อน เงินพักไว้ปลอดภัยจนคุณได้รับของ'
-      : null;
   const lockRiderId = deliveryType === 'rider' && preferredRiderId ? preferredRiderId : null;
 
+  // 🚫 ไม่มีเก็บเงินปลายทางแล้ว — ค่าเก่าที่ค้างอยู่ → กลับไปกระเป๋าเงิน
   useEffect(() => {
-    if (codBlockedReason && payment === 'cod') setPayment('wallet');
-  }, [codBlockedReason, payment]);
+    if (payment === 'cod') setPayment('wallet');
+  }, [payment]);
   /** ไรเดอร์ส่งแต่ยังไม่รู้ค่าส่ง → ยอดรวมบนจอยังไม่รวมค่าส่ง (ห้ามใช้ยืนยันตัดเงิน) */
   const feePending = deliveryType === 'rider' && !(quote.state === 'ready' && quote.quote.available);
   const quoteFailed = deliveryType === 'rider' && !!pin && quote.state === 'error';
   const quotePending = deliveryType === 'rider' && !!pin && (quote.state === 'loading' || quote.state === 'idle');
   const total = Math.round((subtotal + fee) * 100) / 100;
-  const methods: FmPaymentMethod[] = config?.payment_methods.length ? config.payment_methods : ['wallet', 'cod'];
+  // 🚫 (2026-12-17) ไม่มีเก็บเงินปลายทาง — ตัด cod ทิ้งแม้ server รุ่นเก่ายังส่งมา (server รุ่นใหม่ปฏิเสธ cod อยู่แล้ว)
+  const serverMethods = (config?.payment_methods ?? []).filter((m) => m !== 'cod');
+  const methods: FmPaymentMethod[] = serverMethods.length ? serverMethods : ['wallet'];
+
+  // 🪙 เหรียญ TPIX: server เปิดรับ + รู้ราคาสด · ยอดเกินเพดาน = ซ่อนตัวเลือก (server ตรวจซ้ำเสมอ)
+  const { spot: tpixSpot } = useTpixSpot(isAuthenticated);
+  const tpixMax = config?.tpix.max_per_payment_thb ?? null;
+  const tpixOverCap = tpixMax !== null && total > tpixMax;
+  // build Google Play: ซ่อนการชำระ/แสดงเหรียญ TPIX ทั้งหมด (ยื่นนโยบายคริปโตกับ Play ทีหลัง) — config/distribution.ts
+  const tpixOn = !IS_PLAY_BUILD && !!config?.tpix.enabled && !!tpixSpot;
+  const tpixEstimate = estimateTpixTotal(total, tpixSpot?.price_thb ?? null);
+  const tpixCaption = tpixOverCap
+    ? `จ่ายด้วยเหรียญได้ไม่เกิน ${formatBaht(tpixMax ?? 0)} ต่อรายการ`
+    : tpixEstimate !== null && tpixSpot
+      ? `≈ ${formatTpix(tpixEstimate)} TPIX · 1 TPIX = ${tpixSpot.price_thb_display}`
+      : 'โอนเหรียญบนเชน TPIX ระบบยืนยันให้อัตโนมัติ';
+
+  // ปิดรับ TPIX / ยอดเกินเพดานระหว่างอยู่หน้านี้ → กลับไปกระเป๋าเงิน
+  useEffect(() => {
+    if (payment === 'tpix' && config && (!config.tpix.enabled || tpixOverCap)) setPayment('wallet');
+  }, [payment, config, tpixOverCap]);
 
   // ---------- กู้ผลเมื่อไม่แน่ใจว่าสั่งสำเร็จ ----------
   const findPlacedOrder = async (startedAt: number): Promise<FmOrder | null> => {
@@ -328,8 +402,10 @@ export default function TaladsodCheckoutScreen() {
   const validate = (): string | null => {
     if (!shopCart || shopCart.lines_count === 0) return 'ตะกร้าของร้านนี้ว่างแล้ว';
     if (!shopCart.can_checkout) return shopCart.is_open ? 'มีรายการที่สั่งไม่ได้ กลับไปแก้ในตะกร้าก่อนนะ' : 'ร้านปิดอยู่ตอนนี้';
-    if (!methods.includes(payment)) return 'เลือกวิธีชำระเงินก่อนนะ';
-    if (payment === 'cod' && codBlockedReason) return codBlockedReason;
+    if (payment === 'tpix') {
+      if (!tpixOn) return 'ตอนนี้ยังจ่ายด้วยเหรียญ TPIX ไม่ได้ เลือกวิธีอื่นก่อนนะ';
+      if (tpixOverCap) return `จ่ายด้วยเหรียญ TPIX ได้ไม่เกิน ${formatBaht(tpixMax ?? 0)} ต่อรายการ`;
+    } else if (!methods.includes(payment)) return 'เลือกวิธีชำระเงินก่อนนะ';
     if (deliveryType === 'rider') {
       if (!pin) return 'ปักหมุดจุดส่งก่อนนะ';
       if (addressText.trim().length < ADDRESS_MIN) {
@@ -361,7 +437,7 @@ export default function TaladsodCheckoutScreen() {
     );
   };
 
-  const handleFailure = async (code: string, message: string, status: number, startedAt: number) => {
+  const handleFailure = async (code: string, message: string, status: number, startedAt: number, data?: unknown) => {
     // ไม่แน่ใจว่า server สร้างออเดอร์ไปแล้วหรือยัง → เช็คก่อน
     const uncertain = status === 0 || status >= 500;
     if (uncertain || (code === 'CART_EMPTY' && attemptsRef.current > 1)) {
@@ -382,6 +458,12 @@ export default function TaladsodCheckoutScreen() {
 
     resultHaptic('error');
     switch (code) {
+      case 'PRICE_CHANGED':
+        // ยอดที่ server จะตัดมากกว่ายอดบนจอ → ยังไม่ได้ตัดเงิน โหลดตะกร้า + ค่าส่งล่าสุดให้ดูก่อนยืนยันใหม่
+        useTaladsodCartStore.getState().refresh().catch(() => {});
+        setQuoteNonce((n) => n + 1);
+        Alert.alert('ยอดชำระเปลี่ยน', `${message} ยังไม่ได้ตัดเงิน ตรวจยอดล่าสุดบนจอแล้วกดยืนยันอีกครั้งนะ`);
+        return;
       case 'SHOP_CLOSED':
         Alert.alert('ร้านเพิ่งปิด', 'ร้านปิดรับออเดอร์แล้ว ติดตามร้านไว้ ร้านเปิดเมื่อไหร่เราจะแจ้งทันที', [
           { text: 'ไว้ก่อน', style: 'cancel' },
@@ -398,13 +480,16 @@ export default function TaladsodCheckoutScreen() {
       case 'INSUFFICIENT_BALANCE':
         Alert.alert('ยอดในกระเป๋าไม่พอ', message, [
           { text: 'ไว้ก่อน', style: 'cancel' },
-          // ส่งด้วยไรเดอร์ต้องจ่ายก่อน → ไม่เสนอทางเลือกจ่ายปลายทางที่ใช้ไม่ได้ (U9)
-          ...(methods.includes('cod') && !codBlockedReason ? [{ text: 'จ่ายปลายทางแทน', onPress: () => setPayment('cod') }] : []),
           { text: 'เติมเงิน', onPress: () => router.push('/wallet-topup' as never) },
         ]);
         return;
       case 'COD_NOT_AVAILABLE':
-        Alert.alert('ยังเก็บเงินปลายทางไม่ได้', message, [{ text: 'จ่ายด้วยกระเป๋าเงิน', onPress: () => setPayment('wallet') }]);
+        // ไม่มีเก็บเงินปลายทางแล้ว → ให้เติมเงินเข้ากระเป๋าแล้วจ่ายด้วยกระเป๋าเงิน
+        setPayment('wallet');
+        Alert.alert('ไม่รับชำระเงินปลายทาง', message, [
+          { text: 'ไว้ก่อน', style: 'cancel' },
+          { text: 'เติมเงิน', onPress: () => router.push('/wallet-topup' as never) },
+        ]);
         return;
       case 'RIDER_LOCK_NOT_ALLOWED':
         // สิทธิ์ล็อกเรียกเปลี่ยนไปแล้ว → กลับไปจับคู่อัตโนมัติ ให้ผู้ซื้อกดสั่งใหม่เอง
@@ -415,6 +500,11 @@ export default function TaladsodCheckoutScreen() {
         return;
       case 'PROFILE_PHOTO_REQUIRED':
         promptProfilePhoto('checkout');
+        return;
+      case 'KYC_REQUIRED':
+        // ผู้ซื้อไม่ต้องยืนยันตัวตนแล้ว (2026-12-23) — รับไว้เผื่อ server รุ่นเก่า: เปิด sheet แล้วกลับมาหน้านี้
+        // ส่ง data ด้วย: data.kyc_status = pending → sheet บอก "กำลังตรวจสอบ" แทนปุ่มเริ่มยืนยันตัวตน
+        guardKycRequired({ success: false, code, message, data }, 'checkout');
         return;
       case 'WALLET_INACTIVE':
       case 'PAYMENT_METHOD_DISABLED':
@@ -474,6 +564,33 @@ export default function TaladsodCheckoutScreen() {
     attemptsRef.current += 1;
     const startedAt = Date.now();
     try {
+      // 🪙 เหรียญ TPIX: ออกใบเสนอยอด (ยังไม่มีออเดอร์ · ตะกร้ายังอยู่) → หน้าจ่าย TPIX
+      if (payment === 'tpix') {
+        const quoteRes = await startFmTpixCheckout({
+          seller_id: sellerId,
+          delivery_type: deliveryType,
+          delivery_address: deliveryType === 'rider' ? addressText.trim() : undefined,
+          buyer_latitude: deliveryType === 'rider' ? pin?.latitude : undefined,
+          buyer_longitude: deliveryType === 'rider' ? pin?.longitude : undefined,
+          delivery_notes: notes.trim() || undefined,
+          preferred_rider_id: lockRiderId ?? undefined,
+        });
+        if (!mountedRef.current) return;
+        if (quoteRes.success) {
+          rememberTpixPayment(quoteRes.data);
+          router.push(`/tpix-pay/${quoteRes.data.reference}?from=taladsod` as never);
+          return;
+        }
+        // ยังไม่มีออเดอร์/ไม่ตัดเงินแน่นอน (ได้แค่ใบเสนอยอด) → บอกเหตุผลตรง ๆ
+        if (quoteRes.code.startsWith('TPIX_') || quoteRes.status === 0 || quoteRes.status >= 500) {
+          resultHaptic('error');
+          Alert.alert('ออกยอดเหรียญ TPIX ไม่สำเร็จ', quoteRes.message);
+          return;
+        }
+        await handleFailure(quoteRes.code, quoteRes.message, quoteRes.status, startedAt, quoteRes.data);
+        return;
+      }
+
       const res = await placeFmOrderFromCart({
         seller_id: sellerId,
         delivery_type: deliveryType,
@@ -483,6 +600,8 @@ export default function TaladsodCheckoutScreen() {
         buyer_longitude: deliveryType === 'rider' ? pin?.longitude : undefined,
         delivery_notes: notes.trim() || undefined,
         preferred_rider_id: lockRiderId ?? undefined,
+        // 💰 ยอดบนจอตอนกดยืนยัน (ยอดสินค้า + ค่าส่ง จาก server ทั้งคู่) — ราคา/ค่าส่งขึ้นระหว่างเปิดหน้าค้าง = ไม่ตัดเงิน
+        expected_total: feePending ? undefined : total,
       });
       if (!mountedRef.current) return;
       if (res.success && res.data.id > 0) {
@@ -491,7 +610,7 @@ export default function TaladsodCheckoutScreen() {
         goToOrder(res.data);
         return;
       }
-      if (!res.success) await handleFailure(res.code, res.message, res.status, startedAt);
+      if (!res.success) await handleFailure(res.code, res.message, res.status, startedAt, res.data);
     } finally {
       placingRef.current = false;
       if (mountedRef.current) setPlacing(false);
@@ -542,6 +661,23 @@ export default function TaladsodCheckoutScreen() {
     );
   }
 
+  // โหลดตะกร้าไม่สำเร็จและยังไม่มีข้อมูลร้านนี้ในเครื่อง → บอกผู้ใช้ + ลองใหม่ (เดิมหมุนค้างไม่รู้จบ)
+  if (!shopCart && cartError) {
+    return (
+      <Screen title="ยืนยันคำสั่งซื้อ" scroll={false}>
+        <EmptyState
+          variant="error"
+          title="โหลดตะกร้าไม่สำเร็จ"
+          message={cartError}
+          actionLabel="ลองใหม่"
+          onAction={retryInitial}
+          secondaryActionLabel="ไปที่ตะกร้า"
+          onSecondaryAction={() => router.replace('/taladsod/cart' as never)}
+        />
+      </Screen>
+    );
+  }
+
   if (!shopCart || (!config && !configError)) {
     return (
       <Screen title="ยืนยันคำสั่งซื้อ" scroll={false}>
@@ -550,7 +686,7 @@ export default function TaladsodCheckoutScreen() {
     );
   }
 
-  const shopName = shopCart.seller?.shop_name || shop?.shop_name || 'ร้านตลาดสด';
+  const shopName = shopCart.seller?.shop_name || shop?.shop_name || 'ร้านตลาดไทยพร้อม';
   const shopLoc = shop?.presence.location || null;
   // ความสูงแถบล่าง (แถวสรุป + ปุ่มใหญ่) — ใช้เว้นที่ท้ายเนื้อหาไม่ให้ถูกบัง
   const barHeight = 124 + insets.bottom;
@@ -625,7 +761,7 @@ export default function TaladsodCheckoutScreen() {
               <Text style={[typography.caption, { color: colors.textMuted }]}>
                 {[
                   q.distance_km !== null ? formatDistance(q.distance_km) : null,
-                  q.estimated_duration_minutes ? `~${formatDuration(q.estimated_duration_minutes)}` : null,
+                  quoteTimeText(toRiderView(q)),
                 ]
                   .filter(Boolean)
                   .join(' · ')}
@@ -638,7 +774,7 @@ export default function TaladsodCheckoutScreen() {
             <PriceText amount={q.buyer_fee} size="md" tone="success" />
           )}
         </View>
-        {/* เส้นทางวาดบนแผนที่ปักหมุดด้านบนแล้ว → ที่นี่แสดงป้ายคิดตามถนน + ระยะ/เวลา/ส่งถึงราว */}
+        {/* เส้นทางวาดบนแผนที่ปักหมุดด้านบนแล้ว → ที่นี่แสดงป้ายคิดตามถนน + ระยะ/ช่วงส่ง/ได้ของใน */}
         <View style={styles.gapTop}>
           <RiderRouteBlock quote={toRiderView(q)} storeName={shopName} showMap={false} title="เส้นทางไรเดอร์" />
         </View>
@@ -647,7 +783,9 @@ export default function TaladsodCheckoutScreen() {
           selectedId={lockRiderId}
           onSelect={chooseRider}
           loading={favoritesLoading}
-          lockMinHearts={lockMinHearts}
+          lockOfferSeconds={lockOfferSeconds}
+          lockMinHearts={DEFAULT_LOCK_MIN_HEARTS}
+          onRefresh={loadFavorites}
           disabled={placing}
         />
       </>
@@ -732,6 +870,7 @@ export default function TaladsodCheckoutScreen() {
                     onPick={(c) => {
                       setPin({ ...c, source: 'map' });
                       setSelectedAddressId(null);
+                      detachSavedAddressText(c.latitude, c.longitude, addressText);
                     }}
                     openTargetId={null}
                     caption='แตะแผนที่หรือลากหมุด "จุดส่ง" เพื่อปรับจุดส่งให้ตรง'
@@ -804,35 +943,36 @@ export default function TaladsodCheckoutScreen() {
               </Notice>
             )}
             <View style={[styles.choiceRow, styles.gapTop]}>
-              {methods.map((m) => {
-                const blocked = m === 'cod' && !!codBlockedReason;
-                return (
-                  <ChoiceTile
-                    key={m}
-                    icon={m === 'wallet' ? 'wallet' : 'money'}
-                    title={m === 'wallet' ? 'กระเป๋าเงิน' : deliveryType === 'rider' ? 'เงินสดปลายทาง' : 'จ่ายสดที่ร้าน'}
-                    caption={
-                      blocked
-                        ? 'ใช้ไม่ได้กับไรเดอร์ส่ง'
-                        : m === 'wallet'
-                          ? deliveryType === 'rider'
-                            ? 'เงินพักไว้จนได้รับของ'
-                            : 'ตัดเงินทันที ยกเลิกได้คืนเงิน'
-                          : deliveryType === 'rider'
-                            ? 'จ่ายไรเดอร์ตอนรับของ'
-                            : 'จ่ายตอนไปรับของ'
-                    }
-                    selected={payment === m}
-                    disabled={blocked}
-                    onPress={() => !blocked && setPayment(m)}
-                    accessibilityLabel={m === 'wallet' ? 'จ่ายด้วยกระเป๋าเงิน' : `เก็บเงินปลายทาง${blocked ? ` ใช้ไม่ได้: ${codBlockedReason}` : ''}`}
-                  />
-                );
-              })}
+              {/* 🚫 (2026-12-17) ยกเลิกเก็บเงินปลายทาง — เหลือกระเป๋าเงิน (methods ตัด cod ทิ้งแล้ว) */}
+              {methods.map((m) => (
+                <ChoiceTile
+                  key={m}
+                  icon="wallet"
+                  title="กระเป๋าเงิน"
+                  caption={deliveryType === 'rider' ? 'เงินพักไว้จนได้รับของ' : 'ตัดเงินทันที ยกเลิกได้คืนเงิน'}
+                  selected={payment === m}
+                  onPress={() => setPayment(m)}
+                  accessibilityLabel="จ่ายด้วยกระเป๋าเงิน"
+                />
+              ))}
             </View>
-            {!!codBlockedReason && methods.includes('cod') && (
-              <Notice tone="info" icon="lock" style={styles.gapTop}>
-                {codBlockedReason}
+            {/* 🪙 เหรียญ TPIX — แสดงเมื่อ server เปิดรับ + รู้ราคา · คำนวณยอดประมาณสดจากราคา DEX */}
+            {tpixOn && (
+              <View style={[styles.choiceRow, styles.gapTop]}>
+                <ChoiceTile
+                  icon="coins"
+                  title="เหรียญ TPIX"
+                  caption={tpixCaption}
+                  selected={payment === 'tpix'}
+                  disabled={tpixOverCap}
+                  onPress={() => !tpixOverCap && setPayment('tpix')}
+                  accessibilityLabel={`จ่ายด้วยเหรียญ TPIX ${tpixCaption}`}
+                />
+              </View>
+            )}
+            {payment === 'tpix' && (
+              <Notice tone="info" icon="coins" style={styles.gapTop}>
+                กดแล้วไปหน้าโอนเหรียญ (ยอดตรงทุกหลัก) ได้รับเหรียญแล้วระบบเติมเข้ากระเป๋าเงินและสั่งให้ทันที ถ้าสั่งไม่สำเร็จ (เช่น ของหมดระหว่างโอน) ยอดจะอยู่ในกระเป๋าเงินของคุณ
               </Notice>
             )}
           </Card3D>
@@ -898,7 +1038,7 @@ export default function TaladsodCheckoutScreen() {
             </View>
           </Card3D>
 
-          {deliveryType === 'rider' && payment === 'wallet' && <EscrowNotice style={styles.gapTop} />}
+          {deliveryType === 'rider' && (payment === 'wallet' || payment === 'tpix') && <EscrowNotice style={styles.gapTop} />}
 
           {!shopCart.can_checkout && (
             <Notice tone="warning" onPress={() => router.replace('/taladsod/cart' as never)} style={styles.gapTop}>
@@ -921,8 +1061,10 @@ export default function TaladsodCheckoutScreen() {
                 <Icon name={deliveryType === 'rider' ? 'moped' : 'shopping-bag-open'} size={14} color={colors.textMuted} />
                 <Text style={[typography.caption, { color: colors.textMuted }]}>{deliveryType === 'rider' ? 'ไรเดอร์ส่ง' : 'นัดรับ'}</Text>
                 <View style={[styles.metaDot, { backgroundColor: colors.textFaint }]} />
-                <Icon name={payment === 'wallet' ? 'wallet' : 'money'} size={14} color={colors.textMuted} />
-                <Text style={[typography.caption, { color: colors.textMuted }]}>{payment === 'wallet' ? 'กระเป๋าเงิน' : 'เงินสด'}</Text>
+                <Icon name={payment === 'wallet' ? 'wallet' : payment === 'tpix' ? 'coins' : 'money'} size={14} color={colors.textMuted} />
+                <Text style={[typography.caption, { color: colors.textMuted }]}>
+                  {payment === 'wallet' ? 'กระเป๋าเงิน' : payment === 'tpix' ? 'เหรียญ TPIX' : 'เงินสด'}
+                </Text>
               </View>
               {feePending && <Text style={[typography.micro, { color: colors.warning }]}>ยังไม่รวมค่าส่ง</Text>}
             </View>
@@ -933,7 +1075,15 @@ export default function TaladsodCheckoutScreen() {
             <Button3D title="คำนวณค่าส่งใหม่" icon="arrows-clockwise" size="lg" variant="secondary" fullWidth onPress={retryQuote} />
           ) : (
             <Button3D
-              title={placing ? 'กำลังสั่ง…' : quotePending ? 'กำลังคำนวณค่าส่ง…' : `ยืนยันสั่ง ${formatBaht(total)}`}
+              title={
+                placing
+                  ? 'กำลังสั่ง…'
+                  : quotePending
+                    ? 'กำลังคำนวณค่าส่ง…'
+                    : payment === 'tpix'
+                      ? `ไปจ่ายด้วย TPIX ${formatBaht(total)}`
+                      : `ยืนยันสั่ง ${formatBaht(total)}`
+              }
               icon="check-circle"
               size="lg"
               fullWidth

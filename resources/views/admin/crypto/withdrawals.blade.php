@@ -1,324 +1,189 @@
-@extends('layouts.admin-v3')
+@extends('layouts.admin-royal')
 
-@section('title', 'Crypto Withdrawals Management')
+@section('title', 'คำขอถอนคริปโต')
 
 @section('content')
-<div class="space-y-6">
-    <!-- Header -->
-    <div class="bg-gradient-to-r from-orange-600 via-red-600 to-pink-600 rounded-2xl shadow-2xl p-8 text-white relative overflow-hidden">
-        <div class="absolute top-0 right-0 -mt-4 -mr-4 w-40 h-40 bg-white opacity-10 rounded-full"></div>
-        <div class="absolute bottom-0 left-0 -mb-4 -ml-4 w-32 h-32 bg-white opacity-10 rounded-full"></div>
-        <div class="relative z-10 flex items-center justify-between">
-            <div>
-                <h1 class="text-3xl font-bold mb-2">📤 Crypto Withdrawals Management</h1>
-                <p class="text-orange-100">จัดการคำขอถอนเงินสกุลเงินดิจิทัล</p>
-            </div>
-            <a href="{{ route('admin.crypto.dashboard') }}" class="bg-white bg-opacity-20 hover:bg-opacity-30 px-6 py-3 rounded-xl transition font-semibold">
-                ← กลับ Dashboard
-            </a>
-        </div>
-    </div>
+@php
+    $coin = fn ($v) => str_contains((string) $v, '.') ? rtrim(rtrim((string) $v, '0'), '.') : (string) $v;
+    $statusMap = [
+        'pending' => ['warning', 'fa-clock', 'รอดำเนินการ'], 'verifying' => ['info', 'fa-magnifying-glass', 'กำลังยืนยันตัวตน'],
+        'reviewing' => ['info', 'fa-magnifying-glass', 'กำลังตรวจสอบ'], 'approved' => ['info', 'fa-circle-check', 'อนุมัติแล้ว'],
+        'processing' => ['info', 'fa-spinner', 'กำลังดำเนินการ'], 'broadcasted' => ['info', 'fa-tower-broadcast', 'ส่งเข้าเครือข่ายแล้ว'],
+        'confirming' => ['info', 'fa-spinner', 'รอการยืนยัน'], 'completed' => ['success', 'fa-circle-check', 'เสร็จสิ้น'],
+        'rejected' => ['danger', 'fa-ban', 'ปฏิเสธ'], 'cancelled' => ['neutral', 'fa-ban', 'ยกเลิก'],
+        'failed' => ['danger', 'fa-circle-xmark', 'ล้มเหลว'],
+        'sending' => ['info', 'fa-spinner', 'กำลังส่ง'], 'send_review' => ['danger', 'fa-triangle-exclamation', 'ต้องตรวจการส่ง'],
+    ];
+@endphp
+<x-royal.page-header title="คำขอถอนคริปโต" icon="fa-circle-arrow-up" sub="ตรวจที่อยู่ปลายทางก่อนอนุมัติ อนุมัติแล้วระบบส่งธุรกรรมขึ้นบล็อกเชนทันที" />
 
-    <!-- Statistics -->
-    @if(isset($stats) && is_array($stats))
-    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-        <div class="bg-gradient-to-br from-yellow-500 to-orange-600 rounded-2xl shadow-xl p-6 text-white">
-            <div class="text-3xl mb-2">⏳</div>
-            <p class="text-white text-opacity-80 text-sm mb-1">รอดำเนินการ</p>
-            <p class="text-4xl font-bold">{{ $stats['pending'] ?? 0 }}</p>
-        </div>
-
-        <div class="bg-gradient-to-br from-blue-500 to-indigo-600 rounded-2xl shadow-xl p-6 text-white">
-            <div class="text-3xl mb-2">🔍</div>
-            <p class="text-white text-opacity-80 text-sm mb-1">กำลังตรวจสอบ</p>
-            <p class="text-4xl font-bold">{{ $stats['reviewing'] ?? 0 }}</p>
-        </div>
-
-        <div class="bg-gradient-to-br from-green-500 to-emerald-600 rounded-2xl shadow-xl p-6 text-white">
-            <div class="text-3xl mb-2">✅</div>
-            <p class="text-white text-opacity-80 text-sm mb-1">อนุมัติแล้ว</p>
-            <p class="text-4xl font-bold">{{ $stats['approved'] ?? 0 }}</p>
-        </div>
-
-        <div class="bg-gradient-to-br from-red-500 to-pink-600 rounded-2xl shadow-xl p-6 text-white">
-            <div class="text-3xl mb-2">❌</div>
-            <p class="text-white text-opacity-80 text-sm mb-1">ปฏิเสธ</p>
-            <p class="text-4xl font-bold">{{ $stats['rejected'] ?? 0 }}</p>
-        </div>
-    </div>
-    @endif
-
-    <!-- Filters -->
-    <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-xl p-6">
-        <h3 class="text-lg font-bold text-gray-900 dark:text-white mb-4">🔍 ตัวกรอง</h3>
-        <form method="GET" class="grid grid-cols-1 md:grid-cols-4 gap-4">
-            <div>
-                <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">สถานะ</label>
-                <select name="status" class="w-full px-4 py-2 border border-gray-300 dark:border-slate-600 dark:bg-slate-700 dark:text-white rounded-lg focus:ring-2 focus:ring-orange-500">
-                    <option value="">ทั้งหมด</option>
-                    <option value="pending" {{ request('status') == 'pending' ? 'selected' : '' }}>⏳ รอดำเนินการ</option>
-                    <option value="reviewing" {{ request('status') == 'reviewing' ? 'selected' : '' }}>🔍 กำลังตรวจสอบ</option>
-                    <option value="approved" {{ request('status') == 'approved' ? 'selected' : '' }}>✅ อนุมัติแล้ว</option>
-                    <option value="processing" {{ request('status') == 'processing' ? 'selected' : '' }}>⚙️ กำลังดำเนินการ</option>
-                    <option value="completed" {{ request('status') == 'completed' ? 'selected' : '' }}>✔️ เสร็จสิ้น</option>
-                    <option value="rejected" {{ request('status') == 'rejected' ? 'selected' : '' }}>❌ ปฏิเสธ</option>
-                    <option value="failed" {{ request('status') == 'failed' ? 'selected' : '' }}>⚠️ ล้มเหลว</option>
-                </select>
-            </div>
-
-            <div>
-                <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">สกุลเงิน</label>
-                <select name="currency" class="w-full px-4 py-2 border border-gray-300 dark:border-slate-600 dark:bg-slate-700 dark:text-white rounded-lg focus:ring-2 focus:ring-orange-500">
-                    <option value="">ทั้งหมด</option>
-                    @foreach($currencies as $currency)
-                        <option value="{{ $currency->code }}" {{ request('currency') == $currency->code ? 'selected' : '' }}>
-                            {{ $currency->code }} - {{ $currency->name }}
-                        </option>
+<div class="space-y-4 md:space-y-5">
+    @php $cur = (string) request('status'); @endphp
+    <x-royal.desk :ids="$withdrawals->pluck('id')" :open="old('withdrawal_id')" title="รายละเอียดคำขอ" icon="fa-circle-arrow-up">
+        <section class="tr-card">
+            <x-royal.tabs label="สถานะคำขอ" :items="[
+                ['label' => 'ทั้งหมด', 'icon' => 'fa-list', 'href' => route('admin.crypto.withdrawals'), 'active' => $cur === ''],
+                ['label' => 'รอดำเนินการ', 'icon' => 'fa-clock', 'href' => route('admin.crypto.withdrawals', ['status' => 'pending']), 'active' => $cur === 'pending', 'count' => $stats['pending'] ?? 0, 'hot' => true],
+                ['label' => 'อนุมัติแล้ว', 'icon' => 'fa-circle-check', 'href' => route('admin.crypto.withdrawals', ['status' => 'approved']), 'active' => $cur === 'approved', 'count' => $stats['approved'] ?? 0],
+                ['label' => 'กำลังดำเนินการ', 'icon' => 'fa-spinner', 'href' => route('admin.crypto.withdrawals', ['status' => 'processing']), 'active' => $cur === 'processing', 'count' => $stats['processing'] ?? 0],
+                ['label' => 'ต้องตรวจการส่ง', 'icon' => 'fa-triangle-exclamation', 'href' => route('admin.crypto.withdrawals', ['status' => 'send_review']), 'active' => $cur === 'send_review', 'count' => $stats['send_review'] ?? 0, 'hot' => true],
+                ['label' => 'ปฏิเสธ', 'icon' => 'fa-ban', 'href' => route('admin.crypto.withdrawals', ['status' => 'rejected']), 'active' => $cur === 'rejected', 'count' => $stats['rejected'] ?? 0],
+            ]" />
+            <x-royal.toolbar :action="route('admin.crypto.withdrawals')">
+                <select name="status" class="tr-select" aria-label="สถานะ">
+                    <option value="">ทุกสถานะ</option>
+                    @foreach($statusMap as $value => $info)
+                        <option value="{{ $value }}" @selected($cur === $value)>{{ $info[2] }}</option>
                     @endforeach
                 </select>
-            </div>
-
-            <div>
-                <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">User ID</label>
-                <input type="text" name="user_id" value="{{ request('user_id') }}"
-                    placeholder="ค้นหา User ID"
-                    class="w-full px-4 py-2 border border-gray-300 dark:border-slate-600 dark:bg-slate-700 dark:text-white rounded-lg focus:ring-2 focus:ring-orange-500">
-            </div>
-
-            <div class="flex items-end">
-                <div class="w-full flex gap-2">
-                    <button type="submit" class="flex-1 px-6 py-2 bg-gradient-to-r from-orange-600 to-red-600 hover:from-orange-700 hover:to-red-700 text-white rounded-lg transition font-semibold shadow-lg">
-                        🔍 ค้นหา
-                    </button>
-                    <a href="{{ route('admin.crypto.withdrawals') }}" class="px-6 py-2 bg-gray-100 dark:bg-slate-700 hover:bg-gray-200 dark:hover:bg-slate-600 text-gray-700 dark:text-gray-300 rounded-lg transition font-semibold">
-                        ล้าง
-                    </a>
+                <select name="currency" class="tr-select" aria-label="สกุลเงิน">
+                    <option value="">ทุกสกุลเงิน</option>
+                    @foreach($currencies as $currency)
+                        <option value="{{ $currency->code }}" @selected(request('currency') === $currency->code)>{{ $currency->code }} - {{ $currency->name }}</option>
+                    @endforeach
+                </select>
+                <input type="text" inputmode="numeric" name="user_id" value="{{ request('user_id') }}" class="tr-input" placeholder="รหัสผู้ใช้" aria-label="รหัสผู้ใช้">
+            </x-royal.toolbar>
+            @if($withdrawals->isEmpty())
+                <x-royal.empty title="ไม่พบคำขอถอนเงิน" />
+            @else
+                <div class="tr-table-wrap">
+                    <table class="tr-table">
+                        <thead><tr><th>คำขอ</th><th>ผู้ใช้</th><th class="num">จำนวน</th><th>ที่อยู่ปลายทาง</th><th>สถานะ</th><th>วันที่</th></tr></thead>
+                        <tbody>
+                            @foreach($withdrawals as $withdrawal)
+                                @php $st = $statusMap[$withdrawal->status] ?? ['neutral', 'fa-circle', $withdrawal->status]; @endphp
+                                <tr data-row="{{ $withdrawal->id }}">
+                                    <td data-label="คำขอ"><button type="button" class="tr-rowlink" data-open="{{ $withdrawal->id }}">#{{ $withdrawal->id }}</button></td>
+                                    <td data-label="ผู้ใช้"><span>{{ $withdrawal->user->name ?? 'ไม่ระบุ' }}<span class="sub">ID: {{ $withdrawal->user_id }}</span></span></td>
+                                    <td data-label="จำนวน" class="num"><b>{{ $coin($withdrawal->amount) }} {{ $withdrawal->currency->code ?? '' }}</b></td>
+                                    <td data-label="ที่อยู่ปลายทาง"><span class="tr-code" title="{{ $withdrawal->to_address }}">{{ $withdrawal->to_address ? Str::limit($withdrawal->to_address, 10).substr($withdrawal->to_address, -6) : '-' }}</span></td>
+                                    <td data-label="สถานะ"><x-royal.status :tone="$st[0]" :icon="$st[1]" :label="$st[2]" /></td>
+                                    <td data-label="วันที่" class="whitespace-nowrap"><span>{{ $withdrawal->created_at->format('d/m/Y') }}<span class="sub">{{ $withdrawal->created_at->format('H:i') }} น.</span></span></td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
                 </div>
-            </div>
-        </form>
-    </div>
+            @endif
+        </section>
+        <div class="mt-4">{{ $withdrawals->appends(request()->query())->links('components.royal.pagination') }}</div>
 
-    <!-- Withdrawals Table -->
-    <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-xl overflow-hidden">
-        <div class="px-6 py-4 border-b border-gray-200 dark:border-slate-700">
-            <h3 class="text-lg font-bold text-gray-900 dark:text-white">
-                📊 คำขอถอนเงิน ({{ $withdrawals->total() }} รายการ)
-            </h3>
-        </div>
-
-        <div class="overflow-x-auto">
-            <table class="min-w-full divide-y divide-gray-200 dark:divide-slate-700">
-                <thead class="bg-gray-50 dark:bg-slate-900">
-                    <tr>
-                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">ผู้ใช้</th>
-                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">จำนวน</th>
-                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">มูลค่า (THB)</th>
-                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">ที่อยู่ปลายทาง</th>
-                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">สถานะ</th>
-                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">วันที่</th>
-                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">การกระทำ</th>
-                    </tr>
-                </thead>
-                <tbody class="bg-white dark:bg-slate-800 divide-y divide-gray-200 dark:divide-slate-700">
-                    @forelse($withdrawals as $withdrawal)
-                    <tr class="hover:bg-gray-50 dark:hover:bg-slate-700 transition">
-                        <td class="px-6 py-4 whitespace-nowrap">
-                            <div class="flex items-center">
-                                <div>
-                                    <div class="text-sm font-medium text-gray-900 dark:text-white">
-                                        {{ $withdrawal->user->name ?? 'ไม่ระบุ' }}
-                                    </div>
-                                    <div class="text-xs text-gray-500 dark:text-gray-400">
-                                        ID: {{ $withdrawal->user_id }}
-                                    </div>
-                                    @if($withdrawal->user && $withdrawal->user->email)
-                                        <div class="text-xs text-gray-400 dark:text-gray-500">
-                                            {{ $withdrawal->user->email }}
+        <x-slot:panel>
+            @foreach($withdrawals as $withdrawal)
+                @php
+                    $code = $withdrawal->currency->code ?? '';
+                    $st = $statusMap[$withdrawal->status] ?? ['neutral', 'fa-circle', $withdrawal->status];
+                    $userName = $withdrawal->user->name ?? 'ไม่ระบุ';
+                    $canDecide = in_array($withdrawal->status, ['pending', 'reviewing'], true);
+                    $inReview = $withdrawal->status === 'send_review';
+                    $canClose = $inReview && (int) $withdrawal->user_id !== (int) auth()->id();
+                    $isOld = (string) old('withdrawal_id') === (string) $withdrawal->id;
+                    $closed = $withdrawal->metadata['send_review'] ?? null;
+                    $txUrl = $withdrawal->tx_hash ? $withdrawal->currency?->getExplorerTxUrl($withdrawal->tx_hash) : null;
+                @endphp
+                <div data-detail="{{ $withdrawal->id }}" hidden x-data="{ rejecting: false, closing: @js($isOld && $canClose ? old('outcome') : null),
+                    startClosing(kind) { this.closing = kind; this.$nextTick(() => { const f = this.$root.querySelector('form.is-' + kind); const s = f.closest('.tr-desk-s'); s.scrollTop = s.scrollHeight; f.querySelector('input[type=text], textarea').focus({ preventScroll: true }); }); } }">
+                    <div class="tr-desk-b space-y-4">
+                        <div class="flex items-center justify-between gap-3"><b>คำขอ #{{ $withdrawal->id }}</b><x-royal.status :tone="$st[0]" :icon="$st[1]" :label="$st[2]" /></div>
+                        @if($inReview)
+                            <x-royal.alert tone="danger" icon="fa-triangle-exclamation" title="ห้ามส่งซ้ำและห้ามคืนยอดจนกว่าจะตรวจบนบล็อกเชน">
+                                {{ $withdrawal->tx_hash ? 'เหรียญถูกส่งออกไปแล้ว แต่ระบบบันทึกผลไม่ครบ ตรวจจาก tx hash ด้านล่าง' : 'ระบบไม่ได้รับผลการส่ง เหรียญอาจออกไปแล้ว ตรวจรายการขาออกจากที่อยู่ต้นทางไปยังที่อยู่ปลายทาง' }}
+                            </x-royal.alert>
+                        @endif
+                        <div class="tr-total"><span class="text-tr-muted">จำนวนที่ต้องส่ง</span><b class="break-all">{{ $coin($withdrawal->amount) }} {{ $code }}</b></div>
+                        <div>
+                            <span class="tr-label">ที่อยู่ปลายทาง</span>
+                            <div class="tr-code break-all select-all">{{ $withdrawal->to_address ?? '-' }}</div>
+                        </div>
+                        @if($inReview)
+                            <div>
+                                <span class="tr-label">ที่อยู่ต้นทาง</span>
+                                <div class="tr-code break-all select-all">{{ $withdrawal->lockedAddress->address ?? '-' }}</div>
+                            </div>
+                        @endif
+                        <dl class="tr-dl">
+                            @if($inReview)<div><dt>ยอดที่กันไว้</dt><dd class="tr-num">{{ $coin($withdrawal->locked_amount) }} {{ $code }}</dd></div>@endif
+                            @if($inReview && $withdrawal->send_started_at)<div><dt>เวลาที่เริ่มส่ง</dt><dd>{{ $withdrawal->send_started_at->format('d/m/Y H:i:s') }}</dd></div>@endif
+                            <div><dt>ค่าธรรมเนียม</dt><dd class="tr-num">{{ $coin($withdrawal->total_fee) }} {{ $code }}</dd></div>
+                            <div><dt>เครือข่าย</dt><dd>{{ $withdrawal->network ?: '—' }}</dd></div>
+                            <div><dt>ผู้ใช้</dt><dd>{{ $userName }}<span class="block tr-hint">ID: {{ $withdrawal->user_id }}{{ $withdrawal->user?->email ? ' · '.$withdrawal->user->email : '' }}</span></dd></div>
+                            <div><dt>เวลาที่ขอ</dt><dd>{{ $withdrawal->created_at->format('d/m/Y H:i') }}<span class="block tr-hint">{{ $withdrawal->created_at->locale('th')->diffForHumans() }}</span></dd></div>
+                            @if($withdrawal->tx_hash)<div><dt>tx hash</dt><dd class="tr-code break-all">{{ $withdrawal->tx_hash }}@if($txUrl)<a href="{{ $txUrl }}" target="_blank" rel="noopener noreferrer" class="tr-link block">เปิดดูบนบล็อกเชน</a>@endif</dd></div>@endif
+                            @if($withdrawal->error_message && in_array($withdrawal->status, ['failed', 'send_review'], true))<div><dt>รายละเอียดข้อผิดพลาด</dt><dd class="break-all">{{ $withdrawal->error_message }}</dd></div>@endif
+                            @if($withdrawal->rejection_reason)<div><dt>เหตุผลที่ปฏิเสธ</dt><dd class="text-tr-danger">{{ $withdrawal->rejection_reason }}</dd></div>@endif
+                            @if($closed)<div><dt>ผลตรวจการส่ง</dt><dd>{{ ($closed['result'] ?? '') === 'sent' ? 'ส่งสำเร็จ ไม่คืนยอด' : 'เหรียญไม่ได้ออก คืนยอดแล้ว' }}<span class="block break-words">{{ $closed['note'] ?? '' }}</span><span class="block tr-hint">{{ $closed['admin_name'] ?? '' }} · {{ $closed['at'] ?? '' }}</span></dd></div>@endif
+                        </dl>
+                        <a href="{{ route('admin.crypto.wallets', ['user_id' => $withdrawal->user_id]) }}" class="tr-link"><i class="fas fa-wallet" aria-hidden="true"></i> ดูกระเป๋าของผู้ใช้</a>
+                        @if($canDecide)
+                            <form id="reject-{{ $withdrawal->id }}" x-show="rejecting" x-cloak action="{{ route('admin.crypto.withdrawals.reject', $withdrawal->id) }}" method="POST" data-once>
+                                @csrf
+                                <label class="tr-label" for="reason-{{ $withdrawal->id }}">เหตุผลในการปฏิเสธ <span class="req">*</span></label>
+                                <textarea name="reason" id="reason-{{ $withdrawal->id }}" x-ref="reason" rows="3" required maxlength="500" class="tr-textarea" placeholder="กรุณาระบุเหตุผลที่ปฏิเสธคำขอถอนเงิน"></textarea>
+                            </form>
+                        @endif
+                        @if($canClose)
+                            @foreach(['sent' => 'ส่งสำเร็จบนเชนแล้ว: ปิดรายการ ไม่คืนยอด', 'not_sent' => 'เหรียญไม่ได้ออก: คืนยอดให้ผู้ใช้'] as $outcome => $heading)
+                                @php $oldHere = $isOld && old('outcome') === $outcome; @endphp
+                                <form id="resolve-{{ $outcome }}-{{ $withdrawal->id }}" hidden :hidden="closing !== '{{ $outcome }}'" class="is-{{ $outcome }} space-y-4" method="POST"
+                                      action="{{ route('admin.crypto.withdrawals.resolve', $withdrawal->id) }}"
+                                      data-confirm-title="{{ $heading }}"
+                                      data-confirm-amount="{{ $coin($outcome === 'sent' ? $withdrawal->amount : $withdrawal->locked_amount) }} {{ $code }}"
+                                      @if($outcome === 'sent')
+                                          data-confirm="ผู้ใช้: {{ $userName }}&#10;ปลายทาง: {{ $withdrawal->to_address }}&#10;ยืนยันว่าเหรียญถึงปลายทางแล้ว ผู้ใช้จะไม่ได้ยอดคืน ย้อนกลับไม่ได้" data-confirm-ok="ปิดรายการ"
+                                      @else
+                                          data-confirm="ผู้ใช้: {{ $userName }}&#10;{{ $withdrawal->tx_hash ? 'รายการนี้มี tx hash แล้ว ต้องเห็นบนเชนว่าธุรกรรมล้มเหลวจริงเท่านั้น' : 'ต้องไม่พบรายการขาออกบนเชน' }}&#10;ถ้าเหรียญออกไปแล้ว ผู้ใช้จะได้ทั้งเหรียญและยอดคืน ย้อนกลับไม่ได้" data-confirm-ok="คืนยอด" data-confirm-tone="danger"
+                                      @endif>
+                                    @csrf
+                                    <input type="hidden" name="withdrawal_id" value="{{ $withdrawal->id }}">
+                                    <input type="hidden" name="outcome" value="{{ $outcome }}">
+                                    <b class="block">{{ $heading }}</b>
+                                    @if($outcome === 'sent' && ! $withdrawal->tx_hash)
+                                        <div>
+                                            <label class="tr-label" for="hash-{{ $withdrawal->id }}">tx hash <span class="req">*</span></label>
+                                            <input type="text" name="tx_hash" id="hash-{{ $withdrawal->id }}" value="{{ $oldHere ? old('tx_hash') : '' }}" required maxlength="70" autocomplete="off" spellcheck="false" class="tr-input" placeholder="0x…">
                                         </div>
                                     @endif
-                                </div>
-                            </div>
-                        </td>
-                        <td class="px-6 py-4 whitespace-nowrap">
-                            <div class="text-sm font-bold text-orange-600 dark:text-orange-400">
-                                {{ $withdrawal->amount }} {{ $withdrawal->currency->code ?? '' }}
-                            </div>
-                            @if($withdrawal->fee)
-                                <div class="text-xs text-gray-500 dark:text-gray-400">
-                                    ค่าธรรมเนียม: {{ $withdrawal->fee }} {{ $withdrawal->currency->code ?? '' }}
-                                </div>
-                            @endif
-                        </td>
-                        <td class="px-6 py-4 whitespace-nowrap">
-                            <div class="text-sm font-semibold text-gray-900 dark:text-white">
-                                ฿{{ number_format($withdrawal->amount_thb ?? 0, 2) }}
-                            </div>
-                        </td>
-                        <td class="px-6 py-4">
-                            <div class="text-xs font-mono text-gray-500 dark:text-gray-400 max-w-xs">
-                                <div class="truncate" title="{{ $withdrawal->to_address }}">
-                                    {{ $withdrawal->to_address ?? '-' }}
-                                </div>
-                            </div>
-                        </td>
-                        <td class="px-6 py-4 whitespace-nowrap">
-                            <span class="px-3 py-1 inline-flex text-xs leading-5 font-semibold rounded-full
-                                {{ $withdrawal->status === 'pending' ? 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-200' : '' }}
-                                {{ $withdrawal->status === 'reviewing' ? 'bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200' : '' }}
-                                {{ $withdrawal->status === 'approved' ? 'bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200' : '' }}
-                                {{ $withdrawal->status === 'processing' ? 'bg-indigo-100 text-indigo-800 dark:bg-indigo-900 dark:text-indigo-200' : '' }}
-                                {{ $withdrawal->status === 'completed' ? 'bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200' : '' }}
-                                {{ $withdrawal->status === 'rejected' ? 'bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200' : '' }}
-                                {{ $withdrawal->status === 'failed' ? 'bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200' : '' }}">
-                                {{ ucfirst($withdrawal->status) }}
-                            </span>
-                            @if($withdrawal->rejection_reason)
-                                <div class="text-xs text-red-600 dark:text-red-400 mt-1">
-                                    {{ $withdrawal->rejection_reason }}
-                                </div>
-                            @endif
-                        </td>
-                        <td class="px-6 py-4 whitespace-nowrap">
-                            <div class="text-sm text-gray-900 dark:text-white">
-                                {{ $withdrawal->created_at->format('d/m/Y') }}
-                            </div>
-                            <div class="text-xs text-gray-500 dark:text-gray-400">
-                                {{ $withdrawal->created_at->format('H:i:s') }}
-                            </div>
-                            <div class="text-xs text-gray-400 dark:text-gray-500">
-                                {{ $withdrawal->created_at->diffForHumans() }}
-                            </div>
-                        </td>
-                        <td class="px-6 py-4 whitespace-nowrap text-sm">
-                            @if(in_array($withdrawal->status, ['pending', 'reviewing']))
-                                <div class="flex flex-col gap-2">
-                                    <form action="{{ route('admin.crypto.withdrawals.approve', $withdrawal->id) }}" method="POST" class="inline-block">
-                                        @csrf
-                                        <button type="submit"
-                                            onclick="return confirm('คุณต้องการอนุมัติคำขอถอนเงินนี้หรือไม่?')"
-                                            class="w-full px-3 py-1 bg-green-600 hover:bg-green-700 text-white rounded-lg transition font-semibold text-xs">
-                                            ✅ อนุมัติ
-                                        </button>
-                                    </form>
-                                    <button type="button"
-                                        onclick="openRejectModal({{ $withdrawal->id }}, '{{ $withdrawal->user->name ?? 'ไม่ระบุ' }}')"
-                                        class="w-full px-3 py-1 bg-red-600 hover:bg-red-700 text-white rounded-lg transition font-semibold text-xs">
-                                        ❌ ปฏิเสธ
-                                    </button>
-                                </div>
-                            @else
-                                <div class="flex flex-col gap-2">
-                                    <a href="{{ route('admin.crypto.wallets', ['user_id' => $withdrawal->user_id]) }}"
-                                       class="text-cyan-600 dark:text-cyan-400 hover:text-cyan-900 dark:hover:text-cyan-300 font-medium text-xs">
-                                        ดูกระเป๋า
-                                    </a>
-                                    @if($withdrawal->tx_hash)
-                                        <span class="text-xs text-gray-500 dark:text-gray-400 font-mono truncate" title="{{ $withdrawal->tx_hash }}">
-                                            TX: {{ substr($withdrawal->tx_hash, 0, 8) }}...
-                                        </span>
-                                    @endif
-                                </div>
-                            @endif
-                        </td>
-                    </tr>
-                    @empty
-                    <tr>
-                        <td colspan="7" class="px-6 py-12 text-center">
-                            <div class="text-gray-400">
-                                <span class="text-4xl block mb-2">📭</span>
-                                <p class="text-sm">ไม่พบคำขอถอนเงิน</p>
-                            </div>
-                        </td>
-                    </tr>
-                    @endforelse
-                </tbody>
-            </table>
-        </div>
-
-        <!-- Pagination -->
-        @if($withdrawals->hasPages())
-        <div class="bg-gray-50 dark:bg-slate-900 px-6 py-4">
-            {{ $withdrawals->appends(request()->query())->links() }}
-        </div>
-        @endif
-    </div>
+                                    <div>
+                                        <label class="tr-label" for="note-{{ $outcome }}-{{ $withdrawal->id }}">สิ่งที่ตรวจพบบนบล็อกเชน <span class="req">*</span></label>
+                                        <textarea name="note" id="note-{{ $outcome }}-{{ $withdrawal->id }}" rows="3" required minlength="10" maxlength="500" class="tr-textarea" placeholder="{{ $outcome === 'sent' ? 'เช่น ธุรกรรมสำเร็จ ยอดและปลายทางตรงกับคำขอ' : 'เช่น ไม่พบรายการขาออกหลังเวลาที่เริ่มส่ง ยอดในที่อยู่ต้นทางยังครบ' }}">{{ $oldHere ? old('note') : '' }}</textarea>
+                                    </div>
+                                    <div><label class="tr-check-row"><input type="checkbox" name="checked" value="1" required class="tr-check"> ตรวจบนบล็อกเชนด้วยตัวเองแล้ว</label></div>
+                                </form>
+                            @endforeach
+                        @elseif($inReview)
+                            <p class="tr-hint">คำขอนี้เป็นของคุณเอง ต้องให้แอดมินคนอื่นตรวจและปิดรายการ</p>
+                        @endif
+                    </div>
+                    @if($canClose)
+                        <div class="tr-desk-f" x-show="!closing">
+                            <button type="button" class="tr-btn tr-btn-danger-outline" @click="startClosing('not_sent')"><i class="fas fa-rotate-left" aria-hidden="true"></i> เหรียญไม่ได้ออก</button>
+                            <button type="button" class="tr-btn tr-btn-success" @click="startClosing('sent')"><i class="fas fa-check" aria-hidden="true"></i> ส่งสำเร็จแล้ว</button>
+                        </div>
+                        <div class="tr-desk-f" x-show="closing" x-cloak>
+                            <button type="button" class="tr-btn" @click="closing = null">ยกเลิก</button>
+                            <button type="submit" form="resolve-sent-{{ $withdrawal->id }}" x-show="closing === 'sent'" class="tr-btn tr-btn-success">ปิดรายการ</button>
+                            <button type="submit" form="resolve-not_sent-{{ $withdrawal->id }}" x-show="closing === 'not_sent'" class="tr-btn tr-btn-danger">คืนยอดให้ผู้ใช้</button>
+                        </div>
+                    @endif
+                    @if($canDecide)
+                        <div class="tr-desk-f" x-show="!rejecting">
+                            <button type="button" class="tr-btn tr-btn-danger-outline" @click="rejecting = true; $nextTick(() => { $refs.reason.focus(); $refs.reason.scrollIntoView({ block: 'center' }); })"><i class="fas fa-ban" aria-hidden="true"></i> ปฏิเสธ</button>
+                            <form action="{{ route('admin.crypto.withdrawals.approve', $withdrawal->id) }}" method="POST"
+                                  data-confirm-title="อนุมัติคำขอถอนเงิน" data-confirm-amount="{{ $coin($withdrawal->amount) }} {{ $code }}"
+                                  data-confirm="ผู้ใช้: {{ $userName }}&#10;ปลายทาง: {{ $withdrawal->to_address }}&#10;อนุมัติแล้วระบบจะส่งธุรกรรมขึ้นบล็อกเชนทันที ย้อนกลับไม่ได้" data-confirm-ok="อนุมัติ">
+                                @csrf
+                                <button type="submit" class="tr-btn tr-btn-success"><i class="fas fa-check" aria-hidden="true"></i> อนุมัติ</button>
+                            </form>
+                        </div>
+                        <div class="tr-desk-f" x-show="rejecting" x-cloak>
+                            <button type="button" class="tr-btn" @click="rejecting = false">ยกเลิก</button>
+                            <button type="submit" form="reject-{{ $withdrawal->id }}" class="tr-btn tr-btn-danger">ยืนยันปฏิเสธ</button>
+                        </div>
+                    @endif
+                </div>
+            @endforeach
+        </x-slot:panel>
+    </x-royal.desk>
 </div>
-
-<!-- Reject Modal -->
-<div id="rejectModal" class="hidden fixed inset-0 bg-gray-600 bg-opacity-50 overflow-y-auto h-full w-full z-50">
-    <div class="relative top-20 mx-auto p-5 border w-96 shadow-lg rounded-2xl bg-white dark:bg-slate-800">
-        <div class="mt-3">
-            <div class="flex items-center justify-between mb-4">
-                <h3 class="text-lg font-bold text-gray-900 dark:text-white">❌ ปฏิเสธคำขอถอนเงิน</h3>
-                <button type="button" onclick="closeRejectModal()" class="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200">
-                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
-                    </svg>
-                </button>
-            </div>
-            <form id="rejectForm" method="POST">
-                @csrf
-                <div class="mb-4">
-                    <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                        ผู้ใช้: <span id="rejectUserName" class="font-bold"></span>
-                    </label>
-                </div>
-                <div class="mb-4">
-                    <label for="reason" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                        เหตุผลในการปฏิเสธ <span class="text-red-600">*</span>
-                    </label>
-                    <textarea
-                        name="reason"
-                        id="reason"
-                        rows="4"
-                        required
-                        maxlength="500"
-                        placeholder="กรุณาระบุเหตุผลที่ปฏิเสธคำขอถอนเงิน..."
-                        class="w-full px-4 py-2 border border-gray-300 dark:border-slate-600 dark:bg-slate-700 dark:text-white rounded-lg focus:ring-2 focus:ring-red-500"></textarea>
-                    <p class="text-xs text-gray-500 dark:text-gray-400 mt-1">สูงสุด 500 ตัวอักษร</p>
-                </div>
-                <div class="flex gap-2">
-                    <button type="submit" class="flex-1 px-4 py-2 bg-red-600 hover:bg-red-700 text-white rounded-lg transition font-semibold">
-                        ยืนยันปฏิเสธ
-                    </button>
-                    <button type="button" onclick="closeRejectModal()" class="flex-1 px-4 py-2 bg-gray-100 dark:bg-slate-700 hover:bg-gray-200 dark:hover:bg-slate-600 text-gray-700 dark:text-gray-300 rounded-lg transition font-semibold">
-                        ยกเลิก
-                    </button>
-                </div>
-            </form>
-        </div>
-    </div>
-</div>
-
 @endsection
-
-@push('scripts')
-<script>
-function openRejectModal(withdrawalId, userName) {
-    document.getElementById('rejectModal').classList.remove('hidden');
-    document.getElementById('rejectForm').action = '{{ route("admin.crypto.withdrawals.reject", ":id") }}'.replace(':id', withdrawalId);
-    document.getElementById('rejectUserName').textContent = userName;
-    document.getElementById('reason').value = '';
-    document.getElementById('reason').focus();
-}
-
-function closeRejectModal() {
-    document.getElementById('rejectModal').classList.add('hidden');
-    document.getElementById('rejectForm').reset();
-}
-
-// Close modal on ESC key
-document.addEventListener('keydown', function(event) {
-    if (event.key === 'Escape') {
-        closeRejectModal();
-    }
-});
-
-// Close modal on background click
-document.getElementById('rejectModal').addEventListener('click', function(event) {
-    if (event.target === this) {
-        closeRejectModal();
-    }
-});
-</script>
-@endpush

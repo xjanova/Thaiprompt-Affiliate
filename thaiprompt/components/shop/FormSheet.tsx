@@ -42,6 +42,8 @@ export interface FormSheetProps {
   onClose: () => void;
   /** กำลังบันทึก — ปิดแผ่นไม่ได้ */
   busy?: boolean;
+  /** ส่งไม่สำเร็จ — แสดงเหนือปุ่มยืนยันเสมอ ไม่เลื่อนหายไปกับเนื้อหา */
+  error?: string | null;
 }
 
 export const FormSheet: React.FC<FormSheetProps> = ({
@@ -57,6 +59,7 @@ export const FormSheet: React.FC<FormSheetProps> = ({
   cancelLabel = 'ปิด',
   onClose,
   busy = false,
+  error,
 }) => {
   const { colors, isDark } = useTheme();
   const insets = useSafeAreaInsets();
@@ -103,6 +106,12 @@ export const FormSheet: React.FC<FormSheetProps> = ({
             </View>
             {children}
           </ScrollView>
+          {!!error && (
+            <View accessibilityLiveRegion="polite" accessibilityRole="alert" style={styles.messageRow}>
+              <Icon name="warning-circle" size={16} color={colors.danger} weight="fill" style={styles.messageIcon} />
+              <Text style={[typography.bodySm, styles.flex, { color: colors.danger }]}>{error}</Text>
+            </View>
+          )}
           <View style={styles.buttons}>
             {!!submitLabel && onSubmit && (
               <Button3D

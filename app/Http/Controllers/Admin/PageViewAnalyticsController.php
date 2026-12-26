@@ -76,7 +76,8 @@ class PageViewAnalyticsController extends Controller
         $lastHour = PageView::human()
             ->where('viewed_at', '>=', now()->subHour())
             ->select(
-                DB::raw('MINUTE(viewed_at) as minute'),
+                // รวมรายนาทีแบบมีวันและชั่วโมง ไม่ให้นาที 59 กับ 00 สลับลำดับตอนข้ามชั่วโมง
+                DB::raw("DATE_FORMAT(viewed_at, '%Y-%m-%d %H:%i') as minute"),
                 DB::raw('COUNT(*) as views')
             )
             ->groupBy('minute')
@@ -187,18 +188,6 @@ class PageViewAnalyticsController extends Controller
     }
 
     /**
-     * แสดงหน้า Geographic Stats
-     */
-    public function geography(Request $request): View
-    {
-        $period = $request->get('period', '7days');
-
-        $countryStats = PageView::getCountryStats(50, $period);
-
-        return view('admin.analytics.page-views.geography', compact('period', 'countryStats'));
-    }
-
-    /**
      * Export ข้อมูลเป็น CSV
      *
      * @return \Symfony\Component\HttpFoundation\StreamedResponse
@@ -244,13 +233,13 @@ class PageViewAnalyticsController extends Controller
 
             // Data rows
             foreach ($pages as $page) {
-                fputcsv($file, [
+                fputcsv($file, array_map([\App\Exports\UnifiedReportExport::class, 'safeCell'], [
                     $page->path,
                     $page->route_name ?? '-',
                     $page->views,
                     $page->unique_visitors,
                     round($page->avg_response_time, 2),
-                ]);
+                ]));
             }
 
             fclose($file);

@@ -421,7 +421,7 @@
 
                         <div class="bg-purple-500/20 backdrop-blur-sm rounded-xl p-4 border border-purple-500/30">
                             <div class="flex justify-between items-center mb-2">
-                                <span class="text-white/80 text-sm">ตลาด MLM/Affiliate</span>
+                                <span class="text-white/80 text-sm">ตลาดธุรกิจเครือข่าย/Affiliate</span>
                                 <span class="text-purple-400 font-bold">฿500,000 ล้าน</span>
                             </div>
                             <div class="w-full bg-white/10 rounded-full h-2">
@@ -495,7 +495,7 @@
                                 <div class="text-purple-400 text-2xl font-black">35%</div>
                             </div>
                             <div>
-                                <div class="text-white font-bold">MLM/Affiliate</div>
+                                <div class="text-white font-bold">Network/Affiliate</div>
                                 <div class="text-white/60 text-sm">เติบโต 35% ต่อปี</div>
                             </div>
                         </div>
@@ -696,7 +696,7 @@
                         <tr class="bg-white/10">
                             <th class="px-6 py-4 text-left text-white/60 text-sm font-medium">คุณสมบัติ</th>
                             <th class="px-6 py-4 text-center text-white/60 text-sm font-medium">ธุรกิจทั่วไป</th>
-                            <th class="px-6 py-4 text-center text-white/60 text-sm font-medium">MLM อื่น</th>
+                            <th class="px-6 py-4 text-center text-white/60 text-sm font-medium">ธุรกิจเครือข่ายอื่น</th>
                             <th class="px-6 py-4 text-center bg-gradient-to-r from-orange-500/30 to-pink-500/30">
                                 <span class="text-white font-bold">TP-Affiliate</span>
                             </th>

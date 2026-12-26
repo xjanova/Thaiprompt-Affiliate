@@ -7,6 +7,12 @@ use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Rules\NotReservedEmailDomain;
 use App\Services\ImageUploadService;
+use App\Services\Kyc\KycDocumentStorage;
+use App\Services\Kyc\KycImageConverter;
+use App\Services\Kyc\KycImageTooLargeException;
+use App\Services\ReferralShareService;
+use App\Services\Security\AccountPassword;
+use App\Services\Security\OwnerConfirmationService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -29,6 +35,14 @@ class MobileApiController extends Controller
     // =====================================================
 
     /**
+     * ข้อความรหัสชวนเพื่อนที่ใช้ไม่ได้ — ฟอร์มสมัครกับ checkReferralCode ใช้ชุดเดียวกัน
+     */
+    private const REFERRAL_CODE_MESSAGES = [
+        'blocked' => 'รหัสแนะนำนี้ใช้สมัครไม่ได้แล้ว ใช้รหัสอื่นหรือเว้นว่างไว้นะ',
+        'not_found' => 'ไม่พบรหัสแนะนำนี้ ตรวจสอบอีกครั้งนะ',
+    ];
+
+    /**
      * สมัครสมาชิกใหม่
      */
     public function register(Request $request): JsonResponse
@@ -38,8 +52,17 @@ class MobileApiController extends Controller
             'email' => ['required', 'string', 'email', 'max:255', 'unique:users', new NotReservedEmailDomain],
             'password' => 'required|string|min:8|confirmed',
             'phone' => 'nullable|string|max:20',
-            'referral_code' => 'nullable|string|exists:users,referral_code',
+            // รับทั้ง member_code (รหัสที่หน้า "ชวนเพื่อน" แชร์) และ users.referral_code รหัสเก่า
+            'referral_code' => ['nullable', 'string', 'max:50', function ($attribute, $value, $fail) {
+                $status = app(ReferralShareService::class)->typedCodeStatus($value);
+                if ($status !== 'ok') {
+                    $fail(self::REFERRAL_CODE_MESSAGES[$status]);
+                }
+            }],
+            // 🧭 (2026-12-17) ผู้บริโภค | นักธุรกิจ — แอปรุ่นเก่าไม่ส่งมา = ผู้บริโภค
+            'member_type' => 'nullable|in:consumer,business',
         ], [
+            'member_type.in' => 'กรุณาเลือกประเภทสมาชิก: ผู้บริโภค หรือ นักธุรกิจ',
             'name.required' => 'กรุณากรอกชื่อ',
             'email.required' => 'กรุณากรอกอีเมล',
             'email.unique' => 'อีเมลนี้ถูกใช้งานแล้ว',
@@ -59,13 +82,13 @@ class MobileApiController extends Controller
         try {
             DB::beginTransaction();
 
-            // หา sponsor จาก referral code
+            // หา sponsor จาก referral code — รับทั้ง member_code (รหัสที่หน้า "ชวนเพื่อน" แชร์) และรหัสเก่า
             $sponsorId = null;
+            $sponsorMember = null;
             if ($request->referral_code) {
-                $sponsor = User::where('referral_code', $request->referral_code)->first();
-                if ($sponsor) {
-                    $sponsorId = $sponsor->id;
-                }
+                $sponsorMember = app(ReferralShareService::class)->sponsorFromCode($request->referral_code);
+                // รหัสของสมาชิกที่ถูกระงับไม่ถูกจดเป็นผู้ชวน (2026-12-16)
+                $sponsorId = app(ReferralShareService::class)->sponsorUserIdFromCode($request->referral_code);
             }
 
             // สร้าง referral code ใหม่
@@ -88,6 +111,12 @@ class MobileApiController extends Controller
 
             DB::commit();
 
+            // ต่อสายงานให้เลย (เหมือนสมัครผ่าน LINE ในแอป) — มีรหัสแนะนำของตัวเองไปชวนเพื่อนได้ทันที
+            // ล้มก็ไม่กระทบการสมัคร หน้า "ชวนเพื่อน" จะต่อสายให้อีกรอบ
+            $member = app(ReferralShareService::class)->enroll($user, $sponsorMember);
+            // เลือกนักธุรกิจ → ต่อเข้าผังผู้บริหารใต้ผู้แนะนำจริง (ล้มไม่กระทบการสมัคร อัปเกรดเองทีหลังได้)
+            app(\App\Services\ManagementTreeService::class)->applySignupChoice($member, $request->input('member_type'));
+
             return response()->json([
                 'success' => true,
                 'message' => 'สมัครสมาชิกสำเร็จ',
@@ -98,7 +127,7 @@ class MobileApiController extends Controller
                         'name' => $user->name,
                         'email' => $user->email,
                         'role' => $user->role,
-                        'referralCode' => $user->referral_code,
+                        'referralCode' => app(ReferralShareService::class)->codeFor($user),
                         'avatar' => $user->avatar,
                         'permissions' => [],
                         'createdAt' => $user->created_at->toISOString(),
@@ -162,10 +191,15 @@ class MobileApiController extends Controller
                 'bank_account' => $user->bank_account,
                 'bank_account_name' => $user->bank_account_name,
                 'role' => $user->role,
-                'referralCode' => $user->referral_code,
-                'referralLink' => url('/register?ref='.$user->referral_code),
+                'referralCode' => $code = app(ReferralShareService::class)->codeFor($user),
+                'referralLink' => app(ReferralShareService::class)->linkFor($code),
                 'wallet_address' => $user->wallet?->wallet_address ?? null,
                 'createdAt' => $user->created_at->toISOString(),
+                // 🪪 (2026-10-04) ป้ายทอง "ยืนยันตัวตนแล้ว" + สถานะ KYC แบบที่แอปใช้ (none|pending|approved|rejected)
+                'verified' => $user->isKycVerified(),
+                'kyc_status' => $user->isKycVerified() ? 'approved' : \App\Services\Ekyc\EkycService::publicStatus($user),
+                // 🎓 (2026-10-13) ป้าย "ผ่านการอบรม" ต่อบทบาท {seller, rider, buyer} (ยังไม่ผ่าน = null)
+                'training_badges' => \App\Services\Classroom\TrainingBadge::allFor($user),
             ],
         ]);
     }
@@ -196,19 +230,25 @@ class MobileApiController extends Controller
             ], 422);
         }
 
-        // รับ fields ที่อนุญาต (ใช้ profile_picture แทน avatar เพราะ User model ใช้ชื่อนี้ใน fillable)
+        // รับ fields ที่อนุญาต
         $allowedFields = ['name', 'phone', 'address', 'bio', 'bank_name', 'bank_account', 'bank_account_name'];
         $updateData = $request->only($allowedFields);
 
-        // Handle avatar แยก เพราะ Mobile App ส่งมาเป็น 'avatar' แต่ DB ใช้ 'profile_picture'
-        if ($request->has('avatar')) {
-            $updateData['profile_picture'] = $request->avatar;
-        }
+        // 🔒 แก้ 2026-12-18: ไม่รับค่า avatar จาก endpoint นี้แล้ว (ยังปล่อยผ่าน validation ไว้ ไม่ให้แอปรุ่นเก่าที่แนบมาด้วยได้ 422)
+        //    เดิมเขียนค่าที่ส่งมาลง profile_picture ตรงๆ → สมาชิกตั้งเป็น path ไฟล์อะไรก็ได้ (เช่นรูปสินค้าของร้านอื่น)
+        //    แล้วสั่งลบรูปโปรไฟล์/ลบบัญชี เพื่อลบไฟล์นั้นทิ้ง — เปลี่ยนรูปต้องอัปโหลดผ่าน POST /profile/avatar เท่านั้น
 
         // กรอง null values
         $updateData = array_filter($updateData, function ($value) {
             return $value !== null;
         });
+
+        // 🐛 แก้ 2026-12-18: เบอร์เปลี่ยน → ต้องยืนยันเบอร์ใหม่ (เหมือนหน้าโปรไฟล์บนเว็บ)
+        //    เดิมเปลี่ยนเบอร์ผ่านแอปแล้วสถานะ "ยืนยันเบอร์แล้ว" ของเบอร์เก่ายังติดอยู่กับเบอร์ใหม่
+        if (array_key_exists('phone', $updateData) && $updateData['phone'] !== $user->phone) {
+            $updateData['phone_verified'] = false;
+            $updateData['phone_verified_at'] = null;
+        }
 
         $user->update($updateData);
 
@@ -227,7 +267,11 @@ class MobileApiController extends Controller
                 'bank_account' => $user->bank_account,
                 'bank_account_name' => $user->bank_account_name,
                 'role' => $user->role,
-                'referralCode' => $user->referral_code,
+                'referralCode' => app(ReferralShareService::class)->codeFor($user),
+                // 🪪 (2026-10-04) ป้ายทอง "ยืนยันตัวตนแล้ว" (แอปเก็บโปรไฟล์จากคำตอบนี้ด้วย)
+                'verified' => $user->isKycVerified(),
+                // 🎓 (2026-10-13) ป้าย "ผ่านการอบรม" ต่อบทบาท (แอปเก็บโปรไฟล์จากคำตอบนี้ — ต้องมีให้ครบเหมือน GET)
+                'training_badges' => \App\Services\Classroom\TrainingBadge::allFor($user),
             ],
         ]);
     }
@@ -257,11 +301,6 @@ class MobileApiController extends Controller
         }
 
         try {
-            // ลบรูปเดิมถ้ามี (ใช้ ImageUploadService)
-            if ($user->profile_picture) {
-                $imageUploadService->deleteImage($user->profile_picture);
-            }
-
             // อัพโหลดรูปใหม่ด้วย ImageUploadService
             // จะแปลงเป็น WebP และ resize อัตโนมัติ
             $path = $imageUploadService->uploadImage(
@@ -273,9 +312,22 @@ class MobileApiController extends Controller
             );
             // Return: 'avatars/xxx.webp' (RELATIVE PATH)
 
+            // ลบรูปเดิมหลังรูปใหม่ผ่านแล้วเท่านั้น (รูปใหม่ใช้ไม่ได้ รูปเดิมต้องยังอยู่)
+            // 🔒 แก้ 2026-12-18: ลบเฉพาะไฟล์ในโฟลเดอร์ avatars/ — ค่าเก่าที่ชี้ไปไฟล์อื่นต้องไม่ถูกลบ
+            if ($user->profile_picture) {
+                $imageUploadService->deleteAvatar($user->profile_picture);
+            }
+
             // อัพเดทข้อมูลผู้ใช้ - บันทึก PATH (ไม่ใช่ URL!)
             $user->profile_picture = $path;
             $user->save();
+
+            // อวาตาร์ใหม่ต้องเป็นรูปที่คนอื่นเห็น — เลิกใช้รูปถ่ายสดเก่า (ProfilePhotoService::urlFor ใช้รูปถ่ายสดก่อน)
+            try {
+                app(\App\Services\Media\ProfilePhotoService::class)->forget($user);
+            } catch (\Throwable $e) {
+                \Log::warning('Avatar upload: cannot clear live photo', ['user_id' => $user->id, 'error' => class_basename($e)]);
+            }
 
             // สร้าง URL สำหรับ response
             $avatarUrl = \Storage::disk('public')->url($path);
@@ -294,6 +346,13 @@ class MobileApiController extends Controller
                     ],
                 ],
             ]);
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            // พิกเซลเกินที่เปิดได้ = ผู้ใช้แก้เองได้ ไม่ใช่ระบบล้ม
+            return response()->json([
+                'success' => false,
+                'message' => $e->getMessage(),
+                'errors' => ['avatar' => [$e->getMessage()]],
+            ], 422);
         } catch (\Exception $e) {
             \Log::error('Avatar Upload Error', [
                 'user_id' => $user->id,
@@ -316,8 +375,9 @@ class MobileApiController extends Controller
 
         try {
             // ลบรูปถ้ามี (ใช้ ImageUploadService)
+            // 🔒 แก้ 2026-12-18: ลบเฉพาะไฟล์ในโฟลเดอร์ avatars/ — ค่าเก่าที่ชี้ไปไฟล์อื่นต้องไม่ถูกลบ
             if ($user->profile_picture) {
-                $imageUploadService->deleteImage($user->profile_picture);
+                $imageUploadService->deleteAvatar($user->profile_picture);
             }
 
             // อัพเดทข้อมูลผู้ใช้
@@ -346,6 +406,11 @@ class MobileApiController extends Controller
      */
     public function changePassword(Request $request): JsonResponse
     {
+        // 🔑 สมัครผ่าน LINE ไม่เคยรู้รหัสเดิม: ตั้งรหัสผ่านแรกที่เว็บ (มีขั้นยืนยันตัวเจ้าของ)
+        if (app(AccountPassword::class)->neverSet(Auth::user())) {
+            return response()->json(['success' => false, 'code' => 'PASSWORD_NOT_SET', 'message' => AccountPassword::APP_MESSAGE], 422);
+        }
+
         $validator = Validator::make($request->all(), [
             'current_password' => 'required|string',
             'password' => 'required|string|min:8|confirmed',
@@ -386,6 +451,42 @@ class MobileApiController extends Controller
     }
 
     /**
+     * ตรวจรหัสชวนเพื่อนก่อนสมัคร (public) — แอปเรียกก่อนพาไปหน้า LINE / Facebook / Google
+     *
+     * ทางปุ่มเหล่านั้นรหัสที่ใช้ไม่ได้จะถูกข้ามเงียบๆ (ไปใต้ผู้แนะนำตั้งต้น) แอปจึงตรวจก่อน
+     * ให้ผู้ใช้แก้รหัสได้ เหมือนฟอร์มสมัครด้วยอีเมล (2026-12-16)
+     * ไม่บอกชื่อ/ข้อมูลเจ้าของรหัส — บอกแค่ใช้ได้หรือไม่ (เท่ากับที่ฟอร์มสมัครบอกอยู่แล้ว)
+     */
+    public function checkReferralCode(Request $request): JsonResponse
+    {
+        $validator = Validator::make($request->all(), [
+            'code' => 'required|string|max:50',
+        ], [
+            'code.required' => 'กรุณาใส่รหัสชวนเพื่อน',
+            'code.max' => 'รหัสชวนเพื่อนยาวเกินไป',
+        ]);
+
+        if ($validator->fails()) {
+            return response()->json([
+                'success' => false,
+                'message' => $validator->errors()->first(),
+                'errors' => $validator->errors(),
+            ], 422);
+        }
+
+        $status = app(ReferralShareService::class)->typedCodeStatus((string) $request->input('code'));
+
+        return response()->json([
+            'success' => true,
+            'data' => [
+                'valid' => $status === 'ok',
+                'reason' => $status === 'ok' ? null : $status,
+                'message' => $status === 'ok' ? null : self::REFERRAL_CODE_MESSAGES[$status],
+            ],
+        ]);
+    }
+
+    /**
      * ดึง Referral Code
      */
     public function getReferralCode(): JsonResponse
@@ -395,8 +496,8 @@ class MobileApiController extends Controller
         return response()->json([
             'success' => true,
             'data' => [
-                'referralCode' => $user->referral_code,
-                'referralLink' => url('/register?ref='.$user->referral_code),
+                'referralCode' => $code = app(ReferralShareService::class)->ensureCodeFor($user),
+                'referralLink' => app(ReferralShareService::class)->linkFor($code),
             ],
         ]);
     }
@@ -465,8 +566,8 @@ class MobileApiController extends Controller
         return response()->json([
             'success' => true,
             'data' => [
-                'referralCode' => $user->referral_code,
-                'referralLink' => url('/register?ref='.$user->referral_code),
+                'referralCode' => $code = app(ReferralShareService::class)->ensureCodeFor($user),
+                'referralLink' => app(ReferralShareService::class)->linkFor($code),
                 'totalReferrals' => $totalReferrals,
                 'activeReferrals' => $activeReferrals,
                 'pendingReferrals' => 0,
@@ -533,9 +634,10 @@ class MobileApiController extends Controller
 
         // จำ state ไว้ฝั่ง server — หน้า callback ของเว็บใช้แยกว่าเป็นคำขอจากแอป
         // และ mobile-callback ใช้ยืนยันว่า state นี้เราออกให้จริง (ใช้ได้ครั้งเดียว)
+        // (2026-12-23) เก็บรหัสชวนเพื่อนไว้คู่กับ state ด้วย — Android อาจปิดแอประหว่างอยู่หน้า LINE แล้วแอปลืมรหัส
         Cache::put(
             LineLoginController::MOBILE_STATE_CACHE_PREFIX.$state,
-            true,
+            ['referral_code' => \App\Services\Auth\MobileAppLogin::referralCode($request->query('referral_code'))],
             now()->addMinutes(LineLoginController::MOBILE_STATE_TTL_MINUTES)
         );
 
@@ -573,6 +675,9 @@ class MobileApiController extends Controller
             'code' => 'required|string',
             'state' => 'required|string',
             'referral_code' => 'nullable|string',
+            'member_type' => 'nullable|in:consumer,business',
+        ], [
+            'member_type.in' => 'กรุณาเลือกประเภทสมาชิก: ผู้บริโภค หรือ นักธุรกิจ',
         ]);
 
         if ($validator->fails()) {
@@ -585,12 +690,17 @@ class MobileApiController extends Controller
 
         // state ต้องเป็นตัวที่ getLineLoginUrl ออกให้ และยังไม่เคยใช้
         // (กัน code ถูกแลกซ้ำ เช่น deep link กับ auth session ยิงเข้ามาพร้อมกัน)
-        if (! Cache::pull(LineLoginController::MOBILE_STATE_CACHE_PREFIX.$request->state)) {
+        $issuedState = Cache::pull(LineLoginController::MOBILE_STATE_CACHE_PREFIX.$request->state);
+        if (! $issuedState) {
             return response()->json([
                 'success' => false,
                 'message' => 'ลิงก์เข้าสู่ระบบหมดอายุแล้ว กดเข้าสู่ระบบด้วย LINE ใหม่อีกครั้งนะ',
             ], 400);
         }
+
+        // รหัสที่แอปส่งมาก่อน → ไม่มี = รหัสที่จำไว้ตอนขอลิงก์ (state เก่าก่อน 2026-12-23 เก็บแค่ true)
+        $referralInput = $request->input('referral_code')
+            ?: (is_array($issuedState) ? ($issuedState['referral_code'] ?? null) : null);
 
         $lineService = app(\App\Services\LineService::class);
         $tokenService = app(\App\Services\LineTokenService::class);
@@ -623,7 +733,8 @@ class MobileApiController extends Controller
                 $tokenService->storeAccessToken($user, $accessToken, $expiresIn);
 
                 // สร้าง API token
-                $apiToken = $user->createToken('mobile-app-line')->plainTextToken;
+                $proven = app(OwnerConfirmationService::class)->provesOwner($user, OwnerConfirmationService::lineLoginVia($tokenData['id_token'] ?? null));
+                $apiToken = $user->createToken('mobile-app-line', OwnerConfirmationService::tokenAbilities($proven))->plainTextToken;
 
                 return response()->json([
                     'success' => true,
@@ -636,7 +747,7 @@ class MobileApiController extends Controller
                             'name' => $user->name,
                             'email' => $user->email,
                             'role' => $user->role,
-                            'referralCode' => $user->referral_code,
+                            'referralCode' => app(ReferralShareService::class)->codeFor($user),
                             'avatar' => $user->avatar ?? $pictureUrl,
                             'lineDisplayName' => $displayName,
                             'linePictureUrl' => $pictureUrl,
@@ -648,13 +759,13 @@ class MobileApiController extends Controller
             // User ใหม่ - สร้างบัญชี
             DB::beginTransaction();
 
-            // หา sponsor จาก referral code
+            // หา sponsor จาก referral code — รับทั้ง member_code (รหัสที่หน้า "ชวนเพื่อน" แชร์) และรหัสเก่า
             $sponsorId = null;
-            if ($request->referral_code) {
-                $sponsor = User::where('referral_code', $request->referral_code)->first();
-                if ($sponsor) {
-                    $sponsorId = $sponsor->id;
-                }
+            $sponsorMember = null;
+            if ($referralInput) {
+                $sponsorMember = app(ReferralShareService::class)->sponsorFromCode($referralInput);
+                // รหัสของสมาชิกที่ถูกระงับไม่ถูกจดเป็นผู้ชวน (2026-12-16)
+                $sponsorId = app(ReferralShareService::class)->sponsorUserIdFromCode($referralInput);
             }
 
             // สร้าง referral code
@@ -684,6 +795,11 @@ class MobileApiController extends Controller
 
             DB::commit();
 
+            // ต่อสายงานให้เลย (เหมือนสมัครผ่าน LINE ในแอป) — มีรหัสแนะนำของตัวเองไปชวนเพื่อนได้ทันที
+            // ล้มก็ไม่กระทบการสมัคร หน้า "ชวนเพื่อน" จะต่อสายให้อีกรอบ
+            $member = app(ReferralShareService::class)->enroll($user, $sponsorMember);
+            app(\App\Services\ManagementTreeService::class)->applySignupChoice($member, $request->input('member_type'));
+
             return response()->json([
                 'success' => true,
                 'message' => 'สร้างบัญชีและเข้าสู่ระบบด้วย LINE สำเร็จ',
@@ -695,7 +811,7 @@ class MobileApiController extends Controller
                         'name' => $user->name,
                         'email' => $user->email,
                         'role' => $user->role,
-                        'referralCode' => $user->referral_code,
+                        'referralCode' => app(ReferralShareService::class)->codeFor($user),
                         'avatar' => $pictureUrl,
                         'lineDisplayName' => $displayName,
                         'linePictureUrl' => $pictureUrl,
@@ -736,15 +852,23 @@ class MobileApiController extends Controller
             return response()->json([
                 'success' => true,
                 'data' => [
-                    'balance' => $wallet->balance ?? 0,
-                    'availableBalance' => $wallet->available_balance ?? $wallet->balance ?? 0,
-                    'pendingBalance' => $wallet->pending_balance ?? 0,
-                    'totalIncome' => $statistics['total_income'] ?? 0,
-                    'totalExpense' => $statistics['total_expense'] ?? 0,
-                    'thisMonthIncome' => $statistics['this_month_income'] ?? 0,
-                    'thisMonthExpense' => $statistics['this_month_expense'] ?? 0,
+                    // 💰 (2026-12-23) ส่งเป็นตัวเลขเสมอ — เดิมคอลัมน์ decimal ออกมาเป็นข้อความ แอปเอาไปบวกแล้วกลายเป็นต่อสตริง
+                    'balance' => $wallet->availableAmount(),
+                    // คำขอถอนถูกหักจาก balance ตั้งแต่ตอนส่งคำขอ → ใช้ได้ = balance · รอดำเนินการ = คำขอที่ยังไม่จบ
+                    'availableBalance' => $wallet->availableAmount(),
+                    'pendingBalance' => $wallet->pendingWithdrawalAmount(),
+                    'totalIncome' => round((float) ($statistics['total_income'] ?? 0), 2),
+                    'totalExpense' => round((float) ($statistics['total_expense'] ?? 0), 2),
+                    'thisMonthIncome' => $statistics['this_month_income'],
+                    'thisMonthExpense' => $statistics['this_month_expense'],
+                    // เงินคืนเดือนนี้ (ไม่ใช่รายรับ — ลดรายจ่ายไปแล้ว)
+                    'thisMonthRefund' => $statistics['this_month_refund'],
+                    // 🏪 การ์ดกระเป๋าแยกใบ: ส่วนตัว / ร้านตลาดไทยพร้อม / ร้าน e-commerce
+                    'wallets' => $walletService->ownWalletCards($user),
                     'currency' => $wallet->currency ?? 'THB',
                     'walletAddress' => $wallet->wallet_address ?? null,
+                    // กติกาค่าธรรมเนียมโอน (ชุดเดียวกับหน้าเว็บ) — แอปห้ามคิดค่าธรรมเนียมเอง
+                    'transferPolicy' => $walletService->transferFeePolicy($wallet),
                 ],
             ]);
         } catch (\Exception $e) {
@@ -796,8 +920,7 @@ class MobileApiController extends Controller
     public function getWalletTransactions(Request $request): JsonResponse
     {
         $user = Auth::user();
-        $page = $request->get('page', 1);
-        $perPage = min($request->get('per_page', 15), 50);
+        $perPage = max(1, min((int) $request->get('per_page', 15), 50));
         $type = $request->get('type'); // in, out, all
 
         try {
@@ -806,13 +929,14 @@ class MobileApiController extends Controller
 
             $query = $wallet->transactions()
                 ->with('relatedWallet.user:id,name')
-                ->latest();
+                ->latest()
+                ->latest('id');
 
-            // กรองตามประเภท
+            // กรองทิศทางจากประเภทรายการ — amount เป็นค่าบวกทุกแถว ใช้เครื่องหมายไม่ได้ (WalletTransaction::isIncoming)
             if ($type === 'in') {
-                $query->where('amount', '>', 0);
+                $query->incoming();
             } elseif ($type === 'out') {
-                $query->where('amount', '<', 0);
+                $query->outgoing();
             }
 
             $transactions = $query->paginate($perPage);
@@ -823,8 +947,9 @@ class MobileApiController extends Controller
                     'items' => $transactions->map(function ($tx) {
                         return [
                             'id' => $tx->id,
-                            'type' => $tx->amount > 0 ? 'in' : 'out',
-                            'amount' => abs($tx->amount),
+                            'type' => $tx->isIncoming() ? 'in' : 'out',
+                            'isRefund' => $tx->isRefund(),
+                            'amount' => round(abs((float) $tx->amount), 2),
                             'title' => $tx->description ?? $this->getTransactionTitle($tx),
                             'status' => $tx->status ?? 'completed',
                             'date' => $tx->created_at->format('d M Y H:i'),
@@ -958,17 +1083,22 @@ class MobileApiController extends Controller
             ], 422);
         }
 
+        $documents = app(KycDocumentStorage::class);
+        $idCardPath = null;
+        $selfiePath = null;
+
         try {
             DB::beginTransaction();
 
-            // สร้าง directory สำหรับเก็บไฟล์ KYC
-            $kycPath = 'kyc/'.$user->id;
+            // 🔒 (2026-10-29) เก็บบน private disk (kyc-private/{user_id}) — เดิมอยู่ public disk เปิดจาก /storage/… ได้ทุกคน
+            //    แอดมินดูผ่าน admin.kyc.image (ตรวจสิทธิ์ + บันทึกการเปิดดู)
+            $kycPath = $documents->directoryFor($user->id);
 
-            // อัพโหลดรูปบัตรประชาชน (ใช้ 'public' disk เพื่อให้ admin สามารถดูรูปได้ผ่าน URL)
-            $idCardPath = $request->file('id_card_image')->store($kycPath, 'public');
+            // อัพโหลดรูปบัตรประชาชน
+            $idCardPath = app(\App\Services\ImageUploadService::class)->storeCompressed($request->file('id_card_image'), $kycPath, KycDocumentStorage::DISK, 2400);
 
             // อัพโหลดรูปถ่ายคู่บัตร
-            $selfiePath = $request->file('selfie_image')->store($kycPath, 'public');
+            $selfiePath = app(\App\Services\ImageUploadService::class)->storeCompressed($request->file('selfie_image'), $kycPath, KycDocumentStorage::DISK, 2400);
 
             // สร้าง KYC verification record
             $kyc = \App\Models\KycVerification::create([
@@ -997,6 +1127,9 @@ class MobileApiController extends Controller
 
         } catch (\Exception $e) {
             DB::rollBack();
+            // แถวไม่ถูกสร้าง → รูปที่เพิ่งเก็บเป็นไฟล์กำพร้า ลบทิ้ง
+            $documents->delete($idCardPath ?: null);
+            $documents->delete($selfiePath ?: null);
             \Log::error('KYC Submit Error', [
                 'user_id' => $user->id,
                 'error' => $e->getMessage(),
@@ -1010,11 +1143,49 @@ class MobileApiController extends Controller
     }
 
     /**
+     * 🐛 แก้ 2026-12-18: ด่านเดียวกับ submitKyc() สำหรับเส้นอัพโหลดทีละรูป + ยืนยันส่ง
+     *
+     * เดิม uploadKycImage() เขียนทับรูปของคำขอที่ "รอตรวจ" ได้ (แอดมินอนุมัติรูปที่ถูกสลับทีหลัง)
+     * และ confirmKycSubmission() ดันผู้ใช้ที่ยืนยันตัวตนแล้วกลับไปเป็น pending ได้
+     *
+     * @return JsonResponse|null คำตอบ 400 เมื่อมีคำขอรอตรวจอยู่/ยืนยันตัวตนแล้ว · null = ทำต่อได้
+     */
+    private function kycSubmissionBlockedResponse(User $user): ?JsonResponse
+    {
+        // ตรวจสอบว่ามี KYC ที่รออนุมัติอยู่หรือไม่
+        $hasPending = \App\Models\KycVerification::where('user_id', $user->id)
+            ->where('status', 'pending')
+            ->exists();
+
+        if ($hasPending) {
+            return response()->json([
+                'success' => false,
+                'message' => 'คุณมีคำขอ KYC ที่รอการตรวจสอบอยู่แล้ว',
+            ], 400);
+        }
+
+        // ถ้าได้รับการอนุมัติแล้ว
+        if ($user->kyc_status === 'approved') {
+            return response()->json([
+                'success' => false,
+                'message' => 'บัญชีของคุณได้รับการยืนยันตัวตนแล้ว',
+            ], 400);
+        }
+
+        return null;
+    }
+
+    /**
      * อัพโหลดรูปภาพ KYC แบบแยกทีละรูป (สำหรับ mobile app)
      */
-    public function uploadKycImage(Request $request, ImageUploadService $imageUploadService): JsonResponse
+    public function uploadKycImage(Request $request, KycImageConverter $images): JsonResponse
     {
         $user = Auth::user();
+
+        // 🔒 มีคำขอรอตรวจอยู่ / ยืนยันตัวตนแล้ว → ห้ามแก้รูป (คำตอบเดียวกับ submitKyc)
+        if ($blocked = $this->kycSubmissionBlockedResponse($user)) {
+            return $blocked;
+        }
 
         $validator = Validator::make($request->all(), [
             // รองรับ heic/heif สำหรับ iPhone และ webp สำหรับ Android
@@ -1040,18 +1211,23 @@ class MobileApiController extends Controller
         try {
             $type = $request->type;
 
-            // อัพโหลดรูปด้วย ImageUploadService (แปลง WebP + resize)
-            $imagePath = $imageUploadService->uploadImage(
+            $documents = app(KycDocumentStorage::class);
+
+            // ย่อ + แปลง WebP แบบคุมหน่วยความจำ (ชุดเดียวกับหน้าเว็บ)
+            // 🔒 (2026-10-29) private disk — เดิม public disk เปิดจาก /storage/… ได้ทุกคน
+            $imagePath = $images->store(
                 $request->file('image'),
-                'kyc/'.$user->id,  // directory
-                1600,                 // max width (KYC ต้องการความละเอียดสูง)
-                1600,                 // max height
+                $documents->directoryFor($user->id),  // directory
+                1600,                 // ด้านยาวสุด (KYC ต้องการความละเอียดสูง)
                 95                    // quality (สูงเพื่อให้อ่าน ID card ชัดเจน)
             );
 
             // หา or สร้าง KYC draft
+            // 🪪 (2026-10-04) เฉพาะแถวแบบเดิม — ห้ามหยิบรอบ AI eKYC (รูปเข้ารหัสบน private disk) มาใช้ต่อ
+            // 🐛 แก้ 2026-12-18: แก้ได้เฉพาะแถว draft — เดิมรวม pending ทำให้สลับรูปของคำขอที่ส่งตรวจไปแล้วได้
             $kyc = \App\Models\KycVerification::where('user_id', $user->id)
-                ->whereIn('status', ['pending', 'draft'])
+                ->where('status', 'draft')
+                ->where(fn ($q) => $q->whereNull('method')->orWhere('method', '!=', \App\Models\KycVerification::METHOD_EKYC))
                 ->latest()
                 ->first();
 
@@ -1066,13 +1242,20 @@ class MobileApiController extends Controller
             } else {
                 // อัพเดท existing
                 $column = $type === 'id_card' ? 'id_card_image' : 'selfie_image';
+                $previousPath = $kyc->{$column};
                 $kyc->update([$column => $imagePath]);
+
+                // 🔒 รูปเดิมที่ถูกแทนที่ = สำเนาบัตรกำพร้า ลบทิ้ง (เดิมค้างบน public disk ถาวร)
+                //    เว้นไว้ถ้าแถวอื่นยังชี้ไฟล์เดียวกัน (ไฟล์เก่าบางไฟล์ใช้ร่วมกันหลายแถว)
+                if ($previousPath && $previousPath !== $imagePath) {
+                    $documents->deleteIfUnreferenced($previousPath, $kyc->id);
+                }
             }
 
-            // สร้าง URL สำหรับแสดงรูป
-            $imageUrl = \Storage::disk('public')->url($imagePath);
-            $idCardUrl = $kyc->id_card_image ? \Storage::disk('public')->url($kyc->id_card_image) : null;
-            $selfieUrl = $kyc->selfie_image ? \Storage::disk('public')->url($kyc->selfie_image) : null;
+            // สร้าง URL สำหรับแสดงรูป — 🔒 signed URL อายุสั้น (คีย์เดิม แอปไม่ต้องแก้) แทน /storage/… ที่ใครก็เปิดได้
+            $idCardUrl = $documents->signedUrl($kyc, 'id_card');
+            $selfieUrl = $documents->signedUrl($kyc, 'selfie');
+            $imageUrl = $type === 'id_card' ? $idCardUrl : $selfieUrl;
 
             return response()->json([
                 'success' => true,
@@ -1089,6 +1272,13 @@ class MobileApiController extends Controller
                 ],
             ]);
 
+        } catch (KycImageTooLargeException $e) {
+            // พิกเซลเกินที่เปิดได้ = ผู้ใช้แก้เองได้ ตอบ 422 พร้อมวิธีแก้ (ไม่ใช่ 500)
+            return response()->json([
+                'success' => false,
+                'message' => $e->getMessage(),
+                'errors' => ['image' => [$e->getMessage()]],
+            ], 422);
         } catch (\Exception $e) {
             \Log::error('KYC Image Upload Error', [
                 'user_id' => $user->id,
@@ -1103,15 +1293,33 @@ class MobileApiController extends Controller
     }
 
     /**
+     * 🔒 GET /api/v1/kyc/image/{kycVerification}/{kind} — รูปเอกสาร KYC แบบเดิมของตัวเอง (signed URL เท่านั้น)
+     *
+     * ลิงก์ออกให้เฉพาะเจ้าของใน POST /kyc/upload (อายุ 30 นาที) · ไม่ต้องแนบ token เพราะ <img> ในแอปแนบไม่ได้
+     * ลายเซ็นผิด/หมดอายุ = 403 จาก middleware signed · แถว eKYC / ไม่มีไฟล์ = 404
+     */
+    public function kycImageFile(\App\Models\KycVerification $kycVerification, string $kind)
+    {
+        return app(KycDocumentStorage::class)->response($kycVerification, $kind);
+    }
+
+    /**
      * ยืนยันส่ง KYC (หลังจาก upload รูปครบแล้ว)
      */
     public function confirmKycSubmission(): JsonResponse
     {
         $user = Auth::user();
 
-        // หา KYC draft ที่มีเอกสารครบ
+        // 🔒 มีคำขอรอตรวจอยู่ / ยืนยันตัวตนแล้ว → ห้ามส่งซ้ำ (คำตอบเดียวกับ submitKyc)
+        //    เดิมผู้ใช้ที่อนุมัติแล้วซึ่งมี draft ค้างอยู่ กดยืนยันแล้ว kyc_status ถูกลดกลับเป็น pending
+        if ($blocked = $this->kycSubmissionBlockedResponse($user)) {
+            return $blocked;
+        }
+
+        // หา KYC draft ที่มีเอกสารครบ (เฉพาะแบบเดิม — ไม่ใช่รอบ AI eKYC ที่ทำค้าง)
         $kyc = \App\Models\KycVerification::where('user_id', $user->id)
             ->whereIn('status', ['draft'])
+            ->where(fn ($q) => $q->whereNull('method')->orWhere('method', '!=', \App\Models\KycVerification::METHOD_EKYC))
             ->whereNotNull('id_card_image')
             ->whereNotNull('selfie_image')
             ->latest()
@@ -1403,6 +1611,7 @@ class MobileApiController extends Controller
     public function getNotifications(Request $request): JsonResponse
     {
         $user = Auth::user();
+        app(\App\Services\AdminNotificationSettler::class)->settleAppInbox($user);
 
         $notifications = \App\Models\UserNotification::where('user_id', $user->id)
             ->orderBy('created_at', 'desc')
@@ -1595,6 +1804,7 @@ class MobileApiController extends Controller
     public function getUnreadNotificationCount(): JsonResponse
     {
         $user = Auth::user();
+        app(\App\Services\AdminNotificationSettler::class)->settleAppInbox($user);
 
         $count = \App\Models\UserNotification::where('user_id', $user->id)
             ->where('is_read', false)
@@ -1952,17 +2162,80 @@ class MobileApiController extends Controller
     // =====================================================
 
     /**
+     * ผังผู้บริหาร (นักธุรกิจ) ของผู้ใช้ — GET /api/v1/mobile/mlm/management
+     * รูปแบบ data = ManagementTreeService::summaryFor · ส่ง ?level=N(&page=) เพื่อขอรายชื่อนักธุรกิจชั้น N (levelMembers)
+     */
+    public function getManagementTree(Request $request): JsonResponse
+    {
+        $validator = Validator::make($request->all(), [
+            'level' => 'nullable|integer|between:1,'.\App\Services\ManagementTreeService::MAX_LEVELS,
+            'page' => 'nullable|integer|min:1',
+        ], [
+            'level.integer' => 'ชั้นต้องเป็นตัวเลข',
+            'level.between' => 'ชั้นต้องอยู่ระหว่าง 1 ถึง '.\App\Services\ManagementTreeService::MAX_LEVELS,
+            'page.integer' => 'หน้าต้องเป็นตัวเลข',
+            'page.min' => 'หน้าต้องมากกว่า 0',
+        ]);
+        if ($validator->fails()) {
+            return response()->json(['success' => false, 'message' => $validator->errors()->first(), 'errors' => $validator->errors()], 422);
+        }
+
+        $member = \App\Models\MlmMember::where('user_id', Auth::id())->first();
+        if (! $member) {
+            return response()->json(['success' => false, 'message' => 'บัญชีนี้ยังไม่ได้เป็นสมาชิกสายงาน'], 404);
+        }
+
+        $tree = app(\App\Services\ManagementTreeService::class);
+        $data = $tree->summaryFor($member);
+        if ($request->filled('level')) {
+            $data['level_members'] = $tree->levelMembers($member, (int) $request->input('level'), (int) $request->input('page', 1));
+        }
+
+        return response()->json(['success' => true, 'data' => $data]);
+    }
+
+    /**
+     * ผู้บริโภคอัปเกรดเป็นนักธุรกิจ — POST /api/v1/mobile/mlm/management/upgrade { referral_code?: string }
+     */
+    public function upgradeToBusiness(Request $request): JsonResponse
+    {
+        $validator = Validator::make($request->all(), [
+            'referral_code' => 'nullable|string|max:64',
+        ], [
+            'referral_code.string' => 'รหัสผู้แนะนำไม่ถูกต้อง',
+            'referral_code.max' => 'รหัสผู้แนะนำยาวเกินไป',
+        ]);
+        if ($validator->fails()) {
+            return response()->json(['success' => false, 'message' => $validator->errors()->first(), 'errors' => $validator->errors()], 422);
+        }
+
+        try {
+            $result = app(\App\Services\ManagementTreeService::class)
+                ->upgradeToBusiness(Auth::user(), $request->input('referral_code'));
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            return response()->json(['success' => false, 'message' => collect($e->errors())->flatten()->first(), 'errors' => $e->errors()], 422);
+        }
+
+        return response()->json([
+            'success' => true,
+            'status' => $result['status'],
+            'message' => $result['message'],
+            'data' => app(\App\Services\ManagementTreeService::class)->summaryFor($result['member']),
+        ]);
+    }
+
+    /**
      * ดึงข้อมูล Affiliate ของผู้ใช้
      */
     public function getMyAffiliate(): JsonResponse
     {
         $user = Auth::user();
 
-        // ดึงข้อมูล affiliate
-        $affiliate = \App\Models\Affiliate::where('user_id', $user->id)->first();
+        // ⚠️ (2026-11-11) เดิม query ตาราง affiliates ตรงนี้ (แล้วไม่ได้ใช้ค่า) — prod ไม่มีตารางนี้แล้ว
+        // → SQLSTATE 1146 → endpoint นี้ 500 ทุกครั้ง · สายงานจริงอยู่ที่ mlm_members.unilevel_sponsor_id
 
-        // ดึงสถิติ
-        $directReferrals = \App\Models\User::where('sponsor_id', $user->id)->count();
+        // ดึงสถิติ (ผัง MLM ก่อน — บน prod ไม่มี user คนไหนมี users.sponsor_id แล้ว)
+        $directReferrals = $this->countDirectReferrals($user->id);
         $totalTeamMembers = $this->countTotalTeam($user->id);
 
         // ดึงรายได้
@@ -1983,8 +2256,8 @@ class MobileApiController extends Controller
         return response()->json([
             'success' => true,
             'data' => [
-                'referralCode' => $user->referral_code,
-                'referralLink' => url('/register?ref='.$user->referral_code),
+                'referralCode' => $code = app(ReferralShareService::class)->ensureCodeFor($user),
+                'referralLink' => app(ReferralShareService::class)->linkFor($code),
                 'statistics' => [
                     'directReferrals' => $directReferrals,
                     'totalTeamMembers' => $totalTeamMembers,
@@ -2009,12 +2282,21 @@ class MobileApiController extends Controller
 
     /**
      * ดึงรายชื่อลูกทีมโดยตรง
+     *
+     * ⚠️ (2026-11-11) ใช้ผัง MLM จริง (mlm_members.unilevel_sponsor_id) ก่อน — บน prod users.sponsor_id
+     * ว่างทุกคน เดิมเลยได้รายการว่างเสมอ · fallback users.sponsor_id เฉพาะ user ที่ยังไม่เป็นสมาชิก MLM
      */
     public function getDirectReferrals(Request $request): JsonResponse
     {
         $user = Auth::user();
-        $page = $request->get('page', 1);
-        $perPage = min($request->get('per_page', 20), 50);
+        // กัน per_page=0 / ติดลบ / ไม่ใช่ตัวเลข (เดิม paginate(0) หารศูนย์ → 500)
+        $perPage = max(1, min((int) $request->query('per_page', 20) ?: 20, 50));
+
+        $member = \App\Models\MlmMember::where('user_id', $user->id)->first();
+
+        if ($member) {
+            return $this->mlmDirectReferralsResponse($member, $perPage);
+        }
 
         $referrals = \App\Models\User::where('sponsor_id', $user->id)
             ->with('currentRank:id,name,name_th,icon,color')
@@ -2028,7 +2310,8 @@ class MobileApiController extends Controller
                     return [
                         'id' => $referral->id,
                         'name' => $referral->name,
-                        'email' => $referral->email,
+                        // ปกปิดอีเมลบางส่วน (คนชวนไม่จำเป็นต้องเห็นอีเมลเต็ม)
+                        'email' => \App\Support\WebSessionRedirect::maskEmail($referral->email) ?: null,
                         'avatar' => $referral->avatar,
                         'rank' => $referral->currentRank ? [
                             'name' => $referral->currentRank->name,
@@ -2047,6 +2330,58 @@ class MobileApiController extends Controller
                     'currentPage' => $referrals->currentPage(),
                     'lastPage' => $referrals->lastPage(),
                     'perPage' => $referrals->perPage(),
+                ],
+            ],
+        ]);
+    }
+
+    /**
+     * รายชื่อลูกทีมตรงจากผัง MLM (shape เดียวกับ legacy — แอปใช้ TeamMember เดิม)
+     *
+     * isActive = เข้าร่วมภายใน 30 วัน (ความหมายเดียวกับ activeMembers ในหน้าสรุป)
+     */
+    private function mlmDirectReferralsResponse(\App\Models\MlmMember $member, int $perPage): JsonResponse
+    {
+        $since = now()->subDays(30);
+
+        $children = \App\Models\MlmMember::where('unilevel_sponsor_id', $member->id)
+            ->with(['user.currentRank:id,name,name_th,icon,color'])
+            ->withCount('unilevelChildren')
+            ->orderByRaw('COALESCE(joined_at, created_at) DESC')
+            ->orderByDesc('id')
+            ->paginate($perPage);
+
+        return response()->json([
+            'success' => true,
+            'data' => [
+                'referrals' => $children->getCollection()->map(function ($child) use ($since) {
+                    $childUser = $child->user;
+                    $rank = $childUser?->currentRank;
+                    $joined = $child->joined_at ?? $child->created_at;
+
+                    return [
+                        'id' => $child->user_id,
+                        'name' => $childUser->name ?? 'Unknown',
+                        // ปกปิดอีเมลแบบเดียวกับผลค้นหาทีม (คนชวนไม่จำเป็นต้องเห็นอีเมลเต็ม)
+                        'email' => \App\Support\WebSessionRedirect::maskEmail($childUser?->email) ?: null,
+                        'avatar' => $childUser->avatar ?? null,
+                        'rank' => $rank ? [
+                            'name' => $rank->name,
+                            'nameTh' => $rank->name_th ?? $rank->name,
+                            'icon' => $rank->icon,
+                            'color' => $rank->color,
+                        ] : null,
+                        'totalReferrals' => (int) $child->unilevel_children_count,
+                        'isActive' => $joined ? $joined->gte($since) : false,
+                        'joinedAt' => $joined?->format('Y-m-d'),
+                        'daysAgo' => $joined ? (int) $joined->diffInDays(now()) : null,
+                    ];
+                })->values(),
+                'pagination' => [
+                    'total' => $children->total(),
+                    'currentPage' => $children->currentPage(),
+                    'lastPage' => $children->lastPage(),
+                    'perPage' => $children->perPage(),
                 ],
             ],
         ]);
@@ -2313,9 +2648,40 @@ class MobileApiController extends Controller
      */
     private function countActiveMembers(int $userId): int
     {
+        $since = now()->subDays(30);
+        $member = \App\Models\MlmMember::where('user_id', $userId)->first();
+
+        if ($member) {
+            // ลูกทีมตรงในผัง MLM ที่เข้าร่วมภายใน 30 วัน (ใช้ joined_at ถ้ามี ไม่งั้นใช้ created_at)
+            return \App\Models\MlmMember::where('unilevel_sponsor_id', $member->id)
+                ->where(function ($q) use ($since) {
+                    $q->where('joined_at', '>=', $since)
+                        ->orWhere(fn ($q2) => $q2->whereNull('joined_at')->where('created_at', '>=', $since));
+                })
+                ->count();
+        }
+
+        // fallback: user ที่ยังไม่เป็นสมาชิก MLM
         return \App\Models\User::where('sponsor_id', $userId)
-            ->where('created_at', '>=', now()->subDays(30))
+            ->where('created_at', '>=', $since)
             ->count();
+    }
+
+    /**
+     * นับลูกทีมตรง (ชั้นที่ 1)
+     *
+     * ใช้ผัง MLM จริง (mlm_members.unilevel_sponsor_id) ก่อน — แหล่งเดียวกับ countTotalTeam / ผังทีม
+     * fallback users.sponsor_id เฉพาะ user ที่ยังไม่เป็นสมาชิก MLM
+     */
+    private function countDirectReferrals(int $userId): int
+    {
+        $member = \App\Models\MlmMember::where('user_id', $userId)->first();
+
+        if ($member) {
+            return \App\Models\MlmMember::where('unilevel_sponsor_id', $member->id)->count();
+        }
+
+        return \App\Models\User::where('sponsor_id', $userId)->count();
     }
 
     /**
@@ -2381,15 +2747,10 @@ class MobileApiController extends Controller
             ->limit($limit)
             ->get()
             ->map(function ($member) {
-                // ปกปิดอีเมลบางส่วนในผลค้นหา (ลด PII รั่ว)
-                $maskedEmail = $member->email
-                    ? \Illuminate\Support\Str::mask($member->email, '*', 2, max(1, strpos($member->email, '@') - 4))
-                    : null;
-
                 return [
                     'id' => $member->id,
                     'name' => $member->name,
-                    'email' => $maskedEmail,
+                    'email' => \App\Support\WebSessionRedirect::maskEmail($member->email) ?: null,
                     'avatar' => $member->avatar,
                     'profile_picture_url' => $member->profile_picture_url,
                     'rank' => $member->currentRank ? [
@@ -2668,7 +3029,7 @@ class MobileApiController extends Controller
 
         try {
             // ค้นหา Wallet จาก address
-            $wallet = \App\Models\Wallet::where('wallet_address', $address)
+            $wallet = \App\Models\Wallet::personal()->where('wallet_address', $address)
                 ->where('status', 'active')
                 ->first();
 
@@ -2729,13 +3090,14 @@ class MobileApiController extends Controller
 
         $validator = Validator::make($request->all(), [
             'wallet_address' => 'required|string|min:10',
-            'amount' => 'required|numeric|min:10',
+            'amount' => 'required|numeric|min:10|decimal:0,2',
             'pin' => 'required|string|size:6',
             'note' => 'nullable|string|max:200',
         ], [
             'wallet_address.required' => 'กรุณาระบุ Wallet Address ผู้รับ',
             'amount.required' => 'กรุณาระบุจำนวนเงิน',
             'amount.min' => 'โอนขั้นต่ำ 10 บาท',
+            'amount.decimal' => 'จำนวนเงินมีทศนิยมได้ไม่เกิน 2 ตำแหน่ง',
             'pin.required' => 'กรุณาระบุ PIN',
             'pin.size' => 'PIN ต้องเป็น 6 หลัก',
         ]);
@@ -2748,24 +3110,48 @@ class MobileApiController extends Controller
             ], 422);
         }
 
+        // 🐛 แก้ 2026-12-18: เดิมเขียนยอด/ธุรกรรมเองในนี้ — WalletTransaction::create() ไม่ใส่ balance_before (NOT NULL)
+        //    → 500 ทุกครั้ง และข้ามด่านของเว็บทั้งหมด (นับ PIN ผิด/ล็อกกระเป๋า, กระเป๋าถูกระงับ, หนี้ค้าง, ยอดโอนขั้นต่ำ)
+        //    ตอนนี้โอนผ่าน WalletService::transferWithFee() เส้นเดียวกับหน้าเว็บ (ค่าธรรมเนียมตาม WalletSetting ชุดเดียวกัน)
+        //    รูปแบบ JSON ที่ตอบกลับคงเดิมเพื่อให้แอปมือถือใช้ต่อได้
+        $walletService = app(\App\Services\WalletService::class);
+
+        // ดึง Wallet ผู้โอน
+        $senderWallet = $walletService->getOrCreateWallet($user);
+
+        // ยังไม่ได้ตั้ง PIN → โอนผ่านแอปไม่ได้ (ด่านเดิมของ endpoint นี้)
+        if (! $senderWallet->hasPIN()) {
+            return response()->json([
+                'success' => false,
+                'code' => 'PIN_NOT_SET',
+                'message' => \App\Services\WalletService::PIN_NOT_SET_MESSAGE,
+            ], 403);
+        }
+
+        // PIN แรกที่ยังอยู่ในช่วงรอ โอนไม่ได้
+        if ($wait = $walletService->webPinWaitMessage($senderWallet)) {
+            return response()->json(['success' => false, 'code' => 'PIN_WAITING', 'message' => $wait], 403);
+        }
+
+        // กระเป๋าถูกระงับ หรือถูกล็อกชั่วคราวเพราะกรอก PIN ผิดหลายครั้ง
+        if (! $senderWallet->isActive()) {
+            return response()->json([
+                'success' => false,
+                'code' => 'WALLET_LOCKED',
+                'message' => $senderWallet->lockMessage() ?? 'กระเป๋าเงินใช้งานไม่ได้ชั่วคราว กรุณาลองใหม่',
+            ], 403);
+        }
+
+        // ปัดยอดเป็น 2 ตำแหน่งก่อนทำรายการ (ยอดในกระเป๋าเก็บ 2 ตำแหน่ง)
+        $amount = round((float) $request->amount, 2);
+
         try {
-            DB::beginTransaction();
-
-            $walletService = app(\App\Services\WalletService::class);
-
-            // ดึง Wallet ผู้โอน
-            $senderWallet = $walletService->getOrCreateWallet($user);
-
-            // ตรวจสอบ PIN
-            if (! $senderWallet->pin_hash || ! Hash::check($request->pin, $senderWallet->pin_hash)) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'PIN ไม่ถูกต้อง',
-                ], 403);
-            }
+            // ตรวจสอบ PIN ก่อนด่านอื่น (ลำดับเดิมของ endpoint นี้) — PIN ผิดนับครั้ง ครบ 5 ครั้งกระเป๋าล็อก 30 นาที
+            //    ตรวจนอก DB transaction เพื่อให้ตัวนับไม่ถูก rollback
+            $walletService->verifyPinOrCountFailure($senderWallet, (string) $request->pin, 'Invalid PIN attempt for transfer');
 
             // ค้นหา Wallet ผู้รับ
-            $recipientWallet = \App\Models\Wallet::where('wallet_address', $request->wallet_address)
+            $recipientWallet = \App\Models\Wallet::personal()->where('wallet_address', $request->wallet_address)
                 ->where('status', 'active')
                 ->first();
 
@@ -2777,122 +3163,94 @@ class MobileApiController extends Controller
             }
 
             // ตรวจสอบว่าไม่ใช่ตัวเอง
-            if ($recipientWallet->user_id === $user->id) {
+            if ((int) $recipientWallet->user_id === (int) $user->id) {
                 return response()->json([
                     'success' => false,
                     'message' => 'ไม่สามารถโอนเงินให้ตัวเองได้',
                 ], 400);
             }
 
-            // คำนวณค่าธรรมเนียม (1%)
-            $amount = (float) $request->amount;
-            $feeRate = 0.01;
-            $fee = min(max(round($amount * $feeRate, 2), 0), 100);
-            $totalDeduction = $amount + $fee;
+            $result = $walletService->transferWithFee(
+                $senderWallet,
+                $recipientWallet,
+                $amount,
+                (string) $request->pin,
+                $request->note ?: 'โอนเงิน',
+                true
+            );
+        } catch (\Exception $e) {
+            return $this->transferMoneyErrorResponse($e, $user, $request);
+        }
 
-            // ล็อกแถววอลเลตผู้โอนก่อนตรวจยอด (กดโอนพร้อมกันหลายครั้งต้องไม่ทะลุยอด/ภาระ COD)
-            $senderWallet = \App\Models\Wallet::whereKey($senderWallet->id)->lockForUpdate()->first() ?? $senderWallet;
+        $fee = round((float) ($result['fee'] ?? 0), 2);
 
-            // ตรวจสอบยอดเงิน
-            if ($senderWallet->balance < $totalDeduction) {
-                DB::rollBack();
+        return response()->json([
+            'success' => true,
+            'message' => 'โอนเงินสำเร็จ',
+            'data' => [
+                'amount' => $amount,
+                'fee' => $fee,
+                'total_deduction' => round($amount + $fee, 2),
+                'new_balance' => (float) $senderWallet->fresh()->balance,
+                'recipient' => [
+                    'name' => $recipientWallet->user->name ?? 'Unknown',
+                    'wallet_address' => $recipientWallet->wallet_address,
+                ],
+            ],
+        ]);
+    }
 
+    /**
+     * แปลง exception จาก WalletService::transferWithFee() เป็น JSON รูปแบบเดิมของ transferMoney()
+     *
+     * ข้อความที่ service ตั้งใจให้ผู้ใช้เห็น (PIN ผิด / ยอดไม่พอ / กระเป๋าถูกระงับ / หนี้ค้าง / ภาระ COD) ตอบ 4xx
+     * ส่วน error อื่น (เช่น ฐานข้อมูล) บันทึก log แล้วตอบ 500 ข้อความกลาง ๆ เหมือนเดิม — ไม่ส่งรายละเอียดภายในออกไป
+     */
+    private function transferMoneyErrorResponse(\Exception $e, $user, Request $request): JsonResponse
+    {
+        $message = $e->getMessage();
+
+        // service โยน \Exception ธรรมดาเท่านั้นสำหรับ error ที่ผู้ใช้แก้เองได้ — subclass (QueryException ฯลฯ) = ระบบขัดข้อง
+        if ($e::class === \Exception::class && $message !== '') {
+            if ($message === 'Invalid PIN') {
                 return response()->json([
                     'success' => false,
-                    'message' => 'ยอดเงินไม่เพียงพอ (ต้องการ '.number_format($totalDeduction, 2).' บาท)',
-                ], 400);
+                    'message' => 'PIN ไม่ถูกต้อง',
+                ], 403);
             }
 
-            // 🛵 ไรเดอร์ที่ถือเงินสด COD ของลูกค้าอยู่ โอนออกได้เฉพาะส่วนที่ไม่ติดภาระนำส่ง
-            //    (กันโอนเงินค้ำประกันออกแล้วเก็บเงินสดไว้เอง — RiderJob::codReserveForUser)
-            $codReserve = \App\Models\RiderJob::codReserveForUser((int) $user->id);
-            if ($codReserve > 0 && round((float) $senderWallet->balance - $codReserve, 2) < round($totalDeduction, 2)) {
-                DB::rollBack();
-
+            // 🛵 ไรเดอร์ที่ถือเงินสด COD อยู่ โอนออกได้เฉพาะส่วนที่ไม่ติดภาระนำส่ง (WalletService::assertCodReserveAllows)
+            if (str_contains($message, 'เงินเก็บปลายทาง')) {
                 return response()->json([
                     'success' => false,
                     'code' => 'COD_RESERVED',
-                    'message' => 'ยอด '.number_format($codReserve, 2).' บาท ถูกกันไว้สำหรับนำส่งเงินเก็บปลายทางของงานไรเดอร์ '
-                        .'ตอนนี้โอนได้สูงสุด '.number_format(max(0.0, (float) $senderWallet->balance - $codReserve), 2).' บาท (รวมค่าธรรมเนียม)',
+                    'message' => $message,
                 ], 409);
             }
 
-            // หักเงินผู้โอน
-            $senderWallet->decrement('balance', $totalDeduction);
-
-            // เพิ่มเงินผู้รับ
-            $recipientWallet->increment('balance', $amount);
-
-            // บันทึก Transaction ผู้โอน
-            \App\Models\WalletTransaction::create([
-                'wallet_id' => $senderWallet->id,
-                'user_id' => $user->id,
-                'type' => 'transfer_out',
-                'amount' => -$totalDeduction,
-                'fee' => $fee,
-                'balance_after' => $senderWallet->balance,
-                'description' => 'โอนเงินไปยัง '.$recipientWallet->wallet_address,
-                'reference' => 'TF'.time().rand(1000, 9999),
-                'metadata' => [
-                    'recipient_wallet' => $recipientWallet->wallet_address,
-                    'recipient_user_id' => $recipientWallet->user_id,
-                    'amount' => $amount,
-                    'fee' => $fee,
-                    'note' => $request->note ?? null,
-                ],
-                'status' => 'completed',
-            ]);
-
-            // บันทึก Transaction ผู้รับ
-            \App\Models\WalletTransaction::create([
-                'wallet_id' => $recipientWallet->id,
-                'user_id' => $recipientWallet->user_id,
-                'type' => 'transfer_in',
-                'amount' => $amount,
-                'fee' => 0,
-                'balance_after' => $recipientWallet->balance,
-                'description' => 'รับโอนเงินจาก '.$senderWallet->wallet_address,
-                'reference' => 'TF'.time().rand(1000, 9999),
-                'metadata' => [
-                    'sender_wallet' => $senderWallet->wallet_address,
-                    'sender_user_id' => $user->id,
-                    'amount' => $amount,
-                    'note' => $request->note ?? null,
-                ],
-                'status' => 'completed',
-            ]);
-
-            DB::commit();
-
-            return response()->json([
-                'success' => true,
-                'message' => 'โอนเงินสำเร็จ',
-                'data' => [
-                    'amount' => $amount,
-                    'fee' => $fee,
-                    'total_deduction' => $totalDeduction,
-                    'new_balance' => $senderWallet->balance,
-                    'recipient' => [
-                        'name' => $recipientWallet->user->name ?? 'Unknown',
-                        'wallet_address' => $recipientWallet->wallet_address,
-                    ],
-                ],
-            ]);
-        } catch (\Exception $e) {
-            DB::rollBack();
-
-            \Log::error('Wallet Transfer Error', [
-                'user_id' => $user->id,
-                'recipient_address' => $request->wallet_address,
-                'amount' => $request->amount,
-                'error' => $e->getMessage(),
-            ]);
-
             return response()->json([
                 'success' => false,
-                'message' => 'เกิดข้อผิดพลาดในการโอนเงิน กรุณาลองใหม่',
-            ], 500);
+                'message' => match ($message) {
+                    'Insufficient balance' => 'ยอดเงินไม่เพียงพอ',
+                    'One or both wallets are not active', 'Wallet is not active' => 'กระเป๋าเงินต้นทางหรือปลายทางถูกระงับ ทำรายการไม่ได้',
+                    'Cannot transfer to the same wallet' => 'ไม่สามารถโอนเงินให้ตัวเองได้',
+                    'Amount must be greater than 0' => 'จำนวนเงินต้องมากกว่า 0',
+                    default => $message,
+                },
+            ], 400);
         }
+
+        \Log::error('Wallet Transfer Error', [
+            'user_id' => $user->id,
+            'recipient_address' => $request->wallet_address,
+            'amount' => $request->amount,
+            'error' => $message,
+        ]);
+
+        return response()->json([
+            'success' => false,
+            'message' => 'เกิดข้อผิดพลาดในการโอนเงิน กรุณาลองใหม่',
+        ], 500);
     }
 
     // =====================================================
@@ -3017,336 +3375,58 @@ class MobileApiController extends Controller
     }
 
     // =====================================================
-    // Academy - ระบบการเรียนรู้ออนไลน์
-    // =====================================================
-
-    /**
-     * ดึงรายการหลักสูตร
-     */
-    public function getCourses(Request $request): JsonResponse
-    {
-        try {
-            $category = $request->get('category', 'all');
-
-            // หลักสูตรตัวอย่าง (สามารถเปลี่ยนเป็นดึงจาก DB ได้)
-            $courses = [
-                [
-                    'id' => 'mlm-basics',
-                    'title' => 'พื้นฐาน MLM สู่ความสำเร็จ',
-                    'description' => 'เรียนรู้หลักการ MLM ตั้งแต่เริ่มต้น สร้างทีมและรายได้อย่างยั่งยืน',
-                    'instructor' => 'อ.สมชาย รวยดี',
-                    'duration' => '4 ชั่วโมง',
-                    'lessons' => 12,
-                    'level' => 'beginner',
-                    'price' => 0,
-                    'originalPrice' => null,
-                    'rating' => 4.8,
-                    'students' => 1250,
-                    'icon' => '📚',
-                    'gradientColors' => ['#10B981', '#059669'],
-                    'isFree' => true,
-                    'isNew' => false,
-                    'isPopular' => true,
-                ],
-                [
-                    'id' => 'crypto-trading',
-                    'title' => 'เทรด Crypto สำหรับมือใหม่',
-                    'description' => 'เข้าใจตลาด Cryptocurrency และเริ่มต้นเทรดอย่างมืออาชีพ',
-                    'instructor' => 'อ.วิทย์ คริปโต',
-                    'duration' => '6 ชั่วโมง',
-                    'lessons' => 18,
-                    'level' => 'beginner',
-                    'price' => 990,
-                    'originalPrice' => 1990,
-                    'rating' => 4.9,
-                    'students' => 856,
-                    'icon' => '🪙',
-                    'gradientColors' => ['#F59E0B', '#D97706'],
-                    'isFree' => false,
-                    'isNew' => true,
-                    'isPopular' => false,
-                ],
-                [
-                    'id' => 'affiliate-marketing',
-                    'title' => 'Affiliate Marketing Masterclass',
-                    'description' => 'สร้างรายได้ Passive Income จาก Affiliate Marketing',
-                    'instructor' => 'อ.นิดา แอฟฟิลิเอท',
-                    'duration' => '8 ชั่วโมง',
-                    'lessons' => 24,
-                    'level' => 'intermediate',
-                    'price' => 1490,
-                    'originalPrice' => 2990,
-                    'rating' => 4.7,
-                    'students' => 632,
-                    'icon' => '💰',
-                    'gradientColors' => ['#8B5CF6', '#6D28D9'],
-                    'isFree' => false,
-                    'isNew' => false,
-                    'isPopular' => true,
-                ],
-                [
-                    'id' => 'leadership',
-                    'title' => 'ภาวะผู้นำและการสร้างทีม',
-                    'description' => 'พัฒนาทักษะผู้นำ สร้างทีมที่แข็งแกร่ง',
-                    'instructor' => 'อ.ประสิทธิ์ ลีดเดอร์',
-                    'duration' => '5 ชั่วโมง',
-                    'lessons' => 15,
-                    'level' => 'advanced',
-                    'price' => 1990,
-                    'originalPrice' => null,
-                    'rating' => 4.6,
-                    'students' => 423,
-                    'icon' => '👥',
-                    'gradientColors' => ['#EC4899', '#DB2777'],
-                    'isFree' => false,
-                    'isNew' => false,
-                    'isPopular' => false,
-                ],
-                [
-                    'id' => 'digital-marketing',
-                    'title' => 'Digital Marketing 2024',
-                    'description' => 'เทคนิคการตลาดดิจิทัลล่าสุด Facebook, TikTok, LINE',
-                    'instructor' => 'อ.มาร์ค ดิจิทัล',
-                    'duration' => '10 ชั่วโมง',
-                    'lessons' => 30,
-                    'level' => 'intermediate',
-                    'price' => 2490,
-                    'originalPrice' => 4990,
-                    'rating' => 4.8,
-                    'students' => 1089,
-                    'icon' => '📱',
-                    'gradientColors' => ['#3B82F6', '#2563EB'],
-                    'isFree' => false,
-                    'isNew' => true,
-                    'isPopular' => true,
-                ],
-                [
-                    'id' => 'personal-finance',
-                    'title' => 'วางแผนการเงินส่วนบุคคล',
-                    'description' => 'จัดการเงิน ออม ลงทุน สู่อิสรภาพทางการเงิน',
-                    'instructor' => 'อ.เงินทอง มั่งมี',
-                    'duration' => '3 ชั่วโมง',
-                    'lessons' => 10,
-                    'level' => 'beginner',
-                    'price' => 0,
-                    'originalPrice' => null,
-                    'rating' => 4.5,
-                    'students' => 2150,
-                    'icon' => '💳',
-                    'gradientColors' => ['#14B8A6', '#0D9488'],
-                    'isFree' => true,
-                    'isNew' => false,
-                    'isPopular' => false,
-                ],
-            ];
-
-            // กรองตาม category
-            if ($category === 'free') {
-                $courses = array_filter($courses, fn ($c) => $c['isFree']);
-            } elseif ($category === 'popular') {
-                $courses = array_filter($courses, fn ($c) => $c['isPopular']);
-            } elseif ($category === 'new') {
-                $courses = array_filter($courses, fn ($c) => $c['isNew']);
-            }
-
-            return response()->json([
-                'success' => true,
-                'data' => array_values($courses),
-                'stats' => [
-                    'totalCourses' => 50,
-                    'totalStudents' => 10000,
-                    'avgRating' => 4.8,
-                ],
-            ]);
-        } catch (\Exception $e) {
-            return response()->json([
-                'success' => true,
-                'data' => [],
-            ]);
-        }
-    }
-
-    /**
-     * ดึงรายละเอียดหลักสูตร
-     */
-    public function getCourseDetail(string $courseId): JsonResponse
-    {
-        // ตัวอย่าง: หาหลักสูตรจาก ID
-        return response()->json([
-            'success' => true,
-            'data' => [
-                'id' => $courseId,
-                'title' => 'หลักสูตรตัวอย่าง',
-                'description' => 'รายละเอียดหลักสูตร...',
-                'lessons' => [
-                    ['id' => 1, 'title' => 'บทที่ 1: แนะนำ', 'duration' => '10:00', 'isFree' => true],
-                    ['id' => 2, 'title' => 'บทที่ 2: พื้นฐาน', 'duration' => '15:00', 'isFree' => false],
-                    ['id' => 3, 'title' => 'บทที่ 3: ขั้นสูง', 'duration' => '20:00', 'isFree' => false],
-                ],
-            ],
-        ]);
-    }
-
-    /**
-     * ดึงหลักสูตรของฉัน
-     */
-    public function getMyCourses(): JsonResponse
-    {
-        $user = Auth::user();
-
-        if (! $user) {
-            return response()->json([
-                'success' => false,
-                'message' => 'กรุณาเข้าสู่ระบบ',
-            ], 401);
-        }
-
-        return response()->json([
-            'success' => true,
-            'data' => [
-                'enrolled' => [],
-                'completed' => [],
-                'inProgress' => [],
-            ],
-        ]);
-    }
-
-    // =====================================================
     // Watch & Earn - ดูคลิปได้เงิน
     // =====================================================
 
     /**
-     * ดึงรายการวิดีโอ
+     * คลิปจากช่อง YouTube ของไทยพร้อม (ชุดเดียวกับคลังในเมนูเครื่องมือการตลาด)
+     *
+     * (2026-12-23) เดิมส่งคลิปสมมติ รายได้สมมติ และข้อความ "ได้รับ ฿" ที่ไม่มีเงินเข้าจริง
+     * ตอนนี้ส่งคลิปจริง และรางวัลเป็น 0 เพราะยังไม่มีการจ่ายเงินจากการดูคลิป
      */
-    public function getVideos(Request $request): JsonResponse
+    public function getVideos(Request $request, \App\Services\MarketingLibraryService $library): JsonResponse
     {
-        try {
-            $category = $request->get('category', 'all');
-            $user = Auth::user();
+        $categories = config('marketing_library.clip_categories');
+        $wanted = (string) $request->query('category', 'all');
 
-            // วิดีโอตัวอย่าง
-            $videos = [
-                [
-                    'id' => '1',
-                    'title' => 'วิธีสร้างรายได้ออนไลน์ 2024',
-                    'thumbnail' => '🎬',
-                    'duration' => '2:30',
-                    'reward' => 5,
-                    'platform' => 'tiktok',
-                    'views' => '125K',
-                    'isWatched' => false,
-                    'category' => 'การเงิน',
-                ],
-                [
-                    'id' => '2',
-                    'title' => 'เคล็ดลับการลงทุนสำหรับมือใหม่',
-                    'thumbnail' => '📈',
-                    'duration' => '5:45',
-                    'reward' => 10,
-                    'platform' => 'youtube',
-                    'views' => '89K',
-                    'isWatched' => false,
-                    'category' => 'การลงทุน',
-                ],
-                [
-                    'id' => '3',
-                    'title' => 'MLM ทำอย่างไรให้สำเร็จ',
-                    'thumbnail' => '👥',
-                    'duration' => '3:15',
-                    'reward' => 7,
-                    'platform' => 'tiktok',
-                    'views' => '256K',
-                    'isWatched' => false,
-                    'category' => 'MLM',
-                ],
-                [
-                    'id' => '4',
-                    'title' => 'รีวิวสินค้าขายดี',
-                    'thumbnail' => '🛒',
-                    'duration' => '4:20',
-                    'reward' => 8,
-                    'platform' => 'facebook',
-                    'views' => '67K',
-                    'isWatched' => false,
-                    'category' => 'รีวิว',
-                ],
-                [
-                    'id' => '5',
-                    'title' => 'Crypto 101 สำหรับผู้เริ่มต้น',
-                    'thumbnail' => '🪙',
-                    'duration' => '8:00',
-                    'reward' => 15,
-                    'platform' => 'youtube',
-                    'views' => '432K',
-                    'isWatched' => false,
-                    'category' => 'Crypto',
-                ],
-                [
-                    'id' => '6',
-                    'title' => 'เทคนิคการขายออนไลน์',
-                    'thumbnail' => '💰',
-                    'duration' => '3:45',
-                    'reward' => 6,
-                    'platform' => 'tiktok',
-                    'views' => '198K',
-                    'isWatched' => false,
-                    'category' => 'การขาย',
-                ],
-            ];
+        $videos = $library->visibleTo($request->user())
+            ->filter(fn ($m) => $m->isClip() && in_array('member', $library->allowedAudiences($m), true))
+            ->map(fn ($m) => [
+                'id' => (string) $m->id,
+                'title' => $m->title,
+                // แอปรุ่นเก่าพิมพ์ thumbnail เป็นตัวหนังสือ (เดิมเป็นอีโมจิ) รูปจริงอยู่ใน thumbnail_url
+                'thumbnail' => '🎬',
+                'thumbnail_url' => $m->thumbnailUrl(),
+                'duration' => $m->durationLabel() ?? '',
+                'reward' => 0,
+                'platform' => 'youtube',
+                'views' => '-',
+                'isWatched' => false,
+                'category' => $categories[$m->category] ?? $m->category,
+                'url' => $m->youtubeUrl(),
+            ])
+            ->filter(fn ($v) => in_array($wanted, ['', 'all', $v['category']], true))
+            ->values();
 
-            return response()->json([
-                'success' => true,
-                'data' => $videos,
-            ]);
-        } catch (\Exception $e) {
-            return response()->json([
-                'success' => true,
-                'data' => [],
-            ]);
-        }
+        return response()->json(['success' => true, 'data' => $videos]);
     }
 
     /**
-     * ดึงรายได้จากการดูวิดีโอ
+     * รายได้จากการดูวิดีโอ — ยังไม่มีการจ่ายเงินส่วนนี้ จึงเป็น 0 ทั้งหมด
      */
     public function getVideoEarnings(): JsonResponse
     {
-        $user = Auth::user();
-
-        if (! $user) {
-            return response()->json([
-                'success' => false,
-                'message' => 'กรุณาเข้าสู่ระบบ',
-            ], 401);
-        }
-
-        // ข้อมูลรายได้ตัวอย่าง
         return response()->json([
             'success' => true,
-            'data' => [
-                'totalEarned' => 125,
-                'todayEarned' => 35,
-                'videosWatched' => 6,
-                'dailyGoal' => 10,
-                'dailyBonus' => 50,
-            ],
+            'data' => ['totalEarned' => 0, 'todayEarned' => 0, 'videosWatched' => 0, 'dailyGoal' => 0, 'dailyBonus' => 0],
         ]);
     }
 
     /**
-     * บันทึกการดูวิดีโอ
+     * รับแจ้งว่าดูคลิปจบ — ไม่มีรางวัล และไม่บอกว่าได้เงิน
      */
     public function submitVideoWatch(Request $request): JsonResponse
     {
-        $user = Auth::user();
-
-        if (! $user) {
-            return response()->json([
-                'success' => false,
-                'message' => 'กรุณาเข้าสู่ระบบ',
-            ], 401);
-        }
-
         $validator = Validator::make($request->all(), [
             'video_id' => 'required|string',
             'watch_duration' => 'required|integer|min:1',
@@ -3359,27 +3439,11 @@ class MobileApiController extends Controller
             ], 422);
         }
 
-        try {
-            // ตัวอย่าง: ให้รางวัลจากการดูวิดีโอ
-            $reward = rand(5, 15);
-
-            // บันทึกลง DB (สามารถเพิ่มตารางได้ภายหลัง)
-            // VideoWatch::create([...]);
-
-            return response()->json([
-                'success' => true,
-                'message' => "ยินดีด้วย! คุณได้รับ ฿{$reward}",
-                'data' => [
-                    'reward' => $reward,
-                    'newTotal' => 125 + $reward,
-                ],
-            ]);
-        } catch (\Exception $e) {
-            return response()->json([
-                'success' => false,
-                'message' => 'เกิดข้อผิดพลาด',
-            ], 500);
-        }
+        return response()->json([
+            'success' => true,
+            'message' => 'ขอบคุณที่ดูคลิปของไทยพร้อม',
+            'data' => ['reward' => 0, 'newTotal' => 0],
+        ]);
     }
 
     // =====================================================

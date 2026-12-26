@@ -1,0 +1,116 @@
+{
+  "id": "network.ranks",
+  "group": "network",
+  "title": "ระดับของฉัน",
+  "summary": "อ่านคะแนน เงื่อนไขของระดับถัดไป สิทธิ์ที่ได้ และรู้ว่าระบบเลื่อนระดับเมื่อไร",
+  "pages": {
+    "web": [
+      "user.ranks.dashboard"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "ระดับของฉัน",
+      "body": "หน้านี้บอกระดับหรือยศของคุณ คะแนนที่มี และสิ่งที่ยังขาดก่อนถึงระดับถัดไปค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "points",
+      "title": "คะแนนและอันดับ",
+      "body": "คะแนนคิดจากจำนวนคนที่คุณแนะนำตรง คอมมิชชั่นสายงานที่อนุมัติหรือจ่ายแล้ว และจำนวนเดือนที่เป็นสมาชิก ระบบคำนวณใหม่เมื่อเปิดหน้านี้ อันดับจะแสดงเมื่อคุณมียศแล้ว",
+      "target": {
+        "web": "network.ranks.points"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "next",
+      "title": "คะแนนสู่ระดับถัดไป",
+      "body": "แถบนี้เทียบคะแนนของคุณกับเกณฑ์ของระดับถัดไป บรรทัดใต้แถบบอกว่ายังขาดอีกกี่คะแนน",
+      "target": {
+        "web": "network.ranks.next"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "conditions",
+      "title": "เงื่อนไขที่ต้องทำให้ครบ",
+      "body": "แต่ละข้อบอกว่าทำได้เท่าไรจากเป้าเท่าไร ข้อที่ครบจะขึ้นว่า ผ่านแล้ว ต้องผ่านครบทุกข้อจึงเลื่อนระดับได้",
+      "target": {
+        "web": "network.ranks.conditions"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "when",
+      "title": "เลื่อนระดับเมื่อไร",
+      "body": "หน้านี้ไม่มีปุ่มขอเลื่อนระดับ เมื่อเปิดระบบเลื่อนอัตโนมัติไว้ ระบบจะตรวจให้วันละครั้ง บางช่วงอาจต้องรอทีมงานอนุมัติก่อน เลื่อนแล้วจะมีข้อความแจ้งเตือน",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "card",
+      "title": "บัตรสมาชิก",
+      "body": "กด ดูบัตรสมาชิก เพื่อเปิดบัตรที่มี QR ใช้แสดงตัวหรือบันทึกเป็นรูป",
+      "target": {
+        "web": "network.ranks.card"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "shortcuts",
+      "title": "ดูเพิ่มเติม",
+      "body": "เส้นทางทุกระดับ รวมเงื่อนไขของทุกยศ\nกระดานผู้นำ แสดงอันดับคะแนนของสมาชิก",
+      "target": {
+        "web": "network.ranks.shortcuts"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "perks",
+      "title": "สิทธิ์ของแต่ละระดับ",
+      "body": "กรอบแรกคือสิทธิ์ที่คุณมีตอนนี้ อีกกรอบคือสิ่งที่จะได้เมื่อขึ้นระดับถัดไป บริษัทปรับรายการได้ ให้ยึดตามที่แสดง",
+      "target": {
+        "web": "network.ranks.perks"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "roadmap",
+      "title": "ทุกระดับเรียงกัน",
+      "body": "เลื่อนลงดูทุกระดับ ป้าย คุณอยู่ที่นี่ บอกระดับปัจจุบัน กด ดูเงื่อนไขทั้งหมด เพื่ออ่านรายละเอียด",
+      "target": {
+        "web": "network.ranks.roadmap"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    }
+  ]
+}

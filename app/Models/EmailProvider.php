@@ -27,8 +27,9 @@ class EmailProvider extends Model
         'health_check',
     ];
 
+    // ห้ามใส่ cast ให้ configuration: accessor/mutator ด้านล่างแปลงและเข้ารหัสเองแล้ว
+    // ถ้าใส่ array ซ้อน Eloquent จะถอด JSON จากข้อความเข้ารหัสได้ null ทั้งค่าเก่าและใหม่ จึงไม่บันทึกการแก้ไข
     protected $casts = [
-        'configuration' => 'array',
         'is_active' => 'boolean',
         'is_default' => 'boolean',
         'priority' => 'integer',

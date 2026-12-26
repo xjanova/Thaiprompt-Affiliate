@@ -1,0 +1,119 @@
+{
+  "id": "shop.packages",
+  "group": "shop",
+  "title": "แพ็กเกจร้านค้า",
+  "summary": "เปรียบเทียบแพ็กเกจ ดูค่า GP และสิทธิ์ของแต่ละแบบ และวิธีสมัคร",
+  "pages": {
+    "web": [
+      "seller.packages"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "แพ็กเกจคืออะไร",
+      "body": "แพ็กเกจกำหนดอัตราค่า GP จำนวนสินค้าที่ลงได้ และเครื่องมือเสริมของร้าน น้อง Eve จะอธิบายวิธีอ่านและเลือกค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "promo",
+      "title": "ค่า GP ของร้านคุณตอนนี้",
+      "body": "ร้านเปิดใหม่ฟรีค่า GP เดือนแรก เริ่มนับเมื่อร้านผ่านการอนุมัติและเจ้าของยืนยันตัวตนแล้ว ได้ครั้งเดียวต่อเจ้าของร้าน กล่องนี้บอกว่าฟรีถึงวันไหนและอัตราหลังจากนั้น เปลี่ยนแพ็กเกจระหว่างนี้ไม่ทำให้ช่วงฟรีสั้นลง",
+      "target": {
+        "web": "shop.packages.promo"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "current",
+      "title": "แพ็กเกจปัจจุบัน",
+      "body": "แพ็กเกจที่ร้านใช้อยู่ พร้อมสถานะ เช่น ทดลองใช้ หรือใช้งานได้ถึงวันไหน ถ้าหมดอายุแล้วไม่ได้ชำระต่อ ร้านจะกลับเป็นแพ็กเกจฟรีและใช้ค่า GP ของแพ็กเกจฟรี",
+      "target": {
+        "web": "shop.packages.current"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "cancel",
+      "title": "ยกเลิกแพ็กเกจ",
+      "body": "หยุดการต่ออายุ ร้านยังใช้ได้ถึงวันหมดอายุของรอบที่จ่ายแล้ว จากนั้นกลับเป็นแพ็กเกจฟรี ระบบถามยืนยันก่อน",
+      "target": {
+        "web": "shop.packages.cancel"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "list",
+      "title": "การ์ดแพ็กเกจ",
+      "body": "แต่ละใบบอกชื่อแพ็กเกจ ราคาต่อเดือนหรือต่อปี ป้ายแนะนำ และสิทธิ์ที่ได้ เลื่อนดูให้ครบก่อนตัดสินใจ",
+      "target": {
+        "web": "shop.packages.list"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "gp",
+      "title": "ค่า GP ของแพ็กเกจ",
+      "body": "เปอร์เซ็นต์ที่ระบบบวกเพิ่มบนราคาร้านตอนลูกค้าสั่งออนไลน์ ร้านได้รับเต็มราคาที่ตั้งไว้ แต่ละแพ็กเกจมีอัตราไม่เท่ากัน ขายหน้าร้านด้วย POS หรือลูกค้ามารับที่ร้านไม่มีค่า GP ร้านเปิดใหม่เริ่มใช้อัตรานี้หลังหมดเดือนฟรี",
+      "target": {
+        "web": "shop.packages.gp"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "features",
+      "title": "สิทธิ์ของแพ็กเกจ",
+      "body": "เช่น จำนวนสินค้าที่ลงได้และเครื่องมือเสริม เมื่อสินค้าเต็มจำนวนจะเพิ่มชิ้นใหม่ไม่ได้ แต่สินค้าเดิมยังขายและแก้ไขได้ สีและขนาดของสินค้าเดียวกันไม่นับแยก บางแพ็กเกจมีช่วงทดลองใช้ฟรี",
+      "target": {
+        "web": "shop.packages.features"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "buttons",
+      "title": "วิธีสมัคร",
+      "body": "แพ็กเกจฟรีกด เริ่มใช้ฟรี เปลี่ยนได้ทันที แพ็กเกจที่มีค่าใช้จ่ายกด สมัครรายเดือน หรือ สมัครรายปี ระบบพาไปหน้าชำระเงินก่อน ยังไม่หักเงินจนกว่าคุณกดชำระเอง แบบราคาพิเศษกด ติดต่อทีมงาน",
+      "target": {
+        "web": "shop.packages.buttons"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "payment-note",
+      "title": "การชำระค่าแพ็กเกจ",
+      "body": "ค่าแพ็กเกจชำระจากยอดเงินในกระเป๋า ถ้าเงินไม่พอ เติมเงินด้วย PromptPay หรือโอนเงินได้จากลิงก์ในกล่องนี้",
+      "target": {
+        "web": "shop.packages.payment-note"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    }
+  ]
+}

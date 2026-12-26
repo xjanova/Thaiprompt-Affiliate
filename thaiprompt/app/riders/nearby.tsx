@@ -30,6 +30,9 @@ import {
   type LiveMapMarker,
 } from '@/components/ui';
 import { PersonAvatar } from '@/components/people/PersonAvatar';
+import { DecoratedName } from '@/components/gifts';
+import { VerifiedBadge } from '@/components/people/VerifiedBadge';
+import { TrainingBadgeSeal } from '@/components/badges/TrustSeals';
 import { useBuyerLocation, useFocusedInterval, useMountedRef, getCachedBuyerCoords } from '@/components/taladsod';
 import { useAuthStore } from '@/stores/authStore';
 import { isPreferredChoiceValid, usePreferredRiderStore } from '@/stores/preferredRiderStore';
@@ -182,6 +185,8 @@ export default function NearbyRidersScreen() {
       hearts_total: rider.hearts_total,
       hearts_from_me: rider.hearts_from_me,
       can_lock: rider.can_lock,
+      verified: rider.verified,
+      training_badge: rider.training_badge ?? null,
     });
     resultHaptic('success');
     if (fromCheckout) {
@@ -257,12 +262,13 @@ export default function NearbyRidersScreen() {
       return (
         <Card3D key={f.id} gradientBorder shadow="md" padding={spacing.lg} radius={22} style={styles.block}>
           <View style={styles.row}>
-            <PersonAvatar uri={f.photo_url} name={f.display_name} size={64} online={online} />
+            <PersonAvatar uri={f.photo_url} name={f.display_name} size={64} online={online} frame={f.cosmetics?.frame} />
             <View style={styles.flex}>
               <View style={styles.nameRow}>
-                <Text numberOfLines={1} style={[typography.h3, styles.flexShrink, { color: colors.textStrong }]}>
-                  {f.display_name}
-                </Text>
+                {/* 🏅 สีชื่อ + ป้ายเกียรติยศ */}
+                <DecoratedName name={f.display_name} cosmetics={f.cosmetics} style={[typography.h3, { color: colors.textStrong }]} containerStyle={styles.flexShrink} />
+                {f.verified && <VerifiedBadge size={16} />}
+                <TrainingBadgeSeal value={f.training_badge} role="rider" size={16} compact />
                 <Pill label={isChosen ? 'เลือกแล้ว' : 'ล็อกได้'} tone="gold" icon="lock" />
               </View>
               <Text numberOfLines={1} style={[typography.caption, { color: colors.textMuted }]}>
@@ -302,12 +308,13 @@ export default function NearbyRidersScreen() {
     return (
       <Card3D key={f.id} shadow="sm" padding={spacing.lg} radius={22} style={styles.block}>
         <View style={styles.row}>
-          <PersonAvatar uri={f.photo_url} name={f.display_name} size={54} online={online} />
+          <PersonAvatar uri={f.photo_url} name={f.display_name} size={54} online={online} frame={f.cosmetics?.frame} />
           <View style={styles.flex}>
             <View style={styles.nameRow}>
-              <Text numberOfLines={1} style={[typography.h3, styles.flex, { color: colors.textStrong }]}>
-                {f.display_name}
-              </Text>
+              <DecoratedName name={f.display_name} cosmetics={f.cosmetics} style={[typography.h3, { color: colors.textStrong }]} containerStyle={styles.flexShrink} />
+              {f.verified && <VerifiedBadge size={16} />}
+              <TrainingBadgeSeal value={f.training_badge} role="rider" size={16} compact />
+              <View style={styles.flex} />
               {!!distance && <Text style={[typography.caption, { color: colors.textMuted }]}>{distance}</Text>}
             </View>
             <View style={styles.heartLine}>
@@ -345,11 +352,13 @@ export default function NearbyRidersScreen() {
           { opacity: pressed ? 0.8 : 1 },
         ]}
       >
-        <PersonAvatar uri={r.photo_url} name={r.display_name} size={46} online={r.status === 'available'} />
+        <PersonAvatar uri={r.photo_url} name={r.display_name} size={46} online={r.status === 'available'} frame={r.cosmetics?.frame} />
         <View style={styles.flex}>
-          <Text numberOfLines={1} style={[typography.bodyStrong, { color: colors.textStrong }]}>
-            {r.display_name}
-          </Text>
+          <View style={styles.nameRow}>
+            <DecoratedName name={r.display_name} cosmetics={r.cosmetics} style={[typography.bodyStrong, { color: colors.textStrong }]} containerStyle={styles.flexShrink} />
+            {r.verified && <VerifiedBadge size={15} />}
+            <TrainingBadgeSeal value={r.training_badge} role="rider" size={15} compact />
+          </View>
           <Text numberOfLines={1} style={[typography.caption, { color: colors.textMuted }]}>
             {[kmText(r.distance_km), isNew ? 'ไรเดอร์ใหม่' : vehicle, r.status === 'busy' ? 'กำลังส่งงาน' : null].filter(Boolean).join(' · ')}
           </Text>

@@ -19,10 +19,27 @@ class TicketReplyObserver
      */
     public function created(TicketReply $reply): void
     {
+        // บันทึกภายในของทีมงาน → ห้ามแจ้งลูกค้า (เดิมแจ้งพร้อม reply_preview = ข้อความภายในหลุดถึงลูกค้า)
+        if ($reply->is_internal_note) {
+            return;
+        }
+
         // Notify ticket owner when someone replies
         $ticket = $reply->ticket;
 
         if ($ticket && $ticket->user_id) {
+            // ลูกค้าตอบเอง → แจ้งทีมงาน (ผู้รับผิดชอบ หรือแอดมินถ้ายังไม่มีคนรับ)
+            if ($reply->user_id === $ticket->user_id) {
+                try {
+                    $this->notificationService->notifyStaffTicketReply($ticket, $reply);
+                } catch (\Throwable $e) {
+                    \Log::error('Failed to notify staff about customer reply: '.$e->getMessage(), [
+                        'reply_id' => $reply->id,
+                        'ticket_id' => $ticket->id,
+                    ]);
+                }
+            }
+
             // Don't notify user about their own replies
             if ($reply->user_id !== $ticket->user_id) {
                 try {

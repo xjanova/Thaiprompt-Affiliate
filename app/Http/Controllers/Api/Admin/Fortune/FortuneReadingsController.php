@@ -7,6 +7,7 @@ use App\Http\Resources\Admin\Fortune\FortuneReadingResource;
 use App\Models\FortuneReading;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
@@ -136,6 +137,35 @@ class FortuneReadingsController extends Controller
             'note' => 'nullable|string|max:500',
         ]);
 
+        // 🔒 (v3) กดซ้ำ/สองเครื่องพร้อมกัน — คำขอเดียวเท่านั้นที่ได้ทำ (เดิมเช็ค is_paid จากสำเนาในหน่วยความจำ
+        //   สองคำขอผ่านด่านพร้อมกัน → Celtic ยิง handleCelticPaymentMatched สองรอบ = ลูกค้าได้ข้อความยืนยันซ้ำ)
+        //   ใช้ cache lock แบบไม่รอ — ห้ามล็อกแถว DB ค้างข้ามการส่งข้อความหาลูกค้า (HTTP ช้าได้หลายวินาที)
+        $lock = Cache::lock('admin-app:mark-paid:'.$reading->id, 30);
+        if (! $lock->get()) {
+            return response()->json([
+                'success' => false,
+                'error_code' => 'BUSY',
+                'message' => 'บิลนี้กำลังถูกมาร์คจ่ายจากอีกเครื่อง — รอสักครู่แล้วรีเฟรช',
+            ], 409);
+        }
+
+        try {
+            return $this->markPaidLocked($reading, $request, $data);
+        } finally {
+            $lock->release();
+        }
+    }
+
+    /**
+     * ตัวทำงานของ markPaid — เรียกหลังได้ cache lock แล้วเท่านั้น
+     *
+     * @param  array<string, mixed>  $data
+     */
+    private function markPaidLocked(FortuneReading $reading, Request $request, array $data): JsonResponse
+    {
+        // อ่านแถวล่าสุดหลังได้ล็อก — คำขอที่มาก่อนอาจมาร์คจ่ายไปแล้ว
+        $reading->refresh();
+
         if ($reading->is_paid) {
             return response()->json([
                 'success' => false,
@@ -150,8 +180,22 @@ class FortuneReadingsController extends Controller
             ], 422);
         }
 
+        // 🩹 (v3) ยอดที่บันทึก = ยอดจริงของบิลใบนี้ — เดิมบิลที่ amount_paid = 0 ถูกบันทึกเป็น 49 ตายตัว
+        //   (ไม่มีแพคเกจไหนราคา 49 ⇒ รายได้/ค่าแนะนำเพี้ยนทุกใบ) ลำดับเดียวกับ amount_thb ในรายการบิล:
+        //   amount ที่แอดมินส่งมา → amount_paid > 0 → ยอดทศนิยมจาก UPA → ราคาแพคเกจในตั้งค่า · ไม่มีเลย = 422
+        $amount = array_key_exists('amount', $data) && $data['amount'] !== null
+            ? (float) $data['amount']
+            : $this->billAmountFor($reading);
+        if ($amount === null) {
+            return response()->json([
+                'success' => false,
+                'error_code' => 'AMOUNT_REQUIRED',
+                'message' => 'บิลนี้ไม่มียอดให้ดึงอัตโนมัติ — กรุณาระบุยอดที่ได้รับ (amount)',
+            ], 422);
+        }
+
         $reading->is_paid = true;
-        $reading->amount_paid = $data['amount'] ?? ($reading->amount_paid > 0 ? $reading->amount_paid : 49);
+        $reading->amount_paid = $amount;
         $reading->paid_at = $reading->paid_at ?? now();
         $reading->save();
 
@@ -166,13 +210,142 @@ class FortuneReadingsController extends Controller
         //    their reading. Failures here don't roll back the mark-paid — the
         //    customer is paid in DB; if dispatch fails the operator can retry
         //    from /workers or by /chat send. Logged at error level for ops.
-        $this->triggerFortuneFlowAfterPayment($reading->fresh());
+        //
+        // ♻️ (F24) บิลที่เคยถูก void แล้วลูกค้าใช้บริการไปแล้ว (เปิดไพ่/ได้คำทำนาย) → ไม่ส่งซ้ำ
+        //    แต่จ่ายค่าแนะนำคืนให้ผู้แนะนำ (เดิม flow ถูกข้ามเพราะสถานะ completed → ไม่มีค่าแนะนำเลย)
+        //    บิลที่ void ก่อนลูกค้าได้ใช้บริการ → triggerFortuneFlowAfterPayment เริ่ม flow ให้เหมือนอนุมัติครั้งแรก
+        $fresh = $reading->fresh();
+        $skipReason = $this->flowSkipReason($fresh);
+        if ($skipReason === 'already_used') {
+            $this->payCommissionForReapprovedBill($fresh);
+        } else {
+            $this->triggerFortuneFlowAfterPayment($fresh);
+        }
+
+        // ข้อความตามจริง — ห้ามบอกว่าส่งคำทำนายแล้วเมื่อระบบข้ามการส่ง
+        $message = match ($skipReason) {
+            'already_used' => 'มาร์คจ่ายเรียบร้อย — บิลนี้ลูกค้าได้ใช้บริการไปแล้วก่อนถูกยกเลิก ระบบไม่ได้ส่งคำทำนายซ้ำ (คำนวณค่าแนะนำของบิลนี้ใหม่ตามกติกาแล้ว)',
+            'in_flight' => 'มาร์คจ่ายเรียบร้อย — บิลนี้อยู่ในขั้นตอนดูดวงอยู่แล้ว ระบบไม่ได้เริ่มส่งคำทำนายใหม่',
+            'completed' => 'มาร์คจ่ายเรียบร้อย — บิลนี้ปิดไปแล้ว ระบบไม่ได้เริ่มส่งคำทำนาย กรุณาตรวจและส่งเองจากหน้าแชท',
+            default => 'มาร์คจ่ายเรียบร้อย — ส่งคำทำนายให้ลูกค้าแล้ว',
+        };
 
         return response()->json([
             'success' => true,
             'data' => new FortuneReadingResource($reading->fresh()),
-            'message' => 'มาร์คจ่ายเรียบร้อย — ส่งคำทำนายให้ลูกค้าแล้ว',
+            'message' => $message,
         ]);
+    }
+
+    /**
+     * ยอดของบิลใบนี้สำหรับ mark-paid เมื่อแอดมินไม่ได้ระบุ amount — null = หายอดไม่ได้ (ต้องให้แอดมินระบุ)
+     *
+     * ลำดับเดียวกับ FortuneBillPresenter::billAmount / FortuneBillBuckets::billAmountSql (amount_thb ในรายการบิล):
+     *   1. amount_paid > 0
+     *   2. ยอดทศนิยมจาก UPA (unique_payment_amounts.unique_amount — ยอดที่ลูกค้าเห็นใน QR)
+     *   3. ราคาแพคเกจในตั้งค่าแม่หมอ (deep_reading_price / celtic_cross_price / reading_price) — ห้ามเดาเลขตายตัว
+     */
+    private function billAmountFor(FortuneReading $reading): ?float
+    {
+        if ((float) $reading->amount_paid > 0) {
+            return round((float) $reading->amount_paid, 2);
+        }
+
+        if ($reading->unique_payment_amount_id) {
+            $upaAmount = (float) DB::table('unique_payment_amounts')
+                ->where('id', $reading->unique_payment_amount_id)
+                ->value('unique_amount');
+            if ($upaAmount > 0) {
+                return round($upaAmount, 2);
+            }
+        }
+
+        $settings = \App\Models\FortuneTellingSetting::getSettings();
+        $price = match ($reading->reading_type) {
+            FortuneReading::READING_TYPE_DEEP => (float) ($settings->deep_reading_price ?? 0),
+            FortuneReading::READING_TYPE_CELTIC_CROSS => (float) ($settings->celtic_cross_price ?? 0),
+            FortuneReading::READING_TYPE_BASIC, null => (float) ($settings->reading_price ?? 0),
+            default => 0.0,
+        };
+
+        return $price > 0 ? round($price, 2) : null;
+    }
+
+    /**
+     * ♻️ (F24) เหตุที่ไม่เริ่ม flow ดูดวงหลังมาร์คจ่าย — null = เริ่ม flow ได้
+     *
+     *   'in_flight'    = บิลอยู่ในขั้นตอนดูดวงอยู่แล้ว (จ่ายแล้ว/กำลังเปิดไพ่) — กันยิงซ้ำ
+     *   'already_used' = บิลเคยถูก void หลังลูกค้าใช้บริการไปแล้ว (เปิดไพ่/ได้คำทำนาย) — ห้ามส่งซ้ำ
+     *   'completed'    = บิลปิดไปแล้วด้วยเหตุอื่น (เช่นหมดอายุ) — คงพฤติกรรมเดิม: ไม่เริ่ม flow
+     *   บิลที่ถูก void ก่อนลูกค้าได้ใช้บริการ → null (เริ่ม flow เหมือนอนุมัติครั้งแรก)
+     */
+    private function flowSkipReason(FortuneReading $reading): ?string
+    {
+        if (! in_array($reading->conversation_status, [
+            FortuneReading::STATUS_PAID,
+            FortuneReading::STATUS_COMPLETED,
+            FortuneReading::STATUS_CELTIC_PICKING,
+            FortuneReading::STATUS_CELTIC_AWAITING_QUESTION,
+            FortuneReading::STATUS_CELTIC_GENERATING,
+            FortuneReading::STATUS_CELTIC_QA_PROMPT,
+        ], true)) {
+            return null;
+        }
+
+        if ($reading->conversation_status !== FortuneReading::STATUS_COMPLETED) {
+            return 'in_flight';
+        }
+
+        $voided = $reading->getConversationState('approval_voided');
+        $voided = $voided === true || in_array(strtolower((string) $voided), ['true', '1'], true);
+        if (! $voided) {
+            return 'completed';
+        }
+
+        // นิยาม "ใช้บริการไปแล้ว" เดียวกับ SmsPaymentController::executeFortuneVoidAction
+        $used = $reading->reading_type === FortuneReading::READING_TYPE_CELTIC_CROSS
+            ? ($reading->getCelticPickedCount() > 0 || (int) ($reading->celtic_questions_used ?? 0) > 0)
+            : ! empty($reading->deep_response);
+
+        return $used ? 'already_used' : null;
+    }
+
+    /**
+     * ♻️ (F24) จ่ายค่าแนะนำของบิลที่ void แล้วอนุมัติใหม่ โดยไม่ส่งคำทำนายซ้ำ
+     *
+     * เรียก FortuneCommissionService ตรง (ไม่ผ่าน processAffiliateAndCommissions) — ไม่มีการส่งข้อความหาลูกค้าเลย
+     * บิลนี้เคยอนุมัติแล้วรอบหนึ่ง = ลูกค้ามี user/สมาชิกอยู่แล้ว · กันจ่ายซ้ำราย level อยู่ใน service
+     */
+    private function payCommissionForReapprovedBill(FortuneReading $reading): void
+    {
+        try {
+            $settings = \App\Models\FortuneTellingSetting::getSettings();
+            if (! $settings->isFortuneAffiliateEnabled() || $settings->getFortuneCommissionMode() !== 'static') {
+                return;
+            }
+
+            $member = $reading->user_id
+                ? \App\Models\MlmMember::where('user_id', $reading->user_id)->first()
+                : null;
+            if (! $member) {
+                Log::warning('FortuneReading: mark-paid บิลที่ void แล้ว — ไม่พบสมาชิกของลูกค้า ข้ามค่าแนะนำ', [
+                    'reading_id' => $reading->id,
+                    'user_id' => $reading->user_id,
+                ]);
+
+                return;
+            }
+
+            app(\App\Services\FortuneCommissionService::class)->distributeCommissions($reading, $member, $settings);
+            Log::info('FortuneReading: mark-paid บิลที่ void แล้ว (ลูกค้าใช้บริการไปแล้ว) — จ่ายค่าแนะนำ ไม่ส่งคำทำนายซ้ำ', [
+                'reading_id' => $reading->id,
+            ]);
+        } catch (\Throwable $e) {
+            Log::error('FortuneReading: จ่ายค่าแนะนำของบิลที่อนุมัติใหม่ล้มเหลว', [
+                'reading_id' => $reading->id,
+                'error' => $e->getMessage(),
+            ]);
+        }
     }
 
     /**
@@ -186,14 +359,8 @@ class FortuneReadingsController extends Controller
     {
         // Idempotency — if the reading is already in a downstream state, skip.
         // Same guard as the Stripe webhook so re-triggering is safe.
-        if (in_array($reading->conversation_status, [
-            FortuneReading::STATUS_PAID,
-            FortuneReading::STATUS_COMPLETED,
-            FortuneReading::STATUS_CELTIC_PICKING,
-            FortuneReading::STATUS_CELTIC_AWAITING_QUESTION,
-            FortuneReading::STATUS_CELTIC_GENERATING,
-            FortuneReading::STATUS_CELTIC_QA_PROMPT,
-        ], true)) {
+        // ♻️ (F24) ยกเว้นบิลที่ถูก void ก่อนลูกค้าได้ใช้บริการ — เริ่ม flow ใหม่เหมือนอนุมัติครั้งแรก
+        if ($this->flowSkipReason($reading) !== null) {
             Log::info('FortuneReading: mark-paid skip trigger — already in flight', [
                 'reading_id' => $reading->id,
                 'status' => $reading->conversation_status,
@@ -240,17 +407,25 @@ class FortuneReadingsController extends Controller
 
     /**
      * POST /api/admin/fortune/readings/{reading}/refund
-     * Body: { reason?: string }
+     * Body: { reason?: string, confirm?: bool }
      *
-     * Mark a paid reading as refunded. Audit-only — does NOT trigger an
-     * actual money movement (that's a separate operator workflow on the
-     * payment gateway side). The flag here just hides the bill from
-     * the "paid" rollup and surfaces it under "refunded".
+     * คืนเงิน/ยกเลิกการอนุมัติบิลที่จ่ายแล้ว — ไม่ได้โอนเงินคืนจริง (แอดมินโอนคืนเองนอกระบบ)
+     *
+     * ด่าน (v3): งาน AI กำลังวิ่ง = 409 GENERATION_IN_FLIGHT · ลูกค้ายังใช้บริการอยู่ (IN_PROGRESS_STATUSES)
+     *   แต่ไม่ส่ง confirm = true = 409 REFUND_CONFIRM_REQUIRED · บิลจบแล้ว/ไม่ขยับคืนได้เลยเหมือนเดิม
+     *
+     * 🩹 (v3) เดิมพลิก is_paid = false อย่างเดียว ⇒ UPA ค้าง used (ยอดทศนิยมไม่ถูกปล่อย) · SMS ยังผูกกับบิลนี้
+     *   (เงินจริงของคนอื่นที่ match ผิดไปไม่กลับไปหาบิลที่ถูก) · ค่าแนะนำไม่ถูกดึงคืน
+     *   ตอนนี้ใช้ FortuneReading::voidApproval() ตัวเดียวกับปุ่ม void บนหน้าเว็บ (Admin\FortuneBillingController::void)
+     *   — คืน UPA → cancelled · ปลด SMS · ดึงค่าแนะนำคืน · ปิดบิล (completed + approval_voided) + audit
+     *   รูปคำตอบเดิมคงไว้ (FortuneReadingResource + message) · บิลจะอยู่กอง refunded ด้วย status_reason = approval_voided
      */
     public function refund(FortuneReading $reading, Request $request): JsonResponse
     {
         $data = $request->validate([
             'reason' => 'nullable|string|max:500',
+            // (v3) ยืนยันคืนเงินบิลที่ลูกค้ายังใช้บริการอยู่ — ไม่ส่ง = ได้ 409 REFUND_CONFIRM_REQUIRED
+            'confirm' => 'nullable|boolean',
         ]);
 
         if (! $reading->is_paid) {
@@ -268,24 +443,94 @@ class FortuneReadingsController extends Controller
             ], 422);
         }
 
-        // Use response_type to flag refund state — we don't have a dedicated
-        // column for this and don't want to bloat the schema. The bot
-        // already treats refund-flagged readings differently.
-        $reading->is_paid = false;
-        $reading->save();
+        // ⛔ (v3) งาน AI ของบิลนี้กำลังวิ่ง — คืนเงินตอนนี้ job จะเขียน conversation_state ชุดเก่าทับ (ธง approval_voided หาย)
+        //   แล้วยังส่งคำทำนายให้ลูกค้าที่คืนเงินไปแล้ว → ให้รอจบก่อน
+        if (\App\Services\AdminApp\StuckReadingFinder::generationInFlight($reading)) {
+            return response()->json([
+                'success' => false,
+                'error_code' => 'GENERATION_IN_FLIGHT',
+                'message' => 'ระบบกำลังสร้าง/ส่งคำทำนายบิลนี้อยู่ — รอให้เสร็จก่อนแล้วค่อยคืนเงิน',
+            ], 409);
+        }
 
-        Log::info('FortuneReading: refund flagged by admin', [
+        // ⚠️ (v3) ลูกค้ายังใช้บริการอยู่ — คืนเงิน = ดึงค่าแนะนำคืน + ปิดเซสชันทันที (บอทหยุดคุยบิลนี้)
+        //   ต้องส่ง confirm = true มาด้วย · บิลที่จบแล้ว/ไม่ขยับแล้วคืนได้เลยเหมือนเดิม (Warroom ใช้ต่อได้)
+        if (in_array($reading->conversation_status, \App\Services\AdminApp\StuckReadingFinder::IN_PROGRESS_STATUSES, true)
+            && ! $request->boolean('confirm')) {
+            return response()->json([
+                'success' => false,
+                'error_code' => 'REFUND_CONFIRM_REQUIRED',
+                'message' => 'ลูกค้ายังใช้บริการบิลนี้อยู่ — คืนเงินแล้วจะดึงค่าแนะนำคืนจากผู้แนะนำ และปิดเซสชันทันที (บอทหยุดคุยบิลนี้) ถ้าแน่ใจให้กดยืนยันอีกครั้ง',
+            ], 409);
+        }
+
+        $reason = trim((string) ($data['reason'] ?? ''));
+        $amountWas = $reading->amount_paid;
+
+        try {
+            $result = $reading->voidApproval(
+                'คืนเงินจากแอปแอดมิน'.($reason !== '' ? ': '.$reason : ''),
+                $request->user()?->id
+            );
+        } catch (\Throwable $e) {
+            // deadlock/รอล็อกนาน — voidApproval โยนออกมาให้ลองใหม่ทั้งก้อน (ยังไม่มีอะไรถูกเปลี่ยน)
+            Log::error('FortuneReading: refund (voidApproval) failed', [
+                'reading_id' => $reading->id,
+                'error' => \App\Support\SafeLog::exceptionMessage($e),
+            ]);
+
+            return response()->json([
+                'success' => false,
+                'message' => 'คืนเงินไม่สำเร็จ ระบบกำลังยุ่ง — ลองใหม่อีกครั้ง',
+            ], 503);
+        }
+
+        if (! ($result['ok'] ?? false)) {
+            return response()->json([
+                'success' => false,
+                'message' => $result['message'] ?? 'คืนเงินไม่สำเร็จ',
+            ], 422);
+        }
+
+        Log::info('FortuneReading: refund (voidApproval) by admin app', [
             'reading_id' => $reading->id,
             'admin_id' => $request->user()?->id,
-            'reason' => $data['reason'] ?? null,
-            'amount_was' => $reading->amount_paid,
+            'reason' => $reason !== '' ? $reason : null,
+            'amount_was' => $amountWas,
+            'reverted' => $result['reverted'] ?? [],
+            'warnings' => $result['warnings'] ?? [],
         ]);
+
+        // ข้อความตามจริง: ยกเลิกการจ่ายทันที (ไม่ได้เข้าคิว) · ระบบไม่ได้โอนเงินคืน — แอดมินโอนเองนอกระบบ
+        $clawedBack = count(array_filter(
+            (array) ($result['reverted'] ?? []),
+            fn ($line) => str_starts_with((string) $line, 'commission#')
+        ));
+        $message = 'คืนเงินแล้ว — ยกเลิกการจ่ายของบิลนี้ทันทีและปิดบิล'
+            .($clawedBack > 0 ? " · ดึงค่าแนะนำคืน {$clawedBack} รายการ" : '')
+            .' (ระบบไม่ได้โอนเงินคืนให้ลูกค้า — โอนคืนเองนอกระบบ)';
+        if (! empty($result['warnings'])) {
+            $message .= ' ⚠️ '.implode('; ', $result['warnings']);
+        }
 
         return response()->json([
             'success' => true,
             'data' => new FortuneReadingResource($reading->fresh()),
-            'message' => 'ส่งเข้าคิวคืนเงินแล้ว',
+            'message' => $message,
         ]);
+    }
+
+    /**
+     * POST /api/admin/fortune/readings/{reading}/retry
+     *
+     * 🛟 (v3) "ทำนายซ้ำ" บิลจ่ายแล้วที่ค้าง — เซิร์ฟเวอร์เลือกวิธีกู้เอง (ดู App\Services\AdminApp\StuckReadingRetrier)
+     * ไม่รับ body · คำตอบ {success, action, message, data: {reading_id, action, delivered, stuck_reason, conversation_status}}
+     */
+    public function retry(FortuneReading $reading, Request $request, \App\Services\AdminApp\StuckReadingRetrier $retrier): JsonResponse
+    {
+        [$status, $body] = $retrier->retry($reading, $request->user()?->id);
+
+        return response()->json($body, $status);
     }
 
     /**
@@ -300,6 +545,22 @@ class FortuneReadingsController extends Controller
         $data = $request->validate([
             'reason' => 'nullable|string|max:500',
         ]);
+
+        // 🔒 บิลที่ลูกค้าจ่ายแล้วห้ามยกเลิกตรงนี้ — soft delete แล้วไม่คืนเงิน/ไม่ void ค่าคอมมิชชั่น/ไม่ปล่อย UPA
+        //    ต้องใช้ขั้นตอนคืนเงิน (FortuneBillingController) แทน เหมือนฝั่งเว็บแอดมิน
+        if ($reading->is_paid) {
+            return response()->json([
+                'success' => false,
+                'code' => 'READING_ALREADY_PAID',
+                'message' => 'บิลนี้ลูกค้าจ่ายเงินแล้ว ยกเลิกตรงนี้ไม่ได้ กรุณาใช้ขั้นตอนคืนเงิน',
+            ], 422);
+        }
+
+        // ปล่อยยอดทศนิยม (UPA) ที่จองไว้ให้บิลอื่นใช้ต่อ
+        $upa = $reading->uniquePaymentAmount;
+        if ($upa && $upa->status === 'reserved') {
+            $upa->cancel();
+        }
 
         $reading->delete(); // soft delete via SoftDeletes trait
 

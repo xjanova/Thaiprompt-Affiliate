@@ -26,7 +26,7 @@
 
     @include('seller.analytics.partials.nav')
 
-    <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:14px;">
+    <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:14px;" data-tour="shop.an-seg.groups">
         @foreach($segmentMeta as $key => [$sIcon, $sLabel, $sHint, $sTone])
             <x-seller-kit.stat :label="$sLabel" :value="number_format(count($segments[$key] ?? [])).' คน'" :icon="$sIcon" :tone="$sTone"
                                :hint="$totalCustomers > 0 ? number_format(count($segments[$key] ?? []) / $totalCustomers * 100, 0).'% ของลูกค้าทั้งหมด' : null" />
@@ -41,7 +41,7 @@
 
     @foreach($segmentMeta as $key => [$sIcon, $sLabel, $sHint, $sTone])
         @if(! empty($segments[$key]))
-            <div class="tp-card" style="padding:0; overflow:hidden;">
+            <div class="tp-card" style="padding:0; overflow:hidden;" @if($loop->first) data-tour="shop.an-seg.table" @endif>
                 <div style="padding:16px 18px;">
                     <div class="tp-section-h">{{ $sIcon }} {{ $sLabel }} ({{ number_format(count($segments[$key])) }})</div>
                     <div style="font-size:12px; color:var(--ink2); margin-top:3px;">💡 {{ $sHint }}</div>

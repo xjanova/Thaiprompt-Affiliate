@@ -144,7 +144,8 @@ class ProcessVoiceSummaryJob implements ShouldQueue
         $logFile = \storage_path("logs/fortune-voice-{$readingId}.log");
 
         if (self::isWindows()) {
-            $bgCmd = "start /B {$cmd} >> \"{$logFile}\" 2>&1";
+            // "" = ชื่อหน้าต่าง — ถ้าไม่ใส่ start จะเอา path ของ php (ตัวแรกในเครื่องหมายคำพูด) ไปเป็น title
+            $bgCmd = "start \"\" /B {$cmd} >> \"{$logFile}\" 2>&1";
             $descriptors = [
                 0 => ['file', 'NUL', 'r'],
                 1 => ['file', 'NUL', 'w'],
@@ -197,6 +198,13 @@ class ProcessVoiceSummaryJob implements ShouldQueue
             Log::info('ProcessVoiceSummaryJob: ทำเสร็จแล้ว — ข้าม', [
                 'reading_id' => $this->readingId,
             ]);
+
+            return;
+        }
+
+        // 🤫 (2026-10-06) แอดมินเทคโอเวอร์อยู่ → ยังไม่ทำ TTS/ไม่ส่ง พักไว้ทำตอนจบเทคโอเวอร์ (ของที่จ่ายแล้ว)
+        if (\App\Services\Fortune\TakeoverSendGuard::userIsTakenOver($this->platform, $this->userId)) {
+            \App\Services\Fortune\TakeoverResumeService::defer($reading, \App\Services\Fortune\TakeoverResumeService::ITEM_VOICE_SUMMARY);
 
             return;
         }

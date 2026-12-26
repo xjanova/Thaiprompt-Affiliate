@@ -103,14 +103,14 @@ class CryptoExchangeController extends Controller
                 'preview' => $preview,
             ]);
 
-        } catch (\Exception $e) {
+        } catch (\Throwable $e) {
             Log::error('Exchange preview error', [
                 'error' => $e->getMessage(),
             ]);
 
             return response()->json([
                 'success' => false,
-                'message' => 'เกิดข้อผิดพลาด: '.$e->getMessage(),
+                'message' => CryptoWalletController::userMessage($e),
             ], 500);
         }
     }
@@ -144,7 +144,7 @@ class CryptoExchangeController extends Controller
                     number_format($exchange->from_amount, 2)
                 ));
 
-        } catch (\Exception $e) {
+        } catch (\Throwable $e) {
             Log::error('Buy crypto failed', [
                 'user_id' => $user->id,
                 'currency' => $currency->code,
@@ -152,7 +152,7 @@ class CryptoExchangeController extends Controller
                 'error' => $e->getMessage(),
             ]);
 
-            return back()->with('error', 'เกิดข้อผิดพลาด: '.$e->getMessage());
+            return back()->with('error', CryptoWalletController::userMessage($e));
         }
     }
 
@@ -185,7 +185,7 @@ class CryptoExchangeController extends Controller
                     number_format($exchange->final_to_amount, 2)
                 ));
 
-        } catch (\Exception $e) {
+        } catch (\Throwable $e) {
             Log::error('Sell crypto failed', [
                 'user_id' => $user->id,
                 'currency' => $currency->code,
@@ -193,7 +193,7 @@ class CryptoExchangeController extends Controller
                 'error' => $e->getMessage(),
             ]);
 
-            return back()->with('error', 'เกิดข้อผิดพลาด: '.$e->getMessage());
+            return back()->with('error', CryptoWalletController::userMessage($e));
         }
     }
 
@@ -212,16 +212,16 @@ class CryptoExchangeController extends Controller
                 'toCryptoWallet',
             ]);
 
-        // Filters
-        if ($request->has('type')) {
+        // ตัวกรอง — filled() แทน has(): เลือก "ทั้งหมด" ฟอร์มส่งค่าว่างมา has() เดิมกรองค่าว่างจนไม่เจอรายการ
+        if ($request->filled('type')) {
             $query->where('type', $request->type);
         }
 
-        if ($request->has('status')) {
+        if ($request->filled('status')) {
             $query->where('status', $request->status);
         }
 
-        if ($request->has('currency')) {
+        if ($request->filled('currency')) {
             $query->currency($request->currency);
         }
 

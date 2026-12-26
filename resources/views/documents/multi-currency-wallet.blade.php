@@ -24,7 +24,7 @@
 
 {{-- Hero Section --}}
 {{-- ธีมโนวา: แถบหัวเอกสารกรมท่า+กนกทองชุดเดียวกันทุกหน้า / ปิดธีม = สีประจำหน้าเดิม --}}
-<section class="relative py-20 lg:py-32 {{ config('shop.nova_public', true) ? 'nv-hero-band' : 'bg-gradient-to-br from-emerald-900 via-green-900 to-teal-900' }} overflow-hidden">
+<section class="relative py-20 lg:py-32 nv-hero-band overflow-hidden">
     {{-- Background Pattern --}}
     <div class="absolute inset-0 opacity-10">
         <div class="absolute inset-0" style="background-image: linear-gradient(rgba(255,255,255,.1) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.1) 1px, transparent 1px); background-size: 50px 50px;"></div>
@@ -170,7 +170,7 @@
                 ช่องทางการถอนเงิน
             </h2>
             <p class="text-lg text-slate-600 dark:text-slate-400">
-                ถอนเงินได้ตลอด 24 ชั่วโมง
+                ส่งคำขอถอนได้ตลอด 24 ชั่วโมง
             </p>
         </div>
 
@@ -185,26 +185,30 @@
                 </div>
                 <p class="text-sm text-slate-600 dark:text-slate-400 mb-4">{{ $method['description'] }}</p>
                 <div class="space-y-2 text-sm">
-                    <div class="flex justify-between">
-                        <span class="text-slate-500">ค่าธรรมเนียม</span>
-                        <span class="font-medium text-slate-900 dark:text-white">{{ $method['fee'] }}</span>
+                    <div class="flex justify-between gap-4">
+                        <span class="flex-shrink-0 text-slate-500">ค่าธรรมเนียม</span>
+                        <span class="font-medium text-right text-slate-900 dark:text-white">{{ $method['fee'] }}</span>
                     </div>
-                    <div class="flex justify-between">
-                        <span class="text-slate-500">เวลาดำเนินการ</span>
-                        <span class="font-medium text-slate-900 dark:text-white">{{ $method['time'] }}</span>
+                    <div class="flex justify-between gap-4">
+                        <span class="flex-shrink-0 text-slate-500">เวลาดำเนินการ</span>
+                        <span class="font-medium text-right text-slate-900 dark:text-white">{{ $method['time'] }}</span>
                     </div>
-                    <div class="flex justify-between">
-                        <span class="text-slate-500">ขั้นต่ำ</span>
-                        <span class="font-medium text-slate-900 dark:text-white">{{ $method['min'] }}</span>
+                    <div class="flex justify-between gap-4">
+                        <span class="flex-shrink-0 text-slate-500">ขั้นต่ำ</span>
+                        <span class="font-medium text-right text-slate-900 dark:text-white">{{ $method['min'] }}</span>
                     </div>
-                    <div class="flex justify-between">
-                        <span class="text-slate-500">สูงสุด</span>
-                        <span class="font-medium text-slate-900 dark:text-white">{{ $method['max'] }}</span>
+                    <div class="flex justify-between gap-4">
+                        <span class="flex-shrink-0 text-slate-500">สูงสุด</span>
+                        <span class="font-medium text-right text-slate-900 dark:text-white">{{ $method['max'] }}</span>
                     </div>
                 </div>
             </div>
             @endforeach
         </div>
+
+        @if($data['withdrawal_tax'])
+            <p class="text-center text-sm text-slate-600 dark:text-slate-400 mt-8">ถอนเงินบาท: {{ $data['withdrawal_tax'] }}</p>
+        @endif
     </div>
 </section>
 

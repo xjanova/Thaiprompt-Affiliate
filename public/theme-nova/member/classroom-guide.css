@@ -1,0 +1,79 @@
+/* =====================================================================
+   คู่มือใช้งานทีละขั้นจากหน้าจอจริง (/user/classroom/guides/*) — ธีมโนวาเต็ม
+   ใช้คู่กับ nova-member.css + classroom-video.css · ทุกคลาสขึ้นต้นด้วย nvm-cg-
+   สีอ้าง --nvm-* จึงเปลี่ยนตามโหมดมืดเอง · ตำแหน่งจุดชี้มาจาก --x/--y/--w/--h (ค่าข้อมูลเท่านั้น)
+   ===================================================================== */
+
+.nvm-cg { scroll-behavior: smooth; }
+
+/* ── สารบัญ ───────────────────────────────────────────── */
+.nvm-cg-toc { display: flex; flex-direction: column; gap: 14px; }
+.nvm-cg-toc__list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr)); }
+.nvm-cg-toc__item { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 14px; text-decoration: none; color: inherit; background: var(--nvm-paper-2); box-shadow: inset 0 0 0 1px var(--nvm-line); transition: box-shadow .2s, transform .2s var(--nv-ease); }
+.nvm-cg-toc__item:hover { transform: translateY(-1px); box-shadow: var(--nvm-shadow), inset 0 0 0 1px var(--nvm-line-2); }
+.nvm-cg-toc__item.is-done { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--nvm-good) 45%, transparent); }
+.nvm-cg-toc__ic { font-size: 22px; line-height: 1; }
+.nvm-cg-toc__t { min-width: 0; font-size: 14px; font-weight: 700; line-height: 1.4; overflow-wrap: anywhere; }
+.nvm-cg-toc__t small { display: block; font-size: 11.5px; font-weight: 600; color: var(--nvm-ink-3); }
+.nvm-cg-toc .nvm-cv-check { width: 28px; height: 28px; }
+.nvm-cg-note { display: flex; align-items: flex-start; gap: 8px; margin: 0; }
+.nvm-cg-note .nvm-ico { flex: none; width: 16px; height: 16px; margin-top: 2px; }
+
+/* ── บท ───────────────────────────────────────────────── */
+.nvm-cg-chapter { display: flex; flex-direction: column; gap: 16px; scroll-margin-top: 84px; }
+.nvm-cg-chapter__head { display: flex; align-items: flex-start; gap: 14px; padding: 4px 2px; }
+.nvm-cg-chapter__ic { width: 52px; height: 52px; flex: none; border-radius: 16px; display: grid; place-items: center; font-size: 26px; background: var(--nv-btn-gold); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .7), 0 8px 18px -8px rgba(240, 201, 106, .6); }
+.nvm-cg-chapter__no { font-size: 12px; font-weight: 700; color: var(--nvm-gold-ink); }
+.nvm-cg-chapter__head h2 { margin: 2px 0 4px; font-family: var(--nvm-font-display); font-size: clamp(19px, 4.4vw, 23px); font-weight: 700; line-height: 1.35; color: var(--nvm-ink); }
+.nvm-cg-chapter__head p { margin: 0; font-size: 13.5px; color: var(--nvm-ink-3); }
+.nvm-cg-chapter__end { display: flex; flex-wrap: wrap; gap: 10px; justify-content: space-between; }
+
+/* ── ขั้นตอน: ภาพหน้าจอ (ซ้าย) + คำอธิบาย (ขวา) ───────── */
+.nvm-cg-step { display: grid; grid-template-columns: minmax(0, 300px) minmax(0, 1fr); gap: 22px; align-items: start; padding: 20px 22px; scroll-margin-top: 84px; }
+.nvm-cg-step__txt { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.nvm-cg-step__txt h3 { margin: 0; font-family: var(--nvm-font-display); font-size: 18px; font-weight: 700; line-height: 1.45; color: var(--nvm-ink); overflow-wrap: anywhere; }
+.nvm-cg-open { align-self: flex-start; }
+
+.nvm-cg-shot { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 6px; position: sticky; top: 84px; }
+.nvm-cg-shot__frame { position: relative; display: block; width: 100%; border-radius: 22px; overflow: hidden; background: #0b1226; box-shadow: var(--nvm-shadow-lg), 0 0 0 6px #0b1226, 0 0 0 7px var(--nvm-line-2); }
+.nvm-cg-shot__frame img { display: block; width: 100%; height: auto; }
+
+/* กรอบชี้ปุ่มบนภาพ + หมายเลข */
+.nvm-cg-mark { position: absolute; left: var(--x); top: var(--y); width: var(--w); height: var(--h); border-radius: 8px; box-shadow: 0 0 0 2.5px #e0362c, 0 0 0 5px rgba(224, 54, 44, .22); pointer-events: none; transition: box-shadow .2s, background .2s; }
+.nvm-cg-mark b { position: absolute; left: -11px; top: -11px; min-width: 22px; height: 22px; padding: 0 5px; border-radius: 999px; display: grid; place-items: center; font-size: 12.5px; font-weight: 800; line-height: 1; color: #fff; background: #e0362c; box-shadow: 0 2px 6px rgba(0, 0, 0, .35), 0 0 0 2px #fff; }
+.nvm-cg-mark.is-on { background: rgba(255, 214, 10, .22); box-shadow: 0 0 0 3px #ffd60a, 0 0 0 7px rgba(255, 214, 10, .35); animation: nvm-cg-pulse 1s ease-in-out infinite; }
+.nvm-cg-mark.is-on b { color: #1a1405; background: #ffd60a; }
+@keyframes nvm-cg-pulse { 50% { box-shadow: 0 0 0 3px #ffd60a, 0 0 0 11px rgba(255, 214, 10, .12); } }
+
+/* คำอธิบายตามหมายเลข */
+.nvm-cg-legend { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.nvm-cg-legend li { display: flex; align-items: flex-start; gap: 10px; padding: 9px 12px; border-radius: 12px; cursor: pointer; font-size: 14px; line-height: 1.55; background: var(--nvm-paper-2); box-shadow: inset 0 0 0 1px var(--nvm-line); transition: background .2s, box-shadow .2s; }
+.nvm-cg-legend li.is-on { background: var(--nvm-paper); box-shadow: inset 0 0 0 2px var(--nv-gold-500); }
+.nvm-cg-legend__n { flex: none; min-width: 22px; height: 22px; padding: 0 5px; margin-top: 1px; border-radius: 999px; display: grid; place-items: center; font-size: 12.5px; font-weight: 800; color: #fff; background: #e0362c; }
+
+/* เคล็ดลับ / ระวัง */
+.nvm-cg-note--tip, .nvm-cg-note--warn { padding: 10px 12px; border-radius: 12px; font-size: 13.5px; line-height: 1.6; }
+.nvm-cg-note--tip { color: var(--nvm-ink-2); background: var(--nvm-paper-2); box-shadow: inset 0 0 0 1px var(--nvm-line); }
+.nvm-cg-note--tip .nvm-ico { color: var(--nvm-gold-ink); }
+.nvm-cg-note--warn { color: var(--nvm-ink); background: var(--nvm-bad-bg); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--nvm-bad) 40%, transparent); }
+.nvm-cg-note--warn .nvm-ico { color: var(--nvm-bad); }
+
+/* การ์ดคู่มือในหน้าห้องเรียน / หน้าคอร์ส */
+.nvm-cg-card { display: grid !important; grid-template-columns: 92px minmax(0, 1fr); gap: 16px; align-items: center; padding: 16px 18px; }
+.nvm-cg-card__img { width: 92px; height: 150px; border-radius: 14px; object-fit: cover; object-position: top; background: #0b1226; box-shadow: 0 0 0 3px #0b1226, 0 0 0 4px var(--nvm-line-2); }
+.nvm-cg-card__txt { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.nvm-cg-card__txt h2, .nvm-cg-card__txt h3 { margin: 0; font-family: var(--nvm-font-display); font-size: 17px; font-weight: 700; line-height: 1.4; color: var(--nvm-ink); overflow-wrap: anywhere; }
+.nvm-cg-card__txt p { margin: 0; font-size: 13px; line-height: 1.6; color: var(--nvm-ink-3); }
+
+/* ── มือถือ: ภาพอยู่บน ข้อความอยู่ล่าง ──────────────────── */
+@media (max-width: 767px) {
+    .nvm-cg-step { grid-template-columns: minmax(0, 1fr); padding: 16px 14px; gap: 16px; }
+    .nvm-cg-shot { position: static; }
+    .nvm-cg-shot__frame { width: min(100%, 320px); }
+    .nvm-cg-chapter, .nvm-cg-step { scroll-margin-top: 70px; }
+    .nvm-cg-chapter__end .nvm-btn { flex: 1 1 auto; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .nvm-cg { scroll-behavior: auto; }
+    .nvm-cg-mark.is-on { animation: none; }
+}

@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
 
 class OtpVerification extends Model
@@ -74,6 +75,9 @@ class OtpVerification extends Model
 
         $query->delete();
 
+        // นับการส่งครั้งนี้ไว้นอกตาราง (แถวด้านบนเพิ่งถูกลบ — ดู recordSend)
+        self::recordSend(self::phoneLimiterKey($phone), $settings->rate_limit_window ?? 60);
+
         return self::create([
             'user_id' => $userId,
             'phone' => $phone,
@@ -109,6 +113,9 @@ class OtpVerification extends Model
             ->where('purpose', $purpose)
             ->where('verified', false)
             ->delete();
+
+        // นับการส่งครั้งนี้ไว้นอกตาราง (แถวด้านบนเพิ่งถูกลบ — ดู recordSend)
+        self::recordSend(self::userLimiterKey($user->id), $settings->rate_limit_window ?? 60);
 
         $data = [
             'user_id' => $user->id,
@@ -232,6 +239,11 @@ class OtpVerification extends Model
         $limit = $settings->rate_limit_per_phone ?? 3;
         $window = $settings->rate_limit_window ?? 60;
 
+        // 🔒 แก้ 2026-12-18: เช็คตัวนับการส่งก่อน (ไม่หายตามแถวที่ถูกลบ และนับ 0x / 66x / +66x เป็นเบอร์เดียวกัน)
+        if (RateLimiter::tooManyAttempts(self::phoneLimiterKey($phone), $limit)) {
+            return false;
+        }
+
         $count = self::where('phone', $phone)
             ->where('created_at', '>', now()->subMinutes($window))
             ->count();
@@ -248,11 +260,52 @@ class OtpVerification extends Model
         $limit = $settings->rate_limit_per_phone ?? 3;
         $window = $settings->rate_limit_window ?? 60;
 
+        // 🔒 แก้ 2026-12-18: เช็คตัวนับการส่งก่อน (ไม่หายตามแถวที่ถูกลบ)
+        if (RateLimiter::tooManyAttempts(self::userLimiterKey($userId), $limit)) {
+            return false;
+        }
+
         $count = self::where('user_id', $userId)
             ->where('created_at', '>', now()->subMinutes($window))
             ->count();
 
         return $count < $limit;
+    }
+
+    /**
+     * บันทึกว่ามีการส่ง OTP หนึ่งครั้ง (ตัวนับใน cache อายุเท่าช่วงเวลาจำกัด นับจากครั้งแรกของรอบ)
+     *
+     * 🔒 แก้ 2026-12-18: เดิม checkRateLimit นับจากแถวในตาราง แต่ createForPhone / createForUser ลบแถวที่ยังไม่ยืนยัน
+     *    ของเบอร์/ผู้ใช้นั้นทิ้งก่อนสร้างใหม่ทุกครั้ง → นับได้ไม่เกิน 1 ตลอด ขอ OTP (ยิง SMS) ได้ไม่จำกัด
+     *    ตัวนับนี้ไม่ขึ้นกับการลบแถว · จำนวนครั้ง/ช่วงเวลาใช้ค่าเดิมจาก otp_settings
+     */
+    private static function recordSend(string $key, int $windowMinutes): void
+    {
+        RateLimiter::hit($key, max(1, $windowMinutes) * 60);
+    }
+
+    /**
+     * key ตัวนับการส่งต่อเบอร์ — 0812345678 / 66812345678 / +66812345678 คือเบอร์เดียวกัน
+     */
+    private static function phoneLimiterKey(string $phone): string
+    {
+        $digits = preg_replace('/\D+/', '', $phone) ?? '';
+
+        if (strlen($digits) === 11 && str_starts_with($digits, '66')) {
+            $digits = '0'.substr($digits, 2);
+        } elseif (strlen($digits) === 9) {
+            $digits = '0'.$digits;
+        }
+
+        return 'otp-send:phone:'.sha1($digits !== '' ? $digits : mb_strtolower(trim($phone)));
+    }
+
+    /**
+     * key ตัวนับการส่งต่อผู้ใช้ (OTP ของ 2FA ทาง SMS / LINE)
+     */
+    private static function userLimiterKey(int $userId): string
+    {
+        return 'otp-send:user:'.$userId;
     }
 
     /**

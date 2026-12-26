@@ -11,6 +11,8 @@ use App\Models\Product;
 use App\Models\ProductCategory;
 use App\Models\VendorStore;
 use App\Services\Pos\PosTerminalAuthenticator;
+use App\Services\Pricing\PricingEngine;
+use App\Services\TpixPay\TpixPriceService;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -935,6 +937,10 @@ class PosTerminalController extends Controller
         }
 
         try {
+            // 🏪 ราคาขายหน้าร้าน = ราคาร้าน ไม่มี GP (PricingEngine::CHANNEL_POS) · ราคาส่งไรเดอร์แยกคีย์ online_price
+            $pricing = app(PricingEngine::class);
+            $tpix = app(TpixPriceService::class);
+
             $products = Product::query()
                 ->where('store_id', $terminal->shop_id)
                 ->where('is_active', true)
@@ -946,7 +952,8 @@ class PosTerminalController extends Controller
                     'sku' => $p->sku,
                     'barcode' => $p->barcode,
                     'name' => $p->name,
-                    'price' => round((float) $p->price, 2),
+                    'price' => $pricing->productUnitPrice($p, PricingEngine::CHANNEL_POS),
+                    'online_price' => $pricing->productUnitPrice($p, PricingEngine::CHANNEL_ONLINE),
                     'cost' => $p->cost_price !== null ? round((float) $p->cost_price, 2) : null,
                     'stock' => (int) $p->stock_quantity,
                     'track_inventory' => (bool) $p->track_inventory,
@@ -956,6 +963,8 @@ class PosTerminalController extends Controller
                     // สั่งออนไลน์/ส่งไรเดอร์ได้ตอนนี้หรือไม่ (เปิดขาย ไม่ซ่อน ไม่ถูกบล็อก ร้านไม่ถูกระงับ ไม่ใช่สินค้าดิจิทัล)
                     'orderable_online' => $p->purchaseBlockReason() === null && ! $p->is_virtual,
                     'updated_at' => $p->updated_at?->toISOString(),
+                    // 🪙 ราคาเป็นเหรียญ TPIX (price_tpix, tpix) — คีย์เพิ่ม เครื่อง POS รุ่นเก่าไม่อ่านก็ไม่พัง
+                    ...$tpix->apiFieldsForProduct($p, $pricing->productUnitPrice($p, PricingEngine::CHANNEL_POS)),
                 ]);
 
             // อัพเดท last sync

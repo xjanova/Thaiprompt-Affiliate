@@ -23,7 +23,7 @@
 
 @section('title', 'ThaiPrompt — แพลตฟอร์มเดียว เพื่อคนไทยและเอเชีย')
 
-@section('meta_description', 'ThaiPrompt (ไทยพร๊อมท์) แพลตฟอร์มคนไทย รวม Rider, ตลาดสด, AI Management, Wallet, ปันผลโปร่งใส ด้วย Blockchain ของเราเอง')
+@section('meta_description', 'ThaiPrompt (ไทยพร้อม) แพลตฟอร์มคนไทย รวม Rider, ตลาดไทยพร้อม, AI Management, Wallet, ปันผลโปร่งใส ด้วย Blockchain ของเราเอง')
 
 @php
     // ดึงข้อมูลจาก SiteSetting (ที่แอดมินตั้งค่าใน admin/site-settings)
@@ -969,12 +969,12 @@
                 </div>
 
                 <h1 class="hero-h1">
-                    <span class="gold">ไทยพร๊อมท์</span> แพลตฟอร์ม<br>
+                    <span class="gold">ไทยพร้อม</span> แพลตฟอร์ม<br>
                     <span class="blue">เพื่อชีวิตที่ดีกว่า</span>
                 </h1>
 
                 <p class="hero-sub">
-                    รวมทุกโซลูชันในที่เดียว — Rider &amp; E-commerce, ตลาดสด, AI Management,
+                    รวมทุกโซลูชันในที่เดียว — Rider &amp; E-commerce, ตลาดไทยพร้อม, AI Management,
                     กระเป๋าเงินดิจิทัล และระบบปันผลที่โปร่งใสด้วย Blockchain ของเราเอง
                 </p>
 
@@ -1164,7 +1164,7 @@
                         <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l1.5-4h15L21 9M3 9v10h18V9M3 9h18M8 13v3M16 13v3M12 13v6"/></svg>
                     </div>
                     <span class="tag">Fresh Market</span>
-                    <h3>ตลาดสดออนไลน์</h3>
+                    <h3>ตลาดไทยพร้อม</h3>
                     <p>ของสดคุณภาพดี ราคายุติธรรม จากเกษตรกรและพ่อค้าแม่ค้าตัวจริง</p>
                     <ul class="feats">
                         <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M5 12l4 4 10-10"/></svg> ของสดวันต่อวัน</li>
@@ -1366,7 +1366,7 @@
                                 <div class="ic">
                                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3 4h2l2.4 11.4a2 2 0 0 0 2 1.6h7.6"/><circle cx="9" cy="20" r="1.5"/></svg>
                                 </div>
-                                <div class="meta"><b>ตลาดสด รังสิต</b><span>เมื่อวาน 16:24</span></div>
+                                <div class="meta"><b>ตลาดไทยพร้อม รังสิต</b><span>เมื่อวาน 16:24</span></div>
                                 <div class="amt dn">-฿ 285</div>
                             </div>
                             <div class="phone-tx-item">
@@ -1398,12 +1398,12 @@
                 <div class="how-step">
                     <div class="num">1</div>
                     <h4>สมัครสมาชิก</h4>
-                    <p>สร้างบัญชีฟรีในไม่กี่นาที ยืนยันตัวตนตามมาตรฐาน KYC</p>
+                    <p>สร้างบัญชีฟรีในไม่กี่นาที แล้วสั่งของได้เลย ยืนยันตัวตนเฉพาะตอนถอนเงิน</p>
                 </div>
                 <div class="how-step">
                     <div class="num">2</div>
                     <h4>เชื่อมต่อบริการ</h4>
-                    <p>เลือกใช้ Rider, ตลาดสด, Wallet หรือเป็นพาร์ทเนอร์ร้านค้า</p>
+                    <p>เลือกใช้ Rider, ตลาดไทยพร้อม, Wallet หรือเป็นพาร์ทเนอร์ร้านค้า</p>
                 </div>
                 <div class="how-step">
                     <div class="num">3</div>
@@ -1439,7 +1439,7 @@
                         <i class="fas fa-desktop"></i>
                     </div>
                     <h3>ภาพรวมระบบ</h3>
-                    <p>เรียนรู้ระบบทั้งหมดใน {{ $appName }} รวมถึง Affiliate, MLM, E-Commerce และระบบอื่นๆ</p>
+                    <p>เรียนรู้ระบบทั้งหมดใน {{ $appName }} รวมถึง Affiliate, สายงาน, E-Commerce และระบบอื่นๆ</p>
                     <span class="arrow">ดูสไลด์ <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
                 </div>
 
@@ -1448,7 +1448,7 @@
                     <div class="ic" style="background: linear-gradient(135deg, #a855f7, #5b21b6);">
                         <i class="fas fa-sitemap"></i>
                     </div>
-                    <h3>แผนการตลาด MLM</h3>
+                    <h3>แผนการตลาดสายงาน</h3>
                     <p>เรียนรู้แผน Unilevel, Binary และระบบคอมมิชชั่นหลายชั้นที่ยืดหยุ่น</p>
                     <span class="arrow">ดูสไลด์ <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
                 </div>
@@ -1509,7 +1509,7 @@
                         <i class="fas fa-shopping-bag"></i>
                     </div>
                     <h3>E-Commerce Empire</h3>
-                    <p>ระบบ E-Commerce ครบวงจร จาก Marketplace ถึง Food Passport</p>
+                    <p>ระบบ E-Commerce ครบวงจร จาก Marketplace ถึง Digital Products</p>
                     <span class="arrow">ดูสไลด์ <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
                 </div>
 
@@ -1637,7 +1637,7 @@
                         <div class="footer-brand-mark">TP</div>
                         <div style="display:flex; flex-direction:column; line-height:1;">
                             <strong style="color:#fff; font-family:Prompt; font-weight:800; font-size:17px;">
-                                ThaiPrompt <span style="color:var(--gold-400)">ไทยพร๊อมท์</span>
+                                ThaiPrompt <span style="color:var(--gold-400)">ไทยพร้อม</span>
                             </strong>
                             <span style="color:rgba(255,255,255,.5); font-size:11px; margin-top:3px;">POS · Blockchain · AI Management</span>
                         </div>
@@ -1649,7 +1649,7 @@
                         <a href="#" aria-label="Facebook"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M9 8h-3v4h3v12h5V12h3.6l.4-4H14V6.3c0-1 .2-1.3 1.2-1.3H18V0h-3.8C10.6 0 9 1.6 9 4.6V8z"/></svg></a>
                         <a href="#" aria-label="LINE"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M19.4 10.5c0-3.4-3.4-6.1-7.5-6.1S4.4 7.1 4.4 10.5c0 3 2.7 5.6 6.4 6 .3 0 .6.2.7.5.1.2 0 .6 0 .8 0 0-.1.7-.1.8-.1.2-.2 1 .9.6 1-.4 5.6-3.3 7.7-5.7 1.4-1.6 2-3.3 2-5z"/></svg></a>
                         <a href="#" aria-label="X"><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M18.9 2H22l-7.5 8.6L23.3 22h-7l-5.5-7.2L4.5 22H1.4l8-9.2L1 2h7.2l5 6.6L18.9 2zm-1.2 18h1.9L7.4 4H5.4l12.3 16z"/></svg></a>
-                        <a href="#" aria-label="YouTube"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M23 7.5a3 3 0 0 0-2-2C19 5 12 5 12 5s-7 0-9 .5a3 3 0 0 0-2 2C.5 9.5.5 12 .5 12s0 2.5.5 4.5a3 3 0 0 0 2 2c2 .5 9 .5 9 .5s7 0 9-.5a3 3 0 0 0 2-2c.5-2 .5-4.5.5-4.5s0-2.5-.5-4.5zM10 16V8l6 4-6 4z"/></svg></a>
+                        <a href="{{ config('marketing_library.channel.url') }}" target="_blank" rel="noopener" aria-label="YouTube"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M23 7.5a3 3 0 0 0-2-2C19 5 12 5 12 5s-7 0-9 .5a3 3 0 0 0-2 2C.5 9.5.5 12 .5 12s0 2.5.5 4.5a3 3 0 0 0 2 2c2 .5 9 .5 9 .5s7 0 9-.5a3 3 0 0 0 2-2c.5-2 .5-4.5.5-4.5s0-2.5-.5-4.5zM10 16V8l6 4-6 4z"/></svg></a>
                     </div>
                 </div>
 
@@ -1658,7 +1658,7 @@
                     <h5>บริการ</h5>
                     <ul>
                         <li><a href="#services">Rider &amp; Delivery</a></li>
-                        <li><a href="#services">ตลาดสด</a></li>
+                        <li><a href="#services">ตลาดไทยพร้อม</a></li>
                         <li><a href="#services">AI Management</a></li>
                         <li><a href="#wallet">ThaiPrompt Wallet</a></li>
                         <li><a href="#services">ระบบปันผล</a></li>
@@ -1690,7 +1690,7 @@
             </div>
 
             <div class="footer-bottom">
-                <span>© {{ date('Y') }} {{ $appName }}. ไทยพร๊อมท์ — แพลตฟอร์มคนไทย เพื่อคนไทยและเอเชีย · v{{ $version }}</span>
+                <span>© {{ date('Y') }} {{ $appName }}. ไทยพร้อม — แพลตฟอร์มคนไทย เพื่อคนไทยและเอเชีย · v{{ $version }}</span>
                 <span>www.thaiprompt.online</span>
             </div>
         </div>

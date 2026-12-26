@@ -11,8 +11,13 @@ use App\Models\RiderJob;
 use App\Models\ShippingProvider;
 use App\Models\User;
 use App\Models\VendorStore;
+use App\Services\Rider\RiderSenderBoostService;
 use App\Services\RiderDispatchService;
+use App\Services\SellerPayoutService;
+use App\Support\Shop\ShopDeclineReasons;
+use App\Support\TransactionGuard;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 
 /**
  * งานฝั่งร้านค้ากับออเดอร์ (ใช้ร่วมกันทั้งเว็บ /seller/orders และ API แอป /api/v1/seller/orders)
@@ -26,9 +31,21 @@ use Illuminate\Support\Facades\DB;
  */
 class SellerOrderService
 {
-    public const ACTIONS = ['confirm', 'request_rider', 'ship', 'deliver', 'cancel'];
+    public const ACTIONS = ['confirm', 'request_rider', 'boost_rider', 'ship', 'deliver', 'pickup_ready', 'pickup_complete', 'cancel'];
 
-    public function __construct(private readonly RiderDispatchService $dispatch) {}
+    /** นำหน้าเหตุผลใน orders.cancellation_reason เมื่อร้านเป็นคนยกเลิก (ShopOrderNotifier ใช้แยกว่าต้องบอกเหตุผลลูกค้า) */
+    public const CANCEL_PREFIX = 'ร้านยกเลิก: ';
+
+    /** 🏪 กรอกรหัสรับของผิดติดกันได้กี่ครั้งก่อนล็อก */
+    public const PICKUP_CODE_MAX_ATTEMPTS = 5;
+
+    /** 🏪 ล็อกการกรอกรหัสรับของกี่นาที */
+    public const PICKUP_CODE_LOCK_MINUTES = 10;
+
+    public function __construct(
+        private readonly RiderDispatchService $dispatch,
+        private readonly RiderSenderBoostService $boost,
+    ) {}
 
     /**
      * ปุ่มที่ร้านกดได้ตอนนี้
@@ -57,13 +74,31 @@ class SellerOrderService
             $actions[] = 'request_rider';
         }
 
-        if ($ready && ! $order->isRiderDelivery()
+        // ขนาดของ + โบนัสร้าน (2026-12-16): งานยังรอไรเดอร์ → ร้านเพิ่มโบนัส/เปลี่ยนขนาดของได้
+        if ($activeJob && $activeJob->status === 'pending' && $activeJob->rider_id === null
+            && $this->boost->canBoostSource($order)) {
+            $actions[] = 'boost_rider';
+        }
+
+        $parcel = ! $order->isRiderDelivery() && ! $order->isStorePickup();
+
+        if ($ready && $parcel
             && array_intersect($itemStatuses, ['pending', 'processing']) !== []) {
             $actions[] = 'ship';
         }
 
-        if (! $order->isRiderDelivery() && in_array('shipped', $itemStatuses, true)) {
+        if ($parcel && in_array('shipped', $itemStatuses, true)) {
             $actions[] = 'deliver';
+        }
+
+        // 🏪 รับที่ร้าน: เตรียมของเสร็จ → "พร้อมให้รับ" (แจ้งผู้ซื้อ) · ผู้ซื้อมาถึง → ร้านสแกน QR/กรอกรหัสผู้ซื้อ = ส่งมอบ
+        //    ต้องจ่ายเงินแล้วเท่านั้น (ไม่มี COD) · ออเดอร์หลายร้านไม่รองรับ (สร้างได้เฉพาะออเดอร์ร้านเดียวอยู่แล้ว)
+        if ($order->isStorePickup() && $order->isPaid() && ! $order->isMultiSeller()
+            && in_array($order->status, ['paid', 'processing'], true)) {
+            if ($order->pickup_ready_at === null) {
+                $actions[] = 'pickup_ready';
+            }
+            $actions[] = 'pickup_complete';
         }
 
         if (! $order->isMultiSeller()
@@ -80,7 +115,9 @@ class SellerOrderService
     /**
      * ทำตาม action ที่ร้านกด
      *
-     * @param  array<string, mixed>  $data  ship: tracking_number, shipping_provider_id|provider, estimated_delivery_at? · cancel: reason
+     * @param  array<string, mixed>  $data  ship: tracking_number, shipping_provider_id|provider, estimated_delivery_at?
+     *                                      · cancel: reason_code และ/หรือ reason, channel (web | app — ผู้เรียกใส่เอง ไม่รับจากผู้ใช้)
+     *                                      · request_rider / boost_rider: package_size?, rider_bonus? (โบนัสรวมที่ต้องการ)
      * @return Order ออเดอร์ล่าสุดหลังทำ
      *
      * @throws ShopException
@@ -95,7 +132,8 @@ class SellerOrderService
 
         // ร้านที่ถูกระงับ/ปิด ทำรายการกับออเดอร์ไม่ได้ (ส่งของ/ยืนยันส่งถึง = เริ่มนับวันปล่อยเงิน)
         // ด่านเดียวกันทั้งเว็บและแอป — กันช่องทางที่ข้าม middleware
-        $store = VendorStore::where('user_id', $sellerId)->orderBy('id')->first();
+        // ร้านปัจจุบันตัวเดียวกับ SellerPanelGate (ร้านล่าสุด)
+        $store = VendorStore::currentFor($sellerId);
         if ($store && $store->isBlockedFromSelling()) {
             throw ShopException::make(ShopException::STORE_SUSPENDED, 'ร้านค้าของคุณถูกระงับการใช้งาน จึงจัดการคำสั่งซื้อไม่ได้ กรุณาติดต่อเจ้าหน้าที่', 403);
         }
@@ -109,13 +147,191 @@ class SellerOrderService
             );
         }
 
-        return match ($action) {
+        $updated = match ($action) {
             'confirm' => $this->confirm($order, $sellerId),
-            'request_rider' => $this->requestRider($order, $sellerId),
+            'request_rider' => $this->requestRider($order, $sellerId, $data),
+            'boost_rider' => $this->boostRider($order, $seller, $data),
             'ship' => $this->ship($order, $sellerId, $data),
             'deliver' => $this->deliver($order, $sellerId),
-            'cancel' => $this->cancel($order, $sellerId, (string) ($data['reason'] ?? '')),
+            'pickup_ready' => $this->pickupReady($order, $sellerId),
+            'pickup_complete' => $this->pickupComplete($order, $sellerId, (string) ($data['code'] ?? '')),
+            'cancel' => $this->cancel($order, $sellerId, $data),
         };
+
+        // ร้านเริ่มทำออเดอร์ที่เคยปล่อยไว้ไม่กดรับ → จดว่ารับช้าไปกี่นาที (ให้แอดมินเห็นประกอบการพิจารณา)
+        if ($action !== 'cancel') {
+            app(ShopOrderCaseService::class)->markAccepted($updated, $sellerId);
+        }
+
+        return $updated;
+    }
+
+    /**
+     * 🏪 ร้านเตรียมของเสร็จ → พร้อมให้ผู้ซื้อมารับที่ร้าน (ผู้ซื้อได้แจ้งเตือนจากประวัติ/สถานะ)
+     */
+    private function pickupReady(Order $order, int $sellerId): Order
+    {
+        $updated = DB::transaction(function () use ($order, $sellerId) {
+            $locked = Order::whereKey($order->id)->lockForUpdate()->firstOrFail();
+
+            if ($locked->pickup_ready_at !== null) {
+                return [$locked->fresh(), false];
+            }
+
+            OrderItem::where('order_id', $locked->id)
+                ->where('seller_id', $sellerId)
+                ->where('status', 'pending')
+                ->update(['status' => 'processing']);
+
+            $locked->pickup_ready_at = now();
+            if ($locked->status === 'paid') {
+                $locked->status = 'processing';
+            }
+            // แจ้งผู้ซื้อเองครั้งเดียวด้านล่าง ("พร้อมให้รับ") ไม่ให้ซ้ำกับ "ร้านยืนยันแล้ว"
+            $locked->suppressStatusNotification = true;
+            $locked->save();
+
+            OrderTrackingHistory::createEntry($locked, 'ready_for_pickup', 'สินค้าพร้อมให้รับที่ร้านแล้ว', [
+                'description' => 'เปิดรหัสรับของในแอปแล้วยื่นให้ร้านสแกนเมื่อไปถึงร้าน',
+                'created_by' => $sellerId,
+                'created_by_type' => 'seller',
+                'meta_data' => ['seller_id' => $sellerId],
+            ]);
+
+            return [$locked->fresh(), true];
+        });
+
+        [$fresh, $changed] = $updated;
+
+        if ($changed) {
+            // กล่องแจ้งเตือนในแอป + Expo push (ไม่ใช้ LINE push) · notifier ไม่โยน exception
+            app(ShopOrderNotifier::class)->notifyBuyer($fresh, 'ready_for_pickup');
+        }
+
+        return $fresh;
+    }
+
+    /**
+     * 🏪 ผู้ซื้อมารับที่ร้าน: ร้านสแกน QR หรือกรอกรหัส 6 หลักของผู้ซื้อ → ส่งมอบสำเร็จ ออเดอร์จบ
+     *
+     * - รหัสถูก → สินค้า "ส่งถึงแล้ว" → OrderObserver แบ่ง GP/จ่ายเงินคืน + ตั้งเวลาปล่อยเงินร้าน (รับที่ร้าน = พร้อมทันที)
+     *   → ออเดอร์ completed → ปล่อยเงินเข้ากระเป๋าร้านทันทีหลัง commit
+     * - รหัสผิด → นับครั้ง ครบ 5 ครั้งล็อก 10 นาที (กันร้านเดารหัสเพื่อปิดออเดอร์เองโดยผู้ซื้อไม่ได้มารับ)
+     *
+     * @throws ShopException
+     */
+    private function pickupComplete(Order $order, int $sellerId, string $code): Order
+    {
+        $code = $this->normalizePickupCode($code, (int) $order->id);
+        if ($code === '') {
+            throw ShopException::make(ShopException::PICKUP_CODE_INVALID, 'กรุณาสแกน QR หรือกรอกรหัสรับของ 6 หลักของลูกค้า', 422);
+        }
+
+        // ผิด = นับครั้งแล้ว commit (ห้ามโยนในทรานแซกชันเดียวกัน ไม่งั้นตัวนับถูก rollback)
+        $outcome = DB::transaction(function () use ($order, $sellerId, $code) {
+            $locked = Order::whereKey($order->id)->lockForUpdate()->firstOrFail();
+
+            if ($locked->status === 'completed' && $locked->store_picked_up_at !== null) {
+                return ['done', $locked->fresh(), 0];
+            }
+
+            if (! in_array($locked->status, ['paid', 'processing'], true) || ! $locked->isPaid()) {
+                return ['not_allowed', $locked, 0];
+            }
+
+            if ($locked->pickup_code_locked_until !== null && $locked->pickup_code_locked_until->isFuture()) {
+                return ['locked', $locked, 0];
+            }
+
+            $expected = (string) $locked->pickup_code;
+            if ($expected === '' || ! hash_equals($expected, $code)) {
+                $attempts = (int) $locked->pickup_code_attempts + 1;
+                $lock = $attempts >= self::PICKUP_CODE_MAX_ATTEMPTS;
+                Order::whereKey($locked->id)->update([
+                    'pickup_code_attempts' => $lock ? 0 : $attempts,
+                    'pickup_code_locked_until' => $lock ? now()->addMinutes(self::PICKUP_CODE_LOCK_MINUTES) : null,
+                ]);
+
+                return [$lock ? 'locked' : 'wrong', $locked, max(0, self::PICKUP_CODE_MAX_ATTEMPTS - $attempts)];
+            }
+
+            OrderItem::where('order_id', $locked->id)
+                ->whereIn('status', ['pending', 'processing'])
+                ->update(['status' => 'delivered']);
+
+            $locked->forceFill([
+                'pickup_code_attempts' => 0,
+                'pickup_code_locked_until' => null,
+                'store_picked_up_at' => now(),
+                'pickup_ready_at' => $locked->pickup_ready_at ?? now(),
+            ]);
+
+            OrderTrackingHistory::createEntry($locked, 'picked_up', 'ลูกค้ารับสินค้าที่ร้านแล้ว', [
+                'description' => 'ร้านยืนยันรหัสรับของของลูกค้าถูกต้อง',
+                'created_by' => $sellerId,
+                'created_by_type' => 'seller',
+                'meta_data' => ['seller_id' => $sellerId],
+            ]);
+
+            // ส่งถึงแล้ว (Observer: GP/เงินคืน/ตั้งเวลาปล่อยเงิน) → จบออเดอร์ทันที (ผู้ซื้อรับของต่อหน้าร้านแล้ว)
+            // ข้อความ "ส่งถึงแล้ว กดยืนยันรับ" ไม่ตรงกับรับที่ร้าน → ปิด แล้วแจ้ง "รับสินค้าแล้ว" ครั้งเดียวหลัง commit
+            $locked->suppressStatusNotification = true;
+            $locked->markAsDelivered();
+            $locked->markAsCompleted();
+
+            return ['completed', $locked->fresh(), 0];
+        });
+
+        [$state, $fresh, $left] = $outcome;
+
+        return match ($state) {
+            'completed' => $this->afterStorePickup($fresh),
+            'done' => $fresh,
+            'locked' => throw ShopException::make(
+                ShopException::PICKUP_CODE_INVALID,
+                'กรอกรหัสผิดหลายครั้ง ระบบล็อกไว้ '.self::PICKUP_CODE_LOCK_MINUTES.' นาที กรุณาให้ลูกค้าเปิด QR ใหม่แล้วลองอีกครั้ง',
+                429
+            ),
+            'wrong' => throw ShopException::make(
+                ShopException::PICKUP_CODE_INVALID,
+                "รหัสรับของไม่ถูกต้อง (ลองได้อีก {$left} ครั้ง)",
+                422,
+                ['attempts_left' => $left]
+            ),
+            default => throw ShopException::make(ShopException::ACTION_NOT_ALLOWED, 'คำสั่งซื้อนี้ยังส่งมอบที่ร้านไม่ได้', 409),
+        };
+    }
+
+    /**
+     * 🏪 หลังส่งมอบที่ร้าน (นอกทรานแซกชัน): ปล่อยเงินร้านทันที — ล้ม = cron earnings:release-pending เก็บตกให้
+     */
+    private function afterStorePickup(Order $order): Order
+    {
+        try {
+            app(SellerPayoutService::class)->releaseStorePickupOrder($order);
+        } catch (\Throwable $e) {
+            Log::warning('Store pickup payout release failed, cron will retry', ['order_id' => $order->id, 'error' => $e->getMessage()]);
+        }
+
+        app(ShopOrderNotifier::class)->notifyBuyer($order, 'picked_up');
+
+        return $order->fresh() ?? $order;
+    }
+
+    /**
+     * 🏪 รหัสจาก QR (tp-pickup:{order_id}:{code}) หรือที่ร้านพิมพ์เอง → เหลือแต่ตัวเลข 6 หลัก
+     * QR ของออเดอร์อื่น = ไม่รับ (คืนค่าว่าง)
+     */
+    private function normalizePickupCode(string $raw, int $orderId): string
+    {
+        $raw = trim($raw);
+        if (str_starts_with($raw, 'tp-pickup:')) {
+            return preg_match('/^tp-pickup:(\d+):(\d{6})$/', $raw, $m) && (int) $m[1] === $orderId ? $m[2] : '';
+        }
+
+        $digits = (string) preg_replace('/\D/', '', $raw);
+
+        return strlen($digits) === 6 ? $digits : '';
     }
 
     /**
@@ -125,6 +341,7 @@ class SellerOrderService
     {
         return DB::transaction(function () use ($order, $sellerId) {
             $locked = Order::whereKey($order->id)->lockForUpdate()->firstOrFail();
+            $this->ensureNotEnded($locked, 'confirm');
 
             OrderItem::where('order_id', $locked->id)
                 ->where('seller_id', $sellerId)
@@ -152,15 +369,33 @@ class SellerOrderService
      *
      * @throws ShopException เมื่อระบบไรเดอร์ปฏิเสธ (นอกพื้นที่, พิกัดไม่ครบ, COD เกินวงเงิน)
      */
-    private function requestRider(Order $order, int $sellerId): Order
+    private function requestRider(Order $order, int $sellerId, array $data = []): Order
     {
+        // 💛 (2026-12-20) ลูกค้าล็อกไรเดอร์ที่ว่างอยู่ไว้แล้ว → ร้านเลือกไรเดอร์คนอื่นไม่ได้ (สิทธิ์ลูกค้าเหนือกว่าร้าน)
+        //    ตอบรหัส CUSTOMER_RIDER_LOCKED (409) ตรงๆ ให้แอป/เว็บรู้ว่าต้องเรียกแบบไม่เลือกไรเดอร์
         try {
-            $job = $this->dispatch->createJobForSource($order, 'shop_delivery');
+            app(\App\Services\Rider\CustomerRiderLockService::class)->assertShopPickAllowed($order, self::riderPickOptions($data, $sellerId));
         } catch (RiderJobException $e) {
-            throw ShopException::make(ShopException::ACTION_NOT_ALLOWED, $e->getMessage(), 422, ['rider_code' => $e->errorCode]);
+            throw ShopException::make($e->errorCode, $e->getMessage(), $e->httpStatus, $e->context);
         }
 
-        return DB::transaction(function () use ($order, $sellerId, $job) {
+        try {
+            // ขนาดของ + โบนัสที่ร้านเลือก → ล็อกลงออเดอร์ก่อนสร้างงาน (งานคัดลอกไปให้ไรเดอร์เห็น)
+            //   สร้างงานไม่สำเร็จ = คืนค่าเดิม (prepareThen)
+            [$size, $bonus] = RiderSenderBoostService::inputFrom($data);
+            $job = $this->boost->prepareThen(
+                $order,
+                $size,
+                $bonus,
+                fn () => $this->dispatch->createJobForSource($order, 'shop_delivery', self::riderPickOptions($data, $sellerId)),
+                RiderSenderBoostService::weightFrom($data), // ⚖️ น้ำหนักที่ร้านกรอก → บังคับค่าของหนัก (2026-12-20)
+            );
+        } catch (RiderJobException $e) {
+            // context (เช่น required_bonus ของค่าของหนัก) ส่งกลับให้แอปเติมโบนัสขั้นต่ำได้
+            throw ShopException::make(ShopException::ACTION_NOT_ALLOWED, $e->getMessage(), 422, ['rider_code' => $e->errorCode] + $e->context);
+        }
+
+        return DB::transaction(function () use ($order, $sellerId, $job, $data) {
             $locked = Order::whereKey($order->id)->lockForUpdate()->firstOrFail();
 
             OrderItem::where('order_id', $locked->id)
@@ -173,8 +408,17 @@ class SellerOrderService
                 $locked->save();
             }
 
+            // ร้านเลือกไรเดอร์เองสำเร็จ = งานล็อกให้ไรเดอร์คนนั้นก่อน · ไม่ว่าง = ยิงหาทุกคนใกล้ร้านแทน
+            $pickedRider = $job->dispatch_type === 'locked' && $job->preferred_by_role === 'store';
+            // 💛 ผู้ซื้อล็อกเรียกไรเดอร์คนโปรดไว้แล้ว → สิทธิ์ผู้ซื้อมาก่อน (applyStorePick ไม่ทับ) ไม่ใช่ "ไรเดอร์ที่ร้านเลือกไม่ว่าง"
+            $buyerLocked = $job->dispatch_type === 'locked' && $job->preferred_by_role !== 'store';
+            $wantedRider = ($data['rider_pick'] ?? null) === 'rider';
             OrderTrackingHistory::createEntry($locked, 'rider_requested', 'ร้านเรียกไรเดอร์แล้ว', [
-                'description' => 'กำลังหาไรเดอร์ใกล้ร้าน',
+                'description' => $buyerLocked
+                    ? 'ลูกค้าเลือกไรเดอร์คนโปรดไว้แล้ว ระบบส่งงานให้ไรเดอร์คนนั้นก่อน ถ้าไม่รับทันเวลาจะหาไรเดอร์ใกล้ร้านต่อให้'
+                    : ($pickedRider
+                        ? 'ส่งงานให้ไรเดอร์ที่ร้านเลือกรับก่อน ถ้าไม่รับทันเวลาระบบจะหาไรเดอร์ใกล้ร้านต่อให้'
+                        : ($wantedRider ? 'ไรเดอร์ที่เลือกไม่ว่างตอนนี้ ระบบจึงแจ้งไรเดอร์ว่างใกล้ร้านทุกคนแทน' : 'กำลังหาไรเดอร์ใกล้ร้าน')),
                 'created_by' => $sellerId,
                 'created_by_type' => 'seller',
                 'meta_data' => ['rider_job_id' => $job->id, 'seller_id' => $sellerId],
@@ -182,6 +426,61 @@ class SellerOrderService
 
             return $locked->fresh();
         });
+    }
+
+    /**
+     * ตัวเลือกวิธีเรียกไรเดอร์ของร้าน → options ของ RiderDispatchService::createJobForSource
+     *
+     * @param  array<string, mixed>  $data  rider_pick (nearby|rider), pick_rider_id
+     * @return array{pick?: string, rider_id?: int|null, by_user_id?: int|null}
+     */
+    public static function riderPickOptions(array $data, int $sellerId): array
+    {
+        $pick = $data['rider_pick'] ?? null;
+        if (! in_array($pick, ['nearby', 'rider'], true)) {
+            return [];
+        }
+
+        return [
+            'pick' => $pick,
+            'rider_id' => $pick === 'rider' && is_numeric($data['pick_rider_id'] ?? null) ? (int) $data['pick_rider_id'] : null,
+            'by_user_id' => $sellerId,
+        ];
+    }
+
+    /**
+     * ร้านเพิ่มโบนัส/เปลี่ยนขนาดของ ระหว่างที่งานยังรอไรเดอร์ → ระบบกระจายงานใหม่ด้วยรายได้ใหม่
+     *
+     * @param  array<string, mixed>  $data  package_size?, rider_bonus?
+     */
+    private function boostRider(Order $order, User $seller, array $data): Order
+    {
+        $job = $order->activeRiderJob();
+        if (! $job) {
+            throw ShopException::make(ShopException::ACTION_NOT_ALLOWED, 'ออเดอร์นี้ยังไม่ได้เรียกไรเดอร์', 409);
+        }
+
+        [$size, $bonus] = RiderSenderBoostService::inputFrom($data);
+
+        try {
+            $this->boost->boost($job, $seller, $size, $bonus);
+        } catch (RiderJobException $e) {
+            throw ShopException::make(ShopException::ACTION_NOT_ALLOWED, $e->getMessage(), $e->httpStatus, ['rider_code' => $e->errorCode] + $e->context);
+        }
+
+        return $order->fresh() ?? $order;
+    }
+
+    /**
+     * ตัวเลือกขนาดของ/โบนัสสำหรับหน้าออเดอร์ของร้าน (ก่อนเรียกไรเดอร์ และระหว่างรอไรเดอร์)
+     *
+     * @return array<string, mixed>
+     */
+    public function riderBoostOptions(Order $order): array
+    {
+        $job = $order->activeRiderJob();
+
+        return $this->boost->optionsFor($order, $job);
     }
 
     /**
@@ -210,6 +509,7 @@ class SellerOrderService
 
         return DB::transaction(function () use ($order, $sellerId, $tracking, $provider, $providerName, $data) {
             $locked = Order::whereKey($order->id)->lockForUpdate()->firstOrFail();
+            $this->ensureStillAllowed($locked, $sellerId, 'ship');
 
             OrderItem::where('order_id', $locked->id)
                 ->where('seller_id', $sellerId)
@@ -259,6 +559,7 @@ class SellerOrderService
     {
         return DB::transaction(function () use ($order, $sellerId) {
             $locked = Order::whereKey($order->id)->lockForUpdate()->firstOrFail();
+            $this->ensureStillAllowed($locked, $sellerId, 'deliver');
 
             OrderItem::where('order_id', $locked->id)
                 ->where('seller_id', $sellerId)
@@ -285,17 +586,37 @@ class SellerOrderService
 
     /**
      * ร้านยกเลิก (สินค้าหมด/ส่งไม่ได้) → คืนเงินผู้ซื้อถ้าจ่ายแล้ว + คืนสต็อก
+     *
+     * ต้องมีเหตุผลเสมอ · ออเดอร์ที่จ่ายเงินแล้วเปิดเรื่องให้แอดมินพิจารณาในธุรกรรมเดียวกัน (ShopOrderCaseService)
+     *
+     * @param  array<string, mixed>  $data  reason_code?, reason?, channel?
      */
-    private function cancel(Order $order, int $sellerId, string $reason): Order
+    private function cancel(Order $order, int $sellerId, array $data): Order
     {
-        $reason = trim($reason);
-        if (mb_strlen($reason) < 3) {
-            throw ShopException::make(ShopException::ACTION_NOT_ALLOWED, 'กรุณาระบุเหตุผลในการยกเลิก', 422);
+        $reason = ShopDeclineReasons::resolve(
+            isset($data['reason_code']) ? (string) $data['reason_code'] : null,
+            isset($data['reason']) ? (string) $data['reason'] : null
+        );
+        if ($reason['error'] !== null) {
+            throw ShopException::make('VALIDATION_ERROR', $reason['error'], 422);
         }
 
-        $order->cancel('ร้านยกเลิก: '.mb_substr($reason, 0, 450), null, 'seller');
+        return DB::transaction(function () use ($order, $sellerId, $reason, $data) {
+            // ตรวจซ้ำหลังล็อกแถว: ร้านกดส่งของ/ลูกค้ากดยกเลิก/กดปุ่มนี้ซ้ำพร้อมกัน → ใช้สถานะล่าสุดเท่านั้น
+            $locked = Order::whereKey($order->id)->lockForUpdate()->firstOrFail();
+            $this->ensureStillAllowed($locked, $sellerId, 'cancel');
 
-        return $order->fresh();
+            $wasPaid = $locked->isPaid();
+            $accepted = $this->sellerItems($locked, $sellerId)->contains(fn (OrderItem $item) => $item->status !== 'pending');
+
+            $result = $locked->cancel(self::CANCEL_PREFIX.mb_substr($reason['display'], 0, 450), null, 'seller', $sellerId);
+
+            if ($wasPaid && ! $result['already']) {
+                app(ShopOrderCaseService::class)->recordOrderDecline($locked, $sellerId, $accepted, $reason, (string) ($data['channel'] ?? ''));
+            }
+
+            return $locked->fresh();
+        }, TransactionGuard::ATTEMPTS);
     }
 
     // =====================================================
@@ -312,6 +633,80 @@ class SellerOrderService
         $items = $order->relationLoaded('items') ? $order->items : $order->items()->get();
 
         return $items->filter(fn (OrderItem $item) => (int) $item->seller_id === $sellerId)->values();
+    }
+
+    /**
+     * ตรวจซ้ำบนแถวออเดอร์ที่ล็อกแล้วว่ายังทำ action นี้ได้อยู่
+     *
+     * 🐛 แก้ 2026-12-18: perform() ตรวจ allowedActions บนออเดอร์ที่ยังไม่ล็อก — ถ้าออเดอร์ถูกยกเลิก/คืนเงิน
+     *    แทรกเข้ามาก่อนได้ล็อก ship()/deliver() จะตั้งสถานะจาก cancelled/refunded กลับเป็น shipped/delivered
+     *    (ไม่เหลือสินค้า pending/processing → เข้าใจว่า "ส่งครบแล้ว") ทั้งที่คืนเงินลูกค้าไปแล้ว
+     *
+     * @throws ShopException
+     */
+    private function ensureStillAllowed(Order $locked, int $sellerId, string $action): void
+    {
+        $this->ensureNotEnded($locked, $action);
+
+        $allowed = $this->allowedActions($locked, $sellerId);
+        if (! in_array($action, $allowed, true)) {
+            throw ShopException::make(
+                ShopException::ACTION_NOT_ALLOWED,
+                $this->notAllowedMessage($locked, $action),
+                409,
+                ['allowed_actions' => $allowed]
+            );
+        }
+    }
+
+    /**
+     * ออเดอร์ (แถวที่ล็อกแล้ว) จบไปแล้ว = ยกเลิก/คืนเงิน/เสร็จสมบูรณ์ → ทำรายการต่อไม่ได้
+     *
+     * @throws ShopException
+     */
+    private function ensureNotEnded(Order $locked, string $action): void
+    {
+        if (in_array($locked->status, Order::TERMINAL_STATUSES, true)) {
+            throw ShopException::make(
+                ShopException::ACTION_NOT_ALLOWED,
+                $this->notAllowedMessage($locked, $action),
+                409,
+                ['allowed_actions' => []]
+            );
+        }
+    }
+
+    /**
+     * เหตุผลที่ปุ่ม "เรียกไรเดอร์" ไม่ขึ้นทั้งที่ถึงขั้นเรียกไรเดอร์แล้ว (ตั้งค่าร้านไม่พร้อม) · null = ไม่ติดเรื่องนี้
+     *
+     * allowedActions() ซ่อนปุ่มเงียบๆ เมื่อร้านปิดส่งด้วยไรเดอร์/ยังไม่ปักหมุดจุดรับของ/ร้านถูกระงับ
+     * → แอปเหลือแค่ปุ่มยกเลิกและไม่มีคำอธิบาย · ส่งเหตุผลไปให้ร้านรู้ว่าต้องแก้ตรงไหน
+     */
+    public function riderRequestBlockedReason(Order $order, int $sellerId): ?string
+    {
+        if (! $order->isRiderDelivery()
+            || ! in_array($order->status, ['pending', 'paid', 'processing'], true)
+            || ! $order->isReadyForFulfilment()
+            || $this->sellerItems($order, $sellerId)->isEmpty()
+            || $order->activeRiderJob() !== null) {
+            return null;
+        }
+
+        $store = $order->resolveStore();
+        if ($store === null) {
+            return 'ไม่พบร้านของออเดอร์นี้ จึงเรียกไรเดอร์ไม่ได้ กรุณาติดต่อแอดมิน';
+        }
+        if ($store->canUseRiderDelivery()) {
+            return null;
+        }
+        if (! (bool) $store->rider_delivery_enabled) {
+            return 'ร้านปิดตัวเลือก "ส่งด้วยไรเดอร์" อยู่ เปิดได้ที่ตั้งค่าร้าน แล้วกลับมากดเรียกไรเดอร์';
+        }
+        if (! $store->hasPickupLocation()) {
+            return 'ร้านยังไม่ได้ปักหมุดจุดรับของ ปักหมุดได้ที่ตั้งค่าร้าน แล้วกลับมากดเรียกไรเดอร์';
+        }
+
+        return 'ร้านถูกปิดหรือระงับอยู่ จึงเรียกไรเดอร์ไม่ได้ กรุณาติดต่อแอดมิน';
     }
 
     private function storeCanDispatch(Order $order): bool
@@ -331,6 +726,21 @@ class SellerOrderService
             return 'คำสั่งซื้อนี้ยังไม่ได้ชำระเงิน รอลูกค้าชำระก่อน';
         }
 
+        // 🏪 รับที่ร้าน
+        if ($order->isStorePickup() && in_array($action, ['ship', 'deliver', 'request_rider'], true)) {
+            return 'ลูกค้าเลือกมารับสินค้าที่ร้าน ไม่ต้องจัดส่ง เมื่อลูกค้ามาถึงให้สแกน QR หรือกรอกรหัสรับของของลูกค้า';
+        }
+        if (in_array($action, ['pickup_ready', 'pickup_complete'], true)) {
+            if (! $order->isStorePickup()) {
+                return 'คำสั่งซื้อนี้ไม่ได้เลือกรับสินค้าที่ร้าน';
+            }
+            if (! $order->isPaid()) {
+                return 'คำสั่งซื้อนี้ยังไม่ได้ชำระเงิน รอลูกค้าชำระก่อน';
+            }
+
+            return $action === 'pickup_ready' ? 'แจ้งลูกค้าว่าพร้อมให้รับไปแล้ว' : 'คำสั่งซื้อนี้ส่งมอบที่ร้านไม่ได้แล้ว';
+        }
+
         return match ($action) {
             'request_rider' => ! $order->isRiderDelivery()
                 ? 'ลูกค้าเลือกส่งพัสดุ ไม่ได้เลือกส่งด้วยไรเดอร์'
@@ -341,8 +751,103 @@ class SellerOrderService
                 ? 'คำสั่งซื้อนี้มีสินค้าหลายร้าน กรุณาติดต่อแอดมินเพื่อยกเลิก'
                 : 'ยกเลิกไม่ได้ เพราะสินค้าถูกจัดส่งแล้ว',
             'confirm' => 'ยืนยันคำสั่งซื้อไปแล้ว',
+            'boost_rider' => $order->activeRiderJob()
+                ? 'มีไรเดอร์รับงานแล้ว หรือออเดอร์นี้เพิ่มโบนัสไม่ได้'
+                : 'ออเดอร์นี้ยังไม่ได้เรียกไรเดอร์',
             default => 'ทำรายการนี้ไม่ได้',
         };
+    }
+
+    /**
+     * ออเดอร์ที่รอร้านจัดส่ง: จ่ายแล้วหรือเก็บเงินปลายทาง และยังไม่มีเลขพัสดุ (ใช้ทั้งแดชบอร์ดร้านและรายงานเช้า)
+     *
+     * @return \Illuminate\Database\Eloquent\Builder<Order>
+     */
+    public static function waitingToShip(int $sellerId): \Illuminate\Database\Eloquent\Builder
+    {
+        return Order::whereHas('items', fn ($q) => $q->where('seller_id', $sellerId))
+            ->where(fn ($q) => $q->where('payment_status', 'paid')
+                ->orWhere(fn ($cod) => $cod->where('payment_method', \App\Support\Shop\PaymentMethod::COD)->where('payment_status', 'pending')))
+            ->whereIn('status', ['pending', 'paid', 'processing'])
+            ->whereNull('tracking_number');
+    }
+
+    /**
+     * กรองเฉพาะออเดอร์ที่มีข้อความ "จากลูกค้า" ที่ร้านยังไม่อ่าน
+     *
+     * orders.has_unread_messages เป็นธงรวมสองฝั่ง (ข้อความร้านที่ลูกค้ายังไม่เปิดก็เป็น true) → ใช้บอกงานค้างของร้านไม่ได้
+     *
+     * @param  \Illuminate\Database\Eloquent\Builder<Order>  $query
+     * @return \Illuminate\Database\Eloquent\Builder<Order>
+     */
+    public static function whereCustomerUnread($query)
+    {
+        return $query->whereHas('unreadMessages', fn ($q) => $q->where('sender_type', 'customer'));
+    }
+
+    /**
+     * จำนวนข้อความจากลูกค้าที่ร้านยังไม่อ่าน ต่อออเดอร์ → $order->unread_customer_messages_count (ชื่อเดียวกับ API แอป)
+     *
+     * @param  \Illuminate\Database\Eloquent\Builder<Order>  $query
+     * @return \Illuminate\Database\Eloquent\Builder<Order>
+     */
+    public static function withCustomerUnreadCount($query)
+    {
+        return $query->withCount(['unreadMessages as unread_customer_messages_count' => fn ($q) => $q->where('sender_type', 'customer')]);
+    }
+
+    /**
+     * ยอดที่ร้านได้รับจริงของออเดอร์ (สูตรเดียวกับแอปและการแบ่งเงินจริง) — คำนวณไม่ได้ = null ไม่ให้หน้าออเดอร์พัง
+     *
+     * @return array<string, mixed>|null
+     */
+    public function payoutFor(Order $order, int $sellerId): ?array
+    {
+        try {
+            return app(\App\Services\OrderDistributionService::class)->sellerPayoutFor($order, $sellerId);
+        } catch (\Throwable $e) {
+            Log::warning('Seller order payout preview failed', ['order_id' => $order->id, 'error' => $e->getMessage()]);
+
+            return null;
+        }
+    }
+
+    /**
+     * ยอดที่ร้านได้รับของหลายออเดอร์ (หน้ารายการ)
+     *
+     * แบ่งเงินแล้ว = อ่านแถวรายได้ทีเดียวทั้งหน้า · ยังไม่แบ่ง (ไรเดอร์ยังไม่ส่งมอบ/ยังไม่จ่าย) = ประมาณการทีละออเดอร์ · ยกเลิก/คืนเงิน = null
+     *
+     * @param  iterable<Order>  $orders
+     * @return array<int, array{net: float, final: bool}|null>
+     */
+    public function payoutsFor(iterable $orders, int $sellerId): array
+    {
+        $orders = collect($orders);
+
+        $ledgers = \App\Models\EarningsLedger::query()
+            ->where('source_type', 'Order')
+            ->whereIn('source_id', $orders->pluck('id'))
+            ->where('user_id', $sellerId)
+            ->where('earning_type', \App\Models\EarningsLedger::TYPE_SELLER_SALE)
+            ->where('status', '!=', \App\Models\EarningsLedger::STATUS_CANCELLED)
+            ->orderBy('id')
+            ->pluck('net_amount', 'source_id'); // แถวล่าสุดชนะ (ลำดับเดียวกับ sellerPayoutFor)
+
+        $out = [];
+        foreach ($orders as $order) {
+            $id = (int) $order->id;
+
+            if (in_array($order->status, ['cancelled', 'refunded'], true)) {
+                $out[$id] = null;
+            } elseif ($ledgers->has($id)) {
+                $out[$id] = ['net' => round((float) $ledgers->get($id), 2), 'final' => true];
+            } else {
+                $payout = $this->payoutFor($order, $sellerId);
+                $out[$id] = $payout ? ['net' => (float) $payout['net_payout'], 'final' => (bool) $payout['final']] : null;
+            }
+        }
+
+        return $out;
     }
 
     /**
@@ -366,7 +871,8 @@ class SellerOrderService
         $paidItems = fn () => OrderItem::where('seller_id', $sellerId)
             ->whereHas('order', fn ($q) => $q->where('payment_status', 'paid')->whereNotIn('status', ['cancelled', 'refunded']));
 
-        $store = \App\Models\VendorStore::where('user_id', $sellerId)->orderBy('id')->first();
+        // ร้านปัจจุบันตัวเดียวกับหน้าสินค้า/ตั้งค่าร้าน (เดิมหยิบร้านแรกสุด — คนที่มีร้านเก่าค้างเห็นข้อมูลผิดร้าน)
+        $store = VendorStore::currentFor($sellerId);
 
         return [
             'store' => $store ? ShopPresenter::storeBrief($store) + [

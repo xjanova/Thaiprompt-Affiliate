@@ -7,6 +7,7 @@ use App\Services\FacebookWebhookService;
 use App\Services\LineFortuneService;
 use App\Services\LineGatekeeperService;
 use Illuminate\Console\Command;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 
 /**
@@ -88,6 +89,16 @@ class FortuneCelticSummaryRedeliver extends Command
             // 🏬 (2026-09-13) ผู้รับแต่ละคนต้องหาเพจ (token) ของตัวเอง — ห้ามค้าง context ของลูกค้าคนก่อน
             //    ไม่งั้นลูกค้าคนที่ 2+ ของเพจสาขาถูกส่งด้วย token เพจของคนแรก → Graph 400 → ของที่จ่ายแล้วหาย
             \App\Services\Fortune\FortunePageContext::forget();
+
+            // 🤫 (2026-10-06) แอดมินเทคโอเวอร์ลูกค้าคนนี้อยู่ → ข้าม (ไม่เรียก AI · ไม่เพิ่มตัวนับ · ไม่ปิดบิล · ไม่ส่ง) — จบเทคโอเวอร์แล้วรอบถัดไปทำต่อ
+            if (\App\Services\Fortune\TakeoverSendGuard::readingIsTakenOver($reading)) {
+                if (! (bool) $reading->getConversationState('celtic_summary_delivered', false)) {
+                    \App\Services\Fortune\TakeoverResumeService::deferPaid($reading, \App\Services\Fortune\TakeoverResumeService::ITEM_CELTIC_SUMMARY, 'Celtic 99 — บทสรุปรอส่ง');
+                }
+                $skipped++;
+
+                continue;
+            }
 
             $tag = "reading {$reading->id} (".($reading->bill_reference ?? $reading->order_number ?? '-').')';
 
@@ -174,45 +185,28 @@ class FortuneCelticSummaryRedeliver extends Command
                 continue;
             }
 
-            // นับ attempt ก่อนส่ง — แม้ exception ก็ถือว่าใช้ไป 1 ครั้ง (กัน loop ไม่รู้จบ)
-            $reading->setConversationState('celtic_summary_attempts', $attempts + 1);
+            // 🔒 (2026-10-06, bug-hunt L9) ล็อกต่อบิล — รอบ cron ทุกนาทีกับโหมด --reading (จบเทคโอเวอร์/แอดมินสั่ง)
+            //    รันซ้อนกันได้ → ลูกค้าได้บทสรุป 2 ชุด · ได้ล็อกแล้วเช็คธงสดจาก DB อีกรอบ
+            $sendLock = "fortune:celtic_summary_send:{$reading->id}";
+            if (! Cache::add($sendLock, 1, 180)) {
+                $this->line("  {$tag} ข้าม — มีอีกโปรเซสกำลังส่งบทสรุปบิลนี้อยู่");
+                $skipped++;
+
+                continue;
+            }
 
             try {
-                $ok = $platform === 'line'
-                    ? $this->sendLine($userId, $text, $reading)
-                    : $this->sendFacebook($userId, $text, $reading);
+                $reading->refresh();
+                if ((bool) $reading->getConversationState('celtic_summary_delivered', false)) {
+                    $this->line("  {$tag} ข้าม — บทสรุปถูกส่งไประหว่างรอล็อก");
+                    $skipped++;
 
-                if ($ok) {
-                    $reading->setConversationState('celtic_summary_delivered', true);
-                    $reading->setConversationState('celtic_summary_delivered_at', now()->toIso8601String());
-                    $sent++;
-                    $this->info('    ✅ ส่งบทสรุปถึงลูกค้าแล้ว');
-
-                    Log::info('FortuneCelticSummaryRedeliver: ส่งบทสรุปสำเร็จ', [
-                        'reading_id' => $reading->id,
-                        'platform' => $platform,
-                        'attempt' => $attempts + 1,
-                        'bill_reference' => $reading->bill_reference ?? null,
-                    ]);
-                } else {
-                    $failed++;
-                    $this->error('    ❌ ส่งไม่สำเร็จ — คงธงค้างไว้ให้รอบหน้า');
-
-                    Log::warning('FortuneCelticSummaryRedeliver: ส่งบทสรุปไม่สำเร็จ', [
-                        'reading_id' => $reading->id,
-                        'platform' => $platform,
-                        'attempt' => $attempts + 1,
-                    ]);
+                    continue;
                 }
-            } catch (\Throwable $e) {
-                $failed++;
-                $this->error("    ❌ exception: {$e->getMessage()}");
 
-                Log::error('FortuneCelticSummaryRedeliver: exception', [
-                    'reading_id' => $reading->id,
-                    'platform' => $platform,
-                    'error' => $e->getMessage(),
-                ]);
+                $this->sendSummaryLocked($reading, $platform, $userId, $text, $attempts, $sent, $failed);
+            } finally {
+                Cache::forget($sendLock);
             }
         }
 
@@ -227,6 +221,53 @@ class FortuneCelticSummaryRedeliver extends Command
         }
 
         return $failed > 0 ? 1 : 0;
+    }
+
+    /**
+     * ส่งบทสรุปหนึ่งบิล (เรียกภายใต้ล็อกต่อบิลเท่านั้น)
+     */
+    protected function sendSummaryLocked(FortuneReading $reading, string $platform, string $userId, string $text, int $attempts, int &$sent, int &$failed): void
+    {
+        // นับ attempt ก่อนส่ง — แม้ exception ก็ถือว่าใช้ไป 1 ครั้ง (กัน loop ไม่รู้จบ)
+        $reading->setConversationState('celtic_summary_attempts', $attempts + 1);
+
+        try {
+            $ok = $platform === 'line'
+                ? $this->sendLine($userId, $text, $reading)
+                : $this->sendFacebook($userId, $text, $reading);
+
+            if ($ok) {
+                $reading->setConversationState('celtic_summary_delivered', true);
+                $reading->setConversationState('celtic_summary_delivered_at', now()->toIso8601String());
+                $sent++;
+                $this->info('    ✅ ส่งบทสรุปถึงลูกค้าแล้ว');
+
+                Log::info('FortuneCelticSummaryRedeliver: ส่งบทสรุปสำเร็จ', [
+                    'reading_id' => $reading->id,
+                    'platform' => $platform,
+                    'attempt' => $attempts + 1,
+                    'bill_reference' => $reading->bill_reference ?? null,
+                ]);
+            } else {
+                $failed++;
+                $this->error('    ❌ ส่งไม่สำเร็จ — คงธงค้างไว้ให้รอบหน้า');
+
+                Log::warning('FortuneCelticSummaryRedeliver: ส่งบทสรุปไม่สำเร็จ', [
+                    'reading_id' => $reading->id,
+                    'platform' => $platform,
+                    'attempt' => $attempts + 1,
+                ]);
+            }
+        } catch (\Throwable $e) {
+            $failed++;
+            $this->error("    ❌ exception: {$e->getMessage()}");
+
+            Log::error('FortuneCelticSummaryRedeliver: exception', [
+                'reading_id' => $reading->id,
+                'platform' => $platform,
+                'error' => $e->getMessage(),
+            ]);
+        }
     }
 
     /**
@@ -245,7 +286,7 @@ class FortuneCelticSummaryRedeliver extends Command
         }
         $messages = array_slice($messages, 0, 5);
 
-        foreach (['celtic_finale_chart_url', 'celtic_finale_image_url'] as $key) {
+        foreach (['celtic_finale_chart_url', 'celtic_finale_image_url', 'celtic_finale_lifegraph_url'] as $key) {
             if (count($messages) >= 5) {
                 break;
             }
@@ -281,7 +322,7 @@ class FortuneCelticSummaryRedeliver extends Command
         }
 
         // รูปเป็นของแถม — ส่งไม่ได้ก็ไม่ถือว่าล้มเหลว (เนื้อหาถึงลูกค้าแล้ว)
-        foreach (['celtic_finale_chart_url', 'celtic_finale_image_url'] as $key) {
+        foreach (['celtic_finale_chart_url', 'celtic_finale_image_url', 'celtic_finale_lifegraph_url'] as $key) {
             $url = trim((string) $reading->getConversationState($key, ''));
             if ($url === '') {
                 continue;

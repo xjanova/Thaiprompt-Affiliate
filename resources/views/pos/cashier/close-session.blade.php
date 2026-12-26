@@ -4,10 +4,10 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="csrf-token" content="{{ csrf_token() }}">
-    <title>ปิดเซสชัน - POS Cashier</title>
+    <title>ปิดกะ - ขายหน้าร้าน</title>
 
     <!-- Tailwind CSS -->
-    <script src="https://cdn.tailwindcss.com"></script>
+    @vite('resources/css/app.css')
 
     <!-- Alpine.js -->
     <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
@@ -30,19 +30,21 @@
                         <div class="w-20 h-20 bg-white/20 rounded-full flex items-center justify-center mx-auto mb-4">
                             <i class="fas fa-sign-out-alt text-4xl"></i>
                         </div>
-                        <h1 class="text-2xl font-bold mb-2">ปิดเซสชันการขาย</h1>
-                        <p class="text-red-100">{{ $session->posDevice->device_name ?? 'POS Terminal' }}</p>
+                        <h1 class="text-2xl font-bold mb-2">ปิดกะการขาย</h1>
+                        <p class="text-red-100">{{ $session->posDevice->device_name ?? 'เครื่อง POS' }}</p>
                     </div>
                 </div>
 
                 <!-- Form -->
-                <form method="POST" action="{{ route('pos.session.close', $session) }}" class="p-6">
+                <form method="POST" action="{{ route('pos.session.close.post', $session) }}" class="p-6" @submit="submitting ? $event.preventDefault() : submitting = true">
                     @csrf
+                    @if($from)<input type="hidden" name="from" value="{{ $from }}">@endif
+                    @include('pos.cashier.partials.flash')
 
                     <!-- Session Info -->
                     <div class="mb-6 grid grid-cols-2 gap-4">
                         <div class="p-4 bg-gray-50 dark:bg-gray-700 rounded-lg">
-                            <p class="text-sm text-gray-600 dark:text-gray-400 mb-1">รหัสเซสชัน</p>
+                            <p class="text-sm text-gray-600 dark:text-gray-400 mb-1">รหัสกะ</p>
                             <p class="font-bold text-gray-900 dark:text-white">{{ $session->session_code }}</p>
                         </div>
                         <div class="p-4 bg-gray-50 dark:bg-gray-700 rounded-lg">
@@ -50,7 +52,7 @@
                             <p class="font-bold text-gray-900 dark:text-white">{{ $session->user->name ?? auth()->user()->name }}</p>
                         </div>
                         <div class="p-4 bg-gray-50 dark:bg-gray-700 rounded-lg">
-                            <p class="text-sm text-gray-600 dark:text-gray-400 mb-1">เปิดเซสชันเมื่อ</p>
+                            <p class="text-sm text-gray-600 dark:text-gray-400 mb-1">เปิดกะเมื่อ</p>
                             <p class="font-bold text-gray-900 dark:text-white">{{ $session->opened_at->locale('th')->isoFormat('DD MMM YYYY HH:mm') }}</p>
                         </div>
                         <div class="p-4 bg-gray-50 dark:bg-gray-700 rounded-lg">
@@ -61,64 +63,24 @@
 
                     <!-- Sales Summary -->
                     <div class="mb-6">
-                        <h3 class="text-lg font-bold text-gray-900 dark:text-white mb-4">
+                        <h3 class="text-lg font-bold text-gray-900 dark:text-white mb-1">
                             <i class="fas fa-chart-line text-green-600"></i>
                             สรุปยอดขาย
                         </h3>
-                        <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
-                            <div class="p-4 bg-blue-50 dark:bg-blue-900/20 rounded-lg text-center">
-                                <p class="text-sm text-blue-600 dark:text-blue-400 mb-1">รายการทั้งหมด</p>
-                                <p class="text-2xl font-bold text-blue-700 dark:text-blue-300">{{ number_format($session->total_transactions) }}</p>
-                            </div>
-                            <div class="p-4 bg-green-50 dark:bg-green-900/20 rounded-lg text-center">
-                                <p class="text-sm text-green-600 dark:text-green-400 mb-1">ยอดขายรวม</p>
-                                <p class="text-2xl font-bold text-green-700 dark:text-green-300">฿{{ number_format($session->total_sales, 2) }}</p>
-                            </div>
-                            <div class="p-4 bg-purple-50 dark:bg-purple-900/20 rounded-lg text-center">
-                                <p class="text-sm text-purple-600 dark:text-purple-400 mb-1">เงินสด</p>
-                                <p class="text-2xl font-bold text-purple-700 dark:text-purple-300">฿{{ number_format($session->total_cash_sales, 2) }}</p>
-                            </div>
-                            <div class="p-4 bg-orange-50 dark:bg-orange-900/20 rounded-lg text-center">
-                                <p class="text-sm text-orange-600 dark:text-orange-400 mb-1">บัตร/อื่นๆ</p>
-                                <p class="text-2xl font-bold text-orange-700 dark:text-orange-300">฿{{ number_format($session->total_card_sales + $session->total_other_sales, 2) }}</p>
-                            </div>
-                        </div>
+                        <p class="mb-3 text-sm text-gray-600 dark:text-gray-400">
+                            {{ number_format($session->total_transactions) }} บิล รวม ฿{{ number_format((float) $session->total_sales, 2) }}
+                            @if($report['refund_total'] > 0) · คืนเงิน ฿{{ number_format($report['refund_total'], 2) }} @endif
+                        </p>
+                        @include('pos.cashier.partials.payment-split')
                     </div>
 
                     <!-- Cash Reconciliation -->
                     <div class="mb-6">
-                        <h3 class="text-lg font-bold text-gray-900 dark:text-white mb-4">
+                        <h3 class="text-lg font-bold text-gray-900 dark:text-white mb-2">
                             <i class="fas fa-money-check-alt text-green-600"></i>
-                            ตรวจนับเงินสด
+                            เงินสดในลิ้นชัก
                         </h3>
-
-                        <div class="space-y-4">
-                            <!-- Opening Cash -->
-                            <div class="flex items-center justify-between p-4 bg-gray-50 dark:bg-gray-700 rounded-lg">
-                                <span class="text-gray-700 dark:text-gray-300">เงินสดเริ่มต้น</span>
-                                <span class="font-bold text-gray-900 dark:text-white text-lg">฿{{ number_format($session->opening_cash, 2) }}</span>
-                            </div>
-
-                            <!-- Cash Sales -->
-                            <div class="flex items-center justify-between p-4 bg-green-50 dark:bg-green-900/20 rounded-lg">
-                                <span class="text-green-700 dark:text-green-300">+ ยอดขายเงินสด</span>
-                                <span class="font-bold text-green-700 dark:text-green-300 text-lg">฿{{ number_format($session->total_cash_sales, 2) }}</span>
-                            </div>
-
-                            @if($session->total_refund_amount > 0)
-                            <!-- Refunds -->
-                            <div class="flex items-center justify-between p-4 bg-red-50 dark:bg-red-900/20 rounded-lg">
-                                <span class="text-red-700 dark:text-red-300">- เงินคืน/ยกเลิก</span>
-                                <span class="font-bold text-red-700 dark:text-red-300 text-lg">฿{{ number_format($session->total_refund_amount, 2) }}</span>
-                            </div>
-                            @endif
-
-                            <!-- Expected Cash -->
-                            <div class="flex items-center justify-between p-4 bg-blue-50 dark:bg-blue-900/20 rounded-lg border-2 border-blue-300 dark:border-blue-700">
-                                <span class="text-blue-700 dark:text-blue-300 font-medium">เงินสดที่ควรมี</span>
-                                <span class="font-bold text-blue-700 dark:text-blue-300 text-2xl">฿{{ number_format($expectedCash, 2) }}</span>
-                            </div>
-                        </div>
+                        @include('pos.cashier.partials.cash-lines')
                     </div>
 
                     <!-- Closing Cash Input -->
@@ -146,7 +108,7 @@
                         @enderror
 
                         <!-- Difference Display -->
-                        <div x-show="closingCash !== null" class="mt-4">
+                        <div x-show="closingCash !== null && closingCash !== ''" class="mt-4">
                             <div class="p-4 rounded-lg"
                                  :class="difference === 0 ? 'bg-green-50 dark:bg-green-900/20 border border-green-300 dark:border-green-700' :
                                          difference > 0 ? 'bg-blue-50 dark:bg-blue-900/20 border border-blue-300 dark:border-blue-700' :
@@ -195,8 +157,8 @@
                             <div class="text-sm text-red-800 dark:text-red-300">
                                 <p class="font-medium mb-1">คำเตือน:</p>
                                 <ul class="list-disc list-inside space-y-1 text-xs">
-                                    <li>กรุณานับเงินสดให้ถูกต้องก่อนปิดเซสชัน</li>
-                                    <li>ข้อมูลจะถูกบันทึกและไม่สามารถแก้ไขได้</li>
+                                    <li>กรุณานับเงินสดให้ถูกต้องก่อนปิดกะ</li>
+                                    <li>ปิดแล้วแก้ยอดที่นับไม่ได้ และขายต่อในกะนี้ไม่ได้</li>
                                     <li>หากมีเงินเกิน/ขาด กรุณาระบุเหตุผลในหมายเหตุ</li>
                                 </ul>
                             </div>
@@ -205,21 +167,23 @@
 
                     <!-- Action Buttons -->
                     <div class="flex gap-3">
-                        <a href="{{ route('pos.cashier', ['device_code' => request('device_code')]) }}"
+                        <a href="{{ $sellUrl }}"
                            class="flex-1 py-3 bg-gray-300 hover:bg-gray-400 dark:bg-gray-600 dark:hover:bg-gray-500 text-gray-800 dark:text-white rounded-lg font-bold text-lg transition text-center">
                             <i class="fas fa-arrow-left"></i>
                             ยกเลิก
                         </a>
-                        <button type="submit"
-                                class="flex-1 py-3 bg-red-600 hover:bg-red-700 text-white rounded-lg font-bold text-lg transition shadow-lg hover:shadow-xl">
+                        <button type="submit" :disabled="submitting"
+                                class="flex-1 py-3 disabled:opacity-60 bg-red-600 hover:bg-red-700 text-white rounded-lg font-bold text-lg transition shadow-lg hover:shadow-xl">
                             <i class="fas fa-lock"></i>
-                            ปิดเซสชัน
+                            ปิดกะ
                         </button>
                     </div>
                 </form>
             </div>
         </div>
     </div>
+
+    @include('pos.cashier.partials.order-alert')
 
     <script>
         function toggleDarkMode() {
@@ -236,12 +200,13 @@
         function closeSession() {
             return {
                 closingCash: null,
-                expectedCash: {{ $expectedCash }},
+                expectedCash: @js($expectedCash),
                 difference: 0,
+                submitting: false,
 
                 calculateDifference() {
                     if (this.closingCash !== null && this.closingCash !== '') {
-                        this.difference = parseFloat(this.closingCash) - this.expectedCash;
+                        this.difference = Math.round((parseFloat(this.closingCash) - this.expectedCash) * 100) / 100;
                     } else {
                         this.difference = 0;
                     }

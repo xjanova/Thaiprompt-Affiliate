@@ -10,11 +10,12 @@
  */
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Alert, Linking, Pressable, StyleSheet, View } from 'react-native';
+import { Alert, Linking, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '@/components/ui/Text';
 import { router, useFocusEffect } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useAuthStore } from '@/stores/authStore';
+import { isFeatureEnabled } from '@/config/appConfig';
 import { useTheme, spacing, radii, typography, toneColors, type Tone } from '@/theme';
 import {
   BannerSlider,
@@ -46,17 +47,23 @@ import {
   getJobTrackingState,
   getLocationPermissionState,
   isLocationServiceEnabled,
-  pingRiderLocation,
   reconcileJobTracking,
   type TrackingMode,
 } from '@/services/location';
-import { useRiderPermissionFlow } from '@/components/rider/useRiderPermissionFlow';
+import { showPreciseLocationHelp, useRiderPermissionFlow } from '@/components/rider/useRiderPermissionFlow';
 import { useRiderAvailability } from '@/components/rider/useRiderAvailability';
+import { useRiderPresenceStore } from '@/components/rider/riderPresenceStore';
+import { AlertHealthBanner } from '@/components/alerts/AlertHealthBanner';
+import { WorkModeBar } from '@/components/work/WorkModeBar';
+import { NoticeCard } from '@/components/rider/RiderVisuals';
 import { purgeHandoverCache } from '@/components/rider/handoverCache';
 import { RiderRegisterForm } from '@/components/rider/RiderRegisterForm';
-
-/** ส่งตำแหน่งทุกกี่มิลลิวินาทีตอนออนไลน์และเปิดหน้านี้อยู่ (กัน server ปิดรับงานอัตโนมัติ) */
-const ONLINE_PING_MS = 45_000;
+import { pendingRiderMessage, pendingRiderTodo } from '@/components/rider/pendingRider';
+import { ekycPathFor } from '@/services/ekyc/kycGate';
+import { RiderDepositCard } from '@/components/rider/RiderDepositCard';
+import { TrainingInviteCard } from '@/components/classroom/ClassroomKit';
+import { GuideInviteCard } from '@/components/classroom/GuideKit';
+import { TourTarget } from '@/components/eve/tour/EveTour';
 
 // =====================================================
 // ชิ้นส่วนย่อย
@@ -188,6 +195,7 @@ export default function RiderScreen() {
       if (mode === 'initial') setInitialLoading(true);
       if (mode === 'refresh') setRefreshing(true);
 
+      const requestedAt = Date.now();
       const result = await getRiderStatus();
       if (!mountedRef.current || requestId !== requestIdRef.current) return;
 
@@ -196,6 +204,17 @@ export default function RiderScreen() {
         setErrorMessage(null);
         loadedOnceRef.current = true;
         const rider = result.data?.rider;
+
+        // บอกตัวส่งตำแหน่งกลางของแอป (RiderPresenceKeeper) ว่าตอนนี้เปิดรับงานอยู่ไหม — หน้านี้ไม่ส่งตำแหน่งเองแล้ว
+        useRiderPresenceStore.getState().report(
+          userId,
+          {
+            type: 'server',
+            availability: rider ? (rider.active_job_id ? 'busy' : rider.availability) : 'offline',
+            active: rider?.status === 'approved',
+          },
+          requestedAt
+        );
 
         // ตัวติดตามตำแหน่งต้องตรงกับงานที่ server บอก (แอปถูกปิดกลางงาน / งานถูกยกเลิก)
         reconcileJobTracking(rider?.active_job_id ?? null)
@@ -234,6 +253,10 @@ export default function RiderScreen() {
   const isApproved = rider?.status === 'approved';
   const isOnline = rider?.availability === 'online';
   const isBusy = rider?.availability === 'busy' || !!rider?.active_job_id;
+  /** เคยเปิดรับงานไว้ แต่ระบบปิดให้ไปแล้ว (ไม่ได้กดหยุดเอง) → ต้องบอกให้ชัด */
+  const autoOffline = useRiderPresenceStore(
+    (s) => userId !== null && s.presence.userId === String(userId) && s.presence.autoOffline
+  );
 
   // เข้าหน้านี้ทุกครั้ง: รีเฟรชเงียบๆ + ตรวจสิทธิ์ในเครื่อง (ผู้ใช้อาจไปเปิดในตั้งค่ามา)
   useFocusEffect(
@@ -255,18 +278,6 @@ export default function RiderScreen() {
       return () => sub.remove();
       // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [load])
-  );
-
-  // ออนไลน์อยู่และเปิดหน้านี้ → ส่งตำแหน่งเป็นระยะ (เฉพาะตอนเปิดแอป ไม่ติดตามเบื้องหลัง)
-  useFocusEffect(
-    useCallback(() => {
-      if (!isApproved || !isOnline) return undefined;
-      pingRiderLocation().catch(() => {});
-      const timer = setInterval(() => {
-        pingRiderLocation().catch(() => {});
-      }, ONLINE_PING_MS);
-      return () => clearInterval(timer);
-    }, [isApproved, isOnline])
   );
 
   const onRefresh = useCallback(() => {
@@ -405,40 +416,44 @@ export default function RiderScreen() {
   if (!rider) {
     return (
       <Screen title="มาเป็นไรเดอร์" subtitle="รับงานส่งใกล้บ้าน เลือกเวลาได้เอง" onRefresh={onRefresh} refreshing={refreshing}>
-        <Card3D gradientBorder padding={0} style={styles.block}>
-          <LinearGradient colors={gradients.hero} style={styles.heroInner}>
-            <BrandArt name="scooter" size={120} style={styles.heroArt} />
-            <Text style={[typography.serifLg, styles.heroText, { color: colors.onHeader }]}>ขับไป รับทรัพย์ไป</Text>
-            <Text style={[typography.body, styles.heroText, { color: colors.onHeaderMuted }]}>
-              เห็นค่าส่งก่อนกดรับทุกงาน ส่งเสร็จเงินเข้ากระเป๋าทันที
-            </Text>
-          </LinearGradient>
-          <View style={styles.benefits}>
-            {[
-              { icon: 'coins', text: 'ค่าส่งแสดงชัดก่อนรับงาน ไม่มีหักแอบแฝง' },
-              { icon: 'clock', text: 'ออนไลน์เมื่อไหร่ก็ได้ พักเมื่อไหร่ก็ได้' },
-              { icon: 'map-pin', text: 'รับงานใกล้ตัว วิ่งไม่ไกล' },
-              { icon: 'wallet', text: 'รายได้เข้ากระเป๋าเงินในแอปทันทีที่ส่งสำเร็จ' },
-            ].map((b) => (
-              <View key={b.text} style={styles.benefitRow}>
-                <View style={[styles.benefitIcon, { backgroundColor: colors.goldSoft }]}>
-                  <IconSlot icon={b.icon} size={19} color={colors.goldDeep} />
+        <TourTarget id="signup.rider-apply.benefits">
+          <Card3D gradientBorder padding={0} style={styles.block}>
+            <LinearGradient colors={gradients.hero} style={styles.heroInner}>
+              <BrandArt name="scooter" size={120} style={styles.heroArt} />
+              <Text style={[typography.serifLg, styles.heroText, { color: colors.onHeader }]}>ขับไป รับทรัพย์ไป</Text>
+              <Text style={[typography.body, styles.heroText, { color: colors.onHeaderMuted }]}>
+                เห็นค่าส่งก่อนกดรับทุกงาน ส่งเสร็จเงินเข้ากระเป๋าทันที
+              </Text>
+            </LinearGradient>
+            <View style={styles.benefits}>
+              {[
+                { icon: 'coins', text: 'ค่าส่งแสดงชัดก่อนรับงาน ไม่มีหักแอบแฝง' },
+                { icon: 'clock', text: 'ออนไลน์เมื่อไหร่ก็ได้ พักเมื่อไหร่ก็ได้' },
+                { icon: 'map-pin', text: 'รับงานใกล้ตัว วิ่งไม่ไกล' },
+                { icon: 'wallet', text: 'รายได้เข้ากระเป๋าเงินในแอปทันทีที่ส่งสำเร็จ' },
+              ].map((b) => (
+                <View key={b.text} style={styles.benefitRow}>
+                  <View style={[styles.benefitIcon, { backgroundColor: colors.goldSoft }]}>
+                    <IconSlot icon={b.icon} size={19} color={colors.goldDeep} />
+                  </View>
+                  <Text style={[typography.body, styles.flex, { color: colors.text }]}>{b.text}</Text>
                 </View>
-                <Text style={[typography.body, styles.flex, { color: colors.text }]}>{b.text}</Text>
-              </View>
-            ))}
-          </View>
-        </Card3D>
+              ))}
+            </View>
+          </Card3D>
+        </TourTarget>
 
-        <Card3D variant="inset" style={styles.block} padding={spacing.lg}>
-          <Text style={[typography.bodyStrong, { color: colors.textStrong }]}>สิ่งที่ต้องเตรียม</Text>
-          <Text style={[typography.bodySm, { color: colors.textMuted }]}>
-            บัตรประชาชน · ใบขับขี่ (มอเตอร์ไซค์/รถยนต์) · เล่มทะเบียนรถ · รูปหน้าตรง
-          </Text>
-          <Text style={[typography.bodySm, { color: colors.textMuted, marginTop: spacing.sm }]}>
-            แอปจะขอใช้ตำแหน่งตอนคุณออนไลน์รับงาน และกล้องตอนถ่ายรูปเอกสาร/หลักฐานการส่ง
-          </Text>
-        </Card3D>
+        <TourTarget id="signup.rider-apply.prepare">
+          <Card3D variant="inset" style={styles.block} padding={spacing.lg}>
+            <Text style={[typography.bodyStrong, { color: colors.textStrong }]}>สิ่งที่ต้องเตรียม</Text>
+            <Text style={[typography.bodySm, { color: colors.textMuted }]}>
+              บัตรประชาชน · ใบขับขี่ (มอเตอร์ไซค์/รถยนต์) · เล่มทะเบียนรถ · รูปหน้าตรง
+            </Text>
+            <Text style={[typography.bodySm, { color: colors.textMuted, marginTop: spacing.sm }]}>
+              แอปจะขอใช้ตำแหน่งตอนคุณออนไลน์รับงาน และกล้องตอนถ่ายรูปเอกสาร/หลักฐานการส่ง
+            </Text>
+          </Card3D>
+        </TourTarget>
 
         {showForm ? (
           <RiderRegisterForm
@@ -448,7 +463,9 @@ export default function RiderScreen() {
             onCancel={() => setShowForm(false)}
           />
         ) : (
-          <Button3D title="สมัครเลย" iconRight="arrow-right" size="lg" fullWidth onPress={() => setShowForm(true)} />
+          <TourTarget id="signup.rider-apply.start">
+            <Button3D title="สมัครเลย" iconRight="arrow-right" size="lg" fullWidth onPress={() => setShowForm(true)} />
+          </TourTarget>
         )}
       </Screen>
     );
@@ -463,6 +480,10 @@ export default function RiderScreen() {
   const docsDone = Math.max(0, docsRequired - docsMissing);
   const canReapply = !!rider.can_reapply;
   const onlineBlock = rider.online_block_reason;
+  /** บล็อกเพราะยังไม่ยืนยันตัวตน (eKYC) — แก้ได้เองในแอป */
+  const needsKyc = onlineBlock?.code === 'KYC_REQUIRED';
+  /** ใบสมัครรอตรวจ แต่ทีมงานอนุมัติไม่ได้จนกว่าผู้สมัครจะยืนยันตัวตน / ยินยอม PDPA เอง (server บังคับตั้งแต่ 2026-12-19) */
+  const todo = pendingRiderTodo(rider);
 
   const statusLook = (() => {
     switch (rider.status) {
@@ -508,74 +529,129 @@ export default function RiderScreen() {
       }
     >
       {/* ---------- การ์ดสถานะ ---------- */}
-      <Card3D padding={0} radius={24} shadow="lg" style={styles.block}>
-        <LinearGradient colors={statusLook.gradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.statusInner}>
-          <View style={styles.statusRow}>
-            <View
-              style={[
-                styles.statusIcon,
-                { backgroundColor: heroOnAccent ? 'rgba(255,255,255,0.22)' : toneColors(statusLook.tone, colors).bg },
-              ]}
-            >
-              {heroOnAccent ? (
-                <BrandArt name="scooter" size={50} />
-              ) : (
-                <Icon name={statusLook.icon as never} size={26} color={toneColors(statusLook.tone, colors).fg} weight="fill" />
-              )}
+      <TourTarget id="rider.app.status">
+        <Card3D padding={0} radius={24} shadow="lg" style={styles.block}>
+          <LinearGradient colors={statusLook.gradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.statusInner}>
+            <View style={styles.statusRow}>
+              <View
+                style={[
+                  styles.statusIcon,
+                  { backgroundColor: heroOnAccent ? 'rgba(255,255,255,0.22)' : toneColors(statusLook.tone, colors).bg },
+                ]}
+              >
+                {heroOnAccent ? (
+                  <BrandArt name="scooter" size={50} />
+                ) : (
+                  <Icon name={statusLook.icon as never} size={26} color={toneColors(statusLook.tone, colors).fg} weight="fill" />
+                )}
+              </View>
+              <View style={styles.flex}>
+                <Text style={[typography.serif, { color: heroText }]}>{statusLook.title}</Text>
+                <Text style={[typography.caption, { color: heroSub }]}>
+                  {rider.vehicle_type_text}
+                  {rider.vehicle_plate ? ` · ${rider.vehicle_plate}` : ''}
+                </Text>
+              </View>
             </View>
-            <View style={styles.flex}>
-              <Text style={[typography.serif, { color: heroText }]}>{statusLook.title}</Text>
-              <Text style={[typography.caption, { color: heroSub }]}>
-                {rider.vehicle_type_text}
-                {rider.vehicle_plate ? ` · ${rider.vehicle_plate}` : ''}
-              </Text>
-            </View>
-          </View>
 
-          {rider.status === 'pending' && (
-            <Text style={[typography.bodySm, { color: colors.text }]}>
-              {docsMissing > 0
-                ? `อัปโหลดเอกสารอีก ${docsMissing} รายการ แล้วทีมงานจะเริ่มตรวจใบสมัครให้`
-                : 'เอกสารครบแล้ว ทีมงานกำลังตรวจ ปกติใช้เวลา 1-3 วันทำการ'}
-            </Text>
-          )}
-          {rider.status === 'rejected' && (
-            <Text style={[typography.bodySm, { color: colors.text }]}>
-              {rider.rejection_reason ? `เหตุผล: ${rider.rejection_reason}` : 'แก้ไขข้อมูลหรือเอกสาร แล้วส่งใบสมัครใหม่ได้เลย'}
-            </Text>
-          )}
-          {rider.status === 'suspended' && (
-            <Text style={[typography.bodySm, { color: colors.text }]}>
-              {rider.suspension_reason ? `เหตุผล: ${rider.suspension_reason}` : 'ติดต่อทีมงานเพื่อสอบถามรายละเอียด'}
-            </Text>
-          )}
-          {rider.status === 'inactive' && (
-            <Text style={[typography.bodySm, { color: colors.text }]}>ส่งใบสมัครอีกครั้งเพื่อกลับมารับงาน</Text>
-          )}
-          {isApproved && isBusy && (
-            <Text style={[typography.bodySm, { color: heroSub }]}>ส่งงานนี้ให้เสร็จ แล้วระบบจะเปิดรับงานถัดไปให้เอง</Text>
-          )}
-          {isApproved && !isBusy && isOnline && (
-            <Text style={[typography.bodySm, { color: heroSub }]}>ระบบจะแจ้งเตือนทันทีเมื่อมีงานใกล้คุณ</Text>
-          )}
-          {isApproved && !isBusy && !isOnline && !onlineBlock && (
-            <Text style={[typography.bodySm, { color: heroSub }]}>พร้อมเมื่อไหร่ กดเริ่มรับงานได้เลย</Text>
-          )}
-          {isApproved && !!onlineBlock && !isBusy && (
-            <View style={[styles.blockNote, { backgroundColor: colors.warningSoft }]}>
-              <Icon name="warning" size={16} color={colors.warning} weight="fill" />
-              <Text style={[typography.bodySm, styles.flex, { color: colors.text }]}>{onlineBlock.message}</Text>
-            </View>
-          )}
-        </LinearGradient>
-      </Card3D>
+            {rider.status === 'pending' && (
+              <Text style={[typography.bodySm, { color: colors.text }]}>
+                {pendingRiderMessage(docsMissing, todo)}
+              </Text>
+            )}
+            {rider.status === 'rejected' && (
+              <Text style={[typography.bodySm, { color: colors.text }]}>
+                {rider.rejection_reason ? `เหตุผล: ${rider.rejection_reason}` : 'แก้ไขข้อมูลหรือเอกสาร แล้วส่งใบสมัครใหม่ได้เลย'}
+              </Text>
+            )}
+            {rider.status === 'suspended' && (
+              <Text style={[typography.bodySm, { color: colors.text }]}>
+                {rider.suspension_reason ? `เหตุผล: ${rider.suspension_reason}` : 'ติดต่อทีมงานเพื่อสอบถามรายละเอียด'}
+              </Text>
+            )}
+            {rider.status === 'inactive' && (
+              <Text style={[typography.bodySm, { color: colors.text }]}>ส่งใบสมัครอีกครั้งเพื่อกลับมารับงาน</Text>
+            )}
+            {isApproved && isBusy && (
+              <Text style={[typography.bodySm, { color: heroSub }]}>ส่งงานนี้ให้เสร็จ แล้วระบบจะเปิดรับงานถัดไปให้เอง</Text>
+            )}
+            {isApproved && !isBusy && isOnline && (
+              <Text style={[typography.bodySm, { color: heroSub }]}>
+                ระบบจะแจ้งเตือนเมื่อมีงานใกล้คุณ · เปิดแอปค้างไว้หน้าไหนก็ได้ ถ้าล็อกจอหรือไม่ได้เปิดแอปเกิน 15 นาที ระบบจะปิดรับงานให้เอง
+              </Text>
+            )}
+            {isApproved && !isBusy && !isOnline && !onlineBlock && (
+              <Text style={[typography.bodySm, { color: heroSub }]}>พร้อมเมื่อไหร่ กดเริ่มรับงานได้เลย</Text>
+            )}
+            {isApproved && !!onlineBlock && !isBusy && (
+              <View style={[styles.blockNote, { backgroundColor: colors.warningSoft }]}>
+                <Icon name="warning" size={16} color={colors.warning} weight="fill" />
+                <Text style={[typography.bodySm, styles.flex, { color: colors.text }]}>{onlineBlock.message}</Text>
+              </View>
+            )}
+          </LinearGradient>
+        </Card3D>
+      </TourTarget>
+
+      {/* ---------- ระบบปิดรับงานให้ไปแล้ว (ไม่ได้กดหยุดเอง) — ปุ่มเริ่มรับงานอยู่ถัดลงไป ---------- */}
+      {isApproved && !isBusy && !isOnline && autoOffline && (
+        <NoticeCard
+          icon="warning"
+          tone="warning"
+          title="ระบบปิดรับงานให้แล้ว"
+          message="ส่วนใหญ่เพราะไม่ได้รับตำแหน่งจากแอปนานเกินไป ตอนนี้ร้านมองไม่เห็นคุณ และงานใหม่จะไม่เข้า กดเริ่มรับงานเพื่อเปิดอีกครั้ง"
+          style={styles.block}
+        />
+      )}
+
+      {/* ---------- ตำแหน่งโดยประมาณ: ระยะผิดเป็นกิโลเมตร และส่งมอบไม่ผ่านรัศมี ---------- */}
+      {isApproved && !!perms?.approximate && (
+        <NoticeCard
+          icon="crosshair"
+          tone="warning"
+          title="เปิดตำแหน่งแม่นยำก่อนนะ"
+          message={
+            Platform.OS === 'android'
+              ? 'ตอนนี้เครื่องให้แค่ตำแหน่งโดยประมาณ คลาดได้เป็นกิโลเมตร จึงยังเริ่มรับงานไม่ได้'
+              : 'ตอนนี้เครื่องให้แค่ตำแหน่งโดยประมาณ คลาดได้เป็นกิโลเมตร ร้านจะเห็นระยะผิด และอาจกดส่งของไม่ได้'
+          }
+          style={styles.block}
+        >
+          <Button3D title="ดูวิธีเปิด" icon="gear-six" size="sm" variant="navy" onPress={showPreciseLocationHelp} style={styles.alignStart} />
+        </NoticeCard>
+      )}
+
+      {/* ---------- iPhone: ไม่ได้เปิด "ตลอดเวลา" = ตำแหน่งหยุดตอนสลับไปแผนที่ (เตือน ไม่บล็อก) ---------- */}
+      {isApproved && Platform.OS === 'ios' && !!perms?.foreground && !bgGranted && (
+        <NoticeCard
+          icon="broadcast"
+          tone="warning"
+          title='ต้องเปิดตำแหน่งแบบ "ตลอดเวลา"'
+          message="ตอนนี้ iPhone ให้ตำแหน่งแค่ขณะใช้แอป พอล็อกจอหรือสลับไปแผนที่ระหว่างส่งงาน ตำแหน่งจะหยุดส่ง และระบบอาจคืนงานให้คนอื่น"
+          style={styles.block}
+        >
+          <Button3D
+            title="ตั้งค่า"
+            icon="gear-six"
+            size="sm"
+            variant="navy"
+            onPress={() => flow.offerBackground({ force: true }).then(() => load('silent'))}
+            style={styles.alignStart}
+          />
+        </NoticeCard>
+      )}
+
+      {/* ---------- เครื่องนี้พร้อมให้เสียงงานเข้าดังหรือยัง (พร้อมแล้ว = ไม่แสดง) ---------- */}
+      {isApproved && <AlertHealthBanner role="rider" />}
 
       {/* ---------- ปุ่มหลักตามสถานะ ---------- */}
       {isApproved && isBusy && (
-        <Button3D title="ไปที่งานที่กำลังส่ง" icon="navigation-arrow" size="lg" fullWidth onPress={openJob} style={styles.block} />
+        <TourTarget id="rider.app.go-job">
+          <Button3D title="ไปที่งานที่กำลังส่ง" icon="navigation-arrow" size="lg" fullWidth onPress={openJob} style={styles.block} />
+        </TourTarget>
       )}
       {isApproved && !isBusy && isOnline && (
-        <View style={styles.block}>
+        <TourTarget id="rider.app.online-actions" style={styles.block}>
           <Button3D title="ดูงานใกล้ฉัน" icon="list" size="lg" fullWidth onPress={() => router.push('/rider-jobs' as never)} />
           <Button3D
             title="หยุดรับงาน"
@@ -585,40 +661,61 @@ export default function RiderScreen() {
             onPress={handleGoOffline}
             style={styles.gapTop}
           />
-        </View>
+        </TourTarget>
       )}
       {isApproved && !isBusy && !isOnline && (
-        <Button3D
-          title="เริ่มรับงาน"
-          icon="power"
-          variant="primary"
-          size="lg"
-          fullWidth
-          disabled={!rider.can_go_online}
-          onPress={handleGoOnline}
-          loadingText="กำลังเปิดรับงาน..."
-          style={styles.block}
-        />
+        <TourTarget id="rider.app.go-online">
+          <Button3D
+            // ยังไม่ยืนยันตัวตน: ปุ่มต้องกดได้ → server ตอบ KYC_REQUIRED แล้วแผ่น "ยืนยันตัวตนก่อนเริ่มรับงาน" พาไปทำต่อ
+            // (เดิมปุ่มถูกปิดตาย เห็นแค่ข้อความ ไม่มีทางไปยืนยันตัวตนจากหน้านี้)
+            title={needsKyc ? 'ยืนยันตัวตนเพื่อเริ่มรับงาน' : 'เริ่มรับงาน'}
+            icon={needsKyc ? 'identification-card' : 'power'}
+            variant="primary"
+            size="lg"
+            fullWidth
+            disabled={!rider.can_go_online && !needsKyc}
+            onPress={handleGoOnline}
+            loadingText="กำลังเปิดรับงาน..."
+            style={styles.block}
+          />
+        </TourTarget>
       )}
       {(rider.status === 'pending' || canReapply) && docsMissing > 0 && (
-        <Button3D
-          title={`อัปโหลดเอกสาร (${docsDone}/${docsRequired})`}
-          icon="upload-simple"
-          size="lg"
-          fullWidth
-          onPress={() => router.push('/rider-documents' as never)}
-          style={styles.block}
-        />
+        <TourTarget id="rider.app.upload-docs">
+          <Button3D
+            title={`อัปโหลดเอกสาร (${docsDone}/${docsRequired})`}
+            icon="upload-simple"
+            size="lg"
+            fullWidth
+            onPress={() => router.push('/rider-documents' as never)}
+            style={styles.block}
+          />
+        </TourTarget>
+      )}
+      {todo.kyc !== 'none' && (
+        <TourTarget id="rider.app.verify">
+          <Button3D
+            title={todo.kyc === 'reviewing' ? 'ดูสถานะการยืนยันตัวตน' : 'ยืนยันตัวตน'}
+            icon="identification-card"
+            variant={docsMissing > 0 ? 'secondary' : 'primary'}
+            size="lg"
+            fullWidth
+            onPress={() => router.push(ekycPathFor('rider', todo.kyc === 'reviewing' ? 'pending' : 'none') as never)}
+            style={styles.block}
+          />
+        </TourTarget>
       )}
       {(canReapply || rider.status === 'pending') && !showForm && (
-        <Button3D
-          title={canReapply ? 'แก้ไขแล้วส่งใบสมัครใหม่' : 'แก้ไขใบสมัคร'}
-          icon="pencil-simple"
-          variant="secondary"
-          fullWidth
-          onPress={() => setShowForm(true)}
-          style={styles.block}
-        />
+        <TourTarget id="rider.app.reapply">
+          <Button3D
+            title={canReapply ? 'แก้ไขแล้วส่งใบสมัครใหม่' : 'แก้ไขใบสมัคร'}
+            icon="pencil-simple"
+            variant="secondary"
+            fullWidth
+            onPress={() => setShowForm(true)}
+            style={styles.block}
+          />
+        </TourTarget>
       )}
       {showForm && (
         <RiderRegisterForm
@@ -630,14 +727,16 @@ export default function RiderScreen() {
         />
       )}
       {rider.status === 'suspended' && (
-        <Button3D
-          title="ติดต่อทีมงาน"
-          icon="chat-circle-dots"
-          variant="secondary"
-          fullWidth
-          onPress={() => router.push('/support' as never)}
-          style={styles.block}
-        />
+        <TourTarget id="rider.app.contact">
+          <Button3D
+            title="ติดต่อทีมงาน"
+            icon="chat-circle-dots"
+            variant="secondary"
+            fullWidth
+            onPress={() => router.push('/support' as never)}
+            style={styles.block}
+          />
+        </TourTarget>
       )}
 
       {/* ---------- แบนเนอร์แคมเปญไรเดอร์ ---------- */}
@@ -656,7 +755,7 @@ export default function RiderScreen() {
             onAction={() => router.push('/rider-earnings' as never)}
             style={styles.section}
           />
-          <View style={styles.grid}>
+          <TourTarget id="rider.app.today" style={styles.grid}>
             <StatTile
               label="รายได้วันนี้"
               icon="money"
@@ -690,13 +789,17 @@ export default function RiderScreen() {
               value={<PriceText amount={rider.cod_credit_available} size="lg" />}
               style={styles.gridItem}
             />
-          </View>
+          </TourTarget>
         </>
       )}
 
+      {/* ---------- ชวนอบรมไรเดอร์ (ห้องเรียน · ไม่บังคับ — ผ่านแล้ว/ยังไม่มีหลักสูตร = ซ่อนเอง) ---------- */}
+      <TrainingInviteCard role="rider" style={styles.section} />
+      <GuideInviteCard role="rider" />
+
       {/* ---------- เมนูลัด ---------- */}
       <SectionHeader title="เมนูไรเดอร์" style={styles.section} />
-      <View style={styles.grid}>
+      <TourTarget id="rider.app.menu" style={styles.grid}>
         {isApproved && (
           <ActionTile icon="list" title="งานใกล้ฉัน" caption="ดูงานที่รอคนรับ" onPress={() => router.push('/rider-jobs' as never)} />
         )}
@@ -721,7 +824,22 @@ export default function RiderScreen() {
             onPress={() => router.push('/rider-settings' as never)}
           />
         )}
-      </View>
+        {isFeatureEnabled('SERVICES_ENABLED') && (
+          <ActionTile
+            icon="gear-six"
+            title="รับงานช่าง/บริการด้วย"
+            caption="ซ่อมแอร์ ไฟ ประปา แม่บ้าน นวด"
+            onPress={() => router.push('/provider' as never)}
+          />
+        )}
+      </TourTarget>
+
+      {/* ---------- 🛡️ เงินประกันไรเดอร์ (เลือกยอดหักต่อบิล · เติมเอง · ครบแล้วสีเขียว) ---------- */}
+      {isApproved && (
+        <TourTarget id="rider.app.deposit">
+          <RiderDepositCard deposit={rider.deposit} onChanged={() => load('silent')} />
+        </TourTarget>
+      )}
 
       {/* ---------- ตำแหน่ง & ความเป็นส่วนตัว ---------- */}
       <SectionHeader
@@ -729,77 +847,81 @@ export default function RiderScreen() {
         subtitle="ใช้ตำแหน่งเฉพาะตอนออนไลน์หรือกำลังส่งงาน"
         style={styles.section}
       />
-      <Card3D padding={spacing.md} style={styles.block}>
-        {gpsOff && (
-          <Pressable
-            onPress={() => Linking.openSettings().catch(() => {})}
-            style={[styles.gpsOff, { backgroundColor: colors.dangerSoft }]}
-            accessibilityRole="button"
-          >
-            <Icon name="warning" size={16} color={colors.danger} weight="fill" />
-            <Text style={[typography.bodySm, styles.flex, { color: colors.danger }]}>GPS ของเครื่องปิดอยู่ — แตะเพื่อเปิดในตั้งค่า</Text>
-          </Pressable>
-        )}
-        <PermissionRow
-          icon="map-pin"
-          title="ตำแหน่งขณะใช้แอป"
-          description="จำเป็นสำหรับเริ่มรับงานและนำทาง"
-          granted={fgGranted}
-          onPress={() => flow.ensureForeground().then(() => load('silent'))}
-        />
-        <PermissionRow
-          icon="handshake"
-          title="แชร์ตำแหน่งให้ลูกค้าระหว่างส่ง"
-          description="ลูกค้าเห็นเฉพาะออเดอร์ที่คุณกำลังส่ง ต้องยอมรับก่อนรับงานแรก"
-          granted={consentGiven}
-          actionLabel="ยอมรับ"
-          onPress={() => flow.requestConsent().then(() => load('silent'))}
-        />
-        {consentGiven && (
-          <Button3D
-            title="ถอนความยินยอม"
-            size="sm"
-            variant="ghost"
-            loading={withdrawing}
-            loadingText="กำลังถอน…"
-            onPress={handleWithdrawConsent}
-            style={styles.revoke}
-            accessibilityHint="ลูกค้าจะไม่เห็นตำแหน่งของคุณอีก และต้องยอมรับใหม่ก่อนรับงาน"
+      <TourTarget id="rider.app.location">
+        <Card3D padding={spacing.md} style={styles.block}>
+          {gpsOff && (
+            <Pressable
+              onPress={() => Linking.openSettings().catch(() => {})}
+              style={[styles.gpsOff, { backgroundColor: colors.dangerSoft }]}
+              accessibilityRole="button"
+            >
+              <Icon name="warning" size={16} color={colors.danger} weight="fill" />
+              <Text style={[typography.bodySm, styles.flex, { color: colors.danger }]}>GPS ของเครื่องปิดอยู่ — แตะเพื่อเปิดในตั้งค่า</Text>
+            </Pressable>
+          )}
+          <PermissionRow
+            icon="map-pin"
+            title="ตำแหน่งขณะใช้แอป"
+            description="จำเป็นสำหรับเริ่มรับงานและนำทาง"
+            granted={fgGranted}
+            onPress={() => flow.ensureForeground().then(() => load('silent'))}
           />
-        )}
-        <PermissionRow
-          icon="broadcast"
-          title="ติดตามต่อแม้ปิดหน้าจอ"
-          description={
-            bgGranted
-              ? 'ทำงานเฉพาะช่วงมีงาน และหยุดเองเมื่อจบงาน'
-              : 'ไม่บังคับ — ถ้าไม่เปิด ตำแหน่งจะอัปเดตเฉพาะตอนเปิดแอปไว้'
-          }
-          granted={bgGranted}
-          optional
-          actionLabel="ตั้งค่า"
-          onPress={
-            fgGranted
-              ? () => flow.offerBackground({ force: true }).then(() => load('silent')) // มีงานอยู่ → สลับไปติดตามแบบเบื้องหลัง
-              : undefined
-          }
-        />
-        {isBusy && (
-          <Text style={[typography.caption, styles.trackingNote, { color: colors.textMuted }]}>
-            {trackingMode === 'background'
-              ? 'กำลังแชร์ตำแหน่งงานปัจจุบัน (ทำงานแม้ปิดหน้าจอ)'
-              : trackingMode === 'foreground'
-                ? 'กำลังแชร์ตำแหน่งงานปัจจุบัน (เฉพาะตอนเปิดแอป)'
-                : 'ยังไม่ได้แชร์ตำแหน่งงานปัจจุบัน — เปิดสิทธิ์ตำแหน่งก่อนนะ'}
-          </Text>
-        )}
-      </Card3D>
+          <PermissionRow
+            icon="handshake"
+            title="แชร์ตำแหน่งให้ลูกค้าระหว่างส่ง"
+            description="ลูกค้าเห็นเฉพาะออเดอร์ที่คุณกำลังส่ง ต้องยอมรับก่อนรับงานแรก"
+            granted={consentGiven}
+            actionLabel="ยอมรับ"
+            onPress={() => flow.requestConsent().then(() => load('silent'))}
+          />
+          {consentGiven && (
+            <Button3D
+              title="ถอนความยินยอม"
+              size="sm"
+              variant="ghost"
+              loading={withdrawing}
+              loadingText="กำลังถอน…"
+              onPress={handleWithdrawConsent}
+              style={styles.revoke}
+              accessibilityHint="ลูกค้าจะไม่เห็นตำแหน่งของคุณอีก และต้องยอมรับใหม่ก่อนรับงาน"
+            />
+          )}
+          <PermissionRow
+            icon="broadcast"
+            title="ติดตามต่อแม้ปิดหน้าจอ"
+            description={
+              bgGranted
+                ? 'ทำงานเฉพาะช่วงมีงาน และหยุดเองเมื่อจบงาน'
+                : Platform.OS === 'android'
+                  ? 'ไม่บังคับ — ช่วงมีงาน แอปส่งตำแหน่งต่อให้เองผ่านแจ้งเตือนที่ค้างบนเครื่อง (อย่าปัดแอปทิ้ง)'
+                  : 'ไม่บังคับ — ถ้าไม่เปิด ตำแหน่งจะหยุดส่งเมื่อปิดหน้าจอหรือสลับแอป และระบบอาจคืนงานให้คนอื่น'
+            }
+            granted={bgGranted}
+            optional
+            actionLabel="ตั้งค่า"
+            onPress={
+              fgGranted
+                ? () => flow.offerBackground({ force: true }).then(() => load('silent')) // มีงานอยู่ → สลับไปติดตามแบบเบื้องหลัง
+                : undefined
+            }
+          />
+          {isBusy && (
+            <Text style={[typography.caption, styles.trackingNote, { color: colors.textMuted }]}>
+              {trackingMode === 'background'
+                ? 'กำลังแชร์ตำแหน่งงานปัจจุบัน (ทำงานแม้ปิดหน้าจอ)'
+                : trackingMode === 'foreground'
+                  ? 'กำลังแชร์ตำแหน่งงานปัจจุบัน (เฉพาะตอนเปิดแอป)'
+                  : 'ยังไม่ได้แชร์ตำแหน่งงานปัจจุบัน — เปิดสิทธิ์ตำแหน่งก่อนนะ'}
+            </Text>
+          )}
+        </Card3D>
+      </TourTarget>
 
       {/* ---------- ข้อมูลบัญชี ---------- */}
       {isApproved && (
         <>
           <SectionHeader title="ผลงานของฉัน" style={styles.section} />
-          <View style={styles.grid}>
+          <TourTarget id="rider.app.stats" style={styles.grid}>
             <StatTile
               label="คะแนน"
               icon="star"
@@ -828,7 +950,7 @@ export default function RiderScreen() {
                 style={styles.gridItem}
               />
             )}
-          </View>
+          </TourTarget>
         </>
       )}
 
@@ -847,6 +969,9 @@ export default function RiderScreen() {
         </View>
       )}
 
+      {/* ใช้โหมดอื่นอยู่ → ชวนเปลี่ยนมาใช้โหมดไรเดอร์เป็นหลัก */}
+      {isApproved && <WorkModeBar mode="rider" style={styles.workMode} />}
+
       {flow.element}
     </Screen>
   );
@@ -864,6 +989,12 @@ const styles = StyleSheet.create({
   },
   gapTop: {
     marginTop: spacing.sm,
+  },
+  workMode: {
+    marginTop: spacing.lg,
+  },
+  alignStart: {
+    alignSelf: 'flex-start',
   },
   section: {
     marginTop: spacing.sm,

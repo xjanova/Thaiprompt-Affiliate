@@ -14,7 +14,7 @@ const WEB = 'https://main.thaiprompt.online';
 const API_ROWS = {
   home: {
     id: 11,
-    title: 'เปิดตัวตลาดสดไทยพร้อม',
+    title: 'เปิดตัวตลาดไทยพร้อม',
     subtitle: 'ผัดกะเพราร้อนๆ ส่งถึงมือ สั่งเลย',
     image_url: `${WEB}/images/taladsod/banner-market.webp`,
     cta_label: 'สั่งเลย',
@@ -29,8 +29,8 @@ const API_ROWS = {
   },
   merchant: {
     id: 13,
-    title: 'เปิดร้านฟรี ไม่มีค่า GP ช่วงเปิดตัว',
-    subtitle: 'รถเข็น ตลาดนัด ร้านเล็กก็ขายได้',
+    title: 'เปิดร้านใหม่ ฟรีค่า GP เดือนแรก',
+    subtitle: 'รถเข็น ตลาดนัด ร้านเล็กก็ขายได้ จากนั้น 10%',
     image_url: `${WEB}/images/taladsod/banner-merchant.webp`,
     cta_label: 'เปิดร้านเลย',
     cta_type: 'url',

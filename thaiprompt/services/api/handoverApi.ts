@@ -16,10 +16,12 @@
  */
 
 import { APP_INFO } from '@/config/appConfig';
-import { isTrustedWebUrl } from '@/utils/linking';
+import { isTrustedAvatarUrl } from '@/utils/linking';
 import { clockOffsetFrom, rememberClockOffset } from '@/utils/serverClock';
 import { apiGet, apiPost, num, type ApiResult } from './client';
 import { fmImageUri } from './taladsodApi';
+import { normalizeUserCosmetics, type UserCosmetics } from './giftsApi';
+import { parseTrainingBadge, type TrainingBadge, type TrainingRole } from '@/components/badges/trainingBadge';
 
 // =====================================================
 // ชนิดข้อมูลร่วม (ใช้ทั้งฝั่งผู้ซื้อและไรเดอร์)
@@ -55,6 +57,12 @@ export interface PersonCard {
   hearts_total: number | null;
   hearts_from_me: number | null;
   can_lock: boolean;
+  /** ยืนยันตัวตนแล้ว (ป้ายทอง) — server ส่งมาเท่านั้น ไม่มี = false */
+  verified: boolean;
+  /** ตรา "ผ่านการอบรม" (ห้องเรียน) — server รุ่นเก่าไม่ส่ง/ยังไม่ผ่าน = null */
+  training_badge?: TrainingBadge | null;
+  /** 🏅 ของแต่งเกียรติยศที่สวมอยู่ (สีชื่อ/ป้าย/กรอบรูป) — ไม่มี/server รุ่นเก่า = null */
+  cosmetics?: UserCosmetics | null;
 }
 
 export interface SettlementLine {
@@ -163,16 +171,19 @@ const nullableNum = (value: unknown): number | null =>
   value === null || value === undefined || value === '' ? null : Number.isFinite(Number(value)) ? Number(value) : null;
 
 /**
- * รูปคน — รับเฉพาะรูปจากเว็บของเรา (thaiprompt.online หรือ path ของเว็บ) เท่านั้น
- * รูปคนเป็นรูปลายน้ำ URL ลายเซ็นจาก server เสมอ → โดเมนอื่น/scheme อื่น = ไม่แสดง
+ * รูปคน (รูปโปรไฟล์ที่ผู้ใช้เลือก) — รับเฉพาะ https จากเว็บของเรา (thaiprompt.online หรือ path ของเว็บ)
+ * หรือ CDN รูปโปรไฟล์ของ LINE / Google / Facebook (บัญชีที่ใช้เข้าสู่ระบบ) · โดเมนอื่น/scheme อื่น = ไม่แสดง
  */
 export const personPhotoUri = (value: unknown): string | null => {
   const uri = fmImageUri(value);
   if (!uri) return null;
-  return uri.startsWith(`${APP_INFO.WEBSITE}/`) || isTrustedWebUrl(uri) ? uri : null;
+  return uri.startsWith(`${APP_INFO.WEBSITE}/`) || isTrustedAvatarUrl(uri) ? uri : null;
 };
 
-export const normalizePersonCard = (raw: any): PersonCard | null => {
+/**
+ * @param role บทบาทของการ์ดนี้ (ไรเดอร์/ผู้ซื้อ) — ใช้เป็นบทบาทของตราอบรมเมื่อ server ไม่ส่ง role มา
+ */
+export const normalizePersonCard = (raw: any, role?: TrainingRole): PersonCard | null => {
   if (!raw || typeof raw !== 'object') return null;
   const id = num(raw.id);
   if (!(id > 0)) return null;
@@ -186,6 +197,9 @@ export const normalizePersonCard = (raw: any): PersonCard | null => {
     hearts_total: nullableNum(raw.hearts_total),
     hearts_from_me: nullableNum(raw.hearts_from_me),
     can_lock: bool(raw.can_lock),
+    verified: bool(raw.verified),
+    training_badge: parseTrainingBadge(raw.training_badge, role),
+    cosmetics: normalizeUserCosmetics(raw.cosmetics),
   };
 };
 
@@ -264,7 +278,7 @@ export const normalizeBuyerHandoverData = (
   timing?: { sentAt: number; receivedAt: number }
 ): BuyerHandoverData => ({
   handover: normalizeHandoverBuyer(raw?.handover),
-  rider: normalizePersonCard(raw?.rider),
+  rider: normalizePersonCard(raw?.rider, 'rider'),
   job:
     raw?.job && typeof raw.job === 'object'
       ? {
@@ -282,7 +296,7 @@ export const normalizeRiderHandoverData = (
   timing?: { sentAt: number; receivedAt: number }
 ): RiderHandoverData => ({
   handover: normalizeHandoverRider(raw?.handover),
-  buyer: normalizePersonCard(raw?.buyer),
+  buyer: normalizePersonCard(raw?.buyer, 'buyer'),
   ...clockOf(raw, timing),
 });
 

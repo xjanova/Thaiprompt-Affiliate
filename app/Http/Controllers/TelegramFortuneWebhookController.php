@@ -300,6 +300,19 @@ class TelegramFortuneWebhookController extends Controller
         $caption = trim((string) ($message['caption'] ?? ''));
         $messageType = $this->messageTypeOf($message);
 
+        // 🤫 (2026-10-06, เจ้าของสั่ง) แอดมินเทคโอเวอร์อยู่ → บอทเงียบสนิทก่อนทุกด่าน (รวม /start ที่ส่งเมนูต้อนรับ)
+        //    ข้อความจดแชทล็อก + park + เก็บรูปเงียบ ๆ ที่ TakeoverIngress — ของที่จ่ายแล้วส่งตอนจบเทคโอเวอร์
+        $ingressFileId = $messageType === 'image' ? $this->imageFileId($message) : null;
+        // /start /menu /help = คำสั่ง ไม่ใช่บริบทของคำถาม → ไม่ park (จดแชทล็อกอย่างเดียว)
+        $ingressKind = ($messageType === 'text' && str_starts_with($text, '/')) ? 'command' : $messageType;
+        if (\App\Services\Fortune\TakeoverIngress::intercept(FortuneRecipient::PLATFORM_TELEGRAM, $userId, [
+            'kind' => $ingressKind,
+            'text' => $messageType === 'image' ? $caption : $text,
+            'image_fetcher' => $ingressFileId ? fn () => $this->telegram->downloadFileAsBase64($ingressFileId) : null,
+        ])) {
+            return;
+        }
+
         // 🧭 คำสั่ง /start /menu /help — แปลงก่อนเข้าด่าน (เป็น "การกดปุ่ม" ของ Telegram)
         if ($messageType === 'text' && str_starts_with($text, '/')) {
             $text = $this->translateCommand($userId, $text);
@@ -525,6 +538,15 @@ class TelegramFortuneWebhookController extends Controller
 
         $this->telegram->rememberProfile($userId, (array) ($callback['from'] ?? []));
         $this->telegram->clearBlocked($userId);
+
+        // 🤫 (2026-10-06) แอดมินเทคโอเวอร์อยู่ → กดปุ่มไม่ทำงาน บอทเงียบ (answerCallbackQuery ข้างบนยิงไปแล้ว — ไม่ใช่ข้อความในแชท)
+        if (\App\Services\Fortune\TakeoverIngress::intercept(FortuneRecipient::PLATFORM_TELEGRAM, $userId, [
+            'kind' => 'callback',
+            'title' => $title,
+            'payload' => $data,
+        ])) {
+            return;
+        }
 
         // 🔐 ปุ่มที่กดต้อง "มีอยู่จริง" บนข้อความนั้น — client ดัดแปลง (MTProto) ยิง callback_data อะไรก็ได้
         //    ถ้าไม่ตรวจ ข้อความใดก็ได้จะวิ่งเข้าสมองแบบ "กดปุ่ม" = ข้ามด่าน /aistop + ด่านสแปม
@@ -1346,7 +1368,7 @@ class TelegramFortuneWebhookController extends Controller
     {
         $picked = $reading->getCelticPickedCount();
         $remain = max(0, 10 - $picked);
-        $summaryLine = '📸 แม่หมอเก็บรูปที่ลูกส่งมาไว้แล้วนะคะ ไม่หายไปไหน';
+        $summaryLine = '📸 แม่หมอเก็บรูปที่คุณส่งมาไว้แล้วนะคะ ไม่หายไปไหน';
 
         try {
             $base64 = $cachedBase64 ?: $this->telegram->downloadFileAsBase64($fileId);
@@ -1358,14 +1380,14 @@ class TelegramFortuneWebhookController extends Controller
                 }
 
                 if (empty($captured['captured'])) {
-                    $summaryLine = '📸 รูปที่ลูกส่งมา แม่หมอยังเปิดดูไม่ได้ตอนนี้ค่ะ — เปิดไพ่ครบแล้วส่งมาใหม่อีกทีนะคะ';
+                    $summaryLine = '📸 รูปที่คุณส่งมา แม่หมอยังเปิดดูไม่ได้ตอนนี้ค่ะ — เปิดไพ่ครบแล้วส่งมาใหม่อีกทีนะคะ';
                 }
             } else {
-                $summaryLine = '📸 รูปที่ลูกส่งมา แม่หมอยังเปิดดูไม่ได้ตอนนี้ค่ะ — เปิดไพ่ครบแล้วส่งมาใหม่อีกทีนะคะ';
+                $summaryLine = '📸 รูปที่คุณส่งมา แม่หมอยังเปิดดูไม่ได้ตอนนี้ค่ะ — เปิดไพ่ครบแล้วส่งมาใหม่อีกทีนะคะ';
             }
         } catch (\Throwable $e) {
             Log::warning('Telegram: Celtic pending image ล้ม (non-blocking)', ['reading_id' => $reading->id, 'error' => $e->getMessage()]);
-            $summaryLine = '📸 รูปที่ลูกส่งมา แม่หมอยังเปิดดูไม่ได้ตอนนี้ค่ะ — เปิดไพ่ครบแล้วส่งมาใหม่อีกทีนะคะ';
+            $summaryLine = '📸 รูปที่คุณส่งมา แม่หมอยังเปิดดูไม่ได้ตอนนี้ค่ะ — เปิดไพ่ครบแล้วส่งมาใหม่อีกทีนะคะ';
         }
 
         $this->telegram->sendQuickReplies(

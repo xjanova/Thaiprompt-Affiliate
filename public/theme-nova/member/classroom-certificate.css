@@ -1,0 +1,74 @@
+/* =====================================================================
+   ใบประกาศเรียนจบหลักสูตรห้องเรียน — หน้าพิมพ์ของเจ้าของ (/user/classroom/certificates/{code})
+   + หน้าตรวจสอบสาธารณะ (/classroom/verify/{code}) · หน้าเดี่ยว ไม่ผูก layout ของเว็บ
+   ธีมกรมท่า-ทอง (สีแบรนด์คงที่ ไม่เปลี่ยนตามโหมดมืด) · พิมพ์ A4 แนวนอนพอดี 1 หน้า
+   ทุกคลาสขึ้นต้นด้วย crt-
+   ===================================================================== */
+
+* { box-sizing: border-box; }
+body.crt-body {
+    margin: 0; min-height: 100vh; font-family: 'Anuphan', 'Sarabun', 'Noto Sans Thai', system-ui, sans-serif; color: #e9ecf6;
+    background:
+        radial-gradient(1200px 600px at 50% -10%, rgba(230, 198, 110, .18), transparent 60%),
+        radial-gradient(900px 500px at 100% 100%, rgba(40, 80, 170, .35), transparent 60%),
+        linear-gradient(180deg, #08142f, #0b1b3f 40%, #0a1733);
+}
+.crt-wrap { max-width: 1120px; margin: 0 auto; padding: 18px 16px 48px; }
+.crt-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 18px; }
+.crt-bar a, .crt-btn {
+    display: inline-flex; align-items: center; gap: 8px; min-height: 42px; padding: 0 18px; border-radius: 999px; font: inherit; font-size: 14.5px; font-weight: 600;
+    text-decoration: none; cursor: pointer; color: #f3e6bf; background: transparent; border: 1px solid rgba(230, 198, 110, .4);
+}
+.crt-btn--gold { color: #1a1405; border: 0; background: linear-gradient(180deg, #f6dc8f, #d9a23a); box-shadow: 0 8px 24px -8px rgba(240, 201, 106, .65); }
+
+/* ตัวใบประกาศ (สัดส่วน A4 แนวนอน) */
+.crt-sheet {
+    position: relative; width: 100%; aspect-ratio: 297 / 210; padding: 5.5% 7%; border-radius: 6px; overflow: hidden; text-align: center;
+    color: #1b2440; background: radial-gradient(120% 90% at 50% 0%, #fffdf6, #f6efdc 70%, #efe3c2);
+    box-shadow: 0 30px 80px -30px rgba(0, 0, 0, .8);
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1.2vmin;
+}
+.crt-sheet::before, .crt-sheet::after { content: ""; position: absolute; pointer-events: none; border-radius: 4px; }
+.crt-sheet::before { inset: 2.2%; border: 3px solid #b8862b; }
+.crt-sheet::after { inset: 3.4%; border: 1px solid rgba(184, 134, 43, .55); }
+.crt-brand { font-family: 'Cinzel', serif; letter-spacing: .24em; font-size: clamp(11px, 1.5vw, 16px); color: #8a6420; text-transform: uppercase; }
+.crt-title { margin: 0; font-family: 'Trirong', serif; font-size: clamp(22px, 4.2vw, 48px); font-weight: 700; color: #0b1b3f; line-height: 1.25; }
+.crt-sub { margin: 0; font-size: clamp(12px, 1.6vw, 18px); color: #4a5370; }
+.crt-name { margin: .2em 0; font-family: 'Trirong', serif; font-size: clamp(24px, 4.8vw, 56px); font-weight: 700; color: #8a6420; line-height: 1.2; overflow-wrap: anywhere; }
+.crt-course { margin: 0; font-size: clamp(15px, 2.4vw, 28px); font-weight: 700; color: #0b1b3f; overflow-wrap: anywhere; }
+.crt-foot { display: flex; flex-wrap: wrap; justify-content: center; gap: 1.2em 3em; margin-top: 1.4em; font-size: clamp(10px, 1.25vw, 14px); color: #4a5370; }
+.crt-foot b { display: block; margin-top: 2px; font-size: 1.1em; color: #1b2440; }
+.crt-code { font-family: ui-monospace, 'SFMono-Regular', Menlo, monospace; letter-spacing: .06em; }
+.crt-verify { margin-top: 1em; font-size: clamp(9px, 1.05vw, 12px); color: #6b7390; overflow-wrap: anywhere; }
+
+/* หน้าตรวจสอบสาธารณะ */
+.crt-status { display: flex; align-items: center; gap: 14px; padding: 14px 18px; margin-bottom: 18px; border-radius: 16px; }
+.crt-status__ic { flex: none; width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; font-weight: 800; font-size: 22px; color: #fff; }
+.crt-status b { display: block; font-size: 17px; }
+.crt-status span { font-size: 13.5px; opacity: .85; }
+.crt-status.is-ok { background: rgba(16, 185, 129, .12); border: 1px solid rgba(52, 211, 153, .45); }
+.crt-status.is-ok .crt-status__ic { background: linear-gradient(135deg, #10b981, #059669); }
+.crt-status.is-bad { background: rgba(239, 68, 68, .12); border: 1px solid rgba(248, 113, 113, .5); }
+.crt-status.is-bad .crt-status__ic { background: linear-gradient(135deg, #ef4444, #b91c1c); }
+.crt-panel { padding: 22px; border-radius: 18px; background: rgba(255, 255, 255, .06); border: 1px solid rgba(230, 198, 110, .25); }
+.crt-panel h1 { margin: 0 0 14px; font-size: 20px; color: #f3e6bf; }
+.crt-kv { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px 18px; margin: 0; font-size: 15px; }
+.crt-kv dt { opacity: .7; }
+.crt-kv dd { margin: 0; font-weight: 700; overflow-wrap: anywhere; }
+.crt-empty { text-align: center; padding: 40px 16px; }
+.crt-empty h1 { margin: 0 0 8px; font-size: 22px; color: #f3e6bf; }
+.crt-empty p { margin: 0; opacity: .8; line-height: 1.7; }
+.crt-note { margin-top: 16px; font-size: 12.5px; opacity: .7; line-height: 1.6; }
+
+@media (max-width: 640px) {
+    .crt-sheet { aspect-ratio: auto; min-height: 70vh; padding: 12% 8%; }
+}
+
+/* พิมพ์: A4 แนวนอน เต็มหน้า ไม่มีแถบปุ่ม */
+@page { size: A4 landscape; margin: 0; }
+@media print {
+    body.crt-body { background: #fff; min-height: 0; }
+    .crt-wrap { max-width: none; padding: 0; }
+    .crt-noprint { display: none !important; }
+    .crt-sheet { width: 297mm; height: 210mm; aspect-ratio: auto; border-radius: 0; box-shadow: none; -webkit-print-color-adjust: exact; print-color-adjust: exact; page-break-inside: avoid; }
+}

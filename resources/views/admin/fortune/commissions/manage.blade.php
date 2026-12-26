@@ -1,546 +1,254 @@
-@extends('layouts.admin-v4')
+{{-- จัดการคอมมิชชั่นดูดวง — โครง "รายการ" (อนุมัติ/ปฏิเสธ/ปรับยอด/จ่าย/สร้างเอง + ตั้งค่าอัตรา) --}}
+@extends('layouts.admin-royal')
 
-@section('title', 'จัดการคอมมิชชั่นดูดวง')
+@section('title', 'จัดการคอมมิชชัน')
 
 @section('content')
-{{-- ธีม V4 "นวลทองคำ" — หน้าจัดการคอมมิชชั่นดูดวง (อนุมัติ/ปฏิเสธ/ปรับยอด/จ่าย/สร้างเอง + ตั้งค่า) --}}
-<div x-data="commissionManager()" style="display:flex;flex-direction:column;gap:18px;">
+@php
+    $statusLabels = ['pending' => 'รอดำเนินการ', 'approved' => 'อนุมัติแล้ว', 'paid' => 'จ่ายแล้ว', 'rejected' => 'ปฏิเสธ'];
+    $curStatus = $filters['status'] ?? 'all';
+    // แท็บสถานะคงตัวกรองอื่นไว้
+    $tabUrl = fn ($s) => route('admin.fortune.commissions.manage', array_merge(request()->except('page', 'status'), ['status' => $s]));
+    $tabs = [['label' => 'ทั้งหมด', 'href' => $tabUrl('all'), 'active' => $curStatus === 'all', 'icon' => 'fa-layer-group']];
+    foreach ([['pending', 'fa-clock'], ['approved', 'fa-circle-check'], ['paid', 'fa-money-bill-transfer'], ['rejected', 'fa-circle-xmark']] as [$s, $icon]) {
+        $tabs[] = ['label' => $statusLabels[$s], 'href' => $tabUrl($s), 'active' => $curStatus === $s, 'icon' => $icon];
+    }
+    // ข้อความสรุปอัตราปัจจุบัน
+    $rateText = fn ($type, $amount) => $type === 'percent' ? $amount.'%' : '฿'.$amount;
+    $l1Rate = $rateText($settings?->fortune_level1_commission_type, $settings?->fortune_level1_commission_amount ?? 10);
+    $l2Rate = $settings?->isFortuneLevel2Enabled() ? $rateText($settings->fortune_level2_commission_type, $settings->fortune_level2_commission_amount ?? 5) : 'ปิด';
+    if ($settings?->isFortuneFlatPlanEnabled()) {
+        $l1Rate = '฿'.number_format((float) $settings->fortune_flat_l1_amount, 0);
+        $l2Rate = '฿'.number_format((float) $settings->fortune_flat_l2_amount, 0).' · '.$settings->fortuneFlatConditionText();
+    }
+@endphp
 
-    {{-- ===== HEADER ===== --}}
-    <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:16px;flex-wrap:wrap;">
-        <div>
-            <div class="tp-muted" style="font-size:12px;letter-spacing:.08em;text-transform:uppercase;margin-bottom:6px;">
-                หลังบ้าน · ระบบดูดวง · คอมมิชชั่น
-            </div>
-            <h1 class="tp-num" style="font-size:26px;font-weight:800;margin:0;color:var(--ink);">
-                <i class="fas fa-sliders-h" style="color:var(--accent1);margin-right:8px;"></i>จัดการคอมมิชชั่นดูดวง
-            </h1>
-            <p class="tp-muted" style="margin:6px 0 0;font-size:13px;">
-                อนุมัติ จ่ายเงิน ปรับจำนวน และตั้งค่าคอมมิชชั่น
-            </p>
-        </div>
-        <div style="display:flex;gap:10px;flex-wrap:wrap;">
-            @if(Route::has('admin.fortune.commissions.index'))
-            <a href="{{ route('admin.fortune.commissions.index') }}" class="tp-btn">
-                <i class="fas fa-chart-pie"></i> ภาพรวม
-            </a>
-            @endif
-            <button @click="showCreateModal = true" class="tp-btn tp-btn-primary">
-                <i class="fas fa-plus"></i> สร้างมือ
-            </button>
-        </div>
-    </div>
+<div x-data="commissionManager()">
+    <x-royal.page-header title="จัดการคอมมิชชัน" icon="fa-coins" sub="อนุมัติ ปฏิเสธ ปรับยอด จ่ายเงิน และตั้งอัตราค่าแนะนำดูดวง">
+        <button type="button" class="tr-btn" @click="showSettings = !showSettings" :aria-expanded="showSettings"><i class="fas fa-gear" aria-hidden="true"></i> ตั้งค่าอัตรา</button>
+        <button type="button" class="tr-btn tr-btn-primary" @click="showCreateModal = true"><i class="fas fa-plus" aria-hidden="true"></i> สร้างมือ</button>
+    </x-royal.page-header>
 
-    {{-- ===== SETTINGS PANEL (Collapsible) ===== --}}
-    <div class="tp-card" style="padding:0;overflow:hidden;">
-        <button @click="showSettings = !showSettings"
-                style="width:100%;display:flex;align-items:center;justify-content:space-between;gap:14px;padding:18px 20px;background:transparent;border:0;cursor:pointer;text-align:left;color:var(--ink);">
-            <div style="display:flex;align-items:center;gap:14px;">
-                <span style="width:40px;height:40px;border-radius:12px;display:flex;align-items:center;justify-content:center;box-shadow:var(--inset-sm);color:var(--accent1);font-size:18px;">
-                    <i class="fas fa-cog"></i>
-                </span>
-                <div>
-                    <div style="font-weight:700;font-size:15px;color:var(--ink);">ตั้งค่าคอมมิชชั่น</div>
-                    <div class="tp-muted" style="font-size:12px;margin-top:2px;">
-                        L1: {{ $settings?->fortune_level1_commission_type === 'percent' ? ($settings->fortune_level1_commission_amount ?? 10).'%' : '฿'.($settings->fortune_level1_commission_amount ?? 10) }}
-                        &nbsp;|&nbsp;
-                        L2: {{ $settings?->isFortuneLevel2Enabled() ? ($settings->fortune_level2_commission_type === 'percent' ? ($settings->fortune_level2_commission_amount ?? 5).'%' : '฿'.($settings->fortune_level2_commission_amount ?? 5)) : 'ปิด' }}
+    <div class="space-y-4 md:space-y-5">
+        <x-royal.stats :items="[
+            ['label' => 'รอดำเนินการ', 'value' => number_format($stats['pending_count']), 'unit' => 'รายการ', 'icon' => 'fa-clock', 'tone' => 'warning', 'note' => '฿'.number_format($stats['pending_amount'], 2)],
+            ['label' => 'อนุมัติแล้ว (รอจ่าย)', 'value' => number_format($stats['approved_count']), 'unit' => 'รายการ', 'icon' => 'fa-circle-check', 'tone' => 'info', 'note' => '฿'.number_format($stats['approved_amount'], 2)],
+            ['label' => 'จ่ายแล้ว', 'value' => number_format($stats['paid_count']), 'unit' => 'รายการ', 'icon' => 'fa-money-bill-transfer', 'tone' => 'success', 'note' => '฿'.number_format($stats['paid_amount'], 2)],
+            ['label' => 'อัตราปัจจุบัน', 'value' => 'L1 '.$l1Rate, 'icon' => 'fa-percent', 'note' => 'L2 '.$l2Rate],
+        ]" />
+
+        {{-- ตั้งค่าอัตรา (พับได้) --}}
+        <section class="tr-card" x-show="showSettings" x-cloak>
+            {{-- 💰 (2026-12-24) แผนอัตราเดียว: เปิดแล้วทับทุกอัตราด้านล่าง --}}
+            <x-royal.section title="แผนอัตราเดียวทุกช่องทาง" icon="fa-coins" hint="จ่ายเป็นบาทต่อบิลที่ถึงยอดขั้นต่ำ บิลต่ำกว่านั้นไม่จ่าย — เปิดแล้วทับทุกอัตราด้านล่าง">
+                <label class="tr-option">
+                    <input type="checkbox" class="tr-switch" x-model="settingsForm.fortune_flat_plan_enabled">
+                    <span class="font-semibold">ใช้แผนอัตราเดียว</span>
+                </label>
+                <div class="grid md:grid-cols-3 gap-4" x-show="settingsForm.fortune_flat_plan_enabled">
+                    <div>
+                        <label class="tr-label" for="s-fm">บิลขั้นต่ำ (บาท)</label>
+                        <input id="s-fm" type="number" step="0.01" min="1" class="tr-input" x-model="settingsForm.fortune_flat_min_bill">
+                    </div>
+                    <div>
+                        <label class="tr-label" for="s-f1">สายตรง (บาท/บิล)</label>
+                        <input id="s-f1" type="number" step="0.01" min="0" class="tr-input" x-model="settingsForm.fortune_flat_l1_amount">
+                    </div>
+                    <div>
+                        <label class="tr-label" for="s-f2">ชั้นสอง (บาท/บิล)</label>
+                        <input id="s-f2" type="number" step="0.01" min="0" class="tr-input" x-model="settingsForm.fortune_flat_l2_amount">
                     </div>
                 </div>
-            </div>
-            <i class="fas fa-chevron-down" :style="showSettings ? 'transform:rotate(180deg);transition:transform .25s;color:var(--accent1);' : 'transition:transform .25s;color:var(--ink2);'"></i>
-        </button>
-
-        <div x-show="showSettings" x-collapse class="tp-divider" style="margin:0;">
-            <div style="padding:20px;display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px;">
-
-                {{-- Level 1 Settings --}}
-                <div class="tp-tile" style="padding:16px;">
-                    <h4 style="font-weight:700;font-size:14px;margin:0 0 12px;color:var(--ink);">
-                        <i class="fas fa-user" style="color:#5689b8;margin-right:6px;"></i>Level 1 — สายตรง
-                    </h4>
-                    <div style="display:flex;flex-direction:column;gap:12px;">
-                        <div>
-                            <label class="tp-muted" style="display:block;font-size:12px;font-weight:600;margin-bottom:5px;">ประเภท</label>
-                            <div class="tp-well tp-input" style="padding:0;">
-                                <select x-model="settingsForm.fortune_level1_commission_type"
-                                        style="width:100%;background:transparent;border:0;outline:0;padding:11px 14px;color:var(--ink);font-size:14px;cursor:pointer;">
-                                    <option value="fixed">คงที่ (บาท)</option>
-                                    <option value="percent">เปอร์เซ็นต์ (%)</option>
-                                </select>
-                            </div>
-                        </div>
-                        <div>
-                            <label class="tp-muted" style="display:block;font-size:12px;font-weight:600;margin-bottom:5px;">
-                                จำนวน <span x-text="settingsForm.fortune_level1_commission_type === 'percent' ? '(%)' : '(บาท)'"></span>
-                            </label>
-                            <div class="tp-well tp-input">
-                                <input type="number" step="0.01" min="0"
-                                       x-model="settingsForm.fortune_level1_commission_amount"
-                                       style="width:100%;background:transparent;border:0;outline:0;color:var(--ink);font-size:14px;">
-                            </div>
-                        </div>
+            </x-royal.section>
+            <x-royal.section title="Level 1 — สายตรง" icon="fa-user">
+                <div class="grid md:grid-cols-2 gap-4">
+                    <div>
+                        <label class="tr-label" for="s-l1t">ประเภท</label>
+                        <select id="s-l1t" class="tr-select" x-model="settingsForm.fortune_level1_commission_type">
+                            <option value="fixed">คงที่ (บาท)</option>
+                            <option value="percent">เปอร์เซ็นต์ (%)</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="tr-label" for="s-l1a">จำนวน <span x-text="settingsForm.fortune_level1_commission_type === 'percent' ? '(%)' : '(บาท)'"></span></label>
+                        <input id="s-l1a" type="number" step="0.01" min="0" class="tr-input" x-model="settingsForm.fortune_level1_commission_amount">
                     </div>
                 </div>
-
-                {{-- Level 2 Settings --}}
-                <div class="tp-tile" style="padding:16px;">
-                    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
-                        <h4 style="font-weight:700;font-size:14px;margin:0;color:var(--ink);">
-                            <i class="fas fa-users" style="color:#b79ae8;margin-right:6px;"></i>Level 2 — ชั้นหลาน
-                        </h4>
-                        <label style="position:relative;display:inline-flex;align-items:center;cursor:pointer;">
-                            <input type="checkbox" x-model="settingsForm.fortune_level2_enabled" style="position:absolute;opacity:0;width:0;height:0;">
-                            <span :style="settingsForm.fortune_level2_enabled
-                                    ? 'width:42px;height:24px;border-radius:999px;background:var(--accent1);position:relative;transition:.25s;box-shadow:var(--inset-sm);'
-                                    : 'width:42px;height:24px;border-radius:999px;background:var(--sd);position:relative;transition:.25s;box-shadow:var(--inset-sm);'">
-                                <span :style="settingsForm.fortune_level2_enabled
-                                        ? 'position:absolute;top:2px;left:20px;width:20px;height:20px;border-radius:50%;background:#fff;transition:.25s;box-shadow:0 1px 3px rgba(0,0,0,.3);'
-                                        : 'position:absolute;top:2px;left:2px;width:20px;height:20px;border-radius:50%;background:#fff;transition:.25s;box-shadow:0 1px 3px rgba(0,0,0,.3);'"></span>
-                            </span>
-                        </label>
+            </x-royal.section>
+            <x-royal.section title="Level 2 — ชั้นหลาน" icon="fa-users">
+                <label class="tr-option">
+                    <input type="checkbox" class="tr-switch" x-model="settingsForm.fortune_level2_enabled">
+                    <span class="font-semibold">จ่ายคอมมิชชันชั้นหลาน</span>
+                </label>
+                <div class="grid md:grid-cols-2 gap-4" x-show="settingsForm.fortune_level2_enabled">
+                    <div>
+                        <label class="tr-label" for="s-l2t">ประเภท</label>
+                        <select id="s-l2t" class="tr-select" x-model="settingsForm.fortune_level2_commission_type">
+                            <option value="fixed">คงที่ (บาท)</option>
+                            <option value="percent">เปอร์เซ็นต์ (%)</option>
+                        </select>
                     </div>
-                    <div x-show="settingsForm.fortune_level2_enabled" style="display:flex;flex-direction:column;gap:12px;">
-                        <div>
-                            <label class="tp-muted" style="display:block;font-size:12px;font-weight:600;margin-bottom:5px;">ประเภท</label>
-                            <div class="tp-well tp-input" style="padding:0;">
-                                <select x-model="settingsForm.fortune_level2_commission_type"
-                                        style="width:100%;background:transparent;border:0;outline:0;padding:11px 14px;color:var(--ink);font-size:14px;cursor:pointer;">
-                                    <option value="fixed">คงที่ (บาท)</option>
-                                    <option value="percent">เปอร์เซ็นต์ (%)</option>
-                                </select>
-                            </div>
-                        </div>
-                        <div>
-                            <label class="tp-muted" style="display:block;font-size:12px;font-weight:600;margin-bottom:5px;">
-                                จำนวน <span x-text="settingsForm.fortune_level2_commission_type === 'percent' ? '(%)' : '(บาท)'"></span>
-                            </label>
-                            <div class="tp-well tp-input">
-                                <input type="number" step="0.01" min="0"
-                                       x-model="settingsForm.fortune_level2_commission_amount"
-                                       style="width:100%;background:transparent;border:0;outline:0;color:var(--ink);font-size:14px;">
-                            </div>
-                        </div>
-                    </div>
-                    <div x-show="!settingsForm.fortune_level2_enabled" class="tp-muted" style="font-size:13px;padding:8px 0;">
-                        Level 2 ปิดอยู่ — ไม่จ่ายคอมมิชชั่นชั้นหลาน
+                    <div>
+                        <label class="tr-label" for="s-l2a">จำนวน <span x-text="settingsForm.fortune_level2_commission_type === 'percent' ? '(%)' : '(บาท)'"></span></label>
+                        <input id="s-l2a" type="number" step="0.01" min="0" class="tr-input" x-model="settingsForm.fortune_level2_commission_amount">
                     </div>
                 </div>
-
-                {{-- 🌙 บิลจากเว็บ/แอพจันทรา — % ของยอดบิล (ราคา 9-129฿ อัตราคงที่จะจ่ายเกินราคาไพ่ถูก) --}}
-                <div class="tp-tile" style="padding:16px;">
-                    <h4 style="font-weight:700;font-size:14px;margin:0 0 4px;color:var(--ink);">
-                        <i class="fas fa-moon" style="color:#e0b85c;margin-right:6px;"></i>บิลเว็บ/แอพจันทรา
-                    </h4>
-                    <div class="tp-muted" style="font-size:12px;margin-bottom:12px;">คิดเป็น % ของยอดบิล — บิล 99฿ ที่ 10% = 9.90฿</div>
-                    <div style="display:flex;flex-direction:column;gap:12px;">
-                        <div>
-                            <label class="tp-muted" style="display:block;font-size:12px;font-weight:600;margin-bottom:5px;">สายตรง (%)</label>
-                            <div class="tp-well tp-input">
-                                <input type="number" step="0.01" min="0" max="100"
-                                       x-model="settingsForm.fortune_juntra_l1_percent"
-                                       style="width:100%;background:transparent;border:0;outline:0;color:var(--ink);font-size:14px;">
-                            </div>
-                        </div>
-                        <label style="display:flex;align-items:center;gap:8px;font-size:13px;color:var(--ink);cursor:pointer;">
-                            <input type="checkbox" x-model="settingsForm.fortune_juntra_l2_enabled"> จ่ายชั้นหลานด้วย
-                        </label>
-                        <div x-show="settingsForm.fortune_juntra_l2_enabled">
-                            <label class="tp-muted" style="display:block;font-size:12px;font-weight:600;margin-bottom:5px;">ชั้นหลาน (%)</label>
-                            <div class="tp-well tp-input">
-                                <input type="number" step="0.01" min="0" max="100"
-                                       x-model="settingsForm.fortune_juntra_l2_percent"
-                                       style="width:100%;background:transparent;border:0;outline:0;color:var(--ink);font-size:14px;">
-                            </div>
-                        </div>
+                <p class="tr-hint" x-show="!settingsForm.fortune_level2_enabled">Level 2 ปิดอยู่ — ไม่จ่ายคอมมิชชันชั้นหลาน</p>
+            </x-royal.section>
+            {{-- บิลจากเว็บ/แอพจันทรา: % ของยอดบิล (ราคา 9-129฿ อัตราคงที่จะจ่ายเกินราคาไพ่ถูก) --}}
+            <x-royal.section title="บิลเว็บ/แอพจันทรา" icon="fa-moon" hint="คิดเป็น % ของยอดบิล — บิล 99฿ ที่ 10% = 9.90฿">
+                <div class="grid md:grid-cols-2 gap-4">
+                    <div>
+                        <label class="tr-label" for="s-j1">สายตรง (%)</label>
+                        <input id="s-j1" type="number" step="0.01" min="0" max="100" class="tr-input" x-model="settingsForm.fortune_juntra_l1_percent">
+                    </div>
+                    <div x-show="settingsForm.fortune_juntra_l2_enabled">
+                        <label class="tr-label" for="s-j2">ชั้นหลาน (%)</label>
+                        <input id="s-j2" type="number" step="0.01" min="0" max="100" class="tr-input" x-model="settingsForm.fortune_juntra_l2_percent">
                     </div>
                 </div>
-            </div>
-            <div style="padding:0 20px 20px;display:flex;justify-content:flex-end;">
-                <button @click="saveSettings()" :disabled="savingSettings" class="tp-btn tp-btn-primary">
-                    <span x-show="!savingSettings"><i class="fas fa-save"></i> บันทึกการตั้งค่า</span>
-                    <span x-show="savingSettings"><i class="fas fa-spinner fa-spin"></i> กำลังบันทึก...</span>
-                </button>
-            </div>
-        </div>
-    </div>
-
-    {{-- ===== KPI GRID ===== --}}
-    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px;">
-        {{-- รอดำเนินการ --}}
-        <div class="tp-card">
-            <div style="display:flex;align-items:center;gap:12px;">
-                <span style="width:44px;height:44px;border-radius:12px;display:flex;align-items:center;justify-content:center;box-shadow:var(--inset-sm);color:#e0a52e;font-size:18px;">
-                    <i class="fas fa-hourglass-half"></i>
-                </span>
-                <div style="flex:1;">
-                    <div class="tp-muted" style="font-size:12px;">รอดำเนินการ</div>
-                    <div class="tp-num" style="font-size:24px;font-weight:800;color:var(--ink);">{{ number_format($stats['pending_count']) }}</div>
+                <label class="tr-option">
+                    <input type="checkbox" class="tr-check" x-model="settingsForm.fortune_juntra_l2_enabled">
+                    <span>จ่ายชั้นหลานด้วย</span>
+                </label>
+                <div class="flex justify-end">
+                    <button type="button" class="tr-btn tr-btn-primary" @click="saveSettings()" :disabled="savingSettings">
+                        <i class="fas" :class="savingSettings ? 'fa-spinner fa-spin' : 'fa-floppy-disk'" aria-hidden="true"></i>
+                        <span x-text="savingSettings ? 'กำลังบันทึก...' : 'บันทึกการตั้งค่า'"></span>
+                    </button>
                 </div>
-            </div>
-            <div style="margin-top:10px;font-size:14px;font-weight:700;color:#e0a52e;">฿{{ number_format($stats['pending_amount'], 2) }}</div>
-        </div>
+            </x-royal.section>
+        </section>
 
-        {{-- อนุมัติแล้ว (รอจ่าย) --}}
-        <div class="tp-card">
-            <div style="display:flex;align-items:center;gap:12px;">
-                <span style="width:44px;height:44px;border-radius:12px;display:flex;align-items:center;justify-content:center;box-shadow:var(--inset-sm);color:#5aa07e;font-size:18px;">
-                    <i class="fas fa-check-circle"></i>
-                </span>
-                <div style="flex:1;">
-                    <div class="tp-muted" style="font-size:12px;">อนุมัติแล้ว (รอจ่าย)</div>
-                    <div class="tp-num" style="font-size:24px;font-weight:800;color:var(--ink);">{{ number_format($stats['approved_count']) }}</div>
-                </div>
-            </div>
-            <div style="margin-top:10px;font-size:14px;font-weight:700;color:#5aa07e;">฿{{ number_format($stats['approved_amount'], 2) }}</div>
-        </div>
-
-        {{-- จ่ายแล้ว --}}
-        <div class="tp-card">
-            <div style="display:flex;align-items:center;gap:12px;">
-                <span style="width:44px;height:44px;border-radius:12px;display:flex;align-items:center;justify-content:center;box-shadow:var(--inset-sm);color:#5689b8;font-size:18px;">
-                    <i class="fas fa-money-bill-wave"></i>
-                </span>
-                <div style="flex:1;">
-                    <div class="tp-muted" style="font-size:12px;">จ่ายแล้ว</div>
-                    <div class="tp-num" style="font-size:24px;font-weight:800;color:var(--ink);">{{ number_format($stats['paid_count']) }}</div>
-                </div>
-            </div>
-            <div style="margin-top:10px;font-size:14px;font-weight:700;color:#5689b8;">฿{{ number_format($stats['paid_amount'], 2) }}</div>
-        </div>
-    </div>
-
-    {{-- ===== FILTERS ===== --}}
-    <div class="tp-card">
-        <div class="tp-section-h" style="margin-bottom:14px;">
-            <i class="fas fa-filter" style="color:var(--accent1);margin-right:6px;"></i>กรองข้อมูล
-        </div>
-        <form method="GET" action="{{ route('admin.fortune.commissions.manage') }}"
-              style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:14px;align-items:end;">
-            <div>
-                <label class="tp-muted" style="display:block;font-size:12px;font-weight:600;margin-bottom:5px;">สถานะ</label>
-                <div class="tp-well tp-input" style="padding:0;">
-                    <select name="status" style="width:100%;background:transparent;border:0;outline:0;padding:11px 14px;color:var(--ink);font-size:14px;cursor:pointer;">
-                        <option value="all" {{ ($filters['status'] ?? 'all') === 'all' ? 'selected' : '' }}>ทั้งหมด</option>
-                        <option value="pending" {{ ($filters['status'] ?? '') === 'pending' ? 'selected' : '' }}>รอดำเนินการ</option>
-                        <option value="approved" {{ ($filters['status'] ?? '') === 'approved' ? 'selected' : '' }}>อนุมัติแล้ว</option>
-                        <option value="paid" {{ ($filters['status'] ?? '') === 'paid' ? 'selected' : '' }}>จ่ายแล้ว</option>
-                        <option value="rejected" {{ ($filters['status'] ?? '') === 'rejected' ? 'selected' : '' }}>ปฏิเสธ</option>
-                    </select>
-                </div>
-            </div>
-            <div>
-                <label class="tp-muted" style="display:block;font-size:12px;font-weight:600;margin-bottom:5px;">ชั้น</label>
-                <div class="tp-well tp-input" style="padding:0;">
-                    <select name="level" style="width:100%;background:transparent;border:0;outline:0;padding:11px 14px;color:var(--ink);font-size:14px;cursor:pointer;">
-                        <option value="all" {{ ($filters['level'] ?? 'all') === 'all' ? 'selected' : '' }}>ทั้งหมด</option>
-                        <option value="1" {{ ($filters['level'] ?? '') == '1' ? 'selected' : '' }}>L1 สายตรง</option>
-                        <option value="2" {{ ($filters['level'] ?? '') == '2' ? 'selected' : '' }}>L2 ชั้นหลาน</option>
-                    </select>
-                </div>
-            </div>
-            <div>
-                <label class="tp-muted" style="display:block;font-size:12px;font-weight:600;margin-bottom:5px;">วันที่เริ่มต้น</label>
-                <div class="tp-well tp-input">
-                    <input type="date" name="date_from" value="{{ $filters['date_from'] ?? '' }}"
-                           style="width:100%;background:transparent;border:0;outline:0;color:var(--ink);font-size:14px;">
-                </div>
-            </div>
-            <div>
-                <label class="tp-muted" style="display:block;font-size:12px;font-weight:600;margin-bottom:5px;">วันที่สิ้นสุด</label>
-                <div class="tp-well tp-input">
-                    <input type="date" name="date_to" value="{{ $filters['date_to'] ?? '' }}"
-                           style="width:100%;background:transparent;border:0;outline:0;color:var(--ink);font-size:14px;">
-                </div>
-            </div>
-            <div style="display:flex;gap:10px;">
-                <button type="submit" class="tp-btn tp-btn-primary">
-                    <i class="fas fa-search"></i> กรอง
-                </button>
-                <a href="{{ route('admin.fortune.commissions.manage') }}" class="tp-btn">
-                    <i class="fas fa-eraser"></i> ล้าง
-                </a>
-            </div>
-        </form>
-    </div>
-
-    {{-- ===== BULK ACTION BAR ===== --}}
-    <div x-show="selectedIds.length > 0" x-transition class="tp-card tp-raise"
-         style="display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;border:1px solid var(--a1soft);">
-        <div style="font-weight:700;color:var(--ink);">
-            <i class="fas fa-check-square" style="color:var(--accent1);margin-right:6px;"></i>
-            เลือก <span class="tp-num" x-text="selectedIds.length"></span> รายการ
-        </div>
-        <div style="display:flex;gap:10px;flex-wrap:wrap;">
-            <button @click="bulkAction('approve')" :disabled="processing" class="tp-btn tp-btn-sm" style="color:#5aa07e;">
-                <i class="fas fa-check"></i> อนุมัติที่เลือก
-            </button>
-            <button @click="bulkAction('pay')" :disabled="processing" class="tp-btn tp-btn-sm" style="color:#5689b8;">
-                <i class="fas fa-money-bill-wave"></i> จ่ายที่เลือก
-            </button>
-            <button @click="selectedIds = []" class="tp-btn tp-btn-sm">
-                <i class="fas fa-times"></i> ยกเลิกเลือก
-            </button>
-        </div>
-    </div>
-
-    {{-- ===== COMMISSION TABLE ===== --}}
-    <div class="tp-card" style="padding:0;overflow:hidden;">
-        <div style="overflow-x:auto;">
-            <table style="width:100%;border-collapse:separate;border-spacing:0 8px;padding:0 16px;">
-                <thead>
-                    <tr style="color:var(--ink2);font-size:12px;text-transform:uppercase;letter-spacing:.04em;">
-                        <th style="padding:12px 10px;text-align:left;">
-                            <input type="checkbox" @change="toggleAll($event)" style="width:16px;height:16px;cursor:pointer;accent-color:var(--accent1);">
-                        </th>
-                        <th style="padding:12px 10px;text-align:left;font-weight:600;">ผู้รับ</th>
-                        <th style="padding:12px 10px;text-align:left;font-weight:600;">จากผู้ใช้</th>
-                        <th style="padding:12px 10px;text-align:left;font-weight:600;">ชั้น</th>
-                        <th style="padding:12px 10px;text-align:right;font-weight:600;">จำนวน (฿)</th>
-                        <th style="padding:12px 10px;text-align:left;font-weight:600;">สถานะ</th>
-                        <th style="padding:12px 10px;text-align:left;font-weight:600;">วันที่</th>
-                        <th style="padding:12px 10px;text-align:right;font-weight:600;">จัดการ</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @forelse($commissions as $c)
-                        <tr style="box-shadow:var(--inset-sm);border-radius:12px;">
-                            {{-- Checkbox --}}
-                            <td style="padding:14px 10px;border-radius:12px 0 0 12px;">
-                                <input type="checkbox" :value="{{ $c->id }}" x-model="selectedIds"
-                                       style="width:16px;height:16px;cursor:pointer;accent-color:var(--accent1);">
-                            </td>
-
-                            {{-- ผู้รับ --}}
-                            <td style="padding:14px 10px;white-space:nowrap;">
-                                <div style="display:flex;align-items:center;gap:10px;">
-                                    <span style="width:34px;height:34px;border-radius:50%;display:flex;align-items:center;justify-content:center;box-shadow:var(--inset-sm);color:var(--accent1);font-weight:700;font-size:13px;">
-                                        {{ mb_substr($c->user?->name ?? '?', 0, 1) }}
-                                    </span>
-                                    <div>
-                                        <div style="font-weight:600;color:var(--ink);font-size:14px;">{{ Str::limit($c->user?->name ?? '-', 18) }}</div>
-                                        <div class="tp-muted" style="font-size:12px;">{{ Str::limit($c->user?->email ?? '', 22) }}</div>
-                                    </div>
-                                </div>
-                            </td>
-
-                            {{-- จากผู้ใช้ --}}
-                            <td style="padding:14px 10px;white-space:nowrap;color:var(--ink);font-size:14px;">
-                                {{ Str::limit($c->fromUser?->name ?? '-', 18) }}
-                            </td>
-
-                            {{-- ชั้น --}}
-                            <td style="padding:14px 10px;white-space:nowrap;">
-                                @if($c->level === 1)
-                                    <span class="tp-pill" style="color:#5689b8;">L1</span>
-                                @else
-                                    <span class="tp-pill" style="color:#b79ae8;">L2</span>
-                                @endif
-                            </td>
-
-                            {{-- จำนวน --}}
-                            <td class="tp-num" style="padding:14px 10px;white-space:nowrap;text-align:right;font-weight:800;color:var(--ink);font-size:14px;">
-                                ฿{{ number_format($c->amount, 2) }}
-                            </td>
-
-                            {{-- สถานะ --}}
-                            <td style="padding:14px 10px;white-space:nowrap;">
-                                @switch($c->status)
-                                    @case('pending')
-                                        <span class="tp-pill" style="color:#e0a52e;"><i class="fas fa-hourglass-half" style="margin-right:4px;"></i>รอ</span>
-                                        @break
-                                    @case('approved')
-                                        <span class="tp-pill" style="color:#5aa07e;"><i class="fas fa-check" style="margin-right:4px;"></i>อนุมัติ</span>
-                                        @break
-                                    @case('paid')
-                                        <span class="tp-pill" style="color:#5689b8;"><i class="fas fa-money-bill-wave" style="margin-right:4px;"></i>จ่ายแล้ว</span>
-                                        @break
-                                    @case('rejected')
-                                        <span class="tp-pill" style="color:#d9534f;"><i class="fas fa-times" style="margin-right:4px;"></i>ปฏิเสธ</span>
-                                        @break
-                                @endswitch
-                            </td>
-
-                            {{-- วันที่ --}}
-                            <td style="padding:14px 10px;white-space:nowrap;color:var(--ink);font-size:14px;">
-                                <div class="tp-num">{{ $c->created_at?->format('d/m/Y') }}</div>
-                                <div class="tp-muted" style="font-size:12px;">{{ $c->created_at?->format('H:i') }}</div>
-                            </td>
-
-                            {{-- จัดการ --}}
-                            <td style="padding:14px 10px;white-space:nowrap;text-align:right;border-radius:0 12px 12px 0;">
-                                <div style="display:flex;justify-content:flex-end;gap:6px;">
+        <section class="tr-card">
+            <x-royal.tabs label="สถานะคอมมิชชัน" :items="$tabs" />
+            <x-royal.toolbar :action="route('admin.fortune.commissions.manage')" search="search" placeholder="ค้นหาชื่อ/อีเมล ผู้รับหรือผู้จ่าย" :keep="['status']">
+                <select name="level" class="tr-select" aria-label="ชั้น">
+                    <option value="all">ทุกชั้น</option>
+                    <option value="1" @selected(($filters['level'] ?? '') == '1')>L1 สายตรง</option>
+                    <option value="2" @selected(($filters['level'] ?? '') == '2')>L2 ชั้นหลาน</option>
+                </select>
+                <input type="date" name="date_from" value="{{ $filters['date_from'] ?? '' }}" class="tr-input" aria-label="ตั้งแต่วันที่" title="ตั้งแต่วันที่">
+                <input type="date" name="date_to" value="{{ $filters['date_to'] ?? '' }}" class="tr-input" aria-label="ถึงวันที่" title="ถึงวันที่">
+            </x-royal.toolbar>
+            <div class="tr-table-wrap">
+                <table class="tr-table">
+                    <thead>
+                        <tr>
+                            <th><input type="checkbox" class="tr-check" @change="toggleAll($event)" aria-label="เลือกทั้งหมด"></th>
+                            <th>ผู้รับ</th><th>จากผู้ใช้</th><th>ชั้น</th><th class="num">จำนวน</th><th>สถานะ</th><th>วันที่</th><th class="act">จัดการ</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @forelse($commissions as $c)
+                            <tr>
+                                <td data-label="เลือก"><input type="checkbox" class="tr-check" :value="{{ $c->id }}" x-model="selectedIds" aria-label="เลือกรายการ {{ $c->id }}"></td>
+                                <td data-label="ผู้รับ"><span>{{ Str::limit($c->user?->name ?? '—', 24) }}<span class="sub">{{ Str::limit($c->user?->email ?? '', 28) }}</span></span></td>
+                                <td data-label="จากผู้ใช้">{{ Str::limit($c->fromUser?->name ?? '—', 24) }}</td>
+                                <td data-label="ชั้น"><span class="tr-pill">L{{ $c->level }}</span></td>
+                                <td data-label="จำนวน" class="num"><b>฿{{ number_format($c->amount, 2) }}</b></td>
+                                <td data-label="สถานะ"><x-royal.status :value="$c->status" :label="$statusLabels[$c->status] ?? $c->status" /></td>
+                                <td data-label="วันที่" class="whitespace-nowrap"><span>{{ $c->created_at?->format('d/m/Y') }}<span class="sub">{{ $c->created_at?->format('H:i') }} น.</span></span></td>
+                                <td class="act">
                                     @if($c->status === 'pending')
-                                        <button @click="approveOne({{ $c->id }})" class="tp-btn tp-btn-sm" style="color:#5aa07e;">
-                                            อนุมัติ
-                                        </button>
-                                        <button @click="openRejectModal({{ $c->id }})" class="tp-btn tp-btn-sm" style="color:#d9534f;">
-                                            ปฏิเสธ
-                                        </button>
-                                    @endif
-                                    @if(in_array($c->status, ['pending', 'approved']))
-                                        <button @click="openAdjustModal({{ $c->id }}, {{ $c->amount }})" class="tp-btn tp-btn-sm" style="color:#e0a52e;">
-                                            ปรับ
-                                        </button>
+                                        <form class="inline" @submit.prevent="approveOne({{ $c->id }})" data-confirm="ต้องการอนุมัติคอมมิชชันนี้?" data-confirm-ok="อนุมัติ" data-confirm-amount="฿{{ number_format($c->amount, 2) }}">
+                                            <button type="submit" class="tr-btn tr-btn-sm tr-btn-success" :disabled="processing"><i class="fas fa-check" aria-hidden="true"></i> อนุมัติ</button>
+                                        </form>
+                                        <button type="button" class="tr-btn tr-btn-sm tr-btn-danger-outline" @click="openRejectModal({{ $c->id }})"><i class="fas fa-ban" aria-hidden="true"></i> ปฏิเสธ</button>
                                     @endif
                                     @if($c->status === 'approved')
-                                        <button @click="payOne({{ $c->id }})" class="tp-btn tp-btn-sm" style="color:#5689b8;">
-                                            จ่าย
-                                        </button>
+                                        <form class="inline" @submit.prevent="payOne({{ $c->id }})" data-confirm="ต้องการจ่ายคอมมิชชันนี้เข้า wallet?" data-confirm-ok="จ่ายเงิน" data-confirm-amount="฿{{ number_format($c->amount, 2) }}">
+                                            <button type="submit" class="tr-btn tr-btn-sm tr-btn-primary" :disabled="processing"><i class="fas fa-money-bill-transfer" aria-hidden="true"></i> จ่าย</button>
+                                        </form>
                                     @endif
-                                </div>
-                            </td>
-                        </tr>
-                    @empty
-                        <tr>
-                            <td colspan="8" style="padding:48px 16px;text-align:center;">
-                                <div style="font-size:42px;color:var(--ink2);margin-bottom:10px;"><i class="fas fa-inbox"></i></div>
-                                <p class="tp-muted" style="margin:0;">ไม่พบข้อมูลคอมมิชชั่น</p>
-                            </td>
-                        </tr>
-                    @endforelse
-                </tbody>
-            </table>
+                                    @if(in_array($c->status, ['pending', 'approved']))
+                                        <button type="button" class="tr-btn tr-btn-sm" @click="openAdjustModal({{ $c->id }}, {{ (float) $c->amount }})" title="ปรับยอด" aria-label="ปรับยอด"><i class="fas fa-pen" aria-hidden="true"></i></button>
+                                    @endif
+                                </td>
+                            </tr>
+                        @empty
+                            <tr><td colspan="8" class="full"><x-royal.empty title="ไม่พบข้อมูลคอมมิชชัน" /></td></tr>
+                        @endforelse
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        {{ $commissions->appends(request()->query())->links('components.royal.pagination') }}
+
+        <div class="tr-bulk" x-show="selectedIds.length > 0" x-cloak>
+            <span class="flex-1">เลือก <b x-text="selectedIds.length"></b> รายการ</span>
+            <button type="button" class="tr-btn tr-btn-sm" @click="selectedIds = []"><i class="fas fa-xmark" aria-hidden="true"></i> ยกเลิกเลือก</button>
+            <form @submit.prevent="bulkAction('approve')" :data-confirm="'ต้องการอนุมัติ ' + selectedIds.length + ' รายการ?'" data-confirm-ok="อนุมัติ">
+                <button type="submit" class="tr-btn tr-btn-sm tr-btn-success" :disabled="processing"><i class="fas fa-check" aria-hidden="true"></i> อนุมัติที่เลือก</button>
+            </form>
+            <form @submit.prevent="bulkAction('pay')" :data-confirm="'ต้องการจ่าย ' + selectedIds.length + ' รายการ?'" data-confirm-ok="จ่ายเงิน">
+                <button type="submit" class="tr-btn tr-btn-sm tr-btn-gold" :disabled="processing"><i class="fas fa-money-bill-transfer" aria-hidden="true"></i> จ่ายที่เลือก</button>
+            </form>
         </div>
     </div>
 
-    {{-- ===== PAGINATION ===== --}}
-    @if($commissions->hasPages())
-        <div>
-            {{ $commissions->appends(request()->query())->links() }}
-        </div>
-    @endif
-
-    {{-- ===== REJECT MODAL ===== --}}
-    <div x-show="showRejectModal" x-transition.opacity
-         style="position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:50;display:flex;align-items:center;justify-content:center;padding:16px;"
-         @keydown.escape.window="showRejectModal = false">
-        <div class="tp-card tp-raise" style="width:100%;max-width:440px;" @click.outside="showRejectModal = false">
-            <h3 style="font-size:17px;font-weight:700;margin:0 0 16px;color:var(--ink);">
-                <i class="fas fa-times-circle" style="color:#d9534f;margin-right:6px;"></i>ปฏิเสธคอมมิชชั่น
-            </h3>
-            <div style="margin-bottom:16px;">
-                <label class="tp-muted" style="display:block;font-size:13px;font-weight:600;margin-bottom:6px;">เหตุผล (ไม่บังคับ)</label>
-                <div class="tp-well tp-input">
-                    <textarea x-model="rejectReason" rows="3"
-                              style="width:100%;background:transparent;border:0;outline:0;color:var(--ink);font-size:14px;resize:vertical;"
-                              placeholder="ระบุเหตุผลที่ปฏิเสธ..."></textarea>
-                </div>
+    <div class="tr-modal" x-show="showRejectModal" x-cloak @keydown.escape.window="showRejectModal = false">
+        <div class="tr-modal-box" @click.outside="showRejectModal = false" role="dialog" aria-modal="true">
+            <div class="tr-modal-h is-danger"><i class="fas fa-ban" aria-hidden="true"></i><h3>ปฏิเสธคอมมิชชัน</h3></div>
+            <div class="tr-modal-b">
+                <label class="tr-label" for="m-reason">เหตุผล (ไม่บังคับ)</label>
+                <textarea id="m-reason" class="tr-textarea" x-model="rejectReason" rows="3" placeholder="ระบุเหตุผลที่ปฏิเสธ..."></textarea>
             </div>
-            <div style="display:flex;justify-content:flex-end;gap:10px;">
-                <button @click="showRejectModal = false" class="tp-btn">ยกเลิก</button>
-                <button @click="confirmReject()" :disabled="processing" class="tp-btn tp-btn-primary" style="background:linear-gradient(135deg,#d9534f,#b8413d);">
-                    ยืนยันปฏิเสธ
-                </button>
+            <div class="tr-modal-f">
+                <button type="button" class="tr-btn" @click="showRejectModal = false">ยกเลิก</button>
+                <button type="button" class="tr-btn tr-btn-danger" @click="confirmReject()" :disabled="processing"><i class="fas fa-ban" aria-hidden="true"></i> ยืนยันปฏิเสธ</button>
             </div>
         </div>
     </div>
 
-    {{-- ===== ADJUST AMOUNT MODAL ===== --}}
-    <div x-show="showAdjustModal" x-transition.opacity
-         style="position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:50;display:flex;align-items:center;justify-content:center;padding:16px;"
-         @keydown.escape.window="showAdjustModal = false">
-        <div class="tp-card tp-raise" style="width:100%;max-width:440px;" @click.outside="showAdjustModal = false">
-            <h3 style="font-size:17px;font-weight:700;margin:0 0 16px;color:var(--ink);">
-                <i class="fas fa-pen" style="color:#e0a52e;margin-right:6px;"></i>ปรับจำนวนเงิน
-            </h3>
-            <div style="margin-bottom:14px;">
-                <label class="tp-muted" style="display:block;font-size:13px;font-weight:600;margin-bottom:6px;">จำนวนเงินใหม่ (บาท)</label>
-                <div class="tp-well tp-input">
-                    <input type="number" step="0.01" min="0" x-model="adjustAmount"
-                           style="width:100%;background:transparent;border:0;outline:0;color:var(--ink);font-size:14px;">
-                </div>
-            </div>
-            <div style="margin-bottom:16px;">
-                <label class="tp-muted" style="display:block;font-size:13px;font-weight:600;margin-bottom:6px;">เหตุผล (ไม่บังคับ)</label>
-                <div class="tp-well tp-input">
-                    <input type="text" x-model="adjustReason"
-                           style="width:100%;background:transparent;border:0;outline:0;color:var(--ink);font-size:14px;"
-                           placeholder="เหตุผลที่ปรับ...">
-                </div>
-            </div>
-            <div style="display:flex;justify-content:flex-end;gap:10px;">
-                <button @click="showAdjustModal = false" class="tp-btn">ยกเลิก</button>
-                <button @click="confirmAdjust()" :disabled="processing" class="tp-btn tp-btn-primary">
-                    ยืนยันปรับ
-                </button>
-            </div>
-        </div>
-    </div>
-
-    {{-- ===== CREATE MANUAL MODAL ===== --}}
-    <div x-show="showCreateModal" x-transition.opacity
-         style="position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:50;display:flex;align-items:center;justify-content:center;padding:16px;"
-         @keydown.escape.window="showCreateModal = false">
-        <div class="tp-card tp-raise" style="width:100%;max-width:560px;" @click.outside="showCreateModal = false">
-            <h3 style="font-size:17px;font-weight:700;margin:0 0 16px;color:var(--ink);">
-                <i class="fas fa-plus-circle" style="color:var(--accent1);margin-right:6px;"></i>สร้างคอมมิชชั่นด้วยมือ
-            </h3>
-            <div style="display:flex;flex-direction:column;gap:14px;">
-                <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;">
-                    <div>
-                        <label class="tp-muted" style="display:block;font-size:12px;font-weight:600;margin-bottom:5px;">User ID ผู้รับ</label>
-                        <div class="tp-well tp-input">
-                            <input type="number" x-model="createForm.user_id"
-                                   style="width:100%;background:transparent;border:0;outline:0;color:var(--ink);font-size:14px;"
-                                   placeholder="ID ผู้รับคอมมิชชั่น">
-                        </div>
-                    </div>
-                    <div>
-                        <label class="tp-muted" style="display:block;font-size:12px;font-weight:600;margin-bottom:5px;">User ID ผู้จ่าย (คนดูดวง)</label>
-                        <div class="tp-well tp-input">
-                            <input type="number" x-model="createForm.from_user_id"
-                                   style="width:100%;background:transparent;border:0;outline:0;color:var(--ink);font-size:14px;"
-                                   placeholder="ID คนดูดวง">
-                        </div>
-                    </div>
-                </div>
-                <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;">
-                    <div>
-                        <label class="tp-muted" style="display:block;font-size:12px;font-weight:600;margin-bottom:5px;">ชั้น</label>
-                        <div class="tp-well tp-input" style="padding:0;">
-                            <select x-model="createForm.level"
-                                    style="width:100%;background:transparent;border:0;outline:0;padding:11px 14px;color:var(--ink);font-size:14px;cursor:pointer;">
-                                <option value="1">L1 สายตรง</option>
-                                <option value="2">L2 ชั้นหลาน</option>
-                            </select>
-                        </div>
-                    </div>
-                    <div>
-                        <label class="tp-muted" style="display:block;font-size:12px;font-weight:600;margin-bottom:5px;">จำนวน (บาท)</label>
-                        <div class="tp-well tp-input">
-                            <input type="number" step="0.01" min="0.01" x-model="createForm.amount"
-                                   style="width:100%;background:transparent;border:0;outline:0;color:var(--ink);font-size:14px;"
-                                   placeholder="0.00">
-                        </div>
-                    </div>
+    <div class="tr-modal" x-show="showAdjustModal" x-cloak @keydown.escape.window="showAdjustModal = false">
+        <div class="tr-modal-box" @click.outside="showAdjustModal = false" role="dialog" aria-modal="true">
+            <div class="tr-modal-h"><i class="fas fa-pen" aria-hidden="true"></i><h3>ปรับจำนวนเงิน</h3></div>
+            <div class="tr-modal-b space-y-4">
+                <div>
+                    <label class="tr-label" for="m-amount">จำนวนเงินใหม่ (บาท)</label>
+                    <input id="m-amount" type="number" step="0.01" min="0" class="tr-input" x-model="adjustAmount">
                 </div>
                 <div>
-                    <label class="tp-muted" style="display:block;font-size:12px;font-weight:600;margin-bottom:5px;">บิลดูดวง # (บังคับ — ค่าแนะนำต้องผูกกับบิล)</label>
-                    <div class="tp-well tp-input">
-                        <input type="number" x-model="createForm.fortune_reading_id"
-                               style="width:100%;background:transparent;border:0;outline:0;color:var(--ink);font-size:14px;"
-                               placeholder="ID บิลดูดวง">
-                    </div>
-                </div>
-                <div>
-                    <label class="tp-muted" style="display:block;font-size:12px;font-weight:600;margin-bottom:5px;">หมายเหตุ</label>
-                    <div class="tp-well tp-input">
-                        <textarea x-model="createForm.notes" rows="2"
-                                  style="width:100%;background:transparent;border:0;outline:0;color:var(--ink);font-size:14px;resize:vertical;"
-                                  placeholder="หมายเหตุ..."></textarea>
-                    </div>
+                    <label class="tr-label" for="m-areason">เหตุผล (ไม่บังคับ)</label>
+                    <input id="m-areason" type="text" class="tr-input" x-model="adjustReason" placeholder="เหตุผลที่ปรับ...">
                 </div>
             </div>
-            <div style="margin-top:18px;display:flex;justify-content:flex-end;gap:10px;">
-                <button @click="showCreateModal = false" class="tp-btn">ยกเลิก</button>
-                <button @click="confirmCreate()" :disabled="processing" class="tp-btn tp-btn-primary">
-                    สร้างคอมมิชชั่น
-                </button>
+            <div class="tr-modal-f">
+                <button type="button" class="tr-btn" @click="showAdjustModal = false">ยกเลิก</button>
+                <button type="button" class="tr-btn tr-btn-primary" @click="confirmAdjust()" :disabled="processing"><i class="fas fa-check" aria-hidden="true"></i> ยืนยันปรับ</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="tr-modal" x-show="showCreateModal" x-cloak @keydown.escape.window="showCreateModal = false">
+        <div class="tr-modal-box" @click.outside="showCreateModal = false" role="dialog" aria-modal="true">
+            <div class="tr-modal-h"><i class="fas fa-plus" aria-hidden="true"></i><h3>สร้างคอมมิชชันด้วยมือ</h3></div>
+            <div class="tr-modal-b space-y-4">
+                <div class="grid grid-cols-2 gap-4">
+                    <div><label class="tr-label" for="c-uid">User ID ผู้รับ</label><input id="c-uid" type="number" class="tr-input" x-model="createForm.user_id"></div>
+                    <div><label class="tr-label" for="c-from">User ID ผู้จ่าย (คนดูดวง)</label><input id="c-from" type="number" class="tr-input" x-model="createForm.from_user_id"></div>
+                    <div>
+                        <label class="tr-label" for="c-level">ชั้น</label>
+                        <select id="c-level" class="tr-select" x-model="createForm.level">
+                            <option value="1">L1 สายตรง</option>
+                            <option value="2">L2 ชั้นหลาน</option>
+                        </select>
+                    </div>
+                    <div><label class="tr-label" for="c-amt">จำนวน (บาท)</label><input id="c-amt" type="number" step="0.01" min="0.01" class="tr-input" x-model="createForm.amount" placeholder="0.00"></div>
+                </div>
+                <div><label class="tr-label" for="c-bill">บิลดูดวง # (บังคับ — ค่าแนะนำต้องผูกกับบิล)</label><input id="c-bill" type="number" class="tr-input" x-model="createForm.fortune_reading_id"></div>
+                <div><label class="tr-label" for="c-notes">หมายเหตุ</label><textarea id="c-notes" rows="2" class="tr-textarea" x-model="createForm.notes"></textarea></div>
+            </div>
+            <div class="tr-modal-f">
+                <button type="button" class="tr-btn" @click="showCreateModal = false">ยกเลิก</button>
+                <button type="button" class="tr-btn tr-btn-primary" @click="confirmCreate()" :disabled="processing"><i class="fas fa-plus" aria-hidden="true"></i> สร้างคอมมิชชัน</button>
             </div>
         </div>
     </div>
 </div>
+@endsection
 
 @push('scripts')
 <script>
@@ -582,12 +290,16 @@ function commissionManager() {
         settingsForm: {
             fortune_level1_commission_type: '{{ $settings->fortune_level1_commission_type ?? "fixed" }}',
             fortune_level1_commission_amount: '{{ $settings->fortune_level1_commission_amount ?? 10 }}',
-            fortune_level2_enabled: {{ ($settings?->isFortuneLevel2Enabled() ?? true) ? 'true' : 'false' }},
+            fortune_level2_enabled: {{ ($settings->fortune_level2_enabled ?? true) ? 'true' : 'false' }},
             fortune_level2_commission_type: '{{ $settings->fortune_level2_commission_type ?? "fixed" }}',
             fortune_level2_commission_amount: '{{ $settings->fortune_level2_commission_amount ?? 5 }}',
             fortune_juntra_l1_percent: '{{ $settings->fortune_juntra_l1_percent ?? 10 }}',
             fortune_juntra_l2_enabled: {{ ($settings->fortune_juntra_l2_enabled ?? true) ? 'true' : 'false' }},
             fortune_juntra_l2_percent: '{{ $settings->fortune_juntra_l2_percent ?? 5 }}',
+            fortune_flat_plan_enabled: {{ $settings?->isFortuneFlatPlanEnabled() ? 'true' : 'false' }},
+            fortune_flat_min_bill: '{{ $settings->fortune_flat_min_bill ?? 99 }}',
+            fortune_flat_l1_amount: '{{ $settings->fortune_flat_l1_amount ?? 20 }}',
+            fortune_flat_l2_amount: '{{ $settings->fortune_flat_l2_amount ?? 2 }}',
         },
 
         /**
@@ -613,9 +325,6 @@ function commissionManager() {
          */
         async bulkAction(action) {
             if (this.selectedIds.length === 0) return;
-
-            const actionText = action === 'approve' ? 'อนุมัติ' : 'จ่าย';
-            if (!confirm(`ต้องการ${actionText} ${this.selectedIds.length} รายการ?`)) return;
 
             this.processing = true;
             try {
@@ -648,7 +357,6 @@ function commissionManager() {
          * อนุมัติรายการเดียว
          */
         async approveOne(id) {
-            if (!confirm('ต้องการอนุมัติคอมมิชชั่นนี้?')) return;
 
             this.processing = true;
             try {
@@ -674,7 +382,6 @@ function commissionManager() {
          * จ่ายรายการเดียว
          */
         async payOne(id) {
-            if (!confirm('ต้องการจ่ายคอมมิชชั่นนี้เข้า wallet?')) return;
 
             this.processing = true;
             try {
@@ -824,4 +531,3 @@ function commissionManager() {
 }
 </script>
 @endpush
-@endsection
