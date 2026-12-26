@@ -48,6 +48,25 @@ class ProcessBufferedChatMessageJob implements ShouldQueue
         $buffer = app(MessageBuffer::class);
         $scope = 'chat';
 
+        // 🔎 (2026-11-15) buffer ว่าง ≠ buffer ยังใหม่ — เดิม log รวมกันว่า "ยังใหม่" จึงมองไม่เห็นข้อความที่หาย
+        //   ว่าง + มีป้าย "เพิ่ง flush" = job ตัวก่อนตอบไปแล้ว (ปกติ)
+        //   ว่าง + ไม่มีป้าย = ข้อความลูกค้าหายก่อนถึงมือ AI → ต้องเห็นใน log (warning)
+        if (empty($buffer->peek($scope, $this->userId))) {
+            if ($buffer->wasRecentlyFlushed($scope, $this->userId)) {
+                Log::debug('ProcessBufferedChatMessageJob: buffer ว่าง (ตอบไปแล้ว) → skip', [
+                    'user_id' => $this->userId,
+                ]);
+            } else {
+                Log::warning('ProcessBufferedChatMessageJob: buffer หาย — ข้อความลูกค้ายังไม่ได้ตอบ', [
+                    'platform' => $this->platform,
+                    'user_id' => $this->userId,
+                    'window' => $this->windowSeconds,
+                ]);
+            }
+
+            return;
+        }
+
         // 🌙 (2026-06-22) fromFirstMessage=true → fixed window จากข้อความแรก (ไม่ reset / กันเกิน N วิ)
         if (! $buffer->isReadyToFlush($scope, $this->userId, $this->windowSeconds, true)) {
             Log::debug('ProcessBufferedChatMessageJob: buffer ยังใหม่ → skip', [

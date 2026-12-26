@@ -2,7 +2,6 @@
 
 namespace App\Services\Fortune;
 
-use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 
 /**
@@ -54,7 +53,7 @@ class ReplyTokenVault
         TakeoverSendGuard::bindReplyToken($replyToken, $platform, $userId);
 
         try {
-            Cache::put(self::key($platform, $userId), [
+            DurableCache::store()->put(self::key($platform, $userId), [
                 'token' => $replyToken,
                 'at' => now()->timestamp,
             ], self::TTL_SECONDS);
@@ -72,7 +71,7 @@ class ReplyTokenVault
     public static function take(string $platform, string $userId): ?string
     {
         try {
-            $data = Cache::pull(self::key($platform, $userId));
+            $data = DurableCache::store()->pull(self::key($platform, $userId));
 
             if (! is_array($data) || empty($data['token'])) {
                 return null;
@@ -105,7 +104,7 @@ class ReplyTokenVault
     public static function secondsLeft(string $platform, string $userId): ?int
     {
         try {
-            $data = Cache::get(self::key($platform, $userId));
+            $data = DurableCache::store()->get(self::key($platform, $userId));
 
             if (! is_array($data) || empty($data['token'])) {
                 return null;
@@ -127,7 +126,7 @@ class ReplyTokenVault
     public static function forget(string $platform, string $userId): void
     {
         try {
-            Cache::forget(self::key($platform, $userId));
+            DurableCache::store()->forget(self::key($platform, $userId));
         } catch (\Throwable $e) {
             Log::debug('ReplyTokenVault: forget fail (non-blocking)', ['error' => $e->getMessage()]);
         }
