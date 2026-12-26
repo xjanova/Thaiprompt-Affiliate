@@ -556,7 +556,8 @@ class FreshMarketService
     /**
      * ค้นหาสินค้าตามพิกัด + เงื่อนไข (เฉพาะสินค้าที่ผู้ซื้อเห็นได้)
      *
-     * @param  array  $filters  query, category_id (id หรือ slug), min_price, max_price, organic, sort
+     * @param  array  $filters  query, category_id (id หรือ slug), min_price, max_price, organic,
+     *                          sort (distance|recommended|newest|popular|price_asc|price_desc — ร้านที่เปิดอยู่ขึ้นก่อนเสมอ)
      */
     public function searchListings(float $lat, float $lng, ?float $radiusKm = null, array $filters = []): Collection
     {
@@ -591,15 +592,7 @@ class FreshMarketService
             $query->where('is_organic', true);
         }
 
-        match ($filters['sort'] ?? 'distance') {
-            'price_asc' => $query->orderBy('price', 'asc'),
-            'price_desc' => $query->orderBy('price', 'desc'),
-            'newest' => $query->orderBy('created_at', 'desc'),
-            'popular' => $query->orderBy('order_count', 'desc'),
-            default => null, // เรียงตามระยะทางจาก scope nearby อยู่แล้ว
-        };
-
-        return $query->limit(50)->get();
+        return $query->sortNearby($filters['sort'] ?? 'distance')->limit(50)->get();
     }
 
     /**

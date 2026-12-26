@@ -166,7 +166,9 @@ class HomeController extends Controller
                 (float) $request->input('lat'),
                 (float) $request->input('lng'),
                 $radius,
-                $request->user()
+                $request->user(),
+                30,
+                true // หน้าเว็บแสดงป้ายโฆษณา/แนะนำแล้ว จึงให้ขึ้นก่อนได้
             );
         } catch (\Throwable $e) {
             Log::error('FreshMarket web: ค้นหาร้านใกล้ฉันล้มเหลว', ['error' => $e->getMessage()]);
@@ -215,7 +217,8 @@ class HomeController extends Controller
                     'category_id' => $category,
                     'min_price' => $request->get('min_price'),
                     'max_price' => $request->get('max_price'),
-                    'sort' => $request->get('sort', 'distance'),
+                    // ค่าเริ่มต้น = ร้านโฆษณา/แนะนำ/ดาวเยอะในรัศมีขึ้นก่อน (การ์ดมีป้ายบอก) แล้วใกล้สุด
+                    'sort' => $request->get('sort', 'recommended'),
                     'organic' => $request->boolean('organic'),
                 ]
             );
@@ -451,13 +454,19 @@ class HomeController extends Controller
             );
         }
 
-        match ($request->get('sort', 'newest')) {
-            'price_asc' => $query->orderBy('price', 'asc'),
-            'price_desc' => $query->orderBy('price', 'desc'),
-            'popular' => $query->orderBy('order_count', 'desc'),
-            'distance' => null,
-            default => $query->latest(),
-        };
+        $sort = (string) $request->get('sort', 'newest');
+        if ($request->filled('lat') && $request->filled('lng')) {
+            // ใกล้ฉัน: ค่าเริ่มต้นยังเรียงตามระยะเหมือนเดิม เลือกราคา/ขายดีแล้วต้องมีผลจริง
+            $query->sortNearby($request->filled('sort') ? $sort : 'distance');
+        } else {
+            match ($sort) {
+                'price_asc' => $query->orderBy('price', 'asc'),
+                'price_desc' => $query->orderBy('price', 'desc'),
+                'popular' => $query->orderBy('order_count', 'desc'),
+                'distance' => null,
+                default => $query->latest(),
+            };
+        }
 
         $listings = $query->limit(50)->get();
 
@@ -1577,6 +1586,7 @@ class HomeController extends Controller
                 ->limit($limit * 2)
                 ->get()
                 ->filter(fn (FreshMarketSeller $s) => $s->isOpenNow())
+                ->sortBy(fn (FreshMarketSeller $s) => [$s->promoTier(), $s->promoRank()]) // เท่ากัน = ลำดับเดิมจากคิวรี
                 ->take($limit)
                 ->values();
 

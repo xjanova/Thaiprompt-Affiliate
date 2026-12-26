@@ -150,13 +150,19 @@ class FreshMarketApiController extends Controller
             $query->where('is_organic', true);
         }
 
-        match ($request->get('sort', 'newest')) {
-            'price_asc' => $query->orderBy('price', 'asc'),
-            'price_desc' => $query->orderBy('price', 'desc'),
-            'popular' => $query->orderBy('order_count', 'desc'),
-            'distance' => null,
-            default => $query->latest(),
-        };
+        $sort = (string) $request->get('sort', 'newest');
+        if ($request->filled('lat') && $request->filled('lng')) {
+            // ใกล้ฉัน: ค่าเริ่มต้นยังเรียงตามระยะเหมือนเดิม เลือกราคา/ขายดีแล้วต้องมีผลจริง (เดิมต่อท้ายระยะ = ไม่มีผล)
+            $query->sortNearby($request->filled('sort') ? $sort : 'distance');
+        } else {
+            match ($sort) {
+                'price_asc' => $query->orderBy('price', 'asc'),
+                'price_desc' => $query->orderBy('price', 'desc'),
+                'popular' => $query->orderBy('order_count', 'desc'),
+                'distance' => null,
+                default => $query->latest(),
+            };
+        }
 
         $perPage = max(1, min($request->integer('per_page', 20), 50));
         $listings = $query->paginate($perPage);

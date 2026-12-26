@@ -14,11 +14,13 @@
         ? (bool) $lcAttrs['shop_is_open']
         : ($lcSeller ? $lcSeller->isOpenNow() : true);
     $lcMobile = $lcSeller ? $lcSeller->isMobileShop() : false;
-    $lcDistance = array_key_exists('distance_km', $lcAttrs) && $lcAttrs['distance_km'] !== null ? (float) $lcAttrs['distance_km'] : null;
+    $lcDistance = array_key_exists('distance_km', $lcAttrs) && $lcAttrs['distance_km'] !== null ? round((float) $lcAttrs['distance_km'], 2) : null; // ปัดเท่ากับการ์ดร้าน ไม่งั้นร้านเดียวกันขึ้นคนละเลข
     $lcImage = $listing->primary_image;
     $lcDiscount = (float) $listing->discount_percentage;
     $lcHasOptions = (int) ($listing->option_groups_count ?? 0) > 0;
     $lcCashback = $listing->cashback_percent;
+    // เหตุผลที่ร้านขึ้นก่อน (โฆษณา/ไทยพร้อมแนะนำ/ดาวเยอะ) — โฆษณาต้องมีป้ายเสมอ
+    $lcRecommend = $lcSeller && ! $lcHideShop ? $lcSeller->recommendation() : null;
 @endphp
 <article data-tour="market.listing.card" class="sf-card">
     <a href="{{ route('taladsod.listing', $listing->slug) }}" aria-label="{{ $listing->title }}">
@@ -29,6 +31,9 @@
                 <span class="sf-noimg" aria-hidden="true">🥬</span>
             @endif
             <div class="sf-badges">
+                @if($lcRecommend)
+                    <span class="sf-badge {{ $lcRecommend['type'] === 'ad' ? 'sf-badge-ink' : 'sf-badge-deep' }}">@if($lcRecommend['type'] !== 'ad')<i class="fas {{ $lcRecommend['type'] === 'pick' ? 'fa-thumbs-up' : 'fa-star' }}" aria-hidden="true"></i> @endif{{ $lcRecommend['label'] }}</span>
+                @endif
                 @if($lcDiscount > 0)
                     <span class="sf-badge sf-badge-sale">-{{ (int) round($lcDiscount) }}%</span>
                 @endif

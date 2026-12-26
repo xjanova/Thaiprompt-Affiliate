@@ -3200,6 +3200,10 @@ Route::prefix('fresh-market')->name('fresh-market.')->group(function () {
     Route::post('/sellers/{seller}/gp-free', [FreshMarketController::class, 'updateSellerGpFree'])
         ->middleware('throttle:30,1,admin-fm-gp-free')
         ->name('sellers.gp-free');
+    // 📣 (2026-12-26) ให้ร้านขึ้นก่อน: โฆษณา / แอดมินเลือก (มีวันเริ่ม-สิ้นสุด + บันทึกประวัติ)
+    Route::post('/sellers/{seller}/promo', [FreshMarketController::class, 'updateSellerPromo'])
+        ->middleware('throttle:30,1,admin-fm-promo')
+        ->name('sellers.promo');
 
     // สินค้า
     Route::get('/listings', [FreshMarketController::class, 'listings'])->name('listings');
