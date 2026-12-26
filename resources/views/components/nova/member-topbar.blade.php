@@ -5,6 +5,7 @@
  |
  | props: menus  array   เมนูที่ MenuService::getMenuForRole() คืนมา (layout ส่งให้ ไม่ต้องดึงซ้ำ)
  |        area   string  'user' (สมาชิก) | 'seller' (ร้านค้า — กระเป๋า/แจ้งเตือน/โปรไฟล์ชี้ route ของร้าน ไม่แสดงตะกร้า)
+ |                       | 'rider' (แผงไรเดอร์ — กระเป๋าไรเดอร์ ไม่แสดงตะกร้า)
  --}}
 @props(['menus' => [], 'area' => 'user'])
 @php
@@ -12,11 +13,16 @@
 
     $nvmUser = auth()->user();
     $nvmIsSeller = $area === 'seller';
+    $nvmIsRider = $area === 'rider';
     $nvmRoute = fn (string $name) => NvmRoute::has($name) ? route($name) : null;
 
     // ยอดกระเป๋าเงินจริงอยู่ที่ตาราง wallets (users ไม่มีคอลัมน์ wallet_balance)
-    // อยู่หน้าร้านค้า = ยอดกระเป๋าร้าน e-commerce · หน้าสมาชิก = กระเป๋าส่วนตัว
-    $nvmWallet = (float) (($nvmIsSeller ? $nvmUser?->shopWallet : $nvmUser?->wallet)?->balance ?? 0);
+    // อยู่หน้าร้านค้า = ยอดกระเป๋าร้าน e-commerce · แผงไรเดอร์ = กระเป๋าไรเดอร์ · หน้าสมาชิก = กระเป๋าส่วนตัว
+    $nvmWallet = (float) ((match (true) {
+        $nvmIsSeller => $nvmUser?->shopWallet,
+        $nvmIsRider => $nvmUser?->riderWallet,
+        default => $nvmUser?->wallet,
+    })?->balance ?? 0);
 
     // จำนวนแจ้งเตือนที่ยังไม่อ่าน — ถ้านับไม่ได้ (ตาราง/scope มีปัญหา) ก็ไม่แสดงตัวเลข ดีกว่าทำหน้าพัง
     try {
@@ -32,8 +38,10 @@
     // สลับแดชบอร์ด (ชุดเดียวกับแถบบนธีม V4)
     $nvmCanAdmin = $nvmUser && $nvmUser->hasRole(['admin', 'super_admin']);
     $nvmCanSeller = $nvmUser && $nvmUser->hasRole(['seller', 'super_admin']);
-    // อยู่หน้าร้านค้า → ลิงก์สลับไปบัญชีสมาชิกเสมอ (ทุกคนที่ล็อกอินมีพื้นที่สมาชิก)
-    $nvmCanUser = $nvmIsSeller && $nvmUser;
+    // อยู่หน้าร้านค้า/แผงไรเดอร์ → ลิงก์สลับไปบัญชีสมาชิกเสมอ (ทุกคนที่ล็อกอินมีพื้นที่สมาชิก)
+    $nvmCanUser = ($nvmIsSeller || $nvmIsRider) && $nvmUser;
+    // เคยสมัครไรเดอร์แล้ว → มีทางลัดเข้าแผงไรเดอร์จากหน้าสมาชิกและหน้าร้าน
+    $nvmCanRider = ! $nvmIsRider && \App\Support\RiderPanel::riderOf($nvmUser) !== null;
 
     // รายการค้นหาเมนู: เมนูเดี่ยว + เมนูย่อยที่มีลิงก์จริง (ข้ามเส้นคั่น/หัวข้อ)
     $nvmSearch = [];
@@ -53,18 +61,27 @@
 
     // ฝั่งร้านค้าไม่แสดงตะกร้า (หน้าจัดการร้านไม่ได้ใช้ซื้อของ) และชี้กระเป๋า/แจ้งเตือน/โปรไฟล์ไปหน้าของร้าน
     // ฝั่งร้านแสดงยอดกระเป๋าร้าน e-commerce ฝั่งสมาชิกแสดงกระเป๋าส่วนตัว
-    $nvmCartUrl = $nvmIsSeller ? null : $nvmRoute('cart.index');
-    $nvmCartCountUrl = $nvmIsSeller ? null : $nvmRoute('cart.count');
-    $nvmWalletUrl = $nvmRoute($nvmIsSeller ? 'seller.wallet.index' : 'user.wallet.index');
+    $nvmCartUrl = $nvmIsSeller || $nvmIsRider ? null : $nvmRoute('cart.index');
+    $nvmCartCountUrl = $nvmCartUrl ? $nvmRoute('cart.count') : null;
+    $nvmWalletUrl = $nvmRoute(match ($area) { 'seller' => 'seller.wallet.index', 'rider' => 'user.rider.earnings', default => 'user.wallet.index' });
     $nvmNotiUrl = $nvmRoute($nvmIsSeller ? 'seller.notifications.index' : 'user.notifications.index');
     $nvmProfileUrl = $nvmRoute($nvmIsSeller ? 'seller.profile' : 'user.profile');
-    $nvmSettingsUrl = $nvmRoute($nvmIsSeller ? 'seller.settings' : 'user.settings');
-    $nvmSearchPh = $nvmIsSeller ? 'ค้นหาเมนูร้าน เช่น เพิ่มสินค้า คำสั่งซื้อ…' : 'ค้นหาเมนู เช่น ถอนเงิน ทีมของฉัน…';
+    $nvmSettingsUrl = $nvmRoute(match ($area) { 'seller' => 'seller.settings', 'rider' => 'user.rider.settings', default => 'user.settings' });
+    $nvmSearchPh = match ($area) {
+        'seller' => 'ค้นหาเมนูร้าน เช่น เพิ่มสินค้า คำสั่งซื้อ…',
+        'rider' => 'ค้นหาเมนูไรเดอร์ เช่น รายได้ เอกสาร…',
+        default => 'ค้นหาเมนู เช่น ถอนเงิน ทีมของฉัน…',
+    };
+    $nvmRoleText = match (true) {
+        $nvmIsSeller => 'ร้านค้าของฉัน',
+        $nvmIsRider => 'แผงไรเดอร์',
+        default => $nvmRankName ? 'ระดับ'.$nvmRankName : 'สมาชิก',
+    };
 @endphp
 
 <header class="nvm-top">
     <div class="nvm-top__in">
-        <button class="nvm-ibtn nvm-top__burger" type="button" @if($nvmIsSeller) data-tour="shop.nav.burger" @endif @click="openMenu()" aria-label="เปิดเมนู" aria-controls="nvm-side" :aria-expanded="menuOpen">
+        <button class="nvm-ibtn nvm-top__burger" type="button" @if($nvmIsSeller) data-tour="shop.nav.burger" @elseif($nvmIsRider) data-tour="rider.nav" @endif @click="openMenu()" aria-label="เปิดเมนู" aria-controls="nvm-side" :aria-expanded="menuOpen">
             <svg class="nvm-ico"><use href="#nvm-i-menu"/></svg>
         </button>
 
@@ -95,7 +112,7 @@
             @if($nvmWalletUrl)
                 <a class="nvm-wchip" href="{{ $nvmWalletUrl }}" title="กระเป๋าเงิน" @if($nvmIsSeller) data-tour="shop.nav.balance" @endif>
                     <img src="{{ asset('images/nova/icons/wallet.webp') }}" alt="" width="30" height="30">
-                    <span><small>ยอดเงิน</small><b class="nvm-num">฿{{ number_format($nvmWallet, 2) }}</b></span>
+                    <span><small>{{ $nvmIsRider ? 'กระเป๋าไรเดอร์' : 'ยอดเงิน' }}</small><b class="nvm-num">฿{{ number_format($nvmWallet, 2) }}</b></span>
                 </a>
             @endif
 
@@ -134,7 +151,7 @@
                         </span>
                         <span class="nvm-me__txt">
                             <b>{{ $nvmUser->name }}</b>
-                            <small>{{ $nvmIsSeller ? 'ร้านค้าของฉัน' : ($nvmRankName ? 'ระดับ'.$nvmRankName : 'สมาชิก') }}</small>
+                            <small>{{ $nvmRoleText }}</small>
                         </span>
                     </button>
 
@@ -150,13 +167,16 @@
                             </span>
                         </div>
 
-                        @if($nvmCanAdmin || ($nvmCanSeller && ! $nvmIsSeller) || $nvmCanUser)
+                        @if($nvmCanAdmin || ($nvmCanSeller && ! $nvmIsSeller) || $nvmCanUser || $nvmCanRider)
                             <div class="nvm-drop__label nvm-latin">สลับแดชบอร์ด</div>
                             @if($nvmCanAdmin && $nvmRoute('admin.dashboard'))
                                 <a class="nvm-drop__item" href="{{ route('admin.dashboard') }}" role="menuitem"><svg class="nvm-ico"><use href="#nvm-i-swap"/></svg>หลังบ้านแอดมิน</a>
                             @endif
                             @if($nvmCanSeller && ! $nvmIsSeller && $nvmRoute('seller.dashboard'))
                                 <a class="nvm-drop__item" href="{{ route('seller.dashboard') }}" role="menuitem"><svg class="nvm-ico"><use href="#nvm-i-store"/></svg>ร้านค้าของฉัน</a>
+                            @endif
+                            @if($nvmCanRider && $nvmRoute('user.rider.dashboard'))
+                                <a class="nvm-drop__item" href="{{ route('user.rider.dashboard') }}" role="menuitem"><svg class="nvm-ico"><use href="#nvm-i-scooter"/></svg>แผงไรเดอร์</a>
                             @endif
                             @if($nvmCanUser && $nvmRoute('user.dashboard'))
                                 <a class="nvm-drop__item" href="{{ route('user.dashboard') }}" role="menuitem"><svg class="nvm-ico"><use href="#nvm-i-user"/></svg>บัญชีสมาชิก</a>
@@ -168,7 +188,7 @@
                             <a class="nvm-drop__item" href="{{ $nvmProfileUrl }}" role="menuitem"><svg class="nvm-ico"><use href="#nvm-i-user"/></svg>โปรไฟล์</a>
                         @endif
                         @if($nvmSettingsUrl)
-                            <a class="nvm-drop__item" href="{{ $nvmSettingsUrl }}" role="menuitem"><svg class="nvm-ico"><use href="#nvm-i-gear"/></svg>{{ $nvmIsSeller ? 'ตั้งค่าร้าน' : 'ตั้งค่าบัญชี' }}</a>
+                            <a class="nvm-drop__item" href="{{ $nvmSettingsUrl }}" role="menuitem"><svg class="nvm-ico"><use href="#nvm-i-gear"/></svg>{{ match ($area) { 'seller' => 'ตั้งค่าร้าน', 'rider' => 'ตั้งค่าไรเดอร์', default => 'ตั้งค่าบัญชี' } }}</a>
                         @endif
                         <a class="nvm-drop__item" href="{{ url('/') }}" role="menuitem"><svg class="nvm-ico"><use href="#nvm-i-home"/></svg>ไปหน้าแรก</a>
                         <hr>

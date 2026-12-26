@@ -550,7 +550,7 @@ class RiderJobLifecycleTest extends TestCase
         $reply = (new \ReflectionMethod($manager, 'handleCommand'))
             ->invoke($manager, 'rider', $user->line_user_id, $conversation, []);
 
-        $this->assertStringContainsString('/user/rider/register', $reply['text']);
+        $this->assertStringContainsString('/rider/register', $reply['text']);
         $this->assertFalse(Rider::where('user_id', $user->id)->exists(), 'ห้ามสร้าง Rider ครึ่งๆ กลางๆ จากแชท');
     }
 

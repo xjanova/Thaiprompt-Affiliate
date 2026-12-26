@@ -136,7 +136,7 @@ class HandoverGatingTest extends TestCase
             $this->assertSame('pending', $job->fresh()->status, 'rider build '.var_export($build, true));
         }
 
-        // หน้าเว็บ /user/rider (แม้แนบ header มา ก็ไม่ใช่แอป)
+        // หน้าเว็บ /rider (แม้แนบ header มา ก็ไม่ใช่แอป)
         $job = $this->pendingShopJob(43);
         $this->actingAs($this->makeRider()->user)
             ->postJson(route('user.rider.jobs.accept', $job), [], ['X-App-Build' => '44'])

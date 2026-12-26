@@ -7,13 +7,9 @@
            vehicle_type, vehicle_plate (บังคับเมื่อมอเตอร์ไซค์/รถยนต์), vehicle_brand, vehicle_color, pdpa_consent
     สำเร็จ → หน้าอัปโหลดเอกสาร (user.rider.documents)
 --}}
-@extends('layouts.user-nova')
+@extends('layouts.rider-nova')
 
 @section('title', $pageTitle ?? 'สมัครเป็นไรเดอร์')
-
-@push('styles')
-    <link rel="stylesheet" href="{{ asset('theme-nova/member/rider.css') }}?v={{ filemtime(public_path('theme-nova/member/rider.css')) }}">
-@endpush
 
 @php
     $ui = \App\Support\RiderWebUi::class;
@@ -46,8 +42,6 @@
 
 @section('content')
 <div class="nvm-stack">
-    @include('user.rider.partials.nav', ['rider' => $rider, 'active' => 'register'])
-
     {{-- ── หัวหน้า: ชวนมาเป็นไรเดอร์ ──────────────────────────── --}}
     <section class="nvm-ph" aria-labelledby="nvm-rd-reg-h">
         <div class="nvm-ph__in">

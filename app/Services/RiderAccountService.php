@@ -17,7 +17,7 @@ use Illuminate\Support\Facades\Storage;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
- * บัญชีไรเดอร์ (ใช้ร่วมกันระหว่าง API แอป, หน้าเว็บ /user/rider และหลังบ้านแอดมิน)
+ * บัญชีไรเดอร์ (ใช้ร่วมกันระหว่าง API แอป, หน้าเว็บ /rider และหลังบ้านแอดมิน)
  *
  * - สมัคร / สมัครใหม่หลังถูกปฏิเสธ / แก้ใบสมัครระหว่างรอตรวจ
  * - เอกสาร: เก็บบน private disk ('local' = storage/app) เท่านั้น — ห้ามอยู่บน public disk (PDPA)

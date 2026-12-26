@@ -1436,7 +1436,7 @@ return [
             'permissions' => [],
         ],
 
-        // 🏍️ หน้าเว็บไรเดอร์ /user/rider — ยังไม่สมัครจะถูกพาไปหน้าสมัคร / รอตรวจไปหน้าสถานะเอง
+        // 🏍️ ทางเข้าแผงไรเดอร์ /rider (เมนูของแผงอยู่ที่กลุ่ม 'rider' ด้านล่าง) — ยังไม่สมัครจะถูกพาไปหน้าสมัคร / รอตรวจไปหน้าสถานะเอง
         [
             'id' => 'rider',
             'label' => 'ไรเดอร์',
@@ -1484,6 +1484,119 @@ return [
             'route' => 'user.classroom.index',
             'order' => 7.65,
             'permissions' => [],
+        ],
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | แผงไรเดอร์ (/rider) — แยกจากเมนูสมาชิก
+    |--------------------------------------------------------------------------
+    | เมนูเปลี่ยนตามขั้นของการเป็นไรเดอร์ (condition rider* ใน MenuService) · strict_condition = แอดมินก็เห็นตามขั้นจริงของตัวเอง
+    | แถบล่างมือถือของแผงนี้อยู่ที่ App\Support\RiderPanel::tabs()
+    */
+    'rider' => [
+        [
+            'id' => 'dashboard',
+            'label' => 'แดชบอร์ด',
+            'icon' => 'fas fa-gauge-high',
+            'route' => 'user.rider.dashboard',
+            'order' => 1,
+            'permissions' => [],
+            'condition' => 'riderWorking',
+            'strict_condition' => true,
+        ],
+        [
+            'id' => 'jobs',
+            'label' => 'งานของฉัน',
+            'icon' => 'fas fa-motorcycle',
+            'route' => 'user.rider.jobs',
+            'order' => 2,
+            'permissions' => [],
+            'condition' => 'riderWorking',
+            'strict_condition' => true,
+        ],
+        [
+            'id' => 'earnings',
+            'label' => 'รายได้และถอนเงิน',
+            'icon' => 'fas fa-sack-dollar',
+            'route' => 'user.rider.earnings',
+            'order' => 3,
+            'permissions' => [],
+            'condition' => 'riderWorking',
+            'strict_condition' => true,
+        ],
+        [
+            'id' => 'status',
+            'label' => 'สถานะใบสมัคร',
+            'icon' => 'fas fa-hourglass-half',
+            'route' => 'user.rider.status',
+            'order' => 1,
+            'permissions' => [],
+            'condition' => 'riderApplying',
+            'strict_condition' => true,
+        ],
+        [
+            'id' => 'apply',
+            'label' => 'สมัครเป็นไรเดอร์',
+            'icon' => 'fas fa-user-plus',
+            'route' => 'user.rider.register',
+            'order' => 2,
+            'permissions' => [],
+            'condition' => 'riderNone',
+            'strict_condition' => true,
+        ],
+        [
+            'id' => 'application',
+            'label' => 'แก้ไขใบสมัคร',
+            'icon' => 'fas fa-file-pen',
+            'route' => 'user.rider.register',
+            'order' => 2,
+            'permissions' => [],
+            'condition' => 'riderApplying',
+            'strict_condition' => true,
+        ],
+        [
+            'id' => 'card',
+            'label' => 'บัตรไรเดอร์',
+            'icon' => 'fas fa-id-badge',
+            'route' => 'user.rider.card',
+            'order' => 4,
+            'permissions' => [],
+            'condition' => 'riderApproved',
+            'strict_condition' => true,
+        ],
+        [
+            'id' => 'documents',
+            'label' => 'เอกสาร',
+            'icon' => 'fas fa-folder-open',
+            'route' => 'user.rider.documents',
+            'order' => 5,
+            'permissions' => [],
+            'condition' => 'riderAny',
+            'strict_condition' => true,
+        ],
+        [
+            'id' => 'settings',
+            'label' => 'ตั้งค่า',
+            'icon' => 'fas fa-sliders',
+            'route' => 'user.rider.settings',
+            'order' => 6,
+            'permissions' => [],
+            'condition' => 'riderWorking',
+            'strict_condition' => true,
+        ],
+        [
+            'id' => 'help',
+            'label' => 'ช่วยเหลือ',
+            'icon' => 'fas fa-life-ring',
+            'route' => null,
+            'order' => 9,
+            'permissions' => [],
+            'submenu' => [
+                ['label' => 'ห้องเรียนไรเดอร์', 'route' => 'user.classroom.index'],
+                ['label' => 'แจ้งปัญหาถึงทีมงาน', 'route' => 'user.tickets.create'],
+                ['label' => 'บล็อกและรายงาน', 'route' => 'user.moderation.index'],
+            ],
         ],
     ],
 

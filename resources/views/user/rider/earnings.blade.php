@@ -4,13 +4,9 @@
     ตัวแปร: rider, period, periodOptions, summary (ชุดเดียวกับ API /rider/earnings), dailyEarnings, monthlyEarnings,
             walletBalance, recentJobs (paginator ของงานที่สำเร็จ), kyc{status, verified, required_for_withdrawal}, pageTitle
 --}}
-@extends('layouts.user-nova')
+@extends('layouts.rider-nova')
 
 @section('title', $pageTitle ?? 'รายได้ไรเดอร์')
-
-@push('styles')
-    <link rel="stylesheet" href="{{ asset('theme-nova/member/rider.css') }}?v={{ filemtime(public_path('theme-nova/member/rider.css')) }}">
-@endpush
 
 @php
     $ui = \App\Support\RiderWebUi::class;
@@ -33,8 +29,6 @@
 
 @section('content')
 <div class="nvm-stack">
-    @include('user.rider.partials.nav', ['rider' => $rider, 'active' => 'earnings'])
-
     {{-- ── ยอดรายได้ตามช่วงเวลา ─────────────────────────────────── --}}
     <section class="nvm-ph" aria-labelledby="nvm-rd-earn-h">
         <div class="nvm-ph__in">

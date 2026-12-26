@@ -8,13 +8,9 @@
             ไม่มี JS → ฟอร์มส่งแบบปกติแล้ว redirect กลับพร้อมข้อความ (ระบบเดิมรองรับทั้งสองแบบ)
     ไฟล์อยู่บน private disk — รูปเปิดผ่าน user.rider.documents.file เท่านั้น
 --}}
-@extends('layouts.user-nova')
+@extends('layouts.rider-nova')
 
 @section('title', $pageTitle ?? 'เอกสารไรเดอร์')
-
-@push('styles')
-    <link rel="stylesheet" href="{{ asset('theme-nova/member/rider.css') }}?v={{ filemtime(public_path('theme-nova/member/rider.css')) }}">
-@endpush
 
 @php
     $ui = \App\Support\RiderWebUi::class;
@@ -47,8 +43,6 @@
 
 @section('content')
 <div class="nvm-stack" x-data="rdDocuments({{ \Illuminate\Support\Js::from($docCfg) }})" @keydown.escape.window="confirmType = null">
-    @include('user.rider.partials.nav', ['rider' => $rider, 'active' => 'documents'])
-
     {{-- ── หัวหน้า: ความคืบหน้าเอกสารที่ต้องมี ─────────────────── --}}
     <section class="nvm-ph" aria-labelledby="nvm-rd-doc-h">
         <div class="nvm-ph__in">

@@ -31,7 +31,7 @@ class EvePageMapTest extends TestCase
         'cart.count', 'cart.mini', 'user.zone-map.data', 'user.wallet.withdraw.preview', 'user.wallet.balance-ajax',
         'user.crypto-wallet.prices', 'user.notifications.unread', 'user.notifications.immediate',
         'user.ranks.widget-data', 'user.ranks.id-card.photo', 'user.business-card.photo', 'user.mlm.genealogy-data',
-        'user.fortune-referral.tree-data', 'user.video-coins.balance-ajax', 'user.rider.card.photo', 'user.favorite-riders.data',
+        'user.fortune-referral.tree-data', 'user.video-coins.balance-ajax', 'user.rider.card.photo', 'user.rider.live', 'user.rider-moved', 'user.favorite-riders.data',
         'seller.marketing.cooldown-status', 'seller.wallet.withdraw.preview', 'seller.store.layout.preview',
         'seller.notifications.unread', 'seller.notifications.immediate', 'seller.pos.labels.preview',
         'taladsod.cart.data', 'taladsod.cart.quote', 'taladsod.seller.orders.poll', 'qr-barcode.products',

@@ -2,18 +2,12 @@
     บัตรไรเดอร์ (user.rider.card) — User\IdCardController::rider เฉพาะไรเดอร์ที่อนุมัติแล้ว
     ตัวแปร: $rider, $card (ชุดข้อมูลของตัววาด), $fontsUrl · แบบบัตรแอดมินเป็นคนเลือก
 --}}
-@extends('layouts.user-nova')
+@extends('layouts.rider-nova')
 
 @section('title', 'บัตรไรเดอร์')
 
-@push('styles')
-    <link rel="stylesheet" href="{{ asset('theme-nova/member/rider.css') }}?v={{ filemtime(public_path('theme-nova/member/rider.css')) }}">
-@endpush
-
 @section('content')
 <div class="nvm-stack">
-    @include('user.rider.partials.nav', ['rider' => $rider, 'active' => 'card'])
-
     <section class="nvm-ph" aria-labelledby="nvm-rd-card-h">
         <div class="nvm-ph__in">
             <div class="nvm-ph__txt">

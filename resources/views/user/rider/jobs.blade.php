@@ -5,13 +5,9 @@
             historyItems (JobSummary[]), canAcceptJobs, blockReason, pageTitle
     (2026-10-13) อ่านอย่างเดียว — รับงาน/ทำงานส่งในแอป Thai Prompt APP เท่านั้น
 --}}
-@extends('layouts.user-nova')
+@extends('layouts.rider-nova')
 
 @section('title', $pageTitle ?? 'งานไรเดอร์')
-
-@push('styles')
-    <link rel="stylesheet" href="{{ asset('theme-nova/member/rider.css') }}?v={{ filemtime(public_path('theme-nova/member/rider.css')) }}">
-@endpush
 
 @php
     $tabs = [
@@ -34,8 +30,6 @@
 
 @section('content')
 <div class="nvm-stack">
-    @include('user.rider.partials.nav', ['rider' => $rider, 'active' => 'jobs'])
-
     {{-- ── รับงานได้ในแอปเท่านั้น (2026-10-13) ─────────────────── --}}
     @include('user.rider.partials.app-only-banner', ['appOnlyNote' => 'หน้านี้ดูงานใกล้คุณ งานที่กำลังส่ง และประวัติงานได้ — กดรับงานและอัปเดตสถานะงานในแอป'])
 

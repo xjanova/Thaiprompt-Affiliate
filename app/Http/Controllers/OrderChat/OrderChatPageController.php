@@ -32,7 +32,7 @@ class OrderChatPageController extends Controller
         }
 
         $path = match ($context->roleOf($userId)) {
-            PartyCatalog::ROLE_RIDER => $context->riderJob ? '/user/rider/jobs/'.$context->riderJob->id : '/user/rider',
+            PartyCatalog::ROLE_RIDER => $context->riderJob ? '/rider/jobs/'.$context->riderJob->id : '/rider',
             PartyCatalog::ROLE_STORE => $type === 'shop' ? '/seller/orders/'.$order : '/taladsod/seller/orders/'.$order,
             default => $type === 'shop' ? '/orders/'.$order : '/taladsod/orders/'.$order,
         };

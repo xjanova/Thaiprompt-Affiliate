@@ -5,13 +5,9 @@
     (2026-10-13) owner ตัดสิน: รับงาน/คืนงาน/อัปเดตสถานะ/ส่งมอบ/ส่งไม่สำเร็จ ทำในแอป Thai Prompt APP เท่านั้น
     → ไม่มีฟอร์มทำงานบนเว็บแล้ว (route เดิมตอบ APP_ONLY) — งานที่ยังเปิด/กำลังส่ง แสดงแบนเนอร์ดาวน์โหลดแอป
 --}}
-@extends('layouts.user-nova')
+@extends('layouts.rider-nova')
 
 @section('title', $pageTitle ?? 'รายละเอียดงาน')
-
-@push('styles')
-    <link rel="stylesheet" href="{{ asset('theme-nova/member/rider.css') }}?v={{ filemtime(public_path('theme-nova/member/rider.css')) }}">
-@endpush
 
 @php
     $ui = \App\Support\RiderWebUi::class;
@@ -66,8 +62,6 @@
 
 @section('content')
 <div class="nvm-stack">
-    @include('user.rider.partials.nav', ['rider' => $rider, 'active' => 'jobs'])
-
     {{-- ── หัวงาน ─────────────────────────────────────────────── --}}
     <section class="nvm-ph" aria-labelledby="nvm-rd-job-h">
         <div class="nvm-ph__in">
