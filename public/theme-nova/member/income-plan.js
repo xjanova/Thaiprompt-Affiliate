@@ -6,7 +6,10 @@
  *   ค่าส่ง        = DeliveryFeeCalculator::quoteForDistance + split
  *   ค่าแนะนำ 5 ชั้น = MlmCommissionService::levelAmountFor (ปัดลงเป็นสตางค์)
  *   ส่วนแบ่ง GP     = GpSplitService::planForBuyer (ปัดลงเป็นสตางค์ต่อชั้น)
+ *   ค่าส่ง/ค่าหิ้ว   = GpSplitService::splitRiderFee (ครึ่งหนึ่งของส่วนที่ระบบหัก แบ่งด้วยสัดส่วนเดียวกับ GP)
  *   ถอนเงิน       = WalletSetting::calculateWithdrawalFee + WithdrawalTaxService (ภาษีตามที่มาของเงิน)
+ *
+ * NVM_PLAN.gp มีบางคีย์หรือไม่มีก็ได้ ทุกสูตรต้องรับทั้งสองแบบ (ดู IncomePlanRates::forAudience)
  *
  * ส่วนบนเป็นฟังก์ชันล้วน (ไม่แตะหน้าเว็บ) ส่วนล่างเป็น Alpine component
  */
@@ -54,27 +57,140 @@
         return { levels: out, total: out.reduce(function (a, b) { return a + b; }, 0), capped: capped };
     }
 
-    /** GP ก้อนหนึ่งแบ่งเป็นสามส่วน + ส่วนของแต่ละชั้นในก้อนสายงาน */
+    /** GP ก้อนหนึ่งแบ่งตามสัดส่วน + ส่วนของแต่ละชั้นในก้อนสายงาน · เศษสตางค์อยู่กับ system */
     function splitGp(rates, gp) {
-        var zone = floor2(gp * rates.zone / 100);
+        var zone = floor2(gp * num(rates.zone) / 100);
+        var lead = floor2(gp * num(rates.lead) / 100);
         var team = floor2(gp * rates.team / 100);
         return {
             gp: gp,
             zone: zone,
+            lead: lead,
             team: team,
-            system: round2(gp - zone - team),
+            system: round2(gp - zone - lead - team),
             levels: rates.levels.map(function (row) { return { level: row.level, share: row.share, amount: floor2(team * row.share / 100) }; })
         };
     }
 
-    /** ปันผลสายงานต่อเดือน: คนในชั้น × ยอดซื้อต่อคน */
-    function teamDividend(rates, counts, spend, gpRate) {
-        var each = splitGp(rates, round2(num(spend) * num(gpRate) / 100));
-        var rows = each.levels.map(function (row, i) {
-            var people = Math.round(num(counts[i]));
-            return { level: row.level, share: row.share, people: people, each: row.amount, total: round2(row.amount * people) };
+    /** ค่าเที่ยวหรือค่าหิ้วหนึ่งงาน: ไรเดอร์ได้ก่อน แล้วครึ่งหนึ่งของส่วนที่ระบบหักแบ่งด้วยสัดส่วนเดียวกับ GP */
+    function splitTrip(plan, fee) {
+        fee = round2(num(fee));
+        var rider = round2(fee * plan.rider.share / 100);
+        var kept = round2(fee - rider);
+        var pool = plan.trip.enabled ? Math.floor(Math.round(kept * 100) * plan.trip.pool / 100) / 100 : 0;
+        var split = splitGp(plan.gp, pool);
+        split.fee = fee;
+        split.rider = rider;
+        split.kept = kept;
+        split.pool = pool;
+        split.system = round2(kept - split.zone - split.lead - split.team);
+        return split;
+    }
+
+    /**
+     * หนึ่งออเดอร์ เงินแต่ละก้อนไปหาใครเท่าไร (คิดแบบทุกชั้นมีคนรับครบ)
+     *
+     * kind: online = ร้าน e-commerce · fresh = ตลาดไทยพร้อม (ไม่มี PV) · errand = ฝากซื้อ (ไม่มี GP และ PV)
+     * @returns {{gpRate, gross, base, fee, sources, to, levels, pv}} sources[ก้อนเงิน][ผู้รับ] = บาท · to[ผู้รับ] = บาทรวม
+     */
+    function orderFlow(plan, order) {
+        var shop = order.kind !== 'errand';
+        var pkg = plan.shop.packages.find(function (p) { return p.slug === order.pkg; }) || plan.shop.packages[0];
+        var gpRate = !shop || order.firstMonth ? 0 : (order.kind === 'fresh' ? plan.shop.fresh_rate : pkg.rate);
+        var price = shopPrice(plan.shop, order.price, gpRate, false);
+        var gross = shop ? price.gp : 0;
+        var base = round2(Math.max(0, gross - num(order.promo)));
+        var hasTrip = !shop || order.rider;
+        var fee = hasTrip ? riderJob(plan.rider, order.km).fee : 0;
+        if (!shop) fee = Math.max(fee, plan.trip.errand_min);
+
+        var gp = splitGp(plan.gp, base), trip = splitTrip(plan, fee), errand = splitTrip(plan, shop ? 0 : order.fee);
+        var pv = order.kind === 'online' && plan.pv.enabled ? num(order.pv) : 0;
+        var referral = teamPv(plan.pv, plan.pv.levels.map(function () { return 1; }), pv, 1).total;
+
+        var pick = function (s, rider) { return { rider: rider, team: s.team, referral: 0, zone: s.zone, lead: s.lead, system: s.system, pool: 0 }; };
+        var sources = {
+            gp: pick(gp, 0),
+            trip: pick(trip, trip.rider),
+            errand: pick(errand, errand.rider),
+            pv: { rider: 0, team: 0, referral: referral, zone: 0, lead: 0, system: 0, pool: round2(Math.max(0, pv - referral)) }
+        };
+        var to = {}, from = {};
+        Object.keys(sources).forEach(function (key) {
+            from[key] = 0;
+            Object.keys(sources[key]).forEach(function (who) {
+                to[who] = round2((to[who] || 0) + sources[key][who]);
+                from[key] = round2(from[key] + sources[key][who]);
+            });
         });
-        return { rows: rows, perPersonGp: each.gp, total: round2(rows.reduce(function (a, r) { return a + r.total; }, 0)) };
+        return {
+            gpRate: gpRate, gross: gross, base: base, fee: fee, online: shop ? price.online : num(order.price), pv: pv,
+            sources: sources, from: from, to: to,
+            levels: gp.levels.map(function (row, i) {
+                return { level: row.level, share: row.share, gp: row.amount, trip: round2(trip.levels[i].amount + errand.levels[i].amount) };
+            })
+        };
+    }
+
+    /** ส่วนแบ่งทีมต่อเดือนจากออเดอร์แบบเดียวกัน: คนในชั้น × ออเดอร์ต่อคน × ส่วนของชั้นต่อออเดอร์ */
+    function teamMonth(flow, counts, orders) {
+        var times = Math.round(num(orders));
+        var rows = flow.levels.map(function (row, i) {
+            var people = Math.round(num(counts[i]));
+            var gp = round2(row.gp * times * people), trip = round2(row.trip * times * people);
+            return { level: row.level, share: row.share, people: people, each: round2((row.gp + row.trip) * times), gp: gp, trip: trip, total: round2(gp + trip) };
+        });
+        return { rows: rows, total: round2(rows.reduce(function (a, r) { return a + r.total; }, 0)) };
+    }
+
+    /**
+     * เส้นทางเงินสำหรับแผนภาพ: ทุกแถวสูงเท่ากัน (ป้ายไม่ชนกัน) ความหนาของเส้นตามจำนวนบาท
+     *
+     * @returns {{height, paths, bars}} paths['gp>team'] = d ของ <path> · bars = แท่งหัวท้าย {y, h}
+     */
+    function flowPaths(flow, sourceKeys, targetKeys, slot) {
+        var height = slot * Math.max(targetKeys.length, sourceKeys.length, 1);
+        var sSlot = height / Math.max(1, sourceKeys.length), tSlot = height / Math.max(1, targetKeys.length);
+        var maxS = Math.max.apply(null, sourceKeys.map(function (k) { return flow.from[k]; }).concat(0));
+        var maxT = Math.max.apply(null, targetKeys.map(function (k) { return flow.to[k]; }).concat(0));
+        var scale = Math.min(maxS > 0 ? sSlot * .8 / maxS : 0, maxT > 0 ? tSlot * .8 / maxT : 0) || 0;
+        var thick = function (v) { return v > 0 ? Math.max(1.5, v * scale) : 0; };
+        var sum = function (list) { return list.reduce(function (a, v) { return a + v; }, 0); };
+        var paths = {}, bars = {}, sy = {}, ty = {};
+        sourceKeys.forEach(function (s, i) {
+            var h = sum(targetKeys.map(function (t) { return thick(flow.sources[s][t]); }));
+            sy[s] = sSlot * (i + .5) - h / 2;
+            bars['from-' + s] = { y: sy[s], h: h };
+        });
+        targetKeys.forEach(function (t, i) {
+            var h = sum(sourceKeys.map(function (s) { return thick(flow.sources[s][t]); }));
+            ty[t] = tSlot * (i + .5) - h / 2;
+            bars['to-' + t] = { y: ty[t], h: h };
+        });
+        sourceKeys.forEach(function (s) {
+            targetKeys.forEach(function (t) {
+                var h = thick(flow.sources[s][t]);
+                if (!h) return;
+                var a = sy[s], b = ty[t];
+                sy[s] += h;
+                ty[t] += h;
+                var f = function (n) { return Math.round(n / height * 1e4) / 100; }; // แกน y เป็น % ของความสูง คู่กับ viewBox 0 0 100 100
+                paths[s + '>' + t] = 'M0 ' + f(a) + 'C50 ' + f(a) + ' 50 ' + f(b) + ' 100 ' + f(b) + 'L100 ' + f(b + h) + 'C50 ' + f(b + h) + ' 50 ' + f(a + h) + ' 0 ' + f(a + h) + 'Z';
+            });
+        });
+        return { height: height, paths: paths, bars: bars };
+    }
+
+    /** ปันผลสายงานต่อเดือนแบบย่อ (หน้าจำลองรายได้): ยอดซื้อต่อคน + งานส่งที่คนนั้นสั่ง */
+    function teamDividend(plan, counts, spend, gpRate, trips, fee) {
+        var gp = splitGp(plan.gp, round2(num(spend) * num(gpRate) / 100));
+        var trip = splitTrip(plan, fee), times = Math.round(num(trips));
+        var rows = gp.levels.map(function (row, i) {
+            var people = Math.round(num(counts[i]));
+            var each = round2(row.amount + trip.levels[i].amount * times);
+            return { level: row.level, share: row.share, people: people, each: each, total: round2(each * people) };
+        });
+        return { rows: rows, total: round2(rows.reduce(function (a, r) { return a + r.total; }, 0)) };
     }
 
     /** ค่าแนะนำจากยอดซื้อในทีม 5 ชั้น: PV × % ของชั้น × ตัวคูณยศ */
@@ -142,7 +258,7 @@
 
     var plan = {
         MAX_TEAM: MAX_TEAM, num: num, round2: round2, floor2: floor2, riderJob: riderJob, shopPrice: shopPrice, teamSizes: teamSizes,
-        splitGp: splitGp, teamDividend: teamDividend, teamPv: teamPv, withdraw: withdraw, baht: baht, short: short, niceMax: niceMax
+        splitGp: splitGp, splitTrip: splitTrip, orderFlow: orderFlow, flowPaths: flowPaths, teamMonth: teamMonth, teamDividend: teamDividend, teamPv: teamPv, withdraw: withdraw, baht: baht, short: short, niceMax: niceMax
     };
     root.NvmPlan = plan;
     if (typeof document === 'undefined') return;
@@ -184,14 +300,15 @@
 
         // ═══ หน้าจำลองรายได้ ═══
         var INCOME_KEY = 'nvm-plan-income-v1';
+        var TRIP_FEE = riderJob(rates.rider, 3).fee;
         var DEFAULTS = {
             on: { shop: false, rider: false, friends: true, fortune: false, team: false, zone: false, live: false },
             shop: { kind: 'fresh', pkg: rates.shop.packages[0].slug, vat: false, firstMonth: false, price: 120, orders: 150, cost: 60, pv: 0, bonus: 0 },
             rider: { jobs: 8, days: 20, km: 3, tip: 0, fuel: 80 },
             friends: { direct: 5, spread: 2, depth: 2, pv: 200, rank: 0 },
             fortune: { direct: 10, second: 10 },
-            team: { direct: 3, spread: 2, depth: 3, spend: 1000, gpRate: rates.shop.fresh_rate },
-            zone: { shops: 10, orders: 100, price: 120, gpRate: rates.shop.fresh_rate },
+            team: { direct: 3, spread: 2, depth: 3, spend: 1000, gpRate: rates.shop.fresh_rate, trips: 4, fee: TRIP_FEE },
+            zone: { shops: 10, orders: 100, price: 120, gpRate: rates.shop.fresh_rate, trips: 50, fee: TRIP_FEE },
             live: { gift: 1000, tip: 200, service: 0 },
             times: 1,
             goal: 10000
@@ -223,7 +340,8 @@
                     return JSON.stringify(out);
                 },
                 baht: baht,
-                get activeKeys() { return Object.keys(this.on).filter(function (key) { return this.on[key]; }, this); },
+                // บทบาทที่ไม่อยู่ในหน้านี้ไม่ถูกนับ แม้เครื่องนี้เคยบันทึกว่าเปิดไว้
+                get activeKeys() { return Object.keys(this.on).filter(function (key) { return this.on[key] && roles[key]; }, this); },
 
                 usePreset(name) {
                     var base = clone(DEFAULTS);
@@ -252,8 +370,11 @@
                 get rank() { return rates.pv.ranks[this.friends.rank] || { name: '', multiplier: 1 }; },
                 get friendPv() { return teamPv(rates.pv, this.friendTeam.levels, this.friends.pv, this.rank.multiplier); },
                 get bizTeam() { return teamSizes(this.team.direct, this.team.spread, this.team.depth, rates.gp.levels.length); },
-                get bizDividend() { return teamDividend(rates.gp, this.bizTeam.levels, this.team.spend, this.team.gpRate); },
+                get bizDividend() { return teamDividend(rates, this.bizTeam.levels, this.team.spend, this.team.gpRate, this.team.trips, this.team.fee); },
                 get zoneGp() { return round2(round2(num(this.zone.price) * num(this.zone.gpRate) / 100) * Math.round(num(this.zone.shops)) * Math.round(num(this.zone.orders))); },
+
+                get zoneTrips() { return Math.round(num(this.zone.shops)) * Math.round(num(this.zone.trips)); },
+                get zoneTripIncome() { return round2(splitTrip(rates, this.zone.fee).zone * this.zoneTrips); },
 
                 get result() {
                     var s = this.shop, r = this.rider, f = this.fortune, l = this.live;
@@ -265,7 +386,7 @@
                         friends: { in: this.friendPv.total, cost: 0, source: 'general' },
                         fortune: { in: round2(Math.round(num(f.direct)) * rates.fortune.level1 + Math.round(num(f.second)) * rates.fortune.level2), cost: 0, source: 'general' },
                         team: { in: this.bizDividend.total, cost: 0, source: 'general' },
-                        zone: { in: floor2(this.zoneGp * rates.gp.zone / 100), cost: 0, source: 'general' },
+                        zone: { in: round2(floor2(this.zoneGp * num(rates.gp.zone) / 100) + this.zoneTripIncome), cost: 0, source: 'general' },
                         live: { in: round2(num(l.gift) * rates.gifts.gift / 100 + num(l.tip) * rates.gifts.tip / 100 + num(l.service) * rates.service.percent / 100), cost: 0, source: 'general' }
                     };
                 },
@@ -309,7 +430,7 @@
                             ? { big: baht(Math.ceil(goal / this.bizDividend.total * this.bizTeam.total)) + ' คนที่ซื้อทุกเดือน', note: 'รูปทีมแบบเดิม ซื้อคนละ ' + baht(this.team.spend) + ' บาท' }
                             : null,
                         zone: this.result.zone.in > 0
-                            ? { big: baht(Math.ceil(goal / this.result.zone.in * Math.round(num(this.zone.shops)))) + ' ร้านในเขต', note: 'ร้านละ ' + baht(this.zone.orders) + ' ออเดอร์ต่อเดือน' }
+                            ? { big: baht(Math.ceil(goal / this.result.zone.in * Math.round(num(this.zone.shops)))) + ' ร้านในเขต', note: 'ร้านละ ' + baht(this.zone.orders) + ' ออเดอร์ และ ' + baht(this.zone.trips) + ' เที่ยวส่งต่อเดือน' }
                             : null,
                         live: { big: 'ของขวัญ ' + baht(Math.ceil(goal / (rates.gifts.gift / 100))) + ' บาท', note: 'คุณได้ ' + baht(rates.gifts.gift) + '% ของมูลค่าของขวัญ' }
                     };
@@ -346,18 +467,23 @@
         });
 
         // ═══ หน้าจำลองปันผล ═══
-        var DIVIDEND_KEY = 'nvm-plan-dividend-v1';
+        // ออเดอร์ตัวอย่างใบเดียวด้านบนเป็นฐานของทุกตัวเลขในหน้า: ทั้งเดือน = ส่วนแบ่งต่อออเดอร์ × จำนวนออเดอร์
+        var DIVIDEND_KEY = 'nvm-plan-dividend-v2';
         var DIVIDEND = {
-            bill: 200, gpRate: rates.shop.fresh_rate,
-            direct: 3, spread: 2, depth: 5, spend: 1000, pv: 100, rank: 0, zoneOn: false, zoneGp: 5000, manual: false
+            order: { kind: 'online', pkg: rates.shop.packages[0].slug, firstMonth: false, price: 300, promo: 0, pv: 30, rider: true, km: 3, fee: 30 },
+            direct: 3, spread: 2, depth: 5, orders: 4, rank: 0,
+            on: { rider: false, fortune: false, zone: false, lead: false },
+            jobs: 8, days: 20, fortuneDirect: 10, fortuneSecond: 10, zoneOrders: 1000, companyOrders: 10000
         };
 
-        Alpine.data('nvmPlanDividend', function (teamUrl) {
+        Alpine.data('nvmPlanDividend', function (teamUrl, sourceNames, targetNames) {
             return Object.assign({
                 rates: rates,
                 counts: [],
+                manual: false,
                 table: false,
                 hover: null,
+                focus: '',
                 busy: false,
                 message: '',
 
@@ -371,32 +497,64 @@
                 follow() { this.manual = false; this.message = ''; this.counts = teamSizes(this.direct, this.spread, this.depth, rates.gp.levels.length).levels; },
                 get snapshot() {
                     var out = {};
-                    Object.keys(DIVIDEND).forEach(function (key) { out[key] = key === 'manual' ? false : this[key]; }, this);
+                    Object.keys(DIVIDEND).forEach(function (key) { out[key] = this[key]; }, this);
                     return JSON.stringify(out);
                 },
                 baht: baht,
                 short: short,
 
-                // ── บิลเดียว ──
-                get one() { return splitGp(rates.gp, round2(num(this.bill) * num(this.gpRate) / 100)); },
-                get parts() {
-                    var one = this.one;
-                    return [
-                        { key: 'team', name: 'สายงานนักธุรกิจ', pct: rates.gp.team, amount: one.team },
-                        { key: 'zone', name: 'ผู้จัดการเขตของร้าน', pct: rates.gp.zone, amount: one.zone },
-                        { key: 'system', name: 'ค่าบริหารระบบ', pct: rates.gp.system, amount: one.system }
-                    ];
+                // ── หนึ่งออเดอร์ ──
+                get flow() { return orderFlow(rates, this.order); },
+                get sourceKeys() { var flow = this.flow; return Object.keys(sourceNames).filter(function (key) { return flow.from[key] > 0; }); },
+                get targetKeys() { var flow = this.flow; return Object.keys(targetNames).filter(function (key) { return flow.to[key] > 0; }); },
+                get chart() { return flowPaths(this.flow, this.sourceKeys, this.targetKeys, 62); },
+                /** ตำแหน่งแท่งหัวท้ายของเส้นเงิน เป็น % ของความสูงแผนภาพ */
+                bar(key) { var b = this.chart.bars[key]; return b ? { '--y': b.y + 'px', '--h': b.h + 'px' } : { '--h': '0px' }; },
+                dim(source, target) { return this.focus !== '' && this.focus !== target && this.focus !== source; },
+                toggleFocus(key) { this.focus = this.focus === key ? '' : key; },
+                get splitTotal() { var from = this.flow.from; return round2(Object.keys(from).reduce(function (a, key) { return a + from[key]; }, 0)); },
+                /** "GP 15.00 · ค่าส่ง 1.70" — ก้อนที่ผู้รับคนนี้ได้ */
+                madeOf(target) {
+                    var flow = this.flow;
+                    return this.sourceKeys.filter(function (s) { return flow.sources[s][target] > 0; })
+                        .map(function (s) { return sourceNames[s] + ' ' + baht(flow.sources[s][target]); }).join(' · ');
                 },
 
-                // ── ทั้งทีม ──
+                // ── ทั้งเดือน ──
                 get people() { return this.counts.reduce(function (a, n) { return a + Math.round(num(n)); }, 0); },
                 get capped() { return !this.manual && teamSizes(this.direct, this.spread, this.depth, rates.gp.levels.length).capped; },
-                get dividend() { return teamDividend(rates.gp, this.counts, this.spend, this.gpRate); },
+                get dividend() { return teamMonth(this.flow, this.counts, this.orders); },
                 get rankRow() { return rates.pv.ranks[this.rank] || { name: '', multiplier: 1 }; },
-                get referral() { return teamPv(rates.pv, this.counts, this.pv, this.rankRow.multiplier); },
-                get zoneIncome() { return this.zoneOn ? floor2(num(this.zoneGp) * rates.gp.zone / 100) : 0; },
-                get total() { return round2(this.dividend.total + this.referral.total + this.zoneIncome); },
-                get out() { return withdraw(rates.withdraw, { general: this.total }, 1); },
+                get referral() {
+                    var times = Math.round(num(this.orders));
+                    var one = teamPv(rates.pv, this.counts, this.flow.pv, this.rankRow.multiplier);
+                    var rows = one.rows.map(function (r) { return Object.assign({}, r, { each: round2(r.each * times), total: round2(r.total * times) }); });
+                    return { rows: rows, total: round2(one.total * times) };
+                },
+                get tripPay() { return riderJob(rates.rider, this.order.km); },
+                get riderIncome() { return round2(this.tripPay.rider * Math.round(num(this.jobs)) * Math.round(num(this.days))); },
+                get fortuneIncome() { return round2(Math.round(num(this.fortuneDirect)) * rates.fortune.level1 + Math.round(num(this.fortuneSecond)) * rates.fortune.level2); },
+                /** ส่วนของผู้รับหนึ่งกลุ่มจากออเดอร์แบบนี้ n ใบ */
+                monthly(target, orders) { return round2((this.flow.to[target] || 0) * Math.round(num(orders))); },
+                get mine() {
+                    var self = this, list = [
+                        { key: 'team', amount: this.dividend.total },
+                        { key: 'referral', amount: this.referral.total },
+                        { key: 'rider', amount: this.on.rider ? this.riderIncome : 0 },
+                        { key: 'fortune', amount: this.on.fortune ? this.fortuneIncome : 0 }
+                    ];
+                    // ไม่มีคีย์ในอัตรา = ไม่นับ แม้เครื่องนี้เคยบันทึกว่าเปิดไว้
+                    if (rates.gp.zone !== undefined) list.push({ key: 'zone', amount: this.on.zone ? self.monthly('zone', this.zoneOrders) : 0 });
+                    if (rates.gp.lead !== undefined) list.push({ key: 'lead', amount: this.on.lead ? self.monthly('lead', this.companyOrders) : 0 });
+                    return list;
+                },
+                get total() { return round2(this.mine.reduce(function (a, row) { return a + row.amount; }, 0)); },
+                part(key) {
+                    var row = this.mine.find(function (r) { return r.key === key; });
+                    return row ? row.amount : 0;
+                },
+                width(key) { return { '--w': (this.total > 0 ? this.part(key) / this.total * 100 : 0) + '%' }; },
+                get out() { var rider = this.part('rider'); return withdraw(rates.withdraw, { general: round2(this.total - rider), rider: rider }, 1); },
                 get axisMax() { return niceMax(Math.max.apply(null, this.dividend.rows.map(function (r) { return r.total; }))); },
                 get active() { return this.hover === null ? this.best : this.dividend.rows[this.hover]; },
                 get best() { return this.dividend.rows.reduce(function (a, r) { return !a || r.total > a.total ? r : a; }, null); },

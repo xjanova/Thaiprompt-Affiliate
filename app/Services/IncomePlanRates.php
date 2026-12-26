@@ -19,8 +19,8 @@ use App\Services\Wallet\WithdrawalTaxService;
  * หน้าจำลองรายได้ หน้าจำลองปันผล และห้องเรียนใช้ชุดนี้ร่วมกัน
  * แอดมินแก้อัตราเมื่อไร ตัวเลขทุกหน้าเปลี่ยนตามทันที ห้ามพิมพ์อัตราซ้ำไว้ในหน้าเว็บหรือใน JS
  *
- * ⚠️ ส่วนแบ่ง GP แสดงต่อสมาชิกแค่ 3 ก้อน: ค่าบริหารระบบ · ผู้จัดการเขต · สายงานนักธุรกิจ
- *    ห้ามแยกส่วนแบ่งภายในของบริษัท และห้ามส่งรายชื่อ/รหัสผู้รับเงินออกไป
+ * ⚠️ หน้าเว็บต้องใช้ forAudience() ไม่ใช่ all() — ส่วนแบ่งผู้จัดการเขตเห็นเฉพาะคีย์แมนขึ้นไป ส่วนแบ่ง CEO เห็นเฉพาะ CEO/แอดมิน
+ *    (เจ้าของสั่ง 2026-12-26 — ดู IncomePlanAudience) และห้ามส่งรายชื่อ/รหัสผู้รับเงินออกไป
  */
 class IncomePlanRates
 {
@@ -45,10 +45,53 @@ class IncomePlanRates
             'rider' => $this->rider(),
             'pv' => $this->pv(),
             'gp' => $this->gp(),
+            'trip' => $this->trip(),
             'fortune' => $this->fortune(),
             'gifts' => $this->gifts(),
             'service' => $this->service(),
             'withdraw' => $this->withdraw(),
+        ];
+    }
+
+    /**
+     * อัตราทั้งหมดเท่าที่กลุ่มนี้มีสิทธิ์เห็น — ก้อนที่ไม่มีสิทธิ์เห็นรวมอยู่ใน gp.system โดยไม่มีคีย์ของตัวเอง
+     *
+     * @param  string  $audience  IncomePlanAudience::MEMBER | KEYMAN | LEAD
+     * @return array<string, array<string, mixed>>
+     */
+    public function forAudience(string $audience): array
+    {
+        $rates = $this->all();
+        $config = $this->gpSplit->config();
+        $gp = $rates['gp'];
+        unset($gp['zone'], $gp['system']);
+
+        $seesZone = in_array($audience, [IncomePlanAudience::KEYMAN, IncomePlanAudience::LEAD], true);
+        if ($seesZone) {
+            $gp['zone'] = $config['keymen_percent'];
+        }
+        if ($audience === IncomePlanAudience::LEAD) {
+            $gp['lead'] = $config['ceo_percent'];
+        }
+        $gp['system'] = round(100 - $gp['team'] - ($gp['zone'] ?? 0) - ($gp['lead'] ?? 0), 4);
+
+        $rates['gp'] = $gp;
+
+        return $rates;
+    }
+
+    /**
+     * ค่าเที่ยวไรเดอร์และค่าหิ้ว — กี่ % ของส่วนที่ระบบหักถูกนำมาแบ่งด้วยสัดส่วนเดียวกับ GP (ที่เหลือเป็นของแพลตฟอร์ม)
+     *
+     * @return array{enabled: bool, pool: float, errand_open: bool, errand_min: float}
+     */
+    public function trip(): array
+    {
+        return [
+            'enabled' => $this->gpSplit->config()['enabled'] && GpSplitService::riderFeeSince() !== null,
+            'pool' => (float) GpSplitService::RIDER_FEE_POOL_PERCENT,
+            'errand_open' => $this->delivery->boolSetting('rider.errand_enabled'),
+            'errand_min' => $this->delivery->floatSetting('rider.errand_min_fee'),
         ];
     }
 
@@ -141,7 +184,7 @@ class IncomePlanRates
     }
 
     /**
-     * ส่วนแบ่ง GP — 3 ก้อนที่แสดงต่อสมาชิก + สัดส่วนของแต่ละชั้นในก้อนสายงาน (รวมกันได้ 100)
+     * ส่วนแบ่ง GP (system รวมส่วนของบริษัททั้งหมด) + สัดส่วนของแต่ละชั้นในก้อนสายงาน (รวมกันได้ 100)
      *
      * @return array{enabled: bool, system: float, zone: float, team: float, levels: array<int, array{level: int, share: float}>}
      */

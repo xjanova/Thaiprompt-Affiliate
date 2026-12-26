@@ -1,7 +1,7 @@
 {{--
     จำลองรายได้ตามแผนปัจจุบัน (ธีมโนวา) — IncomePlanController@income
-    ตัวแปร: $rates (อัตราจริงทุกตัวจาก IncomePlanRates) · คำนวณในเบราว์เซอร์ ไม่แตะเงินและไม่บันทึกลงฐานข้อมูล
-    เปิดพร้อมบทบาทได้: ?role=shop|rider|friends|fortune|team|zone|live (ห้องเรียนใช้ลิงก์แบบนี้)
+    ตัวแปร: $rates (อัตราจริงเท่าที่ผู้ดูมีสิทธิ์เห็น — IncomePlanRates::forAudience) · คำนวณในเบราว์เซอร์ ไม่แตะเงินและไม่บันทึกลงฐานข้อมูล
+    เปิดพร้อมบทบาทได้: ?role=shop|rider|friends|fortune|team|zone|live (ห้องเรียนใช้ลิงก์แบบนี้) · zone เฉพาะคีย์แมนขึ้นไป คนอื่นเปิดลิงก์นี้ได้หน้าปกติ
 --}}
 @extends('layouts.user-nova')
 
@@ -15,15 +15,17 @@
     $pvLevels = collect($rates['pv']['levels'])->map(fn ($l) => $n($l['percentage']))->implode(' / ');
 
     // บทบาท: ชื่อ · คำอธิบายสั้น · ภาพ
-    $roles = [
+    $seesZone = isset($rates['gp']['zone']);
+    $feePercent = fn (string $part) => $n($rates['trip']['enabled'] ? (100 - $rates['rider']['share']) * $rates['trip']['pool'] / 100 * $rates['gp'][$part] / 100 : 0);
+    $roles = array_filter([
         'shop' => ['เปิดร้านขายของ', 'ตลาดไทยพร้อมหรือร้าน e-commerce', 'images/nova/icons/store.webp'],
         'rider' => ['วิ่งงานไรเดอร์', 'ได้ '.$n($rates['rider']['share']).'% ของค่าส่ง', 'images/nova/icons/scooter.webp'],
         'friends' => ['ชวนเพื่อนซื้อของ', 'ค่าแนะนำ '.count($rates['pv']['levels']).' ชั้น', 'images/nova/icons/basket.webp'],
         'fortune' => ['แนะนำดูดวง', 'ได้ทุกบิลของเพื่อน', 'images/nova/icons/tarot.webp'],
         'team' => ['สายงานนักธุรกิจ', 'ส่วนแบ่ง GP '.count($rates['gp']['levels']).' ชั้น', 'images/nova/deco/coins.webp'],
-        'zone' => ['ผู้จัดการเขต', 'ดูแลร้านในอำเภอ', 'images/nova/deco/scroll.webp'],
+        'zone' => $seesZone ? ['ผู้จัดการเขต', 'ดูแลร้านในอำเภอ', 'images/nova/deco/scroll.webp'] : null,
         'live' => ['ไลฟ์และบริการ', 'ของขวัญ ทิป และงานจอง', 'images/nova/deco/lantern.webp'],
-    ];
+    ]);
     $preset = array_key_exists((string) request()->query('role'), $roles) ? (string) request()->query('role') : '';
 
     $presets = ['market' => 'แม่ค้าตลาดไทยพร้อม', 'online' => 'ร้าน e-commerce', 'rider' => 'ไรเดอร์หลังเลิกงาน', 'friend' => 'ชวนเพื่อนและแนะนำดูดวง', 'builder' => 'สร้างทีม'];
@@ -190,7 +192,7 @@
     <section class="nvm-card nvm-pl-card" x-show="on.team" x-cloak x-transition.opacity.duration.300ms aria-labelledby="nvm-pl-tm-h">
         <div class="nvm-pl-card__h">
             <img src="{{ asset($roles['team'][2]) }}" alt="" width="52" height="52">
-            <div class="nvm-pl-card__t"><h2 id="nvm-pl-tm-h">{{ $roles['team'][0] }}</h2><p>{{ $n($rates['gp']['team']) }}% ของ GP แบ่งให้นักธุรกิจ {{ count($rates['gp']['levels']) }} ชั้น</p></div>
+            <div class="nvm-pl-card__t"><h2 id="nvm-pl-tm-h">{{ $roles['team'][0] }}</h2><p>นักธุรกิจ {{ count($rates['gp']['levels']) }} ชั้นแบ่ง {{ $n($rates['gp']['team']) }}% ของ GP และ {{ $feePercent('team') }}% ของค่าส่ง</p></div>
             <div class="nvm-pl-card__sum"><b x-text="baht(result.team.in)"></b><small>บาทต่อเดือน</small></div>
         </div>
         <div class="nvm-pl-fields">
@@ -199,6 +201,8 @@
             <x-nova.plan-slider model="team.depth" label="ทีมลึกกี่ชั้น" :min="1" :max="max(1, count($rates['gp']['levels']))" unit="ชั้น"/>
             <x-nova.plan-slider model="team.spend" label="แต่ละคนซื้อต่อเดือน" :max="10000" :step="100" unit="บาท"/>
             <x-nova.plan-slider model="team.gpRate" label="GP เฉลี่ยของร้านที่ซื้อ" :max="20" :step="1" unit="%" :hint="'ตลาดไทยพร้อม '.$n($rates['shop']['fresh_rate']).'% ร้าน e-commerce ตามแพ็กเกจของร้าน'"/>
+            <x-nova.plan-slider model="team.trips" label="งานส่งไรเดอร์ที่แต่ละคนสั่งต่อเดือน" :max="60" unit="งาน"/>
+            <x-nova.plan-slider model="team.fee" label="ค่าส่งเฉลี่ยต่องาน" :max="200" :step="1" unit="บาท"/>
         </div>
         <p class="nvm-pl-how">
             ทีม <b><span x-text="baht(bizTeam.total)"></span> คน</b> ซื้อรวมเดือนละ <span x-text="baht(bizTeam.total * team.spend)"></span> บาท
@@ -208,11 +212,12 @@
         <p class="nvm-pl-note">ต้องอัปเกรดเป็นนักธุรกิจก่อน อัปเกรดฟรี ร้านที่ยังอยู่ในเดือนแรกยังไม่มี GP จึงยังไม่มีส่วนแบ่ง <span x-show="bizTeam.capped" x-cloak>แบบจำลองนี้จำกัดทีมไว้ที่ <span x-text="baht(bizTeam.total)"></span> คน</span></p>
     </section>
 
+    @if($seesZone)
     {{-- ═══ ผู้จัดการเขต ═══ --}}
     <section class="nvm-card nvm-pl-card" x-show="on.zone" x-cloak x-transition.opacity.duration.300ms aria-labelledby="nvm-pl-zn-h">
         <div class="nvm-pl-card__h">
             <img src="{{ asset($roles['zone'][2]) }}" alt="" width="52" height="52">
-            <div class="nvm-pl-card__t"><h2 id="nvm-pl-zn-h">{{ $roles['zone'][0] }}</h2><p>{{ $n($rates['gp']['zone']) }}% ของ GP จากร้านในอำเภอที่คุณดูแล</p></div>
+            <div class="nvm-pl-card__t"><h2 id="nvm-pl-zn-h">{{ $roles['zone'][0] }}</h2><p>{{ $n($rates['gp']['zone']) }}% ของ GP และ {{ $feePercent('zone') }}% ของค่าส่งในอำเภอที่คุณดูแล</p></div>
             <div class="nvm-pl-card__sum"><b x-text="baht(result.zone.in)"></b><small>บาทต่อเดือน</small></div>
         </div>
         <div class="nvm-pl-fields">
@@ -220,10 +225,13 @@
             <x-nova.plan-slider model="zone.orders" label="ออเดอร์ต่อร้านต่อเดือน" :max="1000" :step="10" unit="ออเดอร์"/>
             <x-nova.plan-slider model="zone.price" label="ราคาเฉลี่ยต่อออเดอร์" :min="10" :max="3000" :step="10" unit="บาท"/>
             <x-nova.plan-slider model="zone.gpRate" label="GP เฉลี่ยของร้านในเขต" :max="20" :step="1" unit="%"/>
+            <x-nova.plan-slider model="zone.trips" label="งานส่งไรเดอร์ต่อร้านต่อเดือน" :max="1000" :step="10" unit="งาน"/>
+            <x-nova.plan-slider model="zone.fee" label="ค่าส่งเฉลี่ยต่องาน" :max="200" :step="1" unit="บาท"/>
         </div>
-        <p class="nvm-pl-how">GP ในเขตเดือนละ <span x-text="baht(zoneGp)"></span> บาท · ส่วนของคุณ <b><span x-text="baht(result.zone.in)"></span> บาท</b></p>
+        <p class="nvm-pl-how">GP ในเขตเดือนละ <span x-text="baht(zoneGp)"></span> บาท งานส่ง <span x-text="baht(zoneTrips)"></span> งาน · ส่วนของคุณ <b><span x-text="baht(result.zone.in)"></span> บาท</b></p>
         <p class="nvm-pl-note">หนึ่งอำเภอมีผู้จัดการคนเดียวและต้องได้รับอนุมัติ ส่วนแบ่งนับเฉพาะร้านที่พ้นเดือนแรกแล้ว</p>
     </section>
+    @endif
 
     {{-- ═══ ไลฟ์และบริการ ═══ --}}
     <section class="nvm-card nvm-pl-card" x-show="on.live" x-cloak x-transition.opacity.duration.300ms aria-labelledby="nvm-pl-lv-h">
