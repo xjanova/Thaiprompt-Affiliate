@@ -168,6 +168,10 @@ export interface PayoutAccount {
   verification_label?: string | null;
   rejection_reason?: string | null;
   has_proof?: boolean;
+  /** (2026-12-25) true = ใช้บัญชีเดียวกันทุกกระเป๋า · server รุ่นเก่าไม่ส่ง */
+  uses_all_wallets?: boolean;
+  /** กระเป๋าที่ถอนเข้าบัญชีนี้ได้ */
+  wallet_types?: string[];
 }
 
 /** กระเป๋าของตัวเอง: personal = ส่วนตัว · market = ร้านตลาดไทยพร้อม · shop = ร้าน e-commerce · rider = ไรเดอร์ — ย้ายเงินข้ามใบไม่ได้ */
@@ -178,6 +182,15 @@ export const OWN_WALLET_LABELS: Record<OwnWallet, string> = {
   market: 'กระเป๋าร้านตลาดไทยพร้อม',
   shop: 'กระเป๋าร้าน e-commerce',
   rider: 'กระเป๋าไรเดอร์',
+};
+
+/** กระเป๋าทุกใบตามลำดับที่แสดง */
+export const OWN_WALLETS = Object.keys(OWN_WALLET_LABELS) as OwnWallet[];
+
+/** กระเป๋าที่ใช้บัญชีนี้ได้ (null = ทุกใบ หรือ server รุ่นเก่าที่ยังไม่แยก) */
+export const accountWallets = (m: PayoutAccount): OwnWallet[] | null => {
+  if (m.uses_all_wallets !== false || !Array.isArray(m.wallet_types)) return null;
+  return OWN_WALLETS.filter((t) => m.wallet_types?.includes(t));
 };
 
 /** อ่านชนิดกระเป๋าจากพารามิเตอร์/API (ไม่รู้จัก = ส่วนตัว) */
@@ -309,6 +322,8 @@ export interface AddPayoutAccountBody {
   bank_code?: string;
   name?: string;
   is_default?: boolean;
+  /** ไม่ส่ง = ใช้บัญชีเดียวกันทุกกระเป๋า */
+  wallet_types?: OwnWallet[];
   pin: string;
 }
 
@@ -506,6 +521,10 @@ export const uploadPayoutAccountProof = (id: number, uri: string): Promise<ApiRe
 /** POST /wallet/bank-accounts/{id}/default */
 export const setDefaultPayoutAccount = (id: number): Promise<ApiResult<PayoutAccount>> =>
   apiPost<PayoutAccount>(`/wallet/bank-accounts/${id}/default`, {});
+
+/** POST /wallet/bank-accounts/{id}/wallets {wallet_types, pin} — [] = ใช้บัญชีเดียวกันทุกกระเป๋า */
+export const setPayoutAccountWallets = (id: number, walletTypes: OwnWallet[], pin: string): Promise<ApiResult<PayoutAccount>> =>
+  apiPost<PayoutAccount>(`/wallet/bank-accounts/${id}/wallets`, { wallet_types: walletTypes, pin });
 
 export interface WalletPinSaved {
   has_pin: true;

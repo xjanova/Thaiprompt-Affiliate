@@ -54,6 +54,8 @@ const mockAccount = {
   getWithdrawals: jest.fn<() => Promise<unknown>>(),
   previewWithdraw: jest.fn<(amount: number) => Promise<unknown>>(),
   withdraw: jest.fn<(body: any, key: string) => Promise<unknown>>(),
+  getPayoutAccounts: jest.fn<() => Promise<unknown>>(),
+  setPayoutAccountWallets: jest.fn<(id: number, types: string[], pin: string) => Promise<unknown>>(),
 };
 jest.mock('@/services/api/accountApi', () => {
   const actual = jest.requireActual('@/services/api/accountApi') as typeof import('@/services/api/accountApi');
@@ -64,6 +66,8 @@ jest.mock('@/services/api/accountApi', () => {
     getWithdrawals: async () => map(await mockAccount.getWithdrawals(), (d) => ({ ...d, items: d.items.map(actual.normalizeWithdrawal) })),
     previewWithdraw: async (amount: number) =>
       map(await mockAccount.previewWithdraw(amount), (d) => actual.normalizeWithdrawPreview(d, amount)),
+    getPayoutAccounts: () => mockAccount.getPayoutAccounts(),
+    setPayoutAccountWallets: (id: number, types: string[], pin: string) => mockAccount.setPayoutAccountWallets(id, types, pin),
     withdraw: async (body: unknown, key: string) => map(await mockAccount.withdraw(body, key), actual.normalizeWithdrawal),
   };
 });
@@ -149,6 +153,8 @@ beforeEach(() => {
   jest.useFakeTimers({ doNotFake: ['setImmediate', 'queueMicrotask', 'nextTick'] });
   mockPush.mockClear();
   mockAccount.withdraw.mockReset();
+  mockAccount.setPayoutAccountWallets.mockReset();
+  mockAccount.getPayoutAccounts.mockResolvedValue({ success: true, data: { items: [], max_accounts: 5 } });
   mockAccount.getWithdrawals.mockResolvedValue({ success: true, data: { items: [] } });
   mockAccount.previewWithdraw.mockResolvedValue({ success: true, data: { amount: 500, fee: 12.5, tax: 0, net_amount: 487.5, errors: [] } });
 });
@@ -226,6 +232,59 @@ describe('หน้าถอนเงิน', () => {
     expect(titles).toContain('ยังไม่แน่ใจว่าถอนเงินสำเร็จไหม');
     expect(titles).not.toContain('ถอนเงินไม่สำเร็จ');
     alert.mockRestore();
+  });
+});
+
+describe('ถอนเงิน: บัญชีรับเงินแยกกระเป๋า', () => {
+  const WALLETS = [
+    { type: 'personal', balance: 800 },
+    { type: 'rider', balance: 300 },
+  ];
+  const ACCOUNT = { ...INFO.payment_methods[0], uses_all_wallets: true, wallet_types: ['personal', 'market', 'shop', 'rider'] };
+  const press = (label: string, role = 'button') =>
+    act(async () => {
+      r.root.findAll((n) => n.props.accessibilityLabel === label && n.props.accessibilityRole === role && typeof n.props.onPress === 'function')[0].props.onPress();
+    });
+  const sheet = () => r.root.findAll((n) => n.props.title === 'บัญชีนี้รับเงินจากกระเป๋าไหน' && typeof n.props.onAccept === 'function')[0];
+  const save = async () => {
+    await act(async () => {
+      r.root.findAll((n) => n.props.label === 'PIN กระเป๋าเงิน 6 หลัก' && typeof n.props.onChangeText === 'function').slice(-1)[0].props.onChangeText('123456');
+    });
+    await act(async () => {
+      await sheet().props.onAccept();
+    });
+  };
+
+  it('เลิกใช้ทั้งหมด → ติ๊กกระเป๋าที่เปิดอยู่ให้ · ไม่เลือกสักใบส่งไม่ได้ · เลือกแล้วส่งเฉพาะใบที่ติ๊ก', async () => {
+    mockAccount.getWithdrawInfo.mockResolvedValue({ success: true, data: { ...INFO, wallets: WALLETS, payment_methods: [ACCOUNT] } });
+    mockAccount.setPayoutAccountWallets.mockResolvedValue({ success: true, data: ACCOUNT });
+    await mount(<WalletWithdrawScreen />);
+    expect(screen()).toContain('รับเงินจาก ทุกกระเป๋า');
+    await press('ธนาคารกสิกรไทย ••1234 รับเงินจาก ทุกกระเป๋า กดเพื่อเปลี่ยน');
+    await press('ใช้บัญชีเดียวกันทั้งหมด', 'checkbox');
+    await press('กระเป๋าส่วนตัว', 'checkbox');
+    await save();
+    expect(screen()).toContain('เลือกอย่างน้อย 1 กระเป๋า');
+    expect(mockAccount.setPayoutAccountWallets).not.toHaveBeenCalled();
+    await press('กระเป๋าไรเดอร์', 'checkbox');
+    await save();
+    expect(mockAccount.setPayoutAccountWallets).toHaveBeenCalledWith(1, ['rider'], '123456');
+  });
+
+  it('กระเป๋านี้ไม่มีบัญชี แต่กระเป๋าอื่นมี → เปิดใช้บัญชีเดิมได้ ไม่ต้องเพิ่มซ้ำ', async () => {
+    mockAccount.getWithdrawInfo.mockResolvedValue({ success: true, data: { ...INFO, wallets: WALLETS, payment_methods: [] } });
+    mockAccount.getPayoutAccounts.mockResolvedValue({
+      success: true,
+      data: { items: [{ ...ACCOUNT, uses_all_wallets: false, wallet_types: ['rider'] }], max_accounts: 5 },
+    });
+    mockAccount.setPayoutAccountWallets.mockResolvedValue({ success: true, data: ACCOUNT });
+    await mount(<WalletWithdrawScreen />);
+    expect(screen()).toContain('บัญชีของกระเป๋าอื่น');
+    await act(async () => {
+      r.root.findAll((n) => n.props.title === 'ใช้กับกระเป๋านี้' && typeof n.props.onPress === 'function')[0].props.onPress();
+    });
+    await save();
+    expect(mockAccount.setPayoutAccountWallets).toHaveBeenCalledWith(1, ['rider', 'personal'], '123456');
   });
 });
 
