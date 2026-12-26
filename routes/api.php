@@ -1567,7 +1567,7 @@ Route::prefix('v1/juntra/server')
 
         // - app-link/claim : 🔗 (2026-11-16) รับ authorization code หลังลูกค้าอนุญาตในแอพ Thaiprompt (ครั้งเดียว)
         Route::post('/app-link/claim', [\App\Http\Controllers\Api\Juntra\Server\AppLinkController::class, 'claim'])
-            ->middleware('throttle:60,1,jw-app-link')
+            ->middleware('throttle:jwapplink')
             ->name('app-link.claim');
 
         // - chat/*    : แชทแม่หมอให้ลูกค้าเว็บทุกคน (ไม่ต้องมี token Thaiprompt) คุยฟรี ทำนาย = ชวนเปิดไพ่
