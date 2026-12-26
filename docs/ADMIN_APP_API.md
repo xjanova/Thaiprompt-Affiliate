@@ -1437,3 +1437,123 @@ body `{"token": "..."}` — ถอนได้เฉพาะ token ของต
 | `GET\|POST seller/refunds/{channel}/{orderId}` | ร้าน | คืนเงินเอง (ไม่ใช่ร้านของออเดอร์ = 403) · หลังปล่อยเงิน = สร้างคำขอให้แอดมิน `202` · คืนค่าส่งไม่ได้ |
 
 แจ้งเตือน: ผู้ซื้อ/ร้านได้แจ้งเตือนในแอป (ภาษาไทย ผ่าน `NotificationService` → Expo push) — **ไม่มี LINE push** (โควต้า 300/เดือน)
+
+---
+
+## 11. ศูนย์ปฏิบัติการสด (Live Ops) — `live-ops/*` (อ่านอย่างเดียว · branch `feat/live-ops-api-2026-10-10`)
+
+> ใช้ร่วมกัน: Warroom หน้า `/live` (แผนที่ 3D) + แอปแอดมิน Flutter · ยังไม่มี broadcasting → **poll ภาพรวมทุก 3–5 วินาที**
+> โค้ด: `App\Http\Controllers\Api\Admin\LiveOps\LiveOpsController` → `App\Services\AdminApp\LiveOps\{LiveOpsSnapshot, LiveOpsDetail}` · ค่าตั้ง `config/live_ops.php`
+> **สัญญานี้ล็อกแล้ว** — เพิ่มฟิลด์ได้ ห้ามเปลี่ยนชื่อ/ความหมายฟิลด์เดิม (ฟิลด์ที่ขึ้นป้าย "เพิ่มเติม" ในโค้ด = ส่วนเสริม แอปไม่ต้องใช้ก็ได้)
+
+กติกาของหมวดนี้
+
+- พิกัดเป็นทศนิยม WGS84 (`lat`, `lng`) · แอดมินเห็นพิกัด **จริง** (ไม่ปัด) · **แถวที่พิกัดใช้ไม่ได้ (ไม่มี / 0,0 / นอกช่วง) ถูกตัดออกจากรายการ** — ไม่มีการส่ง 0
+  (งานที่ถูกตัดเพราะพิกัดเสียนับไว้ใน `stats.jobs_without_coordinates` · ไรเดอร์ที่พิกัดเสียยังถูกนับใน `stats.riders_*`)
+- ภาพรวม cache **4 วินาที ใช้ร่วมทุกแอดมิน** (`snapshot_ttl_seconds`) — `server_time`/`generated_at` และ `jobs[].age_seconds` คำนวณใหม่ทุกคำตอบ · `computed_at` = เวลาที่คำนวณจริง
+- หมวดที่อ่านไม่ได้ = ชื่อหมวดอยู่ใน `degraded[]` (`jobs` | `riders` | `stores` | `stats` | `demand_today`) และค่าของหมวดเป็น `[]` **ยกเว้น `stats` ที่เป็น `null`** (ตอบ HTTP 200 ตามปกติ — แอปต้องรับ `stats: null` ได้ และห้ามโชว์เป็นเลข 0) — แยก "ไม่มีข้อมูล" กับ "อ่านไม่ได้"
+- เพดานต่อหมวด: ไรเดอร์ 3,000 · ร้าน 5,000 · งาน 1,000 รวมทุกแบบ (งานที่ยังไม่จบมาก่อน · งานที่เพิ่งจบใช้ที่ที่เหลือ ไม่เกิน 300) — ถูกตัดแล้ว `truncated.{riders|stores|jobs} = true` (`truncated.jobs` ดูเฉพาะงานที่ยังไม่จบ — งานที่เพิ่งจบถูกตัดไม่ขึ้นธง) · **สถิติงาน** นับจากฐานข้อมูลทั้งหมด ไม่ติดเพดาน
+- **สถิติไรเดอร์** (`stats.riders_*`) นับจากรายชื่อไรเดอร์ที่โหลดในรอบนั้น: `truncated.riders = true` = นับได้ไม่ครบ (อย่างน้อยเท่านี้) · `degraded` มี `riders` = `riders_*` เป็น `null` ทั้งที่ `stats` ยังเป็น object
+- หมวดที่พึ่งหมวด `jobs`: เมื่อ `degraded` มี `jobs` → `stats.jobs_without_coordinates` = `null` · `stores[].active_jobs` = 0 และ `riders[].current_job_id` = `null` แปลว่า **ไม่ทราบ** ไม่ใช่ไม่มีงาน
+- ความเร็ว `speed_kmh` = กม./ชม. (แอปไรเดอร์ส่งมาเป็น กม./ชม.) · `heading` = องศาตามเข็มจากทิศเหนือ · ทิศ/ความเร็ว/แบตมีเฉพาะช่วงที่ไรเดอร์มีงาน (ตาราง `rider_locations`) และไม่เก่ากว่า 10 นาที — คนว่าง = `null` เป็นเรื่องปกติ
+- ความยินยอม: `riders[].location_consent` (ไรเดอร์ยินยอมแชร์ตำแหน่งระหว่างงาน) · `jobs[].customer_share_location` + `customer_live` (มีเฉพาะลูกค้ายินยอม + งานกำลังวิ่ง + อัปเดตไม่เกิน 2 นาที)
+- เส้นทางย้อนหลังอ่านเฉพาะข้อมูลในนโยบายเก็บตำแหน่ง (`rider.location_retention_days` ค่าเริ่มต้น 30 วัน) และย่อเหลือ ≤ 500 จุด (เก็บจุดแรก/สุดท้าย)
+- 404 = `{success:false, error_code:"NOT_FOUND"}` · 500 = `error_code:"SERVER_ERROR"` ข้อความไทย (ไม่หลุดข้อความ exception)
+
+### 11.1 `GET live-ops/snapshot`
+
+```json
+{
+  "success": true,
+  "data": {
+    "generated_at": "2026-10-10T12:00:00+07:00", "server_time": "2026-10-10T12:00:00+07:00", "computed_at": "2026-10-10T11:59:58+07:00",
+    "riders": [
+      {"id": 12, "name": "สมชาย ใจดี", "vehicle": "motorcycle", "lat": 13.7563, "lng": 100.5018,
+       "heading": 90.0, "speed_kmh": 32.0, "accuracy_m": 6.5, "battery": 77,
+       "availability": "busy", "stale": false, "last_ping_at": "2026-10-10T11:59:40+07:00", "current_job_id": 501}
+    ],
+    "stores": [
+      {"id": "shop:7", "kind": "shop", "name": "ร้านกาแฟ", "lat": 13.7465, "lng": 100.5348, "open": true, "mobile": false, "active_jobs": 1},
+      {"id": "fresh:3", "kind": "fresh_market", "name": "รถเข็นผลไม้", "lat": 13.7611, "lng": 100.5122, "open": true, "mobile": true, "active_jobs": 0}
+    ],
+    "jobs": [
+      {"id": 501, "code": "JOB261010123456", "status": "accepted", "status_label": "ไรเดอร์รับงานแล้ว", "step": 1,
+       "rider_id": 12, "store_name": "ร้านกาแฟ",
+       "pickup": {"lat": 13.7465, "lng": 100.5348}, "drop": {"lat": 13.73, "lng": 100.54},
+       "customer_live": null,
+       "distance_km": 2.4, "distance_source": "valhalla", "eta_minutes": 7,
+       "total_fee": 45.0, "rider_earnings": 38.0, "shop_bonus": 10.0, "rider_total": 48.0,
+       "has_route": true, "handover_status": null, "recent": false, "age_seconds": 600, "alerts": [],
+       "times": {"created_at": "…", "offer_sent_at": null, "accepted_at": "…", "picked_up_at": null,
+                 "delivered_at": null, "completed_at": null, "cancelled_at": null, "failed_at": null}}
+    ],
+    "stats": {
+      "riders_online": 1, "riders_busy": 1, "riders_stale": 0,
+      "jobs_by_status": {"pending": 2, "accepted": 1, "picking_up": 0, "picked_up": 0, "delivering": 0, "delivered": 0, "awaiting_release": 1},
+      "pending_over_sla": 1, "delivered_today": 2,
+      "avg_accept_seconds_today": 120, "avg_delivery_minutes_today": 21.5, "delivery_fees_today": 90.0
+    },
+    "demand_today": [[100.54, 13.73]],
+    "truncated": {"riders": false, "stores": false, "jobs": false},
+    "degraded": []
+  }
+}
+```
+
+| ฟิลด์ | นิยาม |
+|---|---|
+| `riders` | ไรเดอร์ที่ส่งตำแหน่งภายใน 24 ชม. + ไรเดอร์ที่มีงานกำลังวิ่ง · `availability` = `online` \| `busy` \| `offline` · `stale` = ตำแหน่งเงียบเกิน `gps_lost_timeout_seconds` ของตลาดไทยพร้อม (ค่าเริ่มต้น 120 วินาที) · `current_job_id` = งานสถานะ accepted/picking_up/picked_up/delivering |
+| `stores` | `id` = `"shop:<vendor_stores.id>"` (จุดรับของ `pickup_latitude/longitude`) หรือ `"fresh:<fresh_market_sellers.id>"` · ร้านเคลื่อนที่ใช้ตำแหน่งปัจจุบัน · `open` = ร้านค้า active + ใช้งานอยู่ / ร้านตลาดไทยพร้อมเปิดอยู่ตาม `isOpenNow()` และไม่ถูกระงับ · `active_jobs` = งานที่ยังไม่จบของร้านนั้น |
+| `jobs` | งานที่ยังไม่จบทั้งหมด (รวม `delivered`, `awaiting_release`) + งานที่จบ (completed/cancelled/failed) ภายใน 30 นาที (`recent: true`) |
+| `jobs[].step` | 0 pending · 1 accepted · 2 picking_up · 3 picked_up · 4 delivering · 5 delivered **และ** awaiting_release (ดู `status`) · 6 completed · **-1** cancelled/failed |
+| `jobs[].store_name` | ชื่อร้านจาก `stores` (จับคู่ผ่านออเดอร์ต้นทาง) ไม่งั้น = ชื่อจุดรับของในงาน |
+| `jobs[].eta_minutes` | เวลาถึง **เป้าหมายตอนนี้** (ก่อนรับของ = ถึงร้าน · หลังรับของ = ถึงผู้รับ) จากระยะเส้นตรง × `rider.road_factor` ÷ ความเร็ว (GPS ถ้า ≥ 8 กม./ชม. ไม่งั้นเฉลี่ยตามรถ: มอเตอร์ไซค์ 25) · ไม่มีไรเดอร์/งานจบ = `null` · เพิ่มเติม: `eta_drop_minutes` = ถึงผู้รับ |
+| `jobs[].handover_status` | สถานะ `delivery_handovers` (`waiting` … `disputed` · `released` · `refunded`) — งานแบบเดิมที่ไม่ต้องสแกน = `null` |
+| `jobs[].alerts` | `pending_over_sla` รอไรเดอร์เกิน 5 นาที · `pickup_too_long` รับงานแล้วยังไม่รับของเกิน 30 นาที · `delivery_too_long` รับของแล้วยังไม่ถึงเกิน 45 นาที · `gps_stale` งานวิ่งอยู่แต่ GPS ไรเดอร์เงียบ/ระบบหยุดงานเพราะ GPS หาย (`degraded` มี `riders` = ดูได้เฉพาะงานที่ระบบหยุดเพราะ GPS หาย · ไม่มีธงนี้จึงไม่ได้แปลว่า GPS ปกติ) · `awaiting_release_long` รอปลดเงินเกิน 24 ชม. · `disputed` ผู้ซื้อร้องเรียน (เกณฑ์ปรับได้ใน `config/live_ops.php`) — งานที่จบแล้ว = `[]` |
+| `stats.jobs_by_status` | จำนวนงานที่ **ยังไม่จบ** ตามสถานะ (เติม 0 ครบ 7 สถานะ) · งานจบวันนี้ดู `completed_today` / `cancelled_today` / `failed_today` (เพิ่มเติม) |
+| `stats.*_today` | ตั้งแต่เที่ยงคืนเวลาไทย · `delivered_today` = ส่งถึงแล้ววันนี้ (delivered / awaiting_release / completed) · `avg_accept_seconds_today` = สร้างงาน → ไรเดอร์รับ · `avg_delivery_minutes_today` = รับของ → ส่งถึง · `delivery_fees_today` = ผลรวม `total_fee` ของงานที่ส่งถึงวันนี้ |
+| `demand_today` | (เพิ่มเติม) จุดส่งของงานที่สร้างวันนี้ `[[lng, lat], …]` ปัด 3 ตำแหน่ง (~100 ม.) สำหรับชั้นความหนาแน่น |
+
+### 11.2 `GET live-ops/jobs/{id}`
+
+```json
+{
+  "success": true,
+  "data": {
+    "job": { "…": "รูปเดียวกับ snapshot.jobs[] (พิกัดร้าน/ผู้รับเสีย = null)" },
+    "detail": { "…": "RiderJob::toApiDetail(null) — มุมมองแอดมินเต็ม (ชื่อ/ที่อยู่/เบอร์ผู้รับ, timeline, cod, รูปหลักฐาน, rider)" },
+    "route_polyline": "…encoded…", "route_precision": 6,
+    "trail": [{"lat": 13.7465, "lng": 100.5348, "at": "2026-10-10T11:40:00+07:00", "speed_kmh": 28.0}],
+    "legs": {"pickup_straight_km": null, "pickup_est_km": null, "delivery_km": 2.4,
+             "remaining_km": 1.16, "remaining_target": "drop", "eta_minutes": 3},
+    "handover": {"required": true, "status": "rider_confirmed", "status_label": "ไรเดอร์สแกนแล้ว รอผู้ซื้อยืนยัน", "…": "…"},
+    "dispatch_attempts": [{"rider_id": 15, "rider_name": "ไรเดอร์ B", "sent_at": "…", "status": "rejected"}]
+  }
+}
+```
+
+- `route_polyline` = เส้นทางถนนร้าน → ผู้รับ (encoded polyline precision 6) — ไม่มี/เสีย = `null`
+- `trail` = GPS ของไรเดอร์ **ระหว่างงานนี้** (`rider_locations.job_id`) ≤ 500 จุด
+- `legs`: `pickup_straight_km` / `pickup_est_km` = ไรเดอร์ → ร้าน เส้นตรง / × road_factor (เฉพาะก่อนรับของ) · `delivery_km` = ร้าน → ผู้รับ ตามถนน (`distance_km`) · `remaining_km` = ระยะถึง `remaining_target` (`store` \| `drop` \| `null`) — หลังรับของถ้าไรเดอร์อยู่ห่างเส้นทางไม่เกิน 300 ม. นับตามเส้นทางที่เหลือ (`remaining_method: "route"`) ไม่งั้นเส้นตรง × road_factor · `eta_minutes` = ถึงเป้าหมายตอนนี้ · เพิ่มเติม: `eta_drop_minutes`, `route_km`, `speed_kmh_used`, `speed_source` (`gps` \| `average`)
+- `handover` = แถวส่งมอบแบบเต็ม (ไม่มี secret/รหัส · รูปบอกแค่ `has_arrival_photo` / `has_waited_photo`) — งานแบบเดิม = `null`
+- `dispatch_attempts` = ประวัติการเสนองาน (≤ 50 รายการล่าสุด) · เพิ่มเติม: `status_label`, `responded_at`, `response_seconds`
+- เพิ่มเติม: `rider` (รูป snapshot.riders[] — พิกัดเสีย = lat/lng `null`), `steps[]` (`key`, `label`, `at`, `seconds_from_prev`, `state`: done/current/upcoming/skipped), `consent`
+
+### 11.3 `GET live-ops/riders/{id}`
+
+```json
+{
+  "success": true,
+  "data": {
+    "rider": {"…": "รูป snapshot.riders[]", "phone": "0812345678", "phone_masked": "081•••5678",
+              "joined_at": "2026-09-30T10:00:00+07:00", "rating": 4.8},
+    "today": {"completed_jobs": 2, "earnings_total": 96.0, "distance_km": 6.7},
+    "trail": [{"lat": 13.7563, "lng": 100.5018, "at": "…", "speed_kmh": 20.0}]
+  }
+}
+```
+
+- `rider.phone` = เบอร์เต็ม (แอดมินเท่านั้น — แอปควรโชว์ `phone_masked` ก่อนแล้วกดเปิด) · `joined_at` = วันอนุมัติ (ไม่มี = วันสมัคร) · `rating` = `null` เมื่อยังไม่มีคนให้คะแนน
+- `today.completed_jobs` / `earnings_total` = งาน completed วันนี้ · รายได้ = `rider_earnings` + `shop_bonus` · `distance_km` = ระยะตาม GPS วันนี้ (เก็บเฉพาะช่วงมีงาน) — เพิ่มเติม: `job_distance_km` (ผลรวมระยะงานที่ส่งถึง), `delivered_jobs`, `earnings`, `shop_bonus`
+- `trail` = GPS 30 นาทีล่าสุด (`rider_trail_minutes`) ≤ 500 จุด · เพิ่มเติม: `current_job` (`id`, `code`, `status`, `status_label`)
+- index ใหม่ที่หมวดนี้ใช้: `rider_jobs(updated_at)` + `riders(last_location_update)` (migration `2026_10_10_090000`)
