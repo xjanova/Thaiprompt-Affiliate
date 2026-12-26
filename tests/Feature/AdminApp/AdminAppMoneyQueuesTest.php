@@ -9,6 +9,7 @@ use App\Models\StoreVatRequest;
 use App\Models\User;
 use App\Models\Wallet;
 use App\Models\WalletTransaction;
+use App\Models\WithdrawalRequest;
 use App\Services\Kyc\KycDocumentStorage;
 use App\Services\PaymentGatewayService;
 use App\Services\PayoutAccountVerificationService;
@@ -198,6 +199,29 @@ class AdminAppMoneyQueuesTest extends TestCase
         $this->postJson("/api/admin/finance/owner-payouts/{$payout->id}/paid")->assertOk();
         $this->postJson("/api/admin/finance/owner-payouts/{$payout->id}/cancel", ['reason' => 'ช้าไป'])->assertStatus(409);
         $this->assertSame('paid', $payout->fresh()->status);
+    }
+
+    public function test_wallets_and_withdrawals_tell_which_wallet_and_which_round(): void
+    {
+        [$user, $personal] = $this->memberWithWallet();
+        $market = Wallet::factory()->create(['user_id' => $user->id, 'type' => Wallet::TYPE_MARKET, 'balance' => 700, 'status' => 'active']);
+        $method = $this->account($user);
+        foreach ([[$personal, now()->addDays(3)], [$market, now()->subDay()]] as [$wallet, $day]) {
+            WithdrawalRequest::forceCreate(['user_id' => $user->id, 'wallet_id' => $wallet->id, 'request_id' => 'WD-T-'.$wallet->id, 'amount' => 100, 'fee' => 0,
+                'net_amount' => 100, 'payment_method_id' => $method->id, 'payment_type' => 'bank_transfer', 'payment_details' => [], 'status' => 'approved', 'payout_date' => $day->toDateString()]);
+        }
+        $this->actAs($this->boss);
+
+        $this->getJson('/api/admin/finance/withdrawals?status=approved')->assertOk()->assertJsonPath('data.total', 2);
+        $this->getJson('/api/admin/finance/withdrawals?status=approved&due=1')->assertOk()->assertJsonPath('data.total', 1)
+            ->assertJsonPath('data.data.0.wallet_type', 'market')->assertJsonPath('data.data.0.is_due', true)
+            ->assertJsonPath('data.data.0.wallet_label', 'กระเป๋าร้านตลาดไทยพร้อม');
+        $this->getJson('/api/admin/finance/withdrawals?wallet_type=personal')->assertJsonPath('data.total', 1)->assertJsonPath('data.data.0.is_due', false);
+
+        $types = collect($this->getJson('/api/admin/finance/wallets/system-stats')->assertOk()->json('data.by_type'))->keyBy('type');
+        $this->assertSame(Wallet::TYPES, $types->keys()->all());
+        $this->assertEquals(700, $types['market']['balance']);
+        $this->assertSame('ทุกวันศุกร์', $types['rider']['payout_days']);
     }
 
     public function test_tasks_put_urgent_and_oldest_work_first(): void

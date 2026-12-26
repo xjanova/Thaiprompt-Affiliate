@@ -9,6 +9,7 @@ use App\Http\Resources\Admin\WalletResource;
 use App\Http\Resources\Admin\WalletTransactionResource;
 use App\Models\Wallet;
 use App\Services\WalletService;
+use App\Support\Wallet\PayoutRound;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
@@ -65,8 +66,27 @@ class WalletController extends Controller
     {
         return response()->json([
             'success' => true,
-            'data' => $this->walletService->getSystemStatistics(),
+            'data' => $this->walletService->getSystemStatistics() + ['by_type' => $this->byType()],
         ]);
+    }
+
+    /**
+     * ยอดรวมแยกกระเป๋า 4 ชนิด + รอบโอนเงินถอนของแต่ละชนิด
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    private function byType(): array
+    {
+        $rows = Wallet::query()->toBase()->selectRaw('type, COUNT(*) AS c, COALESCE(SUM(balance), 0) AS b')->groupBy('type')->get()->keyBy('type');
+
+        return array_map(fn (string $type) => [
+            'type' => $type,
+            'label' => Wallet::typeLabel($type),
+            'count' => (int) ($rows[$type]->c ?? 0),
+            'balance' => round((float) ($rows[$type]->b ?? 0), 2),
+            'payout_days' => PayoutRound::text($type),
+            'next_payout_date' => PayoutRound::next($type)->toDateString(),
+        ], Wallet::TYPES);
     }
 
     /**

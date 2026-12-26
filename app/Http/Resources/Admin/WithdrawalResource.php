@@ -35,6 +35,13 @@ class WithdrawalResource extends JsonResource
             'net_amount' => (float) $this->net_amount,
             'currency' => $this->currency,
 
+            // กระเป๋าที่ถอน + รอบโอน (null = คำขอเก่าก่อนมีรอบโอน นับว่าถึงกำหนดแล้ว)
+            'wallet_type' => $this->whenLoaded('wallet', fn () => $this->wallet?->type),
+            'wallet_label' => $this->whenLoaded('wallet', fn () => $this->wallet_label),
+            'payout_date' => $this->payout_date?->toDateString(),
+            'payout_date_text' => $this->payout_date_text,
+            'is_due' => $this->isDue(),
+
             // Status
             'status' => $this->status,
 

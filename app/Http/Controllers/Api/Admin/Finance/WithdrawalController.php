@@ -30,11 +30,12 @@ class WithdrawalController extends Controller
     /**
      * GET /api/admin/finance/withdrawals
      *
-     * Query: ?status=&search=&date_from=&date_to=&page=
+     * Query: ?status=&search=&date_from=&date_to=&wallet_type=personal|market|shop|rider&due=1&page=
+     * due=1 = ถึงวันโอนแล้วและยังไม่ได้โอน
      */
     public function index(Request $request): JsonResponse
     {
-        $filters = $request->only(['status', 'search', 'user_id', 'date_from', 'date_to']);
+        $filters = $request->only(['status', 'search', 'user_id', 'date_from', 'date_to', 'wallet_type', 'due']);
         $perPage = (int) $request->input('per_page', 20);
         $perPage = max(1, min(100, $perPage));
 

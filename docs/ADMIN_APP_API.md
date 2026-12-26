@@ -1657,3 +1657,8 @@ body `{"delay_seconds": 0–15}` → ส่งเสียงเตือนท�
 `GET ?status=processing|paid|cancelled` · `POST /{id}/paid` (โอนจากแอปธนาคารแล้ว · คำขอตัวเอง = 409) · `POST /{id}/cancel {reason}`
 
 - โอนจริง = `net_amount` (หลังหักภาษี `tax`)
+
+### 12.5 สี่กระเป๋าและรอบโอน
+
+- `GET finance/withdrawals` รับ `wallet_type=personal|market|shop|rider` และ `due=1` (ถึงวันโอนแล้วยังไม่โอน) · แต่ละแถวมี `wallet_type`, `wallet_label`, `payout_date`, `payout_date_text`, `is_due`
+- `GET finance/wallets/system-stats` มี `by_type[]` = `type`, `label`, `count`, `balance`, `payout_days`, `next_payout_date` · แถวใน `GET finance/wallets` มี `type`, `type_label`
