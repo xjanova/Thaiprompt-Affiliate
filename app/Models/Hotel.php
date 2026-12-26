@@ -48,12 +48,15 @@ class Hotel extends Model
         'meta_keywords',
         'owner_id',
         'commission_rate',
+        // อัตรา GP ที่บวกบนราคาห้อง (null = อัตรามาตรฐาน) — commission_rate คือค่าคอม Affiliate
+        'gp_rate',
     ];
 
     protected $casts = [
         'gallery_images' => 'array',
         'rating' => 'decimal:2',
         'commission_rate' => 'decimal:2',
+        'gp_rate' => 'decimal:2',
         'is_active' => 'boolean',
         'is_featured' => 'boolean',
         'check_in_time' => 'datetime',
@@ -221,9 +224,12 @@ class Hotel extends Model
      */
     public function getLowestPriceAttribute()
     {
-        return $this->roomTypes()
+        $min = $this->roomTypes()
             ->where('is_active', true)
-            ->min('base_price') ?? 0;
+            ->min('base_price');
+
+        // ราคาที่แขกเห็น = ราคาห้องที่โรงแรมตั้ง + GP
+        return $min !== null ? app(\App\Services\Pricing\PricingEngine::class)->hotelGuestPrice((float) $min, $this) : 0;
     }
 
     /**

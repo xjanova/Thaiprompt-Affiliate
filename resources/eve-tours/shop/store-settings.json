@@ -1,0 +1,152 @@
+{
+  "id": "shop.store-settings",
+  "group": "shop",
+  "title": "ตั้งค่าร้าน ตอนที่ 1: ข้อมูลร้าน ติดต่อ และภาษี",
+  "summary": "แก้ชื่อร้าน คำอธิบาย โลโก้ แบนเนอร์ ข้อมูลติดต่อ ประเภทธุรกิจ และสถานะ VAT",
+  "pages": {
+    "web": [
+      "seller.store.settings"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "ตั้งค่าร้านค้า",
+      "body": "หน้านี้แก้ได้หลายส่วนแล้วกดบันทึกครั้งเดียวที่ปุ่มด้านล่าง ตอนที่ 1 สอนข้อมูลร้าน ติดต่อ ธุรกิจ และภาษี ส่วนค่าส่งและไรเดอร์อยู่ในตอนที่ 2 ค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "layout-link",
+      "title": "ปุ่มด้านบน",
+      "body": "ปุ่ม ปรับแต่งหน้าร้าน ไปหน้าจัดเทมเพลตและส่วนต่างๆ ของหน้าร้าน ส่วนปุ่ม ดูหน้าร้าน เปิดหน้าร้านแบบที่ลูกค้าเห็น",
+      "target": {
+        "web": "shop.store.layout-link"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "tabs",
+      "title": "แถบหัวข้อ",
+      "body": "กดหัวข้อเพื่อกระโดดไปส่วนนั้นในหน้า เช่น ภาษี หรือ ไรเดอร์ ไม่ต้องเลื่อนหาเอง",
+      "target": {
+        "web": "shop.store.tabs"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "opening",
+      "title": "เปิดหรือพักร้าน",
+      "body": "สวิตช์ เปิดรับออเดอร์ ปิดเมื่อหยุดขายชั่วคราว ลูกค้าจะสั่งไม่ได้จนกว่าจะเปิดอีกครั้ง ใส่ข้อความบอกลูกค้าตอนพักร้านได้ เช่น จะเปิดอีกวันไหน ด้านล่างตั้งเวลาเปิดร้านของแต่ละวัน นอกเวลานี้ลูกค้าสั่งซื้อไม่ได้",
+      "target": {
+        "web": "shop.store.opening"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "name",
+      "title": "ชื่อร้านค้า",
+      "body": "ต้องกรอก ถ้าเปลี่ยนชื่อร้าน ลิงก์หน้าร้านจะเปลี่ยนตาม ถ้าเคยส่งลิงก์เดิมให้ลูกค้า ควรส่งลิงก์ใหม่ให้ด้วย",
+      "target": {
+        "web": "shop.store.name"
+      },
+      "action": "input",
+      "require": true,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "description",
+      "title": "คำอธิบายร้าน",
+      "body": "เล่าเรื่องร้าน จุดเด่น และสินค้าหลัก ให้ลูกค้ารู้จักร้านมากขึ้น",
+      "target": {
+        "web": "shop.store.description"
+      },
+      "action": "input",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "logo",
+      "title": "โลโก้ร้าน",
+      "body": "แตะกรอบเพื่อเลือกรูป JPG PNG หรือ WebP ไม่เกิน 2MB ระบบแปลงเป็น WebP ให้อัตโนมัติ",
+      "target": {
+        "web": "shop.store.logo"
+      },
+      "action": "input",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "banner",
+      "title": "แบนเนอร์ร้าน",
+      "body": "เลือกรูปแนะนำ 1920x600 พิกเซล ไม่เกิน 4MB แล้วลากรูปขึ้นลงในกรอบเพื่อจัดตำแหน่ง ปุ่ม รีเซ็ตตำแหน่ง ใช้กลับไปตำแหน่งบนสุด",
+      "target": {
+        "web": "shop.store.banner"
+      },
+      "action": "input",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "contact",
+      "title": "ข้อมูลติดต่อ",
+      "body": "อีเมลร้าน เบอร์โทรร้าน ที่อยู่ร้าน และช่องเลือกจังหวัด อำเภอ และรหัสไปรษณีย์ ถ้าไม่กรอกที่อยู่จุดรับของ ระบบใช้ที่อยู่ร้านนี้แทน",
+      "target": {
+        "web": "shop.store.contact"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "business",
+      "title": "ข้อมูลธุรกิจ",
+      "body": "เลือกประเภทธุรกิจ บุคคลธรรมดา หรือ นิติบุคคล ถ้าเป็นบริษัทหรือห้างหุ้นส่วน ใส่ชื่อบริษัทด้วย",
+      "target": {
+        "web": "shop.store.business"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "tax",
+      "title": "ภาษีมูลค่าเพิ่ม (VAT)",
+      "body": "ร้านที่จดทะเบียน VAT ให้ส่งคำขอพร้อมเลข 13 หลักและรูปใบ ภ.พ.20 แอดมินตรวจกับทะเบียนกรมสรรพากรแล้วจึงมีผล หลังยืนยันแล้วแก้ได้เฉพาะแอดมิน",
+      "target": {
+        "web": "shop.store.tax"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "end",
+      "title": "จบตอนที่ 1",
+      "body": "ถ้าแก้อะไรไป อย่าลืมกด บันทึกการตั้งค่า ด้านล่าง ถ้าจะเรียนต่อ เลือกหัวข้อ ตั้งค่าร้าน ตอนที่ 2 ในน้อง Eve ค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    }
+  ]
+}

@@ -60,7 +60,7 @@ class KeywordActivityLogController extends Controller
         }
 
         // Get logs with pagination
-        $logs = $query->orderBy('timestamp', 'desc')->paginate(20);
+        $logs = $query->orderBy('timestamp', 'desc')->paginate(20)->withQueryString();
 
         // Get statistics
         $stats = $this->getStatistics();

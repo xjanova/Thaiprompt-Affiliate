@@ -6,10 +6,11 @@
  |   $quote (รูปแบบเดียวกับ GET /api/v1/cart — stores[].rider / stores[].cod / summary), $promptpayEnabled
  |
  | ฟอร์ม POST checkout.process:
- |   shipping_address_id, delivery_method (parcel|rider), payment_method (wallet|promptpay|cod|credit_card|bank_transfer),
+ |   shipping_address_id, delivery_method (parcel|rider|pickup), payment_method (wallet|promptpay|tpix|credit_card|bank_transfer),
  |   coupon_code, customer_notes, idempotency_key (+ turnstile ถ้าเปิด)
- |   - wallet/promptpay/cod = กฎเดียวกับแอป (ShopCheckoutService): COD ได้เฉพาะส่งด้วยไรเดอร์ · ไรเดอร์ต้องปักหมุดที่อยู่
- |   - credit_card/bank_transfer = เส้นทางเดิม (ส่งพัสดุเท่านั้น ไม่มีคูปอง)
+ |   - wallet/promptpay/tpix = กฎเดียวกับแอป (ShopCheckoutService) · ไรเดอร์ต้องปักหมุดที่อยู่
+ |   - 🚫 (2026-12-17) ไม่มีเก็บเงินปลายทางแล้ว — เซิร์ฟเวอร์ปฏิเสธ cod / cash_on_delivery
+ |   - credit_card/bank_transfer = จ่ายต่อที่หน้าชำระเงิน แยกออเดอร์ตามร้านเหมือนวิธีอื่น (ส่งพัสดุเท่านั้น ไม่มีคูปอง)
  | JSON: GET checkout.quote?address_id&delivery_method&coupon_code · POST checkout.address-location {address_id, latitude, longitude}
  --}}
 @extends('layouts.frontend-v4')
@@ -19,6 +20,11 @@
 @php
     $coMethods = collect($paymentMethods ?? []);
     $coCardEnabled = $coMethods->contains(fn ($m) => ($m['id'] ?? null) === 'credit_card' && ($m['enabled'] ?? false));
+    // 🪙 เหรียญ TPIX — เปิดรับ + รู้ราคาจริง (ราคา ณ ตอนเปิดหน้า ใช้แสดงยอดประมาณ · ยอดจริงออกหลังยืนยันคำสั่งซื้อ)
+    $coTpixEnabled = $coMethods->contains(fn ($m) => ($m['id'] ?? null) === 'tpix' && ($m['enabled'] ?? false))
+        // สินค้า Lazada จ่ายด้วย TPIX ไม่ได้ → ตะกร้าที่มีสินค้า Lazada ไม่เสนอตัวเลือกนี้
+        && ! collect($cartItems)->contains(fn ($ci) => \App\Services\TpixPay\TpixPriceService::isExternalProduct($ci->product ?? null));
+    $coTpixSpot = $coTpixEnabled ? app(\App\Services\TpixPay\TpixPriceService::class)->spot() : null;
     $coBankEnabled = $coMethods->contains(fn ($m) => ($m['id'] ?? null) === 'bank_transfer' && ($m['enabled'] ?? false));
 
     $coAddresses = $addresses->map(fn ($a) => [
@@ -34,8 +40,9 @@
     $coErrorContext = (array) session('checkout_error_context', []);
 
     $coPayment = old('payment_method');
-    if ($coPayment === 'cash_on_delivery') {
-        $coPayment = 'cod';
+    // ฟอร์มเก่าที่ค้างค่า COD ไว้ → เลือกกระเป๋าเงินให้แทน (ไม่มีเก็บเงินปลายทางแล้ว)
+    if (in_array($coPayment, ['cod', 'cash_on_delivery'], true)) {
+        $coPayment = 'wallet';
     }
 
     $coConfig = [
@@ -43,13 +50,16 @@
         'pinUrl' => route('checkout.address-location'),
         'addresses' => $coAddresses,
         'addressId' => $coDefaultAddressId ? (int) $coDefaultAddressId : null,
-        'delivery' => old('delivery_method', 'parcel') === 'rider' ? 'rider' : 'parcel',
+        'delivery' => \App\Models\Order::normalizeDeliveryMethod(old('delivery_method', 'parcel')),
         'payment' => $coPayment,
         'coupon' => (string) old('coupon_code', ''),
         'quote' => $quote ?: null,
         'walletBalance' => round((float) $walletBalance, 2),
         'hasPhysical' => (bool) $hasPhysicalProducts,
         'promptpayEnabled' => (bool) ($promptpayEnabled ?? false),
+        'tpixEnabled' => $coTpixEnabled && $coTpixSpot !== null,
+        'tpixRate' => $coTpixSpot['price_thb'] ?? null,
+        'tpixRateDisplay' => $coTpixSpot ? \App\Services\TpixPay\TpixPriceService::formatRate($coTpixSpot['price_thb']) : null,
         'fallbackTotal' => round((float) $total, 2),
         'openPinFor' => $coErrorCode === 'ADDRESS_LOCATION_REQUIRED' ? ($coErrorContext['address_id'] ?? null) : null,
     ];
@@ -88,6 +98,9 @@
     <form method="POST" action="{{ route('checkout.process') }}" id="checkoutForm" @submit="submit($event)" novalidate>
         @csrf
         <input type="hidden" name="idempotency_key" value="{{ $coIdempotency }}">
+        {{-- ยอดที่ผู้ซื้อเห็นตอนกดยืนยัน (จากใบเสนอราคาที่โหลดล่าสุดเท่านั้น — ห้ามเติมจาก old()) · เซิร์ฟเวอร์คิดได้มากกว่านี้ = ไม่สั่ง ไม่ตัดเงิน
+             ใบเสนอราคายังไม่มา = ค่าว่าง (ไม่ตรวจ) --}}
+        <input type="hidden" name="expected_total" :value="quote && quote.summary ? quote.summary.grand_total : ''">
         <input type="hidden" name="delivery_method" :value="delivery">
         <input type="hidden" name="coupon_code" :value="couponApplied">
 
@@ -97,10 +110,10 @@
 
                     {{-- ── 1) ที่อยู่จัดส่ง ── --}}
                     @if($hasPhysicalProducts)
-                        <div class="tp-card sf-stack" style="gap:12px;">
+                        <div class="tp-card sf-stack" style="gap:12px;" data-tour="order.checkout.address">
                             <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;">
                                 <div class="tp-section-h"><span class="tp-tile" style="width:30px; height:30px; display:inline-grid; font-size:13px; margin-right:6px;">1</span>ที่อยู่จัดส่ง</div>
-                                <a href="{{ route('shipping-addresses.create') }}" class="tp-btn tp-btn-sm" style="text-decoration:none;"><i class="fas fa-plus"></i> เพิ่มที่อยู่ใหม่</a>
+                                <a href="{{ route('shipping-addresses.create') }}" class="tp-btn tp-btn-sm" style="text-decoration:none;" data-tour="order.checkout.add-address"><i class="fas fa-plus"></i> เพิ่มที่อยู่ใหม่</a>
                             </div>
 
                             @forelse($addresses as $address)
@@ -121,7 +134,7 @@
                                         </span>
                                         <span class="tp-muted" style="display:block; font-size:12.5px; margin-top:4px;">{{ $address->phone_number }}</span>
                                         <span style="display:block; font-size:13px; line-height:1.55; margin-top:2px; overflow-wrap:anywhere;">{{ $address->full_address }}</span>
-                                        <button type="button" class="tp-btn tp-btn-sm" style="margin-top:8px;" @click.prevent="openPin({{ (int) $address->id }})">
+                                        <button type="button" class="tp-btn tp-btn-sm" style="margin-top:8px;" data-tour="order.checkout.pin" @click.prevent="openPin({{ (int) $address->id }})">
                                             <i class="fas fa-map-pin"></i> <span x-text="hasPin({{ (int) $address->id }}) ? 'แก้ไขหมุดตำแหน่ง' : 'ปักหมุดตำแหน่ง (สำหรับไรเดอร์)'"></span>
                                         </button>
                                     </span>
@@ -139,7 +152,7 @@
                         </div>
 
                         {{-- ── 2) วิธีจัดส่ง ── --}}
-                        <div class="tp-card sf-stack" style="gap:12px;">
+                        <div class="tp-card sf-stack" style="gap:12px;" data-tour="order.checkout.delivery">
                             <div class="tp-section-h"><span class="tp-tile" style="width:30px; height:30px; display:inline-grid; font-size:13px; margin-right:6px;">2</span>วิธีจัดส่ง</div>
 
                             <button type="button" class="sf-opt" :class="delivery === 'parcel' && 'is-on'" @click="setDelivery('parcel')">
@@ -158,7 +171,7 @@
                                 <span style="flex:1; min-width:0;">
                                     <strong style="display:block;">ส่งด่วนด้วยไรเดอร์</strong>
                                     <span class="tp-muted block" style="font-size:12.5px;" x-show="riderAvailable() && !legacyPayment()">ถึงไวภายในวัน ค่าส่งตามระยะทางจริง ติดตามไรเดอร์ได้สด</span>
-                                    <span class="block" style="font-size:12.5px; color:var(--deep2); font-weight:600;" x-show="legacyPayment()" x-cloak>ใช้ได้เมื่อชำระด้วยกระเป๋าเงิน พร้อมเพย์ หรือเก็บเงินปลายทาง</span>
+                                    <span class="block" style="font-size:12.5px; color:var(--deep2); font-weight:600;" x-show="legacyPayment()" x-cloak>ใช้ได้เมื่อชำระด้วยกระเป๋าเงิน พร้อมเพย์ หรือ TPIX</span>
                                     <template x-for="r in riderReasons()" :key="r">
                                         <span class="block" style="font-size:12.5px; color:var(--deep2); font-weight:600;" x-show="!legacyPayment()" x-text="r"></span>
                                     </template>
@@ -171,16 +184,51 @@
                                     <template x-for="s in quote.stores" :key="s.key">
                                         <div class="sf-row" style="font-size:12.5px;">
                                             <span><i class="fas fa-store"></i> <span x-text="s.store_name"></span>
-                                                <template x-if="s.rider && s.rider.distance_km"><span x-text="' · ' + Number(s.rider.distance_km).toFixed(1) + ' กม. · ~' + (s.rider.estimated_minutes || '-') + ' นาที'"></span></template>
+                                                <template x-if="s.rider && s.rider.distance_km"><span x-text="' · ' + Number(s.rider.distance_km).toFixed(1) + ' กม. · ' + (s.rider.eta_max_minutes ? 'ได้ของประมาณ ' + s.rider.eta_min_minutes + '–' + s.rider.eta_max_minutes + ' นาที' : 'ช่วงส่ง ~' + (s.rider.estimated_minutes || '-') + ' นาที')"></span></template>
                                             </span>
                                             <strong class="tp-num" x-text="money(s.shipping_fee)"></strong>
                                         </div>
                                     </template>
                                 </div>
                             </template>
+
+                            {{-- 💛 (2026-12-20) ล็อกไรเดอร์คนโปรด — สั่งจากร้านเดียวเท่านั้น · เฉพาะคนที่ว่างตอนนี้ --}}
+                            <x-rider.lock-picker data-tour="order.checkout.favorite-rider" source="shop"
+                                                 store-expr="physicalStores().length === 1 ? physicalStores()[0].store_id : null"
+                                                 active-expr="delivery === 'rider' && riderAvailable()" />
+                            <p class="tp-muted" style="font-size:12px;" x-show="delivery === 'rider' && physicalStores().length > 1" x-cloak>💛 ล็อกไรเดอร์คนโปรดได้เมื่อสั่งจากร้านเดียวต่อครั้ง</p>
+
+                            {{-- 🏪 รับที่ร้าน: ไม่มีค่าส่ง ไปรับเองแล้วยื่นรหัส/QR ในหน้าคำสั่งซื้อให้ร้านสแกน --}}
+                            <button type="button" class="sf-opt" :class="{ 'is-on': delivery === 'pickup', 'is-disabled': !pickupAvailable() || legacyPayment() }" @click="setDelivery('pickup')" :aria-disabled="(!pickupAvailable() || legacyPayment()).toString()">
+                                <span class="sf-radio"></span>
+                                <span class="tp-tile" style="width:40px; height:40px; font-size:17px;"><i class="fas fa-store"></i></span>
+                                <span style="flex:1; min-width:0;">
+                                    <strong style="display:block;">รับที่ร้าน</strong>
+                                    <span class="tp-muted block" style="font-size:12.5px;" x-show="pickupAvailable() && !legacyPayment()">ไม่มีค่าส่ง ร้านแจ้งเมื่อของพร้อม แล้วยื่นรหัสรับของให้ร้านสแกน</span>
+                                    <span class="block" style="font-size:12.5px; color:var(--deep2); font-weight:600;" x-show="legacyPayment()" x-cloak>ใช้ได้เมื่อชำระด้วยกระเป๋าเงิน พร้อมเพย์ หรือ TPIX</span>
+                                    <template x-for="r in pickupReasons()" :key="r">
+                                        <span class="block" style="font-size:12.5px; color:var(--deep2); font-weight:600;" x-show="!legacyPayment()" x-text="r"></span>
+                                    </template>
+                                </span>
+                                <span class="tp-num" style="font-weight:800; color:var(--deep1);" x-show="pickupAvailable()">ฟรี</span>
+                            </button>
+
+                            <template x-if="delivery === 'pickup' && quote && quote.stores">
+                                <div style="display:flex; flex-direction:column; gap:6px;">
+                                    <template x-for="s in quote.stores.filter(x => x.pickup && x.pickup.point)" :key="'pk' + s.key">
+                                        <div class="sf-row" style="font-size:12.5px; align-items:flex-start;">
+                                            <span style="overflow-wrap:anywhere;"><i class="fas fa-location-dot"></i> <strong x-text="s.pickup.point.store_name"></strong> · <span x-text="s.pickup.point.address"></span></span>
+                                            <a class="tp-btn tp-btn-sm" style="text-decoration:none; white-space:nowrap;" target="_blank" rel="noopener"
+                                               :href="'https://www.google.com/maps/search/?api=1&query=' + s.pickup.point.latitude + ',' + s.pickup.point.longitude">
+                                                <i class="fas fa-map"></i> แผนที่
+                                            </a>
+                                        </div>
+                                    </template>
+                                </div>
+                            </template>
                         </div>
                     @else
-                        <div class="tp-card" style="display:flex; align-items:center; gap:14px;">
+                        <div class="tp-card" style="display:flex; align-items:center; gap:14px;" data-tour="order.checkout.digital">
                             <span class="tp-tile" style="width:46px; height:46px; font-size:20px;"><i class="fas fa-cloud-arrow-down"></i></span>
                             <span>
                                 <strong style="display:block; color:var(--ink);">สินค้าดิจิทัล — ไม่ต้องจัดส่ง</strong>
@@ -190,7 +238,7 @@
                     @endif
 
                     {{-- ── 3) วิธีชำระเงิน ── --}}
-                    <div class="tp-card sf-stack" style="gap:12px;">
+                    <div class="tp-card sf-stack" style="gap:12px;" data-tour="order.checkout.payment">
                         <div class="tp-section-h"><span class="tp-tile" style="width:30px; height:30px; display:inline-grid; font-size:13px; margin-right:6px;">{{ $hasPhysicalProducts ? 3 : 1 }}</span>วิธีชำระเงิน</div>
                         <input type="hidden" name="payment_method" :value="payment || ''">
 
@@ -198,7 +246,7 @@
                             <span class="sf-radio"></span>
                             <span class="tp-tile" style="width:40px; height:40px; font-size:17px;"><i class="fas fa-wallet"></i></span>
                             <span style="flex:1; min-width:0;">
-                                <strong style="display:block;">กระเป๋าเงินไทยพร๊อมท์</strong>
+                                <strong style="display:block;">กระเป๋าเงินไทยพร้อม</strong>
                                 <span class="tp-muted" style="display:block; font-size:12.5px;">ยอดคงเหลือ <span class="tp-num" style="font-weight:800; color:var(--ink);" x-text="money(cfg.walletBalance)"></span> · ตัดเงินทันที</span>
                                 <span x-show="payment === 'wallet' && walletShort()" x-cloak class="block" style="font-size:12.5px; color:var(--sf-sale, #e0564f); font-weight:700; margin-top:4px;">
                                     ยอดไม่พอ ขาดอีก <span class="tp-num" x-text="money(grand() - cfg.walletBalance)"></span>
@@ -216,17 +264,25 @@
                             </span>
                         </button>
 
-                        @if($hasPhysicalProducts)
-                            <button type="button" class="sf-opt" :class="{ 'is-on': payment === 'cod', 'is-disabled': !codAvailable() }" @click="setPayment('cod')">
+                        @if($coTpixEnabled)
+                            <button type="button" class="sf-opt" :class="{ 'is-on': payment === 'tpix', 'is-disabled': !cfg.tpixEnabled }" @click="setPayment('tpix')">
                                 <span class="sf-radio"></span>
-                                <span class="tp-tile" style="width:40px; height:40px; font-size:17px;"><i class="fas fa-money-bill-wave"></i></span>
+                                <span class="tp-tile" style="width:40px; height:40px; display:inline-grid; place-items:center;">
+                                    <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#f5b72e"/><circle cx="12" cy="12" r="7.2" fill="none" stroke="#a86b05" stroke-width="1.4"/><path d="M8.6 8.4h6.8v1.9h-2.4V16h-2V10.3H8.6z" fill="#7c4a03"/></svg>
+                                </span>
                                 <span style="flex:1; min-width:0;">
-                                    <strong style="display:block;">เก็บเงินปลายทาง (จ่ายกับไรเดอร์)</strong>
-                                    <span class="tp-muted block" style="font-size:12.5px;" x-show="codAvailable()">จ่ายเงินสดเมื่อไรเดอร์ส่งของถึงมือ</span>
-                                    <span class="block" style="font-size:12.5px; color:var(--deep2); font-weight:600;" x-show="!codAvailable()" x-text="codReason()"></span>
+                                    <strong style="display:block;">เหรียญ TPIX (TPIX Chain)</strong>
+                                    <span class="tp-muted" style="display:block; font-size:12.5px;" x-show="cfg.tpixEnabled">
+                                        <span class="tp-num" style="font-weight:800; color:var(--ink);" x-text="tpixEstimate()"></span>
+                                        · 1 TPIX = <span class="tp-num" x-text="cfg.tpixRateDisplay"></span> ราคาจริงจาก TPIX DEX
+                                    </span>
+                                    <span class="tp-muted" style="display:block; font-size:12px;" x-show="cfg.tpixEnabled">จ่ายด้วย MetaMask / สแกน QR · ยอดเหรียญจริงออกให้หลังยืนยันคำสั่งซื้อ</span>
+                                    <span class="tp-muted" style="display:block; font-size:12.5px;" x-show="!cfg.tpixEnabled">ยังดึงราคา TPIX ไม่ได้ในขณะนี้</span>
                                 </span>
                             </button>
                         @endif
+
+                        {{-- 🚫 (2026-12-17) ยกเลิกเก็บเงินปลายทางทุกช่องทาง — ผู้ซื้อต้องเติมเงินเข้ากระเป๋าก่อนสั่ง (เซิร์ฟเวอร์ปฏิเสธ cod) --}}
 
                         @if($coCardEnabled && $hasPhysicalProducts)
                             <button type="button" class="sf-opt" :class="payment === 'credit_card' && 'is-on'" @click="setPayment('credit_card')">
@@ -254,7 +310,7 @@
                     </div>
 
                     {{-- ── คูปอง ── --}}
-                    <div class="tp-card sf-stack" style="gap:10px;" x-show="!legacyPayment()">
+                    <div class="tp-card sf-stack" style="gap:10px;" x-show="!legacyPayment()" data-tour="order.checkout.coupon">
                         <div class="tp-section-h"><i class="fas fa-ticket" style="color:var(--deep1);"></i> คูปองส่วนลด</div>
                         <div style="display:flex; gap:8px; flex-wrap:wrap;">
                             <label for="co-coupon" style="position:absolute; left:-9999px;">โค้ดคูปอง</label>
@@ -272,7 +328,7 @@
                     </div>
 
                     {{-- ── หมายเหตุ ── --}}
-                    <div class="tp-card sf-stack" style="gap:10px;">
+                    <div class="tp-card sf-stack" style="gap:10px;" data-tour="order.checkout.notes">
                         <label for="co-notes" class="tp-section-h"><i class="fas fa-note-sticky" style="color:var(--deep1);"></i> หมายเหตุถึงร้าน (ถ้ามี)</label>
                         <textarea id="co-notes" name="customer_notes" rows="3" maxlength="500" class="tp-input" placeholder="เช่น เวลาที่สะดวกรับของ จุดสังเกตหน้าบ้าน">{{ old('customer_notes') }}</textarea>
                         @error('customer_notes')
@@ -283,7 +339,7 @@
 
                 {{-- ── สรุปคำสั่งซื้อ ── --}}
                 <aside class="sf-sticky">
-                    <div class="tp-card sf-stack" style="gap:12px;">
+                    <div class="tp-card sf-stack" style="gap:12px;" data-tour="order.checkout.summary">
                         <div class="tp-section-h">สรุปคำสั่งซื้อ</div>
 
                         <div style="display:flex; flex-direction:column; gap:10px; max-height:260px; overflow-y:auto; padding-right:4px;">
@@ -337,16 +393,18 @@
                             </div>
                         @endif
 
-                        <div class="sf-total">
+                        <div class="sf-total" data-tour="order.checkout.total">
                             <span style="font-weight:800; color:var(--ink);">ยอดชำระ</span>
                             <span class="tp-num" x-text="money(grand())">฿{{ number_format((float) $total, 2) }}</span>
                         </div>
+                        {{-- ร้านจด VAT: ราคาและค่าส่งรวม VAT แล้ว ไม่บวกเพิ่ม · ร้านไม่จด VAT ไม่แสดง --}}
+                        <div class="tp-muted" style="font-size:12px; text-align:right;" x-show="sum('vat_included', 0) > 0" x-cloak x-text="'รวม VAT ' + Number(quote && quote.summary ? quote.summary.vat_rate || 0 : 0) + '% แล้ว ' + money(sum('vat_included', 0))"></div>
                         <p x-show="loading" x-cloak class="tp-muted" style="margin:0; font-size:12px;"><i class="fas fa-spinner fa-spin"></i> กำลังคำนวณยอด...</p>
 
                         <x-turnstile point="checkout" />
 
                         <p x-show="blockReason()" x-cloak x-text="blockReason()" class="sf-note sf-note-warn" style="margin:0; font-size:12.5px;"></p>
-                        <button type="submit" class="sf-btn3d is-block" style="min-height:56px; font-size:16px;" :class="(!canSubmit() || submitting) && 'is-disabled'" :disabled="submitting">
+                        <button type="submit" class="sf-btn3d is-block" style="min-height:56px; font-size:16px;" data-tour="order.checkout.submit" :class="(!canSubmit() || submitting) && 'is-disabled'" :disabled="submitting">
                             <i class="fas" :class="submitting ? 'fa-spinner fa-spin' : 'fa-lock'"></i>
                             <span x-text="submitting ? 'กำลังสร้างคำสั่งซื้อ...' : submitLabel()">ยืนยันคำสั่งซื้อ</span>
                         </button>
@@ -384,6 +442,8 @@
 </main>
 
 <x-theme-v4.public-footer />
+{{-- 🎓 น้อง Eve — ถาม/ให้สอนการสั่งซื้อทีละขั้นได้ในหน้านี้ --}}
+<x-eve.widget surface="storefront" />
 @endsection
 
 @push('scripts')
@@ -424,6 +484,19 @@
             riderAvailable() { return !!(this.quote && this.quote.summary && this.quote.summary.rider_available); },
             riderFee() { return this.stores().reduce((t, s) => t + Number((s.rider && s.rider.fee) || 0), 0); },
             parcelFee() { return this.stores().reduce((t, s) => t + Number(s.parcel_fee || 0), 0); },
+            // 🏪 รับที่ร้าน
+            pickupAvailable() { return !!(this.quote && this.quote.summary && this.quote.summary.pickup_available); },
+            pickupReasons() {
+                if (this.pickupAvailable()) { return []; }
+                const out = [];
+                this.physicalStores().forEach(s => {
+                    if (s.pickup && !s.pickup.available && s.pickup.reason) {
+                        const msg = this.stores().length > 1 ? (s.store_name + ': ' + s.pickup.reason) : s.pickup.reason;
+                        if (!out.includes(msg)) { out.push(msg); }
+                    }
+                });
+                return out.length ? out : (this.quote ? ['ร้านนี้ยังไม่เปิดให้รับสินค้าที่ร้าน'] : ['กำลังตรวจสอบ...']);
+            },
             riderReasons() {
                 if (this.riderAvailable()) { return []; }
                 const out = [];
@@ -435,12 +508,6 @@
                 });
                 return out.length ? out : ['กำลังตรวจสอบพื้นที่ให้บริการ...'];
             },
-            codAvailable() { return this.delivery === 'rider' && !!(this.quote && this.quote.summary && this.quote.summary.cod_available); },
-            codReason() {
-                if (this.delivery !== 'rider') { return 'ใช้ได้เมื่อเลือกส่งด่วนด้วยไรเดอร์'; }
-                const s = this.stores().find(x => x.cod && !x.cod.available && x.cod.reason);
-                return s ? s.cod.reason : 'เก็บเงินปลายทางใช้ไม่ได้สำหรับคำสั่งซื้อนี้';
-            },
             sum(key, fallback) {
                 if (!this.quote || !this.quote.summary) { return Number(fallback || 0); }
                 return Number(this.quote.summary[key] || 0);
@@ -449,26 +516,34 @@
             walletShort() { return this.payment === 'wallet' && Number(cfg.walletBalance) + 0.0001 < this.grand(); },
 
             blockReason() {
-                if (cfg.hasPhysical && !this.addressId) { return 'กรุณาเลือกหรือเพิ่มที่อยู่จัดส่ง'; }
+                if (cfg.hasPhysical && !this.addressId && this.delivery !== 'pickup') { return 'กรุณาเลือกหรือเพิ่มที่อยู่จัดส่ง'; }
                 if (!this.payment) { return 'กรุณาเลือกวิธีชำระเงิน'; }
                 if (this.delivery === 'rider' && !this.riderAvailable()) { return 'ส่งด้วยไรเดอร์ไม่ได้ กรุณาเลือกส่งพัสดุ'; }
-                if (this.payment === 'cod' && !this.codAvailable()) { return this.codReason(); }
+                if (this.delivery === 'pickup' && !this.pickupAvailable()) { return 'รับที่ร้านไม่ได้ กรุณาเลือกวิธีจัดส่งอื่น'; }
                 if (this.payment === 'promptpay' && !cfg.promptpayEnabled) { return 'พร้อมเพย์ยังไม่เปิดให้บริการ'; }
+                if (this.payment === 'tpix' && !cfg.tpixEnabled) { return 'ยังชำระด้วยเหรียญ TPIX ไม่ได้ในขณะนี้'; }
                 if (this.walletShort()) { return 'ยอดเงินในกระเป๋าไม่พอ กรุณาเติมเงินหรือเลือกวิธีอื่น'; }
                 return '';
             },
             canSubmit() { return !this.loading && this.blockReason() === ''; },
             submitLabel() {
                 if (this.payment === 'wallet') { return 'ชำระ ' + this.money(this.grand()) + ' ด้วยกระเป๋าเงิน'; }
-                if (this.payment === 'cod') { return 'ยืนยันสั่งซื้อ (จ่ายปลายทาง)'; }
                 if (this.payment === 'promptpay') { return 'ยืนยันและรับ QR พร้อมเพย์'; }
+                if (this.payment === 'tpix') { return 'ยืนยันและรับยอดเหรียญ TPIX'; }
                 return 'ยืนยันคำสั่งซื้อ';
+            },
+            // ยอด TPIX โดยประมาณของยอดรวม (ปัดขึ้น 4 ตำแหน่ง เหมือนเซิร์ฟเวอร์ · ยอดจริงมีเลขท้ายยืนยันอัตโนมัติ)
+            tpixEstimate() {
+                const rate = Number(cfg.tpixRate || 0);
+                if (!rate) { return ''; }
+                const t = Math.ceil(this.grand() / rate * 10000) / 10000;
+                return '≈ ' + t.toLocaleString('th-TH', { maximumFractionDigits: t >= 100 ? 2 : 4 }) + ' TPIX';
             },
 
             setAddress(id) { this.addressId = id; this.requote(); },
             setDelivery(m) {
                 if (m === 'rider') {
-                    if (this.legacyPayment()) { window.tpShop.notify('ส่งด้วยไรเดอร์ใช้ได้เมื่อชำระด้วยกระเป๋าเงิน พร้อมเพย์ หรือเก็บเงินปลายทาง', 'info'); return; }
+                    if (this.legacyPayment()) { window.tpShop.notify('ส่งด้วยไรเดอร์ใช้ได้เมื่อชำระด้วยกระเป๋าเงิน พร้อมเพย์ หรือ TPIX', 'info'); return; }
                     if (!this.riderAvailable()) {
                         const reasons = this.riderReasons();
                         if (this.addressId && !this.hasPin(this.addressId)) { this.openPin(this.addressId); }
@@ -476,13 +551,19 @@
                         return;
                     }
                 }
+                if (m === 'pickup') {
+                    if (this.legacyPayment()) { window.tpShop.notify('รับที่ร้านใช้ได้เมื่อชำระด้วยกระเป๋าเงิน พร้อมเพย์ หรือ TPIX', 'info'); return; }
+                    if (!this.pickupAvailable()) {
+                        window.tpShop.notify(this.pickupReasons()[0] || 'รับที่ร้านไม่ได้', 'info');
+                        return;
+                    }
+                }
                 this.delivery = m;
-                if (m === 'parcel' && this.payment === 'cod') { this.payment = null; }
                 this.requote();
             },
             setPayment(p) {
                 if (p === 'promptpay' && !cfg.promptpayEnabled) { return; }
-                if (p === 'cod' && !this.codAvailable()) { window.tpShop.notify(this.codReason(), 'info'); return; }
+                if (p === 'tpix' && !cfg.tpixEnabled) { return; }
                 this.payment = p;
                 if (LEGACY.includes(p)) {
                     const changed = this.delivery !== 'parcel' || this.couponApplied !== '';
@@ -524,8 +605,12 @@
                     // ไรเดอร์ใช้ไม่ได้แล้ว (เช่นเปลี่ยนที่อยู่) → กลับไปส่งพัสดุ
                     if (this.delivery === 'rider' && !this.riderAvailable()) {
                         this.delivery = 'parcel';
-                        if (this.payment === 'cod') { this.payment = null; }
                         window.tpShop.notify('ที่อยู่นี้ส่งด้วยไรเดอร์ไม่ได้ เปลี่ยนเป็นส่งพัสดุให้แล้ว', 'info');
+                        this.requote();
+                    } else if (this.delivery === 'pickup' && !this.pickupAvailable()) {
+                        // 🏪 ร้านปิดรับที่ร้านระหว่างเปิดหน้านี้ → กลับไปส่งพัสดุ
+                        this.delivery = 'parcel';
+                        window.tpShop.notify('ร้านไม่เปิดให้รับที่ร้านแล้ว เปลี่ยนเป็นส่งพัสดุให้แล้ว', 'info');
                         this.requote();
                     }
                 } catch (e) {

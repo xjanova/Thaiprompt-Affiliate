@@ -1,363 +1,328 @@
-@extends('layouts.user-v4')
+{{--
+    ผังผู้บริโภค (PV) — MlmDashboardController::genealogy
+    ดีไซน์ที่บอสเลือก 2026-12-17 (docs/design/member-trees/): วงแหวน 5 วงรอบตัวเรา (ทิศทาง A) + คอลัมน์ไล่ชั้น/ค้นหา (ทิศทาง B)
+    ตัวแปร: $member, $hasBinary, $referralUrl, $summary (ConsumerTreeReadService::summary)
+    ข้อมูลในหน้านี้เป็นของผังผู้บริโภคเท่านั้น — ค่าบริหารจาก GP อยู่หน้า user.mlm.management
+--}}
+@extends('layouts.user-nova')
 
-@section('title', 'ศูนย์กลาง MLM - สายงานและทีม')
+@section('title', 'ผังผู้บริโภค (PV)')
+
+@push('styles')
+<link rel="stylesheet" href="{{ asset('theme-nova/member/mlm.css') }}?v={{ filemtime(public_path('theme-nova/member/mlm.css')) }}">
+<link rel="stylesheet" href="{{ asset('theme-nova/member/trees.css') }}?v={{ filemtime(public_path('theme-nova/member/trees.css')) }}">
+@endpush
 
 @php
-    use Illuminate\Support\Facades\Route as RouteFacade;
-
-    // ── ปุ่ม MLM หลัก (กรองเฉพาะ route ที่มีจริง) ─────────────────
-    // [emoji, ชื่อ, คำอธิบายย่อย, route, สีพื้นไทล์]
-    $primaryActions = [
-        ['👥', 'ทีมงาน',        ($member->total_direct_referrals ?? 0) . ' คน', 'user.mlm.team',                    '#5689b8'],
-        ['🔗', 'ลิ้งค์เชิญ',     'แชร์รับเงิน',                                  'user.mlm.referral',                '#5aa07e'],
-        ['💰', 'คอมมิชชั่น',     'ดูรายได้',                                     'user.mlm.commissions',             '#e0a52e'],
-        ['🔮', 'บิลดูดวง',       'ค่าแนะนำ',                                     'user.fortune-referral.commissions', '#8a6fb0'],
-        ['🔀', 'Binary',         'ตำแหน่งขา',                                    'user.mlm.binary-position',         '#5e7cc4'],
-        ['📊', 'จำลองรายได้',    'คำนวณ',                                        'user.mlm.income-simulator',        '#c46a8e'],
+    $nvR = fn ($name) => \Illuminate\Support\Facades\Route::has($name);
+    $ret = $summary['retention'];
+    $tone = match ($ret['status']) { 'active' => 'ok', 'grace_period' => 'warn', default => 'bad' };
+    $retLabel = match ($ret['status']) { 'active' => 'รักษายอดแล้ว', 'grace_period' => 'ช่วงผ่อนผัน', default => 'ยังไม่ถึงเกณฑ์' };
+    $isBiz = $member->isBusiness();
+    $kpis = [
+        ['PV ส่วนตัวเดือนนี้', number_format($summary['personal_pv']).' PV'],
+        ['PV ทีมเดือนนี้', number_format($summary['team_pv']).' PV'],
+        ['คอมมิชชั่น PV เดือนนี้', '฿'.number_format($summary['commission_month'], 2)],
     ];
-
-    // ── ปุ่มรอง ───────────────────────────────────────────────────
-    $secondaryActions = [
-        ['📋', 'แดชบอร์ด',          'ภาพรวม MLM', 'user.mlm.dashboard'],
-        ['🎯', 'จำลองสถานการณ์',    'วางแผนทีม',  'user.mlm.scenario-simulator'],
-        ['⚖️', 'เปรียบเทียบรายได้', 'วิเคราะห์',   'user.mlm.income-comparison'],
-        ['🔮', 'ชวนเพื่อนดูดวง',    'รับค่าแนะนำ', 'user.fortune-referral.recruit'],
-    ];
-
-    // ── ค่าประเภท tree ส่งให้ JS viewer ───────────────────────────
-    $jsTreeType = ($member->plan?->type === 'binary' || $member->plan?->type === 'hybrid') ? 'binary' : 'unilevel';
 @endphp
 
 @section('content')
-<div style="display:flex; flex-direction:column; gap:18px;" x-data="genealogyPage()" x-init="init()">
+<div class="nvt nvt--pv"
+     x-data="nvtConsumer(@js($summary['rings']), @js(route('user.mlm.consumer.children')), @js(route('user.mlm.consumer.search')))">
 
-    {{-- ── การ์ดต้อนรับ (Hero) ─────────────────────────────────── --}}
-    <div class="tp-card" style="padding:0; overflow:hidden;">
-        <div style="padding:22px 24px; background:linear-gradient(120deg, color-mix(in srgb, var(--accent1) 16%, transparent), transparent 70%);">
-            <div style="display:flex; flex-wrap:wrap; align-items:flex-start; justify-content:space-between; gap:18px;">
-                {{-- ข้อมูลสมาชิก + Avatar --}}
-                <div style="display:flex; align-items:center; gap:14px; min-width:0;">
-                    <span class="tp-tile" style="width:58px; height:58px; border-radius:18px; font-size:0; overflow:hidden; padding:0;">
-                        <img src="{{ auth()->user()->profile_picture_url ?? 'https://ui-avatars.com/api/?name=' . urlencode(auth()->user()->name) . '&background=6366f1&color=fff&size=80' }}"
-                             alt="avatar" style="width:100%; height:100%; object-fit:cover;">
-                    </span>
-                    <div style="min-width:0;">
-                        <div style="font-size:11px; color:var(--ink2); font-weight:600; letter-spacing:.4px;">ศูนย์กลาง MLM · MLM CENTER</div>
-                        <h1 class="tp-num" style="font-size:clamp(20px,4vw,26px); font-weight:800; margin:3px 0 0;">{{ auth()->user()->name }}</h1>
-                        <div style="display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-top:9px;">
-                            <span class="tp-pill tp-pill-soft tp-num">รหัส: {{ $member->member_code }}</span>
-                            <span class="tp-pill" style="color:#fff; background:#5aa07e;"><i class="fas fa-circle-check" style="font-size:10px;"></i> {{ $member->plan?->name ?? 'Active' }}</span>
-                            {{-- rank อ่านผ่าน user->currentRank (MlmMember ไม่มี relation rank) --}}
-                            @if($member->user?->currentRank)
-                                <span class="tp-pill" style="color:#fff; background:{{ $member->user->currentRank->color ?? 'var(--deep1)' }};">{{ $member->user->currentRank->name }}</span>
-                            @endif
-                        </div>
+@include('user.mlm.partials.tree-head', ['tree' => 'pv', 'member' => $member, 'kpis' => $kpis])
+
+<div class="nvt-grid">
+    {{-- ซ้าย: รักษายอด · อัตราคอม · ความหมายสี --}}
+    <div class="nvt-col nvt-col--left">
+        <section class="nvm-card nvt-box" aria-labelledby="nvt-ret-h" data-tour="network.genealogy.retention">
+            <h2 class="nvt-h" id="nvt-ret-h"><span><svg class="nvm-ico"><use href="#nvm-i-check"/></svg>สถานะรักษายอด PV</span><small>{{ now()->locale('th')->translatedFormat('F') }}</small></h2>
+            @if($ret['retention_enabled'])
+                <div class="nvt-ret tone-{{ $tone }}">
+                    <div class="nvt-ret__ring" style="--p: {{ (float) $ret['pv_percentage'] }}">{{-- ค่าความคืบหน้าจริงต้องส่งผ่าน CSS variable --}}
+                        <div><span><b>{{ $retLabel }}</b>{{ number_format($ret['pv_percentage']) }}%</span></div>
                     </div>
+                    <ul>
+                        <li>เป้าหมาย <b>{{ number_format($ret['required_pv']) }} PV</b></li>
+                        <li>ทำได้แล้ว <b>{{ number_format($ret['monthly_pv']) }} PV</b></li>
+                        @if($ret['remaining_pv'] > 0)
+                            <li>ขาดอีก <b>{{ number_format($ret['remaining_pv']) }} PV</b></li>
+                        @endif
+                        @if($ret['in_grace_period'])
+                            <li class="nvt-muted">อยู่ในช่วงผ่อนผัน {{ $ret['grace_days'] }} วันหลังซื้อล่าสุด</li>
+                        @endif
+                    </ul>
                 </div>
-            </div>
+            @else
+                <p class="nvt-muted">ระบบรักษายอดปิดอยู่ — สมาชิกที่สถานะใช้งานได้รับคอม PV ทุกคน</p>
+            @endif
+        </section>
 
-            {{-- สถิติ 4 ใบ --}}
-            @php
-                $heroStats = [
-                    ['สมาชิกทั้งหมด', number_format($member->total_team_members ?? 0),    'var(--deep1)'],
-                    ['แนะนำตรง',      number_format($member->total_direct_referrals ?? 0), 'var(--deep1)'],
-                    ['ขาซ้าย',        number_format($member->left_leg_members ?? 0),       '#5aa07e'],
-                    ['ขาขวา',         number_format($member->right_leg_members ?? 0),      '#d9534f'],
-                ];
-            @endphp
-            <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(120px,1fr)); gap:12px; margin-top:18px;">
-                @foreach($heroStats as [$label, $val, $color])
-                    <div style="padding:14px 16px; border-radius:16px; box-shadow:var(--inset-sm); text-align:center;">
-                        <div class="tp-num" style="font-size:26px; font-weight:800; line-height:1.1; color:{{ $color }};">{{ $val }}</div>
-                        <div style="font-size:11px; color:var(--ink2); margin-top:3px;">{{ $label }}</div>
-                    </div>
+        <section class="nvm-card nvt-box" aria-labelledby="nvt-rate-h" data-tour="network.genealogy.rates">
+            <h2 class="nvt-h" id="nvt-rate-h"><span><svg class="nvm-ico"><use href="#nvm-i-leaf"/></svg>อัตราคอมจากคะแนน PV</span></h2>
+            @if(count($summary['rates']))
+                <table class="nvt-rates">
+                    @foreach($summary['rates'] as $r)
+                        <tr><td>ชั้น {{ $r['level'] }}</td><td>{{ rtrim(rtrim(number_format($r['percentage'], 2), '0'), '.') }}%</td></tr>
+                    @endforeach
+                </table>
+            @else
+                <p class="nvt-muted">ยังไม่ได้ตั้งอัตราคอมรายชั้น</p>
+            @endif
+        </section>
+
+        <section class="nvm-card nvt-box" aria-labelledby="nvt-leg-h">
+            <h2 class="nvt-h" id="nvt-leg-h"><span><svg class="nvm-ico"><use href="#nvm-i-info"/></svg>ความหมายของสี</span></h2>
+            <ul class="nvt-legend">
+                <li class="tone-ok"><i class="nvt-dot"></i>รักษายอดแล้ว</li>
+                <li class="tone-warn"><i class="nvt-dot"></i>ช่วงผ่อนผัน (ใกล้หมดอายุ)</li>
+                <li class="tone-bad"><i class="nvt-dot"></i>ยังไม่ถึงเกณฑ์</li>
+                <li><i class="nvt-dot nvt-dot--biz"></i>ขอบม่วง = เป็นนักธุรกิจด้วย</li>
+            </ul>
+        </section>
+    </div>
+
+    {{-- กลาง: วงแหวน 5 วง --}}
+    <section class="nvm-card nvt-stage" aria-labelledby="nvt-ring-h">
+        <h2 class="nvt-h" id="nvt-ring-h"><span><svg class="nvm-ico"><use href="#nvm-i-users"/></svg>ทีมผู้บริโภครอบตัวคุณ 5 ชั้น</span><small>{{ number_format($summary['team_total']) }} คน</small></h2>
+
+        @if($summary['team_total'] === 0)
+            <p class="nvt-empty">ยังไม่มีสมาชิกในทีม — แชร์ลิงก์ด้านล่างเพื่อเริ่มสร้างทีม</p>
+        @endif
+
+        <div class="nvt-rings" role="group" data-tour="network.genealogy.rings" aria-label="วงแหวนสมาชิกชั้น 1 ถึง 5">
+            <template x-for="ring in rings" :key="ring.level">
+                <div class="nvt-ring" :style="`width:${radius(ring.level) * 2}%;height:${radius(ring.level) * 2}%`">
+                    <span class="nvt-ring__tag">ชั้น <span x-text="ring.level"></span> <small x-text="'(' + fmt(ring.count) + ' คน)'"></small></span>
+                </div>
+            </template>
+            <template x-for="p in pins" :key="p.code">
+                <button type="button" class="nvt-pin" :class="['tone-' + p.status, p.type === 'business' ? 'is-biz' : '', sel && sel.code === p.code ? 'is-sel' : '']"
+                        :style="`left:${p.x}%;top:${p.y}%`" @click="sel = p" :aria-label="p.name + ' ชั้น ' + p.level"></button>
+            </template>
+            <template x-for="m in mores" :key="'m' + m.level">
+                <span class="nvt-more" :style="`left:${m.x}%;top:${m.y}%`" x-text="'+' + fmt(m.n)"></span>
+            </template>
+            <span class="nvt-me" aria-label="คุณ">
+                @if(auth()->user()->profile_picture || auth()->user()->line_picture_url)
+                    <img src="{{ auth()->user()->profile_picture_url }}" alt="">
+                @else
+                    {{ mb_strtoupper(mb_substr(trim((string) auth()->user()->name) ?: 'U', 0, 1)) }}
+                @endif
+            </span>
+
+            <div class="nvt-pop" x-show="sel" x-cloak x-transition.opacity role="dialog" aria-label="รายละเอียดสมาชิก">
+                <div><b x-text="sel?.name"></b> <span class="nvt-tag" :class="sel?.type === 'business' ? 'nvt-tag--mg' : 'nvt-tag--pv'" x-text="sel?.type === 'business' ? 'นักธุรกิจ' : 'ผู้บริโภค'"></span></div>
+                <button type="button" @click="sel = null" aria-label="ปิด"><svg class="nvm-ico"><use href="#nvm-i-close"/></svg></button>
+                <span class="nvt-muted"><span x-text="sel?.code"></span> · ชั้น <span x-text="sel?.level"></span> · <b x-text="fmt(sel?.pv) + ' PV'"></b> เดือนนี้ · <span x-text="statusText(sel?.status)"></span></span>
+            </div>
+        </div>
+        <p class="nvt-muted nvt-stage__hint">แตะจุดเพื่อดูสมาชิก · วงแหวนแสดงได้วงละ {{ \App\Services\ConsumerTreeReadService::RING_SAMPLE }} คน ดูครบทุกคนได้ที่ "ไล่ดูทีมทีละชั้น" ด้านล่าง</p>
+    </section>
+
+    {{-- ขวา: จำนวนต่อชั้น · ลิงก์เชิญ · ชวนอัปเกรด --}}
+    <div class="nvt-col">
+        <section class="nvm-card nvt-box" aria-labelledby="nvt-cnt-h">
+            <h2 class="nvt-h" id="nvt-cnt-h"><span><svg class="nvm-ico"><use href="#nvm-i-users"/></svg>สมาชิกในทีมผู้บริโภค</span><small>5 ชั้น</small></h2>
+            <div class="nvt-levels">
+                @foreach($summary['level_counts'] as $lv => $n)
+                    <div><small>ชั้น {{ $lv }}</small><b>{{ number_format($n) }}</b></div>
                 @endforeach
             </div>
-        </div>
-    </div>
-
-    {{-- ── ปุ่มเมนู MLM หลัก ─────────────────────────────────────── --}}
-    <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(130px,1fr)); gap:12px;">
-        {{-- ผังสายงาน (กำลังดูอยู่) --}}
-        <div class="tp-card" style="display:flex; flex-direction:column; align-items:center; gap:7px; padding:16px 10px; box-shadow:var(--inset); border:1px solid color-mix(in srgb, var(--accent1) 40%, transparent);">
-            <span class="tp-tile" style="width:46px; height:46px; border-radius:15px; font-size:21px;">🌳</span>
-            <span style="font-size:13px; font-weight:700; text-align:center;">ผังสายงาน</span>
-            <span class="tp-pill tp-pill-gold" style="font-size:10px;">กำลังดู</span>
-        </div>
-
-        @foreach($primaryActions as [$emoji, $label, $sub, $route, $color])
-            @if(RouteFacade::has($route))
-                <a href="{{ route($route) }}" class="tp-card tp-card-hover" style="display:flex; flex-direction:column; align-items:center; gap:7px; padding:16px 10px; text-decoration:none; color:inherit;">
-                    <span class="tp-tile" style="width:46px; height:46px; border-radius:15px; font-size:21px; background:color-mix(in srgb, {{ $color }} 88%, #000 0%);">{{ $emoji }}</span>
-                    <span style="font-size:13px; font-weight:700; text-align:center;">{{ $label }}</span>
-                    <span style="font-size:10px; color:var(--ink2);">{{ $sub }}</span>
-                </a>
+            @if($hasBinary && $nvR('user.mlm.binary-position'))
+                <a class="nvm-btn nvm-btn--line nvm-btn--sm nvt-mt" href="{{ route('user.mlm.binary-position') }}"><svg class="nvm-ico"><use href="#nvm-i-swap"/></svg>ดูตำแหน่งขา Binary</a>
             @endif
-        @endforeach
-    </div>
+        </section>
 
-    {{-- ── ปุ่มรอง ─────────────────────────────────────────────── --}}
-    <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:12px;">
-        @foreach($secondaryActions as [$emoji, $label, $sub, $route])
-            @if(RouteFacade::has($route))
-                <a href="{{ route($route) }}" class="tp-card tp-card-hover" style="display:flex; align-items:center; gap:12px; padding:14px 16px; text-decoration:none; color:inherit;">
-                    <span class="tp-tile" style="width:42px; height:42px; border-radius:13px; font-size:19px;">{{ $emoji }}</span>
-                    <div style="min-width:0;">
-                        <div style="font-size:13px; font-weight:700;">{{ $label }}</div>
-                        <div style="font-size:11px; color:var(--ink2);">{{ $sub }}</div>
-                    </div>
-                </a>
-            @endif
-        @endforeach
-    </div>
-
-    {{-- ── แชร์ลิ้งค์รับรายได้ ──────────────────────────────────── --}}
-    <div class="tp-card" style="padding:0; overflow:hidden;">
-        <div style="padding:20px 22px; background:linear-gradient(120deg, color-mix(in srgb, #5aa07e 22%, transparent), transparent 72%);">
-            <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:16px;">
-                <div style="display:flex; align-items:center; gap:14px; min-width:0;">
-                    <span class="tp-tile" style="width:48px; height:48px; border-radius:15px; font-size:22px; background:#5aa07e;">🎁</span>
-                    <div style="min-width:0;">
-                        <div style="font-size:16px; font-weight:800;">แชร์ลิ้งค์รับรายได้ทันที!</div>
-                        <div style="font-size:12.5px; color:var(--ink2); margin-top:2px;">แนะนำเพื่อนมาสมัคร รับค่าคอมมิชชั่นตลอดชีพ</div>
-                    </div>
-                </div>
-                <div style="display:flex; flex-wrap:wrap; gap:10px; align-items:center;">
-                    <input type="text" id="referral-link" readonly
-                           value="{{ route('register', ['ref' => $member->member_code]) }}"
-                           class="tp-input tp-num"
-                           style="width:min(320px, 70vw); font-size:12.5px;">
-                    <button type="button" @click="copyReferralLink()" class="tp-btn tp-btn-primary" style="white-space:nowrap;">
-                        <span x-text="copyIcon">📋</span>
-                        <span x-text="copyText">คัดลอกลิ้งค์</span>
-                    </button>
-                </div>
+        <section class="nvm-card nvt-box" aria-labelledby="nvt-ref-h" data-tour="network.genealogy.link">
+            <h2 class="nvt-h" id="nvt-ref-h"><span><svg class="nvm-ico"><use href="#nvm-i-gift"/></svg>ลิงก์เชิญเข้าทีม</span></h2>
+            <p class="nvt-muted">เพื่อนสมัครผ่านลิงก์นี้จะอยู่ในผังผู้บริโภคของคุณ และเลือกได้ว่าจะเป็นนักธุรกิจด้วยหรือไม่</p>
+            <div class="nvm-copy nvm-copy--box">
+                <code>{{ $referralUrl }}</code>
+                <button type="button" @click="nvmCopy(@js($referralUrl), 'คัดลอกลิงก์เชิญแล้ว')"><svg class="nvm-ico"><use href="#nvm-i-copy"/></svg>คัดลอก</button>
             </div>
-        </div>
+        </section>
+
+        @unless($isBiz)
+            <a class="nvm-card nvt-cta nvt-cta--link" data-tour="network.genealogy.upgrade" href="{{ route('user.mlm.management') }}">
+                <svg class="nvm-ico nvt-cta__crown"><use href="#nvm-i-crown"/></svg>
+                <h3>อัปเกรดเป็นนักธุรกิจ</h3>
+                <p>เข้าผังผู้บริหาร รับค่าบริหารสายงานจาก GP ค่าเที่ยวไรเดอร์ และค่าหิ้ว ลึก 20 ชั้น — ผังผู้บริโภคของคุณยังอยู่เหมือนเดิม</p>
+                <span class="nvm-btn nvm-btn--gold">ดูผังผู้บริหาร<svg class="nvm-ico"><use href="#nvm-i-chev"/></svg></span>
+            </a>
+        @endunless
     </div>
-
-    {{-- ── ผังสายงาน (Genealogy Viewer) ─────────────────────────── --}}
-    {{-- ⚠️ ใช้ไลบรารี MlmGenealogyV3 (tree visualization) — เก็บ container + JS เดิมทั้งหมด --}}
-    <div class="tp-card" style="padding:0; overflow:hidden;">
-        {{-- Toolbar --}}
-        <div style="padding:16px 18px; border-bottom:1px solid color-mix(in srgb, var(--ink2) 13%, transparent);">
-            <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px;">
-                <div class="tp-section-h">🌳 ผังสายงาน MLM</div>
-
-                <div style="display:flex; flex-wrap:wrap; align-items:center; gap:10px;">
-                    {{-- ค้นหา --}}
-                    <div style="position:relative;">
-                        <input type="text"
-                               x-model="searchQuery"
-                               @input.debounce.300ms="doSearch()"
-                               @keydown.enter.prevent="searchNext()"
-                               placeholder="ค้นหาชื่อ/รหัส..."
-                               class="tp-input"
-                               style="width:190px; padding-left:30px; font-size:13px;">
-                        <span style="position:absolute; left:10px; top:50%; transform:translateY(-50%); color:var(--ink2); font-size:13px; pointer-events:none;">🔎</span>
-                        <span x-show="searchResultCount > 0"
-                              x-text="(searchCurrentIndex + 1) + '/' + searchResultCount"
-                              class="tp-num"
-                              style="position:absolute; right:10px; top:50%; transform:translateY(-50%); font-size:11px; color:var(--deep1); font-weight:700;"></span>
-                    </div>
-
-                    {{-- Filter สถานะ --}}
-                    <select x-model="statusFilter" @change="applyFilter()" class="tp-input" style="font-size:13px; width:auto;">
-                        <option value="all">ทั้งหมด</option>
-                        <option value="active">Active เท่านั้น</option>
-                        <option value="inactive">Inactive</option>
-                    </select>
-
-                    {{-- ปุ่ม Fit --}}
-                    <button type="button" @click="fitToScreen()" class="tp-btn tp-btn-sm">🔄 พอดีจอ</button>
-                </div>
-            </div>
-        </div>
-
-        {{-- Genealogy Container --}}
-        <div style="position:relative;">
-            <div id="genealogy-container" style="min-height:500px;"></div>
-
-            {{-- Node Detail Panel (Sidebar) --}}
-            <div x-show="selectedNode" x-transition
-                 style="position:absolute; top:0; right:0; width:min(320px, 100%); height:100%; overflow-y:auto; z-index:30;
-                        background:color-mix(in srgb, var(--surf) 96%, transparent); backdrop-filter:blur(8px);
-                        border-left:1px solid color-mix(in srgb, var(--ink2) 14%, transparent); box-shadow:var(--inset);">
-                <div style="padding:20px; position:relative;">
-                    {{-- ปิด --}}
-                    <button type="button" @click="selectedNode = null" class="tp-icon-btn" style="position:absolute; top:12px; right:12px;">
-                        <i class="fas fa-times"></i>
-                    </button>
-
-                    {{-- Avatar + ชื่อ --}}
-                    <div style="text-align:center; margin-bottom:16px;">
-                        <img :src="selectedNode?.avatar_url || 'https://ui-avatars.com/api/?name=' + encodeURIComponent((selectedNode?.name || 'U').charAt(0)) + '&background=6366f1&color=fff&size=80'"
-                             style="width:64px; height:64px; border-radius:50%; margin:0 auto; border:4px solid; box-shadow:var(--inset-sm); object-fit:cover;"
-                             :style="'border-color:' + (selectedNode?.retention_status === 'active' ? '#5aa07e' : (selectedNode?.retention_status === 'grace_period' ? '#e0a52e' : (selectedNode?.retention_status === 'inactive' ? '#d9534f' : 'var(--ink2)')))">
-                        <h3 style="margin:8px 0 0; font-size:17px; font-weight:800;" x-text="selectedNode?.name || '-'"></h3>
-                        <p class="tp-num" style="margin:2px 0 0; font-size:13px; color:var(--ink2);" x-text="selectedNode?.member_code || ''"></p>
-                    </div>
-
-                    {{-- Rank Badge --}}
-                    <div x-show="selectedNode?.rank_name" style="display:flex; justify-content:center; margin-bottom:16px;">
-                        <span class="tp-pill" style="color:#fff;"
-                              :style="'background:' + (selectedNode?.rank_color || 'var(--deep1)')"
-                              x-text="selectedNode?.rank_name"></span>
-                    </div>
-
-                    {{-- รายละเอียด --}}
-                    <div style="display:flex; flex-direction:column; gap:9px; font-size:13px;">
-                        <div style="display:flex; justify-content:space-between; align-items:center; padding:10px 12px; border-radius:12px; box-shadow:var(--inset-sm);">
-                            <span style="color:var(--ink2);">สถานะ</span>
-                            <span style="font-weight:700;"
-                                  :style="'color:' + (selectedNode?.retention_status === 'active' ? '#5aa07e' : (selectedNode?.retention_status === 'grace_period' ? '#e0a52e' : (selectedNode?.retention_status === 'inactive' ? '#d9534f' : 'var(--ink)')))"
-                                  x-text="selectedNode?.retention_status === 'active' ? 'Active' : (selectedNode?.retention_status === 'grace_period' ? 'ใกล้หมดอายุ' : 'Inactive')"></span>
-                        </div>
-                        <div x-show="selectedNode?.retention_days_left != null" style="display:flex; justify-content:space-between; align-items:center; padding:10px 12px; border-radius:12px; box-shadow:var(--inset-sm);">
-                            <span style="color:var(--ink2);">หมดอายุใน</span>
-                            <span class="tp-num" style="font-weight:700;" x-text="(selectedNode?.retention_days_left || 0) + ' วัน'"></span>
-                        </div>
-                        <div x-show="selectedNode?.email" style="display:flex; justify-content:space-between; align-items:center; padding:10px 12px; border-radius:12px; box-shadow:var(--inset-sm);">
-                            <span style="color:var(--ink2);">อีเมล</span>
-                            <span style="font-weight:700; font-size:12px;" x-text="selectedNode?.email || '-'"></span>
-                        </div>
-                        <div style="display:flex; justify-content:space-between; align-items:center; padding:10px 12px; border-radius:12px; box-shadow:var(--inset-sm);">
-                            <span style="color:var(--ink2);">PV ส่วนตัว</span>
-                            <span class="tp-num" style="font-weight:700;" x-text="(selectedNode?.monthly_pv || 0).toLocaleString()"></span>
-                        </div>
-                        <div style="display:flex; justify-content:space-between; align-items:center; padding:10px 12px; border-radius:12px; box-shadow:var(--inset-sm);">
-                            <span style="color:var(--ink2);">ทีมทั้งหมด</span>
-                            <span class="tp-num" style="font-weight:700;" x-text="(selectedNode?.total_team_members || 0).toLocaleString()"></span>
-                        </div>
-                        <div style="display:flex; justify-content:space-between; align-items:center; padding:10px 12px; border-radius:12px; box-shadow:var(--inset-sm);">
-                            <span style="color:var(--ink2);">แนะนำตรง</span>
-                            <span class="tp-num" style="font-weight:700;" x-text="(selectedNode?.direct_referrals || 0).toLocaleString()"></span>
-                        </div>
-                        <div x-show="selectedNode?.joined_at" style="display:flex; justify-content:space-between; align-items:center; padding:10px 12px; border-radius:12px; box-shadow:var(--inset-sm);">
-                            <span style="color:var(--ink2);">เข้าร่วมเมื่อ</span>
-                            <span class="tp-num" style="font-weight:700; font-size:12px;" x-text="selectedNode?.joined_at || '-'"></span>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            {{-- Status Legend --}}
-            <div style="position:absolute; bottom:14px; left:14px; display:flex; flex-wrap:wrap; gap:12px; z-index:10;
-                        padding:8px 12px; border-radius:12px; font-size:11px;
-                        background:color-mix(in srgb, var(--surf) 92%, transparent); backdrop-filter:blur(6px); box-shadow:var(--inset-sm);">
-                <div style="display:flex; align-items:center; gap:5px;">
-                    <span style="width:10px; height:10px; border-radius:50%; background:#5aa07e;"></span>
-                    <span style="color:var(--ink2);">Active</span>
-                </div>
-                <div style="display:flex; align-items:center; gap:5px;">
-                    <span style="width:10px; height:10px; border-radius:50%; background:#e0a52e;"></span>
-                    <span style="color:var(--ink2);">ใกล้หมดอายุ</span>
-                </div>
-                <div style="display:flex; align-items:center; gap:5px;">
-                    <span style="width:10px; height:10px; border-radius:50%; background:#d9534f;"></span>
-                    <span style="color:var(--ink2);">Inactive</span>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    {{-- ── วิธีใช้งาน ───────────────────────────────────────────── --}}
-    @php
-        $tips = [
-            ['🖱️', 'ลากเมาส์เลื่อนดู'],
-            ['🔍', 'Scroll เพื่อซูม'],
-            ['👆', 'คลิกดูรายละเอียด'],
-            ['🔎', 'ค้นหาสมาชิก'],
-        ];
-    @endphp
-    <div class="tp-card" style="padding:18px;">
-        <div class="tp-section-h" style="margin-bottom:14px;">💡 วิธีใช้งานผังสายงาน</div>
-        <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:12px;">
-            @foreach($tips as [$emoji, $text])
-                <div style="display:flex; align-items:center; gap:10px; padding:11px 13px; border-radius:13px; box-shadow:var(--inset-sm);">
-                    <span style="font-size:18px;">{{ $emoji }}</span>
-                    <span style="font-size:12.5px; color:var(--ink);">{{ $text }}</span>
-                </div>
-            @endforeach
-        </div>
-    </div>
-
 </div>
 
-@vite('resources/js/mlm-genealogy-v3.js')
+{{-- ล่าง: ไล่ดูทีมทีละชั้น (คอลัมน์) + ค้นหา --}}
+<section class="nvm-card nvt-box" aria-labelledby="nvt-col-h">
+    <h2 class="nvt-h" id="nvt-col-h"><span><svg class="nvm-ico"><use href="#nvm-i-grid"/></svg>ไล่ดูทีมทีละชั้น</span><small>สูงสุด 5 ชั้น</small></h2>
+
+    <div class="nvt-tools" data-tour="network.genealogy.search">
+        <label class="nvt-search">
+            <svg class="nvm-ico"><use href="#nvm-i-search"/></svg>
+            <span class="nvm-sr">ค้นหาชื่อหรือรหัสสมาชิกในผังผู้บริโภค</span>
+            <input type="search" placeholder="ค้นหาชื่อหรือรหัสสมาชิก" x-model="q" @input.debounce.400ms="search()" maxlength="60">
+        </label>
+    </div>
+
+    <div x-show="q.trim().length >= 2" x-cloak>
+        <p class="nvt-muted" x-show="searching">กำลังค้นหา…</p>
+        <p class="nvt-empty" x-show="! searching && hits.length === 0">ไม่พบสมาชิกที่ตรงกับคำค้นในผังผู้บริโภค 5 ชั้นของคุณ</p>
+        <ul class="nvt-list" x-show="hits.length">
+            <template x-for="h in hits" :key="h.code">
+                <li>
+                    <button type="button" class="nvt-mem" @click="openPath(h)">
+                        <b x-text="h.name"></b>
+                        <span class="nvt-mem__pv"><span x-text="fmt(h.pv) + ' PV'"></span><i class="nvt-dot" :class="'tone-' + h.status"></i></span>
+                        <small><span x-text="h.code"></span> · ชั้น <span x-text="h.level"></span></small>
+                    </button>
+                </li>
+            </template>
+        </ul>
+    </div>
+
+    <nav class="nvt-crumb" aria-label="เส้นทางที่กำลังดู">
+        <template x-for="(c, i) in cols" :key="'c' + i">
+            <span class="nvt-crumb__item">
+                <span x-show="i > 0">›</span>
+                <button type="button" @click="cut(i)" x-text="i === 0 ? 'ทีมของฉัน (ชั้น 1)' : c.owner.name + ' (ชั้น ' + c.level + ')'"></button>
+            </span>
+        </template>
+    </nav>
+
+    <p class="nvt-err" x-show="err" x-text="err" x-cloak></p>
+
+    <div class="nvt-cols" data-tour="network.genealogy.columns" x-ref="cols">
+        <template x-for="(c, i) in cols" :key="'col' + i + c.owner.code">
+            <div class="nvt-colm">
+                <div class="nvt-colm__h">ชั้น <span x-text="c.level"></span>
+                    <small x-text="(i === 0 ? 'แนะนำตรง' : 'ทีมของ ' + c.owner.name) + ' · ' + fmt(c.total ?? c.members.length) + ' คน' + ((c.total ?? 0) > c.members.length ? ' (แสดง ' + fmt(c.members.length) + ' คนแรก ใช้ช่องค้นหาหาคนที่เหลือ)' : '')"></small>
+                </div>
+                <p class="nvt-empty" x-show="c.members.length === 0">ยังไม่มีสมาชิก</p>
+                <ul>
+                    <template x-for="m in c.members" :key="m.code">
+                        <li>
+                            <button type="button" class="nvt-mem" :class="{ 'is-sel': cols[i + 1] && cols[i + 1].owner.code === m.code, 'is-hit': hitCode === m.code }"
+                                    @click="expand(i, m)" :aria-label="m.name + ' ' + fmt(m.pv) + ' PV'">
+                                <b><span x-text="m.name"></span> <span class="nvt-tag nvt-tag--mg" x-show="m.type === 'business'"><svg class="nvm-ico"><use href="#nvm-i-crown"/></svg>นักธุรกิจ</span></b>
+                                <span class="nvt-mem__pv"><span x-text="fmt(m.pv) + ' PV'"></span><i class="nvt-dot" :class="'tone-' + m.status"></i></span>
+                                <small><span x-text="m.code"></span><span x-show="m.expandable" x-text="' · ทีม ' + fmt(m.children) + ' คน ›'"></span></small>
+                            </button>
+                        </li>
+                    </template>
+                </ul>
+            </div>
+        </template>
+        <div class="nvt-colm" x-show="loading" x-cloak><p class="nvt-empty">กำลังโหลด…</p></div>
+    </div>
+</section>
+
+</div>
+@endsection
 
 @push('scripts')
 <script>
-function genealogyPage() {
+/**
+ * ผังผู้บริโภค (PV) — วงแหวน 5 วง + คอลัมน์ไล่ชั้น + ค้นหา
+ * ข้อมูลวงแหวนมาพร้อมหน้า (summary.rings) · คอลัมน์/ค้นหาดึงทีละครั้งจาก route ของผู้ใช้ที่ล็อกอินเท่านั้น
+ * กดซ้ำเร็ว ๆ: คำขอเก่าที่ตอบช้ากว่าถูกทิ้ง (seq) ไม่เขียนทับคอลัมน์ที่ใหม่กว่า
+ */
+function nvtConsumer(rings, childrenUrl, searchUrl) {
     return {
-        viewer: null,
-        selectedNode: null,
-        searchQuery: '',
-        searchResultCount: 0,
-        searchCurrentIndex: -1,
-        statusFilter: 'all',
-        copyIcon: '📋',
-        copyText: 'คัดลอกลิ้งค์',
+        rings, pins: [], mores: [], sel: null,
+        cols: [], loading: false, err: '', seq: 0,
+        q: '', hits: [], searching: false, sseq: 0, hitCode: null,
 
         init() {
-            this.$nextTick(() => {
-                const container = document.getElementById('genealogy-container');
-                if (!container || typeof MlmGenealogyV3 === 'undefined') return;
+            this.layout();
+            this.load(null, 0);
+        },
 
-                this.viewer = new MlmGenealogyV3(container, {
-                    apiUrl: '{{ route("user.mlm.genealogy-data") }}',
-                    treeType: @json($jsTreeType),
-                    maxDepth: 5,
-                    onNodeClick: (node) => {
-                        this.selectedNode = node;
-                    }
+        // รัศมีวงแหวน (% ของความกว้างกล่อง) — วง 1 ในสุด วง 5 นอกสุด
+        radius(level) { return 14 + level * 7; },
+
+        layout() {
+            const pins = [], mores = [];
+            this.rings.forEach((ring) => {
+                const r = this.radius(ring.level);
+                const n = ring.members.length;
+                const off = ring.level * 0.7; // หมุนแต่ละวงไม่ให้จุดเรียงตรงกัน
+                ring.members.forEach((m, j) => {
+                    const a = off + (2 * Math.PI * j) / Math.max(n, 1);
+                    pins.push(Object.assign({}, m, { x: 50 + r * Math.cos(a), y: 50 + r * Math.sin(a) }));
                 });
-                this.viewer.loadTree();
+                if (ring.count > n) {
+                    mores.push({ level: ring.level, n: ring.count - n, x: 50 + r * 0.72, y: 50 - r * 0.72 });
+                }
             });
+            this.pins = pins;
+            this.mores = mores;
         },
 
-        doSearch() {
-            if (!this.viewer) return;
-            const results = this.viewer.search(this.searchQuery);
-            this.searchResultCount = results.length;
-            this.searchCurrentIndex = results.length > 0 ? 0 : -1;
+        async get(url) {
+            const res = await fetch(url, { headers: { Accept: 'application/json' }, credentials: 'same-origin' });
+            const json = await res.json().catch(() => ({}));
+            if (! res.ok || ! json.success) { throw new Error(json.message || 'โหลดข้อมูลไม่สำเร็จ ลองใหม่อีกครั้ง'); }
+            return json.data;
         },
 
-        searchNext() {
-            if (!this.viewer) return;
-            this.viewer.searchNext();
-            if (this.searchResultCount > 0) {
-                this.searchCurrentIndex = (this.searchCurrentIndex + 1) % this.searchResultCount;
+        async load(code, index) {
+            const my = ++this.seq;
+            this.loading = true; this.err = '';
+            try {
+                const url = childrenUrl + (code ? ('?code=' + encodeURIComponent(code)) : '');
+                const data = await this.get(url);
+                if (my !== this.seq) { return; }
+                this.cols = this.cols.slice(0, index).concat([data]);
+                this.$nextTick(() => { const el = this.$refs.cols; if (el) { el.scrollTo({ left: el.scrollWidth, behavior: 'smooth' }); } });
+            } catch (e) {
+                if (my === this.seq) { this.err = e.message; }
+            } finally {
+                if (my === this.seq) { this.loading = false; }
             }
         },
 
-        fitToScreen() {
-            if (this.viewer) this.viewer.fitToScreen();
+        expand(i, m) {
+            if (! m.expandable) { this.cols = this.cols.slice(0, i + 1); return; }
+            this.load(m.code, i + 1);
         },
 
-        applyFilter() {
-            // Filter จะถูกใช้ในครั้งถัดไปที่ render — ตอนนี้ reload tree
-            if (this.viewer) this.viewer.loadTree();
+        cut(i) { this.cols = this.cols.slice(0, i + 1); },
+
+        async search() {
+            const q = this.q.trim();
+            const my = ++this.sseq;
+            if (q.length < 2) { this.hits = []; this.searching = false; return; }
+            this.searching = true;
+            try {
+                const data = await this.get(searchUrl + '?q=' + encodeURIComponent(q));
+                if (my === this.sseq) { this.hits = data; }
+            } catch (e) {
+                if (my === this.sseq) { this.hits = []; }
+            } finally {
+                if (my === this.sseq) { this.searching = false; }
+            }
         },
 
-        copyReferralLink() {
-            const input = document.getElementById('referral-link');
-            if (!input) return;
+        // กางคอลัมน์ตามเส้นทางไปหาคนที่ค้นเจอ (path = รหัสชั้น 1 → คนนั้น)
+        async openPath(h) {
+            this.hitCode = h.code;
+            // คอลัมน์แรก (ทีมของฉัน) ยังไม่มา/โหลดพัง → โหลดใหม่ก่อน ไม่งั้นคอลัมน์จะเลื่อนผิดชั้น
+            if (! this.cols.length) { await this.load(null, 0); }
+            if (! this.cols.length) { return; }
+            this.cols = this.cols.slice(0, 1);
+            const parents = h.path.slice(0, -1);
+            for (let i = 0; i < parents.length; i++) {
+                await this.load(parents[i], i + 1);
+                if (this.err) { break; }
+            }
+            this.q = ''; this.hits = [];
+        },
 
-            navigator.clipboard.writeText(input.value).then(() => {
-                this.copyIcon = '✅';
-                this.copyText = 'คัดลอกแล้ว!';
-                if (window.showNotification) window.showNotification('คัดลอกลิ้งค์เชิญสำเร็จ!', 'success');
-                setTimeout(() => {
-                    this.copyIcon = '📋';
-                    this.copyText = 'คัดลอกลิ้งค์';
-                }, 2000);
-            }).catch(() => {
-                if (window.showNotification) window.showNotification('คัดลอกไม่สำเร็จ', 'error');
-            });
-        }
+        statusText(s) { return s === 'ok' ? 'รักษายอดแล้ว' : (s === 'warn' ? 'ช่วงผ่อนผัน' : 'ยังไม่ถึงเกณฑ์'); },
+        fmt(v) { return Number(v || 0).toLocaleString('th-TH'); },
     };
 }
 </script>
 @endpush
-@endsection

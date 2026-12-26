@@ -38,7 +38,7 @@
             <ul class="space-y-3">
                 <li>✅ <strong>All-in-One Platform</strong> - ลดค่าใช้จ่ายซอฟต์แวร์หลายตัว</li>
                 <li>✅ <strong>White-Label Ready</strong> - Rebrand เป็นแบรนด์ของคุณ</li>
-                <li>✅ <strong>Multi-Revenue Streams</strong> - MLM, E-commerce, SaaS</li>
+                <li>✅ <strong>Multi-Revenue Streams</strong> - Network, E-commerce, SaaS</li>
                 <li>✅ <strong>Thai Market Focus</strong> - ออกแบบสำหรับตลาดไทย</li>
                 <li>✅ <strong>Blockchain Integration</strong> - TPIX Token Economy</li>
             </ul>
@@ -93,7 +93,7 @@
 
         <div class="wiki-card">
             <div class="text-5xl mb-4">📊</div>
-            <h4 class="font-bold mb-3">MLM Industry Growth</h4>
+            <h4 class="font-bold mb-3">Network Marketing Industry Growth</h4>
             <p class="text-sm text-gray-600 dark:text-gray-400 mb-4">
                 อุตสาหกรรม Direct Selling มูลค่ากว่า 70,000 ล้านบาท
             </p>
@@ -129,7 +129,7 @@
             </thead>
             <tbody>
                 <tr>
-                    <td class="p-4 border border-gray-200 dark:border-gray-600"><strong>💎 MLM & Affiliate</strong></td>
+                    <td class="p-4 border border-gray-200 dark:border-gray-600"><strong>💎 Network & Affiliate</strong></td>
                     <td class="p-4 border border-gray-200 dark:border-gray-600">Binary, Unilevel, Matrix, Commission, Rank</td>
                     <td class="p-4 text-center border border-gray-200 dark:border-gray-600">$50K-200K</td>
                     <td class="p-4 text-center border border-gray-200 dark:border-gray-600"><span class="bg-emerald-500 text-white px-3 py-1 rounded-full text-sm">Production</span></td>

@@ -1,0 +1,95 @@
+{
+  "id": "member.notifications",
+  "group": "member",
+  "title": "แจ้งเตือน",
+  "summary": "อ่าน กรอง ซ่อน และลบการแจ้งเตือน",
+  "pages": {
+    "web": [
+      "user.notifications.index"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "แจ้งเตือนของฉัน",
+      "body": "หน้านี้รวมข่าวของบัญชี เช่น เงินเข้าออก คอมมิชชั่น และประกาศจากระบบ เปิดได้จากรูปกระดิ่งด้านบนทุกหน้าค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "unread",
+      "title": "จำนวนที่ยังไม่อ่าน",
+      "body": "ตัวเลขนี้คือรายการที่ยังไม่ได้อ่าน เป็นตัวเลขเดียวกับบนกระดิ่ง",
+      "target": {
+        "web": "member.notifications.unread"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "shortcuts",
+      "title": "อ่านทั้งหมดในครั้งเดียว",
+      "body": "กด อ่านทั้งหมดแล้ว เพื่อล้างตัวเลข รายการยังอยู่ ไม่ถูกลบ ปุ่มนี้มีเฉพาะตอนที่มีรายการยังไม่อ่าน\nกด ตั้งค่าอีเมลแจ้งเตือน ถ้าอยากเลือกเรื่องที่ส่งทางอีเมล",
+      "target": {
+        "web": "member.notifications.shortcuts"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "filter",
+      "title": "กรองรายการ",
+      "body": "กด ทั้งหมด ยังไม่อ่าน หรือ สำคัญ ถ้าหารายการไม่เจอ ให้กด ทั้งหมด ก่อน",
+      "target": {
+        "web": "member.notifications.filter"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "select",
+      "title": "เลือกหลายรายการ",
+      "body": "ติ๊กช่องนี้เพื่อเลือกทุกรายการในหน้า หรือติ๊กทีละรายการ แล้วจะมีปุ่ม อ่านแล้ว และ ลบ ขึ้นมา การลบต้องกด ยืนยันลบ อีกครั้ง และกู้คืนไม่ได้",
+      "target": {
+        "web": "member.notifications.select"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "item",
+      "title": "อ่านรายการ",
+      "body": "จุดท้ายหัวข้อแปลว่ายังไม่อ่าน ถ้ามีปุ่มใต้ข้อความ กดเพื่อไปหน้าที่เกี่ยวข้องและนับว่าอ่านแล้ว\nก่อนทำตามข้อความเรื่องเงิน ให้ตรวจยอดจริงที่หน้ากระเป๋าเงิน",
+      "target": {
+        "web": "member.notifications.item"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "buttons",
+      "title": "ปุ่มท้ายรายการ",
+      "body": "เครื่องหมายถูก คืออ่านแล้ว\nรูปกล่อง คือซ่อนจากรายการ\nถังขยะ คือลบถาวร ระบบจะถามยืนยันก่อน",
+      "target": {
+        "web": "member.notifications.buttons"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    }
+  ]
+}

@@ -4,15 +4,19 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
 use App\Models\Order;
+use App\Models\PaymentGateway;
 use App\Models\PaymentTransaction;
 use App\Services\Payment\PaymentService;
 use App\Services\Payment\WalletPaymentProvider;
+use App\Services\PaymentGatewayService;
 use App\Services\Shop\ShopPresenter;
+use App\Services\Wallet\WalletSlipAutoApprover;
 use App\Support\Shop\PaymentMethod;
 use Exception;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Validator;
@@ -26,7 +30,16 @@ use Illuminate\Support\Facades\Validator;
 class PaymentApiController extends Controller
 {
     /** วิธีชำระที่แอปใช้กับออเดอร์ร้านค้าที่ค้างจ่ายได้ */
-    private const APP_PAYMENT_METHODS = [PaymentMethod::WALLET, PaymentMethod::PROMPTPAY, PaymentMethod::BANK_TRANSFER];
+    private const APP_PAYMENT_METHODS = [PaymentMethod::WALLET, PaymentMethod::PROMPTPAY, PaymentMethod::BANK_TRANSFER, PaymentMethod::TPIX];
+
+    /** ยอดต่ำสุดของการโอนธนาคาร (บาท) — เท่ากับหน้าเว็บ */
+    private const BANK_TOPUP_MIN = 100;
+
+    /** วิธีเติมเงินที่บิลเก็บข้อมูลจ่ายครบในแถว (QR / บัญชีธนาคาร) → คืนบิลเดิมได้ */
+    private const REUSABLE_TOPUP_METHODS = ['promptpay', 'bank_transfer'];
+
+    /** บิลเดิมต้องเหลือเวลาจ่ายอย่างน้อยเท่านี้ (นาที) ถึงจะคืนให้ — ใกล้หมดอายุ = สร้างใหม่ */
+    private const REUSABLE_TOPUP_MIN_MINUTES_LEFT = 5;
 
     protected PaymentService $paymentService;
 
@@ -212,6 +225,15 @@ class PaymentApiController extends Controller
                     ]);
                 }
 
+                // 📦 ของหมดระหว่างที่ยังไม่จ่าย → ไม่ออกบิลใหม่ ไม่ตัดกระเป๋า
+                if ($soldOut = $order->paymentStockProblem()) {
+                    return response()->json([
+                        'success' => false,
+                        'code' => 'OUT_OF_STOCK',
+                        'message' => $soldOut,
+                    ], 409);
+                }
+
                 // เปลี่ยนวิธีชำระของออเดอร์ให้ตรงกับที่ผู้ซื้อเลือกจริง
                 if (PaymentMethod::normalize($order->payment_method) !== $method) {
                     $order->suppressStatusNotification = true;
@@ -219,6 +241,8 @@ class PaymentApiController extends Controller
                 }
 
                 // สร้าง payment transaction ใหม่
+                // 🔁 (2026-10-13) QR ใหม่ → createOrderPayment ปิด QR เดิมของออเดอร์ + ปล่อยยอดจองให้ในธุรกรรมเดียวกัน
+                //    (ไม่งั้นยอดเก่าหมดเวลาแล้ว cleanup ยกเลิกออเดอร์ทั้งที่ QR ใหม่ยังจ่ายได้)
                 $transaction = $this->paymentService->createOrderPayment(
                     $order,
                     $providerKey,
@@ -300,6 +324,12 @@ class PaymentApiController extends Controller
                 'code' => 'ORDER_NOT_PAYABLE',
                 'message' => 'คำสั่งซื้อนี้ชำระเงินไม่ได้แล้ว',
             ], 409),
+            // 🪙 TPIX: ข้อความจาก TpixPayException เป็นภาษาไทยที่ผู้ใช้อ่านได้ (ราคายังไม่พร้อม / เกินเพดาน / ยังไม่เปิด)
+            str_contains($failure, 'TPIX') => response()->json([
+                'success' => false,
+                'code' => 'TPIX_UNAVAILABLE',
+                'message' => $failure,
+            ], 422),
             default => response()->json([
                 'success' => false,
                 'code' => 'PAYMENT_FAILED',
@@ -330,15 +360,62 @@ class PaymentApiController extends Controller
             ], 422);
         }
 
+        $lock = null;
+
         try {
             $user = Auth::user();
 
             // ตรวจสอบว่า payment method พร้อมใช้งาน
-            if (! $this->paymentService->hasProvider($request->payment_method)) {
+            // 🐛 แก้ 2026-12-18: เดิมเช็คแค่ "มี provider ลงทะเบียน" → ส่ง payment_method=wallet มา
+            //    "เติมเงิน" จากกระเป๋าตัวเองได้ และยิงช่องทางที่ไม่ได้เปิดให้เติมเงิน (nfc_card ฯลฯ) ได้
+            //    ตอนนี้รับเฉพาะช่องทางที่เปิดให้เติมเงินจริง ชุดเดียวกับหน้าเว็บ
+            if (! $this->paymentService->hasProvider($request->payment_method)
+                || ! in_array($request->payment_method, $this->allowedTopupMethods(), true)) {
                 return response()->json([
                     'success' => false,
                     'message' => 'วิธีการชำระเงินไม่พร้อมใช้งาน',
                 ], 400);
+            }
+
+            // 🔁 (2026-11-28) กันสร้าง QR ซ้ำ: เน็ตหลุดหลังสร้าง QR แล้วแอปกดใหม่ → เดิมได้บิลที่ 2 (ยอดเศษสตางค์คนละตัว)
+            //    ผู้ใช้โอนตาม QR แรกที่เห็นไปแล้วก็ยังจับคู่ได้ แต่บิลค้างซ้อนกันจนสับสน/โอนซ้ำ
+            //    ตอนนี้: ล็อกต่อผู้ใช้ + มีบิลเติมเงินที่รอจ่ายยอดเดียวกัน วิธีเดียวกัน ยังไม่หมดอายุ → คืนบิลเดิม
+            $lock = Cache::lock('wallet:topup:user:'.$user->id, 20);
+            if (! $lock->get()) {
+                $lock = null;
+
+                return response()->json([
+                    'success' => false,
+                    'code' => 'TOPUP_IN_PROGRESS',
+                    'message' => 'กำลังสร้างรายการเติมเงินอยู่ กรุณารอสักครู่',
+                ], 409);
+            }
+
+            // 🏦 โอนธนาคาร: กติกายอดเดียวกับหน้าฝากเงินบนเว็บ (ยอดต่ำกว่า 100 บาท ธนาคารไม่ส่งข้อความแจ้ง จับคู่เองไม่ได้)
+            if ($request->payment_method === 'bank_transfer') {
+                $errors = (float) $request->amount < self::BANK_TOPUP_MIN
+                    ? ['โอนผ่านธนาคารขั้นต่ำ '.self::BANK_TOPUP_MIN.' บาท']
+                    : \App\Models\WalletSetting::validateDepositAmount((float) $request->amount);
+                if ($errors) {
+                    return response()->json(['success' => false, 'code' => 'AMOUNT_NOT_ALLOWED', 'message' => implode(' ', $errors)], 422);
+                }
+            }
+
+            // wallet (ไม่บังคับ) = personal | shop | rider · แอปรุ่นเดิมไม่ส่ง = กระเป๋าส่วนตัว
+            $walletType = \App\Support\Wallet\TopupWallet::resolve($user, $request->input('wallet'));
+            $existing = $this->reusableTopup($user->id, (float) $request->amount, (string) $request->payment_method, $walletType);
+            if ($existing) {
+                $responseData = $this->buildPaymentResponse($existing, [
+                    'qr_code' => $existing->promptpay_qr_code,
+                    'response' => is_array($existing->gateway_response) ? $existing->gateway_response : [],
+                ]);
+                $responseData['reused'] = true;
+
+                return response()->json([
+                    'success' => true,
+                    'message' => 'มีรายการเติมเงินยอดนี้รอชำระอยู่แล้ว ใช้รายการเดิมได้เลย',
+                    'data' => $responseData,
+                ]);
             }
 
             // สร้าง payment transaction
@@ -349,10 +426,16 @@ class PaymentApiController extends Controller
                 [
                     'metadata' => [
                         'source' => 'mobile_app',
+                        'wallet_type' => $walletType,
                         'device' => $request->header('User-Agent'),
                     ],
                 ]
             );
+
+            // 🏦 บิลโอนธนาคารอยู่ได้เท่าอายุยอดจอง (เท่าบิลบนเว็บ) — ลูกค้าโอนช้ากว่า 30 นาทีก็ยังจับคู่ได้
+            if ($request->payment_method === 'bank_transfer') {
+                $transaction->update(['expired_at' => now()->addMinutes((int) config('smschecker.unique_amount_expiry', 1440))]);
+            }
 
             // ประมวลผล payment
             $result = $this->paymentService->processPayment($transaction, $request->all());
@@ -382,7 +465,162 @@ class PaymentApiController extends Controller
                 'success' => false,
                 'message' => 'เกิดข้อผิดพลาดในการเริ่มต้นการเติมเงิน',
             ], 500);
+        } finally {
+            $lock?->release();
         }
+    }
+
+    /**
+     * บิลโอนธนาคารที่ยังไม่จบของผู้ใช้ — ปิดแอปไปโอนเงินแล้วกลับมาเปิดบิลเดิมต่อได้ (ใหม่สุดก่อน ไม่เกิน 3 ใบ)
+     */
+    public function pendingBankTopups(): JsonResponse
+    {
+        $bills = PaymentTransaction::where('user_id', Auth::id())
+            ->where('type', 'wallet_topup')
+            ->whereIn('status', ['pending', 'processing'])
+            ->where(fn ($q) => $q
+                ->where(fn ($open) => $open->where('payment_method', 'bank_transfer')->where('expired_at', '>', now()))
+                ->orWhere(fn ($slip) => $slip->where('payment_method', PaymentGatewayService::BANK_SLIP_METHOD)->where('created_at', '>', now()->subDays(7))))
+            ->latest('id')
+            ->limit(3)
+            ->get()
+            ->map(fn (PaymentTransaction $bill) => $this->buildPaymentResponse($bill, [
+                'response' => is_array($bill->gateway_response) ? $bill->gateway_response : [],
+            ]))
+            ->values();
+
+        return response()->json(['success' => true, 'data' => $bills]);
+    }
+
+    /**
+     * แนบสลิปกับบิลโอนธนาคารใบเดิม — กติกาและการตรวจชุดเดียวกับหน้าเว็บ
+     */
+    public function attachTopupSlip(Request $request, string $transactionId, PaymentGatewayService $gateway): JsonResponse
+    {
+        $validator = Validator::make($request->all(), [
+            'slip' => 'required|image|mimes:jpeg,png,jpg|max:5120',
+        ], [
+            'slip.required' => 'กรุณาเลือกรูปสลิป',
+            'slip.uploaded' => 'อัปโหลดรูปไม่สำเร็จ กรุณาลองใหม่',
+            'slip.image' => 'ไฟล์สลิปต้องเป็นรูปภาพ',
+            'slip.mimes' => 'รองรับเฉพาะรูป JPG หรือ PNG',
+            'slip.max' => 'รูปสลิปต้องไม่เกิน 5MB',
+        ]);
+        if ($validator->fails()) {
+            return response()->json(['success' => false, 'code' => 'VALIDATION_ERROR', 'message' => $validator->errors()->first(), 'errors' => $validator->errors()], 422);
+        }
+
+        $bill = PaymentTransaction::where('transaction_id', $transactionId)
+            ->where('user_id', Auth::id())
+            ->where('type', 'wallet_topup')
+            ->first();
+        if (! $bill) {
+            return response()->json(['success' => false, 'code' => 'NOT_FOUND', 'message' => 'ไม่พบรายการเติมเงิน'], 404);
+        }
+
+        try {
+            $bill = $gateway->attachSlipToBankBill($bill, $request->file('slip'));
+        } catch (\Throwable $e) {
+            // service โยนข้อความไทยที่แสดงลูกค้าได้ — อย่างอื่นคือ error ของระบบ ห้ามหลุดออกไป
+            $known = preg_match('/\p{Thai}/u', $e->getMessage()) === 1;
+            if (! $known) {
+                Log::error('Attach topup slip failed', ['transaction_id' => $transactionId, 'error' => $e->getMessage()]);
+            }
+
+            return response()->json([
+                'success' => false,
+                'code' => 'SLIP_REJECTED',
+                'message' => $known ? $e->getMessage() : 'บันทึกสลิปไม่สำเร็จ กรุณาลองใหม่อีกครั้ง',
+            ], $known ? 422 : 500);
+        }
+
+        return response()->json([
+            'success' => true,
+            'message' => 'ได้รับสลิปแล้ว ระบบกำลังตรวจสอบ',
+            'data' => $this->buildPaymentResponse($bill->fresh(), []),
+        ]);
+    }
+
+    /**
+     * ผลตรวจสลิปของบิลที่แนบสลิปแล้ว (null = ยังไม่ได้แนบ) · checking = ระบบกำลังตรวจเอง ยังไม่ถึงมือแอดมิน
+     *
+     * @return array{checking: bool, message: string}|null
+     */
+    private function slipState(PaymentTransaction $transaction): ?array
+    {
+        if ($transaction->payment_method !== PaymentGatewayService::BANK_SLIP_METHOD) {
+            return null;
+        }
+        if ($transaction->status === 'failed') {
+            return ['checking' => false, 'message' => 'สลิปนี้ไม่ผ่านการตรวจ'.($transaction->notes ? ': '.$transaction->notes : '')];
+        }
+        $check = data_get($transaction->metadata, 'slip_check');
+        $message = WalletSlipAutoApprover::customerMessage(is_array($check) ? $check : null);
+
+        return ['checking' => $message === null, 'message' => $message ?? 'ระบบกำลังตรวจสลิปกับธนาคาร'];
+    }
+
+    /**
+     * ช่องทางที่แอปใช้เติมเงินกระเป๋าได้
+     *
+     * = เกตเวย์เติมเงินที่เปิดอยู่ (ชุดเดียวกับหน้าเว็บ — PaymentGateway::topupMethodCodes)
+     *   + เหรียญ TPIX (เว็บเติมผ่านหน้า /tpix-pay/topup แยกต่างหาก · TpixPaymentProvider ปฏิเสธเองเมื่อแอดมินยังไม่เปิดรับ)
+     *   − wallet (เติมเงินกระเป๋าด้วยเงินในกระเป๋าตัวเองไม่ได้ ไม่ว่าจะตั้งค่าเกตเวย์ไว้อย่างไร)
+     *
+     * @return array<int, string>
+     */
+    private function allowedTopupMethods(): array
+    {
+        // 🏦 (2026-12-21) + สวิตช์กระเป๋า promptpay_enabled / bank_transfer_enabled (+ ต้องตั้งบัญชีรับโอนแล้ว) — ชุดเดียวกับหน้าเว็บ
+        $methods = array_merge(
+            app(\App\Services\Payment\CompanyBankAccount::class)->filterTopupMethods(PaymentGateway::topupMethodCodes()),
+            [PaymentMethod::TPIX]
+        );
+
+        return array_values(array_diff($methods, [PaymentMethod::WALLET]));
+    }
+
+    /**
+     * บิลเติมเงินที่รอจ่ายของผู้ใช้ ยอดเดียวกัน วิธีเดียวกัน ยังไม่หมดอายุ และสร้าง QR สำเร็จแล้ว (null = ไม่มี)
+     *
+     * ยอดเทียบกับ metadata.original_amount (ยอดก่อนเติมเศษสตางค์ของ SMS Checker) หรือ amount ถ้าไม่มี
+     */
+    private function reusableTopup(int $userId, float $amount, string $method, string $walletType): ?PaymentTransaction
+    {
+        if (! in_array($method, self::REUSABLE_TOPUP_METHODS, true)) {
+            return null;
+        }
+
+        $candidates = PaymentTransaction::where('type', 'wallet_topup')
+            ->where('user_id', $userId)
+            ->where('payment_method', $method)
+            ->whereIn('status', ['pending', 'processing'])
+            ->where('expired_at', '>', now()->addMinutes(self::REUSABLE_TOPUP_MIN_MINUTES_LEFT))
+            ->latest('id')
+            ->limit(10)
+            ->get();
+
+        $wanted = round($amount, 2);
+
+        foreach ($candidates as $transaction) {
+            $metadata = is_array($transaction->metadata) ? $transaction->metadata : [];
+            $base = round((float) ($metadata['original_amount'] ?? $transaction->amount), 2);
+            if (abs($base - $wanted) > 0.004 || \App\Support\Wallet\TopupWallet::of($transaction) !== $walletType) {
+                continue;
+            }
+
+            // ต้องมีข้อมูลให้จ่ายจริง (QR ของพร้อมเพย์ / ข้อมูลบัญชีของโอนธนาคาร) — ไม่งั้นแอปไม่มีอะไรให้ผู้ใช้สแกน
+            $hasPayInfo = $method === 'promptpay'
+                ? filled($transaction->promptpay_qr_code)
+                : ! empty($transaction->gateway_response);
+            if (! $hasPayInfo) {
+                continue;
+            }
+
+            return $transaction;
+        }
+
+        return null;
     }
 
     // =====================================================
@@ -435,6 +673,8 @@ class PaymentApiController extends Controller
                     'status' => $transaction->status,
                     'status_label' => $this->getStatusLabel($transaction->status),
                     'amount' => $transaction->amount,
+                    // 💰 (2026-12-23) ยอดที่เข้ากระเป๋าจริง — amount มีเศษสตางค์ไว้จับคู่ยอดโอน (เช่น 500.37 เข้า 500.00)
+                    'credit_amount' => $this->topupCreditAmount($transaction),
                     'currency' => $transaction->currency,
                     'payment_method' => $transaction->payment_method,
                     'type' => $transaction->type,
@@ -450,6 +690,7 @@ class PaymentApiController extends Controller
                     'completed_at' => $transaction->completed_at?->toISOString(),
                     'expired_at' => $transaction->expired_at?->toISOString(),
                     'is_expired' => $transaction->isExpired(),
+                    'slip' => $this->slipState($transaction),
                 ],
             ]);
         } catch (Exception $e) {
@@ -524,6 +765,14 @@ class PaymentApiController extends Controller
     // =====================================================
 
     /**
+     * ยอดที่จะเข้ากระเป๋าของบิลเติมเงิน (ค่าเดียวกับที่ PaymentService::completeWalletTopup เติมให้) · บิลอื่น = null
+     */
+    private function topupCreditAmount(PaymentTransaction $transaction): ?float
+    {
+        return $transaction->type === 'wallet_topup' ? $transaction->billAmount() : null;
+    }
+
+    /**
      * สร้าง response สำหรับ payment
      */
     protected function buildPaymentResponse(PaymentTransaction $transaction, array $paymentData): array
@@ -537,9 +786,11 @@ class PaymentApiController extends Controller
             'transaction_id' => $transaction->transaction_id,
             'status' => $transaction->status,
             'amount' => $transaction->amount,
+            'credit_amount' => $this->topupCreditAmount($transaction),
             'currency' => $transaction->currency,
             'payment_method' => $transaction->payment_method,
             'expired_at' => $transaction->expired_at?->toISOString(),
+            'slip' => $this->slipState($transaction),
         ];
 
         // เพิ่มข้อมูลเฉพาะตาม payment method
@@ -570,6 +821,14 @@ class PaymentApiController extends Controller
         // Deep link สำหรับ TrueMoney หรืออื่นๆ
         if (isset($paymentResponse['deep_link'])) {
             $response['deep_link'] = $paymentResponse['deep_link'];
+        }
+
+        // 🪙 เหรียญ TPIX (เติมเงินด้วย TPIX)
+        if ($transaction->payment_method === 'tpix') {
+            $response['tpix'] = \App\Services\TpixPay\TpixPaymentPresenter::forTransaction($transaction, $paymentData);
+            if (! empty($response['tpix']['pay_url'])) {
+                $response['redirect_url'] = $response['tpix']['pay_url'];
+            }
         }
 
         // Bank info สำหรับ Bank Transfer

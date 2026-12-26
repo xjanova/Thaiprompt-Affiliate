@@ -7,6 +7,7 @@ use App\Models\GoogleOAuthSetting;
 use App\Models\MobileAuthToken;
 use App\Models\User;
 use App\Services\LineService;
+use App\Services\Security\OwnerConfirmationService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Session;
@@ -53,6 +54,19 @@ class MobileAppLogin
     public static function text(mixed $value): string
     {
         return is_string($value) ? trim($value) : '';
+    }
+
+    /**
+     * รหัสชวนเพื่อนจากแอป/ลิงก์ (?ref= หรือ referral_code) — รับเฉพาะตัวอักษร ตัวเลข - และ _ ยาวไม่เกิน 64
+     *
+     * ค่าอื่น (ว่าง, array, มีช่องว่าง/อักขระแปลก) = ถือว่าไม่มีรหัส ไม่ให้การเข้าสู่ระบบล้มเพราะรหัสพิมพ์ผิด
+     * รหัสที่หาผู้แนะนำไม่เจอ ปลายทางจะใช้ผู้แนะนำเริ่มต้นตามเดิม
+     */
+    public static function referralCode(mixed $value): ?string
+    {
+        $code = self::text($value);
+
+        return preg_match('/^[A-Za-z0-9_-]{1,64}$/', $code) === 1 ? $code : null;
     }
 
     /**
@@ -194,8 +208,9 @@ class MobileAppLogin
      * @param  string  $loginToken  login_token ดิบจากแอป (ไม่ใช่ hash)
      * @param  string  $state  state จากแอป
      * @param  string  $provider  ผู้ให้บริการ (ใช้ใน log เท่านั้น)
+     * @param  string  $via  ล็อกอินด้วยวิธีไหน (OwnerConfirmationService::provesOwner) — ไม่รู้ = ถือว่ายังไม่พิสูจน์ตัวเจ้าของ
      */
-    public function authorize(User $user, string $loginToken, string $state, string $provider = 'line'): View
+    public function authorize(User $user, string $loginToken, string $state, string $provider = 'line', string $via = OwnerConfirmationService::BROWSER): View
     {
         $label = self::LABELS[$provider] ?? $provider;
         $loginTokenHash = hash('sha256', $loginToken);
@@ -230,6 +245,7 @@ class MobileAppLogin
             'user_id' => $user->id,
             'auth_code' => hash('sha256', $authCode),
             'auth_code_expires_at' => now()->addSeconds(self::AUTH_CODE_TTL_SECONDS),
+            'owner_proven' => app(OwnerConfirmationService::class)->provesOwner($user, $via),
         ]);
 
         Log::info("Mobile app authorized via {$label} login", [

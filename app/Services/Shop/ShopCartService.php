@@ -6,13 +6,17 @@ use App\Exceptions\RiderJobException;
 use App\Exceptions\ShopException;
 use App\Models\Cart;
 use App\Models\CartItem;
+use App\Models\Order;
 use App\Models\Product;
 use App\Models\ShippingAddress;
 use App\Models\User;
 use App\Models\VendorStore;
 use App\Services\DeliveryFeeCalculator;
+use App\Services\Live\LiveOfferService;
 use App\Services\Pricing\PricingEngine;
 use App\Services\ShippingService;
+use App\Services\TpixPay\TpixPriceService;
+use App\Support\Shop\PaymentMethod;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -33,7 +37,7 @@ class ShopCartService
     /** จำนวนรายการสูงสุดในตะกร้า (กันตะกร้าบวมจนคำนวณช้า) */
     public const MAX_LINES = 50;
 
-    /** เหตุผลที่ปิดเก็บเงินปลายทางกับไรเดอร์ (สัญญากลางไรเดอร์รอบ 2 — ข้อความเดียวกันทั้งร้านค้าและตลาดสด) */
+    /** เหตุผลที่ปิดเก็บเงินปลายทางกับไรเดอร์ (สัญญากลางไรเดอร์รอบ 2 — ข้อความเดียวกันทั้งร้านค้าและตลาดไทยพร้อม) */
     public const COD_PREPAID_REASON = 'ส่งด้วยไรเดอร์ต้องชำระก่อน เงินพักไว้ปลอดภัยจนคุณได้รับของ';
 
     public function __construct(
@@ -83,7 +87,7 @@ class ShopCartService
         $canonical = $this->canonicalAttributes($attributes);
         $cart = $this->cartFor($user);
 
-        return DB::transaction(function () use ($cart, $productId, $quantity, $canonical) {
+        return DB::transaction(function () use ($user, $cart, $productId, $quantity, $canonical) {
             Cart::whereKey($cart->id)->lockForUpdate()->first();
 
             $product = Product::whereKey($productId)->lockForUpdate()->first();
@@ -92,6 +96,11 @@ class ShopCartService
             }
 
             $this->assertPurchasable($product);
+
+            // 🚫 ของร้านตัวเอง → บอกตั้งแต่หยิบใส่ตะกร้า (หน้าสั่งซื้อตรวจซ้ำอีกครั้ง)
+            if (in_array((int) $user->id, [(int) $product->seller_id, (int) ($product->resolveStore()?->user_id ?? 0)], true)) {
+                throw ShopException::make(ShopException::SELF_PURCHASE, 'ไม่สามารถสั่งซื้อสินค้าของร้านตัวเองได้', 403, ['product_id' => (int) $product->id]);
+            }
 
             $lines = CartItem::where('cart_id', $cart->id)->get();
 
@@ -255,15 +264,50 @@ class ShopCartService
     }
 
     /**
+     * ช่องทางราคาของกลุ่มร้าน (เจ้าของสั่ง 2026-12-19)
+     *
+     * รับที่ร้าน (กลุ่มที่มีของต้องรับ) = ราคาร้าน ไม่มี GP · อื่น ๆ (พัสดุ/ไรเดอร์/ดิจิทัลล้วน) = ราคาออนไลน์
+     * ต้องตรงกับ delivery_method ที่ applyDelivery() ตั้งให้กลุ่ม (pickup เฉพาะกลุ่มที่มีของต้องรับ)
+     */
+    public static function priceChannelFor(string $deliveryMethod, bool $hasPhysical): string
+    {
+        return $deliveryMethod === Order::DELIVERY_PICKUP && $hasPhysical
+            ? PricingEngine::CHANNEL_PICKUP
+            : PricingEngine::CHANNEL_ONLINE;
+    }
+
+    /**
+     * ราคาต่อหน่วยตามช่องทาง — คิดที่ server เสมอ ไม่เชื่อราคาจากแอป/ฟอร์ม/ราคาที่จำไว้ในตะกร้า
+     *
+     * - รับที่ร้าน: ราคาร้าน (products.store_price)
+     * - ออนไลน์: ราคาร้าน × (1 + GP ปัจจุบัน) — ร้านได้ราคาร้านเต็มแม้ price ยังซิงก์ไม่ทัน
+     * - ร้านจด VAT (2026-12-25): ทั้งสองช่องทางรวม VAT ในราคาแล้ว ไม่บวกเพิ่มตอนชำระ · ร้านไม่จด VAT ไม่มี VAT
+     *   ข้อมูลเก่าที่ไม่มี store_price / สินค้า affiliate = price เดิม (ไม่บวกซ้ำบนราคาที่ลูกค้าเห็นอยู่แล้ว)
+     *
+     * @param  PricingEngine|null  $engine  ส่ง instance เดิมมาเมื่อคิดหลายแถว (memo ค่าตั้ง)
+     */
+    public function unitPriceForChannel(Product $product, string $channel, ?PricingEngine $engine = null): float
+    {
+        return ($engine ?? app(PricingEngine::class))->productUnitPrice($product, $channel);
+    }
+
+    /**
      * แบ่งรายการที่สั่งได้เป็นกลุ่มตามร้าน พร้อมค่าส่งตามวิธีจัดส่ง
      *
+     * ราคาต่อหน่วยตามช่องทางของกลุ่ม (รับที่ร้าน = ราคาร้าน · ส่ง = ราคาออนไลน์) แล้วจึงใช้ราคาไลฟ์ถ้าถูกกว่า
+     * แต่ละกลุ่มมี price_channel · แต่ละบรรทัดมี normal_price (ราคาปกติของช่องทาง) และ pickup_unit_price
+     *
      * @param  Collection<int, CartItem>  $lines  เฉพาะรายการที่สั่งได้
+     * @param  User|null  $buyer  ผู้ซื้อ (ใช้นับสิทธิ์ราคาไลฟ์ต่อคน — ไม่ส่ง = ไม่หักที่เคยซื้อ)
      * @return array<int, array<string, mixed>>
      */
-    public function buildGroups(Collection $lines, ?ShippingAddress $address, string $deliveryMethod): array
+    public function buildGroups(Collection $lines, ?ShippingAddress $address, string $deliveryMethod, ?User $buyer = null): array
     {
         $groups = [];
+        $groupOfLine = [];
+        $engine = app(PricingEngine::class);
 
+        // 1) แบ่งกลุ่มตามร้านก่อน → รู้ว่ากลุ่มมีของต้องรับไหม (ช่องทางราคา) ก่อนคิดราคา
         foreach ($lines as $item) {
             $product = $item->product;
             $store = $product->resolveStore();
@@ -279,22 +323,59 @@ class ShopCartService
                     'lines' => [],
                     'subtotal' => 0.0,
                     'has_physical' => false,
+                    // 🧾 VAT ที่รวมอยู่ในราคาของร้านนี้ (%) · ร้านไม่จด VAT = 0 → ไม่คิดและไม่แสดง VAT
+                    'vat_rate' => $engine->productVatRate($product),
                 ];
             }
 
-            $unitPrice = round((float) $product->price, 2);
+            $groups[$key]['has_physical'] = $groups[$key]['has_physical'] || ! $product->is_virtual;
+            $groupOfLine[(int) $item->id] = $key;
+        }
+
+        foreach ($groups as $key => $group) {
+            $groups[$key]['price_channel'] = self::priceChannelFor($deliveryMethod, (bool) $group['has_physical']);
+        }
+
+        // 2) ราคาปกติตามช่องทาง (คิดใหม่ที่ server) แล้วจัดสรรราคาไลฟ์บนฐานนั้น
+        // 🔴 ไลฟ์สด (2026-12-17): สินค้าในไลฟ์ที่ขายได้อยู่ ได้ราคาไลฟ์ตามสิทธิ์ (โควตา + จำกัดต่อคน คิดรวมทั้งตะกร้า)
+        $prices = [];
+        $liveInput = [];
+        foreach ($lines as $item) {
+            $id = (int) $item->id;
+            $channel = $groups[$groupOfLine[$id]]['price_channel'];
+            $pickup = $this->unitPriceForChannel($item->product, PricingEngine::CHANNEL_PICKUP, $engine);
+            $normal = $channel === PricingEngine::CHANNEL_PICKUP
+                ? $pickup
+                : $this->unitPriceForChannel($item->product, PricingEngine::CHANNEL_ONLINE, $engine);
+
+            $prices[$id] = ['normal' => $normal, 'pickup' => $pickup];
+            $liveInput[] = ['key' => $id, 'product' => $item->product, 'quantity' => (int) $item->quantity, 'normal_price' => $normal];
+        }
+
+        $livePrices = $liveInput === [] ? [] : app(LiveOfferService::class)->priceLines($liveInput, $buyer);
+
+        foreach ($lines as $item) {
+            $id = (int) $item->id;
+            $key = $groupOfLine[$id];
             $qty = (int) $item->quantity;
+            $live = $livePrices[$id];
+            $unitPrice = $live['unit_price'];
 
             $groups[$key]['lines'][] = [
-                'line_key' => (int) $item->id,
+                'line_key' => $id,
                 'cart_item' => $item,
-                'product' => $product,
+                'product' => $item->product,
                 'quantity' => $qty,
                 'unit_price' => $unitPrice,
                 'line_total' => round($unitPrice * $qty, 2),
+                'live_listing' => $live['listing'],
+                'is_live_price' => $live['is_live_price'],
+                // ราคาปกติของช่องทางกลุ่ม (ฐานของราคาไลฟ์ — ตอนจองโควตาตรวจซ้ำด้วยฐานเดียวกัน)
+                'normal_price' => $prices[$id]['normal'],
+                // ราคารับที่ร้าน (ให้แอปแสดงเมื่อผู้ซื้อสลับไปรับที่ร้าน)
+                'pickup_unit_price' => $prices[$id]['pickup'],
             ];
             $groups[$key]['subtotal'] = round($groups[$key]['subtotal'] + $unitPrice * $qty, 2);
-            $groups[$key]['has_physical'] = $groups[$key]['has_physical'] || ! $product->is_virtual;
         }
 
         foreach ($groups as $key => $group) {
@@ -324,6 +405,8 @@ class ShopCartService
             'shop_bonus' => null, 'shop_subsidy' => null, 'rider_total' => null, 'surcharge' => null,
             'free_delivery' => DeliveryFeeCalculator::storeFreeDelivery($store),
             'subsidy_capped' => false, 'bonus_capped' => false,
+            // ⏱️ (2026-12-23) ช่วงเวลาที่ลูกค้าจะได้ของ (นาที) = เตรียมของ + ไรเดอร์ไปร้าน + วิ่งส่ง
+            'prep_minutes' => null, 'rider_to_shop_minutes' => null, 'eta_min_minutes' => null, 'eta_max_minutes' => null,
         ];
 
         if (! $group['has_physical']) {
@@ -346,6 +429,9 @@ class ShopCartService
 
                 $rider['distance_km'] = (float) $quote['distance_km'];
                 $rider['estimated_minutes'] = (int) $quote['estimated_duration_minutes'];
+                foreach (['prep_minutes', 'rider_to_shop_minutes', 'eta_min_minutes', 'eta_max_minutes'] as $etaKey) {
+                    $rider[$etaKey] = isset($quote[$etaKey]) ? (int) $quote[$etaKey] : null;
+                }
                 $rider['distance_source'] = $quote['distance_source'];
                 $rider['route_polyline'] = $quote['route_polyline'];
 
@@ -387,53 +473,110 @@ class ShopCartService
             $parcelFee = round((float) ($this->shipping->calculateForCart($shippingItems)['total_shipping'] ?? 0), 2);
         }
 
-        $useRider = $deliveryMethod === 'rider' && $group['has_physical'];
+        // 🏪 รับที่ร้าน (คำนวณเสมอเพื่อให้แอปแสดงตัวเลือกได้) — ไม่มีค่าส่ง ผู้ซื้อไปรับเองตามที่อยู่ร้าน
+        $pickup = ['available' => false, 'reason' => null, 'point' => null];
+        if (! $group['has_physical']) {
+            $pickup['reason'] = 'สินค้าดิจิทัลไม่ต้องรับที่ร้าน';
+        } elseif (! $store || ! $store->canOfferStorePickup()) {
+            $pickup['reason'] = 'ร้านนี้ยังไม่เปิดให้รับสินค้าที่ร้าน';
+        } else {
+            $pickup['available'] = true;
+            $pickup['point'] = $store->storePickupPoint();
+        }
 
-        $group['delivery_method'] = $useRider ? 'rider' : 'parcel';
-        $group['shipping_fee'] = $useRider ? (float) ($rider['fee'] ?? 0) : $parcelFee;
-        $group['parcel_fee'] = $parcelFee;
+        $useRider = $deliveryMethod === Order::DELIVERY_RIDER && $group['has_physical'];
+        $usePickup = $deliveryMethod === Order::DELIVERY_PICKUP && $group['has_physical'];
+
+        $group['delivery_method'] = $useRider ? Order::DELIVERY_RIDER : ($usePickup ? Order::DELIVERY_PICKUP : Order::DELIVERY_PARCEL);
+        $group['shipping_fee'] = $this->feeWithVat($group, $useRider ? (float) ($rider['fee'] ?? 0) : ($usePickup ? 0.0 : $parcelFee));
+        $group['parcel_fee'] = $this->feeWithVat($group, $parcelFee);
+        // ยอดใน rider เป็นยอดก่อน VAT (ฐานแบ่งเงินไรเดอร์/ร้าน) — ที่ส่งให้ผู้ซื้อเห็นใช้ riderForBuyer()
         $group['rider'] = $rider;
+        $group['pickup'] = $pickup;
         $group['cod'] = $this->codFor($group);
 
         return $group;
     }
 
     /**
-     * COD ของกลุ่มร้าน: เฉพาะส่งด้วยไรเดอร์ (ไรเดอร์เก็บเงินแล้วส่งเข้าแพลตฟอร์มผ่านวอลเลต) และไม่เกินวงเงิน COD
+     * 🧾 ค่าส่งที่ผู้ซื้อเห็นและจ่าย — ร้านจด VAT รวม VAT แล้ว (ค่าส่ง 40 → 42.80) · ร้านไม่จด VAT เท่าเดิม
+     *
+     * @param  array<string, mixed>  $group
+     */
+    private function feeWithVat(array $group, float $fee): float
+    {
+        return app(PricingEngine::class)->priceWithVat($fee, (float) ($group['vat_rate'] ?? 0));
+    }
+
+    /**
+     * ข้อมูลไรเดอร์ของกลุ่มสำหรับแสดงให้ผู้ซื้อ — ค่าส่งและส่วนที่ร้านออกให้เป็นยอดรวม VAT เหมือนค่าส่งที่จ่ายจริง
+     *
+     * @param  array<string, mixed>  $group
+     * @return array<string, mixed>
+     */
+    private function riderForBuyer(array $group): array
+    {
+        $rider = $group['rider'];
+
+        if ((float) ($group['vat_rate'] ?? 0) > 0) {
+            foreach (['fee', 'fee_full', 'surcharge'] as $key) {
+                if ($rider[$key] !== null) {
+                    $rider[$key] = $this->feeWithVat($group, (float) $rider[$key]);
+                }
+            }
+            if ($rider['fee'] !== null && $rider['fee_full'] !== null) {
+                // ค่าส่งเต็ม = ที่ผู้ซื้อจ่าย + ที่ร้านออก ลงตัวทุกสตางค์
+                $rider['shop_subsidy'] = round(max(0.0, $rider['fee_full'] - $rider['fee']), 2);
+            }
+        }
+
+        return $rider;
+    }
+
+    /**
+     * 🧾 VAT ที่รวมอยู่ในยอดชำระของกลุ่มร้านนี้ (ร้านไม่จด VAT = 0) — ใช้ทั้งใบเสนอราคาและตอนสร้างออเดอร์
+     *
+     * คิดทีละบรรทัดหลังหักส่วนลด + ค่าส่งที่จ่ายจริง เพราะระบบแบ่งเงินถอด VAT ทีละบรรทัดเหมือนกัน
+     * → เงินร้าน + GP + ค่าส่ง + VAT รวมกันเท่ายอดที่ลูกค้าจ่ายทุกสตางค์
+     *
+     * @param  array<string, mixed>  $group  ผลจาก buildGroups()
+     * @param  array<int|string, float>  $lineDiscounts  line_key => ส่วนลดคูปองของร้าน
+     */
+    public function vatIncludedIn(array $group, array $lineDiscounts = [], float $shippingDiscount = 0.0): float
+    {
+        $rate = (float) ($group['vat_rate'] ?? 0);
+        if ($rate <= 0) {
+            return 0.0;
+        }
+
+        $engine = app(PricingEngine::class);
+        $vat = $engine->vatInPrice(round((float) $group['shipping_fee'] - $shippingDiscount, 2), $rate);
+        foreach ($group['lines'] as $line) {
+            $vat += $engine->vatInPrice(round((float) $line['line_total'] - (float) ($lineDiscounts[$line['line_key']] ?? 0), 2), $rate);
+        }
+
+        return round($vat, 2);
+    }
+
+    /**
+     * COD ของกลุ่มร้าน — 🚫 (2026-12-17) ยกเลิกเก็บเงินปลายทางทุกช่องทาง ผู้ซื้อต้องเติมเงินเข้ากระเป๋าก่อนสั่ง
+     *
+     * คงโครง cod {available, reason, limit} ไว้ให้แอปรุ่นเก่าอ่านได้ไม่พัง — available เป็น false เสมอ
+     * (ไม่อ่าน rider.allow_cod / rider.max_cod_amount สำหรับออเดอร์ใหม่อีกแล้ว)
      *
      * @param  array<string, mixed>  $group  ต้องมี subtotal + rider แล้ว
      * @return array{available: bool, reason: ?string, limit: float}
      */
     private function codFor(array $group): array
     {
-        $rider = $group['rider'];
-        $codLimit = $this->deliveryFees->maxCodAmount();
-        $riderTotal = $group['subtotal'] + (float) ($rider['fee'] ?? 0);
-        $cod = ['available' => false, 'reason' => null, 'limit' => round($codLimit, 2)];
-
-        if (! $rider['available']) {
-            $cod['reason'] = 'เก็บเงินปลายทางใช้ได้เมื่อส่งด้วยไรเดอร์';
-        } elseif (! $this->deliveryFees->boolSetting('rider.allow_cod')) {
-            // ไรเดอร์รอบ 2: งานไรเดอร์ต้องจ่ายก่อน เงินพักไว้จนส่งมอบสำเร็จ (rider.allow_cod = false)
-            $cod['reason'] = self::COD_PREPAID_REASON;
-        } elseif ($riderTotal > $codLimit) {
-            // เงื่อนไขเดียวกับ RiderDispatchService::createJobForSource (วงเงิน 0 = ปิดรับ COD)
-            // ไม่งั้นสั่งได้แต่ร้านเรียกไรเดอร์ไม่ได้ ออเดอร์ค้าง
-            $cod['reason'] = $codLimit > 0
-                ? 'ยอดเกินวงเงินเก็บเงินปลายทาง '.number_format($codLimit, 2).' บาท'
-                : 'ขณะนี้ปิดรับเก็บเงินปลายทาง';
-        } else {
-            $cod['available'] = true;
-        }
-
-        return $cod;
+        return ['available' => false, 'reason' => PaymentMethod::COD_DISABLED_MESSAGE, 'limit' => 0.0];
     }
 
     /**
      * รายได้สุทธิที่ร้านคาดว่าจะได้จากกลุ่มนี้ (ฐานของเพดานต้นทุนไรเดอร์ — C1)
      *
-     * สูตรเดียวกับตอนแบ่งเงิน (OrderDistributionService::computeItem): ต่อบรรทัด = ยอดหลังส่วนลดร้าน − GP − VAT − ค่าแนะนำ
-     * ตามอัตราปัจจุบันของ PricingEngine · รวมแล้วไม่ติดลบ
+     * สูตรเดียวกับตอนแบ่งเงิน (OrderDistributionService::computeItem): ต่อบรรทัด = ยอดหลังส่วนลดร้าน − VAT ในราคา − GP − ค่าแนะนำ
+     * ตามอัตราปัจจุบันของ PricingEngine และช่องทางของกลุ่ม (price_channel) · รวมแล้วไม่ติดลบ
      *
      * @param  array<string, mixed>  $group
      * @param  array<int|string, float>  $lineDiscounts  line_key => ส่วนลดของร้าน (คูปองร้าน)
@@ -441,6 +584,7 @@ class ShopCartService
     public function expectedShopNet(array $group, array $lineDiscounts = []): float
     {
         $engine = app(PricingEngine::class);
+        $channel = (string) ($group['price_channel'] ?? PricingEngine::CHANNEL_ONLINE);
         $net = 0.0;
 
         foreach ($group['lines'] as $line) {
@@ -450,7 +594,8 @@ class ShopCartService
             $lineNet = round(max(0.0, (float) $line['line_total'] - (float) ($lineDiscounts[$line['line_key']] ?? 0)), 2);
 
             try {
-                $opts = $engine->optionsForProduct($product);
+                // ตามช่องทางของกลุ่ม (GP บวกบนราคาร้าน · รับที่ร้าน GP 0) — ตรงกับ snapshot ตอนสั่งซื้อ
+                $opts = $engine->channelOptions($engine->optionsForProduct($product), $channel);
                 // คิดทั้งบรรทัดเป็นก้อนเดียว → PV ต้องเป็นยอดรวมของบรรทัด (เหมือน computeItem)
                 $opts['pv'] = max(0.0, (float) ($opts['pv'] ?? 0)) * $qty;
                 unset($opts['cost_per_unit']);
@@ -510,7 +655,7 @@ class ShopCartService
             $rider['bonus_capped'] = (bool) $capped['bonus_capped'];
 
             $group['rider'] = $rider;
-            $group['shipping_fee'] = (float) $rider['fee'];
+            $group['shipping_fee'] = $this->feeWithVat($group, (float) $rider['fee']);
             $group['cod'] = $this->codFor($group);
             $groups[$i] = $group;
         }
@@ -542,7 +687,7 @@ class ShopCartService
      */
     public function quoteLines(User $user, Collection $lines, array $opts = []): array
     {
-        $deliveryMethod = ($opts['delivery_method'] ?? 'parcel') === 'rider' ? 'rider' : 'parcel';
+        $deliveryMethod = Order::normalizeDeliveryMethod($opts['delivery_method'] ?? null);
 
         $address = null;
         if (! empty($opts['address_id'])) {
@@ -557,19 +702,56 @@ class ShopCartService
 
         $qtyByProduct = $lines->groupBy('product_id')->map(fn ($rows) => (int) $rows->sum('quantity'));
 
-        $itemsOut = [];
+        // รายการที่สั่งได้ (รู้ก่อนคิดราคา — สิทธิ์ราคาไลฟ์จัดสรรให้เฉพาะแถวที่สั่งได้ เหมือนที่ buildGroups คิด)
+        $reasons = [];
         $available = collect();
         foreach ($lines as $item) {
-            $reason = $this->lineBlockReason($item, (int) ($qtyByProduct[$item->product_id] ?? 0));
-            $product = $item->product;
-
-            if ($reason === null) {
+            $reasons[(int) $item->id] = $this->lineBlockReason($item, (int) ($qtyByProduct[$item->product_id] ?? 0));
+            if ($reasons[(int) $item->id] === null) {
                 $available->push($item);
             }
+        }
+
+        // 🔴 ไลฟ์สด + 🏪 ราคาตามช่องทาง: ราคาที่แสดงในตะกร้า = ราคาที่ buildGroups คิด (ตัวเดียวกับตอนสั่งซื้อ)
+        $groups = $this->buildGroups($available, $address, $deliveryMethod, $user);
+        $groupLines = [];
+        foreach ($groups as $group) {
+            foreach ($group['lines'] as $line) {
+                $groupLines[(int) $line['line_key']] = $line + ['price_channel' => $group['price_channel']];
+            }
+        }
+
+        $engine = app(PricingEngine::class);
+        $itemsOut = [];
+        foreach ($lines as $item) {
+            $reason = $reasons[(int) $item->id];
+            $product = $item->product;
+            $priced = $groupLines[(int) $item->id] ?? null;
 
             $store = $product?->resolveStore();
-            $unitPrice = $product ? round((float) $product->price, 2) : round((float) $item->price, 2);
-            $compare = $product && $product->compare_at_price !== null ? round((float) $product->compare_at_price, 2) : null;
+            $compare = null;
+            $isLivePrice = false;
+
+            if ($priced !== null) {
+                $channel = $priced['price_channel'];
+                $unitPrice = (float) $priced['unit_price'];
+                $pickupPrice = (float) $priced['pickup_unit_price'];
+                $compare = $engine->compareAtPriceForProduct($product, $channel);
+                if (! empty($priced['is_live_price'])) {
+                    $isLivePrice = true;
+                    $compare = max((float) $compare, (float) $priced['normal_price']);
+                }
+            } elseif ($product) {
+                // สั่งไม่ได้ (ไม่อยู่ในกลุ่ม) — แสดงราคาตามวิธีรับที่เลือก
+                $channel = self::priceChannelFor($deliveryMethod, ! $product->is_virtual);
+                $unitPrice = $this->unitPriceForChannel($product, $channel, $engine);
+                $pickupPrice = $this->unitPriceForChannel($product, PricingEngine::CHANNEL_PICKUP, $engine);
+                $compare = $engine->compareAtPriceForProduct($product, $channel);
+            } else {
+                $channel = PricingEngine::CHANNEL_ONLINE;
+                $unitPrice = round((float) $item->price, 2);
+                $pickupPrice = null;
+            }
 
             $itemsOut[] = [
                 'id' => (int) $item->id,
@@ -588,10 +770,14 @@ class ShopCartService
                 'is_available' => $reason === null,
                 'unavailable_reason' => $reason,
                 'store' => $store ? ['id' => (int) $store->id, 'name' => (string) $store->store_name] : null,
+                'is_live_price' => $isLivePrice,
+                // 🪙 ยอดบรรทัดเป็นเหรียญ TPIX (โดยประมาณ ณ ราคาตลาดตอนนี้ — ยอดจริงออกตอนชำระเงิน) · คีย์เพิ่มต่อท้าย
+                ...$this->lineTpix($product, (float) $unitPrice, (int) $item->quantity),
+                // 🏪 (2026-12-19) คีย์ใหม่ต่อท้าย แอปรุ่นเก่าไม่อ่าน: online = ส่งพัสดุ/ไรเดอร์ · pickup = รับที่ร้าน (ราคาร้าน)
+                'price_channel' => $channel,
+                'pickup_unit_price' => $pickupPrice,
             ];
         }
-
-        $groups = $this->buildGroups($available, $address, $deliveryMethod);
 
         $coupon = null;
         $couponError = null;
@@ -606,17 +792,27 @@ class ShopCartService
             }
         }
 
+        // 🧾 VAT (2026-12-25): ร้านจด VAT รวมในราคาและค่าส่งแล้ว ไม่บวกเพิ่ม · ร้านไม่จด VAT ไม่มี VAT
+        //    vat_included = ยอดที่รวมอยู่ (แสดงเป็นหมายเหตุ) · คีย์ vat เดิมแปลว่า "บวกเพิ่ม" แอปรุ่นเก่าวาดเป็นบรรทัด +VAT → 0 เสมอ
+        $vatRate = 0.0;
+
         $storesOut = [];
         $subtotal = 0.0;
         $shippingTotal = 0.0;
         $discountTotal = 0.0;
+        $vatTotal = 0.0;
         foreach ($groups as $group) {
             $discount = ($coupon && $coupon['group_key'] === $group['key']) ? (float) $coupon['total_discount'] : 0.0;
             $total = round(max(0.0, $group['subtotal'] + $group['shipping_fee'] - $discount), 2);
+            $vatIncluded = $discount > 0
+                ? $this->vatIncludedIn($group, (array) ($coupon['line_discounts'] ?? []), (float) ($coupon['shipping_discount'] ?? 0))
+                : $this->vatIncludedIn($group);
+            $vatRate = max($vatRate, (float) $group['vat_rate']);
 
             $subtotal += $group['subtotal'];
             $shippingTotal += $group['shipping_fee'];
             $discountTotal += $discount;
+            $vatTotal += $vatIncluded;
 
             $storesOut[] = [
                 'key' => $group['key'],
@@ -628,14 +824,37 @@ class ShopCartService
                 'shipping_fee' => round($group['shipping_fee'], 2),
                 'parcel_fee' => round($group['parcel_fee'], 2),
                 'discount' => round($discount, 2),
+                'vat' => 0.0,
                 'total' => $total,
-                'rider' => $group['rider'],
+                'rider' => $this->riderForBuyer($group),
+                // 🏪 รับที่ร้าน {available, reason, point: {store_name, address, latitude, longitude, phone}} · คีย์ใหม่ แอปรุ่นเก่าไม่อ่าน
+                'pickup' => $group['pickup'],
+                // 🏪 (2026-12-19) ช่องทางราคาของร้านนี้ + ยอดสินค้าถ้ารับที่ร้าน (ราคาร้าน ก่อนส่วนลด/VAT) · คีย์ใหม่ต่อท้าย
+                'price_channel' => $group['price_channel'],
+                'pickup_subtotal' => round(array_sum(array_map(
+                    fn ($line) => min((float) $line['pickup_unit_price'], (float) $line['unit_price']) * (int) $line['quantity'],
+                    $group['lines']
+                )), 2),
                 'cod' => $group['cod'],
+                // มีสินค้าที่ต้องจัดส่ง (ไม่ใช่ดิจิทัลล้วน) → แอปบังคับให้มีที่อยู่ที่ผู้ซื้อเลือกบนจอก่อนสั่ง
+                'has_physical' => (bool) $group['has_physical'],
+                // 🧾 (2026-12-25) VAT ที่รวมอยู่ใน total แล้ว · ร้านไม่จด VAT = 0 ทั้งคู่ (จอไม่ต้องแสดงอะไรเรื่อง VAT)
+                'vat_rate' => (float) $group['vat_rate'],
+                'vat_included' => $vatIncluded,
             ];
         }
 
         $subtotal = round($subtotal, 2);
         $threshold = (float) ShippingService::DEFAULT_FREE_SHIPPING_THRESHOLD;
+        $vatTotal = round($vatTotal, 2);
+        // รวมจากยอดต่อร้าน → ตรงกับผลรวม total_amount ของออเดอร์ที่จะสร้างทุกสตางค์
+        $grandTotal = round(array_sum(array_column($storesOut, 'total')), 2);
+        // 🪙 ยอดรวมเป็นเหรียญ TPIX โดยประมาณ (แปลงจากยอดบาท) — ยอดเหรียญจริงออกตอนเลือกจ่ายด้วย TPIX
+        // ตะกร้าที่มีสินค้า Lazada จ่ายด้วย TPIX ไม่ได้ → ไม่แสดงยอดรวม TPIX
+        $hasExternal = $lines->contains(fn ($item) => TpixPriceService::isExternalProduct($item->product ?? null));
+        $grandTotalTpix = $hasExternal
+            ? ['price_tpix' => null, 'tpix' => null]
+            : app(TpixPriceService::class)->apiFields($grandTotal);
 
         return [
             'items' => $itemsOut,
@@ -661,13 +880,50 @@ class ShopCartService
                 'subtotal' => $subtotal,
                 'shipping_fee' => round($shippingTotal, 2),
                 'discount' => round($discountTotal, 2),
-                'grand_total' => round(max(0.0, $subtotal + $shippingTotal - $discountTotal), 2),
+                // vat = ยอดบวกเพิ่ม (0 เสมอตั้งแต่ 2026-12-25) · vat_included = VAT ที่รวมอยู่ใน grand_total แล้ว (เฉพาะร้านจด VAT)
+                'vat_rate' => $vatRate,
+                'vat' => 0.0,
+                'vat_included' => $vatTotal,
+                'grand_total' => $grandTotal,
+                'grand_total_tpix' => $grandTotalTpix['price_tpix'],
+                'tpix' => $grandTotalTpix['tpix'],
+                // false = ตะกร้านี้จ่ายด้วย TPIX ไม่ได้ (มีสินค้า Lazada) — แอปซ่อนตัวเลือก/ยอด TPIX
+                'tpix_payable' => ! $hasExternal,
                 'free_shipping_threshold' => $threshold,
                 'amount_to_free_shipping' => round(max(0.0, $threshold - $subtotal), 2),
                 'rider_available' => $groups !== [] && collect($groups)->every(fn ($g) => ! $g['has_physical'] || $g['rider']['available']),
-                'cod_available' => $groups !== [] && collect($groups)->every(fn ($g) => $g['cod']['available']),
+                // 🏪 ทุกร้านที่มีของต้องรับเปิดให้รับที่ร้าน (และมีของต้องรับอย่างน้อย 1 ร้าน)
+                'pickup_available' => collect($groups)->contains(fn ($g) => $g['has_physical'])
+                    && collect($groups)->every(fn ($g) => ! $g['has_physical'] || $g['pickup']['available']),
+                // 🚫 ยกเลิกเก็บเงินปลายทาง — คงคีย์ไว้ให้แอปรุ่นเก่า (ค่าเป็น false เสมอ)
+                'cod_available' => false,
             ],
         ];
+    }
+
+    /**
+     * ราคาเหรียญ TPIX ของบรรทัดตะกร้า (โดยประมาณ ณ ราคาตลาดตอนนี้ — ยอดจริงออกตอนชำระเงิน)
+     *
+     *   tpix             ป้ายราคา "ต่อชิ้น" (รูปแบบเดียวกับข้อมูลสินค้า — แอปคูณจำนวนเองตอนปรับจำนวนในตะกร้า)
+     *   line_total_tpix  ยอดทั้งบรรทัด (ราคา × จำนวน)
+     * ราคาคงที่ใช้เฉพาะ Official Shop (fixedPriceFor กรองให้)
+     *
+     * @return array{line_total_tpix: string|null, tpix: array<string, mixed>|null}
+     */
+    private function lineTpix(?Product $product, float $unitPrice, int $quantity): array
+    {
+        if (! $product || TpixPriceService::isExternalProduct($product)) {
+            return ['line_total_tpix' => null, 'tpix' => null];
+        }
+
+        $prices = app(TpixPriceService::class);
+        $fixed = TpixPriceService::fixedPriceFor($product);
+        $qty = max(1, $quantity);
+
+        $unit = $prices->apiFields($unitPrice, $fixed);
+        $line = $prices->apiFields(round($unitPrice * $qty, 2), $fixed !== null ? bcmul($fixed, (string) $qty, 8) : null);
+
+        return ['line_total_tpix' => $line['price_tpix'], 'tpix' => $unit['tpix']];
     }
 
     // =====================================================

@@ -72,6 +72,16 @@ class NavFloodGuard
         'CHECK_STATUS',
     ];
 
+    /**
+     * 🌳 (2026-12-24) ปุ่มที่ตอบด้วย "ลิงก์" ผ่าน reply ฟรีของ LINE — กดซ้ำแล้วเงียบ 25 วินาที ลูกค้านึกว่าเสีย
+     * ล็อกสั้นแค่กันนิ้วลั่น · เกณฑ์เตือน/ระงับเมื่อกดรัวยังนับตามเดิม
+     *
+     * @var array<string, int> "platform:payload" => วินาที
+     */
+    protected const SHORT_LOCK_SECONDS = [
+        'line:action=view_network' => 3,
+    ];
+
     /** memo กันนับซ้ำภายใน request เดียว: "platform:user:payload" => ผลลัพธ์ */
     protected static array $seen = [];
 
@@ -168,6 +178,7 @@ class NavFloodGuard
         // ── ขั้น 0: เบรกเงียบ (ไม่นับความผิด)
         //    คนแก่กดนิ้วลั่น 2 ครั้งติดเป็นเรื่องปกติ ปุ่ม template ค้างบนแชทถาวรด้วย
         $lockSec = (int) ($this->settings->nav_flood_same_payload_lock_sec ?? 25);
+        $lockSec = min($lockSec, self::SHORT_LOCK_SECONDS[$platform.':'.$payload] ?? $lockSec);
         $lockKey = 'fortune:nav:lock:'.$platform.':'.$userId.':'.md5($payload);
 
         $lockPassed = $lockSec <= 0 || Cache::add($lockKey, true, $lockSec);

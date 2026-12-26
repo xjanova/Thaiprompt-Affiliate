@@ -1,119 +1,79 @@
-@extends('layouts.admin-v3')
+@extends('layouts.admin-royal')
 
 @section('title', 'สร้างหนี้ใหม่')
 
 @section('content')
-<div class="min-h-screen bg-gradient-to-br from-gray-900 via-red-900 to-gray-900 py-8 px-4">
-    <div class="max-w-2xl mx-auto">
-        {{-- Header --}}
-        <div class="mb-8">
-            <a href="{{ route('admin.platform-revenue.debts.index') }}"
-               class="text-red-400 hover:text-red-300 mb-4 inline-block">
-                <i class="fas fa-arrow-left mr-2"></i>กลับรายการหนี้
-            </a>
-            <h1 class="text-4xl font-bold text-white flex items-center gap-3">
-                <i class="fas fa-plus-circle text-red-400"></i>
-                สร้างหนี้ใหม่
-            </h1>
-        </div>
+<div class="space-y-4 md:space-y-5">
+    <x-royal.page-header title="สร้างหนี้ใหม่" icon="fa-plus" :back="route('admin.platform-revenue.debts.index')" />
 
-        <div class="bg-white/10 backdrop-blur-lg rounded-2xl p-6 border border-white/20">
-            <form method="POST" action="{{ route('admin.platform-revenue.debts.store') }}">
+    <div class="grid grid-cols-1 xl:grid-cols-3 gap-4 items-start">
+        <x-royal.card class="xl:col-span-2" title="ข้อมูลหนี้" icon="fa-file-invoice-dollar">
+            <form method="POST" action="{{ route('admin.platform-revenue.debts.store') }}" data-once
+                  class="grid grid-cols-1 md:grid-cols-2 gap-4"
+                  x-data="debtUserPicker(@js(route('admin.platform-revenue.debts.api.search-users')), @js(old('user_id')))">
                 @csrf
-
-                <div class="mb-6">
-                    <label class="text-white/60 text-sm block mb-2">ผู้ใช้ *</label>
-                    <div x-data="{ search: '', users: [], selected: null }" class="relative">
-                        <input type="hidden" name="user_id" x-model="selected?.id">
-                        <input type="text"
-                               x-model="search"
-                               @input.debounce.300ms="searchUsers()"
-                               :value="selected ? selected.name : search"
-                               @focus="if(selected) { search = ''; selected = null; }"
-                               placeholder="ค้นหาผู้ใช้..."
-                               class="w-full px-4 py-3 bg-white/10 border border-white/30 rounded-xl text-white focus:outline-none focus:ring-2 focus:ring-red-400">
-
-                        <div x-show="users.length > 0 && !selected"
-                             class="absolute z-10 w-full mt-2 bg-gray-800 rounded-xl border border-white/20 shadow-xl max-h-60 overflow-y-auto">
-                            <template x-for="user in users" :key="user.id">
-                                <div @click="selected = user; search = user.text; users = []"
-                                     class="p-3 hover:bg-white/10 cursor-pointer text-white border-b border-white/10 last:border-0">
-                                    <span x-text="user.text"></span>
-                                </div>
-                            </template>
-                        </div>
+                <div class="md:col-span-2">
+                    <label class="tr-label" for="user-search">ผู้ใช้ <span class="req">*</span></label>
+                    <input type="hidden" name="user_id" :value="userId">
+                    <input id="user-search" type="search" class="tr-input" x-model="search" x-on:input.debounce.300ms="find()"
+                           placeholder="ค้นหาชื่อ อีเมล หรือรหัสผู้ใช้ (อย่างน้อย 2 ตัวอักษร)" autocomplete="off">
+                    <div x-show="users.length" x-cloak class="mt-2 border border-tr-border rounded-lg max-h-60 overflow-y-auto">
+                        <template x-for="user in users" :key="user.id">
+                            <button type="button" class="block w-full text-left px-4 py-2.5 text-tr-ink hover:bg-tr-raised border-b border-tr-line last:border-0" x-on:click="pick(user)" x-text="user.text"></button>
+                        </template>
                     </div>
-                    @error('user_id')
-                    <p class="text-red-400 text-sm mt-1">{{ $message }}</p>
-                    @enderror
+                    <p class="tr-help" x-show="userId" x-cloak><i class="fas fa-circle-check text-tr-success mr-1" aria-hidden="true"></i>เลือกผู้ใช้แล้ว (ID <span x-text="userId"></span>)</p>
+                    @error('user_id')<p class="tr-error">{{ $message }}</p>@enderror
                 </div>
-
-                <div class="mb-6">
-                    <label class="text-white/60 text-sm block mb-2">จำนวนเงิน (บาท) *</label>
-                    <input type="number" name="amount" step="0.01" min="0.01" required
-                           value="{{ old('amount') }}"
-                           class="w-full px-4 py-3 bg-white/10 border border-white/30 rounded-xl text-white focus:outline-none focus:ring-2 focus:ring-red-400"
-                           placeholder="0.00">
-                    @error('amount')
-                    <p class="text-red-400 text-sm mt-1">{{ $message }}</p>
-                    @enderror
+                <div>
+                    <label class="tr-label" for="amount">จำนวนเงิน (บาท) <span class="req">*</span></label>
+                    <input id="amount" type="number" name="amount" step="0.01" min="0.01" required value="{{ old('amount') }}" class="tr-input" placeholder="0.00">
+                    @error('amount')<p class="tr-error">{{ $message }}</p>@enderror
                 </div>
-
-                <div class="mb-6">
-                    <label class="text-white/60 text-sm block mb-2">เหตุผล *</label>
-                    <textarea name="reason" rows="3" required
-                              class="w-full px-4 py-3 bg-white/10 border border-white/30 rounded-xl text-white focus:outline-none focus:ring-2 focus:ring-red-400"
-                              placeholder="ระบุเหตุผลในการสร้างหนี้...">{{ old('reason') }}</textarea>
-                    @error('reason')
-                    <p class="text-red-400 text-sm mt-1">{{ $message }}</p>
-                    @enderror
-                </div>
-
-                <div class="mb-6">
-                    <label class="text-white/60 text-sm block mb-2">ลำดับความสำคัญ</label>
-                    <select name="priority" class="w-full px-4 py-3 bg-white/10 border border-white/30 rounded-xl text-white focus:outline-none focus:ring-2 focus:ring-red-400">
-                        <option value="1">1 - สูงสุด</option>
-                        <option value="2">2</option>
-                        <option value="3">3</option>
-                        <option value="4">4</option>
-                        <option value="5" selected>5 - ปกติ</option>
+                <div>
+                    <label class="tr-label" for="priority">ลำดับความสำคัญ</label>
+                    <select id="priority" name="priority" class="tr-select">
+                        @foreach([1 => '1 - สูงสุด', 2 => '2', 3 => '3', 4 => '4', 5 => '5 - ปกติ'] as $value => $text)
+                            <option value="{{ $value }}" @selected(old('priority', 5) == $value)>{{ $text }}</option>
+                        @endforeach
                     </select>
-                    <p class="text-white/40 text-sm mt-1">หนี้ที่มีลำดับต่ำกว่าจะถูกหักก่อน</p>
+                    <p class="tr-help">หนี้ที่มีลำดับต่ำกว่าจะถูกหักก่อน</p>
                 </div>
-
-                <div class="flex gap-4">
-                    <a href="{{ route('admin.platform-revenue.debts.index') }}"
-                       class="px-6 py-3 bg-white/10 rounded-xl text-white hover:bg-white/20 transition flex-1 text-center">
-                        ยกเลิก
-                    </a>
-                    <button type="submit" class="px-6 py-3 bg-red-500 rounded-xl text-white hover:bg-red-600 transition flex-1">
-                        <i class="fas fa-plus mr-2"></i>สร้างหนี้
-                    </button>
+                <div class="md:col-span-2">
+                    <label class="tr-label" for="reason">เหตุผล <span class="req">*</span></label>
+                    <textarea id="reason" name="reason" rows="3" required maxlength="500" class="tr-textarea" placeholder="ระบุเหตุผลในการสร้างหนี้...">{{ old('reason') }}</textarea>
+                    @error('reason')<p class="tr-error">{{ $message }}</p>@enderror
+                </div>
+                <div class="md:col-span-2 flex justify-end gap-3">
+                    <a href="{{ route('admin.platform-revenue.debts.index') }}" class="tr-btn">ยกเลิก</a>
+                    <button type="submit" class="tr-btn tr-btn-primary"><i class="fas fa-plus" aria-hidden="true"></i>สร้างหนี้</button>
                 </div>
             </form>
-        </div>
+        </x-royal.card>
+
+        <x-royal.alert tone="warning" title="ก่อนสร้างหนี้">หนี้ที่ค้างชำระจะถูกหักจากรายได้ของผู้ใช้ ตรวจชื่อผู้ใช้และยอดให้ถูกก่อนบันทึก</x-royal.alert>
     </div>
 </div>
 @endsection
 
 @push('scripts')
 <script>
-async function searchUsers() {
-    const search = document.querySelector('[x-model="search"]').value;
-    if (search.length < 2) return;
-
-    try {
-        const response = await fetch(`{{ route('admin.platform-revenue.debts.api.search-users') }}?q=${encodeURIComponent(search)}`);
-        const data = await response.json();
-
-        // Update Alpine.js data
-        const el = document.querySelector('[x-data]');
-        if (el.__x) {
-            el.__x.$data.users = data.data;
-        }
-    } catch (e) {
-        console.error('Search failed:', e);
-    }
+function debtUserPicker(url, oldId) {
+    return {
+        search: '', users: [], userId: oldId || '',
+        async find() {
+            this.userId = '';
+            if (this.search.trim().length < 2) { this.users = []; return; }
+            try {
+                const res = await fetch(url + '?q=' + encodeURIComponent(this.search.trim()), { headers: { Accept: 'application/json' } });
+                this.users = (await res.json()).data || [];
+            } catch (e) {
+                this.users = [];
+                window.dispatchEvent(new CustomEvent('notify', { detail: { type: 'error', message: 'ค้นหาผู้ใช้ไม่สำเร็จ' } }));
+            }
+        },
+        pick(user) { this.userId = user.id; this.search = user.text; this.users = []; },
+    };
 }
 </script>
 @endpush

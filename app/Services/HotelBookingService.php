@@ -56,7 +56,8 @@ class HotelBookingService
             $mlmMemberId = $mlmMember?->id;
             $commissionAmount = 0;
             if ($mlmMemberId && $hotel->commission_rate > 0) {
-                $commissionAmount = $pricing['subtotal'] * ($hotel->commission_rate / 100);
+                // ฐานค่าคอม Affiliate = ราคาห้องที่โรงแรมตั้ง (ไม่รวม GP ที่บวกให้แขก) — เท่ากับฐานเดิมก่อน 2026-12-19
+                $commissionAmount = round((float) ($pricing['hotel_subtotal'] ?? $pricing['subtotal']) * ($hotel->commission_rate / 100), 2);
             }
 
             // Create booking
@@ -77,6 +78,10 @@ class HotelBookingService
                 'subtotal' => $pricing['subtotal'],
                 'tax_amount' => $pricing['tax_amount'],
                 'service_charge' => $pricing['service_charge'],
+                // GP ที่บวกบนราคาห้อง + เงินที่โรงแรมได้ ณ เวลาจอง (ไม่มีค่าบริการแยก)
+                'platform_gp_rate' => $pricing['platform_gp_rate'] ?? null,
+                'platform_gp_amount' => $pricing['platform_gp_amount'] ?? null,
+                'hotel_net_amount' => $pricing['hotel_net_amount'] ?? null,
                 'discount_amount' => $pricing['discount_amount'],
                 'total_amount' => $pricing['total_amount'],
                 'currency' => 'THB',
@@ -232,6 +237,10 @@ class HotelBookingService
                 'subtotal' => $pricing['subtotal'],
                 'tax_amount' => $pricing['tax_amount'],
                 'service_charge' => $pricing['service_charge'],
+                // GP ที่บวกบนราคาห้อง + เงินที่โรงแรมได้ ณ เวลาจอง (ไม่มีค่าบริการแยก)
+                'platform_gp_rate' => $pricing['platform_gp_rate'] ?? null,
+                'platform_gp_amount' => $pricing['platform_gp_amount'] ?? null,
+                'hotel_net_amount' => $pricing['hotel_net_amount'] ?? null,
                 'total_amount' => $pricing['total_amount'],
             ]);
 

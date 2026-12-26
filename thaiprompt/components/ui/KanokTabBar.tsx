@@ -4,7 +4,7 @@
  * หน้าตา:
  * - แถบงาช้าง (สว่าง) / มิดไนท์ (มืด) เส้นทองบางด้านบน ตรงกลางยกเป็นโดมรับซุ้ม
  * - ซุ้มกนกทองนูน (ภาพจาก ChatGPT) คร่อมกลางแถบ หางกนกทอดยาวไปตามเส้นทอง
- * - เหรียญตรากนกขอบทองลงยากรมท่า + ไอคอนตะกร้าทอง = ปุ่ม "ตลาดสด" ในช่องโค้งของซุ้ม
+ * - เหรียญตรากนกขอบทองลงยากรมท่า + ไอคอนตะกร้าทอง = ปุ่ม "ตลาดไทยพร้อม" ในช่องโค้งของซุ้ม
  * - แท็บที่เลือก = ไอคอนทึบสีทอง + ชื่อสีทอง + ขีดทองใต้ชื่อ (สปริงเบาๆ) · ไม่เลือก = ไอคอนเส้นสีจาง
  *
  * เรขาคณิตอ้างอิงภาพ tabbar-kanok-arch.webp (วัดจากภาพจริงด้วย PIL):
@@ -82,7 +82,7 @@ export interface KanokTabBarProps extends TabBarProps {
 }
 
 /** ช่องแท็บหนึ่งช่อง */
-const TabSlot: React.FC<{
+export const TabSlot: React.FC<{
   tab: KanokTab;
   focused: boolean;
   onPress: () => void;
@@ -133,7 +133,7 @@ const TabSlot: React.FC<{
   );
 };
 
-/** เหรียญตรากลาง (ตลาดสด) */
+/** เหรียญตรากลาง (ตลาดไทยพร้อม) */
 const Medallion: React.FC<{ icon: IconName; label: string; onPress: () => void; hint?: string }> = ({
   icon,
   label,
@@ -187,7 +187,7 @@ const buildDomePath = (width: number, baseY: number): { fill: string; stroke: st
 };
 
 /** สีพื้นแถบ/เส้นทอง ใช้ร่วมกันทั้งแถบและเลเยอร์ซุ้ม */
-const useBarColors = () => {
+export const useBarColors = () => {
   const { colors, isDark } = useTheme();
   return {
     barColor: isDark ? '#0F131C' : '#FFFDF8',
@@ -378,7 +378,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  // ให้ป้าย "ตลาดสด" อยู่แนวเดียวกับป้ายแท็บอื่น: ป้ายแท็บเริ่มที่ 10 + 28 + 2 = 40dp จากเส้นแถบ
+  // ให้ป้าย "ตลาดไทยพร้อม" อยู่แนวเดียวกับป้ายแท็บอื่น: ป้ายแท็บเริ่มที่ 10 + 28 + 2 = 40dp จากเส้นแถบ
   // ใต้เหรียญ = MEDALLION_CENTER_Y + MEDALLION / 2 = 32dp → เว้นอีก 8dp
   centerLabel: {
     marginTop: 40 - (MEDALLION_CENTER_Y + MEDALLION / 2),

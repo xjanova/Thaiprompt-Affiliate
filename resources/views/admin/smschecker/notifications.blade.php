@@ -1,173 +1,76 @@
-@extends('layouts.admin-v3')
+@extends('layouts.admin-royal')
 
 @section('title', 'ประวัติ SMS Notifications')
 
 @section('content')
-<div class="space-y-6">
-    {{-- Header --}}
-    <div class="flex items-center justify-between">
-        <div>
-            <h1 class="text-3xl font-bold text-gray-900 dark:text-white">
-                📨 ประวัติ SMS Notifications
-            </h1>
-            <p class="text-gray-500 dark:text-gray-400 mt-1">
-                ดูรายการ SMS ที่ได้รับจากอุปกรณ์ทั้งหมด
-            </p>
-        </div>
-        <a href="{{ route('admin.smschecker.index') }}"
-           class="px-4 py-2 bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300 rounded-lg hover:bg-gray-300 dark:hover:bg-gray-600 transition">
-            ← กลับ
-        </a>
-    </div>
+<div class="space-y-4 md:space-y-5">
+    <x-royal.page-header title="ประวัติ SMS" icon="fa-envelope" sub="SMS ที่ได้รับจากอุปกรณ์ทั้งหมด" :back="route('admin.smschecker.index')" class="!mb-0" />
 
-    {{-- ตัวกรอง --}}
-    <div class="bg-white dark:bg-gray-800 rounded-xl shadow-lg p-6">
-        <form method="GET" action="{{ route('admin.smschecker.notifications') }}" class="grid grid-cols-1 md:grid-cols-5 gap-4">
+    <section class="tr-card">
+        <form method="GET" action="{{ route('admin.smschecker.notifications') }}" class="tr-filter grid-cols-1 sm:grid-cols-2 xl:grid-cols-[1.6fr_1fr_1.4fr_1fr_auto]">
             <div>
-                <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">ค้นหา</label>
-                <input type="text" name="search" value="{{ request('search') }}"
-                       placeholder="Ref, ผู้ส่ง, Device ID..."
-                       class="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white rounded-lg focus:ring-2 focus:ring-blue-500">
+                <label class="tr-label" for="f-search">ค้นหา</label>
+                <input id="f-search" type="text" name="search" value="{{ request('search') }}" class="tr-input" placeholder="Ref, ผู้ส่ง, Device ID">
             </div>
             <div>
-                <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">สถานะ</label>
-                <select name="status"
-                        class="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white rounded-lg focus:ring-2 focus:ring-blue-500">
+                <label class="tr-label" for="f-status">สถานะ</label>
+                <select id="f-status" name="status" class="tr-select">
                     <option value="">ทั้งหมด</option>
-                    <option value="pending" {{ request('status') === 'pending' ? 'selected' : '' }}>⏳ รอจับคู่</option>
-                    <option value="matched" {{ request('status') === 'matched' ? 'selected' : '' }}>🔗 จับคู่แล้ว</option>
-                    <option value="confirmed" {{ request('status') === 'confirmed' ? 'selected' : '' }}>✅ ยืนยัน</option>
-                    <option value="rejected" {{ request('status') === 'rejected' ? 'selected' : '' }}>❌ ปฏิเสธ</option>
-                    <option value="expired" {{ request('status') === 'expired' ? 'selected' : '' }}>⏰ หมดอายุ</option>
-                    <option value="external" {{ request('status') === 'external' ? 'selected' : '' }}>ของ จันทรา.online</option>
-                </select>
-            </div>
-            <div>
-                <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">ธนาคาร</label>
-                <select name="bank"
-                        class="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white rounded-lg focus:ring-2 focus:ring-blue-500">
-                    <option value="">ทั้งหมด</option>
-                    @foreach($banks as $code => $name)
-                        <option value="{{ $code }}" {{ request('bank') === $code ? 'selected' : '' }}>{{ $name }} ({{ $code }})</option>
+                    @foreach(['pending' => 'รอจับคู่', 'matched' => 'จับคู่แล้ว', 'confirmed' => 'ยืนยันแล้ว', 'rejected' => 'ปฏิเสธ', 'expired' => 'หมดอายุ', 'external' => 'ของ จันทรา.online'] as $value => $label)
+                        <option value="{{ $value }}" @selected(request('status') === $value)>{{ $label }}</option>
                     @endforeach
                 </select>
             </div>
             <div>
-                <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">ประเภท</label>
-                <select name="type"
-                        class="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white rounded-lg focus:ring-2 focus:ring-blue-500">
+                <label class="tr-label" for="f-bank">ธนาคาร</label>
+                <select id="f-bank" name="bank" class="tr-select">
                     <option value="">ทั้งหมด</option>
-                    <option value="credit" {{ request('type') === 'credit' ? 'selected' : '' }}>💰 เงินเข้า</option>
-                    <option value="debit" {{ request('type') === 'debit' ? 'selected' : '' }}>💸 เงินออก</option>
+                    @foreach($banks as $code => $name)
+                        <option value="{{ $code }}" @selected(request('bank') === $code)>{{ $name }} ({{ $code }})</option>
+                    @endforeach
                 </select>
             </div>
-            <div class="flex items-end space-x-2">
-                <button type="submit"
-                        class="px-6 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition">
-                    🔍 ค้นหา
-                </button>
-                <a href="{{ route('admin.smschecker.notifications') }}"
-                   class="px-6 py-2 bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300 rounded-lg hover:bg-gray-300 dark:hover:bg-gray-600 transition">
-                    รีเซ็ต
-                </a>
+            <div>
+                <label class="tr-label" for="f-type">ประเภท</label>
+                <select id="f-type" name="type" class="tr-select">
+                    <option value="">ทั้งหมด</option>
+                    <option value="credit" @selected(request('type') === 'credit')>เงินเข้า</option>
+                    <option value="debit" @selected(request('type') === 'debit')>เงินออก</option>
+                </select>
+            </div>
+            <div class="flex gap-2">
+                <button type="submit" class="tr-btn tr-btn-primary flex-1"><i class="fas fa-magnifying-glass" aria-hidden="true"></i> ค้นหา</button>
+                <a href="{{ route('admin.smschecker.notifications') }}" class="tr-btn">ล้าง</a>
             </div>
         </form>
-    </div>
+    </section>
 
-    {{-- ตาราง --}}
-    <div class="bg-white dark:bg-gray-800 rounded-xl shadow-lg overflow-hidden">
-        <div class="overflow-x-auto">
-            <table class="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
-                <thead class="bg-gray-50 dark:bg-gray-700">
-                    <tr>
-                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase">ID</th>
-                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase">เวลา</th>
-                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase">ธนาคาร</th>
-                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase">ประเภท</th>
-                        <th class="px-6 py-3 text-right text-xs font-medium text-gray-500 dark:text-gray-300 uppercase">จำนวนเงิน</th>
-                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase">ผู้ส่ง/ผู้รับ</th>
-                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase">Reference</th>
-                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase">อุปกรณ์</th>
-                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase">สถานะ</th>
-                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase">Transaction</th>
-                    </tr>
-                </thead>
-                <tbody class="divide-y divide-gray-200 dark:divide-gray-700">
-                    @forelse($notifications as $notification)
-                    <tr class="hover:bg-gray-50 dark:hover:bg-gray-700 transition">
-                        <td class="px-6 py-4 text-sm text-gray-500 dark:text-gray-400">
-                            #{{ $notification->id }}
-                        </td>
-                        <td class="px-6 py-4 text-sm text-gray-600 dark:text-gray-400">
-                            {{ $notification->created_at->format('d/m/Y H:i') }}
-                        </td>
-                        <td class="px-6 py-4 text-sm font-medium text-gray-900 dark:text-white">
-                            {{ $notification->bank }}
-                        </td>
-                        <td class="px-6 py-4">
-                            @if($notification->type === 'credit')
-                                <span class="px-2 py-1 text-xs font-medium bg-green-100 text-green-700 dark:bg-green-900 dark:text-green-300 rounded-full">💰 เงินเข้า</span>
-                            @else
-                                <span class="px-2 py-1 text-xs font-medium bg-orange-100 text-orange-700 dark:bg-orange-900 dark:text-orange-300 rounded-full">💸 เงินออก</span>
-                            @endif
-                        </td>
-                        <td class="px-6 py-4 text-sm font-medium text-right {{ $notification->type === 'credit' ? 'text-green-600 dark:text-green-400' : 'text-red-600 dark:text-red-400' }}">
-                            {{ $notification->type === 'credit' ? '+' : '-' }}{{ number_format($notification->amount, 2) }}
-                        </td>
-                        <td class="px-6 py-4 text-sm text-gray-600 dark:text-gray-400">
-                            {{ Str::limit($notification->sender_or_receiver, 20) ?? '-' }}
-                        </td>
-                        <td class="px-6 py-4 text-sm font-mono text-gray-600 dark:text-gray-400">
-                            {{ $notification->reference_number ?? '-' }}
-                        </td>
-                        <td class="px-6 py-4 text-sm font-mono text-gray-600 dark:text-gray-400">
-                            {{ Str::limit($notification->device_id, 15) }}
-                        </td>
-                        <td class="px-6 py-4">
-                            @switch($notification->status)
-                                @case('pending')
-                                    <span class="px-2 py-1 text-xs font-medium bg-yellow-100 text-yellow-700 dark:bg-yellow-900 dark:text-yellow-300 rounded-full">⏳ รอจับคู่</span>
-                                    @break
-                                @case('matched')
-                                    <span class="px-2 py-1 text-xs font-medium bg-blue-100 text-blue-700 dark:bg-blue-900 dark:text-blue-300 rounded-full">🔗 จับคู่แล้ว</span>
-                                    @break
-                                @case('confirmed')
-                                    <span class="px-2 py-1 text-xs font-medium bg-green-100 text-green-700 dark:bg-green-900 dark:text-green-300 rounded-full">✅ ยืนยัน</span>
-                                    @break
-                                @case('rejected')
-                                    <span class="px-2 py-1 text-xs font-medium bg-red-100 text-red-700 dark:bg-red-900 dark:text-red-300 rounded-full">❌ ปฏิเสธ</span>
-                                    @break
-                                @case('expired')
-                                    <span class="px-2 py-1 text-xs font-medium bg-gray-100 text-gray-700 dark:bg-gray-600 dark:text-gray-300 rounded-full">⏰ หมดอายุ</span>
-                                    @break
-                                @case('external')
-                                    <span class="px-2 py-1 text-xs font-medium bg-purple-100 text-purple-700 dark:bg-purple-900 dark:text-purple-300 rounded-full">ของ จันทรา.online</span>
-                                    @break
-                            @endswitch
-                        </td>
-                        <td class="px-6 py-4 text-sm text-gray-600 dark:text-gray-400">
-                            @if($notification->matched_transaction_id)
-                                <span class="text-blue-600 dark:text-blue-400 font-mono">#{{ $notification->matched_transaction_id }}</span>
-                            @else
-                                <span class="text-gray-400">-</span>
-                            @endif
-                        </td>
-                    </tr>
-                    @empty
-                    <tr>
-                        <td colspan="10" class="px-6 py-12 text-center text-gray-500 dark:text-gray-400">
-                            📭 ยังไม่มี SMS notifications
-                        </td>
-                    </tr>
-                    @endforelse
+    <x-royal.card title="รายการ SMS" icon="fa-list" :hint="number_format($notifications->total()).' รายการ'" flush>
+        @if($notifications->isEmpty())
+            <x-royal.empty icon="fa-envelope-open" title="ไม่พบ SMS" />
+        @else
+            <div class="tr-table-wrap"><table class="tr-table">
+                <thead><tr><th>ID</th><th>เวลา</th><th>ธนาคาร</th><th>ประเภท</th><th class="num">จำนวนเงิน</th><th>ผู้ส่ง/ผู้รับ</th><th>Reference</th><th>อุปกรณ์</th><th>สถานะ</th><th>Transaction</th></tr></thead>
+                <tbody>
+                    @foreach($notifications as $notification)
+                        <tr>
+                            <td data-label="ID" class="tr-num">#{{ $notification->id }}</td>
+                            <td data-label="เวลา">{{ $notification->created_at->format('d/m/Y H:i') }}</td>
+                            <td data-label="ธนาคาร"><span><i class="fas fa-building-columns text-tr-gold-ink" aria-hidden="true"></i> {{ $notification->bank }}</span></td>
+                            <td data-label="ประเภท">@include('admin.smschecker._sms-type', ['n' => $notification])</td>
+                            <td data-label="จำนวนเงิน" class="num {{ $notification->type === 'credit' ? 'text-tr-success' : 'text-tr-danger' }}">{{ $notification->type === 'credit' ? '+' : '-' }}{{ number_format($notification->amount, 2) }}</td>
+                            <td data-label="ผู้ส่ง/ผู้รับ">{{ Str::limit($notification->sender_or_receiver, 20) ?: '-' }}</td>
+                            <td data-label="Reference"><span class="tr-code">{{ $notification->reference_number ?: '-' }}</span></td>
+                            <td data-label="อุปกรณ์"><span class="tr-code">{{ Str::limit($notification->device_id, 15) }}</span></td>
+                            <td data-label="สถานะ">@include('admin.smschecker._sms-status', ['n' => $notification])</td>
+                            <td data-label="Transaction" class="tr-num">{{ $notification->matched_transaction_id ? '#'.$notification->matched_transaction_id : '-' }}</td>
+                        </tr>
+                    @endforeach
                 </tbody>
-            </table>
-        </div>
-    </div>
+            </table></div>
+        @endif
+    </x-royal.card>
 
-    {{-- Pagination --}}
-    <div class="mt-6">
-        {{ $notifications->links() }}
-    </div>
+    {{ $notifications->links('components.royal.pagination') }}
 </div>
 @endsection

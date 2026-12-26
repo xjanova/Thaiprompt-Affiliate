@@ -6,4 +6,8 @@
  * จะได้หา task เจอเสมอ (ไม่ต้องรอหน้าจอใดๆ โหลด)
  */
 import './services/location';
+// วิดเจ็ตหน้าจอหลัก (Android): ต้องลงทะเบียน handler ที่ global scope เหมือน background task ตำแหน่ง
+import { registerWidgets } from './widgets/widgetTaskHandler';
 import 'expo-router/entry';
+
+registerWidgets();

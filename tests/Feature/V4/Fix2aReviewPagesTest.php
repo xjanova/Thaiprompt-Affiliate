@@ -27,7 +27,7 @@ use Tests\TestCase;
  * - หน้าติดตามไรเดอร์: งานรอไรเดอร์ (pending) ยัง poll ต่อ (watch) + มีปุ่มตรวจสอบสถานะ
  * - หน้าส่งงานไรเดอร์: ซ่อนปุ่มลอย Theme Studio / Eve ไม่ให้ทับแถบปุ่มหลัก
  * - สวิตช์แชร์ตำแหน่ง/ส่งตำแหน่งสด: ส่ง element เข้าไปเพื่อตั้งสวิตช์กลับเมื่อทำไม่สำเร็จ
- * - แบนเนอร์หน้าแรกตลาดสด + กรอบมือถือในแอดมิน: สไลด์ซ้อนช่องเดียวกัน (ไม่กระตุก)
+ * - แบนเนอร์หน้าแรกตลาดไทยพร้อม + กรอบมือถือในแอดมิน: สไลด์ซ้อนช่องเดียวกัน (ไม่กระตุก)
  * ทุกหน้าต้องตอบ 200 และใช้ธีม V4 (tp-card)
  */
 class Fix2aReviewPagesTest extends TestCase
@@ -52,7 +52,7 @@ class Fix2aReviewPagesTest extends TestCase
         Cache::flush();
         FreshMarketSetting::clearCache();
         FreshMarketSetting::create([
-            'brand_name' => 'ตลาดสดทดสอบ',
+            'brand_name' => 'ตลาดไทยพร้อมทดสอบ',
             'ai_provider' => 'groq',
             'ai_model' => 'llama-3.3-70b-versatile',
             'platform_fee_percentage' => 0,
@@ -147,16 +147,16 @@ class Fix2aReviewPagesTest extends TestCase
         }
     }
 
-    public function test_rider_active_job_hides_floating_buttons_over_action_bar(): void
+    public function test_rider_active_job_page_is_gone_and_redirects_to_job_detail(): void
     {
+        // (2026-10-13) หน้าทำงานบนเว็บ (แถบปุ่มล่าง + GPS) ถูกปิด — ไรเดอร์ทำงานส่งผ่านแอปเท่านั้น
         [, $job] = $this->riderOrder();
         $rider = $this->makeRider();
         app(RiderJobService::class)->accept($job, $rider);
 
-        $html = $this->assertV4($this->actingAs($rider->user)->get(route('taladsod.rider.active-job', $job)));
-
-        $this->assertStringContainsString('.tp-studio-fab, .eve-w { display: none !important; }', $html);
-        $this->assertStringContainsString('ts-bottom-bar', $html);
+        $this->actingAs($rider->user)
+            ->get(route('taladsod.rider.active-job', $job))
+            ->assertRedirect(route('user.rider.jobs.show', $job));
     }
 
     public function test_share_switches_pass_element_to_revert_on_failure(): void
@@ -171,7 +171,11 @@ class Fix2aReviewPagesTest extends TestCase
         $html = $this->assertV4($this->actingAs($this->buyer)->get(route('taladsod.track.show', $job->fresh()->tracking_token)));
         $this->assertStringContainsString('toggleShare($event.target)', $html);
 
-        $html = $this->assertV4($this->actingAs($this->sellerUser)->get(route('taladsod.seller.dashboard')));
+        // แดชบอร์ดผู้ขายย้ายไปธีม Nova แล้ว — ยังต้องส่ง element ให้ setLive ย้อนสวิตช์ได้เหมือนเดิม
+        $response = $this->actingAs($this->sellerUser)->get(route('taladsod.seller.dashboard'));
+        $response->assertOk();
+        $html = (string) $response->getContent();
+        $this->assertStringContainsString('nvm-body', $html);
         $this->assertStringContainsString('setLive($event.target)', $html);
     }
 
@@ -222,6 +226,7 @@ class Fix2aReviewPagesTest extends TestCase
     private function makeRider(): Rider
     {
         $user = User::factory()->create(['name' => 'ไรเดอร์ทดสอบ']);
+        $user->forceFill(['kyc_status' => 'approved', 'kyc_verified_at' => now()])->save(); // ไรเดอร์ต้องผ่าน eKYC ก่อนเปิดรับงาน/รับงาน (2026-10-13)
         $rider = new Rider;
         $rider->forceFill([
             'user_id' => $user->id,
@@ -261,7 +266,7 @@ class Fix2aReviewPagesTest extends TestCase
 
         $this->assertStringContainsString('tp-card', $html, 'หน้าไม่ได้ใช้ธีม V4');
         if ($taladsodScope) {
-            $this->assertStringContainsString('ts-scope', $html, 'หน้าไม่มีชุด UI ตลาดสด');
+            $this->assertStringContainsString('ts-scope', $html, 'หน้าไม่มีชุด UI ตลาดไทยพร้อม');
         }
 
         return $html;

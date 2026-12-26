@@ -8,6 +8,7 @@ import { beforeEach, describe, expect, it } from '@jest/globals';
 import {
   ekycPathFor,
   guardKycRequired,
+  KYC_GATE_COPY,
   isKycGateContext,
   isKycRequired,
   kycGateRequestFrom,
@@ -63,6 +64,18 @@ describe('guardKycRequired', () => {
   });
 });
 
+describe('ข้อความของด่าน', () => {
+  it('ผู้ซื้อไม่ต้องยืนยันตัวตนแล้ว → ข้อความกลางๆ ไม่ผูกกับการสั่งซื้อ', () => {
+    expect(Object.values(KYC_GATE_COPY.checkout).join(' ')).not.toMatch(/สั่ง|ซื้อ/);
+  });
+
+  it('ถอนเงิน / ไรเดอร์ / เปิดร้าน e-commerce ยังบอกเหตุผลตรงงาน', () => {
+    expect(KYC_GATE_COPY.withdraw.title).toContain('ถอนเงิน');
+    expect(KYC_GATE_COPY.rider.title).toContain('รับงาน');
+    expect(KYC_GATE_COPY.seller.title).toContain('เปิดร้าน');
+  });
+});
+
 describe('เส้นทาง', () => {
   it('รอเจ้าหน้าที่ → หน้าผล · อื่นๆ → หน้าเริ่ม (ผ่าน allowlist)', () => {
     expect(ekycPathFor('rider', 'pending')).toBe('/ekyc/result?from=rider');
@@ -86,6 +99,8 @@ describe('รูปโปรไฟล์จาก CDN ของบัญชี�
     expect(isTrustedAvatarUrl('https://scontent.xx.fbcdn.net/v/t1.jpg')).toBe(true);
     expect(isTrustedAvatarUrl('https://platform-lookaside.fbsbx.com/platform/profilepic/?asid=1')).toBe(true);
     // Socialite เก็บรูป Facebook เป็น graph.facebook.com
+    expect(isTrustedAvatarUrl('https://graph.facebook.com/v27.0/1234567890/picture?type=normal')).toBe(true);
+    expect(isTrustedAvatarUrl('https://graph.facebook.com/1234567890/picture?type=normal')).toBe(true);
     expect(isTrustedAvatarUrl('https://graph.facebook.com/v3.3/1234567890/picture?type=normal')).toBe(true);
   });
 

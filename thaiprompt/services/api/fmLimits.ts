@@ -1,5 +1,5 @@
 /**
- * ขีดจำกัดของร้านตลาดสดตาม server (FreshMarketOptionService / FreshMarketSellerListingApiController)
+ * ขีดจำกัดของร้านตลาดไทยพร้อมตาม server (FreshMarketOptionService / FreshMarketSellerListingApiController)
  * ไฟล์นี้ไม่ import อะไรเลย — ใช้ได้ทั้งในแอปและในเทสต์
  */
 

@@ -5,6 +5,8 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\VendorPackage;
 use App\Models\VendorStore;
+use App\Services\Pricing\NewShopGpFree;
+use App\Services\Pricing\PricingEngine;
 use Illuminate\Http\Request;
 
 /**
@@ -135,7 +137,11 @@ class VendorStoreController extends Controller
             \Illuminate\Support\Facades\Log::warning('Admin vendor store earnings failed', ['store_id' => $store->id, 'error' => $e->getMessage()]);
         }
 
-        return view('admin.storefront.vendor-stores.show', compact('store', 'stats', 'recentOrders', 'earnings'));
+        // ค่า GP ของร้านนี้ตอนนี้ + เดือนฟรีของร้านใหม่
+        $gp = app(PricingEngine::class)->gpStateForStore($store);
+        $gpFreeUntil = app(NewShopGpFree::class)->until($store);
+
+        return view('admin.storefront.vendor-stores.show', compact('store', 'stats', 'recentOrders', 'earnings', 'gp', 'gpFreeUntil'));
     }
 
     /**
@@ -148,7 +154,10 @@ class VendorStoreController extends Controller
         $store->loadMissing(['user', 'package']);
         $packages = VendorPackage::orderBy('sort_order')->orderBy('price')->get();
 
-        return view('admin.storefront.vendor-stores.edit', compact('store', 'packages'));
+        $gp = app(PricingEngine::class)->gpStateForStore($store);
+        $gpFreeUntil = app(NewShopGpFree::class)->until($store);
+
+        return view('admin.storefront.vendor-stores.edit', compact('store', 'packages', 'gp', 'gpFreeUntil'));
     }
 
     /**
@@ -171,7 +180,7 @@ class VendorStoreController extends Controller
             'is_featured_home' => 'boolean',
             'primary_color' => $colorRule,
             'secondary_color' => $colorRule,
-            // 🏷️ แพ็กเกจกำหนดอัตรา GP ของร้าน · ร้านจด VAT → ระบบหัก VAT 7/107 ตอนแบ่งเงิน
+            // 🏷️ แพ็กเกจกำหนดอัตรา GP ของร้าน · ร้านจด VAT → ราคาที่ลูกค้าเห็นรวม VAT
             'package_id' => 'nullable|integer|exists:vendor_packages,id',
             'vat_registered' => 'boolean',
             'tax_id' => 'nullable|string|max:50',
@@ -214,7 +223,7 @@ class VendorStoreController extends Controller
             ]);
         }
 
-        // 🧾 VAT: เปลี่ยนการแบ่งเงินจริง (PricingEngine หัก VAT 7/107 จากเงินร้าน) → ต้องมีเลขผู้เสียภาษี 13 หลัก
+        // 🧾 VAT: เปลี่ยนราคาที่ลูกค้าเห็นและภาษีตอนถอนของร้าน (PricingEngine / WithdrawalTaxService) → ต้องมีเลขผู้เสียภาษี 13 หลัก
         //    แบบเดียวกับฝั่งผู้ขาย (Seller\StoreController) · ตรวจเมื่อเปิด VAT หรือแก้เลขผู้เสียภาษีของร้านที่จด VAT
         $oldVat = (bool) $store->vat_registered;
         $newVat = array_key_exists('vat_registered', $validated) ? (bool) $validated['vat_registered'] : $oldVat;
@@ -224,11 +233,18 @@ class VendorStoreController extends Controller
         }
         $taxIdChanged = array_key_exists('tax_id', $validated) && (string) $validated['tax_id'] !== (string) $store->tax_id;
         $effectiveTaxId = array_key_exists('tax_id', $validated) ? $validated['tax_id'] : $store->tax_id;
-        if ($newVat && (! $oldVat || $taxIdChanged) && strlen((string) preg_replace('/\D/', '', (string) $effectiveTaxId)) !== 13) {
+        if ($newVat && (! $oldVat || $taxIdChanged) && ! \App\Support\Tax\ThaiTaxId::isValid((string) $effectiveTaxId)) {
             return back()->withInput()->withErrors([
-                'tax_id' => 'ร้านที่จดทะเบียน VAT ต้องมีเลขประจำตัวผู้เสียภาษี 13 หลัก',
+                'tax_id' => 'ร้านที่จดทะเบียน VAT ต้องมีเลขประจำตัวผู้เสียภาษี 13 หลักที่ถูกต้อง',
             ]);
         }
+
+        // 🎁 วันสิ้นสุด "ร้านใหม่ฟรีค่า GP เดือนแรก": ตรวจเฉพาะเมื่อแอดมินแก้วันจริง
+        //    (ฟอร์มส่งวันเดิมกลับมาทุกครั้ง — ร้านที่เดือนฟรีจบไปแล้วต้องยังแก้ช่องอื่นได้) · เว้นว่าง = ไม่เปลี่ยน
+        $gpFree = app(NewShopGpFree::class);
+        $newGpFreeUntil = trim((string) $request->input('gp_free_until', ''));
+        $gpFreeChanged = $newGpFreeUntil !== '' && $newGpFreeUntil !== $gpFree->until($store)?->format('Y-m-d');
+        $gpFreeInput = $gpFreeChanged ? $request->validate(NewShopGpFree::adminRules(true), NewShopGpFree::adminMessages()) : null;
 
         // ค่าก่อนแก้ — ใช้บันทึกประวัติการเปลี่ยนที่กระทบเงิน (VAT / แพ็กเกจ / อัตรา GP)
         $before = [
@@ -256,6 +272,16 @@ class VendorStoreController extends Controller
         $store->update($validated);
 
         $this->auditMoneySettings($request, $store, $before);
+
+        if ($gpFreeInput !== null) {
+            $gpFree->setByAdmin(
+                $store,
+                \Illuminate\Support\Carbon::createFromFormat('Y-m-d', $gpFreeInput['gp_free_until']),
+                $request->user(),
+                trim($gpFreeInput['gp_free_note']),
+                $request->ip()
+            );
+        }
 
         return redirect()
             ->route('admin.storefront.vendor-stores.show', $store)

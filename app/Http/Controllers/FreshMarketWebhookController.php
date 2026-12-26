@@ -10,9 +10,9 @@ use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Log;
 
 /**
- * FreshMarketWebhookController - LINE Webhook สำหรับตลาดสดไทยพร๊อม
+ * FreshMarketWebhookController - LINE Webhook สำหรับตลาดไทยพร้อม
  *
- * รับ Events จาก LINE OA ตลาดสด (แยก OA จากดูดวง)
+ * รับ Events จาก LINE OA ตลาดไทยพร้อม (แยก OA จากดูดวง)
  * ตาม pattern ของ LineFortuneWebhookController
  */
 class FreshMarketWebhookController extends Controller
@@ -44,8 +44,6 @@ class FreshMarketWebhookController extends Controller
 
     /**
      * รับ Webhook Events จาก LINE Platform
-     *
-     * @return Response
      */
     public function handle(Request $request): Response
     {
@@ -74,9 +72,23 @@ class FreshMarketWebhookController extends Controller
 
         $failedCount = 0;
         foreach ($events as $event) {
+            if (! is_array($event)) {
+                continue;
+            }
+
+            // LINE ส่ง event เดิมซ้ำ (redelivery) เมื่อเราตอบช้า — prod เห็นซ้ำทุก ~60 วินาที
+            // ประมวลผลซ้ำ = เรียก AI ซ้ำเปลืองโควตา + ใช้ replyToken ที่ใช้ไปแล้ว (Invalid reply token)
+            $eventId = $event['webhookEventId'] ?? null;
+            if (is_string($eventId) && $eventId !== '' && $this->alreadyHandled($eventId)) {
+                Log::info('FreshMarketWebhook: ข้าม event ที่เคยประมวลผลแล้ว', ['webhook_event_id' => $eventId]);
+
+                continue;
+            }
+
             try {
                 $this->handleEvent($event);
-            } catch (\Exception $e) {
+            } catch (\Throwable $e) {
+                // \Throwable: TypeError/Error ก็ต้องไม่ทำให้ webhook ตอบ 500 และอีเวนต์ที่เหลือในชุดเดียวกันหายไปด้วย
                 $failedCount++;
                 Log::error('FreshMarketWebhook: Error processing event', [
                     'error' => $e->getMessage(),
@@ -89,10 +101,24 @@ class FreshMarketWebhookController extends Controller
         // LINE จะ retry ถ้า status ≠ 200 — คืน 200 เสมอเพื่อป้องกัน retry ซ้ำ
         // แต่ log ไว้เพื่อ monitoring
         if ($failedCount > 0) {
-            Log::warning("FreshMarketWebhook: {$failedCount}/" . count($events) . ' events failed');
+            Log::warning("FreshMarketWebhook: {$failedCount}/".count($events).' events failed');
         }
 
         return response('OK', 200);
+    }
+
+    /**
+     * event นี้เคยประมวลผลไปแล้วหรือยัง (จำไว้ 10 นาที)
+     *
+     * cache มีปัญหา = ถือว่ายังไม่เคย — ยอมตอบซ้ำดีกว่าไม่ตอบลูกค้าเลย
+     */
+    protected function alreadyHandled(string $eventId): bool
+    {
+        try {
+            return ! cache()->add('fm_line_event:'.$eventId, 1, now()->addMinutes(10));
+        } catch (\Throwable $e) {
+            return false;
+        }
     }
 
     /**
@@ -136,7 +162,7 @@ class FreshMarketWebhookController extends Controller
 
             if ($replyToken && $floodCount === 5) {
                 $this->lineService->replyMessage($replyToken, [
-                    ['type' => 'text', 'text' => '⚠️ ส่งข้อความเร็วเกินไปค่ะ กรุณารอสักครู่นะคะ'],
+                    ['type' => 'text', 'text' => '⚠️ ส่งข้อความเร็วเกินไปครับ กรุณารอสักครู่นะครับ'],
                 ]);
             }
 
@@ -172,7 +198,7 @@ class FreshMarketWebhookController extends Controller
                 // ไม่ต้องทำอะไร - ตอบเป็นมิตร
                 if ($replyToken) {
                     $this->lineService->replyMessage($replyToken, [
-                        ['type' => 'text', 'text' => '😊 น่ารักจังค่ะ! มีอะไรให้พี่ตลาดช่วยไหมคะ?'],
+                        ['type' => 'text', 'text' => '😊 น่ารักจังครับ! มีอะไรให้พี่ตลาดช่วยไหมครับ? พิมพ์ชื่อของที่อยากได้ หรือถามเรื่องไทยพร้อมได้เลย'],
                     ]);
                 }
                 break;
@@ -180,7 +206,7 @@ class FreshMarketWebhookController extends Controller
             default:
                 if ($replyToken) {
                     $this->lineService->replyMessage($replyToken, [
-                        ['type' => 'text', 'text' => 'ขอโทษค่ะ พี่ตลาดรับได้เฉพาะข้อความ รูปภาพ และตำแหน่งค่ะ 😊'],
+                        ['type' => 'text', 'text' => 'ขอโทษครับ พี่ตลาดรับได้เฉพาะข้อความ รูปภาพ และตำแหน่งครับ 😊'],
                     ]);
                 }
         }

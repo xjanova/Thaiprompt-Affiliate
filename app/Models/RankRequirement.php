@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\RankTeamVolumeService;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -45,9 +46,26 @@ class RankRequirement extends Model
      */
     public function getDisplayNameAttribute(): string
     {
-        $locale = app()->getLocale();
+        return app()->getLocale() === 'th' && $this->name_th ? $this->thai_label : $this->labelMatchingCalculation((string) $this->name);
+    }
 
-        return $locale === 'th' && $this->name_th ? $this->name_th : $this->name;
+    /**
+     * ชื่อเงื่อนไขที่แสดงให้สมาชิก/แอดมินอ่าน (ไทยก่อน ไม่มีค่อยใช้ชื่ออังกฤษ)
+     */
+    public function getThaiLabelAttribute(): string
+    {
+        return $this->labelMatchingCalculation((string) ($this->name_th ?: $this->name));
+    }
+
+    /**
+     * (2026-12-23) เงื่อนไขชนิด sales คิดจากคอมมิชชันที่อนุมัติ/จ่ายแล้ว ไม่ใช่ยอดขาย แต่ชื่อที่บันทึกไว้ในฐานข้อมูลเขียนว่า "ยอดขาย"
+     * → เปลี่ยนคำตอนแสดงผลให้ตรงกับวิธีคิด (ไม่แก้ข้อมูลเดิม) · นิยาม "ยอดขายส่วนตัว" รอเจ้าของตัดสิน ค่อยเปลี่ยนวิธีคิดแล้วเลิกแปลงคำ
+     */
+    private function labelMatchingCalculation(string $label): string
+    {
+        return $this->requirement_type === 'sales'
+            ? str_replace(['ยอดขายส่วนตัว', 'ยอดขาย', 'Sales'], ['คอมมิชชันสะสม', 'คอมมิชชันสะสม', 'Earned Commission'], $label)
+            : $label;
     }
 
     /**
@@ -66,7 +84,7 @@ class RankRequirement extends Model
      * รองรับ requirement types:
      * - points: คะแนนสะสม
      * - referrals: จำนวนคนแนะนำโดยตรง
-     * - sales: ยอดขายส่วนตัว
+     * - sales: คอมมิชชันสะสมที่อนุมัติ/จ่ายแล้ว (ยังไม่ใช่ยอดขาย — ดู labelMatchingCalculation)
      * - active_referrals: จำนวนคนแนะนำที่ active
      * - team_sales: ยอดขายทีม
      * - consecutive_months: จำนวนเดือนต่อเนื่อง
@@ -81,17 +99,18 @@ class RankRequirement extends Model
             return 0;
         }
 
-        // Calculate sales from MLM commissions
-        $totalSales = $user->mlmCommissions()
+        // คอมมิชชันสะสมที่อนุมัติ/จ่ายแล้ว (ชนิด sales)
+        $earnedCommission = $user->mlmCommissions()
             ->whereIn('status', ['approved', 'paid'])
             ->sum('commission_amount');
 
         return match ($this->requirement_type) {
             'points' => $user->rank_points ?? 0,
             'referrals' => $mlmMember->total_direct_referrals ?? 0,
-            'sales' => $totalSales,
+            'sales' => $earnedCommission,
             'active_referrals' => $this->getActiveReferralsCount($mlmMember),
-            'team_sales' => $mlmMember->total_team_pv ?? 0,
+            // ยอดทีมคำนวณสดจาก PV ลูกทีม 5 ชั้น (total_team_pv ไม่มีใครเขียนแล้ว)
+            'team_sales' => app(RankTeamVolumeService::class)->teamPv($mlmMember),
             'consecutive_months' => $this->getConsecutiveMonths($mlmMember),
             'diamond_legs' => $this->getLegsCountByRankName($user, 'Diamond'),
             'crown_legs' => $this->getLegsCountByRankName($user, 'Crown'),
@@ -133,11 +152,14 @@ class RankRequirement extends Model
      */
     private function getConsecutiveMonths(\App\Models\MlmMember $mlmMember): int
     {
-        // This would need more complex logic based on your business rules
-        // For now, returning a simple calculation
-        $monthsSinceCreation = now()->diffInMonths($mlmMember->joined_at ?? $mlmMember->created_at);
+        // นับจำนวนเดือนเต็มตั้งแต่เข้าร่วม (ยังไม่ได้เช็คความต่อเนื่องจริงรายเดือน)
+        // Carbon 3: now()->diffInMonths(อดีต) ได้ค่าติดลบ → ต้องเรียกจากวันเริ่มไปหา now() แล้วปัดลงเป็นจำนวนเต็ม
+        $joined = $mlmMember->joined_at ?? $mlmMember->created_at;
+        if (! $joined) {
+            return 0;
+        }
 
-        return $monthsSinceCreation;
+        return max(0, (int) floor(\Illuminate\Support\Carbon::parse($joined)->diffInMonths(now())));
     }
 
     /**

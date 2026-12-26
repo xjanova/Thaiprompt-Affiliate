@@ -21,6 +21,7 @@ import Animated, {
   Easing,
 } from 'react-native-reanimated';
 import { useTheme, spacing, radii, typography, shadowStyle, withAlpha } from '@/theme';
+import { SheetEntrance, useBackdropGuard } from '@/components/ui/SheetEntrance';
 import {
   BrandArt,
   Button3D,
@@ -160,18 +161,23 @@ export const JobCompleteCelebration: React.FC<JobCompleteCelebrationProps> = ({
     if (visible) resultHaptic('success');
   }, [visible]);
 
+  // เด้งขึ้นทันทีหลังกดส่งงาน — นิ้วที่ยังแตะอยู่ต้องไม่ไปปิดการ์ดทิ้ง
+  const guardBackdrop = useBackdropGuard(visible);
+
   if (!visible) return null;
 
   return (
     <Modal visible transparent animationType="fade" statusBarTranslucent onRequestClose={onClose}>
       <View style={[styles.root, { backgroundColor: colors.overlay }]}>
-        <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityRole="button" accessibilityLabel="ปิด" />
+        <Pressable
+          style={StyleSheet.absoluteFill}
+          onPress={guardBackdrop(onClose)}
+          accessibilityRole="button"
+          accessibilityLabel="ปิด"
+        />
 
-        <Animated.View
-          entering={ZoomIn.springify().damping(14)}
-          style={[styles.cardShadow, shadowStyle('lg', colors.shadowDark)]}
-          accessibilityViewIsModal
-        >
+        {/* การ์ดที่มีปุ่ม: ใช้ SheetEntrance (timing สั้น) แทน ZoomIn.springify — ปุ่มกดได้ทันทีที่เห็น */}
+        <SheetEntrance from="zoom" style={[styles.cardShadow, shadowStyle('lg', colors.shadowDark)]}>
           <View
             style={[
               styles.card,
@@ -253,7 +259,7 @@ export const JobCompleteCelebration: React.FC<JobCompleteCelebrationProps> = ({
               </View>
             </View>
           </View>
-        </Animated.View>
+        </SheetEntrance>
       </View>
     </Modal>
   );

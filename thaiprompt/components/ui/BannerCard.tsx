@@ -8,7 +8,7 @@
  * @example
  * <BannerCard
  *   image={require('@/assets/images/brand/night-market.webp')}
- *   title="ตลาดสดใกล้บ้าน"
+ *   title="ตลาดไทยพร้อมใกล้บ้าน"
  *   subtitle="ของสด อาหารร้อนๆ ส่งถึงหน้าบ้าน"
  *   ctaLabel="สั่งเลย"
  *   onPress={() => router.push('/taladsod')}

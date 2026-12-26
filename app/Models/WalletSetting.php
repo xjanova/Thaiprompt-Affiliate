@@ -136,10 +136,19 @@ class WalletSetting extends Model
     }
 
     /**
-     * Calculate withdrawal fee
+     * ค่าธรรมเนียมถอนเงิน (เจ้าของสั่ง 2026-12-25)
+     *
+     * คิดเฉพาะกระเป๋าส่วนตัว · ยอดต่ำกว่า withdrawal_fee_free_below = ฟรี · กระเป๋าร้านค้า/ไรเดอร์ไม่มีค่าธรรมเนียม
+     * ถอนหลายครั้งในรอบเดียวกันนับยอดรวม — ใช้ App\Services\WithdrawalService::roundFee ตอนคิดจริง
+     *
+     * ภาษีตอนถอนไม่ได้คิดที่นี่ — ขึ้นกับที่มาของเงินในกระเป๋า ใช้ App\Services\Wallet\WithdrawalTaxService
      */
-    public static function calculateWithdrawalFee(float $amount): float
+    public static function calculateWithdrawalFee(float $amount, string $walletType = Wallet::TYPE_PERSONAL): float
     {
+        if ($walletType !== Wallet::TYPE_PERSONAL || $amount < (float) static::get('withdrawal_fee_free_below', 0)) {
+            return 0.0;
+        }
+
         $feeType = static::get('withdrawal_fee_type', 'percentage');
         $feeAmount = static::get('withdrawal_fee_amount', 0);
         $feeMin = static::get('withdrawal_fee_min', 0);
@@ -158,34 +167,18 @@ class WalletSetting extends Model
     }
 
     /**
-     * Calculate withdrawal tax
-     */
-    public static function calculateWithdrawalTax(float $amount): float
-    {
-        $taxEnabled = static::get('tax_enabled', false);
-
-        if (! $taxEnabled) {
-            return 0;
-        }
-
-        $taxThreshold = static::get('tax_threshold', 0);
-
-        if ($amount < $taxThreshold) {
-            return 0;
-        }
-
-        $taxPercentage = static::get('tax_percentage', 0);
-        $tax = ($amount * $taxPercentage) / 100;
-
-        return round($tax, 2);
-    }
-
-    /**
      * Calculate transfer fee
      */
     public static function calculateTransferFee(float $amount): float
     {
-        $fee = static::get('transfer_fee_amount', 0);
+        // 🐛 (2026-10-29) เดิมคืน transfer_fee_amount ตรง ๆ ไม่ดู fee_type/min/max
+        //    แต่หน้า QR คำนวณแบบเต็ม → ตั้งเป็น % เมื่อไหร่ หน้าจอโชว์ค่าหนึ่ง หักจริงอีกค่า
+        //    ตอนนี้ทุกจุด (โอนปกติ/QR/หน้าแอดมิน) ใช้สูตรเดียวกันที่นี่
+        $feeAmount = (float) static::get('transfer_fee_amount', 0);
+        $fee = static::get('transfer_fee_type', 'fixed') === 'percentage'
+            ? $amount * $feeAmount / 100
+            : $feeAmount;
+        $fee = max((float) static::get('transfer_fee_min', 0), min((float) static::get('transfer_fee_max', 999999), $fee));
 
         return round($fee, 2);
     }
@@ -245,6 +238,14 @@ class WalletSetting extends Model
         }
 
         return $errors;
+    }
+
+    /**
+     * เพดานโอนระหว่างกระเป๋ารวมต่อคนต่อวัน (0 = ไม่จำกัด)
+     */
+    public static function transferDailyLimit(): float
+    {
+        return max(0.0, round((float) static::get('transfer_daily_limit', 50000), 2));
     }
 
     /**

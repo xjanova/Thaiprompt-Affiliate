@@ -1,5 +1,5 @@
 /**
- * คอมโพเนนต์ตลาดสดฝั่งผู้ซื้อ
+ * คอมโพเนนต์ตลาดไทยพร้อมฝั่งผู้ซื้อ
  *
  * import { ListingCard, NearbyShopCard, OptionPicker, RiderTracker, useBuyerLocation } from '@/components/taladsod';
  */

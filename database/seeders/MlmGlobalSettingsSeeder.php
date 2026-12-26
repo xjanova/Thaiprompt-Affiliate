@@ -20,19 +20,19 @@ class MlmGlobalSettingsSeeder extends Seeder
                 'type' => 'boolean',
                 'input_type' => 'toggle',
                 'group' => 'general',
-                'description' => 'Enable/Disable MLM System',
-                'description_th' => 'เปิด/ปิดระบบ MLM',
+                'description' => 'Enable/Disable Network System',
+                'description_th' => 'เปิด/ปิดระบบสายงาน',
                 'sort_order' => 1,
             ],
             [
                 'key' => 'mlm_system_name',
-                'value' => 'Thai Prompt MLM',
+                'value' => 'Thai Prompt Network',
                 'type' => 'string',
                 'input_type' => 'text',
                 'group' => 'general',
-                'description' => 'MLM System Name',
-                'description_th' => 'ชื่อระบบ MLM',
-                'placeholder' => 'ระบุชื่อระบบ MLM',
+                'description' => 'Network System Name',
+                'description_th' => 'ชื่อระบบสายงาน',
+                'placeholder' => 'ระบุชื่อระบบสายงาน',
                 'sort_order' => 2,
             ],
             [
@@ -135,9 +135,11 @@ class MlmGlobalSettingsSeeder extends Seeder
                 'type' => 'boolean',
                 'input_type' => 'toggle',
                 'group' => 'unilevel',
-                'description' => 'Enable Unilevel Compression (Skip inactive members)',
-                'description_th' => 'เปิดใช้ Compression (ข้ามคนไม่ active)',
+                // 🛡️ audit F29 / M5: engine จ่ายแบบ rollup เท่านั้น สวิตช์นี้ไม่มีผลกับเงินจริง → ซ่อนจากหน้าตั้งค่า
+                'description' => 'Not used: the commission engine always uses roll-up (owner decision M5)',
+                'description_th' => 'ไม่มีผล: ระบบจ่ายแบบ Roll-up เสมอ (ตามที่เจ้าของตัดสิน M5)',
                 'sort_order' => 24,
+                'is_visible' => false,
             ],
             [
                 'key' => 'unilevel_max_commission_per_level',
@@ -178,14 +180,28 @@ class MlmGlobalSettingsSeeder extends Seeder
                 'sort_order' => 31,
             ],
             [
+                // 🛡️ คู่ = binary_pair_unit_pv PV ต่อขา (เดิม engine คิด 1 PV = 1 คู่ — audit F1)
+                'key' => 'binary_pair_unit_pv',
+                'value' => '100',
+                'type' => 'decimal',
+                'input_type' => 'number',
+                'group' => 'binary',
+                'description' => 'PV per leg that counts as one pair',
+                'description_th' => 'PV ต่อขาที่นับเป็น 1 คู่',
+                'placeholder' => '100',
+                'unit' => 'PV',
+                'sort_order' => 30,
+            ],
+            [
+                // ⚠️ ว่าง/0 = engine ใช้เพดานเริ่มต้น 10 คู่ (เจ้าของตัดสิน M2) ไม่มีโหมดไม่จำกัด
                 'key' => 'binary_max_pairs_per_day',
-                'value' => null,
+                'value' => '10',
                 'type' => 'integer',
                 'input_type' => 'number',
                 'group' => 'binary',
-                'description' => 'Maximum Pairs per Day (null = unlimited)',
-                'description_th' => 'จำนวนคู่สูงสุดต่อวัน (null = ไม่จำกัด)',
-                'placeholder' => 'ไม่จำกัด',
+                'description' => 'Maximum Pairs per Day per member (empty/0 = default 10)',
+                'description_th' => 'จำนวนคู่สูงสุดต่อวันต่อคน (ว่าง/0 = ใช้ค่าเริ่มต้น 10 คู่)',
+                'placeholder' => '10',
                 'unit' => 'คู่',
                 'sort_order' => 32,
             ],
@@ -277,6 +293,16 @@ class MlmGlobalSettingsSeeder extends Seeder
                 'description_th' => 'เปอร์เซ็นต์การล้าง PV (%)',
                 'placeholder' => '100.00',
                 'unit' => '%',
+                'sort_order' => 41,
+            ],
+            [
+                'key' => 'binary_flush_inactive_auto',
+                'value' => '0',
+                'type' => 'boolean',
+                'input_type' => 'toggle',
+                'group' => 'flush',
+                'description' => 'Daily auto flush of binary leg PV for inactive members (irreversible)',
+                'description_th' => 'ล้าง PV ขา binary ของสมาชิกที่ไม่รักษายอดอัตโนมัติทุกวัน 03:30 (ย้อนไม่ได้)',
                 'sort_order' => 41,
             ],
             [
@@ -788,6 +814,6 @@ class MlmGlobalSettingsSeeder extends Seeder
             }
         }
 
-        $this->command->info("✅ MLM Global Settings: เพิ่มใหม่ {$insertedCount} รายการ, ข้าม {$skippedCount} รายการ (รักษาค่าเดิม)");
+        $this->command->info("✅ ตั้งค่าสายงาน: เพิ่มใหม่ {$insertedCount} รายการ, ข้าม {$skippedCount} รายการ (รักษาค่าเดิม)");
     }
 }

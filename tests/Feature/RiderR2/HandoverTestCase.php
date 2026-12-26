@@ -16,6 +16,7 @@ use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
 use Laravel\Sanctum\Sanctum;
 use Tests\Feature\Money\MoneyTestCase;
+use Tests\Feature\RiderR2\Concerns\PinsLegacyRiderFees;
 
 /**
  * ฐานของเทสต์เลน money (ไรเดอร์รอบ 2) — ต้องใช้ MySQL
@@ -25,6 +26,8 @@ use Tests\Feature\Money\MoneyTestCase;
  */
 abstract class HandoverTestCase extends MoneyTestCase
 {
+    use PinsLegacyRiderFees;
+
     protected const DROP_LAT = 13.7300;
 
     protected const DROP_LNG = 100.5300;
@@ -50,6 +53,9 @@ abstract class HandoverTestCase extends MoneyTestCase
         Setting::set('rider.handover_qr_ttl_seconds', '60', 'integer', 'rider');
         Setting::set('rider.handover_wait_seconds', '180', 'integer', 'rider');
         Setting::set('rider.handover_auto_release_hours', '24', 'integer', 'rider');
+
+        // (2026-10-13) ปุ่มงาน/ส่งมอบของไรเดอร์ต้องมาจากแอป X-App-Build ≥ rider.min_app_build (แอปจริงส่งทุกคำขอ)
+        $this->withHeader('X-App-Build', (string) config('rider.min_app_build'));
     }
 
     protected function tearDown(): void
@@ -89,6 +95,7 @@ abstract class HandoverTestCase extends MoneyTestCase
     protected function makeRider(?User $user = null): Rider
     {
         $user ??= $this->makeUser('สมชาย ขยันส่ง');
+        $user->forceFill(['kyc_status' => 'approved', 'kyc_verified_at' => now()])->save(); // ไรเดอร์ต้องผ่าน eKYC ก่อนเปิดรับงาน/รับงาน (2026-10-13)
 
         $rider = new Rider;
         $rider->forceFill([
@@ -202,15 +209,33 @@ abstract class HandoverTestCase extends MoneyTestCase
     }
 
     /**
-     * ทำให้สแกนครบทั้งสองฝ่าย (ไรเดอร์สแกน QR ผู้ซื้อ → ผู้ซื้อสแกน QR ไรเดอร์)
+     * ปิดงานด้วยการสแกน (2026-12-17: ไรเดอร์สแกน QR ผู้ซื้อในรัศมีจุดส่ง = ปิดงานทันที)
      */
     protected function completeByScans(User $buyer, Order $order, Rider $rider, RiderJob $job): void
     {
         $buyerToken = $this->buyerGet($buyer, $order)->assertOk()->json('data.handover.qr_token');
-        $this->riderScan($rider, $job, ['token' => $buyerToken] + self::NEAR)->assertOk();
+        $this->riderScan($rider, $job, ['token' => $buyerToken] + self::NEAR)
+            ->assertOk()
+            ->assertJsonPath('data.handover.status', 'completed');
+    }
 
-        $riderToken = $this->riderGet($rider, $job)->assertOk()->json('data.handover.qr_token');
-        $this->buyerScan($buyer, $order, $riderToken)->assertOk()->assertJsonPath('data.handover.status', 'completed');
+    /**
+     * จำลองงานค้างจากกติกาเดิม (ต้องสแกนใส่กัน): ไรเดอร์ยืนยันฝั่งเดียวแล้ว ผู้ซื้อยังไม่สแกนกลับ
+     * กติกาใหม่ (2026-12-17) ไรเดอร์สแกน = ปิดงานทันที จึงสร้างสถานะนี้ผ่าน API ไม่ได้แล้ว
+     */
+    protected function markLegacyRiderConfirmed(User $buyer, Order $order, RiderJob $job, string $method = 'code'): DeliveryHandover
+    {
+        $this->buyerGet($buyer, $order)->assertOk();
+        $handover = $this->handoverOf($job);
+        $handover->forceFill([
+            'status' => DeliveryHandover::STATUS_RIDER_CONFIRMED,
+            'rider_confirmed_at' => now(),
+            'rider_confirm_latitude' => self::NEAR['latitude'],
+            'rider_confirm_longitude' => self::NEAR['longitude'],
+            'method' => $method,
+        ])->save();
+
+        return $handover;
     }
 
     protected function handoverOf(RiderJob $job): ?DeliveryHandover

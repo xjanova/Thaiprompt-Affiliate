@@ -1,5 +1,5 @@
 /**
- * ตัวช่วยของหน้าตลาดสด — เวลาไทย, ระยะทาง, ป้ายสถานะ, ไทม์ไลน์ออเดอร์
+ * ตัวช่วยของหน้าตลาดไทยพร้อม — เวลาไทย, ระยะทาง, ป้ายสถานะ, ไทม์ไลน์ออเดอร์
  *
  * ไอคอนในไทม์ไลน์เป็น "ชื่อไอคอน" ของชุด Phosphor (components/ui/iconPaths.ts) — วาดด้วย <Icon/> ไม่ใช่อีโมจิ
  */
@@ -49,7 +49,7 @@ export const distanceText = (
 /** "+฿10" / "ฟรี" สำหรับตัวเลือก */
 export const optionDeltaText = (delta: number): string => (delta > 0 ? `+${formatBaht(delta)}` : delta < 0 ? formatBaht(delta) : 'ไม่บวกเพิ่ม');
 
-/** โทนสีของสถานะออเดอร์ตลาดสด */
+/** โทนสีของสถานะออเดอร์ตลาดไทยพร้อม */
 export const FM_ORDER_TONE: Record<string, Tone> = {
   pending: 'warning',
   accepted: 'info',
@@ -65,7 +65,7 @@ export const FM_ORDER_TONE: Record<string, Tone> = {
 export const fmOrderLabel = (order: Pick<FmOrder, 'order_status' | 'status_label'>): string =>
   order.status_label || FM_ORDER_STATUS_LABEL[order.order_status] || 'กำลังดำเนินการ';
 
-/** ไทม์ไลน์สถานะออเดอร์ตลาดสด (ส่งด้วยไรเดอร์ / นัดรับที่ร้าน) */
+/** ไทม์ไลน์สถานะออเดอร์ตลาดไทยพร้อม (ส่งด้วยไรเดอร์ / นัดรับที่ร้าน) */
 export const buildFmTimeline = (order: FmOrder): TimelineStep[] => {
   const isRider = order.delivery_type === 'rider';
   const status = order.order_status;

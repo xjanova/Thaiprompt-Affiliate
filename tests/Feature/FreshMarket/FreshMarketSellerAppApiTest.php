@@ -8,6 +8,7 @@ use App\Models\FreshMarketListingOptionGroup;
 use App\Models\FreshMarketOrder;
 use App\Models\FreshMarketSeller;
 use App\Models\FreshMarketSetting;
+use App\Models\RiderJob;
 use App\Models\Setting;
 use App\Models\User;
 use App\Models\Wallet;
@@ -22,10 +23,11 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Laravel\Sanctum\Sanctum;
+use Tests\Concerns\UsesShopWallet;
 use Tests\TestCase;
 
 /**
- * ร้านตลาดสดในแอป (ของที่เดิมต้องเปิดเว็บ) — ต้องใช้ MySQL
+ * ร้านตลาดไทยพร้อมในแอป (ของที่เดิมต้องเปิดเว็บ) — ต้องใช้ MySQL
  *
  * - สมัครร้านผ่าน API: สำเร็จ / สมัครซ้ำ 409 / ข้อความ validation ภาษาไทย
  * - ลงขายสินค้า (รูป + กลุ่มตัวเลือก) · ครบโควต้า → 403 และไม่มีไฟล์รูปค้าง
@@ -36,6 +38,7 @@ use Tests\TestCase;
 class FreshMarketSellerAppApiTest extends TestCase
 {
     use RefreshDatabase;
+    use UsesShopWallet;
 
     protected function setUp(): void
     {
@@ -46,7 +49,7 @@ class FreshMarketSellerAppApiTest extends TestCase
         Cache::flush();
         FreshMarketSetting::clearCache();
         FreshMarketSetting::create([
-            'brand_name' => 'ตลาดสดทดสอบ',
+            'brand_name' => 'ตลาดไทยพร้อมทดสอบ',
             'ai_provider' => 'groq',
             'ai_model' => 'llama-3.3-70b-versatile',
             'platform_fee_percentage' => 10,
@@ -306,33 +309,84 @@ class FreshMarketSellerAppApiTest extends TestCase
         $this->assertSame(0, FreshMarketListing::count());
     }
 
-    public function test_create_listing_over_quota_is_refused_before_storing_images(): void
+    public function test_listing_images_reject_svg_and_other_non_photo_files(): void
     {
-        FreshMarketSetting::getSettings()->update(['fee_mode' => 'subscription', 'max_listings_free' => 0]);
-        FreshMarketSetting::clearCache();
-
-        [$user] = $this->makeShop();
+        [$user, $shop] = $this->makeShop();
         $category = $this->category();
         Sanctum::actingAs($user);
+        $svg = fn () => UploadedFile::fake()->createWithContent('evil.svg', '<svg xmlns="http://www.w3.org/2000/svg"><script>alert(document.cookie)</script></svg>');
 
-        $this->post('/api/v1/fresh-market/listings', [
+        // ลงขาย: SVG (สคริปต์รันบนโดเมนเราได้) ต้องถูกปฏิเสธเป็นภาษาไทย และไม่มีไฟล์/สินค้าค้าง
+        $response = $this->post('/api/v1/fresh-market/listings', [
             'title' => 'ผักบุ้ง',
             'category_id' => $category->id,
             'price' => '30',
             'unit' => 'กำ',
-            'images' => [UploadedFile::fake()->image('a.jpg')],
-        ], ['Accept' => 'application/json'])
-            ->assertStatus(403)
-            ->assertJsonPath('code', 'LISTING_LIMIT');
-
-        $this->assertSame([], Storage::disk('public')->allFiles());
+            'track_stock' => '0',
+            'images' => [$svg()],
+        ], ['Accept' => 'application/json'])->assertStatus(422);
+        $this->assertStringContainsString('JPG, PNG หรือ WEBP', (string) $response->json('message'));
         $this->assertSame(0, FreshMarketListing::count());
+        $this->assertSame([], Storage::disk('public')->allFiles());
+
+        // เพิ่มรูปให้สินค้าเดิม
+        $listing = $this->makeListing($shop);
+        $this->post('/api/v1/fresh-market/listings/'.$listing->id.'/images', ['images' => [$svg()]], ['Accept' => 'application/json'])
+            ->assertStatus(422);
+        $this->assertSame([], Storage::disk('public')->allFiles());
+
+        // รูปจริงยังลงได้ตามปกติ (webp/png/jpg)
+        $this->post('/api/v1/fresh-market/listings/'.$listing->id.'/images', ['images' => [UploadedFile::fake()->image('ok.png')]], ['Accept' => 'application/json'])
+            ->assertOk();
+    }
+
+    /**
+     * ตลาดไทยพร้อมไม่ขายแพ็กเกจแล้ว → ค่าตั้งโควต้า/โหมดสมาชิกเก่าจำกัดการลงขายไม่ได้ · ร้านที่ถูกระงับยังลงไม่ได้
+     */
+    public function test_old_subscription_quota_no_longer_limits_listings_but_suspension_does(): void
+    {
+        FreshMarketSetting::getSettings()->update(['fee_mode' => 'subscription', 'max_listings_free' => 0]);
+        FreshMarketSetting::clearCache();
+
+        [$user, $shop] = $this->makeShop();
+        $category = $this->category();
+        Sanctum::actingAs($user);
+
+        $payload = [
+            'title' => 'ผักบุ้ง',
+            'description' => 'ผักสดจากสวน',
+            'category_id' => $category->id,
+            'price' => '30',
+            'unit' => 'กำ',
+            'track_stock' => '0',
+            'is_organic' => '0',
+        ];
+
+        $this->getJson('/api/v1/fresh-market/seller/listing-form')
+            ->assertOk()
+            ->assertJsonPath('data.can_create_listing', true)
+            ->assertJsonPath('data.limit_message', null)
+            ->assertJsonPath('data.gp_rate', 10);
+
+        $this->post('/api/v1/fresh-market/listings', $payload + ['images' => [UploadedFile::fake()->image('a.jpg')]], ['Accept' => 'application/json'])
+            ->assertStatus(201);
+        $this->assertSame(1, FreshMarketListing::count());
+        $files = Storage::disk('public')->allFiles();
+
+        $shop->update(['is_suspended' => true]);
+
+        $this->post('/api/v1/fresh-market/listings', $payload + ['images' => [UploadedFile::fake()->image('b.jpg')]], ['Accept' => 'application/json'])
+            ->assertStatus(403)
+            ->assertJsonPath('code', 'SELLER_SUSPENDED');
+
+        $this->assertSame($files, Storage::disk('public')->allFiles(), 'ปฏิเสธก่อนเก็บรูป');
+        $this->assertSame(1, FreshMarketListing::count());
 
         // ฟอร์มในแอปรู้ล่วงหน้าว่าลงขายเพิ่มไม่ได้
         $this->getJson('/api/v1/fresh-market/seller/listing-form')
             ->assertOk()
             ->assertJsonPath('data.can_create_listing', false)
-            ->assertJsonPath('data.limit_message', app(FreshMarketService::class)->listingLimitMessage());
+            ->assertJsonPath('data.limit_message', 'ร้านของคุณถูกระงับหรือปิดอยู่ ไม่สามารถลงขายได้');
     }
 
     public function test_update_listing_details_and_compare_price_rule(): void
@@ -364,11 +418,150 @@ class FreshMarketSellerAppApiTest extends TestCase
         $fresh = $listing->fresh();
         $this->assertSame('กล่อง', $fresh->unit);
         $this->assertSame((int) $category->id, (int) $fresh->category_id);
-        $this->assertEqualsWithDelta(35.0, (float) $fresh->price, 0.001);
+        // ราคาที่ร้านกรอก = ราคาร้าน · price = ราคาออนไลน์ (ราคาร้าน + GP ปัจจุบัน)
+        $this->assertEqualsWithDelta(35.0, (float) $fresh->store_price, 0.001);
+        $this->assertEqualsWithDelta(app(\App\Services\Pricing\PricingEngine::class)->onlinePriceForFreshListing($fresh), (float) $fresh->price, 0.001);
 
         // ล้างราคาก่อนลด (null) ได้
         $this->putJson("/api/v1/fresh-market/listings/{$listing->id}", ['compare_at_price' => null])->assertOk();
         $this->assertNull($listing->fresh()->compare_at_price);
+    }
+
+    public function test_quick_price_edit_cannot_reach_stored_compare_price(): void
+    {
+        // GP ตลาดไทยพร้อม 10% — กติการาคาก่อนลดเทียบกับราคาร้านที่กรอก (ไม่ใช่ราคาออนไลน์ที่บวก GP แล้ว)
+        Setting::set('pricing.gp_free', '0', 'boolean', 'pricing');
+        Setting::set('pricing.fresh_market_gp_rate', '10', 'float', 'pricing');
+        [$user, $shop] = $this->makeShop();
+        $listing = $this->makeListing($shop, ['price' => 50, 'compare_at_price' => 70]);
+        Sanctum::actingAs($user);
+
+        // แก้ราคาด่วนในแอป (ส่ง price อย่างเดียว) ≥ ราคาก่อนลดเดิม → ปฏิเสธพร้อมข้อความไทย ไม่บันทึก
+        $this->putJson("/api/v1/fresh-market/listings/{$listing->id}", ['price' => 70])
+            ->assertStatus(422)
+            ->assertJsonPath('code', 'COMPARE_PRICE_CONFLICT')
+            ->assertJsonPath('message', 'ราคาขายต้องต่ำกว่าราคาก่อนลด 70.00 บาท — ถ้าจะขึ้นราคา ให้แก้หรือลบราคาก่อนลดในหน้าแก้สินค้าก่อน');
+        $this->putJson("/api/v1/fresh-market/listings/{$listing->id}", ['price' => 90])->assertStatus(422);
+
+        $fresh = $listing->fresh();
+        $this->assertEqualsWithDelta(50.0, (float) app(\App\Services\Pricing\PricingEngine::class)->storePriceOf($fresh), 0.001);
+        $this->assertEqualsWithDelta(70.0, (float) $fresh->compare_at_price, 0.001);
+
+        // ต่ำกว่าราคาก่อนลด = ผ่าน (ราคาร้าน 65 · price = ราคาออนไลน์)
+        $this->putJson("/api/v1/fresh-market/listings/{$listing->id}", ['price' => 65])->assertOk();
+        $this->assertEqualsWithDelta(65.0, (float) $listing->fresh()->store_price, 0.001);
+
+        // ขึ้นราคาพร้อมล้าง/ขยับราคาก่อนลดในคำขอเดียวกัน = ผ่าน (ตามกติกาเดิม)
+        $this->putJson("/api/v1/fresh-market/listings/{$listing->id}", ['price' => 90, 'compare_at_price' => 120])->assertOk();
+        $this->putJson("/api/v1/fresh-market/listings/{$listing->id}", ['price' => 150, 'compare_at_price' => null])->assertOk();
+        $this->assertNull($listing->fresh()->compare_at_price);
+
+        // ไม่มีราคาก่อนลด → แก้ราคาอย่างเดียวได้ตามปกติ
+        $this->putJson("/api/v1/fresh-market/listings/{$listing->id}", ['price' => 200])->assertOk();
+        $this->assertEqualsWithDelta(200.0, (float) $listing->fresh()->store_price, 0.001);
+    }
+
+    public function test_seller_order_rider_job_carries_thai_status_label(): void
+    {
+        [$user, $shop] = $this->makeShop();
+        $buyer = $this->makeUser();
+        $order = $this->order($shop, $buyer, [
+            'delivery_type' => 'rider',
+            'delivery_fee' => 40,
+            'order_status' => 'delivering',
+        ]);
+
+        $job = new RiderJob;
+        $job->forceFill([
+            'job_type' => 'fresh_market',
+            'source_type' => $order->getMorphClass(),
+            'source_id' => $order->id,
+            'title' => 'ส่งออเดอร์ตลาดไทยพร้อม',
+            'pickup_address' => 'ตลาดทดสอบ',
+            'pickup_latitude' => 13.75,
+            'pickup_longitude' => 100.5,
+            'delivery_address' => 'บ้านลูกค้า',
+            'delivery_latitude' => 13.76,
+            'delivery_longitude' => 100.51,
+            'base_fee' => 30,
+            'distance_fee' => 10,
+            'total_fee' => 40,
+            'rider_earnings' => 32,
+            'platform_fee' => 8,
+            'cod_amount' => 0,
+            'status' => RiderJob::STATUS_AWAITING_RELEASE,
+        ])->save();
+        $order->forceFill(['rider_job_id' => $job->id])->saveQuietly();
+
+        Sanctum::actingAs($user);
+
+        // แอปรุ่นเก่าที่ไม่รู้จัก awaiting_release ใช้ป้ายไทยนี้แทนค่าดิบภาษาอังกฤษ
+        $this->getJson("/api/v1/fresh-market/seller/orders/{$order->id}")
+            ->assertOk()
+            ->assertJsonPath('data.rider_job.status', 'awaiting_release')
+            ->assertJsonPath('data.rider_job.status_label', 'วางของแล้ว รอปลดเงิน');
+    }
+
+    /**
+     * ขนาดของ + โบนัสร้าน (2026-12-16): กดพร้อมส่งพร้อมขนาด/โบนัส → งานไรเดอร์ได้ค่า · เพิ่มโบนัสระหว่างรอ · กดซ้ำไม่ทำซ้ำ
+     */
+    public function test_seller_ready_with_package_size_and_bonus_then_boost(): void
+    {
+        FreshMarketSetting::query()->update(['rider_enabled' => true]);
+        FreshMarketSetting::clearCache();
+
+        [$user, $shop] = $this->makeShop();
+        $buyer = $this->makeUser();
+        $order = $this->order($shop, $buyer, [
+            'delivery_type' => 'rider',
+            'delivery_fee' => 40,
+            'order_status' => 'preparing',
+            'settlement_deferred' => true,
+            'seller_earning' => 90,
+            'buyer_latitude' => 13.76,
+            'buyer_longitude' => 100.51,
+            'delivery_address' => 'บ้านลูกค้า',
+        ]);
+
+        Sanctum::actingAs($user);
+
+        $this->getJson("/api/v1/fresh-market/seller/orders/{$order->id}")
+            ->assertOk()
+            ->assertJsonPath('data.rider_boost.max_bonus', 90)
+            ->assertJsonPath('data.rider_boost.job_open', false);
+
+        $this->postJson("/api/v1/fresh-market/seller/orders/{$order->id}/action", [
+            'action' => 'ready',
+            'package_size' => 'large',
+            'rider_bonus' => 40,
+        ])->assertOk();
+
+        $order->refresh();
+        $this->assertNotNull($order->rider_job_id, 'กดพร้อมส่ง = สร้างงานไรเดอร์');
+        $job = RiderJob::findOrFail($order->rider_job_id);
+        $this->assertSame('large', $job->package_size);
+        $this->assertEquals(40.0, (float) $job->shop_bonus);
+        $this->assertEquals(40.0, (float) $order->rider_bonus_amount);
+
+        $this->postJson("/api/v1/fresh-market/seller/orders/{$order->id}/action", [
+            'action' => 'boost_rider',
+            'rider_bonus' => 60,
+        ])->assertOk()->assertJsonPath('data.rider_boost.current_bonus', 60);
+
+        $this->assertEquals(60.0, (float) $job->fresh()->shop_bonus);
+        $this->assertSame(1, (int) $job->fresh()->bonus_raise_count);
+
+        // กดซ้ำค่าเดิม → ไม่นับเพิ่ม · เกินรายได้ร้าน (90) → ปฏิเสธ
+        $this->postJson("/api/v1/fresh-market/seller/orders/{$order->id}/action", ['action' => 'boost_rider', 'rider_bonus' => 60])->assertOk();
+        $this->assertSame(1, (int) $job->fresh()->bonus_raise_count);
+        $this->postJson("/api/v1/fresh-market/seller/orders/{$order->id}/action", ['action' => 'boost_rider', 'rider_bonus' => 95])
+            ->assertStatus(422);
+        $this->assertEquals(60.0, (float) $job->fresh()->shop_bonus);
+
+        // ผู้ซื้อ (ไม่ใช่ร้าน) เพิ่มโบนัสไม่ได้ = 403
+        Sanctum::actingAs($buyer);
+        $this->postJson("/api/v1/fresh-market/seller/orders/{$order->id}/action", ['action' => 'boost_rider', 'rider_bonus' => 70])
+            ->assertStatus(403);
     }
 
     public function test_seller_cannot_touch_another_sellers_listing(): void
@@ -472,11 +665,10 @@ class FreshMarketSellerAppApiTest extends TestCase
         // ร้านอื่น (ห้ามปน)
         $this->order($otherShop, $buyer, ['total_amount' => 500, 'platform_fee' => 50, 'seller_earning' => 450, 'completed_at' => '2026-09-15 11:00:00']);
 
-        Wallet::where('user_id', $user->id)->update(['balance' => 321.5]);
-        $wallet = Wallet::where('user_id', $user->id)->firstOrFail();
+        $wallet = $this->setMarketBalance($user, 321.5);
         WalletTransaction::create([
             'wallet_id' => $wallet->id, 'user_id' => $user->id, 'transaction_id' => 'TX-'.Str::random(10), 'type' => 'deposit',
-            'amount' => 90, 'balance_before' => 231.5, 'balance_after' => 321.5, 'description' => 'รายได้ออเดอร์ตลาดสด',
+            'amount' => 90, 'balance_before' => 231.5, 'balance_after' => 321.5, 'description' => 'รายได้ออเดอร์ตลาดไทยพร้อม',
             'reference_type' => FreshMarketService::REF_PAYOUT, 'reference_id' => 1, 'status' => 'completed',
         ]);
         $otherWallet = Wallet::where('user_id', $otherUser->id)->firstOrFail();

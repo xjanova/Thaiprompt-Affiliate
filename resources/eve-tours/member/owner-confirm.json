@@ -1,0 +1,56 @@
+{
+  "id": "member.owner-confirm",
+  "group": "member",
+  "title": "ยืนยันตัวเจ้าของบัญชี",
+  "summary": "ยืนยันด้วย PIN รหัสผ่าน อีเมล หรือ LINE ก่อนทำเรื่องสำคัญ",
+  "pages": {
+    "web": [
+      "account.confirm"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "ยืนยันตัวเจ้าของบัญชี",
+      "body": "ระบบขอให้ยืนยันว่าเป็นเจ้าของบัญชีจริง ก่อนทำเรื่องสำคัญ เช่น เชื่อมต่อ LINE เพิ่มอีเมล ใช้ PIN ที่เพิ่งตั้ง หรือให้แอปเข้าบัญชี ใต้หัวข้อบอกว่ากำลังจะทำเรื่องไหนค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "read",
+      "title": "อ่านคำเตือนก่อน",
+      "body": "กรอบนี้บอกว่าหลังยืนยันจะเกิดอะไรขึ้น ถ้าคุณไม่ได้เป็นคนขอเอง ห้ามยืนยัน ให้กด ย้อนกลับ แล้วเปลี่ยนรหัสผ่านและแจ้งทีมงาน",
+      "target": {
+        "web": "member.owner-confirm.read"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "method",
+      "title": "เลือกวิธียืนยัน",
+      "body": "ใช้วิธีเดียวก็พอ\nPIN คือ PIN กระเป๋าเงิน ใส่ผิดหลายครั้งกระเป๋าจะถูกล็อก\nรหัสผ่าน คือรหัสของบัญชีนี้\nอีเมล กด ส่งรหัส แล้วกรอกรหัส 6 หลัก\nLINE ให้ล็อกอิน LINE เดิมที่ผูกไว้อีกครั้ง\nถ้าไม่มีวิธีให้เลือก แปลว่าอีเมลหรือ LINE เพิ่งเพิ่ม ต้องรอ 24 ชั่วโมง หรือติดต่อทีมงาน",
+      "target": {
+        "web": "member.owner-confirm.method"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "after",
+      "title": "หลังยืนยัน",
+      "body": "ระบบพากลับไปทำเรื่องเดิมต่อ ให้ทำให้เสร็จในคราวเดียว ถ้าปล่อยไว้นานต้องยืนยันใหม่",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    }
+  ]
+}

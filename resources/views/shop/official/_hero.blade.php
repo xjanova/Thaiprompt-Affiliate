@@ -35,7 +35,7 @@
                 @endif
             </div>
             @if($ohSearch !== null)
-                <form method="GET" action="{{ $ohAction }}" role="search" style="display:flex; gap:8px; margin-top:18px; max-width:560px;">
+                <form data-tour="order.official.search" method="GET" action="{{ $ohAction }}" role="search" style="display:flex; gap:8px; margin-top:18px; max-width:560px;">
                     <label for="oh-search" style="position:absolute; left:-9999px;">ค้นหาสินค้าร้านทางการ</label>
                     <input id="oh-search" type="search" name="search" value="{{ $ohSearch }}" class="tp-input" placeholder="ค้นหาสินค้าในร้านทางการ..." style="height:48px;">
                     <button type="submit" class="sf-btn3d is-soft" style="color:var(--deep1);"><i class="fas fa-magnifying-glass"></i> ค้นหา</button>

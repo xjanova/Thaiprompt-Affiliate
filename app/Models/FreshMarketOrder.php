@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Contracts\RiderDeliverable;
+use App\Services\Marketplace\MarketTimeouts;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\SoftDeletes;
@@ -10,7 +11,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
 /**
- * FreshMarketOrder - คำสั่งซื้อในตลาดสด
+ * FreshMarketOrder - คำสั่งซื้อในตลาดไทยพร้อม
  *
  * วงจรชีวิต (order_status):
  *   pending → accepted → preparing → ready → (ไรเดอร์: delivering) → delivered → completed
@@ -46,6 +47,9 @@ use Illuminate\Support\Facades\Log;
  * @property int|null $rider_job_id
  * @property int|null $rider_id
  * @property \Carbon\Carbon|null $accepted_at
+ * @property int|null $prep_minutes เวลาทำที่ร้านบอกตอนกดรับ (นาที)
+ * @property \Carbon\Carbon|null $prep_due_at เวลาที่ของน่าจะเสร็จ
+ * @property \Carbon\Carbon|null $rider_call_at เวลาที่ระบบจะเรียกไรเดอร์ให้ล่วงหน้า
  * @property \Carbon\Carbon|null $delivered_at
  * @property \Carbon\Carbon|null $completed_at
  * @property \Carbon\Carbon|null $cancelled_at
@@ -64,6 +68,9 @@ class FreshMarketOrder extends Model implements RiderDeliverable
     use SoftDeletes;
 
     protected $table = 'fresh_market_orders';
+
+    /** ตัวอ่านค่าตั้งตัดเวลาที่จำไว้ (ไม่ใช่คอลัมน์) */
+    protected ?MarketTimeouts $timeoutPolicy = null;
 
     // ===== สถานะออเดอร์ =====
     public const STATUS_PENDING = 'pending';
@@ -165,6 +172,7 @@ class FreshMarketOrder extends Model implements RiderDeliverable
             'ready_only_for' => ['pickup'],
             'label' => 'ปิดออเดอร์',
         ],
+        // ผู้ซื้อ/ระบบยกเลิกจาก accepted/preparing/ready ได้เพิ่มเมื่อเกินเวลา (ร้านเตรียมช้า / หาไรเดอร์ไม่ได้) — ดู timeoutCancelKind()
         'cancel' => [
             'to' => self::STATUS_CANCELLED,
             'from' => [
@@ -184,6 +192,8 @@ class FreshMarketOrder extends Model implements RiderDeliverable
         'preferred_rider_id',  // ไรเดอร์รอบ 2
         'rider_bonus_amount',  // ไรเดอร์รอบ 2
         'delivery_subsidy_amount',  // ไรเดอร์รอบ 2
+        'rider_package_size',  // ขนาดของ + โบนัสร้าน 2026-12-16
+        'rider_package_weight_kg',  // น้ำหนักของที่ร้านกรอกตอนเรียกไรเดอร์ 2026-12-20
         'settlement_deferred',  // ไรเดอร์รอบ 2
         'order_number',
         'buyer_id',
@@ -212,6 +222,9 @@ class FreshMarketOrder extends Model implements RiderDeliverable
         'tracking_number',
         'accepted_at',
         'preparing_at',
+        'prep_minutes',  // ร้านรับออเดอร์พร้อมบอกเวลา 2026-12-25
+        'prep_due_at',
+        'rider_call_at',
         'ready_at',
         'delivered_at',
         'completed_at',
@@ -235,8 +248,14 @@ class FreshMarketOrder extends Model implements RiderDeliverable
         'delivery_distance_km',
     ];
 
+    /**
+     * ไม่ส่งออก API/JSON: เขตของร้านตอนสั่ง ใช้แบ่งกองคีย์แมนภายในเท่านั้น (ไม่อยู่ใน $fillable โดยตั้งใจ)
+     */
+    protected $hidden = ['zone_amp_code'];
+
     protected $casts = [
         'rider_bonus_amount' => 'decimal:2',  // ไรเดอร์รอบ 2
+        'rider_package_weight_kg' => 'decimal:2',  // น้ำหนักของ 2026-12-20
         'delivery_subsidy_amount' => 'decimal:2',  // ไรเดอร์รอบ 2
         'settlement_deferred' => 'boolean',  // ไรเดอร์รอบ 2
         'unit_price' => 'decimal:2',
@@ -258,6 +277,9 @@ class FreshMarketOrder extends Model implements RiderDeliverable
         'paid_at' => 'datetime',
         'accepted_at' => 'datetime',
         'preparing_at' => 'datetime',
+        'prep_minutes' => 'integer',
+        'prep_due_at' => 'datetime',
+        'rider_call_at' => 'datetime',
         'ready_at' => 'datetime',
         'delivered_at' => 'datetime',
         'completed_at' => 'datetime',
@@ -282,6 +304,9 @@ class FreshMarketOrder extends Model implements RiderDeliverable
                     .strtoupper(\Illuminate\Support\Str::random(5));
             }
         });
+
+        // 📍 (2026-12-23) จำเขตของร้านไว้ตั้งแต่ตอนสั่ง (ร้านเคลื่อนที่ = ตำแหน่งตอนนี้) — ใช้แบ่งกองคีย์แมน
+        static::creating(fn (self $order) => app(\App\Services\OrderZoneService::class)->stampFreshMarketOrder($order));
     }
 
     // ===== Relationships =====
@@ -340,7 +365,7 @@ class FreshMarketOrder extends Model implements RiderDeliverable
         return collect([new FreshMarketOrderItem([
             'order_id' => $this->id,
             'listing_id' => $this->listing_id,
-            'title' => $listing?->title ?? 'สินค้าตลาดสด',
+            'title' => $listing?->title ?? 'สินค้าตลาดไทยพร้อม',
             'unit' => $listing?->unit ?? 'ชิ้น',
             'image_url' => $listing?->primary_image,
             'quantity' => (int) $this->quantity,
@@ -445,7 +470,9 @@ class FreshMarketOrder extends Model implements RiderDeliverable
 
         $allowedFrom = $rule['from'][$role] ?? [];
 
-        if (! in_array($this->order_status, $allowedFrom, true)) {
+        // กติกาตัดเวลา (2026-10-13): ผู้ซื้อ/ระบบยกเลิกนอกตารางได้เมื่อร้านเตรียมช้าหรือหาไรเดอร์ไม่ได้เกินเวลา
+        if (! in_array($this->order_status, $allowedFrom, true)
+            && ! ($action === 'cancel' && $this->timeoutCancelKind($role) !== null)) {
             return false;
         }
 
@@ -488,6 +515,111 @@ class FreshMarketOrder extends Model implements RiderDeliverable
         return app(\App\Services\Rider\HandoverService::class)->cancelHoldMessage($this);
     }
 
+    // ===== กติกาตัดเวลา (2026-10-13) =====
+
+    /**
+     * ยกเลิกได้นอกตาราง ACTIONS เพราะเกินเวลาหรือไม่ → ประเภทเหตุผล (null = ไม่เข้าเงื่อนไข)
+     *
+     * - buyer : ร้านรับแล้วไม่พร้อมครบ 45 นาที (prep) · งานไรเดอร์หาคนรับไม่ได้ครบ 30 นาที (no_rider)
+     * - system: ครบ 90 นาที (prep) · ครบ 60 นาที (no_rider) — ตัวกวาดใช้
+     * - no_rider รวมกรณีอาหารพร้อมแล้วแต่ไม่มีงานไรเดอร์เลย (เรียกไม่สำเร็จ / งานถูกยกเลิก — 2026-12-22)
+     * ออเดอร์ที่ยังไม่บันทึก/ไม่มีเวลาให้เทียบ → null โดยไม่แตะฐานข้อมูล
+     *
+     * @return string|null MarketTimeouts::KIND_PREP | MarketTimeouts::KIND_NO_RIDER
+     */
+    public function timeoutCancelKind(string $role): ?string
+    {
+        if (! $this->exists || ! in_array($role, ['buyer', 'system'], true)) {
+            return null;
+        }
+
+        $timeouts = $this->timeouts();
+        $auto = $role === 'system';
+
+        if ($auto ? $timeouts->prepAutoCancelDue($this) : $timeouts->prepBuyerCancelDue($this)) {
+            return MarketTimeouts::KIND_PREP;
+        }
+
+        $waitingRider = $this->delivery_type === 'rider' && in_array($this->order_status, [
+            self::STATUS_ACCEPTED, self::STATUS_PREPARING, self::STATUS_READY,
+        ], true);
+
+        if ($waitingRider) {
+            $job = $this->openRiderJob();
+
+            if ($auto ? $timeouts->noRiderAutoCancelDue($job) : $timeouts->noRiderBuyerCancelDue($job)) {
+                return MarketTimeouts::KIND_NO_RIDER;
+            }
+
+            if ($job === null
+                && ($auto ? $timeouts->readyWithoutRiderAutoCancelDue($this) : $timeouts->readyWithoutRiderBuyerCancelDue($this))) {
+                return MarketTimeouts::KIND_NO_RIDER;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * งานไรเดอร์ล่าสุดของออเดอร์ที่ยังรอคนรับอยู่ (null = ไม่มี / มีไรเดอร์แล้ว / จบแล้ว)
+     */
+    public function openRiderJob(): ?RiderJob
+    {
+        if (! $this->rider_job_id) {
+            return null;
+        }
+
+        $job = $this->riderJob;
+
+        return $job && $job->isOpen() ? $job : null;
+    }
+
+    /**
+     * ข้อความใต้ปุ่มยกเลิกของผู้ซื้อ (แอปอ่าน buyer_cancel_note) — มีเฉพาะตอนยกเลิกได้เพราะเกินเวลา
+     *
+     * @param  bool|null  $canCancel  ผลของ canBeCancelled('buyer') ที่ผู้เรียกคำนวณไว้แล้ว (null = คำนวณเอง)
+     */
+    public function buyerCancelNote(?bool $canCancel = null): ?string
+    {
+        if (in_array($this->order_status, self::ACTIONS['cancel']['from']['buyer'], true)) {
+            return null;
+        }
+
+        if (! ($canCancel ?? $this->canBeCancelled('buyer'))) {
+            return null;
+        }
+
+        return $this->timeouts()->buyerCancelNote($this->timeoutCancelKind('buyer'), $this->payment_status === 'paid');
+    }
+
+    /**
+     * hook เสริมของ RiderDispatchService::autoCancelNoRider — หาไรเดอร์ไม่ได้ครบเวลา → ระบบยกเลิกออเดอร์ + คืนเงินเต็มจำนวน
+     *
+     * @return bool true = ยกเลิกสำเร็จในคำขอนี้ (ยกเลิกไปก่อนแล้ว = false)
+     *
+     * @throws \App\Exceptions\FreshMarketException สถานะเปลี่ยนไปแล้ว (เช่น ไรเดอร์เพิ่งรับงาน)
+     */
+    public function riderCancelForNoRider(RiderJob $job, string $reason): bool
+    {
+        if ($this->fresh()?->order_status === self::STATUS_CANCELLED) {
+            return false;
+        }
+
+        $result = app(\App\Services\FreshMarketService::class)->cancelOrder($this, $reason, 'system');
+
+        return $result->order_status === self::STATUS_CANCELLED
+            && $result->cancelled_by === 'system'
+            && $result->cancel_reason === mb_substr(trim($reason), 0, 500);
+    }
+
+    /**
+     * ตัวอ่านค่าตั้งตัดเวลา (จำค่าไว้ต่อ instance — ไม่อ่านซ้ำทุกครั้งที่ตรวจปุ่ม)
+     */
+    protected function timeouts(): MarketTimeouts
+    {
+        return $this->timeoutPolicy ??= app(MarketTimeouts::class);
+    }
+
     /**
      * รายการ action ที่ role นี้ทำได้ตอนนี้ (ใช้แสดงปุ่มบนเว็บ/แอป)
      *
@@ -511,7 +643,64 @@ class FreshMarketOrder extends Model implements RiderDeliverable
      */
     public static function actionLabel(string $action): string
     {
-        return self::ACTIONS[$action]['label'] ?? $action;
+        return self::ACTIONS[$action]['label'] ?? match ($action) {
+            'boost_rider' => 'อัปเดตโบนัสไรเดอร์', // ขนาดของ + โบนัสร้าน 2026-12-16 (ไม่ใช่ขั้นสถานะ จึงไม่อยู่ใน ACTIONS)
+            'call_rider' => 'เรียกไรเดอร์ใหม่', // ร้านเรียกไรเดอร์ใหม่เอง 2026-12-18 (ไม่ใช่ขั้นสถานะเช่นกัน)
+            'extend_prep' => 'เพิ่มเวลาทำ', // ร้านขอเวลาเพิ่ม 2026-12-25 (ไม่ใช่ขั้นสถานะเช่นกัน)
+            default => $action,
+        };
+    }
+
+    /**
+     * ร้านกด "เรียกไรเดอร์ใหม่" เองได้ไหม (2026-12-18)
+     *
+     * ได้เมื่อ: ส่งด้วยไรเดอร์ + ออเดอร์พร้อมส่ง (ของยังอยู่ที่ร้าน) + ไม่มีงานไรเดอร์ที่ยังดำเนินอยู่
+     * (เรียกไรเดอร์ไม่สำเร็จตอนกดพร้อมส่ง หรืองานถูกยกเลิกก่อนไรเดอร์รับของ)
+     * ใช้แสดงปุ่มเท่านั้น — FreshMarketService::redispatchRider ตรวจซ้ำหลังล็อกแถวออเดอร์
+     */
+    public function sellerCanCallRider(): bool
+    {
+        if ($this->delivery_type !== 'rider' || $this->order_status !== self::STATUS_READY) {
+            return false;
+        }
+
+        if (! $this->rider_job_id) {
+            return true;
+        }
+
+        $this->loadMissing('riderJob');
+
+        return $this->riderJob === null || $this->riderJob->isTerminal();
+    }
+
+    /**
+     * ร้านกำลังทำของออเดอร์ที่บอกเวลาไว้ (กดรับพร้อมเวลา 2026-12-25)
+     */
+    public function isTimedPreparation(): bool
+    {
+        return $this->prep_due_at !== null
+            && in_array($this->order_status, [self::STATUS_ACCEPTED, self::STATUS_PREPARING], true);
+    }
+
+    /**
+     * ร้านเรียกไรเดอร์ได้ก่อนของเสร็จไหม (2026-12-25)
+     *
+     * เฉพาะออเดอร์ที่ร้านบอกเวลาไว้ + ส่งด้วยไรเดอร์ + ยังไม่มีงานไรเดอร์ที่ดำเนินอยู่
+     * (ออเดอร์ที่กดรับแบบไม่บอกเวลา เรียกได้ตอนกด "พร้อม" เหมือนเดิม)
+     */
+    public function sellerCanCallRiderEarly(): bool
+    {
+        if ($this->delivery_type !== 'rider' || ! $this->isTimedPreparation()) {
+            return false;
+        }
+
+        if (! $this->rider_job_id) {
+            return true;
+        }
+
+        $this->loadMissing('riderJob');
+
+        return $this->riderJob === null || $this->riderJob->isTerminal();
     }
 
     /**
@@ -648,6 +837,8 @@ class FreshMarketOrder extends Model implements RiderDeliverable
         $job = $this->riderJob;
         $contactVisible = ! in_array($this->order_status, [self::STATUS_PENDING, self::STATUS_CANCELLED], true);
         $lineItems = $this->lineItems();
+        // กติกาตัดเวลา (2026-10-13): แอปแสดงปุ่มยกเลิก + เหตุผล (ร้านเตรียมช้า / หาไรเดอร์ไม่ได้) จากสองช่องนี้
+        $buyerCanCancel = $this->canBeCancelled('buyer');
 
         $data = [
             'id' => (int) $this->id,
@@ -677,6 +868,8 @@ class FreshMarketOrder extends Model implements RiderDeliverable
             'can_review' => $viewerRole === 'buyer' && $this->canBeReviewed(),
             'allowed_actions' => in_array($viewerRole, ['buyer', 'seller', 'admin'], true)
                 ? $this->allowedActions($viewerRole) : [],
+            'buyer_can_cancel' => $buyerCanCancel,
+            'buyer_cancel_note' => $buyerCanCancel ? $this->buyerCancelNote(true) : null,
             // ยอดสินค้ารวม (= total_amount) + รายการทั้งหมด — แอปใหม่ใช้ items แทน listing/quantity/unit_price
             'subtotal' => (float) $this->total_amount,
             'items_count' => (int) $lineItems->sum('quantity'),
@@ -709,33 +902,71 @@ class FreshMarketOrder extends Model implements RiderDeliverable
                     'longitude' => $point['longitude'] ?? null,
                     'is_mobile' => $seller->isMobileShop(),
                     'is_open' => $seller->isOpenNow(),
+                    // 🎓 เจ้าของร้านผ่านการอบรมผู้ขาย (ยังไม่ผ่าน = null)
+                    'training_badge' => \App\Services\Classroom\TrainingBadge::for((int) $seller->user_id, 'seller'),
                 ];
             })() : null,
             'rider_job' => $job ? [
                 'id' => (int) $job->id,
                 'status' => $job->status,
+                // ป้ายภาษาไทยคู่กับค่าดิบ — แอปที่ไม่รู้จักสถานะใหม่ (เช่น awaiting_release) แสดงอันนี้แทนค่าอังกฤษ
+                'status_label' => $job->status_text,
                 'rider_name' => $job->rider?->full_name,
                 'rider_phone' => in_array($job->status, ['accepted', 'picking_up', 'picked_up', 'delivering'], true)
                     ? $job->rider?->phone : null,
                 'tracking_url' => $this->safeTrackingUrl($job),
+                // ⏱️ (2026-12-23) เวลาถึงโดยประมาณ eta_minutes + eta_target (pickup = ถึงร้าน · dropoff = ถึงจุดส่ง · บอกไม่ได้ = null)
+                ...\App\Support\RiderEta::forJob($job),
+                // 🎓 ไรเดอร์ของงานนี้ผ่านการอบรมไรเดอร์ (ยังไม่มีไรเดอร์ / ยังไม่ผ่าน = null)
+                'training_badge' => $job->rider ? \App\Services\Classroom\TrainingBadge::for((int) $job->rider->user_id, 'rider') : null,
             ] : null,
             'created_at' => $this->created_at?->toIso8601String(),
             'accepted_at' => $this->accepted_at?->toIso8601String(),
+            // ⏱️ (2026-12-25) ร้านบอกเวลาตอนกดรับ: แอปนับถอยหลัง + บอกผู้ซื้อว่าของน่าจะเสร็จกี่โมง (null = ร้านไม่ได้บอกเวลา)
+            'prep_minutes' => $this->prep_minutes,
+            'prep_due_at' => $this->prep_due_at?->toIso8601String(),
             'ready_at' => $this->ready_at?->toIso8601String(),
             'delivered_at' => $this->delivered_at?->toIso8601String(),
             'completed_at' => $this->completed_at?->toIso8601String(),
             'cancelled_at' => $this->cancelled_at?->toIso8601String(),
+            // 💛 (2026-12-20) ลูกค้าล็อกไรเดอร์คนโปรด (null = ไม่ได้ล็อก) · pick_disabled = ร้านเลือกคนอื่นไม่ได้
+            'customer_rider_lock' => app(\App\Services\Rider\CustomerRiderLockService::class)->presentFor($this, $viewerRole === 'seller' ? 'store' : $viewerRole),
+            // 💛 ปุ่มไรเดอร์คนโปรดหลังส่งถึง (เฉพาะผู้ซื้อ — null = ยังไม่มีไรเดอร์ส่งสำเร็จ)
+            'favorite_rider' => $viewerRole === 'buyer' && auth()->user()
+                ? app(\App\Services\Rider\CustomerRiderLockService::class)->deliveredRiderFor($this, auth()->user())
+                : null,
         ];
+
+        // 💸 คืนเงินบางส่วน (2026-10-10): สถานะการคืน (null|partial|full) + ค่าส่งที่คืน — ยอดต่อบรรทัดอยู่ใน items[]
+        $data['refund_status'] = $this->getAttribute('refund_status');
+        $data['partially_refunded'] = $this->getAttribute('refund_status') === 'partial';
+        $data['refunded_delivery_amount'] = round((float) ($this->getAttribute('refunded_delivery_amount') ?? 0), 2);
 
         // ฝั่งผู้ขาย/แอดมิน: เห็นส่วนแบ่ง GP + ข้อมูลผู้ซื้อสำหรับติดต่อ
         if (in_array($viewerRole, ['seller', 'admin'], true)) {
             $data['gp_rate'] = $this->gp_rate !== null ? (float) $this->gp_rate : null;
             $data['platform_fee'] = (float) $this->platform_fee;
             $data['seller_earning'] = (float) $this->seller_earning;
+            // 💰 (2026-11-13) ยอดที่ร้านได้รับจริง — ออเดอร์เงินพักที่ยังไม่ปิด seller_earning ยังไม่หักโบนัสไรเดอร์/ค่าส่งที่ร้านออกแทน
+            //    (หักตอนปิดออเดอร์ใน FreshMarketService::sellerNetAfterRiderCosts แล้วเขียน seller_earning ใหม่)
+            //    เดิมการ์ดร้านโชว์ "ร้านได้รับ" สูงกว่าเงินที่เข้าจริงจนกว่าออเดอร์จะปิด
+            $data += $this->sellerNetPayload();
+            // ขนาดของ + โบนัสร้าน (2026-12-16): ตัวเลือกตอนกดพร้อมส่ง / เพิ่มโบนัสระหว่างรอไรเดอร์ · null = ไม่ได้ส่งด้วยไรเดอร์
+            $data['rider_boost'] = $this->delivery_type === 'rider'
+                ? app(\App\Services\Rider\RiderSenderBoostService::class)->optionsFor($this, $job && ! $job->isTerminal() ? $job : null)
+                : null;
+            // ร้านเรียกไรเดอร์ใหม่เองได้ (2026-12-18): แอปแสดงปุ่ม แล้วส่ง action = call_rider
+            $data['can_call_rider'] = $viewerRole === 'seller' && $this->sellerCanCallRider();
+            // ⏱️ (2026-12-25) กำลังทำ: ระบบจะเรียกไรเดอร์ให้เองกี่โมง + ร้านกดเรียกก่อนเวลา / ขอเวลาเพิ่มได้ไหม
+            $data['rider_call_at'] = $this->isTimedPreparation() ? $this->rider_call_at?->toIso8601String() : null;
+            $data['can_call_rider_early'] = $viewerRole === 'seller' && $this->sellerCanCallRiderEarly();
+            $data['can_extend_prep'] = $viewerRole === 'seller' && $this->isTimedPreparation();
             $data['buyer'] = $buyer ? [
                 'id' => (int) $buyer->id,
                 'name' => $buyer->name,
                 'phone' => $contactVisible ? ($buyer->phone ?? null) : null,
+                // 🎓 ผู้ซื้อผ่านการอบรมผู้ซื้อ (ยังไม่ผ่าน = null)
+                'training_badge' => \App\Services\Classroom\TrainingBadge::for($buyer, 'buyer'),
             ] : null;
         }
 
@@ -817,6 +1048,33 @@ class FreshMarketOrder extends Model implements RiderDeliverable
         }
     }
 
+    /**
+     * ยอดที่ร้านได้รับจริงของออเดอร์นี้ (สูตรเดียวกับ FreshMarketService::sellerNetAfterRiderCosts)
+     *
+     * - ปิดออเดอร์แล้ว: seller_earning ถูกเขียนเป็นยอดสุทธิแล้ว → ใช้ตรงๆ (final)
+     * - ยังไม่ปิด + เงินพัก: seller_earning − โบนัสไรเดอร์ − ค่าส่งที่ร้านออกแทน (ไม่ติดลบ)
+     *
+     * @return array{seller_net: float, seller_net_final: bool, rider_bonus_amount: float, delivery_subsidy_amount: float}
+     */
+    public function sellerNetPayload(): array
+    {
+        $bonus = round(max(0.0, (float) $this->rider_bonus_amount), 2);
+        $subsidy = round(max(0.0, (float) $this->delivery_subsidy_amount), 2);
+        $final = $this->order_status === self::STATUS_COMPLETED;
+        $earning = round((float) $this->seller_earning, 2);
+
+        $net = (! $final && (bool) $this->settlement_deferred)
+            ? round(max(0.0, $earning - $bonus - $subsidy), 2)
+            : $earning;
+
+        return [
+            'seller_net' => $net,
+            'seller_net_final' => $final,
+            'rider_bonus_amount' => $bonus,
+            'delivery_subsidy_amount' => $subsidy,
+        ];
+    }
+
     // ===== RiderDeliverable =====
 
     /**
@@ -836,12 +1094,12 @@ class FreshMarketOrder extends Model implements RiderDeliverable
         $lng = $point['longitude'] ?? ($seller?->longitude ?? $listing?->longitude);
 
         return [
-            'name' => $seller?->shop_name ?? 'ร้านค้าตลาดสด',
-            'address' => $point['address'] ?? ($seller?->address ?: ($seller?->shop_name ?? 'ร้านค้าตลาดสด')),
+            'name' => $seller?->shop_name ?? 'ร้านค้าตลาดไทยพร้อม',
+            'address' => $point['address'] ?? ($seller?->address ?: ($seller?->shop_name ?? 'ร้านค้าตลาดไทยพร้อม')),
             'latitude' => (float) ($lat ?? 0),
             'longitude' => (float) ($lng ?? 0),
             'phone' => $seller?->phone ?: ($seller?->user?->phone ?? null),
-            'notes' => 'รับสินค้าออเดอร์ตลาดสด #'.$this->order_number,
+            'notes' => 'รับสินค้าออเดอร์ตลาดไทยพร้อม #'.$this->order_number,
         ];
     }
 
@@ -904,7 +1162,7 @@ class FreshMarketOrder extends Model implements RiderDeliverable
             ->values();
 
         if ($lines->isEmpty()) {
-            return 'สินค้าตลาดสด';
+            return 'สินค้าตลาดไทยพร้อม';
         }
 
         $summary = $lines->implode(', ');

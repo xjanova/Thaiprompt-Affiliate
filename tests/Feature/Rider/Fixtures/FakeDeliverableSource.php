@@ -88,6 +88,14 @@ class FakeDeliverableSource extends Model implements RiderDeliverable
         return $this->cfg()['customer_id'] ?? null;
     }
 
+    /**
+     * hook เสริมของ RiderJobService::accept — ออเดอร์ถูกยกเลิก/คืนเงินแล้ว (ตั้งด้วย config 'closed' => true)
+     */
+    public function riderSourceClosed(): bool
+    {
+        return (bool) ($this->cfg()['closed'] ?? false);
+    }
+
     public function onRiderJobStatusChanged(RiderJob $job, string $fromStatus): void
     {
         self::$hookCalls[] = [

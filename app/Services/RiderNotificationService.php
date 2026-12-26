@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Jobs\SendRiderPushJob;
+use App\Models\BrandErrand;
 use App\Models\FreshMarketOrder;
 use App\Models\Order;
 use App\Models\Rider;
@@ -203,16 +204,22 @@ class RiderNotificationService
             return;
         }
 
-        $earn = number_format((float) $job->rider_earnings, 0);
+        // รายได้รวมโบนัสร้าน (2026-12-16) — ร้านเพิ่มโบนัสระหว่างรอ = หัวข้อบอกว่าเพิ่มแล้ว · ของใหญ่บอกตั้งแต่แจ้งเตือน
+        $bonus = round(max(0.0, (float) $job->shop_bonus), 2);
+        $earn = number_format((float) $job->rider_earnings + $bonus, 0);
         $distance = number_format((float) $job->distance_km, 1);
         $cod = (float) $job->cod_amount > 0 ? ' • เก็บเงินปลายทาง ฿'.number_format((float) $job->cod_amount, 0) : '';
+        $size = DeliveryFeeCalculator::normalizePackageSize($job->package_size);
+        $sizeText = $size !== DeliveryFeeCalculator::DEFAULT_PACKAGE_SIZE ? ' • '.DeliveryFeeCalculator::packageSizeLabel($size) : '';
+        $bonusText = $bonus > 0 ? ' (รวมโบนัส ฿'.number_format($bonus, 0).')' : '';
+        $title = $job->bonus_raised_at !== null ? "ร้านเพิ่มโบนัส! รายได้ ฿{$earn}" : "งานใหม่ รายได้ ฿{$earn}";
 
         $this->notifyUsers(
             $userIds,
             'rider_job_offer',
-            "งานใหม่ รายได้ ฿{$earn}",
-            "{$job->job_type_text} ระยะ {$distance} กม.{$cod} — กดรับงานก่อนคนอื่น",
-            ['type' => 'rider_job_offer', 'job_id' => (int) $job->id, 'screen' => 'rider-jobs'],
+            $title,
+            "{$job->job_type_text} ระยะ {$distance} กม.{$sizeText}{$cod}{$bonusText} — กดรับงานก่อนคนอื่น",
+            ['type' => 'rider_job_offer', 'job_id' => (int) $job->id, 'screen' => 'rider-jobs', 'voice' => 'rider_new_job'],
             null,
             'high',
         );
@@ -224,15 +231,19 @@ class RiderNotificationService
      * @param  string|null  $buyerName  ชื่อย่อผู้ซื้อ (ชื่อต้น + อักษรแรกนามสกุล)
      * @param  int  $seconds  เหลือเวลาสิทธิ์รับงานก่อนคนอื่นกี่วินาที
      */
-    public function notifyRiderLockedOffer(Rider $rider, RiderJob $job, ?string $buyerName, int $seconds): void
+    public function notifyRiderLockedOffer(Rider $rider, RiderJob $job, ?string $buyerName, int $seconds, bool $fromStore = false): void
     {
         if (! $rider->user_id) {
             return;
         }
 
-        $earn = number_format((float) $job->rider_earnings, 0);
+        // รายได้ที่ไรเดอร์ได้จริง = ส่วนแบ่งค่าส่ง + โบนัสที่ร้านเติม
+        $earn = number_format((float) $job->rider_earnings + max(0.0, (float) $job->shop_bonus), 0);
         $distance = number_format((float) $job->distance_km, 1);
-        $who = $buyerName ? "ลูกค้าประจำ {$buyerName}" : 'ลูกค้าประจำของคุณ';
+        // $fromStore = ร้านเลือกไรเดอร์คนนี้เอง (2026-12-19) · ไม่งั้นผู้ซื้อล็อกด้วยหัวใจ
+        $who = $fromStore
+            ? ($buyerName ? "ร้าน {$buyerName}" : 'ร้านค้า')
+            : ($buyerName ? "ลูกค้าประจำ {$buyerName}" : 'ลูกค้าประจำของคุณ');
 
         $this->notifyUser(
             (int) $rider->user_id,
@@ -245,6 +256,7 @@ class RiderNotificationService
                 'screen' => 'rider-job-detail',
                 'locked' => true,
                 'offer_expires_at' => $job->preferred_until?->toIso8601String(),
+                'voice' => 'rider_new_job',
             ],
             null,
             'high',
@@ -288,6 +300,7 @@ class RiderNotificationService
             'delivering' => ['กำลังจัดส่ง', "ไรเดอร์กำลังนำส่งถึงคุณ งาน #{$job->job_number}"],
             'completed' => ['ส่งของสำเร็จ', "ไรเดอร์ส่งของเรียบร้อยแล้ว งาน #{$job->job_number}"],
             'released' => ['กำลังหาไรเดอร์ใหม่', "ไรเดอร์คนเดิมคืนงาน ระบบกำลังหาไรเดอร์คนใหม่ให้ งาน #{$job->job_number}"],
+            'gps_released' => ['กำลังหาไรเดอร์ใหม่', "ไรเดอร์คนเดิมขาดการติดต่อ ระบบกำลังหาไรเดอร์คนใหม่ให้ งาน #{$job->job_number}"],
             'reassigned' => ['เปลี่ยนไรเดอร์แล้ว', "ทีมงานเปลี่ยนไรเดอร์ผู้ส่งให้แล้ว งาน #{$job->job_number}"],
             'failed' => ['ส่งของไม่สำเร็จ', "ไรเดอร์ส่งของไม่สำเร็จ ทีมงานจะติดต่อกลับ งาน #{$job->job_number}"],
             'cancelled' => ['งานส่งถูกยกเลิก', "งานส่งของ #{$job->job_number} ถูกยกเลิกแล้ว"],
@@ -306,6 +319,17 @@ class RiderNotificationService
             default => [$title, $message],
         };
 
+        // 🥬 ตลาดไทยพร้อม (2026-12-23): ข้อความที่เดิมส่งแยกอีกชุดจาก FreshMarketOrderNotifier::riderEvent รวมไว้ที่นี่ — เหตุการณ์ละ 1 แจ้งเตือน
+        if (self::sourceKey($job) === 'fresh-market') {
+            // งานที่ส่งมอบด้วยรหัส/QR ระบบปิดออเดอร์ให้เอง → ไม่ต้องขอให้กดยืนยัน
+            if ($event === 'completed' && ! $job->handover_required) {
+                $message .= ' กรุณากดยืนยันรับสินค้าและให้คะแนนร้านกับไรเดอร์';
+                $sellerMessage .= ' รอลูกค้ายืนยันรับสินค้า ระบบจะโอนเงินให้หลังยืนยัน';
+            } elseif ($event === 'cancelled') {
+                $sellerMessage .= ' ทีมงานจะเรียกไรเดอร์ให้ใหม่';
+            }
+        }
+
         $base = [
             'type' => 'delivery_update',
             'event' => $event,
@@ -313,7 +337,8 @@ class RiderNotificationService
             'source_type' => $job->source_type ? class_basename($job->source_type) : null,
             'source_id' => $job->source_id ? (int) $job->source_id : null,
             'source' => self::sourceKey($job),
-            'order_id' => $job->source_id ? (int) $job->source_id : null,
+            'order_id' => self::appOrderId($job),
+            ...self::errandKey($job),
         ];
 
         $trackingUrl = $job->tracking_url;
@@ -337,17 +362,46 @@ class RiderNotificationService
             }
         }
 
+        // 🔊 เสียงน้องพร้อม (ที่เดียวสำหรับทั้งร้านค้าและตลาดไทยพร้อม — FreshMarketOrderNotifier::riderEvent ไม่ติดเสียงซ้ำ)
+        $buyerVoice = match ($event) {
+            'accepted' => ['voice' => 'buyer_rider_assigned'],
+            'picked_up' => ['voice' => 'buyer_rider_picked_up'],
+            'completed' => ['voice' => 'buyer_delivered'],
+            default => [],
+        };
+        $sellerVoice = $event === 'accepted' ? ['voice' => 'seller_rider_coming'] : [];
+
         if ($buyers !== []) {
-            $this->notifyUsers($buyers, 'delivery_update', $title, $message, array_merge($base, ['role' => 'buyer', 'screen' => 'order']), $trackingUrl);
+            $source = $job->deliverableSource();
+            $buyerUrl = $source instanceof BrandErrand ? route('taladsod.errands.show', $source) : $trackingUrl;
+            $this->notifyUsers($buyers, 'delivery_update', $title, $message, array_merge($base, ['role' => 'buyer', 'screen' => 'order'], $buyerVoice), $buyerUrl);
         }
 
         if ($sellers !== []) {
-            $this->notifyUsers($sellers, 'delivery_update', $sellerTitle, $sellerMessage, array_merge($base, ['role' => 'seller', 'screen' => 'merchant-order']), $trackingUrl);
+            $this->notifyUsers($sellers, 'delivery_update', $sellerTitle, $sellerMessage, array_merge($base, ['role' => 'seller', 'screen' => 'merchant-order'], $sellerVoice), $trackingUrl);
         }
     }
 
     /**
-     * ชนิดออเดอร์ต้นทางสำหรับแอป: shop (ร้านค้า) | fresh-market (ตลาดสด) | null
+     * เลขออเดอร์ให้แอปเปิดหน้า — งานฝากซื้อไม่มีหน้าออเดอร์ในแอป (ส่งเลขไปแอปจะเปิดออเดอร์ร้านค้าเลขเดียวกันผิดใบ)
+     */
+    public static function appOrderId(RiderJob $job): ?int
+    {
+        return $job->source_id && $job->job_type !== BrandErrand::JOB_TYPE ? (int) $job->source_id : null;
+    }
+
+    /**
+     * เลขใบฝากซื้อ — แอปผู้ซื้อใช้เปิดหน้ารายการฝากซื้อ (งานแบบอื่น = ไม่มีคีย์นี้)
+     *
+     * @return array{errand_id?: int}
+     */
+    public static function errandKey(RiderJob $job): array
+    {
+        return $job->source_id && $job->job_type === BrandErrand::JOB_TYPE ? ['errand_id' => (int) $job->source_id] : [];
+    }
+
+    /**
+     * ชนิดออเดอร์ต้นทางสำหรับแอป: shop (ร้านค้า) | fresh-market (ตลาดไทยพร้อม) | null
      */
     public static function sourceKey(RiderJob $job): ?string
     {

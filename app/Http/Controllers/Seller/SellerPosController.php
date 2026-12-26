@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Seller;
 
+use App\Exceptions\PosException;
 use App\Http\Controllers\Controller;
 use App\Models\PosAdvertisement;
 use App\Models\PosApiKey;
@@ -11,18 +12,35 @@ use App\Models\PosSession;
 use App\Models\PosSetting;
 use App\Models\PosTerminal;
 use App\Models\PosTransaction;
-use App\Models\PosTransactionItem;
 use App\Models\Product;
 use App\Models\VendorStore;
+use App\Services\Pos\PosCurrentStaffService;
+use App\Services\Pos\PosPlatformVatService;
+use App\Services\Pos\PosRefundService;
+use App\Services\Pos\PosSaleService;
+use App\Services\Pos\PosShiftService;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
+use Illuminate\Support\Facades\Log;
 
 class SellerPosController extends Controller
 {
+    public function __construct(private readonly PosCurrentStaffService $currentStaff) {}
+
     protected function getStore()
     {
-        return VendorStore::where('user_id', auth()->id())->firstOrFail();
+        return VendorStore::currentQuery((int) auth()->id())->firstOrFail();
+    }
+
+    /**
+     * บิลขายหน้าร้านที่นับเป็นยอดขาย — ไม่นับบิลที่ยกเลิกหรือคืนเงินแล้ว
+     */
+    protected function completedSales(VendorStore|int $store): Builder
+    {
+        return PosTransaction::query()
+            ->where('store_id', $store instanceof VendorStore ? $store->id : $store)
+            ->completed();
     }
 
     /**
@@ -50,11 +68,21 @@ class SellerPosController extends Controller
             'active_devices' => PosDevice::where('store_id', $store->id)->active()->count(),
             'online_devices' => PosDevice::where('store_id', $store->id)->online()->count(),
             'active_sessions' => PosSession::whereHas('posDevice', fn ($q) => $q->where('store_id', $store->id))->open()->count(),
-            'today_transactions' => PosTransaction::where('store_id', $store->id)->whereDate('transaction_date', today())->count(),
-            'today_sales' => PosTransaction::where('store_id', $store->id)->whereDate('transaction_date', today())->sum('total_amount'),
-            'month_transactions' => PosTransaction::where('store_id', $store->id)->whereMonth('transaction_date', now()->month)->count(),
-            'month_sales' => PosTransaction::where('store_id', $store->id)->whereMonth('transaction_date', now()->month)->sum('total_amount'),
+            'today_transactions' => $this->completedSales($store)->whereDate('transaction_date', today())->count(),
+            'today_sales' => $this->completedSales($store)->whereDate('transaction_date', today())->sum('total_amount'),
+            // 🐛 แก้ 2026-12-18: เดิมกรองแค่เดือน (whereMonth) → ยอด "เดือนนี้" รวมเดือนเดียวกันของปีก่อน ๆ ด้วย
+            'month_transactions' => $this->completedSales($store)->whereYear('transaction_date', now()->year)->whereMonth('transaction_date', now()->month)->count(),
+            'month_sales' => $this->completedSales($store)->whereYear('transaction_date', now()->year)->whereMonth('transaction_date', now()->month)->sum('total_amount'),
         ];
+
+        // 🧾 VAT ที่แพลตฟอร์มหักจากยอดขายหน้าร้าน และเงินที่ร้านได้จริง (เฉพาะบิลที่สำเร็จ)
+        $vatToday = PosPlatformVatService::summarize(PosTransaction::where('store_id', $store->id)->whereDate('transaction_date', today()));
+        $vatMonth = PosPlatformVatService::summarize(PosTransaction::where('store_id', $store->id)->whereYear('transaction_date', now()->year)->whereMonth('transaction_date', now()->month));
+        $stats['today_vat'] = $vatToday['vat'];
+        $stats['today_net'] = $vatToday['net'];
+        $stats['month_vat'] = $vatMonth['vat'];
+        $stats['month_net'] = $vatMonth['net'];
+        $stats['vat_config'] = app(PosPlatformVatService::class)->displayConfig($store);
 
         $recentTransactions = PosTransaction::where('store_id', $store->id)
             ->with(['posDevice', 'user'])
@@ -89,10 +117,10 @@ class SellerPosController extends Controller
         $device->load(['sessions.user', 'transactions']);
 
         $stats = [
-            'total_transactions' => $device->transactions()->count(),
-            'today_transactions' => $device->transactions()->whereDate('transaction_date', today())->count(),
-            'total_sales' => $device->transactions()->sum('total_amount'),
-            'today_sales' => $device->transactions()->whereDate('transaction_date', today())->sum('total_amount'),
+            'total_transactions' => $device->transactions()->completed()->count(),
+            'today_transactions' => $device->transactions()->completed()->whereDate('transaction_date', today())->count(),
+            'total_sales' => $device->transactions()->completed()->sum('total_amount'),
+            'today_sales' => $device->transactions()->completed()->whereDate('transaction_date', today())->sum('total_amount'),
             'active_session' => $device->sessions()->open()->first(),
         ];
 
@@ -105,7 +133,7 @@ class SellerPosController extends Controller
         $store = $this->getStore();
 
         $query = PosTransaction::where('store_id', $store->id)
-            ->with(['posDevice', 'user', 'items'])
+            ->with(['posDevice', 'user', 'staff.employee', 'items'])
             ->latest('transaction_date');
 
         // ใช้ filled() — ตัวเลือก "ทั้งหมด" ส่งค่าว่างมา (has() จะกรองเป็น IS NULL จนไม่เจออะไรเลย)
@@ -121,8 +149,9 @@ class SellerPosController extends Controller
             $query->whereDate('transaction_date', '<=', $request->date_to);
         }
 
-        // สรุปยอดตามตัวกรองปัจจุบัน (ทุกหน้า ไม่ใช่เฉพาะหน้าที่แสดง)
-        $summaryRows = (clone $query)->setEagerLoads([])->reorder()
+        // สรุปยอดตามตัวกรองปัจจุบัน (ทุกหน้า ไม่ใช่เฉพาะหน้าที่แสดง) — ไม่นับบิลที่คืนเงิน/ยกเลิก
+        $refunded = (clone $query)->setEagerLoads([])->reorder()->whereIn('status', ['refunded', 'void']);
+        $summaryRows = (clone $query)->setEagerLoads([])->reorder()->completed()
             ->select('payment_method')
             ->selectRaw('COUNT(*) as cnt, COALESCE(SUM(total_amount),0) as total')
             ->groupBy('payment_method')
@@ -133,6 +162,14 @@ class SellerPosController extends Controller
             'by_method' => $summaryRows->mapWithKeys(fn ($r) => [$r->payment_method => ['count' => (int) $r->cnt, 'total' => round((float) $r->total, 2)]])->all(),
         ];
 
+        // VAT ที่แพลตฟอร์มหัก + เงินที่ร้านได้จริง ตามตัวกรองเดียวกัน (เฉพาะบิลที่สำเร็จ)
+        $vat = PosPlatformVatService::summarize($query);
+        $summary['refunded_count'] = (clone $refunded)->count();
+        $summary['refunded_total'] = round((float) (clone $refunded)->sum('total_amount'), 2);
+        $summary['completed_sales'] = $vat['sales'];
+        $summary['vat_withheld'] = $vat['vat'];
+        $summary['shop_net'] = $vat['net'];
+
         $transactions = $query->paginate(20)->withQueryString();
 
         $devices = PosDevice::where('store_id', $store->id)->get();
@@ -140,13 +177,21 @@ class SellerPosController extends Controller
         return view('seller.pos.transactions.index', compact('transactions', 'devices', 'summary'));
     }
 
-    public function transactionShow(PosTransaction $transaction)
+    public function transactionShow(Request $request, PosTransaction $transaction, PosRefundService $refunds)
     {
         $this->ensureStoreOwns($transaction->store_id);
 
-        $transaction->load(['posDevice', 'posSession', 'user', 'items.product']);
+        $transaction->load(['posDevice', 'posSession', 'user', 'staff.employee', 'items.product', 'refundSession.posDevice', 'refundStaff.employee', 'approvedBy']);
 
-        return view('seller.pos.transactions.show', compact('transaction'));
+        // กติกาเดียวกับ PosCashierController::refund() — ไม่มีใครลงเวลา เจ้าของร้านใช้ PIN กระเป๋าเงินยืนยันได้
+        $device = PosDevice::withTrashed()->find($transaction->pos_device_id);
+        $staff = $device ? $this->currentStaff->inBrowser($request, $device) : null;
+        $refundConfirm = $this->currentStaff->ownerConfirm($request->user(), $staff, $device, 'คืนเงิน');
+        $canRefund = $transaction->canBeRefunded()
+            && ($refundConfirm['pin'] ?? $this->currentStaff->can($staff, $device, 'refund'));
+        $refundSessions = $canRefund ? $refunds->payableSessions($transaction, $request->user()) : collect();
+
+        return view('seller.pos.transactions.show', compact('transaction', 'canRefund', 'refundConfirm', 'refundSessions', 'staff'));
     }
 
     // Sessions
@@ -172,13 +217,14 @@ class SellerPosController extends Controller
         return view('seller.pos.sessions.index', compact('sessions', 'devices'));
     }
 
-    public function sessionShow(PosSession $session)
+    public function sessionShow(PosSession $session, PosShiftService $shifts)
     {
         $this->ensureStoreOwns($session->posDevice?->store_id);
 
-        $session->load(['posDevice', 'user', 'transactions']);
+        $session->load(['posDevice', 'user', 'transactions' => fn ($q) => $q->with(['staff.employee', 'user'])->latest('transaction_date')]);
+        $report = $shifts->report($session);
 
-        return view('seller.pos.sessions.show', compact('session'));
+        return view('seller.pos.sessions.show', compact('session', 'report'));
     }
 
     // Settings
@@ -201,30 +247,21 @@ class SellerPosController extends Controller
             'store_display_name' => 'nullable|string|max:255',
             'receipt_header' => 'nullable|string|max:255',
             'receipt_footer' => 'nullable|string|max:255',
-            'tax_enabled' => 'boolean',
-            'tax_percentage' => 'nullable|numeric|min:0|max:100',
-            'tax_inclusive' => 'boolean',
+            // tax_enabled / tax_percentage / tax_inclusive ไม่รับจากฟอร์มแล้ว — VAT ขายหน้าร้านแพลตฟอร์มเป็นผู้กำหนด
+            // (รวมในราคา 7% หักจากเงินร้านแล้วนำส่งแทน · ตลาดไทยพร้อมไม่มี VAT) ดู PosPlatformVatService
             'tax_id_number' => 'nullable|string|max:50',
             'service_charge_enabled' => 'boolean',
             'service_charge_percentage' => 'nullable|numeric|min:0|max:100',
             'allow_discounts' => 'boolean',
             'max_discount_percentage' => 'nullable|numeric|min:0|max:100',
-            'require_manager_approval' => 'boolean',
-            'manager_approval_threshold' => 'nullable|numeric|min:0|max:100',
             'enabled_payment_methods' => 'nullable|array',
             'enabled_payment_methods.*' => 'in:cash,card,qr,bank_transfer,other',
             'auto_print_receipt' => 'boolean',
             'receipt_size' => 'nullable|in:58mm,80mm',
-            'receipt_copies' => 'nullable|integer|min:1|max:5',
             'dual_screen_enabled' => 'boolean',
             'show_product_images' => 'boolean',
             'show_stock_levels' => 'boolean',
-            'theme_color' => ['nullable', 'regex:/^#[0-9a-fA-F]{6}$/'],
-            'offline_mode_enabled' => 'boolean',
-            'real_time_stock_sync' => 'boolean',
-            'low_stock_warning' => 'boolean',
-            'low_stock_threshold' => 'nullable|integer|min:0',
-            'prevent_negative_stock' => 'boolean',
+            // ค่าที่ไม่มีหน้าไหนอ่าน (ออฟไลน์ · ซิงก์สต็อก · เตือนใกล้หมด · ผู้จัดการอนุมัติ · สำเนา · สีธีม) ไม่รับแล้ว (2026-12-23)
             'require_cash_management' => 'boolean',
         ]);
 
@@ -325,7 +362,7 @@ class SellerPosController extends Controller
             'title' => 'required|string|max:255',
             'description' => 'nullable|string',
             'type' => 'required|in:image,video,html,promotion',
-            'image' => 'nullable|image|max:5120',
+            'image' => 'nullable|image|mimes:jpg,jpeg,png,webp,gif|max:5120',
             'duration_seconds' => 'required|integer|min:1|max:300',
             'order' => 'nullable|integer|min:0',
             'is_active' => 'boolean',
@@ -334,7 +371,7 @@ class SellerPosController extends Controller
         $validated['store_id'] = $store->id;
 
         if ($request->hasFile('image')) {
-            $validated['image_url'] = $request->file('image')->store('pos/advertisements', 'public');
+            $validated['image_url'] = app(\App\Services\ImageUploadService::class)->storeCompressed($request->file('image'), 'pos/advertisements');
         }
 
         $advertisement = PosAdvertisement::create($validated);
@@ -354,7 +391,7 @@ class SellerPosController extends Controller
             'title' => 'required|string|max:255',
             'description' => 'nullable|string',
             'type' => 'required|in:image,video,html,promotion',
-            'image' => 'nullable|image|max:5120',
+            'image' => 'nullable|image|mimes:jpg,jpeg,png,webp,gif|max:5120',
             'duration_seconds' => 'required|integer|min:1|max:300',
             'order' => 'nullable|integer|min:0',
             'is_active' => 'boolean',
@@ -362,7 +399,7 @@ class SellerPosController extends Controller
 
         if ($request->hasFile('image')) {
             $oldPath = $advertisement->image_url;
-            $validated['image_url'] = $request->file('image')->store('pos/advertisements', 'public');
+            $validated['image_url'] = app(\App\Services\ImageUploadService::class)->storeCompressed($request->file('image'), 'pos/advertisements');
 
             // ลบไฟล์รูปเดิม (เฉพาะไฟล์ในดิสก์ของเรา ไม่ใช่ URL ภายนอก)
             if ($oldPath && ! str_starts_with($oldPath, 'http')) {
@@ -410,6 +447,7 @@ class SellerPosController extends Controller
             [$dateFrom, $dateTo] = [$dateTo->copy()->startOfDay(), $dateFrom->copy()->endOfDay()];
         }
 
+        // ทุกยอดในรายงานไม่นับบิลที่ยกเลิกหรือคืนเงินแล้ว
         $analytics = [
             'sales_by_device' => $this->getSalesByDevice($store->id, $dateFrom, $dateTo),
             'sales_by_payment' => $this->getSalesByPayment($store->id, $dateFrom, $dateTo),
@@ -427,7 +465,9 @@ class SellerPosController extends Controller
             ->select('pos_devices.*')
             ->selectRaw('COUNT(pos_transactions.id) as transaction_count')
             ->selectRaw('SUM(pos_transactions.total_amount) as total_sales')
-            ->leftJoin('pos_transactions', 'pos_devices.id', '=', 'pos_transactions.pos_device_id')
+            ->join('pos_transactions', 'pos_devices.id', '=', 'pos_transactions.pos_device_id')
+            ->where('pos_transactions.status', 'completed')
+            ->whereNull('pos_transactions.deleted_at')
             ->whereBetween('pos_transactions.transaction_date', [$dateFrom, $dateTo])
             ->groupBy('pos_devices.id')
             ->get();
@@ -435,7 +475,7 @@ class SellerPosController extends Controller
 
     protected function getSalesByPayment($storeId, $dateFrom, $dateTo)
     {
-        return PosTransaction::where('store_id', $storeId)
+        return $this->completedSales($storeId)
             ->whereBetween('transaction_date', [$dateFrom, $dateTo])
             ->select('payment_method')
             ->selectRaw('COUNT(*) as count')
@@ -449,6 +489,8 @@ class SellerPosController extends Controller
         return DB::table('pos_transaction_items')
             ->join('pos_transactions', 'pos_transaction_items.pos_transaction_id', '=', 'pos_transactions.id')
             ->where('pos_transactions.store_id', $storeId)
+            ->where('pos_transactions.status', 'completed')
+            ->whereNull('pos_transactions.deleted_at')
             ->whereBetween('pos_transactions.transaction_date', [$dateFrom, $dateTo])
             ->select(
                 'pos_transaction_items.product_name',
@@ -463,7 +505,7 @@ class SellerPosController extends Controller
 
     protected function getHourlySales($storeId, $dateFrom, $dateTo)
     {
-        return PosTransaction::where('store_id', $storeId)
+        return $this->completedSales($storeId)
             ->whereBetween('transaction_date', [$dateFrom, $dateTo])
             ->selectRaw('HOUR(transaction_date) as hour')
             ->selectRaw('COUNT(*) as count')
@@ -473,8 +515,10 @@ class SellerPosController extends Controller
             ->get();
     }
 
-    // POS Terminal (Cashier Interface)
-    public function terminal()
+    /**
+     * หน้าขายหน้าร้านของผู้ขาย — ต้องมีกะเปิดอยู่ก่อนขาย (ร้านที่เปิดการจัดการเงินสดไว้ต้องใส่เงินสดเริ่มต้น)
+     */
+    public function terminal(Request $request, PosShiftService $shifts)
     {
         $store = $this->getStore();
 
@@ -486,166 +530,119 @@ class SellerPosController extends Controller
                 'device_name' => 'Web POS - '.auth()->user()->name,
             ],
             [
-                'device_key' => Str::random(32),
                 'is_active' => true,
                 'is_online' => true,
                 'subscription_status' => 'active',
             ]
         );
 
-        // Get or create active session
-        $session = PosSession::firstOrCreate(
-            [
-                'pos_device_id' => $device->id,
-                'user_id' => auth()->id(),
-                'status' => 'open',
-            ],
-            [
-                'opened_at' => now(),
-                'opening_cash' => 0,
-            ]
-        );
-
-        // Get products for the store
-        $products = Product::where('store_id', $store->id)
-            ->where('is_active', true)
-            ->where('stock_status', '!=', 'out_of_stock')
-            ->with('category')
-            ->get();
-
-        // Get categories
-        $categories = $products->pluck('category')->unique('id')->filter();
-
-        // Get POS settings
+        // ค่าตั้ง POS ของร้าน
         $settings = PosSetting::firstOrCreate(
             ['store_id' => $store->id],
             PosSetting::make()->getDefaultSettings()
         );
 
-        return view('seller.pos.terminal', compact('device', 'session', 'products', 'categories', 'settings', 'store'));
+        $session = $shifts->openFor($device, $request->user());
+        if (! $session) {
+            if ($settings->require_cash_management) {
+                return redirect()->route('pos.session.open', ['device_code' => $device->device_code, 'from' => 'terminal']);
+            }
+
+            [$session] = $shifts->open($device, $request->user(), 0);
+        }
+
+        // Get products for the store
+        $products = Product::where('store_id', $store->id)
+            ->where('is_active', true)
+            ->where('stock_status', '!=', 'out_of_stock')
+            ->sellableRows()
+            ->with(['category', 'parentProduct'])
+            ->get();
+
+        // Get categories
+        $categories = $products->pluck('category')->unique('id')->filter();
+
+        // 🏪 ราคาขายหน้าร้าน = ราคาร้าน (ไม่มี GP) · VAT รวมในราคาแล้ว แพลตฟอร์มหักจากเงินร้านแล้วนำส่งแทน
+        $vatService = app(PosPlatformVatService::class);
+        $posPrices = $products->mapWithKeys(fn ($p) => [$p->id => $vatService->unitPrice($p)])->all();
+        $vatConfig = $vatService->displayConfig($store);
+
+        // พนักงานที่ลงเวลาใช้เครื่องนี้อยู่ — บิลจะบันทึกเป็นชื่อเขา
+        $currentStaff = $this->currentStaff->onDevice($request, $device);
+        $canDiscount = $this->currentStaff->can($currentStaff, $device, 'discount');
+        $drawerConfirm = $this->currentStaff->ownerConfirm(
+            $request->user(), $this->currentStaff->inBrowser($request, $device), $device, 'เปิดลิ้นชักเงิน',
+        );
+
+        return view('seller.pos.terminal', compact(
+            'device', 'session', 'products', 'categories', 'settings', 'store', 'posPrices', 'vatConfig',
+            'currentStaff', 'canDiscount', 'drawerConfirm',
+        ));
     }
 
-    // Create transaction via POS Terminal
-    public function createTransaction(Request $request)
+    /**
+     * บันทึกการขาย — ราคา ส่วนลด ยอดรับ เลขใบเสร็จ และกันบิลซ้ำ อยู่ที่ PosSaleService (ใช้ร่วมกับหน้าแคชเชียร์)
+     */
+    public function createTransaction(Request $request, PosSaleService $sales)
     {
         $store = $this->getStore();
 
         $validated = $request->validate([
             'device_id' => 'required|exists:pos_devices,id',
             'session_id' => 'required|exists:pos_sessions,id',
+            'client_sale_id' => 'nullable|string|max:64',
             'items' => 'required|array|min:1',
             'items.*.product_id' => 'required|exists:products,id',
             // คอลัมน์ pos_transaction_items.quantity เป็น int → รับเฉพาะจำนวนเต็ม
             'items.*.quantity' => 'required|integer|min:1',
-            'items.*.unit_price' => 'required|numeric|min:0',
+            // ราคาต่อหน่วยที่หน้าจอส่งมาไม่ถูกใช้ — เซิร์ฟเวอร์อ่านราคาร้านจากฐานข้อมูลเอง (เก็บ rule ไว้ให้แอปเก่าส่งได้)
+            'items.*.unit_price' => 'nullable|numeric|min:0',
             'items.*.discount' => 'nullable|numeric|min:0',
-            'subtotal' => 'required|numeric|min:0',
+            'subtotal' => 'nullable|numeric|min:0',
             'discount_amount' => 'nullable|numeric|min:0',
+            // VAT คิดที่เซิร์ฟเวอร์ (รวมในราคาแล้ว) ค่าที่ส่งมาไม่ถูกใช้
             'tax_amount' => 'nullable|numeric|min:0',
             'total_amount' => 'required|numeric|min:0',
             'payment_method' => 'required|in:cash,card,qr,bank_transfer,other',
             'payment_amount' => 'required|numeric|min:0',
+            'payment_confirmed' => 'nullable|boolean',
             'customer_name' => 'nullable|string|max:255',
             'customer_phone' => 'nullable|string|max:20',
-            'notes' => 'nullable|string',
+            'notes' => 'nullable|string|max:500',
         ]);
 
-        // 🔒 (2026-09-25) กัน IDOR: อุปกรณ์ / เซสชัน / สินค้า ต้องเป็นของร้านนี้เท่านั้น
-        //    (เดิมตรวจแค่ว่า id มีอยู่ในระบบ → ขายสินค้า/ตัดสต็อกของร้านอื่นได้)
-        $deviceOk = PosDevice::where('id', $validated['device_id'])->where('store_id', $store->id)->exists();
-        $sessionOk = PosSession::where('id', $validated['session_id'])
-            ->where('pos_device_id', $validated['device_id'])
-            ->exists();
-        $productIds = collect($validated['items'])->pluck('product_id')->unique();
-        $ownProducts = Product::whereIn('id', $productIds)->where('store_id', $store->id)->count();
-
-        if (! $deviceOk || ! $sessionOk || $ownProducts !== $productIds->count()) {
-            return response()->json([
-                'success' => false,
-                'code' => 'NOT_YOUR_STORE',
-                'message' => 'มีอุปกรณ์หรือสินค้าที่ไม่ใช่ของร้านคุณในรายการขาย',
-            ], 403);
-        }
+        $device = PosDevice::findOrFail($validated['device_id']);
+        $session = PosSession::findOrFail($validated['session_id']);
 
         try {
-            DB::beginTransaction();
-
-            // Create transaction
-            $transaction = PosTransaction::create([
-                'store_id' => $store->id,
-                'pos_device_id' => $validated['device_id'],
-                'pos_session_id' => $validated['session_id'],
-                'user_id' => auth()->id(),
-                'transaction_code' => 'POS-'.strtoupper(Str::random(8)),
-                'receipt_number' => $this->generateReceiptNumber($store->id),
-                'transaction_date' => now(),
-                'subtotal' => $validated['subtotal'],
-                'discount_amount' => $validated['discount_amount'] ?? 0,
-                'tax_amount' => $validated['tax_amount'] ?? 0,
-                'total_amount' => $validated['total_amount'],
-                'payment_method' => $validated['payment_method'],
-                // คอลัมน์จริงชื่อ amount_paid (payment_amount ไม่อยู่ใน fillable → เดิมถูกทิ้งเงียบ ๆ)
-                'amount_paid' => $validated['payment_amount'],
-                'change_amount' => max(0, round($validated['payment_amount'] - $validated['total_amount'], 2)),
-                // enum ของ payment_status คือ completed|refunded|partial_refund|void ('paid' ทำให้ insert พังบน MySQL strict)
-                'payment_status' => 'completed',
-                'status' => 'completed',
-                'total_items' => count($validated['items']),
-                'total_quantity' => (int) collect($validated['items'])->sum('quantity'),
-                'customer_name' => $validated['customer_name'] ?? null,
-                'customer_phone' => $validated['customer_phone'] ?? null,
-                'notes' => $validated['notes'] ?? null,
-            ]);
-
-            // Create transaction items
-            foreach ($validated['items'] as $item) {
-                // ล็อกแถวสินค้าระหว่างตัดสต็อก (กันขายพร้อมกันหลายเครื่องแล้วสต็อกเพี้ยน)
-                $product = Product::whereKey($item['product_id'])->lockForUpdate()->first();
-                $lineSubtotal = round($item['quantity'] * $item['unit_price'], 2);
-                $lineDiscount = round((float) ($item['discount'] ?? 0), 2);
-
-                PosTransactionItem::create([
-                    'pos_transaction_id' => $transaction->id,
-                    'product_id' => $item['product_id'],
-                    'product_name' => $product->name,
-                    'product_sku' => $product->sku,
-                    'product_barcode' => $product->barcode,
-                    'quantity' => $item['quantity'],
-                    'unit_price' => $item['unit_price'],
-                    // original_price เป็น NOT NULL — เดิมไม่ได้ส่งมา ทำให้บันทึกการขายพังทุกครั้ง
-                    'original_price' => $product->price ?? $item['unit_price'],
-                    // คอลัมน์จริงคือ discount_amount / tax_amount (เดิมใช้ discount / tax ที่ไม่อยู่ใน fillable)
-                    'discount_amount' => $lineDiscount,
-                    'subtotal' => $lineSubtotal,
-                    'tax_amount' => 0,
-                    'total' => round($lineSubtotal - $lineDiscount, 2),
-                ]);
-
-                // Update stock
-                if ($product->track_inventory) {
-                    $product->decrement('stock_quantity', $item['quantity']);
-
-                    // Update stock status — enum มีแค่ in_stock|out_of_stock|on_backorder ('low_stock' ทำให้ insert พัง)
-                    if ($product->stock_quantity <= 0) {
-                        $product->update(['stock_status' => 'out_of_stock']);
-                    }
-                }
+            // 🔒 (2026-09-25) กัน IDOR: อุปกรณ์/เซสชันต้องเป็นของร้านนี้ (สินค้าตรวจใน PosSaleService)
+            if ((int) $device->store_id !== (int) $store->id || (int) $session->pos_device_id !== $device->id) {
+                throw new PosException(PosException::NOT_YOUR_STORE, 'มีอุปกรณ์หรือสินค้าที่ไม่ใช่ของร้านคุณในรายการขาย', 403);
             }
 
-            DB::commit();
+            $sale = [
+                'items' => array_map(fn ($item) => [
+                    'product_id' => $item['product_id'],
+                    'quantity' => $item['quantity'],
+                    'discount_amount' => $item['discount'] ?? 0,
+                ], $validated['items']),
+                'expected_total' => $validated['total_amount'],
+                'amount_paid' => $validated['payment_amount'],
+            ] + $validated;
 
-            return response()->json([
-                'success' => true,
-                'message' => 'บันทึกการขายสำเร็จ',
-                'transaction' => $transaction->load('items'),
-                'receipt_url' => route('seller.pos.receipt', $transaction),
-            ]);
+            $staff = $this->currentStaff->onDevice($request, $device);
+            $this->currentStaff->assertCanSell($staff, $device, $sale);
 
-        } catch (\Exception $e) {
-            DB::rollBack();
+            if ($validated['payment_method'] !== 'cash' && isset($validated['payment_confirmed']) && ! $request->boolean('payment_confirmed')) {
+                throw new PosException(PosException::PAYMENT_NOT_CONFIRMED, 'กรุณาติ๊ก "ได้รับเงินแล้ว" ก่อนบันทึกการขาย');
+            }
 
+            ['transaction' => $transaction, 'duplicate' => $duplicate] = $sales->sell($device, $session, $request->user(), $staff, $sale);
+        } catch (PosException $e) {
+            return $e->toResponse();
+        } catch (\Throwable $e) {
             // ไม่ส่งข้อความ exception ดิบกลับไปหน้าเว็บ — เก็บลง log แทน
-            \Illuminate\Support\Facades\Log::error('Seller POS createTransaction failed', [
+            Log::error('Seller POS createTransaction failed', [
                 'store_id' => $store->id,
                 'user_id' => auth()->id(),
                 'error' => $e->getMessage(),
@@ -657,32 +654,26 @@ class SellerPosController extends Controller
                 'message' => 'บันทึกการขายไม่สำเร็จ กรุณาลองใหม่อีกครั้ง',
             ], 500);
         }
-    }
 
-    protected function generateReceiptNumber($storeId)
-    {
-        $lastTransaction = PosTransaction::where('store_id', $storeId)
-            ->whereDate('created_at', today())
-            ->latest()
-            ->first();
+        $transaction->refresh();
 
-        if ($lastTransaction && $lastTransaction->receipt_number) {
-            $lastNumber = (int) substr($lastTransaction->receipt_number, -6);
-            $newNumber = $lastNumber + 1;
-        } else {
-            $newNumber = 1;
-        }
-
-        // receipt_number เป็น unique ทั้งตาราง → ต้องใส่รหัสร้านด้วย
-        // (เดิมร้านที่สองของวันได้เลขซ้ำกับร้านแรก แล้วบันทึกการขายพัง)
-        return 'RCP-'.$storeId.'-'.date('Ymd').'-'.str_pad($newNumber, 6, '0', STR_PAD_LEFT);
+        return response()->json([
+            'success' => true,
+            'duplicate' => $duplicate,
+            'message' => $duplicate ? $sales->duplicateMessage($transaction) : 'บันทึกการขายสำเร็จ',
+            'transaction' => $transaction->load('items'),
+            // VAT ที่แพลตฟอร์มหักจากเงินร้าน และเงินที่ร้านได้จริงของบิลนี้
+            'vat_withheld' => $transaction->vatWithheld(),
+            'shop_net' => $transaction->shopNetAmount(),
+            'receipt_url' => route('seller.pos.receipt', $transaction),
+        ]);
     }
 
     // Receipt view
     public function receipt(PosTransaction $transaction)
     {
         $this->ensureStoreOwns($transaction->store_id);
-        $transaction->load(['items.product', 'store', 'user']);
+        $transaction->load(['items.product', 'store', 'user', 'staff.employee']);
 
         return view('seller.pos.receipt', compact('transaction'));
     }
@@ -695,12 +686,17 @@ class SellerPosController extends Controller
 
         $products = Product::where('store_id', $store->id)
             ->where('is_active', true)
-            ->where(function ($query) use ($search) {
-                $query->where('name', 'like', "%{$search}%")
-                    ->orWhere('sku', 'like', "%{$search}%");
-            })
+            ->sellableRows()
+            ->posSearch($search)
             ->limit(20)
             ->get();
+
+        // ราคาที่ขายหน้าร้าน = ราคาร้าน (คีย์ price เดิมเพื่อไม่ให้หน้าจอเก่าพัง · online_price ไว้ดูอ้างอิง)
+        $vatService = app(PosPlatformVatService::class);
+        $products->each(function (Product $p) use ($vatService) {
+            $p->setAttribute('online_price', round((float) $p->price, 2));
+            $p->setAttribute('price', $vatService->unitPrice($p));
+        });
 
         return response()->json($products);
     }
@@ -743,29 +739,15 @@ class SellerPosController extends Controller
     }
 
     /**
-     * สร้าง API Key ใหม่สำหรับ POS Terminal
+     * สร้าง API Key ใหม่ — ปิดไว้ (2026-12-23)
+     *
+     * โปรแกรม POS บนคอมพิวเตอร์เปิดใช้กับฐานข้อมูลปัจจุบันไม่ได้ (Api\V1\PosTerminalController::activate ค้นคอลัมน์ที่ไม่มีจริง)
+     * เจ้าของยังไม่ตัดสินใจว่าจะทำต่อ → ไม่ให้ร้านได้ Key ที่ใช้ไม่ได้ · Key เดิมยังบล็อก/ลบได้
      */
-    public function createApiKey(Request $request)
+    public function createApiKey()
     {
-        $store = $this->getStore();
-
-        $validated = $request->validate([
-            'name' => 'nullable|string|max:255',
-            'description' => 'nullable|string|max:500',
-        ]);
-
-        // สร้าง API Key
-        $apiKey = PosApiKey::create([
-            'shop_id' => $store->id,
-            // VendorStore ไม่มี relation apiKeys() → นับจากตารางตรง ๆ (เดิม 500 เมื่อไม่กรอกชื่อ)
-            'name' => $validated['name'] ?? 'POS Terminal '.(PosApiKey::where('shop_id', $store->id)->count() + 1),
-            'description' => $validated['description'] ?? null,
-            'is_active' => true,
-            'is_blocked' => false,
-        ]);
-
-        return back()->with('success', 'สร้าง API Key สำเร็จ! คัดลอก Key นี้ไปใส่ในโปรแกรม POS')
-            ->with('new_api_key', $apiKey->key);
+        return redirect()->route('seller.pos.terminals')
+            ->with('error', 'ยังไม่เปิดให้เชื่อมโปรแกรม POS บนคอมพิวเตอร์ ตอนนี้ขายหน้าร้านผ่านหน้าขายบนเว็บได้เลย');
     }
 
     /**

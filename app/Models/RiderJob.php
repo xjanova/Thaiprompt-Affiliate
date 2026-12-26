@@ -3,8 +3,8 @@
 namespace App\Models;
 
 use App\Contracts\RiderDeliverable;
+use App\Exceptions\RiderJobException;
 use App\Services\DeliveryFeeCalculator;
-use App\Support\Rider\ClientAppBuild;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -101,6 +101,46 @@ class RiderJob extends Model
     public const RIDER_FAILURE_REASONS = ['customer_unreachable', 'wrong_address', 'customer_refused', 'item_damaged', 'other'];
 
     /**
+     * 🛵 (เจ้าของตัดสิน 2026-12-19 ข้อ 9) งานล้มเพราะฝั่งลูกค้า → ค่าวิ่งครึ่งหนึ่งหักจากเงินคืนลูกค้าก่อน
+     *    สาเหตุอื่น (สินค้าเสียหาย/อื่นๆ/ออเดอร์ถูกยกเลิก/แอดมินปิดงาน) → แพลตฟอร์มจ่าย
+     */
+    public const CUSTOMER_FAULT_REASONS = ['customer_unreachable', 'wrong_address', 'customer_refused'];
+
+    /**
+     * ค่าวิ่งครึ่งหนึ่งของงานที่ล้มหลังรับของแล้ว (ไม่รวมโบนัสจากร้าน) — งานอื่น = 0
+     */
+    public function failedHalfFee(): float
+    {
+        if ($this->status !== 'failed' || $this->picked_up_at === null || ! $this->rider_id) {
+            return 0.0;
+        }
+
+        return round(max(0.0, (float) $this->rider_earnings) / 2, 2);
+    }
+
+    /**
+     * ค่าวิ่งครึ่งหนึ่งที่เข้ากระเป๋าไรเดอร์แล้วจริงของงานนี้ (อ่านจากรายการกระเป๋า ไม่ใช่ยอดคำนวณ)
+     *
+     * งานที่ภายหลังปิดเป็นส่งสำเร็จ = 0 (เงินครึ่งนั้นรวมอยู่ในรายได้เต็มของงานแล้ว)
+     */
+    public function failedHalfFeePaid(): float
+    {
+        if ($this->status !== 'failed' || $this->picked_up_at === null || ! $this->rider_id) {
+            return 0.0;
+        }
+
+        return app(\App\Services\RiderEarningService::class)->failedHalfPaid($this);
+    }
+
+    /**
+     * งานล้มเพราะฝั่งลูกค้า (ติดต่อไม่ได้/ที่อยู่ผิด/ปฏิเสธรับ)
+     */
+    public function failedByCustomer(): bool
+    {
+        return in_array((string) $this->failure_reason, self::CUSTOMER_FAULT_REASONS, true);
+    }
+
+    /**
      * ชื่อตาราง
      *
      * @var string
@@ -120,6 +160,7 @@ class RiderJob extends Model
         'preferred_rider_id',  // ไรเดอร์รอบ 2
         'preferred_until',  // ไรเดอร์รอบ 2
         'preferred_by_user_id',  // ไรเดอร์รอบ 2
+        'preferred_by_role',  // buyer = ผู้ซื้อล็อกด้วยหัวใจ · store = ร้านเลือกไรเดอร์เอง (2026-12-19)
         'job_number',
         'rider_id',
         'job_type',
@@ -166,6 +207,7 @@ class RiderJob extends Model
         'failure_reason',
         'failure_note',
         'failure_proof_image',
+        'failure_gps_far',
         'release_count',
         'customer_id',
         'pickup_proof_image',
@@ -192,6 +234,28 @@ class RiderJob extends Model
         'dispatch_radius_km',
         'dispatch_round',
         'last_dispatched_at',
+        'search_started_at',  // กติกาตัดเวลา 2026-10-13
+        'gps_lost_alerted_at',  // กติกาตัดเวลา 2026-10-13
+        'package_size',  // ขนาดของ + โบนัสร้าน 2026-12-16
+        'bonus_raised_at',  // ขนาดของ + โบนัสร้าน 2026-12-16
+        'bonus_raise_count',  // ขนาดของ + โบนัสร้าน 2026-12-16
+        'boost_nudged_at',  // ขนาดของ + โบนัสร้าน 2026-12-16
+        'pickup_secret',  // สแกนรับของที่ร้าน 2026-12-17
+        'pickup_code_attempts',  // สแกนรับของที่ร้าน 2026-12-17
+        'pickup_code_locked_until',  // สแกนรับของที่ร้าน 2026-12-17
+        'pickup_method',  // สแกนรับของที่ร้าน 2026-12-17
+        'pickup_distance_m',  // สแกนรับของที่ร้าน 2026-12-17
+        'package_weight_kg',  // น้ำหนักของ 2026-12-20
+        'cargo',  // รายการของ + ป้ายของหนัก (ไรเดอร์เห็นก่อนรับงาน) 2026-12-20
+    ];
+
+    /**
+     * ห้ามส่งออกตอน serialize (toArray/toJson) — กุญแจลับใช้เซ็น QR รับของของร้าน
+     *
+     * @var array<int, string>
+     */
+    protected $hidden = [
+        'pickup_secret',
     ];
 
     /**
@@ -202,6 +266,7 @@ class RiderJob extends Model
     protected $casts = [
         'handover_required' => 'boolean',  // ไรเดอร์รอบ 2
         'shop_bonus' => 'decimal:2',  // ไรเดอร์รอบ 2
+        'carry_fee' => 'decimal:2',  // ค่าหิ้วสุทธิของงานฝากซื้อ (BrandErrandService เขียนเท่านั้น)
         'preferred_until' => 'datetime',  // ไรเดอร์รอบ 2
         'pickup_latitude' => 'decimal:8',
         'pickup_longitude' => 'decimal:8',
@@ -228,6 +293,7 @@ class RiderJob extends Model
         'completed_at' => 'datetime',
         'cancelled_at' => 'datetime',
         'failed_at' => 'datetime',
+        'failure_gps_far' => 'boolean',
         'cod_collected_at' => 'datetime',
         'cod_settled_at' => 'datetime',
         'earnings_settled_at' => 'datetime',
@@ -243,8 +309,18 @@ class RiderJob extends Model
         'gps_warning_count' => 'integer',
         'dispatch_attempts' => 'array',
         'candidate_riders' => 'array',
+        'bonus_raised_at' => 'datetime',  // ขนาดของ + โบนัสร้าน 2026-12-16
+        'bonus_raise_count' => 'integer',  // ขนาดของ + โบนัสร้าน 2026-12-16
+        'boost_nudged_at' => 'datetime',  // ขนาดของ + โบนัสร้าน 2026-12-16
         'offer_expires_at' => 'datetime',
         'offer_sent_at' => 'datetime',
+        'search_started_at' => 'datetime',
+        'gps_lost_alerted_at' => 'datetime',
+        'pickup_code_attempts' => 'integer',  // สแกนรับของที่ร้าน
+        'pickup_code_locked_until' => 'datetime',  // สแกนรับของที่ร้าน
+        'pickup_distance_m' => 'integer',  // สแกนรับของที่ร้าน
+        'package_weight_kg' => 'decimal:2',  // น้ำหนักของ 2026-12-20
+        'cargo' => 'array',  // รายการของ 2026-12-20
     ];
 
     /**
@@ -283,11 +359,16 @@ class RiderJob extends Model
                 $job->job_number = self::generateJobNumber();
             }
 
-            // ไรเดอร์รอบ 2 (รอบแก้หลังรีวิว): งานใหม่เริ่มเป็นแบบเดิม (ไม่ต้องสแกน) เสมอ
-            // การ "ต้องสแกนส่งมอบ" ตัดสินตอนไรเดอร์กดรับงาน (RiderJobService::accept → handoverRequiredOnAccept)
-            // เพราะต้องรู้ว่าทั้งผู้ซื้อและไรเดอร์ใช้แอปรุ่นที่มีหน้าส่งมอบ — ผู้สร้างระบุค่าเองได้ (เทสต์/ย้ายข้อมูล)
+            // ไรเดอร์รอบ 2: งานใหม่ยังไม่ตัดสินเรื่องสแกนส่งมอบ (false ไว้ก่อน)
+            // การ "ต้องสแกนส่งมอบ" ตัดสินตอนไรเดอร์กดรับงาน/แอดมินมอบหมาย (handoverRequiredOnAccept)
+            // ตามค่าตั้ง rider.handover_enabled ณ ตอนนั้น — ผู้สร้างระบุค่าเองได้ (เทสต์/ย้ายข้อมูล)
             if (! array_key_exists('handover_required', $job->getAttributes())) {
                 $job->handover_required = false;
+            }
+
+            // กติกาตัดเวลา (2026-10-13): งานที่เกิดมาเป็น "รอไรเดอร์" เริ่มจับเวลาหาไรเดอร์ตั้งแต่ตอนสร้าง
+            if (($job->status ?? 'pending') === 'pending' && empty($job->search_started_at)) {
+                $job->search_started_at = now();
             }
         });
     }
@@ -295,7 +376,6 @@ class RiderJob extends Model
     /**
      * เปิดระบบสแกนส่งมอบอยู่หรือไม่ (rider.handover_enabled · อ่านค่าตั้งไม่ได้ = ใช้ค่าเริ่มต้นของระบบ)
      *
-     * เป็นแค่เงื่อนไขข้อแรก — งานจะต้องสแกนจริงต่อเมื่อผู้ซื้อและไรเดอร์ใช้แอปรุ่นที่รองรับด้วย
      * (ดู handoverRequiredOnAccept)
      */
     public static function handoverEnabledForNewJobs(): bool
@@ -308,29 +388,63 @@ class RiderJob extends Model
     }
 
     /**
-     * ตอนไรเดอร์กดรับงาน: งานนี้ต้องสแกนส่งมอบหรือไม่ (ไรเดอร์รอบ 2 — FIXES §A1)
+     * ตอนไรเดอร์กดรับงาน/แอดมินมอบหมายงานที่ยังรอไรเดอร์: งานนี้ต้องสแกนส่งมอบหรือไม่
      *
-     * ต้องครบทุกข้อ:
+     * (2026-10-13) ต้องสแกนส่งมอบเสมอเมื่อ:
      *   1. เปิด rider.handover_enabled
-     *   2. ออเดอร์ต้นทางสั่งจากแอป build ≥ 43 (orders/fresh_market_orders.client_app_build)
-     *   3. ไรเดอร์กดรับจากแอป build ≥ 43 (header X-App-Build ของคำขอรับงาน)
-     * หน้าเว็บ /user/rider · LINE postback · แอปรุ่นเก่า = false → ใช้ปุ่มส่งของแบบเดิมเหมือนก่อนรอบ 2
+     *   2. งานมีออเดอร์ต้นทางที่ส่งของได้ (deliverableSource)
      *
-     * @param  int|null  $riderAppBuild  build ของแอปไรเดอร์ที่กดรับ (null = ไม่ได้มาจากแอป)
+     * เลิกดู build แอปของผู้ซื้อ/ไรเดอร์แล้ว — เดิมรับจากหน้าเว็บ/LINE/แอปเก่า/ไม่ส่ง header = ปุ่มส่งของแบบเดิม
+     * (รูปอะไรก็ได้ ไม่เช็คพิกัด ไรเดอร์ได้เงินทันที ผู้ซื้อร้องเรียนไม่ได้) ⇒ ตอนนี้ไรเดอร์รับงานได้ผ่านแอปเท่านั้น
+     * ผู้ซื้อที่สั่งจากเว็บ/LINE (ไม่มีแอป) ยังส่งมอบได้ด้วยทางสำรองรูป 2 รอบ + ปลดเงินอัตโนมัติ (HandoverService::releaseDue)
      */
-    public function handoverRequiredOnAccept(?int $riderAppBuild): bool
+    public function handoverRequiredOnAccept(): bool
     {
-        if (! ClientAppBuild::supportsHandover($riderAppBuild)) {
-            return false;
-        }
-
-        $source = $this->deliverableSource();
-        if (! $source instanceof Model
-            || ! ClientAppBuild::supportsHandover($source->getAttribute('client_app_build'))) {
+        if (! $this->deliverableSource() instanceof Model) {
             return false;
         }
 
         return self::handoverEnabledForNewJobs();
+    }
+
+    /**
+     * เปิดบังคับ "สแกนรับของที่ร้าน" อยู่หรือไม่ (rider.pickup_scan_required · อ่านค่าตั้งไม่ได้ = ใช้ค่าเริ่มต้นของระบบ)
+     */
+    public static function pickupScanEnabled(): bool
+    {
+        try {
+            return app(DeliveryFeeCalculator::class)->boolSetting('rider.pickup_scan_required');
+        } catch (\Throwable) {
+            return (bool) (DeliveryFeeCalculator::DEFAULTS['rider.pickup_scan_required'] ?? false);
+        }
+    }
+
+    /**
+     * งานนี้ต้องให้ไรเดอร์สแกน QR/กรอกรหัสของร้านเพื่อรับของหรือไม่ (2026-12-17)
+     *
+     * ต้องสแกนเมื่อ: เปิด rider.pickup_scan_required + งานมีออเดอร์ต้นทาง (ร้านค้า/ตลาดไทยพร้อม) ที่มีร้านแสดง QR ให้ได้
+     * งานที่ไม่มีออเดอร์ต้นทาง = ปุ่ม "รับของแล้ว" แบบเดิม
+     *
+     * เช็ค source_type ก่อนแตะค่าตั้ง/ฐานข้อมูล (งานไม่มีออเดอร์ไม่ต้อง query อะไรเลย)
+     */
+    public function pickupScanRequired(): bool
+    {
+        if (! $this->source_type || ! $this->source_id) {
+            return false;
+        }
+
+        if (! self::pickupScanEnabled()) {
+            return false;
+        }
+
+        $source = $this->deliverableSource();
+
+        // ต้นทางที่ไม่มีร้านในระบบให้แสดง QR (เช่น ฝากซื้อจากสาขาแบรนด์) ใช้ปุ่ม + รูปใบเสร็จแทน
+        if ($source && method_exists($source, 'riderSkipsPickupScan') && $source->riderSkipsPickupScan()) {
+            return false;
+        }
+
+        return $source instanceof Model;
     }
 
     /**
@@ -361,9 +475,10 @@ class RiderJob extends Model
     /**
      * ยอดที่ต้องกันไว้ในวอลเลตของผู้ใช้ (ในฐานะไรเดอร์) สำหรับนำส่งเงิน COD
      *
-     * = Σ (cod_amount − rider_earnings) ของงาน COD ที่ยังไม่เคลียร์เงิน ทั้งงานที่ยังวิ่งอยู่ (accepted → delivered)
+     * = Σ codCreditRequired() ของงาน COD ที่ยังไม่เคลียร์เงิน ทั้งงานที่ยังวิ่งอยู่ (accepted → delivered)
      *   และงานที่ส่งเสร็จแล้วแต่หักวอลเลตไม่ได้ (completed, cod_settled_at IS NULL)
      * ใช้กันถอน/โอนเงินออกระหว่างที่ไรเดอร์ถือเงินสดของลูกค้า — 0 = ไม่มีภาระ (ผู้ใช้ทั่วไปได้ 0 เสมอ)
+     * สูตรต่องานเดียวกับตอนรับงาน/เสนองาน/รายการงาน และตอนหักเงินจริง (RiderEarningService::settle)
      */
     public static function codReserveForUser(int $userId): float
     {
@@ -378,11 +493,9 @@ class RiderJob extends Model
             ->where('cod_amount', '>', 0)
             ->whereNull('cod_settled_at')
             ->whereIn('status', array_merge(self::ACTIVE_STATUSES, ['delivered', 'completed']))
-            ->get(['cod_amount', 'rider_earnings']);
+            ->get(['id', 'cod_amount', 'rider_earnings', 'shop_bonus', 'source_type', 'source_id']);
 
-        return round((float) $rows->sum(
-            fn (self $job) => max(0.0, (float) $job->cod_amount - (float) $job->rider_earnings)
-        ), 2);
+        return round((float) $rows->sum(fn (self $job) => $job->codCreditRequired()), 2);
     }
 
     /**
@@ -390,12 +503,105 @@ class RiderJob extends Model
      */
     public static function riderHasUnsettledCod(int $riderId): bool
     {
+        return static::ridersWithUnsettledCod([$riderId]) !== [];
+    }
+
+    /**
+     * ไรเดอร์ในรายการที่มีงาน COD ส่งเสร็จแล้วแต่ยังนำส่งเงินไม่ได้ (ค้นครั้งเดียวสำหรับหลายคน — ใช้ตอนเสนองาน)
+     *
+     * @param  array<int, int>  $riderIds
+     * @return array<int, int> rider_id ที่ติดค้าง
+     */
+    public static function ridersWithUnsettledCod(array $riderIds): array
+    {
+        $riderIds = array_values(array_unique(array_map('intval', $riderIds)));
+        if ($riderIds === []) {
+            return [];
+        }
+
         return static::query()
-            ->where('rider_id', $riderId)
+            ->whereIn('rider_id', $riderIds)
             ->where('status', 'completed')
             ->where('cod_amount', '>', 0)
             ->whereNull('cod_settled_at')
-            ->exists();
+            ->distinct()
+            ->pluck('rider_id')
+            ->map(fn ($id) => (int) $id)
+            ->all();
+    }
+
+    /**
+     * โบนัสจากร้านของงานนี้ที่ไรเดอร์ได้ (ไรเดอร์รอบ 2)
+     *
+     * ใช้ rider_jobs.shop_bonus ที่คัดลอกจากออเดอร์ตอนสร้างงาน — ถ้างานไม่มีค่า (สร้างก่อนเลน pricing คัดลอก)
+     * ใช้ rider_bonus_amount ที่ล็อกไว้บนออเดอร์แบบเงินพัก (ยอดเดียวกับที่หักจากรายได้ร้านตอนแบ่งเงิน)
+     * RiderEarningService::bonusFor() เรียกตัวนี้ → ยอดเดียวกับที่จ่ายจริงตอนเคลียร์เงิน
+     */
+    public function riderShopBonus(): float
+    {
+        $bonus = round(max(0.0, (float) $this->shop_bonus), 2);
+        if ($bonus > 0) {
+            return $bonus;
+        }
+
+        try {
+            $source = $this->deliverableSource();
+        } catch (\Throwable) {
+            return 0.0;
+        }
+
+        if ($source instanceof Model && (bool) $source->getAttribute('settlement_deferred')) {
+            return round(max(0.0, (float) $source->getAttribute('rider_bonus_amount')), 2);
+        }
+
+        return 0.0;
+    }
+
+    /**
+     * วงเงินในวอลเลตที่ไรเดอร์ต้องมีเพื่อถืองาน COD นี้ = เงินที่ต้องนำส่งคืนระบบตอนเคลียร์เงิน
+     *
+     * = cod_amount − rider_earnings − โบนัสร้าน (ไม่ต่ำกว่า 0) · งานที่ไม่เก็บเงินปลายทาง = 0
+     * (ตรงกับ $net ใน RiderEarningService::settle)
+     */
+    public function codCreditRequired(): float
+    {
+        $cod = round((float) $this->cod_amount, 2);
+        if ($cod <= 0) {
+            return 0.0;
+        }
+
+        return round(max(0.0, $cod - (float) $this->rider_earnings - $this->riderShopBonus()), 2);
+    }
+
+    /**
+     * ตรวจวงเงิน COD ของไรเดอร์สำหรับงานนี้ — ฟังก์ชันเดียวที่ใช้ทั้งตอนรับงาน/แอดมินมอบหมาย (RiderJobService),
+     * ตอนเสนองาน/ล็อกเรียก และรายการงานที่รอรับ (RiderDispatchService)
+     *
+     * กติกา: งานไม่เก็บเงินปลายทาง = ผ่านเสมอ · ยังมีเงิน COD งานก่อนที่นำส่งไม่ได้ = ไม่ผ่าน ·
+     * ยอดวอลเลตต้อง ≥ codCreditRequired()
+     *
+     * @param  float  $walletBalance  ยอดวอลเลตไรเดอร์ (ตอนรับงานต้องอ่านแบบล็อกแถววอลเลต)
+     * @param  bool  $hasUnsettledCod  ผลของ riderHasUnsettledCod()/ridersWithUnsettledCod()
+     * @return RiderJobException|null null = ผ่าน · ไม่ผ่าน = exception ที่ผู้เรียก throw ได้ทันที
+     */
+    public function codCreditProblem(float $walletBalance, bool $hasUnsettledCod): ?RiderJobException
+    {
+        if (round((float) $this->cod_amount, 2) <= 0) {
+            return null;
+        }
+
+        if ($hasUnsettledCod) {
+            return RiderJobException::unsettledCod();
+        }
+
+        $required = $this->codCreditRequired();
+        if ($required <= 0) {
+            return null;
+        }
+
+        $available = round($walletBalance, 2);
+
+        return $available < $required ? RiderJobException::insufficientCodCredit($required, $available) : null;
     }
 
     // =====================================================
@@ -434,9 +640,42 @@ class RiderJob extends Model
     }
 
     /**
+     * เวลาเริ่ม "รอบหาไรเดอร์ปัจจุบัน" (กติกาตัดเวลา 2026-10-13)
+     *
+     * = search_started_at (ตั้งตอนสร้างงาน และทุกครั้งที่งานกลับเข้าคิว — RiderJobService::transition ไป pending)
+     * งานเก่าก่อนมีคอลัมน์: เวลาคืนงานล่าสุดใน dispatch_attempts หรือ created_at
+     * (เดิมนับจาก created_at อย่างเดียว → งานที่ถูกคืนหลังสร้างนานแล้วโดนส่งแอดมิน/ยกเลิกทันทีที่กลับเข้าคิว)
+     */
+    public function searchStartedAt(): ?\Illuminate\Support\Carbon
+    {
+        if ($this->search_started_at !== null) {
+            return $this->search_started_at;
+        }
+
+        $latestRelease = null;
+        foreach ($this->dispatch_attempts ?? [] as $attempt) {
+            if (($attempt['status'] ?? null) !== 'released' || empty($attempt['at'])) {
+                continue;
+            }
+
+            try {
+                $at = \Illuminate\Support\Carbon::parse($attempt['at']);
+            } catch (\Throwable) {
+                continue;
+            }
+
+            if ($latestRelease === null || $at->gt($latestRelease)) {
+                $latestRelease = $at;
+            }
+        }
+
+        return $latestRelease ?? $this->created_at;
+    }
+
+    /**
      * ปุ่มที่ผู้ดูคนนี้กดได้ตอนนี้ (ให้แอปใช้แสดงปุ่ม — การตรวจจริงอยู่ที่ RiderJobService)
      *
-     * @return array<int, string> accept|release|picking_up|picked_up|delivering|deliver|fail
+     * @return array<int, string> accept|release|picking_up|picked_up|pickup_scan|delivering|deliver|fail
      */
     public function allowedActionsFor(?Rider $viewer): array
     {
@@ -477,6 +716,13 @@ class RiderJob extends Model
                 $this->handoverActions(),
                 $buyerConfirmed ? [] : ['fail'],
             ));
+        }
+
+        // สแกนรับของที่ร้าน (2026-12-17): ไม่มีปุ่ม "รับของแล้ว" แบบเดิม → ปุ่ม pickup_scan (POST /rider/jobs/{id}/pickup/scan)
+        if (in_array($this->status, ['accepted', 'picking_up'], true) && $this->pickupScanRequired()) {
+            return $this->status === 'accepted'
+                ? ['picking_up', 'pickup_scan', 'release']
+                : ['pickup_scan', 'release'];
         }
 
         return match ($this->status) {
@@ -561,7 +807,7 @@ class RiderJob extends Model
     }
 
     /**
-     * คำสั่งซื้อตลาดสดที่เชื่อมกับงานนี้ (ลิงก์เก่าผ่าน fresh_market_orders.rider_job_id)
+     * คำสั่งซื้อตลาดไทยพร้อมที่เชื่อมกับงานนี้ (ลิงก์เก่าผ่าน fresh_market_orders.rider_job_id)
      */
     public function freshMarketOrder()
     {
@@ -600,6 +846,22 @@ class RiderJob extends Model
         $source = $this->source;
 
         return $source instanceof RiderDeliverable ? $source : null;
+    }
+
+    /**
+     * ล็อกแถวออเดอร์ต้นทางของงานนี้ (ต้องอยู่ใน transaction · ไม่มีต้นทาง = ไม่ทำอะไร)
+     *
+     * ลำดับล็อกเดียวกันทั้งระบบ: ออเดอร์ → (ไรเดอร์) → งาน → ส่งมอบ
+     * ยกเลิกออเดอร์ล็อกออเดอร์ก่อนแล้วค่อยล็อกงาน (Order::cancel → cancelJobsForSource) และกดรับงานก็ล็อกออเดอร์ก่อน
+     * ทางที่ล็อกงานก่อนแล้วค่อยแตะออเดอร์ (เปลี่ยนสถานะ/สแกนส่งมอบ/เคลียร์เงิน COD) ต้องเรียกตัวนี้ก่อน
+     * ไม่งั้นไรเดอร์กดพร้อมกับที่มีคนยกเลิกออเดอร์ → MySQL ตัดฝั่งหนึ่งทิ้ง (deadlock) ผู้ใช้เห็น error
+     */
+    public function lockSourceForUpdate(): void
+    {
+        $source = $this->deliverableSource();
+        if ($source instanceof Model) {
+            $source->newQuery()->whereKey($source->getKey())->lockForUpdate()->first();
+        }
     }
 
     /**
@@ -669,7 +931,7 @@ class RiderJob extends Model
     }
 
     /**
-     * Scope สำหรับงานตลาดสด
+     * Scope สำหรับงานตลาดไทยพร้อม
      */
     public function scopeFreshMarket($query)
     {
@@ -716,11 +978,12 @@ class RiderJob extends Model
         return match ($this->job_type) {
             'delivery' => 'ส่งของ',
             'food' => 'ส่งอาหาร',
-            'fresh_market' => 'ส่งของตลาดสด',
+            'fresh_market' => 'ส่งของตลาดไทยพร้อม',
             'shop_delivery' => 'ส่งสินค้าร้านค้า',
             'document' => 'ส่งเอกสาร',
             'service' => 'ให้บริการ',
             'pickup' => 'รับของ',
+            BrandErrand::JOB_TYPE => 'ฝากซื้อของ',
             default => 'ส่งของ',
         };
     }
@@ -786,6 +1049,8 @@ class RiderJob extends Model
         $this->update([
             'gps_active' => true,
             'gps_lost_at' => null,
+            // จบเหตุการณ์ GPS หาย → ครั้งหน้าหายอีก แจ้งแอดมิน/ผู้ซื้อได้ใหม่ (กติกาตัดเวลา 2026-10-13)
+            'gps_lost_alerted_at' => null,
         ]);
     }
 
@@ -950,14 +1215,24 @@ class RiderJob extends Model
 
     /**
      * ไรเดอร์รอบ 2 (social): อยู่ในช่วงที่ผู้ซื้อล็อกเรียกไรเดอร์คนอื่น — ไรเดอร์คนนี้ห้ามเห็น/รับงาน
-     * (ไรเดอร์ที่ผู้ซื้อเลือกได้สิทธิ์ก่อนจนถึง preferred_until แล้วงานกลับไปกระจายปกติ)
+     * (ไรเดอร์ที่ผู้ซื้อ/ร้านเลือกได้สิทธิ์ก่อนจนถึง preferred_until แล้วงานกลับไปกระจายปกติ)
+     *
+     * 2026-12-19: ไรเดอร์ที่แบนกันกับร้าน/ผู้ซื้อของงานนี้ หรือถูกแบนจากแพลตฟอร์ม ก็ห้ามเห็น/รับงานเช่นกัน
+     * (ด่านเดียวที่ทั้งหน้ารายละเอียดงานและตอนกดรับงานเรียก — ข้อความที่ไรเดอร์เห็นคือ "งานถูกรับไปแล้ว" ไม่เปิดเผยว่าโดนแบน)
      */
     public function lockedAwayFrom(Rider $rider): bool
     {
-        return $this->preferred_rider_id !== null
+        $lockedToOther = $this->preferred_rider_id !== null
             && $this->preferred_until !== null
             && $this->preferred_until->isFuture()
             && (int) $this->preferred_rider_id !== (int) $rider->id;
+
+        if ($lockedToOther) {
+            return true;
+        }
+
+        return $rider->user_id !== null
+            && app(\App\Services\Rider\RiderPartyGuard::class)->isExcluded($this, (int) $rider->user_id);
     }
 
     // =====================================================
@@ -1053,6 +1328,8 @@ class RiderJob extends Model
             'total_fee' => (float) $this->total_fee,
             'platform_fee' => (float) $this->platform_fee,
             'rider_earnings' => (float) $this->rider_earnings,
+            // 🛵 (2026-12-23) ค่าวิ่งครึ่งหนึ่งที่เข้ากระเป๋าแล้วของงานที่ส่งไม่สำเร็จ (0 = ไม่ได้) — เห็นเฉพาะไรเดอร์เจ้าของงาน/แอดมิน
+            'failed_half_fee' => $viewer === null || $isMine ? $this->failedHalfFeePaid() : 0.0,
             'cod_amount' => (float) $this->cod_amount,
             'is_cod' => (float) $this->cod_amount > 0,
             // ===== ไรเดอร์รอบ 2 (เลน pricing): รายได้แยกส่วน + ระยะตามถนน — เส้นทางเปิดเผยเท่าที่เปิดจุดส่ง (เส้นทางชี้บ้านผู้ซื้อ) =====
@@ -1060,8 +1337,16 @@ class RiderJob extends Model
                 'delivery_fee' => (float) $this->total_fee,
                 'rider_earnings' => (float) $this->rider_earnings,
                 'shop_bonus' => round((float) $this->shop_bonus, 2),
-                'rider_total' => round((float) $this->rider_earnings + (float) $this->shop_bonus, 2),
+                'carry_fee' => round((float) $this->carry_fee, 2),
+                'rider_total' => round((float) $this->rider_earnings + (float) $this->shop_bonus + (float) $this->carry_fee, 2),
             ],
+            // ขนาดของ + โบนัสร้าน (2026-12-16): ไรเดอร์เห็นขนาดก่อนกดรับ · ร้านเพิ่มโบนัสระหว่างรอ = bonus_raised
+            'package_size' => DeliveryFeeCalculator::normalizePackageSize($this->package_size),
+            'package_size_text' => DeliveryFeeCalculator::packageSizeLabel($this->package_size),
+            'bonus_raised' => $this->bonus_raised_at !== null,
+            // ของที่ต้องส่ง + น้ำหนัก (2026-12-20): รายการ (ชื่อ จำนวน รูป) + ป้ายของหนัก/ค่าของหนัก — ไรเดอร์เห็นก่อนกดรับ
+            // ใช้ snapshot ตอนสร้างงานเท่านั้น (รายการงานไม่ query สินค้าเพิ่ม) · งานเก่า = items ว่าง
+            'cargo' => app(\App\Services\Rider\RiderCargoService::class)->riderPayload($this),
             'distance_source' => $this->distance_source,
             'route_polyline' => $revealDropoff ? $this->route_polyline : null,
             'allowed_actions' => $this->allowedActionsFor($viewer),
@@ -1119,6 +1404,22 @@ class RiderJob extends Model
 
         return array_merge($summary, [
             'description' => $this->description,
+            // หน้ารายละเอียด: งานเก่าที่ไม่มี snapshot อ่านรายการของจากออเดอร์ต้นทางสด ๆ
+            'cargo' => $this->cargo === null
+                ? app(\App\Services\Rider\RiderCargoService::class)->riderPayload($this, true)
+                : $summary['cargo'],
+            // สแกนรับของที่ร้าน (2026-12-17): required = ปุ่ม "รับของแล้ว" ใช้ไม่ได้ ต้องสแกน QR ของร้าน · method = รับของด้วยวิธีไหน
+            'pickup_scan' => [
+                'required' => in_array($this->status, ['accepted', 'picking_up'], true) && $this->pickupScanRequired(),
+                'method' => $this->pickup_method,
+                'geofence_m' => in_array($this->status, ['accepted', 'picking_up'], true)
+                    ? max(10, (int) app(DeliveryFeeCalculator::class)->intSetting('rider.handover_geofence_m'))
+                    : null,
+            ],
+            // ⏱️ (2026-12-25) ร้านทำเสร็จหรือยัง / น่าจะเสร็จกี่โมง — ไรเดอร์กะเวลาไปถึงได้ (งานที่ไม่มีข้อมูล = null)
+            'shop_prep' => $this->shopPrepPayload(),
+            // งานฝากซื้อจากสาขาแบรนด์: งบ/ราคา/ปุ่มที่ไรเดอร์กดได้ (งานอื่น = null)
+            'errand' => ($errand = $this->deliverableSource()) instanceof BrandErrand ? $errand->riderPayload($isMine) : null,
             'customer_live_location' => ($viewer === null || $isMine) ? $this->customerLiveLocation() : null,
             'gps_active' => (bool) $this->gps_active,
             'release_count' => (int) $this->release_count,
@@ -1163,9 +1464,61 @@ class RiderJob extends Model
                 'has_profile_image' => ! empty($rider->profile_image),
                 // 🪪 ป้ายทอง "ยืนยันตัวตนแล้ว"
                 'verified' => \App\Services\Ekyc\EkycService::badge($rider->user),
+                // 🎓 ป้าย "ผ่านการอบรมไรเดอร์" (ยังไม่ผ่าน = null)
+                'training_badge' => \App\Services\Classroom\TrainingBadge::for((int) $rider->user_id, 'rider'),
             ] : null,
             'tracking_url' => $viewer === null ? $this->tracking_url : null,
+            // 💬📞 (2026-12-20) ห้องแชท/โทรของออเดอร์ต้นทาง — เฉพาะงานของไรเดอร์คนนี้ (สิทธิ์จริงตรวจซ้ำที่ /order-chat)
+            'order_chat' => ($viewer !== null && $isMine) ? $this->orderChatRef() : null,
         ]);
+    }
+
+    /**
+     * ความพร้อมของของที่ร้านตลาดไทยพร้อม (เฉพาะช่วงที่ยังไม่รับของ)
+     *
+     * @return array{ready: bool, ready_at: ?string, due_at: ?string}|null
+     */
+    private function shopPrepPayload(): ?array
+    {
+        if (! in_array($this->status, ['pending', 'accepted', 'picking_up'], true)) {
+            return null;
+        }
+
+        $order = $this->deliverableSource();
+        if (! $order instanceof FreshMarketOrder) {
+            return null;
+        }
+
+        $ready = $order->order_status === FreshMarketOrder::STATUS_READY;
+        if (! $ready && $order->prep_due_at === null) {
+            return null;
+        }
+
+        return [
+            'ready' => $ready,
+            'ready_at' => $ready ? $order->ready_at?->toIso8601String() : null,
+            'due_at' => $order->prep_due_at?->toIso8601String(),
+        ];
+    }
+
+    /**
+     * ชนิด + เลขออเดอร์ต้นทางสำหรับแชทออเดอร์ (ไม่ใช่ออเดอร์ร้านค้า/ตลาดไทยพร้อม = null) — ไม่ query เพิ่ม
+     *
+     * @return array{type: string, order_id: int}|null
+     */
+    public function orderChatRef(): ?array
+    {
+        if (! $this->source_type || ! $this->source_id) {
+            return null;
+        }
+
+        $type = match ($this->source_type) {
+            (new Order)->getMorphClass() => \App\Models\OrderConversation::TYPE_SHOP,
+            (new FreshMarketOrder)->getMorphClass() => \App\Models\OrderConversation::TYPE_FRESH_MARKET,
+            default => null,
+        };
+
+        return $type ? ['type' => $type, 'order_id' => (int) $this->source_id] : null;
     }
 
     /**
@@ -1219,6 +1572,14 @@ class RiderJob extends Model
     /**
      * URL ไฟล์บน public disk (null ถ้าไม่มีไฟล์)
      */
+    /**
+     * รูปตอนรับของ (งานฝากซื้อ = รูปใบเสร็จ)
+     */
+    public function pickupProofUrl(): ?string
+    {
+        return $this->publicFileUrl($this->pickup_proof_image);
+    }
+
     private function publicFileUrl(?string $path): ?string
     {
         if (! $path) {

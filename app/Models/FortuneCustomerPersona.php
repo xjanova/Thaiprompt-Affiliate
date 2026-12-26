@@ -143,6 +143,14 @@ class FortuneCustomerPersona extends Model
     public const HARD_BLOCK_DURATION_HOURS = 168;
 
     /**
+     * 💳 (2026-10-31) จ่ายเงินภายในกี่วันจึงไม่ยืดเป็น hard block
+     *
+     * เคสจริง: ลูกค้าจ่ายมา 18 บิล บิลล่าสุดจ่ายก่อนโดนเงียบ 35 นาที แต่ silence_count สะสม
+     * เกินเกณฑ์จึงโดนเงียบ 7 วัน ทั้งที่ hard block ตั้งใจไว้กับคนปั่น free-chat โดยไม่จ่าย
+     */
+    public const HARD_BLOCK_PAID_GRACE_DAYS = 30;
+
+    /**
      * 🆕 (2026-05-30 Fix E) Adaptive free-chat cap สำหรับ "ผู้กระทำซ้ำ"
      *
      * ผู้ที่เคยถูกเงียบ (silence_count ≥ 1) หรือ time_waster_score สูง = time-waster ที่กลับมาทุกวัน
@@ -272,17 +280,6 @@ class FortuneCustomerPersona extends Model
     }
 
     /**
-     * 🚩 (2026-05-25) บันทึก timestamp ที่ส่ง crisis resources (1323/1669)
-     */
-    public function markCrisisResourcesSent(): void
-    {
-        $flags = $this->risk_flags ?? [];
-        $flags['crisis_resources_sent'] = now()->toIso8601String();
-        $this->risk_flags = $flags;
-        $this->save();
-    }
-
-    /**
      * 🎯 สร้าง context block สำหรับ inject ใน AI system prompt
      *
      * แสดงแค่ข้อมูลที่มี (ไม่เปลือง token)
@@ -291,8 +288,11 @@ class FortuneCustomerPersona extends Model
      * @param  string|null  $currentMessage  ข้อความล่าสุดของลูกค้า — ใช้ตัดสินว่าควรยื่นสายด่วน
      *                                       เฉพาะตอนวิกฤตจริงในเทิร์นนี้ (proactive job ส่ง null)
      */
-    public function toAiContextBlock(?string $currentMessage = null): string
+    public function toAiContextBlock(?string $currentMessage = null, bool $forWeb = false): string
     {
+        // 🌙 (2026-11-03 FB web-only) $forWeb = ห้องแม่หมอบนเว็บจันทรา (ความต่อเนื่องจากแชท FB)
+        //   เก็บ risk guidance ไว้ครบ (ความปลอดภัยของลูกค้าตามไปทุกช่องทาง)
+        //   แต่ทิ้ง directive time-waster ("ปรับเข้าเรื่องดูดวงทันที") — บนเว็บคุยฟรี ไม่มีการปิดการขายในแชท
         $lines = [];
 
         // 🔗 (2026-08-15) ความจำจากสาขาอื่นของ "คนเดียวกัน"
@@ -400,7 +400,7 @@ class FortuneCustomerPersona extends Model
         //   เหตุผล: ลูกค้าฟุ้งซ่านไม่ปิดการขายเก่า → AI ต้องตอบสั้น ปฏิเสธ chitchat
         //   Threshold 40 = ติด silence แล้ว 2 รอบ (20 + 20) → low engagement ชัดเจน
         $timeWasterScore = (int) ($this->time_waster_score ?? 0);
-        if ($timeWasterScore >= self::SCORE_INJECT_THRESHOLD) {
+        if (! $forWeb && $timeWasterScore >= self::SCORE_INJECT_THRESHOLD) {
             $lines[] = "⚠️ score รบกวน: {$timeWasterScore}/100 (เคยคุยฟุ้งไม่ปิดการขาย) — ตอบสั้น ≤1 ประโยค ไม่ chitchat ปรับเข้าเรื่องดูดวงทันที";
         }
 
@@ -425,7 +425,7 @@ class FortuneCustomerPersona extends Model
      * แต่ละ flag → 1 บรรทัด directive ที่ AI ต้องปฏิบัติ
      * ใช้ใน toAiContextBlock() — append หลัง persona lines
      *
-     * @param  string|null  $currentMessage  ข้อความล่าสุด — gate การยื่นสายด่วนใจให้ออกเฉพาะตอนวิกฤตจริง
+     * @param  string|null  $currentMessage  ข้อความล่าสุด (คงพารามิเตอร์ไว้ให้ผู้เรียกเดิม — 2026-11-09 เลิกใช้ตรวจคำวิกฤตแล้ว)
      */
     public function buildRiskGuidanceLines(?string $currentMessage = null): array
     {
@@ -442,18 +442,8 @@ class FortuneCustomerPersona extends Model
             $lines[] = '⚠️ MENTAL_FRAGILE: ลูกค้าเคยพูดเรื่องวิกฤต/ทำร้ายตัวเอง → ตอบสั้น 1-2 บรรทัด / ห้าม pitch / ไม่ถามขุดอารมณ์'
                 .' / ❌ ห้ามใช้คำว่า "สุขภาพจิต/จิตแพทย์/โรคจิต/ป่วยทางใจ" ที่ทำให้ลูกค้ารู้สึกถูกตราหน้า';
 
-            // 🤍 (2026-06-03) เบอร์สายด่วน → ยื่นเฉพาะตอน "ข้อความปัจจุบันมีสัญญาณคิดสั้น/หมดหวังจริง" เท่านั้น
-            //   เดิม: ยิงทุกแชทแม้ลูกค้าถามความรัก/การเงิน → รู้สึกเหมือนถูกหาว่าเป็น "โรคจิต"
-            //   (cadence 7 วันเดิมพังด้วย เพราะ markCrisisResourcesSent() ไม่เคยถูกเรียก → ยิงทุกเทิร์น)
-            //   ใหม่: gate ด้วย hasSelfHarmSignal(ข้อความนี้) — แคบเฉพาะคิดสั้น/หมดหวัง (ไม่รวมคำหยาบ/โดนโกง)
-            //   proactive job (เตือนบิล/follow-up) ส่ง currentMessage=null → ไม่ยื่นเบอร์เด็ดขาด
-            $currentlyInCrisis = is_string($currentMessage)
-                && trim($currentMessage) !== ''
-                && app(\App\Services\Fortune\CustomerPersonaService::class)->hasSelfHarmSignal($currentMessage);
-            if ($currentlyInCrisis) {
-                $lines[] = '   → ปิดท้ายด้วยประโยคห่วงใยอย่างเพื่อน (❌ ห้ามคำว่า "สุขภาพจิต/โรคจิต"):'
-                    .' "ถ้าอยากมีคนรับฟัง มีสายด่วนใจ 1323 พร้อมคุยเป็นเพื่อน 24 ชม. ฟรีนะคะ 🤍"';
-            }
+            // 🤍 (2026-11-09 owner) เลิกตรวจคำวิกฤตรายข้อความ (hasSelfHarmSignal) แล้ว
+            //   ไม่แนบคำสั่ง "ปิดท้ายด้วยประโยคปลอบ" ตามคีย์เวิร์ดอีก — ให้ AI แม่หมอตอบตามปกติ
         }
 
         // over_emotional — อ่อนไหวมาก
@@ -607,6 +597,20 @@ class FortuneCustomerPersona extends Model
         $this->save();
     }
 
+    /** มีบิลจ่ายสำเร็จในช่วงผ่อนผันหรือไม่ — เช็คไม่ได้ให้ถือว่าจ่ายแล้ว ห้ามเสี่ยงปิดปากคนจ่ายเงิน 7 วัน */
+    protected function hasRecentPaidReading(): bool
+    {
+        try {
+            return FortuneReading::hasPaidReadingWithinDays(
+                $this->platform_user_id,
+                $this->platform_user_id,
+                self::HARD_BLOCK_PAID_GRACE_DAYS
+            );
+        } catch (\Throwable $e) {
+            return true;
+        }
+    }
+
     /**
      * 💬 (2026-05-18) บันทึก "ลูกค้าตอบฟุ้งหลังบอทเสนอ" — increment failed_count
      *
@@ -637,7 +641,9 @@ class FortuneCustomerPersona extends Model
         $this->silence_count = (int) ($this->silence_count ?? 0) + 1;
 
         // โดน silence ครบ threshold (5 ครั้ง) → escalate เป็น hard block (ยืดเป็น 7 วัน)
-        $isHardBlock = $this->silence_count >= self::HARD_BLOCK_SILENCE_THRESHOLD;
+        // คนที่เพิ่งจ่ายเงินยังเงียบตามปกติได้ แต่ไม่ถูกยืดเป็น 7 วัน
+        $isHardBlock = $this->silence_count >= self::HARD_BLOCK_SILENCE_THRESHOLD
+            && ! $this->hasRecentPaidReading();
         $durationHours = $isHardBlock
             ? self::HARD_BLOCK_DURATION_HOURS   // ผู้กระทำซ้ำ → 7 วัน
             : self::SILENCE_DURATION_HOURS;     // ปกติ → 10 ชม.

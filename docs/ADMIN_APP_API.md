@@ -886,10 +886,11 @@ body `{"token": "..."}` — ถอนได้เฉพาะ token ของต
       "rider_applications": {"count": 1, "oldest_minutes": 30},
       "rider_documents": {"count": 1, "oldest_minutes": 12},
       "rider_jobs": {"count": 2, "oldest_minutes": 48, "disputed": 1, "awaiting_release": 1, "manual_needed": 0},
+      "shop_order_cases": {"count": 2, "oldest_minutes": 55},
       "tickets": {"count": 4, "oldest_minutes": 1500},
       "mlm_commissions": {"count": 3, "oldest_minutes": 300, "amount_thb": 350.5, "approved_unpaid": 1}
     },
-    "total": 12,
+    "total": 14,
     "computed_at": "2026-10-06T14:00:00+07:00",
     "generated_at": "2026-10-06T14:00:12+07:00",
     "degraded": []
@@ -898,7 +899,7 @@ body `{"token": "..."}` — ถอนได้เฉพาะ token ของต
 ```
 
 - นิยามแต่ละคิว = ค่าเริ่มต้นของรายการนั้น: `ekyc` (eKYC `pending`) · `seller_applications` (`pending`) · `rider_applications` (ไรเดอร์ `pending`)
-  · `rider_documents` (อนุมัติแล้วแต่เปลี่ยนเอกสารสำคัญ `documents_changed_at` ไม่ว่าง) · `rider_jobs` (`filter=needs_decision`) · `tickets` (`status=open`) · `mlm_commissions` (`pending`)
+  · `rider_documents` (อนุมัติแล้วแต่เปลี่ยนเอกสารสำคัญ `documents_changed_at` ไม่ว่าง) · `rider_jobs` (`filter=needs_decision`) · `shop_order_cases` (`status=open` ไม่นับเรื่องที่ยังรอร้านชี้แจง) · `tickets` (`status=open`) · `mlm_commissions` (`pending`)
 - `total` = ผลรวม `count` · `rider_jobs.disputed/awaiting_release/manual_needed` = แยกย่อย (อาจซ้อนกันได้: ร้องเรียนระหว่างจัดส่ง = ทั้ง disputed และ awaiting_release)
 - `mlm_commissions.approved_unpaid` = อนุมัติแล้วรอจ่าย (**ไม่นับ** ใน `count`)
 - คิวที่อ่านไม่ได้ = `null` + ชื่ออยู่ใน `degraded` (ไม่ใช่ "ไม่มีงาน") · `oldest_minutes = null` เมื่อคิวว่าง
@@ -1161,7 +1162,7 @@ body `{"token": "..."}` — ถอนได้เฉพาะ token ของต
 
 ### 9.7 ตั๋วซัพพอร์ต — `approvals/tickets`
 
-กองของแอป → สถานะจริง: `open` = `open` + `in_progress` (รอทีมงาน) · `pending` = `waiting_customer` (รอลูกค้า) · `closed` = `resolved` + `closed` · `all`
+กองของแอป: `open` = ยังไม่ปิดและลูกค้ารอทีมงานตอบ (ยังไม่มีใครตอบ หรือข้อความล่าสุดมาจากลูกค้า) · `pending` = ยังไม่ปิดแต่ทีมงานตอบแล้ว รอลูกค้า — ย้ายกองเองตามคนพูดล่าสุด ไม่ต้องเปลี่ยนสถานะ · `closed` = `resolved` + `closed` · `all`
 
 **`GET approvals/tickets?status=open|pending|closed|all&priority=low|medium|high|critical&search=`** (ค่าเริ่มต้น `open` · ด่วนก่อน แล้วรอนานสุดก่อน · `closed` = ล่าสุดก่อน)
 
@@ -1249,9 +1250,197 @@ body `{"token": "..."}` — ถอนได้เฉพาะ token ของต
 - 🚫 ไม่มีการ `lockForUpdate` แบบค้นหาบน `mlm_commissions` เพิ่ม (กติกาโปรเจกต์: gap lock ชนกับ insert ของการแบ่งเงิน = deadlock) — ใช้เส้นทางเดียวกับหน้าเว็บทุกตัวอักษร
 - สิทธิ์: แอดมิน (หน้าเว็บ `role:admin,super_admin` — ไม่มีสิทธิ์ย่อย)
 
+### 9.9 ร้านปฏิเสธ/ไม่รับออเดอร์ที่ลูกค้าจ่ายเงินแล้ว — `approvals/shop-order-cases`
+
+ร้านปฏิเสธ ยกเลิก หรือไม่กดรับออเดอร์ที่จ่ายเงินแล้ว = 1 เรื่องให้แอดมินตรวจเหตุผล (ทั้งร้าน e-commerce และตลาดไทยพร้อม) เงินลูกค้าคืนไปแล้วก่อนถึงคิวนี้ (ยกเว้น `not_accepted` ของร้าน e-commerce: ออเดอร์ยังไม่ถูกยกเลิก ร้านยังกดรับได้) — endpoint นี้ **ไม่เคลื่อนเงิน**
+สิทธิ์: แอดมิน (เท่ากับหน้าเว็บ) · ตรรกะเดียวกับหน้าเว็บ `ShopOrderCaseService`
+
+**`GET approvals/shop-order-cases?status=&kind=&shop_type=&search=&page=&per_page=`**
+
+- `status` = `open` (ค่าเริ่มต้น) | `waiting_reason` | `accepted_reason` | `warned` | `penalized` | `voided` | `all`
+- `kind` = `declined` ปฏิเสธ | `cancelled_after_accept` รับแล้วยกเลิก | `not_accepted` ไม่กดรับ
+- `shop_type` = `order` ร้าน e-commerce | `fresh_market_order` ตลาดไทยพร้อม · `search` = เลขออเดอร์/ชื่อร้าน/ชื่อผู้ขาย/ชื่อลูกค้า
+
+```json
+{
+  "success": true,
+  "data": {
+    "data": [
+      {
+        "id": 31, "status": "open", "status_label": "รอแอดมินพิจารณา", "kind": "declined", "kind_label": "ปฏิเสธออเดอร์",
+        "shop_type": "fresh_market_order", "shop_type_label": "ตลาดไทยพร้อม", "shop_name": "ร้านป้าดา",
+        "order_id": 512, "order_number": "TSD261223ABCDE", "buyer": {"id": 77, "name": "ลูกค้า", "member_number": "TP000077"},
+        "amount": 200.0, "waited_minutes": 12, "accepted_after_minutes": null,
+        "reason_code": "out_of_stock", "reason": "สินค้าหมด - เหลือชิ้นเดียว", "reason_label": "สินค้าหมด",
+        "reason_given_at": "2026-12-23T14:00:00+07:00", "channel": "app", "recent_case_count": 3,
+        "penalty_stars": null, "admin_note": null, "admin_name": null, "resolved_at": null,
+        "created_at": "2026-12-23T14:00:00+07:00", "opened_at": "2026-12-23T14:00:00+07:00", "waiting_minutes": 55
+      }
+    ],
+    "current_page": 1, "last_page": 1, "per_page": 20, "total": 1
+  }
+}
+```
+
+- `reason = null` = ร้านไม่ได้เขียนเหตุผล (ไม่รับออเดอร์แล้วไม่ชี้แจงใน 24 ชั่วโมง) · `recent_case_count` = จำนวนเรื่องของร้านนี้ใน 90 วัน
+- `waited_minutes` = ลูกค้ารอมากี่นาทีนับตั้งแต่จ่ายเงิน (ตลาดไทยพร้อม = ตั้งแต่สั่ง) **รวมช่วงที่ร้านปิด** เหมือนกันทุก `kind` — ส่วนเกณฑ์เปิดเรื่อง `not_accepted` นับเฉพาะเวลาที่ร้านเปิด
+- 1 ออเดอร์ต่อ 1 ร้านมีเรื่องที่ยังไม่ตัดสินได้เรื่องเดียว: ร้านที่มีเรื่อง `not_accepted` ค้างอยู่แล้วกดปฏิเสธ → `id` เดิม แต่ `kind`/`reason`/`channel` เปลี่ยน (เหตุผลที่เขียนไว้ก่อนต่อท้ายใน `reason`)
+- `shop_name` ของผู้ขายรุ่นเก่าที่ไม่มีหน้าร้าน = `ผู้ขาย <ชื่อ> (ไม่มีหน้าร้าน)` · สินค้าของแพลตฟอร์มเอง (Official Shop) ไม่เปิดเรื่อง `not_accepted`
+- `accepted_after_minutes` มีค่า = ร้านมากดรับทีหลัง (รับช้า) · `reason`/`admin_note` เป็นข้อความที่คนพิมพ์ ต้องแสดงเป็นตัวอักษรล้วน
+
+**`GET approvals/shop-order-cases/{id}`** = ฟิลด์ข้างบน +
+
+```json
+{
+  "seller": {"id": 51, "name": "เจ้าของร้าน", "member_number": "TP000051"},
+  "rating": {"average": 4.67, "count": 3, "penalty_options": [{"stars": 1, "average_after": 3.75}, {"stars": 2, "average_after": 4.0}, {"stars": 3, "average_after": 4.25}, {"stars": 4, "average_after": 4.5}]},
+  "history": [{"status": "voided", "status_label": "ยกเลิกผลพิจารณาแล้ว", "stars": null, "note": "ตรวจใหม่", "admin_name": "แอดมิน", "at": "2026-12-23T15:00:00+07:00"}],
+  "actions": {"can_decide": true, "can_void": false}
+}
+```
+
+- ลดดาว = นับเป็นรีวิว N ดาวเพิ่ม 1 รายการ · `penalty_options` = ดาวที่เลือกได้พร้อมคะแนนหลังลด · `penalty_options = []` = ออเดอร์นี้ลดดาวร้านไปแล้วในอีกเรื่องหนึ่ง (ซ่อนตัวเลือกลดดาว) · `rating = null` = ร้านถูกลบแล้วหรือผู้ขายไม่มีหน้าร้าน (ตักเตือนได้ ลดดาวไม่ได้)
+
+| Endpoint | body | ผล |
+|---|---|---|
+| `POST .../{id}/decide` | `decision` = `accept` เหตุผลสมควร / `warn` ตักเตือน / `penalize` ลดดาว · `penalty_stars` 1–4 (บังคับเมื่อ `penalize`) · `admin_note` ≤ 500 ตัว (บังคับเมื่อ `warn`/`penalize` ร้านเห็นข้อความนี้) | ผลเดิมซ้ำ = 200 `already_decided:true` · ผลอื่น = 409 `ALREADY_DECIDED` · ร้านยังไม่ชี้แจง = 409 `WAITING_REASON` · ดาวที่ไม่ทำให้คะแนนลด = 422 `STARS_TOO_HIGH` · ไม่มีหน้าร้าน/ร้านถูกลบ = 409 `SHOP_NOT_FOUND` · ออเดอร์นี้ลดดาวร้านไปแล้ว = 409 `ALREADY_PENALIZED` |
+| `POST .../{id}/void` | `admin_note` (ไม่บังคับ) | คืนดาวให้ร้านเท่าเดิม แล้วพิจารณาใหม่ได้ · ยังไม่มีผล = 409 `NOT_DECIDED` |
+
+```json
+{"success": true, "data": {"id": 31, "status": "penalized", "status_label": "ลดดาวแล้ว", "penalty_stars": 1, "already_decided": false}, "message": "บันทึกผลพิจารณาแล้ว"}
+```
+
+- จำกัด 60 ครั้ง/นาที · ร้านได้รับแจ้งเตือนทุกครั้งที่ผลเปลี่ยน · แจ้งแอดมินแบบรวม (type `shop_order_case`, `event: admin_review`, `count`, `case_id` เมื่อมีเรื่องเดียว)
+
 ---
 
-## 10. ศูนย์ปฏิบัติการสด (Live Ops) — `live-ops/*` (อ่านอย่างเดียว · branch `feat/live-ops-api-2026-10-10`)
+## 10. Refunds — คืนเงินบางรายการ / ส่วนที่เหลือ / หลังออเดอร์เสร็จ (💸 เคลื่อนเงิน · 2026-10-10)
+
+> ไฟล์ route: `routes/admin_api_refunds.php` · controller: `Api\Admin\Refunds\OrderRefundsController`
+> เงินขยับผ่าน `App\Services\Refunds\FreshMarketRefundService` (ตลาดไทยพร้อม) / `ShopRefundService` (ร้านค้า) / `RefundRequestService` (คำขอ) — ตัวเดียวกับกล่อง "คืนเงิน" ในหน้ารายละเอียดออเดอร์บนเว็บแอดมิน
+> `{channel}` = `fresh_market` (ตาราง `fresh_market_orders`) | `shop` (ตาราง `orders`) · สิทธิ์: แอดมิน (`admin.api`)
+
+### กติกาเงิน (ทุกช่องทาง)
+
+- ยอดต่อบรรทัดมาจาก **snapshot ตอนสั่ง/ตอนแบ่งเงิน** (ตลาดไทยพร้อม: `fresh_market_order_items.line_total/platform_fee/cashback_amount` · ร้านค้า: `earnings_ledger.breakdown.items[]`) — อัตรา GP ปัจจุบันไม่มีผล
+- คืนครั้งที่ทำให้จำนวนของบรรทัดครบ = ได้ **ส่วนที่เหลือพอดี** (ไม่มีเศษสตางค์ตกค้าง) · ยอดคืนรวม **ไม่เกินที่ผู้ซื้อจ่าย − ที่คืนไปแล้ว** (`OVER_CAP`)
+- ก่อนปล่อยเงินให้ร้าน: ลดเงินพักของร้าน + GP ที่จะเก็บ · หลังปล่อยเงิน: กระเป๋า fee คืน GP ของบรรทัด + หักกระเป๋าร้าน (ไม่พอ = หนี้ `wallet_debts`)
+- แคชแบ็คที่จ่ายแล้วของบรรทัด → เรียกคืนจากผู้ซื้อ (หักจากเงินคืนที่เพิ่งได้ · ไม่พอ = หนี้)
+- **ค่าส่ง/ค่าไรเดอร์ไม่คืน** ตามรายการสินค้า — `refund_delivery: true` (แอดมินเท่านั้น · ไรเดอร์ส่งสำเร็จแล้วเท่านั้น) = **แพลตฟอร์มรับภาระ** ไม่เรียกคืนจากไรเดอร์
+- `extra_amount` = เงินชดเชยเพิ่ม **คนที่กดให้เป็นคนออก**: แอดมินกด = แพลตฟอร์ม (กระเป๋า fee) · ร้านกด/ร้านยื่นคำขอเอง = ร้าน — ไม่ย้อน GP · ผลอยู่ใน `extra_funded_by` (`platform`|`seller`)
+- ส่วนแบ่ง GP (CEO/คีย์แมน/20 ชั้น/กระเป๋ากลาง) และค่าแนะนำที่จ่ายไปแล้ว → **เรียกคืนตามสัดส่วนของรายการที่คืนทันที** (กระเป๋าไม่พอ = หนี้) รวมอยู่ใน `money.share_clawback`
+- `restock: true` = คืนสต็อกของรายการที่คืนเงิน (**ค่าเริ่มต้นไม่คืน** — ให้คนกดเลือกทุกครั้ง)
+- หนี้ของร้านหักจากยอดขายครั้งถัดไปอัตโนมัติ (ทั้งร้าน e-commerce และตลาดไทยพร้อม)
+- คืนครบทั้งออเดอร์: ตลาดไทยพร้อม = เรียกค่าแนะนำเพื่อนคืน (ถ้าออเดอร์นี้เป็นออเดอร์แรกที่จ่ายค่าแนะนำ) · ร้านค้า = ส่งต่อ `RefundService::processFullRefund` (หักยอดที่คืนบางส่วนไปแล้ว + เรียกส่วนแบ่ง/ค่าแนะนำที่เหลือคืน)
+- คืนครบทุกรายการ **ก่อนร้านส่งมอบของ** (ตลาดไทยพร้อม) / ก่อนจัดส่ง (ร้านค้า) = **ยกเลิกออเดอร์** ทางเดิม (คืนสต็อก + ยกเลิกไรเดอร์)
+- ร้านค้าจ่ายด้วยเหรียญ (`coins`) = `refund_method: "manual"` · `payout_status: "pending_manual"` → แอดมินโอนเองแล้วกด `mark-paid`
+- `idempotency_key` (A–Z a–z 0–9 `_-:.` ≤ 100) ซ้ำในออเดอร์เดียวกัน = ได้ผลเดิม `replayed: true` (ไม่คืนซ้ำ) — **แอปควรสร้าง UUID ต่อการกดหนึ่งครั้ง**
+
+### `GET refunds/orders/{channel}/{orderId}` — รายการที่คืนได้
+
+```json
+{
+  "success": true,
+  "data": {
+    "channel": "fresh_market", "order_id": 501, "order_number": "TSD261010ABCDE",
+    "phase": "before_release", "phase_label": "ก่อนปล่อยเงินให้ร้าน",
+    "refundable": true, "blocked_reason": null, "refund_status": "partial",
+    "goods_paid": 130.0, "goods_refunded": 50.0, "goods_remaining": 80.0,
+    "delivery": {"fee": 40.0, "refunded": 0.0, "remaining": 40.0, "refundable": true, "admin_only": true},
+    "seller_direct_allowed": true,
+    "lines": [
+      {"item_id": 9001, "title": "ผักบุ้งจีน", "quantity": 2, "refunded_quantity": 1, "remaining_quantity": 1,
+       "unit_price": 50.0, "line_total": 100.0, "refunded_amount": 50.0}
+    ],
+    "refunds": [{"id": 12, "total_amount": 50.0, "phase": "before_release", "is_full": false, "money": {"gp_reversed": 5.0, "...": 0.0}}]
+  }
+}
+```
+
+`phase`: `before_release` (ระบบพักเงิน) · `seller_cash` (COD นัดรับ ร้านถือเงินสด) · `after_release` (ปล่อยเงินแล้ว) · `mixed` (ร้านค้าหลายร้าน บางร้านโอนแล้ว)
+ร้านค้ามี `refund_method` (`wallet`|`manual`) และ `lines[].seller_id` เพิ่ม
+
+### `POST refunds/orders/{channel}/{orderId}` — คืนเงิน
+
+```json
+{
+  "lines": [{"item_id": 9001, "quantity": 1}],
+  "all_remaining": false,
+  "extra_amount": 0,
+  "refund_delivery": false,
+  "restock": false,
+  "reason": "ผักเน่า 1 กำ",
+  "idempotency_key": "6f0c3b9e-1f2a-4c55-9a77-0b1c2d3e4f50"
+}
+```
+
+ตอบ `201` (คำขอซ้ำ = `200` + `replayed: true`):
+
+```json
+{
+  "success": true, "message": "คืนเงินแล้ว",
+  "data": {
+    "replayed": false,
+    "refund": {
+      "id": 13, "channel": "fresh_market", "order_id": 501, "order_number": "TSD261010ABCDE",
+      "phase": "before_release", "phase_label": "ก่อนปล่อยเงินให้ร้าน", "is_full": false,
+      "items_amount": 50.0, "extra_amount": 0.0, "delivery_amount": 0.0, "total_amount": 50.0,
+      "refund_method": "wallet", "payout_status": "completed", "reason": "ผักเน่า 1 กำ", "initiated_role": "admin",
+      "lines": [{"item_id": 9001, "title": "ผักบุ้งจีน", "quantity": 1, "amount": 50.0}],
+      "money": {"gp_reversed": 5.0, "vat_reversed": 0.0, "pool_reversed": 0.0, "cashback_clawback": 0.0,
+                "seller_held_reduced": 45.0, "seller_wallet_clawback": 0.0, "seller_debt": 0.0,
+                "referral_clawback": 0.0, "share_clawback": 0.0, "platform_borne": 0.0},
+      "created_at": "2026-10-10T10:00:00+07:00"
+    }
+  }
+}
+```
+
+| `error_code` | HTTP | ความหมาย |
+|---|---|---|
+| `OVER_QUANTITY` / `ITEM_NOT_FOUND` / `INVALID_LINES` | 422 | จำนวนเกินที่เหลือ / ไม่ใช่รายการของออเดอร์นี้ |
+| `OVER_CAP` | 422 | ยอดรวมเกินที่ผู้ซื้อจ่าย − ที่คืนไปแล้ว (หรือเงินชดเชยเกินรายได้ที่ร้านรอรับ) |
+| `NOTHING_TO_REFUND` | 422 | ไม่ได้เลือกรายการ/ยอด |
+| `PAYMENT_NOT_COLLECTED` | 409 | ยังไม่มีเงินเข้าระบบ (COD ยังไม่จ่าย/ไรเดอร์ยังไม่นำส่ง) |
+| `ALREADY_REFUNDED` / `ORDER_CANCELLED` | 409 | คืนครบแล้ว / ยกเลิกแล้ว |
+| `DELIVERY_NOT_REFUNDABLE` / `DELIVERY_ALREADY_REFUNDED` | 422 / 409 | ไรเดอร์ยังไม่ส่งสำเร็จ / คืนค่าส่งไปแล้ว |
+| `NOT_DISTRIBUTED` | 409 | ร้านค้าส่งด้วยไรเดอร์ที่ยังรอส่งมอบ (เงินพักยังไม่แบ่ง) — ยกเลิกทั้งใบแทน |
+| `USE_FULL_REFUND` | 422 | ร้านค้า: คืนครบทุกรายการพร้อมค่าส่ง/เงินชดเชยในครั้งเดียวไม่ได้ — คืนค่าส่ง/ชดเชยแยกก่อน แล้วค่อย `all_remaining` |
+| `OVER_SELLER_REQUEST` | 422 | อนุมัติเงินชดเชยเกินที่ร้านยื่นไว้ (ร้านเป็นผู้ออกเงิน) |
+| `SELLER_NEEDS_APPROVAL` | 403 | (ฝั่งร้าน) ปล่อยเงินให้ร้านแล้ว → แอป v1 แปลงเป็นคำขอให้แอดมินอัตโนมัติ (`202`) |
+| `WALLET_INACTIVE` | 409 | กระเป๋าผู้ซื้อถูกระงับ (ไม่มีเงินขยับ) |
+| `HANDOVER_PENDING` | 409 | (คืนครบก่อนส่งมอบ = ยกเลิก) งานไรเดอร์รอตัดสินการส่งมอบ |
+
+### คิวคำขอคืนเงิน
+
+| Endpoint | ทำอะไร |
+|---|---|
+| `GET refunds/requests?status=open\|pending\|escalated\|approved\|rejected\|all&channel=` | คิว (ค่าเริ่มต้น `open` = pending + escalated · เก่าสุดก่อน) · แต่ละแถวมี `buyer`, `photo_url`, `waiting_minutes` |
+| `GET refunds/requests/{id}` | รายละเอียด + `order` (= ผลของ preview ด้านบน) |
+| `GET refunds/requests/{id}/photo` | รูปประกอบ (private disk · ต้องแนบ token) |
+| `POST refunds/requests/{id}/approve` body `{lines?, all_remaining?, extra_amount?, refund_delivery?, restock?, note?}` | คืนเงินจริง (ไม่ระบุ = ตามคำขอ · คำขอไม่ระบุรายการ/ยอด = คืนทุกรายการที่เหลือ) · idempotency key = `request-{id}` · อนุมัติแล้ว = ผลเดิม · **แอดมินที่เป็นผู้ซื้อของคำขอเอง = 403 `SELF_APPROVAL`** |
+| `POST refunds/requests/{id}/reject` body `{note}` | ไม่อนุมัติ · ตัดสินแล้ว = 409 `REQUEST_CLOSED` |
+| `POST refunds/{refundId}/mark-paid` body `{reference}` | บันทึกว่าโอนคืนเอง (manual) แล้ว · ไม่ใช่ manual = 409 `NOT_MANUAL` |
+
+```json
+{"success": true, "data": {"request": {"id": 7, "status": "approved", "status_label": "อนุมัติคืนเงินแล้ว", "refund_id": 14, "...": "..."}, "refund": {"id": 14, "total_amount": 40.0, "...": "..."}}, "message": "อนุมัติและคืนเงินแล้ว"}
+```
+
+### ฝั่งผู้ซื้อ/ร้าน (แอปลูกค้า `/api/v1/*` — อ้างอิง)
+
+| Endpoint | ใคร | หมายเหตุ |
+|---|---|---|
+| `POST refunds/requests` multipart `{channel, order_id, reason(≥5), photo? (jpg/png/webp ≤ 5MB), lines[]?, amount?}` | ผู้ซื้อ | ทีละคำขอต่อออเดอร์ (`REQUEST_EXISTS` 409) · ภายใน `refunds.buyer_request_days` วัน (ค่าเริ่มต้น 7) หลังได้รับของ |
+| `GET refunds/requests` · `GET refunds/requests/{id}/photo` | ผู้ซื้อ (+ร้านของออเดอร์ สำหรับรูป) | คนอื่น = 404 |
+| `GET seller/refunds/requests?status=open` | ร้าน | คำขอของออเดอร์ร้านตัวเอง |
+| `POST seller/refunds/requests/{id}/approve\|reject` | ร้าน | ปล่อยเงินแล้ว (นอกหน้าต่าง `refunds.seller_direct_window_hours`, ค่าเริ่มต้น 0) → `202 {escalated: true}` ส่งต่อแอดมิน |
+| `GET\|POST seller/refunds/{channel}/{orderId}` | ร้าน | คืนเงินเอง (ไม่ใช่ร้านของออเดอร์ = 403) · หลังปล่อยเงิน = สร้างคำขอให้แอดมิน `202` · คืนค่าส่งไม่ได้ |
+
+แจ้งเตือน: ผู้ซื้อ/ร้านได้แจ้งเตือนในแอป (ภาษาไทย ผ่าน `NotificationService` → Expo push) — **ไม่มี LINE push** (โควต้า 300/เดือน)
+
+---
+
+## 11. ศูนย์ปฏิบัติการสด (Live Ops) — `live-ops/*` (อ่านอย่างเดียว · branch `feat/live-ops-api-2026-10-10`)
 
 > ใช้ร่วมกัน: Warroom หน้า `/live` (แผนที่ 3D) + แอปแอดมิน Flutter · ยังไม่มี broadcasting → **poll ภาพรวมทุก 3–5 วินาที**
 > โค้ด: `App\Http\Controllers\Api\Admin\LiveOps\LiveOpsController` → `App\Services\AdminApp\LiveOps\{LiveOpsSnapshot, LiveOpsDetail}` · ค่าตั้ง `config/live_ops.php`
@@ -1269,7 +1458,7 @@ body `{"token": "..."}` — ถอนได้เฉพาะ token ของต
 - เส้นทางย้อนหลังอ่านเฉพาะข้อมูลในนโยบายเก็บตำแหน่ง (`rider.location_retention_days` ค่าเริ่มต้น 30 วัน) และย่อเหลือ ≤ 500 จุด (เก็บจุดแรก/สุดท้าย)
 - 404 = `{success:false, error_code:"NOT_FOUND"}` · 500 = `error_code:"SERVER_ERROR"` ข้อความไทย (ไม่หลุดข้อความ exception)
 
-### 10.1 `GET live-ops/snapshot`
+### 11.1 `GET live-ops/snapshot`
 
 ```json
 {
@@ -1311,8 +1500,8 @@ body `{"token": "..."}` — ถอนได้เฉพาะ token ของต
 
 | ฟิลด์ | นิยาม |
 |---|---|
-| `riders` | ไรเดอร์ที่ส่งตำแหน่งภายใน 24 ชม. + ไรเดอร์ที่มีงานกำลังวิ่ง · `availability` = `online` \| `busy` \| `offline` · `stale` = ตำแหน่งเงียบเกิน `gps_lost_timeout_seconds` ของตลาดสด (ค่าเริ่มต้น 120 วินาที) · `current_job_id` = งานสถานะ accepted/picking_up/picked_up/delivering |
-| `stores` | `id` = `"shop:<vendor_stores.id>"` (จุดรับของ `pickup_latitude/longitude`) หรือ `"fresh:<fresh_market_sellers.id>"` · ร้านเคลื่อนที่ใช้ตำแหน่งปัจจุบัน · `open` = ร้านค้า active + ใช้งานอยู่ / ร้านตลาดสดเปิดอยู่ตาม `isOpenNow()` และไม่ถูกระงับ · `active_jobs` = งานที่ยังไม่จบของร้านนั้น |
+| `riders` | ไรเดอร์ที่ส่งตำแหน่งภายใน 24 ชม. + ไรเดอร์ที่มีงานกำลังวิ่ง · `availability` = `online` \| `busy` \| `offline` · `stale` = ตำแหน่งเงียบเกิน `gps_lost_timeout_seconds` ของตลาดไทยพร้อม (ค่าเริ่มต้น 120 วินาที) · `current_job_id` = งานสถานะ accepted/picking_up/picked_up/delivering |
+| `stores` | `id` = `"shop:<vendor_stores.id>"` (จุดรับของ `pickup_latitude/longitude`) หรือ `"fresh:<fresh_market_sellers.id>"` · ร้านเคลื่อนที่ใช้ตำแหน่งปัจจุบัน · `open` = ร้านค้า active + ใช้งานอยู่ / ร้านตลาดไทยพร้อมเปิดอยู่ตาม `isOpenNow()` และไม่ถูกระงับ · `active_jobs` = งานที่ยังไม่จบของร้านนั้น |
 | `jobs` | งานที่ยังไม่จบทั้งหมด (รวม `delivered`, `awaiting_release`) + งานที่จบ (completed/cancelled/failed) ภายใน 30 นาที (`recent: true`) |
 | `jobs[].step` | 0 pending · 1 accepted · 2 picking_up · 3 picked_up · 4 delivering · 5 delivered **และ** awaiting_release (ดู `status`) · 6 completed · **-1** cancelled/failed |
 | `jobs[].store_name` | ชื่อร้านจาก `stores` (จับคู่ผ่านออเดอร์ต้นทาง) ไม่งั้น = ชื่อจุดรับของในงาน |
@@ -1323,7 +1512,7 @@ body `{"token": "..."}` — ถอนได้เฉพาะ token ของต
 | `stats.*_today` | ตั้งแต่เที่ยงคืนเวลาไทย · `delivered_today` = ส่งถึงแล้ววันนี้ (delivered / awaiting_release / completed) · `avg_accept_seconds_today` = สร้างงาน → ไรเดอร์รับ · `avg_delivery_minutes_today` = รับของ → ส่งถึง · `delivery_fees_today` = ผลรวม `total_fee` ของงานที่ส่งถึงวันนี้ |
 | `demand_today` | (เพิ่มเติม) จุดส่งของงานที่สร้างวันนี้ `[[lng, lat], …]` ปัด 3 ตำแหน่ง (~100 ม.) สำหรับชั้นความหนาแน่น |
 
-### 10.2 `GET live-ops/jobs/{id}`
+### 11.2 `GET live-ops/jobs/{id}`
 
 ```json
 {
@@ -1348,7 +1537,7 @@ body `{"token": "..."}` — ถอนได้เฉพาะ token ของต
 - `dispatch_attempts` = ประวัติการเสนองาน (≤ 50 รายการล่าสุด) · เพิ่มเติม: `status_label`, `responded_at`, `response_seconds`
 - เพิ่มเติม: `rider` (รูป snapshot.riders[] — พิกัดเสีย = lat/lng `null`), `steps[]` (`key`, `label`, `at`, `seconds_from_prev`, `state`: done/current/upcoming/skipped), `consent`
 
-### 10.3 `GET live-ops/riders/{id}`
+### 11.3 `GET live-ops/riders/{id}`
 
 ```json
 {

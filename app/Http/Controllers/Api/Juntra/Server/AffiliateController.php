@@ -4,11 +4,13 @@ namespace App\Http\Controllers\Api\Juntra\Server;
 
 use App\Http\Controllers\Controller;
 use App\Models\FortuneCommission;
+use App\Services\Fortune\WebFunnelTracker;
 use App\Services\Juntra\JuntraAffiliateException;
 use App\Services\Juntra\JuntraAffiliateService;
 use App\Services\Juntra\JuntraMlmReadService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 
 /**
  * 🌙 /api/v1/juntra/server/affiliate/* (2026-09-21) — ผังแม่หมอสำหรับลูกค้าเว็บ/แอพจันทราทุกคน
@@ -37,6 +39,8 @@ class AffiliateController extends Controller
             'name' => 'required|string|max:190',
             'thaiprompt_user_id' => 'nullable|integer|min:1',
             'referral_code' => 'nullable|string|max:64',
+            // 🏬 (2026-11-03) fortune_pages.code ของสาขาที่พาลูกค้ามา — ไม่รู้จัก = ข้าม (ห้ามทำให้คำขอล้ม)
+            'page_code' => 'nullable|string|max:64',
         ]);
 
         try {
@@ -45,6 +49,7 @@ class AffiliateController extends Controller
                 $data['name'],
                 $data['thaiprompt_user_id'] ?? null,
                 $data['referral_code'] ?? null,
+                $data['page_code'] ?? null,
             );
         } catch (JuntraAffiliateException $e) {
             return $this->failure($e);
@@ -84,6 +89,8 @@ class AffiliateController extends Controller
             'referral_code' => 'nullable|string|max:64',
             // บิลก่อนเปิดระบบค่าแนะนำ — นับสิทธิ์ "เคยมีบิลที่ชำระแล้ว" แต่ไม่แจกค่าแนะนำ
             'history_only' => 'sometimes|boolean',
+            // 🏬 (2026-11-03) สาขาของบิล (ไม่บังคับ) — ไม่ส่ง = ใช้สาขาต้นทางของลูกค้า (users.fortune_origin_page_id)
+            'page_code' => 'nullable|string|max:64',
         ]);
 
         try {
@@ -92,10 +99,24 @@ class AffiliateController extends Controller
             return $this->failure($e);
         }
 
+        // 📈 (2026-11-14) ตัวนับ FB → เว็บ ขั้น 4 — ลูกค้าที่มาจากลิงก์ในแชทเพจซื้อคำทำนาย
+        //    บิลใหม่ที่จ่ายจริงเท่านั้น (ไม่นับบิลซ้ำ / ยกเลิก / บิลย้อนหลังก่อนเปิดระบบ)
+        if (! $result['duplicate'] && $result['status'] === 'paid' && ! $result['reading']?->isJuntraHistoryBill()) {
+            WebFunnelTracker::paid(
+                (string) $data['user_ref'],
+                isset($data['thaiprompt_user_id']) ? (int) $data['thaiprompt_user_id'] : null,
+                (int) $data['bill_id'],
+                (float) $data['amount'],
+                ! empty($data['paid_at']) ? Carbon::parse($data['paid_at']) : null,
+                $result['reading']?->fortune_page_id !== null ? (int) $result['reading']->fortune_page_id : null,
+            );
+        }
+
         return response()->json([
             'data' => [
                 'bill_reference' => $result['bill_reference'],
                 'reading_id' => $result['reading']?->id,
+                'fortune_page_id' => $result['reading']?->fortune_page_id,
                 'status' => $result['status'],
                 'history_only' => (bool) $result['reading']?->isJuntraHistoryBill(),
                 'duplicate' => $result['duplicate'],
@@ -141,6 +162,40 @@ class AffiliateController extends Controller
                 'already_voided' => $result['already_voided'],
                 'reverted' => $result['reverted'],
                 'warnings' => $result['warnings'],
+            ],
+        ]);
+    }
+
+    /**
+     * POST /affiliate/accounts/{userRef}/release — 🌙 (2026-11-03) จันทราลบบัญชีลูกค้าแล้ว (ส่งซ้ำได้)
+     *
+     * ปลดการผูกกับผู้ใช้ Thaiprompt — บัญชีจันทราใหม่ที่ผูก Thaiprompt คนเดิมจะชี้มาที่แถวเดิม
+     *   (สายงาน ตำแหน่ง ค่าแนะนำเดิมทั้งหมด) แทนที่จะได้ 409 thaiprompt_taken
+     * ไม่เคยรู้จัก user_ref นี้ = 404 unknown_account (จันทราถือว่าจบได้ ไม่มีอะไรให้ปลด)
+     */
+    public function releaseAccount(Request $request, int $userRef): JsonResponse
+    {
+        $data = $request->validate(['reason' => 'nullable|string|max:255']);
+
+        try {
+            $result = $this->affiliate->releaseAccount($userRef, $data['reason'] ?? null);
+        } catch (JuntraAffiliateException $e) {
+            return $this->failure($e);
+        }
+
+        if (! $result['found']) {
+            return response()->json([
+                'reason_code' => 'unknown_account',
+                'message' => 'แม่หมอไม่รู้จักบัญชีจันทรานี้ — ไม่มีอะไรให้ปลด',
+                'data' => ['released' => false, 'reason_code' => 'unknown_account'],
+            ], 404);
+        }
+
+        return response()->json([
+            'data' => [
+                'released' => true,
+                'already_released' => $result['already_released'],
+                'linked_via' => $result['linked_via'],
             ],
         ]);
     }

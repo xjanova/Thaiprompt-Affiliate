@@ -4,10 +4,10 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="csrf-token" content="{{ csrf_token() }}">
-    <title>เปิดเซสชัน - POS Cashier</title>
+    <title>เปิดกะ - ขายหน้าร้าน</title>
 
     <!-- Tailwind CSS -->
-    <script src="https://cdn.tailwindcss.com"></script>
+    @vite('resources/css/app.css')
 
     <!-- Alpine.js -->
     <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
@@ -30,21 +30,22 @@
                         <div class="w-20 h-20 bg-white/20 rounded-full flex items-center justify-center mx-auto mb-4">
                             <i class="fas fa-cash-register text-4xl"></i>
                         </div>
-                        <h1 class="text-2xl font-bold mb-2">เปิดเซสชันการขาย</h1>
+                        <h1 class="text-2xl font-bold mb-2">เปิดกะการขาย</h1>
                         <p class="text-green-100">{{ $device->device_name }}</p>
                     </div>
                 </div>
 
                 <!-- Form -->
-                <form method="POST" action="{{ route('pos.session.open', ['device_code' => request('device_code')]) }}" class="p-6">
+                <form method="POST" action="{{ route('pos.session.open.post', ['device_code' => $device->device_code]) }}" class="p-6">
                     @csrf
+                    @if($from)<input type="hidden" name="from" value="{{ $from }}">@endif
 
                     <!-- Device Info -->
                     <div class="mb-6 p-4 bg-gray-50 dark:bg-gray-700 rounded-lg">
                         <div class="flex items-start gap-3">
                             <i class="fas fa-store text-2xl text-green-600 mt-1"></i>
                             <div class="flex-1">
-                                <h3 class="font-semibold text-gray-900 dark:text-white mb-1">{{ $device->store->name ?? 'ร้านค้า' }}</h3>
+                                <h3 class="font-semibold text-gray-900 dark:text-white mb-1">{{ $device->store->store_name ?? 'ร้านค้า' }}</h3>
                                 <p class="text-sm text-gray-600 dark:text-gray-400">
                                     <i class="fas fa-user text-green-600"></i>
                                     แคชเชียร์: {{ auth()->user()->name }}
@@ -73,6 +74,7 @@
                                    required
                                    autofocus
                                    class="w-full pl-10 pr-4 py-3 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 focus:ring-2 focus:ring-green-500 focus:border-transparent text-lg font-medium"
+                                   value="{{ old('opening_cash') }}"
                                    placeholder="0.00">
                         </div>
                         @error('opening_cash')
@@ -80,7 +82,7 @@
                         @enderror
                         <p class="mt-2 text-sm text-gray-500 dark:text-gray-400">
                             <i class="fas fa-info-circle"></i>
-                            กรุณานับเงินสดในลิ้นชักและกรอกจำนวนที่นับได้
+                            นับเงินสดในลิ้นชักแล้วใส่จำนวนที่นับได้ ไม่มีเงินทอนใส่ 0
                         </p>
                     </div>
 
@@ -137,7 +139,7 @@
                                 <ul class="list-disc list-inside space-y-1 text-xs">
                                     <li>กรุณานับเงินสดให้ถูกต้องก่อนกรอกจำนวน</li>
                                     <li>ข้อมูลจะถูกบันทึกและไม่สามารถแก้ไขได้</li>
-                                    <li>คุณจะต้องปิดเซสชันเมื่อเลิกใช้งาน</li>
+                                    <li>ปิดกะและนับเงินทุกครั้งเมื่อเลิกขาย</li>
                                 </ul>
                             </div>
                         </div>
@@ -145,10 +147,14 @@
 
                     <!-- Action Buttons -->
                     <div class="flex gap-3">
+                        <a href="{{ route('seller.pos.index') }}"
+                           class="flex-1 py-3 bg-gray-300 hover:bg-gray-400 dark:bg-gray-600 dark:hover:bg-gray-500 text-gray-800 dark:text-white rounded-lg font-bold text-lg transition text-center">
+                            กลับ
+                        </a>
                         <button type="submit"
                                 class="flex-1 py-3 bg-green-600 hover:bg-green-700 text-white rounded-lg font-bold text-lg transition shadow-lg hover:shadow-xl">
                             <i class="fas fa-play-circle"></i>
-                            เปิดเซสชัน
+                            เปิดกะ
                         </button>
                     </div>
                 </form>
@@ -163,6 +169,8 @@
             </div>
         </div>
     </div>
+
+    @include('pos.cashier.partials.order-alert')
 
     <script>
         function toggleDarkMode() {

@@ -25,7 +25,10 @@ final class PaymentMethod
 
     public const COINS = 'coins';
 
-    /** ค่าที่คอลัมน์ orders.payment_method รับได้ (ตรงกับ migration 2026_09_25_170000) */
+    /** 🪙 เหรียญ TPIX บนเชน 4289 (2026-10-13) */
+    public const TPIX = 'tpix';
+
+    /** ค่าที่คอลัมน์ orders.payment_method รับได้ (ตรงกับ migration 2026_09_25_170000 + 2026_10_13_120000) */
     public const ORDER_VALUES = [
         self::PROMPTPAY,
         self::BANK_TRANSFER,
@@ -34,10 +37,27 @@ final class PaymentMethod
         self::WALLET,
         self::PAYSOLUTIONS,
         self::COINS,
+        self::TPIX,
     ];
 
-    /** วิธีชำระที่แอปมือถือเลือกได้ตอน checkout */
-    public const APP_CHECKOUT_VALUES = [self::WALLET, self::PROMPTPAY, self::COD];
+    /**
+     * วิธีชำระที่แอปมือถือ (และเว็บเส้นเดียวกัน) เลือกได้ตอน checkout
+     *
+     * 🚫 (2026-12-17) เจ้าของระบบยกเลิกเก็บเงินปลายทางทุกช่องทาง — ผู้ซื้อต้องเติมเงินเข้ากระเป๋าก่อนสั่ง
+     *    COD ยังอยู่ใน ORDER_VALUES เพื่อให้ออเดอร์ COD ที่ค้างอยู่ปิดงาน/เคลียร์เงินได้ตามเดิม
+     */
+    public const APP_CHECKOUT_VALUES = [self::WALLET, self::PROMPTPAY, self::TPIX];
+
+    /**
+     * วิธีชำระที่เลือกได้เฉพาะหน้าเว็บ (จ่ายต่อที่หน้าชำระเงินของออเดอร์ · ส่งพัสดุเท่านั้น ไม่มีคูปอง)
+     *
+     * (2026-12-22) สร้างออเดอร์ผ่าน ShopCheckoutService เหมือนวิธีอื่น — เดิมมีโค้ดสร้างออเดอร์แยกอีกชุด
+     *   ที่ไม่ตรวจร้านปิด/ถูกแบน และรวมทุกร้านเป็นออเดอร์ใบเดียวที่ไม่มีร้านไหนเป็นเจ้าของ
+     */
+    public const WEB_CHECKOUT_VALUES = [self::CREDIT_CARD, self::BANK_TRANSFER, self::PAYSOLUTIONS];
+
+    /** ข้อความเมื่อมีคนส่ง COD มาสั่งออเดอร์ใหม่ (ใช้ร่วมกันทั้งร้านค้า/ตลาดไทยพร้อม/LINE) */
+    public const COD_DISABLED_MESSAGE = 'ระบบไม่รับชำระเงินปลายทาง กรุณาเติมเงินเข้ากระเป๋าแล้วชำระด้วยกระเป๋าเงิน';
 
     /** ชื่อเรียกอื่นที่เคยใช้ → ค่ามาตรฐาน */
     private const ALIASES = [
@@ -50,6 +70,8 @@ final class PaymentMethod
         'credit' => self::CREDIT_CARD,
         'qr' => self::PROMPTPAY,
         'prompt_pay' => self::PROMPTPAY,
+        'tpix_coin' => self::TPIX,
+        'crypto' => self::TPIX,
     ];
 
     /**
@@ -77,6 +99,14 @@ final class PaymentMethod
         }
 
         return self::ALIASES[$clean] ?? $clean;
+    }
+
+    /**
+     * ค่านี้คือเก็บเงินปลายทางหรือไม่ (รวมชื่อเรียกเก่า cash_on_delivery ฯลฯ)
+     */
+    public static function isCod(?string $method): bool
+    {
+        return self::normalize($method) === self::COD;
     }
 
     /**
@@ -112,6 +142,7 @@ final class PaymentMethod
             self::COD => 'เก็บเงินปลายทาง',
             self::PAYSOLUTIONS => 'PaySolutions',
             self::COINS => 'เหรียญ',
+            self::TPIX => 'เหรียญ TPIX',
             default => 'ไม่ระบุ',
         };
     }

@@ -1,0 +1,107 @@
+{
+  "id": "shop.package-payment",
+  "group": "shop",
+  "title": "ชำระค่าแพ็กเกจ",
+  "summary": "ตรวจรายการ ดูยอดในกระเป๋า เติมเงินถ้าไม่พอ แล้วยืนยันชำระ",
+  "pages": {
+    "web": [
+      "seller.packages.payment"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "ชำระค่าแพ็กเกจ",
+      "body": "หน้านี้หักเงินจากกระเป๋าครั้งเดียวตามยอดที่แสดง แพ็กเกจเริ่มใช้งานทันทีหลังชำระสำเร็จ น้อง Eve จะพาตรวจก่อนจ่ายค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "summary",
+      "title": "สรุปรายการ",
+      "body": "ชื่อแพ็กเกจ รอบการชำระ ระยะเวลา ค่าแพ็กเกจ ค่าแรกเข้า (ถ้ามี) และยอดที่ต้องชำระ ตรวจให้ถูกก่อนจ่าย",
+      "target": {
+        "web": "shop.package-pay.summary"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "paid",
+      "title": "ชำระแล้ว",
+      "body": "รายการนี้ชำระเงินแล้ว ไม่ต้องจ่ายซ้ำ",
+      "target": {
+        "web": "shop.package-pay.paid"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "wallet",
+      "title": "จ่ายด้วยกระเป๋าเงิน",
+      "body": "ยอดคงเหลือสีเขียวแปลว่าเงินพอ สีแดงแปลว่าไม่พอ",
+      "target": {
+        "web": "shop.package-pay.wallet"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "topup",
+      "title": "เงินไม่พอ",
+      "body": "กล่องนี้บอกยอดที่ขาด กด เติมเงินเข้ากระเป๋าร้าน e-commerce เพื่อเติมด้วย PromptPay หรือโอนเงิน แล้วกลับมาชำระที่หน้านี้",
+      "target": {
+        "web": "shop.package-pay.topup"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "pin",
+      "title": "PIN กระเป๋าเงิน",
+      "body": "กระเป๋านี้ตั้ง PIN ไว้ ต้องกรอก PIN ของคุณเองเพื่อยืนยันการชำระ",
+      "target": {
+        "web": "shop.package-pay.pin"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "terms",
+      "title": "ยอมรับเงื่อนไข",
+      "body": "ต้องติ๊กยอมรับข้อกำหนดและเงื่อนไข และนโยบายความเป็นส่วนตัวเองก่อนชำระ กดลิงก์เพื่ออ่านรายละเอียดได้",
+      "target": {
+        "web": "shop.package-pay.terms"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "submit",
+      "title": "ปุ่มชำระ",
+      "body": "ปุ่มชำระแสดงยอดที่จะหัก กดเมื่อพร้อมจ่ายเท่านั้น ถ้าเงินไม่พอปุ่มจะกดไม่ได้ ปุ่ม ย้อนกลับ กลับไปหน้าแพ็กเกจ",
+      "target": {
+        "web": "shop.package-pay.submit"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    }
+  ]
+}

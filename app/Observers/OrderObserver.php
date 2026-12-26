@@ -7,6 +7,8 @@ use App\Services\CashbackService;
 use App\Services\OrderDistributionService;
 use App\Services\SellerPayoutService;
 use App\Services\WalletService;
+use App\Support\TransactionGuard;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
 /**
@@ -22,6 +24,7 @@ use Illuminate\Support\Facades\Log;
  *
  * ทุกขั้นกันทำซ้ำอยู่ใน service แล้ว (lock แถวออเดอร์) — observer จับ \Throwable เพื่อไม่ให้การอัปเดต
  * สถานะออเดอร์ล้มเพราะงานเงิน (cron orders:process-distribution จะเก็บตกให้)
+ * ยกเว้นการชนล็อกกลาง transaction ของผู้เรียก: งานก่อนหน้าถูกย้อนหมดแล้ว ต้องโยนต่อให้เริ่มใหม่ทั้งก้อน
  */
 class OrderObserver
 {
@@ -45,6 +48,18 @@ class OrderObserver
      */
     public function updated(Order $order): void
     {
+        // 🔴 ไลฟ์สด (2026-12-17): ออเดอร์ถูกยกเลิก/คืนเงิน → คืนโควตาราคาไลฟ์ (ล้ม = log ไม่ขวางการยกเลิก)
+        if ($order->wasChanged('status') && in_array($order->status, ['cancelled', 'refunded'], true)) {
+            try {
+                app(\App\Services\Live\LiveOfferService::class)->releaseOrder($order);
+            } catch (\Throwable $e) {
+                // ชนล็อก (deadlock) = MySQL ย้อนทั้ง transaction แล้ว → ห้ามไปต่อ ให้เริ่มใหม่ทั้งก้อน
+                TransactionGuard::rethrowIfAborted($e);
+
+                Log::error('Failed to release live quota', ['order_id' => $order->id, 'error' => $e->getMessage()]);
+            }
+        }
+
         $becamePaid = $order->wasChanged('payment_status') && $order->payment_status === 'paid';
         $becameDelivered = $order->wasChanged('status')
             && in_array($order->status, SellerPayoutService::DELIVERED_STATUSES, true);
@@ -90,6 +105,36 @@ class OrderObserver
             // ส่งพัสดุแล้ว: ตั้งวันที่คาดว่าจะปล่อยเงิน (ถ้าลูกค้าไม่กดยืนยันรับของภายในกำหนด)
             $this->startHoldingClock($order);
         }
+
+        // แบ่ง GP (แพลตฟอร์ม/CEO/ฝ่ายบริหาร/ค่าบริหารสายงาน) เมื่อออเดอร์สำเร็จและชำระแล้ว — หลังแบ่งเงินออเดอร์
+        // COD ส่งด้วยไรเดอร์: จ่ายเงินหลังส่งของ → จับตอน becamePaid ด้วย · ล้ม = log แล้วให้ cron gp:split-pending ตามเก็บ
+        if (($becamePaid || $becameDelivered) && $deliveredNow && $order->payment_status === 'paid') {
+            // 🔒 (2026-12-22) แบ่งหลัง commit เท่านั้น: เดิมแบ่งซ้อนใน transaction ของงานอื่น (งานไรเดอร์/ส่งมอบ)
+            //    ชนล็อกครั้งเดียว = จ่ายส่วนแบ่งครึ่งเดียวแบบแก้คืนไม่ได้ · ถูกย้อน = ไม่แบ่ง
+            DB::afterCommit(fn () => $this->processGpSplit($order));
+        }
+    }
+
+    /**
+     * แบ่ง GP ของออเดอร์ที่ส่งสำเร็จ (idempotent ใน service)
+     */
+    protected function processGpSplit(Order $order): void
+    {
+        try {
+            $result = app(\App\Services\GpSplitService::class)->splitOrder($order);
+
+            if (($result['status'] ?? '') === 'split') {
+                Log::info('GP split processed (observer)', ['order_id' => $order->id, 'gp' => $result['gp'] ?? null]);
+            }
+        } catch (\Throwable $e) {
+            // ชนล็อก (deadlock) = MySQL ย้อนทั้ง transaction แล้ว → ห้ามไปต่อ ให้เริ่มใหม่ทั้งก้อน
+            TransactionGuard::rethrowIfAborted($e);
+
+            Log::error('Failed to split GP', [
+                'order_id' => $order->id,
+                'error' => $e->getMessage(),
+            ]);
+        }
     }
 
     protected function processCashback(Order $order): void
@@ -103,6 +148,9 @@ class OrderObserver
                 ]);
             }
         } catch (\Throwable $e) {
+            // ชนล็อก (deadlock) = MySQL ย้อนทั้ง transaction แล้ว → ห้ามไปต่อ ให้เริ่มใหม่ทั้งก้อน
+            TransactionGuard::rethrowIfAborted($e);
+
             Log::error('Failed to process cashback', [
                 'order_id' => $order->id,
                 'error' => $e->getMessage(),
@@ -129,6 +177,9 @@ class OrderObserver
                 'distributions_count' => count($result['distributions'] ?? []),
             ]);
         } catch (\Throwable $e) {
+            // ชนล็อก (deadlock) = MySQL ย้อนทั้ง transaction แล้ว → ห้ามไปต่อ ให้เริ่มใหม่ทั้งก้อน
+            TransactionGuard::rethrowIfAborted($e);
+
             Log::error('Failed to process order distribution', [
                 'order_id' => $order->id,
                 'error' => $e->getMessage(),
@@ -145,6 +196,9 @@ class OrderObserver
         try {
             $this->payoutService->releaseDeferredOrder($order);
         } catch (\Throwable $e) {
+            // ชนล็อก (deadlock) = MySQL ย้อนทั้ง transaction แล้ว → ห้ามไปต่อ ให้เริ่มใหม่ทั้งก้อน
+            TransactionGuard::rethrowIfAborted($e);
+
             Log::warning('Failed to release deferred seller earnings', [
                 'order_id' => $order->id,
                 'error' => $e->getMessage(),
@@ -157,6 +211,9 @@ class OrderObserver
         try {
             $this->payoutService->startHoldingClock($order);
         } catch (\Throwable $e) {
+            // ชนล็อก (deadlock) = MySQL ย้อนทั้ง transaction แล้ว → ห้ามไปต่อ ให้เริ่มใหม่ทั้งก้อน
+            TransactionGuard::rethrowIfAborted($e);
+
             Log::warning('Failed to start seller holding clock', [
                 'order_id' => $order->id,
                 'error' => $e->getMessage(),

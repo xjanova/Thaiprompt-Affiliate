@@ -98,7 +98,7 @@ class FortuneDebugCommission extends Command
         $checks[] = [
             'fortune_auto_register_enabled',
             $autoRegEnabled ? 'true' : 'FALSE ❌',
-            $autoRegEnabled ? '✅ เปิด' : '❌ ปิด! จะไม่สร้าง User/MLM อัตโนมัติ',
+            $autoRegEnabled ? '✅ เปิด' : '❌ ปิด! จะไม่สร้าง User/สมาชิกสายงาน อัตโนมัติ',
         ];
 
         // fortune_commission_mode
@@ -181,12 +181,12 @@ class FortuneDebugCommission extends Command
         // ตรวจ MLM Member
         $member = MlmMember::where('user_id', $user->id)->first();
         if (! $member) {
-            $this->error('  ❌ ไม่มี MlmMember! จะไม่ได้รับ commission');
+            $this->error('  ❌ ไม่มีสมาชิกสายงาน! จะไม่ได้รับ commission');
 
             return $user;
         }
 
-        $this->info("  MLM Member ID: {$member->id} | Status: {$member->status} | Qualified: ".($member->is_qualified ? 'Yes' : 'No'));
+        $this->info("  สมาชิกสายงาน ID: {$member->id} | Status: {$member->status} | Qualified: ".($member->is_qualified ? 'Yes' : 'No'));
 
         // 🌙 (2026-09-23) สิทธิ์รับค่าแนะนำดูดวง = เคยมีบิลที่ชำระแล้ว (กติกาเดียวกับตอนแจกจริง)
         if (app(FortuneCommissionService::class)->isEligibleRecipient($member)) {
@@ -233,13 +233,13 @@ class FortuneDebugCommission extends Command
 
         $member = MlmMember::where('user_id', $user->id)->first();
         if ($member) {
-            $this->info("  MLM Member ID: {$member->id} | Sponsor ID: {$member->unilevel_sponsor_id}");
+            $this->info("  สมาชิกสายงาน ID: {$member->id} | Sponsor ID: {$member->unilevel_sponsor_id}");
             $sponsorMember = $member->unilevel_sponsor_id ? MlmMember::with('user')->find($member->unilevel_sponsor_id) : null;
             if ($sponsorMember && $sponsorMember->user) {
                 $this->info("  → อยู่ใต้สายงาน: {$sponsorMember->user->name} (Member: {$sponsorMember->id})");
             }
         } else {
-            $this->error('  ❌ ไม่มี MlmMember! auto-register อาจล้มเหลว');
+            $this->error('  ❌ ไม่มีสมาชิกสายงาน! auto-register อาจล้มเหลว');
         }
 
         $this->newLine();
@@ -332,11 +332,11 @@ class FortuneDebugCommission extends Command
             return;
         }
 
-        $this->info('━━━ STEP 5: ตรวจสอบ MlmProspects ━━━');
+        $this->info('━━━ STEP 5: ตรวจสอบผู้มุ่งหวัง ━━━');
 
         $member = MlmMember::where('user_id', $sponsor->id)->first();
         if (! $member) {
-            $this->warn('  ⚠️ Sponsor ไม่มี MlmMember — ข้าม');
+            $this->warn('  ⚠️ Sponsor ไม่มีสมาชิกสายงาน — ข้าม');
 
             return;
         }
@@ -348,7 +348,7 @@ class FortuneDebugCommission extends Command
             ->get();
 
         if ($prospects->isEmpty()) {
-            $this->warn('  ⚠️ ไม่พบ MlmProspect ของ sponsor นี้');
+            $this->warn('  ⚠️ ไม่พบผู้มุ่งหวังของ sponsor นี้');
 
             return;
         }
@@ -438,9 +438,9 @@ class FortuneDebugCommission extends Command
                 // มี user_id แต่ไม่มี commission — ตรวจเพิ่มเติม
                 $mlmMember = MlmMember::where('user_id', $r->user_id)->first();
                 if (! $mlmMember) {
-                    $this->error("  ❌ Reading #{$r->id}: User #{$r->user_id} ไม่มี MlmMember → คอมมิชชั่นไม่ถูกสร้าง");
+                    $this->error("  ❌ Reading #{$r->id}: User #{$r->user_id} ไม่มีสมาชิกสายงาน → คอมมิชชั่นไม่ถูกสร้าง");
                 } elseif (! $mlmMember->unilevel_sponsor_id) {
-                    $this->error("  ❌ Reading #{$r->id}: MlmMember #{$mlmMember->id} ไม่มี sponsor → ไม่มีใครรับคอม");
+                    $this->error("  ❌ Reading #{$r->id}: สมาชิกสายงาน #{$mlmMember->id} ไม่มี sponsor → ไม่มีใครรับคอม");
                 } else {
                     $sponsor = MlmMember::find($mlmMember->unilevel_sponsor_id);
                     if ($sponsor) {

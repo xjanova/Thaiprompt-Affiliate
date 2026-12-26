@@ -47,6 +47,16 @@ return [
             'connection' => 'cache',
             'lock_connection' => 'default',
         ],
+
+        // 🛟 (2026-11-15) ที่เก็บที่ `php artisan cache:clear` ไม่ล้าง — ดู App\Services\Fortune\DurableCache
+        //   ชี้ redis connection `default` (DB เดียวกับคิว/เซสชัน) ไม่ใช่ `cache`
+        //   เพราะ deploy ล้าง DB ของ cache ทั้งก้อน แล้วข้อความลูกค้าที่พักรอตอบหายไปด้วย
+        //   ⚠️ ห้ามสั่ง `cache:clear durable` และห้ามย้ายกลับไป connection `cache`
+        'durable' => [
+            'driver' => 'redis',
+            'connection' => 'default',
+            'lock_connection' => 'default',
+        ],
     ],
 
     'prefix' => env('CACHE_PREFIX', Str::slug(env('APP_NAME', 'laravel'), '_').'_cache_'),

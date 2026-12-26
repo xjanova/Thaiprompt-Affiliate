@@ -438,6 +438,17 @@ class OfficialShopSelectionService
             ];
         }
 
+        // 🐛 แก้ 2026-12-18: สินค้าที่ปิดการขาย/ถูกทีมงานระงับ ขอโปรโมทไม่ได้
+        //    (เดิมไม่ตรวจสถานะสินค้า → สินค้าที่ถูกระงับได้ขึ้น Official Shop 7 วัน และใช้สิทธิ์ของร้านไปฟรีๆ)
+        if (! $product->is_active || $product->is_blocked) {
+            return [
+                'success' => false,
+                'message' => $product->is_blocked
+                    ? 'สินค้านี้ถูกระงับการขาย จึงขอโปรโมทไม่ได้'
+                    : 'สินค้านี้ปิดการขายอยู่ กรุณาเปิดขายก่อนขอโปรโมท',
+            ];
+        }
+
         // ตรวจสอบสิทธิ์
         $check = NewProductPromotion::canStorePromote($store->id);
         if (! $check['can_promote']) {

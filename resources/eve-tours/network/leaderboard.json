@@ -1,0 +1,59 @@
+{
+  "id": "network.leaderboard",
+  "group": "network",
+  "title": "กระดานผู้นำ",
+  "summary": "ดูอันดับของตัวเองและอันดับคะแนนของสมาชิก",
+  "pages": {
+    "web": [
+      "user.ranks.leaderboard"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "กระดานผู้นำ",
+      "body": "หน้านี้เรียงสมาชิกตามคะแนนยศจากมากไปน้อย แสดงสูงสุด 100 คนค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "me",
+      "title": "อันดับของคุณ",
+      "body": "ป้ายแรกคืออันดับของคุณ แม้ไม่ติด 100 คนแรกก็ยังบอก ถ้าขึ้นว่า รับยศแรกเพื่อขึ้นกระดาน แปลว่าคุณยังไม่มียศ จึงยังไม่มีอันดับ",
+      "target": {
+        "web": "network.leaderboard.me"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "podium",
+      "title": "3 อันดับแรก",
+      "body": "แสดงชื่อ ยศ และคะแนนของ 3 คนแรก ส่วนนี้จะมีเมื่อบนกระดานมีสมาชิกตั้งแต่ 3 คน",
+      "target": {
+        "web": "network.leaderboard.podium"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "table",
+      "title": "ตารางอันดับ",
+      "body": "อ่านจากซ้ายไปขวา คือ อันดับ ชื่อ ระดับ และคะแนน แถวของคุณมีป้าย คุณ คะแนนนี้ไม่ใช่จำนวนเงิน วิธีคิดคะแนนดูที่หน้า ระดับของฉัน",
+      "target": {
+        "web": "network.leaderboard.table"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    }
+  ]
+}

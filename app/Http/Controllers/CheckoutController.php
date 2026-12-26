@@ -4,13 +4,14 @@ namespace App\Http\Controllers;
 
 use App\Exceptions\ShopException;
 use App\Models\Order;
-use App\Models\OrderItem;
+use App\Models\PaymentTransaction;
 use App\Models\ShippingAddress;
 use App\Models\ShoppingCart;
 use App\Models\UniquePaymentAmount;
 use App\Models\User;
 use App\Models\Wallet;
 use App\Services\CashbackService;
+use App\Services\Live\LiveOfferService;
 use App\Services\Payment\OrderStripeService;
 use App\Services\Payment\PaymentService;
 use App\Services\Payment\PromptPayProvider;
@@ -18,8 +19,8 @@ use App\Services\Pricing\PricingEngine;
 use App\Services\ShippingService;
 use App\Services\Shop\ShopCartService;
 use App\Services\Shop\ShopCheckoutService;
-use App\Services\Shop\ShopOrderNotifier;
 use App\Services\Shop\WebCartLines;
+use App\Services\Wallet\WalletTopupPackageService;
 use App\Services\WalletService;
 use App\Support\Shop\PaymentMethod;
 use Illuminate\Http\JsonResponse;
@@ -73,18 +74,25 @@ class CheckoutController extends Controller
             ? ShippingAddress::where('user_id', auth()->id())->orderBy('is_default', 'desc')->get()
             : collect();
 
-        // Calculate totals
-        $subtotal = $cartItems->sum('subtotal');
+        // Calculate totals — 🔴 ไลฟ์สด: ใช้ราคาต่อแถวจากตัวจัดสรรเดียวกับใบเสนอราคา (ไม่โชว์ราคาปกติแวบก่อน quote โหลด)
+        $subtotal = $this->liveAwareSubtotal($cartItems, $this->liveLinePrices($cartItems));
         // ✅ Virtual products ไม่มีค่าส่ง - ใช้ ShippingService คำนวณตามสินค้า
         $shippingFee = 0;
         if ($hasPhysicalProducts) {
             $shippingService = new ShippingService;
             $shippingResult = $shippingService->calculateForCart($cartItems);
-            $shippingFee = $shippingResult['total_shipping'];
+            // ค่าส่งของร้านที่จด VAT รวม VAT แล้ว เหมือนราคาสินค้า
+            $products = $cartItems->pluck('product')->filter()->keyBy('id');
+            foreach ($shippingResult['breakdown'] as $row) {
+                $shippingFee += $products->has($row['product_id'])
+                    ? $shippingService->buyerFee($products->get($row['product_id']), (float) $row['shipping_fee'])
+                    : (float) $row['shipping_fee'];
+            }
         }
-        $total = $subtotal + $shippingFee;
+        // ยอดสำรองก่อนได้ใบเสนอราคา (หน้าเว็บโหลด quote จริงทับอีกที) — ไม่มี VAT บวกเพิ่มตอนชำระ
+        $total = round((float) $subtotal + (float) $shippingFee, 2);
 
-        // Calculate cashback preview
+        // Calculate cashback preview (ตัวคิดเงินคืนถอด VAT ในราคาออกเอง)
         $cashbackPreview = $this->cashbackService->getCashbackPreview($cartItems, $total);
 
         // Calculate PV and earnings preview
@@ -101,7 +109,7 @@ class CheckoutController extends Controller
         $paymentMethods = $this->paymentService->getAvailablePaymentMethods();
 
         // Get user wallet balance for wallet payment
-        $wallet = Wallet::where('user_id', auth()->id())->first();
+        $wallet = Wallet::personal()->where('user_id', auth()->id())->first();
         $walletBalance = $wallet ? $wallet->balance : 0;
 
         // 🛵 (2026-09-26) ส่งด้วยไรเดอร์ / เก็บเงินปลายทาง / คูปอง — คิดด้วยกฎชุดเดียวกับแอป (ShopCartService)
@@ -142,7 +150,7 @@ class CheckoutController extends Controller
     {
         $validated = $request->validate([
             'address_id' => ['nullable', 'integer'],
-            'delivery_method' => ['nullable', 'in:parcel,rider'],
+            'delivery_method' => ['nullable', 'in:parcel,rider,pickup'],
             'coupon_code' => ['nullable', 'string', 'max:50'],
         ]);
 
@@ -229,7 +237,7 @@ class CheckoutController extends Controller
                 app(WebCartLines::class)->forUser($user),
                 [
                     'address_id' => is_numeric($opts['address_id'] ?? null) ? (int) $opts['address_id'] : null,
-                    'delivery_method' => ($opts['delivery_method'] ?? 'parcel') === 'rider' ? 'rider' : 'parcel',
+                    'delivery_method' => \App\Models\Order::normalizeDeliveryMethod($opts['delivery_method'] ?? null),
                     'coupon_code' => is_string($opts['coupon_code'] ?? null) ? trim($opts['coupon_code']) : null,
                 ]
             );
@@ -244,9 +252,9 @@ class CheckoutController extends Controller
     }
 
     /**
-     * สั่งซื้อด้วยกฎเดียวกับแอป (กระเป๋าเงิน / พร้อมเพย์ / เก็บเงินปลายทาง)
+     * สั่งซื้อด้วยกฎเดียวกับแอป (กระเป๋าเงิน / พร้อมเพย์ / TPIX / บัตร / โอนธนาคาร — ไม่มีเก็บเงินปลายทางแล้ว)
      *
-     * - แยกออเดอร์ตามร้าน · ส่งด้วยไรเดอร์ (ต้องปักหมุดที่อยู่) · COD เฉพาะส่งด้วยไรเดอร์ · คูปองตรวจกับตารางจริง
+     * - แยกออเดอร์ตามร้าน · ส่งด้วยไรเดอร์ (ต้องปักหมุดที่อยู่) · คูปองตรวจกับตารางจริง
      * - กระเป๋าเงิน = หักเงินทันทีใน transaction เดียวกับการสร้างออเดอร์
      * - idempotency_key จากฟอร์ม (สร้างใหม่ทุกครั้งที่เปิดหน้า) กันกดส่งซ้ำ
      */
@@ -254,10 +262,14 @@ class CheckoutController extends Controller
     {
         $validated = $request->validate([
             'shipping_address_id' => ['nullable', 'integer'],
-            'delivery_method' => ['nullable', 'in:parcel,rider'],
+            'delivery_method' => ['nullable', 'in:parcel,rider,pickup'],
             'coupon_code' => ['nullable', 'string', 'max:50'],
             'customer_notes' => ['nullable', 'string', 'max:500'],
             'idempotency_key' => ['nullable', 'string', 'max:100'],
+            // ยอดที่ผู้ซื้อเห็นบนหน้าชำระเงิน (ฟอร์มผูกกับใบเสนอราคาล่าสุด) — ว่าง = ไม่ตรวจ
+            'expected_total' => ['nullable', 'numeric', 'min:0', 'max:99999999'],
+            // 💛 (2026-12-20) ลูกค้าล็อกไรเดอร์คนโปรด (ตรวจสิทธิ์ + ว่างตอนนี้ที่ ShopCheckoutService)
+            'preferred_rider_id' => ['nullable', 'integer', 'min:1'],
         ]);
 
         $user = $request->user();
@@ -273,6 +285,9 @@ class CheckoutController extends Controller
                     'coupon_code' => $validated['coupon_code'] ?? null,
                     'note' => $validated['customer_notes'] ?? null,
                     'source' => 'web',
+                    // 🔴 ราคาเปลี่ยนตั้งแต่ผู้ซื้อเปิดหน้านี้ (เช่น ราคาไลฟ์หมดโควตา/ไลฟ์จบ) → PRICE_CHANGED เด้งกลับให้เห็นยอดใหม่ก่อน
+                    'expected_total' => $validated['expected_total'] ?? null,
+                    'preferred_rider_id' => $validated['preferred_rider_id'] ?? null,
                 ],
                 $validated['idempotency_key'] ?? null,
                 fn () => $webCart->lockedSource($user)
@@ -283,7 +298,7 @@ class CheckoutController extends Controller
             }
 
             return redirect()->route('checkout.index')
-                ->withInput($request->except(['idempotency_key']))
+                ->withInput($request->except(['idempotency_key', 'expected_total']))
                 ->with('error', $e->getMessage())
                 ->with('checkout_error_code', $e->errorCode)
                 ->with('checkout_error_context', $e->context);
@@ -306,18 +321,79 @@ class CheckoutController extends Controller
             return redirect()->route('orders.index')->with('success', 'สั่งซื้อเรียบร้อยแล้ว');
         }
 
+        // กดสั่งซ้ำจากหน้าเดิม (ปุ่มย้อนกลับ) = ได้ออเดอร์ชุดเดิม → ถ้าเลือกวิธีชำระอื่น หรือมีใบที่ปิดไปแล้ว ต้องบอกตามจริง
+        // ห้ามบอกว่าจ่ายแล้ว/ให้สแกน QR
+        $placed = Order::whereIn('id', $orderIds)->where('user_id', $user->id)->orderBy('id')->get();
+        $sameMethod = $placed->every(fn (Order $o) => (PaymentMethod::normalize((string) $o->payment_method) ?? $paymentMethod) === $paymentMethod);
+        $stillToPay = $placed->first(fn (Order $o) => $o->canRetryPayment());
+        if (! $sameMethod || $placed->contains(fn (Order $o) => $this->isClosedOrder($o))) {
+            return $this->redirectRepeatedCheckout($placed, $stillToPay);
+        }
+
+        // จ่ายใบแรกไปแล้วแต่ยังมีร้านอื่นค้างจ่าย → พาไปใบที่ยังจ่ายได้
+        if ($paymentMethod !== PaymentMethod::TPIX && $stillToPay) {
+            $firstOrderId = $stillToPay->id;
+        }
+
         $splitNote = count($orderIds) > 1
             ? ' (แยกเป็น '.count($orderIds).' คำสั่งซื้อตามร้านค้า)'
             : '';
 
+        // 🪙 TPIX → หน้าจ่ายเหรียญของออเดอร์แรก (ออเดอร์ถัดไปมีลิงก์ต่อในหน้าจ่าย) · ออกยอดไม่สำเร็จ → หน้าคำสั่งซื้อ
+        if ($paymentMethod === PaymentMethod::TPIX) {
+            $firstPayment = collect((array) ($result['payments'] ?? []))->first();
+            $reference = $firstPayment['tpix']['reference'] ?? null;
+
+            return $reference
+                ? redirect()->route('tpix-pay.show', $reference)->with('success', 'สร้างคำสั่งซื้อแล้ว กรุณาโอนเหรียญ TPIX ตามยอดด้านล่าง'.$splitNote)
+                : redirect()->route('orders.show', $firstOrderId)->with('error', $firstPayment['message'] ?? 'ออกยอดชำระด้วย TPIX ไม่สำเร็จ กรุณากดชำระใหม่');
+        }
+
         return match ($paymentMethod) {
             PaymentMethod::WALLET => redirect()->route('checkout.success', $firstOrderId)
                 ->with('success', 'ชำระเงินด้วยกระเป๋าเงินสำเร็จ'.$splitNote),
-            PaymentMethod::COD => redirect()->route('checkout.success', $firstOrderId)
-                ->with('success', 'สั่งซื้อสำเร็จ ชำระเงินกับไรเดอร์เมื่อได้รับสินค้า'.$splitNote),
+            // 💳 บัตร/โอนธนาคาร: หน้าชำระเงินของออเดอร์แรกสร้างบิลให้เอง (ร้านอื่นมีปุ่มจ่ายต่อในหน้าเดียวกัน)
+            PaymentMethod::CREDIT_CARD, PaymentMethod::BANK_TRANSFER, PaymentMethod::PAYSOLUTIONS => redirect()->route('checkout.payment', $firstOrderId)
+                ->with('success', 'สร้างคำสั่งซื้อแล้ว กรุณาชำระเงิน'.$splitNote),
             default => redirect()->route('checkout.processing', $firstOrderId)
                 ->with('success', 'สร้างคำสั่งซื้อแล้ว กรุณาสแกน QR เพื่อชำระเงิน'.$splitNote),
         };
+    }
+
+    /**
+     * ออเดอร์ที่ยกเลิก/คืนเงินไปแล้ว (จ่ายต่อไม่ได้ และห้ามขึ้นหน้า "สั่งซื้อสำเร็จ")
+     */
+    private function isClosedOrder(Order $order): bool
+    {
+        return in_array($order->status, ['cancelled', 'refunded'], true) || $order->payment_status === 'refunded';
+    }
+
+    /**
+     * กดสั่งซ้ำจากหน้าเดิมแล้วได้ออเดอร์ชุดเดิมกลับมา → บอกสถานะจริงของทั้งชุด (ตะกร้าหลายร้าน = หลายใบ สถานะต่างกันได้)
+     *
+     * @param  \Illuminate\Support\Collection<int, Order>  $placed
+     */
+    private function redirectRepeatedCheckout($placed, ?Order $stillToPay)
+    {
+        if ($stillToPay) {
+            $label = PaymentMethod::labelTh((string) $stillToPay->payment_method);
+
+            return redirect()->route('orders.show', $stillToPay->id)
+                ->with('info', "คุณสั่งซื้อรายการนี้ไว้แล้วโดยเลือกชำระด้วย{$label} ชำระต่อได้จากหน้านี้ หรือยกเลิกแล้วสั่งใหม่หากต้องการเปลี่ยนวิธีชำระ");
+        }
+
+        $closed = $placed->filter(fn (Order $o) => $this->isClosedOrder($o))->count();
+        if ($closed > 0 && $closed < $placed->count()) {
+            return redirect()->route('orders.index')
+                ->with('info', 'คุณสั่งซื้อรายการนี้ไว้แล้ว ระบบไม่ได้สั่งซ้ำ บางร้านถูกยกเลิกไปแล้ว ดูสถานะของแต่ละคำสั่งซื้อได้จากหน้านี้');
+        }
+
+        $first = $placed->first();
+        $label = PaymentMethod::labelTh((string) $first->payment_method);
+
+        return redirect()->route('orders.show', $first->id)->with('info', $first->payment_status === 'paid' && $closed === 0
+            ? "คุณสั่งซื้อรายการนี้และชำระด้วย{$label}ไปแล้ว ระบบไม่ได้สั่งซ้ำ"
+            : 'คำสั่งซื้อนี้ถูกสร้างไว้แล้วและปิดไปแล้ว ระบบไม่ได้สั่งซ้ำ กรุณาเลือกสินค้าแล้วสั่งใหม่');
     }
 
     /**
@@ -325,176 +401,77 @@ class CheckoutController extends Controller
      */
     public function process(Request $request)
     {
-        // 🛵 (2026-09-26) กระเป๋าเงิน / พร้อมเพย์ / เก็บเงินปลายทาง → เส้นทางเดียวกับแอป (ไรเดอร์ + คูปอง + แยกออเดอร์ตามร้าน)
-        //    บัตรเครดิต / โอนธนาคาร ยังใช้เส้นทางเดิมด้านล่าง (ส่งพัสดุเท่านั้น ไม่มีคูปอง)
+        // 🛵 (2026-09-26) ทุกวิธีชำระใช้เส้นทางเดียวกับแอป (ShopCheckoutService: แยกออเดอร์ตามร้าน ตรวจร้านปิด/ถูกแบน ราคาไลฟ์)
+        //    (2026-12-22) บัตรเครดิต / โอนธนาคาร เลิกใช้โค้ดสร้างออเดอร์ชุดเก่าแล้ว — ยังส่งพัสดุเท่านั้น ไม่มีคูปอง
         $normalizedMethod = PaymentMethod::normalize((string) $request->input('payment_method', ''));
-        if ($normalizedMethod !== null && in_array($normalizedMethod, PaymentMethod::APP_CHECKOUT_VALUES, true)) {
-            return $this->processWithShopCheckout($request, $normalizedMethod);
-        }
 
-        $cartItems = ShoppingCart::with(['product.seller'])
-            ->where('user_id', auth()->id())
-            ->get();
-
-        if ($cartItems->isEmpty()) {
-            return redirect()->route('cart.index')->with('error', 'ตะกร้าสินค้าของคุณว่างเปล่า');
-        }
-
-        if ($request->input('delivery_method') === 'rider' || filled($request->input('coupon_code'))) {
+        // 🚫 (2026-12-17) ยกเลิกเก็บเงินปลายทางทุกช่องทาง — ผู้ซื้อต้องเติมเงินเข้ากระเป๋าก่อนสั่ง
+        if ($normalizedMethod === PaymentMethod::COD) {
             return redirect()->route('checkout.index')
                 ->withInput($request->except(['idempotency_key']))
-                ->with('error', 'ส่งด้วยไรเดอร์และคูปองส่วนลด ใช้ได้เมื่อชำระด้วยกระเป๋าเงิน พร้อมเพย์ หรือเก็บเงินปลายทาง');
+                ->with('error', PaymentMethod::COD_DISABLED_MESSAGE)
+                ->with('checkout_error_code', ShopException::COD_NOT_AVAILABLE);
         }
 
-        // ✅ ตรวจสอบว่ามีสินค้าที่ต้องส่งหรือไม่
-        $hasPhysicalProducts = $cartItems->contains(function ($item) {
-            return ! $item->product->is_virtual;
-        });
+        $webOnlyMethod = in_array($normalizedMethod, PaymentMethod::WEB_CHECKOUT_VALUES, true);
 
-        // ✅ Validation: shipping_address_id required เฉพาะเมื่อมีสินค้าที่ต้องส่ง
-        // 💳 (2026-09-25) G7: รับ cash_on_delivery จากฟอร์มเดิมได้ แต่บันทึกเป็น 'cod' (enum ของ orders)
-        $validationRules = [
-            'payment_method' => 'required|in:wallet,promptpay,bank_transfer,credit_card,cash_on_delivery,cod,paysolutions',
-            'customer_notes' => 'nullable|string|max:1000',
-        ];
-
-        if ($hasPhysicalProducts) {
-            $validationRules['shipping_address_id'] = [
-                'required',
-                \Illuminate\Validation\Rule::exists('shipping_addresses', 'id')
-                    ->where('user_id', auth()->id())
-                    ->whereNull('deleted_at'),
-            ];
+        if (! $webOnlyMethod && ! in_array($normalizedMethod, PaymentMethod::APP_CHECKOUT_VALUES, true)) {
+            throw \Illuminate\Validation\ValidationException::withMessages([
+                'payment_method' => 'กรุณาเลือกวิธีชำระเงินที่รองรับ',
+            ])->redirectTo(route('checkout.index'));
         }
 
-        $request->validate($validationRules);
+        // 💳 บัตร/โอนธนาคาร: ส่งพัสดุเท่านั้น ไม่ร่วมคูปอง
+        if ($webOnlyMethod && (in_array($request->input('delivery_method'), ['rider', 'pickup'], true) || filled($request->input('coupon_code')))) {
+            return redirect()->route('checkout.index')
+                ->withInput($request->except(['idempotency_key']))
+                ->with('error', 'ส่งด้วยไรเดอร์ รับที่ร้าน และคูปองส่วนลด ใช้ได้เมื่อชำระด้วยกระเป๋าเงิน พร้อมเพย์ หรือ TPIX');
+        }
 
-        $paymentMethod = PaymentMethod::normalize($request->payment_method);
+        return $this->processWithShopCheckout($request, $normalizedMethod);
+    }
 
-        // Check stock availability again
+    /**
+     * ราคาต่อแถวของตะกร้าเว็บ (รวมราคาไลฟ์) — ตัวจัดสรรเดียวกับ ShopCartService::buildGroups
+     *
+     * @param  \Illuminate\Support\Collection<int, ShoppingCart>  $cartItems
+     * @return array<int, array{unit_price: float, normal_price: float, is_live_price: bool, listing: ?\App\Models\LiveSessionProduct}> คีย์ = id แถวตะกร้า
+     */
+    private function liveLinePrices($cartItems): array
+    {
+        $carts = app(ShopCartService::class);
+        $engine = app(PricingEngine::class);
+        $lines = [];
         foreach ($cartItems as $item) {
-            if (! $item->isAvailable() || ! $item->hasEnoughStock()) {
-                return redirect()->route('cart.index')->with('error', 'มีสินค้าบางรายการหมดสต็อกหรือไม่พร้อมจำหน่าย');
+            if ($item->product) {
+                $lines[] = [
+                    'key' => (int) $item->id,
+                    'product' => $item->product,
+                    'quantity' => (int) $item->quantity,
+                    // ราคาออนไลน์คิดใหม่ที่ server (ค่าเริ่มต้นของหน้า = ส่งพัสดุ) — สูตรเดียวกับ buildGroups
+                    'normal_price' => $carts->unitPriceForChannel($item->product, PricingEngine::CHANNEL_ONLINE, $engine),
+                ];
             }
         }
 
-        DB::beginTransaction();
+        return app(LiveOfferService::class)->priceLines($lines, auth()->user());
+    }
 
-        try {
-            // 🏪 ร้านของออเดอร์ (เมื่อสินค้าทั้งหมดมาจากร้านเดียว) — ให้หน้าร้าน/สถิติร้านนับออเดอร์ได้ (SELLER-09)
-            $storeIds = $cartItems->map(fn ($item) => $item->product->resolveStore()?->id)->unique()->values();
-            $storeId = $storeIds->count() === 1 ? $storeIds->first() : null;
-
-            // ✅ Get shipping address (เฉพาะสินค้าที่ต้องส่ง, ตรวจสอบ user_id ด้วย)
-            $shippingAddress = $hasPhysicalProducts && $request->shipping_address_id
-                ? ShippingAddress::where('user_id', auth()->id())
-                    ->findOrFail($request->shipping_address_id)
-                : null;
-
-            // Calculate totals
-            $subtotal = $cartItems->sum('subtotal');
-            // ✅ Virtual products ไม่มีค่าส่ง - ใช้ ShippingService คำนวณตามสินค้า
-            $shippingFee = 0;
-            if ($hasPhysicalProducts) {
-                $shippingService = new ShippingService;
-                $shippingResult = $shippingService->calculateForCart($cartItems);
-                $shippingFee = $shippingResult['total_shipping'];
-            }
-            $total = $subtotal + $shippingFee;
-            $platformCommission = 0;
-            $sellerEarning = 0;
-
-            // Calculate cashback (ใช้ getCashbackPreview เพราะยังไม่มี Order)
-            // ⚠️ แก้ไข: calculateOrderCashback รับ Order object ไม่ใช่ cartItems
-            $cashbackPreview = $this->cashbackService->getCashbackPreview($cartItems, $total);
-            $cashbackAmount = $cashbackPreview['total_cashback'];
-
-            // Create order (don't decrease stock yet - will be done after payment)
-            $order = Order::create([
-                'user_id' => auth()->id(),
-                'store_id' => $storeId,
-                // ✅ Virtual products ไม่ต้องมี shipping address
-                'shipping_address_id' => $shippingAddress ? $request->shipping_address_id : null,
-                'status' => 'pending',
-                'payment_method' => $paymentMethod,
-                'payment_status' => 'pending',
-                'delivery_method' => Order::DELIVERY_PARCEL,
-                'subtotal' => $subtotal,
-                'shipping_fee' => $shippingFee,
-                'total_amount' => $total,
-                'cashback_amount' => $cashbackAmount,
-                'cashback_processed' => false,
-                'customer_notes' => $request->customer_notes,
-                // ✅ Virtual products ไม่ต้องมี shipping address snapshot
-                'shipping_address_snapshot' => $shippingAddress ? $shippingAddress->toSnapshot() : null,
-            ]);
-
-            // Create order items
-            // 💰 (2026-09-25) GP/รายได้ร้าน ณ เวลาซื้อจาก PricingEngine (อัตรา GP ที่แอดมิน/แพ็กเกจกำหนด)
-            //    ไม่ใช้ products.commission_rate ที่ผู้ขายกรอกเองอีกต่อไป
-            $pricing = app(PricingEngine::class);
-            foreach ($cartItems as $cartItem) {
-                $product = $cartItem->product;
-                $snapshot = $pricing->itemSnapshot($product, (int) $cartItem->quantity, (float) $product->price);
-
-                OrderItem::create(array_merge($snapshot, [
-                    'order_id' => $order->id,
-                    'product_id' => $product->id,
-                    'seller_id' => $product->seller_id ?? \App\Models\Product::getOfficialSellerId(),
-                    'product_name' => $product->name,
-                    'product_sku' => $product->sku ?: 'PRD-'.$product->id,
-                    'product_image' => $product->main_image_url,
-                    'product_attributes' => $cartItem->selected_attributes,
-                    'status' => 'pending',
-                ]));
-
-                $platformCommission += (float) $snapshot['commission_amount'];
-                $sellerEarning += (float) $snapshot['seller_earning'];
-            }
-
-            // Update order commission
-            $order->update([
-                'platform_commission' => round($platformCommission, 2),
-                'seller_earning' => round($sellerEarning, 2),
-            ]);
-
-            // COD: ร้านส่งของก่อนได้เงิน → จองสต็อกทันที (ยกเลิกแล้วคืนสต็อกให้ — Order::cancel)
-            if ($paymentMethod === PaymentMethod::COD) {
-                $order->deductStockOnce(true);
-            }
-
-            // Create payment transaction (COD ใช้ provider ชื่อ cash_on_delivery)
-            $paymentTransaction = $this->paymentService->createOrderPayment(
-                $order,
-                PaymentMethod::providerKey($paymentMethod)
-            );
-
-            // Clear cart
-            ShoppingCart::where('user_id', auth()->id())->delete();
-
-            DB::commit();
-
-            // แจ้งผู้ซื้อ (กล่องแจ้งเตือน) + ร้าน (เมื่อออเดอร์พร้อมให้ร้านทำ: จ่ายแล้ว/COD)
-            // ออเดอร์ที่รอชำระ ร้านจะได้แจ้งเตือนตอนระบบยืนยันเงินเข้า (Order::updated → ShopOrderNotifier)
-            app(ShopOrderNotifier::class)->orderPlaced($order->fresh(['items']));
-
-            // Redirect to payment page
-            return redirect()->route('checkout.payment', $order->id);
-
-        } catch (ShopException $e) {
-            DB::rollBack();
-
-            return redirect()->route('cart.index')->with('error', $e->getMessage());
-        } catch (\Exception $e) {
-            DB::rollBack();
-
-            \Log::error('Web checkout failed', [
-                'user_id' => auth()->id(),
-                'error' => $e->getMessage(),
-            ]);
-
-            return back()->with('error', 'ไม่สามารถสร้างคำสั่งซื้อได้ กรุณาลองใหม่อีกครั้ง');
+    /**
+     * ยอดรวมสินค้าจากราคาต่อแถว (แถวที่ไม่มีราคาจากตัวจัดสรร = ราคาปกติ × จำนวน)
+     *
+     * @param  \Illuminate\Support\Collection<int, ShoppingCart>  $cartItems
+     * @param  array<int, array{unit_price: float}>  $livePrices
+     */
+    private function liveAwareSubtotal($cartItems, array $livePrices): float
+    {
+        $sum = 0.0;
+        foreach ($cartItems as $item) {
+            $unit = $livePrices[(int) $item->id]['unit_price'] ?? (float) ($item->product->price ?? 0);
+            $sum += $unit * (int) $item->quantity;
         }
+
+        return round($sum, 2);
     }
 
     /**
@@ -512,12 +489,26 @@ class CheckoutController extends Controller
             return redirect()->route('checkout.success', $order->id);
         }
 
+        // 🔒 (2026-12-22) ออเดอร์ที่ยกเลิก/คืนเงินแล้วห้ามแสดงปุ่มจ่าย
+        if (in_array($order->status, ['cancelled', 'refunded'], true)) {
+            return $this->redirectClosedOrder($order);
+        }
+
+        // 🪙 TPIX → หน้าจ่ายเหรียญ (ใช้ใบที่ยังเปิดอยู่ หรือออกใบใหม่ตามราคาปัจจุบัน)
+        if (PaymentMethod::normalize((string) $order->payment_method) === PaymentMethod::TPIX) {
+            return $this->redirectToTpix($order);
+        }
+
         // Get payment transaction
         $transaction = $order->paymentTransaction;
 
         // ถ้าไม่มี transaction แต่ order ยังรอชำระอยู่ → สร้าง transaction ใหม่
         if (! $transaction) {
             if ($order->canRetryPayment()) {
+                if ($soldOut = $order->paymentStockProblem()) {
+                    return redirect()->route('orders.show', $order->id)->with('error', $soldOut);
+                }
+
                 $transaction = $this->paymentService->createOrderPayment(
                     $order,
                     PaymentMethod::providerKey((string) $order->payment_method)
@@ -528,10 +519,14 @@ class CheckoutController extends Controller
             }
         }
 
-        // ถ้า transaction หมดอายุ หรือ failed → สร้าง transaction ใหม่อัตโนมัติ
-        if ($transaction->isExpired() || $transaction->status === 'failed') {
+        // ถ้า transaction หมดอายุ หรือถูกปิดไปแล้ว → สร้าง transaction ใหม่อัตโนมัติ
+        if ($transaction->isExpired() || in_array($transaction->status, ['failed', 'cancelled'], true)) {
             if ($order->canRetryPayment()) {
-                if ($transaction->status !== 'failed') {
+                if ($soldOut = $order->paymentStockProblem()) {
+                    return redirect()->route('orders.show', $order->id)->with('error', $soldOut);
+                }
+
+                if (! in_array($transaction->status, ['failed', 'cancelled'], true)) {
                     $transaction->markAsFailed('หมดอายุ - สร้างรายการใหม่อัตโนมัติ');
                 }
 
@@ -549,7 +544,7 @@ class CheckoutController extends Controller
         // Get wallet balance if payment method is wallet
         $walletBalance = 0;
         if ($order->payment_method === 'wallet') {
-            $wallet = Wallet::where('user_id', auth()->id())->first();
+            $wallet = Wallet::personal()->where('user_id', auth()->id())->first();
             $walletBalance = $wallet ? $wallet->balance : 0;
         }
 
@@ -571,15 +566,31 @@ class CheckoutController extends Controller
             return redirect()->route('checkout.success', $order->id);
         }
 
+        // 🔒 (2026-12-22) แท็บเก่าที่ค้างอยู่กดจ่ายออเดอร์ที่ยกเลิกแล้วไม่ได้
+        if (in_array($order->status, ['cancelled', 'refunded'], true)) {
+            return $this->redirectClosedOrder($order);
+        }
+
         $transaction = $order->paymentTransaction;
 
         if (! $transaction) {
             return back()->with('error', 'ไม่พบรายการชำระเงิน');
         }
 
+        // 📦 ของหมดระหว่างที่ยังไม่จ่าย → ไม่พาไปจ่ายเงินซื้อของที่ไม่มี
+        if ($order->canRetryPayment() && ($soldOut = $order->paymentStockProblem())) {
+            return redirect()->route('orders.show', $order->id)->with('error', $soldOut);
+        }
+
         // 💳 บัตรเครดิต/เดบิต → ใช้ Stripe Checkout (บัญชีเดียวกับดูดวง)
         //    redirect ไปหน้าจ่ายของ Stripe (hosted, PCI-safe) แล้วกลับมาที่ stripe.return
         if ($order->payment_method === 'credit_card') {
+            // บิลหมดเวลา/ถูกปิดแล้ว → กลับไปหน้าชำระเงินซึ่งออกบิลใหม่ให้
+            if ($transaction->isExpired() || ! in_array($transaction->status, ['pending', 'processing'], true)) {
+                return redirect()->route('checkout.payment', $order->id)
+                    ->with('info', 'รายการชำระเงินเดิมหมดเวลาแล้ว ระบบออกรายการใหม่ให้ กรุณากดชำระอีกครั้ง');
+            }
+
             $stripe = app(OrderStripeService::class);
 
             if (! $stripe->isEnabled()) {
@@ -635,6 +646,29 @@ class CheckoutController extends Controller
     }
 
     /**
+     * ออเดอร์ที่จ่ายไม่ได้แล้ว → หน้ารายละเอียดออเดอร์ พร้อมบอกเหตุผล
+     */
+    private function redirectClosedOrder(Order $order)
+    {
+        return redirect()->route('orders.show', $order->id)
+            ->with('error', in_array($order->status, ['cancelled', 'refunded'], true)
+                ? 'คำสั่งซื้อนี้ถูกยกเลิกไปแล้ว ชำระเงินไม่ได้'
+                : 'คำสั่งซื้อนี้ไม่ได้รอชำระเงินแล้ว');
+    }
+
+    /**
+     * 🪙 ออเดอร์ที่เลือกจ่าย TPIX → หน้าจ่ายเหรียญ
+     */
+    private function redirectToTpix(Order $order)
+    {
+        $result = app(\App\Services\TpixPay\TpixPaymentService::class)->openQuoteForOrder($order, 'web');
+
+        return $result['reference']
+            ? redirect()->route('tpix-pay.show', $result['reference'])
+            : redirect()->route('orders.show', $order->id)->with('error', $result['error']);
+    }
+
+    /**
      * Show payment processing page (GET - for PRG pattern)
      * ใช้ข้อมูล transaction ที่สร้างไว้แล้ว ไม่สร้างทศนิยมใหม่
      * เมื่อ refresh หน้า ยอดทศนิยมจะเหมือนเดิม
@@ -651,6 +685,16 @@ class CheckoutController extends Controller
             return redirect()->route('checkout.success', $order->id);
         }
 
+        // 🔒 (2026-12-22) ยกเลิกไปแล้ว → ห้ามแสดง QR/ยอดโอนค้างไว้ให้จ่ายต่อ
+        if (in_array($order->status, ['cancelled', 'refunded'], true)) {
+            return $this->redirectClosedOrder($order);
+        }
+
+        // 🪙 TPIX มีหน้าจ่ายของตัวเอง
+        if (PaymentMethod::normalize((string) $order->payment_method) === PaymentMethod::TPIX) {
+            return $this->redirectToTpix($order);
+        }
+
         $transaction = $order->paymentTransaction;
 
         if (! $transaction) {
@@ -658,10 +702,14 @@ class CheckoutController extends Controller
                 ->with('error', 'ไม่พบรายการชำระเงิน');
         }
 
-        // ถ้า transaction หมดอายุ หรือ failed → สร้างใหม่อัตโนมัติ
-        if ($transaction->isExpired() || $transaction->status === 'failed') {
+        // ถ้า transaction หมดอายุ หรือถูกปิดไปแล้ว → สร้างใหม่อัตโนมัติ (ห้ามโชว์ QR ของบิลที่ปิดแล้ว)
+        if ($transaction->isExpired() || in_array($transaction->status, ['failed', 'cancelled'], true)) {
             if ($order->canRetryPayment()) {
-                if ($transaction->status !== 'failed') {
+                if ($soldOut = $order->paymentStockProblem()) {
+                    return redirect()->route('orders.show', $order->id)->with('error', $soldOut);
+                }
+
+                if (! in_array($transaction->status, ['failed', 'cancelled'], true)) {
                     $transaction->markAsFailed('หมดอายุ - สร้างรายการใหม่อัตโนมัติ');
                 }
                 $transaction = $this->paymentService->createOrderPayment(
@@ -670,6 +718,14 @@ class CheckoutController extends Controller
                 );
                 // Process payment ใหม่เพื่อสร้าง unique amount + QR Code
                 $result = $this->paymentService->processPayment($transaction, []);
+                // ออกบิลใหม่ไม่ได้ (เช่นยอดเกินเพดานของช่องทาง) → บอกเหตุผล ห้ามแสดง QR ของบิลที่ใช้ไม่ได้
+                if (! $result['success']) {
+                    // แสดงเฉพาะข้อความไทยที่ระบบเขียนเอง (ข้อความ exception ดิบอาจมีรายละเอียดระบบ/SQL)
+                    $reason = (string) ($result['message'] ?? '');
+
+                    return redirect()->route('orders.show', $order->id)->with('error', 'ออกรายการชำระเงินใหม่ไม่สำเร็จ '
+                        .(preg_match('/^\p{Thai}/u', $reason) ? $reason : 'กรุณาลองใหม่อีกครั้งหรือติดต่อเจ้าหน้าที่'));
+                }
                 $transaction = $result['transaction'];
             } else {
                 return redirect()->route('orders.show', $order->id)
@@ -757,27 +813,6 @@ class CheckoutController extends Controller
     }
 
     /**
-     * Payment callback (for gateway webhooks)
-     */
-    public function paymentCallback(Request $request, $transactionId)
-    {
-        try {
-            $verified = $this->paymentService->verifyPayment($transactionId, $request->all());
-
-            if ($verified) {
-                return response()->json(['success' => true]);
-            }
-
-            return response()->json(['success' => false, 'message' => 'Verification failed'], 400);
-
-        } catch (\Exception $e) {
-            \Log::error('Payment callback failed: '.$e->getMessage());
-
-            return response()->json(['success' => false, 'message' => $e->getMessage()], 500);
-        }
-    }
-
-    /**
      * 💳 กลับมาจากหน้าจ่ายบัตรของ Stripe (success_url)
      * ยืนยันการจ่ายแบบ synchronous (retrieve session) แล้ว complete order ทันที
      */
@@ -792,6 +827,8 @@ class CheckoutController extends Controller
         }
 
         $sessionId = $request->query('session_id');
+        $cardCharged = false;
+        $cardReturned = false;
         if ($sessionId) {
             try {
                 $stripe = app(OrderStripeService::class);
@@ -800,6 +837,15 @@ class CheckoutController extends Controller
                 // ตรวจว่า session นี้เป็นของออเดอร์นี้จริง ก่อน complete (กันสลับ)
                 if ($session && (string) ($session['metadata']['order_id'] ?? '') === (string) $order->id) {
                     $stripe->completeOrderFromSession($session);
+
+                    // เงินก้อนของหน้าจ่ายนี้ถูกคืนเข้ากระเป๋าแล้วจริงไหม (ไม่ดูแค่ว่าออเดอร์เคยมีเงินคืน)
+                    $cardCharged = ($session['payment_status'] ?? null) === 'paid';
+                    $cardReturned = $cardCharged && filled($session['payment_intent'] ?? null)
+                        && PaymentTransaction::whereKey((int) ($session['metadata']['transaction_id'] ?? 0))
+                            ->where('order_id', $order->id)
+                            ->where('status', 'refunded')
+                            ->where('metadata->stripe_payment_intent_id', $session['payment_intent'])
+                            ->exists();
                 }
             } catch (\Exception $e) {
                 \Log::error('Stripe return verify failed: '.$e->getMessage());
@@ -810,6 +856,16 @@ class CheckoutController extends Controller
 
         if ($order->payment_status === 'paid') {
             return redirect()->route('checkout.success', $order->id)->with('success', 'ชำระเงินสำเร็จ');
+        }
+
+        // 💳 (2026-12-22) จ่ายบัตรหลังออเดอร์ถูกยกเลิก → เงินคืนเข้ากระเป๋าแล้ว ห้ามบอกว่า "กำลังตรวจสอบ"
+        if (in_array($order->status, ['cancelled', 'refunded'], true)) {
+            return redirect()->route('orders.show', $order->id)
+                ->with('info', match (true) {
+                    $cardReturned => 'คำสั่งซื้อนี้ถูกยกเลิกไปแล้ว ระบบคืนเงินที่จ่ายด้วยบัตรเข้ากระเป๋าเงินของคุณให้เต็มจำนวน',
+                    $cardCharged => 'คำสั่งซื้อนี้ถูกยกเลิกไปแล้ว แต่มีเงินจากบัตรเข้ามา เจ้าหน้าที่ได้รับแจ้งแล้วและจะตรวจสอบเพื่อคืนเงินให้คุณ',
+                    default => 'คำสั่งซื้อนี้ถูกยกเลิกไปแล้ว ถ้าบัตรถูกตัดเงิน ระบบจะตรวจพบภายในไม่กี่นาทีและแจ้งให้คุณทราบ',
+                });
         }
 
         // ยังไม่ยืนยัน (async / ปิดแท็บ) → ระบบ webhook+poll จะตามอัปเดตให้
@@ -826,6 +882,12 @@ class CheckoutController extends Controller
             ->where('user_id', auth()->id())
             ->firstOrFail();
 
+        if (! $order->canRetryPayment()) {
+            return $order->payment_status === 'paid'
+                ? redirect()->route('checkout.success', $order->id)
+                : $this->redirectClosedOrder($order);
+        }
+
         return redirect()->route('checkout.payment', $order->id)
             ->with('error', 'ยกเลิกการชำระด้วยบัตรแล้ว — ลองใหม่อีกครั้ง หรือเลือกวิธีชำระเงินอื่นได้');
     }
@@ -839,6 +901,11 @@ class CheckoutController extends Controller
             ->where('id', $orderId)
             ->where('user_id', auth()->id())
             ->firstOrFail();
+
+        // ออเดอร์ที่ยกเลิก/คืนเงินไปแล้ว ห้ามขึ้น "สั่งซื้อสำเร็จ" (เปิดหน้าเดิมซ้ำ/บุ๊กมาร์กไว้)
+        if ($this->isClosedOrder($order)) {
+            return redirect()->route('orders.show', $order->id)->with('info', 'คำสั่งซื้อนี้ถูกยกเลิกไปแล้ว');
+        }
 
         return view('shop.order-success', compact('order'));
     }
@@ -911,78 +978,14 @@ class CheckoutController extends Controller
     private function processWalletTopupIfApplicable(Order $order): void
     {
         try {
-            // ดึง order items และตรวจสอบว่ามี virtual products (wallet topup) หรือไม่
-            $walletTopupItems = $order->items()->with('product')->get()->filter(function ($item) {
-                return $item->product && $item->product->is_virtual && $item->product->category
-                    && $item->product->category->slug === 'wallet-topup';
-            });
-
-            if ($walletTopupItems->isEmpty()) {
-                return; // ไม่มี topup packages
-            }
-
-            $user = $order->user;
-            $wallet = Wallet::firstOrCreate(
-                ['user_id' => $user->id],
-                ['balance' => 0]
-            );
-
-            // เพิ่มยอดเงินเข้า wallet สำหรับแต่ละ topup package
-            foreach ($walletTopupItems as $item) {
-                $topupAmount = $item->product->price * $item->quantity;
-                $balanceBefore = $wallet->balance;
-
-                // เพิ่มยอดเข้า wallet
-                $wallet->balance += $topupAmount;
-                $wallet->save();
-
-                // สร้างคำอธิบายที่ละเอียด
-                $description = sprintf(
-                    "💰 เติมเงิน Wallet จำนวน ฿%s\nผ่านแพ็คเกจ: %s\nOrder: #%s\nวันที่: %s",
-                    number_format($topupAmount, 2),
-                    $item->product->name,
-                    $order->id,
-                    now()->format('d/m/Y H:i:s')
-                );
-
-                // บันทึก transaction พร้อมรายละเอียดครบถ้วน
-                $wallet->transactions()->create([
-                    'type' => 'topup',
-                    'amount' => $topupAmount,
-                    'balance_before' => $balanceBefore,
-                    'balance_after' => $wallet->balance,
-                    'status' => 'completed',
-                    'description' => $description,
-                    'reference_type' => 'order',
-                    'reference_id' => $order->id,
-                    'metadata' => json_encode([
-                        'transaction_type' => 'wallet_topup',
-                        'purpose' => 'เติมเงินเข้า Wallet',
-                        'order_id' => $order->id,
-                        'order_number' => $order->id,
-                        'product_id' => $item->product->id,
-                        'product_name' => $item->product->name,
-                        'product_sku' => $item->product->sku,
-                        'quantity' => $item->quantity,
-                        'unit_price' => $item->product->price,
-                        'total_amount' => $topupAmount,
-                        'payment_method' => $order->payment_method,
-                        'payment_status' => $order->payment_status,
-                        'user_id' => $user->id,
-                        'user_name' => $user->name,
-                        'user_email' => $user->email,
-                        'timestamp' => now()->toIso8601String(),
-                        'ip_address' => request()->ip(),
-                        'user_agent' => request()->userAgent(),
-                    ]),
-                ]);
-
-                \Log::info("[Wallet Topup] เพิ่มยอดเงิน ฿{$topupAmount} เข้า wallet ของ {$user->name} (User #{$user->id}, Order #{$order->id})");
-            }
-
-        } catch (\Exception $e) {
-            \Log::error('[Wallet Topup] เกิดข้อผิดพลาด: '.$e->getMessage());
-            // ไม่ throw exception เพื่อไม่ให้กระทบกับการทำงานของ order
+            // กติกาเงิน (กันเติมซ้ำ/ประเภทรายการ/ยอดที่จ่ายจริง) อยู่ที่ service เดียว
+            app(WalletTopupPackageService::class)->creditForOrder($order);
+        } catch (\Throwable $e) {
+            // ออเดอร์จ่ายสำเร็จแล้ว ไม่ทำให้หน้าชำระเงินล้ม — แต่ต้องดังพอให้ตามแก้ (ลูกค้าจ่ายแล้วเงินยังไม่เข้า)
+            \Log::critical('[Wallet Topup] ลูกค้าจ่ายแล้วแต่เติมเงินเข้ากระเป๋าไม่สำเร็จ', [
+                'order_id' => $order->id,
+                'error' => $e->getMessage(),
+            ]);
         }
     }
 }

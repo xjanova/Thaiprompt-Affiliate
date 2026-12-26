@@ -81,7 +81,7 @@ class RankController extends Controller
         $rank = Rank::create($validated);
 
         return redirect()->route('admin.ranks.edit', $rank)
-            ->with('success', 'Rank created successfully!');
+            ->with('success', 'สร้างยศเรียบร้อยแล้ว');
     }
 
     /**
@@ -131,7 +131,7 @@ class RankController extends Controller
         $rank->update($validated);
 
         return redirect()->route('admin.ranks.index')
-            ->with('success', 'Rank updated successfully!');
+            ->with('success', 'บันทึกยศเรียบร้อยแล้ว');
     }
 
     /**
@@ -145,13 +145,13 @@ class RankController extends Controller
         $this->authorize('delete', $rank);
 
         if ($rank->users()->count() > 0) {
-            return back()->with('error', 'Cannot delete rank with assigned users');
+            return back()->with('error', 'ลบไม่ได้ — ยังมีสมาชิกถือยศนี้อยู่');
         }
 
         $rank->delete();
 
         return redirect()->route('admin.ranks.index')
-            ->with('success', 'Rank deleted successfully!');
+            ->with('success', 'ลบยศเรียบร้อยแล้ว');
     }
 
     /**
@@ -159,16 +159,28 @@ class RankController extends Controller
      *
      * ⚠️ SECURITY: ตรวจสอบสิทธิ์ก่อนดูรายการ
      */
-    public function promotions()
+    public function promotions(Request $request)
     {
         // ✅ ตรวจสอบสิทธิ์ในการดูรายการ
         $this->authorize('viewAny', RankPromotion::class);
 
-        $promotions = RankPromotion::with(['user', 'fromRank', 'toRank'])
-            ->latest()
-            ->paginate(20);
+        // กรองสถานะ — ค่าว่าง ("ทั้งหมด") ไม่กรอง
+        $status = $request->filled('status') ? (string) $request->input('status') : '';
 
-        return view('admin.ranks.promotions', compact('promotions'));
+        $promotions = RankPromotion::with(['user', 'fromRank', 'toRank', 'approver'])
+            ->when($status !== '', fn ($q) => $q->where('status', $status))
+            ->latest()
+            ->paginate(20)
+            ->withQueryString();
+
+        // สถิตินับทั้งตาราง (เดิมนับจากหน้าปัจจุบัน 20 แถว ตัวเลขจึงผิดเมื่อมีหลายหน้า)
+        $statusCounts = RankPromotion::query()
+            ->selectRaw('status, COUNT(*) as aggregate')
+            ->groupBy('status')
+            ->pluck('aggregate', 'status')
+            ->map(fn ($n) => (int) $n);
+
+        return view('admin.ranks.promotions', compact('promotions', 'statusCounts', 'status'));
     }
 
     /**
@@ -184,9 +196,19 @@ class RankController extends Controller
         // ✅ ตรวจสอบสิทธิ์ในการอนุมัติ
         $this->authorize('approve', $promotion);
 
-        $promotion->approve(auth()->user());
+        if (! $promotion->approve(auth()->user(), request()->input('notes'))) {
+            return back()->with('error', 'อนุมัติไม่ได้: คำขอนี้ไม่ได้รออนุมัติแล้ว หรือยศปัจจุบันของสมาชิกเปลี่ยนไปจากตอนที่ขอ');
+        }
 
-        return back()->with('success', 'Promotion approved successfully!');
+        // อนุมัติสำเร็จ (เปลี่ยนสถานะได้จริงครั้งนี้) → จ่ายโบนัสยศ เหมือนตอนเลื่อนอัตโนมัติ/ซื้อยศ
+        // โบนัสเงินกันจ่ายซ้ำในตัว · โบนัสล้มไม่ย้อนการอนุมัติ (บันทึก log ใน applyRankBonuses)
+        $promotedUser = User::find($promotion->user_id);
+        $toRank = Rank::find($promotion->to_rank_id);
+        if ($promotedUser && $toRank) {
+            $this->rankingService->applyRankBonuses($promotedUser, $toRank);
+        }
+
+        return back()->with('success', 'อนุมัติการเลื่อนยศแล้ว');
     }
 
     /**
@@ -199,9 +221,11 @@ class RankController extends Controller
         // ✅ ตรวจสอบสิทธิ์ในการปฏิเสธ
         $this->authorize('reject', $promotion);
 
-        $promotion->reject($request->input('reason'));
+        if (! $promotion->reject($request->input('reason'))) {
+            return back()->with('error', 'ปฏิเสธไม่ได้: คำขอนี้ไม่ได้รออนุมัติแล้ว');
+        }
 
-        return back()->with('success', 'Promotion rejected');
+        return back()->with('success', 'ปฏิเสธคำขอเลื่อนยศแล้ว');
     }
 
     /**
@@ -314,18 +338,18 @@ class RankController extends Controller
         $requirementTypes = [
             'points' => ['name' => 'คะแนนสะสม', 'icon' => '🎯', 'unit' => 'คะแนน'],
             'referrals' => ['name' => 'จำนวนคนแนะนำโดยตรง', 'icon' => '👥', 'unit' => 'คน'],
-            'sales' => ['name' => 'ยอดขายส่วนตัว', 'icon' => '💰', 'unit' => 'บาท'],
+            'sales' => ['name' => 'คอมมิชชันสะสม (อนุมัติแล้ว)', 'icon' => '💰', 'unit' => 'บาท'],
             'active_referrals' => ['name' => 'คนแนะนำที่ Active', 'icon' => '✅', 'unit' => 'คน'],
             'team_sales' => ['name' => 'ยอดขายทีม', 'icon' => '📊', 'unit' => 'บาท'],
             'consecutive_months' => ['name' => 'จำนวนเดือนต่อเนื่อง', 'icon' => '📅', 'unit' => 'เดือน'],
-            'diamond_legs' => ['name' => 'ลูกทีมระดับ Diamond', 'icon' => '💎', 'unit' => 'คน'],
-            'crown_legs' => ['name' => 'ลูกทีมระดับ Crown', 'icon' => '👑', 'unit' => 'คน'],
-            'royal_legs' => ['name' => 'ลูกทีมระดับ Royal', 'icon' => '🏆', 'unit' => 'คน'],
+            'diamond_legs' => ['name' => 'ลูกทีมยศ Diamond', 'icon' => '💎', 'unit' => 'คน'],
+            'crown_legs' => ['name' => 'ลูกทีมยศ Crown', 'icon' => '👑', 'unit' => 'คน'],
+            'royal_legs' => ['name' => 'ลูกทีมยศ Royal', 'icon' => '🏆', 'unit' => 'คน'],
         ];
 
         // ดึง bonus types ที่รองรับ
         $bonusTypes = [
-            'one_time' => ['name' => 'โบนัสครั้งเดียว', 'icon' => '💰', 'description' => 'รับเมื่อเลื่อนระดับ'],
+            'one_time' => ['name' => 'โบนัสครั้งเดียว', 'icon' => '💰', 'description' => 'รับเมื่อเลื่อนยศ'],
             'monthly' => ['name' => 'โบนัสรายเดือน', 'icon' => '📆', 'description' => 'รับทุกเดือน'],
             'commission' => ['name' => 'เพิ่มค่าคอมมิชชั่น', 'icon' => '📈', 'description' => 'เพิ่มเปอร์เซ็นต์คอมฯ'],
             'multiplier' => ['name' => 'ตัวคูณรายได้', 'icon' => '✖️', 'description' => 'คูณรายได้ทั้งหมด'],

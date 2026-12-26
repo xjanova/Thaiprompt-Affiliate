@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\LineOaSetting;
 use App\Models\User;
 use Exception;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 
@@ -54,8 +55,10 @@ class LineService
 
     /**
      * Get LINE Login authorization URL
+     *
+     * @param  array<string, string|int>  $extraParams  พารามิเตอร์เพิ่ม เช่น prompt, nonce, max_age (ทับค่าหลักไม่ได้)
      */
-    public function getAuthorizationUrl(string $state, ?string $redirectUri = null): string
+    public function getAuthorizationUrl(string $state, ?string $redirectUri = null, array $extraParams = []): string
     {
         if (! $this->settings) {
             throw new Exception('LINE OA settings not configured');
@@ -72,8 +75,13 @@ class LineService
             'scope' => 'profile openid email',
         ];
 
-        // เพิ่ม bot_prompt เฉพาะเมื่อเชื่อมกับ LINE OA แล้ว (มี channel_access_token)
-        if (! empty($this->settings->channel_access_token)) {
+        // เพิ่ม bot_prompt เฉพาะเมื่อเชื่อมกับ LINE OA แล้ว และเปิดสวิตช์ไว้
+        // ⚠️ LINE ชวนเพิ่ม OA ที่ผูกกับ Login channel ใน LINE Developers (ไม่ใช่ OA ของ token นี้)
+        // prod 2026-12-17 ผูกอยู่กับ OA จันทรา → ปิดไว้ (services.line.login_bot_prompt)
+        // ผู้สมัครใหม่ได้ปุ่มเพิ่มเพื่อน OA Thaiprompt ที่แดชบอร์ดแทน (getOaAddFriendUrl)
+        $withBotPrompt = ! empty($this->settings->channel_access_token)
+            && (bool) config('services.line.login_bot_prompt', false);
+        if ($withBotPrompt) {
             $params['bot_prompt'] = 'aggressive';
         }
 
@@ -81,10 +89,41 @@ class LineService
         Log::info('LINE Login authorization URL generated', [
             'client_id' => $this->settings->login_channel_id,
             'redirect_uri' => $redirectUri,
-            'has_bot_prompt' => ! empty($this->settings->channel_access_token),
+            'has_bot_prompt' => $withBotPrompt,
         ]);
 
-        return self::LINE_OAUTH_BASE.'/authorize?'.http_build_query($params);
+        return self::LINE_OAUTH_BASE.'/authorize?'.http_build_query($params + $extraParams);
+    }
+
+    /**
+     * URL เพิ่มเพื่อน LINE OA ของ Thaiprompt (OA เจ้าของ channel_access_token)
+     *
+     * ดึง basicId จาก GET /v2/bot/info (อ่านข้อมูลบอทเท่านั้น ไม่ใช่การส่งข้อความ ไม่กินโควต้า push)
+     * แล้ว cache ไว้ 1 วัน — ใช้ค่าจริงจาก LINE แทน .env ที่เคยตั้งเป็น @thaiprompt (404)
+     *
+     * @return string|null เช่น https://line.me/R/ti/p/@471wvwud หรือ null ถ้าหาไม่ได้
+     */
+    public function getOaAddFriendUrl(): ?string
+    {
+        $token = $this->settings?->channel_access_token;
+        if (empty($token)) {
+            return null;
+        }
+
+        try {
+            $basicId = Cache::remember('line_oa_basic_id:'.substr(md5($token), 0, 12), 86400, function () use ($token) {
+                $response = Http::withToken($token)->timeout(5)->get(self::LINE_API_BASE.'/v2/bot/info');
+
+                // คืน '' แทน null เพื่อให้ cache เก็บผลลัพธ์ได้ (ไม่ยิง API ซ้ำทุกหน้า)
+                return $response->successful() ? (string) ($response->json('basicId') ?? '') : '';
+            });
+        } catch (\Throwable $e) {
+            Log::warning('LINE OA basicId lookup failed', ['error' => $e->getMessage()]);
+
+            return null;
+        }
+
+        return $basicId !== '' ? 'https://line.me/R/ti/p/'.rawurlencode($basicId) : null;
     }
 
     /**
@@ -116,6 +155,29 @@ class LineService
         }
 
         return $response->json();
+    }
+
+    /**
+     * ให้ LINE ตรวจ ID token (ลายเซ็น อายุ ช่อง และ nonce) แล้วคืนข้อมูลข้างใน — null = ใช้ไม่ได้
+     *
+     * @return array<string, mixed>|null sub, amr, auth_time ฯลฯ
+     */
+    public function verifyIdToken(string $idToken, string $nonce): ?array
+    {
+        if (! $this->settings || $idToken === '' || $nonce === '') {
+            return null;
+        }
+
+        $response = Http::asForm()->timeout(10)->post(self::LINE_TOKEN_API.'/verify', [
+            'id_token' => $idToken,
+            'client_id' => $this->settings->login_channel_id,
+            'nonce' => $nonce,
+        ]);
+
+        $claims = $response->successful() ? $response->json() : null;
+
+        // ตรวจ nonce ซ้ำเอง: ห้ามพึ่งว่า LINE จะปฏิเสธให้ทุกกรณี
+        return is_array($claims) && hash_equals($nonce, (string) ($claims['nonce'] ?? '')) ? $claims : null;
     }
 
     /**
@@ -276,6 +338,134 @@ class LineService
 
             return false;
         }
+    }
+
+    /**
+     * ตอบกลับด้วย replyToken (Reply API)
+     *
+     * reply ฟรี ไม่จำกัดจำนวน — ต่างจาก push ที่มีโควตารายเดือน (ดู .claude/LINE_MESSAGING_RULES.md)
+     * replyToken ใช้ได้ครั้งเดียว และมีอายุสั้น ถ้าส่งไม่สำเร็จเมธอดนี้คืน false เฉยๆ
+     * (ไม่บันทึกเข้าคิว auto-retry เพราะโทเคนเดิมใช้ซ้ำไม่ได้) ให้ผู้เรียกตัดสินใจเองว่าจะ push ต่อไหม
+     *
+     * @param  string  $replyToken  replyToken จาก webhook event
+     * @param  array<int, array<string, mixed>>  $messages  ข้อความรูปแบบ LINE สูงสุด 5 ข้อความ
+     */
+    public function replyMessage(string $replyToken, array $messages): bool
+    {
+        if (! $this->settings || ! $this->settings->enable_line_messaging) {
+            return false;
+        }
+
+        if (empty($this->settings->channel_access_token) || $replyToken === '' || empty($messages)) {
+            return false;
+        }
+
+        try {
+            $response = Http::withHeaders([
+                'Authorization' => 'Bearer '.$this->settings->channel_access_token,
+                'Content-Type' => 'application/json',
+            ])
+                ->connectTimeout(5)
+                ->timeout(10)
+                ->post(self::LINE_API_BASE.'/v2/bot/message/reply', [
+                    'replyToken' => $replyToken,
+                    'messages' => array_slice(array_values($messages), 0, 5),
+                ]);
+
+            if (! $response->successful()) {
+                Log::warning('LINE reply message failed', [
+                    'status' => $response->status(),
+                    'body' => mb_substr($response->body(), 0, 300),
+                ]);
+
+                return false;
+            }
+
+            return true;
+        } catch (\Throwable $e) {
+            Log::warning('LINE reply message exception', ['error' => $e->getMessage()]);
+
+            return false;
+        }
+    }
+
+    /**
+     * ส่งข้อความตัวอักษรแบบ "reply ก่อน ถ้าไม่ได้ค่อย push"
+     *
+     * - มี replyToken → ใช้ Reply API (ฟรี) ส่งทุกข้อความในคำขอเดียว
+     * - ไม่มี replyToken หรือ reply ไม่สำเร็จ (โทเคนหมดอายุ/ถูกใช้แล้ว) → push (ทางสุดท้าย กินโควตา)
+     *
+     * @param  array<int, string>  $texts  ข้อความเรียงตามลำดับ (ข้อความว่างถูกข้าม)
+     */
+    public function sendTextsReplyFirst(string $lineUserId, ?string $replyToken, array $texts): bool
+    {
+        $texts = array_values(array_filter(
+            array_map(fn ($text) => self::fitLineText((string) $text), $texts),
+            fn (string $text) => $text !== ''
+        ));
+
+        if (empty($texts)) {
+            return false;
+        }
+
+        if ($replyToken !== null && $replyToken !== '') {
+            $messages = array_map(fn (string $text) => ['type' => 'text', 'text' => $text], $texts);
+            if ($this->replyMessage($replyToken, $messages)) {
+                return true;
+            }
+        }
+
+        $first = array_shift($texts);
+
+        return $this->sendPushMessage(
+            $lineUserId,
+            $first,
+            array_map(fn (string $text) => ['type' => 'text', 'text' => $text], $texts)
+        );
+    }
+
+    /**
+     * แสดง loading animation ("กำลังพิมพ์...") ระหว่างรอคำตอบ
+     *
+     * ฟรี ไม่กินโควตา push และไม่กิน replyToken (คนละ endpoint) — หายเองเมื่อข้อความถัดไปไปถึง
+     * ล้มเหลวได้เงียบๆ เพราะเป็นแค่ตัวบอกสถานะ ต้องไม่ทำให้การตอบจริงพัง
+     *
+     * @param  int  $loadingSeconds  5-60 วินาที (LINE บังคับให้หาร 5 ลงตัว)
+     */
+    public function showLoadingAnimation(string $lineUserId, int $loadingSeconds = 20): bool
+    {
+        if (! $this->settings || ! $this->settings->enable_line_messaging) {
+            return false;
+        }
+
+        if (empty($this->settings->channel_access_token) || $lineUserId === '') {
+            return false;
+        }
+
+        $loadingSeconds = max(5, min(60, (int) (round($loadingSeconds / 5) * 5)));
+
+        try {
+            return Http::withToken($this->settings->channel_access_token)
+                ->connectTimeout(3)
+                ->timeout(5)
+                ->post(self::LINE_API_BASE.'/v2/bot/chat/loading/start', [
+                    'chatId' => $lineUserId,
+                    'loadingSeconds' => $loadingSeconds,
+                ])
+                ->successful();
+        } catch (\Throwable $e) {
+            return false;
+        }
+    }
+
+    /**
+     * ตัดข้อความให้ไม่เกินขีดจำกัดของ LINE (5,000 ตัวอักษรต่อข้อความ — เกินแล้ว LINE ปฏิเสธทั้งคำขอ)
+     */
+    public static function fitLineText(string $text): string
+    {
+        $text = trim($text);
+
+        return mb_strlen($text) > 4900 ? mb_substr($text, 0, 4890).'…' : $text;
     }
 
     /**

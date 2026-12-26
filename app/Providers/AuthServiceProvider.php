@@ -2,20 +2,12 @@
 
 namespace App\Providers;
 
-use App\Models\CarbonCredit;
-use App\Models\FoodCertification;
-use App\Models\FoodProduct;
-use App\Models\QualityCheckpoint;
-use App\Policies\CarbonCreditPolicy;
-use App\Policies\FoodCertificationPolicy;
-use App\Policies\FoodProductPolicy;
-use App\Policies\QualityCheckpointPolicy;
 use Illuminate\Foundation\Support\Providers\AuthServiceProvider as ServiceProvider;
 
 /**
  * Authorization Service Provider
  *
- * Registers all Food Passport authorization policies
+ * ลงทะเบียน policy และ gate ของระบบ
  */
 class AuthServiceProvider extends ServiceProvider
 {
@@ -27,14 +19,9 @@ class AuthServiceProvider extends ServiceProvider
      * @var array<class-string, class-string>
      */
     protected $policies = [
-        // Food Passport Authorization Policies
-        FoodProduct::class => FoodProductPolicy::class,
-        QualityCheckpoint::class => QualityCheckpointPolicy::class,
-        CarbonCredit::class => CarbonCreditPolicy::class,
-        FoodCertification::class => FoodCertificationPolicy::class,
-
         // ✅ เพิ่ม Admin Resource Policies
         \App\Models\User::class => \App\Policies\UserPolicy::class,
+        \App\Models\Role::class => \App\Policies\RolePolicy::class,
         \App\Models\Wallet::class => \App\Policies\WalletPolicy::class,
         \App\Models\NFCCard::class => \App\Policies\NFCCardPolicy::class,
         \App\Models\NFCReader::class => \App\Policies\NFCReaderPolicy::class,
@@ -92,6 +79,10 @@ class AuthServiceProvider extends ServiceProvider
                 || $user->role === 'admin'
                 || $user->is_super_admin;
         });
+
+        // 🔒 ค่าระบบส่วนกลาง — เฉพาะ Super Admin
+        \Illuminate\Support\Facades\Gate::define('manage-login-security', [\App\Policies\SystemSecurityPolicy::class, 'manageLoginSecurity']);
+        \Illuminate\Support\Facades\Gate::define('view-system-log', [\App\Policies\SystemSecurityPolicy::class, 'viewSystemLog']);
 
         // ✅ Super Admin Gate (can do anything)
         \Illuminate\Support\Facades\Gate::before(function ($user, $ability) {

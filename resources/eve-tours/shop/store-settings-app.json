@@ -1,0 +1,128 @@
+{
+  "id": "shop.store-settings-app",
+  "group": "shop",
+  "title": "ตั้งค่าร้าน ตอนที่ 1: รูปร้าน เวลาเปิด-ปิด และข้อมูลร้าน",
+  "summary": "เปลี่ยนโลโก้และแบนเนอร์ พักหรือเปิดรับออเดอร์ ตั้งเวลาเปิด-ปิด และกรอกข้อมูลร้าน ที่อยู่ และภาษี",
+  "pages": {
+    "web": [],
+    "app": [
+      "merchant/store-settings"
+    ]
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "ตั้งค่าร้าน",
+      "body": "หน้านี้แก้ข้อมูลร้านทั้งหมด ตอนที่ 1 สอนรูปร้าน เวลาเปิด-ปิด ข้อมูลร้าน ที่อยู่ และภาษี ส่วนค่าส่ง ไรเดอร์ และช่องทางติดต่ออยู่ในตอนที่ 2 แก้เสร็จต้องกดบันทึกด้านล่างค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "images",
+      "title": "โลโก้และแบนเนอร์",
+      "body": "แตะแบนเนอร์หรือโลโก้เพื่อเลือกรูปใหม่ รูปอัปโหลดทันทีไม่ต้องกดบันทึก โลโก้ไม่เกิน 2MB แบนเนอร์ไม่เกิน 4MB ใช้ไฟล์ JPG PNG หรือ WebP",
+      "target": {
+        "app": "shop.store-app.images"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "accepting",
+      "title": "เปิดรับออเดอร์",
+      "body": "ปิดสวิตช์นี้เพื่อพักร้าน ลูกค้ายังเห็นร้านแต่สั่งไม่ได้ ตอนพักร้านจะมีช่องข้อความแจ้งลูกค้า เช่น วันที่จะกลับมาเปิด",
+      "target": {
+        "app": "shop.store-app.accepting"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "hours",
+      "title": "กำหนดเวลาเปิด-ปิด",
+      "body": "ปิดสวิตช์ไว้ = รับออเดอร์ตลอด 24 ชั่วโมง เปิดแล้วตั้งเวลาได้ทีละวัน ปิดสวิตช์ของวันไหน = ร้านหยุดวันนั้น ปุ่ม ใช้เวลาเดียวกันทุกวัน คัดลอกเวลาของวันแรกที่เปิดไปทุกวัน",
+      "target": {
+        "app": "shop.store-app.hours"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "name",
+      "title": "ชื่อร้าน",
+      "body": "ชื่อที่ลูกค้าเห็นในหน้าร้านและตอนสั่งซื้อ ช่องนี้ต้องกรอก",
+      "target": {
+        "app": "shop.store-app.name"
+      },
+      "action": "input",
+      "require": true,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "description",
+      "title": "รายละเอียดร้าน",
+      "body": "บอกว่าร้านขายอะไรและมีจุดเด่นอะไร ไม่กรอกก็ได้",
+      "target": {
+        "app": "shop.store-app.description"
+      },
+      "action": "input",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "contact",
+      "title": "เบอร์โทรและอีเมลร้าน",
+      "body": "ช่องทางติดต่อร้าน ใช้ติดต่อเรื่องออเดอร์",
+      "target": {
+        "app": "shop.store-app.contact"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "address",
+      "title": "ที่อยู่ร้าน",
+      "body": "ที่อยู่ อำเภอหรือเขต จังหวัด และรหัสไปรษณีย์ 5 หลัก จุดที่ไรเดอร์มารับของตั้งแยกในตอนที่ 2",
+      "target": {
+        "app": "shop.store-app.address"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "business",
+      "title": "ธุรกิจและภาษี",
+      "body": "เลือก บุคคลธรรมดา หรือ นิติบุคคล (นิติบุคคลมีช่องชื่อบริษัท) กรอกเลขประจำตัวผู้เสียภาษี 13 หลัก ถ้าร้านจดทะเบียน VAT (ภาษีมูลค่าเพิ่ม) ให้เปิดสวิตช์ ข้อความใต้สวิตช์บอกผลต่อเงินที่ร้านได้",
+      "target": {
+        "app": "shop.store-app.business"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "end",
+      "title": "จบตอนที่ 1",
+      "body": "แก้เสร็จแล้วกด บันทึกการตั้งค่า ด้านล่าง ต่อไปกดแถบ สอน แล้วเลือก ตั้งค่าร้าน ตอนที่ 2 เพื่อตั้งค่าส่ง ไรเดอร์ และช่องทางติดต่อค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    }
+  ]
+}

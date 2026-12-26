@@ -17,6 +17,21 @@ use Illuminate\Http\Request;
  */
 class ServiceBookingController extends Controller
 {
+    /**
+     * กลุ่มสถานะการจองสำหรับแท็บกรองในหน้ารายการจองของสมาชิก
+     */
+    private const BOOKING_GROUPS = [
+        'waiting' => ['pending', 'paid', 'notifying_provider', 'waiting_provider'],
+        'active' => ['provider_accepted', 'provider_on_way', 'in_progress'],
+        'completed' => ['completed'],
+        'cancelled' => ['cancelled', 'provider_rejected'],
+    ];
+
+    /**
+     * สถานะที่ลูกค้าเปิดหน้าติดตามแบบสด/แชร์ตำแหน่งได้ (ผู้ให้บริการรับงานแล้ว จนถึงกำลังให้บริการ)
+     */
+    private const TRACKABLE_STATUSES = ['provider_accepted', 'provider_on_way', 'in_progress'];
+
     public function __construct(
         protected ServiceBookingService $bookingService,
         protected ServicePricingService $pricingService
@@ -142,16 +157,40 @@ class ServiceBookingController extends Controller
      *
      * @return \Illuminate\View\View
      */
-    public function category(ServiceCategory $category)
+    public function category(Request $request, ServiceCategory $category)
     {
-        $services = Service::where('category_id', $category->id)
+        // หมวดที่แอดมินปิดไว้ไม่เปิดให้สมาชิกเห็น (หน้าค้นหาก็กรองเฉพาะหมวดที่เปิดอยู่)
+        abort_unless($category->is_active, 404);
+
+        // เรียงลำดับฝั่งเซิร์ฟเวอร์ — เดิมเป็น dropdown ที่กดแล้วไม่มีผลอะไร
+        $sort = $request->input('sort', 'popular');
+        $query = Service::where('category_id', $category->id)
             ->active()
-            ->with('category')
-            ->paginate(12);
+            ->with('category');
+
+        match ($sort) {
+            'name' => $query->orderBy('name'),
+            'price_asc' => $query->orderBy('base_price'),
+            'price_desc' => $query->orderByDesc('base_price'),
+            'rating' => $query->orderByDesc('average_rating'),
+            default => $query->orderByDesc('is_featured')->orderByDesc('booking_count'),
+        };
+
+        $services = $query->paginate(12)->withQueryString();
+
+        // หมวดอื่นที่เปิดอยู่ (หน้าเดิมรอรับตัวแปรนี้แต่ไม่เคยมีใครส่งมา)
+        $relatedCategories = ServiceCategory::active()
+            ->where('id', '!=', $category->id)
+            ->ordered()
+            ->withCount(['services' => fn ($q) => $q->active()])
+            ->limit(8)
+            ->get();
 
         return view('user.services.category', [
             'category' => $category,
             'services' => $services,
+            'relatedCategories' => $relatedCategories,
+            'sort' => $sort,
             'pageTitle' => $category->name,
         ]);
     }
@@ -163,6 +202,9 @@ class ServiceBookingController extends Controller
      */
     public function show(Service $service)
     {
+        // บริการที่ปิดอยู่จองไม่ได้ — ไม่เปิดหน้าฟอร์มจองให้
+        abort_unless($service->isBookable(), 404);
+
         $service->load(['category', 'pricingRules']);
         $service->loadCount(['reviews']);
         $service->incrementViewCount();
@@ -170,31 +212,36 @@ class ServiceBookingController extends Controller
         // คำนวณ PV และ Cashback ที่ลูกค้าจะได้รับ
         $earningsSummary = $this->calculateEarningsPreview($service);
 
+        // ราคาเริ่มต้นจากสูตรเดียวกับตอนสร้างการจอง (ค่าเดินทาง 0 กม. + VAT) — หน้าเดิมโชว์ยอดไม่รวม VAT
+        $pricing = $this->pricingService->calculateTotalPrice([
+            'base_price' => $service->base_price,
+            'distance_km' => 0,
+            'service_id' => $service->id,
+            'options_price' => 0,
+            'discount_amount' => 0,
+        ]);
+
         return view('user.services.show', [
             'service' => $service,
             'pageTitle' => $service->name,
             'earningsSummary' => $earningsSummary,
+            'pricing' => $pricing,
         ]);
     }
 
     /**
      * ฟอร์มจองบริการ
      *
-     * @return \Illuminate\View\View
+     * ฟอร์มจองอยู่บนหน้ารายละเอียดบริการ — เดิม route นี้ render view user.services.book
+     * ที่ไม่มีอยู่จริง (500) จึงพาไปที่ฟอร์มบนหน้ารายละเอียดแทน (ลิงก์/บุ๊กมาร์กเก่ายังใช้ได้)
+     *
+     * @return \Illuminate\Http\RedirectResponse
      */
     public function book(Service $service)
     {
-        // ตรวจสอบว่าบริการต้องการตำแหน่งหรือไม่
-        if ($service->requires_location && ! request()->has(['latitude', 'longitude'])) {
-            return redirect()
-                ->back()
-                ->with('error', 'บริการนี้ต้องระบุตำแหน่ง GPS กรุณาเปิดตำแหน่งของคุณ');
-        }
+        abort_unless($service->isBookable(), 404);
 
-        return view('user.services.book', [
-            'service' => $service,
-            'pageTitle' => 'จอง: '.$service->name,
-        ]);
+        return redirect()->to(route('user.services.show', $service).'#nvm-sn-book');
     }
 
     /**
@@ -204,6 +251,9 @@ class ServiceBookingController extends Controller
      */
     public function storeBooking(Request $request, Service $service)
     {
+        // บริการที่ปิดอยู่ห้ามสร้างการจองใหม่
+        abort_unless($service->isBookable(), 404);
+
         $validated = $request->validate([
             'scheduled_at' => 'required|date|after:now',
             'customer_latitude' => $service->requires_location ? 'required|numeric' : 'nullable|numeric',
@@ -217,7 +267,8 @@ class ServiceBookingController extends Controller
             'contact_phone' => 'nullable|string|max:20',
             'selected_options' => 'nullable|array',
             'customer_notes' => 'nullable|string|max:1000',
-            'payment_method' => 'required|string|in:wallet,promptpay,card',
+            // 🪙 tpix = จ่ายด้วยเหรียญ TPIX (เหรียญเข้ากระเป๋าก่อน แล้วชำระการจองจากกระเป๋าให้อัตโนมัติ)
+            'payment_method' => 'required|string|in:wallet,promptpay,card,tpix',
         ]);
 
         $validated['service_id'] = $service->id;
@@ -227,15 +278,39 @@ class ServiceBookingController extends Controller
             // สร้างการจอง
             $booking = $this->bookingService->createBooking($validated);
 
-            // ชำระเงิน
-            $this->bookingService->processPayment($booking, $validated['payment_method']);
+            // 🪙 เหรียญ TPIX: การจองรอชำระ → หน้าจ่าย (ได้เหรียญแล้วระบบชำระ + หาผู้ให้บริการให้)
+            if ($validated['payment_method'] === 'tpix') {
+                try {
+                    $quote = app(\App\Services\TpixPay\TpixCheckoutService::class)->quoteServiceBooking($booking);
+                } catch (\App\Services\TpixPay\TpixPayException $e) {
+                    return redirect()
+                        ->route('user.bookings.show', $booking)
+                        ->with('error', 'สร้างการจองแล้ว แต่ออกยอดชำระด้วย TPIX ไม่สำเร็จ: '.$e->getMessage());
+                }
 
-            // มอบหมาย provider อัตโนมัติ
-            $this->bookingService->assignProvider($booking);
+                return redirect()->route('tpix-pay.show', $quote->reference);
+            }
+
+            // ชำระเงิน — ไม่ผ่าน = ปิดการจองที่ยังไม่จ่ายทิ้ง (ไม่ให้ค้างทุกครั้งที่ลูกค้าลองใหม่)
+            try {
+                $this->bookingService->processPayment($booking, $validated['payment_method']);
+            } catch (\Exception $e) {
+                try {
+                    $booking->fresh()?->cancel('ชำระเงินไม่สำเร็จ: '.$e->getMessage(), 'system');
+                } catch (\Throwable) {
+                }
+
+                throw $e;
+            }
+
+            // มอบหมาย provider อัตโนมัติ — ตัดเงินแล้ว ห้ามตอบว่าผิดพลาด (เดิมหาช่างไม่เจอ = error → ลูกค้าจองซ้ำ จ่ายซ้ำ)
+            $assigned = $this->bookingService->tryAssignProvider($booking);
 
             return redirect()
                 ->route('user.bookings.show', $booking)
-                ->with('success', 'จองบริการสำเร็จ! กำลังแจ้งเตือนผู้ให้บริการ');
+                ->with('success', $assigned
+                    ? 'จองบริการสำเร็จ! กำลังแจ้งเตือนผู้ให้บริการ'
+                    : 'จองบริการสำเร็จ! กำลังหาผู้ให้บริการที่ว่างใกล้คุณ ถ้าไม่มีผู้รับงาน ระบบคืนเงินให้อัตโนมัติ');
         } catch (\Exception $e) {
             return redirect()
                 ->back()
@@ -251,18 +326,36 @@ class ServiceBookingController extends Controller
      */
     public function myBookings(Request $request)
     {
-        $query = ServiceBooking::where('user_id', auth()->id())
-            ->with(['service', 'provider']);
+        $userId = auth()->id();
+        $query = ServiceBooking::where('user_id', $userId)
+            ->with(['service.category', 'provider']);
 
-        // กรองตามสถานะ
-        if ($request->filled('status')) {
-            $query->status($request->status);
+        // กรองตามกลุ่มสถานะ (แท็บ) หรือสถานะเดี่ยว (ลิงก์เดิม ?status=pending)
+        // 🐛 เดิมส่ง ?status[]=x แล้ว scopeStatus(string) โยน TypeError = 500 · แท็บ "กำลังทำ" เห็นแค่ in_progress
+        //    ทั้งที่งานที่ผู้ให้บริการรับแล้ว/กำลังเดินทางก็อยู่ระหว่างทำ → รับเฉพาะข้อความ + กรองเป็นกลุ่ม
+        $status = is_string($request->query('status')) ? $request->query('status') : '';
+        if (isset(self::BOOKING_GROUPS[$status])) {
+            $query->whereIn('status', self::BOOKING_GROUPS[$status]);
+        } elseif ($status !== '') {
+            $query->status($status);
         }
 
-        $bookings = $query->latest()->paginate(10);
+        $bookings = $query->latest()->paginate(10)->withQueryString();
+
+        // 🐛 หน้าเดิมแสดง $stats แต่ไม่เคยถูกส่งมา (ตัวเลขบนหัวหน้าเป็น 0 เสมอ)
+        $counts = ServiceBooking::where('user_id', $userId)
+            ->selectRaw('status, COUNT(*) as aggregate')
+            ->groupBy('status')
+            ->pluck('aggregate', 'status');
+        $stats = ['total' => (int) $counts->sum()];
+        foreach (self::BOOKING_GROUPS as $group => $statuses) {
+            $stats[$group] = (int) $counts->only($statuses)->sum();
+        }
 
         return view('user.bookings.index', [
             'bookings' => $bookings,
+            'stats' => $stats,
+            'status' => $status,
             'pageTitle' => 'การจองของฉัน',
         ]);
     }
@@ -275,12 +368,12 @@ class ServiceBookingController extends Controller
     public function showBooking(ServiceBooking $booking)
     {
         // ตรวจสอบว่าเป็นเจ้าของการจอง
-        if ($booking->user_id !== auth()->id()) {
+        if ((int) $booking->user_id !== (int) auth()->id()) {
             abort(403);
         }
 
         $booking->load([
-            'service',
+            'service.category',
             'provider',
             'items',
             'locations',
@@ -301,7 +394,7 @@ class ServiceBookingController extends Controller
     public function cancelBooking(Request $request, ServiceBooking $booking)
     {
         // ตรวจสอบว่าเป็นเจ้าของการจอง
-        if ($booking->user_id !== auth()->id()) {
+        if ((int) $booking->user_id !== (int) auth()->id()) {
             abort(403);
         }
 
@@ -364,19 +457,38 @@ class ServiceBookingController extends Controller
     }
 
     /**
-     * ติดตามสถานะแบบ Real-time (API)
+     * ติดตามสถานะแบบ Real-time
      *
-     * @return \Illuminate\Http\JsonResponse
+     * - เปิดจากเบราว์เซอร์ (ลิงก์ "ติดตาม") → หน้าแผนที่ติดตาม user.bookings.track
+     *   🐛 เดิมคืน JSON อย่างเดียว ปุ่ม "ติดตาม" ในหน้ารายการ/รายละเอียดเลยพาไปหน้าข้อความ JSON ดิบ
+     *   และหน้า track.blade.php ไม่มีใคร render
+     * - เรียกแบบ AJAX (Accept: application/json) → JSON ตำแหน่ง/สถานะ (หน้าติดตามโพลทุก 15 วินาที)
+     *
+     * @return \Illuminate\Http\JsonResponse|\Illuminate\View\View
      */
-    public function trackBooking(ServiceBooking $booking)
+    public function trackBooking(Request $request, ServiceBooking $booking)
     {
         // ตรวจสอบว่าเป็นเจ้าของการจอง
-        if ($booking->user_id !== auth()->id()) {
+        if ((int) $booking->user_id !== (int) auth()->id()) {
             abort(403);
         }
 
+        $booking->loadMissing(['service.category', 'provider', 'locations']);
+        $trackable = in_array($booking->status, self::TRACKABLE_STATUSES, true);
+
+        if (! $request->expectsJson()) {
+            return view('user.bookings.track', [
+                'booking' => $booking,
+                'serviceLocation' => $booking->locations->firstWhere('type', 'service_location'),
+                'trackable' => $trackable,
+                'pageTitle' => 'ติดตามการจอง #'.$booking->booking_number,
+            ]);
+        }
+
         $latestTracking = $booking->trackings()->latest()->first();
-        $providerLocation = $booking->provider ? [
+
+        // 🔒 ตำแหน่งผู้ให้บริการส่งเฉพาะช่วงที่รับงานแล้วจนถึงกำลังให้บริการ (ก่อนรับงาน/จบงานแล้วไม่ต้องรู้ตำแหน่ง)
+        $providerLocation = $booking->provider && $trackable && $booking->provider->current_latitude ? [
             'latitude' => $booking->provider->current_latitude,
             'longitude' => $booking->provider->current_longitude,
             'updated_at' => $booking->provider->last_location_update,
@@ -389,14 +501,76 @@ class ServiceBookingController extends Controller
                 'booking_number' => $booking->booking_number,
                 'status' => $booking->status,
                 'status_text' => $booking->status_text,
+                'trackable' => $trackable,
             ],
+            // 🔒 เบอร์ที่ผู้ให้บริการตั้งไว้สำหรับติดต่องาน (เดิมส่งเบอร์ส่วนตัวในบัญชีผู้ใช้ของผู้ให้บริการ)
             'provider' => $booking->provider ? [
-                'name' => $booking->provider->name,
-                'phone' => $booking->provider->user->phone ?? null,
+                'name' => $booking->provider->display_name ?: $booking->provider->name,
+                // 🔒 เบอร์โทรส่งเฉพาะช่วงที่ติดตามได้ (ตรงกับหน้า show ที่โชว์ปุ่มโทรเฉพาะช่วงนี้)
+                'phone' => $trackable ? $booking->provider->phone : null,
             ] : null,
-            'latest_tracking' => $latestTracking,
+            // 🔒 ส่งเฉพาะฟิลด์ที่หน้าติดตามใช้ (เดิมส่งทั้งแถว รวมความเร็ว/แบตเตอรี่เครื่องผู้ให้บริการ)
+            'latest_tracking' => $latestTracking ? [
+                'status' => $latestTracking->status,
+                'distance_to_customer_km' => $latestTracking->distance_to_customer_km,
+                'estimated_arrival_minutes' => $latestTracking->estimated_arrival_minutes,
+                'notes' => $latestTracking->notes,
+                'created_at' => $latestTracking->created_at,
+            ] : null,
             'provider_location' => $providerLocation,
         ]);
+    }
+
+    /**
+     * ลูกค้าแชร์ตำแหน่งตัวเองให้ผู้ให้บริการ (จากหน้าติดตาม — เลือกเปิดเอง)
+     *
+     * 🐛 หน้าติดตามเดิมยิง /api/v1/bookings/{id}/update-location ซึ่งต้องใช้โทเคน Sanctum
+     *    (เว็บไม่ได้เปิด stateful API) จึงตอบ 401 ทุกครั้ง → เส้นทางเว็บที่ใช้ session เดียวกับหน้า
+     *
+     * @return \Illuminate\Http\JsonResponse
+     */
+    public function shareLocation(Request $request, ServiceBooking $booking)
+    {
+        if ((int) $booking->user_id !== (int) auth()->id()) {
+            abort(403);
+        }
+
+        if (! in_array($booking->status, self::TRACKABLE_STATUSES, true)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'การจองนี้ไม่อยู่ในช่วงที่แชร์ตำแหน่งได้แล้ว',
+            ], 422);
+        }
+
+        $validated = $request->validate([
+            'latitude' => 'required|numeric|between:-90,90',
+            'longitude' => 'required|numeric|between:-180,180',
+            'accuracy' => 'nullable|numeric|min:0|max:100000',
+        ]);
+
+        // 🛡️ บันทึกลง location logs เหมือนเส้นทาง API (ใช้ตรวจ GPS spoofing / พฤติกรรมน่าสงสัย)
+        // หมายเหตุ: คอลัมน์ source เป็น enum (gps,network,passive,fused,manual) ไม่มี web_browser
+        //          ตำแหน่งจากเบราว์เซอร์รวมหลายแหล่ง จึงบันทึกเป็น fused
+        try {
+            app(\App\Services\AntiAbuseService::class)->logLocation($booking, 'user', [
+                'latitude' => $validated['latitude'],
+                'longitude' => $validated['longitude'],
+                'accuracy' => $validated['accuracy'] ?? null,
+                'source' => 'fused',
+                'app_state' => 'foreground',
+            ]);
+        } catch (\Throwable $e) {
+            // บันทึก log ไม่ได้ ไม่ควรทำให้การแชร์ตำแหน่งล้ม — รายงานไว้ตรวจภายหลัง
+            report($e);
+        }
+
+        $booking->update([
+            'user_live_latitude' => $validated['latitude'],
+            'user_live_longitude' => $validated['longitude'],
+            'user_location_updated_at' => now(),
+        ]);
+
+        return response()->json(['success' => true]);
     }
 
     /**
@@ -460,7 +634,7 @@ class ServiceBookingController extends Controller
         $user = auth()->user();
 
         // ตรวจสอบว่าเป็นการจองของผู้ใช้นี้
-        if ($booking->user_id !== $user->id) {
+        if ((int) $booking->user_id !== (int) $user->id) {
             abort(403);
         }
 
@@ -481,11 +655,13 @@ class ServiceBookingController extends Controller
             'review' => 'nullable|string|max:1000',
         ]);
 
-        $booking->update([
+        // 🐛 rating/review/rated_at ไม่อยู่ใน $fillable ของ ServiceBooking → update() ทิ้งค่าเงียบๆ รีวิวไม่เคยถูกบันทึก
+        //    ใช้ forceFill เฉพาะ 3 ช่องนี้ (ค่าผ่าน validate แล้ว) แทนการเปิด mass assignment ทั้งโมเดล
+        $booking->forceFill([
             'rating' => $validated['rating'],
             'review' => $validated['review'] ?? null,
             'rated_at' => now(),
-        ]);
+        ])->save();
 
         // อัพเดทคะแนนเฉลี่ยของ Provider
         if ($booking->provider_id) {
@@ -505,9 +681,14 @@ class ServiceBookingController extends Controller
     {
         $user = auth()->user();
 
-        if ($review->user_id !== $user->id) {
+        if ((int) $review->user_id !== (int) $user->id) {
             abort(403);
         }
+
+        // แก้ได้เฉพาะการจองที่รีวิวไว้แล้ว (การจองที่ยังไม่รีวิวต้องรีวิวผ่าน storeReview ที่ตรวจสถานะเสร็จสิ้น)
+        abort_if($review->rating === null, 404);
+
+        $review->loadMissing(['service', 'provider']);
 
         return view('user.service-reviews.edit', [
             'booking' => $review,
@@ -524,19 +705,22 @@ class ServiceBookingController extends Controller
     {
         $user = auth()->user();
 
-        if ($review->user_id !== $user->id) {
+        if ((int) $review->user_id !== (int) $user->id) {
             abort(403);
         }
+
+        // เดิม PUT ตรงนี้ให้คะแนนการจองที่ยังไม่เสร็จ/ยังไม่เคยรีวิวได้ (ข้ามด่านของ storeReview)
+        abort_if($review->rating === null, 404);
 
         $validated = $request->validate([
             'rating' => 'required|integer|min:1|max:5',
             'review' => 'nullable|string|max:1000',
         ]);
 
-        $review->update([
+        $review->forceFill([
             'rating' => $validated['rating'],
             'review' => $validated['review'] ?? null,
-        ]);
+        ])->save();
 
         // อัพเดทคะแนนเฉลี่ยของ Provider
         if ($review->provider_id) {
@@ -556,17 +740,17 @@ class ServiceBookingController extends Controller
     {
         $user = auth()->user();
 
-        if ($review->user_id !== $user->id) {
+        if ((int) $review->user_id !== (int) $user->id) {
             abort(403);
         }
 
         $providerId = $review->provider_id;
 
-        $review->update([
+        $review->forceFill([
             'rating' => null,
             'review' => null,
             'rated_at' => null,
-        ]);
+        ])->save();
 
         // อัพเดทคะแนนเฉลี่ยของ Provider
         if ($providerId) {
@@ -591,7 +775,8 @@ class ServiceBookingController extends Controller
             ->count();
 
         \App\Models\ServiceProvider::where('id', $providerId)->update([
-            'average_rating' => round($avgRating ?? 0, 2),
+            // 🐛 เดิมเขียนคอลัมน์ average_rating ซึ่งไม่มีในตาราง → ส่งรีวิวแล้ว 500 ทุกครั้ง (คอลัมน์จริงคือ rating decimal(2,1))
+            'rating' => round((float) ($avgRating ?? 0), 1),
             'total_reviews' => $totalReviews,
         ]);
     }

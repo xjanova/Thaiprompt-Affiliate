@@ -5,6 +5,7 @@
  * - ประวัติงานแบ่งหน้า → GET /rider/jobs/history (โหลดเพิ่มเมื่อเลื่อนถึงท้าย)
  * - เปลี่ยนแท็บระหว่างโหลด → ทิ้งผลลัพธ์เก่า (requestId)
  * - ถอนเงินทำที่แท็บกระเป๋าเงิน · รายงานละเอียดดูบนเว็บไซต์
+ * - RiderTaxNote: ตอนถอนถูกหักภาษีเท่าไร แพลตฟอร์มออกให้เท่าไร (อัตราจาก server · ไม่มีข้อมูล = ไม่แสดง)
  * - ไรเดอร์รอบ 2: งานที่วางของด้วยทางสำรอง (รูป 2 รอบ) = "รอปลดเงิน" แสดงยอด + จำนวนงานแยก (pending_release_*)
  *   + รายการงานรอปลดเงินจากประวัติ (status awaiting_release — §A7) พร้อมสถานะ รอ 24 ชม. / ลูกค้าแจ้งปัญหา
  *     งานเหล่านี้แสดงเฉพาะในส่วน "รอปลดเงิน" ไม่ซ้ำในประวัติงานด้านล่าง (B8)
@@ -46,9 +47,12 @@ import {
   type RiderEarningsResponse,
   type RiderJobSummary,
 } from '@/services/api/riderApi';
-import { JOB_STATUS_LABEL, JOB_STATUS_TONE, formatThaiDateTime, riderTotalOf } from '@/components/rider/riderHelpers';
+import { JOB_STATUS_LABEL, JOB_STATUS_TONE, failedHalfFeeOf, formatThaiDateTime, riderTotalOf } from '@/components/rider/riderHelpers';
 import { IconTile, NavyCard, NoticeCard, type TileTone } from '@/components/rider/RiderVisuals';
+import { RiderTaxNote } from '@/components/rider/RiderTaxNote';
 import { useSensitiveScreen } from '@/hooks/useSensitiveScreen';
+import { TourTarget } from '@/components/eve/tour/EveTour';
+import { ReceivedGiftsCard } from '@/components/gifts';
 
 const PERIODS: Array<{ key: EarningsPeriod; label: string; heading: string }> = [
   { key: 'today', label: 'วันนี้', heading: 'รายได้วันนี้' },
@@ -200,7 +204,9 @@ const HistoryRow: React.FC<{ job: RiderJobSummary; first: boolean; last: boolean
   /** วางของแล้ว รอปลดเงิน — ยังไม่ใช่รายได้ที่เข้ากระเป๋า แต่ไม่ได้เสียไป (ไม่ขีดฆ่า) */
   const pendingRelease = job.status === 'awaiting_release';
   const awaiting = pendingRelease ? awaitingLook(job) : null;
-  const amount = riderTotalOf(job);
+  /** ส่งไม่สำเร็จแต่ได้ค่าวิ่งครึ่งหนึ่ง → แสดงยอดที่เข้ากระเป๋าจริง (ไม่ขีดฆ่า) */
+  const halfFee = failedHalfFeeOf(job);
+  const amount = halfFee > 0 ? halfFee : riderTotalOf(job);
   const { run } = usePressGuard(() => router.push(`/rider-job-detail?id=${job.id}` as never));
   const tile: { icon: IconName; tone: TileTone } = completed
     ? { icon: 'coins', tone: 'success' }
@@ -249,14 +255,19 @@ const HistoryRow: React.FC<{ job: RiderJobSummary; first: boolean; last: boolean
             {awaiting.caption}
           </Text>
         )}
+        {halfFee > 0 && (
+          <Text style={[typography.caption, { color: colors.success }]} numberOfLines={1}>
+            ได้ค่าวิ่งครึ่งหนึ่ง เข้ากระเป๋าแล้ว
+          </Text>
+        )}
       </View>
       <View style={styles.historyRight}>
         <PriceText
           amount={amount}
           size="md"
-          tone={completed ? 'success' : pendingRelease ? 'gold' : 'muted'}
-          strike={!completed && !pendingRelease}
-          signed={completed}
+          tone={completed || halfFee > 0 ? 'success' : pendingRelease ? 'gold' : 'muted'}
+          strike={!completed && !pendingRelease && halfFee === 0}
+          signed={completed || halfFee > 0}
         />
         <Pill
           label={awaiting ? awaiting.label : job.status_text || JOB_STATUS_LABEL[job.status]}
@@ -284,6 +295,8 @@ export default function RiderEarningsScreen() {
   const [loadingMore, setLoadingMore] = useState(false);
   const [historyError, setHistoryError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
+  /** เพิ่มทุกครั้งที่ดึงลงรีเฟรช → การ์ดทิปและข้อความภาษีโหลดใหม่ด้วย */
+  const [giftsRefreshKey, setGiftsRefreshKey] = useState(0);
   /** งานรอปลดเงิน (วางของแล้ว รอ 24 ชม. / ลูกค้าแจ้งปัญหา) — §A7 */
   const [awaitingJobs, setAwaitingJobs] = useState<RiderJobSummary[]>([]);
 
@@ -373,6 +386,7 @@ export default function RiderEarningsScreen() {
 
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
+    setGiftsRefreshKey((k) => k + 1);
     await Promise.all([loadSummary(period, true), loadHistory(filter, 1, 'silent'), loadAwaiting()]);
     if (mountedRef.current) setRefreshing(false);
   }, [filter, loadAwaiting, loadHistory, loadSummary, period]);
@@ -416,55 +430,77 @@ export default function RiderEarningsScreen() {
   const header = (
     <View>
       {/* ---------- ยอดรวม ---------- */}
-      <NavyCard goldBorder padding={0} style={styles.block}>
-        <View style={styles.heroBody}>
-          <PeriodSwitch value={period} onChange={setPeriod} />
-          <View style={styles.heroMain}>
-            <View style={styles.flex}>
-              <View style={styles.heroLabelRow}>
-                <Text style={[typography.caption, { color: colors.onHeaderMuted }]}>{heading}</Text>
-                {summaryLoading && !!summary && <ActivityIndicator size="small" color={colors.goldLight} />}
-              </View>
-              {summaryLoading && !summary ? (
-                <ActivityIndicator color={colors.goldLight} style={styles.heroLoader} />
-              ) : summaryError && !summary ? (
-                <View style={styles.heroError}>
-                  <Text style={[typography.bodySm, { color: colors.onHeader }]}>{summaryError.message}</Text>
-                  <Button3D
-                    title="ลองใหม่"
-                    size="sm"
-                    variant="secondary"
-                    icon="arrows-clockwise"
-                    onPress={() => loadSummary(period)}
-                  />
+      <TourTarget id="rider.app.earnings.total">
+        <NavyCard goldBorder padding={0} style={styles.block}>
+          <View style={styles.heroBody}>
+            <TourTarget id="rider.app.earnings.period">
+              <PeriodSwitch value={period} onChange={setPeriod} />
+            </TourTarget>
+            <View style={styles.heroMain}>
+              <View style={styles.flex}>
+                <View style={styles.heroLabelRow}>
+                  <Text style={[typography.caption, { color: colors.onHeaderMuted }]}>{heading}</Text>
+                  {summaryLoading && !!summary && <ActivityIndicator size="small" color={colors.goldLight} />}
                 </View>
-              ) : (
-                <>
-                  <PriceText
-                    amount={summary?.gross_earnings ?? 0}
-                    size="xl"
-                    style={[typography.moneyLg, { color: colors.goldLight }]}
-                  />
-                  <Text style={[typography.bodySm, { color: colors.onHeader }]}>
-                    ส่งสำเร็จ {completedJobs.toLocaleString('th-TH')} งาน
-                    {completedJobs > 0 ? ' — เก่งมาก!' : ''}
-                  </Text>
-                </>
-              )}
+                {summaryLoading && !summary ? (
+                  <ActivityIndicator color={colors.goldLight} style={styles.heroLoader} />
+                ) : summaryError && !summary ? (
+                  <View style={styles.heroError}>
+                    <Text style={[typography.bodySm, { color: colors.onHeader }]}>{summaryError.message}</Text>
+                    <Button3D
+                      title="ลองใหม่"
+                      size="sm"
+                      variant="secondary"
+                      icon="arrows-clockwise"
+                      onPress={() => loadSummary(period)}
+                    />
+                  </View>
+                ) : (
+                  <>
+                    <PriceText
+                      amount={summary?.gross_earnings ?? 0}
+                      size="xl"
+                      style={[typography.moneyLg, { color: colors.goldLight }]}
+                    />
+                    <Text style={[typography.bodySm, { color: colors.onHeader }]}>
+                      ส่งสำเร็จ {completedJobs.toLocaleString('th-TH')} งาน
+                      {completedJobs > 0 ? ' — เก่งมาก!' : ''}
+                    </Text>
+                    {num(summary?.carry_fee_earnings) > 0 && (
+                      <Text style={[typography.caption, { color: colors.onHeaderMuted }]}>
+                        รวมค่าหิ้ว {formatBaht(num(summary?.carry_fee_earnings))}
+                      </Text>
+                    )}
+                  </>
+                )}
+              </View>
+              {!showChart && <BrandArt name="wallet" size={84} style={styles.heroArt} />}
             </View>
-            {!showChart && <BrandArt name="wallet" size={84} style={styles.heroArt} />}
           </View>
-        </View>
-        {showChart && !!summary && <DailyBars daily={summary.daily} />}
-      </NavyCard>
+          {showChart && !!summary && <DailyBars daily={summary.daily} />}
+        </NavyCard>
+      </TourTarget>
 
       {/* ---------- รอปลดเงิน (ทางสำรองรูป 2 รอบ) ---------- */}
       {!!summary && num(summary.pending_release_jobs) > 0 && (
+        <TourTarget id="rider.app.earnings.pending">
+          <NoticeCard
+            icon="hourglass"
+            tone="gold"
+            title={`รอปลดเงิน ${formatBaht(summary.pending_release_amount ?? 0)}`}
+            message={`จาก ${num(summary.pending_release_jobs).toLocaleString('th-TH')} งานที่วางของไว้ให้ลูกค้า ระบบปลดเงินเข้ากระเป๋าอัตโนมัติภายใน 24 ชม. หลังส่ง ถ้าลูกค้าไม่ร้องเรียน`}
+            style={styles.block}
+          />
+        </TourTarget>
+      )}
+
+      {/* ---------- ค่าวิ่งครึ่งหนึ่งจากงานที่ส่งไม่สำเร็จ (แยกจากรายได้ด้านบน — ห้ามบวกรวม) ---------- */}
+      {!!summary && num(summary.failed_half_total) > 0 && (
         <NoticeCard
-          icon="hourglass"
-          tone="gold"
-          title={`รอปลดเงิน ${formatBaht(summary.pending_release_amount ?? 0)}`}
-          message={`จาก ${num(summary.pending_release_jobs).toLocaleString('th-TH')} งานที่วางของไว้ให้ลูกค้า ระบบปลดเงินเข้ากระเป๋าอัตโนมัติภายใน 24 ชม. หลังส่ง ถ้าลูกค้าไม่ร้องเรียน`}
+          icon="coins"
+          tone="success"
+          title={`ค่าวิ่งงานที่ส่งไม่สำเร็จ ${formatBaht(num(summary.failed_half_total))}`}
+          message="ได้ครึ่งหนึ่งของค่าส่ง เข้ากระเป๋าแล้ว (ยอดนี้แยกจากรายได้ด้านบน)"
           style={styles.block}
         />
       )}
@@ -480,7 +516,7 @@ export default function RiderEarningsScreen() {
       )}
 
       {!!summary && (
-        <View style={styles.grid}>
+        <TourTarget id="rider.app.earnings.kpis" style={styles.grid}>
           <StatTile
             label="ยอดในกระเป๋า"
             icon="wallet"
@@ -512,8 +548,14 @@ export default function RiderEarningsScreen() {
             caption="งาน"
             style={styles.gridItem}
           />
-        </View>
+        </TourTarget>
       )}
+
+      {/* ---------- ทิปและของขวัญจากลูกค้า ---------- */}
+      <ReceivedGiftsCard title="ทิปและของขวัญที่ได้รับ" refreshKey={giftsRefreshKey} style={styles.block} />
+
+      {/* ---------- ภาษีตอนถอน (ก่อนปุ่มถอนเงิน) ---------- */}
+      <RiderTaxNote refreshKey={giftsRefreshKey} style={styles.block} />
 
       <View style={styles.links}>
         <Button3D
@@ -521,7 +563,7 @@ export default function RiderEarningsScreen() {
           icon="bank"
           variant="navy"
           fullWidth
-          onPress={() => router.push('/(tabs)/wallet' as never)}
+          onPress={() => router.push('/wallet-withdraw?wallet=rider' as never)}
         />
         <WebsiteButton path="/user/rider/earnings" label="ดูรายงานรายได้แบบละเอียดบนเว็บไซต์" variant="ghost" fullWidth />
       </View>

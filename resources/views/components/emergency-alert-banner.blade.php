@@ -21,7 +21,7 @@
 @endphp
 
 @if($banners->count() > 0)
-<div x-data="emergencyAlertBanner()" x-init="init()" class="emergency-alert-banners">
+<div x-data="emergencyAlertBanner()" class="emergency-alert-banners">
     @foreach($banners as $banner)
         @php
             $bannerId = $banner->id;

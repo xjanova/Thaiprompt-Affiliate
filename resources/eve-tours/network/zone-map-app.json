@@ -1,0 +1,93 @@
+{
+  "id": "network.zone-map-app",
+  "group": "network",
+  "title": "แผนที่ผู้จัดการเขต",
+  "summary": "หาผู้จัดการเขตในพื้นที่ แชทสอบถาม และวิธีจองอำเภอสำหรับผู้จัดการเขต",
+  "pages": {
+    "web": [],
+    "app": [
+      "zone-map",
+      "zone-map/index"
+    ]
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "แผนที่ผู้จัดการเขต",
+      "body": "หน้านี้บอกว่าแต่ละอำเภอมีใครดูแล และให้คุณแชทสอบถามผู้จัดการเขตได้ค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "search",
+      "title": "ค้นหาพื้นที่",
+      "body": "ช่องบนสุดของหน้า พิมพ์ชื่อจังหวัดหรืออำเภอ แล้วแตะผลที่ขึ้น แผนที่จะเลื่อนไปให้",
+      "target": {
+        "app": "network.zone-map.search"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "map",
+      "title": "แตะบนแผนที่",
+      "body": "แตะภาค แล้วแตะจังหวัด แล้วแตะอำเภอที่สนใจ พื้นที่ที่มีสีของผู้จัดการเขตคือมีคนดูแลแล้ว แตะ ย้อนกลับ ใต้แผนที่ หรือแตะชื่อเหนือแผนที่ เพื่อกลับไปดูกว้างขึ้น",
+      "target": {
+        "app": "network.zone-map.map"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "district",
+      "title": "รายละเอียดอำเภอ",
+      "body": "เมื่อแตะอำเภอ จะมีกรอบใต้แผนที่บอกชื่อผู้จัดการเขตที่ดูแล แตะ แชท เพื่อเริ่มคุยเรื่องพื้นที่นั้น",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "managers",
+      "title": "รายชื่อผู้จัดการเขต",
+      "body": "เลื่อนลงด้านล่างของหน้า แตะการ์ดเพื่อดูพื้นที่ของคนนั้นบนแผนที่ แตะไอคอนแชทเพื่อส่งข้อความ ถ้ามีชื่อออฟฟิศ แตะเพื่อเปิด Google Maps",
+      "target": {
+        "app": "network.zone-map.managers"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "chats",
+      "title": "แชทที่คุยไว้",
+      "body": "ไอคอนแชทมุมขวาบนเปิดรายการแชททั้งหมด ตัวเลขบนไอคอนคือข้อความที่ยังไม่ได้อ่าน",
+      "target": {
+        "app": "network.zone-map.chat"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "keyman",
+      "title": "สำหรับผู้จัดการเขต",
+      "body": "ส่วนนี้มีเฉพาะคนที่บริษัทเปิดสิทธิ์ให้ แตะ ลงชื่อ เพื่อใส่ชื่อ รูป และสีก่อน จากนั้นแตะอำเภอที่ว่างแล้วแตะ จองอำเภอนี้ การจองมีผลทันที ถ้าไม่ดูแลแล้วแตะ ยกเลิกการจอง แล้วยืนยัน คนอื่นจะจองต่อได้ทันที",
+      "target": {
+        "app": "network.zone-map.mine"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    }
+  ]
+}

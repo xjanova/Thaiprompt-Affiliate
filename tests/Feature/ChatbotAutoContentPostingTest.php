@@ -17,6 +17,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Http;
 use Laravel\Sanctum\Sanctum;
+use Tests\Concerns\MakesBotPackageSellers;
 use Tests\TestCase;
 
 /**
@@ -37,7 +38,7 @@ use Tests\TestCase;
  */
 class ChatbotAutoContentPostingTest extends TestCase
 {
-    use RefreshDatabase;
+    use MakesBotPackageSellers, RefreshDatabase;
 
     private const TELEGRAM_TOKEN = '123456789:AAHdqTcvCH1vGWJxfSeofSAs0K5PALDsawZ';
 
@@ -65,7 +66,7 @@ class ChatbotAutoContentPostingTest extends TestCase
     {
         parent::setUp();
 
-        $this->owner = User::factory()->create();
+        $this->owner = $this->sellerOn($this->botPackage());
         $provider = AiProvider::create([
             'name' => 'openai',
             'display_name' => 'OpenAI',
@@ -402,7 +403,7 @@ class ChatbotAutoContentPostingTest extends TestCase
 
         $this->postNow($post)->assertOk()->assertJsonPath('data.results.facebook.platform_post_id', self::FB_PAGE.'_555');
 
-        Http::assertSent(fn (Request $request) => $request->url() === 'https://graph.facebook.com/v21.0/'.self::FB_PAGE.'/feed'
+        Http::assertSent(fn (Request $request) => $request->url() === 'https://graph.facebook.com/v27.0/'.self::FB_PAGE.'/feed'
             && $request['message'] === $post->generated_content
             && $request['access_token'] === self::FB_TOKEN);
     }

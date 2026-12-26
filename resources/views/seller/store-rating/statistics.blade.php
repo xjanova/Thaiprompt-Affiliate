@@ -25,7 +25,7 @@
 
     @include('seller.store-rating.partials.summary', ['stats' => $stats])
 
-    <div class="tp-card">
+    <div class="tp-card" data-tour="shop.rating.monthly">
         <div class="tp-section-h">📊 รีวิวรายเดือน</div>
         <div class="tp-bars" style="height:200px; margin-top:16px;">
             @foreach($months as $m)

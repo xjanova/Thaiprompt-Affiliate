@@ -2,8 +2,9 @@
  * ตั้งค่าร้าน — GET/PUT /seller/store · POST /seller/store/logo|banner
  * (กติกาเดียวกับหน้าเว็บ /seller/store/settings — server ตรวจซ้ำทุกช่อง)
  *
+ * - สถานะร้าน: พักรับออเดอร์ (+ข้อความแจ้งลูกค้า) · เวลาเปิด-ปิดรายวัน (ปิดสวิตช์ = เปิด 24 ชม. → ส่ง null)
  * - โลโก้/แบนเนอร์: แตะเพื่อเปลี่ยน อัปโหลดทันที (โลโก้ ≤2MB · แบนเนอร์ ≤4MB) ออกจากหน้า = ยกเลิกการอัปโหลด
- * - ข้อมูลร้าน / ที่อยู่ / ธุรกิจและภาษี (VAT ต้องมีเลขผู้เสียภาษี 13 หลัก) / การจัดส่งและชำระเงิน / ช่องทางติดต่อ
+ * - ข้อมูลร้าน / ที่อยู่ / ธุรกิจและภาษี (VAT ต้องมีเลขผู้เสียภาษี 13 หลัก) / การจัดส่งและการสั่งซื้อ / ช่องทางติดต่อ
  * - ส่งด้วยไรเดอร์: ต้องปักหมุดจุดรับของก่อน — แตะแผนที่/ลากหมุด หรือใช้ตำแหน่งปัจจุบัน (อธิบายเหตุผลก่อนขอสิทธิ์)
  * - บันทึกเฉพาะช่องที่เปลี่ยน · ออกจากหน้าโดยยังไม่บันทึก → ถามก่อน
  * - สี/เลย์เอาต์หน้าร้าน อยู่บนเว็บไซต์
@@ -15,9 +16,11 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, KeyboardAvoidingView, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { Image } from 'expo-image';
 import * as Location from 'expo-location';
+import { FRESH_FIX_MAX_AGE_MS, getCurrentCoords, isCoarseFix } from '@/services/location';
 import { router, useNavigation } from 'expo-router';
 import { usePreventRemove } from 'expo-router/react-navigation';
 import { Text } from '@/components/ui/Text';
+import { TourTarget } from '@/components/eve/tour/EveTour';
 import { useAuthStore } from '@/stores/authStore';
 import type { ApiFailure } from '@/services/api/client';
 import {
@@ -28,7 +31,10 @@ import {
   type SellerBusinessType,
   type SellerStorePatch,
   type SellerStoreSettings,
+  defaultOpeningHours,
+  type StoreWeekHours,
 } from '@/services/api/sellerStoreApi';
+import { openingHoursError } from '@/utils/storeHours';
 import {
   BrandArt,
   Button3D,
@@ -46,16 +52,20 @@ import {
 import { Field, StickyBar } from '@/components/shop';
 import { IconTile, NoticeBanner } from '@/components/merchant';
 import {
+  DAY_LABELS,
   ErrorNote,
   FormCard,
   FormSkeleton,
+  OpeningHoursEditor,
   SellerGateNotice,
   ToggleRow,
   choosePhotoSource,
   formatInputNumber,
+  hoursForSave,
   isGateFailure,
   parseMoney,
   pickImages,
+  serializeHours,
 } from '@/components/seller';
 import { useTheme, radii, spacing, typography } from '@/theme';
 
@@ -76,26 +86,36 @@ type TextKey =
   | 'tax_id'
   | 'shipping_fee'
   | 'free_shipping_threshold'
+  | 'rider_max_distance_km'
   | 'minimum_order_amount'
   | 'pickup_address'
   | 'facebook_url'
   | 'line_oa_id'
   | 'instagram_url'
-  | 'tiktok_url';
+  | 'tiktok_url'
+  | 'closed_message';
 
 interface FormState extends Record<TextKey, string> {
+  accepting_orders: boolean;
+  /** false = เปิด 24 ชม. (ส่ง opening_hours: null) */
+  hours_enabled: boolean;
+  opening_hours: StoreWeekHours;
   business_type: SellerBusinessType;
-  vat_registered: boolean;
-  enable_cod: boolean;
   enable_reviews: boolean;
   rider_delivery_enabled: boolean;
+  /** ลูกค้ามารับที่ร้านได้ (ต้องมีหมุดจุดรับของ) */
+  store_pickup_enabled: boolean;
   pickup_latitude: number | null;
   pickup_longitude: number | null;
 }
 
-type Errors = Partial<Record<TextKey | 'pickup_latitude', string>>;
+type Errors = Partial<Record<TextKey | 'pickup_latitude' | 'opening_hours', string>>;
 
 const THAI = /[฀-๿]/;
+/** ค่าส่งที่ร้านตั้ง (ถ้าคิดเงิน) เริ่มที่ ฿10 — ตรงกับ ShippingService::MIN_CHARGE_FEE */
+const MIN_CHARGE_FEE = 10;
+const FEE_PRESETS = [10, 15, 20, 25, 30, 40, 50];
+const KM_PRESETS = [3, 5, 8, 10, 15];
 const LOCATION_TIMEOUT_MS = 15000;
 
 const withTimeout = <T,>(promise: Promise<T>, ms: number): Promise<T | null> =>
@@ -114,23 +134,35 @@ const formFromStore = (s: SellerStoreSettings): FormState => ({
   tax_id: s.tax_id ?? '',
   shipping_fee: formatInputNumber(s.shipping_fee),
   free_shipping_threshold: formatInputNumber(s.free_shipping_threshold),
+  rider_max_distance_km: s.rider_max_distance_km != null && s.rider_max_distance_km > 0 ? formatInputNumber(s.rider_max_distance_km) : '',
   minimum_order_amount: formatInputNumber(s.minimum_order_amount),
   pickup_address: s.pickup_address ?? '',
   facebook_url: s.facebook_url ?? '',
   line_oa_id: s.line_oa_id ?? '',
   instagram_url: s.instagram_url ?? '',
   tiktok_url: s.tiktok_url ?? '',
+  closed_message: s.closed_message ?? '',
+  accepting_orders: s.accepting_orders,
+  hours_enabled: s.opening_hours !== null,
+  opening_hours: s.opening_hours ?? defaultOpeningHours(),
   business_type: s.business_type,
-  vat_registered: s.vat_registered,
-  enable_cod: s.enable_cod,
   enable_reviews: s.enable_reviews,
   rider_delivery_enabled: s.rider_delivery_enabled,
+  store_pickup_enabled: s.store_pickup_enabled,
   pickup_latitude: s.pickup_latitude,
   pickup_longitude: s.pickup_longitude,
 });
 
+/** สถานะ VAT ของร้าน (อ่านอย่างเดียว) */
+const vatText = (s: SellerStoreSettings | null): string => {
+  if (s?.vat_registered) return `ยืนยันแล้ว: ร้านจดทะเบียน VAT · แก้ได้เฉพาะแอดมิน${s.vat_on_note ? `\n${s.vat_on_note}` : ''}`;
+  if (s?.vat_status === 'pending') return 'คำขอ VAT รอแอดมินตรวจ ระหว่างรอยังคิดแบบร้านไม่จด VAT';
+  const note = s?.vat_off_note || 'ร้านไม่ได้จด VAT';
+  return s?.vat_status === 'rejected' && s.vat_reject_reason ? `คำขอ VAT ไม่ผ่าน: ${s.vat_reject_reason}\n${note}` : note;
+};
+
 /** ตรวจก่อนส่ง — กฎเดียวกับ SellerStoreSettingsService */
-const validate = (f: FormState): Errors => {
+const validate = (f: FormState, systemMaxKm: number): Errors => {
   const e: Errors = {};
   const url = (key: TextKey, label: string) => {
     const v = f[key].trim();
@@ -145,18 +177,31 @@ const validate = (f: FormState): Errors => {
   if (f.store_email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.store_email.trim())) e.store_email = 'อีเมลร้านไม่ถูกต้อง';
   if (f.store_phone.trim().length > 20) e.store_phone = 'เบอร์โทรร้านต้องไม่เกิน 20 ตัวอักษร';
   if (f.store_postal_code.trim().length > 20) e.store_postal_code = 'รหัสไปรษณีย์ไม่ถูกต้อง';
-  if (f.vat_registered && f.tax_id.replace(/\D/g, '').length !== 13) {
-    e.tax_id = 'ร้านที่จดทะเบียน VAT ต้องกรอกเลขประจำตัวผู้เสียภาษี 13 หลัก';
-  }
   money('shipping_fee', 'ค่าจัดส่ง');
+  // ค่าส่งที่คิดเงินต้องเริ่มที่ ฿10 (เจ้าของ 2026-12-19) — 0/ว่าง = ใช้ค่ามาตรฐาน
+  const fee = parseMoney(f.shipping_fee);
+  if (!e.shipping_fee && fee !== null && !Number.isNaN(fee) && fee > 0 && fee < MIN_CHARGE_FEE) {
+    e.shipping_fee = `ค่าจัดส่งต้องเริ่มที่ ฿${MIN_CHARGE_FEE} (ใส่ 0 ถ้าใช้ค่ามาตรฐาน)`;
+  }
+  const km = parseMoney(f.rider_max_distance_km);
+  if (km !== null && (Number.isNaN(km) || (km > 0 && km < 1) || km > systemMaxKm)) {
+    e.rider_max_distance_km = `ระยะส่งไกลสุดต้องอยู่ระหว่าง 1 – ${systemMaxKm} กม. (ว่าง = ${systemMaxKm} กม.)`;
+  }
   money('free_shipping_threshold', 'ยอดส่งฟรี');
   money('minimum_order_amount', 'ยอดสั่งซื้อขั้นต่ำ');
   if (f.rider_delivery_enabled && (f.pickup_latitude === null || f.pickup_longitude === null)) {
     e.pickup_latitude = 'เปิดส่งด้วยไรเดอร์ต้องปักหมุดจุดรับของก่อน';
+  } else if (f.store_pickup_enabled && (f.pickup_latitude === null || f.pickup_longitude === null)) {
+    e.pickup_latitude = 'เปิดให้ลูกค้ามารับที่ร้านต้องปักหมุดจุดรับของก่อน';
   }
   url('facebook_url', 'Facebook');
   url('instagram_url', 'Instagram');
   url('tiktok_url', 'TikTok');
+  if (f.closed_message.trim().length > 255) e.closed_message = 'ข้อความแจ้งลูกค้าต้องไม่เกิน 255 ตัวอักษร';
+  if (f.hours_enabled) {
+    const hoursError = openingHoursError(f.opening_hours, DAY_LABELS);
+    if (hoursError) e.opening_hours = hoursError;
+  }
   return e;
 };
 
@@ -169,9 +214,10 @@ const buildPatch = (f: FormState, base: FormState): SellerStorePatch => {
     return n === null || Number.isNaN(n) ? null : n;
   };
   (Object.keys(f) as (keyof FormState)[]).forEach((key) => {
+    if (key === 'hours_enabled' || key === 'opening_hours') return;
     if (f[key] === base[key]) return;
     const value = f[key];
-    if (key === 'shipping_fee' || key === 'free_shipping_threshold' || key === 'minimum_order_amount') {
+    if (key === 'shipping_fee' || key === 'free_shipping_threshold' || key === 'minimum_order_amount' || key === 'rider_max_distance_km') {
       patch[key] = moneyOrNull(value as string);
     } else if (typeof value === 'string') {
       patch[key] = key === 'store_name' ? value.trim() : textOrNull(value);
@@ -184,10 +230,9 @@ const buildPatch = (f: FormState, base: FormState): SellerStorePatch => {
     patch.pickup_latitude = f.pickup_latitude;
     patch.pickup_longitude = f.pickup_longitude;
   }
-  // เปิด VAT หรือแก้เลขภาษี → ส่งทั้งคู่ให้ server ตรวจร่วมกัน
-  if ('vat_registered' in patch || 'tax_id' in patch) {
-    patch.vat_registered = f.vat_registered;
-    patch.tax_id = textOrNull(f.tax_id);
+  // เวลาเปิด-ปิด: ปิดสวิตช์ = null (เปิด 24 ชม.) · เทียบทั้งก้อนเพราะเป็น object
+  if (serializeHours(f.hours_enabled, f.opening_hours) !== serializeHours(base.hours_enabled, base.opening_hours)) {
+    patch.opening_hours = hoursForSave(f.hours_enabled, f.opening_hours);
   }
   return patch as SellerStorePatch;
 };
@@ -297,10 +342,23 @@ export default function StoreSettingsScreen() {
     setSaveError(null);
   };
   const setMoneyText = (key: TextKey) => (value: string) => setText(key, value.replace(/[^0-9.]/g, '').slice(0, 12));
-  const setFlag = (key: 'vat_registered' | 'enable_cod' | 'enable_reviews' | 'rider_delivery_enabled', value: boolean) => {
+  const setFlag = (
+    key:
+      | 'enable_reviews'
+      | 'rider_delivery_enabled'
+      | 'store_pickup_enabled'
+      | 'accepting_orders'
+      | 'hours_enabled',
+    value: boolean
+  ) => {
     setForm((prev) => (prev ? { ...prev, [key]: value } : prev));
-    if (key === 'vat_registered') setErrors((prev) => ({ ...prev, tax_id: undefined }));
-    if (key === 'rider_delivery_enabled') setErrors((prev) => ({ ...prev, pickup_latitude: undefined }));
+    if (key === 'hours_enabled') setErrors((prev) => ({ ...prev, opening_hours: undefined }));
+    if (key === 'rider_delivery_enabled' || key === 'store_pickup_enabled') setErrors((prev) => ({ ...prev, pickup_latitude: undefined }));
+    setSaveError(null);
+  };
+  const setHours = (hours: StoreWeekHours) => {
+    setForm((prev) => (prev ? { ...prev, opening_hours: hours } : prev));
+    setErrors((prev) => (prev.opening_hours ? { ...prev, opening_hours: undefined } : prev));
     setSaveError(null);
   };
   const setPin = (coords: { latitude: number; longitude: number } | null) => {
@@ -357,16 +415,26 @@ export default function StoreSettingsScreen() {
         Alert.alert('ยังไม่ได้อนุญาตตำแหน่ง', 'แตะบนแผนที่เพื่อปักหมุดเองได้เลย หรือเปิดสิทธิ์ตำแหน่งในการตั้งค่าเครื่องแล้วลองใหม่');
         return;
       }
-      const position =
-        (await withTimeout(Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High }), LOCATION_TIMEOUT_MS)) ||
-        (await Location.getLastKnownPositionAsync().catch(() => null));
+      // หมุดร้าน = จุดตั้งต้นคิดค่าส่งของทุกออเดอร์ และจุดที่ไรเดอร์มารับของ → ต้องเป็นตำแหน่งตอนนี้จริง
+      // (เดิมถอยไปใช้ตำแหน่งล่าสุดของเครื่องแบบไม่จำกัดอายุ)
+      const position = await getCurrentCoords({
+        accuracy: 'high',
+        timeoutMs: LOCATION_TIMEOUT_MS,
+        maxAgeMs: FRESH_FIX_MAX_AGE_MS,
+      });
       if (!mountedRef.current) return;
       if (!position) {
-        Alert.alert('หาตำแหน่งไม่เจอ', 'ออกไปที่โล่งหรือเปิด GPS แล้วลองใหม่ หรือแตะบนแผนที่เพื่อปักหมุดเอง');
+        Alert.alert('ยังจับตำแหน่งตอนนี้ไม่ได้', 'ออกไปที่โล่งหรือเปิด GPS รอสักครู่แล้วลองใหม่ หรือแตะบนแผนที่เพื่อปักหมุดเอง');
         return;
       }
-      setPin({ latitude: position.coords.latitude, longitude: position.coords.longitude });
-      resultHaptic('success');
+      setPin({ latitude: position.latitude, longitude: position.longitude });
+      resultHaptic(isCoarseFix(position.accuracy) ? 'warning' : 'success');
+      if (isCoarseFix(position.accuracy)) {
+        Alert.alert(
+          'สัญญาณ GPS ยังไม่แม่น',
+          `ตำแหน่งที่ได้คลาดเคลื่อนได้ราว ${Math.round(position.accuracy ?? 0)} เมตร ค่าส่งของทุกออเดอร์และจุดที่ไรเดอร์มารับของจะอิงหมุดนี้ ซูมแผนที่แล้วแตะปักหมุดให้ตรงหน้าร้านก่อนบันทึกนะ`
+        );
+      }
     } catch {
       if (mountedRef.current) Alert.alert('หาตำแหน่งไม่สำเร็จ', 'เปิด GPS แล้วลองใหม่อีกครั้งนะ');
     } finally {
@@ -390,7 +458,7 @@ export default function StoreSettingsScreen() {
   // ---------- บันทึก ----------
   const save = async () => {
     if (!form || !base || savingRef.current) return;
-    const found = validate(form);
+    const found = validate(form, store?.rider_max_distance_system_km ?? 15);
     if (Object.keys(found).length > 0) {
       setErrors(found);
       setSaveError('ตรวจข้อมูลที่ขึ้นสีแดงอีกครั้งนะ');
@@ -424,7 +492,7 @@ export default function StoreSettingsScreen() {
       Object.entries(res.errors).forEach(([key, list]) => {
         const msg = Array.isArray(list) ? list[0] : null;
         if (typeof msg !== 'string' || !THAI.test(msg)) return;
-        (fieldErrors as Record<string, string>)[key === 'pickup_longitude' ? 'pickup_latitude' : key] = msg;
+        (fieldErrors as Record<string, string>)[key === 'pickup_longitude' || key === 'store_pickup_enabled' ? 'pickup_latitude' : key.startsWith('opening_hours') ? 'opening_hours' : key] = msg;
       });
       setErrors(fieldErrors);
     }
@@ -480,6 +548,7 @@ export default function StoreSettingsScreen() {
         {!!notice && <NoticeBanner tone="success" text={notice} style={styles.block} />}
 
         {/* ---------- แบนเนอร์ + โลโก้ ---------- */}
+        <TourTarget id="shop.store-app.images">
         <Card3D padding={0} radius={radii.xl} style={styles.block} contentStyle={styles.clip}>
           <Pressable
             onPress={() => changeImage('banner')}
@@ -531,10 +600,57 @@ export default function StoreSettingsScreen() {
             โลโก้ไม่เกิน 2MB · แบนเนอร์ไม่เกิน 4MB · JPG PNG WebP
           </Text>
         </Card3D>
+        </TourTarget>
+
+        {/* ---------- สถานะร้าน & เวลาเปิด-ปิด ---------- */}
+        <FormCard
+          icon="clock"
+          title="สถานะร้าน & เวลาเปิด-ปิด"
+          tone={form.accepting_orders ? 'success' : 'danger'}
+          subtitle="ลูกค้าสั่งได้เฉพาะตอนร้านเปิด · ตะกร้าที่ค้างจะสั่งไม่ผ่านตอนร้านปิด"
+        >
+          {!!store.order_block_reason && (
+            <NoticeBanner tone="warning" text={`ตอนนี้ลูกค้ายังสั่งไม่ได้: ${store.order_block_reason}`} style={styles.gapSm} />
+          )}
+          <TourTarget id="shop.store-app.accepting">
+          <ToggleRow
+            icon={form.accepting_orders ? 'storefront' : 'pause'}
+            title="เปิดรับออเดอร์"
+            description={form.accepting_orders ? 'ลูกค้าสั่งซื้อได้ตามเวลาเปิดร้าน' : 'พักร้านอยู่ — ลูกค้าเห็นร้านแต่สั่งไม่ได้'}
+            value={form.accepting_orders}
+            onValueChange={(v) => setFlag('accepting_orders', v)}
+            tone={form.accepting_orders ? 'success' : 'danger'}
+          />
+          {!form.accepting_orders && (
+            <Field
+              label="ข้อความแจ้งลูกค้า (ไม่บังคับ)"
+              value={form.closed_message}
+              onChangeText={(v) => setText('closed_message', v)}
+              error={errors.closed_message}
+              placeholder="เช่น ร้านหยุดปีใหม่ เปิดอีกครั้ง 3 ม.ค."
+              maxLength={255}
+              containerStyle={styles.gapSm}
+            />
+          )}
+          </TourTarget>
+          <TourTarget id="shop.store-app.hours">
+          <OpeningHoursEditor
+            enabled={form.hours_enabled}
+            onEnabledChange={(v) => setFlag('hours_enabled', v)}
+            hours={form.opening_hours}
+            onHoursChange={setHours}
+            error={errors.opening_hours}
+            onCopied={(day) => flash(`ใช้เวลาของวัน${day}กับทุกวันแล้ว`)}
+          />
+          </TourTarget>
+        </FormCard>
 
         {/* ---------- ข้อมูลร้าน ---------- */}
         <FormCard icon="storefront" title="ข้อมูลร้าน">
+          <TourTarget id="shop.store-app.name" filled={!!form.store_name.trim()}>
           <Field label="ชื่อร้าน" required value={form.store_name} onChangeText={(v) => setText('store_name', v)} error={errors.store_name} maxLength={255} />
+          </TourTarget>
+          <TourTarget id="shop.store-app.description">
           <Field
             label="รายละเอียดร้าน"
             value={form.store_description}
@@ -544,6 +660,8 @@ export default function StoreSettingsScreen() {
             multiline
             maxLength={5000}
           />
+          </TourTarget>
+          <TourTarget id="shop.store-app.contact">
           <View style={styles.fieldRow}>
             <Field
               label="เบอร์โทรร้าน"
@@ -566,9 +684,11 @@ export default function StoreSettingsScreen() {
               containerStyle={styles.flex}
             />
           </View>
+          </TourTarget>
         </FormCard>
 
         {/* ---------- ที่อยู่ ---------- */}
+        <TourTarget id="shop.store-app.address">
         <FormCard icon="house" title="ที่อยู่ร้าน">
           <Field label="ที่อยู่" value={form.store_address} onChangeText={(v) => setText('store_address', v)} error={errors.store_address} multiline maxLength={1000} />
           <View style={styles.fieldRow}>
@@ -585,8 +705,10 @@ export default function StoreSettingsScreen() {
             containerStyle={styles.postal}
           />
         </FormCard>
+        </TourTarget>
 
         {/* ---------- ธุรกิจและภาษี ---------- */}
+        <TourTarget id="shop.store-app.business">
         <FormCard icon="identification-card" title="ธุรกิจและภาษี">
           <View style={styles.chipRow}>
             <Chip label="บุคคลธรรมดา" icon="user" selected={!isCompany} onPress={() => setForm((p) => (p ? { ...p, business_type: 'individual' } : p))} />
@@ -602,19 +724,19 @@ export default function StoreSettingsScreen() {
             error={errors.tax_id}
             keyboardType="number-pad"
             maxLength={13}
+            editable={!store?.vat_registered}
           />
-          <ToggleRow
-            icon="receipt"
-            title="ร้านจดทะเบียน VAT"
-            description="ระบบถอด VAT 7/107 ออกจากยอดขายก่อนโอนเงินให้ร้าน"
-            value={form.vat_registered}
-            onValueChange={(v) => setFlag('vat_registered', v)}
-            tone={form.vat_registered ? 'gold' : 'neutral'}
-          />
+          {/* สถานะ VAT เปลี่ยนได้ทางคำขอที่แอดมินอนุมัติเท่านั้น — ส่งคำขอบนเว็บ */}
+          <Text style={[typography.caption, { color: colors.textMuted }]}>{vatText(store)}</Text>
+          {!!store && !store.vat_registered && store.vat_status !== 'pending' && (
+            <WebsiteButton path="/seller/store/settings#tax" label="ส่งคำขอร้านจด VAT บนเว็บไซต์" icon="receipt" variant="secondary" fullWidth />
+          )}
         </FormCard>
+        </TourTarget>
 
         {/* ---------- การจัดส่งและชำระเงิน ---------- */}
-        <FormCard icon="truck" title="การจัดส่งและชำระเงิน" subtitle="ใช้กับสินค้าที่ตั้ง 'ใช้ค่าเริ่มต้นของร้าน'">
+        <FormCard icon="truck" title="การจัดส่งและการสั่งซื้อ" subtitle="ใช้กับสินค้าที่ตั้ง 'ใช้ค่าเริ่มต้นของร้าน'">
+          <TourTarget id="shop.store-app.shipping-fees">
           <View style={styles.fieldRow}>
             <Field
               label="ค่าจัดส่ง (บาท)"
@@ -635,6 +757,20 @@ export default function StoreSettingsScreen() {
               containerStyle={styles.flex}
             />
           </View>
+          <View style={styles.presetRow}>
+            {FEE_PRESETS.map((fee) => (
+              <Chip
+                key={fee}
+                label={`฿${fee}`}
+                size="sm"
+                selected={parseMoney(form.shipping_fee) === fee}
+                onPress={() => setText('shipping_fee', String(fee))}
+              />
+            ))}
+          </View>
+          <Text style={[typography.caption, { color: colors.textMuted }]}>{`ค่าจัดส่งเริ่มที่ ฿${MIN_CHARGE_FEE} · 0/ว่าง = ใช้ค่ามาตรฐานของระบบ`}</Text>
+          </TourTarget>
+          <TourTarget id="shop.store-app.min-order">
           <Field
             label="ยอดสั่งซื้อขั้นต่ำ (บาท)"
             value={form.minimum_order_amount}
@@ -643,13 +779,9 @@ export default function StoreSettingsScreen() {
             keyboardType="decimal-pad"
             placeholder="0 = ไม่มีขั้นต่ำ"
           />
-          <ToggleRow
-            icon="hand-coins"
-            title="รับเก็บเงินปลายทาง (COD)"
-            description="ลูกค้าจ่ายเงินตอนรับของ"
-            value={form.enable_cod}
-            onValueChange={(v) => setFlag('enable_cod', v)}
-          />
+          </TourTarget>
+          <TourTarget id="shop.store-app.cod-reviews">
+          {/* ไม่มีสวิตช์เก็บเงินปลายทาง: ลูกค้าจ่ายก่อนทุกออเดอร์ (ค่าเดิมของร้านไม่ถูกแตะ) */}
           <ToggleRow
             icon="star"
             title="เปิดรีวิวสินค้า"
@@ -657,10 +789,12 @@ export default function StoreSettingsScreen() {
             value={form.enable_reviews}
             onValueChange={(v) => setFlag('enable_reviews', v)}
           />
+          </TourTarget>
         </FormCard>
 
         {/* ---------- ส่งด้วยไรเดอร์ + จุดรับของ ---------- */}
         <FormCard icon="moped" title="ส่งด้วยไรเดอร์" tone="gold" subtitle="ไรเดอร์ของแพลตฟอร์มมารับของที่ร้านไปส่งลูกค้าใกล้ๆ">
+          <TourTarget id="shop.store-app.rider-switch">
           <ToggleRow
             icon="moped"
             title="เปิดส่งด้วยไรเดอร์"
@@ -668,6 +802,24 @@ export default function StoreSettingsScreen() {
             value={form.rider_delivery_enabled}
             onValueChange={(v) => setFlag('rider_delivery_enabled', v)}
           />
+          </TourTarget>
+          {/* รับที่ร้าน — server รุ่นเก่าไม่ส่ง store_pickup_enabled = ซ่อน (บันทึกไปก็ไม่มีผล) */}
+          {!!store?.store_pickup_supported && (
+            <TourTarget id="shop.store-app.pickup-switch">
+            <ToggleRow
+              icon="storefront"
+              title="เปิดให้ลูกค้ามารับที่ร้าน"
+              description={
+                hasPin
+                  ? 'ลูกค้าเลือก "รับที่ร้าน" ได้ ไม่มีค่าส่ง สแกน QR ของลูกค้าตอนส่งมอบ'
+                  : 'ต้องปักหมุดจุดรับของก่อน'
+              }
+              value={form.store_pickup_enabled}
+              onValueChange={(v) => setFlag('store_pickup_enabled', v)}
+            />
+            </TourTarget>
+          )}
+          <TourTarget id="shop.store-app.map">
           <Text style={[typography.bodyStrong, styles.pinTitle, { color: colors.textStrong }]}>จุดรับของ</Text>
           <Text style={[typography.caption, { color: colors.textMuted }]}>แตะบนแผนที่หรือลากหมุดไปยังหน้าร้าน</Text>
           <LiveMap
@@ -715,11 +867,17 @@ export default function StoreSettingsScreen() {
                     Alert.alert('ยังเปิดส่งด้วยไรเดอร์อยู่', 'ปิด "เปิดส่งด้วยไรเดอร์" ก่อน แล้วค่อยเอาหมุดออก');
                     return;
                   }
+                  if (form.store_pickup_enabled) {
+                    Alert.alert('ยังเปิดให้ลูกค้ามารับที่ร้านอยู่', 'ปิด "เปิดให้ลูกค้ามารับที่ร้าน" ก่อน แล้วค่อยเอาหมุดออก');
+                    return;
+                  }
                   setPin(null);
                 }}
               />
             )}
           </View>
+          </TourTarget>
+          <TourTarget id="shop.store-app.pickup-address">
           <Field
             label="รายละเอียดจุดรับของ"
             value={form.pickup_address}
@@ -729,7 +887,50 @@ export default function StoreSettingsScreen() {
             multiline
             maxLength={500}
           />
+          </TourTarget>
+          {/* 🛵 (2026-12-19) ร้านกำหนดระยะส่งไกลสุดเอง */}
+          <TourTarget id="shop.store-app.rider-distance">
+          <Field
+            label="ส่งได้ไกลสุด (กม.)"
+            value={form.rider_max_distance_km}
+            onChangeText={setMoneyText('rider_max_distance_km')}
+            error={errors.rider_max_distance_km}
+            keyboardType="decimal-pad"
+            placeholder={`ว่าง = ${store?.rider_max_distance_system_km ?? 15} กม. (เพดานระบบ)`}
+            hint="ลูกค้าที่อยู่ไกลกว่านี้เลือกส่งด้วยไรเดอร์ไม่ได้"
+          />
+          <View style={styles.presetRow}>
+            {KM_PRESETS.filter((km) => km <= (store?.rider_max_distance_system_km ?? 15)).map((km) => (
+              <Chip
+                key={km}
+                label={`${km} กม.`}
+                size="sm"
+                selected={parseMoney(form.rider_max_distance_km) === km}
+                onPress={() => setText('rider_max_distance_km', String(km))}
+              />
+            ))}
+          </View>
+          </TourTarget>
+          <TourTarget id="shop.store-app.riders-link">
+          <Pressable
+            onPress={() => router.push('/merchant/riders' as never)}
+            accessibilityRole="button"
+            accessibilityLabel="ไรเดอร์ของร้าน คนโปรดและที่แบน"
+            style={({ pressed }) => [
+              styles.riderPayRow,
+              { backgroundColor: colors.inset, borderColor: colors.border, opacity: pressed ? 0.75 : 1 },
+            ]}
+          >
+            <IconTile icon="moped" tone="gold" size={40} />
+            <View style={styles.flex}>
+              <Text style={[typography.bodyStrong, { color: colors.textStrong }]}>ไรเดอร์ของร้าน</Text>
+              <Text style={[typography.caption, { color: colors.textMuted }]}>ไรเดอร์คนโปรด และไรเดอร์ที่แบน</Text>
+            </View>
+            <Icon name="caret-right" size={18} color={colors.textFaint} />
+          </Pressable>
+          </TourTarget>
           {/* ค่าตอบแทนไรเดอร์ (ไรเดอร์รอบ 2) — หน้าแยก บันทึกแยกจากฟอร์มนี้ */}
+          <TourTarget id="shop.store-app.rider-pay-link">
           <Pressable
             onPress={() =>
               router.push(
@@ -752,27 +953,33 @@ export default function StoreSettingsScreen() {
             </View>
             <Icon name="caret-right" size={18} color={colors.textFaint} />
           </Pressable>
+          </TourTarget>
         </FormCard>
 
         {/* ---------- ช่องทางติดต่อ ---------- */}
+        <TourTarget id="shop.store-app.social">
         <FormCard icon="chats" title="ช่องทางติดต่อ" subtitle="แสดงในหน้าร้านให้ลูกค้าติดต่อ">
           <Field label="Facebook" value={form.facebook_url} onChangeText={(v) => setText('facebook_url', v.trim())} error={errors.facebook_url} placeholder="https://facebook.com/..." keyboardType="url" autoCapitalize="none" autoCorrect={false} maxLength={255} />
           <Field label="LINE OA" value={form.line_oa_id} onChangeText={(v) => setText('line_oa_id', v.trim())} error={errors.line_oa_id} placeholder="@yourshop" autoCapitalize="none" autoCorrect={false} maxLength={255} />
           <Field label="Instagram" value={form.instagram_url} onChangeText={(v) => setText('instagram_url', v.trim())} error={errors.instagram_url} placeholder="https://instagram.com/..." keyboardType="url" autoCapitalize="none" autoCorrect={false} maxLength={255} />
           <Field label="TikTok" value={form.tiktok_url} onChangeText={(v) => setText('tiktok_url', v.trim())} error={errors.tiktok_url} placeholder="https://tiktok.com/@..." keyboardType="url" autoCapitalize="none" autoCorrect={false} maxLength={255} />
         </FormCard>
+        </TourTarget>
 
         {/* ---------- เว็บ ---------- */}
+        <TourTarget id="shop.store-app.web">
         <Card3D variant="flat" padding={spacing.lg} style={styles.block}>
           <Text style={[typography.bodySm, { color: colors.textMuted }]}>สีร้าน เลย์เอาต์หน้าร้าน และ SEO ปรับได้บนเว็บไซต์</Text>
           <WebsiteButton path="/seller/store/layout" label="ปรับหน้าร้านบนเว็บ" icon="globe" size="sm" style={styles.webButton} />
         </Card3D>
+        </TourTarget>
 
         {!!saveError && <ErrorNote text={saveError} />}
         <View style={styles.bottomSpace} />
       </Screen>
 
       <StickyBar>
+        <TourTarget id="shop.store-app.save">
         <Button3D
           title={dirty ? 'บันทึกการตั้งค่า' : 'บันทึกแล้ว'}
           icon={dirty ? 'check-circle' : 'seal-check'}
@@ -784,6 +991,7 @@ export default function StoreSettingsScreen() {
           loadingText="กำลังบันทึก..."
           onPress={save}
         />
+        </TourTarget>
       </StickyBar>
 
       <ConsentSheet
@@ -809,6 +1017,7 @@ export default function StoreSettingsScreen() {
 }
 
 const styles = StyleSheet.create({
+  presetRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs, marginTop: spacing.xs, marginBottom: spacing.xs },
   flex: {
     flex: 1,
   },

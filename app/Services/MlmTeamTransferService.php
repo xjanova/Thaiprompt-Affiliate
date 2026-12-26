@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\MlmGlobalSetting;
 use App\Models\MlmMember;
 use App\Models\MlmTeamTransferRequest;
 use App\Models\User;
@@ -22,6 +23,12 @@ use Illuminate\Support\Facades\Notification;
  */
 class MlmTeamTransferService
 {
+    /** ค่าตั้ง (mlm_global_settings): ค่าธรรมเนียมย้ายทีม (บาท) — ข้อ 13 เจ้าของตัดสิน 2026-12-19 */
+    public const SETTING_TRANSFER_FEE = 'team_transfer_fee';
+
+    /** ค่าเริ่มต้นเมื่อยังไม่ได้ตั้ง (เท่าค่าตายตัวเดิม) */
+    public const DEFAULT_TRANSFER_FEE = 100.0;
+
     protected NotificationService $notificationService;
 
     protected LineService $lineService;
@@ -35,6 +42,16 @@ class MlmTeamTransferService
     ) {
         $this->notificationService = $notificationService;
         $this->lineService = $lineService;
+    }
+
+    /**
+     * ค่าธรรมเนียมย้ายทีมตอนนี้ (บาท) — แอดมินตั้งที่หน้าตั้งค่าสายงาน · ค่าผิดรูป = ค่าเริ่มต้น
+     */
+    public static function transferFee(): float
+    {
+        $value = MlmGlobalSetting::get(self::SETTING_TRANSFER_FEE, self::DEFAULT_TRANSFER_FEE);
+
+        return is_numeric($value) ? round(max(0.0, (float) $value), 2) : self::DEFAULT_TRANSFER_FEE;
     }
 
     /**
@@ -66,7 +83,8 @@ class MlmTeamTransferService
                 'new_binary_parent_id' => $data['new_binary_parent_id'] ?? null,
                 'new_binary_position' => $data['new_binary_position'] ?? null,
                 'status' => MlmTeamTransferRequest::STATUS_PENDING,
-                'transfer_fee' => $data['transfer_fee'] ?? 100.00,
+                // ข้อ 13 (เจ้าของตัดสิน 2026-12-19): ค่าธรรมเนียมย้ายทีมตั้งได้ในหลังบ้าน (เดิม 100 บาทตายตัว)
+                'transfer_fee' => $data['transfer_fee'] ?? self::transferFee(),
                 'reason' => $data['reason'] ?? null,
                 'notes' => $data['notes'] ?? null,
             ]);
@@ -247,30 +265,59 @@ class MlmTeamTransferService
             throw new \Exception('ไม่สามารถชำระเงินคำขอนี้ได้');
         }
 
-        // ตรวจสอบยอดเงินใน Wallet
+        // 🐛 แก้ 2026-12-18: เดิมเรียก WalletService::getBalance() / deduct() ซึ่งไม่มีอยู่จริง
+        //    → \Error (controller จับแค่ \Exception) = 500 ทุกครั้ง ไม่มีคำขอไหนไปถึงสถานะ paid ได้เลย
+        //    ตอนนี้ใช้ deductForService() (ล็อกแถวกระเป๋า + ตรวจยอดซ้ำหลังล็อก + บันทึกธุรกรรมประเภท fee)
         $walletService = app(WalletService::class);
-        $balance = $walletService->getBalance($payer->id);
+        $wallet = $walletService->getOrCreateWallet($payer);
 
-        if ($balance < $request->transfer_fee) {
+        // ตรวจสอบยอดเงินใน Wallet
+        if ((float) $wallet->balance < (float) $request->transfer_fee) {
             throw new \Exception('ยอดเงินใน Wallet ไม่เพียงพอ');
         }
 
-        return DB::transaction(function () use ($request, $payer, $walletService) {
-            // หักเงินจาก Wallet
-            $transaction = $walletService->deduct(
-                $payer->id,
-                $request->transfer_fee,
-                'team_transfer_fee',
-                "ค่าธรรมเนียมการย้ายทีม (Request #{$request->id})",
-                [
-                    'transfer_request_id' => $request->id,
-                ]
-            );
+        return DB::transaction(function () use ($request, $payer, $walletService, $wallet) {
+            // 🔒 ล็อกแถวคำขอ + ตรวจสถานะซ้ำ — กดชำระ 2 ครั้งพร้อมกันต้องหักเงินครั้งเดียว
+            $locked = MlmTeamTransferRequest::whereKey($request->id)->lockForUpdate()->first();
+            if (! $locked || ! $locked->canBePaid()) {
+                throw new \Exception('ไม่สามารถชำระเงินคำขอนี้ได้');
+            }
+            $request->setRawAttributes($locked->getAttributes(), true);
+
+            $fee = round((float) $request->transfer_fee, 2);
+            $transaction = null;
+
+            // หักเงินจาก Wallet (ค่าธรรมเนียม 0 บาท = ไม่มีรายการหักเงิน)
+            if ($fee > 0) {
+                try {
+                    $transaction = $walletService->deductForService(
+                        $wallet,
+                        $fee,
+                        "ค่าธรรมเนียมการย้ายทีม (Request #{$request->id})",
+                        'team_transfer_fee',
+                        $request->id,
+                        [
+                            'transfer_request_id' => $request->id,
+                        ]
+                    );
+                } catch (\Exception $e) {
+                    // ข้อความภายในของ WalletService → ข้อความที่ผู้ใช้อ่านได้ (error อื่น เช่น ฐานข้อมูล ปล่อยผ่านตามเดิม)
+                    $message = $e->getMessage();
+                    if ($message === 'Wallet is not active') {
+                        throw new \Exception('กระเป๋าเงินของคุณไม่สามารถใช้งานได้');
+                    }
+                    if ($message === 'Insufficient balance' || str_starts_with($message, 'ยอดเงินไม่เพียงพอ')) {
+                        throw new \Exception('ยอดเงินใน Wallet ไม่เพียงพอ');
+                    }
+
+                    throw $e;
+                }
+            }
 
             // อัพเดทสถานะ
             $request->update([
                 'status' => MlmTeamTransferRequest::STATUS_PAID,
-                'wallet_transaction_id' => $transaction->id,
+                'wallet_transaction_id' => $transaction?->id,
                 'paid_at' => now(),
             ]);
 
@@ -281,7 +328,7 @@ class MlmTeamTransferService
                 'request_id' => $request->id,
                 'payer_id' => $payer->id,
                 'amount' => $request->transfer_fee,
-                'transaction_id' => $transaction->id,
+                'transaction_id' => $transaction?->id,
             ]);
 
             return $request->fresh();
@@ -345,13 +392,18 @@ class MlmTeamTransferService
             ];
 
             // อัพเดทข้อมูลใหม่
-            $member->update([
+            $newData = [
                 'unilevel_sponsor_id' => $request->new_unilevel_sponsor_id,
                 'unilevel_level' => $request->newSponsor->unilevel_level + 1,
                 'unilevel_path' => $request->newSponsor->unilevel_path.'/'.$request->newSponsor->id,
-                'binary_parent_id' => $request->new_binary_parent_id,
-                'binary_position' => $request->new_binary_position,
-            ]);
+            ];
+            // ย้ายสาย binary เฉพาะเมื่อคำขอระบุแม่ทีม binary ใหม่จริง
+            // (คำขอจากสมาชิกไม่ระบุช่องนี้ เดิมเขียนทับเป็นค่าว่าง → สมาชิกหลุดจากสาย binary)
+            if ($request->new_binary_parent_id) {
+                $newData['binary_parent_id'] = $request->new_binary_parent_id;
+                $newData['binary_position'] = $request->new_binary_position;
+            }
+            $member->update($newData);
 
             // อัพเดท binary path (ถ้ามี)
             if ($request->new_binary_parent_id) {
@@ -577,19 +629,31 @@ class MlmTeamTransferService
             throw new \Exception('ไม่สามารถยกเลิกคำขอนี้ได้');
         }
 
-        return DB::transaction(function () use ($request) {
+        return DB::transaction(function () use ($request, $user) {
+            // 🔒 แก้ 2026-12-18: ล็อกแถวคำขอ + ตรวจสถานะซ้ำ — กดยกเลิกซ้ำ/ชนกับการกดชำระ ต้องคืนเงินไม่เกินครั้งเดียว
+            $locked = MlmTeamTransferRequest::whereKey($request->id)->lockForUpdate()->first();
+            if (! $locked || ! $locked->canBeCancelled()) {
+                throw new \Exception('ไม่สามารถยกเลิกคำขอนี้ได้');
+            }
+            $request->setRawAttributes($locked->getAttributes(), true);
+
             // ถ้าชำระเงินแล้ว → คืนเงิน
-            if ($request->paid_at && $request->wallet_transaction_id) {
+            // 🐛 แก้ 2026-12-18: เดิมเรียก WalletService::add() ซึ่งไม่มีอยู่จริง → ใช้ deposit() ประเภท refund
+            //    (allowInactiveWallet: เงินคืนต้องเข้าได้แม้กระเป๋าถูกระงับ/ล็อก PIN)
+            if ($request->paid_at && $request->wallet_transaction_id && (float) $request->transfer_fee > 0) {
                 $walletService = app(WalletService::class);
-                $walletService->add(
-                    $request->user_id,
-                    $request->transfer_fee,
-                    'team_transfer_refund',
+                $walletService->deposit(
+                    $walletService->getOrCreateWallet($user),
+                    (float) $request->transfer_fee,
                     "คืนค่าธรรมเนียมการย้ายทีม (Request #{$request->id})",
+                    'team_transfer_refund',
+                    $request->id,
                     [
                         'transfer_request_id' => $request->id,
                         'original_transaction_id' => $request->wallet_transaction_id,
-                    ]
+                    ],
+                    'refund',
+                    true
                 );
             }
 
@@ -1031,6 +1095,7 @@ class MlmTeamTransferService
     /**
      * ตรวจสอบความถูกต้องสำหรับ Admin Direct Transfer
      *
+     * ข้อความ error แสดงตรง ๆ บนหน้า "ย้ายทีมโดยตรง" ของแอดมิน → ใช้คำเดียวกับหน้าจอ (ผังผู้บริโภค / แม่ทีม / ขาซ้าย-ขวา)
      *
      * @throws \Exception
      */
@@ -1041,7 +1106,7 @@ class MlmTeamTransferService
         $hasBinary = ! empty($transferData['new_binary_parent_id']) && ! empty($transferData['new_binary_position']);
 
         if (! $hasUnilevel && ! $hasBinary) {
-            throw new \Exception('กรุณาระบุ Sponsor ใหม่ (Unilevel) หรือ Parent ใหม่ (Binary) อย่างน้อย 1 อย่าง');
+            throw new \Exception('กรุณาเลือกแม่ทีมใหม่ในผังผู้บริโภค หรือตำแหน่งใหม่ในผัง Binary อย่างน้อย 1 อย่าง');
         }
 
         // ตรวจสอบ Unilevel Transfer
@@ -1050,23 +1115,23 @@ class MlmTeamTransferService
 
             // ตรวจสอบว่าไม่ใช่ตัวเอง
             if ($member->id == $newSponsorId) {
-                throw new \Exception('ไม่สามารถย้ายไปหาตัวเองได้ (Unilevel)');
+                throw new \Exception('แม่ทีมใหม่ในผังผู้บริโภคต้องไม่ใช่ตัวสมาชิกเอง');
             }
 
             // ตรวจสอบว่า sponsor ใหม่มีอยู่จริง
             $newSponsor = MlmMember::find($newSponsorId);
             if (! $newSponsor) {
-                throw new \Exception('ไม่พบ Sponsor ใหม่ที่ระบุ (Unilevel)');
+                throw new \Exception('ไม่พบแม่ทีมใหม่ที่เลือกในผังผู้บริโภค');
             }
 
             // ตรวจสอบว่า sponsor ใหม่ไม่ใช่ลูกทีมของตัวเอง
             if ($this->isDownline($member, $newSponsor)) {
-                throw new \Exception('ไม่สามารถย้ายไปหาลูกทีมของตัวเองได้ (Unilevel)');
+                throw new \Exception('แม่ทีมใหม่เป็นลูกทีมในสายของสมาชิกเอง — ย้ายไปอยู่ใต้ลูกทีมตัวเองไม่ได้');
             }
 
             // ตรวจสอบว่าไม่ใช่ sponsor เดิม
             if ($member->unilevel_sponsor_id == $newSponsorId) {
-                throw new \Exception('Sponsor ใหม่เหมือนกับ Sponsor เดิม (Unilevel)');
+                throw new \Exception('แม่ทีมใหม่คือแม่ทีมเดิมในผังผู้บริโภค — ไม่ต้องย้าย');
             }
         }
 
@@ -1077,23 +1142,23 @@ class MlmTeamTransferService
 
             // ตรวจสอบว่าไม่ใช่ตัวเอง
             if ($member->id == $newBinaryParentId) {
-                throw new \Exception('ไม่สามารถย้ายไปหาตัวเองได้ (Binary)');
+                throw new \Exception('แม่ทีมในผัง Binary ต้องไม่ใช่ตัวสมาชิกเอง');
             }
 
             // ตรวจสอบว่า parent ใหม่มีอยู่จริง
             $newBinaryParent = MlmMember::find($newBinaryParentId);
             if (! $newBinaryParent) {
-                throw new \Exception('ไม่พบ Binary Parent ใหม่ที่ระบุ');
+                throw new \Exception('ไม่พบแม่ทีมที่เลือกในผัง Binary');
             }
 
             // ตรวจสอบ position
             if (! in_array($newBinaryPosition, ['left', 'right'])) {
-                throw new \Exception('ตำแหน่ง Binary ต้องเป็น left หรือ right เท่านั้น');
+                throw new \Exception('ตำแหน่งในผัง Binary ต้องเป็นขาซ้ายหรือขาขวา');
             }
 
             // ตรวจสอบว่า parent ใหม่ไม่ใช่ลูกทีม Binary ของตัวเอง
             if ($this->isBinaryDownline($member, $newBinaryParent)) {
-                throw new \Exception('ไม่สามารถย้ายไปหาลูกทีม Binary ของตัวเองได้');
+                throw new \Exception('แม่ทีมที่เลือกเป็นลูกทีมในผัง Binary ของสมาชิกเอง — ย้ายไปอยู่ใต้ลูกทีมตัวเองไม่ได้');
             }
 
             // ตรวจสอบว่าตำแหน่งว่างหรือไม่
@@ -1103,12 +1168,12 @@ class MlmTeamTransferService
                 ->first();
 
             if ($existingChild) {
-                throw new \Exception("ตำแหน่ง {$newBinaryPosition} ของ Binary Parent นี้ไม่ว่าง (มีสมาชิก: {$existingChild->member_code})");
+                throw new \Exception('ขา'.($newBinaryPosition === 'left' ? 'ซ้าย' : 'ขวา').' ของแม่ทีมนี้ในผัง Binary ไม่ว่าง (มีสมาชิก '.$existingChild->member_code.' อยู่แล้ว)');
             }
 
             // ตรวจสอบว่าไม่ใช่ parent เดิม + ตำแหน่งเดิม
             if ($member->binary_parent_id == $newBinaryParentId && $member->binary_position == $newBinaryPosition) {
-                throw new \Exception('Binary Parent และตำแหน่งใหม่เหมือนกับเดิม');
+                throw new \Exception('แม่ทีมและขาในผัง Binary เหมือนเดิม — ไม่ต้องย้าย');
             }
         }
     }

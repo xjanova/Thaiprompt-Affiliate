@@ -2,13 +2,16 @@
 
 namespace App\Models;
 
+use App\Support\TransactionGuard;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 
 /**
- * FreshMarketConversation - ประวัติสนทนา AI ตลาดสด
+ * FreshMarketConversation - ประวัติสนทนา AI ตลาดไทยพร้อม
  *
  * State Machine ใหม่: 13 สถานะแยกละเอียดตาม flow
  * บอทรู้ชัดเจนว่ากำลังทำอะไร ยูสเซอร์กำลังทำอะไร
@@ -41,43 +44,60 @@ class FreshMarketConversation extends Model
 
     // ===== SELLER LISTING FLOW (5 ขั้นตอน) =====
     public const STATE_LISTING_PHOTOS = 'listing_photos';
+
     public const STATE_LISTING_DETAILS = 'listing_details';
+
     public const STATE_LISTING_LOCATION = 'listing_location';
+
     public const STATE_LISTING_REVIEW = 'listing_review';
+
     public const STATE_LISTING_COMPLETE = 'listing_complete';
 
     // ===== BUYER SEARCH FLOW (2 ขั้นตอน) =====
     public const STATE_SEARCH_LOCATION = 'search_location';
+
     public const STATE_SEARCH_BROWSING = 'search_browsing';
 
     // ===== SELLER VERIFICATION (ก่อนลงขาย) =====
     public const STATE_SELLER_PHONE = 'seller_phone';
+
     public const STATE_SELLER_OTP = 'seller_otp';
 
     // ===== BUYER ORDER FLOW (4 ขั้นตอน) =====
     public const STATE_ORDER_SELECT = 'order_select';
+
     public const STATE_ORDER_QUANTITY = 'order_quantity';
+
     public const STATE_ORDER_REVIEW = 'order_review';
+
     public const STATE_ORDER_TRACKING = 'order_tracking';
 
     // ===== RIDER REGISTRATION FLOW (3 ขั้นตอน) =====
     public const STATE_RIDER_REGISTER = 'rider_register';
+
     public const STATE_RIDER_CATEGORY = 'rider_category';
+
     public const STATE_RIDER_COMPLETE = 'rider_complete';
 
     // ===== Backward compatibility aliases =====
     public const STATE_NEW = 'idle';
+
     public const STATE_BROWSING = 'search_browsing';
+
     public const STATE_SEARCHING = 'search_location';
+
     public const STATE_LISTING = 'listing_photos';
+
     public const STATE_ORDERING = 'order_quantity';
+
     public const STATE_CHATTING = 'idle';
 
     /**
      * Transition ที่อนุญาต: state ปัจจุบัน => [state ที่ไปได้]
      */
     public const VALID_TRANSITIONS = [
-        'idle' => ['listing_photos', 'seller_phone', 'search_location', 'search_browsing', 'rider_register', 'idle'],
+        // order_quantity = กดปุ่ม "สั่งซื้อ" บนการ์ดสินค้า (การ์ดเก่าในแชทกดได้ทุกเมื่อ แม้บทสนทนากลับ idle แล้ว)
+        'idle' => ['listing_photos', 'seller_phone', 'search_location', 'search_browsing', 'order_quantity', 'rider_register', 'idle'],
 
         // Seller OTP verification
         'seller_phone' => ['seller_otp', 'idle'],
@@ -92,7 +112,7 @@ class FreshMarketConversation extends Model
 
         // Buyer search flow
         'search_location' => ['search_browsing', 'idle'],
-        'search_browsing' => ['order_select', 'search_location', 'idle'],
+        'search_browsing' => ['order_select', 'order_quantity', 'search_location', 'idle'],
 
         // Buyer order flow
         'order_select' => ['order_quantity', 'search_browsing', 'idle'],
@@ -126,6 +146,9 @@ class FreshMarketConversation extends Model
         'rider_register' => 10,
         'rider_category' => 10,
     ];
+
+    /** พิกัดที่ส่งมาตอนค้นหา ใช้เป็นจุดส่งของได้ภายในกี่นาที (เก่ากว่านี้ = ถามตำแหน่งใหม่ ผู้ซื้ออาจย้ายที่แล้ว) */
+    public const SEARCH_PIN_FRESH_MINUTES = 60;
 
     /**
      * ข้อมูล step/total/label ต่อสถานะ
@@ -219,8 +242,8 @@ class FreshMarketConversation extends Model
     /**
      * เปลี่ยนสถานะอย่างปลอดภัย (validate transition)
      *
-     * @param string $newState สถานะใหม่
-     * @param array $contextUpdate ข้อมูลเพิ่มเติมสำหรับ context
+     * @param  string  $newState  สถานะใหม่
+     * @param  array  $contextUpdate  ข้อมูลเพิ่มเติมสำหรับ context
      * @return bool สำเร็จหรือไม่
      */
     public function transitionTo(string $newState, array $contextUpdate = []): bool
@@ -228,10 +251,17 @@ class FreshMarketConversation extends Model
         $currentState = $this->conversation_state ?? self::STATE_IDLE;
         $validTargets = self::VALID_TRANSITIONS[$currentState] ?? [self::STATE_IDLE];
 
-        // ตรวจสอบว่า transition นี้อนุญาตหรือไม่
-        if (! in_array($newState, $validTargets)) {
+        // ตรวจสอบว่า transition นี้อนุญาตหรือไม่ (อยู่สถานะเดิม = อัปเดต context ได้เสมอ เช่น ค้นหาซ้ำ)
+        if ($newState !== $currentState && ! in_array($newState, $validTargets)) {
             // fallback: อนุญาตกลับ idle เสมอ
             if ($newState !== self::STATE_IDLE) {
+                // เดิมปฏิเสธเงียบ ๆ แล้วบอทตอบเหมือนสำเร็จ → หาสาเหตุไม่ได้
+                Log::warning('FreshMarketConversation: transition refused', [
+                    'conversation_id' => $this->id,
+                    'from' => $currentState,
+                    'to' => $newState,
+                ]);
+
                 return false;
             }
         }
@@ -255,6 +285,25 @@ class FreshMarketConversation extends Model
         ]);
 
         return true;
+    }
+
+    /**
+     * เริ่มขั้นตอนใหม่ตามที่ผู้ใช้เพิ่งกดเลือกเอง (ปุ่มสั่งซื้อ / เมนูซื้อ / เมนูขาย) — ไปได้จากทุกสถานะ
+     *
+     * 🐛 (2026-12-22) เดิมเรียก transitionTo ตรง ๆ แล้วไม่ดูผล: สถานะที่ตารางไม่อนุญาต = ไม่ย้าย ไม่เก็บสินค้าที่เลือก
+     *    แต่บอทตอบ "จะสั่งกี่ชิ้น" → ข้อความถัดไปถูกตีเป็นคำค้นหา ลูกค้าสั่งผ่าน LINE ไม่ได้เลย
+     *
+     * @param  array<string, mixed>  $contextUpdate
+     */
+    public function startFlow(string $newState, array $contextUpdate = []): bool
+    {
+        $currentState = $this->conversation_state ?? self::STATE_IDLE;
+
+        if ($newState !== $currentState && ! in_array($newState, self::VALID_TRANSITIONS[$currentState] ?? [], true)) {
+            $this->transitionTo(self::STATE_IDLE);
+        }
+
+        return $this->transitionTo($newState, $contextUpdate);
     }
 
     /**
@@ -321,17 +370,23 @@ class FreshMarketConversation extends Model
 
     /**
      * อัพเดท context สำหรับ flow เฉพาะ (merge ไม่ overwrite)
+     *
+     * @param  array<string, mixed>  $onlyIf  เขียนเฉพาะเมื่อค่าล่าสุดของ flow นี้ยังตรงตามนี้ (เช่นยังเป็นสินค้าเดิมที่กำลังคิดราคา)
+     * @return bool false = อีกคำขอเปลี่ยนไปก่อนแล้ว จึงไม่ได้เขียน
      */
-    public function setFlowContext(string $flowKey, array $data): void
+    public function setFlowContext(string $flowKey, array $data, array $onlyIf = []): bool
     {
-        $context = $this->context ?? [];
-        $existing = $context[$flowKey] ?? [];
-        $context[$flowKey] = array_merge($existing, $data);
+        return $this->changeContext(function (array $context) use ($flowKey, $data, $onlyIf) {
+            $current = $context[$flowKey] ?? [];
+            foreach ($onlyIf as $key => $value) {
+                if (($current[$key] ?? null) !== $value) {
+                    return null;
+                }
+            }
+            $context[$flowKey] = array_merge($current, $data);
 
-        $this->update([
-            'context' => $context,
-            'state_updated_at' => now(),
-        ]);
+            return $context;
+        });
     }
 
     /**
@@ -339,13 +394,42 @@ class FreshMarketConversation extends Model
      */
     public function clearFlowContext(string $flowKey): void
     {
-        $context = $this->context ?? [];
-        unset($context[$flowKey]);
+        $this->changeContext(function (array $context) use ($flowKey) {
+            unset($context[$flowKey]);
 
-        $this->update([
-            'context' => $context,
-            'state_updated_at' => now(),
-        ]);
+            return $context;
+        });
+    }
+
+    /**
+     * แก้ context บนค่าล่าสุดในฐานข้อมูล (ล็อกแถวก่อน) แล้วอัปเดตสำเนาในมือให้ตรงกัน
+     *
+     * 🔒 (2026-12-23) context เก็บเป็น JSON ก้อนเดียว: เขียนจากสำเนาที่โหลดไว้ก่อน = ของที่อีกคำขอเพิ่งแก้ย้อนกลับ
+     *    เช่นกดยืนยันสองที รหัสใบสรุปที่ใช้ไปแล้วกลับมาใช้ได้อีก → สั่งสองใบ ตัดเงินสองครั้ง
+     *
+     * @param  \Closure(array<string, mixed>): (array<string, mixed>|null)  $change  คืน null = ไม่ต้องเขียน
+     */
+    private function changeContext(\Closure $change): bool
+    {
+        $written = false;
+        $row = DB::transaction(function () use ($change, &$written) {
+            $row = static::whereKey($this->getKey())->lockForUpdate()->first();
+            $context = $row ? $change($row->context ?? []) : null;
+            $written = $context !== null;
+            if ($written) {
+                $row->update(['context' => $context, 'state_updated_at' => now()]);
+            }
+
+            return $row;
+        }, TransactionGuard::ATTEMPTS);
+
+        if ($row) {
+            $fields = ['context', 'state_updated_at', 'updated_at'];
+            $this->setRawAttributes(array_merge($this->getAttributes(), array_intersect_key($row->getAttributes(), array_flip($fields))));
+            $this->syncOriginalAttributes($fields);
+        }
+
+        return $written;
     }
 
     /**
@@ -472,6 +556,24 @@ class FreshMarketConversation extends Model
             'last_search_latitude' => $lat,
             'last_search_longitude' => $lng,
             'last_search_radius_km' => $radius ?? FreshMarketSetting::getSettings()->default_search_radius_km,
+            'preferences' => array_merge($this->preferences ?? [], ['search_pin_at' => now()->toIso8601String()]),
         ]);
+    }
+
+    /**
+     * พิกัดค้นหาที่เพิ่งส่งมา (ใช้แทนจุดส่งของได้) — null = ไม่มี หรือเก่าเกินไป
+     *
+     * @return array{0: float, 1: float}|null
+     */
+    public function recentSearchPin(): ?array
+    {
+        $sentAt = $this->preferences['search_pin_at'] ?? null;
+
+        if (! $sentAt || ! $this->last_search_latitude || ! $this->last_search_longitude
+            || Carbon::parse($sentAt)->lt(now()->subMinutes(self::SEARCH_PIN_FRESH_MINUTES))) {
+            return null;
+        }
+
+        return [(float) $this->last_search_latitude, (float) $this->last_search_longitude];
     }
 }

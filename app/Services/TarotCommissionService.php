@@ -54,6 +54,24 @@ class TarotCommissionService
 
         try {
             return DB::transaction(function () use ($reading, $paymentMethod, $paymentTransactionId) {
+                // 🔒 ล็อกแถวการทำนาย + เช็กว่าแบ่งคอมไปแล้วหรือยัง → เรียกซ้ำ/พร้อมกันไม่หักเงิน/จ่ายคอมซ้ำ
+                //    (unique tc_reading_user_level_unique เป็น backstop อีกชั้นที่ DB)
+                $locked = TarotReading::whereKey($reading->id)->lockForUpdate()->first();
+                if ($locked && $locked->commission_status === 'processed') {
+                    return [
+                        'success' => true,
+                        'message' => 'ประมวลผลการชำระเงินของการทำนายนี้ไปแล้ว',
+                        'already_processed' => true,
+                        'data' => [
+                            'amount' => (float) $locked->amount_paid,
+                            'platform_fee' => (float) $locked->platform_fee,
+                            'pv_amount' => (float) $locked->pv_amount,
+                            'total_commission' => (float) $locked->total_commission,
+                            'commissions' => [],
+                        ],
+                    ];
+                }
+
                 $category = $reading->category;
                 $user = $reading->user;
                 $amount = $reading->amount_paid;
@@ -181,12 +199,15 @@ class TarotCommissionService
         }
 
         try {
-            // หักเงินผ่าน WalletService
-            $this->walletService->deduct(
+            // หักเงินผ่าน WalletService (ล็อกกระเป๋า + balance_before/after)
+            // 🐛 (2026-11-22) เดิมเรียก WalletService::deduct() ที่ไม่มีอยู่จริง → Error (ไม่ใช่ Exception) หลุด catch
+            //    ทุกครั้ง = ชำระไพ่ทาโร่ต์ด้วย wallet ล้มทั้งหมด
+            $this->walletService->deductForService(
                 $wallet,
-                $amount,
-                'tarot_reading',
+                (float) $amount,
                 'ค่าบริการทำนายไพ่ทาโร่ต์ #'.$reading->id,
+                'tarot_reading',
+                (int) $reading->id,
                 [
                     'reading_id' => $reading->id,
                     'category' => $reading->category->name_th ?? 'ไม่ระบุ',
@@ -246,6 +267,7 @@ class TarotCommissionService
         $level = 1;
         $maxLevels = count($unilevelLevels);
 
+        // sponsor_id = accessor ของ unilevel_sponsor_id (MlmMember::getSponsorIdAttribute)
         while ($level <= $maxLevels && $currentMember->sponsor_id) {
             $sponsor = MlmMember::find($currentMember->sponsor_id);
 
@@ -349,35 +371,33 @@ class TarotCommissionService
     protected function addCommissionToWallet(User $user, float $amount, TarotReading $reading, int $level): void
     {
         try {
-            $wallet = $user->wallet;
+            // ใช้ getOrCreateWallet เพื่อให้ wallet ใหม่มีสถานะ active ครบ (เดิม Wallet::create ไม่ตั้ง status → deposit ปฏิเสธ)
+            $wallet = $this->walletService->getOrCreateWallet($user);
 
-            if (! $wallet) {
-                // สร้าง wallet ใหม่ถ้ายังไม่มี
-                $wallet = Wallet::create([
-                    'user_id' => $user->id,
-                    'balance' => 0,
-                    'currency' => 'THB',
-                ]);
-            }
-
+            // ลำดับพารามิเตอร์ตาม WalletService::deposit(wallet, amount, description, referenceType, referenceId, metadata)
             $this->walletService->deposit(
                 $wallet,
                 $amount,
-                'tarot_commission',
                 "คอมมิชชั่นไพ่ทาโร่ต์ Level {$level} จากการทำนาย #{$reading->id}",
+                'tarot_commission',
+                (int) $reading->id,
                 [
                     'reading_id' => $reading->id,
                     'level' => $level,
                     'buyer_user_id' => $reading->user_id,
                 ]
             );
-        } catch (\Exception $e) {
+        } catch (\Throwable $e) {
             Log::error('Failed to add tarot commission to wallet', [
                 'user_id' => $user->id,
                 'amount' => $amount,
                 'reading_id' => $reading->id,
                 'error' => $e->getMessage(),
             ]);
+
+            // 🔒 เดิมกลืน error แล้วธุรกรรมยัง commit → แถวคอมมิชชั่น "approved" แต่เงินไม่เข้ากระเป๋า (หายถาวร)
+            //    ให้ล้มทั้งธุรกรรม (processReadingPayment คืน success=false) เพื่อ retry ได้
+            throw new \RuntimeException('เพิ่มคอมมิชชั่นเข้ากระเป๋าไม่สำเร็จ: '.$e->getMessage(), 0, $e);
         }
     }
 

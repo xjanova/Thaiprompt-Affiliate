@@ -216,27 +216,6 @@ class AiBotRental extends Model
     }
 
     /**
-     * Renew monthly rental
-     */
-    public function renew(int $months = 1): bool
-    {
-        if ($this->rental_type !== 'monthly') {
-            return false;
-        }
-
-        $this->end_date = $this->end_date
-            ? $this->end_date->addMonths($months)
-            : now()->addMonths($months);
-
-        $this->status = 'active';
-        $this->cancelled_at = null;
-        $this->next_billing_date = now()->addMonth();
-        $this->last_billing_date = now();
-
-        return $this->save();
-    }
-
-    /**
      * Get status badge color
      */
     public function getStatusColorAttribute(): string

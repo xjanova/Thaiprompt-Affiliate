@@ -18,7 +18,7 @@
 
     @include('seller.pos.partials.nav')
 
-    <form method="GET" action="{{ route('seller.pos.labels.history') }}" class="tp-card" style="display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:12px; align-items:end;">
+    <form data-tour="shop.label-history.filter" method="GET" action="{{ route('seller.pos.labels.history') }}" class="tp-card" style="display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:12px; align-items:end;">
         <div>
             <label for="h-type" style="font-size:12px; font-weight:700; color:var(--ink2);">ประเภท</label>
             <select id="h-type" name="print_type" class="tp-input" style="margin-top:6px;">
@@ -51,7 +51,7 @@
         </div>
     </form>
 
-    <div class="tp-card" style="padding:0; overflow:hidden;">
+    <div data-tour="shop.label-history.list" class="tp-card" style="padding:0; overflow:hidden;">
         @if($prints->count() > 0)
             <div style="overflow-x:auto;">
                 <table style="width:100%; border-collapse:collapse; min-width:700px;">

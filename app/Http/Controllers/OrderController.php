@@ -6,6 +6,7 @@ use App\Models\Order;
 use App\Models\ProductReview;
 use App\Services\TrackingService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class OrderController extends Controller
 {
@@ -19,7 +20,8 @@ class OrderController extends Controller
      */
     public function index(Request $request)
     {
-        $status = $request->get('status');
+        // รับเฉพาะข้อความ — ?status[]=x (อาร์เรย์) ไม่ควรหลุดเข้า where()
+        $status = is_string($request->get('status')) ? $request->get('status') : null;
 
         $query = Order::with(['items.product'])
             ->where('user_id', auth()->id())
@@ -114,12 +116,20 @@ class OrderController extends Controller
      */
     public function confirmReceived($id)
     {
-        $order = Order::where('id', $id)
-            ->where('user_id', auth()->id())
-            ->where('status', 'delivered')
-            ->firstOrFail();
+        // 🐛 แก้ 2026-12-18: เดิมอ่านออเดอร์โดยไม่ล็อกแล้ว markAsCompleted() ทับเลย — ถ้าออเดอร์ถูกคืนเงิน/ยกเลิก
+        //    แทรกเข้ามาระหว่างนั้น สถานะ refunded/cancelled จะถูกเขียนทับเป็น completed
+        //    ตอนนี้ล็อกแถวแบบเดียวกับ API (OrderApiController::confirmReceived) — เงื่อนไข (Order::canConfirmReceived)
+        //    ถูกตรวจบนแถวที่ล็อกแล้ว (ไม่ผ่าน = 404 เหมือนเดิม)
+        DB::transaction(function () use ($id) {
+            $order = Order::where('id', $id)
+                ->where('user_id', auth()->id())
+                ->lockForUpdate()
+                ->firstOrFail();
 
-        $order->markAsCompleted();
+            abort_unless($order->canConfirmReceived(), 404);
+
+            $order->confirmReceivedByBuyer();
+        });
 
         return back()->with('success', 'ยืนยันการรับสินค้าเรียบร้อยแล้ว');
     }
@@ -173,7 +183,7 @@ class OrderController extends Controller
             'title' => 'nullable|string|max:200',
             'comment' => 'required|string|max:1000',
             'images' => 'nullable|array|max:5',
-            'images.*' => 'image|max:2048',
+            'images.*' => 'image|mimes:jpg,jpeg,png,webp,gif|max:2048',
         ]);
 
         // อนุญาตให้รีวิวได้เมื่อรับสินค้าแล้ว (delivered) หรือยืนยันรับสินค้าแล้ว (completed)
@@ -193,13 +203,13 @@ class OrderController extends Controller
         $imageUrls = [];
         if ($request->hasFile('images')) {
             foreach ($request->file('images') as $image) {
-                $path = $image->store('reviews', 'public');
+                $path = app(\App\Services\ImageUploadService::class)->storeCompressed($image, 'reviews');
                 $imageUrls[] = $path;
             }
         }
 
         // Create review
-        ProductReview::create([
+        $review = ProductReview::create([
             'product_id' => $item->product_id,
             'user_id' => auth()->id(),
             'order_item_id' => $item->id,
@@ -213,6 +223,9 @@ class OrderController extends Controller
 
         // Update product rating
         $item->product->updateRating();
+
+        // 🔔 แจ้งผู้ขาย (push เข้าแอป)
+        app(\App\Services\SellerReviewNotifier::class)->productReview($review);
 
         return redirect()->route('orders.show', $orderId)
             ->with('success', 'ขอบคุณสำหรับรีวิวของคุณ');

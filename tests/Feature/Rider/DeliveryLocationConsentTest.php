@@ -60,9 +60,12 @@ class DeliveryLocationConsentTest extends TestCase
     {
         parent::setUp();
 
-        // ไรเดอร์รอบ 2: เปิดระบบสแกนส่งมอบไว้เหมือน prod — คำขอในชุดนี้ไม่มี X-App-Build ≥ 43 จึงยังเป็นงานแบบเดิม
-        // (ปุ่ม "ส่งสำเร็จ") ตามด่านตอนรับงาน · งานที่ต้องสแกนส่งมอบทดสอบใน tests/Feature/RiderR2
-        \App\Models\Setting::set('rider.handover_enabled', '1', 'boolean', 'rider');
+        // (2026-10-13) ชุดนี้ทดสอบปุ่ม "ส่งสำเร็จ" แบบเดิม = ทางที่เหลือเมื่อแอดมินปิดระบบสแกนส่งมอบ (rider.handover_enabled = 0)
+        // เปิดระบบไว้ = ทุกงานที่มีออเดอร์ต้นทางต้องสแกนส่งมอบ → ทดสอบใน tests/Feature/RiderR2 + RiderAppOnlyTest
+        \App\Models\Setting::set('rider.handover_enabled', '0', 'boolean', 'rider');
+
+        // แอปจริงส่ง X-App-Build ทุกคำขอ — เส้นรับงาน/ทำงานส่งของ API บังคับ ≥ rider.min_app_build
+        $this->withHeader('X-App-Build', (string) config('rider.min_app_build'));
 
         Http::fake();
         Storage::fake('public');
@@ -71,7 +74,7 @@ class DeliveryLocationConsentTest extends TestCase
         FreshMarketSetting::clearCache();
 
         FreshMarketSetting::create([
-            'brand_name' => 'ตลาดสดทดสอบ',
+            'brand_name' => 'ตลาดไทยพร้อมทดสอบ',
             'ai_provider' => 'groq',
             'ai_model' => 'llama-3.3-70b-versatile',
             'platform_fee_percentage' => 0,
@@ -87,6 +90,8 @@ class DeliveryLocationConsentTest extends TestCase
         Setting::set('pricing.fresh_market_gp_rate', '0', 'float', 'pricing');
         Setting::set('fresh_market.auto_approve_sellers', '1', 'boolean', 'fresh_market');
         Setting::set('rider.require_deposit', '0', 'boolean', 'rider');
+        // ชุดนี้ใช้ปุ่ม "รับของแล้ว" แบบเดิม → ปิดบังคับสแกนรับของที่ร้าน (2026-12-17)
+        Setting::set('rider.pickup_scan_required', '0', 'boolean', 'rider');
         Setting::set('rider.dispatch_mode', 'broadcast', 'string', 'rider');
 
         $this->buyer = User::factory()->create(['name' => 'ผู้ซื้อ']);
@@ -414,7 +419,7 @@ class DeliveryLocationConsentTest extends TestCase
     // ===== Helpers =====
 
     /**
-     * ออเดอร์ตลาดสดส่งด้วยไรเดอร์ (จ่าย wallet) ที่ร้านรับแล้ว + งานไรเดอร์ที่รอคนรับ
+     * ออเดอร์ตลาดไทยพร้อมส่งด้วยไรเดอร์ (จ่าย wallet) ที่ร้านรับแล้ว + งานไรเดอร์ที่รอคนรับ
      *
      * @return array{0: FreshMarketOrder, 1: RiderJob}
      */
@@ -450,6 +455,7 @@ class DeliveryLocationConsentTest extends TestCase
     private function makeRider(array $overrides = []): Rider
     {
         $user = User::factory()->create();
+        $user->forceFill(['kyc_status' => 'approved', 'kyc_verified_at' => now()])->save(); // ไรเดอร์ต้องผ่าน eKYC ก่อนเปิดรับงาน/รับงาน (2026-10-13)
 
         $rider = new Rider;
         $rider->forceFill(array_merge([

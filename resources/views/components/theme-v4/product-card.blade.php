@@ -27,7 +27,7 @@
 
     if ($pcModel) {
         $pcPrice = (float) $product->price;
-        $pcCompare = $product->compare_at_price !== null ? (float) $product->compare_at_price : null;
+        $pcCompare = $product->shown_compare_at_price;
         $pcImage = \App\Services\Shop\ShopPresenter::productImages($product)[0] ?? null;
     } else {
         // object จำลอง (หน้า preview ของผู้ขาย)
@@ -49,6 +49,8 @@
     $pcPlatform = $pcAffiliate && ($product->external_platform ?? '') === 'aliexpress' ? 'AliExpress' : 'Lazada';
     $pcInStock = $pcModel ? $product->isInStock() : true;
     $pcOfficial = $pcModel && $product->seller_id && $product->isOfficialShopProduct();
+    // 🪙 ราคา TPIX คงที่ใช้ได้เฉพาะ Official Shop (fixedPriceFor กรองให้) · object จำลอง = แปลงจากบาทอย่างเดียว
+    $pcTpixFixed = $pcModel ? \App\Services\TpixPay\TpixPriceService::fixedPriceFor($product) : null;
 
     // คะแนนสะสม (ค่าเดิมคือ PV — ใช้ถ้อยคำกลางๆ เพราะหน้าเว็บอาจเปิดในแอป)
     $pcPoints = 0.0;
@@ -68,10 +70,15 @@
         $pcRibbonWarm = ($product->shipping_speed ?? '') === 'slow';
     } elseif ($pcModel && ! $product->is_virtual) {
         $pcShipMethod = $product->shipping_method ?? 'store_default';
-        if ($pcShipMethod === 'free' || ($pcShipMethod === 'store_default' && $pcPrice >= \App\Services\ShippingService::DEFAULT_FREE_SHIPPING_THRESHOLD)) {
+        // เกณฑ์ส่งฟรีของร้าน (ใช้เฉพาะเมื่อโหลดร้านมาแล้ว — ไม่ยิง query เพิ่มต่อการ์ด) ไม่งั้นใช้ค่ามาตรฐานระบบ
+        $pcFreeThreshold = \App\Services\ShippingService::storeFreeThreshold(
+            $product->relationLoaded('store') ? $product->store : null
+        );
+        if ($pcShipMethod === 'free' || ($pcShipMethod === 'store_default' && $pcPrice >= $pcFreeThreshold)) {
             $pcRibbon = 'ส่งฟรี';
         } elseif ($pcShipMethod === 'flat_rate' && (float) ($product->shipping_fee ?? 0) > 0) {
-            $pcRibbon = 'ค่าส่ง ฿'.number_format((float) $product->shipping_fee, 0);
+            // ค่าส่งที่ลูกค้าจ่ายจริง — ร้านจด VAT รวม VAT แล้ว ตรงกับหน้าสินค้าและตอนชำระเงิน
+            $pcRibbon = 'ค่าส่ง '.\App\Services\ShippingService::baht(once(fn () => app(\App\Services\ShippingService::class))->buyerFee($product, (float) $product->shipping_fee));
             $pcRibbonWarm = true;
         }
     }
@@ -128,6 +135,9 @@
                     <span class="sf-compare">฿{{ number_format($pcCompare, 0) }}</span>
                 @endif
             </div>
+            @unless($pcAffiliate || ($pcModel && \App\Services\TpixPay\TpixPriceService::isExternalProduct($product)))
+                <x-tpix-price :thb="$pcPrice" :tpix="$pcTpixFixed" style="margin-top:5px;" />
+            @endunless
             @if($pcRating > 0 || $pcSales > 0 || $pcPoints > 0)
                 <div class="sf-meta">
                     @if($pcRating > 0)

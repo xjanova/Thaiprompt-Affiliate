@@ -143,76 +143,75 @@
         <span>💰</span> Commission Structure & Auto-Split
     </h2>
 
+    @php
+        // อัตรา GP จริงของแต่ละแพ็กเกจร้าน (อ่านไม่ได้ = ไม่แสดงตัวเลข) · ร้านตลาดไทยพร้อมอัตราเดียวจากค่าคงที่
+        try {
+            $wikiGpPackages = app(\App\Services\Pricing\StrategyAdvisor::class)->packageGpOptions();
+        } catch (\Throwable) {
+            $wikiGpPackages = [];
+        }
+        $wikiRate = fn ($rate) => \App\Services\Pricing\NewShopGpFree::rateText((float) $rate).'%';
+    @endphp
+    <p class="mb-6 text-gray-700 dark:text-gray-300">{{ \App\Services\Pricing\NewShopGpFree::storeRuleText() }} · {{ \App\Services\Pricing\NewShopGpFree::MARKUP_NOTE }}</p>
+
     <table class="w-full border-collapse bg-white dark:bg-gray-800 rounded-lg overflow-hidden mb-8">
         <thead class="bg-gray-100 dark:bg-gray-700">
             <tr>
-                <th class="p-4 text-left border border-gray-200 dark:border-gray-600 font-semibold">Vendor Tier</th>
-                <th class="p-4 text-center border border-gray-200 dark:border-gray-600 font-semibold">Monthly Sales Volume</th>
-                <th class="p-4 text-center border border-gray-200 dark:border-gray-600 font-semibold">Platform Fee</th>
-                <th class="p-4 text-center border border-gray-200 dark:border-gray-600 font-semibold">Vendor Keeps</th>
-                <th class="p-4 text-left border border-gray-200 dark:border-gray-600 font-semibold">Benefits</th>
+                <th class="p-4 text-left border border-gray-200 dark:border-gray-600 font-semibold">ร้าน</th>
+                <th class="p-4 text-center border border-gray-200 dark:border-gray-600 font-semibold">ค่า GP (บวกบนราคาร้าน)</th>
+                <th class="p-4 text-left border border-gray-200 dark:border-gray-600 font-semibold">ร้านได้รับ</th>
             </tr>
         </thead>
         <tbody>
-            <tr>
-                <td class="p-4 border border-gray-200 dark:border-gray-600"><strong>🥉 Bronze</strong></td>
-                <td class="p-4 text-center border border-gray-200 dark:border-gray-600">&lt; ฿50,000</td>
-                <td class="p-4 text-center border border-gray-200 dark:border-gray-600"><strong class="text-accent-600 dark:text-accent-400">15%</strong></td>
-                <td class="p-4 text-center border border-gray-200 dark:border-gray-600"><strong class="text-primary-600 dark:text-primary-400">85%</strong></td>
-                <td class="p-4 border border-gray-200 dark:border-gray-600">Basic support, Monthly payout</td>
-            </tr>
-            <tr>
-                <td class="p-4 border border-gray-200 dark:border-gray-600"><strong>🥈 Silver</strong></td>
-                <td class="p-4 text-center border border-gray-200 dark:border-gray-600">฿50K - ฿200K</td>
-                <td class="p-4 text-center border border-gray-200 dark:border-gray-600"><strong class="text-accent-600 dark:text-accent-400">12%</strong></td>
-                <td class="p-4 text-center border border-gray-200 dark:border-gray-600"><strong class="text-primary-600 dark:text-primary-400">88%</strong></td>
-                <td class="p-4 border border-gray-200 dark:border-gray-600">Priority support, Weekly payout</td>
-            </tr>
-            <tr>
-                <td class="p-4 border border-gray-200 dark:border-gray-600"><strong>🥇 Gold</strong></td>
-                <td class="p-4 text-center border border-gray-200 dark:border-gray-600">฿200K - ฿500K</td>
-                <td class="p-4 text-center border border-gray-200 dark:border-gray-600"><strong class="text-accent-600 dark:text-accent-400">10%</strong></td>
-                <td class="p-4 text-center border border-gray-200 dark:border-gray-600"><strong class="text-primary-600 dark:text-primary-400">90%</strong></td>
-                <td class="p-4 border border-gray-200 dark:border-gray-600">Dedicated manager, 3-day payout, Featured placement</td>
-            </tr>
             <tr class="bg-primary-50 dark:bg-primary-900/20">
-                <td class="p-4 border border-gray-200 dark:border-gray-600"><strong>💎 Platinum</strong></td>
-                <td class="p-4 text-center border border-gray-200 dark:border-gray-600">&gt; ฿500K</td>
-                <td class="p-4 text-center border border-gray-200 dark:border-gray-600"><strong class="text-accent-600 dark:text-accent-400">8%</strong></td>
-                <td class="p-4 text-center border border-gray-200 dark:border-gray-600"><strong class="text-primary-600 dark:text-primary-400">92%</strong></td>
-                <td class="p-4 border border-gray-200 dark:border-gray-600">VIP support, Next-day payout, Marketing support, Custom terms</td>
+                <td class="p-4 border border-gray-200 dark:border-gray-600"><strong>ร้านเปิดใหม่ เดือนแรก</strong></td>
+                <td class="p-4 text-center border border-gray-200 dark:border-gray-600"><strong class="text-primary-600 dark:text-primary-400">ฟรี (0%)</strong></td>
+                <td class="p-4 border border-gray-200 dark:border-gray-600">เต็มราคาร้าน</td>
+            </tr>
+            @foreach($wikiGpPackages as $wikiPackage)
+                <tr>
+                    <td class="p-4 border border-gray-200 dark:border-gray-600"><strong>ร้าน e-commerce {{ $wikiPackage['label'] }}</strong></td>
+                    <td class="p-4 text-center border border-gray-200 dark:border-gray-600"><strong class="text-accent-600 dark:text-accent-400">{{ $wikiRate($wikiPackage['gp_rate']) }}</strong></td>
+                    <td class="p-4 border border-gray-200 dark:border-gray-600">เต็มราคาร้าน</td>
+                </tr>
+            @endforeach
+            <tr>
+                <td class="p-4 border border-gray-200 dark:border-gray-600"><strong>ร้านตลาดไทยพร้อม</strong></td>
+                <td class="p-4 text-center border border-gray-200 dark:border-gray-600"><strong class="text-accent-600 dark:text-accent-400">{{ $wikiRate(\App\Services\Pricing\PricingEngine::FRESH_MARKET_GP_RATE) }}</strong></td>
+                <td class="p-4 border border-gray-200 dark:border-gray-600">เต็มราคาร้าน</td>
             </tr>
         </tbody>
     </table>
 
     <h3 class="text-secondary-600 dark:text-secondary-400 text-xl md:text-2xl font-bold mt-8 mb-6">
-        💸 Automated Payout System
+        💸 การถอนเงินของร้าน
     </h3>
 
+    {{-- ตัวเลขและรอบโอนจากค่าตั้งจริงทุกตัว (ชุดเดียวกับหน้าถอนเงิน) --}}
+    @php($payoutRules = app(\App\Services\WithdrawalService::class)->policyTexts())
     <div class="wiki-grid wiki-grid-3">
         <div class="bg-white dark:bg-gray-800 p-8 rounded-2xl border-2 border-gray-200 dark:border-gray-700">
             <h4 class="text-lg font-bold mb-4 text-primary-600 dark:text-primary-400">
-                🏦 Payout Methods
+                🏦 เงื่อนไขการถอนเงิน
             </h4>
             <ul class="text-gray-600 dark:text-gray-400 leading-relaxed ml-5 list-disc">
-                <li><strong>Bank Transfer:</strong> Direct deposit to Thai bank (free, 1-2 business days)</li>
-                <li><strong>PromptPay:</strong> Instant transfer via phone number (฿10 fee)</li>
-                <li><strong>PayPal:</strong> International vendors (3.4% + ฿11 fee)</li>
-                <li><strong>Wise (TransferWise):</strong> Cross-border (2.5% fee)</li>
-                <li><strong>Check:</strong> For &gt;฿100K (฿50 fee, 5-7 days)</li>
+                <li><strong>ขั้นต่ำ:</strong> {{ $payoutRules['min'] }} ต่อครั้ง</li>
+                <li><strong>สูงสุด:</strong> {{ $payoutRules['max'] }} ต่อครั้ง</li>
+                <li><strong>ค่าธรรมเนียม:</strong> {{ \Illuminate\Support\Str::after($payoutRules['fee'], 'ค่าธรรมเนียม ') }}</li>
+                @if($payoutRules['tax'])
+                    <li><strong>ภาษี:</strong> {{ $payoutRules['tax'] }}</li>
+                @endif
             </ul>
         </div>
 
         <div class="bg-white dark:bg-gray-800 p-8 rounded-2xl border-2 border-gray-200 dark:border-gray-700">
             <h4 class="text-lg font-bold mb-4 text-secondary-600 dark:text-secondary-400">
-                📅 Payout Schedule
+                📅 รอบโอนเงิน
             </h4>
             <ul class="text-gray-600 dark:text-gray-400 leading-relaxed ml-5 list-disc">
-                <li><strong>Bronze (Monthly):</strong> 1st of month for previous month sales</li>
-                <li><strong>Silver (Weekly):</strong> Every Friday for previous week</li>
-                <li><strong>Gold (3-day):</strong> Rolling 3-day after order completion</li>
-                <li><strong>Platinum (Next-day):</strong> Next business day after order delivered</li>
-                <li><strong>Hold Period:</strong> 14-day reserve for refunds/disputes</li>
+                <li>ค่าสินค้าเข้ากระเป๋าเงินของร้านหลังลูกค้าได้รับของและออเดอร์ปิดแล้ว</li>
+                <li>{{ $payoutRules['schedule'] }}</li>
+                <li>ทุกแพ็กเกจใช้รอบเดียวกัน และต้องยืนยันตัวตนก่อนถอนครั้งแรก</li>
             </ul>
         </div>
 
@@ -222,7 +221,7 @@
             </h4>
             <ul class="text-gray-600 dark:text-gray-400 leading-relaxed ml-5 list-disc">
                 <li><strong>Sales Report:</strong> Daily/weekly/monthly breakdown by product</li>
-                <li><strong>Commission Report:</strong> Platform fees deducted, net earnings</li>
+                <li><strong>Commission Report:</strong> ค่าสินค้าส่วนของร้าน และค่า GP ที่บวกเพิ่มให้ลูกค้าจ่าย</li>
                 <li><strong>Payout History:</strong> All past payouts with transaction IDs</li>
                 <li><strong>Tax Documents:</strong> Annual 1099/tax forms for reporting</li>
                 <li><strong>CSV Export:</strong> Download for accounting software import</li>
@@ -237,29 +236,23 @@
     <div class="bg-gray-100 dark:bg-gray-700 p-8 rounded-xl mb-8">
         <h4 class="font-bold mb-6">📊 Sample Transaction Breakdown</h4>
         <div class="font-mono text-sm leading-loose">
-            <strong>Vendor: ABC Fashion (Silver Tier - 12% commission)</strong><br><br>
+            <strong>ตัวอย่าง: ราคาร้าน ฿1,500 ร้านใช้แพ็กเกจที่ค่า GP 10%</strong><br><br>
 
-            <span class="text-primary-600 dark:text-primary-400"><strong>Order Details:</strong></span><br>
-            • Product Price: ฿1,500<br>
-            • Shipping Fee: ฿50 (customer paid)<br>
-            • Total Order Value: ฿1,550<br>
+            <span class="text-primary-600 dark:text-primary-400"><strong>ลูกค้าสั่งออนไลน์:</strong></span><br>
+            • ราคาร้าน: ฿1,500<br>
+            • ค่า GP 10% (บวกเพิ่มบนราคาร้าน): +฿150<br>
+            • ราคาที่ลูกค้าเห็น: ฿1,650 (ค่าส่งคิดแยก)<br>
             <hr class="my-4 border-gray-300 dark:border-gray-600">
 
-            <span class="text-secondary-600 dark:text-secondary-400"><strong>Deductions:</strong></span><br>
-            • Platform Commission (12%): -฿180<br>
-            • Payment Gateway Fee (2.9% + ฿11): -฿56<br>
-            • Shipping Cost (actual): -฿42<br>
-            <hr class="my-4 border-gray-300 dark:border-gray-600">
-
-            <strong class="text-accent-600 dark:text-accent-400 text-lg">Vendor Receives: ฿1,272</strong><br>
-            <em class="text-gray-500 dark:text-gray-400 text-sm">Payout Date: Next Friday (Weekly cycle)</em>
+            <strong class="text-accent-600 dark:text-accent-400 text-lg">ร้านได้ค่าสินค้า: ฿1,500</strong><br>
+            <em class="text-gray-500 dark:text-gray-400 text-sm">สั่งแล้วรับที่ร้านและขายหน้าร้านไม่มีค่า GP ลูกค้าจ่าย ฿1,500</em>
         </div>
     </div>
 
     <div class="bg-gradient-to-br from-accent-50 to-primary-50 dark:from-accent-900/20 dark:to-primary-900/20 p-8 rounded-xl border-l-4 border-accent-500">
         <h4 class="font-bold mb-4 text-accent-600 dark:text-accent-400">💡 Maximizing Your Earnings</h4>
         <ul class="leading-loose text-gray-700 dark:text-gray-300 space-y-2">
-            <li><strong>Volume Discounts:</strong> Higher sales = Lower commission rate. Aim for Gold tier (10%) by doing ฿200K+/month</li>
+            <li><strong>ค่า GP:</strong> แพ็กเกจร้านที่สูงขึ้นมีอัตรา GP ต่ำลง ราคาที่ลูกค้าเห็นออนไลน์จึงถูกลง โดยร้านยังได้เต็มราคาร้าน</li>
             <li><strong>Bundle Products:</strong> Increase average order value with product bundles, upsells, and cross-sells</li>
             <li><strong>Reduce Returns:</strong> Accurate descriptions and sizing = fewer returns = more money in your pocket</li>
             <li><strong>Optimize Shipping:</strong> Negotiate better rates with couriers, use lightweight packaging to reduce costs</li>
@@ -462,9 +455,9 @@
         </thead>
         <tbody>
             <tr>
-                <td class="p-4 border border-gray-200 dark:border-gray-600"><strong>💰 Commission Rates</strong></td>
-                <td class="p-4 border border-gray-200 dark:border-gray-600">Per-tier rates, Category-specific rates, Individual vendor custom rates</td>
-                <td class="p-4 text-center border border-gray-200 dark:border-gray-600">15% Bronze, 12% Silver, 10% Gold, 8% Platinum</td>
+                <td class="p-4 border border-gray-200 dark:border-gray-600"><strong>💰 ค่า GP</strong></td>
+                <td class="p-4 border border-gray-200 dark:border-gray-600">ตามแพ็กเกจร้าน หรืออัตราที่แอดมินตั้งรายสินค้า</td>
+                <td class="p-4 text-center border border-gray-200 dark:border-gray-600">ร้านเปิดใหม่ฟรีเดือนแรก จากนั้นตามแพ็กเกจ</td>
             </tr>
             <tr>
                 <td class="p-4 border border-gray-200 dark:border-gray-600"><strong>✅ Approval Mode</strong></td>
@@ -479,7 +472,7 @@
             <tr>
                 <td class="p-4 border border-gray-200 dark:border-gray-600"><strong>💸 Payout Thresholds</strong></td>
                 <td class="p-4 border border-gray-200 dark:border-gray-600">Minimum payout amount, Hold period days, Processing fee</td>
-                <td class="p-4 text-center border border-gray-200 dark:border-gray-600">฿500 minimum, 14-day hold, Free bank transfer</td>
+                <td class="p-4 text-center border border-gray-200 dark:border-gray-600">ขั้นต่ำ {{ $payoutRules['min'] }} · {{ $payoutRules['schedule'] }}</td>
             </tr>
             <tr>
                 <td class="p-4 border border-gray-200 dark:border-gray-600"><strong>⭐ Rating System</strong></td>

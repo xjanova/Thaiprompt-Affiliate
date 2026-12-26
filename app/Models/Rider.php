@@ -3,7 +3,9 @@
 namespace App\Models;
 
 use App\Exceptions\RiderJobException;
+use App\Services\Classroom\TrainingGate;
 use App\Services\DeliveryFeeCalculator;
+use App\Services\Ekyc\EkycGate;
 use App\Services\RiderNotificationService;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -45,6 +47,13 @@ class Rider extends Model
      * @var string
      */
     protected $table = 'riders';
+
+    /**
+     * id_card_number_active = คอลัมน์ virtual ไว้ทำ unique index (MySQL) — เป็นสำเนาเลขบัตร ไม่ต้องส่งออก
+     *
+     * @var array<string>
+     */
+    protected $hidden = ['id_card_number_active'];
 
     /**
      * Fields ที่สามารถ mass assign ได้
@@ -99,6 +108,8 @@ class Rider extends Model
         'deposit_paid_at',
         'deposit_status',
         'deposit_transaction_id',
+        'deposit_target',  // ยอดเงินประกันที่ต้องสะสม (ล็อกตอนเริ่มผ่อน 2026-12-17)
+        'deposit_per_bill', // ยอดที่ไรเดอร์เลือกให้หักต่อบิล (2026-12-17)
         'last_latitude',
         'last_longitude',
         'last_location_update',
@@ -134,6 +145,8 @@ class Rider extends Model
         'total_earnings' => 'decimal:2',
         'deposit_amount' => 'decimal:2',
         'deposit_paid_at' => 'datetime',
+        'deposit_target' => 'decimal:2',
+        'deposit_per_bill' => 'decimal:2',
         'fresh_market_linked' => 'boolean',
         'service_categories' => 'array',
         'preferred_job_types' => 'array',
@@ -218,7 +231,7 @@ class Rider extends Model
     }
 
     /**
-     * งานตลาดสด (ผ่าน rider_id ใน fresh_market_orders)
+     * งานตลาดไทยพร้อม (ผ่าน rider_id ใน fresh_market_orders)
      */
     public function freshMarketOrders(): HasMany
     {
@@ -282,7 +295,20 @@ class Rider extends Model
             });
 
         if ($config->boolSetting('rider.require_deposit')) {
-            $query->where('deposit_status', 'paid');
+            if ($config->boolSetting('rider.deposit_installment_enabled')) {
+                // เปิดผ่อนหักจากค่าวิ่ง → ครบแล้ว หรือ เลือกยอดหักต่อบิลแล้ว (และยังไม่ได้คืนเงินประกัน) รับงานได้
+                $query->where(function ($q) {
+                    $q->where('deposit_status', 'paid')
+                        ->orWhere(function ($q2) {
+                            $q2->where('deposit_per_bill', '>', 0)
+                                ->where(function ($q3) {
+                                    $q3->whereNull('deposit_status')->orWhere('deposit_status', '!=', 'refunded');
+                                });
+                        });
+                });
+            } else {
+                $query->where('deposit_status', 'paid');
+            }
         }
 
         return $query;
@@ -297,7 +323,7 @@ class Rider extends Model
     }
 
     /**
-     * Scope สำหรับไรเดอร์ที่เชื่อมกับตลาดสด
+     * Scope สำหรับไรเดอร์ที่เชื่อมกับตลาดไทยพร้อม
      */
     public function scopeFreshMarketLinked($query)
     {
@@ -309,12 +335,17 @@ class Rider extends Model
      */
     public function scopeNearby($query, $latitude, $longitude, $radiusKm = 5)
     {
-        // Haversine formula สำหรับคำนวณระยะทาง
+        // ระยะทางเส้นตรงบนผิวโลก (กม.)
+        // LEAST/GREATEST: พิกัดซ้อนกันพอดี ค่าใน acos() เกิน 1 เล็กน้อยจากเศษทศนิยม → MySQL คืน NULL
+        // แล้วไรเดอร์ที่ยืนอยู่ตรงจุดนั้นจะหายจากผลลัพธ์ (NULL <= รัศมี เป็นเท็จ)
         return $query->selectRaw('*,
-            (6371 * acos(cos(radians(?)) * cos(radians(last_latitude)) *
+            (6371 * acos(LEAST(1, GREATEST(-1,
+            cos(radians(?)) * cos(radians(last_latitude)) *
             cos(radians(last_longitude) - radians(?)) +
-            sin(radians(?)) * sin(radians(last_latitude)))) AS distance_km',
+            sin(radians(?)) * sin(radians(last_latitude)))))) AS distance_km',
             [$latitude, $longitude, $latitude])
+            ->whereNotNull('last_latitude')
+            ->whereNotNull('last_longitude')
             ->having('distance_km', '<=', $radiusKm)
             ->orderBy('distance_km');
     }
@@ -453,11 +484,11 @@ class Rider extends Model
     }
 
     /**
-     * ยอดเงินในวอลเลตของไรเดอร์ (ใช้เป็นวงเงิน COD)
+     * ยอดเงินในกระเป๋าไรเดอร์ (ใช้เป็นวงเงิน COD)
      */
     public function walletBalance(): float
     {
-        $balance = Wallet::where('user_id', $this->user_id)->value('balance');
+        $balance = Wallet::rider()->where('user_id', $this->user_id)->value('balance');
 
         return round((float) ($balance ?? 0), 2);
     }
@@ -504,11 +535,49 @@ class Rider extends Model
             return ['code' => 'DOCUMENTS_REVIEW_PENDING', 'message' => 'เอกสารหรือยานพาหนะที่เปลี่ยนใหม่รอทีมงานตรวจสอบ ระหว่างนี้ยังรับงานไม่ได้'];
         }
 
-        if (app(DeliveryFeeCalculator::class)->boolSetting('rider.require_deposit') && ! $this->hasDeposit()) {
-            return ['code' => 'DEPOSIT_REQUIRED', 'message' => 'กรุณาวางเงินประกันไรเดอร์ก่อนเริ่มรับงาน'];
+        // (2026-10-13) ด่าน eKYC ฝั่งเซิร์ฟเวอร์ — ไม่ขึ้นกับ header แอป ครอบทุกช่องทาง (API/เว็บ/LINE/แอดมินมอบหมาย)
+        // middleware ekyc.verified บังคับเฉพาะแอป build ≥ 44 → แอปเก่า/ไม่ส่ง header เคยเปิดรับงานได้โดยไม่ยืนยันตัวตน
+        if ($this->kycRequiredToWork()) {
+            return ['code' => RiderJobException::KYC_REQUIRED, 'message' => EkycGate::requiredMessage()];
+        }
+
+        // 🎓 (2026-12-25) ไรเดอร์ใหม่ต้องสอบผ่านคอร์สไรเดอร์ในห้องเรียนก่อน
+        $training = app(TrainingGate::class);
+        if ($training->blocks($this, ClassroomCourse::ROLE_RIDER)) {
+            return ['code' => TrainingGate::CODE, 'message' => $training->message(ClassroomCourse::ROLE_RIDER)];
+        }
+
+        $config = app(DeliveryFeeCalculator::class);
+        if ($config->boolSetting('rider.require_deposit') && ! $this->hasDeposit()) {
+            // เปิดผ่อนหักจากค่าวิ่ง (2026-12-17) → เลือกยอดหักต่อบิลแล้วรับงานได้ ระบบหักทุกบิลจนครบ
+            // คนที่คืนเงินประกันไปแล้ว (เลิกเป็นไรเดอร์) ต้องให้ทีมงานเปิดใหม่ก่อน
+            if (! $config->boolSetting('rider.deposit_installment_enabled') || $this->deposit_status === 'refunded') {
+                return ['code' => 'DEPOSIT_REQUIRED', 'message' => 'กรุณาวางเงินประกันไรเดอร์ก่อนเริ่มรับงาน'];
+            }
+            if ((float) $this->deposit_per_bill <= 0) {
+                return ['code' => 'DEPOSIT_PLAN_REQUIRED', 'message' => 'เลือกยอดหักเงินประกันต่อบิลก่อนเริ่มรับงาน'];
+            }
         }
 
         return null;
+    }
+
+    /**
+     * ต้องยืนยันตัวตน (eKYC) ก่อนเปิดรับงาน/รับงานหรือไม่
+     *
+     * บังคับเมื่อ config('ekyc.enforce') = true และเจ้าของบัญชียังไม่ผ่าน User::isKycVerified()
+     * ไม่มีบัญชีผู้ใช้ผูกอยู่ = ถือว่ายังไม่ยืนยัน (ปลอดภัยไว้ก่อน — งานไรเดอร์เกี่ยวกับเงินและของของคนอื่น)
+     * การสมัครไรเดอร์ผ่านหน้าเว็บไม่ผ่านเมธอดนี้ → สมัครได้โดยยังไม่ต้องยืนยันตัวตน
+     */
+    public function kycRequiredToWork(): bool
+    {
+        if (! filter_var(config('ekyc.enforce', true), FILTER_VALIDATE_BOOL)) {
+            return false;
+        }
+
+        $user = $this->user;
+
+        return ! $user || ! $user->isKycVerified();
     }
 
     /**
@@ -568,7 +637,7 @@ class Rider extends Model
         }
 
         if ($availability === 'online' && ($reason = $this->onlineBlockReason())) {
-            throw RiderJobException::notEligible($reason['message'], $reason['code']);
+            throw RiderJobException::fromBlockReason($reason, $this);
         }
 
         $this->forceFill(['availability' => $availability])->save();
@@ -819,37 +888,23 @@ class Rider extends Model
     {
         return match ($this->deposit_status) {
             'pending' => 'รอชำระ',
+            'collecting' => 'กำลังผ่อนหักจากค่าวิ่ง',
             'paid' => 'ชำระแล้ว',
             'refunded' => 'คืนเงินแล้ว',
             default => 'ไม่ทราบ',
         };
     }
 
-    /**
-     * บันทึกการชำระค่าประกัน
-     */
-    public function markDepositPaid(string $transactionId, float $amount): void
+    // บันทึกเงินประกันก้อน / คืนเงินประกัน → App\Services\Rider\RiderDepositService::recordLumpSum() / refund()
+    // (เดิม markDepositPaid/refundDeposit เปลี่ยนแค่สถานะ ไม่ขยับเงิน — เอาออก 2026-12-19)
+
+    public function depositRecords(): HasMany
     {
-        $this->update([
-            'deposit_amount' => $amount,
-            'deposit_status' => 'paid',
-            'deposit_paid_at' => now(),
-            'deposit_transaction_id' => $transactionId,
-        ]);
+        return $this->hasMany(RiderDepositRecord::class);
     }
 
     /**
-     * คืนค่าประกัน
-     */
-    public function refundDeposit(): void
-    {
-        $this->update([
-            'deposit_status' => 'refunded',
-        ]);
-    }
-
-    /**
-     * เชื่อมกับตลาดสด
+     * เชื่อมกับตลาดไทยพร้อม
      */
     public function linkToFreshMarket(string $lineUserId): void
     {

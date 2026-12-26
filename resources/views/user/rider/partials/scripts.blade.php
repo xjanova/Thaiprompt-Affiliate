@@ -1,12 +1,11 @@
 {{--
-    ตัวช่วย JavaScript ร่วมของหน้าเว็บไรเดอร์ (window.rdApi)
+    ตัวช่วย JavaScript ร่วมของหน้าเว็บไรเดอร์ (window.rdApi) — vanilla JS ไม่พึ่ง jQuery
     - post(): ยิง AJAX ไป route session user.rider.* พร้อม CSRF → {ok, status, code, message, data}
       ข้อความผิดพลาดเป็นภาษาไทยเสมอ (ไม่โชว์ข้อความดิบจากเซิร์ฟเวอร์ถ้าไม่ใช่รูปแบบของระบบ)
     - upload(): อัปโหลดไฟล์พร้อมแถบความคืบหน้า (XMLHttpRequest) คืนผลลัพธ์รูปแบบเดียวกับ post()
-    - geo(): ขอพิกัดจากเบราว์เซอร์ (ไม่ได้ = null ไม่ throw)
-    - rdLocator(): ปุ่ม "อัปเดตตำแหน่ง" สำหรับหน้าที่ไม่มีแดชบอร์ด
     - shrink(): ย่อรูปก่อนอัปโหลด (jpg/png/webp ใหญ่กว่า 1.5MB) ประหยัดเน็ตมือถือ
-    - rdJobBoard(): รายการงานรอรับ (รับงาน / ไม่สนใจ) ใช้ทั้งแดชบอร์ดและหน้างาน
+    - toast(): แจ้งเตือนลอยของเปลือกโนวา (window.showNotification)
+    (2026-10-13) ลบตัวส่งตำแหน่งจากเบราว์เซอร์ + ปุ่มรับงานแล้ว — ทำในแอป Thai Prompt APP เท่านั้น
 --}}
 <script>
 (function () {
@@ -28,24 +27,6 @@
         return 'เกิดข้อผิดพลาด กรุณาลองใหม่อีกครั้ง';
     }
 
-    async function post(url, data) {
-        var isForm = (typeof FormData !== 'undefined') && (data instanceof FormData);
-        var headers = { 'Accept': 'application/json', 'X-CSRF-TOKEN': csrf(), 'X-Requested-With': 'XMLHttpRequest' };
-        if (!isForm) { headers['Content-Type'] = 'application/json'; }
-
-        var res;
-        try {
-            res = await fetch(url, { method: 'POST', headers: headers, body: isForm ? data : JSON.stringify(data || {}), credentials: 'same-origin' });
-        } catch (e) {
-            return { ok: false, status: 0, code: 'NETWORK', message: statusText(0), data: null };
-        }
-
-        var body = null;
-        try { body = await res.json(); } catch (e) { body = null; }
-
-        return result(res.status, res.ok, body);
-    }
-
     /**
      * แปลงคำตอบเซิร์ฟเวอร์เป็นผลลัพธ์กลาง (ใช้ทั้ง fetch และ XMLHttpRequest)
      * ข้อความจากระบบไรเดอร์ (มี code) เป็นภาษาไทยที่ตั้งใจให้ผู้ใช้เห็น — นอกนั้นใช้ข้อความกลาง
@@ -64,6 +45,21 @@
         }
 
         return { ok: false, status: status, code: body && body.code ? body.code : null, message: message, data: body && body.data ? body.data : null };
+    }
+
+    async function post(url, data) {
+        var headers = { 'Accept': 'application/json', 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrf(), 'X-Requested-With': 'XMLHttpRequest' };
+        var res;
+        try {
+            res = await fetch(url, { method: 'POST', headers: headers, body: JSON.stringify(data || {}), credentials: 'same-origin' });
+        } catch (e) {
+            return result(0, false, null);
+        }
+
+        var body = null;
+        try { body = await res.json(); } catch (e) { body = null; }
+
+        return result(res.status, res.ok, body);
     }
 
     /**
@@ -92,23 +88,6 @@
         });
     }
 
-    function geo(timeoutMs) {
-        return new Promise(function (resolve) {
-            if (!('geolocation' in navigator)) { resolve(null); return; }
-            var done = false;
-            var timer = setTimeout(function () { if (!done) { done = true; resolve(null); } }, (timeoutMs || 12000) + 500);
-            navigator.geolocation.getCurrentPosition(function (pos) {
-                if (done) { return; }
-                done = true; clearTimeout(timer);
-                resolve({ latitude: pos.coords.latitude, longitude: pos.coords.longitude, accuracy: pos.coords.accuracy,
-                    speed: pos.coords.speed, heading: pos.coords.heading });
-            }, function () {
-                if (done) { return; }
-                done = true; clearTimeout(timer); resolve(null);
-            }, { enableHighAccuracy: true, timeout: timeoutMs || 12000, maximumAge: 30000 });
-        });
-    }
-
     function shrink(file, maxSide) {
         return new Promise(function (resolve) {
             if (!file || !/^image\/(jpeg|png|webp)$/i.test(file.type) || file.size < 1.5 * 1024 * 1024 || !window.createImageBitmap) {
@@ -134,81 +113,6 @@
         if (typeof window.showNotification === 'function') { window.showNotification(message, type || 'info'); }
     }
 
-    function money(value) {
-        var n = Math.round(Number(value || 0) * 100) / 100;
-        return n.toLocaleString('th-TH', { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 });
-    }
-
-    window.rdApi = { post: post, upload: upload, geo: geo, shrink: shrink, toast: toast, money: money, statusText: statusText };
-
-    /**
-     * ปุ่ม "อัปเดตตำแหน่ง" (หน้าที่ไม่มีแดชบอร์ด) — ส่งพิกัดแล้วโหลดหน้าใหม่เพื่อค้นหางาน
-     */
-    window.rdLocator = function (url) {
-        return {
-            locating: false,
-            async refresh() {
-                if (this.locating) { return; }
-                this.locating = true;
-                var pos = await geo(12000);
-                if (!pos) {
-                    this.locating = false;
-                    toast('อ่านตำแหน่งไม่ได้ กรุณาอนุญาตให้เว็บเข้าถึงตำแหน่งในเบราว์เซอร์', 'error');
-                    return;
-                }
-                var res = await post(url, { latitude: pos.latitude, longitude: pos.longitude, accuracy: pos.accuracy });
-                this.locating = false;
-                if (res.ok) {
-                    toast('อัปเดตตำแหน่งแล้ว กำลังค้นหางานใกล้คุณ...', 'success');
-                    setTimeout(function () { window.location.reload(); }, 700);
-                } else {
-                    toast(res.message, 'error');
-                }
-            }
-        };
-    };
-
-    /**
-     * รายการงานรอรับ — cfg: { canAccept, blockCode, blockMessage, activeJobUrl (มี __ID__), jobsUrl }
-     */
-    window.rdJobBoard = function (cfg) {
-        return {
-            busyId: null,
-            hidden: [],
-            canAccept: !!cfg.canAccept,
-            blockCode: cfg.blockCode || null,
-            blockMessage: cfg.blockMessage || '',
-            isHidden(id) { return this.hidden.indexOf(id) !== -1; },
-            async accept(job) {
-                if (this.busyId) { return; }
-                if (!this.canAccept) {
-                    toast(this.blockMessage || 'ตอนนี้ยังรับงานไม่ได้', 'warning');
-                    if (this.blockCode === 'CONSENT_REQUIRED') { this.$dispatch('rd-need-consent'); }
-                    return;
-                }
-                this.busyId = job.id;
-                var pos = await geo(8000);
-                var res = await post(job.acceptUrl, pos ? { latitude: pos.latitude, longitude: pos.longitude } : {});
-                if (res.ok) {
-                    toast(res.message || 'รับงานสำเร็จ!', 'success');
-                    var id = (res.data && res.data.job && res.data.job.id) ? res.data.job.id : job.id;
-                    window.location.href = String(cfg.activeJobUrl || '').replace('__ID__', String(id));
-                    return;
-                }
-                this.busyId = null;
-                toast(res.message, res.code === 'JOB_TAKEN' ? 'warning' : 'error');
-                if (res.code === 'JOB_TAKEN' || res.code === 'JOB_NOT_FOUND' || res.status === 404) { this.hidden.push(job.id); }
-                if (res.data && res.data.block_code === 'CONSENT_REQUIRED') { this.$dispatch('rd-need-consent'); }
-            },
-            async skip(job) {
-                if (this.busyId) { return; }
-                this.busyId = job.id;
-                var res = await post(job.rejectUrl, {});
-                this.busyId = null;
-                if (res.ok) { this.hidden.push(job.id); toast('ซ่อนงานนี้แล้ว', 'info'); }
-                else { toast(res.message, 'error'); }
-            }
-        };
-    };
+    window.rdApi = { post: post, upload: upload, shrink: shrink, toast: toast, statusText: statusText };
 })();
 </script>

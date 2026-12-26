@@ -196,7 +196,7 @@ class ChatbotPlatformIntegration extends Model
      */
     public function getWebhookUrl(): string
     {
-        return $this->webhook_url ?? route('chatbot.webhook', [
+        return $this->webhook_url ?? route('api.webhook.chatbot.handle', [
             'platform' => $this->platform_type,
             'integration_id' => $this->id,
         ]);
@@ -214,6 +214,20 @@ class ChatbotPlatformIntegration extends Model
             'discord' => ! empty($this->discord_bot_token) && ! empty($this->discord_client_id),
             default => ! empty($this->access_token),
         };
+    }
+
+    /**
+     * webhook นี้มาจาก LINE จริงไหม — ตรวจด้วย Channel Secret ของการเชื่อมต่อนี้เท่านั้น
+     *
+     * @param  string  $body  เนื้อ request ดิบ ห้ามใช้ค่าที่ decode แล้ว encode กลับ
+     */
+    public function isValidLineSignature(string $body, ?string $signature): bool
+    {
+        if (blank($this->line_channel_secret) || blank($signature)) {
+            return false;
+        }
+
+        return hash_equals(base64_encode(hash_hmac('sha256', $body, $this->line_channel_secret, true)), $signature);
     }
 
     /**

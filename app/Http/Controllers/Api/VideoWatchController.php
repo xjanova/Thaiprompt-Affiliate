@@ -165,18 +165,21 @@ class VideoWatchController extends Controller
             $userWatch->updateProgress($session->watch_duration);
         }
 
-        // Update daily streak
-        $streak = UserDailyStreak::firstOrCreate(['user_id' => $user->id]);
-        $streak->recordActivity();
-
-        // Update quest progress
-        $this->updateQuestProgress($user, 'watch_videos', 1);
-        $this->updateQuestProgress($user, 'watch_duration', $session->watch_duration);
-
-        // Check if watching from specific channel
+        // คลิปหรือช่องที่ปิดรางวัลไว้ ต้องไม่นับเข้าภารกิจ (ภารกิจจ่ายเหรียญและเงินจริง)
         $video = $session->video;
-        if ($video->channel_id) {
-            $this->updateChannelQuestProgress($user, $video->channel_id);
+        if ($video->reward_enabled && ($video->channel?->reward_enabled ?? true)) {
+            // Update daily streak
+            $streak = UserDailyStreak::firstOrCreate(['user_id' => $user->id]);
+            $streak->recordActivity();
+
+            // Update quest progress
+            $this->updateQuestProgress($user, 'watch_videos', 1);
+            $this->updateQuestProgress($user, 'watch_duration', $session->watch_duration);
+
+            // Check if watching from specific channel
+            if ($video->channel_id) {
+                $this->updateChannelQuestProgress($user, $video->channel_id);
+            }
         }
 
         return response()->json([

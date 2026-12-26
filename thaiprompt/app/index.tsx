@@ -2,7 +2,7 @@
  * หน้าต้อนรับ (ก่อนเข้าสู่ระบบ) — ธีมรอยัล น้ำเงินกรมท่า-ทอง
  *
  * - หัวน้ำเงินกรมท่า + ลายกนกทองสองมุม + ไอคอนแอปกรอบทองเรืองแสง + คำโปรยฟอนต์มีเชิง
- * - โชว์บริการด้วยภาพ 3D ประจำแบรนด์ (ตลาดสด · ร้านรถเข็น · ช้อป · ไรเดอร์) บนการ์ดขาว
+ * - โชว์บริการด้วยภาพ 3D ประจำแบรนด์ (ตลาดไทยพร้อม · ร้านรถเข็น · ช้อป · ไรเดอร์) บนการ์ดขาว
  * - แบนเนอร์ตลาดกลางคืน + จุดเด่น 3 ข้อ
  * - ปุ่มเข้าสู่ระบบ (ทอง) / สมัครสมาชิกใหม่ ลอยท้ายจอ
  * - ล็อกอินอยู่แล้ว → ไปแท็บหลักทันที
@@ -54,7 +54,7 @@ const LOGO_SIZE = 104;
 
 /** บริการที่โชว์ด้วยภาพ 3D */
 const SERVICES: Array<{ art: BrandArtName; label: string }> = [
-  { art: 'basket', label: 'ตลาดสด' },
+  { art: 'basket', label: 'ตลาดไทยพร้อม' },
   { art: 'cart', label: 'ร้านรถเข็น' },
   { art: 'bag', label: 'ช้อป' },
   { art: 'scooter', label: 'ไรเดอร์' },
@@ -62,7 +62,7 @@ const SERVICES: Array<{ art: BrandArtName; label: string }> = [
 
 /** จุดเด่นของแอป (money = โทนทองเรื่องเงิน) */
 const FEATURES: Array<{ icon: IconName; text: string; money?: boolean }> = [
-  { icon: 'basket', text: 'ตลาดสดและร้านอาหารใกล้บ้าน' },
+  { icon: 'basket', text: 'ตลาดไทยพร้อมและร้านอาหารใกล้บ้าน' },
   { icon: 'moped', text: 'ไรเดอร์ในชุมชนส่งไว ติดตามได้' },
   { icon: 'shield-check', text: 'จ่ายปลอดภัย ด้วย PromptPay หรือกระเป๋าเงิน', money: true },
 ];
@@ -440,7 +440,7 @@ export default function IndexScreen() {
                 end={{ x: 1, y: 0 }}
                 style={styles.subtitleLine}
               />
-              <Text style={[typography.overline, { color: colors.onHeaderMuted }]}>ช้อป · ตลาดสด · ส่งของ</Text>
+              <Text style={[typography.overline, { color: colors.onHeaderMuted }]}>ช้อป · ตลาดไทยพร้อม · ส่งของ</Text>
               <LinearGradient
                 colors={[colors.gold, withAlpha(colors.gold, 0)]}
                 start={{ x: 0, y: 0 }}
@@ -516,10 +516,10 @@ export default function IndexScreen() {
                 <View style={styles.bannerBody}>
                   <View style={[styles.bannerTag, { backgroundColor: colors.headerGlass, borderColor: colors.headerGlassBorder }]}>
                     <Icon name="moon-stars" size={13} color={colors.goldLight} />
-                    <Text style={[typography.micro, { color: colors.goldLight }]}>ตลาดสด · ร้านรถเข็น</Text>
+                    <Text style={[typography.micro, { color: colors.goldLight }]}>ตลาดไทยพร้อม · ร้านรถเข็น</Text>
                   </View>
                   <Text style={[typography.serif, styles.bannerTitle, { color: colors.onHeader }]}>
-                    สั่งของจากตลาดสด{'\n'}และร้านค้าในชุมชน
+                    สั่งของจากตลาดไทยพร้อม{'\n'}และร้านค้าในชุมชน
                   </Text>
                   <Text style={[typography.bodySm, { color: colors.onHeaderMuted }]}>มีไรเดอร์ใกล้คุณช่วยส่ง</Text>
                 </View>

@@ -1,48 +1,79 @@
 {{--
- | หน้าแรกธีม "โนวา" ส่วนบน — include จาก storefront/index.blade.php (โหมดหน้าแรกเท่านั้น)
- |   1) ฮีโร่ฉากกลางคืน + การ์ดบริการ 8 ใบ (การ์ดกริด 3D แบบ "โซลูชั่นที่ตอบโจทย์")
- |   2) แผ่นงาช้าง: สถิติ + ดีลเด็ด (ใช้ x-theme-v4.product-card ตัวเดิม ปุ่มตะกร้า/รายการโปรดทำงานเหมือนเดิม)
- |   3) แถบกลางคืน: หมวดหมู่สินค้า (ภาพชุดใหม่ public/images/nova/cat/*.webp จับคู่ด้วย slug/ชื่อหมวด)
- | ใช้ตัวแปรจากหน้าแม่: $stats $flashDeals $flashDealEndTime $flashDealCheckedAt $categories $sfFavIds $sfCoverService
+ | หน้าแรกไทยพร้อม ส่วนบน — include จาก storefront/index.blade.php (โหมดหน้าแรกเท่านั้น)
+ | ออกแบบให้คนทุกวัยใช้ได้: สว่าง ตัวหนังสือใหญ่ ปุ่มใหญ่ ไม่มี canvas/เสียง/การ์ดเอียง (2026-12-26)
+ |   1) ช่องค้นหาใหญ่ เริ่มที่ตลาดใกล้บ้าน สลับไปช้อปออนไลน์ได้
+ |   2) ร้านและของกินใกล้บ้าน ตามรัศมีจริง (storefront/nova/near.blade.php)
+ |   3) ปุ่มลัด 8 ปุ่ม
+ |   4) แบนเนอร์เลื่อน 4 ใบ + ป้ายรับสมัครไรเดอร์/เปิดร้าน
+ |   5) ดีลเด็ด (มีเมื่อยืนยันราคาแล้ว) → สินค้า e-commerce → หมวดหมู่
+ | ตัวแปรจากหน้าแม่: $stats $marketListings $shopPicks $flashDeals $flashDealEndTime $flashDealCheckedAt $categories $sfFavIds $sfCoverService
+ | สไตล์: public/theme-nova/home.css · สคริปต์แบนเนอร์/คลิป/ปุ่มเลื่อน: public/theme-nova/home.js
  --}}
 @php
-    $nvR = fn (string $name, array $params = [], ?string $fallback = null) => \Illuminate\Support\Facades\Route::has($name)
+    $hmR = fn (string $name, array $params = [], ?string $fallback = null) => \Illuminate\Support\Facades\Route::has($name)
         ? route($name, $params)
         : ($fallback ?? url('/'));
-    $nvUser = auth()->user();
-    $nvImg = fn (string $p) => asset('images/nova/'.$p);
-    $nvAll = (int) ($stats['all'] ?? 0);
-    // มีไฟล์แอปบนเซิร์ฟเวอร์ให้โหลดแล้วหรือยัง (การ์ดแอปเปลี่ยนป้าย/ปุ่มเป็น "โหลดแอป")
-    // หลังบ้านปิด "ส่วนดาวน์โหลดแอป" = ไม่มีแถบแอปท้ายหน้า → ตัดการ์ดแอปออกด้วย (ไม่งั้นกดแล้วไม่ไปไหน)
-    $nvDownloads = app(\App\Services\AppDownloadService::class);
-    $nvAppSection = $nvDownloads->sectionOn();
-    $nvApkReady = $nvDownloads->available() !== null;
+    $hmUser = auth()->user();
+    $hmImg = fn (string $p) => asset('images/nova/'.$p);
+    $hmArt = fn (string $key, string $suffix = '') => asset("images/nova/home/{$key}{$suffix}.webp");
+    // คลิปเคลื่อนไหวของแบนเนอร์ (ไม่มีไฟล์ = ใช้ภาพนิ่งอย่างเดียว)
+    $hmClip = fn (string $key) => is_file(public_path("images/nova/home/{$key}.mp4"))
+        ? asset("images/nova/home/{$key}.mp4").'?v='.filemtime(public_path("images/nova/home/{$key}.mp4"))
+        : null;
+    $hmAll = (int) ($stats['all'] ?? 0);
+    $hmIntro = \App\Support\IntroClip::current(); // คลิปแนะนำน้องพร้อม (คนละตัวกับคลิปแบนเนอร์)
 
-    // การ์ดบริการ 8 ใบบนฮีโร่ — say = คำพูดของไกด์ตอนชี้การ์ด
-    $nvServices = [
-        ['th' => 'ช้อปปิ้ง', 'en' => 'SHOPPING · DEALS · POINTS', 'desc' => ($nvAll > 0 ? 'สินค้าพร้อมขาย '.number_format($nvAll).' รายการ' : 'สินค้าคัดสรร').' จากร้านทางการและพาร์ตเนอร์ สะสมคะแนนได้ทุกคำสั่งซื้อ',
-            'img' => 'svc/shop.webp', 'icon' => 'fa-bag-shopping', 'accent' => '#f0c96a', 'badge' => 'ยอดนิยม', 'go' => 'เริ่มช้อป', 'href' => '#products', 'say' => 'ช้อปปิ้ง — ของดี ราคาคุ้ม ส่งทั่วไทยค่ะ'],
-        ['th' => 'ตลาดสด', 'en' => 'FRESH · LOCAL · DELIVERY', 'desc' => 'ผัก ผลไม้ และของสดจากแม่ค้าในชุมชน สั่งง่าย ไรเดอร์ในพื้นที่ส่งถึงหน้าบ้าน',
-            'img' => 'svc/market.webp', 'icon' => 'fa-basket-shopping', 'accent' => '#8fdc9a', 'go' => 'เข้าตลาดสด', 'href' => $nvR('taladsod.home', [], url('/taladsod')), 'say' => 'ตลาดสด — ของสดจากตลาดใกล้บ้านค่ะ'],
-        ['th' => 'รถเข็นใกล้ฉัน', 'en' => 'STREET FOOD · NEARBY', 'desc' => 'ดูรถเข็นและร้านริมทางที่เปิดอยู่รอบตัวคุณ กดติดตามร้านโปรดแล้วรับแจ้งเตือนเมื่อร้านเปิด',
-            'img' => 'svc/cart.webp', 'icon' => 'fa-bowl-food', 'accent' => '#ffb36b', 'badge' => 'ใหม่', 'go' => 'ดูร้านใกล้ฉัน', 'href' => $nvR('taladsod.home', [], url('/taladsod')).'#near-me', 'say' => 'รถเข็นใกล้ฉัน — ร้านอร่อยที่เปิดอยู่ตอนนี้ค่ะ'],
-        ['th' => 'ไรเดอร์', 'en' => 'RIDER · FLEXIBLE · DAILY', 'desc' => 'สมัครเป็นไรเดอร์ รับงานส่งใกล้บ้าน เลือกเวลาทำงานเอง รายได้เข้ากระเป๋าเงิน',
-            'img' => 'svc/rider.webp', 'icon' => 'fa-motorcycle', 'accent' => '#7cc4ff', 'go' => 'สมัครไรเดอร์', 'href' => $nvUser ? $nvR('user.rider.dashboard') : $nvR('taladsod.landing.rider'), 'say' => 'ไรเดอร์ — ขับส่งของ มีรายได้ทุกวันค่ะ'],
-        ['th' => 'เปิดร้าน', 'en' => 'SELLER · ONLINE · MARKET', 'desc' => 'ลงสินค้า รับออเดอร์ แชทกับลูกค้า และดูรายได้ ครบในแอปเดียว ทั้งร้านออนไลน์และร้านตลาดสด',
-            'img' => 'svc/store.webp', 'icon' => 'fa-store', 'accent' => '#f2b8a0', 'go' => 'เปิดร้านกับเรา', 'href' => $nvR('taladsod.landing.seller'), 'say' => 'เปิดร้าน — เปิดร้านออนไลน์ได้ในไม่กี่นาทีค่ะ'],
-        ['th' => 'ดูดวง', 'en' => 'TAROT · DAILY · LOVE', 'desc' => 'ดูดวงกับแม่หมอจันทรา ไพ่ทาโรต์ ดวงรายวัน ถามเรื่องงาน การเงิน ความรัก',
-            'img' => 'svc/fortune.webp', 'icon' => 'fa-moon', 'accent' => '#b9a2ff', 'go' => 'ไปเว็บจันทรา', 'href' => (string) config('services.juntra.url', 'https://xn--82c4af5bzdj.online'), 'say' => 'ดูดวง — แม่หมอจันทรารออยู่ค่ะ'],
-        ['th' => 'ชวนเพื่อน', 'en' => 'REFERRAL · EARN', 'desc' => 'ชวนเพื่อนมาใช้ Thai Prompt ด้วยลิงก์ของคุณ รับส่วนแบ่งเมื่อเพื่อนสั่งซื้อ ดูยอดได้แบบเรียลไทม์',
-            'img' => 'svc/earn.webp', 'icon' => 'fa-gift', 'accent' => '#ffd36e', 'go' => 'เริ่มชวนเพื่อน', 'href' => $nvUser ? $nvR('user.mlm.referral', [], $nvR('user.dashboard')) : $nvR('register', [], url('/register')), 'say' => 'ชวนเพื่อน — แชร์ลิงก์ รับรายได้ร่วมค่ะ'],
-        ['th' => 'แอป Thai Prompt', 'en' => 'THE APP · ANDROID', 'desc' => 'ช้อป ตลาดสด ไรเดอร์ ร้านค้า และกระเป๋าเงิน รวมไว้ในแอปเดียว แจ้งเตือนออเดอร์ทันที',
-            'apps' => ['basket', 'bag', 'scooter', 'wallet'], 'icon' => 'fa-mobile-screen', 'accent' => '#9cc3ff', 'badge' => $nvApkReady ? 'โหลดฟรี' : 'แอป', 'go' => $nvApkReady ? 'โหลดแอป' : 'ดูแอป', 'href' => '#nv-app', 'say' => $nvApkReady ? 'แอป Thai Prompt — กดโหลดจากเว็บเราได้เลยค่ะ' : 'แอป Thai Prompt — ทุกบริการในแอปเดียวค่ะ'],
+    // หลังบ้านปิด "ส่วนดาวน์โหลดแอป" = ไม่มี #nv-app ในหน้า ปุ่มต้องชี้ไปกล่องคลิปแทน
+    $hmDownloads = app(\App\Services\AppDownloadService::class);
+    $hmAppSection = $hmDownloads->sectionOn();
+    $hmApkReady = $hmAppSection && $hmDownloads->available() !== null;
+
+    // ปลายทางที่ใช้ซ้ำหลายจุด
+    $hmMarketUrl = $hmR('taladsod.home', [], url('/taladsod'));
+    $hmNearUrl = $hmMarketUrl.'#near-me';
+    $hmRiderUrl = $hmUser ? $hmR('user.rider.dashboard') : $hmR('taladsod.landing.rider');
+    $hmShopOpenUrl = $hmR('taladsod.landing.seller');
+    $hmBusinessUrl = $hmUser ? $hmR('user.mlm.management') : $hmR('register', ['member_type' => 'business'], url('/register'));
+    $hmReferralUrl = $hmUser ? $hmR('user.mlm.referral', [], $hmR('user.dashboard')) : $hmR('register', [], url('/register'));
+
+    // แบนเนอร์เลื่อน — พูดเฉพาะสิ่งที่ใช้ได้จริง ห้ามรับประกันรายได้
+    $hmSlides = [
+        ['key' => 'market', 'tag' => 'ตลาดไทยพร้อม', 'title' => 'ของกินของสด จากร้านใกล้บ้าน',
+            'text' => 'อาหาร ผัก ผลไม้ และรถเข็น สั่งแล้วให้ไรเดอร์ไปส่ง หรือแวะรับเองที่ร้าน',
+            'cta' => 'เปิดแผนที่ร้าน', 'href' => $hmNearUrl],
+        ['key' => 'shop', 'tag' => 'ร้าน e-commerce', 'title' => 'ช้อปออนไลน์ ส่งทั่วไทย',
+            'text' => ($hmAll > 0 ? 'มีสินค้าพร้อมขาย '.number_format($hmAll).' รายการ' : 'สินค้าหลากหลายหมวด').' ทั้งของใช้ แฟชั่น มือถือ และของเข้าบ้าน',
+            'cta' => 'เลือกซื้อเลย', 'href' => '#hm-shop'],
+        ['key' => 'reward', 'tag' => 'สำหรับผู้ซื้อ', 'title' => 'ซื้อกินซื้อใช้ สะสมคะแนน รับปันผล',
+            'text' => 'รับปันผลเมื่อคนในทีมซื้อสินค้าที่มีคะแนน คิดจากยอดซื้อจริง 5 ชั้น ไม่การันตีรายได้',
+            'cta' => 'ดูวิธีรับปันผล', 'href' => '#hm-rewards'],
+        ['key' => 'partner', 'tag' => 'เปิดรับทั่วประเทศ', 'title' => 'นักธุรกิจ ขยายโครงข่าย',
+            'text' => 'ชวนร้านค้า ไรเดอร์ และผู้ซื้อในพื้นที่ของคุณ รับส่วนแบ่งจากยอดขายที่เกิดขึ้นจริง',
+            'cta' => 'ดูรายละเอียด', 'href' => '#hm-join'],
     ];
-    if (! $nvAppSection) {
-        $nvServices = array_values(array_filter($nvServices, fn ($s) => ($s['href'] ?? '') !== '#nv-app'));
-    }
+    $hmTiles = [
+        ['key' => 'rider', 'title' => 'รับไรเดอร์ ทั่วประเทศ', 'text' => 'เลือกเวลาทำงานเอง', 'cta' => 'สมัครไรเดอร์', 'href' => $hmRiderUrl],
+        ['key' => 'store', 'title' => 'เปิดร้าน กับไทยพร้อม', 'text' => 'ขายใกล้บ้านหรือทั่วไทย', 'cta' => 'เปิดร้านเลย', 'href' => $hmShopOpenUrl],
+    ];
 
-    // หมวดหมู่: จับคู่ภาพ/สี/ไอคอนด้วย slug หรือชื่อหมวด (ลำดับสำคัญ: สุขภาพก่อนอาหาร เพราะ "อาหารเสริม")
-    $nvCatKeys = [
+    // ปุ่มลัด — ไอคอนชุดเดียวกับแอป ชื่อสั้นอ่านแล้วรู้ทันทีว่าไปไหน
+    $hmQuick = [
+        ['icon' => 'basket', 'label' => 'ตลาดไทยพร้อม', 'href' => $hmMarketUrl],
+        ['icon' => 'cart', 'label' => 'แผนที่ร้าน', 'href' => $hmNearUrl],
+        ['icon' => 'bag', 'label' => 'ช้อปออนไลน์', 'href' => '#hm-shop'],
+        ['icon' => 'wallet', 'label' => 'กระเป๋าเงิน', 'href' => $hmR('user.wallet.index', [], url('/login'))],
+        ['icon' => 'scooter', 'label' => 'สมัครไรเดอร์', 'href' => $hmRiderUrl],
+        ['icon' => 'store', 'label' => 'เปิดร้าน', 'href' => $hmShopOpenUrl],
+        ['icon' => 'gift', 'label' => 'ชวนเพื่อน', 'href' => $hmReferralUrl],
+        ['icon' => 'tarot', 'label' => 'ดูดวง', 'href' => (string) config('services.juntra.url', 'https://xn--82c4af5bzdj.online')],
+    ];
+
+    $hmMarket = $marketListings ?? collect();
+    $hmPicks = $shopPicks ?? collect();
+    $hmDeals = $flashDeals ?? collect();
+
+    // หมวดหมู่: จับคู่ภาพด้วย slug หรือชื่อหมวด (ลำดับสำคัญ: สุขภาพก่อนอาหาร เพราะ "อาหารเสริม")
+    $hmCatKeys = [
         'wallet' => ['wallet', 'topup', 'top-up', 'เติมเงิน'],
         'electronics' => ['electronic', 'gadget', 'อิเล็กทรอ'],
         'fashion' => ['fashion', 'apparel', 'แฟชั่น', 'เสื้อผ้า'],
@@ -56,23 +87,9 @@
         'pets' => ['pet', 'สัตว์เลี้ยง'],
         'amulet' => ['amulet', 'lucky', 'สายมู', 'เครื่องราง', 'มงคล'],
     ];
-    $nvCatMeta = [
-        'electronics' => ['#7cc4ff', 'MOBILE · LAPTOP · AUDIO', 'fas fa-laptop', 'มือถือ โน้ตบุ๊ก หูฟัง และแกดเจ็ตรุ่นใหม่ ราคาคุ้ม'],
-        'fashion' => ['#f2a7c3', 'APPAREL · SHOES · BAGS', 'fas fa-shirt', 'เสื้อผ้า รองเท้า กระเป๋า และเครื่องประดับ'],
-        'beauty' => ['#f5b3a0', 'SKINCARE · MAKEUP', 'fas fa-wand-magic-sparkles', 'สกินแคร์ เครื่องสำอาง และของใช้ส่วนตัว'],
-        'home' => ['#9bdc8f', 'HOME · LIVING · GARDEN', 'fas fa-couch', 'ของแต่งบ้าน เครื่องใช้ในบ้าน และอุปกรณ์ทำสวน'],
-        'sports' => ['#7fe0c8', 'FITNESS · OUTDOOR', 'fas fa-dumbbell', 'อุปกรณ์ออกกำลังกาย แคมปิ้ง และกีฬากลางแจ้ง'],
-        'books' => ['#d9c08e', 'BOOKS · STATIONERY', 'fas fa-book-open', 'หนังสือ ปากกา สมุด และอุปกรณ์การเรียน'],
-        'toys' => ['#ffb36b', 'TOYS · HOBBIES · DIY', 'fas fa-gamepad', 'ของเล่นเด็ก งานประดิษฐ์ และของสะสม'],
-        'food' => ['#ffcf6b', 'SNACKS · DRINKS', 'fas fa-bowl-food', 'ขนม เครื่องดื่ม และของกินพร้อมส่ง'],
-        'health' => ['#8fdc9a', 'VITAMINS · CARE', 'fas fa-heart-pulse', 'วิตามิน อาหารเสริม และอุปกรณ์ดูแลสุขภาพ'],
-        'pets' => ['#f0c96a', 'DOGS · CATS', 'fas fa-paw', 'อาหาร ขนม และของใช้สำหรับน้องหมาน้องแมว'],
-        'amulet' => ['#b9a2ff', 'AMULETS · LUCK', 'fas fa-spa', 'เครื่องราง ของมงคล และของเสริมดวง'],
-        'wallet' => ['#f5d27f', 'TOP-UP · POINTS', 'fas fa-wallet', 'เติมเงินเข้ากระเป๋า จ่ายไว ได้คะแนนสะสม'],
-    ];
-    $nvCatKey = function ($cat) use ($nvCatKeys) {
+    $hmCatKey = function ($cat) use ($hmCatKeys) {
         $hay = mb_strtolower(($cat->slug ?? '').' '.($cat->name ?? ''));
-        foreach ($nvCatKeys as $key => $needles) {
+        foreach ($hmCatKeys as $key => $needles) {
             foreach ($needles as $n) {
                 if (str_contains($hay, $n)) {
                     return $key;
@@ -82,158 +99,209 @@
 
         return null;
     };
-    $nvDeals = ($flashDeals ?? collect());
 @endphp
 
-{{-- ════════ ฮีโร่ ════════ --}}
-<section id="nv-hero" class="nv-hero" aria-labelledby="nv-hero-title">
-    <div class="nv-bg" aria-hidden="true">
-        <div class="nv-sky"></div>
-        <div class="nv-aurora"><i class="a1"></i><i class="a2"></i><i class="a3"></i></div>
-        <div class="nv-temple"></div>
-        <canvas id="nv-fx"></canvas>
-        <div class="nv-corner nv-corner--l"><img src="{{ $nvImg('brand/kanok-gold.webp') }}" alt="" decoding="async"><span class="nv-shine"></span></div>
-        <div class="nv-corner nv-corner--r"><img src="{{ $nvImg('brand/kanok-gold.webp') }}" alt="" decoding="async"><span class="nv-shine"></span></div>
-        <div class="nv-vignette"></div>
-        <div class="nv-grain"></div>
-        <div class="nv-flash" id="nv-flash"></div>
-    </div>
-    <img class="nv-deco nv-hide-m" src="{{ $nvImg('deco/lantern.webp') }}" alt="" aria-hidden="true" decoding="async" style="--x:3.2%;--y:36%;--w:66px;--z:14;--t:8s;--r0:-3deg;--r1:3deg">
-    <img class="nv-deco nv-hide-m" src="{{ $nvImg('deco/crystal.webp') }}" alt="" aria-hidden="true" decoding="async" style="--x:91.5%;--y:24%;--w:84px;--z:20;--t:9s;--dl:-3s">
-    <img class="nv-deco nv-hide-m nv-hide-t" src="{{ $nvImg('deco/lotus.webp') }}" alt="" aria-hidden="true" decoding="async" style="--x:91%;--y:68%;--w:104px;--z:10;--t:10s;--dl:-5s;--r0:-2deg;--r1:2deg">
+{{-- ════════ ค้นหา ════════ --}}
+<section id="nv-hero" class="hm-hero" aria-labelledby="hm-hero-title">
+    <img class="hm-hero__kanok hm-hero__kanok--l" src="{{ $hmImg('brand/kanok-gold.webp') }}" alt="" aria-hidden="true" decoding="async">
+    <img class="hm-hero__kanok hm-hero__kanok--r" src="{{ $hmImg('brand/kanok-gold.webp') }}" alt="" aria-hidden="true" decoding="async">
+    <div class="hm-wrap">
+        <h1 class="hm-hero__title" id="hm-hero-title"><span class="nv-nw">อยากได้อะไร</span> <span class="nv-nw">หาได้ที่ไทยพร้อม</span></h1>
+        <p class="hm-hero__sub"><span class="nv-nw">ของกินของสดจากร้านใกล้บ้าน</span> <span class="nv-nw">และสินค้าออนไลน์ส่งทั่วไทย</span></p>
 
-    <div class="nv-head">
-        <p class="nv-eyebrow"><span class="nv-eyebrow__line"></span>Thai Prompt <b>ซูเปอร์แอปของคนไทย</b><span class="nv-eyebrow__line"></span></p>
-        <h1 class="nv-title" id="nv-hero-title"><span class="nv-nw">ทุกเรื่องใกล้ตัว</span> <span class="nv-foil nv-nw">จบในที่เดียว</span></h1>
-        <p class="nv-sub"><span class="nv-nw">เลือกบริการที่ตอบโจทย์คุณ</span> <span class="nv-nw">— ช้อป กิน ส่ง ขาย และดูดวง</span> <span class="nv-nw">ครบในที่เดียว</span></p>
+        <form class="hm-search" method="GET" role="search" action="{{ $hmR('taladsod.search', [], $hmMarketUrl) }}"
+              :action="market ? @js($hmR('taladsod.search', [], $hmMarketUrl)) : @js(route('storefront.index'))"
+              x-data="{ market: true, place: window.hmPlace || null, q: '', items: [], timer: null, seq: 0,
+                        pick(m) { this.market = m; this.items = []; this.$refs.q.focus(); },
+                        suggest() {
+                            clearTimeout(this.timer);
+                            const word = this.q.trim(), my = ++this.seq;
+                            if (this.market || word.length < 2) { this.items = []; return; }
+                            this.timer = setTimeout(() => {
+                                fetch(@js($hmR('storefront.search', [], '')) + '?q=' + encodeURIComponent(word), { headers: { 'Accept': 'application/json' } })
+                                    .then(r => r.ok ? r.json() : [])
+                                    .then(d => { if (my === this.seq && !this.market) { this.items = Array.isArray(d) ? d.slice(0, 6) : []; } })
+                                    .catch(() => { this.items = []; });
+                            }, 300);
+                        } }"
+              @submit="if (! q.trim()) { $event.preventDefault(); $refs.q.focus(); }"
+              @hm-place.window="place = $event.detail"
+              @click.outside="items = []" @keydown.escape="items = []">
+            <div class="hm-search__tabs" role="group" aria-label="อยากหาของแบบไหน">
+                <button type="button" class="hm-search__tab is-on" :class="{ 'is-on': market }" aria-pressed="true" :aria-pressed="market.toString()" @click="pick(true)"><i class="fas fa-carrot" aria-hidden="true"></i> ตลาดใกล้บ้าน</button>
+                <button type="button" class="hm-search__tab" :class="{ 'is-on': ! market }" aria-pressed="false" :aria-pressed="(! market).toString()" @click="pick(false)"><i class="fas fa-bag-shopping" aria-hidden="true"></i> ช้อปออนไลน์</button>
+            </div>
+            <div class="hm-search__box">
+                <label for="hm-q" class="nv-sr">พิมพ์ชื่อสินค้าที่ต้องการ</label>
+                <input id="hm-q" x-ref="q" type="search" name="q" :name="market ? 'q' : 'search'" x-model="q" @input="suggest()" autocomplete="off" enterkeyhint="search" maxlength="100"
+                       placeholder="พิมพ์ชื่ออาหารหรือของสด เช่น ส้มตำ" :placeholder="market ? 'พิมพ์ชื่ออาหารหรือของสด เช่น ส้มตำ' : 'พิมพ์ชื่อสินค้า เช่น รองเท้า อาหารแมว'">
+                {{-- รู้ตำแหน่งแล้ว: ค้นหาเฉพาะร้านในระยะที่เลือกไว้ด้านล่าง --}}
+                <template x-if="market && place"><span hidden><input type="hidden" name="lat" :value="place.lat"><input type="hidden" name="lng" :value="place.lng"><input type="hidden" name="radius" :value="place.radius"></span></template>
+                <button type="submit" class="hm-search__go"><i class="fas fa-magnifying-glass" aria-hidden="true"></i> ค้นหา</button>
+                <div class="hm-search__list" x-show="items.length > 0" x-cloak>
+                    <template x-for="s in items" :key="s.id">
+                        <a :href="@js($hmR('shop.show', ['slug' => '__SLUG__'], url('/shop/__SLUG__'))).replace('__SLUG__', encodeURIComponent(s.slug || s.id))">
+                            <span class="hm-search__thumb"><img x-show="s.main_image_url" :src="s.main_image_url" alt=""></span>
+                            <span class="hm-search__name" x-text="s.name"></span>
+                            <b x-text="'฿' + Number(s.price || 0).toLocaleString('th-TH')"></b>
+                        </a>
+                    </template>
+                </div>
+            </div>
+        </form>
+
         {{-- ปุ่มลัดไปคลิปแนะนำ + โหลดแอป (เห็นตั้งแต่จอแรกบนมือถือ) — ทำงานคู่กับ storefront/nova/app-band --}}
-        <div class="nv-herocta">
-            <a href="{{ $nvAppSection ? '#nv-app' : '#nv-intro-sec' }}" class="nv-btn nv-btn--gold" data-nv-intro><i class="fas fa-circle-play" aria-hidden="true"></i> ดูคลิปแนะนำ 2 นาที</a>
-            @if($nvAppSection)
-                <a href="#nv-app" class="nv-btn nv-btn--ghost"><i class="fab fa-android" aria-hidden="true"></i> {{ $nvApkReady ? 'โหลดแอปฟรี' : 'แอป Thai Prompt' }}</a>
+        <div data-tour="site.home.start" class="hm-hero__start">
+            <a href="{{ $hmAppSection ? '#nv-app' : '#nv-intro-sec' }}" data-nv-intro><i class="fas fa-circle-play" aria-hidden="true"></i> ดูคลิปแนะนำ{{ $hmIntro['minutes'] ? ' '.$hmIntro['minutes'] : '' }}</a>
+            @if($hmAppSection)
+                <a href="#nv-app"><i class="fab fa-android" aria-hidden="true"></i> {{ $hmApkReady ? 'โหลดแอปฟรี' : 'แอป Thai Prompt' }}</a>
             @endif
-        </div>
-    </div>
-
-    <div class="nv-g3d">
-        <div class="nv-tgrid" id="nv-svc-grid">
-            @foreach($nvServices as $i => $s)
-                <a href="{{ $s['href'] }}" class="nv-tcard nv-rv" data-i="{{ $i }}" data-name="{{ $s['th'] }}" data-say="{{ $s['say'] }}" style="--accent:{{ $s['accent'] }};--d:{{ $i }};">
-                    <span class="nv-tcard__media" aria-hidden="true">
-                        @if(! empty($s['img']))
-                            <img src="{{ $nvImg($s['img']) }}" alt="" width="720" height="360" decoding="async" @if($i >= 4) loading="lazy" @endif draggable="false">
-                        @endif
-                        @if(! empty($s['apps']))
-                            <span class="nv-tcard__apps">@foreach($s['apps'] as $app)<img src="{{ $nvImg('icons/'.$app.'.webp') }}" alt="" width="64" height="64" loading="lazy" decoding="async">@endforeach</span>
-                        @endif
-                    </span>
-                    @if(! empty($s['badge']))<span class="nv-tcard__badge">{{ $s['badge'] }}</span>@endif
-                    <span class="nv-tcard__icon" aria-hidden="true"><i class="fas {{ $s['icon'] }}"></i></span>
-                    <span class="nv-tcard__title">{{ $s['th'] }}</span>
-                    <span class="nv-tcard__en" aria-hidden="true">{{ $s['en'] }}</span>
-                    <span class="nv-tcard__body">{{ $s['desc'] }}</span>
-                    <span class="nv-tcard__foot"><span class="nv-tcard__go">{{ $s['go'] }} <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span></span>
-                    <span class="nv-tcard__sheen" aria-hidden="true"></span>
-                </a>
-            @endforeach
         </div>
     </div>
 </section>
 
-{{-- ════════ แผ่นงาช้าง 1 — สถิติ + ดีลเด็ด ════════ --}}
-<div class="nv-sheet" id="nv-deals">
-    <img class="nv-sheet__crest" src="{{ $nvImg('brand/tabbar-kanok-arch.webp') }}" alt="" aria-hidden="true" decoding="async">
-    <img class="nv-deco nv-hide-m" src="{{ $nvImg('deco/coins.webp') }}" alt="" aria-hidden="true" loading="lazy" decoding="async" style="--x:91%;--y:26px;--w:118px;--z:12;--t:8s;--dl:-2s">
-    <img class="nv-deco nv-hide-m nv-hide-t" src="{{ $nvImg('deco/lotus.webp') }}" alt="" aria-hidden="true" loading="lazy" decoding="async" style="--x:.8%;--y:62%;--w:128px;--z:9;--t:11s;--r0:-2deg;--r1:2deg">
-    <div class="nv-wrap">
-        @include('storefront.nova.app-band')
+@include('storefront.nova.near')
 
-        <div class="nv-stats">
-            <div class="nv-stat nv-rv" style="--d:0"><span class="nv-stat__ic"><i class="fas fa-bag-shopping" aria-hidden="true"></i></span><div><b>{{ number_format($nvAll) }}</b><span>สินค้าพร้อมขาย</span></div></div>
-            <div class="nv-stat nv-rv" style="--d:1"><span class="nv-stat__ic"><i class="fas fa-store" aria-hidden="true"></i></span><div><b>{{ number_format((int) ($stats['stores'] ?? 0)) }}</b><span>ร้านค้าในระบบ</span></div></div>
-            <div class="nv-stat nv-rv" style="--d:2"><span class="nv-stat__ic"><i class="fas fa-motorcycle" aria-hidden="true"></i></span><div><b>ไรเดอร์</b><span>ส่งไวในพื้นที่</span></div></div>
-            <div class="nv-stat nv-rv" style="--d:3"><span class="nv-stat__ic"><i class="fas fa-wallet" aria-hidden="true"></i></span><div><b>กระเป๋าเงิน</b><span>จ่ายไว ถอนง่าย</span></div></div>
-        </div>
+{{-- ════════ ปุ่มลัด ════════ --}}
+<nav class="hm-wrap" aria-label="บริการทั้งหมด">
+    <ul class="hm-quick" id="nv-svc-grid" data-tour="order.browse.services">
+        @foreach($hmQuick as $item)
+            <li><a href="{{ $item['href'] }}"><img src="{{ $hmImg('icons/'.$item['icon'].'.webp') }}" alt="" width="96" height="96" decoding="async" draggable="false"><span>{{ $item['label'] }}</span></a></li>
+        @endforeach
+    </ul>
+</nav>
 
-        @if($nvDeals->count() > 0)
-            <section class="nv-sec" aria-labelledby="nv-deals-title"
-                     x-data="{ end: new Date({{ \Illuminate\Support\Js::from($flashDealEndTime ?? now()->addHours(3)->toIso8601String()) }}).getTime(), h: '00', m: '00', s: '00',
-                               tick() { const d = Math.max(0, this.end - Date.now()); this.h = String(Math.floor(d / 3600000)).padStart(2, '0'); this.m = String(Math.floor(d % 3600000 / 60000)).padStart(2, '0'); this.s = String(Math.floor(d % 60000 / 1000)).padStart(2, '0'); } }"
-                     x-init="tick(); setInterval(() => tick(), 1000)">
-                <div class="nv-sec__head nv-rv">
-                    <div>
-                        <p class="nv-kicker">FLASH DEALS</p>
-                        <h2 class="nv-sec__title" id="nv-deals-title">ดีลเด็ด <em>ราคายืนยันแล้ว</em></h2>
+{{-- ════════ แบนเนอร์เลื่อน + ป้ายรับสมัคร ════════ --}}
+<section class="hm-wrap hm-show" aria-label="แนะนำบริการของไทยพร้อม">
+    <div class="hm-car" data-hm-car role="group" aria-roledescription="แบนเนอร์เลื่อน" aria-label="บริการของไทยพร้อม {{ count($hmSlides) }} เรื่อง">
+        <div class="hm-car__track" data-hm-track>
+            @foreach($hmSlides as $i => $s)
+                <article class="hm-slide" data-hm-slide aria-label="เรื่องที่ {{ $i + 1 }} จาก {{ count($hmSlides) }}">
+                    <div class="hm-slide__media" aria-hidden="true">
+                        <picture>
+                            <source media="(max-width: 639px)" srcset="{{ $hmArt($s['key'], '-m') }}">
+                            <img src="{{ $hmArt($s['key']) }}" alt="" width="1280" height="720" decoding="async" @if($i === 0) fetchpriority="high" @else loading="lazy" @endif draggable="false">
+                        </picture>
+                        @if($clip = $hmClip($s['key']))
+                            <video data-hm-clip data-src="{{ $clip }}" muted loop playsinline preload="none" disablepictureinpicture tabindex="-1"></video>
+                        @endif
                     </div>
-                    <span class="nv-timer"><span class="nv-nw">ตรวจราคารอบถัดไป</span> <b x-text="h">00</b><b x-text="m">00</b><b x-text="s">00</b>
-                        @if($flashDealCheckedAt)<span class="nv-timer__last">· ล่าสุด {{ $flashDealCheckedAt->timezone('Asia/Bangkok')->format('H:i') }} น.</span>@endif
-                    </span>
-                    <a href="{{ route('storefront.index', ['deals' => 1, 'sort_by' => 'discount']) }}" class="nv-more">ดูดีลทั้งหมด <i class="fas fa-arrow-right" aria-hidden="true"></i></a>
-                </div>
-                <div class="nv-rail">
-                    @foreach($nvDeals as $deal)
-                        <div><x-theme-v4.product-card :product="$deal" :favorited="in_array((int) $deal->id, $sfFavIds, true)" /></div>
-                    @endforeach
-                </div>
-            </section>
-        @endif
+                    <div class="hm-slide__txt">
+                        <p class="hm-tag">{{ $s['tag'] }}</p>
+                        <h2>@foreach(explode(' ', $s['title']) as $part)<span class="nv-nw">{{ $part }}</span> @endforeach</h2>
+                        <p>{{ $s['text'] }}</p>
+                        <a href="{{ $s['href'] }}" class="hm-btn hm-btn--gold hm-cover">{{ $s['cta'] }} <i class="fas fa-arrow-right" aria-hidden="true"></i></a>
+                    </div>
+                </article>
+            @endforeach
+        </div>
+        <div class="hm-car__ctl">
+            <button type="button" class="hm-round hm-car__arrow" data-hm-prev aria-label="แบนเนอร์ก่อนหน้า"><i class="fas fa-chevron-left" aria-hidden="true"></i></button>
+            <div class="hm-car__dots">
+                @foreach($hmSlides as $i => $s)
+                    <button type="button" data-hm-dot="{{ $i }}" aria-label="ดูเรื่อง {{ $s['title'] }}" @if($i === 0) aria-current="true" @endif><span></span></button>
+                @endforeach
+            </div>
+            <button type="button" class="hm-round" data-hm-pause aria-label="หยุดเลื่อนแบนเนอร์" hidden><i class="fas fa-pause" aria-hidden="true"></i></button>
+            <button type="button" class="hm-round hm-car__arrow" data-hm-next aria-label="แบนเนอร์ถัดไป"><i class="fas fa-chevron-right" aria-hidden="true"></i></button>
+        </div>
     </div>
-</div>
 
-{{-- ════════ แถบกลางคืน — หมวดหมู่สินค้า ════════ --}}
-@if($categories && $categories->count() > 0)
-    <section id="nv-cats" class="nv-night" aria-labelledby="nv-cats-title">
-        <div class="nv-bg" aria-hidden="true">
-            <div class="nv-sky"></div>
-            <div class="nv-aurora"><i class="a1"></i><i class="a2"></i><i class="a3"></i></div>
-            <div class="nv-core"></div>
-            <canvas id="nv-fx2"></canvas>
-            <div class="nv-vignette"></div>
-            <div class="nv-flash" id="nv-flash2"></div>
-        </div>
-        <img class="nv-deco nv-hide-m" src="{{ $nvImg('deco/crystal.webp') }}" alt="" aria-hidden="true" loading="lazy" decoding="async" style="--x:3%;--y:14%;--w:112px;--z:22;--t:9s;--r0:-8deg;--r1:6deg">
-        <img class="nv-deco nv-hide-m" src="{{ $nvImg('deco/crystal.webp') }}" alt="" aria-hidden="true" loading="lazy" decoding="async" style="--x:90.5%;--y:56%;--w:86px;--z:28;--t:7.5s;--dl:-4s;--r0:10deg;--r1:18deg">
-        <img class="nv-deco nv-hide-m" src="{{ $nvImg('deco/lantern.webp') }}" alt="" aria-hidden="true" loading="lazy" decoding="async" style="--x:89%;--y:9%;--w:62px;--z:12;--t:8.5s;--dl:-2s">
-        <img class="nv-deco nv-hide-m nv-hide-t" src="{{ $nvImg('deco/lotus.webp') }}" alt="" aria-hidden="true" loading="lazy" decoding="async" style="--x:3.5%;--y:70%;--w:100px;--z:16;--t:10s;--dl:-6s;--r0:-3deg;--r1:3deg">
-        <div class="nv-wrap nv-night__in">
-            <header class="nv-night__head nv-rv">
-                <p class="nv-pill"><i></i>หมวดหมู่สินค้า <b>/ SHOP BY CATEGORY</b></p>
-                <h2 class="nv-night__title" id="nv-cats-title"><span class="nv-nw">ช้อปตามหมวดหมู่</span><br><span class="nv-foil nv-nw">ที่ตอบโจทย์ทุกความต้องการ</span></h2>
-                <p class="nv-night__sub">สินค้าคัดสรรจากร้านทางการและพาร์ตเนอร์ ส่งทั่วไทย สะสมคะแนนได้ทุกคำสั่งซื้อ</p>
+    <div class="hm-tiles">
+        @foreach($hmTiles as $t)
+            <article class="hm-tile">
+                <div class="hm-tile__media" aria-hidden="true">
+                    <picture>
+                        <source media="(max-width: 639px)" srcset="{{ $hmArt($t['key'], '-m') }}">
+                        <img src="{{ $hmArt($t['key']) }}" alt="" width="1280" height="720" decoding="async" draggable="false">
+                    </picture>
+                    @if($clip = $hmClip($t['key']))
+                        <video data-hm-clip data-src="{{ $clip }}" muted loop playsinline preload="none" disablepictureinpicture tabindex="-1"></video>
+                    @endif
+                </div>
+                <div class="hm-tile__txt">
+                    <h2>@foreach(explode(' ', $t['title']) as $part)<span class="nv-nw">{{ $part }}</span> @endforeach</h2>
+                    <p>{{ $t['text'] }}</p>
+                    <a href="{{ $t['href'] }}" class="hm-btn hm-btn--navy hm-cover">{{ $t['cta'] }}</a>
+                </div>
+            </article>
+        @endforeach
+    </div>
+    <p class="hm-show__note">ภาพประกอบในแบนเนอร์สร้างด้วย AI</p>
+</section>
+
+{{-- ════════ ดีลเด็ด (มีเมื่อยืนยันราคากับปลายทางแล้วเท่านั้น) ════════ --}}
+@if($hmDeals->count() > 0)
+    <section class="hm-wrap hm-sec" id="nv-deals" aria-labelledby="hm-deals-title"
+             x-data="{ end: new Date({{ \Illuminate\Support\Js::from($flashDealEndTime ?? now()->addHours(3)->toIso8601String()) }}).getTime(), h: '00', m: '00', s: '00',
+                       tick() { const d = Math.max(0, this.end - Date.now()); this.h = String(Math.floor(d / 3600000)).padStart(2, '0'); this.m = String(Math.floor(d % 3600000 / 60000)).padStart(2, '0'); this.s = String(Math.floor(d % 60000 / 1000)).padStart(2, '0'); } }"
+             x-init="tick(); setInterval(() => tick(), 1000)">
+        <div class="hm-panel hm-panel--deal">
+            <header class="hm-head">
+                <img class="hm-head__ic" src="{{ $hmImg('icons/gift.webp') }}" alt="" width="96" height="96" loading="lazy" decoding="async">
+                <div class="hm-head__txt">
+                    <p class="hm-tag">ส่วนลด</p>
+                    <h2 id="hm-deals-title">ดีลเด็ด ราคายืนยันแล้ว</h2>
+                    <p class="hm-timer">ตรวจราคารอบถัดไปใน <b x-text="h">00</b>:<b x-text="m">00</b>:<b x-text="s">00</b>
+                        @if($flashDealCheckedAt)<span>ตรวจล่าสุด {{ $flashDealCheckedAt->timezone('Asia/Bangkok')->format('H:i') }} น.</span>@endif
+                    </p>
+                </div>
+                <div class="hm-head__act">
+                    <a href="{{ route('storefront.index', ['deals' => 1, 'sort_by' => 'discount']) }}" class="hm-btn hm-btn--line">ดูดีลทั้งหมด</a>
+                </div>
             </header>
-        </div>
-        <div class="nv-g3d">
-            <div class="nv-tgrid" id="nv-cat-grid">
-                @foreach($categories->take(12) as $ci => $cat)
-                    @php
-                        $nvKey = $nvCatKey($cat);
-                        $nvMeta = $nvKey ? $nvCatMeta[$nvKey] : null;
-                        $nvCatCover = $nvKey ? null : $sfCoverService->cover($cat);
-                        $nvCatImg = $nvKey ? $nvImg('cat/'.$nvKey.'.webp') : ($nvCatCover['urls'][0] ?? null);
-                        $nvCatCount = (int) ($cat->total_products_count ?? $cat->products_count ?? 0);
-                        $nvCatDesc = trim(strip_tags((string) ($cat->description ?? '')));
-                        $nvCatDesc = $nvCatDesc !== '' ? \Illuminate\Support\Str::limit($nvCatDesc, 80) : ($nvMeta[3] ?? 'สินค้าคัดสรรในหมวด'.$cat->name);
-                        $nvCatEn = $nvMeta[1] ?? mb_strtoupper(str_replace('-', ' · ', \Illuminate\Support\Str::limit((string) $cat->slug, 28, '')));
-                    @endphp
-                    <a href="{{ route('storefront.index', ['category' => $cat->slug]) }}" class="nv-tcard nv-rv" data-i="{{ $ci }}" data-name="หมวด{{ $cat->name }}"
-                       data-say="หมวด{{ $cat->name }}{{ $nvCatCount > 0 ? ' มี '.number_format($nvCatCount).' รายการ' : '' }} — {{ $nvCatDesc }}ค่ะ"
-                       data-go-say="ไปดูหมวด{{ $cat->name }}กันเลยค่ะ" style="--accent:{{ $nvMeta[0] ?? '#f0c96a' }};--d:{{ $ci % 4 }};">
-                        <span class="nv-tcard__media" aria-hidden="true">
-                            @if($nvCatImg)<img src="{{ $nvCatImg }}" alt="" width="720" height="360" loading="lazy" decoding="async" draggable="false">@endif
-                        </span>
-                        <span class="nv-tcard__icon" aria-hidden="true"><i class="{{ $nvMeta[2] ?? ($nvCatCover['icon'] ?? 'fas fa-tags') }}"></i></span>
-                        <span class="nv-tcard__title">{{ $cat->name }}</span>
-                        <span class="nv-tcard__en" aria-hidden="true">{{ $nvCatEn }}</span>
-                        <span class="nv-tcard__body">{{ $nvCatDesc }}</span>
-                        <span class="nv-tcard__foot">
-                            <span class="nv-tcard__go">ดูสินค้า <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
-                            @if($nvCatCount > 0)<span class="nv-tcard__meta">{{ number_format($nvCatCount) }} รายการ</span>@endif
-                        </span>
-                        <span class="nv-tcard__sheen" aria-hidden="true"></span>
-                    </a>
+            <div class="hm-rail" data-hm-rail data-tour="order.browse.deals">
+                @foreach($hmDeals as $deal)
+                    <div class="hm-rail__item"><x-theme-v4.product-card :product="$deal" :favorited="in_array((int) $deal->id, $sfFavIds, true)" /></div>
                 @endforeach
             </div>
         </div>
-        <div class="nv-night__cta nv-rv"><a href="#products" class="nv-btn nv-btn--gold nv-btn--lg">ดูสินค้าทั้งหมด <i class="fas fa-arrow-right" aria-hidden="true"></i></a></div>
     </section>
 @endif
+
+{{-- ════════ ร้าน e-commerce + หมวดหมู่ ════════ --}}
+<section class="hm-wrap hm-sec" id="hm-shop" aria-labelledby="hm-shop-title">
+    <div class="hm-panel hm-panel--shop">
+        <header class="hm-head">
+            <img class="hm-head__ic" src="{{ $hmImg('icons/bag.webp') }}" alt="" width="96" height="96" loading="lazy" decoding="async">
+            <div class="hm-head__txt">
+                <p class="hm-tag">ร้าน e-commerce</p>
+                <h2 id="hm-shop-title">ช้อปออนไลน์ ส่งทั่วไทย</h2>
+                <p>{{ $hmPicks->isNotEmpty() ? 'สินค้ายอดนิยม เรียงตามยอดขาย' : 'เลือกดูตามหมวดที่สนใจ' }}</p>
+            </div>
+            <div class="hm-head__act">
+                <a href="#products" class="hm-btn hm-btn--gold"><i class="fas fa-bag-shopping" aria-hidden="true"></i> ดูสินค้าทั้งหมด</a>
+                <a href="{{ route('storefront.stores') }}" class="hm-btn hm-btn--line">ดูร้านค้า</a>
+            </div>
+        </header>
+        @if($hmPicks->isNotEmpty())
+            <div class="hm-rail" data-hm-rail>
+                @foreach($hmPicks as $pick)
+                    <div class="hm-rail__item"><x-theme-v4.product-card :product="$pick" :favorited="in_array((int) $pick->id, $sfFavIds, true)" /></div>
+                @endforeach
+            </div>
+        @endif
+
+        @if($categories && $categories->count() > 0)
+            <div id="nv-cats" class="hm-cats">
+                <h3>เลือกตามหมวดหมู่</h3>
+                <ul data-tour="order.browse.categories">
+                    @foreach($categories->take(12) as $cat)
+                        @php
+                            $hmKey = $hmCatKey($cat);
+                            $hmCatImg = $hmKey ? $hmImg('cat/'.$hmKey.'.webp') : ($sfCoverService->cover($cat)['urls'][0] ?? null);
+                            $hmCatCount = (int) ($cat->total_products_count ?? $cat->products_count ?? 0);
+                        @endphp
+                        <li>
+                            <a href="{{ route('storefront.index', ['category' => $cat->slug]) }}">
+                                <span class="hm-cats__img" aria-hidden="true">@if($hmCatImg)<img src="{{ $hmCatImg }}" alt="" width="720" height="360" loading="lazy" decoding="async" draggable="false">@endif</span>
+                                <b>{{ $cat->name }}</b>
+                                @if($hmCatCount > 0)<small>{{ number_format($hmCatCount) }} รายการ</small>@endif
+                            </a>
+                        </li>
+                    @endforeach
+                </ul>
+            </div>
+        @endif
+    </div>
+</section>

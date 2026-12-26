@@ -9,6 +9,7 @@ use App\Models\ServiceBookingPenalty;
 use App\Models\User;
 use App\Models\UserBlock;
 use App\Models\UserTrustScore;
+use App\Models\WalletTransaction;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -183,7 +184,16 @@ class AntiAbuseService
         // คำนวณค่าปรับ
         $feeInfo = $this->calculateCancellationFee($booking);
 
-        return DB::transaction(function () use ($booking, $cancelledByType, $reason, $feeInfo) {
+        $result = DB::transaction(function () use ($booking, $cancelledByType, $reason, $feeInfo) {
+            // ล็อกแถวการจอง → ยกเลิกซ้ำพร้อมกันคืนเงินครั้งเดียว
+            $locked = ServiceBooking::whereKey($booking->id)->lockForUpdate()->first();
+            if ($locked) {
+                $booking->setRawAttributes($locked->getAttributes(), true);
+            }
+            if ($booking->status === 'cancelled') {
+                return ['success' => false, 'fee' => 0, 'message' => 'การจองนี้ถูกยกเลิกไปแล้ว'];
+            }
+
             // อัพเดท booking
             $booking->update([
                 'status' => 'cancelled',
@@ -194,8 +204,21 @@ class AntiAbuseService
             ]);
 
             // สร้าง Penalty record ถ้ามีค่าปรับ
+            $penalty = null;
             if ($feeInfo['fee'] > 0) {
-                $this->createPenalty($booking, $cancelledByType, $feeInfo);
+                $penalty = $this->createPenalty($booking, $cancelledByType, $feeInfo);
+            }
+
+            // จ่ายแล้ว → คืนเงินเข้ากระเป๋า โดยหักค่าปรับยกเลิกออกเมื่อ "ลูกค้า" เป็นฝ่ายยกเลิก
+            // (ผู้ให้บริการยกเลิก → ลูกค้าได้คืนเต็ม ค่าปรับเป็นของฝั่ง provider)
+            if ($booking->payment_status === 'paid') {
+                $deduction = ($cancelledByType === 'user' && $feeInfo['fee'] > 0) ? (float) $feeInfo['fee'] : 0.0;
+                $deducted = app(\App\Services\ServiceBookingService::class)->refundPayment($booking, $deduction);
+
+                // หักจากยอดคืนแล้ว → ปิดรายการค่าปรับว่าเรียกเก็บแล้ว (กันเก็บซ้ำ)
+                if ($penalty && $deducted > 0 && $deducted >= (float) $penalty->penalty_amount) {
+                    $penalty->markAsCharged('refund_deduction');
+                }
             }
 
             // อัพเดท Trust Score
@@ -208,6 +231,65 @@ class AntiAbuseService
                     ? 'ยกเลิกสำเร็จ ค่าปรับ ฿'.number_format($feeInfo['fee'], 2)
                     : 'ยกเลิกสำเร็จ ไม่มีค่าปรับ',
             ];
+        });
+
+        // 🔔 (2026-10-16) แจ้งอีกฝ่ายหลังยกเลิกสำเร็จ (นอกธุรกรรม)
+        if ($result['success']) {
+            app(\App\Services\ServiceBookingService::class)->notifyCancellation($booking->fresh() ?? $booking, $cancelledByType);
+        }
+
+        return $result;
+    }
+
+    /**
+     * หักค่าปรับจากกระเป๋าเงินของผู้ถูกปรับ
+     *
+     * ล็อกแถวค่าปรับไว้จนจบ กันกดซ้ำแล้วหักเงินสองรอบ
+     * หักไม่สำเร็จ = rollback ทั้งก้อน สถานะยังเป็น pending
+     *
+     * @throws \DomainException เมื่อหักไม่ได้ ข้อความแสดงให้แอดมินเห็นได้
+     */
+    public function chargePenalty(ServiceBookingPenalty $penalty): WalletTransaction
+    {
+        return DB::transaction(function () use ($penalty) {
+            $locked = ServiceBookingPenalty::whereKey($penalty->id)->lockForUpdate()->firstOrFail();
+
+            if ($locked->status !== 'pending') {
+                throw new \DomainException('ค่าปรับนี้ไม่สามารถหักได้ (สถานะ: '.$locked->status.')');
+            }
+
+            $amount = (float) $locked->penalty_amount;
+            if ($amount <= 0) {
+                throw new \DomainException('ยอดค่าปรับไม่ถูกต้อง');
+            }
+
+            $owner = $locked->penalized_type === 'provider' ? $locked->provider?->user : $locked->user;
+            $wallet = $owner?->wallet;
+
+            if ($wallet === null) {
+                throw new \DomainException('ผู้ถูกปรับยังไม่มีกระเป๋าเงิน');
+            }
+
+            if (! $wallet->isActive()) {
+                throw new \DomainException('กระเป๋าเงินของผู้ถูกปรับถูกระงับอยู่');
+            }
+
+            if ((float) $wallet->balance < $amount) {
+                throw new \DomainException('ยอดเงินในกระเป๋าของผู้ถูกปรับไม่พอ');
+            }
+
+            $transaction = app(WalletService::class)->deductForService(
+                $wallet,
+                $amount,
+                'ค่าปรับ: '.$locked->getPenaltyTypeLabel(),
+                'service_booking_penalty',
+                $locked->id,
+                ['service_booking_id' => $locked->service_booking_id]
+            );
+
+            $locked->markAsCharged('wallet', (string) $transaction->id);
+
+            return $transaction;
         });
     }
 

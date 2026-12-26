@@ -16,6 +16,9 @@ class User extends Authenticatable
     //    งานล้างข้อมูลทดสอบ/รีเซ็ตระบบที่ตั้งใจลบถาวรจริง ต้องเรียก forceDelete() เอง
     use HasApiTokens, HasFactory, Notifiable, SoftDeletes;
 
+    /** บทบาทที่ถือว่าเป็นทีมงาน (ใช้ผ่าน isStaffAccount) */
+    public const STAFF_ROLES = ['admin', 'super_admin', 'moderator'];
+
     /**
      * ฟิลด์ที่อนุญาตให้ mass assignment (ปลอดภัย)
      *
@@ -132,6 +135,7 @@ class User extends Authenticatable
         'blocked_at',            // ข้อมูล moderation ภายใน
         'blocked_reason',        // ข้อมูล moderation ภายใน
         'blocked_by',            // ข้อมูล moderation ภายใน
+        'password_is_random',    // บอกใบ้ว่าบัญชีไหนยังไม่ตั้งรหัสผ่าน
         'profile_photo_private_path', // ไรเดอร์รอบ 2: path รูปถ่ายสดบน private disk (คนอื่นเห็นได้แค่ผ่าน ProfilePhotoService::urlFor)
     ];
 
@@ -167,18 +171,21 @@ class User extends Authenticatable
 
     /**
      * Get profile picture URL or default avatar
-     * Priority: LINE picture > Uploaded picture > Default avatar
+     * Priority: Uploaded picture > LINE picture > Default avatar
      */
     public function getProfilePictureUrlAttribute(): string
     {
-        // Priority 1: Use LINE profile picture if available
-        if ($this->line_picture_url) {
-            return $this->line_picture_url;
-        }
-
-        // Priority 2: Use uploaded profile picture with cache busting
+        // Priority 1: รูปที่อัปโหลดเอง (พร้อม cache busting)
+        // 🐛 (2026-10-31) เดิมเช็ค LINE ก่อน → สมาชิกที่ผูก LINE อัปโหลดรูปใหม่แล้วรูปไม่เปลี่ยน
         if ($this->profile_picture) {
             $path = $this->profile_picture;
+
+            // บางบัญชีเก็บ URL เต็มไว้ใน profile_picture (สมัครด้วย LINE / Google / Facebook)
+            // ไม่ใช่รูปที่อัปโหลดเอง → ใช้รูป LINE ล่าสุดก่อน (profile_picture เป็นสำเนารูป LINE ตอนสมัคร
+            // ซึ่งไม่ถูกอัปเดตตอนล็อกอินครั้งหลัง) ถ้าไม่มีรูป LINE ค่อยใช้ URL ที่เก็บไว้ (Google / Facebook)
+            if (preg_match('#^https?://#i', $path)) {
+                return $this->line_picture_url ?: $path;
+            }
 
             // Check if file exists
             if (file_exists(public_path($path))) {
@@ -195,6 +202,11 @@ class User extends Authenticatable
 
                 return asset($storagePath).'?v='.$timestamp;
             }
+        }
+
+        // Priority 2: รูปจาก LINE
+        if ($this->line_picture_url) {
+            return $this->line_picture_url;
         }
 
         // Priority 3: Return default avatar based on first letter of name
@@ -215,10 +227,12 @@ class User extends Authenticatable
         return [
             'profile_photo_taken_at' => 'datetime',  // ไรเดอร์รอบ 2
             'email_verified_at' => 'datetime',
+            'email_added_at' => 'datetime',
             'blocked_at' => 'datetime',
             'blocked_by' => 'integer',
             'pdpa_deleted_at' => 'datetime',
             'password' => 'hashed',
+            'password_is_random' => 'boolean',
             'is_super_admin' => 'boolean',
             'is_hotel_admin' => 'boolean',
             'permissions' => 'array',
@@ -246,6 +260,19 @@ class User extends Authenticatable
     public function isSuperAdmin(): bool
     {
         return $this->is_super_admin === true;
+    }
+
+    /**
+     * บัญชีทีมงาน (ธง super admin หรือบทบาท admin / super_admin / moderator)
+     *
+     * นิยามเดียวของทั้งระบบ: แก้ไข ลบ ระงับบัญชีกลุ่มนี้ได้เฉพาะ super admin (UserPolicy, UserSuspensionService)
+     * ดูทั้งคอลัมน์ role และบทบาทจาก role_id เพราะผู้ใช้เก่าบางรายสองค่านี้ไม่ตรงกัน และ hasRole() เชื่อ role_id ก่อน
+     */
+    public function isStaffAccount(): bool
+    {
+        return $this->is_super_admin
+            || in_array($this->role, self::STAFF_ROLES, true)
+            || in_array($this->roleModel?->name, self::STAFF_ROLES, true);
     }
 
     /**
@@ -364,6 +391,7 @@ class User extends Authenticatable
      * และฝั่ง FB OAuth (FacebookLoginController) — แก้สูตรที่นี่ที่เดียว
      *
      * ลำดับ: คอลัมน์ facebook_psid ก่อน (backfill แล้วใน migration)
+     * → 🪪 (2026-11-03) ตาราง PSID สำรอง fortune_messenger_psids (PSID ของเพจสาขาอื่นของคนเดิม)
      * → fallback อีเมล fb_{PSID}@thaiprompt.local เผื่อแถวช่วงคาบเกี่ยว deploy
      * เฉพาะแถวที่ไม่เคยผูก OAuth เพราะบัญชีที่ OAuth สร้างใช้สูตรอีเมลเดียวกัน
      * แต่ข้างในเป็น ASID (คนละ ID space) — กัน match ข้ามคน
@@ -372,6 +400,15 @@ class User extends Authenticatable
     {
         if (\Illuminate\Support\Facades\Schema::hasColumn('users', 'facebook_psid')) {
             $user = static::where('facebook_psid', $psid)->first();
+            if ($user) {
+                return $user;
+            }
+        }
+
+        // PSID สำรอง (ลูกค้าคนเดิมทักจากเพจสาขาอื่น) — คนเดียว = บัญชีเดียว ข้ามสาขา
+        $aliasOwnerId = \App\Models\FortuneMessengerPsid::ownerIdOf($psid);
+        if ($aliasOwnerId !== null) {
+            $user = static::find($aliasOwnerId);
             if ($user) {
                 return $user;
             }
@@ -451,7 +488,29 @@ class User extends Authenticatable
      */
     public function wallet()
     {
-        return $this->hasOne(Wallet::class);
+        return $this->hasOne(Wallet::class)->where('type', Wallet::TYPE_PERSONAL);
+    }
+
+    /**
+     * กระเป๋าร้านตลาดไทยพร้อม (มีเมื่อร้านเริ่มมีเงินเข้า/ออก — สร้างผ่าน WalletService::getOrCreateMarketWallet)
+     */
+    public function marketWallet()
+    {
+        return $this->hasOne(Wallet::class)->where('type', Wallet::TYPE_MARKET);
+    }
+
+    /** กระเป๋าร้าน e-commerce */
+    public function shopWallet()
+    {
+        return $this->hasOne(Wallet::class)->where('type', Wallet::TYPE_SHOP);
+    }
+
+    /**
+     * กระเป๋าไรเดอร์ (มีเมื่อเริ่มมีเงินเข้า/ออก — สร้างผ่าน WalletService::getOrCreateRiderWallet)
+     */
+    public function riderWallet()
+    {
+        return $this->hasOne(Wallet::class)->where('type', Wallet::TYPE_RIDER);
     }
 
     /**
@@ -479,19 +538,19 @@ class User extends Authenticatable
     }
 
     /**
-     * โปรไฟล์นักพัฒนาซอฟต์แวร์ (ถ้าเป็นนักพัฒนา)
-     */
-    public function developerProfile()
-    {
-        return $this->hasOne(DeveloperProfile::class);
-    }
-
-    /**
      * คำสั่งซื้อทั้งหมดของผู้ใช้
      */
     public function orders()
     {
         return $this->hasMany(Order::class);
+    }
+
+    /**
+     * รายการขายหน้าร้านที่ผู้ใช้เป็นลูกค้า
+     */
+    public function posTransactions()
+    {
+        return $this->hasMany(PosTransaction::class, 'customer_id');
     }
 
     /**
@@ -683,63 +742,23 @@ class User extends Authenticatable
     }
 
     /**
-     * Accounting System Relationships
+     * 🎓 ใบรับรอง "ผ่านการอบรม" ของห้องเรียน (สูงสุด 1 ใบต่อบทบาท seller/rider/buyer)
+     *
+     * eager-load ไว้ก่อน (with('classroomCertifications')) แล้ว TrainingBadge::for() จะไม่ยิง query เพิ่ม
      */
-
-    /**
-     * Get accounting settings for the user
-     */
-    public function accountingSettings()
+    public function classroomCertifications()
     {
-        return $this->hasOne(\App\Models\AccountingSetting::class);
+        return $this->hasMany(ClassroomCertification::class);
     }
 
     /**
-     * Get accounting companies for the user
+     * ส่งอีเมลลิงก์ตั้งรหัสผ่านใหม่เป็นภาษาไทย (ลืมรหัสผ่าน — ข้อ 13, 2026-12-19)
+     *
+     * @param  string  $token
      */
-    public function accountingCompanies()
+    public function sendPasswordResetNotification($token): void
     {
-        return $this->hasMany(\App\Models\AccountingCompany::class);
-    }
-
-    /**
-     * Get accounting contacts for the user
-     */
-    public function accountingContacts()
-    {
-        return $this->hasMany(\App\Models\AccountingContact::class);
-    }
-
-    /**
-     * Get accounting products for the user
-     */
-    public function accountingProducts()
-    {
-        return $this->hasMany(\App\Models\AccountingProduct::class);
-    }
-
-    /**
-     * Get accounting invoices for the user
-     */
-    public function accountingInvoices()
-    {
-        return $this->hasMany(\App\Models\AccountingInvoice::class);
-    }
-
-    /**
-     * Get accounting expenses for the user
-     */
-    public function accountingExpenses()
-    {
-        return $this->hasMany(\App\Models\AccountingExpense::class);
-    }
-
-    /**
-     * Get FlowAccount connection for the user
-     */
-    public function flowAccountConnection()
-    {
-        return $this->hasOne(\App\Models\AccountingFlowaccountConnection::class);
+        $this->notify(new \App\Notifications\ResetPasswordThai($token));
     }
 
     /**
@@ -783,7 +802,8 @@ class User extends Authenticatable
      */
     public function getUnreadNotificationsCountAttribute(): int
     {
-        return $this->notifications()->unread()->notExpired()->count();
+        // ไม่นับรายการที่เก็บถาวรแล้ว (หน้ารายการก็ซ่อนไว้ ตัวเลขกระดิ่งจะได้ตรงกัน)
+        return $this->notifications()->unread()->active()->notExpired()->count();
     }
 
     /**
@@ -1111,42 +1131,6 @@ class User extends Authenticatable
         return $this->hasMany(\App\Models\MarketplaceCommission::class);
     }
 
-    // =========================================
-    // Forum Relationships - ความสัมพันธ์กับฟอรั่ม
-    // =========================================
-
-    /**
-     * กระทู้ฟอรั่มที่ user สร้าง
-     *
-     * @return \Illuminate\Database\Eloquent\Relations\HasMany
-     */
-    public function forumThreads()
-    {
-        return $this->hasMany(\App\Models\ForumThread::class);
-    }
-
-    /**
-     * โพสต์ฟอรั่มที่ user เขียน
-     *
-     * @return \Illuminate\Database\Eloquent\Relations\HasMany
-     */
-    public function forumPosts()
-    {
-        return $this->hasMany(\App\Models\ForumPost::class);
-    }
-
-    /**
-     * ถ้วยรางวัลฟอรั่มที่ user ได้รับ
-     *
-     * @return \Illuminate\Database\Eloquent\Relations\BelongsToMany
-     */
-    public function forumTrophies()
-    {
-        return $this->belongsToMany(\App\Models\ForumTrophy::class, 'user_forum_trophies')
-            ->withPivot('awarded_at', 'awarded_by')
-            ->withTimestamps();
-    }
-
     /**
      * Get active MLM membership for a specific plan
      */
@@ -1354,46 +1338,6 @@ class User extends Authenticatable
     }
 
     /**
-     * Game System Relationships
-     */
-
-    /**
-     * Get user's game progress
-     */
-    public function gameProgress()
-    {
-        return $this->hasMany(UserGameProgress::class);
-    }
-
-    /**
-     * Get user's game skins
-     */
-    public function gameSkins()
-    {
-        return $this->belongsToMany(GameSkin::class, 'user_game_skins', 'user_id', 'skin_id')
-            ->withTimestamps()
-            ->withPivot(['purchase_price', 'purchased_at']);
-    }
-
-    /**
-     * Get user's game achievements
-     */
-    public function achievements()
-    {
-        return $this->belongsToMany(GameAchievement::class, 'user_achievements', 'user_id', 'achievement_id')
-            ->withTimestamps()
-            ->withPivot('unlocked_at');
-    }
-
-    /**
-     * Get user's game transactions
-     */
-    public function gameTransactions()
-    {
-        return $this->hasMany(GameTransaction::class);
-    }
-
-    /**
      * Generate a unique member number
      */
     public static function generateMemberNumber(): string
@@ -1402,8 +1346,11 @@ class User extends Authenticatable
         $startingNumber = config('member.starting_number', 1);
         $padding = config('member.padding', 5);
 
-        // Get the last member number
-        $lastUser = static::whereNotNull('member_number')
+        // ดึงเลขสมาชิกล่าสุด — รวมบัญชีที่ถูก soft-delete ด้วย (เลขยังจองอยู่ใน unique index)
+        // 🐛 Fix 2026-12-17: เดิมมองไม่เห็นแถวที่ลบแล้ว → บัญชีที่ถูกลบถือ MEM01410 ไว้
+        // ทุกการสมัครใหม่ได้เลขเดิมแล้วชน users_member_number_unique → สมัครไม่ผ่าน สายงานไม่ต่อ
+        $lastUser = static::withTrashed()
+            ->whereNotNull('member_number')
             ->orderBy('id', 'desc')
             ->first();
 
@@ -1418,8 +1365,8 @@ class User extends Authenticatable
         // Generate member number with padding
         $memberNumber = $prefix.str_pad($nextNumber, $padding, '0', STR_PAD_LEFT);
 
-        // Ensure uniqueness
-        while (static::where('member_number', $memberNumber)->exists()) {
+        // กันซ้ำ — เช็ครวมแถวที่ถูกลบด้วย ให้ตรงกับ unique index จริงใน DB
+        while (static::withTrashed()->where('member_number', $memberNumber)->exists()) {
             $nextNumber++;
             $memberNumber = $prefix.str_pad($nextNumber, $padding, '0', STR_PAD_LEFT);
         }
@@ -1442,6 +1389,11 @@ class User extends Authenticatable
             // ⚠️ LOCK THEME TO ARROW-X ONLY
             // บังคับให้ theme เป็น arrow-x เสมอ
             $user->menu_theme_preference = 'arrow-x';
+
+            // 🔑 สมัครผ่าน LINE ด้วยอีเมลที่ระบบตั้งให้ = รหัสผ่านก็เป็นค่าสุ่มที่เจ้าของไม่รู้
+            if ($user->line_user_id && ! $user->isDirty('password_is_random') && ! \App\Support\AccountEmail::isDeliverable($user->email)) {
+                $user->password_is_random = true;
+            }
         });
 
         static::saving(function ($user) {
@@ -1449,6 +1401,21 @@ class User extends Authenticatable
             // ป้องกันการเปลี่ยน theme เป็นอย่างอื่น
             if ($user->isDirty('menu_theme_preference') && $user->menu_theme_preference !== 'arrow-x') {
                 $user->menu_theme_preference = 'arrow-x';
+            }
+
+            // 🔑 รหัสผ่านถูกเปลี่ยนไม่ว่าทางไหน (ลืมรหัสผ่าน, แอดมินตั้งให้, เปลี่ยนเอง) = มีคนรู้รหัสแล้ว ครั้งต่อไปต้องกรอกรหัสเดิม
+            if ($user->exists && $user->password_is_random && $user->isDirty('password') && ! $user->isDirty('password_is_random')) {
+                $user->password_is_random = false;
+            }
+        });
+
+        // 🎁 (2026-12-23) เจ้าของร้าน e-commerce ยืนยันตัวตนผ่าน (kyc_status → approved ทุกทางที่อนุมัติ) → ร้านที่อนุมัติไว้ก่อนแล้ว
+        //    เริ่มนับเดือนฟรีค่า GP ตอนนี้ · ทำหลัง commit ไม่ล็อกแถวซ้อนกับการอนุมัติ (ร้านตลาดไทยพร้อมไม่ต้องยืนยันตัวตน เริ่มนับตอนร้านขายได้)
+        static::updated(function ($user) {
+            if ($user->wasChanged('kyc_status') && $user->kyc_status === 'approved') {
+                \Illuminate\Support\Facades\DB::afterCommit(
+                    fn () => app(\App\Services\Pricing\NewShopGpFree::class)->grantStoresOf($user)
+                );
             }
         });
 

@@ -15,7 +15,7 @@
 
             <h1 class="text-7xl md:text-8xl font-black mb-6 leading-tight animate-fade-in-up">
                 <span class="text-transparent bg-clip-text bg-gradient-to-r from-purple-300 via-blue-300 to-indigo-300">
-                    แผนการตลาด MLM
+                    แผนการตลาดสายงาน
                 </span>
             </h1>
 

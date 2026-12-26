@@ -203,7 +203,7 @@ class CustomerPersonaService
 
         // 🚩 (2026-05-25) Critical keyword → throttle สั้นลง 30→10 min
         //   เคสจริง conv 4936: "เคยคิดฆ่าตัวตาย 3 ครั้ง" / "กินยานอนหลับจนดื้อยา"
-        //   → ระบบต้อง flag เร็ว เพื่อปรับ tone ตอบ + แนะ 1323/1669
+        //   → ระบบต้อง flag เร็ว เพื่อปรับ tone ตอบเป็นปลอบเบา ๆ
         $isCritical = $this->hasCriticalKeyword($messageText);
         $throttleTtl = $isCritical
             ? self::EXTRACTION_THROTTLE_TTL_CRITICAL
@@ -743,39 +743,6 @@ class CustomerPersonaService
         ];
 
         foreach ($critical as $kw) {
-            if (mb_strpos($lower, mb_strtolower($kw)) !== false) {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
-    /**
-     * 🤍 (2026-06-03) ตรวจ "สัญญาณคิดสั้น/ทำร้ายตัวเอง/หมดหวัง" เฉพาะข้อความปัจจุบัน
-     *
-     * แคบกว่า hasCriticalKeyword() มาก — ❌ ตัดคำหยาบ/โดนโกง/troll ออกทั้งหมด
-     * (คนโกรธ/โดนหลอก/บ่น ≠ คนคิดสั้น — ห้ามยื่นสายด่วนใจให้จนรู้สึกถูกตราหน้าว่า "โรคจิต")
-     *
-     * ใช้ gate การแสดงเบอร์ 1323 ให้ออกเฉพาะตอนวิกฤตจริงในเทิร์นนั้น
-     * (ดู FortuneCustomerPersona::buildRiskGuidanceLines)
-     */
-    public function hasSelfHarmSignal(string $text): bool
-    {
-        $lower = mb_strtolower(trim($text));
-        if ($lower === '') {
-            return false;
-        }
-
-        // เฉพาะสัญญาณทำร้ายตัวเอง / สิ้นหวังหนัก — ไม่รวมคำหยาบ / scam / ขี้บ่น
-        $signals = [
-            'ฆ่าตัวตาย', 'ฆ่าตัวเอง', 'อยากตาย', 'ไม่อยากอยู่', 'ไม่อยากมีชีวิต',
-            'อยากจบชีวิต', 'จบชีวิต', 'ปลิดชีพ', 'ทำร้ายตัวเอง', 'ทําร้ายตัวเอง',
-            'กรีดข้อมือ', 'กินยาตาย', 'กระโดดตึก', 'ผูกคอ',
-            'หมดหวัง', 'สิ้นหวัง', 'ไม่ไหวแล้ว', 'อยู่ไปก็เท่านั้น', 'หายไปจากโลก',
-        ];
-
-        foreach ($signals as $kw) {
             if (mb_strpos($lower, mb_strtolower($kw)) !== false) {
                 return true;
             }

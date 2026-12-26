@@ -2,12 +2,15 @@
 
 namespace App\Services;
 
+use App\Events\Marketplace\RiderAbandonedJob;
 use App\Exceptions\RiderJobException;
 use App\Models\DeliveryHandover;
 use App\Models\Rider;
 use App\Models\RiderJob;
 use App\Models\User;
 use App\Models\Wallet;
+use App\Services\Rider\RiderDepositService;
+use App\Support\TransactionGuard;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -29,6 +32,9 @@ use Illuminate\Support\Str;
  */
 class RiderJobService
 {
+    /** กดออกเดินทางภายในกี่วินาทีหลังรับงาน = ถือว่าต่อเนื่องกัน ไม่แจ้ง "กำลังไปรับของ" ซ้ำ */
+    private const PICKING_UP_NOTICE_GAP_SECONDS = 60;
+
     public function __construct(
         private readonly DeliveryFeeCalculator $config,
         private readonly RiderEarningService $earnings,
@@ -42,13 +48,15 @@ class RiderJobService
     /**
      * ไรเดอร์กดรับงาน
      *
-     * ไรเดอร์รอบ 2: ตัดสินตอนนี้ว่างานต้อง "สแกนส่งมอบ" หรือไม่ (RiderJob::handoverRequiredOnAccept)
+     * ไรเดอร์รอบ 2: ตัดสินตอนนี้ว่างานต้อง "สแกนส่งมอบ" หรือไม่ (RiderJob::handoverRequiredOnAccept — ไม่ขึ้นกับ build แอปแล้ว)
+     * (2026-10-13) ไรเดอร์รับงานได้ผ่านแอปเท่านั้น — หน้าเว็บ/LINE ถูกปิดที่ช่องทางของตัวเอง, API บังคับ X-App-Build ≥ rider.min_app_build
+     * ด่าน eKYC อยู่ใน Rider::onlineBlockReason → ยังไม่ยืนยันตัวตน = 422 KYC_REQUIRED ทุกช่องทาง
      *
-     * @param  int|null  $riderAppBuild  build ของแอปไรเดอร์ (header X-App-Build) — หน้าเว็บ/LINE/แอปเก่า = null → ส่งของแบบเดิม
+     * ออเดอร์ต้นทางถูกยกเลิก/คืนเงินแล้ว → 409 SOURCE_NOT_DISPATCHABLE (ตรวจหลังล็อกแถวออเดอร์)
      *
-     * @throws RiderJobException JOB_TAKEN|NOT_ELIGIBLE|HAS_ACTIVE_JOB|INSUFFICIENT_COD_CREDIT|SELF_ORDER
+     * @throws RiderJobException JOB_TAKEN|NOT_ELIGIBLE|KYC_REQUIRED|HAS_ACTIVE_JOB|INSUFFICIENT_COD_CREDIT|SELF_ORDER|SOURCE_NOT_DISPATCHABLE
      */
-    public function accept(RiderJob $job, Rider $rider, ?int $riderAppBuild = null): RiderJob
+    public function accept(RiderJob $job, Rider $rider): RiderJob
     {
         $rider->refresh();
         $job->refresh();
@@ -62,7 +70,16 @@ class RiderJobService
             throw RiderJobException::jobTaken();
         }
 
+        // ไรเดอร์ที่คืนงานนี้ไปแล้วรับซ้ำไม่ได้ — หน้ารายการงาน/หน้ารายละเอียดซ่อนงานนี้จากเขาอยู่แล้ว
+        // แต่ปุ่มรับงานเรียก service ตรงๆ เดิมจึงยิงรับซ้ำได้ (รับ → คืน → รับ วนจนงานค้าง)
+        if (in_array((int) $rider->id, $job->releasedRiderIds(), true)) {
+            throw RiderJobException::jobTaken();
+        }
+
         $this->assertRiderCanAccept($rider);
+
+        // 🛡️ วงเงินจากเงินประกัน (2026-12-17): บิลรวมเกิน N เท่าของเงินประกันที่วางแล้วรับไม่ได้ (บิลเล็กรับได้ทุกคน)
+        app(RiderDepositService::class)->assertCanTakeJob($rider, $job);
 
         if (in_array((int) $rider->user_id, $job->partyUserIds(), true)) {
             throw RiderJobException::selfOrder();
@@ -80,12 +97,23 @@ class RiderJobService
 
         $this->assertWithinPickupRadius($job, $rider);
 
-        $accepted = DB::transaction(function () use ($job, $rider, $riderAppBuild) {
+        $accepted = DB::transaction(function () use ($job, $rider) {
+            // ล็อกออเดอร์ต้นทางเป็นอันดับแรก (ออเดอร์ → ไรเดอร์ → วอลเลต → งาน) ให้ลำดับตรงกับทางยกเลิกออเดอร์
+            // (Order::cancel ล็อกออเดอร์ → cancelJobsForSource ล็อกงาน → refreshAvailabilityAfterJob เขียนแถวไรเดอร์)
+            // ล็อกไรเดอร์ก่อนแล้วค่อยรอออเดอร์ = ล็อกไขว้กัน → deadlock
+            // ออเดอร์ต้นทางถูกยกเลิก/คืนเงินไปแล้ว (เช่น ยกเลิกพร้อมกับที่ไรเดอร์กดรับ หรือปิดงานค้างไม่สำเร็จ)
+            // → ห้ามรับงาน ไม่งั้นไรเดอร์วิ่งไปรับของของออเดอร์ที่คืนเงินผู้ซื้อแล้ว
+            if ($this->sourceClosedLocked($job)) {
+                Log::warning('RiderJob: accept refused, source order closed', ['job_id' => $job->id, 'rider_id' => $rider->id]);
+
+                throw RiderJobException::sourceClosed();
+            }
+
             /** @var Rider $lockedRider */
             $lockedRider = Rider::whereKey($rider->id)->lockForUpdate()->firstOrFail();
 
             if ($reason = $lockedRider->onlineBlockReason()) {
-                throw RiderJobException::notEligible($reason['message'], $reason['code']);
+                throw RiderJobException::fromBlockReason($reason, $lockedRider);
             }
 
             // อ่านแบบล็อก (เห็นข้อมูลล่าสุดที่ commit แล้ว) → กดรับ 2 งานพร้อมกันจะผ่านได้งานเดียว
@@ -104,7 +132,16 @@ class RiderJobService
 
             $this->assertCodCredit($job, $lockedRider);
 
-            $attempts = $job->dispatch_attempts ?? [];
+            // อ่านประวัติการเสนองานแบบล็อก (แถวเดียวกับที่ UPDATE ด้านล่างล็อกอยู่แล้ว — ลำดับล็อกไม่เปลี่ยน)
+            // เดิมใช้ค่าที่อ่านไว้ก่อนเข้า transaction: ถ้ามีการคืนงาน/เสนองานรอบใหม่แทรกเข้ามา
+            // UPDATE จะเขียนทับประวัติด้วยค่าเก่า ทำให้รายการ "คืนงานแล้ว" หาย
+            /** @var RiderJob|null $lockedJob */
+            $lockedJob = RiderJob::whereKey($job->id)->lockForUpdate()->first();
+            if (! $lockedJob || in_array((int) $lockedRider->id, $lockedJob->releasedRiderIds(), true)) {
+                throw RiderJobException::jobTaken();
+            }
+
+            $attempts = $lockedJob->dispatch_attempts ?? [];
             $marked = false;
             foreach ($attempts as &$attempt) {
                 if ((int) ($attempt['rider_id'] ?? 0) === (int) $lockedRider->id && ($attempt['status'] ?? null) === 'pending') {
@@ -135,8 +172,9 @@ class RiderJobService
             $query->where(fn ($q) => $q->whereNull('preferred_until')->orWhere('preferred_until', '<=', now())->orWhere('preferred_rider_id', $lockedRider->id));
 
             $updated = $query->update([
-                // ไรเดอร์รอบ 2: สแกนส่งมอบเฉพาะเมื่อผู้ซื้อและไรเดอร์ใช้แอปรุ่นที่มีหน้าส่งมอบ (ไม่งั้นใช้ปุ่มส่งของแบบเดิม)
-                'handover_required' => $job->handoverRequiredOnAccept($riderAppBuild),
+                // ไรเดอร์รอบ 2: งานที่มีออเดอร์ต้นทาง + เปิด rider.handover_enabled = ต้องสแกนส่งมอบเสมอ
+                // (ผู้ซื้อที่ไม่มีแอปใช้ทางสำรองรูป 2 รอบ + ปลดเงินอัตโนมัติ)
+                'handover_required' => $job->handoverRequiredOnAccept(),
                 'rider_id' => $lockedRider->id,
                 'status' => 'accepted',
                 'accepted_at' => now(),
@@ -173,8 +211,12 @@ class RiderJobService
 
     /**
      * ไรเดอร์คืนงาน (ก่อนรับของเท่านั้น) → งานกลับเป็น pending แล้วกระจายใหม่
+     *
+     * นับเป็นการยกเลิกงานของไรเดอร์ (riders.cancelled_jobs) + ยิง RiderAbandonedJob หลัง commit
+     *
+     * @param  string  $abandonReason  RiderAbandonedJob::REASON_* (released = ไรเดอร์กดเอง · gps_lost = ระบบคืนให้เพราะ GPS หาย)
      */
-    public function release(RiderJob $job, Rider $rider, string $reason): RiderJob
+    public function release(RiderJob $job, Rider $rider, string $reason, string $abandonReason = RiderAbandonedJob::REASON_RELEASED): RiderJob
     {
         $reason = trim($reason) !== '' ? mb_substr(trim($reason), 0, 255) : 'ไรเดอร์คืนงาน';
 
@@ -215,11 +257,83 @@ class RiderJobService
             return $fresh;
         }
 
-        Log::info('RiderJob: released', ['job_id' => $fresh->id, 'rider_id' => $rider->id, 'reason' => $reason]);
+        Log::info('RiderJob: released', ['job_id' => $fresh->id, 'rider_id' => $rider->id, 'reason' => $reason, 'by' => $abandonReason]);
 
-        $this->afterBackToQueue($fresh, 'released');
+        $this->afterBackToQueue($fresh, $abandonReason === RiderAbandonedJob::REASON_GPS_LOST ? 'gps_released' : 'released');
+
+        // ระบบคะแนนไรเดอร์ (รอบหน้า) ฟัง event นี้ — ห้ามให้ listener ทำการคืนงานล้ม
+        try {
+            RiderAbandonedJob::dispatch((int) $fresh->id, (int) $rider->id, $abandonReason);
+        } catch (\Throwable $e) {
+            Log::warning('RiderJob: RiderAbandonedJob listener failed', ['job_id' => $fresh->id, 'error' => $e->getMessage()]);
+        }
 
         return $fresh->fresh();
+    }
+
+    /**
+     * กติกาตัดเวลา (2026-10-13): ไรเดอร์รับงานแล้ว GPS หายเกิน rider.gps_lost_release_minutes ก่อนรับของ
+     * → ระบบคืนงานเข้าคิวแทนไรเดอร์ (ทางเดียวกับไรเดอร์กดคืนงาน: นับ cancelled_jobs · ไม่เสนองานนี้ให้คนเดิมอีก)
+     * แจ้งไรเดอร์ + ผู้ซื้อ + ร้าน (in-app/Expo push — ห้าม LINE push)
+     *
+     * ตรวจซ้ำหลังล็อก: ไรเดอร์รับของไปแล้ว/งานจบ/ไม่ใช่ไรเดอร์คนเดิม → ไม่ทำอะไร (คืน null)
+     */
+    public function releaseForGpsLoss(RiderJob $job, int $minutes): ?RiderJob
+    {
+        $job->refresh();
+        $rider = $job->rider_id ? Rider::find($job->rider_id) : null;
+
+        if (! $rider || ! in_array($job->status, ['accepted', 'picking_up'], true)) {
+            return null;
+        }
+
+        // ไรเดอร์อาจออกเงินซื้อของไปแล้ว (ฝากซื้อ) → ไม่ดึงงานคืนเอง แอดมินได้แจ้งเตือนเมื่อค้างนาน
+        $source = $job->deliverableSource();
+        if ($source && method_exists($source, 'riderHoldsDuringGpsLoss') && $source->riderHoldsDuringGpsLoss()) {
+            return null;
+        }
+
+        // ตรวจซ้ำด้วยข้อมูลล่าสุด: ตำแหน่งเพิ่งเข้ามา / เพิ่งรับงาน → GPS ไม่ได้หายครบเวลา
+        $cutoff = now()->subMinutes($minutes);
+        foreach ([$rider->last_location_update, $job->accepted_at] as $signal) {
+            if ($signal !== null && $signal->gt($cutoff)) {
+                return null;
+            }
+        }
+
+        $releasesBefore = (int) $job->release_count;
+
+        try {
+            $fresh = $this->release(
+                $job,
+                $rider,
+                "GPS ขาดการเชื่อมต่อเกิน {$minutes} นาทีก่อนรับของ ระบบคืนงานอัตโนมัติ",
+                RiderAbandonedJob::REASON_GPS_LOST
+            );
+        } catch (RiderJobException $e) {
+            // ไรเดอร์เพิ่งกดรับของ/งานถูกยกเลิกพอดี → ไม่ต้องคืนงาน
+            Log::info('RiderJob: GPS release skipped', ['job_id' => $job->id, 'code' => $e->errorCode]);
+
+            return null;
+        }
+
+        // คำขออื่นคืนงานไปก่อนแล้ว (ไม่ได้เปลี่ยนจริงรอบนี้) → ไม่แจ้งซ้ำ
+        if ($fresh->status !== 'pending' || $fresh->rider_id !== null || (int) $fresh->release_count <= $releasesBefore) {
+            return null;
+        }
+
+        // GPS ยังไม่กลับ → ปิดรับงานไว้ก่อน (ไม่ให้ระบบเสนองานอื่นให้ไรเดอร์ที่ติดต่อไม่ได้) ไรเดอร์เปิดรับงานใหม่เองในแอป
+        Rider::whereKey($rider->id)->where('availability', 'online')->update(['availability' => 'offline']);
+
+        $this->notifier->notifyRider(
+            $rider,
+            $fresh,
+            'งานถูกคืนอัตโนมัติ',
+            "ระบบไม่ได้รับตำแหน่งของคุณเกิน {$minutes} นาที งาน #{$fresh->job_number} จึงถูกส่งต่อให้ไรเดอร์คนอื่น และนับเป็นการยกเลิกงาน เปิด GPS แล้วกดเปิดรับงานใหม่ในแอปได้เลย",
+            'gps_released'
+        );
+
+        return $fresh;
     }
 
     // =====================================================
@@ -233,7 +347,11 @@ class RiderJobService
     {
         [$fresh, $changed] = $this->transition($job, 'picking_up', $rider);
 
-        if ($changed) {
+        // แอปรุ่นใหม่รับงานแล้วเปิดแผนที่ไปร้านทันที (picking_up ตามหลัง accepted ไม่กี่วินาที)
+        // ข้อความ "รับงานแล้ว กำลังไปรับของ" เพิ่งส่งไป → ไม่แจ้งซ้ำ (เสียงแจ้งเตือนอันที่สองจะทับเสียงน้องพร้อมของร้าน)
+        $justAccepted = $fresh->accepted_at?->gt(now()->subSeconds(self::PICKING_UP_NOTICE_GAP_SECONDS)) ?? false;
+
+        if ($changed && ! $justAccepted) {
             $this->notifier->notifyParties($fresh->partyUserIds(), $fresh, 'picking_up');
         }
 
@@ -241,7 +359,12 @@ class RiderJobService
     }
 
     /**
-     * ไรเดอร์รับของแล้ว (รูปยืนยันไม่บังคับ)
+     * ไรเดอร์รับของแล้ว (รูปยืนยันไม่บังคับ) — ปุ่ม "รับของแล้ว" แบบเดิม
+     *
+     * (2026-12-17) งานที่ต้องสแกนรับของที่ร้าน (RiderJob::pickupScanRequired) → 409 PICKUP_SCAN_REQUIRED
+     * ไรเดอร์ต้องสแกน QR/กรอกรหัสของร้านผ่าน PickupScanService แทน
+     *
+     * @throws RiderJobException PICKUP_SCAN_REQUIRED|INVALID_TRANSITION|NOT_YOUR_JOB
      */
     public function markPickedUp(RiderJob $job, Rider $rider, ?UploadedFile $photo = null): RiderJob
     {
@@ -250,11 +373,21 @@ class RiderJobService
             return $job;
         }
 
+        // ตรวจเจ้าของงานก่อน (ไรเดอร์คนอื่นได้ NOT_YOUR_JOB เหมือนเดิม ไม่ใช่ข้อความให้ไปสแกน)
+        if ((int) $job->rider_id !== (int) $rider->id) {
+            throw RiderJobException::notYourJob();
+        }
+
+        if ($job->pickupScanRequired()) {
+            throw RiderJobException::pickupScanRequired();
+        }
+
         $path = $this->storePhoto($photo, $job, 'pickup_proof', false);
 
         try {
             [$fresh, $changed] = $this->transition($job, 'picked_up', $rider, function (RiderJob $locked) use ($path) {
                 $locked->picked_up_at = now();
+                $locked->pickup_method = 'button';
                 if ($path) {
                     $locked->pickup_proof_image = $path;
                 }
@@ -272,6 +405,51 @@ class RiderJobService
         }
 
         return $fresh;
+    }
+
+    /**
+     * รับของแล้วหลังยืนยันตัวตนกับร้านสำเร็จ (สแกน QR/กรอกรหัสของร้าน) หรือแอดมินบังคับรับของแทน (2026-12-17)
+     *
+     * ผู้เรียก (PickupScanService) ตรวจ QR/รหัส/รัศมีมาแล้ว — ที่นี่เปลี่ยนสถานะแบบเดียวกับ markPickedUp
+     * (ล็อกแถวงาน · picked_up_at · hook ออเดอร์ · แจ้งทุกฝ่าย · สร้างแถวส่งมอบ) กดซ้ำ = ได้ผลเดิม
+     *
+     * @param  Rider|null  $rider  ไรเดอร์ผู้สแกน (null = แอดมินบังคับ ข้ามการตรวจเจ้าของงาน)
+     * @param  string  $method  qr | code | admin
+     * @param  int|null  $distanceM  ระยะไรเดอร์ถึงจุดรับของตอนสแกน (เมตร)
+     * @param  callable(RiderJob): void|null  $assertLocked  ตรวจซ้ำหลังล็อกแถวงาน (เช่น สถานะยังรับของได้)
+     * @return array{0: RiderJob, 1: bool} [งานล่าสุด, เปลี่ยนจริงหรือไม่]
+     *
+     * @throws RiderJobException INVALID_TRANSITION|NOT_YOUR_JOB
+     */
+    public function markPickedUpVerified(RiderJob $job, ?Rider $rider, string $method, ?int $distanceM = null, ?callable $assertLocked = null): array
+    {
+        [$fresh, $changed] = $this->transition(
+            $job,
+            'picked_up',
+            $rider,
+            function (RiderJob $locked) use ($method, $distanceM, $assertLocked) {
+                if ($assertLocked) {
+                    $assertLocked($locked);
+                }
+
+                $locked->picked_up_at = now();
+                $locked->pickup_method = $method;
+                $locked->pickup_distance_m = $distanceM;
+                // ใช้รหัส/QR รอบนี้แล้ว → ล้างตัวนับครั้งผิด
+                $locked->pickup_code_attempts = 0;
+                $locked->pickup_code_locked_until = null;
+            },
+            // กดซ้ำหลังรับของแล้ว (ไรเดอร์คนเดิม) → ไม่ทำซ้ำ
+            fn (RiderJob $locked) => $locked->status === 'picked_up'
+                && ($rider === null || (int) $locked->rider_id === (int) $rider->id),
+        );
+
+        if ($changed) {
+            $this->notifier->notifyParties($fresh->partyUserIds(), $fresh, 'picked_up');
+            $this->ensureHandoverQuietly($fresh);
+        }
+
+        return [$fresh, $changed];
     }
 
     /**
@@ -323,15 +501,30 @@ class RiderJobService
 
         try {
             $completed = DB::transaction(function () use ($job, $rider, $path, $cod, $validPoint, $lat, $lng, $graceMinutes) {
+                // ล็อกออเดอร์ต้นทางก่อนแถวงาน (ลำดับเดียวกับ accept และทางยกเลิกออเดอร์: ออเดอร์ → งาน)
+                // ออเดอร์ถูกยกเลิก/คืนเงินไปแล้ว (เช่น ยกเลิกพร้อมกับที่ไรเดอร์กดรับของ งานจึงไม่ถูกปิดตาม)
+                // → ห้ามปิดงานเป็นส่งสำเร็จ ไม่งั้นไรเดอร์ได้ค่าวิ่งและออเดอร์ที่คืนเงินแล้วถูกเปลี่ยนเป็นส่งถึง
+                $sourceClosed = $this->sourceClosedLocked($job);
+
                 $locked = $this->lockJob($job);
 
                 if ((int) $locked->rider_id !== (int) $rider->id) {
                     throw RiderJobException::notYourJob();
                 }
 
+                // ตรวจซ้ำหลังล็อกแถวงาน — ปุ่มส่งของแบบเดิมต้องไม่ปิดงานที่ต้องสแกนส่งมอบได้ไม่ว่าทางไหน
+                if ($locked->handover_required) {
+                    throw RiderJobException::handoverRequired();
+                }
+
                 $from = (string) $locked->status;
                 if (! RiderJob::canTransition($from, 'delivered')) {
                     throw RiderJobException::invalidTransition($from, 'delivered');
+                }
+
+                // ตรวจหลังยืนยันว่าเป็นเจ้าของงานและงานอยู่ในสถานะที่ส่งได้ (คนอื่น/สถานะอื่นได้ error เดิม ไม่แตะงาน)
+                if ($sourceClosed) {
+                    return null;
                 }
 
                 // ขั้นที่ 1: delivered
@@ -360,6 +553,21 @@ class RiderJobService
         } catch (\Throwable $e) {
             $this->deletePhoto($path);
             throw $e;
+        }
+
+        if ($completed === null) {
+            // ออเดอร์ปิดไปแล้ว: ปิดงานเป็นส่งไม่สำเร็จ (แจ้งไรเดอร์นำของคืนร้าน + แจ้งแอดมิน) แล้วบอกไรเดอร์ว่าปิดงานไม่ได้
+            $this->deletePhoto($path);
+            Log::warning('RiderJob: deliver refused, source order closed', ['job_id' => $job->id, 'rider_id' => $rider->id]);
+
+            try {
+                $this->failForCancelledSource($job, 'ออเดอร์ถูกยกเลิกหรือคืนเงินไปแล้วก่อนส่งสำเร็จ');
+            } catch (RiderJobException $e) {
+                // สถานะงานเปลี่ยนไปแล้ว (เช่น ถูกปิดจากทางอื่นพอดี) → ไม่ต้องปิดซ้ำ
+                Log::warning('RiderJob: cannot fail job of closed source', ['job_id' => $job->id, 'code' => $e->errorCode]);
+            }
+
+            throw RiderJobException::sourceClosedForDelivery();
         }
 
         Log::info('RiderJob: delivered+completed', ['job_id' => $completed->id, 'rider_id' => $rider->id, 'cod' => $cod]);
@@ -520,9 +728,13 @@ class RiderJobService
     /**
      * เคลียร์เงินไรเดอร์หลังส่งมอบสำเร็จ (ไม่ throw — ล้มเหลว sweep ลองใหม่)
      */
-    public function settleEarnings(RiderJob $job): void
+    /**
+     * @param  bool  $notifyRider  false = ผู้เรียกแจ้งไรเดอร์เรื่องเงินเข้าเอง (ไม่ให้ push ซ้ำ)
+     * @return bool true = รอบนี้เครดิตเงินเข้าวอลเลตไรเดอร์
+     */
+    public function settleEarnings(RiderJob $job, bool $notifyRider = true): bool
     {
-        $this->settleQuietly($job);
+        return $this->settleQuietly($job, $notifyRider);
     }
 
     /**
@@ -579,6 +791,18 @@ class RiderJobService
                 if ($by === 'rider' && $locked->rider_id) {
                     Rider::whereKey($locked->rider_id)->increment('cancelled_jobs');
                 }
+
+                // กติกาตัดเวลา (2026-10-13): งานถูกยกเลิกก่อนรับของ → ปิดแถวส่งมอบที่ค้างอยู่ (เช่น ไรเดอร์คนก่อนรับงานแล้วคืน
+                // หรือผู้ซื้อเปิดหน้าส่งมอบไว้) ไม่ให้ผู้ซื้อเห็น QR ของงานที่ตายแล้ว · ยังไม่มีเงินเคลื่อน (ไรเดอร์ยังไม่ได้รับของ)
+                DeliveryHandover::where('rider_job_id', $locked->id)
+                    ->whereNotIn('status', DeliveryHandover::FINAL_STATUSES)
+                    ->update([
+                        'status' => DeliveryHandover::STATUS_REFUNDED,
+                        'resolution' => 'cancelled',
+                        'resolution_note' => mb_substr('ระบบปิดเรื่อง: งานถูกยกเลิกก่อนรับของ — '.$reason, 0, 1000),
+                        'resolved_at' => now(),
+                        'updated_at' => now(),
+                    ]);
             },
             null,
             $notifySource,
@@ -644,7 +868,8 @@ class RiderJobService
                 $rider,
                 $fresh,
                 'ออเดอร์ถูกยกเลิก กรุณานำของคืนร้าน',
-                "ออเดอร์ของงาน #{$fresh->job_number} ถูกยกเลิกระหว่างจัดส่ง กรุณานำสินค้าคืนร้านค้า ทีมงานจะติดต่อเรื่องค่าวิ่ง",
+                "ออเดอร์ของงาน #{$fresh->job_number} ถูกยกเลิกระหว่างจัดส่ง กรุณานำสินค้าคืนร้านค้า "
+                    .(RiderEarningService::failedHalfFeeNotice($fresh) ?? 'ทีมงานจะติดต่อเรื่องค่าวิ่ง'),
                 'order_cancelled'
             );
 
@@ -690,7 +915,11 @@ class RiderJobService
         }
 
         if ($reason = $newRider->onlineBlockReason()) {
-            throw RiderJobException::notEligible($reason['message'], $reason['code']);
+            // ข้อความสำหรับแอดมิน (ไม่ใช่ข้อความชวนไรเดอร์ยืนยันตัวตน)
+            throw RiderJobException::notEligible(
+                $reason['code'] === RiderJobException::KYC_REQUIRED ? 'ไรเดอร์คนนี้ยังไม่ได้ยืนยันตัวตน (KYC) จึงมอบหมายงานไม่ได้' : $reason['message'],
+                $reason['code']
+            );
         }
 
         if (in_array((int) $newRider->user_id, $job->partyUserIds(), true)) {
@@ -700,6 +929,7 @@ class RiderJobService
         $oldRiderId = null;
 
         $fresh = DB::transaction(function () use ($job, $newRider, $admin, &$oldRiderId) {
+            $job->lockSourceForUpdate(); // ออเดอร์ก่อนงาน (callSourceHook ด้านล่างแตะออเดอร์) กัน deadlock กับการยกเลิก
             $locked = $this->lockJob($job);
 
             if ($locked->isTerminal() || in_array($locked->status, ['delivered', RiderJob::STATUS_AWAITING_RELEASE], true)) {
@@ -733,12 +963,18 @@ class RiderJobService
 
             // เปลี่ยนไรเดอร์ = ลูกค้ายังไม่ได้ยินยอมแชร์ตำแหน่งกับไรเดอร์คนใหม่ → หยุดแชร์ (ลูกค้าต้องเปิดใหม่เอง เหมือนตอนไรเดอร์คืนงาน)
             $locked->fill(array_merge([
-                // ไรเดอร์รอบ 2: แอดมินมอบหมาย = ไม่รู้ว่าไรเดอร์คนใหม่ใช้แอปรุ่นไหน → ก่อนรับของใช้ขั้นตอนเดิม (ส่งได้ทุกช่องทาง)
-                // หลังรับของแล้วคงค่าเดิม (ผู้ซื้ออาจเปิดหน้าส่งมอบอยู่)
-                'handover_required' => in_array($from, ['pending', 'accepted', 'picking_up'], true) ? false : (bool) $locked->handover_required,
+                // (2026-10-13) แอดมินมอบหมายต้องไม่ปลดการสแกนส่งมอบ (เดิมตั้ง false ก่อนรับของ = ช่องให้ส่งของแบบเดิมได้)
+                // ไรเดอร์คนใหม่ทำงานได้ผ่านแอปเท่านั้นอยู่แล้ว → งานที่รับไปแล้วคงค่าเดิม
+                // งานที่ยังรอไรเดอร์ (pending → accepted ตรงนี้) ยังไม่เคยตัดสิน → ตัดสินแบบเดียวกับตอนไรเดอร์กดรับเอง
+                'handover_required' => $from === 'pending'
+                    ? ((bool) $locked->handover_required || $locked->handoverRequiredOnAccept())
+                    : (bool) $locked->handover_required,
                 'rider_id' => $lockedRider->id,
                 'status' => $from === 'pending' ? 'accepted' : $from,
-                'accepted_at' => $from === 'pending' ? now() : ($locked->accepted_at ?? now()),
+                // ก่อนรับของ: เริ่มนับเวลารับงานใหม่ให้ไรเดอร์คนใหม่ — เดิมคงเวลาของคนเก่าไว้
+                // ตัวตรวจ GPS ขาดหาย (เทียบ accepted_at กับเวลาที่กำหนด) จึงดึงงานคืน + นับยกเลิกให้คนใหม่ทันทีที่เพิ่งได้งาน
+                // หลังรับของแล้ว: คงเวลาเดิมไว้ (ตัวตรวจ GPS ใช้ picked_up_at แทน)
+                'accepted_at' => in_array($from, ['pending', 'accepted', 'picking_up'], true) ? now() : ($locked->accepted_at ?? now()),
                 'current_offer_rider_id' => null,
                 'offer_expires_at' => null,
                 'dispatch_attempts' => $attempts,
@@ -880,6 +1116,10 @@ class RiderJobService
         ?callable $afterSave = null,
     ): array {
         return DB::transaction(function () use ($job, $to, $actor, $mutate, $alreadyDone, $notifySource, $afterSave) {
+            // hook ของออเดอร์จะล็อกออเดอร์ต่อ → ล็อกออเดอร์ก่อนงาน (ลำดับเดียวกับยกเลิกออเดอร์/กดรับงาน) กัน deadlock
+            if ($notifySource) {
+                $job->lockSourceForUpdate();
+            }
             $locked = $this->lockJob($job);
 
             if ($alreadyDone && $alreadyDone($locked)) {
@@ -900,6 +1140,18 @@ class RiderJobService
             }
 
             $locked->status = $to;
+
+            // กติกาตัดเวลา (2026-10-13): งานกลับเข้าคิว (ไรเดอร์คืนงาน / GPS หาย / ถูกระงับ) = เริ่มรอบหาไรเดอร์ใหม่
+            // → จับเวลาใหม่ (ส่งแอดมิน / ผู้ซื้อยกเลิกได้ / ระบบยกเลิก) และกระจายงานแบบปกติอีกครั้ง
+            //   (คืนงานบ่อยเกิน rider.max_release_count → afterBackToQueue ตั้ง manual_needed + แจ้งแอดมินเอง)
+            if ($to === 'pending') {
+                $locked->search_started_at = now();
+
+                if ($locked->dispatch_type === 'manual_needed') {
+                    $locked->dispatch_type = $this->config->dispatchMode();
+                }
+            }
+
             if ($mutate) {
                 $mutate($locked, $from);
             }
@@ -960,6 +1212,11 @@ class RiderJobService
                     'failure_proof_image' => $photoPath,
                     'tracking_expires_at' => now()->addMinutes($graceMinutes),
                 ], $this->stopCustomerSharing()));
+
+                // 🛡️ (2026-12-22) อ้างว่าเป็นเพราะลูกค้า → เทียบกับ GPS ตอนนี้เลย (พิกัดและรูปจุดส่งถูกลบ/ล้างทีหลังได้)
+                $locked->failure_gps_far = $actor !== null && $locked->failedByCustomer()
+                    ? app(RiderEarningService::class)->customerFaultContradictedByGps($locked)
+                    : null;
             },
             null,
             $notifySource,
@@ -1031,6 +1288,13 @@ class RiderJobService
     {
         Log::warning('RiderJob: failed', ['job_id' => $job->id, 'reason' => $job->failure_reason]);
 
+        // 🛵 (2026-12-19 ข้อ 9) ล้มหลังรับของ → ไรเดอร์ได้ค่าวิ่งครึ่งหนึ่ง (ล้ม = sweep ตามจ่าย)
+        try {
+            app(RiderEarningService::class)->settleFailed($job);
+        } catch (\Throwable $e) {
+            Log::warning('RiderJob: failed-job half fee not paid yet', ['job_id' => $job->id, 'error' => $e->getMessage()]);
+        }
+
         $this->notifier->notifyParties($job->partyUserIds(), $job, 'failed');
 
         $this->notifier->notifyAdmins(
@@ -1096,7 +1360,7 @@ class RiderJobService
             throw RiderJobException::hasActiveJob($rider->activeJob()?->id);
         }
 
-        throw RiderJobException::notEligible($reason['message'], $reason['code']);
+        throw RiderJobException::fromBlockReason($reason, $rider);
     }
 
     /**
@@ -1131,50 +1395,83 @@ class RiderJobService
     }
 
     /**
-     * งาน COD: วอลเลตไรเดอร์ต้องมี ≥ cod_amount − rider_earnings (เงินที่ต้องนำส่งคืนระบบ)
+     * งาน COD: ตรวจวงเงินด้วยกติกาชุดเดียว RiderJob::codCreditProblem() (ใช้ร่วมกับการเสนองาน/รายการงาน)
      *
-     * และต้องไม่มีงาน COD เก่าที่ส่งแล้วแต่ยังนำส่งเงินไม่ได้ (cod_settled_at ว่าง) —
-     * กันไรเดอร์ที่ถอน/ใช้เงินจนหักไม่ได้ รับงานเก็บเงินสดเพิ่มไปเรื่อยๆ
+     * - ต้องไม่มีงาน COD เก่าที่ส่งแล้วแต่ยังนำส่งเงินไม่ได้ (cod_settled_at ว่าง)
+     * - วอลเลต ≥ cod_amount − rider_earnings − โบนัสร้าน (ตรงกับสูตรตอนเคลียร์เงินจริง)
+     * ตรงนี้อ่านยอดวอลเลตแบบล็อกแถว กันไรเดอร์ถอนเงินระหว่างเช็ค (เรียกภายใน DB::transaction เสมอ)
      */
     private function assertCodCredit(RiderJob $job, Rider $rider): void
     {
-        $cod = round((float) $job->cod_amount, 2);
-        if ($cod <= 0) {
+        if (round((float) $job->cod_amount, 2) <= 0) {
             return;
         }
 
-        if (RiderJob::riderHasUnsettledCod((int) $rider->id)) {
-            throw new RiderJobException(
-                RiderJobException::INSUFFICIENT_COD_CREDIT,
-                'คุณยังมีเงินเก็บปลายทางจากงานก่อนที่ยังไม่ได้นำส่งเข้าระบบ กรุณาเติมเงินเข้าวอลเลตให้พอก่อนรับงานเก็บเงินปลายทางใหม่',
-                403,
-                ['unsettled_cod' => true]
-            );
+        $hasUnsettled = RiderJob::riderHasUnsettledCod((int) $rider->id);
+
+        // ล็อกแถววอลเลตเฉพาะเมื่อต้องใช้ยอด (งาน COD ที่ต้องนำส่งเงินคืนระบบ)
+        $available = ! $hasUnsettled && $job->codCreditRequired() > 0
+            ? round((float) (Wallet::rider()->where('user_id', $rider->user_id)->lockForUpdate()->value('balance') ?? 0), 2)
+            : 0.0;
+
+        if ($problem = $job->codCreditProblem($available, $hasUnsettled)) {
+            throw $problem;
+        }
+    }
+
+    /**
+     * ออเดอร์ต้นทางถูกยกเลิก/คืนเงินแล้วหรือไม่ (อ่านแบบล็อกแถวออเดอร์ — เรียกภายใน DB::transaction)
+     *
+     * accept() เรียกเมธอดนี้เป็นล็อกแรกของ transaction (ก่อนล็อกไรเดอร์/วอลเลต/อัปเดตงาน)
+     * → ลำดับ ออเดอร์ → ไรเดอร์ → งาน ตรงกับทางยกเลิกออเดอร์ (ล็อกออเดอร์ → cancelJobsForSource ล็อกงาน → เขียนแถวไรเดอร์)
+     * → ยกเลิกที่ commit ก่อน = รับงานไม่ได้ · รับงานก่อน = ทางยกเลิกเห็นงาน accepted แล้วยกเลิกตามปกติ
+     * (ห้ามย้ายไปเรียกหลังล็อกไรเดอร์ — ล็อกไขว้กับทางยกเลิกออเดอร์ = deadlock)
+     *
+     * ออเดอร์กำหนด hook เสริม riderSourceClosed(): bool ได้ · ไม่มี hook → ดู status/order_status = cancelled|refunded
+     * หรือ payment_status = refunded · หาแถวออเดอร์ไม่เจอ (ถูกลบ) = ปิดแล้ว
+     */
+    private function sourceClosedLocked(RiderJob $job): bool
+    {
+        $source = $job->deliverableSource();
+        if (! $source instanceof \Illuminate\Database\Eloquent\Model) {
+            return false; // งานที่ไม่มีออเดอร์ต้นทาง (เช่น แอดมินสร้างเอง)
         }
 
-        $required = round($cod - (float) $job->rider_earnings, 2);
-        if ($required <= 0) {
-            return;
+        $locked = $source->newQuery()->whereKey($source->getKey())->lockForUpdate()->first();
+        if (! $locked) {
+            return true;
         }
 
-        $available = round((float) (Wallet::where('user_id', $rider->user_id)->value('balance') ?? 0), 2);
-        if ($available < $required) {
-            throw RiderJobException::insufficientCodCredit($required, $available);
+        if (method_exists($locked, 'riderSourceClosed')) {
+            return (bool) $locked->riderSourceClosed();
         }
+
+        foreach (['status', 'order_status'] as $column) {
+            if (in_array($locked->getAttribute($column), ['cancelled', 'refunded'], true)) {
+                return true;
+            }
+        }
+
+        return $locked->getAttribute('payment_status') === 'refunded';
     }
 
     /**
      * เคลียร์เงินแบบไม่ให้ล้มคำขอ (ล้มเหลว → sweep ลองใหม่)
      */
-    private function settleQuietly(RiderJob $job): void
+    private function settleQuietly(RiderJob $job, bool $notifyRider = true): bool
     {
         try {
-            $this->earnings->settle($job);
+            return $this->earnings->settle($job, $notifyRider);
         } catch (\Throwable $e) {
+            // ชนล็อก (deadlock) = MySQL ย้อนทั้ง transaction แล้ว → ห้ามไปต่อ ให้เริ่มใหม่ทั้งก้อน
+            TransactionGuard::rethrowIfAborted($e);
+
             Log::error('RiderJob: settle failed (will retry in sweep)', [
                 'job_id' => $job->id,
                 'error' => $e->getMessage(),
             ]);
+
+            return false;
         }
     }
 

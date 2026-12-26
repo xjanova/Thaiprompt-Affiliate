@@ -86,7 +86,7 @@ class StorefrontSettingsController extends Controller
             'badge' => 'nullable|string|max:50',
             'highlight_text' => 'nullable|string|max:50',
             'highlight_label' => 'nullable|string|max:50',
-            'image' => 'nullable|image|max:5120', // 5MB
+            'image' => 'nullable|image|mimes:jpg,jpeg,png,webp,gif|max:5120', // 5MB
             'gradient' => 'nullable|string|max:200',
             'cta_text' => 'nullable|string|max:50',
             'cta_url' => 'nullable|url|max:500',
@@ -98,7 +98,7 @@ class StorefrontSettingsController extends Controller
 
         // อัพโหลดรูปภาพ
         if ($request->hasFile('image')) {
-            $path = $request->file('image')->store('banners', 'public');
+            $path = app(\App\Services\ImageUploadService::class)->storeCompressed($request->file('image'), 'banners');
             $validated['image_url'] = Storage::url($path);
         }
 
@@ -151,7 +151,7 @@ class StorefrontSettingsController extends Controller
             'badge' => 'nullable|string|max:50',
             'highlight_text' => 'nullable|string|max:50',
             'highlight_label' => 'nullable|string|max:50',
-            'image' => 'nullable|image|max:5120',
+            'image' => 'nullable|image|mimes:jpg,jpeg,png,webp,gif|max:5120',
             'gradient' => 'nullable|string|max:200',
             'cta_text' => 'nullable|string|max:50',
             'cta_url' => 'nullable|url|max:500',
@@ -163,14 +163,14 @@ class StorefrontSettingsController extends Controller
 
         // อัพโหลดรูปภาพใหม่
         if ($request->hasFile('image')) {
-            // ลบรูปเก่า
+            $path = app(\App\Services\ImageUploadService::class)->storeCompressed($request->file('image'), 'banners');
+            $validated['image_url'] = Storage::url($path);
+
+            // ลบรูปเก่าหลังรูปใหม่ผ่านแล้วเท่านั้น
             if ($banner->image_url) {
                 $oldPath = str_replace('/storage/', '', $banner->image_url);
                 Storage::disk('public')->delete($oldPath);
             }
-
-            $path = $request->file('image')->store('banners', 'public');
-            $validated['image_url'] = Storage::url($path);
         } elseif ($request->boolean('remove_image') && $banner->image_url) {
             // ลบรูปปัจจุบัน (ฟอร์ม V4 มีช่อง remove_image) → ใช้สีพื้นแทน
             Storage::disk('public')->delete(str_replace('/storage/', '', $banner->image_url));

@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\FortuneAdminQA;
 use App\Models\FortuneTellingSetting;
 use App\Services\GeminiEmbeddingService;
+use App\Support\AdminErrorText;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 
@@ -191,7 +192,7 @@ class FortuneAdminQAController extends Controller
                 'error' => $e->getMessage(),
             ]);
 
-            return back()->with('error', 'Re-embed ล้มเหลว: '.$e->getMessage());
+            return back()->with('error', AdminErrorText::from($e, 'Re-embed ล้มเหลว'));
         }
     }
 

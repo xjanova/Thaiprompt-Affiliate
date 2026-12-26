@@ -5,8 +5,7 @@
  | เปิดจากเบราว์เซอร์ปกติก็ดูได้เหมือนกัน
  --}}
 @php
-    $ipVideo = (string) (\App\Models\Setting::get('intro_video_url') ?: asset('storage/videos/intro/thaiprompt-intro-v1.mp4'));
-    $ipPoster = (string) (\App\Models\Setting::get('intro_video_poster') ?: asset('storage/videos/intro/intro_poster.jpg').'?v=2');
+    $ipClip = \App\Support\IntroClip::current(); // คลิปเดียวกับหน้าแรก
 @endphp
 <!DOCTYPE html>
 <html lang="th">
@@ -21,7 +20,7 @@
     </style>
 </head>
 <body>
-    <video id="v" src="{{ $ipVideo }}" poster="{{ $ipPoster }}" playsinline autoplay controls preload="auto"
+    <video id="v" src="{{ $ipClip['url'] }}" poster="{{ $ipClip['poster'] }}" playsinline autoplay controls preload="auto"
            controlslist="nodownload noplaybackrate" disablepictureinpicture
            aria-label="คลิปแนะนำแอป Thai Prompt จากน้องพร้อม"></video>
     <script>

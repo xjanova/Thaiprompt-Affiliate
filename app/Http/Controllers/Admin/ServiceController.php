@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Service;
 use App\Models\ServiceCategory;
+use App\Support\AdminErrorText;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 
@@ -45,48 +46,22 @@ class ServiceController extends Controller
             }
         }
 
-        $services = $query->latest()->paginate(15);
+        $services = $query->latest()->paginate(15)->withQueryString();
         $categories = ServiceCategory::active()->ordered()->get();
 
+        // จำนวนต่อแท็บสถานะ
+        $counts = [
+            'all' => Service::count(),
+            'active' => Service::active()->count(),
+            'inactive' => Service::where('is_active', false)->count(),
+            'featured' => Service::featured()->count(),
+        ];
+
         return view('admin.services.index', [
+            'counts' => $counts,
             'services' => $services,
             'categories' => $categories,
             'pageTitle' => 'จัดการบริการ',
-        ]);
-    }
-
-    /**
-     * แสดงรายการบริการที่ถูกบล็อก
-     *
-     * @return \Illuminate\View\View
-     */
-    public function blocked(Request $request)
-    {
-        $query = Service::with(['category', 'owner', 'blockedByUser'])
-            ->blocked(); // ใช้ scope blocked()
-
-        // ค้นหา
-        if ($request->filled('search')) {
-            $search = $request->search;
-            $query->where(function ($q) use ($search) {
-                $q->where('name', 'like', "%{$search}%")
-                    ->orWhere('description', 'like', "%{$search}%")
-                    ->orWhere('block_reason', 'like', "%{$search}%");
-            });
-        }
-
-        // กรองตามหมวดหมู่
-        if ($request->filled('category_id')) {
-            $query->where('category_id', $request->category_id);
-        }
-
-        $services = $query->latest('blocked_at')->paginate(15);
-        $categories = ServiceCategory::active()->ordered()->get();
-
-        return view('admin.services.blocked', [
-            'services' => $services,
-            'categories' => $categories,
-            'pageTitle' => 'บริการที่ถูกบล็อก',
         ]);
     }
 
@@ -129,14 +104,23 @@ class ServiceController extends Controller
             'max_bookings_per_day' => 'nullable|integer|min:1',
             'cancellation_hours' => 'nullable|integer|min:0',
             'commission_rate' => 'nullable|numeric|min:0|max:100',
+            // ช่องค่าธรรมเนียม/PV ในฟอร์ม — เดิมไม่อยู่ในกติกา ค่าที่กรอกจึงถูกทิ้งเงียบ ๆ
+            'platform_fee_percentage' => 'sometimes|required|numeric|min:0|max:100',
+            'provider_pv_percentage' => 'sometimes|required|numeric|min:0|max:100',
+            'cashback_percentage' => 'sometimes|required|numeric|min:0|max:100',
+            'vat_percentage' => 'sometimes|required|numeric|min:0|max:100',
+            'pv_value' => 'sometimes|required|numeric|min:0|max:99999999',
+        ], [], [
+            'platform_fee_percentage' => 'ค่าแพลตฟอร์ม', 'provider_pv_percentage' => 'Provider PV', 'cashback_percentage' => 'Cashback',
+            'vat_percentage' => 'VAT', 'pv_value' => 'PV Value',
         ]);
 
         // เจ้าของบริการ (admin)
         $validated['owner_id'] = auth()->id();
 
-        // สร้าง slug อัตโนมัติ
+        // สร้าง slug อัตโนมัติ (ชื่อภาษาไทยล้วน Str::slug ได้ค่าว่าง จึงต้องมีตัวสำรอง)
         if (empty($validated['slug'])) {
-            $validated['slug'] = Str::slug($validated['name']);
+            $validated['slug'] = Str::slug($validated['name']) ?: 'service-'.Str::lower(Str::random(8));
         }
 
         $service = Service::create($validated);
@@ -153,13 +137,8 @@ class ServiceController extends Controller
      */
     public function show(Service $service)
     {
-        $service->load(['category', 'owner', 'pricingRules']);
-        $service->loadCount(['bookings', 'reviews']);
-
-        return view('admin.services.show', [
-            'service' => $service,
-            'pageTitle' => 'บริการ: '.$service->name,
-        ]);
+        // ยังไม่มีหน้ารายละเอียดแยก — ใช้หน้าแก้ไขแทน (เดิมล้มด้วย 500 เพราะไม่มี view)
+        return redirect()->route('admin.services.edit', $service);
     }
 
     /**
@@ -170,6 +149,7 @@ class ServiceController extends Controller
     public function edit(Service $service)
     {
         $categories = ServiceCategory::active()->ordered()->get();
+        $service->loadCount('bookings');
 
         return view('admin.services.edit', [
             'service' => $service,
@@ -202,6 +182,15 @@ class ServiceController extends Controller
             'max_bookings_per_day' => 'nullable|integer|min:1',
             'cancellation_hours' => 'nullable|integer|min:0',
             'commission_rate' => 'nullable|numeric|min:0|max:100',
+            // ช่องค่าธรรมเนียม/PV ในฟอร์ม — เดิมไม่อยู่ในกติกา ค่าที่กรอกจึงถูกทิ้งเงียบ ๆ
+            'platform_fee_percentage' => 'sometimes|required|numeric|min:0|max:100',
+            'provider_pv_percentage' => 'sometimes|required|numeric|min:0|max:100',
+            'cashback_percentage' => 'sometimes|required|numeric|min:0|max:100',
+            'vat_percentage' => 'sometimes|required|numeric|min:0|max:100',
+            'pv_value' => 'sometimes|required|numeric|min:0|max:99999999',
+        ], [], [
+            'platform_fee_percentage' => 'ค่าแพลตฟอร์ม', 'provider_pv_percentage' => 'Provider PV', 'cashback_percentage' => 'Cashback',
+            'vat_percentage' => 'VAT', 'pv_value' => 'PV Value',
         ]);
 
         $service->update($validated);
@@ -327,7 +316,7 @@ class ServiceController extends Controller
             return redirect()->back()->with('success', 'บล็อกบริการเรียบร้อยแล้ว และแจ้งเตือนผู้ให้บริการแล้ว');
 
         } catch (\Exception $e) {
-            return redirect()->back()->with('error', 'เกิดข้อผิดพลาด: '.$e->getMessage());
+            return redirect()->back()->with('error', AdminErrorText::from($e));
         }
     }
 
@@ -364,7 +353,7 @@ class ServiceController extends Controller
             return redirect()->back()->with('success', 'ปลดบล็อกบริการเรียบร้อยแล้ว และแจ้งเตือนผู้ให้บริการแล้ว');
 
         } catch (\Exception $e) {
-            return redirect()->back()->with('error', 'เกิดข้อผิดพลาด: '.$e->getMessage());
+            return redirect()->back()->with('error', AdminErrorText::from($e));
         }
     }
 }

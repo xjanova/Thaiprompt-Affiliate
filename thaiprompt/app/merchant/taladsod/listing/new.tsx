@@ -1,8 +1,8 @@
 /**
- * ลงขายสินค้าใหม่ (ตลาดสด) — แทนหน้าเว็บ /taladsod/create-listing
+ * ลงขายสินค้าใหม่ (ตลาดไทยพร้อม) — แทนหน้าเว็บ /taladsod/create-listing
  *
- * - โหลดค่าฟอร์มจาก GET /seller/listing-form (หมวดหมู่ หน่วย ความสด เพดานแคชแบ็ค อัตรา GP โควต้า)
- *   ลงขายเพิ่มไม่ได้ (ครบโควต้า/ร้านถูกระงับ) → บอกเหตุผลก่อนให้กรอก
+ * - โหลดค่าฟอร์มจาก GET /seller/listing-form (หมวดหมู่ หน่วย ความสด เพดานแคชแบ็ค สถานะค่า GP)
+ *   ลงขายเพิ่มไม่ได้ (ร้านถูกระงับหรือปิดใช้งาน) → บอกเหตุผลก่อนให้กรอก · ตลาดไทยพร้อมไม่มีแพ็กเกจให้ซื้อ
  * - รูป (≤ 5 รูป รูปแรก = รูปหลัก) + ข้อมูลสินค้า + กลุ่มตัวเลือก → POST /listings ครั้งเดียว (multipart)
  * - ตรวจในเครื่องด้วยกฎเดียวกับ server · error ราย field จาก server แสดงใต้ช่องนั้น
  * - ระหว่างส่ง: ปุ่มหมุนโหลด + กันกดซ้ำ + "ยกเลิกการส่ง"
@@ -30,7 +30,6 @@ import {
   Pill,
   Screen,
   SectionHeader,
-  WebsiteButton,
   resultHaptic,
 } from '@/components/ui';
 import { StickyBar } from '@/components/shop';
@@ -295,7 +294,7 @@ export default function TaladsodNewListingScreen() {
         return (
           <EmptyState
             art="basket"
-            title="ยังไม่มีร้านในตลาดสด"
+            title="ยังไม่มีร้านในตลาดไทยพร้อม"
             message="สมัครเปิดร้านก่อน แล้วค่อยลงขายสินค้าได้เลย"
             actionLabel="สมัครเปิดร้าน"
             onAction={() => router.replace('/merchant/taladsod/register' as never)}
@@ -316,7 +315,7 @@ export default function TaladsodNewListingScreen() {
                 actionLabel="กลับไปหน้าสินค้า"
                 onAction={() => router.back()}
               />
-              <WebsiteButton path="/taladsod/seller-dashboard" label="ดูแพ็กเกจร้านบนเว็บไซต์" icon="storefront" variant="navy" fullWidth />
+              <Button3D title="ติดต่อทีมงาน" icon="headset" variant="secondary" fullWidth onPress={() => router.push('/support')} />
             </View>
           );
         }

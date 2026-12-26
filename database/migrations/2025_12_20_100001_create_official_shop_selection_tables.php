@@ -91,7 +91,10 @@ return new class extends Migration
 
                 // เวลา
                 $table->timestamp('warned_at')->useCurrent();
-                $table->timestamp('deadline_at')->comment('ต้องปรับปรุงภายในวันที่');
+                // dateTime ไม่ใช่ timestamp (2026-12-18): MySQL ที่ปิด explicit_defaults_for_timestamp + strict
+                // ไม่ยอมให้ timestamp NOT NULL ตัวที่สองไม่มีค่าเริ่มต้น (1067 Invalid default value) → ตารางนี้
+                // และอีก 3 ตารางถัดไปไม่ถูกสร้างบน prod · หน้า seller/marketing จึง 500
+                $table->dateTime('deadline_at')->comment('ต้องปรับปรุงภายในวันที่');
                 $table->timestamp('resolved_at')->nullable();
 
                 // การดำเนินการ

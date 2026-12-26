@@ -1,0 +1,40 @@
+/*
+ * การ์ด "เหลืออะไรบ้างก่อนเริ่มได้" (components/classroom/start-checklist) — ร้านใหม่ / ไรเดอร์ใหม่
+ * ใช้ตัวแปร --nvm-* จาก nova-member.css (สลับโหมดมืดผ่าน html.dark) · ออกแบบจากจอ 375px ขึ้นไป
+ */
+.nvm-sc { scroll-margin-top: 80px; padding: 20px 16px; box-shadow: var(--nvm-shadow), inset 0 0 0 1px var(--nvm-line-2); }
+.nvm-sc__top { display: flex; align-items: center; gap: 14px; }
+.nvm-sc__top img { width: 60px; height: 60px; flex: none; object-fit: contain; }
+.nvm-sc__top h2 { margin: 0; font-family: var(--nvm-font-display); font-size: 20px; line-height: 1.35; color: var(--nvm-ink); text-wrap: balance; }
+
+.nvm-sc__list { list-style: none; margin: 18px 0 0; padding: 0; }
+.nvm-sc__list li { position: relative; display: flex; align-items: flex-start; gap: 12px; padding-bottom: 16px; }
+.nvm-sc__list li:not(:last-child)::before { content: ""; position: absolute; left: 16px; top: 34px; bottom: 0; width: 2px; background: var(--nvm-line-2); }
+.nvm-sc__list li.is-done:not(:last-child)::before { background: var(--nvm-good); }
+.nvm-sc__list i { flex: none; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; font-style: normal; font-weight: 700; font-size: 14px; color: var(--nvm-ink-2); background: var(--nvm-paper-2); box-shadow: inset 0 0 0 1px var(--nvm-line-2); }
+.nvm-sc__list i .nvm-ico { width: 17px; height: 17px; }
+.nvm-sc__list .is-done i { color: var(--nvm-good); background: var(--nvm-good-bg); box-shadow: inset 0 0 0 1px var(--nvm-good); }
+.nvm-sc__list .is-now i { color: #1a1405; background: var(--nv-btn-gold); box-shadow: 0 0 0 4px var(--nvm-warn-bg); }
+.nvm-sc__list li > div { flex: 1; min-width: 0; padding-top: 4px; }
+.nvm-sc__list b { display: block; font-size: 15px; line-height: 1.45; color: var(--nvm-ink); }
+.nvm-sc__list small { display: block; font-size: 13px; line-height: 1.5; color: var(--nvm-ink-2); }
+.nvm-sc__list .is-done b { font-weight: 500; color: var(--nvm-ink-2); }
+.nvm-sc__list .is-goal i { color: var(--nvm-gold-ink); }
+.nvm-sc__list .nvm-btn { flex: none; }
+.nvm-sc__bar { display: block; height: 8px; margin-top: 8px; max-width: 320px; border-radius: 8px; background: var(--nvm-track); overflow: hidden; }
+.nvm-sc__bar span { display: block; height: 100%; border-radius: 8px; background: var(--nv-btn-gold); }
+
+.nvm-sc__course { display: flex; flex-direction: column; gap: 14px; padding: 16px; border-radius: 18px; background: var(--nvm-paper-2); box-shadow: inset 0 0 0 1px var(--nvm-line-2); }
+.nvm-sc__course small { font-size: 13px; font-weight: 600; color: var(--nvm-gold-ink); }
+.nvm-sc__course a:not(.nvm-btn) { display: block; margin-top: 2px; font-size: 16px; font-weight: 700; line-height: 1.45; color: var(--nvm-ink); text-decoration: none; }
+.nvm-sc__course a:not(.nvm-btn):hover { text-decoration: underline; }
+.nvm-sc__course p { margin: 4px 0 0; font-size: 13px; color: var(--nvm-ink-2); }
+.nvm-sc__foot { margin: 12px 2px 0; font-size: 13px; color: var(--nvm-ink-2); }
+
+@media (min-width: 640px) {
+    .nvm-sc { padding: 24px; }
+    .nvm-sc__top img { width: 72px; height: 72px; }
+    .nvm-sc__top h2 { font-size: 23px; }
+    .nvm-sc__course { flex-direction: row; align-items: center; justify-content: space-between; }
+    .nvm-sc__course .nvm-btn { flex: none; }
+}

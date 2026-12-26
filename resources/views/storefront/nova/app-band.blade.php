@@ -1,9 +1,9 @@
 {{--
- | แถบแอป Thai Prompt APP + คลิปแนะนำ (น้องพร้อม 2 นาที) — include จาก storefront/nova/top.blade.php
- |   วางเป็นส่วนแรกของแผ่นงาช้าง ต่อจากฮีโร่ทันที (เจ้าของสั่ง: "สลับส่วนโหลดแอปขึ้นมาด้านบน ให้คนเห็นง่ายในมือถือ")
+ | แถบแอป Thai Prompt APP + คลิปแนะนำจากน้องพร้อม — include จาก storefront/index.blade.php (หน้าแรก)
+ |   เจ้าของสั่งให้คนเห็นปุ่มโหลดแอปง่ายในมือถือ → ปุ่มลัด "ดูคลิป/โหลดแอป" อยู่ใต้ช่องค้นหาบนจอแรก (storefront/nova/top)
  | ปุ่มโหลดแอป: APK บนเซิร์ฟเวอร์เรา (AppDownloadService → /app/download) · Play Store จาก site_settings.app_playstore_url
  |   หลังบ้านปิด "ส่วนดาวน์โหลดแอป" = ซ่อนปุ่ม/QR แต่ยังโชว์คลิปแนะนำ
- | คลิป: settings.intro_video_url / intro_video_poster (ว่าง = ไฟล์ใน storage/app/public/videos/intro/ ที่ deploy ไม่ลบ)
+ | คลิป: App\Support\IntroClip (หลังบ้านตั้งเองได้จาก settings.intro_video_url / intro_video_poster)
  --}}
 @php
     $abR = fn (string $name, array $params = [], ?string $fallback = null) => \Illuminate\Support\Facades\Route::has($name)
@@ -19,27 +19,24 @@
     $abApkHref = $abSection && ($abApk || $abDownloads->externalUrl()) && \Illuminate\Support\Facades\Route::has('app.download') ? route('app.download') : null;
     $abQr = $abApkHref ? $abDownloads->qrSvg($abDownloads->downloadPageUrl()) : null;
 
-    // คลิปแนะนำ — ตั้งใหม่ได้จากตาราง settings โดยไม่ต้อง deploy
-    $abVideo = (string) (\App\Models\Setting::get('intro_video_url') ?: asset('storage/videos/intro/thaiprompt-intro-v1.mp4'));
-    $abPoster = (string) (\App\Models\Setting::get('intro_video_poster') ?: asset('storage/videos/intro/intro_poster.jpg').'?v=2');
+    $abClip = \App\Support\IntroClip::current();
 @endphp
 
 {{-- หลังบ้านปิดส่วนดาวน์โหลดแอป = เหลือกล่องคลิปล้วน (id อื่น — ไม่มีอะไรชี้ #nv-app) --}}
 <div class="nv-appwrap nv-appwrap--top" id="{{ $abSection ? 'nv-app' : 'nv-intro-sec' }}">
-    <img class="nv-deco nv-deco--front nv-hide-m" src="{{ $abImg('deco/garland.webp') }}" alt="" aria-hidden="true" loading="lazy" decoding="async" style="--x:-18px;--y:-34px;--w:96px;--z:8;--t:6s;--r0:-8deg;--r1:-2deg">
-    <section class="nv-appband nv-rv" aria-labelledby="nv-app-title">
+    <section class="nv-appband" aria-labelledby="nv-app-title">
         <img class="nv-appband__kanok" src="{{ $abImg('brand/kanok-gold.webp') }}" alt="" aria-hidden="true" loading="lazy" decoding="async">
         <div>
             @if($abSection)
             <p class="nv-kicker" style="color:var(--nv-gold-300);">THAI PROMPT APP</p>
             <h2 id="nv-app-title">ทุกบริการ <span class="nv-foil">ในแอปเดียว</span></h2>
-            <p>ช้อปของ ตลาดสด เรียกไรเดอร์ จัดการร้าน และกระเป๋าเงิน รวมไว้ในแอปที่ออกแบบชุดเดียวกับเว็บ · กดดูคลิปแนะนำจากน้องพร้อมได้เลย</p>
+            <p>ช้อปของ ตลาดไทยพร้อม เรียกไรเดอร์ จัดการร้าน และกระเป๋าเงิน รวมไว้ในแอปที่ออกแบบชุดเดียวกับเว็บ · กดดูคลิปแนะนำจากน้องพร้อมได้เลย</p>
             <ul>
                 <li><i class="fas fa-circle-check" aria-hidden="true"></i>แจ้งเตือนออเดอร์และข้อความทันที</li>
                 <li><i class="fas fa-circle-check" aria-hidden="true"></i>กระเป๋าเงินในตัว เติม โอน ถอน ได้ในแอป</li>
-                <li><i class="fas fa-circle-check" aria-hidden="true"></i>ผู้ขาย ไรเดอร์ และร้านตลาดสด จัดการงานได้จากมือถือ</li>
+                <li><i class="fas fa-circle-check" aria-hidden="true"></i>ผู้ขาย ไรเดอร์ และร้านตลาดไทยพร้อม จัดการงานได้จากมือถือ</li>
             </ul>
-            <div class="nv-appband__get">
+            <div data-tour="site.home.app" class="nv-appband__get">
                 <div>
                     <div class="nv-appband__cta">
                         @if($abApkHref)
@@ -70,20 +67,20 @@
             </div>
             @else
             <p class="nv-kicker" style="color:var(--nv-gold-300);">แนะนำไทยพร้อม</p>
-            <h2 id="nv-app-title">รู้จักไทยพร้อม <span class="nv-foil">ใน 2 นาที</span></h2>
-            <p>น้องพร้อมเล่าให้ฟังว่าไทยพร้อมเกิดขึ้นเพื่อแก้ปัญหาอะไร ทำไมคนไทยควรช่วยกันใช้ และทำอะไรได้บ้าง — กดเล่นที่มือถือได้เลย</p>
+            <h2 id="nv-app-title">รู้จักไทยพร้อม <span class="nv-foil">{{ $abClip['minutes'] ? 'ใน '.$abClip['minutes'] : 'ให้มากขึ้น' }}</span></h2>
+            <p>น้องพร้อมพาดูวิธีหาร้านใกล้บ้าน สั่งของ และวิธีมาร่วมกับเรา กดเล่นที่มือถือได้เลย</p>
             @endif
         </div>
 
         {{-- มือถือกรอบทอง เล่นคลิปแนะนำจริง (โหลดไฟล์เมื่อกดเล่นเท่านั้น — preload=none ไม่กินเน็ตคนที่ไม่ดู) --}}
         <div class="nv-phone nv-phone--video" id="nv-intro">
             <div class="nv-phone__scr">
-                <video class="nv-phone__vid" id="nv-intro-video" src="{{ $abVideo }}" poster="{{ $abPoster }}" preload="none" playsinline controlslist="nodownload noplaybackrate" disablepictureinpicture
-                       aria-label="คลิปแนะนำแอป Thai Prompt จากน้องพร้อม ความยาว 2 นาที 45 วินาที"></video>
+                <video class="nv-phone__vid" id="nv-intro-video" src="{{ $abClip['url'] }}" poster="{{ $abClip['poster'] }}" preload="none" playsinline controlslist="nodownload noplaybackrate" disablepictureinpicture
+                       aria-label="คลิปแนะนำไทยพร้อมจากน้องพร้อม{{ $abClip['minutes'] ? ' ความยาวประมาณ '.$abClip['minutes'] : '' }}"></video>
                 <button type="button" class="nv-phone__play" id="nv-intro-play" aria-controls="nv-intro-video">
                     <span class="nv-phone__play-ic" aria-hidden="true"><i class="fas fa-play"></i></span>
                     <b>ดูคลิปแนะนำ</b>
-                    <small>น้องพร้อมเล่าให้ฟังใน 2 นาที · เปิดเสียงได้</small>
+                    <small>{{ $abClip['minutes'] ? 'น้องพร้อมพาดูใน '.$abClip['minutes'] : 'น้องพร้อมพาดู' }} · เปิดเสียงได้</small>
                 </button>
             </div>
         </div>

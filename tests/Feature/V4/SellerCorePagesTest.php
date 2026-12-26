@@ -25,7 +25,7 @@ use Tests\TestCase;
 /**
  * หน้าแผงผู้ขายธีม V4 (ส่วนที่ 1) — ต้องใช้ MySQL
  *
- * - ทุกหน้าเปิดได้ (200) ในเปลือก seller-v4 (มี tp-card) ทั้งตอนมีข้อมูลและตอนว่าง
+ * - ทุกหน้าเปิดได้ (200) ในเปลือก seller-v4 (มี tp-card) ทั้งตอนมีข้อมูลและตอนว่าง · แดชบอร์ดอยู่ในธีมโนวา (nvm-card)
  * - หน้าแจ้งเตือนของผู้ขายอยู่ในเปลือกผู้ขาย และฟอร์มยิงไป route ของผู้ขาย (GAP-23)
  * - วางแผนราคา: quote/plan ตอบ JSON จาก PricingEngine · "ใช้ราคานี้" แก้ได้เฉพาะสินค้าตัวเอง + บันทึกประวัติ + กดซ้ำไม่บันทึกซ้ำ
  * - ตั้งค่าร้าน: จด VAT ต้องมีเลขผู้เสียภาษี 13 หลัก + บันทึกประวัติการเปลี่ยน
@@ -52,7 +52,8 @@ class SellerCorePagesTest extends TestCase
         [$seller, $store] = $this->makeSellerWithStore(['rider_delivery_enabled' => true]);
         $seller->forceFill(['kyc_status' => 'approved'])->save();
         $this->seller = $seller->fresh();
-        $this->store = $store;
+        // ร้านหมดเดือนฟรีค่า GP แล้ว → ตัวเลข GP เป็นอัตราปกติ
+        $this->store = $this->endFreeGpMonth($store);
     }
 
     private function package(string $slug, float $price, float $gp, array $extra = []): VendorPackage
@@ -172,8 +173,24 @@ class SellerCorePagesTest extends TestCase
         foreach ($pages as $url) {
             $response = $this->actingAs($this->seller)->get($url);
             $this->assertSame(200, $response->status(), "หน้า {$url} ต้องเปิดได้ (ได้ {$response->status()})");
-            $response->assertSee('tp-card', false);
+            $this->assertSellerShell($response, $url === route('seller.dashboard'));
         }
+    }
+
+    /**
+     * แดชบอร์ดผู้ขายย้ายไปธีมโนวา (ดีไซน์ v5, 2026-12-20: layouts.seller-nova + การ์ด nvm-card)
+     * หน้าอื่นของผู้ขายยังอยู่ในเปลือก seller-v4 (tp-card)
+     */
+    private function assertSellerShell($response, bool $isDashboard): void
+    {
+        if ($isDashboard) {
+            $response->assertSee('nvm-card', false)
+                ->assertSee('theme-nova/member/seller-dashboard.css', false);
+
+            return;
+        }
+
+        $response->assertSee('tp-card', false);
     }
 
     public function test_pages_render_when_the_store_is_empty(): void
@@ -185,7 +202,7 @@ class SellerCorePagesTest extends TestCase
         ] as $name) {
             $response = $this->actingAs($this->seller)->get(route($name));
             $this->assertSame(200, $response->status(), "หน้า {$name} (ร้านว่าง) ต้องเปิดได้");
-            $response->assertSee('tp-card', false);
+            $this->assertSellerShell($response, $name === 'seller.dashboard');
         }
     }
 
@@ -229,9 +246,10 @@ class SellerCorePagesTest extends TestCase
             'price' => 200, 'cost' => 100, 'product_id' => $product->id,
         ]);
         $quote->assertOk()->assertJsonPath('success', true);
+        // ราคาร้าน 200 → ออนไลน์ 220 (GP 20 บวกเพิ่ม) ร้านได้ 200 เต็ม กำไร 200 − ต้นทุน 100
         $this->assertEqualsWithDelta(20.0, $quote->json('data.gp_amount'), 0.001);
-        $this->assertEqualsWithDelta(180.0, $quote->json('data.seller_net'), 0.001);
-        $this->assertEqualsWithDelta(80.0, $quote->json('data.profit'), 0.001);
+        $this->assertEqualsWithDelta(200.0, $quote->json('data.seller_net'), 0.001);
+        $this->assertEqualsWithDelta(100.0, $quote->json('data.profit'), 0.001);
         $this->assertIsArray($quote->json('data.lines'));
 
         $this->actingAs($this->seller)->postJson(route('seller.pricing.quote'), ['price' => -5])
@@ -260,7 +278,9 @@ class SellerCorePagesTest extends TestCase
             'product_id' => $product->id, 'price' => 249, 'strategy' => 'balanced',
         ])->assertOk()->assertJsonPath('data.changed', true);
 
-        $this->assertEqualsWithDelta(249.0, (float) $product->fresh()->price, 0.001);
+        // ราคาจากตัววางแผน = ราคาร้าน · price = ราคาออนไลน์ (ราคาร้าน + GP ปัจจุบัน)
+        $this->assertEqualsWithDelta(249.0, (float) $product->fresh()->store_price, 0.001);
+        $this->assertEqualsWithDelta(app(\App\Services\Pricing\PricingEngine::class)->onlinePriceForProduct($product->fresh()), (float) $product->fresh()->price, 0.001);
         $this->assertSame(1, AccountingActivityLog::where('loggable_type', Product::class)
             ->where('loggable_id', $product->id)->where('action', 'product.price_updated_by_planner')->count());
 
@@ -282,30 +302,21 @@ class SellerCorePagesTest extends TestCase
         ])->assertStatus(422);
     }
 
-    public function test_store_vat_flag_requires_tax_id_and_is_audited(): void
+    public function test_store_vat_flag_cannot_be_set_by_seller(): void
     {
-        $base = [
-            'store_name' => $this->store->store_name,
-            'business_type' => 'individual',
-            'vat_registered' => '1',
-        ];
+        $base = ['store_name' => $this->store->store_name, 'business_type' => 'individual'];
 
+        // เปิด VAT ได้ทางคำขอที่แอดมินอนุมัติเท่านั้น (StoreVatRequestTest)
         $this->actingAs($this->seller)->from(route('seller.store.settings'))
-            ->put(route('seller.store.update'), $base + ['tax_id' => '123'])
+            ->put(route('seller.store.update'), $base + ['vat_registered' => '1', 'tax_id' => '0105561234560'])
             ->assertRedirect(route('seller.store.settings'))
-            ->assertSessionHasErrors('tax_id');
+            ->assertSessionHasErrors('vat_registered');
         $this->assertFalse((bool) $this->store->fresh()->vat_registered);
 
+        // ฟอร์มที่ไม่ส่งช่อง VAT ต้องไม่รีเซ็ตค่าที่แอดมินอนุมัติไว้
+        $this->store->forceFill(['vat_registered' => true, 'tax_id' => '0105561234560'])->save();
         $this->actingAs($this->seller)
-            ->put(route('seller.store.update'), $base + ['tax_id' => '1234567890123'])
-            ->assertRedirect(route('seller.store.settings'));
-        $this->assertTrue((bool) $this->store->fresh()->vat_registered);
-        $this->assertSame(1, AccountingActivityLog::where('loggable_type', VendorStore::class)
-            ->where('loggable_id', $this->store->id)->where('action', 'store.vat_registered_changed')->count());
-
-        // ฟอร์มที่ไม่ส่งช่อง VAT (ไคลเอนต์อื่น) ต้องไม่รีเซ็ตค่า
-        $this->actingAs($this->seller)
-            ->put(route('seller.store.update'), ['store_name' => $this->store->store_name, 'business_type' => 'individual'])
+            ->put(route('seller.store.update'), $base)
             ->assertRedirect(route('seller.store.settings'));
         $this->assertTrue((bool) $this->store->fresh()->vat_registered);
     }

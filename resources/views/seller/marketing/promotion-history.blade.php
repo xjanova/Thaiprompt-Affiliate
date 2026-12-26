@@ -13,12 +13,12 @@
 <div style="display:flex; flex-direction:column; gap:18px;">
 
     <x-seller-kit.header title="ประวัติโปรโมทสินค้าใหม่" icon="🕘" crumb="ร้านค้า · การตลาด">
-        <a href="{{ route('seller.marketing.select-product') }}" class="tp-btn tp-btn-primary tp-btn-sm">🚀 โปรโมทสินค้า</a>
+        <a href="{{ route('seller.marketing.select-product') }}" class="tp-btn tp-btn-primary tp-btn-sm" data-tour="shop.promo-history.new">🚀 โปรโมทสินค้า</a>
     </x-seller-kit.header>
 
     @include('seller.marketing.partials.nav')
 
-    <div class="tp-card" style="padding:0; overflow:hidden;">
+    <div class="tp-card" style="padding:0; overflow:hidden;" data-tour="shop.promo-history.table">
         @if($promotions->count() > 0)
             <div style="overflow-x:auto;">
                 <table style="width:100%; border-collapse:collapse; min-width:720px;">

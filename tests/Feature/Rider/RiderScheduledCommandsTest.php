@@ -43,9 +43,12 @@ class RiderScheduledCommandsTest extends TestCase
     {
         parent::setUp();
 
-        // ไรเดอร์รอบ 2: เปิดระบบสแกนส่งมอบไว้เหมือน prod — คำขอในชุดนี้ไม่มี X-App-Build ≥ 43 จึงยังเป็นงานแบบเดิม
-        // (ปุ่ม "ส่งสำเร็จ") ตามด่านตอนรับงาน · งานที่ต้องสแกนส่งมอบทดสอบใน tests/Feature/RiderR2
-        \App\Models\Setting::set('rider.handover_enabled', '1', 'boolean', 'rider');
+        // (2026-10-13) ชุดนี้ทดสอบปุ่ม "ส่งสำเร็จ" แบบเดิม = ทางที่เหลือเมื่อแอดมินปิดระบบสแกนส่งมอบ (rider.handover_enabled = 0)
+        // เปิดระบบไว้ = ทุกงานที่มีออเดอร์ต้นทางต้องสแกนส่งมอบ → ทดสอบใน tests/Feature/RiderR2 + RiderAppOnlyTest
+        \App\Models\Setting::set('rider.handover_enabled', '0', 'boolean', 'rider');
+
+        // แอปจริงส่ง X-App-Build ทุกคำขอ — เส้นรับงาน/ทำงานส่งของ API บังคับ ≥ rider.min_app_build
+        $this->withHeader('X-App-Build', (string) config('rider.min_app_build'));
 
         Http::fake();
         Storage::fake('public');
@@ -53,6 +56,8 @@ class RiderScheduledCommandsTest extends TestCase
         FakeDeliverableSource::reset();
 
         Setting::set('rider.require_deposit', '0', 'boolean', 'rider');
+        // ชุดนี้ใช้ปุ่ม "รับของแล้ว" แบบเดิม → ปิดบังคับสแกนรับของที่ร้าน (2026-12-17)
+        Setting::set('rider.pickup_scan_required', '0', 'boolean', 'rider');
         Setting::set('rider.dispatch_mode', 'broadcast', 'string', 'rider');
     }
 
@@ -102,7 +107,8 @@ class RiderScheduledCommandsTest extends TestCase
         $this->assertContains((int) $far->id, array_map('intval', $job->candidate_riders ?? []));
 
         // รอนานเกิน rider.pending_timeout_minutes → ส่งต่อแอดมิน (ครั้งเดียว)
-        RiderJob::whereKey($job->id)->update(['created_at' => now()->subMinutes(30)]);
+        // (2026-10-13) นับจากรอบหาไรเดอร์ปัจจุบัน (search_started_at) ไม่ใช่ created_at
+        RiderJob::whereKey($job->id)->update(['created_at' => now()->subMinutes(30), 'search_started_at' => now()->subMinutes(30)]);
         $this->artisan('rider:sweep-pending')->assertSuccessful();
         $this->artisan('rider:sweep-pending')->assertSuccessful();
 
@@ -153,24 +159,65 @@ class RiderScheduledCommandsTest extends TestCase
         $service->markPickedUp($job->fresh(), $rider, null);
 
         // ไรเดอร์ถอนเงินออกระหว่างวิ่ง → ตอนส่งยอดไม่พอเคลียร์ COD
-        Wallet::where('user_id', $rider->user_id)->update(['balance' => 5]);
+        Wallet::where('user_id', $rider->user_id)->rider()->update(['balance' => 5]);
         $service->deliver($job->fresh(), $rider, UploadedFile::fake()->create('p.jpg', 50, 'image/jpeg'), null, null, true);
 
         $job->refresh();
         $this->assertSame('completed', $job->status);
         $this->assertNull($job->cod_settled_at);
-        $this->assertNotNull($job->earnings_settled_at);
+        // ยังหัก COD ไม่สำเร็จ → ยังไม่นับรายได้/งานสำเร็จ (นับตอน sweep เคลียร์ COD ได้ ด้านล่าง)
+        $this->assertNull($job->earnings_settled_at);
+        $this->assertSame(0, (int) $rider->fresh()->completed_jobs);
 
         // เติมเงินแล้ว sweep → เคลียร์ได้ครั้งเดียว
-        Wallet::where('user_id', $rider->user_id)->update(['balance' => 1000]);
+        Wallet::where('user_id', $rider->user_id)->rider()->update(['balance' => 1000]);
         $this->artisan('rider:sweep-pending')->assertSuccessful();
         $this->artisan('rider:sweep-pending')->assertSuccessful();
 
         $job->refresh();
         $this->assertNotNull($job->cod_settled_at);
+        $this->assertNotNull($job->earnings_settled_at);
         $net = round(300 - (float) $job->rider_earnings, 2);
-        $this->assertEqualsWithDelta(1000 - $net, (float) Wallet::where('user_id', $rider->user_id)->value('balance'), 0.001);
+        $this->assertEqualsWithDelta(1000 - $net, (float) Wallet::where('user_id', $rider->user_id)->rider()->value('balance'), 0.001);
         $this->assertSame(1, (int) $rider->fresh()->completed_jobs);
+    }
+
+    /**
+     * งานที่เคลียร์เงินไม่ได้ถาวรต้องไม่ขวางคิว — sweep วนรอบจนลองครบทุกงาน (เดิมเอาเก่าสุด 50 งานเสมอ)
+     */
+    public function test_settlement_retry_rotates_past_jobs_that_never_settle(): void
+    {
+        $rider = $this->makeRider();
+        Cache::forget(\App\Services\RiderEarningService::SWEEP_CURSOR_UNSETTLED);
+
+        $ids = [];
+        foreach (range(1, 5) as $i) {
+            $ids[] = (int) RiderJob::forceCreate([
+                'job_number' => 'RJTEST'.$i,
+                'title' => 'งานทดสอบ '.$i,
+                'status' => 'completed',
+                'rider_id' => $rider->id,
+                'pickup_address' => 'ร้าน',
+                'pickup_latitude' => self::PICKUP_LAT,
+                'pickup_longitude' => self::PICKUP_LNG,
+                'delivery_address' => 'บ้าน',
+                'delivery_latitude' => 13.74,
+                'delivery_longitude' => 100.53,
+                'cod_amount' => 0,
+                'completed_at' => now()->subDays(10 - $i),
+            ])->id;
+        }
+
+        $earnings = app(\App\Services\RiderEarningService::class);
+        $seen = [];
+        foreach (range(1, 3) as $round) {
+            $batch = $earnings->unsettledJobs(2)->pluck('id')->map(fn ($id) => (int) $id)->all();
+            $this->assertCount(2, $batch, 'แต่ละรอบต้องได้งานเต็มจำนวน');
+            $seen = array_merge($seen, $batch);
+        }
+
+        // 3 รอบ × 2 งาน ครอบคลุมครบทั้ง 5 งาน (เดิมได้ 2 งานแรกซ้ำทุกรอบ)
+        $this->assertEqualsCanonicalizing($ids, array_values(array_unique($seen)));
     }
 
     // =====================================================
@@ -216,6 +263,7 @@ class RiderScheduledCommandsTest extends TestCase
     private function makeRider(array $overrides = [], float $walletBalance = 0): Rider
     {
         $user = User::factory()->create();
+        $user->forceFill(['kyc_status' => 'approved', 'kyc_verified_at' => now()])->save(); // ไรเดอร์ต้องผ่าน eKYC ก่อนเปิดรับงาน/รับงาน (2026-10-13)
 
         $rider = Rider::create(array_merge([
             'user_id' => $user->id,
@@ -232,7 +280,8 @@ class RiderScheduledCommandsTest extends TestCase
             'approved_at' => now(),
         ], $overrides));
 
-        $wallet = app(WalletService::class)->getOrCreateWallet($user);
+        app(WalletService::class)->getOrCreateWallet($user);
+        $wallet = app(WalletService::class)->getOrCreateRiderWallet($user);
         $wallet->forceFill(['balance' => $walletBalance])->save();
 
         return $rider->fresh();

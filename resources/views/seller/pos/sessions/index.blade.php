@@ -17,7 +17,7 @@
     @include('seller.pos.partials.nav')
 
     {{-- ตัวกรอง --}}
-    <form method="GET" action="{{ route('seller.pos.sessions') }}" class="tp-card" style="display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:12px; align-items:end;">
+    <form method="GET" action="{{ route('seller.pos.sessions') }}" class="tp-card" style="display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:12px; align-items:end;" data-tour="shop.pos-sess.filter">
         <div>
             <label for="f-device" style="font-size:12px; font-weight:700; color:var(--ink2);">อุปกรณ์</label>
             <select id="f-device" name="device_id" class="tp-input" style="margin-top:6px;">
@@ -41,7 +41,7 @@
         </div>
     </form>
 
-    <div class="tp-card" style="padding:0; overflow:hidden;">
+    <div class="tp-card" style="padding:0; overflow:hidden;" data-tour="shop.pos-sess.table">
         @if($sessions->count() > 0)
             <div style="overflow-x:auto;">
                 <table style="width:100%; border-collapse:collapse; min-width:760px;">
@@ -73,6 +73,9 @@
                                     <x-seller-kit.pill :tone="$session->status === 'open' ? 'ok' : 'muted'">{{ $session->status === 'open' ? '● เปิดอยู่' : 'ปิดแล้ว' }}</x-seller-kit.pill>
                                 </td>
                                 <td style="{{ $td }} text-align:right; white-space:nowrap;">
+                                    @if($session->isOpen())
+                                        <a href="{{ route('pos.session.close', array_filter(['session' => $session, 'from' => $session->posDevice?->device_type === 'web' ? 'terminal' : null])) }}" class="tp-btn tp-btn-sm" style="margin-right:8px;">🔒 ปิดกะ</a>
+                                    @endif
                                     <a href="{{ route('seller.pos.sessions.show', $session) }}" style="font-weight:700; color:var(--deep1); text-decoration:none;">ดูรายละเอียด →</a>
                                 </td>
                             </tr>

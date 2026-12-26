@@ -1,0 +1,71 @@
+{
+  "id": "site.about",
+  "group": "site",
+  "title": "รู้จักไทยพร้อม",
+  "summary": "ดูภาพรวมของแพลตฟอร์ม สินค้าใหม่ บริการ และปุ่มเริ่มใช้งาน",
+  "pages": {
+    "web": [
+      "about"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "หน้ารู้จักเรา",
+      "body": "หน้านี้แนะนำว่าไทยพร้อมมีบริการอะไรบ้าง อ่านได้โดยไม่ต้องสมัครสมาชิกค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "start",
+      "title": "ปุ่มเริ่มต้น",
+      "body": "ช้อปสินค้าเลย พาไปหน้าร้านค้า ส่วน ดูสินค้าแนะนำ พาเลื่อนลงไปดูสินค้าในหน้านี้",
+      "target": {
+        "web": "site.about.start"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "products",
+      "title": "สินค้าในหน้านี้",
+      "body": "ด้านล่างหัวข้อนี้คือสินค้าใหม่บางส่วน แตะเพื่อดูรายละเอียด หรือกด ดูสินค้าทั้งหมด เพื่อไปหน้าร้านค้า",
+      "target": {
+        "web": "site.about.products"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "services",
+      "title": "บริการของเรา",
+      "body": "การ์ดชุดนี้อธิบายบริการหลัก คือ ร้านค้าและตลาดไทยพร้อม ไรเดอร์ กระเป๋าเงิน การแนะนำเพื่อน และ Blockchain\nถ้าอยากสมัครไรเดอร์หรือเปิดร้าน ให้กดจากเมนูด้านบนของเว็บ",
+      "target": {
+        "web": "site.about.services"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "wallet",
+      "title": "กระเป๋าเงิน",
+      "body": "ส่วนนี้แนะนำกระเป๋าเงินในระบบ ตัวเลขในภาพเป็นตัวอย่าง ไม่ใช่ยอดของคุณ\nถ้าเข้าสู่ระบบแล้ว ปุ่มแรกพาไปหน้าแดชบอร์ด ถ้ายังไม่มีบัญชี จะพาไปหน้าสมัครสมาชิก",
+      "target": {
+        "web": "site.about.wallet"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    }
+  ]
+}

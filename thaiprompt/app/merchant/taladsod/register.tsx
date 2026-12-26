@@ -1,10 +1,12 @@
 /**
- * สมัครเปิดร้านตลาดสด — แทนหน้าเว็บ /taladsod/register-seller และ /taladsod/start/seller
+ * สมัครเปิดร้านตลาดไทยพร้อม — แทนหน้าเว็บ /taladsod/register-seller และ /taladsod/start/seller
  *
  * - เปิดหน้า: เช็คก่อนว่ามีร้านแล้วหรือยัง (มีแล้ว → ไปหน้าร้านของฉันเลย)
  * - ฟอร์มเดียวกับเว็บ: ชื่อร้าน* แนะนำร้าน เบอร์โทร* ที่อยู่* ตำบล/อำเภอ/จังหวัด หมุดร้าน* + ยอมรับเงื่อนไขการขาย*
  *   ตรวจในเครื่องด้วยกฎเดียวกับ server · error ราย field จาก server แสดงใต้ช่องนั้น
  * - POST /seller/register (กดซ้ำ/สมัครไว้แล้ว = 409 SELLER_EXISTS → ถือว่าสำเร็จ พาไปหน้าร้าน)
+ * - สมัครแล้วแต่ลูกค้ายังมองไม่เห็นร้าน → บอกเหตุผลจาก server (status_message)
+ * - ร้านตลาดไทยพร้อมไม่ต้องยืนยันตัวตน (2026-12-23) — ส่วนที่รับ kyc_required / KYC_REQUIRED มีไว้เผื่อ server รุ่นเก่าเท่านั้น
  * - ยังไม่ได้ส่งแล้วจะออก → ถามก่อนทิ้งข้อมูล
  */
 
@@ -17,7 +19,7 @@ import { useAuthStore } from '@/stores/authStore';
 import { getFmSellerProfile, registerFmSeller } from '@/services/api/taladsodSellerManageApi';
 import { BrandArt, Button3D, Card3D, EmptyState, Icon, Screen, resultHaptic, selectionHaptic, type IconName } from '@/components/ui';
 import { StickyBar } from '@/components/shop';
-import { NoticeBanner } from '@/components/merchant';
+import { NoticeBanner, SHOP_KYC_PATH, shopStatusInfo } from '@/components/merchant';
 import {
   ShopInfoForm,
   emptyShopDraft,
@@ -129,23 +131,35 @@ export default function TaladsodRegisterSellerScreen() {
     if (res.success || res.code === 'SELLER_EXISTS') {
       resultHaptic('success');
       doneRef.current = true;
-      const pending = res.success && !res.data.is_verified;
+      // ลูกค้ายังมองไม่เห็นร้าน → บอกเหตุผลจาก server (ปุ่มยืนยันตัวตนขึ้นเฉพาะ server รุ่นเก่าที่ยังขอ)
+      const waiting = res.success ? shopStatusInfo(res.data) : null;
       Alert.alert(
         res.success ? 'สมัครเปิดร้านสำเร็จ' : 'มีร้านอยู่แล้ว',
         res.success
-          ? pending
-            ? 'ร้านของคุณรอทีมงานยืนยันก่อนสินค้าจะแสดงต่อลูกค้า ระหว่างนี้ลงเมนูรอไว้ได้เลย'
-            : 'ลงเมนูแรก แล้วกด "เปิดร้านที่นี่วันนี้" เพื่อเริ่มขายได้เลย'
-          : 'บัญชีนี้สมัครร้านตลาดสดไว้แล้ว พาไปหน้าร้านของคุณนะ',
-        [{ text: 'ไปหน้าร้าน', onPress: goShop }],
+          ? waiting
+            ? waiting.message
+            : 'ร้านยังปิดอยู่ ลงเมนูแรก แล้วกด "เปิดร้าน" ที่หน้าร้านเมื่อพร้อมขาย'
+          : 'บัญชีนี้สมัครร้านตลาดไทยพร้อมไว้แล้ว พาไปหน้าร้านของคุณนะ',
+        waiting?.action === 'kyc'
+          ? [
+              { text: 'ไปหน้าร้าน', style: 'cancel', onPress: goShop },
+              {
+                text: 'ยืนยันตัวตน',
+                onPress: () => {
+                  goShop();
+                  router.push(SHOP_KYC_PATH as never);
+                },
+              },
+            ]
+          : [{ text: 'ไปหน้าร้าน', onPress: goShop }],
         { cancelable: false }
       );
       return;
     }
 
     resultHaptic('error');
-    // ยังไม่ยืนยันตัวตน (แอป build ≥ 44) → sheet ยืนยันตัวตน ข้อมูลที่กรอกยังอยู่ กลับมากดสมัครต่อได้
-    if (guardKycRequired(res, 'seller')) {
+    // server รุ่นเก่ายังขอยืนยันตัวตน → sheet ข้อความกลางๆ ข้อมูลที่กรอกยังอยู่ กลับมากดสมัครต่อได้
+    if (guardKycRequired(res, 'profile')) {
       setFormError(res.message);
       return;
     }
@@ -167,11 +181,11 @@ export default function TaladsodRegisterSellerScreen() {
 
   if (!isAuthenticated) {
     return (
-      <Screen title="สมัครเปิดร้านตลาดสด" scroll={false}>
+      <Screen title="สมัครเปิดร้านตลาดไทยพร้อม" scroll={false}>
         <EmptyState
           art="cart"
           title="เข้าสู่ระบบก่อนนะ"
-          message="เข้าสู่ระบบเพื่อสมัครเปิดร้านในตลาดสด"
+          message="เข้าสู่ระบบเพื่อสมัครเปิดร้านในตลาดไทยพร้อม"
           actionLabel="เข้าสู่ระบบ"
           onAction={() => router.push('/login')}
         />
@@ -182,7 +196,7 @@ export default function TaladsodRegisterSellerScreen() {
   return (
     <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <Screen
-        title="สมัครเปิดร้านตลาดสด"
+        title="สมัครเปิดร้านตลาดไทยพร้อม"
         subtitle="กรอก 2 นาที แล้วลงเมนูได้เลย"
         refreshing={refreshing}
         onRefresh={submitting || checking ? undefined : () => check('refresh')}
@@ -199,7 +213,7 @@ export default function TaladsodRegisterSellerScreen() {
             {/* ---------- แนะนำ ---------- */}
             <Card3D gradientBorder padding={spacing.xl} contentStyle={styles.intro}>
               <BrandArt name="cart" size={112} />
-              <Text style={[typography.serif, styles.centerText, { color: colors.textStrong }]}>เปิดร้านในตลาดสดไทยพร้อม</Text>
+              <Text style={[typography.serif, styles.centerText, { color: colors.textStrong }]}>เปิดร้านในตลาดไทยพร้อม</Text>
               <View style={styles.benefits}>
                 {BENEFITS.map((b) => (
                   <View key={b.title} style={styles.benefitRow}>
@@ -236,7 +250,7 @@ export default function TaladsodRegisterSellerScreen() {
                 }}
                 accessibilityRole="checkbox"
                 accessibilityState={{ checked: agree, disabled: submitting }}
-                accessibilityLabel="ยอมรับเงื่อนไขการใช้งานและเงื่อนไขการขายในตลาดสด"
+                accessibilityLabel="ยอมรับเงื่อนไขการใช้งานและเงื่อนไขการขายในตลาดไทยพร้อม"
                 style={styles.agreeRow}
               >
                 <View
@@ -251,8 +265,8 @@ export default function TaladsodRegisterSellerScreen() {
                   {agree && <Icon name="check" size={16} color={colors.textOnGold} weight="bold" />}
                 </View>
                 <Text style={[typography.bodySm, styles.flex, { color: colors.text }]}>
-                  ฉันยอมรับเงื่อนไขการใช้งาน และเงื่อนไขการขายในตลาดสด: ขายสินค้าที่ถูกกฎหมาย ปลอดภัย ราคาตรงกับหน้าร้าน
-                  รับ/ยกเลิกออเดอร์ตามจริง และยินยอมให้หักค่าธรรมเนียมการขาย (GP) ตามที่ประกาศ
+                  ฉันยอมรับเงื่อนไขการใช้งาน และเงื่อนไขการขายในตลาดไทยพร้อม: ขายสินค้าที่ถูกกฎหมาย ปลอดภัย ราคาตรงกับหน้าร้าน
+                  รับ/ยกเลิกออเดอร์ตามจริง และรับทราบว่าระบบบวกค่า GP ตามอัตราที่ประกาศเพิ่มบนราคาร้าน
                 </Text>
               </Pressable>
               <Button3D

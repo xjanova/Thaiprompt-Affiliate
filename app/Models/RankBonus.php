@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\WalletService;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -132,41 +133,77 @@ class RankBonus extends Model
     }
 
     /**
-     * Apply one-time bonus
-     * แก้ Bug #17: ใช้ atomic increment แทน manual balance update + ครอบ DB::transaction
+     * Apply one-time bonus — จ่ายครั้งเดียวต่อผู้ใช้ต่อโบนัส
      */
     private function applyOneTimeBonus(User $user): bool
     {
-        if (! $user->wallet) {
-            return false;
-        }
-
-        return DB::transaction(function () use ($user) {
-            // Log transaction ก่อน เพื่อบันทึก balance_before ที่ถูกต้อง
-            WalletTransaction::create([
-                'user_id' => $user->id,
-                'wallet_id' => $user->wallet->id,
-                'type' => 'credit',
-                'amount' => $this->amount,
-                'balance_after' => $user->wallet->balance + $this->amount,
-                'description' => "Rank bonus: {$this->display_name}",
-                'status' => 'completed',
-            ]);
-
-            // ใช้ atomic increment แทน manual assignment เพื่อป้องกัน race condition
-            $user->wallet->increment('balance', $this->amount);
-
-            return true;
-        });
+        return $this->payBonusToWallet($user, null);
     }
 
     /**
-     * Apply monthly bonus
+     * Apply monthly bonus — จ่ายได้เดือนละครั้งต่อผู้ใช้ต่อโบนัส
+     * (ยังไม่มีงานตั้งเวลาเรียกทุกเดือน — ตอนนี้จ่ายตอนขึ้นยศ และกันจ่ายซ้ำในเดือนเดียวกัน)
      */
     private function applyMonthlyBonus(User $user): bool
     {
-        // Similar to one-time but would be scheduled monthly
-        return $this->applyOneTimeBonus($user);
+        return $this->payBonusToWallet($user, now()->format('Y-m'));
+    }
+
+    /**
+     * จ่ายโบนัสยศเข้ากระเป๋าผ่าน WalletService (type = bonus, มี balance_before ครบ)
+     *
+     * 🐛 แก้ 2026-12-18: เดิมสร้าง WalletTransaction เองด้วย type 'credit' (ไม่มีใน enum) และไม่มี balance_before
+     *    → SQL error ทุกครั้ง + ไม่มีการกันจ่ายซ้ำ
+     * - กันจ่ายซ้ำด้วย reference_type = RankBonus / reference_id = id โบนัส / user_id
+     *   (รายเดือน: ดูเฉพาะรายการในเดือนเดียวกัน)
+     * - ล็อกแถวผู้ใช้ในทรานแซกชัน → เรียกพร้อมกันสองครั้งจ่ายได้ครั้งเดียว
+     *
+     * @param  string|null  $period  'Y-m' สำหรับโบนัสรายเดือน · null = ครั้งเดียวตลอดไป
+     * @return bool true = จ่ายแล้วครั้งนี้ · false = ไม่จ่าย (จ่ายไปแล้ว/ยอดเป็น 0)
+     */
+    private function payBonusToWallet(User $user, ?string $period): bool
+    {
+        $amount = round((float) $this->amount, 2);
+        if ($amount <= 0) {
+            return false;
+        }
+
+        return DB::transaction(function () use ($user, $amount, $period) {
+            User::whereKey($user->id)->lockForUpdate()->first();
+
+            $already = WalletTransaction::where('reference_type', self::class)
+                ->where('reference_id', $this->id)
+                ->where('user_id', $user->id)
+                ->where('type', 'bonus')
+                ->when($period !== null, function ($q) use ($period) {
+                    $start = \Illuminate\Support\Carbon::createFromFormat('Y-m-d', $period.'-01')->startOfMonth();
+                    $q->whereBetween('created_at', [$start, $start->copy()->endOfMonth()]);
+                })
+                ->exists();
+            if ($already) {
+                return false;
+            }
+
+            $walletService = app(WalletService::class);
+            $wallet = $walletService->getOrCreateWallet($user);
+
+            $walletService->deposit(
+                $wallet,
+                $amount,
+                "โบนัสยศ: {$this->display_name}",
+                self::class,
+                (int) $this->id,
+                array_filter([
+                    'rank_bonus_id' => $this->id,
+                    'rank_id' => $this->rank_id,
+                    'bonus_type' => $this->bonus_type,
+                    'period' => $period,
+                ], fn ($v) => $v !== null),
+                'bonus'
+            );
+
+            return true;
+        });
     }
 
     /**

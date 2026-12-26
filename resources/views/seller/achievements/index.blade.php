@@ -11,13 +11,13 @@
 
     <x-seller-kit.header title="รางวัลและสถานะร้าน" icon="🏆" crumb="ร้านค้า · การตลาด"
                          subtitle="สะสม Trophy จากยอดขายและรีวิว เพื่อโชว์บนหน้าร้านและปลดล็อกสถานะร้าน Premium">
-        <a href="{{ route('seller.achievements.trophies') }}" class="tp-btn tp-btn-sm">🏅 Trophy ทั้งหมด</a>
-        <a href="{{ route('seller.achievements.premium-status') }}" class="tp-btn tp-btn-sm">💎 สถานะ Premium</a>
+        <a href="{{ route('seller.achievements.trophies') }}" class="tp-btn tp-btn-sm" data-tour="shop.ach.trophies-link">🏅 Trophy ทั้งหมด</a>
+        <a href="{{ route('seller.achievements.premium-status') }}" class="tp-btn tp-btn-sm" data-tour="shop.ach.premium-link">💎 สถานะ Premium</a>
     </x-seller-kit.header>
 
     @include('seller.marketing.partials.nav')
 
-    <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:14px;">
+    <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:14px;" data-tour="shop.ach.stats">
         <x-seller-kit.stat label="Trophy ที่ได้รับ" :value="number_format((int) $stats['total_trophies'])" icon="🏆" tone="gold" />
         <x-seller-kit.stat label="แต้ม Trophy" :value="number_format((int) $stats['trophy_points'])" icon="✨" tone="violet" />
         <x-seller-kit.stat label="สถานะร้าน" :value="$stats['is_premium'] ? 'Premium 💎' : 'ร้านทั่วไป'" icon="🏪" :tone="$stats['is_premium'] ? 'ok' : 'muted'" />
@@ -26,7 +26,7 @@
 
     @include('seller.achievements.partials.premium-progress', ['premiumReport' => $premiumReport, 'showCriteria' => false])
 
-    <div>
+    <div data-tour="shop.ach.earned">
         <div class="tp-section-h" style="margin-bottom:10px;">🏅 Trophy ที่ได้รับ ({{ number_format($achievements->count()) }})</div>
         @if($achievements->count() > 0)
             <div style="display:grid; grid-template-columns:repeat(auto-fill,minmax(190px,1fr)); gap:14px;">
@@ -34,7 +34,7 @@
                     @if($achievement->trophy)
                         <div style="display:flex; flex-direction:column; gap:8px;">
                             @include('seller.achievements.partials.trophy-badge', ['trophy' => $achievement->trophy, 'achieved' => true, 'achievement' => $achievement])
-                            <label style="display:flex; align-items:center; justify-content:center; gap:8px; font-size:12px; font-weight:700; cursor:pointer;">
+                            <label style="display:flex; align-items:center; justify-content:center; gap:8px; font-size:12px; font-weight:700; cursor:pointer;" @if($loop->first) data-tour="shop.ach.show" @endif>
                                 <input type="checkbox" :checked="shown[{{ (int) $achievement->id }}]"
                                        @change="toggle({{ (int) $achievement->id }}, @js(route('seller.achievements.trophies.toggle-display', $achievement)), $event)"
                                        style="width:16px; height:16px; accent-color:var(--accent1);">
@@ -52,7 +52,7 @@
     </div>
 
     @if($availableTrophies->count() > 0)
-        <div>
+        <div data-tour="shop.ach.locked">
             <div class="tp-section-h" style="margin-bottom:10px;">🎯 Trophy ที่ยังรอปลดล็อก</div>
             <div style="display:grid; grid-template-columns:repeat(auto-fill,minmax(190px,1fr)); gap:14px;">
                 @foreach($availableTrophies->take(8) as $trophy)

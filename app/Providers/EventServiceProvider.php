@@ -18,25 +18,6 @@ class EventServiceProvider extends ServiceProvider
         Registered::class => [
             SendEmailVerificationNotification::class,
         ],
-
-        // Food Passport Events
-        \App\Events\FoodPassport\ProductJourneyCompletedEvent::class => [
-            \App\Listeners\FoodPassport\AssessCarbonCreditEligibilityListener::class,
-        ],
-
-        \App\Events\FoodPassport\CarbonCreditTradedEvent::class => [
-            \App\Listeners\FoodPassport\UpdateMarketplaceStatisticsListener::class,
-        ],
-
-        \App\Events\FoodPassport\QualityCheckFailedEvent::class => [
-            \App\Listeners\FoodPassport\NotifyStakeholdersOfQualityIssueListener::class,
-        ],
-
-        // Software Sales Events
-        \App\Events\SoftwarePurchased::class => [
-            \App\Listeners\GenerateSoftwareLicense::class,
-            \App\Listeners\SendSoftwarePurchaseEmail::class,
-        ],
     ];
 
     /**

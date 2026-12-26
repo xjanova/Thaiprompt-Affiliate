@@ -14,7 +14,7 @@ use Illuminate\Support\Facades\Log;
  * 🛰️ Admin API: ศูนย์ปฏิบัติการสด (Warroom /live + แอปแอดมิน) — แผนที่ไรเดอร์/ร้าน/งานส่งของแบบเกือบเรียลไทม์
  *
  * ยังไม่มี broadcasting → จอ poll ภาพรวมราคาถูกทุก 3–5 วินาที (cache ใช้ร่วมทุกแอดมิน · TTL ใน config/live_ops.php)
- * สัญญา JSON: docs/ADMIN_APP_API.md หัวข้อ 10 · อ่านอย่างเดียวทั้งหมด
+ * สัญญา JSON: docs/ADMIN_APP_API.md หัวข้อ 11 · อ่านอย่างเดียวทั้งหมด
  */
 class LiveOpsController extends Controller
 {

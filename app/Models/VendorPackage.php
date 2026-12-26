@@ -74,6 +74,31 @@ class VendorPackage extends Model
     ];
 
     /**
+     * อัตรา GP ของแพ็กเกจเปลี่ยน → ราคาออนไลน์ (ราคาร้าน + GP) ของทุกร้านที่ใช้แพ็กเกจนี้ต้องคิดใหม่ (2026-12-19)
+     * หลายร้าน = ซิงก์หลังตอบผู้ใช้ (ไม่ให้หน้าค้าง) · คำสั่งรายวัน pricing:sync-online-prices ตามเก็บอีกชั้น
+     */
+    protected static function booted(): void
+    {
+        static::updated(function (self $package) {
+            if (! $package->wasChanged('commission_rate')) {
+                return;
+            }
+
+            $sellerIds = VendorStore::where('package_id', $package->id)
+                ->pluck('user_id')
+                ->map(fn ($id) => (int) $id)
+                ->filter(fn (int $id) => $id > 0)
+                ->unique()
+                ->values()
+                ->all();
+
+            if ($sellerIds !== []) {
+                \App\Jobs\SyncOnlinePricesJob::afterResponse($sellerIds);
+            }
+        });
+    }
+
+    /**
      * Get all stores with this package
      */
     public function stores(): HasMany
@@ -103,6 +128,23 @@ class VendorPackage extends Model
     public function scopeOrdered($query)
     {
         return $query->orderBy('sort_order')->orderBy('price');
+    }
+
+    /**
+     * ชื่อแพ็กเกจสำหรับใส่ในประโยค — ขึ้นต้นด้วยคำว่า "แพ็กเกจ" เสมอ แต่ไม่ซ้ำคำ
+     * (display_name ที่ใช้จริงหลายตัวขึ้นต้นด้วย "แพ็คเกจ" อยู่แล้ว เดิมเติมคำนำหน้าอีกจึงกลายเป็น "แพ็กเกจ แพ็คเกจฟรี")
+     *
+     * @example "พรีเมียม" → "แพ็กเกจ พรีเมียม" · "แพ็คเกจฟรี" → "แพ็คเกจฟรี" · ไม่มีชื่อ → "แพ็กเกจร้าน"
+     */
+    public function nameInSentence(): string
+    {
+        $name = trim((string) ($this->getAttribute('display_name') ?: $this->getAttribute('package_name')));
+
+        if ($name === '') {
+            return 'แพ็กเกจร้าน';
+        }
+
+        return preg_match('/^แพ็?[กค]เกจ/u', $name) === 1 ? $name : 'แพ็กเกจ '.$name;
     }
 
     /**

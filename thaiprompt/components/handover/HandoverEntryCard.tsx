@@ -1,5 +1,5 @@
 /**
- * HandoverEntryCard — การ์ดในหน้าออเดอร์ (ร้านค้า + ตลาดสด) ที่พาไปหน้า "รับของจากไรเดอร์"
+ * HandoverEntryCard — การ์ดในหน้าออเดอร์ (ร้านค้า + ตลาดไทยพร้อม) ที่พาไปหน้า "รับของจากไรเดอร์"
  *
  * - ไรเดอร์รับของแล้ว/กำลังมาส่ง/รอปลดเงิน หรือการส่งมอบยังไม่จบ → การ์ดเด่น "รับของ / สแกนกับไรเดอร์"
  * - จบแล้ว (ได้รับของ) → การ์ดให้หัวใจไรเดอร์ + ลิงก์ดูการแบ่งเงิน
@@ -135,7 +135,7 @@ export const HandoverEntryCard: React.FC<HandoverEntryCardProps> = ({
       <LinearGradient colors={gradients.navy} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.hero}>
         <View style={styles.row}>
           {data.rider ? (
-            <PersonAvatar uri={data.rider.photo_url} name={data.rider.display_name} size={52} surfaceColor={colors.navyFill} online verified={data.rider.verified} />
+            <PersonAvatar uri={data.rider.photo_url} name={data.rider.display_name} size={52} surfaceColor={colors.navyFill} online verified={data.rider.verified} training={data.rider.training_badge} trainingRole="rider" />
           ) : (
             <View style={[styles.qrIcon, { backgroundColor: colors.headerGlass, borderColor: colors.headerGlassBorder }]}>
               <Icon name="qr-code" size={26} color={colors.goldLight} />

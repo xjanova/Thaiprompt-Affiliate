@@ -24,7 +24,7 @@ use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
 
 /**
- * แก้ปัญหาจากรีวิวก่อนเปิดตัว (ตลาดสด) — ต้องใช้ MySQL
+ * แก้ปัญหาจากรีวิวก่อนเปิดตัว (ตลาดไทยพร้อม) — ต้องใช้ MySQL
  *
  * - รูปตัวเลือก: ร้านหนึ่งชี้ image_url ไปไฟล์ของร้านอื่นแล้วลบทิ้งไม่ได้ · ลบตัวเลือกไม่ทำให้รูปในออเดอร์เก่าหาย
  *   · ส่งตัวเลือกทั้งชุดใหม่แล้วไฟล์ที่ไม่มีใครใช้ถูกลบ (ไม่ค้างบน disk)
@@ -43,7 +43,7 @@ class FreshMarketLaunchReviewFixesTest extends TestCase
         Cache::flush();
         FreshMarketSetting::clearCache();
         FreshMarketSetting::create([
-            'brand_name' => 'ตลาดสดทดสอบ',
+            'brand_name' => 'ตลาดไทยพร้อมทดสอบ',
             'ai_provider' => 'groq',
             'ai_model' => 'llama-3.3-70b-versatile',
             'platform_fee_percentage' => 10,
@@ -208,7 +208,7 @@ class FreshMarketLaunchReviewFixesTest extends TestCase
         // ผู้ซื้อสั่งตัวเลือกที่มีรูป → รูปถูก snapshot ลงรายการในออเดอร์
         $buyer = $this->makeBuyer();
         $order = app(FreshMarketService::class)->createOrder($buyer, $listing->fresh(), [
-            'quantity' => 1, 'delivery_type' => 'pickup', 'payment_method' => 'cod', 'option_ids' => [$option->id],
+            'quantity' => 1, 'delivery_type' => 'pickup', 'payment_method' => 'wallet', 'option_ids' => [$option->id],
         ]);
         $this->assertSame($url, FreshMarketOrderItem::where('order_id', $order->id)->value('image_url'));
 
@@ -287,7 +287,7 @@ class FreshMarketLaunchReviewFixesTest extends TestCase
         // ออเดอร์เก่า snapshot รูปหลัก (รูปแรก)
         $buyer = $this->makeBuyer();
         $order = app(FreshMarketService::class)->createOrder($buyer, $listing->fresh(), [
-            'quantity' => 1, 'delivery_type' => 'pickup', 'payment_method' => 'cod',
+            'quantity' => 1, 'delivery_type' => 'pickup', 'payment_method' => 'wallet',
         ]);
         $this->assertSame($first, FreshMarketOrderItem::where('order_id', $order->id)->value('image_url'));
 
@@ -324,10 +324,10 @@ class FreshMarketLaunchReviewFixesTest extends TestCase
         $buyer = $this->makeBuyer();
         $service = app(FreshMarketService::class);
         $active = $service->createOrder($buyer, $listing->fresh(), [
-            'quantity' => 1, 'delivery_type' => 'pickup', 'payment_method' => 'cod', 'channel' => 'api',
+            'quantity' => 1, 'delivery_type' => 'pickup', 'payment_method' => 'wallet', 'channel' => 'api',
         ]);
         $cancelled = $service->createOrder($buyer, $listing->fresh(), [
-            'quantity' => 1, 'delivery_type' => 'pickup', 'payment_method' => 'cod', 'channel' => 'api',
+            'quantity' => 1, 'delivery_type' => 'pickup', 'payment_method' => 'wallet', 'channel' => 'api',
         ]);
         $service->applyAction($cancelled, 'cancel', 'buyer', $buyer, ['reason' => 'เปลี่ยนใจ']);
 
@@ -375,6 +375,9 @@ class FreshMarketLaunchReviewFixesTest extends TestCase
 
     public function test_line_review_total_matches_charged_total_with_default_options(): void
     {
+        // GP ตลาดไทยพร้อม 10% — "นัดรับ" ต้องเป็นราคาร้าน ไม่บวก GP (2026-12-19)
+        Setting::set('pricing.gp_free', '0', 'boolean', 'pricing');
+        Setting::set('pricing.fresh_market_gp_rate', '10', 'float', 'pricing');
         [, , $listing] = $this->makeShop('ร้านข้าวมันไก่');
         $group = FreshMarketListingOptionGroup::create([
             'listing_id' => $listing->id, 'name' => 'ขนาด', 'selection_type' => 'single', 'is_required' => true,
@@ -413,6 +416,7 @@ class FreshMarketLaunchReviewFixesTest extends TestCase
         $order = \App\Models\FreshMarketOrder::where('buyer_id', $buyer->id)->latest('id')->firstOrFail();
         $this->assertSame(120.0, (float) $order->total_amount);
         $this->assertSame((float) $ctx['total_amount'], (float) $order->total_amount);
+        $this->assertSame(0.0, (float) $order->platform_fee, 'นัดรับ = ราคาร้าน ไม่มี GP');
     }
 
     public function test_option_service_rejects_foreign_image_directly(): void

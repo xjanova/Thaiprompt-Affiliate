@@ -9,7 +9,7 @@
     $showCriteria = $showCriteria ?? false;
 @endphp
 
-<div class="tp-card" style="display:flex; flex-direction:column; gap:12px; background:linear-gradient(140deg, color-mix(in srgb, var(--accent1) 20%, var(--card-bg)), var(--card-bg) 70%);">
+<div data-tour="shop.ach.premium" class="tp-card" style="display:flex; flex-direction:column; gap:12px; background:linear-gradient(140deg, color-mix(in srgb, var(--accent1) 20%, var(--card-bg)), var(--card-bg) 70%);">
     <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:10px; flex-wrap:wrap;">
         <div>
             <div class="tp-section-h">💎 เส้นทางสู่ร้าน Premium</div>

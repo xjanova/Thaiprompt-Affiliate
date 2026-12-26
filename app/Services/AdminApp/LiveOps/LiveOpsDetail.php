@@ -14,7 +14,7 @@ use Illuminate\Support\Carbon;
 /**
  * 🔎 รายละเอียดของศูนย์ปฏิบัติการสด — งาน 1 งาน (GET live-ops/jobs/{id}) และไรเดอร์ 1 คน (GET live-ops/riders/{id})
  *
- * สัญญา JSON: docs/ADMIN_APP_API.md หัวข้อ 10 · อ่านอย่างเดียว · แอดมินเห็นพิกัดจริง
+ * สัญญา JSON: docs/ADMIN_APP_API.md หัวข้อ 11 · อ่านอย่างเดียว · แอดมินเห็นพิกัดจริง
  * เส้นทางย้อนหลังอ่านเฉพาะช่วงที่ยังอยู่ในนโยบายเก็บข้อมูล (rider.location_retention_days) และย่อเหลือ ≤ trail_max_points จุด
  */
 class LiveOpsDetail

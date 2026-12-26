@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\EarningsLedger;
+use App\Models\MlmCommissionFailure;
 use App\Models\MlmMember;
 use App\Models\Order;
 use App\Models\OrderItem;
@@ -13,6 +14,8 @@ use App\Models\User;
 use App\Models\VendorStore;
 use App\Services\Pricing\PriceBreakdown;
 use App\Services\Pricing\PricingEngine;
+use App\Services\Wallet\WalletIncomeSource;
+use App\Support\TransactionGuard;
 use Carbon\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -133,18 +136,15 @@ class OrderDistributionService
             $officialSellerId = $this->officialSellerId();
 
             // คำนวณทีละรายการด้วย PricingEngine
-            $computed = $items->map(fn (OrderItem $item) => $this->computeItem($engine, $item, $officialSellerId));
+            // 🪙 M15: จ่ายด้วย Coins → PV 0 ทุกบรรทัด (ไม่มี PV ไม่มีเงินกอง ไม่มีคอม)
+            //    เดิมออเดอร์ Coins ราคา 0 บาท ได้ PV เต็ม เพราะ lineSaleRatio คืน 1 เมื่อยอดก่อนส่วนลดเป็น 0
+            $noPv = $locked->isPaidWithCoins();
+            $vatRateInPrices = $locked->vatRateInPrices();
+            $computed = $items->map(fn (OrderItem $item) => $this->computeItem($engine, $item, $officialSellerId, $noPv, $vatRateInPrices));
             $groups = $computed->groupBy(fn (array $row) => (int) $row['item']->seller_id);
 
             // ส่วนลดของออเดอร์: ใครออกเงิน (คูปองร้าน = ร้านรับภาระ / คูปองแพลตฟอร์ม = แพลตฟอร์มรับภาระ)
-            $discount = self::splitDiscount(
-                (float) $locked->discount_amount,
-                (float) $locked->shipping_fee,
-                (float) $items->sum(fn (OrderItem $item) => (float) $item->discount_amount),
-                $locked->product_discount !== null ? (float) $locked->product_discount : null,
-                $locked->shipping_discount !== null ? (float) $locked->shipping_discount : null,
-                (float) $locked->discount_amount > 0 ? $this->discountFundedBy($locked) : 'platform'
-            );
+            $discount = $this->discountSplitFor($locked, $items);
 
             // ไรเดอร์รอบ 2: ออเดอร์เงินพักส่งด้วยไรเดอร์ — ค่าส่งของผู้ซื้อเป็นของไรเดอร์/แพลตฟอร์ม (RiderEarningService)
             // ห้ามเข้ารายได้ร้าน + หักโบนัสไรเดอร์/ค่าส่งที่ร้านออกให้ จากรายได้ร้าน
@@ -187,10 +187,26 @@ class OrderDistributionService
                 }
 
                 $summary['gp'] += (float) ($groupResult['platform_fee'] ?? 0);
-                $summary['vat'] += (float) ($groupResult['vat_amount'] ?? 0);
+                // ราคารวม VAT: VAT ของทุกบรรทัด + ค่าส่ง อยู่ใน orders.tax_amount แล้ว (บวกครั้งเดียวข้างล่าง)
+                $summary['vat'] += $locked->vat_included ? 0.0 : (float) ($groupResult['vat_amount'] ?? 0);
                 $summary['pool'] += (float) ($groupResult['mlm_commission'] ?? 0);
                 $summary['pv'] += (float) ($groupResult['pv_total'] ?? 0);
                 $summary['seller_net'] += (float) ($groupResult['net_amount'] ?? 0);
+            }
+
+            // VAT ที่ผู้ซื้อจ่าย (orders.tax_amount) → กระเป๋า vat ครั้งเดียวต่อออเดอร์
+            // ร้านจด VAT = รวมอยู่ในราคาและค่าส่ง · ออเดอร์ก่อน 2026-12-25 = บวกบนยอดชำระ · ร้านไม่จด VAT = 0
+            // sub_type vat_collection อยู่ใน DISTRIBUTION_SUB_TYPES → คืนเงินแล้ว RefundService ดึงกลับให้เอง
+            $buyerVat = round(max(0.0, (float) $locked->tax_amount), 2);
+            if ($buyerVat > 0) {
+                $this->revenueService->collectVat($buyerVat, 'Order', (int) $locked->id, [
+                    'order_number' => $locked->order_number,
+                    'source' => 'buyer_vat',
+                    'vat_rate' => (float) $locked->vat_percentage,
+                ]);
+                $summary['vat'] += $buyerVat;
+                $results['platform_collections'][] = ['type' => 'buyer_vat', 'amount' => $buyerVat];
+                $this->recordBuyerVatForTaxInvoice($locked, $buyerVat, $groups->keys()->all());
             }
 
             // ส่วนลดที่แพลตฟอร์มออกเงินจริง (คูปองแพลตฟอร์มเท่านั้น) → รายจ่ายโปรฯ กระเป๋า fee
@@ -237,40 +253,123 @@ class OrderDistributionService
             ]);
 
             return $results;
-        });
+        }, TransactionGuard::ATTEMPTS);
+    }
+
+    /**
+     * บันทึก VAT ผู้ซื้อของออเดอร์ลง platform_vat_records (ร้านที่จด VAT ขอใบกำกับภาษีที่แพลตฟอร์มชำระแล้วได้ — 2026-12-19)
+     *
+     * - VAT ผู้ซื้ออยู่ที่ orders.tax_amount (checkout เขียน) · ยอดขายรวม VAT = orders.total_amount
+     * - 1 ออเดอร์ = 1 แถว (unique source) เรียกซ้ำได้ไม่ซ้ำ · ไม่แตะเงินที่แบ่งให้ร้าน
+     * - ออเดอร์หลายร้าน (เส้นทางเว็บเดิม) แบ่ง VAT ให้ร้านเดียวไม่ได้ → ข้าม (log ไว้)
+     * - บันทึกไม่ได้ต้องไม่ทำให้การแบ่งเงินล้ม (MySQL: query ที่ล้มไม่ยกเลิก transaction ทั้งก้อน)
+     *
+     * @param  array<int, int|string>  $sellerIds  ผู้ขายของบรรทัดในออเดอร์ (order_items.seller_id)
+     */
+    protected function recordBuyerVatForTaxInvoice(Order $order, float $buyerVat, array $sellerIds): void
+    {
+        $sellerIds = array_values(array_unique(array_filter(array_map('intval', $sellerIds), fn (int $id) => $id > 0)));
+
+        if ($buyerVat <= 0 || count($sellerIds) !== 1) {
+            if ($buyerVat > 0) {
+                Log::info('Buyer VAT record skipped: order has multiple sellers', ['order_id' => $order->id, 'seller_ids' => $sellerIds]);
+            }
+
+            return;
+        }
+
+        try {
+            $storeId = $order->store_id ?: \App\Models\VendorStore::currentQuery((int) $sellerIds[0])->value('id');
+            $rate = (float) $order->vat_percentage > 0 ? (float) $order->vat_percentage : PricingEngine::DEFAULT_VAT_RATE;
+
+            \App\Models\PlatformVatRecord::recordOnce(
+                $sellerIds[0],
+                $storeId ? (int) $storeId : null,
+                \App\Models\PlatformVatRecord::SOURCE_ORDER,
+                (int) $order->id,
+                round((float) $order->total_amount, 2),
+                $buyerVat,
+                $rate,
+                \App\Models\PlatformVatRecord::FROM_BUYER,
+                $order->paid_at ?? $order->created_at ?? now()
+            );
+        } catch (\Throwable $e) {
+            // ชนล็อก (deadlock) = MySQL ย้อนทั้ง transaction แล้ว → ห้ามไปต่อ ให้เริ่มใหม่ทั้งก้อน
+            TransactionGuard::rethrowIfAborted($e);
+
+            Log::warning('Buyer VAT record failed', ['order_id' => $order->id, 'error' => $e->getMessage()]);
+        }
     }
 
     /**
      * คำนวณการแบ่งเงินของ 1 รายการสินค้าด้วย PricingEngine
      *
+     * @param  float  $vatRateInPrices  อัตรา VAT ที่รวมอยู่ในราคาของออเดอร์ (Order::vatRateInPrices · 0 = ราคาไม่รวม VAT)
      * @return array{item: OrderItem, breakdown: PriceBreakdown, gp_source: string, snapshot_gp_rate: float, pv_per_unit: float, official: bool}
      */
-    protected function computeItem(PricingEngine $engine, OrderItem $item, ?int $officialSellerId): array
+    protected function computeItem(PricingEngine $engine, OrderItem $item, ?int $officialSellerId, bool $noPv = false, float $vatRateInPrices = 0.0): array
     {
         $gross = max(0.0, round((float) $item->total, 2));
         $qty = max(1, (int) $item->quantity);
         $official = $officialSellerId !== null && (int) $item->seller_id === $officialSellerId;
         $product = $item->product;
 
+        // 🧾 กติกา (2026-12-18): บรรทัดที่มี snapshot ครบ (pv_per_unit ไม่เป็น null — เขียนโดย PricingEngine::itemSnapshot ตอนสั่งซื้อ)
+        //    → แบ่งเงินด้วย GP และ PV ณ เวลาสั่งซื้อ ร้านเปลี่ยน/หมดแพ็กเกจ แอดมินแก้ GP หรือแก้ PV ภายหลังไม่กระทบออเดอร์ที่สั่งไปแล้ว
+        //    บรรทัดเก่า/บรรทัดที่ไม่ได้สร้างผ่าน itemSnapshot (pv_per_unit = null) → ใช้ค่าปัจจุบันเหมือนเดิม
+        //    (commission_rate ของบรรทัดเก่าเชื่อไม่ได้ — เคยเป็นค่าที่ผู้ขายกรอกเอง)
+        $hasSnapshot = $item->pv_per_unit !== null;
+        $snapshotGpRate = $official ? 0.0 : max(0.0, (float) $item->commission_rate);
+        $snapshotPv = $hasSnapshot ? max(0.0, (float) $item->pv_per_unit) : 0.0;
+
         if ($product instanceof Product) {
             $opts = $engine->optionsForProduct($product);
             $gpInfo = $engine->gpRateInfoForProduct($product);
             $gpSource = $gpInfo['source'];
+
+            if ($hasSnapshot) {
+                $opts['gp_rate'] = $snapshotGpRate;
+                $opts['pv'] = $snapshotPv;
+                $gpSource = 'order_item_snapshot';
+            }
         } else {
-            // สินค้าถูกลบถาวร → ใช้อัตรา GP ตอนซื้อ (ไม่ต่ำกว่าขั้นต่ำ) และสถานะ VAT ของร้านผู้ขาย
-            $store = VendorStore::where('user_id', $item->seller_id)->orderBy('id')->first();
+            // สินค้าถูกลบถาวร → ใช้อัตรา GP ตอนซื้อ (บรรทัดเก่าไม่มี snapshot: ไม่ต่ำกว่าขั้นต่ำ) และสถานะ VAT ของร้านผู้ขาย
+            $store = VendorStore::currentFor((int) $item->seller_id);
             $opts = [
-                'gp_rate' => $official ? 0.0 : max($engine->minGpRate(), (float) $item->commission_rate),
-                'pv' => 0,
-                'vat_registered' => $official ? $engine->officialShopVatRegistered() : $engine->storeVatRegistered($store),
+                'gp_rate' => $hasSnapshot
+                    ? $snapshotGpRate
+                    : ($official ? 0.0 : max($engine->minGpRate(), (float) $item->commission_rate)),
+                'pv' => $snapshotPv,
+                'vat_registered' => $engine->buyerVatEnabled()
+                    ? false
+                    : ($official ? $engine->officialShopVatRegistered() : $engine->storeVatRegistered($store)),
             ];
             $gpSource = 'order_item_snapshot';
         }
 
+        // 🧭 วิธีคิด GP ตามที่ล็อกไว้บนบรรทัด (2026-12-19): ออเดอร์ใหม่ = markup (GP บวกบนราคาร้าน)
+        //    บรรทัดเก่า (gp_mode = null) = inclusive แบบเดิม — ออเดอร์ที่สั่งไปแล้วแบ่งเงินเหมือนเดิมทุกบาท
+        $opts['gp_mode'] = $item->getAttribute('gp_mode') === PricingEngine::GP_MODE_MARKUP
+            ? PricingEngine::GP_MODE_MARKUP
+            : PricingEngine::GP_MODE_INCLUSIVE;
+        // ลูกค้าเป็นผู้จ่าย VAT (รวมในราคา / บวกบนยอดชำระ) → ไม่ถอดจากเงินร้านแบบเดิม
+        if ($opts['gp_mode'] === PricingEngine::GP_MODE_MARKUP) {
+            $opts['vat_registered'] = false;
+        }
+        // 🧾 ร้านจด VAT ณ ตอนสั่ง: ราคารวม VAT แล้ว → ถอด VAT ก่อนคิด GP ด้วยอัตราที่ล็อกบนออเดอร์
+        //    (ร้านเปลี่ยนสถานะ VAT ทีหลังไม่กระทบออเดอร์ที่สั่งไปแล้ว)
+        $opts['vat_included'] = $vatRateInPrices > 0;
+        if ($opts['vat_included']) {
+            $opts['vat_registered'] = false;
+            $opts['vat_rate'] = $vatRateInPrices;
+        }
+
         // คิดทั้งบรรทัดเป็นก้อนเดียว (ยอดหลังส่วนลดรายการ) → PV ต้องเป็นยอดรวมของบรรทัด
         unset($opts['cost_per_unit']);
-        $pvPerUnit = max(0.0, (float) ($opts['pv'] ?? 0));
-        $opts['pv'] = $pvPerUnit * $qty;
+        $pvPerUnit = $noPv ? 0.0 : max(0.0, (float) ($opts['pv'] ?? 0));
+        // 🛡️ F7: PV เฉลี่ยตามส่วนลดของบรรทัด (ยอดหลังส่วนลด ÷ ยอดก่อนส่วนลด)
+        //    เดิมคูปองร้าน 970 จากสินค้า 1,070 ยังได้ PV 1,070 → คอมคิดจาก PV เต็มแต่เงินเข้ากองแค่ 50
+        $opts['pv'] = round($pvPerUnit * $qty * self::lineSaleRatio($item, $gross), 2);
 
         return [
             'item' => $item,
@@ -280,6 +379,26 @@ class OrderDistributionService
             'pv_per_unit' => $pvPerUnit,
             'official' => $official,
         ];
+    }
+
+    /**
+     * สัดส่วนยอดขายจริงของบรรทัด = ยอดหลังส่วนลด ÷ ยอดก่อนส่วนลด (0..1) — ใช้เฉลี่ย PV ตามส่วนลด (audit F7)
+     *
+     * ยอดก่อนส่วนลด = order_items.subtotal (ไม่มี = unit_price × quantity) · หาไม่ได้/เป็น 0 → 1 (ไม่ลด PV)
+     * หมายเหตุ: คูปองแพลตฟอร์มไม่หักใน order_items.total — ร้านได้ราคาเต็มและเงินเข้ากองเต็ม PV จึงไม่ลด
+     */
+    public static function lineSaleRatio(OrderItem $item, float $lineTotal): float
+    {
+        $before = (float) $item->subtotal;
+        if ($before <= 0) {
+            $before = (float) $item->unit_price * max(1, (int) $item->quantity);
+        }
+
+        if ($before <= 0) {
+            return 1.0;
+        }
+
+        return max(0.0, min(1.0, $lineTotal / $before));
     }
 
     /**
@@ -342,7 +461,8 @@ class OrderDistributionService
         if ($gp > 0) {
             $this->revenueService->collectPlatformFee($gp, 'Order', (int) $order->id, $sellerId, $meta);
         }
-        if ($vat > 0) {
+        // ราคารวม VAT: เก็บเข้ากระเป๋า vat ครั้งเดียวทั้งออเดอร์จาก orders.tax_amount (processOrderDistribution) — ห้ามเก็บซ้ำที่นี่
+        if ($vat > 0 && ! $order->vat_included) {
             $this->revenueService->collectVat($vat, 'Order', (int) $order->id, $meta);
         }
         if ($pool > 0) {
@@ -354,6 +474,11 @@ class OrderDistributionService
 
         $availableAt = $this->payoutService->availableAtFor($order);
         $vatRegistered = $rows->contains(fn ($r) => $r['breakdown']->vat_rate > 0);
+        // 🧾 (2026-12-25) ออเดอร์ที่ไม่ได้คิด VAT เลย (ร้านไม่จด VAT ตอนลูกค้าสั่ง) → หัก ณ ที่จ่ายตอนร้านถอนเงินก้อนนี้
+        //    ออเดอร์ที่คิด VAT ไปแล้ว (ร้านจด VAT หรือสั่งก่อนเปลี่ยนกติกา) ไม่หักซ้ำ
+        $incomeSource = $vat <= 0 && (float) $order->tax_amount <= 0
+            ? WalletIncomeSource::SHOP_NO_VAT
+            : WalletIncomeSource::SHOP;
 
         $ledger = EarningsLedger::create([
             'user_id' => $sellerId,
@@ -387,6 +512,7 @@ class OrderDistributionService
                     'pv_total' => $pv,
                     'net_amount' => $ledgerNet,
                     'vat_registered' => $vatRegistered,
+                    'income_source' => $incomeSource,
                     'mlm_enabled' => $engine->mlmEnabled(),
                 ],
                 'shipping_share' => $shippingShare,
@@ -440,7 +566,7 @@ class OrderDistributionService
 
         $meta = ['order_number' => $order->order_number, 'source' => 'admin_shop'];
 
-        if ($vat > 0) {
+        if ($vat > 0 && ! $order->vat_included) {
             $this->revenueService->collectVat($vat, 'Order', (int) $order->id, $meta);
         }
         if ($pool > 0) {
@@ -492,9 +618,10 @@ class OrderDistributionService
     {
         try {
             if ($pvData['total_pv'] > 0) {
-                $buyerMember = MlmMember::where('user_id', $order->user_id)
-                    ->where('status', 'active')
-                    ->first();
+                // ใช้เงื่อนไขเดียวกับ engine (สมาชิกทุกสถานะ) — เดิมกรองเฉพาะ active แต่ engine ยังลง PV ขา binary
+                // ให้ upline ของผู้ซื้อที่ไม่ active → ไม่มีแถว PV ให้จดว่าลงขาให้ใคร คืนเงินแล้วย้อน PV ขาไม่ได้
+                // และไม่มีตัวกันลง PV ขาซ้ำ · สถานะไม่ active ยังทำให้ตัวเองไม่ได้รับคอม (MlmRetentionHelper)
+                $buyerMember = MlmMember::where('user_id', $order->user_id)->first();
 
                 if ($buyerMember) {
                     (new MlmPvService)->recordPvTransaction($buyerMember, $order, $pvData);
@@ -505,8 +632,13 @@ class OrderDistributionService
 
             $result = $this->mlmCommissionService->processOrderCommissions($order, $pvData);
 
+            if (! empty($result['failed'])) {
+                // เงินผู้ขายแบ่งต่อได้ แต่คอมสายงานต้องลองใหม่ (mlm:retry-order-commissions) — ไม่ใช่หายเงียบ
+                MlmCommissionFailure::record($order, $pvData, (string) ($result['error'] ?? 'unknown'));
+            }
+
             return [
-                'success' => true,
+                'success' => empty($result['failed']),
                 'direct_referral' => $result['direct_referral'],
                 'unilevel' => $result['unilevel'],
                 'binary' => $result['binary'],
@@ -514,11 +646,26 @@ class OrderDistributionService
                 'pv_amount_thb' => $pvData['pv_amount_thb'],
             ];
         } catch (\Throwable $e) {
-            // คอม MLM ล้มต้องไม่ทำให้เงินผู้ขายไม่ถูกแบ่ง — log ไว้ให้แอดมินตรวจ
+            // deadlock: InnoDB ย้อนทั้ง transaction แล้ว → ให้การแบ่งเงินทั้งออเดอร์ล้ม cron ลองใหม่ทั้งก้อน
+            if ($this->mlmCommissionService->isConcurrencyError($e)) {
+                throw $e;
+            }
+
+            // คอม MLM ล้มต้องไม่ทำให้เงินผู้ขายไม่ถูกแบ่ง — log ไว้ให้แอดมินตรวจ + จำไว้ลองใหม่
             Log::error('MLM Commission processing failed', [
                 'order_id' => $order->id,
                 'error' => $e->getMessage(),
             ]);
+            try {
+                MlmCommissionFailure::record($order, $pvData, $e->getMessage());
+            } catch (\Throwable $recordError) {
+                TransactionGuard::rethrowIfAborted($recordError);
+
+                Log::critical('Could not record MLM commission failure for retry', [
+                    'order_id' => $order->id,
+                    'error' => $recordError->getMessage(),
+                ]);
+            }
 
             return [
                 'success' => false,
@@ -584,6 +731,7 @@ class OrderDistributionService
         foreach ($groups as $sellerId => $rows) {
             $fee = 0.0;
             $gross = 0.0;
+            $lines = collect();
 
             foreach ($rows as $row) {
                 $product = $row['item']->product;
@@ -594,11 +742,16 @@ class OrderDistributionService
                 $gross += (float) $row['breakdown']->gross;
 
                 if ($product instanceof Product) {
-                    try {
-                        $fee += (float) $shipping->calculateForProduct($product, max(1, (int) $row['item']->quantity));
-                    } catch (\Throwable $e) {
-                        Log::debug('Order distribution: shipping weight fallback', ['product_id' => $product->id]);
-                    }
+                    $lines->push((object) ['product' => $product, 'quantity' => max(1, (int) $row['item']->quantity)]);
+                }
+            }
+
+            // สูตรเดียวกับตะกร้า: ค่าส่งของร้านคิดครั้งเดียวต่อร้าน + เกณฑ์ส่งฟรีของร้าน
+            if ($lines->isNotEmpty()) {
+                try {
+                    $fee = (float) ($shipping->calculateForCart($lines)['total_shipping'] ?? 0);
+                } catch (\Throwable $e) {
+                    Log::debug('Order distribution: shipping weight fallback', ['seller_id' => (int) $sellerId]);
                 }
             }
 
@@ -720,6 +873,36 @@ class OrderDistributionService
     }
 
     /**
+     * ส่วนลดของออเดอร์นี้แยกตามผู้ออกเงิน — ใช้ร่วมกันทั้งตอนแบ่งเงินจริงและตอนประมาณยอดร้าน
+     *
+     * 🧾 ออเดอร์ที่ราคารวม VAT: ค่าส่งและส่วนลดที่ยังไม่หักรายบรรทัดถอด VAT ออกก่อน
+     *    (VAT ส่วนนั้นอยู่ใน orders.tax_amount แล้ว — ไม่ถอด = จ่ายออกเกินเงินที่รับมา)
+     *
+     * @param  Collection<int, OrderItem>  $items
+     * @return array{funded_by: string, product_discount: float, shipping_discount: float, item_discount_absorbed: float, seller_shipping_base: float, seller_deduction: float, platform_expense: float}
+     */
+    protected function discountSplitFor(Order $order, Collection $items): array
+    {
+        $absorbed = round((float) $items->sum(fn (OrderItem $item) => (float) $item->discount_amount), 2);
+        $productDiscount = $order->product_discount !== null ? (float) $order->product_discount : null;
+        $shippingDiscount = $order->shipping_discount !== null ? (float) $order->shipping_discount : null;
+
+        if ($order->vat_included) {
+            $productDiscount = round($absorbed + $order->withoutVat(max(0.0, (float) $productDiscount - $absorbed)), 2);
+            $shippingDiscount = $order->shippingDiscountWithoutVat();
+        }
+
+        return self::splitDiscount(
+            (float) $order->discount_amount,
+            $order->withoutVat((float) $order->shipping_fee),
+            $absorbed,
+            $productDiscount,
+            $shippingDiscount,
+            (float) $order->discount_amount > 0 ? $this->discountFundedBy($order) : 'platform'
+        );
+    }
+
+    /**
      * ผู้ออกเงินส่วนลดของออเดอร์: store | platform
      *
      * orders.discount_funded_by (ออเดอร์ใหม่) → ไม่มีให้ดูคูปองที่ใช้ (coupons.store_id ไม่ว่าง = คูปองร้าน)
@@ -746,6 +929,186 @@ class OrderDistributionService
         }
 
         return 'platform';
+    }
+
+    /**
+     * ยอดที่ร้าน "ได้รับจริง" จากออเดอร์นี้ (อ่านอย่างเดียว — ไม่ล็อก ไม่บันทึก) สำหรับแสดงในแอป/หน้าร้านของผู้ขาย
+     *
+     * ทำไมต้องมี (2026-11-13): แอปร้านโชว์ "รายรับสุทธิ" = ผลรวม order_items.seller_earning (ยอดสินค้า − GP)
+     * แต่เงินที่เข้าร้านจริง = ยอดสินค้า − VAT ในราคา − GP − ค่าแนะนำ + ค่าส่งพัสดุที่ร้านได้ (ก่อน VAT)
+     *                            − ส่วนลดคูปองร้านที่ยังไม่หัก − โบนัสไรเดอร์ − ค่าส่งที่ร้านออกแทนผู้ซื้อ − คูปองค่าส่งของร้าน
+     * ร้านตั้งโบนัส 10 + ส่งฟรี 35 บนออเดอร์ 200 (GP 10%) → จอขึ้น 180 แต่เงินเข้าจริง 135
+     *
+     * - แบ่งเงินแล้ว → อ่านจาก EarningsLedger ของออเดอร์ (ยอดที่จ่ายจริง · final = true)
+     * - ยังไม่แบ่ง → คิดด้วยสูตรเดียวกับ processOrderDistribution จากอัตราปัจจุบัน (ยอดประมาณการ · final = false)
+     *   ※ ส่วนนี้ต้องให้ผลเท่ากับ processSellerItems เสมอ — มีเทสต์เทียบกับ ledger จริง (SellerPayoutPreviewTest)
+     *
+     * @return array{final: bool, items_gross: float, platform_fee: float, vat_amount: float, referral_amount: float, shipping_income: float, store_discount_deduction: float, rider_bonus: float, delivery_subsidy: float, store_shipping_discount: float, rider_cost_deduction: float, net_payout: float}|null
+     *                                                                                                                                                                                                                                                                                                           null = ร้านทางการ / ออเดอร์ไม่มีสินค้าของร้านนี้ / ออเดอร์ยกเลิกหรือคืนเงิน
+     */
+    public function sellerPayoutFor(Order $order, int $sellerId): ?array
+    {
+        if (in_array($order->status, ['cancelled', 'refunded'], true)) {
+            return null;
+        }
+
+        $ledger = EarningsLedger::query()
+            ->where('source_type', 'Order')
+            ->where('source_id', $order->id)
+            ->where('user_id', $sellerId)
+            ->where('earning_type', EarningsLedger::TYPE_SELLER_SALE)
+            ->where('status', '!=', EarningsLedger::STATUS_CANCELLED)
+            ->latest('id')
+            ->first();
+
+        if ($ledger) {
+            return $this->payoutFromLedger($ledger);
+        }
+
+        $officialSellerId = $this->officialSellerId();
+        if ($officialSellerId !== null && $sellerId === $officialSellerId) {
+            return null;
+        }
+
+        $items = OrderItem::where('order_id', $order->id)
+            ->with(['product' => fn ($q) => $q->withTrashed()])
+            ->orderBy('id')
+            ->get();
+
+        $engine = app(PricingEngine::class);
+        $noPv = $order->isPaidWithCoins();
+        $groups = $items
+            ->map(fn (OrderItem $item) => $this->computeItem($engine, $item, $officialSellerId, $noPv, $order->vatRateInPrices()))
+            ->groupBy(fn (array $row) => (int) $row['item']->seller_id);
+
+        $rows = $groups->get($sellerId);
+        if (! $rows || $rows->isEmpty()) {
+            return null;
+        }
+
+        // ===== ลำดับเดียวกับ processOrderDistribution =====
+        $discount = $this->discountSplitFor($order, $items);
+        $riderCosts = $this->riderCostsFor($order, $discount);
+
+        $shippingShares = self::allocateShippingShares(
+            $riderCosts['deferred_rider'] ? 0.0 : $discount['seller_shipping_base'],
+            $this->shippingWeights($groups)
+        );
+        $grossWeights = $groups->map(fn ($g) => round($g->sum(fn ($r) => $r['breakdown']->gross), 2))->all();
+        $discountDeductions = self::allocateShippingShares($discount['seller_deduction'], $grossWeights);
+        $riderDeductions = self::allocateShippingShares($riderCosts['total'], $grossWeights);
+
+        // ===== ลำดับเดียวกับ processSellerItems =====
+        $gross = round($rows->sum(fn ($r) => $r['breakdown']->gross), 2);
+        $gp = round($rows->sum(fn ($r) => $r['breakdown']->gp_amount), 2);
+        $vat = round($rows->sum(fn ($r) => $r['breakdown']->vat_amount), 2);
+        $pool = round($rows->sum(fn ($r) => $r['breakdown']->referral_pool_amount), 2);
+        $net = round($gross - $gp - $vat - $pool, 2);
+        if ($net < 0) {
+            $gp = round(max(0.0, $gp + $net), 2);
+            $net = 0.0;
+        }
+
+        $shippingShare = round(max(0.0, (float) ($shippingShares[$sellerId] ?? 0.0)), 2);
+        $discountDeduction = round(min(max(0.0, (float) ($discountDeductions[$sellerId] ?? 0.0)), $net + $shippingShare), 2);
+        $riderRequested = round(max(0.0, (float) ($riderDeductions[$sellerId] ?? 0.0)), 2);
+        $riderDeduction = min($riderRequested, round(max(0.0, $net + $shippingShare - $discountDeduction), 2));
+
+        return $this->payoutPayload(
+            false,
+            $gross,
+            $gp,
+            $vat,
+            $pool,
+            $shippingShare,
+            $discountDeduction,
+            $riderCosts,
+            $riderDeduction,
+            round($net + $shippingShare - $discountDeduction - $riderDeduction, 2),
+        );
+    }
+
+    /**
+     * ยอดที่จ่ายจริงจาก EarningsLedger (หลังแบ่งเงินแล้ว)
+     *
+     * @return array<string, mixed>
+     */
+    protected function payoutFromLedger(EarningsLedger $ledger): array
+    {
+        $breakdown = is_array($ledger->breakdown) ? $ledger->breakdown : [];
+        $calc = is_array($breakdown['calculations'] ?? null) ? $breakdown['calculations'] : [];
+        $rider = is_array($breakdown['rider_costs'] ?? null) ? $breakdown['rider_costs'] : [];
+
+        $shippingShare = round((float) ($calc['shipping_share'] ?? $breakdown['shipping_share'] ?? 0), 2);
+        $discountDeduction = round((float) ($calc['store_discount_deduction'] ?? 0), 2);
+        // ledger รุ่นเก่าไม่มี rider_cost_deduction → ส่วนหักอื่นที่เหลือจากส่วนลดร้าน
+        $riderDeduction = round((float) ($calc['rider_cost_deduction'] ?? max(0.0, (float) $ledger->other_deductions - $discountDeduction)), 2);
+
+        return $this->payoutPayload(
+            true,
+            round((float) ($calc['items_gross'] ?? ((float) $ledger->gross_amount - $shippingShare)), 2),
+            round((float) $ledger->platform_fee, 2),
+            round((float) $ledger->vat_amount, 2),
+            round((float) $ledger->mlm_commission, 2),
+            $shippingShare,
+            $discountDeduction,
+            [
+                'bonus' => (float) ($rider['rider_bonus'] ?? 0),
+                'subsidy' => (float) ($rider['delivery_subsidy'] ?? 0),
+                'shipping_discount' => (float) ($rider['store_shipping_discount'] ?? 0),
+            ],
+            $riderDeduction,
+            round((float) $ledger->net_amount, 2),
+        );
+    }
+
+    /**
+     * รูปเดียวของ "ยอดที่ร้านได้รับ" — ต้นทุนไรเดอร์ที่หักจริงแจกตามลำดับ: ค่าส่งที่ร้านออก → คูปองค่าส่งร้าน → โบนัสไรเดอร์
+     * (หักได้ไม่ครบเพราะเกินรายได้ร้าน = แพลตฟอร์มรับส่วนเกิน → แถวที่แสดงรวมกันเท่ายอดที่หักจริงเสมอ)
+     *
+     * @param  array<string, mixed>  $riderCosts  bonus, subsidy, shipping_discount (ยอดที่ล็อกบนออเดอร์)
+     * @return array<string, mixed>
+     */
+    protected function payoutPayload(
+        bool $final,
+        float $gross,
+        float $gp,
+        float $vat,
+        float $pool,
+        float $shippingShare,
+        float $discountDeduction,
+        array $riderCosts,
+        float $riderDeduction,
+        float $netPayout,
+    ): array {
+        $left = round(max(0.0, $riderDeduction), 2);
+        $take = function (float $want) use (&$left): float {
+            $got = round(min(max(0.0, $want), $left), 2);
+            $left = round($left - $got, 2);
+
+            return $got;
+        };
+
+        $subsidy = $take((float) ($riderCosts['subsidy'] ?? 0));
+        $shippingDiscount = $take((float) ($riderCosts['shipping_discount'] ?? 0));
+        $bonus = $take((float) ($riderCosts['bonus'] ?? 0));
+        // ออเดอร์หลายร้าน: ส่วนที่ปันมาอาจไม่ลงตัวกับลำดับข้างบน → เศษที่เหลือรวมเข้าโบนัสไรเดอร์ ให้ผลรวมเท่ายอดหักจริง
+        $bonus = round($bonus + $left, 2);
+
+        return [
+            'final' => $final,
+            'items_gross' => round($gross, 2),
+            'platform_fee' => round($gp, 2),
+            'vat_amount' => round($vat, 2),
+            'referral_amount' => round($pool, 2),
+            'shipping_income' => round($shippingShare, 2),
+            'store_discount_deduction' => round($discountDeduction, 2),
+            'rider_bonus' => $bonus,
+            'delivery_subsidy' => $subsidy,
+            'store_shipping_discount' => $shippingDiscount,
+            'rider_cost_deduction' => round($riderDeduction, 2),
+            'net_payout' => round($netPayout, 2),
+        ];
     }
 
     /**
@@ -988,9 +1351,7 @@ class OrderDistributionService
     protected function officialSellerId(): ?int
     {
         try {
-            $id = Product::getOfficialSellerId();
-
-            return $id > 0 ? (int) $id : null;
+            return Product::findOfficialSellerId();
         } catch (\Throwable $e) {
             Log::warning('Order distribution: resolve official seller failed', ['error' => $e->getMessage()]);
 

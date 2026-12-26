@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\SeoMeta;
 use App\Models\Setting;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 
 /**
  * จัดการระบบ SEO (Meta Tags, Open Graph, Structured Data, robots)
@@ -60,7 +61,6 @@ class SeoController extends Controller
      * ค่าเหล่านี้ SeoService ใช้เป็น default + ป้อน structured data (Organization/WebSite)
      * ⚠️ คง group เดิมของ key ที่มีอยู่แล้ว เพื่อไม่ให้ไปกระทบหน้า settings อื่น
      *
-     * @param Request $request
      * @return \Illuminate\Http\RedirectResponse
      */
     public function updateSettings(Request $request)
@@ -177,7 +177,8 @@ class SeoController extends Controller
     {
         $validated = $request->validate([
             'page_type' => 'required|string|max:255',
-            'language' => 'required|string|max:10',
+            // ตารางมี unique (page_type, language) — กันบันทึกซ้ำแล้วได้หน้า 500
+            'language' => ['required', 'string', 'max:10', Rule::unique('seo_meta', 'language')->where('page_type', $request->input('page_type'))],
             'meta_title' => 'nullable|string|max:255',
             'meta_description' => 'nullable|string',
             'meta_keywords' => 'nullable|string',
@@ -195,8 +196,8 @@ class SeoController extends Controller
             'follow' => 'boolean',
         ]);
 
-        $validated['index'] = $request->boolean('index', true);
-        $validated['follow'] = $request->boolean('follow', true);
+        $validated['index'] = $request->boolean('index');
+        $validated['follow'] = $request->boolean('follow');
 
         // structured_data ถูก cast เป็น array ใน model — decode JSON string เป็น array ก่อนบันทึก
         $validated['structured_data'] = $request->filled('structured_data')

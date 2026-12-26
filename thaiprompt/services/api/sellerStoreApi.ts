@@ -144,18 +144,93 @@ export interface SellerStoreSettings {
   enable_cod: boolean;
   enable_reviews: boolean;
   rider_delivery_enabled: boolean;
+  /** (2026-12-19) ร้านส่งด้วยไรเดอร์ได้ไม่เกินกี่ กม. · null = ใช้เพดานระบบ */
+  rider_max_distance_km: number | null;
+  /** เพดานระยะส่งของระบบ (กม.) */
+  rider_max_distance_system_km: number;
   pickup_address: string | null;
   pickup_latitude: number | null;
   pickup_longitude: number | null;
   has_pickup_location: boolean;
+  /** เปิดให้ลูกค้ามารับที่ร้าน (ต้องปักหมุดจุดรับของก่อน ไม่งั้น 422) */
+  store_pickup_enabled: boolean;
+  /** server รู้จักการรับที่ร้าน (ส่งคีย์ store_pickup_enabled มา) — false = server รุ่นเก่า ซ่อนสวิตช์ */
+  store_pickup_supported: boolean;
   vat_registered: boolean;
+  /** คำขอยืนยัน VAT: approved | pending | rejected | none · server รุ่นเก่า = none */
+  vat_status: string;
+  vat_reject_reason: string | null;
+  /** true = VAT ของร้านที่จดรวมอยู่ในราคาที่ลูกค้าจ่าย ไม่ถอดจากเงินร้าน · server รุ่นเก่าไม่ส่ง = false */
+  buyer_vat_enabled: boolean;
+  /** ข้อความใต้สวิตช์ VAT เมื่อเปิด/ปิด จาก server · server รุ่นเก่า = '' */
+  vat_on_note: string;
+  vat_off_note: string;
   logo_url: string | null;
   banner_url: string | null;
   status: string;
   is_active: boolean;
   is_verified: boolean;
   updated_at: string | null;
+  /** เปิดรับออเดอร์ (false = พักร้าน) — server รุ่นเก่าไม่ส่ง = true */
+  accepting_orders: boolean;
+  /** ข้อความแจ้งลูกค้าตอนพักร้าน (≤255) */
+  closed_message: string | null;
+  /** null = เปิด 24 ชม. */
+  opening_hours: StoreWeekHours | null;
+  /** เหตุผลที่ตอนนี้รับออเดอร์ไม่ได้ (อ่านอย่างเดียว) */
+  order_block_reason: string | null;
 }
+
+export type StoreDayKey = 'mon' | 'tue' | 'wed' | 'thu' | 'fri' | 'sat' | 'sun';
+export interface StoreDayHours {
+  open: boolean;
+  /** HH:mm */
+  from: string;
+  /** HH:mm (น้อยกว่า from = ปิดหลังเที่ยงคืน) */
+  to: string;
+}
+export type StoreWeekHours = Record<StoreDayKey, StoreDayHours>;
+
+export const STORE_DAYS: Array<{ key: StoreDayKey; label: string }> = [
+  { key: 'mon', label: 'จันทร์' },
+  { key: 'tue', label: 'อังคาร' },
+  { key: 'wed', label: 'พุธ' },
+  { key: 'thu', label: 'พฤหัสบดี' },
+  { key: 'fri', label: 'ศุกร์' },
+  { key: 'sat', label: 'เสาร์' },
+  { key: 'sun', label: 'อาทิตย์' },
+];
+
+const hhmm = (value: unknown, fallback: string): string => {
+  const m = /^(\d{1,2}):(\d{2})/.exec(typeof value === 'string' ? value : '');
+  if (!m) return fallback;
+  const h = Number(m[1]);
+  const mi = Number(m[2]);
+  return h >= 0 && h <= 23 && mi >= 0 && mi <= 59 ? `${String(h).padStart(2, '0')}:${m[2]}` : fallback;
+};
+
+/** แปลงเวลาเปิด-ปิดจาก server (ไม่ใช่ object = null = เปิด 24 ชม.) */
+export const normalizeOpeningHours = (raw: unknown): StoreWeekHours | null => {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const src = raw as Record<string, any>;
+  const out = {} as StoreWeekHours;
+  for (const { key } of STORE_DAYS) {
+    const d = src[key];
+    out[key] = {
+      open: d ? d.open === true || d.open === 1 || d.open === '1' : false,
+      from: hhmm(d?.from, '09:00'),
+      to: hhmm(d?.to, '18:00'),
+    };
+  }
+  return out;
+};
+
+/** ค่าเริ่มต้นเมื่อเปิดใช้ "กำหนดเวลาเปิด-ปิด" ครั้งแรก */
+export const defaultOpeningHours = (): StoreWeekHours => {
+  const out = {} as StoreWeekHours;
+  for (const { key } of STORE_DAYS) out[key] = { open: true, from: '09:00', to: '18:00' };
+  return out;
+};
 
 /** ช่องที่แก้ได้จากแอป (ส่งเฉพาะที่เปลี่ยน) */
 export type SellerStorePatch = Partial<
@@ -177,17 +252,22 @@ export type SellerStorePatch = Partial<
     | 'instagram_url'
     | 'tiktok_url'
     | 'free_shipping_threshold'
+    | 'rider_max_distance_km'
     | 'enable_cod'
     | 'enable_reviews'
     | 'rider_delivery_enabled'
+    | 'store_pickup_enabled'
     | 'pickup_address'
     | 'pickup_latitude'
     | 'pickup_longitude'
-    | 'vat_registered'
+    | 'accepting_orders'
+    | 'closed_message'
   >
 > & {
   minimum_order_amount?: number | null;
   shipping_fee?: number | null;
+  /** null = เปิด 24 ชม. */
+  opening_hours?: StoreWeekHours | null;
 };
 
 const coord = (value: unknown, limit: number): number | null => {
@@ -224,17 +304,31 @@ export const normalizeStoreSettings = (raw: any): SellerStoreSettings => ({
   enable_cod: raw?.enable_cod === true,
   enable_reviews: raw?.enable_reviews === true,
   rider_delivery_enabled: raw?.rider_delivery_enabled === true,
+  rider_max_distance_km:
+    raw?.rider_max_distance_km === null || raw?.rider_max_distance_km === undefined ? null : num(raw.rider_max_distance_km),
+  rider_max_distance_system_km: raw?.rider_max_distance_system_km != null ? num(raw.rider_max_distance_system_km) : 15,
   pickup_address: text(raw?.pickup_address),
   pickup_latitude: coord(raw?.pickup_latitude, 90),
   pickup_longitude: coord(raw?.pickup_longitude, 180),
   has_pickup_location: raw?.has_pickup_location === true,
+  store_pickup_enabled: raw?.store_pickup_enabled === true || raw?.store_pickup_enabled === 1,
+  store_pickup_supported: raw != null && typeof raw === 'object' && 'store_pickup_enabled' in raw,
   vat_registered: raw?.vat_registered === true,
+  vat_status: text(raw?.vat_status) ?? 'none',
+  vat_reject_reason: text(raw?.vat_reject_reason),
+  buyer_vat_enabled: raw?.buyer_vat_enabled === true,
+  vat_on_note: typeof raw?.vat_on_note === 'string' ? raw.vat_on_note : '',
+  vat_off_note: typeof raw?.vat_off_note === 'string' ? raw.vat_off_note : '',
   logo_url: httpUrl(raw?.logo_url),
   banner_url: httpUrl(raw?.banner_url),
   status: typeof raw?.status === 'string' ? raw.status : '',
   is_active: raw?.is_active === true,
   is_verified: raw?.is_verified === true,
   updated_at: text(raw?.updated_at),
+  accepting_orders: !(raw?.accepting_orders === false || raw?.accepting_orders === 0 || raw?.accepting_orders === '0'),
+  closed_message: text(raw?.closed_message),
+  opening_hours: normalizeOpeningHours(raw?.opening_hours),
+  order_block_reason: text(raw?.order_block_reason),
 });
 
 const mapStore = (result: ApiResult<any>): ApiResult<SellerStoreSettings> =>
@@ -265,7 +359,7 @@ export const STORE_IMAGE_MAX_BYTES = { logo: 2 * 1024 * 1024, banner: 4 * 1024 *
 
 // =====================================================
 // ค่าตอบแทนไรเดอร์ (ไรเดอร์รอบ 2) — GET|PUT /seller/rider-pay
-// ร้านตลาดสดใช้ชนิดข้อมูล/ตัวแปลงชุดเดียวกันที่ /fresh-market/seller/rider-pay (taladsodSellerManageApi)
+// ร้านตลาดไทยพร้อมใช้ชนิดข้อมูล/ตัวแปลงชุดเดียวกันที่ /fresh-market/seller/rider-pay (taladsodSellerManageApi)
 //
 // - ตัวเลขเงินทั้งหมดมาจากสูตรของ server (ตรวจย้อนได้) — "AI" เขียนแค่ข้อความแนะนำ ไม่เคยตั้งราคาเอง
 // - preview (bonus / bonus_peak / free_delivery) = คำนวณตารางใหม่โดยยังไม่บันทึก

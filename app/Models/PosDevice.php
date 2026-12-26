@@ -141,6 +141,15 @@ class PosDevice extends Model
         $this->update(['last_transaction_at' => now()]);
     }
 
+    /**
+     * ถอนบิลที่คืนเงินออกจากยอดสะสมของเครื่อง
+     */
+    public function decrementTransactionStats(float $amount): void
+    {
+        $this->decrement('total_transactions');
+        $this->decrement('total_sales', $amount);
+    }
+
     public function generateDeviceCode(): string
     {
         return 'POS-'.strtoupper(substr(md5(uniqid()), 0, 8));

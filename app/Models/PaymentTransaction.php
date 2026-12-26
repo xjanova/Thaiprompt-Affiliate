@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 
@@ -55,6 +56,52 @@ class PaymentTransaction extends Model
         // ทำงานหลังจาก transaction ถูกสร้างเสร็จ (มี ID แล้ว)
         static::created(function ($model) {
             $model->generateUniqueAmountIfNeeded();
+        });
+
+        // 💳 (2026-12-22) บิลเลิกรอจ่าย (ยกเลิก/หมดเวลา/ถูกปฏิเสธ) ไม่ว่าจากทางไหน → ปิดหน้าจ่ายบัตรที่เปิดค้างด้วย
+        static::updated(function ($model) {
+            if ($model->wasChanged('status') && in_array($model->status, ['failed', 'cancelled'], true)) {
+                $model->closeCardPage();
+            }
+        });
+    }
+
+    /**
+     * 💳 (2026-12-22) สั่งปิดหน้าจ่ายบัตรของ Stripe ที่ผูกกับบิลนี้ (ทำในคิวหลังบันทึกสำเร็จ)
+     *
+     * ไม่ปิด = ลูกค้ายังรูดบัตรให้บิลที่ปิดแล้วได้อีกราว 31 นาที · บิลที่ไม่ได้จ่ายผ่านหน้าบัตร = ไม่ทำอะไร
+     */
+    public function closeCardPage(): void
+    {
+        $sessionId = (string) $this->gateway_transaction_id;
+        if ($this->type !== 'order_payment' || $this->gateway !== 'stripe' || ! str_starts_with($sessionId, 'cs_')
+            || data_get($this->metadata, 'stripe_session_expired')) {
+            return;
+        }
+
+        \App\Jobs\CloseStripeCheckoutSessionJob::dispatch($sessionId)->afterCommit();
+    }
+
+    /**
+     * 🔔 (2026-12-22) จองสิทธิ์แจ้งแอดมินเรื่องเงินก้อนนี้ — true เฉพาะครั้งแรก
+     *
+     * เงินที่ใช้กับออเดอร์ไม่ได้ถูกพบซ้ำได้หลายทาง (webhook · หน้ากลับจากบัตร · ตัวสำรองทุก 5 นาที)
+     * เดิมแอดมินทุกคนได้แจ้งเตือนเรื่องเดิมซ้ำทุกรอบ
+     *
+     * @param  string  $moneyRef  เลขรับเงินของผู้ให้บริการ หรือคำที่ระบุก้อนเงินนั้น
+     */
+    public function claimMoneyReport(string $moneyRef): bool
+    {
+        return DB::transaction(function () use ($moneyRef) {
+            $locked = static::whereKey($this->getKey())->lockForUpdate()->first();
+            $reported = (array) data_get($locked?->metadata, 'reported_payments', []);
+            if (! $locked || in_array($moneyRef, $reported, true)) {
+                return false;
+            }
+
+            $locked->update(['metadata' => array_merge($locked->metadata ?? [], ['reported_payments' => [...$reported, $moneyRef]])]);
+
+            return true;
         });
     }
 
@@ -165,6 +212,14 @@ class PaymentTransaction extends Model
     }
 
     /**
+     * ยอดบิลก่อนเติมเศษสตางค์ของ SMS Checker (ใช้เทียบยอดต่ำสุด/สูงสุด — เศษสตางค์ที่ระบบเติมเองต้องไม่ทำให้บิลพอดีเพดานจ่ายไม่ได้)
+     */
+    public function billAmount(): float
+    {
+        return round((float) data_get($this->metadata, 'original_amount', $this->amount), 2);
+    }
+
+    /**
      * Get the user that owns the transaction
      */
     public function user()
@@ -247,13 +302,36 @@ class PaymentTransaction extends Model
 
     /**
      * Mark transaction as failed
+     *
+     * 🔒 (2026-12-22) เปลี่ยนได้เฉพาะบิลที่ยังรอจ่าย — เทียบกับสถานะล่าสุดในฐานข้อมูล ไม่ใช่สำเนาที่โหลดไว้
+     *    เดิมสำเนาเก่าทับบิลที่เพิ่งจ่ายสำเร็จเป็น failed ได้ แล้วบิลเดิมถูกเปิดให้เติม/รับเงินซ้ำ
+     *
+     * @return bool true = เปลี่ยนเป็น failed ในคำสั่งนี้
      */
     public function markAsFailed($reason = null)
     {
-        $this->update([
-            'status' => 'failed',
-            'notes' => $reason,
-        ]);
+        $changed = static::whereKey($this->getKey())
+            ->whereIn('status', ['pending', 'processing'])
+            ->update([
+                'status' => 'failed',
+                'notes' => $reason,
+                'updated_at' => now(),
+            ]) > 0;
+
+        if (! $changed) {
+            Log::warning('PaymentTransaction: ไม่ตั้งเป็น failed เพราะบิลไม่ได้รอจ่ายแล้ว', [
+                'transaction_id' => $this->transaction_id,
+                'reason' => $reason,
+            ]);
+        }
+
+        $this->refresh();
+
+        if ($changed) {
+            $this->closeCardPage(); // แก้ผ่าน query จึงไม่ผ่าน event updated ด้านบน
+        }
+
+        return $changed;
     }
 
     /**

@@ -60,7 +60,11 @@ class MarketplaceAccountController extends Controller
             'total_commission' => MarketplaceAccount::sum('total_commission'),
         ];
 
+        // จำนวนต่อแท็บสถานะ (นับทั้งระบบ)
+        $statusCounts = MarketplaceAccount::selectRaw('status, COUNT(*) as total')->groupBy('status')->pluck('total', 'status');
+
         return view('admin.marketplace.accounts.index', compact(
+            'statusCounts',
             'accounts',
             'platforms',
             'stats'
@@ -90,9 +94,9 @@ class MarketplaceAccountController extends Controller
         $validated = $request->validate([
             'user_id' => 'nullable|exists:users,id',
             'platform_id' => 'required|exists:marketplace_platforms,id',
-            'account_name' => 'required|string|max:255',
-            'shop_id' => 'nullable|string|max:255',
-            'shop_name' => 'nullable|string|max:255',
+            'account_name' => 'required|string|max:100',
+            'shop_id' => 'nullable|string|max:100',
+            'shop_name' => 'nullable|string|max:200',
             'app_key' => 'required|string|max:500',
             'app_secret' => 'required|string|max:500',
             'access_token' => 'nullable|string|max:2000',
@@ -103,8 +107,8 @@ class MarketplaceAccountController extends Controller
             'sync_frequency' => 'nullable|in:hourly,daily,weekly',
         ]);
 
-        // ตั้งค่าเริ่มต้น
-        $validated['status'] = 'pending';
+        // ยังไม่มีโทเคน = ยังดึงข้อมูลไม่ได้ เก็บเป็นปิดใช้งานไว้ก่อน (ตารางไม่มีสถานะ pending)
+        $validated['status'] = $request->filled('access_token') ? 'active' : 'inactive';
         $validated['auto_sync_products'] = $request->boolean('auto_sync_products');
         $validated['auto_sync_orders'] = $request->boolean('auto_sync_orders');
 
@@ -131,7 +135,8 @@ class MarketplaceAccountController extends Controller
     public function show(MarketplaceAccount $account)
     {
         $account->load(['platform', 'user', 'products', 'orders', 'syncLogs' => function ($q) {
-            $q->latest()->limit(10);
+            // ตาราง sync log ไม่มี created_at (timestamps ปิด) จึงเรียงตามเวลาเริ่มงาน
+            $q->latest('started_at')->limit(10);
         }]);
 
         // สถิติบัญชี
@@ -169,9 +174,9 @@ class MarketplaceAccountController extends Controller
     {
         $validated = $request->validate([
             'user_id' => 'nullable|exists:users,id',
-            'account_name' => 'required|string|max:255',
-            'shop_id' => 'nullable|string|max:255',
-            'shop_name' => 'nullable|string|max:255',
+            'account_name' => 'required|string|max:100',
+            'shop_id' => 'nullable|string|max:100',
+            'shop_name' => 'nullable|string|max:200',
             'app_key' => 'nullable|string|max:500',
             'app_secret' => 'nullable|string|max:500',
             'access_token' => 'nullable|string|max:2000',
@@ -180,7 +185,7 @@ class MarketplaceAccountController extends Controller
             'auto_sync_products' => 'boolean',
             'auto_sync_orders' => 'boolean',
             'sync_frequency' => 'nullable|in:hourly,daily,weekly',
-            'status' => 'nullable|in:pending,active,inactive,suspended',
+            'status' => 'nullable|in:'.implode(',', array_keys(MarketplaceAccount::STATES)),
         ]);
 
         // อัพเดทเฉพาะ credentials ที่มีการส่งมา
@@ -273,7 +278,7 @@ class MarketplaceAccountController extends Controller
 
             return response()->json([
                 'success' => false,
-                'message' => 'เกิดข้อผิดพลาด: '.$e->getMessage(),
+                'message' => 'ทดสอบการเชื่อมต่อไม่สำเร็จ กรุณาตรวจคีย์ของร้านแล้วลองใหม่ (รายละเอียดอยู่ใน log)',
             ], 500);
         }
     }
@@ -307,7 +312,7 @@ class MarketplaceAccountController extends Controller
 
             return response()->json([
                 'success' => false,
-                'message' => 'Sync ล้มเหลว: '.$e->getMessage(),
+                'message' => 'ซิงก์ข้อมูลไม่สำเร็จ กรุณาตรวจการเชื่อมต่อของร้านแล้วลองใหม่ (รายละเอียดอยู่ใน log)',
             ], 500);
         }
     }
@@ -341,7 +346,7 @@ class MarketplaceAccountController extends Controller
 
             return response()->json([
                 'success' => false,
-                'message' => 'Sync ล้มเหลว: '.$e->getMessage(),
+                'message' => 'ซิงก์ข้อมูลไม่สำเร็จ กรุณาตรวจการเชื่อมต่อของร้านแล้วลองใหม่ (รายละเอียดอยู่ใน log)',
             ], 500);
         }
     }
@@ -379,7 +384,7 @@ class MarketplaceAccountController extends Controller
 
             return response()->json([
                 'success' => false,
-                'message' => 'Sync ล้มเหลว: '.$e->getMessage(),
+                'message' => 'ซิงก์ข้อมูลไม่สำเร็จ กรุณาตรวจการเชื่อมต่อของร้านแล้วลองใหม่ (รายละเอียดอยู่ใน log)',
             ], 500);
         }
     }

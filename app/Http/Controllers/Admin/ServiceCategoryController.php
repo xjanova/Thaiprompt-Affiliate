@@ -25,7 +25,15 @@ class ServiceCategoryController extends Controller
             ->ordered()
             ->paginate(15);
 
+        // ตัวเลขสรุปบนหัวหน้า (นับทั้งระบบ ไม่ใช่เฉพาะหน้านี้)
+        $stats = [
+            'total' => ServiceCategory::count(),
+            'active' => ServiceCategory::where('is_active', true)->count(),
+            'total_services' => \App\Models\Service::count(),
+        ];
+
         return view('admin.service-categories.index', [
+            'stats' => $stats,
             'categories' => $categories,
             'pageTitle' => 'จัดการหมวดหมู่บริการ',
         ]);
@@ -62,9 +70,9 @@ class ServiceCategoryController extends Controller
             'sort_order' => 'nullable|integer|min:0',
         ]);
 
-        // สร้าง slug อัตโนมัติถ้าไม่ระบุ
+        // สร้าง slug อัตโนมัติถ้าไม่ระบุ (ชื่อภาษาไทยล้วน Str::slug ได้ค่าว่าง จึงต้องมีตัวสำรอง)
         if (empty($validated['slug'])) {
-            $validated['slug'] = Str::slug($validated['name']);
+            $validated['slug'] = Str::slug($validated['name']) ?: 'category-'.Str::lower(Str::random(8));
         }
 
         $category = ServiceCategory::create($validated);
@@ -81,12 +89,8 @@ class ServiceCategoryController extends Controller
      */
     public function show(ServiceCategory $serviceCategory)
     {
-        $serviceCategory->loadCount('services', 'activeServices');
-
-        return view('admin.service-categories.show', [
-            'category' => $serviceCategory,
-            'pageTitle' => 'หมวดหมู่: '.$serviceCategory->name,
-        ]);
+        // ยังไม่มีหน้ารายละเอียดแยก — ใช้หน้าแก้ไขแทน (เดิมล้มด้วย 500 เพราะไม่มี view)
+        return redirect()->route('admin.service-categories.edit', $serviceCategory);
     }
 
     /**
@@ -96,6 +100,8 @@ class ServiceCategoryController extends Controller
      */
     public function edit(ServiceCategory $serviceCategory)
     {
+        $serviceCategory->loadCount('activeServices');
+
         return view('admin.service-categories.edit', [
             'category' => $serviceCategory,
             'pageTitle' => 'แก้ไขหมวดหมู่: '.$serviceCategory->name,
@@ -193,11 +199,15 @@ class ServiceCategoryController extends Controller
         $validated = $request->validate([
             'order' => 'required|array',
             'order.*' => 'required|integer|exists:service_categories,id',
+            'offset' => 'nullable|integer|min:0',
         ]);
+
+        // offset = ลำดับก่อนหน้า (หน้า 2 ขึ้นไป) ไม่ให้เลขชนกับหน้าแรก
+        $offset = $validated['offset'] ?? 0;
 
         foreach ($validated['order'] as $index => $categoryId) {
             ServiceCategory::where('id', $categoryId)->update([
-                'sort_order' => $index + 1,
+                'sort_order' => $offset + $index + 1,
             ]);
         }
 

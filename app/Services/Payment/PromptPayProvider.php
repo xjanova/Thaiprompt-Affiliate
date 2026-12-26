@@ -60,22 +60,40 @@ class PromptPayProvider implements PaymentProviderInterface
             throw new Exception('Invalid payment amount');
         }
 
+        // 🏦 (2026-12-25) เติมกระเป๋าต้องเข้าบัญชีหลักเท่านั้น — บัญชีหลักไม่มีพร้อมเพย์ = ไม่ออก QR ของบัญชีอื่น
+        if ($transaction->type === 'wallet_topup' && app(CompanyBankAccount::class)->promptPayMissing()) {
+            throw new Exception('ช่องทางพร้อมเพย์ยังไม่พร้อมให้บริการ — กรุณาเลือกช่องทางอื่น');
+        }
+
         // ตรวจสอบ limits ถ้ามี gateway config
-        if ($this->gateway) {
-            $limits = $this->gateway->limits ?? [];
-            $minDeposit = $limits['min_deposit'] ?? 1;
-            $maxDeposit = $limits['max_deposit'] ?? 50000;
+        [$minDeposit, $maxDeposit] = $this->amountLimits();
+        $amount = $transaction->billAmount();
 
-            if ($transaction->amount < $minDeposit) {
-                throw new Exception("จำนวนเงินขั้นต่ำคือ {$minDeposit} บาท");
-            }
+        if ($minDeposit !== null && $amount < $minDeposit) {
+            throw new Exception("จำนวนเงินขั้นต่ำคือ {$minDeposit} บาท");
+        }
 
-            if ($transaction->amount > $maxDeposit) {
-                throw new Exception("จำนวนเงินสูงสุดคือ {$maxDeposit} บาท");
-            }
+        if ($maxDeposit !== null && $amount > $maxDeposit) {
+            throw new Exception("จำนวนเงินสูงสุดคือ {$maxDeposit} บาท");
         }
 
         return true;
+    }
+
+    /**
+     * ยอดต่ำสุด/สูงสุดต่อบิล (null = ไม่จำกัด) — หน้าสั่งซื้อใช้ตรวจก่อนสร้างออเดอร์
+     *
+     * @return array{0: float|int|null, 1: float|int|null}
+     */
+    public function amountLimits(): array
+    {
+        if (! $this->gateway) {
+            return [null, null];
+        }
+
+        $limits = $this->gateway->limits ?? [];
+
+        return [$limits['min_deposit'] ?? 1, $limits['max_deposit'] ?? 50000];
     }
 
     /**
@@ -93,6 +111,13 @@ class PromptPayProvider implements PaymentProviderInterface
         $promptPayType = $this->bankAccount?->promptpay_type
             ?? $this->gateway?->getCredential('promptpay_type')
             ?? 'phone'; // phone, citizen_id, ewallet
+
+        // 🏦 (2026-12-25) เติมกระเป๋า: ใช้พร้อมเพย์ของบัญชีหลัก (แหล่งเดียวกับช่องทางโอนธนาคาร)
+        if ($transaction->type === 'wallet_topup' && ($receiver = app(CompanyBankAccount::class)->promptPayReceiver())) {
+            $promptPayId = $receiver['id'];
+            $promptPayName = $receiver['name'];
+            $promptPayType = $receiver['type'];
+        }
 
         // สร้าง reference number
         $refNo = 'PP-'.strtoupper(substr($transaction->transaction_id, -8));
@@ -373,7 +398,7 @@ class PromptPayProvider implements PaymentProviderInterface
                         new \BaconQrCode\Renderer\Color\Rgb(0, 0, 0)
                     )
                 ),
-                new \BaconQrCode\Renderer\Image\SvgImageBackEnd()
+                new \BaconQrCode\Renderer\Image\SvgImageBackEnd
             );
 
             $writer = new \BaconQrCode\Writer($renderer);
@@ -449,6 +474,23 @@ class PromptPayProvider implements PaymentProviderInterface
         $payload = $this->buildPromptPayPayload($promptPayId, $promptPayType, $amount);
 
         return $this->renderQrCodeToDataUri($payload);
+    }
+
+    /**
+     * สร้าง QR พร้อมเพย์ของบัญชีที่ระบุ (ไม่ใช้บัญชีที่ provider เลือกเอง)
+     *
+     * ใช้กับบัญชีรับโอนของบริษัท (CompanyBankAccount) — หน้าฝากเงินแบบโอนธนาคารต้องโชว์ QR
+     * ของบัญชีเดียวกับที่โชว์เลขบัญชี ไม่งั้นลูกค้าสแกนแล้วเงินไปเข้าอีกบัญชี
+     *
+     * @return string data URI ของ QR หรือ '' ถ้าไม่มี ID
+     */
+    public function generateQrDataUriFor(string $promptPayId, string $type, float $amount): string
+    {
+        if (trim($promptPayId) === '' || $amount <= 0) {
+            return '';
+        }
+
+        return $this->renderQrCodeToDataUri($this->buildPromptPayPayload($promptPayId, $type, $amount));
     }
 
     /**

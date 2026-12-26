@@ -40,6 +40,27 @@ class PaymentGateway extends Model
         'metadata',
     ];
 
+    /**
+     * คีย์ลับของแต่ละช่องทาง — ห้ามส่งออกหน้าจอ (ค่าอื่นใน credentials เช่น publishable key / merchant id แสดงได้)
+     */
+    public const SECRET_KEYS = [
+        'stripe' => ['secret_key', 'webhook_secret'],
+        'paypal' => ['client_secret'],
+        'razorpay' => ['key_secret', 'webhook_secret'],
+        'truemoney' => ['app_secret', 'app_token'],
+        'thaiepay' => ['secret_key'],
+        'omise' => ['secret_key'],
+        'paysolutions' => ['api_key', 'secret_key'],
+    ];
+
+    /**
+     * ไม่ให้คีย์ติดไปกับ JSON ถ้าโมเดลถูกส่งออก API หรือฝังในหน้าเว็บ
+     */
+    protected $hidden = [
+        'credentials',
+        'test_credentials',
+    ];
+
     protected $casts = [
         'is_active' => 'boolean',
         'is_available' => 'boolean',
@@ -289,6 +310,33 @@ class PaymentGateway extends Model
     }
 
     /**
+     * เกตเวย์ที่ใช้เติมเงินกระเป๋าได้ตอนนี้ (เปิดใช้ + พร้อมให้บริการ + รองรับฝากเงิน) เรียงตามลำดับที่แอดมินตั้ง
+     *
+     * แหล่งเดียวของ "ช่องทางเติมเงินที่เปิดอยู่" — หน้าเว็บเติมเงินและ API เติมเงินของแอปใช้ชุดเดียวกัน
+     *
+     * @return \Illuminate\Database\Eloquent\Collection<int, self>
+     */
+    public static function topupGateways()
+    {
+        return self::where('is_active', true)
+            ->where('is_available', true)
+            ->where('is_coming_soon', false)
+            ->where('supports_deposit', true)
+            ->orderBy('sort_order')
+            ->get();
+    }
+
+    /**
+     * รหัสช่องทางที่ยอมให้ใช้เติมเงินกระเป๋า — ยังไม่ตั้งเกตเวย์เลย = ช่องทางสำรองที่หน้าเว็บแสดง (พร้อมเพย์ / โอนธนาคาร)
+     *
+     * @return array<int, string>
+     */
+    public static function topupMethodCodes(): array
+    {
+        return self::topupGateways()->pluck('code')->all() ?: ['promptpay', 'bank_transfer'];
+    }
+
+    /**
      * Get gateway by code
      */
     public static function findByCode(string $code): ?self
@@ -335,6 +383,16 @@ class PaymentGateway extends Model
 
             return $default;
         }
+    }
+
+    /**
+     * คีย์ลับช่องนี้ถูกตั้งไว้แล้วหรือยัง (ใช้แสดงสถานะแทนตัวคีย์)
+     *
+     * @param  string  $group  credentials หรือ test_credentials
+     */
+    public function hasSecret(string $group, string $key): bool
+    {
+        return filled(data_get($group === 'test_credentials' ? $this->test_credentials : $this->credentials, $key));
     }
 
     /**

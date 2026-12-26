@@ -24,6 +24,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property string|null $ip_address
  * @property string|null $user_agent
  * @property \Carbon\Carbon|null $used_at
+ * @property bool $owner_proven เข้าแอปครั้งนี้พิสูจน์ตัวเจ้าของแล้ว (ดู OwnerConfirmationService::provesOwner)
  * @property \Carbon\Carbon $created_at
  * @property \Carbon\Carbon $updated_at
  */
@@ -56,6 +57,7 @@ class MobileAuthToken extends Model
         'ip_address',
         'user_agent',
         'used_at',
+        'owner_proven',
         // ── Admin QR Pairing fields (เพิ่ม 2026-05-01) ──
         'is_admin',
         'pair_code',
@@ -75,6 +77,7 @@ class MobileAuthToken extends Model
         'login_token_expires_at' => 'datetime',
         'auth_code_expires_at' => 'datetime',
         'used_at' => 'datetime',
+        'owner_proven' => 'boolean',
         // ── Admin pairing casts ──
         'is_admin' => 'boolean',
         'pair_code_expires_at' => 'datetime',

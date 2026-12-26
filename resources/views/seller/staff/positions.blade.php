@@ -12,11 +12,11 @@
     <x-seller-kit.errors />
 
     <div style="display:flex; flex-wrap:wrap; gap:16px; align-items:flex-start;">
-        <form method="POST" action="{{ route('seller.staff.positions.store') }}" class="tp-card" style="flex:1 1 280px; display:flex; flex-direction:column; gap:12px;"
+        <form method="POST" action="{{ route('seller.staff.positions.store') }}" data-tour="shop.staff-position.form" class="tp-card" style="flex:1 1 280px; display:flex; flex-direction:column; gap:12px;"
               x-data="{ saving: false }" @submit="saving = true">
             @csrf
             <div class="tp-section-h">＋ เพิ่มตำแหน่ง</div>
-            <div>
+            <div data-tour="shop.staff-position.name">
                 <label for="p-title" style="font-size:12.5px; font-weight:700;">ชื่อตำแหน่ง <span style="color:var(--tp-bad, #d9534f);">*</span></label>
                 <input id="p-title" type="text" name="title" required maxlength="255" value="{{ old('title') }}" placeholder="เช่น แคชเชียร์" class="tp-input" style="margin-top:6px;">
             </div>
@@ -33,7 +33,7 @@
                     @endforeach
                 </select>
             </div>
-            <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;" data-tour="shop.staff-position.salary">
                 <div>
                     <label for="p-min" style="font-size:12.5px; font-weight:700;">เงินเดือนต่ำสุด</label>
                     <input id="p-min" type="number" name="min_salary" min="0" step="0.01" value="{{ old('min_salary') }}" class="tp-input tp-num" style="margin-top:6px;">
@@ -43,10 +43,10 @@
                     <input id="p-max" type="number" name="max_salary" min="0" step="0.01" value="{{ old('max_salary') }}" class="tp-input tp-num" style="margin-top:6px;">
                 </div>
             </div>
-            <button type="submit" class="tp-btn tp-btn-primary" :disabled="saving" :style="{ opacity: saving ? .6 : 1 }">บันทึกตำแหน่ง</button>
+            <button type="submit" class="tp-btn tp-btn-primary" data-tour="shop.staff-position.save" :disabled="saving" :style="{ opacity: saving ? .6 : 1 }">บันทึกตำแหน่ง</button>
         </form>
 
-        <div class="tp-card" style="flex:2 1 360px; padding:0; overflow:hidden;">
+        <div class="tp-card" style="flex:2 1 360px; padding:0; overflow:hidden;" data-tour="shop.staff-position.list">
             <div class="tp-section-h" style="padding:16px 18px;">💼 ตำแหน่งทั้งหมด ({{ number_format($positions->count()) }})</div>
             @forelse($positions as $pos)
                 <div style="display:flex; align-items:center; gap:12px; padding:12px 18px; border-top:1px solid color-mix(in srgb, var(--ink2) 13%, transparent);">

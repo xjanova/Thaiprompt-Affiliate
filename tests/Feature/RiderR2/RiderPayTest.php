@@ -21,6 +21,7 @@ use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Str;
 use Laravel\Sanctum\Sanctum;
+use Tests\Feature\RiderR2\Concerns\PinsLegacyRiderFees;
 use Tests\Feature\Shop\Concerns\BuildsShopFixtures;
 use Tests\TestCase;
 
@@ -34,6 +35,7 @@ use Tests\TestCase;
 class RiderPayTest extends TestCase
 {
     use BuildsShopFixtures;
+    use PinsLegacyRiderFees;
     use RefreshDatabase;
 
     protected function setUp(): void
@@ -47,6 +49,7 @@ class RiderPayTest extends TestCase
         Http::preventStrayRequests();
         FreshMarketSetting::clearCache();
 
+        $this->pinLegacyRiderFees(); // ตัวเลขในเทสคิดจากสูตรค่าส่งเดิม (฿30 รวม 2 กม.)
         Setting::set('rider.max_distance_km', '15', 'float', 'rider');
         Carbon::setTestNow(Carbon::parse('2026-10-05 09:00:00', 'Asia/Bangkok'));
     }
@@ -76,7 +79,7 @@ class RiderPayTest extends TestCase
         $user ??= User::factory()->create();
 
         return FreshMarketSeller::create(array_merge([
-            'user_id' => $user->id, 'shop_name' => 'ร้านตลาดสด '.$user->id, 'phone' => '0812345678', 'address' => 'ตลาดทดสอบ',
+            'user_id' => $user->id, 'shop_name' => 'ร้านตลาดไทยพร้อม '.$user->id, 'phone' => '0812345678', 'address' => 'ตลาดทดสอบ',
             'latitude' => 13.7563, 'longitude' => 100.5018, 'is_active' => true, 'is_suspended' => false, 'is_verified' => true,
             'subscription_type' => 'free',
         ], $overrides));
@@ -341,7 +344,7 @@ class RiderPayTest extends TestCase
     private function enableAi(): void
     {
         config(['services.rider_pay_ai.enabled' => true, 'services.rider_pay_ai.timeout' => 3]);
-        FreshMarketSetting::create(['brand_name' => 'ตลาดสดทดสอบ', 'ai_provider' => 'groq', 'ai_model' => 'llama-3.3-70b-versatile']);
+        FreshMarketSetting::create(['brand_name' => 'ตลาดไทยพร้อมทดสอบ', 'ai_provider' => 'groq', 'ai_model' => 'llama-3.3-70b-versatile']);
         FreshMarketSetting::clearCache();
         AiApiKey::create([
             'name' => 'groq-test',

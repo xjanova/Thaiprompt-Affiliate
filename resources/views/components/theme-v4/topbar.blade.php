@@ -18,17 +18,20 @@
     $settingsRoute = $isSeller ? 'seller.settings' : ($isUser ? 'user.settings' : 'admin.settings.index');
 
     // กระเป๋าเงิน THB / เหรียญ Video Coins / ตะกร้า (badge ใน topbar)
-    $tpWalletBalance = $user && $user->wallet ? (float) $user->wallet->balance : 0;
+    // หน้าร้านค้าโชว์กระเป๋าร้าน e-commerce · หน้าอื่นโชว์กระเป๋าส่วนตัว
+    $tpWalletBalance = (float) (($type === 'seller' ? $user?->shopWallet : $user?->wallet)?->balance ?? 0);
     $tpCoinBalance   = $user && $user->videoCoin ? (float) $user->videoCoin->balance : 0;
     // ปลายทาง/ป้ายตามประเภทแดชบอร์ด
     $tpDashRoute = $type === 'seller' ? 'seller.dashboard' : ($type === 'user' ? 'user.dashboard' : 'admin.dashboard');
     $tpBrandSub  = $type === 'seller' ? 'THAI PROMPT · ร้านค้า' : ($type === 'user' ? 'THAI PROMPT · บัญชีของฉัน' : 'THAI PROMPT · หลังบ้าน');
-    $tpSearchPh  = $type === 'admin' ? 'ค้นหาสมาชิก · รหัส · ออเดอร์…' : 'ค้นหาเมนู · บริการ…';
+    $tpSearchPh  = $type === 'admin' ? 'ค้นหาสมาชิก · ชื่อ · อีเมล · รหัส…' : 'ค้นหาเมนู · บริการ…';
 
     // กระเป๋าเงิน: แอดมินชี้ห้องแอดมินก่อน, ผู้ใช้/ร้านค้าชี้ห้องผู้ใช้ (กัน user เด้งไปห้องแอดมิน → 403)
     $tpWalletUrl = $type === 'admin'
         ? (\Illuminate\Support\Facades\Route::has('admin.wallet.index') ? route('admin.wallet.index') : (\Illuminate\Support\Facades\Route::has('user.wallet.index') ? route('user.wallet.index') : null))
-        : (\Illuminate\Support\Facades\Route::has('user.wallet.index') ? route('user.wallet.index') : null);
+        : ($type === 'seller' && \Illuminate\Support\Facades\Route::has('seller.wallet.index')
+            ? route('seller.wallet.index')
+            : (\Illuminate\Support\Facades\Route::has('user.wallet.index') ? route('user.wallet.index') : null));
     $tpCoinUrl      = \Illuminate\Support\Facades\Route::has('user.video-coins.index') ? route('user.video-coins.index') : null;
     $tpCartUrl      = \Illuminate\Support\Facades\Route::has('cart.index') ? route('cart.index') : null;
     $tpCartCountUrl = \Illuminate\Support\Facades\Route::has('cart.count') ? route('cart.count') : null;
@@ -41,16 +44,16 @@
         <i class="fas fa-bars"></i>
     </button>
 
-    {{-- โลโก้ (โลโก้แนวนอน "ไทยพร๊อมท์" แทนกล่อง TP + ตัวหนังสือ) --}}
-    <a href="{{ route($tpDashRoute) }}" style="display:flex; align-items:center; flex:none; text-decoration:none; color:inherit;" title="ไทยพร๊อมท์">
+    {{-- โลโก้ (โลโก้แนวนอน "ไทยพร้อม" แทนกล่อง TP + ตัวหนังสือ) --}}
+    <a href="{{ route($tpDashRoute) }}" style="display:flex; align-items:center; flex:none; text-decoration:none; color:inherit;" title="ไทยพร้อม">
         <x-theme-v4.brand-logo :height="40" />
     </a>
 
     {{-- ค้นหา --}}
-    <div class="tp-well" style="flex:1; min-width:140px; max-width:420px; display:flex; align-items:center; gap:10px; padding:10px 15px;">
-        <i class="fas fa-magnifying-glass" style="color:var(--ink2); font-size:13px;"></i>
-        <input type="text" placeholder="{{ $tpSearchPh }}" class="tp-input" style="box-shadow:none; background:transparent; padding:0;">
-    </div>
+    <form method="GET" action="{{ route('admin.users.index') }}" role="search" class="tp-well" style="flex:1; min-width:140px; max-width:420px; display:flex; align-items:center; gap:10px; padding:10px 15px;">
+        <i class="fas fa-magnifying-glass" style="color:var(--ink2); font-size:13px;" aria-hidden="true"></i>
+        <input type="search" name="search" maxlength="100" value="{{ request()->routeIs('admin.users.index') ? (is_string(request('search')) ? request('search') : '') : '' }}" placeholder="{{ $tpSearchPh }}" aria-label="ค้นหาสมาชิก" class="tp-input" style="box-shadow:none; background:transparent; padding:0;">
+    </form>
 
     {{-- ปุ่มขวา --}}
     <div style="display:flex; align-items:center; gap:8px; margin-left:auto;">
@@ -69,9 +72,11 @@
                 <span class="tp-num" style="font-size:12px; font-weight:700;">{{ number_format($tpCoinBalance, 0) }}</span>
             </a>
         @endif
+        {{-- 🔔 กระดิ่งแจ้งเตือน (แอดมิน/ร้านค้า/ผู้ใช้ — เลือก route ตามหน้าปัจจุบัน) --}}
+        <x-theme-v4.notification-bell :prefix="$isSeller ? 'seller' : ($isUser ? 'user' : (($isAdmin || $hasAdminAccess) ? 'admin' : 'user'))" />
         {{-- ตะกร้าสินค้า (จำนวนดึงสดจาก cart.count) --}}
         @if($tpCartUrl)
-            <a href="{{ $tpCartUrl }}" class="tp-icon-btn" style="position:relative;" title="ตะกร้าสินค้า"
+            <a href="{{ $tpCartUrl }}" class="tp-icon-btn {{ $type === 'admin' ? 'hidden md:inline-flex' : '' }}" style="position:relative;" title="ตะกร้าสินค้า"
                x-data="{ c: 0 }"
                x-init="@if($tpCartCountUrl) fetch('{{ $tpCartCountUrl }}', { headers: { 'X-Requested-With':'XMLHttpRequest', 'Accept':'application/json' } }).then(r => r.ok ? r.json() : null).then(d => { if (d) c = d.count || 0 }).catch(() => {}) @endif">
                 <i class="fas fa-cart-shopping"></i>
@@ -81,10 +86,13 @@
             </a>
         @endif
         @endauth
-        {{-- สลับโทนสี --}}
-        <button @click="$store.tp.cyclePalette()" type="button" class="tp-icon-btn" title="สลับโทนสี (palette)">
-            <span style="width:18px; height:18px; border-radius:50%; background:linear-gradient(135deg,var(--accent1) 50%,var(--accent2) 50%); box-shadow:inset 1px 1px 2px rgba(255,255,255,.5);"></span>
-        </button>
+        {{-- 🌸 น้อง Eve ของหลังบ้านอยู่ตรงนี้แทนปุ่มลอย จะได้ไม่ทับตารางและตัวเลข --}}
+        @if($type === 'admin' && \App\Services\Eve\EveConfig::enabledFor('admin'))
+            @php $tpEveName = (string) \App\Services\Eve\EveConfig::get('assistant_name'); @endphp
+            <button @click="$dispatch('eve-open')" type="button" class="tp-icon-btn" title="{{ $tpEveName }} — ถามวิธีใช้งาน" aria-label="เปิดแชต {{ $tpEveName }}">
+                <x-eve.avatar :size="30" crop />
+            </button>
+        @endif
         {{-- สลับสว่าง/มืด --}}
         <button @click="$store.tp.toggleDark()" type="button" class="tp-icon-btn" title="สลับโหมดสว่าง/มืด" style="color:var(--deep2);">
             <i class="fas fa-moon" x-show="!$store.tp.dark"></i>
@@ -150,9 +158,6 @@
                 @if(\Illuminate\Support\Facades\Route::has($settingsRoute))
                     <a href="{{ route($settingsRoute) }}" class="tpdd-item"><span class="tpdd-ic"><i class="fas fa-cog"></i></span> ตั้งค่า</a>
                 @endif
-                <button @click="$store.tp.studioOpen = true; open=false" type="button" class="tpdd-item" style="width:100%; text-align:left; background:transparent; border:0; cursor:pointer; font-family:inherit;">
-                    <span class="tpdd-ic"><i class="fas fa-palette"></i></span> ปรับแต่งธีม
-                </button>
                 <hr class="tp-divider" style="margin:6px 4px;">
 
                 {{-- ออกจากระบบ --}}

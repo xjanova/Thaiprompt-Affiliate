@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\AdminNotificationSettler;
+use App\Services\AdminWorkQueueService;
 use App\Services\NotificationService;
 use Illuminate\Http\Request;
 
@@ -9,35 +11,52 @@ class NotificationController extends Controller
 {
     protected $notificationService;
 
-    public function __construct(NotificationService $notificationService)
+    protected $settler;
+
+    public function __construct(NotificationService $notificationService, AdminNotificationSettler $settler)
     {
         $this->notificationService = $notificationService;
+        $this->settler = $settler;
     }
 
     /**
      * Get user's unread notifications
      */
-    public function index()
+    public function index(Request $request)
     {
         $user = auth()->user();
-        $notifications = $this->notificationService->getAllNotifications($user, 20);
-        $unreadCount = $user->unread_notifications_count;
+        $this->settler->settle($user);
 
-        return view('notifications.index', compact('notifications', 'unreadCount'));
+        // ฝั่งผู้ขายใช้หน้าเดิม (เปลือกผู้ขาย) · ฝั่งสมาชิกใช้หน้าโนวาที่กรอง ยังไม่อ่าน/สำคัญ ได้
+        if ($request->routeIs('seller.*')) {
+            $notifications = $this->notificationService->getAllNotifications($user, 20);
+            $unreadCount = $user->unread_notifications_count;
+
+            return view('notifications.index', compact('notifications', 'unreadCount'));
+        }
+
+        $filter = in_array($request->query('filter'), ['unread', 'important'], true) ? $request->query('filter') : null;
+        $notifications = $this->notificationService->getAllNotifications($user, 20, $filter)->withQueryString();
+        $unreadCount = $user->unread_notifications_count;
+        $importantCount = $user->notifications()->active()->notExpired()->important()->count();
+
+        return view('user.notifications.index', compact('notifications', 'unreadCount', 'importantCount', 'filter'));
     }
 
     /**
-     * Get unread notifications (for bell icon)
+     * แจ้งเตือนที่ยังไม่อ่าน (กระดิ่ง)
+     *
+     * ปิดแจ้งเตือนของงานที่เคลียร์แล้วก่อนนับ · หลังบ้านได้จำนวนงานค้าง (work_counts) ไปอัปเดตป้ายเมนูในรอบเดียวกัน
      */
-    public function unread()
+    public function unread(Request $request)
     {
-        $notifications = $this->notificationService->getUnreadNotifications(auth()->user(), 10);
-        $unreadCount = auth()->user()->unread_notifications_count;
+        $user = $request->user();
+        $this->settler->settle($user);
 
         return response()->json([
-            'notifications' => $notifications,
-            'unread_count' => $unreadCount,
-        ]);
+            'notifications' => $this->notificationService->getUnreadNotifications($user, 10),
+            'unread_count' => $user->unread_notifications_count,
+        ] + ($request->routeIs('admin.*') ? ['work_counts' => (object) app(AdminWorkQueueService::class)->badgeCounts()] : []));
     }
 
     /**
@@ -104,6 +123,8 @@ class NotificationController extends Controller
      */
     public function immediate()
     {
+        // งานที่เคลียร์แล้วไม่ต้องเด้งขึ้นมา
+        $this->settler->settle(auth()->user());
         $notifications = $this->notificationService->getImmediateNotifications(auth()->user());
 
         // Mark notifications as shown
@@ -144,6 +165,9 @@ class NotificationController extends Controller
             ->delete();
 
         if (request()->wantsJson()) {
+            // หน้าเว็บ reload หลังได้ JSON — เก็บข้อความไว้ให้ toast ของหน้าที่โหลดใหม่
+            session()->flash('success', "ลบการแจ้งเตือน {$count} รายการเรียบร้อยแล้ว");
+
             return response()->json([
                 'success' => true,
                 'count' => $count,
@@ -174,6 +198,9 @@ class NotificationController extends Controller
             ]);
 
         if (request()->wantsJson()) {
+            // หน้าเว็บ reload หลังได้ JSON — เก็บข้อความไว้ให้ toast ของหน้าที่โหลดใหม่
+            session()->flash('success', "ทำเครื่องหมายอ่าน {$count} รายการเรียบร้อยแล้ว");
+
             return response()->json([
                 'success' => true,
                 'count' => $count,

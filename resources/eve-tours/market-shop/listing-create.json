@@ -1,0 +1,143 @@
+{
+  "id": "market-shop.listing-create",
+  "group": "market-shop",
+  "title": "ลงขายสินค้าใหม่",
+  "summary": "เพิ่มเมนูหรือของสด ตั้งราคา ใส่รูป และตั้งตัวเลือก",
+  "pages": {
+    "web": [
+      "taladsod.listing.create"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "ลงขายสินค้าใหม่",
+      "body": "หน้านี้ใช้เพิ่มเมนูอาหารหรือของสดเข้าร้าน ช่องที่มีดอกจันต้องกรอก เตรียมรูปสินค้าและราคาไว้ก่อนจะทำได้เร็วค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "title",
+      "title": "ชื่อสินค้าหรือเมนู",
+      "body": "เขียนชื่อที่ลูกค้าเข้าใจทันที เช่น ผัดกะเพราราดข้าว",
+      "target": {
+        "web": "market-shop.listing.title"
+      },
+      "action": "input",
+      "require": true,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "desc",
+      "title": "รายละเอียด",
+      "body": "วัตถุดิบ ปริมาณ หรือสิ่งที่คนแพ้อาหารควรรู้ ไม่บังคับ",
+      "target": {
+        "web": "market-shop.listing.desc"
+      },
+      "action": "input",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "category",
+      "title": "หมวดหมู่",
+      "body": "เลือกหมวดที่ตรงที่สุด ลูกค้าใช้หมวดนี้ค้นหา",
+      "target": {
+        "web": "market-shop.listing.category"
+      },
+      "action": "select",
+      "require": true,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "price",
+      "title": "ราคาร้าน",
+      "body": "ใส่ราคาที่ร้านต้องการได้ต่อหน่วย ไม่ต้องบวกค่า GP เอง ระบบบวกให้บนราคาที่ลูกค้าสั่งส่งไรเดอร์\nถ้าลดราคา ใส่ราคาเดิมในช่อง ราคาก่อนลด ซึ่งต้องมากกว่าราคาขาย",
+      "target": {
+        "web": "market-shop.listing.price"
+      },
+      "action": "input",
+      "require": true,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "unit",
+      "title": "หน่วยขาย",
+      "body": "เช่น จาน กล่อง กก. หรือกำ พิมพ์เองหรือเลือกจากรายการได้",
+      "target": {
+        "web": "market-shop.listing.unit"
+      },
+      "action": "input",
+      "require": true,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "calc",
+      "title": "ลูกค้าจ่ายเท่าไร ร้านได้เท่าไร",
+      "body": "ใส่ราคาแล้วกรอบนี้จะคำนวณให้ ฝั่งส่งไรเดอร์บวกค่า GP บนราคาร้าน ฝั่งรับเองไม่มี GP ทั้งสองแบบร้านได้ราคาร้านเต็ม",
+      "target": {
+        "web": "market-shop.listing.calc"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "stock",
+      "title": "จำนวนสินค้า",
+      "body": "ทำตามสั่ง เหมาะกับอาหารปรุงสด ไม่ต้องใส่จำนวน\nนับสต็อก เหมาะกับของที่มีจำกัด ต้องใส่จำนวนที่มีขาย หมดแล้วระบบปิดขายให้เอง",
+      "target": {
+        "web": "market-shop.listing.stock"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "images",
+      "title": "รูปสินค้า",
+      "body": "แตะกรอบเพื่อถ่ายรูปหรือเลือกจากเครื่อง ได้ไม่เกิน 5 รูป รูปละไม่เกิน 5MB รูปแรกเป็นรูปหลัก ใช้รูปจริงของร้าน ระบบตรวจรูปและชื่อสินค้าก่อนบันทึก",
+      "target": {
+        "web": "market-shop.listing.images"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "options",
+      "title": "ตัวเลือกของเมนู",
+      "body": "ไม่บังคับ ใช้เมื่อลูกค้าต้องเลือก เช่น เนื้อสัตว์ ความเผ็ด หรือท็อปปิ้ง กดปุ่มสำเร็จรูปแล้วแก้ชื่อและราคาเพิ่มได้ ใส่ 0 คือไม่บวกเงิน เปิด บังคับเลือก ถ้าไม่เลือกแล้วทำอาหารไม่ได้",
+      "target": {
+        "web": "market-shop.listing.options"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "save",
+      "title": "บันทึก",
+      "body": "ตรวจครบแล้วกด ลงขายสินค้า ถ้ามีข้อผิดพลาด กรอบแดงด้านบนจะบอกว่าต้องแก้อะไร รูปที่เลือกไว้ต้องเลือกใหม่ บันทึกแล้วไปที่ หน้าร้านวันนี้ เพื่อเปิดร้าน",
+      "target": {
+        "web": "market-shop.listing.save"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    }
+  ]
+}

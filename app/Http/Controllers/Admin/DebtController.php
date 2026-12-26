@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Models\WalletDebt;
 use App\Services\DebtCollectionService;
+use App\Support\AdminErrorText;
 use Illuminate\Http\Request;
 
 /**
@@ -32,7 +33,7 @@ class DebtController extends Controller
         $debts = $this->debtService->getDebts(
             $request->only(['user_id', 'status', 'source_type', 'date_from', 'date_to']),
             20
-        );
+        )->withQueryString();
 
         $stats = $this->debtService->getDebtStats();
 
@@ -103,7 +104,7 @@ class DebtController extends Controller
                 ->with('success', 'สร้างหนี้สำเร็จ');
 
         } catch (\Exception $e) {
-            return back()->with('error', $e->getMessage())->withInput();
+            return back()->with('error', AdminErrorText::from($e))->withInput();
         }
     }
 
@@ -126,7 +127,7 @@ class DebtController extends Controller
                 ->with('success', 'ยกเว้นหนี้สำเร็จ');
 
         } catch (\Exception $e) {
-            return back()->with('error', $e->getMessage());
+            return back()->with('error', AdminErrorText::from($e));
         }
     }
 
@@ -145,7 +146,7 @@ class DebtController extends Controller
                 ->with('success', 'ยกเลิกหนี้สำเร็จ');
 
         } catch (\Exception $e) {
-            return back()->with('error', $e->getMessage());
+            return back()->with('error', AdminErrorText::from($e));
         }
     }
 
@@ -185,7 +186,7 @@ class DebtController extends Controller
                 ->with('success', $message);
 
         } catch (\Exception $e) {
-            return back()->with('error', $e->getMessage());
+            return back()->with('error', AdminErrorText::from($e));
         }
     }
 

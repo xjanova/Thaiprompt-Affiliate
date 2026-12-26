@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\FortuneTellingSetting;
 use App\Models\SlipOkAccount;
 use App\Services\Fortune\SlipOkService;
+use App\Support\AdminErrorText;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -173,7 +174,7 @@ class FortuneSlipOkAccountController extends Controller
 
             return response()->json([
                 'success' => false,
-                'message' => 'ทดสอบไม่สำเร็จ: '.$e->getMessage(),
+                'message' => AdminErrorText::from($e, 'ทดสอบไม่สำเร็จ'),
             ], 500);
         }
     }

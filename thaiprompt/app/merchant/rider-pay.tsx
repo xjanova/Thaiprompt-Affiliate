@@ -1,7 +1,7 @@
 /**
  * ค่าตอบแทนไรเดอร์ของร้าน (ไรเดอร์รอบ 2 ตามม็อกอัป SellerPricing)
  *
- * params: kind = shop (ร้านช้อป /seller/rider-pay — ค่าเริ่มต้น) | fresh (ร้านตลาดสด /fresh-market/seller/rider-pay)
+ * params: kind = shop (ร้านช้อป /seller/rider-pay — ค่าเริ่มต้น) | fresh (ร้านตลาดไทยพร้อม /fresh-market/seller/rider-pay)
  *         name = ชื่อร้าน (ไม่บังคับ — แสดงใต้ชื่อหน้า)
  *
  * - ค่าส่งตามระยะคำนวณอัตโนมัติจากสูตรของระบบ (ตรวจย้อนได้) — ร้านตั้งได้แค่
@@ -45,6 +45,7 @@ import {
 import { getFmRiderPay, updateFmRiderPay } from '@/services/api/taladsodSellerManageApi';
 import type { ApiResult } from '@/services/api/client';
 import { useTheme, radii, spacing, typography } from '@/theme';
+import { TourTarget } from '@/components/eve/tour/EveTour';
 
 type Kind = 'shop' | 'fresh';
 
@@ -315,6 +316,7 @@ export default function RiderPayScreen() {
     if (!advice || !draft) return null;
     const fromStoreData = anyData || !!dist;
     return (
+      <TourTarget id="shop.rider-pay-app.advice">
       <Card3D gradientBorder padding={spacing.lg} style={styles.block}>
         <View style={styles.adviceHead}>
           <IconTile icon="sparkle" tone="gold" />
@@ -381,6 +383,7 @@ export default function RiderPayScreen() {
           </View>
         )}
       </Card3D>
+      </TourTarget>
     );
   };
 
@@ -393,6 +396,7 @@ export default function RiderPayScreen() {
         {renderAdvice()}
 
         {/* ---------- ตารางค่าส่งตามระยะ ---------- */}
+        <TourTarget id="shop.rider-pay-app.bands">
         <SectionHeader title="ค่าส่งตามระยะ (คำนวณให้อัตโนมัติ)" style={styles.sectionHeader} />
         <Card3D padding={spacing.lg} style={styles.block}>
           {bands.length > 0 ? (
@@ -410,9 +414,11 @@ export default function RiderPayScreen() {
             </Text>
           )}
         </Card3D>
+        </TourTarget>
 
         {/* ---------- โบนัส + ส่งฟรี ---------- */}
         <Card3D padding={spacing.lg} style={styles.block}>
+          <TourTarget id="shop.rider-pay-app.bonus">
           <View style={styles.bonusHead}>
             <Text style={[typography.h3, styles.flex, { color: colors.textStrong }]}>โบนัสที่ร้านเติมให้ไรเดอร์</Text>
             <Text style={[typography.money, { color: colors.goldDeep }]}>
@@ -448,8 +454,10 @@ export default function RiderPayScreen() {
               คำนวณตัวอย่างไม่สำเร็จ ตัวเลขด้านบนเป็นของค่าที่บันทึกไว้ (บันทึกได้ตามปกติ)
             </Text>
           )}
+          </TourTarget>
 
           {/* โบนัสช่วงเร่งด่วน */}
+          <TourTarget id="shop.rider-pay-app.peak">
           <View style={[styles.peak, { borderTopColor: colors.divider }]}>
             <View style={styles.bonusHead}>
               <View style={styles.flex}>
@@ -469,8 +477,10 @@ export default function RiderPayScreen() {
               style={styles.slider}
             />
           </View>
+          </TourTarget>
 
           {/* ส่งฟรี */}
+          <TourTarget id="shop.rider-pay-app.free">
           <Pressable
             onPress={() => {
               selectionHaptic();
@@ -500,9 +510,11 @@ export default function RiderPayScreen() {
               </Text>
             </View>
           </Pressable>
+          </TourTarget>
         </Card3D>
 
         {/* ---------- ความโปร่งใส ---------- */}
+        <TourTarget id="shop.rider-pay-app.honest">
         <View style={styles.honest}>
           <Icon name="shield-check" size={18} color={colors.textMuted} />
           <Text style={[typography.caption, styles.flex, { color: colors.textMuted }]}>
@@ -510,6 +522,7 @@ export default function RiderPayScreen() {
             AI ช่วยวิเคราะห์และแนะนำเท่านั้น ไม่เปลี่ยนราคาเอง
           </Text>
         </View>
+        </TourTarget>
       </>
     );
   };
@@ -528,9 +541,9 @@ export default function RiderPayScreen() {
         return (
           <EmptyState
             art="store"
-            title={kind === 'fresh' ? 'ยังไม่มีร้านในตลาดสด' : 'ยังไม่ได้เปิดร้าน'}
+            title={kind === 'fresh' ? 'ยังไม่มีร้านในตลาดไทยพร้อม' : 'ยังไม่ได้เปิดร้าน'}
             message="เปิดร้านก่อน แล้วค่อยตั้งค่าตอบแทนไรเดอร์ได้"
-            actionLabel="สมัครเปิดร้าน"
+            actionLabel="สมัครเปิดร้าน e-commerce"
             onAction={() => router.replace(api.setupPath as never)}
           />
         );
@@ -572,6 +585,7 @@ export default function RiderPayScreen() {
       {ready && (
         <StickyBar style={styles.bar}>
           {!!formError && <NoticeBanner tone="danger" text={formError} />}
+          <TourTarget id="shop.rider-pay-app.save">
           <Button3D
             title={dirty ? 'บันทึกการตั้งค่า' : 'บันทึกแล้ว'}
             icon={dirty ? 'check-circle' : 'seal-check'}
@@ -583,6 +597,7 @@ export default function RiderPayScreen() {
             loadingText="กำลังบันทึก…"
             onPress={save}
           />
+          </TourTarget>
         </StickyBar>
       )}
     </View>

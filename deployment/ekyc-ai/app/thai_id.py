@@ -41,6 +41,14 @@ TH_TITLES = [
 # regex ของคำนำหน้า: ยอมให้มีช่องว่างแทรกระหว่างตัวอักษร (OCR ชอบเว้นวรรคหลังจุด)
 _TITLE_RE = {raw: r'\s?'.join(re.escape(ch) for ch in raw) for raw, _ in TH_TITLES}
 EN_TITLES = {'mr': 'Mr.', 'mrs': 'Mrs.', 'miss': 'Miss', 'ms': 'Ms.', 'master': 'Master'}
+# คำนำหน้าไทยที่เป็นไปได้เมื่อรู้คำนำหน้าอังกฤษบนบัตรใบเดียวกัน — ใช้ยืนยันคำนำหน้าไทยที่ OCR อ่านเพี้ยน 1 ตัว
+EN_TO_TH_TITLES = {
+    'Mr.': ('นาย',), 'Mrs.': ('นาง',), 'Ms.': ('นางสาว', 'นาง'),
+    'Miss': ('นางสาว', 'เด็กหญิง', 'ด.ญ.'), 'Master': ('เด็กชาย', 'ด.ช.'),
+}
+# ชื่อที่ได้จาก "การเดาคำนำหน้า" หรือ "การอ่านซ้ำเฉพาะแถบชื่อ" ต้องมั่นใจอย่างน้อยเท่านี้
+# ต่ำกว่านี้ = เว้นว่างไว้ให้ผู้ใช้กรอกเองแล้วแอดมินตรวจ (ห้ามปล่อยชื่อเพี้ยนไปอนุมัติอัตโนมัติ)
+NAME_TH_MIN_CONF = 0.60
 
 LIFELONG_TH = ('ตลอดชีพ', 'ตลอดชีวิต')
 LIFELONG_EN = ('lifelong', 'life long')
@@ -63,8 +71,8 @@ def id_checksum_ok(id13: str | None) -> bool:
 
 
 def normalize_text(text: str) -> str:
-    """NFC + เลขไทยเป็นเลขอารบิก + ช่องว่างซ้ำเหลือช่องเดียว"""
-    t = unicodedata.normalize('NFC', text or '').translate(THAI_DIGITS)
+    """NFC + เลขไทยเป็นเลขอารบิก + สระอำแบบแยกสองตัวรวมเป็นตัวเดียว + ช่องว่างซ้ำเหลือช่องเดียว"""
+    t = unicodedata.normalize('NFC', text or '').translate(THAI_DIGITS).replace('\u0e4d\u0e32', '\u0e33')
     return re.sub(r'\s+', ' ', t).strip()
 
 
@@ -166,19 +174,22 @@ _RE_TH_NAME_LABEL = re.compile(r'^\s*ช[ัิ-ฺ็-๎]*อ\s*ต[ัิ-ฺ
                                r'.{0,14}?ส\s*ก\s*[ุู]?\s*ล')
 
 
-def parse_thai_name(text: str) -> dict | None:
-    """'ชื่อตัวและชื่อสกุล นาย สมชาย ใจดี' → {title:'นาย', first:'สมชาย', last:'ใจดี'}"""
+def _strip_name_label(text: str) -> str:
+    """ตัดป้าย "ชื่อตัวและชื่อสกุล" ออก (รวมแบบที่ OCR อ่านติดกับคำนำหน้า/ตกวรรณยุกต์ เช่น "ชือตัวและชือสกุลนาย ...")"""
     t = normalize_text(text)
-    # ป้าย "ชื่อตัวและชื่อสกุล" ที่ OCR อ่านติดกับคำนำหน้า/ตกวรรณยุกต์ เช่น "ชือตัวและชือสกุลนาย ..."
     m = _RE_TH_NAME_LABEL.match(t)
     if m:
-        t = t[m.end():].strip()
-    else:
-        for lab in _TH_LABELS:
-            idx = t.find(lab)
-            if idx >= 0:
-                t = (t[:idx] + ' ' + t[idx + len(lab):]).strip()
-                break
+        return t[m.end():].strip()
+    for lab in _TH_LABELS:
+        idx = t.find(lab)
+        if idx >= 0:
+            return (t[:idx] + ' ' + t[idx + len(lab):]).strip()
+    return t
+
+
+def parse_thai_name(text: str) -> dict | None:
+    """'ชื่อตัวและชื่อสกุล นาย สมชาย ใจดี' → {title:'นาย', first:'สมชาย', last:'ใจดี'}"""
+    t = _strip_name_label(text)
     # เก็บเฉพาะอักษรไทย จุด และช่องว่าง
     t = re.sub(r'[^฀-๿.\s]', ' ', t)
     t = re.sub(r'\s+', ' ', t).strip()
@@ -196,6 +207,94 @@ def parse_thai_name(text: str) -> dict | None:
             if parts:
                 return {'title': norm, 'first': parts[0], 'last': ' '.join(parts[1:]) or None}
     return None
+
+
+def _off_by_one(a: str, b: str) -> bool:
+    """ต่างกันไม่เกิน 1 ตัวอักษร (เปลี่ยน / เกิน / ขาด)"""
+    if a == b:
+        return True
+    if abs(len(a) - len(b)) > 1:
+        return False
+    if len(a) == len(b):
+        return sum(x != y for x, y in zip(a, b)) == 1
+    short, long_ = sorted((a, b), key=len)
+    return any(long_[:i] + long_[i + 1:] == short for i in range(len(long_)))
+
+
+def parse_thai_name_fuzzy(text: str, en_title: str | None) -> dict | None:
+    """
+    คำนำหน้าไทยอ่านเพี้ยน 1 ตัว ('นาบ สมชาย ใจดี') — รับเฉพาะเมื่อครบทุกข้อ:
+    - คำนำหน้าอังกฤษบนบัตรใบเดียวกันยืนยัน (Mr. = นาย, Mrs. = นาง, Miss = นางสาว ...)
+    - คำนำหน้าแยกเป็นคำของตัวเอง (ติดกับชื่อ = ไม่รู้ว่าตัดตรงไหน ไม่เดา)
+    - มีทั้งชื่อและนามสกุล เป็นอักษรไทยล้วน (มีอักษรอังกฤษ/ตัวเลขปน = อ่านลายพื้นหลังติดมา)
+    """
+    allowed = EN_TO_TH_TITLES.get(en_title or '')
+    if not allowed:
+        return None
+    toks = _strip_name_label(text).split(' ')
+    for i, tok in enumerate(toks[:2]):          # คำแรกอาจเป็นเศษของป้ายที่ตัดไม่หมด
+        rest = toks[i + 1:]
+        if len(rest) < 2 or not all(re.fullmatch(r'[ก-ฮเ-ไ][ก-ฺเ-๎]+', x) for x in rest):
+            continue
+        bare = tok.replace('.', '')
+        for raw, norm in TH_TITLES:
+            want = raw.replace('.', '')
+            # ตัวย่อ 2 ตัวอักษร (ด.ช. / น.ส.) เพี้ยน 1 ตัว = เหลือหลักฐานครึ่งเดียว ไม่เดา
+            if norm in allowed and len(want) >= 3 and _off_by_one(bare, want):
+                return {'title': norm, 'first': rest[0], 'last': ' '.join(rest[1:])}
+    return None
+
+
+# พยัญชนะไทย → อักษรอังกฤษที่ใช้ถอดเสียงบนบัตร (ต้นคำ + ตัวสะกด)
+_LATIN_OF = {
+    **dict.fromkeys('ก', ('k', 'g')), **dict.fromkeys('ขฃคฅฆ', ('kh', 'k', 'g', 'c')), 'ง': ('ng', 'n'),
+    'จ': ('j', 'ch', 'c', 't'), **dict.fromkeys('ฉชฌ', ('ch', 'sh', 'c', 't')),
+    **dict.fromkeys('ซศษส', ('s', 'z', 't')), 'ญ': ('y', 'n'), **dict.fromkeys('ฎด', ('d', 't')),
+    **dict.fromkeys('ฏต', ('t', 'd')), **dict.fromkeys('ฐถท', ('th', 't')), **dict.fromkeys('ฑฒธ', ('th', 'dh', 't', 'd')),
+    **dict.fromkeys('ณน', ('n',)), 'บ': ('b', 'p'), 'ป': ('p', 'b'), **dict.fromkeys('ผพ', ('ph', 'p')),
+    'ภ': ('ph', 'bh', 'p', 'b'), **dict.fromkeys('ฝฟ', ('f', 'ph')), 'ม': ('m',), 'ย': ('y', 'i'),
+    'ร': ('rn', 'r', 'n', 'l'), **dict.fromkeys('ลฬ', ('l', 'n')), 'ว': ('w', 'v', 'u', 'o'), 'ห': ('h',), 'ฮ': ('h',),
+}
+# ลำดับอักษรที่เป็นไปไม่ได้ในภาษาไทย (OCR อ่านลายพื้นหลังเป็นสระ/วรรณยุกต์): สระลอยซ้อนกัน, สระหลังการันต์
+_RE_TH_BROKEN = re.compile(r'[ัิ-ฺ็][ัิ-ฺ็]|[็-๎][็-๎]|[่-๎][ัิ-ฺ]|(?:^|\s)[ะ-ฺ็-๎]|[เ-ไ](?:[^ก-ฮ]|$)')
+_TH_MAY_BE_SILENT = set('หอยวร')       # ห นำ, อ, ย/ว ที่เป็นสระ, รร/ร ควบไม่แท้
+
+
+def thai_matches_latin(thai: str, latin: str) -> bool:
+    """
+    ชื่อไทยกับชื่ออังกฤษบนบัตรเป็นชื่อเดียวกันไหม — เทียบ "พยัญชนะ" ตามลำดับ (สระถอดเสียงได้หลายแบบ ไม่ตรวจ)
+    'สมชาย' ~ 'Somchai' จริง · 'สบชาย' ~ 'Somchai' ไม่จริง (บ ≠ m)
+    ต้องตรงทุกตัว เกิน/ขาดได้เฉพาะตัวที่ไม่ออกเสียงตามหลักการถอดชื่อ — ชื่อที่ถอดแปลกไป = ไม่ผ่าน (แอดมินตรวจเหมือนเดิม)
+    """
+    if not re.fullmatch(r'[ก-ฮเ-ไ][ก-ฺเ-๎ ]*', thai or '') or _RE_TH_BROKEN.search(thai):
+        return False
+    # ตัวการันต์ไม่ออกเสียง: "ศักดิ์" → ศก, "พันธุ์" → พน, "จันทร์" → จน (ทร์)
+    t = re.sub(r'ทร์|[ก-ฮ][ิุ]?์', '', thai).replace('ำ', 'ม')
+    lat = re.sub(r'[^a-z]', '', (latin or '').lower())
+    # "ทร" ออกเสียงได้สองแบบ: ทรงพล = Song-, ภัทรา = -tra
+    return any(_consonants_align([ch for ch in v if 'ก' <= ch <= 'ฮ'], lat) for v in {t, t.replace('ทร', 'ซ')})
+
+
+def _consonants_align(cons: list[str], lat: str) -> bool:
+    if len(cons) < 1 or len(lat) < 2:
+        return False
+    n, m = len(cons), len(lat)
+    ok = [[False] * (m + 1) for _ in range(n + 1)]
+    ok[0][0] = True
+    for i in range(n + 1):
+        for j in range(m + 1):
+            if not ok[i][j]:
+                continue
+            # อักษรอังกฤษที่ไม่มีคู่ได้: สระ, y/w, พยัญชนะซ้ำ (tt)
+            if j < m and (lat[j] in 'aeiouyw' or lat[j] in (lat[j - 1:j], lat[j + 1:j + 2])):
+                ok[i][j + 1] = True
+            if i < n:
+                if cons[i] in _TH_MAY_BE_SILENT:
+                    ok[i + 1][j] = True
+                for o in _LATIN_OF.get(cons[i], ()):
+                    if lat.startswith(o, j):
+                        ok[i + 1][j + len(o)] = True
+    return ok[n][m]
 
 
 def _fuzzy_word(tok: str, word: str, cutoff: float = 0.75) -> bool:
@@ -218,6 +317,12 @@ def parse_english_name_line(text: str) -> tuple[str, dict] | None:
             rest = rest[1:]
         words = [w for w in rest if re.fullmatch(r"[A-Za-z][A-Za-z'\-]*", w)]
         return ('last', {'last': ' '.join(words) or None}) if words else None
+    key0 = toks[0].rstrip('.').lower()
+    if key0 in EN_TITLES and len(toks) >= 3:
+        # ใบขับขี่: "Mr. Somchai Jaidee" (ไม่มีป้าย Name / Last name) — คำสุดท้าย = นามสกุล
+        words = [w for w in toks[1:] if re.fullmatch(r"[A-Za-z][A-Za-z'\-]*", w)]
+        if len(words) >= 2:
+            return ('full', {'title': EN_TITLES[key0], 'first': ' '.join(words[:-1]), 'last': words[-1]})
     if _fuzzy_word(toks[0], 'name', 0.7):
         rest = toks[1:]
         title = None
@@ -354,9 +459,89 @@ def _pick_date(hits: list[_DateHit]) -> tuple[date | None, float, bool, bool]:
     return best.d, best.conf, False, False
 
 
-def extract_fields(boxes: list[Box], width: float, height: float, today: date) -> dict:
+def _name_value(parts: dict | None, conf: float) -> tuple[str | None, float]:
+    """ส่วนของชื่อไทย + ความมั่นใจ OCR → (ชื่อเต็ม, ความมั่นใจของช่อง)"""
+    if not parts:
+        return None, 0.0
+    name = ' '.join(x for x in (parts['title'], parts['first'], parts['last']) if x)
+    structure = 1.0 if (parts['first'] and parts['last']) else 0.5
+    return name, 0.6 * conf + 0.4 * structure
+
+
+def _overall(fc: dict) -> float:
+    """ocr_confidence = ค่าเฉลี่ย 4 ช่องบังคับ (ช่องที่อ่านไม่ได้ = 0)"""
+    return round((fc['id_number'] + fc['name_th'] + fc['birth_date'] + fc['expiry_date']) / 4.0, 3)
+
+
+def with_english_name(res: dict, texts: list[tuple[str, float]]) -> dict:
+    """เติมเฉพาะส่วนของชื่ออังกฤษที่ยังขาด จากบรรทัด "Name ..." / "Last name ..." ที่อ่านซ้ำแยกต่างหาก"""
+    en = {'title': None, 'first': None, 'last': None, **((res['name_parts'] or {}).get('en') or {})}
+    confs = []
+    for text, conf in texts:
+        got = parse_english_name_line(text) if conf >= NAME_TH_MIN_CONF else None
+        for k, v in (got[1] if got else {}).items():
+            if v and not en.get(k):
+                en[k] = v
+                confs.append(conf)
+    if not confs:
+        return res
+    fc = dict(res['field_confidence'])
+    fc['name_en'] = round(min([c for c in (fc['name_en'], *confs) if c > 0]), 3)
+    name = ' '.join(x for x in (en['title'], en['first'], en['last']) if x)
+    return {**res, 'fields': {**res['fields'], 'name_en': name}, 'field_confidence': fc,
+            'name_parts': {**res['name_parts'], 'en': en}}
+
+
+def with_name_row(res: dict, words: list[list[tuple[str, float]]]) -> dict | None:
+    """
+    เติมชื่อไทยจาก "แถบชื่อ" ที่อ่านซ้ำแยกต่างหาก (res ต้องยังไม่มีชื่อไทย)
+    words = ผลอ่านทุกครั้งของแต่ละคำตามลำดับ [[(ข้อความ, conf), ...] คำนำหน้า, ชื่อ, นามสกุล (อาจหลายคำ)]
+
+    ใช้ได้เมื่อชื่อและนามสกุลไทย "ออกเสียงตรง" กับชื่ออังกฤษที่อ่านได้บนบัตรใบเดียวกัน — ตัวคล้ายกัน (ม/บ ก/ภ ด/ถ)
+    tesseract มั่นใจเกิน 0.9 ได้ทั้งที่ผิด ความมั่นใจอย่างเดียวจึงไม่พอ · หลักฐานไม่ครบ = None (เว้นว่าง แอดมินตรวจ)
+    """
+    en = (res['name_parts'] or {}).get('en') or {}
+    if len(words) < 3 or not (en.get('title') and en.get('first') and en.get('last')):
+        return None
+
+    def pick(cands: list[tuple[str, float]], ok) -> tuple[str, float] | None:
+        good: dict[str, list[float]] = {}
+        for text, conf in cands:
+            if conf >= NAME_TH_MIN_CONF and ok(text):
+                good.setdefault(text, []).append(conf)
+        # อ่านได้ซ้ำบ่อยสุดก่อน แล้วค่อยความมั่นใจ (สระ/วรรณยุกต์ตรวจกับอังกฤษไม่ได้)
+        best = max(good.items(), key=lambda kv: (len(kv[1]), max(kv[1])), default=None)
+        return (best[0], max(best[1])) if best else None
+
+    def title_of(text: str) -> str | None:
+        p = parse_thai_name(text + ' กก กก')
+        if p and p['first'] == 'กก' and p['title'] in EN_TO_TH_TITLES[en['title']]:
+            return p['title']
+        p = parse_thai_name_fuzzy(text + ' กก กก', en['title'])
+        return p['title'] if p and p['first'] == 'กก' else None
+
+    title = pick(words[0], title_of)
+    first = pick(words[1], lambda t: thai_matches_latin(t, en['first']))
+    if len(words) == 3:
+        last = pick(words[2], lambda t: thai_matches_latin(t, en['last']))
+    else:   # นามสกุลหลายคำ ("ณ อยุธยา") — ใช้ค่าที่มั่นใจสุดของแต่ละคำ แล้วเทียบทั้งก้อน
+        tops = [max(w, key=lambda r: r[1], default=('', 0.0)) for w in words[2:]]
+        last = pick([(' '.join(t for t, _ in tops), min(c for _, c in tops))],
+                    lambda t: thai_matches_latin(t, en['last']))
+    if not (title and first and last):
+        return None
+    parts = {'title': title_of(title[0]), 'first': first[0], 'last': last[0]}
+    name, name_conf = _name_value(parts, min(title[1], first[1], last[1]))
+    fc = {**res['field_confidence'], 'name_th': round(name_conf, 3)}
+    return {**res, 'fields': {**res['fields'], 'name_th': name}, 'field_confidence': fc,
+            'ocr_confidence': _overall(fc), 'name_parts': {**res['name_parts'], 'th': parts}}
+
+
+def extract_fields(boxes: list[Box], width: float, height: float, today: date, layout: str = 'thai_id') -> dict:
     """
     boxes: กล่อง OCR บนภาพบัตรที่ตัด/ปรับมุมแล้ว (แนวนอน)
+    layout: 'thai_id' (บัตรประชาชน — ใช้ตำแหน่งช่องเป็นตัวช่วยเมื่ออ่านป้ายไม่ได้)
+            'thai_dl' (ใบขับขี่สมาร์ทการ์ด — รูปอยู่ซ้าย ต้องเจอป้ายกำกับเท่านั้น ไม่เดาจากตำแหน่ง)
     คืน dict: fields, field_confidence, name_parts, id_checksum_ok, lifelong, reasons
     """
     W, H = float(width), float(height)
@@ -376,23 +561,6 @@ def extract_fields(boxes: list[Box], width: float, height: float, today: date) -
     checksum = bool(id_best and id_best[2])
     id_conf = (0.5 * id_best[1] + 0.5 * (1.0 if checksum else 0.0)) if id_best else 0.0
 
-    # ---- ชื่อไทย ----
-    th_name = None
-    th_conf = 0.0
-    for b in sorted(lines, key=lambda x: x.cy):
-        if b.cy > 0.75 * H:
-            continue
-        p = parse_thai_name(b.text)
-        if p:
-            th_name, th_conf = p, b.conf
-            break
-    name_th = None
-    name_th_conf = 0.0
-    if th_name:
-        name_th = ' '.join(x for x in (th_name['title'], th_name['first'], th_name['last']) if x)
-        structure = 1.0 if (th_name['first'] and th_name['last']) else 0.5
-        name_th_conf = 0.6 * th_conf + 0.4 * structure
-
     # ---- ชื่ออังกฤษ ----
     en_parts: dict = {}
     en_confs: list[float] = []
@@ -407,10 +575,38 @@ def extract_fields(boxes: list[Box], width: float, height: float, today: date) -
         elif kind == 'last' and 'last' not in en_parts:
             en_parts.update(val)
             en_confs.append(b.conf)
+        elif kind == 'full' and not en_parts:
+            en_parts.update(val)
+            en_confs.append(b.conf)
     name_en = None
     if en_parts.get('first') or en_parts.get('last'):
         name_en = ' '.join(x for x in (en_parts.get('title'), en_parts.get('first'), en_parts.get('last')) if x)
     name_en_conf = (sum(en_confs) / len(en_confs)) if en_confs else 0.0
+
+    # ---- ชื่อไทย ----
+    th_name = None
+    th_conf = 0.0
+    for b in sorted(lines, key=lambda x: x.cy):
+        if b.cy > 0.75 * H:
+            continue
+        p = parse_thai_name(b.text)
+        if p:
+            th_name, th_conf = p, b.conf
+            break
+    # คำนำหน้าไทยไม่เจอ หรือขัดกับคำนำหน้าอังกฤษ ("นางสาา มาลี" ถูกอ่านเป็น นาง + "สาา") → ลองแบบเพี้ยน 1 ตัว
+    en_title = en_parts.get('title')
+    if not th_name or (en_title and th_name['title'] not in EN_TO_TH_TITLES[en_title]):
+        for ln in _line_groups(norm):
+            # ใช้กล่องที่มั่นใจน้อยสุดของบรรทัด — ป้ายที่อ่านชัดต้องไม่ดันค่าเฉลี่ยให้ชื่อที่อ่านไม่ชัดผ่าน
+            line, weakest = _merge(sorted(ln, key=lambda x: x.x0)), min(x.conf for x in ln)
+            if line.cy > 0.45 * H or weakest < NAME_TH_MIN_CONF:
+                continue
+            p = parse_thai_name_fuzzy(line.text, en_title)
+            if p and thai_matches_latin(p['first'], en_parts.get('first')) \
+                    and thai_matches_latin(p['last'], en_parts.get('last')):
+                th_name, th_conf = p, weakest
+                break
+    name_th, name_th_conf = _name_value(th_name, th_conf)
 
     # ---- วันที่ ----
     # วันที่: อ่านจากทั้ง "วลี" (กล่องติดกันในบรรทัด — วันที่ที่ถูกตัดเป็นหลายกล่อง) และกล่องเดี่ยว
@@ -422,15 +618,16 @@ def extract_fields(boxes: list[Box], width: float, height: float, today: date) -
             hits.append(h)
 
     birth_labels = [b for b in norm if _has(b.text, 'เกิด', 'birth')]
-    issue_labels = [b for b in norm if _has(b.text, 'ออกบัตร', 'issue')]
-    expiry_labels = [b for b in norm if _has(b.text, 'หมดอายุ', 'expir')]
+    issue_labels = [b for b in norm if _has(b.text, 'ออกบัตร', 'วันออก', 'issue')]
+    # 'อายุ' = "วันบัตรหมดอายุ" (บัตรประชาชน) / "วันสิ้นอายุ" (ใบขับขี่ — OCR มักตกไม้โท เป็น "สินอายุ")
+    expiry_labels = [b for b in norm if _has(b.text, 'อายุ', 'expir')]
 
     def same_line(a: Box, b: Box) -> bool:
         return abs(a.cy - b.cy) <= 0.6 * max(a.h, b.h)
 
     birth_hits = [h for h in hits if h.kind != 'life' and (
         _has(h.box.text, 'เกิด', 'birth') or any(same_line(h.box, lb) and h.box.x0 >= lb.x0 for lb in birth_labels))]
-    if not birth_hits:
+    if not birth_hits and layout == 'thai_id':
         birth_hits = [h for h in hits if h.kind != 'life' and 0.30 * H <= h.box.cy <= 0.75 * H
                       and h.box.cx < 0.75 * W]
         # เลือกเฉพาะกลุ่มที่อยู่สูงสุด (วันเกิดอยู่เหนือวันออก/หมดอายุ)
@@ -453,9 +650,18 @@ def extract_fields(boxes: list[Box], width: float, height: float, today: date) -
                 out.append(h)
         return out
 
-    issue_hits = nearest_col(issue_labels)
-    expiry_hits = [h for h in nearest_col(expiry_labels) if h not in issue_hits]
-    if not issue_hits and not expiry_hits and bottom:
+    def on_label_line(label_boxes: list[Box]) -> list[_DateHit]:
+        # วันที่อยู่บรรทัดเดียวกับป้าย และอยู่ทางขวาของป้าย (หรืออยู่ในกล่องเดียวกับป้าย)
+        return [h for h in hits if id(h) not in used and (h.d is None or h.d != birth) and any(
+            same_line(h.box, lb) and h.box.x1 >= lb.x0 for lb in label_boxes)]
+
+    if layout == 'thai_dl':
+        issue_hits = on_label_line(issue_labels)
+        expiry_hits = [h for h in on_label_line(expiry_labels) if h not in issue_hits]
+    else:
+        issue_hits = nearest_col(issue_labels)
+        expiry_hits = [h for h in nearest_col(expiry_labels) if h not in issue_hits]
+    if not issue_hits and not expiry_hits and bottom and layout == 'thai_id':
         # ไม่เจอป้ายกำกับ → แบ่งตามคอลัมน์ ซ้าย = วันออกบัตร, ขวา = วันหมดอายุ
         xs = sorted(h.box.cx for h in bottom)
         if len(xs) >= 2 and xs[-1] - xs[0] > 0.12 * W:
@@ -491,6 +697,16 @@ def extract_fields(boxes: list[Box], width: float, height: float, today: date) -
     if issue:
         issue_conf = 0.5 * issue_ocr + 0.5 * (1.0 if issue_agree else 0.5)
 
+    license_no = None
+    if layout == 'thai_dl':
+        for b in lines:
+            m = re.search(r'(?:ฉบับ[ก-๙]{0,3}|No\.?)\s*:?\s*([0-9OoIl|]{7,9})', b.text)
+            if m:
+                cand = _fix_digit_token(m.group(1))
+                if cand.isdigit() and cand != (id_number or '')[:len(cand)]:
+                    license_no = cand
+                    break
+
     reasons: list[str] = []
     if id_number and not checksum:
         reasons.append('ID_CHECKSUM_FAIL')
@@ -507,7 +723,7 @@ def extract_fields(boxes: list[Box], width: float, height: float, today: date) -
         'name_en': round(name_en_conf, 3),
         'issue_date': round(issue_conf, 3),
     }
-    ocr_confidence = round((fc['id_number'] + fc['name_th'] + fc['birth_date'] + fc['expiry_date']) / 4.0, 3)
+    ocr_confidence = _overall(fc)
     return {
         'fields': {
             'id_number': id_number,
@@ -517,6 +733,7 @@ def extract_fields(boxes: list[Box], width: float, height: float, today: date) -
             'expiry_date': expiry.isoformat() if expiry else None,
             'issue_date': issue.isoformat() if issue else None,
         },
+        'license_no': license_no,
         'field_confidence': fc,
         'ocr_confidence': ocr_confidence,
         'id_checksum_ok': checksum,
@@ -528,3 +745,67 @@ def extract_fields(boxes: list[Box], width: float, height: float, today: date) -
         },
         'reasons': reasons,
     }
+
+
+def merge_results(results: list[dict], today: date) -> dict:
+    """
+    รวมผลจาก OCR หลายตัว (Tesseract + EasyOCR / หลายมุมภาพ) แบบรายช่อง:
+    - เลขบัตร: เลือกตัวที่ checksum ผ่านก่อน แล้วค่อยดูความมั่นใจ
+    - ช่องอื่น: เลือกค่าที่ความมั่นใจสูงสุด (ความมั่นใจรวมหลักฐานตรวจไขว้ไทย/อังกฤษแล้ว)
+    """
+    results = [r for r in results if r]
+    if not results:
+        raise ValueError('no results')
+    if len(results) == 1:
+        return results[0]
+
+    def best(key: str) -> dict:
+        have = [r for r in results if r['fields'].get(key) or (key == 'expiry_date' and r['lifelong'])]
+        return max(have, key=lambda r: r['field_confidence'][key]) if have else results[0]
+
+    id_src = max(results, key=lambda r: (bool(r['fields']['id_number']), r['id_checksum_ok'],
+                                         r['field_confidence']['id_number']))
+    th_src, en_src, b_src, e_src, i_src = (best(k) for k in ('name_th', 'name_en', 'birth_date', 'expiry_date',
+                                                              'issue_date'))
+    fields = {
+        'id_number': id_src['fields']['id_number'],
+        'name_th': th_src['fields']['name_th'],
+        'name_en': en_src['fields']['name_en'],
+        'birth_date': b_src['fields']['birth_date'],
+        'expiry_date': e_src['fields']['expiry_date'],
+        'issue_date': i_src['fields']['issue_date'],
+    }
+    fc = {
+        'id_number': id_src['field_confidence']['id_number'],
+        'name_th': th_src['field_confidence']['name_th'],
+        'birth_date': b_src['field_confidence']['birth_date'],
+        'expiry_date': e_src['field_confidence']['expiry_date'],
+        'name_en': en_src['field_confidence']['name_en'],
+        'issue_date': i_src['field_confidence']['issue_date'],
+    }
+    lifelong = bool(e_src['lifelong'] and not fields['expiry_date'])
+    checksum = bool(id_src['id_checksum_ok'])
+    reasons: list[str] = []
+    if fields['id_number'] and not checksum:
+        reasons.append('ID_CHECKSUM_FAIL')
+    if lifelong:
+        reasons.append('EXPIRY_LIFELONG')
+    elif fields['expiry_date'] and date.fromisoformat(fields['expiry_date']) < today:
+        reasons.append('EXPIRED')
+    return {
+        'fields': fields,
+        'license_no': next((r.get('license_no') for r in results if r.get('license_no')), None),
+        'field_confidence': fc,
+        'ocr_confidence': _overall(fc),
+        'id_checksum_ok': checksum,
+        'lifelong': lifelong,
+        'name_parts': {'th': th_src['name_parts']['th'], 'en': en_src['name_parts']['en']},
+        'reasons': reasons,
+    }
+
+
+def complete(res: dict) -> bool:
+    """ได้ครบทุกช่องบังคับ: เลขบัตร (checksum ผ่าน), ชื่อไทย, วันเกิด, วันหมดอายุ/ตลอดชีพ"""
+    f = res['fields']
+    return bool(f['id_number'] and res['id_checksum_ok'] and f['name_th'] and f['birth_date']
+                and (f['expiry_date'] or res['lifelong']))

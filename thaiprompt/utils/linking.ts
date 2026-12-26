@@ -71,26 +71,33 @@ export const buildWebsiteUrl = (path: string = '/'): string => {
 
 /**
  * path ภายในแอปที่ยอมให้ push / banner / deep link พาไป
- * (หน้า MLM/คริปโตถูกถอดออกจากแอปแล้ว จึงไม่อยู่ในรายการนี้)
+ * (หน้ารายได้/rank/คริปโตถูกถอดออกจากแอปแล้ว จึงไม่อยู่ในรายการนี้ · ผังสมาชิกเปิดได้ตั้งแต่ 2026-12-18)
  */
 export const INTERNAL_ROUTE_PREFIXES = [
   '/(tabs)',
   '/shopping',
   '/stores',
   '/store',
+  '/live',
   '/product',
   '/cart',
   '/checkout',
+  // จ่ายคำขอจากเครื่อง POS ของร้าน (push pos_payment_request / สแกน QR TPPOS1.)
+  '/pos-pay',
   '/addresses',
   '/orders',
   '/order',
+  // 💬📞 แชท + โทรในระบบระหว่างออเดอร์ (/order-chat/{shop|fresh-market}/{id})
+  '/order-chat',
   '/wallet',
   '/wallet-topup',
   '/wallet-withdraw',
   '/wallet-history',
   '/referral',
+  '/member-tree',
   '/notifications',
   '/support',
+  '/eve',
   '/settings',
   '/edit-profile',
   '/kyc',
@@ -100,11 +107,17 @@ export const INTERNAL_ROUTE_PREFIXES = [
   '/rider-documents',
   '/rider-earnings',
   '/riders',
+  '/gift-wardrobe',
   '/handover',
   '/profile-photo',
   '/ekyc',
   '/taladsod',
+  // 🗺️ แผนที่ผู้จัดการเขต + แชท (ทำในแอปตั้งแต่ 2026-12-22)
+  '/zone-map',
   '/merchant',
+  '/classroom',
+  '/services',
+  '/provider',
   '/tarot',
   '/privacy',
   '/terms',
@@ -112,6 +125,17 @@ export const INTERNAL_ROUTE_PREFIXES = [
   '/login',
   '/register',
 ] as const;
+
+/**
+ * หน้าใต้ /taladsod ที่แอปมีจริง — ส่วนอื่น (brands · errands มี s · seller ฯลฯ) มีเฉพาะบนเว็บ
+ * พาไปในแอปจะเจอหน้าว่าง จึงไม่นับเป็นหน้าในแอป (ตัวเรียกจะเปิดเว็บแทนเอง)
+ */
+const TALADSOD_APP_SECTIONS = ['cart', 'checkout', 'orders', 'order', 'shop', 'listing', 'errand'];
+
+const isWebOnlyTaladsodPath = (path: string): boolean => {
+  const section = /^\/taladsod\/([^/?#]+)/.exec(path)?.[1];
+  return section !== undefined && !TALADSOD_APP_SECTIONS.includes(section);
+};
 
 /**
  * path นี้พาไปได้หรือไม่
@@ -125,6 +149,7 @@ export const isAllowedInternalRoute = (path: unknown): path is string => {
     return false;
   }
   if (path === '/') return true;
+  if (isWebOnlyTaladsodPath(path)) return false;
   return INTERNAL_ROUTE_PREFIXES.some(
     (prefix) =>
       path === prefix ||

@@ -44,7 +44,7 @@ class SellerProductApiTest extends TestCase
     }
 
     /**
-     * ผู้ขายที่ผ่าน KYC + ร้านเปิดอยู่
+     * ผู้ขายที่ผ่าน KYC + ร้านเปิดอยู่ (หมดเดือนฟรีค่า GP แล้ว → ใช้อัตราปกติ)
      *
      * @return array{0: User, 1: VendorStore}
      */
@@ -53,7 +53,7 @@ class SellerProductApiTest extends TestCase
         [$seller, $store] = $this->makeSellerWithStore();
         $seller->forceFill(['kyc_status' => 'approved'])->save();
 
-        return [$seller->fresh(), $store];
+        return [$seller->fresh(), $this->endFreeGpMonth($store)];
     }
 
     public function test_gate_blocks_non_sellers_unverified_and_suspended_stores(): void
@@ -431,8 +431,9 @@ class SellerProductApiTest extends TestCase
             ->assertOk()
             ->assertJsonPath('data.gp_rate', 10)
             ->json('data');
-        $this->assertGreaterThan(0, $quote['seller_net']);
-        $this->assertLessThan(100, $quote['seller_net']);
+        // ราคาร้าน 100 → ส่งออนไลน์ลูกค้าจ่าย 110 (GP บวกเพิ่ม) ร้านได้ราคาร้านเต็ม 100
+        $this->assertEqualsWithDelta(100.0, $quote['seller_net'], 0.001);
+        $this->assertEqualsWithDelta(110.0, $quote['online_price'], 0.001);
         $this->assertNotEmpty($quote['lines']);
 
         $this->getJson('/api/v1/seller/products/meta')

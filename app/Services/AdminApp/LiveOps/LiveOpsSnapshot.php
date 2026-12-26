@@ -21,7 +21,7 @@ use Illuminate\Support\Facades\Log;
 /**
  * 🛰️ ภาพรวมศูนย์ปฏิบัติการสด (GET /api/admin/live-ops/snapshot) — ไรเดอร์ + ร้าน + งานส่งของ + สถิติวันนี้ ในก้อนเดียว
  *
- * สัญญา JSON (ล็อกร่วมกับแอปแอดมิน Flutter + Warroom): docs/ADMIN_APP_API.md หัวข้อ 10 — เพิ่มฟิลด์ได้ ห้ามเปลี่ยนชื่อเดิม
+ * สัญญา JSON (ล็อกร่วมกับแอปแอดมิน Flutter + Warroom): docs/ADMIN_APP_API.md หัวข้อ 11 — เพิ่มฟิลด์ได้ ห้ามเปลี่ยนชื่อเดิม
  *
  * - อ่านอย่างเดียว ไม่เขียนข้อมูลธุรกิจ · ผลทั้งก้อน cache สั้นๆ ใช้ร่วมกันทุกแอดมิน (ดู LiveOpsController)
  * - เลือกเฉพาะคอลัมน์ที่จอใช้ · ไม่มี N+1 (แต่ละหมวด = 1–3 คำสั่ง SQL) · กรองด้วยคอลัมน์ที่มี index
@@ -224,7 +224,7 @@ class LiveOpsSnapshot
     }
 
     /**
-     * พิกัดไรเดอร์เงียบเกินกี่วินาทีถึงถือว่า "สัญญาณหาย" — ใช้ค่าเดียวกับจอแผนที่เดิม (gps_lost_timeout_seconds ของตลาดสด)
+     * พิกัดไรเดอร์เงียบเกินกี่วินาทีถึงถือว่า "สัญญาณหาย" — ใช้ค่าเดียวกับจอแผนที่เดิม (gps_lost_timeout_seconds ของตลาดไทยพร้อม)
      */
     public static function staleAfterSeconds(): int
     {
@@ -495,7 +495,7 @@ class LiveOpsSnapshot
     /**
      * งาน → กุญแจร้าน ("shop:{vendor_stores.id}" | "fresh:{fresh_market_sellers.id}") ตรงกับ stores[].id
      *
-     * ออเดอร์ร้านค้า → orders.store_id · ออเดอร์ตลาดสด → fresh_market_orders.seller_id
+     * ออเดอร์ร้านค้า → orders.store_id · ออเดอร์ตลาดไทยพร้อม → fresh_market_orders.seller_id
      * (+ ลิงก์เก่า fresh_market_orders.rider_job_id ของงานที่ไม่มี source)
      *
      * @param  Collection<int, RiderJob>  $jobs
@@ -856,7 +856,7 @@ class LiveOpsSnapshot
     // ────────────────────────────────────────────────────────────
 
     /**
-     * ร้านทั้งสองแบบที่มีพิกัด: ร้านค้า (vendor_stores.pickup_*) + ร้านตลาดสด (ร้านประจำ / ร้านเคลื่อนที่)
+     * ร้านทั้งสองแบบที่มีพิกัด: ร้านค้า (vendor_stores.pickup_*) + ร้านตลาดไทยพร้อม (ร้านประจำ / ร้านเคลื่อนที่)
      *
      * @param  array<string, mixed>  $cfg
      * @param  array<string, int>  $storeCounts  กุญแจร้าน → จำนวนงานที่ยังไม่จบ

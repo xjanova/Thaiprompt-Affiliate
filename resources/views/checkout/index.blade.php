@@ -579,7 +579,7 @@
                             rounded-xl border border-blue-200 dark:border-blue-800">
                     <h4 class="text-sm font-bold text-gray-900 dark:text-white mb-3 flex items-center gap-2">
                         <i class="fas fa-gift text-purple-600"></i>
-                        สิทธิประโยชน์ MLM
+                        สิทธิประโยชน์สายงาน
                     </h4>
 
                     <div class="space-y-2">

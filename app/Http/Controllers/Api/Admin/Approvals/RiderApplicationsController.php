@@ -101,7 +101,8 @@ class RiderApplicationsController extends Controller
             'approved_at' => $this->iso($rider->approved_at),
             'actions' => [
                 // ชุดเดียวกับปุ่มหน้าเว็บ (admin.riders.show: canApprove)
-                'can_approve' => in_array($rider->status, ['pending', 'rejected', 'inactive'], true) && $missing === [],
+                'can_approve' => in_array($rider->status, ['pending', 'rejected', 'inactive'], true) && $missing === []
+                    && $this->accounts->approvalBlockers($rider) === [],
                 'can_reject' => in_array($rider->status, ['pending', 'inactive'], true),
                 'can_mark_documents_reviewed' => $this->accounts->documentsChangedAt($rider) !== null && $missing === [],
             ],

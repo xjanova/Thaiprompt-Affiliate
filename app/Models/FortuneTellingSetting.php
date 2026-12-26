@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Services\Fortune\FortunePageContext;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Facades\Crypt;
 
 /**
  * FortuneTellingSetting Model
@@ -112,6 +113,8 @@ class FortuneTellingSetting extends Model
         //    เพื่อกัน AI quota เผาเปล่าตอนพยายาม replyToComment แล้ว fail 403
         'enable_public_comment_reply',
         'comment_public_reply_daily_cap',
+        // 👍 (2026-11-22) สวิตช์กดถูกใจคอมเมนต์อัตโนมัติ — default=false
+        'enable_auto_like_comments',
         // 💬 (2026-06-06) เปิดระบบสุ่มข้อความชวนแทนรูป เมื่อลูกค้าได้รูปในสัปดาห์นี้แล้ว
         'enable_invite_rotation',
         // 🌍 (2026-06-07) ตัวกรองกลุ่มเป้าหมายของ DM กลับ (คอมเมนต์/ไลก์) — สัญชาติ + อายุ
@@ -203,6 +206,11 @@ class FortuneTellingSetting extends Model
         'fortune_juntra_l1_percent',
         'fortune_juntra_l2_enabled',
         'fortune_juntra_l2_percent',
+        // แผนอัตราเดียวทุกช่องทาง — บิลถึงขั้นต่ำจ่ายบาทคงที่ บิลต่ำกว่านั้นไม่จ่าย (ทับทุกอัตราข้างบน)
+        'fortune_flat_plan_enabled',
+        'fortune_flat_min_bill',
+        'fortune_flat_l1_amount',
+        'fortune_flat_l2_amount',
         // คลิปบรรยายแผน (โฮสต์ที่ จันทรา.online)
         'plan_video_enabled',
         'plan_video_url',
@@ -421,6 +429,13 @@ class FortuneTellingSetting extends Model
         'minimax_group_id',
         'minimax_model',
         'minimax_voice_id',
+        // 🎭 (2026-11-03) เสียงตัวละคร แม่หมอจันทรา/น้องบุษบา ผ่าน X-DREAMER (ElevenLabs V3)
+        'xdreamer_api_key',
+        'xdreamer_tts_model',
+        'maemor_voice_id',
+        'busaba_voice_id',
+        'kunsai_voice_id',
+        'character_voice_daily_char_limit',
         'openai_tts_model',
         'openai_tts_voice',
         'google_tts_voice',
@@ -491,6 +506,9 @@ class FortuneTellingSetting extends Model
         'transfer_rollout_percent',
         'free_card_max_chars',
         'free_card_regrant_at',
+        // 🌐 (2026-11-03) FB web-only — ปิดดูดวง/รับเงินในแชท FB ย้ายทุกคนไปเว็บ (อ่านจากแถวกลางเท่านั้น)
+        'facebook_web_only',
+        'fb_web_only_since',
         // 🏦 (2026-07-14) KBank Slip Verification — provider ตรวจสลิปตัวที่ 2 (คู่ขนาน SlipOK)
         'enable_kbank_verify',
         'kbank_env',
@@ -528,6 +546,8 @@ class FortuneTellingSetting extends Model
         //    ⚠️ คอลัมน์นี้ใหม่และมีที่เดียวที่อ่าน — ใส่ cast ได้ปลอดภัย
         //       (ห้ามไปใส่ cast ให้ facebook_page_token ของเดิม ค่าที่บันทึกไว้แล้วเป็น plaintext จะถอดไม่ออก)
         'facebook_user_token' => 'encrypted',
+        // 🎭 (2026-11-03) key X-DREAMER (axm-…) — คอลัมน์ใหม่ อ่านผ่าน getXdreamerApiKey() ที่เดียว
+        'xdreamer_api_key' => 'encrypted',
         'facebook_user_token_checked_at' => 'datetime',
         // ⏳ (2026-08-11) null = ไม่มีวันหมด (Graph คืน 0) ห้ามเก็บ 0 ตรงๆ เดี๋ยวกลายเป็นปี 1970
         'facebook_user_token_expires_at' => 'datetime',
@@ -543,6 +563,7 @@ class FortuneTellingSetting extends Model
         'comment_engagement_enabled' => 'boolean',
         // 🚫 (2026-05-24) Sub-toggle public comment reply (default false)
         'enable_public_comment_reply' => 'boolean',
+        'enable_auto_like_comments' => 'boolean',
         // 🔢 (2026-08-27) เพดานตอบคอมเมนต์/คน/วัน — ตั้งได้จากหลังบ้าน (0 = ไม่จำกัด)
         'comment_public_reply_daily_cap' => 'integer',
         // 💬 (2026-06-06) Toggle invite-message rotation (default true)
@@ -600,6 +621,10 @@ class FortuneTellingSetting extends Model
         'fortune_juntra_l1_percent' => 'decimal:2',
         'fortune_juntra_l2_enabled' => 'boolean',
         'fortune_juntra_l2_percent' => 'decimal:2',
+        'fortune_flat_plan_enabled' => 'boolean',
+        'fortune_flat_min_bill' => 'decimal:2',
+        'fortune_flat_l1_amount' => 'decimal:2',
+        'fortune_flat_l2_amount' => 'decimal:2',
         'plan_video_enabled' => 'boolean',
         'plan_video_send_on_welcome' => 'boolean',
         'fortune_central_user_id' => 'integer',
@@ -796,6 +821,9 @@ class FortuneTellingSetting extends Model
         'transfer_rollout_percent' => 'integer',
         'free_card_max_chars' => 'integer',
         'free_card_regrant_at' => 'datetime',
+        // 🌐 (2026-11-03) FB web-only
+        'facebook_web_only' => 'boolean',
+        'fb_web_only_since' => 'datetime',
         // 🏦 (2026-07-14) KBank Slip Verification — secret เก็บแบบเข้ารหัส
         'enable_kbank_verify' => 'boolean',
         'kbank_consumer_secret' => 'encrypted',
@@ -817,7 +845,7 @@ class FortuneTellingSetting extends Model
     protected $attributes = [
         'use_global_ai_settings' => true,
         'ai_provider' => 'gemini',
-        'ai_model' => 'gemini-2.5-flash',
+        'ai_model' => 'gemini-3.8-flash',
         'max_free_readings' => 1,
         'reading_price' => 0,
         'enable_deep_reading' => true, // 🌙 (2026-06-08) เปิด 39฿ กลับ — เวอร์ชันคุยโต้ตอบใหม่ (พื้นดวง + คุย 7 นาที)
@@ -837,6 +865,7 @@ class FortuneTellingSetting extends Model
         'comment_engagement_mode' => 'ai',
         // 🚫 (2026-05-24) Default false — รอ App Review อนุมัติ pages_manage_engagement
         'enable_public_comment_reply' => false,
+        'enable_auto_like_comments' => false,
         'comment_public_reply_daily_cap' => 5,
         // 💬 (2026-06-06) Default true — เปิดสุ่มข้อความชวนแทนรูปเมื่อได้รูปสัปดาห์นี้แล้ว
         'enable_invite_rotation' => true,
@@ -883,7 +912,8 @@ class FortuneTellingSetting extends Model
         // AI Chat ทั่วไป (ค่าเริ่มต้นเปิดใช้งาน Gemini)
         'enable_ai_chat' => true,
         'chat_ai_provider' => 'groq',
-        'chat_ai_model' => 'llama-3.3-70b-versatile',
+        // 🔄 (2026-10-30) Groq ปิด Llama สำหรับ free/dev tier → gpt-oss-120b
+        'chat_ai_model' => 'openai/gpt-oss-120b',
         // 🧠 Discovery Chat — ปิดเป็น default (2026-04-29: user feedback ว่าไม่เวิร์ค)
         //   จะใช้ tier menu (39฿ vs 99฿ Celtic) แทน — admin เปิดได้ใน settings ถ้าอยากลอง
         'enable_discovery_chat' => false,
@@ -1060,8 +1090,8 @@ class FortuneTellingSetting extends Model
         'sensitive_provider' => 'gemini',
         'sensitive_model' => 'gemini-3.1-pro-preview',
         'sensitive_classifier_provider' => 'groq',
-        // 🎯 (2026-05-24) เปลี่ยน default 8b → 3.3-70b — TPM 6000 → 12000 ลด 413
-        'sensitive_classifier_model' => 'llama-3.3-70b-versatile',
+        // 🔄 (2026-10-30) Groq ปิด Llama สำหรับ free/dev tier → gpt-oss-20b (เร็ว, ถูก, พอสำหรับจัดหมวด)
+        'sensitive_classifier_model' => 'openai/gpt-oss-20b',
         'sensitive_max_per_user_daily' => 5,
         'sensitive_max_total_daily_thb' => 200.00,
         'sensitive_max_tokens_per_call' => 2000,
@@ -1124,6 +1154,8 @@ class FortuneTellingSetting extends Model
         'transfer_fallback_days' => 30,
         'transfer_rollout_percent' => 100,
         'free_card_max_chars' => 0,   // 0 = คำทำนายฟรียาวแบบเดิม
+        // 🌐 (2026-11-03) FB web-only — default ปิด = พฤติกรรมเดิม 100% (เปิดหลัง preflight ผ่านเท่านั้น)
+        'facebook_web_only' => false,
         // 🏦 (2026-07-14) KBank Slip Verification — default ปิด (แอดมินกรอก cred + cert + เปิดสวิตช์ก่อน)
         'enable_kbank_verify' => false,
         'kbank_env' => 'sandbox',
@@ -1153,6 +1185,8 @@ class FortuneTellingSetting extends Model
         // 🏦 (2026-07-14) KBank secrets — ห้าม serialize ออกไป
         'kbank_consumer_secret',
         'kbank_cert_password',
+        // 🎭 (2026-11-03) X-DREAMER key — ห้าม serialize ออกไป
+        'xdreamer_api_key',
     ];
 
     /**
@@ -1228,7 +1262,7 @@ class FortuneTellingSetting extends Model
         if (! $settings) {
             $settings = self::create([
                 'ai_provider' => 'gemini',
-                'ai_model' => 'gemini-2.5-flash',
+                'ai_model' => 'gemini-3.8-flash',
                 'max_free_readings' => 3,
                 'reading_price' => 0,
                 'is_enabled' => true,
@@ -1237,6 +1271,19 @@ class FortuneTellingSetting extends Model
 
         return $settings;
     }
+
+    /**
+     * 🌐 (2026-11-03) คอลัมน์ที่เพจสาขา "ห้าม" override — อ่านจากแถวกลางเท่านั้น
+     *
+     * ธง FB web-only คือด่านกันเพจโดนแบน (สลิปใน Messenger) — ถ้าเพจสาขาเขียนทับได้
+     * เพจนั้นจะกลับไปออกบิล/รับสลิปบน FB เองเงียบ ๆ = เพจโดนแบนทั้งที่สั่งปิดไปแล้ว
+     *
+     * @var array<int, string>
+     */
+    public const PAGE_OVERRIDE_DENY_LIST = [
+        'facebook_web_only',
+        'fb_web_only_since',
+    ];
 
     /**
      * เขียนค่าของสาขาทับลงบนค่ากลาง แล้วคืน "สำเนา" (ไม่แตะแถวจริงใน DB)
@@ -1265,12 +1312,35 @@ class FortuneTellingSetting extends Model
                 continue;
             }
 
+            // 🌐 (2026-11-03) คีย์ระดับ "นโยบายทั้งระบบ" — เพจสาขาห้าม override เด็ดขาด
+            //    ไม่งั้นเพจสาขาตั้ง facebook_web_only=false แล้วกลับมารับเงินบน FB ได้เอง
+            if (in_array($column, self::PAGE_OVERRIDE_DENY_LIST, true)) {
+                continue;
+            }
+
             $merged->setAttribute($column, $value);
         }
 
         $merged->syncOriginal();
 
         return $merged;
+    }
+
+    /**
+     * 🌐 (2026-11-03) ประทับเวลา fb_web_only_since อัตโนมัติตอนเปิดธง FB web-only
+     *
+     * ใช้เป็นจุดตัด T0 (เงินกำพร้าหลัง T0 / audit) — ทุกทางที่เปิดธง (หน้าแอดมิน, คำสั่ง cutover,
+     * tinker) ได้เวลาเดียวกันหมดโดยไม่ต้องจำไปตั้งเอง · ปิดธง = เก็บเวลาเดิมไว้เป็นประวัติ
+     */
+    protected static function booted(): void
+    {
+        static::saving(function (self $setting) {
+            if ($setting->isDirty('facebook_web_only')
+                && (bool) $setting->getAttribute('facebook_web_only')
+                && ! $setting->isDirty('fb_web_only_since')) {
+                $setting->setAttribute('fb_web_only_since', now());
+            }
+        });
     }
 
     /**
@@ -1764,7 +1834,9 @@ TXT;
         //    → กรอง: is_active + not critical + not disabled + last_test_passed_at IS NOT NULL
         //    เดิมใช้ where(is_active,true)+whereNull(disabled_until) → คืน untested key
         try {
+            // 🎙️ (2026-12-26) คีย์เสียงตอบแชทไม่ได้ — ห้ามกลายเป็น provider หลักของบอท
             $poolKey = AiApiKey::available()
+                ->whereNotIn('provider', AiApiKey::VOICE_PROVIDERS)
                 ->orderByDesc('priority')
                 ->first();
 
@@ -1832,15 +1904,12 @@ TXT;
         $provider = $this->getActualAIProvider();
 
         return match ($provider) {
-            'gemini' => AiContentSetting::getValue('gemini_model', 'gemini-2.5-flash'),
-            'openrouter' => AiContentSetting::getValue('claude_model', 'anthropic/claude-3-sonnet'),
-            'groq' => 'llama-3.3-70b-versatile',
-            'deepseek' => 'deepseek-chat',
-            'typhoon' => 'typhoon-v2-70b-instruct',
-            'grok' => 'grok-2-latest',
-            'openai' => 'gpt-4o',
-            'anthropic' => 'claude-sonnet-4-5',
-            default => 'gemini-2.5-flash',
+            'gemini' => AiContentSetting::getValue('gemini_model', AiApiKey::defaultModelFor('gemini')),
+            // 🔄 (2026-10-30) รุ่นที่ปิดแล้ว → default ของ Pool (AiApiKey::MODELS_BY_PROVIDER)
+            'openrouter' => AiContentSetting::getValue('claude_model', 'anthropic/claude-sonnet-5.5'),
+            // 🧹 (2026-11-04) gpt-4o / claude-sonnet-4-5 ลบจาก list แล้ว → default ของ Pool เหมือนค่ายอื่น
+            'groq', 'deepseek', 'typhoon', 'grok', 'openai', 'anthropic' => AiApiKey::defaultModelFor($provider),
+            default => AiApiKey::defaultModelFor('gemini'),
         };
     }
 
@@ -2139,6 +2208,18 @@ EOT;
     public function isPublicCommentReplyEnabled(): bool
     {
         return (bool) ($this->enable_public_comment_reply ?? false);
+    }
+
+    /**
+     * 👍 (2026-11-22) เปิดให้เพจกด "ถูกใจ" คอมเมนต์ของลูกค้าอัตโนมัติหรือไม่
+     *
+     * Default: false — เจ้าของสั่ง "ปิดการกดไลค์และคอมเมนต์อัตโนมัติไว้ก่อน เหลือแค่ DM"
+     * ตรวจที่ FacebookWebhookService::likeComment() จุดเดียว ⇒ ทุกเส้นที่กดไลค์ถูกปิดพร้อมกัน
+     * ไม่กระทบ DM อัตโนมัติจากคอมเมนต์ (Private Reply) เลย
+     */
+    public function isAutoLikeCommentsEnabled(): bool
+    {
+        return (bool) ($this->enable_auto_like_comments ?? false);
     }
 
     /**
@@ -2558,12 +2639,81 @@ PROMPT;
     }
 
     /**
+     * 💰 (2026-12-24) แผนอัตราเดียวทุกช่องทาง: บิล 99 บาทขึ้นไป สายตรง 20 / ชั้นสอง 2 บาทต่อบิล
+     *
+     * เจ้าของสั่ง: "99 ขึ้นไป ปัน 20 บาททุกบิล ชั้นสองบิลละ 2 บาท" · บิลต่ำกว่าขั้นต่ำไม่ปันเลย
+     *   ทับทั้งอัตราเดียว อัตราแยกแพคเกจ และ % ของบิลจันทรา
+     */
+    public function isFortuneFlatPlanEnabled(): bool
+    {
+        return (bool) ($this->fortune_flat_plan_enabled ?? false);
+    }
+
+    public function fortuneFlatMinBill(): float
+    {
+        return (float) ($this->fortune_flat_min_bill ?? 99);
+    }
+
+    /**
+     * อัตราของแผนอัตราเดียว — null เมื่อปิดแผน
+     *
+     * บิลบอทตัดสินจาก "ราคาแพคเกจ" ไม่ใช่ยอดโอน: ยอดโอนขาดได้เล็กน้อย (98.50 = จ่ายครบ 99)
+     *   และลูกค้าโอนเกินบนบิล 39 ไม่ทำให้กลายเป็นบิล 99
+     *
+     * @return array{l1: float, l2_enabled: bool, l2: float}|null
+     */
+    protected function flatPlanRate(float $billAmount, ?string $readingType): ?array
+    {
+        if (! $this->isFortuneFlatPlanEnabled()) {
+            return null;
+        }
+
+        $price = match ($readingType) {
+            FortuneReading::READING_TYPE_DEEP => (float) ($this->deep_reading_price ?? 0),
+            FortuneReading::READING_TYPE_CELTIC_CROSS => (float) ($this->celtic_cross_price ?? 0),
+            default => 0.0,
+        };
+        $qualifies = round($price > 0 ? $price : $billAmount, 2) >= $this->fortuneFlatMinBill();
+        $l2 = (float) ($this->fortune_flat_l2_amount ?? 2);
+
+        return [
+            'l1' => $qualifies ? (float) ($this->fortune_flat_l1_amount ?? 20) : 0.0,
+            'l2_enabled' => $l2 > 0,
+            'l2' => $qualifies ? $l2 : 0.0,
+        ];
+    }
+
+    /**
+     * ราคาบิลที่ใช้ยกตัวอย่างค่าแนะนำให้ลูกค้าดู — แผนอัตราเดียวใช้ยอดขั้นต่ำที่ได้ค่าแนะนำ
+     */
+    public function fortuneExampleBillPrice(): float
+    {
+        return $this->isFortuneFlatPlanEnabled()
+            ? $this->fortuneFlatMinBill()
+            : (float) ($this->deep_reading_price ?? 0);
+    }
+
+    /**
+     * เงื่อนไขของแผนอัตราเดียวสำหรับต่อท้ายข้อความ เช่น "บิล 99 บาทขึ้นไป" ('' = ไม่ได้ใช้แผนนี้)
+     */
+    public function fortuneFlatConditionText(): string
+    {
+        return $this->isFortuneFlatPlanEnabled()
+            ? 'บิล '.number_format($this->fortuneFlatMinBill(), 0).' บาทขึ้นไป'
+            : '';
+    }
+
+    /**
      * ตัวเลขอัตราที่บันทึกลง fortune_commissions.commission_rate (ไว้ตรวจย้อนหลัง)
      *
      * บิลจันทรา = เปอร์เซ็นต์ที่ตั้งไว้ · โหมดแยกแพคเกจ = จำนวนบาทที่จ่าย · อัตราเดียว = ค่าที่ตั้งไว้
      */
     public function getFortuneCommissionRateForRecord(int $level, ?string $readingType, float $amount): float
     {
+        if ($this->isFortuneFlatPlanEnabled()) {
+            return $amount;
+        }
+
         if ($pct = $this->juntraCommissionPercent($readingType)) {
             return $level === 1 ? $pct['l1'] : $pct['l2'];
         }
@@ -2622,6 +2772,10 @@ PROMPT;
      */
     public function getFortuneLevel1Amount(float $readingPrice, ?string $readingType = null): float
     {
+        if ($flat = $this->flatPlanRate($readingPrice, $readingType)) {
+            return round($flat['l1'], 2);
+        }
+
         if ($pct = $this->juntraCommissionPercent($readingType)) {
             return round($readingPrice * $pct['l1'] / 100, 2);
         }
@@ -2649,6 +2803,10 @@ PROMPT;
      */
     public function getFortuneLevel2Amount(float $readingPrice, ?string $readingType = null): float
     {
+        if ($flat = $this->flatPlanRate($readingPrice, $readingType)) {
+            return round($flat['l2'], 2);
+        }
+
         if ($pct = $this->juntraCommissionPercent($readingType)) {
             return $pct['l2_enabled'] ? round($readingPrice * $pct['l2'] / 100, 2) : 0.0;
         }
@@ -2674,6 +2832,10 @@ PROMPT;
      */
     public function isFortuneLevel2Enabled(?string $readingType = null): bool
     {
+        if ($flat = $this->flatPlanRate(0, $readingType)) {
+            return $flat['l2_enabled'];
+        }
+
         if ($pct = $this->juntraCommissionPercent($readingType)) {
             return $pct['l2_enabled'];
         }
@@ -2692,6 +2854,10 @@ PROMPT;
      */
     public function getFortuneLevel1CommissionType(?string $readingType = null): string
     {
+        if ($this->isFortuneFlatPlanEnabled()) {
+            return 'fixed';
+        }
+
         if ($this->juntraCommissionPercent($readingType)) {
             return 'percent';
         }
@@ -2708,6 +2874,10 @@ PROMPT;
      */
     public function getFortuneLevel2CommissionType(?string $readingType = null): string
     {
+        if ($this->isFortuneFlatPlanEnabled()) {
+            return 'fixed';
+        }
+
         if ($this->juntraCommissionPercent($readingType)) {
             return 'percent';
         }
@@ -2726,7 +2896,7 @@ PROMPT;
      */
     public function isFortunePackageRatesEnabled(): bool
     {
-        return (bool) ($this->fortune_pkg_rates_enabled ?? false);
+        return ! $this->isFortuneFlatPlanEnabled() && (bool) ($this->fortune_pkg_rates_enabled ?? false);
     }
 
     /**
@@ -2739,15 +2909,26 @@ PROMPT;
      * คืนค่าเช่น "10" (อัตราเดียว) หรือ "5-10" (แยกแพคเกจ)
      *
      * @param  bool  $withUnit  ต่อท้ายด้วย " บาท" ให้เลย
+     * @param  string  $per  หน่วยต่อท้าย เช่น '/คน' — แผนอัตราเดียวเป็น '/บิล' เสมอ และบอกยอดขั้นต่ำด้วย
      */
-    public function fortuneLevel1Text(bool $withUnit = false): string
+    public function fortuneLevel1Text(bool $withUnit = false, string $per = ''): string
     {
+        if ($this->isFortuneFlatPlanEnabled()) {
+            $text = number_format((float) ($this->fortune_flat_l1_amount ?? 20), 0);
+
+            return $withUnit ? $text.' บาท'.($per !== '' ? '/บิล' : '').' ('.$this->fortuneFlatConditionText().')' : $text;
+        }
+
         if ($this->isFortunePackageRatesEnabled()) {
             $deep = $this->getFortuneLevel1Amount(0, FortuneReading::READING_TYPE_DEEP);
             $celtic = $this->getFortuneLevel1Amount(0, FortuneReading::READING_TYPE_CELTIC_CROSS);
             $text = $deep == $celtic
                 ? number_format($celtic, 0)
                 : number_format(min($deep, $celtic), 0).'-'.number_format(max($deep, $celtic), 0);
+        } elseif ($this->isFortunePercentRates()) {
+            $text = $this->fortunePercentText(1);
+
+            return $withUnit ? $text.' ของค่าดูดวง'.$per : $text;
         } else {
             $text = number_format(
                 $this->getFortuneLevel1Amount((float) ($this->deep_reading_price ?? 0)),
@@ -2755,7 +2936,27 @@ PROMPT;
             );
         }
 
-        return $withUnit ? $text.' บาท' : $text;
+        return $withUnit ? $text.' บาท'.$per : $text;
+    }
+
+    /**
+     * ใช้อัตราเดียวแบบเปอร์เซ็นต์อยู่ไหม — ข้อความชวนต้องพูดเป็น % เพราะจำนวนบาทต่างกันตามราคาแพคเกจ
+     */
+    public function isFortunePercentRates(): bool
+    {
+        return ! $this->isFortunePackageRatesEnabled() && $this->getFortuneLevel1CommissionType() === 'percent';
+    }
+
+    /**
+     * อัตรา % ของชั้นนั้นสำหรับโชว์ เช่น "10%" หรือ "2.5%"
+     */
+    public function fortunePercentText(int $level): string
+    {
+        $rate = (float) ($level === 1
+            ? ($this->fortune_level1_commission_amount ?? 10)
+            : ($this->fortune_level2_commission_amount ?? 5));
+
+        return rtrim(rtrim(number_format($rate, 2), '0'), '.').'%';
     }
 
     /**
@@ -2981,17 +3182,13 @@ PROMPT;
     protected function defaultChatModelFor(string $provider): string
     {
         return match ($provider) {
-            // 🆕 (2026-08-17) 5.4-mini → 5.6-luna: ถูกกว่า 3.75 เท่า ($0.20/$1.20 vs $0.75/$4.50)
-            //   และฉลาดกว่า (AA index 52 vs ~41) — verified live บน /v1/responses key prod
-            'openai' => 'gpt-5.6-luna',
-            'gemini' => 'gemini-3.1-flash-lite',
-            'groq' => 'llama-3.3-70b-versatile',
-            'grok' => 'grok-3',
-            'openrouter' => 'openai/gpt-4o-mini',
-            'deepseek' => 'deepseek-chat',
-            'typhoon' => 'typhoon-v2-70b-instruct',
-            'anthropic' => 'claude-haiku-4-5-20251001',
-            default => $this->chat_ai_model ?: 'gpt-5.6-luna',
+            // 🧹 (2026-11-04, owner) เหลือซีรีส์ล่าสุด — แชทใช้ตัวถูกของแต่ละค่าย
+            'openai' => AiApiKey::defaultModelFor('openai'),
+            'gemini' => 'gemini-3.5-flash-lite',
+            // 🔄 (2026-10-30) Llama / grok-3 / deepseek-chat / typhoon-v2 ปิดแล้ว → default ของ Pool
+            'groq', 'grok', 'deepseek', 'typhoon', 'anthropic' => AiApiKey::defaultModelFor($provider),
+            'openrouter' => 'openai/gpt-6-luna',
+            default => $this->chat_ai_model ?: AiApiKey::defaultModelFor('openai'),
         };
     }
 
@@ -3489,6 +3686,7 @@ PROMPT;
                 'openai_tts' => ['google_tts', 'gtts'],
                 'google_tts' => ['gtts'],
                 'gtts' => [],
+                'xdreamer' => ['minimax', 'google_tts', 'gtts'],
                 default => ['google_tts', 'gtts'],
             };
         }
@@ -3619,5 +3817,191 @@ PROMPT;
         }
 
         return null;
+    }
+
+    /**
+     * 🎭 (2026-11-03) key X-DREAMER (axm-…) สำหรับเสียงตัวละคร — อ่านจากค่ากลางเสมอ
+     *
+     * ถอดรหัสใน try/catch: ถ้า APP_KEY เปลี่ยน cast 'encrypted' จะ throw → ถือว่ายังไม่ได้ตั้ง key
+     * (ห้ามโยน exception ต่อ เพราะข้อความ error อาจหลุดไปหน้าเว็บ)
+     */
+    public function getXdreamerApiKey(): ?string
+    {
+        try {
+            $key = $this->xdreamer_api_key;
+        } catch (\Throwable $e) {
+            return null;
+        }
+
+        $key = is_string($key) ? trim($key) : '';
+
+        return $key !== '' ? $key : null;
+    }
+
+    /**
+     * key X-DREAMER แบบปิดบัง สำหรับแสดงในหน้าแอดมิน เช่น "axm-••••••••3f9a"
+     */
+    public function getXdreamerApiKeyMasked(): ?string
+    {
+        $key = $this->getXdreamerApiKey();
+        if ($key === null) {
+            return null;
+        }
+
+        $prefix = str_starts_with($key, 'axm-') ? 'axm-' : '';
+
+        return $prefix.'••••••••'.(mb_strlen($key) > 12 ? mb_substr($key, -4) : '');
+    }
+
+    /** 🎭 (2026-11-04) แถวในตาราง settings (key/value) ที่เก็บค่า ElevenLabs ของเสียงตัวละคร */
+    public const ELEVENLABS_KEY_SETTING = 'fortune_elevenlabs_api_key';
+
+    public const ELEVENLABS_MODEL_SETTING = 'fortune_elevenlabs_tts_model';
+
+    /**
+     * 🎭 (2026-11-04) key ElevenLabs สำหรับเสียงตัวละคร — เก็บเข้ารหัสในตาราง settings
+     *
+     * ⚠️ ห้ามเพิ่มคอลัมน์ในตารางนี้อีก: ชนเพดาน row size 8,126 ไบต์ของ InnoDB แล้ว (แม้คอลัมน์ text ก็เพิ่มไม่ได้)
+     * ถอดรหัสไม่ได้ (APP_KEY เปลี่ยน) หรือไม่มีตาราง = ถือว่ายังไม่ได้ตั้ง key — ห้ามโยน exception ต่อ
+     */
+    public function getElevenlabsApiKey(): ?string
+    {
+        try {
+            $stored = Setting::get(self::ELEVENLABS_KEY_SETTING);
+            $key = is_string($stored) && $stored !== '' ? Crypt::decryptString($stored) : '';
+        } catch (\Throwable $e) {
+            return null;
+        }
+
+        $key = trim($key);
+
+        return $key !== '' ? $key : null;
+    }
+
+    /**
+     * บันทึก/ลบ key ElevenLabs (null = ลบ)
+     */
+    public function setElevenlabsApiKey(?string $key): void
+    {
+        $key = $key !== null ? trim($key) : '';
+
+        if ($key === '') {
+            Setting::where('key', self::ELEVENLABS_KEY_SETTING)->delete();
+
+            return;
+        }
+
+        Setting::set(self::ELEVENLABS_KEY_SETTING, Crypt::encryptString($key), 'encrypted', 'fortune_voice');
+    }
+
+    /**
+     * key ElevenLabs แบบปิดบัง สำหรับแสดงในหน้าแอดมิน เช่น "sk_••••••••3f9a"
+     */
+    public function getElevenlabsApiKeyMasked(): ?string
+    {
+        $key = $this->getElevenlabsApiKey();
+        if ($key === null) {
+            return null;
+        }
+
+        $prefix = str_starts_with($key, 'sk_') ? 'sk_' : '';
+
+        return $prefix.'••••••••'.(mb_strlen($key) > 12 ? mb_substr($key, -4) : '');
+    }
+
+    /** 🎬 (2026-11-04) กุญแจ Google Cloud Text-to-Speech ของเสียงอ่านคำทำนายฟรี — ตาราง settings เหมือน ElevenLabs */
+    public const GOOGLE_TTS_KEY_SETTING = 'fortune_google_tts_api_key';
+
+    /** กุญแจ Google TTS ที่แอดมินกรอก (ถอดรหัสไม่ได้/ไม่มีตาราง = ยังไม่ได้ตั้ง) */
+    public function getGoogleTtsApiKey(): ?string
+    {
+        try {
+            $stored = Setting::get(self::GOOGLE_TTS_KEY_SETTING);
+            $key = is_string($stored) && $stored !== '' ? Crypt::decryptString($stored) : '';
+        } catch (\Throwable $e) {
+            return null;
+        }
+
+        $key = trim($key);
+
+        return $key !== '' ? $key : null;
+    }
+
+    /** บันทึก/ลบ กุญแจ Google TTS (null = ลบ) */
+    public function setGoogleTtsApiKey(?string $key): void
+    {
+        $key = $key !== null ? trim($key) : '';
+
+        if ($key === '') {
+            Setting::where('key', self::GOOGLE_TTS_KEY_SETTING)->delete();
+
+            return;
+        }
+
+        Setting::set(self::GOOGLE_TTS_KEY_SETTING, Crypt::encryptString($key), 'encrypted', 'fortune_voice');
+    }
+
+    /** กุญแจ Google แบบปิดบัง เช่น "AIza••••••••x9Qk" */
+    public function getGoogleTtsApiKeyMasked(): ?string
+    {
+        $key = $this->getGoogleTtsApiKey();
+        if ($key === null) {
+            return null;
+        }
+
+        $prefix = str_starts_with($key, 'AIza') ? 'AIza' : '';
+
+        return $prefix.'••••••••'.(mb_strlen($key) > 12 ? mb_substr($key, -4) : '');
+    }
+
+    /**
+     * โมเดลเสียง ElevenLabs ที่แอดมินตั้ง (null = ใช้ค่าเริ่มต้นของ provider)
+     */
+    public function getElevenlabsTtsModel(): ?string
+    {
+        try {
+            $model = trim((string) Setting::get(self::ELEVENLABS_MODEL_SETTING, ''));
+        } catch (\Throwable $e) {
+            return null;
+        }
+
+        return $model !== '' ? $model : null;
+    }
+
+    public function setElevenlabsTtsModel(?string $model): void
+    {
+        $model = $model !== null ? trim($model) : '';
+
+        if ($model === '') {
+            Setting::where('key', self::ELEVENLABS_MODEL_SETTING)->delete();
+
+            return;
+        }
+
+        Setting::set(self::ELEVENLABS_MODEL_SETTING, $model, 'string', 'fortune_voice');
+    }
+
+    /** 🎚️ (2026-11-04) ค่าจูนเสียง ElevenLabs (JSON) — รวมทุกตัวละคร + ค่ารวม (คุณภาพไฟล์ / ภาษา / อ่านตัวเลข) */
+    public const ELEVENLABS_TUNING_SETTING = 'fortune_elevenlabs_tuning';
+
+    /**
+     * ค่าจูนเสียงที่แอดมินบันทึกไว้ — ยังไม่เคยตั้ง/อ่านไม่ได้ = [] (ไม่ส่งค่าจูนใดๆ ใช้ค่าของเสียงเอง)
+     *
+     * @return array{output_format?: string, language_code?: ?string, apply_text_normalization?: string, personas?: array<string, array>}
+     */
+    public function getElevenlabsTuning(): array
+    {
+        try {
+            $stored = Setting::get(self::ELEVENLABS_TUNING_SETTING);
+        } catch (\Throwable $e) {
+            return [];
+        }
+
+        return is_array($stored) ? $stored : [];
+    }
+
+    public function setElevenlabsTuning(array $tuning): void
+    {
+        Setting::set(self::ELEVENLABS_TUNING_SETTING, json_encode($tuning, JSON_UNESCAPED_UNICODE), 'json', 'fortune_voice');
     }
 }

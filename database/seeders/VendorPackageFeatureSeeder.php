@@ -137,10 +137,10 @@ class VendorPackageFeatureSeeder extends Seeder
                 'sort_order' => 3,
             ],
             [
-                'feature_name' => 'MLM System',
+                'feature_name' => 'Network System',
                 'feature_slug' => 'mlm-system',
-                'display_name' => 'ระบบ MLM',
-                'description' => 'ระบบ Multi-level Marketing ส่วนตัว สามารถกำหนดแผนและคอมมิชชั่นเอง',
+                'display_name' => 'ระบบสายงาน',
+                'description' => 'ระบบสายงานส่วนตัว สามารถกำหนดแผนและคอมมิชชั่นเอง',
                 'icon' => 'users',
                 'feature_type' => 'recurring',
                 'price' => 1999,

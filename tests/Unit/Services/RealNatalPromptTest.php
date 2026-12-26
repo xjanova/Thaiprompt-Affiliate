@@ -125,7 +125,9 @@ class RealNatalPromptTest extends TestCase
         $night = (new ThaiAstrologyService)->natalPromptBlocks($wednesday.' 20:00')['zodiac_info'];
         $this->assertStringContainsString('เกิดวันพุธ กลางคืน |', $night);
         $this->assertStringContainsString('ดาวเจ้าชนะ: ราหู', $night);
-        $this->assertStringContainsString('ดาวมิตร: เสาร์ |', $night);
+        // ดาวคู่ตามตำรา (2026-11-16): ราหู มิตร = เสาร์ (คู่มิตร ๗-๘) + จันทร์ (คู่สมพล ๒-๘) · ศัตรู = พุธ (๔-๘)
+        $this->assertStringContainsString('ดาวมิตร: ดาวเสาร์, ดาวจันทร์ |', $night);
+        $this->assertStringContainsString('ดาวศัตรู: ดาวพุธ', $night);
 
         // ก่อนย่ำรุ่ง = ยังเป็นคืนของเมื่อวาน (ปฏิทินพุธ ตี 2 → ทางโหรอังคารกลางคืน) และต้องบอกตามตรง
         $beforeDawn = (new ThaiAstrologyService)->natalPromptBlocks($wednesday.' 02:00')['zodiac_info'];

@@ -6,16 +6,18 @@ use App\Exceptions\RiderJobException;
 use App\Models\Rider;
 use App\Models\RiderJob;
 use App\Models\User;
+use App\Services\Rider\RiderDepositService;
 use Carbon\Carbon;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
- * บัญชีไรเดอร์ (ใช้ร่วมกันระหว่าง API แอป, หน้าเว็บ /user/rider และหลังบ้านแอดมิน)
+ * บัญชีไรเดอร์ (ใช้ร่วมกันระหว่าง API แอป, หน้าเว็บ /rider และหลังบ้านแอดมิน)
  *
  * - สมัคร / สมัครใหม่หลังถูกปฏิเสธ / แก้ใบสมัครระหว่างรอตรวจ
  * - เอกสาร: เก็บบน private disk ('local' = storage/app) เท่านั้น — ห้ามอยู่บน public disk (PDPA)
@@ -68,10 +70,11 @@ class RiderAccountService
      */
     public const JOB_TYPE_OPTIONS = [
         'delivery' => 'ส่งของทุกประเภท',
-        'fresh_market' => 'ส่งของตลาดสด',
+        'fresh_market' => 'ส่งของตลาดไทยพร้อม',
         'shop_delivery' => 'ส่งสินค้าร้านค้า',
         'food' => 'ส่งอาหาร',
         'document' => 'ส่งเอกสาร',
+        'brand_errand' => 'ฝากซื้อของจากร้านแบรนด์',
     ];
 
     public function __construct(private readonly RiderNotificationService $notifier) {}
@@ -97,6 +100,22 @@ class RiderAccountService
     // =====================================================
     // สมัคร
     // =====================================================
+
+    /**
+     * บันทึกเวลาที่ผู้สมัครยินยอม PDPA (riders.pdpa_consent_at) — ใช้ทั้งหน้าเว็บและ API แอป
+     *
+     * ยังไม่ได้ migrate คอลัมน์ / บันทึกไม่ได้ → ข้ามไปเงียบ ๆ (ใบสมัครต้องไม่ล้มเพราะเรื่องนี้)
+     */
+    public function recordPdpaConsent(Rider $rider): void
+    {
+        try {
+            if (Schema::hasColumn('riders', 'pdpa_consent_at')) {
+                Rider::withTrashed()->whereKey($rider->id)->update(['pdpa_consent_at' => now()]);
+            }
+        } catch (\Throwable $e) {
+            Log::warning('Rider: cannot record PDPA consent', ['rider_id' => $rider->id, 'error' => $e->getMessage()]);
+        }
+    }
 
     /**
      * สมัครไรเดอร์ / ส่งใบสมัครใหม่หลังถูกปฏิเสธ / แก้ใบสมัครที่รอตรวจ
@@ -127,13 +146,41 @@ class RiderAccountService
                 // กดส่งซ้ำพร้อมกัน → อีกคำขอสร้างไปแล้ว ใช้แถวนั้นต่อ
                 $existing = Rider::withTrashed()->where('user_id', $user->id)->first();
 
+                // ไม่ได้ชน user_id → ชน unique เลขบัตร (สมัครเลขเดียวกันพร้อมกันจากอีกบัญชี) — บอกเหตุผลจริง
                 if (! $existing) {
-                    throw new RiderJobException('REGISTER_FAILED', 'สมัครไม่สำเร็จ กรุณาลองใหม่อีกครั้ง', 409);
+                    throw $this->idCardTaken();
                 }
             }
         }
 
-        [$rider, $outcome] = DB::transaction(function () use ($existing, $data) {
+        try {
+            [$rider, $outcome] = $this->updateExistingApplication($existing, $data);
+        } catch (UniqueConstraintViolationException) {
+            // คืนใบสมัครที่ถูกลบ / แก้เลขบัตร เป็นเลขที่ไรเดอร์อื่นใช้อยู่ (unique index เลขบัตรที่ยังไม่ถูกลบ)
+            throw $this->idCardTaken();
+        }
+
+        if ($outcome === 'reapplied') {
+            Log::info('Rider: re-applied', ['rider_id' => $rider->id]);
+            $this->afterApplicationSubmitted($rider, 'reapplied');
+        }
+
+        return ['rider' => $rider->fresh(), 'outcome' => $outcome];
+    }
+
+    /** ข้อความเดียวกับ RiderRegistrationRequest (id_card_number.unique) */
+    private function idCardTaken(): RiderJobException
+    {
+        return new RiderJobException('ID_CARD_TAKEN', 'เลขบัตรประชาชนนี้ถูกใช้สมัครไรเดอร์แล้ว', 422);
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     * @return array{0: Rider, 1: string}
+     */
+    private function updateExistingApplication(Rider $existing, array $data): array
+    {
+        return DB::transaction(function () use ($existing, $data) {
             /** @var Rider $locked */
             $locked = Rider::withTrashed()->whereKey($existing->id)->lockForUpdate()->firstOrFail();
 
@@ -158,13 +205,6 @@ class RiderAccountService
                 default => [$locked, 'exists'],
             };
         });
-
-        if ($outcome === 'reapplied') {
-            Log::info('Rider: re-applied', ['rider_id' => $rider->id]);
-            $this->afterApplicationSubmitted($rider, 'reapplied');
-        }
-
-        return ['rider' => $rider->fresh(), 'outcome' => $outcome];
     }
 
     /**
@@ -196,9 +236,10 @@ class RiderAccountService
             (int) $rider->user_id,
             'rider_account',
             'ส่งใบสมัครไรเดอร์แล้ว',
-            $missing === []
+            ($missing === []
                 ? 'ทีมงานกำลังตรวจสอบใบสมัครของคุณ จะแจ้งผลให้ทราบโดยเร็ว'
-                : 'กรุณาอัปโหลดเอกสารให้ครบ ('.$this->documentLabels($missing).') เพื่อให้ทีมงานตรวจสอบได้',
+                : 'กรุณาอัปโหลดเอกสารให้ครบ ('.$this->documentLabels($missing).') เพื่อให้ทีมงานตรวจสอบได้')
+                .(isset($this->approvalBlockers($rider)['KYC_REQUIRED']) ? ' และยืนยันตัวตน (KYC) ให้เรียบร้อยก่อนอนุมัติ' : ''),
             ['type' => 'rider_account', 'event' => 'application_'.$outcome, 'screen' => 'rider'],
         );
 
@@ -269,6 +310,30 @@ class RiderAccountService
     }
 
     /**
+     * 🛵 (เจ้าของตัดสิน 2026-12-19 ข้อ 9) เงื่อนไขอนุมัติไรเดอร์นอกจากเอกสาร: ผ่าน eKYC + ยินยอม PDPA
+     *
+     * ผู้สมัครจากแอปรุ่นเก่า (ไม่ได้ส่ง pdpa_consent) → ส่งใบสมัครอีกครั้งจากหน้าเว็บหรือแอปรุ่นใหม่เพื่อติ๊กยินยอม
+     *
+     * @return array<string, string> รหัส => ข้อความ (ว่าง = อนุมัติได้)
+     */
+    public function approvalBlockers(Rider $rider): array
+    {
+        $blockers = [];
+
+        $user = User::withTrashed()->find($rider->user_id);
+        if (! $user || ! $user->isKycVerified()) {
+            $blockers['KYC_REQUIRED'] = 'ผู้สมัครยังไม่ผ่านการยืนยันตัวตน (KYC)';
+        }
+
+        if (Schema::hasColumn('riders', 'pdpa_consent_at')
+            && Rider::withTrashed()->whereKey($rider->id)->value('pdpa_consent_at') === null) {
+            $blockers['PDPA_REQUIRED'] = 'ผู้สมัครยังไม่ได้ยินยอม PDPA (ให้ส่งใบสมัครอีกครั้งจากหน้าเว็บหรือแอปรุ่นใหม่)';
+        }
+
+        return $blockers;
+    }
+
+    /**
      * รายการเอกสารสำหรับแสดงผล
      *
      * @param  callable(Rider, string): ?string|null  $urlFor  สร้างลิงก์เปิดไฟล์ (ตามช่องทาง) — null = ไม่ใส่ลิงก์
@@ -332,7 +397,7 @@ class RiderAccountService
             throw new RiderJobException('UPLOAD_FAILED', 'บันทึกไฟล์ไม่สำเร็จ กรุณาลองใหม่', 500);
         }
 
-        $needsReview = $rider->status === 'approved' && in_array($type, self::REVIEW_SENSITIVE_TYPES, true);
+        $needsReview = $this->wasEverApproved($rider) && in_array($type, self::REVIEW_SENSITIVE_TYPES, true);
 
         try {
             $rider->forceFill(array_filter([
@@ -500,7 +565,7 @@ class RiderAccountService
             $rider->forceFill(['show_on_nearby' => filter_var($data['show_on_nearby'], FILTER_VALIDATE_BOOLEAN)]);
         }
 
-        if ($vehicleChanged && $rider->status === 'approved') {
+        if ($vehicleChanged && $this->wasEverApproved($rider)) {
             // รอแอดมินตรวจเอกสารชุดใหม่ → ปิดรับงานทันที (Rider::onlineBlockReason = DOCUMENTS_REVIEW_PENDING)
             $rider->forceFill(['documents_changed_at' => now(), 'availability' => 'offline']);
         }
@@ -510,7 +575,7 @@ class RiderAccountService
 
         $missing = $this->missingDocuments($rider);
 
-        if ($vehicleChanged && $rider->status === 'approved') {
+        if ($vehicleChanged && $this->wasEverApproved($rider)) {
             Log::info('Rider: vehicle changed after approval', ['rider_id' => $rider->id, 'vehicle_type' => $rider->vehicle_type]);
 
             $this->notifier->notifyAdmins(
@@ -591,7 +656,8 @@ class RiderAccountService
             }
 
             if ($reason = $rider->onlineBlockReason()) {
-                throw RiderJobException::notEligible($reason['message'], $reason['code']);
+                // ยังไม่ยืนยันตัวตน → 422 KYC_REQUIRED (รูปแบบเดียวกับ middleware) · นอกนั้น 403 NOT_ELIGIBLE
+                throw RiderJobException::fromBlockReason($reason, $rider);
             }
         }
 
@@ -601,6 +667,17 @@ class RiderAccountService
                 'กรุณาอนุญาตให้แอปเข้าถึงตำแหน่ง (เลือก "ขณะใช้แอป" ก็ได้) แล้วลองเปิดรับงานอีกครั้ง',
                 403,
                 ['require_permission' => 'gps']
+            );
+        }
+
+        // 📍 (2026-12-23) เครื่องส่งได้แต่ตำแหน่งโดยประมาณ (คลาดเคลื่อนเกิน 1 กม.) → ร้านเห็นระยะผิด สแกนหน้าร้านไม่ผ่าน
+        //    มีพิกัดแม่นที่ยังสดอยู่ = เปิดได้ตามปกติ · แอปที่ไม่ส่ง accuracy มา ไม่เข้าเงื่อนไขนี้
+        if ($availability === 'online' && ! $rider->hasFreshLocation() && RiderGpsTrackingService::sendsCoarseLocation($rider)) {
+            throw new RiderJobException(
+                'LOCATION_NOT_PRECISE',
+                'แอปได้ตำแหน่งแบบคร่าว ๆ เท่านั้น กรุณาเปิด "ตำแหน่งที่แม่นยำ" ให้แอปในตั้งค่าเครื่อง แล้วกดเปิดรับงานอีกครั้ง',
+                422,
+                ['require_permission' => 'precise_location']
             );
         }
 
@@ -696,14 +773,18 @@ class RiderAccountService
             ] : null,
             'can_go_online' => $onlineBlock === null && $activeJob === null,
             'online_block_reason' => $onlineBlock,
+            // สิ่งที่ผู้สมัครต้องทำเองก่อนทีมงานอนุมัติได้ (นอกจากเอกสาร): KYC_REQUIRED | PDPA_REQUIRED · [] = ไม่มีอะไรค้าง (2026-12-22)
+            'approval_blockers' => $rider->status === 'pending' ? array_keys($this->approvalBlockers($rider)) : [],
             'can_accept_jobs' => $acceptBlock === null,
             'block_reason' => $acceptBlock,
             'active_job_id' => $activeJob ? (int) $activeJob->id : null,
-            'deposit' => [
+            // amount = ยอดที่เก็บได้แล้ว (จ่ายก้อนเดียว = เต็ม / ผ่อน = สะสมถึงตอนนี้) · target/remaining/installment เพิ่ม 2026-12-17
+            'deposit' => array_merge([
                 'required' => app(DeliveryFeeCalculator::class)->boolSetting('rider.require_deposit'),
                 'status' => $rider->deposit_status,
+                'status_text' => $rider->deposit_status_text,
                 'amount' => round((float) $rider->deposit_amount, 2),
-            ],
+            ], app(RiderDepositService::class)->summary($rider)),
             'kyc' => [
                 'status' => $user?->kyc_status ?? 'not_submitted',
                 'verified' => $user ? $user->isKycVerified() : false,
@@ -749,5 +830,17 @@ class RiderAccountService
         } catch (\Throwable) {
             return null;
         }
+    }
+
+    /**
+     * ไรเดอร์เคยผ่านการอนุมัติแล้วหรือไม่ (รวมที่ถูกระงับอยู่)
+     *
+     * 🔒 เดิมเช็คแค่ status === 'approved' → ไรเดอร์ที่ถูกระงับเปลี่ยนบัตร/ยานพาหนะได้โดยไม่ถูกตรวจ
+     *    แล้ว Rider::unsuspend() เปิดออนไลน์ทั้งที่เอกสารใหม่ยังไม่ผ่านการตรวจ
+     */
+    private function wasEverApproved(Rider $rider): bool
+    {
+        return $rider->status === 'approved'
+            || ($rider->status === 'suspended' && $rider->approved_at !== null);
     }
 }

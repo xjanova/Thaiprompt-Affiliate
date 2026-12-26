@@ -18,12 +18,12 @@
 
     @include('seller.orders.partials.shipping-tabs', ['active' => 'delivered'])
 
-    <div class="sv4-stats">
+    <div class="sv4-stats" data-tour="shop.shipping.stats">
         <x-seller-v4.stat label="ส่งสำเร็จทั้งหมด" :value="number_format($stats['delivered'] ?? 0)" icon="🎉" :color="\App\Support\Seller\SellerUi::OK" hint="คำสั่งซื้อ" />
         <x-seller-v4.stat label="สำเร็จเดือนนี้" :value="number_format($stats['completed_this_month'] ?? 0)" icon="📅" hint="คำสั่งซื้อ" />
     </div>
 
-    <div class="tp-card" style="padding:0; overflow:hidden;">
+    <div class="tp-card" style="padding:0; overflow:hidden;" data-tour="shop.shipping.list">
         <div style="padding:16px 20px;">
             <div class="sv4-h2">🎉 คำสั่งซื้อที่ส่งสำเร็จ</div>
         </div>

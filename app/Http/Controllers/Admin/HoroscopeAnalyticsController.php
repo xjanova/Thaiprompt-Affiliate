@@ -41,6 +41,11 @@ class HoroscopeAnalyticsController extends Controller
         $dailyStats = [
             'total_predictions' => HoroscopeDailyPrediction::count(),
             'generated_today' => HoroscopeDailyPrediction::where('target_date', $today)->count(),
+            // ใบดวง "วันเกิด" ของวันนี้ที่สร้างเสร็จจริง (ตัวเทียบกับ expected_today)
+            'ready_today' => HoroscopeDailyPrediction::where('target_date', $today)
+                ->where('prediction_type', 'birth_day')
+                ->where('status', 'generated')
+                ->count(),
             'total_views' => HoroscopeDailyPrediction::sum('view_count'),
             // คาดว่าควรมีกี่ใบต่อวัน (7 วัน + พุธกลางคืน)
             'expected_today' => count(DailyArticleMirror::allBirthDays()),
@@ -79,10 +84,10 @@ class HoroscopeAnalyticsController extends Controller
             ->get();
 
         // === กราฟ 7 วัน ===
-        $chartData = $this->buildChartData($weekAgo, $today);
+        $chartData = $this->buildChartData($today->copy()->subDays(6), $today);
 
         return view('admin.fortune.horoscope-public.analytics', [
-            'pageTitle' => '📊 สถิติระบบดูดวงสาธารณะ',
+            'pageTitle' => 'สถิติระบบดูดวงสาธารณะ',
             'dailyStats' => $dailyStats,
             'dreamStats' => $dreamStats,
             'numerologyStats' => $numerologyStats,
@@ -94,17 +99,14 @@ class HoroscopeAnalyticsController extends Controller
 
     /**
      * ดึงข้อมูลกราฟ (AJAX)
-     *
-     * @param Request $request
-     * @return JsonResponse
      */
     public function getData(Request $request): JsonResponse
     {
-        $days = $request->input('days', 7);
-        $days = min($days, 90); // จำกัดไม่เกิน 90 วัน
+        // 1–90 วัน นับรวมวันนี้ · ค่าที่ไม่ใช่ตัวเลขใช้ 7 วัน
+        $days = min(max($request->integer('days') ?: 7, 1), 90);
 
-        $startDate = Carbon::now()->subDays($days);
         $endDate = Carbon::today();
+        $startDate = $endDate->copy()->subDays($days - 1);
 
         $chartData = $this->buildChartData($startDate, $endDate);
 
@@ -116,10 +118,6 @@ class HoroscopeAnalyticsController extends Controller
 
     /**
      * สร้างข้อมูลกราฟ
-     *
-     * @param Carbon $startDate
-     * @param Carbon $endDate
-     * @return array
      */
     private function buildChartData(Carbon $startDate, Carbon $endDate): array
     {

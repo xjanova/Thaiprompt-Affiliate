@@ -2,24 +2,21 @@
 
 namespace App\Services;
 
-use App\Models\MenuItem;
+use App\Support\RiderPanel;
 use Illuminate\Support\Facades\Route;
-use Illuminate\Support\Facades\Schema;
 
 /**
  * Menu Service
  *
  * จัดการเมนูทั้งหมดในระบบ
- * - ดึงเมนูจาก Database (primary) หรือ config (fallback)
+ * - ดึงเมนูจาก config/menus.php เท่านั้น
  * - รวมเมนูจาก Feature Providers
- * - กรองตาม permissions และ role settings
+ * - กรองตาม permissions
  * - แปลง route names เป็น URLs
  *
  * @version 3.1.0
  *
  * @since 2025-11-15
- *
- * @updated 2025-12-04 - เพิ่มการดึงเมนูจาก Database และ Role Settings
  */
 class MenuService
 {
@@ -27,11 +24,6 @@ class MenuService
      * MenuRegistrar instance สำหรับรวบรวมเมนูจาก providers
      */
     protected $registrar;
-
-    /**
-     * Cache สำหรับเมนูที่ดึงมาแล้ว
-     */
-    protected static array $menuCache = [];
 
     /**
      * Constructor
@@ -46,10 +38,9 @@ class MenuService
      *
      * แนวทางใหม่ (V3.2):
      * - ใช้ config/menus.php เป็นหลักเสมอ (Hardcoded - ง่ายต่อการพัฒนา)
-     * - Database ใช้สำหรับ Override เท่านั้น (ซ่อน/เรียงลำดับ/ปรับแต่งผ่าน Admin UI)
      * - Pinned menus จัดการแยกทาง localStorage (frontend)
      *
-     * @param  string  $role  Role ของผู้ใช้ (admin, seller, user)
+     * @param  string  $role  Role ของผู้ใช้ (admin, seller, user, rider)
      * @param  mixed  $user  User instance (optional) สำหรับกรอง permissions
      * @return array เมนูทั้งหมดที่กรองแล้ว
      *
@@ -70,227 +61,18 @@ class MenuService
         // 3. รวมเมนูทั้งหมด
         $allMenus = $this->mergeMenus($configMenus, $providerMenus);
 
-        // 4. Apply Database Overrides ถ้ามี (สำหรับ Admin customization)
-        // ตั้งค่าใน .env: MENU_USE_DB_OVERRIDES=true
-        if (config('app.menu_use_db_overrides', false)) {
-            $allMenus = $this->applyDatabaseOverrides($allMenus, $role, $user);
-        }
-
-        // 5. กรองตาม permissions
+        // 4. กรองตาม permissions
         if ($user) {
             $allMenus = $this->filterByPermissions($allMenus, $user);
         }
 
-        // 6. แปลง routes เป็น URLs
+        // 5. แปลง routes เป็น URLs
         $allMenus = $this->resolveRoutes($allMenus);
 
-        // 7. เรียงลำดับตาม order
+        // 6. เรียงลำดับตาม order
         $allMenus = $this->sortMenus($allMenus);
 
         return $allMenus;
-    }
-
-    /**
-     * Apply Database Overrides ลงบนเมนูจาก config
-     *
-     * ใช้สำหรับ Admin ปรับแต่งเมนูผ่าน UI เช่น:
-     * - ซ่อนเมนูบางรายการ
-     * - เปลี่ยนลำดับเมนู
-     * - เปลี่ยน label/icon
-     *
-     * @param  array  $menus  เมนูจาก config
-     * @param  string  $dashboardType  ประเภท dashboard
-     * @param  mixed  $user  User instance
-     * @return array เมนูที่ apply overrides แล้ว
-     */
-    protected function applyDatabaseOverrides(array $menus, string $dashboardType, $user = null): array
-    {
-        // ตรวจสอบว่าตาราง menu_items มีอยู่หรือไม่
-        if (! Schema::hasTable('menu_items')) {
-            return $menus;
-        }
-
-        // ดึง overrides จาก database
-        $overrides = MenuItem::forDashboard($dashboardType)
-            ->get()
-            ->keyBy('menu_key');
-
-        if ($overrides->isEmpty()) {
-            return $menus;
-        }
-
-        // Apply overrides
-        return array_map(function ($menu) use ($overrides) {
-            $menuKey = $menu['id'] ?? null;
-            if (! $menuKey || ! $overrides->has($menuKey)) {
-                return $menu;
-            }
-
-            $override = $overrides->get($menuKey);
-
-            // ซ่อนเมนูถ้า is_visible = false
-            if (! $override->is_visible || ! $override->is_active) {
-                $menu['hidden'] = true;
-            }
-
-            // Override order
-            if ($override->order !== null) {
-                $menu['order'] = $override->order;
-            }
-
-            // Override label/icon (ถ้ามีการตั้งค่า)
-            if ($override->label && $override->label !== $menu['label']) {
-                $menu['label'] = $override->label;
-            }
-            if ($override->icon && $override->icon !== $menu['icon']) {
-                $menu['icon'] = $override->icon;
-            }
-
-            return $menu;
-        }, $menus);
-
-        // กรองเมนูที่ถูกซ่อน
-        return array_filter($menus, fn ($m) => empty($m['hidden']));
-    }
-
-    /**
-     * ดึงเมนูจาก Database
-     *
-     * @param  string  $dashboardType  ประเภท dashboard (admin, seller, user)
-     * @param  mixed  $user  User instance (optional)
-     * @return array เมนูจาก database
-     */
-    protected function getMenusFromDatabase(string $dashboardType, $user = null): array
-    {
-        // ตรวจสอบว่าตาราง menu_items มีอยู่หรือไม่
-        if (! Schema::hasTable('menu_items')) {
-            return [];
-        }
-
-        // ตรวจสอบว่ามีข้อมูลในตารางหรือไม่
-        if (MenuItem::count() === 0) {
-            return [];
-        }
-
-        // Cache key
-        $roleId = $user && isset($user->role_id) ? $user->role_id : null;
-        $cacheKey = "{$dashboardType}_{$roleId}";
-
-        // ใช้ cache ถ้ามี
-        if (isset(self::$menuCache[$cacheKey])) {
-            return self::$menuCache[$cacheKey];
-        }
-
-        // ดึงเมนู top-level พร้อม children
-        $query = MenuItem::forDashboard($dashboardType)
-            ->active()
-            ->visible()
-            ->topLevel()
-            ->with(['children' => function ($q) {
-                $q->active()->visible()->orderBy('order');
-            }])
-            ->orderBy('order');
-
-        $menuItems = $query->get();
-
-        // แปลงเป็น array format เดิม
-        $menus = $menuItems->map(function ($item) use ($roleId) {
-            return $this->convertMenuItemToArray($item, $roleId);
-        })->toArray();
-
-        // กรองตาม Role Settings (ถ้ามี roleId)
-        if ($roleId) {
-            $menus = $this->filterByRoleSettings($menus, $roleId);
-        }
-
-        // Cache ผลลัพธ์
-        self::$menuCache[$cacheKey] = $menus;
-
-        return $menus;
-    }
-
-    /**
-     * แปลง MenuItem model เป็น array format
-     */
-    protected function convertMenuItemToArray(MenuItem $item, ?int $roleId = null): array
-    {
-        $menu = [
-            'id' => $item->menu_key,
-            'label' => $item->label,
-            'icon' => $item->icon,
-            'route' => $item->route,
-            'url' => $item->url,
-            'order' => $item->order,
-            'permissions' => $item->permissions ?? [],
-            'condition' => $item->condition,
-            'hide_if_kyc_verified' => $item->hide_if_kyc_verified,
-            'badge' => $item->badge,
-            'badge_color' => $item->badge_color,
-            'description' => $item->description,
-            '_db_id' => $item->id, // เก็บ ID จาก database ไว้ใช้ภายใน
-        ];
-
-        // เพิ่ม role setting ถ้ามี
-        if ($roleId) {
-            $roleSetting = $item->getSettingForRole($roleId);
-            if ($roleSetting) {
-                $menu['_role_visible'] = $roleSetting->is_visible;
-                $menu['_role_enabled'] = $roleSetting->is_enabled;
-                // ใช้ custom_order ถ้ามี
-                if ($roleSetting->custom_order !== null) {
-                    $menu['order'] = $roleSetting->custom_order;
-                }
-            }
-        }
-
-        // เพิ่ม submenu
-        if ($item->children && $item->children->count() > 0) {
-            $menu['submenu'] = $item->children->map(function ($child) use ($roleId) {
-                // ข้าม divider
-                if ($child->is_divider) {
-                    return [
-                        'id' => $child->menu_key,
-                        'label' => '---',
-                        'route' => null,
-                    ];
-                }
-
-                return $this->convertMenuItemToArray($child, $roleId);
-            })->toArray();
-        }
-
-        return $menu;
-    }
-
-    /**
-     * กรองเมนูตาม Role Settings
-     */
-    protected function filterByRoleSettings(array $menus, int $roleId): array
-    {
-        return array_filter($menus, function ($menu) use ($roleId) {
-            // ตรวจสอบ role visibility
-            if (isset($menu['_role_visible']) && ! $menu['_role_visible']) {
-                return false;
-            }
-            if (isset($menu['_role_enabled']) && ! $menu['_role_enabled']) {
-                return false;
-            }
-
-            // กรอง submenu ด้วย
-            if (! empty($menu['submenu'])) {
-                $menu['submenu'] = $this->filterByRoleSettings($menu['submenu'], $roleId);
-            }
-
-            return true;
-        });
-    }
-
-    /**
-     * Clear menu cache
-     */
-    public static function clearCache(): void
-    {
-        self::$menuCache = [];
     }
 
     /**
@@ -349,9 +131,10 @@ class MenuService
             // ตรวจสอบเงื่อนไขพิเศษ: condition
             // รองรับ conditions ต่างๆ เช่น hasProviderAccess, hideIfProvider
             // ⚠️ Admin bypass: Admin เห็นเมนูทั้งหมดเสมอ (ไม่ถูกกรองโดย condition)
+            // 'strict_condition' => true = ไม่ยกเว้นให้ admin (เมนูเฉพาะบุคคล เช่น CEO / ซูเปอร์แอดมิน)
             if (! empty($menu['condition']) && $user) {
                 // Admin เห็นเมนูทั้งหมด ไม่ต้องเช็ค condition
-                if (! $this->userHasAdminAccess($user)) {
+                if (! empty($menu['strict_condition']) || ! $this->userHasAdminAccess($user)) {
                     if (! $this->checkCondition($menu['condition'], $user)) {
                         continue; // ข้ามเมนูนี้
                     }
@@ -410,6 +193,30 @@ class MenuService
             case 'hasAdminAccess':
                 // ตรวจสอบว่า user เป็น admin หรือไม่
                 return $this->userHasAdminAccess($user);
+
+            case 'canIssueZoneAppointments':
+                // ออกหนังสือแต่งตั้งผู้จัดการเขตได้: ไอดี CEO (gp_split.ceo_user_id) หรือซูเปอร์แอดมิน
+                return app(\App\Services\ZoneAppointmentService::class)->canManage($user);
+
+                // แผงไรเดอร์: เมนูตามขั้นของการเป็นไรเดอร์ (App\Support\RiderPanel)
+            case 'riderNone':
+                return RiderPanel::stage($user) === RiderPanel::STAGE_NONE;
+
+            case 'riderApplying':
+                return RiderPanel::stage($user) === RiderPanel::STAGE_APPLYING;
+
+            case 'riderApproved':
+                return RiderPanel::stage($user) === RiderPanel::STAGE_APPROVED;
+
+            case 'riderWorking':
+                return in_array(RiderPanel::stage($user), [RiderPanel::STAGE_APPROVED, RiderPanel::STAGE_SUSPENDED], true);
+
+            case 'riderAny':
+                return RiderPanel::stage($user) !== RiderPanel::STAGE_NONE;
+
+            case 'hasBotPackage':
+                // ระบบบอทแชท/ตลาดบอท: เฉพาะร้านที่ซื้อแพ็กเกจหรือฟีเจอร์เสริมที่มีแชทบอท AI
+                return \App\Models\VendorStore::userHasBotPackage($user);
 
             default:
                 // ถ้าไม่รู้จัก condition ให้ผ่าน
@@ -614,6 +421,87 @@ class MenuService
 
             return $menu;
         }, $menus);
+    }
+
+    /**
+     * หาเมนูที่ตรงกับหน้าปัจจุบันที่สุด "ตัวเดียว" จากเมนูทั้งชุด
+     *
+     * ใช้ร่วมกันทั้งไฮไลต์/เลื่อน sidebar และทางเดินหน้า (breadcrumb) ของหลังบ้าน
+     *
+     * ⚠️ ใช้ "คะแนนความตรง" ไม่ใช่ true/false — กฎ "URL เป็น prefix = active" ทำให้เมนูติดพร้อมกันหลายอัน
+     *    (เช่น /admin/fortune/commissions กับ /admin/fortune/commissions/manage) ตัวที่เจาะจงที่สุดต้องชนะ
+     *
+     * @param  array  $menus  ผลจาก getMenuForRole()
+     * @param  string|null  $route  ชื่อ route ปัจจุบัน
+     * @param  string  $path  path ปัจจุบัน (ไม่มี / ท้าย)
+     * @return array{group: int|null, sub: int|null} ตำแหน่งในอาร์เรย์ (null = ไม่พบ)
+     */
+    public function findActive(array $menus, ?string $route, string $path): array
+    {
+        $best = 0;
+        $hit = ['group' => null, 'sub' => null];
+        foreach ($menus as $gi => $group) {
+            if (($score = $this->matchScore($group, $route, $path)) > $best) {
+                $best = $score;
+                $hit = ['group' => $gi, 'sub' => null];
+            }
+            foreach (($group['submenu'] ?? []) as $si => $sub) {
+                if (is_array($sub) && ($score = $this->matchScore($sub, $route, $path)) > $best) {
+                    $best = $score;
+                    $hit = ['group' => $gi, 'sub' => $si];
+                }
+            }
+        }
+
+        return $hit;
+    }
+
+    /**
+     * คะแนนความตรงของเมนู 1 รายการกับหน้าปัจจุบัน (0 = ไม่ใช่หน้านี้)
+     */
+    protected function matchScore(array $item, ?string $route, string $path): int
+    {
+        // ลิงก์ออกนอกเว็บ (เว็บจันทรา ฯลฯ) ไม่มีวันเป็นหน้าปัจจุบัน
+        if (! empty($item['external'])) {
+            return 0;
+        }
+
+        $best = 0;
+
+        // 1) เทียบชื่อ route — แม่นที่สุด และรองรับหน้าย่อย เช่น admin.fortune.users.show
+        $itemRoute = $item['route'] ?? null;
+        if ($itemRoute && $route) {
+            // เมนู "สร้าง…" ตรงเฉพาะหน้าสร้างเอง — หน้าแก้ไข/รายละเอียดเป็นของเมนูรายการหลัก
+            $base = preg_replace('/\.(index|show|edit)$/', '', $itemRoute);
+            if ($route === $itemRoute) {
+                $best = 300000;
+            } elseif ($base !== '' && str_starts_with($route, $base.'.')) {
+                $best = 200000 + strlen($base);
+            }
+        }
+
+        // หน้าลูกที่ชื่อ route คนละกลุ่มกับเมนู (เข้าจากปุ่มในหน้านั้น) — ประกาศไว้ที่ 'covers' ใน config/menus.php
+        foreach ($route ? ($item['covers'] ?? []) : [] as $prefix) {
+            if (str_starts_with($route, $prefix)) {
+                $best = max($best, 200000 + strlen($prefix));
+            }
+        }
+
+        // 2) เทียบ path ของ URL — ตัดโฮสต์/คิวรีทิ้งก่อน (config บางรายการเก็บ url แบบ relative)
+        $url = $item['url'] ?? null;
+        if ($url && $url !== '#') {
+            $itemPath = rtrim(parse_url($url, PHP_URL_PATH) ?? '', '/');
+            if ($itemPath !== '' && $path !== '') {
+                if ($itemPath === $path) {
+                    $best = max($best, 100000 + strlen($itemPath));
+                } elseif (str_starts_with($path.'/', $itemPath.'/')) {
+                    // หน้าปัจจุบันอยู่ "ใต้" เมนูนี้ — prefix ที่ยาวกว่า = เจาะจงกว่า = ชนะ
+                    $best = max($best, strlen($itemPath));
+                }
+            }
+        }
+
+        return $best;
     }
 
     /**

@@ -1,0 +1,212 @@
+{
+  "id": "shop.dashboard",
+  "group": "shop",
+  "title": "แดชบอร์ดร้านค้า",
+  "summary": "อ่านตัวเลขสรุปของร้าน งานที่ต้องทำวันนี้ และใช้ทางลัดไปหน้าต่างๆ",
+  "pages": {
+    "web": [
+      "seller.dashboard"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "หน้าแรกของหลังร้าน",
+      "body": "แดชบอร์ดสรุปยอดขาย งานที่ค้าง และทางลัดไปหน้าที่ใช้บ่อย น้อง Eve จะพาดูเมนูก่อน แล้วไล่ดูแต่ละส่วนของหน้านี้ค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "menu",
+      "title": "เมนูร้านค้า",
+      "body": "เมนูทั้งหมดของร้านอยู่ที่แถบนี้ ถ้าอยากรู้จักทีละเมนู หลังจบบทนี้ให้เลือกหัวข้อ รู้จักเมนูร้านค้า ในน้อง Eve",
+      "target": {
+        "web": "shop.nav.menu"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "burger",
+      "title": "เมนูบนจอเล็ก",
+      "body": "บนจอเล็ก กดปุ่มนี้เพื่อเปิดเมนูร้านค้าทั้งหมด ถ้าอยากรู้จักทีละเมนู หลังจบบทนี้ให้เลือกหัวข้อ รู้จักเมนูร้านค้า ในน้อง Eve",
+      "target": {
+        "web": "shop.nav.burger"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "paused",
+      "title": "ร้านหยุดรับออเดอร์อยู่",
+      "body": "กล่องนี้ขึ้นเมื่อลูกค้าสั่งซื้อไม่ได้ตอนนี้ ถ้าคุณพักร้านไว้ กด เปิดรับออเดอร์ เพื่อกลับมาขาย ถ้าอยู่นอกเวลาเปิดร้าน กด แก้เวลาเปิดร้าน เพื่อปรับเวลา",
+      "target": {
+        "web": "shop.dashboard.paused"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "head",
+      "title": "หัวร้าน",
+      "body": "แสดงโลโก้และชื่อร้านของคุณ ถ้ายังไม่มีโลโก้ ตั้งได้ที่หน้าตั้งค่าร้าน",
+      "target": {
+        "web": "shop.dashboard.head"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "tags",
+      "title": "ป้ายข้อมูลร้าน",
+      "body": "ป้ายใต้ชื่อร้าน: ลิงก์หน้าร้านของคุณ (กดเพื่อเปิดหน้าร้าน) ป้าย ยืนยันแล้ว และชื่อแพ็กเกจที่ใช้อยู่ ถ้ายังไม่เลือกแพ็กเกจจะมีป้ายให้กดไปเลือก",
+      "target": {
+        "web": "shop.dashboard.tags"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "actions",
+      "title": "ปุ่มหลัก",
+      "body": "พักร้าน: หยุดรับออเดอร์ชั่วคราว ระบบถามยืนยันก่อน\nตั้งค่าร้าน: แก้ข้อมูลร้าน\nดูหน้าร้าน: เปิดหน้าร้านแบบที่ลูกค้าเห็นในแท็บใหม่\nเพิ่มสินค้า: ไปหน้าลงสินค้าใหม่",
+      "target": {
+        "web": "shop.dashboard.actions"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "kpis",
+      "title": "ตัวเลขสรุป",
+      "body": "การ์ด 4 ใบ: รายได้วันนี้ (นับเฉพาะออเดอร์ที่ชำระแล้ว) รายได้ทั้งหมด คำสั่งซื้อรอดำเนินการ และจำนวนสินค้า กดการ์ดเพื่อไปหน้าที่เกี่ยวข้อง",
+      "target": {
+        "web": "shop.dashboard.kpis"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "chart",
+      "title": "กราฟรายได้",
+      "body": "แตะ 7 วัน 30 วัน หรือ 12 เดือน เพื่อเปลี่ยนช่วงเวลา แตะหรือชี้บนเส้นกราฟเพื่อดูยอดของแต่ละวัน ลองกดดูได้เลยค่ะ",
+      "target": {
+        "web": "shop.dashboard.chart"
+      },
+      "action": "select",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "orders",
+      "title": "คำสั่งซื้อล่าสุด",
+      "body": "คำสั่งซื้อล่าสุดของร้าน กดแต่ละแถวเพื่อดูรายละเอียด หรือกด ดูทั้งหมด เพื่อไปหน้าคำสั่งซื้อ",
+      "target": {
+        "web": "shop.dashboard.recent-orders"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "top",
+      "title": "สินค้าขายดี",
+      "body": "สินค้าขายดี 5 อันดับแรก กดสินค้าเพื่อเปิดหน้าแก้ไข",
+      "target": {
+        "web": "shop.dashboard.top-products"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "todo",
+      "title": "สิ่งที่ต้องทำวันนี้",
+      "body": "งานค้างของร้าน: ออเดอร์รอจัดส่ง สินค้าใกล้หมดหรือหมดสต็อก รีวิวรอตอบ และแชทยังไม่อ่าน ตัวเลขสีทองคืองานที่ต้องทำ กดแถวนั้นเพื่อไปจัดการ",
+      "target": {
+        "web": "shop.dashboard.todo"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "shortcuts",
+      "title": "ทางลัด",
+      "body": "ปุ่มไปหน้าที่ใช้บ่อย: เพิ่มสินค้า ดูออเดอร์ วางแผนราคา แต่งร้าน รายงาน และการตลาดหรือหน้าร้าน",
+      "target": {
+        "web": "shop.dashboard.shortcuts"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "stats",
+      "title": "สถิติร้าน",
+      "body": "ผู้เยี่ยมชมใน 30 วัน อัตราการแปลง (สัดส่วนคนที่เข้าชมแล้วสั่งซื้อ) คะแนนร้าน และจำนวนรีวิว กดคะแนนหรือรีวิวเพื่อไปหน้ารีวิวของร้าน",
+      "target": {
+        "web": "shop.dashboard.stats"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "gifts",
+      "title": "ทิปและของขวัญ",
+      "body": "ยอดทิปและของขวัญที่ลูกค้าส่งให้ร้านจากหน้าออเดอร์และห้องไลฟ์ เงินส่วนนี้เข้ากระเป๋าของร้าน",
+      "target": {
+        "web": "shop.dashboard.gifts"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "morning",
+      "title": "รายงานเช้า",
+      "body": "ทุกเช้าเวลา 07:30 น. ระบบสรุปยอดเมื่อวาน ออเดอร์ที่รอจัดการ และของที่หมดหรือใกล้หมด ส่งเป็นแจ้งเตือน วันที่ไม่มีอะไรต้องบอกจะไม่ส่ง ไม่อยากรับให้กด ปิดรายงานเช้า",
+      "target": {
+        "web": "shop.dashboard.morning"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "end",
+      "title": "จบการแนะนำแดชบอร์ด",
+      "body": "ถ้าเพิ่งเปิดร้าน แนะนำให้เพิ่มสินค้าชิ้นแรกก่อน เมื่อไปถึงหน้านั้นแล้วกด สอนการใช้งานหน้านี้ น้อง Eve จะพากรอกทีละช่องค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    }
+  ]
+}

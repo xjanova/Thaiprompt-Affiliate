@@ -1,0 +1,95 @@
+{
+  "id": "crypto.staking-pool",
+  "group": "crypto",
+  "title": "รายละเอียดพูล Stake",
+  "summary": "อ่านเงื่อนไขพูล รับรางวัล และถอน Stake เมื่อครบกำหนด",
+  "pages": {
+    "web": [
+      "user.staking.show"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "รายละเอียดพูล Stake",
+      "body": "หน้านี้แสดงเงื่อนไขของพูลนี้ และเป็นที่รับรางวัลกับถอนเหรียญที่ล็อกไว้ค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "head",
+      "title": "สถานะพูล",
+      "body": "เปิดรับ Stake คือใส่เหรียญได้\nหยุดรับชั่วคราว หรือ ปิดพูลแล้ว คือใส่เพิ่มไม่ได้\nAPY คืออัตรารางวัลต่อปีเป็นเหรียญ เปลี่ยนได้และไม่ใช่การรับประกันกำไร",
+      "target": {
+        "web": "crypto.staking-pool.head"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "info",
+      "title": "เงื่อนไขของพูล",
+      "body": "ดู ระยะล็อก Stake ขั้นต่ำ และ Stake สูงสุด ให้ครบก่อนใส่เหรียญ ถ้ามี สิ้นสุดพูล รางวัลจะหยุดนับในวันนั้น",
+      "target": {
+        "web": "crypto.staking-pool.info"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "start",
+      "title": "เริ่มหรือ Stake เพิ่ม",
+      "body": "ปุ่มนี้เปิดฟอร์มใส่จำนวน ยังไม่ล็อกเหรียญทันที ถ้า Stake เพิ่มในพูลเดิม ระยะล็อกของยอดทั้งหมดจะเริ่มนับใหม่",
+      "target": {
+        "web": "crypto.staking-pool.start"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "lock",
+      "title": "ถอนได้หรือยัง",
+      "body": "อยู่ในช่วงล็อก ต้องรอถึงวันปลดล็อก ไม่มีปุ่มถอนก่อนกำหนด\nปลดล็อกแล้ว ถอนได้ทันที",
+      "target": {
+        "web": "crypto.staking-pool.lock"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "mine",
+      "title": "ยอดของฉัน",
+      "body": "จำนวนที่ Stake คือเหรียญที่ล็อกไว้\nรางวัลสะสม คือยอดที่คิดถึงครั้งล่าสุดที่กดรับหรือ Stake เพิ่ม รางวัลหลังจากนั้นจะคำนวณตอนที่คุณกด รับรางวัล",
+      "target": {
+        "web": "crypto.staking-pool.mine"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "actions",
+      "title": "รับรางวัลหรือถอน",
+      "body": "รับรางวัล เอาเฉพาะรางวัลออก เหรียญที่ล็อกยังอยู่ต่อ\nถอน Stake เอาเหรียญทั้งหมดในพูลนี้ออกพร้อมรางวัล แบ่งถอนบางส่วนไม่ได้\nทั้งสองปุ่มมีหน้าต่างให้กด ยืนยัน อีกครั้ง",
+      "target": {
+        "web": "crypto.staking-pool.actions"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    }
+  ]
+}

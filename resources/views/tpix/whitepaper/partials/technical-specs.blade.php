@@ -276,7 +276,7 @@
                     <div class="space-y-2 text-sm mb-4">
                         <div class="flex justify-between">
                             <span class="text-gray-600 dark:text-gray-400">Type:</span>
-                            <span class="font-semibold text-gray-900 dark:text-white">MLM Distribution</span>
+                            <span class="font-semibold text-gray-900 dark:text-white">Network Distribution</span>
                         </div>
                         <div class="flex justify-between">
                             <span class="text-gray-600 dark:text-gray-400">Levels:</span>

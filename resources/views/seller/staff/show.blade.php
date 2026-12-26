@@ -57,14 +57,14 @@
             @endforeach
         </div>
 
-        <div class="tp-card" style="display:flex; flex-direction:column; gap:10px;">
+        <div data-tour="shop.staff-show.job" class="tp-card" style="display:flex; flex-direction:column; gap:10px;">
             <div class="tp-section-h">💼 การจ้างงาน</div>
             @foreach($jobRows as [$rLabel, $rValue])
                 <div style="display:flex; justify-content:space-between; gap:10px; font-size:13px;"><span style="color:var(--ink2);">{{ $rLabel }}</span><span class="tp-num" style="text-align:right;">{{ $rValue }}</span></div>
             @endforeach
         </div>
 
-        <div class="tp-card" style="display:flex; flex-direction:column; gap:10px;">
+        <div data-tour="shop.staff-show.pos" class="tp-card" style="display:flex; flex-direction:column; gap:10px;">
             <div class="tp-section-h">🔑 เครื่อง POS</div>
             @if($assign)
                 <div style="display:flex; justify-content:space-between; font-size:13px;"><span style="color:var(--ink2);">รหัสพนักงานบนเครื่อง</span><span class="tp-num" style="font-weight:700;">{{ $assign->staff_code }}</span></div>
@@ -89,10 +89,10 @@
     </div>
 
     <div class="tp-card" style="padding:0; overflow:hidden;">
-        <div class="tp-section-h" style="padding:16px 18px;">🕘 การลงเวลาล่าสุด (10 วัน)</div>
+        <div data-tour="shop.staff-show.attendance" class="tp-section-h" style="padding:16px 18px;">🕘 การลงเวลาล่าสุด (10 วัน)</div>
         @if($attendance->count() > 0)
             <div style="overflow-x:auto;">
-                <table style="width:100%; border-collapse:collapse; min-width:620px;">
+                <table style="width:100%; border-collapse:collapse; min-width:620px;" x-data="{ editing: {{ (int) old('record_id') }} }">
                     <thead>
                         <tr style="background:color-mix(in srgb, var(--ink2) 8%, transparent);">
                             <th style="{{ $th }}">วันที่</th>
@@ -100,21 +100,71 @@
                             <th style="{{ $th }}">ออกงาน</th>
                             <th style="{{ $th }} text-align:right;">ชั่วโมงทำงาน</th>
                             <th style="{{ $th }} text-align:center;">หมายเหตุ</th>
+                            <th style="{{ $th }}"></th>
                         </tr>
                     </thead>
                     <tbody>
                         @foreach($attendance as $rec)
+                            @php
+                                $dayRecords = $clockRecords->get($rec->date->toDateString(), collect());
+                                $forgot = ! $rec->check_out && $rec->check_in?->lt(now()->subHours(\App\Services\Pos\PosStaffClockService::STALE_HOURS));
+                                $note = $rec->remarks ?: ($forgot ? \App\Services\Pos\PosStaffClockService::FORGOT_CLOCK_OUT : null);
+                            @endphp
                             <tr style="{{ $row }}">
                                 <td style="{{ $td }}" class="tp-num">{{ optional($rec->date)->format('d/m/Y') }}</td>
                                 <td style="{{ $td }}" class="tp-num">{{ optional($rec->check_in)->format('H:i') ?? '—' }}</td>
                                 <td style="{{ $td }}" class="tp-num">{{ optional($rec->check_out)->format('H:i') ?? '—' }}</td>
-                                <td style="{{ $td }} text-align:right;" class="tp-num">{{ $rec->work_hours !== null ? number_format((float) $rec->work_hours, 1) : '—' }}</td>
+                                <td style="{{ $td }} text-align:right;" class="tp-num">{{ $rec->work_hours !== null ? number_format((float) $rec->work_hours, 1) : '—' }}
+                                    @if($rec->check_out && (float) $rec->break_hours > 0)<div style="font-size:11px; color:var(--ink2); white-space:nowrap;">หักพัก {{ (int) round((float) $rec->break_hours * 60) }} นาที</div>@endif
+                                </td>
                                 <td style="{{ $td }} text-align:center;">
                                     @if($rec->is_late)<x-seller-kit.pill tone="warn">สาย {{ (int) $rec->late_minutes }} นาที</x-seller-kit.pill>@endif
                                     @if($rec->is_early_leave)<x-seller-kit.pill tone="info">ออกก่อน {{ (int) $rec->early_leave_minutes }} นาที</x-seller-kit.pill>@endif
-                                    @if(! $rec->is_late && ! $rec->is_early_leave)<span style="color:var(--ink2);">ปกติ</span>@endif
+                                    @if($note)<x-seller-kit.pill :tone="$note === \App\Services\Pos\PosStaffClockService::CORRECTED ? 'info' : 'warn'">{{ $note }}</x-seller-kit.pill>@endif
+                                    @if(! $rec->is_late && ! $rec->is_early_leave && ! $note)<span style="color:var(--ink2);">ปกติ</span>@endif
+                                </td>
+                                <td style="{{ $td }} text-align:right;">
+                                    @foreach($dayRecords as $clockRecord)
+                                        <button type="button" class="tp-btn tp-btn-sm" @click="editing = editing === {{ $clockRecord->id }} ? 0 : {{ $clockRecord->id }}">✏️ แก้เวลา{{ $dayRecords->count() > 1 ? ' รอบ '.$loop->iteration : '' }}</button>
+                                    @endforeach
                                 </td>
                             </tr>
+                            @foreach($dayRecords as $clockRecord)
+                                @php $isOld = (int) old('record_id') === $clockRecord->id; @endphp
+                                <tr x-show="editing === {{ $clockRecord->id }}" x-cloak>
+                                    <td colspan="6" style="padding:0 14px 16px;">
+                                        {{-- มือถือ: ตารางเลื่อนข้างได้ แต่ฟอร์มต้องอยู่พอดีจอ --}}
+                                        <div style="position:sticky; left:14px; width:min(100%, calc(100vw - 62px));">
+                                        <form method="POST" action="{{ route('seller.staff.clock-records.update', [$employee, $clockRecord]) }}"
+                                              x-data="{ saving: false }" @submit="saving = true" style="display:flex; flex-wrap:wrap; gap:10px; align-items:flex-end;">
+                                            @csrf
+                                            @method('PUT')
+                                            <input type="hidden" name="record_id" value="{{ $clockRecord->id }}">
+                                            <label style="font-size:12px; color:var(--ink2);">เข้างาน
+                                                <input type="datetime-local" name="clock_in_at" required class="tp-input" style="margin-top:4px;"
+                                                       value="{{ $isOld ? old('clock_in_at') : $clockRecord->clock_in_at->format('Y-m-d\TH:i') }}">
+                                            </label>
+                                            <label style="font-size:12px; color:var(--ink2);">ออกงาน
+                                                <input type="datetime-local" name="clock_out_at" class="tp-input" style="margin-top:4px;"
+                                                       value="{{ $isOld ? old('clock_out_at') : $clockRecord->clock_out_at?->format('Y-m-d\TH:i') }}">
+                                            </label>
+                                            <label style="font-size:12px; color:var(--ink2); flex:1 1 200px;">เหตุผลที่แก้
+                                                <input type="text" name="reason" required maxlength="255" class="tp-input" style="margin-top:4px;" placeholder="เช่น ลืมลงเวลาออก"
+                                                       value="{{ $isOld ? old('reason') : '' }}">
+                                            </label>
+                                            <button type="submit" class="tp-btn tp-btn-primary tp-btn-sm" :disabled="saving">บันทึกเวลา</button>
+                                        </form>
+                                        @if($isOld && $errors->any())
+                                            <div role="alert" style="margin-top:8px; font-size:12.5px; color:var(--tp-bad, #d9534f);">{{ $errors->first() }}</div>
+                                        @endif
+                                        @if($clockRecord->is_modified)
+                                            <div style="margin-top:10px; font-size:12px; color:var(--ink2); white-space:pre-line; overflow-wrap:anywhere;">ประวัติการแก้ไข
+{{ $clockRecord->notes }}</div>
+                                        @endif
+                                        </div>
+                                    </td>
+                                </tr>
+                            @endforeach
                         @endforeach
                     </tbody>
                 </table>
@@ -124,11 +174,14 @@
         @endif
     </div>
 
-    <form method="POST" action="{{ route('seller.staff.destroy', $employee) }}" class="tp-card" style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px; border-left:4px solid var(--tp-bad, #d9534f);"
+    <form data-tour="shop.staff-show.delete" id="delete" method="POST" action="{{ route('seller.staff.destroy', $employee) }}" class="tp-card" style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px; border-left:4px solid var(--tp-bad, #d9534f);"
           onsubmit="return confirm('ลบพนักงาน {{ addslashes($employee->full_name) }} ออกจากร้าน? (ระบบเก็บประวัติไว้)');">
         @csrf
         @method('DELETE')
         <div style="font-size:12.5px; color:var(--ink2);">ลบพนักงานออกจากรายชื่อร้าน — ประวัติการลงเวลายังถูกเก็บไว้</div>
+        @if($ownerConfirm)
+            @include('seller.staff.partials.owner-pin', ['id' => 'sd-owner-pin', 'required' => true])
+        @endif
         <button type="submit" class="tp-btn tp-btn-sm" style="color:var(--tp-bad, #d9534f);">🗑️ ลบพนักงาน</button>
     </form>
 </div>

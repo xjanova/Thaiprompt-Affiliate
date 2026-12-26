@@ -59,6 +59,14 @@ class OtpSettingsController extends Controller
         // Provider-specific validation
         $provider = $request->input('provider');
 
+        // ช่องความลับไม่ถูกส่งค่าเดิมลงหน้าเว็บ → เว้นว่าง = คงค่าเดิมในฐานข้อมูล
+        $current = OtpSetting::first();
+        foreach (['twilio_token', 'nexmo_secret', 'custom_api_key'] as $secret) {
+            if ($current && blank($request->input($secret)) && filled($current->{$secret})) {
+                $request->merge([$secret => $current->{$secret}]);
+            }
+        }
+
         if ($provider === 'twilio') {
             $rules['twilio_sid'] = ['required_if:enabled,true', 'nullable', 'string'];
             $rules['twilio_token'] = ['required_if:enabled,true', 'nullable', 'string'];
@@ -78,7 +86,7 @@ class OtpSettingsController extends Controller
         if ($validator->fails()) {
             return redirect()->back()
                 ->withErrors($validator)
-                ->withInput()
+                ->withInput($request->except(['twilio_token', 'nexmo_secret', 'custom_api_key']))
                 ->with('error', 'กรุณากรอกข้อมูลให้ครบถ้วน');
         }
 

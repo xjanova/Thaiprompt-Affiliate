@@ -5,6 +5,7 @@
  *   - หลัก = แผนที่เวกเตอร์ OpenFreeMap (positron โหมดสว่าง / dark โหมดมืด) ผ่าน maplibre-gl + @maplibre/maplibre-gl-leaflet
  *     (เลิกดึง tile.openstreetmap.org เป็นหลัก เพราะขัดนโยบายการใช้ tile ของ OSM สำหรับแอป)
  *   - สไตล์มืดโหลดไม่ได้ → positron + กลับสีด้วย CSS · ไลบรารีเวกเตอร์โหลดไม่ได้/ไม่มี WebGL → กลับไปใช้ tile แบบรูปเดิม
+ *   - สไตล์โหลดได้แต่ภาพพื้นไม่มาเลย → tile แบบรูปเช่นกัน (liveMapTileWatch.ts)
  *   - เครดิต © OpenFreeMap © OpenMapTiles © OpenStreetMap แสดงเสมอ
  * - โหลดสคริปต์จาก unpkg (สำรอง jsDelivr) พร้อม SRI ทุกไฟล์ · แผนที่โหลดไม่ได้ → การ์ดสำรอง + ปุ่มเปิด Google Maps
  * - หมุดอัปเดตผ่าน injectJavaScript โดยไม่โหลดหน้าใหม่ (หมุดเลื่อนนุ่มๆ ไปตำแหน่งใหม่)
@@ -36,6 +37,7 @@ import { Button3D } from './Button3D';
 import { Icon, type IconName } from './Icon';
 import { ICON_PATHS } from './iconPaths';
 import { tapHaptic } from './haptics';
+import { TILE_FAIL_LIMIT, TILE_WAIT_MS, TILE_WATCH_JS } from './liveMapTileWatch';
 import { decodePolyline, thinRoute } from '@/utils/polyline';
 
 export { decodePolyline };
@@ -218,8 +220,9 @@ body{-webkit-tap-highlight-color:transparent;font-family:-apple-system,Roboto,sa
 .leaflet-control-attribution{font-size:10px;}
 body.dark.raster .leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) brightness(.92) contrast(.9);}
 body.glinvert .leaflet-gl-layer{filter:invert(1) hue-rotate(180deg) brightness(.92) contrast(.9);}
+#pickhint{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);z-index:1000;max-width:88%;padding:7px 14px;border-radius:999px;font:600 13px/1.3 sans-serif;text-align:center;background:rgba(4,44,83,.94);color:#fff;display:none;pointer-events:none;}
 </style></head>
-<body><div id="map"></div>
+<body><div id="map"></div><div id="pickhint"></div>
 <script>
 (function(){
   var RN=window.ReactNativeWebView;
@@ -239,6 +242,9 @@ body.glinvert .leaflet-gl-layer{filter:invert(1) hue-rotate(180deg) brightness(.
   var OSM_ATTR='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>';
   var ICONS=${iconsJson};
   var map=null,layers={},circles={},targets={},fitted=false,opts={},pending=null,base=null,route=null,routeSig='',routeBounds=null,lastRefit=null;
+  // ผู้ใช้เลื่อน/ซูมแผนที่เอง → หยุดจัดกล้องตามหมุดจนกว่าจะกดปุ่มจัดกล้อง · picked = จุดที่ผู้ใช้ปักล่าสุด
+  var userMoved=false,picked=null;
+  function near(a,b){return !!a&&!!b&&Math.abs(a[0]-b[0])<2e-5&&Math.abs(a[1]-b[1])<2e-5;}
   function cls(name,on){if(on){document.body.classList.add(name);}else{document.body.classList.remove(name);}}
   function textEl(s){var el=document.createElement('span');el.textContent=String(s);return el;}
   function safeUrl(u){return typeof u==='string'&&/^https:\\/\\/[^\\s"'<>\\\\]+$/i.test(u)&&u.length<=2048?u:null;}
@@ -275,14 +281,24 @@ body.glinvert .leaflet-gl-layer{filter:invert(1) hue-rotate(180deg) brightness(.
     if(routeBounds){b=b?b.extend(routeBounds):L.latLngBounds(routeBounds.getSouthWest(),routeBounds.getNorthEast());}
     return b;
   }
-  function frame(force){
+  function fitAll(){
+    var ids=Object.keys(targets);
+    if(ids.length===1&&!routeBounds){map.setView(targets[ids[0]],16);return;}
+    var fb=allBounds();if(fb)map.fitBounds(fb,{padding:[40,40],maxZoom:17});
+  }
+  // mode: explicit = กดปุ่ม/แอปสั่งจัดกล้อง · route = เส้นทางเปลี่ยน · data = หมุดขยับ
+  function frame(mode){
     var ids=Object.keys(targets);
     if(!map||(!ids.length&&!routeBounds))return;
-    if(!fitted||force){
+    if(mode==='explicit'){userMoved=false;fitted=true;fitAll();return;}
+    if(!fitted){
       fitted=true;
-      if(ids.length===1&&!routeBounds){map.setView(targets[ids[0]],16);}else{var fb=allBounds();if(fb)map.fitBounds(fb,{padding:[40,40],maxZoom:17});}
+      // หมุดแรกที่ผู้ใช้แตะปักเอง → คงมุมมองที่ผู้ใช้เลือกไว้
+      if(!(userMoved&&ids.length===1&&near(picked,targets[ids[0]])))fitAll();
       return;
     }
+    if(userMoved)return;
+    if(mode==='route'){fitAll();return;}
     var view=map.getBounds().pad(-0.12);
     if(opts.followId&&targets[opts.followId]){
       if(!view.contains(targets[opts.followId]))map.panTo(targets[opts.followId]);
@@ -290,7 +306,7 @@ body.glinvert .leaflet-gl-layer{filter:invert(1) hue-rotate(180deg) brightness(.
     }
     for(var i=0;i<ids.length;i++){
       if(!view.contains(targets[ids[i]])){
-        if(ids.length===1&&!routeBounds){map.panTo(targets[ids[0]]);}else{var b2=allBounds();if(b2)map.fitBounds(b2,{padding:[40,40],maxZoom:17});}
+        if(ids.length===1&&!routeBounds){map.panTo(targets[ids[0]]);}else{fitAll();}
         return;
       }
     }
@@ -316,16 +332,20 @@ body.glinvert .leaflet-gl-layer{filter:invert(1) hue-rotate(180deg) brightness(.
     opts=p||{};
     cls('dark',!!opts.dark);
     if(base&&base.kind==='vector'&&wasDark!==!!opts.dark)glStyle(opts.dark?'dark':'light');
-    var seen={};
+    var seen={},moved=false;
     (opts.markers||[]).forEach(function(mk){
       if(!mk||typeof mk.lat!=='number'||typeof mk.lng!=='number'||!isFinite(mk.lat)||!isFinite(mk.lng))return;
-      var id=String(mk.id);seen[id]=1;targets[id]=[mk.lat,mk.lng];
+      var id=String(mk.id);seen[id]=1;
+      var prev=targets[id],next=[mk.lat,mk.lng];
       var m=layers[id];
       var drag=opts.draggableId===id;
+      // หมุดที่ลากได้ถูกย้ายจากนอกแผนที่ (กดใช้ GPS / เลือกที่อยู่) → ต้องพาไปดูหมุดใหม่ แม้ผู้ใช้เลื่อนแผนที่ไว้
+      if(drag&&prev&&!near(prev,next)&&!near(picked,next))moved=true;
+      targets[id]=next;
       if(!m){
         m=L.marker([mk.lat,mk.lng],{icon:iconFor(mk),draggable:drag,keyboard:false,autoPan:drag});
         m._sig=sigOf(mk);m._drag=drag;
-        if(drag){m.on('dragend',function(){var ll=m.getLatLng();targets[id]=[ll.lat,ll.lng];post({type:'pick',lat:ll.lat,lng:ll.lng});});}
+        if(drag){m.on('dragend',function(){var ll=m.getLatLng();targets[id]=[ll.lat,ll.lng];picked=[ll.lat,ll.lng];post({type:'pick',lat:ll.lat,lng:ll.lng});});}
         m.on('click',function(){if(opts.markerPress)post({type:'marker',id:id});});
         m.addTo(map);layers[id]=m;
       }else{
@@ -347,7 +367,7 @@ body.glinvert .leaflet-gl-layer{filter:invert(1) hue-rotate(180deg) brightness(.
     var routeChanged=applyRoute(opts.route);
     var refitAsked=opts.refitKey!=null&&opts.refitKey!==lastRefit;
     lastRefit=opts.refitKey;
-    frame(opts.refit===true||refitAsked||(routeChanged&&!!routeBounds));
+    frame(opts.refit===true||refitAsked||moved?'explicit':routeChanged&&routeBounds?'route':'data');
   }
   // ---------- ฉากหลัง: เวกเตอร์ OpenFreeMap → สำรองเป็น tile รูป ----------
   function removeBase(){if(base&&base.layer){try{map.removeLayer(base.layer);}catch(e){}}base=null;cls('glinvert',false);cls('raster',false);}
@@ -382,6 +402,8 @@ body.glinvert .leaflet-gl-layer{filter:invert(1) hue-rotate(180deg) brightness(.
     l.onerror=function(){loadCss(urls,sri,i+1);};
     document.head.appendChild(l);
   }
+  // สไตล์มาแล้วแต่ภาพพื้นไม่มา → แผนที่สำรอง (ดู liveMapTileWatch.ts)
+  ${TILE_WATCH_JS}
   function startGL(){
     if(!window.maplibregl||!L.maplibreGL){raster();return;}
     try{
@@ -389,11 +411,14 @@ body.glinvert .leaflet-gl-layer{filter:invert(1) hue-rotate(180deg) brightness(.
       var gl=L.maplibreGL({style:STYLES[key],attributionControl:{customAttribution:ATTR},interactive:false});
       base={kind:'vector',layer:gl,styleKey:key,pending:true};
       var guard=setTimeout(function(){if(base&&base.kind==='vector'&&base.pending)raster();},12000);
+      var watch=tileWatch(function(){if(base&&base.kind==='vector'&&!base.pending)raster();},${TILE_FAIL_LIMIT},${TILE_WAIT_MS});
       gl.addTo(map);
       var m=gl.getMaplibreMap();
-      m.on('style.load',function(){if(base&&base.kind==='vector'){base.pending=false;clearTimeout(guard);}});
-      m.on('error',function(){
-        if(!base||base.kind!=='vector'||!base.pending)return;
+      m.on('style.load',function(){if(base&&base.kind==='vector'){base.pending=false;clearTimeout(guard);watch.start();}});
+      m.on('sourcedata',function(e){if(e&&e.tile&&e.tile.state!=='errored')watch.loaded();});
+      m.on('error',function(e){
+        if(!base||base.kind!=='vector')return;
+        if(!base.pending){if(e&&(e.tile||e.sourceId))watch.error();return;}
         // สไตล์มืดโหลดไม่ได้ → ใช้สไตล์สว่างแล้วกลับสีแทน · อย่างอื่น → tile รูป
         if(base.styleKey==='dark'){glStyle('light');cls('glinvert',!!opts.dark);return;}
         clearTimeout(guard);raster();
@@ -409,13 +434,35 @@ body.glinvert .leaflet-gl-layer{filter:invert(1) hue-rotate(180deg) brightness(.
     loadCss(ML_CSS,ML_CSS_SRI,0);
     loadScript(ML_JS,ML_SRI,0,function(){loadScript(MLL_JS,MLL_SRI,0,ok,fail);},fail);
   }
+  var pickHintTimer=null;
+  function pickHint(text){
+    var el=document.getElementById('pickhint');if(!el)return;
+    clearTimeout(pickHintTimer);
+    if(!text){el.style.display='none';return;}
+    el.textContent=text;el.style.display='block';
+    pickHintTimer=setTimeout(function(){el.style.display='none';},4000);
+  }
   function init(){
     if(!window.L){post({type:'error',reason:'leaflet'});return;}
     try{
       map=L.map('map',{zoomControl:false,attributionControl:true});
       map.attributionControl.setPrefix('<a href="https://leafletjs.com">Leaflet</a>');
       map.setView([13.7563,100.5018],12);
-      map.on('click',function(e){if(opts.pickable)post({type:'pick',lat:e.latlng.lat,lng:e.latlng.lng});});
+      // 🎯 (2026-11-13) ปักหมุดได้เมื่อซูมใกล้พอเท่านั้น — ที่ซูม 12 หนึ่งจุดบนจอ ≈ 38 ม. แตะพลาดนิดเดียวหมุดคลาดเป็นร้อยเมตร
+      //    (หมุดร้าน = จุดคิดค่าส่งและจุดที่ไรเดอร์มารับของ) → ซูมไกลอยู่ แตะครั้งแรก = ซูมเข้าไปตรงนั้นก่อน แล้วแตะอีกครั้งเพื่อปัก
+      map.on('click',function(e){
+        if(!opts.pickable)return;
+        if(map.getZoom()<15){map.setView(e.latlng,17);pickHint('ซูมเข้าแล้ว แตะอีกครั้งเพื่อปักหมุดให้ตรงจุด');return;}
+        pickHint('');
+        picked=[e.latlng.lat,e.latlng.lng];
+        post({type:'pick',lat:e.latlng.lat,lng:e.latlng.lng});
+      });
+      // dragstart/dblclick/wheel/สองนิ้ว เกิดจากผู้ใช้เท่านั้น (setView/fitBounds ของเราไม่ยิง) → จำว่าผู้ใช้กำลังดูเอง
+      function byUser(){userMoved=true;}
+      map.on('dragstart dblclick',byUser);
+      var box=map.getContainer();
+      box.addEventListener('wheel',byUser,{passive:true});
+      box.addEventListener('touchmove',function(ev){if(ev.touches&&ev.touches.length>1)byUser();},{passive:true});
       window.addEventListener('resize',function(){map&&map.invalidateSize();});
       document.addEventListener('click',function(ev){
         var t=ev.target,a=t&&t.closest?t.closest('a'):null;
@@ -439,7 +486,7 @@ body.glinvert .leaflet-gl-layer{filter:invert(1) hue-rotate(180deg) brightness(.
     };
     document.head.appendChild(s);
   }
-  window.__lm={set:apply,recenter:function(){frame(true);}};
+  window.__lm={set:apply,recenter:function(){frame('explicit');}};
   load(0);
 })();
 </script></body></html>`;

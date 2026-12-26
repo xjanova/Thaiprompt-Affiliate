@@ -90,7 +90,11 @@ class MarketplaceCommissionController extends Controller
             'total_paid_amount' => MarketplaceCommission::where('status', 'paid')->sum('commission_amount'),
         ];
 
+        // จำนวนต่อแท็บสถานะ (นับทั้งระบบ)
+        $statusCounts = MarketplaceCommission::selectRaw('status, COUNT(*) as total')->groupBy('status')->pluck('total', 'status');
+
         return view('admin.marketplace.commissions.index', compact(
+            'statusCounts',
             'commissions',
             'platforms',
             'users',

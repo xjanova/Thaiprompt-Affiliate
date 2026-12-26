@@ -6,9 +6,11 @@
  *   - หยุดเมื่อส่งสำเร็จ / ส่งไม่สำเร็จ / คืนงาน / งานถูกยกเลิก (stopJobTracking / stopJobTrackingFor)
  *   - สถานะว่ากำลังติดตามงานไหน เก็บใน AsyncStorage (ไม่ใช่ตัวแปรในหน่วยความจำ)
  *     → แอปถูกปิดแล้วเปิดใหม่ก็ยังรู้ว่าต้องหยุด/ติดตามต่อ และหยุด task ที่ค้างได้เสมอ
- *   - มีสิทธิ์ "อนุญาตตลอดเวลา" → ใช้ background task + foreground service (มีแจ้งเตือนค้างบนเครื่อง)
- *     ไม่มี → ส่งตำแหน่งเฉพาะตอนเปิดแอปอยู่ (ยังรับงานได้ตามปกติ)
- *   - ตอนออนไลน์แต่ยังไม่มีงาน: ส่งตำแหน่งครั้งเดียวตอนเปิดหน้าไรเดอร์/รายการงาน (pingRiderLocation) ไม่ติดตามเบื้องหลัง
+ *   - Android: ใช้ background task + foreground service (มีแจ้งเตือนค้างบนเครื่อง) เสมอ — สิทธิ์ "ขณะใช้แอป" ก็พอ
+ *     (service เริ่มตอนแอปอยู่หน้าจอ → สลับไป Google Maps/ล็อกจอ พิกัดยังส่งต่อ)
+ *   - iOS: มีสิทธิ์ "อนุญาตตลอดเวลา" → background task · ไม่มี → ส่งตำแหน่งเฉพาะตอนเปิดแอปอยู่ (ยังรับงานได้ตามปกติ)
+ *   - ตอนออนไลน์แต่ยังไม่มีงาน: ส่งเป็นระยะเฉพาะตอนเปิดแอปอยู่ (RiderPresenceKeeper → pingRiderPresence ทุกหน้าของแอป)
+ *     ไม่ติดตามเบื้องหลัง
  *
  * ตำแหน่งส่งผ่าน POST /rider/location เท่านั้น (throttle 40/นาที → ห้ามถี่กว่า ~10 วินาที)
  * heading/speed ติดลบ (iOS = ไม่ทราบ) ไม่ส่งไป (RIDER-APP-14)
@@ -20,8 +22,11 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Device from 'expo-device';
 import { Platform } from 'react-native';
 import { stopGpsSharing as apiStopGpsSharing } from './api';
-import { getCurrentJob, sendRiderLocation, type RiderLocationBody } from './api/riderApi';
+import { getCurrentJob, sendRiderLocation, type RiderAvailability, type RiderLocationBody } from './api/riderApi';
 import { palette } from '@/theme/tokens';
+import { BROWSE_FIX_MAX_AGE_MS, ignoredReasonOf, isApproximatePermission, pickFix, RECENT_FIX_MAX_ERROR_M } from './locationFix';
+
+export { BROWSE_FIX_MAX_AGE_MS, FRESH_FIX_MAX_AGE_MS, RECENT_FIX_MAX_AGE_MS, isCoarseFix } from './locationFix';
 
 // =====================================================
 // ค่าคงที่
@@ -58,12 +63,21 @@ export interface LocationPermissionState {
   /** ยังเปิดกล่องขอสิทธิ์ของระบบได้อีก (false = ต้องไปเปิดในตั้งค่าเครื่อง) */
   canAskForeground: boolean;
   canAskBackground: boolean;
+  /**
+   * ผู้ใช้ให้แค่ "ตำแหน่งโดยประมาณ" (Android 12+ / iOS 14+) — คลาดได้เป็นกิโลเมตร ส่งมอบของ (รัศมี 150 ม.) ไม่ผ่าน
+   * ระบบไม่บอก = false (ถือว่าแม่นยำ ไม่บล็อกเครื่องรุ่นเก่า)
+   */
+  approximate: boolean;
 }
 
 export interface Coords {
   latitude: number;
   longitude: number;
   accuracy?: number;
+  /** อายุของพิกัด (มิลลิวินาที) — ไม่รู้เวลาที่วัด = undefined */
+  ageMs?: number;
+  /** true = ตำแหน่งล่าสุดของเครื่อง (หา GPS ใหม่ไม่ทัน) */
+  fromCache?: boolean;
 }
 
 // =====================================================
@@ -74,6 +88,27 @@ let cachedState: JobTrackingState | null | undefined; // undefined = ยัง�
 let foregroundTimer: ReturnType<typeof setInterval> | null = null;
 let lastSentAt = 0;
 let sendingNow = false;
+/** server ไม่ใช้ตำแหน่งล่าสุดที่ส่งเพราะอะไร (null = ใช้ตามปกติ) */
+let ignoredReason: string | null = null;
+const ignoredListeners = new Set<(reason: string | null) => void>();
+
+const setIgnoredReason = (next: string | null) => {
+  if (next === ignoredReason) return;
+  ignoredReason = next;
+  ignoredListeners.forEach((listener) => listener(next));
+};
+
+/**
+ * ติดตามว่า server ยังไม่ใช้ตำแหน่งจากเครื่องนี้อยู่ไหม (หน้างานใช้แสดงการ์ด "เปิดตำแหน่งแม่นยำ")
+ * เรียกทันทีด้วยค่าปัจจุบัน แล้วเรียกอีกเมื่อเปลี่ยน · ส่งครั้งถัดไปที่ server ใช้ = null · คืนฟังก์ชันยกเลิก
+ */
+export const subscribeLocationIgnored = (listener: (reason: string | null) => void): (() => void) => {
+  ignoredListeners.add(listener);
+  listener(ignoredReason);
+  return () => {
+    ignoredListeners.delete(listener);
+  };
+};
 
 /** เรียงลำดับคำสั่ง start/stop ไม่ให้ทับกัน (กดรับงานแล้วหน้า detail เรียกซ้ำพร้อมกัน) */
 let opChain: Promise<unknown> = Promise.resolve();
@@ -143,9 +178,10 @@ export const getLocationPermissionState = async (): Promise<LocationPermissionSt
       background: bg?.status === 'granted',
       canAskForeground: fg.status !== 'granted' ? fg.canAskAgain !== false : true,
       canAskBackground: bg ? (bg.status !== 'granted' ? bg.canAskAgain !== false : true) : false,
+      approximate: isApproximatePermission(fg),
     };
   } catch {
-    return { foreground: false, background: false, canAskForeground: true, canAskBackground: false };
+    return { foreground: false, background: false, canAskForeground: true, canAskBackground: false, approximate: false };
   }
 };
 
@@ -192,14 +228,28 @@ const withTimeout = <T>(promise: Promise<T>, ms: number): Promise<T | null> =>
 /**
  * ตำแหน่งปัจจุบันแบบไม่ค้าง (มี timeout และถอยไปใช้ตำแหน่งล่าสุดของเครื่อง)
  * ไม่มีสิทธิ์ → null (ไม่เปิดกล่องขอสิทธิ์เอง)
+ *
+ * @param options.maxAgeMs ตำแหน่งล่าสุดของเครื่องที่ยอมใช้แทน ต้องไม่เก่ากว่านี้ (ค่าเริ่มต้น 5 นาที = แค่ดูรายการ/ค้นหา)
+ *   งานที่ผูกกับเงินหรือหมุด (ส่งมอบของ, ปักหมุดร้าน/ที่อยู่, รับงาน) ต้องส่ง FRESH_FIX_MAX_AGE_MS / RECENT_FIX_MAX_AGE_MS
+ *   — พิกัดเก่าเกิน = null ให้หน้าจอบอกผู้ใช้ว่า "ยังหาตำแหน่งไม่เจอ" ดีกว่าส่งพิกัดผิดที่ขึ้นไป
+ * @param options.preferRecent เรื่องที่แข่งกับเวลา (รับงาน): เครื่องมีตำแหน่งที่แม่นพอและไม่เก่ากว่า maxAgeMs อยู่แล้ว → ใช้เลย ไม่รอวัดใหม่หลายวินาที
  */
 export const getCurrentCoords = async (
-  options: { accuracy?: 'high' | 'balanced'; timeoutMs?: number } = {}
+  options: { accuracy?: 'high' | 'balanced'; timeoutMs?: number; maxAgeMs?: number; preferRecent?: boolean } = {}
 ): Promise<Coords | null> => {
-  const { accuracy = 'balanced', timeoutMs = 8000 } = options;
+  const { accuracy = 'balanced', timeoutMs = 8000, maxAgeMs = BROWSE_FIX_MAX_AGE_MS, preferRecent = false } = options;
   try {
     const fg = await Location.getForegroundPermissionsAsync();
     if (fg.status !== 'granted') return null;
+
+    if (preferRecent) {
+      const recent = await withTimeout(
+        Location.getLastKnownPositionAsync({ maxAge: maxAgeMs, requiredAccuracy: RECENT_FIX_MAX_ERROR_M }),
+        500
+      );
+      const picked = pickFix(null, recent, Date.now(), maxAgeMs);
+      if (picked?.accuracy !== undefined && picked.accuracy <= RECENT_FIX_MAX_ERROR_M) return picked;
+    }
 
     const fresh = await withTimeout(
       Location.getCurrentPositionAsync({
@@ -207,18 +257,9 @@ export const getCurrentCoords = async (
       }),
       timeoutMs
     );
-    const position = fresh || (await withTimeout(Location.getLastKnownPositionAsync({ maxAge: 5 * 60_000 }), 2000));
-    if (!position) return null;
+    const lastKnown = fresh ? null : await withTimeout(Location.getLastKnownPositionAsync({ maxAge: maxAgeMs }), 2000);
 
-    const { latitude, longitude } = position.coords;
-    if (!Number.isFinite(latitude) || !Number.isFinite(longitude) || (latitude === 0 && longitude === 0)) {
-      return null;
-    }
-    return {
-      latitude,
-      longitude,
-      accuracy: typeof position.coords.accuracy === 'number' ? position.coords.accuracy : undefined,
-    };
+    return pickFix(fresh, lastKnown, Date.now(), maxAgeMs);
   } catch {
     return null;
   }
@@ -259,7 +300,7 @@ const sendLocation = async (
   location: Location.LocationObject,
   jobId: number | null,
   force = false
-): Promise<{ hasActiveJob: boolean } | null> => {
+): Promise<{ hasActiveJob: boolean; availability: RiderAvailability | null; ignoredReason: string | null } | null> => {
   const now = Date.now();
   if (sendingNow || (!force && now - lastSentAt < MIN_SEND_INTERVAL_MS)) return null;
 
@@ -271,7 +312,13 @@ const sendLocation = async (
     const result = await sendRiderLocation(body);
     if (result.success) {
       lastSentAt = Date.now();
-      return { hasActiveJob: !!result.data?.has_active_job };
+      const reason = ignoredReasonOf(result.data);
+      setIgnoredReason(reason);
+      return {
+        hasActiveJob: !!result.data?.has_active_job,
+        availability: result.data?.availability ?? null,
+        ignoredReason: reason,
+      };
     }
     return null;
   } finally {
@@ -279,26 +326,38 @@ const sendLocation = async (
   }
 };
 
+/** เวลาที่ส่งตำแหน่งสำเร็จล่าสุด (มิลลิวินาที, 0 = ยังไม่เคยส่งตั้งแต่เปิดแอป) — ใช้กันส่งซ้ำซ้อนระหว่างหลายหน้าจอ */
+export const getLastLocationSentAt = (): number => lastSentAt;
+
 /**
- * ส่งตำแหน่งปัจจุบันหนึ่งครั้ง (ตอนกดออนไลน์ / เปิดหน้ารายการงาน / ก่อนรับงาน)
- * ไม่มีสิทธิ์หรือหาตำแหน่งไม่ได้ → false
+ * ส่งตำแหน่งปัจจุบันหนึ่งครั้ง แล้วคืนสถานะรับงานที่ server ตอบกลับมา
+ * ไม่มีสิทธิ์ / หาตำแหน่งไม่ได้ / ติดรอบเวลาขั้นต่ำ / ส่งไม่สำเร็จ → null
  */
-export const pingRiderLocation = async (options: { force?: boolean } = {}): Promise<boolean> => {
+export const pingRiderPresence = async (
+  options: { force?: boolean } = {}
+): Promise<{ availability: RiderAvailability | null } | null> => {
   try {
     const fg = await Location.getForegroundPermissionsAsync();
-    if (fg.status !== 'granted') return false;
+    if (fg.status !== 'granted') return null;
     const position = await withTimeout(
       Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced }),
       8000
     );
-    if (!position) return false;
+    if (!position) return null;
     const state = await getJobTrackingState();
     const sent = await sendLocation(position, state?.jobId ?? null, options.force === true);
-    return sent !== null;
+    return sent === null ? null : { availability: sent.availability };
   } catch {
-    return false;
+    return null;
   }
 };
+
+/**
+ * ส่งตำแหน่งปัจจุบันหนึ่งครั้ง (ตอนกดออนไลน์ / เปิดหน้ารายการงาน / ก่อนรับงาน)
+ * ไม่มีสิทธิ์หรือหาตำแหน่งไม่ได้ → false
+ */
+export const pingRiderLocation = async (options: { force?: boolean } = {}): Promise<boolean> =>
+  (await pingRiderPresence(options)) !== null;
 
 // =====================================================
 // Background task (ประกาศระดับ module — ต้องมีตั้งแต่แอปเริ่ม)
@@ -378,7 +437,10 @@ const startBackgroundTask = async (): Promise<boolean> => {
     await Location.startLocationUpdatesAsync(LOCATION_TASK_NAME, {
       accuracy: Location.Accuracy.High,
       timeInterval: 15_000,
-      distanceInterval: 25,
+      // 🛰️ (2026-10-13) Android ส่งพิกัดทุก 15 วิแม้ยืนนิ่ง — เดิม 25 ม. = ยืนรออาหาร/รอผู้ซื้อ (ล็อกจอ)
+      //    ไม่มีพิกัดเข้าเลย เซิร์ฟเวอร์ (rider:gps-watch) จะนึกว่า GPS หายแล้วปลดงานใน 10 นาที
+      //    iOS ไม่สนใจ timeInterval จึงคงระยะไว้ (ไม่งั้นส่งถี่จนเปลืองแบต)
+      distanceInterval: Platform.OS === 'android' ? 0 : 25,
       deferredUpdatesInterval: 15_000,
       pausesUpdatesAutomatically: false,
       activityType: Location.ActivityType.AutomotiveNavigation,
@@ -420,7 +482,13 @@ export const startJobTracking = (jobId: number): Promise<TrackingMode | 'none'> 
     }
 
     const current = await getJobTrackingState();
-    const wantMode: TrackingMode = perms.background ? 'background' : 'foreground';
+    // 🛰️ (2026-11-13) Android: foreground service (มีแจ้งเตือนค้าง) ที่เริ่มตอนแอปอยู่หน้าจอ ใช้ได้ด้วยสิทธิ์ "ขณะใช้แอป"
+    //    ไม่ต้องมีสิทธิ์ "ตลอดเวลา" (expo-location: startLocationUpdatesAsync + foregroundService ไม่ตรวจสิทธิ์เบื้องหลัง)
+    //    เดิมไรเดอร์ที่ให้สิทธิ์แค่ "ขณะใช้แอป" ตกไปโหมดจับเวลาในแอป → กด "นำทาง" ไป Google Maps แล้วพิกัดหยุดส่ง
+    //    เซิร์ฟเวอร์นับว่า GPS หาย: 2 นาทีเตือน, 10 นาทีปลดงาน + นับยกเลิก + ปิดรับงาน ทั้งที่กำลังขี่ไปรับของ
+    //    เริ่ม service ไม่ได้ (เช่นแอปอยู่เบื้องหลัง) → ถอยไปโหมดจับเวลาในแอปเหมือนเดิม แล้วลองใหม่ตอนกลับเข้าแอป
+    const canUseService = perms.background || Platform.OS === 'android';
+    const wantMode: TrackingMode = canUseService ? 'background' : 'foreground';
 
     // ติดตามงานเดิมในโหมดเดิมอยู่แล้ว → แค่ตรวจว่าตัวติดตามยังทำงาน
     if (current && current.jobId === jobId && current.mode === wantMode) {
@@ -465,6 +533,7 @@ export const startJobTracking = (jobId: number): Promise<TrackingMode | 'none'> 
 export const stopJobTracking = (): Promise<void> =>
   serialize(async () => {
     clearForegroundTimer();
+    setIgnoredReason(null);
     await stopBackgroundTask();
     await saveJobTrackingState(null);
   });

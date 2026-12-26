@@ -1,629 +1,375 @@
-@extends('layouts.admin-v3')
+{{--
+    ย้ายทีมโดยตรง (แอดมินย้ายเอง ไม่ต้องมีคำขอ) — ธีม V4 (2026-12-18 ยกจาก v3)
+    ข้อมูล: TeamTransferController::directTransferForm ส่ง $binaryEnabled · $picked (member / sponsor / binaryParent = ข้อมูลชุดเดียวกับ
+           API ค้นหา หรือ null · binaryPosition · moveConsumer · moveBinary) — ส่งไม่ผ่านแล้วกลับมา ค่าที่เลือกไว้ยังอยู่
+    ส่ง POST admin.team-transfer.direct.process → MlmTeamTransferService::adminDirectTransfer
+    การย้าย = ย้ายแม่ทีมในผังผู้บริโภค ลูกทีมทั้งสายย้ายตาม · ผังผู้บริหารไม่เปลี่ยน (ย้ายแม่ผังผู้บริหารที่หน้ารายละเอียดสมาชิก)
+    ส่วนผัง Binary แสดงเฉพาะเมื่อเปิด binary_enabled · ปิดอยู่ → ฟอร์มส่ง transfer_unilevel=1 เสมอ
+    🐛 แก้ (2026-12-18):
+      - ฟอร์มเดิมใช้ $selectedMember ที่ controller ไม่ได้ส่งแล้ว + ฝังชื่อสมาชิกลงสตริง JS ตรง ๆ (ชื่อมี ' ทำ JS พัง) → ส่งผ่าน @js
+      - เลือกสมาชิกแล้วไม่เห็นแม่ทีมปัจจุบัน (ฟังก์ชันโหลดว่างเปล่า) → API ค้นหาส่งแม่ทีมปัจจุบันมาด้วย แสดง "เดิม → ใหม่"
+      - ค้นหาเร็ว ๆ ผลเก่ามาทับผลใหม่ · error จากเซิร์ฟเวอร์ (หมดเวลาเข้าสู่ระบบ) เงียบหาย → ใช้ลำดับคำค้น + แจ้งค้นหาไม่สำเร็จ
+      - ส่งไม่ผ่านแล้วกลับมา ต้องค้นหาใหม่หมด → เติมค่าที่เลือกไว้คืน
+      - กดปุ่มซ้ำได้ / ไม่มีการยืนยัน → ยืนยันพร้อมสรุปชื่อ + ปุ่มค้าง "กำลังย้าย" ระหว่างส่ง
+--}}
+@extends('layouts.admin-royal')
 
-@section('title', 'ย้ายทีม MLM โดยตรง')
+@section('own-errors', '1')
+
+@section('title', 'ย้ายทีมโดยตรง')
+
+@php
+    $noteStep = $binaryEnabled ? 4 : 3;
+@endphp
 
 @section('content')
-<div class="container-fluid px-4 py-6" x-data="directTransferApp()">
-    {{-- Header --}}
-    <div class="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4 mb-8">
-        <div>
-            <h1 class="text-3xl font-bold text-gray-900 dark:text-white mb-2">
-                <svg class="w-8 h-8 inline-block mr-2 text-indigo-600 dark:text-indigo-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4"/>
-                </svg>
-                ย้ายทีม MLM โดยตรง
-            </h1>
-            <p class="text-gray-600 dark:text-gray-400">
-                ย้ายสมาชิกไปยังทีมใหม่ได้โดยตรง รองรับทั้ง Unilevel และ Binary
-            </p>
-        </div>
-
-        <a href="{{ route('admin.team-transfer.index') }}"
-           class="inline-flex items-center px-4 py-2 bg-gray-100 dark:bg-gray-700 hover:bg-gray-200 dark:hover:bg-gray-600 text-gray-700 dark:text-gray-300 font-semibold rounded-lg transition">
-            <svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 17l-5-5m0 0l5-5m-5 5h12"/>
-            </svg>
-            กลับไปรายการคำขอ
-        </a>
-    </div>
-
-    {{-- Alert Messages --}}
-    @if(session('success'))
-        <div class="mb-6 p-4 bg-green-100 dark:bg-green-900/30 border-l-4 border-green-500 text-green-700 dark:text-green-300 rounded-r-lg" role="alert">
-            <div class="flex items-center">
-                <svg class="w-5 h-5 mr-2" fill="currentColor" viewBox="0 0 20 20">
-                    <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"/>
-                </svg>
-                <span class="font-medium">{{ session('success') }}</span>
-            </div>
-        </div>
-    @endif
-
-    @if(session('error'))
-        <div class="mb-6 p-4 bg-red-100 dark:bg-red-900/30 border-l-4 border-red-500 text-red-700 dark:text-red-300 rounded-r-lg" role="alert">
-            <div class="flex items-center">
-                <svg class="w-5 h-5 mr-2" fill="currentColor" viewBox="0 0 20 20">
-                    <path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7 4a1 1 0 11-2 0 1 1 0 012 0zm-1-9a1 1 0 00-1 1v4a1 1 0 102 0V6a1 1 0 00-1-1z" clip-rule="evenodd"/>
-                </svg>
-                <span class="font-medium">{{ session('error') }}</span>
-            </div>
-        </div>
-    @endif
+<div class="min-w-0 space-y-4 md:space-y-5" x-data="mldDirectTransfer(@js([
+        'binary' => $binaryEnabled,
+        'searchUrl' => route('admin.team-transfer.direct.search-members'),
+        'positionsUrl' => route('admin.team-transfer.direct.binary-positions', '__ID__'),
+        'picked' => $picked,
+    ]))">
+    <x-royal.page-header icon="fa-right-left" :back="route('admin.team-transfer.index')" class="!mb-0" title="ย้ายทีมโดยตรง">
+        <x-slot:sub>แอดมินย้ายสมาชิกไปอยู่ใต้แม่ทีมใหม่ในผังผู้บริโภคได้ทันที ไม่ต้องรอคำขอ · ลูกทีมทั้งสายย้ายตาม · ผังผู้บริหารไม่เปลี่ยน</x-slot:sub>
+    </x-royal.page-header>
 
     @if($errors->any())
-        <div class="mb-6 p-4 bg-red-100 dark:bg-red-900/30 border-l-4 border-red-500 text-red-700 dark:text-red-300 rounded-r-lg" role="alert">
-            <p class="font-bold mb-2">กรุณาตรวจสอบข้อมูล:</p>
-            <ul class="list-disc list-inside">
-                @foreach($errors->all() as $error)
-                    <li>{{ $error }}</li>
-                @endforeach
-            </ul>
+        <div class="tr-alert is-danger" role="alert">
+            <i class="fas fa-circle-exclamation"></i>
+            <div>ย้ายไม่สำเร็จ ตรวจข้อมูลอีกครั้ง<ul>@foreach($errors->all() as $message)<li>{{ $message }}</li>@endforeach</ul></div>
         </div>
     @endif
 
-    {{-- Info Card --}}
-    <div class="mb-6 bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-xl p-4">
-        <div class="flex items-start">
-            <svg class="w-6 h-6 text-blue-600 dark:text-blue-400 mr-3 mt-0.5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
-            </svg>
-            <div class="text-sm text-blue-800 dark:text-blue-200">
-                <p class="font-semibold mb-1">คำแนะนำการใช้งาน:</p>
-                <ul class="list-disc list-inside space-y-1">
-                    <li><strong>Unilevel:</strong> ย้าย Sponsor โดยตรง - จะอัพเดท path ของลูกทีมทั้งหมดอัตโนมัติ</li>
-                    <li><strong>Binary:</strong> ย้ายตำแหน่งใน Binary Tree - ต้องเลือกตำแหน่ง (ซ้าย/ขวา) ที่ว่าง</li>
-                    <li>สามารถย้ายทั้ง 2 แผนพร้อมกัน หรือเลือกย้ายเฉพาะแผนที่ต้องการ</li>
-                    <li>การย้ายจะส่งการแจ้งเตือนไปยังสมาชิกอัตโนมัติ</li>
-                </ul>
-            </div>
-        </div>
-    </div>
-
-    {{-- Main Form --}}
-    <form action="{{ route('admin.team-transfer.direct.process') }}" method="POST" class="space-y-6">
+    <form method="POST" action="{{ route('admin.team-transfer.direct.process') }}" class="grid gap-4 md:gap-5 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] items-start" :data-confirm="confirmText()" data-confirm-title="ยืนยันการย้ายทีม" data-confirm-ok="ย้ายทีม" @submit="submit($event)" @pageshow.window="busy = false">
         @csrf
+        <input type="hidden" name="member_id" :value="member ? member.id : ''">
 
-        {{-- Step 1: เลือกสมาชิกที่จะย้าย --}}
-        <div class="bg-white dark:bg-gray-800 rounded-xl shadow-lg border border-gray-200 dark:border-gray-700 overflow-hidden">
-            <div class="bg-gradient-to-r from-indigo-500 to-purple-500 px-6 py-4">
-                <h2 class="text-lg font-bold text-white flex items-center">
-                    <span class="w-8 h-8 bg-white/20 rounded-full flex items-center justify-center mr-3">1</span>
-                    เลือกสมาชิกที่ต้องการย้าย
-                </h2>
-            </div>
+        <div class="flex flex-col gap-4 min-w-0">
+            {{-- ===== 1. สมาชิกที่จะย้าย ===== --}}
+            <section class="tr-card tr-card-body" aria-labelledby="dt-member-h">
+                <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 mb-3 text-base font-bold [&>span]:flex [&>span]:items-center [&>span]:gap-2 [&>span>i]:text-tr-gold-ink [&>i]:text-tr-gold-ink [&>small]:text-xs [&>small]:font-medium [&>small]:text-tr-muted"><span id="dt-member-h"><span class="flex-none w-7 h-7 rounded-full grid place-items-center text-xs font-bold bg-tr-raised border border-tr-gold-line">1</span> สมาชิกที่จะย้าย</span></div>
 
-            <div class="p-6">
-                <div class="relative">
-                    <label for="member_search" class="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">
-                        ค้นหาสมาชิก (ชื่อ, อีเมล, หรือรหัสสมาชิก)
-                    </label>
-                    <input type="text"
-                           id="member_search"
-                           x-model="memberSearch"
-                           @input.debounce.300ms="searchMembers()"
-                           @focus="showMemberDropdown = true"
-                           @click.away="showMemberDropdown = false"
-                           class="w-full px-4 py-3 bg-gray-50 dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-xl focus:ring-2 focus:ring-indigo-500 dark:text-white"
-                           placeholder="พิมพ์เพื่อค้นหา..."
-                           autocomplete="off">
+                @include('admin.team-transfer.partials.member-picker', ['key' => 'member', 'label' => 'ค้นหาสมาชิก', 'placeholder' => 'ชื่อ · อีเมล · รหัสสมาชิก'])
 
-                    {{-- Search Results Dropdown --}}
-                    <div x-show="showMemberDropdown && memberResults.length > 0"
-                         x-transition
-                         class="absolute z-50 w-full mt-1 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl shadow-lg max-h-60 overflow-y-auto">
-                        <template x-for="result in memberResults" :key="result.id">
-                            <button type="button"
-                                    @click="selectMember(result)"
-                                    class="w-full px-4 py-3 text-left hover:bg-gray-100 dark:hover:bg-gray-700 transition border-b border-gray-100 dark:border-gray-700 last:border-0">
-                                <div class="flex items-center">
-                                    <div class="w-10 h-10 bg-gradient-to-br from-indigo-500 to-purple-500 rounded-full flex items-center justify-center text-white font-bold mr-3"
-                                         x-text="result.user_name ? result.user_name.charAt(0).toUpperCase() : '?'"></div>
-                                    <div>
-                                        <p class="font-semibold text-gray-900 dark:text-white" x-text="result.user_name"></p>
-                                        <p class="text-sm text-gray-500 dark:text-gray-400" x-text="result.member_code"></p>
-                                    </div>
+                <template x-if="member">
+                    <div class="flex flex-col gap-2.5">
+                        <div class="flex items-center gap-3 p-2.5 rounded-lg border border-tr-border [&.is-bad]:border-dashed [&.is-bad]:border-tr-danger [&.is-picked]:border-tr-gold-line is-picked">
+                            <span class="flex-none w-[38px] h-[38px] rounded-lg grid place-items-center font-bold text-white bg-[var(--ac,var(--tr-navy))] !w-16 !h-16 !text-2xl" :class="member.is_business ? '[--ac:var(--tr-violet-fill)]' : '[--ac:var(--tr-success-fill)]'" x-text="initial(member.user_name)" aria-hidden="true"></span>
+                            <div class="flex-1 min-w-0 [&>b]:block [&>b]:truncate [&>small]:block [&>small]:truncate [&>small]:text-xs [&>small]:text-tr-muted [&_b]:!whitespace-normal [&_small]:!whitespace-normal">
+                                <b x-text="member.user_name"></b>
+                                <small x-text="member.member_code + (member.user_email ? ' · ' + member.user_email : '')"></small>
+                                <span class="tr-pill" :class="member.is_business ? 'is-info' : 'is-success'" x-text="member.is_business ? 'นักธุรกิจ' : 'ผู้บริโภค'"></span>
+                            </div>
+                            <button type="button" class="tr-btn tr-btn-sm flex-none" @click="clear('member')"><i class="fas fa-rotate"></i> เปลี่ยน</button>
+                        </div>
+                        <ul class="list-none m-0 p-0 divide-y divide-tr-border [&>li]:flex [&>li]:items-center [&>li]:justify-between [&>li]:gap-2.5 [&>li]:py-2 [&>li.is-stack]:flex-col [&>li.is-stack]:items-stretch [&_.amt]:font-bold [&_.amt]:whitespace-nowrap [&_.amt]:text-right [&_.amt_small]:block [&_.amt_small]:text-xs [&_.amt_small]:text-tr-muted [&>li>span:first-child]:flex-none [&>li>span:first-child]:text-tr-muted [&>li>:last-child]:min-w-0 [&>li>:last-child]:text-right [&>li>:last-child]:break-words">
+                            <li><span><i class="fas fa-leaf text-tr-muted"></i> แม่ทีมตอนนี้ (ผังผู้บริโภค)</span><span x-text="member.sponsor_id ? member.sponsor_name + ' · ' + member.sponsor_code : 'ไม่มีแม่ทีม (บนสุดของผัง)'"></span></li>
+                            @if($binaryEnabled)
+                                <li><span><i class="fas fa-code-branch text-tr-muted"></i> แม่ทีมตอนนี้ (ผัง Binary)</span><span x-text="member.binary_parent_code ? member.binary_parent_name + ' · ' + member.binary_parent_code + ' ' + sideTh(member.binary_position) : 'ไม่มี (บนสุดของผัง)'"></span></li>
+                            @endif
+                        </ul>
+                        <p class="text-xs text-tr-muted" x-show="member.is_business">
+                            สมาชิกนี้เป็นนักธุรกิจ — ตำแหน่งในผังผู้บริหารไม่ย้ายตาม ถ้าต้องการย้ายแม่ในผังผู้บริหาร ไปที่
+                            <a class="tr-link inline-flex items-center gap-1.5 min-h-[32px] font-semibold" :href="memberUrl(member.id)">หน้ารายละเอียดสมาชิก</a>
+                        </p>
+                    </div>
+                </template>
+            </section>
+
+            {{-- ===== 2. แม่ทีมใหม่ในผังผู้บริโภค ===== --}}
+            <section class="tr-card tr-card-body border-t-[3px] border-t-tr-success-fill" aria-labelledby="dt-pv-h">
+                <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 mb-3 text-base font-bold [&>span]:flex [&>span]:items-center [&>span]:gap-2 [&>span>i]:text-tr-gold-ink [&>i]:text-tr-gold-ink [&>small]:text-xs [&>small]:font-medium [&>small]:text-tr-muted">
+                    <span id="dt-pv-h"><span class="flex-none w-7 h-7 rounded-full grid place-items-center text-xs font-bold bg-tr-raised border border-tr-gold-line">2</span> แม่ทีมใหม่ในผังผู้บริโภค</span>
+                    @if($binaryEnabled)
+                        <label class="flex items-center gap-2.5 min-h-[40px] cursor-pointer [&>input]:w-[18px] [&>input]:h-[18px]"><input type="checkbox" name="transfer_unilevel" value="1" x-model="moveConsumer"> <span>ย้ายในผังนี้</span></label>
+                    @else
+                        <input type="hidden" name="transfer_unilevel" value="1">
+                        <small>ลูกทีมทั้งสายย้ายตาม</small>
+                    @endif
+                </div>
+                <input type="hidden" name="new_unilevel_sponsor_id" :value="sponsor ? sponsor.id : ''" :disabled="!moveConsumer">
+
+                <fieldset class="border-0 m-0 min-w-0 disabled:opacity-50" :disabled="!member || !moveConsumer">
+                    <legend class="text-xs text-tr-muted" x-show="!member">เลือกสมาชิกที่จะย้ายก่อน</legend>
+                    @include('admin.team-transfer.partials.member-picker', ['key' => 'sponsor', 'label' => 'ค้นหาแม่ทีมใหม่', 'placeholder' => 'ชื่อ · อีเมล · รหัสสมาชิกของแม่ทีมใหม่'])
+
+                    <template x-if="sponsor">
+                        <div class="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2.5">
+                            <div class="flex items-center gap-3 p-2.5 rounded-lg border border-tr-border [&.is-bad]:border-dashed [&.is-bad]:border-tr-danger [&.is-picked]:border-tr-gold-line">
+                                <span class="flex-none w-[38px] h-[38px] rounded-lg grid place-items-center font-bold text-white bg-[var(--ac,var(--tr-navy))] [--ac:var(--tr-success-fill)]" x-text="member && member.sponsor_id ? initial(member.sponsor_name) : '–'" aria-hidden="true"></span>
+                                <div class="flex-1 min-w-0 [&>b]:block [&>b]:truncate [&>small]:block [&>small]:truncate [&>small]:text-xs [&>small]:text-tr-muted [&_b]:!whitespace-normal [&_small]:!whitespace-normal">
+                                    <small>แม่ทีมเดิม</small>
+                                    <b x-text="member && member.sponsor_id ? member.sponsor_name : 'ไม่มีแม่ทีม'"></b>
+                                    <small x-text="member && member.sponsor_code ? member.sponsor_code : 'บนสุดของผัง'"></small>
                                 </div>
-                            </button>
+                            </div>
+                            <i class="fas fa-arrow-right text-lg text-center text-tr-gold-ink" aria-label="ย้ายไป"></i>
+                            <div class="flex items-center gap-3 p-2.5 rounded-lg border border-tr-border [&.is-bad]:border-dashed [&.is-bad]:border-tr-danger [&.is-picked]:border-tr-gold-line is-picked">
+                                <span class="flex-none w-[38px] h-[38px] rounded-lg grid place-items-center font-bold text-white bg-[var(--ac,var(--tr-navy))]" :class="sponsor.is_business ? '[--ac:var(--tr-violet-fill)]' : '[--ac:var(--tr-success-fill)]'" x-text="initial(sponsor.user_name)" aria-hidden="true"></span>
+                                <div class="flex-1 min-w-0 [&>b]:block [&>b]:truncate [&>small]:block [&>small]:truncate [&>small]:text-xs [&>small]:text-tr-muted [&_b]:!whitespace-normal [&_small]:!whitespace-normal">
+                                    <small>แม่ทีมใหม่</small>
+                                    <b x-text="sponsor.user_name"></b>
+                                    <small x-text="sponsor.member_code"></small>
+                                </div>
+                                <button type="button" class="tr-btn tr-btn-sm flex-none" @click="clear('sponsor')" aria-label="เปลี่ยนแม่ทีมใหม่"><i class="fas fa-rotate"></i></button>
+                            </div>
+                        </div>
+                    </template>
+                    <p class="tr-help mt-3">แม่ทีมใหม่ต้องไม่ใช่ลูกทีมในสายของสมาชิกเอง — ระบบตรวจให้ตอนกดย้าย</p>
+                </fieldset>
+            </section>
+
+            @if($binaryEnabled)
+                {{-- ===== 3. ผัง Binary (เฉพาะเมื่อเปิดใช้) ===== --}}
+                <section class="tr-card tr-card-body border-t-[3px] border-t-tr-violet-fill" aria-labelledby="dt-bin-h">
+                    <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 mb-3 text-base font-bold [&>span]:flex [&>span]:items-center [&>span]:gap-2 [&>span>i]:text-tr-gold-ink [&>i]:text-tr-gold-ink [&>small]:text-xs [&>small]:font-medium [&>small]:text-tr-muted">
+                        <span id="dt-bin-h"><span class="flex-none w-7 h-7 rounded-full grid place-items-center text-xs font-bold bg-tr-raised border border-tr-gold-line">3</span> ตำแหน่งใหม่ในผัง Binary</span>
+                        <label class="flex items-center gap-2.5 min-h-[40px] cursor-pointer [&>input]:w-[18px] [&>input]:h-[18px]"><input type="checkbox" name="transfer_binary" value="1" x-model="moveBinary"> <span>ย้ายในผังนี้</span></label>
+                    </div>
+                    <input type="hidden" name="new_binary_parent_id" :value="parent ? parent.id : ''" :disabled="!moveBinary">
+
+                    <fieldset class="border-0 m-0 min-w-0 disabled:opacity-50" :disabled="!member || !moveBinary">
+                        @include('admin.team-transfer.partials.member-picker', ['key' => 'parent', 'label' => 'ค้นหาแม่ทีมใหม่ในผัง Binary', 'placeholder' => 'ชื่อ · อีเมล · รหัสสมาชิก'])
+
+                        <template x-if="parent">
+                            <div class="flex flex-col gap-2.5">
+                                <div class="flex items-center gap-3 p-2.5 rounded-lg border border-tr-border [&.is-bad]:border-dashed [&.is-bad]:border-tr-danger [&.is-picked]:border-tr-gold-line is-picked">
+                                    <span class="flex-none w-[38px] h-[38px] rounded-lg grid place-items-center font-bold text-white bg-[var(--ac,var(--tr-navy))]" :class="parent.is_business ? '[--ac:var(--tr-violet-fill)]' : '[--ac:var(--tr-success-fill)]'" x-text="initial(parent.user_name)" aria-hidden="true"></span>
+                                    <div class="flex-1 min-w-0 [&>b]:block [&>b]:truncate [&>small]:block [&>small]:truncate [&>small]:text-xs [&>small]:text-tr-muted [&_b]:!whitespace-normal [&_small]:!whitespace-normal">
+                                        <small>อยู่ใต้</small>
+                                        <b x-text="parent.user_name"></b>
+                                        <small x-text="parent.member_code"></small>
+                                    </div>
+                                    <button type="button" class="tr-btn tr-btn-sm flex-none" @click="clear('parent')" aria-label="เปลี่ยนแม่ทีมในผัง Binary"><i class="fas fa-rotate"></i></button>
+                                </div>
+                                <p class="text-xs text-tr-muted" x-show="posState === 'loading'"><i class="fas fa-spinner fa-spin"></i> กำลังตรวจขาที่ว่าง…</p>
+                                <p class="tr-error" x-show="posState === 'error'" role="alert">ตรวจขาที่ว่างไม่สำเร็จ — <button type="button" class="tr-btn tr-btn-sm" @click="loadPositions()">ลองอีกครั้ง</button></p>
+                                <div class="grid gap-2.5 grid-cols-[repeat(auto-fit,minmax(min(100%,200px),1fr))]" role="radiogroup" aria-label="เลือกขา">
+                                    @foreach(['left' => ['ขาซ้าย', 'fa-arrow-left'], 'right' => ['ขาขวา', 'fa-arrow-right']] as $side => [$sideLabel, $sideIcon])
+                                        <label class="flex gap-2.5 items-start p-3 rounded-lg border border-tr-border cursor-pointer has-[:checked]:border-tr-gold-line has-[:checked]:bg-tr-raised has-[:disabled]:opacity-50 [&_input]:mt-1 [&_b]:block [&_small]:block [&_small]:text-xs [&_small]:text-tr-muted">
+                                            <input type="radio" name="new_binary_position" value="{{ $side }}" x-model="position"
+                                                   :disabled="!moveBinary || posState !== 'ready' || !positions.{{ $side }}.available">
+                                            <span>
+                                                <b><i class="fas {{ $sideIcon }}"></i> {{ $sideLabel }}</b>
+                                                <small x-text="posState !== 'ready' ? '-' : (positions.{{ $side }}.available ? 'ว่าง' : 'มีคนอยู่แล้ว: ' + occupant('{{ $side }}'))"></small>
+                                            </span>
+                                        </label>
+                                    @endforeach
+                                </div>
+                            </div>
                         </template>
-                    </div>
-
-                    {{-- No Results --}}
-                    <div x-show="showMemberDropdown && memberSearch.length >= 2 && memberResults.length === 0 && !isSearching"
-                         class="absolute z-50 w-full mt-1 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl shadow-lg p-4 text-center text-gray-500 dark:text-gray-400">
-                        ไม่พบสมาชิกที่ค้นหา
-                    </div>
-                </div>
-
-                <input type="hidden" name="member_id" x-model="selectedMember.id">
-
-                {{-- Selected Member Display --}}
-                <div x-show="selectedMember.id" class="mt-4 p-4 bg-indigo-50 dark:bg-indigo-900/20 border border-indigo-200 dark:border-indigo-800 rounded-xl">
-                    <div class="flex items-center justify-between">
-                        <div class="flex items-center">
-                            <div class="w-14 h-14 bg-gradient-to-br from-indigo-500 to-purple-500 rounded-full flex items-center justify-center text-white text-xl font-bold mr-4"
-                                 x-text="selectedMember.user_name ? selectedMember.user_name.charAt(0).toUpperCase() : ''"></div>
-                            <div>
-                                <p class="text-lg font-bold text-gray-900 dark:text-white" x-text="selectedMember.user_name"></p>
-                                <p class="text-sm text-gray-600 dark:text-gray-400">
-                                    รหัส: <span class="font-mono" x-text="selectedMember.member_code"></span>
-                                </p>
-                            </div>
-                        </div>
-                        <button type="button"
-                                @click="clearMember()"
-                                class="text-red-500 hover:text-red-700 dark:text-red-400 dark:hover:text-red-300">
-                            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
-                            </svg>
-                        </button>
-                    </div>
-
-                    {{-- Current Position Info --}}
-                    <div x-show="selectedMember.id" class="mt-4 grid md:grid-cols-2 gap-4">
-                        <div class="bg-white dark:bg-gray-800 rounded-lg p-3 border border-gray-200 dark:border-gray-700">
-                            <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase mb-1">Unilevel Sponsor ปัจจุบัน</p>
-                            <p class="text-sm font-medium text-gray-900 dark:text-white" x-text="selectedMember.current_unilevel_sponsor || 'ไม่มี (Root)'"></p>
-                        </div>
-                        <div class="bg-white dark:bg-gray-800 rounded-lg p-3 border border-gray-200 dark:border-gray-700">
-                            <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase mb-1">Binary Parent ปัจจุบัน</p>
-                            <p class="text-sm font-medium text-gray-900 dark:text-white" x-text="selectedMember.current_binary_parent || 'ไม่มี (Root)'"></p>
-                            <p class="text-xs text-gray-500 dark:text-gray-400" x-show="selectedMember.current_binary_position">
-                                ตำแหน่ง: <span x-text="selectedMember.current_binary_position === 'left' ? 'ซ้าย' : 'ขวา'"></span>
-                            </p>
-                        </div>
-                    </div>
-                </div>
-            </div>
+                    </fieldset>
+                </section>
+            @endif
         </div>
 
-        {{-- Step 2: Unilevel Transfer --}}
-        <div class="bg-white dark:bg-gray-800 rounded-xl shadow-lg border border-gray-200 dark:border-gray-700 overflow-hidden"
-             :class="{ 'opacity-50 pointer-events-none': !selectedMember.id }">
-            <div class="bg-gradient-to-r from-green-500 to-teal-500 px-6 py-4">
-                <div class="flex items-center justify-between">
-                    <h2 class="text-lg font-bold text-white flex items-center">
-                        <span class="w-8 h-8 bg-white/20 rounded-full flex items-center justify-center mr-3">2</span>
-                        ย้าย Unilevel (Sponsor)
-                    </h2>
-                    <label class="flex items-center cursor-pointer">
-                        <input type="checkbox"
-                               name="transfer_unilevel"
-                               value="1"
-                               x-model="transferUnilevel"
-                               class="sr-only peer">
-                        <div class="relative w-11 h-6 bg-white/30 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-green-300 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-white/60"></div>
-                        <span class="ml-2 text-white font-medium">เปิดใช้งาน</span>
-                    </label>
-                </div>
-            </div>
+        <div class="flex flex-col gap-4 min-w-0">
+            {{-- ===== หมายเหตุ + ยืนยัน ===== --}}
+            <section class="tr-card tr-card-body space-y-4" aria-labelledby="dt-go-h">
+                <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 mb-3 text-base font-bold [&>span]:flex [&>span]:items-center [&>span]:gap-2 [&>span>i]:text-tr-gold-ink [&>i]:text-tr-gold-ink [&>small]:text-xs [&>small]:font-medium [&>small]:text-tr-muted"><span id="dt-go-h"><span class="flex-none w-7 h-7 rounded-full grid place-items-center text-xs font-bold bg-tr-raised border border-tr-gold-line">{{ $noteStep }}</span> ตรวจแล้วย้าย</span></div>
 
-            <div class="p-6" x-show="transferUnilevel" x-transition>
-                <div class="relative">
-                    <label for="unilevel_search" class="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">
-                        ค้นหา Sponsor ใหม่
-                    </label>
-                    <input type="text"
-                           id="unilevel_search"
-                           x-model="unilevelSearch"
-                           @input.debounce.300ms="searchUnilevelSponsor()"
-                           @focus="showUnilevelDropdown = true"
-                           @click.away="showUnilevelDropdown = false"
-                           class="w-full px-4 py-3 bg-gray-50 dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-xl focus:ring-2 focus:ring-green-500 dark:text-white"
-                           placeholder="พิมพ์เพื่อค้นหา Sponsor ใหม่..."
-                           autocomplete="off"
-                           :disabled="!transferUnilevel">
+                <ul class="list-none m-0 p-0 divide-y divide-tr-border [&>li]:flex [&>li]:items-center [&>li]:justify-between [&>li]:gap-2.5 [&>li]:py-2 [&>li.is-stack]:flex-col [&>li.is-stack]:items-stretch [&_.amt]:font-bold [&_.amt]:whitespace-nowrap [&_.amt]:text-right [&_.amt_small]:block [&_.amt_small]:text-xs [&_.amt_small]:text-tr-muted [&>li>span:first-child]:flex-none [&>li>span:first-child]:text-tr-muted [&>li>:last-child]:min-w-0 [&>li>:last-child]:text-right [&>li>:last-child]:break-words">
+                    <li><span>สมาชิก</span><span x-text="member ? member.user_name + ' · ' + member.member_code : 'ยังไม่เลือก'"></span></li>
+                    <li><span>ผังผู้บริโภค</span><span x-text="!moveConsumer ? 'ไม่ย้าย' : (sponsor ? 'ไปอยู่ใต้ ' + sponsor.user_name + ' · ' + sponsor.member_code : 'ยังไม่เลือกแม่ทีมใหม่')"></span></li>
+                    @if($binaryEnabled)
+                        <li><span>ผัง Binary</span><span x-text="!moveBinary ? 'ไม่ย้าย' : (parent ? 'ไปอยู่ใต้ ' + parent.user_name + ' ' + (sideTh(position) || '(ยังไม่เลือกขา)') : 'ยังไม่เลือก')"></span></li>
+                    @endif
+                    <li><span>ผังผู้บริหาร</span><span>ไม่เปลี่ยน</span></li>
+                </ul>
 
-                    {{-- Search Results Dropdown --}}
-                    <div x-show="showUnilevelDropdown && unilevelResults.length > 0"
-                         x-transition
-                         class="absolute z-50 w-full mt-1 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl shadow-lg max-h-60 overflow-y-auto">
-                        <template x-for="result in unilevelResults" :key="result.id">
-                            <button type="button"
-                                    @click="selectUnilevelSponsor(result)"
-                                    class="w-full px-4 py-3 text-left hover:bg-gray-100 dark:hover:bg-gray-700 transition border-b border-gray-100 dark:border-gray-700 last:border-0">
-                                <div class="flex items-center">
-                                    <div class="w-10 h-10 bg-gradient-to-br from-green-500 to-teal-500 rounded-full flex items-center justify-center text-white font-bold mr-3"
-                                         x-text="result.user_name ? result.user_name.charAt(0).toUpperCase() : '?'"></div>
-                                    <div>
-                                        <p class="font-semibold text-gray-900 dark:text-white" x-text="result.user_name"></p>
-                                        <p class="text-sm text-gray-500 dark:text-gray-400" x-text="result.member_code"></p>
-                                    </div>
-                                </div>
-                            </button>
-                        </template>
-                    </div>
+                <div class="tr-alert is-warning" role="note">
+                    <i class="fas fa-triangle-exclamation"></i>
+                    <ul>
+                        <li>มีผลทันที — ย้อนกลับต้องย้ายกลับเองที่หน้านี้</li>
+                        <li>ลูกทีมของสมาชิกในผังผู้บริโภคย้ายตามไปทั้งสาย</li>
+                        <li>คอม PV ที่เกิดไปแล้วไม่ถูกคำนวณใหม่ · ออเดอร์หลังจากนี้คิดตามผังใหม่</li>
+                        <li>ระบบส่ง LINE แจ้งสมาชิกที่ถูกย้าย 1 ข้อความ</li>
+                    </ul>
                 </div>
 
-                <input type="hidden" name="new_unilevel_sponsor_id" x-model="selectedUnilevelSponsor.id">
+                <label class="flex flex-col gap-1.5 min-w-0">
+                    <span class="tr-label">หมายเหตุ (ไม่บังคับ)</span>
+                    <textarea name="admin_notes" rows="3" maxlength="1000" class="tr-textarea" placeholder="เหตุผลที่ย้าย — เก็บไว้ในบันทึกระบบ สมาชิกไม่เห็น">{{ old('admin_notes') }}</textarea>
+                    @error('admin_notes')<span class="tr-error">{{ $message }}</span>@enderror
+                </label>
 
-                {{-- Selected Sponsor Display --}}
-                <div x-show="selectedUnilevelSponsor.id" class="mt-4 p-4 bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-800 rounded-xl">
-                    <div class="flex items-center justify-between">
-                        <div class="flex items-center">
-                            <div class="w-12 h-12 bg-gradient-to-br from-green-500 to-teal-500 rounded-full flex items-center justify-center text-white font-bold mr-3"
-                                 x-text="selectedUnilevelSponsor.user_name ? selectedUnilevelSponsor.user_name.charAt(0).toUpperCase() : ''"></div>
-                            <div>
-                                <p class="font-bold text-gray-900 dark:text-white" x-text="selectedUnilevelSponsor.user_name"></p>
-                                <p class="text-sm text-gray-600 dark:text-gray-400" x-text="selectedUnilevelSponsor.member_code"></p>
-                            </div>
-                        </div>
-                        <button type="button"
-                                @click="clearUnilevelSponsor()"
-                                class="text-red-500 hover:text-red-700 dark:text-red-400 dark:hover:text-red-300">
-                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
-                            </svg>
-                        </button>
-                    </div>
+                <ul class="space-y-2 [&>li]:flex [&>li]:gap-2 [&>li]:items-start [&>li>i]:mt-1 [&>li>i]:text-tr-success" x-show="problems.length > 0" aria-live="polite">
+                    <template x-for="text in problems" :key="text">
+                        <li><i class="fas fa-circle-info text-tr-muted"></i><span x-text="text"></span></li>
+                    </template>
+                </ul>
+
+                <div class="flex flex-wrap gap-2">
+                    <button type="submit" class="tr-btn tr-btn-primary" :disabled="busy || problems.length > 0">
+                        <i class="fas" :class="busy ? 'fa-spinner fa-spin' : 'fa-right-left'"></i>
+                        <span x-text="busy ? 'กำลังย้ายทีม…' : 'ย้ายทีม'">ย้ายทีม</span>
+                    </button>
+                    <a href="{{ route('admin.team-transfer.index') }}" class="tr-btn">ยกเลิก</a>
                 </div>
-            </div>
-
-            <div class="p-6 text-center text-gray-500 dark:text-gray-400" x-show="!transferUnilevel">
-                <p>เปิดสวิตช์เพื่อย้าย Sponsor ใน Unilevel</p>
-            </div>
-        </div>
-
-        {{-- Step 3: Binary Transfer --}}
-        <div class="bg-white dark:bg-gray-800 rounded-xl shadow-lg border border-gray-200 dark:border-gray-700 overflow-hidden"
-             :class="{ 'opacity-50 pointer-events-none': !selectedMember.id }">
-            <div class="bg-gradient-to-r from-purple-500 to-pink-500 px-6 py-4">
-                <div class="flex items-center justify-between">
-                    <h2 class="text-lg font-bold text-white flex items-center">
-                        <span class="w-8 h-8 bg-white/20 rounded-full flex items-center justify-center mr-3">3</span>
-                        ย้าย Binary (ตำแหน่งซ้าย/ขวา)
-                    </h2>
-                    <label class="flex items-center cursor-pointer">
-                        <input type="checkbox"
-                               name="transfer_binary"
-                               value="1"
-                               x-model="transferBinary"
-                               class="sr-only peer">
-                        <div class="relative w-11 h-6 bg-white/30 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-purple-300 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-white/60"></div>
-                        <span class="ml-2 text-white font-medium">เปิดใช้งาน</span>
-                    </label>
-                </div>
-            </div>
-
-            <div class="p-6" x-show="transferBinary" x-transition>
-                <div class="space-y-4">
-                    {{-- Binary Parent Search --}}
-                    <div class="relative">
-                        <label for="binary_search" class="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">
-                            ค้นหา Binary Parent ใหม่
-                        </label>
-                        <input type="text"
-                               id="binary_search"
-                               x-model="binarySearch"
-                               @input.debounce.300ms="searchBinaryParent()"
-                               @focus="showBinaryDropdown = true"
-                               @click.away="showBinaryDropdown = false"
-                               class="w-full px-4 py-3 bg-gray-50 dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-xl focus:ring-2 focus:ring-purple-500 dark:text-white"
-                               placeholder="พิมพ์เพื่อค้นหา Binary Parent ใหม่..."
-                               autocomplete="off"
-                               :disabled="!transferBinary">
-
-                        {{-- Search Results Dropdown --}}
-                        <div x-show="showBinaryDropdown && binaryResults.length > 0"
-                             x-transition
-                             class="absolute z-50 w-full mt-1 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl shadow-lg max-h-60 overflow-y-auto">
-                            <template x-for="result in binaryResults" :key="result.id">
-                                <button type="button"
-                                        @click="selectBinaryParent(result)"
-                                        class="w-full px-4 py-3 text-left hover:bg-gray-100 dark:hover:bg-gray-700 transition border-b border-gray-100 dark:border-gray-700 last:border-0">
-                                    <div class="flex items-center">
-                                        <div class="w-10 h-10 bg-gradient-to-br from-purple-500 to-pink-500 rounded-full flex items-center justify-center text-white font-bold mr-3"
-                                             x-text="result.user_name ? result.user_name.charAt(0).toUpperCase() : '?'"></div>
-                                        <div>
-                                            <p class="font-semibold text-gray-900 dark:text-white" x-text="result.user_name"></p>
-                                            <p class="text-sm text-gray-500 dark:text-gray-400" x-text="result.member_code"></p>
-                                        </div>
-                                    </div>
-                                </button>
-                            </template>
-                        </div>
-                    </div>
-
-                    <input type="hidden" name="new_binary_parent_id" x-model="selectedBinaryParent.id">
-
-                    {{-- Selected Binary Parent Display --}}
-                    <div x-show="selectedBinaryParent.id" class="p-4 bg-purple-50 dark:bg-purple-900/20 border border-purple-200 dark:border-purple-800 rounded-xl">
-                        <div class="flex items-center justify-between mb-4">
-                            <div class="flex items-center">
-                                <div class="w-12 h-12 bg-gradient-to-br from-purple-500 to-pink-500 rounded-full flex items-center justify-center text-white font-bold mr-3"
-                                     x-text="selectedBinaryParent.user_name ? selectedBinaryParent.user_name.charAt(0).toUpperCase() : ''"></div>
-                                <div>
-                                    <p class="font-bold text-gray-900 dark:text-white" x-text="selectedBinaryParent.user_name"></p>
-                                    <p class="text-sm text-gray-600 dark:text-gray-400" x-text="selectedBinaryParent.member_code"></p>
-                                </div>
-                            </div>
-                            <button type="button"
-                                    @click="clearBinaryParent()"
-                                    class="text-red-500 hover:text-red-700 dark:text-red-400 dark:hover:text-red-300">
-                                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
-                                </svg>
-                            </button>
-                        </div>
-
-                        {{-- Binary Position Selection --}}
-                        <div class="grid grid-cols-2 gap-4">
-                            {{-- Left Position --}}
-                            <label class="relative cursor-pointer" :class="{ 'opacity-50 cursor-not-allowed': !binaryPositions.left.available }">
-                                <input type="radio"
-                                       name="new_binary_position"
-                                       value="left"
-                                       x-model="selectedBinaryPosition"
-                                       class="sr-only peer"
-                                       :disabled="!binaryPositions.left.available">
-                                <div class="p-4 border-2 rounded-xl transition-all"
-                                     :class="selectedBinaryPosition === 'left' ? 'border-purple-500 bg-purple-100 dark:bg-purple-900/40' : 'border-gray-300 dark:border-gray-600 hover:border-purple-300 dark:hover:border-purple-700'">
-                                    <div class="flex items-center justify-center mb-2">
-                                        <svg class="w-8 h-8" :class="binaryPositions.left.available ? 'text-purple-600 dark:text-purple-400' : 'text-gray-400'" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 19l-7-7 7-7m8 14l-7-7 7-7"/>
-                                        </svg>
-                                    </div>
-                                    <p class="text-center font-semibold text-gray-900 dark:text-white">ตำแหน่งซ้าย</p>
-                                    <p class="text-center text-xs mt-1"
-                                       :class="binaryPositions.left.available ? 'text-green-600 dark:text-green-400' : 'text-red-600 dark:text-red-400'">
-                                        <span x-show="binaryPositions.left.available">ว่าง</span>
-                                        <span x-show="!binaryPositions.left.available">ไม่ว่าง - <span x-text="binaryPositions.left.occupied_by?.user_name"></span></span>
-                                    </p>
-                                </div>
-                            </label>
-
-                            {{-- Right Position --}}
-                            <label class="relative cursor-pointer" :class="{ 'opacity-50 cursor-not-allowed': !binaryPositions.right.available }">
-                                <input type="radio"
-                                       name="new_binary_position"
-                                       value="right"
-                                       x-model="selectedBinaryPosition"
-                                       class="sr-only peer"
-                                       :disabled="!binaryPositions.right.available">
-                                <div class="p-4 border-2 rounded-xl transition-all"
-                                     :class="selectedBinaryPosition === 'right' ? 'border-purple-500 bg-purple-100 dark:bg-purple-900/40' : 'border-gray-300 dark:border-gray-600 hover:border-purple-300 dark:hover:border-purple-700'">
-                                    <div class="flex items-center justify-center mb-2">
-                                        <svg class="w-8 h-8" :class="binaryPositions.right.available ? 'text-purple-600 dark:text-purple-400' : 'text-gray-400'" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 5l7 7-7 7M5 5l7 7-7 7"/>
-                                        </svg>
-                                    </div>
-                                    <p class="text-center font-semibold text-gray-900 dark:text-white">ตำแหน่งขวา</p>
-                                    <p class="text-center text-xs mt-1"
-                                       :class="binaryPositions.right.available ? 'text-green-600 dark:text-green-400' : 'text-red-600 dark:text-red-400'">
-                                        <span x-show="binaryPositions.right.available">ว่าง</span>
-                                        <span x-show="!binaryPositions.right.available">ไม่ว่าง - <span x-text="binaryPositions.right.occupied_by?.user_name"></span></span>
-                                    </p>
-                                </div>
-                            </label>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            <div class="p-6 text-center text-gray-500 dark:text-gray-400" x-show="!transferBinary">
-                <p>เปิดสวิตช์เพื่อย้ายตำแหน่งใน Binary Tree</p>
-            </div>
-        </div>
-
-        {{-- Step 4: หมายเหตุ --}}
-        <div class="bg-white dark:bg-gray-800 rounded-xl shadow-lg border border-gray-200 dark:border-gray-700 overflow-hidden"
-             :class="{ 'opacity-50 pointer-events-none': !selectedMember.id }">
-            <div class="bg-gradient-to-r from-gray-500 to-gray-600 px-6 py-4">
-                <h2 class="text-lg font-bold text-white flex items-center">
-                    <span class="w-8 h-8 bg-white/20 rounded-full flex items-center justify-center mr-3">4</span>
-                    หมายเหตุ (ไม่บังคับ)
-                </h2>
-            </div>
-
-            <div class="p-6">
-                <textarea name="admin_notes"
-                          rows="3"
-                          class="w-full px-4 py-3 bg-gray-50 dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-xl focus:ring-2 focus:ring-gray-500 dark:text-white"
-                          placeholder="เหตุผลในการย้าย หรือหมายเหตุอื่นๆ..."
-                          maxlength="1000">{{ old('admin_notes') }}</textarea>
-            </div>
-        </div>
-
-        {{-- Submit Button --}}
-        <div class="flex justify-end gap-4">
-            <a href="{{ route('admin.team-transfer.index') }}"
-               class="px-6 py-3 bg-gray-100 dark:bg-gray-700 hover:bg-gray-200 dark:hover:bg-gray-600 text-gray-700 dark:text-gray-300 font-semibold rounded-xl transition">
-                ยกเลิก
-            </a>
-            <button type="submit"
-                    class="px-8 py-3 bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-700 hover:to-purple-700 text-white font-bold rounded-xl shadow-lg hover:shadow-xl transition transform hover:scale-105 disabled:opacity-50 disabled:cursor-not-allowed disabled:transform-none"
-                    :disabled="!canSubmit">
-                <svg class="w-5 h-5 inline-block mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/>
-                </svg>
-                ดำเนินการย้ายทีม
-            </button>
+            </section>
         </div>
     </form>
 </div>
+@endsection
 
 @push('scripts')
 <script>
-function directTransferApp() {
-    return {
-        // Member selection
-        memberSearch: '',
-        memberResults: [],
-        showMemberDropdown: false,
-        isSearching: false,
-        selectedMember: {
-            id: {{ $selectedMember->id ?? 'null' }},
-            member_code: '{{ $selectedMember->member_code ?? '' }}',
-            user_name: '{{ $selectedMember->user->name ?? '' }}',
-            current_unilevel_sponsor: '{{ $selectedMember?->unilevelSponsor?->user?->name ?? '' }}',
-            current_binary_parent: '{{ $selectedMember?->binaryParent?->user?->name ?? '' }}',
-            current_binary_position: '{{ $selectedMember?->binary_position ?? '' }}'
-        },
+    /**
+     * หน้าย้ายทีมโดยตรง — เลือกสมาชิก / แม่ทีมใหม่ (ผังผู้บริโภค) / แม่ทีม Binary แล้วส่งฟอร์มปกติ
+     * cfg: binary (เปิดผัง Binary ไหม) · searchUrl · positionsUrl (มี __ID__) · picked (ค่าที่เลือกไว้จากเซิร์ฟเวอร์)
+     */
+    function mldDirectTransfer(cfg) {
+        const picked = cfg.picked || {};
+        const blankPositions = () => ({ left: { available: false, occupied_by: null }, right: { available: false, occupied_by: null } });
+        const box = () => ({ q: '', results: [], state: 'idle', seq: 0 });
+        const headers = { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' };
 
-        // Unilevel transfer
-        transferUnilevel: false,
-        unilevelSearch: '',
-        unilevelResults: [],
-        showUnilevelDropdown: false,
-        selectedUnilevelSponsor: { id: null, member_code: '', user_name: '' },
+        return {
+            member: picked.member || null,
+            sponsor: picked.sponsor || null,
+            parent: cfg.binary ? (picked.binaryParent || null) : null,
+            position: cfg.binary ? (picked.binaryPosition || '') : '',
+            // ปิด Binary → ย้ายผังผู้บริโภคเสมอ
+            moveConsumer: cfg.binary ? !!picked.moveConsumer : true,
+            moveBinary: cfg.binary && !!picked.moveBinary,
+            positions: blankPositions(),
+            posState: 'idle', // idle | loading | ready | error
+            busy: false,
+            boxes: { member: box(), sponsor: box(), parent: box() },
 
-        // Binary transfer
-        transferBinary: false,
-        binarySearch: '',
-        binaryResults: [],
-        showBinaryDropdown: false,
-        selectedBinaryParent: { id: null, member_code: '', user_name: '' },
-        selectedBinaryPosition: '',
-        binaryPositions: {
-            left: { available: true, occupied_by: null },
-            right: { available: true, occupied_by: null }
-        },
+            init() {
+                if (this.parent) this.loadPositions();
+            },
 
-        get canSubmit() {
-            if (!this.selectedMember.id) return false;
-            if (!this.transferUnilevel && !this.transferBinary) return false;
-            if (this.transferUnilevel && !this.selectedUnilevelSponsor.id) return false;
-            if (this.transferBinary && (!this.selectedBinaryParent.id || !this.selectedBinaryPosition)) return false;
-            return true;
-        },
+            initial(name) {
+                const first = Array.from(String(name || '').trim())[0];
+                return first ? first.toUpperCase() : '?';
+            },
+            sideTh(side) {
+                return side === 'left' ? 'ขาซ้าย' : (side === 'right' ? 'ขาขวา' : '');
+            },
+            memberUrl(id) {
+                return @js(route('admin.mlm.members.show', '__ID__')).replace('__ID__', encodeURIComponent(id));
+            },
+            occupant(side) {
+                const o = this.positions[side] && this.positions[side].occupied_by;
+                return o ? (o.user_name || o.member_code || '') : '';
+            },
+            // แม่ทีมใหม่ต้องไม่ใช่ตัวสมาชิกเอง (API ตัดออกให้แล้ว แต่กันไว้อีกชั้นตอนเลือกสมาชิกทีหลัง)
+            isSelf(key, row) {
+                return key !== 'member' && !!this.member && row.id === this.member.id;
+            },
 
-        async searchMembers() {
-            if (this.memberSearch.length < 2) {
-                this.memberResults = [];
-                return;
-            }
-
-            this.isSearching = true;
-            try {
-                const response = await fetch(`{{ route('admin.team-transfer.direct.search-members') }}?q=${encodeURIComponent(this.memberSearch)}`);
-                this.memberResults = await response.json();
-            } catch (e) {
-                console.error('Search error:', e);
-                this.memberResults = [];
-            }
-            this.isSearching = false;
-        },
-
-        selectMember(result) {
-            this.selectedMember = {
-                id: result.id,
-                member_code: result.member_code,
-                user_name: result.user_name,
-                current_unilevel_sponsor: '',
-                current_binary_parent: '',
-                current_binary_position: ''
-            };
-            this.memberSearch = result.display;
-            this.showMemberDropdown = false;
-
-            // Reset selections
-            this.clearUnilevelSponsor();
-            this.clearBinaryParent();
-
-            // Load current member data
-            this.loadMemberDetails(result.id);
-        },
-
-        async loadMemberDetails(memberId) {
-            // We would need an API endpoint to get full member details
-            // For now, the user can see after the form reloads
-        },
-
-        clearMember() {
-            this.selectedMember = { id: null, member_code: '', user_name: '', current_unilevel_sponsor: '', current_binary_parent: '', current_binary_position: '' };
-            this.memberSearch = '';
-            this.transferUnilevel = false;
-            this.transferBinary = false;
-            this.clearUnilevelSponsor();
-            this.clearBinaryParent();
-        },
-
-        async searchUnilevelSponsor() {
-            if (this.unilevelSearch.length < 2) {
-                this.unilevelResults = [];
-                return;
-            }
-
-            try {
-                const response = await fetch(`{{ route('admin.team-transfer.direct.search-members') }}?q=${encodeURIComponent(this.unilevelSearch)}&exclude_id=${this.selectedMember.id}`);
-                this.unilevelResults = await response.json();
-            } catch (e) {
-                console.error('Search error:', e);
-                this.unilevelResults = [];
-            }
-        },
-
-        selectUnilevelSponsor(result) {
-            this.selectedUnilevelSponsor = {
-                id: result.id,
-                member_code: result.member_code,
-                user_name: result.user_name
-            };
-            this.unilevelSearch = result.display;
-            this.showUnilevelDropdown = false;
-        },
-
-        clearUnilevelSponsor() {
-            this.selectedUnilevelSponsor = { id: null, member_code: '', user_name: '' };
-            this.unilevelSearch = '';
-        },
-
-        async searchBinaryParent() {
-            if (this.binarySearch.length < 2) {
-                this.binaryResults = [];
-                return;
-            }
-
-            try {
-                const response = await fetch(`{{ route('admin.team-transfer.direct.search-members') }}?q=${encodeURIComponent(this.binarySearch)}&exclude_id=${this.selectedMember.id}`);
-                this.binaryResults = await response.json();
-            } catch (e) {
-                console.error('Search error:', e);
-                this.binaryResults = [];
-            }
-        },
-
-        selectBinaryParent(result) {
-            this.selectedBinaryParent = {
-                id: result.id,
-                member_code: result.member_code,
-                user_name: result.user_name
-            };
-            this.binarySearch = result.display;
-            this.showBinaryDropdown = false;
-            this.selectedBinaryPosition = '';
-
-            // Load available positions
-            this.loadBinaryPositions(result.id);
-        },
-
-        async loadBinaryPositions(parentId) {
-            try {
-                const response = await fetch(`{{ url('admin/team-transfer/direct/binary-positions') }}/${parentId}`);
-                const data = await response.json();
-                this.binaryPositions = data;
-
-                // Auto-select if only one position available
-                if (data.left.available && !data.right.available) {
-                    this.selectedBinaryPosition = 'left';
-                } else if (data.right.available && !data.left.available) {
-                    this.selectedBinaryPosition = 'right';
+            async search(key) {
+                const b = this.boxes[key];
+                const q = b.q.trim();
+                const seq = ++b.seq;
+                if (Array.from(q).length < 2) { b.results = []; b.state = 'idle'; return; }
+                b.state = 'loading';
+                const params = new URLSearchParams({ q });
+                if (key !== 'member' && this.member) params.set('exclude_id', this.member.id);
+                try {
+                    const res = await fetch(cfg.searchUrl + '?' + params.toString(), { headers, credentials: 'same-origin' });
+                    if (!res.ok) throw new Error('HTTP ' + res.status);
+                    const data = await res.json();
+                    if (seq !== b.seq) return; // คำค้นเปลี่ยนไปแล้ว ทิ้งผลเก่า
+                    b.results = Array.isArray(data) ? data : [];
+                    b.state = b.results.length ? 'done' : 'empty';
+                } catch (e) {
+                    if (seq !== b.seq) return;
+                    b.results = [];
+                    b.state = 'error';
                 }
-            } catch (e) {
-                console.error('Load positions error:', e);
-            }
-        },
+            },
 
-        clearBinaryParent() {
-            this.selectedBinaryParent = { id: null, member_code: '', user_name: '' };
-            this.binarySearch = '';
-            this.selectedBinaryPosition = '';
-            this.binaryPositions = {
-                left: { available: true, occupied_by: null },
-                right: { available: true, occupied_by: null }
-            };
-        }
+            pick(key, row) {
+                const b = this.boxes[key];
+                b.seq++; b.q = ''; b.results = []; b.state = 'idle';
+                if (key === 'member') {
+                    this.member = row;
+                    // เลือกสมาชิกใหม่ที่บังเอิญเป็นแม่ทีมที่เลือกไว้ → ล้างช่องนั้น
+                    if (this.sponsor && this.sponsor.id === row.id) this.sponsor = null;
+                    if (this.parent && this.parent.id === row.id) this.clear('parent', false);
+                } else if (key === 'sponsor') {
+                    this.sponsor = row;
+                } else {
+                    this.parent = row;
+                    this.position = '';
+                    this.loadPositions();
+                }
+            },
+
+            // ล้างค่าที่เลือก · focus = ย้ายเคอร์เซอร์ไปช่องค้นหาของช่องนั้น (เฉพาะตอนแอดมินกด "เปลี่ยน" เอง)
+            clear(key, focus = true) {
+                this[key] = null;
+                if (key === 'parent') { this.position = ''; this.positions = blankPositions(); this.posState = 'idle'; }
+                if (!focus) return;
+                this.$nextTick(() => {
+                    const input = document.querySelector('[data-picker="' + key + '"]');
+                    if (input) input.focus();
+                });
+            },
+
+            async loadPositions() {
+                const id = this.parent && this.parent.id;
+                if (!id) return;
+                this.posState = 'loading';
+                this.positions = blankPositions();
+                try {
+                    const res = await fetch(cfg.positionsUrl.replace('__ID__', encodeURIComponent(id)), { headers, credentials: 'same-origin' });
+                    if (!res.ok) throw new Error('HTTP ' + res.status);
+                    const data = await res.json();
+                    if (!this.parent || this.parent.id !== id) return; // เปลี่ยนแม่ทีมไปแล้ว
+                    this.positions = {
+                        left: { available: !!(data.left && data.left.available), occupied_by: data.left ? data.left.occupied_by : null },
+                        right: { available: !!(data.right && data.right.available), occupied_by: data.right ? data.right.occupied_by : null },
+                    };
+                    this.posState = 'ready';
+                    if (this.position && !this.positions[this.position].available) this.position = '';
+                    if (!this.position) {
+                        if (this.positions.left.available && !this.positions.right.available) this.position = 'left';
+                        else if (this.positions.right.available && !this.positions.left.available) this.position = 'right';
+                    }
+                } catch (e) {
+                    if (this.parent && this.parent.id === id) this.posState = 'error';
+                }
+            },
+
+            // เหตุที่ยังกดย้ายไม่ได้ (ว่าง = พร้อม)
+            get problems() {
+                const list = [];
+                if (!this.member) list.push('เลือกสมาชิกที่จะย้าย');
+                if (cfg.binary && !this.moveConsumer && !this.moveBinary) list.push('ติ๊กอย่างน้อย 1 อย่าง: ย้ายในผังผู้บริโภค หรือผัง Binary');
+                if (this.moveConsumer) {
+                    if (!this.sponsor) list.push('เลือกแม่ทีมใหม่ในผังผู้บริโภค');
+                    else if (this.member && this.sponsor.id === this.member.id) list.push('แม่ทีมใหม่ต้องไม่ใช่ตัวสมาชิกเอง');
+                    else if (this.member && this.member.sponsor_id === this.sponsor.id) list.push('แม่ทีมใหม่คือแม่ทีมเดิม — ไม่ต้องย้าย');
+                }
+                if (cfg.binary && this.moveBinary) {
+                    if (!this.parent) list.push('เลือกแม่ทีมใหม่ในผัง Binary');
+                    else if (this.member && this.parent.id === this.member.id) list.push('แม่ทีมในผัง Binary ต้องไม่ใช่ตัวสมาชิกเอง');
+                    else if (!this.position) list.push(this.posState === 'ready' && !this.positions.left.available && !this.positions.right.available
+                        ? 'แม่ทีมนี้เต็มทั้งสองขาในผัง Binary — เลือกคนอื่น'
+                        : 'เลือกขาซ้ายหรือขาขวาในผัง Binary');
+                }
+                return list;
+            },
+
+            submit(event) {
+                if (this.busy || this.problems.length > 0) { event.preventDefault(); return; }
+                this.busy = true;
+            },
+
+            // ข้อความในกล่องยืนยัน — ว่างเมื่อข้อมูลยังไม่ครบ (ปุ่มย้ายถูกปิดอยู่แล้ว)
+            confirmText() {
+                if (this.problems.length > 0 || !this.member) return '';
+                const lines = ['ยืนยันย้ายทีมของ ' + this.member.user_name + ' (' + this.member.member_code + ') ?', ''];
+                if (this.moveConsumer) lines.push('• ผังผู้บริโภค: ไปอยู่ใต้ ' + this.sponsor.user_name + ' (' + this.sponsor.member_code + ') — ลูกทีมย้ายตามทั้งสาย');
+                if (cfg.binary && this.moveBinary) lines.push('• ผัง Binary: ไปอยู่ใต้ ' + this.parent.user_name + ' ' + this.sideTh(this.position));
+                lines.push('', 'มีผลทันที · ผังผู้บริหารไม่เปลี่ยน');
+                return lines.join('\n');
+            },
+        };
     }
-}
 </script>
 @endpush
-@endsection

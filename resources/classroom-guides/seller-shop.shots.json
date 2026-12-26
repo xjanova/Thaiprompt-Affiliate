@@ -1,0 +1,612 @@
+{
+  "apply-bottom": {
+    "image": "images/classroom/guides/seller-shop/apply-bottom.webp",
+    "width": 585,
+    "height": 1266,
+    "marks": [
+      {
+        "x": 7.69,
+        "y": 54.8,
+        "w": 84.62,
+        "h": 4.96
+      },
+      {
+        "x": 7.69,
+        "y": 61.65,
+        "w": 42.8,
+        "h": 5.21
+      }
+    ]
+  },
+  "apply-top": {
+    "image": "images/classroom/guides/seller-shop/apply-top.webp",
+    "width": 585,
+    "height": 1266,
+    "marks": [
+      {
+        "x": 7.69,
+        "y": 39.1,
+        "w": 84.62,
+        "h": 5.69
+      },
+      {
+        "x": 25.13,
+        "y": 51.63,
+        "w": 21.14,
+        "h": 2.49
+      }
+    ]
+  },
+  "kyc": {
+    "image": "images/classroom/guides/seller-shop/kyc.webp",
+    "width": 585,
+    "height": 1266,
+    "marks": [
+      {
+        "x": 7.69,
+        "y": 34.33,
+        "w": 31.32,
+        "h": 3.08
+      },
+      {
+        "x": 29.24,
+        "y": 64.43,
+        "w": 41.51,
+        "h": 5.21
+      }
+    ]
+  },
+  "order-cancel": {
+    "image": "images/classroom/guides/seller-shop/order-cancel.webp",
+    "width": 585,
+    "height": 1266,
+    "marks": [
+      {
+        "x": 8.97,
+        "y": 49.81,
+        "w": 82.05,
+        "h": 5.45
+      },
+      {
+        "x": 8.97,
+        "y": 56.45,
+        "w": 32.44,
+        "h": 4.98
+      }
+    ]
+  },
+  "order-confirm": {
+    "image": "images/classroom/guides/seller-shop/order-confirm.webp",
+    "width": 585,
+    "height": 1266,
+    "marks": [
+      {
+        "x": 9.49,
+        "y": 23.28,
+        "w": 39.77,
+        "h": 3.08
+      },
+      {
+        "x": 8.97,
+        "y": 47.87,
+        "w": 37.14,
+        "h": 4.98
+      }
+    ]
+  },
+  "order-earning": {
+    "image": "images/classroom/guides/seller-shop/order-earning.webp",
+    "width": 585,
+    "height": 1266,
+    "marks": [
+      {
+        "x": 13.08,
+        "y": 53.61,
+        "w": 25.58,
+        "h": 2.31
+      },
+      {
+        "x": 13.08,
+        "y": 58.88,
+        "w": 30.41,
+        "h": 3.2
+      },
+      {
+        "x": 8.97,
+        "y": 92.84,
+        "w": 27.62,
+        "h": 4.03
+      }
+    ]
+  },
+  "orders-list": {
+    "image": "images/classroom/guides/seller-shop/orders-list.webp",
+    "width": 585,
+    "height": 1266,
+    "marks": [
+      {
+        "x": 9.49,
+        "y": 20.59,
+        "w": 21.75,
+        "h": 4.03
+      },
+      {
+        "x": 6.41,
+        "y": 82.29,
+        "w": 23.18,
+        "h": 2.73
+      }
+    ]
+  },
+  "pickup-code": {
+    "image": "images/classroom/guides/seller-shop/pickup-code.webp",
+    "width": 585,
+    "height": 1266,
+    "marks": [
+      {
+        "x": 8.97,
+        "y": 39.04,
+        "w": 51.28,
+        "h": 5.45
+      },
+      {
+        "x": 8.97,
+        "y": 51.67,
+        "w": 39.36,
+        "h": 4.98
+      }
+    ]
+  },
+  "pickup-ready": {
+    "image": "images/classroom/guides/seller-shop/pickup-ready.webp",
+    "width": 585,
+    "height": 1266,
+    "marks": [
+      {
+        "x": 8.97,
+        "y": 16,
+        "w": 82.05,
+        "h": 6.4
+      },
+      {
+        "x": 8.97,
+        "y": 24.05,
+        "w": 51.66,
+        "h": 4.98
+      }
+    ]
+  },
+  "pricing-planner": {
+    "image": "images/classroom/guides/seller-shop/pricing-planner.webp",
+    "width": 585,
+    "height": 1266,
+    "marks": [
+      {
+        "x": 8.97,
+        "y": 23.66,
+        "w": 39.23,
+        "h": 5.45
+      },
+      {
+        "x": 8.97,
+        "y": 35,
+        "w": 82.05,
+        "h": 0.95
+      },
+      {
+        "x": 37.01,
+        "y": 56.11,
+        "w": 25.98,
+        "h": 4.03
+      },
+      {
+        "x": 8.97,
+        "y": 81.48,
+        "w": 82.05,
+        "h": 5.45
+      }
+    ]
+  },
+  "product-name": {
+    "image": "images/classroom/guides/seller-shop/product-name.webp",
+    "width": 585,
+    "height": 1266,
+    "marks": [
+      {
+        "x": 8.97,
+        "y": 35.52,
+        "w": 82.05,
+        "h": 5.45
+      },
+      {
+        "x": 8.97,
+        "y": 48.26,
+        "w": 82.05,
+        "h": 7.72
+      },
+      {
+        "x": 8.97,
+        "y": 63.99,
+        "w": 82.05,
+        "h": 17.96
+      }
+    ]
+  },
+  "product-photo": {
+    "image": "images/classroom/guides/seller-shop/product-photo.webp",
+    "width": 585,
+    "height": 1266,
+    "marks": [
+      {
+        "x": 18.59,
+        "y": 31.23,
+        "w": 24.35,
+        "h": 9.83
+      },
+      {
+        "x": 17.6,
+        "y": 57.98,
+        "w": 8.39,
+        "h": 6.04
+      }
+    ]
+  },
+  "product-price": {
+    "image": "images/classroom/guides/seller-shop/product-price.webp",
+    "width": 585,
+    "height": 1266,
+    "marks": [
+      {
+        "x": 8.97,
+        "y": 27.24,
+        "w": 82.05,
+        "h": 5.45
+      },
+      {
+        "x": 8.97,
+        "y": 37.28,
+        "w": 82.05,
+        "h": 5.45
+      },
+      {
+        "x": 8.97,
+        "y": 50.02,
+        "w": 82.05,
+        "h": 5.45
+      },
+      {
+        "x": 13.08,
+        "y": 61.49,
+        "w": 29.81,
+        "h": 2.13
+      }
+    ]
+  },
+  "product-save": {
+    "image": "images/classroom/guides/seller-shop/product-save.webp",
+    "width": 585,
+    "height": 1266,
+    "marks": [
+      {
+        "x": 8.97,
+        "y": 39.11,
+        "w": 82.05,
+        "h": 5.45
+      },
+      {
+        "x": 3.59,
+        "y": 79.3,
+        "w": 36.53,
+        "h": 5.69
+      },
+      {
+        "x": 8.97,
+        "y": 90.56,
+        "w": 24.5,
+        "h": 2.67
+      }
+    ]
+  },
+  "product-stock": {
+    "image": "images/classroom/guides/seller-shop/product-stock.webp",
+    "width": 585,
+    "height": 1266,
+    "marks": [
+      {
+        "x": 8.97,
+        "y": 30.8,
+        "w": 82.05,
+        "h": 5.45
+      },
+      {
+        "x": 28.46,
+        "y": 40.16,
+        "w": 18.26,
+        "h": 2.01
+      }
+    ]
+  },
+  "products-list": {
+    "image": "images/classroom/guides/seller-shop/products-list.webp",
+    "width": 585,
+    "height": 1266,
+    "marks": [
+      {
+        "x": 39.99,
+        "y": 22.81,
+        "w": 28.49,
+        "h": 4.03
+      },
+      {
+        "x": 9.49,
+        "y": 22.81,
+        "w": 28.45,
+        "h": 4.03
+      },
+      {
+        "x": 56.41,
+        "y": 48.99,
+        "w": 13.1,
+        "h": 2.13
+      }
+    ]
+  },
+  "products-toggle": {
+    "image": "images/classroom/guides/seller-shop/products-toggle.webp",
+    "width": 585,
+    "height": 1266,
+    "marks": [
+      {
+        "x": 35.67,
+        "y": 44.7,
+        "w": 18.64,
+        "h": 4.03
+      },
+      {
+        "x": 59.44,
+        "y": 44.7,
+        "w": 10.38,
+        "h": 4.03
+      }
+    ]
+  },
+  "rating": {
+    "image": "images/classroom/guides/seller-shop/rating.webp",
+    "width": 585,
+    "height": 1266,
+    "marks": [
+      {
+        "x": 3.59,
+        "y": 11.2,
+        "w": 92.82,
+        "h": 3.11
+      },
+      {
+        "x": 22.44,
+        "y": 21.3,
+        "w": 22.3,
+        "h": 4.03
+      }
+    ]
+  },
+  "rider-call": {
+    "image": "images/classroom/guides/seller-shop/rider-call.webp",
+    "width": 585,
+    "height": 1266,
+    "marks": [
+      {
+        "x": 8.97,
+        "y": 35.55,
+        "w": 73.57,
+        "h": 5.45
+      },
+      {
+        "x": 8.97,
+        "y": 45.11,
+        "w": 43.59,
+        "h": 4.98
+      }
+    ]
+  },
+  "rider-handover": {
+    "image": "images/classroom/guides/seller-shop/rider-handover.webp",
+    "width": 585,
+    "height": 1266,
+    "marks": [
+      {
+        "x": 39.23,
+        "y": 12.97,
+        "w": 51.28,
+        "h": 3.38
+      },
+      {
+        "x": 13.08,
+        "y": 86.11,
+        "w": 30.41,
+        "h": 3.2
+      }
+    ]
+  },
+  "rider-waiting": {
+    "image": "images/classroom/guides/seller-shop/rider-waiting.webp",
+    "width": 585,
+    "height": 1266,
+    "marks": [
+      {
+        "x": 66.05,
+        "y": 35.6,
+        "w": 24.97,
+        "h": 2.49
+      },
+      {
+        "x": 8.97,
+        "y": 40.08,
+        "w": 10.14,
+        "h": 2.31
+      }
+    ]
+  },
+  "sales-report": {
+    "image": "images/classroom/guides/seller-shop/sales-report.webp",
+    "width": 585,
+    "height": 1266,
+    "marks": [
+      {
+        "x": 39.23,
+        "y": 12.97,
+        "w": 46.76,
+        "h": 3.38
+      },
+      {
+        "x": 8.97,
+        "y": 82.08,
+        "w": 82.05,
+        "h": 3.02
+      }
+    ]
+  },
+  "settings-info": {
+    "image": "images/classroom/guides/seller-shop/settings-info.webp",
+    "width": 585,
+    "height": 1266,
+    "marks": [
+      {
+        "x": 8.97,
+        "y": 35.52,
+        "w": 82.05,
+        "h": 5.45
+      },
+      {
+        "x": 8.97,
+        "y": 48.26,
+        "w": 82.05,
+        "h": 12.84
+      },
+      {
+        "x": 53.36,
+        "y": 82.11,
+        "w": 39.21,
+        "h": 4.98
+      }
+    ]
+  },
+  "settings-money": {
+    "image": "images/classroom/guides/seller-shop/settings-money.webp",
+    "width": 585,
+    "height": 1266,
+    "marks": [
+      {
+        "x": 8.97,
+        "y": 30.84,
+        "w": 82.05,
+        "h": 5.45
+      },
+      {
+        "x": 8.97,
+        "y": 40.88,
+        "w": 82.05,
+        "h": 5.45
+      },
+      {
+        "x": 8.97,
+        "y": 50.92,
+        "w": 82.05,
+        "h": 5.45
+      }
+    ]
+  },
+  "settings-pin": {
+    "image": "images/classroom/guides/seller-shop/settings-pin.webp",
+    "width": 585,
+    "height": 1266,
+    "marks": [
+      {
+        "x": 57.05,
+        "y": 18.98,
+        "w": 33.97,
+        "h": 4.03
+      },
+      {
+        "x": 8.97,
+        "y": 23.95,
+        "w": 82.05,
+        "h": 35.55
+      },
+      {
+        "x": 53.36,
+        "y": 82.11,
+        "w": 39.21,
+        "h": 4.98
+      }
+    ]
+  },
+  "settings-rider": {
+    "image": "images/classroom/guides/seller-shop/settings-rider.webp",
+    "width": 585,
+    "height": 1266,
+    "marks": [
+      {
+        "x": 8.97,
+        "y": 23.69,
+        "w": 23.75,
+        "h": 3.32
+      },
+      {
+        "x": 8.97,
+        "y": 37.37,
+        "w": 23.75,
+        "h": 3.32
+      },
+      {
+        "x": 8.97,
+        "y": 45.28,
+        "w": 82.05,
+        "h": 5.45
+      }
+    ]
+  },
+  "wallet": {
+    "image": "images/classroom/guides/seller-shop/wallet.webp",
+    "width": 585,
+    "height": 1266,
+    "marks": [
+      {
+        "x": 16.15,
+        "y": 27.84,
+        "w": 67.69,
+        "h": 2.13
+      },
+      {
+        "x": 8.21,
+        "y": 44.95,
+        "w": 16.63,
+        "h": 2.13
+      },
+      {
+        "x": 56.41,
+        "y": 43.89,
+        "w": 24.1,
+        "h": 4.27
+      }
+    ]
+  },
+  "withdraw": {
+    "image": "images/classroom/guides/seller-shop/withdraw.webp",
+    "width": 585,
+    "height": 1266,
+    "marks": [
+      {
+        "x": 15.38,
+        "y": 21.56,
+        "w": 69.23,
+        "h": 2.13
+      },
+      {
+        "x": 30.16,
+        "y": 66.14,
+        "w": 39.67,
+        "h": 4.98
+      }
+    ]
+  }
+}

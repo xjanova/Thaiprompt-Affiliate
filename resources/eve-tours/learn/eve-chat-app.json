@@ -1,0 +1,77 @@
+{
+  "id": "learn.eve-chat-app",
+  "group": "learn",
+  "title": "คุยกับน้อง Eve",
+  "summary": "พิมพ์ ส่งรูป หรือพูดถามน้อง Eve ให้ตรวจสลิปและหาสินค้าให้",
+  "pages": {
+    "web": [],
+    "app": [
+      "eve"
+    ]
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "คุยกับน้อง Eve",
+      "body": "หน้านี้ใช้ถามเรื่องการใช้งาน ติดตามคำสั่งซื้อ ดูยอดกระเป๋าเงิน หรือให้ช่วยหาสินค้าได้ค่ะ ถ้าเข้าสู่ระบบแล้ว Eve จะตอบจากข้อมูลบัญชีของคุณ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "type",
+      "title": "พิมพ์ถาม",
+      "body": "แตะช่องข้อความด้านล่าง พิมพ์เรื่องที่อยากรู้ แล้วแตะปุ่มส่งรูปเครื่องบินกระดาษ\nห้ามใส่รหัสผ่าน PIN หรือ OTP",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "photo",
+      "title": "ส่งรูปหรือสลิป",
+      "body": "แตะปุ่มกล้อง ถ่ายรูปหรือเลือกจากคลังรูป พิมพ์คำถามเพิ่มได้ แล้วแตะส่ง\nถ้าเป็นสลิปโอนเงิน Eve จะตรวจว่าเงินเข้าและตรงกับบิลไหน ต้องเข้าสู่ระบบก่อน",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "voice",
+      "title": "พูดแทนพิมพ์",
+      "body": "แตะปุ่มไมค์แล้วพูด แตะ ส่ง เมื่อพูดจบ Eve จะแปลงเสียงเป็นข้อความและตอบให้ แตะ ยกเลิก ถ้าไม่อยากส่ง",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "answer",
+      "title": "ใช้คำตอบ",
+      "body": "ใต้คำตอบมีปุ่มพาไปหน้าที่เกี่ยวข้อง และการ์ดสินค้าที่แตะดูได้\nปุ่มลำโพงด้านบนใช้เปิดหรือปิดเสียงพูดของ Eve",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "report",
+      "title": "รายงานคำตอบ",
+      "body": "ถ้าคำตอบผิดหรือไม่เหมาะสม แตะ รายงาน ใต้คำตอบนั้น เลือกเหตุผล ทีมงานจะตรวจให้",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "forget",
+      "title": "ล้างความจำ",
+      "body": "Eve จำบทสนทนาของสมาชิกไว้ 7 วัน แตะปุ่มถังขยะด้านบนเพื่อลบได้ทุกเมื่อ ระบบจะถามยืนยันก่อนลบ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    }
+  ]
+}

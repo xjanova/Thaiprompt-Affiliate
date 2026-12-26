@@ -2,14 +2,26 @@
 
 namespace App\Services\Crypto;
 
+use App\Exceptions\BroadcastUncertainException;
 use App\Models\CryptoAddress;
 use App\Models\CryptoCurrency;
 use App\Models\CryptoTransaction;
 use App\Models\CryptoWallet;
+use App\Support\SafeLog;
 use Illuminate\Support\Facades\Log;
+use Web3\Web3;
 
 class BlockchainTransactionService
 {
+    /** ล้มก่อนยิงออกไป หรือ node ปฏิเสธชัดเจน — เหรียญยังอยู่ คืนยอดได้ */
+    public const BROADCAST_NOT_SENT = 'not_sent';
+
+    /** node รับธุรกรรมแล้ว มี tx_hash */
+    public const BROADCAST_SENT = 'sent';
+
+    /** ยิงออกไปแล้วแต่ไม่รู้ผล — ต้องให้คนตรวจ */
+    public const BROADCAST_UNKNOWN = 'unknown';
+
     protected Web3Service $web3Service;
 
     protected CryptoPriceService $priceService;
@@ -23,7 +35,12 @@ class BlockchainTransactionService
     }
 
     /**
-     * Send cryptocurrency to external address
+     * ส่งเหรียญไปที่อยู่ภายนอก
+     *
+     * ผลลัพธ์มีคีย์ `broadcast` (BROADCAST_*) เสมอ ผู้เรียกต้องใช้ค่านี้ตัดสินว่าคืนยอดได้ไหม
+     * `success = false` อย่างเดียวไม่ได้แปลว่าเหรียญยังไม่ออก
+     *
+     * @return array{success: bool, broadcast: string, tx_hash?: string, transaction_id?: int, gas_fee?: float, error?: string}
      */
     public function sendTransaction(
         CryptoWallet $wallet,
@@ -75,46 +92,68 @@ class BlockchainTransactionService
                 $network
             );
 
-            // Update transaction with hash
-            $transaction->update([
-                'tx_hash' => $txHash,
-                'status' => 'pending',
-                'confirmed_at' => null,
-            ]);
+        } catch (\Throwable $e) {
+            // Throwable: TypeError ฯลฯ ระหว่างส่งต้องไม่หลุดออกไปโดยไม่บอกว่าส่งแล้วหรือยัง
+            $uncertain = $e instanceof BroadcastUncertainException;
+            $error = SafeLog::exceptionMessage($e);
 
-            Log::info('Blockchain transaction sent', [
-                'tx_hash' => $txHash,
-                'from' => $fromAddress->address,
-                'to' => $toAddress,
-                'amount' => $amount,
-                'currency' => $currency->code,
-            ]);
-
-            return [
-                'success' => true,
-                'tx_hash' => $txHash,
-                'transaction_id' => $transaction->id,
-                'gas_fee' => $gasFee,
-            ];
-
-        } catch (\Exception $e) {
             Log::error('Failed to send blockchain transaction', [
                 'wallet_id' => $wallet->id,
-                'error' => $e->getMessage(),
-                'trace' => $e->getTraceAsString(),
+                'broadcast' => $uncertain ? self::BROADCAST_UNKNOWN : self::BROADCAST_NOT_SENT,
+                'error' => $error,
             ]);
 
             if (isset($transaction)) {
-                $transaction->update([
-                    'status' => 'failed',
-                    'error_message' => $e->getMessage(),
-                ]);
+                // ไม่แน่ใจว่าส่งไปหรือยัง = ยังห้ามตีว่าล้มเหลว
+                $this->updateTransactionRecord($transaction, $uncertain
+                    ? ['error_message' => $error]
+                    : ['status' => 'failed', 'error_message' => $error]);
             }
 
             return [
                 'success' => false,
-                'error' => $e->getMessage(),
+                'broadcast' => $uncertain ? self::BROADCAST_UNKNOWN : self::BROADCAST_NOT_SENT,
+                'error' => $error,
             ];
+        }
+
+        // เหรียญออกไปแล้ว: ตั้งแต่ตรงนี้ทุกอย่างที่ล้มต้องไม่กลบ tx_hash
+        Log::info('Blockchain transaction sent', [
+            'tx_hash' => $txHash,
+            'from' => $fromAddress->address,
+            'to' => $toAddress,
+            'amount' => $amount,
+            'currency' => $currency->code,
+        ]);
+
+        $this->updateTransactionRecord($transaction, [
+            'tx_hash' => $txHash,
+            'status' => 'pending',
+            'confirmed_at' => null,
+        ]);
+
+        return [
+            'success' => true,
+            'broadcast' => self::BROADCAST_SENT,
+            'tx_hash' => $txHash,
+            'transaction_id' => $transaction->id,
+            'gas_fee' => $gasFee,
+        ];
+    }
+
+    /**
+     * อัปเดตแถวธุรกรรมโดยไม่ให้ฐานข้อมูลที่ล้มเปลี่ยนผลการส่ง
+     */
+    protected function updateTransactionRecord(CryptoTransaction $transaction, array $values): void
+    {
+        try {
+            $transaction->update($values);
+        } catch (\Throwable $e) {
+            Log::critical('Crypto transaction record not updated', [
+                'transaction_id' => $transaction->id,
+                'tx_hash' => $values['tx_hash'] ?? null,
+                'error' => SafeLog::exceptionMessage($e),
+            ]);
         }
     }
 
@@ -185,13 +224,7 @@ class BlockchainTransactionService
         $signedTx = $this->signTransaction($transaction, $privateKey);
 
         // Send raw transaction
-        $txHash = $web3->eth->sendRawTransaction('0x'.$signedTx, function ($err, $hash) {
-            if ($err !== null) {
-                throw new \Exception('Failed to send transaction: '.$err->getMessage());
-            }
-        });
-
-        return $txHash;
+        return $this->broadcastRawTransaction($web3, '0x'.$signedTx);
     }
 
     /**
@@ -244,13 +277,68 @@ class BlockchainTransactionService
         $signedTx = $this->signTransaction($transaction, $privateKey);
 
         // Send raw transaction
-        $txHash = $web3->eth->sendRawTransaction('0x'.$signedTx, function ($err, $hash) {
-            if ($err !== null) {
-                throw new \Exception('Failed to send token transfer: '.$err->getMessage());
+        return $this->broadcastRawTransaction($web3, '0x'.$signedTx);
+    }
+
+    /**
+     * ยิงธุรกรรมที่เซ็นแล้วออกไป แล้วแยกผลให้ชัด
+     *
+     * @return string tx_hash ที่ node ตอบกลับ
+     *
+     * @throws BroadcastUncertainException ยิงแล้วแต่ไม่รู้ผล
+     * @throws \Exception node ปฏิเสธชัดเจน หรือข้อมูลไม่ผ่านก่อนยิง (เหรียญยังไม่ออก)
+     */
+    protected function broadcastRawTransaction(Web3 $web3, string $signedTx): string
+    {
+        $answered = false;
+        $txHash = null;
+        $error = null;
+
+        try {
+            // web3.php ส่งผลผ่าน callback เท่านั้น ค่าที่เมธอดคืนเป็น null เสมอ
+            $web3->eth->sendRawTransaction($signedTx, function ($err, $hash) use (&$answered, &$txHash, &$error) {
+                $answered = true;
+                $error = $err;
+                $txHash = $hash;
+            });
+        } catch (\Throwable $e) {
+            // InvalidArgumentException ก่อนมีคำตอบ = พารามิเตอร์ไม่ผ่าน ยังไม่ได้ยิงออกไป
+            if (! $answered && $e instanceof \InvalidArgumentException) {
+                throw $e;
             }
-        });
+
+            // ConnectException ของ Guzzle รวม timeout หลังส่งข้อมูลไปแล้วด้วย จึงนับว่าไม่แน่ใจ
+            throw new BroadcastUncertainException('Broadcast result unknown: '.$e->getMessage(), 0, $e);
+        }
+
+        if ($error !== null) {
+            $message = $error instanceof \Throwable ? $error->getMessage() : 'unexpected error format';
+
+            if ($this->isDefiniteRejection($error)) {
+                throw new \Exception('Node rejected transaction: '.$message);
+            }
+
+            throw new BroadcastUncertainException('Broadcast result unknown: '.$message);
+        }
+
+        if (! is_string($txHash) || $txHash === '') {
+            throw new BroadcastUncertainException('Broadcast result unknown: node returned no transaction hash');
+        }
 
         return $txHash;
+    }
+
+    /**
+     * node ตอบปฏิเสธแบบที่ธุรกรรมไม่มีทางเข้าคิวแล้วใช่ไหม
+     *
+     * นับเฉพาะข้อความที่รู้จัก — "already known" / "nonce too low" แปลว่าอาจเคยส่งไปแล้ว ต้องให้คนตรวจ
+     * web3.php ใช้ RuntimeException ตรงตัวกับ error ที่ node ตอบ ส่วนของ Guzzle เป็นคลาสลูก
+     */
+    protected function isDefiniteRejection(mixed $error): bool
+    {
+        return is_object($error)
+            && $error::class === \RuntimeException::class
+            && preg_match('/insufficient funds|intrinsic gas too low|invalid sender/i', $error->getMessage()) === 1;
     }
 
     /**

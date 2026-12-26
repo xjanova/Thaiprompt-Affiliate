@@ -8,10 +8,10 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Rider\RiderRegistrationRequest;
 use App\Models\Rider;
 use App\Models\RiderJob;
+use App\Services\Rider\RiderDepositService;
 use App\Services\RiderAccountService;
 use App\Services\RiderDispatchService;
 use App\Services\RiderEarningService;
-use App\Support\Rider\ClientAppBuild;
 use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -70,16 +70,30 @@ class RiderApiController extends Controller
 
     /**
      * POST /rider/register — สมัคร / ส่งใบสมัครใหม่หลังถูกปฏิเสธ / แก้ใบสมัครที่รอตรวจ
+     *
+     * pdpa_consent (2026-12-19): แอปรุ่นใหม่ต้องติ๊กยินยอม PDPA แล้วส่ง true มา → บันทึก riders.pdpa_consent_at เหมือนหน้าเว็บ
+     *   ส่งมาแต่ไม่ใช่การยอมรับ = 422 · ไม่ส่งมาเลย (แอปรุ่นเก่า) = สมัครได้ตามเดิม แต่ไม่บันทึกเวลา
      */
     public function register(RiderRegistrationRequest $request): JsonResponse
     {
         return $this->guard('register', function () use ($request) {
+            $consented = $request->has('pdpa_consent');
+            if ($consented) {
+                $this->validateRiderInput($request, ['pdpa_consent' => ['accepted']], [
+                    'pdpa_consent.accepted' => 'กรุณาอ่านและยอมรับการเก็บและใช้ข้อมูลส่วนบุคคล (PDPA) ก่อนส่งใบสมัคร',
+                ]);
+            }
+
             ['rider' => $rider, 'outcome' => $outcome] = $this->accounts->register($request->user(), $request->riderData());
 
             if ($outcome === 'exists') {
                 return $this->error('ALREADY_REGISTERED', 'คุณเป็นไรเดอร์อยู่แล้ว ไม่ต้องสมัครใหม่', 409, [
                     'rider' => $this->riderPayload($rider),
                 ]);
+            }
+
+            if ($consented) {
+                $this->accounts->recordPdpaConsent($rider);
             }
 
             $message = match ($outcome) {
@@ -259,6 +273,48 @@ class RiderApiController extends Controller
     }
 
     /**
+     * POST /api/v1/rider/deposit-plan — 🛡️ ไรเดอร์เลือกยอดหักเงินประกันต่อบิล (2026-12-17)
+     *
+     * body: { per_bill: number } — ระบบหักทุกบิลจนครบยอด ไม่หักเกินยอดที่ขาด/รายได้ของบิล · เปลี่ยนยอดได้ ยกเลิกไม่ได้
+     */
+    public function depositPlan(Request $request): JsonResponse
+    {
+        return $this->guard('deposit_plan', function () use ($request) {
+            $rider = $this->riderOrFail($request);
+            $data = $this->validateRiderInput($request, ['per_bill' => ['required', 'numeric', 'min:1', 'max:100000']], [
+                'per_bill.required' => 'กรุณาระบุยอดหักต่อบิล',
+                'per_bill.numeric' => 'ยอดหักต่อบิลต้องเป็นตัวเลข',
+                'per_bill.min' => 'ยอดหักต่อบิลต้องไม่ต่ำกว่า 1 บาท',
+            ]);
+
+            $rider = app(RiderDepositService::class)->setPlan($rider, (float) $data['per_bill']);
+
+            return $this->ok(['rider' => $this->riderPayload($rider->fresh())], 'บันทึกยอดหักเงินประกันต่อบิลแล้ว');
+        });
+    }
+
+    /**
+     * POST /api/v1/rider/deposit-topup — 🛡️ ไรเดอร์เติมเงินประกันเองจากยอดในกระเป๋า (2026-12-17)
+     *
+     * body: { amount: number } — เติมเกินยอดรวมได้ เพื่อเพิ่มวงเงินรับงานบิลใหญ่
+     */
+    public function depositTopUp(Request $request): JsonResponse
+    {
+        return $this->guard('deposit_topup', function () use ($request) {
+            $rider = $this->riderOrFail($request);
+            $data = $this->validateRiderInput($request, ['amount' => ['required', 'numeric', 'min:1', 'max:100000']], [
+                'amount.required' => 'กรุณาระบุยอดที่จะเติม',
+                'amount.numeric' => 'ยอดที่จะเติมต้องเป็นตัวเลข',
+                'amount.min' => 'เติมเงินประกันได้ตั้งแต่ 1 บาท',
+            ]);
+
+            $rider = app(RiderDepositService::class)->topUp($rider, (float) $data['amount']);
+
+            return $this->ok(['rider' => $this->riderPayload($rider->fresh())], 'เติมเงินประกันแล้ว ฿'.number_format((float) $data['amount'], 2));
+        });
+    }
+
+    /**
      * POST /rider/availability — เปิด/ปิดรับงาน {availability: online|offline, latitude?, longitude?}
      */
     public function availability(Request $request): JsonResponse
@@ -306,9 +362,14 @@ class RiderApiController extends Controller
                 'job_id' => $result['job_id'] !== null ? (int) $result['job_id'] : null,
                 'is_tracking' => (bool) $result['is_tracking'],
                 'gps_resumed' => (bool) $result['gps_resumed'],
+                // 📍 (2026-12-23) พิกัดคลาดเคลื่อนเกิน 1 กม. → ไม่ใช้เป็นตำแหน่ง แอปควรชวนเปิด "ตำแหน่งที่แม่นยำ"
+                'location_ignored' => (bool) ($result['location_ignored'] ?? false),
+                'ignored_reason' => ($result['location_ignored'] ?? false) ? 'low_accuracy' : null,
                 'availability' => (string) $rider->availability,
                 'server_time' => now()->toIso8601String(),
-            ], 'อัปเดตตำแหน่งสำเร็จ');
+            ], ($result['location_ignored'] ?? false)
+                ? 'ตำแหน่งคลาดเคลื่อนเกิน 1 กม. กรุณาเปิด "ตำแหน่งที่แม่นยำ" ให้แอปในตั้งค่าเครื่อง'
+                : 'อัปเดตตำแหน่งสำเร็จ');
         });
     }
 
@@ -445,8 +506,9 @@ class RiderApiController extends Controller
     {
         return $this->guard('accept', function () use ($request, $id) {
             $rider = $this->riderOrFail($request);
-            // ไรเดอร์รอบ 2: build แอป (X-App-Build) ใช้ตัดสินว่างานนี้ต้องสแกนส่งมอบหรือไม่
-            $job = $this->doAccept($request, $this->findJob($id), $rider, ClientAppBuild::fromRequest($request));
+            // (2026-10-13) แอปรุ่นเก่า/ไม่ส่ง X-App-Build ถูกตัดที่ middleware EnsureRiderAppBuild (426) ก่อนถึงตรงนี้
+            // ต้องสแกนส่งมอบหรือไม่ + ด่าน eKYC ตัดสินใน RiderJobService::accept
+            $job = $this->doAccept($request, $this->findJob($id), $rider);
 
             return $this->ok(['job' => $job->toApiDetail($rider)], 'รับงานสำเร็จ! กรุณาเดินทางไปรับของที่ร้าน');
         }, ['job_id' => $id]);
@@ -505,7 +567,11 @@ class RiderApiController extends Controller
             return $this->ok([
                 'job' => $job->toApiDetail($rider),
                 'earnings' => [
+                    // rider_earnings = ส่วนแบ่งค่าส่ง · rider_total = ที่ไรเดอร์ได้จริงจากงานนี้ (รวมโบนัสร้าน) ยอดเดียวกับที่เข้ากระเป๋า
                     'rider_earnings' => round((float) $job->rider_earnings, 2),
+                    'shop_bonus' => RiderEarningService::storedBonus($job),
+                    'carry_fee' => round((float) $job->carry_fee, 2),
+                    'rider_total' => round((float) $job->rider_earnings + RiderEarningService::storedBonus($job) + (float) $job->carry_fee, 2),
                     'cod_amount' => round((float) $job->cod_amount, 2),
                     'settled' => $job->earnings_settled_at !== null,
                     'wallet_balance' => $rider->fresh()->walletBalance(),
@@ -582,7 +648,7 @@ class RiderApiController extends Controller
                 ->when($from, fn ($q) => $q->where('completed_at', '>=', $from))
                 ->orderByDesc('completed_at')
                 ->limit(20)
-                ->get(['id', 'job_number', 'job_type', 'completed_at', 'rider_earnings', 'cod_amount', 'total_fee', 'earnings_settled_at']);
+                ->get(['id', 'job_number', 'job_type', 'completed_at', 'rider_earnings', 'shop_bonus', 'carry_fee', 'cod_amount', 'total_fee', 'earnings_settled_at']);
 
             return $this->ok(array_merge($summary, [
                 'recent_jobs' => $recent->map(fn (RiderJob $job) => [
@@ -590,7 +656,11 @@ class RiderApiController extends Controller
                     'job_number' => (string) $job->job_number,
                     'job_type_text' => $job->job_type_text,
                     'completed_at' => $job->completed_at?->toIso8601String(),
+                    // rider_earnings = ส่วนแบ่งจากค่าส่ง · shop_bonus = โบนัสที่ร้านเติม · rider_total = ที่ไรเดอร์ได้จริงจากงานนี้
                     'rider_earnings' => round((float) $job->rider_earnings, 2),
+                    'shop_bonus' => RiderEarningService::storedBonus($job),
+                    'carry_fee' => round((float) $job->carry_fee, 2),
+                    'rider_total' => round((float) $job->rider_earnings + RiderEarningService::storedBonus($job) + (float) $job->carry_fee, 2),
                     'total_fee' => round((float) $job->total_fee, 2),
                     'cod_amount' => round((float) $job->cod_amount, 2),
                     'settled' => $job->earnings_settled_at !== null,

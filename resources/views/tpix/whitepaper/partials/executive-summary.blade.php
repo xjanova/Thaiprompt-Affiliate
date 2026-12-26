@@ -32,7 +32,7 @@
                     <ul class="grid md:grid-cols-2 gap-3 text-gray-700 dark:text-gray-300">
                         <li class="flex items-start">
                             <i class="fas fa-chart-line text-blue-600 dark:text-blue-400 mt-1 mr-2"></i>
-                            <span>Affiliate Marketing & MLM</span>
+                            <span>Affiliate Marketing & Network</span>
                         </li>
                         <li class="flex items-start">
                             <i class="fas fa-shield-alt text-green-600 dark:text-green-400 mt-1 mr-2"></i>
@@ -183,7 +183,7 @@
                         <div class="flex items-center space-x-4 p-4 bg-gray-50 dark:bg-gray-800 rounded-xl">
                             <div class="text-4xl">💸</div>
                             <div>
-                                <div class="text-sm text-gray-600 dark:text-gray-400">MLM Commission</div>
+                                <div class="text-sm text-gray-600 dark:text-gray-400">Network Commission</div>
                                 <div class="text-2xl font-black text-gradient">11.5%</div>
                                 <div class="text-xs text-gray-600 dark:text-gray-400">5 levels total</div>
                             </div>

@@ -1,0 +1,50 @@
+{
+  "id": "marketing.bot-playground",
+  "group": "marketing",
+  "title": "หน้าทดสอบบอท",
+  "summary": "ลองพิมพ์แชทในหน้าทดสอบ ตอนนี้เป็นคำตอบจำลอง ยังไม่ใช่คำตอบของ AI",
+  "pages": {
+    "web": [
+      "chatbot.playground"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "หน้าทดสอบบอท",
+      "body": "หน้านี้เป็นห้องแชทสำหรับลองพิมพ์ ตอนนี้คำตอบเป็นข้อความจำลอง ยังไม่ได้มาจาก AI ของบอทคุณค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "send",
+      "title": "ลองส่งข้อความ",
+      "body": "พิมพ์ในช่องด้านล่างของห้องแชทแล้วกดปุ่มส่ง หรือแตะข้อความในกรอบ ทดสอบด่วน ระบบจะทวนข้อความของคุณกลับมา",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "settings",
+      "title": "ค่าของบอท",
+      "body": "กรอบการตั้งค่าแสดงโมเดลและค่าที่บอทใช้อยู่ จะแก้ต้องไปที่หน้าแก้ไขบอท",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "real",
+      "title": "ทดสอบคำตอบจริง",
+      "body": "คำตอบในหน้านี้ใช้ตัดสินว่าบอทตอบดีหรือไม่ดีไม่ได้ ให้ดูที่หน้า Platform Integrations ว่าการตอบแชท LINE เปิดใช้แล้วหรือยัง แล้วทักแชท LINE ของร้านจากบัญชีอื่น",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    }
+  ]
+}

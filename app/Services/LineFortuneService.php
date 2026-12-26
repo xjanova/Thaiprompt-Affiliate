@@ -831,8 +831,10 @@ class LineFortuneService implements MessagingPlatformInterface
      * ปุ่มส่ง text "ดูบิล FTU-..." → handleViewBill เดิม (มี ownership check แล้ว)
      *
      * @param  array  $bills  [['ref','date','amount','type_label','question_preview'], ...]
+     * @param  string|null  $webHistoryUrl  📚 (2026-11-15) ลิงก์หน้าประวัติบนเว็บจันทรา — มี = เพิ่มปุ่มท้ายกล่อง
+     *                                      (บิลที่ซื้อบนเว็บไม่อยู่ในรายการนี้ ต้องไปดูที่เว็บ)
      */
-    public function buildMyBillsFlexMessage(array $bills): array
+    public function buildMyBillsFlexMessage(array $bills, ?string $webHistoryUrl = null): array
     {
         $rows = [];
         foreach ($bills as $i => $bill) {
@@ -865,7 +867,7 @@ class LineFortuneService implements MessagingPlatformInterface
             ];
         }
 
-        return [
+        $bubble = [
             'type' => 'bubble',
             'size' => 'mega',
             'header' => [
@@ -884,6 +886,78 @@ class LineFortuneService implements MessagingPlatformInterface
                 'paddingAll' => 'xl',
                 'backgroundColor' => '#160A26',
                 'contents' => $rows,
+            ],
+        ];
+
+        $footer = $this->buildWebHistoryFlexFooter($webHistoryUrl);
+        if ($footer !== null) {
+            $bubble['footer'] = $footer;
+        }
+
+        return $bubble;
+    }
+
+    /**
+     * 📚 (2026-11-15) Flex "ยังไม่มีบิลในแชทนี้" + ปุ่มไปดูประวัติบนเว็บจันทรา
+     *
+     * ลูกค้าที่ดูดวงบนเว็บแล้วมาขอบิลในแชท เดิมได้แค่ "ยังไม่มีบิล" — ตอนนี้มีปุ่มพาไปดูที่เว็บ
+     *
+     * @param  string  $message  ข้อความเดิมของ my_bills_empty
+     * @param  string  $webHistoryUrl  ลิงก์หน้าประวัติบนเว็บจันทรา
+     */
+    public function buildMyBillsEmptyFlexMessage(string $message, string $webHistoryUrl): array
+    {
+        $bubble = [
+            'type' => 'bubble',
+            'size' => 'mega',
+            'body' => [
+                'type' => 'box',
+                'layout' => 'vertical',
+                'paddingAll' => 'xl',
+                'backgroundColor' => '#160A26',
+                'contents' => [
+                    ['type' => 'text', 'text' => $message, 'color' => '#F6E3A8', 'size' => 'md', 'wrap' => true],
+                ],
+            ],
+        ];
+
+        $footer = $this->buildWebHistoryFlexFooter($webHistoryUrl);
+        if ($footer !== null) {
+            $bubble['footer'] = $footer;
+        }
+
+        return $bubble;
+    }
+
+    /**
+     * ส่วนท้ายกล่อง: คำอธิบาย + ปุ่มเปิดหน้าประวัติบนเว็บจันทรา (null = ไม่มีลิงก์ที่ใช้ได้)
+     *
+     * LINE รับ uri action เฉพาะ http/https และยาวไม่เกิน 1000 ตัว — ไม่ผ่านให้ข้ามปุ่มไป
+     * ดีกว่าทำให้ Flex ทั้งกล่องโดนปฏิเสธ
+     */
+    protected function buildWebHistoryFlexFooter(?string $webHistoryUrl): ?array
+    {
+        $url = trim((string) $webHistoryUrl);
+        if ($url === '' || mb_strlen($url) > 1000 || ! preg_match('#^https?://#i', $url)) {
+            return null;
+        }
+
+        return [
+            'type' => 'box',
+            'layout' => 'vertical',
+            'paddingAll' => 'xl',
+            'backgroundColor' => '#160A26',
+            'contents' => [
+                ['type' => 'separator', 'color' => '#3A2360'],
+                ['type' => 'text', 'text' => 'ถ้าเคยดูดวงบนเว็บจันทรา รายการฝั่งเว็บดูได้ที่ปุ่มนี้ค่ะ', 'color' => '#C8B8DE', 'size' => 'sm', 'wrap' => true, 'margin' => 'lg'],
+                array_merge(
+                    $this->buildFlexTapButton(
+                        '🌙 ประวัติบนเว็บจันทรา',
+                        ['type' => 'uri', 'label' => 'ประวัติบนเว็บจันทรา', 'uri' => $url],
+                        'ghost'
+                    ),
+                    ['margin' => 'md']
+                ),
             ],
         ];
     }
@@ -5422,6 +5496,43 @@ class LineFortuneService implements MessagingPlatformInterface
             Log::error('LINE Rich Menu: bulk link exception', [
                 'rich_menu_id' => $richMenuId,
                 'count' => count($userIds),
+                'error' => $e->getMessage(),
+            ]);
+
+            return false;
+        }
+    }
+
+    /**
+     * 🔗 (2026-10-24) ผูก Rich Menu ให้ผู้ใช้คนเดียว (ทับ per-user link เดิม)
+     *
+     * ใช้สลับเมนูช่วงทำนาย ↔ เมนูหลัก (FortunePredictionMenu) — ไม่ใช่การส่งข้อความ
+     * ⇒ ไม่กินโควต้า push 300/เดือน
+     */
+    public function linkRichMenuToUser(string $userId, string $richMenuId): bool
+    {
+        try {
+            $response = Http::withToken($this->channelAccessToken)
+                ->timeout(10)
+                ->connectTimeout(5)
+                ->post(self::API_ENDPOINT."/user/{$userId}/richmenu/{$richMenuId}");
+
+            if ($response->successful()) {
+                return true;
+            }
+
+            Log::warning('LINE Rich Menu: link รายคนไม่สำเร็จ', [
+                'user_id' => $userId,
+                'rich_menu_id' => $richMenuId,
+                'status' => $response->status(),
+                'body' => mb_substr($response->body(), 0, 300),
+            ]);
+
+            return false;
+        } catch (\Throwable $e) {
+            Log::warning('LINE Rich Menu: link รายคน exception', [
+                'user_id' => $userId,
+                'rich_menu_id' => $richMenuId,
                 'error' => $e->getMessage(),
             ]);
 

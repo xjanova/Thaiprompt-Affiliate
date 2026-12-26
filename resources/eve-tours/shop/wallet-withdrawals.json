@@ -1,0 +1,59 @@
+{
+  "id": "shop.wallet-withdrawals",
+  "group": "shop",
+  "title": "ประวัติการถอนเงิน",
+  "summary": "ดูคำขอถอนเงินทั้งหมด สถานะ ค่าธรรมเนียม สลิปโอน และยกเลิกคำขอที่ยังรออยู่",
+  "pages": {
+    "web": [
+      "seller.wallet.withdrawals"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "ประวัติการถอนเงิน",
+      "body": "หน้านี้รวมคำขอถอนเงินทั้งหมดของร้าน ใช้ตรวจว่าเงินโอนเข้าบัญชีแล้วหรือยังค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "new",
+      "title": "ถอนเงินใหม่",
+      "body": "ปุ่ม ถอนเงินใหม่ ไปหน้าส่งคำขอถอนเงิน",
+      "target": {
+        "web": "shop.withdrawals.new"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "list",
+      "title": "ตารางคำขอ",
+      "body": "แสดงหมายเลขคำขอ วันที่ ช่องทางรับเงิน จำนวนเงินที่ขอถอน ค่าธรรมเนียม ภาษีแยกตามที่มาของเงิน และยอดที่ได้รับจริง บนจอเล็กเลื่อนตารางซ้ายขวาเพื่อดูครบทุกคอลัมน์",
+      "target": {
+        "web": "shop.withdrawals.list"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "status",
+      "title": "สถานะและการจัดการ",
+      "body": "รอดำเนินการ: ยังไม่ได้ตรวจ กด ยกเลิก ในคอลัมน์จัดการได้ เงินคืนเข้ากระเป๋าเต็มยอด\nอนุมัติแล้ว: รอโอน ยกเลิกเองไม่ได้\nสำเร็จ: โอนแล้ว ถ้ามีหลักฐานโอนกด ดูสลิป ได้\nถูกปฏิเสธ: เงินคืนเข้ากระเป๋า อ่านเหตุผลใต้สถานะ",
+      "target": {
+        "web": "shop.withdrawals.status"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    }
+  ]
+}

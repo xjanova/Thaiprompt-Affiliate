@@ -22,15 +22,36 @@ class CartController extends Controller
             ->where('user_id', auth()->id())
             ->get();
 
+        // 🔴 ไลฟ์สด (2026-12-17): ราคาต่อแถวจากตัวจัดสรรเดียวกับ checkout (เฉพาะแถวที่สั่งได้ — เหมือน ShopCartService)
+        //    หมายเหตุ: ปรับจำนวนในหน้านี้ใช้ราคาต่อชิ้นตอนโหลดหน้า ยอดจริงคิดใหม่ที่หน้าชำระเงินเสมอ
+        $carts = app(\App\Services\Shop\ShopCartService::class);
+        $engine = app(\App\Services\Pricing\PricingEngine::class);
+        $liveLines = [];
+        foreach ($cartItems as $item) {
+            if ($item->product && $item->isAvailable() && $item->hasEnoughStock()) {
+                $liveLines[] = [
+                    'key' => (int) $item->id,
+                    'product' => $item->product,
+                    'quantity' => (int) $item->quantity,
+                    // 🏪 (2026-12-19) ราคาออนไลน์คิดใหม่ที่ server (ราคาร้าน + GP) — สูตรเดียวกับหน้าชำระเงิน
+                    'normal_price' => $carts->unitPriceForChannel($item->product, \App\Services\Pricing\PricingEngine::CHANNEL_ONLINE, $engine),
+                ];
+            }
+        }
+        $linePrices = array_map(
+            fn ($row) => (float) $row['unit_price'],
+            app(\App\Services\Live\LiveOfferService::class)->priceLines($liveLines, auth()->user())
+        );
+
         // Calculate totals
-        $subtotal = $cartItems->sum(function ($item) {
-            return $item->product->price * $item->quantity;
+        $subtotal = $cartItems->sum(function ($item) use ($linePrices) {
+            return ($linePrices[(int) $item->id] ?? (float) ($item->product->price ?? 0)) * $item->quantity;
         });
 
         $shippingFee = 0; // Calculate based on your logic
         $total = $subtotal + $shippingFee;
 
-        return view('shop.cart', compact('cartItems', 'subtotal', 'shippingFee', 'total'));
+        return view('shop.cart', compact('cartItems', 'subtotal', 'shippingFee', 'total', 'linePrices'));
     }
 
     /**
@@ -65,6 +86,28 @@ class CartController extends Controller
                 ->with('error', $message);
         }
 
+        // 🎨 สินค้าที่มีตัวเลือก (สี/ขนาด) ต้องเลือกตัวเลือกที่หน้าสินค้าก่อน · แถวตัวเลือกซื้อได้ตามสถานะสินค้าหลัก
+        if ($product->hasVariantOptions()) {
+            $message = 'กรุณาเลือกตัวเลือกสินค้าก่อนเพิ่มลงตะกร้า';
+
+            if ($request->expectsJson()) {
+                return response()->json([
+                    'success' => false,
+                    'message' => $message,
+                    'redirect' => route('shop.show', $product->slug ?: $product->id),
+                ], 422);
+            }
+
+            return redirect()->route('shop.show', $product->slug ?: $product->id)->with('error', $message);
+        }
+        if ($product->isVariant() && ($reason = $product->purchaseBlockReason())) {
+            if ($request->expectsJson()) {
+                return response()->json(['success' => false, 'message' => $reason], 400);
+            }
+
+            return back()->with('error', $reason);
+        }
+
         // Check if product is available
         if (! $product->isInStock()) {
             if ($request->expectsJson()) {
@@ -89,11 +132,19 @@ class CartController extends Controller
             return back()->with('error', 'สินค้ามีจำนวนไม่เพียงพอ');
         }
 
-        // Check if item already exists in cart
+        // 🐛 แก้ 2026-12-20: เดิมอ่าน $request->attributes (ถุงค่าภายในของ Symfony ไม่ใช่ข้อมูลที่ส่งมา)
+        //    → ตัวเลือกที่ส่งมาไม่เคยถูกเก็บ · ตอนนี้อ่านจากข้อมูลคำขอ และเทียบแถวเดิมใน PHP (ว่าง = ว่าง)
+        $attributes = array_filter((array) $request->input('attributes', []), fn ($v) => is_scalar($v) && trim((string) $v) !== '');
+        ksort($attributes);
         $cartItem = ShoppingCart::where('user_id', auth()->id())
             ->where('product_id', $request->product_id)
-            ->where('selected_attributes', json_encode($request->attributes ?? []))
-            ->first();
+            ->get()
+            ->first(function (ShoppingCart $row) use ($attributes) {
+                $saved = array_filter((array) ($row->selected_attributes ?? []), fn ($v) => is_scalar($v) && trim((string) $v) !== '');
+                ksort($saved);
+
+                return $saved == $attributes;
+            });
 
         if ($cartItem) {
             // Update quantity
@@ -117,7 +168,7 @@ class CartController extends Controller
                 'user_id' => auth()->id(),
                 'product_id' => $request->product_id,
                 'quantity' => $request->quantity,
-                'selected_attributes' => $request->attributes,
+                'selected_attributes' => $attributes ?: null,
             ]);
         }
 

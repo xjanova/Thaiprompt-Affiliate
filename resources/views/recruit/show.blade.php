@@ -14,13 +14,13 @@
     <title>{{ $displayName }} แนะนำสมาชิก - {{ $appName }}</title>
 
     <!-- SEO Meta Tags -->
-    <meta name="description" content="ร่วมเป็นส่วนหนึ่งกับทีมของ {{ $displayName }} - สร้างรายได้แบบไม่จำกัด">
+    <meta name="description" content="ร่วมเป็นส่วนหนึ่งกับทีมของ {{ $displayName }} - ดูข้อมูลและสมัครสมาชิกได้ที่นี่">
     <meta property="og:title" content="{{ $displayName }} แนะนำสมาชิก">
-    <meta property="og:description" content="ร่วมเป็นส่วนหนึ่งกับทีมของ {{ $displayName }} - สร้างรายได้แบบไม่จำกัด">
+    <meta property="og:description" content="ร่วมเป็นส่วนหนึ่งกับทีมของ {{ $displayName }} - ดูข้อมูลและสมัครสมาชิกได้ที่นี่">
     <meta property="og:image" content="{{ $customization->getDisplayImage() }}">
 
     <!-- Tailwind CSS -->
-    <script src="https://cdn.tailwindcss.com"></script>
+    @vite('resources/css/app.css')
 
     <!-- Alpine.js -->
     <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.13.5/dist/cdn.min.js"></script>
@@ -143,7 +143,7 @@
         <!-- Lead Lock Banner (ถ้ามี) -->
         @if($leadLock && $leadLock->isActive())
         <div class="max-w-4xl mx-auto mb-6">
-            <div class="glass rounded-2xl shadow-2xl p-4 border-l-4 border-green-500">
+            <div data-tour="site.recruit.lock" class="glass rounded-2xl shadow-2xl p-4 border-l-4 border-green-500">
                 <div class="flex items-center gap-3">
                     <div class="w-12 h-12 bg-green-500 rounded-full flex items-center justify-center text-white text-xl">
                         <i class="fas fa-lock"></i>
@@ -165,7 +165,7 @@
 
             <!-- Header Section: Team Leader Info -->
             <div class="glass rounded-3xl shadow-2xl p-8 mb-8 card-3d">
-                <div class="flex flex-col md:flex-row items-center gap-6">
+                <div data-tour="site.recruit.inviter" class="flex flex-col md:flex-row items-center gap-6">
 
                     <!-- Team Leader Avatar -->
                     <div class="relative">
@@ -342,7 +342,7 @@
                         พร้อมเริ่มต้นแล้วใช่ไหม?
                     </h2>
 
-                    <div class="flex flex-col md:flex-row gap-4 justify-center max-w-2xl mx-auto">
+                    <div data-tour="site.recruit.signup" class="flex flex-col md:flex-row gap-4 justify-center max-w-2xl mx-auto">
                         <!-- LINE Register (Recommended) -->
                         <a href="{{ route('line.login') }}?ref={{ $memberCode }}"
                            @click="trackClick('register_line')"
@@ -376,9 +376,9 @@
 
             <!-- Footer Info -->
             <div class="text-center text-white/80 text-sm">
-                <p>© {{ date('Y') }} {{ $appName }} - สร้างโอกาสไม่จำกัด</p>
+                <p>© {{ date('Y') }} {{ $appName }}</p>
                 <p class="mt-2">
-                    Powered by <strong>{{ $appName }}</strong> MLM System
+                    Powered by <strong>{{ $appName }}</strong> Network System
                 </p>
             </div>
 
@@ -649,7 +649,7 @@
                 async shareRecruitPage() {
                     const shareData = {
                         title: 'มาร่วมทีมกับฉัน!',
-                        text: 'สร้างรายได้แบบไม่จำกัด ร่วมเป็นส่วนหนึ่งของทีม 🚀',
+                        text: 'ร่วมเป็นส่วนหนึ่งของทีม 🚀',
                         url: this.recruitUrl
                     };
 
@@ -673,7 +673,7 @@
                  * แชร์ผ่าน Social Media
                  */
                 shareVia(platform) {
-                    const message = encodeURIComponent('มาร่วมเป็นส่วนหนึ่งกับทีมของฉัน! สร้างรายได้แบบไม่จำกัด 🚀');
+                    const message = encodeURIComponent('มาร่วมเป็นส่วนหนึ่งกับทีมของฉัน! 🚀');
                     const url = encodeURIComponent(this.recruitUrl);
 
                     let shareUrl = '';
@@ -741,5 +741,8 @@
         }
     </script>
 
+    {{-- น้อง Eve: ต้องอยู่ก่อนสแตก scripts เสมอ ไม่งั้นสคริปต์ของเธอไม่ถูกพิมพ์ กล่องแชทจะค้างเปิด --}}
+    <x-eve.page-widget />
+    @stack('scripts')
 </body>
 </html>

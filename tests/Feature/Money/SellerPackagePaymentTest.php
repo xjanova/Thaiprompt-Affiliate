@@ -4,8 +4,10 @@ namespace Tests\Feature\Money;
 
 use App\Models\VendorPackage;
 use App\Models\VendorStore;
+use App\Models\Wallet;
 use App\Models\WalletTransaction;
 use App\Services\VendorSubscriptionService;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 
 /**
@@ -13,6 +15,7 @@ use Illuminate\Support\Str;
  *
  * - Enterprise ราคา 0 = ราคาพิเศษ สมัครเองไม่ได้ (ไม่ใช่ "ฟรี")
  * - แพ็กเกจเสียเงินเปลี่ยนให้ร้านหลังหักเงินจริงเท่านั้น และกดจ่ายซ้ำไม่หักซ้ำ
+ * - กระเป๋าที่ล็อกเพราะกรอก PIN ผิดครบ 5 ครั้ง ต้องเดา PIN ต่อผ่านหน้าจ่ายค่าแพ็กเกจไม่ได้
  */
 class SellerPackagePaymentTest extends MoneyTestCase
 {
@@ -81,14 +84,14 @@ class SellerPackagePaymentTest extends MoneyTestCase
             $this->assertStringContainsString('ไม่พอ', $e->getMessage());
         }
 
-        \App\Models\Wallet::where('user_id', $seller->id)->update(['balance' => 5000]);
+        $this->setShopBalance($seller, 5000);
 
         $paid = $service->payWithWallet($subscription->fresh(), $seller->fresh());
         $again = $service->payWithWallet($subscription->fresh(), $seller->fresh());
 
         $this->assertSame('paid', $paid->payment_status);
         $this->assertSame('active', $again->status);
-        $this->assertEqualsWithDelta(2001.00, $this->walletBalance($seller), 0.001);
+        $this->assertEqualsWithDelta(2001.00, $this->shopBalance($seller), 0.001);
         $this->assertSame(1, WalletTransaction::where('reference_type', VendorSubscriptionService::WALLET_REFERENCE_TYPE)
             ->where('reference_id', $subscription->id)
             ->count());
@@ -98,5 +101,56 @@ class SellerPackagePaymentTest extends MoneyTestCase
         $this->assertSame('active', $store->subscription_status);
         $this->assertEqualsWithDelta(7.00, (float) $store->commission_rate, 0.001);
         $this->assertEqualsWithDelta(2999.00, $this->platformBalance('fee'), 0.001);
+    }
+
+    public function test_locked_wallet_cannot_keep_guessing_the_pin_on_package_payment(): void
+    {
+        $free = $this->package('free', 0, 15, ['is_default' => true]);
+        $premium = $this->package('premium', 2999, 7);
+
+        $seller = $this->makeSeller(15.0);
+        $store = VendorStore::where('user_id', $seller->id)->sole();
+
+        $service = app(VendorSubscriptionService::class);
+        $service->activateFree($store, $free);
+        $subscription = $service->createPendingSubscription($store->fresh(), $premium, 'monthly');
+
+        $wallet = Wallet::where('user_id', $seller->id)->sole();
+        $this->setShopBalance($seller, 5000);
+        $wallet->forceFill(['pin_hash' => Hash::make('123456'), 'failed_attempts' => 0])->save();
+
+        // กรอก PIN ผิด 5 ครั้ง → กระเป๋าล็อกชั่วคราว
+        for ($i = 1; $i <= 5; $i++) {
+            try {
+                $service->payWithWallet($subscription->fresh(), $seller->fresh(), '000000');
+                $this->fail('PIN ผิดต้องจ่ายไม่ได้');
+            } catch (\DomainException $e) {
+                $this->assertStringContainsString('PIN', $e->getMessage(), "ครั้งที่ {$i}");
+            }
+        }
+        $this->assertFalse($wallet->fresh()->isActive(), 'ผิดครบ 5 ครั้งต้องล็อกกระเป๋า');
+
+        // ล็อกแล้ว: PIN ผิดหรือถูกต้องได้คำตอบเดียวกัน (เดิม PIN ผิดตอบ "PIN ไม่ถูกต้อง" → ใช้เดา PIN ต่อได้)
+        foreach (['000000', '111111', '123456'] as $pin) {
+            try {
+                $service->payWithWallet($subscription->fresh(), $seller->fresh(), $pin);
+                $this->fail('กระเป๋าล็อกอยู่ต้องจ่ายไม่ได้');
+            } catch (\DomainException $e) {
+                $this->assertStringContainsString('ระงับ', $e->getMessage(), "PIN {$pin}");
+                $this->assertStringNotContainsString('PIN', $e->getMessage(), "PIN {$pin}");
+            }
+        }
+
+        $this->assertSame(5, (int) $wallet->fresh()->failed_attempts, 'ระหว่างล็อกไม่นับการเดาเพิ่ม');
+        $this->assertEqualsWithDelta(5000.00, $this->shopBalance($seller), 0.001);
+        $this->assertSame('pending', $subscription->fresh()->payment_status);
+
+        // พ้นเวลาล็อก + PIN ถูก → จ่ายได้ และล้างตัวนับการกรอกผิด
+        Wallet::whereKey($wallet->id)->update(['locked_until' => now()->subMinute()]);
+        $paid = $service->payWithWallet($subscription->fresh(), $seller->fresh(), '123456');
+
+        $this->assertSame('paid', $paid->payment_status);
+        $this->assertSame(0, (int) $wallet->fresh()->failed_attempts);
+        $this->assertEqualsWithDelta(2001.00, $this->shopBalance($seller), 0.001);
     }
 }

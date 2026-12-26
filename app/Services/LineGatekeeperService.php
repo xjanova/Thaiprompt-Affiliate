@@ -28,7 +28,7 @@ class LineGatekeeperService
     // ✅ AI API limits แยกตามบอท (ควบคุมค่าใช้จ่าย)
     const AI_LIMITS = [
         'fortune' => 25,       // ดูดวง: 25 calls/นาที
-        'fresh_market' => 15,  // ตลาดสด: 15 calls/นาที
+        'fresh_market' => 15,  // ตลาดไทยพร้อม: 15 calls/นาที
         'default' => 20,       // อื่นๆ
     ];
 

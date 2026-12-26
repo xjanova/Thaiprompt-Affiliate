@@ -268,6 +268,8 @@ class AiPoolController extends Controller
             'last_used_at' => $k->last_used_at?->toIso8601String(),
             'usage_today' => $usage ?? ['requests' => 0, 'tokens' => 0, 'errors' => 0],
             'key_masked' => self::maskKey($k),
+            // 💳 (2026-12-26) เครดิตคงเหลือที่เช็คล่าสุด
+            'credits' => \App\Services\ApiKeyCreditService::present($k),
         ];
     }
 
@@ -279,7 +281,8 @@ class AiPoolController extends Controller
         return (bool) $k->is_active
             && ! (bool) ($k->is_critical ?? false)
             && ($k->disabled_until === null || $k->disabled_until->lessThanOrEqualTo(now()))
-            && $k->last_test_passed_at !== null;
+            && $k->last_test_passed_at !== null
+            && $k->withinTokenLimits();
     }
 
     /**

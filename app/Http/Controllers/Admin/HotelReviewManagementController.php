@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Hotel;
 use App\Models\HotelReview;
+use App\Support\AdminErrorText;
 use Illuminate\Http\Request;
 
 class HotelReviewManagementController extends Controller
@@ -22,12 +23,12 @@ class HotelReviewManagementController extends Controller
         $query = HotelReview::with(['hotel', 'user']);
 
         // Filter by hotel
-        if ($request->has('hotel_id')) {
+        if ($request->filled('hotel_id')) {
             $query->where('hotel_id', $request->hotel_id);
         }
 
         // Filter by status
-        if ($request->has('status')) {
+        if ($request->filled('status')) {
             if ($request->status === 'approved') {
                 $query->where('is_approved', true);
             } elseif ($request->status === 'pending') {
@@ -36,20 +37,20 @@ class HotelReviewManagementController extends Controller
         }
 
         // Filter by rating
-        if ($request->has('rating')) {
+        if ($request->filled('rating')) {
             $query->where('overall_rating', $request->rating);
         }
 
         // Search
-        if ($request->has('search')) {
+        if ($request->filled('search')) {
             $search = $request->search;
             $query->where(function ($q) use ($search) {
-                $q->where('review_text', 'LIKE', "%{$search}%")
+                $q->where('comment', 'LIKE', "%{$search}%")
                     ->orWhere('title', 'LIKE', "%{$search}%");
             });
         }
 
-        $reviews = $query->orderBy('created_at', 'DESC')->paginate(20);
+        $reviews = $query->orderBy('created_at', 'DESC')->paginate(20)->withQueryString();
         $hotels = Hotel::active()->orderBy('name')->get();
 
         $stats = [
@@ -84,7 +85,7 @@ class HotelReviewManagementController extends Controller
         // Update hotel rating
         $review->hotel->updateRating();
 
-        return back()->with('success', 'Review approved successfully!');
+        return back()->with('success', 'อนุมัติรีวิวแล้ว');
     }
 
     /**
@@ -98,7 +99,7 @@ class HotelReviewManagementController extends Controller
         // Update hotel rating
         $review->hotel->updateRating();
 
-        return back()->with('success', 'Review rejected successfully!');
+        return back()->with('success', 'ไม่อนุมัติรีวิวแล้ว');
     }
 
     /**
@@ -109,7 +110,7 @@ class HotelReviewManagementController extends Controller
         $review = HotelReview::findOrFail($id);
         $review->update(['is_featured' => ! $review->is_featured]);
 
-        return back()->with('success', 'Featured status updated successfully!');
+        return back()->with('success', 'อัปเดตสถานะแนะนำแล้ว');
     }
 
     /**
@@ -124,11 +125,11 @@ class HotelReviewManagementController extends Controller
         ]);
 
         $review->update([
-            'management_response' => $validated['response'],
-            'responded_at' => now(),
+            'hotel_response' => $validated['response'],
+            'hotel_response_date' => now(),
         ]);
 
-        return back()->with('success', 'Response added successfully!');
+        return back()->with('success', 'บันทึกคำตอบแล้ว');
     }
 
     /**
@@ -145,9 +146,9 @@ class HotelReviewManagementController extends Controller
             // Update hotel rating
             $hotel->updateRating();
 
-            return back()->with('success', 'Review deleted successfully.');
+            return back()->with('success', 'ลบรีวิวแล้ว');
         } catch (\Exception $e) {
-            return back()->with('error', 'Failed to delete review: '.$e->getMessage());
+            return back()->with('error', AdminErrorText::from($e));
         }
     }
 }

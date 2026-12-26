@@ -3,10 +3,9 @@
  *
  * ใช้ในหน้ารายละเอียดงานเมื่อ job.handover.required (งานแบบเดิมยังใช้ปุ่ม "ส่งสำเร็จ" ตามเดิม)
  *
- * ทางหลัก — สแกนใส่กันครบ 2 ฝ่าย:
- *   1) ไรเดอร์สแกน QR ของลูกค้า (กล้องใช้ไม่ได้ → กรอกรหัส 6 หลักที่ลูกค้าอ่านให้)
- *   2) ลูกค้าสแกน QR ของไรเดอร์ (QR หมุนเวียน อายุสั้น ใช้ครั้งเดียว)
- *   ทุกครั้งส่งพิกัดปัจจุบันไปด้วย — ต้องอยู่ใกล้จุดส่ง (server ตรวจ geofence)
+ * ทางหลัก (2026-12-17) — ไรเดอร์สแกน QR ของลูกค้า = ปิดงานทันที แบ่งเงินร้าน/จ่ายไรเดอร์/คำนวณคอม
+ *   กล้องใช้ไม่ได้ → กรอกรหัส 6 หลักที่ลูกค้าอ่านให้ · ส่งพิกัดปัจจุบันไปด้วย (server ตรวจ geofence)
+ *   QR ของไรเดอร์ให้ลูกค้าสแกนเป็นทางสำรอง (ไม่บังคับ — เดิมต้องสแกนใส่กันครบ 2 ฝ่าย)
  * ทางสำรอง — ลูกค้าไม่สแกน/ไม่อยู่:
  *   รูปรอบ 1 ที่จุดส่ง → นับถอยหลังถึง wait_until → รูปรอบ 2 → งานเป็น "รอปลดเงิน"
  *   ระบบปลดเงินอัตโนมัติใน 24 ชม. ถ้าลูกค้าไม่ร้องเรียน
@@ -47,7 +46,8 @@ import {
 } from '@/services/api/riderApi';
 import { normalizeRiderHandoverData, personPhotoUri } from '@/services/api/handoverApi';
 import { isVerifiedFlag } from '@/components/people/VerifiedBadge';
-import { calculateDistance, getCurrentCoords, type Coords } from '@/services/location';
+import { calculateDistance, FRESH_FIX_MAX_AGE_MS, getCurrentCoords, type Coords } from '@/services/location';
+import { chooseHandoverFix, withinGeofence } from '@/services/locationFix';
 import { deviceTimeFor, lastClockOffset, parseIsoMs, serverNowMs } from '@/utils/serverClock';
 import { takePhoto } from './photo';
 import {
@@ -87,7 +87,7 @@ const MODAL_SETTLE_MS = 450;
 const DEFAULT_WAIT_SECONDS = 180;
 const DEFAULT_GEOFENCE_M = 150;
 
-type BusyKind = 'scan' | 'code' | PhotoKind | null;
+export type HandoverBusyKind = 'scan' | 'code' | PhotoKind | null;
 /** ใครสั่งส่งรูป: ไรเดอร์กดเอง (แจ้งผลด้วย Alert) / ตัวจับเวลาส่งให้ (แสดงสถานะในการ์ด ไม่เด้ง Alert) */
 type UploadMode = 'manual' | 'auto';
 
@@ -199,6 +199,12 @@ export interface RiderHandoverPanelProps {
   onAwaitingRelease: () => void;
   /** สถานะงานเปลี่ยนจากที่อื่น → ให้หน้าแม่โหลดงานใหม่ */
   onJobChanged: () => void;
+  /** ปุ่ม "สแกน QR ของลูกค้า" อยู่แถบท้ายจอของหน้าแม่แล้ว → แผงนี้เหลือแค่ปุ่มกรอกรหัส */
+  scanInBar?: boolean;
+  /** หน้าแม่เรียก .current?.() เพื่อเปิดกล้องสแกน (กดไม่ได้ตอนกำลังส่งข้อมูล/สแกนไปแล้ว) */
+  openScanRef?: React.MutableRefObject<(() => void) | null>;
+  /** บอกหน้าแม่ว่ากำลังส่งอะไรอยู่ (ปุ่มท้ายจอหมุน/ล็อกตาม) */
+  onBusyChange?: (busy: HandoverBusyKind) => void;
   style?: StyleProp<ViewStyle>;
 }
 
@@ -208,6 +214,9 @@ export const RiderHandoverPanel: React.FC<RiderHandoverPanelProps> = ({
   onCompleted,
   onAwaitingRelease,
   onJobChanged,
+  scanInBar = false,
+  openScanRef,
+  onBusyChange,
   style,
 }) => {
   const { colors, isDark } = useTheme();
@@ -215,7 +224,7 @@ export const RiderHandoverPanel: React.FC<RiderHandoverPanelProps> = ({
 
   const [data, setData] = useState<RiderHandoverResponse | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [busy, setBusy] = useState<BusyKind>(null);
+  const [busy, setBusy] = useState<HandoverBusyKind>(null);
   const [scanOpen, setScanOpen] = useState(false);
   const [codeOpen, setCodeOpen] = useState(false);
   const [code, setCode] = useState('');
@@ -397,6 +406,26 @@ export const RiderHandoverPanel: React.FC<RiderHandoverPanelProps> = ({
   /** แจ้ง "ส่งไม่สำเร็จ" ได้ไหม — ตาม allowed_actions ของ server เท่านั้น (ลูกค้ายืนยันรับแล้ว/ร้องเรียน = ไม่มี) */
   const canFail = (job.allowed_actions || []).includes('fail');
 
+  // ปุ่มสแกนที่แถบท้ายจอของหน้าแม่
+  const canScan = !riderConfirmed && !waitedDone && !disputed;
+  useEffect(() => {
+    if (!openScanRef) return undefined;
+    openScanRef.current = () => {
+      if (canScan && !busyRef.current) setScanOpen(true);
+    };
+    return () => {
+      openScanRef.current = null;
+    };
+  }, [openScanRef, canScan]);
+
+  const onBusyChangeRef = useRef(onBusyChange);
+  onBusyChangeRef.current = onBusyChange;
+  useEffect(() => {
+    onBusyChangeRef.current?.(busy);
+  }, [busy]);
+  // แผงหายไประหว่างส่ง (งานจบ/เปลี่ยนงาน) → ปุ่มท้ายจอห้ามค้างหมุน
+  useEffect(() => () => onBusyChangeRef.current?.(null), []);
+
   // นับถอยหลังทีละวินาทีเฉพาะช่วงรอลูกค้า
   const counting = arrived && !waitedDone && remaining > 0;
   useEffect(() => {
@@ -427,12 +456,16 @@ export const RiderHandoverPanel: React.FC<RiderHandoverPanelProps> = ({
     [job.dropoff?.latitude, job.dropoff?.longitude]
   );
 
-  /** พิกัดสด (ไม่มีสิทธิ์/ปิด GPS → ขอเปิดก่อน) */
+  /**
+   * พิกัดสด (ไม่มีสิทธิ์/ปิด GPS → ขอเปิดก่อน)
+   * ต้องเป็นตำแหน่งตอนนี้จริง: ตำแหน่งล่าสุดของเครื่องที่เก่าเกิน 30 วิ ไม่ใช้
+   * (เดิมยอมถึง 5 นาที → GPS ในอาคารหาไม่ทัน ส่งพิกัดตอนยังอยู่บนถนน แล้วโดนปฏิเสธว่าห่างจุดส่ง ทั้งที่ยืนหน้าห้อง)
+   */
   const freshCoords = useCallback(async (): Promise<Coords | null> => {
-    let coords = await getCurrentCoords({ accuracy: 'high', timeoutMs: 8000 });
+    let coords = await getCurrentCoords({ accuracy: 'high', timeoutMs: 10_000, maxAgeMs: FRESH_FIX_MAX_AGE_MS });
     if (coords) return coords;
     if (!(await ensureLocation())) return null;
-    coords = await getCurrentCoords({ accuracy: 'high', timeoutMs: 8000 });
+    coords = await getCurrentCoords({ accuracy: 'high', timeoutMs: 10_000, maxAgeMs: FRESH_FIX_MAX_AGE_MS });
     return coords;
   }, [ensureLocation]);
 
@@ -444,7 +477,7 @@ export const RiderHandoverPanel: React.FC<RiderHandoverPanelProps> = ({
         result.code === 'TOO_FAR_FROM_DROPOFF'
           ? [
               { text: 'ปิด', style: 'cancel' as const },
-              { text: 'นำทางไปจุดส่ง', onPress: () => openNavigation(jobRef.current.dropoff) },
+              { text: 'นำทางไปจุดส่ง', onPress: () => openNavigation(jobRef.current.dropoff, jobRef.current.rider?.vehicle_type) },
             ]
           : [{ text: 'ตกลง' }];
       const show = () => Alert.alert(text.title, text.message, buttons);
@@ -618,25 +651,31 @@ export const RiderHandoverPanel: React.FC<RiderHandoverPanelProps> = ({
           locationMissing();
           return;
         }
-        // 2) ห่างจุดส่งเกินชัดเจน → บอกเลย (เผื่อความคลาดเคลื่อน GPS ให้แล้ว server ตรวจซ้ำอีกที)
+        // 2) ห่างจุดส่งเกินรัศมี → บอกเลย ไม่ต้องเปิดกล้อง
+        //    กติกาเดียวกับเซิร์ฟเวอร์ (ตัดที่รัศมีพอดี ไม่มีส่วนเผื่อ) — เดิมแอปเผื่อให้อีก 30 ม.+
+        //    ไรเดอร์ที่ห่าง 170 ม. ถ่ายรูปได้ แล้วเซิร์ฟเวอร์ปฏิเสธ รูปถูกทิ้ง ต้องขยับแล้วถ่ายใหม่
         const distance = distanceToDropoff(before);
-        const slack = Math.max(before.accuracy ?? 0, 30);
-        if (distance !== null && distance > geofence + slack) {
+        if (!withinGeofence(distance, geofence)) {
           alertError({ code: 'TOO_FAR_FROM_DROPOFF', message: '', data: { distance_m: distance } });
           return;
         }
         // 3) ถ่ายรูป
         const uri = await takePhoto();
         if (!mountedRef.current || !uri) return;
-        // 4) พิกัดหลังถ่าย (ไรเดอร์อาจขยับ) — หาไม่ได้ใช้ของก่อนถ่าย
-        const after = (await getCurrentCoords({ accuracy: 'high', timeoutMs: 5000 })) ?? before;
+        // 4) พิกัดหลังถ่าย (ไรเดอร์อาจขยับ) — หาไม่ได้/GPS แกว่งออกนอกรัศมี ใช้ของก่อนถ่ายที่ตรวจแล้วว่าอยู่ในรัศมี
+        const afterCoords = await getCurrentCoords({ accuracy: 'high', timeoutMs: 5000, maxAgeMs: FRESH_FIX_MAX_AGE_MS });
         if (!mountedRef.current) return;
+        const picked = chooseHandoverFix(
+          { coords: before, distanceM: distance },
+          afterCoords ? { coords: afterCoords, distanceM: distanceToDropoff(afterCoords) } : null,
+          geofence
+        );
         const photo: PendingPhoto = {
           kind,
           uri,
-          latitude: after.latitude,
-          longitude: after.longitude,
-          distanceM: distanceToDropoff(after),
+          latitude: picked.coords.latitude,
+          longitude: picked.coords.longitude,
+          distanceM: picked.distanceM,
           takenAt: new Date().toISOString(),
         };
         // รูปใหม่แทนรูปค้างเดิม → ลบไฟล์เดิม · เริ่มนับการส่งอัตโนมัติใหม่
@@ -743,7 +782,15 @@ export const RiderHandoverPanel: React.FC<RiderHandoverPanelProps> = ({
   const buyerCard = (
     <Card3D padding={spacing.md + 2} style={styles.block}>
       <View style={styles.buyerRow}>
-        <PersonAvatar uri={buyerPhoto} name={buyerName} size={60} ring="gold" verified={buyerVerified} />
+        <PersonAvatar
+          uri={buyerPhoto}
+          name={buyerName}
+          size={60}
+          ring="gold"
+          verified={buyerVerified}
+          training={buyer?.training_badge ?? job.buyer?.training_badge}
+          trainingRole="buyer"
+        />
         <View style={styles.flex}>
           <Text numberOfLines={1} style={[typography.h3, { color: colors.textStrong }]}>
             {buyerName}
@@ -914,30 +961,32 @@ export const RiderHandoverPanel: React.FC<RiderHandoverPanelProps> = ({
           icon="check-circle"
           tone="success"
           title="สแกน QR ของลูกค้าแล้ว"
-          message={buyerConfirmed ? 'ลูกค้ายืนยันแล้ว กำลังปิดงาน...' : 'เหลือให้ลูกค้าสแกน QR ของคุณด้านล่าง เพื่อปิดงานและรับเงิน'}
+          message={buyerConfirmed ? 'ลูกค้ายืนยันแล้ว กำลังปิดงาน...' : 'กำลังปิดงานและโอนรายได้ ถ้าค้างนาน ให้ลูกค้าสแกน QR ของคุณด้านล่าง'}
           style={styles.block}
         />
       ) : (
         <View style={styles.block}>
+          {!scanInBar && (
+            <Button3D
+              title="สแกน QR ของลูกค้า"
+              icon="scan"
+              variant="primary"
+              size="lg"
+              fullWidth
+              loading={busy === 'scan'}
+              loadingText="กำลังยืนยัน..."
+              disabled={busy !== null && busy !== 'scan'}
+              onPress={() => setScanOpen(true)}
+              accessibilityHint="เปิดกล้องสแกน QR ที่ลูกค้าเปิดในแอป"
+            />
+          )}
           <Button3D
-            title="สแกน QR ของลูกค้า"
-            icon="scan"
-            variant="primary"
-            size="lg"
-            fullWidth
-            loading={busy === 'scan'}
-            loadingText="กำลังยืนยัน..."
-            disabled={busy !== null && busy !== 'scan'}
-            onPress={() => setScanOpen(true)}
-            accessibilityHint="เปิดกล้องสแกน QR ที่ลูกค้าเปิดในแอป"
-          />
-          <Button3D
-            title="กรอกรหัส 6 หลักแทน"
+            title={scanInBar ? 'กล้องใช้ไม่ได้? กรอกรหัส 6 หลัก' : 'กรอกรหัส 6 หลักแทน'}
             variant="secondary"
             fullWidth
             disabled={busy !== null}
             onPress={openCodeSheet}
-            style={styles.gapTop}
+            style={scanInBar ? undefined : styles.gapTop}
           />
         </View>
       )}
@@ -953,9 +1002,9 @@ export const RiderHandoverPanel: React.FC<RiderHandoverPanelProps> = ({
         >
           <IconTile icon="qr-code" tone={buyerConfirmed ? 'success' : 'navy'} size={40} />
           <View style={styles.flex}>
-            <Text style={[typography.bodyStrong, { color: colors.textStrong }]}>ให้ลูกค้าสแกน QR ของคุณ</Text>
+            <Text style={[typography.bodyStrong, { color: colors.textStrong }]}>ทางสำรอง: ให้ลูกค้าสแกน QR ของคุณ</Text>
             <Text style={[typography.caption, { color: buyerConfirmed ? colors.success : colors.textMuted }]}>
-              {buyerConfirmed ? 'ลูกค้าสแกนแล้ว' : 'ยืนยันว่าลูกค้าได้รับของจากคุณจริง'}
+              {buyerConfirmed ? 'ลูกค้าสแกนแล้ว สแกน QR ของลูกค้าเพื่อปิดงาน' : 'ไม่บังคับ — ปกติสแกน QR ของลูกค้าครั้งเดียวก็ปิดงานได้'}
             </Text>
           </View>
           {!buyerConfirmed && <Icon name={showMyQr ? 'caret-up' : 'caret-down'} size={18} color={colors.textMuted} />}
@@ -1133,7 +1182,7 @@ export const RiderHandoverPanel: React.FC<RiderHandoverPanelProps> = ({
           )}
           {!arrived && !!h && !h.can_arrival_photo && (
             <Text style={[typography.caption, styles.hint, { color: colors.textMuted }]}>
-              กด "เริ่มไปส่ง" แล้วไปให้ถึงจุดส่งก่อน จึงถ่ายรูปรอบ 1 ได้
+              กด "นำทางไปหาลูกค้า" แล้วไปให้ถึงจุดส่งก่อน จึงถ่ายรูปรอบ 1 ได้
             </Text>
           )}
         </View>

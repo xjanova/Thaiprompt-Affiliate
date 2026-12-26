@@ -1,0 +1,80 @@
+{
+  "id": "crypto.withdrawals",
+  "group": "crypto",
+  "title": "ประวัติการถอนเหรียญ",
+  "summary": "ดูสถานะคำขอถอนเหรียญ และยกเลิกคำขอที่ยังรออยู่",
+  "pages": {
+    "web": [
+      "user.crypto-wallet.withdrawals"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "ประวัติการถอนเหรียญ",
+      "body": "หน้านี้ใช้ติดตามคำขอถอนเหรียญทุกครั้ง และยกเลิกคำขอที่ยังไม่ถูกดำเนินการค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "head",
+      "title": "จำนวนคำขอ",
+      "body": "ตัวเลขคือคำขอทั้งหมดที่เคยส่ง คำขอใหม่อยู่บนสุด ถ้ายังไม่เคยถอนจะมีปุ่ม ถอนเหรียญ พาไปหน้ากรอกคำขอ",
+      "target": {
+        "web": "crypto.withdrawals.head"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "item",
+      "title": "สถานะของคำขอ",
+      "body": "รอดำเนินการ ยังยกเลิกได้\nกำลังตรวจสอบ ทีมงานกำลังตรวจ\nอนุมัติแล้ว หักยอดแล้ว รอส่ง\nกำลังดำเนินการ ส่งแล้ว รอเครือข่ายยืนยัน\nสำเร็จ ถึงปลายทางแล้ว\nล้มเหลว หรือ ถูกปฏิเสธ ไม่ได้ส่ง ให้ตรวจยอดในกระเป๋า",
+      "target": {
+        "web": "crypto.withdrawals.item"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "detail",
+      "title": "ตรวจข้อมูลที่ส่ง",
+      "body": "ดูที่อยู่ปลายทางและเครือข่ายอีกครั้งว่าถูกต้อง ด้านล่างคือจำนวนที่ถอน ค่าธรรมเนียม และจำนวนที่ได้รับ",
+      "target": {
+        "web": "crypto.withdrawals.detail"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "actions",
+      "title": "ปุ่มของคำขอ",
+      "body": "ยกเลิกคำขอ มีเฉพาะตอนที่ยังรอดำเนินการ กดแล้วต้องกด ยืนยันยกเลิก อีกครั้ง ถ้าจะถอนใหม่ต้องส่งคำขอใหม่\nดูใน Block Explorer มีเมื่อส่งขึ้นเครือข่ายแล้ว ใช้ตรวจว่าเหรียญถึงปลายทางหรือยัง",
+      "target": {
+        "web": "crypto.withdrawals.actions"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "problem",
+      "title": "เมื่อมีปัญหา",
+      "body": "ถ้าถูกปฏิเสธจะมีเหตุผลแสดงในคำขอ ถ้าค้างนานหรือยอดไม่ตรง ให้แจ้งเลขที่คำขอกับทีมงาน ถ้าส่งขึ้นเครือข่ายไปแล้วแต่ที่อยู่ผิด ทีมงานดึงเหรียญกลับให้ไม่ได้",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    }
+  ]
+}

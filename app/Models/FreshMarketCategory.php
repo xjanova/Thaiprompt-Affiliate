@@ -8,7 +8,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Str;
 
 /**
- * FreshMarketCategory - หมวดหมู่สินค้าตลาดสด
+ * FreshMarketCategory - หมวดหมู่สินค้าตลาดไทยพร้อม
  *
  * @property int $id
  * @property string $name

@@ -4,7 +4,9 @@
  | ตัวแปร: $job, $rider (null = ยังไม่มีไรเดอร์), $order, $orderNumber, $riderPhotoUrl, $riderPhone (เฉพาะงานยังวิ่ง), $isActive,
  |         $location (getCurrentLocation), $customerLocation, $pickupLocation, $token, $pollInterval (ms), $customerPollInterval,
  |         $deliveryEndpoints ({source, order_id, rider_location, share_location} เฉพาะเจ้าของออเดอร์ที่ login อยู่ | null)
- | Poll: GET taladsod.track.location → {success, location{available,...}, job_status, job_status_text, gps_active, is_active} · 404 TRACKING_EXPIRED
+ | Poll: GET taladsod.track.location → {success, location{available,...}, job_status, job_status_text, gps_active, is_active, eta_minutes, eta_target} · 404 TRACKING_EXPIRED
+ | ⏱️ (2026-12-23) ระยะ/เวลาถึง: ก่อนรับของวัดถึงร้าน หลังรับของวัดถึงจุดส่ง · เวลาคิดจากเซิร์ฟเวอร์ (App\Support\RiderEta)
+ |    หน้านี้ร้านก็เปิดดู (ดูตำแหน่งไรเดอร์แบบสด) → ใช้คำกลางๆ "ร้าน / จุดส่ง" ห้ามใช้ "ห่างคุณ"
  |       GET taladsod.track.route → {route[{lat,lng,speed,time}]}
  | ไม่มีตำแหน่งไรเดอร์ให้ดู → แสดง job_status_text แทนแผนที่ · ข้อความจากผู้ใช้เข้า JS ผ่าน Js::from และแสดงด้วย textContent เท่านั้น
  --}}
@@ -72,6 +74,8 @@
         'statusText' => $statusText,
         'reasonText' => $reasonText,
         'rider' => $available ? ['lat' => (float) $location['latitude'], 'lng' => (float) $location['longitude'], 'updated_at' => $location['updated_at'] ?? null] : null,
+        'etaMinutes' => $location['eta_minutes'] ?? null,
+        'etaTarget' => $location['eta_target'] ?? null,
         'pickup' => $validPoint($pickupLocation) ? ['lat' => (float) $pickupLocation['latitude'], 'lng' => (float) $pickupLocation['longitude']] : null,
         'dropoff' => $validPoint($customerLocation) ? ['lat' => (float) $customerLocation['latitude'], 'lng' => (float) $customerLocation['longitude']] : null,
         'labels' => [
@@ -95,7 +99,7 @@
     <div class="sf-wrap" style="max-width:980px;">
 
         {{-- ════════ หัว: สถานะงาน ════════ --}}
-        <section class="tp-card" style="margin-top:18px; padding:20px;">
+        <section data-tour="market.track.status" class="tp-card" style="margin-top:18px; padding:20px;">
             <div class="ts-row" style="justify-content:space-between; gap:12px;">
                 <div style="min-width:0;">
                     <div class="sf-kicker">ติดตามการจัดส่ง</div>
@@ -137,9 +141,9 @@
         </section>
 
         {{-- ════════ แผนที่ / สถานะแทนแผนที่ ════════ --}}
-        <section class="tp-card ts-stack" style="margin-top:16px; padding:14px;">
+        <section data-tour="market.track.map" class="tp-card ts-stack" style="margin-top:16px; padding:14px;">
             <div x-show="expired" x-cloak class="ts-empty">
-                <span class="em" aria-hidden="true">⌛</span>
+                <span class="em tp-tile" aria-hidden="true"><i class="fas fa-hourglass-half"></i></span>
                 <b>ลิงก์ติดตามนี้หมดอายุแล้ว</b>
                 <span class="ts-muted ts-small">การจัดส่งจบไปแล้ว ขอบคุณที่ใช้บริการค่ะ</span>
             </div>
@@ -167,7 +171,7 @@
 
         <div class="ts-grid" style="--ts-min:280px; margin-top:16px; align-items:start;">
             {{-- ════════ ไรเดอร์ ════════ --}}
-            <section class="tp-card ts-stack">
+            <section data-tour="market.track.rider" class="tp-card ts-stack">
                 <h2 class="ts-h2"><i class="fas fa-motorcycle" style="color:var(--accent2);" aria-hidden="true"></i> ไรเดอร์ของคุณ</h2>
                 @if($rider)
                     <div class="ts-row" style="gap:14px; flex-wrap:nowrap;">
@@ -192,7 +196,7 @@
                     @endif
                 @else
                     <div class="ts-empty" style="padding:14px;">
-                        <span class="em" aria-hidden="true">🔍</span>
+                        <span class="em tp-tile" aria-hidden="true"><i class="fas fa-magnifying-glass-location"></i></span>
                         <b>กำลังหาไรเดอร์ใกล้ร้าน</b>
                         <span class="ts-muted ts-small">ระบบกำลังส่งงานให้ไรเดอร์ที่อยู่ใกล้ที่สุด</span>
                     </div>
@@ -200,7 +204,7 @@
 
                 {{-- แชร์ตำแหน่งของฉันให้ไรเดอร์ (เฉพาะเจ้าของออเดอร์) --}}
                 <template x-if="share">
-                    <div class="tp-inset ts-stack" style="border-radius:18px; padding:14px; gap:10px;">
+                    <div data-tour="market.track.share" class="tp-inset ts-stack" style="border-radius:18px; padding:14px; gap:10px;">
                         <label class="ts-switch">
                             <input type="checkbox" :checked="sharing" x-on:change="toggleShare($event.target)" :disabled="shareBusy || !canShare">
                             <span class="track"></span>
@@ -218,7 +222,7 @@
             </section>
 
             {{-- ════════ จุดรับ / จุดส่ง ════════ --}}
-            <section class="tp-card ts-stack">
+            <section data-tour="market.track.route" class="tp-card ts-stack">
                 <h2 class="ts-h2"><i class="fas fa-route" style="color:var(--accent2);" aria-hidden="true"></i> เส้นทาง</h2>
                 <ol class="sf-tl">
                     <li class="sf-tl-item">
@@ -240,6 +244,9 @@
                     <a href="{{ route('taladsod.orders.show', $order->id) }}" class="tp-btn" rel="nofollow"><i class="fas fa-receipt" aria-hidden="true"></i> ดูรายละเอียดออเดอร์ (ต้องเข้าสู่ระบบ)</a>
                 @endif
             </section>
+
+            {{-- 🎁 ทิปไรเดอร์ (2026-12-19) — แสดงเฉพาะผู้ซื้อของงานนี้ที่ล็อกอินอยู่ (ลิงก์ติดตามเปิดได้โดยไม่ล็อกอิน) --}}
+            <x-gifts.tip-panel context-type="rider_job" :context-id="$job->id" title="ขอบคุณไรเดอร์ด้วยทิป / สติ๊กเกอร์" />
         </div>
     </div>
 </main>
@@ -276,16 +283,28 @@
         return {
             active: !!cfg.active, watch: !!cfg.watch, status: cfg.status, statusText: cfg.statusText || '', reasonText: cfg.reasonText || '',
             rider: cfg.rider, riderUpdatedAt: cfg.rider ? cfg.rider.updated_at : null,
+            etaMinutes: cfg.etaMinutes || null, etaTarget: cfg.etaTarget || null,
             expired: false, polling: false,
             share: cfg.share, sharing: false, shareBusy: false, canShare: !!cfg.active, lastShared: null, shareError: '',
 
             get riderAvailable() { return !!this.rider && !this.expired; },
 
+            /** ก่อนรับของ = กำลังไปร้าน · หลังรับของ = กำลังไปจุดส่ง (สถานะอื่น = ไม่บอกระยะ) */
+            get leg() {
+                const s = String(this.status);
+                if (s === 'accepted' || s === 'picking_up') { return 'pickup'; }
+                if (s === 'picked_up' || s === 'delivering') { return 'dropoff'; }
+                return null;
+            },
+
             get distanceText() {
-                if (!this.rider || !cfg.dropoff) { return 'ไรเดอร์กำลังเดินทาง'; }
-                const d = km(this.rider, cfg.dropoff);
-                const mins = Math.max(1, Math.round(d / 25 * 60));
-                return 'ไรเดอร์อยู่ห่างคุณ ' + window.ts.distance(d) + ' · ประมาณ ' + mins + ' นาที';
+                const target = this.leg === 'pickup' ? cfg.pickup : (this.leg === 'dropoff' ? cfg.dropoff : null);
+                if (!this.rider || !target) { return 'ไรเดอร์กำลังเดินทาง'; }
+                const place = this.leg === 'pickup' ? 'ร้าน' : 'จุดส่ง';
+                let text = 'ไรเดอร์กำลังไป' + (this.leg === 'pickup' ? 'ที่ร้าน' : 'ส่งของ') + ' · ห่าง' + place + ' ' + window.ts.distance(km(this.rider, target));
+                // เวลาคิดที่เซิร์ฟเวอร์ (สูตรเดียวกับแอป) — ตำแหน่งเก่าเกินไป = ไม่บอกเวลา
+                if (this.etaMinutes && this.etaTarget === this.leg) { text += ' · ถึง' + place + 'ประมาณ ' + this.etaMinutes + ' นาที'; }
+                return text;
             },
 
             init() {
@@ -324,6 +343,8 @@
                     this.status = r.body.job_status;
                     this.statusText = r.body.job_status_text || this.statusText;
                     this.active = !!r.body.is_active;
+                    this.etaMinutes = r.body.eta_minutes || null;
+                    this.etaTarget = r.body.eta_target || null;
                     this.watch = TERMINAL.indexOf(String(this.status)) === -1;
                     this.canShare = this.active;
                     if (loc.available) {

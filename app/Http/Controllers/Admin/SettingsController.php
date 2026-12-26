@@ -52,11 +52,6 @@ class SettingsController extends Controller
 
         // Handle profile picture upload
         if ($request->hasFile('profile_picture')) {
-            // ลบรูปเดิมถ้ามี
-            if ($user->profile_picture) {
-                $imageUploadService->deleteImage($user->profile_picture);
-            }
-
             // อัพโหลดรูปใหม่ (แปลงเป็น WebP อัตโนมัติ)
             // ใช้ directory 'avatars', ขนาด 800x800, quality 90
             $validated['profile_picture'] = $imageUploadService->uploadImage(
@@ -66,6 +61,12 @@ class SettingsController extends Controller
                 800,
                 90
             );
+
+            // ลบรูปเดิมหลังรูปใหม่ผ่านแล้วเท่านั้น (รูปใหม่ใช้ไม่ได้ รูปเดิมต้องยังอยู่)
+            // 🔒 แก้ 2026-12-18: ลบเฉพาะไฟล์ในโฟลเดอร์ avatars/ — ค่าเก่าที่ชี้ไปไฟล์อื่นต้องไม่ถูกลบ
+            if ($user->profile_picture) {
+                $imageUploadService->deleteAvatar($user->profile_picture);
+            }
         }
 
         $user->update($validated);
@@ -140,8 +141,8 @@ class SettingsController extends Controller
             'app_name' => ['nullable', 'string', 'max:255'],
             // Cloudflare Turnstile Settings
             'turnstile_enabled' => ['nullable', 'boolean'],
-            'turnstile_site_key' => ['nullable', 'string'],
-            'turnstile_secret_key' => ['nullable', 'string'],
+            'turnstile_site_key' => ['nullable', 'string', 'not_regex:/[\r\n]/'], // ค่านี้ถูกเขียนลง .env ห้ามขึ้นบรรทัดใหม่
+            'turnstile_secret_key' => ['nullable', 'string', 'not_regex:/[\r\n]/'], // ค่านี้ถูกเขียนลง .env ห้ามขึ้นบรรทัดใหม่
             'turnstile_bypass_admin' => ['nullable', 'boolean'],
             'turnstile_theme' => ['nullable', 'string', 'in:auto,light,dark'],
             'turnstile_size' => ['nullable', 'string', 'in:normal,compact'],
@@ -174,19 +175,18 @@ class SettingsController extends Controller
         // สำหรับ JSON request ใช้ค่า boolean โดยตรง
         // สำหรับ form request ใช้ $request->has()
         if ($isJsonRequest) {
-            // JSON: ใช้ค่าที่ส่งมาโดยตรง (true/false)
-            // Turnstile checkboxes
-            $validated['turnstile_enabled'] = (bool) ($validated['turnstile_enabled'] ?? false);
-            $validated['turnstile_bypass_admin'] = (bool) ($validated['turnstile_bypass_admin'] ?? false);
-            $validated['turnstile_login'] = (bool) ($validated['turnstile_login'] ?? false);
-            $validated['turnstile_register'] = (bool) ($validated['turnstile_register'] ?? false);
-            $validated['turnstile_password_change'] = (bool) ($validated['turnstile_password_change'] ?? false);
-            $validated['turnstile_profile_update'] = (bool) ($validated['turnstile_profile_update'] ?? false);
-            $validated['turnstile_withdrawal'] = (bool) ($validated['turnstile_withdrawal'] ?? false);
-            $validated['turnstile_affiliate_app'] = (bool) ($validated['turnstile_affiliate_app'] ?? false);
-
-            // Page Loader
-            $validated['page_loader_enabled'] = (bool) ($validated['page_loader_enabled'] ?? false);
+            // JSON: ใช้ค่าที่ส่งมาโดยตรง (true/false) เฉพาะคีย์ที่ส่งมาจริง
+            // แก้บั๊ก: เดิมคีย์ที่ไม่ได้ส่งถูกตั้งเป็น false ทั้งหมด → กดบันทึก "ชื่อแอป" ในหน้าตั้งค่าทั่วไป
+            // แล้ว Turnstile ถูกปิด + คีย์ใน .env ถูกล้าง
+            foreach ([
+                'turnstile_enabled', 'turnstile_bypass_admin', 'turnstile_login', 'turnstile_register',
+                'turnstile_password_change', 'turnstile_profile_update', 'turnstile_withdrawal',
+                'turnstile_affiliate_app', 'page_loader_enabled',
+            ] as $key) {
+                if (array_key_exists($key, $validated)) {
+                    $validated[$key] = (bool) $validated[$key];
+                }
+            }
         } else {
             // Form Data: ใช้ $request->has()
             // Handle Turnstile checkbox values
@@ -303,6 +303,11 @@ class SettingsController extends Controller
         ];
 
         foreach ($envSettings as $key => $value) {
+            // ช่องที่ไม่ได้ส่งมา = คงค่าเดิมใน .env (ไม่ล้างคีย์ Turnstile เมื่อบันทึกแค่บางช่อง)
+            if (! array_key_exists(strtolower(substr($key, strlen('CLOUDFLARE_'))), $validated)) {
+                continue;
+            }
+
             // Check if key exists in .env
             if (preg_match("/^{$key}=/m", $envContent)) {
                 // Update existing value
@@ -381,29 +386,6 @@ class SettingsController extends Controller
         }
 
         return back()->with('success', 'Branding updated successfully.');
-    }
-
-    /**
-     * Update theme colors
-     */
-    public function updateTheme(Request $request)
-    {
-        $validated = $request->validate([
-            'theme_primary_start' => ['nullable', 'string', 'regex:/^#[A-Fa-f0-9]{6}$/'],
-            'theme_primary_end' => ['nullable', 'string', 'regex:/^#[A-Fa-f0-9]{6}$/'],
-            'theme_secondary_start' => ['nullable', 'string', 'regex:/^#[A-Fa-f0-9]{6}$/'],
-            'theme_secondary_end' => ['nullable', 'string', 'regex:/^#[A-Fa-f0-9]{6}$/'],
-            'theme_accent_start' => ['nullable', 'string', 'regex:/^#[A-Fa-f0-9]{6}$/'],
-            'theme_accent_end' => ['nullable', 'string', 'regex:/^#[A-Fa-f0-9]{6}$/'],
-        ]);
-
-        foreach ($validated as $key => $value) {
-            if ($value !== null) {
-                Setting::set($key, $value, 'string', 'theme');
-            }
-        }
-
-        return back()->with('success', 'Theme colors updated successfully.');
     }
 
     /**
@@ -493,7 +475,8 @@ class SettingsController extends Controller
         ]);
 
         // Update enabled status
-        Setting::set('google_vision_enabled', $request->has('google_vision_enabled') || $request->boolean('google_vision_enabled') ? '1' : '0', 'boolean', 'ocr');
+        // ใช้ค่าจริง (เดิมเช็คแค่ has() ทำให้ส่ง false มาก็ยังเปิดอยู่)
+        Setting::set('google_vision_enabled', $request->boolean('google_vision_enabled') ? '1' : '0', 'boolean', 'ocr');
 
         // Update project ID
         if ($request->filled('google_vision_project_id')) {
@@ -501,7 +484,10 @@ class SettingsController extends Controller
         }
 
         // Update Cloud Vision API Key (ใหม่)
-        if ($request->has('cloud_vision_api_key')) {
+        // ช่องว่าง = คงคีย์เดิม (หน้าเว็บไม่ส่งคีย์เดิมกลับไป) ลบคีย์ต้องติ๊กสั่งลบ
+        if ($request->boolean('clear_cloud_vision_api_key')) {
+            Setting::set('cloud_vision_api_key', '', 'string', 'ocr');
+        } elseif ($request->filled('cloud_vision_api_key')) {
             Setting::set('cloud_vision_api_key', $request->cloud_vision_api_key, 'string', 'ocr');
         }
 
@@ -631,9 +617,11 @@ class SettingsController extends Controller
                 'data' => $apiStatus,
             ]);
         } catch (\Exception $e) {
+            \Illuminate\Support\Facades\Log::error('admin: เชื่อมต่อ Google Cloud Vision API ไม่สำเร็จ', ['error' => $e->getMessage()]);
+
             return response()->json([
                 'success' => false,
-                'message' => 'เชื่อมต่อ Google Cloud Vision API ไม่สำเร็จ: '.$e->getMessage(),
+                'message' => 'เชื่อมต่อ Google Cloud Vision API ไม่สำเร็จ — ดูรายละเอียดใน log ระบบ',
             ], 500);
         }
     }
@@ -672,7 +660,8 @@ class SettingsController extends Controller
         // Validation rules
         $validated = $request->validate([
             // API Key
-            'google_maps_api_key' => ['nullable', 'string', 'max:500'],
+            // จำกัดอักขระ เพราะค่านี้ถูกเขียนลง .env
+            'google_maps_api_key' => ['nullable', 'string', 'max:500', 'regex:/^[A-Za-z0-9_\-]+$/'],
 
             // Enable/Disable Features
             'google_maps_enabled' => ['nullable', 'boolean'],
@@ -928,9 +917,11 @@ class SettingsController extends Controller
                 'data' => $capabilities,
             ]);
         } catch (\Exception $e) {
+            \Illuminate\Support\Facades\Log::error('admin: เกิดข้อผิดพลาดในการตรวจสอบ', ['error' => $e->getMessage()]);
+
             return response()->json([
                 'success' => false,
-                'message' => 'เกิดข้อผิดพลาดในการตรวจสอบ: '.$e->getMessage(),
+                'message' => 'เกิดข้อผิดพลาดในการตรวจสอบ — ดูรายละเอียดใน log ระบบ',
             ], 500);
         }
     }

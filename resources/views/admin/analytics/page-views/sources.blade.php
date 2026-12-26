@@ -1,123 +1,58 @@
-{{--
-/**
- * หน้า Traffic Sources Analytics
- */
---}}
+@extends('layouts.admin-royal')
 
-@extends('layouts.admin-v3')
-
-@section('title', 'Traffic Sources')
+@section('title', 'แหล่งที่มาของผู้เข้าชม')
 
 @section('content')
-<div class="container mx-auto px-4 py-8">
-    {{-- Header --}}
-    <div class="flex flex-col md:flex-row md:items-center md:justify-between mb-8">
-        <div>
-            <h1 class="text-3xl font-bold text-gray-900 dark:text-white flex items-center gap-3">
-                <span class="text-3xl">🔗</span>
-                แหล่งที่มาของ Traffic
-            </h1>
-            <p class="mt-2 text-gray-600 dark:text-gray-400">
-                วิเคราะห์ว่าผู้เข้าชมมาจากที่ใด
-            </p>
-        </div>
+<x-royal.page-header title="แหล่งที่มาของผู้เข้าชม" icon="fa-link" sub="ผู้เข้าชมมาจากที่ใด">
+    @include('admin.analytics.page-views._period')
+</x-royal.page-header>
 
-        <div class="mt-4 md:mt-0 flex items-center gap-4">
-            <select onchange="window.location.href = '?period=' + this.value"
-                    class="px-4 py-2 bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded-lg">
-                <option value="7days" {{ $period === '7days' ? 'selected' : '' }}>7 วันล่าสุด</option>
-                <option value="30days" {{ $period === '30days' ? 'selected' : '' }}>30 วันล่าสุด</option>
-            </select>
+<div class="space-y-4 md:space-y-5">
+    @include('admin.analytics.page-views._tabs')
 
-            <a href="{{ route('admin.analytics.page-views.index') }}"
-               class="px-4 py-2 bg-gray-600 hover:bg-gray-700 text-white rounded-lg flex items-center gap-2 transition">
-                <i class="fas fa-arrow-left"></i>
-                <span>กลับ</span>
-            </a>
-        </div>
-    </div>
+    <x-royal.stats :items="[
+        ['label' => 'เข้าโดยตรง (Direct)', 'value' => number_format($directVsReferral['direct']), 'icon' => 'fa-arrow-right-to-bracket', 'note' => 'จำนวนครั้งที่ไม่มีเว็บต้นทาง'],
+        ['label' => 'จากเว็บอื่น (Referral)', 'value' => number_format($directVsReferral['referral']), 'icon' => 'fa-share-nodes', 'tone' => 'info', 'note' => 'จำนวนครั้งที่มีเว็บต้นทาง'],
+    ]" />
 
-    {{-- Direct vs Referral --}}
-    <div class="grid grid-cols-1 sm:grid-cols-2 gap-6 mb-8">
-        <div class="bg-gradient-to-r from-blue-500 to-blue-600 rounded-xl shadow-lg p-6 text-white">
-            <p class="text-lg opacity-90">Direct Traffic</p>
-            <p class="text-4xl font-bold mt-2">{{ number_format($directVsReferral['direct']) }}</p>
-            <p class="text-sm opacity-75 mt-1">ผู้เข้าชมโดยตรง</p>
-        </div>
-        <div class="bg-gradient-to-r from-green-500 to-green-600 rounded-xl shadow-lg p-6 text-white">
-            <p class="text-lg opacity-90">Referral Traffic</p>
-            <p class="text-4xl font-bold mt-2">{{ number_format($directVsReferral['referral']) }}</p>
-            <p class="text-sm opacity-75 mt-1">จากเว็บอื่น/แคมเปญ</p>
-        </div>
-    </div>
-
-    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {{-- Top Referrers --}}
-        <div class="bg-white dark:bg-gray-800 rounded-xl shadow-lg border border-gray-200 dark:border-gray-700 overflow-hidden">
-            <div class="p-6 border-b border-gray-200 dark:border-gray-700">
-                <h3 class="text-lg font-semibold text-gray-900 dark:text-white flex items-center gap-2">
-                    <span>🌐</span>
-                    Referrer Domains
-                </h3>
-            </div>
-            <div class="overflow-x-auto">
-                <table class="w-full">
-                    <thead class="bg-gray-50 dark:bg-gray-700/50">
-                        <tr>
-                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">Domain</th>
-                            <th class="px-6 py-3 text-right text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">Visits</th>
-                        </tr>
-                    </thead>
-                    <tbody class="divide-y divide-gray-200 dark:divide-gray-700">
+    <div class="grid xl:grid-cols-2 gap-4 md:gap-5">
+        <x-royal.card title="โดเมนต้นทาง" icon="fa-globe" flush>
+            <div class="tr-table-wrap">
+                <table class="tr-table">
+                    <thead><tr><th>โดเมน</th><th class="num">ครั้ง</th></tr></thead>
+                    <tbody>
                         @forelse($referrers as $ref)
-                        <tr class="hover:bg-gray-50 dark:hover:bg-gray-700/30">
-                            <td class="px-6 py-4 text-sm text-gray-900 dark:text-white">{{ $ref->referrer_domain }}</td>
-                            <td class="px-6 py-4 text-right text-sm font-semibold text-green-600 dark:text-green-400">{{ number_format($ref->visits) }}</td>
-                        </tr>
+                            <tr>
+                                <td data-label="โดเมน"><span class="break-all">{{ $ref->referrer_domain }}</span></td>
+                                <td data-label="ครั้ง" class="num">{{ number_format($ref->visits) }}</td>
+                            </tr>
                         @empty
-                        <tr>
-                            <td colspan="2" class="px-6 py-8 text-center text-gray-500">ไม่มีข้อมูล</td>
-                        </tr>
+                            <tr><td colspan="2" class="full"><x-royal.empty /></td></tr>
                         @endforelse
                     </tbody>
                 </table>
             </div>
-        </div>
+        </x-royal.card>
 
-        {{-- UTM Campaigns --}}
-        <div class="bg-white dark:bg-gray-800 rounded-xl shadow-lg border border-gray-200 dark:border-gray-700 overflow-hidden">
-            <div class="p-6 border-b border-gray-200 dark:border-gray-700">
-                <h3 class="text-lg font-semibold text-gray-900 dark:text-white flex items-center gap-2">
-                    <span>🎯</span>
-                    UTM Campaigns
-                </h3>
-            </div>
-            <div class="overflow-x-auto">
-                <table class="w-full">
-                    <thead class="bg-gray-50 dark:bg-gray-700/50">
-                        <tr>
-                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">Source/Campaign</th>
-                            <th class="px-6 py-3 text-right text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">Visits</th>
-                        </tr>
-                    </thead>
-                    <tbody class="divide-y divide-gray-200 dark:divide-gray-700">
+        <x-royal.card title="แคมเปญ UTM" icon="fa-bullseye" flush>
+            <div class="tr-table-wrap">
+                <table class="tr-table">
+                    <thead><tr><th>แหล่ง / แคมเปญ</th><th>สื่อ</th><th class="num">ครั้ง</th><th class="num">ผู้เข้าชมไม่ซ้ำ</th></tr></thead>
+                    <tbody>
                         @forelse($campaigns as $campaign)
-                        <tr class="hover:bg-gray-50 dark:hover:bg-gray-700/30">
-                            <td class="px-6 py-4">
-                                <div class="text-sm text-gray-900 dark:text-white">{{ $campaign->utm_source }}</div>
-                                <div class="text-xs text-gray-500">{{ $campaign->utm_campaign ?? '-' }}</div>
-                            </td>
-                            <td class="px-6 py-4 text-right text-sm font-semibold text-purple-600 dark:text-purple-400">{{ number_format($campaign->visits) }}</td>
-                        </tr>
+                            <tr>
+                                <td data-label="แหล่ง / แคมเปญ"><span class="block break-all">{{ $campaign->utm_source }}<span class="sub">{{ $campaign->utm_campaign ?? '—' }}</span></span></td>
+                                <td data-label="สื่อ">{{ $campaign->utm_medium ?? '—' }}</td>
+                                <td data-label="ครั้ง" class="num">{{ number_format($campaign->visits) }}</td>
+                                <td data-label="ผู้เข้าชมไม่ซ้ำ" class="num">{{ number_format($campaign->unique_visitors) }}</td>
+                            </tr>
                         @empty
-                        <tr>
-                            <td colspan="2" class="px-6 py-8 text-center text-gray-500">ไม่มี UTM tracking</td>
-                        </tr>
+                            <tr><td colspan="4" class="full"><x-royal.empty title="ยังไม่มีข้อมูล UTM" /></td></tr>
                         @endforelse
                     </tbody>
                 </table>
             </div>
-        </div>
+        </x-royal.card>
     </div>
 </div>
 @endsection

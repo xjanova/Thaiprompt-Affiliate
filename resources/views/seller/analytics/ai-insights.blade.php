@@ -30,7 +30,7 @@
 
     {{-- คำแนะนำจาก AI --}}
     @if(! empty($insights))
-        <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(300px,1fr)); gap:16px;">
+        <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(300px,1fr)); gap:16px;" data-tour="shop.an-ai.insights">
             @foreach($insights as $insight)
                 @php
                     [$iIcon, $iTone] = $typeMap[$insight['type'] ?? 'info'] ?? $typeMap['info'];
@@ -58,7 +58,7 @@
     @endif
 
     {{-- คาดการณ์รายได้ --}}
-    <div class="tp-card">
+    <div class="tp-card" data-tour="shop.an-ai.forecast">
         <div style="display:flex; flex-wrap:wrap; justify-content:space-between; gap:12px; align-items:flex-start;">
             <div>
                 <div class="tp-section-h">📈 คาดการณ์รายได้ 30 วันข้างหน้า</div>
@@ -108,7 +108,7 @@
 
     {{-- ความผิดปกติ --}}
     @if(! empty($anomalies))
-        <div class="tp-card" style="padding:0; overflow:hidden;">
+        <div class="tp-card" style="padding:0; overflow:hidden;" data-tour="shop.an-ai.anomalies">
             <div style="padding:16px 18px;">
                 <div class="tp-section-h">🔍 วันที่ตัวเลขผิดปกติ</div>
                 <div style="font-size:12px; color:var(--ink2); margin-top:3px;">วันที่ค่าแตกต่างจากปกติมาก (สูงหรือต่ำผิดสังเกต) ลองดูว่ามีโปรหรือปัญหาอะไรในวันนั้น</div>
@@ -143,7 +143,7 @@
     @endif
 
     {{-- Funnel --}}
-    <div class="tp-card">
+    <div class="tp-card" data-tour="shop.an-ai.funnel">
         <div class="tp-section-h">🔄 เส้นทางการซื้อของลูกค้า (30 วันล่าสุด)</div>
         <div style="display:flex; flex-direction:column; gap:12px; margin-top:14px;">
             @foreach($funnel as $stage)

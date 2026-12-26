@@ -1,0 +1,107 @@
+{
+  "id": "wallet.transfer",
+  "group": "wallet",
+  "title": "โอนเงินให้สมาชิก",
+  "summary": "ตั้ง PIN ใส่ Wallet Address ผู้รับ กรอกยอด และตรวจชื่อก่อนโอน",
+  "pages": {
+    "web": [
+      "user.wallet.transfer"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "โอนเงินให้สมาชิก",
+      "body": "หน้านี้ใช้โอนเงินจากกระเป๋าของคุณไปกระเป๋าของสมาชิกคนอื่น เงินถึงทันทีและยกเลิกไม่ได้ค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "balance",
+      "title": "ยอดที่โอนได้",
+      "body": "เงินในกระเป๋าตอนนี้ ต้องพอทั้งยอดโอนและค่าธรรมเนียม ถ้ามียอดค้างชำระ อาจโอนไม่ได้จนกว่าจะหักครบ",
+      "target": {
+        "web": "wallet.transfer.balance"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "pin-gate",
+      "title": "ตั้ง PIN หรือรอ PIN",
+      "body": "การโอนต้องใช้ PIN 6 หลักทุกครั้ง\nถ้ายังไม่มี ให้ใส่ PIN สองช่องให้ตรงกันแล้วกด ตั้ง PIN ห้ามใช้เลขเรียงหรือเลขซ้ำ\nPIN ที่ตั้งบนเว็บต้องรอ 24 ชั่วโมงจึงโอนได้ ถ้าต้องการใช้ทันทีกด ยืนยันตัว แบบฟอร์มโอนจะแสดงเมื่อ PIN พร้อมใช้",
+      "target": {
+        "web": "wallet.pin.gate"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "to",
+      "title": "Wallet Address ผู้รับ",
+      "body": "ขอ Wallet Address จากผู้รับ ขึ้นต้นด้วย TPW แล้ววางในช่องนี้ รอให้ชื่อผู้รับแสดงใต้ช่อง ถ้าชื่อไม่ใช่คนที่จะโอนให้ อย่าโอน",
+      "target": {
+        "web": "wallet.transfer.to"
+      },
+      "action": "input",
+      "require": true,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "amount",
+      "title": "จำนวนเงิน",
+      "body": "กรอกยอดที่ผู้รับจะได้ ใต้ช่องบอกขั้นต่ำ ค่าธรรมเนียม และยอดที่วันนี้ยังโอนได้ กรอกแล้วกล่องสรุปจะบอกยอดที่หักจากกระเป๋าจริง",
+      "target": {
+        "web": "wallet.transfer.amount"
+      },
+      "action": "input",
+      "require": true,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "submit",
+      "title": "ยืนยันการโอนเงิน",
+      "body": "กรอก PIN กระเป๋าเงิน 6 หลัก ใส่ข้อความถึงผู้รับได้ถ้าต้องการ ตรวจชื่อและยอดอีกครั้งแล้วกด ยืนยันการโอนเงิน\nใส่ PIN ผิดครบ 5 ครั้งกระเป๋าถูกล็อก 30 นาที ลืม PIN ให้แจ้งฝ่ายสนับสนุน",
+      "target": {
+        "web": "wallet.transfer.submit"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "my-address",
+      "title": "Wallet Address ของฉัน",
+      "body": "ถ้าต้องการรับเงิน กด คัดลอก แล้วส่งให้คนที่จะโอนมา หรือกด QR รับเงิน เพื่อให้เขาสแกน",
+      "target": {
+        "web": "wallet.transfer.my-address"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "before",
+      "title": "ก่อนกดโอน",
+      "body": "อ่านข้อควรระวังก่อนโอนทุกครั้ง ห้ามบอก PIN ให้ใคร ทีมงานก็ไม่ขอ PIN จากคุณ",
+      "target": {
+        "web": "wallet.transfer.before"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    }
+  ]
+}

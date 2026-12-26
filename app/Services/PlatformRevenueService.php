@@ -105,7 +105,7 @@ class PlatformRevenueService
         );
 
         $transaction->update([
-            'description' => "เงินกองทุน MLM จาก {$sourceType} #{$sourceId}",
+            'description' => "เงินกองทุนสายงาน จาก {$sourceType} #{$sourceId}",
         ]);
 
         return $transaction;
@@ -197,10 +197,25 @@ class PlatformRevenueService
 
         $transaction->update([
             'related_user_id' => $userId,
-            'description' => "จ่ายคอมมิชชัน MLM ให้ User #{$userId}",
+            'description' => "จ่ายคอมมิชชันสายงาน ให้ User #{$userId}",
         ]);
 
         return $transaction;
+    }
+
+    /**
+     * ภาษีหัก ณ ที่จ่ายที่เก็บไว้รอนำส่งในช่วงเวลา (รวมส่วนที่แพลตฟอร์มออกให้)
+     *
+     * แสดงแยกจากรายได้เสมอ — ทุกยอดรายได้/รายจ่ายในคลาสนี้ไม่นับกระเป๋าภาษีนี้
+     */
+    public function withheldTaxBetween(Carbon $from, Carbon $to): float
+    {
+        return round((float) PlatformTransaction::query()
+            ->withheldTax()
+            ->income()
+            ->completed()
+            ->whereBetween('created_at', [$from, $to])
+            ->sum('amount'), 2);
     }
 
     /**
@@ -208,7 +223,7 @@ class PlatformRevenueService
      */
     public function getRevenueSummary(?Carbon $startDate = null, ?Carbon $endDate = null): array
     {
-        $query = PlatformTransaction::query()->completed();
+        $query = PlatformTransaction::query()->excludingWithheldTax()->completed();
 
         if ($startDate) {
             $query->where('created_at', '>=', $startDate);
@@ -234,6 +249,7 @@ class PlatformRevenueService
     public function getRevenueByType(?Carbon $startDate = null, ?Carbon $endDate = null): Collection
     {
         $query = PlatformTransaction::query()
+            ->excludingWithheldTax()
             ->completed()
             ->income()
             ->selectRaw('sub_type, SUM(amount) as total')
@@ -257,6 +273,7 @@ class PlatformRevenueService
     public function getDailyRevenue(int $days = 30): Collection
     {
         return PlatformTransaction::query()
+            ->excludingWithheldTax()
             ->completed()
             ->income()
             ->where('created_at', '>=', now()->subDays($days))
@@ -274,6 +291,7 @@ class PlatformRevenueService
     public function getMonthlyRevenue(int $months = 12): Collection
     {
         return PlatformTransaction::query()
+            ->excludingWithheldTax()
             ->completed()
             ->income()
             ->where('created_at', '>=', now()->subMonths($months))
@@ -315,17 +333,20 @@ class PlatformRevenueService
         $endOfDay = $date->copy()->endOfDay();
 
         $income = PlatformTransaction::income()
+            ->excludingWithheldTax()
             ->completed()
             ->whereBetween('created_at', [$startOfDay, $endOfDay])
             ->sum('amount');
 
         $expense = PlatformTransaction::expense()
+            ->excludingWithheldTax()
             ->completed()
             ->whereBetween('created_at', [$startOfDay, $endOfDay])
             ->sum('amount');
 
         // รายได้แยกตาม wallet (ใช้ qualified column names เพื่อหลีกเลี่ยง ambiguous column)
         $byWallet = PlatformTransaction::query()
+            ->excludingWithheldTax()
             ->where('platform_transactions.type', 'income')
             ->where('platform_transactions.status', 'completed')
             ->whereBetween('platform_transactions.created_at', [$startOfDay, $endOfDay])
@@ -341,6 +362,7 @@ class PlatformRevenueService
             'net' => $income - $expense,
             'total' => $income,  // Alias สำหรับ income (รายได้รวม)
             'by_wallet' => $byWallet,
+            'withheld_tax' => $this->withheldTaxBetween($startOfDay, $endOfDay),
             'transaction_count' => PlatformTransaction::whereBetween('created_at', [$startOfDay, $endOfDay])->count(),
         ];
     }
@@ -357,17 +379,20 @@ class PlatformRevenueService
         $endOfMonth = Carbon::create($year, $month, 1)->endOfMonth();
 
         $income = PlatformTransaction::income()
+            ->excludingWithheldTax()
             ->completed()
             ->whereBetween('created_at', [$startOfMonth, $endOfMonth])
             ->sum('amount');
 
         $expense = PlatformTransaction::expense()
+            ->excludingWithheldTax()
             ->completed()
             ->whereBetween('created_at', [$startOfMonth, $endOfMonth])
             ->sum('amount');
 
         // รายได้แยกตาม wallet (ใช้ qualified column names เพื่อหลีกเลี่ยง ambiguous column)
         $byWallet = PlatformTransaction::query()
+            ->excludingWithheldTax()
             ->where('platform_transactions.type', 'income')
             ->where('platform_transactions.status', 'completed')
             ->whereBetween('platform_transactions.created_at', [$startOfMonth, $endOfMonth])
@@ -383,6 +408,7 @@ class PlatformRevenueService
             'net' => $income - $expense,
             'total' => $income,  // Alias สำหรับ income (รายได้รวม)
             'by_wallet' => $byWallet,
+            'withheld_tax' => $this->withheldTaxBetween($startOfMonth, $endOfMonth),
             'transaction_count' => PlatformTransaction::whereBetween('created_at', [$startOfMonth, $endOfMonth])->count(),
         ];
     }
@@ -398,17 +424,20 @@ class PlatformRevenueService
         $endOfYear = Carbon::create($year, 12, 31)->endOfYear();
 
         $income = PlatformTransaction::income()
+            ->excludingWithheldTax()
             ->completed()
             ->whereBetween('created_at', [$startOfYear, $endOfYear])
             ->sum('amount');
 
         $expense = PlatformTransaction::expense()
+            ->excludingWithheldTax()
             ->completed()
             ->whereBetween('created_at', [$startOfYear, $endOfYear])
             ->sum('amount');
 
         // รายได้แยกตาม wallet (ใช้ qualified column names เพื่อหลีกเลี่ยง ambiguous column)
         $byWallet = PlatformTransaction::query()
+            ->excludingWithheldTax()
             ->where('platform_transactions.type', 'income')
             ->where('platform_transactions.status', 'completed')
             ->whereBetween('platform_transactions.created_at', [$startOfYear, $endOfYear])
@@ -426,10 +455,12 @@ class PlatformRevenueService
 
             $monthlyBreakdown[$m] = [
                 'income' => PlatformTransaction::income()
+                    ->excludingWithheldTax()
                     ->completed()
                     ->whereBetween('created_at', [$monthStart, $monthEnd])
                     ->sum('amount'),
                 'expense' => PlatformTransaction::expense()
+                    ->excludingWithheldTax()
                     ->completed()
                     ->whereBetween('created_at', [$monthStart, $monthEnd])
                     ->sum('amount'),
@@ -441,6 +472,7 @@ class PlatformRevenueService
             'expense' => $expense,
             'net' => $income - $expense,
             'by_wallet' => $byWallet,
+            'withheld_tax' => $this->withheldTaxBetween($startOfYear, $endOfYear),
             'transaction_count' => PlatformTransaction::whereBetween('created_at', [$startOfYear, $endOfYear])->count(),
             'monthly_breakdown' => $monthlyBreakdown,
         ];
@@ -457,20 +489,20 @@ class PlatformRevenueService
 
         return [
             'today' => [
-                'income' => PlatformTransaction::income()->completed()->where('created_at', '>=', $today)->sum('amount'),
-                'expense' => PlatformTransaction::expense()->completed()->where('created_at', '>=', $today)->sum('amount'),
+                'income' => PlatformTransaction::income()->excludingWithheldTax()->completed()->where('created_at', '>=', $today)->sum('amount'),
+                'expense' => PlatformTransaction::expense()->excludingWithheldTax()->completed()->where('created_at', '>=', $today)->sum('amount'),
             ],
             'this_month' => [
-                'income' => PlatformTransaction::income()->completed()->where('created_at', '>=', $thisMonth)->sum('amount'),
-                'expense' => PlatformTransaction::expense()->completed()->where('created_at', '>=', $thisMonth)->sum('amount'),
+                'income' => PlatformTransaction::income()->excludingWithheldTax()->completed()->where('created_at', '>=', $thisMonth)->sum('amount'),
+                'expense' => PlatformTransaction::expense()->excludingWithheldTax()->completed()->where('created_at', '>=', $thisMonth)->sum('amount'),
             ],
             'this_year' => [
-                'income' => PlatformTransaction::income()->completed()->where('created_at', '>=', $thisYear)->sum('amount'),
-                'expense' => PlatformTransaction::expense()->completed()->where('created_at', '>=', $thisYear)->sum('amount'),
+                'income' => PlatformTransaction::income()->excludingWithheldTax()->completed()->where('created_at', '>=', $thisYear)->sum('amount'),
+                'expense' => PlatformTransaction::expense()->excludingWithheldTax()->completed()->where('created_at', '>=', $thisYear)->sum('amount'),
             ],
             'all_time' => [
-                'income' => PlatformTransaction::income()->completed()->sum('amount'),
-                'expense' => PlatformTransaction::expense()->completed()->sum('amount'),
+                'income' => PlatformTransaction::income()->excludingWithheldTax()->completed()->sum('amount'),
+                'expense' => PlatformTransaction::expense()->excludingWithheldTax()->completed()->sum('amount'),
             ],
             'wallets' => $this->getAllWalletBalances(),
         ];

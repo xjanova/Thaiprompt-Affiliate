@@ -96,6 +96,18 @@ class FortuneHoroscopeController extends Controller
     public function update(Request $request, FortuneHoroscopeCampaign $campaign)
     {
         $validated = $this->validateCampaign($request);
+
+        // ช่อง token เป็น password ไม่ส่งค่าเดิมกลับมา — เว้นว่าง = คงค่าเดิมไว้ (ห้ามเขียนทับด้วย null)
+        foreach (['facebook_page_token', 'line_channel_access_token'] as $secret) {
+            if (blank($validated[$secret] ?? null)) {
+                unset($validated[$secret]);
+            }
+        }
+
+        // เอาติ๊กออกหมด = ไม่มี field ส่งมา ต้องล้างเป็น null (ทุกวัน / ทุกวันเกิด)
+        $validated['active_days'] = $validated['active_days'] ?? null;
+        $validated['target_birth_days'] = $validated['target_birth_days'] ?? null;
+
         $campaign->update($validated);
 
         return redirect()

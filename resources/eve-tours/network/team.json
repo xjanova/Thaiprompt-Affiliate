@@ -1,0 +1,119 @@
+{
+  "id": "network.team",
+  "group": "network",
+  "title": "ทีมของฉัน",
+  "summary": "ค้นหาคนในทีม กรองตามประเภท ดูว่าแต่ละคนอยู่ชั้นไหน และดูเส้นทางสายงานทั้งสองผัง",
+  "pages": {
+    "web": [
+      "user.mlm.team"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "ทีมของฉัน",
+      "body": "หน้านี้รวมรายชื่อคนในทีมของคุณ 5 ชั้น ใช้ค้นหาคน ดูว่าใครอยู่ชั้นไหน ใครแนะนำมา และต่อสายกับคุณอย่างไร น้อง Eve จะพาดูทีละส่วนค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "me",
+      "title": "ข้อมูลของคุณ",
+      "body": "ชื่อและรหัสสมาชิกของคุณ ป้ายข้างชื่อบอกว่าคุณเป็น ผู้บริโภค หรือ นักธุรกิจ ตัวเลขคือจำนวนคนในทีม 5 ชั้น แยกเป็นนักธุรกิจและผู้บริโภค",
+      "target": {
+        "web": "network.tree.me"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "switch",
+      "title": "สองผังต่างกันอย่างไร",
+      "body": "ผังผู้บริโภค (PV) นับสมาชิกทุกคน ลึก 5 ชั้น คิดจากคะแนน PV\nผังผู้บริหาร นับเฉพาะนักธุรกิจ ลึก 20 ชั้น คิดจากค่า GP ของออเดอร์ ค่าเที่ยวไรเดอร์ และค่าหิ้ว\nกดปุ่มเพื่อเปิดดูผังนั้น",
+      "target": {
+        "web": "network.tree.switch"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "count",
+      "title": "คนที่คุณแนะนำเอง",
+      "body": "แนะนำตรง คือคนที่สมัครต่อจากคุณโดยตรง ใช้งาน คือคนที่สถานะยังใช้งานอยู่ สมัครเดือนนี้ คือคนใหม่ของเดือนนี้",
+      "target": {
+        "web": "network.team.count"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "search",
+      "title": "ค้นหาคนในทีม",
+      "body": "พิมพ์ชื่อหรือรหัสสมาชิกอย่างน้อย 2 ตัวอักษร แล้วกด Enter หรือปุ่มค้นหาบนแป้นพิมพ์ ถ้าไม่พบ ให้ลบคำค้นแล้วเลือกตัวกรอง ทั้งหมด",
+      "target": {
+        "web": "network.team.search"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "filter",
+      "title": "กรองตามประเภท",
+      "body": "กด ทั้งหมด ผู้บริโภค หรือ นักธุรกิจ เพื่อดูเฉพาะกลุ่มนั้น ตัวเลขในวงเล็บคือจำนวนคน",
+      "target": {
+        "web": "network.team.filter"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "row",
+      "title": "อ่านรายชื่อ",
+      "body": "แต่ละแถวบอกชื่อ รหัสสมาชิก ประเภท ผู้แนะนำ ชั้น และวันที่สมัคร คนที่สมัครล่าสุดอยู่บนสุด\nกดที่ชื่อเพื่อดูเส้นทางสายงานของคนนั้น\nหน้านี้ไม่แสดงเบอร์โทร อีเมล หรือรายได้ของคนอื่น",
+      "target": {
+        "web": "network.team.row"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "path",
+      "title": "เส้นทางสายงาน",
+      "body": "เมื่อกดชื่อแล้ว กรอบนี้จะเรียงคนจากคุณลงไปถึงคนนั้น แยกเป็นผังผู้บริโภคและผังผู้บริหาร\nในผังผู้บริหาร ผู้บริโภคที่อยู่ระหว่างทางจะขึ้นว่า ข้าม เพราะไม่นับชั้น",
+      "target": {
+        "web": "network.team.path"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "link",
+      "title": "ชวนคนเข้าทีม",
+      "body": "กด คัดลอก แล้วส่งลิงก์ให้เพื่อน คนที่สมัครผ่านลิงก์จะต่อจากคุณ และเลือกเองได้ว่าจะเป็นผู้บริโภคหรือนักธุรกิจ ถ้าต้องการ QR ให้เปิดหน้า ลิงก์แนะนำ",
+      "target": {
+        "web": "network.team.link"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    }
+  ]
+}

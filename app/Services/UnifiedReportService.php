@@ -2,11 +2,11 @@
 
 namespace App\Services;
 
-use App\Models\Affiliate;
 use App\Models\AiBotProfile;
-use App\Models\Commission;
 use App\Models\CryptoTransaction;
 use App\Models\HotelBooking;
+use App\Models\MlmCommission;
+use App\Models\MlmMember;
 use App\Models\Order;
 use App\Models\PosTransaction;
 use App\Models\Product;
@@ -271,8 +271,8 @@ class UnifiedReportService
             ],
             [
                 'id' => 'mlm',
-                'name' => 'MLM/Affiliate',
-                'name_en' => 'MLM/Affiliate',
+                'name' => 'สายงาน/Affiliate',
+                'name_en' => 'Network/Affiliate',
                 'icon' => 'users',
                 'description' => 'รายงานระบบเครือข่าย สมาชิก คอมมิชชั่น',
                 'available' => true,
@@ -461,26 +461,19 @@ class UnifiedReportService
         $totalAffiliates = 0;
         $newAffiliates = 0;
         $activeAffiliates = 0;
-        $totalCommissions = 0;
-        $paidCommissions = 0;
-        $pendingCommissions = 0;
 
-        if (class_exists(\App\Models\Affiliate::class)) {
-            $totalAffiliates = Affiliate::count();
-            $newAffiliates = Affiliate::whereBetween('created_at', [$dates['start'], $dates['end']])->count();
-            $activeAffiliates = Affiliate::where('status', 'active')->count();
+        if (class_exists(\App\Models\MlmMember::class)) {
+            $totalAffiliates = MlmMember::count();
+            $newAffiliates = MlmMember::whereBetween('created_at', [$dates['start'], $dates['end']])->count();
+            $activeAffiliates = MlmMember::where('status', 'active')->count();
         }
 
-        if (class_exists(\App\Models\Commission::class)) {
-            $totalCommissions = Commission::whereBetween('created_at', [$dates['start'], $dates['end']])
-                ->sum('amount') ?? 0;
-            $paidCommissions = Commission::whereBetween('created_at', [$dates['start'], $dates['end']])
-                ->where('status', 'paid')
-                ->sum('amount') ?? 0;
-            $pendingCommissions = Commission::whereBetween('created_at', [$dates['start'], $dates['end']])
-                ->where('status', 'pending')
-                ->sum('amount') ?? 0;
-        }
+        // คอมอยู่ในตาราง mlm_commissions (เดิมเช็กคลาส Commission ที่ไม่มีในระบบ → ยอดเป็น 0 ตลอด)
+        // นับเฉพาะคอมที่ยังมีผล: รอตรวจ/อนุมัติแล้ว/จ่ายแล้ว (ไม่นับที่ปฏิเสธ ยกเลิก เรียกคืน หรือเงินกองกลาง)
+        $base = $this->liveCommissions($dates);
+        $totalCommissions = (float) (clone $base)->sum('commission_amount');
+        $paidCommissions = (float) (clone $base)->where('status', 'paid')->sum('commission_amount');
+        $pendingCommissions = (float) (clone $base)->whereIn('status', ['pending', 'approved'])->sum('commission_amount');
 
         return [
             'total_affiliates' => $totalAffiliates,
@@ -617,7 +610,10 @@ class UnifiedReportService
         $averageTransaction = 0;
 
         if (class_exists(\App\Models\PosTransaction::class)) {
-            $totalTransactions = PosTransaction::whereBetween('created_at', [$dates['start'], $dates['end']])->count();
+            // นับเฉพาะบิลที่สำเร็จ — ไม่นับบิลที่คืนเงิน/ยกเลิก (ฐานเดียวกับ $totalRevenue)
+            $totalTransactions = PosTransaction::whereBetween('created_at', [$dates['start'], $dates['end']])
+                ->where('status', 'completed')
+                ->count();
             $totalRevenue = PosTransaction::whereBetween('created_at', [$dates['start'], $dates['end']])
                 ->where('status', 'completed')
                 ->sum('total_amount') ?? 0;
@@ -700,16 +696,22 @@ class UnifiedReportService
     }
 
     /**
+     * คอมที่ยังมีผลในช่วงวันที่ (รอตรวจ/อนุมัติแล้ว/จ่ายแล้ว)
+     */
+    protected function liveCommissions(array $dates)
+    {
+        return MlmCommission::query()
+            ->whereBetween('created_at', [$dates['start'], $dates['end']])
+            ->whereIn('status', ['pending', 'approved', 'paid']);
+    }
+
+    /**
      * ข้อมูลแนวโน้มคอมมิชชั่น
      */
     protected function getCommissionTrends(array $dates, string $format): array
     {
-        if (! class_exists(\App\Models\Commission::class)) {
-            return [];
-        }
-
-        return Commission::whereBetween('created_at', [$dates['start'], $dates['end']])
-            ->selectRaw("DATE_FORMAT(created_at, '{$format}') as date, SUM(amount) as total")
+        return $this->liveCommissions($dates)
+            ->selectRaw("DATE_FORMAT(created_at, '{$format}') as date, SUM(commission_amount) as total")
             ->groupBy('date')
             ->orderBy('date')
             ->get()
@@ -726,7 +728,7 @@ class UnifiedReportService
         }
 
         return DB::table('users')
-            ->join('ranks', 'users.rank_id', '=', 'ranks.id')
+            ->join('ranks', 'users.current_rank_id', '=', 'ranks.id')
             ->select('ranks.name', DB::raw('COUNT(*) as count'))
             ->groupBy('ranks.id', 'ranks.name')
             ->orderBy('count', 'desc')
@@ -739,13 +741,10 @@ class UnifiedReportService
      */
     protected function getTopEarners(array $dates, int $limit = 10): array
     {
-        if (! class_exists(\App\Models\Commission::class)) {
-            return [];
-        }
-
-        return Commission::whereBetween('created_at', [$dates['start'], $dates['end']])
+        return $this->liveCommissions($dates)
             ->where('status', 'paid')
-            ->select('user_id', DB::raw('SUM(amount) as total_earned'))
+            ->whereNotNull('user_id')
+            ->select('user_id', DB::raw('SUM(commission_amount) as total_earned'))
             ->groupBy('user_id')
             ->orderByDesc('total_earned')
             ->limit($limit)
@@ -759,13 +758,18 @@ class UnifiedReportService
      */
     protected function getTopRecruiters(array $dates, int $limit = 10): array
     {
-        return User::withCount(['referrals' => function ($query) use ($dates) {
-            $query->whereBetween('created_at', [$dates['start'], $dates['end']]);
-        }])
+        return DB::table('mlm_members as recruits')
+            ->join('mlm_members as sponsors', 'recruits.unilevel_sponsor_id', '=', 'sponsors.id')
+            ->join('users', 'sponsors.user_id', '=', 'users.id')
+            ->whereNull('recruits.deleted_at')
+            ->whereBetween('recruits.created_at', [$dates['start'], $dates['end']])
+            ->select('users.id', 'users.name', 'users.email', DB::raw('COUNT(*) as referrals_count'))
+            ->groupBy('users.id', 'users.name', 'users.email')
             ->orderByDesc('referrals_count')
             ->limit($limit)
-            ->get(['id', 'name', 'email', 'referrals_count'])
-            ->toArray();
+            ->get()
+            ->map(fn ($row) => (array) $row)
+            ->all();
     }
 
     /**
@@ -773,12 +777,8 @@ class UnifiedReportService
      */
     protected function getCommissionByType(array $dates): array
     {
-        if (! class_exists(\App\Models\Commission::class)) {
-            return [];
-        }
-
-        return Commission::whereBetween('created_at', [$dates['start'], $dates['end']])
-            ->select('type', DB::raw('SUM(amount) as total'), DB::raw('COUNT(*) as count'))
+        return $this->liveCommissions($dates)
+            ->select('type', DB::raw('SUM(commission_amount) as total'), DB::raw('COUNT(*) as count'))
             ->groupBy('type')
             ->get()
             ->toArray();
@@ -789,10 +789,11 @@ class UnifiedReportService
      */
     protected function getLevelAnalysis(): array
     {
-        return DB::table('affiliates')
-            ->select('level', DB::raw('COUNT(*) as count'))
-            ->groupBy('level')
-            ->orderBy('level')
+        return DB::table('mlm_members')
+            ->whereNull('deleted_at')
+            ->select('unilevel_level as level', DB::raw('COUNT(*) as count'))
+            ->groupBy('unilevel_level')
+            ->orderBy('unilevel_level')
             ->get()
             ->toArray();
     }
@@ -802,15 +803,15 @@ class UnifiedReportService
      */
     protected function getMlmGrowthRate(array $dates): array
     {
-        if (! class_exists(\App\Models\Affiliate::class)) {
+        if (! class_exists(\App\Models\MlmMember::class)) {
             return ['growth_rate' => 0, 'previous_period' => 0, 'current_period' => 0];
         }
 
         $periodLength = $dates['start']->diffInDays($dates['end']);
         $previousStart = $dates['start']->copy()->subDays($periodLength);
 
-        $previousCount = Affiliate::whereBetween('created_at', [$previousStart, $dates['start']])->count();
-        $currentCount = Affiliate::whereBetween('created_at', [$dates['start'], $dates['end']])->count();
+        $previousCount = MlmMember::whereBetween('created_at', [$previousStart, $dates['start']])->count();
+        $currentCount = MlmMember::whereBetween('created_at', [$dates['start'], $dates['end']])->count();
 
         $growthRate = $previousCount > 0 ? (($currentCount - $previousCount) / $previousCount) * 100 : 0;
 
@@ -1131,8 +1132,9 @@ class UnifiedReportService
         }
 
         return PosTransaction::whereBetween('created_at', [$dates['start'], $dates['end']])
-            ->select('device_id', DB::raw('SUM(total_amount) as total'))
-            ->groupBy('device_id')
+            ->where('status', 'completed')
+            ->select('pos_device_id as device_id', DB::raw('SUM(total_amount) as total'))
+            ->groupBy('pos_device_id')
             ->get()
             ->toArray();
     }
@@ -1147,6 +1149,7 @@ class UnifiedReportService
         }
 
         return PosTransaction::whereBetween('created_at', [$dates['start'], $dates['end']])
+            ->where('status', 'completed')
             ->selectRaw('HOUR(created_at) as hour, COUNT(*) as transactions, SUM(total_amount) as revenue')
             ->groupBy('hour')
             ->orderBy('hour')
@@ -1164,6 +1167,7 @@ class UnifiedReportService
         }
 
         return PosTransaction::whereBetween('created_at', [$dates['start'], $dates['end']])
+            ->where('status', 'completed')
             ->select('payment_method', DB::raw('COUNT(*) as count'), DB::raw('SUM(total_amount) as total'))
             ->groupBy('payment_method')
             ->get()
@@ -1208,9 +1212,9 @@ class UnifiedReportService
         $leftEmployees = 0;
 
         if (class_exists(\App\Models\Employee::class)) {
-            $totalEmployees = \App\Models\Employee::where('status', 'active')->count();
+            $totalEmployees = \App\Models\Employee::where('employment_status', 'active')->count();
             $newEmployees = \App\Models\Employee::whereBetween('created_at', [$dates['start'], $dates['end']])->count();
-            $leftEmployees = \App\Models\Employee::whereBetween('terminated_at', [$dates['start'], $dates['end']])->count();
+            $leftEmployees = \App\Models\Employee::whereBetween('termination_date', [$dates['start'], $dates['end']])->count();
         }
 
         return [
@@ -1232,7 +1236,7 @@ class UnifiedReportService
 
         return DB::table('employees')
             ->join('departments', 'employees.department_id', '=', 'departments.id')
-            ->where('employees.status', 'active')
+            ->where('employees.employment_status', 'active')
             ->select('departments.name', DB::raw('COUNT(*) as count'))
             ->groupBy('departments.id', 'departments.name')
             ->get()

@@ -40,7 +40,7 @@
                 <button @click="activeTab = 'mlm'"
                         :class="activeTab === 'mlm' ? 'gradient-primary text-white' : 'bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300'"
                         class="px-6 py-3 rounded-xl font-semibold transition hover:scale-105 shadow-lg">
-                    👥 MLM Structure
+                    👥 Network Structure
                 </button>
                 <button @click="activeTab = 'tokenflow'"
                         :class="activeTab === 'tokenflow' ? 'gradient-primary text-white' : 'bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300'"
@@ -120,7 +120,7 @@ mindmap
         Verification
     User Layer
       Affiliates
-        MLM 5 Levels
+        Network 5 Levels
         Commission 11.5%
         Referral Rewards
       Customers
@@ -145,12 +145,12 @@ mindmap
             {{-- 2. MLM Structure Mind Map --}}
             <div x-show="activeTab === 'mlm'" x-cloak class="glass rounded-3xl p-8">
                 <h3 class="text-3xl font-bold text-gray-900 dark:text-white mb-6 text-center">
-                    👥 MLM Structure & Commission
+                    👥 Network Structure & Commission
                 </h3>
                 <div class="bg-white dark:bg-gray-900 rounded-2xl p-6 overflow-x-auto">
                     <pre class="mermaid text-center">
 mindmap
-  root((MLM<br/>System))
+  root((Network<br/>System))
     Commission Structure
       Level 1: 5%
         Direct Referral
@@ -217,7 +217,7 @@ mindmap
                 </div>
                 <div class="mt-6 p-4 bg-purple-50 dark:bg-purple-900/20 rounded-xl">
                     <p class="text-sm text-gray-700 dark:text-gray-300">
-                        <strong>💡 คำอธิบาย:</strong> โครงสร้าง MLM 5 ระดับพร้อมระบบ rank ที่ช่วยให้สมาชิกสร้างรายได้แบบ passive income
+                        <strong>💡 คำอธิบาย:</strong> โครงสร้างสายงาน 5 ระดับพร้อมระบบ rank ที่ช่วยให้สมาชิกสร้างรายได้แบบ passive income
                         ผ่านการแนะนำสมาชิกใหม่และการสร้าง network
                     </p>
                 </div>
@@ -325,7 +325,7 @@ mindmap
         Smart Contract Fees
         Network Fees
     Distribution Rules
-      MLM Commission
+      Network Commission
         Level 1: 5%
         Level 2: 3%
         Level 3: 2%
@@ -418,7 +418,7 @@ mindmap
         Staking Contract
         Governance
       Application Contracts
-        MLM Logic
+        Network Logic
         Commission
         Referral System
       Security

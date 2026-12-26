@@ -1,0 +1,83 @@
+{
+  "id": "learn.my-courses",
+  "group": "learn",
+  "title": "คอร์สของฉัน",
+  "summary": "ดูหลักสูตรที่กำลังเรียน เรียนจบแล้ว และใบประกาศ",
+  "pages": {
+    "web": [
+      "user.classroom.my"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "คอร์สของฉัน",
+      "body": "หน้านี้รวมหลักสูตรที่คุณลงทะเบียนไว้ ใช้กลับมาเรียนต่อจากบทที่ค้างไว้ค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "stats",
+      "title": "สรุปการเรียน",
+      "body": "ดู XP เลเวล จำนวนตรา จำนวนใบประกาศ และจำนวนวันที่เรียนติดกัน XP ใช้จัดอันดับเท่านั้น ไม่ใช่เงิน",
+      "target": {
+        "web": "learn.classroom.stats"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "progress",
+      "title": "กำลังเรียน",
+      "body": "หลักสูตรที่ยังเรียนไม่จบอยู่ใต้หัวข้อนี้ ถ้ายังไม่มี กด ดูหลักสูตรทั้งหมด เพื่อเลือกเรื่องที่สนใจ",
+      "target": {
+        "web": "learn.my-courses.progress"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "card",
+      "title": "การ์ดหลักสูตร",
+      "body": "แถบสีบอกว่าเรียนไปแล้วกี่บท แตะการ์ดที่เขียนว่า เรียนต่อ จะเปิดบทถัดไปทันที การ์ดที่เรียนจบแล้วแตะเพื่อ ทบทวน ได้",
+      "target": {
+        "web": "learn.classroom.card"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "finished",
+      "title": "เรียนจบแล้ว",
+      "body": "หลักสูตรที่เรียนครบจะย้ายมาอยู่ใต้หัวข้อนี้ กลับมาอ่านซ้ำได้",
+      "target": {
+        "web": "learn.my-courses.finished"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "certificates",
+      "title": "ใบประกาศ",
+      "body": "ส่วนนี้แสดงใบประกาศล่าสุดไม่เกิน 5 ใบ กด ดูทั้งหมด เพื่อเปิดหน้าใบประกาศของฉัน ถ้ายังว่าง แปลว่ายังเรียนไม่จบหลักสูตรที่มีใบประกาศ",
+      "target": {
+        "web": "learn.my-courses.certificates"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    }
+  ]
+}

@@ -50,7 +50,7 @@ class CashbackSettingController extends Controller
             });
         }
 
-        $settings = $query->orderBy('created_at', 'desc')->paginate(20);
+        $settings = $query->orderBy('created_at', 'desc')->paginate(20)->withQueryString();
 
         // Get statistics
         $stats = $this->cashbackService->getCashbackStatistics();
@@ -107,7 +107,7 @@ class CashbackSettingController extends Controller
             'product_id' => $request->type === 'product' ? $request->product_id : null,
             'value_type' => $request->value_type,
             'value' => $request->value,
-            'is_active' => $request->has('is_active'),
+            'is_active' => $request->boolean('is_active'),
             'min_order_amount' => $request->min_order_amount,
             'max_cashback_amount' => $request->max_cashback_amount,
             'description' => $request->description,
@@ -141,7 +141,7 @@ class CashbackSettingController extends Controller
             'product_id' => $request->type === 'product' ? $request->product_id : null,
             'value_type' => $request->value_type,
             'value' => $request->value,
-            'is_active' => $request->has('is_active'),
+            'is_active' => $request->boolean('is_active'),
             'min_order_amount' => $request->min_order_amount,
             'max_cashback_amount' => $request->max_cashback_amount,
             'description' => $request->description,
@@ -182,8 +182,14 @@ class CashbackSettingController extends Controller
      */
     public function statistics(Request $request)
     {
+        $request->validate([
+            'start_date' => 'nullable|date',
+            'end_date' => 'nullable|date|after_or_equal:start_date',
+        ]);
+
         $startDate = $request->input('start_date') ? new \DateTime($request->input('start_date')) : null;
-        $endDate = $request->input('end_date') ? new \DateTime($request->input('end_date')) : null;
+        // นับรวมทั้งวันสุดท้าย (เดิมตัดที่ 00:00 ทำให้รายการของวันนั้นหาย)
+        $endDate = $request->input('end_date') ? (new \DateTime($request->input('end_date')))->setTime(23, 59, 59) : null;
 
         $stats = $this->cashbackService->getCashbackStatistics($startDate, $endDate);
 

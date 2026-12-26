@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\WithdrawalService;
+use Illuminate\Support\Str;
 use Illuminate\View\View;
 
 /**
@@ -88,7 +90,7 @@ class FeatureDocumentController extends Controller
 
         return view('documents.mlm-commission', [
             'data' => $data,
-            'pageTitle' => 'MLM & Commission System - ระบบสายงานและคอมมิชชั่น',
+            'pageTitle' => 'Network & Commission System - ระบบสายงานและคอมมิชชั่น',
         ]);
     }
 
@@ -125,7 +127,7 @@ class FeatureDocumentController extends Controller
                     'icon' => 'fa-sitemap',
                     'items' => [
                         [
-                            'name' => 'ระบบ Affiliate/MLM',
+                            'name' => 'ระบบ Affiliate/สายงาน',
                             'description' => 'ระบบสายงานหลายระดับ รองรับ Unilevel และ Binary',
                             'features' => ['ไม่จำกัดชั้น', 'คำนวณคอมมิชชั่นอัตโนมัติ', 'รายงานละเอียด', 'Rank System'],
                         ],
@@ -229,11 +231,6 @@ class FeatureDocumentController extends Controller
                     'color' => 'from-cyan-500 to-blue-600',
                     'icon' => 'fa-magic',
                     'items' => [
-                        [
-                            'name' => 'Food Passport',
-                            'description' => 'ระบบตรวจสอบแหล่งที่มาอาหาร',
-                            'features' => ['Traceability', 'QR Code', 'Certificate', 'Blockchain'],
-                        ],
                         [
                             'name' => 'QR/Barcode Generator',
                             'description' => 'เครื่องมือสร้าง QR และ Barcode',
@@ -434,7 +431,7 @@ class FeatureDocumentController extends Controller
                     'สร้างเหรียญ Cryptocurrency ที่มี Utility จริงในระบบ',
                     'รองรับการ Stake เพื่อรับผลตอบแทน',
                     'เชื่อมต่อกับระบบ E-Commerce, Hotel, Delivery',
-                    'เป็นรางวัลสำหรับ Affiliate และ MLM',
+                    'เป็นรางวัลสำหรับ Affiliate และสายงาน',
                 ],
                 'highlights' => [
                     ['label' => 'Total Supply', 'value' => '7,000,000,000 TPIX'],
@@ -715,6 +712,15 @@ class FeatureDocumentController extends Controller
      */
     private function getMultiCurrencyWalletData(): array
     {
+        // กติกาถอนเงินบาทจากค่าตั้งจริง (ใช้เหมือนกันทั้งบัญชีธนาคารและพร้อมเพย์)
+        $rules = app(WithdrawalService::class)->policyTexts();
+        $bahtRules = [
+            'fee' => Str::after($rules['fee'], 'ค่าธรรมเนียม '),
+            'time' => $rules['schedule'],
+            'min' => $rules['min'].' ต่อครั้ง',
+            'max' => $rules['max'].' ต่อครั้ง',
+        ];
+
         return [
             'version' => '3.0',
             'updated_at' => '2024-12-03',
@@ -811,20 +817,12 @@ class FeatureDocumentController extends Controller
                     'name' => 'บัญชีธนาคาร',
                     'description' => 'ถอนเข้าบัญชีธนาคารไทย',
                     'icon' => 'fa-building-columns',
-                    'fee' => '10-30 บาท',
-                    'time' => '1-3 วันทำการ',
-                    'min' => '100 บาท',
-                    'max' => '500,000 บาท/วัน',
-                ],
+                ] + $bahtRules,
                 [
                     'name' => 'PromptPay',
                     'description' => 'ถอนเข้า PromptPay',
                     'icon' => 'fa-mobile-alt',
-                    'fee' => '5-15 บาท',
-                    'time' => 'ทันที',
-                    'min' => '100 บาท',
-                    'max' => '100,000 บาท/วัน',
-                ],
+                ] + $bahtRules,
                 [
                     'name' => 'Cryptocurrency',
                     'description' => 'ถอนเป็น TPIX หรือ Stablecoin',
@@ -835,6 +833,9 @@ class FeatureDocumentController extends Controller
                     'max' => 'ไม่จำกัด',
                 ],
             ],
+
+            // ภาษีตอนถอนเงินบาท (null = ปิดการหักภาษี)
+            'withdrawal_tax' => $rules['tax'],
 
             // ฟีเจอร์ความปลอดภัย
             'security_features' => [
@@ -1015,8 +1016,8 @@ class FeatureDocumentController extends Controller
                     'icon' => 'fa-wallet',
                 ],
                 [
-                    'name' => 'Instant Withdrawal',
-                    'description' => 'ถอนเงินได้ทันที',
+                    'name' => 'Bank Withdrawal',
+                    'description' => 'ถอนเข้าบัญชีธนาคารหรือพร้อมเพย์ โอนเป็นรอบ',
                     'icon' => 'fa-money-bill-wave',
                 ],
             ],

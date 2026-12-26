@@ -227,18 +227,8 @@
                             👥
                         </div>
                         <div class="flex-1">
-                            <div class="font-bold text-gray-900 dark:text-white">ค่าคอมมิชชั่น MLM</div>
+                            <div class="font-bold text-gray-900 dark:text-white">ค่าคอมมิชชั่นสายงาน</div>
                             <div class="text-sm text-green-600 dark:text-green-400">→ กระจายสู่สมาชิกคนไทย</div>
-                        </div>
-                    </div>
-
-                    <div class="flex items-center gap-4 p-4 bg-white dark:bg-gray-800 rounded-xl">
-                        <div class="w-12 h-12 bg-green-100 dark:bg-green-900/50 rounded-full flex items-center justify-center text-xl">
-                            🌾
-                        </div>
-                        <div class="flex-1">
-                            <div class="font-bold text-gray-900 dark:text-white">Food Passport</div>
-                            <div class="text-sm text-green-600 dark:text-green-400">→ เกษตรกรไทยได้ประโยชน์</div>
                         </div>
                     </div>
 
@@ -282,7 +272,7 @@
                     ลองนึกภาพว่า...
                 </div>
                 <h3 class="text-2xl md:text-3xl font-black text-gray-900 dark:text-white">
-                    Shopee + Grab + LINE + ธนาคาร + MLM + บล็อกเชน + AI
+                    Shopee + Grab + LINE + ธนาคาร + สายงาน + บล็อกเชน + AI
                 </h3>
                 <p class="text-lg text-gray-600 dark:text-gray-400 mt-2">รวมเป็นหนึ่งเดียว และเป็นของคนไทย 100%</p>
             </div>
@@ -296,18 +286,13 @@
                 </div>
                 <div class="bg-white dark:bg-gray-800 rounded-2xl p-6 text-center transform hover:scale-105 transition-all duration-300 hover:shadow-xl">
                     <div class="text-4xl mb-3">💎</div>
-                    <div class="font-bold text-gray-900 dark:text-white">MLM & Affiliate</div>
+                    <div class="font-bold text-gray-900 dark:text-white">Network & Affiliate</div>
                     <div class="text-xs text-gray-500 dark:text-gray-400">กระจายรายได้</div>
                 </div>
                 <div class="bg-white dark:bg-gray-800 rounded-2xl p-6 text-center transform hover:scale-105 transition-all duration-300 hover:shadow-xl">
                     <div class="text-4xl mb-3">🪙</div>
                     <div class="font-bold text-gray-900 dark:text-white">TPIX Token</div>
                     <div class="text-xs text-gray-500 dark:text-gray-400">เงินดิจิทัลไทย</div>
-                </div>
-                <div class="bg-white dark:bg-gray-800 rounded-2xl p-6 text-center transform hover:scale-105 transition-all duration-300 hover:shadow-xl">
-                    <div class="text-4xl mb-3">🌾</div>
-                    <div class="font-bold text-gray-900 dark:text-white">Food Passport</div>
-                    <div class="text-xs text-gray-500 dark:text-gray-400">พิสูจน์ที่มาอาหาร</div>
                 </div>
                 <div class="bg-white dark:bg-gray-800 rounded-2xl p-6 text-center transform hover:scale-105 transition-all duration-300 hover:shadow-xl">
                     <div class="text-4xl mb-3">🤖</div>
@@ -397,7 +382,7 @@
                         <span class="text-green-500 text-xl">✅</span>
                         <div>
                             <div class="font-medium text-green-700 dark:text-green-300">หลัง ThaiPrompt:</div>
-                            <div class="text-sm text-gray-600 dark:text-gray-400">ขายตรงได้ราคาเต็ม + Food Passport พิสูจน์ที่มา + ได้คาร์บอนเครดิต</div>
+                            <div class="text-sm text-gray-600 dark:text-gray-400">ขายตรงได้ราคาเต็ม ไม่ผ่านพ่อค้าคนกลาง</div>
                         </div>
                     </div>
                 </div>
@@ -424,7 +409,7 @@
                         <span class="text-green-500 text-xl">✅</span>
                         <div>
                             <div class="font-medium text-green-700 dark:text-green-300">หลัง ThaiPrompt:</div>
-                            <div class="text-sm text-gray-600 dark:text-gray-400">ค่าธรรมเนียมถูกกว่า + ระบบ MLM ช่วยขยายลูกค้า + AI ช่วยตอบลูกค้า</div>
+                            <div class="text-sm text-gray-600 dark:text-gray-400">ค่าธรรมเนียมถูกกว่า + ระบบสายงานช่วยขยายลูกค้า + AI ช่วยตอบลูกค้า</div>
                         </div>
                     </div>
                 </div>
@@ -528,7 +513,7 @@
                     🌱
                 </div>
                 <h3 class="text-xl font-bold text-gray-900 dark:text-white mb-2">4. โอกาสสำหรับคนตัวเล็ก</h3>
-                <p class="text-gray-600 dark:text-gray-400">แพลตฟอร์มต่างชาติเน้นแบรนด์ใหญ่ ThaiPrompt ออกแบบมาเพื่อ SME และรากหญ้า ระบบ MLM กระจายรายได้อย่างเป็นธรรม</p>
+                <p class="text-gray-600 dark:text-gray-400">แพลตฟอร์มต่างชาติเน้นแบรนด์ใหญ่ ThaiPrompt ออกแบบมาเพื่อ SME และรากหญ้า ระบบสายงานกระจายรายได้อย่างเป็นธรรม</p>
             </div>
         </div>
     </section>

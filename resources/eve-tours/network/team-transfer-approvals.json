@@ -1,0 +1,68 @@
+{
+  "id": "network.team-transfer-approvals",
+  "group": "network",
+  "title": "อนุมัติคำขอย้ายทีม",
+  "summary": "ตรวจคำขอของลูกทีมที่ขอย้ายออก แล้วอนุมัติหรือปฏิเสธพร้อมเหตุผล",
+  "pages": {
+    "web": [
+      "user.team-transfer.approvals"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "คำขอที่รอคุณพิจารณา",
+      "body": "เมื่อคนที่อยู่ใต้คุณโดยตรงขอย้ายไปหาแม่ทีมคนอื่น คำขอจะมาอยู่ที่นี่ คุณเลือกอนุมัติหรือปฏิเสธได้ค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "tabs",
+      "title": "สองแท็บ",
+      "body": "รอดำเนินการ คือคำขอที่คุณยังไม่ได้ตัดสินใจ\nดำเนินการแล้ว คือประวัติที่คุณอนุมัติหรือปฏิเสธไปแล้ว",
+      "target": {
+        "web": "network.transfer-approvals.tabs"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "card",
+      "title": "ตรวจว่าเป็นใคร",
+      "body": "ดูชื่อและรหัสของคนที่ขอย้าย ใต้ลงมาคือแม่ทีมใหม่ที่เขาต้องการไปหา และเหตุผลถ้าเขาเขียนไว้ ควรคุยกับเขาก่อนตัดสินใจ",
+      "target": {
+        "web": "network.transfer-approvals.card"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "acts",
+      "title": "อนุมัติหรือปฏิเสธ",
+      "body": "อนุมัติ ระบบถามยืนยัน 1 ครั้ง แล้วให้ผู้ขอไปชำระค่าธรรมเนียม\nปฏิเสธ เปิดกรอบให้เขียนเหตุผลก่อน เหตุผลบังคับกรอก และผู้ขอจะเห็นข้อความนี้\nตัดสินใจแล้วแก้กลับเองไม่ได้",
+      "target": {
+        "web": "network.transfer-approvals.acts"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "after",
+      "title": "หลังอนุมัติ",
+      "body": "ทีมยังไม่เปลี่ยนทันที ผู้ขอต้องชำระค่าธรรมเนียม แล้วทีมงานจึงย้ายให้ คนที่อยู่ใต้ผู้ขอจะย้ายตามไปด้วย ถ้าไม่มีคำขอ หน้านี้จะขึ้นว่า ไม่มีคำขอที่รอดำเนินการ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    }
+  ]
+}

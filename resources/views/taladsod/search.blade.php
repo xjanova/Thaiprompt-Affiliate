@@ -1,8 +1,8 @@
 {{--
- | ค้นหาสินค้าตลาดสด (taladsod.search) + สินค้าตามหมวด (taladsod.category) — ธีม V4 (frontend-v4)
+ | ค้นหาสินค้าตลาดไทยพร้อม (taladsod.search) + สินค้าตามหมวด (taladsod.category) — ธีม V4 (frontend-v4)
  | Controller: FreshMarket\HomeController@search / @category
  | ตัวแปร: $listings (Collection หรือ Paginator), $categories, $settings, $currentCategory (FreshMarketCategory|null)
- | ตัวกรอง (GET): q, category (slug|id), lat, lng, radius, sort (distance|newest|price_asc|price_desc|popular), organic
+ | ตัวกรอง (GET): q, category (slug|id), lat, lng, radius, sort (recommended|distance|newest|price_asc|price_desc|popular), organic
  --}}
 @extends('layouts.frontend-v4')
 
@@ -13,17 +13,18 @@
     $hasLocation = is_numeric(request('lat')) && is_numeric(request('lng'));
     $radius = is_numeric(request('radius')) ? (float) request('radius') : (float) ($settings->default_search_radius_km ?? 10);
     $maxRadius = (float) ($settings->max_search_radius_km ?? 50);
-    $sort = is_scalar(request('sort')) ? (string) request('sort') : 'distance';
+    $sort = is_scalar(request('sort')) ? (string) request('sort') : 'recommended';
     $isPaginator = $listings instanceof \Illuminate\Contracts\Pagination\Paginator;
     $resultCount = $isPaginator && method_exists($listings, 'total') ? $listings->total() : $listings->count();
     $searched = $q !== '' || $currentCategory || $hasLocation;
     $onCategoryRoute = request()->routeIs('taladsod.category');
     $pageTitle = $currentCategory ? $currentCategory->name : ($q !== '' ? 'ผลการค้นหา "'.$q.'"' : 'ค้นหาของสดและอาหาร');
-    $radiusOptions = array_values(array_filter([2, 5, 10, 20, 50], fn ($r) => $r <= max(2, $maxRadius)));
+    // ระยะที่ส่งมาจากหน้าแรกอาจไม่อยู่ในชุดนี้ ต้องมีให้เลือก ไม่งั้นช่องจะโชว์ค่าอื่นผิด ๆ
+    $radiusOptions = collect([2, 5, 10, 20, 50])->filter(fn ($r) => $r <= max(2, $maxRadius))->push($radius <= $maxRadius ? $radius : $maxRadius)->map(fn ($r) => (float) $r)->unique()->sort()->values()->all();
 @endphp
 
-@section('title', $pageTitle.' · ตลาดสดไทยพร้อม')
-@section('meta_description', $currentCategory ? ('ซื้อ'.$currentCategory->name.'จากร้านและรถเข็นใกล้บ้าน ตลาดสดไทยพร้อม') : 'ค้นหาของสด อาหาร จากร้านและรถเข็นใกล้บ้าน ตลาดสดไทยพร้อม')
+@section('title', $pageTitle.' · ตลาดไทยพร้อม')
+@section('meta_description', $currentCategory ? ('ซื้อ'.$currentCategory->name.'จากร้านและรถเข็นใกล้บ้าน ตลาดไทยพร้อม') : 'ค้นหาของสด อาหาร จากร้านและรถเข็นใกล้บ้าน ตลาดไทยพร้อม')
 
 @section('content')
 <x-theme-v4.shop-kit />
@@ -44,7 +45,7 @@
                            },
                            clearNear() { this.lat = null; this.lng = null; this.$nextTick(() => this.$refs.form.submit()); } }">
             <form method="GET" action="{{ route('taladsod.search') }}" x-ref="form" role="search" class="ts-stack" style="gap:12px;">
-                <div class="ts-row" style="gap:10px; flex-wrap:nowrap;">
+                <div data-tour="market.search.query" class="ts-row" style="gap:10px; flex-wrap:nowrap;">
                     <div style="position:relative; flex:1; min-width:0;">
                         <i class="fas fa-magnifying-glass" aria-hidden="true" style="position:absolute; left:15px; top:50%; transform:translateY(-50%); color:var(--ink2);"></i>
                         <label for="ts-q" style="position:absolute; left:-9999px;">คำค้นหา</label>
@@ -54,16 +55,12 @@
                     <button type="submit" class="ts-btn3d ts-tone-gold" style="min-height:50px;"><i class="fas fa-magnifying-glass" aria-hidden="true"></i><span class="sf-hide-sm"> ค้นหา</span></button>
                 </div>
 
-                <div class="ts-grid" style="--ts-min:180px; gap:10px;">
-                    <div>
-                        <label class="ts-label" for="ts-cat">หมวดหมู่</label>
-                        <select id="ts-cat" name="category" class="tp-input" x-on:change="$refs.form.submit()">
-                            <option value="">ทุกหมวด</option>
-                            @foreach($categories as $cat)
-                                <option value="{{ $cat->slug }}" @selected($catParam === $cat->slug || $catParam === (string) $cat->id)>{{ $cat->icon }} {{ $cat->name }}</option>
-                            @endforeach
-                        </select>
-                    </div>
+                {{-- เลือกหมวดจากแถวรูปหมวดด้านล่าง (เดิมมีช่องเลือกหมวดซ้ำกันอีกที่) — ค้นหาคำในหมวดเดิมต่อได้ด้วยช่องซ่อนนี้ --}}
+                @if($catParam !== '')
+                    <input type="hidden" name="category" value="{{ $catParam }}">
+                @endif
+
+                <div data-tour="market.search.near-options" class="ts-grid" style="--ts-min:180px; gap:10px;" x-show="lat !== null" x-cloak>
                     <template x-if="lat !== null">
                         <div>
                             <label class="ts-label" for="ts-radius">รัศมีจากตำแหน่งฉัน</label>
@@ -78,6 +75,7 @@
                         <div>
                             <label class="ts-label" for="ts-sort">เรียงตาม</label>
                             <select id="ts-sort" name="sort" class="tp-input" x-on:change="$refs.form.submit()">
+                                <option value="recommended" @selected($sort === 'recommended')>แนะนำ</option>
                                 <option value="distance" @selected($sort === 'distance')>ใกล้ที่สุด</option>
                                 <option value="newest" @selected($sort === 'newest')>มาใหม่</option>
                                 <option value="popular" @selected($sort === 'popular')>ขายดี</option>
@@ -91,7 +89,7 @@
                 <input type="hidden" name="lat" :value="lat" :disabled="lat === null">
                 <input type="hidden" name="lng" :value="lng" :disabled="lng === null">
 
-                <div class="ts-row" style="gap:8px;">
+                <div data-tour="market.search.near" class="ts-row" style="gap:8px;">
                     <button type="button" class="sf-chip" :class="lat !== null ? 'is-on' : ''" x-on:click="lat !== null ? clearNear() : nearMe()" :disabled="locating">
                         <i class="fas" :class="locating ? 'fa-circle-notch ts-spin' : 'fa-location-crosshairs'" aria-hidden="true"></i>
                         <span x-text="lat !== null ? 'ใกล้ฉัน (แตะเพื่อยกเลิก)' : 'ค้นหาใกล้ฉัน'">{{ $hasLocation ? 'ใกล้ฉัน (แตะเพื่อยกเลิก)' : 'ค้นหาใกล้ฉัน' }}</span>
@@ -107,9 +105,9 @@
 
         {{-- ════════ หมวดหมู่ ════════ --}}
         @if($categories->count() > 0)
-            <div class="sf-scroll" style="margin-top:16px;">
+            <div data-tour="market.search.categories" class="sf-scroll" style="margin-top:16px;">
                 <a href="{{ route('taladsod.search', array_filter(['q' => $q ?: null])) }}" class="ts-cat {{ ! $currentCategory ? 'is-on' : '' }}">
-                    <span class="ts-cat-ic">🧺</span><span>ทั้งหมด</span>
+                    <span class="ts-cat-ic tp-tile"><i class="fas fa-basket-shopping" aria-hidden="true"></i></span><span>ทั้งหมด</span>
                 </a>
                 @foreach($categories as $cat)
                     <a href="{{ route('taladsod.category', $cat->slug) }}" class="ts-cat {{ $currentCategory && (int) $currentCategory->id === (int) $cat->id ? 'is-on' : '' }}">
@@ -128,9 +126,9 @@
 
         {{-- ════════ ผลลัพธ์ ════════ --}}
         <section class="sf-section" aria-labelledby="ts-result-h">
-            <div class="sf-section-h">
+            <div data-tour="market.search.results" class="sf-section-h">
                 <div>
-                    <div class="sf-kicker">{{ $hasLocation ? 'ใกล้ตำแหน่งของคุณ · รัศมี '.$radius.' กม.' : ($currentCategory ? 'หมวดหมู่' : 'ตลาดสดไทยพร้อม') }}</div>
+                    <div class="sf-kicker">{{ $hasLocation ? 'ใกล้ตำแหน่งของคุณ · รัศมี '.$radius.' กม.' : ($currentCategory ? 'หมวดหมู่' : 'ตลาดไทยพร้อม') }}</div>
                     <h1 id="ts-result-h" class="sf-title">{{ $pageTitle }}</h1>
                     @if($currentCategory && $currentCategory->description)
                         <p class="ts-muted" style="margin:6px 0 0; font-size:13.5px;">{{ $currentCategory->description }}</p>
@@ -143,17 +141,25 @@
 
             @if(! $searched)
                 <div class="tp-card ts-empty">
-                    <span class="em" aria-hidden="true">🔎</span>
+                    <span class="em tp-tile" aria-hidden="true"><i class="fas fa-magnifying-glass"></i></span>
                     <b style="font-size:16px;">อยากกินอะไร หาอะไรดี?</b>
                     <span class="ts-muted">พิมพ์ชื่อเมนูหรือของสด เลือกหมวด หรือกด "ค้นหาใกล้ฉัน" เพื่อดูร้านรอบตัว</span>
                     <a href="{{ route('taladsod.home') }}#near-me" class="ts-btn3d ts-tone-gold sm"><i class="fas fa-map-location-dot" aria-hidden="true"></i> ดูร้านที่เปิดอยู่ใกล้ฉัน</a>
                 </div>
             @elseif($listings->count() === 0)
                 <div class="tp-card ts-empty">
-                    <span class="em" aria-hidden="true">🥲</span>
+                    <span class="em tp-tile" aria-hidden="true"><i class="fas fa-box-open"></i></span>
                     <b style="font-size:16px;">ยังไม่พบสินค้าที่ตรงกับการค้นหา</b>
                     <span class="ts-muted">ลองคำอื่น เลือกหมวดอื่น{{ $hasLocation ? ' หรือขยายรัศมีค้นหา' : '' }} — ร้านรถเข็นจะโผล่เมื่อเปิดร้านอยู่เท่านั้น</span>
-                    <a href="{{ route('taladsod.search') }}" class="tp-btn"><i class="fas fa-rotate-left" aria-hidden="true"></i> ล้างการค้นหา</a>
+                    <div class="ts-row" style="justify-content:center;">
+                        @if($q !== '' && $hasLocation)
+                            <a href="{{ route('taladsod.search', ['q' => $q]) }}" class="ts-btn3d ts-tone-gold sm"><i class="fas fa-store" aria-hidden="true"></i> หาจากทั้งตลาด</a>
+                        @endif
+                        @if($q !== '')
+                            <a href="{{ route('storefront.index', ['search' => $q]) }}" class="tp-btn"><i class="fas fa-bag-shopping" aria-hidden="true"></i> หาในช้อปออนไลน์</a>
+                        @endif
+                        <a href="{{ route('taladsod.search') }}" class="tp-btn"><i class="fas fa-rotate-left" aria-hidden="true"></i> ล้างการค้นหา</a>
+                    </div>
                 </div>
             @else
                 <div class="sf-grid">

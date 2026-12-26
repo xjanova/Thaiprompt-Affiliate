@@ -25,7 +25,12 @@ class Product extends Model
         'description',
         'short_description',
         'price',
+        // 🏪 ราคาร้าน (รับที่ร้าน/ขายหน้าร้าน) — price = ราคาออนไลน์ (ราคาร้าน + GP) ซิงก์โดย OnlinePriceSync
+        'store_price',
         'price_coins',
+        // 🪙 ราคา TPIX คงที่ (ไม่บังคับ) — มีผลเฉพาะสินค้า Official Shop (TpixPriceService::fixedPriceFor)
+        //    ❗ ห้ามเปิดให้ฟอร์ม/API ของผู้ขายทั่วไปส่งค่านี้ (ตั้งเหรียญต่ำแล้วซื้อเอง = ได้เงินบาทเต็ม)
+        'price_tpix',
         'allow_coin_purchase',
         'compare_at_price',
         // ⚡ ดีลจริง — ยืนยันราคาลดกับปลายทาง (Lazada) ครั้งล่าสุดเมื่อไหร่ + ลดกี่ %
@@ -45,6 +50,12 @@ class Product extends Model
         'attributes',
         'has_variants',
         'parent_product_id',
+        // ระบบตัวเลือกสินค้า (2026-12-20) — ดู ProductVariantService
+        'variant_options',
+        'variant_values',
+        'variant_label',
+        'variant_signature',
+        'variant_sort',
         'commission_rate',
         'customer_cashback',
         'cashback_percentage',
@@ -69,6 +80,7 @@ class Product extends Model
         // Shipping fields
         'shipping_method',
         'shipping_fee',
+        'shipping_fee_additional',
         'shipping_weight_kg',
         'free_shipping_min_amount',
         'is_public_approved',
@@ -90,7 +102,9 @@ class Product extends Model
 
     protected $casts = [
         'price' => 'decimal:2',
+        'store_price' => 'decimal:2',
         'price_coins' => 'decimal:2',
+        'price_tpix' => 'decimal:8',
         'allow_coin_purchase' => 'boolean',
         'compare_at_price' => 'decimal:2',
         'deal_verified_at' => 'datetime',
@@ -103,6 +117,9 @@ class Product extends Model
         'image_urls' => 'array',
         'attributes' => 'array',
         'has_variants' => 'boolean',
+        'variant_options' => 'array',
+        'variant_values' => 'array',
+        'variant_sort' => 'integer',
         'commission_rate' => 'decimal:2',
         'customer_cashback' => 'decimal:2',
         'cashback_percentage' => 'decimal:2',
@@ -118,6 +135,7 @@ class Product extends Model
         'is_affiliate' => 'boolean',
         // Shipping casts
         'shipping_fee' => 'decimal:2',
+        'shipping_fee_additional' => 'decimal:2',
         'shipping_weight_kg' => 'decimal:3',
         'free_shipping_min_amount' => 'decimal:2',
         'is_public_approved' => 'boolean',
@@ -237,6 +255,78 @@ class Product extends Model
         if (method_exists($this, 'trashed') && $this->trashed()) {
             return 'สินค้านี้ถูกลบแล้ว';
         }
+
+        // 🎨 ตัวเลือกสินค้า (2026-12-20): สินค้าหลักที่มีตัวเลือก ซื้อตรงไม่ได้ ต้องเลือกตัวเลือกก่อน
+        //    ส่วนแถวตัวเลือก (ซ่อนจากรายการเสมอ) ใช้สถานะของสินค้าหลักแทนของตัวเอง
+        if ($this->hasVariantOptions()) {
+            return 'กรุณาเลือกตัวเลือกสินค้า';
+        }
+        if ($this->isVariant()) {
+            if (! $this->is_active) {
+                return 'ตัวเลือกนี้ปิดการขายแล้ว';
+            }
+            $parent = $this->variantParent();
+            if (! $parent) {
+                return 'สินค้านี้ถูกลบแล้ว';
+            }
+
+            return $parent->purchaseBlockReasonForVariant();
+        }
+
+        return $this->ownPurchaseBlockReason();
+    }
+
+    /**
+     * เหตุผลที่ซื้อแถวตัวเลือกของสินค้านี้ไม่ได้ (ใช้สถานะของสินค้าหลัก ข้ามเงื่อนไข "ต้องเลือกตัวเลือก")
+     */
+    public function purchaseBlockReasonForVariant(): ?string
+    {
+        if (method_exists($this, 'trashed') && $this->trashed()) {
+            return 'สินค้านี้ถูกลบแล้ว';
+        }
+
+        return $this->ownPurchaseBlockReason();
+    }
+
+    /**
+     * แถวนี้เป็นตัวเลือกย่อยของสินค้าหลักหรือไม่
+     */
+    public function isVariant(): bool
+    {
+        return ! empty($this->parent_product_id);
+    }
+
+    /**
+     * สินค้าหลักที่ตั้งกลุ่มตัวเลือกไว้ (ต้องเลือกตัวเลือกก่อนซื้อ)
+     */
+    public function hasVariantOptions(): bool
+    {
+        return ! $this->isVariant() && is_array($this->variant_options) && count($this->variant_options) > 0;
+    }
+
+    /**
+     * สินค้าหลักของแถวตัวเลือก (รวมที่ถูกลบแล้ว เพื่อบอกเหตุผลได้ถูก)
+     */
+    public function variantParent(): ?Product
+    {
+        if (! $this->isVariant()) {
+            return null;
+        }
+        if ($this->relationLoaded('parentProduct')) {
+            return $this->getRelation('parentProduct');
+        }
+
+        $parent = static::withTrashed()->find($this->parent_product_id);
+        $this->setRelation('parentProduct', $parent);
+
+        return $parent;
+    }
+
+    /**
+     * เหตุผลที่ซื้อไม่ได้จากสถานะของแถวนี้เอง (ปิดขาย/ซ่อน/ถูกบล็อก/ร้านปิด ฯลฯ)
+     */
+    protected function ownPurchaseBlockReason(): ?string
+    {
         if (! $this->is_active) {
             return 'สินค้านี้ปิดการขายแล้ว';
         }
@@ -252,6 +342,11 @@ class Product extends Model
         if ($this->is_affiliate) {
             return 'สินค้านี้ต้องสั่งซื้อที่ร้านต้นทาง';
         }
+        // ข้อ 11 (เจ้าของตัดสิน 2026-12-19): ปิดสินค้าแบบเติมกระเป๋า — เดิมเติมเงินตามราคาสินค้า ไม่ใช่ยอดที่จ่ายจริง
+        //    ให้ใช้หน้าเติมเงินของกระเป๋าแทน (รายการ wallet_topup ที่ตรวจยอดจริง)
+        if ($this->isWalletTopupProduct()) {
+            return 'แพ็กเกจเติมเงินปิดแล้ว กรุณาเติมเงินที่หน้ากระเป๋าเงิน';
+        }
 
         $store = $this->resolveStore();
         if ($store && (! $store->is_active || in_array($store->status, ['suspended', 'closed'], true))) {
@@ -259,6 +354,25 @@ class Product extends Model
         }
 
         return null;
+    }
+
+    /** slug หมวดสินค้าแบบเติมกระเป๋า (ปิดขายแล้ว 2026-12-19) */
+    public const WALLET_TOPUP_CATEGORY_SLUG = 'wallet-topup';
+
+    /**
+     * สินค้าในหมวดเติมกระเป๋าหรือไม่ (ใช้ relation ที่โหลดไว้ถ้ามี ไม่งั้นถามหมวดครั้งเดียว)
+     */
+    public function isWalletTopupProduct(): bool
+    {
+        if (! $this->category_id) {
+            return false;
+        }
+
+        $slug = $this->relationLoaded('category')
+            ? $this->getRelation('category')?->slug
+            : ProductCategory::whereKey($this->category_id)->value('slug');
+
+        return $slug === self::WALLET_TOPUP_CATEGORY_SLUG;
     }
 
     /**
@@ -277,7 +391,7 @@ class Product extends Model
             return null;
         }
 
-        return VendorStore::where('user_id', $this->seller_id)->orderBy('id')->first();
+        return VendorStore::currentFor((int) $this->seller_id);
     }
 
     /**
@@ -469,6 +583,79 @@ class Product extends Model
     }
 
     /**
+     * Scope: สินค้าที่ผู้ชมคนนี้เปิดหน้ารายละเอียดได้
+     *
+     * 🐛 แก้ 2026-12-18: หน้ารายละเอียดสินค้า (/shop/{slug}, /store/{ร้าน}/product/{slug}, /official-shop/{slug})
+     *   เดิมไม่กรองอะไรเลย → สินค้าที่ปิดขาย/ซ่อน/ถูกบล็อก/ยังไม่เผยแพร่ เปิดดูได้จากลิงก์ตรง
+     *   - บุคคลทั่วไป = เฉพาะ publicVisible()
+     *   - เจ้าของสินค้า (ผู้ขาย) และแอดมิน = ยังเปิดดูตัวอย่างได้
+     *
+     * @param  \Illuminate\Database\Eloquent\Builder  $query
+     * @param  mixed  $viewer  ผู้ใช้ที่ล็อกอินอยู่ (null = ผู้เยี่ยมชม)
+     * @return \Illuminate\Database\Eloquent\Builder
+     */
+    public function scopeViewableBy($query, $viewer = null)
+    {
+        $viewer = $viewer instanceof User ? $viewer : null;
+
+        if ($viewer && $viewer->hasRole(['admin', 'super_admin'])) {
+            return $query;
+        }
+
+        return $query->where(function ($q) use ($viewer) {
+            $q->where(fn ($visible) => $visible->publicVisible());
+
+            if ($viewer) {
+                $q->orWhere('seller_id', $viewer->id);
+            }
+        });
+    }
+
+    /**
+     * Scope: แถวที่หยิบขายได้ตรง ๆ (หน้าขายหน้าร้าน) = ไม่รวมสินค้าหลักที่มีตัวเลือก สี/ขนาด
+     *
+     * เงื่อนไขเดียวกับ hasVariantOptions() — แถวตัวเลือกยังอยู่ในผลลัพธ์ (ชื่อมีตัวเลือกต่อท้าย)
+     * ยกเว้นตัวเลือกของสินค้าที่ร้านปิดขายหรือลบแล้ว (กติกาเดียวกับหน้าร้าน e-commerce)
+     */
+    public function scopeSellableRows($query)
+    {
+        return $query->where(fn ($q) => $q
+            ->whereHas('parentProduct', fn ($parent) => $parent->where('is_active', true))
+            ->orWhere(fn ($own) => $own->whereNull('parent_product_id')
+                ->where(fn ($options) => $options->whereNull('variant_options')->orWhereJsonLength('variant_options', 0))));
+    }
+
+    /**
+     * Scope: ค้นสินค้าที่หน้าขายหน้าร้าน — ชื่อ / SKU / บาร์โค้ด รวมรหัสของสินค้าหลัก
+     *
+     * ป้ายบาร์โค้ดมักติดรหัสสินค้าหลัก ยิงแล้วต้องได้ตัวเลือก (สี/ขนาด) ของสินค้านั้นมาให้เลือก
+     */
+    public function scopePosSearch($query, ?string $search)
+    {
+        $like = '%'.$search.'%';
+
+        return $query->where(fn ($q) => $q->where('name', 'like', $like)
+            ->orWhere('sku', 'like', $like)
+            ->orWhere('barcode', 'like', $like)
+            ->orWhereHas('parentProduct', fn ($parent) => $parent->where('sku', 'like', $like)->orWhere('barcode', 'like', $like)));
+    }
+
+    /**
+     * รหัสของสินค้าหลัก (SKU / บาร์โค้ด ตัวพิมพ์เล็ก) สำหรับแถวตัวเลือก — หน้าขายใช้จับคู่ตอนยิงบาร์โค้ด
+     *
+     * @return array<int, string>
+     */
+    public function parentCodes(): array
+    {
+        $parent = $this->variantParent();
+
+        return array_values(array_unique(array_filter([
+            mb_strtolower((string) $parent?->sku),
+            mb_strtolower((string) $parent?->barcode),
+        ])));
+    }
+
+    /**
      * Scope: In stock products
      */
     public function scopeInStock($query)
@@ -507,9 +694,7 @@ class Product extends Model
      */
     public function scopeOfficialShop($query)
     {
-        $officialSellerId = self::getOfficialSellerId();
-
-        return $query->where('seller_id', $officialSellerId);
+        return $query->where('seller_id', self::findOfficialSellerId() ?? 0);
     }
 
     /**
@@ -520,38 +705,59 @@ class Product extends Model
      */
     public function scopeNotOfficialShop($query)
     {
-        $officialSellerId = self::getOfficialSellerId();
+        return $query->where('seller_id', '!=', self::findOfficialSellerId() ?? 0);
+    }
 
-        return $query->where('seller_id', '!=', $officialSellerId);
+    /** ช่องจำ id ผู้ขายของ Official Shop ใน container (อายุเท่ากับแอปรอบนั้น) */
+    private const OFFICIAL_SELLER_BINDING = 'shop.official_seller_id';
+
+    /**
+     * ผู้ขายของ Official Shop คือใคร (null = ยังไม่มีบัญชี) — ใช้ตอน "เทียบว่าใช่ร้านทางการไหม" ไม่สร้างบัญชีให้
+     *
+     * จำไว้ใน container ไม่ใช่ static: static อยู่ข้ามการบูตแอปในโปรเซสเดียวกัน พอ id เดิมไปเป็นของสมาชิกคนอื่น
+     * ร้านนั้นจะถูกมองเป็นร้านทางการและไม่ถูกคิด GP
+     */
+    public static function findOfficialSellerId(): ?int
+    {
+        if (app()->bound(self::OFFICIAL_SELLER_BINDING)) {
+            return app(self::OFFICIAL_SELLER_BINDING);
+        }
+
+        $id = User::where('email', self::officialSellerEmail())->value('id');
+        if ($id === null) {
+            return null;
+        }
+
+        app()->instance(self::OFFICIAL_SELLER_BINDING, (int) $id);
+
+        return (int) $id;
     }
 
     /**
-     * ดึง Official Shop Seller ID
+     * ดึง Official Shop Seller ID ไว้บันทึกเป็นผู้ขาย — ยังไม่มีบัญชี = สร้างให้
      */
     public static function getOfficialSellerId(): int
     {
-        static $officialSellerId = null;
-
-        if ($officialSellerId === null) {
-            $email = config('shop.official_shop.seller_email', 'official-shop@thaiprompt.com');
-            $seller = User::where('email', $email)->first();
-
-            if ($seller) {
-                $officialSellerId = $seller->id;
-            } else {
-                // ถ้าไม่พบ ให้สร้างใหม่
-                $seller = User::create([
-                    'name' => config('shop.official_shop.name', 'Official Shop'),
-                    'email' => $email,
-                    'password' => \Illuminate\Support\Facades\Hash::make(\Illuminate\Support\Str::random(32)),
-                    'role' => 'seller',
-                    'email_verified_at' => now(),
-                ]);
-                $officialSellerId = $seller->id;
-            }
+        $id = self::findOfficialSellerId();
+        if ($id !== null) {
+            return $id;
         }
 
-        return $officialSellerId;
+        $seller = User::create([
+            'name' => config('shop.official_shop.name', 'Official Shop'),
+            'email' => self::officialSellerEmail(),
+            'password' => \Illuminate\Support\Facades\Hash::make(\Illuminate\Support\Str::random(32)),
+            'role' => 'seller',
+            'email_verified_at' => now(),
+        ]);
+        app()->instance(self::OFFICIAL_SELLER_BINDING, (int) $seller->id);
+
+        return (int) $seller->id;
+    }
+
+    private static function officialSellerEmail(): string
+    {
+        return (string) config('shop.official_shop.seller_email', 'official-shop@thaiprompt.com');
     }
 
     /**
@@ -559,7 +765,9 @@ class Product extends Model
      */
     public function isOfficialShopProduct(): bool
     {
-        return $this->seller_id === self::getOfficialSellerId();
+        $officialSellerId = self::findOfficialSellerId();
+
+        return $officialSellerId !== null && (int) $this->seller_id === $officialSellerId;
     }
 
     /**
@@ -591,11 +799,39 @@ class Product extends Model
      */
     public function getDiscountPercentageAttribute(): ?float
     {
-        if (! $this->compare_at_price || $this->compare_at_price <= $this->price) {
-            return null;
-        }
+        $compare = $this->shown_compare_at_price;
 
-        return round((($this->compare_at_price - $this->price) / $this->compare_at_price) * 100);
+        return $compare === null || $compare <= (float) $this->price
+            ? null
+            : round((($compare - (float) $this->price) / $compare) * 100);
+    }
+
+    /**
+     * ราคาก่อนลดที่ลูกค้าเห็น (ขีดฆ่า) — null = ไม่มีส่วนลดจริง ไม่ต้องแสดง
+     *
+     * ⚠️ หน้าที่ลูกค้าเห็นห้ามอ่าน compare_at_price ตรง ๆ: ร้านกรอกคู่กับ "ราคาร้าน" แต่ลูกค้าเห็นราคาที่บวก GP/VAT แล้ว
+     *    เทียบกันตรง ๆ ส่วนลดหายหรือน้อยกว่าจริง (เจ้าของสั่งแก้ 2026-12-25)
+     */
+    public function getShownCompareAtPriceAttribute(): ?float
+    {
+        return app(\App\Services\Pricing\PricingEngine::class)->compareAtPriceForProduct($this);
+    }
+
+    /**
+     * SQL: ราคาที่ใช้เทียบกับ compare_at_price (ราคาร้านถ้ามี · affiliate/ไม่มีราคาร้าน = ราคาที่ลูกค้าเห็น)
+     */
+    public static function discountBaseSql(): string
+    {
+        return '(CASE WHEN products.store_price IS NOT NULL AND COALESCE(products.is_affiliate, 0) = 0 THEN products.store_price ELSE products.price END)';
+    }
+
+    /**
+     * เฉพาะสินค้าที่มีส่วนลดจริง (เกณฑ์เดียวกับ shown_compare_at_price)
+     */
+    public function scopeDiscounted($query)
+    {
+        return $query->whereNotNull('products.compare_at_price')
+            ->whereRaw('products.compare_at_price > '.self::discountBaseSql());
     }
 
     /**

@@ -29,6 +29,7 @@ use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
 use Laravel\Sanctum\Sanctum;
 use PHPUnit\Framework\Attributes\Group;
+use Tests\Feature\RiderR2\Concerns\PinsLegacyRiderFees;
 use Tests\Feature\Shop\Concerns\BuildsShopFixtures;
 use Tests\TestCase;
 
@@ -37,7 +38,7 @@ use Tests\TestCase;
  *
  * - L4: ออเดอร์ที่จ่ายแล้วเรียกไรเดอร์ได้แม้ระยะคำนวณใหม่เกินพื้นที่ (ผู้ให้บริการเส้นทางเปลี่ยน) — ใช้ค่าส่งที่ล็อกตอนสั่ง
  *       ออเดอร์ที่ยังไม่จ่ายยังถูกปฏิเสธเหมือนเดิม
- * - F5: LINE + เว็บตลาดสด ส่งด้วยไรเดอร์ไม่ตกไปเก็บเงินปลายทางเมื่อ rider.allow_cod = false → ใช้ wallet
+ * - F5: LINE + เว็บตลาดไทยพร้อม ส่งด้วยไรเดอร์ไม่ตกไปเก็บเงินปลายทางเมื่อ rider.allow_cod = false → ใช้ wallet
  *       (ยอดไม่พอ = บอกชัดเป็นภาษาไทยก่อนกดยืนยัน) · หน้าเว็บซ่อนเก็บปลายทางเมื่อเลือกไรเดอร์
  * - M4: รูปโปรไฟล์ความละเอียดเกิน 25 ล้านพิกเซลถูกปฏิเสธก่อนถอดรหัส
  * - M5: รูปเดิม (LINE/Google/FB) คืนให้เจ้าของเท่านั้น (เทสต์ละเอียดอยู่ใน ProfilePhotoTest)
@@ -46,6 +47,7 @@ use Tests\TestCase;
 class RiderMoneyFixesTest extends TestCase
 {
     use BuildsShopFixtures;
+    use PinsLegacyRiderFees;
     use RefreshDatabase;
 
     protected function setUp(): void
@@ -58,6 +60,7 @@ class RiderMoneyFixesTest extends TestCase
         Cache::flush();
 
         $this->setGpRate(10);
+        $this->pinLegacyRiderFees(); // ตัวเลขในเทสคิดจากสูตรค่าส่งเดิม (฿30 รวม 2 กม.)
         Setting::set('rider.max_distance_km', '15', 'float', 'rider');
         Setting::set('rider.max_cod_amount', '2000', 'float', 'rider');
         Setting::set('pricing.fresh_market_gp_rate', '10', 'float', 'pricing');
@@ -143,7 +146,7 @@ class RiderMoneyFixesTest extends TestCase
     }
 
     // =====================================================
-    // F5: ตลาดสด LINE + เว็บ → wallet เมื่อปิด COD กับไรเดอร์
+    // F5: ตลาดไทยพร้อม LINE + เว็บ → wallet เมื่อปิด COD กับไรเดอร์
     // =====================================================
 
     public function test_line_and_web_default_cod_resolves_to_wallet_for_rider_delivery(): void
@@ -166,19 +169,19 @@ class RiderMoneyFixesTest extends TestCase
         $this->assertSame('paid', $order->payment_status);
         $this->assertSame('held', $order->escrow_status);
 
-        // นัดรับ → ยังเป็นเก็บเงินปลายทางตามเดิม
+        // 🚫 (2026-12-17) ไม่มีเก็บเงินปลายทางแล้ว — นัดรับก็หัก wallet
         $pickup = app(FreshMarketService::class)->createOrder($buyer, $listing, [
             'quantity' => 1, 'delivery_type' => 'pickup', 'default_payment_method' => 'cod', 'channel' => 'line',
         ]);
-        $this->assertSame('cod', $pickup->payment_method);
+        $this->assertSame('wallet', $pickup->payment_method);
 
-        // แอดมินเปิด COD กับไรเดอร์ → ค่าเริ่มต้นของช่องทางกลับมาใช้ได้
+        // แม้ค่าเก่า rider.allow_cod ยังเปิดอยู่ → ยังหัก wallet (โค้ดไม่อ่านค่านี้แล้ว)
         Setting::set('rider.allow_cod', '1', 'boolean', 'rider');
-        $cod = app(FreshMarketService::class)->createOrder($buyer, $listing, [
+        $rider = app(FreshMarketService::class)->createOrder($buyer, $listing, [
             'quantity' => 1, 'delivery_type' => 'rider', 'buyer_latitude' => 13.7391, 'buyer_longitude' => 100.5310,
             'delivery_address' => 'บ้าน', 'default_payment_method' => 'cod', 'channel' => 'line',
         ]);
-        $this->assertSame('cod', $cod->payment_method);
+        $this->assertSame('wallet', $rider->payment_method);
     }
 
     public function test_line_rider_order_review_uses_wallet_and_warns_when_balance_is_short(): void
@@ -208,9 +211,9 @@ class RiderMoneyFixesTest extends TestCase
         // ยอดไม่พอ → บอกชัดตั้งแต่ขั้นสรุป ไม่ไปขั้นยืนยัน ไม่มีออเดอร์ค้าง
         $conversation = $this->lineConversation($poor, $listing, $seller, 'U'.str_repeat('b', 32));
         $reply = $quantity->invoke($manager, $conversation, '1 ส่ง', []);
-        $this->assertStringContainsString('ส่งด้วยไรเดอร์ต้องชำระผ่าน Wallet ก่อน', $reply['text']);
+        $this->assertStringContainsString('ระบบไม่รับชำระเงินปลายทาง ต้องชำระผ่าน Wallet ก่อน', $reply['text']);
         $this->assertStringContainsString('Wallet คงเหลือ ฿10.00', $reply['text']);
-        $this->assertStringContainsString('1 นัดรับ', $reply['text']);
+        $this->assertStringContainsString('เติมเงินเข้า Wallet', $reply['text']);
         $this->assertNotSame(FreshMarketConversation::STATE_ORDER_REVIEW, $conversation->fresh()->conversation_state);
         $this->assertSame(0, FreshMarketOrder::where('buyer_id', $poor->id)->count());
     }
@@ -224,13 +227,12 @@ class RiderMoneyFixesTest extends TestCase
         Sanctum::actingAs($buyer);
         $this->postJson('/api/v1/fresh-market/cart/items', ['listing_id' => $listing->id, 'quantity' => 1])->assertCreated();
 
-        // หน้าเว็บ: ส่งข้อมูลให้ซ่อนเก็บปลายทางเมื่อเลือกไรเดอร์ + ข้อความจ่ายก่อน
+        // หน้าเว็บ: 🚫 (2026-12-17) ไม่มีปุ่มเก็บเงินปลายทางแล้ว + ข้อความจ่ายก่อนเมื่อเลือกไรเดอร์
         $page = $this->actingAs($buyer)->get(route('taladsod.checkout', ['seller' => $seller->id]))->assertOk();
-        $page->assertSee('riderCod'.chr(92).'u0022:false', false); // Js::from เข้ารหัสเครื่องหมายคำพูดเป็นรหัส unicode
         $page->assertSee(ShopCartService::COD_PREPAID_REASON);
-        $page->assertSee('x-show="codUsable"', false);
+        $page->assertDontSee("payment = 'cod'", false);
 
-        // ฟอร์มที่ไม่ได้ส่งวิธีจ่าย (ค่าเริ่มต้นเว็บ = cod) + ไรเดอร์ → หัก wallet
+        // ฟอร์มที่ไม่ได้ส่งวิธีจ่าย (ค่าเริ่มต้นเว็บ = wallet) + ไรเดอร์ → หัก wallet
         $this->actingAs($buyer)->postJson(route('taladsod.checkout.store'), [
             'seller_id' => $seller->id,
             'delivery_type' => 'rider',
@@ -252,7 +254,9 @@ class RiderMoneyFixesTest extends TestCase
             'buyer_latitude' => 13.7391,
             'buyer_longitude' => 100.5310,
             'delivery_address' => '99 ถนนทดสอบ',
-        ])->assertStatus(422)->assertJsonPath('code', 'COD_NOT_AVAILABLE');
+        ])->assertStatus(422)
+            ->assertJsonPath('code', 'COD_NOT_AVAILABLE')
+            ->assertJsonPath('message', \App\Support\Shop\PaymentMethod::COD_DISABLED_MESSAGE);
     }
 
     // =====================================================
@@ -332,7 +336,7 @@ class RiderMoneyFixesTest extends TestCase
     }
 
     /**
-     * ร้านตลาดสด (GP 10%) + สินค้า 100 บาท · เปิดไรเดอร์ + wallet + COD (นัดรับ)
+     * ร้านตลาดไทยพร้อม (GP 10%) + สินค้า 100 บาท · เปิดไรเดอร์ + wallet + COD (นัดรับ)
      *
      * @return array{0: FreshMarketListing, 1: FreshMarketSeller}
      */
@@ -340,7 +344,7 @@ class RiderMoneyFixesTest extends TestCase
     {
         FreshMarketSetting::clearCache();
         FreshMarketSetting::create([
-            'brand_name' => 'ตลาดสดทดสอบ', 'ai_provider' => 'groq', 'ai_model' => 'llama-3.3-70b-versatile',
+            'brand_name' => 'ตลาดไทยพร้อมทดสอบ', 'ai_provider' => 'groq', 'ai_model' => 'llama-3.3-70b-versatile',
             'platform_fee_percentage' => 10, 'fee_mode' => 'percentage', 'escrow_enabled' => true, 'cod_enabled' => true,
             'rider_enabled' => true, 'cashback_enabled' => false, 'mlm_commission_enabled' => false,
         ]);

@@ -19,14 +19,6 @@ class MarketplaceCommissionService
      */
     public function calculateCommissions(MarketplaceOrder $order): array
     {
-        if ($order->commission_status !== 'pending') {
-            Log::warning("Order {$order->id} is not pending commission calculation", [
-                'current_status' => $order->commission_status,
-            ]);
-
-            return [];
-        }
-
         if (! $order->affiliateUser) {
             Log::warning("Order {$order->id} has no affiliate user");
 
@@ -36,6 +28,18 @@ class MarketplaceCommissionService
         DB::beginTransaction();
 
         try {
+            // 🔒 ล็อกแถวออเดอร์แล้วเช็กสถานะซ้ำในธุรกรรม → คำนวณซ้ำ/พร้อมกันไม่สร้างคอมมิชชั่นซ้ำ
+            $lockedOrder = MarketplaceOrder::whereKey($order->id)->lockForUpdate()->first();
+            if (! $lockedOrder || $lockedOrder->commission_status !== 'pending') {
+                DB::rollBack();
+                Log::warning("Order {$order->id} is not pending commission calculation", [
+                    'current_status' => $lockedOrder->commission_status ?? null,
+                ]);
+
+                return [];
+            }
+            $order->setRawAttributes($lockedOrder->getAttributes(), true);
+
             $commissions = [];
 
             // 1. Calculate Direct Commission (for the user who shared the link)
@@ -143,6 +147,18 @@ class MarketplaceCommissionService
     /**
      * Calculate unilevel commissions
      * ใช้ค่าจาก Global Settings แทน per-plan settings
+     *
+     * ⚠️ (2026-11-22 audit) ตั้งใจไม่เรียก MlmUnilevelService::calculateUnilevelCommissions — กติกาต่างกันจริง:
+     *   - ที่นี่: ฐาน = ยอดออเดอร์ marketplace (total_amount, บาท) × % ของชั้น · เขียนแถว marketplace_commissions
+     *     (status pending รอแอดมินอนุมัติ/จ่ายผ่าน approveCommission/payCommission) · สายแนะนำหยุดที่ผู้แนะนำที่ไม่ active
+     *   - MlmUnilevelService: ฐาน = PV × commission_per_pv · rank multiplier · compression · เช็กรักษายอด (retention)
+     *     · เขียนแถว mlm_commissions ของ Order ภายใน
+     *   ส่งต่อไปใช้ engine กลางจะเปลี่ยนยอดจ่ายของคอมนอกระบบ (Lazada/Shopee) — ต้องให้เจ้าของตัดสินก่อน
+     *   พฤติกรรมปัจจุบันถูกตรึงด้วย tests/Feature/AuditFixes/MarketplaceUnilevelRulesTest
+     *
+     * ⚠️ ข้อสังเกต: calculateMlmCommissions อ่าน $mlmMember->mlmPlan ซึ่งไม่ใช่ relation ของ MlmMember (ชื่อจริงคือ plan())
+     *   → ได้ null เสมอ → ขั้น unilevel นี้ "ไม่เคยถูกเรียก" บน prod (ไม่มีคอม mlm_unilevel ของ marketplace เลย)
+     *   ตั้งใจยังไม่แก้ชื่อ relation: แก้แล้ว = เริ่มสร้างคอมที่ไม่เคยจ่ายมาก่อน (เปลี่ยนยอดจ่าย) ต้องให้เจ้าของตัดสิน
      */
     private function calculateUnilevelCommissions(MarketplaceOrder $order, MlmMember $member, MlmPlan $plan): array
     {
@@ -260,13 +276,29 @@ class MarketplaceCommissionService
      */
     public function payCommission(MarketplaceCommission $commission): bool
     {
-        if ($commission->status !== 'approved') {
-            return false;
-        }
-
         DB::beginTransaction();
 
         try {
+            // 🔒 ล็อกแถวคอมมิชชั่นแล้วเช็กสถานะซ้ำในธุรกรรม → จ่ายซ้ำ/พร้อมกันไม่เครดิตสองรอบ
+            $locked = MarketplaceCommission::whereKey($commission->id)->lockForUpdate()->first();
+            if (! $locked || $locked->status !== 'approved') {
+                DB::rollBack();
+
+                return false;
+            }
+            $commission->setRawAttributes($locked->getAttributes(), true);
+
+            // กันซ้ำอีกชั้น: เคยมีธุรกรรมกระเป๋าของคอมมิชชั่นนี้แล้ว → ไม่เครดิตซ้ำ
+            $alreadyCredited = \App\Models\WalletTransaction::where('reference_type', MarketplaceCommission::class)
+                ->where('reference_id', $commission->id)
+                ->exists();
+            if ($alreadyCredited) {
+                DB::rollBack();
+                Log::warning("Commission {$commission->id} already has a wallet transaction — skip");
+
+                return false;
+            }
+
             $user = $commission->user;
             $wallet = $user->wallet;
 
@@ -274,10 +306,13 @@ class MarketplaceCommissionService
                 throw new \Exception("User {$user->id} has no wallet");
             }
 
+            // 🔒 ล็อกกระเป๋าแล้วอ่านยอดล่าสุด (balance_before/after ต้องไม่เพี้ยนเมื่อมีรายการพร้อมกัน)
+            $wallet = \App\Models\Wallet::whereKey($wallet->id)->lockForUpdate()->first();
+
             // Create wallet transaction
             $transaction = $wallet->transactions()->create([
                 'user_id' => $user->id,
-                'type' => 'credit',
+                'type' => 'commission', // enum wallet_transactions.type ไม่มีค่า 'credit' (เดิม insert ล้มทุกครั้งใน strict mode)
                 'amount' => $commission->net_commission,
                 'balance_before' => $wallet->balance,
                 'balance_after' => $wallet->balance + $commission->net_commission,

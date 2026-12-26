@@ -1,0 +1,98 @@
+/*
+ * ชุดหน้าสมาชิก "user-misc" (ธีมโนวาเต็ม) — คลาสเฉพาะชุดนี้ขึ้นต้นด้วย nvm-um-
+ * หน้า: home · virtual-id-card · settings · line-required · seller-apply · marketplace
+ * ใช้ตัวแปร --nvm-* / --nv-* จาก nova-member.css (สลับโหมดมืดผ่าน html.dark) · ออกแบบจากจอ 375px ขึ้นไป
+ * สีที่มาจากข้อมูล (สียศ/สีช่องทาง) ส่งเข้ามาทาง --c / --rk เท่านั้น
+ */
+
+/* ── ชิ้นส่วนใช้ร่วม ─────────────────────────────────── */
+.nvm-um-narrow { width: 100%; max-width: 880px; margin: 0 auto; }
+.nvm-um-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 16px; }
+.nvm-um-2col, .nvm-um-3col { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+
+.nvm-um-ic { flex: none; width: 42px; height: 42px; border-radius: 14px; display: grid; place-items: center; color: var(--nvm-gold-ink); background: color-mix(in srgb, var(--c, var(--nv-gold-400)) 16%, transparent); box-shadow: inset 0 0 0 1px var(--nvm-line); }
+.nvm-um-ic .nvm-ico { width: 20px; height: 20px; }
+.nvm-um-ic--txt { font-size: 13px; font-weight: 700; color: var(--nvm-ink); }
+
+.nvm-um-row { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 16px; background: var(--nvm-paper-2); box-shadow: inset 0 0 0 1px var(--nvm-line); }
+.nvm-um-row__t { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.nvm-um-row__t b { font-size: 14px; }
+.nvm-um-row__t small { font-size: 12px; color: var(--nvm-ink-3); }
+
+.nvm-um-feats { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
+.nvm-um-feats li { display: flex; align-items: flex-start; gap: 12px; }
+.nvm-um-feats li > span:last-child { min-width: 0; display: flex; flex-direction: column; gap: 2px; padding-top: 2px; }
+.nvm-um-feats b { font-size: 14px; }
+.nvm-um-feats small { font-size: 12.5px; color: var(--nvm-ink-3); line-height: 1.5; }
+.nvm-um-feats--grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); }
+.nvm-um-feats--grid li { align-items: center; padding: 10px 12px; border-radius: 14px; background: var(--nvm-paper-2); box-shadow: inset 0 0 0 1px var(--nvm-line); }
+
+/* ── home ───────────────────────────────────────────── */
+.nvm-um-hello { display: flex; align-items: center; gap: 14px; }
+.nvm-um-hello__av { width: 58px; height: 58px; flex: none; font-size: 22px; text-decoration: none; }
+.nvm-um-hello h1 { margin-top: 2px; }
+.nvm-um-hubs { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); gap: 14px; margin-top: 12px; }
+.nvm-um-hub { display: flex; align-items: center; gap: 14px; width: 100%; padding: 14px 16px; border: 0; font: inherit; text-align: left; color: inherit; text-decoration: none; cursor: pointer; }
+button.nvm-um-hub:hover, a.nvm-um-hub:hover { transform: translateY(-2px); box-shadow: var(--nvm-shadow-lg), inset 0 0 0 1px var(--nvm-line-2); }
+.nvm-um-hub img { width: 56px; height: 56px; flex: none; object-fit: contain; filter: drop-shadow(0 8px 10px rgba(70, 40, 10, .22)); }
+.nvm-um-hub__t { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.nvm-um-hub__t b { font-size: 15px; font-weight: 700; }
+.nvm-um-hub__t small { font-size: 12px; color: var(--nvm-ink-3); line-height: 1.45; }
+.nvm-um-hub__tag { flex: none; }
+.nvm-um-hub__go { color: var(--nvm-ink-3); }
+.nvm-um-hub.is-soon { opacity: .72; }
+.nvm-um-hub.is-soon img { filter: grayscale(.5); }
+.nvm-um-quick .nvm-tile img { width: 64px; height: 64px; }
+.nvm-um-share { display: flex; align-items: center; gap: 14px; padding: 18px; color: var(--nv-on-night) !important; text-decoration: none; background: linear-gradient(160deg, var(--nv-navy-700), var(--nv-navy-900)); box-shadow: var(--nvm-shadow), inset 0 0 0 1px rgba(245, 210, 127, .3); }
+.nvm-um-share img { width: 60px; height: 60px; flex: none; object-fit: contain; }
+.nvm-um-share span { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.nvm-um-share b { font-family: var(--nvm-font-display); font-size: 17px; color: var(--nv-gold-200); }
+.nvm-um-share small { font-size: 12.5px; color: var(--nv-on-night-2); }
+.nvm-um-share .nvm-ico { color: var(--nv-gold-300); }
+
+/* ── line-required ─────────────────────────────────── */
+.nvm-um-lineqr { display: flex; flex-direction: column; align-items: center; gap: 10px; margin-top: 18px; padding-top: 16px; border-top: 1px dashed var(--nvm-line-2); text-align: center; }
+.nvm-um-lineqr__box { padding: 10px; border-radius: 16px; background: #fff; box-shadow: inset 0 0 0 1px var(--nvm-line); }
+.nvm-um-lineqr__box img { display: block; width: 160px; height: 160px; }
+
+/* ── seller-apply ──────────────────────────────────── */
+.nvm-um-terms { align-items: flex-start; line-height: 1.55; font-size: 13.5px; }
+.nvm-um-textarea-sm { min-height: 72px; }
+
+/* ── marketplace ───────────────────────────────────── */
+.nvm-um-range { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
+.nvm-um-mp { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr)); gap: 16px; }
+.nvm-um-mp__item { display: flex; flex-direction: column; overflow: hidden; }
+.nvm-um-mp__img { position: relative; aspect-ratio: 1 / 1; background: var(--nvm-paper-2); overflow: hidden; border-radius: 22px 22px 0 0; }
+.nvm-um-mp__img img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform .5s var(--nv-ease); }
+.nvm-um-mp__item:hover .nvm-um-mp__img img { transform: scale(1.04); }
+.nvm-um-mp__img img.is-ph { object-fit: contain; padding: 22%; opacity: .7; }
+.nvm-um-mp__rate { position: absolute; top: 10px; right: 10px; }
+.nvm-um-mp__feat { position: absolute; top: 10px; left: 10px; }
+.nvm-um-mp__body { flex: 1; display: flex; flex-direction: column; gap: 6px; padding: 14px 16px 16px; min-width: 0; }
+.nvm-um-mp__cat { font-size: 11.5px; font-weight: 600; color: var(--nvm-gold-ink); }
+.nvm-um-mp__body h3 { margin: 0; font-size: 15px; font-weight: 700; line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.nvm-um-mp__body p { margin: 0; font-size: 12.5px; color: var(--nvm-ink-3); line-height: 1.5; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.nvm-um-mp__price { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 8px; }
+.nvm-um-mp__price b { font-family: var(--nvm-font-display); font-size: 20px; }
+.nvm-um-mp__price s { font-size: 12.5px; color: var(--nvm-ink-3); }
+.nvm-um-mp__tpix { font-size: 12px; color: var(--nvm-ink-3); }
+.nvm-um-mp__meta { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12px; color: var(--nvm-ink-3); margin-bottom: 6px; }
+.nvm-um-mp__meta span { display: inline-flex; align-items: center; gap: 4px; }
+.nvm-um-mp__meta .nvm-ico { width: 14px; height: 14px; }
+.nvm-um-mp__body .nvm-btn { margin-top: auto; }
+.nvm-um-example { text-align: center; }
+.nvm-um-example img { width: 72px; height: 72px; object-fit: contain; margin: 0 auto 6px; display: block; }
+.nvm-um-example h2 { margin: 0 0 6px; font-family: var(--nvm-font-display); font-size: 18px; }
+.nvm-um-example p { margin: 0; font-size: 13.5px; color: var(--nvm-ink-2); }
+.nvm-um-example__acts { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 14px; }
+
+/* ── จอกว้างขึ้น ───────────────────────────────────── */
+@media (min-width: 600px) {
+    .nvm-um-2col { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .nvm-um-3col { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .nvm-um-hub, .nvm-um-mp__img img { transition: none; }
+}

@@ -1,0 +1,107 @@
+{
+  "id": "shop.orders",
+  "group": "shop",
+  "title": "จัดการคำสั่งซื้อ",
+  "summary": "ดูออเดอร์ทั้งหมด กรองตามสถานะ อ่านป้ายต่างๆ และเปิดดูรายละเอียด",
+  "pages": {
+    "web": [
+      "seller.orders.index"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "หน้าคำสั่งซื้อ",
+      "body": "หน้านี้รวมคำสั่งซื้อทุกรายการที่มีสินค้าของร้านคุณ ใช้ติดตามว่าออเดอร์ไหนต้องทำอะไรต่อ น้อง Eve จะพาดูทีละส่วนค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "to-ship",
+      "title": "หน้าการจัดส่ง",
+      "body": "ปุ่ม รอจัดส่ง จัดส่งแล้ว และ สำเร็จ ด้านบน พาไปหน้าจัดการการจัดส่ง ที่แยกออเดอร์ตามขั้นตอน และมีปุ่มกรอกเลขพัสดุหรือเรียกไรเดอร์ให้กดได้เร็ว",
+      "target": {
+        "web": "shop.orders.to-ship"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "stats",
+      "title": "สรุปคำสั่งซื้อ",
+      "body": "การ์ดสรุปจำนวนคำสั่งซื้อทั้งหมด รอดำเนินการ กำลังเตรียมสินค้า และจัดส่งแล้ว กดการ์ดเพื่อกรองรายการตามสถานะนั้น",
+      "target": {
+        "web": "shop.orders.stats"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "tabs",
+      "title": "แท็บสถานะ",
+      "body": "กดแท็บเพื่อดูเฉพาะสถานะนั้น\nรอดำเนินการ: ออเดอร์ใหม่\nชำระแล้ว: ลูกค้าจ่ายแล้ว รอร้านเตรียมของ\nกำลังเตรียม: ร้านยืนยันแล้ว\nจัดส่งแล้ว ส่งถึงแล้ว สำเร็จ และยกเลิก ตามชื่อ",
+      "target": {
+        "web": "shop.orders.tabs"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "list",
+      "title": "รายการคำสั่งซื้อ",
+      "body": "แต่ละแถวคือ 1 คำสั่งซื้อ แสดงเลขที่ ชื่อและเบอร์ลูกค้า รายได้ร้าน สถานะ และวันที่สั่ง ใต้รายได้ร้าน คำว่า ประมาณการ คือยังไม่สรุปยอด ส่วน ได้รับจริง คือยอดที่แบ่งเงินแล้ว",
+      "target": {
+        "web": "shop.orders.list"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "badges",
+      "title": "ป้ายใต้เลขที่",
+      "body": "ไรเดอร์: ลูกค้าเลือกส่งด้วยไรเดอร์\nปลายทาง: เก็บเงินปลายทาง หรือ COD ลูกค้าจ่ายตอนรับของ\nข้อความใหม่: ลูกค้าส่งข้อความที่ยังไม่ได้อ่าน",
+      "target": {
+        "web": "shop.orders.number"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "status",
+      "title": "ป้ายสถานะ",
+      "body": "ป้ายสีบอกว่าออเดอร์อยู่ขั้นไหน ช่วยให้เห็นได้เร็วว่าออเดอร์ไหนต้องรีบจัดการ",
+      "target": {
+        "web": "shop.orders.status"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "view",
+      "title": "เปิดรายละเอียด",
+      "body": "กดปุ่ม ดู เพื่อเปิดรายละเอียดคำสั่งซื้อ ที่นั่นมีปุ่มยืนยันรับออเดอร์ จัดส่ง และเรียกไรเดอร์ เมื่อเปิดแล้วกด สอนการใช้งานหน้านี้ เพื่อเรียนต่อได้ค่ะ",
+      "target": {
+        "web": "shop.orders.view"
+      },
+      "action": "click",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    }
+  ]
+}

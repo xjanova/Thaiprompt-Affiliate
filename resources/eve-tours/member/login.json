@@ -1,0 +1,95 @@
+{
+  "id": "member.login",
+  "group": "member",
+  "title": "เข้าสู่ระบบ",
+  "summary": "เข้าบัญชีด้วยอีเมลและรหัสผ่าน หรือปุ่ม LINE Facebook Google",
+  "pages": {
+    "web": [
+      "login"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "เข้าสู่ระบบ",
+      "body": "หน้านี้ใช้เข้าบัญชีไทยพร้อมที่สมัครไว้แล้ว ใช้อีเมลกับรหัสผ่าน หรือกดปุ่ม LINE Facebook Google ถ้าสมัครไว้ด้วยช่องทางนั้นค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "email",
+      "title": "อีเมล",
+      "body": "กรอกอีเมลที่ใช้สมัคร ช่องนี้ใช้เบอร์โทรหรือชื่อผู้ใช้แทนไม่ได้",
+      "target": {
+        "web": "member.login.email"
+      },
+      "action": "input",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "password",
+      "title": "รหัสผ่าน",
+      "body": "กรอกรหัสผ่านของบัญชีไทยพร้อม ไม่ใช่รหัสของอีเมล กดรูปดวงตาท้ายช่องเพื่อดูว่าพิมพ์ถูกหรือไม่\nระวังตัวพิมพ์ใหญ่และตัวพิมพ์เล็ก และแป้นพิมพ์ที่ยังเป็นภาษาไทย",
+      "target": {
+        "web": "member.login.password"
+      },
+      "action": "input",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "options",
+      "title": "จดจำฉัน และลืมรหัสผ่าน",
+      "body": "ติ๊ก จดจำฉัน ถ้าเป็นเครื่องส่วนตัว จะได้ไม่ต้องเข้าสู่ระบบบ่อย เครื่องสาธารณะหรือเครื่องที่ใช้ร่วมกันไม่ควรติ๊ก\nจำรหัสไม่ได้ กด ลืมรหัสผ่าน? เพื่อรับลิงก์ตั้งรหัสใหม่ทางอีเมล",
+      "target": {
+        "web": "member.login.options"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "submit",
+      "title": "เข้าสู่ระบบ",
+      "body": "กด เข้าสู่ระบบ ถ้าสำเร็จจะไปหน้าหลักสมาชิก ร้านค้าจะไปแดชบอร์ดร้าน\nถ้ามีกล่องตรวจว่าไม่ใช่บอตเหนือปุ่ม ให้รอจนขึ้นเครื่องหมายถูกก่อน\nถ้าขึ้นว่า อีเมลหรือรหัสผ่านไม่ถูกต้อง ให้ตรวจทั้งสองช่องแล้วลองใหม่\nถ้าเปิด 2FA ไว้ ระบบอาจขอรหัส 6 หลักจากแอปต่อ",
+      "target": {
+        "web": "member.login.submit"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "social",
+      "title": "เข้าด้วย LINE Facebook หรือ Google",
+      "body": "ถ้าสมัครไว้ด้วย LINE ให้กด เข้าสู่ระบบด้วย LINE ไม่ต้องใช้รหัสผ่าน ถ้าเปิดใช้ Facebook หรือ Google ปุ่มจะอยู่ถัดลงมา\nใช้ช่องทางเดียวกับตอนสมัครทุกครั้ง ถ้าใช้คนละช่องทาง อาจได้บัญชีใหม่ที่ไม่มีข้อมูลเดิม\nปุ่ม Google ใช้ในหน้าที่เปิดจากแอป LINE หรือ Facebook ไม่ได้ ให้เปิดเว็บด้วย Chrome หรือ Safari",
+      "target": {
+        "web": "member.login.social"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "register",
+      "title": "ยังไม่มีบัญชี",
+      "body": "ถ้ายังไม่เคยสมัคร กด สมัครสมาชิก น้อง Eve จะสอนต่อในหน้าสมัคร",
+      "target": {
+        "web": "member.login.register"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    }
+  ]
+}

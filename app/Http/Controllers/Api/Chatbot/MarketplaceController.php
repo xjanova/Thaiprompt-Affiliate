@@ -6,9 +6,10 @@ use App\Http\Controllers\Controller;
 use App\Models\AiBotProfile;
 use App\Models\AiBotRental;
 use App\Models\OwnerEarning;
+use App\Services\RentalService;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Validator;
 
 /**
  * Marketplace Controller
@@ -17,6 +18,16 @@ use Illuminate\Support\Facades\Validator;
  */
 class MarketplaceController extends Controller
 {
+    /**
+     * ข้อมูลบอทที่สมาชิกคนอื่นเห็นได้ (ชุดเดียวกับที่หน้าเว็บตลาดบอทแสดง)
+     *
+     * เพิ่มคอลัมน์ใหม่ในตารางแล้วจะไม่ออกไปเอง ต้องเพิ่มชื่อที่นี่ก่อน
+     */
+    private const PUBLIC_BOT_FIELDS = [
+        'id', 'name', 'display_name', 'description', 'enable_knowledge_base', 'enable_web_search', 'is_rentable',
+        'rental_price_per_month', 'rental_price_per_message', 'created_at', 'active_rentals_count', 'owner', 'provider', 'model',
+    ];
+
     /**
      * Get all bots available in marketplace
      */
@@ -31,6 +42,7 @@ class MarketplaceController extends Controller
             $search = $request->search;
             $query->where(function ($q) use ($search) {
                 $q->where('name', 'like', "%{$search}%")
+                    ->orWhere('display_name', 'like', "%{$search}%")
                     ->orWhere('description', 'like', "%{$search}%");
             });
         }
@@ -50,7 +62,8 @@ class MarketplaceController extends Controller
         }
 
         // Sort
-        $sortBy = $request->get('sort_by', 'created_at');
+        // เรียงได้เฉพาะค่าที่อยู่ในรายการที่ส่งออก
+        $sortBy = in_array($request->get('sort_by'), ['popular', 'price', 'name'], true) ? $request->get('sort_by') : 'created_at';
         $sortOrder = $request->get('sort_order', 'desc');
 
         if ($sortBy === 'popular') {
@@ -63,7 +76,8 @@ class MarketplaceController extends Controller
             $query->orderBy($sortBy, $sortOrder);
         }
 
-        $bots = $query->paginate(12);
+        // 🪙 เพิ่มราคาเป็นเหรียญ TPIX ต่อท้ายข้อมูลบอทเดิม (คีย์เดิมไม่เปลี่ยน)
+        $bots = $query->paginate(12)->through(fn (AiBotProfile $bot) => array_merge($this->publicBot($bot)->toArray(), $this->botTpix($bot)));
 
         return response()->json([
             'success' => true,
@@ -87,7 +101,7 @@ class MarketplaceController extends Controller
         return response()->json([
             'success' => true,
             'data' => [
-                'bot' => $bot,
+                'bot' => array_merge($this->publicBot($bot)->toArray(), $this->botTpix($bot)),
                 'stats' => [
                     'active_rentals' => $bot->active_rentals_count,
                     'total_conversations' => $bot->conversations()->count(),
@@ -99,85 +113,9 @@ class MarketplaceController extends Controller
     /**
      * Rent a bot
      */
-    public function rent(Request $request, $id)
+    public function rent(): JsonResponse
     {
-        $user = Auth::user();
-
-        $bot = AiBotProfile::public()
-            ->rentable()
-            ->findOrFail($id);
-
-        // Check if user is the owner
-        if ($bot->owner_id === $user->id) {
-            return response()->json([
-                'success' => false,
-                'message' => 'คุณไม่สามารถเช่าบอทของตัวเองได้',
-            ], 422);
-        }
-
-        // Check if already rented
-        $existingRental = AiBotRental::where('bot_profile_id', $bot->id)
-            ->where('renter_id', $user->id)
-            ->active()
-            ->first();
-
-        if ($existingRental) {
-            return response()->json([
-                'success' => false,
-                'message' => 'คุณกำลังเช่าบอทนี้อยู่แล้ว',
-            ], 422);
-        }
-
-        // ตรวจสอบข้อมูลการเช่า (ใช้ rental_type แทน rental_plan)
-        $validator = Validator::make($request->all(), [
-            'rental_type' => 'required|in:monthly,per_message',
-            'months' => 'required_if:rental_type,monthly|integer|min:1|max:12',
-        ]);
-
-        if ($validator->fails()) {
-            return response()->json([
-                'success' => false,
-                'errors' => $validator->errors(),
-            ], 422);
-        }
-
-        $rentalType = $request->rental_type;
-        $months = $request->months ?? 1;
-
-        // กำหนดราคาและวันที่ตาม rental type
-        if ($rentalType === 'monthly') {
-            $price = $bot->rental_price_per_month;
-            $totalAmount = $price * $months;
-            $startDate = now();
-            $endDate = now()->addMonths($months);
-        } else {
-            $price = $bot->rental_price_per_message;
-            $totalAmount = 0; // จะคำนวณตามการใช้งานจริง
-            $startDate = now();
-            $endDate = null; // ไม่มีวันหมดอายุสำหรับ per-message
-        }
-
-        // สร้างการเช่าใหม่ (ใช้ field names ที่ถูกต้องตาม schema)
-        $rental = AiBotRental::create([
-            'bot_profile_id' => $bot->id,
-            'renter_id' => $user->id,
-            'rental_type' => $rentalType,
-            'price' => $price,
-            'start_date' => $startDate,
-            'end_date' => $endDate,
-            'status' => 'active',
-            'total_amount' => $totalAmount,
-            'commission_rate' => $bot->commission_rate ?? 20,
-            'auto_renew' => $request->auto_renew ?? false,
-        ]);
-
-        // TODO: Process payment (implement payment logic here)
-
-        return response()->json([
-            'success' => true,
-            'message' => 'เช่าบอทสำเร็จ',
-            'data' => $rental->load(['botProfile.owner']),
-        ], 201);
+        return $this->rentalClosed();
     }
 
     /**
@@ -194,6 +132,12 @@ class MarketplaceController extends Controller
             ->with(['botProfile.owner'])
             ->latest()
             ->paginate(20);
+        foreach ($rentals as $rental) {
+            // บอทที่ถูกลบแล้วไม่มีข้อมูลให้จำกัด
+            if ($rental->botProfile) {
+                $this->publicBot($rental->botProfile);
+            }
+        }
 
         return response()->json([
             'success' => true,
@@ -219,6 +163,9 @@ class MarketplaceController extends Controller
             ->with(['botProfile', 'renter'])
             ->latest()
             ->paginate(20);
+        foreach ($rentals as $rental) {
+            $rental->renter?->setVisible(['name']);
+        }
 
         // คำนวณสถิติรายได้จาก OwnerEarning model
         $stats = [
@@ -259,32 +206,56 @@ class MarketplaceController extends Controller
 
     /**
      * Renew rental
-     *
-     * ต่ออายุการเช่าบอท (เฉพาะแบบรายเดือนเท่านั้น)
      */
-    public function renewRental(Request $request, $rentalId)
+    public function renewRental(): JsonResponse
     {
-        $user = Auth::user();
+        return $this->rentalClosed();
+    }
 
-        $rental = AiBotRental::where('renter_id', $user->id)
-            ->findOrFail($rentalId);
+    /**
+     * ปิดการเช่าและต่ออายุบอทไว้ก่อน (เจ้าของสั่ง 2026-12-25)
+     */
+    private function rentalClosed(): JsonResponse
+    {
+        return response()->json([
+            'success' => false,
+            'code' => 'BOT_RENTAL_CLOSED',
+            'message' => RentalService::CLOSED_MESSAGE,
+        ], 403);
+    }
 
-        // ตรวจสอบว่าเป็นแผนรายเดือนหรือไม่ (ใช้ rental_type แทน rental_plan)
-        if ($rental->rental_type !== 'monthly') {
-            return response()->json([
-                'success' => false,
-                'message' => 'สามารถต่ออายุได้เฉพาะแผนรายเดือนเท่านั้น',
-            ], 422);
+    /**
+     * จำกัดบอทและข้อมูลที่ผูกอยู่ให้เหลือเฉพาะที่สมาชิกคนอื่นเห็นได้
+     */
+    private function publicBot(AiBotProfile $bot): AiBotProfile
+    {
+        foreach (['owner' => ['name'], 'provider' => ['id', 'name', 'display_name'], 'model' => ['id', 'model_identifier', 'display_name']] as $relation => $fields) {
+            if ($bot->relationLoaded($relation)) {
+                $bot->getRelation($relation)?->setVisible($fields);
+            }
         }
 
-        $months = $request->months ?? 1;
+        return $bot->setVisible(self::PUBLIC_BOT_FIELDS);
+    }
 
-        $rental->renew($months);
+    /**
+     * ราคาเช่าบอทเป็นเหรียญ TPIX (คีย์เพิ่มต่อท้าย — แอปรุ่นเก่าไม่อ่านก็ไม่พัง)
+     *
+     *   rental_price_per_month_tpix / rental_price_per_message_tpix  string|null  ยอดเหรียญตัวเลขล้วน
+     *   tpix  {monthly: array|null, per_message: array|null}  รายละเอียดแบบเดียวกับ TpixPriceService::apiFields
+     *
+     * @return array<string, mixed>
+     */
+    private function botTpix(AiBotProfile $bot): array
+    {
+        $prices = app(\App\Services\TpixPay\TpixPriceService::class);
+        $monthly = $prices->apiFields($bot->rental_price_per_month !== null ? (float) $bot->rental_price_per_month : null);
+        $perMessage = $prices->apiFields($bot->rental_price_per_message !== null ? (float) $bot->rental_price_per_message : null);
 
-        return response()->json([
-            'success' => true,
-            'message' => 'ต่ออายุสำเร็จ',
-            'data' => $rental,
-        ]);
+        return [
+            'rental_price_per_month_tpix' => $monthly['price_tpix'],
+            'rental_price_per_message_tpix' => $perMessage['price_tpix'],
+            'tpix' => ['monthly' => $monthly['tpix'], 'per_message' => $perMessage['tpix']],
+        ];
     }
 }

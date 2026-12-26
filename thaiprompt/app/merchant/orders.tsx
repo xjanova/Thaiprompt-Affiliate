@@ -17,11 +17,15 @@ import { Text } from '@/components/ui/Text';
 import { Image } from 'expo-image';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useAuthStore } from '@/stores/authStore';
+import { useKeepScreenOn } from '@/hooks/useKeepScreenOn';
 import { getSellerOrders, type SellerOrderFilter, type SellerOrderListItem } from '@/services/api/merchantApi';
 import { Card3D, Chip, EmptyState, Icon, Pill, PriceText, Screen, formatBaht } from '@/components/ui';
 import { ORDER_STATUS_TONE, formatThaiDateTime, toNumber } from '@/components/shop';
 import { IconTile } from '@/components/merchant';
+import { deliveryMethodInfo } from '@/components/seller';
 import { useTheme, radii, spacing, typography } from '@/theme';
+import { TrainingBadgeSeal } from '@/components/badges/TrustSeals';
+import { TourTarget } from '@/components/eve/tour/EveTour';
 
 const FILTERS: Array<{ key: SellerOrderFilter; label: string; countKey?: string }> = [
   { key: 'to_confirm', label: 'รอยืนยัน', countKey: 'to_confirm' },
@@ -41,7 +45,7 @@ const PER_PAGE = 20;
 
 const OrderRow: React.FC<{ order: SellerOrderListItem; openChat?: boolean }> = ({ order, openChat = false }) => {
   const { colors } = useTheme();
-  const isRider = order.delivery_method === 'rider';
+  const delivery = deliveryMethodInfo(order.delivery_method);
   const unread = toNumber(order.unread_messages);
   return (
     <Card3D
@@ -77,9 +81,12 @@ const OrderRow: React.FC<{ order: SellerOrderListItem; openChat?: boolean }> = (
           </Text>
           <View style={styles.metaLine}>
             <Icon name="user" size={14} color={colors.textMuted} />
-            <Text numberOfLines={1} style={[typography.caption, styles.flex, { color: colors.textMuted }]}>
+            <Text numberOfLines={1} style={[typography.caption, styles.shrinkText, { color: colors.textMuted }]}>
               {order.customer_name} · {toNumber(order.items_count)} ชิ้น
             </Text>
+            {/* ตรา "ผ่านการอบรม" ของลูกค้า (server รุ่นเก่าไม่ส่ง = ไม่แสดง) */}
+            <TrainingBadgeSeal value={order.customer_training_badge} role="buyer" size={14} compact />
+            <View style={styles.flex} />
           </View>
           {order.is_multi_seller && (
             <View style={styles.metaLine}>
@@ -91,29 +98,41 @@ const OrderRow: React.FC<{ order: SellerOrderListItem; openChat?: boolean }> = (
       </View>
 
       <View style={[styles.rowBottom, { backgroundColor: colors.inset }]}>
-        <Icon name={isRider ? 'moped' : 'package'} size={16} color={colors.textMuted} />
+        <Icon name={delivery.icon} size={16} color={colors.textMuted} />
         <Text numberOfLines={2} style={[typography.caption, styles.flex, { color: colors.textMuted }]}>
-          {isRider ? 'ไรเดอร์' : 'พัสดุ'} · {order.payment_method_label}
+          {delivery.label} · {order.payment_method_label}
         </Text>
         <View style={styles.amounts}>
           <PriceText amount={order.seller_total} size="md" tone="gold" />
-          <Text style={[typography.micro, { color: colors.success }]}>รับสุทธิ {formatBaht(order.seller_earning)}</Text>
+          {/* แบ่งเงินแล้ว = ยอดที่ร้านได้รับจริง · ยังไม่แบ่ง = ค่าสินค้าส่วนของร้าน (ยังไม่หักต้นทุนไรเดอร์/ยังไม่รวมค่าส่งพัสดุ) */}
+          <Text style={[typography.micro, { color: colors.success }]}>
+            {typeof order.net_payout === 'number'
+              ? `ได้รับจริง ${formatBaht(order.net_payout)}`
+              : `ส่วนของร้าน ${formatBaht(order.seller_earning)}`}
+          </Text>
         </View>
       </View>
     </Card3D>
   );
 };
 
-type Blocked = { kind: 'not_seller' } | { kind: 'suspended'; message: string } | null;
+type Blocked = { kind: 'not_seller' } | { kind: 'pending' } | { kind: 'suspended'; message: string } | null;
 
 export default function MerchantOrdersScreen() {
   const { colors } = useTheme();
   const params = useLocalSearchParams<{ status?: string }>();
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
+  // ร้านวางมือถือไว้ดูออเดอร์ระหว่างเตรียมของ → จอไม่ดับตอนหน้านี้อยู่ด้านหน้า
+  useKeepScreenOn('merchant-orders', isAuthenticated);
 
   const [filter, setFilter] = useState<SellerOrderFilter>(
     params.status && VALID.has(params.status) ? (params.status as SellerOrderFilter) : 'to_confirm'
   );
+  // ลิงก์เข้าหน้านี้ซ้ำขณะหน้ายังเปิดอยู่ (เช่น แตะช่อง "รอส่ง" บนวิดเจ็ตหน้าจอหลัก) → เปลี่ยนแท็บตามลิงก์ใหม่
+  useEffect(() => {
+    const next = params.status;
+    if (next && VALID.has(next)) setFilter(next as SellerOrderFilter);
+  }, [params.status]);
   const [orders, setOrders] = useState<SellerOrderListItem[]>([]);
   const [counts, setCounts] = useState<Record<string, number>>({});
   const [page, setPage] = useState(1);
@@ -165,6 +184,9 @@ export default function MerchantOrdersScreen() {
         setBlocked(null);
       } else if (res.code === 'NOT_A_SELLER') {
         setBlocked({ kind: 'not_seller' });
+      } else if (res.code === 'STORE_PENDING') {
+        // ร้านใหม่รอทีมงานอนุมัติ (server ใหม่บอก STORE_PENDING แทน "ถูกระงับ")
+        setBlocked({ kind: 'pending' });
       } else if (res.code === 'STORE_SUSPENDED') {
         setBlocked({ kind: 'suspended', message: res.message });
       } else if (mode === 'initial' || mode === 'refresh') {
@@ -205,6 +227,7 @@ export default function MerchantOrdersScreen() {
   );
 
   const header = (
+    <TourTarget id="shop.orders-app.filters">
     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filters}>
       {FILTERS.map((f) => (
         <Chip
@@ -217,6 +240,7 @@ export default function MerchantOrdersScreen() {
         />
       ))}
     </ScrollView>
+    </TourTarget>
   );
 
   const renderBody = () => {
@@ -230,9 +254,20 @@ export default function MerchantOrdersScreen() {
         <EmptyState
           art="store"
           title="บัญชีนี้ยังไม่ได้เปิดร้าน"
-          message="เปิดร้านบนเว็บไซต์ก่อน แล้วจัดการออเดอร์ในแอปได้เลย"
-          actionLabel="ไปหน้าร้านของฉัน"
-          onAction={() => router.replace('/merchant' as never)}
+          message="สมัครเปิดร้านในแอปได้เลย เมื่อร้านผ่านแล้วออเดอร์จะแสดงที่นี่"
+          actionLabel="สมัครเปิดร้าน e-commerce"
+          onAction={() => router.push('/merchant/apply' as never)}
+        />
+      );
+    }
+    if (blocked?.kind === 'pending') {
+      return (
+        <EmptyState
+          icon="hourglass"
+          title="คำขอเปิดร้านรอตรวจสอบ"
+          message="ทีมงานจะแจ้งผลผ่านการแจ้งเตือน เมื่อร้านได้รับอนุมัติจะจัดการออเดอร์ที่นี่ได้ทันที"
+          actionLabel="ดูสถานะคำขอ"
+          onAction={() => router.push('/merchant/apply' as never)}
         />
       );
     }
@@ -253,7 +288,15 @@ export default function MerchantOrdersScreen() {
       <FlatList
         data={orders}
         keyExtractor={(item) => String(item.id)}
-        renderItem={({ item }) => <OrderRow order={item} openChat={filter === 'unread_chat'} />}
+        renderItem={({ item, index }) =>
+          index === 0 ? (
+            <TourTarget id="shop.orders-app.first">
+              <OrderRow order={item} openChat={filter === 'unread_chat'} />
+            </TourTarget>
+          ) : (
+            <OrderRow order={item} openChat={filter === 'unread_chat'} />
+          )
+        }
         ListHeaderComponent={header}
         ListEmptyComponent={
           initialLoading ? (
@@ -305,6 +348,9 @@ export default function MerchantOrdersScreen() {
 const styles = StyleSheet.create({
   flex: {
     flex: 1,
+  },
+  shrinkText: {
+    flexShrink: 1,
   },
   loader: {
     marginTop: spacing.xxxl,

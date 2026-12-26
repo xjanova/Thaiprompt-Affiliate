@@ -37,7 +37,7 @@ class SmsGatewaySellerController extends Controller
      */
     private function getStore(): ?VendorStore
     {
-        return VendorStore::where('user_id', Auth::id())->with('package')->first();
+        return VendorStore::currentQuery((int) Auth::id())->with('package')->first();
     }
 
     /**
@@ -45,8 +45,7 @@ class SmsGatewaySellerController extends Controller
      */
     private function getAppDownloadUrl(): string
     {
-        return SiteSetting::getSetting()->smschecker_app_download_url
-            ?? 'https://github.com/xjanova/SmsChecker/releases/latest';
+        return SiteSetting::getSetting()->smsCheckerAppDownloadUrl();
     }
 
     /**

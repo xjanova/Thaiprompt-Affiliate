@@ -3,176 +3,73 @@
 @section('title', 'จัดการผู้เช่า')
 
 @section('content')
-<div class="container py-4">
-    <div class="d-flex justify-content-between align-items-center mb-4">
-        <h2>👥 จัดการผู้เช่า</h2>
-        <a href="{{ route('owner-dashboard.index') }}" class="btn btn-outline-secondary">
-            <i class="fas fa-arrow-left"></i> กลับ
-        </a>
-    </div>
+<x-chatbot.page title="👥 จัดการผู้เช่า" :back="route('owner-dashboard.index')">
+    <div class="space-y-6">
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
+            <x-chatbot.stat label="การเช่าทั้งหมด" :value="$stats['total_rentals']" icon="fas fa-users" tone="from-blue-500 to-purple-600" />
+            <x-chatbot.stat label="Active" :value="$stats['active_rentals']" icon="fas fa-check" tone="from-green-500 to-emerald-500" />
+            <x-chatbot.stat label="รายเดือน" :value="$stats['monthly_rentals']" icon="fas fa-calendar-alt" tone="from-amber-500 to-orange-500" />
+            <x-chatbot.stat label="ต่อข้อความ" :value="$stats['per_message_rentals']" icon="fas fa-comment-dots" tone="from-blue-500 to-cyan-500" />
+        </div>
 
-    <!-- Stats -->
-    <div class="row mb-4">
-        <div class="col-md-3">
-            <div class="card text-center">
-                <div class="card-body">
-                    <h4 class="mb-1">{{ $stats['total_rentals'] }}</h4>
-                    <p class="text-muted small mb-0">การเช่าทั้งหมด</p>
-                </div>
-            </div>
-        </div>
-        <div class="col-md-3">
-            <div class="card text-center">
-                <div class="card-body">
-                    <h4 class="mb-1 text-success">{{ $stats['active_rentals'] }}</h4>
-                    <p class="text-muted small mb-0">Active</p>
-                </div>
-            </div>
-        </div>
-        <div class="col-md-3">
-            <div class="card text-center">
-                <div class="card-body">
-                    <h4 class="mb-1 text-primary">{{ $stats['monthly_rentals'] }}</h4>
-                    <p class="text-muted small mb-0">รายเดือน</p>
-                </div>
-            </div>
-        </div>
-        <div class="col-md-3">
-            <div class="card text-center">
-                <div class="card-body">
-                    <h4 class="mb-1 text-info">{{ $stats['per_message_rentals'] }}</h4>
-                    <p class="text-muted small mb-0">ต่อข้อความ</p>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    <!-- Filters -->
-    <div class="card mb-4">
-        <div class="card-body">
-            <form method="GET" class="row g-3">
-                <div class="col-md-3">
-                    <select name="status" class="form-select">
-                        <option value="">ทุกสถานะ</option>
-                        <option value="active" {{ request('status') == 'active' ? 'selected' : '' }}>Active</option>
-                        <option value="expired" {{ request('status') == 'expired' ? 'selected' : '' }}>หมดอายุ</option>
-                        <option value="cancelled" {{ request('status') == 'cancelled' ? 'selected' : '' }}>ยกเลิก</option>
-                    </select>
-                </div>
-                <div class="col-md-3">
-                    <select name="bot_id" class="form-select">
-                        <option value="">ทุกบอท</option>
-                        @foreach($bots as $bot)
-                            <option value="{{ $bot->id }}" {{ request('bot_id') == $bot->id ? 'selected' : '' }}>
-                                {{ $bot->name }}
-                            </option>
-                        @endforeach
-                    </select>
-                </div>
-                <div class="col-md-3">
-                    <select name="type" class="form-select">
-                        <option value="">ทุกประเภท</option>
-                        <option value="monthly" {{ request('type') == 'monthly' ? 'selected' : '' }}>รายเดือน</option>
-                        <option value="per_message" {{ request('type') == 'per_message' ? 'selected' : '' }}>ต่อข้อความ</option>
-                    </select>
-                </div>
-                <div class="col-md-3">
-                    <button type="submit" class="btn btn-primary w-100">
-                        <i class="fas fa-filter"></i> กรอง
-                    </button>
-                </div>
+        <x-chatbot.card>
+            <form method="GET" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 items-end">
+                <x-chatbot.field label="สถานะ" name="status" hide-label :value="request('status')" :options="['' => 'ทุกสถานะ', 'active' => 'Active', 'expired' => 'หมดอายุ', 'cancelled' => 'ยกเลิก']" />
+                <x-chatbot.field label="บอท" name="bot_id" hide-label :value="request('bot_id')" :options="['' => 'ทุกบอท'] + $bots->pluck('display_name', 'id')->all()" />
+                <x-chatbot.field label="ประเภท" name="type" hide-label :value="request('type')" :options="['' => 'ทุกประเภท', 'monthly' => 'รายเดือน', 'per_message' => 'ต่อข้อความ']" />
+                <x-chatbot.button type="submit" icon="fas fa-filter">กรอง</x-chatbot.button>
             </form>
-        </div>
-    </div>
+        </x-chatbot.card>
 
-    <!-- Rentals Table -->
-    <div class="card">
-        <div class="card-header d-flex justify-content-between align-items-center">
-            <h5 class="mb-0">รายการผู้เช่า</h5>
-            <span class="badge bg-secondary">{{ $rentals->total() }} รายการ</span>
-        </div>
-        <div class="table-responsive">
-            <table class="table table-hover mb-0">
-                <thead class="table-light">
+        <x-chatbot.card title="รายการผู้เช่า">
+            <x-slot:actions><x-chatbot.badge>{{ $rentals->total() }} รายการ</x-chatbot.badge></x-slot:actions>
+            <x-chatbot.table :rows="$rentals" empty="ยังไม่มีผู้เช่า" :columns="['ผู้เช่า' => false, 'บอท' => false, 'ประเภท' => false, 'ราคา' => true, 'วันที่เริ่ม' => false, 'สถานะ' => false, 'Usage' => true]">
+                @foreach($rentals as $rental)
                     <tr>
-                        <th>ผู้เช่า</th>
-                        <th>บอท</th>
-                        <th>ประเภท</th>
-                        <th class="text-end">ราคา</th>
-                        <th>วันที่เริ่ม</th>
-                        <th>สถานะ</th>
-                        <th class="text-end">Usage</th>
+                        <td>
+                            <strong>{{ $rental->renter->name }}</strong>
+                            <div class="text-gray-600 dark:text-gray-400">{{ $rental->renter->email }}</div>
+                        </td>
+                        <td class="font-bold">{{ $rental->botProfile->display_name }}</td>
+                        <td>
+                            @if($rental->rental_type === 'monthly')
+                                <x-chatbot.badge tone="primary">รายเดือน</x-chatbot.badge>
+                            @else
+                                <x-chatbot.badge tone="success">ต่อข้อความ</x-chatbot.badge>
+                            @endif
+                        </td>
+                        <td class="text-right whitespace-nowrap">฿{{ number_format($rental->price, 2) }}</td>
+                        <td class="whitespace-nowrap">
+                            {{ $rental->start_date->format('d/m/Y') }}
+                            @if($rental->rental_type === 'monthly' && $rental->isActive())
+                                <div class="text-gray-600 dark:text-gray-400">เหลือ {{ $rental->days_remaining }} วัน</div>
+                            @endif
+                        </td>
+                        <td class="whitespace-nowrap">
+                            @if($rental->status === 'active')
+                                <x-chatbot.badge tone="success">ACTIVE</x-chatbot.badge>
+                            @elseif($rental->status === 'expired')
+                                <x-chatbot.badge tone="warning">หมดอายุ</x-chatbot.badge>
+                            @elseif($rental->status === 'cancelled')
+                                <x-chatbot.badge tone="danger">ยกเลิก</x-chatbot.badge>
+                            @endif
+                            @if($rental->rental_type === 'monthly' && $rental->auto_renew && $rental->isActive())
+                                <div class="mt-1 text-green-700 dark:text-green-400"><i class="fas fa-sync mr-1" aria-hidden="true"></i>Auto-renew</div>
+                            @endif
+                        </td>
+                        <td class="text-right whitespace-nowrap">
+                            @if($rental->rental_type === 'per_message')
+                                <strong>{{ number_format($rental->total_messages) }}</strong>
+                                <div class="text-gray-600 dark:text-gray-400">ข้อความ</div>
+                                <div class="text-green-700 dark:text-green-400">฿{{ number_format($rental->total_amount, 2) }}</div>
+                            @else
+                                -
+                            @endif
+                        </td>
                     </tr>
-                </thead>
-                <tbody>
-                    @forelse($rentals as $rental)
-                        <tr>
-                            <td>
-                                <div class="fw-bold">{{ $rental->renter->name }}</div>
-                                <div class="small text-muted">{{ $rental->renter->email }}</div>
-                            </td>
-                            <td>
-                                <div class="fw-bold">{{ $rental->botProfile->name }}</div>
-                            </td>
-                            <td>
-                                @if($rental->rental_type === 'monthly')
-                                    <span class="badge bg-primary">รายเดือน</span>
-                                @else
-                                    <span class="badge bg-success">ต่อข้อความ</span>
-                                @endif
-                            </td>
-                            <td class="text-end">฿{{ number_format($rental->price, 2) }}</td>
-                            <td>
-                                {{ $rental->start_date->format('d/m/Y') }}
-                                @if($rental->rental_type === 'monthly' && $rental->isActive())
-                                    <div class="small text-muted">
-                                        เหลือ {{ $rental->days_remaining }} วัน
-                                    </div>
-                                @endif
-                            </td>
-                            <td>
-                                @if($rental->status === 'active')
-                                    <span class="badge bg-success">ACTIVE</span>
-                                @elseif($rental->status === 'expired')
-                                    <span class="badge bg-warning">หมดอายุ</span>
-                                @elseif($rental->status === 'cancelled')
-                                    <span class="badge bg-danger">ยกเลิก</span>
-                                @endif
-                                @if($rental->rental_type === 'monthly' && $rental->auto_renew && $rental->isActive())
-                                    <div class="small text-success">
-                                        <i class="fas fa-sync"></i> Auto-renew
-                                    </div>
-                                @endif
-                            </td>
-                            <td class="text-end">
-                                @if($rental->rental_type === 'per_message')
-                                    <div class="fw-bold">{{ number_format($rental->total_messages) }}</div>
-                                    <div class="small text-muted">ข้อความ</div>
-                                    <div class="small text-success">
-                                        ฿{{ number_format($rental->total_amount, 2) }}
-                                    </div>
-                                @else
-                                    <span class="text-muted">-</span>
-                                @endif
-                            </td>
-                        </tr>
-                    @empty
-                        <tr>
-                            <td colspan="7" class="text-center py-4">
-                                <i class="fas fa-inbox fa-2x text-muted mb-2"></i>
-                                <p class="text-muted mb-0">ยังไม่มีผู้เช่า</p>
-                            </td>
-                        </tr>
-                    @endforelse
-                </tbody>
-            </table>
-        </div>
-
-        @if($rentals->hasPages())
-            <div class="card-footer">
-                {{ $rentals->links() }}
-            </div>
-        @endif
+                @endforeach
+            </x-chatbot.table>
+        </x-chatbot.card>
     </div>
-</div>
+</x-chatbot.page>
 @endsection

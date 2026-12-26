@@ -1,242 +1,73 @@
-# กฎเกณฑ์การจัดการระบบเมนู - Menu System Rules (V3.2)
+# กฎการจัดการเมนู (Menu System Rules)
 
-## 🚨 กฎสำคัญที่สุด - CRITICAL RULE
+> 🚨 **เมนูทุกตัวอยู่ใน `config/menus.php` ที่เดียว** — ห้าม hardcode ใน Blade · แก้แล้วรัน `php artisan config:clear`
 
-> **เมื่อเพิ่มหน้าใหม่ ต้องเพิ่มเมนูใน `config/menus.php` เสมอ!**
->
-> ถ้าเพิ่มแค่ใน blade = เมนูไม่แสดง ❌
+**อัปเดต:** 2026-12-22 (v5 — จัดเมนูแอดมินเป็นหมวด)
 
-**วันที่อัพเดท:** 2026-02-25
-**เวอร์ชั่น:** 3.2.0
+```
+config/menus.php → MenuService::getMenuForRole() → components/theme-v4/sidebar.blade.php (admin / user / seller)
+                 → MenuService::findActive()     → ไฮไลต์เมนู + ทางเดินหน้า (หมวด › กลุ่ม › หน้า) ใน layouts/admin-royal
+```
 
 ---
 
-## 📐 สถาปัตยกรรมระบบเมนู
+## หมวดของเมนูแอดมิน (`menus.sections.admin`)
 
-### ระบบเมนูมี 2 ส่วน (ต้องรู้ทั้ง 2!)
+| คีย์ | หมวด | ใส่อะไร |
+|---|---|---|
+| `daily` | งานประจำวัน | คิวที่แอดมินต้องตรวจ/ตัดสินทุกวัน (ลิงก์เดี่ยว + ตัวเลขงานค้าง) |
+| `finance` | การเงิน | กระเป๋า ธนาคาร ช่องทางชำระ รายได้แพลตฟอร์ม GP ภาษี คริปโต TPIX NFC |
+| `members` | สมาชิกและเครือข่าย | ผู้ใช้ สิทธิ์ สายงาน คอมมิชชัน ยศ ห้องเรียน |
+| `shops` | ร้านค้าและสินค้า | สินค้า คำสั่งซื้อ ร้านค้า Lazada ตลาดไทยพร้อม ไลฟ์ ซอฟต์แวร์ |
+| `services` | ไรเดอร์และบริการ | ไรเดอร์ จองบริการ โรงแรม |
+| `fortune` | ดูดวง | ทุกอย่างของแม่หมอจันทรา |
+| `comms` | สื่อสารและ AI | LINE OA แจ้งเตือน อีเมล บอท AI คีย์ AI |
+| `system` | ระบบ | สถิติ แอปมือถือ เข้าสู่ระบบ ความปลอดภัย ตั้งค่า |
 
-```
-┌─────────────────────────────────────────────────────┐
-│           sidebar-v3.blade.php                       │
-│                                                      │
-│  @if($useMenuService)   ← ✅ ระบบหลัก (ใช้จริง!)   │
-│      @foreach($menus)                                │
-│          // โหลดจาก config/menus.php                 │
-│          // ผ่าน MenuService                         │
-│      @endforeach                                     │
-│  @else                  ← ❌ Fallback (ไม่ถูกเรียก!) │
-│      // เมนู hardcode ใน blade                       │
-│      // ไม่แสดง! เพราะ $useMenuService = true เสมอ  │
-│  @endif                                              │
-└─────────────────────────────────────────────────────┘
-```
+### กติกา (ตรวจโดย `tests/Feature/Admin/AdminMenuStructureTest.php`)
 
-### ระบบที่ 1: Config-Based (ระบบหลัก ✅)
-
-**ไฟล์:** `config/menus.php`
-**ใช้โดย:** ทั้ง Admin + User + Seller
-**สถานะ:** `$useMenuService = true` (เปิดเสมอ)
-
-**Flow:**
-```
-config/menus.php → MenuService::getMenuForRole() → sidebar-v3.blade.php
-```
-
-**โครงสร้าง:**
-```php
-return [
-    'admin' => [
-        // เมนู Admin ทั้งหมด (~100+ items)
-        [
-            'id' => 'fortune-telling',
-            'label' => 'ระบบดูดวง',
-            'icon' => '🔮',
-            'route' => null,
-            'order' => 24.3,
-            'permissions' => [],
-            'submenu' => [
-                ['label' => '🔮 ตั้งค่า', 'route' => 'admin.fortune.settings.index'],
-                ['label' => '💰 บิลดูดวง', 'route' => 'admin.fortune.billing.index'],
-                // ... submenu items
-            ],
-        ],
-        // ... กลุ่มเมนูอื่นๆ
-    ],
-    'user' => [
-        // เมนู User ทั้งหมด (~60+ items)
-    ],
-    'instructor' => [ /* ... */ ],
-    'provider' => [ /* ... */ ],
-];
-```
-
-### ระบบที่ 2: Hardcode ใน Blade (Legacy Fallback ❌)
-
-**ไฟล์:** `resources/views/components/arrow-x/sidebar-v3.blade.php`
-**ใช้เมื่อ:** `$useMenuService = false` เท่านั้น (ปัจจุบันไม่เคยเกิด)
-**ตำแหน่ง:** อยู่ใน `@else` block (line 185+)
-
-> ⚠️ **เมนูที่เพิ่มในส่วน `@else` จะไม่แสดงเลย!**
-> เพราะ `$useMenuService` ถูกตั้งเป็น `true` เสมอ (line 40)
+1. ทุกกลุ่มใน `'admin'` ต้องมี `'section'` จากตารางข้างบน และ `order` ต้องทำให้กลุ่มของหมวดเดียวกันอยู่ติดกัน (หมวดละช่วงร้อย: daily 100–199, finance 200–299, …)
+2. **หน้าหนึ่งอยู่ในเมนูที่เดียว** ห้ามใส่ซ้ำสองกลุ่ม
+3. ลำดับในกลุ่ม: ภาพรวม → งานที่ใช้บ่อย → รายงาน → `['label' => '---', 'route' => null]` → ตั้งค่า
+4. กลุ่มละไม่เกิน ~12 รายการ ป้ายภาษาไทยสั้น ไม่มีอีโมจิ · ทุกรายการมี `icon` เป็น Font Awesome (`fas fa-…` / `fab fa-…`)
+5. หน้าลูก (สร้าง/แก้ไข/รายละเอียด) และ endpoint JSON ไม่ต้องอยู่ในเมนู — ไฮไลต์จะไปที่เมนูแม่ให้เอง
+6. ตัวเลขงานค้าง: ใส่ `'counter' => 'คีย์'` ตาม `App\Services\AdminWorkQueueService::queries()` (แคช 60 วินาที)
 
 ---
 
-## ✅ วิธีเพิ่มเมนูที่ถูกต้อง
+## เพิ่มเมนู
 
-### สำหรับ Admin
-
-**ไฟล์:** `config/menus.php` → ส่วน `'admin'` array
+สร้าง route + controller + view ก่อน แล้วใส่ในกลุ่มที่ตรงเรื่อง:
 
 ```php
-// ตัวอย่าง: เพิ่มเมนูใหม่ใน submenu ของกลุ่มที่มีอยู่แล้ว
-// หา group ที่ต้องการ (เช่น fortune-telling) แล้วเพิ่ม item ใน submenu
-
 'submenu' => [
-    // ... items เดิม ...
-    ['label' => '📊 ภาพรวมคอมมิชชั่น', 'route' => 'admin.fortune.commissions.index', 'description' => 'สถิติคอมมิชชั่น'],
-    // ↑ เพิ่มตรงนี้
+    ['label' => 'ภาพรวมคอมมิชชัน', 'route' => 'admin.fortune.commissions.index', 'icon' => 'fas fa-chart-pie', 'description' => 'สถิติคอมมิชชัน'],
 ],
 ```
 
-```php
-// ตัวอย่าง: เพิ่มกลุ่มเมนูใหม่ทั้งกลุ่ม
-[
-    'id' => 'new-feature',           // ID ไม่ซ้ำ
-    'label' => 'ฟีเจอร์ใหม่',         // ชื่อที่แสดง (ภาษาไทย)
-    'icon' => '🆕',                  // Emoji icon
-    'route' => null,                 // null = มี submenu
-    'order' => 25,                   // ลำดับแสดง
-    'permissions' => [],             // สิทธิ์ (ว่าง = ทุกคนเห็น)
-    'submenu' => [
-        ['label' => 'หน้าหลัก', 'route' => 'admin.new-feature.index', 'description' => 'คำอธิบาย'],
-        ['label' => 'จัดการ', 'route' => 'admin.new-feature.manage', 'description' => 'คำอธิบาย'],
-    ],
-],
-```
-
-### สำหรับ User
-
-**ไฟล์:** `config/menus.php` → ส่วน `'user'` array
+กลุ่มใหม่ (ใช้เมื่อไม่มีกลุ่มไหนตรงเรื่องจริง ๆ):
 
 ```php
-// เพิ่มใน user array (ตำแหน่งประมาณ line 1370+)
 [
-    'id' => 'new-feature',
+    'id' => 'new-feature',         // ห้ามซ้ำ
+    'section' => 'shops',          // เฉพาะ admin
     'label' => 'ฟีเจอร์ใหม่',
-    'icon' => '🆕',
-    'route' => null,
-    'order' => 12.5,                 // ใช้ทศนิยมเพื่อแทรกระหว่างเมนูเดิม
-    'permissions' => [],
-    'submenu' => [
-        ['label' => '📊 Dashboard', 'route' => 'user.new-feature.index', 'icon' => '📊', 'description' => 'คำอธิบาย'],
-    ],
+    'icon' => 'fas fa-box',
+    'route' => null,               // null = มี submenu
+    'order' => 406,
+    'permissions' => [],           // ว่าง = ทุกคนที่เข้าหลังบ้านได้เห็น
+    'submenu' => [ /* … */ ],
 ],
 ```
 
----
+- `'condition' => 'เมธอดบน User'` + `'strict_condition' => true` = ซ่อนรายการตามสิทธิ์
+- `'external' => true` = ลิงก์ออกนอกเว็บ (ไม่ถูกไฮไลต์)
+- `'user'`, `'seller'`, `'provider'` ใช้รูปแบบเดียวกันแต่ไม่มี `section`
 
-## ❌ สิ่งที่ห้ามทำ
+## ห้าม
 
-### 1. ห้ามเพิ่มเมนูเฉพาะใน sidebar-v3.blade.php โดยไม่เพิ่มใน config/menus.php
+- ห้ามเพิ่มเมนูใน Blade หรือในฐานข้อมูล
+- ห้ามใส่ route ที่ไม่มีจริง (เมนูจะหายหรือหน้า 500)
+- ห้ามเปลี่ยน URL ของหน้าเดิมโดยไม่จำเป็น — รายการ "ปักหมุด" ของแอดมินเก็บเป็น URL
 
-```php
-// ❌ ผิด! เพิ่มแค่ใน blade (อยู่ใน @else block → ไม่แสดง!)
-<a href="{{ route('admin.fortune.commissions.index') }}">
-    ภาพรวมคอมมิชชั่น
-</a>
-
-// ✅ ถูก! ต้องเพิ่มใน config/menus.php
-'submenu' => [
-    ['label' => '📊 ภาพรวมคอมมิชชั่น', 'route' => 'admin.fortune.commissions.index'],
-],
-```
-
-### 2. ห้ามเพิ่มเมนูเฉพาะใน config/menus.php โดยไม่สร้าง route
-
-```php
-// ❌ ผิด! route ยังไม่มี → Error 404
-['label' => 'ฟีเจอร์ใหม่', 'route' => 'admin.new-feature.index'],
-
-// ✅ ถูก! สร้าง route ก่อนแล้วค่อยเพิ่มเมนู
-// routes/admin.php:
-Route::get('/new-feature', [NewFeatureController::class, 'index'])->name('new-feature.index');
-// แล้วค่อยเพิ่มใน config/menus.php
-```
-
-### 3. ห้ามใช้ Database สำหรับเก็บรายการเมนู
-
-```php
-// ❌ ห้ามบันทึกเมนูลง database
-WindowsUiSetting::set('menu_items', $items);
-
-// ✅ เมนูอยู่ใน config/menus.php เท่านั้น
-```
-
----
-
-## 📋 Checklist เมื่อเพิ่มหน้าใหม่
-
-เมื่อสร้างฟีเจอร์ใหม่ที่ต้องมีเมนู ต้องทำครบทุกข้อ:
-
-### Admin:
-- [ ] สร้าง Controller + Route + View
-- [ ] **เพิ่มเมนูใน `config/menus.php`** (ส่วน `'admin'` array)
-- [ ] ตรวจสอบว่า route name ตรงกับที่ใส่ในเมนู
-
-### User:
-- [ ] สร้าง Controller + Route + View
-- [ ] **เพิ่มเมนูใน `config/menus.php`** (ส่วน `'user'` array)
-- [ ] ตรวจสอบว่า route name ตรงกับที่ใส่ในเมนู
-
----
-
-## 🗂️ ไฟล์สำคัญ
-
-| ไฟล์ | หน้าที่ | ต้องแก้เมื่อเพิ่มเมนู? |
-|------|--------|----------------------|
-| `config/menus.php` | แหล่งข้อมูลเมนูทั้งหมด | ✅ **ต้องแก้เสมอ** |
-| `app/Services/MenuService.php` | ประมวลผลเมนู (permission, sort, resolve routes) | ❌ ไม่ต้องแก้ |
-| `resources/views/components/arrow-x/sidebar-v3.blade.php` | แสดงผล sidebar | ❌ ไม่ต้องแก้ (ยกเว้นเปลี่ยน layout) |
-| `resources/views/components/menu/pinnable-menu-group.blade.php` | Component เมนูย่อย | ❌ ไม่ต้องแก้ |
-| `resources/views/components/menu/pinnable-menu-item.blade.php` | Component เมนูเดี่ยว | ❌ ไม่ต้องแก้ |
-
----
-
-## 🔧 MenuService Pipeline
-
-```
-1. getMenuForRole($role, $user)
-   ↓
-2. โหลดจาก config/menus.php
-   ↓
-3. โหลดจาก Feature Providers (ถ้ามี)
-   ↓
-4. Merge ทั้ง 2 แหล่ง
-   ↓
-5. Apply Database Overrides (ถ้าเปิด MENU_USE_DB_OVERRIDES=true)
-   ↓
-6. Filter ตาม Permissions ของ user
-   ↓
-7. Resolve route names → URLs
-   ↓
-8. Sort ตาม order
-   ↓
-9. Return → sidebar-v3.blade.php แสดงผล
-```
-
----
-
-## 🎯 สรุปกฎทอง
-
-1. **เมนูทุกตัวต้องอยู่ใน `config/menus.php`** — นี่คือแหล่งเดียวที่ระบบอ่าน
-2. **ไม่ต้องแก้ sidebar-v3.blade.php** เมื่อเพิ่มเมนูใหม่
-3. **ใช้ route name** ไม่ใช่ URL — เช่น `'route' => 'admin.fortune.commissions.index'`
-4. **ใช้ order ทศนิยม** เพื่อแทรกระหว่างเมนูเดิม — เช่น `12.5` แทรกระหว่าง `12` กับ `13`
-5. **Admin + User ใช้ระบบเดียวกัน** — แยกแค่ key ใน array (`'admin'` vs `'user'`)
-
----
-
-**จัดทำโดย:** Claude AI
-**วันที่สร้าง:** 2026-02-25
-**เวอร์ชั่น:** 3.2.0 - Config-Based Menu System (V3)
-**โปรเจกต์:** TP-Affiliate Platform
+โครงของหน้าแต่ละประเภท: [ADMIN_PAGE_PATTERNS.md](ADMIN_PAGE_PATTERNS.md)

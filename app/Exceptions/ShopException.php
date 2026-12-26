@@ -17,6 +17,9 @@ class ShopException extends RuntimeException
 {
     public const CART_EMPTY = 'CART_EMPTY';
 
+    /** ยอดที่ server คิดได้มากกว่ายอดที่ผู้ซื้อกดยืนยัน (ราคา/ค่าส่งเปลี่ยนระหว่างเปิดหน้าชำระค้าง) — ไม่สร้างออเดอร์ ไม่ตัดเงิน */
+    public const PRICE_CHANGED = 'PRICE_CHANGED';
+
     public const CART_ITEM_NOT_FOUND = 'CART_ITEM_NOT_FOUND';
 
     public const PRODUCT_NOT_FOUND = 'PRODUCT_NOT_FOUND';
@@ -36,6 +39,12 @@ class ShopException extends RuntimeException
     public const ADDRESS_LOCATION_REQUIRED = 'ADDRESS_LOCATION_REQUIRED';
 
     public const RIDER_NOT_AVAILABLE = 'RIDER_NOT_AVAILABLE';
+
+    /** 🏪 ร้านไม่เปิดให้รับสินค้าที่ร้าน */
+    public const STORE_PICKUP_NOT_AVAILABLE = 'STORE_PICKUP_NOT_AVAILABLE';
+
+    /** 🏪 รหัสรับของที่ร้านไม่ถูกต้อง / ถูกล็อกเพราะกรอกผิดหลายครั้ง */
+    public const PICKUP_CODE_INVALID = 'PICKUP_CODE_INVALID';
 
     public const COD_NOT_AVAILABLE = 'COD_NOT_AVAILABLE';
 
@@ -60,6 +69,12 @@ class ShopException extends RuntimeException
     public const REFUND_FAILED = 'REFUND_FAILED';
 
     public const STORE_SUSPENDED = 'STORE_SUSPENDED';
+
+    /** 🕘 ร้านพักรับออเดอร์ หรือ นอกเวลาเปิด (vendor_stores.accepting_orders / opening_hours) */
+    public const STORE_CLOSED = 'STORE_CLOSED';
+
+    /** 🚫 ซื้อสินค้าของร้านตัวเอง (รหัสเดียวกับตลาดไทยพร้อม) */
+    public const SELF_PURCHASE = 'SELF_PURCHASE';
 
     /** ไรเดอร์รอบ 2: เงินพักรอแอดมินตัดสินการส่งมอบ — ยกเลิก/คืนเงินทางปกติไม่ได้ */
     public const HANDOVER_PENDING = 'HANDOVER_PENDING';

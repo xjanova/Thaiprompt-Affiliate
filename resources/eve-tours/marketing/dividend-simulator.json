@@ -1,0 +1,107 @@
+{
+  "id": "marketing.dividend-simulator",
+  "group": "marketing",
+  "title": "จำลองปันผล",
+  "summary": "ดูว่าหนึ่งออเดอร์แบ่ง GP ค่าส่ง และ PV ให้ใครเท่าไร และทั้งเดือนได้เท่าไร",
+  "pages": {
+    "web": [
+      "user.mlm.dividend-simulator"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "จำลองปันผล",
+      "body": "หน้านี้แสดงว่าเงินในหนึ่งออเดอร์แบ่งให้ใครบ้าง ทั้ง GP ค่าส่งไรเดอร์ ค่าหิ้ว และ PV ใช้สัดส่วนที่ระบบใช้จริงวันนี้ เป็นตัวอย่างวิธีคิด ไม่ใช่การรับประกันรายได้ค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "order",
+      "title": "ออเดอร์ตัวอย่าง",
+      "body": "เลือกประเภทออเดอร์ แล้วเลื่อนราคา ระยะทาง และ PV แผนภาพด้านล่างแสดงเส้นเงินไปหาแต่ละคน แตะชื่อเพื่อดูเฉพาะเส้นนั้น",
+      "target": {
+        "web": "marketing.dividend-sim.order"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "team",
+      "title": "รูปร่างทีม",
+      "body": "เลื่อนจำนวนคนที่ชวนตรง แต่ละคนชวนต่อ ความลึก และจำนวนออเดอร์ต่อคน ถ้ามีปุ่ม ใช้ทีมจริงของฉัน กดเพื่อดึงจำนวนคนจากผังของคุณ",
+      "target": {
+        "web": "marketing.dividend-sim.team"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "chart",
+      "title": "แต่ละชั้นได้เท่าไร",
+      "body": "แท่งหนึ่งแท่งคือหนึ่งชั้น สีเข้มมาจาก GP สีอ่อนมาจากค่าส่ง กดแท่งเพื่อดูยอดของชั้นนั้น อยากแก้จำนวนคนทีละชั้นให้เปิดตารางใต้กราฟ",
+      "target": {
+        "web": "marketing.dividend-sim.chart"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "referral",
+      "title": "ค่าแนะนำจาก PV",
+      "body": "ก้อนนี้แยกจากส่วนแบ่ง GP คิดจากสินค้าร้าน e-commerce ที่ร้านตั้ง PV ไว้ เลือกยศของคุณเพื่อดูตัวคูณ",
+      "target": {
+        "web": "marketing.dividend-sim.referral"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "rider",
+      "title": "งานไรเดอร์",
+      "body": "ติ๊ก รวมในยอดของฉัน แล้วใส่จำนวนงานต่อวัน เพื่อดูรายได้จากการวิ่งงานรวมกับก้อนอื่น",
+      "target": {
+        "web": "marketing.dividend-sim.rider"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "result",
+      "title": "ยอดรวม",
+      "body": "กรอบนี้รวมทุกก้อนที่คุณเลือกต่อเดือน แล้วหักค่าธรรมเนียมและภาษี ต้องเป็นนักธุรกิจก่อนจึงได้ส่วนแบ่งสายงาน และรายได้เกิดเมื่อมีออเดอร์จริงเท่านั้น",
+      "target": {
+        "web": "marketing.dividend-sim.result"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "status",
+      "title": "อะไรจ่ายแล้วบ้าง",
+      "body": "ตารางนี้บอกว่าส่วนไหนระบบจ่ายจริงแล้ว ส่วนไหนยังไม่จ่าย",
+      "target": {
+        "web": "marketing.plan.status"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    }
+  ]
+}

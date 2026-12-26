@@ -15,6 +15,7 @@ use App\Models\User;
 use App\Models\Wallet;
 use App\Services\FreshMarketCartService;
 use App\Services\FreshMarketService;
+use App\Services\Pricing\NewShopGpFree;
 use App\Services\RiderDispatchService;
 use App\Services\WalletService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -25,12 +26,12 @@ use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 /**
- * หน้าเว็บตลาดสดธีม V4 (ต้องใช้ MySQL)
+ * หน้าเว็บตลาดไทยพร้อมธีม V4 (ต้องใช้ MySQL)
  *
  * ครอบคลุม:
  * - หน้าสาธารณะ (ผู้ใช้ทั่วไป): หน้าแรก / ค้นหา / หมวด / สินค้า / หน้าร้าน (ร้านประจำ, รถเข็นเปิดอยู่, ร้านปิด) / landing / ติดตามไรเดอร์
  * - หน้าผู้ซื้อ: ตะกร้า / ชำระเงิน / ออเดอร์ / รายละเอียดออเดอร์ (นัดรับ + ไรเดอร์)
- * - หน้าผู้ขาย: สมัคร / แดชบอร์ด / ออเดอร์ / รายละเอียดออเดอร์ / สินค้า / ลงขาย / แก้ไข / รายได้ / ตั้งค่าร้าน
+ * - หน้าผู้ขาย (ธีมโนวาเต็มแล้ว): สมัคร / แดชบอร์ด / ออเดอร์ / รายละเอียดออเดอร์ / สินค้า / ลงขาย / แก้ไข / รายได้ / ตั้งค่าร้าน
  * - endpoint ใหม่ของหน้าเว็บ: ร้านใกล้ฉัน, สถานะออเดอร์, ตัวเลขออเดอร์ร้าน, login-continue, แก้รูปสินค้า
  * ทุกหน้าต้องตอบ 200 และใช้ธีม V4 (มีคลาส tp-card) — ไม่มี layout เก่า (layouts.taladsod)
  */
@@ -88,7 +89,7 @@ class TaladsodWebV4PagesTest extends TestCase
         FreshMarketSetting::clearCache();
 
         FreshMarketSetting::create([
-            'brand_name' => 'ตลาดสดทดสอบ',
+            'brand_name' => 'ตลาดไทยพร้อมทดสอบ',
             'ai_provider' => 'groq',
             'ai_model' => 'llama-3.3-70b-versatile',
             'platform_fee_percentage' => 0,
@@ -176,6 +177,65 @@ class TaladsodWebV4PagesTest extends TestCase
         $this->assertV4Page($this->get(route('taladsod.listing', $this->krapao->slug)), ['ผัดกะเพราราดข้าว', 'ครัวป้าแดง', 'ติดตามร้าน']);
     }
 
+    public function test_category_tiles_show_photos_and_home_hides_demo_service_providers(): void
+    {
+        $this->category->update(['image_url' => '/images/taladsod/categories/ready-meals.webp']);
+
+        // ช่างบริการในตารางตอนนี้เป็นข้อมูลตัวอย่าง (ยอดงานตั้งขึ้นเอง) — หน้าตลาดไทยพร้อมต้องไม่โชว์
+        \Illuminate\Support\Facades\DB::table('service_providers')->insert([
+            'user_id' => $this->buyer->id,
+            'owner_id' => $this->buyer->id,
+            'name' => 'ช่างเดโมห้ามโชว์',
+            'phone' => '0800000000',
+            'is_active' => 1,
+            'status' => 'available',
+            'rating' => 4.9,
+            'total_bookings' => 8900,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $home = $this->get(route('taladsod.home'));
+        $this->assertV4Page($home, ['/images/taladsod/categories/ready-meals.webp']);
+        $home->assertDontSee('ช่างเดโมห้ามโชว์');
+        $home->assertDontSee('ช่างบริการพร้อมรับงาน');
+
+        // หน้าหมวด: เลือกหมวดจากแถวรูป ไม่มีช่องเลือกหมวดซ้ำ แต่ค้นหาคำต่อในหมวดเดิมได้
+        $category = $this->get(route('taladsod.category', $this->category->slug));
+        $this->assertV4Page($category, ['/images/taladsod/categories/ready-meals.webp']);
+        $category->assertDontSee('id="ts-cat"', false);
+        $category->assertSee('name="category" value="'.$this->category->slug.'"', false);
+
+        // หน้าค้นหาไม่มีหมวด → ไม่มีช่องซ่อนหมวด
+        $this->get(route('taladsod.search'))->assertDontSee('type="hidden" name="category"', false);
+    }
+
+    public function test_category_photo_migration_fills_only_categories_without_their_own_photo(): void
+    {
+        $launchPhoto = '/images/taladsod/krapao-hero.webp';
+        // แถว ready-meals มีอยู่แล้วจาก migration เปิดตัวกะเพรา → ตั้งสถานะก่อนรันด้วย updateOrCreate
+        $vegetables = FreshMarketCategory::updateOrCreate(['slug' => 'vegetables'], ['name' => 'ผักสด', 'icon' => '🥬', 'is_active' => true, 'image_url' => null]);
+        $fruits = FreshMarketCategory::updateOrCreate(['slug' => 'fruits'], ['name' => 'ผลไม้', 'icon' => '🍎', 'is_active' => true, 'image_url' => '/storage/fresh-market/admin-upload.jpg']);
+        $readyMeals = FreshMarketCategory::updateOrCreate(['slug' => 'ready-meals'], ['name' => 'อาหารพร้อมทาน', 'icon' => '🍛', 'is_active' => true, 'image_url' => $launchPhoto]);
+
+        $migration = require database_path('migrations/2026_11_14_120000_set_fresh_market_category_photos.php');
+        $migration->up();
+
+        $this->assertSame('/images/taladsod/categories/vegetables.webp', $vegetables->fresh()->image_url);
+        $this->assertSame('/storage/fresh-market/admin-upload.jpg', $fruits->fresh()->image_url, 'รูปที่แอดมินอัปโหลดเองต้องไม่ถูกทับ');
+        $this->assertSame('/images/taladsod/categories/ready-meals.webp', $readyMeals->fresh()->image_url);
+
+        foreach (['vegetables', 'fruits', 'meat', 'seafood', 'dried-goods', 'snacks-bakery', 'beverages', 'ready-to-eat', 'ready-meals'] as $slug) {
+            $this->assertFileExists(public_path("images/taladsod/categories/{$slug}.webp"));
+        }
+
+        $migration->down();
+
+        $this->assertNull($vegetables->fresh()->image_url);
+        $this->assertSame('/storage/fresh-market/admin-upload.jpg', $fruits->fresh()->image_url);
+        $this->assertSame($launchPhoto, $readyMeals->fresh()->image_url);
+    }
+
     public function test_shop_pages_render_for_fixed_mobile_and_closed_shops(): void
     {
         $this->assertV4Page($this->get(route('taladsod.seller', $this->shop->id)), ['ครัวป้าแดง', 'ผัดกะเพราราดข้าว', 'ร้านประจำที่']);
@@ -225,10 +285,10 @@ class TaladsodWebV4PagesTest extends TestCase
         $this->assertV4Page($this->get(route('taladsod.landing.seller')), ['เปิดร้าน', 'banner-merchant.webp', 'เปิดร้านที่นี่วันนี้']);
         $this->assertV4Page($this->get(route('taladsod.landing.rider')), ['มาเป็นไรเดอร์', 'banner-rider.webp', 'สมัครเป็นไรเดอร์']);
 
-        // โปรฯ GP ฟรีช่วงเปิดตัว → หน้าผู้ขายต้องบอกชัดๆ
-        Setting::set('pricing.gp_free', '1', 'boolean', 'pricing');
-        Setting::set('pricing.gp_free_until', '', 'string', 'pricing');
-        $this->get(route('taladsod.landing.seller'))->assertOk()->assertSee('ฟรี GP ช่วงเปิดตัว');
+        // คนที่ยังไม่มีร้านต้องเห็นกติกาจริง: ฟรีเดือนแรก แล้ว 10% (ไม่ใช่ฟรีตลอด)
+        $this->get(route('taladsod.landing.seller'))->assertOk()
+            ->assertSee(NewShopGpFree::freshRuleText())
+            ->assertDontSee('ช่วงเปิดตัว');
     }
 
     // =====================================================
@@ -243,14 +303,14 @@ class TaladsodWebV4PagesTest extends TestCase
 
         $this->actingAs($this->buyer);
 
-        $this->assertV4Page($this->get(route('taladsod.cart')), ['ตะกร้าตลาดสด', 'ครัวป้าแดง', 'รถเข็นลุงหนวด', 'ผัดกะเพราราดข้าว', 'กุ้ง, ไข่ดาว', 'เผ็ดน้อย', 'สั่งซื้อจากร้านนี้']);
-        $this->assertV4Page($this->get(route('taladsod.checkout', ['seller' => $this->shop->id])), ['ยืนยันสั่งซื้อ', 'รับเองที่ร้าน', 'ไรเดอร์ส่งถึงบ้าน', 'เก็บเงินปลายทาง', 'กุ้ง, ไข่ดาว']);
+        $this->assertV4Page($this->get(route('taladsod.cart')), ['ตะกร้าตลาดไทยพร้อม', 'ครัวป้าแดง', 'รถเข็นลุงหนวด', 'ผัดกะเพราราดข้าว', 'กุ้ง, ไข่ดาว', 'เผ็ดน้อย', 'สั่งซื้อจากร้านนี้']);
+        $this->assertV4Page($this->get(route('taladsod.checkout', ['seller' => $this->shop->id])), ['ยืนยันสั่งซื้อ', 'รับเองที่ร้าน', 'ไรเดอร์ส่งถึงบ้าน', 'กระเป๋าเงิน', 'กุ้ง, ไข่ดาว']);
 
-        // สั่งแบบรับเอง + เก็บเงินปลายทาง
+        // สั่งแบบรับเอง + จ่ายด้วยกระเป๋าเงิน (🚫 ไม่มีเก็บเงินปลายทางแล้ว 2026-12-17)
         $this->post(route('taladsod.checkout.store'), [
             'seller_id' => $this->shop->id,
             'delivery_type' => 'pickup',
-            'payment_method' => 'cod',
+            'payment_method' => 'wallet',
         ])->assertRedirect();
 
         $order = FreshMarketOrder::where('buyer_id', $this->buyer->id)->latest('id')->firstOrFail();
@@ -293,51 +353,57 @@ class TaladsodWebV4PagesTest extends TestCase
             ->assertSee('แชร์ตำแหน่งของฉันให้ไรเดอร์');
     }
 
-    public function test_rider_active_job_page_renders_v4_with_openstreetmap(): void
+    public function test_rider_active_job_page_now_points_to_read_only_job_detail(): void
     {
+        // (2026-10-13) owner: ไรเดอร์ทำงานส่งผ่านแอปเท่านั้น — หน้าทำงานบนเว็บ (แผนที่ + GPS + ปุ่มส่งของ) ปิดแล้ว
         [, $job, $rider] = $this->riderOrderAcceptedByRider();
 
-        $html = $this->assertV4Page(
-            $this->actingAs($rider->user)->get(route('taladsod.rider.active-job', $job)),
-            ['#'.$job->job_number, 'จุดรับของ', 'จุดส่งของ', 'รถเข็นลุงหนวด']
-        )->getContent();
+        $this->actingAs($rider->user)
+            ->get(route('taladsod.rider.active-job', $job))
+            ->assertRedirect(route('user.rider.jobs.show', $job))
+            ->assertSessionHas('info', 'อัปเดตสถานะและส่งงานนี้ได้ในแอป Thai Prompt APP เท่านั้น');
 
-        $this->assertStringContainsString('leaflet', (string) $html);
-        $this->assertStringNotContainsString('maps.googleapis.com/maps/api/js', (string) $html);
+        $this->actingAs($rider->user)->get(route('user.rider.jobs.show', $job))
+            ->assertOk()
+            ->assertSee('#'.$job->job_number, false)
+            ->assertSee('จุดรับของ')
+            ->assertSee('จุดส่งของ')
+            ->assertSee('รับงานและทำงานส่งได้ผ่านแอป Thai Prompt APP เท่านั้น')
+            ->assertDontSee('leaflet', false);
     }
 
     // =====================================================
     // หน้าผู้ขาย
     // =====================================================
 
-    public function test_seller_pages_render_v4_for_fixed_mobile_and_closed_shops(): void
+    public function test_seller_pages_render_nova_for_fixed_mobile_and_closed_shops(): void
     {
         $order = $this->pendingPickupOrder();
 
         $this->actingAs($this->sellerUser);
-        $this->assertV4Page($this->get(route('taladsod.seller.dashboard')), ['ครัวป้าแดง', 'ร้านเปิดอยู่', 'มีออเดอร์รอรับ', 'ค่าธรรมเนียมการขาย (GP)', 'ผัดกะเพราราดข้าว']);
-        $this->assertV4Page($this->get(route('taladsod.seller.orders')), [$order->order_number, 'กุ้ง, ไข่ดาว', 'เผ็ดน้อย', 'รับออเดอร์', 'อัปเดตอัตโนมัติ']);
-        $this->assertV4Page($this->get(route('taladsod.seller.orders', ['status' => 'pending'])), [$order->order_number]);
-        $this->assertV4Page($this->get(route('taladsod.seller.orders.show', $order)), ['รายการที่ต้องเตรียม', 'กุ้ง, ไข่ดาว', 'รับออเดอร์', 'ยกเลิกออเดอร์']);
-        $this->assertV4Page($this->get(route('taladsod.seller.listings')), ['ผัดกะเพราราดข้าว', '2 กลุ่มตัวเลือก', 'ลงขายสินค้าใหม่']);
-        $this->assertV4Page($this->get(route('taladsod.seller.listings', ['status' => 'sold_out'])), ['ไม่มีสินค้าในหมวดนี้']);
-        $this->assertV4Page($this->get(route('taladsod.listing.create')), ['ลงขายสินค้าใหม่', 'ตัวเลือกสินค้า', 'เลือกเนื้อสัตว์']);
-        $this->assertV4Page($this->get(route('taladsod.listing.edit', $this->krapao->id)), ['แก้ไขสินค้า', 'ผัดกะเพราราดข้าว', 'ลบสินค้า']);
-        $this->assertV4Page($this->get(route('taladsod.seller.earnings')), ['รายได้ร้าน', 'รายได้สุทธิ 14 วันล่าสุด', 'เงินที่กำลังจะได้']);
-        $this->assertV4Page($this->get(route('taladsod.seller.profile')), ['ตั้งค่าร้าน', 'ครัวป้าแดง', 'ปักหมุดร้าน']);
+        $this->assertNovaPage($this->get(route('taladsod.seller.dashboard')), ['ครัวป้าแดง', 'ร้านเปิดอยู่', 'มีออเดอร์รอรับ', 'ค่าธรรมเนียมการขาย (GP)', 'ผัดกะเพราราดข้าว']);
+        $this->assertNovaPage($this->get(route('taladsod.seller.orders')), [$order->order_number, 'กุ้ง, ไข่ดาว', 'เผ็ดน้อย', 'รับออเดอร์', 'อัปเดตอัตโนมัติ']);
+        $this->assertNovaPage($this->get(route('taladsod.seller.orders', ['status' => 'pending'])), [$order->order_number]);
+        $this->assertNovaPage($this->get(route('taladsod.seller.orders.show', $order)), ['รายการที่ต้องเตรียม', 'กุ้ง, ไข่ดาว', 'รับออเดอร์', 'ยกเลิกออเดอร์']);
+        $this->assertNovaPage($this->get(route('taladsod.seller.listings')), ['ผัดกะเพราราดข้าว', '2 กลุ่มตัวเลือก', 'ลงขายสินค้าใหม่']);
+        $this->assertNovaPage($this->get(route('taladsod.seller.listings', ['status' => 'sold_out'])), ['ไม่มีสินค้าในหมวดนี้']);
+        $this->assertNovaPage($this->get(route('taladsod.listing.create')), ['ลงขายสินค้าใหม่', 'ตัวเลือกสินค้า', 'เลือกเนื้อสัตว์']);
+        $this->assertNovaPage($this->get(route('taladsod.listing.edit', $this->krapao->id)), ['แก้ไขสินค้า', 'ผัดกะเพราราดข้าว', 'ลบสินค้า']);
+        $this->assertNovaPage($this->get(route('taladsod.seller.earnings')), ['รายได้ร้าน', 'รายได้สุทธิ 14 วันล่าสุด', 'เงินที่กำลังจะได้']);
+        $this->assertNovaPage($this->get(route('taladsod.seller.profile')), ['ตั้งค่าร้าน', 'ครัวป้าแดง', 'ปักหมุดร้าน']);
 
         // รถเข็นที่เปิดอยู่ + ส่งตำแหน่งสด
         $this->actingAs($this->cartUser);
-        $this->assertV4Page($this->get(route('taladsod.seller.dashboard')), ['รถเข็นลุงหนวด', 'ร้านเปิดอยู่', 'ส่งตำแหน่งสดทุก 30 วินาที', 'ปิดร้าน']);
+        $this->assertNovaPage($this->get(route('taladsod.seller.dashboard')), ['รถเข็นลุงหนวด', 'ร้านเปิดอยู่', 'ส่งตำแหน่งสดทุก 30 วินาที', 'ปิดร้าน']);
 
         // รถเข็นที่ปิดอยู่
         $this->actingAs($this->closedUser);
-        $this->assertV4Page($this->get(route('taladsod.seller.dashboard')), ['รถเข็นป้าปิด', 'ร้านปิดอยู่', 'เปิดร้านที่นี่วันนี้']);
+        $this->assertNovaPage($this->get(route('taladsod.seller.dashboard')), ['รถเข็นป้าปิด', 'ร้านปิดอยู่', 'เปิดร้านที่นี่วันนี้']);
 
         // ยังไม่มีร้าน → หน้าสมัคร (แดชบอร์ดพาไปหน้าสมัคร)
         $newbie = User::factory()->create();
         $this->actingAs($newbie)->get(route('taladsod.seller.dashboard'))->assertRedirect(route('taladsod.register-seller'));
-        $this->assertV4Page($this->actingAs($newbie)->get(route('taladsod.register-seller')), ['สมัครเปิดร้านตลาดสด', 'ปักหมุดร้าน', 'สมัครเปิดร้าน']);
+        $this->assertNovaPage($this->actingAs($newbie)->get(route('taladsod.register-seller')), ['สมัครเปิดร้านตลาดไทยพร้อม', 'ปักหมุดร้าน', 'สมัครเปิดร้าน']);
     }
 
     public function test_seller_action_from_list_returns_to_list_and_poll_reports_new_orders(): void
@@ -412,7 +478,9 @@ class TaladsodWebV4PagesTest extends TestCase
         $this->assertSame('/storage/fresh-market/old2.jpg', $fresh->images[0]);
         $this->assertStringStartsWith('/storage/fresh-market/', $fresh->images[1]);
         $this->assertSame('/storage/fresh-market/old2.jpg', $fresh->main_image_url);
-        $this->assertEquals(55, (float) $fresh->price);
+        // ร้านกรอกราคาร้าน 55 · ลูกค้าเห็นราคาบวก GP ตลาดไทยพร้อม 10%
+        $this->assertEquals(55, (float) $fresh->store_price);
+        $this->assertEquals(60.5, (float) $fresh->price);
         Storage::disk('public')->assertMissing('fresh-market/old1.jpg');
         Storage::disk('public')->assertExists(substr($fresh->images[1], strlen('/storage/')));
         // ไม่ได้ส่งส่วนตัวเลือกมา → ตัวเลือกเดิมอยู่ครบ
@@ -438,7 +506,7 @@ class TaladsodWebV4PagesTest extends TestCase
     // =====================================================
 
     /**
-     * ผู้ซื้อสั่งผัดกะเพรา (กุ้ง + ไข่ดาว) แบบรับเอง เก็บเงินปลายทาง → ออเดอร์รอร้านรับ
+     * ผู้ซื้อสั่งผัดกะเพรา (กุ้ง + ไข่ดาว) แบบรับเอง จ่ายด้วยกระเป๋าเงิน → ออเดอร์รอร้านรับ
      */
     private function pendingPickupOrder(): FreshMarketOrder
     {
@@ -447,7 +515,7 @@ class TaladsodWebV4PagesTest extends TestCase
 
         return $cart->checkout($this->buyer, $this->shop->id, [
             'delivery_type' => 'pickup',
-            'payment_method' => 'cod',
+            'payment_method' => 'wallet',
             'channel' => 'web',
         ]);
     }
@@ -474,6 +542,7 @@ class TaladsodWebV4PagesTest extends TestCase
         $job = app(RiderDispatchService::class)->createJobForSource($order->fresh(), 'fresh_market')->fresh();
 
         $riderUser = User::factory()->create(['name' => 'ไรเดอร์ทดสอบ']);
+        $riderUser->forceFill(['kyc_status' => 'approved', 'kyc_verified_at' => now()])->save(); // ไรเดอร์ต้องผ่าน eKYC ก่อนรับงาน (2026-10-13)
         $rider = new Rider;
         $rider->forceFill([
             'user_id' => $riderUser->id,
@@ -507,8 +576,32 @@ class TaladsodWebV4PagesTest extends TestCase
         $html = (string) $response->getContent();
 
         $this->assertStringContainsString('tp-card', $html, 'หน้าไม่ได้ใช้ธีม V4');
-        $this->assertStringContainsString('ts-scope', $html, 'หน้าไม่มีชุด UI ตลาดสด');
-        $this->assertStringNotContainsString('taladsod/app.js', $html, 'ยังใช้ layout ตลาดสดเก่า');
+        $this->assertStringContainsString('ts-scope', $html, 'หน้าไม่มีชุด UI ตลาดไทยพร้อม');
+        $this->assertStringNotContainsString('taladsod/app.js', $html, 'ยังใช้ layout ตลาดไทยพร้อมเก่า');
+
+        foreach ($texts as $text) {
+            $response->assertSee($text, false);
+        }
+
+        return $response;
+    }
+
+    /**
+     * หน้าผู้ขายย้ายไปธีมโนวาเต็มแล้ว (layouts.user-nova) — ต้องไม่มีโครง V4 หลงเหลือ
+     *
+     * @param  array<int, string>  $texts
+     */
+    private function assertNovaPage($response, array $texts = [])
+    {
+        $response->assertOk();
+        $html = (string) $response->getContent();
+
+        $this->assertStringContainsString('nvm-body', $html, 'หน้าไม่ได้ใช้ธีมโนวา');
+        $this->assertStringContainsString('nova-member.css', $html, 'หน้าไม่ได้โหลด CSS โนวา');
+        $this->assertStringContainsString('theme-nova/member/taladsod.css', $html, 'หน้าไม่ได้โหลด CSS ตลาดไทยพร้อมโนวา');
+        $this->assertStringNotContainsString('class="nvm-v4"', $html, 'ยังห่อด้วย V4');
+        $this->assertStringNotContainsString('tp-card', $html, 'ยังมีคลาส V4 หลงเหลือ');
+        $this->assertStringNotContainsString('taladsod/app.js', $html, 'ยังใช้ layout ตลาดไทยพร้อมเก่า');
 
         foreach ($texts as $text) {
             $response->assertSee($text, false);

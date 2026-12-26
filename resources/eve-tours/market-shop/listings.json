@@ -1,0 +1,71 @@
+{
+  "id": "market-shop.listings",
+  "group": "market-shop",
+  "title": "สินค้าและเมนูของร้าน",
+  "summary": "ดูเมนูทั้งหมด กรองของหมด แก้ไข และลบ",
+  "pages": {
+    "web": [
+      "taladsod.seller.listings"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "สินค้าและเมนู",
+      "body": "หน้านี้รวมทุกเมนูที่ร้านลงขายในตลาดไทยพร้อม ใช้ดูว่าอะไรเปิดขายอยู่ อะไรหมด และเข้าไปแก้ราคาหรือรูปค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "add",
+      "title": "เพิ่มเมนู",
+      "body": "กด ลงขายสินค้าใหม่ เพื่อเปิดฟอร์มเพิ่มเมนู ถ้าเห็นข้อความว่าร้านยังลงขายไม่ได้ แปลว่าร้านถูกระงับหรือปิดใช้งาน ให้ติดต่อทีมงาน",
+      "target": {
+        "web": "market-shop.listings.add"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "filters",
+      "title": "กรองสินค้า",
+      "body": "เปิดขาย คือลูกค้าสั่งได้\nซ่อนไว้ คือร้านปิดขายเอง\nของหมด คือสต็อกเหลือ 0 เติมจำนวนแล้วกลับมาขายเอง\nถูกระงับ คือแอดมินปิดไว้ เปิดเองไม่ได้",
+      "target": {
+        "web": "market-shop.listings.filters"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "card",
+      "title": "ข้อมูลเมนู",
+      "body": "ราคาร้านคือเงินที่ร้านได้ ถ้ามีราคาส่งไรเดอร์อีกบรรทัด คือราคาที่ลูกค้าเห็นหลังบวกค่า GP ป้ายบอกจำนวนคงเหลือหรือ ทำตามสั่ง",
+      "target": {
+        "web": "market-shop.listings.card"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "actions",
+      "title": "แก้ไขและลบ",
+      "body": "กด แก้ไข เพื่อเปลี่ยนราคา รูป จำนวน หรือปิดขายชั่วคราว ปุ่มแว่นขยายเปิดหน้าที่ลูกค้าเห็น ปุ่มกากบาทคือลบ ระบบถามยืนยันก่อน และลบไม่ได้ถ้ายังมีออเดอร์ที่ทำไม่เสร็จ\nของหมดแค่วันนี้ ให้ปิดขายแทนการลบ",
+      "target": {
+        "web": "market-shop.listings.actions"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    }
+  ]
+}

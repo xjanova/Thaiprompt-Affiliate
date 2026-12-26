@@ -45,7 +45,7 @@
             { id: 'story', icon: '🇹🇭', label: 'เรื่องราว ThaiPrompt', color: 'from-amber-500 to-orange-600', highlight: true },
             { id: 'overview', icon: '🚀', label: 'ภาพรวม & สรุปฟีเจอร์', color: 'from-blue-600 to-cyan-600' },
             { id: 'technology', icon: '⚙️', label: 'เทคโนโลยี & สถาปัตยกรรม', color: 'from-slate-600 to-gray-700' },
-            { id: 'mlm-affiliate', icon: '💎', label: 'MLM & Affiliate', color: 'from-purple-600 to-pink-600',
+            { id: 'mlm-affiliate', icon: '💎', label: 'Network & Affiliate', color: 'from-purple-600 to-pink-600',
               submenu: [
                 { id: 'mlm-binary', label: '🌳 Binary System' },
                 { id: 'mlm-unilevel', label: '🎯 Unilevel System' },
@@ -68,9 +68,7 @@
             { id: 'hotel', icon: '🏨', label: 'Hotel Management', color: 'from-red-600 to-rose-600' },
             { id: 'hrm', icon: '👥', label: 'HR Management', color: 'from-cyan-600 to-blue-600' },
             { id: 'accounting', icon: '📊', label: 'ระบบบัญชี', color: 'from-emerald-600 to-teal-600' },
-            { id: 'software', icon: '💻', label: 'Software Sales', color: 'from-indigo-600 to-violet-600' },
             { id: 'vendor', icon: '🏪', label: 'Vendor Management', color: 'from-pink-600 to-rose-600' },
-            { id: 'academy', icon: '🎓', label: 'Academy & Learning', color: 'from-teal-600 to-cyan-600' },
             { id: 'security', icon: '🔒', label: 'Security & Compliance', color: 'from-red-700 to-rose-700' },
             { id: 'support', icon: '🎫', label: 'Support Center', color: 'from-blue-500 to-cyan-500' },
             { id: 'investor', icon: '📈', label: 'Investor Guide', color: 'from-emerald-600 to-green-600', highlight: true },
@@ -256,7 +254,7 @@
 
     {{-- Mobile Menu Toggle Button --}}
     <button
-        @click="mobileMenuOpen = !mobileMenuOpen"
+        @click="mobileMenuOpen = !mobileMenuOpen" data-tour="learn.wiki.menu"
         class="lg:hidden fixed bottom-6 right-6 z-40 w-14 h-14 bg-gradient-to-br from-blue-600 to-purple-600 hover:from-blue-500 hover:to-purple-500 text-white rounded-full shadow-2xl flex items-center justify-center transition-all duration-300 transform hover:scale-110 active:scale-95"
         aria-label="เปิด/ปิดเมนู"
     >
@@ -287,7 +285,7 @@
                    lg:rounded-2xl lg:shadow-xl lg:border lg:border-gray-200 lg:dark:border-gray-700"
         >
             {{-- Sidebar Header --}}
-            <div class="sticky top-0 bg-gradient-to-br from-blue-600 via-purple-600 to-pink-600 text-white p-6 rounded-t-2xl lg:rounded-2xl shadow-lg">
+            <div class="sticky top-0 bg-gradient-to-br from-blue-600 via-purple-600 to-pink-600 text-white p-6 rounded-t-2xl lg:rounded-2xl shadow-lg" data-tour="learn.wiki.menu">
                 <div class="flex items-center gap-3 mb-4">
                     <div class="w-12 h-12 bg-white/20 rounded-xl flex items-center justify-center text-2xl backdrop-blur-sm">
                         📚
@@ -376,7 +374,7 @@
                         📊 กลับสู่แดชบอร์ด
                     </a>
                     <a href="{{ route('user.mlm.dashboard') }}" class="block px-3 py-2 text-xs bg-pink-50 dark:bg-pink-900/20 text-pink-700 dark:text-pink-300 rounded-lg hover:bg-pink-100 dark:hover:bg-pink-900/40 transition-colors">
-                        💎 MLM Dashboard
+                        💎 Network Dashboard
                     </a>
                 </div>
             </div>
@@ -391,17 +389,17 @@
                     image="hero-wiki"
                     eyebrow="ศูนย์ช่วยเหลือ · KNOWLEDGE BASE"
                     title="คู่มือและความช่วยเหลือ"
-                    subtitle="รวมทุกเรื่องที่ควรรู้เกี่ยวกับแพลตฟอร์มไทยพร๊อมท์ — เลือกหมวดจากเมนู หรือค้นหาจากช่องด้านล่าง"
+                    subtitle="รวมทุกเรื่องที่ควรรู้เกี่ยวกับแพลตฟอร์มไทยพร้อม — เลือกหมวดจากเมนู หรือค้นหาจากช่องด้านล่าง"
                     tone="light" height="sm" align="left" />
             </div>
 
             {{-- Search Bar --}}
             <div class="mb-6">
-                <div class="relative">
+                <div class="relative" data-tour="learn.wiki.search">
                     <input
                         type="text"
                         x-model="searchQuery"
-                        placeholder="🔍 ค้นหาในคู่มือ... (เช่น MLM, Wallet, API)"
+                        placeholder="🔍 ค้นหาในคู่มือ... (เช่นสายงาน, Wallet, API)"
                         class="w-full px-6 py-4 pr-12 bg-white dark:bg-gray-800 border-2 border-gray-200 dark:border-gray-700 rounded-2xl
                                focus:border-blue-500 dark:focus:border-blue-400 focus:ring-4 focus:ring-blue-500/20
                                text-gray-900 dark:text-gray-100 placeholder-gray-500 dark:placeholder-gray-400
@@ -470,12 +468,12 @@
                         <p class="text-gray-600 dark:text-gray-400 mb-6">
                             ทีมงานของเรายินดีให้บริการตลอด 24/7
                         </p>
-                        <div class="flex flex-wrap justify-center gap-4">
+                        <div class="flex flex-wrap justify-center gap-4" data-tour="learn.wiki.help">
                             <a href="{{ route('user.tickets.create') }}" class="inline-flex items-center gap-2 px-6 py-3 bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-semibold transition-all duration-300 transform hover:scale-105 shadow-lg">
                                 🎫 สร้าง Support Ticket
                             </a>
                             <a href="{{ route('user.mlm.dashboard') }}" class="inline-flex items-center gap-2 px-6 py-3 bg-purple-600 hover:bg-purple-700 text-white rounded-xl font-semibold transition-all duration-300 transform hover:scale-105 shadow-lg">
-                                💎 ไปที่ MLM Dashboard
+                                💎 ไปที่ Network Dashboard
                             </a>
                             <a href="{{ route('user.dashboard') }}" class="inline-flex items-center gap-2 px-6 py-3 bg-gray-600 hover:bg-gray-700 text-white rounded-xl font-semibold transition-all duration-300 transform hover:scale-105 shadow-lg">
                                 📊 กลับสู่แดชบอร์ด

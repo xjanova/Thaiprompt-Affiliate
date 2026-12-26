@@ -22,7 +22,8 @@ import {
   type Notification,
 } from '@/services/api';
 import { isRestrictedNotification } from '@/utils/storePolicy';
-import { routeForNotification } from '@/utils/notificationRouting';
+import { inboxNotificationData } from '@/utils/notificationRouting';
+import { openNotificationTarget } from '@/utils/openNotification';
 import { Button3D, Card3D, Chip, EmptyState, Icon, Screen, resultHaptic, type IconName } from '@/components/ui';
 import { IconTile, type MenuTone } from '@/components/profile';
 import { useTheme, radii, spacing, typography } from '@/theme';
@@ -33,6 +34,7 @@ const TYPE_LOOK: Record<string, { icon: IconName; tone: MenuTone }> = {
   order: { icon: 'receipt', tone: 'success' },
   shop_order: { icon: 'receipt', tone: 'success' },
   fresh_market_order: { icon: 'basket', tone: 'success' },
+  brand_errand: { icon: 'basket', tone: 'info' },
   fresh_market_shop: { icon: 'storefront', tone: 'warning' },
   fresh_market_shop_open: { icon: 'storefront', tone: 'success' },
   delivery_update: { icon: 'moped', tone: 'info' },
@@ -43,18 +45,15 @@ const TYPE_LOOK: Record<string, { icon: IconName; tone: MenuTone }> = {
   promotion: { icon: 'gift', tone: 'warning' },
   system: { icon: 'gear-six', tone: 'navy' },
   ticket: { icon: 'chat-circle-dots', tone: 'info' },
+  // ลูกค้าได้เงินคืน → คอมมิชชัน/รายได้ร้านของออเดอร์นั้นถูกยกเลิกหรือหักคืน
+  mlm_commission_reversed: { icon: 'arrow-counter-clockwise', tone: 'warning' },
+  seller_earning_reversed: { icon: 'arrow-counter-clockwise', tone: 'warning' },
+  live_started: { icon: 'broadcast', tone: 'danger' },
+  shop_order_case: { icon: 'clipboard-text', tone: 'warning' },
+  seller_gp_free_ending: { icon: 'percent', tone: 'warning' },
 };
 
 type Filter = 'all' | 'unread';
-
-/** path ที่แจ้งเตือนนี้พาไป (null = ไม่มีหน้าเฉพาะ) */
-const targetOf = (n: Notification): string | null => {
-  const data = { ...(n.data || {}) } as Record<string, unknown>;
-  if (!data.type) data.type = n.type;
-  if (!data.url && n.actionUrl) data.url = n.actionUrl;
-  const path = routeForNotification(data);
-  return path === '/notifications' ? null : path;
-};
 
 const NotificationRow: React.FC<{
   item: Notification;
@@ -62,7 +61,8 @@ const NotificationRow: React.FC<{
   onLongPress: () => void;
 }> = ({ item, onPress, onLongPress }) => {
   const { colors } = useTheme();
-  const look = TYPE_LOOK[item.type] || TYPE_LOOK.general;
+  // ชนิดจริงก่อน (เช่น shop_order_case) ไม่มีค่อยใช้ชนิดย่อของกล่องแจ้งเตือน
+  const look = TYPE_LOOK[String(inboxNotificationData(item).type)] || TYPE_LOOK[item.type] || TYPE_LOOK.general;
   const unread = !item.isRead;
 
   return (
@@ -172,8 +172,8 @@ export default function NotificationsScreen() {
       setUnreadCount((c) => Math.max(0, c - 1));
       markNotificationRead(item.id).catch(() => {});
     }
-    const target = targetOf(item);
-    if (target) router.push(target as never);
+    // อยู่หน้านี้อยู่แล้ว — ไม่มีหน้าเฉพาะก็ไม่ต้องไปไหน
+    await openNotificationTarget(inboxNotificationData(item), { fallbackToInbox: false });
   };
 
   const confirmDelete = (item: Notification) => {

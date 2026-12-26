@@ -14,14 +14,14 @@
 
     $rfShop = [
         ['href' => $rfRoute('storefront.index', [], url('/storefront')), 'label' => 'ร้านค้าออนไลน์'],
-        ['href' => $rfRoute('taladsod.home', [], url('/taladsod')), 'label' => 'ตลาดสด ใกล้บ้าน'],
+        ['href' => $rfRoute('taladsod.home', [], url('/taladsod')), 'label' => 'ตลาดไทยพร้อม ใกล้บ้าน'],
         ['href' => $rfRoute('official-shop.index', [], url('/official-shop')), 'label' => 'ร้านค้าทางการ'],
         ['href' => (string) config('services.juntra.url', 'https://xn--82c4af5bzdj.online'), 'label' => 'ดูดวงกับแม่หมอจันทรา'],
     ];
     $rfJoin = [
         ['href' => $rfUser ? $rfRoute('user.rider.dashboard') : $rfRoute('taladsod.landing.rider'), 'label' => 'สมัครเป็นไรเดอร์'],
-        ['href' => $rfRoute('user.seller-apply.index', [], $rfLoginUrl), 'label' => 'เปิดร้านค้าออนไลน์'],
-        ['href' => $rfRoute('taladsod.landing.seller'), 'label' => 'เปิดร้านตลาดสด / รถเข็น'],
+        ['href' => $rfRoute('user.seller-apply.index', [], $rfLoginUrl), 'label' => 'เปิดร้าน e-commerce'],
+        ['href' => $rfRoute('taladsod.landing.seller'), 'label' => 'เปิดร้านตลาดไทยพร้อม / รถเข็น'],
     ];
 @endphp
 
@@ -37,7 +37,7 @@
         <div class="nv-foot__grid">
             <div>
                 <x-theme-v4.brand-logo :height="48" variant="dark" />
-                <p class="nv-foot__about">ซูเปอร์แอปของคนไทย ช้อปของดี ตลาดสดใกล้บ้าน ไรเดอร์ ร้านค้า และดูดวง รวมไว้ในที่เดียว</p>
+                <p class="nv-foot__about">ซูเปอร์แอปของคนไทย ช้อปของดี ตลาดไทยพร้อมใกล้บ้าน ไรเดอร์ ร้านค้า และดูดวง รวมไว้ในที่เดียว</p>
             </div>
             <div>
                 <h4>ร้านค้า &amp; บริการ</h4>
@@ -50,9 +50,10 @@
             <div>
                 <h4>บริษัท &amp; นโยบาย</h4>
                 <ul>
-                    <li><a href="{{ $rfRoute('page.show', 'about-us') }}">เกี่ยวกับเรา</a></li>
-                    <li><a href="{{ $rfRoute('page.show', 'contact') }}">ติดต่อเรา</a></li>
-                    <li><a href="{{ $rfRoute('page.show', 'faq') }}">คำถามที่พบบ่อย</a></li>
+                    <li><a href="{{ $rfRoute('about') }}">เกี่ยวกับเรา</a></li>
+                    <li><a href="{{ $rfRoute('contact') }}">ติดต่อเรา</a></li>
+                    <li><a href="{{ $rfRoute('faq') }}">คำถามที่พบบ่อย</a></li>
+                    <li><a href="{{ config('marketing_library.channel.url') }}" target="_blank" rel="noopener">ช่อง YouTube ไทยพร้อม</a></li>
                     <li><a href="{{ $rfRoute('wiki.index') }}">วิกิแพลตฟอร์ม</a></li>
                     <li><a href="{{ $rfRoute('terms-of-service.html') }}">ข้อกำหนดการใช้งาน</a></li>
                     <li><a href="{{ $rfRoute('privacy-policy.html') }}">นโยบายความเป็นส่วนตัว</a></li>
@@ -62,7 +63,7 @@
             </div>
         </div>
         <div class="nv-foot__copy">
-            <span>© {{ date('Y') + 543 }} ไทยพร๊อมท์ · Thai Prompt — แพลตฟอร์มคนไทย เพื่อคนไทย · พัฒนาโดย <a href="https://xman4289.com" target="_blank" rel="noopener noreferrer">บริษัท เอ็กซ์แมน เอ็นเตอร์ไพรส์ จำกัด</a></span>
+            <span>© {{ date('Y') + 543 }} ไทยพร้อม · Thai Prompt — แพลตฟอร์มคนไทย เพื่อคนไทย · พัฒนาโดย <a href="https://xman4289.com" target="_blank" rel="noopener noreferrer">บริษัท เอ็กซ์แมน เอ็นเตอร์ไพรส์ จำกัด</a></span>
             <span><a href="{{ $rfUser ? $rfDashUrl : $rfLoginUrl }}">{{ $rfUser ? 'แดชบอร์ด' : 'เข้าสู่ระบบ' }}</a> · THAIPROMPT.ONLINE</span>
         </div>
     </div>

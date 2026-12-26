@@ -5,10 +5,10 @@ use Illuminate\Support\Facades\Route;
 
 /*
 |--------------------------------------------------------------------------
-| Fresh Market Routes (ตลาดสดไทยพร๊อม)
+| Fresh Market Routes (ตลาดไทยพร้อม)
 |--------------------------------------------------------------------------
 |
-| เส้นทางทั้งหมดของระบบตลาดสดไทยพร๊อม
+| เส้นทางทั้งหมดของระบบตลาดไทยพร้อม
 | URL Prefix: /taladsod
 |
 */
@@ -37,6 +37,13 @@ Route::prefix('taladsod')->name('taladsod.')->group(function () {
     // whereNumber: กัน /seller/orders, /seller/profile ถูกจับเป็นโปรไฟล์ร้าน
     Route::get('/seller/{id}', [HomeController::class, 'seller'])->whereNumber('id')->name('seller');
 
+    // สาขาแบรนด์ดังใกล้คุณ — แสดงตำแหน่งเท่านั้น ยังไม่รับออเดอร์ (2026-12-22)
+    Route::get('/brands', [\App\Http\Controllers\FreshMarket\BrandShopController::class, 'index'])->name('brands.index');
+    Route::get('/brands/{slug}', [\App\Http\Controllers\FreshMarket\BrandShopController::class, 'show'])->name('brands.show');
+    Route::get('/brands/{slug}/branches', [\App\Http\Controllers\FreshMarket\BrandShopController::class, 'branches'])
+        ->middleware('throttle:60,1,web-fm-brand-branches')
+        ->name('brands.branches');
+
     // ===== AJAX Endpoints (ไม่ต้อง login) =====
     Route::get('/api/nearby', [HomeController::class, 'nearby'])->name('api.nearby');
     Route::get('/api/listings', [HomeController::class, 'apiListings'])->name('api.listings');
@@ -47,6 +54,13 @@ Route::prefix('taladsod')->name('taladsod.')->group(function () {
     Route::get('/api/nearby-shops', [HomeController::class, 'nearbyShops'])
         ->middleware('throttle:60,1,web-fm-nearby-shops')
         ->name('api.nearby-shops');
+    // หน้าแรกไทยพร้อม: ร้าน + สินค้าในรัศมีจริงจาก GPS หรืออำเภอที่เลือกเอง (2026-12-26)
+    Route::get('/api/near-me', [\App\Http\Controllers\FreshMarket\NearMeController::class, 'feed'])
+        ->middleware('throttle:60,1,web-fm-near-me')
+        ->name('api.near-me');
+    Route::get('/api/places', [\App\Http\Controllers\FreshMarket\NearMeController::class, 'places'])
+        ->middleware('throttle:30,1,web-fm-places')
+        ->name('api.places');
     // ตำแหน่งร้านตอนนี้ (poll บนหน้าร้าน — ร้านเคลื่อนที่เปิดเผยตำแหน่งเฉพาะตอนเปิดร้าน) (2026-09-26)
     Route::get('/shop/{id}/location', [\App\Http\Controllers\FreshMarket\ShopPresenceController::class, 'shopLocation'])
         ->whereNumber('id')
@@ -69,6 +83,20 @@ Route::prefix('taladsod')->name('taladsod.')->group(function () {
         Route::put('/orders/{order}/confirm', [HomeController::class, 'confirmOrder'])->name('orders.confirm');
         Route::put('/orders/{order}/cancel', [HomeController::class, 'cancelOrder'])->name('orders.cancel');
         Route::post('/orders/{order}/review', [HomeController::class, 'storeReview'])->name('orders.review');
+
+        // ฝากไรเดอร์ซื้อจากสาขาแบรนด์ (2026-12-22) — สวิตช์ rider.errand_enabled
+        Route::prefix('errands')->name('errands.')->controller(\App\Http\Controllers\FreshMarket\BrandErrandController::class)->group(function () {
+            Route::get('/', 'index')->name('index');
+            Route::get('/new/{branch}', 'create')->whereNumber('branch')->name('create');
+            Route::post('/quote/{branch}', 'quote')->whereNumber('branch')->middleware('throttle:10,1,web-errand-quote')->name('quote');
+            Route::post('/', 'store')->middleware('throttle:10,1,web-errand-store')->name('store');
+            Route::get('/{errand}', 'show')->whereNumber('errand')->name('show');
+            Route::get('/{errand}/status', 'status')->whereNumber('errand')->middleware('throttle:60,1,web-errand-status')->name('status');
+            Route::post('/{errand}/approve', 'approve')->whereNumber('errand')->middleware('throttle:20,1,web-errand-action')->name('approve');
+            Route::post('/{errand}/cancel', 'cancel')->whereNumber('errand')->middleware('throttle:20,1,web-errand-action')->name('cancel');
+            Route::post('/{errand}/received', 'received')->whereNumber('errand')->middleware('throttle:20,1,web-errand-action')->name('received');
+            Route::post('/{errand}/dispute', 'dispute')->whereNumber('errand')->middleware('throttle:20,1,web-errand-action')->name('dispute');
+        });
 
         // ตะกร้าหลายรายการ (แยกตามร้าน) + ชำระเงินทีละร้าน (2026-09-26)
         Route::get('/cart', [\App\Http\Controllers\FreshMarket\CartController::class, 'index'])->name('cart');
@@ -101,10 +129,30 @@ Route::prefix('taladsod')->name('taladsod.')->group(function () {
             ->middleware('throttle:60,1,web-fm-seller-orders-poll')
             ->name('seller.orders.poll');
         // สินค้าทั้งหมดของร้าน + รายได้ร้าน (2026-09-26)
+        // 🔔 เรื่องที่ต้องส่งเสียงบนเว็บร้าน (ออเดอร์ใหม่/ไรเดอร์ถึง) — ใช้ทั้งหน้าร้านค้าและร้านอาหาร จึงอยู่กลุ่มที่ล็อกอินแล้วเข้าได้ทุกบทบาท
+        Route::get('/seller/order-alerts', [\App\Http\Controllers\Seller\OrderAlertController::class, 'index'])
+            ->middleware('throttle:60,1,web-seller-order-alerts')
+            ->name('seller.order-alerts');
+        // ☀️ (2026-12-25) เปิด/ปิดรายงานเช้า — อยู่กลุ่มนี้เพราะใช้ร่วมกันทั้งร้าน e-commerce และร้านตลาดไทยพร้อม
+        Route::put('/seller/morning-report', [\App\Http\Controllers\Seller\MorningReportController::class, 'update'])
+            ->middleware('throttle:20,1,web-shop-morning-report')
+            ->name('seller.morning-report');
         Route::get('/seller/listings', [HomeController::class, 'sellerListings'])->name('seller.listings');
         Route::get('/seller/earnings', [HomeController::class, 'sellerEarnings'])->name('seller.earnings');
         Route::get('/seller/orders/{order}', [HomeController::class, 'sellerOrderShow'])->name('seller.orders.show');
         Route::put('/seller/orders/{order}/status', [HomeController::class, 'sellerOrderAction'])->name('seller.orders.status');
+        // 🛵 (2026-12-20) ร้านตลาดไทยพร้อมเลือกไรเดอร์ตอนเรียก + ไรเดอร์คนโปรด/ที่แบนของร้าน (ใช้ StoreRiderController ร่วมกับร้านค้า)
+        Route::get('/seller/orders/{orderId}/rider-candidates', [\App\Http\Controllers\Seller\StoreRiderController::class, 'freshMarketCandidates'])
+            ->whereNumber('orderId')->middleware('throttle:60,1')->name('seller.orders.rider-candidates');
+        Route::get('/seller/riders', [\App\Http\Controllers\Seller\StoreRiderController::class, 'freshMarketIndex'])->name('seller.riders');
+        Route::post('/seller/riders/{riderId}/favorite', [\App\Http\Controllers\Seller\StoreRiderController::class, 'favorite'])
+            ->whereNumber('riderId')->middleware('throttle:30,1')->name('seller.riders.favorite');
+        // ⚖️ (2026-12-23) ออเดอร์ที่ต้องชี้แจง (จ่ายแล้วแต่ร้านปฏิเสธ/ไม่กดรับ)
+        Route::get('/seller/order-cases', [\App\Http\Controllers\Seller\OrderCaseController::class, 'freshMarketIndex'])->name('seller.order-cases');
+        Route::post('/seller/order-cases/{caseId}/reason', [\App\Http\Controllers\Seller\OrderCaseController::class, 'freshMarketReason'])
+            ->whereNumber('caseId')->middleware('throttle:20,1,web-shop-case-reason')->name('seller.order-cases.reason');
+        Route::post('/seller/riders/{riderId}/ban', [\App\Http\Controllers\Seller\StoreRiderController::class, 'ban'])
+            ->whereNumber('riderId')->middleware('throttle:20,1')->name('seller.riders.ban');
 
         // ตั้งค่าร้าน + สมาชิกรายเดือน
         Route::get('/seller/profile', [HomeController::class, 'sellerProfile'])->name('seller.profile');

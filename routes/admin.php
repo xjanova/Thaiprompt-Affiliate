@@ -1,58 +1,25 @@
 <?php
 
-use App\Http\Controllers\Admin\AcademySettingsController;
-use App\Http\Controllers\Admin\Accounting\AccountingDashboardController;
-use App\Http\Controllers\Admin\Accounting\ContactController;
-use App\Http\Controllers\Admin\Accounting\ExpenseController;
-use App\Http\Controllers\Admin\Accounting\FlowAccountController;
-use App\Http\Controllers\Admin\Accounting\InvoiceController;
-use App\Http\Controllers\Admin\Accounting\ProductController;
-use App\Http\Controllers\Admin\Accounting\ReportController;
 // 🩹 (2026-05-08) ลบ — class ไม่มีใน codebase ทำให้ artisan route:list crash
 //   ส่งผลให้ webhook line/fortune 500 (Laravel boot fail) → LINE ดูดวงไม่ได้
 // use App\Http\Controllers\Admin\AdvancedAnalyticsController;
 // use App\Http\Controllers\Admin\AdvancedNLPController;
 use App\Http\Controllers\Admin\AiApiKeyController;
 use App\Http\Controllers\Admin\AiBotController;
-use App\Http\Controllers\Admin\AiContentWriterController;
-use App\Http\Controllers\Admin\AICoreAlertController;
-use App\Http\Controllers\Admin\AICoreAnalyticsController;
-use App\Http\Controllers\Admin\AICoreController;
-use App\Http\Controllers\Admin\AICoreFeatureController;
-use App\Http\Controllers\Admin\AICoreQuotaController;
-use App\Http\Controllers\Admin\AICoreScheduleController;
-use App\Http\Controllers\Admin\AICoreTenantController;
 use App\Http\Controllers\Admin\AiGenAdminController;
 use App\Http\Controllers\Admin\AiMonitoringController;
 use App\Http\Controllers\Admin\AiProviderManagementController;
 use App\Http\Controllers\Admin\AnalyticsController;
 use App\Http\Controllers\Admin\AntiAbuseController;
-use App\Http\Controllers\Admin\ApiEndpointController;
-use App\Http\Controllers\Admin\ApiKeyController;
-use App\Http\Controllers\Admin\ArrowXThemeController;
-use App\Http\Controllers\Admin\ArticleManagementController;
-use App\Http\Controllers\Admin\AttendanceController;
 use App\Http\Controllers\Admin\CacheSettingsController;
 use App\Http\Controllers\Admin\CashbackSettingController;
-use App\Http\Controllers\Admin\CategoryManagementController;
-use App\Http\Controllers\Admin\CertificateController;
-use App\Http\Controllers\Admin\CertificateManagementController;
-use App\Http\Controllers\Admin\ClassicXSettingsController;
 use App\Http\Controllers\Admin\CloudflareController;
-use App\Http\Controllers\Admin\CoinShopController;
 use App\Http\Controllers\Admin\CryptoManagementController;
 use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Admin\DebtController;
-use App\Http\Controllers\Admin\DemoDataController;
-use App\Http\Controllers\Admin\DepartmentController;
 use App\Http\Controllers\Admin\Dev\DevReleaseController;
-use App\Http\Controllers\Admin\DeveloperApprovalController;
 use App\Http\Controllers\Admin\ECommerceController;
-use App\Http\Controllers\Admin\EmailAnalyticsController;
-use App\Http\Controllers\Admin\EmailCampaignController;
 use App\Http\Controllers\Admin\EmailController;
-use App\Http\Controllers\Admin\EmailQueueController;
-use App\Http\Controllers\Admin\EmployeeController;
 use App\Http\Controllers\Admin\FacebookOAuthController;
 use App\Http\Controllers\Admin\FeaturedStoreController;
 use App\Http\Controllers\Admin\FloatingToolsController;
@@ -89,15 +56,12 @@ use App\Http\Controllers\Admin\FortuneVoiceController;
 use App\Http\Controllers\Admin\FortuneVoiceDiagnosticController;
 use App\Http\Controllers\Admin\FortuneVoicePresetController;
 use App\Http\Controllers\Admin\FortuneVoiceStorageController;
-use App\Http\Controllers\Admin\ForumAdminController;
+use App\Http\Controllers\Admin\FortuneWebFunnelController;
 use App\Http\Controllers\Admin\FreshMarketController;
-use App\Http\Controllers\Admin\GameController;
-use App\Http\Controllers\Admin\GameSettingsController;
 use App\Http\Controllers\Admin\GoogleOAuthController;
 use App\Http\Controllers\Admin\GpsMonitoringController;
 use App\Http\Controllers\Admin\HDWalletManagementController;
 use App\Http\Controllers\Admin\HeaderSettingsController;
-use App\Http\Controllers\Admin\HomepageManagerController;
 use App\Http\Controllers\Admin\HoroscopeAnalyticsController;
 use App\Http\Controllers\Admin\HoroscopeDailyPredictionController;
 use App\Http\Controllers\Admin\HoroscopeDreamManagementController;
@@ -108,22 +72,12 @@ use App\Http\Controllers\Admin\HotelManagementController;
 use App\Http\Controllers\Admin\HotelOwnerController;
 use App\Http\Controllers\Admin\HotelReviewManagementController;
 use App\Http\Controllers\Admin\HotelSpecialOfferController;
-use App\Http\Controllers\Admin\HrmDashboardController;
 use App\Http\Controllers\Admin\IconController;
 use App\Http\Controllers\Admin\IdCardController;
-use App\Http\Controllers\Admin\InvestmentController;
-use App\Http\Controllers\Admin\JobApplicationController;
-use App\Http\Controllers\Admin\JobPostingController;
-use App\Http\Controllers\Admin\KeywordABTestController;
 use App\Http\Controllers\Admin\KeywordActivityLogController;
-use App\Http\Controllers\Admin\KeywordPerformanceDashboardController;
-use App\Http\Controllers\Admin\KeywordSuggestionController;
 use App\Http\Controllers\Admin\KnowledgeBaseController;
 use App\Http\Controllers\Admin\KycController;
-use App\Http\Controllers\Admin\LanguageSettingController;
 use App\Http\Controllers\Admin\LazadaImportController;
-use App\Http\Controllers\Admin\LearningCenterController;
-use App\Http\Controllers\Admin\LeaveController;
 use App\Http\Controllers\Admin\LineBotAiController;
 use App\Http\Controllers\Admin\LineBotKeywordAnalyticsController;
 use App\Http\Controllers\Admin\LineBotKeywordController;
@@ -137,7 +91,6 @@ use App\Http\Controllers\Admin\MarketplaceAccountController;
 use App\Http\Controllers\Admin\MarketplaceCommissionController;
 use App\Http\Controllers\Admin\MarketplaceOrderController;
 use App\Http\Controllers\Admin\MarketplaceProductController;
-use App\Http\Controllers\Admin\MenuManagementController;
 use App\Http\Controllers\Admin\MlmCommissionController;
 use App\Http\Controllers\Admin\MlmGlobalSettingController;
 use App\Http\Controllers\Admin\MlmMemberController;
@@ -150,32 +103,16 @@ use App\Http\Controllers\Admin\MobilePairController;
 use App\Http\Controllers\Admin\NFCCardController;
 use App\Http\Controllers\Admin\NFCReaderController;
 use App\Http\Controllers\Admin\NFCTransactionController;
-use App\Http\Controllers\Admin\NLPAnalysisController;
 use App\Http\Controllers\Admin\NotificationManagementController;
 use App\Http\Controllers\Admin\NotificationTemplateController;
 use App\Http\Controllers\Admin\OfficialShopAdminController;
 use App\Http\Controllers\Admin\OfficialShopSelectionController;
 use App\Http\Controllers\Admin\OtpSettingsController;
-use App\Http\Controllers\Admin\PageBuilderController;
-use App\Http\Controllers\Admin\PageBuilderSectionController;
-use App\Http\Controllers\Admin\PageController;
 use App\Http\Controllers\Admin\PageViewAnalyticsController;
 use App\Http\Controllers\Admin\PaymentBankAccountController;
 use App\Http\Controllers\Admin\PaymentGatewayController;
 use App\Http\Controllers\Admin\PayoutController;
-use App\Http\Controllers\Admin\PayrollController;
-use App\Http\Controllers\Admin\PerformanceGoalController;
-use App\Http\Controllers\Admin\PerformanceReviewController;
-use App\Http\Controllers\Admin\PerformanceTemplateController;
 use App\Http\Controllers\Admin\PlatformRevenueController;
-use App\Http\Controllers\Admin\Pos\PosLabelController;
-use App\Http\Controllers\Admin\PosAdvertisementController;
-use App\Http\Controllers\Admin\PosDashboardController;
-use App\Http\Controllers\Admin\PosDeviceController;
-use App\Http\Controllers\Admin\PositionController;
-use App\Http\Controllers\Admin\PosTransactionController;
-use App\Http\Controllers\Admin\QuizController;
-use App\Http\Controllers\Admin\QuizManagementController;
 use App\Http\Controllers\Admin\RankController;
 use App\Http\Controllers\Admin\RecruitTemplateController;
 use App\Http\Controllers\Admin\RiderController;
@@ -183,51 +120,32 @@ use App\Http\Controllers\Admin\RiderJobController;
 use App\Http\Controllers\Admin\RoleController;
 use App\Http\Controllers\Admin\RoomTypeManagementController;
 use App\Http\Controllers\Admin\SecurityController;
-use App\Http\Controllers\Admin\SentimentAnalysisController;
 use App\Http\Controllers\Admin\SeoController;
 use App\Http\Controllers\Admin\ServiceBookingController;
 use App\Http\Controllers\Admin\ServiceCategoryController;
 use App\Http\Controllers\Admin\ServiceController;
-use App\Http\Controllers\Admin\ServicePricingRuleController;
 use App\Http\Controllers\Admin\ServiceProviderController;
 use App\Http\Controllers\Admin\SettingsController;
 use App\Http\Controllers\Admin\SiteSettingsController;
 use App\Http\Controllers\Admin\SloganController;
-use App\Http\Controllers\Admin\SmartSlideController;
-use App\Http\Controllers\Admin\SmartSlideLayerController;
-use App\Http\Controllers\Admin\SmartSliderController;
 use App\Http\Controllers\Admin\SmsCheckerAdminController;
-use App\Http\Controllers\Admin\SmsGatewayAdminController;
-use App\Http\Controllers\Admin\StakingPlanController;
-use App\Http\Controllers\Admin\StarUpgradePriceController;
 use App\Http\Controllers\Admin\StorefrontSettingsController;
-use App\Http\Controllers\Admin\SuperAdminHotelController;
-use App\Http\Controllers\Admin\SystemResetController;
 use App\Http\Controllers\Admin\TarotManagementController;
 use App\Http\Controllers\Admin\TeamTransferController;
 use App\Http\Controllers\Admin\ThaipromptRichMenuController;
-use App\Http\Controllers\Admin\ThemeController;
 use App\Http\Controllers\Admin\TicketController;
 use App\Http\Controllers\Admin\TokenManagementController;
 use App\Http\Controllers\Admin\TPIXController;
 use App\Http\Controllers\Admin\TpixDeploymentController;
-use App\Http\Controllers\Admin\TrainingCourseController;
-use App\Http\Controllers\Admin\TrainingEnrollmentController;
-use App\Http\Controllers\Admin\TrendManagementController;
 use App\Http\Controllers\Admin\TwoFactorSettingsController;
 use App\Http\Controllers\Admin\UnifiedReportController;
 use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\Admin\UserGuideController;
 use App\Http\Controllers\Admin\VendorStoreController;
-use App\Http\Controllers\Admin\VideoAutomationController;
-use App\Http\Controllers\Admin\VideoMissionController;
 use App\Http\Controllers\Admin\VideoRewardAdminController;
 use App\Http\Controllers\Admin\WalletController;
 use App\Http\Controllers\Admin\WalletSettingsController;
-use App\Http\Controllers\Admin\WebPManagementController;
-use App\Http\Controllers\Admin\WindowsUiController;
 use App\Http\Controllers\Admin\WithdrawalController;
-use App\Http\Controllers\Instructor\InstructorDashboardController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Middleware\DevMode;
 use Illuminate\Support\Facades\Route;
@@ -239,7 +157,10 @@ use Illuminate\Support\Facades\Route;
 */
 
 // Redirect /admin to /admin/dashboard
-Route::redirect('/', '/dashboard');
+// ⚠️ ปลายทางของ Route::redirect เป็น path จาก root ไม่ต่อ prefix 'admin' ให้
+//    เดิมเขียน '/dashboard' → เด้งไป /dashboard ที่ไม่มีจริง = 404 หลังล็อกอิน
+//    (แอดมินเปิด /admin → ไปล็อกอิน → intended() พากลับ /admin → /dashboard 404)
+Route::redirect('/', '/admin/dashboard');
 
 Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
 
@@ -280,7 +201,6 @@ Route::prefix('analytics')->name('analytics.')->group(function () {
         Route::get('/pages', [PageViewAnalyticsController::class, 'pages'])->name('pages');
         Route::get('/sources', [PageViewAnalyticsController::class, 'sources'])->name('sources');
         Route::get('/devices', [PageViewAnalyticsController::class, 'devices'])->name('devices');
-        Route::get('/geography', [PageViewAnalyticsController::class, 'geography'])->name('geography');
         Route::get('/export', [PageViewAnalyticsController::class, 'export'])->name('export');
         Route::get('/chart-data', [PageViewAnalyticsController::class, 'chartData'])->name('chart-data');
     });
@@ -334,6 +254,8 @@ Route::post('users/{user}/unsuspend', [UserController::class, 'unsuspend'])->nam
 // 🏪 (2026-09-25) คำขอเปิดร้านค้าจากสมาชิกทั่วไป (SELLER-07) — อนุมัติแล้วผู้ใช้กลายเป็น seller
 Route::prefix('seller-applications')->name('seller-applications.')->group(function () {
     Route::get('/', [\App\Http\Controllers\Admin\SellerApplicationController::class, 'index'])->name('index');
+    // โหมดอนุมัติ: อัตโนมัติ / รอแอดมิน (ต้องมาก่อน /{store}/... กันชนกับ route ที่มีพารามิเตอร์)
+    Route::post('/settings', [\App\Http\Controllers\Admin\SellerApplicationController::class, 'updateSettings'])->name('settings');
     Route::post('/{store}/approve', [\App\Http\Controllers\Admin\SellerApplicationController::class, 'approve'])->name('approve');
     Route::post('/{store}/reject', [\App\Http\Controllers\Admin\SellerApplicationController::class, 'reject'])->name('reject');
 });
@@ -343,63 +265,16 @@ Route::resource('roles', RoleController::class);
 Route::get('roles/{role}/permissions', [RoleController::class, 'permissions'])->name('roles.permissions');
 Route::put('roles/{role}/permissions', [RoleController::class, 'updatePermissions'])->name('roles.permissions.update');
 
-// Investment & Staking Management
-Route::prefix('investments')->name('investments.')->group(function () {
-    Route::get('/', [InvestmentController::class, 'index'])->name('index');
-
-    // Investment Plans
-    Route::get('/plans', [InvestmentController::class, 'plans'])->name('plans.index');
-    Route::get('/plans/create', [InvestmentController::class, 'createPlan'])->name('plans.create');
-    Route::post('/plans', [InvestmentController::class, 'storePlan'])->name('plans.store');
-    Route::get('/plans/{plan}/edit', [InvestmentController::class, 'editPlan'])->name('plans.edit');
-    Route::put('/plans/{plan}', [InvestmentController::class, 'updatePlan'])->name('plans.update');
-    Route::delete('/plans/{plan}', [InvestmentController::class, 'destroyPlan'])->name('plans.destroy');
-
-    // Staking Positions
-    Route::get('/positions', [InvestmentController::class, 'positions'])->name('positions.index');
-    Route::get('/positions/{position}', [InvestmentController::class, 'showPosition'])->name('positions.show');
-    Route::post('/positions/{position}/approve', [InvestmentController::class, 'approvePosition'])->name('positions.approve');
-    Route::post('/positions/{position}/reject', [InvestmentController::class, 'rejectPosition'])->name('positions.reject');
-
-    // ROI Distributions
-    Route::get('/distributions', [InvestmentController::class, 'distributions'])->name('distributions.index');
-    Route::post('/distributions/trigger', [InvestmentController::class, 'triggerDistribution'])->name('distributions.trigger');
-    Route::post('/distributions/retry-failed', [InvestmentController::class, 'retryFailedDistributions'])->name('distributions.retry-failed');
-
-    // Utilities
-    Route::post('/process-mature', [InvestmentController::class, 'processMaturePositions'])->name('process-mature');
-});
-
-// Staking Plans Management (Enhanced V3)
-Route::prefix('staking-plans')->name('staking-plans.')->group(function () {
-    Route::get('/', [StakingPlanController::class, 'index'])->name('index');
-    Route::get('/create', [StakingPlanController::class, 'create'])->name('create');
-    Route::post('/', [StakingPlanController::class, 'store'])->name('store');
-    Route::get('/{stakingPlan}', [StakingPlanController::class, 'show'])->name('show');
-    Route::get('/{stakingPlan}/edit', [StakingPlanController::class, 'edit'])->name('edit');
-    Route::put('/{stakingPlan}', [StakingPlanController::class, 'update'])->name('update');
-    Route::delete('/{stakingPlan}', [StakingPlanController::class, 'destroy'])->name('destroy');
-
-    // การจัดการแผน
-    Route::post('/{stakingPlan}/pause', [StakingPlanController::class, 'pause'])->name('pause');
-    Route::post('/{stakingPlan}/resume', [StakingPlanController::class, 'resume'])->name('resume');
-    Route::post('/{stakingPlan}/toggle-active', [StakingPlanController::class, 'toggleActive'])->name('toggle-active');
-
-    // ตั้งค่า Coin
-    Route::get('/settings/coin', [StakingPlanController::class, 'coinSettings'])->name('coin-settings');
-    Route::put('/settings/coin', [StakingPlanController::class, 'updateCoinSettings'])->name('coin-settings.update');
-
-    // รายงาน Positions
-    Route::get('/reports/positions', [StakingPlanController::class, 'positions'])->name('positions');
-});
-
 // KYC Verification Management
 Route::prefix('kyc')->name('kyc.')->group(function () {
     Route::get('/', [KycController::class, 'index'])->name('index');
+    // 🪪 (2026-12-25) สวิตช์เปิดปิดการยืนยันตัวตนด้วย AI ในแอป
+    Route::put('/ekyc-switch', [KycController::class, 'updateEkyc'])->middleware('throttle:20,1,admin-kyc-ekyc-switch')->name('ekyc-switch');
     Route::get('/{kycVerification}', [KycController::class, 'show'])->name('show');
     // 🪪 (2026-10-04) AI eKYC: รูปบัตร/ใบหน้า (ถอดรหัส · บันทึกการเปิดดู PDPA) + ขอให้ถ่ายใหม่
+    // 🔒 (2026-10-29) + id_card/selfie = รูปของคำขอแบบเดิม (อัปโหลดเอง) ที่ย้ายออกจาก public disk แล้ว
     Route::get('/{kycVerification}/image/{kind}', [KycController::class, 'image'])
-        ->whereIn('kind', ['card', 'card_face', 'best_frame'])
+        ->whereIn('kind', ['card', 'card_face', 'best_frame', 'id_card', 'selfie'])
         ->middleware('throttle:120,1,admin-kyc-image')
         ->name('image');
     Route::post('/{kycVerification}/request-retake', [KycController::class, 'requestRetake'])->name('request-retake');
@@ -412,7 +287,6 @@ Route::prefix('kyc')->name('kyc.')->group(function () {
 Route::get('settings', [SettingsController::class, 'index'])->name('settings.index');
 Route::put('settings', [SettingsController::class, 'update'])->name('settings.update');
 Route::post('settings/branding', [SettingsController::class, 'updateBranding'])->name('settings.branding');
-Route::put('settings/theme', [SettingsController::class, 'updateTheme'])->name('settings.theme');
 
 // Profile (V3)
 Route::get('profile', [SettingsController::class, 'profile'])->name('profile.index');
@@ -443,25 +317,10 @@ Route::prefix('site-settings')->name('site-settings.')->group(function () {
     Route::delete('/logo', [SiteSettingsController::class, 'deleteLogo'])->name('logo.delete');
 });
 
-// Demo Data Management (จัดการข้อมูลทดสอบ)
-Route::prefix('demo-data')->name('demo-data.')->group(function () {
-    Route::get('/', [DemoDataController::class, 'index'])->name('index');
-    Route::post('/clean', [DemoDataController::class, 'clean'])->name('clean');
-    Route::get('/stats', [DemoDataController::class, 'stats'])->name('stats');
-});
-
 // Header Settings
 Route::prefix('header-settings')->name('header-settings.')->group(function () {
     Route::get('/', [HeaderSettingsController::class, 'index'])->name('index');
     Route::put('/', [HeaderSettingsController::class, 'update'])->name('update');
-});
-
-// WebP Management
-Route::prefix('webp')->name('webp.')->group(function () {
-    Route::get('/', [WebPManagementController::class, 'index'])->name('index');
-    Route::post('/convert', [WebPManagementController::class, 'convert'])->name('convert');
-    Route::get('/progress', [WebPManagementController::class, 'progress'])->name('progress');
-    Route::get('/directory-details', [WebPManagementController::class, 'directoryDetails'])->name('directory-details');
 });
 
 // Security Management
@@ -485,29 +344,6 @@ Route::prefix('security')->name('security.')->group(function () {
     Route::put('/threat-intelligence/settings', [SecurityController::class, 'updateThreatSettings'])->name('threat-intelligence.settings');
 });
 
-// Pages Management (CMS)
-Route::resource('pages', PageController::class);
-Route::post('pages/reorder', [PageController::class, 'reorder'])->name('pages.reorder');
-
-// Windows UI Management (Visual Customization Only - Menus are hard-coded)
-Route::prefix('windows-ui')->name('windows-ui.')->group(function () {
-    Route::get('/', [WindowsUiController::class, 'index'])->name('index');
-    Route::put('/', [WindowsUiController::class, 'update'])->name('update');
-    Route::put('/start-button-settings', [WindowsUiController::class, 'updateStartButtonSettings'])->name('start-button-settings.update');
-    Route::put('/menu-settings', [WindowsUiController::class, 'updateMenuSettings'])->name('menu-settings.update');
-    Route::put('/menu-rgb-settings', [WindowsUiController::class, 'updateMenuRgbSettings'])->name('menu-rgb-settings.update');
-    Route::get('/rgb-settings', [WindowsUiController::class, 'rgbSettings'])->name('rgb-settings');
-    Route::put('/rgb-settings', [WindowsUiController::class, 'updateRgbSettings'])->name('rgb-settings.update');
-});
-
-// Classic X Theme Settings (WordPress-Inspired Premium Theme)
-Route::prefix('classic-x-settings')->name('classic-x-settings.')->group(function () {
-    Route::get('/', [ClassicXSettingsController::class, 'index'])->name('index');
-    Route::put('/', [ClassicXSettingsController::class, 'update'])->name('update');
-    Route::post('/reset', [ClassicXSettingsController::class, 'reset'])->name('reset');
-    Route::get('/preview', [ClassicXSettingsController::class, 'preview'])->name('preview');
-});
-
 // SEO Management
 // ⚠️ ต้องประกาศ route ย่อยก่อน resource มิฉะนั้น /seo/settings และ /seo/analysis
 // จะถูก match กับ /seo/{seo} (show) แล้ว model-bind คำว่า "settings" เป็น SeoMeta -> 404
@@ -525,7 +361,6 @@ Route::prefix('wallet')->name('wallet.')->group(function () {
     Route::get('/settings', [WalletController::class, 'settings'])->name('settings');
     Route::post('/set-pin', [WalletController::class, 'setPin'])->name('set-pin');
     Route::post('/deposit', [WalletController::class, 'deposit'])->name('deposit');
-    Route::post('/withdraw', [WalletController::class, 'withdraw'])->name('withdraw');
     Route::post('/transfer', [WalletController::class, 'transfer'])->name('transfer');
     Route::post('/lock', [WalletController::class, 'lock'])->name('lock');
     Route::post('/unlock', [WalletController::class, 'unlock'])->name('unlock');
@@ -537,6 +372,8 @@ Route::prefix('wallet')->name('wallet.')->group(function () {
     Route::get('/wallets-dropdown', [WalletController::class, 'getWalletsDropdown'])->name('wallets-dropdown');
     Route::get('/export-transactions', [WalletController::class, 'exportTransactions'])->name('export-transactions');
     Route::post('/admin-transfer', [WalletController::class, 'adminTransfer'])->name('admin-transfer');
+    // ประวัติการปรับยอดโดยแอดมิน (audit trail) — ต้องอยู่ก่อน /{id}/show
+    Route::get('/adjustments', [WalletController::class, 'adjustments'])->name('adjustments');
     Route::get('/{id}/show', [WalletController::class, 'showWallet'])->name('show');
     Route::post('/{id}/adjust-balance', [WalletController::class, 'adjustBalance'])->name('adjust-balance');
     Route::post('/{id}/refund', [WalletController::class, 'refund'])->name('refund');
@@ -557,6 +394,65 @@ Route::prefix('withdrawals')->name('withdrawals.')->group(function () {
     Route::post('/{withdrawal}/reject', [WithdrawalController::class, 'reject'])->name('reject');
     Route::post('/{withdrawal}/complete', [WithdrawalController::class, 'complete'])->name('complete');
     Route::post('/batch-approve', [WithdrawalController::class, 'batchApprove'])->name('batch-approve');
+    // 🏦 (2026-12-21) โอนผ่าน SCB API
+    Route::post('/{withdrawal}/bank-payout', [WithdrawalController::class, 'bankPayout'])
+        ->whereNumber('withdrawal')
+        ->middleware('throttle:20,1')
+        ->name('bank-payout');
+    Route::post('/{withdrawal}/bank-payout/{payout}/reconcile', [WithdrawalController::class, 'bankPayoutReconcile'])
+        ->whereNumber(['withdrawal', 'payout'])
+        ->middleware('throttle:30,1')
+        ->name('bank-payout.reconcile');
+    Route::post('/{withdrawal}/bank-payout/{payout}/resolve', [WithdrawalController::class, 'bankPayoutResolve'])
+        ->whereNumber(['withdrawal', 'payout'])
+        ->name('bank-payout.resolve');
+});
+
+// 💸 (2026-12-25) คำขอถอนรายได้ของเจ้าของบอท — โอนแล้ว/ยกเลิก (สิทธิ์ approve_withdrawals ตรวจใน controller)
+Route::prefix('owner-payouts')->name('owner-payouts.')->controller(\App\Http\Controllers\Admin\OwnerPayoutController::class)->group(function () {
+    Route::get('/', 'index')->name('index');
+    Route::post('/{payout}/paid', 'paid')->whereNumber('payout')->name('paid');
+    Route::post('/{payout}/cancel', 'cancel')->whereNumber('payout')->name('cancel');
+});
+
+// 🏦 (2026-12-21) ตั้งค่าโอนเงินถอนผ่าน SCB API (สิทธิ์ manage_payment_gateways)
+Route::prefix('bank-payout')->name('bank-payout.')->controller(\App\Http\Controllers\Admin\BankPayoutSettingsController::class)->group(function () {
+    Route::get('/', 'index')->name('index');
+    Route::post('/', 'update')->name('update');
+    Route::post('/test', 'test')->middleware('throttle:10,1')->name('test');
+});
+
+// 🧾 สลิปเติมเงินรอตรวจ (2026-12-21) — บิลโอนธนาคาร + แนบสลิป ที่ SlipOK ตัดสินเองไม่ได้
+Route::prefix('wallet-topup-slips')->name('wallet-topup-slips.')->controller(\App\Http\Controllers\Admin\WalletTopupSlipController::class)->group(function () {
+    Route::get('/', 'index')->name('index');
+    Route::get('/{id}/slip', 'slip')->whereNumber('id')->name('slip');
+    Route::post('/{id}/approve', 'approve')->whereNumber('id')->name('approve');
+    Route::post('/{id}/reject', 'reject')->whereNumber('id')->name('reject');
+    Route::post('/{id}/recheck', 'recheck')->whereNumber('id')->middleware('throttle:20,1')->name('recheck');
+    Route::post('/{id}/resolve-overpay', 'resolveOverpay')->whereNumber('id')->name('resolve-overpay');
+});
+
+// 🏦 (2026-12-21) คิวยืนยันบัญชีรับเงิน — ตรวจรูปหน้าสมุดบัญชีก่อนให้ถอนเงิน (สิทธิ์ approve_withdrawals)
+Route::prefix('payout-accounts')->name('payout-accounts.')->group(function () {
+    Route::get('/', [\App\Http\Controllers\Admin\PayoutAccountVerificationController::class, 'index'])->name('index');
+    Route::get('/{paymentMethod}/proof', [\App\Http\Controllers\Admin\PayoutAccountVerificationController::class, 'proof'])
+        ->whereNumber('paymentMethod')
+        ->middleware('throttle:120,1,admin-payout-proof')
+        ->name('proof');
+    Route::post('/{paymentMethod}/verify', [\App\Http\Controllers\Admin\PayoutAccountVerificationController::class, 'verify'])
+        ->whereNumber('paymentMethod')
+        ->name('verify');
+    Route::post('/{paymentMethod}/reject', [\App\Http\Controllers\Admin\PayoutAccountVerificationController::class, 'reject'])
+        ->whereNumber('paymentMethod')
+        ->name('reject');
+});
+
+// 🧾 (2026-12-25) คำขอจดทะเบียน VAT ของร้าน — เทียบทะเบียนกรมสรรพากรก่อนอนุมัติ (สิทธิ์ approve_withdrawals)
+Route::prefix('store-vat-requests')->name('store-vat-requests.')->controller(\App\Http\Controllers\Admin\StoreVatRequestController::class)->group(function () {
+    Route::get('/', 'index')->name('index');
+    Route::get('/{vatRequest}/document', 'document')->whereNumber('vatRequest')->middleware('throttle:120,1,admin-vat-document')->name('document');
+    Route::post('/{vatRequest}/approve', 'approve')->whereNumber('vatRequest')->name('approve');
+    Route::post('/{vatRequest}/reject', 'reject')->whereNumber('vatRequest')->name('reject');
 });
 
 // Wallet Settings Management
@@ -586,6 +482,7 @@ Route::prefix('payment-gateways')->name('payment-gateways.')->group(function () 
     Route::get('/', [PaymentGatewayController::class, 'index'])->name('index');
     Route::get('/{paymentGateway}/edit', [PaymentGatewayController::class, 'edit'])->name('edit');
     Route::put('/{paymentGateway}', [PaymentGatewayController::class, 'update'])->name('update');
+    Route::delete('/{paymentGateway}/secret', [PaymentGatewayController::class, 'destroySecret'])->name('secret.destroy');
     Route::post('/{paymentGateway}/toggle', [PaymentGatewayController::class, 'toggle'])->name('toggle');
     Route::post('/{paymentGateway}/test', [PaymentGatewayController::class, 'testConnection'])->name('test');
     Route::post('/update-order', [PaymentGatewayController::class, 'updateOrder'])->name('update-order');
@@ -684,7 +581,8 @@ Route::prefix('nfc-cards')->name('nfc-cards.')->group(function () {
 // 🆕 NFC System Dashboard & Analytics
 Route::prefix('nfc')->name('nfc.')->group(function () {
     Route::get('/dashboard', [NFCCardController::class, 'dashboard'])->name('dashboard');
-    Route::get('/transactions', [NFCCardController::class, 'transactions'])->name('transactions');
+    // รวมกับหน้า nfc-transactions แล้ว คงลิงก์เดิมไว้ให้เด้งไปหน้าใหม่พร้อมตัวกรอง
+    Route::get('/transactions', fn (\Illuminate\Http\Request $request) => redirect()->route('admin.nfc-transactions.index', $request->query()))->name('transactions');
 });
 
 // NFC Reader Management
@@ -706,21 +604,15 @@ Route::prefix('nfc-readers')->name('nfc-readers.')->group(function () {
 // NFC Transaction Management
 Route::prefix('nfc-transactions')->name('nfc-transactions.')->group(function () {
     Route::get('/', [NFCTransactionController::class, 'index'])->name('index');
-    Route::get('/{nfcTransaction}', [NFCTransactionController::class, 'show'])->name('show');
     Route::get('/export', [NFCTransactionController::class, 'export'])->name('export');
     Route::get('/statistics/chart', [NFCTransactionController::class, 'statistics'])->name('statistics');
     Route::get('/feed/realtime', [NFCTransactionController::class, 'feed'])->name('feed');
+    // ต้องอยู่หลังสุด ไม่งั้นบัง /export
+    Route::get('/{nfcTransaction}', [NFCTransactionController::class, 'show'])->name('show');
 });
 
 // Language Settings
 Route::prefix('settings')->name('settings.')->group(function () {
-    Route::get('languages', [LanguageSettingController::class, 'index'])->name('languages');
-    Route::post('languages', [LanguageSettingController::class, 'update'])->name('languages.update');
-    Route::post('languages/{code}/toggle', [LanguageSettingController::class, 'toggle'])->name('languages.toggle');
-    Route::put('languages/{code}', [LanguageSettingController::class, 'updateLanguage'])->name('languages.update-single');
-    Route::post('languages/reorder', [LanguageSettingController::class, 'reorder'])->name('languages.reorder');
-    Route::get('languages/switcher', [LanguageSettingController::class, 'getSwitcherSettings'])->name('languages.switcher');
-    Route::put('languages/switcher', [LanguageSettingController::class, 'updateSwitcherSettings'])->name('languages.switcher.update');
 
     // OCR Settings
     Route::get('ocr', [SettingsController::class, 'ocr'])->name('ocr');
@@ -808,16 +700,16 @@ Route::prefix('ranks')->name('ranks.')->group(function () {
     Route::delete('/bonuses/{bonus}', [RankController::class, 'deleteBonus'])->name('bonuses.destroy');
 });
 
-// Virtual ID Card Designer
-Route::prefix('id-card')->name('id-card.')->group(function () {
-    Route::get('/', [IdCardController::class, 'index'])->name('index');
-    Route::get('/designer', [IdCardController::class, 'designer'])->name('designer');
-    Route::post('/save', [IdCardController::class, 'save'])->name('save');
-    Route::post('/upload-background', [IdCardController::class, 'uploadBackground'])->name('upload-background');
-    Route::get('/preview-data', [IdCardController::class, 'previewData'])->name('preview-data');
-    Route::get('/user/{user}', [IdCardController::class, 'viewUserCard'])->name('view-user');
-    Route::delete('/{setting}', [IdCardController::class, 'destroy'])->name('destroy');
-    Route::post('/{setting}/duplicate', [IdCardController::class, 'duplicate'])->name('duplicate');
+// บัตรสมาชิกและบัตรไรเดอร์ — แอดมินเลือก/ปรับแบบ ผู้ใช้เปลี่ยนไม่ได้
+Route::prefix('id-card')->name('id-card.')->controller(IdCardController::class)->group(function () {
+    Route::get('/', 'index')->name('index');
+    Route::get('/designer', 'designer')->name('designer');
+    Route::post('/save', 'save')->name('save');
+    Route::post('/reset', 'reset')->name('reset');
+    Route::post('/upload-background', 'uploadBackground')->name('upload-background');
+    Route::get('/user/{user}', 'viewUserCard')->name('view-user');
+    Route::get('/user/{user}/photo', 'userPhoto')->name('user-photo');
+    Route::post('/user/{user}/reissue', 'reissue')->name('reissue');
 });
 
 // Email Management (Email Delivery System)
@@ -826,48 +718,19 @@ Route::prefix('email')->name('email.')->group(function () {
     Route::get('/', [EmailController::class, 'index'])->name('index');
     Route::get('/statistics', [EmailController::class, 'statistics'])->name('statistics');
 
-    // Email Campaigns (⭐ NEW)
-    Route::prefix('campaigns')->name('campaigns.')->group(function () {
-        Route::get('/', [EmailCampaignController::class, 'index'])->name('index');
-        Route::get('/create', [EmailCampaignController::class, 'create'])->name('create');
-        Route::post('/', [EmailCampaignController::class, 'store'])->name('store');
-        Route::get('/{campaign}', [EmailCampaignController::class, 'show'])->name('show');
-        Route::get('/{campaign}/edit', [EmailCampaignController::class, 'edit'])->name('edit');
-        Route::put('/{campaign}', [EmailCampaignController::class, 'update'])->name('update');
-        Route::delete('/{campaign}', [EmailCampaignController::class, 'destroy'])->name('destroy');
-
-        // Campaign Actions
-        Route::post('/{campaign}/start', [EmailCampaignController::class, 'start'])->name('start');
-        Route::post('/{campaign}/pause', [EmailCampaignController::class, 'pause'])->name('pause');
-        Route::post('/{campaign}/cancel', [EmailCampaignController::class, 'cancel'])->name('cancel');
-    });
-
-    // Email Queue (⭐ NEW)
-    Route::prefix('queue')->name('queue.')->group(function () {
-        Route::get('/', [EmailQueueController::class, 'index'])->name('index');
-        Route::get('/{recipient}', [EmailQueueController::class, 'show'])->name('show');
-        Route::post('/{recipient}/retry', [EmailQueueController::class, 'retry'])->name('retry');
-        Route::post('/campaign/{campaign}/retry-all', [EmailQueueController::class, 'retryAll'])->name('retry-all');
-        Route::delete('/failed/clear', [EmailQueueController::class, 'clearFailed'])->name('clear-failed');
-    });
-
-    // Email Analytics (⭐ NEW)
-    Route::get('/analytics', [EmailAnalyticsController::class, 'index'])->name('analytics');
-    Route::get('/analytics/export', [EmailAnalyticsController::class, 'export'])->name('analytics.export');
-
     // Email Logs
     Route::get('/logs', [EmailController::class, 'logs'])->name('logs');
     Route::get('/logs/{log}', [EmailController::class, 'showLog'])->name('logs.show');
 
-    // Email Providers
+    // Email Providers — แก้ได้เฉพาะ Super Admin
     Route::get('/providers', [EmailController::class, 'providers'])->name('providers');
-    Route::get('/providers/create', [EmailController::class, 'createProvider'])->name('providers.create');
-    Route::post('/providers', [EmailController::class, 'storeProvider'])->name('providers.store');
-    Route::get('/providers/{provider}/edit', [EmailController::class, 'editProvider'])->name('providers.edit');
-    Route::put('/providers/{provider}', [EmailController::class, 'updateProvider'])->name('providers.update');
-    Route::delete('/providers/{provider}', [EmailController::class, 'destroyProvider'])->name('providers.destroy');
+    Route::get('/providers/create', [EmailController::class, 'createProvider'])->middleware('can:manage-login-security')->name('providers.create');
+    Route::post('/providers', [EmailController::class, 'storeProvider'])->middleware('can:manage-login-security')->name('providers.store');
+    Route::get('/providers/{provider}/edit', [EmailController::class, 'editProvider'])->middleware('can:manage-login-security')->name('providers.edit');
+    Route::put('/providers/{provider}', [EmailController::class, 'updateProvider'])->middleware('can:manage-login-security')->name('providers.update');
+    Route::delete('/providers/{provider}', [EmailController::class, 'destroyProvider'])->middleware('can:manage-login-security')->name('providers.destroy');
     Route::post('/providers/{provider}/test', [EmailController::class, 'testProvider'])->name('providers.test');
-    Route::post('/providers/{provider}/set-default', [EmailController::class, 'setDefaultProvider'])->name('providers.set-default');
+    Route::post('/providers/{provider}/set-default', [EmailController::class, 'setDefaultProvider'])->middleware('can:manage-login-security')->name('providers.set-default');
 
     // Email Templates
     Route::get('/templates', [EmailController::class, 'templates'])->name('templates.index');
@@ -887,14 +750,14 @@ Route::prefix('auth')->name('auth.')->group(function () {
     // Facebook OAuth Login Settings (DB-backed config)
     Route::prefix('facebook-oauth')->name('facebook-oauth.')->group(function () {
         Route::get('/', [FacebookOAuthController::class, 'index'])->name('index');
-        Route::put('/', [FacebookOAuthController::class, 'update'])->name('update');
+        Route::put('/', [FacebookOAuthController::class, 'update'])->middleware('can:manage-login-security')->name('update');
         Route::post('/test', [FacebookOAuthController::class, 'test'])->name('test');
     });
 
     // Google OAuth Login Settings (DB-backed · client secret เข้ารหัส) — ใช้ทั้งเว็บและแอป
     Route::prefix('google-oauth')->name('google-oauth.')->group(function () {
         Route::get('/', [GoogleOAuthController::class, 'index'])->name('index');
-        Route::put('/', [GoogleOAuthController::class, 'update'])->name('update');
+        Route::put('/', [GoogleOAuthController::class, 'update'])->middleware('can:manage-login-security')->name('update');
         Route::post('/test', [GoogleOAuthController::class, 'test'])->name('test');
     });
 });
@@ -903,7 +766,6 @@ Route::prefix('auth')->name('auth.')->group(function () {
 Route::prefix('line-oa')->name('line-oa.')->group(function () {
     Route::get('/', [LineOaController::class, 'index'])->name('index');
     Route::put('/update', [LineOaController::class, 'update'])->name('update');
-    Route::patch('/quick-update', [LineOaController::class, 'quickUpdate'])->name('quick-update'); // Quick Settings Panel API
     Route::post('/test-message', [LineOaController::class, 'testMessage'])->name('test-message');
     Route::post('/test-connection', [LineOaController::class, 'testConnection'])->name('test-connection');
     Route::get('/line-users', [LineOaController::class, 'getLineUsers'])->name('line-users');
@@ -914,9 +776,6 @@ Route::prefix('line-oa')->name('line-oa.')->group(function () {
 
 // LINE Message Analytics (Phase 2 - New Smart Analytics)
 Route::prefix('line-analytics')->name('line-analytics.')->group(function () {
-    // Dashboard
-    Route::get('/dashboard', [LineMessageAnalyticsController::class, 'dashboard'])->name('dashboard');
-
     // API Endpoints
     Route::prefix('api')->name('api.')->group(function () {
         Route::get('/overview', [LineMessageAnalyticsController::class, 'apiOverview'])->name('overview');
@@ -949,7 +808,6 @@ Route::prefix('line-bot')->name('line-bot.')->group(function () {
 
         // Knowledge Base
         Route::get('/{aiSettingId}/knowledge', [LineBotAiController::class, 'knowledgeIndex'])->name('knowledge.index');
-        Route::get('/{aiSettingId}/knowledge/create', [LineBotAiController::class, 'knowledgeCreate'])->name('knowledge.create');
         Route::post('/{aiSettingId}/knowledge', [LineBotAiController::class, 'knowledgeStore'])->name('knowledge.store');
         Route::post('/{aiSettingId}/knowledge/{knowledgeId}/sync', [LineBotAiController::class, 'knowledgeSync'])->name('knowledge.sync');
         Route::delete('/{aiSettingId}/knowledge/{knowledgeId}', [LineBotAiController::class, 'knowledgeDestroy'])->name('knowledge.destroy');
@@ -1009,98 +867,6 @@ Route::prefix('line-bot')->name('line-bot.')->group(function () {
             Route::get('/keyword-stats', [KeywordActivityLogController::class, 'getKeywordStats'])->name('keyword-stats');
             Route::get('/user-history', [KeywordActivityLogController::class, 'getUserHistory'])->name('user-history');
             Route::post('/clear-old-logs', [KeywordActivityLogController::class, 'clearOldLogs'])->name('clear-old-logs');
-        });
-
-        // Performance Dashboard & Analytics
-        Route::prefix('performance')->name('performance.')->group(function () {
-            Route::get('/', [KeywordPerformanceDashboardController::class, 'index'])->name('index');
-            Route::get('/chart-data', [KeywordPerformanceDashboardController::class, 'getChartData'])->name('chart-data');
-            Route::get('/comparison-data', [KeywordPerformanceDashboardController::class, 'getComparisonData'])->name('comparison-data');
-            Route::get('/response-time-data', [KeywordPerformanceDashboardController::class, 'getResponseTimeData'])->name('response-time-data');
-            Route::get('/trend-data', [KeywordPerformanceDashboardController::class, 'getTrendData'])->name('trend-data');
-            Route::get('/{keyword}/details', [KeywordPerformanceDashboardController::class, 'getKeywordDetails'])->name('details');
-            Route::get('/export', [KeywordPerformanceDashboardController::class, 'exportReport'])->name('export');
-        });
-
-        // Keyword Suggestions Engine
-        Route::prefix('suggestions')->name('suggestions.')->group(function () {
-            Route::get('/', [KeywordSuggestionController::class, 'index'])->name('index');
-            Route::get('/json', [KeywordSuggestionController::class, 'getSuggestionsJson'])->name('json');
-            Route::get('/stats', [KeywordSuggestionController::class, 'getStatistics'])->name('stats');
-            Route::get('/recommendations', [KeywordSuggestionController::class, 'getRecommendations'])->name('recommendations');
-            Route::post('/preview', [KeywordSuggestionController::class, 'preview'])->name('preview');
-            Route::post('/approve', [KeywordSuggestionController::class, 'approve'])->name('approve');
-            Route::post('/approve-batch', [KeywordSuggestionController::class, 'approveBatch'])->name('approve-batch');
-            Route::post('/reject', [KeywordSuggestionController::class, 'reject'])->name('reject');
-            Route::get('/detail', [KeywordSuggestionController::class, 'getDetail'])->name('detail');
-            Route::get('/refresh', [KeywordSuggestionController::class, 'refresh'])->name('refresh');
-            Route::get('/export', [KeywordSuggestionController::class, 'export'])->name('export');
-        });
-
-        // A/B Testing System
-        Route::prefix('ab-tests')->name('ab-tests.')->group(function () {
-            Route::get('/', [KeywordABTestController::class, 'index'])->name('index');
-            Route::get('/create', [KeywordABTestController::class, 'create'])->name('create');
-            Route::post('/', [KeywordABTestController::class, 'store'])->name('store');
-            Route::get('/{test}', [KeywordABTestController::class, 'show'])->name('show');
-            Route::get('/{test}/edit', [KeywordABTestController::class, 'edit'])->name('edit');
-            Route::put('/{test}', [KeywordABTestController::class, 'update'])->name('update');
-            Route::post('/{test}/start', [KeywordABTestController::class, 'start'])->name('start');
-            Route::post('/{test}/pause', [KeywordABTestController::class, 'pause'])->name('pause');
-            Route::post('/{test}/complete', [KeywordABTestController::class, 'complete'])->name('complete');
-            Route::post('/{test}/apply-winner', [KeywordABTestController::class, 'applyWinner'])->name('apply-winner');
-            Route::delete('/{test}', [KeywordABTestController::class, 'destroy'])->name('destroy');
-            Route::get('/api/list', [KeywordABTestController::class, 'listJson'])->name('list-json');
-            Route::get('/api/statistics', [KeywordABTestController::class, 'statistics'])->name('statistics');
-            Route::get('/api/recommendations', [KeywordABTestController::class, 'recommendations'])->name('recommendations');
-            Route::get('/{test}/chart-data', [KeywordABTestController::class, 'chartData'])->name('chart-data');
-            Route::get('/{test}/timeline-data', [KeywordABTestController::class, 'timelineData'])->name('timeline-data');
-        });
-
-        // Sentiment Analysis System
-        Route::prefix('sentiment-analysis')->name('sentiment-analysis.')->group(function () {
-            Route::get('/', [SentimentAnalysisController::class, 'index'])->name('index');
-            Route::get('/{sentiment}', [SentimentAnalysisController::class, 'show'])->name('show');
-            Route::delete('/{sentiment}', [SentimentAnalysisController::class, 'destroy'])->name('destroy');
-            Route::get('/api/list', [SentimentAnalysisController::class, 'listJson'])->name('list-json');
-            Route::get('/api/statistics', [SentimentAnalysisController::class, 'statistics'])->name('statistics');
-            Route::get('/api/trend-data', [SentimentAnalysisController::class, 'trendData'])->name('trend-data');
-            Route::get('/api/pain-points', [SentimentAnalysisController::class, 'painPointsData'])->name('pain-points');
-            Route::get('/api/emotions', [SentimentAnalysisController::class, 'emotionData'])->name('emotions');
-            Route::get('/api/recommendations', [SentimentAnalysisController::class, 'recommendations'])->name('recommendations');
-            Route::get('/api/top-complaints', [SentimentAnalysisController::class, 'topComplaints'])->name('top-complaints');
-            Route::get('/api/urgent-issues', [SentimentAnalysisController::class, 'urgentIssues'])->name('urgent-issues');
-            Route::get('/api/export-report', [SentimentAnalysisController::class, 'exportReport'])->name('export-report');
-        });
-
-        // NLP Enhancement System (Entity Extraction, Intent Recognition, Clustering - Phase 2.4)
-        Route::prefix('nlp-analysis')->name('nlp-analysis.')->group(function () {
-            // Dashboard
-            Route::get('/', [NLPAnalysisController::class, 'index'])->name('index');
-
-            // Entities Management
-            Route::get('/entities', [NLPAnalysisController::class, 'entities'])->name('entities');
-            Route::delete('/entities/{entity}', [NLPAnalysisController::class, 'deleteEntity'])->name('delete-entity');
-
-            // Intents Management
-            Route::get('/intents', [NLPAnalysisController::class, 'intents'])->name('intents');
-            Route::delete('/intents/{intent}', [NLPAnalysisController::class, 'deleteIntent'])->name('delete-intent');
-
-            // Clusters Management
-            Route::get('/clusters', [NLPAnalysisController::class, 'clusters'])->name('clusters');
-            Route::get('/clusters/{cluster}', [NLPAnalysisController::class, 'showCluster'])->name('show-cluster');
-            Route::post('/clusters', [NLPAnalysisController::class, 'createCluster'])->name('create-cluster');
-            Route::put('/clusters/{cluster}', [NLPAnalysisController::class, 'updateCluster'])->name('update-cluster');
-            Route::delete('/clusters/{cluster}', [NLPAnalysisController::class, 'deleteCluster'])->name('delete-cluster');
-
-            // API Endpoints for Data & Analytics
-            Route::get('/api/entity-statistics', [NLPAnalysisController::class, 'entityStatistics'])->name('entity-statistics');
-            Route::get('/api/intent-statistics', [NLPAnalysisController::class, 'intentStatistics'])->name('intent-statistics');
-            Route::get('/api/cluster-usage', [NLPAnalysisController::class, 'clusterUsageData'])->name('cluster-usage');
-            Route::get('/api/cluster-recommendations', [NLPAnalysisController::class, 'clusterRecommendations'])->name('cluster-recommendations');
-            Route::get('/api/related-keywords', [NLPAnalysisController::class, 'relatedKeywords'])->name('related-keywords');
-            Route::get('/api/entity-cooccurrence', [NLPAnalysisController::class, 'entityCoOccurrence'])->name('entity-cooccurrence');
-            Route::get('/api/export-report', [NLPAnalysisController::class, 'exportReport'])->name('export-report');
         });
 
         // 🩹 (2026-05-08) Advanced NLP + Advanced Analytics — ลบทั้งบล็อก
@@ -1178,183 +944,14 @@ Route::prefix('mlm-prospects')->name('mlm-prospects.')->group(function () {
 // OTP Settings Management
 Route::prefix('otp')->name('otp.')->group(function () {
     Route::get('/settings', [OtpSettingsController::class, 'index'])->name('settings');
-    Route::put('/settings', [OtpSettingsController::class, 'update'])->name('settings.update');
+    Route::put('/settings', [OtpSettingsController::class, 'update'])->middleware('can:manage-login-security')->name('settings.update');
     Route::post('/test', [OtpSettingsController::class, 'test'])->name('test');
 });
 
 // Two-Factor Authentication Settings
 Route::prefix('two-factor')->name('two-factor.')->group(function () {
     Route::get('/settings', [TwoFactorSettingsController::class, 'index'])->name('settings');
-    Route::post('/settings', [TwoFactorSettingsController::class, 'update'])->name('settings.update');
-});
-
-// =============================================================================
-// AI CORE - CENTRALIZED AI MANAGEMENT SYSTEM
-// =============================================================================
-// ระบบควบคุม AI ทั้งหมดแบบรวมศูนย์
-// จัดการ Features, Tenants, Quotas, Schedules, Alerts
-Route::prefix('ai-core')->name('ai-core.')->group(function () {
-    // Dashboard
-    Route::get('/dashboard', [AICoreController::class, 'dashboard'])->name('dashboard');
-
-    // Features Management
-    Route::prefix('features')->name('features.')->group(function () {
-        Route::get('/', [AICoreFeatureController::class, 'index'])->name('index');
-        Route::get('/create', [AICoreFeatureController::class, 'create'])->name('create');
-        Route::post('/', [AICoreFeatureController::class, 'store'])->name('store');
-        Route::get('/{feature}', [AICoreFeatureController::class, 'show'])->name('show');
-        Route::get('/{feature}/edit', [AICoreFeatureController::class, 'edit'])->name('edit');
-        Route::put('/{feature}', [AICoreFeatureController::class, 'update'])->name('update');
-        Route::delete('/{feature}', [AICoreFeatureController::class, 'destroy'])->name('destroy');
-        Route::post('/{feature}/toggle', [AICoreFeatureController::class, 'toggle'])->name('toggle');
-    });
-
-    // Tenants Management
-    Route::prefix('tenants')->name('tenants.')->group(function () {
-        Route::get('/', [AICoreTenantController::class, 'index'])->name('index');
-        Route::get('/create', [AICoreTenantController::class, 'create'])->name('create');
-        Route::post('/', [AICoreTenantController::class, 'store'])->name('store');
-        Route::get('/{tenant}', [AICoreTenantController::class, 'show'])->name('show');
-        Route::get('/{tenant}/edit', [AICoreTenantController::class, 'edit'])->name('edit');
-        Route::put('/{tenant}', [AICoreTenantController::class, 'update'])->name('update');
-        Route::delete('/{tenant}', [AICoreTenantController::class, 'destroy'])->name('destroy');
-        Route::post('/{tenant}/toggle', [AICoreTenantController::class, 'toggle'])->name('toggle');
-
-        // Feature Access for Tenant
-        Route::get('/{tenant}/features', [AICoreTenantController::class, 'features'])->name('features');
-        Route::post('/{tenant}/features/{feature}/enable', [AICoreTenantController::class, 'enableFeature'])->name('features.enable');
-        Route::post('/{tenant}/features/{feature}/disable', [AICoreTenantController::class, 'disableFeature'])->name('features.disable');
-    });
-
-    // Quotas Management
-    Route::prefix('quotas')->name('quotas.')->group(function () {
-        Route::get('/', [AICoreQuotaController::class, 'index'])->name('index');
-        Route::get('/{tenant}/{feature}', [AICoreQuotaController::class, 'manage'])->name('manage');
-        Route::post('/{tenant}/{feature}/add-bonus', [AICoreQuotaController::class, 'addBonus'])->name('add-bonus');
-        Route::post('/{tenant}/{feature}/reset', [AICoreQuotaController::class, 'reset'])->name('reset');
-        Route::post('/reset-all-expired', [AICoreQuotaController::class, 'resetAllExpired'])->name('reset-all-expired');
-    });
-
-    // Schedules Management
-    Route::prefix('schedules')->name('schedules.')->group(function () {
-        Route::get('/', [AICoreScheduleController::class, 'index'])->name('index');
-        Route::get('/create', [AICoreScheduleController::class, 'create'])->name('create');
-        Route::post('/', [AICoreScheduleController::class, 'store'])->name('store');
-        Route::get('/{schedule}', [AICoreScheduleController::class, 'show'])->name('show');
-        Route::get('/{schedule}/edit', [AICoreScheduleController::class, 'edit'])->name('edit');
-        Route::put('/{schedule}', [AICoreScheduleController::class, 'update'])->name('update');
-        Route::delete('/{schedule}', [AICoreScheduleController::class, 'destroy'])->name('destroy');
-        Route::post('/{schedule}/toggle', [AICoreScheduleController::class, 'toggle'])->name('toggle');
-        Route::post('/{schedule}/execute', [AICoreScheduleController::class, 'execute'])->name('execute');
-    });
-
-    // Alerts Management
-    Route::prefix('alerts')->name('alerts.')->group(function () {
-        Route::get('/', [AICoreAlertController::class, 'index'])->name('index');
-        Route::get('/{alert}', [AICoreAlertController::class, 'show'])->name('show');
-        Route::post('/{alert}/read', [AICoreAlertController::class, 'markAsRead'])->name('read');
-        Route::post('/{alert}/acknowledge', [AICoreAlertController::class, 'acknowledge'])->name('acknowledge');
-        Route::post('/{alert}/resolve', [AICoreAlertController::class, 'resolve'])->name('resolve');
-        Route::post('/{alert}/dismiss', [AICoreAlertController::class, 'dismiss'])->name('dismiss');
-        Route::post('/mark-all-read', [AICoreAlertController::class, 'markAllAsRead'])->name('mark-all-read');
-    });
-
-    // Usage Analytics
-    Route::prefix('analytics')->name('analytics.')->group(function () {
-        Route::get('/', [AICoreAnalyticsController::class, 'index'])->name('index');
-        Route::get('/feature/{feature}', [AICoreAnalyticsController::class, 'featureUsage'])->name('feature');
-        Route::get('/tenant/{tenant}', [AICoreAnalyticsController::class, 'tenantUsage'])->name('tenant');
-        Route::get('/export', [AICoreAnalyticsController::class, 'export'])->name('export');
-    });
-
-    // Global Settings
-    Route::get('/settings', [AICoreController::class, 'settings'])->name('settings.index');
-    Route::post('/settings', [AICoreController::class, 'updateSettings'])->name('settings.update');
-});
-
-// Learning Center - User View
-Route::prefix('learning-center')->name('learning-center.')->group(function () {
-    Route::get('/', [LearningCenterController::class, 'index'])->name('index');
-    Route::get('/category/{slug}', [LearningCenterController::class, 'category'])->name('category');
-    Route::get('/article/{slug}', [LearningCenterController::class, 'article'])->name('article');
-    Route::post('/article/{slug}/complete', [LearningCenterController::class, 'complete'])->name('article.complete');
-    Route::post('/article/{slug}/progress', [LearningCenterController::class, 'updateProgress'])->name('article.progress');
-    Route::get('/article/{slug}/check-access', [LearningCenterController::class, 'checkAccess'])->name('article.check-access');
-    Route::get('/my-stats', [LearningCenterController::class, 'getMyStats'])->name('my-stats');
-});
-
-// Instructor Dashboard - For Course Instructors (แยกจาก Admin)
-Route::prefix('instructor')->name('instructor.')->group(function () {
-    // Dashboard หลัก
-    Route::get('/', [InstructorDashboardController::class, 'index'])->name('dashboard');
-    Route::get('/dashboard', [InstructorDashboardController::class, 'index'])->name('index');
-
-    // จัดการคอร์ส
-    Route::prefix('courses')->name('courses.')->group(function () {
-        Route::get('/', [InstructorDashboardController::class, 'courses'])->name('index');
-        Route::get('/create', [InstructorDashboardController::class, 'createCourse'])->name('create');
-        Route::post('/', [InstructorDashboardController::class, 'storeCourse'])->name('store');
-        Route::get('/{article}/edit', [InstructorDashboardController::class, 'editCourse'])->name('edit');
-        Route::put('/{article}', [InstructorDashboardController::class, 'updateCourse'])->name('update');
-        Route::get('/{article}/stats', [InstructorDashboardController::class, 'courseStats'])->name('stats');
-        Route::get('/{article}/quiz', [InstructorDashboardController::class, 'manageQuiz'])->name('quiz');
-        Route::post('/{article}/submit-approval', [InstructorDashboardController::class, 'submitForApproval'])->name('submit-approval');
-        Route::post('/{article}/issue-certificate/{user}', [InstructorDashboardController::class, 'issueCertificate'])->name('issue-certificate');
-    });
-
-    // รายได้และสถิติ
-    Route::get('/earnings', [InstructorDashboardController::class, 'earnings'])->name('earnings');
-});
-
-// Quiz - Student View
-Route::prefix('quiz')->name('quiz.')->group(function () {
-    Route::get('/{id}', [QuizController::class, 'show'])->name('show');
-    Route::post('/{id}/submit', [QuizController::class, 'submit'])->name('submit');
-    Route::get('/results/{attemptId}', [QuizController::class, 'results'])->name('results');
-    Route::get('/article/{articleSlug}', [QuizController::class, 'index'])->name('index');
-});
-
-// Quiz Management - Instructor/Admin
-Route::prefix('quiz-management')->name('quiz-management.')->group(function () {
-    Route::get('/', [QuizManagementController::class, 'index'])->name('index');
-    Route::get('/create', [QuizManagementController::class, 'create'])->name('create');
-    Route::post('/', [QuizManagementController::class, 'store'])->name('store');
-    Route::get('/{id}', [QuizManagementController::class, 'show'])->name('show');
-    Route::get('/{id}/edit', [QuizManagementController::class, 'edit'])->name('edit');
-    Route::put('/{id}', [QuizManagementController::class, 'update'])->name('update');
-    Route::delete('/{id}', [QuizManagementController::class, 'destroy'])->name('destroy');
-    Route::get('/{id}/attempts', [QuizManagementController::class, 'attempts'])->name('attempts');
-});
-
-// Certificates - User Certificates
-Route::prefix('certificates')->name('certificates.')->group(function () {
-    Route::get('/', [CertificateController::class, 'index'])->name('index');
-    Route::post('/generate/{articleId}', [CertificateController::class, 'generate'])->name('generate');
-    Route::get('/{id}', [CertificateController::class, 'show'])->name('show');
-    Route::get('/{id}/download', [CertificateController::class, 'download'])->name('download');
-});
-
-// Article Management - Admin Only
-Route::prefix('articles')->name('articles.')->group(function () {
-    Route::get('/', [ArticleManagementController::class, 'index'])->name('index');
-    Route::get('/create', [ArticleManagementController::class, 'create'])->name('create');
-    Route::post('/', [ArticleManagementController::class, 'store'])->name('store');
-    Route::get('/{article}/edit', [ArticleManagementController::class, 'edit'])->name('edit');
-    Route::put('/{article}', [ArticleManagementController::class, 'update'])->name('update');
-    Route::delete('/{article}', [ArticleManagementController::class, 'destroy'])->name('destroy');
-    Route::get('/{article}/permissions', [ArticleManagementController::class, 'permissions'])->name('permissions');
-    Route::put('/{article}/permissions', [ArticleManagementController::class, 'updatePermissions'])->name('permissions.update');
-});
-
-// Category Management - Admin Only
-Route::prefix('categories')->name('categories.')->group(function () {
-    Route::get('/', [CategoryManagementController::class, 'index'])->name('index');
-    Route::get('/create', [CategoryManagementController::class, 'create'])->name('create');
-    Route::post('/', [CategoryManagementController::class, 'store'])->name('store');
-    Route::get('/{category}/edit', [CategoryManagementController::class, 'edit'])->name('edit');
-    Route::put('/{category}', [CategoryManagementController::class, 'update'])->name('update');
-    Route::delete('/{category}', [CategoryManagementController::class, 'destroy'])->name('destroy');
-    Route::post('/reorder', [CategoryManagementController::class, 'reorder'])->name('reorder');
+    Route::post('/settings', [TwoFactorSettingsController::class, 'update'])->middleware('can:manage-login-security')->name('settings.update');
 });
 
 // AI Provider Management
@@ -1395,19 +992,6 @@ Route::prefix('ai-bots')->name('ai-bots.')->group(function () {
     Route::post('/{id}/test', [AiBotController::class, 'test'])->name('test');
     Route::post('/{id}/duplicate', [AiBotController::class, 'duplicate'])->name('duplicate');
     Route::get('/providers/{providerId}/models', [AiBotController::class, 'getModelsByProvider'])->name('providers.models');
-});
-
-// API Endpoint Management
-Route::prefix('api-endpoints')->name('api-endpoints.')->group(function () {
-    Route::get('/', [ApiEndpointController::class, 'index'])->name('index');
-    Route::get('/create', [ApiEndpointController::class, 'create'])->name('create');
-    Route::post('/', [ApiEndpointController::class, 'store'])->name('store');
-    Route::get('/{apiEndpoint}', [ApiEndpointController::class, 'show'])->name('show');
-    Route::get('/{apiEndpoint}/edit', [ApiEndpointController::class, 'edit'])->name('edit');
-    Route::put('/{apiEndpoint}', [ApiEndpointController::class, 'update'])->name('update');
-    Route::delete('/{apiEndpoint}', [ApiEndpointController::class, 'destroy'])->name('destroy');
-    Route::post('/{apiEndpoint}/toggle-status', [ApiEndpointController::class, 'toggleStatus'])->name('toggle-status');
-    Route::get('/{apiEndpoint}/analytics', [ApiEndpointController::class, 'analytics'])->name('analytics');
 });
 
 // Knowledge Base Management (RAG System)
@@ -1594,7 +1178,7 @@ Route::prefix('featured-stores')->name('featured-stores.')->group(function () {
 // MLM System Management
 Route::prefix('mlm')->name('mlm.')->group(function () {
     // MLM Plans - ระบบใช้แผนคอมมิชชัน Global บังคับทั้งระบบ
-    // เหลือเพียง index เพื่อแสดงข้อความว่าใช้แผน Global
+    // (2026-12-18) index พาไปหน้าตั้งค่า MLM — หน้าเดิมบรรยาย Binary/10 ระดับ/Placement 4 แบบ ซึ่งไม่ตรงระบบแล้ว · คงชื่อ route ไว้ให้ลิงก์เก่าใช้ได้
     Route::prefix('plans')->name('plans.')->group(function () {
         Route::get('/', [MlmPlanController::class, 'index'])->name('index');
         // Note: ปิดการใช้งาน create, store, edit, update, destroy เพราะใช้แผน Global
@@ -1608,6 +1192,8 @@ Route::prefix('mlm')->name('mlm.')->group(function () {
         Route::get('/{member}', [MlmMemberController::class, 'show'])->name('show');
         Route::post('/{member}/status', [MlmMemberController::class, 'updateStatus'])->name('status');
         Route::post('/{member}/toggle-qualification', [MlmMemberController::class, 'toggleQualification'])->name('toggle-qualification');
+        // ประเภทสมาชิก (ผู้บริโภค/นักธุรกิจ) + แม่ในผังผู้บริหาร
+        Route::post('/{member}/management', [MlmMemberController::class, 'updateManagement'])->name('management');
         Route::get('/{member}/genealogy', [MlmMemberController::class, 'genealogy'])->name('genealogy');
         Route::get('/{member}/tree-data', [MlmMemberController::class, 'getTreeData'])->name('tree-data');
         Route::get('/{member}/bloodline-data', [MlmMemberController::class, 'getBloodlineData'])->name('bloodline-data');
@@ -1634,376 +1220,50 @@ Route::prefix('mlm')->name('mlm.')->group(function () {
         Route::get('/{productPv}/edit', [MlmProductPvController::class, 'edit'])->name('edit');
         Route::put('/{productPv}', [MlmProductPvController::class, 'update'])->name('update');
         Route::delete('/{productPv}', [MlmProductPvController::class, 'destroy'])->name('destroy');
-        Route::get('/products/{product}/preview', [MlmProductPvController::class, 'preview'])->name('preview');
-        Route::post('/bulk-create', [MlmProductPvController::class, 'bulkCreate'])->name('bulk-create');
-        Route::post('/bulk-update', [MlmProductPvController::class, 'bulkUpdate'])->name('bulk-update');
     });
 
     // MLM Reports & Analytics
+    // (2026-12-18) index พาไปแดชบอร์ด — หน้าศูนย์รายงานเดิมเป็นตัวเลขปลอมฝังในโค้ด · เอา JSON รายงาน 7 ตัวที่ไม่มีหน้าไหนเรียกออก
     Route::prefix('reports')->name('reports.')->group(function () {
         Route::get('/', [MlmReportController::class, 'index'])->name('index');
         Route::get('/dashboard', [MlmReportController::class, 'dashboard'])->name('dashboard');
-        Route::get('/member-growth', [MlmReportController::class, 'memberGrowth'])->name('member-growth');
-        Route::get('/commission-trends', [MlmReportController::class, 'commissionTrends'])->name('commission-trends');
-        Route::get('/pv-analytics', [MlmReportController::class, 'pvAnalytics'])->name('pv-analytics');
-        Route::get('/top-performers', [MlmReportController::class, 'topPerformers'])->name('top-performers');
-        Route::get('/commission-by-type', [MlmReportController::class, 'commissionByType'])->name('commission-by-type');
-        Route::get('/level-analysis', [MlmReportController::class, 'levelAnalysis'])->name('level-analysis');
-        Route::get('/binary-analysis', [MlmReportController::class, 'binaryAnalysis'])->name('binary-analysis');
+        // ตัวดูผังผู้บริหารทั้งระบบ (JSON) — แดชบอร์ด + หน้าผังผู้บริหาร
+        Route::get('/management-tree', [MlmReportController::class, 'managementTree'])->name('management-tree');
+        Route::get('/management-search', [MlmReportController::class, 'managementSearch'])->name('management-search');
         Route::get('/export-members', [MlmReportController::class, 'exportMembers'])->name('export-members');
+        // 👑 (2026-12-18) ผังผู้บริหารแบบเดียวกับหน้าสมาชิก — เลือกดูผังของนักธุรกิจคนไหนก็ได้
+        Route::get('/management', [\App\Http\Controllers\Admin\MlmManagementTreeController::class, 'index'])->name('management');
+        Route::get('/management/{member}/level', [\App\Http\Controllers\Admin\MlmManagementTreeController::class, 'level'])
+            ->whereNumber('member')->middleware('throttle:120,1')->name('management.level');
+        Route::get('/management/{member}/search', [\App\Http\Controllers\Admin\MlmManagementTreeController::class, 'search'])
+            ->whereNumber('member')->middleware('throttle:120,1')->name('management.search');
         Route::get('/export-commissions', [MlmReportController::class, 'exportCommissions'])->name('export-commissions');
     });
 
     // MLM Global Settings (Premium Edition)
     Route::prefix('settings')->name('settings.')->group(function () {
         Route::get('/', [MlmGlobalSettingController::class, 'index'])->name('index');
-        Route::put('/', [MlmGlobalSettingController::class, 'update'])->name('update');
         Route::post('/preview-calculation', [MlmGlobalSettingController::class, 'previewCalculation'])->name('preview-calculation');
         Route::get('/get', [MlmGlobalSettingController::class, 'getSettings'])->name('get');
         Route::post('/update-placement', [MlmGlobalSettingController::class, 'updatePlacement'])->name('update-placement');
-
-        // Unilevel Width Change & Tree Rebuild
-        Route::post('/update-width', [MlmGlobalSettingController::class, 'updateUnilevelWidth'])->name('update-width');
-        Route::get('/rebuild-status', [MlmGlobalSettingController::class, 'getRebuildStatus'])->name('rebuild-status');
-        Route::post('/cancel-rebuild', [MlmGlobalSettingController::class, 'cancelRebuild'])->name('cancel-rebuild');
-        Route::post('/start-rebuild', [MlmGlobalSettingController::class, 'startManualRebuild'])->name('start-rebuild');
-        Route::post('/preview-width-change', [MlmGlobalSettingController::class, 'previewWidthChange'])->name('preview-width-change');
+        // ปุ่มจัดเรียงผัง Unilevel ใหม่ถูกถอดออก — การจัดเรียงใหม่ไม่ตรงกับการวางตำแหน่งตอนสมัคร (ReferralShareService)
     });
 
-    // MLM Genealogy Viewer
+    // MLM Genealogy Viewer (ผังผู้บริโภค PV)
     Route::get('/genealogy', [MlmPlanController::class, 'genealogy'])->name('genealogy.index');
     Route::get('/genealogy/workflow', [MlmPlanController::class, 'genealogyWorkflow'])->name('genealogy.workflow');
+
+    // ผังผู้บริหาร (นักธุรกิจ · ค่าบริหารสายงานจาก GP) — ?member={id} เปิดที่สายของคนนั้น
+    Route::get('/genealogy/management', [MlmReportController::class, 'managementPage'])->name('genealogy.management');
 
     // MLM Bloodline Viewer (ผังสายเลือด - แสดงเส้นทางจาก root ถึงสมาชิก)
     Route::get('/genealogy/bloodline', [MlmPlanController::class, 'bloodline'])->name('genealogy.bloodline');
     Route::get('/genealogy/bloodline/workflow', [MlmPlanController::class, 'bloodlineWorkflow'])->name('genealogy.bloodline.workflow');
 
-    // MLM Placement Examples
-    Route::get('/placement-examples', function () {
-        return view('admin.mlm.placement-examples');
-    })->name('placement-examples');
+    // (2026-12-18) เอาหน้า "ตัวอย่าง Placement" ออก — เป็นกลยุทธ์วาง Binary ทั้งหมด ไม่ตรงระบบที่ใช้อยู่
 
-    // MLM Smart Calculator
-    Route::get('/calculator', function () {
-        return view('admin.mlm.calculator');
-    })->name('calculator');
-});
-
-// Academy System
-Route::prefix('academy')->name('academy.')->group(function () {
-    // Academy Settings
-    Route::prefix('settings')->name('settings.')->group(function () {
-        Route::get('/', [AcademySettingsController::class, 'index'])->name('index');
-        Route::post('/basic', [AcademySettingsController::class, 'updateBasic'])->name('update-basic');
-        Route::post('/certificate', [AcademySettingsController::class, 'updateCertificate'])->name('update-certificate');
-        Route::post('/email', [AcademySettingsController::class, 'updateEmail'])->name('update-email');
-        Route::post('/course', [AcademySettingsController::class, 'updateCourse'])->name('update-course');
-        Route::post('/instructor', [AcademySettingsController::class, 'updateInstructor'])->name('update-instructor');
-        Route::post('/toggle-active', [AcademySettingsController::class, 'toggleActive'])->name('toggle-active');
-
-        // File Uploads
-        Route::post('/upload-logo', [AcademySettingsController::class, 'uploadLogo'])->name('upload-logo');
-        Route::post('/upload-certificate-background', [AcademySettingsController::class, 'uploadCertificateBackground'])->name('upload-certificate-background');
-        Route::post('/upload-certificate-template', [AcademySettingsController::class, 'uploadCertificateTemplate'])->name('upload-certificate-template');
-
-        // Signatures
-        Route::post('/add-signature', [AcademySettingsController::class, 'addSignature'])->name('add-signature');
-        Route::delete('/remove-signature/{index}', [AcademySettingsController::class, 'removeSignature'])->name('remove-signature');
-    });
-
-    // Certificate Management (Admin)
-    Route::prefix('certificates')->name('certificates.')->group(function () {
-        Route::get('/', [CertificateManagementController::class, 'index'])->name('index');
-        Route::get('/create', [CertificateManagementController::class, 'create'])->name('create');
-        Route::post('/', [CertificateManagementController::class, 'store'])->name('store');
-        Route::get('/{id}', [CertificateManagementController::class, 'show'])->name('show');
-        Route::get('/{id}/edit', [CertificateManagementController::class, 'edit'])->name('edit');
-        Route::put('/{id}', [CertificateManagementController::class, 'update'])->name('update');
-        Route::post('/{id}/revoke', [CertificateManagementController::class, 'revoke'])->name('revoke');
-        Route::post('/{id}/restore', [CertificateManagementController::class, 'restore'])->name('restore');
-        Route::delete('/{id}', [CertificateManagementController::class, 'destroy'])->name('destroy');
-        Route::post('/bulk-generate', [CertificateManagementController::class, 'bulkGenerate'])->name('bulk-generate');
-        Route::get('/export/csv', [CertificateManagementController::class, 'export'])->name('export');
-    });
-
-    // Courses alias (redirects to certificates)
-    Route::prefix('courses')->name('courses.')->group(function () {
-        Route::get('/', [CertificateManagementController::class, 'index'])->name('index');
-    });
-});
-
-// HRM (Human Resource Management) System
-Route::prefix('hrm')->name('hrm.')->group(function () {
-    // HRM Dashboard
-    Route::get('/dashboard', [HrmDashboardController::class, 'index'])->name('dashboard');
-
-    // Employee Management
-    Route::prefix('employees')->name('employees.')->group(function () {
-        Route::get('/', [EmployeeController::class, 'index'])->name('index');
-        Route::get('/create', [EmployeeController::class, 'create'])->name('create');
-        Route::post('/', [EmployeeController::class, 'store'])->name('store');
-        Route::get('/{employee}', [EmployeeController::class, 'show'])->name('show');
-        Route::get('/{employee}/edit', [EmployeeController::class, 'edit'])->name('edit');
-        Route::put('/{employee}', [EmployeeController::class, 'update'])->name('update');
-        Route::delete('/{employee}', [EmployeeController::class, 'destroy'])->name('destroy');
-        Route::get('/export/csv', [EmployeeController::class, 'export'])->name('export');
-    });
-
-    // Department Management
-    Route::prefix('departments')->name('departments.')->group(function () {
-        Route::get('/', [DepartmentController::class, 'index'])->name('index');
-        Route::get('/create', [DepartmentController::class, 'create'])->name('create');
-        Route::post('/', [DepartmentController::class, 'store'])->name('store');
-        Route::get('/{department}', [DepartmentController::class, 'show'])->name('show');
-        Route::get('/{department}/edit', [DepartmentController::class, 'edit'])->name('edit');
-        Route::put('/{department}', [DepartmentController::class, 'update'])->name('update');
-        Route::delete('/{department}', [DepartmentController::class, 'destroy'])->name('destroy');
-    });
-
-    // Position Management (simplified routes)
-    Route::resource('positions', PositionController::class);
-
-    // Attendance Management
-    Route::prefix('attendance')->name('attendance.')->group(function () {
-        Route::get('/', [AttendanceController::class, 'index'])->name('index');
-        Route::get('/employee/{employee}', [AttendanceController::class, 'employeeReport'])->name('employee-report');
-        Route::post('/mark-absent', [AttendanceController::class, 'markAbsent'])->name('mark-absent');
-        Route::post('/bulk-import', [AttendanceController::class, 'bulkImport'])->name('bulk-import');
-    });
-
-    // Leave Management
-    Route::prefix('leave')->name('leave.')->group(function () {
-        Route::get('/', [LeaveController::class, 'index'])->name('index');
-        Route::get('/{leaveRequest}', [LeaveController::class, 'show'])->name('show');
-        Route::post('/{leaveRequest}/approve', [LeaveController::class, 'approve'])->name('approve');
-        Route::post('/{leaveRequest}/reject', [LeaveController::class, 'reject'])->name('reject');
-        Route::get('/calendar/view', [LeaveController::class, 'calendar'])->name('calendar');
-
-        // Leave Types Management
-        Route::get('/types/manage', [LeaveController::class, 'leaveTypes'])->name('types');
-        Route::get('/types/create', [LeaveController::class, 'createLeaveType'])->name('types.create');
-        Route::post('/types', [LeaveController::class, 'storeLeaveType'])->name('types.store');
-        Route::get('/types/{leaveType}/edit', [LeaveController::class, 'editLeaveType'])->name('types.edit');
-        Route::put('/types/{leaveType}', [LeaveController::class, 'updateLeaveType'])->name('types.update');
-    });
-
-    // Payroll Management
-    Route::prefix('payroll')->name('payroll.')->group(function () {
-        Route::get('/', [PayrollController::class, 'index'])->name('index');
-        Route::get('/{payroll}', [PayrollController::class, 'show'])->name('show');
-        Route::post('/generate', [PayrollController::class, 'generate'])->name('generate');
-        Route::post('/{payroll}/approve', [PayrollController::class, 'approve'])->name('approve');
-        Route::post('/{payroll}/mark-paid', [PayrollController::class, 'markAsPaid'])->name('mark-paid');
-        Route::get('/{payroll}/payslip', [PayrollController::class, 'downloadPayslip'])->name('payslip');
-        Route::post('/bulk-approve', [PayrollController::class, 'bulkApprove'])->name('bulk-approve');
-        Route::get('/export/csv', [PayrollController::class, 'export'])->name('export');
-    });
-
-    // Performance Management
-    Route::prefix('performance')->name('performance.')->group(function () {
-        // Performance Reviews
-        Route::resource('reviews', PerformanceReviewController::class);
-
-        // Performance Goals
-        Route::resource('goals', PerformanceGoalController::class);
-
-        // Performance Templates
-        Route::resource('templates', PerformanceTemplateController::class);
-    });
-
-    // Recruitment Management
-    Route::prefix('recruitment')->name('recruitment.')->group(function () {
-        // Job Postings
-        Route::resource('jobs', JobPostingController::class);
-
-        // Job Applications
-        Route::resource('applications', JobApplicationController::class);
-    });
-
-    // Training Management
-    Route::prefix('training')->name('training.')->group(function () {
-        // Training Courses
-        Route::resource('courses', TrainingCourseController::class);
-
-        // Training Enrollments (also accessible as schedules)
-        Route::resource('enrollments', TrainingEnrollmentController::class);
-
-        // Alias for schedules (maps to enrollments)
-        Route::get('/schedules', [TrainingEnrollmentController::class, 'index'])->name('schedules');
-    });
-});
-
-/*
-|--------------------------------------------------------------------------
-| Accounting System Routes
-|--------------------------------------------------------------------------
-*/
-Route::prefix('accounting')->name('accounting.')->group(function () {
-    // Dashboard
-    Route::get('/', [AccountingDashboardController::class, 'index'])->name('dashboard');
-    Route::get('/setup', [AccountingDashboardController::class, 'setup'])->name('setup');
-    Route::post('/setup', [AccountingDashboardController::class, 'saveSetup'])->name('setup.save');
-
-    // Invoices
-    Route::resource('invoices', InvoiceController::class);
-    Route::post('invoices/{invoice}/items', [InvoiceController::class, 'addItem'])->name('invoices.items.add');
-    Route::delete('invoices/{invoice}/items/{item}', [InvoiceController::class, 'removeItem'])->name('invoices.items.remove');
-    Route::post('invoices/{invoice}/payments', [InvoiceController::class, 'recordPayment'])->name('invoices.payments');
-    Route::get('invoices/{invoice}/pdf', [InvoiceController::class, 'downloadPdf'])->name('invoices.pdf');
-    Route::post('invoices/{invoice}/send', [InvoiceController::class, 'sendEmail'])->name('invoices.send');
-
-    // Expenses
-    Route::resource('expenses', ExpenseController::class);
-    Route::post('expenses/{expense}/items', [ExpenseController::class, 'addItem'])->name('expenses.items.add');
-    Route::delete('expenses/{expense}/items/{item}', [ExpenseController::class, 'removeItem'])->name('expenses.items.remove');
-    Route::post('expenses/{expense}/payments', [ExpenseController::class, 'recordPayment'])->name('expenses.payments');
-
-    // Contacts (Customers & Vendors)
-    Route::resource('contacts', ContactController::class);
-    Route::get('contacts/{contact}/statement', [ContactController::class, 'statement'])->name('contacts.statement');
-
-    // Products & Services
-    Route::resource('products', ProductController::class);
-    Route::post('products/bulk-import', [ProductController::class, 'bulkImport'])->name('products.bulk-import');
-
-    // Reports
-    Route::prefix('reports')->name('reports.')->group(function () {
-        Route::get('/', [ReportController::class, 'index'])->name('index');
-        Route::get('/profit-loss', [ReportController::class, 'profitLoss'])->name('profit-loss');
-        Route::get('/balance-sheet', [ReportController::class, 'balanceSheet'])->name('balance-sheet');
-        Route::get('/cash-flow', [ReportController::class, 'cashFlow'])->name('cash-flow');
-        Route::get('/sales', [ReportController::class, 'sales'])->name('sales');
-        Route::get('/expenses', [ReportController::class, 'expenses'])->name('expenses');
-        Route::get('/tax', [ReportController::class, 'tax'])->name('tax');
-    });
-
-    // FlowAccount Integration
-    Route::prefix('flowaccount')->name('flowaccount.')->group(function () {
-        // Dashboard และหน้าหลัก
-        Route::get('/', [FlowAccountController::class, 'index'])->name('index');
-
-        // การเชื่อมต่อ OAuth
-        Route::get('/connect', [FlowAccountController::class, 'showConnectForm'])->name('connect.form');
-        Route::post('/connect', [FlowAccountController::class, 'connect'])->name('connect');
-        Route::get('/callback', [FlowAccountController::class, 'callback'])->name('callback');
-        Route::post('/disconnect', [FlowAccountController::class, 'disconnect'])->name('disconnect');
-        Route::get('/test', [FlowAccountController::class, 'testConnection'])->name('test');
-
-        // การตั้งค่า
-        Route::get('/settings', [FlowAccountController::class, 'settings'])->name('settings');
-        Route::post('/settings', [FlowAccountController::class, 'saveSettings'])->name('settings.save');
-
-        // การซิงค์ข้อมูล
-        Route::post('/sync', [FlowAccountController::class, 'sync'])->name('sync');
-        Route::post('/sync/{type}', [FlowAccountController::class, 'syncType'])->name('sync.type');
-
-        // ประวัติการซิงค์
-        Route::get('/logs', [FlowAccountController::class, 'syncLogs'])->name('logs');
-        Route::post('/logs/clear', [FlowAccountController::class, 'clearLogs'])->name('logs.clear');
-
-        // สถิติ
-        Route::get('/stats', [FlowAccountController::class, 'getStats'])->name('stats');
-
-        // ดึงข้อมูลจาก FlowAccount API
-        Route::get('/fetch/{endpoint}', [FlowAccountController::class, 'fetchFromFlowAccount'])->name('fetch');
-    });
-});
-
-// POS Management
-Route::prefix('pos')->name('pos.')->group(function () {
-    // Dashboard
-    Route::get('/', [PosDashboardController::class, 'index'])->name('dashboard');
-    Route::get('/analytics', [PosDashboardController::class, 'analytics'])->name('analytics');
-    Route::get('/sales-chart', [PosDashboardController::class, 'salesChart'])->name('sales-chart');
-
-    // Devices Management
-    Route::resource('devices', PosDeviceController::class);
-    Route::post('devices/{device}/regenerate-license', [PosDeviceController::class, 'regenerateLicenseKey'])->name('devices.regenerate-license');
-    Route::post('devices/{device}/toggle-status', [PosDeviceController::class, 'toggleStatus'])->name('devices.toggle-status');
-    Route::post('devices/{device}/extend-subscription', [PosDeviceController::class, 'extendSubscription'])->name('devices.extend-subscription');
-    Route::post('devices/{device}/suspend', [PosDeviceController::class, 'suspend'])->name('devices.suspend');
-    Route::post('devices/{device}/reactivate', [PosDeviceController::class, 'reactivate'])->name('devices.reactivate');
-    Route::post('devices/{device}/force-offline', [PosDeviceController::class, 'forceOffline'])->name('devices.force-offline');
-    Route::get('devices-export', [PosDeviceController::class, 'export'])->name('devices.export');
-
-    // Transactions Management
-    Route::get('transactions', [PosTransactionController::class, 'index'])->name('transactions.index');
-    Route::get('transactions/{transaction}', [PosTransactionController::class, 'show'])->name('transactions.show');
-    Route::post('transactions/{transaction}/refund', [PosTransactionController::class, 'refund'])->name('transactions.refund');
-    Route::post('transactions/{transaction}/void', [PosTransactionController::class, 'void'])->name('transactions.void');
-    Route::get('transactions/{transaction}/receipt', [PosTransactionController::class, 'receipt'])->name('transactions.receipt');
-    Route::get('transactions/{transaction}/print', [PosTransactionController::class, 'printReceipt'])->name('transactions.print');
-    Route::get('transactions-export', [PosTransactionController::class, 'export'])->name('transactions.export');
-    Route::get('transactions-analytics', [PosTransactionController::class, 'analytics'])->name('transactions.analytics');
-
-    // Advertisements Management
-    Route::resource('advertisements', PosAdvertisementController::class);
-    Route::post('advertisements/{advertisement}/toggle-status', [PosAdvertisementController::class, 'toggleStatus'])->name('advertisements.toggle-status');
-    Route::post('advertisements/reorder', [PosAdvertisementController::class, 'reorder'])->name('advertisements.reorder');
-    Route::get('advertisements/{advertisement}/preview', [PosAdvertisementController::class, 'preview'])->name('advertisements.preview');
-    Route::post('advertisements/{advertisement}/duplicate', [PosAdvertisementController::class, 'duplicate'])->name('advertisements.duplicate');
-    Route::get('advertisements-analytics', [PosAdvertisementController::class, 'analytics'])->name('advertisements.analytics');
-
-    // Label Printing Management
-    Route::prefix('labels')->name('labels.')->group(function () {
-        // Dashboard
-        Route::get('/', [PosLabelController::class, 'index'])->name('index');
-
-        // Product Label Printing
-        Route::get('/print-product', [PosLabelController::class, 'printProductLabels'])->name('print-product');
-
-        // Shipping Label Printing
-        Route::get('/print-shipping', [PosLabelController::class, 'printShippingLabel'])->name('print-shipping');
-        Route::get('/print-shipping/{transaction}', [PosLabelController::class, 'printShippingLabel'])->name('print-shipping.transaction');
-
-        // Preview Page (แสดงฉลากสำหรับพิมพ์)
-        Route::get('/preview', [PosLabelController::class, 'showPreview'])->name('preview');
-
-        // Template Management (จัดการ Templates)
-        Route::prefix('templates')->name('templates.')->group(function () {
-            Route::get('/', [PosLabelController::class, 'listTemplates'])->name('index');
-            Route::get('/create', [PosLabelController::class, 'createTemplate'])->name('create');
-            Route::post('/', [PosLabelController::class, 'storeTemplate'])->name('store');
-            Route::get('/{template}/edit', [PosLabelController::class, 'editTemplate'])->name('edit');
-            Route::get('/{template}/designer', [PosLabelController::class, 'designerTemplate'])->name('designer');
-            Route::put('/{template}', [PosLabelController::class, 'updateTemplate'])->name('update');
-            Route::delete('/{template}', [PosLabelController::class, 'destroyTemplate'])->name('destroy');
-            Route::post('/{template}/duplicate', [PosLabelController::class, 'duplicateTemplate'])->name('duplicate');
-        });
-
-        // API endpoints
-        Route::get('/api/products', [PosLabelController::class, 'getProducts'])->name('api.products');
-        Route::get('/api/search-products', [PosLabelController::class, 'searchProducts'])->name('api.search-products');
-        Route::post('/api/preview', [PosLabelController::class, 'preview'])->name('api.preview');
-        Route::post('/api/print', [PosLabelController::class, 'print'])->name('api.print');
-        Route::post('/api/print-shipping/{transaction}', [PosLabelController::class, 'printShippingFromTransaction'])->name('api.print-shipping');
-        Route::get('/api/templates', [PosLabelController::class, 'getTemplates'])->name('api.templates');
-        Route::get('/api/paper-sizes', [PosLabelController::class, 'getPaperSizes'])->name('api.paper-sizes');
-        Route::post('/api/batch-session', [PosLabelController::class, 'createBatchSession'])->name('api.batch-session');
-
-        // Print History
-        Route::get('/history', [PosLabelController::class, 'history'])->name('history');
-        Route::get('/history/{print}', [PosLabelController::class, 'show'])->name('show');
-        Route::delete('/history/{print}', [PosLabelController::class, 'destroy'])->name('destroy');
-    });
-});
-
-// Theme Management
-Route::prefix('themes')->name('themes.')->group(function () {
-    Route::get('/', [ThemeController::class, 'index'])->name('index');
-    Route::get('/builder/{id?}', [ThemeController::class, 'builder'])->name('builder');
-    Route::post('/', [ThemeController::class, 'store'])->name('store');
-    Route::put('/{id}', [ThemeController::class, 'update'])->name('update');
-    Route::delete('/{id}', [ThemeController::class, 'destroy'])->name('destroy');
-    Route::post('/{id}/duplicate', [ThemeController::class, 'duplicate'])->name('duplicate');
-    Route::post('/preset/{presetId}', [ThemeController::class, 'createFromPreset'])->name('create-from-preset');
-    Route::post('/{id}/preview', [ThemeController::class, 'uploadPreview'])->name('upload-preview');
-    Route::get('/{id}/statistics', [ThemeController::class, 'statistics'])->name('statistics');
-    Route::get('/{id}/export', [ThemeController::class, 'export'])->name('export');
-    Route::post('/import', [ThemeController::class, 'import'])->name('import');
-    Route::post('/initialize', [ThemeController::class, 'initialize'])->name('initialize');
-    Route::post('/{id}/set-default', [ThemeController::class, 'setDefault'])->name('set-default');
-    Route::post('/{id}/toggle-active', [ThemeController::class, 'toggleActive'])->name('toggle-active');
+    // เครื่องคิดเลขคอม PV — อัตราต่อชั้น/เพดานจากค่าตั้งจริง
+    Route::get('/calculator', [MlmGlobalSettingController::class, 'calculator'])->name('calculator');
 });
 
 // Icon Management
@@ -2245,6 +1505,7 @@ Route::prefix('crypto')->name('crypto.')->group(function () {
     // Withdrawal actions
     Route::post('/withdrawals/{id}/approve', [CryptoManagementController::class, 'approveWithdrawal'])->name('withdrawals.approve');
     Route::post('/withdrawals/{id}/reject', [CryptoManagementController::class, 'rejectWithdrawal'])->name('withdrawals.reject');
+    Route::post('/withdrawals/{id}/resolve', [CryptoManagementController::class, 'resolveSendReview'])->whereNumber('id')->name('withdrawals.resolve');
 
     // Transaction Monitor
     Route::get('/transactions', [CryptoManagementController::class, 'transactions'])->name('transactions');
@@ -2303,6 +1564,13 @@ Route::prefix('tpix')->name('tpix.')->group(function () {
     Route::get('/transactions', [TPIXController::class, 'transactions'])->name('transactions');
     Route::get('/transactions/{id}', [TPIXController::class, 'transactionDetails'])->name('transactions.details');
 
+    // 🪙 (2026-10-31) คิวถอน TPIX — แอดมินโอนเหรียญเองแล้วบันทึก tx hash หรือปฏิเสธพร้อมคืนยอด
+    Route::prefix('withdrawals')->name('withdrawals.')->group(function () {
+        Route::get('/', [\App\Http\Controllers\Admin\TpixWithdrawalAdminController::class, 'index'])->name('index');
+        Route::post('/{id}/confirm', [\App\Http\Controllers\Admin\TpixWithdrawalAdminController::class, 'confirm'])->whereNumber('id')->name('confirm');
+        Route::post('/{id}/reject', [\App\Http\Controllers\Admin\TpixWithdrawalAdminController::class, 'reject'])->whereNumber('id')->name('reject');
+    });
+
     // Settings
     Route::get('/settings', [TPIXController::class, 'settings'])->name('settings');
     Route::put('/settings', [TPIXController::class, 'updateSettings'])->name('update-settings');
@@ -2311,10 +1579,24 @@ Route::prefix('tpix')->name('tpix.')->group(function () {
     Route::get('/check-connection', [TPIXController::class, 'checkConnection'])->name('check-connection');
 });
 
+// 🪙 (2026-10-13) รับชำระด้วยเหรียญ TPIX (เชน 4289) — ตั้งค่า + รายการชำระ + ตรวจซ้ำบนเชน
+Route::prefix('tpix-pay')->name('tpix-pay.')->group(function () {
+    Route::get('/', [\App\Http\Controllers\Admin\TpixPayAdminController::class, 'index'])->name('index');
+    // 📊 (2026-10-16) รายงาน + กราฟ + ส่งออก CSV
+    Route::get('/reports', [\App\Http\Controllers\Admin\TpixPayAdminController::class, 'reports'])->name('reports');
+    Route::get('/export', [\App\Http\Controllers\Admin\TpixPayAdminController::class, 'export'])->middleware('throttle:10,1,admin-tpix-export')->name('export');
+    Route::post('/settings', [\App\Http\Controllers\Admin\TpixPayAdminController::class, 'update'])->name('update');
+    Route::post('/{id}/recheck', [\App\Http\Controllers\Admin\TpixPayAdminController::class, 'recheck'])->whereNumber('id')->middleware('throttle:30,1,admin-tpix-recheck')->name('recheck');
+    Route::post('/{id}/approve', [\App\Http\Controllers\Admin\TpixPayAdminController::class, 'approve'])->whereNumber('id')->middleware('throttle:30,1,admin-tpix-approve')->name('approve');
+});
+
 // TPIX Token Management
 Route::prefix('tokens')->name('tokens.')->group(function () {
     // Token List & Overview
     Route::get('/', [TokenManagementController::class, 'index'])->name('index');
+    // นำเข้าจาก CoinMarketCap (ต้องอยู่ก่อน /{id})
+    Route::get('/import-cmc', [TokenManagementController::class, 'showImportCMC'])->name('import-cmc');
+    Route::post('/import-cmc', [TokenManagementController::class, 'importFromCMC'])->name('import-cmc.store');
     Route::get('/{id}', [TokenManagementController::class, 'show'])->name('show');
 
     // Token Approval & Verification
@@ -2335,14 +1617,6 @@ Route::prefix('tokens')->name('tokens.')->group(function () {
     // CoinMarketCap Integration
     Route::post('/{id}/sync-cmc', [TokenManagementController::class, 'syncWithCMC'])->name('sync-cmc');
     Route::post('/{id}/link-cmc', [TokenManagementController::class, 'linkCMC'])->name('link-cmc');
-    Route::get('/{id}/cmc-logs', [TokenManagementController::class, 'cmcLogs'])->name('cmc-logs');
-
-    // Import from CoinMarketCap
-    Route::get('/import-cmc', [TokenManagementController::class, 'showImportCMC'])->name('import-cmc');
-    Route::post('/import-cmc', [TokenManagementController::class, 'importFromCMC'])->name('import-cmc.store');
-
-    // Control Actions History
-    Route::get('/{id}/control-actions', [TokenManagementController::class, 'controlActions'])->name('control-actions');
 
     // Token Settings
     Route::get('/{id}/edit', [TokenManagementController::class, 'edit'])->name('edit');
@@ -2403,15 +1677,64 @@ Route::prefix('app-banners')->name('app-banners.')->group(function () {
 });
 
 // =====================================================
-// 💰 (2026-09-26) ส่วนแบ่งรายได้ & GP — โปรฯ GP ฟรี / GP มาตรฐาน / GP ตลาดสด / ส่วนแบ่งไรเดอร์ / VAT / ค่าแนะนำ
+// 💰 (2026-09-26) ส่วนแบ่งรายได้ & GP — แคมเปญฟรีค่า GP / GP มาตรฐาน / ส่วนแบ่งไรเดอร์ / VAT / ค่าแนะนำ
 //    ทุกการแก้บันทึกประวัติ (accounting_activity_logs) · ตัวจำลองใช้ PricingEngine ตัวจริง
 // =====================================================
+// 🧾 (2026-12-19) คำขอใบกำกับภาษีของร้านที่จด VAT — VAT ที่แพลตฟอร์มชำระแทนร้าน
+Route::prefix('tax-invoices')->name('tax-invoices.')->group(function () {
+    Route::get('/', [\App\Http\Controllers\Admin\TaxInvoiceRequestController::class, 'index'])->name('index');
+    Route::get('/{taxInvoice}', [\App\Http\Controllers\Admin\TaxInvoiceRequestController::class, 'show'])->name('show');
+    Route::post('/{taxInvoice}/issue', [\App\Http\Controllers\Admin\TaxInvoiceRequestController::class, 'issue'])->name('issue');
+    Route::post('/{taxInvoice}/reject', [\App\Http\Controllers\Admin\TaxInvoiceRequestController::class, 'reject'])->name('reject');
+});
+
 Route::prefix('pricing')->name('pricing.')->group(function () {
     Route::get('/settings', [\App\Http\Controllers\Admin\PricingSettingsController::class, 'index'])->name('settings');
     Route::post('/settings', [\App\Http\Controllers\Admin\PricingSettingsController::class, 'update'])->name('settings.update');
     Route::post('/simulate', [\App\Http\Controllers\Admin\PricingSettingsController::class, 'simulate'])
         ->middleware('throttle:120,1,admin-pricing-simulate')
         ->name('simulate');
+
+    // (2026-12-16) แบ่งค่า GP: แพลตฟอร์ม / CEO / ฝ่ายบริหาร / ผังบริหารสายงาน + กระเป๋ากลาง
+    Route::get('/gp-split', [\App\Http\Controllers\Admin\GpSplitSettingsController::class, 'index'])->name('gp-split');
+    Route::post('/gp-split', [\App\Http\Controllers\Admin\GpSplitSettingsController::class, 'update'])->name('gp-split.update');
+    // (2026-12-23) ย้าย/ปล่อยเขตที่คนยังไม่ได้รับอนุมัติถืออยู่
+    Route::post('/gp-split/zones', [\App\Http\Controllers\Admin\GpSplitSettingsController::class, 'reassignZones'])
+        ->middleware('throttle:60,1,admin-gp-split-zones')
+        ->name('gp-split.zones');
+    // (2026-12-18) ประวัติส่วนแบ่ง GP ทั้งหมด — กรอง/แบ่งหน้า · ?export=csv = ส่งออก CSV
+    Route::get('/gp-split/payouts', [\App\Http\Controllers\Admin\GpSplitSettingsController::class, 'payouts'])->name('gp-split.payouts');
+    // (2026-12-23) กองคีย์แมนรายอำเภอ — ออเดอร์ในเขต GP และใครได้ รวมกันเท่ากองพอดี
+    Route::get('/gp-split/zone-totals', [\App\Http\Controllers\Admin\GpSplitSettingsController::class, 'zoneTotals'])->name('gp-split.zone-totals');
+    // (2026-12-18) ช่องค้นหาผู้ใช้สำหรับเลือก CEO / ฝ่ายบริหาร (ชื่อ/อีเมล/เบอร์/รหัสสมาชิก/ไอดี) — JSON สูงสุด 10 คน
+    Route::get('/gp-split/users', [\App\Http\Controllers\Admin\GpSplitSettingsController::class, 'searchUsers'])
+        ->middleware('throttle:120,1,admin-gp-split-users')
+        ->name('gp-split.users');
+});
+
+// =====================================================
+// 🎥 (2026-12-16) ไลฟ์สดขายของ — สวิตช์เปิด/ปิด, Cloudflare Stream, ขีดจำกัด, ค่าบริการส่งต่อ, สั่งจบไลฟ์
+// =====================================================
+Route::prefix('live')->name('live.')->group(function () {
+    Route::get('/', [\App\Http\Controllers\Admin\LiveAdminController::class, 'index'])->name('index');
+    Route::post('/settings', [\App\Http\Controllers\Admin\LiveAdminController::class, 'update'])->name('update');
+    Route::post('/{session}/end', [\App\Http\Controllers\Admin\LiveAdminController::class, 'end'])->whereNumber('session')->name('end');
+});
+
+// =====================================================
+// 🎁 ทิป & สติ๊กเกอร์ของขวัญ (2026-12-19) — ค่าตั้ง · แคตตาล็อก · สมุดบัญชีการส่ง
+// =====================================================
+Route::prefix('gifts')->name('gifts.')->controller(\App\Http\Controllers\Admin\GiftAdminController::class)->group(function () {
+    Route::get('/', 'index')->name('index');
+    Route::post('/settings', 'updateSettings')->name('settings.update');
+    Route::post('/items', 'storeItem')->name('items.store');
+    Route::put('/items/{item}', 'updateItem')->whereNumber('item')->name('items.update');
+    Route::delete('/items/{item}', 'destroyItem')->whereNumber('item')->name('items.destroy');
+    // 🏅 ของแต่งเกียรติยศ (2026-12-20) — แคตตาล็อก · ใครมีอะไร · เพิกถอน (ลบ/ปิดขายใช้ items.destroy เดิม)
+    Route::get('/cosmetics', 'cosmetics')->name('cosmetics.index');
+    Route::post('/cosmetics', 'storeCosmetic')->name('cosmetics.store');
+    Route::put('/cosmetics/{item}', 'updateCosmetic')->whereNumber('item')->name('cosmetics.update');
+    Route::post('/cosmetics/owned/{cosmetic}/revoke', 'revokeCosmetic')->whereNumber('cosmetic')->name('cosmetics.revoke');
 });
 
 // =====================================================
@@ -2419,25 +1742,6 @@ Route::prefix('pricing')->name('pricing.')->group(function () {
 // แอพเป็น Standalone - การตั้งค่าอยู่ในแอพโดยตรง
 // =====================================================
 // Route::prefix('app-management')->name('app-management.')->group(function () { ... });
-
-// Viral Trend Detection Routes (ยังใช้อยู่)
-Route::prefix('trends')->name('trends.')->group(function () {
-    Route::get('/', [TrendManagementController::class, 'index'])->name('index');
-    Route::get('/keywords', [TrendManagementController::class, 'keywords'])->name('keywords');
-    Route::get('/{trend}', [TrendManagementController::class, 'show'])->name('show');
-    Route::post('/{trend}/generate-content', [TrendManagementController::class, 'generateContent'])->name('generate-content');
-
-    // Trend Sources Management
-    Route::prefix('sources')->name('sources.')->group(function () {
-        Route::get('/', [TrendManagementController::class, 'sources'])->name('index');
-        Route::get('/create', [TrendManagementController::class, 'createSource'])->name('create');
-        Route::post('/', [TrendManagementController::class, 'storeSource'])->name('store');
-        Route::get('/{source}/edit', [TrendManagementController::class, 'editSource'])->name('edit');
-        Route::put('/{source}', [TrendManagementController::class, 'updateSource'])->name('update');
-        Route::delete('/{source}', [TrendManagementController::class, 'deleteSource'])->name('delete');
-        Route::post('/{source}/test-scrape', [TrendManagementController::class, 'testScrape'])->name('test-scrape');
-    });
-});
 
 // Video Reward System Admin
 Route::prefix('video-rewards')->name('video-rewards.')->group(function () {
@@ -2469,88 +1773,6 @@ Route::prefix('video-rewards')->name('video-rewards.')->group(function () {
     Route::put('/exchange-rates/{rateId}', [VideoRewardAdminController::class, 'updateExchangeRate'])->name('exchange-rates.update');
 });
 
-// Page Builder (Homepage/Wiki Builder)
-Route::prefix('page-builder')->name('page-builder.')->group(function () {
-    // Page Management
-    Route::get('/', [PageBuilderController::class, 'index'])->name('index');
-    Route::get('/create', [PageBuilderController::class, 'create'])->name('create');
-    Route::post('/', [PageBuilderController::class, 'store'])->name('store');
-    Route::get('/{page}/edit', [PageBuilderController::class, 'edit'])->name('edit');
-    Route::put('/{page}', [PageBuilderController::class, 'update'])->name('update');
-    Route::delete('/{page}', [PageBuilderController::class, 'destroy'])->name('destroy');
-    Route::post('/{page}/duplicate', [PageBuilderController::class, 'duplicate'])->name('duplicate');
-    Route::post('/{page}/toggle-active', [PageBuilderController::class, 'toggleActive'])->name('toggle-active');
-    Route::post('/{page}/reorder-sections', [PageBuilderController::class, 'reorderSections'])->name('reorder-sections');
-    Route::get('/{page}/preview', [PageBuilderController::class, 'preview'])->name('preview');
-
-    // Section Management
-    Route::prefix('{page}/sections')->name('sections.')->group(function () {
-        Route::post('/', [PageBuilderSectionController::class, 'store'])->name('store');
-        Route::post('/from-template/{template}', [PageBuilderSectionController::class, 'createFromTemplate'])->name('from-template');
-    });
-
-    Route::prefix('sections/{section}')->name('sections.')->group(function () {
-        Route::get('/edit', [PageBuilderSectionController::class, 'edit'])->name('edit');
-        Route::put('/', [PageBuilderSectionController::class, 'update'])->name('update');
-        Route::delete('/', [PageBuilderSectionController::class, 'destroy'])->name('destroy');
-        Route::post('/duplicate', [PageBuilderSectionController::class, 'duplicate'])->name('duplicate');
-        Route::post('/move-up', [PageBuilderSectionController::class, 'moveUp'])->name('move-up');
-        Route::post('/move-down', [PageBuilderSectionController::class, 'moveDown'])->name('move-down');
-        Route::post('/toggle-visibility', [PageBuilderSectionController::class, 'toggleVisibility'])->name('toggle-visibility');
-        Route::post('/toggle-active', [PageBuilderSectionController::class, 'toggleActive'])->name('toggle-active');
-    });
-});
-
-// Homepage Manager - Visual Page Builder สำหรับหน้าแรก
-Route::prefix('homepage-manager')->name('homepage-manager.')->group(function () {
-    // หน้าหลัก Visual Editor
-    Route::get('/', [HomepageManagerController::class, 'index'])->name('index');
-    Route::get('/preview', [HomepageManagerController::class, 'preview'])->name('preview');
-
-    // หน้า Templates Gallery (UI)
-    Route::get('/templates', [HomepageManagerController::class, 'templatesIndex'])->name('templates.index');
-    Route::get('/templates/{template}/preview', [HomepageManagerController::class, 'previewTemplate'])->name('templates.preview');
-
-    // หน้าจัดการ Sections (UI)
-    Route::get('/sections', [HomepageManagerController::class, 'sectionsIndex'])->name('sections.index');
-
-    // API สำหรับดึงข้อมูล
-    Route::get('/sections/data', [HomepageManagerController::class, 'getSections'])->name('sections.data');
-    Route::get('/api/templates', [HomepageManagerController::class, 'getTemplates'])->name('templates.get');
-
-    // Section Management
-    Route::post('/sections', [HomepageManagerController::class, 'storeSection'])->name('sections.store');
-    Route::put('/sections/{section}', [HomepageManagerController::class, 'updateSection'])->name('sections.update');
-    Route::delete('/sections/{section}', [HomepageManagerController::class, 'destroySection'])->name('sections.destroy');
-    Route::post('/sections/{section}/toggle', [HomepageManagerController::class, 'toggleSection'])->name('sections.toggle');
-    Route::post('/sections/{section}/duplicate', [HomepageManagerController::class, 'duplicateSection'])->name('sections.duplicate');
-    Route::post('/sections/reorder', [HomepageManagerController::class, 'reorderSections'])->name('sections.reorder');
-
-    // Element Management
-    Route::post('/sections/{section}/elements', [HomepageManagerController::class, 'storeElement'])->name('elements.store');
-    Route::put('/elements/{element}', [HomepageManagerController::class, 'updateElement'])->name('elements.update');
-    Route::delete('/elements/{element}', [HomepageManagerController::class, 'destroyElement'])->name('elements.destroy');
-    Route::post('/elements/{element}/duplicate', [HomepageManagerController::class, 'duplicateElement'])->name('elements.duplicate');
-    Route::post('/sections/{section}/elements/reorder', [HomepageManagerController::class, 'reorderElements'])->name('elements.reorder');
-
-    // Template Management
-    Route::post('/templates/{template}/import', [HomepageManagerController::class, 'importTemplate'])->name('templates.import');
-    Route::post('/templates/save', [HomepageManagerController::class, 'saveAsTemplate'])->name('templates.save');
-
-    // Import/Export
-    Route::get('/export', [HomepageManagerController::class, 'export'])->name('export');
-    Route::post('/import', [HomepageManagerController::class, 'import'])->name('import');
-
-    // Media Upload
-    Route::post('/upload', [HomepageManagerController::class, 'uploadImage'])->name('upload');
-
-    // Clear All
-    Route::post('/clear', [HomepageManagerController::class, 'clearAll'])->name('clear');
-
-    // Save All Sections
-    Route::post('/save-all', [HomepageManagerController::class, 'saveAll'])->name('save-all');
-});
-
 // Hotel Owner Management (Super Admin)
 Route::prefix('hotel-owners')->name('hotel-owners.')->group(function () {
     // Web routes (return views)
@@ -2570,98 +1792,9 @@ Route::prefix('hotel-owners')->name('hotel-owners.')->group(function () {
     Route::get('/api/statistics', [HotelOwnerController::class, 'statistics'])->name('api.statistics');
 });
 
-// Hotel Management API (Super Admin) - Provides additional endpoints for hotel management
-// Note: These routes extend the main hotels routes defined above (line 1069)
-Route::prefix('hotels')->name('hotels.api.')->group(function () {
-    Route::get('/statistics', [SuperAdminHotelController::class, 'statistics'])->name('statistics');
-    Route::get('/cities', [SuperAdminHotelController::class, 'getCities'])->name('cities');
-    Route::get('/available-owners', [SuperAdminHotelController::class, 'getAvailableOwners'])->name('available-owners');
-    Route::patch('/{id}/toggle-active', [SuperAdminHotelController::class, 'toggleActive'])->name('toggle-active');
-    Route::patch('/{id}/toggle-featured', [SuperAdminHotelController::class, 'toggleFeatured'])->name('toggle-featured');
-    Route::delete('/{id}/gallery-image', [SuperAdminHotelController::class, 'removeGalleryImage'])->name('remove-gallery-image');
-});
-
-// System Reset (Super Admin Only)
-Route::prefix('system-reset')->name('system-reset.')->group(function () {
-    Route::get('/', [SystemResetController::class, 'index'])->name('index');
-    Route::post('/reset', [SystemResetController::class, 'reset'])->name('reset');
-    Route::get('/statistics', [SystemResetController::class, 'getStatistics'])->name('statistics');
-    Route::get('/logs', [SystemResetController::class, 'getLogs'])->name('logs');
-    Route::get('/logs/{id}', [SystemResetController::class, 'showLog'])->name('show');
-});
-
-// API Management - จัดการ API endpoints และ API keys
-Route::prefix('api-management')->name('api-management.')->group(function () {
-
-    // API Endpoints Management
-    Route::prefix('endpoints')->name('endpoints.')->group(function () {
-        Route::get('/', [ApiEndpointController::class, 'index'])->name('index');
-        Route::get('/create', [ApiEndpointController::class, 'create'])->name('create');
-        Route::post('/', [ApiEndpointController::class, 'store'])->name('store');
-        Route::get('/{apiEndpoint}', [ApiEndpointController::class, 'show'])->name('show');
-        Route::get('/{apiEndpoint}/edit', [ApiEndpointController::class, 'edit'])->name('edit');
-        Route::put('/{apiEndpoint}', [ApiEndpointController::class, 'update'])->name('update');
-        Route::delete('/{apiEndpoint}', [ApiEndpointController::class, 'destroy'])->name('destroy');
-        Route::post('/{apiEndpoint}/toggle-status', [ApiEndpointController::class, 'toggleStatus'])->name('toggle-status');
-        Route::get('/{apiEndpoint}/analytics', [ApiEndpointController::class, 'analytics'])->name('analytics');
-    });
-
-    // API Keys Management
-    Route::prefix('keys')->name('keys.')->group(function () {
-        Route::get('/', [ApiKeyController::class, 'index'])->name('index');
-        Route::get('/create', [ApiKeyController::class, 'create'])->name('create');
-        Route::post('/', [ApiKeyController::class, 'store'])->name('store');
-        Route::get('/{apiKey}', [ApiKeyController::class, 'show'])->name('show');
-        Route::get('/{apiKey}/edit', [ApiKeyController::class, 'edit'])->name('edit');
-        Route::put('/{apiKey}', [ApiKeyController::class, 'update'])->name('update');
-        Route::delete('/{apiKey}', [ApiKeyController::class, 'destroy'])->name('destroy');
-        Route::post('/{apiKey}/toggle-status', [ApiKeyController::class, 'toggleStatus'])->name('toggle-status');
-        Route::post('/{apiKey}/reset-usage', [ApiKeyController::class, 'resetUsage'])->name('reset-usage');
-        Route::get('/{apiKey}/analytics', [ApiKeyController::class, 'analytics'])->name('analytics');
-    });
-});
-
 // ========================================
 // SMART SLIDER PRO SYSTEM
 // ========================================
-
-Route::prefix('smart-sliders')->name('smart-sliders.')->group(function () {
-    // Main slider management
-    Route::get('/', [SmartSliderController::class, 'index'])->name('index');
-    Route::get('/create', [SmartSliderController::class, 'create'])->name('create');
-    Route::post('/', [SmartSliderController::class, 'store'])->name('store');
-    Route::get('/{smartSlider}/edit', [SmartSliderController::class, 'edit'])->name('edit');
-    Route::put('/{smartSlider}', [SmartSliderController::class, 'update'])->name('update');
-    Route::delete('/{smartSlider}', [SmartSliderController::class, 'destroy'])->name('destroy');
-
-    // Slider operations
-    Route::post('/{smartSlider}/duplicate', [SmartSliderController::class, 'duplicate'])->name('duplicate');
-    Route::post('/{smartSlider}/toggle-publish', [SmartSliderController::class, 'togglePublish'])->name('toggle-publish');
-    Route::get('/{smartSlider}/export', [SmartSliderController::class, 'export'])->name('export');
-    Route::post('/import', [SmartSliderController::class, 'import'])->name('import');
-    Route::get('/{smartSlider}/analytics', [SmartSliderController::class, 'analytics'])->name('analytics');
-
-    // Slide management
-    Route::post('/{slider}/slides', [SmartSlideController::class, 'store'])->name('slides.store');
-    Route::put('/slides/{slide}', [SmartSlideController::class, 'update'])->name('slides.update');
-    Route::delete('/slides/{slide}', [SmartSlideController::class, 'destroy'])->name('slides.destroy');
-    Route::post('/slides/{slide}/duplicate', [SmartSlideController::class, 'duplicate'])->name('slides.duplicate');
-    Route::post('/{slider}/slides/reorder', [SmartSlideController::class, 'reorder'])->name('slides.reorder');
-
-    // Media uploads
-    Route::post('/slides/upload-background', [SmartSlideController::class, 'uploadBackground'])->name('slides.upload-background');
-    Route::post('/slides/upload-video', [SmartSlideController::class, 'uploadVideo'])->name('slides.upload-video');
-
-    // Layer management
-    Route::post('/slides/{slide}/layers', [SmartSlideLayerController::class, 'store'])->name('layers.store');
-    Route::put('/layers/{layer}', [SmartSlideLayerController::class, 'update'])->name('layers.update');
-    Route::delete('/layers/{layer}', [SmartSlideLayerController::class, 'destroy'])->name('layers.destroy');
-    Route::post('/layers/{layer}/duplicate', [SmartSlideLayerController::class, 'duplicate'])->name('layers.duplicate');
-    Route::post('/slides/{slide}/layers/reorder', [SmartSlideLayerController::class, 'reorder'])->name('layers.reorder');
-    Route::post('/layers/upload-image', [SmartSlideLayerController::class, 'uploadImage'])->name('layers.upload-image');
-    Route::put('/layers/{layer}/position', [SmartSlideLayerController::class, 'updatePosition'])->name('layers.update-position');
-    Route::put('/slides/{slide}/layers/batch', [SmartSlideLayerController::class, 'batchUpdate'])->name('layers.batch-update');
-});
 
 // ========================================
 // AI GEN - IMAGE & VIDEO GENERATION SYSTEM
@@ -2669,7 +1802,6 @@ Route::prefix('smart-sliders')->name('smart-sliders.')->group(function () {
 
 Route::prefix('ai-gen')->name('ai-gen.')->group(function () {
     // Dashboard
-    Route::get('/dashboard', [AiGenAdminController::class, 'dashboard'])->name('dashboard');
 
     // Providers Management
     Route::get('/providers', [AiGenAdminController::class, 'providers'])->name('providers.index');
@@ -2680,126 +1812,24 @@ Route::prefix('ai-gen')->name('ai-gen.')->group(function () {
     Route::delete('/providers/{providerId}', [AiGenAdminController::class, 'deleteProvider'])->name('providers.destroy');
 
     // Packages Management
-    Route::get('/packages', [AiGenAdminController::class, 'packages'])->name('packages.index');
-    Route::post('/packages', [AiGenAdminController::class, 'createPackage'])->name('packages.store');
-    Route::put('/packages/{packageId}', [AiGenAdminController::class, 'updatePackage'])->name('packages.update');
-    Route::delete('/packages/{packageId}', [AiGenAdminController::class, 'deletePackage'])->name('packages.destroy');
 
     // Quotas Management
-    Route::get('/quotas', [AiGenAdminController::class, 'quotas'])->name('quotas.index');
-    Route::post('/quotas', [AiGenAdminController::class, 'saveQuota'])->name('quotas.store');
-    Route::put('/quotas/{quotaId}', [AiGenAdminController::class, 'saveQuota'])->name('quotas.update');
 
     // Usage Logs & Analytics
-    Route::get('/usage-logs', [AiGenAdminController::class, 'usageLogs'])->name('usage-logs');
 
     // Generations Gallery
-    Route::get('/generations', [AiGenAdminController::class, 'generations'])->name('generations');
 
     // Subscriptions
-    Route::get('/subscriptions', [AiGenAdminController::class, 'subscriptions'])->name('subscriptions');
 
     // Settings (Wallet, Pricing, General)
     Route::get('/settings', [AiGenAdminController::class, 'settings'])->name('settings');
     Route::post('/settings', [AiGenAdminController::class, 'saveSettings'])->name('settings.save');
 
     // Promotions Management
-    Route::get('/promotions', [AiGenAdminController::class, 'promotions'])->name('promotions.index');
-    Route::post('/promotions', [AiGenAdminController::class, 'createPromotion'])->name('promotions.store');
-    Route::put('/promotions/{promotionId}', [AiGenAdminController::class, 'updatePromotion'])->name('promotions.update');
-    Route::delete('/promotions/{promotionId}', [AiGenAdminController::class, 'deletePromotion'])->name('promotions.destroy');
 
     // Storage Management (จัดการพื้นที่เก็บภาพ)
     Route::get('/storage/info', [AiGenAdminController::class, 'storageInfo'])->name('storage.info');
     Route::post('/storage/cleanup', [AiGenAdminController::class, 'storageCleanup'])->name('storage.cleanup');
-});
-
-// Game Management Routes
-Route::prefix('games')->name('games.')->group(function () {
-    Route::get('/', [GameController::class, 'index'])->name('index');
-    Route::get('/create', [GameController::class, 'create'])->name('create');
-    Route::post('/', [GameController::class, 'store'])->name('store');
-    Route::post('/update-order', [GameController::class, 'updateOrder'])->name('update-order');
-
-    // ✅ Game Settings Management — ต้องอยู่ก่อน wildcard /{game}
-    Route::prefix('game-settings')->name('game-settings.')->group(function () {
-        Route::get('/', [GameSettingsController::class, 'index'])
-            ->name('index');
-        Route::put('/update', [GameSettingsController::class, 'update'])
-            ->name('update');
-
-        // ✅ อัพโหลด/ลบไฟล์เสียง (เพลง/เอฟเฟค)
-        Route::post('/upload-audio', [GameSettingsController::class, 'uploadAudio'])
-            ->name('upload-audio');
-        Route::delete('/delete-audio', [GameSettingsController::class, 'deleteAudio'])
-            ->name('delete-audio');
-
-        // ✅ Seed ข้อมูล Music Settings (ถ้ายังไม่มี)
-        Route::post('/seed-music', [GameSettingsController::class, 'seedMusic'])
-            ->name('seed-music');
-
-        // ✅ Seed ข้อมูล Server Limits (ถ้ายังไม่มี)
-        Route::post('/seed-server-limits', [GameSettingsController::class, 'seedServerLimits'])
-            ->name('seed-server-limits');
-    });
-
-    // ⚠️ Wildcard routes ต้องอยู่ท้ายสุด! (ไม่งั้นจะจับ /game-settings, /snake-io ไปก่อน)
-    Route::get('/{game}', [GameController::class, 'show'])->name('show');
-    Route::get('/{game}/edit', [GameController::class, 'edit'])->name('edit');
-    Route::put('/{game}', [GameController::class, 'update'])->name('update');
-    Route::delete('/{game}', [GameController::class, 'destroy'])->name('destroy');
-    Route::patch('/{game}/toggle-active', [GameController::class, 'toggleActive'])->name('toggle-active');
-});
-
-// Arrow X Theme System Routes
-Route::prefix('arrow-x-theme')->name('arrow-x-theme.')->group(function () {
-    // Dashboard
-    Route::get('/', [ArrowXThemeController::class, 'index'])
-        ->name('index');
-
-    // General Settings
-    Route::get('/general-settings', [ArrowXThemeController::class, 'generalSettings'])
-        ->name('general-settings');
-    Route::put('/general-settings', [ArrowXThemeController::class, 'updateGeneralSettings'])
-        ->name('general-settings.update');
-
-    // Color Settings
-    Route::get('/color-settings', [ArrowXThemeController::class, 'colorSettings'])
-        ->name('color-settings');
-    Route::put('/color-settings', [ArrowXThemeController::class, 'updateColorSettings'])
-        ->name('color-settings.update');
-    Route::post('/apply-preset', [ArrowXThemeController::class, 'applyPreset'])
-        ->name('apply-preset');
-
-    // RGB Effects
-    Route::get('/rgb-effects', [ArrowXThemeController::class, 'rgbEffects'])
-        ->name('rgb-effects');
-    Route::post('/rgb-effects', [ArrowXThemeController::class, 'storeRgbEffect'])
-        ->name('rgb-effects.store');
-    Route::put('/rgb-effects/{rgbEffect}', [ArrowXThemeController::class, 'updateRgbEffect'])
-        ->name('rgb-effects.update');
-    Route::delete('/rgb-effects/{rgbEffect}', [ArrowXThemeController::class, 'destroyRgbEffect'])
-        ->name('rgb-effects.destroy');
-
-    // Typography
-    Route::get('/typography', [ArrowXThemeController::class, 'typography'])
-        ->name('typography');
-    Route::put('/typography', [ArrowXThemeController::class, 'updateTypography'])
-        ->name('typography.update');
-
-    // Upload Assets
-    Route::post('/upload-logo', [ArrowXThemeController::class, 'uploadLogo'])
-        ->name('upload-logo');
-    Route::post('/upload-favicon', [ArrowXThemeController::class, 'uploadFavicon'])
-        ->name('upload-favicon');
-
-    // Cache Management
-    Route::post('/compile', [ArrowXThemeController::class, 'compileTheme'])
-        ->name('compile');
-    Route::post('/clear-cache', [ArrowXThemeController::class, 'clearCache'])
-        ->name('clear-cache');
-    Route::post('/compile-files', [ArrowXThemeController::class, 'compileToFiles'])
-        ->name('compile-files');
 });
 
 // Recruit Template Management Routes
@@ -2816,8 +1846,16 @@ Route::prefix('recruit-templates')->name('recruit-templates.')->group(function (
     Route::get('/{recruitTemplate}/preview', [RecruitTemplateController::class, 'preview'])->name('preview');
 });
 
-// Bot Automation System Routes
-require __DIR__.'/bot_automation.php';
+// คลังสื่อการตลาด: เอกสารให้สมาชิกโหลด + คลิปช่องไทยพร้อม (2026-12-23)
+Route::controller(\App\Http\Controllers\Admin\MarketingLibraryController::class)->prefix('marketing-library')->name('marketing-library.')->group(function () {
+    Route::get('/', 'index')->name('index');
+    Route::get('/create', 'create')->name('create');
+    Route::post('/', 'store')->middleware('throttle:30,1,marketing-library-save')->name('store');
+    Route::get('/{material}/edit', 'edit')->whereNumber('material')->name('edit');
+    Route::put('/{material}', 'update')->whereNumber('material')->middleware('throttle:30,1,marketing-library-save')->name('update');
+    Route::post('/{material}/toggle', 'toggle')->whereNumber('material')->name('toggle');
+    Route::delete('/{material}', 'destroy')->whereNumber('material')->name('destroy');
+});
 
 // =====================================
 // TPIX Native Coin Deployment Wizard
@@ -2920,8 +1958,6 @@ Route::post('service-categories/reorder', [ServiceCategoryController::class, 're
 
 // Services Management
 Route::resource('services', ServiceController::class);
-Route::get('services-blocked', [ServiceController::class, 'blocked'])
-    ->name('services.blocked');
 Route::post('services/{service}/toggle-active', [ServiceController::class, 'toggleActive'])
     ->name('services.toggle-active');
 Route::post('services/{service}/toggle-featured', [ServiceController::class, 'toggleFeatured'])
@@ -2944,6 +1980,29 @@ Route::prefix('service-bookings')->name('service-bookings.')->group(function () 
     Route::post('/{serviceBooking}/assign-provider', [ServiceBookingController::class, 'assignProvider'])->name('assign-provider');
     Route::post('/{serviceBooking}/cancel', [ServiceBookingController::class, 'cancel'])->name('cancel');
     Route::post('/{serviceBooking}/update-status', [ServiceBookingController::class, 'updateStatus'])->name('update-status');
+});
+
+// ============================================
+// 🚩 (2026-12-19) รายงาน / บล็อก / แบน ข้ามฝ่าย (ผู้ซื้อ · ร้าน · ไรเดอร์)
+// ============================================
+Route::prefix('moderation')->name('moderation.')->controller(\App\Http\Controllers\Admin\PartyModerationController::class)->group(function () {
+    Route::get('/reports', 'reports')->name('reports.index');
+    Route::get('/reports/{report}', 'showReport')->whereNumber('report')->name('reports.show');
+    Route::post('/reports/{report}/resolve', 'resolve')->whereNumber('report')->name('reports.resolve');
+    Route::get('/bans', 'bans')->name('bans.index');
+    Route::post('/bans', 'ban')->name('bans.store');
+    Route::post('/bans/lift', 'unban')->name('bans.lift');
+    Route::get('/blocks', 'blocks')->name('blocks.index');
+    Route::delete('/blocks/{block}', 'destroyBlock')->whereNumber('block')->name('blocks.destroy');
+    Route::get('/parties/{role}/{user}', 'party')->where('role', 'buyer|store|rider')->whereNumber('user')->name('party');
+});
+
+// ⚖️ (2026-12-23) ร้านปฏิเสธ/ไม่รับออเดอร์ที่จ่ายเงินแล้ว: ตรวจเหตุผล · ตักเตือน · ลดดาวร้าน · ยกเลิกผล
+Route::prefix('shop-order-cases')->name('shop-order-cases.')->controller(\App\Http\Controllers\Admin\ShopOrderCaseController::class)->group(function () {
+    Route::get('/', 'index')->name('index');
+    Route::get('/{case}', 'show')->whereNumber('case')->name('show');
+    Route::post('/{case}/decide', 'decide')->whereNumber('case')->middleware('throttle:60,1,shop-case-decide')->name('decide');
+    Route::post('/{case}/void', 'void')->whereNumber('case')->middleware('throttle:60,1,shop-case-decide')->name('void');
 });
 
 // ============================================
@@ -3034,6 +2093,10 @@ Route::prefix('riders')->name('riders.')->group(function () {
     // ตรวจเอกสารที่ไรเดอร์เปลี่ยนหลังอนุมัติแล้ว
     Route::post('/{rider}/documents-reviewed', [RiderController::class, 'markDocumentsReviewed'])->name('documents-reviewed');
 
+    // 🛡️ เงินประกันไรเดอร์: บันทึกเงินก้อนที่รับนอกระบบ / คืนเงินประกันตอนเลิก
+    Route::post('/{rider}/deposit/record', [RiderController::class, 'recordDeposit'])->name('deposit.record');
+    Route::post('/{rider}/deposit/refund', [RiderController::class, 'refundDeposit'])->name('deposit.refund');
+
     // อนุมัติไรเดอร์
     Route::post('/{rider}/approve', [RiderController::class, 'approve'])->name('approve');
 
@@ -3081,12 +2144,25 @@ Route::prefix('rider-jobs')->name('rider-jobs.')->group(function () {
     // สร้างงานใหม่ให้ออเดอร์ของงานที่ยกเลิก/ส่งไม่สำเร็จ
     Route::post('/{job}/redispatch', [RiderJobController::class, 'redispatch'])->name('redispatch');
 
+    // 📦 ยืนยันรับของแทน (มือถือร้านเสีย / ไรเดอร์สแกน QR ที่ร้านไม่ได้)
+    Route::post('/{job}/force-pickup', [RiderJobController::class, 'forcePickup'])->name('force-pickup');
+
     // 🛵 ไรเดอร์รอบ 2: ตัดสินการส่งมอบ (ร้องเรียน / วางของรอปลดเงิน) + รูปทางสำรอง (private disk)
     Route::post('/{job}/handover/release', [RiderJobController::class, 'handoverRelease'])->name('handover.release');
     Route::post('/{job}/handover/refund', [RiderJobController::class, 'handoverRefund'])->name('handover.refund');
     Route::get('/{job}/handover/photo/{kind}', [RiderJobController::class, 'handoverPhoto'])
         ->whereIn('kind', ['arrival', 'waited'])
         ->name('handover.photo');
+});
+
+// 🛍️ ฝากซื้อจากสาขาแบรนด์ (2026-12-22)
+Route::prefix('brand-errands')->name('brand-errands.')->controller(\App\Http\Controllers\Admin\BrandErrandController::class)->group(function () {
+    Route::get('/', 'index')->name('index');
+    Route::post('/brands/{brand}', 'toggleBrand')->whereNumber('brand')->name('brand');
+    Route::post('/brands/{brand}/menu', 'updateMenu')->whereNumber('brand')->name('brand-menu');
+    Route::get('/{errand}/evidence', 'evidence')->name('evidence');
+    Route::post('/{errand}/cancel', 'cancel')->name('cancel');
+    Route::post('/{errand}/resolve', 'resolve')->name('resolve');
 });
 
 // Service Providers Management (Admin)
@@ -3101,18 +2177,6 @@ Route::prefix('service-providers')->name('service-providers.')->group(function (
     Route::post('/{serviceProvider}/verify', [ServiceProviderController::class, 'verify'])->name('verify');
     Route::post('/{serviceProvider}/reject', [ServiceProviderController::class, 'reject'])->name('reject');
     Route::post('/{serviceProvider}/toggle-active', [ServiceProviderController::class, 'toggleActive'])->name('toggle-active');
-});
-
-// Service Pricing Rules Management
-Route::prefix('service-pricing-rules')->name('service-pricing-rules.')->group(function () {
-    Route::get('/', [ServicePricingRuleController::class, 'index'])->name('index');
-    Route::get('/create', [ServicePricingRuleController::class, 'create'])->name('create');
-    Route::post('/', [ServicePricingRuleController::class, 'store'])->name('store');
-    Route::get('/{pricingRule}', [ServicePricingRuleController::class, 'show'])->name('show');
-    Route::get('/{pricingRule}/edit', [ServicePricingRuleController::class, 'edit'])->name('edit');
-    Route::put('/{pricingRule}', [ServicePricingRuleController::class, 'update'])->name('update');
-    Route::delete('/{pricingRule}', [ServicePricingRuleController::class, 'destroy'])->name('destroy');
-    Route::post('/{pricingRule}/toggle-active', [ServicePricingRuleController::class, 'toggleActive'])->name('toggle-active');
 });
 
 /*
@@ -3155,34 +2219,22 @@ Route::prefix('platform-revenue')->name('platform-revenue.')->group(function () 
     Route::get('/wallets/{wallet}', [PlatformRevenueController::class, 'showWallet'])
         ->name('wallets.show');
 
-    // Payouts
+    // Payout settings — holding_days ของผู้ขายที่ SellerPayoutService อ่านจริง
+    // (หน้าจอ payout_requests ถอดออกแล้ว 2026-11-06 ไม่มีอะไรสร้างแถวในตารางนั้น
+    //  คำขอถอนเงินของจริงอยู่ที่ /admin/withdrawals)
     Route::prefix('payouts')->name('payouts.')->group(function () {
-        Route::get('/', [PayoutController::class, 'index'])
-            ->name('index');
         Route::get('/settings', [PayoutController::class, 'settings'])
             ->name('settings');
         Route::put('/settings/{setting}', [PayoutController::class, 'updateSetting'])
             ->name('settings.update');
-        Route::post('/bulk-approve', [PayoutController::class, 'bulkApprove'])
-            ->name('bulk-approve');
-        Route::get('/api/pending', [PayoutController::class, 'apiPendingPayouts'])
-            ->name('api.pending');
-        Route::get('/{payout}', [PayoutController::class, 'show'])
-            ->name('show');
-        Route::post('/{payout}/approve', [PayoutController::class, 'approve'])
-            ->name('approve');
-        Route::post('/{payout}/reject', [PayoutController::class, 'reject'])
-            ->name('reject');
-        Route::post('/{payout}/process', [PayoutController::class, 'process'])
-            ->name('process');
     });
 
     // Earnings
     Route::prefix('earnings')->name('earnings.')->group(function () {
         Route::get('/', [PayoutController::class, 'earnings'])
             ->name('index');
-        Route::get('/{earning}', [PayoutController::class, 'showEarning'])
-            ->name('show');
+        // (ถอด earnings.show 2026-11-06 — ไม่เคยมี view admin.platform-revenue.earnings.show
+        //  เปิดแล้ว 500 ทุกครั้ง และไม่มีหน้าไหนลิงก์มา)
     });
 
     // Debts
@@ -3214,265 +2266,9 @@ Route::prefix('platform-revenue')->name('platform-revenue.')->group(function () 
 });
 
 // =========================================
-// Video Automation System
-// ระบบสร้างวีดีโออัตโนมัติ (Suno + Freepik + YouTube)
-// ⚠️ ย้ายออกมาจาก platform-revenue group เพื่อให้ route name ตรงกับ views
-// URL: /admin/platform-revenue/video-automation/*
-// Route name: admin.video-automation.*
-// =========================================
-Route::prefix('platform-revenue/video-automation')->name('video-automation.')->group(function () {
-
-    // Dashboard
-    // ⚠️ บาง views ใช้ชื่อ 'index' บาง views ใช้ 'dashboard' — ลงทะเบียนทั้งสองชื่อ
-    Route::get('/', [VideoAutomationController::class, 'dashboard'])
-        ->name('dashboard');
-    Route::get('/', [VideoAutomationController::class, 'dashboard'])
-        ->name('index');
-    Route::get('/stats', [VideoAutomationController::class, 'getDashboardStats'])
-        ->name('stats');
-
-    // Settings (API Keys, Credentials)
-    Route::get('/settings', [VideoAutomationController::class, 'settings'])
-        ->name('settings');
-    Route::post('/settings', [VideoAutomationController::class, 'saveSettings'])
-        ->name('settings.save');
-    Route::post('/settings', [VideoAutomationController::class, 'saveSettings'])
-        ->name('settings.update');
-    Route::post('/settings/test/{apiType}', [VideoAutomationController::class, 'testApiConnection'])
-        ->name('settings.test');
-
-    // Platforms (YouTube, Facebook, Instagram, TikTok, etc.)
-    Route::get('/platforms', [VideoAutomationController::class, 'platforms'])
-        ->name('platforms');
-    Route::post('/platforms', [VideoAutomationController::class, 'savePlatform'])
-        ->name('platforms.save');
-    Route::delete('/platforms/{id}', [VideoAutomationController::class, 'deletePlatform'])
-        ->name('platforms.delete');
-    Route::post('/platforms/{id}/disconnect', [VideoAutomationController::class, 'deletePlatform'])
-        ->name('platforms.disconnect');
-
-    // YouTube OAuth
-    Route::get('/youtube/connect', [VideoAutomationController::class, 'connectYouTube'])
-        ->name('youtube.connect');
-    Route::get('/youtube/connect', [VideoAutomationController::class, 'connectYouTube'])
-        ->name('youtube.auth');
-    Route::get('/youtube/callback', [VideoAutomationController::class, 'youtubeCallback'])
-        ->name('youtube.callback');
-
-    // Templates (เทมเพลตสำหรับสร้างวีดีโอ)
-    Route::get('/templates', [VideoAutomationController::class, 'templates'])
-        ->name('templates');
-    Route::get('/templates', [VideoAutomationController::class, 'templates'])
-        ->name('templates.index');
-    Route::get('/templates/create', [VideoAutomationController::class, 'createTemplate'])
-        ->name('templates.create');
-    Route::post('/templates', [VideoAutomationController::class, 'storeTemplate'])
-        ->name('templates.store');
-    Route::get('/templates/{id}/edit', [VideoAutomationController::class, 'editTemplate'])
-        ->name('templates.edit');
-    Route::put('/templates/{id}', [VideoAutomationController::class, 'updateTemplate'])
-        ->name('templates.update');
-    Route::delete('/templates/{id}', [VideoAutomationController::class, 'deleteTemplate'])
-        ->name('templates.destroy');
-
-    // Projects (โปรเจกต์สร้างวีดีโอ)
-    Route::get('/projects', [VideoAutomationController::class, 'projects'])
-        ->name('projects');
-    Route::get('/projects', [VideoAutomationController::class, 'projects'])
-        ->name('projects.index');
-    Route::get('/projects/create', [VideoAutomationController::class, 'createProject'])
-        ->name('projects.create');
-    Route::post('/projects', [VideoAutomationController::class, 'storeProject'])
-        ->name('projects.store');
-    Route::get('/projects/{id}', [VideoAutomationController::class, 'showProject'])
-        ->name('projects.show');
-    Route::post('/projects/{id}/run', [VideoAutomationController::class, 'runProject'])
-        ->name('projects.start');
-    Route::post('/projects/{id}/retry', [VideoAutomationController::class, 'runProject'])
-        ->name('projects.retry');
-    Route::post('/projects/{id}/cancel', [VideoAutomationController::class, 'runProject'])
-        ->name('projects.cancel');
-    Route::delete('/projects/{id}', [VideoAutomationController::class, 'deleteProject'])
-        ->name('projects.destroy');
-
-    // Jobs (งานที่รัน)
-    Route::get('/jobs', [VideoAutomationController::class, 'jobs'])
-        ->name('jobs');
-    Route::get('/jobs', [VideoAutomationController::class, 'jobs'])
-        ->name('jobs.index');
-    Route::get('/jobs/{id}/logs', [VideoAutomationController::class, 'getJobLogs'])
-        ->name('jobs.logs');
-    Route::post('/jobs/{id}/retry', [VideoAutomationController::class, 'retryJob'])
-        ->name('jobs.retry');
-    Route::post('/jobs/{id}/cancel', [VideoAutomationController::class, 'retryJob'])
-        ->name('jobs.cancel');
-
-    // Schedules (ตารางเวลาอัตโนมัติ)
-    Route::get('/schedules', [VideoAutomationController::class, 'schedules'])
-        ->name('schedules');
-    Route::get('/schedules/create', [VideoAutomationController::class, 'schedules'])
-        ->name('schedules.create');
-    Route::get('/schedules/{id}/edit', [VideoAutomationController::class, 'schedules'])
-        ->name('schedules.edit');
-    Route::post('/schedules', [VideoAutomationController::class, 'saveSchedule'])
-        ->name('schedules.save');
-    Route::post('/schedules/{id}/run', [VideoAutomationController::class, 'saveSchedule'])
-        ->name('schedules.run');
-    Route::delete('/schedules/{id}', [VideoAutomationController::class, 'deleteSchedule'])
-        ->name('schedules.destroy');
-
-    // Publish History (ประวัติการโพสต์)
-    Route::get('/publish-history', [VideoAutomationController::class, 'publishHistory'])
-        ->name('publish-history');
-    Route::get('/publish-history/stats', [VideoAutomationController::class, 'getPublishStats'])
-        ->name('publish-history.stats');
-    Route::get('/publish-history/{id}', [VideoAutomationController::class, 'showPublishHistory'])
-        ->name('publish-history.show');
-    Route::put('/publish-history/{id}/engagement', [VideoAutomationController::class, 'updatePublishEngagement'])
-        ->name('publish-history.engagement');
-    Route::delete('/publish-history/{id}', [VideoAutomationController::class, 'deletePublishHistory'])
-        ->name('publish-history.delete');
-    Route::delete('/publish-history/{id}/source-files', [VideoAutomationController::class, 'deletePublishSourceFiles'])
-        ->name('publish-history.delete-source');
-
-    // Documentation (คู่มือการใช้งาน)
-    Route::get('/documentation', [VideoAutomationController::class, 'documentation'])
-        ->name('documentation');
-});
-
-// =========================================
 // ต่อจาก platform-revenue group (สำหรับ sub-modules ที่ต้องอยู่ใน namespace platform-revenue)
 // =========================================
-Route::prefix('platform-revenue')->name('platform-revenue.')->group(function () {
-
-    // =========================================
-    // AI Content Writer System
-    // =========================================
-    Route::prefix('ai-content-writer')->name('ai-content-writer.')->group(function () {
-
-        // Dashboard
-        Route::get('/', [AiContentWriterController::class, 'dashboard'])
-            ->name('dashboard');
-
-        // Settings (API Keys)
-        Route::get('/settings', [AiContentWriterController::class, 'settings'])
-            ->name('settings');
-        Route::post('/settings', [AiContentWriterController::class, 'saveSettings'])
-            ->name('settings.save');
-        Route::post('/settings/test/{provider}', [AiContentWriterController::class, 'testApiConnection'])
-            ->name('settings.test');
-
-        // Templates (เทมเพลตสร้าง Content)
-        Route::get('/templates', [AiContentWriterController::class, 'templates'])
-            ->name('templates');
-        Route::get('/templates/create', [AiContentWriterController::class, 'createTemplate'])
-            ->name('templates.create');
-        Route::post('/templates', [AiContentWriterController::class, 'storeTemplate'])
-            ->name('templates.store');
-        Route::get('/templates/{id}/edit', [AiContentWriterController::class, 'editTemplate'])
-            ->name('templates.edit');
-        Route::put('/templates/{id}', [AiContentWriterController::class, 'updateTemplate'])
-            ->name('templates.update');
-        Route::delete('/templates/{id}', [AiContentWriterController::class, 'deleteTemplate'])
-            ->name('templates.delete');
-
-        // Projects (โปรเจกต์ Content)
-        Route::get('/projects', [AiContentWriterController::class, 'projects'])
-            ->name('projects');
-        Route::get('/projects/{id}', [AiContentWriterController::class, 'showProject'])
-            ->name('projects.show');
-        Route::delete('/projects/{id}', [AiContentWriterController::class, 'deleteProject'])
-            ->name('projects.delete');
-
-        // Generations (ประวัติการสร้าง)
-        Route::get('/generations', [AiContentWriterController::class, 'generations'])
-            ->name('generations');
-        Route::get('/generations/{id}', [AiContentWriterController::class, 'showGeneration'])
-            ->name('generations.show');
-
-        // Usage Logs
-        Route::get('/usage-logs', [AiContentWriterController::class, 'usageLogs'])
-            ->name('usage-logs');
-
-        // Playground (ทดสอบสร้าง Content)
-        Route::get('/playground', [AiContentWriterController::class, 'playground'])
-            ->name('playground');
-        Route::post('/playground/generate', [AiContentWriterController::class, 'quickGenerate'])
-            ->name('playground.generate');
-    });
-
-    // =========================================
-    // Forum Management System - ระบบจัดการฟอรั่มชุมชน
-    // =========================================
-    Route::prefix('forum')->name('forum.')->group(function () {
-
-        // Categories (จัดการหมวดหมู่)
-        Route::get('/categories', [ForumAdminController::class, 'categories'])
-            ->name('categories.index');
-        Route::get('/categories/create', [ForumAdminController::class, 'createCategory'])
-            ->name('categories.create');
-        Route::post('/categories', [ForumAdminController::class, 'storeCategory'])
-            ->name('categories.store');
-        Route::get('/categories/{category}/edit', [ForumAdminController::class, 'editCategory'])
-            ->name('categories.edit');
-        Route::put('/categories/{category}', [ForumAdminController::class, 'updateCategory'])
-            ->name('categories.update');
-        Route::delete('/categories/{category}', [ForumAdminController::class, 'deleteCategory'])
-            ->name('categories.delete');
-        Route::post('/categories/reorder', [ForumAdminController::class, 'reorderCategories'])
-            ->name('categories.reorder');
-
-        // Threads (จัดการกระทู้)
-        Route::get('/threads', [ForumAdminController::class, 'threads'])
-            ->name('threads.index');
-        Route::get('/threads/{thread}', [ForumAdminController::class, 'showThread'])
-            ->name('threads.show');
-        Route::put('/threads/{thread}/pin', [ForumAdminController::class, 'togglePin'])
-            ->name('threads.pin');
-        Route::put('/threads/{thread}/lock', [ForumAdminController::class, 'toggleLock'])
-            ->name('threads.lock');
-        Route::put('/threads/{thread}/feature', [ForumAdminController::class, 'toggleFeature'])
-            ->name('threads.feature');
-        Route::delete('/threads/{thread}', [ForumAdminController::class, 'deleteThread'])
-            ->name('threads.delete');
-
-        // Reports (จัดการรายงาน)
-        Route::get('/reports', [ForumAdminController::class, 'reports'])
-            ->name('reports.index');
-        Route::get('/reports/{report}', [ForumAdminController::class, 'showReport'])
-            ->name('reports.show');
-        Route::put('/reports/{report}/resolve', [ForumAdminController::class, 'resolveReport'])
-            ->name('reports.resolve');
-        Route::put('/reports/{report}/dismiss', [ForumAdminController::class, 'dismissReport'])
-            ->name('reports.dismiss');
-
-        // Trophies (จัดการถ้วยรางวัล)
-        Route::get('/trophies', [ForumAdminController::class, 'trophies'])
-            ->name('trophies.index');
-        Route::get('/trophies/create', [ForumAdminController::class, 'createTrophy'])
-            ->name('trophies.create');
-        Route::post('/trophies', [ForumAdminController::class, 'storeTrophy'])
-            ->name('trophies.store');
-        Route::get('/trophies/{trophy}/edit', [ForumAdminController::class, 'editTrophy'])
-            ->name('trophies.edit');
-        Route::put('/trophies/{trophy}', [ForumAdminController::class, 'updateTrophy'])
-            ->name('trophies.update');
-        Route::delete('/trophies/{trophy}', [ForumAdminController::class, 'deleteTrophy'])
-            ->name('trophies.delete');
-        Route::post('/trophies/{trophy}/award/{user}', [ForumAdminController::class, 'awardTrophy'])
-            ->name('trophies.award');
-
-        // Analytics (สถิติ)
-        Route::get('/analytics', [ForumAdminController::class, 'analytics'])
-            ->name('analytics.index');
-
-        // Settings (ตั้งค่า)
-        Route::get('/settings', [ForumAdminController::class, 'settings'])
-            ->name('settings.index');
-        Route::post('/settings', [ForumAdminController::class, 'saveSettings'])
-            ->name('settings.save');
-    });
-});
+Route::prefix('platform-revenue')->name('platform-revenue.')->group(function () {});
 
 /*
 |--------------------------------------------------------------------------
@@ -3732,90 +2528,6 @@ Route::prefix('cloudflare')->name('cloudflare.')->group(function () {
 });
 
 // ============================================
-// Video Mission System Routes (ภารกิจดูคลิปรับรางวัล)
-// ============================================
-Route::prefix('video-missions')->name('video-missions.')->group(function () {
-    // Dashboard
-    Route::get('/', [VideoMissionController::class, 'index'])->name('index');
-
-    // Missions CRUD
-    Route::get('/missions', [VideoMissionController::class, 'missions'])->name('missions');
-    Route::get('/missions/create', [VideoMissionController::class, 'create'])->name('create');
-    Route::post('/missions', [VideoMissionController::class, 'store'])->name('store');
-    Route::get('/missions/{mission}', [VideoMissionController::class, 'show'])->name('show');
-    Route::get('/missions/{mission}/edit', [VideoMissionController::class, 'edit'])->name('edit');
-    Route::put('/missions/{mission}', [VideoMissionController::class, 'update'])->name('update');
-    Route::delete('/missions/{mission}', [VideoMissionController::class, 'destroy'])->name('destroy');
-    Route::post('/missions/{mission}/toggle-active', [VideoMissionController::class, 'toggleActive'])->name('toggle-active');
-
-    // Completions (การทำภารกิจ)
-    Route::get('/completions', [VideoMissionController::class, 'completions'])->name('completions');
-    Route::get('/completions/{completion}', [VideoMissionController::class, 'showCompletion'])->name('completion');
-    Route::post('/completions/{completion}/verify', [VideoMissionController::class, 'verifyCompletion'])->name('completion.verify');
-    Route::post('/completions/{completion}/reject', [VideoMissionController::class, 'rejectCompletion'])->name('completion.reject');
-
-    // Rank Limits
-    Route::get('/rank-limits', [VideoMissionController::class, 'rankLimits'])->name('rank-limits');
-    Route::put('/rank-limits', [VideoMissionController::class, 'updateRankLimits'])->name('rank-limits.update');
-
-    // Settings
-    Route::get('/settings', [VideoMissionController::class, 'settings'])->name('settings');
-    Route::put('/settings', [VideoMissionController::class, 'updateSettings'])->name('settings.update');
-
-    // Reports
-    Route::get('/reports', [VideoMissionController::class, 'reports'])->name('reports');
-
-    // YouTube Import
-    Route::get('/import-youtube', [VideoMissionController::class, 'importYouTube'])->name('import-youtube');
-    Route::post('/import-youtube', [VideoMissionController::class, 'processImportYouTube'])->name('import-youtube.process');
-});
-
-// ============================================
-// Coin Shop Management Routes (ร้านค้า Coins)
-// ============================================
-Route::prefix('coin-shop')->name('coin-shop.')->group(function () {
-    // Products CRUD
-    Route::get('/', [CoinShopController::class, 'index'])->name('index');
-    Route::get('/create', [CoinShopController::class, 'create'])->name('create');
-    Route::post('/', [CoinShopController::class, 'store'])->name('store');
-    Route::get('/{product}/edit', [CoinShopController::class, 'edit'])->name('edit');
-    Route::put('/{product}', [CoinShopController::class, 'update'])->name('update');
-    Route::delete('/{product}', [CoinShopController::class, 'destroy'])->name('destroy');
-    Route::post('/{product}/toggle-active', [CoinShopController::class, 'toggleActive'])->name('toggle-active');
-
-    // Purchases Management
-    Route::get('/purchases', [CoinShopController::class, 'purchases'])->name('purchases');
-    Route::get('/purchases/{purchase}', [CoinShopController::class, 'purchaseDetail'])->name('purchases.detail');
-    Route::put('/purchases/{purchase}/status', [CoinShopController::class, 'updatePurchaseStatus'])->name('purchases.update-status');
-    Route::post('/purchases/{purchase}/refund', [CoinShopController::class, 'refundPurchase'])->name('purchases.refund');
-});
-
-// ============================================
-// Star Upgrade Price Management (ราคาอัพเกรดดาว)
-// ============================================
-Route::prefix('star-upgrade')->name('star-upgrade.')->group(function () {
-    // จัดการราคาดาว
-    Route::get('/', [StarUpgradePriceController::class, 'index'])->name('index');
-    Route::get('/{starPrice}/edit', [StarUpgradePriceController::class, 'edit'])->name('edit');
-    Route::put('/{starPrice}', [StarUpgradePriceController::class, 'update'])->name('update');
-    Route::post('/{starPrice}/toggle-active', [StarUpgradePriceController::class, 'toggleActive'])->name('toggle-active');
-
-    // ประวัติการอัพเกรด
-    Route::get('/history', [StarUpgradePriceController::class, 'history'])->name('history');
-    Route::post('/history/{upgrade}/refund', [StarUpgradePriceController::class, 'refund'])->name('refund');
-});
-
-// ============================================
-// Documentation Routes (เอกสารระบบ)
-// ============================================
-Route::prefix('documentation')->name('documentation.')->group(function () {
-    // Registration Flow Documentation
-    Route::get('/registration-flow', function () {
-        return view('admin.documentation.registration-flow');
-    })->name('registration-flow');
-});
-
-// ============================================
 // Slogan Management Routes (จัดการคำขวัญ)
 // ============================================
 Route::prefix('slogans')->name('slogans.')->group(function () {
@@ -3830,92 +2542,6 @@ Route::prefix('slogans')->name('slogans.')->group(function () {
     // API Routes
     Route::post('/{slogan}/toggle-active', [SloganController::class, 'toggleActive'])->name('toggle-active');
     Route::get('/api/random', [SloganController::class, 'random'])->name('random');
-});
-
-// ============================================
-// Menu Management Routes (จัดการสิทธิ์เมนู)
-// ============================================
-Route::prefix('menu-management')->name('menu-management.')->group(function () {
-    // หน้าหลัก - แสดงรายการเมนูและการตั้งค่า
-    Route::get('/', [MenuManagementController::class, 'index'])
-        ->name('index');
-
-    // API: ดึงเมนูตาม Dashboard Type และ Role
-    Route::get('/menus', [MenuManagementController::class, 'getMenus'])
-        ->name('menus');
-
-    // API: อัพเดทการตั้งค่าเมนูสำหรับ Role
-    Route::post('/role-setting', [MenuManagementController::class, 'updateRoleSetting'])
-        ->name('role-setting.update');
-
-    // API: อัพเดทลำดับเมนู (Drag & Drop)
-    Route::post('/order', [MenuManagementController::class, 'updateOrder'])
-        ->name('order.update');
-
-    // API: อัพเดทลำดับเมนูสำหรับ Role
-    Route::post('/role-order', [MenuManagementController::class, 'updateRoleOrder'])
-        ->name('role-order.update');
-
-    // API: Toggle เปิด/ปิดเมนู
-    Route::post('/{menuItem}/toggle-active', [MenuManagementController::class, 'toggleActive'])
-        ->name('toggle-active');
-
-    // API: Toggle แสดง/ซ่อนเมนู
-    Route::post('/{menuItem}/toggle-visible', [MenuManagementController::class, 'toggleVisible'])
-        ->name('toggle-visible');
-
-    // API: Bulk toggle สำหรับ Role
-    Route::post('/bulk-toggle-role', [MenuManagementController::class, 'bulkToggleRole'])
-        ->name('bulk-toggle-role');
-
-    // API: แก้ไขข้อมูลเมนู
-    Route::put('/{menuItem}', [MenuManagementController::class, 'update'])
-        ->name('update');
-
-    // API: ซิงค์เมนูจาก config
-    Route::post('/sync-from-config', [MenuManagementController::class, 'syncFromConfig'])
-        ->name('sync-from-config');
-
-    // API: รีเซ็ตการตั้งค่า Role
-    Route::post('/reset-role-settings', [MenuManagementController::class, 'resetRoleSettings'])
-        ->name('reset-role-settings');
-});
-
-// ============================================
-// Developer Management Routes (จัดการนักพัฒนา)
-// ============================================
-Route::prefix('developers')->name('developers.')->group(function () {
-    // รายการนักพัฒนาทั้งหมด
-    Route::get('/', [DeveloperApprovalController::class, 'index'])
-        ->name('index');
-
-    // รายละเอียดนักพัฒนา
-    Route::get('/{developer}', [DeveloperApprovalController::class, 'show'])
-        ->name('show');
-
-    // อนุมัตินักพัฒนา
-    Route::post('/{developer}/approve', [DeveloperApprovalController::class, 'approve'])
-        ->name('approve');
-
-    // ปฏิเสธนักพัฒนา
-    Route::post('/{developer}/reject', [DeveloperApprovalController::class, 'reject'])
-        ->name('reject');
-
-    // ระงับนักพัฒนา
-    Route::post('/{developer}/suspend', [DeveloperApprovalController::class, 'suspend'])
-        ->name('suspend');
-
-    // ยกเลิกการระงับ
-    Route::post('/{developer}/unsuspend', [DeveloperApprovalController::class, 'unsuspend'])
-        ->name('unsuspend');
-
-    // อัพเดทค่าคอมมิชชั่น
-    Route::post('/{developer}/commission', [DeveloperApprovalController::class, 'updateCommission'])
-        ->name('commission.update');
-
-    // ลบนักพัฒนา
-    Route::delete('/{developer}', [DeveloperApprovalController::class, 'destroy'])
-        ->name('destroy');
 });
 
 /*
@@ -3960,8 +2586,7 @@ Route::prefix('fortune')->name('fortune.')->group(function () {
     Route::get('/settings/diagnose', [FortuneSettingsController::class, 'diagnose'])->name('settings.diagnose');
     Route::post('/settings/run-migrations', [FortuneSettingsController::class, 'runMigrations'])->name('settings.run-migrations');
     if (config('app.debug')) {
-        Route::get('/settings/debug-engagement', [FortuneSettingsController::class, 'debugEngagement'])->name('settings.debug-engagement');
-        Route::get('/settings/debug-webhook-ai', [FortuneSettingsController::class, 'debugWebhookAI'])->name('settings.debug-webhook-ai');
+        Route::get('/settings/debug-engagement', [FortuneSettingsController::class, 'debugEngagement'])->middleware('can:view-system-log')->name('settings.debug-engagement');
     }
 
     // Affiliate Commission Preview (AJAX)
@@ -4019,6 +2644,45 @@ Route::prefix('fortune')->name('fortune.')->group(function () {
     Route::post('/voice-diagnostic/test/{provider}', [FortuneVoiceDiagnosticController::class, 'testProvider'])->name('voice-diagnostic.test');
     Route::post('/voice-diagnostic/regenerate/{reading}', [FortuneVoiceDiagnosticController::class, 'regenerateReading'])->name('voice-diagnostic.regenerate');
 
+    // 🎭 (2026-11-03) เสียงพากย์ตัวละคร แม่หมอจันทรา/น้องบุษบา (ElevenLabs V3 ผ่าน X-DREAMER)
+    Route::prefix('character-voices')->name('character-voices.')->group(function () {
+        $cv = \App\Http\Controllers\Admin\FortuneCharacterVoiceController::class;
+        Route::get('/', [$cv, 'index'])->name('index');
+        Route::put('/settings', [$cv, 'updateSettings'])->name('settings.update');
+        Route::put('/tuning', [$cv, 'updateTuning'])->name('tuning.update');
+        // ลองฟังค่าจูนก่อนบันทึก — สั่งงานที่เสียเครดิตเหมือนเสียงตัวอย่าง จำกัดความถี่เท่ากัน
+        Route::post('/tuning/preview', [$cv, 'previewTuning'])->middleware('throttle:30,1')->name('tuning.preview');
+        // 🔁 (2026-12-26) เพิ่มบัญชีเข้าพูล — แก้/ปิด/ลบรายบัญชีใช้เส้นทาง ai-api-keys ชุดเดียวกับหน้าคีย์ AI
+        Route::post('/keys', [$cv, 'storeKey'])->middleware('throttle:20,1')->name('keys.store');
+        Route::post('/refresh-voices', [$cv, 'refreshVoices'])->name('refresh-voices');
+        // สร้างเสียงตัวอย่างสั่งงานที่เสียเครดิต — จำกัดความถี่กันกดรัว
+        Route::post('/sample', [$cv, 'sample'])->middleware('throttle:30,1')->name('sample');
+        Route::get('/clips/{clip}', [$cv, 'clipStatus'])->name('clips.show');
+        Route::post('/select', [$cv, 'select'])->name('select');
+
+        // 🎭 (2026-11-04) ตัวละคร (เพิ่มสำหรับห้องใหม่ได้) + คลังบทพูด/สร้างเสียง + ตารางคลิปทั้งหมด
+        $vl = \App\Http\Controllers\Admin\FortuneVoiceLibraryController::class;
+        Route::get('/characters', [$vl, 'characters'])->name('characters');
+        Route::post('/characters', [$vl, 'storeCharacter'])->name('characters.store');
+        Route::put('/characters/{character}', [$vl, 'updateCharacter'])->name('characters.update');
+        Route::delete('/characters/{character}', [$vl, 'destroyCharacter'])->name('characters.destroy');
+        Route::get('/library', [$vl, 'library'])->name('library');
+        Route::post('/library/lines', [$vl, 'storeLine'])->name('library.lines.store');
+        Route::put('/library/lines/{line}', [$vl, 'updateLine'])->name('library.lines.update');
+        Route::delete('/library/lines/{line}', [$vl, 'destroyLine'])->name('library.lines.destroy');
+        // สร้างเสียงสั่งงานที่เสียเครดิต — หน้าเว็บยิงทีละบรรทัด ("สร้างทั้งหมด" = วนทีละตัว)
+        Route::post('/library/lines/{line}/generate', [$vl, 'generateLine'])->middleware('throttle:60,1')->name('library.lines.generate');
+        Route::get('/all-clips', [$vl, 'clips'])->name('clips.index');
+        Route::delete('/all-clips', [$vl, 'destroyClips'])->name('clips.destroy');
+
+        // 🎬 (2026-11-04) เสียงอ่านคำทำนายฟรี (Google Cloud → gTTS) — กุญแจ/เพดานเดือน/เสียงต่อห้อง
+        $fv = \App\Http\Controllers\Admin\FortuneFreeVoiceController::class;
+        Route::put('/google', [$fv, 'update'])->name('google.update');
+        Route::delete('/google/key', [$fv, 'deleteKey'])->name('google.key.delete');
+        Route::post('/google/test', [$fv, 'test'])->middleware('throttle:20,1')->name('google.test');
+        Route::post('/google/sample', [$fv, 'sample'])->middleware('throttle:20,1')->name('google.sample');
+    });
+
     // AI Playground - ทดสอบสนทนากับ AI
     Route::get('/playground', [FortuneSettingsController::class, 'playground'])->name('playground');
     Route::post('/playground/chat', [FortuneSettingsController::class, 'playgroundChat'])->name('playground.chat');
@@ -4062,6 +2726,14 @@ Route::prefix('fortune')->name('fortune.')->group(function () {
     // 📡 (2026-08-15) ปุ่มซ่อม "ต่อสายเว็บฮุก" — ปกติสวิตช์เปิด/ปิดต่อสายให้เองแล้ว
     //    ปุ่มนี้ไว้ใช้กับสาขาที่เพิ่มไว้ก่อนมีระบบนี้ หรือตอนต่อสายพลาดเพราะ Graph ล่ม
     Route::post('/pages/{fortunePage}/subscribe', [\App\Http\Controllers\Admin\FortunePagesController::class, 'subscribe'])->name('pages.subscribe');
+
+    // 🔁 (2026-11-07) รีโพสจากเพจหลักลงเพจสาขา — เปิด/ปิด ตั้งค่า ดูแผน ประวัติ (รายสาขา)
+    Route::get('/reposts', [\App\Http\Controllers\Admin\FortuneRepostController::class, 'index'])->name('reposts.index');
+    Route::put('/reposts/{fortunePage}', [\App\Http\Controllers\Admin\FortuneRepostController::class, 'update'])->name('reposts.update');
+    Route::patch('/reposts/{fortunePage}/toggle', [\App\Http\Controllers\Admin\FortuneRepostController::class, 'toggle'])->name('reposts.toggle');
+    Route::get('/reposts/{fortunePage}/preview', [\App\Http\Controllers\Admin\FortuneRepostController::class, 'preview'])->name('reposts.preview');
+    Route::post('/reposts/{fortunePage}/run', [\App\Http\Controllers\Admin\FortuneRepostController::class, 'runNow'])->name('reposts.run');
+    Route::delete('/reposts/history/{repost}', [\App\Http\Controllers\Admin\FortuneRepostController::class, 'cancel'])->name('reposts.cancel');
 
     // Cloudflare Workers AI (สำหรับเจนภาพดวงประจำวัน)
     Route::put('/channels/cloudflare-ai', [FortuneChannelController::class, 'updateCloudflareAi'])->name('channels.cloudflare-ai.update');
@@ -4246,6 +2918,7 @@ Route::prefix('fortune')->name('fortune.')->group(function () {
         //    status key ตรงกันอยู่แล้ว: paid / pending / floating / free
         Route::get('/', fn () => redirect()->route('admin.fortune.bills.index', request()->query()))->name('index');
         Route::get('/floating-bills', [FortuneBillingController::class, 'floatingBills'])->name('floating-bills');
+        Route::get('/search-users', [FortuneBillingController::class, 'searchUsers'])->name('search-users');
         Route::post('/{reading}/assign', [FortuneBillingController::class, 'assignToUser'])->name('assign');
         Route::post('/{reading}/manual-confirm', [FortuneBillingController::class, 'manualConfirm'])->name('manual-confirm');
         Route::post('/{reading}/void', [FortuneBillingController::class, 'void'])->name('void');
@@ -4319,13 +2992,16 @@ Route::prefix('fortune')->name('fortune.')->group(function () {
         Route::post('/{campaign}/publish-now', [FortuneHoroscopeController::class, 'publishNow'])->name('publish-now');
         Route::get('/{campaign}/content-history', [FortuneHoroscopeController::class, 'contentHistory'])->name('content-history');
         Route::get('/{campaign}/post-history', [FortuneHoroscopeController::class, 'postHistory'])->name('post-history');
-        Route::get('/{campaign}/preview/{date?}', [FortuneHoroscopeController::class, 'previewContent'])->name('preview');
+        Route::get('/{campaign}/preview/{date?}', [FortuneHoroscopeController::class, 'previewContent'])->where('date', '\d{4}-\d{2}-\d{2}')->name('preview');
     });
 
     // ========================================
     // SLIP VERIFICATION LOGS — ประวัติการตรวจสลิป (SlipOK) audit
     // ========================================
     Route::get('slip-logs', [FortuneSlipLogController::class, 'index'])->name('slip-logs.index');
+
+    // 📈 (2026-11-14) ยอดเข้าห้องแม่หมอ — แชทเพจ FB → เว็บจันทรา ทีละขั้น (อ่านอย่างเดียว)
+    Route::get('web-funnel', [FortuneWebFunnelController::class, 'index'])->name('web-funnel.index');
     // 🖼️ (2026-06-03) สตรีมรูปสลิปที่ส่งไปตรวจ (auth admin เท่านั้น — PDPA) เพื่อ debug no_qr
     Route::get('slip-logs/{log}/image', [FortuneSlipLogController::class, 'image'])->name('slip-logs.image');
 
@@ -4373,7 +3049,7 @@ Route::prefix('fortune')->name('fortune.')->group(function () {
     // ========================================
     Route::prefix('debug-tools')->name('debug-tools.')->group(function () {
         Route::get('/', [FortuneDebugToolsController::class, 'index'])->name('index');
-        Route::get('/logs', [FortuneDebugToolsController::class, 'tailLog'])->name('logs');
+        Route::get('/logs', [FortuneDebugToolsController::class, 'tailLog'])->middleware('can:view-system-log')->name('logs');
         Route::post('/test-ai', [FortuneDebugToolsController::class, 'testAi'])->name('test-ai');
         // 🔀 (2026-07-03) สลับแพ็กเกจบิล 39 (Deep) ↔ 99 (Celtic) — แอดมินแก้เคสลูกค้าเปิดผิดแพ็กเกจ
         Route::get('/bill-info', [FortuneDebugToolsController::class, 'billInfo'])->name('bill-info');
@@ -4485,6 +3161,7 @@ Route::prefix('ai-api-keys')->name('ai-api-keys.')->group(function () {
     Route::post('/{id}/toggle', [AiApiKeyController::class, 'toggle'])->name('toggle');
     Route::post('/{id}/reset-errors', [AiApiKeyController::class, 'resetErrors'])->name('reset-errors');
     Route::post('/{id}/test', [AiApiKeyController::class, 'test'])->name('test');
+    Route::post('/{id}/credits', [AiApiKeyController::class, 'credits'])->name('credits');
     // 🔴 (2026-05-01) Clear critical state — admin ตรวจสอบแล้วและยืนยันให้ key กลับมาใช้
     Route::post('/{id}/clear-critical', [AiApiKeyController::class, 'clearCritical'])->name('clear-critical');
 
@@ -4495,29 +3172,8 @@ Route::prefix('ai-api-keys')->name('ai-api-keys.')->group(function () {
     Route::get('/{id}/logs', [AiApiKeyController::class, 'logs'])->name('key.logs');
 });
 
-// ========================================
-// SMS GATEWAY MANAGEMENT
-// ========================================
-Route::prefix('sms-gateway')->name('sms-gateway.')->group(function () {
-    // แพ็กเกจราคา
-    Route::get('/pricing', [SmsGatewayAdminController::class, 'pricing'])->name('pricing');
-    Route::post('/pricing', [SmsGatewayAdminController::class, 'storePricing'])->name('pricing.store');
-    Route::put('/pricing/{id}', [SmsGatewayAdminController::class, 'updatePricing'])->name('pricing.update');
-    Route::delete('/pricing/{id}', [SmsGatewayAdminController::class, 'deletePricing'])->name('pricing.delete');
-
-    // Subscriptions
-    Route::get('/subscriptions', [SmsGatewayAdminController::class, 'subscriptions'])->name('subscriptions');
-    Route::post('/subscriptions/{id}/toggle', [SmsGatewayAdminController::class, 'toggleSubscription'])->name('subscriptions.toggle');
-
-    // ร้านค้าที่ใช้ระบบ
-    Route::get('/stores', [SmsGatewayAdminController::class, 'stores'])->name('stores');
-
-    // สถิติรายได้
-    Route::get('/revenue', [SmsGatewayAdminController::class, 'revenue'])->name('revenue');
-});
-
 // ============================================
-// ตลาดสดไทยพร๊อม (Fresh Market) 🏪
+// ตลาดไทยพร้อม (Fresh Market) 🏪
 // ============================================
 Route::prefix('fresh-market')->name('fresh-market.')->group(function () {
     // แดชบอร์ด
@@ -4541,6 +3197,14 @@ Route::prefix('fresh-market')->name('fresh-market.')->group(function () {
     Route::post('/sellers/{seller}/verify', [FreshMarketController::class, 'verifySeller'])->name('sellers.verify');
     Route::post('/sellers/{seller}/suspend', [FreshMarketController::class, 'suspendSeller'])->name('sellers.suspend');
     Route::post('/sellers/{seller}/activate', [FreshMarketController::class, 'activateSeller'])->name('sellers.activate');
+    // 🎁 (2026-12-23) เปลี่ยนวันสิ้นสุด "ร้านใหม่ฟรีค่า GP เดือนแรก" ของร้านเดียว (บันทึกประวัติ + ต้องใส่เหตุผล)
+    Route::post('/sellers/{seller}/gp-free', [FreshMarketController::class, 'updateSellerGpFree'])
+        ->middleware('throttle:30,1,admin-fm-gp-free')
+        ->name('sellers.gp-free');
+    // 📣 (2026-12-26) ให้ร้านขึ้นก่อน: โฆษณา / แอดมินเลือก (มีวันเริ่ม-สิ้นสุด + บันทึกประวัติ)
+    Route::post('/sellers/{seller}/promo', [FreshMarketController::class, 'updateSellerPromo'])
+        ->middleware('throttle:30,1,admin-fm-promo')
+        ->name('sellers.promo');
 
     // สินค้า
     Route::get('/listings', [FreshMarketController::class, 'listings'])->name('listings');
@@ -4563,3 +3227,26 @@ Route::prefix('fresh-market')->name('fresh-market.')->group(function () {
     Route::post('/test-line', [FreshMarketController::class, 'sendTestLine'])->name('test-line.send');
     Route::post('/verify-line', [FreshMarketController::class, 'verifyLineConnection'])->name('verify-line');
 });
+
+// ========================================
+// 🎓 ห้องเรียน (2026-10-13) — คอร์ส/บทเรียน/คลังข้อสอบ/สถิติ (admin.classroom.*)
+// ========================================
+require __DIR__.'/admin_classroom.php';
+
+// ========================================
+// 📘 (2026-11-11) โพสต์เฟซบุ๊กส่วนตัว — เตรียมบทความ+ภาพวันละ 4 โพสต์ เจ้าของกดโพสต์เอง (admin.personal-posts.*)
+// ========================================
+Route::prefix('personal-posts')->name('personal-posts.')->group(function () {
+    Route::get('/', [\App\Http\Controllers\Admin\PersonalPostController::class, 'index'])->name('index');
+    Route::get('/status', [\App\Http\Controllers\Admin\PersonalPostController::class, 'status'])->name('status');
+    Route::post('/settings', [\App\Http\Controllers\Admin\PersonalPostController::class, 'saveSettings'])->name('settings');
+    Route::post('/prepare', [\App\Http\Controllers\Admin\PersonalPostController::class, 'prepare'])->name('prepare');
+    Route::post('/{draft}/regenerate', [\App\Http\Controllers\Admin\PersonalPostController::class, 'regenerate'])->name('regenerate');
+    Route::post('/{draft}/caption', [\App\Http\Controllers\Admin\PersonalPostController::class, 'updateCaption'])->name('caption');
+    Route::post('/{draft}/posted', [\App\Http\Controllers\Admin\PersonalPostController::class, 'markPosted'])->name('posted');
+    Route::post('/{draft}/skip', [\App\Http\Controllers\Admin\PersonalPostController::class, 'skip'])->name('skip');
+    Route::get('/{draft}/image', [\App\Http\Controllers\Admin\PersonalPostController::class, 'downloadImage'])->name('image');
+});
+
+// 💸 คืนเงินบางส่วน (ตลาดสด + ร้านค้า) — 2026-10-10
+require __DIR__.'/admin_refunds.php';

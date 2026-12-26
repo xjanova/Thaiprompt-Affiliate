@@ -34,7 +34,18 @@ class ShopController extends Controller
                     $query->orWhere('id', $slug);
                 }
             })
+            // 🐛 แก้ 2026-12-18: เดิมไม่กรองการมองเห็น → สินค้าปิดขาย/ซ่อน/ถูกบล็อก/ยังไม่เผยแพร่ เปิดจากลิงก์ตรงได้
+            //   ตอนนี้บุคคลทั่วไปได้ 404 · เจ้าของสินค้าและแอดมินยังดูตัวอย่างได้
+            ->viewableBy(auth()->user())
             ->firstOrFail();
+
+        // 🎨 แถวตัวเลือก (สี/ขนาด) ไม่มีหน้าของตัวเอง → ไปหน้าสินค้าหลัก
+        if ($product->parent_product_id) {
+            $parent = Product::find($product->parent_product_id);
+            abort_unless($parent, 404);
+
+            return redirect()->route('shop.show', $parent->slug ?: $parent->id);
+        }
 
         // Increment view count
         $product->incrementViewCount();

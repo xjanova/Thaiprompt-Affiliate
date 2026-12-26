@@ -218,7 +218,7 @@ class RiderJobTransitionsTest extends TestCase
             'rider_id' => null,
             'job_number' => 'JOB260925000050',
             'job_type' => 'fresh_market',
-            'title' => 'ส่งของตลาดสด #FM1',
+            'title' => 'ส่งของตลาดไทยพร้อม #FM1',
             'pickup_address' => 'ร้านป้าแดง ตลาดบางรัก',
             'pickup_latitude' => 13.7291234,
             'pickup_longitude' => 100.5210987,

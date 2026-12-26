@@ -96,10 +96,11 @@ class ServiceProvider extends Model
         'notification_line',
         'notification_sms',
         'auto_accept_bookings',
-        'auto_accept',
+        // ⚠️ ไม่มีคอลัมน์ auto_accept ในตาราง (ใช้ auto_accept_bookings) — อย่าใส่กลับเข้า fillable
         'auto_accept_max_distance_km',
         'auto_accept_max_daily_bookings',
         'max_distance_km',
+        'service_all_areas',
         'working_hours_start',
         'working_hours_end',
         'current_latitude',
@@ -114,6 +115,29 @@ class ServiceProvider extends Model
         'bank_account_name',
         'rider_id',
         'accepts_delivery_jobs',
+    ];
+
+    /**
+     * 🛡️ ฟิลด์ที่ห้ามหลุดออกไปใน JSON
+     *
+     * API การจอง (bookings → provider) ส่งโมเดลนี้ไปหาลูกค้า — เดิมไม่มี $hidden
+     * ลูกค้าเห็นเลขบัตรประชาชน รูปบัตร และเลขบัญชีธนาคารของช่าง
+     * Blade/โค้ดฝั่ง admin อ่าน attribute ตรงๆ จึงไม่กระทบ
+     */
+    protected $hidden = [
+        'id_card_number',
+        'id_card_image',
+        'id_card_photo',
+        'license_image',
+        'bank_name',
+        'bank_account_number',
+        'bank_account_name',
+        'line_user_id',
+        'line_notify_token',
+        'notification_settings',
+        // อีเมลช่างไม่ต้องไปถึงลูกค้า (การจองคืน relation provider ทั้งก้อน)
+        'email',
+        'deleted_at',
     ];
 
     protected $casts = [
@@ -133,7 +157,6 @@ class ServiceProvider extends Model
         'is_verified' => 'boolean',
         'is_active' => 'boolean',
         'auto_accept_bookings' => 'boolean',
-        'auto_accept' => 'boolean',
         'notification_email' => 'boolean',
         'notification_line' => 'boolean',
         'notification_sms' => 'boolean',
@@ -141,6 +164,7 @@ class ServiceProvider extends Model
         'line_oa_linked_at' => 'datetime',
         'last_location_update' => 'datetime',
         'accepts_delivery_jobs' => 'boolean',
+        'service_all_areas' => 'boolean',
     ];
 
     // ===========================================

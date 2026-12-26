@@ -133,22 +133,16 @@
                             </div>
 
                             <div class="flex justify-center">
-                                @if($bot->avatar_url)
-                                    <img src="{{ $bot->avatar_url }}"
-                                         alt="{{ $bot->name }}"
-                                         class="w-24 h-24 rounded-2xl object-cover shadow-xl ring-4 ring-white transform group-hover:scale-110 transition-transform duration-300">
-                                @else
-                                    <div class="w-24 h-24 rounded-2xl bg-gradient-to-br from-purple-500 to-pink-500 flex items-center justify-center text-4xl shadow-xl ring-4 ring-white transform group-hover:scale-110 transition-transform duration-300">
-                                        🤖
-                                    </div>
-                                @endif
+                                <div class="w-24 h-24 rounded-2xl bg-gradient-to-br from-purple-500 to-pink-500 flex items-center justify-center text-4xl shadow-xl ring-4 ring-white transform group-hover:scale-110 transition-transform duration-300">
+                                    🤖
+                                </div>
                             </div>
                         </div>
 
                         <!-- Bot Info -->
                         <div class="p-6">
                             <h3 class="text-xl font-bold text-gray-800 mb-2 truncate group-hover:text-purple-600 transition-colors">
-                                {{ $bot->name }}
+                                {{ $bot->display_name }}
                             </h3>
 
                             <!-- Description -->
@@ -176,6 +170,7 @@
                                         <div>
                                             <span class="text-2xl font-black text-purple-700">฿{{ number_format($bot->rental_price_per_month, 0) }}</span>
                                             <span class="text-sm text-purple-600">/เดือน</span>
+                                            <div class="text-right mt-1"><x-tpix-price :thb="$bot->rental_price_per_month" /></div>
                                         </div>
                                     </div>
                                 @endif
@@ -185,6 +180,7 @@
                                         <div>
                                             <span class="text-2xl font-black text-green-700">฿{{ number_format($bot->rental_price_per_message, 2) }}</span>
                                             <span class="text-sm text-green-600">/ข้อความ</span>
+                                            <div class="text-right mt-1"><x-tpix-price :thb="$bot->rental_price_per_message" /></div>
                                         </div>
                                     </div>
                                 @endif

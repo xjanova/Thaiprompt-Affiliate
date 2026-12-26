@@ -15,7 +15,15 @@ use InvalidArgumentException;
  * จุดคุ้มทุน และคำแนะนำภาษาไทยที่ทำตามได้ทันที
  *
  * ทุกตัวเลขมาจาก PricingEngine::breakdown() ชุดเดียวกับตอนตัดเงินจริง จึงไม่มีทางไม่ตรงกัน
- * "กำไร %" ในคลาสนี้ = กำไรสุทธิ ÷ ราคาขาย × 100 (margin บนราคาขาย ไม่ใช่ markup บนต้นทุน)
+ *
+ * 🧭 กติกาเจ้าของ 2026-12-19: ราคาทุกตัวที่คลาสนี้เสนอ/รับ = "ราคาร้าน" (ราคาที่ผู้ขายตั้ง = รับที่ร้าน/ขายหน้าร้าน)
+ *   - ราคาออนไลน์ที่ลูกค้าเห็น = ราคาร้าน × (1 + GP%) และรวม VAT แล้วถ้าร้านจด VAT (เจ้าของสั่ง 2026-12-25)
+ *     → ส่งเข้า breakdown() แบบ markup (ช่องทางออนไลน์) ร้านจึงได้ราคาร้านเต็ม GP/VAT ไม่กินกำไรร้าน
+ *     แต่ทำให้ราคาที่ลูกค้าเห็นสูงขึ้น
+ *   - ราคาคู่แข่ง (competitor_price) = ราคาที่ลูกค้าเห็นออนไลน์ (เหมือนราคาในหมวดสินค้าของร้านอื่น)
+ *     เทียบกับราคาออนไลน์ของเรา — ถอด GP และ VAT ออกก่อนเทียบในรูปราคาร้าน
+ *   - ราคาปัจจุบัน (current_price) = ราคาร้าน
+ * "กำไร %" ในคลาสนี้ = กำไรสุทธิ ÷ ราคาร้าน × 100 (margin บนราคาที่ร้านตั้ง ไม่ใช่ markup บนต้นทุน)
  */
 class StrategyAdvisor
 {
@@ -59,20 +67,21 @@ class StrategyAdvisor
      *
      * input:
      *  - cost (float, บังคับ)            ต้นทุนต่อชิ้น (0 ได้ถ้าระบุ competitor_price)
-     *  - target_margin_percent (float)   เป้ากำไร % ของราคาขาย (ค่าเริ่มต้น 20)
-     *  - competitor_price (float)        ราคาคู่แข่ง/ราคากลางตลาด
+     *  - target_margin_percent (float)   เป้ากำไร % ของราคาร้าน (ค่าเริ่มต้น 20)
+     *  - competitor_price (float)        ราคาคู่แข่ง/ราคากลางตลาด (ราคาที่ลูกค้าเห็นออนไลน์)
      *  - monthly_volume (int)            ยอดขายที่คาดต่อเดือน (ชิ้น) ที่ราคาสมดุล
      *  - fixed_monthly_cost (float)      ค่าใช้จ่ายคงที่ต่อเดือน (ค่าแพ็กเกจ ค่าเช่า ค่าโฆษณา)
      *  - gp_rate (float %)               อัตรา GP (ค่าเริ่มต้น = อัตรามาตรฐาน)
      *  - pv (float)                      PV ต่อชิ้น
      *  - mlm_enabled (bool)              ระบบแนะนำเปิดอยู่หรือไม่ (ค่าเริ่มต้นตามระบบ)
      *  - commission_per_pv (float)       บาทต่อ PV
-     *  - vat_registered (bool)           ร้านจด VAT หรือไม่ (ค่าเริ่มต้น false)
+     *  - shop_vat_registered (bool)      ร้านจด VAT หรือไม่ (ค่าเริ่มต้น false) — ราคาที่ลูกค้าเห็นรวม VAT แล้ว
+     *  - vat_registered (bool)           หัก VAT จากเงินร้านหรือไม่ (โหมดเดิมที่ปิด VAT ผู้ซื้อ · ค่าเริ่มต้น false)
      *  - payment_fee_rate (float %)      ค่าธรรมเนียมรับชำระเงิน
      *  - delivery ('none'|'rider'|'parcel') วิธีส่ง
      *  - delivery_fee (float)            ค่าส่งต่อเที่ยว (ไม่ระบุ = ประมาณจากค่าตั้งระบบ)
      *  - avg_distance_km (float)         ระยะส่งเฉลี่ยของไรเดอร์ (ค่าเริ่มต้น 3 กม.)
-     *  - current_price (float)           ราคาปัจจุบัน (ถ้ามี จะประเมินให้ด้วย)
+     *  - current_price (float)           ราคาร้านปัจจุบัน (ถ้ามี จะประเมินให้ด้วย)
      *
      * @return array<string, mixed>
      *
@@ -84,11 +93,15 @@ class StrategyAdvisor
         $this->cost = $in['cost'];
         $this->opts = [
             'gp_rate' => $in['gp_rate'],
+            // ราคาที่ส่งเข้า breakdown = ราคาออนไลน์ (ราคาร้าน + GP) → GP = ส่วนที่บวกเพิ่ม
+            'gp_mode' => PricingEngine::GP_MODE_MARKUP,
             'pv' => $in['pv'],
             'mlm_enabled' => $in['mlm_enabled'],
             'commission_per_pv' => $in['commission_per_pv'],
             'referral_pool_percent' => $this->engine->referralPoolPercent(),
             'referral_pool_cap_percent' => $this->engine->referralPoolCapPercent(),
+            'shop_vat_registered' => $in['shop_vat_registered'],
+            'vat_included' => $in['shop_vat_registered'] && $this->engine->buyerVatEnabled(),
             'vat_registered' => $in['vat_registered'],
             'vat_rate' => $this->engine->vatRate(),
             'payment_fee_rate' => $in['payment_fee_rate'],
@@ -97,14 +110,17 @@ class StrategyAdvisor
 
         $warnings = [];
         $recommendations = [];
+        // ราคาคู่แข่ง = ราคาที่ลูกค้าเห็นออนไลน์ → แปลงเป็น "ราคาร้านเทียบเท่า" (ถอด GP และ VAT) เพื่อตั้งราคาร้านของเรา
         $competitor = $in['competitor_price'];
+        $competitorStore = $competitor !== null ? $this->engine->storePriceFromOnline($competitor, $in['gp_rate'], $this->vatInOnlinePrice()) : null;
         $hasCost = $in['cost'] > 0;
 
-        // เพดานกำไรที่เป็นไปได้ (ราคาสูงมากๆ ต้นทุนแทบไม่มีผล) = 100% − GP − VAT − ค่าแนะนำ% − ค่าธรรมเนียม
+        // เพดานกำไรที่เป็นไปได้ (ราคาสูงมากๆ ต้นทุนแทบไม่มีผล) = 100% − ค่าแนะนำ% − ค่าธรรมเนียม − VAT (ถ้าหัก)
+        // GP บวกบนราคาลูกค้า จึงไม่ลดกำไรร้าน
         $maxMargin = $this->marginAt(10000000.0);
 
         if ($maxMargin <= 1.0) {
-            $warnings[] = $this->warning('NO_PROFITABLE_PRICE', 'ค่า GP + VAT + ค่าแนะนำ + ค่าธรรมเนียม รวมกันสูงจนไม่มีราคาใดทำกำไรได้ กรุณาติดต่อแอดมินเพื่อตรวจสอบอัตรา GP ของร้าน');
+            $warnings[] = $this->warning('NO_PROFITABLE_PRICE', 'ค่าแนะนำ + ค่าธรรมเนียม + VAT ที่หักจากร้าน รวมกันสูงจนไม่มีราคาใดทำกำไรได้ กรุณาติดต่อแอดมินเพื่อตรวจสอบค่าธรรมเนียมของร้าน');
 
             return $this->result($in, null, null, $maxMargin, $this->emptyStrategies(), self::STRATEGY_BALANCED,
                 'ยังไม่มีราคาที่ทำกำไรได้ด้วยอัตราค่าธรรมเนียมปัจจุบัน', null, $this->deliveryPlan($in, null, null),
@@ -115,7 +131,7 @@ class StrategyAdvisor
         $target = $in['target_margin_percent'];
         $reachable = floor(($maxMargin - 1.0) * 100) / 100;
         if ($target > $reachable) {
-            $warnings[] = $this->warning('TARGET_MARGIN_UNREACHABLE', 'เป้ากำไร '.$this->fmt($target).'% สูงเกินกว่าที่ทำได้ (สูงสุดราว '.$this->fmt($reachable).'% หลังหัก GP/VAT/ค่าแนะนำ) ระบบปรับเป้าให้เป็น '.$this->fmt($reachable).'%');
+            $warnings[] = $this->warning('TARGET_MARGIN_UNREACHABLE', 'เป้ากำไร '.$this->fmt($target).'% สูงเกินกว่าที่ทำได้ (สูงสุดราว '.$this->fmt($reachable).'% หลังหักค่าแนะนำ/ค่าธรรมเนียม/VAT ที่หักจากร้าน) ระบบปรับเป้าให้เป็น '.$this->fmt($reachable).'%');
             $target = max(0.0, $reachable);
         }
         $penMargin = min($target, max(self::MIN_PENETRATION_MARGIN, $target * 0.5));
@@ -131,14 +147,14 @@ class StrategyAdvisor
             $warnings[] = $this->warning('COST_MISSING', 'ยังไม่ได้กรอกต้นทุน ราคาที่แนะนำอิงราคาคู่แข่งอย่างเดียว กำไรที่แสดงยังไม่หักต้นทุน');
         }
 
-        // ----- ตั้งราคา 3 กลยุทธ์ -----
-        if ($competitor !== null) {
+        // ----- ตั้งราคาร้าน 3 กลยุทธ์ -----
+        if ($competitorStore !== null) {
             $floorCharm = $floorPrice !== null ? $this->charmUp($floorPrice) : 0.0;
-            $penPrice = max($this->charmDown($competitor * 0.95), $floorCharm);
-            $balPrice = $balancedRaw !== null && $balancedRaw > $competitor
+            $penPrice = max($this->charmDown($competitorStore * 0.95), $floorCharm);
+            $balPrice = $balancedRaw !== null && $balancedRaw > $competitorStore
                 ? $this->charmUp($balancedRaw)
-                : max($this->charmDown($competitor), $this->charmUp($balancedRaw ?? 0.0));
-            $premPrice = max($this->charmUp($premiumRaw ?? 0.0), $this->charmUp($competitor * 1.15));
+                : max($this->charmDown($competitorStore), $this->charmUp($balancedRaw ?? 0.0));
+            $premPrice = max($this->charmUp($premiumRaw ?? 0.0), $this->charmUp($competitorStore * 1.15));
         } else {
             // มีต้นทุนแน่นอน (ไม่มีทั้งต้นทุนและคู่แข่ง ถูกปฏิเสธตั้งแต่ normalizeInput)
             $penPrice = $this->charmUp((float) ($floorPrice ?? $breakevenPrice ?? $this->cost));
@@ -164,10 +180,10 @@ class StrategyAdvisor
         // ----- เลือกกลยุทธ์ที่แนะนำ -----
         $recommended = self::STRATEGY_BALANCED;
         $reason = 'ราคาสมดุลได้กำไรตามเป้า '.$this->fmt($target).'% และยังแข่งขันได้';
-        if ($competitor !== null && $breakevenPrice !== null && $breakevenPrice > $competitor) {
+        if ($competitorStore !== null && $breakevenPrice !== null && $breakevenPrice > $competitorStore) {
             $recommended = self::STRATEGY_PREMIUM;
             $reason = 'ต้นทุนของคุณทำให้แข่งราคากับคู่แข่งไม่ได้ ควรขายด้วยจุดเด่นที่ต่าง (คุณภาพ/บริการ/ส่งไว) ในราคาพรีเมียม';
-        } elseif ($competitor !== null && $balancedRaw !== null && $balancedRaw > $competitor * 1.05) {
+        } elseif ($competitorStore !== null && $balancedRaw !== null && $balancedRaw > $competitorStore * 1.05) {
             $recommended = self::STRATEGY_PREMIUM;
             $reason = 'ราคาที่ได้กำไรตามเป้าสูงกว่าตลาด ควรวางตำแหน่งเป็นสินค้าคุณภาพสูงกว่า แทนการแข่งราคา';
         } elseif ($in['monthly_volume'] !== null && $in['fixed_monthly_cost'] > 0
@@ -183,28 +199,30 @@ class StrategyAdvisor
         // ----- การส่ง -----
         $delivery = $this->deliveryPlan($in, $bal['price'], $bal['margin_percent']);
 
-        // ----- ประเมินราคาปัจจุบัน -----
+        // ----- ประเมินราคาร้านปัจจุบัน -----
         $current = null;
         if ($in['current_price'] !== null) {
             $b = $this->quote($in['current_price']);
+            $currentMargin = $b->profit !== null ? $this->marginOn((float) $b->profit, $in['current_price']) : null;
             $current = [
                 'price' => $in['current_price'],
+                'online_price' => $b->unit_price,
                 'profit_per_unit' => $b->profit,
-                'margin_percent' => $b->margin_percent,
+                'margin_percent' => $currentMargin,
                 'breakdown' => $b->toArray(),
             ];
             if ($b->isLoss()) {
-                $warnings[] = $this->warning('CURRENT_PRICE_LOSS', 'ราคาปัจจุบัน '.$this->money($in['current_price']).' บาท ขาดทุนชิ้นละ '.$this->money(abs((float) ($b->profit ?? $b->seller_net))).' บาท หลังหักค่าธรรมเนียม ควรปรับราคาขึ้นอย่างน้อยเป็น '.$this->money((float) ($breakevenPrice !== null ? $this->charmUp($breakevenPrice) : 0)).' บาท');
-            } elseif ($hasCost && $b->margin_percent !== null && $b->margin_percent < $target) {
-                $recommendations[] = 'ราคาปัจจุบัน '.$this->money($in['current_price']).' บาท ได้กำไร '.$this->fmt($b->margin_percent).'% ต่ำกว่าเป้า '.$this->fmt($target).'% ลองขยับเป็น '.$this->money($bal['price']).' บาท (ราคาสมดุล)';
+                $warnings[] = $this->warning('CURRENT_PRICE_LOSS', 'ราคาร้านปัจจุบัน '.$this->money($in['current_price']).' บาท ขาดทุนชิ้นละ '.$this->money(abs((float) ($b->profit ?? $b->seller_net))).' บาท หลังหักค่าใช้จ่าย ควรปรับราคาร้านขึ้นอย่างน้อยเป็น '.$this->money((float) ($breakevenPrice !== null ? $this->charmUp($breakevenPrice) : 0)).' บาท');
+            } elseif ($hasCost && $currentMargin !== null && $currentMargin < $target) {
+                $recommendations[] = 'ราคาร้านปัจจุบัน '.$this->money($in['current_price']).' บาท ได้กำไร '.$this->fmt($currentMargin).'% ต่ำกว่าเป้า '.$this->fmt($target).'% ลองขยับเป็น '.$this->money($bal['price']).' บาท (ราคาสมดุล)';
             }
         }
 
-        // ----- เทียบ GP ตามแพ็กเกจ (ที่ราคาสมดุล) -----
-        $gpComparison = $this->gpComparison($in['compare_gp_rates'], (float) $bal['price'], (float) $bal['profit_per_unit']);
+        // ----- เทียบ GP ตามแพ็กเกจ (ที่ราคาร้านสมดุล): GP ไม่กินกำไรร้าน แต่เปลี่ยนราคาออนไลน์ที่ลูกค้าเห็น -----
+        $gpComparison = $this->gpComparison($in['compare_gp_rates'], (float) $bal['price'], (float) $bal['profit_per_unit'], (float) $bal['online_price']);
         foreach ($gpComparison as $row) {
-            if ($row['extra_profit_per_unit'] > 0 && $in['monthly_volume'] !== null && $in['monthly_volume'] > 0) {
-                $recommendations[] = 'ถ้าใช้'.$row['label'].' (GP '.$this->fmt($row['gp_rate']).'%) กำไรเพิ่มชิ้นละ '.$this->money($row['extra_profit_per_unit']).' บาท หรือราว '.$this->money(round($row['extra_profit_per_unit'] * $in['monthly_volume'], 2)).' บาท/เดือน ที่ยอดขาย '.$in['monthly_volume'].' ชิ้น — เทียบกับค่าแพ็กเกจก่อนตัดสินใจ';
+            if ($row['online_price_diff'] < 0) {
+                $recommendations[] = 'ถ้าใช้'.$row['label'].' (GP '.$this->fmt($row['gp_rate']).'%) ราคาออนไลน์ที่ลูกค้าเห็นจะเหลือ '.$this->money($row['online_price']).' บาท แทน '.$this->money((float) $bal['online_price']).' บาท (ถูกลงชิ้นละ '.$this->money(abs($row['online_price_diff'])).' บาท) แข่งราคาได้ง่ายขึ้น โดยร้านยังได้ราคาร้านเต็มเท่าเดิม — เทียบกับค่าแพ็กเกจก่อนตัดสินใจ';
                 break;
             }
         }
@@ -232,10 +250,10 @@ class StrategyAdvisor
         return \App\Models\VendorPackage::query()
             ->where('is_active', true)
             ->orderBy('sort_order')
-            ->get(['id', 'package_slug', 'display_name', 'commission_rate', 'price'])
+            ->get(['id', 'package_slug', 'package_name', 'display_name', 'commission_rate', 'price'])
             ->map(fn ($package) => [
                 'key' => (string) $package->package_slug,
-                'label' => 'แพ็กเกจ '.$package->display_name,
+                'label' => $package->nameInSentence(),
                 'gp_rate' => max($this->engine->minGpRate(), (float) $package->commission_rate),
                 'monthly_price' => (float) $package->price,
             ])
@@ -244,14 +262,15 @@ class StrategyAdvisor
     }
 
     /**
-     * กำไรต่อชิ้นที่ราคาสมดุล ถ้าเปลี่ยนอัตรา GP เป็นของแต่ละแพ็กเกจ
+     * ถ้าเปลี่ยนอัตรา GP เป็นของแต่ละแพ็กเกจ ที่ราคาร้านสมดุลเท่าเดิม:
+     * GP บวกบนราคาลูกค้า → ราคาออนไลน์ที่ลูกค้าเห็นเปลี่ยน ส่วนกำไรร้านแทบไม่เปลี่ยน (ต่างแค่เศษสตางค์/ค่าธรรมเนียมที่คิดจากยอดออนไลน์)
      *
      * @param  array<int, array{key?: string, label?: string, gp_rate?: float}>  $rates
-     * @return array<int, array{key: string, label: string, gp_rate: float, profit_per_unit: float, margin_percent: float, extra_profit_per_unit: float}>
+     * @return array<int, array{key: string, label: string, gp_rate: float, online_price: float, online_price_diff: float, profit_per_unit: float, margin_percent: float, extra_profit_per_unit: float}>
      */
-    private function gpComparison(array $rates, float $price, float $currentProfit): array
+    private function gpComparison(array $rates, float $storePrice, float $currentProfit, float $currentOnline): array
     {
-        if ($price <= 0 || $rates === []) {
+        if ($storePrice <= 0 || $rates === []) {
             return [];
         }
 
@@ -263,27 +282,30 @@ class StrategyAdvisor
 
             $opts = $this->opts;
             $opts['gp_rate'] = max(0.0, min(100.0, (float) $rate['gp_rate']));
-            $b = $this->engine->breakdown($price, 1, $opts);
+            $online = $this->engine->onlinePrice($storePrice, $opts['gp_rate'], $this->vatInOnlinePrice());
+            $b = $this->engine->breakdown($online, 1, $opts);
             $profit = (float) ($b->profit ?? $b->seller_net);
 
             $rows[] = [
                 'key' => (string) ($rate['key'] ?? ''),
                 'label' => (string) ($rate['label'] ?? ('GP '.$this->fmt($opts['gp_rate']).'%')),
                 'gp_rate' => $b->gp_rate,
+                'online_price' => $online,
+                'online_price_diff' => round($online - $currentOnline, 2),
                 'profit_per_unit' => round($profit, 2),
-                'margin_percent' => $b->gross > 0 ? round($profit / $b->gross * 100, 2) : 0.0,
+                'margin_percent' => $this->marginOn($profit, $storePrice),
                 'extra_profit_per_unit' => round($profit - $currentProfit, 2),
             ];
         }
 
-        // กำไรมากสุดขึ้นก่อน
-        usort($rows, fn ($a, $b) => $b['profit_per_unit'] <=> $a['profit_per_unit']);
+        // ราคาออนไลน์ถูกสุด (ลูกค้าจ่ายน้อยสุด) ขึ้นก่อน
+        usort($rows, fn ($a, $b) => $a['online_price'] <=> $b['online_price']);
 
         return $rows;
     }
 
     /**
-     * สรุปราคาตลาดจากรายการราคา (ใช้ได้ทั้ง e-commerce และตลาดสด)
+     * สรุปราคาตลาดจากรายการราคา (ใช้ได้ทั้ง e-commerce และตลาดไทยพร้อม)
      *
      * @param  array<int, float|int|string>  $prices
      * @return array{count: int, min: ?float, p25: ?float, median: ?float, p75: ?float, max: ?float}
@@ -440,6 +462,7 @@ class StrategyAdvisor
             'mlm_enabled' => array_key_exists('mlm_enabled', $input) ? (bool) $input['mlm_enabled'] : $this->engine->mlmEnabled(),
             'commission_per_pv' => $num('commission_per_pv', $this->engine->commissionPerPv()),
             'vat_registered' => (bool) ($input['vat_registered'] ?? false),
+            'shop_vat_registered' => (bool) ($input['shop_vat_registered'] ?? false),
             'payment_fee_rate' => $num('payment_fee_rate', 0.0, 0.0, 100.0),
             'delivery' => $delivery,
             'delivery_fee' => isset($input['delivery_fee']) && is_numeric($input['delivery_fee']) && (float) $input['delivery_fee'] >= 0
@@ -455,23 +478,51 @@ class StrategyAdvisor
         ];
     }
 
-    private function quote(float $price): PriceBreakdown
+    /**
+     * ราคาออนไลน์ของราคาร้านนี้ (ราคาร้านปัดสตางค์ก่อน × (1 + GP%) · ร้านจด VAT รวม VAT แล้ว)
+     */
+    private function onlineOf(float $storePrice): float
     {
-        return $this->engine->breakdown(max(0.0, $price), 1, $this->opts);
+        return $this->engine->onlinePrice(round(max(0.0, $storePrice), 2), (float) ($this->opts['gp_rate'] ?? 0), $this->vatInOnlinePrice());
     }
 
     /**
-     * กำไร % ที่ราคานี้ (ไม่ปัดเศษ เพื่อให้ค้นหาราคาได้แม่น)
+     * อัตรา VAT (%) ที่รวมอยู่ในราคาออนไลน์ของร้านนี้ (ร้านไม่จด VAT = 0)
      */
-    private function marginAt(float $price): float
+    private function vatInOnlinePrice(): float
     {
-        if ($price <= 0) {
+        return ! empty($this->opts['vat_included']) ? (float) $this->opts['vat_rate'] : 0.0;
+    }
+
+    /**
+     * การแบ่งเงินช่องทางออนไลน์ของราคาร้านนี้ — unit_price ใน breakdown = ราคาออนไลน์ (markup)
+     */
+    private function quote(float $storePrice): PriceBreakdown
+    {
+        return $this->engine->breakdown($this->onlineOf($storePrice), 1, $this->opts);
+    }
+
+    /**
+     * กำไร % บนราคาร้าน (ปัด 2 ตำแหน่ง)
+     */
+    private function marginOn(float $profit, float $storePrice): float
+    {
+        return $storePrice > 0 ? round($profit / $storePrice * 100, 2) : 0.0;
+    }
+
+    /**
+     * กำไร % ที่ราคาร้านนี้ (ไม่ปัดเศษ เพื่อให้ค้นหาราคาได้แม่น)
+     */
+    private function marginAt(float $storePrice): float
+    {
+        $store = round($storePrice, 2);
+        if ($store <= 0) {
             return -INF;
         }
 
-        $b = $this->quote($price);
+        $b = $this->quote($store);
 
-        return $b->gross > 0 ? (float) ($b->profit ?? $b->seller_net) / $b->gross * 100 : -INF;
+        return (float) ($b->profit ?? $b->seller_net) / $store * 100;
     }
 
     /**
@@ -533,7 +584,9 @@ class StrategyAdvisor
 
         $b = $this->quote($price);
         $profit = (float) ($b->profit ?? $b->seller_net);
+        // ราคาคู่แข่งเป็นราคาออนไลน์ → เทียบกับราคาออนไลน์ของเรา
         $competitor = $in['competitor_price'];
+        $online = $b->unit_price;
 
         $breakevenUnits = null;
         if ($profit > 0) {
@@ -545,6 +598,7 @@ class StrategyAdvisor
             $volume = (int) round($in['monthly_volume'] * self::VOLUME_FACTOR[$key]);
             $monthly = [
                 'volume' => $volume,
+                // ยอดขายที่ลูกค้าจ่าย (ราคาออนไลน์) — ร้านได้ seller_net
                 'revenue' => round($b->gross * $volume, 2),
                 'seller_net' => round($b->seller_net * $volume, 2),
                 'profit' => round($profit * $volume - $in['fixed_monthly_cost'], 2),
@@ -561,17 +615,21 @@ class StrategyAdvisor
             'name_th' => $meta['name_th'],
             'description_th' => $meta['description_th'],
             'fit_th' => $meta['fit_th'],
+            // price = ราคาร้าน (ที่ "ใช้ราคานี้" จะบันทึก) · online_price = ที่ลูกค้าเห็นออนไลน์ (ราคาร้าน + GP)
             'price' => $price,
+            'online_price' => $online,
             'formula_price' => $rawPrice,
             'target_margin_percent' => round($targetMargin, 2),
             'profit_per_unit' => round($profit, 2),
-            'margin_percent' => $b->gross > 0 ? round($profit / $b->gross * 100, 2) : 0.0,
+            'margin_percent' => $this->marginOn($profit, $price),
             'markup_percent' => $this->cost > 0 ? round($profit / $this->cost * 100, 2) : null,
             'seller_net_per_unit' => $b->seller_net,
             'breakeven_units' => $breakevenUnits,
-            'vs_competitor_percent' => $competitor !== null ? round(($price - $competitor) / $competitor * 100, 2) : null,
+            'vs_competitor_percent' => $competitor !== null ? round(($online - $competitor) / $competitor * 100, 2) : null,
             'monthly' => $monthly,
             'breakdown' => $b->toArray(),
+            // ลูกค้าจ่าย / ร้านได้จริง ทุกช่องทาง (ออนไลน์ · รับที่ร้าน · POS)
+            'channels' => array_values($this->engine->channelPreview($price, (float) $this->opts['gp_rate'], false, $this->previewOpts())),
         ];
     }
 
@@ -594,6 +652,7 @@ class StrategyAdvisor
                 'description_th' => 'ไม่มีราคาที่ทำกำไรได้ด้วยอัตราค่าธรรมเนียมปัจจุบัน',
                 'fit_th' => '',
                 'price' => null,
+                'online_price' => null,
                 'formula_price' => null,
                 'target_margin_percent' => null,
                 'profit_per_unit' => null,
@@ -604,10 +663,24 @@ class StrategyAdvisor
                 'vs_competitor_percent' => null,
                 'monthly' => null,
                 'breakdown' => null,
+                'channels' => [],
             ];
         }
 
         return $list;
+    }
+
+    /**
+     * ตัวเลือกของแผนสำหรับ channelPreview (อัตรา GP ส่งแยก · VAT/โหมด GP ให้ช่องทางกำหนดเอง)
+     *
+     * @return array<string, mixed>
+     */
+    private function previewOpts(): array
+    {
+        $opts = $this->opts;
+        unset($opts['gp_rate'], $opts['gp_mode'], $opts['vat_registered'], $opts['vat_included']);
+
+        return $opts;
     }
 
     /**
@@ -627,13 +700,14 @@ class StrategyAdvisor
             return null;
         }
 
-        // ชุด 3 ชิ้นคิดเป็น 1 รายการ: ต้นทุนและ PV ต้องคูณ 3 ด้วย
+        // ชุด 3 ชิ้นคิดเป็น 1 รายการ: ต้นทุนและ PV ต้องคูณ 3 ด้วย · ราคาชุด = ราคาร้าน → ส่งราคาออนไลน์เข้า engine
         $opts = $this->opts;
         $opts['cost_per_unit'] = $this->cost * $qty;
         $opts['pv'] = (float) ($opts['pv'] ?? 0) * $qty;
-        $b = $this->engine->breakdown($bundlePrice, 1, $opts);
+        $online = $this->onlineOf($bundlePrice);
+        $b = $this->engine->breakdown($online, 1, $opts);
         $profit = (float) ($b->profit ?? $b->seller_net);
-        $margin = $b->gross > 0 ? $profit / $b->gross * 100 : 0.0;
+        $margin = $profit / $bundlePrice * 100;
 
         if ($margin < $minMargin) {
             return null;
@@ -642,6 +716,7 @@ class StrategyAdvisor
         return [
             'quantity' => $qty,
             'price' => $bundlePrice,
+            'online_price' => $online,
             'price_per_unit' => round($bundlePrice / $qty, 2),
             'discount_percent' => round((1 - $bundlePrice / ($balancedPrice * $qty)) * 100, 2),
             'profit' => round($profit, 2),
@@ -684,14 +759,16 @@ class StrategyAdvisor
             $basis = $in['delivery_fee'] !== null ? 'ค่าส่งที่คุณระบุ' : 'ค่าส่งพัสดุมาตรฐานของระบบ';
         }
 
-        // ส่งฟรีเมื่อ: ค่าส่งไม่เกินครึ่งหนึ่งของกำไรในบิลนั้น → ยอดบิล ≥ 2 × ค่าส่ง ÷ กำไร%
+        // ส่งฟรีเมื่อ: ค่าส่งไม่เกินครึ่งหนึ่งของกำไรในบิลนั้น → ยอดราคาร้าน ≥ 2 × ค่าส่ง ÷ กำไร%
+        // ยอดบิลที่ลูกค้าเห็นเป็นราคาออนไลน์ → คูณสัดส่วน ราคาออนไลน์ ÷ ราคาร้าน (= 1 + GP%) ก่อนปัดเกณฑ์
         $threshold = null;
         $units = null;
         if ($balancedPrice !== null && $balancedPrice > 0 && $balancedMargin !== null && $balancedMargin > 0 && $fee > 0) {
-            $raw = max($balancedPrice, 2 * $fee / ($balancedMargin / 100));
+            $balancedOnline = $this->onlineOf($balancedPrice);
+            $raw = max($balancedOnline, 2 * $fee / ($balancedMargin / 100) * ($balancedOnline / $balancedPrice));
             $step = $raw < 1000 ? 50 : 100;
             $threshold = (float) (ceil($raw / $step) * $step);
-            $units = (int) ceil($threshold / $balancedPrice);
+            $units = (int) ceil($threshold / $balancedOnline);
         }
 
         return [
@@ -712,37 +789,39 @@ class StrategyAdvisor
     private function buildRecommendations(array $in, float $target, ?float $breakevenPrice, array $pen, array $bal, array $prem, ?array $bundle, array $delivery, array &$warnings): array
     {
         $rec = [];
+        // ราคาคู่แข่ง = ราคาออนไลน์ · ราคาในแผน = ราคาร้าน → เทียบในรูปราคาร้าน (ถอด GP และ VAT จากราคาคู่แข่ง)
         $competitor = $in['competitor_price'];
+        $competitorStore = $competitor !== null ? $this->engine->storePriceFromOnline($competitor, $in['gp_rate'], $this->vatInOnlinePrice()) : null;
         $balPrice = (float) $bal['price'];
+        $balOnline = (float) $bal['online_price'];
 
         // 1) ลงท้ายเลขสวย
         $plain = $balPrice >= 100 ? ceil(($balPrice + 1) / 10) * 10 : ceil($balPrice + 1);
-        $rec[] = 'ตั้งราคาลงท้ายด้วยเลข 9 หรือ 5 เช่น '.$this->money($balPrice).' บาท แทน '.$this->money((float) $plain).' บาท ลูกค้ารับรู้ว่าถูกกว่าแม้ต่างกันนิดเดียว (ราคาในทั้ง 3 แผนปรับให้แล้ว)';
+        $rec[] = 'ตั้งราคาร้านลงท้ายด้วยเลข 9 หรือ 5 เช่น '.$this->money($balPrice).' บาท แทน '.$this->money((float) $plain).' บาท ลูกค้าหน้าร้านรับรู้ว่าถูกกว่าแม้ต่างกันนิดเดียว (ราคาในทั้ง 3 แผนปรับให้แล้ว)';
 
         // 2) จุดคุ้มทุน
         if ($breakevenPrice !== null) {
-            $rec[] = 'ราคาคุ้มทุน (กำไร 0 บาท) คือ '.$this->money($breakevenPrice).' บาทต่อชิ้น ห้ามตั้งราคาหรือจัดโปรจนต่ำกว่านี้';
+            $rec[] = 'ราคาคุ้มทุน (ราคาร้านที่กำไร 0 บาท) คือ '.$this->money($breakevenPrice).' บาทต่อชิ้น ห้ามตั้งราคาหรือจัดโปรจนต่ำกว่านี้';
         }
 
-        // 3) GP กินกำไรมากไหม
-        $grossMargin = $balPrice - $in['cost'];
-        $gpAmount = (float) ($bal['breakdown']['gp_amount'] ?? 0);
-        if ($in['cost'] > 0 && $grossMargin > 0 && $gpAmount / $grossMargin >= 0.5) {
-            $rec[] = 'ค่า GP '.$this->fmt($in['gp_rate']).'% กินส่วนต่างราคา-ต้นทุนไปถึง '.$this->fmt(round($gpAmount / $grossMargin * 100)).'% ลองลดต้นทุน (ซื้อล็อตใหญ่ขึ้น/หาซัพพลายเออร์ใหม่) หรืออัปเกรดแพ็กเกจร้านเพื่อลดอัตรา GP';
+        // 3) GP บวกบนราคาออนไลน์ — ไม่กินกำไรร้าน แต่ลูกค้าออนไลน์เห็นราคาสูงขึ้น
+        if ($in['gp_rate'] > 0 && $balOnline > $balPrice) {
+            $rec[] = 'สั่งออนไลน์ (ส่งไรเดอร์/พัสดุ) ระบบบวกค่า GP '.$this->fmt($in['gp_rate']).'% ให้อัตโนมัติ: ราคาร้าน '.$this->money($balPrice).' บาท ลูกค้าเห็นออนไลน์ '.$this->money($balOnline).' บาท ร้านยังได้ราคาร้านเต็ม · สั่งแล้วรับที่ร้านและขายหน้าร้านลูกค้าจ่ายราคาร้าน ไม่มี GP';
         }
 
-        // 4) ตำแหน่งเทียบคู่แข่ง
-        if ($competitor !== null) {
-            if ($breakevenPrice !== null && $breakevenPrice > $competitor) {
-                $warnings[] = $this->warning('COMPETITOR_BELOW_BREAKEVEN', 'ราคาคู่แข่ง '.$this->money($competitor).' บาท ต่ำกว่าราคาคุ้มทุนของคุณ ('.$this->money($breakevenPrice).' บาท) ด้วยต้นทุนและ GP ปัจจุบัน');
-                $rec[] = 'ด้วยต้นทุน '.$this->money($in['cost']).' บาทและ GP '.$this->fmt($in['gp_rate']).'% คุณแข่งราคากับคู่แข่ง ('.$this->money($competitor).' บาท) ไม่ได้ — เลือกทางใดทางหนึ่ง: ลดต้นทุน, ขายเป็นชุดเพื่อลดต้นทุนต่อบิล, หรือขายแบบพรีเมียมที่ '.$this->money((float) $prem['price']).' บาทพร้อมจุดเด่นที่ชัดเจน';
-            } elseif ($bal['formula_price'] !== null && $bal['formula_price'] > $competitor) {
-                $warnings[] = $this->warning('COMPETITOR_BELOW_TARGET', 'ราคาที่ได้กำไรตามเป้า ('.$this->money($this->charmUp((float) $bal['formula_price'])).' บาท) สูงกว่าราคาคู่แข่ง '.$this->money($competitor).' บาท');
-                $rec[] = 'ขายที่ราคาคู่แข่งได้แต่กำไรต่ำกว่าเป้า ถ้าจะตั้ง '.$this->money($balPrice).' บาท ให้เน้นจุดต่าง เช่น ของสดกว่า แพ็กดีกว่า ส่งไวกว่า หรือแถมของเล็กๆ';
+        // 4) ตำแหน่งเทียบคู่แข่ง (คู่แข่ง = ราคาที่ลูกค้าเห็นออนไลน์)
+        if ($competitor !== null && $competitorStore !== null) {
+            if ($breakevenPrice !== null && $breakevenPrice > $competitorStore) {
+                $warnings[] = $this->warning('COMPETITOR_BELOW_BREAKEVEN', 'ราคาคู่แข่ง '.$this->money($competitor).' บาท ต่ำกว่าราคาออนไลน์ที่คุ้มทุนของคุณ ('.$this->money($this->onlineOf($breakevenPrice)).' บาท = ราคาร้าน '.$this->money($breakevenPrice).' บาท + GP) ด้วยต้นทุนปัจจุบัน');
+                $rec[] = 'ด้วยต้นทุน '.$this->money($in['cost']).' บาท คุณแข่งราคากับคู่แข่ง ('.$this->money($competitor).' บาท) ไม่ได้ — เลือกทางใดทางหนึ่ง: ลดต้นทุน, ขายเป็นชุดเพื่อลดต้นทุนต่อบิล, หรือขายแบบพรีเมียมที่ราคาร้าน '.$this->money((float) $prem['price']).' บาทพร้อมจุดเด่นที่ชัดเจน';
+            } elseif ($bal['formula_price'] !== null && $bal['formula_price'] > $competitorStore) {
+                $targetStore = $this->charmUp((float) $bal['formula_price']);
+                $warnings[] = $this->warning('COMPETITOR_BELOW_TARGET', 'ราคาที่ได้กำไรตามเป้า (ราคาร้าน '.$this->money($targetStore).' บาท ลูกค้าเห็นออนไลน์ '.$this->money($this->onlineOf($targetStore)).' บาท) สูงกว่าราคาคู่แข่ง '.$this->money($competitor).' บาท');
+                $rec[] = 'ขายที่ราคาใกล้คู่แข่งได้แต่กำไรต่ำกว่าเป้า ถ้าจะตั้งราคาร้าน '.$this->money($balPrice).' บาท ให้เน้นจุดต่าง เช่น ของสดกว่า แพ็กดีกว่า ส่งไวกว่า หรือแถมของเล็กๆ';
             } elseif ((float) $pen['vs_competitor_percent'] < 0) {
-                $rec[] = 'ราคาเจาะตลาด '.$this->money((float) $pen['price']).' บาท ถูกกว่าคู่แข่ง '.$this->fmt(abs((float) $pen['vs_competitor_percent'])).'% และยังมีกำไร '.$this->fmt((float) $pen['margin_percent']).'% — ใช้เป็นราคาเปิดตัวได้';
+                $rec[] = 'ราคาเจาะตลาด (ราคาร้าน '.$this->money((float) $pen['price']).' บาท ลูกค้าเห็นออนไลน์ '.$this->money((float) $pen['online_price']).' บาท) ถูกกว่าคู่แข่ง '.$this->fmt(abs((float) $pen['vs_competitor_percent'])).'% และยังมีกำไร '.$this->fmt((float) $pen['margin_percent']).'% — ใช้เป็นราคาเปิดตัวได้';
             } else {
-                $rec[] = 'ราคาต่ำสุดที่ยังมีกำไร ('.$this->money((float) $pen['price']).' บาท) ใกล้เคียงราคาคู่แข่งแล้ว อย่าลดต่ำกว่านี้ ให้แข่งด้วยบริการ รีวิว และความสดของสินค้าแทน';
+                $rec[] = 'ราคาต่ำสุดที่ยังมีกำไร (ราคาร้าน '.$this->money((float) $pen['price']).' บาท) ใกล้เคียงราคาคู่แข่งแล้ว อย่าลดต่ำกว่านี้ ให้แข่งด้วยบริการ รีวิว และความสดของสินค้าแทน';
             }
         }
 
@@ -766,7 +845,7 @@ class StrategyAdvisor
 
         // 7) ขายเป็นชุด / ส่วนลดตามจำนวน
         if ($bundle !== null) {
-            $rec[] = 'จัดชุด '.$bundle['quantity'].' ชิ้น ราคา '.$this->money((float) $bundle['price']).' บาท (เฉลี่ยชิ้นละ '.$this->money((float) $bundle['price_per_unit']).' บาท ลด '.$this->fmt((float) $bundle['discount_percent']).'%) ยังได้กำไร '.$this->fmt((float) $bundle['margin_percent']).'% ช่วยเพิ่มยอดต่อบิลและคุ้มค่าส่งกว่า';
+            $rec[] = 'จัดชุด '.$bundle['quantity'].' ชิ้น ราคาร้าน '.$this->money((float) $bundle['price']).' บาท (เฉลี่ยชิ้นละ'.$this->money((float) $bundle['price_per_unit']).' บาท ลด '.$this->fmt((float) $bundle['discount_percent']).'%) ยังได้กำไร '.$this->fmt((float) $bundle['margin_percent']).'% ช่วยเพิ่มยอดต่อบิลและคุ้มค่าส่งกว่า';
         } elseif ($bal['price'] !== null && $in['cost'] > 0) {
             $rec[] = 'กำไรต่อชิ้นยังบางเกินกว่าจะลดราคาชุดได้ ลองขายคู่กับสินค้าอื่นที่กำไรสูงกว่า (ขายพ่วง) แทนการลดราคา';
         }
@@ -799,8 +878,16 @@ class StrategyAdvisor
             }
         }
 
-        // 11) VAT
-        if (! $in['vat_registered']) {
+        // 11) VAT (เจ้าของสั่ง 2026-12-25) — ร้านจด VAT: ราคาในแอป/เว็บรวม VAT แล้ว ไม่หักจากเงินร้าน
+        //     ขายหน้าร้าน (POS) ไม่บวก VAT ที่หน้าร้าน แต่หัก 7/107 จากเงินร้าน (แพลตฟอร์มนำส่งแทน)
+        //     ร้านไม่จด VAT: ไม่มี VAT ทุกช่องทาง แต่หักภาษี ณ ที่จ่ายตอนถอนเงินค่าขายออนไลน์
+        if ($this->engine->buyerVatEnabled() && ! $in['shop_vat_registered']) {
+            $rec[] = 'ร้านไม่ได้จด VAT ลูกค้าจึงไม่เสีย VAT และไม่เห็น VAT ในราคา แต่ระบบหักภาษี ณ ที่จ่ายตอนถอนเงินค่าขายออนไลน์ ควรเผื่อไว้ในราคา — ถ้ารายได้ทั้งปีเกิน '.number_format(self::VAT_REGISTRATION_THRESHOLD).' บาท ต้องจด VAT แล้วเปิดสถานะในหน้าตั้งค่าร้าน';
+        } elseif ($this->engine->buyerVatEnabled()) {
+            $posVat = $this->engine->posVatWithheld($balPrice, true);
+            $rec[] = 'VAT '.$this->fmt($this->engine->buyerVatRate()).'%: ราคาที่ลูกค้าเห็นในแอปและเว็บรวม VAT ให้แล้ว ไม่บวกเพิ่มตอนชำระ แพลตฟอร์มนำส่ง ไม่หักจากเงินร้าน — ตั้งราคาร้านโดยไม่ต้องบวก VAT เอง'
+                .($posVat > 0 ? ' · ขายหน้าร้าน (POS) ไม่บวก VAT ที่หน้าร้าน แต่หัก 7/107 จากยอดขาย (ราคาร้าน '.$this->money($balPrice).' บาท ถูกหัก '.$this->money($posVat).' บาท) ถ้าขายหน้าร้านเยอะควรเผื่อไว้ในราคา' : '');
+        } elseif (! $in['vat_registered']) {
             $rec[] = 'ร้านยังไม่ได้จดทะเบียน VAT จึงไม่ถูกหัก VAT — ถ้ารายได้ทั้งปีเกิน '.number_format(self::VAT_REGISTRATION_THRESHOLD).' บาท ต้องจด VAT และระบบจะถอด VAT 7/107 ออกจากราคา ควรเผื่อราคาไว้ล่วงหน้า';
         }
 

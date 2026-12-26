@@ -2,6 +2,7 @@
 
 namespace Tests\Unit\Services;
 
+use App\Services\Fortune\LifeGraphTables;
 use App\Services\FortuneChartService;
 use PHPUnit\Framework\TestCase;
 
@@ -78,6 +79,62 @@ class ChaochanaConsistencyTest extends TestCase
             $this->assertNotContains($self, $row['friends'] ?? [], "วันที่ {$dow} มีดาวตัวเองในลิสต์มิตร");
             $this->assertNotContains($self, $row['enemies'] ?? [], "วันที่ {$dow} มีดาวตัวเองในลิสต์ศัตรู");
         }
+    }
+
+    /**
+     * 🔯 (2026-11-16) ตารางเจ้าชนะต้องตรงดาวคู่ตามตำรา — แหล่งเดียวกับกราฟชีวิต (`LifeGraphTables` = GenLotto)
+     *   มิตร = [คู่มิตร, คู่สมพล] · ศัตรู = [คู่ศัตรู] — ครบ 8 ดาวรวมราหู (พุธกลางคืน)
+     *
+     * เคสจริง: ตารางเดิมให้คนวันอาทิตย์ถือ "อังคาร" เป็นมิตร ทั้งที่ ๑-๓ เป็นคู่ศัตรูในทุกตำรา
+     * และเว็บจันทราซึ่งอ่าน LifeGraphTables พูดคนละอย่างกับบิลจ่ายเงิน 39/99
+     */
+    public function test_ตารางเจ้าชนะตรงดาวคู่ตามตำรา(): void
+    {
+        $num = ['sun' => 1, 'moon' => 2, 'mars' => 3, 'mercury' => 4, 'jupiter' => 5, 'venus' => 6, 'saturn' => 7, 'rahu' => 8];
+        $mate = function (array $pairs, int $n): int {
+            foreach ($pairs as [$a, $b]) {
+                if ($a === $n || $b === $n) {
+                    return $a === $n ? $b : $a;
+                }
+            }
+            $this->fail("ดาว {$n} ไม่มีคู่ในตาราง");
+        };
+
+        foreach ([0, 1, 2, 3, 4, 5, 6, FortuneChartService::WEDNESDAY_NIGHT] as $dow) {
+            $row = FortuneChartService::chaochanaFor($dow);
+            $n = $num[$row['planet']];
+            $want = [
+                'friends' => [$mate(LifeGraphTables::PAIR_FRIEND, $n), $mate(LifeGraphTables::PAIR_SOMPHON, $n)],
+                'enemies' => [$mate(LifeGraphTables::PAIR_ENEMY, $n)],
+            ];
+            $got = [
+                'friends' => array_map(fn ($k) => $num[$k], $row['friends']),
+                'enemies' => array_map(fn ($k) => $num[$k], $row['enemies']),
+            ];
+            $this->assertSame($want, $got, "วันที่ {$dow} ({$row['planet']}) ไม่ตรงดาวคู่ตามตำรา");
+        }
+    }
+
+    /** ข้อความพร้อมพิมพ์ — ตัวอย่างที่โหรอ่านแล้วต้องเห็นตรงตำราทันที */
+    public function test_ข้อความมิตรศัตรูและวันมงคลมาจากดาวคู่(): void
+    {
+        $this->assertSame([
+            'friends' => 'ดาวพฤหัสบดี, ดาวศุกร์',
+            'enemies' => 'ดาวอังคาร',
+            'lucky_days' => 'วันพฤหัสบดี, วันศุกร์',
+            'unlucky_days' => 'วันอังคาร',
+        ], FortuneChartService::chaochanaText(0), 'คนวันอาทิตย์');
+
+        // จันทร์: มิตร พุธ + ราหู ⇒ วันพุธทั้งกลางวันและกลางคืน รวมเป็นรายการเดียว
+        $this->assertSame('ดาวพุธ, ราหู', FortuneChartService::chaochanaText(1)['friends']);
+        $this->assertSame('วันพุธ (ทั้งกลางวันและกลางคืน)', FortuneChartService::chaochanaText(1)['lucky_days']);
+        $this->assertSame('ดาวพฤหัสบดี', FortuneChartService::chaochanaText(1)['enemies']);
+
+        // พุธกลางวันกับพุธกลางคืนเป็นคู่ศัตรูกัน (๔-๘)
+        $this->assertSame('วันพุธ (กลางคืน)', FortuneChartService::chaochanaText(3)['unlucky_days']);
+        $this->assertSame('วันพุธ (กลางวัน)', FortuneChartService::chaochanaText(FortuneChartService::WEDNESDAY_NIGHT)['unlucky_days']);
+
+        $this->assertNull(FortuneChartService::chaochanaText(9));
     }
 
     /**

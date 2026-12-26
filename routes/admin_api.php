@@ -69,7 +69,7 @@ Route::prefix('auth')->name('api.admin.auth.')->group(function () {
 // ────────────────────────────────────────────────────────────
 // Authenticated endpoints (ต้อง admin token)
 // ────────────────────────────────────────────────────────────
-Route::middleware(['auth:sanctum', 'admin.api'])->group(function () {
+Route::middleware(['auth:sanctum', 'admin.api', 'admin.counts'])->group(function () {
 
     // ── Auth/Profile ──
     Route::prefix('auth')->name('api.admin.auth.')->group(function () {
@@ -85,7 +85,7 @@ Route::middleware(['auth:sanctum', 'admin.api'])->group(function () {
     // ── หน้าแรกแอปแอดมิน: งานที่ต้องทำตอนนี้ + สุขภาพระบบ + รายได้วันนี้ (docs/ADMIN_APP_API.md) ──
     Route::get('ops/summary', [OpsSummaryController::class, 'index'])->name('api.admin.ops.summary');
 
-    // ── 🛰️ ศูนย์ปฏิบัติการสด (Warroom /live + แอปแอดมิน) — อ่านอย่างเดียว (docs/ADMIN_APP_API.md หัวข้อ 10) ──
+    // ── 🛰️ ศูนย์ปฏิบัติการสด (Warroom /live + แอปแอดมิน) — อ่านอย่างเดียว (docs/ADMIN_APP_API.md หัวข้อ 11) ──
     Route::prefix('live-ops')->name('api.admin.live-ops.')->group(function () {
         Route::get('/snapshot', [LiveOpsController::class, 'snapshot'])->name('snapshot');
         Route::get('/jobs/{job}', [LiveOpsController::class, 'job'])->whereNumber('job')->name('jobs.show');
@@ -289,4 +289,5 @@ Route::middleware(['auth:sanctum', 'admin.api'])->group(function () {
         Route::get('/overview', [AnalyticsController::class, 'overview'])->name('overview');
     });
     require __DIR__.'/admin_api_approvals.php'; // คิวอนุมัติ (approvals/*) + users/{id}/suspend|unsuspend|reset-wallet-pin
+    require __DIR__.'/admin_api_refunds.php'; // 💸 คืนเงินบางส่วน/ทั้งหมด + คิวคำขอคืนเงิน (refunds/*)
 });

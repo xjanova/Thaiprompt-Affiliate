@@ -170,14 +170,14 @@ class AdminPermissionsSeeder extends Seeder
             // ============================================
             // MLM SYSTEM (mlm)
             // ============================================
-            ['name' => 'view_mlm', 'display_name' => 'ดู MLM', 'category' => 'mlm', 'description' => 'เข้าถึง MLM Dashboard'],
-            ['name' => 'manage_mlm_members', 'display_name' => 'จัดการสมาชิก MLM', 'category' => 'mlm', 'description' => 'จัดการสมาชิก MLM'],
-            ['name' => 'manage_mlm_plans', 'display_name' => 'จัดการแผน MLM', 'category' => 'mlm', 'description' => 'จัดการแผนการตลาด MLM'],
-            ['name' => 'view_mlm_genealogy', 'display_name' => 'ดูสายงาน MLM', 'category' => 'mlm', 'description' => 'ดูสายงานและโครงสร้าง MLM'],
-            ['name' => 'manage_mlm_prospects', 'display_name' => 'จัดการผู้สนใจ MLM', 'category' => 'mlm', 'description' => 'จัดการผู้สนใจสมัคร MLM'],
+            ['name' => 'view_mlm', 'display_name' => 'ดูสายงาน', 'category' => 'mlm', 'description' => 'เข้าถึงแดชบอร์ดสายงาน'],
+            ['name' => 'manage_mlm_members', 'display_name' => 'จัดการสมาชิกสายงาน', 'category' => 'mlm', 'description' => 'จัดการสมาชิกสายงาน'],
+            ['name' => 'manage_mlm_plans', 'display_name' => 'จัดการแผนสายงาน', 'category' => 'mlm', 'description' => 'จัดการแผนการตลาดสายงาน'],
+            ['name' => 'view_mlm_genealogy', 'display_name' => 'ดูผังสายงาน', 'category' => 'mlm', 'description' => 'ดูผังสายงานและโครงสร้างทีม'],
+            ['name' => 'manage_mlm_prospects', 'display_name' => 'จัดการผู้สนใจสายงาน', 'category' => 'mlm', 'description' => 'จัดการผู้สนใจสมัครเข้าสายงาน'],
             ['name' => 'manage_mlm_product_pv', 'display_name' => 'จัดการ PV สินค้า', 'category' => 'mlm', 'description' => 'จัดการค่า PV ของสินค้า'],
-            ['name' => 'view_mlm_reports', 'display_name' => 'ดูรายงาน MLM', 'category' => 'mlm', 'description' => 'ดูรายงาน MLM'],
-            ['name' => 'manage_mlm_settings', 'display_name' => 'ตั้งค่า MLM', 'category' => 'mlm', 'description' => 'จัดการตั้งค่า MLM'],
+            ['name' => 'view_mlm_reports', 'display_name' => 'ดูรายงานสายงาน', 'category' => 'mlm', 'description' => 'ดูรายงานสายงาน'],
+            ['name' => 'manage_mlm_settings', 'display_name' => 'ตั้งค่าสายงาน', 'category' => 'mlm', 'description' => 'จัดการตั้งค่าสายงาน'],
 
             // ============================================
             // EMAIL MANAGEMENT (email)

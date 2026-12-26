@@ -23,6 +23,21 @@ use Illuminate\Support\Str;
  */
 class OfficialShopAdminController extends Controller
 {
+    /**
+     * 🪙 ราคา TPIX คงที่ (ว่าง = คิดจากราคาบาทตามราคาตลาดจริง) — ทศนิยมไม่เกิน 8 ตำแหน่ง (คอลัมน์ decimal 30,8)
+     *
+     * ❗ มีเฉพาะฟอร์ม Official Shop — ห้ามเพิ่มในฟอร์มผู้ขายทั่วไป (ผู้ขายตั้งราคาเหรียญต่ำแล้วซื้อเอง
+     *    ได้เงินบาทเต็มจากแพลตฟอร์ม) · TpixPriceService::fixedPriceFor กรองซ้ำอีกชั้น
+     */
+    private const PRICE_TPIX_RULES = 'nullable|numeric|min:0|max:1000000000000|decimal:0,8';
+
+    private const PRICE_TPIX_MESSAGES = [
+        'price_tpix.numeric' => 'ราคา TPIX ต้องเป็นตัวเลข',
+        'price_tpix.min' => 'ราคา TPIX ต้องไม่ติดลบ',
+        'price_tpix.max' => 'ราคา TPIX สูงเกินไป',
+        'price_tpix.decimal' => 'ราคา TPIX มีทศนิยมได้ไม่เกิน 8 ตำแหน่ง',
+    ];
+
     protected ImageUploadService $imageUploadService;
 
     /**
@@ -79,6 +94,11 @@ class OfficialShopAdminController extends Controller
      */
     private function failMessage(\Throwable $e): string
     {
+        // ข้อความไทยที่ผู้ใช้แก้เองได้ (เช่น รูปใหญ่เกินที่เปิดได้)
+        if ($e instanceof \Illuminate\Validation\ValidationException) {
+            return $e->getMessage();
+        }
+
         \Illuminate\Support\Facades\Log::error('Official shop admin action failed', [
             'route' => request()->route()?->getName(),
             'error' => $e->getMessage(),
@@ -86,6 +106,28 @@ class OfficialShopAdminController extends Controller
         ]);
 
         return 'เกิดข้อผิดพลาด ระบบยังไม่ได้บันทึกการเปลี่ยนแปลง กรุณาลองใหม่อีกครั้ง';
+    }
+
+    /**
+     * จัดค่าราคา TPIX คงที่ก่อนบันทึก: ว่าง/0 = null (คิดจากราคาตลาด)
+     * ฐานข้อมูลยังไม่มีคอลัมน์ (migration ยังไม่รัน) → ตัดทิ้ง ไม่ให้การบันทึกสินค้าทั้งชิ้นพัง
+     *
+     * @param  array<string, mixed>  $validated
+     */
+    private function normalizePriceTpix(array &$validated): void
+    {
+        if (! array_key_exists('price_tpix', $validated)) {
+            return;
+        }
+
+        if (! \Illuminate\Support\Facades\Schema::hasColumn('products', 'price_tpix')) {
+            unset($validated['price_tpix']);
+
+            return;
+        }
+
+        $value = $validated['price_tpix'];
+        $validated['price_tpix'] = is_numeric($value) && (float) $value > 0 ? $value : null;
     }
 
     /**
@@ -259,12 +301,15 @@ class OfficialShopAdminController extends Controller
             'cashback_percentage' => 'nullable|numeric|min:0|max:100',
             'weight' => 'nullable|numeric|min:0',
             'brand' => 'nullable|string|max:100',
-            'main_image' => 'nullable|image|max:5120',
-            'images.*' => 'nullable|image|max:5120',
+            'main_image' => 'nullable|image|mimes:jpg,jpeg,png,webp,gif|max:5120',
+            'images.*' => 'nullable|image|mimes:jpg,jpeg,png,webp,gif|max:5120',
             // Coin purchase fields
             'price_coins' => 'nullable|numeric|min:0',
             'allow_coin_purchase' => 'nullable|boolean',
-        ]);
+            // 🪙 ราคา TPIX คงที่ (ไม่บังคับ) — เฉพาะสินค้า Official Shop เท่านั้น
+            'price_tpix' => self::PRICE_TPIX_RULES,
+        ], self::PRICE_TPIX_MESSAGES);
+        $this->normalizePriceTpix($validated);
 
         DB::beginTransaction();
 
@@ -310,6 +355,8 @@ class OfficialShopAdminController extends Controller
             }
 
             $validated['published_at'] = now();
+            // ราคาที่แอดมินกรอก = ราคาที่ลูกค้าจ่าย (รวม VAT แล้ว ไม่มี GP) → ไม่มีราคาร้านแยก
+            $validated['store_price'] = null;
 
             // สร้างสินค้า
             $product = Product::create($validated);
@@ -415,24 +462,22 @@ class OfficialShopAdminController extends Controller
             'cashback_percentage' => 'nullable|numeric|min:0|max:100',
             'weight' => 'nullable|numeric|min:0',
             'brand' => 'nullable|string|max:100',
-            'main_image' => 'nullable|image|max:5120',
-            'images.*' => 'nullable|image|max:5120',
+            'main_image' => 'nullable|image|mimes:jpg,jpeg,png,webp,gif|max:5120',
+            'images.*' => 'nullable|image|mimes:jpg,jpeg,png,webp,gif|max:5120',
             'delete_images' => 'nullable|array',
             // Coin purchase fields
             'price_coins' => 'nullable|numeric|min:0',
             'allow_coin_purchase' => 'nullable|boolean',
-        ]);
+            // 🪙 ราคา TPIX คงที่ (ไม่บังคับ) — เฉพาะสินค้า Official Shop เท่านั้น
+            'price_tpix' => self::PRICE_TPIX_RULES,
+        ], self::PRICE_TPIX_MESSAGES);
+        $this->normalizePriceTpix($validated);
 
         DB::beginTransaction();
 
         try {
             // อัพโหลดรูปหลักใหม่
             if ($request->hasFile('main_image')) {
-                // ลบรูปเก่า
-                if ($product->main_image_url) {
-                    Storage::disk('public')->delete(str_replace('/storage/', '', $product->main_image_url));
-                }
-
                 $validated['main_image_url'] = $this->imageUploadService->uploadImage(
                     $request->file('main_image'),
                     'products/official',
@@ -440,6 +485,7 @@ class OfficialShopAdminController extends Controller
                     1200,
                     90
                 );
+                $oldMainImage = $product->getRawOriginal('main_image_url');
             }
 
             // อัพเดท slug ถ้าชื่อเปลี่ยน
@@ -467,6 +513,10 @@ class OfficialShopAdminController extends Controller
                 $stockQty = $validated['stock_quantity'] ?? 0;
                 $validated['stock_status'] = $stockQty <= 0 ? 'out_of_stock' : 'in_stock';
             }
+
+            // 🐛 (2026-12-25) ราคาที่แอดมินกรอก = ราคาที่ลูกค้าจ่าย (รวม VAT แล้ว ไม่มี GP) → ล้างราคาร้านที่ค้างจากการย้ายข้อมูล
+            //    เดิมแก้แต่ price ส่วน store_price ค้างค่าเก่า → ตะกร้าคิดราคาเก่า และการซิงก์รายวันดึงราคากลับ
+            $validated['store_price'] = null;
 
             // อัพเดทสินค้า
             $product->update($validated);
@@ -504,6 +554,9 @@ class OfficialShopAdminController extends Controller
             }
 
             DB::commit();
+
+            // ลบรูปเดิมหลังบันทึกสำเร็จ (ออเดอร์เก่ายังใช้รูปอยู่ = ไม่ลบ)
+            app(\App\Services\Seller\SellerProductService::class)->deleteFileIfUnused($oldMainImage ?? null);
 
             return redirect()
                 ->route('admin.official-shop.products.index')
@@ -617,7 +670,12 @@ class OfficialShopAdminController extends Controller
 
             // นำเข้าเฉพาะสินค้าที่ไม่ใช่ของ Official Shop
             if ($product && $product->seller_id !== $officialSellerId) {
-                $product->update(['seller_id' => $officialSellerId]);
+                // ร้านทางการไม่มีราคาร้านแยก: คงราคาขายและราคาก่อนลดที่ลูกค้าเห็นอยู่ตอนนี้
+                $product->update([
+                    'compare_at_price' => $product->shown_compare_at_price,
+                    'store_price' => null,
+                    'seller_id' => $officialSellerId,
+                ]);
                 $count++;
             }
         }

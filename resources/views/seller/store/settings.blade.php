@@ -20,7 +20,7 @@
     $primaryColor = SellerUi::colorOr(old('primary_color', $store->primary_color), SellerUi::STORE_PRIMARY_DEFAULT);
     $secondaryColor = SellerUi::colorOr(old('secondary_color', $store->secondary_color), SellerUi::STORE_SECONDARY_DEFAULT);
     $riderEnabled = (bool) old('rider_delivery_enabled', $store->rider_delivery_enabled);
-    $vatRegistered = (bool) old('vat_registered', $store->vat_registered);
+    $vatRegistered = (bool) $store->vat_registered;
     $mapConfig = [
         'lat' => is_numeric(old('pickup_latitude', $store->pickup_latitude)) ? (float) old('pickup_latitude', $store->pickup_latitude) : null,
         'lng' => is_numeric(old('pickup_longitude', $store->pickup_longitude)) ? (float) old('pickup_longitude', $store->pickup_longitude) : null,
@@ -28,7 +28,7 @@
     ];
     $bannerY = (int) old('banner_position_y', $store->banner_position_y ?? 0);
     $sections = [
-        ['basic', '🏪 ข้อมูลร้าน'], ['contact', '📞 ติดต่อ'], ['business', '🏢 ธุรกิจ'], ['tax', '🧾 ภาษี'],
+        ['opening', '🕘 เปิด-ปิดร้าน'], ['basic', '🏪 ข้อมูลร้าน'], ['contact', '📞 ติดต่อ'], ['business', '🏢 ธุรกิจ'], ['tax', '🧾 ภาษี'],
         ['sales', '💳 การขาย'], ['rider', '🛵 ไรเดอร์'], ['social', '📱 โซเชียล'],
     ];
 @endphp
@@ -37,7 +37,7 @@
 <div class="sv4-page">
 
     <x-seller-v4.header title="ตั้งค่าร้านค้า" subtitle="ข้อมูลร้าน การขาย การจัดส่ง และภาษี" icon="⚙️" :back="route('seller.settings')">
-        <a href="{{ route('seller.store.layout.index') }}" class="tp-btn tp-btn-sm">🎨 ปรับแต่งหน้าร้าน</a>
+        <a href="{{ route('seller.store.layout.index') }}" class="tp-btn tp-btn-sm" data-tour="shop.store.layout-link">🎨 ปรับแต่งหน้าร้าน</a>
         @if($store->store_url ?? null)
             <a href="{{ $store->store_url }}" target="_blank" rel="noopener" class="tp-btn tp-btn-sm">🌐 ดูหน้าร้าน</a>
         @endif
@@ -45,7 +45,7 @@
 
     <x-seller-v4.errors />
 
-    <nav class="sv4-tabs" aria-label="ไปยังหัวข้อ">
+    <nav class="sv4-tabs" aria-label="ไปยังหัวข้อ" data-tour="shop.store.tabs">
         @foreach($sections as [$anchor, $label])
             <a href="#{{ $anchor }}" class="sv4-tab">{{ $label }}</a>
         @endforeach
@@ -56,18 +56,45 @@
         @csrf
         @method('PUT')
 
+        {{-- ── เปิด/พักร้าน + เวลาเปิด-ปิด (กติกาเดียวกับแอป) ───────── --}}
+        @php
+            $acceptingOrders = (bool) old('accepting_orders', $store->accepting_orders ?? true);
+        @endphp
+        <section id="opening" class="tp-card ss-anchor" style="padding:20px;" x-data="{ on: @js($acceptingOrders) }" data-tour="shop.store.opening">
+            <div class="sv4-row" style="flex-wrap:wrap;">
+                <div>
+                    <div class="sv4-h2">🕘 รับออเดอร์</div>
+                    <div class="sv4-sub">ปิดสวิตช์เมื่อหยุดขายชั่วคราว ลูกค้าจะสั่งซื้อไม่ได้จนกว่าจะเปิดอีกครั้ง</div>
+                </div>
+                <label style="display:flex; align-items:center; gap:10px; cursor:pointer;">
+                    <span style="font-size:12.5px; font-weight:700;" x-text="on ? 'เปิดรับออเดอร์' : 'พักร้านอยู่'">{{ $acceptingOrders ? 'เปิดรับออเดอร์' : 'พักร้านอยู่' }}</span>
+                    <input type="hidden" name="accepting_orders" value="0">
+                    <span class="sv4-switch"><input type="checkbox" name="accepting_orders" value="1" x-model="on" @checked($acceptingOrders)><span></span></span>
+                </label>
+                @error('accepting_orders')<div class="sv4-err" style="flex-basis:100%;">{{ $message }}</div>@enderror
+            </div>
+            <div style="margin-top:14px;" x-show="! on" @if($acceptingOrders) x-cloak @endif>
+                <label for="closed_message" class="sv4-label">ข้อความบอกลูกค้าตอนพักร้าน</label>
+                <input type="text" name="closed_message" id="closed_message" maxlength="255" class="tp-input"
+                       value="{{ old('closed_message', $store->closed_message) }}" placeholder="เช่น หยุดสงกรานต์ เปิดอีกครั้ง 17 เมษายน">
+                @error('closed_message')<div class="sv4-err">{{ $message }}</div>@enderror
+            </div>
+            <div class="sv4-label" style="margin:18px 0 8px;">เวลาเปิดร้าน</div>
+            <x-seller.opening-hours :value="$store->opening_hours" />
+        </section>
+
         {{-- ── ข้อมูลร้าน ─────────────────────────────────────── --}}
         <section id="basic" class="tp-card ss-anchor" style="padding:20px;">
             <div class="sv4-h2">🏪 ข้อมูลร้าน</div>
             <div style="display:flex; flex-direction:column; gap:14px; margin-top:14px;">
-                <div>
+                <div data-tour="shop.store.name">
                     <label for="store_name" class="sv4-label">ชื่อร้านค้า <span class="req">*</span></label>
                     <input type="text" name="store_name" id="store_name" required maxlength="255" class="tp-input"
                            value="{{ old('store_name', $store->store_name) }}">
                     <div class="sv4-hint">เปลี่ยนชื่อร้านแล้วลิงก์หน้าร้านจะเปลี่ยนตาม</div>
                     @error('store_name')<div class="sv4-err">{{ $message }}</div>@enderror
                 </div>
-                <div>
+                <div data-tour="shop.store.description">
                     <label for="store_description" class="sv4-label">คำอธิบายร้านค้า</label>
                     <textarea name="store_description" id="store_description" rows="4" class="tp-input"
                               placeholder="เล่าเรื่องร้าน จุดเด่น สินค้าหลัก">{{ old('store_description', $store->store_description) }}</textarea>
@@ -76,7 +103,7 @@
 
                 <div style="display:flex; flex-wrap:wrap; gap:18px;">
                     {{-- โลโก้ --}}
-                    <div x-data="{ preview: @js($store->logo_url) }" style="flex:0 0 auto;">
+                    <div x-data="{ preview: @js($store->logo_url) }" style="flex:0 0 auto;" data-tour="shop.store.logo">
                         <label for="store_logo" class="sv4-label">โลโก้ร้าน</label>
                         <label for="store_logo" style="display:grid; place-items:center; width:128px; height:128px; border-radius:22px; overflow:hidden; box-shadow:var(--inset); cursor:pointer; background:var(--surf);">
                             <img x-show="preview" :src="preview" alt="โลโก้ร้าน" style="width:100%; height:100%; object-fit:cover;">
@@ -90,7 +117,7 @@
                     </div>
 
                     {{-- แบนเนอร์ + ลากปรับตำแหน่ง --}}
-                    <div x-data="bannerEditor(@js($store->banner_url), {{ $bannerY }})" style="flex:1 1 320px; min-width:0;">
+                    <div x-data="bannerEditor(@js($store->banner_url), {{ $bannerY }})" style="flex:1 1 320px; min-width:0;" data-tour="shop.store.banner">
                         <label for="store_banner" class="sv4-label">แบนเนอร์ร้าน</label>
                         <div class="ss-banner" x-ref="box" :class="dragging && 'dragging'"
                              @pointerdown="start($event)" @pointermove.window="move($event)" @pointerup.window="end()" @pointercancel.window="end()">
@@ -115,7 +142,7 @@
         </section>
 
         {{-- ── ติดต่อ ─────────────────────────────────────────── --}}
-        <section id="contact" class="tp-card ss-anchor" style="padding:20px;">
+        <section id="contact" class="tp-card ss-anchor" style="padding:20px;" data-tour="shop.store.contact">
             <div class="sv4-h2">📞 ข้อมูลติดต่อ</div>
             <div class="sv4-grid" style="margin-top:14px;">
                 <div>
@@ -153,7 +180,7 @@
         </section>
 
         {{-- ── ธุรกิจ ─────────────────────────────────────────── --}}
-        <section id="business" class="tp-card ss-anchor" style="padding:20px;">
+        <section id="business" class="tp-card ss-anchor" style="padding:20px;" data-tour="shop.store.business">
             <div class="sv4-h2">🏢 ข้อมูลธุรกิจ</div>
             <div class="sv4-grid" style="margin-top:14px;">
                 <div>
@@ -176,60 +203,144 @@
         </section>
 
         {{-- ── ภาษี (VAT) ────────────────────────────────────── --}}
-        <section id="tax" class="tp-card ss-anchor" style="padding:20px;" x-data="{ vat: {{ $vatRegistered ? 'true' : 'false' }} }">
+        {{-- เจ้าของสั่ง 2026-12-25: จด VAT = VAT รวมในราคาที่ลูกค้าเห็น · ไม่จด = ไม่คิด VAT แต่หัก ณ ที่จ่ายตอนถอน --}}
+        @php($vatOnNote = \App\Support\Shop\ShopVatNote::for(true))
+        @php($vatOffNote = \App\Support\Shop\ShopVatNote::for(false))
+        {{-- ร้านเปิด VAT เองไม่ได้: ส่งคำขอ → แอดมินเทียบทะเบียนกรมสรรพากร → ล็อก (StoreVatRequestService) --}}
+        <section id="tax" class="tp-card ss-anchor" style="padding:20px;" data-tour="shop.store.tax">
             <div class="sv4-h2">🧾 ภาษีมูลค่าเพิ่ม (VAT)</div>
-            <div class="sv4-sub">มีผลกับเงินที่ร้านได้รับทุกออเดอร์หลังบันทึก</div>
 
-            <label class="sv4-well" style="display:flex; align-items:center; gap:12px; margin-top:14px; cursor:pointer;">
-                <input type="hidden" name="vat_registered" value="0">
-                <span class="sv4-switch"><input type="checkbox" name="vat_registered" value="1" x-model="vat" @checked($vatRegistered)><span></span></span>
-                <span style="min-width:0;">
-                    <span style="font-weight:800; font-size:13px;">ร้านจดทะเบียนภาษีมูลค่าเพิ่ม (VAT)</span>
-                    <span class="sv4-hint" style="display:block; margin-top:2px;">เปิด = ระบบถอด VAT 7/107 ออกจากยอดขาย (ราคาสินค้ารวม VAT แล้ว) ก่อนโอนเงินให้ร้าน · ปิด = ไม่หัก VAT</span>
-                </span>
-            </label>
-
-            <div class="sv4-grid" style="margin-top:14px;">
-                <div>
-                    <label for="tax_id" class="sv4-label">เลขประจำตัวผู้เสียภาษี <span class="req" x-show="vat">*</span></label>
-                    <input type="text" name="tax_id" id="tax_id" maxlength="50" inputmode="numeric" class="tp-input tp-num"
-                           :required="vat" value="{{ old('tax_id', $store->tax_id) }}" placeholder="13 หลัก">
-                    @error('tax_id')<div class="sv4-err">{{ $message }}</div>@enderror
+            @if($vatRegistered)
+                <div class="sv4-note" style="margin-top:14px; --c:{{ SellerUi::INFO }};">
+                    ✅ <b>ยืนยันแล้ว: ร้านจดทะเบียน VAT</b><br>{{ $vatOnNote['title'] }} — {{ $vatOnNote['note'] }}
                 </div>
-            </div>
-            <div class="sv4-note" style="margin-top:14px; --c:{{ SellerUi::INFO }};" x-show="!vat">
-                💡 ร้านที่รายได้ทั้งปีเกิน 1,800,000 บาท ต้องจดทะเบียน VAT ตามกฎหมาย — เมื่อจดแล้วกลับมาเปิดสวิตช์นี้
-            </div>
-            <div class="sv4-note" style="margin-top:14px; --c:{{ SellerUi::WARN }};" x-show="vat" x-cloak>
-                ⚠️ เปิดแล้วรายได้สุทธิต่อออเดอร์จะลดลงราว 6.54% ของยอดขาย (ส่วน VAT) — ดูตัวอย่างตัวเลขได้ที่ <a href="{{ route('seller.pricing.planner') }}" class="sv4-link">วางแผนราคา</a>
-            </div>
+                <div class="sv4-grid" style="margin-top:14px;">
+                    <div>
+                        <span class="sv4-label">เลขประจำตัวผู้เสียภาษี</span>
+                        <div class="tp-num" style="font-weight:800;">🔒 {{ $store->tax_id }}</div>
+                        <div class="sv4-hint">สถานะ VAT และเลขนี้แก้ได้เฉพาะแอดมิน ถ้าข้อมูลเปลี่ยนให้ติดต่อทีมงาน</div>
+                    </div>
+                </div>
+                <div class="sv4-hint" style="margin-top:10px;">
+                    ดูราคาที่ลูกค้าเห็นและเงินที่ร้านได้ได้ที่ <a href="{{ route('seller.pricing.planner') }}" class="sv4-link">วางแผนราคา</a>
+                </div>
+            @else
+                <div class="sv4-sub">สถานะตอนนี้: ร้านไม่ได้จด VAT — {{ $vatOffNote['note'] }}</div>
+                <div class="sv4-grid" style="margin-top:14px;">
+                    <div>
+                        <label for="tax_id" class="sv4-label">เลขประจำตัวผู้เสียภาษี (ถ้ามี)</label>
+                        <input type="text" name="tax_id" id="tax_id" maxlength="50" inputmode="numeric" class="tp-input tp-num"
+                               value="{{ old('tax_id', $store->tax_id) }}" placeholder="13 หลัก">
+                        @error('tax_id')<div class="sv4-err">{{ $message }}</div>@enderror
+                    </div>
+                </div>
+
+                @if($vatState['status'] === 'pending')
+                    <div class="sv4-note" style="margin-top:14px; --c:{{ SellerUi::INFO }};">
+                        ⏳ <b>คำขอ VAT รอแอดมินตรวจ</b> (เลข {{ $vatState['request']->tax_id }}) — ระหว่างรอ ยอดขายยังคิดแบบร้านไม่จด VAT
+                    </div>
+                @else
+                    {{-- ช่องด้านล่างเป็นของฟอร์ม vat-request-form (อยู่ท้ายหน้า) ไม่ปนกับฟอร์มตั้งค่าร้าน --}}
+                    <details class="sv4-well" style="margin-top:14px;" @if($vatState['status'] === 'rejected' || $errors->hasAny(['vat_tax_id', 'vat_registered_name', 'vat_document'])) open @endif>
+                        <summary style="cursor:pointer; font-weight:800; font-size:13px;">ร้านจดทะเบียน VAT แล้ว? ส่งคำขอยืนยัน</summary>
+                        @if($vatState['status'] === 'rejected')
+                            <div class="sv4-err" style="margin-top:10px;">คำขอก่อนหน้าไม่ผ่าน: {{ $vatState['request']->reject_reason }}</div>
+                        @endif
+                        <div class="sv4-hint" style="margin-top:10px;">แอดมินเทียบข้อมูลกับทะเบียนกรมสรรพากรก่อนอนุมัติ มีผลกับออเดอร์หลังอนุมัติ และแก้เองไม่ได้หลังจากนั้น</div>
+                        <div class="sv4-grid" style="margin-top:12px;">
+                            <div>
+                                <label for="vat_tax_id" class="sv4-label">เลขผู้เสียภาษีตาม ภ.พ.20 <span class="req">*</span></label>
+                                <input type="text" form="vat-request-form" name="vat_tax_id" id="vat_tax_id" required maxlength="30" inputmode="numeric" class="tp-input tp-num"
+                                       value="{{ old('vat_tax_id', $vatState['request']?->tax_id ?? $store->tax_id) }}" placeholder="13 หลัก">
+                                @error('vat_tax_id')<div class="sv4-err">{{ $message }}</div>@enderror
+                            </div>
+                            <div>
+                                <label for="vat_registered_name" class="sv4-label">ชื่อผู้ประกอบการตาม ภ.พ.20 <span class="req">*</span></label>
+                                <input type="text" form="vat-request-form" name="vat_registered_name" id="vat_registered_name" required maxlength="255" class="tp-input"
+                                       value="{{ old('vat_registered_name', $vatState['request']?->registered_name ?? $store->company_name) }}">
+                                @error('vat_registered_name')<div class="sv4-err">{{ $message }}</div>@enderror
+                            </div>
+                            <div>
+                                <label for="vat_document" class="sv4-label">รูปใบ ภ.พ.20 <span class="req">*</span></label>
+                                <input type="file" form="vat-request-form" name="vat_document" id="vat_document" required accept="image/jpeg,image/png,image/webp" class="tp-input">
+                                <div class="sv4-hint">JPG, PNG หรือ WebP ไม่เกิน 5MB เห็นเฉพาะทีมงานที่ตรวจ</div>
+                                @error('vat_document')<div class="sv4-err">{{ $message }}</div>@enderror
+                            </div>
+                        </div>
+                        <button type="submit" form="vat-request-form" class="tp-btn" style="margin-top:14px;">ส่งคำขอ VAT</button>
+                        <div class="sv4-hint" style="margin-top:6px;">ถ้าแก้ช่องอื่นในหน้านี้ไว้ ให้กดบันทึกการตั้งค่าก่อนส่งคำขอ</div>
+                    </details>
+                @endif
+                <div class="sv4-hint" style="margin-top:10px;">ร้านที่รายได้ทั้งปีเกิน 1,800,000 บาท ต้องจดทะเบียน VAT ตามกฎหมาย</div>
+            @endif
         </section>
 
         {{-- ── การขาย ─────────────────────────────────────────── --}}
         <section id="sales" class="tp-card ss-anchor" style="padding:20px;">
             <div class="sv4-h2">💳 การตั้งค่าการขาย</div>
             <div class="sv4-grid" style="margin-top:14px;">
-                <div>
+                <div data-tour="shop.store.min-order">
                     <label for="minimum_order_amount" class="sv4-label">ยอดสั่งซื้อขั้นต่ำ (บาท)</label>
                     <input type="number" name="minimum_order_amount" id="minimum_order_amount" min="0" step="0.01" class="tp-input tp-num"
                            value="{{ old('minimum_order_amount', $store->minimum_order_amount) }}">
                     @error('minimum_order_amount')<div class="sv4-err">{{ $message }}</div>@enderror
                 </div>
+            </div>
+
+            {{-- 🚚 ค่าส่งพัสดุของร้าน (ร้านกำหนดเอง) — สูตรเดียวกับตะกร้าจริง (ShippingService) --}}
+            <div class="sv4-h2" style="margin-top:20px; font-size:15px;">🚚 ค่าส่งพัสดุของร้าน</div>
+            <div class="sv4-sub">ใช้กับสินค้าที่เลือก "ใช้ค่าเริ่มต้นของร้าน" และ "คิดตามน้ำหนัก" · ช่องที่เว้นว่างใช้ค่ามาตรฐานของระบบ</div>
+            <div class="sv4-grid" style="margin-top:12px;" data-tour="shop.store.shipping-fees">
                 <div>
-                    <label for="shipping_fee" class="sv4-label">ค่าจัดส่งพัสดุเริ่มต้น (บาท)</label>
-                    <input type="number" name="shipping_fee" id="shipping_fee" min="0" step="0.01" class="tp-input tp-num"
-                           value="{{ old('shipping_fee', $store->shipping_fee) }}">
+                    <label for="shipping_fee" class="sv4-label">ค่าส่งเริ่มต้นต่อออเดอร์ (บาท)</label>
+                    <input type="number" name="shipping_fee" id="shipping_fee" min="0" step="1" class="tp-input tp-num"
+                           value="{{ old('shipping_fee', $store->shipping_fee) }}" placeholder="{{ \App\Services\ShippingService::DEFAULT_SHIPPING_FEE }}">
+                    <div class="mt-1.5 flex flex-wrap gap-1.5" x-data>
+                        @foreach(\App\Services\ShippingService::FEE_PRESETS as $fee)
+                            <button type="button" class="rounded-full border border-gray-200 px-2.5 py-0.5 text-xs font-semibold hover:border-emerald-500 hover:text-emerald-600 dark:border-gray-700"
+                                    @click="document.getElementById('shipping_fee').value = {{ $fee }}">฿{{ $fee }}</button>
+                        @endforeach
+                    </div>
+                    <div class="sv4-hint">คิดครั้งเดียวต่อออเดอร์ของร้าน · เริ่มที่ ฿{{ \App\Services\ShippingService::MIN_CHARGE_FEE }} · 0/ว่าง = ค่ามาตรฐาน ฿{{ number_format(\App\Services\ShippingService::DEFAULT_SHIPPING_FEE) }}</div>
                     @error('shipping_fee')<div class="sv4-err">{{ $message }}</div>@enderror
                 </div>
                 <div>
                     <label for="free_shipping_threshold" class="sv4-label">ส่งฟรีเมื่อซื้อครบ (บาท)</label>
                     <input type="number" name="free_shipping_threshold" id="free_shipping_threshold" min="0" step="0.01" class="tp-input tp-num"
-                           value="{{ old('free_shipping_threshold', $store->free_shipping_threshold) }}">
+                           value="{{ old('free_shipping_threshold', $store->free_shipping_threshold) }}" placeholder="{{ \App\Services\ShippingService::DEFAULT_FREE_SHIPPING_THRESHOLD }}">
+                    <div class="sv4-hint">0/ว่าง = ค่ามาตรฐาน ฿{{ number_format(\App\Services\ShippingService::DEFAULT_FREE_SHIPPING_THRESHOLD) }}</div>
                     @error('free_shipping_threshold')<div class="sv4-err">{{ $message }}</div>@enderror
                 </div>
+                <div>
+                    <label for="weight_first_kg_fee" class="sv4-label">ตามน้ำหนัก: กิโลแรก (บาท)</label>
+                    <input type="number" name="weight_first_kg_fee" id="weight_first_kg_fee" min="0" step="1" class="tp-input tp-num"
+                           value="{{ old('weight_first_kg_fee', $store->weight_first_kg_fee) }}" placeholder="ว่าง = อัตราระบบ">
+                    <div class="mt-1.5 flex flex-wrap gap-1.5" x-data>
+                        @foreach(\App\Services\ShippingService::FEE_PRESETS as $fee)
+                            <button type="button" class="rounded-full border border-gray-200 px-2.5 py-0.5 text-xs font-semibold hover:border-emerald-500 hover:text-emerald-600 dark:border-gray-700"
+                                    @click="document.getElementById('weight_first_kg_fee').value = {{ $fee }}">฿{{ $fee }}</button>
+                        @endforeach
+                    </div>
+                    <div class="sv4-hint">ค่าส่งสำหรับน้ำหนักไม่เกิน 1 กก. · เริ่มที่ ฿{{ \App\Services\ShippingService::MIN_CHARGE_FEE }}</div>
+                    @error('weight_first_kg_fee')<div class="sv4-err">{{ $message }}</div>@enderror
+                </div>
+                <div>
+                    <label for="weight_extra_kg_fee" class="sv4-label">ตามน้ำหนัก: กิโลถัดไปกิโลละ (บาท)</label>
+                    <input type="number" name="weight_extra_kg_fee" id="weight_extra_kg_fee" min="0" step="1" class="tp-input tp-num"
+                           value="{{ old('weight_extra_kg_fee', $store->weight_extra_kg_fee) }}" placeholder="0">
+                    <div class="mt-1.5 flex flex-wrap gap-1.5" x-data>
+                        @foreach(\App\Services\ShippingService::EXTRA_KG_PRESETS as $fee)
+                            <button type="button" class="rounded-full border border-gray-200 px-2.5 py-0.5 text-xs font-semibold hover:border-emerald-500 hover:text-emerald-600 dark:border-gray-700"
+                                    @click="document.getElementById('weight_extra_kg_fee').value = {{ $fee }}">฿{{ $fee }}</button>
+                        @endforeach
+                    </div>
+                    <div class="sv4-hint">เศษกิโลปัดขึ้น เช่น 2.3 กก. = กิโลแรก + 2 × ค่านี้</div>
+                    @error('weight_extra_kg_fee')<div class="sv4-err">{{ $message }}</div>@enderror
+                </div>
             </div>
+            <div class="sv4-hint" style="margin-top:8px;">ค่าส่งที่ลูกค้าจ่ายโอนเข้าร้านเต็มจำนวน (ไม่หัก GP) เพื่อใช้จ่ายค่าขนส่ง · ส่งด้วยไรเดอร์คิดตามระยะทางแยกต่างหาก</div>
 
-            <div class="sv4-grid" style="margin-top:14px;">
+            <div class="sv4-grid" style="margin-top:14px;" data-tour="shop.store.colors">
                 <div x-data="{ c: @js($primaryColor) }">
                     <label for="primary_color" class="sv4-label">สีหลักของหน้าร้าน</label>
                     <div style="display:flex; gap:8px; align-items:center;">
@@ -250,14 +361,8 @@
                 </div>
             </div>
 
-            <div class="sv4-grid" style="margin-top:14px;">
+            <div class="sv4-grid" style="margin-top:14px;" data-tour="shop.store.cod-reviews">
                 {{-- hidden 0 ก่อน checkbox: ไม่ติ๊ก = ส่ง 0 มา → old() หลัง validation error จำค่า "ปิด" ได้ ไม่เด้งกลับเป็นค่าใน DB --}}
-                <label class="sv4-well" style="display:flex; align-items:center; gap:12px; cursor:pointer;">
-                    <input type="hidden" name="enable_cod" value="0">
-                    <span class="sv4-switch"><input type="checkbox" name="enable_cod" value="1" @checked((bool) old('enable_cod', $store->enable_cod))><span></span></span>
-                    <span><span style="font-weight:800; font-size:13px;">รับชำระเงินปลายทาง (COD)</span>
-                        <span class="sv4-hint" style="display:block; margin-top:1px;">ลูกค้าจ่ายเงินตอนรับของ</span></span>
-                </label>
                 <label class="sv4-well" style="display:flex; align-items:center; gap:12px; cursor:pointer;">
                     <input type="hidden" name="enable_reviews" value="0">
                     <span class="sv4-switch"><input type="checkbox" name="enable_reviews" value="1" @checked((bool) old('enable_reviews', $store->enable_reviews))><span></span></span>
@@ -269,7 +374,7 @@
 
         {{-- ── ส่งด้วยไรเดอร์ + ปักหมุดจุดรับของ ─────────────────── --}}
         <section id="rider" class="tp-card ss-anchor" style="padding:20px;" x-data="pickupMap(@js($mapConfig))">
-            <div class="sv4-row" style="flex-wrap:wrap;">
+            <div class="sv4-row" style="flex-wrap:wrap;" data-tour="shop.store.rider-switch">
                 <div>
                     <div class="sv4-h2">🛵 ส่งด้วยไรเดอร์ของแพลตฟอร์ม</div>
                     <div class="sv4-sub">ลูกค้าเลือก "ส่งด้วยไรเดอร์" ได้ เมื่อสินค้าพร้อมให้กด "เรียกไรเดอร์" ในหน้าคำสั่งซื้อ</div>
@@ -281,14 +386,55 @@
                 </label>
             </div>
 
-            <div style="margin-top:14px;">
+            {{-- 🏪 รับที่ร้าน: ใช้หมุดจุดรับของเดียวกัน (ลูกค้าเห็นที่อยู่/แผนที่นี้ตอนสั่งและในหน้าคำสั่งซื้อ) --}}
+            @php($storePickupEnabled = (bool) old('store_pickup_enabled', $store->store_pickup_enabled))
+            <div class="sv4-row" style="flex-wrap:wrap; margin-top:14px;" x-data="{ pickupOn: @js($storePickupEnabled) }" data-tour="shop.store.pickup-switch">
+                <div>
+                    <div class="sv4-h2">🏪 ให้ลูกค้ามารับที่ร้าน</div>
+                    <div class="sv4-sub">ไม่มีค่าส่ง กด "พร้อมให้รับ" เมื่อเตรียมของเสร็จ ลูกค้ามาถึงให้สแกน QR หรือกรอกรหัสรับของ เงินเข้ากระเป๋าร้านทันที</div>
+                </div>
+                <label style="display:flex; align-items:center; gap:10px; cursor:pointer;">
+                    <span style="font-size:12.5px; font-weight:700;" x-text="pickupOn ? 'เปิดอยู่' : 'ปิดอยู่'"></span>
+                    <input type="hidden" name="store_pickup_enabled" value="0">
+                    <span class="sv4-switch"><input type="checkbox" name="store_pickup_enabled" value="1" x-model="pickupOn" @checked($storePickupEnabled)><span></span></span>
+                </label>
+                @error('store_pickup_enabled')<div class="sv4-err" style="flex-basis:100%;">{{ $message }}</div>@enderror
+            </div>
+
+            <div style="margin-top:14px;" data-tour="shop.store.pickup-address">
                 <label for="pickup_address" class="sv4-label">ที่อยู่จุดรับของ <span style="font-weight:500; color:var(--ink2);">(ว่าง = ใช้ที่อยู่ร้าน)</span></label>
                 <input type="text" name="pickup_address" id="pickup_address" maxlength="500" class="tp-input"
                        value="{{ old('pickup_address', $store->pickup_address) }}" placeholder="เช่น หน้าร้าน ซอยสุขุมวิท 50 ตึกสีเหลือง">
                 @error('pickup_address')<div class="sv4-err">{{ $message }}</div>@enderror
             </div>
 
-            <div style="margin-top:14px;">
+            {{-- 🛵 (2026-12-19) ร้านกำหนดระยะส่งไกลสุดเอง — ลูกค้าที่อยู่ไกลกว่านี้เลือกส่งด้วยไรเดอร์ไม่ได้ --}}
+            @php($riderSystemMaxKm = app(\App\Services\DeliveryFeeCalculator::class)->maxDistanceKm())
+            <div class="sv4-grid" style="margin-top:14px;" data-tour="shop.store.rider-distance">
+                <div>
+                    <label for="rider_max_distance_km" class="sv4-label">ส่งได้ไกลสุด (กม.)</label>
+                    <input type="number" name="rider_max_distance_km" id="rider_max_distance_km" min="1" max="{{ $riderSystemMaxKm }}" step="0.5"
+                           class="tp-input tp-num" value="{{ old('rider_max_distance_km', $store->rider_max_distance_km !== null ? (float) $store->rider_max_distance_km : null) }}"
+                           placeholder="{{ rtrim(rtrim(number_format($riderSystemMaxKm, 1), '0'), '.') }}">
+                    <div class="mt-1.5 flex flex-wrap gap-1.5" x-data>
+                        @foreach([3, 5, 8, 10, 15] as $km)
+                            @if($km <= $riderSystemMaxKm)
+                                <button type="button" class="rounded-full border border-gray-200 px-2.5 py-0.5 text-xs font-semibold hover:border-emerald-500 hover:text-emerald-600 dark:border-gray-700"
+                                        @click="document.getElementById('rider_max_distance_km').value = {{ $km }}">{{ $km }} กม.</button>
+                            @endif
+                        @endforeach
+                    </div>
+                    <div class="sv4-hint">ว่าง = ใช้เพดานระบบ {{ rtrim(rtrim(number_format($riderSystemMaxKm, 1), '0'), '.') }} กม. · ลูกค้าที่อยู่ไกลกว่านี้เลือกส่งด้วยไรเดอร์ไม่ได้</div>
+                    @error('rider_max_distance_km')<div class="sv4-err">{{ $message }}</div>@enderror
+                </div>
+                <div class="sv4-well" style="display:flex; flex-direction:column; justify-content:center; gap:6px;">
+                    <span style="font-weight:800; font-size:13px;">💛 ไรเดอร์คนโปรด / 🚫 ไรเดอร์ที่แบน</span>
+                    <span class="sv4-hint" style="margin:0;">เลือกไรเดอร์ได้ตอนกด "เรียกไรเดอร์" · จัดการรายชื่อได้ที่หน้าไรเดอร์ของร้าน</span>
+                    <a href="{{ route('seller.riders.index') }}" class="sv4-link">ไปหน้าไรเดอร์ของร้าน →</a>
+                </div>
+            </div>
+
+            <div style="margin-top:14px;" data-tour="shop.store.map">
                 <div class="sv4-row" style="flex-wrap:wrap; margin-bottom:8px;">
                     <span class="sv4-label" style="margin:0;">📍 ปักหมุดจุดรับของ <span class="req" x-show="enabled">*</span></span>
                     <button type="button" class="tp-btn tp-btn-sm" @click="locate()" :disabled="locating">
@@ -322,7 +468,7 @@
         </section>
 
         {{-- ── โซเชียล ─────────────────────────────────────────── --}}
-        <section id="social" class="tp-card ss-anchor" style="padding:20px;">
+        <section id="social" class="tp-card ss-anchor" style="padding:20px;" data-tour="shop.store.social">
             <div class="sv4-h2">📱 โซเชียลมีเดีย</div>
             <div class="sv4-grid" style="margin-top:14px;">
                 <div>
@@ -353,8 +499,9 @@
             </div>
         </section>
 
-        <div style="position:sticky; bottom:12px; z-index:5;">
-            <div class="tp-card" style="padding:12px 14px; display:flex; flex-wrap:wrap; justify-content:flex-end; gap:10px;">
+        {{-- มือถือ: เผื่อระยะแถบล่างโนวา (--nvm-tabbar-space) — เดิม bottom:12px ปุ่มบันทึกจมใต้แถบล่างจนกดไม่ได้ --}}
+        <div style="position:sticky; bottom:calc(12px + var(--nvm-tabbar-space, 0px)); z-index:5;">
+            <div class="tp-card" style="padding:12px 14px; display:flex; flex-wrap:wrap; justify-content:flex-end; gap:10px;" data-tour="shop.store.save">
                 <a href="{{ route('seller.dashboard') }}" class="tp-btn">ยกเลิก</a>
                 <button type="submit" class="tp-btn tp-btn-primary" style="padding:0 24px;" :disabled="busy">
                     <span x-show="!busy">💾 บันทึกการตั้งค่า</span>
@@ -363,6 +510,12 @@
             </div>
         </div>
     </form>
+
+    @if(! $vatRegistered && $vatState['status'] !== 'pending')
+        <form id="vat-request-form" method="POST" action="{{ route('seller.store.vat-request') }}" enctype="multipart/form-data">
+            @csrf
+        </form>
+    @endif
 </div>
 @endsection
 

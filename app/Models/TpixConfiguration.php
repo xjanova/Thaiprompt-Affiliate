@@ -367,12 +367,13 @@ class TpixConfiguration extends Model
      */
     protected static function generateUniqueSlug(string $name): string
     {
-        $slug = Str::slug($name);
+        // ชื่อไทยล้วนได้ค่าว่าง → ใช้คำกลาง · create/tutorial/api เป็นลิงก์ของหน้าเมนู ห้ามใช้เป็นรหัส
+        $base = Str::slug($name) ?: 'tpix';
+        $slug = $base;
         $count = 1;
 
-        while (static::where('slug', $slug)->exists()) {
-            $slug = Str::slug($name).'-'.$count;
-            $count++;
+        while (in_array($slug, ['create', 'tutorial', 'api'], true) || static::withTrashed()->where('slug', $slug)->exists()) {
+            $slug = $base.'-'.$count++;
         }
 
         return $slug;

@@ -21,7 +21,7 @@ use Tests\Concerns\BuildsAdminAppWorld;
 use Tests\TestCase;
 
 /**
- * 🛰️ ศูนย์ปฏิบัติการสด (GET /api/admin/live-ops/*) — สิทธิ์ · รูป JSON ตามสัญญา (docs/ADMIN_APP_API.md หัวข้อ 10)
+ * 🛰️ ศูนย์ปฏิบัติการสด (GET /api/admin/live-ops/*) — สิทธิ์ · รูป JSON ตามสัญญา (docs/ADMIN_APP_API.md หัวข้อ 11)
  * · เพดาน · ธงสัญญาณหาย · ตัดงานที่จบแล้ว/พิกัดเสีย · หน้าต่าง recent · รายละเอียดงาน/ไรเดอร์
  *
  * ต้องใช้ MySQL (TIMESTAMPDIFF + enum สถานะงาน) — เวลาถูกตรึงไว้เที่ยงวันเวลาไทย กันขอบวันทำเทสต์เพี้ยน
@@ -543,7 +543,7 @@ class AdminAppLiveOpsTest extends TestCase
 
         return (int) DB::table('fresh_market_sellers')->insertGetId(array_merge([
             'user_id' => $owner->id,
-            'shop_name' => 'ร้านตลาดสด',
+            'shop_name' => 'ร้านตลาดไทยพร้อม',
             'is_active' => true,
             'is_open' => true,
             'created_at' => now(),

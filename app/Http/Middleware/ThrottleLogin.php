@@ -4,7 +4,9 @@ namespace App\Http\Middleware;
 
 use App\Models\SecurityLog;
 use Closure;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 use Symfony\Component\HttpFoundation\Response;
@@ -23,7 +25,10 @@ class ThrottleLogin
         }
 
         $ip = $request->ip();
+        // 🐛 แก้ 2026-12-18: email[]=x (array) เดิมทำให้ต่อ string พังเป็น 500 — รับเฉพาะข้อความ
+        //    และนับรวมตัวพิมพ์เล็ก/ใหญ่เป็นอีเมลเดียวกัน (ฐานข้อมูลเทียบอีเมลแบบไม่สนตัวพิมพ์)
         $email = $request->input('email');
+        $email = is_string($email) && trim($email) !== '' ? mb_strtolower(trim($email)) : null;
 
         // Create cache keys
         $ipKey = "login_attempts:ip:{$ip}";
@@ -43,7 +48,7 @@ class ThrottleLogin
                 'remaining_minutes' => round($remainingTime / 60),
             ]);
 
-            return $this->buildLockoutResponse($remainingTime);
+            return $this->buildLockoutResponse($remainingTime, $request, $email);
         }
 
         // Check if email is locked out
@@ -56,7 +61,7 @@ class ThrottleLogin
                 'remaining_minutes' => round($remainingTime / 60),
             ]);
 
-            return $this->buildLockoutResponse($remainingTime);
+            return $this->buildLockoutResponse($remainingTime, $request, $email);
         }
 
         // Get current attempt counts
@@ -90,14 +95,24 @@ class ThrottleLogin
                 userAgent: $request->userAgent()
             );
 
-            return $this->buildLockoutResponse($lockoutSeconds);
+            return $this->buildLockoutResponse($lockoutSeconds, $request, $email);
         }
 
         // Process the request
         $response = $next($request);
 
-        // If login failed (401 or validation error), increment attempts
-        if ($response->status() === 401 || $response->status() === 422) {
+        // 🐛 แก้ 2026-12-18: ตัดสินจากผลจริง ไม่ใช่แค่ status
+        //    เดิมนับว่าผิดเฉพาะ 401/422 และถือว่า 302 = สำเร็จ (ล้างตัวนับ) — แต่ฟอร์มเว็บที่กรอกผิดตอบ 302
+        //    กลับหน้าเดิมพร้อม error → หน้าเว็บ POST /login เดารหัสผ่านได้ไม่จำกัด และทุกครั้งที่ผิดยังล้างตัวนับให้ด้วย
+        //    - ผิด = 401/422 (ลูกค้า JSON เหมือนเดิม) หรือ redirect ทั้งที่ยังไม่ได้ล็อกอิน
+        //    - สำเร็จ = จบคำขอแล้วล็อกอินอยู่ หรือ API ตอบ JSON 200 (ออก token — ไม่มี session ให้เช็ค)
+        $status = $response->getStatusCode();
+        $authenticated = Auth::check();
+        $failed = $status === 401 || $status === 422 || ($response->isRedirection() && ! $authenticated);
+        $succeeded = ! $failed && ($authenticated || ($status === 200 && $response instanceof JsonResponse));
+
+        // If login failed (401, validation error or redirect back as guest), increment attempts
+        if ($failed) {
             $attempts = Cache::get($ipKey, 0) + 1;
             Cache::put($ipKey, $attempts, $decayMinutes * 60);
 
@@ -124,7 +139,7 @@ class ThrottleLogin
                     userAgent: $request->userAgent()
                 );
             }
-        } elseif ($response->status() === 200 || $response->status() === 302) {
+        } elseif ($succeeded) {
             // Login successful, clear attempts
             Cache::forget($ipKey);
             if ($emailKey) {
@@ -146,10 +161,19 @@ class ThrottleLogin
 
     /**
      * Build a lockout response.
+     *
+     * ลูกค้า JSON (แอป / fetch) ได้ 429 รูปแบบเดิม · ฟอร์มหน้าเว็บถูกพากลับหน้าเดิมพร้อมข้อความไทยใต้ช่องอีเมล
+     * (ตั้งแต่ 2026-12-18 ฟอร์มเว็บถูกนับด้วย — ไม่ให้ลูกค้าเจอ JSON ดิบเต็มหน้าจอ)
      */
-    protected function buildLockoutResponse(int $remainingSeconds): Response
+    protected function buildLockoutResponse(int $remainingSeconds, ?Request $request = null, ?string $email = null): Response
     {
         $minutes = ceil($remainingSeconds / 60);
+
+        if ($request && ! $request->expectsJson() && ! $request->is('api/*')) {
+            return back()
+                ->withInput(array_filter(['email' => $email]))
+                ->withErrors(['email' => "พยายามเข้าสู่ระบบผิดหลายครั้งเกินไป กรุณารอประมาณ {$minutes} นาทีแล้วลองใหม่"]);
+        }
 
         return response()->json([
             'message' => __('Too many login attempts. Please try again in :minutes minutes.', ['minutes' => $minutes]),

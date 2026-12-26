@@ -3,9 +3,13 @@
 namespace App\Services;
 
 use App\Jobs\SendNotificationPush;
+use App\Models\CryptoTransaction;
 use App\Models\Notification;
+use App\Models\OwnerPayout;
 use App\Models\User;
+use App\Support\SafeLog;
 use Exception;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
 class NotificationService
@@ -43,6 +47,19 @@ class NotificationService
         } finally {
             self::$mutedUserIds = $previous;
         }
+    }
+
+    /**
+     * ส่งแจ้งเตือนหลัง transaction ชั้นนอกสุด commit แล้ว (ไม่มี transaction = ส่งทันที)
+     *
+     * จำผู้ใช้ที่ถูกปิดแจ้งเตือน "ตอนนี้" ไว้ด้วย — muteUsersDuring จบไปก่อน commit ได้
+     * (เช่น ยกเลิกออเดอร์ค้างเก่าแบบเงียบ) ใช้ DB::afterCommit ตรงๆ แล้วแจ้งเตือนที่ตั้งใจปิดจะหลุดออกไป
+     */
+    public static function sendAfterCommit(callable $send): void
+    {
+        $muted = array_keys(self::$mutedUserIds);
+
+        DB::afterCommit(fn () => self::muteUsersDuring($muted, $send));
     }
 
     /**
@@ -100,7 +117,7 @@ class NotificationService
                 'color' => $color ?? $this->getDefaultColor($type),
             ]);
         } catch (Exception $e) {
-            Log::error('Failed to create notification: '.$e->getMessage());
+            Log::error('Failed to create notification: '.SafeLog::withoutUserData($e));
             throw $e;
         }
 
@@ -166,7 +183,7 @@ class NotificationService
             $withdrawalRequest,
             'withdrawal',
             'คำขอถอนเงินถูกส่งแล้ว',
-            "คำขอถอนเงินจำนวน {$withdrawalRequest->formatted_amount} ของคุณกำลังรอการอนุมัติจากแอดมิน",
+            "คำขอถอนเงินจำนวน {$withdrawalRequest->formatted_amount} ของคุณกำลังรอการอนุมัติจากแอดมิน".($withdrawalRequest->payout_date_text ? ' รอบโอน'.$withdrawalRequest->payout_date_text : ''),
             [
                 'request_id' => $withdrawalRequest->request_id,
                 'amount' => $withdrawalRequest->amount,
@@ -191,7 +208,7 @@ class NotificationService
             $withdrawalRequest,
             'withdrawal',
             'คำขอถอนเงินได้รับการอนุมัติ',
-            "คำขอถอนเงินจำนวน {$withdrawalRequest->formatted_net_amount} ของคุณได้รับการอนุมัติแล้ว กรุณารอการโอนเงิน",
+            "คำขอถอนเงินจำนวน {$withdrawalRequest->formatted_net_amount} ของคุณได้รับการอนุมัติแล้ว ".($withdrawalRequest->payout_date_text ? 'รอบโอน'.$withdrawalRequest->payout_date_text : 'กรุณารอการโอนเงิน'),
             [
                 'request_id' => $withdrawalRequest->request_id,
                 'amount' => $withdrawalRequest->net_amount,
@@ -251,6 +268,36 @@ class NotificationService
             true,
             '🎉',
             'green'
+        );
+    }
+
+    /**
+     * แจ้งเจ้าของบอทว่าคำขอถอนรายได้โอนแล้วหรือถูกยกเลิก (กล่องแจ้งเตือนและแอป ไม่ส่ง LINE)
+     */
+    public function notifyOwnerPayoutReviewed(OwnerPayout $payout): void
+    {
+        if (! $payout->owner) {
+            return;
+        }
+
+        $paid = $payout->status === 'paid';
+        $amount = number_format($payout->amount, 2).' บาท';
+
+        $this->create(
+            $payout->owner,
+            'withdrawal',
+            $paid ? 'โอนรายได้จากบอทแล้ว' : 'คำขอถอนรายได้จากบอทถูกยกเลิก',
+            $paid
+                ? 'โอน '.number_format($payout->net_amount, 2)." บาท เข้า {$payout->account_label} แล้ว (ขอถอน {$amount} หักภาษี ".number_format($payout->tax, 2).' บาท)'
+                : "คำขอถอน {$amount} ถูกยกเลิก ยอดนี้กลับไปถอนได้แล้ว เหตุผล: {$payout->cancel_reason}",
+            ['owner_payout_id' => $payout->id, 'status' => $payout->status],
+            route('owner-dashboard.payouts'),
+            'ดูคำขอถอนเงิน',
+            'high',
+            true,
+            false,
+            $paid ? '🎉' : '❌',
+            $paid ? 'green' : 'red'
         );
     }
 
@@ -359,6 +406,185 @@ class NotificationService
     }
 
     /**
+     * แจ้งแอดมินว่ามีคำขอถอน TPIX เข้าคิว ไม่มีตัวส่งเหรียญอัตโนมัติ ถ้าแอดมินไม่รู้รายการจะค้างอยู่เฉยๆ
+     */
+    public function notifyAdminTpixWithdrawal(CryptoTransaction $withdrawal): void
+    {
+        foreach ($this->adminRecipients(['approve_withdrawals']) as $admin) {
+            $this->create(
+                $admin,
+                'withdrawal',
+                'คำขอถอน TPIX ใหม่',
+                'มีคำขอถอน '.rtrim(rtrim((string) $withdrawal->amount, '0'), '.').' TPIX รอดำเนินการ',
+                ['crypto_transaction_id' => $withdrawal->id],
+                route('admin.tpix.withdrawals.index'),
+                'เปิดคิวถอน',
+                'high',
+                true,
+                true,
+                '🔔',
+                'orange'
+            );
+        }
+    }
+
+    /**
+     * 🏦 (2026-12-21) แจ้งแอดมินว่าการโอนเงินถอนผ่าน SCB API มีปัญหา (ล้ม / รอผลนาน / สถานะไม่ตรง)
+     * แจ้งในกล่องแจ้งเตือนเท่านั้น ไม่ส่ง LINE (โควต้า push)
+     */
+    public function notifyAdminPayoutProblem($withdrawalRequest, string $message): void
+    {
+        foreach ($this->adminRecipients(['approve_withdrawals']) as $admin) {
+            $this->create(
+                $admin,
+                'withdrawal',
+                'โอนเงินถอนผ่าน SCB ต้องตรวจ',
+                'คำขอ '.$withdrawalRequest->request_id.' — '.$message,
+                ['withdrawal_request_id' => $withdrawalRequest->id],
+                route('admin.withdrawals.show', $withdrawalRequest->id),
+                'เปิดคำขอ',
+                'high',
+                true,
+                true,
+                '🏦',
+                'orange'
+            );
+        }
+    }
+
+    /**
+     * 💳 (F12) แจ้งแอดมินในระบบว่าบิลดูดวงที่จ่ายด้วยบัตรถูกคืนเงินบางส่วน/ถูกโต้แย้ง — ต้องตรวจเอง
+     *
+     * ระบบไม่ยกเลิกบิลอัตโนมัติในเคสนี้ (คืนเต็มจำนวนเท่านั้นที่ void อัตโนมัติ) · แจ้งในกล่องแจ้งเตือนเท่านั้น ไม่ส่ง LINE
+     *
+     * @param  string  $kind  partial_refund | dispute | full_refund_void_failed | full_refund_during_generation
+     * @param  array<string, mixed>  $details
+     */
+    public function notifyAdminFortuneStripeReview(\App\Models\FortuneReading $reading, string $kind, array $details = []): void
+    {
+        $bill = $reading->bill_reference ?: '#'.$reading->id;
+        $amount = isset($details['amount']) ? ' '.number_format((float) $details['amount'], 2).' บาท' : '';
+        [$title, $message] = match ($kind) {
+            'partial_refund' => ['คืนเงินบัตรบางส่วน — ต้องตรวจค่าแนะนำ', "บิลดูดวง {$bill} ถูกคืนเงินบัตรบางส่วน{$amount} ระบบไม่ได้ยกเลิกบิลหรือดึงค่าแนะนำคืน กรุณาตรวจและตัดสินใจเอง"],
+            'dispute' => ['ลูกค้าโต้แย้งรายการบัตร — ต้องตรวจ', "บิลดูดวง {$bill} มีการโต้แย้งรายการบัตร{$amount} (".($details['status'] ?? '-').') ถ้าแพ้การโต้แย้งให้กดยกเลิกการอนุมัติบิลเอง'],
+            'full_refund_during_generation' => ['คืนเงินบัตรระหว่างสร้างคำทำนาย — ต้องตรวจ', "บิลดูดวง {$bill} ถูกคืนเงินบัตรเต็มจำนวนขณะระบบกำลังสร้าง/ส่งคำทำนาย ระบบยกเลิกการอนุมัติและดึงค่าแนะนำคืนแล้ว กรุณาตรวจว่าสถานะบิลยังเป็นยกเลิกอยู่"],
+            default => ['คืนเงินบัตรแล้วแต่ยกเลิกบิลไม่สำเร็จ', "บิลดูดวง {$bill} ถูกคืนเงินบัตรเต็มจำนวน แต่ระบบยกเลิกการอนุมัติไม่สำเร็จ กรุณากดยกเลิกการอนุมัติเอง"],
+        };
+
+        foreach ($this->adminRecipients() as $admin) {
+            $this->create(
+                $admin,
+                'fortune_stripe_review',
+                $title,
+                $message,
+                array_merge(['reading_id' => $reading->id, 'bill_reference' => $reading->bill_reference, 'kind' => $kind], $details),
+                route('admin.fortune.bills.index', ['search' => $reading->bill_reference]),
+                'เปิดบิล',
+                'high',
+                true,
+                true,
+                '💳',
+                'orange'
+            );
+        }
+    }
+
+    /**
+     * 💳 (2026-12-22) เงินเข้าแล้วแต่ใช้กับออเดอร์ไม่ได้ (ออเดอร์ยกเลิกแล้ว/จ่ายซ้ำ) — บอกลูกค้าเมื่อคืนให้แล้ว + บอกแอดมินทุกครั้ง
+     *
+     * กล่องแจ้งเตือน + push แอปเท่านั้น ไม่ใช้ LINE push · แจ้งไม่ได้ = log ไม่กระทบเงิน
+     *
+     * @param  string  $why  cancelled | duplicate
+     * @param  bool  $credited  true = คืนเข้ากระเป๋าลูกค้าแล้ว · false = แอดมินต้องตรวจและคืนเอง
+     */
+    public function notifyUnusableOrderPayment(\App\Models\Order $order, \App\Models\PaymentTransaction $transaction, float $amount, string $why, bool $credited): void
+    {
+        $baht = number_format($amount, 2);
+        $orderLabel = '#'.($order->order_number ?: $order->id);
+        $cause = $why === 'cancelled' ? "คำสั่งซื้อ {$orderLabel} ถูกยกเลิกไปแล้ว" : "คำสั่งซื้อ {$orderLabel} ชำระเงินไปแล้วก่อนหน้านี้";
+        $data = [
+            'order_id' => $order->id,
+            'payment_transaction_id' => $transaction->id,
+            'bill_reference' => $transaction->transaction_id,
+            'amount' => $amount,
+            'why' => $why,
+            'credited' => $credited,
+        ];
+
+        try {
+            $buyer = $credited ? User::find($order->user_id) : null;
+            if ($buyer) {
+                $this->create($buyer, 'order_payment_refunded', "คืนเงิน ฿{$baht} เข้ากระเป๋าแล้ว", "{$cause} ระบบจึงคืนเงินที่คุณจ่ายเข้ากระเป๋าเงินให้เต็มจำนวน", $data, null, null, 'high', true, true, '💳', 'green');
+            }
+
+            foreach ($this->adminRecipients() as $admin) {
+                $this->create(
+                    $admin,
+                    'order_payment_review',
+                    $credited ? "คืนเงินที่จ่ายเข้าบิลปิดแล้ว ฿{$baht}" : "เงินเข้าบิลที่ใช้ไม่ได้ ฿{$baht} — ต้องตรวจ",
+                    $cause.($credited
+                        ? " มีเงินเข้าบิล {$transaction->transaction_id} ระบบคืนเข้ากระเป๋าลูกค้าให้แล้ว"
+                        : " แต่บิล {$transaction->transaction_id} ถูกยืนยันว่าได้รับเงิน กรุณาตรวจสอบและคืนเงินลูกค้า"),
+                    $data,
+                    null,
+                    null,
+                    $credited ? 'normal' : 'high',
+                    ! $credited,
+                    ! $credited,
+                    '💳',
+                    $credited ? 'blue' : 'red'
+                );
+            }
+        } catch (\Throwable $e) {
+            Log::warning('NotificationService: notifyUnusableOrderPayment failed', ['order_id' => $order->id, 'error' => $e->getMessage()]);
+        }
+    }
+
+    /**
+     * 📦 (2026-12-22) ลูกค้าจ่ายเงินแล้วแต่ของในสต็อกไม่พอ → แจ้งร้านให้เติมของ/ยกเลิกคืนเงิน + แจ้งแอดมิน
+     *
+     * เดิมบันทึก log อย่างเดียว ร้านเห็นเป็นออเดอร์ปกติ ลูกค้ารอของที่ไม่มี (กล่องแจ้งเตือน + push แอป ไม่ใช้ LINE)
+     *
+     * @param  array<int, array{product_id: int, name: string, ordered: int, short: int}>  $shortages
+     */
+    public function notifyOrderStockShort(\App\Models\Order $order, array $shortages): void
+    {
+        try {
+            $label = '#'.($order->order_number ?: $order->id);
+            $items = collect($shortages)->map(fn ($s) => "{$s['name']} (สั่ง {$s['ordered']} ขาด {$s['short']})")->implode(', ');
+            $data = ['type' => 'shop_order', 'event' => 'stock_short', 'order_id' => $order->id, 'order_number' => $order->order_number, 'shortages' => $shortages];
+
+            foreach (User::whereIn('id', $order->sellerIds())->get() as $seller) {
+                $this->create(
+                    $seller,
+                    'shop_order',
+                    "ของไม่พอส่ง: คำสั่งซื้อ {$label}",
+                    "ลูกค้าจ่ายเงินแล้วแต่สต็อกไม่พอ: {$items} กรุณาเติมของให้ครบ หรือยกเลิกคำสั่งซื้อเพื่อคืนเงินลูกค้าเต็มจำนวน",
+                    $data + ['role' => 'seller'],
+                    url('/seller/orders/'.$order->id),
+                    'ดูคำสั่งซื้อ',
+                    'high'
+                );
+            }
+
+            foreach ($this->adminRecipients() as $admin) {
+                $this->create(
+                    $admin,
+                    'shop_order',
+                    "ขายเกินสต็อก: คำสั่งซื้อ {$label}",
+                    "ลูกค้าจ่ายเงินแล้วแต่สต็อกไม่พอ: {$items} แจ้งร้านให้เติมของหรือยกเลิกคืนเงินแล้ว",
+                    $data + ['role' => 'admin'],
+                    null,
+                    null,
+                    'normal'
+                );
+            }
+        } catch (\Throwable $e) {
+            Log::warning('NotificationService: notifyOrderStockShort failed', ['order_id' => $order->id, 'error' => $e->getMessage()]);
+        }
+    }
+
+    /**
      * Notify admin about new commission pending approval
      */
     public function notifyAdminNewCommission($commission): void
@@ -378,7 +604,7 @@ class NotificationService
                     'amount' => $commission->amount,
                     'type' => $commission->type,
                 ],
-                route('admin.commissions.show', $commission->id),
+                route('admin.mlm.commissions.show', $commission->id),
                 'ดูและอนุมัติ',
                 'high',
                 true,
@@ -402,7 +628,20 @@ class NotificationService
         $isEkyc = ($kycVerification->method ?? null) === 'ekyc';
         $name = $kycVerification->user->name ?? 'ผู้ใช้';
 
+        // คนที่ยังมีแจ้งเตือนของคำขอนี้ค้างอยู่ → ไม่ส่งซ้ำ (KYC ทาง LINE ส่งรูปสองรอบต่อหนึ่งคำขอ เลขกระดิ่งจะเกินงานจริง)
+        $alreadyTold = Notification::query()
+            ->where('notifiable_type', get_class($kycVerification))
+            ->where('notifiable_id', $kycVerification->id)
+            ->where('type', 'kyc')
+            ->unread()
+            ->pluck('user_id')
+            ->flip();
+
         foreach ($admins as $admin) {
+            if ($alreadyTold->has($admin->id)) {
+                continue;
+            }
+
             $this->createForModel(
                 $admin,
                 $kycVerification,
@@ -456,6 +695,46 @@ class NotificationService
                 $ticket->priority === 'critical' || $ticket->priority === 'high', // Show immediately for high/critical
                 '🎫',
                 $ticket->priority === 'critical' ? 'red' : ($ticket->priority === 'high' ? 'orange' : 'blue')
+            );
+        }
+    }
+
+    /**
+     * แจ้งทีมงานเมื่อลูกค้าตอบกลับตั๋ว
+     *
+     * 🐛 (2026-10-29) เดิมไม่มีใครได้แจ้งเตือนเลย (TicketService::notifyAdmins แค่เขียน log) → ลูกค้าตอบแล้วเงียบ
+     * - มีผู้รับผิดชอบ → แจ้งคนนั้นคนเดียว · ยังไม่มี → แอดมิน/ทีมซัพพอร์ต (ชุดเดียวกับตั๋วใหม่)
+     * - คนที่ยังมีแจ้งเตือนของตั๋วนี้ที่ยังไม่อ่าน → ไม่ส่งซ้ำ (ลูกค้าตอบรัวๆ ไม่ท่วมกล่อง/push)
+     */
+    public function notifyStaffTicketReply($ticket, $reply): void
+    {
+        $recipients = $ticket->assigned_to
+            ? User::whereKey($ticket->assigned_to)->whereNull('blocked_at')->get()
+            : $this->adminRecipients(['manage_tickets'], ['moderator']);
+
+        foreach ($recipients as $staff) {
+            if ($staff->id === $reply->user_id) {
+                continue;
+            }
+
+            $alreadyUnread = Notification::where('user_id', $staff->id)
+                ->where('notifiable_type', get_class($ticket))
+                ->where('notifiable_id', $ticket->id)
+                ->where('is_read', false)
+                ->exists();
+            if ($alreadyUnread) {
+                continue;
+            }
+
+            $this->createForModel(
+                $staff,
+                $ticket,
+                'ticket',
+                'ลูกค้าตอบกลับตั๋ว',
+                "#{$ticket->ticket_number} {$ticket->subject}: ".\Illuminate\Support\Str::limit((string) $reply->message, 80),
+                ['ticket_number' => $ticket->ticket_number, 'subject' => $ticket->subject],
+                route('admin.tickets.show', $ticket->id),
+                'ดูและตอบ'
             );
         }
     }
@@ -555,7 +834,7 @@ class NotificationService
             [
                 'verification_type' => $kycVerification->verification_type ?? 'standard',
             ],
-            route('user.profile.index'),
+            route('user.profile'),
             'ดูโปรไฟล์',
             'urgent',
             true,
@@ -620,6 +899,39 @@ class NotificationService
     }
 
     /**
+     * แจ้งเจ้าของตั๋วว่าทีมงานเปลี่ยนสถานะตั๋ว (ข้อความตามสถานะปัจจุบันของตั๋ว)
+     *
+     * แอปหาเลขตั๋วจากลิงก์ /user/tickets/{id} — ห้ามเปลี่ยนลิงก์นี้
+     * ห้ามแนบ resolution_notes: เป็นบันทึกของทีมงาน หน้าตั๋วของลูกค้าไม่ได้แสดง
+     */
+    public function notifyTicketStatusChanged(User $user, $ticket): Notification
+    {
+        [$title, $nextStep] = match ($ticket->status) {
+            'open' => ['ตั๋วซัพพอร์ตของคุณเปิดอยู่', 'ทีมงานเปิดตั๋วนี้ไว้เพื่อดูแลต่อ'],
+            'in_progress' => ['ทีมงานกำลังดำเนินการตั๋วของคุณ', 'กำลังตรวจสอบและแก้ไขปัญหาของคุณ'],
+            'waiting_customer' => ['ทีมงานรอข้อมูลจากคุณ', 'ตอบกลับในตั๋วเพื่อให้ทีมงานช่วยต่อได้'],
+            'resolved' => ['ตั๋วซัพพอร์ตของคุณแก้ไขแล้ว', 'ถ้ายังมีปัญหา ตอบกลับในตั๋วได้เลย ระบบจะเปิดตั๋วให้ใหม่'],
+            'closed' => ['ตั๋วซัพพอร์ตของคุณปิดแล้ว', 'ถ้ายังต้องการความช่วยเหลือ สร้างตั๋วใหม่ได้ทุกเมื่อ'],
+            default => ['สถานะตั๋วซัพพอร์ตของคุณเปลี่ยนแล้ว', 'เปิดดูสถานะล่าสุดได้ในตั๋ว'],
+        };
+
+        return $this->createForModel(
+            $user,
+            $ticket,
+            'ticket',
+            $title,
+            "ตั๋ว: {$ticket->subject} · {$nextStep}",
+            [
+                'ticket_number' => $ticket->ticket_number,
+                'subject' => $ticket->subject,
+                'ticket_status' => $ticket->status,
+            ],
+            route('user.tickets.show', $ticket->id),
+            'ดูตั๋ว'
+        );
+    }
+
+    /**
      * Get default icon for notification type
      */
     protected function getDefaultIcon(string $type): string
@@ -637,6 +949,7 @@ class NotificationService
             'alert' => '⚠️',
             'announcement' => '📢',
             'debt' => '🔴',
+            'seller_application' => '🏪',
             default => '🔔',
         };
     }
@@ -697,12 +1010,16 @@ class NotificationService
 
     /**
      * Get user's all notifications
+     *
+     * @param  string|null  $filter  'unread' = ยังไม่อ่าน, 'important' = สำคัญ, null = ทั้งหมด
      */
-    public function getAllNotifications(User $user, int $perPage = 20)
+    public function getAllNotifications(User $user, int $perPage = 20, ?string $filter = null)
     {
         return $user->notifications()
             ->active()
             ->notExpired()
+            ->when($filter === 'unread', fn ($q) => $q->unread())
+            ->when($filter === 'important', fn ($q) => $q->important())
             ->orderBy('created_at', 'desc')
             ->paginate($perPage);
     }
@@ -745,39 +1062,112 @@ class NotificationService
         $scheduledAt = null
     ): int {
         try {
-            $users = $userIds
-                ? User::whereIn('id', $userIds)->get()
-                : User::all();
-
             $isScheduled = $scheduledAt && \Carbon\Carbon::parse($scheduledAt)->isFuture();
 
+            // 🔔 (2026-10-16) เลือกผู้ใช้เอง → ติดธง targeted ให้สะพาน SendNotificationPush ส่งเข้ามือถือรายคน
+            //    (broadcast ถึงทุกคน ยังถูกข้ามในสะพาน — ส่งเป็น push campaign ก้อนเดียวด้านล่างแทน)
+            $targeted = $userIds !== null;
+            if ($targeted) {
+                $data['targeted'] = true;
+            }
+
+            $query = $targeted ? User::whereIn('id', $userIds) : User::query();
+
             $count = 0;
-            foreach ($users as $user) {
-                Notification::create([
-                    'user_id' => $user->id,
-                    'type' => $type,
-                    'title' => $title,
-                    'message' => $message,
-                    'data' => $data,
-                    'action_url' => $actionUrl,
-                    'action_text' => $actionText,
-                    'priority' => $priority,
-                    'is_important' => $isImportant,
-                    'show_immediately' => $showImmediately,
-                    'is_broadcast' => true,
-                    'icon' => $icon ?? $this->getDefaultIcon($type),
-                    'color' => $color ?? $this->getDefaultColor($type),
-                    'scheduled_at' => $scheduledAt,
-                    'is_scheduled' => $isScheduled,
-                    'is_sent' => ! $isScheduled,
-                ]);
-                $count++;
+            // chunkById → ผู้ใช้หลักหมื่นไม่โหลดเข้าหน่วยความจำทีเดียว
+            $query->select('id')->chunkById(500, function ($users) use (
+                $type, $title, $message, $data, $actionUrl, $actionText, $priority, $isImportant,
+                $showImmediately, $icon, $color, $scheduledAt, $isScheduled, $targeted, &$count
+            ) {
+                foreach ($users as $user) {
+                    $notification = Notification::create([
+                        'user_id' => $user->id,
+                        'type' => $type,
+                        'title' => $title,
+                        'message' => $message,
+                        'data' => $data,
+                        'action_url' => $actionUrl,
+                        'action_text' => $actionText,
+                        'priority' => $priority,
+                        'is_important' => $isImportant,
+                        'show_immediately' => $showImmediately,
+                        'is_broadcast' => true,
+                        'icon' => $icon ?? $this->getDefaultIcon($type),
+                        'color' => $color ?? $this->getDefaultColor($type),
+                        'scheduled_at' => $scheduledAt,
+                        'is_scheduled' => $isScheduled,
+                        'is_sent' => ! $isScheduled,
+                    ]);
+                    $count++;
+
+                    // ตั้งเวลา → notifications:send-scheduled ส่งต่อให้ตอนถึงเวลา
+                    if ($targeted && ! $isScheduled) {
+                        SendNotificationPush::dispatchFor($notification);
+                    }
+                }
+            });
+
+            if (! $targeted && $count > 0) {
+                $this->queueBroadcastPush($type, $title, $message, $actionUrl, $priority, $isScheduled ? $scheduledAt : null);
             }
 
             return $count;
         } catch (Exception $e) {
             Log::error('Failed to broadcast notification: '.$e->getMessage());
             throw $e;
+        }
+    }
+
+    /**
+     * 🔔 (2026-10-16) ประกาศถึง "ทุกคน" → push ก้อนเดียวถึงทุกเครื่องที่ลงทะเบียน (mobile_push_notifications)
+     *
+     * ไม่ยิงรายคน (ผู้ใช้หลักหมื่น = งานหลักหมื่นในคิว) · ExpoPushService แบ่งก้อนละ 100 เอง
+     * ตั้งเวลา → แถว scheduled ให้ mobile-push:send-scheduled ส่ง · ส่งทันที → เข้าคิว SendMobilePushCampaign
+     * priority low / เรื่องสายงาน-คอมมิชชั่น (เว็บเท่านั้น) → ไม่ push · พลาดห้ามทำให้ประกาศล้ม
+     */
+    protected function queueBroadcastPush(
+        string $type,
+        string $title,
+        string $message,
+        ?string $actionUrl,
+        string $priority,
+        $scheduledAt = null
+    ): ?\App\Models\MobilePushNotification {
+        if (! in_array($priority, SendNotificationPush::PUSH_PRIORITIES, true) || SendNotificationPush::isWebOnlyType($type)) {
+            return null;
+        }
+
+        try {
+            $campaign = \App\Models\MobilePushNotification::create([
+                'title' => mb_substr($title, 0, 100),
+                'body' => $message,
+                'data' => [
+                    'action_url' => $actionUrl,
+                    'type' => $type,
+                    'channel' => SendNotificationPush::channelFor($type, $priority),
+                    'source' => 'admin_notifications',
+                ],
+                'target_platform' => 'all',
+                'scheduled_at' => $scheduledAt,
+                'status' => $scheduledAt ? 'scheduled' : 'pending',
+                'created_by' => auth()->id(),
+            ]);
+
+            if (! $scheduledAt) {
+                if (config('queue.default') === 'sync') {
+                    app()->runningInConsole()
+                        ? \App\Jobs\SendMobilePushCampaign::dispatchSync($campaign->id)
+                        : \App\Jobs\SendMobilePushCampaign::dispatchAfterResponse($campaign->id);
+                } else {
+                    \App\Jobs\SendMobilePushCampaign::dispatch($campaign->id)->onQueue('default')->afterCommit();
+                }
+            }
+
+            return $campaign;
+        } catch (\Throwable $e) {
+            Log::warning('broadcast: queue push campaign failed', ['error' => $e->getMessage()]);
+
+            return null;
         }
     }
 

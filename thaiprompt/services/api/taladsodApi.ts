@@ -1,5 +1,5 @@
 /**
- * Taladsod API — ตลาดสดฝั่งผู้ซื้อ (ร้านใกล้คุณ / หน้าร้าน / เมนู+ตัวเลือก / ตะกร้า / สั่งซื้อ / ติดตามไรเดอร์)
+ * Taladsod API — ตลาดไทยพร้อมฝั่งผู้ซื้อ (ร้านใกล้คุณ / หน้าร้าน / เมนู+ตัวเลือก / ตะกร้า / สั่งซื้อ / ติดตามไรเดอร์)
  *
  * ทุกเส้นอยู่ใต้ /api/v1/fresh-market (ยกเว้นติดตามไรเดอร์ /api/v1/orders/{source}/{id}/...)
  * ตรวจกับ routes/api.php + FreshMarketApiController / FreshMarketShopApiController /
@@ -24,11 +24,20 @@ import {
   type ApiResult,
   type Pagination,
 } from './client';
+import { normalizeTpixPayment, normalizeTpixTag, type TpixPayment, type TpixPriceTag } from './tpixApi';
+import { parseTrainingBadge, type TrainingBadge } from '@/components/badges/trainingBadge';
+import { parseRiderEta } from '@/components/rider/riderEtaText';
+import {
+  normalizeCustomerLock,
+  normalizeDeliveredFavorite,
+  type CustomerRiderLock,
+  type DeliveredFavoriteRider,
+} from './riderSocialApi';
 
 const BASE = '/fresh-market';
 
 // =====================================================
-// ข้อความไทยของ error code ตลาดสด (server ส่งข้อความไทยมาเองเป็นส่วนใหญ่ — ใช้เมื่อไม่มี)
+// ข้อความไทยของ error code ตลาดไทยพร้อม (server ส่งข้อความไทยมาเองเป็นส่วนใหญ่ — ใช้เมื่อไม่มี)
 // =====================================================
 
 export const TALADSOD_ERROR_MESSAGES: Record<string, string> = {
@@ -53,7 +62,7 @@ export const TALADSOD_ERROR_MESSAGES: Record<string, string> = {
   CART_EMPTY: 'ตะกร้าของร้านนี้ว่างแล้ว',
 };
 
-/** แทนข้อความกลาง ("เกิดข้อผิดพลาด...") ด้วยข้อความเฉพาะของตลาดสด */
+/** แทนข้อความกลาง ("เกิดข้อผิดพลาด...") ด้วยข้อความเฉพาะของตลาดไทยพร้อม */
 const withThai = async <T>(promise: Promise<ApiResult<T>>): Promise<ApiResult<T>> => {
   const result = await promise;
   if (result.success) return result;
@@ -95,6 +104,18 @@ const str = (value: unknown): string | null => (typeof value === 'string' && val
 const nullableNum = (value: unknown): number | null =>
   value === null || value === undefined || value === '' ? null : Number.isFinite(Number(value)) ? Number(value) : null;
 const bool = (value: unknown): boolean => value === true || value === 1 || value === '1';
+
+/**
+ * 🪙 ราคา TPIX ต่อชิ้นของเมนู (price_tpix + tpix) — คีย์เพิ่มเติมจาก server รุ่นใหม่
+ * server ไม่ส่ง = ไม่ใส่คีย์ (undefined) · ส่ง null = server สั่งซ่อน
+ */
+const tpixFields = (raw: any): { tpix?: TpixPriceTag | null; price_tpix?: string | null } => {
+  if (!raw || typeof raw !== 'object') return {};
+  const out: { tpix?: TpixPriceTag | null; price_tpix?: string | null } = {};
+  if ('tpix' in raw) out.tpix = normalizeTpixTag(raw.tpix);
+  if ('price_tpix' in raw) out.price_tpix = str(raw.price_tpix);
+  return out;
+};
 
 /** พิกัดที่ใช้ได้จริง (ไม่ใช่ null / 0,0 / นอกช่วง) */
 export const isUsableCoord = (lat: unknown, lng: unknown): boolean => {
@@ -152,7 +173,13 @@ export interface FmShopCard {
   presence: FmPresence;
 }
 
-export interface FmTopItem {
+/** 🪙 ราคา TPIX ต่อชิ้น (เพิ่มเติม — server เก่าไม่ส่ง · null = ซ่อน) */
+export interface FmTpixPriced {
+  price_tpix?: string | null;
+  tpix?: TpixPriceTag | null;
+}
+
+export interface FmTopItem extends FmTpixPriced {
   id: number;
   slug: string | null;
   title: string;
@@ -168,7 +195,7 @@ export interface FmNearbyShop extends FmShopCard {
   top_items: FmTopItem[];
 }
 
-export interface FmShopListing {
+export interface FmShopListing extends FmTpixPriced {
   id: number;
   slug: string | null;
   title: string;
@@ -200,6 +227,8 @@ export interface FmShopDetail extends FmShopCard {
   is_owner: boolean;
   /** เจ้าของร้านยืนยันตัวตนแล้ว (ป้ายทอง) — คนละเรื่องกับ is_verified ของร้าน */
   owner_verified: boolean;
+  /** ตรา "ผ่านการอบรม" ของร้าน (ห้องเรียน · role seller) — server รุ่นเก่าไม่ส่ง/ยังไม่ผ่าน = null */
+  training_badge: TrainingBadge | null;
   listings: FmShopListing[];
 }
 
@@ -262,7 +291,7 @@ export const normalizeShopCard = (raw: any): FmShopCard => {
   const isMobile = bool(raw?.is_mobile);
   return {
     id: num(raw?.id),
-    shop_name: str(raw?.shop_name) || 'ร้านตลาดสด',
+    shop_name: str(raw?.shop_name) || 'ร้านตลาดไทยพร้อม',
     shop_image: str(raw?.shop_image),
     rating_average: num(raw?.rating_average),
     rating_count: num(raw?.rating_count),
@@ -289,6 +318,7 @@ const normalizeShopListing = (raw: any): FmShopListing => ({
   max_order_quantity: Math.max(1, num(raw?.max_order_quantity, 99)),
   has_options: bool(raw?.has_options),
   can_order: raw?.can_order !== false,
+  ...tpixFields(raw),
 });
 
 // =====================================================
@@ -314,7 +344,7 @@ export interface FmListingSeller {
   location_label: string | null;
 }
 
-export interface FmListingSummary {
+export interface FmListingSummary extends FmTpixPriced {
   id: number;
   slug: string | null;
   title: string;
@@ -386,7 +416,7 @@ export interface FmListingDetail extends Omit<FmListingSummary, 'seller'> {
   seller: FmListingDetailSeller | null;
 }
 
-export interface FmRelatedListing {
+export interface FmRelatedListing extends FmTpixPriced {
   id: number;
   slug: string | null;
   title: string;
@@ -400,7 +430,7 @@ const normalizeListingSeller = (raw: any): FmListingSeller | null => {
   if (!raw || typeof raw !== 'object') return null;
   return {
     id: num(raw.id),
-    shop_name: str(raw.shop_name) || 'ร้านตลาดสด',
+    shop_name: str(raw.shop_name) || 'ร้านตลาดไทยพร้อม',
     rating_average: num(raw.rating_average),
     is_mobile: bool(raw.is_mobile),
     is_open: typeof raw.is_open === 'boolean' ? raw.is_open : null,
@@ -436,6 +466,7 @@ export const normalizeListingSummary = (raw: any): FmListingSummary => ({
     raw?.category && typeof raw.category === 'object'
       ? { id: num(raw.category.id), name: str(raw.category.name) || '', icon: str(raw.category.icon) }
       : null,
+  ...tpixFields(raw),
 });
 
 const normalizeOptionGroup = (raw: any): FmOptionGroup => {
@@ -515,7 +546,7 @@ export interface FmSelectedOption {
   price_delta: number;
 }
 
-export interface FmCartLine {
+export interface FmCartLine extends FmTpixPriced {
   id: number;
   seller_id: number;
   listing_id: number;
@@ -610,6 +641,7 @@ const normalizeCartLine = (raw: any): FmCartLine => ({
     raw?.issue && typeof raw.issue === 'object'
       ? { code: str(raw.issue.code) || 'INVALID_ITEM', message: str(raw.issue.message) || 'รายการนี้สั่งไม่ได้ตอนนี้' }
       : null,
+  ...tpixFields(raw),
 });
 
 const normalizeCartShop = (raw: any): FmCartShop => {
@@ -621,7 +653,7 @@ const normalizeCartShop = (raw: any): FmCartShop => {
       s && typeof s === 'object'
         ? {
             id: num(s.id),
-            shop_name: str(s.shop_name) || 'ร้านตลาดสด',
+            shop_name: str(s.shop_name) || 'ร้านตลาดไทยพร้อม',
             shop_image: str(s.shop_image),
             rating_average: num(s.rating_average),
             is_available: s.is_available !== false,
@@ -662,6 +694,11 @@ export interface FmQuote {
   /** ค่าส่งเต็ม */
   total_fee: number;
   estimated_duration_minutes: number | null;
+  /** ⏱️ ช่วงเวลาที่จะได้ของ (นาที) = เตรียมของ + ไรเดอร์ไปร้าน + วิ่งส่ง — server รุ่นเก่าไม่ส่ง */
+  prep_minutes?: number | null;
+  rider_to_shop_minutes?: number | null;
+  eta_min_minutes?: number | null;
+  eta_max_minutes?: number | null;
   max_distance_km: number | null;
   subtotal: number;
   grand_total: number;
@@ -703,6 +740,10 @@ const normalizeQuote = (raw: any): FmQuote => {
     distance_km: nullableNum(raw?.distance_km ?? r?.distance_km),
     total_fee: totalFee,
     estimated_duration_minutes: nullableNum(raw?.estimated_duration_minutes ?? r?.estimated_minutes),
+    prep_minutes: nullableNum(pick('prep_minutes')),
+    rider_to_shop_minutes: nullableNum(pick('rider_to_shop_minutes')),
+    eta_min_minutes: nullableNum(pick('eta_min_minutes')),
+    eta_max_minutes: nullableNum(pick('eta_max_minutes')),
     max_distance_km: nullableNum(raw?.max_distance_km),
     subtotal: num(raw?.subtotal),
     grand_total: num(raw?.grand_total),
@@ -782,6 +823,10 @@ export interface FmOrder {
   buyer_review: string | null;
   can_review: boolean;
   allowed_actions: string[];
+  /** ร้านเตรียมของช้าเกิน 45 นาที / หาไรเดอร์ไม่ได้เกิน 30 นาที → ผู้ซื้อยกเลิกเองได้ (server เก่าไม่ส่ง = false) */
+  buyer_can_cancel: boolean;
+  /** ข้อความไทยอธิบายเหตุผลที่ยกเลิกได้ */
+  buyer_cancel_note: string | null;
   items_count: number;
   items_summary: string | null;
   items: FmOrderItem[];
@@ -795,11 +840,22 @@ export interface FmOrder {
     is_mobile: boolean;
     is_open: boolean;
   } | null;
-  rider_job: { id: number; status: string; rider_name: string | null; rider_phone: string | null; tracking_url: string | null } | null;
+  rider_job: {
+    id: number;
+    status: string;
+    rider_name: string | null;
+    rider_phone: string | null;
+    tracking_url: string | null;
+    /** ⏱️ เวลาถึงโดยประมาณ (นาที) — บอกไม่ได้ = null */
+    eta_minutes: number | null;
+    eta_target: 'pickup' | 'dropoff' | null;
+  } | null;
   buyer_latitude: number | null;
   buyer_longitude: number | null;
   created_at: string | null;
   accepted_at: string | null;
+  /** ⏱️ ร้านบอกว่าของเสร็จกี่โมง (ไม่ได้บอก / server เก่า = null) */
+  prep_due_at: string | null;
   ready_at: string | null;
   delivered_at: string | null;
   completed_at: string | null;
@@ -809,6 +865,10 @@ export interface FmOrder {
    * (เช่น กด push delivery_update ที่ส่งหาทั้งผู้ซื้อและร้าน) · รายการออเดอร์ไม่มีค่านี้ = null
    */
   viewer_role: 'buyer' | 'seller' | null;
+  /** 💛 (2026-12-20) ไรเดอร์คนโปรดที่ผู้ซื้อล็อกไว้ตอนสั่ง + สถานะ (null = ไม่ได้ล็อก / server เก่า) */
+  customer_rider_lock: CustomerRiderLock | null;
+  /** 💛 ไรเดอร์ที่ส่งออเดอร์นี้ถึงมือแล้ว → ปุ่มเพิ่มเป็นคนโปรด (null = ยังไม่ส่งถึง) */
+  favorite_rider: DeliveredFavoriteRider | null;
 }
 
 const normalizeOrderItem = (raw: any): FmOrderItem => ({
@@ -872,6 +932,8 @@ export const normalizeFmOrder = (raw: any): FmOrder => {
     buyer_review: str(raw?.buyer_review),
     can_review: raw?.can_review === true,
     allowed_actions: Array.isArray(raw?.allowed_actions) ? raw.allowed_actions.filter((a: unknown) => typeof a === 'string') : [],
+    buyer_can_cancel: raw?.buyer_can_cancel === true,
+    buyer_cancel_note: str(raw?.buyer_cancel_note),
     items_count: num(raw?.items_count, items.reduce((sum: number, i: FmOrderItem) => sum + i.quantity, 0)),
     items_summary: str(raw?.items_summary),
     items,
@@ -879,7 +941,7 @@ export const normalizeFmOrder = (raw: any): FmOrder => {
       s && typeof s === 'object'
         ? {
             id: num(s.id),
-            shop_name: str(s.shop_name) || 'ร้านตลาดสด',
+            shop_name: str(s.shop_name) || 'ร้านตลาดไทยพร้อม',
             phone: str(s.phone),
             address: str(s.address),
             latitude: nullableNum(s.latitude),
@@ -896,22 +958,34 @@ export const normalizeFmOrder = (raw: any): FmOrder => {
             rider_name: str(j.rider_name),
             rider_phone: str(j.rider_phone),
             tracking_url: str(j.tracking_url),
+            ...parseRiderEta(j),
           }
         : null,
     buyer_latitude: nullableNum(raw?.buyer_latitude),
     buyer_longitude: nullableNum(raw?.buyer_longitude),
     created_at: str(raw?.created_at),
     accepted_at: str(raw?.accepted_at),
+    prep_due_at: str(raw?.prep_due_at),
     ready_at: str(raw?.ready_at),
     delivered_at: str(raw?.delivered_at),
     completed_at: str(raw?.completed_at),
     cancelled_at: str(raw?.cancelled_at),
     viewer_role: raw?.viewer_role === 'seller' ? 'seller' : raw?.viewer_role === 'buyer' ? 'buyer' : null,
+    customer_rider_lock: normalizeCustomerLock(raw?.customer_rider_lock),
+    favorite_rider: normalizeDeliveredFavorite(raw?.favorite_rider),
   };
 };
 
+/** 🪙 การรับเหรียญ TPIX ของตลาดไทยพร้อม (แยกจาก payment_methods — server รุ่นเก่าไม่ส่ง = ปิด) */
+export interface FmTpixConfig {
+  enabled: boolean;
+  /** เพดานต่อรายการ (บาท) — null = ไม่จำกัด · server ตรวจซ้ำเสมอ */
+  max_per_payment_thb: number | null;
+}
+
 export interface FmConfig {
   payment_methods: FmPaymentMethod[];
+  tpix: FmTpixConfig;
   rider_enabled: boolean;
   rider_max_distance_km: number;
   pending_expiry_minutes: number;
@@ -922,7 +996,7 @@ export interface FmConfig {
 }
 
 // =====================================================
-// ชนิดข้อมูล: ติดตามไรเดอร์ (ออเดอร์ร้านค้า + ตลาดสด)
+// ชนิดข้อมูล: ติดตามไรเดอร์ (ออเดอร์ร้านค้า + ตลาดไทยพร้อม)
 // =====================================================
 
 export type DeliverySource = 'shop' | 'fresh-market';
@@ -967,6 +1041,10 @@ export interface RiderLocationInfo {
     vehicle_plate: string | null;
     phone: string | null;
     rating: number | null;
+    /** ไรเดอร์ยืนยันตัวตนแล้ว (server รุ่นเก่าไม่ส่ง = false) */
+    verified: boolean;
+    /** ตรา "ผ่านการอบรม" ของไรเดอร์ (ห้องเรียน) — ไม่มี/ยังไม่ผ่าน = null */
+    training_badge: TrainingBadge | null;
   } | null;
   rider_location: {
     latitude: number;
@@ -978,6 +1056,9 @@ export interface RiderLocationInfo {
     is_stale: boolean;
   } | null;
   location_available: boolean;
+  /** ⏱️ เวลาถึงโดยประมาณ (นาที) — ตำแหน่งเก่า/งานจบ/server รุ่นเก่า = null · target: pickup = ถึงร้าน, dropoff = ถึงจุดส่ง */
+  eta_minutes: number | null;
+  eta_target: 'pickup' | 'dropoff' | null;
   reason: RiderLocationReason | null;
   reason_text: string | null;
   pickup: { latitude: number; longitude: number; address: string | null } | null;
@@ -1035,6 +1116,8 @@ const normalizeRiderLocation = (raw: any, source: DeliverySource, orderId: numbe
             vehicle_plate: str(rider.vehicle_plate),
             phone: str(rider.phone),
             rating: nullableNum(rider.rating),
+            verified: bool(rider.verified),
+            training_badge: parseTrainingBadge(rider.training_badge, 'rider'),
           }
         : null,
     rider_location:
@@ -1050,6 +1133,7 @@ const normalizeRiderLocation = (raw: any, source: DeliverySource, orderId: numbe
           }
         : null,
     location_available: bool(raw?.location_available),
+    ...parseRiderEta(raw),
     reason: str(raw?.reason),
     reason_text: str(raw?.reason_text),
     pickup:
@@ -1095,6 +1179,10 @@ export const getTaladsodConfig = async (): Promise<ApiResult<FmConfig>> =>
       .filter((m: unknown): m is FmPaymentMethod => m === 'wallet' || m === 'cod');
     return {
       payment_methods: Array.from(new Set<FmPaymentMethod>(methods)),
+      tpix: {
+        enabled: raw?.tpix?.enabled === true,
+        max_per_payment_thb: num(raw?.tpix?.max_per_payment_thb, 0) > 0 ? num(raw?.tpix?.max_per_payment_thb) : null,
+      },
       rider_enabled: bool(raw?.rider_enabled),
       rider_max_distance_km: num(raw?.rider_max_distance_km, 15),
       pending_expiry_minutes: num(raw?.pending_expiry_minutes, 30),
@@ -1162,6 +1250,7 @@ export const getListing = async (
         unit: str(r?.unit),
         main_image_url: str(r?.main_image_url),
         shop_name: str(r?.shop_name),
+        ...tpixFields(r),
       })),
     };
   });
@@ -1196,6 +1285,7 @@ export const getNearbyShops = async (
             price: num(t?.price),
             unit: str(t?.unit),
             image_url: str(t?.image_url),
+            ...tpixFields(t),
           })),
         }))
         .filter((s: FmNearbyShop) => s.id > 0),
@@ -1219,6 +1309,7 @@ export const getShop = async (id: number): Promise<ApiResult<FmShopDetail>> =>
     location_poll_seconds: num(raw?.location_poll_seconds, 120),
     is_owner: bool(raw?.is_owner),
     owner_verified: bool(raw?.owner_verified),
+    training_badge: parseTrainingBadge(raw?.training_badge, 'seller'),
     listings: (Array.isArray(raw?.listings) ? raw.listings : []).map(normalizeShopListing).filter((l: FmShopListing) => l.id > 0),
   }));
 
@@ -1359,6 +1450,8 @@ export interface FmCheckoutInput {
   delivery_notes?: string;
   /** ล็อกเรียกไรเดอร์คนโปรด (เฉพาะไรเดอร์ส่ง) — ไม่มีสิทธิ์ = 422 RIDER_LOCK_NOT_ALLOWED */
   preferred_rider_id?: number;
+  /** ยอดรวม (สินค้า + ค่าส่ง) ที่ผู้ซื้อเห็นตอนกดยืนยัน — server คิดได้มากกว่านี้ = 409 PRICE_CHANGED (ไม่ตัดเงิน) */
+  expected_total?: number;
 }
 
 /**
@@ -1379,7 +1472,38 @@ export const placeFmOrderFromCart = async (input: FmCheckoutInput): Promise<ApiR
   }
   const notes = (input.delivery_notes || '').trim();
   if (notes) body.delivery_notes = notes.slice(0, 500);
+  if (typeof input.expected_total === 'number' && Number.isFinite(input.expected_total) && input.expected_total >= 0) {
+    body.expected_total = Math.round(input.expected_total * 100) / 100;
+  }
   return mapResult(await withThai(apiPost<any>(`${BASE}/orders`, body, { timeout: 30000 })), normalizeFmOrder);
+};
+
+/**
+ * 🪙 จ่ายตะกร้าร้านนี้ด้วยเหรียญ TPIX — POST /fresh-market/orders {payment_method: 'tpix'}
+ * ได้ใบเสนอยอด (ยังไม่มีออเดอร์ · ตะกร้ายังอยู่) → เปิดหน้า /tpix-pay/{reference}
+ * ได้เหรียญแล้ว server เติมเข้ากระเป๋าแล้วสั่งด้วยกระเป๋าเงินให้ (สถานะใบมี fresh_market_order_id)
+ */
+export const startFmTpixCheckout = async (input: Omit<FmCheckoutInput, 'payment_method'>): Promise<ApiResult<TpixPayment>> => {
+  const body: Record<string, unknown> = {
+    seller_id: input.seller_id,
+    delivery_type: input.delivery_type,
+    payment_method: 'tpix',
+  };
+  if (input.delivery_type === 'rider') {
+    body.delivery_address = (input.delivery_address || '').trim().slice(0, 500);
+    body.buyer_latitude = input.buyer_latitude;
+    body.buyer_longitude = input.buyer_longitude;
+    if (input.preferred_rider_id && input.preferred_rider_id > 0) body.preferred_rider_id = input.preferred_rider_id;
+  }
+  const notes = (input.delivery_notes || '').trim();
+  if (notes) body.delivery_notes = notes.slice(0, 500);
+  const res = await withThai(apiPost<any>(`${BASE}/orders`, body, { timeout: 30000 }));
+  if (!res.success) return res;
+  const payment = normalizeTpixPayment(res.data?.tpix);
+  if (!payment) {
+    return { success: false, code: 'INVALID_RESPONSE', status: res.status, message: 'ออกยอดเหรียญ TPIX ไม่สำเร็จ ลองใหม่อีกครั้งนะ' };
+  }
+  return { ...res, data: payment };
 };
 
 export const getFmOrders = async (
@@ -1430,7 +1554,7 @@ export const reviewFmOrder = async (id: number, input: FmRatingInput & { rating:
   mapResult(await withThai(apiPost<any>(`${BASE}/orders/${id}/review`, ratingBody(input))), normalizeFmOrder);
 
 // =====================================================
-// ติดตามไรเดอร์ + แชร์ตำแหน่งให้ไรเดอร์ (ออเดอร์ร้านค้า + ตลาดสด)
+// ติดตามไรเดอร์ + แชร์ตำแหน่งให้ไรเดอร์ (ออเดอร์ร้านค้า + ตลาดไทยพร้อม)
 // =====================================================
 
 /** GET /orders/{source}/{id}/rider-location — poll ทุก 15 วินาทีระหว่างงานวิ่ง (60 ครั้ง/นาที) */
@@ -1467,7 +1591,7 @@ export const shareDeliveryLocation = async (
 };
 
 // =====================================================
-// ป้ายสถานะออเดอร์ตลาดสด
+// ป้ายสถานะออเดอร์ตลาดไทยพร้อม
 // =====================================================
 
 export const FM_ORDER_ACTIVE_STATUSES: string[] = ['pending', 'accepted', 'preparing', 'ready', 'delivering', 'delivered'];

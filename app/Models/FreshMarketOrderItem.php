@@ -6,7 +6,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
- * รายการสินค้าในออเดอร์ตลาดสด (snapshot ตอนสั่ง — ราคา/ชื่อ/ตัวเลือกไม่เปลี่ยนตามสินค้าภายหลัง)
+ * รายการสินค้าในออเดอร์ตลาดไทยพร้อม (snapshot ตอนสั่ง — ราคา/ชื่อ/ตัวเลือกไม่เปลี่ยนตามสินค้าภายหลัง)
  *
  * @property int $id
  * @property int $order_id
@@ -26,6 +26,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property float|null $gp_rate
  * @property float $platform_fee
  * @property float $cashback_amount
+ * @property int $refunded_quantity จำนวนที่คืนเงินแล้ว
+ * @property float $refunded_amount ยอดของบรรทัดที่คืนเงินแล้ว
  */
 class FreshMarketOrderItem extends Model
 {
@@ -49,9 +51,13 @@ class FreshMarketOrderItem extends Model
         'gp_rate',
         'platform_fee',
         'cashback_amount',
+        'refunded_quantity',  // คืนเงินบางส่วน (2026-10-10)
+        'refunded_amount',  // คืนเงินบางส่วน (2026-10-10)
     ];
 
     protected $casts = [
+        'refunded_quantity' => 'integer',
+        'refunded_amount' => 'decimal:2',
         'quantity' => 'integer',
         'base_price' => 'decimal:2',
         'options_price' => 'decimal:2',
@@ -129,6 +135,9 @@ class FreshMarketOrderItem extends Model
             ])->values()->all(),
             'options_label' => $this->optionsLabel(),
             'note' => $this->note,
+            // คืนเงินบางส่วน (2026-10-10): จำนวน/ยอดที่คืนแล้วของบรรทัดนี้
+            'refunded_quantity' => (int) ($this->refunded_quantity ?? 0),
+            'refunded_amount' => round((float) ($this->refunded_amount ?? 0), 2),
         ];
 
         if ($withMoney) {

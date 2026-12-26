@@ -39,7 +39,8 @@ class UserController extends Controller
         }
 
         // Pagination
-        $perPage = $request->get('per_page', 10);
+        // กันค่า per_page เพี้ยน (ตัวอักษร/ติดลบ/ใหญ่เกิน) จาก URL
+        $perPage = min(max((int) $request->get('per_page', 10), 1), 100);
         $users = $query->latest()->paginate($perPage)->withQueryString();
 
         // Get all roles for filter dropdown
@@ -73,13 +74,18 @@ class UserController extends Controller
         // Get role to set the old role field for backward compatibility
         $role = Role::find($validated['role_id']);
 
-        User::create([
+        // ⚠️ SECURITY: กำหนดบทบาทที่สูงกว่าผู้ใช้ทั่วไปได้เฉพาะ Super Admin
+        abort_if($role->name !== 'user' && ! auth()->user()->is_super_admin, 403, 'เฉพาะ Super Admin เท่านั้นที่กำหนดบทบาทนี้ได้');
+
+        $user = new User([
             'name' => $validated['name'],
             'email' => $validated['email'],
             'password' => Hash::make($validated['password']),
-            'role_id' => $validated['role_id'],
-            'role' => $role->name, // Backward compatibility
         ]);
+        // role/role_id อยู่ใน $guarded → ใส่ผ่าน create() แล้วถูกทิ้งเงียบๆ ต้องกำหนดตรง
+        $user->role_id = $role->id;
+        $user->role = $role->name; // Backward compatibility
+        $user->save();
 
         return redirect()->route('admin.users.index')
             ->with('success', 'สร้างผู้ใช้สำเร็จ');
@@ -117,14 +123,14 @@ class UserController extends Controller
      */
     public function update(Request $request, User $user)
     {
-        // ✅ ตรวจสอบสิทธิ์ก่อนอัพเดท
+        // ✅ ตรวจสอบสิทธิ์ก่อนอัพเดท (บัญชีทีมงานคนอื่น รวมรหัสผ่าน แก้ได้เฉพาะ Super Admin)
         $this->authorize('update', $user);
 
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'string', 'email', 'max:255', 'unique:users,email,'.$user->id, new NotReservedEmailDomain],
-            'role_id' => ['required', 'exists:roles,id'],
-            'menu_theme_preference' => ['nullable', 'string', 'in:millennium,classic_x'],
+            // ว่าง = คงบทบาทเดิม (ผู้ใช้เก่าที่ role ไม่ตรงกับตาราง roles)
+            'role_id' => ['nullable', 'exists:roles,id'],
         ]);
 
         if ($request->filled('password')) {
@@ -135,17 +141,17 @@ class UserController extends Controller
         }
 
         // ⚠️ CRITICAL: การเปลี่ยน role ต้องมีสิทธิ์พิเศษ
-        if ($validated['role_id'] != $user->role_id) {
+        // ผู้ใช้เก่าที่ role_id ว่าง → เทียบจากชื่อ role เพื่อไม่ให้การแก้ชื่อเฉยๆ ถูกนับเป็นการเปลี่ยนบทบาท
+        $currentRoleId = $user->role_id ?? Role::where('name', $user->role)->value('id');
+        $newRoleId = $validated['role_id'] ?? null;
+        unset($validated['role_id']);
+
+        if ($newRoleId && (int) $newRoleId !== (int) $currentRoleId) {
             $this->authorize('changeRole', $user);
-        }
 
-        // Get role to set the old role field for backward compatibility
-        $role = Role::find($validated['role_id']);
-        $validated['role'] = $role->name;
-
-        // Set default theme if not provided
-        if (! isset($validated['menu_theme_preference'])) {
-            $validated['menu_theme_preference'] = $user->menu_theme_preference ?? 'millennium';
+            // role/role_id อยู่ใน $guarded → กำหนดตรง (update() จะทิ้งเงียบๆ)
+            $user->role_id = (int) $newRoleId;
+            $user->role = Role::find($newRoleId)->name; // Backward compatibility
         }
 
         $user->update($validated);
@@ -285,7 +291,6 @@ class UserController extends Controller
 
         // Get recent commissions
         $recentCommissions = $user->mlmCommissions()
-            ->with('mlmMember')
             ->latest()
             ->limit(10)
             ->get();

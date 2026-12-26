@@ -7,7 +7,7 @@
 |
 | ใช้โดย App\Services\AdminApp\LiveOps\LiveOpsSnapshot และ LiveOpsDetail
 | (GET /api/admin/live-ops/*) — ค่าทั้งหมดอ่านผ่าน config() เท่านั้น (ห้าม env() นอกไฟล์ config)
-| สัญญา JSON: docs/ADMIN_APP_API.md หัวข้อ 10
+| สัญญา JSON: docs/ADMIN_APP_API.md หัวข้อ 11
 |
 */
 

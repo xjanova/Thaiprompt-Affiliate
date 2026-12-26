@@ -273,94 +273,111 @@ class AnalyticsAIService
     }
 
     /**
-     * Generate AI-powered insights
+     * สร้างคำแนะนำของร้านจากสถิติ 30 วันล่าสุด (ข้อความไทย แสดงให้เจ้าของร้านอ่านตรงๆ)
+     *
+     * ร้านใหม่ที่ยังไม่มีคนเข้า/ยังไม่มียอดขาย = ข้ามข้อที่ข้อมูลไม่พอ ไม่เดาและไม่หารด้วยศูนย์
+     *
+     * @return array<int, array{type: string, title: string, message: string, action: string, priority: string}>
      */
     public function generateInsights(VendorStore $store): array
     {
         $insights = [];
         $recentData = VendorAnalytics::where('store_id', $store->id)
             ->where('date', '>=', now()->subDays(30))
+            ->orderBy('date')
             ->get();
 
         if ($recentData->isEmpty()) {
             return $insights;
         }
 
-        // Insight 1: Traffic trends
-        $firstWeek = $recentData->take(7)->sum('unique_visitors');
-        $lastWeek = $recentData->sortByDesc('date')->take(7)->sum('unique_visitors');
+        // 1) คนเข้าร้าน: 7 วันล่าสุด เทียบ 7 วันก่อนหน้า (ต้องมีสถิติครบ 14 วัน)
+        if ($recentData->count() >= 14) {
+            $lastWeek = (int) $recentData->slice(-7)->sum('unique_visitors');
+            $previousWeek = (int) $recentData->slice(-14, 7)->sum('unique_visitors');
 
-        if ($lastWeek > $firstWeek * 1.2) {
-            $insights[] = [
-                'type' => 'success',
-                'title' => 'Traffic Growth',
-                'message' => 'Your unique visitors increased by '.round((($lastWeek - $firstWeek) / $firstWeek) * 100).'% in the last week!',
-                'action' => 'Keep up the great marketing efforts!',
-                'priority' => 'high',
-            ];
-        } elseif ($lastWeek < $firstWeek * 0.8) {
-            $insights[] = [
-                'type' => 'warning',
-                'title' => 'Traffic Decline',
-                'message' => 'Your traffic dropped by '.round((($firstWeek - $lastWeek) / $firstWeek) * 100).'% compared to last week.',
-                'action' => 'Consider running a promotion or improving SEO.',
-                'priority' => 'high',
-            ];
+            if ($previousWeek === 0 && $lastWeek > 0) {
+                $insights[] = [
+                    'type' => 'success',
+                    'title' => 'เริ่มมีคนเข้าร้านแล้ว',
+                    'message' => '7 วันล่าสุดมีผู้เยี่ยมชม '.number_format($lastWeek).' คน จากสัปดาห์ก่อนหน้าที่ยังไม่มีคนเข้า',
+                    'action' => 'แชร์ลิงก์ร้านต่อเนื่อง และเติมสินค้าพร้อมรูปให้ครบ',
+                    'priority' => 'high',
+                ];
+            } elseif ($previousWeek > 0 && $lastWeek > $previousWeek * 1.2) {
+                $insights[] = [
+                    'type' => 'success',
+                    'title' => 'คนเข้าร้านเพิ่มขึ้น',
+                    'message' => 'ผู้เยี่ยมชม 7 วันล่าสุดเพิ่มขึ้น '.round((($lastWeek - $previousWeek) / $previousWeek) * 100).'% จากสัปดาห์ก่อนหน้า',
+                    'action' => 'ช่องทางที่ใช้อยู่ได้ผล ทำต่อเนื่องและเช็กสต็อกสินค้าขายดีให้พร้อม',
+                    'priority' => 'high',
+                ];
+            } elseif ($previousWeek > 0 && $lastWeek < $previousWeek * 0.8) {
+                $insights[] = [
+                    'type' => 'warning',
+                    'title' => 'คนเข้าร้านลดลง',
+                    'message' => 'ผู้เยี่ยมชม 7 วันล่าสุดลดลง '.round((($previousWeek - $lastWeek) / $previousWeek) * 100).'% จากสัปดาห์ก่อนหน้า',
+                    'action' => 'ลองจัดโปรโมชั่น หรือแชร์ร้านและสินค้าใหม่ให้ลูกค้าเห็นมากขึ้น',
+                    'priority' => 'high',
+                ];
+            }
         }
 
-        // Insight 2: Conversion rate
-        $avgConversion = $recentData->avg('conversion_rate');
-        if ($avgConversion < 1) {
-            $insights[] = [
-                'type' => 'warning',
-                'title' => 'Low Conversion Rate',
-                'message' => "Your average conversion rate is {$avgConversion}%, which is below industry average (2-3%).",
-                'action' => 'Try improving product descriptions, adding reviews, or offering discounts.',
-                'priority' => 'medium',
-            ];
-        } elseif ($avgConversion > 5) {
-            $insights[] = [
-                'type' => 'success',
-                'title' => 'Excellent Conversion!',
-                'message' => "Your conversion rate of {$avgConversion}% is exceptional!",
-                'action' => 'Consider increasing your traffic to maximize revenue.',
-                'priority' => 'low',
-            ];
+        // 2-3) อัตราสั่งซื้อ / อัตราออกทันที: คิดเฉพาะวันที่มีคนเข้าร้าน (วันไม่มีคนเข้าไม่ได้แปลว่าขายไม่ออก)
+        $visitedDays = $recentData->filter(fn ($day) => (int) $day->unique_visitors > 0);
+        if ($visitedDays->isNotEmpty()) {
+            $avgConversion = round((float) $visitedDays->avg('conversion_rate'), 2);
+            if ($avgConversion < 1) {
+                $insights[] = [
+                    'type' => 'warning',
+                    'title' => 'คนเข้าร้านแต่ยังสั่งซื้อน้อย',
+                    'message' => "อัตราการสั่งซื้อเฉลี่ย {$avgConversion}% ของผู้เยี่ยมชม",
+                    'action' => 'ปรับรูปและรายละเอียดสินค้าให้ชัด ขอรีวิวจากลูกค้า หรือลองให้ส่วนลด',
+                    'priority' => 'medium',
+                ];
+            } elseif ($avgConversion > 5) {
+                $insights[] = [
+                    'type' => 'success',
+                    'title' => 'อัตราการสั่งซื้อดีมาก',
+                    'message' => "อัตราการสั่งซื้อเฉลี่ย {$avgConversion}% ของผู้เยี่ยมชม",
+                    'action' => 'ลองเพิ่มจำนวนคนเข้าร้าน ยอดขายมีโอกาสโตตาม',
+                    'priority' => 'low',
+                ];
+            }
+
+            $avgBounce = round((float) $visitedDays->avg('bounce_rate'), 1);
+            if ($avgBounce > 60) {
+                $insights[] = [
+                    'type' => 'danger',
+                    'title' => 'คนออกจากร้านเร็ว',
+                    'message' => "ผู้เยี่ยมชม {$avgBounce}% ออกไปโดยไม่ได้ดูต่อ",
+                    'action' => 'วางสินค้าเด่นไว้บนสุด ใช้รูปที่โหลดเร็ว และลองเปิดร้านดูจากมือถือ',
+                    'priority' => 'high',
+                ];
+            }
         }
 
-        // Insight 3: Bounce rate
-        $avgBounce = $recentData->avg('bounce_rate');
-        if ($avgBounce > 60) {
-            $insights[] = [
-                'type' => 'danger',
-                'title' => 'High Bounce Rate',
-                'message' => "{$avgBounce}% of visitors leave without interacting.",
-                'action' => 'Improve page load speed, add engaging content, or check mobile responsiveness.',
-                'priority' => 'high',
-            ];
-        }
-
-        // Insight 4: Best selling day
-        $bestDay = $recentData->sortByDesc('total_sales')->first();
-        if ($bestDay) {
-            $dayOfWeek = Carbon::parse($bestDay->date)->format('l');
+        // 4) วันที่ขายดีที่สุด (ต้องมียอดขายจริง)
+        $bestDay = $recentData->sortByDesc(fn ($day) => (float) $day->total_sales)->first();
+        if ((float) $bestDay->total_sales > 0) {
+            $dayName = ['อาทิตย์', 'จันทร์', 'อังคาร', 'พุธ', 'พฤหัสบดี', 'ศุกร์', 'เสาร์'][Carbon::parse($bestDay->date)->dayOfWeek];
             $insights[] = [
                 'type' => 'info',
-                'title' => 'Peak Sales Day',
-                'message' => "Your best sales day is {$dayOfWeek} with ฿".number_format($bestDay->total_sales, 2),
-                'action' => "Schedule promotions on {$dayOfWeek} for maximum impact.",
+                'title' => 'วันที่ขายดีที่สุดใน 30 วัน',
+                'message' => "วัน{$dayName}ที่ ".Carbon::parse($bestDay->date)->format('d/m').' ยอดขาย ฿'.number_format((float) $bestDay->total_sales, 2),
+                'action' => "ลองจัดโปรโมชั่นในวัน{$dayName}ครั้งถัดไป แล้วเทียบยอดดู",
                 'priority' => 'medium',
             ];
         }
 
-        // Insight 5: Revenue trend
+        // 5) แนวโน้มรายได้
         $revenuePredict = $this->predictRevenue($store, 7);
         if ($revenuePredict['trend'] === 'up') {
             $insights[] = [
                 'type' => 'success',
-                'title' => 'Revenue Trending Up',
-                'message' => 'AI predicts continued revenue growth over the next week.',
-                'action' => 'Consider increasing inventory to meet demand.',
+                'title' => 'รายได้มีแนวโน้มเพิ่มขึ้น',
+                'message' => 'จากยอดขายที่ผ่านมา รายได้สัปดาห์หน้ามีแนวโน้มเพิ่มขึ้น (เป็นการประมาณ ไม่ใช่การรับประกัน)',
+                'action' => 'เตรียมสต็อกสินค้าขายดีให้พอ',
                 'priority' => 'medium',
             ];
         }

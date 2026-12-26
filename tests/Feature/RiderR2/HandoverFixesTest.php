@@ -85,17 +85,19 @@ class HandoverFixesTest extends HandoverTestCase
         $this->assertSame(0, (int) $handover->code_attempts);
         $this->assertNull($handover->code_locked_until);
         $buyerCode = $this->buyerGet($buyer, $order)->json('data.handover.code');
-        $this->riderScan($rider, $job, ['code' => $buyerCode] + self::NEAR)
-            ->assertOk()
-            ->assertJsonPath('data.handover.status', 'rider_confirmed');
 
-        // รหัสของผู้ซื้อใช้แทนรหัสไรเดอร์ไม่ได้ (คนละฝั่ง) · พ้นเวลาล็อกแล้วรหัสไรเดอร์ใช้ได้ → ปิดงานด้วยวิธี code
+        // รหัสของผู้ซื้อใช้แทนรหัสไรเดอร์ไม่ได้ (คนละฝั่ง) · พ้นเวลาล็อกแล้วรหัสไรเดอร์ใช้ได้ (ผู้ซื้อยืนยันก่อน)
         $this->travel(11)->minutes();
         Sanctum::actingAs($buyer);
         if ($buyerCode !== $riderCode) {
             $this->postJson($url, ['code' => $buyerCode])->assertStatus(422)->assertJsonPath('code', 'HANDOVER_CODE_INVALID');
         }
         $this->postJson($url, ['code' => $riderCode])
+            ->assertOk()
+            ->assertJsonPath('data.handover.status', 'buyer_confirmed');
+
+        // ตัวนับฝั่งไรเดอร์ (กรอกรหัสผู้ซื้อ) ไม่ถูกล็อกจากฝั่งผู้ซื้อ → ไรเดอร์กรอกรหัสผู้ซื้อปิดงานด้วยวิธี code
+        $this->riderScan($rider, $job, ['code' => $buyerCode] + self::NEAR)
             ->assertOk()
             ->assertJsonPath('data.handover.status', 'completed')
             ->assertJsonPath('data.handover.method', 'code');
@@ -134,7 +136,7 @@ class HandoverFixesTest extends HandoverTestCase
         $this->assertSame('delivered', $order->fresh()->status);
         $this->assertSame('online', $rider->fresh()->availability, 'ไรเดอร์ถือของอยู่ → ว่างรับงานใหม่');
         $this->assertEqualsWithDelta(32.0, $this->riderEarningCredits($job), 0.001);
-        $this->assertEqualsWithDelta(90.0, $this->walletOf($seller), 0.001, 'ปล่อยเงินร้านทันที (ส่งมอบสำเร็จ)');
+        $this->assertEqualsWithDelta(90.0, $this->shopBalance($seller), 0.001, 'ปล่อยเงินร้านทันที (ส่งมอบสำเร็จ)');
 
         // กดซ้ำ → ได้ผลเดิม ไม่จ่ายซ้ำ
         Sanctum::actingAs($buyer);
@@ -187,8 +189,8 @@ class HandoverFixesTest extends HandoverTestCase
         $job = $this->makeHandoverJob($order, $rider);
         $admin = User::factory()->create(['role' => 'admin']);
 
-        $code = $this->buyerGet($buyer, $order)->json('data.handover.code');
-        $this->riderScan($rider, $job, ['code' => $code] + self::NEAR)->assertOk();
+        // งานค้างจากกติกาเดิม: ไรเดอร์ยืนยันฝั่งเดียว (กติกาใหม่สแกน = ปิดงานทันที)
+        $this->markLegacyRiderConfirmed($buyer, $order, $job);
 
         Sanctum::actingAs($buyer);
         $this->postJson('/api/v1/orders/shop/'.$order->id.'/handover/dispute', ['reason' => 'wrong_item'])
@@ -268,8 +270,8 @@ class HandoverFixesTest extends HandoverTestCase
             $job = $this->makeHandoverJob($order, $rider);
 
             if ($state === 'rider_confirmed') {
-                $code = $this->buyerGet($buyer, $order)->json('data.handover.code');
-                $this->riderScan($rider, $job, ['code' => $code] + self::NEAR)->assertOk();
+                // งานค้างจากกติกาเดิม (กติกาใหม่ไรเดอร์สแกน = ปิดงานทันที)
+                $this->markLegacyRiderConfirmed($buyer, $order, $job);
             } elseif ($state === 'buyer_confirmed') {
                 $token = $this->riderGet($rider, $job)->json('data.handover.qr_token');
                 $this->buyerScan($buyer, $order, $token)->assertOk();
@@ -286,7 +288,7 @@ class HandoverFixesTest extends HandoverTestCase
             $this->assertSame('completed', $job->fresh()->status, $state);
             $this->assertSame(DeliveryHandover::STATUS_RELEASED, $this->handoverOf($job)->status, $state);
             $this->assertEqualsWithDelta(32.0, $this->riderEarningCredits($job), 0.001, $state);
-            $this->assertEqualsWithDelta(90.0, $this->walletOf($seller), 0.001, $state);
+            $this->assertEqualsWithDelta(90.0, $this->shopBalance($seller), 0.001, $state);
             $this->assertSame('online', $rider->fresh()->availability, $state);
         }
     }
@@ -316,10 +318,11 @@ class HandoverFixesTest extends HandoverTestCase
         $this->assertSame('delivered', $order->fresh()->status);
         $this->assertSame(DeliveryHandover::STATUS_RELEASED, $this->handoverOf($job)->status);
         $this->assertEqualsWithDelta(32.0, $this->riderEarningCredits($job), 0.001);
-        $this->assertEqualsWithDelta(90.0, $this->walletOf($seller), 0.001);
+        $this->assertEqualsWithDelta(90.0, $this->shopBalance($seller), 0.001);
         $this->assertSame('offline', $rider->fresh()->availability, 'งานที่ปิดไปแล้ว ห้ามเปิดรับงานให้ไรเดอร์');
 
         // ออเดอร์ถูกยกเลิก/คืนเงินไปแล้ว → ปล่อยเงินไม่ได้ · คืนเงิน = ปิดเรื่องอย่างเดียว (ไม่คืนซ้ำ)
+        \App\Models\Setting::set(\App\Services\RiderEarningService::SETTING_FAILED_HALF_SINCE, now()->subMinute()->toDateTimeString(), 'string', 'rider');
         [$order2, $buyer2] = $this->makeDeferredShopOrder();
         $rider2 = $this->makeRider();
         $job2 = $this->makeHandoverJob($order2, $rider2);
@@ -327,7 +330,8 @@ class HandoverFixesTest extends HandoverTestCase
         Sanctum::actingAs($rider2->user);
         $this->postJson('/api/v1/rider/jobs/'.$job2->id.'/fail', ['reason_code' => 'customer_unreachable'])->assertOk();
         $order2->fresh()->cancel('ลูกค้าขอยกเลิก', (int) $admin->id, 'admin');
-        $this->assertEqualsWithDelta(140.0, $this->walletOf($buyer2), 0.001);
+        // 🛵 (2026-12-19 ข้อ 9) ล้มหลังรับของเพราะติดต่อลูกค้าไม่ได้ → หักค่าวิ่งครึ่งหนึ่ง (32 / 2 = 16) จากเงินคืน
+        $this->assertEqualsWithDelta(124.0, $this->walletOf($buyer2), 0.001);
 
         $this->actingAs($admin)->postJson(route('admin.rider-jobs.handover.release', $job2), [])
             ->assertStatus(409)
@@ -336,7 +340,7 @@ class HandoverFixesTest extends HandoverTestCase
             ->assertOk();
 
         $this->assertSame(DeliveryHandover::STATUS_REFUNDED, $this->handoverOf($job2)->status);
-        $this->assertEqualsWithDelta(140.0, $this->walletOf($buyer2), 0.001, 'ไม่คืนเงินซ้ำ');
+        $this->assertEqualsWithDelta(124.0, $this->walletOf($buyer2), 0.001, 'ไม่คืนเงินซ้ำ');
         $this->assertSame(0.0, $this->riderEarningCredits($job2));
 
         // งานเก่าที่มีงานส่งใหม่แทนแล้ว → แอดมินตัดสินที่งานเก่าไม่ได้
@@ -479,7 +483,7 @@ class HandoverFixesTest extends HandoverTestCase
         ]);
         $this->riderScan($rider, $job, ['code' => $code] + self::NEAR)
             ->assertOk()
-            ->assertJsonPath('data.handover.status', 'rider_confirmed');
+            ->assertJsonPath('data.handover.status', 'completed');
     }
 
     // =====================================================
@@ -631,7 +635,7 @@ class HandoverFixesTest extends HandoverTestCase
         // แบ่งเงินแล้ว แต่ไม่ปล่อยเข้ากระเป๋าร้านทันที (พักตามปกติ 3 วัน)
         $ledger = EarningsLedger::where('source_type', 'Order')->where('source_id', $order->id)->firstOrFail();
         $this->assertNotSame(EarningsLedger::STATUS_PAID, $ledger->status);
-        $this->assertEqualsWithDelta(0.0, $this->walletOf($seller), 0.001);
+        $this->assertEqualsWithDelta(0.0, $this->shopBalance($seller), 0.001);
         $this->assertFalse(app(\App\Services\SellerPayoutService::class)->deferredHandoverDone($order->fresh()));
 
         // ผู้ซื้อเห็นว่าไม่ต้องสแกน

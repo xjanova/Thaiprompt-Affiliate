@@ -8,13 +8,15 @@
  */
 
 import React, { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, Linking, Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { ActivityIndicator, Alert, Linking, Platform, Pressable, StyleSheet, Switch, View, type StyleProp, type ViewStyle } from 'react-native';
 import { Text, TextInput } from '@/components/ui/Text';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import { useAppStore } from '@/stores/appStore';
 import { useAuthStore } from '@/stores/authStore';
-import { APP_INFO } from '@/config/appConfig';
+import { modeInfo } from '@/components/work/modes';
+import { useWorkMode } from '@/stores/workModeStore';
+import { APP_INFO, isFeatureEnabled } from '@/config/appConfig';
 import { openUrl } from '@/utils/navigation';
 import { getAvatarInitial, getAvatarUrl } from '@/utils/user';
 import {
@@ -45,6 +47,9 @@ import {
   type AppTheme,
 } from '@/theme';
 import { useSensitiveScreen } from '@/hooks/useSensitiveScreen';
+import { readHideAmounts, writeHideAmounts } from '@/widgets/widgetData';
+import { useEveTourPrefs } from '@/stores/eveTourPrefsStore';
+import { refreshAllWidgets } from '@/widgets/widgetTaskHandler';
 import { AppUpdateBadge, useAppUpdateSummary } from '@/components/appUpdate/AppUpdateBadge';
 
 // =====================================================
@@ -239,6 +244,176 @@ const deleteStyles = StyleSheet.create({
 
 type DeleteStep = 'closed' | 'warning' | 'confirm';
 
+/**
+ * แถวตั้งค่า "ซ่อนยอดเงินบนวิดเจ็ต" (Android เท่านั้น — iOS ยังไม่มีวิดเจ็ต)
+ * วิดเจ็ตอยู่บนหน้าจอหลัก คนข้างๆ เห็นได้ → ให้เลือกซ่อนยอดขาย/ค่าส่งเป็น ฿ ••• ได้ · เปลี่ยนแล้ววิดเจ็ตวาดใหม่ทันที
+ */
+const WidgetPrivacyRow: React.FC = () => {
+  const { colors } = useTheme();
+  const [hide, setHide] = useState(false);
+  const mountedRef = useRef(true);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    readHideAmounts()
+      .then((v) => {
+        if (mountedRef.current) setHide(v);
+      })
+      .catch(() => {});
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+
+  if (Platform.OS !== 'android') return null;
+
+  const onChange = (next: boolean) => {
+    setHide(next);
+    selectionHaptic();
+    writeHideAmounts(next)
+      .then(() => refreshAllWidgets())
+      .catch(() => {});
+  };
+
+  return (
+    <MenuRow
+      icon="eye-slash"
+      title="ซ่อนยอดเงินบนวิดเจ็ต"
+      subtitle="วิดเจ็ตหน้าจอหลักจะแสดง ฿ ••• แทนยอดขาย/ค่าส่ง"
+      right={
+        <Switch
+          value={hide}
+          onValueChange={onChange}
+          trackColor={{ false: colors.border, true: colors.gold }}
+          thumbColor="#FFFFFF"
+          accessibilityLabel="ซ่อนยอดเงินบนวิดเจ็ต"
+        />
+      }
+    />
+  );
+};
+
+/**
+ * ระบบสอนน้อง Eve (เจ้าของสั่ง 2026-12-22: เลือกเปิดปิดได้ + มีเสียงเหมือนเว็บ)
+ * - เปิด/ปิดระบบสอน: ปิด = ไม่มีปุ่ม "สอน" ข้างจอ และไม่เริ่มสอนเองในหน้าที่ตั้งไว้
+ * - เสียง: น้อง Eve อ่านคำอธิบายแต่ละขั้นออกเสียง (ซ่อนเมื่อปิดระบบสอน)
+ */
+const EveTourRows: React.FC = () => {
+  const { colors } = useTheme();
+  const enabled = useEveTourPrefs((p) => p.enabled);
+  const sound = useEveTourPrefs((p) => p.sound);
+  const setEnabled = useEveTourPrefs((p) => p.setEnabled);
+  const setSound = useEveTourPrefs((p) => p.setSound);
+  const avatar = useEveTourPrefs((p) => p.avatar);
+  const setAvatar = useEveTourPrefs((p) => p.setAvatar);
+  const docked = useEveTourPrefs((p) => p.docked);
+  const setDocked = useEveTourPrefs((p) => p.setDocked);
+
+  useEffect(() => {
+    if (!useEveTourPrefs.getState().loaded) useEveTourPrefs.getState().load().catch(() => {});
+  }, []);
+
+  return (
+    <MenuGroup title="ระบบสอนการใช้งาน" subtitle="น้อง Eve พาทำทีละขั้นในหน้าที่สอนได้">
+      <MenuRow
+        icon="graduation-cap"
+        title="ระบบสอนน้อง Eve"
+        subtitle={enabled ? 'มีปุ่มเรียกน้อง Eve ทุกหน้า และเริ่มสอนเองในหน้าสมัคร' : 'ปิดอยู่ ไม่มีปุ่ม สอน และไม่เริ่มสอนเอง'}
+        right={
+          <Switch
+            value={enabled}
+            onValueChange={(next) => {
+              selectionHaptic();
+              setEnabled(next);
+            }}
+            trackColor={{ false: colors.border, true: colors.gold }}
+            thumbColor="#FFFFFF"
+            accessibilityLabel="เปิดหรือปิดระบบสอนน้อง Eve"
+          />
+        }
+      />
+      {enabled && (
+        <MenuRow
+          icon="squares-four"
+          title="ปุ่ม สอน ลอยข้างจอ"
+          subtitle={docked ? 'ปิดอยู่ น้อง Eve อยู่เป็นไอคอนบนหัวหน้าจอ' : 'ลอยข้างจอ ปิดแล้วไปอยู่บนหัวหน้าจอแทน'}
+          right={
+            <Switch
+              value={!docked}
+              onValueChange={(next) => {
+                selectionHaptic();
+                setDocked(!next);
+              }}
+              trackColor={{ false: colors.border, true: colors.gold }}
+              thumbColor="#FFFFFF"
+              accessibilityLabel="เปิดหรือปิดปุ่มสอนที่ลอยข้างจอ"
+            />
+          }
+        />
+      )}
+      {enabled && (
+        <MenuRow
+          icon="megaphone"
+          title="เสียงน้อง Eve ตอนสอน"
+          subtitle="อ่านคำอธิบายแต่ละขั้นให้ฟัง เสียงเดียวกับบนเว็บ"
+          right={
+            <Switch
+              value={sound}
+              onValueChange={(next) => {
+                selectionHaptic();
+                setSound(next);
+              }}
+              trackColor={{ false: colors.border, true: colors.gold }}
+              thumbColor="#FFFFFF"
+              accessibilityLabel="เปิดหรือปิดเสียงน้อง Eve ตอนสอน"
+            />
+          }
+        />
+      )}
+      {enabled && (
+        <MenuRow
+          icon="user-circle"
+          title="แสดงตัวน้อง Eve"
+          subtitle={avatar ? 'น้อง Eve ตัวเดียวกับบนเว็บ อยู่บนปุ่มและการ์ดสอน' : 'ซ่อนตัวน้อง Eve อยู่ การสอนยังใช้ได้ตามปกติ'}
+          right={
+            <Switch
+              value={avatar}
+              onValueChange={(next) => {
+                selectionHaptic();
+                setAvatar(next);
+              }}
+              trackColor={{ false: colors.border, true: colors.gold }}
+              thumbColor="#FFFFFF"
+              accessibilityLabel="แสดงหรือซ่อนตัวน้อง Eve"
+            />
+          }
+        />
+      )}
+    </MenuGroup>
+  );
+};
+
+/** โหมดการใช้งาน: เปิดแอปมาเจอหน้าไหนก่อน + แถบเมนูล่าง (จำแยกตามบัญชี) */
+const ModeRow: React.FC<{ userId: string | number }> = ({ userId }) => {
+  const mode = useWorkMode((s) => (s.userId === String(userId) ? s.mode : 'customer'));
+
+  useEffect(() => {
+    useWorkMode.getState().loadFor(userId).catch(() => {});
+  }, [userId]);
+
+  return (
+    <MenuGroup title="การใช้งาน">
+      <MenuRow
+        icon="squares-four"
+        title="โหมดการใช้งาน"
+        subtitle="หน้าแรกตอนเปิดแอป และเมนูที่แถบล่าง"
+        value={modeInfo(mode).label}
+        onPress={() => router.push('/mode' as never)}
+      />
+    </MenuGroup>
+  );
+};
+
 export default function SettingsScreen() {
   // ข้อมูลส่วนตัว/การเงิน — กันแคปหน้าจอและอัดหน้าจอ (ไรเดอร์รอบ 2)
   useSensitiveScreen('settings');
@@ -406,7 +581,13 @@ export default function SettingsScreen() {
           <ThemePicker current={themeMode} onChange={setThemeMode} />
         </View>
         <MenuRow icon="translate" title="ภาษา" subtitle="ภาษาไทย" right={null} />
+        {isAuthenticated && <WidgetPrivacyRow />}
       </MenuGroup>
+
+      {isAuthenticated && !!user?.id && <ModeRow userId={user.id} />}
+
+      {/* ---------- ระบบสอนน้อง Eve ---------- */}
+      <EveTourRows />
 
       {/* ---------- บัญชี / การแจ้งเตือน ---------- */}
       <MenuGroup title={isAuthenticated ? 'บัญชี' : 'การแจ้งเตือน'}>
@@ -414,7 +595,7 @@ export default function SettingsScreen() {
           <MenuRow
             icon="seal-check"
             title="ยืนยันตัวตน"
-            subtitle="ถ่ายบัตร + ใบหน้า ใช้ได้ทั้งสั่งของ รับงาน เปิดร้าน และถอนเงิน"
+            subtitle="ถ่ายบัตร + ใบหน้า ใช้ตอนถอนเงิน รับงาน หรือเปิดร้าน e-commerce"
             onPress={() => router.push('/ekyc?from=profile' as never)}
           />
         )}
@@ -424,6 +605,30 @@ export default function SettingsScreen() {
           subtitle="เลือกเรื่องที่อยากได้รับแจ้ง"
           onPress={() => router.push('/notification-settings')}
         />
+        {isAuthenticated && (
+          <MenuRow
+            icon="heart"
+            title="ไรเดอร์คนโปรด"
+            subtitle="เลือกให้มาส่งออเดอร์ของคุณได้เมื่อเขาว่าง"
+            onPress={() => router.push('/favorite-riders' as never)}
+          />
+        )}
+        {isAuthenticated && (
+          <MenuRow
+            icon="medal"
+            title="ตู้ของขวัญ / ของแต่ง"
+            subtitle="สีชื่อ ป้ายวิบวับ กรอบรูป ที่คนอื่นมอบให้ — เลือกสวมได้"
+            onPress={() => router.push('/gift-wardrobe' as never)}
+          />
+        )}
+        {isAuthenticated && (
+          <MenuRow
+            icon="shield"
+            title="รายชื่อที่บล็อก & รายงาน"
+            subtitle="ปลดบล็อก ดูคะแนนและรายงานที่คุณโดน"
+            onPress={() => router.push('/blocked-parties' as never)}
+          />
+        )}
         {isAuthenticated && (
           <MenuRow
             icon="globe"

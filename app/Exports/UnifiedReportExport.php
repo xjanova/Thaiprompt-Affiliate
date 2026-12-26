@@ -54,8 +54,26 @@ class UnifiedReportExport implements WithMultipleSheets
     public function __construct(string $type, array $data, string $period = 'month')
     {
         $this->type = $type;
+        // รายงานมีทั้ง Eloquent และ stdClass (จาก DB::table) ปนกัน — แปลงเป็น array ล้วนก่อน
+        // และกันข้อความจากผู้ใช้ที่ขึ้นต้นด้วย = + - @ ถูก Excel ตีความเป็นสูตร
+        $data = json_decode(json_encode($data), true) ?: [];
+        array_walk_recursive($data, function (&$value) {
+            $value = self::safeCell($value);
+        });
         $this->data = $data;
         $this->period = $period;
+    }
+
+    /**
+     * กัน formula injection: เติม ' หน้าข้อความที่ขึ้นต้นด้วยอักขระสูตร (ตัวเลขติดลบไม่แตะ)
+     */
+    public static function safeCell(mixed $value): mixed
+    {
+        if (is_string($value) && $value !== '-' && ! is_numeric($value) && preg_match('/^[=+\-@\t\r]/', $value)) {
+            return "'".$value;
+        }
+
+        return $value;
     }
 
     /**
@@ -214,8 +232,8 @@ abstract class BaseReportSheet implements FromCollection, ShouldAutoSize, WithHe
                     'horizontal' => Alignment::HORIZONTAL_CENTER,
                 ],
             ],
-            // All cells border
-            'A:Z' => [
+            // เส้นขอบเฉพาะช่วงที่มีข้อมูล (ใส่ทั้งคอลัมน์ทำให้สร้างเซลล์ครบล้านแถวจนหน่วยความจำเต็ม)
+            $sheet->calculateWorksheetDimension() => [
                 'borders' => [
                     'allBorders' => [
                         'borderStyle' => Border::BORDER_THIN,
@@ -277,12 +295,12 @@ class ExecutiveSummarySheet extends BaseReportSheet
 
         // MLM
         if (isset($this->data['mlm'])) {
-            $rows->push(['MLM', 'สมาชิกทั้งหมด', $this->data['mlm']['total_affiliates'] ?? 0, 'คน']);
-            $rows->push(['MLM', 'สมาชิกใหม่', $this->data['mlm']['new_affiliates'] ?? 0, 'คน']);
-            $rows->push(['MLM', 'สมาชิก Active', $this->data['mlm']['active_affiliates'] ?? 0, 'คน']);
-            $rows->push(['MLM', 'คอมมิชชั่นรวม', number_format($this->data['mlm']['total_commissions'] ?? 0, 2), 'บาท']);
-            $rows->push(['MLM', 'คอมมิชชั่นจ่ายแล้ว', number_format($this->data['mlm']['paid_commissions'] ?? 0, 2), 'บาท']);
-            $rows->push(['MLM', 'คอมมิชชั่นรอจ่าย', number_format($this->data['mlm']['pending_commissions'] ?? 0, 2), 'บาท']);
+            $rows->push(['สายงาน', 'สมาชิกทั้งหมด', $this->data['mlm']['total_affiliates'] ?? 0, 'คน']);
+            $rows->push(['สายงาน', 'สมาชิกใหม่', $this->data['mlm']['new_affiliates'] ?? 0, 'คน']);
+            $rows->push(['สายงาน', 'สมาชิก Active', $this->data['mlm']['active_affiliates'] ?? 0, 'คน']);
+            $rows->push(['สายงาน', 'คอมมิชชั่นรวม', number_format($this->data['mlm']['total_commissions'] ?? 0, 2), 'บาท']);
+            $rows->push(['สายงาน', 'คอมมิชชั่นจ่ายแล้ว', number_format($this->data['mlm']['paid_commissions'] ?? 0, 2), 'บาท']);
+            $rows->push(['สายงาน', 'คอมมิชชั่นรอจ่าย', number_format($this->data['mlm']['pending_commissions'] ?? 0, 2), 'บาท']);
         }
 
         return $rows;
@@ -350,7 +368,7 @@ class MlmSummarySheet extends BaseReportSheet
 {
     public function __construct(array $data)
     {
-        parent::__construct($data, 'MLM สรุป');
+        parent::__construct($data, 'สรุปสายงาน');
     }
 
     public function headings(): array

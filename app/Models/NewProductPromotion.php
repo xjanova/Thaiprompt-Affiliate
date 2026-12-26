@@ -194,18 +194,22 @@ class NewProductPromotion extends Model
      */
     public static function requestPromotion(Product $product, int $storeId, ?int $requestedBy = null): ?self
     {
-        // ตรวจสอบสิทธิ์
-        $check = self::canStorePromote($storeId);
-        if (! $check['can_promote']) {
-            return null;
-        }
-
-        // ตรวจสอบว่าสินค้านี้เคยโปรโมทแล้วหรือยัง
-        if (self::where('product_id', $product->id)->exists()) {
-            return null;
-        }
-
         return DB::transaction(function () use ($product, $storeId, $requestedBy) {
+            // 🐛 แก้ 2026-12-18: ล็อกแถวร้านก่อนตรวจสิทธิ์ แล้วตรวจ+สร้างใน transaction เดียวกัน
+            //    เดิมตรวจ cooldown นอก transaction โดยไม่ล็อก → กดส่งซ้อน 2 ครั้งผ่านทั้งคู่ ได้โปรโมท 2 รายการ
+            VendorStore::query()->whereKey($storeId)->lockForUpdate()->first();
+
+            // ตรวจสอบสิทธิ์
+            $check = self::canStorePromote($storeId);
+            if (! $check['can_promote']) {
+                return null;
+            }
+
+            // ตรวจสอบว่าสินค้านี้เคยโปรโมทแล้วหรือยัง
+            if (self::where('product_id', $product->id)->exists()) {
+                return null;
+            }
+
             $startsAt = now();
             $endsAt = now()->addDays(self::PROMOTION_DAYS);
 

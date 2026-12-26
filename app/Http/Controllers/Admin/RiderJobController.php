@@ -15,6 +15,7 @@ use App\Models\RiderJob;
 use App\Services\DeliveryFeeCalculator;
 use App\Services\FreshMarketService;
 use App\Services\Rider\HandoverService;
+use App\Services\Rider\PickupScanService;
 use App\Services\RiderDispatchService;
 use App\Services\RiderJobService;
 use Illuminate\Database\Eloquent\Model;
@@ -387,6 +388,41 @@ class RiderJobController extends Controller
     }
 
     /**
+     * ยืนยันรับของแทน (admin.rider-jobs.force-pickup) — ทางหนีไฟเมื่อมือถือร้านเสีย/ไรเดอร์สแกน QR ร้านไม่ได้ (2026-12-17)
+     *
+     * เปลี่ยนสถานะแบบเดียวกับการสแกน (PickupScanService::adminForcePickup → method = admin) + log + แจ้งไรเดอร์
+     */
+    public function forcePickup(Request $request, RiderJob $job): JsonResponse|RedirectResponse
+    {
+        $validator = Validator::make($request->all(), [
+            'reason' => ['required', 'string', 'min:3', 'max:500'],
+        ], [
+            'reason.required' => 'กรุณาระบุเหตุผลที่ยืนยันรับของแทน',
+            'reason.min' => 'กรุณาระบุเหตุผลให้ชัดเจน',
+            'reason.max' => 'เหตุผลยาวเกินไป (ไม่เกิน 500 ตัวอักษร)',
+        ]);
+
+        if ($validator->fails()) {
+            return $this->respond($request, false, $validator->errors()->first(), 422, 'VALIDATION_ERROR');
+        }
+
+        try {
+            $done = app(PickupScanService::class)->adminForcePickup($job, Auth::user(), (string) $request->input('reason'));
+        } catch (HandoverException $e) {
+            return $this->respond($request, false, $e->getMessage(), $e->httpStatus, $e->errorCode);
+        } catch (RiderJobException $e) {
+            // งานถูกยกเลิก/คืนงาน/เปลี่ยนสถานะระหว่างกด → บอกเหตุผลจริงแทนข้อความทั่วไป
+            return $this->respond($request, false, $e->getMessage(), $e->httpStatus, $e->errorCode);
+        } catch (\Throwable $e) {
+            return $this->failure($request, 'force_pickup', $e, $job);
+        }
+
+        return $this->respond($request, true, 'ยืนยันรับของแทนแล้ว งานเป็น "รับของแล้ว" และแจ้งไรเดอร์แล้ว', 200, null, [
+            'job' => ['id' => (int) $done->id, 'status' => (string) $done->status],
+        ]);
+    }
+
+    /**
      * มอบหมายไรเดอร์ใหม่ (admin.rider-jobs.reassign) — rider_id
      *
      * ได้เฉพาะงานที่ยังไม่จบ; ไรเดอร์ใหม่ต้องอนุมัติแล้ว ไม่ถูกระงับ ไม่มีงานค้าง วงเงิน COD พอ ไม่ใช่ผู้ซื้อ/ผู้ขาย
@@ -507,7 +543,7 @@ class RiderJobController extends Controller
     /**
      * สร้างงานใหม่ให้ออเดอร์ต้นทางของงานเดิม
      *
-     * - ออเดอร์ตลาดสด → FreshMarketService::redispatchRider (อัปเดต rider_job_id + ตรวจสถานะออเดอร์)
+     * - ออเดอร์ตลาดไทยพร้อม → FreshMarketService::redispatchRider (อัปเดต rider_job_id + ตรวจสถานะออเดอร์)
      * - ออเดอร์อื่นที่ส่งด้วยไรเดอร์ได้ → RiderDispatchService::createJobForSource
      *
      * @return array{0: ?RiderJob, 1: string}
@@ -549,7 +585,7 @@ class RiderJobController extends Controller
      *
      * public: แอปแอดมินใช้เป็นคำใบ้ปุ่มชุดเดียวกับหน้าเว็บ
      *
-     * @return array<int, string> cancel|fail|reassign|redispatch
+     * @return array<int, string> cancel|fail|reassign|redispatch|force_pickup
      */
     public function adminActions(RiderJob $job): array
     {
@@ -557,6 +593,8 @@ class RiderJobController extends Controller
         $held = $job->handover_required && app(HandoverService::class)->holdMessageForJob($job, $job->loadedHandover()) !== null;
 
         return match (true) {
+            // มีไรเดอร์แล้วแต่ยังไม่ได้รับของ → ยืนยันรับของแทนได้ (มือถือร้านเสีย / สแกน QR ที่ร้านไม่ได้)
+            in_array($job->status, ['accepted', 'picking_up'], true) && $job->rider_id !== null => ['cancel', 'reassign', 'force_pickup'],
             in_array($job->status, ['pending', 'accepted', 'picking_up'], true) => ['cancel', 'reassign'],
             in_array($job->status, ['picked_up', 'delivering'], true) => $held ? ['reassign'] : ['fail', 'reassign'],
             in_array($job->status, ['cancelled', 'failed'], true) && $this->canRedispatch($job) => ['redispatch'],
@@ -657,6 +695,8 @@ class RiderJobController extends Controller
             $url = $this->safeRoute('admin.fresh-market.orders.show', $source->getKey());
         } elseif ($source instanceof Order) {
             $url = $this->safeRoute('admin.ecommerce.orders.show', $source->getKey());
+        } elseif ($source instanceof \App\Models\BrandErrand) {
+            $url = $this->safeRoute('admin.brand-errands.index', ['q' => $source->order_number]);
         }
 
         return [

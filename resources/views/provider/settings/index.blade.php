@@ -65,7 +65,7 @@
                         <p class="text-sm text-gray-500 dark:text-gray-400">ระบบจะรับงานให้อัตโนมัติเมื่อมีงานเข้ามา</p>
                     </div>
                     <input type="hidden" name="auto_accept" value="0">
-                    <input type="checkbox" name="auto_accept" value="1" {{ old('auto_accept', $provider->auto_accept ?? false) ? 'checked' : '' }} class="w-5 h-5 text-purple-600 rounded">
+                    <input type="checkbox" name="auto_accept" value="1" {{ old('auto_accept', $provider->auto_accept_bookings ?? false) ? 'checked' : '' }} class="w-5 h-5 text-purple-600 rounded">
                 </label>
 
                 <div class="p-4 rounded-xl bg-gray-50 dark:bg-gray-700/50">

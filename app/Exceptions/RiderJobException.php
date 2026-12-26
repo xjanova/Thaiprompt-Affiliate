@@ -2,6 +2,10 @@
 
 namespace App\Exceptions;
 
+use App\Models\Rider;
+use App\Models\User;
+use App\Services\Ekyc\EkycGate;
+use App\Services\Ekyc\EkycService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -56,6 +60,27 @@ class RiderJobException extends RuntimeException
     /** ไรเดอร์รอบ 2: งานนี้ต้องสแกนส่งมอบ (ปุ่มส่งของแบบเดิมใช้ไม่ได้) */
     public const HANDOVER_REQUIRED = 'HANDOVER_REQUIRED';
 
+    /** (2026-12-17) งานนี้ต้องสแกน QR ที่ร้านเพื่อรับของ (ปุ่ม "รับของแล้ว" แบบเดิมใช้ไม่ได้) */
+    public const PICKUP_SCAN_REQUIRED = 'PICKUP_SCAN_REQUIRED';
+
+    /** (2026-10-13) รับงาน/ทำงานส่งได้ผ่านแอปเท่านั้น — หน้าเว็บ/LINE ทำไม่ได้ */
+    public const APP_ONLY = 'APP_ONLY';
+
+    /** (2026-10-13) ยังไม่ยืนยันตัวตน (eKYC) — รูปแบบเดียวกับด่าน middleware ekyc.verified */
+    public const KYC_REQUIRED = 'KYC_REQUIRED';
+
+    /** (2026-12-16) ร้านเพิ่มโบนัส/เปลี่ยนขนาดของไม่ได้ (ไม่ใช่ผู้ส่ง / มีไรเดอร์รับแล้ว / ออเดอร์ไม่ใช่แบบเงินพัก) */
+    public const BOOST_NOT_ALLOWED = 'BOOST_NOT_ALLOWED';
+
+    /** (2026-12-16) โบนัสเกินเพดาน (เพดานต่อออเดอร์ หรือเกินรายได้สุทธิของร้านจากออเดอร์นี้) */
+    public const BONUS_OVER_LIMIT = 'BONUS_OVER_LIMIT';
+
+    /** (2026-12-20) ของหนัก — โบนัสที่ร้านตั้งต่ำกว่าค่าของหนักที่ต้องจ่ายให้ไรเดอร์ */
+    public const HEAVY_SURCHARGE_REQUIRED = 'HEAVY_SURCHARGE_REQUIRED';
+
+    /** ข้อความ "ใช้แอปเท่านั้น" ชุดเดียวทุกช่องทาง (เว็บ / LINE) */
+    public const APP_ONLY_MESSAGE = 'รับงานและทำงานส่งได้ผ่านแอป Thai Prompt APP เท่านั้น';
+
     /**
      * @param  string  $errorCode  รหัสข้อผิดพลาด (ค่าคงที่ในคลาสนี้)
      * @param  string  $message  ข้อความภาษาไทยสำหรับผู้ใช้
@@ -103,6 +128,43 @@ class RiderJobException extends RuntimeException
                 .' (ตอนนี้มี ฿'.number_format($available, 2).') กรุณาเติมเงินก่อนรับงาน',
             403,
             ['required' => round($required, 2), 'available' => round($available, 2)]
+        );
+    }
+
+    /**
+     * ยังมีเงินเก็บปลายทางจากงานก่อนที่นำส่งเข้าระบบไม่ได้ → รับงาน COD ใหม่ไม่ได้
+     */
+    public static function unsettledCod(): self
+    {
+        return new self(
+            self::INSUFFICIENT_COD_CREDIT,
+            'คุณยังมีเงินเก็บปลายทางจากงานก่อนที่ยังไม่ได้นำส่งเข้าระบบ กรุณาเติมเงินเข้าวอลเลตให้พอก่อนรับงานเก็บเงินปลายทางใหม่',
+            403,
+            ['unsettled_cod' => true]
+        );
+    }
+
+    /**
+     * ออเดอร์ต้นทางถูกยกเลิก/คืนเงินแล้ว → รับงานนี้ไม่ได้
+     */
+    public static function sourceClosed(): self
+    {
+        return new self(
+            self::SOURCE_NOT_DISPATCHABLE,
+            'ออเดอร์ของงานนี้ถูกยกเลิกหรือคืนเงินแล้ว รับงานนี้ไม่ได้',
+            409
+        );
+    }
+
+    /**
+     * ออเดอร์ต้นทางถูกยกเลิก/คืนเงินแล้ว → ปิดงานเป็นส่งสำเร็จไม่ได้ (ไรเดอร์ต้องนำของคืนร้าน)
+     */
+    public static function sourceClosedForDelivery(): self
+    {
+        return new self(
+            self::SOURCE_NOT_DISPATCHABLE,
+            'ออเดอร์ของงานนี้ถูกยกเลิกหรือคืนเงินแล้ว ปิดงานส่งสำเร็จไม่ได้ กรุณานำสินค้าคืนร้านค้า',
+            409
         );
     }
 
@@ -195,6 +257,50 @@ class RiderJobException extends RuntimeException
     }
 
     /**
+     * ร้านเพิ่มโบนัส/เปลี่ยนขนาดของให้งานนี้ไม่ได้ (เหตุผลภาษาไทยจากผู้เรียก)
+     */
+    public static function boostNotAllowed(string $reason, int $status = 409): self
+    {
+        return new self(self::BOOST_NOT_ALLOWED, $reason, $status);
+    }
+
+    /**
+     * โบนัสที่ขอเกินเพดาน — แจ้งยอดสูงสุดที่ตั้งได้
+     */
+    public static function bonusOverLimit(float $max): self
+    {
+        return new self(
+            self::BONUS_OVER_LIMIT,
+            'ตั้งโบนัสได้สูงสุด ฿'.number_format($max, 0).' สำหรับออเดอร์นี้ (ไม่เกินเพดานต่อออเดอร์และรายได้สุทธิของร้าน)',
+            422,
+            ['max_bonus' => $max]
+        );
+    }
+
+    /**
+     * ของหนักแต่โบนัสไรเดอร์ต่ำกว่าค่าของหนัก (2026-12-20) → 422 พร้อมยอดขั้นต่ำ
+     *
+     * @param  array<string, mixed>  $rule  ผลจาก DeliveryFeeCalculator::weightRule()
+     * @param  float|null  $max  เพดานโบนัสของออเดอร์ (ส่งมาเมื่อรายได้ร้านไม่พอจ่ายค่าของหนัก)
+     */
+    public static function heavySurchargeRequired(array $rule, ?float $max = null): self
+    {
+        $kg = rtrim(rtrim(number_format((float) ($rule['weight_kg'] ?? 0), 2), '0'), '.');
+        $need = (float) ($rule['required_bonus'] ?? 0);
+
+        $message = $max !== null && $max < $need
+            ? "ของหนัก {$kg} กก. ต้องจ่ายค่าของหนักให้ไรเดอร์ ฿".number_format($need, 0).' แต่ออเดอร์นี้ตั้งโบนัสได้สูงสุด ฿'.number_format($max, 0).' — ลดน้ำหนัก/แยกส่ง หรือติดต่อแอดมิน'
+            : "ของหนัก {$kg} กก. ต้องเพิ่มโบนัสไรเดอร์อย่างน้อย ฿".number_format($need, 0).' (ค่าของหนัก กิโลละ ฿'.number_format((float) ($rule['per_kg'] ?? 0), 0).' เกิน '.rtrim(rtrim(number_format((float) ($rule['free_kg'] ?? 0), 2), '0'), '.').' กก.)';
+
+        return new self(self::HEAVY_SURCHARGE_REQUIRED, $message, 422, [
+            'weight_kg' => $rule['weight_kg'] ?? null,
+            'heavy_surcharge' => (float) ($rule['surcharge'] ?? 0),
+            'required_bonus' => $need,
+            'max_bonus' => $max,
+        ]);
+    }
+
+    /**
      * งานที่ต้องสแกนส่งมอบ เรียกปุ่ม "ส่งสำเร็จ" แบบเดิม (แอปรุ่นเก่า/หน้าเว็บ) → 409
      */
     public static function handoverRequired(): self
@@ -204,6 +310,62 @@ class RiderJobException extends RuntimeException
             'งานนี้ต้องส่งมอบด้วยการสแกน QR กับผู้รับ กรุณาอัปเดตแอปไรเดอร์เป็นเวอร์ชันล่าสุดแล้วกด "ส่งมอบของ"',
             409
         );
+    }
+
+    /**
+     * งานที่ต้องสแกนรับของที่ร้าน เรียกปุ่ม "รับของแล้ว" แบบเดิม (แอปรุ่นเก่า) → 409
+     */
+    public static function pickupScanRequired(): self
+    {
+        return new self(
+            self::PICKUP_SCAN_REQUIRED,
+            'งานนี้ต้องสแกน QR ที่ร้านเพื่อรับของ กรุณาอัปเดตแอปไรเดอร์เป็นเวอร์ชันล่าสุดแล้วกด "สแกน QR ที่ร้าน"',
+            409
+        );
+    }
+
+    /**
+     * รับงาน/ทำงานส่ง/เปิดรับงานจากหน้าเว็บ → 403 APP_ONLY (owner ตัดสิน 2026-10-13: ไรเดอร์รับงานผ่านแอปเท่านั้น)
+     */
+    public static function appOnly(): self
+    {
+        return new self(
+            self::APP_ONLY,
+            self::APP_ONLY_MESSAGE,
+            403,
+            ['download_url' => url((string) config('rider.app_download_path', '/app/download'))]
+        );
+    }
+
+    /**
+     * ยังไม่ยืนยันตัวตน → 422 KYC_REQUIRED (ข้อความ + data.kyc_status เหมือนด่าน ekyc.verified ทุกตัวอักษร)
+     *
+     * @param  User|null  $user  เจ้าของบัญชีไรเดอร์ (ไม่มี = สถานะ none)
+     */
+    public static function kycRequired(?User $user): self
+    {
+        return new self(
+            self::KYC_REQUIRED,
+            EkycGate::requiredMessage(),
+            422,
+            ['kyc_status' => $user ? EkycService::publicStatus($user) : 'none']
+        );
+    }
+
+    /**
+     * แปลงเหตุผลจาก Rider::onlineBlockReason()/acceptBlockReason() เป็น exception ที่ตรงรหัส
+     *
+     * KYC_REQUIRED → kycRequired() (422 รูปแบบเดียวกับ middleware) · นอกนั้น → notEligible() (403 + block_code)
+     *
+     * @param  array{code: string, message: string}  $reason
+     */
+    public static function fromBlockReason(array $reason, ?Rider $rider = null): self
+    {
+        if (($reason['code'] ?? null) === self::KYC_REQUIRED) {
+            return self::kycRequired($rider?->user);
+        }
+
+        return self::notEligible((string) $reason['message'], (string) $reason['code']);
     }
 
     // =====================================================

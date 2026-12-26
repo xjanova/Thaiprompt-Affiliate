@@ -11,6 +11,7 @@ use App\Models\SmsPaymentNotification;
 use App\Models\UniquePaymentAmount;
 use App\Models\VendorStore;
 use App\Services\FcmNotificationService;
+use App\Support\AdminErrorText;
 use BaconQrCode\Renderer\Image\SvgImageBackEnd;
 use BaconQrCode\Renderer\ImageRenderer;
 use BaconQrCode\Renderer\RendererStyle\RendererStyle;
@@ -242,7 +243,6 @@ class SmsCheckerAdminController extends Controller
     /**
      * ลบ FCM Token ของอุปกรณ์ (สำหรับ reset token ที่ไม่ถูกต้อง)
      *
-     * @param SmsCheckerDevice $device
      * @return \Illuminate\Http\RedirectResponse
      */
     public function clearFcmToken(SmsCheckerDevice $device)
@@ -411,8 +411,7 @@ class SmsCheckerAdminController extends Controller
 
         // URL ดาวน์โหลดแอป SmsChecker (ตั้งค่าได้จาก admin)
         $siteSettings = SiteSetting::getSetting();
-        $appDownloadUrl = $siteSettings->smschecker_app_download_url
-            ?: 'https://github.com/xjanova/SmsChecker/releases/latest';
+        $appDownloadUrl = $siteSettings->smsCheckerAppDownloadUrl();
 
         return view('admin.smschecker.settings', compact(
             'settings', 'supportedBanks',
@@ -577,7 +576,7 @@ class SmsCheckerAdminController extends Controller
         } catch (\Exception $e) {
             Log::error('FCM Test: Exception', ['error' => $e->getMessage()]);
 
-            $errorMsg = 'เกิดข้อผิดพลาด: '.$e->getMessage();
+            $errorMsg = AdminErrorText::from($e);
 
             if ($request->ajax() || $request->wantsJson()) {
                 return response()->json([
@@ -637,11 +636,29 @@ class SmsCheckerAdminController extends Controller
         try {
             DB::beginTransaction();
 
+            // 🛡️ F31: ล็อกแถวแล้วตรวจสถานะล่าสุด — เดิมไม่ตรวจอะไรเลย ออเดอร์ที่ยกเลิก/คืนเงิน/จ่ายแล้ว
+            //    ถูกตั้งเป็น paid+processing ได้ (cancelled → paid = ลูกค้าขาดเงิน, กดซ้ำ = ทับสถานะเดิม)
+            $locked = Order::whereKey($order->id)->lockForUpdate()->first();
+            if (! $locked || $locked->payment_status !== 'pending' || in_array((string) $locked->status, ['cancelled', 'refunded'], true)) {
+                DB::rollBack();
+
+                return redirect()
+                    ->back()
+                    ->with('error', "คำสั่งซื้อ #{$order->id} ไม่ได้อยู่ในสถานะรอชำระเงิน (ยกเลิก/คืนเงิน/ชำระแล้ว) จึงยืนยันการชำระเงินไม่ได้");
+            }
+            $order->setRawAttributes($locked->getAttributes(), true);
+
             // อัปเดตสถานะ order
             $order->update([
                 'payment_status' => 'paid',
+                'paid_at' => $order->paid_at ?? now(),
                 'status' => 'processing',
             ]);
+
+            // 🛒 ตัดสต็อกผ่านจุดเดียวกับการจ่ายเงินปกติ (PaymentService) — เดิมทางนี้ไม่ตัดสต็อกเลย
+            //    ออเดอร์ที่แอดมินยืนยันเองจึงขายได้โดยสต็อกไม่ลด → ขายเกินของที่มีจริง
+            //    strict=false: รับเงินแล้วห้ามล้ม · ตัดครั้งเดียวต่อออเดอร์ (stock_deducted_at) จึงไม่ตัดซ้ำ
+            $order->deductStockOnce(false);
 
             // อัปเดต transaction ถ้ามี
             if ($order->paymentTransaction) {
@@ -661,6 +678,14 @@ class SmsCheckerAdminController extends Controller
                 UniquePaymentAmount::where('id', $uniqueAmountId)->update(['status' => 'used']);
             }
 
+            // 🔒 (2026-12-18) ปิด QR อื่นของออเดอร์นี้ที่ยังรอจ่าย + ปล่อยยอดจอง — เหมือนทางจ่ายอัตโนมัติ (completeOrderPayment)
+            //   เดิมไม่ปิด → SMS ที่มาทีหลังตาม QR อีกใบตัดบิลนั้นซ้ำ ออเดอร์จ่ายแล้ว = เงินเข้าซ้ำไม่มีใครเห็น (มีแค่ log)
+            app(\App\Services\Payment\PaymentService::class)->cancelOtherPendingOrderPayments(
+                $order,
+                $order->paymentTransaction?->id,
+                'แอดมินยืนยันการชำระเงินของออเดอร์แล้ว - ยกเลิกบิลนี้อัตโนมัติ'
+            );
+
             DB::commit();
 
             Log::info("[SMS Checker] Admin ยืนยันการชำระเงิน Order #{$order->id} โดย User #".auth()->id());
@@ -675,7 +700,7 @@ class SmsCheckerAdminController extends Controller
 
             return redirect()
                 ->back()
-                ->with('error', 'เกิดข้อผิดพลาด: '.$e->getMessage());
+                ->with('error', 'ทำรายการไม่สำเร็จ ระบบยกเลิกการเปลี่ยนแปลงแล้ว กรุณาลองใหม่หรือแจ้งผู้ดูแลระบบ');
         }
     }
 
@@ -693,13 +718,18 @@ class SmsCheckerAdminController extends Controller
         try {
             DB::beginTransaction();
 
-            // อัปเดตสถานะ order
-            $order->update([
-                'payment_status' => 'failed',
-                'status' => 'cancelled',
-            ]);
+            // 🛡️ F31: ปฏิเสธได้เฉพาะออเดอร์ที่ยังรอชำระ — เดิมออเดอร์ที่จ่ายแล้วถูกตั้ง cancelled ได้โดยไม่คืนเงิน
+            $locked = Order::whereKey($order->id)->lockForUpdate()->first();
+            if (! $locked || $locked->payment_status !== 'pending' || in_array((string) $locked->status, ['cancelled', 'refunded'], true)) {
+                DB::rollBack();
 
-            // อัปเดต transaction ถ้ามี
+                return redirect()
+                    ->back()
+                    ->with('error', "คำสั่งซื้อ #{$order->id} ไม่ได้อยู่ในสถานะรอชำระเงิน จึงปฏิเสธการชำระเงินไม่ได้ (ออเดอร์ที่ชำระแล้วให้ใช้การคืนเงิน)");
+            }
+            $order->setRawAttributes($locked->getAttributes(), true);
+
+            // อัปเดต transaction ถ้ามี (ก่อนยกเลิกออเดอร์ — ให้บิลใบนี้จบเป็น failed พร้อมเหตุผล)
             if ($order->paymentTransaction) {
                 $order->paymentTransaction->update([
                     'status' => 'failed',
@@ -717,6 +747,13 @@ class SmsCheckerAdminController extends Controller
                 UniquePaymentAmount::find($uniqueAmountId)?->cancel();
             }
 
+            // 🚫 (2026-12-22) ยกเลิกผ่านทางปกติ → คูปองได้คืน งานไรเดอร์ถูกปิด และบิล/หน้าจ่ายบัตรใบอื่นของออเดอร์ถูกปิดด้วย
+            $order->cancel($validated['reason'] ?? 'ปฏิเสธการชำระเงินโดยแอดมิน', auth()->id(), 'admin');
+            Order::whereKey($order->id)
+                ->where('status', 'cancelled')
+                ->where('payment_status', 'pending')
+                ->update(['payment_status' => 'failed']);
+
             DB::commit();
 
             Log::info("[SMS Checker] Admin ปฏิเสธการชำระเงิน Order #{$order->id} โดย User #".auth()->id());
@@ -731,7 +768,7 @@ class SmsCheckerAdminController extends Controller
 
             return redirect()
                 ->back()
-                ->with('error', 'เกิดข้อผิดพลาด: '.$e->getMessage());
+                ->with('error', 'ทำรายการไม่สำเร็จ ระบบยกเลิกการเปลี่ยนแปลงแล้ว กรุณาลองใหม่หรือแจ้งผู้ดูแลระบบ');
         }
     }
 
@@ -789,7 +826,7 @@ class SmsCheckerAdminController extends Controller
 
             return response()->json([
                 'success' => false,
-                'message' => 'เกิดข้อผิดพลาด: '.$e->getMessage(),
+                'message' => AdminErrorText::from($e),
             ], 500);
         }
     }
@@ -837,7 +874,7 @@ class SmsCheckerAdminController extends Controller
             if (empty($order['approval_status'])) {
                 $issues[] = 'Missing approval_status';
             }
-            if (!empty($issues)) {
+            if (! empty($issues)) {
                 $validationIssues[] = [
                     'fortune_reading_id' => $reading->id,
                     'offset_id' => $reading->id + $idOffset,
@@ -857,7 +894,7 @@ class SmsCheckerAdminController extends Controller
                     'device_name' => $d->device_name,
                     'last_active_at' => $d->last_active_at?->toIso8601String(),
                     'fcm_token_length' => strlen($d->fcm_token ?? ''),
-                    'has_fcm_token' => !empty($d->fcm_token),
+                    'has_fcm_token' => ! empty($d->fcm_token),
                 ];
             });
 

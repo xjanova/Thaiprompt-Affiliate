@@ -1,0 +1,83 @@
+{
+  "id": "wallet.deposit",
+  "group": "wallet",
+  "title": "ฝากเงินเข้ากระเป๋า",
+  "summary": "เลือกพร้อมเพย์หรือโอนธนาคารตามยอดที่ระบบแจ้ง เพื่อเติมเงินเข้ากระเป๋า",
+  "pages": {
+    "web": [
+      "user.wallet.deposit"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "ฝากเงินเข้ากระเป๋า",
+      "body": "หน้านี้ใช้เติมเงินเข้ากระเป๋า เลือกช่องทาง กรอกยอด แล้วจ่ายเงินตามขั้นตอนค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "method",
+      "title": "เลือกช่องทาง",
+      "body": "กดเลือก 1 ช่องทาง แบบฟอร์มของช่องทางนั้นจะเปิดด้านล่าง\nพร้อมเพย์: ได้ QR สำหรับสแกนจ่าย\nโอนผ่านธนาคาร: ได้เลขบัญชีบริษัทและยอดเฉพาะของคุณสำหรับโอน\nหน้านี้แสดงเฉพาะช่องทางที่เปิดอยู่ ช่องทางที่เขียนว่าอยู่ระหว่างพัฒนายังใช้ไม่ได้",
+      "target": {
+        "web": "wallet.deposit.method"
+      },
+      "action": "select",
+      "require": true,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "promptpay",
+      "title": "จ่ายด้วยพร้อมเพย์",
+      "body": "กรอกจำนวนเงิน แล้วกด สร้าง QR Code\nหน้าถัดไปแสดง QR และยอดที่ต้องโอน ยอดอาจมีเศษสตางค์ ให้โอนตรงทุกสตางค์ภายในเวลาที่นับถอยหลัง เศษสตางค์ใช้จับคู่ยอดโอน ไม่เข้ากระเป๋า\nโอนแล้วรอที่หน้านั้น เงินเข้าแล้วระบบพาไปหน้ากระเป๋าเงินเอง",
+      "target": {
+        "web": "wallet.deposit.promptpay"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "bank-amount",
+      "title": "ยอดที่โอนผ่านธนาคาร",
+      "body": "กรอกยอดที่จะเติม ขั้นต่ำเขียนไว้ใต้ช่อง ยังไม่ต้องโอนตอนนี้ ให้รอดูยอดจริงในหน้าถัดไปก่อน",
+      "target": {
+        "web": "wallet.deposit.bank-amount"
+      },
+      "action": "input",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "bank-submit",
+      "title": "ดูยอดที่ต้องโอน",
+      "body": "กด ดูยอดที่ต้องโอน แล้วหน้าถัดไปจะแสดงเลขบัญชีและยอดที่มีเศษสตางค์ โอนให้ตรงทุกสตางค์ เงินเข้ากระเป๋าเอง\nเศษสตางค์ใช้จับคู่ยอดโอน ไม่เข้ากระเป๋า ถ้าโอนแล้วเงินไม่เข้า แนบสลิปได้ที่หน้านั้น",
+      "target": {
+        "web": "wallet.deposit.bank-submit"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "tips",
+      "title": "ก่อนฝากเงิน",
+      "body": "ข้อควรตรวจก่อนกดยืนยัน กด ดูประวัติธุรกรรม เพื่อเช็คว่าเงินเข้าแล้ว",
+      "target": {
+        "web": "wallet.deposit.tips"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    }
+  ]
+}
