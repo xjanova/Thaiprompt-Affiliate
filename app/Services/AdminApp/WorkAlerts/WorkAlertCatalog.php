@@ -114,7 +114,7 @@ class WorkAlertCatalog
         ],
         'rider_documents' => [
             'label' => 'เอกสารไรเดอร์ที่ส่งใหม่', 'hint' => 'ไรเดอร์เปลี่ยนเอกสาร รอตรวจซ้ำ',
-            'level' => self::LEVEL_NOTICE, 'route' => '/approvals/riders?status=documents', 'legacy_route' => '/approvals/riders', 'emoji' => '📄',
+            'level' => self::LEVEL_NOTICE, 'route' => '/approvals/riders?status=documents_changed', 'legacy_route' => '/approvals/riders', 'emoji' => '📄',
         ],
         'ekyc' => [
             'label' => 'ยืนยันตัวตนรอตรวจ', 'hint' => 'ระบบอ่านบัตรแล้วไม่มั่นใจ รอคนดู',

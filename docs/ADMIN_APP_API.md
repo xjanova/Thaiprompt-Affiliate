@@ -849,7 +849,7 @@ body `{"token": "..."}` — ถอนได้เฉพาะ token ของต
 | `tickets` ตั๋วซัพพอร์ตรอตอบ | แจ้งธรรมดา | — | `/approvals/tickets` |
 | `seller_applications` คำขอเปิดร้าน | แจ้งธรรมดา | — | `/approvals/sellers` |
 | `rider_applications` ใบสมัครไรเดอร์ | แจ้งธรรมดา | — | `/approvals/riders` |
-| `rider_documents` เอกสารไรเดอร์ที่ส่งใหม่ | แจ้งธรรมดา | — | `/approvals/riders?status=documents` |
+| `rider_documents` เอกสารไรเดอร์ที่ส่งใหม่ | แจ้งธรรมดา | — | `/approvals/riders?status=documents_changed` |
 | `ekyc` ยืนยันตัวตนรอตรวจ | แจ้งธรรมดา | — | `/approvals/ekyc` |
 
 - มีงานชิ้นเดียวและเป็นคำขอคุย/ตั๋ว → `route` ชี้ตรงไปที่ห้องหรือตั๋วนั้น (`/chat/{id}` · `/approvals/tickets/{id}`)
