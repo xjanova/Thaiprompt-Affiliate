@@ -5,7 +5,6 @@ namespace App\Http\Controllers\Frontend;
 use App\Http\Controllers\Controller;
 use App\Http\Controllers\StorefrontController;
 use App\Models\Product;
-use App\Models\ProductCategory;
 use App\Models\User;
 use Illuminate\Http\Request;
 
@@ -57,12 +56,8 @@ class HomeController extends Controller
             ->take(8)
             ->get();
 
-        // สถิติแพลตฟอร์มสำหรับโชว์บนหน้ารู้จักเรา
-        $stats = [
-            'products' => Product::publicVisible()->count(),
-            'categories' => ProductCategory::where('is_active', true)->count(),
-            'members' => User::count(),
-        ];
+        // สถิติแพลตฟอร์มสำหรับโชว์บนหน้ารู้จักเรา (นับจากฐานข้อมูลจริงที่เดียวกับหน้าสมัคร)
+        $stats = \App\Support\PublicStats::all();
 
         return view('frontend.home-v4', [
             'products' => $products,

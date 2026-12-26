@@ -458,26 +458,9 @@
         </table>
     </div>
 
-    <h3 class="text-xl font-bold mt-8 mb-6">📈 Marketplace Analytics</h3>
+    <h3 class="text-xl font-bold mt-8 mb-6">📈 ตัวเลขของแพลตฟอร์มตอนนี้</h3>
 
-    <div class="wiki-grid wiki-grid-4">
-        <div class="bg-gradient-to-br from-primary-50 to-primary-100 dark:from-primary-900/30 dark:to-primary-800/20 border-l-4 border-primary-500 p-6 rounded-lg">
-            <div class="text-sm text-gray-600 dark:text-gray-400 mb-2">Total Vendors</div>
-            <h4 class="text-3xl font-extrabold text-primary-600 dark:text-primary-400">1,250+</h4>
-        </div>
-        <div class="bg-gradient-to-br from-secondary-50 to-secondary-100 dark:from-secondary-900/30 dark:to-secondary-800/20 border-l-4 border-secondary-500 p-6 rounded-lg">
-            <div class="text-sm text-gray-600 dark:text-gray-400 mb-2">Products Listed</div>
-            <h4 class="text-3xl font-extrabold text-secondary-600 dark:text-secondary-400">50,000+</h4>
-        </div>
-        <div class="bg-gradient-to-br from-accent-50 to-accent-100 dark:from-accent-900/30 dark:to-accent-800/20 border-l-4 border-accent-500 p-6 rounded-lg">
-            <div class="text-sm text-gray-600 dark:text-gray-400 mb-2">Monthly Orders</div>
-            <h4 class="text-3xl font-extrabold text-accent-600 dark:text-accent-400">25,000+</h4>
-        </div>
-        <div class="bg-gradient-to-br from-primary-50 to-primary-100 dark:from-primary-900/30 dark:to-primary-800/20 border-l-4 border-primary-500 p-6 rounded-lg">
-            <div class="text-sm text-gray-600 dark:text-gray-400 mb-2">GMV (Monthly)</div>
-            <h4 class="text-3xl font-extrabold text-primary-600 dark:text-primary-400">฿50M+</h4>
-        </div>
-    </div>
+    <x-wiki.real-stats />
 
     <div class="info-box tip">
         <h4>💡 Vendor Success Tips</h4>

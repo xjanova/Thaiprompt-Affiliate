@@ -34,21 +34,15 @@
 
     <div class="wiki-grid wiki-grid-4">
         <div class="bg-gradient-to-br from-primary-50 to-primary-100 dark:from-primary-900/30 dark:to-primary-800/20 border-l-4 border-primary-500 p-6 rounded-lg">
-            <div class="text-sm text-gray-500 dark:text-gray-400 mb-2">Total Endpoints</div>
+            <div class="text-sm text-gray-500 dark:text-gray-400 mb-2">System Routes</div>
             <h4 class="text-3xl font-extrabold text-primary-600 dark:text-primary-400 m-0">{{ $stats['api_endpoints'] ?? 1500 }}+</h4>
-            <p class="text-sm text-gray-500 dark:text-gray-400 mt-2">REST Endpoints</p>
-        </div>
-
-        <div class="bg-gradient-to-br from-secondary-50 to-secondary-100 dark:from-secondary-900/30 dark:to-secondary-800/20 border-l-4 border-secondary-500 p-6 rounded-lg">
-            <div class="text-sm text-gray-500 dark:text-gray-400 mb-2">Response Time</div>
-            <h4 class="text-3xl font-extrabold text-secondary-600 dark:text-secondary-400 m-0">&lt;100</h4>
-            <p class="text-sm text-gray-500 dark:text-gray-400 mt-2">ms average</p>
+            <p class="text-sm text-gray-500 dark:text-gray-400 mt-2">เส้นทางเว็บและ API ทั้งระบบ</p>
         </div>
 
         <div class="bg-gradient-to-br from-accent-50 to-accent-100 dark:from-accent-900/30 dark:to-accent-800/20 border-l-4 border-accent-500 p-6 rounded-lg">
             <div class="text-sm text-gray-500 dark:text-gray-400 mb-2">Rate Limit</div>
-            <h4 class="text-3xl font-extrabold text-accent-600 dark:text-accent-400 m-0">1000</h4>
-            <p class="text-sm text-gray-500 dark:text-gray-400 mt-2">requests/min</p>
+            <h4 class="text-3xl font-extrabold text-accent-600 dark:text-accent-400 m-0">{{ number_format((int) config('ratelimit.api.authenticated', 120)) }}</h4>
+            <p class="text-sm text-gray-500 dark:text-gray-400 mt-2">ครั้ง/นาที ต่อผู้ใช้ที่ล็อกอิน</p>
         </div>
 
         <div class="bg-gradient-to-br from-primary-50 to-primary-100 dark:from-primary-900/30 dark:to-primary-800/20 border-l-4 border-primary-500 p-6 rounded-lg">
@@ -437,29 +431,26 @@ POST /oauth/token
     <div class="wiki-grid wiki-grid-2">
         <div>
             <h3 class="text-xl font-bold mb-4">📊 Rate Limits</h3>
+            {{-- ค่าจริงจาก config/ratelimit.php ที่ rate limiter 'api' ใน bootstrap/app.php ใช้ --}}
             <table class="w-full border-collapse bg-white dark:bg-gray-800 rounded-lg overflow-hidden">
                 <thead class="bg-gray-100 dark:bg-gray-700">
                     <tr>
-                        <th class="p-3 border border-gray-200 dark:border-gray-600 font-semibold">Plan</th>
-                        <th class="p-3 border border-gray-200 dark:border-gray-600 font-semibold">Requests/min</th>
-                        <th class="p-3 border border-gray-200 dark:border-gray-600 font-semibold">Burst</th>
+                        <th class="p-3 border border-gray-200 dark:border-gray-600 font-semibold">ผู้เรียก</th>
+                        <th class="p-3 border border-gray-200 dark:border-gray-600 font-semibold">ครั้ง/นาที</th>
                     </tr>
                 </thead>
                 <tbody>
                     <tr>
-                        <td class="p-3 border border-gray-200 dark:border-gray-600">Standard</td>
-                        <td class="p-3 border border-gray-200 dark:border-gray-600">100</td>
-                        <td class="p-3 border border-gray-200 dark:border-gray-600">200</td>
+                        <td class="p-3 border border-gray-200 dark:border-gray-600">ล็อกอินแล้ว (นับต่อผู้ใช้)</td>
+                        <td class="p-3 border border-gray-200 dark:border-gray-600">{{ number_format((int) config('ratelimit.api.authenticated', 120)) }}</td>
                     </tr>
                     <tr>
-                        <td class="p-3 border border-gray-200 dark:border-gray-600">Business</td>
-                        <td class="p-3 border border-gray-200 dark:border-gray-600">500</td>
-                        <td class="p-3 border border-gray-200 dark:border-gray-600">1000</td>
+                        <td class="p-3 border border-gray-200 dark:border-gray-600">ไม่ล็อกอิน อ่านข้อมูล (นับต่อ IP)</td>
+                        <td class="p-3 border border-gray-200 dark:border-gray-600">{{ number_format((int) config('ratelimit.api.default', 60) * 3) }}</td>
                     </tr>
                     <tr>
-                        <td class="p-3 border border-gray-200 dark:border-gray-600">Enterprise</td>
-                        <td class="p-3 border border-gray-200 dark:border-gray-600">Unlimited</td>
-                        <td class="p-3 border border-gray-200 dark:border-gray-600">Unlimited</td>
+                        <td class="p-3 border border-gray-200 dark:border-gray-600">ไม่ล็อกอิน ส่งข้อมูล (นับต่อ IP)</td>
+                        <td class="p-3 border border-gray-200 dark:border-gray-600">{{ number_format((int) config('ratelimit.api.default', 60)) }}</td>
                     </tr>
                 </tbody>
             </table>

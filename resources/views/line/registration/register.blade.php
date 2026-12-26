@@ -565,63 +565,8 @@
                 </div>
                 @endif
 
-                {{-- Live Stats --}}
-                <div class="glass-card rounded-2xl p-5">
-                    <h3 class="text-lg font-bold text-white mb-4 flex items-center gap-2">
-                        <i class="fas fa-chart-line text-green-400"></i>
-                        สถิติสด
-                    </h3>
-                    <div class="space-y-3">
-                        <div class="flex items-center justify-between bg-green-500/10 rounded-xl p-3">
-                            <div class="flex items-center gap-3">
-                                <div class="w-10 h-10 bg-green-500 rounded-lg flex items-center justify-center">
-                                    <i class="fas fa-users text-white"></i>
-                                </div>
-                                <div>
-                                    <p class="text-xs text-slate-400">สมาชิกทั้งหมด</p>
-                                    <p class="text-xl font-bold text-white" id="memberCount">0</p>
-                                </div>
-                            </div>
-                            <span class="text-green-400 text-xs font-semibold animate-pulse">
-                                <i class="fas fa-arrow-up mr-1"></i>+<span id="memberIncrement">0</span>
-                            </span>
-                        </div>
-
-                        <div class="flex items-center justify-between bg-blue-500/10 rounded-xl p-3">
-                            <div class="flex items-center gap-3">
-                                <div class="w-10 h-10 bg-blue-500 rounded-lg flex items-center justify-center">
-                                    <i class="fas fa-money-bill-wave text-white"></i>
-                                </div>
-                                <div>
-                                    <p class="text-xs text-slate-400">รายได้สะสม</p>
-                                    <p class="text-xl font-bold text-white">฿<span id="totalEarnings">0</span></p>
-                                </div>
-                            </div>
-                        </div>
-
-                        <div class="flex items-center justify-between bg-purple-500/10 rounded-xl p-3">
-                            <div class="flex items-center gap-3">
-                                <div class="w-10 h-10 bg-purple-500 rounded-lg flex items-center justify-center">
-                                    <i class="fas fa-user-plus text-white"></i>
-                                </div>
-                                <div>
-                                    <p class="text-xs text-slate-400">สมัครวันนี้</p>
-                                    <p class="text-xl font-bold text-white" id="todaySignups">0</p>
-                                </div>
-                            </div>
-                            <span class="text-purple-400 text-xs font-semibold">
-                                <i class="fas fa-fire mr-1"></i>Hot!
-                            </span>
-                        </div>
-                    </div>
-
-                    <div class="mt-4 pt-3 border-t border-white/10">
-                        <div class="flex items-center text-xs text-slate-400">
-                            <div class="w-2 h-2 bg-green-500 rounded-full mr-2 animate-pulse"></div>
-                            อัพเดทแบบเรียลไทม์
-                        </div>
-                    </div>
-                </div>
+                {{-- ตัวเลขจริงจากฐานข้อมูล (ใช้ร่วมกันสองหน้า) --}}
+                <x-signup-stats />
 
                 {{-- Benefits --}}
                 <div class="glass-card rounded-2xl p-5">
@@ -635,8 +580,8 @@
                                 <i class="fas fa-percentage text-purple-400 text-sm"></i>
                             </div>
                             <div>
-                                <p class="font-semibold text-white text-sm">คอมมิชชั่นสูง</p>
-                                <p class="text-xs text-slate-400">รับค่าคอมมิชชั่นสูงสุดในตลาด</p>
+                                <p class="font-semibold text-white text-sm">แบ่งรายได้จากการซื้อขายจริง</p>
+                                <p class="text-xs text-slate-400">ดูรายการย้อนหลังได้ในกระเป๋าเงิน</p>
                             </div>
                         </div>
                         <div class="flex items-start gap-3">
@@ -653,8 +598,8 @@
                                 <i class="fas fa-headset text-blue-400 text-sm"></i>
                             </div>
                             <div>
-                                <p class="font-semibold text-white text-sm">ซัพพอร์ต 24/7</p>
-                                <p class="text-xs text-slate-400">ทีมงานพร้อมช่วยเหลือตลอด 24 ชม.</p>
+                                <p class="font-semibold text-white text-sm">มีผู้ช่วยในหน้านี้</p>
+                                <p class="text-xs text-slate-400">กดถามน้อง Eve เรื่องวิธีสมัครได้เลย</p>
                             </div>
                         </div>
                         <div class="flex items-start gap-3">
@@ -662,8 +607,8 @@
                                 <i class="fas fa-shield-alt text-pink-400 text-sm"></i>
                             </div>
                             <div>
-                                <p class="font-semibold text-white text-sm">ปลอดภัย 100%</p>
-                                <p class="text-xs text-slate-400">ระบบรักษาความปลอดภัยระดับสูง</p>
+                                <p class="font-semibold text-white text-sm">ส่งข้อมูลแบบเข้ารหัส</p>
+                                <p class="text-xs text-slate-400">ทุกหน้าเชื่อมต่อผ่าน HTTPS</p>
                             </div>
                         </div>
                     </div>
@@ -785,61 +730,7 @@
             };
         }
 
-        // Stats Animation Script
-        function animateCounter(element, start, end, duration, decimals = 0) {
-            if (!element) return;
-            const range = end - start;
-            const increment = range / (duration / 16);
-            let current = start;
-            const timer = setInterval(() => {
-                current += increment;
-                if ((increment > 0 && current >= end) || (increment < 0 && current <= end)) {
-                    current = end;
-                    clearInterval(timer);
-                }
-                element.textContent = decimals > 0
-                    ? current.toFixed(decimals).replace(/\B(?=(\d{3})+(?!\d))/g, ",")
-                    : Math.floor(current).toLocaleString('en-US');
-            }, 16);
-        }
-
         document.addEventListener('DOMContentLoaded', function() {
-            const baseMembers = 8547;
-            const baseEarnings = 2847653.50;
-            const baseTodaySignups = 127;
-
-            animateCounter(document.getElementById('memberCount'), 0, baseMembers, 2000);
-            animateCounter(document.getElementById('totalEarnings'), 0, baseEarnings, 2000, 2);
-            animateCounter(document.getElementById('todaySignups'), 0, baseTodaySignups, 2000);
-
-            const memberIncEl = document.getElementById('memberIncrement');
-            if (memberIncEl) memberIncEl.textContent = '3';
-
-            setInterval(() => {
-                const memberInc = Math.floor(Math.random() * 3) + 1;
-                const earningsInc = (Math.random() * 2000 + 500).toFixed(2);
-                const todayInc = Math.floor(Math.random() * 2) + 1;
-
-                if (memberIncEl) memberIncEl.textContent = memberInc;
-
-                const memberEl = document.getElementById('memberCount');
-                const earningsEl = document.getElementById('totalEarnings');
-                const todayEl = document.getElementById('todaySignups');
-
-                if (memberEl) {
-                    const current = parseInt(memberEl.textContent.replace(/,/g, ''));
-                    animateCounter(memberEl, current, current + memberInc, 800);
-                }
-                if (earningsEl) {
-                    const current = parseFloat(earningsEl.textContent.replace(/,/g, ''));
-                    animateCounter(earningsEl, current, current + parseFloat(earningsInc), 800, 2);
-                }
-                if (todayEl) {
-                    const current = parseInt(todayEl.textContent.replace(/,/g, ''));
-                    animateCounter(todayEl, current, current + todayInc, 800);
-                }
-            }, 5000);
-
             // ✨ Firefly Effect - สร้างหิ่งห้อยสวยๆ
             createFireflies();
         });

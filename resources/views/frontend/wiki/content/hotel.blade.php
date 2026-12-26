@@ -412,6 +412,7 @@
     </div>
 
     <h3 class="text-accent-600 dark:text-accent-400 text-xl font-bold mb-4">📊 Channel Performance Analytics</h3>
+    <x-wiki.sample-note />
     <div class="overflow-x-auto mb-8">
         <table class="w-full border-collapse bg-white dark:bg-gray-800 rounded-lg overflow-hidden">
             <thead class="bg-gray-100 dark:bg-gray-700">
@@ -458,6 +459,7 @@
 
     <div class="bg-gray-100 dark:bg-gray-800 p-6 rounded-xl mb-8">
         <h4 class="font-bold mb-4 text-gray-900 dark:text-white">💰 Commission Savings with Direct Bookings</h4>
+    <x-wiki.sample-note />
         <div class="font-mono text-sm leading-relaxed text-gray-700 dark:text-gray-300">
             <strong>Monthly Performance (1,000 Bookings)</strong><br><br>
 
@@ -548,6 +550,7 @@
     </div>
 
     <h3 class="text-accent-600 dark:text-accent-400 text-xl font-bold mb-4">⭐ Review Management</h3>
+    <x-wiki.sample-note />
     <div class="grid grid-cols-2 md:grid-cols-4 gap-6 mb-8">
         <div class="bg-gradient-to-br from-primary-50 to-primary-100 dark:from-primary-900/30 dark:to-primary-800/20 p-6 rounded-xl border-l-4 border-primary-500">
             <div class="text-sm text-gray-500 dark:text-gray-400 mb-2">Overall Rating</div>

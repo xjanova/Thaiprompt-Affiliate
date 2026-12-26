@@ -402,6 +402,7 @@
     </div>
 
     <h3 class="text-primary-600 dark:text-primary-400 text-xl font-bold mb-4">🎯 Key Performance Indicators (KPIs)</h3>
+    <x-wiki.sample-note />
     <div class="grid grid-cols-2 md:grid-cols-4 gap-6 mb-8">
         <div class="bg-gradient-to-br from-primary-50 to-primary-100 dark:from-primary-900/30 dark:to-primary-800/20 p-6 rounded-xl border-l-4 border-primary-500">
             <div class="text-sm text-gray-500 dark:text-gray-400 mb-2">Gross Profit Margin</div>
