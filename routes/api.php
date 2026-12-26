@@ -448,6 +448,12 @@ Route::prefix('v1')->middleware('throttle:api')->group(function () {
             ->middleware('throttle:20,1,api-web-session')
             ->name('api.v1.web-session');
 
+        // 🔗 (2026-11-16) ลูกค้ากด "อนุญาต" ในแอพ Thaiprompt ให้แอพจันทราเข้าสู่ระบบด้วยบัญชีนี้
+        //    (แอพตรวจแล้วว่าคำขอมาจากแอพจันทราตัวจริง — ดู JuntraAppLinkController)
+        Route::post('/juntra-link/approve', [\App\Http\Controllers\Api\V1\JuntraAppLinkController::class, 'approve'])
+            ->middleware('throttle:10,1,api-juntra-link')
+            ->name('api.v1.juntra-link.approve');
+
         // Support Tickets (Mobile App)
         Route::prefix('tickets')->group(function () {
             Route::get('/', [\App\Http\Controllers\Api\V1\MobileApiController::class, 'getTickets']);
@@ -1558,6 +1564,11 @@ Route::prefix('v1/juntra/server')
             Route::post('/amounts/release', [\App\Http\Controllers\Api\Juntra\Server\AmountController::class, 'release'])
                 ->name('amounts.release');
         });
+
+        // - app-link/claim : 🔗 (2026-11-16) รับ authorization code หลังลูกค้าอนุญาตในแอพ Thaiprompt (ครั้งเดียว)
+        Route::post('/app-link/claim', [\App\Http\Controllers\Api\Juntra\Server\AppLinkController::class, 'claim'])
+            ->middleware('throttle:jwapplink')
+            ->name('app-link.claim');
 
         // - chat/*    : แชทแม่หมอให้ลูกค้าเว็บทุกคน (ไม่ต้องมี token Thaiprompt) คุยฟรี ทำนาย = ชวนเปิดไพ่
         Route::middleware('throttle:jwchat')->group(function () {

@@ -32,6 +32,7 @@ class EveTourCoverageTest extends TestCase
     private const APP_WITHOUT_LESSON = [
         'index',                              // ชื่อนี้มีสองจอ (ต้อนรับ / หน้าหลัก) สอนรวมกันไม่ได้
         'auth', 'agreement', 'terms', 'privacy',   // ทางผ่านและหน้าอ่านอย่างเดียว
+        'juntra-link',                        // หน้ายืนยันล็อกอินจากแอพจันทรา มีแค่อนุญาต/ไม่อนุญาต
         'intro-video', 'webview', 'app-update',    // เต็มจอ ไม่มีปุ่มสอน
         'live', 'live/index', 'live/[id]', 'handover/[source]/[id]', 'tarot', 'tarot/index', 'tarot/reading', 'tarot/select-cards',
         'ekyc', 'ekyc/index', 'ekyc/capture', 'ekyc/face', 'ekyc/processing', 'ekyc/result', 'ekyc/review',

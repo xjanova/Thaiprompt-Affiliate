@@ -242,6 +242,9 @@ body.glinvert .leaflet-gl-layer{filter:invert(1) hue-rotate(180deg) brightness(.
   var OSM_ATTR='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>';
   var ICONS=${iconsJson};
   var map=null,layers={},circles={},targets={},fitted=false,opts={},pending=null,base=null,route=null,routeSig='',routeBounds=null,lastRefit=null;
+  // ผู้ใช้เลื่อน/ซูมแผนที่เอง → หยุดจัดกล้องตามหมุดจนกว่าจะกดปุ่มจัดกล้อง · picked = จุดที่ผู้ใช้ปักล่าสุด
+  var userMoved=false,picked=null;
+  function near(a,b){return !!a&&!!b&&Math.abs(a[0]-b[0])<2e-5&&Math.abs(a[1]-b[1])<2e-5;}
   function cls(name,on){if(on){document.body.classList.add(name);}else{document.body.classList.remove(name);}}
   function textEl(s){var el=document.createElement('span');el.textContent=String(s);return el;}
   function safeUrl(u){return typeof u==='string'&&/^https:\\/\\/[^\\s"'<>\\\\]+$/i.test(u)&&u.length<=2048?u:null;}
@@ -278,14 +281,24 @@ body.glinvert .leaflet-gl-layer{filter:invert(1) hue-rotate(180deg) brightness(.
     if(routeBounds){b=b?b.extend(routeBounds):L.latLngBounds(routeBounds.getSouthWest(),routeBounds.getNorthEast());}
     return b;
   }
-  function frame(force){
+  function fitAll(){
+    var ids=Object.keys(targets);
+    if(ids.length===1&&!routeBounds){map.setView(targets[ids[0]],16);return;}
+    var fb=allBounds();if(fb)map.fitBounds(fb,{padding:[40,40],maxZoom:17});
+  }
+  // mode: explicit = กดปุ่ม/แอปสั่งจัดกล้อง · route = เส้นทางเปลี่ยน · data = หมุดขยับ
+  function frame(mode){
     var ids=Object.keys(targets);
     if(!map||(!ids.length&&!routeBounds))return;
-    if(!fitted||force){
+    if(mode==='explicit'){userMoved=false;fitted=true;fitAll();return;}
+    if(!fitted){
       fitted=true;
-      if(ids.length===1&&!routeBounds){map.setView(targets[ids[0]],16);}else{var fb=allBounds();if(fb)map.fitBounds(fb,{padding:[40,40],maxZoom:17});}
+      // หมุดแรกที่ผู้ใช้แตะปักเอง → คงมุมมองที่ผู้ใช้เลือกไว้
+      if(!(userMoved&&ids.length===1&&near(picked,targets[ids[0]])))fitAll();
       return;
     }
+    if(userMoved)return;
+    if(mode==='route'){fitAll();return;}
     var view=map.getBounds().pad(-0.12);
     if(opts.followId&&targets[opts.followId]){
       if(!view.contains(targets[opts.followId]))map.panTo(targets[opts.followId]);
@@ -293,7 +306,7 @@ body.glinvert .leaflet-gl-layer{filter:invert(1) hue-rotate(180deg) brightness(.
     }
     for(var i=0;i<ids.length;i++){
       if(!view.contains(targets[ids[i]])){
-        if(ids.length===1&&!routeBounds){map.panTo(targets[ids[0]]);}else{var b2=allBounds();if(b2)map.fitBounds(b2,{padding:[40,40],maxZoom:17});}
+        if(ids.length===1&&!routeBounds){map.panTo(targets[ids[0]]);}else{fitAll();}
         return;
       }
     }
@@ -319,16 +332,20 @@ body.glinvert .leaflet-gl-layer{filter:invert(1) hue-rotate(180deg) brightness(.
     opts=p||{};
     cls('dark',!!opts.dark);
     if(base&&base.kind==='vector'&&wasDark!==!!opts.dark)glStyle(opts.dark?'dark':'light');
-    var seen={};
+    var seen={},moved=false;
     (opts.markers||[]).forEach(function(mk){
       if(!mk||typeof mk.lat!=='number'||typeof mk.lng!=='number'||!isFinite(mk.lat)||!isFinite(mk.lng))return;
-      var id=String(mk.id);seen[id]=1;targets[id]=[mk.lat,mk.lng];
+      var id=String(mk.id);seen[id]=1;
+      var prev=targets[id],next=[mk.lat,mk.lng];
       var m=layers[id];
       var drag=opts.draggableId===id;
+      // หมุดที่ลากได้ถูกย้ายจากนอกแผนที่ (กดใช้ GPS / เลือกที่อยู่) → ต้องพาไปดูหมุดใหม่ แม้ผู้ใช้เลื่อนแผนที่ไว้
+      if(drag&&prev&&!near(prev,next)&&!near(picked,next))moved=true;
+      targets[id]=next;
       if(!m){
         m=L.marker([mk.lat,mk.lng],{icon:iconFor(mk),draggable:drag,keyboard:false,autoPan:drag});
         m._sig=sigOf(mk);m._drag=drag;
-        if(drag){m.on('dragend',function(){var ll=m.getLatLng();targets[id]=[ll.lat,ll.lng];post({type:'pick',lat:ll.lat,lng:ll.lng});});}
+        if(drag){m.on('dragend',function(){var ll=m.getLatLng();targets[id]=[ll.lat,ll.lng];picked=[ll.lat,ll.lng];post({type:'pick',lat:ll.lat,lng:ll.lng});});}
         m.on('click',function(){if(opts.markerPress)post({type:'marker',id:id});});
         m.addTo(map);layers[id]=m;
       }else{
@@ -350,7 +367,7 @@ body.glinvert .leaflet-gl-layer{filter:invert(1) hue-rotate(180deg) brightness(.
     var routeChanged=applyRoute(opts.route);
     var refitAsked=opts.refitKey!=null&&opts.refitKey!==lastRefit;
     lastRefit=opts.refitKey;
-    frame(opts.refit===true||refitAsked||(routeChanged&&!!routeBounds));
+    frame(opts.refit===true||refitAsked||moved?'explicit':routeChanged&&routeBounds?'route':'data');
   }
   // ---------- ฉากหลัง: เวกเตอร์ OpenFreeMap → สำรองเป็น tile รูป ----------
   function removeBase(){if(base&&base.layer){try{map.removeLayer(base.layer);}catch(e){}}base=null;cls('glinvert',false);cls('raster',false);}
@@ -437,8 +454,15 @@ body.glinvert .leaflet-gl-layer{filter:invert(1) hue-rotate(180deg) brightness(.
         if(!opts.pickable)return;
         if(map.getZoom()<15){map.setView(e.latlng,17);pickHint('ซูมเข้าแล้ว แตะอีกครั้งเพื่อปักหมุดให้ตรงจุด');return;}
         pickHint('');
+        picked=[e.latlng.lat,e.latlng.lng];
         post({type:'pick',lat:e.latlng.lat,lng:e.latlng.lng});
       });
+      // dragstart/dblclick/wheel/สองนิ้ว เกิดจากผู้ใช้เท่านั้น (setView/fitBounds ของเราไม่ยิง) → จำว่าผู้ใช้กำลังดูเอง
+      function byUser(){userMoved=true;}
+      map.on('dragstart dblclick',byUser);
+      var box=map.getContainer();
+      box.addEventListener('wheel',byUser,{passive:true});
+      box.addEventListener('touchmove',function(ev){if(ev.touches&&ev.touches.length>1)byUser();},{passive:true});
       window.addEventListener('resize',function(){map&&map.invalidateSize();});
       document.addEventListener('click',function(ev){
         var t=ev.target,a=t&&t.closest?t.closest('a'):null;
@@ -462,7 +486,7 @@ body.glinvert .leaflet-gl-layer{filter:invert(1) hue-rotate(180deg) brightness(.
     };
     document.head.appendChild(s);
   }
-  window.__lm={set:apply,recenter:function(){frame(true);}};
+  window.__lm={set:apply,recenter:function(){frame('explicit');}};
   load(0);
 })();
 </script></body></html>`;

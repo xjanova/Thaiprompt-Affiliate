@@ -52,6 +52,12 @@ class JuntraServerRateLimits
      */
     public const LINK = 'jwlink';
 
+    /**
+     * 🔗 (2026-12-26) ล็อกอินแอพจันทราผ่านแอพ Thaiprompt (app-link/claim) — เว็บถามผลซ้ำระหว่างรอลูกค้ากดอนุญาต
+     * ทุกคำขอมาจาก IP เว็บจันทราเครื่องเดียว = เพดานรวมของลูกค้าทุกคน จึงแยกถังและเผื่อการถามซ้ำ
+     */
+    public const APP_LINK = 'jwapplink';
+
     /** รูปแบบ user_ref เดียวกับที่ ChatController validate — นอกเหนือจากนี้ไปถังเดียวกัน (คำขอจะโดน 422 อยู่แล้ว) */
     private const USER_REF_PATTERN = '/^[A-Za-z0-9_-]{1,64}$/';
 
@@ -106,6 +112,10 @@ class JuntraServerRateLimits
             ->by('all')
             ->response(self::responder('finale')));
 
+        RateLimiter::for(self::APP_LINK, fn (Request $request) => Limit::perMinute(self::setting('app_link', 240))
+            ->by('all')
+            ->response(self::responder('app_link')));
+
         RateLimiter::for(self::LINK, fn (Request $request) => Limit::perMinute(self::setting('link', 60))
             ->by('all')
             ->response(self::responder('link')));
@@ -136,7 +146,7 @@ class JuntraServerRateLimits
     public static function serverTotal(): int
     {
         $inner = self::chatTotal() + self::setting('pay', 120) + self::setting('read', 60) + self::setting('affiliate', 300)
-            + self::setting('voice', 120) + self::setting('finale', 240);
+            + self::setting('voice', 120) + self::setting('finale', 240) + self::setting('app_link', 240);
 
         return max(self::setting('total', 2400), $inner);
     }

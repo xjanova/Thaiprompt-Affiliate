@@ -214,7 +214,7 @@ class JuntraServerCapacityTest extends TestCase
 
         // ตั้งเพดานแชทสูงกว่าด่านนอก → ด่านนอกขยายตามให้เอง (ไม่ตัดแชทก่อนถึงเพดานที่ตั้ง)
         config(['ratelimit.juntra_server.chat_total' => 5000]);
-        $this->assertSame(5000 + 120 + 60 + 300 + 120 + 240, JuntraServerRateLimits::serverTotal());
+        $this->assertSame(5000 + 120 + 60 + 300 + 120 + 240 + 240, JuntraServerRateLimits::serverTotal());
 
         // ค่าเพี้ยน → ค่าเริ่มต้น (ไม่ 0 = ไม่บล็อกทุกคำขอ)
         config(['ratelimit.juntra_server.chat_total' => 0, 'ratelimit.juntra_server.chat_per_user' => 'abc']);
