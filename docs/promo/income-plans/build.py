@@ -1,12 +1,15 @@
 """สร้างชุดภาพ "แผนรายได้ Thaiprompt" (A4 แนวตั้ง 1080x1528 @2x) + PDF รวมเล่ม
 
-ใช้: python docs/promo/income-plans/build.py   → docs/promo/income-plans/out/
+ใช้: python docs/promo/income-plans/build.py            → out/member/ (ฉบับแจกทั่วไป ไม่มีส่วนแบ่งคีย์แมน)
+     python docs/promo/income-plans/build.py --keyman   → out/keyman/ (ฉบับคีย์แมน ให้เฉพาะคีย์แมนและผู้บริหาร)
+ใครเห็นก้อนไหน (เจ้าของสั่ง 26 ธ.ค. 2569 ตรงกับ IncomePlanAudience): คนทั่วไปไม่เห็นส่วนแบ่งคีย์แมน และไม่มีฉบับไหนบอกส่วนแบ่ง CEO
 ค่าในบล็อก "อัตรา" ตรวจกับ production 23 ธ.ค. 2569 · GP ใช้กติกาที่เจ้าของสั่ง 23 ธ.ค. 2569
 VAT ค่าธรรมเนียมถอน และรอบโอน ใช้กติกาที่เจ้าของสั่ง 25 ธ.ค. 2569 (ตรวจกับ production 26 ธ.ค. 2569)
 ส่วนแบ่งจากค่าส่ง/ค่าหิ้ว ใช้กติกาที่เจ้าของสั่ง 25 ธ.ค. 2569 (GpSplitService::splitRiderFee)
 เปลี่ยนค่าเมื่อไร ให้แก้ที่นี่แล้วรันใหม่
 """
 import math
+import sys
 from pathlib import Path
 
 from PIL import Image
@@ -14,7 +17,8 @@ from playwright.sync_api import sync_playwright
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
-OUT = HERE / "out"
+ZONE = "--keyman" in sys.argv[1:]                      # ฉบับคีย์แมน = มีส่วนแบ่งผู้จัดการเขตครบ
+OUT = HERE / "out" / ("keyman" if ZONE else "member")
 IMG = (ROOT / "public/images").as_uri()
 FONT = (ROOT / "thaiprompt/assets/fonts").as_uri()
 
@@ -71,6 +75,16 @@ assert withdraw(1000) == (10, 30, 960) and withdraw(1000, "rider") == (0, 15, 98
 assert withdraw(500) == (0, 15, 485) and withdraw(1000, "shop_novat") == withdraw(1000, "fresh") == (0, 30, 970)
 assert [round(x, 2) for x in fee_split(40)] == [32, 5.2, .8, 2] and [round(x, 2) for x in fee_split(100)] == [80, 13, 2, 5]
 FEE_KEYMEN, FEE_TREE = (f"{fee_split(100)[i]:g}%" for i in (2, 3))   # 2% และ 5% ของค่าส่ง
+SYS_GP = PLATFORM + (0 if ZONE else KEYMEN)            # ฉบับทั่วไปรวมส่วนที่ไม่มีสิทธิ์เห็นไว้ในค่าบริหารระบบ (30 → 50)
+FEE_SYS = fee_split(100)[1] + (0 if ZONE else fee_split(100)[2])   # 13 → 15% ของค่าส่ง
+SYS_NAME = "ค่าบริหารระบบ" if ZONE else "ค่าบริหารระบบและทีมงาน"
+FEE_NAME = "แพลตฟอร์ม" if ZONE else "ดูแลระบบและบริการ"
+assert SYS_GP + (KEYMEN if ZONE else 0) + TREE == 100
+
+
+def zone(x):
+    """ชิ้นส่วนที่ใส่เฉพาะฉบับคีย์แมน (ฉบับทั่วไปได้ค่าว่างชนิดเดียวกัน)"""
+    return x if ZONE else type(x)()
 
 
 CSS = f"""
@@ -147,8 +161,8 @@ rows = [
     ("ร้านค้า", "ได้ราคาร้านเต็ม", OK), ("ไรเดอร์", "80% ของค่าส่ง + โบนัส + ทิป", OK),
     ("ชวนเพื่อนซื้อของ", "5 ชั้น จาก PV ของสินค้า", OK), ("แนะนำดูดวง", f"บิล {FORTUNE[2]} บาทขึ้นไป ได้ {FORTUNE[0]} บาท", OK),
     ("ไลฟ์ / ของขวัญ / งานบริการ", "80% / 85% ของยอด", OK),
-    ("นักธุรกิจ 20 ชั้น", f"50% ของ GP + {FEE_TREE} ของค่าส่ง", OK), ("คีย์แมน / ผู้จัดการเขต", f"20% ของ GP + {FEE_KEYMEN} ของค่าส่งในเขต", OK),
-]
+    ("นักธุรกิจ 20 ชั้น", f"50% ของ GP + {FEE_TREE} ของค่าส่ง", OK),
+] + zone([("คีย์แมน / ผู้จัดการเขต", f"20% ของ GP + {FEE_KEYMEN} ของค่าส่งในเขต", OK)])
 page("overview", "รายได้บนไทยพร้อม<br>มีกี่แบบ ได้จากไหน", "สรุปทุกแบบในหน้าเดียว รายละเอียดอยู่หน้าถัดไป",
      f'<div class="card">{table(["คุณคือใคร", "ได้จากอะไร", "สถานะตอนนี้"], [(f"<strong>{a}</strong>", x, s) for a, x, s in rows])}</div>'
      '<div class="card navy"><h2>จำ 3 ข้อนี้ก่อน</h2><ul><li>รายได้ทุกแบบมาจากการซื้อขายหรือใช้บริการจริง</li>'
@@ -159,14 +173,16 @@ goods, km = 200, 4
 f4, r4 = fee(km), rider(km)
 s4 = fee_split(f4)                                      # ไรเดอร์, แพลตฟอร์ม, คีย์แมน, 20 ชั้น
 assert abs(sum(s4) - f4) < .001 and s4[0] == r4
+sys4 = f4 * FEE_SYS / 100                               # ส่วนที่เขียนว่าเป็นของแพลตฟอร์มในฉบับนี้
+assert abs(s4[0] + s4[3] + sys4 + zone(s4[2]) - f4) < .001
 total = goods + f4                                      # ร้านที่ไม่จด VAT และตลาดไทยพร้อม: ไม่มี VAT
 total_vat = total * (100 + VAT) / 100                   # ร้าน e-commerce ที่จด VAT: รวมอยู่ในราคาและค่าส่งที่ลูกค้าเห็นแล้ว
 assert abs(goods + sum(s4) - total) < .001 and round(total_vat, 2) == 256.8
 page("one-order", "เงิน 1 ออเดอร์ ไปถึงใครบ้าง", f"ตัวอย่างร้านเปิดใหม่ เดือนแรก: อาหาร {goods} บาท ส่งไกล {km} กม.",
      f'<div class="card navy c"><div class="m">ลูกค้าจ่ายทั้งหมด</div><div class="big">{b(total)} บาท</div><div class="m">สินค้า {goods} + ค่าส่ง {f4} ไม่มีอะไรบวกเพิ่มตอนจ่าย<br>ร้าน e-commerce ที่จด VAT ราคาที่เห็นรวม VAT 7% แล้ว ออเดอร์นี้จะเป็น {b(total_vat)} บาท</div></div>'
-     f'<div class="card"><h2>แบ่งไปที่</h2>{table(["ผู้รับ", "คิดจาก", "ได้รับ"], [("<strong>ร้านค้า</strong>", "ราคาร้านเต็ม ไม่หัก GP", f"<b>{b(goods)}</b>"), ("<strong>ไรเดอร์</strong>", f"80% ของค่าส่ง {f4}", f"<b>{b(r4)}</b>"), ("นักธุรกิจ 20 ชั้น (รวม)", f"{FEE_TREE} ของค่าส่ง {f4}", b(s4[3])), ("คีย์แมนที่ดูแลเขตของร้าน", f"{FEE_KEYMEN} ของค่าส่ง {f4}", b(s4[2])), ("แพลตฟอร์ม", "ส่วนที่เหลือของค่าส่ง", b(s4[1])), ("รวม", "", b(total) + " บาท")], True)}</div>'
+     f'<div class="card"><h2>แบ่งไปที่</h2>{table(["ผู้รับ", "คิดจาก", "ได้รับ"], [("<strong>ร้านค้า</strong>", "ราคาร้านเต็ม ไม่หัก GP", f"<b>{b(goods)}</b>"), ("<strong>ไรเดอร์</strong>", f"80% ของค่าส่ง {f4}", f"<b>{b(r4)}</b>"), ("นักธุรกิจ 20 ชั้น (รวม)", f"{FEE_TREE} ของค่าส่ง {f4}", b(s4[3]))] + zone([("คีย์แมนที่ดูแลเขตของร้าน", f"{FEE_KEYMEN} ของค่าส่ง {f4}", b(s4[2]))]) + [(FEE_NAME, "ส่วนที่เหลือของค่าส่ง", b(sys4)), ("รวม", "", b(total) + " บาท")], True)}</div>'
      '<div class="card"><h2>GP คืออะไร</h2>ค่าใช้แพลตฟอร์มที่บวกบนราคาร้าน<br>ร้านเปิดใหม่ <strong>เดือนแรกเก็บ 0%</strong> ออเดอร์นี้มีส่วนแบ่งจากค่าส่งเท่านั้น<br>'
-     f'พ้นเดือนแรก ตลาดไทยพร้อมเก็บ {GP_FRESH}% ร้าน e-commerce {GP_RANGE} ตามแพ็กเกจ<br>อัตราดูหน้า 3 วิธีแบ่งดูหน้า 5 และ 8–10</div>', OK)
+     f'พ้นเดือนแรก ตลาดไทยพร้อมเก็บ {GP_FRESH}% ร้าน e-commerce {GP_RANGE} ตามแพ็กเกจ<br>อัตราดูหน้า 3 วิธีแบ่งดูหน้า {"5 และ 8–10" if ZONE else "5, 8 และ 9"}</div>', OK)
 
 # ---------- 3 ร้านค้า ----------
 gp = goods * GP_FRESH / 100
@@ -196,14 +212,21 @@ p4 = f4 - r4                                           # ส่วนที่�
 pool4 = p4 * FEE_SHARED / 100                          # ครึ่งที่นำมาแบ่งต่อ
 half4 = r4 / 2                                         # ค่าวิ่งครึ่งหนึ่งที่จ่ายเมื่องานล้มหลังรับของ
 assert abs(s4[3] - pool4 * TREE / 100) < .001 and abs(s4[1] - (p4 - pool4 + pool4 * PLATFORM / 100)) < .001
-page("delivery-share", "ค่าส่ง 20% ไปไหน", "แพลตฟอร์มเก็บครึ่งหนึ่ง อีกครึ่งแบ่งด้วยสัดส่วนเดียวกับ GP",
-     f'<div class="card"><h2>ตัวอย่าง: งาน 4 กม. ค่าส่ง {b(f4)} บาท</h2><div class="bar" style="margin:6px 0 10px"><div style="width:80%;background:#d95f0a">ไรเดอร์ {b(r4)} บาท</div><div style="width:10%;background:#14274e">{b(p4 - pool4)}</div><div style="width:10%;background:#b87d14">{b(pool4)}</div></div>'
-     f'ระบบหัก 20% = {b(p4)} บาท · แพลตฟอร์มเก็บ {b(p4 - pool4)} บาท · <strong>นำอีก {b(pool4)} บาทมาแบ่ง {PLATFORM} / {KEYMEN} / {TREE}</strong></div>'
-     f'<div class="card"><h2>สรุปว่าใครได้เท่าไร</h2>{table(["ผู้รับ", "ของค่าส่ง", "งานนี้ได้"], [("<strong>ไรเดอร์</strong>", f"{RIDER}%", f"<b>{b(s4[0])}</b>"), ("<strong>นักธุรกิจ 20 ชั้น (รวม)</strong>", FEE_TREE, f"<b>{b(s4[3], 2)}</b>"), ("<strong>คีย์แมนที่ดูแลเขตของร้าน</strong>", FEE_KEYMEN, f"<b>{b(s4[2])}</b>"), ("แพลตฟอร์ม", f"{fee_split(100)[1]:g}%", b(s4[1])), ("รวม", "100%", b(f4) + " บาท")], True)}</div>'
-     f'<div class="row"><div class="card"><h2>ค่าส่งรวมของทีม</h2>{table(["ค่าส่ง", f"คีย์แมน {FEE_KEYMEN}", f"20 ชั้น {FEE_TREE}"], [(b(x), b(fee_split(x)[2]), f"<b>{b(fee_split(x)[3])}</b>") for x in (1000, 10000, 100000)])}</div>'
+if ZONE:
+    fee_sub = "แพลตฟอร์มเก็บครึ่งหนึ่ง อีกครึ่งแบ่งด้วยสัดส่วนเดียวกับ GP"
+    fee_bar = f'<div style="width:10%;background:#14274e">{b(p4 - pool4)}</div><div style="width:10%;background:#b87d14">{b(pool4)}</div>'
+    fee_how = f'ระบบหัก 20% = {b(p4)} บาท · แพลตฟอร์มเก็บ {b(p4 - pool4)} บาท · <strong>นำอีก {b(pool4)} บาทมาแบ่ง {PLATFORM} / {KEYMEN} / {TREE}</strong>'
+else:
+    fee_sub = f"แบ่งให้นักธุรกิจ 20 ชั้น {FEE_TREE} ที่เหลือใช้ดูแลระบบและบริการ"
+    fee_bar = f'<div style="width:{FEE_SYS:g}%;background:#14274e">{b(sys4)}</div><div style="width:{FEE_TREE};background:#b87d14">{b(s4[3])}</div>'
+    fee_how = f'ระบบหัก 20% = {b(p4)} บาท · <strong>นักธุรกิจ 20 ชั้นได้ {b(s4[3])} บาท</strong> · ที่เหลือ {b(sys4)} บาทใช้ดูแลระบบ'
+page("delivery-share", "ค่าส่ง 20% ไปไหน", fee_sub,
+     f'<div class="card"><h2>ตัวอย่าง: งาน 4 กม. ค่าส่ง {b(f4)} บาท</h2><div class="bar" style="margin:6px 0 10px"><div style="width:80%;background:#d95f0a">ไรเดอร์ {b(r4)} บาท</div>{fee_bar}</div>{fee_how}</div>'
+     f'<div class="card"><h2>สรุปว่าใครได้เท่าไร</h2>{table(["ผู้รับ", "ของค่าส่ง", "งานนี้ได้"], [("<strong>ไรเดอร์</strong>", f"{RIDER}%", f"<b>{b(s4[0])}</b>"), ("<strong>นักธุรกิจ 20 ชั้น (รวม)</strong>", FEE_TREE, f"<b>{b(s4[3], 2)}</b>")] + zone([("<strong>คีย์แมนที่ดูแลเขตของร้าน</strong>", FEE_KEYMEN, f"<b>{b(s4[2])}</b>")]) + [(FEE_NAME, f"{FEE_SYS:g}%", b(sys4)), ("รวม", "100%", b(f4) + " บาท")], True)}</div>'
+     f'<div class="row"><div class="card"><h2>ค่าส่งรวมของทีม</h2>{table(["ค่าส่ง"] + zone([f"คีย์แมน {FEE_KEYMEN}"]) + [f"20 ชั้น {FEE_TREE}"], [(b(x),) + zone((b(fee_split(x)[2]),)) + (f"<b>{b(fee_split(x)[3])}</b>",) for x in (1000, 10000, 100000)])}</div>'
      f'<div class="card"><h2>แต่ละชั้นได้เท่าไร</h2>{table(["งานนี้", "ส่วนแบ่ง", "ได้ (บาท)"], [(f"ชั้น {n}", f"{MGMT[n - 1]}%", f"<b>{b(s4[3] * MGMT[n - 1] / 100, 2)}</b>") for n in (1, 2, 20)])}</div></div>'
      '<div class="card navy"><h2>เงื่อนไข</h2><ul><li>ชั้นนับขึ้นจากผู้ซื้อ คนรับต้องสมัครเป็นนักธุรกิจ</li><li>แบ่งเมื่องานส่งสำเร็จ · ค่าหิ้วของบริการฝากซื้อ ใช้สูตรเดียวกัน</li><li>ทิป โบนัส และค่าของที่สำรองจ่าย เป็นของไรเดอร์เต็มจำนวน</li></ul></div>'
-     f'<div class="m c">ส่วนของแพลตฟอร์มใช้ดูแลระบบ โปรโมชัน และค่าวิ่งของงานที่ส่งไม่สำเร็จ (งานนี้ {b(half4)} บาท)</div>', OK, dense=True)
+     f'<div class="m c">{"ส่วนของแพลตฟอร์มใช้ดูแลระบบ" if ZONE else "ส่วนที่เหลือใช้ดูแลระบบ ทีมงาน"} โปรโมชัน และค่าวิ่งของงานที่ส่งไม่สำเร็จ (งานนี้ {b(half4)} บาท)</div>', OK, dense=True)
 
 # ---------- 6 ผังผู้บริโภค ----------
 pv = 100
@@ -222,11 +245,11 @@ page("rank", "ยศสมาชิก คูณค่าแนะนำ", "ใ�
      '<div class="card navy"><h2>อ่านก่อนวางแผน</h2><ul><li>ตารางแสดงเงื่อนไขหลัก ยศสูงยังดูคะแนน ยอดทีม และจำนวนสมาชิกที่ใช้งานอยู่ด้วย</li><li>ค่าแนะนำรวมทุกชั้นต่อออเดอร์ไม่เกิน 50% ของ PV ถ้าเกิน ระบบลดลงตามสัดส่วน</li><li>เงินโบนัสเลื่อนยศและโบนัสยศรายเดือน ยังไม่เปิดจ่าย</li></ul></div>', SP)
 
 # ---------- 8 แบ่ง GP ----------
-page("gp-split", "GP 1 ก้อน แบ่งอย่างไร", "แพลตฟอร์มขอค่าบริหารระบบ 30% อีก 70% กลับสู่ชุมชน",
-     f'<div class="card"><div class="bar"><div style="width:30%;background:#5b6b8c">30%</div><div style="width:20%;background:#b87d14">20%</div><div style="width:50%;background:#d95f0a">50%</div></div>'
-     '<div class="row m c" style="margin-top:10px;gap:0"><div style="flex:3">ค่าบริหารระบบ</div><div style="flex:2">คีย์แมน</div><div style="flex:5">นักธุรกิจ 20 ชั้น</div></div></div>'
-     f'<div class="card"><h2>ตัวอย่าง: ร้านตลาดไทยพร้อม สินค้า {goods} บาท GP {GP_FRESH}%</h2>{table(["ส่วน", "คิดจาก GP " + b(gp) + " บาท", "ได้รับ"], [("ค่าบริหารระบบ", f"{PLATFORM}%", b(gp * .3) + " บาท"), ("<strong>คีย์แมนที่ดูแลเขตของร้าน</strong>", f"{KEYMEN}%", f"<b>{b(gp * .2)}</b> บาท"), ("<strong>นักธุรกิจ 20 ชั้น (รวม)</strong>", f"{TREE}%", f"<b>{b(gp * .5)}</b> บาท"), ("รวม", "100%", b(gp) + " บาท")], True)}<div class="m" style="margin-top:8px">ลูกค้าเห็นราคา {b(goods + gp)} บาท · ร้านยังได้ {goods} บาทเต็ม</div></div>'
-     f'<div class="card"><h2>ยอดซื้อมากขึ้น ก้อนก็ใหญ่ขึ้น</h2>{table(["ยอดขายราคาร้าน", f"GP {GP_FRESH}%", "คีย์แมน 20%", "นักธุรกิจ 50%"], [(b(s), b(s * .1), b(s * .02), b(s * .05)) for s in (1000, 10000, 100000)])}</div>'
+page("gp-split", "GP 1 ก้อน แบ่งอย่างไร", "แพลตฟอร์มขอค่าบริหารระบบ 30% อีก 70% กลับสู่ชุมชน" if ZONE else "ครึ่งหนึ่งแบ่งกลับให้สายงานนักธุรกิจ 20 ชั้น",
+     f'<div class="card"><div class="bar"><div style="width:{SYS_GP}%;background:#5b6b8c">{SYS_GP}%</div>{zone('<div style="width:20%;background:#b87d14">20%</div>')}<div style="width:50%;background:#d95f0a">50%</div></div>'
+     f'<div class="row m c" style="margin-top:10px;gap:0"><div style="flex:{SYS_GP / 10:g}">{SYS_NAME}</div>{zone('<div style="flex:2">คีย์แมน</div>')}<div style="flex:5">นักธุรกิจ 20 ชั้น</div></div></div>'
+     f'<div class="card"><h2>ตัวอย่าง: ร้านตลาดไทยพร้อม สินค้า {goods} บาท GP {GP_FRESH}%</h2>{table(["ส่วน", "คิดจาก GP " + b(gp) + " บาท", "ได้รับ"], [(SYS_NAME, f"{SYS_GP}%", b(gp * SYS_GP / 100) + " บาท")] + zone([("<strong>คีย์แมนที่ดูแลเขตของร้าน</strong>", f"{KEYMEN}%", f"<b>{b(gp * .2)}</b> บาท")]) + [("<strong>นักธุรกิจ 20 ชั้น (รวม)</strong>", f"{TREE}%", f"<b>{b(gp * .5)}</b> บาท"), ("รวม", "100%", b(gp) + " บาท")], True)}<div class="m" style="margin-top:8px">ลูกค้าเห็นราคา {b(goods + gp)} บาท · ร้านยังได้ {goods} บาทเต็ม</div></div>'
+     f'<div class="card"><h2>ยอดซื้อมากขึ้น ก้อนก็ใหญ่ขึ้น</h2>{table(["ยอดขายราคาร้าน", f"GP {GP_FRESH}%"] + zone(["คีย์แมน 20%"]) + ["นักธุรกิจ 50%"], [(b(s), b(s * .1)) + zone((b(s * .02),)) + (b(s * .05),) for s in (1000, 10000, 100000)])}</div>'
      f'<div class="card navy"><h2>เริ่มแบ่งเมื่อไร</h2><ul><li>เดือนแรกของร้านเปิดใหม่ GP 0% ร้านนั้น <strong>ยังไม่มี GP ให้แบ่ง</strong> มีเฉพาะส่วนค่าส่ง</li><li>พ้นเดือนแรก ตลาดไทยพร้อมเก็บ {GP_FRESH}% ร้าน e-commerce {GP_RANGE} ตามแพ็กเกจ</li><li>ออเดอร์ที่แพลตฟอร์มออกแคชแบ็กหรือคูปองให้ หักส่วนนั้นจาก GP ก่อน แล้วค่อยแบ่ง</li></ul></div>', WAIT, dense=True)
 
 # ---------- 9 20 ชั้น ----------
@@ -260,6 +283,8 @@ page("keyman", "คีย์แมน / ผู้จัดการเขต", "
      f'<div class="m" style="margin-top:8px">ร้านตลาดไทยพร้อม บิล {goods} บาท GP {GP_FRESH}% = {b(goods * GP_FRESH / 100)} บาท คีย์แมนได้ {KEYMEN}% = {b(keyman(goods))} บาทต่อออเดอร์ (ไม่รวมค่าส่ง)<br>ตัวอย่างการคำนวณ ไม่ใช่การรับประกันรายได้</div></div>'
      '<div class="card" style="border:2.5px solid #d95f0a"><h2>มีคีย์แมนเพิ่ม คุณได้น้อยลงไหม</h2><strong>ไม่ลด</strong> ไม่ได้นำกองไปหารจำนวนคน คนใหม่ได้จากออเดอร์ในอำเภอของเขาเท่านั้น</div>'
      '<div class="card"><h2>เงื่อนไข</h2><ul><li>ดูเขตจากแผนที่ผู้จัดการเขต 1 อำเภอมีผู้ดูแล 1 คน</li><li>ทีมบริหารต้องอนุมัติก่อน จองเขตเองอย่างเดียวยังไม่ได้เงิน</li><li>นับจากที่ตั้งร้าน ไม่ใช่ที่อยู่ลูกค้า</li><li>นับคนที่ดูแลเขตอยู่ในวันที่ลูกค้าสั่งซื้อ</li><li>อำเภอที่ยังไม่มีผู้ดูแล ส่วนนี้เข้ากองกลาง</li><li>ร้านที่ยังอยู่ในเดือนแรก (GP 0%) ได้เฉพาะส่วนจากค่าส่ง</li></ul></div>', MIX, dense=True)
+if not ZONE:
+    pages.pop()                                        # หน้าคีย์แมนมีเฉพาะฉบับคีย์แมน
 
 # ---------- 11 ดูดวง ----------
 F1, F2, FMIN = FORTUNE
@@ -284,8 +309,8 @@ page("withdraw", "ถอนเงิน ได้เข้าบัญชีเ�
 
 # ---------- 14 สถานะ ----------
 page("status", "อะไรจ่ายแล้ว อะไรยังไม่จ่าย", "สถานะจริงในระบบ ณ 26 ธันวาคม 2569",
-     f'<div class="card"><h2>{OK}</h2><ul><li>รายได้ร้านค้า ไรเดอร์ ทิป ของขวัญ และงานบริการ</li><li>ค่าแนะนำดูดวง</li><li>ค่าแนะนำสินค้า 5 ชั้น เฉพาะสินค้าที่ร้านตั้ง PV ไว้</li><li>ส่วนแบ่งจากค่าส่ง: นักธุรกิจ 20 ชั้น {FEE_TREE} · คีย์แมน {FEE_KEYMEN}</li></ul></div>'
-     f'<div class="card"><h2>{WAIT}</h2><ul><li>ส่วนแบ่งนักธุรกิจ 20 ชั้น (50% ของ GP)</li><li>ส่วนแบ่งคีย์แมน (20% ของ GP เฉพาะร้านในเขตที่ดูแล)</li><li>{GP_RULE}</li></ul></div>'
+     f'<div class="card"><h2>{OK}</h2><ul><li>รายได้ร้านค้า ไรเดอร์ ทิป ของขวัญ และงานบริการ</li><li>ค่าแนะนำดูดวง</li><li>ค่าแนะนำสินค้า 5 ชั้น เฉพาะสินค้าที่ร้านตั้ง PV ไว้</li><li>ส่วนแบ่งจากค่าส่ง: นักธุรกิจ 20 ชั้น {FEE_TREE}{zone(f" · คีย์แมน {FEE_KEYMEN}")}</li></ul></div>'
+     f'<div class="card"><h2>{WAIT}</h2><ul><li>ส่วนแบ่งนักธุรกิจ 20 ชั้น (50% ของ GP)</li>{zone("<li>ส่วนแบ่งคีย์แมน (20% ของ GP เฉพาะร้านในเขตที่ดูแล)</li>")}<li>{GP_RULE}</li></ul></div>'
      f'<div class="card"><h2>{OFF}</h2><ul><li>ค่าแนะนำพิเศษจากออเดอร์แรกของเพื่อน</li><li>โบนัสเลื่อนยศ โบนัสยศรายเดือน และโบนัสกองกลาง (Pool)</li><li>แผนสองขา (Binary) และเงินคืนลูกค้า (Cashback)</li><li>ค่าแนะนำสินค้า Lazada: รอยืนยันว่า Lazada จ่ายค่าคอมจริงก่อน</li></ul></div>'
      '<div class="card navy"><h2>ข้อควรทราบ</h2>ตัวอย่างทุกหน้าแสดงวิธีคิด ไม่ใช่การรับประกันรายได้ รายได้จริงขึ้นกับยอดซื้อขายจริง อัตราอาจเปลี่ยนตามประกาศของบริษัท</div>')
 
@@ -300,7 +325,12 @@ def html(i, slug, head, body):
 
 
 def main():
-    OUT.mkdir(exist_ok=True)
+    OUT.mkdir(parents=True, exist_ok=True)
+    for f in OUT.glob("[01][0-9]-*.png"):               # เลขหน้าของสองฉบับไม่เท่ากัน ลบของเก่ากันปน
+        f.unlink()
+    if not ZONE:                                        # ฉบับแจกทั่วไปต้องไม่มีคำว่าคีย์แมนหรือผู้จัดการเขตแม้แต่ที่เดียว
+        leak = [s for s, h, x in pages for w in ("คีย์แมน", "ผู้จัดการเขต", "CEO") if w in h + x]
+        assert not leak, leak
     files, bad = [], []
     tmp = OUT / "_page.html"
     with sync_playwright() as p:

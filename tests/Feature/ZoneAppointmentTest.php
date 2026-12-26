@@ -8,8 +8,8 @@ use App\Models\ZoneClaim;
 use App\Models\ZoneManagerAppointment;
 use App\Models\ZoneManagerProfile;
 use App\Services\GpSplitService;
-use App\Services\ZoneMapService;
 use App\Services\MenuService;
+use App\Services\ZoneMapService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
@@ -157,14 +157,17 @@ class ZoneAppointmentTest extends TestCase
         $a = ZoneManagerAppointment::firstOrFail();
 
         $this->actingAs($this->ceo)->get(route('user.zone-appointments.letter', $a))
-            ->assertOk()->assertSee('แต่งตั้งผู้จัดการเขต')->assertSee('พระนคร')->assertSee($a->verify_code);
+            ->assertOk()->assertSee('แต่งตั้งผู้จัดการเขต')->assertSee('พระนคร')->assertSee($a->verify_code)
+            ->assertSee('เงินส่วนอื่นที่บริษัทจัดสรรให้ตามงานที่เกิดขึ้นจริงในเขตรับผิดชอบ');
         $this->actingAs($this->ceo)->get(route('user.zone-appointments.certificate', $a))
             ->assertOk()->assertSee('ใบประกาศแต่งตั้ง')->assertSee('<svg', false);
         $this->actingAs($this->member)->get(route('user.zone-appointments.letter', $a))->assertForbidden();
 
         // ลิงก์ออนไลน์: ไม่ต้องล็อกอิน · รหัสตัวพิมพ์เล็กก็เปิดได้ · รหัสผิดรูปแบบ = 404
         auth()->logout();
-        $this->get($a->publicUrl())->assertOk()->assertSee('ตรวจสอบแล้ว')->assertSee('นายผู้จัดการ เขตทดสอบ');
+        // คนนอกอ่านหนังสือได้ จึงต้องไม่บอกชื่อก้อนหรืออัตราส่วนแบ่งของผู้จัดการเขต (เจ้าของสั่ง 2026-12-26)
+        $this->get($a->publicUrl())->assertOk()->assertSee('ตรวจสอบแล้ว')->assertSee('นายผู้จัดการ เขตทดสอบ')
+            ->assertDontSee('ส่วนแบ่ง')->assertDontSee('ค่าเที่ยว')->assertDontSee('ค่าส่ง')->assertDontSee('GP');
         $this->get(route('zone-certificate.show', ['code' => strtolower($a->verify_code)]))->assertOk();
         $this->get(route('zone-certificate.print', ['code' => $a->verify_code, 'type' => 'letter']))->assertOk();
         $this->get('/certificates/zone-manager/ABCD-EFGH-JKMN')->assertNotFound();
