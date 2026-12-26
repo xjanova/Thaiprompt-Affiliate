@@ -98,6 +98,7 @@ Route::middleware(['auth:sanctum', 'admin.api', 'admin.counts'])->group(function
     Route::delete('devices/push-token', [DevicesController::class, 'destroyPushToken'])->name('api.admin.devices.push-token.destroy');
 
     // ── 🚨 เสียงเตือนงานด่วน: งานที่กำลังเตือน · กดจัดการ = หยุดทุกเครื่อง · ทดสอบเสียงผ่าน FCM จริง ──
+    Route::get('ops/tasks', [WorkAlertsController::class, 'tasks'])->name('api.admin.ops.tasks');
     Route::get('ops/alerts', [WorkAlertsController::class, 'index'])->name('api.admin.ops.alerts.index');
     Route::post('ops/alerts/{type}/claim', [WorkAlertsController::class, 'claim'])
         ->where('type', '[a-z_]+')->name('api.admin.ops.alerts.claim');
@@ -297,5 +298,6 @@ Route::middleware(['auth:sanctum', 'admin.api', 'admin.counts'])->group(function
         Route::get('/overview', [AnalyticsController::class, 'overview'])->name('overview');
     });
     require __DIR__.'/admin_api_approvals.php'; // คิวอนุมัติ (approvals/*) + users/{id}/suspend|unsuspend|reset-wallet-pin
+    require __DIR__.'/admin_api_money.php'; // 💰 สลิปเติมเงิน / บัญชีรับเงิน / VAT ร้าน / ถอนรายได้บอท (finance/*)
     require __DIR__.'/admin_api_refunds.php'; // 💸 คืนเงินบางส่วน/ทั้งหมด + คิวคำขอคืนเงิน (refunds/*)
 });

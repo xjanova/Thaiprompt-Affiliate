@@ -6,6 +6,7 @@ use App\Http\Controllers\Api\Admin\Approvals\RiderJobsController;
 use App\Http\Controllers\Api\Admin\OpsSummaryController;
 use App\Models\FortuneReading;
 use App\Models\KycVerification;
+use App\Models\MlmCommission;
 use App\Models\OrderRefundRequest;
 use App\Models\Rider;
 use App\Models\RiderJob;
@@ -15,9 +16,11 @@ use App\Models\VendorStore;
 use App\Models\WithdrawalRequest;
 use App\Services\AdminApp\CustomerRequestQueue;
 use App\Services\AdminApp\FortuneBillBuckets;
+use App\Services\AdminApp\StuckReadingFinder;
 use App\Services\AdminWorkQueueService;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Carbon;
 
 /**
  * 📋 รายชื่องานที่แอปแอดมินเตือน — ที่เดียวของ "งานไหนดัง งานไหนแค่แจ้ง" + คิวรีของแต่ละงาน
@@ -122,6 +125,21 @@ class WorkAlertCatalog
         ],
     ];
 
+    /**
+     * งานที่ขึ้นใน "ต้องจัดการตอนนี้" ของแอปแต่ไม่ส่งการเตือน (ทำเป็นรอบ ไม่มีใครรออยู่ตรงหน้า)
+     *
+     * @var array<string, array{label: string, hint: string, route: string, permission?: string}>
+     */
+    public const QUIET_TYPES = [
+        'owner_payouts' => [
+            'label' => 'เจ้าของบอทขอถอนรายได้', 'hint' => 'โอนจากแอปธนาคารแล้วกดยืนยัน',
+            'route' => '/finance/owner-payouts', 'permission' => self::MONEY,
+        ],
+        'mlm_commissions' => [
+            'label' => 'คอมมิชชันสายงานรออนุมัติ', 'hint' => 'ตรวจแล้วอนุมัติจ่าย', 'route' => '/approvals/mlm',
+        ],
+    ];
+
     public function __construct(private readonly AdminWorkQueueService $queues) {}
 
     /**
@@ -129,34 +147,41 @@ class WorkAlertCatalog
      *
      * items: คีย์งาน → id ที่ใช้เปิดหน้างานนั้นตรง ๆ (คีย์ต้องคงที่ตลอดที่งานยังค้าง)
      *
-     * @return array{items: array<string, string>, count: int, amount: float|null}
+     * oldest: เวลาที่ชิ้นเก่าสุดเริ่มรอ (คอลัมน์เดียวกับหน้าคิวของแต่ละงาน)
+     *
+     * @return array{items: array<string, string>, count: int, amount: float|null, oldest: CarbonInterface|null}
      */
     public function read(string $type, CarbonInterface $now): array
     {
         return match ($type) {
             // คีย์ = คำขอแรกที่ยังไม่มีใครรับ: แอดมินตอบแล้วลูกค้าขอใหม่ = งานใหม่ · พิมพ์ย้ำระหว่างรอ = งานเดิม
             'customer_requests' => $this->customerRequests($now),
-            'stuck_readings' => $this->fromIds(
-                OpsSummaryController::stuckReadingRows($now)->pluck('id')->all()
-            ),
+            'stuck_readings' => $this->stuckReadings($now),
             'bills_awaiting' => $this->fromQuery(
                 FortuneBillBuckets::applyStatus(FortuneBillBuckets::billedScope(FortuneReading::query()), 'awaiting', $now),
-                FortuneBillBuckets::billAmountSql()
+                FortuneBillBuckets::billAmountSql(),
+                'COALESCE(slip_received_at, transfer_reported_at, paid_at, updated_at)'
             ),
             'withdrawals_pending' => $this->fromQuery(WithdrawalRequest::query()->pending(), 'amount'),
-            'withdrawals_approved' => $this->fromQuery(WithdrawalRequest::query()->approved(), 'net_amount'),
+            'withdrawals_approved' => $this->fromQuery(WithdrawalRequest::query()->approved(), 'net_amount', 'COALESCE(approved_at, created_at)'),
             'sms_unmatched' => $this->fromQuery(OpsSummaryController::smsUnmatchedQuery($now), 'amount'),
-            'rider_jobs' => $this->fromQuery(RiderJobsController::applyFilter(RiderJob::query(), 'needs_decision')),
+            'rider_jobs' => $this->fromQuery(RiderJobsController::applyFilter(RiderJob::query(), 'needs_decision'), null, 'rider_jobs.created_at'),
             'refund_requests' => $this->fromQuery(
-                OrderRefundRequest::query()->where('status', OrderRefundRequest::STATUS_ESCALATED)
+                OrderRefundRequest::query()->where('status', OrderRefundRequest::STATUS_ESCALATED),
+                null,
+                'COALESCE(escalated_at, created_at)'
             ),
-            'shop_order_cases' => $this->fromQuery(ShopOrderCase::query()->awaitingDecision()),
-            'seller_applications' => $this->fromQuery(VendorStore::query()->where('status', 'pending')),
+            'shop_order_cases' => $this->fromQuery(ShopOrderCase::query()->awaitingDecision(), null, 'opened_at'),
+            'seller_applications' => $this->fromQuery(VendorStore::query()->where('status', 'pending'), null, 'updated_at'),
             'rider_applications' => $this->fromQuery(Rider::query()->where('status', 'pending')),
-            'rider_documents' => $this->fromQuery(Rider::query()->whereNotNull('documents_changed_at')),
-            'ekyc' => $this->fromQuery(KycVerification::query()->ekyc()->where('status', 'pending')),
+            'rider_documents' => $this->fromQuery(Rider::query()->whereNotNull('documents_changed_at'), null, 'documents_changed_at'),
+            'ekyc' => $this->fromQuery(KycVerification::query()->ekyc()->where('status', 'pending'), null, 'COALESCE(processed_at, submitted_at, created_at)'),
             // ชุดเดียวกับตัวเลขบนแดชบอร์ดเว็บ
-            'topup_slips', 'payout_accounts', 'store_vat_requests', 'tickets' => $this->fromQuery($this->queues->queries()[$type]),
+            'topup_slips', 'store_vat_requests' => $this->fromQuery($this->queues->queries()[$type]),
+            'payout_accounts' => $this->fromQuery($this->queues->queries()[$type], null, 'verification_submitted_at'),
+            'tickets' => $this->fromQuery($this->queues->queries()[$type], null, 'COALESCE(last_reply_at, created_at)'),
+            'owner_payouts' => $this->fromQuery($this->queues->queries()[$type], 'amount - tax'),
+            'mlm_commissions' => $this->fromQuery(MlmCommission::query()->where('status', 'pending'), 'commission_amount'),
         };
     }
 
@@ -219,7 +244,7 @@ class WorkAlertCatalog
      *
      * @param  array<string, string>  $items
      */
-    private static function routeFor(string $type, array $items): string
+    public static function routeFor(string $type, array $items): string
     {
         $only = count($items) === 1 ? (string) reset($items) : null;
 
@@ -231,13 +256,13 @@ class WorkAlertCatalog
     }
 
     /**
-     * @return array{items: array<string, string>, count: int, amount: null}
+     * @return array{items: array<string, string>, count: int, amount: null, oldest: CarbonInterface|null}
      */
     private function customerRequests(CarbonInterface $now): array
     {
         $rows = CustomerRequestQueue::openRequestRows($now)
             ->groupBy('req.fortune_reading_id')
-            ->selectRaw('req.fortune_reading_id AS rid, MIN(req.id) AS first_id')
+            ->selectRaw('req.fortune_reading_id AS rid, MIN(req.id) AS first_id, MIN(req.created_at) AS first_at')
             ->orderBy('first_id')
             ->limit(self::LIMIT)
             ->get();
@@ -247,18 +272,29 @@ class WorkAlertCatalog
             $items['r'.$row->first_id] = (string) $row->rid;
         }
 
-        return ['items' => $items, 'count' => count($items), 'amount' => null];
+        return ['items' => $items, 'count' => count($items), 'amount' => null, 'oldest' => self::time($rows->min('first_at'))];
+    }
+
+    /**
+     * @return array{items: array<string, string>, count: int, amount: null, oldest: CarbonInterface|null}
+     */
+    private function stuckReadings(CarbonInterface $now): array
+    {
+        $rows = OpsSummaryController::stuckReadingRows($now);
+
+        return $this->fromIds($rows->pluck('id')->all())
+            + ['oldest' => $rows->map(fn (FortuneReading $r) => StuckReadingFinder::stuckSince($r))->filter()->min()];
     }
 
     /**
      * @param  Builder<\Illuminate\Database\Eloquent\Model>  $query
-     * @return array{items: array<string, string>, count: int, amount: float|null}
+     * @return array{items: array<string, string>, count: int, amount: float|null, oldest: CarbonInterface|null}
      */
-    private function fromQuery(Builder $query, ?string $amountSql = null): array
+    private function fromQuery(Builder $query, ?string $amountSql = null, string $sinceSql = 'created_at'): array
     {
         $table = $query->getModel()->getTable();
         $totals = (clone $query)->toBase()
-            ->selectRaw('COUNT(*) AS c'.($amountSql !== null ? ', COALESCE(SUM('.$amountSql.'), 0) AS amt' : ''))
+            ->selectRaw('COUNT(*) AS c, MIN('.$sinceSql.') AS oldest'.($amountSql !== null ? ', COALESCE(SUM('.$amountSql.'), 0) AS amt' : ''))
             ->first();
         $count = (int) ($totals->c ?? 0);
 
@@ -268,6 +304,7 @@ class WorkAlertCatalog
             )['items'],
             'count' => $count,
             'amount' => $amountSql !== null ? round((float) ($totals->amt ?? 0), 2) : null,
+            'oldest' => self::time($totals->oldest ?? null),
         ];
     }
 
@@ -283,5 +320,10 @@ class WorkAlertCatalog
         }
 
         return ['items' => $items, 'count' => count($items), 'amount' => null];
+    }
+
+    private static function time(mixed $at): ?CarbonInterface
+    {
+        return empty($at) ? null : Carbon::parse((string) $at);
     }
 }

@@ -883,6 +883,17 @@ body `{"token": "..."}` — ถอนได้เฉพาะ token ของต
 `{"types": [{"type", "label", "hint", "level"}], "active": [{"alert_id", "type", "level", "title", "body", "route", "count", "ring", "claimed_by", "claimed_at", "started_at", "last_sent_at", "should_ring"}], "server_time"}`
 — เฉพาะชนิดที่แอดมินคนนี้มีสิทธิ์ · แอปที่เปิดอยู่เรียกเป็นทางสำรองเมื่อ push ไม่ถึง (`should_ring` = เพิ่งเตือนไม่เกิน 10 นาทีและยังไม่มีคนรับ)
 
+#### `GET ops/tasks` (v6)
+"ต้องจัดการตอนนี้" ของหน้าแรก: ทุกคิวที่แอดมินคนนี้ตัดสินได้และมีงานค้าง ในคำขอเดียว · เรียง `level` = `alarm` → `notice` → `quiet` แล้วรอนานสุดก่อน · ตัวเลข cache 20 วินาที (ล้างทันทีเมื่อแอดมินทำรายการ)
+
+```json
+{"success": true, "data": {
+  "tasks": [{"type": "topup_slips", "label": "สลิปเติมเงินรอตรวจ", "hint": "…", "level": "alarm", "claimed_by": "แอดมิน ก", "oldest_minutes": 12, "count": 2, "amount": null, "route": "/finance/topup-slips"}],
+  "total": 2, "degraded": ["ตั๋วซัพพอร์ตรอตอบ"], "computed_at": "2026-12-26T21:00:00+07:00"}}
+```
+
+- `degraded` = ชื่อคิวที่อ่านไม่ได้รอบนี้ (ห้ามแปลว่าไม่มีงาน) · `amount` = `null` เมื่อคิวนั้นไม่มียอดเงิน · `quiet` = งานที่ไม่ส่งการเตือน (`owner_payouts`, `mlm_commissions`)
+
 #### `POST ops/alerts/{type}/claim` (v5)
 
 body `{"alert_id": "..."}` → `data.state` = `claimed` (รับแล้ว → เครื่องอื่นได้คำสั่งหยุด) | `already` (มีคนรับก่อน ดู `claimed_by`) | `gone` (รอบนั้นจบไปแล้ว)
@@ -1604,3 +1615,45 @@ body `{"delay_seconds": 0–15}` → ส่งเสียงเตือนท�
 - `today.completed_jobs` / `earnings_total` = งาน completed วันนี้ · รายได้ = `rider_earnings` + `shop_bonus` · `distance_km` = ระยะตาม GPS วันนี้ (เก็บเฉพาะช่วงมีงาน) — เพิ่มเติม: `job_distance_km` (ผลรวมระยะงานที่ส่งถึง), `delivered_jobs`, `earnings`, `shop_bonus`
 - `trail` = GPS 30 นาทีล่าสุด (`rider_trail_minutes`) ≤ 500 จุด · เพิ่มเติม: `current_job` (`id`, `code`, `status`, `status_label`)
 - index ใหม่ที่หมวดนี้ใช้: `rider_jobs(updated_at)` + `riders(last_location_update)` (migration `2026_10_10_090000`)
+
+---
+
+## 12. คิวเงินที่ต้องมีสิทธิ์ `approve_withdrawals` — `finance/*` (💸 เคลื่อนเงิน · v6)
+
+> ไฟล์ route: `routes/admin_api_money.php` · ตรรกะเดียวกับหน้าเว็บของแต่ละคิว (เรียก service/controller ตัวเดียวกัน)
+> ไม่มีสิทธิ์ = 403 `PERMISSION_DENIED` ทุก endpoint รวมการดู · ตัดสินไม่ได้ (มีคนทำไปแล้ว / ข้อมูลเปลี่ยน / เป็นของตัวเอง) = 409 `NOT_ALLOWED` พร้อมข้อความไทย
+> รูปทุกใบอยู่บน private disk ต้องแนบ token · จำกัด 60 ครั้ง/นาที (`recheck` 10 ครั้ง/นาที)
+
+### 12.1 สลิปเติมเงิน — `finance/topup-slips`
+
+| Endpoint | หมายเหตุ |
+|---|---|
+| `GET ?tab=pending\|overpaid\|recent&page=&per_page=` | + `counts.{pending,overpaid}`, `company_account` (บัญชีที่เงินต้องเข้า) |
+| `GET /{id}` | แถวเดิม + `slips[]` (เก่า → ใหม่: `no`, `image_url`, `attached_at`, `check`), `slips_key`, `credit_max`, `actions` |
+| `GET /{id}/slips/{no}` | รูปสลิป |
+| `POST /{id}/approve` `{slips_key, credit_amount?}` | เติมเงิน 1 ครั้ง · ไม่ระบุยอด = ยอดที่แจ้ง · เกิน `credit_max` = 422 |
+| `POST /{id}/reject` `{slips_key, reason}` | `reason` 3–500 ตัว ลูกค้าเห็น |
+| `POST /{id}/recheck` | ส่ง SlipOK ตรวจอีกรอบ (ผ่านครบ = เติมเงินเอง) |
+| `POST /{id}/resolve-overpay` `{note?}` | ทำเครื่องหมายว่าจัดการส่วนที่โอนเกินแล้ว |
+
+- `slips_key` ไม่ตรง = ลูกค้าแนบสลิปใหม่ระหว่างดู → 409 `NEW_SLIP` พร้อม `data` ชุดล่าสุดให้แสดงทันที
+- `check` = `null` เมื่อระบบยังไม่ได้ตรวจ · `check.amount` = ยอดที่อ่านจากสลิป · บิลใบเดียวและหลายใบใช้รูปเดียวกัน
+
+### 12.2 บัญชีรับเงิน — `finance/payout-accounts`
+
+`GET ?status=pending|needs_proof|rejected|verified&search=` · `GET /{id}/proof` · `POST /{id}/verify {fingerprint}` · `POST /{id}/reject {fingerprint, reason}`
+
+- `name_match`: `true`/`false` = ชื่อบัญชีเทียบชื่อ KYC · `null` = ไม่มีชื่อ KYC ให้เทียบ · `is_mine: true` = ของตัวเอง ตรวจไม่ได้
+- ผู้ใช้แก้บัญชีหรือเปลี่ยนรูประหว่างตรวจ → `fingerprint` ไม่ตรง = 409
+
+### 12.3 คำขอจดทะเบียน VAT — `finance/vat-requests`
+
+`GET ?status=pending|approved|rejected` · `GET /{id}/document` · `POST /{id}/approve {registry_checked: true}` · `POST /{id}/reject {reason}`
+
+- `same_tax_id_stores[]` = ร้านของเจ้าของคนอื่นที่ใช้เลขเดียวกัน · ต้องเทียบทะเบียนกรมสรรพากรก่อนอนุมัติ
+
+### 12.4 ถอนรายได้เจ้าของบอท — `finance/owner-payouts`
+
+`GET ?status=processing|paid|cancelled` · `POST /{id}/paid` (โอนจากแอปธนาคารแล้ว · คำขอตัวเอง = 409) · `POST /{id}/cancel {reason}`
+
+- โอนจริง = `net_amount` (หลังหักภาษี `tax`)

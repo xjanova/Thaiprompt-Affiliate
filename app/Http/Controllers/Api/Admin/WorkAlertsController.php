@@ -8,8 +8,10 @@ use App\Models\AdminWorkAlert;
 use App\Services\AdminApp\WorkAlerts\WorkAlertCatalog;
 use App\Services\AdminApp\WorkAlerts\WorkAlertEngine;
 use App\Services\AdminApp\WorkAlerts\WorkAlertPusher;
+use App\Support\SafeLog;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Sleep;
 
@@ -18,6 +20,75 @@ use Illuminate\Support\Sleep;
  */
 class WorkAlertsController extends Controller
 {
+    public const TASKS_CACHE_KEY = 'admin_app:tasks';
+
+    /**
+     * GET /api/admin/ops/tasks — "ต้องจัดการตอนนี้" ทุกคิวในคำขอเดียว (หน้าแรกของแอป)
+     *
+     * - ส่งเฉพาะคิวที่แอดมินคนนี้ตัดสินได้และมีงานค้าง · งานด่วนก่อน แล้วเรียงตามรอนานสุด
+     * - คิวที่อ่านไม่ได้อยู่ใน degraded (ห้ามแปลว่า "ไม่มีงาน") · ตัวเลขทุกคิว cache 20 วินาที ใช้ร่วมกันทุกคน
+     */
+    public function tasks(Request $request, WorkAlertCatalog $catalog): JsonResponse
+    {
+        $user = $request->user();
+        $box = Cache::remember(self::TASKS_CACHE_KEY, 20, fn () => $this->readTasks($catalog));
+        $claimed = AdminWorkAlert::query()->active()->whereNotNull('claimed_at')->with('claimer:id,name')->get()->keyBy('type');
+
+        $tasks = [];
+        $degraded = [];
+        foreach (WorkAlertCatalog::TYPES + WorkAlertCatalog::QUIET_TYPES as $type => $def) {
+            $level = isset(WorkAlertCatalog::TYPES[$type])
+                ? WorkAlertCatalog::levelFor($type, $user)
+                : (isset($def['permission']) && ! $user->hasPermission($def['permission']) ? WorkAlertCatalog::LEVEL_NONE : 'quiet');
+            if ($level === WorkAlertCatalog::LEVEL_NONE) {
+                continue;
+            }
+            $row = $box['queues'][$type];
+            if ($row === null) {
+                $degraded[] = $def['label'];
+            } elseif ($row['count'] > 0) {
+                $tasks[] = [
+                    'type' => $type, 'label' => $def['label'], 'hint' => $def['hint'], 'level' => $level,
+                    'claimed_by' => $claimed->get($type)?->claimer?->name,
+                    'oldest_minutes' => $row['oldest'] === null ? null : max(0, intdiv(now()->getTimestamp() - $row['oldest'], 60)),
+                ] + array_diff_key($row, ['oldest' => 1]);
+            }
+        }
+        $rank = [WorkAlertCatalog::LEVEL_ALARM => 0, WorkAlertCatalog::LEVEL_NOTICE => 1, 'quiet' => 2];
+        usort($tasks, fn (array $a, array $b) => [$rank[$a['level']], -($a['oldest_minutes'] ?? 0)] <=> [$rank[$b['level']], -($b['oldest_minutes'] ?? 0)]);
+
+        return response()->json(['success' => true, 'data' => [
+            'tasks' => $tasks,
+            'total' => array_sum(array_column($tasks, 'count')),
+            'degraded' => $degraded,
+            'computed_at' => $box['at'],
+        ]], 200, [], JSON_PRESERVE_ZERO_FRACTION);
+    }
+
+    /**
+     * @return array{at: string, queues: array<string, array{count: int, amount: float|null, route: string, oldest: int|null}|null>}
+     */
+    private function readTasks(WorkAlertCatalog $catalog): array
+    {
+        $queues = [];
+        foreach (WorkAlertCatalog::TYPES + WorkAlertCatalog::QUIET_TYPES as $type => $def) {
+            try {
+                $box = $catalog->read($type, now());
+                $queues[$type] = [
+                    'count' => $box['count'],
+                    'amount' => $box['amount'],
+                    'route' => isset(WorkAlertCatalog::TYPES[$type]) ? WorkAlertCatalog::routeFor($type, $box['items']) : $def['route'],
+                    'oldest' => $box['oldest']?->getTimestamp(),
+                ];
+            } catch (\Throwable $e) {
+                $queues[$type] = null;
+                Log::warning('AdminApp ops/tasks: คิวหนึ่งอ่านไม่ได้', ['type' => $type, 'error' => SafeLog::exceptionMessage($e)]);
+            }
+        }
+
+        return ['at' => now()->toIso8601String(), 'queues' => $queues];
+    }
+
     /**
      * GET /api/admin/ops/alerts
      *

@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Http\Controllers\Api\Admin\Approvals\ApprovalsSummaryController;
 use App\Http\Controllers\Api\Admin\OpsSummaryController;
+use App\Http\Controllers\Api\Admin\WorkAlertsController;
 use App\Models\KycVerification;
 use App\Models\OwnerPayout;
 use App\Models\PaymentMethod;
@@ -90,7 +91,7 @@ class AdminWorkQueueService
     public function forgetBadges(): void
     {
         try {
-            foreach ([self::BADGE_KEY, OpsSummaryController::CACHE_KEY, ApprovalsSummaryController::CACHE_KEY] as $key) {
+            foreach ([self::BADGE_KEY, OpsSummaryController::CACHE_KEY, ApprovalsSummaryController::CACHE_KEY, WorkAlertsController::TASKS_CACHE_KEY] as $key) {
                 Cache::forget($key);
             }
         } catch (\Throwable $e) {
