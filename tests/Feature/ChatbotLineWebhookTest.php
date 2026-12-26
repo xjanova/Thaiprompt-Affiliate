@@ -14,9 +14,11 @@ use App\Models\VendorStore;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Testing\TestResponse;
 use Laravel\Sanctum\Sanctum;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Concerns\MakesBotPackageSellers;
 use Tests\TestCase;
 
@@ -361,6 +363,42 @@ class ChatbotLineWebhookTest extends TestCase
         $this->assertSame(['เมนูวันนี้: ลาเต้ 60 บาท'], $this->replies());
         $this->assertCount(0, $this->sentTo(self::AI));
         $this->assertSame(2, AiConversation::sole()->total_messages);
+        $this->assertSame(1, ChatbotKeywordResponse::sole()->usage_count, 'หน้า Analytics ใช้ยอดนี้จัดอันดับ keyword');
+    }
+
+    /** @return array<string, array{string, bool}> [ค่าในคอลัมน์ keywords, ต้องตอบด้วยคำสำเร็จรูปหรือไม่] */
+    public static function unusualKeywordColumns(): array
+    {
+        return [
+            'null' => ['null', false],
+            'ลิสต์ว่าง' => ['[]', false],
+            'มีแต่คำว่าง' => ['[null, "", "  "]', false],
+            'คำว่างปนกับคำจริง' => ['["", "เมนู"]', true],
+            'ข้อความเดี่ยว' => ['"เมนู"', true],
+        ];
+    }
+
+    #[DataProvider('unusualKeywordColumns')]
+    public function test_unusual_keyword_rows_never_silence_the_bot(string $keywords, bool $matches): void
+    {
+        $this->fakeHttp();
+        // เขียนตรงที่ตาราง เพราะ API ไม่รับค่าแบบนี้
+        DB::table('chatbot_keyword_responses')->insert([
+            'bot_profile_id' => $this->bot->id, 'keywords' => $keywords, 'match_type' => 'partial',
+            'response_text' => 'เมนูวันนี้: ลาเต้ 60 บาท', 'priority' => 10,
+        ]);
+        ChatbotKeywordResponse::create([
+            'bot_profile_id' => $this->bot->id, 'keywords' => ['ที่จอดรถ'], 'match_type' => 'partial',
+            'response_text' => 'จอดหลังร้านได้ค่ะ', 'is_active' => true,
+        ]);
+
+        foreach (['ร้านเปิดกี่โมง', 'มีที่จอดรถไหม', 'ขอดูเมนูหน่อย'] as $text) {
+            $this->webhook([$this->message($text)])->assertOk();
+        }
+
+        $ai = 'เปิด 8 โมงเช้าทุกวันค่ะ';
+        $this->assertSame([$ai, 'จอดหลังร้านได้ค่ะ', $matches ? 'เมนูวันนี้: ลาเต้ 60 บาท' : $ai], $this->replies());
+        $this->assertSame([(int) $matches, 1], ChatbotKeywordResponse::orderBy('id')->pluck('usage_count')->all());
     }
 
     public function test_one_customer_cannot_flood_the_bot(): void
