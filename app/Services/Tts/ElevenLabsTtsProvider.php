@@ -2,9 +2,12 @@
 
 namespace App\Services\Tts;
 
+use App\Models\AiApiKey;
 use App\Models\FortuneTellingSetting;
+use App\Services\ApiKeyCreditService;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Response;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 
@@ -18,6 +21,8 @@ use Illuminate\Support\Facades\Log;
  *   GET  {base}/v1/user/subscription    → โควต้าตัวอักษรคงเหลือ (ใช้ทดสอบ key ด้วย ไม่เสียโควต้า)
  *
  * คิดเงินตามจำนวนตัวอักษร · แท็กอารมณ์ของ v3 เช่น [softly] [laughs] [whispers] ถูกอ่านเป็นน้ำเสียง ไม่อ่านออกเสียง
+ *
+ * 🔁 (2026-12-26) ใช้หลายบัญชีหมุนกันผ่าน ElevenLabsKeyPool — ตัวนี้เป็นคนยิง พูลเป็นคนเลือกบัญชี
  *
  * 🔒 key ห้ามโผล่ใน log / error — error ทุกข้อความผ่าน scrub() และไม่ log header
  */
@@ -118,7 +123,7 @@ class ElevenLabsTtsProvider implements TtsProviderInterface
     protected ?string $modelOverride = null;
 
     /**
-     * @param  string|null  $apiKey  ส่งตรงได้ (หน้าแอดมินทดสอบ key ก่อนบันทึก) — null = อ่านจากค่ากลาง
+     * @param  string|null  $apiKey  เจาะจงบัญชีเดียว (ทดสอบ key ก่อนบันทึก / forKey) — null = หมุนตามพูล
      */
     public function __construct(
         protected FortuneTellingSetting $settings,
@@ -133,9 +138,44 @@ class ElevenLabsTtsProvider implements TtsProviderInterface
         return 'elevenlabs';
     }
 
+    /** มีบัญชีให้ใช้ (บัญชีที่พักชั่วคราวก็นับ — ไฟล์ที่เก็บไว้แล้วยังต้องเล่นได้) */
     public function isAvailable(): bool
     {
-        return $this->key() !== null;
+        return $this->accounts() !== [];
+    }
+
+    /** ใช้หลายบัญชีจากพูลอยู่ไหม (ไม่ใช่คีย์เดียวที่เจาะจงมา หรือคีย์เดิมจากค่ากลาง) */
+    public function usesPool(): bool
+    {
+        return $this->apiKey === null && $this->pool()->inCharge();
+    }
+
+    /** ตัวที่ผูกกับบัญชีเดียวในพูล (เช็คเครดิต/ทดสอบทีละบัญชี) */
+    public function forKey(AiApiKey $key): static
+    {
+        return new static($this->settings, $key->api_key, ElevenLabsKeyPool::baseUrlOf($key, $this->baseUrl));
+    }
+
+    protected function pool(): ElevenLabsKeyPool
+    {
+        return app(ElevenLabsKeyPool::class);
+    }
+
+    /**
+     * ทุกบัญชีที่เปิดใช้ (สำหรับอ่านข้อมูล ไม่แตะคิวหมุน)
+     *
+     * @return array<int, array{key: ?AiApiKey, secret: string, base: string}>
+     */
+    protected function accounts(): array
+    {
+        if ($this->usesPool()) {
+            return $this->pool()->activeKeys()
+                ->map(fn (AiApiKey $k) => ['key' => $k, 'secret' => $k->api_key, 'base' => ElevenLabsKeyPool::baseUrlOf($k, $this->baseUrl)])
+                ->all();
+        }
+        $secret = $this->key();
+
+        return $secret === null ? [] : [['key' => null, 'secret' => $secret, 'base' => $this->baseUrl]];
     }
 
     /**
@@ -143,9 +183,9 @@ class ElevenLabsTtsProvider implements TtsProviderInterface
      */
     public function keyFingerprint(): ?string
     {
-        $key = $this->key();
+        $secrets = array_column($this->accounts(), 'secret');
 
-        return $key === null ? null : substr(hash('sha256', $key), 0, 16);
+        return $secrets === [] ? null : substr(hash('sha256', implode('|', $secrets)), 0, 16);
     }
 
     /**
@@ -192,11 +232,6 @@ class ElevenLabsTtsProvider implements TtsProviderInterface
             return $this->failResult($startTime, 'output_path required', $voice);
         }
 
-        $key = $this->key();
-        if ($key === null) {
-            return $this->failResult($startTime, 'ยังไม่ได้ตั้ง ElevenLabs API key', $voice);
-        }
-
         $text = trim($text);
         if ($text === '') {
             return $this->failResult($startTime, 'ข้อความว่าง', $voice);
@@ -208,36 +243,90 @@ class ElevenLabsTtsProvider implements TtsProviderInterface
         // 🎚️ ค่าจูนเสียง (ถ้ามี) — กรองให้เหลือเฉพาะค่าที่โมเดลปัจจุบันรับได้
         $tuned = $this->tuningPayload(is_array($options['tuning'] ?? null) ? $options['tuning'] : []);
 
+        $credits = $this->estimateCredits($text);
+        $attempts = $this->apiKey === null
+            ? $this->pool()->attempts($this->settings, $this->baseUrl, 'tts', $credits, $voice)
+            : $this->accounts();
+        if ($attempts === []) {
+            return $this->failResult($startTime, $this->usesPool()
+                ? 'บัญชี ElevenLabs ทุกบัญชีพักหรือปิดอยู่'
+                : 'ยังไม่ได้ตั้ง ElevenLabs API key', $voice);
+        }
+
+        // 🔁 บัญชีแรกถูกปฏิเสธแบบยังไม่คิดเงิน = ลองบัญชีถัดไปทันที ลูกค้าไม่ต้องกดใหม่
+        foreach ($attempts as $i => $account) {
+            $result = $this->synthesizeWith($account, $text, $voice, $tuned, $credits, $outputPath, (int) ($options['timeout'] ?? 90), $startTime);
+            if ($result['success'] || ! $result['try_next'] || ! isset($attempts[$i + 1])) {
+                break;
+            }
+        }
+        unset($result['try_next']);
+
+        return $result;
+    }
+
+    /** เครดิตที่งานนี้น่าจะใช้ = จำนวนตัวอักษร × เรทของโมเดล */
+    protected function estimateCredits(string $text): int
+    {
+        $models = Cache::get(ElevenLabsKeyPool::MODELS_CACHE)['models'] ?? self::FALLBACK_MODELS;
+        $cost = array_column($models, 'cost', 'id')[$this->model()] ?? 1.0;
+
+        return (int) ceil(mb_strlen($text) * $cost);
+    }
+
+    /**
+     * สังเคราะห์ด้วยบัญชีเดียว — try_next = ถูกปฏิเสธแบบยังไม่คิดเงิน ลองบัญชีอื่นได้
+     *
+     * @param  array{key: ?AiApiKey, secret: string, base: string}  $account
+     */
+    protected function synthesizeWith(array $account, string $text, string $voice, array $tuned, int $credits, string $outputPath, int $timeout, float $startTime): array
+    {
+        $poolKey = $account['key'];
+        $attemptStart = microtime(true);
+        $fail = fn (string $error, bool $tryNext = false) => $this->failResult($startTime, $error, $voice)
+            + ['key_id' => $poolKey?->id, 'try_next' => $tryNext];
+
+        $this->pool()->begin($poolKey);
         try {
             // ⚠️ ห้าม retry เอง — timeout หลังคำขอถึง ElevenLabs แล้ว = สั่งซ้ำ = เสียโควต้าสองรอบ
-            $response = Http::withHeaders(['xi-api-key' => $key, 'Accept' => 'audio/mpeg'])
+            $response = Http::withHeaders(['xi-api-key' => $account['secret'], 'Accept' => 'audio/mpeg'])
                 ->connectTimeout(12)
-                ->timeout((int) ($options['timeout'] ?? 90))
-                ->post($this->baseUrl.'/v1/text-to-speech/'.rawurlencode($voice).'?output_format='.($tuned['output_format'] ?? self::OUTPUT_FORMAT), [
+                ->timeout($timeout)
+                ->post($account['base'].'/v1/text-to-speech/'.rawurlencode($voice).'?output_format='.($tuned['output_format'] ?? self::OUTPUT_FORMAT), [
                     'text' => $text,
                     'model_id' => $this->model(),
                 ] + ($tuned['body'] ?? []));
         } catch (\Throwable $e) {
-            $error = 'เชื่อมต่อ ElevenLabs ไม่ได้: '.$this->scrub($e->getMessage());
-            Log::warning('ElevenLabs TTS: connection fail', ['error' => mb_substr($error, 0, 200)]);
+            $error = 'เชื่อมต่อ ElevenLabs ไม่ได้: '.$this->scrub($e->getMessage(), $account['secret']);
+            Log::warning('ElevenLabs TTS: connection fail', ['key_id' => $poolKey?->id, 'error' => mb_substr($error, 0, 200)]);
 
-            return $this->failResult($startTime, $error, $voice);
+            return $fail($error);
+        } finally {
+            $this->pool()->end($poolKey);
         }
 
         if (! $response->successful()) {
-            $error = $this->errorFrom($response);
-            Log::warning('ElevenLabs TTS: HTTP fail', ['status' => $response->status(), 'error' => mb_substr($error, 0, 200)]);
+            $error = $this->errorFrom($response, $account['secret']);
+            $kind = ElevenLabsKeyPool::rejection($response);
+            Log::warning('ElevenLabs TTS: HTTP fail', ['key_id' => $poolKey?->id, 'status' => $response->status(), 'kind' => $kind, 'error' => mb_substr($error, 0, 200)]);
+            if ($kind !== null) {
+                $this->pool()->rejected($poolKey, $kind, $response, $error, 'tts', $voice, $this->model());
+            }
 
-            return $this->failResult($startTime, $error, $voice);
+            return $fail($error, $kind !== null);
         }
+
+        // คิดเงินแล้วตั้งแต่ตรงนี้ — จดก่อนตรวจไฟล์ ยอดเครดิตจะได้ตรงแม้ไฟล์เสีย
+        $charged = $response->header('character-cost');
+        $this->pool()->succeeded($poolKey, is_numeric($charged) ? (int) ceil((float) $charged) : $credits, 'tts', $this->model(), (int) round((microtime(true) - $attemptStart) * 1000));
 
         $body = $response->body();
         $bytes = strlen($body);
         if ($bytes < 100 || str_starts_with(ltrim($body), '{')) {
-            return $this->failResult($startTime, 'ElevenLabs ส่งไฟล์เสียงว่างหรือเสียกลับมา', $voice);
+            return $fail('ElevenLabs ส่งไฟล์เสียงว่างหรือเสียกลับมา');
         }
         if ($bytes > self::MAX_AUDIO_BYTES) {
-            return $this->failResult($startTime, 'ไฟล์เสียงใหญ่เกินกำหนด', $voice);
+            return $fail('ไฟล์เสียงใหญ่เกินกำหนด');
         }
 
         $dir = dirname($outputPath);
@@ -252,6 +341,7 @@ class ElevenLabsTtsProvider implements TtsProviderInterface
             'voice' => $voice,
             'chars' => mb_strlen($text),
             'bytes' => $bytes,
+            'key_id' => $poolKey?->id,
             'duration_ms' => $durationMs,
         ]);
 
@@ -263,20 +353,51 @@ class ElevenLabsTtsProvider implements TtsProviderInterface
             'voice_used' => $voice,
             'audio_length_ms' => null,
             'usage_chars' => mb_strlen($text),
+            'key_id' => $poolKey?->id,
+            'try_next' => false,
         ];
     }
 
     /**
      * รายชื่อเสียงในบัญชี ElevenLabs (ดึงไม่ได้ = รายชื่อสำรองในไฟล์นี้)
      *
-     * @return array{voices: array<int, array{id: string, name: string, gender: string}>, live: bool, max_chars: int}
+     * หลายบัญชี: รวมเสียงของทุกบัญชี — missing_in = ชื่อบัญชีที่ยังไม่มีเสียงนี้ (สลับไปบัญชีนั้นแล้วพูดด้วยเสียงนี้ไม่ได้)
+     *
+     * @return array{voices: array<int, array{id: string, name: string, gender: string, missing_in?: array<int, string>}>, live: bool, max_chars: int}
      */
     public function listVoices(): array
     {
-        $response = $this->get('/v1/voices');
+        $merged = $owners = $names = [];
+        foreach ($this->accounts() as $i => $account) {
+            $voices = $this->voicesOf($account);
+            if ($voices === []) {
+                continue;
+            }
+            $names[$i] = $account['key']?->name ?? '';
+            foreach ($voices as $voice) {
+                $merged[$voice['id']] ??= $voice;
+                $owners[$voice['id']][] = $i;
+            }
+        }
+        if ($merged === []) {
+            return ['voices' => self::FALLBACK_VOICES, 'live' => false, 'max_chars' => self::MAX_CHARS];
+        }
+        foreach ($merged as $id => $voice) {
+            if ($missing = array_diff_key($names, array_flip($owners[$id]))) {
+                $merged[$id]['missing_in'] = array_values($missing);
+            }
+        }
+
+        return ['voices' => array_values($merged), 'live' => true, 'max_chars' => self::MAX_CHARS];
+    }
+
+    /** เสียงของบัญชีเดียว ([] = ดึงไม่ได้) */
+    protected function voicesOf(array $account): array
+    {
+        $response = $this->get('/v1/voices', $account);
+        $voices = [];
 
         if ($response['success']) {
-            $voices = [];
             foreach (($response['data']['voices'] ?? []) as $v) {
                 if (! is_array($v) || empty($v['voice_id'])) {
                     continue;
@@ -295,12 +416,9 @@ class ElevenLabsTtsProvider implements TtsProviderInterface
                 ];
             }
 
-            if ($voices !== []) {
-                return ['voices' => $voices, 'live' => true, 'max_chars' => self::MAX_CHARS];
-            }
         }
 
-        return ['voices' => self::FALLBACK_VOICES, 'live' => false, 'max_chars' => self::MAX_CHARS];
+        return $voices;
     }
 
     /**
@@ -487,10 +605,26 @@ class ElevenLabsTtsProvider implements TtsProviderInterface
      *
      * key ที่จำกัดสิทธิ์ (ไม่ได้เปิด user_read) อ่านโควต้าไม่ได้ แต่ยังสร้างเสียงได้ → นับว่า key ใช้ได้ (balance = null)
      *
-     * @return array{success: bool, balance: ?int, limit: ?int, error: ?string, tier?: ?string, price_usd?: ?float}
+     * หลายบัญชี: เช็คใหม่ทุกบัญชีแล้วคืนยอดรวม (บัญชีเดียวกันหลายคีย์นับครั้งเดียว)
+     *
+     * @return array{success: bool, balance: ?int, limit: ?int, error: ?string, tier?: ?string, price_usd?: ?float, reset_at?: ?int, rejected?: bool}
      */
     public function credits(): array
     {
+        if ($this->usesPool()) {
+            $keys = $this->pool()->activeKeys();
+            $service = app(ApiKeyCreditService::class);
+            $ok = $keys->filter(fn (AiApiKey $k) => empty($service->refresh($k)['error']));
+            $totals = ApiKeyCreditService::totals($ok);
+
+            return [
+                'success' => $ok->isNotEmpty(),
+                'balance' => $totals['balance'] === null ? null : (int) $totals['balance'],
+                'limit' => $totals['limit'] === null ? null : (int) $totals['limit'],
+                'error' => $ok->isNotEmpty() ? null : ($keys->isEmpty() ? 'ไม่มีบัญชี ElevenLabs ที่เปิดใช้อยู่' : 'เช็คยอดไม่ได้สักบัญชี'),
+            ];
+        }
+
         $response = $this->get('/v1/user/subscription');
 
         if ($response['success']) {
@@ -503,6 +637,7 @@ class ElevenLabsTtsProvider implements TtsProviderInterface
                 'success' => true, 'balance' => max(0, $limit - $used), 'limit' => $limit, 'error' => null,
                 'tier' => is_string($response['data']['tier'] ?? null) ? $response['data']['tier'] : null,
                 'price_usd' => is_numeric($cents) && $cents > 0 ? round($cents / 100, 2) : null,
+                'reset_at' => is_numeric($response['data']['next_character_count_reset_unix'] ?? null) ? (int) $response['data']['next_character_count_reset_unix'] : null,
             ];
         }
 
@@ -510,50 +645,71 @@ class ElevenLabsTtsProvider implements TtsProviderInterface
             return ['success' => true, 'balance' => null, 'limit' => null, 'error' => null];
         }
 
-        return ['success' => false, 'balance' => null, 'limit' => null, 'error' => $response['error']];
+        return [
+            'success' => false, 'balance' => null, 'limit' => null, 'error' => $response['error'],
+            'rejected' => $response['status'] === 401,
+        ];
+    }
+
+    /** แฮชของบัญชี (ไม่เก็บ id จริง) — สองคีย์ของบัญชีเดียวกันได้ค่าเดียวกัน · อ่านไม่ได้ = null */
+    public function accountHash(): ?string
+    {
+        $data = $this->get('/v1/user')['data'];
+        $id = $data['workspace_id'] ?? $data['user_id'] ?? null;
+
+        return is_string($id) && $id !== '' ? substr(hash('sha256', 'elevenlabs|'.$id), 0, 16) : null;
     }
 
     /**
-     * GET แบบอ่านอย่างเดียว (retry เมื่อเชื่อมต่อไม่ได้)
+     * GET แบบอ่านอย่างเดียว (retry เมื่อเชื่อมต่อไม่ได้) — ไม่เจาะจงบัญชี = บัญชีแรกที่ตอบ
      *
-     * @return array{success: bool, data: array, error: ?string, detail_status: ?string}
+     * @return array{success: bool, data: array, error: ?string, detail_status: ?string, status: ?int}
      */
-    protected function get(string $path): array
+    protected function get(string $path, ?array $account = null): array
     {
-        $key = $this->key();
-        if ($key === null) {
-            return ['success' => false, 'data' => [], 'error' => 'ยังไม่ได้ตั้ง ElevenLabs API key', 'detail_status' => null];
+        $fail = fn (string $error, ?string $detail = null, ?int $status = null) => ['success' => false, 'data' => [], 'error' => $error, 'detail_status' => $detail, 'status' => $status];
+
+        if ($account === null) {
+            $result = $fail('ยังไม่ได้ตั้ง ElevenLabs API key');
+            foreach (array_slice($this->accounts(), 0, 3) as $candidate) {
+                $result = $this->get($path, $candidate);
+                if ($result['success']) {
+                    break;
+                }
+            }
+
+            return $result;
         }
 
         try {
-            $response = Http::withHeaders(['xi-api-key' => $key])
+            $response = Http::withHeaders(['xi-api-key' => $account['secret']])
                 ->acceptJson()
                 ->connectTimeout(12)
                 ->timeout(20)
                 ->retry(2, 1500, fn ($e) => $e instanceof ConnectionException, throw: false)
-                ->get($this->baseUrl.$path);
+                ->get($account['base'].$path);
         } catch (\Throwable $e) {
-            return ['success' => false, 'data' => [], 'error' => 'เชื่อมต่อ ElevenLabs ไม่ได้: '.$this->scrub($e->getMessage()), 'detail_status' => null];
+            return $fail('เชื่อมต่อ ElevenLabs ไม่ได้: '.$this->scrub($e->getMessage(), $account['secret']));
         }
 
         if (! $response->successful()) {
-            return ['success' => false, 'data' => [], 'error' => $this->errorFrom($response), 'detail_status' => $this->detailStatus($response)];
+            return $fail($this->errorFrom($response, $account['secret']), $this->detailStatus($response), $response->status());
         }
 
         $json = $response->json();
 
         return is_array($json)
-            ? ['success' => true, 'data' => $json, 'error' => null, 'detail_status' => null]
-            : ['success' => false, 'data' => [], 'error' => 'ElevenLabs ตอบกลับไม่ใช่ JSON', 'detail_status' => null];
+            ? ['success' => true, 'data' => $json, 'error' => null, 'detail_status' => null, 'status' => $response->status()]
+            : $fail('ElevenLabs ตอบกลับไม่ใช่ JSON');
     }
 
     /**
      * แปลง error ของ ElevenLabs เป็นข้อความที่แอดมินอ่านแล้วรู้ว่าต้องทำอะไร
      */
-    protected function errorFrom(Response $response): string
+    protected function errorFrom(Response $response, string $secret): string
     {
         $status = $this->detailStatus($response);
-        $message = $this->detailMessage($response);
+        $message = $this->detailMessage($response, $secret);
 
         $known = match ($status) {
             'invalid_api_key' => 'ElevenLabs ไม่รับ API key นี้ (key ผิดหรือถูกลบ)',
@@ -582,7 +738,7 @@ class ElevenLabsTtsProvider implements TtsProviderInterface
         return is_array($detail) && isset($detail['status']) && is_string($detail['status']) ? $detail['status'] : null;
     }
 
-    protected function detailMessage(Response $response): ?string
+    protected function detailMessage(Response $response, string $secret): ?string
     {
         $detail = $response->json('detail');
         $message = match (true) {
@@ -592,9 +748,10 @@ class ElevenLabsTtsProvider implements TtsProviderInterface
             default => null,
         };
 
-        return $message !== null ? mb_substr($this->scrub($message), 0, 300) : null;
+        return $message !== null ? mb_substr($this->scrub($message, $secret), 0, 300) : null;
     }
 
+    /** คีย์เดียวที่เจาะจงมา หรือคีย์เดิมจากค่ากลาง (ไม่เกี่ยวกับพูล) */
     protected function key(): ?string
     {
         $key = $this->apiKey !== null ? trim($this->apiKey) : $this->settings->getElevenlabsApiKey();
@@ -605,14 +762,9 @@ class ElevenLabsTtsProvider implements TtsProviderInterface
     /**
      * ลบ key ออกจากข้อความ (กันหลุดไปกับ error/log ทุกกรณี)
      */
-    protected function scrub(string $message): string
+    protected function scrub(string $message, string $secret): string
     {
-        $key = $this->key();
-        if ($key !== null) {
-            $message = str_replace($key, '[key]', $message);
-        }
-
-        return (string) preg_replace('/sk_[A-Za-z0-9]{8,}/', 'sk_[key]', $message);
+        return (string) preg_replace('/sk_[A-Za-z0-9]{8,}/', 'sk_[key]', str_replace($secret, '[key]', $message));
     }
 
     protected function failResult(float $startTime, ?string $error, ?string $voice): array

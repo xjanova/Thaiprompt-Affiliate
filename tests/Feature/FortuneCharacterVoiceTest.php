@@ -412,45 +412,6 @@ class FortuneCharacterVoiceTest extends TestCase
 
     // ───────────────────────────── หน้าแอดมิน ─────────────────────────────
 
-    public function test_admin_rejected_key_is_not_saved_nor_echoed(): void
-    {
-        $this->withoutMiddleware();
-        $this->fakeVendors(fn ($path) => Http::response(['detail' => ['status' => 'invalid_api_key', 'message' => 'Invalid API key: '.self::KEY]], 401));
-
-        $res = $this->from('/admin/fortune/character-voices')->put('/admin/fortune/character-voices/settings', [
-            'elevenlabs_api_key' => self::KEY,
-        ]);
-
-        $res->assertRedirect('/admin/fortune/character-voices')->assertSessionHasErrors('elevenlabs_api_key');
-        $this->assertStringNotContainsString('TESTKEY', json_encode(session('errors')->getMessages()));
-        $this->assertNull(session()->getOldInput('elevenlabs_api_key'));
-        $this->assertNull(FortuneTellingSetting::getGlobalSettings()->getElevenlabsApiKey());
-    }
-
-    public function test_admin_valid_key_is_tested_then_saved(): void
-    {
-        $this->withoutMiddleware();
-
-        $this->from('/admin/fortune/character-voices')->put('/admin/fortune/character-voices/settings', [
-            'elevenlabs_api_key' => self::KEY,
-            'elevenlabs_tts_model' => 'eleven_v4_turbo',
-            'character_voice_daily_char_limit' => 50000,
-        ])->assertRedirect()->assertSessionHas('success', '✅ บันทึก ElevenLabs key แล้ว (เหลือ 99,000 ตัวอักษรในรอบบิลนี้)');
-
-        FortuneTellingSetting::clearSettingsCache();
-        $settings = FortuneTellingSetting::getGlobalSettings();
-        $this->assertSame(self::KEY, $settings->getElevenlabsApiKey());
-        $this->assertSame(50000, (int) $settings->character_voice_daily_char_limit);
-        $this->assertSame('eleven_v4_turbo', (new ElevenLabsTtsProvider($settings))->model());
-        $this->assertSame([], $this->ttsCalls(), 'ทดสอบ key ไม่เสียโควต้า');
-
-        // บันทึกรอบหน้าเว้นช่อง key ว่าง = key เดิมยังอยู่ · เว้นโมเดลว่าง = กลับไปค่าเริ่มต้น
-        $this->put('/admin/fortune/character-voices/settings', ['elevenlabs_api_key' => ''])->assertRedirect();
-        FortuneTellingSetting::clearSettingsCache();
-        $this->assertSame(self::KEY, FortuneTellingSetting::getGlobalSettings()->getElevenlabsApiKey());
-        $this->assertSame('eleven_v3', (new ElevenLabsTtsProvider(FortuneTellingSetting::getGlobalSettings()))->model());
-    }
-
     // ───────────────────────────── เลือกโมเดล (v4 / v4 Turbo / v3) ─────────────────────────────
 
     public function test_model_list_is_read_live_and_flags_thai(): void
@@ -483,18 +444,17 @@ class FortuneCharacterVoiceTest extends TestCase
     public function test_admin_rejects_model_without_thai_and_saves_nothing(): void
     {
         $this->withoutMiddleware();
+        $this->setKey();
 
         $this->from('/admin/fortune/character-voices')->put('/admin/fortune/character-voices/settings', [
-            'elevenlabs_api_key' => self::KEY,
             'elevenlabs_tts_model' => 'eleven_multilingual_v2',
             'character_voice_daily_char_limit' => 50000,
         ])->assertRedirect('/admin/fortune/character-voices')->assertSessionHasErrors('elevenlabs_tts_model');
 
         FortuneTellingSetting::clearSettingsCache();
         $settings = FortuneTellingSetting::getGlobalSettings();
-        $this->assertNull($settings->getElevenlabsApiKey(), 'โมเดลไม่ผ่าน = key ใหม่ก็ยังไม่ถูกบันทึก');
+        $this->assertNotSame(50000, (int) $settings->character_voice_daily_char_limit, 'โมเดลไม่ผ่าน = เพดานก็ยังไม่ถูกบันทึก');
         $this->assertSame('eleven_v3', (new ElevenLabsTtsProvider($settings))->model());
-        $this->assertNull(session()->getOldInput('elevenlabs_api_key'));
     }
 
     public function test_admin_switches_existing_key_to_v4_and_keeps_current_model_selectable(): void
@@ -779,21 +739,6 @@ class FortuneCharacterVoiceTest extends TestCase
         $this->assertSame(0, $code, implode("\n", $out));
     }
 
-    public function test_admin_accepts_restricted_key_that_cannot_read_quota(): void
-    {
-        $this->withoutMiddleware();
-        $this->fakeVendors(fn ($path) => $path === '/v1/user/subscription'
-            ? Http::response(['detail' => ['status' => 'missing_permissions', 'message' => 'The API key you used is missing the permission user_read']], 401)
-            : null);
-
-        $this->from('/admin/fortune/character-voices')->put('/admin/fortune/character-voices/settings', [
-            'elevenlabs_api_key' => self::KEY,
-        ])->assertRedirect()->assertSessionHasNoErrors()->assertSessionHas('success');
-
-        FortuneTellingSetting::clearSettingsCache();
-        $this->assertSame(self::KEY, FortuneTellingSetting::getGlobalSettings()->getElevenlabsApiKey());
-    }
-
     public function test_admin_sample_then_select_voice_per_persona(): void
     {
         $this->withoutMiddleware();
@@ -817,17 +762,6 @@ class FortuneCharacterVoiceTest extends TestCase
         $this->assertCount(1, $this->ttsCalls());
     }
 
-    public function test_admin_quota_check_reports_remaining_characters(): void
-    {
-        $this->withoutMiddleware();
-        $this->setKey();
-
-        $this->postJson('/admin/fortune/character-voices/credits')
-            ->assertOk()
-            ->assertJsonPath('balance', 99000)
-            ->assertJsonPath('limit', 100000);
-    }
-
     public function test_admin_view_compiles(): void
     {
         $compiled = Blade::compileString(file_get_contents(resource_path('views/admin/fortune/character-voices/index.blade.php')));
@@ -843,7 +777,8 @@ class FortuneCharacterVoiceTest extends TestCase
     {
         $view = file_get_contents(resource_path('views/admin/fortune/character-voices/index.blade.php'));
 
-        $this->assertStringContainsString('name="elevenlabs_api_key"', $view);
+        $this->assertStringContainsString('_elevenlabs-pool', $view);
+        $this->assertStringContainsString('name="elevenlabs_api_key"', file_get_contents(resource_path('views/admin/fortune/character-voices/_elevenlabs-pool.blade.php')));
         $this->assertStringContainsString('name="elevenlabs_tts_model"', $view);
         $this->assertStringNotContainsString('xdreamer_', $view);
     }

@@ -673,7 +673,7 @@ return [
                 ['label' => 'ออกแบบ Rich Menu', 'route' => 'admin.fortune.rich-menu.editor', 'icon' => 'fas fa-pen', 'description' => 'แก้ไขปุ่ม สี ข้อความ Rich Menu + อัปโหลดภาพเอง'],
                 ['label' => 'ติดตั้ง Rich Menu', 'route' => 'admin.fortune.rich-menu.index', 'icon' => 'fas fa-cloud-arrow-up', 'description' => 'Deploy Rich Menu ไป LINE'],
                 ['label' => 'ระบบเสียง', 'route' => 'admin.fortune.voice.index', 'icon' => 'fas fa-volume-high', 'description' => 'ตั้งค่าโมเดล/เสียง · คลังเสียงระบบ · เสียงทำนาย · ตรวจระบบ'],
-                ['label' => 'ElevenLabs (เสียงตัวละคร)', 'route' => 'admin.fortune.character-voices.index', 'icon' => 'fas fa-microphone', 'description' => 'key ElevenLabs + เลือกโมเดลเสียง (v4 / v4 Turbo / v3)'],
+                ['label' => 'ElevenLabs (เสียงตัวละคร)', 'route' => 'admin.fortune.character-voices.index', 'icon' => 'fas fa-microphone', 'description' => 'หมุนหลายบัญชี ElevenLabs + เครดิตคงเหลือ + เลือกโมเดลและเสียง'],
                 ['label' => 'บัญชีตรวจสลิป SlipOK', 'route' => 'admin.fortune.slipok-accounts.index', 'icon' => 'fas fa-building-columns', 'description' => 'หลายบัญชี SlipOK หมุนเวียนกัน quota ฟรีตัน — failover + balance'],
                 ['label' => '---', 'route' => null],
                 ['label' => 'ตั้งค่าระบบดูดวง', 'route' => 'admin.fortune.settings.index', 'covers' => ['admin.fortune.playground'], 'icon' => 'fas fa-gear', 'description' => 'ตั้งค่า Facebook, AI, ระบบ Freemium'],
@@ -781,10 +781,10 @@ return [
             'order' => 704,
             'permissions' => [],
             'submenu' => [
-                ['label' => 'คีย์ AI ทั้งหมด', 'route' => 'admin.ai-api-keys.index', 'icon' => 'fas fa-key', 'description' => 'เพิ่ม/ปิด/ทดสอบ key ของ Gemini, OpenAI, Claude, Groq ฯลฯ — ระบบหมุนใช้อัตโนมัติ'],
+                ['label' => 'คีย์ AI ทั้งหมด', 'route' => 'admin.ai-api-keys.index', 'icon' => 'fas fa-key', 'description' => 'เพิ่ม/ปิด/ทดสอบ key ของ Gemini, OpenAI, Claude, Groq, ElevenLabs ฯลฯ — ระบบหมุนใช้อัตโนมัติ + ดูเครดิตคงเหลือ'],
                 ['label' => 'การใช้งานและค่าใช้จ่าย', 'route' => 'admin.ai-api-keys.usage-dashboard', 'icon' => 'fas fa-chart-line', 'description' => 'กราฟการใช้ token และค่าใช้จ่ายของแต่ละ key'],
                 ['label' => 'ประวัติการเรียก AI', 'route' => 'admin.ai-api-keys.logs', 'icon' => 'fas fa-clock-rotate-left', 'description' => 'ประวัติการเรียกแต่ละครั้ง สำเร็จ/ล้มเหลว'],
-                ['label' => 'ElevenLabs (เสียงตัวละคร)', 'route' => 'admin.fortune.character-voices.index', 'icon' => 'fas fa-microphone', 'description' => 'key ElevenLabs + เลือกโมเดลเสียง (v4 / v4 Turbo / v3)'],
+                ['label' => 'ElevenLabs (เสียงตัวละคร)', 'route' => 'admin.fortune.character-voices.index', 'icon' => 'fas fa-microphone', 'description' => 'หมุนหลายบัญชี ElevenLabs + เครดิตคงเหลือ + เลือกโมเดลและเสียง'],
             ],
         ],
 

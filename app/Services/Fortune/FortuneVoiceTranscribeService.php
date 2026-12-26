@@ -82,7 +82,7 @@ class FortuneVoiceTranscribeService
             'seconds' => $seconds,
             'chars' => mb_strlen((string) ($result['text'] ?? '')),
             'success' => (bool) $result['success'],
-            'meta' => $result['success'] ? null : ['error' => mb_substr((string) $result['error'], 0, 200)],
+            'meta' => $result['success'] ? (empty($result['key_id']) ? null : ['key_id' => $result['key_id']]) : ['error' => mb_substr((string) $result['error'], 0, 200)],
         ]);
 
         if (! $result['success']) {

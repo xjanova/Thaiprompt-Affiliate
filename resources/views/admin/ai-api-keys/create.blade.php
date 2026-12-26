@@ -90,7 +90,8 @@
                        class="tr-input w-full">
                 <p class="text-tr-muted mt-1.5 text-xs">ค่า priority สูงจะถูกเลือกใช้ก่อนในโหมด Priority และ Failover</p>
             </div>
-            <div>
+            <p x-show="form.provider === 'elevenlabs'" x-cloak class="tr-hint m-0">คีย์ ElevenLabs ใช้กับเสียงพากย์เท่านั้น ระบบตั้งวัตถุประสงค์ให้เอง · เลือกโมเดลและเสียงที่ <a href="{{ route('admin.fortune.character-voices.index') }}" class="tr-link">หน้าเสียงตัวละคร</a></p>
+            <div x-show="form.provider !== 'elevenlabs'">
                 <label class="block font-bold text-sm mb-1.5 text-tr-ink">
                     วัตถุประสงค์ (Purpose)
                 </label>
@@ -220,6 +221,10 @@ function createApiKey() {
                 const data = await response.json();
 
                 if (data.success) {
+                    // ทดสอบไม่ผ่าน/มีคำเตือน — ค้างให้อ่านก่อน เดิมเปลี่ยนหน้าทันทีจนไม่มีใครเห็น
+                    const warn = !data.data.test_passed || data.data.test_message;
+                    window.dispatchEvent(new CustomEvent('notify', { detail: { type: warn ? 'error' : 'success', message: data.message } }));
+                    await new Promise((r) => setTimeout(r, warn ? 5000 : 900));
                     window.location.href = '{{ route('admin.ai-api-keys.provider', '') }}/' + this.form.provider;
                 } else {
                     window.dispatchEvent(new CustomEvent('notify', { detail: { type: 'error', message: data.message || 'เกิดข้อผิดพลาด' } }));

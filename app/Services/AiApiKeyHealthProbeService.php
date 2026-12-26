@@ -42,6 +42,11 @@ class AiApiKeyHealthProbeService
      */
     public function probe(AiApiKey $key): bool
     {
+        // 🎙️ (2026-12-26) ElevenLabs: คีย์จำกัดสิทธิ์อ่านยอดไม่ได้แต่ยังใช้ได้ — ให้ตัว provider เป็นคนตัดสิน
+        if ($key->provider === 'elevenlabs') {
+            return (new Tts\ElevenLabsTtsProvider(\App\Models\FortuneTellingSetting::getGlobalSettings()))->forKey($key)->credits()['success'];
+        }
+
         $request = $this->buildProbeRequest($key);
 
         if (! $request) {
