@@ -14,6 +14,7 @@ use App\Services\GpSplitService;
 use App\Services\IncomePlanAudience;
 use App\Services\IncomePlanRates;
 use App\Services\Pricing\PricingEngine;
+use App\Services\Seller\SellerProductService;
 use App\Services\Wallet\WithdrawalTaxService;
 use App\Services\ZoneMapService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -243,6 +244,20 @@ class IncomePlanTest extends TestCase
         $this->assertEquals(0, $free['from']['gp']);
         $this->assertGreaterThan(0, $free['to']['team']);
         $this->assertEquals(0, $flow(['kind' => 'fresh', 'promo' => 9999])['from']['gp']);
+
+        // PV ไม่เกินเพดานที่ร้านตั้งได้จริง เงินร้านจึงไม่ติดลบแม้ราคาต่ำหรือเลื่อน PV สุด
+        foreach ([[20, 30], [20, 300], [333.33, 500], [0, 50]] as [$price, $pv]) {
+            $out = $flow(['kind' => 'online', 'price' => $price, 'pv' => $pv]);
+            $this->assertEqualsWithDelta(SellerProductService::maxSellerPv($price), $out['pv'], 0.0001);
+            $this->assertEqualsWithDelta($price - $out['pv'], $out['shopGets'], 0.0051);
+        }
+
+        // แอดมินปิดการแบ่ง = ไม่มีใครได้ส่วนแบ่ง ทั้ง GP และค่าส่ง
+        $off = $rates;
+        $off['gp']['enabled'] = $off['trip']['enabled'] = false;
+        $out = $this->js('p.orderFlow(r, '.json_encode(['kind' => 'online'] + $base).')', $off);
+        $this->assertEquals([0, 0, 0], [$out['to']['team'], $out['to']['zone'], $out['to']['lead']]);
+        $this->assertEqualsWithDelta(array_sum($out['from']), array_sum($out['to']), 0.0001);
 
         // ช่องว่างทุกช่องต้องไม่ทำให้แผนภาพพัง
         $this->assertEquals(62, $this->js("p.flowPaths(p.orderFlow(r, {kind: 'online', price: '', km: null}), [], [], 62)", $rates)['height']);

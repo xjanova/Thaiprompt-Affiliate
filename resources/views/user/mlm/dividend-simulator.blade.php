@@ -37,12 +37,13 @@
 
     // กติกาแบ่งวันนี้: % ของ GP และ % ของค่าส่ง/ค่าหิ้วเต็มจำนวน
     $feeSystem = $kept - $ofFee('team') - $ofFee('zone') - $ofFee('lead');
+    $ofGp = fn (string $part) => $gp['enabled'] ? $gp[$part] : 0;
     $rules = array_filter([
         'rider' => [0, $riderShare],
-        'team' => [$gp['team'], $ofFee('team')],
-        'zone' => $seesZone ? [$gp['zone'], $ofFee('zone')] : null,
-        'lead' => $seesLead ? [$gp['lead'], $ofFee('lead')] : null,
-        'system' => [$gp['system'], $feeSystem],
+        'team' => [$ofGp('team'), $ofFee('team')],
+        'zone' => $seesZone ? [$ofGp('zone'), $ofFee('zone')] : null,
+        'lead' => $seesLead ? [$ofGp('lead'), $ofFee('lead')] : null,
+        'system' => [$gp['enabled'] ? $gp['system'] : 100, $feeSystem],
     ]);
     $viewNames = ['member' => 'สมาชิกทั่วไป', 'keyman' => 'ผู้จัดการเขต', 'lead' => 'CEO และแอดมิน'];
 @endphp
@@ -100,7 +101,9 @@
         <div x-show="order.kind !== 'errand'"><x-nova.plan-slider model="order.price" label="ราคาร้านของออเดอร์นี้" :min="20" :max="5000" :step="10" unit="บาท"/></div>
         <div x-show="order.kind === 'errand' || order.rider"><x-nova.plan-slider model="order.km" label="ระยะทางส่ง" :min="0.5" :max="$rates['rider']['max_km']" :step="0.5" unit="กม."/></div>
         <div x-show="order.kind === 'errand'" x-cloak><x-nova.plan-slider model="order.fee" label="ค่าหิ้วที่ตกลงกัน" :max="500" :step="5" unit="บาท" hint="ราคาสินค้าหน้าร้านคืนให้ไรเดอร์เต็มจำนวน จึงไม่นำมาแบ่ง"/></div>
-        <div x-show="order.kind === 'online'"><x-nova.plan-slider model="order.pv" label="PV ที่ร้านให้" :max="300" :step="1" unit="PV" hint="หักจากเงินร้าน ไปเป็นค่าแนะนำของคนที่พาลูกค้ามา"/></div>
+        <div x-show="order.kind === 'online'"><x-nova.plan-slider model="order.pv" label="PV ที่ร้านให้" :max="500" :step="1" unit="PV" hint="หักจากเงินร้าน ไปเป็นค่าแนะนำของคนที่พาลูกค้ามา"/>
+            <p class="nvm-pl-field__hint nvm-pl-over" role="status" x-show="pvOver" x-cloak>ร้านตั้ง PV ได้ไม่เกิน {{ $n($rates['shop']['pv_max_percent']) }}% ของราคา ออเดอร์นี้จึงคิดที่ <b x-text="baht(pvMax)"></b> PV</p>
+        </div>
         <div x-show="order.kind !== 'errand'"><x-nova.plan-slider model="order.promo" label="คูปองและแคชแบ็กที่ระบบออกให้" :max="200" :step="1" unit="บาท" hint="หักจาก GP ก่อน ที่เหลือจึงแบ่ง"/></div>
     </div>
 </section>
@@ -109,7 +112,7 @@
     <div class="nvm-sec-h">
         <div><h2 id="nvm-pld-flow-h">เงินที่แบ่งได้ <span class="nvm-pl-em"><span x-text="baht(splitTotal)"></span> บาท</span> ไปที่ไหน</h2></div>
     </div>
-    <p class="nvm-pl-note" x-show="order.kind !== 'errand'">ลูกค้าเห็นราคา <b x-text="baht(flow.online)"></b> บาท<span x-show="flow.fee > 0"> และค่าส่ง <b x-text="baht(flow.fee)"></b> บาท</span> · ร้านได้ราคาร้าน <b x-text="baht(order.price - flow.pv)"></b> บาท<span x-show="flow.pv > 0"> หลังให้ PV</span></p>
+    <p class="nvm-pl-note" x-show="order.kind !== 'errand'">ลูกค้าเห็นราคา <b x-text="baht(flow.online)"></b> บาท<span x-show="flow.fee > 0"> และค่าส่ง <b x-text="baht(flow.fee)"></b> บาท</span> · ร้านได้ราคาร้าน <b x-text="baht(flow.shopGets)"></b> บาท<span x-show="flow.pv > 0"> หลังให้ PV</span></p>
     <p class="nvm-pl-note" x-show="order.kind === 'errand'" x-cloak>ค่าส่ง <b x-text="baht(flow.fee)"></b> บาท ค่าหิ้ว <b x-text="baht(order.fee)"></b> บาท</p>
 
     <div class="nvm-pl-flowmap" x-show="splitTotal > 0" :style="{ '--H': chart.height + 'px' }">
@@ -155,8 +158,8 @@
         <table class="nvm-pl-table nvm-pl-rules">
             <thead><tr><th scope="col">ใครได้</th><th scope="col">จาก GP</th><th scope="col">จากค่าส่งและค่าหิ้ว</th><th scope="col">ออเดอร์นี้ (บาท)</th></tr></thead>
             <tbody>
-                @foreach($rules as $key => [$ofGp, $ofTrip])
-                    <tr><th scope="row" class="is-{{ $key }}">{{ $targets[$key][0] }}</th><td>{{ $ofGp > 0 ? $n($ofGp).'%' : '–' }}</td><td>{{ $ofTrip > 0 ? $n($ofTrip).'%' : '–' }}</td><td x-text="baht(flow.to.{{ $key }})"></td></tr>
+                @foreach($rules as $key => [$gpShare, $feeShare])
+                    <tr><th scope="row" class="is-{{ $key }}">{{ $targets[$key][0] }}</th><td>{{ $gpShare > 0 ? $n($gpShare).'%' : '–' }}</td><td>{{ $feeShare > 0 ? $n($feeShare).'%' : '–' }}</td><td x-text="baht(flow.to.{{ $key }})"></td></tr>
                 @endforeach
                 <tr><th scope="row" class="is-referral">{{ $targets['referral'][0] }}</th><td colspan="2">{{ collect($rates['pv']['levels'])->map(fn ($l) => $n($l['percentage']))->implode(' / ') }}% ของ PV</td><td x-text="baht(flow.to.referral)"></td></tr>
             </tbody>

@@ -59,6 +59,7 @@ html.dark .nvm-pl { --pl-system: #338ced; --pl-zone: #d28e05; --pl-team: #00a888
 .nvm-pl-range:active::-webkit-slider-thumb { transform: scale(1.18); }
 .nvm-pl-range:focus-visible { outline: 2px solid var(--nv-gold-500); outline-offset: 2px; border-radius: 10px; }
 .nvm-pl-field__hint { margin: 0; font-size: 12.5px; line-height: 1.5; color: var(--nvm-ink-3); }
+.nvm-pl-over { margin-top: 6px; color: var(--nvm-gold-ink); }
 
 .nvm-pl-choice { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin-bottom: 16px; }
 .nvm-pl-choice > span { font-size: 14px; font-weight: 600; color: var(--nvm-ink-2); }

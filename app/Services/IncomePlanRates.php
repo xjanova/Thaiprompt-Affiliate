@@ -10,6 +10,7 @@ use App\Models\WalletSetting;
 use App\Services\Gifts\GiftSettings;
 use App\Services\Pricing\NewShopGpFree;
 use App\Services\Pricing\PricingEngine;
+use App\Services\Seller\SellerProductService;
 use App\Services\Wallet\WalletIncomeSource;
 use App\Services\Wallet\WithdrawalTaxService;
 
@@ -19,7 +20,7 @@ use App\Services\Wallet\WithdrawalTaxService;
  * หน้าจำลองรายได้ หน้าจำลองปันผล และห้องเรียนใช้ชุดนี้ร่วมกัน
  * แอดมินแก้อัตราเมื่อไร ตัวเลขทุกหน้าเปลี่ยนตามทันที ห้ามพิมพ์อัตราซ้ำไว้ในหน้าเว็บหรือใน JS
  *
- * ⚠️ หน้าเว็บต้องใช้ forAudience() ไม่ใช่ all() — ส่วนแบ่งผู้จัดการเขตเห็นเฉพาะคีย์แมนขึ้นไป ส่วนแบ่ง CEO เห็นเฉพาะ CEO/แอดมิน
+ * ⚠️ หน้าเว็บและห้องเรียนต้องใช้ forAudience() ไม่ใช่ all() — ส่วนแบ่งผู้จัดการเขตเห็นเฉพาะคีย์แมนขึ้นไป ส่วนแบ่ง CEO เห็นเฉพาะ CEO/แอดมิน
  *    (เจ้าของสั่ง 2026-12-26 — ดู IncomePlanAudience) และห้ามส่งรายชื่อ/รหัสผู้รับเงินออกไป
  */
 class IncomePlanRates
@@ -98,7 +99,7 @@ class IncomePlanRates
     /**
      * ร้านค้า — GP บวกบนราคาร้าน ร้านได้ราคาร้านเต็ม · buyer_vat = VAT ที่รวมในราคาออนไลน์ของร้านที่จด VAT เท่านั้น
      *
-     * @return array{free_months: int, fresh_rate: float, packages: array<int, array{slug: string, name: string, price: float, rate: float}>, buyer_vat: float}
+     * @return array{free_months: int, fresh_rate: float, packages: array<int, array{slug: string, name: string, price: float, rate: float}>, buyer_vat: float, pv_max_percent: float}
      */
     public function shop(): array
     {
@@ -125,6 +126,7 @@ class IncomePlanRates
             'fresh_rate' => PricingEngine::FRESH_MARKET_GP_RATE,
             'packages' => $packages,
             'buyer_vat' => $this->pricing->buyerVatRate(),
+            'pv_max_percent' => SellerProductService::MAX_SELLER_PV_PERCENT,
         ];
     }
 

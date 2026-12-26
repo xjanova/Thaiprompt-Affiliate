@@ -9,6 +9,7 @@ use App\Models\User;
 use App\Services\Classroom\ClassroomLiveText;
 use App\Services\Classroom\ClassroomPaths;
 use App\Services\Classroom\ClassroomPresenter;
+use App\Services\IncomePlanAudience;
 use App\Services\IncomePlanRates;
 use Database\Seeders\ClassroomCurriculumSeeder;
 use Database\Seeders\ClassroomSeeder;
@@ -137,6 +138,44 @@ class ClassroomPathCurriculumTest extends TestCase
         // บทเรียนเดิมที่ไม่มีเครื่องหมาย ต้องได้ผลเหมือนเดิม
         $plain = "## หัวข้อ\n\nเนื้อหา [เว็บ](https://example.com) และ [วงเล็บ] ธรรมดา";
         $this->assertSame($plain, app(ClassroomLiveText::class)->fill($plain));
+    }
+
+    /** บทเรียนเปิดให้ทุกคน จึงต้องไม่บอกส่วนแบ่งผู้จัดการเขต และตัวเลขต้องตรงกับหน้าจำลองปันผลที่สมาชิกเห็น */
+    public function test_lessons_do_not_tell_members_about_the_zone_manager_share(): void
+    {
+        $gp = app(IncomePlanRates::class)->forAudience(IncomePlanAudience::MEMBER)['gp'];
+        $values = app(ClassroomLiveText::class)->values();
+        $this->assertArrayNotHasKey('gp.zone', $values);
+        $this->assertSame([(float) $gp['system'], (float) $gp['team']], [(float) $values['gp.system'], (float) $values['gp.team']]);
+
+        $shareOfZone = '/gp\\.zone|role=zone|3 ก้อน|(ส่วนแบ่ง|ได้)[^\\n"]{0,20}ผู้จัดการเขต|ผู้จัดการเขต[^\\n"]{0,40}(ส่วนแบ่ง|ค่า GP)/u';
+        $courses = fn () => json_encode(ClassroomCourse::query()->whereIn('seed_key', ['path-heart', 'business-pro'])->with('lessons')->get(), JSON_UNESCAPED_UNICODE)
+            .json_encode(ClassroomQuestion::query()->get(), JSON_UNESCAPED_UNICODE);
+        (new ClassroomSeeder)->run();
+        (new ClassroomCurriculumSeeder)->run();
+        $this->assertDoesNotMatchRegularExpression($shareOfZone, $courses());
+
+        // บทที่ลงเว็บไปก่อนวันนี้: migration เปลี่ยนเฉพาะข้อความตั้งต้น ข้อความที่แอดมินเพิ่มเองยังอยู่
+        $lesson = ClassroomLesson::query()->where('title', 'ค่า GP คืออะไร และใครได้ส่วนแบ่งบ้าง')->firstOrFail();
+        $lesson->update(['content' => "แอดมินเพิ่มเอง\r\n\r\n## ค่า GP แบ่งเป็น 3 ก้อน\r\n\r\n| ใครได้ | ส่วนแบ่ง |\r\n| --- | --- |\r\n| ค่าบริหารระบบ | [[gp.system]] |\r\n| ผู้จัดการเขตที่ดูแลอำเภอของร้าน | [[gp.zone]] |\r\n| สายงานนักธุรกิจ [[gp.depth]] | [[gp.team]] |"]);
+        $question = ClassroomQuestion::query()->where('question', 'ใครดูแลร้านและลูกค้าในอำเภอ')->firstOrFail();
+        $question->update(['question' => 'ใครได้ส่วนแบ่งค่า GP ของร้านในอำเภอที่ดูแล']);
+        $answer = [$question->choices, $question->correct_index];
+
+        $migration = require database_path('migrations/2026_12_26_130000_hide_zone_share_in_classroom_lessons.php');
+        $migration->up();
+        $migration->up();
+
+        $this->assertDoesNotMatchRegularExpression($shareOfZone, $courses());
+        $html = $lesson->refresh()->contentHtml();
+        $this->assertStringContainsString('แอดมินเพิ่มเอง', $html);
+        $this->assertSame(3, substr_count($html, '<tr>'), 'หัวตารางกับสองแถวที่เหลือ');
+        $question->refresh();
+        $this->assertSame('ใครดูแลร้านและลูกค้าในอำเภอ', $question->question);
+        $this->assertSame($answer, [$question->choices, $question->correct_index]);
+
+        // บทที่แอดมินเขียนเองแล้วเรียกค่านี้ → ตัดทั้งบรรทัด
+        $this->assertSame("ก่อน\nหลัง", app(ClassroomLiveText::class)->fill("ก่อน\nได้ [[gp.zone]] ของค่า GP\nหลัง"));
     }
 
     public function test_exercise_answers_are_not_all_the_first_choice_and_old_rows_are_spread_once(): void

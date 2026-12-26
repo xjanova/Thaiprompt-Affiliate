@@ -2,6 +2,7 @@
 
 namespace App\Services\Classroom;
 
+use App\Services\IncomePlanAudience;
 use App\Services\IncomePlanRates;
 use Illuminate\Support\Facades\Route;
 use Throwable;
@@ -16,12 +17,17 @@ use Throwable;
  * - `[ข้อความ](page:user.mlm.referral)`   → ลิงก์จริงของหน้านั้น (ต่อท้าย ?role=shop ได้)
  *
  * ⚠️ ลิงก์รับเฉพาะชื่อ route ที่ไม่ต้องใส่พารามิเตอร์ — ไม่มี route นั้นแล้ว = เหลือแค่ข้อความ ไม่มีลิงก์เสีย
+ * ⚠️ บทเรียนเปิดให้ทุกคนอ่าน จึงใช้อัตราเท่าที่สมาชิกทั่วไปเห็นเสมอ (IncomePlanAudience::MEMBER) ตัวเลขจึงตรงกับหน้าจำลองปันผล
+ *    บรรทัดที่เรียก [[gp.zone]] (บทที่แอดมินเขียนเอง) ถูกตัดทั้งบรรทัด สมาชิกจึงไม่เห็นว่ามีส่วนแบ่งก้อนนั้น
  * ⚠️ ค่าทุกตัวผ่าน clean() ก่อนใส่ใน Markdown (ชื่อแพ็กเกจ/ชื่อยศมาจากแอดมิน)
  */
 class ClassroomLiveText
 {
     /** ข้อความเมื่ออ่านค่าตั้งไม่ได้ — บทเรียนต้องเปิดได้เสมอ */
     private const FALLBACK = 'ตามอัตราล่าสุดในหน้าจำลองรายได้';
+
+    /** ค่าที่สมาชิกทั่วไปไม่มีสิทธิ์เห็น — ตัดทั้งบรรทัดแทนการเติมค่า */
+    private const RESTRICTED_LINE = '/^[^\n]*\[\[gp\.zone\]\][^\n]*(?:\n|\z)/mu';
 
     /** @var array<string, string>|null */
     private ?array $values = null;
@@ -41,6 +47,7 @@ class ClassroomLiveText
         }
 
         if (str_contains($markdown, '[[')) {
+            $markdown = (string) preg_replace(self::RESTRICTED_LINE, '', $markdown);
             $markdown = (string) preg_replace_callback(
                 '/\[\[([a-z0-9_.]+)\]\]/',
                 fn (array $m): string => $this->values()[$m[1]] ?? self::FALLBACK,
@@ -63,7 +70,7 @@ class ClassroomLiveText
         }
 
         try {
-            $all = $this->rates->all();
+            $all = $this->rates->forAudience(IncomePlanAudience::MEMBER);
 
             return $this->values = array_merge(
                 $this->shop($all['shop']),
@@ -209,7 +216,6 @@ class ClassroomLiveText
 
         return [
             'gp.system' => $this->pct($gp['system']),
-            'gp.zone' => $this->pct($gp['zone']),
             'gp.team' => $this->pct($gp['team']),
             'gp.depth' => $this->num(count($share) ?: 20).' ชั้น',
             'gp.levels' => $rows === []

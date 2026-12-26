@@ -57,11 +57,15 @@
         return { levels: out, total: out.reduce(function (a, b) { return a + b; }, 0), capped: capped };
     }
 
-    /** GP ก้อนหนึ่งแบ่งตามสัดส่วน + ส่วนของแต่ละชั้นในก้อนสายงาน · เศษสตางค์อยู่กับ system */
+    /** PV สูงสุดที่ร้านตั้งได้สำหรับราคานี้ = SellerProductService::maxSellerPv */
+    function maxPv(shop, price) { return floor2(num(price) * shop.pv_max_percent / 100); }
+
+    /** GP ก้อนหนึ่งแบ่งตามสัดส่วน + ส่วนของแต่ละชั้นในก้อนสายงาน · เศษสตางค์อยู่กับ system · ปิดการแบ่งอยู่ = ทั้งก้อนอยู่กับ system */
     function splitGp(rates, gp) {
-        var zone = floor2(gp * num(rates.zone) / 100);
-        var lead = floor2(gp * num(rates.lead) / 100);
-        var team = floor2(gp * rates.team / 100);
+        var shared = rates.enabled === false ? 0 : gp;
+        var zone = floor2(shared * num(rates.zone) / 100);
+        var lead = floor2(shared * num(rates.lead) / 100);
+        var team = floor2(shared * rates.team / 100);
         return {
             gp: gp,
             zone: zone,
@@ -91,7 +95,7 @@
      * หนึ่งออเดอร์ เงินแต่ละก้อนไปหาใครเท่าไร (คิดแบบทุกชั้นมีคนรับครบ)
      *
      * kind: online = ร้าน e-commerce · fresh = ตลาดไทยพร้อม (ไม่มี PV) · errand = ฝากซื้อ (ไม่มี GP และ PV)
-     * @returns {{gpRate, gross, base, fee, sources, to, levels, pv}} sources[ก้อนเงิน][ผู้รับ] = บาท · to[ผู้รับ] = บาทรวม
+     * @returns {{gpRate, gross, base, fee, sources, to, levels, pv, shopGets}} pv = PV ที่ใช้คิดจริง (ไม่เกินเพดานของราคา) · sources[ก้อนเงิน][ผู้รับ] = บาท · to[ผู้รับ] = บาทรวม
      */
     function orderFlow(plan, order) {
         var shop = order.kind !== 'errand';
@@ -105,7 +109,7 @@
         if (!shop) fee = Math.max(fee, plan.trip.errand_min);
 
         var gp = splitGp(plan.gp, base), trip = splitTrip(plan, fee), errand = splitTrip(plan, shop ? 0 : order.fee);
-        var pv = order.kind === 'online' && plan.pv.enabled ? num(order.pv) : 0;
+        var pv = order.kind === 'online' && plan.pv.enabled ? Math.min(num(order.pv), maxPv(plan.shop, order.price)) : 0;
         var referral = teamPv(plan.pv, plan.pv.levels.map(function () { return 1; }), pv, 1).total;
 
         var pick = function (s, rider) { return { rider: rider, team: s.team, referral: 0, zone: s.zone, lead: s.lead, system: s.system, pool: 0 }; };
@@ -125,6 +129,7 @@
         });
         return {
             gpRate: gpRate, gross: gross, base: base, fee: fee, online: shop ? price.online : num(order.price), pv: pv,
+            shopGets: round2(Math.max(0, num(order.price) - pv)),
             sources: sources, from: from, to: to,
             levels: gp.levels.map(function (row, i) {
                 return { level: row.level, share: row.share, gp: row.amount, trip: round2(trip.levels[i].amount + errand.levels[i].amount) };
@@ -258,7 +263,7 @@
 
     var plan = {
         MAX_TEAM: MAX_TEAM, num: num, round2: round2, floor2: floor2, riderJob: riderJob, shopPrice: shopPrice, teamSizes: teamSizes,
-        splitGp: splitGp, splitTrip: splitTrip, orderFlow: orderFlow, flowPaths: flowPaths, teamMonth: teamMonth, teamDividend: teamDividend, teamPv: teamPv, withdraw: withdraw, baht: baht, short: short, niceMax: niceMax
+        maxPv: maxPv, splitGp: splitGp, splitTrip: splitTrip, orderFlow: orderFlow, flowPaths: flowPaths, teamMonth: teamMonth, teamDividend: teamDividend, teamPv: teamPv, withdraw: withdraw, baht: baht, short: short, niceMax: niceMax
     };
     root.NvmPlan = plan;
     if (typeof document === 'undefined') return;
@@ -490,7 +495,7 @@
                 init() {
                     this.follow();
                     this.$watch('shape', this.follow.bind(this));
-                    this.$watch('snapshot', function (value) { save(DIVIDEND_KEY, JSON.parse(value)); });
+                    this.$watch('snapshot', function (value) { this.dropFocus(); save(DIVIDEND_KEY, JSON.parse(value)); }.bind(this));
                 },
                 get shape() { return [this.direct, this.spread, this.depth].join('|'); },
                 /** ขยับแถบเลื่อนรูปทีม = กลับไปใช้จำนวนคนตามแถบ */
@@ -512,6 +517,11 @@
                 bar(key) { var b = this.chart.bars[key]; return b ? { '--y': b.y + 'px', '--h': b.h + 'px' } : { '--h': '0px' }; },
                 dim(source, target) { return this.focus !== '' && this.focus !== target && this.focus !== source; },
                 toggleFocus(key) { this.focus = this.focus === key ? '' : key; },
+                /** ก้อนที่เลือกดูหายไปจากออเดอร์นี้ = กลับไปแสดงทุกเส้น */
+                dropFocus() { if (this.sourceKeys.concat(this.targetKeys).indexOf(this.focus) < 0) this.focus = ''; },
+                /** ตั้ง PV เกินเพดานของราคานี้อยู่ */
+                get pvMax() { return maxPv(rates.shop, this.order.price); },
+                get pvOver() { return num(this.order.pv) > this.pvMax; },
                 get splitTotal() { var from = this.flow.from; return round2(Object.keys(from).reduce(function (a, key) { return a + from[key]; }, 0)); },
                 /** "GP 15.00 · ค่าส่ง 1.70" — ก้อนที่ผู้รับคนนี้ได้ */
                 madeOf(target) {
