@@ -86,8 +86,10 @@ Route::middleware(['kyc.verified', 'has.vendor.store'])->group(function () {
     Route::get('/commissions', [DashboardController::class, 'commissions'])->name('commissions');
     Route::get('/settings', [DashboardController::class, 'settings'])->name('settings');
 
-    // Seller Guide (คู่มือการใช้งาน)
-    Route::get('/user-guide', [UserGuideController::class, 'index'])->name('user-guide.index');
+    // คู่มือผู้ขายแบบเก่า — ปิดไว้ก่อน (2026-12-26) ลิงก์เก่าพาไปคู่มือร้านในห้องเรียน
+    Route::get('/user-guide', [UserGuideController::class, 'index'])
+        ->middleware(\App\Http\Middleware\EnsureUserManualOpen::class)
+        ->name('user-guide.index');
 
     // ========================================
     // ANALYTICS

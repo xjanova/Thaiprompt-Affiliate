@@ -1182,12 +1182,12 @@ return [
             ],
         ],
 
-        // 📘 (2026-09-25) คู่มือผู้ขาย (V4) — เดิมไม่มีทางเข้าจากเมนู
+        // 🎓 (2026-12-26) ห้องเรียนแทนคู่มือผู้ขาย (เจ้าของสั่งปิดคู่มือ)
         [
-            'id' => 'user-guide',
-            'label' => 'คู่มือผู้ขาย',
-            'icon' => '📘',
-            'route' => 'seller.user-guide.index',
+            'id' => 'classroom',
+            'label' => 'ห้องเรียน',
+            'icon' => '🎓',
+            'route' => 'user.classroom.index',
             'order' => 9,
             'permissions' => [],
         ],

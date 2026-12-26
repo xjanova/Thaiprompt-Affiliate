@@ -28,6 +28,9 @@ class PublicStatsTest extends TestCase
         User::factory()->count(2)->create(['created_at' => now()->startOfDay()]);
 
         Cache::forget(PublicStats::CACHE_KEY);
+
+        // คู่มือปิดอยู่ แต่ถ้าเปิดคืนต้องไม่มีเลขแต่งขึ้นกลับมา
+        config(['classroom.user_manual_enabled' => true]);
     }
 
     public function test_counts_come_from_the_database(): void

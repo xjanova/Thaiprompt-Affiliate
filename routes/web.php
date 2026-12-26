@@ -274,7 +274,8 @@ Route::match(['GET', 'HEAD'], '/how-to-register', function () {
 
 // Wiki Routes (New modular system)
 // ⚠️ SEO High: Wiki pages มี content value สูง
-Route::prefix('wiki')->name('wiki.')->group(function () {
+// 📕 (2026-12-26) เจ้าของสั่งปิดคู่มือไว้ก่อน ใช้ห้องเรียนแทน — เปิดคืนด้วย USER_MANUAL_ENABLED=true
+Route::prefix('wiki')->name('wiki.')->middleware(\App\Http\Middleware\EnsureUserManualOpen::class)->group(function () {
     Route::match(['GET', 'HEAD'], '/', [\App\Http\Controllers\Frontend\WikiController::class, 'index'])->name('index');
     Route::match(['GET', 'HEAD'], '/content/{category}/{section?}', [\App\Http\Controllers\Frontend\WikiController::class, 'getContent'])->name('content');
     Route::match(['GET', 'HEAD'], '/search', [\App\Http\Controllers\Frontend\WikiController::class, 'search'])->name('search');

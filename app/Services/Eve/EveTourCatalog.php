@@ -2,6 +2,7 @@
 
 namespace App\Services\Eve;
 
+use App\Support\UserManual;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 use Throwable;
@@ -96,7 +97,8 @@ class EveTourCatalog
 
         $out = [];
         foreach ($this->all() as $tour) {
-            $pages = $tour['pages'][$platform] ?? [];
+            // คู่มือแบบเก่าที่ปิดอยู่ไม่ต้องสอน (UserManual)
+            $pages = array_filter($tour['pages'][$platform] ?? [], fn (string $page) => ! UserManual::hides($page, $platform));
             if (empty($pages)) {
                 continue;
             }

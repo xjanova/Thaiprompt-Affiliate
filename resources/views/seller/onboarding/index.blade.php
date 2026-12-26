@@ -239,7 +239,7 @@
     <div class="tp-card" style="padding:18px 20px;" data-tour="signup.seller-onboarding.help">
         <div class="sv4-h2">🙋 ต้องการความช่วยเหลือ?</div>
         <div style="display:flex; flex-wrap:wrap; gap:8px; margin-top:12px;">
-            <a href="{{ route('seller.user-guide.index') }}" class="tp-btn tp-btn-sm">📘 คู่มือการใช้งาน</a>
+            <a href="{{ route('user.classroom.guide', 'seller-shop') }}" class="tp-btn tp-btn-sm">🎓 เรียนวิธีเปิดร้านในห้องเรียน</a>
             <a href="mailto:{{ $supportEmail }}" class="tp-btn tp-btn-sm">✉️ ติดต่อทีมงาน</a>
         </div>
     </div>

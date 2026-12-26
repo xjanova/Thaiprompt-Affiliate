@@ -782,12 +782,6 @@ export default function ProfileScreen() {
               onPress={() => router.push('/eve' as never)}
             />
             <MenuRow
-              icon="book-open"
-              title="Wiki คู่มือการใช้งาน"
-              subtitle="วิธีใช้งานทุกบริการในแอป"
-              onPress={() => router.push('/wiki')}
-            />
-            <MenuRow
               icon="headset"
               title="ติดต่อเรา"
               subtitle="แจ้งปัญหาหรือสอบถามทีมงาน"

@@ -4,6 +4,7 @@ namespace Tests\Feature\Eve;
 
 use App\Services\Eve\EveStepGuide;
 use App\Services\Eve\EveTourCatalog;
+use App\Support\UserManual;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\File;
@@ -33,6 +34,7 @@ class EveTourCoverageTest extends TestCase
         'index',                              // ชื่อนี้มีสองจอ (ต้อนรับ / หน้าหลัก) สอนรวมกันไม่ได้
         'auth', 'agreement', 'terms', 'privacy',   // ทางผ่านและหน้าอ่านอย่างเดียว
         'juntra-link',                        // หน้ายืนยันล็อกอินจากแอพจันทรา มีแค่อนุญาต/ไม่อนุญาต
+        'wiki',                               // คู่มือในแอปปิดไว้ ใช้ห้องเรียนแทน (UserManual)
         'intro-video', 'webview', 'app-update',    // เต็มจอ ไม่มีปุ่มสอน
         'live', 'live/index', 'live/[id]', 'handover/[source]/[id]', 'tarot', 'tarot/index', 'tarot/reading', 'tarot/select-cards',
         'ekyc', 'ekyc/index', 'ekyc/capture', 'ekyc/face', 'ekyc/processing', 'ekyc/result', 'ekyc/review',
@@ -67,7 +69,7 @@ class EveTourCoverageTest extends TestCase
         $taught = $this->taught('web');
         $missing = [];
         foreach (config('eve_pages.pages') as $name => $page) {
-            if (empty($page['closed']) && ! isset($taught[$name]) && ! in_array($name, self::NOTHING_TO_TEACH, true)) {
+            if (empty($page['closed']) && ! UserManual::hides($name) && ! isset($taught[$name]) && ! in_array($name, self::NOTHING_TO_TEACH, true)) {
                 $missing[] = $name.' ('.$page['title'].')';
             }
         }

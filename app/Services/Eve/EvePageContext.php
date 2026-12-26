@@ -8,6 +8,7 @@ use App\Models\Rider;
 use App\Models\VendorStore;
 use App\Services\MenuService;
 use App\Services\ZoneAppointmentService;
+use App\Support\UserManual;
 use Illuminate\Support\Facades\Route as RouteFacade;
 use Throwable;
 
@@ -106,9 +107,23 @@ class EvePageContext
             return null;
         }
 
-        $pages = (array) config('eve_pages.pages', []);
+        $pages = $this->pages();
 
         return $pages[$routeName] ?? null;
+    }
+
+    /**
+     * ทุกหน้าในสมุดแผนที่ ยกเว้นคู่มือแบบเก่าที่ปิดอยู่ (UserManual)
+     *
+     * @return array<string,array<string,mixed>>
+     */
+    private function pages(): array
+    {
+        return array_filter(
+            (array) config('eve_pages.pages', []),
+            fn (string $route) => ! UserManual::hides($route),
+            ARRAY_FILTER_USE_KEY
+        );
     }
 
     /** ถามหาเมนู/หน้า (รวมขอดูเมนูทั้งหมด) → ห้ามเอาไปค้นเป็นสินค้า */
@@ -133,7 +148,7 @@ class EvePageContext
     public function match(EveActor $actor, string $message, array $topics = [], int $limit = 3): array
     {
         $candidates = [];
-        foreach ((array) config('eve_pages.pages', []) as $route => $page) {
+        foreach ($this->pages() as $route => $page) {
             $hits = $this->keywordHits($page, $message);
             if ($hits === [] || ! $this->canSee($actor, $page)) {
                 continue;
@@ -198,7 +213,7 @@ class EvePageContext
     public function overview(EveActor $actor): string
     {
         $groups = [];
-        foreach ((array) config('eve_pages.pages', []) as $route => $page) {
+        foreach ($this->pages() as $route => $page) {
             if (($page['link'] ?? true) === false || ! empty($page['closed']) || ! $this->canSee($actor, $page)) {
                 continue;
             }
@@ -344,7 +359,7 @@ class EvePageContext
     /** ข้อความพูดถึงหน้าใดหน้าหนึ่งที่รู้จักไหม (ไม่ดูสิทธิ์ ไม่แตะ DB) — ใช้แยกคำถามเรื่องระบบออกจากคุยทั่วไป */
     public function mentionsPage(string $message): bool
     {
-        foreach ((array) config('eve_pages.pages', []) as $page) {
+        foreach ($this->pages() as $page) {
             if ($this->keywordHits($page, $message) !== []) {
                 return true;
             }

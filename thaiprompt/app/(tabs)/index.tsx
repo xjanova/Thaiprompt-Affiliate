@@ -108,6 +108,7 @@ interface QuickLink {
   title: string;
   icon: IconName;
   route: string;
+  requiresLogin?: boolean;
 }
 
 const getGreeting = (): string => {
@@ -452,7 +453,8 @@ export default function HomeScreen() {
   const quickLinks: QuickLink[] = [
     ...(isAuthenticated ? [{ id: 'mode', title: 'โหมด', icon: 'squares-four' as const, route: '/mode' }] : []),
     { id: 'support', title: 'ช่วยเหลือ', icon: 'headset', route: '/support' },
-    { id: 'wiki', title: 'คู่มือ', icon: 'book-open', route: '/wiki' },
+    // คู่มือในแอปปิดแล้ว (2026-12-26) ใช้ห้องเรียนแทน
+    { id: 'classroom', title: 'ห้องเรียน', icon: 'graduation-cap', route: '/classroom', requiresLogin: true },
     { id: 'settings', title: 'ตั้งค่า', icon: 'gear-six', route: '/settings' },
   ];
 
@@ -803,7 +805,7 @@ export default function HomeScreen() {
               {quickLinks.map((q) => (
                 <Pressable
                   key={q.id}
-                  onPress={() => go(q.route, false)}
+                  onPress={() => go(q.route, q.requiresLogin ?? false)}
                   accessibilityRole="button"
                   accessibilityLabel={q.title}
                   style={({ pressed }) => [

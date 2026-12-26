@@ -78,6 +78,7 @@ class FoodPassportRemovedTest extends TestCase
     #[DataProvider('publicPages')]
     public function test_public_pages_no_longer_offer_food_passport(string $url): void
     {
+        config(['classroom.user_manual_enabled' => true]);
         $this->get($url)->assertOk()->assertDontSee('Food Passport');
     }
 
