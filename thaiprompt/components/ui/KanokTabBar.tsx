@@ -82,7 +82,7 @@ export interface KanokTabBarProps extends TabBarProps {
 }
 
 /** ช่องแท็บหนึ่งช่อง */
-const TabSlot: React.FC<{
+export const TabSlot: React.FC<{
   tab: KanokTab;
   focused: boolean;
   onPress: () => void;
@@ -187,7 +187,7 @@ const buildDomePath = (width: number, baseY: number): { fill: string; stroke: st
 };
 
 /** สีพื้นแถบ/เส้นทอง ใช้ร่วมกันทั้งแถบและเลเยอร์ซุ้ม */
-const useBarColors = () => {
+export const useBarColors = () => {
   const { colors, isDark } = useTheme();
   return {
     barColor: isDark ? '#0F131C' : '#FFFDF8',

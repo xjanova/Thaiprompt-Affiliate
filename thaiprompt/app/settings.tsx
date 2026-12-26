@@ -14,7 +14,8 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import { useAppStore } from '@/stores/appStore';
 import { useAuthStore } from '@/stores/authStore';
-import { useWorkMode, type WorkMode } from '@/stores/workModeStore';
+import { modeInfo } from '@/components/work/modes';
+import { useWorkMode } from '@/stores/workModeStore';
 import { APP_INFO, isFeatureEnabled } from '@/config/appConfig';
 import { openUrl } from '@/utils/navigation';
 import { getAvatarInitial, getAvatarUrl } from '@/utils/user';
@@ -26,7 +27,6 @@ import {
 import {
   Button3D,
   Card3D,
-  Chip,
   ConsentSheet,
   Icon,
   OnHeaderProvider,
@@ -393,37 +393,23 @@ const EveTourRows: React.FC = () => {
   );
 };
 
-const START_SCREENS: Array<{ mode: WorkMode; label: string; desc: string; feature?: 'RIDER_ENABLED' | 'MERCHANT_ENABLED' }> = [
-  { mode: 'customer', label: 'หน้าลูกค้า', desc: 'เปิดแอปมาเจอหน้าซื้อของเหมือนเดิม' },
-  { mode: 'rider', label: 'งานไรเดอร์', desc: 'เปิดแอปมาเจอหน้างานไรเดอร์เลย', feature: 'RIDER_ENABLED' },
-  { mode: 'shop', label: 'ออเดอร์ร้าน', desc: 'เปิดแอปมาเจอกระดานออเดอร์ของร้านเลย', feature: 'MERCHANT_ENABLED' },
-];
-
-/** โหมดทำงาน: เปิดแอปมาเจอหน้าไหนก่อน (จำแยกตามบัญชี) */
-const StartScreenRow: React.FC<{ userId: string | number }> = ({ userId }) => {
+/** โหมดการใช้งาน: เปิดแอปมาเจอหน้าไหนก่อน + แถบเมนูล่าง (จำแยกตามบัญชี) */
+const ModeRow: React.FC<{ userId: string | number }> = ({ userId }) => {
   const mode = useWorkMode((s) => (s.userId === String(userId) ? s.mode : 'customer'));
-  const choose = useWorkMode((s) => s.choose);
 
   useEffect(() => {
     useWorkMode.getState().loadFor(userId).catch(() => {});
   }, [userId]);
 
-  const options = START_SCREENS.filter((o) => !o.feature || isFeatureEnabled(o.feature));
   return (
-    <MenuGroup title="หน้าแรกตอนเปิดแอป" subtitle={START_SCREENS.find((o) => o.mode === mode)?.desc}>
-      <View style={styles.startScreens} accessibilityRole="radiogroup">
-        {options.map((o) => (
-          <Chip
-            key={o.mode}
-            label={o.label}
-            selected={mode === o.mode}
-            onPress={() => {
-              selectionHaptic();
-              choose(userId, o.mode);
-            }}
-          />
-        ))}
-      </View>
+    <MenuGroup title="การใช้งาน">
+      <MenuRow
+        icon="squares-four"
+        title="โหมดการใช้งาน"
+        subtitle="หน้าแรกตอนเปิดแอป และเมนูที่แถบล่าง"
+        value={modeInfo(mode).label}
+        onPress={() => router.push('/mode' as never)}
+      />
     </MenuGroup>
   );
 };
@@ -598,7 +584,7 @@ export default function SettingsScreen() {
         {isAuthenticated && <WidgetPrivacyRow />}
       </MenuGroup>
 
-      {isAuthenticated && !!user?.id && <StartScreenRow userId={user.id} />}
+      {isAuthenticated && !!user?.id && <ModeRow userId={user.id} />}
 
       {/* ---------- ระบบสอนน้อง Eve ---------- */}
       <EveTourRows />
@@ -799,12 +785,6 @@ const styles = StyleSheet.create({
 
   // ---------- ตัวเลือกธีม ----------
   themeWrap: {
-    padding: spacing.md,
-  },
-  startScreens: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: spacing.sm,
     padding: spacing.md,
   },
   themeRow: {

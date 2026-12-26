@@ -31,6 +31,7 @@ import { handleIncomingNotification, stopOrderAlarmForData } from '@/components/
 import { stopJobTracking, stopLegacyGpsSharing, syncJobTrackingWithServer } from '@/services/location';
 import { clearNotificationAction, rememberNotificationAction } from '@/components/alerts/notificationActions';
 import { ActionQueueHost } from '@/components/queue/ActionQueueHost';
+import { ModeDockLayout } from '@/components/work/ModeDock';
 import { resetStartScreen, skipStartScreen } from '@/services/startScreen';
 import { openNotificationTarget } from '@/utils/openNotification';
 import { isRestrictedNotification } from '@/utils/storePolicy';
@@ -481,6 +482,8 @@ export default function RootLayout() {
     <EveTourProvider>
     <View style={{ flex: 1, backgroundColor: colors.background }}>
       <StatusBar style={isDark ? 'light' : 'dark'} />
+      {/* แถบเมนูล่างของโหมดทำงาน (ไรเดอร์ / ร้านค้า / ช่าง) อยู่ใต้ Stack */}
+      <ModeDockLayout>
       <Stack
         screenOptions={{
           headerShown: false,
@@ -522,6 +525,9 @@ export default function RootLayout() {
         <Stack.Screen name="taladsod/index" options={{ headerShown: false }} />
         <Stack.Screen name="merchant/index" options={{ headerShown: false }} />
 
+        {/* เลือกโหมดการใช้งาน */}
+        <Stack.Screen name="mode" options={{ headerShown: false, animation: 'slide_from_bottom' }} />
+
         {/* Wallet Screens */}
         <Stack.Screen name="wallet-topup" options={{ headerShown: false }} />
         <Stack.Screen name="wallet-withdraw" options={{ headerShown: false }} />
@@ -545,6 +551,7 @@ export default function RootLayout() {
         {/* อัปเดตแอป (Android) — ดาวน์โหลด + ตรวจไฟล์ + ติดตั้งจากเซิร์ฟเวอร์ของเราเอง */}
         <Stack.Screen name="app-update" options={{ headerShown: false, animation: 'slide_from_bottom' }} />
       </Stack>
+      </ModeDockLayout>
       {/* 🚨 เสียงเตือนวนเมื่อออเดอร์ยังรอร้านกดรับ (ไม่มีหน้าตา) */}
       <OrderAlarmHost />
       {/* 📶 ปุ่มสถานะที่กดไว้ตอนเน็ตหลุด → ส่งให้เองเมื่อเน็ตกลับมา (ไม่มีหน้าตา การ์ดของงานนั้นบอกเองว่ารอส่ง) */}
