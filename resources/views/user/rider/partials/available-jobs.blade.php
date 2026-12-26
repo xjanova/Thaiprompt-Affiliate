@@ -24,7 +24,7 @@
         <img src="{{ asset('images/nova/deco/lotus.webp') }}" alt="" width="86" height="86" loading="lazy">
         <b>ยังไม่มีงานใกล้คุณตอนนี้</b>
         แอป Thai Prompt APP จะแจ้งเตือนทันทีที่มีงานใหม่ในรัศมีของคุณ
-        <div><button type="button" class="nvm-btn nvm-btn--line nvm-btn--sm" x-data x-on:click="window.location.reload()"><svg class="nvm-ico"><use href="#nvm-i-swap"/></svg>โหลดงานใหม่</button></div>
+        <div><button type="button" class="nvm-btn nvm-btn--line nvm-btn--sm" x-data x-on:click="window.rdRefresh ? window.rdRefresh() : window.location.reload()"><svg class="nvm-ico"><use href="#nvm-i-swap"/></svg>โหลดงานใหม่</button></div>
     </div>
 @else
     @if(!$canAcceptJobs && $blockReason)
@@ -35,7 +35,7 @@
     @endif
     <div class="nvm-rd-bar">
         <span class="nvm-help">พบ {{ count($availableJobs) }} งานใกล้คุณ · เรียงจากใกล้ที่สุด · กดรับงานในแอป</span>
-        <button type="button" class="nvm-btn nvm-btn--line nvm-btn--sm" x-data x-on:click="window.location.reload()"><svg class="nvm-ico"><use href="#nvm-i-swap"/></svg>รีเฟรช</button>
+        <button type="button" class="nvm-btn nvm-btn--line nvm-btn--sm" x-data x-on:click="window.rdRefresh ? window.rdRefresh() : window.location.reload()"><svg class="nvm-ico"><use href="#nvm-i-swap"/></svg>รีเฟรช</button>
     </div>
     <div class="nvm-rd-jobs" data-tour="rider.available">
         @foreach($availableJobs as $job)

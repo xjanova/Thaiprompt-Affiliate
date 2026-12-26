@@ -2951,8 +2951,8 @@ class FreshMarketChannelManager
         $user ??= User::where('line_user_id', $conversation->line_user_id)->first();
         $rider = $user ? Rider::where('user_id', $user->id)->first() : null;
 
-        $registerUrl = $this->riderWebUrl('user.rider.register', '/user/rider/register');
-        $statusUrl = $this->riderWebUrl('user.rider.status', '/user/rider/status');
+        $registerUrl = $this->riderWebUrl('user.rider.register', '/rider/register');
+        $statusUrl = $this->riderWebUrl('user.rider.status', '/rider/status');
 
         if ($rider) {
             $statusLine = match ($rider->status) {

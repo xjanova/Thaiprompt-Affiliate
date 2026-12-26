@@ -6,13 +6,9 @@
           preferred_radius_km, preferred_min_fee, preferred_job_types[]
     ความยินยอม POST user.rider.consent {location_consent=1|0} (ถอนไม่ได้ระหว่างมีงาน)
 --}}
-@extends('layouts.user-nova')
+@extends('layouts.rider-nova')
 
 @section('title', $pageTitle ?? 'ตั้งค่าไรเดอร์')
-
-@push('styles')
-    <link rel="stylesheet" href="{{ asset('theme-nova/member/rider.css') }}?v={{ filemtime(public_path('theme-nova/member/rider.css')) }}">
-@endpush
 
 @php
     $ui = \App\Support\RiderWebUi::class;
@@ -35,8 +31,6 @@
 
 @section('content')
 <div class="nvm-stack">
-    @include('user.rider.partials.nav', ['rider' => $rider, 'active' => 'settings'])
-
     <section class="nvm-ph" aria-labelledby="nvm-rd-set-h">
         <div class="nvm-ph__in">
             <div class="nvm-ph__txt">

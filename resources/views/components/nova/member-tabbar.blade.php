@@ -3,11 +3,12 @@
  | ปุ่มกลาง = สแกน QR (qr-barcode.scanner) — ยังไม่มีระบบ "สแกนจ่าย" จึงไม่ตั้งชื่อว่าจ่าย
  | ลิงก์ไหนไม่มี route ในระบบ จะไม่แสดงปุ่มนั้น
  | area = 'seller' → ปุ่มชุดร้านค้า (ชุดเดียวกับแถบล่างมือถือเดิมของร้าน: แดชบอร์ด/สินค้า/เพิ่มสินค้า/ออเดอร์ + กระเป๋า)
+ | area = 'rider' → ปุ่มตามขั้นของการเป็นไรเดอร์ (App\Support\RiderPanel::tabs)
  --}}
 @props(['area' => 'user'])
 @php
     $nvmTabRoute = request()->route()?->getName() ?? '';
-    $nvmTabs = collect($area === 'seller' ? [
+    $nvmTabs = collect($area === 'rider' ? \App\Support\RiderPanel::tabs(auth()->user()) : ($area === 'seller' ? [
         ['route' => 'seller.dashboard', 'label' => 'แดชบอร์ด', 'icon' => 'grid', 'match' => ['seller.dashboard']],
         // ปุ่มกลางคือเพิ่มสินค้า จึงไม่ติด active ที่ปุ่มสินค้าตอนอยู่หน้าเพิ่มสินค้า
         ['route' => 'seller.products.index', 'label' => 'สินค้า', 'icon' => 'bag', 'match' => ['seller.products.index', 'seller.products.edit']],
@@ -20,7 +21,7 @@
         ['route' => 'qr-barcode.scanner', 'label' => 'สแกน', 'icon' => 'qr', 'mid' => true, 'match' => ['qr-barcode.scanner']],
         ['route' => 'user.wallet.index', 'label' => 'กระเป๋า', 'icon' => 'wallet', 'match' => ['user.wallet.']],
         ['route' => 'user.mlm.team', 'label' => 'ทีม', 'icon' => 'users', 'match' => ['user.mlm.team', 'user.mlm.genealogy']],
-    ])->filter(fn ($t) => \Illuminate\Support\Facades\Route::has($t['route']));
+    ]))->filter(fn ($t) => \Illuminate\Support\Facades\Route::has($t['route']));
 
     // จุดชี้ของน้อง Eve โหมดสอน (data-tour) — ฝั่งร้านค้าใช้คีย์เดียวกับเมนูข้าง (จอไหนเห็นอันไหนก็ชี้อันนั้น)
     $nvmTabTour = $area === 'seller' ? [

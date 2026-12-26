@@ -21,7 +21,7 @@ use Tests\Feature\Rider\Fixtures\FakeDeliverableSource;
 use Tests\TestCase;
 
 /**
- * หน้าเว็บไรเดอร์ (ธีมโนวาเต็ม) (/user/rider/*) — ทุกหน้าเปิดได้จริงตามสถานะไรเดอร์ (ต้องใช้ MySQL รันบน CI)
+ * หน้าเว็บไรเดอร์ (ธีมโนวาเต็ม) (/rider/*) — ทุกหน้าเปิดได้จริงตามสถานะไรเดอร์ (ต้องใช้ MySQL รันบน CI)
  *
  * ครอบคลุม gap จาก audit 2026-09-25:
  *   - RIDER-07 / GAP-01 หน้าเว็บไรเดอร์ขาด view 6 หน้า (เปิดแล้ว 500) + ไม่มีเมนู
@@ -355,7 +355,7 @@ class RiderWebPagesTest extends TestCase
         $user = User::factory()->create(['role' => 'user']);
         $menus = collect(app(MenuService::class)->getMenuForRole('user', $user))->keyBy('id');
 
-        foreach (['rider' => '/user/rider', 'shipping-addresses' => '/shipping-addresses', 'taladsod' => '/taladsod', 'seller-apply' => '/user/seller-apply'] as $id => $path) {
+        foreach (['rider' => '/rider', 'shipping-addresses' => '/shipping-addresses', 'taladsod' => '/taladsod', 'seller-apply' => '/user/seller-apply'] as $id => $path) {
             $this->assertTrue($menus->has($id), "missing user menu {$id}");
             $this->assertStringEndsWith($path, (string) $menus[$id]['url']);
         }

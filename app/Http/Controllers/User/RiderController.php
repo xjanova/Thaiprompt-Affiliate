@@ -24,7 +24,7 @@ use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
- * หน้าเว็บไรเดอร์ /user/rider/* (session auth — ผู้ใช้ที่ล็อกอินเว็บ)
+ * หน้าเว็บไรเดอร์ /rider/* (session auth — ผู้ใช้ที่ล็อกอินเว็บ)
  *
  * (2026-10-13) owner ตัดสิน: "ไรเดอร์รับงานผ่านแอปเท่านั้น ในเว็บรับไม่ได้ แต่สมัครและใช้โปรไฟล์ได้"
  * - ทำได้บนเว็บ: สมัคร (กติกาเดียวกับแอป: RiderRegistrationRequest — ไม่ต้อง eKYC), ดูสถานะ, อัปโหลด/เปิดเอกสาร
@@ -73,12 +73,7 @@ class RiderController extends Controller
             return redirect()->route('user.rider.status');
         }
 
-        $activeJob = $rider->activeJob();
-        [$availableJobs, $availableReason] = $this->availableJobsPayload($rider, $activeJob);
-        $blockReason = $rider->acceptBlockReason();
-
-        return view('user.rider.dashboard', [
-            'rider' => $rider,
+        return view('user.rider.dashboard', array_merge($this->liveData($rider), [
             'riderData' => $this->riderPayload($rider),
             'stats' => [
                 'total_jobs' => (int) $rider->total_jobs,
@@ -89,17 +84,46 @@ class RiderController extends Controller
                 'rating' => round((float) $rider->rating, 2),
                 'rating_count' => (int) $rider->rating_count,
             ],
-            'activeJob' => $activeJob,
-            'activeJobData' => $activeJob?->toApiDetail($rider),
-            'todayEarnings' => $this->earnings->summary($rider, 'today'),
             'weekEarnings' => $this->earnings->summary($rider, 'week'),
-            // งานรอรับใกล้ตัว (เงื่อนไขเดียวกับหน้า "งาน" และแอป) — แสดงบนแดชบอร์ดพร้อมปุ่มรับงาน
-            'availableJobs' => $availableJobs,
-            'availableReason' => $availableReason,
-            'canAcceptJobs' => $blockReason === null,
-            'blockReason' => $blockReason,
             'recentJobs' => RiderJob::where('rider_id', $rider->id)->latest('id')->limit(10)->get(),
             'pageTitle' => 'แดชบอร์ดไรเดอร์',
+        ]));
+    }
+
+    /**
+     * ข้อมูลสดของแดชบอร์ด (user.rider.live) — หน้าเว็บถามเองทุก 30 วินาทีขณะเปิดดูอยู่
+     *
+     * ส่ง ?sig= ของรอบก่อนมา แล้วไม่มีอะไรเปลี่ยน → ไม่ส่ง HTML ซ้ำ (html = null)
+     * สถานะบัญชีเปลี่ยนจนดูแดชบอร์ดไม่ได้แล้ว → 409 ให้หน้าเว็บโหลดใหม่
+     */
+    public function live(Request $request): JsonResponse
+    {
+        $rider = $this->currentRider();
+
+        if (! $rider || ! in_array($rider->status, ['approved', 'suspended'], true)) {
+            return response()->json(['success' => false, 'code' => 'RIDER_STATUS_CHANGED', 'message' => 'สถานะบัญชีไรเดอร์เปลี่ยนแล้ว', 'data' => null], 409);
+        }
+
+        $data = $this->liveData($rider);
+        $status = view('user.rider.partials.dash-status', $data)->render();
+        $jobs = view('user.rider.partials.dash-jobs', $data)->render();
+        $signature = md5($status.$jobs);
+
+        return response()->json([
+            'success' => true,
+            'message' => '',
+            'data' => [
+                'signature' => $signature,
+                'html' => $request->query('sig') === $signature ? null : ['status' => $status, 'jobs' => $jobs],
+                'account_status' => (string) $rider->status,
+                'availability' => (string) $rider->availability,
+                'job_ids' => array_map(fn (array $job) => (int) $job['id'], $data['availableJobs']),
+                'today' => [
+                    'earnings' => (float) $data['todayEarnings']['gross_earnings'],
+                    'jobs' => (int) $data['todayEarnings']['completed_jobs'],
+                ],
+                'time' => now()->format('H:i'),
+            ],
         ]);
     }
 
@@ -631,6 +655,30 @@ class RiderController extends Controller
     // =====================================================
     // ภายใน
     // =====================================================
+
+    /**
+     * ส่วนของแดชบอร์ดที่เปลี่ยนตลอดวัน: สถานะรับงาน งานที่กำลังทำ งานใกล้ตัว รายได้วันนี้ (ใช้ทั้ง index และ live)
+     *
+     * @return array<string, mixed>
+     */
+    private function liveData(Rider $rider): array
+    {
+        $activeJob = $rider->activeJob();
+        // งานรอรับใกล้ตัว (เงื่อนไขเดียวกับหน้า "งาน" และแอป)
+        [$availableJobs, $availableReason] = $this->availableJobsPayload($rider, $activeJob);
+        $blockReason = $rider->acceptBlockReason();
+
+        return [
+            'rider' => $rider,
+            'activeJob' => $activeJob,
+            'activeJobData' => $activeJob?->toApiDetail($rider),
+            'todayEarnings' => $this->earnings->summary($rider, 'today'),
+            'availableJobs' => $availableJobs,
+            'availableReason' => $availableReason,
+            'canAcceptJobs' => $blockReason === null,
+            'blockReason' => $blockReason,
+        ];
+    }
 
     private function currentRider(): ?Rider
     {

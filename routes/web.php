@@ -641,6 +641,11 @@ Route::middleware(['auth', 'role:'.implode(',', CheckRole::MEMBER_ROLES)])->pref
     require __DIR__.'/user.php';
 });
 
+// แผงไรเดอร์ (/rider) — พื้นที่ของไรเดอร์ แยกจากหน้าสมาชิก
+Route::middleware(['auth', 'role:'.implode(',', CheckRole::MEMBER_ROLES)])->prefix('rider')->name('user.rider.')->group(function () {
+    require __DIR__.'/rider.php';
+});
+
 // Admin Routes (Protected by auth middleware and role check)
 Route::middleware(['auth', 'role:admin,super_admin', 'admin.counts'])->prefix('admin')->name('admin.')->group(function () {
     require __DIR__.'/admin.php';

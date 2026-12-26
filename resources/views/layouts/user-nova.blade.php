@@ -13,14 +13,14 @@
  | โหมดสะพาน V4 ($nvmV4Bridge — ส่งมาจาก layouts.user-v4):
  |   หน้าที่ยังเขียนด้วยคลาส tp-* ได้เปลือกนี้ + theme-v4.css + nova-v4-bridge.css (ทับตัวแปรสีเป็นโนวา)
  |
- | พื้นที่ ($nvmArea — 'user' ค่าเริ่มต้น / 'seller' ส่งมาจาก layouts.seller-v4 และ layouts.seller-nova):
+ | พื้นที่ ($nvmArea — 'user' ค่าเริ่มต้น / 'seller' ส่งมาจาก layouts.seller-v4 และ layouts.seller-nova / 'rider' จาก layouts.rider-nova):
  |   ฝั่งร้านค้าใช้เปลือกโนวาชุดเดียวกับสมาชิก แต่เมนูมาจาก config/menus.php['seller'], ปักหมุด namespace 'seller',
  |   แถบบน/แถบล่างชี้ route ของร้าน และน้อง Eve โหมดผู้ขาย
  --}}
 <!DOCTYPE html>
 @php
-    // พื้นที่ของเปลือก: สมาชิก (ค่าเริ่มต้น) หรือร้านค้า — ค่าอื่นถือเป็นสมาชิก
-    $nvmArea = ($nvmArea ?? 'user') === 'seller' ? 'seller' : 'user';
+    // พื้นที่ของเปลือก: สมาชิก (ค่าเริ่มต้น) ร้านค้า หรือไรเดอร์ — ค่าอื่นถือเป็นสมาชิก
+    $nvmArea = in_array($nvmArea ?? 'user', ['seller', 'rider'], true) ? $nvmArea : 'user';
     $nvmHtmlClass = trim((! empty($nvmV4Bridge) ? 'nvm-v4 ' : '').'nvm-area-'.$nvmArea);
 @endphp
 <html lang="th" class="{{ $nvmHtmlClass }}">
@@ -43,7 +43,7 @@
         $nvmBridgeVer = $nvmV4Bridge && is_file(public_path('theme-nova/nova-v4-bridge.css')) ? filemtime(public_path('theme-nova/nova-v4-bridge.css')) : 1;
     @endphp
 
-    <title>@yield('title', $nvmArea === 'seller' ? 'ร้านค้าของฉัน' : 'หน้าหลัก') · {{ config('app.brand_name', 'Thai Prompt') }}</title>
+    <title>@yield('title', match ($nvmArea) { 'seller' => 'ร้านค้าของฉัน', 'rider' => 'แผงไรเดอร์', default => 'หน้าหลัก' }) · {{ config('app.brand_name', 'Thai Prompt') }}</title>
 
     {{-- PWA / มือถือ --}}
     <meta name="mobile-web-app-capable" content="yes">
@@ -199,7 +199,8 @@
     {{-- 🤖 น้อง Eve ผู้ช่วย AI — ต้องวางก่อน @stack('scripts') เสมอ
          (วิดเจ็ตส่งสคริปต์ตัวเองผ่าน @push('scripts') ถ้าวางทีหลัง stack จะไม่ถูก render = ปุ่มขึ้นแต่กดไม่ทำงาน)
          mobileOffset=92 ยกพ้นแถบล่างมือถือ (nvm-tabbar สูง ~66px + ซุ้มกนก) --}}
-    <x-eve.widget :surface="$nvmArea" :mobile-offset="92" />
+    {{-- แผงไรเดอร์ใช้สวิตช์เปิด/ปิดน้อง Eve ชุดเดียวกับหน้าสมาชิก --}}
+    <x-eve.widget :surface="$nvmArea === 'rider' ? 'user' : $nvmArea" :mobile-offset="92" />
 
     {{-- 📲 ชวนติดตั้งแอป (ไม่โชว์ถ้าเปิดเป็นแอปอยู่แล้ว / อยู่ในเบราว์เซอร์ของ LINE-FB) --}}
     <x-pwa.install :bottom="92" />
