@@ -53,6 +53,15 @@
             ? ['bank', 'เงินประกัน', 'ok', $depComplete ? 'ครบแล้ว' : 'วางแล้ว '.round($depPct).'%', '#deposit']
             : ['bank', 'เงินประกัน', 'warn', 'วางแล้ว '.round($depPct).'%', '#deposit'];
     }
+    // 🎓 ไรเดอร์ใหม่ที่ยังไม่ผ่านคอร์สบังคับ (คนเดิมก่อนเปิดใช้ไม่เห็นไฟนี้)
+    $mustStudy = $rider->status === 'approved'
+        && app(\App\Services\Classroom\TrainingGate::class)->blocks($rider, \App\Models\ClassroomCourse::ROLE_RIDER);
+    // เงินประกันที่ยังขวางการเปิดรับงาน (เงื่อนไขเดียวกับ Rider::onlineBlockReason)
+    $depositTodo = $mustStudy && $depShow && ! $depComplete && (float) ($dep['per_bill'] ?? 0) <= 0
+        && app(\App\Services\DeliveryFeeCalculator::class)->boolSetting('rider.require_deposit') && ! $rider->hasDeposit();
+    if ($mustStudy) {
+        $lamps[] = ['award', 'เรียนและสอบ', 'warn', 'ยังไม่ผ่าน', '#training'];
+    }
     $lampsOff = count(array_filter($lamps, fn (array $lamp) => $lamp[2] !== 'ok'));
 
     // การ์ดตัวเลข: [ป้ายไทย, ป้ายอังกฤษ, ค่า, ภาพ, ข้อความท้าย, ลิงก์]
@@ -184,7 +193,7 @@
             </div>
             <a class="nvm-btn nvm-btn--line nvm-btn--sm" href="{{ route('user.tickets.create') }}">ติดต่อทีมงาน</a>
         </section>
-    @elseif($onlineBlock)
+    @elseif($onlineBlock && ! ($mustStudy && ($onlineBlock['code'] ?? '') === \App\Services\Classroom\TrainingGate::CODE))
         <section class="nvm-card nvm-alert" role="status" data-tour="rider.dashboard.alert">
             <span class="nvm-alert__ic"><svg class="nvm-ico"><use href="#nvm-i-info"/></svg></span>
             <div class="nvm-alert__txt">
@@ -201,6 +210,18 @@
                 <a class="nvm-btn nvm-btn--line nvm-btn--sm" href="{{ route('user.rider.documents') }}"><svg class="nvm-ico"><use href="#nvm-i-id"/></svg>ตรวจสอบเอกสาร</a>
             @endif
         </section>
+    @endif
+
+    @if($mustStudy)
+        <x-classroom.start-checklist role="rider" id="training" :user="$rider->user"
+            :steps="[
+                ['label' => 'ทีมงานอนุมัติใบสมัคร', 'sub' => 'อนุมัติแล้ว', 'done' => true],
+                ...(! empty($rd['kyc']['verified']) || $rider->kycRequiredToWork() ? [['label' => 'ยืนยันตัวตน (KYC)', 'sub' => ! empty($rd['kyc']['verified']) ? 'ผ่านแล้ว' : (($rd['kyc']['status'] ?? '') === 'pending' ? 'ทีมงานกำลังตรวจ' : 'ยังไม่ยืนยัน'),
+                    'done' => ! empty($rd['kyc']['verified']), 'wait' => ($rd['kyc']['status'] ?? '') === 'pending', 'href' => route('user.kyc.index'), 'cta' => ($rd['kyc']['status'] ?? '') === 'pending' ? 'ดูสถานะ' : 'ยืนยันตัวตน']] : []),
+                ['label' => 'ยินยอมแชร์ตำแหน่งระหว่างส่งงาน', 'sub' => $hasConsent ? 'ยินยอมแล้ว' : 'ทำครั้งเดียวก่อนรับงานแรก', 'done' => $hasConsent, 'href' => '#consent', 'cta' => 'ดูและยินยอม'],
+                ...($depositTodo ? [['label' => 'เงินประกันไรเดอร์', 'sub' => 'เลือกยอดหักต่อบิล หรือวางเงินประกัน', 'done' => false, 'href' => '#deposit', 'cta' => 'ไปเลือก']] : []),
+            ]"
+            :finish="['label' => 'เปิดรับงาน', 'sub' => 'ทำครบแล้วเปิดรับงานในแอปได้']" />
     @endif
 
     {{-- ── ความยินยอมแชร์ตำแหน่ง (ครั้งเดียว ก่อนรับงานแรก) ───────── --}}

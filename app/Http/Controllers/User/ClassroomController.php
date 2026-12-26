@@ -85,6 +85,8 @@ class ClassroomController extends Controller
             'catalog' => $catalog,
             'filters' => $filters,
             'hasGeneral' => ClassroomCourse::query()->active()->general()->exists(),
+            // 🎓 คอร์สที่บังคับสอบก่อนเปิดร้าน/รับงาน ขึ้นบนสุด แยกจากคอร์สที่เลือกเรียนเอง
+            'requiredRoles' => app(\App\Services\Classroom\TrainingGate::class)->pendingRoles($user),
             'pageTitle' => 'ห้องเรียน',
         ]);
     }
