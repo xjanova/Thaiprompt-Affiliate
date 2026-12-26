@@ -80,8 +80,8 @@ class EveStepGuide
         $plain = EveTextMatcher::plain($message);
         $question = EveTextMatcher::squash($plain);
 
-        // ถามถึงแอปโดยตรง → ใช้บทสอนของแอป (หน้าจอคนละแบบกับเว็บ)
-        $platform = preg_match('/(ในแอ[ปพ]|บนแอ[ปพ]|แอ[ปพ]มือถือ)/u', $message) === 1 ? 'app' : 'web';
+        // คุยอยู่ในแอป หรือถามถึงแอปโดยตรง → ใช้บทสอนของแอป (หน้าจอคนละแบบกับเว็บ)
+        $platform = EveAppMode::on() || preg_match('/(ในแอ[ปพ]|บนแอ[ปพ]|แอ[ปพ]มือถือ)/u', $message) === 1 ? 'app' : 'web';
         $tours = $this->tours->forPlatform($platform);
 
         $flats = [];

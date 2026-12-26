@@ -109,6 +109,8 @@ Route::prefix('v1')->middleware('throttle:api')->group(function () {
 
     // 🎓 บทสอนการใช้งานของน้อง Eve (public) — ดู routes/api_v1/eve_tours.php
     require __DIR__.'/api_v1/eve_tours.php';
+    // 🌸 คุยกับน้อง Eve (public · มี token = จำบทสนทนาให้)
+    require __DIR__.'/api_v1/eve_chat.php';
 
     // Register (public - for mobile app)
     Route::post('/register', [\App\Http\Controllers\Api\V1\MobileApiController::class, 'register'])

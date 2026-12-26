@@ -63,7 +63,7 @@ import {
   type ViewStyle,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useFocusEffect, usePathname, useSegments } from 'expo-router';
+import { router, useFocusEffect, usePathname, useSegments } from 'expo-router';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { loadEveTours, toursForScreen, type Tour, type TourStep } from '@/services/api/eveTourApi';
 import { minReadMs, onVoicePlaying, speak, stopSpeaking } from '@/services/eveVoice';
@@ -460,6 +460,9 @@ export function EveTourHost() {
   );
 }
 
+// หน้าแชทกับน้อง Eve: ปุ่มลอยจะบังข้อความ → อยู่บนหัวหน้าจอเสมอ
+const CHAT_SCREEN = 'eve';
+
 const isLauncherHidden = (screen: string) => HIDE_LAUNCHER_ON.some((x) => screen === x || screen.startsWith(x + '/'));
 
 /**
@@ -472,7 +475,7 @@ export function EveDockButton(props: { size?: number; style?: StyleProp<ViewStyl
 }
 
 function DockButton({ ctx, size = 40, style }: { ctx: Ctx; size?: number; style?: StyleProp<ViewStyle> }) {
-  const shown = useEveTourPrefs((p) => p.loaded && p.enabled && p.docked);
+  const shown = useEveTourPrefs((p) => p.loaded && p.enabled && (p.docked || ctx.screen === CHAT_SCREEN));
   const avatar = useEveTourPrefs((p) => p.avatar);
   const { registerDock } = ctx;
   // นับเฉพาะหัวของจอที่อยู่หน้าสุด — จอที่ค้างอยู่ข้างหลังไม่นับ
@@ -496,7 +499,7 @@ function EveTourLauncher() {
   const insets = useSafeAreaInsets();
   const { sheetOpen: open, setSheetOpen: setOpen } = ctx;
   const loaded = useEveTourPrefs((p) => p.loaded);
-  const docked = useEveTourPrefs((p) => p.docked);
+  const docked = useEveTourPrefs((p) => p.docked) || ctx.screen === CHAT_SCREEN;
   const setDocked = useEveTourPrefs((p) => p.setDocked);
   const enabled = useEveTourPrefs((p) => p.enabled);
   const setEnabled = useEveTourPrefs((p) => p.setEnabled);
@@ -579,13 +582,23 @@ function EveTourLauncher() {
                   : 'ไปที่หน้าสมัคร หน้าสินค้า ตะกร้า หน้าร้านค้า หรือหน้าไรเดอร์ แล้วกดปุ่ม สอน อีกครั้ง น้อง Eve จะพาทำทีละขั้นค่ะ'}
               </Text>
             )}
+            {ctx.screen !== CHAT_SCREEN && (
+              <Pressable
+                style={s.chat}
+                onPress={() => { setOpen(false); router.push('/eve' as never); }}
+                accessibilityRole="button"
+              >
+                <Text style={s.chatTxt}>คุยกับน้อง Eve</Text>
+                <Text style={s.chatSum}>พิมพ์ ส่งรูปหรือสลิป หรือพูดถามได้เลย</Text>
+              </Pressable>
+            )}
             <Pressable style={s.sheetClose} onPress={() => setOpen(false)}>
               <Text style={s.sheetCloseTxt}>ปิด</Text>
             </Pressable>
             <Pressable style={s.sheetOff} onPress={() => setAvatar(!avatar)} accessibilityRole="switch" accessibilityState={{ checked: avatar }}>
               <Text style={s.sheetOffTxt}>{avatar ? 'ซ่อนตัวน้อง Eve' : 'แสดงตัวน้อง Eve'}</Text>
             </Pressable>
-            {docked && (
+            {docked && ctx.screen !== CHAT_SCREEN && (
               <Pressable style={s.sheetOff} onPress={() => { setOpen(false); setDocked(false); }} accessibilityRole="button">
                 <Text style={s.sheetOffTxt}>ให้น้อง Eve ลอยข้างจอเหมือนเดิม</Text>
               </Pressable>
@@ -1066,6 +1079,9 @@ const s = StyleSheet.create({
   topic: { borderWidth: 1, borderColor: '#e2d7f7', borderRadius: 12, padding: 12, backgroundColor: '#fff' },
   topicTitle: { color: C.ink, fontWeight: '700', fontSize: 14 },
   topicSum: { color: C.muted, fontSize: 12.5, marginTop: 2 },
+  chat: { borderRadius: 12, padding: 12, backgroundColor: C.purple, alignItems: 'center' },
+  chatTxt: { color: '#fff', fontWeight: '800', fontSize: 15 },
+  chatSum: { color: '#fff', fontSize: 12.5, marginTop: 2 },
   sheetClose: { alignSelf: 'center', paddingVertical: 10, paddingHorizontal: 24 },
   sheetCloseTxt: { color: C.muted, fontWeight: '700' },
   tapNote: { color: C.hintInk, fontSize: 12, fontWeight: '700', maxWidth: 150, textAlign: 'right' },
