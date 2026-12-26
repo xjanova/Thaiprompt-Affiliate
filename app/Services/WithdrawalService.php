@@ -15,6 +15,7 @@ use App\Support\Wallet\PayoutRound;
 use Exception;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Storage;
 
 class WithdrawalService
 {
@@ -647,27 +648,36 @@ class WithdrawalService
                 $slipPath = $result['path'];
             }
 
-            $request->update([
-                'status' => 'completed',
-                'transfer_slip' => $slipPath,
-                'transfer_note' => $transferNote,
-                'transfer_completed_at' => now(),
-            ]);
+            try {
+                $request->update([
+                    'status' => 'completed',
+                    'transfer_slip' => $slipPath,
+                    'transfer_note' => $transferNote,
+                    'transfer_completed_at' => now(),
+                ]);
 
-            // 🧾 ค่าธรรมเนียม/ภาษีที่หักไว้ → ลงบัญชีระบบ (transaction เดียวกับการปิดคำขอ)
-            app(WalletFeeLedger::class)->recordWithdrawal($request);
+                // 🧾 ค่าธรรมเนียม/ภาษีที่หักไว้ → ลงบัญชีระบบ (transaction เดียวกับการปิดคำขอ)
+                app(WalletFeeLedger::class)->recordWithdrawal($request);
 
-            // Notify user
-            $this->notificationService->notifyWithdrawalCompleted($request->user, $request);
+                // Notify user
+                $this->notificationService->notifyWithdrawalCompleted($request->user, $request);
 
-            // Log action
-            $this->walletService->logAction(
-                $request->wallet,
-                'transaction_success',
-                "Withdrawal completed: {$request->request_id}",
-                'info',
-                ['request_id' => $request->id, 'admin_id' => $admin->id]
-            );
+                // Log action
+                $this->walletService->logAction(
+                    $request->wallet,
+                    'transaction_success',
+                    "Withdrawal completed: {$request->request_id}",
+                    'info',
+                    ['request_id' => $request->id, 'admin_id' => $admin->id]
+                );
+            } catch (\Throwable $e) {
+                // rollback คืนได้แค่ฐานข้อมูล — ลบไฟล์สลิปเอง ไม่ให้ค้างบน disk public (แอดมินแนบใหม่ตอนกดอีกครั้ง)
+                if ($slipPath) {
+                    rescue(fn () => Storage::disk('public')->delete($slipPath));
+                }
+
+                throw $e;
+            }
         });
     }
 
