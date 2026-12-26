@@ -2,15 +2,14 @@
 
 namespace Tests\Feature\AdminApp;
 
-use App\Console\Commands\AdminAppPushAlerts;
 use App\Models\AdminPushToken;
+use App\Models\AdminWorkAlert;
 use App\Models\FortuneReading;
 use App\Services\Fcm\FcmHttpV1Client;
 use App\Services\Fcm\FcmSendResult;
 use App\Services\FcmNotificationService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request as HttpRequest;
-use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Mockery;
 use PHPUnit\Framework\Attributes\Group;
@@ -18,7 +17,8 @@ use Tests\Concerns\BuildsAdminAppWorld;
 use Tests\TestCase;
 
 /**
- * 🔔 (v3) แจ้งเตือนแอปแอดมิน
+ * 🔔 (v3) แจ้งเตือนแอปแอดมิน — ลงทะเบียนเครื่อง + แอปรุ่นเก่า (alarm_version = 0) ยังได้แจ้งเตือนธรรมดาเหมือนเดิม
+ * เสียงเตือน 1 นาทีของแอปรุ่นใหม่อยู่ใน AdminAppWorkAlarmTest
  *
  *   - devices/push-token ลงทะเบียน/ถอน · ไม่คืน token ใน JSON · 1 token = 1 แถว
  *   - ออกจากระบบ = ลบ token ของเครื่องนั้น · ออกทุกเครื่อง = ลบทั้งหมดของแอดมินคนนั้น
@@ -38,8 +38,6 @@ class AdminAppPushNotificationsTest extends TestCase
     protected function tearDown(): void
     {
         $this->tearDownAdminAppWorld();
-        Cache::forget(AdminAppPushAlerts::SNAPSHOT_KEY);
-        Cache::forget(AdminAppPushAlerts::NOTIFIED_KEY);
 
         parent::tearDown();
     }
@@ -121,7 +119,7 @@ class AdminAppPushNotificationsTest extends TestCase
         $this->makeReading(['conversation_status' => FortuneReading::STATUS_PENDING_PAYMENT, 'amount_paid' => 39.21, 'slip_received_at' => now()->subMinutes(3)]);
         $this->artisan('admin-app:push-alerts')->assertSuccessful();
         $this->assertSame([], $sends);
-        $this->assertSame(1, Cache::get(AdminAppPushAlerts::SNAPSHOT_KEY)['bills_awaiting']);
+        $this->assertSame(1, $this->queuedCount('bills_awaiting'));
 
         // ไม่มีอะไรเปลี่ยน → ไม่ส่ง
         $this->artisan('admin-app:push-alerts')->assertSuccessful();
@@ -133,7 +131,7 @@ class AdminAppPushNotificationsTest extends TestCase
 
         $this->assertCount(2, $sends);
         $this->assertSame(['type' => 'bills_awaiting', 'route' => '/work?tab=bills', 'count' => '2'], $sends[0]['data']);
-        $this->assertSame('🧾 บิลรอตรวจการโอน', $sends[0]['notification']['title']);
+        $this->assertSame('🧾 บิลดูดวงรอตรวจการโอน', $sends[0]['notification']['title']);
         $this->assertStringContainsString('2 บิล', $sends[0]['notification']['body']);
         $this->assertNotNull(AdminPushToken::query()->find($good->id));
         $this->assertNull(AdminPushToken::query()->find($dead->id), 'UNREGISTERED → ลบ token');
@@ -143,7 +141,7 @@ class AdminAppPushNotificationsTest extends TestCase
         $sends = [];
         $this->artisan('admin-app:push-alerts')->assertSuccessful();
         $this->assertSame([], $sends);
-        $this->assertSame(0, Cache::get(AdminAppPushAlerts::SNAPSHOT_KEY)['bills_awaiting']);
+        $this->assertSame(0, $this->queuedCount('bills_awaiting'));
     }
 
     public function test_push_alerts_are_silent_without_firebase_credentials_or_devices(): void
@@ -155,7 +153,7 @@ class AdminAppPushNotificationsTest extends TestCase
 
         AdminPushToken::query()->create(['user_id' => $this->makeAdmin()->id, 'token' => self::TOKEN_A, 'platform' => 'android']);
         $this->artisan('admin-app:push-alerts')->assertSuccessful();
-        $this->assertNull(Cache::get(AdminAppPushAlerts::SNAPSHOT_KEY));
+        $this->assertSame(0, AdminWorkAlert::query()->count());
 
         // มี credentials แต่ไม่มีเครื่องลงทะเบียน → ไม่คำนวณ ล้างฐานทิ้ง
         $fcm2 = Mockery::mock(FcmHttpV1Client::class);
@@ -163,9 +161,9 @@ class AdminAppPushNotificationsTest extends TestCase
         $fcm2->shouldNotReceive('send');
         $this->app->instance(FcmHttpV1Client::class, $fcm2);
         AdminPushToken::query()->delete();
-        Cache::put(AdminAppPushAlerts::SNAPSHOT_KEY, ['bills_awaiting' => 5], 60);
+        AdminWorkAlert::query()->create(['type' => 'bills_awaiting', 'item_count' => 5]);
         $this->artisan('admin-app:push-alerts')->assertSuccessful();
-        $this->assertNull(Cache::get(AdminAppPushAlerts::SNAPSHOT_KEY));
+        $this->assertSame(0, AdminWorkAlert::query()->count());
     }
 
     /**
@@ -205,7 +203,7 @@ class AdminAppPushNotificationsTest extends TestCase
     }
 
     /**
-     * (v3 จับผี P2) กันแจ้งกระพริบ — แจ้งเมื่อสูงกว่าจำนวนที่แจ้งล่าสุด + คูลดาวน์ 15 นาทีต่อกล่อง · ลงถึง 0 = รีเซ็ต
+     * (v3 จับผี P2) กันแจ้งกระพริบ — งานที่หลุดจากคิวแล้วกลับมาภายใน 30 นาทีคืองานเดิม · งานธรรมดาห่างกันอย่างน้อย 15 นาที
      */
     public function test_push_alerts_do_not_flap(): void
     {
@@ -216,33 +214,28 @@ class AdminAppPushNotificationsTest extends TestCase
 
         $bill = $this->makeReading(['conversation_status' => FortuneReading::STATUS_PENDING_PAYMENT, 'amount_paid' => 39.51, 'slip_received_at' => now()]);
         $this->artisan('admin-app:push-alerts')->assertSuccessful();
-        $this->assertCount(1, $sends, '0 → 1 แจ้ง');
+        $this->assertCount(1, $sends, 'บิลใหม่ → แจ้ง');
 
-        // ตรวจเสร็จ (0) → รีเซ็ต · มีบิลใหม่อีกใบภายในคูลดาวน์ → ยังไม่แจ้ง
+        // บิลใบเดิมสลับออก/เข้าคิว → ไม่แจ้งซ้ำ
+        foreach ([null, now(), null, now()] as $slipAt) {
+            $bill->forceFill(['slip_received_at' => $slipAt])->save();
+            $this->travel(2)->minutes();
+            $this->artisan('admin-app:push-alerts')->assertSuccessful();
+        }
+        $this->assertCount(1, $sends);
+
+        // บิลอีกใบ → แจ้ง (งานใหม่จริง แม้จำนวนในคิวเท่าเดิม)
         $bill->forceFill(['slip_received_at' => null])->save();
-        $this->artisan('admin-app:push-alerts')->assertSuccessful();
-        $this->travel(4)->minutes();
         $this->makeReading(['facebook_user_id' => '61550000002201', 'platform_user_id' => '61550000002201',
             'conversation_status' => FortuneReading::STATUS_PENDING_PAYMENT, 'amount_paid' => 39.52, 'slip_received_at' => now()]);
         $this->artisan('admin-app:push-alerts')->assertSuccessful();
-        $this->assertCount(1, $sends, 'ยังอยู่ในคูลดาวน์ 15 นาที');
-
-        // พ้นคูลดาวน์แล้วยังค้าง (1 > 0 ที่รีเซ็ตไว้) → แจ้ง
-        $this->travel(12)->minutes();
-        $this->artisan('admin-app:push-alerts')->assertSuccessful();
         $this->assertCount(2, $sends);
+        $this->assertSame('1', $sends[1]['data']['count']);
 
-        // จำนวนเท่าเดิม (ไม่สูงกว่าที่แจ้งล่าสุด) → ไม่แจ้ง แม้พ้นคูลดาวน์แล้ว
+        // ค้างต่อโดยไม่มีของใหม่ → แอปรุ่นเก่าไม่โดนเตือนซ้ำ
         $this->travel(20)->minutes();
         $this->artisan('admin-app:push-alerts')->assertSuccessful();
         $this->assertCount(2, $sends);
-
-        // สูงกว่าที่แจ้งล่าสุด + พ้นคูลดาวน์ → แจ้ง
-        $this->makeReading(['facebook_user_id' => '61550000002202', 'platform_user_id' => '61550000002202',
-            'conversation_status' => FortuneReading::STATUS_PENDING_PAYMENT, 'amount_paid' => 39.53, 'slip_received_at' => now()]);
-        $this->artisan('admin-app:push-alerts')->assertSuccessful();
-        $this->assertCount(3, $sends);
-        $this->assertSame('2', $sends[2]['data']['count']);
     }
 
     /**
@@ -258,7 +251,12 @@ class AdminAppPushNotificationsTest extends TestCase
         $this->mock(FcmNotificationService::class, fn ($m) => $m->shouldReceive('isEnabled')->andReturn(false));
 
         $this->artisan('admin-app:push-alerts')->assertSuccessful();
-        $this->assertNull(Cache::get(AdminAppPushAlerts::SNAPSHOT_KEY));
+        $this->assertSame(0, AdminWorkAlert::query()->count());
+    }
+
+    private function queuedCount(string $type): int
+    {
+        return (int) AdminWorkAlert::query()->where('type', $type)->value('item_count');
     }
 
     public function test_command_is_scheduled_every_two_minutes_without_overlap(): void

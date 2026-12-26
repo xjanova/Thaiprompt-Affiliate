@@ -17,6 +17,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property string $platform android | ios | web
  * @property string|null $device_id
  * @property string|null $app_version
+ * @property int $alarm_version 0 = แอปรุ่นเก่า (แจ้งเตือนธรรมดา) · 1 ขึ้นไป = ดังแบบนาฬิกาปลุกได้
  * @property \Carbon\Carbon|null $created_at
  * @property \Carbon\Carbon|null $updated_at
  */
@@ -41,6 +42,7 @@ class AdminPushToken extends Model
         'platform',
         'device_id',
         'app_version',
+        'alarm_version',
     ];
 
     /**
@@ -60,6 +62,7 @@ class AdminPushToken extends Model
     protected $casts = [
         'user_id' => 'integer',
         'access_token_id' => 'integer',
+        'alarm_version' => 'integer',
     ];
 
     /**
