@@ -42,6 +42,7 @@
  *   - handover_arrived / handover_auto_release_scheduled {source, order_id} → หน้ารับของ /handover/{source}/{id}
  *   - handover_completed / handover_resolved  → ผู้ซื้อ: หน้าออเดอร์ · ไรเดอร์: หน้างาน · ร้าน: หน้าออเดอร์ของร้าน
  *   - handover_disputed (แอดมิน)              → ไม่มีหน้าในแอป (ใช้ data.url ถ้าปลอดภัย)
+ *   - pos_payment_request {token}             → /pos-pay?token= (ร้านขอให้จ่ายจากเครื่อง POS · token ผิดรูปแบบ = ไม่พาไป)
  *   - 🔊 rider_nearby {role, source, order_id, job_id} → ไรเดอร์ใกล้/ถึง: ร้าน → ออเดอร์ร้าน · ผู้ซื้อ → หน้าออเดอร์ · ไรเดอร์ → หน้างาน
  *   - 🔊 handover_nearby (ผู้ซื้อ)             → ไรเดอร์ถึงแล้ว งานส่งมอบด้วยรหัส → หน้ารับของ /handover/{source}/{id}
  * แจ้งเตือนเรื่องเงิน / ร้าน / เขต (2026-12-24) — server แนบแค่ลิงก์หน้าเว็บ แอปจึงเลือกหน้าในแอปเอง
@@ -55,6 +56,7 @@
  */
 
 import { isAllowedInternalRoute } from './linking';
+import { parsePosToken, posPayPath } from './posQr';
 
 type PushData = Record<string, unknown>;
 
@@ -377,6 +379,11 @@ export const routeForNotification = (data: PushData | null | undefined): string 
       // ตั๋วบนเว็บไม่มีหน้าในแอป (openNotificationTarget เปิดเว็บให้) · ที่เหลือ = ตั๋วของแอป (SupportTicket)
       path = websitePathForNotification(data) ? '/notifications' : '/support';
       break;
+    case 'pos_payment_request': {
+      const token = parsePosToken(data.token);
+      path = token ? posPayPath(token) : null;
+      break;
+    }
     case 'service_provider_approved':
     case 'service_provider_rejected':
       // ผลสมัครเป็นช่าง (data.provider_id) → หน้าหลักช่าง (โหลดสถานะล่าสุดเอง)

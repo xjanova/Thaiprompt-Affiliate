@@ -35,6 +35,7 @@ import { useAuthStore } from '@/stores/authStore';
 import { getWallet, lookupWalletAddress, transferMoney } from '@/services/api';
 import { newIdempotencyKey } from '@/services/api/client';
 import { formatCurrency } from '@/constants';
+import { isPosQr, parsePosToken, posPayPath } from '@/utils/posQr';
 import { roundSatang, toMoney, transferFee, type TransferPolicy } from '@/utils/walletMath';
 import { Button3D, Card3D, GlassIconButton, Icon, IconButton, Screen, type IconName } from '@/components/ui';
 import { ActionBar, InfoRow, MoneyInput, MoneyText, NavyCard } from '@/components/wallet/WalletKit';
@@ -111,6 +112,7 @@ function WalletTransferContent() {
   const [isLookingUp, setIsLookingUp] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [lookupError, setLookupError] = useState<string | null>(null);
+  const scanHandledRef = useRef(false);
   /** Idempotency-Key ต่อ (ผู้รับ, ยอด, หมายเหตุ) — กดซ้ำหลังเน็ตหลุดใช้คีย์เดิม เงินไม่ออกสองรอบ */
   const idempotencyRef = useRef<{ signature: string; key: string } | null>(null);
 
@@ -196,7 +198,20 @@ function WalletTransferContent() {
 
   // จัดการ QR scan
   const handleBarCodeScanned = ({ data }: { data: string }) => {
+    // กล้องยิงซ้ำหลายครั้งก่อน modal ปิด → รับครั้งแรกครั้งเดียว
+    if (scanHandledRef.current) return;
+    scanHandledRef.current = true;
     setShowScanner(false);
+    // QR ชำระเงินจากเครื่อง POS ของร้าน (TPPOS1.{token}) → หน้าจ่ายคำขอจากร้าน ไม่ใช่ wallet address
+    if (isPosQr(data)) {
+      const posToken = parsePosToken(data);
+      if (posToken) {
+        router.push(posPayPath(posToken) as never);
+      } else {
+        Alert.alert('QR ไม่ถูกต้อง', 'QR ชำระเงินของร้านนี้อ่านไม่ได้ ขอให้ร้านสร้าง QR ใหม่นะ');
+      }
+      return;
+    }
     setWalletAddress(data);
     lookupRecipient(data);
   };
@@ -210,6 +225,7 @@ function WalletTransferContent() {
         return;
       }
     }
+    scanHandledRef.current = false;
     setShowScanner(true);
   };
 
