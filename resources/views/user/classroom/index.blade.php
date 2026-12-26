@@ -74,6 +74,10 @@
     </section>
 @endif
 
+@foreach($requiredRoles as $requiredRole)
+    <x-classroom.start-checklist :role="$requiredRole" :title="$requiredRole === 'rider' ? 'คอร์สที่ต้องสอบผ่านก่อนรับงานไรเดอร์' : 'คอร์สที่ต้องสอบผ่านก่อนเปิดร้าน'" />
+@endforeach
+
 {{-- สรุปผู้เรียน (XP ใช้จัดอันดับ/เลเวลเท่านั้น ไม่ใช่เงิน) --}}
 @include('user.classroom.partials.stats', ['summary' => $summary])
 

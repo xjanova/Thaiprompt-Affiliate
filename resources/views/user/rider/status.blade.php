@@ -2,7 +2,7 @@
     ติดตามสถานะการสมัครไรเดอร์ (user.rider.status) — ธีมโนวาเต็ม
     Controller: User\RiderController@status (อนุมัติแล้ว → แดชบอร์ด)
     ตัวแปร: rider, riderData, documents [{type,label,uploaded,required,url}], missingDocuments, missingDocumentLabels,
-            canReapply, needsKyc, needsPdpa, kycVerified, kycPending, pageTitle
+            canReapply, needsKyc, needsPdpa, kycVerified, kycPending, mustStudy (ติดด่านสอบ), pageTitle
 --}}
 @extends('layouts.rider-nova')
 
@@ -36,7 +36,7 @@
     ];
     $cur = $statusMap[$rider->status] ?? $statusMap['pending'];
 
-    // ขั้นตอนการสมัคร 5 ขั้น
+    // ขั้นตอนการสมัคร
     $steps = [
         ['label' => 'ส่งใบสมัคร', 'state' => 'done', 'sub' => $ui::date($rider->created_at, false)],
         ['label' => 'อัปโหลดเอกสาร', 'state' => $docsComplete ? 'done' : 'current', 'sub' => $docsComplete ? 'ครบแล้ว' : 'ยังขาด '.count($missingDocuments).' รายการ'],
@@ -52,6 +52,10 @@
         }, 'sub' => $cur['label']],
         ['label' => 'เริ่มรับงาน', 'state' => $rider->status === 'approved' ? 'done' : 'todo', 'sub' => null],
     ];
+    // 🎓 ไรเดอร์ใหม่ต้องสอบผ่านคอร์สไรเดอร์ก่อนรับงาน (ทำได้เลย ไม่ต้องรอทีมงาน)
+    if ($mustStudy) {
+        array_splice($steps, 4, 0, [['label' => 'เรียนและสอบ', 'state' => 'current', 'sub' => 'เริ่มได้เลย']]);
+    }
 @endphp
 
 @section('content')
@@ -93,8 +97,19 @@
         </div>
     </section>
 
+    {{-- ── ไรเดอร์ใหม่ที่ต้องสอบ: รวมทุกอย่างที่เหลือไว้การ์ดเดียว (แทนกล่องยืนยันตัวตน/PDPA ด้านล่าง) ── --}}
+    @if($mustStudy)
+        <x-classroom.start-checklist role="rider" :user="$rider->user"
+            :steps="[
+                ['label' => 'ส่งเอกสารให้ครบ', 'sub' => $docsComplete ? 'ครบแล้ว' : 'ยังขาด '.$missingDocumentLabels, 'done' => $docsComplete, 'href' => route('user.rider.documents'), 'cta' => 'อัปโหลด'],
+                ...($kycVerified || $needsKyc ? [['label' => 'ยืนยันตัวตน (KYC)', 'sub' => $kycVerified ? 'ผ่านแล้ว' : ($kycPending ? 'ทีมงานกำลังตรวจ' : 'ยังไม่ยืนยัน'), 'done' => $kycVerified, 'wait' => $kycPending, 'href' => route('user.kyc.index'), 'cta' => $kycPending ? 'ดูสถานะ' : 'ยืนยันตัวตน']] : []),
+                ...($needsPdpa ? [['label' => 'ยินยอม PDPA', 'sub' => 'เปิดใบสมัคร ติ๊กยินยอม แล้วส่งอีกครั้ง ข้อมูลเดิมยังอยู่', 'done' => false, 'href' => route('user.rider.register'), 'cta' => 'เปิดใบสมัคร']] : []),
+            ]"
+            :finish="['label' => 'เริ่มรับงาน', 'sub' => 'เมื่อทีมงานอนุมัติใบสมัครแล้ว ระหว่างรอเรียนและสอบไว้ก่อนได้']" />
+    @endif
+
     {{-- ── ยังอนุมัติไม่ได้เพราะผู้สมัครต้องทำเอง: ยืนยันตัวตน / ยินยอม PDPA ── --}}
-    @if($needsKyc)
+    @if($needsKyc && ! $mustStudy)
         <section class="nvm-card nvm-alert" role="status" data-tour="signup.rider-status.kyc">
             <span class="nvm-alert__ic"><svg class="nvm-ico"><use href="#nvm-i-id"/></svg></span>
             <div class="nvm-alert__txt">
@@ -109,7 +124,7 @@
             <x-ekyc-verify-actions :user="$rider->user" />
         </section>
     @endif
-    @if($needsPdpa)
+    @if($needsPdpa && ! $mustStudy)
         <section class="nvm-card nvm-alert" role="status" data-tour="signup.rider-status.pdpa">
             <span class="nvm-alert__ic"><svg class="nvm-ico"><use href="#nvm-i-info"/></svg></span>
             <div class="nvm-alert__txt">

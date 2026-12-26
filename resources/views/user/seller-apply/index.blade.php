@@ -1,6 +1,7 @@
 {{--
  | สมัครเปิดร้าน e-commerce (สมาชิกทั่วไป) — SELLER-07 · ธีมโนวาเต็ม
- | ตัวแปร: $user, $store (VendorStore|null), $state (can_apply|pending|rejected|approved|seller|role_not_eligible), $kycApproved (bool)
+ | ตัวแปร: $user, $store (VendorStore|null), $state (can_apply|pending|rejected|approved|seller|role_not_eligible), $kycApproved (bool),
+ |          $mustStudy (bool — ติดด่านสอบ), $requiredCourse (array|null — คอร์สที่บังคับ), $autoApprove (bool)
  | ฟอร์ม POST → route('user.seller-apply.store') — ชื่อช่องต้องตรงกับ SellerApplicationService::rules()
  --}}
 @extends('layouts.user-nova')
@@ -15,7 +16,7 @@
 
     $pill = match ($state) {
         'seller', 'approved' => ['ok', 'check', 'คุณเป็นผู้ขายแล้ว'],
-        'pending' => ['warn', 'clock', 'รอทีมงานตรวจสอบ'],
+        'pending' => $mustStudy ? ['warn', 'info', 'เหลือเรียนและสอบ'] : ['warn', 'clock', 'รอทีมงานตรวจสอบ'],
         'rejected' => ['bad', 'x', 'คำขอครั้งก่อนยังไม่ผ่าน'],
         'role_not_eligible' => ['glass', 'info', 'บัญชีประเภทนี้สมัครเองไม่ได้'],
         default => ['glass', 'store', 'ยังไม่ได้ยื่นคำขอ'],
@@ -60,6 +61,16 @@
             <a class="nvm-btn nvm-btn--gold nvm-gap-t" href="{{ route('seller.onboarding.index') }}"><svg class="nvm-ico"><use href="#nvm-i-store"/></svg>ไปหลังร้าน</a>
         @endif
     </section>
+@elseif($state === 'pending' && $mustStudy)
+    <x-classroom.start-checklist role="seller" data-tour="signup.seller-apply.result"
+        :steps="[
+            ['label' => 'ส่งคำขอเปิดร้าน', 'sub' => $store->store_name.' ส่งเมื่อ '.($store->updated_at?->format('d/m/Y H:i') ?? '-'), 'done' => true],
+            ['label' => 'ยืนยันตัวตน (KYC)', 'sub' => $kycApproved ? 'ผ่านแล้ว' : ($user->isKycPending() ? 'ทีมงานกำลังตรวจ' : 'ต้องผ่านก่อนจึงจะลงสินค้าได้'),
+                'done' => $kycApproved, 'wait' => $user->isKycPending(), 'href' => route('user.kyc.index'), 'cta' => $user->isKycPending() ? 'ดูสถานะ' : 'ยืนยันตัวตน'],
+        ]"
+        :finish="$autoApprove || $kycApproved
+            ? ['label' => 'ร้านได้รับอนุมัติ', 'sub' => 'สอบผ่านแล้วระบบอนุมัติให้ทันที ไม่ต้องรอทีมงาน']
+            : ['label' => 'ทีมงานอนุมัติร้าน', 'sub' => 'สอบผ่านแล้วทีมงานจะตรวจ และแจ้งผลทางการแจ้งเตือน']" />
 @elseif($state === 'pending')
     <section class="nvm-card nvm-box" aria-labelledby="nvm-um-sa-wait" data-tour="signup.seller-apply.result">
         <div class="nvm-status is-warn">
@@ -214,12 +225,18 @@
         <aside class="nvm-card nvm-box" aria-labelledby="nvm-um-sa-how" data-tour="signup.seller-apply.how">
             <div class="nvm-sec-h"><div><small class="nvm-latin">How it works</small><h2 id="nvm-um-sa-how">ขั้นตอนหลังส่งคำขอ</h2></div></div>
             <ol class="nvm-steps">
-                <li>ทีมงานตรวจสอบข้อมูลร้านของคุณ</li>
-                <li>อนุมัติ แล้วแจ้งผลผ่านการแจ้งเตือน</li>
-                <li>ยืนยันตัวตน (KYC) ที่หลังร้าน</li>
+                @if($requiredCourse)
+                    <li>เรียนและสอบผ่าน 1 คอร์ส <a class="nvm-link" href="{{ route('user.classroom.course', $requiredCourse['id']) }}">{{ $requiredCourse['title'] }}</a> ({{ $requiredCourse['lesson_count'] }} บท เรียนฟรี)</li>
+                    <li>ยืนยันตัวตน (KYC)</li>
+                    <li>{{ $autoApprove ? 'ระบบอนุมัติร้านให้ทันที' : 'ร้านได้รับอนุมัติ แล้วแจ้งผลผ่านการแจ้งเตือน' }}</li>
+                @else
+                    <li>ทีมงานตรวจสอบข้อมูลร้านของคุณ</li>
+                    <li>อนุมัติ แล้วแจ้งผลผ่านการแจ้งเตือน</li>
+                    <li>ยืนยันตัวตน (KYC) ที่หลังร้าน</li>
+                @endif
                 <li>เริ่มลงสินค้าและเปิดขายได้เลย</li>
             </ol>
-            @unless($kycApproved)
+            @unless($kycApproved || $requiredCourse)
                 <p class="nvm-note"><svg class="nvm-ico"><use href="#nvm-i-id"/></svg><span>ผ่าน KYC แล้วร้านได้รับอนุมัติทันที ยืนยันตัวตนได้ที่ <a class="nvm-link" href="{{ route('user.kyc.index') }}">หน้า KYC</a></span></p>
             @endunless
         </aside>

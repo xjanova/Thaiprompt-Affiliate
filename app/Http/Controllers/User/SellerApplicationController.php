@@ -3,7 +3,9 @@
 namespace App\Http\Controllers\User;
 
 use App\Http\Controllers\Controller;
+use App\Models\ClassroomCourse;
 use App\Models\User;
+use App\Services\Classroom\TrainingGate;
 use App\Services\Seller\SellerApplicationService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -41,12 +43,17 @@ class SellerApplicationController extends Controller
         /** @var User $user */
         $user = Auth::user();
         $store = $this->applications->latestStore($user);
+        $training = app(TrainingGate::class);
 
         return view('user.seller-apply.index', [
             'user' => $user,
             'store' => $store,
             'state' => $this->applications->stateFor($user, $store),
             'kycApproved' => $user->kyc_status === 'approved',
+            // 🎓 ร้านที่ยื่นแล้วแต่ยังติดด่านสอบ / คอร์สที่จะต้องเรียน (บอกตั้งแต่ก่อนยื่น)
+            'mustStudy' => $store !== null && $training->blocks($store, ClassroomCourse::ROLE_SELLER),
+            'requiredCourse' => $training->requirementFor($user, ClassroomCourse::ROLE_SELLER),
+            'autoApprove' => $this->applications->autoApproveEnabled(),
         ]);
     }
 
@@ -81,6 +88,13 @@ class SellerApplicationController extends Controller
                 ->with('success', ! empty($result['kyc_approved'])
                     ? 'เปิดร้านเรียบร้อยแล้ว 🎉 เริ่มลงสินค้าได้เลย'
                     : 'เปิดร้านเรียบร้อยแล้ว 🎉 ยืนยันตัวตน (KYC) แล้วเริ่มลงสินค้าได้เลย');
+        }
+
+        // 🎓 ยังสอบไม่ผ่าน = บอกให้ไปสอบ ไม่ใช่ให้รอทีมงานเฉย ๆ (ข้อความเดียวกับแอป)
+        $training = app(TrainingGate::class);
+        if ($training->blocks($result['store'], ClassroomCourse::ROLE_SELLER)) {
+            return redirect()->route('user.seller-apply.index')
+                ->with('success', 'ส่งคำขอเปิดร้านเรียบร้อย '.$training->message(ClassroomCourse::ROLE_SELLER));
         }
 
         return redirect()->route('user.seller-apply.index')

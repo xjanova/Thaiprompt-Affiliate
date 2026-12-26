@@ -4,6 +4,10 @@ namespace App\Services\Classroom;
 
 use App\Models\ClassroomCertification;
 use App\Models\ClassroomCourse;
+use App\Models\FreshMarketSeller;
+use App\Models\Rider;
+use App\Models\User;
+use App\Models\VendorStore;
 use Illuminate\Database\Eloquent\Model;
 
 /**
@@ -49,6 +53,49 @@ class TrainingGate
         $then = $role === ClassroomCourse::ROLE_RIDER ? 'เปิดรับงาน' : 'เปิดร้าน';
 
         return 'กรุณาเข้าห้องเรียน เรียนและสอบผ่านคอร์ส "'.$title.'" ก่อน จึงจะ'.$then.'ได้';
+    }
+
+    /**
+     * คอร์สเดียวที่คนใหม่ของบทบาทนี้ต้องสอบผ่าน + ความคืบหน้าของผู้ใช้ (ใช้แสดง "เหลืออะไรบ้าง" บนเว็บ)
+     *
+     * @return array<string, mixed>|null ข้อมูลจาก ClassroomPresenter::courseDetail · null = ไม่บังคับ หรือสอบผ่านแล้ว
+     */
+    public function requirementFor(?User $user, string $role): ?array
+    {
+        if ($user === null || ! config('classroom.gate.enabled')) {
+            return null;
+        }
+
+        $course = $this->passableCourse($role);
+        if ($course === null) {
+            return null;
+        }
+
+        $detail = app(ClassroomPresenter::class)->courseDetail($user, $course);
+
+        return $detail['certified'] ? null : $detail;
+    }
+
+    /**
+     * บทบาทที่ผู้ใช้สมัครไว้แล้วแต่ยังติดด่านสอบ (หน้าห้องเรียนใช้บอกว่าคอร์สไหนบังคับ)
+     *
+     * @return array<int, string>
+     */
+    public function pendingRoles(User $user): array
+    {
+        $stores = VendorStore::query()->where('user_id', $user->id)->where('status', 'pending')->get();
+        $shops = FreshMarketSeller::query()->where('user_id', $user->id)->get();
+        $riders = Rider::query()->where('user_id', $user->id)->whereIn('status', ['pending', 'approved'])->get();
+
+        $roles = [];
+        if ($stores->concat($shops)->contains(fn (Model $shop) => $this->blocks($shop, ClassroomCourse::ROLE_SELLER))) {
+            $roles[] = ClassroomCourse::ROLE_SELLER;
+        }
+        if ($riders->contains(fn (Rider $rider) => $this->blocks($rider, ClassroomCourse::ROLE_RIDER))) {
+            $roles[] = ClassroomCourse::ROLE_RIDER;
+        }
+
+        return $roles;
     }
 
     private function isRequired(Model $record): bool

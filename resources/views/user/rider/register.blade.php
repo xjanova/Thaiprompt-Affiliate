@@ -38,6 +38,14 @@
         ['label' => '3. ทีมงานตรวจสอบ', 'state' => 'todo'],
         ['label' => '4. เริ่มรับงาน', 'state' => 'todo'],
     ];
+    // 🎓 บอกตั้งแต่ก่อนสมัครว่าต้องสอบผ่าน 1 คอร์ส (ไรเดอร์เดิมที่ไม่บังคับ / สอบผ่านแล้ว = ไม่แสดง)
+    $trainingGate = app(\App\Services\Classroom\TrainingGate::class);
+    $requiredCourse = $rider === null || $trainingGate->blocks($rider, \App\Models\ClassroomCourse::ROLE_RIDER)
+        ? $trainingGate->requirementFor($authUser, \App\Models\ClassroomCourse::ROLE_RIDER)
+        : null;
+    if ($requiredCourse) {
+        array_splice($steps, 3, 1, [['label' => '4. เรียนและสอบ 1 คอร์ส', 'state' => 'todo'], ['label' => '5. เริ่มรับงาน', 'state' => 'todo']]);
+    }
 @endphp
 
 @section('content')
@@ -61,6 +69,9 @@
     {{-- ── ขั้นตอน ────────────────────────────────────────────── --}}
     <div class="nvm-card nvm-box" data-tour="signup.rider-apply.steps">
         @include('user.rider.partials.steps', ['steps' => $steps, 'stepsLabel' => 'ขั้นตอนการสมัคร'])
+        @if($requiredCourse)
+            <p class="nvm-note"><svg class="nvm-ico"><use href="#nvm-i-award"/></svg><span>ก่อนรับงานต้องสอบผ่านคอร์สเดียว <a class="nvm-link" href="{{ route('user.classroom.course', $requiredCourse['id']) }}">{{ $requiredCourse['title'] }}</a> มี {{ $requiredCourse['lesson_count'] }} บท เรียนฟรี เริ่มเรียนระหว่างรอทีมงานตรวจได้</span></p>
+        @endif
     </div>
 
     @if($isReapply)

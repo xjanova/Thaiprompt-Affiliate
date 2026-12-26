@@ -223,6 +223,8 @@ class RiderController extends Controller
             'missingDocuments' => $missing,
             'missingDocumentLabels' => $this->accounts->documentLabels($missing),
             'canReapply' => in_array($rider->status, ['rejected', 'inactive'], true),
+            // 🎓 ยังติดด่านสอบ → เรียนระหว่างรอทีมงานได้เลย
+            'mustStudy' => $rider->status === 'pending' && app(\App\Services\Classroom\TrainingGate::class)->blocks($rider, \App\Models\ClassroomCourse::ROLE_RIDER),
             'pageTitle' => 'ติดตามสถานะการสมัคร',
         ]);
     }
