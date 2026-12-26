@@ -181,6 +181,18 @@ class IncomePlanTest extends TestCase
         }
 
         $this->actingAs($ceo)->get(route('user.mlm.dividend-simulator'))->assertSee('CEO และภาพรวมทั้งระบบ');
+
+        // ลิงก์จากบทเรียนผู้จัดการเขต: คนที่ยังไม่มีสิทธิ์ได้คำอธิบายแทนหน้าที่ไม่ตรงกับปุ่ม
+        $notice = 'แบบจำลองของผู้จัดการเขตเปิดให้ผู้ที่บริษัทอนุมัติแล้ว';
+        $this->actingAs($claimedOnly)->get(route('user.mlm.income-simulator', ['role' => 'zone']))->assertOk()->assertSee($notice);
+        $this->actingAs($keyman)->get(route('user.mlm.income-simulator', ['role' => 'zone']))->assertOk()->assertDontSee($notice);
+
+        // ผังผู้บริหาร: ทุกคนเห็นส่วนผู้ดูแลเขต (ตรงกับบทเรียน) แต่ส่วน CEO เห็นเฉพาะ CEO/แอดมิน
+        foreach ([[$claimedOnly, false], [$keyman, false], [$ceo, true]] as [$user, $seesCeo]) {
+            $this->member($user);
+            $page = $this->actingAs($user)->get(route('user.mlm.management'))->assertOk()->assertSee('ผู้ดูแลเขตของร้าน');
+            $seesCeo ? $page->assertSee('</i>CEO', false) : $page->assertSee('แพลตฟอร์ม 30%')->assertDontSee('</i>CEO', false);
+        }
     }
 
     /** สูตรแบ่งค่าส่งใน JS ต้องได้เลขเดียวกับตัวที่จ่ายจริง และรวมทุกก้อนเท่าค่าส่งพอดี ไม่ว่าดูด้วยสิทธิ์ไหน */

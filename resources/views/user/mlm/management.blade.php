@@ -1,7 +1,8 @@
 {{--
     ผังผู้บริหาร — MlmManagementController::index
     ดีไซน์ที่บอสเลือก 2026-12-17 (docs/design/member-trees/): พีระมิด 20 ชั้น (ทิศทาง A) + รายชั้นแบบกางดู/ค้นหา (ทิศทาง B)
-    ตัวแปร: $member (?MlmMember), $summary (ManagementTreeService::summaryFor), $maxLevels, $gp (GpSplitService::config)
+    ตัวแปร: $member (?MlmMember), $summary (ManagementTreeService::summaryFor), $maxLevels, $gp (GpSplitService::config — ใช้เฉพาะสัดส่วนรายชั้น)
+             $shares (IncomePlanRates::forAudience — zone = ผู้จัดการเขต · มีคีย์ lead เฉพาะ CEO/แอดมิน)
     ผังนี้มีเฉพาะนักธุรกิจ · เงินมาจากค่า GP ของออเดอร์ที่ส่งสำเร็จ + ค่าเที่ยวไรเดอร์และค่าหิ้ว (2026-12-25) · ไม่มีคะแนน PV ปน
 --}}
 @extends('layouts.user-nova')
@@ -25,12 +26,12 @@
     $share = fn (int $lv) => round(($weights[$lv] ?? 0) / $wSum * 100, 2);
     $pctTxt = fn ($v) => rtrim(rtrim(number_format((float) $v, 2), '0'), '.').'%';
 
-    $split = [
-        ['แพลตฟอร์ม', $gp['platform_percent'] ?? 0, '#3b6ea5'],
-        ['CEO', $gp['ceo_percent'] ?? 0, '#14b8a6'],
-        ['ผู้ดูแลเขตของร้าน', $gp['keymen_percent'] ?? 0, '#8a6cff'],
-        ['ค่าบริหารสายงาน', $gp['management_percent'] ?? 0, '#d4a64a'],
-    ];
+    $split = array_filter([
+        ['แพลตฟอร์ม', $shares['system'], '#3b6ea5'],
+        isset($shares['lead']) ? ['CEO', $shares['lead'], '#14b8a6'] : null,
+        ['ผู้ดูแลเขตของร้าน', $shares['zone'], '#8a6cff'],
+        ['ค่าบริหารสายงาน', $shares['team'], '#d4a64a'],
+    ]);
 
     $kpis = $isBiz ? [
         ['ค่าบริหารเดือนนี้', '฿'.number_format($summary['payouts']['this_month'], 2)],

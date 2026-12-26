@@ -1,7 +1,7 @@
 {{--
     จำลองรายได้ตามแผนปัจจุบัน (ธีมโนวา) — IncomePlanController@income
     ตัวแปร: $rates (อัตราจริงเท่าที่ผู้ดูมีสิทธิ์เห็น — IncomePlanRates::forAudience) · คำนวณในเบราว์เซอร์ ไม่แตะเงินและไม่บันทึกลงฐานข้อมูล
-    เปิดพร้อมบทบาทได้: ?role=shop|rider|friends|fortune|team|zone|live (ห้องเรียนใช้ลิงก์แบบนี้) · zone เฉพาะคีย์แมนขึ้นไป คนอื่นเปิดลิงก์นี้ได้หน้าปกติ
+    เปิดพร้อมบทบาทได้: ?role=shop|rider|friends|fortune|team|zone|live (ห้องเรียนใช้ลิงก์แบบนี้) · zone เฉพาะคีย์แมนขึ้นไป คนอื่นเปิดลิงก์นี้ได้หน้าปกติพร้อมข้อความบอก
 --}}
 @extends('layouts.user-nova')
 
@@ -52,6 +52,9 @@
         <div><h2 id="nvm-pl-role-h">คุณอยากทำอะไรบ้าง</h2></div>
         <a href="#" @click.prevent="reset()">เริ่มใหม่</a>
     </div>
+    @if(! $seesZone && request()->query('role') === 'zone')
+        <p class="nvm-pl-note" role="status">แบบจำลองของผู้จัดการเขตเปิดให้ผู้ที่บริษัทอนุมัติแล้ว ระหว่างนี้เรียนรู้หน้าที่และเงื่อนไขได้ใน <a class="nvm-pl-link" href="{{ route('user.classroom.index') }}">ห้องเรียน</a> หรือลองคิดบทบาทอื่นด้านล่าง</p>
+    @endif
     <div class="nvm-pl-roles" data-tour="marketing.income-sim.roles">
         @foreach($roles as $key => [$name, $note, $img])
             <button type="button" class="nvm-pl-role" :class="{ 'is-on': on.{{ $key }} }" :aria-pressed="on.{{ $key }} ? 'true' : 'false'" @click="on.{{ $key }} = ! on.{{ $key }}">
