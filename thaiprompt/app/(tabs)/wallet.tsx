@@ -29,6 +29,7 @@ import QRCode from 'react-native-qrcode-svg';
 import { Text } from '@/components/ui/Text';
 import { useAuthStore } from '@/stores/authStore';
 import { getWallet, getWalletTransactions, getKycStatus } from '@/services/api';
+import { normalizeOwnWallets, type OwnWallet } from '@/services/api/accountApi';
 import { isFeatureEnabled } from '@/config/appConfig';
 import { walletTransactionTitle } from '@/utils/storePolicy';
 import { shouldReloadOnFocus, toMoney } from '@/utils/walletMath';
@@ -45,7 +46,7 @@ import {
   type IconName,
 } from '@/components/ui';
 import { EveDockButton } from '@/components/eve/tour/EveTour';
-import { useTheme, spacing, typography, shadowStyle, type Tone } from '@/theme';
+import { useTheme, radii, spacing, typography, shadowStyle, type Tone } from '@/theme';
 import { KANOK_CREST_CLEARANCE } from '@/components/ui/KanokTabBar';
 import { useSensitiveScreen } from '@/hooks/useSensitiveScreen';
 
@@ -53,6 +54,14 @@ const KANOK = require('@/assets/images/brand/kanok-gold.webp');
 
 /** เงินบาท 2 ตำแหน่ง มีจุลภาค (API บางค่าส่งมาเป็นข้อความ เช่น "2196.00") */
 const money = (value: unknown): string => formatBaht(value ?? 0, { decimals: 2 });
+
+/** สีและไอคอนประจำกระเป๋าแต่ละใบ (ชุดเดียวกับหน้าเว็บ) */
+const WALLET_LOOK: Record<OwnWallet, { icon: IconName; color: string }> = {
+  personal: { icon: 'wallet', color: '#A87A24' },
+  market: { icon: 'basket', color: '#2E8B4A' },
+  shop: { icon: 'storefront', color: '#3468C4' },
+  rider: { icon: 'motorcycle', color: '#B4532A' },
+};
 
 // Wallet data type
 interface WalletData {
@@ -67,6 +76,8 @@ interface WalletData {
   thisMonthRefund?: number;
   currency: string;
   walletAddress?: string;
+  /** การ์ดกระเป๋าทุกใบ (server รุ่นเก่าไม่ส่ง) */
+  wallets?: unknown;
 }
 
 // Transaction type
@@ -267,12 +278,14 @@ export default function WalletScreen() {
     setRefreshing(false);
   };
 
+  const ownWallets = normalizeOwnWallets(wallet?.wallets);
+
   // ---------- การกระทำ ----------
   const handleTopUp = () => {
     router.push('/wallet-topup');
   };
 
-  const handleWithdraw = () => {
+  const handleWithdraw = (from: OwnWallet = 'personal') => {
     // ยังไม่รู้สถานะ (โหลดไม่เสร็จ/ไม่สำเร็จ) → เข้าหน้าถอนได้เลย หน้านั้นตรวจกับ server เอง
     if (kycStatus !== null && kycStatus !== 'approved') {
       Alert.alert('ยืนยันตัวตนก่อนถอนเงิน', 'ทำครั้งเดียว ครั้งต่อไปถอนได้เลย', [
@@ -281,7 +294,7 @@ export default function WalletScreen() {
       ]);
       return;
     }
-    router.push('/wallet-withdraw');
+    router.push((from === 'personal' ? '/wallet-withdraw' : `/wallet-withdraw?wallet=${from}`) as never);
   };
 
   const handleTransfer = () => {
@@ -431,7 +444,7 @@ export default function WalletScreen() {
               style={styles.cardLabelRow}
             >
               <Icon name={balanceHidden ? 'eye-slash' : 'eye'} size={15} color="rgba(214,222,238,0.75)" />
-              <Text style={[typography.caption, { color: 'rgba(214,222,238,0.75)' }]}>ยอดเงินคงเหลือ</Text>
+              <Text style={[typography.caption, { color: 'rgba(214,222,238,0.75)' }]}>{ownWallets.length > 1 ? 'ยอดในกระเป๋าส่วนตัว' : 'ยอดเงินคงเหลือ'}</Text>
             </Pressable>
             <Text
               style={[typography.moneyLg, styles.cardAmount]}
@@ -460,7 +473,7 @@ export default function WalletScreen() {
           <OnHeaderProvider value>
             <View style={styles.quickRow}>
               <QuickAction icon="plus" label="เติมเงิน" primary onPress={handleTopUp} />
-              <QuickAction icon="bank" label="ถอนเงิน" onPress={handleWithdraw} />
+              <QuickAction icon="bank" label="ถอนเงิน" onPress={() => handleWithdraw()} />
               {p2pEnabled && <QuickAction icon="paper-plane-tilt" label="โอนเงิน" onPress={handleTransfer} />}
               <QuickAction icon="clock-counter-clockwise" label="ประวัติ" onPress={handleHistory} />
             </View>
@@ -472,6 +485,39 @@ export default function WalletScreen() {
           <Text style={[typography.caption, styles.purpose, { color: colors.textMuted }]}>
             ยอดในกระเป๋าใช้ชำระค่าสินค้าและค่าจัดส่งในแอป และรับค่าส่งของ/ยอดขายจากร้าน
           </Text>
+
+          {/* กระเป๋าแยกใบ: ส่วนตัว / ร้านตลาดไทยพร้อม / ร้าน e-commerce (เฉพาะคนที่มีร้าน) */}
+          {ownWallets.length > 1 && (
+            <View style={styles.walletCards}>
+              {ownWallets.map((w) => (
+                <Pressable
+                  key={w.type}
+                  onPress={() => handleWithdraw(w.type)}
+                  accessibilityRole="button"
+                  accessibilityLabel={balanceHidden ? `${w.label} ยอดเงินถูกซ่อนอยู่` : `${w.label} ${money(w.balance)}`}
+                  accessibilityHint="เปิดหน้าถอนเงินของกระเป๋านี้"
+                  style={({ pressed }) => [
+                    styles.walletCard,
+                    { backgroundColor: colors.card, borderColor: colors.border, borderLeftColor: WALLET_LOOK[w.type].color, opacity: pressed ? 0.8 : 1 },
+                    shadowStyle('sm', colors.shadowDark),
+                  ]}
+                >
+                  <View style={[styles.statIcon, { backgroundColor: WALLET_LOOK[w.type].color }]}>
+                    <Icon name={WALLET_LOOK[w.type].icon} size={18} color="#FFFFFF" weight="fill" />
+                  </View>
+                  <View style={styles.flex}>
+                    <Text style={[typography.bodyStrong, { color: colors.textStrong }]}>{w.label}</Text>
+                    {!!w.description && <Text style={[typography.caption, { color: colors.textMuted }]}>{w.description}</Text>}
+                    <Text style={[typography.h2, { color: colors.textStrong }]}>{balanceHidden ? '฿ • • • • •' : money(w.balance)}</Text>
+                    {w.pending > 0 && !balanceHidden && (
+                      <Text style={[typography.caption, { color: colors.textMuted }]}>รอโอนเข้าบัญชี {money(w.pending)}</Text>
+                    )}
+                  </View>
+                  <Icon name="caret-right" size={16} color={colors.textFaint} weight="bold" />
+                </Pressable>
+              ))}
+            </View>
+          )}
 
           {/* รายรับ/รายจ่ายเดือนนี้ */}
           <View style={styles.statsRow}>
@@ -720,6 +766,8 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     marginBottom: spacing.md,
   },
+  walletCards: { gap: spacing.sm, marginBottom: spacing.lg },
+  walletCard: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, padding: spacing.md, borderRadius: radii.lg, borderWidth: 1, borderLeftWidth: 5 },
   statsRow: {
     flexDirection: 'row',
     gap: spacing.md,

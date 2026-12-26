@@ -50,7 +50,7 @@
             <div class="nvm-eyebrow nvm-latin">My wallet · Thai Prompt</div>
             <h1 id="nvm-wallet-h">กระเป๋าเงินของฉัน</h1>
             <div data-tour="wallet.index.balance" class="nvm-bal">
-                <small>ยอดเงินคงเหลือ</small>
+                <small>{{ count($ownWallets) > 1 ? 'ยอดในกระเป๋าส่วนตัว' : 'ยอดเงินคงเหลือ' }}</small>
                 <b class="nvm-foil nvm-num">฿{{ $balInt }}<span>.{{ $balDec }}</span></b><em>{{ $wallet->currency }}</em>
             </div>
             <div class="nvm-pills">
@@ -98,6 +98,11 @@
             <small>ดูรายละเอียด →</small>
         </div>
     </a>
+@endif
+
+{{-- ── กระเป๋าแยกใบ: ส่วนตัว / ร้านตลาดไทยพร้อม / ร้าน e-commerce (เฉพาะคนที่มีร้าน) ── --}}
+@if(count($ownWallets) > 1)
+    @include('user.wallet.partials.own-wallets')
 @endif
 
 {{-- ── เมนูด่วน ─────────────────────────────────────────── --}}

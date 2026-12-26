@@ -394,6 +394,7 @@ export const categoryIconName = (slug: string | null | undefined): IconName =>
 
 /** ไอคอนเส้นของกลุ่มผู้เรียน (2026-12-20: ร้านค้า / ไรเดอร์ / ผู้ซื้อ / พาร์ทเนอร์) */
 const AUDIENCE_ICON: Record<string, IconName> = {
+  market: 'basket',
   seller: 'storefront',
   rider: 'moped',
   buyer: 'shopping-bag',

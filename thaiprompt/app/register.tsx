@@ -283,7 +283,7 @@ export default function RegisterScreen() {
         >
           <AuthHero
             title="สมัครสมาชิก"
-            subtitle={`สมัครฟรี ช้อป สั่งตลาดสด และรับงานส่งกับ ${APP_INFO.NAME}`}
+            subtitle={`สมัครฟรี ช้อป สั่งตลาดไทยพร้อม และรับงานส่งกับ ${APP_INFO.NAME}`}
             onBack={back}
             iconSize={64}
             right={

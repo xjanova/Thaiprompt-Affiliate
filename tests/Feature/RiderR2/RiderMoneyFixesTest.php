@@ -38,7 +38,7 @@ use Tests\TestCase;
  *
  * - L4: ออเดอร์ที่จ่ายแล้วเรียกไรเดอร์ได้แม้ระยะคำนวณใหม่เกินพื้นที่ (ผู้ให้บริการเส้นทางเปลี่ยน) — ใช้ค่าส่งที่ล็อกตอนสั่ง
  *       ออเดอร์ที่ยังไม่จ่ายยังถูกปฏิเสธเหมือนเดิม
- * - F5: LINE + เว็บตลาดสด ส่งด้วยไรเดอร์ไม่ตกไปเก็บเงินปลายทางเมื่อ rider.allow_cod = false → ใช้ wallet
+ * - F5: LINE + เว็บตลาดไทยพร้อม ส่งด้วยไรเดอร์ไม่ตกไปเก็บเงินปลายทางเมื่อ rider.allow_cod = false → ใช้ wallet
  *       (ยอดไม่พอ = บอกชัดเป็นภาษาไทยก่อนกดยืนยัน) · หน้าเว็บซ่อนเก็บปลายทางเมื่อเลือกไรเดอร์
  * - M4: รูปโปรไฟล์ความละเอียดเกิน 25 ล้านพิกเซลถูกปฏิเสธก่อนถอดรหัส
  * - M5: รูปเดิม (LINE/Google/FB) คืนให้เจ้าของเท่านั้น (เทสต์ละเอียดอยู่ใน ProfilePhotoTest)
@@ -146,7 +146,7 @@ class RiderMoneyFixesTest extends TestCase
     }
 
     // =====================================================
-    // F5: ตลาดสด LINE + เว็บ → wallet เมื่อปิด COD กับไรเดอร์
+    // F5: ตลาดไทยพร้อม LINE + เว็บ → wallet เมื่อปิด COD กับไรเดอร์
     // =====================================================
 
     public function test_line_and_web_default_cod_resolves_to_wallet_for_rider_delivery(): void
@@ -336,7 +336,7 @@ class RiderMoneyFixesTest extends TestCase
     }
 
     /**
-     * ร้านตลาดสด (GP 10%) + สินค้า 100 บาท · เปิดไรเดอร์ + wallet + COD (นัดรับ)
+     * ร้านตลาดไทยพร้อม (GP 10%) + สินค้า 100 บาท · เปิดไรเดอร์ + wallet + COD (นัดรับ)
      *
      * @return array{0: FreshMarketListing, 1: FreshMarketSeller}
      */
@@ -344,7 +344,7 @@ class RiderMoneyFixesTest extends TestCase
     {
         FreshMarketSetting::clearCache();
         FreshMarketSetting::create([
-            'brand_name' => 'ตลาดสดทดสอบ', 'ai_provider' => 'groq', 'ai_model' => 'llama-3.3-70b-versatile',
+            'brand_name' => 'ตลาดไทยพร้อมทดสอบ', 'ai_provider' => 'groq', 'ai_model' => 'llama-3.3-70b-versatile',
             'platform_fee_percentage' => 10, 'fee_mode' => 'percentage', 'escrow_enabled' => true, 'cod_enabled' => true,
             'rider_enabled' => true, 'cashback_enabled' => false, 'mlm_commission_enabled' => false,
         ]);

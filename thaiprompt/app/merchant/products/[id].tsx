@@ -840,11 +840,7 @@ export default function SellerProductEditorScreen() {
             <View style={styles.flex}>
               {!!gpExtraText && <Text style={[typography.caption, { color: colors.textStrong }]}>{gpExtraText}</Text>}
               <Text style={[typography.caption, { color: colors.textMuted }]}>
-                {meta?.buyer_vat_enabled
-                  ? 'VAT 7% ลูกค้าจ่ายบวกเพิ่มตอนชำระ — ไม่หักจากเงินร้าน'
-                  : meta?.vat_registered
-                    ? 'ร้านจดทะเบียน VAT — ระบบถอด VAT 7/107 ออกจากยอดขายก่อนโอน'
-                    : 'ร้านไม่ได้จด VAT'}
+                {meta?.vat_note || (meta?.vat_registered ? 'ร้านจดทะเบียน VAT' : 'ร้านไม่ได้จด VAT')}
               </Text>
             </View>
           </View>

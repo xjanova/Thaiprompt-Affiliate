@@ -106,6 +106,26 @@ class IdCardService
         return ['spec' => $this->spec($type), 'design' => $this->design($type, $level), 'data' => $data, 'base' => ['logos' => $this->cards->logos()]];
     }
 
+    /**
+     * บัตรสมาชิกของเจ้าของบัญชี พร้อมวาด (หน้าบัตรและแดชบอร์ดใช้ชุดเดียวกัน)
+     *
+     * @return array<string, mixed>
+     */
+    public function memberBundle(User $user): array
+    {
+        return $this->bundle(self::MEMBER, (int) $user->currentRank?->level, $this->memberData($user, route('user.ranks.id-card.photo')));
+    }
+
+    /**
+     * บัตรไรเดอร์ของเจ้าของบัญชี พร้อมวาด — ผู้เรียกต้องเช็กว่าอนุมัติแล้วก่อน
+     *
+     * @return array<string, mixed>
+     */
+    public function riderBundle(Rider $rider): array
+    {
+        return $this->bundle(self::RIDER, 0, $this->riderData($rider, route('user.rider.card.photo')));
+    }
+
     /** ฟอนต์ที่ใช้บนบัตร */
     public function fontsUrl(): string
     {

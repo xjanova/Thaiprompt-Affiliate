@@ -1,11 +1,11 @@
 {{--
- | สมัครเปิดร้านค้า (สมาชิกทั่วไป) — SELLER-07 · ธีมโนวาเต็ม
+ | สมัครเปิดร้าน e-commerce (สมาชิกทั่วไป) — SELLER-07 · ธีมโนวาเต็ม
  | ตัวแปร: $user, $store (VendorStore|null), $state (can_apply|pending|rejected|approved|seller|role_not_eligible), $kycApproved (bool)
  | ฟอร์ม POST → route('user.seller-apply.store') — ชื่อช่องต้องตรงกับ SellerApplicationService::rules()
  --}}
 @extends('layouts.user-nova')
 
-@section('title', 'สมัครเปิดร้านค้า')
+@section('title', 'สมัครเปิดร้าน e-commerce')
 
 @push('styles')<link rel="stylesheet" href="{{ asset('theme-nova/member/user-misc.css') }}?v={{ filemtime(public_path('theme-nova/member/user-misc.css')) }}">@endpush
 
@@ -34,7 +34,7 @@
         <div class="nvm-ph__txt">
             <a class="nvm-ph__back" href="{{ route('user.dashboard') }}"><svg class="nvm-ico"><use href="#nvm-i-arrow"/></svg>แดชบอร์ด</a>
             <div class="nvm-eyebrow nvm-latin">Open your store</div>
-            <h1 id="nvm-um-sa-h">เปิดร้านค้าบนไทยพร้อม</h1>
+            <h1 id="nvm-um-sa-h">เปิดร้าน e-commerce บนไทยพร้อม</h1>
             <p class="nvm-ph__lead">ขายสินค้าให้สมาชิกทั่วประเทศ ส่งพัสดุหรือให้ไรเดอร์ในพื้นที่ไปส่งก็ได้</p>
             <div class="nvm-pills" data-tour="signup.seller-apply.status">
                 <span class="nvm-pill nvm-pill--{{ $pill[0] }}"><svg class="nvm-ico"><use href="#nvm-i-{{ $pill[1] }}"/></svg>{{ $pill[2] }}</span>
@@ -80,7 +80,7 @@
     <section class="nvm-card nvm-box" aria-labelledby="nvm-um-sa-role" data-tour="signup.seller-apply.result">
         <div class="nvm-status is-warn">
             <svg class="nvm-ico"><use href="#nvm-i-info"/></svg>
-            <span id="nvm-um-sa-role">บัญชีประเภทนี้สมัครเปิดร้านเองไม่ได้<small>บัญชีของคุณมีบทบาทเฉพาะอยู่แล้ว หากต้องการเปิดร้านค้าด้วย กรุณาติดต่อทีมงาน</small></span>
+            <span id="nvm-um-sa-role">บัญชีประเภทนี้สมัครเปิดร้านเองไม่ได้<small>บัญชีของคุณมีบทบาทเฉพาะอยู่แล้ว หากต้องการเปิดร้าน e-commerce ด้วย กรุณาติดต่อทีมงาน</small></span>
         </div>
         @if($nvR('user.tickets.index'))
             <a class="nvm-btn nvm-btn--line nvm-gap-t" href="{{ route('user.tickets.index') }}"><svg class="nvm-ico"><use href="#nvm-i-send"/></svg>ติดต่อทีมงาน</a>

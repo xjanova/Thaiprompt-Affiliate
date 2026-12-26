@@ -104,7 +104,7 @@ class MarketplaceController extends Controller
     {
         $bot = AiBotProfile::where('is_active', true)
             ->where('is_rentable', true)
-            ->with(['owner', 'provider', 'knowledgeBases'])
+            ->with(['owner', 'provider', 'model', 'knowledgeBases'])
             ->findOrFail($id);
 
         // Check if current user already rented this bot
@@ -120,7 +120,6 @@ class MarketplaceController extends Controller
         $rentalStats = [
             'total_rentals' => $bot->rentals()->count(),
             'active_rentals' => $bot->rentals()->active()->count(),
-            'avg_rating' => 0, // TODO: Add rating system later
             'total_messages' => $bot->rentals()->sum('total_messages'),
         ];
 

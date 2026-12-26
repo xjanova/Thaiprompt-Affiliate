@@ -1,5 +1,5 @@
 /**
- * Taladsod Seller API — โหมดคนขายในตลาดสด (ร้านรถเข็น / ตลาดนัด / ร้านประจำ)
+ * Taladsod Seller API — โหมดคนขายในตลาดไทยพร้อม (ร้านรถเข็น / ตลาดนัด / ร้านประจำ)
  *
  * ทุก endpoint อยู่ใต้ /api/v1/fresh-market และต้องเป็นเจ้าของร้าน (ไม่ใช่ = 403 NOT_SELLER)
  *   - สถานะร้าน: GET /seller/presence · POST /seller/open · POST /seller/location · POST /seller/close
@@ -10,7 +10,7 @@
  *             PUT /listings/{id}/option-groups (ส่งทั้งชุด: มี id = แก้, ไม่มี id = สร้าง, ไม่ได้ส่ง = ลบ)
  *
  * แอปไม่ส่งราคาที่คำนวณเองขึ้นไป — server คำนวณยอดทั้งหมด
- * ร้านค้าออนไลน์ (e-commerce) เป็นอีกระบบ ดู merchantApi.ts
+ * ร้าน e-commerce (e-commerce) เป็นอีกระบบ ดู merchantApi.ts
  */
 
 import { APP_INFO } from '@/config/appConfig';
@@ -32,11 +32,11 @@ import {
 
 // =====================================================
 // ข้อความภาษาไทยของ code เฉพาะโหมดคนขาย
-// (server ตลาดสดส่งข้อความไทยมาเองเกือบทุกกรณี — ใช้ชุดนี้เมื่อข้อความที่ได้เป็นข้อความกลาง)
+// (server ตลาดไทยพร้อมส่งข้อความไทยมาเองเกือบทุกกรณี — ใช้ชุดนี้เมื่อข้อความที่ได้เป็นข้อความกลาง)
 // =====================================================
 
 export const FM_SELLER_MESSAGES: Record<string, string> = {
-  NOT_SELLER: 'บัญชีนี้ยังไม่ได้เปิดร้านในตลาดสด',
+  NOT_SELLER: 'บัญชีนี้ยังไม่ได้เปิดร้านในตลาดไทยพร้อม',
   SHOP_UNAVAILABLE: 'ร้านถูกระงับชั่วคราว ติดต่อทีมงานได้ที่หน้าช่วยเหลือ',
   SHOP_CLOSED: 'ร้านปิดอยู่ กดเปิดร้านก่อนนะ',
   NOT_MOBILE_SHOP: 'ร้านนี้เป็นร้านประจำที่ ไม่ต้องส่งตำแหน่งสด',
@@ -45,6 +45,8 @@ export const FM_SELLER_MESSAGES: Record<string, string> = {
   INVALID_CLOSING_TIME: 'เวลาปิดร้านต้องห่างจากตอนนี้อย่างน้อย 5 นาที และไม่เกิน 24 ชั่วโมง',
   ORDER_NOT_FOUND: 'ไม่พบออเดอร์นี้',
   INVALID_TRANSITION: 'สถานะออเดอร์เปลี่ยนไปแล้ว รีเฟรชแล้วลองใหม่นะ',
+  PREP_TIME_LIMIT: 'เพิ่มเวลาไม่ได้แล้ว ครบเวลาสูงสุดที่ทำได้',
+  PREP_TIME_NOT_SET: 'ออเดอร์นี้เพิ่มเวลาไม่ได้แล้ว รีเฟรชแล้วลองใหม่นะ',
   LISTING_NOT_FOUND: 'ไม่พบสินค้านี้ หรือสินค้าไม่ใช่ของร้านคุณ',
   LISTING_HAS_ACTIVE_ORDERS: 'สินค้านี้ยังมีออเดอร์ที่ทำไม่เสร็จ',
   TOO_MANY_IMAGES: 'รูปสินค้ารวมกันได้ไม่เกิน 5 รูป',
@@ -71,6 +73,9 @@ const withSellerMessage = async <T>(promise: Promise<ApiResult<T>>): Promise<Api
   }
   return result;
 };
+
+/** ร้านยืนรอหน้าจอ → เน็ตไม่ไปใน 15 วิ ถือว่าหลุด (ปุ่มสถานะเข้าคิวส่งซ้ำเองต่อ — services/actionQueue.ts) */
+const ACTION_TIMEOUT_MS = 15_000;
 
 // =====================================================
 // ชนิดข้อมูล — สถานะร้าน
@@ -232,7 +237,16 @@ export type FmOrderFilter = FmOrderStatus | 'all';
  * ปุ่มที่ร้านกดได้ — แสดงตาม allowed_actions ของออเดอร์เท่านั้น
  * ยกเว้น boost_rider (ดู rider_boost.job_open) และ call_rider (ดู can_call_rider) ที่ไม่ใช่ขั้นสถานะ
  */
-export type FmSellerAction = 'accept' | 'prepare' | 'ready' | 'handover' | 'cancel' | 'boost_rider' | 'call_rider';
+export type FmSellerAction =
+  | 'accept'
+  | 'prepare'
+  | 'ready'
+  | 'handover'
+  | 'cancel'
+  | 'boost_rider'
+  | 'call_rider'
+  /** ขอเวลาทำเพิ่ม (2026-12-25) — ดู can_extend_prep */
+  | 'extend_prep';
 
 export interface FmSelectedOption {
   group_id: number;
@@ -314,6 +328,18 @@ export interface FmSellerOrder {
    * (เรียกไรเดอร์ไม่สำเร็จ / งานถูกยกเลิกก่อนรับของ) — server รุ่นเก่าไม่ส่ง = false
    */
   can_call_rider: boolean;
+  /**
+   * ⏱️ กดรับพร้อมบอกเวลาทำ (2026-12-25)
+   * supports_prep_time = server รับ prep_minutes ได้ (รุ่นเก่าไม่ส่งคีย์ prep_due_at มา → แอปใช้ปุ่มรับแบบเดิม)
+   */
+  supports_prep_time: boolean;
+  prep_minutes: number | null;
+  /** เวลาที่ของน่าจะเสร็จ (null = ร้านไม่ได้บอกเวลา) */
+  prep_due_at: string | null;
+  /** เวลาที่ระบบจะเรียกไรเดอร์ให้เอง (null = เรียกแล้ว / ไม่ได้ตั้ง) */
+  rider_call_at: string | null;
+  can_call_rider_early: boolean;
+  can_extend_prep: boolean;
   /** 💛 (2026-12-20) ลูกค้าล็อกไรเดอร์คนโปรด (null = ไม่ได้ล็อก / server เก่า) · pick_disabled = ร้านเลือกคนอื่นไม่ได้ */
   customer_rider_lock?: CustomerRiderLock | null;
   created_at: string | null;
@@ -424,7 +450,7 @@ export const fmImageUrl = (path: string | null | undefined): string | null => {
 
 const toBool = (value: unknown): boolean => value === true || value === 1 || value === '1';
 
-const toText = (value: unknown): string | null =>
+export const toText = (value: unknown): string | null =>
   typeof value === 'string' && value.trim() !== '' ? value : null;
 
 const normalizeLocation = (raw: any): ShopLocation | null => {
@@ -572,6 +598,12 @@ export const normalizeOrder = (raw: any): FmSellerOrder => ({
   rider_bonus_amount: num(raw?.rider_bonus_amount),
   delivery_subsidy_amount: num(raw?.delivery_subsidy_amount),
   can_call_rider: raw?.can_call_rider === true,
+  supports_prep_time: !!raw && typeof raw === 'object' && 'prep_due_at' in raw,
+  prep_minutes: num(raw?.prep_minutes) || null,
+  prep_due_at: toText(raw?.prep_due_at),
+  rider_call_at: toText(raw?.rider_call_at),
+  can_call_rider_early: raw?.can_call_rider_early === true,
+  can_extend_prep: raw?.can_extend_prep === true,
   customer_rider_lock: normalizeCustomerLock(raw?.customer_rider_lock),
   allowed_actions: Array.isArray(raw?.allowed_actions) ? raw.allowed_actions.filter((a: unknown) => typeof a === 'string') : [],
   items: (Array.isArray(raw?.items) ? raw.items : []).map((item: any) => ({
@@ -601,7 +633,7 @@ const withPagination = (meta: Record<string, unknown> | undefined): Pagination =
 // ร้าน / สถานะร้าน
 // =====================================================
 
-/** GET /fresh-market/seller/dashboard — 403 NOT_SELLER = ยังไม่มีร้านตลาดสด */
+/** GET /fresh-market/seller/dashboard — 403 NOT_SELLER = ยังไม่มีร้านตลาดไทยพร้อม */
 export const getFmSellerDashboard = async (): Promise<ApiResult<FmSellerDashboard>> => {
   const result = await withSellerMessage(apiGet<any>('/fresh-market/seller/dashboard'));
   return result.success ? { ...result, data: normalizeDashboard(result.data) } : result;
@@ -700,30 +732,34 @@ export const getFmSellerOrder = async (orderId: number): Promise<ApiResult<FmSel
  * ready / boost_rider: ส่งขนาดของ + โบนัสไรเดอร์ได้ (2026-12-16)
  * ready / call_rider: วิธีเรียกไรเดอร์ (2026-12-20) rider_pick = nearby | rider + pick_rider_id
  *   ลูกค้าล็อกไรเดอร์ที่ว่างอยู่ไว้แล้วและร้านเลือกคนอื่น = 409 CUSTOMER_RIDER_LOCKED
+ * accept / extend_prep: เวลาทำเป็นนาที (2026-12-25) — accept พร้อมเวลา = เริ่มทำเลย + ตั้งเวลาเรียกไรเดอร์ล่วงหน้า
  */
 export const fmSellerOrderAction = async (
   orderId: number,
   action: FmSellerAction,
   reason?: string,
   rider?: { package_size?: string; rider_bonus?: number; package_weight_kg?: number; rider_pick?: 'nearby' | 'rider'; pick_rider_id?: number },
-  reasonCode?: string
+  reasonCode?: string,
+  prepMinutes?: number
 ): Promise<ApiResult<FmSellerOrder>> => {
   const body: Record<string, unknown> = { action };
   if (action === 'cancel') {
     body.reason = (reason || '').trim();
     if (reasonCode) body.reason_code = reasonCode;
   }
-  if ((action === 'ready' || action === 'boost_rider') && rider) {
+  if ((action === 'accept' || action === 'extend_prep') && prepMinutes) body.prep_minutes = prepMinutes;
+  // เรียกไรเดอร์ตอนกำลังทำ (ก่อนกดพร้อม) = สร้างงานครั้งแรก → ส่งขนาด/โบนัสไปด้วยได้เหมือนตอนกดพร้อม
+  if ((action === 'ready' || action === 'boost_rider' || action === 'call_rider') && rider) {
     if (rider.package_size) body.package_size = rider.package_size;
     if (typeof rider.rider_bonus === 'number') body.rider_bonus = rider.rider_bonus;
     // ⚖️ น้ำหนักที่ร้านกรอก (2026-12-20) — เฉพาะตอนพร้อมส่ง
-    if (action === 'ready' && typeof rider.package_weight_kg === 'number') body.package_weight_kg = rider.package_weight_kg;
+    if (action !== 'boost_rider' && typeof rider.package_weight_kg === 'number') body.package_weight_kg = rider.package_weight_kg;
   }
   if ((action === 'ready' || action === 'call_rider') && rider?.rider_pick) {
     body.rider_pick = rider.rider_pick;
     if (rider.rider_pick === 'rider' && rider.pick_rider_id) body.pick_rider_id = rider.pick_rider_id;
   }
-  const result = await withSellerMessage(apiPost<any>(`/fresh-market/seller/orders/${orderId}/action`, body));
+  const result = await withSellerMessage(apiPost<any>(`/fresh-market/seller/orders/${orderId}/action`, body, { timeout: ACTION_TIMEOUT_MS }));
   return result.success ? { ...result, data: normalizeOrder(result.data) } : result;
 };
 
@@ -807,14 +843,14 @@ export const saveFmOptionGroups = async (
 };
 
 // =====================================================
-// เช็คว่าเป็นคนขายในตลาดสดหรือไม่ (cache ต่อ session)
+// เช็คว่าเป็นคนขายในตลาดไทยพร้อมหรือไม่ (cache ต่อ session)
 // =====================================================
 
 let fmSellerCache: { userId: number; isSeller: boolean; at: number } | null = null;
 const FM_SELLER_CACHE_MS = 5 * 60 * 1000;
 
 /**
- * ผู้ใช้คนนี้มีร้านในตลาดสดหรือไม่ (ใช้แสดงทางเข้า "ร้านของฉัน")
+ * ผู้ใช้คนนี้มีร้านในตลาดไทยพร้อมหรือไม่ (ใช้แสดงทางเข้า "ร้านของฉัน")
  * - 403 NOT_SELLER → false · เน็ตหลุด → false แต่ไม่ cache (เช็คใหม่รอบหน้า)
  */
 export const checkIsFreshMarketSeller = async (userId: number, force: boolean = false): Promise<boolean> => {

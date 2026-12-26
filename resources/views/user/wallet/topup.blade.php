@@ -24,7 +24,7 @@
                 <a class="nvm-ph__back" href="{{ route('user.wallet.index') }}"><svg class="nvm-ico"><use href="#nvm-i-arrow"/></svg>กระเป๋าเงิน</a>
             @endif
             <div class="nvm-eyebrow nvm-latin">Top up</div>
-            <h1 id="nvm-tu-h">เติมเงินเข้ากระเป๋า</h1>
+            <h1 id="nvm-tu-h">เติมเงินเข้า{{ count($walletOptions) > 1 ? $wallet->type_label : 'กระเป๋า' }}</h1>
             <p class="nvm-ph__lead">เลือกยอดที่ต้องการ แล้วเลือกช่องทางชำระในขั้นถัดไป</p>
             <div class="nvm-bal">
                 <small>ยอดเงินปัจจุบัน</small>
@@ -53,6 +53,7 @@
                   x-data="{ amount: @js((string) old('amount', '')), busy: false, get amt() { var a = parseFloat(this.amount); return isNaN(a) ? 0 : a; }, get ok() { return this.amt >= {{ $min }} && this.amt <= {{ $max }}; } }"
                   @submit="if (! ok) { $event.preventDefault(); return; } busy = true" @pageshow.window="busy = false">
                 @csrf
+                @include('user.wallet.partials.topup-wallet', ['fieldId' => 'tu-wallet'])
                 <div data-tour="wallet.topup.amount" class="nvm-field">
                     <label class="nvm-label" for="tu-amount">จำนวนเงิน (บาท) <em>*</em></label>
                     {{-- 🐛 (2026-10-29) เดิมช่องกรอกเองกับยอดที่ส่งจริงเป็นคนละตัว — ลบตัวเลขลงต่ำกว่า 100 ยอดที่ส่งยังเป็นค่าเก่า

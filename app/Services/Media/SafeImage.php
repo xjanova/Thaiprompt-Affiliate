@@ -2,10 +2,13 @@
 
 namespace App\Services\Media;
 
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Storage;
 use Intervention\Image\Drivers\Gd\Decoders\BinaryImageDecoder;
 use Intervention\Image\Drivers\Gd\Driver;
 use Intervention\Image\ImageManager;
 use Intervention\Image\Interfaces\ImageInterface;
+use League\Flysystem\FilesystemException;
 
 /**
  * เปิด/ย่อรูปที่ผู้ใช้อัปโหลดแบบคุมหน่วยความจำ — ทุกจุดที่เปิดรูปจากผู้ใช้ให้ผ่านที่นี่
@@ -82,6 +85,31 @@ class SafeImage
             if ($previousLimit !== null) {
                 @ini_set('memory_limit', $previousLimit);
             }
+        }
+    }
+
+    /**
+     * เขียนไฟล์รูปลง disk — ไม่สำเร็จต้องเป็น exception เสมอ
+     *
+     * disk ตั้ง throw=false: ดิสก์เต็ม/สิทธิ์ผิด put() คืน false เฉยๆ ผู้เรียกจะบันทึกพาธที่ไม่มีไฟล์จริง
+     * (เช่นปิดคำขอถอนเงินเป็น "โอนแล้ว" โดยไม่มีสลิป)
+     *
+     * @throws \RuntimeException ข้อความไทย ไม่มีพาธของเซิร์ฟเวอร์
+     */
+    public static function write(string $disk, string $path, string $bytes): void
+    {
+        try {
+            $written = Storage::disk($disk)->put($path, $bytes);
+            $reason = 'put() returned false';
+        } catch (FilesystemException $e) {
+            $written = false;
+            $reason = $e->getMessage();
+        }
+
+        if (! $written) {
+            Log::error('Image write failed', ['disk' => $disk, 'path' => $path, 'reason' => $reason]);
+
+            throw new \RuntimeException('บันทึกไฟล์รูปไม่สำเร็จ กรุณาลองใหม่อีกครั้ง');
         }
     }
 

@@ -24,13 +24,13 @@ use Tests\Feature\Shop\Concerns\BuildsShopFixtures;
 use Tests\TestCase;
 
 /**
- * 💛 ลูกค้าล็อกไรเดอร์คนโปรด + ร้านตลาดสดเลือกไรเดอร์ (2026-12-20) — ต้องใช้ MySQL
+ * 💛 ลูกค้าล็อกไรเดอร์คนโปรด + ร้านตลาดไทยพร้อมเลือกไรเดอร์ (2026-12-20) — ต้องใช้ MySQL
  *
  * - เพิ่มคนโปรดได้เฉพาะไรเดอร์ที่เคยส่งของให้สำเร็จ
  * - ตอนสั่ง ล็อกได้เฉพาะคนที่ว่างตอนนี้ · ติดงาน = บอกเวลาที่น่าจะว่าง (ว่างประมาณ HH:MM (อีก ~N นาที)) · ออฟไลน์ = ล็อกไม่ได้
  * - ร้านเลือกไรเดอร์คนอื่นแทนไม่ได้ (409 CUSTOMER_RIDER_LOCKED) · เรียกไรเดอร์ = ข้อเสนอไปที่คนที่ลูกค้าล็อกคนเดียว
  * - ปฏิเสธ / หมดเวลา / ออฟไลน์ / ไปรับงานอื่น → กลับไปใช้วิธีของร้าน + แจ้งลูกค้าในแอป
- * - ร้านตลาดสดเลือกไรเดอร์เองได้เหมือนร้านค้า และต้องเคารพล็อกของลูกค้าเหมือนกัน
+ * - ร้านตลาดไทยพร้อมเลือกไรเดอร์เองได้เหมือนร้านค้า และต้องเคารพล็อกของลูกค้าเหมือนกัน
  */
 #[Group('rider')]
 class CustomerRiderLockTest extends TestCase
@@ -290,7 +290,7 @@ class CustomerRiderLockTest extends TestCase
     }
 
     // =====================================================
-    // ตลาดสด
+    // ตลาดไทยพร้อม
     // =====================================================
 
     public function test_fresh_market_seller_picks_rider_and_respects_customer_lock(): void
@@ -324,7 +324,7 @@ class CustomerRiderLockTest extends TestCase
         Sanctum::actingAs(User::factory()->create());
         $this->getJson("/api/v1/fresh-market/seller/orders/{$order->id}/rider-candidates")->assertNotFound();
 
-        // 2) ลูกค้าล็อกไรเดอร์คนโปรด → ร้านตลาดสดเลือกคนอื่นไม่ได้
+        // 2) ลูกค้าล็อกไรเดอร์คนโปรด → ร้านตลาดไทยพร้อมเลือกคนอื่นไม่ได้
         $buyer2 = $this->makeBuyer();
         $favorite = $this->makeRider(['full_name' => 'คนโปรด ของลูกค้า']);
         CustomerFavoriteRider::create(['user_id' => $buyer2->id, 'rider_id' => $favorite->id]);
@@ -451,7 +451,7 @@ class CustomerRiderLockTest extends TestCase
     {
         FreshMarketSetting::clearCache();
         FreshMarketSetting::create([
-            'brand_name' => 'ตลาดสดทดสอบ',
+            'brand_name' => 'ตลาดไทยพร้อมทดสอบ',
             'platform_fee_percentage' => 10,
             'fee_mode' => 'percentage',
             'escrow_enabled' => true,

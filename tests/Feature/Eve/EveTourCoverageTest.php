@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Eve;
 
+use App\Services\Eve\EveStepGuide;
 use App\Services\Eve\EveTourCatalog;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
@@ -24,7 +25,7 @@ class EveTourCoverageTest extends TestCase
         'seller.analytics.export',            // โหลดไฟล์ CSV (สอนอยู่ในบทวิเคราะห์ร้าน)
         'chatbot.marketplace.my-rentals',     // พาไป my-rentals.index
         'chatbot.marketplace.my-earnings',    // พาไป owner-dashboard.earnings
-        'taladsod.followed-shops',            // ข้อมูลดิบ หน้าจริงอยู่ที่ตลาดสดหน้าแรก
+        'taladsod.followed-shops',            // ข้อมูลดิบ หน้าจริงอยู่ที่ตลาดไทยพร้อมหน้าแรก
     ];
 
     /** จอในแอปที่ไม่มีบทสอน พร้อมเหตุผล */
@@ -76,10 +77,10 @@ class EveTourCoverageTest extends TestCase
     public function test_every_app_screen_has_a_lesson_or_a_reason(): void
     {
         $taught = $this->taught('app');
-        $root = base_path('thaiprompt/app').'/';
+        $root = str_replace('\\', '/', base_path('thaiprompt/app')).'/';
         $missing = [];
         foreach (new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($root, \FilesystemIterator::SKIP_DOTS)) as $file) {
-            $path = str_replace([$root, '\\'], ['', '/'], $file->getPathname());
+            $path = str_replace($root, '', str_replace('\\', '/', $file->getPathname()));   // Windows ใช้ \ ปนกับ /
             if (! str_ends_with($path, '.tsx') || preg_match('~(^|/)(_layout|\+not-found)\.tsx$|__tests__~', $path)) {
                 continue;
             }
@@ -121,20 +122,33 @@ class EveTourCoverageTest extends TestCase
         }
     }
 
-    public function test_lesson_text_gives_only_the_asked_page_and_stops_at_a_whole_step(): void
+    public function test_eve_answers_from_the_matching_steps_of_one_page_within_the_limit(): void
     {
-        $catalog = app(EveTourCatalog::class);
+        $guide = app(EveStepGuide::class);
+        $member = $this->eveActor($this->eveUser());
+        $seller = $this->eveActor($this->eveUser(['role' => 'seller']));
 
-        $full = $catalog->lessonText('user.wallet.withdraw', 100000);
-        $this->assertStringStartsWith('บทสอน: ', $full);
-        $this->assertStringContainsString("\n1. ", $full);
+        // ถามทั้งเรื่อง → เรียงตั้งแต่ขั้นแรก ไม่เกินเพดาน และจบที่ท้ายขั้น
+        $found = $guide->find($member, 'ถอนเงินยังไง', ['user.wallet.withdraw'], null, 700);
+        $this->assertSame('user.wallet.withdraw', $found['route']);
+        $this->assertStringStartsWith('1. ', $found['text']);
+        $this->assertStringContainsString("\n2. ", $found['text']);
+        $this->assertLessThanOrEqual(700, mb_strlen($found['text']));
 
-        $short = $catalog->lessonText('user.wallet.withdraw', 400);
-        $this->assertLessThanOrEqual(400, mb_strlen($short));
-        $this->assertStringStartsWith($short."\n", $full, 'ต้องตัดที่ท้ายขั้น ไม่ใช่กลางประโยค');
+        // ถามจุดที่อยู่ขั้นท้ายๆ → ได้ขั้นนั้นมาด้วย
+        $this->assertStringContainsString('คูปอง', $guide->find($member, 'ใส่คูปองตอนจ่ายเงินตรงไหน', ['cart.index'])['text']);
 
-        $this->assertSame('', $catalog->lessonText('no.such.page'));
-        $this->assertSame('', $catalog->lessonText(null));
+        // ไม่มีเมนูจับคู่ไว้ก็หาเจอเอง แต่ไม่เอาหน้าของร้านค้ามาตอบสมาชิกทั่วไป
+        $this->assertSame('orders.review.form', $guide->find($member, 'รีวิวสินค้าทำยังไง')['route']);
+        $this->assertSame('seller.live.restream', $guide->find($seller, 'รีสตรีมคืออะไร')['route']);
+        $this->assertStringStartsNotWith('seller.', $guide->find($member, 'รีสตรีมคืออะไร')['route'] ?? '');
+
+        // "ปุ่มนี้" = หน้าที่ยืนอยู่
+        $this->assertSame('user.wallet.transfer', $guide->find($member, 'ปุ่มนี้คืออะไร', [], 'user.wallet.transfer')['route']);
+
+        foreach (['อากาศวันนี้เป็นยังไง', 'แฟนงอนทำยังไงดี', 'ทำต้มยำกุ้งยังไง', 'ปุ่มนี้คืออะไร', 'ส่งรูปให้น้องอีพดูยังไง', '', '???'] as $question) {
+            $this->assertNull($guide->find($member, $question), $question);
+        }
     }
 
     public function test_eve_is_on_pages_whose_layout_did_not_have_her(): void

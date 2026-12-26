@@ -29,6 +29,7 @@ class WebPService
      * @return array ['path' => storage path, 'url' => public URL|null, 'original_extension' => original file extension]
      *
      * @throws \Illuminate\Validation\ValidationException รูปมีพิกเซลเกินที่เปิดได้ (ข้อความไทย)
+     * @throws \RuntimeException ไฟล์เสีย/บันทึกไม่สำเร็จ
      */
     public function convertAndStore(UploadedFile $file, string $directory, int $quality = 85, bool $randomName = false, string $disk = 'public'): array
     {
@@ -63,7 +64,7 @@ class WebPService
         $fullPath = $directory.'/'.$filename;
 
         // Store the WebP image
-        Storage::disk($disk)->put($fullPath, $encoded);
+        SafeImage::write($disk, $fullPath, $encoded);
 
         // Track automatic conversion
         try {
@@ -116,8 +117,8 @@ class WebPService
             // Generate new filename with .webp extension
             $newPath = preg_replace('/\.(jpg|jpeg|png|gif)$/i', '.webp', $path);
 
-            // Store the WebP image
-            Storage::disk('public')->put($newPath, $encoded);
+            // Store the WebP image (เขียนไม่ลง = exception → ไม่ไปถึงขั้นลบต้นฉบับ)
+            SafeImage::write('public', $newPath, $encoded);
 
             // Delete original if requested
             if ($deleteOriginal && $newPath !== $path) {

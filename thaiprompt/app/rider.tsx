@@ -54,6 +54,7 @@ import { showPreciseLocationHelp, useRiderPermissionFlow } from '@/components/ri
 import { useRiderAvailability } from '@/components/rider/useRiderAvailability';
 import { useRiderPresenceStore } from '@/components/rider/riderPresenceStore';
 import { AlertHealthBanner } from '@/components/alerts/AlertHealthBanner';
+import { WorkModeBar } from '@/components/work/WorkModeBar';
 import { NoticeCard } from '@/components/rider/RiderVisuals';
 import { purgeHandoverCache } from '@/components/rider/handoverCache';
 import { RiderRegisterForm } from '@/components/rider/RiderRegisterForm';
@@ -968,6 +969,9 @@ export default function RiderScreen() {
         </View>
       )}
 
+      {/* เปิดแอปครั้งหน้ามาหน้านี้เลย (ปิดได้) + ทางกลับหน้าลูกค้า */}
+      {isApproved && <WorkModeBar mode="rider" style={styles.workMode} />}
+
       {flow.element}
     </Screen>
   );
@@ -985,6 +989,9 @@ const styles = StyleSheet.create({
   },
   gapTop: {
     marginTop: spacing.sm,
+  },
+  workMode: {
+    marginTop: spacing.lg,
   },
   alignStart: {
     alignSelf: 'flex-start',

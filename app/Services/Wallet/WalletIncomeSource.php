@@ -2,12 +2,14 @@
 
 namespace App\Services\Wallet;
 
+use App\Models\EarningsLedger;
+use App\Models\Wallet;
 use App\Models\WalletTransaction;
 
 /**
  * เงินในกระเป๋ามาจากไหน — ใช้ตัดสินอัตราภาษีหัก ณ ที่จ่ายตอนถอน
  *
- * สมาชิกหนึ่งคนมีกระเป๋าใบเดียวแต่มีรายได้หลายแบบ อัตราจึงต้องดูจาก "รายการที่เงินเข้ามา"
+ * กระเป๋าหนึ่งใบมีรายได้ได้หลายแบบ อัตราจึงต้องดูจาก "รายการที่เงินเข้ามา"
  * ห้ามดูจากหน้าที่กดถอนหรือให้ผู้ใช้เลือกเอง (ไม่งั้นเลือกแบบที่ภาษีต่ำสุดได้เสมอ)
  *
  * ⚠️ เทียบ reference_type ตรงตัวพิมพ์เสมอ: 'App\Models\Order' = ค่าแนะนำ, 'Order' = เงินคืนออเดอร์,
@@ -19,7 +21,7 @@ final class WalletIncomeSource
     /** รายได้อื่นทั้งหมด (ค่าแนะนำ โบนัส ของขวัญ เงินรับโอน ปรับยอดโดยแอดมิน และรายการที่ไม่รู้จัก) */
     public const GENERAL = 'general';
 
-    /** ยอดขายตลาดสด — อัตราเท่า general แยกไว้เพื่อให้ป้ายบอกที่มาชัด */
+    /** ยอดขายตลาดไทยพร้อม — อัตราเท่า general แยกไว้เพื่อให้ป้ายบอกที่มาชัด */
     public const FRESH = 'fresh';
 
     /** เงินที่เติมเองหรือได้คืน */
@@ -28,18 +30,25 @@ final class WalletIncomeSource
     /** รายได้ไรเดอร์ */
     public const RIDER = 'rider';
 
-    /** ยอดขายร้านค้าออนไลน์ */
+    /** ยอดขายร้าน e-commerce ที่คิด VAT แล้ว (ร้านจด VAT · ออเดอร์ก่อน 2026-12-25 ที่ลูกค้าจ่าย VAT ทุกร้าน) */
     public const SHOP = 'shop';
 
+    /**
+     * ยอดขายร้าน e-commerce ที่ไม่มี VAT (ร้านไม่จด VAT) — หัก ณ ที่จ่ายอัตราหลักตอนถอนแทน (เจ้าของสั่ง 2026-12-25)
+     * รู้จาก metadata.income_source ของรายการเงินเข้า (SellerPayoutService คัดลอกจาก ledger ของออเดอร์)
+     */
+    public const SHOP_NO_VAT = 'shop_no_vat';
+
     /** ลำดับคงที่ — ใช้ตัดสินเศษสตางค์ด้วย (เศษเท่ากันให้ตัวหน้าก่อน) ห้ามสลับ */
-    public const ALL = [self::GENERAL, self::FRESH, self::OWN, self::RIDER, self::SHOP];
+    public const ALL = [self::GENERAL, self::FRESH, self::OWN, self::RIDER, self::SHOP, self::SHOP_NO_VAT];
 
     private const LABELS = [
         self::GENERAL => 'รายได้อื่นและเงินรับโอน',
-        self::FRESH => 'ยอดขายตลาดสด',
+        self::FRESH => 'ยอดขายตลาดไทยพร้อม',
         self::OWN => 'เงินที่เติมเองหรือได้คืน',
         self::RIDER => 'รายได้ไรเดอร์',
-        self::SHOP => 'ยอดขายร้านค้าออนไลน์',
+        self::SHOP => 'ยอดขายร้าน e-commerce (คิด VAT แล้ว)',
+        self::SHOP_NO_VAT => 'ยอดขายร้าน e-commerce (ร้านไม่จด VAT)',
     ];
 
     /** ประเภท deposit → ที่มา ตาม reference_type */
@@ -97,6 +106,9 @@ final class WalletIncomeSource
     /** แอดมินคืนเงิน/ย้อนรายการ — reference_id = id ของรายการเดิมในกระเป๋าใบเดียวกัน */
     public const BY_TRANSACTION_ID = ['admin_refund', 'rollback'];
 
+    /** แยกเงินเดิมไปกระเป๋าร้าน/ไรเดอร์ (ทำโดย migration ครั้งเดียว สมาชิกย้ายเองไม่ได้) — ที่มาเดิมอยู่ใน metadata.sources (สตางค์) */
+    public const OWN_TRANSFER = 'own_wallet_transfer';
+
     /** เงินประกันไรเดอร์: คืนรวมทุกงวด ไม่มี id คู่กันเป็นรายงวด */
     public const RIDER_DEPOSIT_REFUND = 'rider_deposit_refund';
 
@@ -107,14 +119,14 @@ final class WalletIncomeSource
      */
     public static function forCredit(string $type, ?string $referenceType, ?array $metadata = null): string
     {
-        // เงินคืนที่หาคู่ไม่เจอ = เงินของสมาชิกเอง (ตลาดสดและฝากซื้อคืนเงินด้วยประเภท deposit จึงตรวจก่อน)
+        // เงินคืนที่หาคู่ไม่เจอ = เงินของสมาชิกเอง (ตลาดไทยพร้อมและฝากซื้อคืนเงินด้วยประเภท deposit จึงตรวจก่อน)
         if (WalletTransaction::isRefundEntry($type, $referenceType)) {
             return self::REFUND_SOURCES[$referenceType ?? ''] ?? self::OWN;
         }
 
         if ($type === 'deposit') {
             if ($referenceType !== null && $referenceType !== '') {
-                return self::DEPOSIT_SOURCES[$referenceType] ?? self::GENERAL;
+                return self::shopSource(self::DEPOSIT_SOURCES[$referenceType] ?? self::GENERAL, $metadata);
             }
 
             // เติมเงินผ่านช่องทางชำระเงิน (PaymentService) ไม่ใส่ reference_type แต่มีเลขรายการชำระเงิน
@@ -140,7 +152,43 @@ final class WalletIncomeSource
             return is_string($income) && $income !== '' ? self::forCredit('deposit', $income) : null;
         }
 
-        return self::DEBIT_SOURCES[$referenceType] ?? null;
+        $source = self::DEBIT_SOURCES[$referenceType] ?? null;
+
+        return $source === null ? null : self::shopSource($source, $metadata);
+    }
+
+    /**
+     * ยอดขายร้านค้า: แยกก้อนที่ไม่มี VAT ออกมา (metadata.income_source) — ที่มาอื่นคืนค่าเดิม
+     *
+     * @param  array<string, mixed>|null  $metadata
+     */
+    private static function shopSource(string $source, ?array $metadata): string
+    {
+        return $source === self::SHOP && ($metadata['income_source'] ?? null) === self::SHOP_NO_VAT
+            ? self::SHOP_NO_VAT
+            : $source;
+    }
+
+    /**
+     * reference_type ที่ต้องอ่าน metadata จึงจะรู้ที่มา (WithdrawalTaxService ดึง metadata เฉพาะแถวเหล่านี้)
+     */
+    public const METADATA_REFERENCES = [
+        self::DEBT_COLLECTION,
+        self::RIDER_DEPOSIT_REFUND,
+        self::OWN_TRANSFER,
+        'EarningsLedger',
+        'EarningsLedgerClawback',
+        'OrderRiderCostClawback',
+    ];
+
+    /**
+     * ที่มาของรายได้ร้านจาก ledger ของออเดอร์ (ledger ก่อน 2026-12-25 ไม่มีข้อมูล = คิด VAT ไปแล้ว)
+     */
+    public static function forLedger(?EarningsLedger $ledger): string
+    {
+        return data_get($ledger?->breakdown, 'calculations.income_source') === self::SHOP_NO_VAT
+            ? self::SHOP_NO_VAT
+            : self::SHOP;
     }
 
     /**
@@ -185,6 +233,35 @@ final class WalletIncomeSource
         }
 
         return array_values(array_unique($keys));
+    }
+
+    /**
+     * ที่มาของเงินที่ย้ายระหว่างกระเป๋าของตัวเอง (null = ไม่ใช่รายการย้าย หรือไม่ได้จดที่มาไว้)
+     *
+     * @return array<string, int>|null
+     */
+    public static function transferSources(?string $referenceType, ?array $metadata): ?array
+    {
+        if ($referenceType !== self::OWN_TRANSFER || ! is_array($metadata['sources'] ?? null)) {
+            return null;
+        }
+
+        $sources = array_filter(array_map('intval', array_intersect_key($metadata['sources'], array_flip(self::ALL))), fn (int $s) => $s > 0);
+
+        return $sources ?: null;
+    }
+
+    /**
+     * กระเป๋าที่เงินจากที่มานี้เข้า
+     */
+    public static function walletType(string $source): string
+    {
+        return match ($source) {
+            self::RIDER => Wallet::TYPE_RIDER,
+            self::FRESH => Wallet::TYPE_MARKET,
+            self::SHOP, self::SHOP_NO_VAT => Wallet::TYPE_SHOP,
+            default => Wallet::TYPE_PERSONAL,
+        };
     }
 
     /**

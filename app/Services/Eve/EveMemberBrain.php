@@ -79,6 +79,7 @@ class EveMemberBrain
     public function __construct(
         private readonly EveNetworkBrain $network,
         private readonly EveRoleBrain $roles,
+        private readonly EveShopAdvisor $advisor,
     ) {}
 
     /**
@@ -219,6 +220,7 @@ class EveMemberBrain
                     'rank' => $this->rankLines($user),
                     'ticket' => $this->ticketLines($user->id),
                     'store' => $this->storeLines($user->id),
+                    'sales' => $this->advisor->lines($user),
                     'team' => $this->network->summaryLines($user),
                     'kyc' => $this->roles->kycLines($user),
                     'withdraw' => $this->roles->withdrawLines($user),
@@ -252,6 +254,7 @@ class EveMemberBrain
         //    two_factor_secret / wallet_address ปนอยู่ ซึ่งห้ามเข้าใกล้ prompt เด็ดขาด
         $w = DB::table('wallets')
             ->where('user_id', $userId)
+            ->where('type', \App\Models\Wallet::TYPE_PERSONAL)
             ->when(Schema::hasColumn('wallets', 'deleted_at'), fn ($q) => $q->whereNull('deleted_at'))
             ->first(['balance', 'currency', 'status', 'total_income', 'total_expense', 'last_transaction_at']);
 

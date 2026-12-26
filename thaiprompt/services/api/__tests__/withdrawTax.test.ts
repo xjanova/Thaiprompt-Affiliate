@@ -49,7 +49,7 @@ describe('ภาษีแยกตามที่มาของเงิน', (
       null,
       'พัง',
     ]);
-    expect(shop).toMatchObject({ label: 'ยอดขายร้านค้าออนไลน์', rate: null, tax: 0, reason: '' });
+    expect(shop).toMatchObject({ label: 'ยอดขายร้าน e-commerce', rate: null, tax: 0, reason: '' });
     expect(unknown).toMatchObject({ label: 'รายได้อื่น', rate: null, platform_share: 0, reason: '' });
   });
 

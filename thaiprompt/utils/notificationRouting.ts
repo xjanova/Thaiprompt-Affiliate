@@ -2,11 +2,11 @@
  * แปลง data ของ push notification → path ในแอปที่จะเปิด
  *
  * รองรับ payload จาก wave 1:
- *   - rider_job_offer {job_id}                → /rider-jobs
+ *   - rider_job_offer {job_id}                → /rider-job-detail?id= (เปิดงานใบนั้นตรงๆ · payload ไม่มี job_id → /rider-jobs)
  *   - rider_job_update {job_id, event}        → /rider-job-detail?id= (event pickup_moved → &moved=1)
  *   - rider_account {event}                   → /rider
- *   - delivery_update {source_type, source_id} → ออเดอร์ร้านค้า / ตลาดสด
- *       (ตลาดสดส่งหาทั้งผู้ซื้อและร้านโดยไม่มี role → /taladsod/order/{id} ซึ่งพาร้านไปหน้าออเดอร์ร้านเองตาม viewer_role)
+ *   - delivery_update {source_type, source_id} → ออเดอร์ร้านค้า / ตลาดไทยพร้อม
+ *       (ตลาดไทยพร้อมส่งหาทั้งผู้ซื้อและร้านโดยไม่มี role → /taladsod/order/{id} ซึ่งพาร้านไปหน้าออเดอร์ร้านเองตาม viewer_role)
  *   - shop_order {role, order_id}             → ผู้ซื้อ /order/{id} · ร้าน /merchant/order/{id}
  *   - fresh_market_order {role, order_id}     → ผู้ขาย /merchant/taladsod/orders?focus= · ผู้ซื้อ /taladsod/order/{id}
  *       event seller_account (อนุมัติ/ระงับร้าน ไม่มี role) → /merchant/taladsod · role อื่น (admin) → ไม่พาไปหน้าผู้ซื้อ
@@ -16,13 +16,14 @@
  *   - seller_order_message {order_id}         → แชทฝั่งร้าน /merchant/order/{id}?tab=chat (OrderChatNotifier)
  *       type แยกจาก order_message เพราะแอปรุ่นเก่าพา order_message ไปหน้าผู้ซื้อเสมอ (ร้านเปิดแล้ว 404)
  *       — แอปรุ่นเก่าไม่รู้จัก type นี้ จึงตกไปหน้าแจ้งเตือนแทน
- *   - ticket                                  → /support
+ *   - ticket {url: /user/tickets/{id}}         → ตั๋วบนเว็บ (App\Models\Ticket) ไม่มีหน้าในแอป → เปิดเว็บ (websitePathForNotification)
+ *   - ticket (ไม่มีลิงก์ตั๋วบนเว็บ)            → /support (App\Models\SupportTicket ของแอป คนละตารางกัน)
  *   - kyc_result {decision?}                  → /ekyc/result (ผลยืนยันตัวตนด้วย AI / เจ้าหน้าที่ตรวจเสร็จ — หน้าผลโหลดสถานะล่าสุดเอง)
  *   - service_booking_provider_* {booking_id} → ช่าง /provider/job/{id} (ยกเว้น provider_on_way = ถึงลูกค้า)
  *   - service_booking_* {booking_id}          → ลูกค้า /services/bookings/{id}
  *   - service_provider_approved / _rejected {provider_id} → /provider
  *   - seller_application                      → /merchant
- *   - seller_gp_free_ending {shop_type}       → ตลาดสด (fresh) /merchant/taladsod/earnings · ร้านออนไลน์ (store) /merchant/products
+ *   - seller_gp_free_ending {shop_type}       → ตลาดไทยพร้อม (fresh) /merchant/taladsod/earnings · ร้าน e-commerce (store) /merchant/products
  *       (ใกล้หมดเดือนฟรีค่า GP — url จาก server เป็นหน้าเว็บ จึงเลือกหน้าในแอปเอง · แพ็กเกจแบบจ่ายเงินไม่มีขายในแอป)
  *   - shop_order_case {role, source, order_id, case_id} → เรื่องที่แอดมินตรวจของออเดอร์นั้น /merchant/order-cases (เฉพาะร้าน · role admin ไม่มีหน้าในแอปนี้)
  *   - 💬📞 order_chat_message / order_call_missed {order_type, order_id} → ห้องแชท /order-chat/{type}/{id}
@@ -34,10 +35,10 @@
  *        admin / บทบาทอื่น → ไม่พาไปหน้าของผู้ซื้อ (ใช้ data.url ถ้าปลอดภัย)
  *     2) data.screen — rider-job-detail · merchant-order · order · order-handover
  *     3) เดาจากข้อมูลแบบเดิม (payload รุ่นเก่าไม่มี role / screen)
- *   - rider_job_offer {job_id, locked:true}   → /rider-job-detail?id= (ไรเดอร์ที่ผู้ซื้อล็อกเรียก ได้สิทธิ์รับก่อน)
- *   - delivery_update + role=seller           → หน้าออเดอร์ของร้าน (/merchant/order/{id} · ตลาดสด /merchant/taladsod/orders?focus=)
+ *   - rider_job_offer {job_id, locked:true}   → /rider-job-detail?id= (ไรเดอร์ที่ผู้ซื้อล็อกเรียก ได้สิทธิ์รับก่อน — ปลายทางเดียวกับงานทั่วไป)
+ *   - delivery_update + role=seller           → หน้าออเดอร์ของร้าน (/merchant/order/{id} · ตลาดไทยพร้อม /merchant/taladsod/orders?focus=)
  *       แก้บั๊ก: เดิมพาร้านไปหน้าผู้ซื้อ → "ไม่พบคำสั่งซื้อนี้" · payload ไม่มี role → หน้าผู้ซื้อ ซึ่งพาร้านต่อไปหน้าร้านเอง
- *         (ร้านค้า: GET /orders/{id} 404 แล้วเปิดฝั่งร้านได้ · ตลาดสด: viewer_role = seller)
+ *         (ร้านค้า: GET /orders/{id} 404 แล้วเปิดฝั่งร้านได้ · ตลาดไทยพร้อม: viewer_role = seller)
  *   - handover_arrived / handover_auto_release_scheduled {source, order_id} → หน้ารับของ /handover/{source}/{id}
  *   - handover_completed / handover_resolved  → ผู้ซื้อ: หน้าออเดอร์ · ไรเดอร์: หน้างาน · ร้าน: หน้าออเดอร์ของร้าน
  *   - handover_disputed (แอดมิน)              → ไม่มีหน้าในแอป (ใช้ data.url ถ้าปลอดภัย)
@@ -85,9 +86,6 @@ const orderPathFor = (source: OrderSource | null, orderId: number | null, recipi
   if (source === 'shop') return orderId ? `/order/${orderId}` : '/orders';
   return orderId ? `/order/${orderId}` : '/orders';
 };
-
-/** เปิด/ปิดแบบ boolean ที่มากับ push (Expo ส่งเป็น string ได้) */
-const truthy = (value: unknown): boolean => value === true || value === 1 || value === '1' || value === 'true';
 
 /** หน้างานของไรเดอร์ */
 const riderJobPath = (jobId: number | null): string => (jobId ? `/rider-job-detail?id=${jobId}` : '/rider-jobs');
@@ -240,6 +238,28 @@ export const inboxNotificationData = (item: {
   return data;
 };
 
+/** ลิงก์ตั๋วฝั่งสมาชิก: /user/tickets หรือ /user/tickets/{id} (มีโดเมนนำหน้าก็ได้) */
+const WEB_TICKET_URL = /^(?:https?:\/\/[^/?#]+)?\/user\/tickets(?:\/(\d+))?\/?(?:[?#]|$)/i;
+
+/**
+ * แจ้งเตือนที่ปลายทางมีเฉพาะบนเว็บ → path สำหรับ openWebsite()
+ *
+ * ตั๋วช่วยเหลือ/เรื่องร้องเรียนเป็น App\Models\Ticket แต่หน้า /support ของแอปอ่าน App\Models\SupportTicket
+ * พาไป /support แล้วสมาชิกจะไม่เจอเรื่องของตัวเอง · server แนบเลขตั๋วมาในลิงก์เท่านั้น (NotificationService::notifyTicketReply)
+ * หยิบแค่เลขตั๋วมาประกอบ path ใหม่ ไม่เปิด URL จาก payload ตรงๆ (PLAY-23)
+ *
+ * @returns path บนเว็บ · null = ไม่ใช่เรื่องที่ต้องเปิดเว็บ (ใช้ routeForNotification ตามปกติ)
+ *
+ * @example websitePathForNotification({ type: 'ticket', url: 'https://main.thaiprompt.online/user/tickets/42' }) // '/user/tickets/42'
+ */
+export const websitePathForNotification = (data: PushData | null | undefined): string | null => {
+  if (!data || typeof data !== 'object' || data.type !== 'ticket' || typeof data.url !== 'string') return null;
+  const match = WEB_TICKET_URL.exec(data.url.trim());
+  if (!match) return null;
+  const ticketId = toId(match[1]);
+  return ticketId ? `/user/tickets/${ticketId}` : '/user/tickets';
+};
+
 /**
  * @returns path ภายในแอป (ผ่าน allowlist แล้ว)
  */
@@ -288,8 +308,8 @@ export const routeForNotification = (data: PushData | null | undefined): string 
 
   switch (type) {
     case 'rider_job_offer':
-      // ผู้ซื้อล็อกเรียกไรเดอร์คนนี้ → เปิดหน้างานนั้นเลย (มีสิทธิ์รับก่อนช่วงสั้นๆ)
-      path = truthy(data.locked) && jobId ? `/rider-job-detail?id=${jobId}` : '/rider-jobs';
+      // เปิดงานใบนั้นตรงๆ ให้กดรับได้ทันที — มีคนรับไปแล้ว หน้างานเสนองานที่ใกล้ที่สุดแทนเอง (NearestJobOffer)
+      path = jobId ? `/rider-job-detail?id=${jobId}` : '/rider-jobs';
       break;
     case 'rider_job_update':
       // pickup_moved = ร้านเคลื่อนที่ย้ายจุดรับของ → หน้างานแสดงป้ายเตือนให้เห็นชัด
@@ -311,10 +331,10 @@ export const routeForNotification = (data: PushData | null | undefined): string 
       break;
     case 'fresh_market_order':
       if (data.event === 'seller_account') {
-        // แอดมินอนุมัติ/ระงับร้าน → หน้าร้านตลาดสดของฉัน
+        // แอดมินอนุมัติ/ระงับร้าน → หน้าจัดการร้านตลาดไทยพร้อม
         path = '/merchant/taladsod';
       } else if (role === 'seller') {
-        // ร้าน → หน้าออเดอร์ตลาดสดของร้าน (ไฮไลต์ออเดอร์นั้น)
+        // ร้าน → หน้าออเดอร์ตลาดไทยพร้อมของร้าน (ไฮไลต์ออเดอร์นั้น)
         path = orderId ? `/merchant/taladsod/orders?focus=${orderId}` : '/merchant/taladsod/orders';
       } else if (role === 'buyer') {
         path = orderId ? `/taladsod/order/${orderId}` : '/taladsod/orders';
@@ -333,7 +353,7 @@ export const routeForNotification = (data: PushData | null | undefined): string 
       break;
     }
     case 'fresh_market_shop':
-      // แจ้งเจ้าของร้าน (เช่น ร้านปิดอัตโนมัติ) → หน้าร้านตลาดสดของฉัน
+      // แจ้งเจ้าของร้าน (เช่น ร้านปิดอัตโนมัติ) → หน้าจัดการร้านตลาดไทยพร้อม
       path = '/merchant/taladsod';
       break;
     case 'order_message':
@@ -354,7 +374,8 @@ export const routeForNotification = (data: PushData | null | undefined): string 
       path = orderId ? `/order/${orderId}` : '/orders';
       break;
     case 'ticket':
-      path = '/support';
+      // ตั๋วบนเว็บไม่มีหน้าในแอป (openNotificationTarget เปิดเว็บให้) · ที่เหลือ = ตั๋วของแอป (SupportTicket)
+      path = websitePathForNotification(data) ? '/notifications' : '/support';
       break;
     case 'service_provider_approved':
     case 'service_provider_rejected':
@@ -433,7 +454,7 @@ export const routeForNotification = (data: PushData | null | undefined): string 
       path = '/merchant';
       break;
     case 'seller_gp_free_ending':
-      // ใกล้หมดช่วงฟรีค่า GP (NotifyGpFreeEnding) — ไม่บอกชนิดร้าน: มีแต่ seller_id = ร้านตลาดสด
+      // ใกล้หมดช่วงฟรีค่า GP (NotifyGpFreeEnding) — ไม่บอกชนิดร้าน: มีแต่ seller_id = ร้านตลาดไทยพร้อม
       path =
         data.shop_type === 'fresh' || (data.shop_type !== 'store' && toId(data.seller_id) !== null && toId(data.store_id) === null)
           ? '/merchant/taladsod/earnings'

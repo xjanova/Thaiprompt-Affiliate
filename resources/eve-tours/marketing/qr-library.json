@@ -1,0 +1,47 @@
+{
+  "id": "marketing.qr-library",
+  "group": "marketing",
+  "title": "คลัง QR ของฉัน",
+  "summary": "หา QR ที่เก็บไว้ ดูยอดสแกน แก้แบบ และลบ",
+  "pages": {
+    "web": [
+      "qr-barcode.library"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "คลัง QR ของฉัน",
+      "body": "หน้านี้เก็บ QR และบาร์โค้ดที่คุณบันทึกไว้ กลับมาโหลดใหม่หรือแก้แบบได้ค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "filter",
+      "title": "กรองคลัง",
+      "body": "กดแท็บเพื่อดูเฉพาะกลุ่ม หรือพิมพ์ชื่อในช่องค้นหา",
+      "target": {
+        "web": "marketing.qr-library.filter"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "card",
+      "title": "การ์ด QR",
+      "body": "กดดาวเพื่อปักไว้ กด ดูสถิติ เพื่อดูยอดสแกน กด แก้แบบ เพื่อกลับไปแต่ง ปุ่มกากบาทคือลบ\nลบแล้วกู้คืนไม่ได้ ถ้าพิมพ์ป้ายที่ใช้ลิงก์ติดตามไปแล้ว อย่าลบ เพราะป้ายนั้นจะสแกนไม่ได้",
+      "target": {
+        "web": "marketing.qr-library.card"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    }
+  ]
+}

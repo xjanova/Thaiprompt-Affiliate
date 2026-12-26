@@ -21,7 +21,7 @@ use Tests\TestCase;
  * หน้าร้านค้า/ตะกร้า/ชำระเงิน/คำสั่งซื้อ ธีม V4 (ต้องใช้ MySQL)
  *
  * ทุกหน้าต้องตอบ 200 และเป็นธีม V4 (มีคลาส tp-root / tp-card) ทั้งผู้เยี่ยมชมและผู้ซื้อที่ล็อกอิน
- * + ส่วนหัว/ส่วนท้ายกลาง (public header/footer) มีเมนู ตลาดสด / ร้านค้า / เป็นไรเดอร์ / เปิดร้าน
+ * + ส่วนหัว/ส่วนท้ายกลาง (public header/footer) มีเมนู ตลาดไทยพร้อม / ร้านค้า / เป็นไรเดอร์ / เปิดร้าน
  */
 #[Group('shop')]
 class StorefrontV4PagesTest extends TestCase
@@ -52,7 +52,7 @@ class StorefrontV4PagesTest extends TestCase
         $response->assertOk();
         $html = $response->getContent();
         $this->assertStringContainsString('tp-root', $html, 'ไม่ใช่ layout V4');
-        $this->assertStringContainsString('ตลาดสด', $html, 'ส่วนหัวสาธารณะไม่มีเมนูตลาดสด');
+        $this->assertStringContainsString('ตลาดไทยพร้อม', $html, 'ส่วนหัวสาธารณะไม่มีเมนูตลาดไทยพร้อม');
         $this->assertStringContainsString('เป็นไรเดอร์', $html);
         $this->assertStringContainsString('เปิดร้าน', $html);
         $this->assertStringNotContainsString('storefront-aurora', $html, 'ยังโหลด CSS ธีมเก่า');

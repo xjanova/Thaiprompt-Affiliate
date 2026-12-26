@@ -2,16 +2,16 @@
 
 namespace App\Services;
 
-use App\Models\ClassroomCourse;
-use App\Services\Classroom\TrainingGate;
 use App\Exceptions\FreshMarketException;
 use App\Jobs\NotifyFreshMarketShopFollowersJob;
+use App\Models\ClassroomCourse;
 use App\Models\FreshMarketOrder;
 use App\Models\FreshMarketSeller;
 use App\Models\FreshMarketShopFollower;
 use App\Models\RiderJob;
 use App\Models\Setting;
 use App\Models\User;
+use App\Services\Classroom\TrainingGate;
 use App\Support\Shop\StoreHours;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Cache;
@@ -644,6 +644,8 @@ class FreshMarketShopPresenceService
             'is_open' => $seller->isOpenNow(),
             'is_following' => $isFollowing ?? $this->isFollowing($viewer, $seller),
             'presence' => $seller->presencePayload(),
+            // ป้ายบอกเหตุผลที่ร้านขึ้นก่อน {type, label} — null = ร้านทั่วไป (คีย์เพิ่ม แอปรุ่นเก่าไม่อ่านก็ไม่พัง)
+            'recommend' => $seller->recommendation(),
         ];
     }
 
@@ -679,7 +681,9 @@ class FreshMarketShopPresenceService
     }
 
     /**
-     * ร้านที่ "เปิดอยู่ใกล้คุณ" (หน้าแรกตลาดสดบนเว็บ + แอป) เรียงจากใกล้ไปไกล
+     * ร้านที่ "เปิดอยู่ใกล้คุณ" (หน้าแรกตลาดไทยพร้อมบนเว็บ + แอป) เรียงจากใกล้ไปไกล
+     *
+     * $recommendFirst = โฆษณา → แอดมินเลือก → ดาวเยอะ ขึ้นก่อน (อยู่ในรัศมีจริงเท่านั้น) — ใช้เฉพาะหน้าที่แสดงป้าย recommend
      *
      * - ร้านเคลื่อนที่ (รถเข็น/ตลาดนัด) ใช้ตำแหน่งตอนนี้ · ร้านประจำใช้ที่อยู่ร้าน
      * - ส่งเฉพาะร้านที่เปิดอยู่และมีตำแหน่งสาธารณะ (ร้านปิด = ไม่เปิดเผยตำแหน่ง เหมือน publicLocation())
@@ -687,7 +691,7 @@ class FreshMarketShopPresenceService
      *
      * @return array<int, array<string, mixed>> shopCard() + distance_km, location, listings_count, top_items[], url
      */
-    public function nearbyShops(float $lat, float $lng, float $radiusKm = 10, ?User $viewer = null, int $limit = 30): array
+    public function nearbyShops(float $lat, float $lng, float $radiusKm = 10, ?User $viewer = null, int $limit = 30, bool $recommendFirst = false): array
     {
         if (! $this->isUsableCoordinate($lat, $lng)) {
             return [];
@@ -737,7 +741,10 @@ class FreshMarketShopPresenceService
             $rows[] = ['seller' => $seller, 'location' => $location, 'distance' => $distance];
         }
 
-        usort($rows, fn ($a, $b) => $a['distance'] <=> $b['distance']);
+        $order = fn (array $row) => $recommendFirst
+            ? [$row['seller']->promoTier(), $row['seller']->promoRank(), $row['distance']]
+            : [$row['distance']];
+        usort($rows, fn ($a, $b) => $order($a) <=> $order($b));
         $rows = array_slice($rows, 0, $limit);
 
         if ($rows === []) {

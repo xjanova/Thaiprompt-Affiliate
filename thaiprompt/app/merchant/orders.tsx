@@ -17,6 +17,7 @@ import { Text } from '@/components/ui/Text';
 import { Image } from 'expo-image';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useAuthStore } from '@/stores/authStore';
+import { useKeepScreenOn } from '@/hooks/useKeepScreenOn';
 import { getSellerOrders, type SellerOrderFilter, type SellerOrderListItem } from '@/services/api/merchantApi';
 import { Card3D, Chip, EmptyState, Icon, Pill, PriceText, Screen, formatBaht } from '@/components/ui';
 import { ORDER_STATUS_TONE, formatThaiDateTime, toNumber } from '@/components/shop';
@@ -121,6 +122,8 @@ export default function MerchantOrdersScreen() {
   const { colors } = useTheme();
   const params = useLocalSearchParams<{ status?: string }>();
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
+  // ร้านวางมือถือไว้ดูออเดอร์ระหว่างเตรียมของ → จอไม่ดับตอนหน้านี้อยู่ด้านหน้า
+  useKeepScreenOn('merchant-orders', isAuthenticated);
 
   const [filter, setFilter] = useState<SellerOrderFilter>(
     params.status && VALID.has(params.status) ? (params.status as SellerOrderFilter) : 'to_confirm'
@@ -252,7 +255,7 @@ export default function MerchantOrdersScreen() {
           art="store"
           title="บัญชีนี้ยังไม่ได้เปิดร้าน"
           message="สมัครเปิดร้านในแอปได้เลย เมื่อร้านผ่านแล้วออเดอร์จะแสดงที่นี่"
-          actionLabel="สมัครเปิดร้าน"
+          actionLabel="สมัครเปิดร้าน e-commerce"
           onAction={() => router.push('/merchant/apply' as never)}
         />
       );

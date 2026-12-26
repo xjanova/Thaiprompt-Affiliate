@@ -543,7 +543,7 @@ class RiderJobController extends Controller
     /**
      * สร้างงานใหม่ให้ออเดอร์ต้นทางของงานเดิม
      *
-     * - ออเดอร์ตลาดสด → FreshMarketService::redispatchRider (อัปเดต rider_job_id + ตรวจสถานะออเดอร์)
+     * - ออเดอร์ตลาดไทยพร้อม → FreshMarketService::redispatchRider (อัปเดต rider_job_id + ตรวจสถานะออเดอร์)
      * - ออเดอร์อื่นที่ส่งด้วยไรเดอร์ได้ → RiderDispatchService::createJobForSource
      *
      * @return array{0: ?RiderJob, 1: string}

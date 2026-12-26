@@ -4,111 +4,25 @@ namespace App\Services\Chatbot;
 
 use App\Models\AiBotProfile;
 use App\Models\AiConversation;
+use App\Models\AiUsageLog;
 use App\Models\ChatbotKeywordResponse;
-use App\Services\AI\AiServiceFactory;
+use App\Services\AI\ConversationManager;
+use App\Services\LineHybridBotService;
 use Illuminate\Support\Facades\Log;
 
 /**
  * Hybrid Chatbot Engine
  *
- * ระบบแชทบอทแบบไฮบริด:
- * 1. ตรวจสอบ Keyword-based Response ก่อน (รวดเร็ว, ไม่เสีย token)
- * 2. ถ้าไม่มี keyword ที่ตรง จะส่งต่อไป AI (ChatGPT, Gemini, etc.)
- * 3. รองรับการทำงานหลายแพลตฟอร์ม
+ * วิธีตอบของบอทสมาชิก ใช้ร่วมกันทั้งแชท LINE จริง (BotLineResponder) และ API ทดสอบบอท (BotManagementController::test)
+ *   1. คำตอบสำเร็จรูปตาม keyword ก่อน (เร็ว ไม่เสียค่า AI)
+ *   2. ไม่มี keyword ที่ตรงจึงถาม AI — ค่า AI จ่ายจากคีย์กลางของเว็บ ผู้เรียกต้องเช็ค dailyLimitReached() ก่อนทุกครั้ง
  */
 class HybridChatbotEngine
 {
-    protected AiServiceFactory $aiServiceFactory;
-
-    public function __construct(?AiServiceFactory $aiServiceFactory = null)
-    {
-        $this->aiServiceFactory = $aiServiceFactory ?? new AiServiceFactory;
-    }
-
-    /**
-     * Process incoming message
-     */
-    public function processMessage(
-        AiBotProfile $botProfile,
-        string $message,
-        array $context = []
-    ): array {
-        $startTime = microtime(true);
-
-        try {
-            // Step 1: Check keyword-based responses first
-            $keywordResponse = $this->checkKeywordResponses($botProfile, $message);
-
-            if ($keywordResponse) {
-                Log::info('Chatbot: Keyword match found', [
-                    'bot_id' => $botProfile->id,
-                    'keyword_id' => $keywordResponse['keyword_id'],
-                ]);
-
-                return [
-                    'success' => true,
-                    'response' => $keywordResponse['text'],
-                    'media' => $keywordResponse['media'] ?? null,
-                    'quick_replies' => $keywordResponse['quick_replies'] ?? null,
-                    'type' => 'keyword',
-                    'processing_time_ms' => (microtime(true) - $startTime) * 1000,
-                    'tokens_used' => 0,
-                    'cost' => 0,
-                ];
-            }
-
-            // Step 2: Fall back to AI if keyword not found
-            if ($botProfile->provider && $botProfile->model) {
-                Log::info('Chatbot: Falling back to AI', [
-                    'bot_id' => $botProfile->id,
-                    'provider' => $botProfile->provider->name,
-                    'model' => $botProfile->model->model_identifier,
-                ]);
-
-                $aiResponse = $this->getAiResponse($botProfile, $message, $context);
-
-                return [
-                    'success' => true,
-                    'response' => $aiResponse['content'],
-                    'type' => 'ai',
-                    'provider' => $botProfile->provider->name,
-                    'model' => $botProfile->model->model_identifier,
-                    'processing_time_ms' => (microtime(true) - $startTime) * 1000,
-                    'tokens_used' => $aiResponse['tokens_used'] ?? 0,
-                    'cost' => $aiResponse['cost'] ?? 0,
-                ];
-            }
-
-            // Step 3: No keyword match and no AI configured - return default message
-            return [
-                'success' => true,
-                'response' => 'ขออภัยครับ ผมไม่เข้าใจคำถามของคุณ กรุณาลองถามใหม่อีกครั้ง',
-                'type' => 'default',
-                'processing_time_ms' => (microtime(true) - $startTime) * 1000,
-                'tokens_used' => 0,
-                'cost' => 0,
-            ];
-
-        } catch (\Exception $e) {
-            Log::error('Chatbot: Error processing message', [
-                'bot_id' => $botProfile->id,
-                'error' => $e->getMessage(),
-                'trace' => $e->getTraceAsString(),
-            ]);
-
-            return [
-                'success' => false,
-                'error' => 'เกิดข้อผิดพลาดในการประมวลผล กรุณาลองใหม่อีกครั้ง',
-                'error_details' => $e->getMessage(),
-                'processing_time_ms' => (microtime(true) - $startTime) * 1000,
-            ];
-        }
-    }
-
     /**
      * Check keyword-based responses
      */
-    protected function checkKeywordResponses(AiBotProfile $botProfile, string $message): ?array
+    public function checkKeywordResponses(AiBotProfile $botProfile, string $message): ?array
     {
         $keywordResponses = ChatbotKeywordResponse::where('bot_profile_id', $botProfile->id)
             ->active()
@@ -131,95 +45,64 @@ class HybridChatbotEngine
     }
 
     /**
-     * Get AI response
+     * ถาม AI ด้วยค่าย โมเดล และคำสั่งของบอท — บันทึกบทสนทนาและการใช้งานให้ใน ConversationManager
+     *
+     * @return string|null null = AI ตอบไม่ได้ (สาเหตุอยู่ใน log ห้ามส่งให้ผู้ใช้)
      */
-    protected function getAiResponse(
-        AiBotProfile $botProfile,
-        string $message,
-        array $context = []
-    ): array {
-        $aiService = $this->aiServiceFactory->make($botProfile->provider->name);
+    public function askAi(AiBotProfile $bot, AiConversation $conversation, string $text, int $timeout): ?string
+    {
+        $maxTokens = config('chatbot.line.max_reply_tokens');
 
-        $systemPrompt = $botProfile->system_prompt ?? 'You are a helpful assistant.';
-        $conversationHistory = $context['conversation_history'] ?? [];
-
-        // Build messages array
-        $messages = [
-            ['role' => 'system', 'content' => $systemPrompt],
-        ];
-
-        // Add conversation history
-        foreach ($conversationHistory as $history) {
-            $messages[] = [
-                'role' => $history['role'],
-                'content' => $history['content'],
-            ];
+        try {
+            $result = (new ConversationManager($bot))->sendMessage($conversation, $text, [
+                'extra_system_prompt' => LineHybridBotService::plainChatRules(),
+                'max_tokens' => min($bot->max_tokens ?: $maxTokens, $maxTokens),
+                'context_size' => 10,
+                'timeout' => $timeout,
+            ]);
+        } catch (\Throwable $e) {
+            $result = ['success' => false, 'error' => $e->getMessage()];
         }
 
-        // Add current message
-        $messages[] = [
-            'role' => 'user',
-            'content' => $message,
-        ];
+        if (! $result['success']) {
+            Log::warning('Chatbot: AI ตอบไม่ได้', ['bot_id' => $bot->id, 'error' => $result['error']]);
 
-        // Call AI service
-        $response = $aiService->chat([
-            'model' => $botProfile->model->model_identifier,
-            'messages' => $messages,
-            'temperature' => $botProfile->temperature ?? 0.7,
-            'max_tokens' => $botProfile->max_tokens ?? 2000,
-            'top_p' => $botProfile->top_p ?? 1.0,
-        ]);
+            return null;
+        }
 
-        return $response;
+        return LineHybridBotService::cleanForLine($result['message']) ?: null;
     }
 
     /**
-     * Process message with conversation context
+     * เจ้าของบอทใช้ AI ครบจำนวนของวันนี้แล้วหรือยัง (แชท LINE และการทดสอบบอทนับรวมกัน)
      */
-    public function processMessageWithConversation(
-        AiBotProfile $botProfile,
-        string $message,
-        ?AiConversation $conversation = null
-    ): array {
-        // Get conversation history
-        $conversationHistory = [];
-        if ($conversation) {
-            $messages = $conversation->messages()
-                ->orderBy('created_at', 'desc')
-                ->limit(10)
-                ->get()
-                ->reverse();
+    public function dailyLimitReached(AiBotProfile $bot): bool
+    {
+        return $this->answersToday($bot) >= config('chatbot.line.per_owner_per_day');
+    }
 
-            foreach ($messages as $msg) {
-                $conversationHistory[] = [
-                    'role' => $msg->role,
-                    'content' => $msg->content,
-                ];
-            }
-        }
+    /**
+     * จำนวนคำตอบ AI ของวันนี้ รวมบอททุกตัวของเจ้าของ (รวมตัวที่ลบแล้ว สร้างบอทใหม่จึงไม่ได้โควต้าเพิ่ม)
+     *
+     * นับจากฐานข้อมูล ไม่ใช่ cache เพราะ cache ถูกล้างทุกครั้งที่ deploy
+     */
+    private function answersToday(AiBotProfile $bot): int
+    {
+        // บอทของแอดมินรวมถึงบอทของ LINE OA หลัก ซึ่งต้องไม่กินโควต้าของบอทตัวนี้
+        $bots = $this->ownerIsAdmin($bot)
+            ? [$bot->id]
+            : AiBotProfile::withTrashed()->where('owner_id', $bot->owner_id)->select('id');
 
-        // Process message
-        $result = $this->processMessage($botProfile, $message, [
-            'conversation_history' => $conversationHistory,
-        ]);
+        return AiUsageLog::whereIn('bot_profile_id', $bots)
+            ->where('created_at', '>=', today())
+            ->where(fn ($query) => $query->where('status', 'success')->orWhere('total_tokens', '>', 0))
+            ->count();
+    }
 
-        // Save to conversation if exists
-        if ($conversation && $result['success']) {
-            // Save user message
-            $conversation->addMessage('user', $message);
-
-            // Save assistant response
-            $conversation->addMessage('assistant', $result['response'], [
-                'tokens_used' => $result['tokens_used'] ?? 0,
-                'model_used' => $result['model'] ?? null,
-                'provider_used' => $result['provider'] ?? null,
-                'response_time_ms' => $result['processing_time_ms'] ?? 0,
-                'cost' => $result['cost'] ?? 0,
-            ]);
-        }
-
-        return $result;
+    public function ownerIsAdmin(AiBotProfile $bot): bool
+    {
+        // เงื่อนไขเดียวกับ EnsureBotPackage
+        return $bot->owner->is_super_admin || in_array($bot->owner->role, ['admin', 'super_admin'], true);
     }
 
     /**

@@ -225,6 +225,8 @@ Route::middleware(['kyc.verified', 'has.vendor.store'])->group(function () {
     Route::prefix('store')->name('store.')->group(function () {
         Route::get('/settings', [StoreController::class, 'settings'])->name('settings');
         Route::put('/settings', [StoreController::class, 'update'])->name('update');
+        // 🧾 คำขอยืนยันว่าจดทะเบียน VAT (แอดมินตรวจก่อนมีผล)
+        Route::post('/vat-request', [StoreController::class, 'requestVat'])->middleware('throttle:10,1,seller-vat-request')->name('vat-request');
         // พัก/เปิดรับออเดอร์จากแดชบอร์ด
         Route::post('/accepting-orders', [StoreController::class, 'toggleAcceptingOrders'])->middleware('throttle:30,1,seller-accepting-orders')->name('accepting-orders');
 

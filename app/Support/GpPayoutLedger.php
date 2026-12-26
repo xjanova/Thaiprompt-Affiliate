@@ -9,7 +9,7 @@ use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 
 /**
- * ส่วนแบ่งรวมทุกแหล่ง — ออเดอร์ร้านค้า (gp_split_payouts) + ออเดอร์อาหาร/ตลาดสด (fresh_market_gp_split_payouts)
+ * ส่วนแบ่งรวมทุกแหล่ง — ออเดอร์ร้านค้า (gp_split_payouts) + ออเดอร์อาหาร/ตลาดไทยพร้อม (fresh_market_gp_split_payouts)
  * + ค่าเที่ยวไรเดอร์และค่าหิ้ว (rider_fee_split_payouts · เจ้าของสั่ง 2026-12-25)
  *
  * (2026-12-23) เดิมหน้าสมาชิก แดชบอร์ดแอดมิน ประวัติ และ CSV อ่านแค่ gp_split_payouts → เงิน GP จากออเดอร์อาหาร

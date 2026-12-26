@@ -11,9 +11,11 @@ use App\Models\WithdrawalRequest;
 use App\Services\Wallet\WalletFeeLedger;
 use App\Services\Wallet\WithdrawalTaxService;
 use App\Support\AccountEmail;
+use App\Support\Wallet\PayoutRound;
 use Exception;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Storage;
 
 class WithdrawalService
 {
@@ -108,22 +110,81 @@ class WithdrawalService
     /**
      * ค่าธรรมเนียม ภาษี (พร้อมที่มา) และยอดโอนจริงของยอดถอนที่กรอก — ทุกหน้าพรีวิวใช้ตัวนี้ สูตรเดียวกับตอนสร้างคำขอ
      *
-     * @return array{amount: float, fee: float, tax: float, tax_platform_share: float, tax_breakdown: array, tax_effective_rate: float, tax_note: string, net_amount: float}
+     * @return array{amount: float, fee: float, tax: float, tax_platform_share: float, tax_breakdown: array, tax_effective_rate: float, tax_note: string, net_amount: float, payout_date: string, payout_date_text: string}
      */
-    public function amounts(User $user, float $amount): array
+    public function amounts(User $user, float $amount, string $walletType = Wallet::TYPE_PERSONAL): array
     {
         $amount = round($amount, 2);
-        $fee = WalletSetting::calculateWithdrawalFee($amount);
-        $quote = $this->taxService->quote($this->walletService->getOrCreateWallet($user), $amount);
+        $wallet = $this->walletService->walletOfType($user, $walletType);
+        $payoutDate = PayoutRound::next($wallet->type);
+        $fee = $this->roundFee($wallet, $amount, $payoutDate);
+        $quote = $this->taxService->quote($wallet, $amount);
 
-        return ['amount' => $amount, 'fee' => $fee] + $quote->toArray() + ['net_amount' => round($amount - $fee - $quote->tax, 2)];
+        return ['amount' => $amount, 'fee' => $fee] + $quote->toArray() + [
+            'net_amount' => round($amount - $fee - $quote->tax, 2),
+            'payout_date' => $payoutDate->toDateString(),
+            'payout_date_text' => PayoutRound::dateText($payoutDate),
+        ];
+    }
+
+    /**
+     * ค่าธรรมเนียมของคำขอนี้ = ค่าธรรมเนียมของยอดรวมทั้งรอบ − ที่คิดไปแล้วในรอบเดียวกัน
+     *
+     * ซอยถอน 900 + 900 ในรอบเดียวกันจึงเสียเท่าถอน 1,800 ครั้งเดียว และรอบหนึ่งเสียไม่เกินครั้งเดียว
+     */
+    private function roundFee(Wallet $wallet, float $amount, \DateTimeInterface $payoutDate): float
+    {
+        if (! $wallet->isPersonal()) {
+            return 0.0;
+        }
+
+        $round = WithdrawalRequest::inRound($wallet->id, $payoutDate)
+            ->selectRaw('COALESCE(SUM(amount), 0) as amount, COALESCE(SUM(fee), 0) as fee')
+            ->toBase()
+            ->first();
+
+        return round(max(0.0, WalletSetting::calculateWithdrawalFee(round((float) $round->amount + $amount, 2), $wallet->type) - (float) $round->fee), 2);
+    }
+
+    /**
+     * คำขอหนึ่งในรอบถูกยกเลิก/ปฏิเสธ → คิดค่าธรรมเนียมของคำขอที่ยังรอตรวจในรอบนั้นใหม่จากยอดที่เหลือ
+     *
+     * ยกเลิกใบที่เสียค่าธรรมเนียมไว้แล้วเหลือใบที่ฟรี = ใบที่เหลือรับค่าธรรมเนียมแทน (ถ้ายอดรวมยังถึงเกณฑ์)
+     * เรียกใน transaction หลังคืนเงินเข้ากระเป๋าแล้ว (กระเป๋าถูกล็อก — ไม่มีคำขอใหม่แทรก) · คำขอที่อนุมัติแล้วไม่แตะ
+     */
+    private function rebalanceRoundFees(WithdrawalRequest $closed): void
+    {
+        $wallet = $closed->wallet;
+        if (! $wallet?->isPersonal() || ! $closed->payout_date) {
+            return;
+        }
+
+        $round = WithdrawalRequest::inRound($wallet->id, $closed->payout_date)->orderBy('id')->lockForUpdate()->get();
+        $pending = $round->filter(fn (WithdrawalRequest $r) => $r->isPending());
+        if ($pending->isEmpty()) {
+            return;
+        }
+
+        $due = WalletSetting::calculateWithdrawalFee(round((float) $round->sum('amount'), 2), $wallet->type);
+        $left = round(max(0.0, $due - (float) $round->reject(fn (WithdrawalRequest $r) => $r->isPending())->sum('fee')), 2);
+
+        foreach ($pending->sortByDesc('amount') as $row) {
+            $room = round((float) $row->amount - (float) $row->tax, 2);
+            $fee = $left < $room ? $left : 0.0;
+            $left = round($left - $fee, 2);
+            $row->update(['fee' => $fee, 'net_amount' => round($room - $fee, 2)]);
+        }
     }
 
     /**
      * กติกาค่าธรรมเนียมถอนเงินเป็นข้อความสั้น (จากค่าตั้งจริง)
      */
-    public function feeText(): string
+    public function feeText(?string $walletType = null): string
     {
+        if ($walletType !== null && $walletType !== Wallet::TYPE_PERSONAL) {
+            return 'ไม่มีค่าธรรมเนียมการถอน';
+        }
+
         $number = fn ($value): string => rtrim(rtrim(number_format((float) $value, 2), '0'), '.');
         $amount = (float) WalletSetting::get('withdrawal_fee_amount', 0);
         $min = (float) WalletSetting::get('withdrawal_fee_min', 0);
@@ -133,13 +194,16 @@ class WithdrawalService
             return 'ไม่มีค่าธรรมเนียมการถอน';
         }
 
-        if ((string) WalletSetting::get('withdrawal_fee_type', 'percentage') !== 'percentage') {
-            return 'ค่าธรรมเนียม '.$number(max($min, min($max, $amount))).' บาทต่อครั้ง';
-        }
+        $freeBelow = (float) WalletSetting::get('withdrawal_fee_free_below', 0);
+        $fee = (string) WalletSetting::get('withdrawal_fee_type', 'percentage') !== 'percentage'
+            ? $number(max($min, min($max, $amount))).' บาท'
+            : $number($amount).'%'
+                .($min > 0 ? ' ขั้นต่ำ '.$number($min).' บาท' : '')
+                .($max > 0 && $max < 999999 ? ' สูงสุด '.$number($max).' บาท' : '');
 
-        return 'ค่าธรรมเนียม '.$number($amount).'% ของยอดถอน'
-            .($min > 0 ? ' ขั้นต่ำ '.$number($min).' บาท' : '')
-            .($max > 0 && $max < 999999 ? ' สูงสุด '.$number($max).' บาท' : '');
+        return 'กระเป๋าส่วนตัว '
+            .($freeBelow > 0 ? 'ถอนรวมในรอบเดียวกันไม่ถึง '.$number($freeBelow).' บาท ไม่มีค่าธรรมเนียม ตั้งแต่ '.$number($freeBelow).' บาทขึ้นไป ' : '')
+            .'ค่าธรรมเนียม '.$fee.' ต่อรอบ · กระเป๋าร้านค้าและกระเป๋าไรเดอร์ไม่มีค่าธรรมเนียม';
     }
 
     /**
@@ -156,7 +220,7 @@ class WithdrawalService
             'max' => $baht('withdrawal_max_amount', 100000),
             'fee' => $this->feeText(),
             'tax' => $this->taxService->summary(),
-            'schedule' => 'ตรวจและโอนเข้าบัญชีเป็นรอบ วันที่ 2 และ 17 ของทุกเดือน',
+            'schedule' => 'ตรวจและโอนเข้าบัญชีเป็นรอบ: '.PayoutRound::summary(),
         ];
     }
 
@@ -165,15 +229,15 @@ class WithdrawalService
      *
      * @return array{amount: float, fee: float, tax: float, net_amount: float, can_submit: bool, errors: array<int, string>}
      */
-    public function preview(User $user, float $amount): array
+    public function preview(User $user, float $amount, string $walletType = Wallet::TYPE_PERSONAL): array
     {
-        $data = $this->amounts($user, $amount);
+        $data = $this->amounts($user, $amount, $walletType);
 
         $errors = WalletSetting::validateWithdrawalAmount($data['amount']);
         if ($data['net_amount'] <= 0) {
             $errors[] = self::AMOUNT_TOO_SMALL_MESSAGE;
         }
-        if ($data['amount'] > $this->walletService->getOrCreateWallet($user)->availableAmount()) {
+        if ($data['amount'] > $this->walletService->walletOfType($user, $walletType)->availableAmount()) {
             $errors[] = 'ยอดเงินในกระเป๋าไม่เพียงพอ';
         }
         // มียอดค้างชำระ = ถอนไม่ได้ทุกยอด → ขึ้นเป็นเหตุผลแรก
@@ -200,9 +264,22 @@ class WithdrawalService
     }
 
     /**
+     * บัญชีรับเงินต้องเป็นบัญชีที่ตั้งไว้ให้กระเป๋าที่ถอน (เจ้าของสั่ง 2026-12-25: แยกบัญชีรับเงินแต่ละกระเป๋า)
+     *
+     * @throws Exception
+     */
+    private function assertAccountForWallet(PaymentMethod $method, Wallet $wallet): void
+    {
+        if (! $method->allowsWallet($wallet->type)) {
+            throw new Exception('บัญชีนี้ไม่ได้ตั้งไว้รับเงินจาก'.$wallet->type_label.' เลือกบัญชีอื่น หรือไปตั้งค่าที่หน้าบัญชีรับเงิน');
+        }
+    }
+
+    /**
      * Create withdrawal request
      *
      * @param  float|null  $expectedNetAmount  ยอดสุทธิที่หน้าจอแสดงให้ลูกค้า (null = ไม่ตรวจ)
+     * @param  string  $walletType  ถอนจากกระเป๋าไหน (Wallet::TYPES)
      */
     public function createWithdrawalRequest(
         User $user,
@@ -210,7 +287,8 @@ class WithdrawalService
         ?int $paymentMethodId = null,
         ?string $userNote = null,
         ?string $pin = null,
-        ?float $expectedNetAmount = null
+        ?float $expectedNetAmount = null,
+        string $walletType = Wallet::TYPE_PERSONAL
     ): WithdrawalRequest {
         // 🐛 แก้ 2026-12-18: ปัดยอดเป็น 2 ตำแหน่งก่อนทำรายการ — เดิมถอน 100.005 กันเงินจากกระเป๋า 100.00
         //    แต่บันทึก/จ่ายคำขอ 100.01 (API ของแอปปัดอยู่แล้ว เส้นทางอื่นไม่ได้ปัด)
@@ -237,7 +315,7 @@ class WithdrawalService
             throw new Exception($blocked);
         }
 
-        $wallet = $this->walletService->getOrCreateWallet($user);
+        $wallet = $this->walletService->walletOfType($user, $walletType);
 
         // Validate wallet
         if (! $wallet->isActive()) {
@@ -252,7 +330,8 @@ class WithdrawalService
 
         // ค่าธรรมเนียมขั้นต่ำ/แบบคงที่สูงกว่ายอดถอน → ยอดโอนจริงติดลบหรือเป็นศูนย์ ห้ามสร้างคำขอ
         // (ตรวจคร่าว ๆ ก่อน ตัวเลขที่บันทึกจริงคิดใหม่หลังล็อกกระเป๋าด้านล่าง)
-        $fee = WalletSetting::calculateWithdrawalFee($amount);
+        $payoutDate = PayoutRound::next($wallet->type);
+        $fee = $this->roundFee($wallet, $amount, $payoutDate);
         $this->assertNetIsPositive($amount, $fee, $this->taxService->quote($wallet, $amount)->tax);
 
         // Check balance
@@ -272,6 +351,7 @@ class WithdrawalService
             if (! $paymentMethod) {
                 throw new Exception('ไม่พบบัญชีรับเงินที่เลือก หรือบัญชีถูกปิดใช้งานแล้ว');
             }
+            $this->assertAccountForWallet($paymentMethod, $wallet);
         }
 
         // 🏦 (2026-12-21) กฎเจ้าของ: ถอนได้เฉพาะเข้าบัญชีที่แอดมินยืนยันหน้าสมุดบัญชีแล้ว
@@ -294,7 +374,6 @@ class WithdrawalService
             $user,
             $wallet,
             $amount,
-            $fee,
             $paymentMethod,
             $requireVerifiedBank,
             $userNote,
@@ -322,6 +401,7 @@ class WithdrawalService
                 } elseif (! $paymentMethod || ! $paymentMethod->is_active) {
                     throw new Exception('ไม่พบบัญชีรับเงินที่เลือก หรือบัญชีถูกปิดใช้งานแล้ว');
                 }
+                $this->assertAccountForWallet($paymentMethod, $wallet);
 
                 $paymentType = $paymentMethod->type;
                 $paymentDetails = $this->getPaymentMethodDetails($paymentMethod);
@@ -332,6 +412,9 @@ class WithdrawalService
             }
 
             // 🧾 คิดภาษีใหม่จากที่มาของเงินหลังล็อกกระเป๋า — ตัวเลขชุดนี้คือของจริงที่บันทึกและโอน
+            //    ค่าธรรมเนียมก็คิดใหม่ตรงนี้ — ยื่นสองคำขอพร้อมกันต้องนับยอดรวมของรอบครบ
+            $payoutDate = PayoutRound::next($wallet->type);
+            $fee = $this->roundFee($wallet, $amount, $payoutDate);
             $quote = $this->taxService->quote($wallet, $amount);
             $netAmount = $this->assertNetIsPositive($amount, $fee, $quote->tax);
 
@@ -350,6 +433,7 @@ class WithdrawalService
                 'net_amount' => $netAmount,
                 'currency' => $wallet->currency,
                 'status' => 'pending',
+                'payout_date' => $payoutDate,
                 'payment_method_id' => $paymentMethod?->id,
                 'payment_type' => $paymentType,
                 'payment_details' => $paymentDetails,
@@ -512,6 +596,7 @@ class WithdrawalService
                 type: 'refund',
                 allowInactiveWallet: true
             );
+            $this->rebalanceRoundFees($request);
 
             // Notify user
             $this->notificationService->notifyWithdrawalRejected($request->user, $request, $reason);
@@ -563,27 +648,36 @@ class WithdrawalService
                 $slipPath = $result['path'];
             }
 
-            $request->update([
-                'status' => 'completed',
-                'transfer_slip' => $slipPath,
-                'transfer_note' => $transferNote,
-                'transfer_completed_at' => now(),
-            ]);
+            try {
+                $request->update([
+                    'status' => 'completed',
+                    'transfer_slip' => $slipPath,
+                    'transfer_note' => $transferNote,
+                    'transfer_completed_at' => now(),
+                ]);
 
-            // 🧾 ค่าธรรมเนียม/ภาษีที่หักไว้ → ลงบัญชีระบบ (transaction เดียวกับการปิดคำขอ)
-            app(WalletFeeLedger::class)->recordWithdrawal($request);
+                // 🧾 ค่าธรรมเนียม/ภาษีที่หักไว้ → ลงบัญชีระบบ (transaction เดียวกับการปิดคำขอ)
+                app(WalletFeeLedger::class)->recordWithdrawal($request);
 
-            // Notify user
-            $this->notificationService->notifyWithdrawalCompleted($request->user, $request);
+                // Notify user
+                $this->notificationService->notifyWithdrawalCompleted($request->user, $request);
 
-            // Log action
-            $this->walletService->logAction(
-                $request->wallet,
-                'transaction_success',
-                "Withdrawal completed: {$request->request_id}",
-                'info',
-                ['request_id' => $request->id, 'admin_id' => $admin->id]
-            );
+                // Log action
+                $this->walletService->logAction(
+                    $request->wallet,
+                    'transaction_success',
+                    "Withdrawal completed: {$request->request_id}",
+                    'info',
+                    ['request_id' => $request->id, 'admin_id' => $admin->id]
+                );
+            } catch (\Throwable $e) {
+                // rollback คืนได้แค่ฐานข้อมูล — ลบไฟล์สลิปเอง ไม่ให้ค้างบน disk public (แอดมินแนบใหม่ตอนกดอีกครั้ง)
+                if ($slipPath) {
+                    rescue(fn () => Storage::disk('public')->delete($slipPath));
+                }
+
+                throw $e;
+            }
         });
     }
 
@@ -623,6 +717,7 @@ class WithdrawalService
                 type: 'refund',
                 allowInactiveWallet: true
             );
+            $this->rebalanceRoundFees($request);
 
             // Log action
             $this->walletService->logAction(
@@ -668,7 +763,7 @@ class WithdrawalService
     public function getUserWithdrawals(User $user, int $perPage = 20)
     {
         return WithdrawalRequest::where('user_id', $user->id)
-            ->with(['paymentMethod', 'approvedBy', 'rejectedBy'])
+            ->with(['wallet', 'paymentMethod', 'approvedBy', 'rejectedBy'])
             ->orderBy('created_at', 'desc')
             ->paginate($perPage)->withQueryString();
     }
@@ -710,6 +805,15 @@ class WithdrawalService
 
         if (! empty($filters['payment_type'])) {
             $query->where('payment_type', $filters['payment_type']);
+        }
+
+        if (in_array($filters['wallet_type'] ?? null, Wallet::TYPES, true)) {
+            $query->whereHas('wallet', fn ($q) => $q->where('type', $filters['wallet_type']));
+        }
+
+        // due=1 = ถึงวันโอนแล้วและยังไม่ได้โอน
+        if (! empty($filters['due'])) {
+            $query->open()->due();
         }
 
         return $query->orderBy('created_at', 'desc')->paginate($perPage)->withQueryString();

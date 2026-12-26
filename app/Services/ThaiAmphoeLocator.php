@@ -118,7 +118,7 @@ class ThaiAmphoeLocator
     /**
      * อำเภอที่พิกัดตกอยู่ (null = อยู่นอกประเทศไทย)
      */
-    public function fromPoint(float $lat, float $lng): ?string
+    public function fromPoint(#[\SensitiveParameter] float $lat, #[\SensitiveParameter] float $lng): ?string
     {
         return self::isPoint($lat, $lng) ? $this->nearest($lat, $lng)[0] : null;
     }
@@ -128,7 +128,7 @@ class ThaiAmphoeLocator
      *
      * @return array{0: ?string, 1: bool} [รหัสอำเภอ, จุดอยู่ข้างในเขตจริงหรือไม่]
      */
-    private function nearest(float $lat, float $lng, float $withinKm = self::OUTSIDE_KM): array
+    private function nearest(#[\SensitiveParameter] float $lat, #[\SensitiveParameter] float $lng, float $withinKm = self::OUTSIDE_KM): array
     {
         $pad = $withinKm / self::KM_PER_DEGREE * 1.1;
         $nearest = null;
@@ -207,11 +207,21 @@ class ThaiAmphoeLocator
     /**
      * อำเภอเมืองของจังหวัด (กรุงเทพฯ ไม่มี)
      */
-    private function capitalCode(string $pro): ?string
+    public function capitalCode(string $pro): ?string
     {
         $names = $this->names();
 
         return self::CAPITALS[$pro] ?? $names['districts'][$pro]['เมือง'.($names['titles'][$pro] ?? '')] ?? null;
+    }
+
+    /**
+     * ชื่อจังหวัด/อำเภอทั้งหมดที่รู้จัก รวมชื่อที่คนเรียกกัน (กทม โคราช) — ให้ตัวค้นหาชื่อในข้อความใช้
+     *
+     * @return array{provinces: array<string, string>, districts: array<string, array<string, string>>, titles: array<string, string>}
+     */
+    public function placeNames(): array
+    {
+        return $this->names();
     }
 
     /**
@@ -347,7 +357,7 @@ class ThaiAmphoeLocator
     /**
      * ระยะจากจุดถึงอำเภอ (กม.) — อยู่ในอำเภอ = 0
      */
-    private function distanceKm(string $code, float $lat, float $lng): float
+    private function distanceKm(string $code, #[\SensitiveParameter] float $lat, #[\SensitiveParameter] float $lng): float
     {
         $shape = self::shapes()[$code] ?? null;
         if (! $shape) {

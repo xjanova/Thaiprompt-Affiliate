@@ -26,7 +26,7 @@ use Illuminate\Support\Str;
 /**
  * Rider Dispatch Service — สร้างงานไรเดอร์จากออเดอร์ และกระจายงานให้ไรเดอร์
  *
- * จุดเข้าเดียวสำหรับทุกระบบ (ตลาดสด, ร้านค้า e-commerce ฯลฯ):
+ * จุดเข้าเดียวสำหรับทุกระบบ (ตลาดไทยพร้อม, ร้านค้า e-commerce ฯลฯ):
  *   createJobForSource($order, 'fresh_market' | 'shop_delivery')
  *   cancelJobsForSource($order, 'buyer' | 'seller' | 'admin' | 'system', $reason)
  *
@@ -970,7 +970,7 @@ class RiderDispatchService
             $unsettled = array_flip(RiderJob::ridersWithUnsettledCod($riders->pluck('id')->all()));
 
             if ($job->codCreditRequired() > 0) {
-                $balances = Wallet::whereIn('user_id', $riders->pluck('user_id')->all())
+                $balances = Wallet::rider()->whereIn('user_id', $riders->pluck('user_id')->all())
                     ->pluck('balance', 'user_id')
                     ->map(fn ($b) => (float) $b)
                     ->all();

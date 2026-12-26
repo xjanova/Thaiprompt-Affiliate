@@ -283,14 +283,14 @@ class RiderLockTest extends TestCase
     }
 
     // =====================================================
-    // ตอนสั่ง (ตลาดสด)
+    // ตอนสั่ง (ตลาดไทยพร้อม)
     // =====================================================
 
     public function test_fresh_market_order_lock_requires_eleven_hearts(): void
     {
         FreshMarketSetting::clearCache();
         FreshMarketSetting::create([
-            'brand_name' => 'ตลาดสดทดสอบ',
+            'brand_name' => 'ตลาดไทยพร้อมทดสอบ',
             'platform_fee_percentage' => 10,
             'fee_mode' => 'percentage',
             'escrow_enabled' => true,

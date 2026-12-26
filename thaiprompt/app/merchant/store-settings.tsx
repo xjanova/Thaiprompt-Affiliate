@@ -101,7 +101,6 @@ interface FormState extends Record<TextKey, string> {
   hours_enabled: boolean;
   opening_hours: StoreWeekHours;
   business_type: SellerBusinessType;
-  vat_registered: boolean;
   enable_reviews: boolean;
   rider_delivery_enabled: boolean;
   /** ลูกค้ามารับที่ร้านได้ (ต้องมีหมุดจุดรับของ) */
@@ -147,13 +146,20 @@ const formFromStore = (s: SellerStoreSettings): FormState => ({
   hours_enabled: s.opening_hours !== null,
   opening_hours: s.opening_hours ?? defaultOpeningHours(),
   business_type: s.business_type,
-  vat_registered: s.vat_registered,
   enable_reviews: s.enable_reviews,
   rider_delivery_enabled: s.rider_delivery_enabled,
   store_pickup_enabled: s.store_pickup_enabled,
   pickup_latitude: s.pickup_latitude,
   pickup_longitude: s.pickup_longitude,
 });
+
+/** สถานะ VAT ของร้าน (อ่านอย่างเดียว) */
+const vatText = (s: SellerStoreSettings | null): string => {
+  if (s?.vat_registered) return `ยืนยันแล้ว: ร้านจดทะเบียน VAT · แก้ได้เฉพาะแอดมิน${s.vat_on_note ? `\n${s.vat_on_note}` : ''}`;
+  if (s?.vat_status === 'pending') return 'คำขอ VAT รอแอดมินตรวจ ระหว่างรอยังคิดแบบร้านไม่จด VAT';
+  const note = s?.vat_off_note || 'ร้านไม่ได้จด VAT';
+  return s?.vat_status === 'rejected' && s.vat_reject_reason ? `คำขอ VAT ไม่ผ่าน: ${s.vat_reject_reason}\n${note}` : note;
+};
 
 /** ตรวจก่อนส่ง — กฎเดียวกับ SellerStoreSettingsService */
 const validate = (f: FormState, systemMaxKm: number): Errors => {
@@ -171,9 +177,6 @@ const validate = (f: FormState, systemMaxKm: number): Errors => {
   if (f.store_email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.store_email.trim())) e.store_email = 'อีเมลร้านไม่ถูกต้อง';
   if (f.store_phone.trim().length > 20) e.store_phone = 'เบอร์โทรร้านต้องไม่เกิน 20 ตัวอักษร';
   if (f.store_postal_code.trim().length > 20) e.store_postal_code = 'รหัสไปรษณีย์ไม่ถูกต้อง';
-  if (f.vat_registered && f.tax_id.replace(/\D/g, '').length !== 13) {
-    e.tax_id = 'ร้านที่จดทะเบียน VAT ต้องกรอกเลขประจำตัวผู้เสียภาษี 13 หลัก';
-  }
   money('shipping_fee', 'ค่าจัดส่ง');
   // ค่าส่งที่คิดเงินต้องเริ่มที่ ฿10 (เจ้าของ 2026-12-19) — 0/ว่าง = ใช้ค่ามาตรฐาน
   const fee = parseMoney(f.shipping_fee);
@@ -230,11 +233,6 @@ const buildPatch = (f: FormState, base: FormState): SellerStorePatch => {
   // เวลาเปิด-ปิด: ปิดสวิตช์ = null (เปิด 24 ชม.) · เทียบทั้งก้อนเพราะเป็น object
   if (serializeHours(f.hours_enabled, f.opening_hours) !== serializeHours(base.hours_enabled, base.opening_hours)) {
     patch.opening_hours = hoursForSave(f.hours_enabled, f.opening_hours);
-  }
-  // เปิด VAT หรือแก้เลขภาษี → ส่งทั้งคู่ให้ server ตรวจร่วมกัน
-  if ('vat_registered' in patch || 'tax_id' in patch) {
-    patch.vat_registered = f.vat_registered;
-    patch.tax_id = textOrNull(f.tax_id);
   }
   return patch as SellerStorePatch;
 };
@@ -346,7 +344,6 @@ export default function StoreSettingsScreen() {
   const setMoneyText = (key: TextKey) => (value: string) => setText(key, value.replace(/[^0-9.]/g, '').slice(0, 12));
   const setFlag = (
     key:
-      | 'vat_registered'
       | 'enable_reviews'
       | 'rider_delivery_enabled'
       | 'store_pickup_enabled'
@@ -356,7 +353,6 @@ export default function StoreSettingsScreen() {
   ) => {
     setForm((prev) => (prev ? { ...prev, [key]: value } : prev));
     if (key === 'hours_enabled') setErrors((prev) => ({ ...prev, opening_hours: undefined }));
-    if (key === 'vat_registered') setErrors((prev) => ({ ...prev, tax_id: undefined }));
     if (key === 'rider_delivery_enabled' || key === 'store_pickup_enabled') setErrors((prev) => ({ ...prev, pickup_latitude: undefined }));
     setSaveError(null);
   };
@@ -728,19 +724,13 @@ export default function StoreSettingsScreen() {
             error={errors.tax_id}
             keyboardType="number-pad"
             maxLength={13}
+            editable={!store?.vat_registered}
           />
-          <ToggleRow
-            icon="receipt"
-            title="ร้านจดทะเบียน VAT"
-            description={
-              store?.buyer_vat_enabled
-                ? 'ตอนนี้ลูกค้าจ่าย VAT บวกเพิ่มตอนชำระ ระบบไม่หัก VAT จากเงินร้าน (ใช้ข้อมูลนี้ออกใบกำกับภาษี)'
-                : 'ระบบถอด VAT 7/107 ออกจากยอดขายก่อนโอนเงินให้ร้าน'
-            }
-            value={form.vat_registered}
-            onValueChange={(v) => setFlag('vat_registered', v)}
-            tone={form.vat_registered ? 'gold' : 'neutral'}
-          />
+          {/* สถานะ VAT เปลี่ยนได้ทางคำขอที่แอดมินอนุมัติเท่านั้น — ส่งคำขอบนเว็บ */}
+          <Text style={[typography.caption, { color: colors.textMuted }]}>{vatText(store)}</Text>
+          {!!store && !store.vat_registered && store.vat_status !== 'pending' && (
+            <WebsiteButton path="/seller/store/settings#tax" label="ส่งคำขอร้านจด VAT บนเว็บไซต์" icon="receipt" variant="secondary" fullWidth />
+          )}
         </FormCard>
         </TourTarget>
 

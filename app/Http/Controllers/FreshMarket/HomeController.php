@@ -25,7 +25,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
 /**
- * HomeController - Frontend ตลาดสดไทยพร้อม
+ * HomeController - Frontend ตลาดไทยพร้อม
  *
  * หน้าเว็บสาธารณะ: หน้าแรก, ค้นหา, สินค้า, ผู้ขาย
  * หน้าผู้ซื้อ: ออเดอร์ของฉัน, ยกเลิก, ยืนยันรับ, รีวิว
@@ -49,7 +49,7 @@ class HomeController extends Controller
      */
     public function landingBuyer(Request $request)
     {
-        // บันทึกที่มาเพื่อ redirect ไป LINE ตลาดสดหลังสมัคร
+        // บันทึกที่มาเพื่อ redirect ไป LINE ตลาดไทยพร้อมหลังสมัคร
         session(['register_origin' => 'taladsod']);
 
         if ($request->filled('ref') && preg_match('/^[A-Za-z0-9]{32}$/', (string) $request->get('ref'))) {
@@ -82,7 +82,7 @@ class HomeController extends Controller
     // ===== หน้าสาธารณะ =====
 
     /**
-     * หน้าแรกตลาดสด
+     * หน้าแรกตลาดไทยพร้อม
      */
     public function index()
     {
@@ -122,7 +122,7 @@ class HomeController extends Controller
             ->limit(6)
             ->get();
 
-        // ช่างบริการไม่แสดงในหน้าตลาดสดแล้ว — ข้อมูลในตาราง service_providers ตอนนี้เป็นข้อมูลตัวอย่างจาก seeder
+        // ช่างบริการไม่แสดงในหน้าตลาดไทยพร้อมแล้ว — ข้อมูลในตาราง service_providers ตอนนี้เป็นข้อมูลตัวอย่างจาก seeder
         // (ยอดงาน/ดาวที่ตั้งขึ้นเอง) โชว์ให้ลูกค้าเห็นบนหน้าจริงไม่ได้
 
         return view('taladsod.home', compact(
@@ -166,7 +166,9 @@ class HomeController extends Controller
                 (float) $request->input('lat'),
                 (float) $request->input('lng'),
                 $radius,
-                $request->user()
+                $request->user(),
+                30,
+                true // หน้าเว็บแสดงป้ายโฆษณา/แนะนำแล้ว จึงให้ขึ้นก่อนได้
             );
         } catch (\Throwable $e) {
             Log::error('FreshMarket web: ค้นหาร้านใกล้ฉันล้มเหลว', ['error' => $e->getMessage()]);
@@ -215,7 +217,8 @@ class HomeController extends Controller
                     'category_id' => $category,
                     'min_price' => $request->get('min_price'),
                     'max_price' => $request->get('max_price'),
-                    'sort' => $request->get('sort', 'distance'),
+                    // ค่าเริ่มต้น = ร้านโฆษณา/แนะนำ/ดาวเยอะในรัศมีขึ้นก่อน (การ์ดมีป้ายบอก) แล้วใกล้สุด
+                    'sort' => $request->get('sort', 'recommended'),
                     'organic' => $request->boolean('organic'),
                 ]
             );
@@ -451,13 +454,19 @@ class HomeController extends Controller
             );
         }
 
-        match ($request->get('sort', 'newest')) {
-            'price_asc' => $query->orderBy('price', 'asc'),
-            'price_desc' => $query->orderBy('price', 'desc'),
-            'popular' => $query->orderBy('order_count', 'desc'),
-            'distance' => null,
-            default => $query->latest(),
-        };
+        $sort = (string) $request->get('sort', 'newest');
+        if ($request->filled('lat') && $request->filled('lng')) {
+            // ใกล้ฉัน: ค่าเริ่มต้นยังเรียงตามระยะเหมือนเดิม เลือกราคา/ขายดีแล้วต้องมีผลจริง
+            $query->sortNearby($request->filled('sort') ? $sort : 'distance');
+        } else {
+            match ($sort) {
+                'price_asc' => $query->orderBy('price', 'asc'),
+                'price_desc' => $query->orderBy('price', 'desc'),
+                'popular' => $query->orderBy('order_count', 'desc'),
+                'distance' => null,
+                default => $query->latest(),
+            };
+        }
 
         $listings = $query->limit(50)->get();
 
@@ -1174,7 +1183,7 @@ class HomeController extends Controller
     }
 
     /**
-     * ตลาดสดไม่มีแพ็กเกจแล้ว — บอกเหตุผลเสมอ (คงเส้นทางไว้ให้หน้าเก่าที่ยังเปิดค้างอยู่)
+     * ตลาดไทยพร้อมไม่มีแพ็กเกจแล้ว — บอกเหตุผลเสมอ (คงเส้นทางไว้ให้หน้าเก่าที่ยังเปิดค้างอยู่)
      */
     public function subscribe(): RedirectResponse
     {
@@ -1577,6 +1586,7 @@ class HomeController extends Controller
                 ->limit($limit * 2)
                 ->get()
                 ->filter(fn (FreshMarketSeller $s) => $s->isOpenNow())
+                ->sortBy(fn (FreshMarketSeller $s) => [$s->promoTier(), $s->promoRank()]) // เท่ากัน = ลำดับเดิมจากคิวรี
                 ->take($limit)
                 ->values();
 

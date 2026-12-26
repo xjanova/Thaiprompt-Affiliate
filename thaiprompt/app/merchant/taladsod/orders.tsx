@@ -1,5 +1,5 @@
 /**
- * ออเดอร์ร้านตลาดสด — GET /fresh-market/seller/orders?status= + POST /seller/orders/{id}/action
+ * ออเดอร์ร้านตลาดไทยพร้อม — GET /fresh-market/seller/orders?status= + POST /seller/orders/{id}/action
  *
  * - รีเฟรชเงียบๆ ทุก 15 วินาทีเฉพาะตอนเปิดหน้านี้ (หยุดเมื่อออกจากหน้า) + รีเฟรชทันทีเมื่อมีแจ้งเตือนออเดอร์
  * - ปุ่มตาม allowed_actions: รับออเดอร์ → เริ่มเตรียม → พร้อมส่ง/พร้อมรับ → ส่งมอบ (มารับเอง) · ยกเลิกต้องเลือกเหตุผล (DeclineReasonSheet)
@@ -11,39 +11,34 @@
  */
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, FlatList, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, FlatList, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { Text } from '@/components/ui/Text';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useAuthStore } from '@/stores/authStore';
 import {
-  fmSellerOrderAction,
   getFmSellerDashboard,
   getFmSellerOrder,
   getFmSellerOrders,
   type FmOrderFilter,
-  type FmSellerAction,
   type FmSellerOrder,
 } from '@/services/api/taladsodSellerApi';
-import { getFmRiderCandidates } from '@/services/api/merchantApi';
 import { addNotificationReceivedListener } from '@/services/notifications';
-import { Button3D, Chip, EmptyState, Icon, Screen, formatBaht, resultHaptic } from '@/components/ui';
-import { stopOrderAlarm } from '@/components/alerts/orderAlarmService';
+import { Button3D, Chip, EmptyState, Icon, Screen } from '@/components/ui';
 import {
   FM_ORDER_FILTERS,
   FmOrderCard,
   MerchantModeSwitch,
   NoticeBanner,
-  RiderBoostSheet,
-  fmActionLook,
   isFmOrderFilter,
-  type RiderBoostChoice,
 } from '@/components/merchant';
-import { DeclineReasonSheet } from '@/components/merchant/DeclineReasonSheet';
-import { parsePickOutcome, pickOutcomeTitle } from '@/components/merchant/riderPickText';
+import { useFmOrderActions } from '@/components/merchant/useFmOrderActions';
+import { QUICK_ACCEPT_MINUTES, takeNotificationAccept } from '@/components/alerts/notificationActions';
+import { stopOrderAlarm } from '@/components/alerts/orderAlarmService';
+import { enqueueAction } from '@/services/actionQueue';
 import { useOrderCases } from '@/components/merchant/useOrderCases';
-import type { DeclinePayload } from '@/services/api/orderCasesApi';
 import { useTheme, spacing, typography, type Tone } from '@/theme';
 import { useSensitiveScreen } from '@/hooks/useSensitiveScreen';
+import { useKeepScreenOn } from '@/hooks/useKeepScreenOn';
 
 const POLL_MS = 15_000;
 const NOTICE_MS = 4_000;
@@ -53,20 +48,6 @@ const toId = (value: unknown): number | null => {
   return Number.isInteger(n) && n > 0 ? n : null;
 };
 
-/** ถามยืนยันแบบ Promise (Alert ของระบบ) */
-const confirmAsync = (title: string, message: string, okLabel: string): Promise<boolean> =>
-  new Promise((resolve) => {
-    Alert.alert(
-      title,
-      message,
-      [
-        { text: 'ยังก่อน', style: 'cancel', onPress: () => resolve(false) },
-        { text: okLabel, onPress: () => resolve(true) },
-      ],
-      { cancelable: true, onDismiss: () => resolve(false) }
-    );
-  });
-
 export default function TaladsodSellerOrdersScreen() {
   const { colors } = useTheme();
   // การ์ดออเดอร์มีชื่อ/ที่อยู่/เบอร์ลูกค้า → กันแคปหน้าจอ (ไรเดอร์รอบ 2)
@@ -74,6 +55,8 @@ export default function TaladsodSellerOrdersScreen() {
   const params = useLocalSearchParams<{ status?: string; focus?: string }>();
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
   const focusId = toId(params.focus);
+  // ร้านวางมือถือไว้ดูออเดอร์ระหว่างเตรียมของ → จอไม่ดับตอนหน้านี้อยู่ด้านหน้า
+  useKeepScreenOn('merchant-fm-orders', isAuthenticated);
 
   const [filter, setFilter] = useState<FmOrderFilter>(isFmOrderFilter(params.status) ? params.status : 'all');
   const [orders, setOrders] = useState<FmSellerOrder[]>([]);
@@ -88,13 +71,6 @@ export default function TaladsodSellerOrdersScreen() {
   const [notice, setNotice] = useState<{ tone: Tone; text: string } | null>(null);
   const [now, setNow] = useState(Date.now());
 
-  const [cancelTarget, setCancelTarget] = useState<FmSellerOrder | null>(null);
-  /**
-   * ขนาดของ + โบนัส (2026-12-16): ready = กดพร้อมส่ง (เรียกไรเดอร์) · boost_rider = เพิ่มโบนัสระหว่างรอ
-   * call_rider (2026-12-20) = เรียกไรเดอร์ใหม่ เลือกวิธีเรียกได้ (ทุกคนใกล้ร้าน / เลือกเอง) — ลูกค้าล็อกไว้ = ร้านเลือกคนอื่นไม่ได้
-   */
-  const [boostTarget, setBoostTarget] = useState<{ order: FmSellerOrder; action: 'ready' | 'boost_rider' | 'call_rider' } | null>(null);
-  const [boostBusy, setBoostBusy] = useState(false);
   const { caseOf, refresh: refreshCases } = useOrderCases('fresh-market', isAuthenticated ? undefined : null);
   // ออเดอร์จากแจ้งเตือนอาจเก่ากว่ารายการเรื่องล่าสุด → ถามเฉพาะใบนั้น
   const { caseOf: focusCaseOf, refresh: refreshFocusCase } = useOrderCases('fresh-market', isAuthenticated ? focusId : null);
@@ -102,7 +78,6 @@ export default function TaladsodSellerOrdersScreen() {
   const mountedRef = useRef(true);
   const requestIdRef = useRef(0);
   const pageRef = useRef(1);
-  const actingRef = useRef(new Set<number>());
   const noticeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
@@ -123,6 +98,22 @@ export default function TaladsodSellerOrdersScreen() {
     setNotice({ tone, text });
     noticeTimerRef.current = setTimeout(() => mountedRef.current && setNotice(null), NOTICE_MS);
   }, []);
+
+  /** รับออเดอร์จากแจ้งเตือนทั้งที่ยังโหลดออเดอร์ไม่ได้ (เน็ตหลุด) → เข้าคิวส่งเอง */
+  const queueAcceptRef = useRef<(orderId: number) => void>(() => {});
+  queueAcceptRef.current = (orderId) => {
+    const userId = useAuthStore.getState().user?.id;
+    if (!userId || !takeNotificationAccept('fresh_order', orderId)) return;
+    stopOrderAlarm('fresh-market', orderId);
+    enqueueAction({
+      userId: Number(userId),
+      kind: 'fm_order',
+      targetId: orderId,
+      action: 'accept',
+      payload: { prep_minutes: QUICK_ACCEPT_MINUTES },
+      label: `ออเดอร์จากแจ้งเตือน · รับ ${QUICK_ACCEPT_MINUTES} นาที`,
+    }).catch(() => {});
+  };
 
   // ---------- โหลด ----------
   const loadCounts = useCallback(async () => {
@@ -183,7 +174,10 @@ export default function TaladsodSellerOrdersScreen() {
     }
     let alive = true;
     getFmSellerOrder(focusId).then((res) => {
-      if (alive && mountedRef.current && res.success) setFocusOrder(res.data);
+      if (!alive || !mountedRef.current) return;
+      if (res.success) setFocusOrder(res.data);
+      // กด "รับ 15 นาที" บนแจ้งเตือนตอนเน็ตหลุด → จำไว้ส่งให้เหมือนกดในหน้า
+      else if (res.status === 0) queueAcceptRef.current(focusId);
     });
     return () => {
       alive = false;
@@ -229,109 +223,35 @@ export default function TaladsodSellerOrdersScreen() {
     [filter]
   );
 
-  const runAction = async (
-    order: FmSellerOrder,
-    action: FmSellerAction,
-    reason?: string,
-    rider?: RiderBoostChoice
-  ): Promise<boolean> => {
-    if (actingRef.current.has(order.id)) return false;
-    actingRef.current.add(order.id);
-    try {
-      const res = await fmSellerOrderAction(order.id, action, reason, rider);
-      // ร้านจัดการออเดอร์นี้แล้ว → เสียงเตือนวนต้องเงียบทันที แม้ออกจากหน้านี้ไปแล้ว
-      if (res.success) stopOrderAlarm('fresh-market', order.id);
-      if (!mountedRef.current) return false;
-      if (res.success) {
-        resultHaptic('success');
-        applyUpdated(res.data);
-        // ร้านเลือกไรเดอร์เองแต่คนนั้นไม่ว่างแล้ว → ต้องบอกให้เห็นชัด (แถบแจ้งหายเองใน 2-3 วินาที ร้านจะนั่งรอผิดคน)
-        const outcome = parsePickOutcome(res.data.pick_outcome);
-        if (outcome && outcome.status !== 'sent') Alert.alert(pickOutcomeTitle(outcome), outcome.message);
-        showNotice('success', res.message || fmActionLook(action, order.delivery_type).done);
-        loadCounts().catch(() => {});
-        return true;
+  const { handleAction, sheets } = useFmOrderActions({
+    onUpdated: (updated) => {
+      applyUpdated(updated);
+      loadCounts().catch(() => {});
+    },
+    onStale: () => {
+      load('silent', filter, 1);
+      if (focusId) {
+        getFmSellerOrder(focusId).then((res) => {
+          if (mountedRef.current && res.success) setFocusOrder(res.data);
+        });
       }
-      resultHaptic('error');
-      Alert.alert('ทำรายการไม่สำเร็จ', res.message);
-      if (['INVALID_TRANSITION', 'CONFLICT', 'ORDER_NOT_FOUND', 'VALIDATION_ERROR', 'CUSTOMER_RIDER_LOCKED'].includes(res.code)) {
-        load('silent', filter, 1);
-      }
-      return false;
-    } finally {
-      actingRef.current.delete(order.id);
-    }
-  };
+    },
+    onNotice: showNotice,
+    onCancelled: () => {
+      refreshCases();
+      refreshFocusCase();
+    },
+  });
 
-  const handleAction = async (order: FmSellerOrder, action: FmSellerAction) => {
-    if (action === 'cancel') {
-      setCancelTarget(order);
-      return;
+  // ปุ่ม "รับ 15 นาที" บนแจ้งเตือน → รับให้ทันทีที่ออเดอร์โหลดเสร็จ (ผ่านทางเดียวกับปุ่มในการ์ด)
+  useEffect(() => {
+    if (!focusOrder || !takeNotificationAccept('fresh_order', focusOrder.id)) return;
+    if (focusOrder.allowed_actions.includes('accept')) {
+      handleAction(focusOrder, 'accept', { prepMinutes: QUICK_ACCEPT_MINUTES }).catch(() => {});
+    } else {
+      showNotice('warning', 'ออเดอร์นี้ถูกจัดการไปแล้ว');
     }
-    // ส่งด้วยไรเดอร์ + server ใหม่: เลือกขนาด/โบนัสก่อนกดพร้อมส่ง และตอนเพิ่มโบนัส (server เก่า = กดพร้อมส่งตามเดิม)
-    if ((action === 'ready' && order.delivery_type === 'rider' && order.rider_boost && !order.rider_job) || action === 'boost_rider') {
-      if (!order.rider_boost) return;
-      setBoostTarget({ order, action });
-      return;
-    }
-    // 🛵 เรียกไรเดอร์ใหม่ (2026-12-20): ให้ร้านเลือกวิธีเรียก (ร้านตลาดสดเลือกไรเดอร์ได้เหมือนร้านค้า)
-    if (action === 'call_rider' && order.delivery_type === 'rider') {
-      setBoostTarget({ order, action });
-      return;
-    }
-    if (action === 'handover' && order.payment_method === 'cod') {
-      const ok = await confirmAsync(
-        'ส่งมอบและรับเงินแล้ว?',
-        `ยืนยันว่าลูกค้ารับของและจ่ายเงินสด ${formatBaht(order.grand_total || order.total_amount)} แล้ว`,
-        'ยืนยัน'
-      );
-      if (!ok) return;
-    }
-    await runAction(order, action);
-  };
-
-  const submitBoost = async (choice: RiderBoostChoice) => {
-    if (!boostTarget || boostBusy) return;
-    setBoostBusy(true);
-    const ok = await runAction(boostTarget.order, boostTarget.action, undefined, choice);
-    if (!mountedRef.current) return;
-    setBoostBusy(false);
-    if (ok) setBoostTarget(null);
-  };
-
-  /** ยกเลิกออเดอร์ — ส่งไม่สำเร็จ = คืนข้อความให้แผ่นเหตุผลแสดง ของที่กรอกไว้ไม่หาย */
-  const submitCancel = async (payload: DeclinePayload): Promise<string | null> => {
-    const order = cancelTarget;
-    if (!order) return null;
-    if (actingRef.current.has(order.id)) return 'กำลังทำรายการอื่นของออเดอร์นี้อยู่ รอสักครู่แล้วลองใหม่';
-    actingRef.current.add(order.id);
-    try {
-      const res = await fmSellerOrderAction(order.id, 'cancel', payload.reason, undefined, payload.reason_code);
-      if (res.success) stopOrderAlarm('fresh-market', order.id);
-      if (!mountedRef.current) return null;
-      if (res.success) {
-        resultHaptic('success');
-        setCancelTarget(null);
-        applyUpdated(res.data);
-        showNotice('success', res.message || fmActionLook('cancel', order.delivery_type).done);
-        loadCounts().catch(() => {});
-        refreshCases();
-        refreshFocusCase();
-        return null;
-      }
-      resultHaptic('error');
-      if (['INVALID_TRANSITION', 'CONFLICT', 'ORDER_NOT_FOUND', 'HANDOVER_PENDING'].includes(res.code)) load('silent', filter, 1);
-      if (['INVALID_TRANSITION', 'ORDER_NOT_FOUND'].includes(res.code)) {
-        // ออเดอร์เปลี่ยนสถานะไปแล้ว กรอกเหตุผลต่อไม่มีประโยชน์
-        setCancelTarget(null);
-        Alert.alert('ยกเลิกออเดอร์นี้ไม่ได้แล้ว', res.message);
-        return null;
-      }
-      return res.message;
-    } finally {
-      actingRef.current.delete(order.id);
-    }
-  };
+  }, [focusOrder, handleAction, showNotice]);
 
   // ---------- แสดงผล ----------
   const focusInList = !!focusOrder && orders.some((o) => o.id === focusOrder.id);
@@ -394,7 +314,7 @@ export default function TaladsodSellerOrdersScreen() {
 
   if (!isAuthenticated) {
     return (
-      <Screen title="ออเดอร์ตลาดสด" scroll={false}>
+      <Screen title="ออเดอร์ตลาดไทยพร้อม" scroll={false}>
         <EmptyState art="cart" title="เข้าสู่ระบบก่อนนะ" actionLabel="เข้าสู่ระบบ" onAction={() => router.push('/login')} />
       </Screen>
     );
@@ -402,10 +322,10 @@ export default function TaladsodSellerOrdersScreen() {
 
   if (notSeller) {
     return (
-      <Screen title="ออเดอร์ตลาดสด" scroll={false} contentStyle={styles.pad}>
-        <EmptyState art="cart" title="ยังไม่มีร้านในตลาดสด" message="สมัครเปิดร้านในแอปไม่กี่นาที แล้วรับออเดอร์ได้เลย" />
+      <Screen title="ออเดอร์ตลาดไทยพร้อม" scroll={false} contentStyle={styles.pad}>
+        <EmptyState art="cart" title="ยังไม่มีร้านในตลาดไทยพร้อม" message="สมัครเปิดร้านในแอปไม่กี่นาที แล้วรับออเดอร์ได้เลย" />
         <Button3D
-          title="สมัครเปิดร้านในตลาดสด"
+          title="สมัครเปิดร้านในตลาดไทยพร้อม"
           icon="basket"
           variant="primary"
           fullWidth
@@ -417,7 +337,7 @@ export default function TaladsodSellerOrdersScreen() {
   }
 
   return (
-    <Screen title="ออเดอร์ตลาดสด" subtitle="อัปเดตเองทุก 15 วินาที" scroll={false}>
+    <Screen title="ออเดอร์ตลาดไทยพร้อม" subtitle="อัปเดตเองทุก 15 วินาที" scroll={false}>
       <FlatList
         data={orders}
         keyExtractor={(item) => String(item.id)}
@@ -458,36 +378,7 @@ export default function TaladsodSellerOrdersScreen() {
         }
       />
 
-      <RiderBoostSheet
-        visible={!!boostTarget}
-        mode={boostTarget?.action === 'boost_rider' ? 'boost' : 'request'}
-        options={boostTarget?.order.rider_boost}
-        busy={boostBusy}
-        title={boostTarget?.action === 'ready' ? 'ของพร้อมแล้ว เรียกไรเดอร์' : boostTarget?.action === 'call_rider' ? 'เรียกไรเดอร์ใหม่' : undefined}
-        submitLabel={boostTarget?.action === 'ready' ? 'พร้อมส่ง + เรียกไรเดอร์' : undefined}
-        // 🛵 (2026-12-20) เลือกไรเดอร์ได้ตอนเรียก (ทุกคนที่ว่างใกล้ร้าน / เลือกเอง + ดาว) · ลูกค้าล็อกไว้ = แสดงป้ายแทนตัวเลือก
-        orderId={boostTarget && boostTarget.action !== 'boost_rider' ? boostTarget.order.id : undefined}
-        customerLock={boostTarget?.order.customer_rider_lock ?? null}
-        loadCandidates={getFmRiderCandidates}
-        pickOnly={boostTarget?.action === 'call_rider'}
-        onSubmit={submitBoost}
-        onClose={() => setBoostTarget(null)}
-      />
-
-      <DeclineReasonSheet
-        visible={!!cancelTarget}
-        targetKey={cancelTarget?.id ?? null}
-        title="ยกเลิกออเดอร์นี้?"
-        description={
-          cancelTarget
-            ? `${cancelTarget.order_number} · ลูกค้าจะได้รับแจ้งเตือนพร้อมเหตุผล${cancelTarget.payment_method !== 'cod' ? ' และได้เงินคืนเข้ากระเป๋า' : ''}`
-            : undefined
-        }
-        submitLabel="ยืนยันยกเลิก"
-        isPaid={cancelTarget?.payment_status === 'paid'}
-        onSubmit={submitCancel}
-        onClose={() => setCancelTarget(null)}
-      />
+      {sheets}
     </Screen>
   );
 }

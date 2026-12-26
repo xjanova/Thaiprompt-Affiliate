@@ -18,7 +18,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 /**
  * 🧾 ภาษีตอนถอนคิดจากที่มาของเงิน (2026-12-23) — ต้องใช้ MySQL
  *
- * ทุกยอด 3% ไม่มีขั้นต่ำ · ไรเดอร์ 1.5% แพลตฟอร์มออกอีก 1.5% · ยอดขายร้านค้าออนไลน์ 0%
+ * ทุกยอด 3% ไม่มีขั้นต่ำ · ไรเดอร์ 1.5% แพลตฟอร์มออกอีก 1.5% · ยอดขายร้าน e-commerce 0%
  */
 class WithdrawalTaxServiceTest extends WithdrawalTaxTestCase
 {
@@ -28,8 +28,8 @@ class WithdrawalTaxServiceTest extends WithdrawalTaxTestCase
     {
         // [ประเภท, reference_type, metadata, ที่มา, ภาษีของ 1,000 บาท, ส่วนที่แพลตฟอร์มออกให้]
         return [
-            'ยอดขายร้านค้าออนไลน์' => ['deposit', 'EarningsLedger', [], 'shop', 0.0, 0.0],
-            'ยอดขายตลาดสด' => ['deposit', 'fresh_market_payout', [], 'fresh', 30.0, 0.0],
+            'ยอดขายร้าน e-commerce' => ['deposit', 'EarningsLedger', [], 'shop', 0.0, 0.0],
+            'ยอดขายตลาดไทยพร้อม' => ['deposit', 'fresh_market_payout', [], 'fresh', 30.0, 0.0],
             'ค่าส่งไรเดอร์' => ['deposit', 'rider_job', [], 'rider', 15.0, 15.0],
             'ค่าส่งครึ่งเดียว' => ['deposit', 'rider_job_failed_half', [], 'rider', 15.0, 15.0],
             'ค่าของที่ไรเดอร์สำรองจ่าย' => ['deposit', 'brand_errand_item', [], 'rider', 15.0, 15.0],
@@ -41,8 +41,8 @@ class WithdrawalTaxServiceTest extends WithdrawalTaxTestCase
             'โอนมาจากคนอื่น' => ['transfer_in', null, [], 'general', 30.0, 0.0],
             'แอดมินเติมให้' => ['deposit', 'admin_adjustment', [], 'general', 30.0, 0.0],
             'เติมเงินเอง' => ['deposit', null, ['payment_transaction_id' => 5], 'own', 30.0, 0.0],
-            // ตลาดสดและฝากซื้อคืนเงินด้วยประเภท deposit (ไม่ใช่ refund)
-            'เงินคืนตลาดสดที่หาคู่ไม่เจอ' => ['deposit', 'fresh_market_refund', [], 'own', 30.0, 0.0],
+            // ตลาดไทยพร้อมและฝากซื้อคืนเงินด้วยประเภท deposit (ไม่ใช่ refund)
+            'เงินคืนตลาดไทยพร้อมที่หาคู่ไม่เจอ' => ['deposit', 'fresh_market_refund', [], 'own', 30.0, 0.0],
             'เงินคืนฝากซื้อที่หาคู่ไม่เจอ' => ['deposit', 'brand_errand_refund', [], 'own', 30.0, 0.0],
             'เงินคืนอื่นที่หาคู่ไม่เจอ' => ['refund', 'service_booking_refund', [], 'own', 30.0, 0.0],
             'ที่มาที่ไม่รู้จัก' => ['deposit', 'something_new', [], 'general', 30.0, 0.0],
@@ -287,6 +287,9 @@ class WithdrawalTaxServiceTest extends WithdrawalTaxTestCase
             'user_id' => $user->id, 'full_name' => 'ไรเดอร์ทดสอบ', 'phone' => '0812345678', 'status' => 'approved', 'availability' => 'offline',
             'rider_type' => 'delivery', 'vehicle_type' => 'motorcycle', 'approved_at' => now(), 'deposit_status' => 'pending',
         ])->save();
+        // เงินประกันของไรเดอร์เดินในกระเป๋าไรเดอร์ (แยกจากส่วนตัว 2026-12-25)
+        app(WalletService::class)->getOrCreateRiderWallet($user);
+        $this->walletType = \App\Models\Wallet::TYPE_RIDER;
 
         return [$rider, $user];
     }
@@ -303,7 +306,7 @@ class WithdrawalTaxServiceTest extends WithdrawalTaxTestCase
 
         $this->debit($user, 150, 'rider_job_cod', 1);           // เงินสด COD ที่เก็บจากลูกค้า
         $this->debit($user, 50, 'EarningsLedgerClawback', 1);   // ดึงยอดขายคืน
-        $this->debit($user, 20, 'fresh_market_cod_gp', 1);      // GP ของออเดอร์ตลาดสดที่ร้านเก็บเงินสด
+        $this->debit($user, 20, 'fresh_market_cod_gp', 1);      // GP ของออเดอร์ตลาดไทยพร้อมที่ร้านเก็บเงินสด
         $this->debit($user, 80, 'MlmCommissionClawback', 1);    // ดึงค่าแนะนำคืน
 
         $this->assertSame(['general' => 120.0, 'fresh' => 180.0, 'rider' => 50.0, 'shop' => 150.0], $this->mix($user));
@@ -397,7 +400,7 @@ class WithdrawalTaxServiceTest extends WithdrawalTaxTestCase
         $share = rtrim(rtrim(number_format(100 - app(DeliveryFeeCalculator::class)->floatSetting('rider.rider_share_percent'), 2), '0'), '.');
 
         $policy = app(WithdrawalTaxService::class)->policy($user);
-        $this->assertCount(5, $policy);
+        $this->assertCount(6, $policy);
         $this->assertSame(['rider', true], [$policy[0]['source'], $policy[0]['is_yours']]);
         $this->assertFalse($policy[1]['is_yours']);
         $this->assertSame("ไรเดอร์จ่ายภาษีเพียง 1.5% อีก 1.5% แพลตฟอร์มออกให้ เพราะแพลตฟอร์มหักส่วนแบ่งค่าส่ง {$share}% ไปแล้ว", $policy[0]['reason']);
@@ -405,6 +408,7 @@ class WithdrawalTaxServiceTest extends WithdrawalTaxTestCase
         $bySource = array_column($policy, 'reason', 'source');
         $this->assertSame('หักภาษี ณ ที่จ่าย 3% ทุกครั้งที่ถอน ไม่มียอดขั้นต่ำ', $bySource['general']);
         $this->assertStringContainsString('ไม่ถูกหักภาษีตอนถอน', $bySource['shop']);
+        $this->assertStringContainsString('หักภาษี ณ ที่จ่าย 3%', $bySource['shop_no_vat']);
 
         // แก้ค่าตั้งแล้วข้อความเปลี่ยนตาม
         $this->settings(['tax_percentage' => '5', 'tax_rate_rider' => '2', 'tax_rate_shop' => '1']);
@@ -422,7 +426,7 @@ class WithdrawalTaxServiceTest extends WithdrawalTaxTestCase
         Cache::flush();
 
         $this->assertSame(
-            ['general' => 3.0, 'fresh' => 3.0, 'own' => 3.0, 'rider' => 1.5, 'shop' => 0.0],
+            ['general' => 3.0, 'fresh' => 3.0, 'own' => 0.0, 'rider' => 1.5, 'shop' => 0.0, 'shop_no_vat' => 3.0],
             app(WithdrawalTaxService::class)->rates()
         );
         $this->assertFalse(WalletSetting::where('key', 'tax_threshold')->exists());

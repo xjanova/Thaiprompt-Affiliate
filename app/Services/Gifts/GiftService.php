@@ -70,7 +70,7 @@ class GiftService
 
     private const ORDER_FINISHED = ['delivered', 'completed'];
 
-    /** สถานะออเดอร์ตลาดสดที่ทิปได้ */
+    /** สถานะออเดอร์ตลาดไทยพร้อมที่ทิปได้ */
     private const FM_TIPPABLE = ['accepted', 'preparing', 'ready', 'delivering', 'delivered', 'completed'];
 
     private const FM_FINISHED = ['delivered', 'completed'];
@@ -262,7 +262,7 @@ class GiftService
     {
         $balance = null;
         if ($user) {
-            $balance = round((float) (Wallet::where('user_id', $user->id)->value('balance') ?? 0), 2);
+            $balance = round((float) (Wallet::personal()->where('user_id', $user->id)->value('balance') ?? 0), 2);
         }
 
         return [
@@ -412,8 +412,8 @@ class GiftService
             ]);
         }
 
-        // ไรเดอร์ที่ถือเงิน COD อยู่ ใช้ได้เฉพาะยอดที่ไม่ติดภาระนำส่ง (กติกาเดียวกับถอน/โอน)
-        $reserve = RiderJob::codReserveForUser((int) $sender->id);
+        // ภาระนำส่งเงิน COD ค้ำด้วยกระเป๋าไรเดอร์เท่านั้น — ของขวัญจ่ายจากกระเป๋าส่วนตัวจึงไม่ติด (กติกาเดียวกับถอน/โอน)
+        $reserve = $senderWallet->isRider() ? RiderJob::codReserveForUser((int) $sender->id) : 0.0;
         if ($reserve > 0 && self::cents($senderWallet->balance) - self::cents($reserve) < $amountCents) {
             throw GiftException::make(GiftException::INSUFFICIENT_BALANCE, 'ยอด ฿'.number_format($reserve, 2).' ถูกกันไว้สำหรับนำส่งเงินเก็บปลายทาง จึงใช้ส่งของขวัญไม่ได้', 422);
         }
@@ -509,7 +509,7 @@ class GiftService
             return;
         }
 
-        $wallet = Wallet::where('user_id', $sender->id)->first();
+        $wallet = Wallet::personal()->where('user_id', $sender->id)->first();
         if ($wallet && ! $wallet->isActive()) {
             throw GiftException::make(GiftException::WALLET_LOCKED, 'กระเป๋าเงินถูกล็อกชั่วคราว (กรอก PIN ผิดหลายครั้งหรือถูกระงับ) กรุณาลองใหม่ภายหลัง', 403, [
                 'locked_until' => $wallet->locked_until?->toIso8601String(),
@@ -551,7 +551,7 @@ class GiftService
      */
     public function pinStatus(?User $user): array
     {
-        $wallet = $user ? Wallet::where('user_id', $user->id)->first() : null;
+        $wallet = $user ? Wallet::personal()->where('user_id', $user->id)->first() : null;
 
         return [
             'required' => $this->settings->pinRequired(),

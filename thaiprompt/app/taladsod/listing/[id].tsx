@@ -1,5 +1,5 @@
 /**
- * เมนูตลาดสด — GET /fresh-market/listings/{id}
+ * เมนูตลาดไทยพร้อม — GET /fresh-market/listings/{id}
  *
  * - แกลเลอรีรูป (รูปเมนู + รูปตัวเลือก) · เลือกเนื้อสัตว์ที่มีรูป → เลื่อนไปรูปนั้นให้เห็นทันที
  * - ตัวเลือก: บังคับเลือก 1 (การ์ดรูป + ราคาบวก) · เพิ่มเติมไม่บังคับ (เช่น ไข่ดาว +10)
@@ -311,7 +311,7 @@ export default function TaladsodListingScreen() {
           art={error?.notFound ? 'basket' : undefined}
           title={error?.notFound ? 'ไม่พบเมนูนี้' : undefined}
           message={error?.notFound ? 'เมนูนี้อาจปิดขายไปแล้ว' : error?.message}
-          actionLabel={error?.notFound ? 'กลับไปตลาดสด' : 'ลองใหม่'}
+          actionLabel={error?.notFound ? 'กลับไปตลาดไทยพร้อม' : 'ลองใหม่'}
           onAction={error?.notFound ? () => router.replace('/taladsod' as never) : load}
         />
       </Screen>

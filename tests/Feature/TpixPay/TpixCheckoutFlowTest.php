@@ -31,7 +31,7 @@ use Tests\Feature\TpixPay\Concerns\SimulatesTpixChain;
 use Tests\TestCase;
 
 /**
- * 🪙 จ่ายตลาดสด / การจองบริการด้วยเหรียญ TPIX — "เหรียญ → กระเป๋าเงิน → เส้นจ่ายด้วยกระเป๋าเดิม" (ต้องใช้ MySQL)
+ * 🪙 จ่ายตลาดไทยพร้อม / การจองบริการด้วยเหรียญ TPIX — "เหรียญ → กระเป๋าเงิน → เส้นจ่ายด้วยกระเป๋าเดิม" (ต้องใช้ MySQL)
  *
  * ครอบคลุม: ออกยอดจากยอดจริง (ไม่สร้างออเดอร์) · ได้เหรียญแล้วสั่งผ่านกระเป๋า (escrow held) · สั่งไม่สำเร็จเงินอยู่ในกระเป๋า
  *           ราคาขึ้นระหว่างโอนไม่หักเงินเพิ่ม · ส่งซ้ำ/เรียกซ้ำได้ออเดอร์เดียว · เพดาน · API คืนก้อน tpix · การจองบริการ
@@ -63,7 +63,7 @@ class TpixCheckoutFlowTest extends TestCase
 
         FreshMarketSetting::clearCache();
         FreshMarketSetting::create([
-            'brand_name' => 'ตลาดสดทดสอบ',
+            'brand_name' => 'ตลาดไทยพร้อมทดสอบ',
             'ai_provider' => 'groq',
             'ai_model' => 'llama-3.3-70b-versatile',
             'platform_fee_percentage' => 10,
@@ -111,7 +111,7 @@ class TpixCheckoutFlowTest extends TestCase
     }
 
     // =====================================================
-    // ตลาดสด
+    // ตลาดไทยพร้อม
     // =====================================================
 
     public function test_quote_uses_real_total_and_creates_no_order_until_paid(): void
@@ -319,11 +319,11 @@ class TpixCheckoutFlowTest extends TestCase
         $this->assertSame('50.00', (string) $payment->amount_thb);
         $this->assertSame(0, FreshMarketOrder::count());
 
-        // หน้าจ่ายแสดงชื่อรายการตลาดสด · หน้ายืนยันสั่งซื้อมีตัวเลือกเหรียญ TPIX
+        // หน้าจ่ายแสดงชื่อรายการตลาดไทยพร้อม · หน้ายืนยันสั่งซื้อมีตัวเลือกเหรียญ TPIX
         $this->withoutVite();
         $this->actingAs($this->buyer)->get(route('tpix-pay.show', $payment->reference))
             ->assertOk()
-            ->assertSee('ตลาดสด · ร้านผักทดสอบ');
+            ->assertSee('ตลาดไทยพร้อม · ร้านผักทดสอบ');
         $this->actingAs($this->buyer)->get(route('taladsod.checkout', $this->seller->id))
             ->assertOk()
             ->assertSee('เหรียญ TPIX');

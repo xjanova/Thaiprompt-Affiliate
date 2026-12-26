@@ -12,6 +12,7 @@
 
 @push('styles')
     <link rel="stylesheet" href="{{ asset('theme-nova/member/classroom-video.css') }}?v={{ filemtime(public_path('theme-nova/member/classroom-video.css')) }}">
+    <link rel="stylesheet" href="{{ asset('theme-nova/member/classroom-home.css') }}?v={{ filemtime(public_path('theme-nova/member/classroom-home.css')) }}">
 @endpush
 
 @php
@@ -25,32 +26,47 @@
 @endphp
 
 @section('content')
-<div class="nvm-stack nvm-cv" x-data="crArticle({{ \Illuminate\Support\Js::from($articleCfg) }})" x-init="boot()">
-    <div class="nvm-cv-row nvm-cv-row--between">
-        <a href="{{ route('user.classroom.course', $lesson['course']['id']) }}" class="nvm-btn nvm-btn--line nvm-btn--sm nvm-cv-back"><svg class="nvm-ico"><use href="#nvm-i-arrow"/></svg>{{ \Illuminate\Support\Str::limit($lesson['course']['title'], 40) }}</a>
-        <div class="nvm-cv-row">
-            <span class="nvm-chip nvm-chip--info">📖 บทความ</span>
-            @if($lesson['lesson_number'])
-                <span class="nvm-chip nvm-chip--gold">บทที่ {{ $lesson['lesson_number'] }}/{{ $lesson['lesson_total'] }}</span>
-            @endif
-        </div>
-    </div>
+<div class="nvm-stack nvm-cv nvm-cr" x-data="crArticle({{ \Illuminate\Support\Js::from($articleCfg) }})" x-init="boot()">
+    <div class="nvm-cr-read" aria-hidden="true"><i x-ref="bar"></i></div>
 
-    <article class="nvm-card nvm-box" aria-labelledby="nvm-cv-ar-h">
-        <h1 id="nvm-cv-ar-h" class="nvm-cv-title" data-tour="learn.lesson.content">{{ $lesson['title'] }}</h1>
-        @if($lesson['summary'])
-            <p class="nvm-cv-lead nvm-gap-t">{{ $lesson['summary'] }}</p>
-        @endif
-        <div class="nvm-cv-prose nvm-gap-t">
-            @if($lesson['content_html'] !== '' && $lesson['content_html'] !== null)
-                {!! $lesson['content_html'] !!}
-            @else
-                <p class="nvm-cv-muted">บทนี้ยังไม่มีเนื้อหา</p>
+    <article class="nvm-card nvm-cr-article" aria-labelledby="nvm-cv-ar-h">
+        <header class="nvm-cr-article__top">
+            @if(! empty($lesson['course']['cover_url']))
+                <img src="{{ $lesson['course']['cover_url'] }}" alt="" width="800" height="450">
             @endif
+            <a class="nvm-ph__back" href="{{ route('user.classroom.course', $lesson['course']['id']) }}"><svg class="nvm-ico"><use href="#nvm-i-arrow"/></svg>{{ \Illuminate\Support\Str::limit($lesson['course']['title'], 60) }}</a>
+            <h1 id="nvm-cv-ar-h" data-tour="learn.lesson.content">{!! str_replace('e-commerce', '<span class="whitespace-nowrap">e-commerce</span>', e($lesson['title'])) !!}</h1>
+            @if($lesson['summary'])
+                <p>{{ $lesson['summary'] }}</p>
+            @endif
+            <div class="nvm-pills">
+                @if($lesson['lesson_number'])
+                    <span class="nvm-pill nvm-pill--gold">บทที่ {{ $lesson['lesson_number'] }}/{{ $lesson['lesson_total'] }}</span>
+                @endif
+                <span class="nvm-pill nvm-pill--glass"><svg class="nvm-ico"><use href="#nvm-i-clock"/></svg>อ่านอย่างน้อย {{ \App\Models\ClassroomLesson::minutesText((int) $lesson['estimated_seconds']) }}</span>
+                @if($lesson['completed'])
+                    <span class="nvm-pill nvm-pill--ok"><svg class="nvm-ico"><use href="#nvm-i-check"/></svg>อ่านจบแล้ว</span>
+                @endif
+            </div>
+        </header>
+        <div class="nvm-cr-article__in" :class="{ 'has-toc': toc.length > 2 }">
+            <div class="nvm-cv-prose" x-ref="prose">
+                @if($lesson['content_html'] !== '' && $lesson['content_html'] !== null)
+                    {!! $lesson['content_html'] !!}
+                @else
+                    <p class="nvm-cv-muted">บทนี้ยังไม่มีเนื้อหา</p>
+                @endif
+            </div>
+            <nav class="nvm-cr-toc" aria-label="หัวข้อในบทนี้" x-show="toc.length > 2" x-cloak>
+                <b>หัวข้อในบทนี้</b>
+                <template x-for="h in toc" :key="h.id">
+                    <a :href="'#' + h.id" :class="{ 'is-on': here === h.id }" x-text="h.text"></a>
+                </template>
+            </nav>
         </div>
     </article>
 
-    <section class="nvm-card nvm-box nvm-cv-sticky" data-tour="learn.lesson.read" aria-label="สถานะการอ่าน">
+    <section class="nvm-card nvm-box nvm-cr-finish" data-tour="learn.lesson.read" :class="{ 'is-won': won }" aria-label="สถานะการอ่าน">
         <div class="nvm-stack">
             <div x-show="completed" x-cloak class="nvm-status">
                 <svg class="nvm-ico"><use href="#nvm-i-check"/></svg><span>อ่านบทนี้จบแล้ว</span>
@@ -84,9 +100,56 @@
             busy: false,
             error: '',
             reward: { xp: 0, badges: [], courseCompleted: false, certificateUrl: '' },
+            toc: [],
+            here: '',
+            won: false,
 
             boot() {
                 setInterval(() => { if (this.wait > 0) this.wait--; }, 1000);
+                // $refs ของลูกยังไม่พร้อมตอน x-init ของตัวแม่ ต้องรอรอบถัดไป
+                this.$nextTick(() => {
+                    this.dress();
+                    let queued = false;
+                    const track = () => {
+                        if (queued) return;
+                        queued = true;
+                        requestAnimationFrame(() => { queued = false; this.track(); });
+                    };
+                    window.addEventListener('scroll', track, { passive: true });
+                    window.addEventListener('resize', track, { passive: true });
+                    this.track();
+                });
+            },
+
+            // แต่งเนื้อหาที่แปลงจาก Markdown: สารบัญจากหัวข้อ · ตารางกว้างเลื่อนข้างได้ · ลิงก์ไปหน้าจริงของระบบเห็นชัด
+            dress() {
+                const box = this.$refs.prose;
+                this.toc = Array.from(box.querySelectorAll('h2')).map((h, i) => {
+                    h.id = 'cr-h-' + (i + 1);
+                    return { id: h.id, text: h.textContent.trim() };
+                });
+                box.querySelectorAll('table').forEach((table) => {
+                    const wrap = document.createElement('div');
+                    wrap.className = 'nvm-cr-table';
+                    wrap.tabIndex = 0;
+                    table.replaceWith(wrap);
+                    wrap.appendChild(table);
+                });
+                box.querySelectorAll('a[href]').forEach((a) => {
+                    if (a.host !== window.location.host || a.querySelector('img')) return;
+                    a.classList.add('nvm-cr-open');
+                    a.insertAdjacentHTML('beforeend', '<svg class="nvm-ico" aria-hidden="true"><use href="#nvm-i-chev"/></svg>');
+                });
+            },
+
+            // แถบอ่านไปถึงไหน + หัวข้อที่อยู่ตรงหน้า
+            track() {
+                const r = this.$refs.prose.getBoundingClientRect();
+                const total = Math.max(1, r.height - window.innerHeight * 0.6);
+                this.$refs.bar.style.setProperty('--r', Math.min(1, Math.max(0, (90 - r.top) / total)).toFixed(3));
+                let here = this.toc.length ? this.toc[0].id : '';
+                this.toc.forEach((h) => { if (document.getElementById(h.id).getBoundingClientRect().top < 160) here = h.id; });
+                this.here = here;
             },
 
             async complete() {
@@ -104,6 +167,7 @@
                     if (res.ok && json.success) {
                         const d = json.data || {};
                         this.completed = true;
+                        this.won = true;
                         this.quizUnlocked = !!d.course_quiz_unlocked;
                         this.reward = {
                             xp: d.xp_awarded | 0,

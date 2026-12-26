@@ -150,8 +150,8 @@ class LineOaAiReplyTest extends TestCase
 
     public function test_reply_still_returned_when_usage_log_cannot_be_saved(): void
     {
-        // ลูกค้า LINE ที่ยังไม่ผูกบัญชี → conversation ไม่มี user_id → บันทึก usage log ไม่ได้
-        // ต้องไม่ขวางคำตอบที่ส่งให้ลูกค้า
+        // บันทึก usage log ไม่ได้ต้องไม่ขวางคำตอบที่ส่งให้ลูกค้า
+        AiUsageLog::creating(fn () => throw new \RuntimeException('บันทึกไม่ได้'));
         $this->fakeOpenAiReply('ตอบได้ตามปกติค่ะ');
 
         $manager = new ConversationManager($this->makeBot($this->admin));
@@ -161,6 +161,18 @@ class LineOaAiReplyTest extends TestCase
 
         $this->assertTrue($result['success']);
         $this->assertSame('ตอบได้ตามปกติค่ะ', $result['message']);
+        $this->assertSame(0, AiUsageLog::count());
+    }
+
+    public function test_usage_of_a_line_guest_is_logged_under_the_bot_owner(): void
+    {
+        // ลูกค้า LINE ที่ยังไม่ผูกบัญชี → conversation ไม่มี user_id แต่ ai_usage_logs.user_id ห้ามว่าง
+        $this->fakeOpenAiReply('สวัสดีค่ะ');
+
+        $manager = new ConversationManager($this->makeBot($this->admin));
+        $manager->sendMessage($manager->startConversation(null, 'U-line-guest'), 'สวัสดี');
+
+        $this->assertSame($this->admin->id, AiUsageLog::sole()->user_id);
     }
 
     /**

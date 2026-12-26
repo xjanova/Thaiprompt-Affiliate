@@ -28,7 +28,7 @@ class PricingSettingsAdminTest extends TestCase
         parent::setUp();
 
         $this->withoutVite();
-        // ค่า pricing เริ่มต้น (แคมเปญฟรีทั้งระบบปิด ตลาดสด 10%) มาจาก data migration — CI โหลด schema dump ที่ข้ามมันไป ต้องใส่เอง
+        // ค่า pricing เริ่มต้น (แคมเปญฟรีทั้งระบบปิด ตลาดไทยพร้อม 10%) มาจาก data migration — CI โหลด schema dump ที่ข้ามมันไป ต้องใส่เอง
         $this->runDataMigration('2026_09_25_120000_add_admin_gp_rate_and_pricing_settings.php');
         $this->runDataMigration('2026_12_23_191200_start_new_shop_gp_free_rule.php');
         $this->admin = User::factory()->create(['role' => 'admin']);
@@ -44,7 +44,7 @@ class PricingSettingsAdminTest extends TestCase
             ->assertSee('แคมเปญพิเศษ')
             ->assertSee('ร้านเปิดใหม่ฟรีเดือนแรก นับแยกทีละร้าน')
             ->assertDontSee('ช่วงเปิดตัว')
-            // ตลาดสด 10% คงที่ → ไม่มีช่องให้กรอกแล้ว
+            // ตลาดไทยพร้อม 10% คงที่ → ไม่มีช่องให้กรอกแล้ว
             ->assertDontSee('settings[fresh_market_gp_rate]', false)
             ->assertSee(route('admin.riders.settings'), false);
     }
@@ -92,7 +92,7 @@ class PricingSettingsAdminTest extends TestCase
         $this->assertTrue(Setting::get('pricing.gp_free'));
         $this->assertSame(12.0, Setting::get('pricing.default_gp_rate'));
         $this->assertSame(5.0, Setting::get('pricing.min_gp_rate'));
-        $this->assertSame(10.0, Setting::get('pricing.fresh_market_gp_rate'), 'อัตราตลาดสดแก้ไม่ได้จากหน้านี้');
+        $this->assertSame(10.0, Setting::get('pricing.fresh_market_gp_rate'), 'อัตราตลาดไทยพร้อมแก้ไม่ได้จากหน้านี้');
         $this->assertSame(85.0, Setting::get('rider.rider_share_percent'));
         $this->assertSame(10, Setting::get('money.shipped_auto_release_days'));
 
@@ -201,7 +201,7 @@ class PricingSettingsAdminTest extends TestCase
         $response->assertOk()
             ->assertJsonPath('success', true)
             ->assertJsonPath('data.effective.promo_active', false)
-            // ราคาร้าน 100 → ลูกค้าจ่าย 110 (GP 10 บวกเพิ่ม) ร้านได้ 100 เต็ม · ตลาดสด 10% คงที่ แม้ร่างส่ง 2 มา
+            // ราคาร้าน 100 → ลูกค้าจ่าย 110 (GP 10 บวกเพิ่ม) ร้านได้ 100 เต็ม · ตลาดไทยพร้อม 10% คงที่ แม้ร่างส่ง 2 มา
             ->assertJsonPath('data.shop.gp_amount', 10)
             ->assertJsonPath('data.shop.seller_net', 100)
             ->assertJsonPath('data.fresh.gp_amount', 10)

@@ -32,7 +32,7 @@
         </div>
     </section>
 
-    <section class="nvm-card nvm-box" aria-labelledby="nvm-idc-print">
+    <section id="print" class="nvm-card nvm-box nvm-idc-printbox" aria-labelledby="nvm-idc-print">
         <div class="nvm-sec-h"><div><small class="nvm-latin">Print</small><h2 id="nvm-idc-print">พิมพ์เป็นบัตรจริง</h2></div></div>
         <div class="nvm-idc-prints" data-tour="network.id-card.print">
             <button type="button" class="nvm-idc-print" @click="exportPdf('fold')" :disabled="busy !== ''">

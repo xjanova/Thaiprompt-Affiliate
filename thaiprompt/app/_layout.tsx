@@ -19,13 +19,19 @@ import {
   registerForPushNotifications,
   addNotificationReceivedListener,
   addNotificationResponseListener,
+  dismissAlerts,
+  ensureNotificationCategories,
   ensureNotificationChannels,
   getNotificationData,
+  hasPendingNotificationTap,
   setupNotificationHandler,
 } from '@/services/notifications';
 import { OrderAlarmHost } from '@/components/alerts/OrderAlarmHost';
 import { handleIncomingNotification, stopOrderAlarmForData } from '@/components/alerts/orderAlarmService';
 import { stopJobTracking, stopLegacyGpsSharing, syncJobTrackingWithServer } from '@/services/location';
+import { clearNotificationAction, rememberNotificationAction } from '@/components/alerts/notificationActions';
+import { ActionQueueHost } from '@/components/queue/ActionQueueHost';
+import { resetStartScreen, skipStartScreen } from '@/services/startScreen';
 import { openNotificationTarget } from '@/utils/openNotification';
 import { isRestrictedNotification } from '@/utils/storePolicy';
 import { router } from 'expo-router';
@@ -102,7 +108,7 @@ const LoadingScreen = () => {
       </View>
 
       <RNText style={loadingStyles.appName}>{APP_INFO.NAME}</RNText>
-      <RNText style={loadingStyles.tagline}>ตลาดสด · ช้อป · ส่งของใกล้บ้าน</RNText>
+      <RNText style={loadingStyles.tagline}>ตลาดไทยพร้อม · ช้อป · ส่งของใกล้บ้าน</RNText>
 
       <View style={loadingStyles.track}>
         <Animated.View style={[loadingStyles.bar, { transform: [{ translateX: barX }] }]} />
@@ -252,9 +258,9 @@ export default function RootLayout() {
       } catch (error) {
         console.error('App prepare error:', error);
       } finally {
-        // ⭐ รอให้ครบเวลาขั้นต่ำก่อนแสดงหน้าแอพ
+        // ⭐ รอให้ครบเวลาขั้นต่ำก่อนแสดงหน้าแอพ — แตะแจ้งเตือนเข้ามา (งานใหม่/ออเดอร์) ไม่หน่วง พาไปหน้านั้นทันทีที่พร้อม
         const elapsed = Date.now() - startTime;
-        const remainingTime = Math.max(0, MIN_LOADING_TIME - elapsed);
+        const remainingTime = hasPendingNotificationTap() ? 0 : Math.max(0, MIN_LOADING_TIME - elapsed);
 
         if (remainingTime > 0) {
           await new Promise((resolve) => setTimeout(resolve, remainingTime));
@@ -314,6 +320,8 @@ export default function RootLayout() {
       setupNotificationHandler();
       // ช่องแจ้งเตือน Android ต้องมีตั้งแต่เปิดแอป (ทั้งล็อกอินและยังไม่ล็อกอิน) — ไม่มีช่อง = แจ้งเตือนไม่ขึ้นเลย
       ensureNotificationChannels().catch(() => {});
+      // ปุ่ม "รับงาน" / "รับ 15 นาที" บนแจ้งเตือน (จำไว้ในเครื่อง ใช้ได้แม้แอปปิดอยู่)
+      ensureNotificationCategories().catch(() => {});
 
       // Listener สำหรับเมื่อได้รับ notification (แอพเปิดอยู่)
       receivedSubscription = addNotificationReceivedListener((notification) => {
@@ -343,7 +351,7 @@ export default function RootLayout() {
                   {
                     text: 'ดูเลย',
                     onPress: () => {
-                      // เปิดหน้าที่เกี่ยวข้อง (เช่น งานไรเดอร์ใหม่ → /rider-jobs) ผ่าน allowlist เดียวกับตอนกดแจ้งเตือน
+                      // เปิดหน้าที่เกี่ยวข้อง (เช่น งานไรเดอร์ใหม่ → หน้างานใบนั้น) ผ่าน allowlist เดียวกับตอนกดแจ้งเตือน
                       const data = notification?.request?.content?.data as Record<string, unknown> | undefined;
                       openNotificationTarget(data).catch((e) => console.warn('Notification navigation error:', e));
                     },
@@ -384,6 +392,14 @@ export default function RootLayout() {
           if (isRestrictedNotification({ title: content?.title, body: content?.body, data: content?.data })) {
             return;
           }
+
+          // เปิดแอปเพราะแจ้งเตือน → ไปหน้าของแจ้งเตือน ไม่ใช่หน้าแรกตามโหมดทำงาน
+          skipStartScreen();
+          // กดปุ่ม "รับงาน" / "รับ 15 นาที" → จำไว้ให้หน้างานกดรับต่อทันทีที่โหลดเสร็จ
+          rememberNotificationAction(response?.actionIdentifier, data);
+          // กดปุ่มแล้ว Android ไม่เก็บแจ้งเตือนออกจากถาดให้ (ต่างจากแตะตัวแจ้งเตือน)
+          const trayId = response?.notification?.request?.identifier;
+          if (trayId) dismissAlerts([trayId]).catch(() => {});
 
           // รอ 100ms ให้ router พร้อมก่อน navigate
           setTimeout(() => {
@@ -434,6 +450,8 @@ export default function RootLayout() {
 
     if (!isAuthenticated && wasAuthenticated === true) {
       stopJobTracking().catch(() => {});
+      resetStartScreen();
+      clearNotificationAction();
       // ข้อมูลยืนยันตัวตน (รูปบัตร/ใบหน้าชั่วคราว + สถานะ) ห้ามค้างข้ามบัญชี
       useEkycStore.getState().resetAll();
       // 📱 วิดเจ็ตหน้าจอหลักห้ามค้างยอด/ชื่อร้านของบัญชีเดิม — ล้างแคช + วาดเป็น "เข้าสู่ระบบ" (รอให้ token ถูกลบก่อนเล็กน้อย)
@@ -491,6 +509,7 @@ export default function RootLayout() {
         {/* ผังสมาชิก — โครงสร้างผังเท่านั้น ไม่มีตัวเลขเงิน (2026-12-18) */}
         <Stack.Screen name="member-tree" options={{ headerShown: false }} />
         <Stack.Screen name="notifications" options={{ headerShown: false }} />
+        <Stack.Screen name="eve" options={{ headerShown: false }} />
         <Stack.Screen name="support" options={{ headerShown: false }} />
         <Stack.Screen name="kyc" options={{ headerShown: false }} />
         <Stack.Screen name="rider" options={{ headerShown: false }} />
@@ -499,7 +518,7 @@ export default function RootLayout() {
         <Stack.Screen name="product/[id]" options={{ headerShown: false }} />
         <Stack.Screen name="edit-profile" options={{ headerShown: false }} />
 
-        {/* ตลาดสด / ร้านของฉัน */}
+        {/* ตลาดไทยพร้อม / ร้านของฉัน */}
         <Stack.Screen name="taladsod/index" options={{ headerShown: false }} />
         <Stack.Screen name="merchant/index" options={{ headerShown: false }} />
 
@@ -528,7 +547,9 @@ export default function RootLayout() {
       </Stack>
       {/* 🚨 เสียงเตือนวนเมื่อออเดอร์ยังรอร้านกดรับ (ไม่มีหน้าตา) */}
       <OrderAlarmHost />
-      {/* API ตอบ KYC_REQUIRED (ถอนเงิน/ไรเดอร์ออนไลน์/เปิดร้านค้าออนไลน์) → bottom sheet "ยืนยันตัวตนก่อน…" */}
+      {/* 📶 ปุ่มสถานะที่กดไว้ตอนเน็ตหลุด → ส่งให้เองเมื่อเน็ตกลับมา (ไม่มีหน้าตา การ์ดของงานนั้นบอกเองว่ารอส่ง) */}
+      <ActionQueueHost />
+      {/* API ตอบ KYC_REQUIRED (ถอนเงิน/ไรเดอร์ออนไลน์/เปิดร้าน e-commerce) → bottom sheet "ยืนยันตัวตนก่อน…" */}
       <KycGateHost />
       {/* ไรเดอร์ที่เปิดรับงานอยู่: ส่งตำแหน่งจากทุกหน้าตอนเปิดแอป (คนที่ไม่ใช่ไรเดอร์ไม่ทำอะไรเลย) */}
       <RiderPresenceKeeper />

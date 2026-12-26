@@ -7,7 +7,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
- * กลุ่มตัวเลือกของสินค้าตลาดสด (เช่น "เลือกเนื้อสัตว์" บังคับเลือก 1 / "เพิ่มเติม" เลือกได้หลายอย่าง)
+ * กลุ่มตัวเลือกของสินค้าตลาดไทยพร้อม (เช่น "เลือกเนื้อสัตว์" บังคับเลือก 1 / "เพิ่มเติม" เลือกได้หลายอย่าง)
  *
  * กติกา (ตรวจฝั่งเซิร์ฟเวอร์เสมอใน FreshMarketOptionService::resolveLine):
  *  - single: เลือกได้ไม่เกิน 1 · บังคับ = ต้องเลือกพอดี 1

@@ -537,10 +537,10 @@ class RegisterController extends Controller
      */
     public function getAddFriendRedirectUrl(Request $request): ?string
     {
-        // ถ้ามาจากหน้าตลาดสด → ส่งไปเพิ่มเพื่อน LINE ตลาดสด
+        // ถ้ามาจากหน้าตลาดไทยพร้อม → ส่งไปเพิ่มเพื่อน LINE ตลาดไทยพร้อม
         $origin = $request->session()->pull('register_origin', null);
         if ($origin === 'taladsod') {
-            // ตลาดสดใช้ Messaging channel เดียวกับ Thaiprompt Online → ถ้าไม่ได้ตั้ง env ให้ใช้ basicId จริงจาก API
+            // ตลาดไทยพร้อมใช้ Messaging channel เดียวกับ Thaiprompt Online → ถ้าไม่ได้ตั้ง env ให้ใช้ basicId จริงจาก API
             $url = config('services.line.fresh_market_add_friend_url')
                 ?: app(LineService::class)->getOaAddFriendUrl();
 

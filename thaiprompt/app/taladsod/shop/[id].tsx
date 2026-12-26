@@ -1,5 +1,5 @@
 /**
- * หน้าร้านตลาดสด — GET /fresh-market/shops/{id} (ธีมรอยัล ตามม็อกหน้าร้านที่เจ้าของอนุมัติ)
+ * หน้าร้านตลาดไทยพร้อม — GET /fresh-market/shops/{id} (ธีมรอยัล ตามม็อกหน้าร้านที่เจ้าของอนุมัติ)
  *
  * - รูปใหญ่ด้านบน (รูปร้าน → รูปเมนูแรก → ภาพสำรอง) + ปุ่มกระจกย้อนกลับ/ตะกร้า
  * - การ์ดร้านซ้อนบนรูป: โลโก้ ชื่อร้าน (ฟอนต์มีเชิง) · ปุ่มติดตาม · เปิด/ปิด เวลาปิด ตำแหน่ง · คะแนน/ระยะ/ผู้ติดตาม
@@ -264,7 +264,7 @@ export default function TaladsodShopScreen() {
   // ---------- render ----------
   if (loading && !shop) {
     return (
-      <Screen title="ร้านตลาดสด" scroll={false}>
+      <Screen title="ร้านตลาดไทยพร้อม" scroll={false}>
         <ActivityIndicator size="large" color={colors.gold} style={styles.loader} />
       </Screen>
     );
@@ -272,13 +272,13 @@ export default function TaladsodShopScreen() {
 
   if (!shop) {
     return (
-      <Screen title="ร้านตลาดสด" scroll={false}>
+      <Screen title="ร้านตลาดไทยพร้อม" scroll={false}>
         <EmptyState
           variant={error?.notFound ? 'empty' : 'error'}
           art={error?.notFound ? 'store' : undefined}
           title={error?.notFound ? 'ไม่พบร้านนี้' : undefined}
           message={error?.notFound ? 'ร้านอาจปิดตัวหรือหยุดขายชั่วคราว' : error?.message}
-          actionLabel={error?.notFound ? 'กลับไปตลาดสด' : 'ลองใหม่'}
+          actionLabel={error?.notFound ? 'กลับไปตลาดไทยพร้อม' : 'ลองใหม่'}
           onAction={error?.notFound ? () => router.replace('/taladsod' as never) : () => load('initial')}
         />
       </Screen>
@@ -362,7 +362,7 @@ export default function TaladsodShopScreen() {
                   />
                 )}
                 <Text numberOfLines={1} style={[typography.caption, { color: colors.textMuted }]}>
-                  {shop.is_mobile ? 'ร้านรถเข็น / ตลาดนัด' : 'ร้านในตลาดสด'}
+                  {shop.is_mobile ? 'ร้านรถเข็น / ตลาดนัด' : 'ร้านในตลาดไทยพร้อม'}
                   {shop.total_sales > 0 ? ` · ขายแล้ว ${shop.total_sales.toLocaleString('th-TH')}` : ''}
                 </Text>
               </View>

@@ -15,7 +15,8 @@ use Illuminate\Support\Facades\DB;
  * กติกา (เจ้าของสั่ง 2026-12-23):
  *  - หักทุกครั้งที่ถอน ไม่มียอดขั้นต่ำ (ซอยถอนทีละน้อยก็เสียเท่าถอนก้อนเดียว)
  *  - อัตราตามที่มาของเงิน: อัตราหลัก (tax_percentage) · ไรเดอร์ (tax_rate_rider) ส่วนต่างแพลตฟอร์มออกให้
- *    · ยอดขายร้านค้าออนไลน์ (tax_rate_shop) · เงินที่เติมเอง/ได้คืน (tax_rate_own)
+ *    · ยอดขายร้าน e-commerce (tax_rate_shop) · เงินที่เติมเอง/ได้คืน (tax_rate_own)
+ *  - ยอดขายของร้านที่ไม่จด VAT = อัตราหลัก (เจ้าของสั่ง 2026-12-25: ไม่คิด VAT กับลูกค้า แต่หัก ณ ที่จ่าย 3% ของร้าน)
  *
  * วิธีหาที่มา: ไล่รายการในกระเป๋าตั้งแต่แรกจนถึงปัจจุบัน เงินเข้าเติมถังของที่มานั้น
  * เงินออกหักทุกถังตามสัดส่วน (ยกเว้นรายการที่ผูกกับรายได้แบบใดแบบหนึ่ง) เงินคืนกลับเข้าถังเดิมที่จ่ายออกไป
@@ -52,7 +53,7 @@ class WithdrawalTaxService
     }
 
     /**
-     * คิดภาษีของเงินที่มาจากแหล่งเดียวทั้งก้อน — ใช้กับเครื่องคิดเลขของแอดมินเท่านั้น (ไม่ผูกกระเป๋าใคร)
+     * คิดภาษีของเงินที่มาจากแหล่งเดียวทั้งก้อน ไม่ผูกกระเป๋าใคร — เครื่องคิดเลขของแอดมิน และการถอนรายได้ของเจ้าของบอท (ไม่ผ่านกระเป๋า)
      */
     public function quoteForSource(string $source, float $amount): WithdrawalTaxQuote
     {
@@ -71,18 +72,18 @@ class WithdrawalTaxService
      *
      * @return array<int, array{source: string, label: string, rate: float, platform_rate: float, reason: string, is_yours: bool}>
      */
-    public function policy(?User $user = null): array
+    public function policy(?User $user = null, ?Wallet $wallet = null): array
     {
         $rates = $this->rates();
         if ($rates === null) {
             return [];
         }
 
-        $wallet = $user ? Wallet::where('user_id', $user->id)->first() : null;
+        $wallet ??= $user ? Wallet::personal()->where('user_id', $user->id)->first() : null;
         $balances = $wallet && (float) $wallet->balance > 0 ? $this->balancesInSatang($wallet) : [];
 
         $yours = $others = [];
-        foreach ([WalletIncomeSource::GENERAL, WalletIncomeSource::FRESH, WalletIncomeSource::RIDER, WalletIncomeSource::SHOP, WalletIncomeSource::OWN] as $source) {
+        foreach ([WalletIncomeSource::GENERAL, WalletIncomeSource::FRESH, WalletIncomeSource::RIDER, WalletIncomeSource::SHOP, WalletIncomeSource::SHOP_NO_VAT, WalletIncomeSource::OWN] as $source) {
             $mine = ($balances[$source] ?? 0) > 0;
             $entry = [
                 'source' => $source,
@@ -130,7 +131,8 @@ class WithdrawalTaxService
 
         return 'หักภาษี ณ ที่จ่ายทุกครั้งที่ถอน ไม่มียอดขั้นต่ำ: รายได้ทั่วไป '.$text(WalletIncomeSource::GENERAL)
             .' · รายได้ไรเดอร์ '.$text(WalletIncomeSource::RIDER)
-            .' · ยอดขายร้านค้าออนไลน์ '.$text(WalletIncomeSource::SHOP);
+            .' · ยอดขายร้าน e-commerce ที่คิด VAT แล้ว '.$text(WalletIncomeSource::SHOP)
+            .' · ยอดขายร้าน e-commerce ที่ไม่จด VAT '.$text(WalletIncomeSource::SHOP_NO_VAT);
     }
 
     /**
@@ -157,6 +159,7 @@ class WithdrawalTaxService
             WalletIncomeSource::OWN => $this->clamp((float) WalletSetting::get('tax_rate_own', $base), $base),
             WalletIncomeSource::RIDER => $this->clamp((float) WalletSetting::get('tax_rate_rider', $base / 2), $base),
             WalletIncomeSource::SHOP => $this->clamp((float) WalletSetting::get('tax_rate_shop', 0), $base),
+            WalletIncomeSource::SHOP_NO_VAT => $base,
         ];
     }
 
@@ -215,7 +218,7 @@ class WithdrawalTaxService
 
     /**
      * อัตราที่แพลตฟอร์มออกให้ (%) — มีเฉพาะรายได้ไรเดอร์
-     * ร้านค้าออนไลน์กับเงินที่เติมเองเป็นแค่อัตราต่ำกว่า แพลตฟอร์มไม่ได้จ่ายแทน
+     * ร้าน e-commerce กับเงินที่เติมเองเป็นแค่อัตราต่ำกว่า แพลตฟอร์มไม่ได้จ่ายแทน
      *
      * @param  array<string, float>  $rates
      */
@@ -246,8 +249,12 @@ class WithdrawalTaxService
 
         if ($rate <= 0) {
             return $source === WalletIncomeSource::SHOP
-                ? 'ยอดขายจากร้านค้าออนไลน์ไม่ถูกหักภาษีตอนถอน เพราะแต่ละออเดอร์คิดค่า GP และ VAT เรียบร้อยตั้งแต่ตอนขายแล้ว ระบบจึงไม่หักซ้ำ รายได้ของร้านให้ร้านยื่นภาษีเอง'
+                ? 'ยอดขายจากร้าน e-commerce ไม่ถูกหักภาษีตอนถอน เพราะแต่ละออเดอร์คิดค่า GP และ VAT เรียบร้อยตั้งแต่ตอนขายแล้ว ระบบจึงไม่หักซ้ำ รายได้ของร้านให้ร้านยื่นภาษีเอง'
                 : 'ไม่หักภาษีตอนถอน';
+        }
+
+        if ($source === WalletIncomeSource::SHOP_NO_VAT) {
+            return 'ร้านไม่ได้จด VAT ระบบจึงไม่คิด VAT กับลูกค้า แต่หักภาษี ณ ที่จ่าย '.$this->pct($rate).'% ทุกครั้งที่ถอน ไม่มียอดขั้นต่ำ';
         }
 
         return 'หักภาษี ณ ที่จ่าย '.$this->pct($rate).'% ทุกครั้งที่ถอน ไม่มียอดขั้นต่ำ';
@@ -294,9 +301,11 @@ class WithdrawalTaxService
             ->select(['id', 'type', 'amount', 'reference_type', 'reference_id'])
             ->selectRaw('CASE WHEN balance_after > balance_before THEN 1 ELSE 0 END as went_up')
             // metadata ก้อนใหญ่ — ดึงเฉพาะแถวที่ต้องใช้ตัดสินจริง
-            ->selectRaw('CASE WHEN reference_type IS NULL OR reference_type IN (?, ?) THEN metadata END as metadata', [
-                WalletIncomeSource::DEBT_COLLECTION, WalletIncomeSource::RIDER_DEPOSIT_REFUND,
-            ])
+            ->selectRaw(
+                'CASE WHEN reference_type IS NULL OR reference_type IN ('
+                    .implode(',', array_fill(0, count(WalletIncomeSource::METADATA_REFERENCES), '?')).') THEN metadata END as metadata',
+                WalletIncomeSource::METADATA_REFERENCES
+            )
             ->lazyById(self::CHUNK);
 
         foreach ($rows as $row) {
@@ -325,7 +334,7 @@ class WithdrawalTaxService
             }
 
             // ย้อนรายการเงินเข้าของแอดมิน → หักจากที่มาที่เคยเติมไว้ก่อน
-            $first = $byOriginal ? ($byId[$refId] ?? null) : null;
+            $first = $byOriginal ? ($byId[$refId] ?? null) : WalletIncomeSource::transferSources($ref, $meta);
             if ($first === null && ($linked = WalletIncomeSource::forDebit($ref, $meta)) !== null) {
                 $first = [$linked => $amount];
             }
@@ -359,6 +368,11 @@ class WithdrawalTaxService
             $deposits = [];
 
             return $restored;
+        }
+
+        // ย้ายจากกระเป๋าอีกใบของตัวเอง → ที่มาเดิมตามมาด้วย (ย้ายไปมาแล้วอัตราภาษีต้องไม่เปลี่ยน)
+        if (($moved = WalletIncomeSource::transferSources($ref, $meta)) !== null) {
+            return $this->split($amount, $moved);
         }
 
         if ($byOriginal && isset($byId[$refId])) {

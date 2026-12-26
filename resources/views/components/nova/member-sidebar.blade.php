@@ -6,10 +6,12 @@
  |
  | props: menus  array   เมนูที่ MenuService คืนมา (layout ส่งให้)
  |        area   string  'user' (สมาชิก) | 'seller' (ร้านค้า — เมนู config/menus.php['seller'], ปักหมุด namespace 'seller')
+ |                       | 'rider' (แผงไรเดอร์ — เมนู config/menus.php['rider'] + ป้ายชื่อไรเดอร์ด้านบน)
  --}}
 @props(['menus' => [], 'area' => 'user'])
 @php
-    $nvmArea = $area === 'seller' ? 'seller' : 'user';
+    $nvmArea = in_array($area, ['seller', 'rider'], true) ? $area : 'user';
+    $nvmSideRider = $nvmArea === 'rider' ? \App\Support\RiderPanel::riderOf(auth()->user()) : null;
 
     $nvmCurRoute = request()->route()?->getName();
     $nvmCurPath = rtrim(parse_url(url()->current(), PHP_URL_PATH) ?? '', '/');
@@ -83,7 +85,7 @@
         : e($icon ?: '•');
 @endphp
 
-<nav id="nvm-side" class="nvm-side" :class="menuOpen ? 'is-open' : ''" aria-label="{{ $nvmArea === 'seller' ? 'เมนูร้านค้า' : 'เมนูสมาชิก' }}" @if($nvmArea === 'seller') data-tour="shop.nav.menu" @endif
+<nav id="nvm-side" class="nvm-side" :class="menuOpen ? 'is-open' : ''" aria-label="{{ match ($nvmArea) { 'seller' => 'เมนูร้านค้า', 'rider' => 'เมนูไรเดอร์', default => 'เมนูสมาชิก' } }}" @if($nvmArea === 'seller') data-tour="shop.nav.menu" @elseif($nvmArea === 'rider') data-tour="rider.nav" @endif
      x-data="{ openId: @js($nvmActiveGroup) }"
      x-init="$nextTick(() => {
          {{-- เลื่อนเฉพาะในเมนู (ไม่ใช้ scrollIntoView เพราะจะลากทั้งหน้าเลื่อนตาม) และเลื่อนเมื่อเมนูที่เปิดอยู่ตกขอบล่างเท่านั้น --}}
@@ -97,6 +99,23 @@
         <x-theme-v4.brand-logo :height="30" variant="dark" />
         <button class="nvm-ibtn" type="button" @click="closeMenu()" aria-label="ปิดเมนู"><svg class="nvm-ico"><use href="#nvm-i-close"/></svg></button>
     </div>
+
+    {{-- ป้ายชื่อไรเดอร์: รู้ทันทีว่าอยู่ในแผงไรเดอร์ และตอนนี้รับงานอยู่หรือไม่ --}}
+    @if($nvmSideRider)
+        <div class="nvm-side__rider is-{{ $nvmSideRider->status === 'approved' ? $nvmSideRider->availability : 'offline' }}">
+            <span class="nvm-side__rider-pic">
+                @if($nvmSideRider->profile_image)
+                    <img src="{{ route('user.rider.documents.file', ['type' => 'profile']) }}" alt="" width="44" height="44">
+                @else
+                    <svg class="nvm-ico"><use href="#nvm-i-{{ \App\Support\RiderWebUi::novaVehicleIcon($nvmSideRider->vehicle_type) }}"/></svg>
+                @endif
+            </span>
+            <span class="nvm-side__rider-txt">
+                <b>{{ $nvmSideRider->full_name }}</b>
+                <small>{{ $nvmSideRider->status === 'approved' ? $nvmSideRider->availability_text : $nvmSideRider->status_text }}</small>
+            </span>
+        </div>
+    @endif
 
     {{-- เมนูปักหมุด --}}
     <template x-if="$store.pinnedMenus && $store.pinnedMenus.getPinnedMenus(@js($nvmArea)).length > 0">
@@ -112,7 +131,7 @@
         </div>
     </template>
 
-    <div class="nvm-side__label">{{ $nvmArea === 'seller' ? 'Shop · ร้านค้าของฉัน' : 'Member · เมนูของฉัน' }}</div>
+    <div class="nvm-side__label">{{ match ($nvmArea) { 'seller' => 'Shop · ร้านค้าของฉัน', 'rider' => 'Rider · แผงไรเดอร์', default => 'Member · เมนูของฉัน' } }}</div>
 
     @foreach($menus as $gi => $group)
         @php
@@ -176,7 +195,7 @@
     <div class="nvm-side__app">
         <b>แอป Thai Prompt</b>
         <p>ครบทุกบริการในมือ แจ้งเตือนรายได้ทันที</p>
-        <a class="nvm-btn nvm-btn--gold nvm-btn--sm" href="{{ \App\Services\Ekyc\EkycGate::downloadUrl() }}"><svg class="nvm-ico"><use href="#nvm-i-out" transform="rotate(180 12 12)"/></svg>โหลดแอป Android</a>
+        <a class="nvm-btn nvm-btn--gold nvm-btn--sm" href="{{ \App\Services\Ekyc\EkycGate::downloadUrl() }}"><svg class="nvm-ico"><use href="#nvm-i-load"/></svg>โหลดแอป Android</a>
         <img src="{{ asset('images/nova/mascot/welcome.webp') }}" alt="" width="92" height="92">
     </div>
 </nav>

@@ -1,5 +1,5 @@
 /**
- * รายละเอียดออเดอร์ตลาดสด (ผู้ซื้อ) — GET /fresh-market/orders/{id}
+ * รายละเอียดออเดอร์ตลาดไทยพร้อม (ผู้ซื้อ) — GET /fresh-market/orders/{id}
  *
  * - ฉลองสั่งสำเร็จ (?placed=1) · ไทม์ไลน์สถานะ · รีเฟรชเงียบทุก 15 วินาทีระหว่างออเดอร์ยังไม่จบและเปิดหน้านี้อยู่
  * - ไรเดอร์ส่ง: การ์ดไรเดอร์ + แผนที่สด (GET /orders/fresh-market/{id}/rider-location ทุก 15 วินาที)
@@ -62,6 +62,7 @@ import { PartyModerationPanel } from '@/components/moderation/PartyModerationPan
 import { useSensitiveScreen } from '@/hooks/useSensitiveScreen';
 import { LATE_CANCEL_REASON, buyerCancelView } from '@/utils/buyerCancel';
 import { freshShopCancelReason } from '@/utils/shopCancelReason';
+import { prepExpectText } from '@/components/taladsod/prepExpect';
 import { useTheme, radii, spacing, typography } from '@/theme';
 import { OrderChatButton } from '@/components/order-chat/OrderChatButton';
 
@@ -246,7 +247,7 @@ export default function TaladsodOrderScreen() {
   const renderBody = (): React.ReactElement => {
     if (!isAuthenticated) {
       return (
-        <Screen title="ออเดอร์ตลาดสด" scroll={false}>
+        <Screen title="ออเดอร์ตลาดไทยพร้อม" scroll={false}>
           <EmptyState icon="lock-key" title="เข้าสู่ระบบก่อนนะ" actionLabel="เข้าสู่ระบบ" onAction={() => router.push('/login')} />
         </Screen>
       );
@@ -254,7 +255,7 @@ export default function TaladsodOrderScreen() {
 
     if ((loading && !order) || redirecting) {
       return (
-        <Screen title="ออเดอร์ตลาดสด" scroll={false}>
+        <Screen title="ออเดอร์ตลาดไทยพร้อม" scroll={false}>
           <ActivityIndicator size="large" color={colors.gold} style={styles.loader} />
         </Screen>
       );
@@ -262,7 +263,7 @@ export default function TaladsodOrderScreen() {
 
     if (!order) {
       return (
-        <Screen title="ออเดอร์ตลาดสด" scroll={false}>
+        <Screen title="ออเดอร์ตลาดไทยพร้อม" scroll={false}>
           <EmptyState
             variant={error?.notFound ? 'empty' : 'error'}
             icon={error?.notFound ? 'magnifying-glass' : undefined}
@@ -292,10 +293,11 @@ export default function TaladsodOrderScreen() {
     const ratedStars = order.buyer_rating !== null ? Math.max(1, Math.min(5, order.buyer_rating)) : 0;
 
     const ratingSheet = sheet === 'confirm' || sheet === 'review';
+    const prepText = prepExpectText(order);
 
     return (
       <Screen
-        title="ออเดอร์ตลาดสด"
+        title="ออเดอร์ตลาดไทยพร้อม"
         subtitle={order.order_number}
         refreshing={refreshing}
         onRefresh={() => load('refresh')}
@@ -306,6 +308,12 @@ export default function TaladsodOrderScreen() {
             <View style={styles.heroNote}>
               <Icon name="hourglass" size={15} color={colors.goldLight} />
               <Text style={[typography.bodySm, styles.flex, { color: colors.onHeader }]}>รอร้านกดรับออเดอร์ ปกติไม่เกินไม่กี่นาที</Text>
+            </View>
+          )}
+          {!!prepText && (
+            <View style={styles.heroNote}>
+              <Icon name="clock" size={15} color={colors.goldLight} />
+              <Text style={[typography.bodySm, styles.flex, { color: colors.onHeader }]}>{prepText}</Text>
             </View>
           )}
           {!!seller?.phone && !terminal && (

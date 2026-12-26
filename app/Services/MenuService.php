@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Support\RiderPanel;
 use Illuminate\Support\Facades\Route;
 
 /**
@@ -39,7 +40,7 @@ class MenuService
      * - ใช้ config/menus.php เป็นหลักเสมอ (Hardcoded - ง่ายต่อการพัฒนา)
      * - Pinned menus จัดการแยกทาง localStorage (frontend)
      *
-     * @param  string  $role  Role ของผู้ใช้ (admin, seller, user)
+     * @param  string  $role  Role ของผู้ใช้ (admin, seller, user, rider)
      * @param  mixed  $user  User instance (optional) สำหรับกรอง permissions
      * @return array เมนูทั้งหมดที่กรองแล้ว
      *
@@ -196,6 +197,22 @@ class MenuService
             case 'canIssueZoneAppointments':
                 // ออกหนังสือแต่งตั้งผู้จัดการเขตได้: ไอดี CEO (gp_split.ceo_user_id) หรือซูเปอร์แอดมิน
                 return app(\App\Services\ZoneAppointmentService::class)->canManage($user);
+
+                // แผงไรเดอร์: เมนูตามขั้นของการเป็นไรเดอร์ (App\Support\RiderPanel)
+            case 'riderNone':
+                return RiderPanel::stage($user) === RiderPanel::STAGE_NONE;
+
+            case 'riderApplying':
+                return RiderPanel::stage($user) === RiderPanel::STAGE_APPLYING;
+
+            case 'riderApproved':
+                return RiderPanel::stage($user) === RiderPanel::STAGE_APPROVED;
+
+            case 'riderWorking':
+                return in_array(RiderPanel::stage($user), [RiderPanel::STAGE_APPROVED, RiderPanel::STAGE_SUSPENDED], true);
+
+            case 'riderAny':
+                return RiderPanel::stage($user) !== RiderPanel::STAGE_NONE;
 
             case 'hasBotPackage':
                 // ระบบบอทแชท/ตลาดบอท: เฉพาะร้านที่ซื้อแพ็กเกจหรือฟีเจอร์เสริมที่มีแชทบอท AI

@@ -1,5 +1,5 @@
 {{--
- | หมวดหมู่สินค้าตลาดสด (admin.fresh-market.categories) — ธีม V4 + SortableJS
+ | หมวดหมู่สินค้าตลาดไทยพร้อม (admin.fresh-market.categories) — ธีม V4 + SortableJS
  | ตัวแปรจาก Admin\FreshMarketController@categories: $categories (withCount listings, เรียง sort_order)
  | ฟอร์ม: POST categories.store / PUT categories.update {name*, icon, description, is_active (hidden 0 + checkbox 1)}
  |        PATCH categories.toggle/{category} · DELETE categories.destroy/{category} (มีสินค้า/หมวดย่อยอยู่ = ลบไม่ได้)
@@ -7,7 +7,7 @@
 --}}
 @extends('layouts.admin-royal')
 
-@section('title', 'หมวดหมู่ตลาดสด')
+@section('title', 'หมวดหมู่ตลาดไทยพร้อม')
 
 @section('content')
 @include('admin.riders.partials.v4-kit')
@@ -133,7 +133,7 @@
 @push('scripts')
 <script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.0/Sortable.min.js"></script>
 <script>
-    /* จัดการหมวดหมู่ตลาดสด: โมดัลเพิ่ม/แก้ไข + ลากเรียงลำดับด้วย SortableJS */
+    /* จัดการหมวดหมู่ตลาดไทยพร้อม: โมดัลเพิ่ม/แก้ไข + ลากเรียงลำดับด้วย SortableJS */
     function w1CategoryManager() {
         return {
             storeUrl: @js(route('admin.fresh-market.categories.store')),

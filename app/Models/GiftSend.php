@@ -65,7 +65,7 @@ class GiftSend extends Model
     public const CONTEXT_LABELS = [
         self::CONTEXT_RIDER_JOB => 'งานส่งของ',
         self::CONTEXT_ORDER => 'ออเดอร์ร้านค้า',
-        self::CONTEXT_FRESH_MARKET_ORDER => 'ออเดอร์ตลาดสด',
+        self::CONTEXT_FRESH_MARKET_ORDER => 'ออเดอร์ตลาดไทยพร้อม',
         self::CONTEXT_LIVE_SESSION => 'ไลฟ์สด',
     ];
 

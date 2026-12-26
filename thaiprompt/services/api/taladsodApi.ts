@@ -1,5 +1,5 @@
 /**
- * Taladsod API — ตลาดสดฝั่งผู้ซื้อ (ร้านใกล้คุณ / หน้าร้าน / เมนู+ตัวเลือก / ตะกร้า / สั่งซื้อ / ติดตามไรเดอร์)
+ * Taladsod API — ตลาดไทยพร้อมฝั่งผู้ซื้อ (ร้านใกล้คุณ / หน้าร้าน / เมนู+ตัวเลือก / ตะกร้า / สั่งซื้อ / ติดตามไรเดอร์)
  *
  * ทุกเส้นอยู่ใต้ /api/v1/fresh-market (ยกเว้นติดตามไรเดอร์ /api/v1/orders/{source}/{id}/...)
  * ตรวจกับ routes/api.php + FreshMarketApiController / FreshMarketShopApiController /
@@ -37,7 +37,7 @@ import {
 const BASE = '/fresh-market';
 
 // =====================================================
-// ข้อความไทยของ error code ตลาดสด (server ส่งข้อความไทยมาเองเป็นส่วนใหญ่ — ใช้เมื่อไม่มี)
+// ข้อความไทยของ error code ตลาดไทยพร้อม (server ส่งข้อความไทยมาเองเป็นส่วนใหญ่ — ใช้เมื่อไม่มี)
 // =====================================================
 
 export const TALADSOD_ERROR_MESSAGES: Record<string, string> = {
@@ -62,7 +62,7 @@ export const TALADSOD_ERROR_MESSAGES: Record<string, string> = {
   CART_EMPTY: 'ตะกร้าของร้านนี้ว่างแล้ว',
 };
 
-/** แทนข้อความกลาง ("เกิดข้อผิดพลาด...") ด้วยข้อความเฉพาะของตลาดสด */
+/** แทนข้อความกลาง ("เกิดข้อผิดพลาด...") ด้วยข้อความเฉพาะของตลาดไทยพร้อม */
 const withThai = async <T>(promise: Promise<ApiResult<T>>): Promise<ApiResult<T>> => {
   const result = await promise;
   if (result.success) return result;
@@ -291,7 +291,7 @@ export const normalizeShopCard = (raw: any): FmShopCard => {
   const isMobile = bool(raw?.is_mobile);
   return {
     id: num(raw?.id),
-    shop_name: str(raw?.shop_name) || 'ร้านตลาดสด',
+    shop_name: str(raw?.shop_name) || 'ร้านตลาดไทยพร้อม',
     shop_image: str(raw?.shop_image),
     rating_average: num(raw?.rating_average),
     rating_count: num(raw?.rating_count),
@@ -430,7 +430,7 @@ const normalizeListingSeller = (raw: any): FmListingSeller | null => {
   if (!raw || typeof raw !== 'object') return null;
   return {
     id: num(raw.id),
-    shop_name: str(raw.shop_name) || 'ร้านตลาดสด',
+    shop_name: str(raw.shop_name) || 'ร้านตลาดไทยพร้อม',
     rating_average: num(raw.rating_average),
     is_mobile: bool(raw.is_mobile),
     is_open: typeof raw.is_open === 'boolean' ? raw.is_open : null,
@@ -653,7 +653,7 @@ const normalizeCartShop = (raw: any): FmCartShop => {
       s && typeof s === 'object'
         ? {
             id: num(s.id),
-            shop_name: str(s.shop_name) || 'ร้านตลาดสด',
+            shop_name: str(s.shop_name) || 'ร้านตลาดไทยพร้อม',
             shop_image: str(s.shop_image),
             rating_average: num(s.rating_average),
             is_available: s.is_available !== false,
@@ -854,6 +854,8 @@ export interface FmOrder {
   buyer_longitude: number | null;
   created_at: string | null;
   accepted_at: string | null;
+  /** ⏱️ ร้านบอกว่าของเสร็จกี่โมง (ไม่ได้บอก / server เก่า = null) */
+  prep_due_at: string | null;
   ready_at: string | null;
   delivered_at: string | null;
   completed_at: string | null;
@@ -939,7 +941,7 @@ export const normalizeFmOrder = (raw: any): FmOrder => {
       s && typeof s === 'object'
         ? {
             id: num(s.id),
-            shop_name: str(s.shop_name) || 'ร้านตลาดสด',
+            shop_name: str(s.shop_name) || 'ร้านตลาดไทยพร้อม',
             phone: str(s.phone),
             address: str(s.address),
             latitude: nullableNum(s.latitude),
@@ -963,6 +965,7 @@ export const normalizeFmOrder = (raw: any): FmOrder => {
     buyer_longitude: nullableNum(raw?.buyer_longitude),
     created_at: str(raw?.created_at),
     accepted_at: str(raw?.accepted_at),
+    prep_due_at: str(raw?.prep_due_at),
     ready_at: str(raw?.ready_at),
     delivered_at: str(raw?.delivered_at),
     completed_at: str(raw?.completed_at),
@@ -973,7 +976,7 @@ export const normalizeFmOrder = (raw: any): FmOrder => {
   };
 };
 
-/** 🪙 การรับเหรียญ TPIX ของตลาดสด (แยกจาก payment_methods — server รุ่นเก่าไม่ส่ง = ปิด) */
+/** 🪙 การรับเหรียญ TPIX ของตลาดไทยพร้อม (แยกจาก payment_methods — server รุ่นเก่าไม่ส่ง = ปิด) */
 export interface FmTpixConfig {
   enabled: boolean;
   /** เพดานต่อรายการ (บาท) — null = ไม่จำกัด · server ตรวจซ้ำเสมอ */
@@ -993,7 +996,7 @@ export interface FmConfig {
 }
 
 // =====================================================
-// ชนิดข้อมูล: ติดตามไรเดอร์ (ออเดอร์ร้านค้า + ตลาดสด)
+// ชนิดข้อมูล: ติดตามไรเดอร์ (ออเดอร์ร้านค้า + ตลาดไทยพร้อม)
 // =====================================================
 
 export type DeliverySource = 'shop' | 'fresh-market';
@@ -1551,7 +1554,7 @@ export const reviewFmOrder = async (id: number, input: FmRatingInput & { rating:
   mapResult(await withThai(apiPost<any>(`${BASE}/orders/${id}/review`, ratingBody(input))), normalizeFmOrder);
 
 // =====================================================
-// ติดตามไรเดอร์ + แชร์ตำแหน่งให้ไรเดอร์ (ออเดอร์ร้านค้า + ตลาดสด)
+// ติดตามไรเดอร์ + แชร์ตำแหน่งให้ไรเดอร์ (ออเดอร์ร้านค้า + ตลาดไทยพร้อม)
 // =====================================================
 
 /** GET /orders/{source}/{id}/rider-location — poll ทุก 15 วินาทีระหว่างงานวิ่ง (60 ครั้ง/นาที) */
@@ -1588,7 +1591,7 @@ export const shareDeliveryLocation = async (
 };
 
 // =====================================================
-// ป้ายสถานะออเดอร์ตลาดสด
+// ป้ายสถานะออเดอร์ตลาดไทยพร้อม
 // =====================================================
 
 export const FM_ORDER_ACTIVE_STATUSES: string[] = ['pending', 'accepted', 'preparing', 'ready', 'delivering', 'delivered'];

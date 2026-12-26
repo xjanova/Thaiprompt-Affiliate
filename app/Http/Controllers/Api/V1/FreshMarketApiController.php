@@ -26,7 +26,7 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Validator;
 
 /**
- * Fresh Market API Controller (ตลาดสดไทยพร้อม)
+ * Fresh Market API Controller (ตลาดไทยพร้อม)
  *
  * รูปแบบตอบกลับ: {"success": bool, "message": "ข้อความไทย", "data": ...}
  * ผิดพลาด: {"success": false, "message": "...", "code": "UPPER_SNAKE"} + HTTP status ที่ถูกต้อง
@@ -70,7 +70,7 @@ class FreshMarketApiController extends Controller
     }
 
     /**
-     * สถานะการรับเหรียญ TPIX ของตลาดสด + เพดานต่อรายการ (แอปซ่อนตัวเลือกเมื่อยอดเกิน — เซิร์ฟเวอร์ตรวจซ้ำเสมอ)
+     * สถานะการรับเหรียญ TPIX ของตลาดไทยพร้อม + เพดานต่อรายการ (แอปซ่อนตัวเลือกเมื่อยอดเกิน — เซิร์ฟเวอร์ตรวจซ้ำเสมอ)
      *
      * @return array{enabled: bool, max_per_payment_thb: float|null}
      */
@@ -150,13 +150,19 @@ class FreshMarketApiController extends Controller
             $query->where('is_organic', true);
         }
 
-        match ($request->get('sort', 'newest')) {
-            'price_asc' => $query->orderBy('price', 'asc'),
-            'price_desc' => $query->orderBy('price', 'desc'),
-            'popular' => $query->orderBy('order_count', 'desc'),
-            'distance' => null,
-            default => $query->latest(),
-        };
+        $sort = (string) $request->get('sort', 'newest');
+        if ($request->filled('lat') && $request->filled('lng')) {
+            // ใกล้ฉัน: ค่าเริ่มต้นยังเรียงตามระยะเหมือนเดิม เลือกราคา/ขายดีแล้วต้องมีผลจริง (เดิมต่อท้ายระยะ = ไม่มีผล)
+            $query->sortNearby($request->filled('sort') ? $sort : 'distance');
+        } else {
+            match ($sort) {
+                'price_asc' => $query->orderBy('price', 'asc'),
+                'price_desc' => $query->orderBy('price', 'desc'),
+                'popular' => $query->orderBy('order_count', 'desc'),
+                'distance' => null,
+                default => $query->latest(),
+            };
+        }
 
         $perPage = max(1, min($request->integer('per_page', 20), 50));
         $listings = $query->paginate($perPage);
@@ -905,7 +911,7 @@ class FreshMarketApiController extends Controller
     }
 
     /**
-     * POST /api/v1/fresh-market/seller/subscribe — ตลาดสดไม่มีแพ็กเกจแล้ว ตอบ SUBSCRIPTION_DISABLED เสมอ (คงไว้ให้แอปรุ่นเก่า)
+     * POST /api/v1/fresh-market/seller/subscribe — ตลาดไทยพร้อมไม่มีแพ็กเกจแล้ว ตอบ SUBSCRIPTION_DISABLED เสมอ (คงไว้ให้แอปรุ่นเก่า)
      */
     public function subscribe(Request $request): JsonResponse
     {
@@ -1188,6 +1194,7 @@ class FreshMarketApiController extends Controller
     /**
      * POST /api/v1/fresh-market/seller/orders/{id}/action
      * body: action (accept|prepare|ready|handover|cancel) · cancel ต้องมี reason_code และ/หรือ reason (รายการ: ShopDeclineReasons)
+     * ⏱️ (2026-12-25) accept + prep_minutes = รับพร้อมบอกเวลา เริ่มทำเลย · extend_prep + prep_minutes = ขอเวลาเพิ่ม (นาที)
      */
     public function sellerOrderAction(Request $request, int $id): JsonResponse
     {
@@ -1198,7 +1205,8 @@ class FreshMarketApiController extends Controller
         }
 
         $data = $this->validateRequest($request, [
-            'action' => 'required|in:accept,prepare,ready,handover,cancel,boost_rider,call_rider',
+            'action' => 'required|in:accept,prepare,ready,handover,cancel,boost_rider,call_rider,extend_prep',
+            'prep_minutes' => 'nullable|integer|min:1|max:120',
             // ขนาดของ + โบนัสร้าน (2026-12-16): ใช้กับ ready / boost_rider
             'package_size' => 'nullable|in:small,medium,large',
             'rider_bonus' => 'nullable|numeric|min:0|max:100000',
@@ -1213,6 +1221,7 @@ class FreshMarketApiController extends Controller
             'rider_bonus.numeric' => 'โบนัสต้องเป็นตัวเลข',
             'rider_bonus.min' => 'โบนัสต้องไม่ติดลบ',
             'package_weight_kg.*' => 'น้ำหนักต้องเป็นตัวเลข 0 – 500 กก.',
+            'prep_minutes.*' => 'เวลาทำต้องเป็นตัวเลข 1 – 120 นาที',
         ]);
 
         $order = FreshMarketOrder::where('id', $id)->where('seller_id', $seller->id)->first();
@@ -1231,6 +1240,7 @@ class FreshMarketApiController extends Controller
                 'rider_pick' => $data['rider_pick'] ?? null,
                 'pick_rider_id' => $data['pick_rider_id'] ?? null,
                 'package_weight_kg' => $data['package_weight_kg'] ?? null,
+                'prep_minutes' => $data['prep_minutes'] ?? null,
             ]);
 
             // 🛵 (2026-12-23) บอกร้านตรงๆ ว่างานไปหาไรเดอร์ที่เลือกจริงไหม (null = ไม่ได้เลือกไรเดอร์)
@@ -1348,7 +1358,7 @@ class FreshMarketApiController extends Controller
 
     /**
      * ฟิลด์ราคาสำหรับเจ้าของร้าน (2026-12-19): price = ราคาร้านที่ร้านตั้ง (แอปเก่าแก้ราคาแล้วส่งกลับมาได้ตรงเดิม)
-     * + online_price (ราคาที่ลูกค้าสั่งส่งไรเดอร์เห็น) + channel_preview (ร้านได้จริงแต่ละช่องทาง · ตลาดสดไม่มี VAT)
+     * + online_price (ราคาที่ลูกค้าสั่งส่งไรเดอร์เห็น) + channel_preview (ร้านได้จริงแต่ละช่องทาง · ตลาดไทยพร้อมไม่มี VAT)
      *
      * @return array<string, mixed>
      */
@@ -1391,13 +1401,13 @@ class FreshMarketApiController extends Controller
             'status_label' => $seller->status_label,
             'is_verified' => (bool) $seller->is_verified,
             'is_visible_to_buyers' => $seller->isVisibleToBuyers(),
-            // 🪪 (2026-12-23) ร้านตลาดสดไม่ต้องยืนยันตัวตนก่อนขายแล้ว — คงคีย์ไว้ให้แอปรุ่นที่ปล่อยไปแล้วอ่านได้ (false เสมอ)
+            // 🪪 (2026-12-23) ร้านตลาดไทยพร้อมไม่ต้องยืนยันตัวตนก่อนขายแล้ว — คงคีย์ไว้ให้แอปรุ่นที่ปล่อยไปแล้วอ่านได้ (false เสมอ)
             'kyc_required' => false,
             // ข้อความสถานะร้านภาษาไทยเมื่อผู้ซื้อยังมองไม่เห็นร้าน (null = ขายได้ตามปกติ)
             'status_message' => $seller->sellingStatusMessage(),
             // ร้านจัดการออเดอร์/สินค้าได้ไหม (ถูกระงับ/ปิดใช้งาน = false)
             'can_operate' => $seller->canOperate(),
-            // ตลาดสดไม่ขายแพ็กเกจแล้ว — คงคีย์เดิมไว้ให้แอปรุ่นเก่าซ่อนกล่องสมาชิกเอง (fee_mode = percentage)
+            // ตลาดไทยพร้อมไม่ขายแพ็กเกจแล้ว — คงคีย์เดิมไว้ให้แอปรุ่นเก่าซ่อนกล่องสมาชิกเอง (fee_mode = percentage)
             'subscription_type' => 'free',
             'subscription_expires_at' => null,
             'has_paid_subscription' => false,

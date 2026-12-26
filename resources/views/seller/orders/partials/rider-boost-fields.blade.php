@@ -5,7 +5,7 @@
  | ใช้ภายในฟอร์มเรียกไรเดอร์ (request_rider) และฟอร์มเพิ่มโบนัส (boost_rider)
  |   $boost  = RiderSenderBoostService::optionsFor() — package_size, current_bonus, max_bonus, can_boost, sizes[]
  |   $compact = true → แสดงแบบย่อ (การ์ดในหน้ารายการ)
- |   $inputClass / $labelClass → คลาสของธีม (ร้านค้า v4 = tp-input/sv4-label · ตลาดสดโนวา = nvm-input)
+ |   $inputClass / $labelClass → คลาสของธีม (ร้านค้า v4 = tp-input/sv4-label · ตลาดไทยพร้อมโนวา = nvm-input)
  |
  | โบนัส = ยอดรวมที่ต้องการ (ไม่ใช่ยอดที่บวกเพิ่ม) · ลดต่ำกว่าเดิมไม่ได้ · หักจากรายได้ร้านตอนแบ่งเงิน
  |

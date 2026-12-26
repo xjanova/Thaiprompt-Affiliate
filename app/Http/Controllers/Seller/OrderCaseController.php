@@ -13,7 +13,7 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\View\View;
 
 /**
- * ร้าน: ออเดอร์ที่ต้องชี้แจง (จ่ายเงินแล้วแต่ร้านปฏิเสธ/ไม่กดรับ) — ร้านค้าออนไลน์และร้านตลาดสด
+ * ร้าน: ออเดอร์ที่ต้องชี้แจง (จ่ายเงินแล้วแต่ร้านปฏิเสธ/ไม่กดรับ) — ร้าน e-commerce และร้านตลาดไทยพร้อม
  *
  * เห็นเฉพาะเรื่องของผู้ขายที่ล็อกอินอยู่ · เรื่องของร้านอื่น = 404
  */
@@ -29,13 +29,13 @@ class OrderCaseController extends Controller
 
     public function __construct(private readonly ShopOrderCaseService $cases) {}
 
-    /** หน้าในแผงร้านค้าออนไลน์ (seller.order-cases.index) */
+    /** หน้าในแผงร้าน e-commerce (seller.order-cases.index) */
     public function index(Request $request): View
     {
         return $this->page($request, 'seller.order-cases.index', 'seller.order-cases.reason', null);
     }
 
-    /** หน้าเดียวกันในเมนูร้านตลาดสด (taladsod.seller.order-cases) */
+    /** หน้าเดียวกันในเมนูร้านตลาดไทยพร้อม (taladsod.seller.order-cases) */
     public function freshMarketIndex(Request $request): View
     {
         return $this->page($request, 'taladsod.seller.order-cases', 'taladsod.seller.order-cases.reason', $this->freshMarketSeller($request));
@@ -47,7 +47,7 @@ class OrderCaseController extends Controller
         return $this->saveReason($request, $caseId, 'seller.order-cases.index');
     }
 
-    /** ส่งเหตุผลจากหน้าตลาดสด (taladsod.seller.order-cases.reason) */
+    /** ส่งเหตุผลจากหน้าตลาดไทยพร้อม (taladsod.seller.order-cases.reason) */
     public function freshMarketReason(Request $request, int $caseId): RedirectResponse
     {
         $this->freshMarketSeller($request);
@@ -56,7 +56,7 @@ class OrderCaseController extends Controller
     }
 
     /**
-     * หน้าเดียวกันทั้งสองทาง: $seller มีค่า = เปิดจากเมนูร้านตลาดสด (เปลือกสมาชิก + แถบเมนูร้านตลาดสด)
+     * หน้าเดียวกันทั้งสองทาง: $seller มีค่า = เปิดจากเมนูร้านตลาดไทยพร้อม (เปลือกสมาชิก + แถบเมนูร้านตลาดไทยพร้อม)
      */
     private function page(Request $request, string $listRoute, string $reasonRoute, ?FreshMarketSeller $seller): View
     {

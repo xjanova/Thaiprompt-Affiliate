@@ -1589,7 +1589,7 @@ export default function CheckoutScreen() {
               <PriceText amount={-summary.discount} size="sm" tone="success" />
             </View>
           )}
-          {/* VAT ผู้ซื้อ — คิดบวกเพิ่มจากค่าสินค้า (server คำนวณ รวมใน grand_total แล้ว) */}
+          {/* VAT ที่บวกเพิ่ม (server รุ่นเก่า · รวมใน grand_total แล้ว) */}
           {summary.vat > 0 && (
             <View style={[styles.rowBetween, styles.gapTopSm]}>
               <Text style={[typography.body, { color: colors.text }]}>{vatLabel(summary.vat_rate)}</Text>
@@ -1600,6 +1600,12 @@ export default function CheckoutScreen() {
             <Text style={[typography.h3, { color: colors.textStrong }]}>ยอดชำระ</Text>
             <PriceText amount={summary.grand_total} decimals={2} size="lg" tone="gold" />
           </View>
+          {/* ร้านที่จด VAT: ราคารวม VAT แล้ว ไม่บวกเพิ่ม · ร้านไม่จด VAT ไม่แสดง */}
+          {summary.vat_included > 0 && (
+            <Text style={[typography.caption, styles.vatNote, { color: colors.textMuted }]}>
+              {`รวม ${vatLabel(summary.vat_rate)} แล้ว ฿${summary.vat_included.toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
+            </Text>
+          )}
           {/* 🪙 ยอดเหรียญ TPIX โดยประมาณ (ราคาสดจาก DEX) */}
           {summary.tpix_payable !== false && (
             <TpixTotal thb={summary.grand_total} lines={tpixLines} showRate size="sm" align="right" style={styles.gapTopSm} />
@@ -1729,6 +1735,7 @@ const styles = StyleSheet.create({
   gapTop: {
     marginTop: spacing.md,
   },
+  vatNote: { textAlign: 'right', marginTop: 4 },
   gapTopSm: {
     marginTop: spacing.xs,
   },

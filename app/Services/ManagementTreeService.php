@@ -456,12 +456,7 @@ class ManagementTreeService
             }
         }
 
-        $levels = array_fill(1, self::MAX_LEVELS, 0);
-        if ($m->isBusiness()) {
-            foreach ($this->levelIds($m, self::MAX_LEVELS) as $level => $ids) {
-                $levels[$level] = count($ids);
-            }
-        }
+        $levels = $this->levelCounts($m);
 
         return [
             'is_business' => $m->isBusiness(),
@@ -473,6 +468,23 @@ class ManagementTreeService
             'total_downline' => array_sum($levels),
             'payouts' => $this->payoutSummary($m),
         ];
+    }
+
+    /**
+     * จำนวนนักธุรกิจในสายล่างแยกตามชั้น 1..20 (ยังไม่เป็นนักธุรกิจ = ศูนย์ทุกชั้น)
+     *
+     * @return array<int, int> [ชั้น => จำนวนคน]
+     */
+    public function levelCounts(MlmMember $m): array
+    {
+        $levels = array_fill(1, self::MAX_LEVELS, 0);
+        if ($m->isBusiness()) {
+            foreach ($this->levelIds($m, self::MAX_LEVELS) as $level => $ids) {
+                $levels[$level] = count($ids);
+            }
+        }
+
+        return $levels;
     }
 
     /**

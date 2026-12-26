@@ -7,13 +7,9 @@
            vehicle_type, vehicle_plate (บังคับเมื่อมอเตอร์ไซค์/รถยนต์), vehicle_brand, vehicle_color, pdpa_consent
     สำเร็จ → หน้าอัปโหลดเอกสาร (user.rider.documents)
 --}}
-@extends('layouts.user-nova')
+@extends('layouts.rider-nova')
 
 @section('title', $pageTitle ?? 'สมัครเป็นไรเดอร์')
-
-@push('styles')
-    <link rel="stylesheet" href="{{ asset('theme-nova/member/rider.css') }}?v={{ filemtime(public_path('theme-nova/member/rider.css')) }}">
-@endpush
 
 @php
     $ui = \App\Support\RiderWebUi::class;
@@ -46,8 +42,6 @@
 
 @section('content')
 <div class="nvm-stack">
-    @include('user.rider.partials.nav', ['rider' => $rider, 'active' => 'register'])
-
     {{-- ── หัวหน้า: ชวนมาเป็นไรเดอร์ ──────────────────────────── --}}
     <section class="nvm-ph" aria-labelledby="nvm-rd-reg-h">
         <div class="nvm-ph__in">
@@ -57,7 +51,7 @@
                 <ul class="nvm-rd-perks">
                     <li><svg class="nvm-ico"><use href="#nvm-i-cash"/></svg>รายได้ค่าส่งเข้ากระเป๋าเงินทันทีที่ส่งสำเร็จ</li>
                     <li><svg class="nvm-ico"><use href="#nvm-i-clock"/></svg>เลือกเวลาทำงานเอง เปิด-ปิดรับงานได้ตลอด</li>
-                    <li><svg class="nvm-ico"><use href="#nvm-i-store"/></svg>งานใกล้บ้านจากร้านค้าและตลาดสดในชุมชน</li>
+                    <li><svg class="nvm-ico"><use href="#nvm-i-store"/></svg>งานใกล้บ้านจากร้านค้าและตลาดไทยพร้อมในชุมชน</li>
                 </ul>
             </div>
             <img class="nvm-ph__art" src="{{ asset('images/nova/earn/rider.webp') }}" alt="" width="200" height="200">

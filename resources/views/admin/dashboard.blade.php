@@ -18,9 +18,11 @@
         'withdrawals'     => ['label' => 'ถอนเงิน', 'icon' => 'fa-money-bill-transfer', 'url' => route('admin.withdrawals.pending'), 'empty' => 'ไม่มีคำขอถอนเงินรออนุมัติ'],
         'topup_slips'     => ['label' => 'สลิปเติมเงิน', 'icon' => 'fa-receipt', 'url' => route('admin.wallet-topup-slips.index'), 'empty' => 'ไม่มีสลิปรอตรวจ'],
         'payout_accounts' => ['label' => 'บัญชีรับเงิน', 'icon' => 'fa-building-columns', 'url' => route('admin.payout-accounts.index'), 'empty' => 'ไม่มีบัญชีรอยืนยัน'],
+        'store_vat_requests' => ['label' => 'คำขอ VAT ร้าน', 'icon' => 'fa-file-invoice', 'url' => route('admin.store-vat-requests.index'), 'empty' => 'ไม่มีคำขอ VAT รอตรวจ'],
         'kyc'             => ['label' => 'KYC', 'icon' => 'fa-id-card', 'url' => route('admin.kyc.index'), 'empty' => 'ไม่มี KYC รอตรวจ'],
-        'tickets'         => ['label' => 'Ticket', 'icon' => 'fa-headset', 'url' => route('admin.tickets.index'), 'empty' => 'ไม่มี Ticket ที่เปิดอยู่'],
+        'tickets'         => ['label' => 'Ticket', 'icon' => 'fa-headset', 'url' => route('admin.tickets.index', ['status' => 'awaiting_staff']), 'empty' => 'ไม่มี Ticket ที่รอตอบ'],
         'shop_order_cases' => ['label' => 'ร้านปฏิเสธออเดอร์', 'icon' => 'fa-store-slash', 'url' => route('admin.shop-order-cases.index'), 'empty' => 'ไม่มีเรื่องร้านปฏิเสธออเดอร์รอพิจารณา'],
+        'owner_payouts'   => ['label' => 'ถอนรายได้บอท', 'icon' => 'fa-robot', 'url' => route('admin.owner-payouts.index'), 'empty' => 'ไม่มีคำขอถอนรายได้บอทรอโอน'],
     ];
     $firstQueue = collect($queues)->keys()->first(fn ($k) => $workQueue[$k] > 0) ?? 'withdrawals';
     $waiting = array_sum($workQueue);
@@ -80,9 +82,11 @@
     <a href="{{ route('admin.mlm.commissions.index', ['status' => 'pending']) }}" class="tr-btn">
         <i class="fas fa-coins" aria-hidden="true"></i> ออกรอบจ่ายคอมมิชชัน
     </a>
-    @if($waiting)
-        <a href="{{ $queues[$firstQueue]['url'] }}" class="tr-btn tr-btn-gold"><i class="fas fa-play" aria-hidden="true"></i> เริ่มตรวจงาน ({{ number_format($waiting) }})</a>
-    @endif
+    <span id="work-start" class="contents">
+        @if($waiting)
+            <a href="{{ $queues[$firstQueue]['url'] }}" class="tr-btn tr-btn-gold"><i class="fas fa-play" aria-hidden="true"></i> <span>เริ่มตรวจงาน (<span data-work-count="*">{{ number_format($waiting) }}</span>)</span></a>
+        @endif
+    </span>
 </x-royal.page-header>
 
 <div class="space-y-4 md:space-y-5">
@@ -94,13 +98,30 @@
         ['label' => 'คอมมิชชันรอจ่าย', 'value' => number_format($stats['pending_commissions']), 'unit' => 'รายการ', 'icon' => 'fa-clock', 'note' => 'อนุมัติแล้ว '.number_format($stats['approved_commissions']).' รายการ', 'href' => route('admin.mlm.commissions.index', ['status' => 'pending'])],
     ]" />
 
-    {{-- คิวงาน: แท็บละเรื่อง เก่าสุดก่อน --}}
-    <section class="tr-card" x-data="{ tab: @js($firstQueue) }">
+    {{-- คิวงาน: แท็บละเรื่อง เก่าสุดก่อน
+     | กระดิ่งแจ้งจำนวนงานค้างใหม่ (tp-work-counts) แล้วไม่ตรงกับที่แสดงอยู่ → ดึงตารางชุดใหม่มาแทนที่เดิม ไม่ต้องโหลดทั้งหน้า
+     --}}
+    <section class="tr-card" id="work-queue" @tp-work-counts.window="sync($event.detail)" x-data="{
+        tab: @js($firstQueue), seen: @js($workQueue), busy: false,
+        async sync(counts) {
+            if (this.busy || !Object.keys(this.seen).some(k => counts[k] !== undefined && Number(counts[k]) !== Number(this.seen[k]))) return;
+            this.busy = true;
+            try {
+                const r = await fetch(location.href, { headers: { Accept: 'text/html' }, credentials: 'same-origin' });
+                if (!r.ok || r.redirected) return;
+                const page = new DOMParser().parseFromString(await r.text(), 'text/html'), keep = this.tab;
+                const fresh = page.getElementById('work-queue'), start = page.getElementById('work-start');
+                if (!fresh || !start) return;
+                document.getElementById('work-start').replaceWith(document.adoptNode(start));
+                document.getElementById('work-queue').replaceWith(document.adoptNode(fresh));
+                setTimeout(() => document.getElementById('tab-' + keep)?.click());
+            } catch (e) { /* เน็ตหลุด: ตัวเลขยังถูก ตารางรอรอบหน้า */ } finally { this.busy = false; }
+        } }">
         <div class="tr-tabs" role="tablist" aria-label="คิวงานที่รอตรวจ">
             @foreach($queues as $key => $q)
                 <button type="button" role="tab" class="tr-tab" id="tab-{{ $key }}" aria-controls="queue-{{ $key }}" :aria-selected="tab === '{{ $key }}'" aria-selected="{{ $key === $firstQueue ? 'true' : 'false' }}" @click="tab = '{{ $key }}'">
                     <i class="fas {{ $q['icon'] }}" aria-hidden="true"></i> {{ $q['label'] }}
-                    <span class="tr-count{{ $workQueue[$key] > 0 ? ' is-hot' : '' }}">{{ number_format($workQueue[$key]) }}</span>
+                    <span class="tr-count{{ $workQueue[$key] > 0 ? ' is-hot' : '' }}" data-work-count="{{ $key }}">{{ number_format($workQueue[$key]) }}</span>
                 </button>
             @endforeach
         </div>
@@ -120,9 +141,11 @@
                                         @case('withdrawals')<th>เลขคำขอ</th><th>ผู้ขอ</th><th>บัญชีปลายทาง</th><th>การยืนยัน</th><th class="num">ยอดสุทธิ</th><th>เวลาที่ขอ</th>@break
                                         @case('topup_slips')<th>เลขรายการ</th><th>ผู้เติม</th><th>สถานะ</th><th class="num">ยอดเติม</th><th>เวลาที่ส่ง</th>@break
                                         @case('payout_accounts')<th>เจ้าของบัญชี</th><th>บัญชี</th><th>ชื่อบัญชี</th><th>เวลาที่ส่ง</th>@break
+                                        @case('store_vat_requests')<th>ร้าน</th><th>ชื่อตามทะเบียน</th><th>เลขผู้เสียภาษี</th><th>เวลาที่ส่ง</th>@break
                                         @case('kyc')<th>ผู้ยื่น</th><th>วิธียืนยัน</th><th>เวลาที่ยื่น</th>@break
                                         @case('tickets')<th>หัวข้อ</th><th>ผู้แจ้ง</th><th>ความสำคัญ</th><th>เวลาที่แจ้ง</th>@break
                                         @case('shop_order_cases')<th>ออเดอร์</th><th>ร้าน</th><th>เหตุผล</th><th class="num">ยอดที่จ่าย</th><th>เข้าคิวเมื่อ</th>@break
+                                        @case('owner_payouts')<th>คำขอ</th><th>เจ้าของบอท</th><th>บัญชีปลายทาง</th><th class="num">ยอดที่ต้องโอน</th><th>เวลาที่ขอ</th>@break
                                     @endswitch
                                     <th class="act">ดำเนินการ</th>
                                 </tr>
@@ -156,6 +179,13 @@
                                                 <td data-label="ชื่อบัญชี">{{ $r->account_name ?: '—' }}</td>
                                                 <td data-label="เวลาที่ส่ง" class="whitespace-nowrap">{{ ($r->verification_submitted_at ?? $r->created_at)?->format('d/m/Y H:i') }}</td>
                                                 @break
+                                            @case('store_vat_requests')
+                                                @php($href = route('admin.store-vat-requests.index', ['open' => $r->id]))
+                                                <td data-label="ร้าน"><b>{{ $r->store->store_name ?? '—' }}</b></td>
+                                                <td data-label="ชื่อตามทะเบียน">{{ $r->registered_name }}</td>
+                                                <td data-label="เลขผู้เสียภาษี" class="tr-num">{{ $r->tax_id }}</td>
+                                                <td data-label="เวลาที่ส่ง" class="whitespace-nowrap">{{ $r->created_at?->format('d/m/Y H:i') }}</td>
+                                                @break
                                             @case('kyc')
                                                 @php($href = route('admin.kyc.show', $r->id))
                                                 <td data-label="ผู้ยื่น"><b>{{ $r->user->name ?? '—' }}</b></td>
@@ -177,6 +207,14 @@
                                                 <td data-label="เหตุผล">{{ $r->kindLabel() }} · {{ Str::limit($r->reasonLabel(), 60) }}</td>
                                                 <td data-label="ยอดที่จ่าย" class="num"><b>฿{{ number_format((float) $r->amount, 2) }}</b></td>
                                                 <td data-label="เข้าคิวเมื่อ" class="whitespace-nowrap">{{ $r->opened_at?->format('d/m/Y H:i') }}</td>
+                                                @break
+                                            @case('owner_payouts')
+                                                @php($href = route('admin.owner-payouts.index', ['open' => $r->id]))
+                                                <td data-label="คำขอ"><b>#{{ $r->id }}</b></td>
+                                                <td data-label="เจ้าของบอท">{{ $r->owner->name ?? '—' }}</td>
+                                                <td data-label="บัญชีปลายทาง">{{ $r->account_label }}</td>
+                                                <td data-label="ยอดที่ต้องโอน" class="num"><b>฿{{ number_format($r->net_amount, 2) }}</b></td>
+                                                <td data-label="เวลาที่ขอ" class="whitespace-nowrap">{{ $r->created_at?->format('d/m/Y H:i') }}</td>
                                                 @break
                                         @endswitch
                                         <td class="act"><a href="{{ $href }}" class="tr-btn tr-btn-sm"><i class="fas fa-magnifying-glass" aria-hidden="true"></i> ตรวจ</a></td>

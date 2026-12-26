@@ -40,7 +40,7 @@ use Tests\TestCase;
  * กติกา: ค่าส่งที่ร้านออกให้ (ส่งฟรี) + โบนัสไรเดอร์ ≤ รายได้สุทธิของร้านจากออเดอร์นั้น (ยอดหลังส่วนลดร้าน − GP)
  *        ลดค่าส่งที่ออกให้ก่อน (ผู้ซื้อจ่ายส่วนที่เหลือ → subsidy_capped) แล้วลดโบนัส (bonus_capped)
  *
- * ครอบคลุม: สินค้า ฿1 + ส่งฟรี + โบนัส 100 ที่ 15 กม. (ร้านค้า + ตลาดสด) → แพลตฟอร์มไม่จ่ายเกินที่เก็บได้ทุกฝ่าย
+ * ครอบคลุม: สินค้า ฿1 + ส่งฟรี + โบนัส 100 ที่ 15 กม. (ร้านค้า + ตลาดไทยพร้อม) → แพลตฟอร์มไม่จ่ายเกินที่เก็บได้ทุกฝ่าย
  *         · สินค้า ฿20 ไกล (ส่งฟรี+โบนัส / โบนัสอย่างเดียว) · คูปองร้านลดรายได้ → จำกัดใหม่ทั้งตะกร้าและตอนสั่ง
  *         · ร้านที่รายได้พอ → ไม่ถูกจำกัด · ฟังก์ชันเพดานเรียกซ้ำได้ผลเดิม
  */
@@ -161,14 +161,14 @@ class RiderCostCapTest extends TestCase
         $this->assertFalse($rider['free_delivery']);
         $this->assertEquals(127.2, $rider['rider_total'], 'ไรเดอร์ยังได้ส่วนแบ่งจากค่าส่งเต็ม');
         $this->assertEquals(158.09, $data['stores'][0]['shipping_fee']);
-        $this->assertEquals(170.23, $data['summary']['grand_total'], '(1 + 158.09) + VAT 7% 11.14');
+        $this->assertEquals(159.09, $data['summary']['grand_total'], '1 + 158.09 (ร้านไม่จด VAT)');
 
         $this->postJson('/api/v1/cart/checkout', ['address_id' => $address->id, 'payment_method' => 'wallet', 'delivery_method' => 'rider'])
             ->assertCreated();
 
         $order = Order::where('user_id', $buyer->id)->firstOrFail();
         $this->assertEquals(158.09, (float) $order->shipping_fee);
-        $this->assertEquals(170.23, (float) $order->total_amount, 'ยอดที่เก็บ = ยอดที่แสดงในตะกร้า');
+        $this->assertEquals(159.09, (float) $order->total_amount, 'ยอดที่เก็บ = ยอดที่แสดงในตะกร้า');
         $this->assertEquals(0.91, (float) $order->delivery_subsidy_amount, 'ล็อกค่าที่จำกัดแล้ว');
         $this->assertEquals(0, (float) $order->rider_bonus_amount);
 
@@ -286,14 +286,14 @@ class RiderCostCapTest extends TestCase
         $this->assertTrue($group['rider']['subsidy_capped']);
         $this->assertTrue($group['rider']['bonus_capped']);
         $this->assertEquals(3.73, $group['shipping_fee']);
-        $this->assertEquals(36.09, $group['total'], '(100 − 70 + ค่าส่ง 3.73) + VAT 7% 2.36');
+        $this->assertEquals(33.73, $group['total'], '100 − 70 + ค่าส่ง 3.73 (ร้านไม่จด VAT)');
 
         $this->postJson('/api/v1/cart/checkout', [
             'address_id' => $address->id, 'payment_method' => 'wallet', 'delivery_method' => 'rider', 'coupon_code' => 'RIDERCAP70',
         ])->assertCreated();
 
         $order = Order::where('user_id', $buyer->id)->firstOrFail();
-        $this->assertEquals(36.09, (float) $order->total_amount, 'ยอดที่เก็บ = ยอดในตะกร้า');
+        $this->assertEquals(33.73, (float) $order->total_amount, 'ยอดที่เก็บ = ยอดในตะกร้า');
         $this->assertEquals(3.73, (float) $order->shipping_fee);
         $this->assertEquals(27.27, (float) $order->delivery_subsidy_amount);
         $this->assertEquals(0, (float) $order->rider_bonus_amount);
@@ -305,7 +305,7 @@ class RiderCostCapTest extends TestCase
     }
 
     // =====================================================
-    // ตลาดสด
+    // ตลาดไทยพร้อม
     // =====================================================
 
     public function test_fresh_market_one_baht_item_is_capped_in_quote_and_order_and_platform_never_pays_more(): void
@@ -321,7 +321,7 @@ class RiderCostCapTest extends TestCase
 
         $this->assertTrue($quote['available']);
         $this->assertEquals(159, $quote['fee_full']);
-        // ราคาร้าน 1 → รายได้ร้าน 1 (ผู้ซื้อจ่าย 1 + GP 0.10 · ตลาดสดไม่มี VAT) → ร้านออกค่าส่งได้ 1
+        // ราคาร้าน 1 → รายได้ร้าน 1 (ผู้ซื้อจ่าย 1 + GP 0.10 · ตลาดไทยพร้อมไม่มี VAT) → ร้านออกค่าส่งได้ 1
         $this->assertEquals(1, $quote['shop_subsidy']);
         $this->assertEquals(0, $quote['shop_bonus']);
         $this->assertEquals(158, $quote['fee']);
@@ -435,7 +435,7 @@ class RiderCostCapTest extends TestCase
         $this->assertEqualsWithDelta(round((float) $job->rider_earnings + (float) $job->shop_bonus, 2), $riderGot, 0.001);
 
         $platformKeeps = round($buyerPaid - $sellerGets - $riderGot, 2);
-        // VAT ที่ผู้ซื้อจ่ายเพิ่ม (orders.tax_amount) แพลตฟอร์มเก็บไว้นำส่ง → ลงกระเป๋า vat
+        // VAT ที่ผู้ซื้อจ่าย (orders.tax_amount) แพลตฟอร์มเก็บไว้นำส่ง → ลงกระเป๋า vat
         $platformBooked = round((float) $ledger->platform_fee + (float) $order->tax_amount + (float) PlatformTransaction::where('source_type', 'rider_job')
             ->where('source_id', $job->id)->where('sub_type', 'rider_delivery_fee')->sum('amount'), 2);
 
@@ -467,7 +467,7 @@ class RiderCostCapTest extends TestCase
     }
 
     /**
-     * ร้านตลาดสด (GP 10%) ที่ (13.7291, 100.5210) + สินค้า 1 รายการ · เปิดไรเดอร์
+     * ร้านตลาดไทยพร้อม (GP 10%) ที่ (13.7291, 100.5210) + สินค้า 1 รายการ · เปิดไรเดอร์
      *
      * @param  array<string, mixed>  $sellerOverrides
      * @return array{0: FreshMarketListing, 1: FreshMarketSeller, 2: User}
@@ -476,7 +476,7 @@ class RiderCostCapTest extends TestCase
     {
         FreshMarketSetting::clearCache();
         FreshMarketSetting::create([
-            'brand_name' => 'ตลาดสดทดสอบ', 'ai_provider' => 'groq', 'ai_model' => 'llama-3.3-70b-versatile',
+            'brand_name' => 'ตลาดไทยพร้อมทดสอบ', 'ai_provider' => 'groq', 'ai_model' => 'llama-3.3-70b-versatile',
             'platform_fee_percentage' => 10, 'fee_mode' => 'percentage', 'escrow_enabled' => true, 'cod_enabled' => true,
             'rider_enabled' => true, 'cashback_enabled' => false, 'mlm_commission_enabled' => false,
         ]);
@@ -500,7 +500,7 @@ class RiderCostCapTest extends TestCase
     }
 
     /**
-     * งานไรเดอร์ของออเดอร์ตลาดสดที่ส่งสำเร็จแล้ว + เคลียร์เงินไรเดอร์ (ค่างาน = ค่าส่งเต็มที่ล็อกไว้)
+     * งานไรเดอร์ของออเดอร์ตลาดไทยพร้อมที่ส่งสำเร็จแล้ว + เคลียร์เงินไรเดอร์ (ค่างาน = ค่าส่งเต็มที่ล็อกไว้)
      */
     private function completedFreshMarketJob(FreshMarketOrder $order): RiderJob
     {
@@ -511,7 +511,7 @@ class RiderCostCapTest extends TestCase
         $job = new RiderJob;
         $job->forceFill([
             'rider_id' => $rider->id, 'job_type' => 'fresh_market', 'source_type' => $order->getMorphClass(), 'source_id' => $order->id,
-            'customer_id' => $order->buyer_id, 'title' => 'ส่งของตลาดสด '.$order->order_number,
+            'customer_id' => $order->buyer_id, 'title' => 'ส่งของตลาดไทยพร้อม '.$order->order_number,
             'pickup_address' => 'ร้านผัก', 'pickup_latitude' => 13.7291, 'pickup_longitude' => 100.5210,
             'delivery_address' => '99 ถนนทดสอบ', 'delivery_latitude' => (float) $order->buyer_latitude, 'delivery_longitude' => (float) $order->buyer_longitude,
             'total_fee' => $fee, 'rider_earnings' => $split['rider_earnings'], 'platform_fee' => $split['platform_fee'],

@@ -98,7 +98,7 @@ class PackageController extends Controller
             ->with('package')
             ->firstOrFail();
 
-        $wallet = app(WalletService::class)->getOrCreateWallet($user);
+        $wallet = app(WalletService::class)->getOrCreateShopWallet($user);
         $walletBalance = (float) $wallet->balance;
         $walletHasPin = $wallet->hasPIN();
         $totalDue = $this->subscriptions->totalDue($subscription);
@@ -120,7 +120,7 @@ class PackageController extends Controller
             ->where('id', $subscriptionId)
             ->firstOrFail();
 
-        $wallet = app(WalletService::class)->getOrCreateWallet($user);
+        $wallet = app(WalletService::class)->getOrCreateShopWallet($user);
 
         $request->validate([
             'payment_method' => 'required|in:wallet,promptpay_qr,bank_transfer,credit_card',

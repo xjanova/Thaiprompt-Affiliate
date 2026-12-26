@@ -8,7 +8,7 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 
 /**
- * FreshMarketLineService - บริการส่งข้อความผ่าน LINE OA ตลาดสด
+ * FreshMarketLineService - บริการส่งข้อความผ่าน LINE OA ตลาดไทยพร้อม
  *
  * ใช้ credentials แยกจากระบบดูดวง (FreshMarketSetting)
  * ตาม pattern ของ LineFortuneService
@@ -178,7 +178,7 @@ class FreshMarketLineService
     /**
      * ส่ง Flex Message
      */
-    public function sendFlexMessage(string $userId, array $flexContent, string $altText = 'ตลาดสดไทยพร้อม'): bool
+    public function sendFlexMessage(string $userId, array $flexContent, string $altText = 'ตลาดไทยพร้อม'): bool
     {
         return $this->pushMessage($userId, [
             [
@@ -192,7 +192,7 @@ class FreshMarketLineService
     /**
      * ตอบกลับด้วย Flex Message
      */
-    public function replyFlexMessage(string $replyToken, array $flexContent, string $altText = 'ตลาดสดไทยพร้อม'): bool
+    public function replyFlexMessage(string $replyToken, array $flexContent, string $altText = 'ตลาดไทยพร้อม'): bool
     {
         return $this->replyMessage($replyToken, [
             [
@@ -328,7 +328,7 @@ class FreshMarketLineService
         $distance = $listing['distance'] ?? null;
         $shopName = mb_substr($listing['shop_name'] ?? 'ร้านค้า', 0, 20);
         $title = mb_substr($listing['title'] ?? 'สินค้า', 0, 30);
-        $priceText = self::baht($listing['price'] ?? 0) . '/' . ($listing['unit'] ?? 'ชิ้น');
+        $priceText = self::baht($listing['price'] ?? 0).'/'.($listing['unit'] ?? 'ชิ้น');
         $image = self::flexImageUrl($listing['image'] ?? null);
         $canOrder = (bool) ($listing['can_order'] ?? true);
         $hasDistance = $distance !== null && $distance !== '';
@@ -420,8 +420,8 @@ class FreshMarketLineService
                         'action' => [
                             'type' => 'postback',
                             'label' => '🛒 สั่งซื้อ',
-                            'data' => 'action=order&listing_id=' . ($listing['id'] ?? 0),
-                            'displayText' => 'สั่งซื้อ ' . $title,
+                            'data' => 'action=order&listing_id='.($listing['id'] ?? 0),
+                            'displayText' => 'สั่งซื้อ '.$title,
                         ],
                     ] : null,
                     [
@@ -545,7 +545,7 @@ class FreshMarketLineService
                         'action' => [
                             'type' => 'postback',
                             'label' => '✅ ยืนยันสั่งซื้อ',
-                            'data' => 'action=confirm_order&order_id=' . ($order['id'] ?? 0) . $reviewToken,
+                            'data' => 'action=confirm_order&order_id='.($order['id'] ?? 0).$reviewToken,
                             'displayText' => 'ยืนยัน',
                         ],
                     ],
@@ -556,7 +556,7 @@ class FreshMarketLineService
                         'action' => [
                             'type' => 'postback',
                             'label' => '❌ ยกเลิก',
-                            'data' => 'action=cancel_order&order_id=' . ($order['id'] ?? 0) . $reviewToken,
+                            'data' => 'action=cancel_order&order_id='.($order['id'] ?? 0).$reviewToken,
                             'displayText' => 'ยกเลิก',
                         ],
                     ],
@@ -639,7 +639,7 @@ class FreshMarketLineService
                         'action' => [
                             'type' => 'postback',
                             'label' => '📦 เช็คสถานะออเดอร์',
-                            'data' => 'action=track_order&order_id=' . ($order['id'] ?? 0),
+                            'data' => 'action=track_order&order_id='.($order['id'] ?? 0),
                             'displayText' => 'สถานะ',
                         ],
                     ],
@@ -872,8 +872,8 @@ class FreshMarketLineService
      * (2026-10-13) owner ตัดสิน: ไรเดอร์รับงานผ่านแอปเท่านั้น — การ์ดนี้ห้ามมีปุ่มรับ/ปฏิเสธใน LINE อีก
      * (ตอนนี้ไม่มีโค้ดส่งการ์ดนี้ · ถ้าจะส่งต้องเป็น reply เท่านั้น ห้าม push — โควต้า OA 300 ครั้ง/เดือน)
      *
-     * @param array $job ข้อมูลงาน: job_id, job_number, title, pickup_address, delivery_address,
-     *                   distance_km, total_fee, rider_earnings, dispatch_type
+     * @param  array  $job  ข้อมูลงาน: job_id, job_number, title, pickup_address, delivery_address,
+     *                      distance_km, total_fee, rider_earnings, dispatch_type
      * @return array Flex Bubble
      */
     public function buildRiderJobOfferFlex(array $job): array
@@ -916,7 +916,7 @@ class FreshMarketLineService
                 'contents' => [
                     [
                         'type' => 'text',
-                        'text' => $job['title'] ?? 'ส่งของตลาดสด',
+                        'text' => $job['title'] ?? 'ส่งของตลาดไทยพร้อม',
                         'weight' => 'bold',
                         'size' => 'md',
                         'wrap' => true,

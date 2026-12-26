@@ -11,7 +11,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
 /**
- * FreshMarketOrder - คำสั่งซื้อในตลาดสด
+ * FreshMarketOrder - คำสั่งซื้อในตลาดไทยพร้อม
  *
  * วงจรชีวิต (order_status):
  *   pending → accepted → preparing → ready → (ไรเดอร์: delivering) → delivered → completed
@@ -47,6 +47,9 @@ use Illuminate\Support\Facades\Log;
  * @property int|null $rider_job_id
  * @property int|null $rider_id
  * @property \Carbon\Carbon|null $accepted_at
+ * @property int|null $prep_minutes เวลาทำที่ร้านบอกตอนกดรับ (นาที)
+ * @property \Carbon\Carbon|null $prep_due_at เวลาที่ของน่าจะเสร็จ
+ * @property \Carbon\Carbon|null $rider_call_at เวลาที่ระบบจะเรียกไรเดอร์ให้ล่วงหน้า
  * @property \Carbon\Carbon|null $delivered_at
  * @property \Carbon\Carbon|null $completed_at
  * @property \Carbon\Carbon|null $cancelled_at
@@ -219,6 +222,9 @@ class FreshMarketOrder extends Model implements RiderDeliverable
         'tracking_number',
         'accepted_at',
         'preparing_at',
+        'prep_minutes',  // ร้านรับออเดอร์พร้อมบอกเวลา 2026-12-25
+        'prep_due_at',
+        'rider_call_at',
         'ready_at',
         'delivered_at',
         'completed_at',
@@ -271,6 +277,9 @@ class FreshMarketOrder extends Model implements RiderDeliverable
         'paid_at' => 'datetime',
         'accepted_at' => 'datetime',
         'preparing_at' => 'datetime',
+        'prep_minutes' => 'integer',
+        'prep_due_at' => 'datetime',
+        'rider_call_at' => 'datetime',
         'ready_at' => 'datetime',
         'delivered_at' => 'datetime',
         'completed_at' => 'datetime',
@@ -356,7 +365,7 @@ class FreshMarketOrder extends Model implements RiderDeliverable
         return collect([new FreshMarketOrderItem([
             'order_id' => $this->id,
             'listing_id' => $this->listing_id,
-            'title' => $listing?->title ?? 'สินค้าตลาดสด',
+            'title' => $listing?->title ?? 'สินค้าตลาดไทยพร้อม',
             'unit' => $listing?->unit ?? 'ชิ้น',
             'image_url' => $listing?->primary_image,
             'quantity' => (int) $this->quantity,
@@ -637,6 +646,7 @@ class FreshMarketOrder extends Model implements RiderDeliverable
         return self::ACTIONS[$action]['label'] ?? match ($action) {
             'boost_rider' => 'อัปเดตโบนัสไรเดอร์', // ขนาดของ + โบนัสร้าน 2026-12-16 (ไม่ใช่ขั้นสถานะ จึงไม่อยู่ใน ACTIONS)
             'call_rider' => 'เรียกไรเดอร์ใหม่', // ร้านเรียกไรเดอร์ใหม่เอง 2026-12-18 (ไม่ใช่ขั้นสถานะเช่นกัน)
+            'extend_prep' => 'เพิ่มเวลาทำ', // ร้านขอเวลาเพิ่ม 2026-12-25 (ไม่ใช่ขั้นสถานะเช่นกัน)
             default => $action,
         };
     }
@@ -651,6 +661,36 @@ class FreshMarketOrder extends Model implements RiderDeliverable
     public function sellerCanCallRider(): bool
     {
         if ($this->delivery_type !== 'rider' || $this->order_status !== self::STATUS_READY) {
+            return false;
+        }
+
+        if (! $this->rider_job_id) {
+            return true;
+        }
+
+        $this->loadMissing('riderJob');
+
+        return $this->riderJob === null || $this->riderJob->isTerminal();
+    }
+
+    /**
+     * ร้านกำลังทำของออเดอร์ที่บอกเวลาไว้ (กดรับพร้อมเวลา 2026-12-25)
+     */
+    public function isTimedPreparation(): bool
+    {
+        return $this->prep_due_at !== null
+            && in_array($this->order_status, [self::STATUS_ACCEPTED, self::STATUS_PREPARING], true);
+    }
+
+    /**
+     * ร้านเรียกไรเดอร์ได้ก่อนของเสร็จไหม (2026-12-25)
+     *
+     * เฉพาะออเดอร์ที่ร้านบอกเวลาไว้ + ส่งด้วยไรเดอร์ + ยังไม่มีงานไรเดอร์ที่ดำเนินอยู่
+     * (ออเดอร์ที่กดรับแบบไม่บอกเวลา เรียกได้ตอนกด "พร้อม" เหมือนเดิม)
+     */
+    public function sellerCanCallRiderEarly(): bool
+    {
+        if ($this->delivery_type !== 'rider' || ! $this->isTimedPreparation()) {
             return false;
         }
 
@@ -882,6 +922,9 @@ class FreshMarketOrder extends Model implements RiderDeliverable
             ] : null,
             'created_at' => $this->created_at?->toIso8601String(),
             'accepted_at' => $this->accepted_at?->toIso8601String(),
+            // ⏱️ (2026-12-25) ร้านบอกเวลาตอนกดรับ: แอปนับถอยหลัง + บอกผู้ซื้อว่าของน่าจะเสร็จกี่โมง (null = ร้านไม่ได้บอกเวลา)
+            'prep_minutes' => $this->prep_minutes,
+            'prep_due_at' => $this->prep_due_at?->toIso8601String(),
             'ready_at' => $this->ready_at?->toIso8601String(),
             'delivered_at' => $this->delivered_at?->toIso8601String(),
             'completed_at' => $this->completed_at?->toIso8601String(),
@@ -909,6 +952,10 @@ class FreshMarketOrder extends Model implements RiderDeliverable
                 : null;
             // ร้านเรียกไรเดอร์ใหม่เองได้ (2026-12-18): แอปแสดงปุ่ม แล้วส่ง action = call_rider
             $data['can_call_rider'] = $viewerRole === 'seller' && $this->sellerCanCallRider();
+            // ⏱️ (2026-12-25) กำลังทำ: ระบบจะเรียกไรเดอร์ให้เองกี่โมง + ร้านกดเรียกก่อนเวลา / ขอเวลาเพิ่มได้ไหม
+            $data['rider_call_at'] = $this->isTimedPreparation() ? $this->rider_call_at?->toIso8601String() : null;
+            $data['can_call_rider_early'] = $viewerRole === 'seller' && $this->sellerCanCallRiderEarly();
+            $data['can_extend_prep'] = $viewerRole === 'seller' && $this->isTimedPreparation();
             $data['buyer'] = $buyer ? [
                 'id' => (int) $buyer->id,
                 'name' => $buyer->name,
@@ -1042,12 +1089,12 @@ class FreshMarketOrder extends Model implements RiderDeliverable
         $lng = $point['longitude'] ?? ($seller?->longitude ?? $listing?->longitude);
 
         return [
-            'name' => $seller?->shop_name ?? 'ร้านค้าตลาดสด',
-            'address' => $point['address'] ?? ($seller?->address ?: ($seller?->shop_name ?? 'ร้านค้าตลาดสด')),
+            'name' => $seller?->shop_name ?? 'ร้านค้าตลาดไทยพร้อม',
+            'address' => $point['address'] ?? ($seller?->address ?: ($seller?->shop_name ?? 'ร้านค้าตลาดไทยพร้อม')),
             'latitude' => (float) ($lat ?? 0),
             'longitude' => (float) ($lng ?? 0),
             'phone' => $seller?->phone ?: ($seller?->user?->phone ?? null),
-            'notes' => 'รับสินค้าออเดอร์ตลาดสด #'.$this->order_number,
+            'notes' => 'รับสินค้าออเดอร์ตลาดไทยพร้อม #'.$this->order_number,
         ];
     }
 
@@ -1110,7 +1157,7 @@ class FreshMarketOrder extends Model implements RiderDeliverable
             ->values();
 
         if ($lines->isEmpty()) {
-            return 'สินค้าตลาดสด';
+            return 'สินค้าตลาดไทยพร้อม';
         }
 
         $summary = $lines->implode(', ');

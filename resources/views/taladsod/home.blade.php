@@ -1,5 +1,5 @@
 {{--
- | หน้าแรกตลาดสดไทยพร้อม (taladsod.home) — ธีม V4 (frontend-v4)
+ | หน้าแรกตลาดไทยพร้อม (taladsod.home) — ธีม V4 (frontend-v4)
  | Controller: FreshMarket\HomeController@index
  | ตัวแปร: $settings, $categories, $featuredListings, $latestListings, $topSellers,
  |         $banners (MobileBanner::toAppApi + href), $openShops (shopCard + url), $gpOffer (ข้อเสนอค่า GP ร้านใหม่), $nearbyShopsUrl
@@ -7,12 +7,12 @@
  --}}
 @extends('layouts.frontend-v4')
 
-@section('title', 'ตลาดสดไทยพร้อม — ของสด อาหาร รถเข็นใกล้บ้าน ส่งถึงมือ')
-@section('meta_description', 'ตลาดสดไทยพร้อม สั่งของสด อาหารร้อนๆ จากร้านและรถเข็นใกล้บ้าน ดูร้านที่เปิดอยู่ตอนนี้บนแผนที่ ไรเดอร์ส่งถึงมือ หรือไปรับเองที่ร้าน')
+@section('title', 'ตลาดไทยพร้อม — ของสด อาหาร รถเข็นใกล้บ้าน ส่งถึงมือ')
+@section('meta_description', 'ตลาดไทยพร้อม สั่งของสด อาหารร้อนๆ จากร้านและรถเข็นใกล้บ้าน ดูร้านที่เปิดอยู่ตอนนี้บนแผนที่ ไรเดอร์ส่งถึงมือ หรือไปรับเองที่ร้าน')
 
 @php
     $ui = \App\Support\TaladsodWebUi::class;
-    $brand = $settings->brand_name ?? 'ตลาดสดไทยพร้อม';
+    $brand = $settings->brand_name ?? 'ตลาดไทยพร้อม';
 
     // แบนเนอร์จากแอดมิน — ไม่มีเลยใช้ภาพเปิดตัว (ภาพไม่มีตัวหนังสือ เว็บวางข้อความทับ)
     $slides = collect($banners ?? [])->map(fn ($b) => [
@@ -25,7 +25,7 @@
 
     if ($slides === []) {
         $slides[] = [
-            'title' => 'ตลาดสดใกล้บ้าน ส่งถึงมือ',
+            'title' => 'ตลาดไทยพร้อมใกล้บ้าน ส่งถึงมือ',
             'subtitle' => 'ของสด อาหารร้อนๆ จากร้านและรถเข็นในชุมชน ดูร้านที่เปิดอยู่ตอนนี้แล้วสั่งได้เลย',
             'image' => asset('images/taladsod/banner-market.webp'),
             'cta' => 'หาร้านใกล้ฉัน',
@@ -163,7 +163,7 @@
                             @endforelse
                         </div>
 
-                        {{-- หลังแชร์ตำแหน่ง: ร้านใกล้คุณเรียงตามระยะ --}}
+                        {{-- หลังแชร์ตำแหน่ง: ร้านในรัศมี (โฆษณา/แนะนำขึ้นก่อน พร้อมป้าย แล้วเรียงตามระยะ) --}}
                         <div class="ts-stack" style="gap:10px;" x-show="located" x-cloak>
                             <div data-tour="market.home.shops" class="ts-row" style="justify-content:space-between;">
                                 <b style="font-size:14px;" x-text="shops.length > 0 ? ('พบ ' + shops.length + ' ร้านในรัศมี ' + radius + ' กม.') : ('ยังไม่มีร้านเปิดในรัศมี ' + radius + ' กม.')"></b>
@@ -180,6 +180,7 @@
                                     <span style="flex:1; min-width:0; display:flex; flex-direction:column; gap:6px;">
                                         <b style="font-size:14.5px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;" x-text="shop.shop_name"></b>
                                         <span class="ts-row" style="gap:6px;">
+                                            <template x-if="shop.recommend"><span class="ts-pill" :class="shop.recommend.type === 'ad' ? 'ts-tone-muted' : 'ts-tone-gold'" x-text="shop.recommend.label"></span></template>
                                             <span class="ts-pill ts-tone-ok"><span class="ts-dot" :class="shop.location && shop.location.is_live ? 'live' : ''"></span> <span x-text="shop.location && shop.location.is_live ? 'เปิดอยู่ · ตำแหน่งสด' : 'เปิดอยู่'"></span></span>
                                             <span class="ts-pill ts-tone-deep" x-show="shop.is_mobile"><i class="fas fa-cart-flatbed" aria-hidden="true"></i> รถเข็น/ตลาดนัด</span>
                                             <span class="ts-pill ts-tone-info"><i class="fas fa-location-dot" aria-hidden="true"></i> <span x-text="window.ts.distance(shop.distance_km)"></span></span>
@@ -221,7 +222,7 @@
         </section>
 
         {{-- ════════ ชวนเปิดร้าน / เป็นไรเดอร์ ════════ --}}
-        <section class="sf-section" aria-label="ร่วมเป็นส่วนหนึ่งของตลาดสด">
+        <section class="sf-section" aria-label="ร่วมเป็นส่วนหนึ่งของตลาดไทยพร้อม">
             <div class="ts-grid" style="--ts-min:300px;">
                 <a href="{{ route('taladsod.landing.seller') }}" class="ts-hero" style="min-height:200px; text-decoration:none;">
                     <img class="ts-hero-img" src="{{ asset('images/taladsod/banner-merchant.webp') }}" alt="" loading="lazy">
@@ -280,7 +281,7 @@
                 <div class="tp-card ts-empty">
                     <span class="em tp-tile" aria-hidden="true"><i class="fas fa-basket-shopping"></i></span>
                     <b style="font-size:16px;">ร้านค้ากำลังทยอยลงสินค้า</b>
-                    <span class="ts-muted">อยากขายของในตลาดสด? เปิดร้านฟรีได้เลยวันนี้</span>
+                    <span class="ts-muted">อยากขายของในตลาดไทยพร้อม? เปิดร้านฟรีได้เลยวันนี้</span>
                     <a href="{{ route('taladsod.landing.seller') }}" class="ts-btn3d ts-tone-gold sm"><i class="fas fa-store" aria-hidden="true"></i> เปิดร้านฟรี</a>
                 </div>
             @endif
@@ -433,7 +434,7 @@
                 const box = document.createElement('div');
                 box.className = 'ts-map-popup';
                 const name = document.createElement('b');
-                name.textContent = shop.shop_name || 'ร้านตลาดสด';
+                name.textContent = shop.shop_name || 'ร้านตลาดไทยพร้อม';
                 const meta = document.createElement('span');
                 meta.textContent = (shop.is_mobile ? 'รถเข็น/ตลาดนัด · ' : '') + window.ts.distance(shop.distance_km)
                     + (shop.location && shop.location.label ? ' · ' + shop.location.label : '');

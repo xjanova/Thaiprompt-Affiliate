@@ -91,6 +91,7 @@ Route::prefix('prospects')->name('prospects.')->group(function () {
 Route::prefix('zone-map')->name('zone-map.')->controller(\App\Http\Controllers\User\ZoneMapController::class)->group(function () {
     Route::get('/', 'index')->name('index');
     Route::get('/data', 'data')->name('data');
+    Route::get('/suggest', 'suggest')->middleware('throttle:30,1,zone-suggest')->name('suggest');
     Route::post('/profile', 'saveProfile')->middleware('throttle:20,1')->name('profile');
     Route::post('/claims', 'claim')->middleware('throttle:30,1')->name('claim');
     Route::delete('/claims', 'release')->middleware('throttle:30,1')->name('release');
@@ -99,6 +100,19 @@ Route::prefix('zone-map')->name('zone-map.')->controller(\App\Http\Controllers\U
     Route::get('/chat', 'threads')->name('chat.threads');
     Route::get('/chat/{user}', 'messages')->whereNumber('user')->name('chat.messages');
     Route::post('/chat/{user}', 'send')->whereNumber('user')->middleware('throttle:30,1')->name('chat.send');
+});
+
+// 📍 ผู้จัดการเขตใกล้คุณ (2026-12-25) — ผู้ใช้ทั่วไปเห็นเฉพาะเขตรอบตัว ร้องเรียนได้
+Route::prefix('zone-map')->name('zone-map.')->controller(\App\Http\Controllers\User\ZoneNearbyController::class)->group(function () {
+    Route::post('/nearby', 'find')->middleware('throttle:30,1,zone-nearby')->name('nearby');
+    Route::post('/complaints', 'complain')->middleware('throttle:5,1,zone-complaint')->name('complaints');
+});
+
+// 📋 รายงานเขต (2026-12-25) — เฉพาะ CEO และซูเปอร์แอดมิน (เช็คใน controller)
+Route::prefix('zone-map/report')->name('zone-map.report.')->controller(\App\Http\Controllers\User\ZoneReportController::class)->group(function () {
+    Route::get('/', 'index')->name('index');
+    Route::get('/print', 'print')->middleware('throttle:60,1,zone-report-print')->name('print');
+    Route::get('/csv', 'csv')->middleware('throttle:20,1,zone-report-csv')->name('csv');
 });
 
 // 🛡️ ซูเปอร์แอดมินจอง/ยกเลิกเขตแทนสมาชิก (2026-12-23) — เช็คสิทธิ์ใน controller
@@ -158,6 +172,9 @@ Route::prefix('wallet')->name('wallet.')->middleware('require.line.uid:soft')->g
     Route::get('/deposit', [WalletController::class, 'deposit'])->name('deposit');
     Route::post('/deposit/promptpay', [WalletController::class, 'depositPromptPay'])->name('deposit.promptpay');
     Route::post('/deposit/bank-transfer', [WalletController::class, 'depositBankTransfer'])->name('deposit.bank-transfer');
+    // โอนธนาคารแบบยอดเฉพาะ (มีเศษสตางค์) → SMS จับคู่บิลเอง · สลิปเป็นทางสำรองบนบิลใบเดิม
+    Route::post('/deposit/bank-transfer/bill', [WalletController::class, 'depositBankBill'])->middleware('throttle:20,1,wallet-bank-bill')->name('deposit.bank-bill');
+    Route::post('/topup/{transactionId}/slip', [WalletController::class, 'attachTopupSlip'])->middleware('throttle:10,1,wallet-topup-slip')->name('topup.slip');
     // QR พร้อมเพย์ของบัญชีรับโอนบริษัท ตามยอดที่ลูกค้าพิมพ์ (หน้าฝากเงินแบบโอนธนาคาร)
     Route::get('/deposit/bank-qr', [WalletController::class, 'depositBankQr'])->middleware('throttle:30,1')->name('deposit.bank-qr');
     Route::post('/deposit/stripe', [WalletController::class, 'depositStripe'])->name('deposit.stripe');
@@ -210,6 +227,11 @@ Route::prefix('wallet')->name('wallet.')->middleware('require.line.uid:soft')->g
     Route::post('/payment-method/{id}/set-default', [WalletController::class, 'setDefaultPaymentMethod'])
         ->middleware('two-factor:payment_method_change')
         ->name('payment-method.set-default');
+    // บัญชีนี้รับเงินจากกระเป๋าไหน (ส่วนตัว/ร้านค้า/ไรเดอร์)
+    Route::post('/payment-method/{id}/wallets', [WalletController::class, 'updatePaymentMethodWallets'])
+        ->whereNumber('id')
+        ->middleware(['two-factor:payment_method_change', 'throttle:20,1'])
+        ->name('payment-method.wallets');
     Route::delete('/payment-method/{id}', [WalletController::class, 'deletePaymentMethod'])
         ->middleware('two-factor:payment_method_change')
         ->name('payment-method.delete');
@@ -513,51 +535,15 @@ Route::prefix('mlm')->name('mlm.')->group(function () {
     // ใช้ logic เดียวกับ Admin Calculator เพื่อความถูกต้อง
     Route::post('/preview-calculation', [\App\Http\Controllers\User\MlmDashboardController::class, 'previewCalculation'])->name('preview-calculation');
 
-    // Income Simulator - Marketing Tool
-    Route::get('/income-simulator', function () {
-        return view('user.mlm.income-simulator');
-    })->name('income-simulator');
+    // หน้าจำลองรายได้ทุกบทบาท และหน้าจำลองปันผลสายงาน — อัตราอ่านจากค่าตั้งจริง (IncomePlanRates)
+    Route::get('/income-simulator', [\App\Http\Controllers\User\IncomePlanController::class, 'income'])->name('income-simulator');
+    Route::get('/dividend-simulator', [\App\Http\Controllers\User\IncomePlanController::class, 'dividend'])->name('dividend-simulator');
+    Route::get('/plan-team', [\App\Http\Controllers\User\IncomePlanController::class, 'team'])
+        ->middleware('throttle:20,1')->name('plan-team');
 
-    // Scenario Simulator - Marketing Tool
-    Route::get('/scenario-simulator', function () {
-        return view('user.mlm.scenario-simulator');
-    })->name('scenario-simulator');
-
-    // Income Comparison - Marketing Tool
-    Route::get('/income-comparison', function () {
-        return view('user.mlm.income-comparison');
-    })->name('income-comparison');
-
-    // Dividend Simulator - Marketing Tool
-    // ใช้ pool staking ที่เปิดอยู่จริง (APY/ระยะล็อก/ขั้นต่ำ) ถ้าไม่มีหน้าแสดงตัวอย่างพร้อมบอกว่าเป็นค่าสมมติ
-    Route::get('/dividend-simulator', function () {
-        $pools = collect();
-        try {
-            if (\Illuminate\Support\Facades\Schema::hasTable('tpix_staking_pools')) {
-                // ⚠️ ห้ามใช้ TPIXStakingPool::active() — scope นั้นกรอง is_active ซึ่งตารางไม่มีคอลัมน์นี้
-                // (ตารางใช้ status enum) จะ throw ทุกครั้งแล้วหน้าโชว์แต่ค่าตัวอย่าง
-                // กรองแบบเดียวกับ StakingController: status = active + อยู่ในช่วง starts_at/ends_at
-                $pools = \App\Models\TPIXStakingPool::query()
-                    ->where('status', 'active')
-                    ->where(fn ($q) => $q->whereNull('starts_at')->orWhere('starts_at', '<=', now()))
-                    ->where(fn ($q) => $q->whereNull('ends_at')->orWhere('ends_at', '>=', now()))
-                    ->orderBy('lock_period_days')
-                    ->get(['id', 'name', 'apy', 'lock_period_days', 'min_stake_amount'])
-                    ->map(fn ($p) => [
-                        'id' => $p->id,
-                        'name' => (string) $p->name,
-                        'apy' => (float) $p->apy,
-                        'days' => max(1, (int) $p->lock_period_days),
-                        'min' => (float) ($p->min_stake_amount ?? 0),
-                    ])
-                    ->values();
-            }
-        } catch (\Throwable $e) {
-            \Log::warning('dividend-simulator: load staking pools failed', ['error' => $e->getMessage()]);
-        }
-
-        return view('user.mlm.dividend-simulator', ['pools' => $pools]);
-    })->name('dividend-simulator');
+    // หน้าจำลองแบบเดิม (คิดจากแผนที่เลิกใช้แล้ว) รวมเข้าหน้าจำลองรายได้หน้าเดียว — ลิงก์เก่าพาไปหน้าใหม่
+    Route::redirect('/scenario-simulator', '/user/mlm/income-simulator');
+    Route::redirect('/income-comparison', '/user/mlm/income-simulator');
 });
 
 // ===== Fortune Referral Commission (คอมมิชชั่นดูดวง) =====
@@ -572,15 +558,9 @@ Route::prefix('fortune-referral')->name('fortune-referral.')->group(function () 
         ->name('tree-data');
 });
 
-// Wealth Guide E-book - Complete guide from beginner to expert
-Route::get('/wealth-guide', function () {
-    return view('user.wealth-guide');
-})->name('wealth-guide');
-
-// Wealth Guide Pro - Enhanced version with 3D visualizations
-Route::get('/wealth-guide-pro', function () {
-    return view('user.wealth-guide-pro');
-})->name('wealth-guide-pro');
+// หนังสือ "เส้นทางเศรษฐี" เลิกใช้แล้ว (เจ้าของสั่ง 2026-12-25) — ลิงก์เก่าที่เคยแชร์ไว้พาไปห้องเรียนแทน
+Route::redirect('/wealth-guide', '/user/classroom');
+Route::redirect('/wealth-guide-pro', '/user/classroom');
 
 // Marketplace Affiliate System (User)
 Route::prefix('marketplace')->name('marketplace.')->group(function () {
@@ -746,64 +726,14 @@ Route::prefix('moderation')->name('moderation.')->group(function () {
 });
 
 // ============================================
-// Rider System Routes (ระบบไรเดอร์)
+// ไรเดอร์ย้ายไปแผงของตัวเองที่ /rider แล้ว (routes/rider.php · ชื่อ route เดิม user.rider.*)
+// ลิงก์เก่า /user/rider/* จากแอป ข้อความแชท และบุ๊กมาร์ก พาไปหน้าเดียวกันในแผงใหม่ (307 = ฟอร์มที่เปิดค้างไว้ยังส่งได้)
 // ============================================
-// 🏍️ (2026-10-13) owner ตัดสิน: ไรเดอร์รับงานผ่านแอปเท่านั้น — เว็บสมัคร/ดูสถานะ/เอกสาร/รายได้/ตั้งค่า/ปิดรับงานได้
-//    เปิดรับงาน (availability=online), /location และปุ่มงานทั้งหมด (/jobs/{job}/*) ยังมี route ไว้แต่ตอบ APP_ONLY
-//    (JSON 403 / redirect กลับพร้อม flash error) — หน้า taladsod.rider.active-job พาไปหน้ารายละเอียดงานแทน
-Route::prefix('rider')->name('rider.')->controller(\App\Http\Controllers\User\RiderController::class)->group(function () {
-    // หน้า Dashboard ไรเดอร์
-    Route::get('/', 'index')->name('dashboard');
+Route::any('/rider/{path?}', function (\Illuminate\Http\Request $request, string $path = '') {
+    $query = $request->getQueryString();
 
-    // สมัครเป็นไรเดอร์ / ส่งใบสมัครใหม่
-    Route::get('/register', 'register')->name('register');
-    // 🚦 throttle แบบตัวเลขมี prefix ต่อ route (ไม่งั้นทุก route ใช้ตัวนับเดียวกันต่อผู้ใช้ → GPS ส่งถี่แล้วกดปุ่มงานไม่ได้)
-    Route::post('/register', 'submitRegistration')->middleware('throttle:6,1,web-rider-register')->name('register.submit');
-
-    // ติดตามสถานะการสมัคร
-    Route::get('/status', 'status')->name('status');
-
-    // เอกสาร (private disk — เปิดดูได้เฉพาะเจ้าของผ่าน route นี้)
-    Route::get('/documents', 'documents')->name('documents');
-    Route::post('/documents', 'uploadDocument')->middleware('throttle:20,1,web-rider-document')->name('documents.upload');
-    Route::get('/documents/{type}/file', 'documentFile')
-        ->where('type', 'id_card|driver_license|vehicle_registration|profile')
-        ->name('documents.file');
-
-    // เปิด/ปิดรับงาน, ความยินยอมแชร์ตำแหน่ง, ส่งตำแหน่งจากเบราว์เซอร์
-    Route::post('/availability', 'setAvailability')->middleware('throttle:20,1,web-rider-availability')->name('availability');
-    Route::post('/consent', 'updateConsent')->middleware('throttle:20,1,web-rider-consent')->name('consent');
-    Route::post('/location', 'updateLocation')->middleware('throttle:40,1,web-rider-location')->name('location');
-
-    // งาน
-    Route::get('/jobs', 'jobs')->name('jobs');
-    Route::get('/jobs/{job}', 'showJob')->whereNumber('job')->name('jobs.show');
-    Route::post('/jobs/{job}/accept', 'acceptJob')->whereNumber('job')->middleware('throttle:30,1,web-rider-accept')->name('jobs.accept');
-    Route::post('/jobs/{job}/reject', 'rejectJob')->whereNumber('job')->middleware('throttle:30,1,web-rider-reject')->name('jobs.reject');
-    Route::post('/jobs/{job}/release', 'releaseJob')->whereNumber('job')->middleware('throttle:10,1,web-rider-release')->name('jobs.release');
-    Route::post('/jobs/{job}/status', 'updateJobStatus')->whereNumber('job')->middleware('throttle:30,1,web-rider-status')->name('jobs.status');
-    Route::post('/jobs/{job}/deliver', 'deliverJob')->whereNumber('job')->middleware('throttle:20,1,web-rider-deliver')->name('jobs.deliver');
-    Route::post('/jobs/{job}/fail', 'failJob')->whereNumber('job')->middleware('throttle:10,1,web-rider-fail')->name('jobs.fail');
-    Route::post('/jobs/{job}/gps-lost', 'reportGpsLost')->whereNumber('job')->middleware('throttle:20,1,web-rider-gps-lost')->name('jobs.gps-lost');
-    Route::post('/jobs/{job}/gps-off', 'confirmGpsOff')->whereNumber('job')->middleware('throttle:10,1,web-rider-gps-off')->name('jobs.gps-off');
-
-    // รายได้
-    Route::get('/earnings', 'earnings')->name('earnings');
-
-    // ตั้งค่า
-    Route::get('/settings', 'settings')->name('settings');
-    Route::post('/settings', 'updateSettings')->name('settings.update');
-
-    // 🛡️ เงินประกันไรเดอร์ (2026-12-17): เลือกยอดหักต่อบิล + เติมเงินประกันเองจากกระเป๋า
-    Route::post('/deposit-plan', 'depositPlan')->middleware('throttle:20,1,web-rider-deposit-plan')->name('deposit-plan');
-    Route::post('/deposit-topup', 'depositTopUp')->middleware('throttle:10,1,web-rider-deposit-topup')->name('deposit-topup');
-});
-
-// 🪪 (2026-12-24) บัตรไรเดอร์ — ดู ดาวน์โหลด พิมพ์ ได้อย่างเดียว เฉพาะไรเดอร์ที่อนุมัติแล้ว
-Route::prefix('rider/card')->name('rider.card')->controller(\App\Http\Controllers\User\IdCardController::class)->group(function () {
-    Route::get('/', 'rider');
-    Route::get('/photo', 'riderPhoto')->name('.photo');
-});
+    return redirect()->to(url('/rider'.($path !== '' ? '/'.$path : '')).($query ? '?'.$query : ''), $request->isMethodSafe() ? 302 : 307);
+})->where('path', '.*')->name('rider-moved');
 
 // ========================================
 // STORE RATING - ให้คะแนนร้านค้า

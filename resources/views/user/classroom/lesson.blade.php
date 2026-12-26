@@ -46,7 +46,7 @@
     </div>
 
     <section class="nvm-card nvm-box nvm-cv-sticky" aria-labelledby="nvm-cv-ls-h">
-        <h1 id="nvm-cv-ls-h" class="nvm-cv-title">{{ $lesson['title'] }}</h1>
+        <h1 id="nvm-cv-ls-h" class="nvm-cv-title">{!! str_replace('e-commerce', '<span class="whitespace-nowrap">e-commerce</span>', e($lesson['title'])) !!}</h1>
 
         <div class="nvm-meter nvm-cv-bar" data-tour="learn.lesson.watched" :class="{ 'is-ok': completed }">
             <div class="nvm-meter__row">

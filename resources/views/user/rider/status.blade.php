@@ -4,13 +4,9 @@
     ตัวแปร: rider, riderData, documents [{type,label,uploaded,required,url}], missingDocuments, missingDocumentLabels,
             canReapply, needsKyc, needsPdpa, kycVerified, kycPending, pageTitle
 --}}
-@extends('layouts.user-nova')
+@extends('layouts.rider-nova')
 
 @section('title', $pageTitle ?? 'ติดตามสถานะการสมัคร')
-
-@push('styles')
-    <link rel="stylesheet" href="{{ asset('theme-nova/member/rider.css') }}?v={{ filemtime(public_path('theme-nova/member/rider.css')) }}">
-@endpush
 
 @php
     $ui = \App\Support\RiderWebUi::class;
@@ -60,8 +56,6 @@
 
 @section('content')
 <div class="nvm-stack">
-    @include('user.rider.partials.nav', ['rider' => $rider, 'active' => 'status'])
-
     {{-- ── ฮีโร่: สถานะปัจจุบัน ──────────────────────────────── --}}
     <section class="nvm-ph" aria-labelledby="nvm-rd-st-h">
         <div class="nvm-ph__in">
@@ -109,7 +103,7 @@
                     <p>ทีมงานได้รับเอกสารแล้ว จะแจ้งผลผ่านการแจ้งเตือน</p>
                 @else
                     <b>ยืนยันตัวตนก่อน ทีมงานจึงจะอนุมัติได้</b>
-                    <p>ทำในแอป (มีเฉพาะ Android) หรือส่งรูปบัตรบนเว็บให้ทีมงานตรวจก็ได้</p>
+                    <p>{{ \App\Services\Ekyc\EkycGate::aiEnabled() ? 'ทำในแอป (มีเฉพาะ Android) หรือส่งรูปบัตรบนเว็บให้ทีมงานตรวจก็ได้' : 'ส่งรูปบัตรประชาชนกับเซลฟี่บนเว็บ แล้วรอทีมงานตรวจ' }}</p>
                 @endif
             </div>
             <x-ekyc-verify-actions :user="$rider->user" />

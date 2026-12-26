@@ -109,7 +109,7 @@ class RiderEarningService
                 return;
             }
 
-            $wallet = $this->wallets->getOrCreateWallet($user);
+            $wallet = $this->wallets->getOrCreateRiderWallet($user);
 
             // ไรเดอร์รอบ 2: โบนัสที่ร้านเติม (หักจากรายได้ร้านตอนแบ่งเงินแล้ว) จ่ายไรเดอร์เต็มจำนวน ในรายการเดียวกับค่าส่ง
             $bonus = $this->bonusFor($locked);
@@ -257,9 +257,9 @@ class RiderEarningService
         $codRemitted = 0.0;
         $user = User::find($rider->user_id);
         if ($user) {
-            $walletId = Wallet::where('user_id', $user->id)->value('id');
-            if ($walletId) {
-                $codRemitted = round((float) WalletTransaction::where('wallet_id', $walletId)
+            $walletIds = self::riderWalletIds((int) $user->id);
+            if ($walletIds !== []) {
+                $codRemitted = round((float) WalletTransaction::whereIn('wallet_id', $walletIds)
                     ->where('reference_type', self::REF_COD)
                     ->when($from, fn ($q) => $q->where('created_at', '>=', $from))
                     ->sum('amount'), 2);
@@ -320,13 +320,13 @@ class RiderEarningService
      */
     private function failedHalfSummary(Rider $rider, ?\Illuminate\Support\Carbon $from): array
     {
-        $walletId = Wallet::where('user_id', $rider->user_id)->value('id');
-        if (! $walletId) {
+        $walletIds = self::riderWalletIds((int) $rider->user_id);
+        if ($walletIds === []) {
             return [0.0, 0];
         }
 
         $rows = WalletTransaction::query()
-            ->where('wallet_id', $walletId)
+            ->whereIn('wallet_id', $walletIds)
             ->where('reference_type', self::REF_FAILED_HALF)
             ->where('type', 'deposit')
             ->when($from, fn ($q) => $q->where('created_at', '>=', $from))
@@ -417,7 +417,7 @@ class RiderEarningService
             ]);
 
             $this->wallets->deposit(
-                $this->wallets->getOrCreateWallet($user),
+                $this->wallets->getOrCreateRiderWallet($user),
                 $half,
                 'ค่าวิ่งครึ่งหนึ่ง งานส่งไม่สำเร็จ #'.$locked->job_number,
                 self::REF_FAILED_HALF,
@@ -439,7 +439,7 @@ class RiderEarningService
                 $this->notifier->notifyUser(
                     $credited['user_id'],
                     'rider_earning',
-                    '💰 ค่าวิ่งครึ่งหนึ่ง ฿'.number_format($credited['amount'], 2).' เข้ากระเป๋าแล้ว',
+                    '💰 ค่าวิ่งครึ่งหนึ่ง ฿'.number_format($credited['amount'], 2).' เข้ากระเป๋าไรเดอร์แล้ว',
                     'งาน #'.$job->job_number.' ส่งไม่สำเร็จหลังรับของแล้ว ได้ค่าวิ่งครึ่งหนึ่ง',
                     ['type' => 'rider_earning', 'event' => 'failed_half_fee', 'job_id' => (int) $job->id, 'amount' => $credited['amount'], 'screen' => 'rider'],
                 );
@@ -529,7 +529,7 @@ class RiderEarningService
      * ค่าวิ่งครึ่งหนึ่งที่ต้องหักจากเงินคืนลูกค้าของออเดอร์ (เฉพาะงานล้มฝั่งลูกค้า) — ไม่เกิน $refundable
      *
      * บันทึกเงินกลับเข้ากระเป๋า fee ครั้งเดียวต่องาน · เรียกซ้ำได้ผลเท่าเดิม (คืนยอดที่หักเสมอ ให้ยอดคืนลูกค้าคงที่)
-     * เรียกภายใต้ล็อกออเดอร์ของผู้เรียก (คืนเงินร้านค้า/ตลาดสด)
+     * เรียกภายใต้ล็อกออเดอร์ของผู้เรียก (คืนเงินร้านค้า/ตลาดไทยพร้อม)
      *
      * 🛡️ (2026-12-22) คุ้มครองลูกค้า 2 ข้อ (ส่วนที่ไม่หักจากลูกค้า = แพลตฟอร์มออกเอง ไรเดอร์ได้เงินเท่าเดิม):
      *   - ส่งไม่สำเร็จกี่รอบก็หักรวมกันไม่เกินค่าส่งหนึ่งเที่ยว (เดิม 3 รอบหัก 25.20 ทั้งที่ค่าส่ง 21)
@@ -713,7 +713,7 @@ class RiderEarningService
     /**
      * เรียก hook เสริม onRiderCodSettled(RiderJob) ของออเดอร์ต้นทาง (ถ้ามี)
      *
-     * ออเดอร์ร้านค้า/ตลาดสดใช้ตั้ง payment_status = paid หลังเงิน COD เข้าระบบจริงเท่านั้น
+     * ออเดอร์ร้านค้า/ตลาดไทยพร้อมใช้ตั้ง payment_status = paid หลังเงิน COD เข้าระบบจริงเท่านั้น
      */
     private function notifySourceCodSettled(RiderJob $job): void
     {
@@ -722,6 +722,18 @@ class RiderEarningService
         if ($source && method_exists($source, 'onRiderCodSettled')) {
             $source->onRiderCodSettled($job);
         }
+    }
+
+    /**
+     * กระเป๋าที่มีประวัติเงินงานไรเดอร์: กระเป๋าไรเดอร์ + กระเป๋าส่วนตัว (รายการก่อนแยกกระเป๋า 2026-12-25)
+     *
+     * @return array<int, int>
+     */
+    public static function riderWalletIds(int $userId): array
+    {
+        return Wallet::where('user_id', $userId)
+            ->whereIn('type', [Wallet::TYPE_RIDER, Wallet::TYPE_PERSONAL])
+            ->pluck('id')->map(fn ($id) => (int) $id)->all();
     }
 
     /**
@@ -735,7 +747,7 @@ class RiderEarningService
             return false;
         }
 
-        $exists = WalletTransaction::where('wallet_id', $wallet->id)
+        $exists = WalletTransaction::whereIn('wallet_id', self::riderWalletIds((int) $wallet->user_id))
             ->where('reference_type', self::REF_EARNING)
             ->where('reference_id', $job->id)
             ->where('type', 'deposit')
@@ -766,7 +778,7 @@ class RiderEarningService
             $this->notifier->notifyUser(
                 $userId,
                 'rider_earning',
-                '💰 ค่าส่ง ฿'.number_format($amount, 2).' เข้ากระเป๋าแล้ว',
+                '💰 ค่าส่ง ฿'.number_format($amount, 2).' เข้ากระเป๋าไรเดอร์แล้ว',
                 'ส่งงาน #'.$job->job_number.' สำเร็จ'
                     .($bonus > 0 ? ' (รวมโบนัสจากร้าน ฿'.number_format($bonus, 2).')' : '')
                     .($depositTaken > 0 ? ' · หักเงินประกันงวดนี้ ฿'.number_format($depositTaken, 2) : '')
@@ -821,7 +833,7 @@ class RiderEarningService
      */
     private function debitCod(Wallet $wallet, RiderJob $job, float $amount, ?float &$shortfall): bool
     {
-        $exists = WalletTransaction::where('wallet_id', $wallet->id)
+        $exists = WalletTransaction::whereIn('wallet_id', self::riderWalletIds((int) $wallet->user_id))
             ->where('reference_type', self::REF_COD)
             ->where('reference_id', $job->id)
             ->where('type', 'fee')

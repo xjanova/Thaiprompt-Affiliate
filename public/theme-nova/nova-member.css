@@ -164,25 +164,22 @@ html.dark {
 .nvm-pill--bad { color: #ffc9c5 !important; background: rgba(240, 138, 132, .14); box-shadow: inset 0 0 0 1px rgba(240, 138, 132, .4); }
 .nvm-hero__actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 22px; }
 
-/* บัตรสมาชิก (เอียงตามเมาส์) */
-.nvm-vipwrap { perspective: 1100px; display: flex; justify-content: center; }
-.nvm-vip { position: relative; width: min(100%, 380px); aspect-ratio: 1.586; border-radius: 22px; padding: 20px 22px; color: var(--nv-on-night); text-decoration: none; transform-style: preserve-3d; transition: transform .6s var(--nv-ease); background: radial-gradient(120% 90% at 85% 0%, rgba(245, 210, 127, .22), transparent 55%), linear-gradient(150deg, #16295a 0%, #0b1633 55%, #070d20 100%); box-shadow: 0 30px 60px -22px rgba(0, 0, 0, .85), inset 0 0 0 1px rgba(245, 210, 127, .55), inset 0 0 0 5px rgba(7, 13, 32, .6), inset 0 0 0 6px rgba(245, 210, 127, .22); overflow: hidden; display: flex; flex-direction: column; }
-.nvm-vip::before { content: ""; position: absolute; inset: 0; background: url(pattern-kruay-choeng.svg) center/120px repeat; opacity: .07; }
-.nvm-vip::after { content: ""; position: absolute; inset: -40%; background: linear-gradient(115deg, transparent 40%, rgba(255, 240, 200, .28) 50%, transparent 60%); transform: translateX(var(--shine, -60%)); transition: transform .6s var(--nv-ease); pointer-events: none; }
-.nvm-vip > * { position: relative; }
-.nvm-vip__top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.nvm-vip__brand { display: flex; align-items: center; gap: 8px; font-size: 10.5px; color: var(--nv-gold-300); }
-.nvm-vip__brand img { width: 24px; height: 24px; }
-.nvm-vip__type { font-size: 10px; color: var(--nv-on-night-3); }
-.nvm-vip__chip { width: 42px; height: 32px; border-radius: 7px; background: linear-gradient(135deg, #fbe3a8, #c8962f 60%, #f5d27f); box-shadow: inset 0 0 0 1px rgba(80, 55, 10, .45); position: relative; margin-top: 16px; }
-.nvm-vip__chip::before { content: ""; position: absolute; inset: 7px 5px; border: 1px solid rgba(80, 55, 10, .4); border-radius: 4px; }
-.nvm-vip__name { margin-top: auto; max-width: calc(100% - 84px); font-family: var(--nvm-font-display); font-size: 21px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.nvm-vip__id { font-size: 12.5px; letter-spacing: .16em; color: var(--nv-on-night-2); margin-top: 2px; }
-.nvm-vip__rank { position: absolute; right: 18px; bottom: 16px; text-align: right; }
-.nvm-vip__medal { position: relative; width: 58px; height: 58px; margin-left: auto; }
-.nvm-vip__medal img { width: 100%; height: 100%; filter: drop-shadow(0 4px 10px rgba(0, 0, 0, .5)); }
-.nvm-vip__medal span { position: absolute; inset: 0; display: grid; place-items: center; font-family: var(--nvm-font-display); font-weight: 700; font-size: 20px; color: var(--nv-gold-200); }
-.nvm-vip__rank b { display: block; font-family: var(--nvm-font-latin); font-size: 13px; letter-spacing: .2em; margin-top: -2px; }
+/* บัตรสมาชิก + บัตรไรเดอร์ใบจริงบนแดชบอร์ด (เอียงตามเมาส์) */
+.nvm-mc { width: 100%; max-width: 400px; min-width: 0; justify-self: center; display: grid; gap: 10px; }
+.nvm-mc:has(.has-rider) { max-width: 540px; }
+.nvm-mc__cards { display: flex; gap: 12px; margin-bottom: 4px; perspective: 1100px; }
+/* สัดส่วนการยืด = กว้าง/สูงของบัตร สองใบจึงสูงเท่ากันเสมอ */
+.nvm-mc__card { position: relative; display: block; min-width: 0; overflow: hidden; color: var(--nv-on-night); text-decoration: none; background: linear-gradient(150deg, #16295a 0%, #0b1633 55%, #070d20 100%); box-shadow: 0 26px 50px -22px rgba(0, 0, 0, .85), 0 0 0 1px rgba(245, 210, 127, .35); transition: transform .6s var(--nv-ease); }
+.nvm-mc__card--member { flex: 1.5852 1 0; aspect-ratio: 85.6 / 54; border-radius: 3.7% / 5.9%; }
+.nvm-mc__card--rider { flex: .6308 1 0; aspect-ratio: 54 / 85.6; border-radius: 5.9% / 3.7%; }
+.nvm-mc__card:focus-visible { outline: 3px solid var(--nv-gold-300); outline-offset: 3px; }
+.nvm-mc__card canvas { position: absolute; z-index: 1; inset: 0; width: 100%; height: 100%; }
+.nvm-mc__card::after { content: ""; position: absolute; z-index: 2; inset: -40%; background: linear-gradient(115deg, transparent 40%, rgba(255, 240, 200, .28) 50%, transparent 60%); transform: translateX(var(--shine, -60%)); transition: transform .6s var(--nv-ease); pointer-events: none; }
+.nvm-mc__text { position: absolute; left: 8%; right: 8%; bottom: 9%; display: grid; gap: 2px; }
+.nvm-mc__text b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nvm-mc__text small { color: var(--nv-on-night-2); }
+.nvm-mc__row { display: flex; align-items: center; gap: 8px; }
+.nvm-mc__row > span { margin-right: auto; font-size: 14px; font-weight: 600; color: var(--nv-on-night); white-space: nowrap; }
 
 /* ── การ์ดพื้นฐาน ───────────────────────────────────── */
 .nvm-card { position: relative; background: var(--nvm-paper); border-radius: 22px; box-shadow: var(--nvm-shadow), inset 0 0 0 1px var(--nvm-line); transition: background .4s, box-shadow .3s, transform .3s var(--nv-ease); }
@@ -208,13 +205,43 @@ a.nvm-card:hover { transform: translateY(-3px); box-shadow: var(--nvm-shadow-lg)
 .nvm-wact:hover > span { transform: translateY(-3px); }
 .nvm-wact--navy > span { color: var(--nv-gold-200); background: linear-gradient(160deg, var(--nv-navy-700), var(--nv-navy-900)); box-shadow: inset 0 0 0 1px rgba(245, 210, 127, .35), 0 8px 18px -8px rgba(7, 13, 32, .7); }
 
-/* แจ้งเตือน KYC */
-.nvm-kyc { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 18px; padding: 16px 20px; background: linear-gradient(100deg, var(--nvm-warn-bg), transparent 70%), var(--nvm-paper); }
-.nvm-kyc--bad { background: linear-gradient(100deg, var(--nvm-bad-bg), transparent 70%), var(--nvm-paper); }
-.nvm-kyc__ic { width: 46px; height: 46px; border-radius: 14px; display: grid; place-items: center; color: #1a1405; background: var(--nv-btn-gold); flex: none; }
-.nvm-kyc__txt { flex: 1; min-width: 200px; }
-.nvm-kyc b { display: block; font-size: 15px; }
-.nvm-kyc p { margin: 2px 0 0; font-size: 13px; color: var(--nvm-ink-3); }
+/* การ์ดทำบัญชีให้พร้อม (x-nova.account-steps): ยืนยันตัวตน · เชื่อมต่อ LINE · อัปเกรดนักธุรกิจ วางข้างกัน */
+.nvm-ready { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr)); gap: 14px; }
+.nvm-ready__card { display: grid; grid-template-columns: 46px minmax(0, 1fr); align-items: center; align-content: space-between; gap: 12px 14px; padding: 16px 18px; background: linear-gradient(100deg, var(--nvm-warn-bg), transparent 70%), var(--nvm-paper); }
+.nvm-ready__card--bad { background: linear-gradient(100deg, var(--nvm-bad-bg), transparent 70%), var(--nvm-paper); }
+.nvm-ready__card--line { background: linear-gradient(100deg, rgba(6, 199, 85, .13), transparent 70%), var(--nvm-paper); }
+.nvm-ready__ic { width: 46px; height: 46px; border-radius: 14px; display: grid; place-items: center; color: #1a1405; background: var(--nv-btn-gold); }
+.nvm-ready__card--line .nvm-ready__ic { color: #fff; background: #047a37; }
+.nvm-ready__txt b { display: block; font-size: 15px; }
+.nvm-ready__txt p { margin: 2px 0 0; text-wrap: balance; font-size: 13px; line-height: 1.5; color: var(--nvm-ink-3); }
+.nvm-ready__card > .nvm-btn { grid-column: 1 / -1; justify-content: center; }
+.nvm-btn--line-app, a.nvm-btn--line-app { color: #fff; background: #047a37; box-shadow: 0 10px 20px -12px rgba(4, 122, 55, .8); }
+.nvm-btn--line-app:hover { filter: brightness(1.08); }
+.nvm-ready__crown { margin: 0 auto 10px; }
+.nvm-ready__list { list-style: none; margin: 14px 0 0; padding: 0; display: grid; gap: 10px; text-align: left; font-size: 14px; line-height: 1.5; color: var(--nvm-ink-2); }
+.nvm-ready__list li { display: grid; grid-template-columns: 18px minmax(0, 1fr); gap: 10px; }
+.nvm-ready__list .nvm-ico { width: 18px; height: 18px; margin-top: 2px; color: var(--nvm-good); }
+.nvm-modal__box > .nvm-ready__note { margin: 12px 0 0; text-align: left; font-size: 13px; color: var(--nvm-ink-3); }
+.nvm-ready__acts > * { flex: 1; justify-content: center; }
+.nvm-modal__box .nvm-ready__code { display: inline-block; margin-top: 10px; padding: 8px 6px; font-size: 13px; }
+/* หน้าต่างยืนยันเปิดอยู่ → เก็บปุ่มลอยน้อง Eve ไม่ให้ทับปุ่ม */
+body:has(.nvm-modal.is-open) .eve-floating { display: none !important; }
+
+/* กระเป๋าแยกใบ: ส่วนตัว (ทอง) · ร้านตลาดไทยพร้อม (เขียว) · ร้าน e-commerce (น้ำเงิน) */
+.nvm-ow { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 16px; }
+.nvm-ow__card { --ow: 201, 151, 58; display: flex; flex-direction: column; padding: 18px; border-top: 5px solid rgb(var(--ow)); background: linear-gradient(165deg, rgba(var(--ow), .2), transparent 62%), var(--nvm-paper); }
+.nvm-ow__card--market { --ow: 46, 139, 74; }
+.nvm-ow__card--shop { --ow: 52, 104, 196; }
+.nvm-ow__top { display: flex; align-items: center; gap: 12px; }
+.nvm-ow__top img { width: 54px; height: 54px; object-fit: contain; flex: none; }
+.nvm-ow__top h3 { margin: 0; font-size: 16px; font-weight: 700; line-height: 1.35; color: var(--nvm-ink); }
+.nvm-ow__top small { font-size: 10.5px; color: var(--nvm-ink-3); }
+.nvm-ow__amt { margin-top: 12px; font-family: var(--nvm-font-display); font-weight: 700; font-size: 30px; line-height: 1.15; color: var(--nvm-ink); overflow-wrap: anywhere; }
+.nvm-ow__card p { margin: 6px 0 14px; font-size: 13px; line-height: 1.55; color: var(--nvm-ink-2); }
+.nvm-ow__acts { margin-top: auto; display: flex; flex-wrap: wrap; gap: 8px; }
+.nvm-ow__sum { display: flex; align-items: center; gap: 10px; min-height: 28px; cursor: pointer; font-weight: 700; color: var(--nvm-ink); }
+.nvm-ow__sum .nvm-ico { width: 20px; height: 20px; color: var(--nvm-gold-ink); }
+.nvm-ow__pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 14px; }
 
 /* KPI */
 .nvm-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
@@ -385,7 +412,7 @@ html.dark .nvm-bar i { box-shadow: inset 0 1px 0 rgba(255, 255, 255, .12); }
     .nvm-side__head { display: flex; }
     .nvm-scrim { display: block; position: fixed; inset: 0; z-index: 65; background: rgba(4, 8, 22, .6); -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); }
     .nvm-hero__in { grid-template-columns: minmax(0, 1fr); }
-    .nvm-vipwrap { justify-content: flex-start; }
+    .nvm-mc { justify-self: start; }
     .nvm-row2 { grid-template-columns: minmax(0, 1fr); }
     .nvm-rank { display: grid; grid-template-columns: auto minmax(0, 1fr); text-align: left; gap: 0 22px; align-items: center; }
     .nvm-rank .nvm-sec-h { grid-column: 1 / -1; }
@@ -404,7 +431,7 @@ html.dark .nvm-bar i { box-shadow: inset 0 1px 0 rgba(255, 255, 255, .12); }
     .nvm-hero__in { padding: 24px 20px 72px; gap: 20px; }
     .nvm-hero__kanok { width: 120px; }
     .nvm-hero__actions .nvm-btn { flex: 1; }
-    .nvm-vip { width: 100%; }
+    .nvm-mc__row .nvm-btn { height: 40px; }
     .nvm-wallet { margin-inline: 10px; padding: 16px; gap: 14px; margin-top: -56px; }
     .nvm-wallet__icon { width: 52px; height: 52px; }
     .nvm-wallet__acts { margin-left: 0; width: 100%; justify-content: space-between; gap: 4px; }
@@ -444,8 +471,8 @@ html.dark .nvm-bar i { box-shadow: inset 0 1px 0 rgba(255, 255, 255, .12); }
     .nvm-tab--mid .nvm-tab__m img { position: absolute; inset: 0; width: 100%; height: 100%; }
     .nvm-tab--mid .nvm-tab__m .nvm-ico { position: relative; width: 21px; height: 21px; color: var(--nv-gold-200); }
 }
-@media (max-width: 380px) {
-    /* จอ 320–380: แถบบนเดิมกว้าง ~364px ดันหน้าทั้งหน้าเลื่อนข้างได้ — บีบปุ่ม/ระยะ + ให้โลโก้หดได้ */
+@media (max-width: 420px) {
+    /* จอ 320–420 (iPhone รุ่นปัจจุบันกว้าง 390–402): แถบบนเดิมกว้าง ~364px ดันหน้าทั้งหน้าเลื่อนข้างได้ — บีบปุ่ม/ระยะ + ให้โลโก้หดได้ */
     .nvm-top__in { padding: 0 10px; gap: 6px; }
     .nvm-top__right { gap: 6px; }
     .nvm-top__logo { flex: 0 1 auto; min-width: 0; }
@@ -620,6 +647,8 @@ select.nvm-input { appearance: none; -webkit-appearance: none; padding-right: 40
 .nvm-input:focus { outline: none; background-color: var(--nvm-paper); box-shadow: inset 0 0 0 1.5px var(--nv-gold-500), 0 0 0 4px rgba(240, 201, 106, .2); }
 .nvm-input.is-bad { box-shadow: inset 0 0 0 1.5px var(--nvm-bad); }
 .nvm-input[readonly], .nvm-input:disabled { opacity: .7; cursor: not-allowed; }
+/* ช่องที่ปิดไว้เพราะไม่ต้องกรอก (รหัสผ่านเดิมของคนที่สมัครผ่าน LINE) */
+.nvm-input.nvm-input--off:disabled { opacity: .55; background: var(--nvm-track); box-shadow: inset 0 0 0 1px var(--nvm-line); }
 .nvm-help { font-size: 12px; color: var(--nvm-ink-3); }
 .nvm-err { font-size: 12.5px; font-weight: 600; color: var(--nvm-bad); }
 .nvm-amount { position: relative; }
@@ -848,7 +877,7 @@ input[type="file"].nvm-input::file-selector-button { margin-right: 12px; height:
 .nvm-2fa-regen .nvm-confirm { text-align: left; }
 @media (max-width: 767px) {
     .nvm-2fa-qr { justify-content: center; }
-    .nvm-2fa-qr__side { min-width: 0; width: 100%; align-items: stretch; }
+    .nvm-2fa-qr__side { flex-basis: 100%; min-width: 0; align-items: stretch; }
     .nvm-input.nvm-otp { max-width: none; }
     .nvm-2fa-apps { padding: 0 8px; }
     .nvm-2fa-done .nvm-btn { width: 100%; }
@@ -1019,7 +1048,7 @@ input[type="file"].nvm-input::file-selector-button { margin-right: 12px; height:
 }
 
 /* =====================================================================
-   ยืนยันตัวตน KYC (user/kyc/*) — คลาส nvm-ky-* (nvm-kyc-* เป็นแถบเตือนบนแดชบอร์ด อย่าใช้ซ้ำ)
+   ยืนยันตัวตน KYC (user/kyc/*) — คลาส nvm-ky-*
    ===================================================================== */
 .nvm-ky-perks { list-style: none; margin: 16px 0 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
 .nvm-ky-perks li { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 14px 8px; border-radius: 16px; background: var(--nvm-paper-2); box-shadow: inset 0 0 0 1px var(--nvm-line); font-size: 12.5px; font-weight: 600; text-align: center; color: var(--nvm-ink-2); }

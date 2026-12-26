@@ -1,7 +1,7 @@
 {
   "id": "market-shop.profile",
   "group": "market-shop",
-  "title": "ตั้งค่าร้านตลาดสด",
+  "title": "ตั้งค่าร้านตลาดไทยพร้อม",
   "summary": "แก้ชื่อ รูป เวลาเปิด ที่อยู่ และหมุดร้าน",
   "pages": {
     "web": [

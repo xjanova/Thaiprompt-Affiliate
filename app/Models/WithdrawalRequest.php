@@ -21,6 +21,7 @@ class WithdrawalRequest extends Model
         'net_amount',
         'currency',
         'status',
+        'payout_date',
         'payment_method_id',
         'payment_type',
         'payment_details',
@@ -48,6 +49,7 @@ class WithdrawalRequest extends Model
         'tax_platform_share' => 'decimal:2',
         'tax_breakdown' => 'array',
         'payment_details' => 'array',
+        'payout_date' => 'date:Y-m-d',
         'metadata' => 'array',
         'approved_at' => 'datetime',
         'rejected_at' => 'datetime',
@@ -85,6 +87,14 @@ class WithdrawalRequest extends Model
     public function wallet()
     {
         return $this->belongsTo(Wallet::class);
+    }
+
+    /**
+     * ชื่อกระเป๋าที่ถอน (ส่วนตัว / ร้านตลาดไทยพร้อม / ร้าน e-commerce / ไรเดอร์)
+     */
+    public function getWalletLabelAttribute(): string
+    {
+        return $this->wallet?->type_label ?? 'กระเป๋าส่วนตัว';
     }
 
     /**
@@ -263,6 +273,37 @@ class WithdrawalRequest extends Model
     public function scopeOpen($query)
     {
         return $query->whereIn('status', self::OPEN_STATUSES);
+    }
+
+    /**
+     * คำขอที่นับรวมในรอบโอนเดียวกันของกระเป๋านี้ (ไม่นับที่ยกเลิก/ปฏิเสธ)
+     */
+    public function scopeInRound($query, int $walletId, \DateTimeInterface $payoutDate)
+    {
+        return $query->where('wallet_id', $walletId)
+            ->whereDate('payout_date', $payoutDate->format('Y-m-d'))
+            ->whereNotIn('status', ['rejected', 'cancelled']);
+    }
+
+    /**
+     * ถึงวันโอนแล้ว (คำขอก่อนมีรอบโอน payout_date = null ถือว่าถึงแล้ว)
+     */
+    public function scopeDue($query)
+    {
+        return $query->where(fn ($q) => $q->whereNull('payout_date')->orWhere('payout_date', '<=', today()->toDateString()));
+    }
+
+    public function isDue(): bool
+    {
+        return $this->payout_date === null || $this->payout_date->lte(today());
+    }
+
+    /**
+     * วันโอนเป็นข้อความ (null = คำขอเก่าที่ไม่มีรอบ)
+     */
+    public function getPayoutDateTextAttribute(): ?string
+    {
+        return $this->payout_date ? \App\Support\Wallet\PayoutRound::dateText($this->payout_date) : null;
     }
 
     /**

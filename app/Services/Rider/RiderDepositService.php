@@ -185,14 +185,14 @@ class RiderDepositService
                 throw RiderJobException::notEligible('คืนเงินประกันไปแล้ว ติดต่อทีมงานเพื่อเปิดใช้ใหม่', 'DEPOSIT_REFUNDED');
             }
 
-            $wallet = Wallet::where('user_id', $locked->user_id)->lockForUpdate()->first();
+            $wallet = Wallet::rider()->where('user_id', $locked->user_id)->lockForUpdate()->first();
             $free = $wallet
                 ? round((float) $wallet->balance - RiderJob::codReserveForUser((int) $locked->user_id), 2)
                 : 0.0;
 
             if (! $wallet || $free < $amount) {
                 throw RiderJobException::notEligible(
-                    'ยอดในกระเป๋าไม่พอ (ใช้ได้ ฿'.number_format(max(0.0, $free), 2).') เติมเงินเข้ากระเป๋าก่อน แล้วค่อยเติมเงินประกัน',
+                    'ยอดในกระเป๋าไรเดอร์ไม่พอ (ใช้ได้ ฿'.number_format(max(0.0, $free), 2).') เติมเงินเข้ากระเป๋าก่อน แล้วค่อยเติมเงินประกัน',
                     'DEPOSIT_TOPUP_INSUFFICIENT'
                 );
             }
@@ -261,7 +261,7 @@ class RiderDepositService
         }
 
         // ครั้งเดียวต่อบิล (settle ถูกเรียกซ้ำได้จาก sweep)
-        $exists = WalletTransaction::where('wallet_id', $wallet->id)
+        $exists = WalletTransaction::whereIn('wallet_id', \App\Services\RiderEarningService::riderWalletIds((int) $wallet->user_id))
             ->where('reference_type', self::REF)
             ->where('reference_id', $job->id)
             ->exists();
@@ -653,8 +653,8 @@ class RiderDepositService
             ]);
 
             if ($method === RiderDepositRecord::METHOD_WALLET) {
-                $wallet = Wallet::where('user_id', $locked->user_id)->lockForUpdate()->first()
-                    ?? $this->wallets->getOrCreateWallet($locked->user);
+                $wallet = Wallet::rider()->where('user_id', $locked->user_id)->lockForUpdate()->first()
+                    ?? $this->wallets->getOrCreateRiderWallet($locked->user);
 
                 $txn = $this->wallets->deposit(
                     $wallet,

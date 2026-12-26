@@ -25,7 +25,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Log;
 
 /**
- * FreshMarketController - Admin Panel ตลาดสดไทยพร้อม
+ * FreshMarketController - Admin Panel ตลาดไทยพร้อม
  *
  * จัดการ: Dashboard, Settings, Categories, Sellers, Listings, Orders (ยกเลิก/คืนเงิน/ปิด/เรียกไรเดอร์ใหม่), Commissions
  * ทุก action ที่กระทบเงิน/สถานะ บันทึก audit (status_history ในออเดอร์ + activity log)
@@ -33,7 +33,7 @@ use Illuminate\Support\Facades\Log;
 class FreshMarketController extends Controller
 {
     /**
-     * ค่าตั้งระบบตลาดสดที่เก็บใน settings (key => [type, ค่าเริ่มต้น, rule])
+     * ค่าตั้งระบบตลาดไทยพร้อมที่เก็บใน settings (key => [type, ค่าเริ่มต้น, rule])
      * ฟอร์มส่งมาเป็น market[<ชื่อหลังจุด>] เช่น market[pending_expiry_minutes]
      */
     public const MARKET_SETTINGS = [
@@ -48,12 +48,14 @@ class FreshMarketController extends Controller
         // ⏱️ ร้านรับออเดอร์แล้วไม่กด "พร้อม": ผู้ซื้อยกเลิก+คืนเงินเต็มได้หลังกี่นาที · ระบบยกเลิก+คืนเงิน+แจ้งแอดมินหลังกี่นาที (2026-10-13)
         'prep_buyer_cancel_minutes' => ['integer', MarketTimeouts::PREP_BUYER_CANCEL_DEFAULT, 'integer|min:5|max:720'],
         'prep_auto_cancel_minutes' => ['integer', MarketTimeouts::PREP_AUTO_CANCEL_DEFAULT, 'integer|min:10|max:1440'],
+        // 🛵 ร้านบอกเวลาทำไว้ → เรียกไรเดอร์ก่อนของเสร็จกี่นาที (0 = รอร้านกด "พร้อม") (2026-12-25)
+        'rider_call_lead_minutes' => ['integer', MarketTimeouts::RIDER_CALL_LEAD_DEFAULT, 'integer|min:0|max:60'],
     ];
 
     // ===== Dashboard =====
 
     /**
-     * แดชบอร์ดภาพรวมตลาดสด
+     * แดชบอร์ดภาพรวมตลาดไทยพร้อม
      */
     public function dashboard()
     {
@@ -151,7 +153,7 @@ class FreshMarketController extends Controller
             'ai_can_access_pricing' => 'boolean',
             'ai_max_context_messages' => 'nullable|integer|min:1|max:50',
             // 🔒 (2026-12-23) ไม่รับค่า GP / รูปแบบค่าธรรมเนียม / ค่าสมาชิก / จำนวนลงขาย จากฟอร์มนี้อีกแล้ว
-            //    ตลาดสด 10% คงที่ทุกร้าน ไม่ขายแพ็กเกจ (PricingEngine::FRESH_MARKET_GP_RATE) — ส่งมาก็ไม่ถูกบันทึก
+            //    ตลาดไทยพร้อม 10% คงที่ทุกร้าน ไม่ขายแพ็กเกจ (PricingEngine::FRESH_MARKET_GP_RATE) — ส่งมาก็ไม่ถูกบันทึก
             'default_search_radius_km' => 'required|numeric|min:1|max:100',
             'max_search_radius_km' => 'required|numeric|min:1|max:200',
             'escrow_enabled' => 'boolean',
@@ -374,6 +376,7 @@ class FreshMarketController extends Controller
                 'suspended' => $query->where('is_suspended', true),
                 'unverified' => $query->where('is_verified', false),
                 'verified' => $query->where('is_verified', true),
+                'promo' => $query->whereNotNull('promo_type'),
                 default => null,
             };
         }
@@ -387,6 +390,11 @@ class FreshMarketController extends Controller
             });
         }
 
+        // แท็บ "ขึ้นก่อน" เรียงตามลำดับที่ผู้ซื้อเห็น
+        if ($request->status === 'promo') {
+            $query->orderBy('promo_type')->orderBy('promo_rank');
+        }
+
         $sellers = $query->latest()->paginate(20)->withQueryString();
 
         // จำนวนต่อแท็บสถานะ (เงื่อนไขเดียวกับตัวกรองด้านบน)
@@ -396,6 +404,7 @@ class FreshMarketController extends Controller
             'unverified' => FreshMarketSeller::where('is_verified', false)->count(),
             'verified' => FreshMarketSeller::where('is_verified', true)->count(),
             'suspended' => FreshMarketSeller::where('is_suspended', true)->count(),
+            'promo' => FreshMarketSeller::whereNotNull('promo_type')->count(),
         ];
 
         return view('admin.fresh-market.sellers', compact('sellers', 'tabCounts'));
@@ -455,6 +464,52 @@ class FreshMarketController extends Controller
         return redirect()
             ->route('admin.fresh-market.sellers.show', $seller)
             ->with('success', $changed ? 'บันทึกวันสิ้นสุดฟรีค่า GP แล้ว ราคาออนไลน์ของร้านนี้จะปรับตามภายในไม่กี่นาที' : 'วันที่เหมือนเดิม ไม่มีอะไรเปลี่ยน');
+    }
+
+    /**
+     * ตั้งร้านให้ขึ้นก่อนในหน้าแรก/ค้นหาใกล้ฉัน: โฆษณา หรือ แอดมินเลือก (บันทึกประวัติทุกครั้ง)
+     *
+     * โฆษณาต้องมีวันสิ้นสุดเสมอ (ร้านจ่ายเป็นช่วงเวลา) และผู้ซื้อเห็นป้าย "โฆษณา" ทุกครั้ง
+     */
+    public function updateSellerPromo(Request $request, FreshMarketSeller $seller): RedirectResponse
+    {
+        $validated = $request->validate([
+            'promo_type' => 'nullable|in:'.FreshMarketSeller::PROMO_AD.','.FreshMarketSeller::PROMO_PICK,
+            'promo_rank' => 'nullable|integer|min:1|max:999',
+            'promo_starts_on' => 'nullable|date_format:Y-m-d',
+            'promo_ends_on' => 'nullable|required_if:promo_type,'.FreshMarketSeller::PROMO_AD.'|date_format:Y-m-d|after_or_equal:today|after_or_equal:promo_starts_on',
+        ], [
+            'promo_type.in' => 'กรุณาเลือกแบบที่มีในรายการ',
+            'promo_rank.*' => 'ลำดับต้องเป็นตัวเลข 1 ถึง 999',
+            'promo_starts_on.date_format' => 'วันที่เริ่มไม่ถูกต้อง',
+            'promo_ends_on.required_if' => 'ร้านโฆษณาต้องระบุวันสิ้นสุด',
+            'promo_ends_on.date_format' => 'วันที่สิ้นสุดไม่ถูกต้อง',
+            'promo_ends_on.after_or_equal' => 'วันที่สิ้นสุดต้องไม่ก่อนวันนี้และไม่ก่อนวันเริ่ม',
+        ]);
+
+        $type = $validated['promo_type'] ?? null;
+        $day = fn (?string $value) => $type && $value ? Carbon::createFromFormat('Y-m-d', $value) : null;
+
+        // ช่องเหล่านี้ไม่อยู่ใน $fillable โดยตั้งใจ (ร้านตั้งเองไม่ได้) จึงเขียนด้วย forceFill
+        $seller->forceFill([
+            'promo_type' => $type,
+            'promo_rank' => (int) ($validated['promo_rank'] ?? 0) ?: 100,
+            'promo_starts_at' => $day($validated['promo_starts_on'] ?? null)?->startOfDay(),
+            'promo_ends_at' => $day($validated['promo_ends_on'] ?? null)?->endOfDay(),
+        ])->save();
+
+        $this->auditSeller($seller, 'fresh_market_seller_promo', [
+            'promo_type' => $type,
+            'promo_rank' => $seller->promo_rank,
+            'starts_at' => $seller->promo_starts_at?->toDateTimeString(),
+            'ends_at' => $seller->promo_ends_at?->toDateTimeString(),
+        ]);
+
+        return redirect()
+            ->route('admin.fresh-market.sellers.show', $seller)
+            ->with('success', $type
+                ? 'บันทึกแล้ว ร้านนี้จะขึ้นก่อนพร้อมป้าย "'.FreshMarketSeller::PROMO_LABELS[$type].'"'
+                : 'บันทึกแล้ว ร้านนี้กลับไปเรียงตามปกติ');
     }
 
     /**

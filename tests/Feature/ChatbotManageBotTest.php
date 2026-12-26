@@ -322,6 +322,65 @@ class ChatbotManageBotTest extends TestCase
         $this->get(route('chatbot.marketplace.index', ['search' => 'ผู้ช่วยหลัก']))->assertOk()->assertSee('ผู้ช่วยหลัก');
     }
 
+    public function test_keywords_page_shows_what_the_api_saved(): void
+    {
+        $bot = $this->oldBot();
+        $long = str_repeat('a', 300);
+        Sanctum::actingAs($this->seller);
+        foreach ([
+            ['keywords' => ['สวัสดี', 'hello', '0'], 'match_type' => 'exact', 'response_text' => 'ยินดีต้อนรับค่ะ'],
+            ['keywords' => ['<b>ลด&แถม</b>'], 'match_type' => 'partial', 'response_text' => '<script>alert(1)</script>'],
+            ['keywords' => ['/^(ราคา|price)\s*\d+$/iu', $long], 'match_type' => 'regex', 'response_text' => str_repeat('b', 80)],
+        ] as $row) {
+            $this->postJson("/api/v1/chatbot/bots/{$bot->id}/keywords", $row)->assertCreated();
+        }
+
+        $this->actingAs($this->seller)->get(route('chatbot.keywords', $bot))->assertOk()
+            ->assertSeeInOrder(['>สวัสดี</code>', '>hello</code>', '>0</code>', 'ยินดีต้อนรับค่ะ', 'ตรงทุกตัว'], false)
+            ->assertSeeInOrder(['<b>ลด&แถม</b>', '<script>alert(1)</script>', 'มีคำนี้'])
+            ->assertDontSee('<b>ลด', false)->assertDontSee('<script>alert(1)', false)
+            ->assertSeeInOrder(['/^(ราคา|price)\s*\d+$/iu', $long, str_repeat('b', 50).'...', 'รูปแบบ (Regex)'])
+            ->assertDontSee(str_repeat('b', 51));
+    }
+
+    public function test_keywords_page_opens_when_a_row_has_no_words_or_answer(): void
+    {
+        $bot = $this->oldBot();
+        foreach (['null', '[]', '[null, ""]', '"คำเดียว"'] as $json) {
+            DB::table('chatbot_keyword_responses')->insert(['bot_profile_id' => $bot->id, 'keywords' => $json, 'response_text' => '']);
+        }
+
+        $page = $this->actingAs($this->seller)->get(route('chatbot.keywords', $bot))->assertOk()->assertSee('>คำเดียว</code>', false);
+        $this->assertSame(1, substr_count($page->getContent(), '</code>'), 'แถวที่ไม่มีคำต้องไม่มีกล่องว่าง');
+    }
+
+    public function test_marketplace_page_shows_the_stored_model_and_no_made_up_values(): void
+    {
+        $bot = $this->oldBot(['is_public' => true, 'is_rentable' => true, 'system_prompt' => 'คำสั่งลับของเจ้าของบอท']);
+        $visitor = $this->sellerOn($this->botPackage());
+
+        $this->actingAs($visitor)->get(route('marketplace.show', $bot))->assertOk()
+            ->assertSeeInOrder(['<strong>Model:</strong> GPT-4o mini', 'ผู้เช่าปัจจุบัน', 'เช่าทั้งหมด'], false)
+            ->assertSee('ไม่มีคำอธิบาย')->assertSee($this->seller->name)->assertDontSee($this->seller->email)
+            ->assertDontSee('⭐')->assertDontSee('ฟีเจอร์:')->assertDontSee('คำสั่งลับของเจ้าของบอท');
+
+        $other = $this->model($this->provider, 'long', '<i>'.str_repeat('โมเดลชื่อยาว', 10).'</i>');
+        $bot->update(['model_id' => $other->id, 'description' => 'ตอบเรื่องกาแฟ', 'enable_web_search' => true]);
+        $this->get(route('marketplace.show', $bot))->assertOk()
+            ->assertSee($other->display_name)->assertDontSee('<i>โมเดล', false)
+            ->assertSee('ตอบเรื่องกาแฟ')->assertSee('Web Search')->assertDontSee('RAG Knowledge Base');
+    }
+
+    public function test_marketplace_page_opens_after_the_owner_account_is_deleted(): void
+    {
+        $bot = $this->oldBot(['is_public' => true, 'is_rentable' => true]);
+        $visitor = $this->sellerOn($this->botPackage());
+        $this->seller->delete();
+
+        $this->actingAs($visitor)->get(route('marketplace.show', $bot))->assertOk()
+            ->assertSee('ไม่ระบุเจ้าของ');
+    }
+
     public function test_seller_cannot_touch_someone_elses_bot(): void
     {
         $bot = $this->oldBot(['owner_id' => $this->sellerOn($this->botPackage())->id]);
@@ -336,7 +395,8 @@ class ChatbotManageBotTest extends TestCase
     {
         $bot = $this->oldBot();
         $this->actingAs($this->seller)->get(route('chatbot.analytics', $bot))->assertOk()
-            ->assertSee('ยังไม่มีข้อมูล')->assertDontSee('98.5%')->assertDontSee('4.5/5');
+            ->assertSee('ยังไม่มีข้อมูล')->assertDontSee('98.5%')->assertDontSee('4.5/5')
+            ->assertSeeInOrder(['กราฟบทสนทนา', 'กราฟการใช้ Token', 'ยังไม่มีข้อมูล Keywords'])->assertDontSee('ดูเป็นตาราง');
 
         $conversation = DB::table('ai_conversations')->insertGetId(['bot_profile_id' => $bot->id, 'user_id' => $this->seller->id, 'started_at' => now()]);
         foreach (['success' => 100, 'error' => 300] as $status => $ms) {
@@ -347,6 +407,106 @@ class ChatbotManageBotTest extends TestCase
         }
 
         $this->get(route('chatbot.analytics', $bot))->assertOk()->assertSee('8,642')->assertSee('200 ms')->assertSee('50.0%');
+    }
+
+    public function test_analytics_counts_only_the_chosen_period(): void
+    {
+        $bot = $this->oldBot();
+        $busy = $this->oldBot(['name' => 'บอทอื่น']);
+        // บทสนทนาแรกเริ่มนานแล้วแต่ยังคุยอยู่ อันที่สองเงียบไปแล้ว อันสุดท้ายเป็นของบอทอื่น
+        foreach ([[$bot, [100 => 1, 60 => 20, 20 => 300, 2 => 4000]], [$bot, [60 => 50000]], [$busy, [1 => 900000]]] as [$owner, $history]) {
+            $conversation = DB::table('ai_conversations')->insertGetId([
+                'bot_profile_id' => $owner->id, 'user_id' => $this->seller->id, 'started_at' => now()->subDays(100), 'total_messages' => 999,
+            ]);
+            foreach ($history as $daysAgo => $tokens) {
+                $at = now()->subDays($daysAgo);
+                DB::table('ai_messages')->insert(['conversation_id' => $conversation, 'role' => 'user', 'content' => 'x', 'created_at' => $at]);
+                DB::table('ai_usage_logs')->insert([
+                    'user_id' => $this->seller->id, 'bot_profile_id' => $owner->id, 'conversation_id' => $conversation, 'total_tokens' => $tokens,
+                    'cost' => $daysAgo / 1000, 'response_time_ms' => $daysAgo * 10, 'status' => $daysAgo === 20 ? 'error' : 'success', 'created_at' => $at,
+                ]);
+            }
+        }
+
+        $expected = [
+            7 => [1, 1, 4000, 0.002, 20, 100],
+            30 => [1, 2, 4300, 0.022, 110, 50],
+            90 => [2, 4, 54320, 0.142, 355, 75],
+        ];
+        $this->actingAs($this->seller);
+        foreach (['?days=7' => 7, '?days=30' => 30, '?days=90' => 90, '' => 30, '?days=365' => 30, '?days=abc' => 30, '?days[]=7' => 30] as $query => $days) {
+            $page = $this->get(route('chatbot.analytics', $bot).$query)->assertOk()
+                ->assertSee('<option value="'.$days.'" selected>', false)->assertSee(number_format($expected[$days][2]));
+            $this->assertEqualsWithDelta($expected[$days], array_values(array_map('floatval', $page->viewData('stats'))), 0.0001, "$query");
+            $this->assertSame(1, substr_count($page->getContent(), ' selected>'));
+        }
+    }
+
+    public function test_analytics_daily_charts_match_the_stored_rows(): void
+    {
+        // 00:30 ของไทยยังเป็นเมื่อวานในเวลา UTC ถ้าแบ่งวันผิดเขตเวลา ตัวเลขจะเลื่อนไปอยู่ผิดวัน
+        $this->travelTo(now()->addDay()->startOfDay()->addMinutes(30));
+        $bot = $this->oldBot();
+        $conversations = [];
+        // [บทสนทนา, กี่วันก่อน, เวลา, tokens] เวลา 00:00:00 กับ 23:59:59 คือขอบของช่วง 7, 30 และ 90 วัน
+        foreach ([
+            ['a', 0, '00:00:00', 10], ['a', 0, '00:10:00', 5], ['b', 0, '00:20:00', 1], ['a', 1, '23:59:59', 20],
+            ['a', 6, '00:00:00', 40], ['a', 7, '23:59:59', 80],
+            ['b', 29, '00:00:00', 160], ['b', 30, '23:59:59', 320],
+            ['c', 89, '00:00:00', 640], ['c', 90, '23:59:59', 1280],
+            ['บอทอื่น', 0, '00:05:00', 99999],
+        ] as [$name, $daysAgo, $time, $tokens]) {
+            $owner = $name === 'บอทอื่น' ? $this->oldBot(['name' => $name]) : $bot;
+            $conversations[$name] ??= DB::table('ai_conversations')->insertGetId(['bot_profile_id' => $owner->id, 'user_id' => $this->seller->id, 'started_at' => now()]);
+            $at = today()->subDays($daysAgo)->setTimeFromTimeString($time);
+            DB::table('ai_messages')->insert(['conversation_id' => $conversations[$name], 'role' => 'user', 'content' => 'x', 'created_at' => $at]);
+            DB::table('ai_usage_logs')->insert([
+                'user_id' => $this->seller->id, 'bot_profile_id' => $owner->id, 'conversation_id' => $conversations[$name], 'total_tokens' => $tokens, 'created_at' => $at,
+            ]);
+        }
+
+        // กี่วันก่อน => [บทสนทนา, tokens] วันอื่นต้องเป็น 0
+        $week = [0 => [2, 16], 1 => [1, 20], 6 => [1, 40]];
+        $month = $week + [7 => [1, 80], 29 => [1, 160]];
+        $quarter = $month + [30 => [1, 320], 89 => [1, 640]];
+
+        foreach ([7 => [$week, 2], 30 => [$month, 2], 90 => [$quarter, 3]] as $days => [$filled, $totalConversations]) {
+            $page = $this->actingAs($this->seller)->get(route('chatbot.analytics', [$bot, 'days' => $days]))->assertOk()
+                ->assertSee('ดูเป็นตาราง')->assertSee('นับทุกวันที่คุย')->assertDontSee('99,999')->assertDontSee('กราฟการใช้ Token</p>', false);
+
+            $expected = [];
+            for ($ago = $days - 1; $ago >= 0; $ago--) {
+                $expected[today()->subDays($ago)->toDateString()] = $filled[$ago] ?? [0, 0];
+            }
+            $daily = $page->viewData('daily');
+            $this->assertSame($expected, $daily->mapWithKeys(fn (array $day) => [$day['date'] => [$day['conversations'], $day['tokens']]])->all(), "$days วัน");
+
+            $stats = $page->viewData('stats');
+            $this->assertSame($totalConversations, $stats['total_conversations']);
+            $this->assertSame((int) $stats['total_tokens'], $daily->sum('tokens'), 'ผลรวมของแท่งต้องเท่ากับยอดด้านบน');
+        }
+    }
+
+    public function test_analytics_top_keywords_are_all_time_and_escaped(): void
+    {
+        $bot = $this->oldBot();
+        $other = $this->oldBot(['name' => 'บอทอื่น']);
+        foreach ([
+            [$bot, '["สวัสดี", "hello"]', 5], [$bot, '["<b>ลด&แถม</b>", "\');alert(1)//"]', 1200], [$bot, '"คำเดียว"', 30], [$bot, 'null', 20], [$bot, '[]', 10],
+            [$bot, '["อันดับหก"]', 4], [$bot, '["ไม่เคยใช้"]', 0], [$other, '["ของบอทอื่น"]', 9999],
+        ] as [$owner, $keywords, $count]) {
+            DB::table('chatbot_keyword_responses')->insert([
+                'bot_profile_id' => $owner->id, 'keywords' => $keywords, 'response_text' => 'x', 'usage_count' => $count, 'last_used_at' => now()->subDays(200),
+            ]);
+        }
+
+        foreach ([7, 90] as $days) {
+            $this->actingAs($this->seller)->get(route('chatbot.analytics', [$bot, 'days' => $days]))->assertOk()
+                ->assertSee('นับสะสมทั้งหมด ไม่เปลี่ยนตามช่วงเวลาที่เลือก')
+                ->assertSeeInOrder(["<b>ลด&แถม</b>, ');alert(1)//", '1,200 ครั้ง', 'คำเดียว', '30 ครั้ง', 'ไม่ได้ระบุคำ', '20 ครั้ง', 'ไม่ได้ระบุคำ', '10 ครั้ง', 'สวัสดี, hello', '5 ครั้ง'])
+                ->assertDontSee('<b>ลด', false)->assertDontSee("');alert(1)", false)
+                ->assertDontSee('อันดับหก')->assertDontSee('ไม่เคยใช้')->assertDontSee('ของบอทอื่น')->assertDontSee('ยังไม่มีข้อมูล Keywords');
+        }
     }
 
     public function test_bot_api_accepts_the_display_name_and_rejects_values_the_table_cannot_hold(): void
@@ -362,6 +522,24 @@ class ChatbotManageBotTest extends TestCase
         $this->putJson("/api/v1/chatbot/bots/$id", ['display_name' => 'ชื่อใหม่', 'top_p' => 0.4])->assertOk()->assertJsonPath('data.display_name', 'ชื่อใหม่');
 
         $this->postJson("/api/v1/chatbot/bots/$id/clone")->assertOk()->assertJsonPath('data.display_name', 'ชื่อใหม่ (Copy)');
+    }
+
+    public function test_a_copied_bot_keeps_its_keywords_but_starts_counting_from_zero(): void
+    {
+        Sanctum::actingAs($this->seller);
+        $bot = $this->oldBot();
+        $original = $bot->keywordResponses()->create([
+            'keywords' => ['เมนู', 'ราคา'], 'match_type' => 'exact', 'response_text' => 'ลาเต้ 60 บาท', 'priority' => 3,
+            'usage_count' => 1200, 'last_used_at' => now()->subHour(),
+        ]);
+
+        $copy = AiBotProfile::findOrFail($this->postJson("/api/v1/chatbot/bots/{$bot->id}/clone")->assertOk()->json('data.id'));
+
+        $keyword = $copy->keywordResponses()->sole();
+        $this->assertSame([['เมนู', 'ราคา'], 'exact', 'ลาเต้ 60 บาท', 3], [$keyword->keywords, $keyword->match_type, $keyword->response_text, $keyword->priority]);
+        $this->assertSame([0, null], [$keyword->usage_count, $keyword->last_used_at]);
+        $this->assertSame(1200, $original->fresh()->usage_count, 'ยอดของบอทต้นฉบับต้องไม่ถูกล้าง');
+        $this->actingAs($this->seller)->get(route('chatbot.analytics', $copy))->assertOk()->assertSee('ยังไม่มีข้อมูล Keywords');
     }
 
     public function test_admin_form_saves_through_the_same_line_storage(): void

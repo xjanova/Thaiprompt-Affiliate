@@ -7,7 +7,7 @@ use Illuminate\Support\Str;
 use Tests\TestCase;
 
 /**
- * แผนที่เมนูของน้อง Eve ต้องครบทุกหน้าของสมาชิก ร้านค้า ไรเดอร์ และตลาดสด
+ * แผนที่เมนูของน้อง Eve ต้องครบทุกหน้าของสมาชิก ร้านค้า ไรเดอร์ และตลาดไทยพร้อม
  *
  * เพิ่มหน้าใหม่ในระบบแล้วเทสต์นี้แดง = เพิ่มบรรทัดใน config/eve_pages.php
  * (หรือใส่ใน NOT_PAGES ถ้าเป็นปลายทางข้อมูล ไม่ใช่หน้าที่คนเปิด)
@@ -21,8 +21,8 @@ class EvePageMapTest extends TestCase
     private const NOT_PAGES = [
         'user.', 'seller.', 'user.line-required', 'user.user-guide.index',
         'gifts.catalog', 'gifts.targets', 'gifts.received', 'gifts.sent', 'gifts.cosmetics',
-        'user.zone-map.chat.threads', 'user.zone-map.admin.members',
-        'user.mlm.settings', 'user.mlm.management.level', 'user.mlm.management.search', 'user.mlm.consumer.children', 'user.mlm.consumer.search',
+        'user.zone-map.chat.threads', 'user.zone-map.admin.members', 'user.zone-map.suggest', 'user.zone-map.report.print', 'user.zone-map.report.csv',
+        'user.mlm.settings', 'user.mlm.plan-team', 'user.mlm.management.level', 'user.mlm.management.search', 'user.mlm.consumer.children', 'user.mlm.consumer.search',
         'user.moderation.reports.index', 'user.moderation.blocks.index', 'user.favorite-riders.lock-options',
         'user.wallet.deposit.bank-qr', 'user.two-factor.generate-authenticator',
         'taladsod.seller.order-alerts', 'taladsod.seller.presence', 'taladsod.login-continue',
@@ -31,10 +31,10 @@ class EvePageMapTest extends TestCase
         'cart.count', 'cart.mini', 'user.zone-map.data', 'user.wallet.withdraw.preview', 'user.wallet.balance-ajax',
         'user.crypto-wallet.prices', 'user.notifications.unread', 'user.notifications.immediate',
         'user.ranks.widget-data', 'user.ranks.id-card.photo', 'user.business-card.photo', 'user.mlm.genealogy-data',
-        'user.fortune-referral.tree-data', 'user.video-coins.balance-ajax', 'user.rider.card.photo', 'user.favorite-riders.data',
+        'user.fortune-referral.tree-data', 'user.video-coins.balance-ajax', 'user.rider.card.photo', 'user.rider.live', 'user.rider-moved', 'user.favorite-riders.data',
         'seller.marketing.cooldown-status', 'seller.wallet.withdraw.preview', 'seller.store.layout.preview',
         'seller.notifications.unread', 'seller.notifications.immediate', 'seller.pos.labels.preview',
-        'taladsod.cart.data', 'taladsod.cart.quote', 'taladsod.seller.orders.poll',
+        'taladsod.cart.data', 'taladsod.cart.quote', 'taladsod.seller.orders.poll', 'qr-barcode.products',
         // หน้าย่อยของฟีเจอร์ที่ยังไม่เปิด — บอกไว้ที่หน้าหลักของฟีเจอร์แล้ว
         'user.tpix.deposit', 'user.tpix.withdrawal', 'user.tpix.transactions', 'user.tpix.send',
         'seller.ai-assistant.settings', 'seller.ai-assistant.conversations', 'seller.ai-assistant.analytics', 'seller.pos.labels.templates.create',
@@ -51,6 +51,7 @@ class EvePageMapTest extends TestCase
                 || ! Str::startsWith($name, self::AREAS)
                 || preg_match('/\{\w+\}/', $route->uri())
                 || str_contains($name, '.api.')
+                || str_contains($route->getActionName(), 'RedirectController') // ลิงก์เก่าที่พาไปหน้าอื่น ไม่ใช่หน้า
                 || Str::startsWith($route->uri(), 'api/')) {
                 continue;
             }

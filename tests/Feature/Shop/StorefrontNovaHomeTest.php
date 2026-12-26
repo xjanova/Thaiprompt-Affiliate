@@ -16,8 +16,8 @@ use Tests\TestCase;
 /**
  * หน้าแรกธีม "โนวา" (ต้องใช้ MySQL)
  *
- * - หน้าแรก (/ และ storefront.index ที่ยังไม่ค้นหา/เลือกหมวด) = ฮีโร่กลางคืน + การ์ดบริการ 8 ใบ
- *   + ดีลเด็ด + หมวดหมู่ภาพชุดใหม่ + มาสคอต — แต่รายการสินค้าทั้งหมด (#products) ของเดิมต้องยังอยู่
+ * - หน้าแรก (/ และ storefront.index ที่ยังไม่ค้นหา/เลือกหมวด) = ช่องค้นหา + ร้าน/ของใกล้บ้าน + ปุ่มลัด 8 ปุ่ม + แบนเนอร์
+ *   + ดีลเด็ด + สินค้า e-commerce + หมวดหมู่ + ร่วมงาน — แต่รายการสินค้าทั้งหมด (#products) ของเดิมต้องยังอยู่
  * - หน้าค้นหา/หมวด ยังเป็นธีม V4 เดิม (แถบหัว V4 ไม่มีฮีโร่)
  */
 #[Group('shop')]
@@ -55,21 +55,43 @@ class StorefrontNovaHomeTest extends TestCase
             $this->assertMatchesRegularExpression('/<body class="tp-root\s+nv-body"/', $html, 'body ต้องมี nv-body ให้การ์ดสินค้า/ร้านเป็นสีโนวา');
             $this->assertStringContainsString('id="nv-hero"', $html, 'ไม่มีฮีโร่ธีมใหม่');
             $this->assertStringContainsString('theme-nova/nova.css', $html);
-            $this->assertStringContainsString('theme-nova/nova.js', $html);
+            $this->assertStringContainsString('theme-nova/home.css', $html);
+            $this->assertStringContainsString('theme-nova/home.js', $html);
             $this->assertStringContainsString('id="nv-svc-grid"', $html, 'ไม่มีการ์ดบริการ');
-            $this->assertStringContainsString('id="nv-guide"', $html, 'ไม่มีมาสคอต');
-            $this->assertStringContainsString(route('taladsod.home'), $html, 'การ์ดตลาดสดต้องลิงก์ไปหน้าจริง');
+            // ตลาดใกล้บ้านมาก่อนแบนเนอร์และสินค้าออนไลน์ (เจ้าของ 2026-12-26)
+            $this->assertTrue(strpos($html, 'id="hm-market"') < strpos($html, 'data-hm-car'), 'ร้านใกล้บ้านต้องอยู่เหนือแบนเนอร์');
+            $this->assertTrue(strpos($html, 'id="hm-market"') < strpos($html, 'id="hm-shop"'));
+            $this->assertStringContainsString('data-hm-near="'.route('taladsod.api.near-me').'"', $html);
+            // ทางเข้าร่วมครบ 3 กลุ่ม + ไม่มีคำการันตีรายได้
+            $this->assertStringContainsString(route('taladsod.landing.rider'), $html);
+            $this->assertStringContainsString(route('taladsod.landing.seller'), $html);
+            $this->assertStringContainsString(e(route('register', ['member_type' => 'business'])), $html);
+            $this->assertStringContainsString('ไม่การันตีรายได้', $html);
+            $this->assertStringContainsString(route('taladsod.home'), $html, 'การ์ดตลาดไทยพร้อมต้องลิงก์ไปหน้าจริง');
             $this->assertStringContainsString('id="nv-cats"', $html, 'ไม่มีแถบหมวดหมู่');
             $this->assertStringContainsString('images/nova/cat/pets.webp', $html, 'หมวดสัตว์เลี้ยงต้องได้ภาพชุดใหม่');
             $this->assertStringContainsString('id="products"', $html, 'รายการสินค้าทั้งหมดของเดิมหาย');
             $this->assertStringContainsString($product->name, $html);
             // เมนูหลักเดียวกับแถบหัวสาธารณะ
-            $this->assertStringContainsString('ตลาดสด', $html);
+            $this->assertStringContainsString('ตลาดไทยพร้อม', $html);
             $this->assertStringContainsString('เป็นไรเดอร์', $html);
             $this->assertStringContainsString('เปิดร้าน', $html);
             // ไม่ซ้อนแถบหัว V4 กับแถบหัวธีมใหม่
             $this->assertStringNotContainsString('tp-ph-desk', $html, 'แถบหัว V4 ซ้อนมาด้วย');
         }
+    }
+
+    public function test_shop_picks_skip_demo_pictures_and_perks_show_only_what_is_active(): void
+    {
+        [$seller, $store] = $this->makeSellerWithStore();
+        $real = $this->makeProduct($seller, $store, ['name' => 'สินค้ามีรูปจริง', 'main_image_url' => '/images/taladsod/fried-egg.webp']);
+        $demo = $this->makeProduct($seller, $store, ['name' => 'สินค้ารูปตัวอย่าง', 'main_image_url' => 'https://via.placeholder.com/300']);
+
+        $html = $this->get('/')->assertOk()->getContent();
+        $picks = strstr(strstr($html, 'id="hm-shop"'), 'id="products"', true);
+        $this->assertStringContainsString($real->name, $picks);
+        $this->assertStringNotContainsString($demo->name, $picks, 'สินค้ารูปตัวอย่างต้องไม่ขึ้นแถวแนะนำ');
+        $this->assertStringNotContainsString('คูปองที่ใช้ได้', $html, 'ไม่มีคูปองเปิดใช้ ห้ามโฆษณา');
     }
 
     public function test_fortune_goes_to_the_juntra_website(): void
@@ -112,6 +134,8 @@ class StorefrontNovaHomeTest extends TestCase
         $html = $this->get(route('storefront.index', ['search' => 'ทดสอบ']))->assertOk()->getContent();
 
         $this->assertStringNotContainsString('id="nv-hero"', $html, 'หน้าค้นหาไม่มีฮีโร่');
+        $this->assertStringNotContainsString('theme-nova/home.js', $html, 'หน้าค้นหาไม่โหลดของหน้าแรก');
+        $this->assertStringNotContainsString('id="hm-market"', $html);
         $this->assertStringContainsString('nv-nav--solid', $html, 'หน้าค้นหาต้องใช้แถบหัวโนวาแบบทึบ');
         $this->assertStringContainsString('theme-nova/nova.css', $html, 'แถบหัวโนวาต้องโหลด nova.css เอง');
         $this->assertMatchesRegularExpression('/<body class="[^"]*\bnv-body\b/', $html);
@@ -183,12 +207,15 @@ class StorefrontNovaHomeTest extends TestCase
     public function test_nova_assets_are_shipped(): void
     {
         $files = [
-            'theme-nova/nova.css', 'theme-nova/nova.js', 'theme-nova/nova-tw.css', 'images/nova/hero-temple.webp',
+            'theme-nova/nova.css', 'theme-nova/home.css', 'theme-nova/home.js', 'theme-nova/nova-tw.css', 'images/nova/hero-temple.webp',
             'images/nova/mascot/welcome.webp', 'images/nova/mascot/present.webp', 'images/nova/mascot/face.webp',
             'images/nova/brand/kanok-gold.webp', 'images/nova/brand/tabbar-kanok-arch.webp', 'images/nova/brand/tabbar-kanok-medallion.webp',
         ];
         foreach (['shop', 'market', 'cart', 'rider', 'store', 'fortune', 'earn'] as $svc) {
             $files[] = "images/nova/svc/{$svc}.webp";
+        }
+        foreach (['market', 'shop', 'reward', 'partner', 'rider', 'store'] as $banner) {
+            array_push($files, "images/nova/home/{$banner}.webp", "images/nova/home/{$banner}-m.webp", "images/nova/home/{$banner}.mp4");
         }
         foreach (['electronics', 'fashion', 'beauty', 'home', 'sports', 'books', 'toys', 'food', 'health', 'pets', 'amulet', 'wallet'] as $cat) {
             $files[] = "images/nova/cat/{$cat}.webp";

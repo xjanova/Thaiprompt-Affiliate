@@ -15,7 +15,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 
 /**
- * ตะกร้า + ชำระเงินตลาดสด (หน้าเว็บ — ใช้ session login)
+ * ตะกร้า + ชำระเงินตลาดไทยพร้อม (หน้าเว็บ — ใช้ session login)
  *
  * ตรรกะทั้งหมดอยู่ใน FreshMarketCartService / FreshMarketService (ชุดเดียวกับแอป)
  * - คำขอแบบ AJAX (Accept: application/json) → ตอบ JSON {success, message, code?, data}

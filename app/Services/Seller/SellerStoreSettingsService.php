@@ -2,7 +2,6 @@
 
 namespace App\Services\Seller;
 
-use App\Models\AccountingActivityLog;
 use App\Models\FreshMarketSeller;
 use App\Models\User;
 use App\Models\VendorStore;
@@ -10,6 +9,8 @@ use App\Services\DeliveryFeeCalculator;
 use App\Services\ImageUploadService;
 use App\Services\ShippingService;
 use App\Services\Shop\ShopPresenter;
+use App\Services\Shop\StoreVatRequestService;
+use App\Support\Shop\ShopVatNote;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -30,7 +31,7 @@ class SellerStoreSettingsService
     /** ยอดเงินสูงสุดที่รับ (คอลัมน์ decimal(10,2)) */
     private const MAX_AMOUNT = 10000000;
 
-    /** โฟลเดอร์รูปร้านอาหาร/ตลาดสด (public disk) — ลบไฟล์เก่าได้เฉพาะในโฟลเดอร์นี้ */
+    /** โฟลเดอร์รูปร้านอาหาร/ตลาดไทยพร้อม (public disk) — ลบไฟล์เก่าได้เฉพาะในโฟลเดอร์นี้ */
     private const FOOD_SHOP_IMAGE_DIR = 'fresh-market/shops';
 
     /** ช่องที่แก้จากแอปได้ (อื่นๆ เช่น สีร้าน/เลย์เอาต์ อยู่บนเว็บ) */
@@ -45,7 +46,7 @@ class SellerStoreSettingsService
         'enable_cod', 'enable_reviews',
         'rider_delivery_enabled', 'pickup_address', 'pickup_latitude', 'pickup_longitude',
         'store_pickup_enabled',  // 🏪 รับที่ร้าน
-        'vat_registered',
+        // ไม่มี vat_registered: เปิดได้ทางคำขอที่แอดมินอนุมัติเท่านั้น (StoreVatRequestService)
         // 🕘 (2026-11-19) พักร้าน + เวลาเปิด-ปิด
         'accepting_orders', 'opening_hours', 'closed_message',
     ];
@@ -234,14 +235,8 @@ class SellerStoreSettingsService
             $errors['weight_first_kg_fee'] = 'กรุณากรอกค่าส่งกิโลแรกด้วย (ว่างทั้งสองช่อง = ใช้อัตรามาตรฐานระบบ)';
         }
 
-        $vatOn = array_key_exists('vat_registered', $data) ? (bool) $data['vat_registered'] : (bool) $store->vat_registered;
-        // ตรวจเฉพาะเมื่อส่งสถานะ VAT หรือเลขภาษีมา (ไม่บล็อกการแก้ช่องอื่นของร้านที่ข้อมูลเก่าไม่ครบ)
-        if ($vatOn && (array_key_exists('vat_registered', $data) || array_key_exists('tax_id', $data))) {
-            $taxId = array_key_exists('tax_id', $data) ? $data['tax_id'] : $store->tax_id;
-            if (strlen((string) preg_replace('/\D/', '', (string) $taxId)) !== 13) {
-                $errors['tax_id'] = 'ร้านที่จดทะเบียน VAT ต้องกรอกเลขประจำตัวผู้เสียภาษี 13 หลัก';
-            }
-        }
+        // 🧾 เปิด/ปิด VAT เองไม่ได้ และเลขผู้เสียภาษีของร้านที่ยืนยันแล้วถูกล็อก (แอปรุ่นเก่ายังส่งช่องนี้มา)
+        $errors += StoreVatRequestService::sellerEditErrors($store, $data);
 
         return $errors;
     }
@@ -262,7 +257,7 @@ class SellerStoreSettingsService
             $data['closed_message'] = trim($data['closed_message']) === '' ? null : trim($data['closed_message']);
         }
 
-        foreach (['enable_cod', 'enable_reviews', 'rider_delivery_enabled', 'store_pickup_enabled', 'vat_registered', 'accepting_orders'] as $flag) {
+        foreach (['enable_cod', 'enable_reviews', 'rider_delivery_enabled', 'store_pickup_enabled', 'accepting_orders'] as $flag) {
             if (array_key_exists($flag, $data)) {
                 $data[$flag] = (bool) $data[$flag];
             }
@@ -289,9 +284,11 @@ class SellerStoreSettingsService
             }
         }
 
-        return DB::transaction(function () use ($user, $store, $data, $ip) {
+        return DB::transaction(function () use ($store, $data) {
             $locked = VendorStore::whereKey($store->id)->lockForUpdate()->firstOrFail();
-            $oldVat = (bool) $locked->vat_registered;
+            if ($locked->vat_registered) {
+                unset($data['tax_id']); // ล็อกหลังแอดมินยืนยัน VAT
+            }
 
             // เปลี่ยนชื่อร้าน → slug ใหม่ที่ไม่ซ้ำ (SELLER-18)
             if (array_key_exists('store_name', $data) && $data['store_name'] !== $locked->store_name) {
@@ -299,24 +296,6 @@ class SellerStoreSettingsService
             }
 
             $locked->update($data);
-
-            // บันทึกประวัติการเปลี่ยนสถานะ VAT (กระทบเงินที่ร้านได้รับทุกออเดอร์หลังจากนี้) — ตรงกับเว็บ
-            if (array_key_exists('vat_registered', $data) && $oldVat !== (bool) $data['vat_registered']) {
-                try {
-                    AccountingActivityLog::create([
-                        'user_id' => $user->id,
-                        'loggable_type' => VendorStore::class,
-                        'loggable_id' => $locked->id,
-                        'action' => 'store.vat_registered_changed',
-                        'description' => 'ร้านเปลี่ยนสถานะจดทะเบียน VAT (แอป): '.($oldVat ? 'จด' : 'ไม่จด').' → '.($data['vat_registered'] ? 'จด' : 'ไม่จด'),
-                        'old_values' => ['vat_registered' => $oldVat],
-                        'new_values' => ['vat_registered' => (bool) $data['vat_registered'], 'tax_id' => $locked->tax_id],
-                        'ip_address' => $ip,
-                    ]);
-                } catch (\Throwable $e) {
-                    Log::warning('Store VAT change audit log failed (app)', ['store_id' => $locked->id, 'error' => $e->getMessage()]);
-                }
-            }
 
             return $locked->fresh();
         });
@@ -361,7 +340,7 @@ class SellerStoreSettingsService
     }
 
     /**
-     * กติการูปร้านอาหาร/ตลาดสด — แอปและเว็บใช้ช่องเดียวกัน (shop_image)
+     * กติการูปร้านอาหาร/ตลาดไทยพร้อม — แอปและเว็บใช้ช่องเดียวกัน (shop_image)
      *
      * @return array<string, string>
      */
@@ -420,7 +399,7 @@ class SellerStoreSettingsService
     }
 
     /**
-     * ตั้งรูปร้านอาหาร/ตลาดสด 1 รูป (แปลง WebP) แล้วลบไฟล์เดิมหลังบันทึกสำเร็จเท่านั้น
+     * ตั้งรูปร้านอาหาร/ตลาดไทยพร้อม 1 รูป (แปลง WebP) แล้วลบไฟล์เดิมหลังบันทึกสำเร็จเท่านั้น
      *
      * เก็บเป็น /storage/... เหมือนรูปเมนู (เว็บใช้เป็น src ตรงๆ · แอปเติมโดเมนให้)
      * ล็อกแถวร้านก่อนอ่านรูปเดิม — อัปโหลดพร้อมกันสองเครื่อง ไฟล์ของรอบก่อนถูกลบ ไม่ค้างบนดิสก์
@@ -467,6 +446,7 @@ class SellerStoreSettingsService
      */
     public function present(VendorStore $store): array
     {
+        $vat = app(StoreVatRequestService::class)->stateFor($store);
 
         return [
             'id' => (int) $store->id,
@@ -502,8 +482,14 @@ class SellerStoreSettingsService
             'pickup_longitude' => $store->pickup_longitude !== null ? (float) $store->pickup_longitude : null,
             'has_pickup_location' => $store->hasPickupLocation(),
             'vat_registered' => (bool) $store->vat_registered,
-            // VAT ผู้ซื้อเปิด = ลูกค้าจ่าย VAT บวกเพิ่ม ไม่ถอดจากเงินร้าน (แอปใช้เลือกข้อความอธิบายสวิตช์ VAT)
+            // approved | pending | rejected | none — ส่งคำขอได้บนเว็บ
+            'vat_status' => $vat['status'],
+            'vat_reject_reason' => $vat['request']?->reject_reason,
+            // true = VAT ของร้านที่จดรวมอยู่ในราคาที่ลูกค้าจ่าย ไม่ถอดจากเงินร้าน (แอปรุ่นเก่าใช้เลือกข้อความอธิบายสวิตช์ VAT)
             'buyer_vat_enabled' => $this->buyerVatEnabled(),
+            // ข้อความใต้สวิตช์ VAT เมื่อเปิด/ปิด
+            'vat_on_note' => implode(' — ', ShopVatNote::for(true)),
+            'vat_off_note' => ShopVatNote::for(false)['note'],
             'accepting_orders' => $store->accepting_orders !== false,
             'opening_hours' => \App\Support\Shop\StoreHours::normalize($store->opening_hours),
             'closed_message' => $store->closed_message,

@@ -10,7 +10,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 /**
- * FreshMarketListing - รายการสินค้าในตลาดสด
+ * FreshMarketListing - รายการสินค้าในตลาดไทยพร้อม
  *
  * @property int $id
  * @property int $seller_id
@@ -260,18 +260,21 @@ class FreshMarketListing extends Model
     /**
      * Scope: ค้นหาสินค้าใกล้พิกัด (Haversine formula) ตาม "ตำแหน่งร้านตอนนี้"
      *
-     * - ร้านประจำที่: พิกัดสินค้า (ไม่มี = พิกัดร้าน) ตามเดิม
+     * - ร้านประจำที่: พิกัดร้าน (ร้านไม่ได้ปักหมุด = พิกัดสินค้า) — จุดเดียวกับที่ไรเดอร์ไปรับของ (pickupPoint)
+     *   พิกัดสินค้าคัดลอกจากร้านตอนลงขาย ร้านย้ายหมุดแล้วค่าเดิมค้าง จึงห้ามใช้ก่อนพิกัดร้าน (2026-12-26)
      * - ร้านเคลื่อนที่ (รถเข็น/ตลาดนัด) ที่เปิดอยู่: ตำแหน่งปัจจุบันของร้าน
      * - ร้านเคลื่อนที่ที่ปิดอยู่: ไม่มีตำแหน่ง → ไม่โผล่ในผลค้นหาใกล้ฉัน (ไม่เปิดเผยจุดล่าสุด/ที่อยู่บ้าน)
      *   แต่ยังเห็นในค้นหาด้วยคำ/หมวดหมู่ และหน้าร้าน (แสดงว่า "ปิดอยู่")
      * - ร้านที่เปิดอยู่ขึ้นก่อน แล้วเรียงตามระยะทาง
      *
-     * เพิ่มคอลัมน์: distance_km, shop_latitude, shop_longitude, shop_is_open (1|0)
+     * เพิ่มคอลัมน์: distance_km, shop_latitude, shop_longitude, shop_is_open (1|0), promo_tier, promo_order (ดู scopeSortNearby)
      * ใช้ join กับตารางย่อยที่ตั้งชื่อคอลัมน์ขึ้นต้น fm_shop_ → ไม่ชนชื่อ created_at/id/latitude ของสินค้า
      */
     public function scopeNearby($query, float $lat, float $lng, float $radiusKm = 10)
     {
         $table = $query->getModel()->getTable();
+
+        [$tierSql, $tierBindings] = FreshMarketSeller::promoTierSql();
 
         $shops = DB::table('fresh_market_sellers')
             ->select([
@@ -286,11 +289,13 @@ class FreshMarketListing extends Model
                 'CASE WHEN is_open = 1 AND (closes_at IS NULL OR closes_at > ?) AND '
                     .\App\Support\Shop\StoreHours::openNowSql('opening_hours').' THEN 1 ELSE 0 END AS fm_shop_open',
                 [now()->toDateTimeString()]
-            );
+            )
+            ->selectRaw($tierSql, $tierBindings)
+            ->selectRaw('CASE WHEN COALESCE(latitude, 0) <> 0 AND COALESCE(longitude, 0) <> 0 THEN 1 ELSE 0 END AS fm_shop_pinned');
 
         $effective = fn (string $current, string $fixed, string $listingColumn) => 'CASE WHEN fm_shop.fm_shop_mobile = 1 '
             ."THEN (CASE WHEN fm_shop.fm_shop_open = 1 THEN fm_shop.{$current} ELSE NULL END) "
-            ."ELSE COALESCE({$table}.{$listingColumn}, fm_shop.{$fixed}) END";
+            ."WHEN fm_shop.fm_shop_pinned = 1 THEN fm_shop.{$fixed} ELSE {$table}.{$listingColumn} END";
 
         $effLat = $effective('fm_shop_cur_lat', 'fm_shop_lat', 'latitude');
         $effLng = $effective('fm_shop_cur_lng', 'fm_shop_lng', 'longitude');
@@ -300,7 +305,7 @@ class FreshMarketListing extends Model
         $allColumns = $query->getQuery()->columns === null ? "{$table}.*, " : '';
 
         return $query->joinSub($shops, 'fm_shop', 'fm_shop.fm_shop_id', '=', "{$table}.seller_id")
-            ->selectRaw("{$allColumns}({$effLat}) AS shop_latitude, ({$effLng}) AS shop_longitude, fm_shop.fm_shop_open AS shop_is_open, (
+            ->selectRaw("{$allColumns}({$effLat}) AS shop_latitude, ({$effLng}) AS shop_longitude, fm_shop.fm_shop_open AS shop_is_open, fm_shop.promo_tier, fm_shop.promo_order, (
                 6371 * acos(LEAST(1, GREATEST(-1,
                     cos(radians(?)) * cos(radians({$effLat}))
                     * cos(radians({$effLng}) - radians(?))
@@ -310,6 +315,34 @@ class FreshMarketListing extends Model
             ->having('distance_km', '<=', $radiusKm)
             ->orderByDesc('shop_is_open')
             ->orderBy('distance_km');
+    }
+
+    /**
+     * Scope: เรียงผลค้นหาใกล้ฉันใหม่ (ใช้ต่อจาก scopeNearby เท่านั้น)
+     *
+     * ร้านที่เปิดอยู่ขึ้นก่อนเสมอ (สั่งได้จริง) แล้วตามที่เลือก · เท่ากัน = ใกล้กว่าขึ้นก่อน
+     * recommended = โฆษณา → แอดมินเลือก → ดาวเยอะ → ใกล้สุด (ต้องแสดงป้ายจาก FreshMarketSeller::recommendation())
+     *
+     * scopeNearby เรียงตามระยะไว้แล้ว ถ้าแค่ต่อ orderBy('price') ราคาจะไม่มีผลเลย จึงต้องล้างลำดับเดิมก่อน
+     */
+    public function scopeSortNearby($query, ?string $sort)
+    {
+        $table = $query->getModel()->getTable();
+        $order = match ($sort) {
+            'recommended' => [['promo_tier', 'asc'], ['promo_order', 'asc']],
+            'price_asc' => [[$table.'.price', 'asc']],
+            'price_desc' => [[$table.'.price', 'desc']],
+            'newest' => [[$table.'.created_at', 'desc']],
+            'popular' => [[$table.'.order_count', 'desc']],
+            default => [],
+        };
+
+        $query->reorder()->orderByDesc('shop_is_open');
+        foreach ($order as [$column, $direction]) {
+            $query->orderBy($column, $direction);
+        }
+
+        return $query->orderBy('distance_km');
     }
 
     /**
@@ -339,9 +372,14 @@ class FreshMarketListing extends Model
             ];
         }
 
+        // ร้านประจำที่: หมุดร้านก่อน (จุดที่ไรเดอร์ไปรับของ) ร้านไม่ได้ปักหมุด = พิกัดสินค้า
+        if ($seller?->hasPickupLocation()) {
+            return ['latitude' => (float) $seller->latitude, 'longitude' => (float) $seller->longitude];
+        }
+
         return [
-            'latitude' => $this->latitude !== null ? (float) $this->latitude : ($seller?->latitude !== null ? (float) $seller->latitude : null),
-            'longitude' => $this->longitude !== null ? (float) $this->longitude : ($seller?->longitude !== null ? (float) $seller->longitude : null),
+            'latitude' => $this->latitude !== null ? (float) $this->latitude : null,
+            'longitude' => $this->longitude !== null ? (float) $this->longitude : null,
         ];
     }
 

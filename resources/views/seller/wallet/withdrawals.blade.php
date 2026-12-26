@@ -70,7 +70,7 @@
                             @php $wc = $wStatusColor[$withdrawal->status] ?? '#9a8f7c'; @endphp
                             <tr style="border-top:1px solid color-mix(in srgb, var(--ink2) 13%, transparent);">
                                 <td style="padding:15px 20px;">
-                                    <p style="font-weight:700; color:var(--ink); margin:0; font-size:13.5px;">{{ $withdrawal->request_id }}</p>
+                                    <p style="font-weight:700; color:var(--ink); margin:0; font-size:13.5px;">{{ $withdrawal->request_id }} · {{ $withdrawal->wallet_label }}</p>
                                     @if($withdrawal->user_note)<p style="font-size:11.5px; color:var(--ink2); margin:3px 0 0;">{{ Str::limit($withdrawal->user_note, 30) }}</p>@endif
                                 </td>
                                 <td style="padding:15px 20px;">
@@ -96,6 +96,7 @@
                                 </td>
                                 <td style="padding:15px 20px; text-align:center;" @if($loop->first) data-tour="shop.withdrawals.status" @endif>
                                     <span class="tp-pill" style="background:color-mix(in srgb, {{ $wc }} 18%, transparent); color:{{ $wc }}; font-size:11px; font-weight:700;">{{ $withdrawal->status_label }}</span>
+                                    @if($withdrawal->payout_date && in_array($withdrawal->status, ['pending', 'processing', 'approved'], true))<p style="font-size:11px; color:var(--ink2); margin:4px 0 0;">รอบโอน{{ $withdrawal->payout_date_text }}</p>@endif
                                     @if($withdrawal->status === 'rejected' && $withdrawal->rejection_reason)<p style="font-size:11px; color:#d9534f; margin:4px 0 0;">{{ Str::limit($withdrawal->rejection_reason, 30) }}</p>@endif
                                 </td>
                                 <td style="padding:15px 20px; text-align:center;">

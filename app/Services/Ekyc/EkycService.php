@@ -274,6 +274,15 @@ class EkycService
             throw EkycException::alreadyVerified();
         }
 
+        // แอดมินปิด AI eKYC → ไม่เริ่มรอบใหม่ (รอบที่ทำค้างอยู่ยังส่งต่อจนจบได้ · เคสที่รอตรวจยังได้ผลตามปกติ)
+        if (! EkycGate::aiEnabled()) {
+            throw match (true) {
+                $this->hasProcessingSession($user) => EkycException::processing(),
+                $this->hasPendingEkycReview($user) => EkycException::pendingReview(),
+                default => EkycException::disabled(),
+            };
+        }
+
         $version = is_string($consentVersion) ? trim($consentVersion) : '';
         if (! self::isAccepted($consent) || $version === '' || ! preg_match('/^[\w.\-]{1,20}$/', $version)) {
             throw EkycException::consentRequired();
@@ -2138,7 +2147,7 @@ class EkycService
         }
 
         [$title, $message] = match ($decision) {
-            'approved' => ['ยืนยันตัวตนสำเร็จ', 'บัญชีของคุณได้รับป้าย "ยืนยันตัวตนแล้ว" ถอนเงินออกจากกระเป๋า รับงานไรเดอร์ และเปิดร้านออนไลน์ได้แล้ว'],
+            'approved' => ['ยืนยันตัวตนสำเร็จ', 'บัญชีของคุณได้รับป้าย "ยืนยันตัวตนแล้ว" ถอนเงินออกจากกระเป๋า รับงานไรเดอร์ และเปิดร้าน e-commerce ได้แล้ว'],
             'rejected' => ['การยืนยันตัวตนไม่ผ่าน', 'เจ้าหน้าที่ไม่อนุมัติการยืนยันตัวตน'.($note ? ' เหตุผล: '.$note : '').' กรุณาติดต่อทีมงานหากมีข้อสงสัย'],
             default => ['ขอให้ยืนยันตัวตนอีกครั้ง', 'เจ้าหน้าที่ขอให้ถ่ายบัตรและใบหน้าใหม่'.($note ? ' ('.$note.')' : '').' ใช้เวลาประมาณ 1 นาที'],
         };

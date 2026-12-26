@@ -27,6 +27,7 @@ class PaymentMethod extends Model
         'qr_code',
         'metadata',
         'notes',
+        'wallet_types',
         // 🔒 (2026-12-21) is_verified / verified_at / verification_* / verified_by / rejection_reason
         //    ห้ามอยู่ใน $fillable — สถานะการยืนยันเขียนได้จาก PayoutAccountVerificationService (แอดมิน) เท่านั้น
         //    เดิม is_verified อยู่ในนี้ = ถ้ามี controller ไหนส่ง input ทั้งก้อนเข้า create()/update() ลูกค้ารับรองบัญชีตัวเองได้
@@ -37,6 +38,7 @@ class PaymentMethod extends Model
         'is_active' => 'boolean',
         'is_verified' => 'boolean',
         'metadata' => 'array',
+        'wallet_types' => 'array',
         'verified_at' => 'datetime',
         'verification_submitted_at' => 'datetime',
         'rejected_at' => 'datetime',
@@ -109,6 +111,33 @@ class PaymentMethod extends Model
                 app(\App\Services\PayoutAccountVerificationService::class)->deleteProofFile($stale);
             }
         });
+    }
+
+    /**
+     * ใช้รับเงินจากกระเป๋านี้ได้ไหม (wallet_types ว่าง = ใช้บัญชีเดียวกันทุกกระเป๋า)
+     */
+    public function allowsWallet(string $walletType): bool
+    {
+        return empty($this->wallet_types) || in_array($walletType, $this->wallet_types, true);
+    }
+
+    /**
+     * ค่าที่ผู้ใช้เลือก → ค่าที่เก็บ: ติ๊ก "ใช้บัญชีเดียวกันทั้งหมด" ไม่เลือกเลย หรือเลือกครบทุกใบ = null
+     *
+     * @return array<int, string>|null
+     */
+    public static function walletTypesFrom(bool $all, mixed $types): ?array
+    {
+        $picked = array_values(array_intersect(Wallet::TYPES, is_array($types) ? $types : []));
+
+        return $all || $picked === [] || count($picked) === count(Wallet::TYPES) ? null : $picked;
+    }
+
+    public function getWalletTypesLabelAttribute(): string
+    {
+        return empty($this->wallet_types)
+            ? 'ทุกกระเป๋า'
+            : implode(' · ', array_map(fn (string $type) => Wallet::typeLabel($type), $this->wallet_types));
     }
 
     /**

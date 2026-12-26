@@ -71,7 +71,7 @@ class MemberPagesNovaShellTest extends TestCase
     }
 
     /**
-     * GET route ฝั่งสมาชิกที่ไม่มีพารามิเตอร์ (user/*, ตลาดสด, คำสั่งซื้อร้านค้า)
+     * GET route ฝั่งสมาชิกที่ไม่มีพารามิเตอร์ (user/*, ตลาดไทยพร้อม, คำสั่งซื้อร้านค้า)
      *
      * @return list<string>
      */

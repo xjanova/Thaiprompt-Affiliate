@@ -156,7 +156,7 @@ class MlmAdminOverviewService
             ->pluck('member_code', 'user_id');
 
         // กระเป๋าที่ไม่ใช่ active = รับเงินไม่ได้ (กติกาเดียวกับ GpSplitService::canReceive ตอนแบ่งจริง)
-        $walletStatus = $ids === [] ? collect() : Wallet::query()
+        $walletStatus = $ids === [] ? collect() : Wallet::personal()
             ->whereIn('user_id', $ids)
             ->pluck('status', 'user_id');
 

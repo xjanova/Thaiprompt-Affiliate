@@ -28,7 +28,7 @@ use Tests\Feature\Money\MoneyTestCase;
  * 🔔 (2026-10-16) ปิดช่องโหว่ push ข้อ 5 (ต้องใช้ MySQL)
  *
  * 1. ร้านช้อปได้รีวิวสินค้า / ดาวร้าน → push ผู้ขาย (ครั้งเดียว)
- * 2. ร้านตลาดสดได้ดาวจากผู้ซื้อ → push ร้าน (ครั้งเดียว)
+ * 2. ร้านตลาดไทยพร้อมได้ดาวจากผู้ซื้อ → push ร้าน (ครั้งเดียว)
  * 3. ค่าส่ง (+ โบนัสจากร้าน) เข้าวอลเลตไรเดอร์ → push ไรเดอร์ (ครั้งเดียว) · COD ที่หักเงินไรเดอร์ไม่แจ้ง "เงินเข้า"
  * 4. จองบริการ: LINE push ให้ผู้ให้บริการปิดเป็นค่าเริ่มต้น (โควต้า 300/เดือน) — push แอปยังไปครบ
  *
@@ -91,13 +91,13 @@ class PushSellerReviewRiderEarningTest extends MoneyTestCase
         $this->assertSame(1, Notification::where('user_id', $seller->id)->where('type', 'seller_review')->count());
     }
 
-    // ───────────────────────── 2. ตลาดสด ─────────────────────────
+    // ───────────────────────── 2. ตลาดไทยพร้อม ─────────────────────────
 
     public function test_fresh_market_review_pushes_seller_once(): void
     {
         FreshMarketSetting::clearCache();
         FreshMarketSetting::create([
-            'brand_name' => 'ตลาดสดทดสอบ',
+            'brand_name' => 'ตลาดไทยพร้อมทดสอบ',
             'platform_fee_percentage' => 10,
             'fee_mode' => 'percentage',
             'escrow_enabled' => true,
@@ -162,8 +162,8 @@ class PushSellerReviewRiderEarningTest extends MoneyTestCase
         $this->assertFalse($earnings->settle($job->fresh()), 'เคลียร์ซ้ำต้องไม่เครดิต/แจ้งซ้ำ');
 
         // ค่าส่ง 32 + โบนัสจากร้าน 15 = 47
-        $this->assertEqualsWithDelta(47.0, $this->walletBalance($rider->user), 0.001);
-        $this->assertPushedTo($riderToken, 'ค่าส่ง ฿47.00 เข้ากระเป๋าแล้ว');
+        $this->assertEqualsWithDelta(47.0, $this->riderBalance($rider->user), 0.001);
+        $this->assertPushedTo($riderToken, 'ค่าส่ง ฿47.00 เข้ากระเป๋าไรเดอร์แล้ว');
 
         $n = Notification::where('user_id', $rider->user_id)->where('type', 'rider_earning')->sole();
         $this->assertStringContainsString('โบนัสจากร้าน ฿15.00', $n->message);
@@ -178,7 +178,7 @@ class PushSellerReviewRiderEarningTest extends MoneyTestCase
         $this->assertFalse(app(RiderEarningService::class)->settle($job));
 
         $this->assertNotNull($job->fresh()->cod_settled_at);
-        $this->assertSame(0, $this->pushCount($riderToken, 'เข้ากระเป๋าแล้ว'));
+        $this->assertSame(0, $this->pushCount($riderToken, 'เข้ากระเป๋าไรเดอร์แล้ว'));
         $this->assertSame(0, Notification::where('user_id', $rider->user_id)->where('type', 'rider_earning')->count());
     }
 
@@ -189,8 +189,8 @@ class PushSellerReviewRiderEarningTest extends MoneyTestCase
         $riderToken = $this->device($rider->user);
 
         $this->assertTrue(app(RiderEarningService::class)->settle($job, false));
-        $this->assertEqualsWithDelta(32.0, $this->walletBalance($rider->user), 0.001);
-        $this->assertSame(0, $this->pushCount($riderToken, 'เข้ากระเป๋าแล้ว'));
+        $this->assertEqualsWithDelta(32.0, $this->riderBalance($rider->user), 0.001);
+        $this->assertSame(0, $this->pushCount($riderToken, 'เข้ากระเป๋าไรเดอร์แล้ว'));
     }
 
     // ───────────────────────── 4. จองบริการ: LINE push ─────────────────────────
@@ -230,7 +230,8 @@ class PushSellerReviewRiderEarningTest extends MoneyTestCase
             'delivery_method' => 'rider',
         ]);
 
-        $user = $this->makeUser('ไรเดอร์', $walletBalance);
+        $user = $this->makeUser('ไรเดอร์');
+        $this->setRiderBalance($user, $walletBalance);
         $rider = new Rider;
         $rider->forceFill([
             'user_id' => $user->id,

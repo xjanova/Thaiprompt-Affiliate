@@ -1,0 +1,115 @@
+/* =====================================================================
+   ป้ายบนแดชบอร์ด — ชวนเข้าห้องเรียน (.nvm-pb-learn) + แนะนำเครื่องมือ (.nvm-pb-tools)
+   ใช้กับ components/nova/learn-banner + tools-banner · ทุกคลาสขึ้นต้นด้วย nvm-pb
+   สีกรมท่าทองคงที่ทั้งโหมดสว่างและมืด · ไม่พึ่งตัวแปรของธีม จึงวางใน layout ไหนก็ได้
+   ขนาดปรับตามกล่องที่วาง (container query) ไม่ใช่ตามหน้าจอ
+   ===================================================================== */
+.nvm-pb { container-type: inline-size; min-width: 0; font-family: 'Anuphan', 'Noto Sans Thai', system-ui, sans-serif; }
+.nvm-pb section { position: relative; isolation: isolate; color: #f3ecda; border-radius: 26px; }
+.nvm-pb a { text-decoration: none; }
+
+/* ── พื้นหลัง ─────────────────────────────────────────── */
+.nvm-pb__bg { position: absolute; inset: 0; z-index: -1; overflow: hidden; border-radius: inherit; background: #070d20; box-shadow: 0 26px 50px -30px rgba(7, 13, 32, .85); }
+.nvm-pb__bg::after { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 1px rgba(245, 210, 127, .38); }
+.nvm-pb__bg > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 60% 45%; animation: nvm-pb-drift 24s ease-in-out infinite alternate; }
+.nvm-pb-learn .nvm-pb__bg::before { content: ""; position: absolute; inset: 0; z-index: 1; background: linear-gradient(94deg, rgba(7, 13, 32, .96) 0%, rgba(9, 19, 46, .88) 44%, rgba(9, 19, 46, .34) 78%, rgba(7, 13, 32, .3) 100%); }
+.nvm-pb-tools .nvm-pb__bg { background: radial-gradient(620px 320px at 14% 60%, rgba(212, 166, 74, .3), transparent 70%), linear-gradient(115deg, #132552 0%, #0d1b3d 46%, #070d20 100%); }
+.nvm-pb__rays { position: absolute; left: 13%; top: 62%; width: 900px; height: 900px; margin: -450px 0 0 -450px; background: repeating-conic-gradient(rgba(245, 210, 127, .1) 0 7deg, transparent 7deg 18deg); -webkit-mask-image: radial-gradient(circle, #000 12%, transparent 62%); mask-image: radial-gradient(circle, #000 12%, transparent 62%); animation: nvm-pb-spin 90s linear infinite; }
+.nvm-pb__shine { position: absolute; top: -20%; bottom: -20%; left: -40%; z-index: 2; width: 22%; background: linear-gradient(90deg, transparent, rgba(255, 236, 184, .2), transparent); transform: skewX(-18deg); animation: nvm-pb-shine 9s ease-in-out infinite; }
+
+/* ── ข้อความ ─────────────────────────────────────────── */
+.nvm-pb__txt { min-width: 0; }
+.nvm-pb__eyebrow { display: inline-flex; align-items: center; gap: 10px; font-size: 13px; font-weight: 600; color: #f5d27f; }
+.nvm-pb__eyebrow em { padding: 2px 10px; border-radius: 999px; font-style: normal; font-size: 11.5px; font-weight: 700; color: #1a1405; background: linear-gradient(180deg, #fbe3a8, #d4a64a); }
+.nvm-pb h2 { margin: 8px 0 0; font-family: 'Trirong', 'Anuphan', 'Noto Sans Thai', serif; font-size: clamp(20px, 3.1cqi, 29px); font-weight: 700; line-height: 1.34; color: #fff4d6; text-wrap: balance; }
+.nvm-pb p { margin: 6px 0 0; font-size: 14.5px; line-height: 1.65; color: rgba(236, 229, 210, .84); }
+.nvm-pb__acts { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; margin-top: 16px; }
+.nvm-pb__cta { display: inline-flex; align-items: center; justify-content: center; gap: 9px; min-height: 46px; padding: 0 22px; border-radius: 999px; font-size: 15px; font-weight: 700; color: #1a1405 !important; background: linear-gradient(180deg, #fbe3a8 0%, #f0c96a 38%, #d4a64a 100%); box-shadow: 0 12px 24px -12px rgba(240, 201, 106, .75), inset 0 1px 0 rgba(255, 255, 255, .6); transition: transform .25s cubic-bezier(.22, 1, .36, 1), box-shadow .25s; }
+.nvm-pb__cta:hover { transform: translateY(-2px); box-shadow: 0 16px 28px -12px rgba(240, 201, 106, .95), inset 0 1px 0 rgba(255, 255, 255, .6); }
+.nvm-pb__cta svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; animation: nvm-pb-nudge 2.6s ease-in-out infinite; }
+.nvm-pb__more { padding: 10px 0; font-size: 13.5px; font-weight: 600; color: #fbe3a8 !important; border-bottom: 0; text-underline-offset: 5px; }
+.nvm-pb__more:hover { text-decoration: underline; }
+.nvm-pb a:focus-visible { outline: 2.5px solid #fbe3a8; outline-offset: 3px; }
+.nvm-pb__bar { display: flex; align-items: center; gap: 12px; max-width: 400px; margin-top: 12px; }
+.nvm-pb__bar > span { flex: 1; height: 8px; border-radius: 99px; overflow: hidden; background: rgba(255, 255, 255, .14); }
+.nvm-pb__bar i { display: block; width: var(--p, 0%); min-width: 8px; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #d4a64a, #fbe3a8); }
+.nvm-pb__bar small { font-size: 12.5px; white-space: nowrap; color: #fbe3a8; }
+
+/* ── ป้ายห้องเรียน: น้อง Eve โผล่พ้นขอบบน ───────────────── */
+.nvm-pb-learn { display: grid; grid-template-columns: minmax(0, 1fr) clamp(200px, 32cqi, 330px); align-items: center; margin-top: 30px; }
+.nvm-pb-learn .nvm-pb__txt { padding: 26px 0 26px 34px; }
+.nvm-pb-learn .nvm-pb__art { position: relative; align-self: stretch; }
+/* เงาอยู่ที่กล่องภาพ ไม่ใช่ตัวภาพ (ภาพมี mask เงาจะถูกตัดเป็นกรอบสี่เหลี่ยม) */
+.nvm-pb__art { filter: drop-shadow(0 10px 20px rgba(7, 13, 32, .45)); }
+.nvm-pb__eve { display: block; animation: nvm-pb-sway 6.5s ease-in-out infinite; transform-origin: 50% 100%; }
+.nvm-pb-learn .nvm-pb__eve { position: absolute; left: 50%; bottom: 0; width: auto; height: calc(100% + 30px); max-width: none; translate: -50% 0; -webkit-mask-image: linear-gradient(#000 82%, transparent 99%); mask-image: linear-gradient(#000 82%, transparent 99%); }
+.nvm-pb__fly { position: absolute; width: 54px; height: 54px; filter: drop-shadow(0 8px 12px rgba(0, 0, 0, .45)); animation: nvm-pb-float 5s ease-in-out infinite; }
+.nvm-pb__fly--a { left: -2%; top: 10%; }
+.nvm-pb__fly--b { right: 9%; top: 52%; width: 46px; height: 46px; animation-delay: -1.7s; animation-duration: 6s; }
+.nvm-pb__fly--c { right: 14%; top: 4%; width: 40px; height: 40px; animation-delay: -3.1s; animation-duration: 5.6s; }
+
+/* ── ป้ายเครื่องมือ ────────────────────────────────────── */
+.nvm-pb-tools { display: grid; grid-template-columns: clamp(170px, 25cqi, 250px) minmax(0, 1fr); align-items: center; gap: 0 12px; margin-top: 26px; }
+.nvm-pb-tools .nvm-pb__txt { padding: 26px 30px 28px 0; }
+.nvm-pb-tools .nvm-pb__art { position: relative; align-self: stretch; }
+/* กลับด้านภาพให้โทรโข่งหันไปทางเครื่องมือ */
+.nvm-pb-tools .nvm-pb__eve { position: absolute; left: 50%; bottom: 0; width: auto; height: min(calc(100% + 26px), 37cqi, 370px); max-width: none; translate: -48% 0; scale: -1 1; -webkit-mask-image: linear-gradient(#000 82%, transparent 99%); mask-image: linear-gradient(#000 82%, transparent 99%); }
+.nvm-pb__tools { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-top: 16px; }
+.nvm-pb__tool { display: flex; align-items: center; gap: 10px; min-width: 0; min-height: 66px; padding: 8px 12px 8px 8px; border-radius: 18px; color: #f3ecda !important; background: rgba(255, 255, 255, .06); box-shadow: inset 0 0 0 1px rgba(245, 210, 127, .24); transition: transform .25s cubic-bezier(.22, 1, .36, 1), background .25s, box-shadow .25s; }
+.nvm-pb__tool:hover { transform: translateY(-3px); background: rgba(245, 210, 127, .15); box-shadow: inset 0 0 0 1px rgba(245, 210, 127, .6), 0 16px 26px -18px rgba(0, 0, 0, .8); }
+.nvm-pb__tool img { flex: none; width: 48px; height: 48px; filter: drop-shadow(0 6px 8px rgba(0, 0, 0, .4)); transition: transform .35s cubic-bezier(.22, 1, .36, 1); }
+.nvm-pb__tool:hover img { transform: scale(1.12) rotate(-5deg); }
+.nvm-pb__tool span { min-width: 0; }
+.nvm-pb__tool b { display: block; font-size: 14px; font-weight: 700; line-height: 1.4; color: #fff4d6; }
+.nvm-pb__tool small { display: block; font-size: 12px; line-height: 1.45; color: rgba(236, 229, 210, .72); }
+.nvm-pb__tool--learn { background: linear-gradient(120deg, rgba(245, 210, 127, .26), rgba(245, 210, 127, .1)); }
+@container (min-width: 761px) { .nvm-pb__tool:last-child:nth-child(3n + 2) { grid-column: span 2; } }
+
+@keyframes nvm-pb-drift { to { transform: scale(1.08) translate3d(-1.4%, 0, 0); } }
+@keyframes nvm-pb-spin { to { transform: rotate(360deg); } }
+@keyframes nvm-pb-shine { 0%, 62% { left: -40%; } 88%, 100% { left: 130%; } }
+@keyframes nvm-pb-nudge { 0%, 70%, 100% { transform: none; } 82% { transform: translateX(5px); } }
+@keyframes nvm-pb-sway { 0%, 100% { transform: rotate(-.7deg); } 50% { transform: rotate(.9deg) translateY(-3px); } }
+@keyframes nvm-pb-float { 0%, 100% { transform: translateY(0) rotate(-4deg); } 50% { transform: translateY(-9px) rotate(5deg); } }
+
+/* ── กล่องกลาง: คอลัมน์ของแดชบอร์ดร้านค้า / แท็บเล็ต ─────── */
+@container (max-width: 760px) {
+    .nvm-pb__tools { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .nvm-pb__tool:last-child:nth-child(odd) { grid-column: span 2; }
+    .nvm-pb-tools { grid-template-columns: 164px minmax(0, 1fr); }
+    .nvm-pb-tools .nvm-pb__txt { padding-right: 20px; }
+    .nvm-pb-tools .nvm-pb__eve { height: min(calc(100% + 26px), 256px); translate: -48% 0; }
+}
+
+/* ── กล่องแคบ: มือถือ ──────────────────────────────────── */
+@container (max-width: 560px) {
+    .nvm-pb section { border-radius: 24px; }
+    .nvm-pb p { font-size: 14px; }
+    .nvm-pb-learn { grid-template-columns: minmax(0, 1fr) 138px; margin-top: 24px; }
+    .nvm-pb-learn .nvm-pb__txt { padding: 20px 0 20px 18px; }
+    .nvm-pb-learn .nvm-pb__acts { gap: 4px 14px; margin-top: 14px; }
+    .nvm-pb__more span { display: none; }
+    .nvm-pb__bar { gap: 8px; }
+    .nvm-pb-learn .nvm-pb__eve { left: auto; right: 2px; height: min(calc(100% + 24px), 224px); translate: none; }
+    .nvm-pb__fly--a { left: -14%; top: 6%; width: 38px; height: 38px; }
+    .nvm-pb__fly--b, .nvm-pb__fly--c { display: none; }
+    .nvm-pb__cta { min-height: 44px; padding: 0 18px; }
+
+    .nvm-pb-tools { display: block; margin-top: 24px; }
+    .nvm-pb-tools .nvm-pb__txt { padding: 20px 16px 18px; }
+    .nvm-pb-tools .nvm-pb__eyebrow, .nvm-pb-tools h2, .nvm-pb-tools p { max-width: calc(100% - 112px); }
+    .nvm-pb-tools .nvm-pb__art { position: absolute; right: 6px; top: -24px; width: 116px; height: 172px; }
+    .nvm-pb-tools .nvm-pb__eve { height: 172px; scale: 1 1; translate: -50% 0; }
+    .nvm-pb-tools .nvm-pb__rays { left: 82%; top: 22%; }
+    .nvm-pb__tools { position: relative; gap: 8px; }
+    .nvm-pb__tool { min-height: 62px; padding: 7px 8px 7px 6px; gap: 7px; border-radius: 16px; background: rgba(20, 36, 78, .86); }
+    .nvm-pb__tool--learn { background: linear-gradient(120deg, #5a4a26, #2c3252); }
+    .nvm-pb__tool img { width: 40px; height: 40px; }
+    .nvm-pb__tool b { font-size: 13px; }
+    .nvm-pb__tool small { font-size: 11px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .nvm-pb *, .nvm-pb *::before, .nvm-pb *::after { animation: none !important; transition: none !important; }
+}
+@media print { .nvm-pb { display: none; } }

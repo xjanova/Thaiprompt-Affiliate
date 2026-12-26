@@ -11,6 +11,7 @@ use App\Services\Kyc\KycDocumentStorage;
 use App\Services\Kyc\KycImageConverter;
 use App\Services\Kyc\KycImageTooLargeException;
 use App\Services\ReferralShareService;
+use App\Services\Security\AccountPassword;
 use App\Services\Security\OwnerConfirmationService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -405,6 +406,11 @@ class MobileApiController extends Controller
      */
     public function changePassword(Request $request): JsonResponse
     {
+        // 🔑 สมัครผ่าน LINE ไม่เคยรู้รหัสเดิม: ตั้งรหัสผ่านแรกที่เว็บ (มีขั้นยืนยันตัวเจ้าของ)
+        if (app(AccountPassword::class)->neverSet(Auth::user())) {
+            return response()->json(['success' => false, 'code' => 'PASSWORD_NOT_SET', 'message' => AccountPassword::APP_MESSAGE], 422);
+        }
+
         $validator = Validator::make($request->all(), [
             'current_password' => 'required|string',
             'password' => 'required|string|min:8|confirmed',
@@ -857,6 +863,8 @@ class MobileApiController extends Controller
                     'thisMonthExpense' => $statistics['this_month_expense'],
                     // เงินคืนเดือนนี้ (ไม่ใช่รายรับ — ลดรายจ่ายไปแล้ว)
                     'thisMonthRefund' => $statistics['this_month_refund'],
+                    // 🏪 การ์ดกระเป๋าแยกใบ: ส่วนตัว / ร้านตลาดไทยพร้อม / ร้าน e-commerce
+                    'wallets' => $walletService->ownWalletCards($user),
                     'currency' => $wallet->currency ?? 'THB',
                     'walletAddress' => $wallet->wallet_address ?? null,
                     // กติกาค่าธรรมเนียมโอน (ชุดเดียวกับหน้าเว็บ) — แอปห้ามคิดค่าธรรมเนียมเอง
@@ -1603,6 +1611,7 @@ class MobileApiController extends Controller
     public function getNotifications(Request $request): JsonResponse
     {
         $user = Auth::user();
+        app(\App\Services\AdminNotificationSettler::class)->settleAppInbox($user);
 
         $notifications = \App\Models\UserNotification::where('user_id', $user->id)
             ->orderBy('created_at', 'desc')
@@ -1795,6 +1804,7 @@ class MobileApiController extends Controller
     public function getUnreadNotificationCount(): JsonResponse
     {
         $user = Auth::user();
+        app(\App\Services\AdminNotificationSettler::class)->settleAppInbox($user);
 
         $count = \App\Models\UserNotification::where('user_id', $user->id)
             ->where('is_read', false)
@@ -3019,7 +3029,7 @@ class MobileApiController extends Controller
 
         try {
             // ค้นหา Wallet จาก address
-            $wallet = \App\Models\Wallet::where('wallet_address', $address)
+            $wallet = \App\Models\Wallet::personal()->where('wallet_address', $address)
                 ->where('status', 'active')
                 ->first();
 
@@ -3141,7 +3151,7 @@ class MobileApiController extends Controller
             $walletService->verifyPinOrCountFailure($senderWallet, (string) $request->pin, 'Invalid PIN attempt for transfer');
 
             // ค้นหา Wallet ผู้รับ
-            $recipientWallet = \App\Models\Wallet::where('wallet_address', $request->wallet_address)
+            $recipientWallet = \App\Models\Wallet::personal()->where('wallet_address', $request->wallet_address)
                 ->where('status', 'active')
                 ->first();
 

@@ -6,30 +6,32 @@
  * - ดูว่าใครดูแลอำเภอไหน · แตะผู้จัดการ = ไฮไลต์เขตของคนนั้น · แชทหาผู้จัดการเขต
  * - ผู้จัดการเขต (บริษัทกำหนด): จอง/ยกเลิกอำเภอ ทั้งอำเภอเดียวหรือทั้งจังหวัด (ยืนยันก่อนทุกครั้ง)
  *   ลงชื่อ/รูป/สี และปักหมุดออฟฟิศที่หน้า /zone-map/profile
- * - คนทั่วไปไม่เห็นปุ่มจอง (server ปฏิเสธอยู่แล้ว 403)
+ * - คนที่จองเขตไม่ได้ (data.me.nearbyOnly) เห็นหน้า "ผู้จัดการเขตใกล้คุณ" แทนแผนที่ทั้งประเทศ → ZoneNearbyView (2026-12-25)
  */
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, InteractionManager, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Alert, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
 import { Text, TextInput } from '@/components/ui/Text';
 import { Button3D, Card3D, Chip, EmptyState, Icon, IconButton, Screen } from '@/components/ui';
 import { openInGoogleMaps } from '@/components/ui/LiveMap';
 import { resultHaptic, selectionHaptic } from '@/components/ui/haptics';
+import { TourTarget } from '@/components/eve/tour/EveTour';
+import { SkeletonCard } from '@/components/merchant/SkeletonBlock';
 import { PersonAvatar } from '@/components/people/PersonAvatar';
 import { ZoneIncomeCard } from '@/components/zoneMap/ZoneIncomeCard';
 import { ZoneMapCanvas, type ZoneLevel } from '@/components/zoneMap/ZoneMapCanvas';
+import { ZoneNearbyView } from '@/components/zoneMap/ZoneNearbyView';
+import { cachedZoneModel, loadZoneModel } from '@/components/zoneMap/loadZoneModel';
 import {
   claimAmphoes,
   getZoneMap,
-  loadZoneTopology,
   releaseAmphoes,
   type ZoneManager,
   type ZoneMapData,
 } from '@/services/api/zoneMapApi';
 import {
   REGION_NAMES,
-  buildZoneMapModel,
   searchPlaces,
   unionBounds,
   type AmphoeShape,
@@ -41,9 +43,6 @@ import { useTheme, radii, spacing, typography } from '@/theme';
 
 type LoadState = { kind: 'loading' } | { kind: 'ready' } | { kind: 'error'; message: string };
 
-/** โมเดลแผนที่สร้างครั้งเดียวต่อเวอร์ชันไฟล์ (เปิดหน้าซ้ำไม่ต้องคำนวณใหม่) */
-let modelMemo: { version: string; model: ZoneMapModel } | null = null;
-
 export default function ZoneMapScreen() {
   const { colors } = useTheme();
   const { width: winW, height: winH } = useWindowDimensions();
@@ -51,7 +50,7 @@ export default function ZoneMapScreen() {
 
   const [load, setLoad] = useState<LoadState>({ kind: 'loading' });
   const [data, setData] = useState<ZoneMapData | null>(null);
-  const [model, setModel] = useState<ZoneMapModel | null>(modelMemo?.model ?? null);
+  const [model, setModel] = useState<ZoneMapModel | null>(cachedZoneModel);
   const [refreshing, setRefreshing] = useState(false);
 
   const [level, setLevel] = useState<ZoneLevel>('country');
@@ -85,28 +84,35 @@ export default function ZoneMapScreen() {
     return res.data;
   }, []);
 
-  const init = useCallback(async () => {
+  const loadMap = useCallback(async (d: ZoneMapData) => {
     setLoad({ kind: 'loading' });
-    const d = await reload();
-    if (!d || !mountedRef.current) return;
     try {
-      if (!modelMemo || modelMemo.version !== d.topoVersion) {
-        const topo = await loadZoneTopology(d.topoUrl, d.topoVersion);
-        // คำนวณหลังแอนิเมชันเปิดหน้าจบ (ไม่ให้กระตุก)
-        await new Promise<void>((resolve) => InteractionManager.runAfterInteractions(() => resolve()));
-        modelMemo = { version: d.topoVersion, model: buildZoneMapModel(topo) };
-      }
+      const m = await loadZoneModel(d.topoUrl, d.topoVersion);
       if (!mountedRef.current) return;
-      setModel(modelMemo.model);
+      setModel(m);
       setLoad({ kind: 'ready' });
     } catch {
       if (mountedRef.current) setLoad({ kind: 'error', message: 'โหลดแผนที่ไม่สำเร็จ ตรวจสอบอินเทอร์เน็ตแล้วลองใหม่' });
     }
-  }, [reload]);
+  }, []);
+
+  const init = useCallback(async () => {
+    setLoad({ kind: 'loading' });
+    const d = await reload();
+    if (!d || !mountedRef.current) return;
+    // หน้าใกล้คุณโหลดแผนที่เอง (แผนที่ล้ม รายชื่อเขตและแชทยังต้องใช้ได้)
+    if (d.me.nearbyOnly) setLoad({ kind: 'ready' });
+    else await loadMap(d);
+  }, [reload, loadMap]);
 
   useEffect(() => {
     init();
   }, [init]);
+
+  // เพิ่งได้สิทธิ์จองเขตระหว่างเปิดหน้านี้ไว้ → เปลี่ยนเป็นแผนที่ทั้งประเทศ
+  useEffect(() => {
+    if (data && !data.me.nearbyOnly && !model && load.kind === 'ready') loadMap(data);
+  }, [data, model, load.kind, loadMap]);
 
   // กลับมาจากหน้าแชท/โปรไฟล์ → อัปเดตตัวเลขยังไม่อ่าน + ข้อมูลผู้จัดการ (เงียบๆ ไม่หมุนเต็มจอ)
   const firstFocus = useRef(true);
@@ -357,9 +363,9 @@ export default function ZoneMapScreen() {
     [model]
   );
 
-  // ผู้จัดการที่มีเขตในพื้นที่ที่ดูอยู่ขึ้นก่อน
+  // ผู้จัดการที่มีเขตในพื้นที่ที่ดูอยู่ขึ้นก่อน · แถวที่ server ปิดชื่อไว้ไม่ใช่คนจริง ไม่ขึ้นรายชื่อ
   const managerList = useMemo(() => {
-    const list = data?.managers || [];
+    const list = (data?.managers || []).filter((m) => !m.hidden);
     if (!model || level === 'country') return list;
     const ids = new Set<number>();
     for (const a of model.amphoes) {
@@ -374,13 +380,27 @@ export default function ZoneMapScreen() {
   }, []);
 
   // ---------------- แสดงผล ----------------
+  if (data?.me.nearbyOnly) return <ZoneNearbyView data={data} reload={reload} openChat={openChat} />;
+
+  // ยังไม่รู้ว่าเป็นผู้จัดการเขตหรือไม่ → ไม่วาดแผนที่ทั้งประเทศให้เห็นแวบหนึ่งแล้วเปลี่ยนหน้า
+  if (!data && load.kind !== 'error') {
+    return (
+      <Screen title="ผู้จัดการเขต">
+        <SkeletonCard lines={2} withTile />
+        <SkeletonCard lines={5} style={styles.block} />
+      </Screen>
+    );
+  }
+
   const headerRight = (
-    <IconButton
-      icon="chats"
-      label="แชทผู้จัดการเขต"
-      badge={me?.unread || undefined}
-      onPress={() => router.push('/zone-map/chat')}
-    />
+    <TourTarget id="network.zone-map.chat">
+      <IconButton
+        icon="chats"
+        label="แชทผู้จัดการเขต"
+        badge={me?.unread || undefined}
+        onPress={() => router.push('/zone-map/chat')}
+      />
+    </TourTarget>
   );
 
   if (load.kind === 'error' && (!data || !model)) {
@@ -401,7 +421,7 @@ export default function ZoneMapScreen() {
   return (
     <Screen title="แผนที่ผู้จัดการเขต" right={headerRight} refreshing={refreshing} onRefresh={onRefresh}>
       {/* ค้นหาจังหวัด/อำเภอ */}
-      <View style={[styles.search, { backgroundColor: colors.card, borderColor: colors.border }]}>
+      <TourTarget id="network.zone-map.search" style={[styles.search, { backgroundColor: colors.card, borderColor: colors.border }]}>
         <Icon name="magnifying-glass" size={18} color={colors.textMuted} />
         <TextInput
           value={search}
@@ -418,7 +438,7 @@ export default function ZoneMapScreen() {
             <Icon name="x" size={16} color={colors.textMuted} />
           </Pressable>
         ) : null}
-      </View>
+      </TourTarget>
       {results.length ? (
         <View style={[styles.results, { backgroundColor: colors.card, borderColor: colors.border }]}>
           {results.map((r) => (
@@ -449,62 +469,66 @@ export default function ZoneMapScreen() {
       </View>
 
       {/* แผนที่ */}
-      <Card3D padding={0} style={styles.mapCard}>
-        {model && load.kind === 'ready' ? (
-          <ZoneMapCanvas
-            model={model}
-            level={level}
-            region={region}
-            province={province}
-            selected={selected}
-            claims={claims}
-            managersById={managersById}
-            focusManager={focusManager}
-            fitBounds={fitBounds}
-            height={mapHeight}
-            onTapAmphoe={onTapAmphoe}
-            onTapEmpty={onTapEmpty}
-          />
-        ) : (
-          <View style={[styles.mapLoading, { height: mapHeight }]}>
-            <Icon name="map-trifold" size={36} color={colors.textFaint} />
-            <Text style={[typography.caption, { color: colors.textMuted }]}>กำลังโหลดแผนที่…</Text>
-          </View>
-        )}
-        {areaTitle ? (
-          <View style={[styles.areaBar, { borderTopColor: colors.divider }]}>
-            <View style={{ flex: 1 }}>
-              <Text style={[typography.bodyStrong, { color: colors.goldDeep }]}>{areaTitle.name}</Text>
-              <Text style={[typography.caption, { color: colors.textMuted }]}>{areaTitle.sub}</Text>
+      <TourTarget id="network.zone-map.map">
+        <Card3D padding={0} style={styles.mapCard}>
+          {model && load.kind === 'ready' ? (
+            <ZoneMapCanvas
+              model={model}
+              level={level}
+              region={region}
+              province={province}
+              selected={selected}
+              claims={claims}
+              managersById={managersById}
+              focusManager={focusManager}
+              fitBounds={fitBounds}
+              height={mapHeight}
+              onTapAmphoe={onTapAmphoe}
+              onTapEmpty={onTapEmpty}
+            />
+          ) : (
+            <View style={[styles.mapLoading, { height: mapHeight }]}>
+              <Icon name="map-trifold" size={36} color={colors.textFaint} />
+              <Text style={[typography.caption, { color: colors.textMuted }]}>กำลังโหลดแผนที่…</Text>
             </View>
-            {level !== 'country' || focusManager ? (
-              <Button3D title="ย้อนกลับ" size="sm" variant="ghost" icon={<Icon name="arrow-left" size={16} color={colors.text} />} onPress={goUp} />
-            ) : null}
-          </View>
-        ) : null}
-      </Card3D>
+          )}
+          {areaTitle ? (
+            <View style={[styles.areaBar, { borderTopColor: colors.divider }]}>
+              <View style={{ flex: 1 }}>
+                <Text style={[typography.bodyStrong, { color: colors.goldDeep }]}>{areaTitle.name}</Text>
+                <Text style={[typography.caption, { color: colors.textMuted }]}>{areaTitle.sub}</Text>
+              </View>
+              {level !== 'country' || focusManager ? (
+                <Button3D title="ย้อนกลับ" size="sm" variant="ghost" icon={<Icon name="arrow-left" size={16} color={colors.text} />} onPress={goUp} />
+              ) : null}
+            </View>
+          ) : null}
+        </Card3D>
+      </TourTarget>
 
       {/* ผู้จัดการเขต: สถานะของฉัน */}
       {me?.keyman ? (
-        <Card3D style={styles.block}>
-          <View style={styles.rowCenter}>
-            <Icon name="crosshair" size={20} color={colors.gold} />
-            <View style={{ flex: 1 }}>
-              <Text style={[typography.bodyStrong, { color: colors.textStrong }]}>
-                {me.hasProfile ? `เขตของคุณ ${myCount}/${data?.maxClaims ?? 150} อำเภอ` : 'คุณเป็นผู้จัดการเขตได้'}
-              </Text>
-              <Text style={[typography.caption, { color: colors.textMuted }]}>
-                {me.hasProfile ? 'แก้ชื่อ รูป สี และปักหมุดออฟฟิศได้ที่ปุ่มด้านขวา' : 'ลงชื่อ รูป และสีประจำตัวก่อน แล้วค่อยจองอำเภอบนแผนที่'}
-              </Text>
+        <TourTarget id="network.zone-map.mine">
+          <Card3D style={styles.block}>
+            <View style={styles.rowCenter}>
+              <Icon name="crosshair" size={20} color={colors.gold} />
+              <View style={{ flex: 1 }}>
+                <Text style={[typography.bodyStrong, { color: colors.textStrong }]}>
+                  {me.hasProfile ? `เขตของคุณ ${myCount}/${data?.maxClaims ?? 150} อำเภอ` : 'คุณเป็นผู้จัดการเขตได้'}
+                </Text>
+                <Text style={[typography.caption, { color: colors.textMuted }]}>
+                  {me.hasProfile ? 'แก้ชื่อ รูป สี และปักหมุดออฟฟิศได้ที่ปุ่มด้านขวา' : 'ลงชื่อ รูป และสีประจำตัวก่อน แล้วค่อยจองอำเภอบนแผนที่'}
+                </Text>
+              </View>
+              <Button3D
+                title={me.hasProfile ? 'ข้อมูลของฉัน' : 'ลงชื่อ'}
+                size="sm"
+                variant={me.hasProfile ? 'secondary' : 'primary'}
+                onPress={() => router.push('/zone-map/profile')}
+              />
             </View>
-            <Button3D
-              title={me.hasProfile ? 'ข้อมูลของฉัน' : 'ลงชื่อ'}
-              size="sm"
-              variant={me.hasProfile ? 'secondary' : 'primary'}
-              onPress={() => router.push('/zone-map/profile')}
-            />
-          </View>
-        </Card3D>
+          </Card3D>
+        </TourTarget>
       ) : null}
 
       {me?.keyman && data?.income ? <ZoneIncomeCard income={data.income} /> : null}
@@ -553,7 +577,9 @@ export default function ZoneMapScreen() {
             </Pressable>
           </View>
 
-          {selManager ? (
+          {selManager?.hidden ? (
+            <Text style={[typography.body, styles.freeText, { color: colors.textMuted }]}>อำเภอนี้มีผู้ดูแลแล้ว</Text>
+          ) : selManager ? (
             <View style={[styles.owner, { borderColor: selManager.color }]}>
               <PersonAvatar uri={selManager.photo || null} name={selManager.name} size={40} ring="none" />
               <View style={{ flex: 1 }}>
@@ -585,11 +611,17 @@ export default function ZoneMapScreen() {
       ) : null}
 
       {/* รายชื่อผู้จัดการเขต */}
-      <Text style={[typography.h3, styles.sectionTitle, { color: colors.textStrong }]}>
-        ผู้จัดการเขต ({data?.managers.length ?? 0})
-      </Text>
-      {data && !data.managers.length ? (
-        <EmptyState compact icon="users-three" title="ยังไม่มีผู้จัดการเขต" message="เมื่อผู้จัดการเขตจองพื้นที่ จะแสดงที่นี่" />
+      <TourTarget id="network.zone-map.managers">
+        <Text style={[typography.h3, styles.sectionTitle, { color: colors.textStrong }]}>
+          ผู้จัดการเขต ({managerList.length})
+        </Text>
+      </TourTarget>
+      {data && !managerList.length ? (
+        data.managers.length ? (
+          <EmptyState compact icon="users-three" title="ยังไม่มีผู้จัดการเขตใกล้ที่อยู่ของคุณ" message="แตะอำเภอบนแผนที่เพื่อดูว่ามีคนดูแลหรือยัง" />
+        ) : (
+          <EmptyState compact icon="users-three" title="ยังไม่มีผู้จัดการเขต" message="เมื่อผู้จัดการเขตจองพื้นที่ จะแสดงที่นี่" />
+        )
       ) : null}
       {managerList.map((m) => {
         const focused = focusManager === m.id;

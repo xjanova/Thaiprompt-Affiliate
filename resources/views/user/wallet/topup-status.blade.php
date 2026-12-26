@@ -25,6 +25,13 @@
     $creditAmount = (float) data_get($transaction->metadata, 'original_amount', $payAmount);
     $live = in_array($st, ['pending', 'processing'], true) && ! $expired;
 
+    // 🏦 (2026-12-25) บิลโอนธนาคารยอดเฉพาะ — บอกให้โอนก่อน ไม่ใช่ "กำลังตรวจสอบ" · แนบสลิปได้ตลอดที่บิลยังเปิด
+    $canAttachSlip = $transaction->payment_method === 'bank_transfer' && in_array($st, ['pending', 'processing'], true)
+        && $nvR('user.wallet.topup.slip');
+    if ($canAttachSlip && ! $expired) {
+        [$label, $tone, $art, $lead] = ['รอรับยอดโอน', 'warn', 'hourglass', 'โอนตามยอดด้านล่างให้ตรงทุกสตางค์ เงินเข้าแล้วหน้านี้อัปเดตเอง'];
+    }
+
     // 🧾 (2026-12-21) บิลโอนธนาคาร + แนบสลิป — ระบบตรวจ SlipOK เอง ไม่หมดอายุ
     $isSlip = $transaction->payment_method === 'bank_transfer_slip';
     $slipDecision = $slipCheck['decision'] ?? null;
@@ -84,13 +91,28 @@
             @if($isSlip && ! empty($slipMessage))
                 <dt>ผลตรวจสลิป</dt><dd>{{ $slipMessage }}</dd>
             @endif
-            <dt class="nvm-kv__total">เข้ากระเป๋า</dt><dd class="nvm-num nvm-kv__total">฿{{ number_format($creditAmount, 2) }}</dd>
+            <dt class="nvm-kv__total">เข้า{{ \App\Models\Wallet::typeLabel(\App\Support\Wallet\TopupWallet::of($transaction)) }}</dt><dd class="nvm-num nvm-kv__total">฿{{ number_format($creditAmount, 2) }}</dd>
         </dl>
         @if(! empty($companyAccount))
             {{-- 🏦 บิลโอนธนาคาร (จับคู่ด้วย SMS) — บัญชีบริษัท + ยอดตรงทุกสตางค์ --}}
             <div data-tour="wallet.topup-status.bank" class="nvm-gap-t">
                 @include('user.wallet.partials.company-account', ['account' => $companyAccount, 'amount' => $payAmount, 'qr' => $companyQr ?? null])
             </div>
+        @endif
+        @if($canAttachSlip)
+            {{-- 🧾 ทางสำรอง: ระบบยังไม่เห็นเงินเข้า / โอนยอดไม่ตรง → แนบสลิปกับบิลใบเดิม --}}
+            <form method="POST" action="{{ route('user.wallet.topup.slip', $transaction->transaction_id) }}" enctype="multipart/form-data" class="nvm-form nvm-gap-t" x-data="{ sending: false }" @submit="sending = true">
+                @csrf
+                <div class="nvm-field">
+                    <label class="nvm-label" for="ts-slip">โอนแล้วแต่เงินยังไม่เข้า? แนบสลิป</label>
+                    <input id="ts-slip" type="file" name="slip" accept="image/jpeg,image/png" required class="nvm-input nvm-file @error('slip') is-bad @enderror">
+                    @error('slip')<span class="nvm-help">{{ $message }}</span>@enderror
+                    <span class="nvm-help">รอ 1–5 นาทีก่อน ถ้ายังไม่เข้าหรือโอนยอดไม่ตรง ให้แนบสลิปที่เห็น QR ยอด และเวลาโอน</span>
+                </div>
+                <div class="nvm-filter__btns">
+                    <button type="submit" class="nvm-btn nvm-btn--line" :disabled="sending"><svg class="nvm-ico"><use href="#nvm-i-send"/></svg><span x-text="sending ? 'กำลังส่ง…' : 'ส่งสลิป'">ส่งสลิป</span></button>
+                </div>
+            </form>
         @endif
         @if($live)
             <p class="nvm-note"><svg class="nvm-ico"><use href="#nvm-i-clock"/></svg><span x-text="left !== null ? 'เช็คสถานะอัตโนมัติ · เหลือเวลา ' + clock : 'เช็คสถานะอัตโนมัติทุก 5 วินาที'">เช็คสถานะอัตโนมัติทุก 5 วินาที</span></p>
@@ -130,7 +152,7 @@
             window.Alpine.data('nvmTopupWatch', function (url, expires, slip) {
                 return {
                     left: null, poll: null, timer: null, busy: false, rounds: 0,
-                    get clock() { var m = Math.floor(this.left / 60), s = this.left % 60; return m + ':' + String(s).padStart(2, '0') + ' นาที'; },
+                    get clock() { var m = Math.floor(this.left / 60), s = this.left % 60; if (m >= 60) return Math.floor(m / 60) + ' ชม. ' + (m % 60) + ' นาที'; return m + ':' + String(s).padStart(2, '0') + ' นาที'; },
                     init() {
                         var self = this;
                         if (expires) {
@@ -139,7 +161,9 @@
                             tick(); this.timer = setInterval(tick, 1000);
                         }
                         this.poll = setInterval(function () {
-                            if (self.busy || document.hidden) return;
+                            // กำลังเลือกรูปสลิปอยู่ → ไม่รีโหลดทับ
+                            var file = document.getElementById('ts-slip');
+                            if (self.busy || document.hidden || (file && file.files.length)) return;
                             // บิลสลิป: ตรวจอัตโนมัติไม่ควรเกิน ~3 นาที — เลยนั้นหยุดเช็ค (แอดมินรับช่วงต่อ)
                             if (slip && ++self.rounds > 36) { self.destroy(); return; }
                             self.busy = true;

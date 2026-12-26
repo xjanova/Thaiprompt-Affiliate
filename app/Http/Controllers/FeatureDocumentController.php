@@ -232,11 +232,6 @@ class FeatureDocumentController extends Controller
                     'icon' => 'fa-magic',
                     'items' => [
                         [
-                            'name' => 'Food Passport',
-                            'description' => 'ระบบตรวจสอบแหล่งที่มาอาหาร',
-                            'features' => ['Traceability', 'QR Code', 'Certificate', 'Blockchain'],
-                        ],
-                        [
                             'name' => 'QR/Barcode Generator',
                             'description' => 'เครื่องมือสร้าง QR และ Barcode',
                             'features' => ['หลายรูปแบบ', 'Logo', 'ปรับแต่งสี', 'Download'],

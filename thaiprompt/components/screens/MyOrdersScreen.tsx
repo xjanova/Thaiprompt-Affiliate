@@ -1,11 +1,11 @@
 /**
  * MyOrdersScreen — คำสั่งซื้อของฉัน (ใช้ทั้งแท็บ "คำสั่งซื้อ" และหน้า /orders)
  *
- * - หน้าตา: สวิตช์ "ร้านค้า | ตลาดสด" + ชิปสถานะ · การ์ดขาวต่อคำสั่งซื้อ (รูปมุมมน ป้ายสถานะ ยอดทอง)
+ * - หน้าตา: สวิตช์ "ร้านค้า | ตลาดไทยพร้อม" + ชิปสถานะ · การ์ดขาวต่อคำสั่งซื้อ (รูปมุมมน ป้ายสถานะ ยอดทอง)
  * - แท็บสถานะตรงกับ enum ของ orders บน server (SHOP-24) และแสดง status_label จาก server
  * - เปลี่ยนแท็บระหว่างโหลด → ทิ้งผลลัพธ์เก่า (requestId) กันรายการสลับแท็บ
  * - รีเฟรช = pull-to-refresh (ไม่เอาสปินเนอร์เต็มจอมาบัง)
- * - สลับ "ร้านค้า | ตลาดสด" ด้านบน → ตลาดสดใช้ FreshOrdersList (GET /fresh-market/orders)
+ * - สลับ "ร้านค้า | ตลาดไทยพร้อม" ด้านบน → ตลาดไทยพร้อมใช้ FreshOrdersList (GET /fresh-market/orders)
  */
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
@@ -300,7 +300,7 @@ export const MyOrdersScreen: React.FC<MyOrdersScreenProps> = ({ embedded = false
               compact
               art="bag"
               title={filter === 'all' ? 'ยังไม่มีคำสั่งซื้อ' : 'ไม่มีคำสั่งซื้อในสถานะนี้'}
-              message="ลองเลือกของดีจากร้านค้าหรือตลาดสดดูไหม"
+              message="ลองเลือกของดีจากร้านค้าหรือตลาดไทยพร้อมดูไหม"
               actionLabel="ไปช้อปเลย"
               onAction={() => router.push('/(tabs)/shop' as never)}
             />

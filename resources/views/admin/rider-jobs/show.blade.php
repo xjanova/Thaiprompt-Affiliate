@@ -50,7 +50,7 @@
         'path' => $locationHistory->map(fn ($p) => [(float) $p->latitude, (float) $p->longitude])->values()->all(),
     ];
     $hasMap = $mapPoints['pickup'] || $mapPoints['dropoff'] || count($mapPoints['path']) > 0;
-    $sourceTypeLabel = ['FreshMarketOrder' => 'ออเดอร์ตลาดสด', 'Order' => 'ออเดอร์ร้านค้า'][$source['type'] ?? ''] ?? ($source['type'] ?? null);
+    $sourceTypeLabel = ['FreshMarketOrder' => 'ออเดอร์ตลาดไทยพร้อม', 'Order' => 'ออเดอร์ร้านค้า'][$source['type'] ?? ''] ?? ($source['type'] ?? null);
 @endphp
 <x-royal.page-header :title="'งาน #'.$job->job_number" icon="fa-box" :sub="$job->job_type_text.' · สร้างเมื่อ '.$job->created_at?->thaidate('j M Y').' '.$job->created_at?->format('H:i').' น. · '.$job->title" :back="route('admin.rider-jobs.index')">
     @include('admin.riders.partials.status', ['statusKind' => 'job', 'statusValue' => $job->status, 'statusLabel' => $job->status_text])

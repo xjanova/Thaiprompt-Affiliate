@@ -131,6 +131,9 @@
                     <span>ตั้งเป็นบัญชีค่าเริ่มต้นตอนถอนเงิน</span>
                 </label>
 
+                {{-- ส่งไม่ผ่านแล้วกลับมา → คงที่ติ๊กไว้ --}}
+                @include('user.wallet.partials.account-wallets', ['picked' => old('wallet_all', '1') === '1' ? null : (array) old('wallet_types', ['personal'])])
+
                 <div data-tour="wallet.accounts.save" class="nvm-filter__btns">
                     @if($paymentMethods->isNotEmpty())
                         <button type="button" class="nvm-btn nvm-btn--line" @click="open = false">ยกเลิก</button>
@@ -205,6 +208,16 @@
                                     </form>
                                 @endif
                             @endif
+                            @if($method->is_active)
+                                <div class="nvm-pm__sub" x-data="{ edit: false, busy: false }" @pageshow.window="busy = false">
+                                    รับเงินจาก: <b>{{ $method->wallet_types_label }}</b> · <button type="button" class="nvm-link" @click="edit = ! edit" :aria-expanded="edit">เปลี่ยน</button>
+                                    <form method="POST" action="{{ route('user.wallet.payment-method.wallets', $method->id) }}" class="nvm-form nvm-gap-t" x-show="edit" x-cloak @submit="busy = true">
+                                        @csrf
+                                        @include('user.wallet.partials.account-wallets', ['picked' => $method->wallet_types])
+                                        <button type="submit" class="nvm-btn nvm-btn--gold nvm-btn--sm" :disabled="busy">บันทึก</button>
+                                    </form>
+                                </div>
+                            @endif
                             <div class="nvm-pm__acts" x-data="{ ask: false, busy: false }">
                                 @if(! $method->is_default && $method->is_active)
                                     <form method="POST" action="{{ route('user.wallet.payment-method.set-default', $method->id) }}" x-show="! ask" @submit="busy = true">
@@ -233,6 +246,7 @@
         <div class="nvm-sec-h"><div><small class="nvm-latin">Good to know</small><h2 id="nvm-pmi-h">ควรรู้</h2></div></div>
         <ol class="nvm-steps">
             <li>บัญชีรับเงินใช้สำหรับถอนเงินเท่านั้น มีได้หลายบัญชี</li>
+            <li>แยกบัญชีของกระเป๋าส่วนตัว ร้านค้า และไรเดอร์ได้ หรือติ๊ก "ใช้บัญชีเดียวกันทั้งหมด"</li>
             <li>ชื่อเจ้าของบัญชีต้องตรงกับชื่อที่ยืนยันตัวตน (KYC)</li>
             <li>แนบรูปหน้าสมุดบัญชีหรือภาพหน้าจอแอปธนาคาร แอดมินตรวจแล้วบัญชีจะขึ้น "ยืนยันแล้ว" จึงใช้ถอนเงินได้</li>
             <li>เปลี่ยนเลขบัญชี/ธนาคาร/ชื่อบัญชี ต้องตรวจใหม่ทุกครั้ง</li>

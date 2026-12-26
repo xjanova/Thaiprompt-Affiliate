@@ -11,7 +11,7 @@ use Illuminate\Queue\SerializesModels;
 use Illuminate\Support\Facades\Log;
 
 /**
- * แจ้งผู้ติดตามว่าร้านตลาดสดเปิดแล้ว (ในแอป + Expo push ผ่าน NotificationService)
+ * แจ้งผู้ติดตามว่าร้านตลาดไทยพร้อมเปิดแล้ว (ในแอป + Expo push ผ่าน NotificationService)
  *
  * เข้าคิวจาก FreshMarketShopPresenceService::open() เมื่อร้านเปลี่ยนจากปิด → เปิดเท่านั้น
  * กันแจ้งถี่ (3 ชม. ต่อร้านต่อคน) อยู่ใน notifyFollowersShopOpened() — รันซ้ำได้ปลอดภัย

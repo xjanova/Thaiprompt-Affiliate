@@ -12,8 +12,36 @@ class Wallet extends Model
 {
     use HasFactory, SoftDeletes;
 
+    /** กระเป๋าส่วนตัว: เติมเงิน ซื้อของ โอนให้สมาชิกอื่น ค่าแนะนำและโบนัส */
+    public const TYPE_PERSONAL = 'personal';
+
+    /** กระเป๋าร้าน e-commerce: ยอดขายร้านที่มี POS/ไลฟ์สด ค่า GP และค่าแพ็กเกจของร้าน */
+    public const TYPE_SHOP = 'shop';
+
+    /** กระเป๋าร้านตลาดไทยพร้อม: ยอดขายและค่า GP ของร้านในตลาด (แยกจากร้าน e-commerce 2026-12-25) */
+    public const TYPE_MARKET = 'market';
+
+    /** กระเป๋าไรเดอร์: ค่าส่ง ค่าหิ้ว เงินประกัน และเงินเก็บปลายทาง (COD) ที่ต้องนำส่ง */
+    public const TYPE_RIDER = 'rider';
+
+    /** ทุกชนิด — เงินของแต่ละใบย้ายหากันไม่ได้ (เจ้าของสั่ง 2026-12-25) */
+    public const TYPES = [self::TYPE_PERSONAL, self::TYPE_MARKET, self::TYPE_SHOP, self::TYPE_RIDER];
+
+    /** ชื่อกระเป๋าที่ผู้ใช้เห็น (ลำดับนี้ = ลำดับการ์ด) */
+    public const TYPE_LABELS = [
+        self::TYPE_PERSONAL => 'กระเป๋าส่วนตัว',
+        self::TYPE_MARKET => 'กระเป๋าร้านตลาดไทยพร้อม',
+        self::TYPE_SHOP => 'กระเป๋าร้าน e-commerce',
+        self::TYPE_RIDER => 'กระเป๋าไรเดอร์',
+    ];
+
+    protected $attributes = [
+        'type' => self::TYPE_PERSONAL,
+    ];
+
     protected $fillable = [
         'user_id',
+        'type',
         'balance',
         'currency',
         'wallet_address',
@@ -65,6 +93,83 @@ class Wallet extends Model
     }
 
     /**
+     * เฉพาะกระเป๋าส่วนตัว — ค้นกระเป๋าจาก user_id ต้องระบุชนิดเสมอ (สมาชิกหนึ่งคนมีได้ 3 ใบ)
+     */
+    public function scopePersonal($query)
+    {
+        return $query->where($this->qualifyColumn('type'), self::TYPE_PERSONAL);
+    }
+
+    /**
+     * เฉพาะกระเป๋าร้านตลาดไทยพร้อม
+     */
+    public function scopeMarket($query)
+    {
+        return $query->where($this->qualifyColumn('type'), self::TYPE_MARKET);
+    }
+
+    /**
+     * เฉพาะกระเป๋าร้าน e-commerce
+     */
+    public function scopeShop($query)
+    {
+        return $query->where($this->qualifyColumn('type'), self::TYPE_SHOP);
+    }
+
+    /**
+     * เฉพาะกระเป๋าไรเดอร์
+     */
+    public function scopeRider($query)
+    {
+        return $query->where($this->qualifyColumn('type'), self::TYPE_RIDER);
+    }
+
+    /** เป็นกระเป๋าของร้าน (ร้านตลาดไทยพร้อมหรือร้าน e-commerce) */
+    public function isBusiness(): bool
+    {
+        return in_array($this->type, [self::TYPE_SHOP, self::TYPE_MARKET], true);
+    }
+
+    /** ชนิดกระเป๋าจากคำขอของผู้ใช้ (ค่าที่ไม่รู้จัก = กระเป๋าส่วนตัว) */
+    public static function normalizeType(mixed $type): string
+    {
+        return is_string($type) && isset(self::TYPE_LABELS[$type]) ? $type : self::TYPE_PERSONAL;
+    }
+
+    public function isRider(): bool
+    {
+        return $this->type === self::TYPE_RIDER;
+    }
+
+    public function isPersonal(): bool
+    {
+        return ! $this->isBusiness() && ! $this->isRider();
+    }
+
+    public static function typeLabel(?string $type): string
+    {
+        return self::TYPE_LABELS[$type] ?? self::TYPE_LABELS[self::TYPE_PERSONAL];
+    }
+
+    public function getTypeLabelAttribute(): string
+    {
+        return self::typeLabel($this->type);
+    }
+
+    /**
+     * กระเป๋าที่เก็บ PIN และตัวนับใส่ผิด — กระเป๋าร้านและไรเดอร์ใช้ PIN ชุดเดียวกับกระเป๋าส่วนตัว
+     * (อ่านใหม่ทุกครั้ง: เดา PIN สลับหลายใบต้องนับรวมกัน)
+     */
+    public function pinWallet(): self
+    {
+        if ($this->isPersonal()) {
+            return $this;
+        }
+
+        return static::personal()->where('user_id', $this->user_id)->first() ?? $this;
+    }
+
+    /**
      * Get all transactions for this wallet
      */
     public function transactions()
@@ -85,8 +190,7 @@ class Wallet extends Model
      */
     public function isActive(): bool
     {
-        return $this->status === 'active' &&
-               (! $this->locked_until || $this->locked_until->isPast());
+        return $this->lockReason() === null;
     }
 
     /**
@@ -110,11 +214,13 @@ class Wallet extends Model
      */
     public function lockReason(): ?string
     {
-        if ($this->status !== 'active') {
+        // กระเป๋าส่วนตัวถูกระงับหรือล็อก PIN → กระเป๋าร้านและไรเดอร์ใช้ไม่ได้ด้วย
+        $owner = $this->pinWallet();
+        if ($this->status !== 'active' || $owner->status !== 'active') {
             return 'suspended';
         }
 
-        return $this->locked_until && $this->locked_until->isFuture() ? 'pin_locked' : null;
+        return $owner->locked_until && $owner->locked_until->isFuture() ? 'pin_locked' : null;
     }
 
     /**
@@ -125,7 +231,7 @@ class Wallet extends Model
         return match ($this->lockReason()) {
             'suspended' => 'กระเป๋าเงินถูกระงับการใช้งาน กรุณาติดต่อทีมงาน',
             'pin_locked' => 'กระเป๋าเงินถูกล็อกชั่วคราวเพราะใส่ PIN ผิดหลายครั้ง ใช้ได้อีกครั้งเวลา '
-                .$this->locked_until->timezone(config('app.timezone'))->format('H:i').' น.',
+                .$this->pinWallet()->locked_until->timezone(config('app.timezone'))->format('H:i').' น.',
             default => null,
         };
     }
@@ -143,7 +249,7 @@ class Wallet extends Model
      */
     public function pendingWithdrawalAmount(): float
     {
-        return round((float) WithdrawalRequest::where('user_id', $this->user_id)->open()->sum('amount'), 2);
+        return round((float) WithdrawalRequest::where('wallet_id', $this->id)->open()->sum('amount'), 2);
     }
 
     /**
@@ -159,8 +265,7 @@ class Wallet extends Model
      */
     public function isLocked(): bool
     {
-        return $this->status === 'locked' ||
-               ($this->locked_until && $this->locked_until->isFuture());
+        return $this->status === 'locked' || $this->lockReason() === 'pin_locked';
     }
 
     /**
@@ -204,6 +309,12 @@ class Wallet extends Model
      */
     public function incrementFailedAttempts(): void
     {
+        if (($owner = $this->pinWallet()) !== $this) {
+            $owner->incrementFailedAttempts();
+
+            return;
+        }
+
         DB::transaction(function () {
             $locked = static::query()->whereKey($this->getKey())->lockForUpdate()->first(['id', 'failed_attempts', 'locked_until']);
             if (! $locked) {
@@ -238,7 +349,7 @@ class Wallet extends Model
      */
     public function resetFailedAttempts(): void
     {
-        $this->update(['failed_attempts' => 0]);
+        $this->pinWallet()->update(['failed_attempts' => 0]);
     }
 
     /** PIN ที่เดาง่ายเกินไป (เลขซ้ำทั้งหมด หรือเลขเรียง) */
@@ -253,7 +364,7 @@ class Wallet extends Model
      */
     public function hasPIN(): bool
     {
-        return ! empty($this->pin_hash);
+        return ! empty($this->pinWallet()->pin_hash);
     }
 
     /**
@@ -261,11 +372,9 @@ class Wallet extends Model
      */
     public function verifyPIN(string $pin): bool
     {
-        if (! $this->hasPIN()) {
-            return false;
-        }
+        $hash = $this->pinWallet()->pin_hash;
 
-        return password_verify($pin, $this->pin_hash);
+        return ! empty($hash) && password_verify($pin, $hash);
     }
 
     /**
@@ -273,7 +382,7 @@ class Wallet extends Model
      */
     public function setPIN(string $pin): void
     {
-        $this->update([
+        $this->pinWallet()->update([
             'pin_hash' => bcrypt($pin),
         ]);
     }

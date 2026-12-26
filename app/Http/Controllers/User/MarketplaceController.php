@@ -55,7 +55,7 @@ class MarketplaceController extends Controller
         //    sort_dir แปลกๆ = InvalidArgumentException (500) · sort_by ชื่อคอลัมน์ที่ไม่มีจริง = SQL error (500)
         $sortBy = is_string($request->get('sort_by')) ? $request->get('sort_by') : 'newest';
         $sortDir = $request->get('sort_dir') === 'asc' ? 'asc' : 'desc';
-        if (! in_array($sortBy, ['price_low', 'price_high', 'commission_high', 'popular', 'newest', 'created_at', 'price', 'name'], true)) {
+        if (! in_array($sortBy, ['price_low', 'price_high', 'pv_high', 'commission_high', 'popular', 'newest', 'created_at', 'price', 'name'], true)) {
             $sortBy = 'newest';
         }
 
@@ -66,8 +66,9 @@ class MarketplaceController extends Controller
             case 'price_high':
                 $query->orderBy('price', 'desc');
                 break;
-            case 'commission_high':
-                $query->orderBy('commission_rate', 'desc');
+            case 'pv_high':
+            case 'commission_high':   // ลิงก์เก่า
+                $query->orderBy('pv_value', 'desc')->orderBy('id', 'desc');
                 break;
             case 'popular':
                 $query->orderBy('sales_count', 'desc');

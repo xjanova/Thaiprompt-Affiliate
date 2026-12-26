@@ -53,7 +53,9 @@ class EvePageContext
         'rider' => ['user.rider.dashboard', 'user.rider.status', 'user.rider.register'],
         'shop' => ['seller.dashboard', 'taladsod.seller.dashboard', 'user.seller-apply.index', 'taladsod.register-seller'],
         'store' => ['seller.dashboard'],
+        'sales' => ['seller.analytics.index', 'seller.analytics.products', 'taladsod.seller.earnings'],
         'bot' => ['chatbot.index', 'seller.packages', 'user.seller-apply.index'],
+        'zone' => ['user.zone-map.index'],
     ];
 
     /** ลูกค้าถามหาเมนู/หน้า ไม่ใช่หาสินค้า */
@@ -138,7 +140,7 @@ class EvePageContext
             }
 
             $score = max(array_map('mb_strlen', $hits)) * 10 + min(count($hits) - 1, 3) * 3;
-            // หน้าที่เจาะจงบทบาทของเขา (ร้านค้า/ไรเดอร์/ร้านตลาดสด) มาก่อนหน้าทั่วไปที่คำตรงเท่ากัน
+            // หน้าที่เจาะจงบทบาทของเขา (ร้านค้า/ไรเดอร์/ร้านตลาดไทยพร้อม) มาก่อนหน้าทั่วไปที่คำตรงเท่ากัน
             $score += ($page['tier'] ?? '') === EveActor::TIER_SELLER || ! empty($page['need']) ? 2 : 0;
             $candidates[] = ['route' => $route, 'page' => $page, 'hits' => $hits, 'score' => $score];
         }
@@ -151,7 +153,7 @@ class EvePageContext
             if (count($picked) >= $limit) {
                 break;
             }
-            // ตัดหน้าที่ติดมาเพราะคำสั้นซ้อนอยู่ในคำยาวที่เลือกไปแล้ว ("ออเดอร์ตลาดสด" ไม่ได้ถามถึงออเดอร์ร้านค้า)
+            // ตัดหน้าที่ติดมาเพราะคำสั้นซ้อนอยู่ในคำยาวที่เลือกไปแล้ว ("ออเดอร์ตลาดไทยพร้อม" ไม่ได้ถามถึงออเดอร์ร้านค้า)
             $still = array_filter($c['hits'], fn (string $k) => in_array($k, $used, true) || str_contains($rest, $k));
             if ($still === []) {
                 continue;
@@ -219,12 +221,14 @@ class EvePageContext
     }
 
     /**
-     * ปุ่มใต้คำตอบ: เมนูที่ตรงคำถามก่อน → ปุ่มแจ้งทีมงาน → ถ้าไม่มีอะไรตรงเลยใช้ปุ่มลัดพื้นฐาน
+     * ปุ่มใต้คำตอบ: เมนูที่ตรงคำถามก่อน → บทเรียน → ปุ่มแจ้งทีมงาน → ถ้าไม่มีอะไรตรงเลยใช้ปุ่มลัดพื้นฐาน
      *
      * @param  array<int,array<string,mixed>>  $matches  ผลจาก match()
+     * @param  array{label:string,url:string}|null  $learn  ปุ่มเข้าห้องเรียน (EveClassroomGuide::action)
+     * @param  bool  $learnFirst  Eve ไม่รู้คำตอบ → บทเรียนมาก่อนเมนู
      * @return array<int,array{label:string,url:string}>
      */
-    public function actionsFor(EveActor $actor, array $matches, ?string $currentRoute = null, bool $offerTicket = false): array
+    public function actionsFor(EveActor $actor, array $matches, ?string $currentRoute = null, bool $offerTicket = false, ?array $learn = null, bool $learnFirst = false): array
     {
         $actions = [];
         foreach ($matches as $m) {
@@ -233,8 +237,15 @@ class EvePageContext
             }
         }
 
+        // 🎓 ปุ่มบทเรียนต้องไม่ถูกเมนูเบียดตกเวลาตัดจำนวนปุ่ม
+        if ($learn !== null) {
+            $actions = array_values(array_filter($actions, fn ($a) => $a['url'] !== $learn['url']));
+            $actions = array_slice($actions, 0, self::MAX_ACTIONS - 1 - (int) $offerTicket - (int) $actor->isGuest());
+            $actions = $learnFirst ? [$learn, ...$actions] : [...$actions, $learn];
+        }
+
         // 🔑 คนที่ยังไม่ล็อกอินเปิดหน้าสมาชิกไม่ได้ → ให้ปุ่มเข้าสู่ระบบแทนปุ่มที่กดแล้วเด้ง
-        $needsLogin = $actor->isGuest() && ($offerTicket || collect($matches)->contains('login', true));
+        $needsLogin = $actor->isGuest() && ($offerTicket || $learn !== null || collect($matches)->contains('login', true));
         if ($needsLogin && RouteFacade::has('login')) {
             array_unshift($actions, ['label' => 'เข้าสู่ระบบ', 'url' => route('login')]);
         }
@@ -322,6 +333,12 @@ class EvePageContext
     public function isRider(EveActor $actor): bool
     {
         return ! $actor->isGuest() && $this->meets($actor, 'rider');
+    }
+
+    /** คนคนนี้มีร้านตลาดไทยพร้อมไหม — เจ้าของร้านตลาดไทยพร้อมยังเป็นสมาชิกทั่วไป (role ไม่ใช่ seller) */
+    public function hasFreshShop(EveActor $actor): bool
+    {
+        return ! $actor->isGuest() && $this->meets($actor, 'fresh_seller');
     }
 
     /** ข้อความพูดถึงหน้าใดหน้าหนึ่งที่รู้จักไหม (ไม่ดูสิทธิ์ ไม่แตะ DB) — ใช้แยกคำถามเรื่องระบบออกจากคุยทั่วไป */

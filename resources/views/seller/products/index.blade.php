@@ -102,8 +102,8 @@
                                 <td class="sv4-hide-sm">{{ $product->category->name ?? '-' }}</td>
                                 <td class="tp-num" style="text-align:right; white-space:nowrap;">
                                     <div style="font-weight:800;">฿{{ number_format((float) $product->price, 2) }}</div>
-                                    @if($product->compare_at_price && $product->compare_at_price > $product->price)
-                                        <div style="font-size:11px; color:var(--ink2); text-decoration:line-through;">฿{{ number_format((float) $product->compare_at_price, 2) }}</div>
+                                    @if($product->shown_compare_at_price)
+                                        <div style="font-size:11px; color:var(--ink2); text-decoration:line-through;">฿{{ number_format((float) $product->shown_compare_at_price, 2) }}</div>
                                     @endif
                                 </td>
                                 <td class="tp-num" style="text-align:right; white-space:nowrap;" @if($loop->first) data-tour="shop.products.stock" @endif>
@@ -130,6 +130,7 @@
                                     <div style="display:inline-flex; gap:6px; flex-wrap:nowrap;" @if($loop->first) data-tour="shop.products.row-actions" @endif>
                                         <a href="{{ route('seller.products.edit', $product) }}" class="tp-btn tp-btn-sm" title="แก้ไข">✏️<span class="sv4-hide-sm"> แก้ไข</span></a>
                                         <a href="{{ route('seller.pricing.planner', ['product_id' => $product->id]) }}" class="tp-btn tp-btn-sm" title="วางแผนราคา">💡</a>
+                                        <a href="{{ route('qr-barcode.index', ['source' => 'product', 'id' => $product->id]) }}" class="tp-btn tp-btn-sm" title="ทำ QR และป้ายขายของสินค้านี้">QR</a>
                                         <x-seller-v4.confirm-form :action="route('seller.products.destroy', $product)" method="DELETE"
                                                                   title="ลบสินค้านี้?"
                                                                   :message="'ลบ “' . $product->name . '” พร้อมรูปภาพทั้งหมด การลบย้อนกลับไม่ได้'"

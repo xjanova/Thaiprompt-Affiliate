@@ -211,7 +211,7 @@ export const handoverErrorText = (
         message:
           isThaiText(result.message) && result.message !== THAI_ERROR_MESSAGES.HANDOVER_NOT_READY
             ? result.message
-            : 'รับของจากร้านและกดเริ่มไปส่งก่อน แล้วค่อยส่งมอบให้ลูกค้านะ',
+            : 'รับของจากร้านและกด "นำทางไปหาลูกค้า" ก่อน แล้วค่อยส่งมอบให้ลูกค้านะ',
       };
     case 'HANDOVER_FINAL':
       return { title: 'ส่งมอบเรียบร้อยแล้ว', message: 'งานนี้ปิดการส่งมอบไปแล้ว ระบบอัปเดตสถานะให้แล้ว' };

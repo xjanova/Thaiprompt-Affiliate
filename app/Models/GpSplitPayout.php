@@ -74,7 +74,7 @@ class GpSplitPayout extends Model
     }
 
     /**
-     * ออเดอร์อาหาร/ตลาดสดที่มาของ GP — มีเฉพาะแถวที่อ่านผ่าน App\Support\GpPayoutLedger (คอลัมน์ food_order_id)
+     * ออเดอร์อาหาร/ตลาดไทยพร้อมที่มาของ GP — มีเฉพาะแถวที่อ่านผ่าน App\Support\GpPayoutLedger (คอลัมน์ food_order_id)
      */
     public function foodOrder(): BelongsTo
     {

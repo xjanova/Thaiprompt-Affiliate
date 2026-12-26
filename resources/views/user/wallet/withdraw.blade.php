@@ -14,7 +14,6 @@
     $debtMessage = $debtMessage ?? null;
     $turnstile = config('turnstile.enabled') && config('turnstile.site_key') && config('turnstile.points.withdrawal_request');
     $last4 = fn ($no) => substr(preg_replace('/[^0-9A-Za-z]/', '', (string) $no), -4);
-    $pct = fn ($n) => rtrim(rtrim(number_format((float) $n, 2), '0'), '.');
     // 🏦 (2026-12-21) บัญชีที่เลือกได้ = ยืนยันแล้ว (เมื่อสวิตช์บังคับเปิด) — บัญชีอื่นโชว์สถานะแต่กดเลือกไม่ได้
     $requireVerifiedBank = $requireVerifiedBank ?? true;
     $usable = fn ($m) => ! $requireVerifiedBank || $m->is_verified;
@@ -45,10 +44,10 @@
                 <a class="nvm-ph__back" href="{{ route('user.wallet.index') }}"><svg class="nvm-ico"><use href="#nvm-i-arrow"/></svg>กระเป๋าเงิน</a>
             @endif
             <div class="nvm-eyebrow nvm-latin">Withdraw</div>
-            <h1 id="nvm-wd-h">ถอนเงินเข้าบัญชี</h1>
-            <p class="nvm-ph__lead">ระบบตรวจและโอนเป็นรอบ วันที่ 2 และ 17 ของทุกเดือน · ชื่อบัญชีต้องตรงกับชื่อที่ยืนยันตัวตน</p>
+            <h1 id="nvm-wd-h">ถอนเงินจาก{{ $wallet->type_label }}</h1>
+            <p class="nvm-ph__lead">โอนเป็นรอบ {{ $payout['text'] }} · ขอวันนี้จะได้รับ{{ $payout['next'] }} · ชื่อบัญชีต้องตรงกับชื่อที่ยืนยันตัวตน</p>
             <div data-tour="wallet.withdraw.balance" class="nvm-bal">
-                <small>ยอดที่ถอนได้</small>
+                <small>ยอดที่ถอนได้ใน{{ $wallet->type_label }}</small>
                 <b class="nvm-foil nvm-num">฿{{ $balInt }}<span>.{{ $balDec }}</span></b>
             </div>
         </div>
@@ -111,17 +110,18 @@
         @if($paymentMethods->isEmpty())
             <div data-tour="wallet.withdraw.blocked" class="nvm-empty">
                 <img src="{{ asset('images/nova/wallet/bank.webp') }}" alt="" width="86" height="86" loading="lazy">
-                <b>ยังไม่มีบัญชีรับเงิน</b>
-                เพิ่มบัญชีธนาคารหรือพร้อมเพย์ก่อน แล้วกลับมาถอนได้ทันที
+                <b>ยังไม่มีบัญชีรับเงิน{{ $hasOtherAccounts ? 'สำหรับ'.$wallet->type_label : '' }}</b>
+                {{ $hasOtherAccounts ? 'บัญชีที่มีอยู่ตั้งไว้ให้กระเป๋าใบอื่น ไปติ๊กเลือก'.$wallet->type_label.'ให้บัญชีเดิม หรือเพิ่มบัญชีใหม่' : 'เพิ่มบัญชีธนาคารหรือพร้อมเพย์ก่อน แล้วกลับมาถอนได้ทันที' }}
                 @if($nvR('user.wallet.payment-methods'))
-                    <div><a class="nvm-btn nvm-btn--gold nvm-btn--sm" href="{{ route('user.wallet.payment-methods') }}"><svg class="nvm-ico"><use href="#nvm-i-plus"/></svg>เพิ่มบัญชีรับเงิน</a></div>
+                    <div><a class="nvm-btn nvm-btn--gold nvm-btn--sm" href="{{ route('user.wallet.payment-methods') }}"><svg class="nvm-ico"><use href="#nvm-i-plus"/></svg>{{ $hasOtherAccounts ? 'ตั้งค่าบัญชีรับเงิน' : 'เพิ่มบัญชีรับเงิน' }}</a></div>
                 @endif
             </div>
         @else
             <form method="POST" action="{{ route('user.wallet.withdraw.submit') }}" class="nvm-form" x-ref="form"
-                  x-data="nvmWithdraw({ url: @js(route('user.wallet.withdraw.preview')), amount: @js((string) old('amount', '')), max: {{ $maxAmount }}, can: @js($canWithdraw && $hasUsable && ! $debtMessage) })"
+                  x-data="nvmWithdraw({ url: @js(route('user.wallet.withdraw.preview')), wallet: @js($wallet->type), amount: @js((string) old('amount', '')), max: {{ $maxAmount }}, can: @js($canWithdraw && $hasUsable && ! $debtMessage) })"
                   @submit.prevent="send()" @pageshow.window="busy = false">
                 @csrf
+                <input type="hidden" name="wallet" value="{{ $wallet->type }}">
                 {{-- ยอดที่ลูกค้าเห็นตอนกดยืนยัน — ถ้าเงินในกระเป๋าหรืออัตราเปลี่ยนไปแล้ว ระบบจะให้ดูยอดใหม่ก่อน --}}
                 <input type="hidden" name="expected_net_amount" :value="result ? result.net_amount : ''">
 
@@ -188,6 +188,7 @@
                         <dt>ค่าธรรมเนียม</dt><dd class="nvm-num" x-text="'-฿' + fmt(result?.fee)"></dd>
                         <dt x-show="lines.length">ภาษีหัก ณ ที่จ่าย</dt><dd class="nvm-num" x-show="lines.length" x-text="'-฿' + fmt(result?.tax)"></dd>
                         <dt class="nvm-kv__total">ยอดที่จะได้รับ</dt><dd class="nvm-num nvm-kv__total" x-text="'฿' + fmt(result?.net_amount)"></dd>
+                        <dt>รอบโอน</dt><dd x-text="result?.payout_date_text"></dd>
                     </dl>
                     <div x-show="result && lines.length" :class="loading ? 'opacity-50' : ''">
                         <span class="nvm-help block mt-2" x-text="result?.tax_note"></span>
@@ -232,15 +233,7 @@
             <div class="nvm-sec-h"><div><small class="nvm-latin">Conditions</small><h2 id="nvm-rule-h">เงื่อนไขการถอนเงิน</h2></div></div>
             <ol class="nvm-steps">
                 <li>ถอนขั้นต่ำ ฿{{ number_format($minAmount) }}</li>
-                <li>ค่าธรรมเนียม
-                    @if((float) $feePolicy['fee_amount'] <= 0 && (float) $feePolicy['fee_min'] <= 0)
-                        ไม่มี — ได้รับเต็มจำนวน
-                    @elseif($feePolicy['fee_type'] === 'percentage')
-                        {{ $pct($feePolicy['fee_amount']) }}% (ขั้นต่ำ ฿{{ number_format((float) $feePolicy['fee_min']) }}@if($feePolicy['fee_max'] < 999999) สูงสุด ฿{{ number_format((float) $feePolicy['fee_max']) }}@endif)
-                    @else
-                        ฿{{ number_format((float) $feePolicy['fee_amount'], 2) }} ต่อรายการ
-                    @endif
-                </li>
+                <li><div class="min-w-0 flex-1">{{ $feePolicy['fee_text'] }}</div></li>
                 @if($taxPolicy)
                     {{-- ภาษีตามที่มาของเงิน — ที่มาที่มีเงินอยู่ในกระเป๋าขึ้นก่อน --}}
                     {{-- ข้อความทั้งหมดต้องอยู่ในกล่องเดียว: li ของ nvm-steps เป็น flex ลูกหลายตัวจะเรียงเป็นคอลัมน์แคบ --}}
@@ -251,7 +244,7 @@
                         <span class="nvm-help block mt-1">{{ $taxMixedNote }}</span>
                     </div></li>
                 @endif
-                <li>ตรวจและโอนเข้าบัญชีเป็นรอบ วันที่ 2 และ 17 ของทุกเดือน</li>
+                <li><div class="min-w-0 flex-1">{{ $wallet->type_label }}โอนเข้าบัญชี{{ $payout['text'] }}<span class="nvm-help block mt-1">{{ $payout['cutoff'] }}</span></div></li>
                 <li>ชื่อบัญชีรับเงินต้องตรงกับชื่อที่ยืนยันตัวตน (KYC)</li>
                 @if($requireVerifiedBank)
                     <li>ถอนได้เฉพาะบัญชีที่แอดมินยืนยันหน้าสมุดบัญชีแล้ว</li>
@@ -310,7 +303,7 @@
                     if (this.amt <= 0) { this.result = null; this.loading = false; return; }
                     this.loading = true;
                     try {
-                        const res = await fetch(o.url + '?amount=' + encodeURIComponent(this.amount), { headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' } });
+                        const res = await fetch(o.url + '?wallet=' + encodeURIComponent(o.wallet) + '&amount=' + encodeURIComponent(this.amount), { headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' } });
                         const json = await res.json().catch(() => ({}));
                         if (seq !== this.seq) return; // พิมพ์ยอดใหม่ไปแล้ว → ทิ้งคำตอบเก่า
                         if (! res.ok || ! json.success) {

@@ -1,16 +1,11 @@
 <?php
 
 use App\Http\Controllers\Api\AppConfigController;
-use App\Http\Controllers\Api\CarbonCreditController;
-use App\Http\Controllers\Api\CertificationController;
 use App\Http\Controllers\Api\CoinExchangeController;
 use App\Http\Controllers\Api\CryptoWalletApiController;
-use App\Http\Controllers\Api\FoodPassportController;
 use App\Http\Controllers\Api\NFCCardApiController;
 use App\Http\Controllers\Api\NFCPairingApiController;
-use App\Http\Controllers\Api\QualityController;
 use App\Http\Controllers\Api\RankController;
-use App\Http\Controllers\Api\TraceabilityController;
 use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\DashboardController;
 use App\Http\Controllers\Api\V1\TranslateController;
@@ -114,6 +109,8 @@ Route::prefix('v1')->middleware('throttle:api')->group(function () {
 
     // 🎓 บทสอนการใช้งานของน้อง Eve (public) — ดู routes/api_v1/eve_tours.php
     require __DIR__.'/api_v1/eve_tours.php';
+    // 🌸 คุยกับน้อง Eve (public · มี token = จำบทสนทนาให้)
+    require __DIR__.'/api_v1/eve_chat.php';
 
     // Register (public - for mobile app)
     Route::post('/register', [\App\Http\Controllers\Api\V1\MobileApiController::class, 'register'])
@@ -313,6 +310,10 @@ Route::prefix('v1')->middleware('throttle:api')->group(function () {
             Route::post('/withdraw', [\App\Http\Controllers\Api\V1\WalletWithdrawalApiController::class, 'withdraw'])
                 ->middleware(['throttle:5,1,api-withdraw', 'idempotency'])
                 ->name('api.v1.wallet.withdraw');
+            // ย้ายเงินระหว่างกระเป๋าของตัวเอง — ปิดแล้ว ตอบ MOVE_CLOSED ให้แอปรุ่นเก่า
+            Route::post('/move', [\App\Http\Controllers\Api\V1\WalletWithdrawalApiController::class, 'move'])
+                ->middleware(['throttle:10,1,api-wallet-move', 'idempotency'])
+                ->name('api.v1.wallet.move');
             Route::get('/withdrawals', [\App\Http\Controllers\Api\V1\WalletWithdrawalApiController::class, 'history'])
                 ->name('api.v1.wallet.withdrawals');
             Route::post('/withdrawals/{id}/cancel', [\App\Http\Controllers\Api\V1\WalletWithdrawalApiController::class, 'cancel'])
@@ -336,6 +337,10 @@ Route::prefix('v1')->middleware('throttle:api')->group(function () {
                 ->whereNumber('id')
                 ->middleware('throttle:20,1,api-bank-account-default')
                 ->name('api.v1.wallet.bank-accounts.default');
+            Route::post('/bank-accounts/{id}/wallets', [\App\Http\Controllers\Api\V1\WalletWithdrawalApiController::class, 'updateBankAccountWallets'])
+                ->whereNumber('id')
+                ->middleware('throttle:10,1,api-bank-account-wallets')
+                ->name('api.v1.wallet.bank-accounts.wallets');
             // 🏦 (2026-12-21) ส่งรูปหน้าสมุดบัญชีให้แอดมินยืนยัน — ถอนได้เฉพาะบัญชีที่ยืนยันแล้ว
             Route::post('/bank-accounts/{id}/proof', [\App\Http\Controllers\Api\V1\WalletWithdrawalApiController::class, 'uploadBankAccountProof'])
                 ->whereNumber('id')
@@ -366,7 +371,7 @@ Route::prefix('v1')->middleware('throttle:api')->group(function () {
         });
 
         // 🛵 (2026-09-26) ผู้ซื้อติดตามไรเดอร์ของออเดอร์ตัวเอง + แชร์ตำแหน่งตัวเองให้ไรเดอร์ (ยินยอมทั้งสองฝ่าย)
-        //    source = shop (ร้านค้า) | fresh-market (ตลาดสด) · ออเดอร์คนอื่น = 404 · งานจบแล้วไม่มีพิกัดไรเดอร์
+        //    source = shop (ร้านค้า) | fresh-market (ตลาดไทยพร้อม) · ออเดอร์คนอื่น = 404 · งานจบแล้วไม่มีพิกัดไรเดอร์
         Route::get('/orders/{source}/{id}/rider-location', [\App\Http\Controllers\Api\V1\DeliveryTrackingApiController::class, 'riderLocation'])
             ->where('source', 'shop|fresh-market')
             ->whereNumber('id')
@@ -503,6 +508,9 @@ Route::prefix('v1')->middleware('throttle:api')->group(function () {
         // Seller Order Management (Mobile App) - จัดการ Orders สำหรับผู้ขาย
         // 🛒 (2026-09-25) SHOP-13 / SELLER-14: ร้านเห็น/แก้ได้เฉพาะออเดอร์ที่มีสินค้าของตัวเอง
         Route::get('/seller/summary', [\App\Http\Controllers\Api\V1\SellerOrderApiController::class, 'summary'])->name('api.v1.seller.summary');
+        // 📋 (2026-12-25) กระดานออเดอร์รวมร้านค้า + ตลาดไทยพร้อม — แอปร้านดึงซ้ำทุก 15 วินาทีระหว่างเปิดหน้า
+        Route::get('/seller/board', [\App\Http\Controllers\Api\V1\SellerOrderApiController::class, 'board'])
+            ->middleware('throttle:60,1,api-seller-board')->name('api.v1.seller.board');
         Route::prefix('seller/orders')->group(function () {
             Route::get('/', [\App\Http\Controllers\Api\V1\SellerOrderApiController::class, 'index'])->name('api.v1.seller.orders.index');
             Route::get('/{orderId}', [\App\Http\Controllers\Api\V1\SellerOrderApiController::class, 'show'])->whereNumber('orderId')->name('api.v1.seller.orders.show');
@@ -515,7 +523,7 @@ Route::prefix('v1')->middleware('throttle:api')->group(function () {
                 ->whereNumber('orderId')->middleware('throttle:60,1,api-seller-rider-candidates')->name('api.v1.seller.orders.rider-candidates');
         });
 
-        // ⚖️ (2026-12-23) ร้านปฏิเสธ/ไม่กดรับออเดอร์ที่จ่ายแล้ว: รายการเหตุผล + เรื่องที่ต้องชี้แจง (ร้านออนไลน์และตลาดสด)
+        // ⚖️ (2026-12-23) ร้านปฏิเสธ/ไม่กดรับออเดอร์ที่จ่ายแล้ว: รายการเหตุผล + เรื่องที่ต้องชี้แจง (ร้าน e-commerce และตลาดไทยพร้อม)
         Route::get('/seller/decline-reasons', [\App\Http\Controllers\Api\V1\SellerOrderCaseApiController::class, 'reasons'])->name('api.v1.seller.decline-reasons');
         Route::get('/seller/order-cases', [\App\Http\Controllers\Api\V1\SellerOrderCaseApiController::class, 'index'])
             ->middleware('throttle:60,1,api-shop-cases')->name('api.v1.seller.order-cases.index');
@@ -835,7 +843,7 @@ Route::prefix('v1')->middleware('throttle:api')->group(function () {
         });
     });
 
-    // ===== Fresh Market API (ตลาดสดไทยพร้อม) =====
+    // ===== Fresh Market API (ตลาดไทยพร้อม) =====
     Route::prefix('fresh-market')->name('fresh-market.')->group(function () {
         // Public endpoints
         Route::get('/config', [\App\Http\Controllers\Api\V1\FreshMarketApiController::class, 'config'])->name('config');
@@ -845,7 +853,7 @@ Route::prefix('v1')->middleware('throttle:api')->group(function () {
         Route::get('/nearby', [\App\Http\Controllers\Api\V1\FreshMarketApiController::class, 'nearby'])->name('nearby');
         Route::get('/sellers/{id}', [\App\Http\Controllers\Api\V1\FreshMarketApiController::class, 'showSeller'])->whereNumber('id')->name('sellers.show');
         // (2026-09-26) หน้าร้าน + สถานะเปิด/ปิด + ตำแหน่งร้านสด (รถเข็น/ตลาดนัด — ตำแหน่งเฉพาะตอนร้านเปิด)
-        // (2026-09-26) ร้านที่เปิดอยู่ใกล้คุณ (รถเข็น/ตลาดนัด = ตำแหน่งตอนนี้) — หน้าแรกตลาดสด
+        // (2026-09-26) ร้านที่เปิดอยู่ใกล้คุณ (รถเข็น/ตลาดนัด = ตำแหน่งตอนนี้) — หน้าแรกตลาดไทยพร้อม
         Route::get('/shops/nearby', [\App\Http\Controllers\Api\V1\FreshMarketShopApiController::class, 'nearby'])
             ->middleware('throttle:60,1,api-fm-shops-nearby')
             ->name('shops.nearby');
@@ -871,7 +879,7 @@ Route::prefix('v1')->middleware('throttle:api')->group(function () {
             Route::post('/orders/{id}/review', [\App\Http\Controllers\Api\V1\FreshMarketApiController::class, 'reviewOrder'])->whereNumber('id')->name('orders.review');
 
             // ผู้ขาย
-            // 🪪 (2026-12-23) ร้านตลาดสดไม่ต้องยืนยันตัวตนก่อนสมัครและก่อนขาย ยืนยันเฉพาะตอนถอนเงิน (เจ้าของสั่ง)
+            // 🪪 (2026-12-23) ร้านตลาดไทยพร้อมไม่ต้องยืนยันตัวตนก่อนสมัครและก่อนขาย ยืนยันเฉพาะตอนถอนเงิน (เจ้าของสั่ง)
             Route::post('/seller/register', [\App\Http\Controllers\Api\V1\FreshMarketApiController::class, 'registerSeller'])->name('seller.register');
             Route::get('/seller/profile', [\App\Http\Controllers\Api\V1\FreshMarketApiController::class, 'sellerProfile'])->name('seller.profile');
             Route::put('/seller/profile', [\App\Http\Controllers\Api\V1\FreshMarketApiController::class, 'updateSellerProfile'])->name('seller.profile.update');
@@ -883,7 +891,7 @@ Route::prefix('v1')->middleware('throttle:api')->group(function () {
             Route::get('/seller/orders', [\App\Http\Controllers\Api\V1\FreshMarketApiController::class, 'sellerOrders'])->name('seller.orders');
             Route::get('/seller/orders/{id}', [\App\Http\Controllers\Api\V1\FreshMarketApiController::class, 'sellerOrderShow'])->whereNumber('id')->name('seller.orders.show');
             Route::post('/seller/orders/{id}/action', [\App\Http\Controllers\Api\V1\FreshMarketApiController::class, 'sellerOrderAction'])->whereNumber('id')->name('seller.orders.action');
-            // 🛵 (2026-12-20) ร้านตลาดสดเลือกไรเดอร์ตอนเรียก (ว่างใกล้ร้าน + คนโปรด + ล็อกของลูกค้า)
+            // 🛵 (2026-12-20) ร้านตลาดไทยพร้อมเลือกไรเดอร์ตอนเรียก (ว่างใกล้ร้าน + คนโปรด + ล็อกของลูกค้า)
             Route::get('/seller/orders/{orderId}/rider-candidates', [\App\Http\Controllers\Seller\StoreRiderController::class, 'freshMarketCandidates'])
                 ->whereNumber('orderId')->middleware('throttle:60,1')->name('seller.orders.rider-candidates');
             Route::get('/seller/dashboard', [\App\Http\Controllers\Api\V1\FreshMarketApiController::class, 'sellerDashboard'])->name('seller.dashboard');
@@ -942,7 +950,7 @@ Route::prefix('v1')->middleware('throttle:api')->group(function () {
         });
     });
 
-    // ===== ตลาดสด ผู้ขาย + ไรเดอร์ตั้งค่า (แอป) =====
+    // ===== ตลาดไทยพร้อม ผู้ขาย + ไรเดอร์ตั้งค่า (แอป) =====
     // (2026-09-26) รายได้ร้าน (ตัวเลขชุดเดียวกับหน้าเว็บ) + ค่าที่ฟอร์มลงขาย/แก้สินค้าในแอปต้องใช้ — อ่านอย่างเดียว
     // ไรเดอร์ตั้งค่าใช้ PUT /rider/profile เดิม (GET /rider/status ส่งค่าความชอบงานกลับมาแล้ว)
     Route::prefix('fresh-market')->name('fresh-market.')->middleware('auth:sanctum')->group(function () {
@@ -1004,7 +1012,9 @@ Route::prefix('v1/chatbot')->middleware(['auth:sanctum', 'bot.package'])->name('
         Route::get('/{id}', [\App\Http\Controllers\Api\Chatbot\BotManagementController::class, 'show'])->name('show');
         Route::put('/{id}', [\App\Http\Controllers\Api\Chatbot\BotManagementController::class, 'update'])->name('update');
         Route::delete('/{id}', [\App\Http\Controllers\Api\Chatbot\BotManagementController::class, 'destroy'])->name('destroy');
-        Route::post('/{id}/test', [\App\Http\Controllers\Api\Chatbot\BotManagementController::class, 'test'])->name('test');
+        // ทุกครั้งที่ทดสอบอาจเสียค่า AI ของเว็บ จึงจำกัดต่อผู้ใช้ และรวมในโควต้ารายวัน (config/chatbot.php)
+        Route::post('/{id}/test', [\App\Http\Controllers\Api\Chatbot\BotManagementController::class, 'test'])
+            ->middleware('throttle:10,1,api-chatbot-test')->name('test');
         Route::post('/{id}/clone', [\App\Http\Controllers\Api\Chatbot\BotManagementController::class, 'clone'])->name('clone');
         Route::get('/{id}/stats', [\App\Http\Controllers\Api\Chatbot\BotManagementController::class, 'stats'])->name('stats');
 
@@ -1054,11 +1064,11 @@ Route::prefix('v1/chatbot')->middleware(['auth:sanctum', 'bot.package'])->name('
 
 // Chatbot Webhooks (Public - No Auth)
 Route::prefix('webhook/chatbot')->name('api.webhook.chatbot.')->group(function () {
-    Route::post('{platform}/{integration_id}', function ($platform, $integrationId) {
-        // Handle webhook from different platforms
-        // This will be implemented based on each platform's webhook specification
-        return response()->json(['success' => true]);
-    })->name('handle');
+    // บอทของสมาชิก: ตรวจลายเซ็นด้วย Channel Secret ของการเชื่อมต่อนั้นเอง (ตอนนี้รองรับเฉพาะ line)
+    // ไม่ใส่ throttle ต่อ IP เพราะ LINE ยิงมาจาก IP ชุดเดียวกันทุกบอท เพดานอยู่ใน BotLineResponder
+    Route::post('{platform}/{integration_id}', [\App\Http\Controllers\Api\Chatbot\ChatbotWebhookController::class, 'handle'])
+        ->whereNumber('integration_id')
+        ->name('handle');
 });
 
 /*
@@ -1203,265 +1213,6 @@ Route::prefix('v1/tpix')->name('api.tpix.')->group(function () {
                 ]);
             })->name('stakes.show');
         });
-    });
-});
-
-/*
-|--------------------------------------------------------------------------
-| Food Passport API Routes
-|--------------------------------------------------------------------------
-| ระบบ Food Passport - ตรวจสอบคุณภาพและความปลอดภัยอาหาร
-| - Farm-to-Fork Traceability
-| - Quality Control & Certifications
-| - Carbon Footprint & Credits
-| - IoT Sensor Integration
-| - Google Maps Integration
-| - Blockchain Verification
-*/
-
-// Public Food Passport Routes (No Auth)
-Route::prefix('v1/food-passport')->middleware('food-passport.ratelimit:public')->name('api.food-passport.')->group(function () {
-
-    // Public Product Scan (QR Code)
-    Route::get('/scan/{passportId}', [FoodPassportController::class, 'scan'])
-        ->name('scan');
-
-    // Public Product View
-    Route::get('/products/{id}', [FoodPassportController::class, 'show'])
-        ->name('products.show');
-
-    // Public Product Search
-    Route::get('/products', [FoodPassportController::class, 'index'])
-        ->name('products.index');
-
-    // Public Certification Verification
-    Route::get('/certifications/{id}/verify', [CertificationController::class, 'verify'])
-        ->name('certifications.verify');
-
-    // Public Carbon Data View
-    Route::get('/products/{id}/carbon', [FoodPassportController::class, 'carbonData'])
-        ->name('products.carbon');
-
-    // Public Journey Tracking
-    Route::get('/products/{id}/journey', [TraceabilityController::class, 'journey'])
-        ->name('products.journey');
-});
-
-// Protected Food Passport Routes (Auth Required)
-Route::prefix('v1/food-passport')->middleware(['auth:sanctum', 'food-passport.ratelimit'])->name('api.food-passport.')->group(function () {
-
-    /*
-    |--------------------------------------------------------------------------
-    | Product Management
-    |--------------------------------------------------------------------------
-    */
-    Route::prefix('products')->name('products.')->group(function () {
-        // Create new food product (Farmers & Admins)
-        Route::post('/', [FoodPassportController::class, 'store'])
-            ->middleware(['food-passport.ratelimit:write', 'can:create,App\Models\FoodProduct'])
-            ->name('store');
-
-        // Update product (Owner or Admin)
-        Route::put('/{id}', [FoodPassportController::class, 'update'])
-            ->middleware(['food-passport.ratelimit:write', 'can:update,id'])
-            ->name('update');
-
-        // Delete product (Owner or Super Admin)
-        Route::delete('/{id}', [FoodPassportController::class, 'destroy'])
-            ->middleware(['food-passport.ratelimit:write', 'can:delete,id'])
-            ->name('destroy');
-
-        // Bulk import products (Verified Farmers & Admins)
-        Route::post('/bulk-import', [FoodPassportController::class, 'bulkImport'])
-            ->middleware(['food-passport.ratelimit:write', 'can:bulkImport,App\Models\FoodProduct'])
-            ->name('bulk-import');
-
-        // Statistics & Dashboard
-        Route::get('/statistics', [FoodPassportController::class, 'statistics'])
-            ->name('statistics');
-    });
-
-    /*
-    |--------------------------------------------------------------------------
-    | Traceability & Journey Management
-    |--------------------------------------------------------------------------
-    */
-    Route::prefix('traceability')->name('traceability.')->group(function () {
-        // Add journey stage
-        Route::post('/products/{id}/journey', [TraceabilityController::class, 'addStage'])
-            ->middleware('food-passport.ratelimit:write')
-            ->name('add-stage');
-
-        // Update journey stage
-        Route::put('/journey/{journeyId}', [TraceabilityController::class, 'updateStage'])
-            ->middleware('food-passport.ratelimit:write')
-            ->name('update-stage');
-
-        // Complete journey stage
-        Route::post('/journey/{journeyId}/complete', [TraceabilityController::class, 'completeStage'])
-            ->middleware('food-passport.ratelimit:write')
-            ->name('complete-stage');
-
-        // IoT Sensor Data Recording
-        Route::post('/journey/{journeyId}/sensor-data', [TraceabilityController::class, 'recordSensorData'])
-            ->middleware('food-passport.ratelimit:iot')
-            ->name('record-sensor-data');
-
-        // Bulk IoT Sensor Data Upload
-        Route::post('/journey/{journeyId}/sensor-data/bulk', [TraceabilityController::class, 'bulkRecordSensorData'])
-            ->middleware('food-passport.ratelimit:iot')
-            ->name('bulk-sensor-data');
-
-        // Google Maps Integration
-        Route::post('/geocode', [TraceabilityController::class, 'geocodeLocation'])
-            ->name('geocode');
-
-        Route::post('/calculate-distance', [TraceabilityController::class, 'calculateDistance'])
-            ->name('calculate-distance');
-
-        // Get current location
-        Route::get('/products/{id}/current-location', [TraceabilityController::class, 'currentLocation'])
-            ->name('current-location');
-    });
-
-    /*
-    |--------------------------------------------------------------------------
-    | Quality Control & Checkpoints
-    |--------------------------------------------------------------------------
-    */
-    Route::prefix('quality')->name('quality.')->group(function () {
-        // Create quality checkpoint
-        Route::post('/products/{id}/checkpoints', [QualityController::class, 'createCheckpoint'])
-            ->middleware(['food-passport.ratelimit:write', 'can:create,App\Models\QualityCheckpoint'])
-            ->name('create-checkpoint');
-
-        // Update checkpoint
-        Route::put('/checkpoints/{id}', [QualityController::class, 'updateCheckpoint'])
-            ->middleware(['food-passport.ratelimit:write', 'can:update,id'])
-            ->name('update-checkpoint');
-
-        // Add corrective actions
-        Route::post('/checkpoints/{id}/corrective-actions', [QualityController::class, 'addCorrectiveActions'])
-            ->middleware('food-passport.ratelimit:write')
-            ->name('add-corrective-actions');
-
-        // Require retest
-        Route::post('/checkpoints/{id}/retest', [QualityController::class, 'requireRetest'])
-            ->middleware('food-passport.ratelimit:write')
-            ->name('require-retest');
-
-        // Get product quality history
-        Route::get('/products/{id}/history', [QualityController::class, 'qualityHistory'])
-            ->name('quality-history');
-
-        // Quality statistics
-        Route::get('/statistics', [QualityController::class, 'statistics'])
-            ->name('statistics');
-    });
-
-    /*
-    |--------------------------------------------------------------------------
-    | Carbon Credits & Trading
-    |--------------------------------------------------------------------------
-    */
-    Route::prefix('carbon')->name('carbon.')->group(function () {
-        // Issue carbon credit (Admins & Verifiers)
-        Route::post('/products/{id}/issue-credit', [CarbonCreditController::class, 'issueCredit'])
-            ->middleware(['food-passport.ratelimit:blockchain', 'can:issue,App\Models\CarbonCredit'])
-            ->name('issue-credit');
-
-        // View marketplace
-        Route::get('/marketplace', [CarbonCreditController::class, 'marketplace'])
-            ->name('marketplace');
-
-        // View credit details
-        Route::get('/credits/{id}', [CarbonCreditController::class, 'show'])
-            ->name('credits.show');
-
-        // Trade credit
-        Route::post('/credits/{id}/trade', [CarbonCreditController::class, 'trade'])
-            ->middleware(['food-passport.ratelimit:trading', 'can:trade,id'])
-            ->name('credits.trade');
-
-        // Purchase credit
-        Route::post('/credits/{id}/purchase', [CarbonCreditController::class, 'purchase'])
-            ->middleware(['food-passport.ratelimit:trading', 'can:purchase,id'])
-            ->name('credits.purchase');
-
-        // Retire credit
-        Route::post('/credits/{id}/retire', [CarbonCreditController::class, 'retire'])
-            ->middleware(['food-passport.ratelimit:trading', 'can:retire,id'])
-            ->name('credits.retire');
-
-        // My credits
-        Route::get('/my-credits', [CarbonCreditController::class, 'myCredits'])
-            ->name('my-credits');
-
-        // Credit statistics
-        Route::get('/statistics', [CarbonCreditController::class, 'statistics'])
-            ->name('statistics');
-
-        // Transaction history
-        Route::get('/credits/{id}/transactions', [CarbonCreditController::class, 'transactionHistory'])
-            ->name('credits.transactions');
-    });
-
-    /*
-    |--------------------------------------------------------------------------
-    | Certifications Management
-    |--------------------------------------------------------------------------
-    */
-    Route::prefix('certifications')->name('certifications.')->group(function () {
-        // List certifications
-        Route::get('/', [CertificationController::class, 'index'])
-            ->name('index');
-
-        // Create certification (Certification Bodies & Admins)
-        Route::post('/', [CertificationController::class, 'store'])
-            ->middleware(['food-passport.ratelimit:write', 'can:create,App\Models\FoodCertification'])
-            ->name('store');
-
-        // View certification details
-        Route::get('/{id}', [CertificationController::class, 'show'])
-            ->name('show');
-
-        // Update certification
-        Route::put('/{id}', [CertificationController::class, 'update'])
-            ->middleware(['food-passport.ratelimit:write', 'can:update,id'])
-            ->name('update');
-
-        // Renew certification
-        Route::post('/{id}/renew', [CertificationController::class, 'renew'])
-            ->middleware(['food-passport.ratelimit:write', 'can:renew,id'])
-            ->name('renew');
-
-        // Revoke certification
-        Route::post('/{id}/revoke', [CertificationController::class, 'revoke'])
-            ->middleware(['food-passport.ratelimit:write', 'can:revoke,id'])
-            ->name('revoke');
-
-        // Upload documents
-        Route::post('/{id}/documents', [CertificationController::class, 'uploadDocument'])
-            ->middleware(['food-passport.ratelimit:write', 'can:uploadDocuments,id'])
-            ->name('upload-document');
-
-        // Generate QR code
-        Route::post('/{id}/generate-qr', [CertificationController::class, 'generateQRCode'])
-            ->middleware(['food-passport.ratelimit:write', 'can:generateQRCode,id'])
-            ->name('generate-qr');
-
-        // Record on blockchain
-        Route::post('/{id}/blockchain', [CertificationController::class, 'recordOnBlockchain'])
-            ->middleware(['food-passport.ratelimit:blockchain', 'can:recordOnBlockchain,id'])
-            ->name('blockchain');
-
-        // Get product certifications
-        Route::get('/products/{productId}', [CertificationController::class, 'productCertifications'])
-            ->name('product-certifications');
-
-        // Certification statistics
-        Route::get('/statistics/overview', [CertificationController::class, 'statistics'])
-            ->name('statistics');
     });
 });
 

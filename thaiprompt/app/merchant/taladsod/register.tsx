@@ -1,12 +1,12 @@
 /**
- * สมัครเปิดร้านตลาดสด — แทนหน้าเว็บ /taladsod/register-seller และ /taladsod/start/seller
+ * สมัครเปิดร้านตลาดไทยพร้อม — แทนหน้าเว็บ /taladsod/register-seller และ /taladsod/start/seller
  *
  * - เปิดหน้า: เช็คก่อนว่ามีร้านแล้วหรือยัง (มีแล้ว → ไปหน้าร้านของฉันเลย)
  * - ฟอร์มเดียวกับเว็บ: ชื่อร้าน* แนะนำร้าน เบอร์โทร* ที่อยู่* ตำบล/อำเภอ/จังหวัด หมุดร้าน* + ยอมรับเงื่อนไขการขาย*
  *   ตรวจในเครื่องด้วยกฎเดียวกับ server · error ราย field จาก server แสดงใต้ช่องนั้น
  * - POST /seller/register (กดซ้ำ/สมัครไว้แล้ว = 409 SELLER_EXISTS → ถือว่าสำเร็จ พาไปหน้าร้าน)
  * - สมัครแล้วแต่ลูกค้ายังมองไม่เห็นร้าน → บอกเหตุผลจาก server (status_message)
- * - ร้านตลาดสดไม่ต้องยืนยันตัวตน (2026-12-23) — ส่วนที่รับ kyc_required / KYC_REQUIRED มีไว้เผื่อ server รุ่นเก่าเท่านั้น
+ * - ร้านตลาดไทยพร้อมไม่ต้องยืนยันตัวตน (2026-12-23) — ส่วนที่รับ kyc_required / KYC_REQUIRED มีไว้เผื่อ server รุ่นเก่าเท่านั้น
  * - ยังไม่ได้ส่งแล้วจะออก → ถามก่อนทิ้งข้อมูล
  */
 
@@ -139,7 +139,7 @@ export default function TaladsodRegisterSellerScreen() {
           ? waiting
             ? waiting.message
             : 'ร้านยังปิดอยู่ ลงเมนูแรก แล้วกด "เปิดร้าน" ที่หน้าร้านเมื่อพร้อมขาย'
-          : 'บัญชีนี้สมัครร้านตลาดสดไว้แล้ว พาไปหน้าร้านของคุณนะ',
+          : 'บัญชีนี้สมัครร้านตลาดไทยพร้อมไว้แล้ว พาไปหน้าร้านของคุณนะ',
         waiting?.action === 'kyc'
           ? [
               { text: 'ไปหน้าร้าน', style: 'cancel', onPress: goShop },
@@ -181,11 +181,11 @@ export default function TaladsodRegisterSellerScreen() {
 
   if (!isAuthenticated) {
     return (
-      <Screen title="สมัครเปิดร้านตลาดสด" scroll={false}>
+      <Screen title="สมัครเปิดร้านตลาดไทยพร้อม" scroll={false}>
         <EmptyState
           art="cart"
           title="เข้าสู่ระบบก่อนนะ"
-          message="เข้าสู่ระบบเพื่อสมัครเปิดร้านในตลาดสด"
+          message="เข้าสู่ระบบเพื่อสมัครเปิดร้านในตลาดไทยพร้อม"
           actionLabel="เข้าสู่ระบบ"
           onAction={() => router.push('/login')}
         />
@@ -196,7 +196,7 @@ export default function TaladsodRegisterSellerScreen() {
   return (
     <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <Screen
-        title="สมัครเปิดร้านตลาดสด"
+        title="สมัครเปิดร้านตลาดไทยพร้อม"
         subtitle="กรอก 2 นาที แล้วลงเมนูได้เลย"
         refreshing={refreshing}
         onRefresh={submitting || checking ? undefined : () => check('refresh')}
@@ -213,7 +213,7 @@ export default function TaladsodRegisterSellerScreen() {
             {/* ---------- แนะนำ ---------- */}
             <Card3D gradientBorder padding={spacing.xl} contentStyle={styles.intro}>
               <BrandArt name="cart" size={112} />
-              <Text style={[typography.serif, styles.centerText, { color: colors.textStrong }]}>เปิดร้านในตลาดสดไทยพร้อม</Text>
+              <Text style={[typography.serif, styles.centerText, { color: colors.textStrong }]}>เปิดร้านในตลาดไทยพร้อม</Text>
               <View style={styles.benefits}>
                 {BENEFITS.map((b) => (
                   <View key={b.title} style={styles.benefitRow}>
@@ -250,7 +250,7 @@ export default function TaladsodRegisterSellerScreen() {
                 }}
                 accessibilityRole="checkbox"
                 accessibilityState={{ checked: agree, disabled: submitting }}
-                accessibilityLabel="ยอมรับเงื่อนไขการใช้งานและเงื่อนไขการขายในตลาดสด"
+                accessibilityLabel="ยอมรับเงื่อนไขการใช้งานและเงื่อนไขการขายในตลาดไทยพร้อม"
                 style={styles.agreeRow}
               >
                 <View
@@ -265,7 +265,7 @@ export default function TaladsodRegisterSellerScreen() {
                   {agree && <Icon name="check" size={16} color={colors.textOnGold} weight="bold" />}
                 </View>
                 <Text style={[typography.bodySm, styles.flex, { color: colors.text }]}>
-                  ฉันยอมรับเงื่อนไขการใช้งาน และเงื่อนไขการขายในตลาดสด: ขายสินค้าที่ถูกกฎหมาย ปลอดภัย ราคาตรงกับหน้าร้าน
+                  ฉันยอมรับเงื่อนไขการใช้งาน และเงื่อนไขการขายในตลาดไทยพร้อม: ขายสินค้าที่ถูกกฎหมาย ปลอดภัย ราคาตรงกับหน้าร้าน
                   รับ/ยกเลิกออเดอร์ตามจริง และรับทราบว่าระบบบวกค่า GP ตามอัตราที่ประกาศเพิ่มบนราคาร้าน
                 </Text>
               </Pressable>

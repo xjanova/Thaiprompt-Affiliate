@@ -47,7 +47,7 @@ class RiderDepositInstallmentTest extends MoneyTestCase
 
         app(RiderEarningService::class)->settle($this->makeCompletedJob($rider));
 
-        $this->assertEqualsWithDelta(32.0, $this->walletBalance($rider->user), 0.001);
+        $this->assertEqualsWithDelta(32.0, $this->riderBalance($rider->user), 0.001);
         $this->assertSame(0, $this->depositRows($rider));
         $this->assertSame('pending', $rider->fresh()->deposit_status);
     }
@@ -61,7 +61,7 @@ class RiderDepositInstallmentTest extends MoneyTestCase
         app(RiderEarningService::class)->settle($this->makeCompletedJob($rider));
 
         $this->assertSame(0, $this->depositRows($rider));
-        $this->assertEqualsWithDelta(32.0, $this->walletBalance($rider->user), 0.001);
+        $this->assertEqualsWithDelta(32.0, $this->riderBalance($rider->user), 0.001);
     }
 
     public function test_rider_chosen_amount_is_deducted_every_bill_until_complete_and_never_over(): void
@@ -74,7 +74,7 @@ class RiderDepositInstallmentTest extends MoneyTestCase
         app(RiderEarningService::class)->settle($this->makeCompletedJob($rider));
 
         $fresh = $rider->fresh();
-        $this->assertEqualsWithDelta(22.0, $this->walletBalance($rider->user), 0.001, '32 − 10');
+        $this->assertEqualsWithDelta(22.0, $this->riderBalance($rider->user), 0.001, '32 − 10');
         $this->assertEqualsWithDelta(10.0, (float) $fresh->deposit_amount, 0.001);
         $this->assertEqualsWithDelta(25.0, (float) $fresh->deposit_target, 0.001, 'ล็อกยอดเป้าหมายตอนหักงวดแรก');
         $this->assertSame('collecting', $fresh->deposit_status);
@@ -91,7 +91,7 @@ class RiderDepositInstallmentTest extends MoneyTestCase
         // ครบแล้ว → บิลต่อไปไม่หักอีก
         app(RiderEarningService::class)->settle($this->makeCompletedJob($rider));
         $this->assertSame(3, $this->depositRows($rider));
-        $this->assertEqualsWithDelta(128.0 - 25.0, $this->walletBalance($rider->user), 0.001);
+        $this->assertEqualsWithDelta(128.0 - 25.0, $this->riderBalance($rider->user), 0.001);
     }
 
     public function test_settling_the_same_job_twice_deducts_once(): void
@@ -117,7 +117,7 @@ class RiderDepositInstallmentTest extends MoneyTestCase
         app(RiderEarningService::class)->settle($this->makeCompletedJob($rider));
 
         $this->assertEqualsWithDelta(32.0, (float) $rider->fresh()->deposit_amount, 0.001, 'หักได้ไม่เกินรายได้ของบิล');
-        $this->assertEqualsWithDelta(100.0, $this->walletBalance($rider->user), 0.001, 'เงินเดิมในกระเป๋าไม่ถูกแตะ');
+        $this->assertEqualsWithDelta(100.0, $this->riderBalance($rider->user), 0.001, 'เงินเดิมในกระเป๋าไม่ถูกแตะ');
     }
 
     public function test_target_is_locked_once_collection_starts(): void
@@ -244,7 +244,7 @@ class RiderDepositInstallmentTest extends MoneyTestCase
         $fresh = $rider->fresh();
         $this->assertEqualsWithDelta(200.0, (float) $fresh->deposit_amount, 0.001);
         $this->assertSame('collecting', $fresh->deposit_status);
-        $this->assertEqualsWithDelta(800.0, $this->walletBalance($rider->user), 0.001);
+        $this->assertEqualsWithDelta(800.0, $this->riderBalance($rider->user), 0.001);
 
         $deposits->topUp($fresh, 300);
         $fresh = $rider->fresh();
@@ -254,10 +254,10 @@ class RiderDepositInstallmentTest extends MoneyTestCase
         // เติมเกินยอดรวมได้ เพื่อเพิ่มวงเงินรับงาน
         $deposits->topUp($fresh, 100);
         $this->assertEqualsWithDelta(600.0, (float) $rider->fresh()->deposit_amount, 0.001);
-        $this->assertEqualsWithDelta(400.0, $this->walletBalance($rider->user), 0.001);
+        $this->assertEqualsWithDelta(400.0, $this->riderBalance($rider->user), 0.001);
 
         $this->assertSame('DEPOSIT_TOPUP_INSUFFICIENT', $this->blockCode(fn () => $deposits->topUp($rider->fresh(), 401)));
-        $this->assertEqualsWithDelta(400.0, $this->walletBalance($rider->user), 0.001, 'เติมไม่สำเร็จ = ไม่หักเงิน');
+        $this->assertEqualsWithDelta(400.0, $this->riderBalance($rider->user), 0.001, 'เติมไม่สำเร็จ = ไม่หักเงิน');
     }
 
     public function test_api_endpoints_save_plan_and_top_up(): void
@@ -377,7 +377,7 @@ class RiderDepositInstallmentTest extends MoneyTestCase
 
     private function depositRows(Rider $rider): int
     {
-        $walletId = Wallet::where('user_id', $rider->user_id)->value('id');
+        $walletId = Wallet::where('user_id', $rider->user_id)->rider()->value('id');
 
         return WalletTransaction::where('wallet_id', $walletId)
             ->where('reference_type', RiderDepositService::REF)
@@ -388,7 +388,7 @@ class RiderDepositInstallmentTest extends MoneyTestCase
     {
         $user = $this->makeUser('ไรเดอร์');
         $user->forceFill(['kyc_status' => 'approved', 'kyc_verified_at' => now()])->save();
-        Wallet::where('user_id', $user->id)->update(['balance' => $walletBalance]);
+        $this->setRiderBalance($user, $walletBalance);
 
         $rider = new Rider;
         $rider->forceFill([

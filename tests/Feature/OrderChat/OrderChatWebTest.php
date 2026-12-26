@@ -100,7 +100,7 @@ class OrderChatWebTest extends TestCase
         $this->actingAs($store)->get('/order-chat/fresh-market/'.$order->id.'/open')
             ->assertRedirect('/taladsod/seller/orders/'.$order->id.'?chat=1');
         $this->actingAs($rider)->get('/order-chat/fresh-market/'.$order->id.'/open')
-            ->assertRedirect('/user/rider/jobs/'.$job->id.'?chat=1');
+            ->assertRedirect('/rider/jobs/'.$job->id.'?chat=1');
 
         // คนนอก = กลับหน้าแรก ไม่บอกว่ามีออเดอร์
         $this->actingAs(User::factory()->create())->get('/order-chat/fresh-market/'.$order->id.'/open')->assertRedirect('/');

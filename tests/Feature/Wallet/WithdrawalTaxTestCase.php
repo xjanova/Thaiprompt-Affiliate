@@ -17,11 +17,14 @@ use Tests\Feature\Money\MoneyTestCase;
 /**
  * ฐานของเทสต์ภาษีตอนถอนเงิน (ต้องใช้ MySQL)
  *
- * ค่าตั้ง: ภาษีหลัก 3% · ไรเดอร์ 1.5% · ร้านค้าออนไลน์ 0% · เงินเติมเอง 3% · ไม่มีค่าธรรมเนียม · ถอนขั้นต่ำ 1 บาท
+ * ค่าตั้ง: ภาษีหลัก 3% · ไรเดอร์ 1.5% · ร้าน e-commerce 0% · เงินเติมเอง 3% · ไม่มีค่าธรรมเนียม · ถอนขั้นต่ำ 1 บาท
  */
 abstract class WithdrawalTaxTestCase extends MoneyTestCase
 {
     protected const PIN = '482913';
+
+    /** กระเป๋าที่ตัวช่วยด้านล่างใช้ (null = ใบแรกของสมาชิก = ส่วนตัว) */
+    protected ?string $walletType = null;
 
     protected function setUp(): void
     {
@@ -88,7 +91,9 @@ abstract class WithdrawalTaxTestCase extends MoneyTestCase
 
     protected function wallet(User $user): Wallet
     {
-        return Wallet::where('user_id', $user->id)->firstOrFail();
+        return Wallet::where('user_id', $user->id)
+            ->when($this->walletType, fn ($q, $type) => $q->where('type', $type))
+            ->orderBy('id')->firstOrFail();
     }
 
     protected function method(User $user): PaymentMethod
@@ -115,7 +120,7 @@ abstract class WithdrawalTaxTestCase extends MoneyTestCase
     protected function mix(User $user): array
     {
         $balances = app(WithdrawalTaxService::class)->sourceBalances($this->wallet($user));
-        $this->assertEqualsWithDelta($this->walletBalance($user), array_sum($balances), 0.001, 'ผลรวมทุกที่มาต้องเท่ายอดคงเหลือ');
+        $this->assertEqualsWithDelta((float) $this->wallet($user)->balance, array_sum($balances), 0.001, 'ผลรวมทุกที่มาต้องเท่ายอดคงเหลือ');
 
         return array_filter($balances);
     }

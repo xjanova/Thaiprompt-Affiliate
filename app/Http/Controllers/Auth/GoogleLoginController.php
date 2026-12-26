@@ -366,7 +366,7 @@ class GoogleLoginController extends Controller
             }
 
             // Wallet พร้อมรับคอมมิชชั่นทันที
-            Wallet::firstOrCreate(
+            Wallet::personal()->firstOrCreate(
                 ['user_id' => $user->id],
                 ['balance' => 0, 'currency' => 'THB', 'status' => 'active']
             );

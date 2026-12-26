@@ -5,10 +5,10 @@ use Illuminate\Support\Facades\Route;
 
 /*
 |--------------------------------------------------------------------------
-| Fresh Market Routes (ตลาดสดไทยพร้อม)
+| Fresh Market Routes (ตลาดไทยพร้อม)
 |--------------------------------------------------------------------------
 |
-| เส้นทางทั้งหมดของระบบตลาดสดไทยพร้อม
+| เส้นทางทั้งหมดของระบบตลาดไทยพร้อม
 | URL Prefix: /taladsod
 |
 */
@@ -54,6 +54,13 @@ Route::prefix('taladsod')->name('taladsod.')->group(function () {
     Route::get('/api/nearby-shops', [HomeController::class, 'nearbyShops'])
         ->middleware('throttle:60,1,web-fm-nearby-shops')
         ->name('api.nearby-shops');
+    // หน้าแรกไทยพร้อม: ร้าน + สินค้าในรัศมีจริงจาก GPS หรืออำเภอที่เลือกเอง (2026-12-26)
+    Route::get('/api/near-me', [\App\Http\Controllers\FreshMarket\NearMeController::class, 'feed'])
+        ->middleware('throttle:60,1,web-fm-near-me')
+        ->name('api.near-me');
+    Route::get('/api/places', [\App\Http\Controllers\FreshMarket\NearMeController::class, 'places'])
+        ->middleware('throttle:30,1,web-fm-places')
+        ->name('api.places');
     // ตำแหน่งร้านตอนนี้ (poll บนหน้าร้าน — ร้านเคลื่อนที่เปิดเผยตำแหน่งเฉพาะตอนเปิดร้าน) (2026-09-26)
     Route::get('/shop/{id}/location', [\App\Http\Controllers\FreshMarket\ShopPresenceController::class, 'shopLocation'])
         ->whereNumber('id')
@@ -126,11 +133,15 @@ Route::prefix('taladsod')->name('taladsod.')->group(function () {
         Route::get('/seller/order-alerts', [\App\Http\Controllers\Seller\OrderAlertController::class, 'index'])
             ->middleware('throttle:60,1,web-seller-order-alerts')
             ->name('seller.order-alerts');
+        // ☀️ (2026-12-25) เปิด/ปิดรายงานเช้า — อยู่กลุ่มนี้เพราะใช้ร่วมกันทั้งร้าน e-commerce และร้านตลาดไทยพร้อม
+        Route::put('/seller/morning-report', [\App\Http\Controllers\Seller\MorningReportController::class, 'update'])
+            ->middleware('throttle:20,1,web-shop-morning-report')
+            ->name('seller.morning-report');
         Route::get('/seller/listings', [HomeController::class, 'sellerListings'])->name('seller.listings');
         Route::get('/seller/earnings', [HomeController::class, 'sellerEarnings'])->name('seller.earnings');
         Route::get('/seller/orders/{order}', [HomeController::class, 'sellerOrderShow'])->name('seller.orders.show');
         Route::put('/seller/orders/{order}/status', [HomeController::class, 'sellerOrderAction'])->name('seller.orders.status');
-        // 🛵 (2026-12-20) ร้านตลาดสดเลือกไรเดอร์ตอนเรียก + ไรเดอร์คนโปรด/ที่แบนของร้าน (ใช้ StoreRiderController ร่วมกับร้านค้า)
+        // 🛵 (2026-12-20) ร้านตลาดไทยพร้อมเลือกไรเดอร์ตอนเรียก + ไรเดอร์คนโปรด/ที่แบนของร้าน (ใช้ StoreRiderController ร่วมกับร้านค้า)
         Route::get('/seller/orders/{orderId}/rider-candidates', [\App\Http\Controllers\Seller\StoreRiderController::class, 'freshMarketCandidates'])
             ->whereNumber('orderId')->middleware('throttle:60,1')->name('seller.orders.rider-candidates');
         Route::get('/seller/riders', [\App\Http\Controllers\Seller\StoreRiderController::class, 'freshMarketIndex'])->name('seller.riders');

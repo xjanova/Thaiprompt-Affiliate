@@ -386,7 +386,9 @@ class PaymentApiController extends Controller
                 ], 409);
             }
 
-            $existing = $this->reusableTopup($user->id, (float) $request->amount, (string) $request->payment_method);
+            // wallet (ไม่บังคับ) = personal | shop | rider · แอปรุ่นเดิมไม่ส่ง = กระเป๋าส่วนตัว
+            $walletType = \App\Support\Wallet\TopupWallet::resolve($user, $request->input('wallet'));
+            $existing = $this->reusableTopup($user->id, (float) $request->amount, (string) $request->payment_method, $walletType);
             if ($existing) {
                 $responseData = $this->buildPaymentResponse($existing, [
                     'qr_code' => $existing->promptpay_qr_code,
@@ -409,6 +411,7 @@ class PaymentApiController extends Controller
                 [
                     'metadata' => [
                         'source' => 'mobile_app',
+                        'wallet_type' => $walletType,
                         'device' => $request->header('User-Agent'),
                     ],
                 ]
@@ -472,7 +475,7 @@ class PaymentApiController extends Controller
      *
      * ยอดเทียบกับ metadata.original_amount (ยอดก่อนเติมเศษสตางค์ของ SMS Checker) หรือ amount ถ้าไม่มี
      */
-    private function reusableTopup(int $userId, float $amount, string $method): ?PaymentTransaction
+    private function reusableTopup(int $userId, float $amount, string $method, string $walletType): ?PaymentTransaction
     {
         if (! in_array($method, self::REUSABLE_TOPUP_METHODS, true)) {
             return null;
@@ -492,7 +495,7 @@ class PaymentApiController extends Controller
         foreach ($candidates as $transaction) {
             $metadata = is_array($transaction->metadata) ? $transaction->metadata : [];
             $base = round((float) ($metadata['original_amount'] ?? $transaction->amount), 2);
-            if (abs($base - $wanted) > 0.004) {
+            if (abs($base - $wanted) > 0.004 || \App\Support\Wallet\TopupWallet::of($transaction) !== $walletType) {
                 continue;
             }
 

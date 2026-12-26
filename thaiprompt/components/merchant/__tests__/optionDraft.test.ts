@@ -1,5 +1,5 @@
 /**
- * ทดสอบร่างกลุ่มตัวเลือกสินค้าตลาดสด (toDraft / fromDraft / parsePrice)
+ * ทดสอบร่างกลุ่มตัวเลือกสินค้าตลาดไทยพร้อม (toDraft / fromDraft / parsePrice)
  * ใช้ข้อมูลรูปแบบเดียวกับ GET /fresh-market/seller/listings/{id} (ผัดกะเพรา: เลือกเนื้อสัตว์ + เพิ่มเติม)
  *
  * รัน: npx jest components/merchant/__tests__/optionDraft.test.ts

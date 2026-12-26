@@ -7,6 +7,7 @@ use App\Models\KycAccessLog;
 use App\Models\KycVerification;
 use App\Models\User;
 use App\Services\Ekyc\EkycException;
+use App\Services\Ekyc\EkycGate;
 use App\Services\Ekyc\EkycService;
 use App\Services\Kyc\KycDocumentStorage;
 use App\Services\KycAutoCheckService;
@@ -18,6 +19,27 @@ use Symfony\Component\HttpFoundation\Response;
 
 class KycController extends Controller
 {
+    /**
+     * เปิดหรือปิดการยืนยันตัวตนด้วย AI ในแอป (ส่งค่าที่ต้องการมาตรงๆ กดซ้ำจึงได้ผลเดิม)
+     */
+    public function updateEkyc(Request $request)
+    {
+        $this->authorize('manageEkyc', KycVerification::class);
+
+        $enabled = $request->validate(
+            ['enabled' => 'required|boolean'],
+            ['enabled.*' => 'กรุณาเลือกว่าจะเปิดหรือปิด']
+        )['enabled'];
+        $enabled = filter_var($enabled, FILTER_VALIDATE_BOOL);
+
+        EkycGate::setAiEnabled($enabled);
+        Log::info('KYC: admin switched app eKYC', ['admin_id' => $request->user()->id, 'enabled' => $enabled]);
+
+        return redirect()->route('admin.kyc.index')->with('success', $enabled
+            ? 'เปิด eKYC แล้ว สมาชิกยืนยันตัวตนด้วย AI ในแอปได้'
+            : 'ปิด eKYC แล้ว สมาชิกส่งรูปบัตรกับเซลฟี่ให้ทีมงานตรวจแทน');
+    }
+
     /**
      * Display a listing of KYC verifications
      *

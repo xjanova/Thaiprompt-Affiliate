@@ -9,9 +9,9 @@ use App\Services\DeliveryFeeCalculator;
 use Illuminate\Support\Carbon;
 
 /**
- * ⏱️ กติกาตัดเวลาของตลาดสด/ไรเดอร์ (เจ้าของระบบตัดสินแล้ว 2026-10-13 — ห้ามถามซ้ำ)
+ * ⏱️ กติกาตัดเวลาของตลาดไทยพร้อม/ไรเดอร์ (เจ้าของระบบตัดสินแล้ว 2026-10-13 — ห้ามถามซ้ำ)
  *
- * 1. ร้านตลาดสดรับออเดอร์แล้วไม่กด "พร้อม" (accepted/preparing นับจาก accepted_at)
+ * 1. ร้านตลาดไทยพร้อมรับออเดอร์แล้วไม่กด "พร้อม" (accepted/preparing นับจาก accepted_at)
  *    - ครบ fresh_market.prep_buyer_cancel_minutes (45) → ผู้ซื้อยกเลิก + คืนเงินเต็มจำนวนได้ทุกช่องทาง
  *    - ครบ fresh_market.prep_auto_cancel_minutes (90)  → ระบบยกเลิก + คืนเงินเต็ม + แจ้งแอดมิน (fresh-market:sweep-orders)
  * 2. หาไรเดอร์ไม่ได้ (นับจากรอบหาไรเดอร์ปัจจุบัน RiderJob::searchStartedAt — เริ่มใหม่ทุกครั้งที่งานกลับเข้าคิว)
@@ -22,7 +22,7 @@ use Illuminate\Support\Carbon;
  * 3. ไรเดอร์รับงานแล้ว GPS หาย rider.gps_lost_release_minutes (10)
  *    - ก่อนรับของ → คืนงานเข้าคิว (นับเป็นการยกเลิกงานของไรเดอร์) · หลังรับของ → แจ้งแอดมิน + ผู้ซื้อครั้งเดียวต่อเหตุการณ์
  *
- * ค่าทุกตัวแก้ได้ในหลังบ้าน (ตลาดสด → ระบบตลาด / ไรเดอร์ → ตั้งค่า) · อ่านเมื่อจำเป็นเท่านั้น (ไม่แตะฐานข้อมูลถ้าไม่มีเวลาให้เทียบ)
+ * ค่าทุกตัวแก้ได้ในหลังบ้าน (ตลาดไทยพร้อม → ระบบตลาด / ไรเดอร์ → ตั้งค่า) · อ่านเมื่อจำเป็นเท่านั้น (ไม่แตะฐานข้อมูลถ้าไม่มีเวลาให้เทียบ)
  *
  * @example
  * $timeouts = app(MarketTimeouts::class);
@@ -33,6 +33,9 @@ class MarketTimeouts
     public const PREP_BUYER_CANCEL_DEFAULT = 45;
 
     public const PREP_AUTO_CANCEL_DEFAULT = 90;
+
+    /** เรียกไรเดอร์ก่อนของเสร็จกี่นาที (2026-12-25 · 0 = ไม่เรียกล่วงหน้า รอร้านกด "พร้อม") */
+    public const RIDER_CALL_LEAD_DEFAULT = 10;
 
     /** ข้อความที่แอปแสดงใต้ปุ่มยกเลิก (buyer_cancel_note) */
     public const NOTE_PREP = 'ร้านเตรียมอาหารเกิน %d นาที ยกเลิกและรับเงินคืนเต็มจำนวนได้';
@@ -77,6 +80,14 @@ class MarketTimeouts
         );
     }
 
+    /**
+     * ร้านบอกเวลาทำไว้ → เรียกไรเดอร์ล่วงหน้ากี่นาที (เผื่อเวลากดรับงาน + ขี่มาร้าน)
+     */
+    public function riderCallLeadMinutes(): int
+    {
+        return $this->memo['rider_call_lead'] ??= min(60, max(0, (int) Setting::get('fresh_market.rider_call_lead_minutes', self::RIDER_CALL_LEAD_DEFAULT)));
+    }
+
     public function noRiderBuyerCancelMinutes(): int
     {
         return $this->memo['no_rider_buyer'] ??= max(5, $this->riderConfig()->intSetting('rider.no_rider_buyer_cancel_minutes'));
@@ -96,7 +107,7 @@ class MarketTimeouts
     }
 
     // =====================================================
-    // ร้านเตรียมช้า (ตลาดสด)
+    // ร้านเตรียมช้า (ตลาดไทยพร้อม)
     // =====================================================
 
     /**

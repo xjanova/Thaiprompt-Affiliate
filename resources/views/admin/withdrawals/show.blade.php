@@ -3,7 +3,7 @@
 @section('title', 'รายละเอียดคำขอถอนเงิน')
 
 @section('content')
-<x-royal.page-header title="รายละเอียดคำขอถอนเงิน" icon="fa-building-columns" sub="รหัสคำขอ: {{ $withdrawal->request_id }}"
+<x-royal.page-header title="รายละเอียดคำขอถอนเงิน" icon="fa-building-columns" sub="รหัสคำขอ: {{ $withdrawal->request_id }} · ถอนจาก{{ $withdrawal->wallet_label }}"
                      :back="route('admin.withdrawals.index')">
     <x-royal.status :value="$withdrawal->status" :label="$withdrawal->status_label" />
 </x-royal.page-header>
@@ -37,6 +37,7 @@
                     <b class="text-tr-success">฿{{ number_format($withdrawal->net_amount, 2) }}</b>
                 </div>
                 <dl class="tr-dl">
+                    @if($withdrawal->payout_date)<div><dt>รอบโอน</dt><dd>{{ $withdrawal->payout_date_text }}</dd></div>@endif
                     <div><dt>จำนวนที่ขอถอน</dt><dd class="tr-num">฿{{ number_format($withdrawal->amount, 2) }}</dd></div>
                     <div><dt>ค่าธรรมเนียม</dt><dd class="tr-num text-tr-danger">− ฿{{ number_format($withdrawal->fee, 2) }}</dd></div>
                     <div>

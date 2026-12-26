@@ -7,7 +7,7 @@
       $stats             ตัวเลขประกอบ {completed_orders, shop_orders, fresh_orders, shops, fresh_sellers, gp_free_shops, riders}
       $mlmEnabled        ระบบแนะนำ (เว็บ) เปิดอยู่หรือไม่
       $advice            PlatformShareAdvisor::advise() {items[], promo_active, promo_ends_at}
-      $freshGpRate       GP ตลาดสด 10% คงที่ (แสดงอย่างเดียว)
+      $freshGpRate       GP ตลาดไทยพร้อม 10% คงที่ (แสดงอย่างเดียว)
       $packageRates      อัตรา GP ของแต่ละแพ็กเกจร้าน [{label, gp_rate}] (แสดงอย่างเดียว)
       $history           ประวัติการแก้ [{at, at_human, user, key, label, old, new}]
       $sample            ผลจำลองเริ่มต้น (ราคา 100 บาท) รูปแบบเดียวกับ JSON ของ admin.pricing.simulate
@@ -65,7 +65,7 @@
                 <span x-text="result.effective.promo_ends_at ? ('แคมเปญฟรีค่า GP ทุกร้าน ถึง ' + result.effective.promo_ends_at) : 'แคมเปญฟรีค่า GP ทุกร้าน (ไม่มีกำหนดสิ้นสุด)'"></span>
             </span>
             <span class="tr-pill py-2 px-3 text-xs" x-cloak x-show="!result.effective.promo_active" style="display:none">
-                <i class="fas fa-percent"></i> <span x-text="'ร้านใหม่ฟรีเดือนแรก · ตลาดสด ' + fmtRate(result.effective.fresh_gp_rate) + '%'"></span>
+                <i class="fas fa-percent"></i> <span x-text="'ร้านใหม่ฟรีเดือนแรก · ตลาดไทยพร้อม ' + fmtRate(result.effective.fresh_gp_rate) + '%'"></span>
             </span>
             <a href="{{ $riderSettingsUrl }}" class="tr-btn"><i class="fas fa-motorcycle" aria-hidden="true"></i> ตั้งค่าไรเดอร์</a>
     </x-royal.page-header>
@@ -87,14 +87,14 @@
         <div class="tr-stat">
             <i class="fas fa-store" aria-hidden="true"></i>
             <span class="tr-stat-t">
-                <span class="tr-stat-l">GP ร้านออนไลน์ที่ไม่มีแพ็กเกจ</span>
+                <span class="tr-stat-l">GP ร้าน e-commerce ที่ไม่มีแพ็กเกจ</span>
                 <span class="tr-stat-v"><b><span x-text="fmtRate(result.effective.shop_gp_rate)">{{ rtrim(rtrim(number_format($sample['effective']['shop_gp_rate'], 2), '0'), '.') }}</span>%</b></span>
             </span>
         </div>
         <div class="tr-stat">
             <i class="fas fa-carrot" aria-hidden="true"></i>
             <span class="tr-stat-t">
-                <span class="tr-stat-l">GP ตลาดสด (หลังเดือนฟรี)</span>
+                <span class="tr-stat-l">GP ตลาดไทยพร้อม (หลังเดือนฟรี)</span>
                 <span class="tr-stat-v"><b><span x-text="fmtRate(result.effective.fresh_gp_rate)">{{ rtrim(rtrim(number_format($sample['effective']['fresh_gp_rate'], 2), '0'), '.') }}</span>%</b></span>
             </span>
         </div>
@@ -130,7 +130,7 @@
                     <li>สินค้าที่แอดมินตั้งอัตรา GP รายสินค้า</li>
                     <li>แคมเปญพิเศษฟรีค่า GP ทุกร้าน (สวิตช์ด้านล่าง ปกติปิด)</li>
                     <li>ร้านเปิดใหม่ฟรีเดือนแรก นับแยกทีละร้านตั้งแต่วันที่ร้านพร้อมขาย (แก้วันได้ที่หน้าร้านแต่ละร้าน)</li>
-                    <li>ร้านออนไลน์: ตามแพ็กเกจร้าน แล้วอัตราของร้าน แล้วอัตรามาตรฐาน (ไม่ต่ำกว่าขั้นต่ำ) · ร้านตลาดสด: {{ rtrim(rtrim(number_format($freshGpRate, 2), '0'), '.') }}% เท่ากันทุกร้าน</li>
+                    <li>ร้าน e-commerce: ตามแพ็กเกจร้าน แล้วอัตราของร้าน แล้วอัตรามาตรฐาน (ไม่ต่ำกว่าขั้นต่ำ) · ร้านตลาดไทยพร้อม: {{ rtrim(rtrim(number_format($freshGpRate, 2), '0'), '.') }}% เท่ากันทุกร้าน</li>
                 </ol>
                 <div class="ps-help">{{ \App\Services\Pricing\NewShopGpFree::MARKUP_NOTE }}</div>
             </div>
@@ -191,15 +191,15 @@
                 @endforeach
             </div>
 
-            {{-- ตลาดสด + ไรเดอร์ --}}
+            {{-- ตลาดไทยพร้อม + ไรเดอร์ --}}
             <div class="tr-card p-5">
-                <div class="text-base font-semibold mb-3.5"><i class="fas fa-basket-shopping text-tr-gold-ink"></i> ตลาดสด &amp; ไรเดอร์</div>
+                <div class="text-base font-semibold mb-3.5"><i class="fas fa-basket-shopping text-tr-gold-ink"></i> ตลาดไทยพร้อม &amp; ไรเดอร์</div>
 
-                {{-- ตลาดสดไม่ขายแพ็กเกจ → อัตราเดียวทุกร้าน เปลี่ยนจากหน้านี้ไม่ได้ --}}
+                {{-- ตลาดไทยพร้อมไม่ขายแพ็กเกจ → อัตราเดียวทุกร้าน เปลี่ยนจากหน้านี้ไม่ได้ --}}
                 <div class="mb-4">
-                    <span class="ps-label">อัตรา GP ตลาดสด</span>
+                    <span class="ps-label">อัตรา GP ตลาดไทยพร้อม</span>
                     <div class="tr-num text-xl font-bold">{{ rtrim(rtrim(number_format($freshGpRate, 2), '0'), '.') }}% คงที่</div>
-                    <div class="ps-help">เท่ากันทุกร้านหลังหมดเดือนฟรี ตลาดสดไม่ขายแพ็กเกจ ไม่มี VAT และค่าแนะนำ</div>
+                    <div class="ps-help">เท่ากันทุกร้านหลังหมดเดือนฟรี ตลาดไทยพร้อมไม่ขายแพ็กเกจ ไม่มี VAT และค่าแนะนำ</div>
                 </div>
 
                 @foreach(['rider_share_percent'] as $field)
@@ -397,10 +397,10 @@
                     <span x-text="'ค่าแนะนำเกินส่วน GP ' + fmt(result.pool_over_gp) + ' บาท — ร้านค้ารับภาระส่วนนี้ ควรจ่ายจาก GP แทน'"></span>
                 </div>
 
-                {{-- ตลาดสด + ไรเดอร์ --}}
+                {{-- ตลาดไทยพร้อม + ไรเดอร์ --}}
                 <div class="grid grid-cols-[repeat(auto-fit,minmax(170px,1fr))] gap-3 mt-4">
                     <div class="tr-card p-3.5 rounded-xl">
-                        <div class="text-xs text-tr-muted font-bold"><i class="fas fa-carrot"></i> ตลาดสด (ยอดเท่ากัน)</div>
+                        <div class="text-xs text-tr-muted font-bold"><i class="fas fa-carrot"></i> ตลาดไทยพร้อม (ยอดเท่ากัน)</div>
                         <div class="tr-num text-xl font-bold mt-1.5" x-text="'฿' + fmt(result.fresh.seller_net)"></div>
                         <div class="text-xs text-tr-muted">ร้านได้รับ · GP <span class="tr-num" x-text="fmtRate(result.fresh.gp_rate) + '% = ฿' + fmt(result.fresh.gp_amount)"></span></div>
                     </div>

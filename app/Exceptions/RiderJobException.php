@@ -2,9 +2,9 @@
 
 namespace App\Exceptions;
 
-use App\Http\Middleware\EnsureEkycVerified;
 use App\Models\Rider;
 use App\Models\User;
+use App\Services\Ekyc\EkycGate;
 use App\Services\Ekyc\EkycService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -346,7 +346,7 @@ class RiderJobException extends RuntimeException
     {
         return new self(
             self::KYC_REQUIRED,
-            EnsureEkycVerified::MESSAGE,
+            EkycGate::requiredMessage(),
             422,
             ['kyc_status' => $user ? EkycService::publicStatus($user) : 'none']
         );

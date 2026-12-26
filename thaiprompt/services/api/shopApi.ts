@@ -433,8 +433,10 @@ export interface CartStoreGroup {
   shipping_fee: number;
   parcel_fee: number;
   discount: number;
-  /** VAT ที่ผู้ซื้อจ่ายเพิ่มของร้านนี้ (VAT บวกเพิ่มจากราคาสินค้า · server รุ่นเก่าไม่ส่ง = 0) */
+  /** VAT ที่บวกเพิ่มตอนชำระ — server ปัจจุบันส่ง 0 เสมอ (ราคาร้านที่จด VAT รวม VAT แล้ว) */
   vat: number;
+  /** VAT ที่รวมอยู่ในราคาและค่าส่งของร้านนี้แล้ว · ร้านไม่จด VAT หรือ server รุ่นเก่า = 0 */
+  vat_included: number;
   total: number;
   rider: CartRiderQuote;
   /** รับที่ร้าน — server รุ่นเก่าไม่ส่ง = ใช้ไม่ได้ */
@@ -495,10 +497,12 @@ export interface Cart {
     subtotal: number;
     shipping_fee: number;
     discount: number;
-    /** อัตรา VAT ที่คิดจากผู้ซื้อ (%) · 0 = ไม่คิด VAT เพิ่ม */
+    /** อัตรา VAT (%) ของร้านที่จด VAT · 0 = ไม่มี VAT */
     vat_rate: number;
-    /** VAT รวมทั้งตะกร้า (รวมอยู่ใน grand_total แล้ว) */
+    /** VAT ที่บวกเพิ่มตอนชำระ — server ปัจจุบันส่ง 0 เสมอ */
     vat: number;
+    /** VAT ที่รวมอยู่ในยอดชำระแล้ว (เฉพาะร้านที่จด VAT) */
+    vat_included: number;
     grand_total: number;
     free_shipping_threshold: number | null;
     amount_to_free_shipping: number | null;
@@ -784,8 +788,10 @@ export interface ShopOrder {
   subtotal: number;
   shipping_fee: number;
   discount: number;
-  /** VAT ที่ผู้ซื้อจ่าย (รวมอยู่ใน total_amount แล้ว) · server รุ่นเก่าไม่ส่ง */
+  /** VAT ที่บวกเพิ่มตอนชำระ (เฉพาะออเดอร์เก่า) · server รุ่นเก่าไม่ส่ง */
   vat?: number;
+  /** VAT ที่อยู่ในราคาและค่าส่งแล้ว (ร้านจด VAT) · server รุ่นเก่าไม่ส่ง */
+  vat_included?: number;
   /** อัตรา VAT (%) ของออเดอร์นี้ */
   vat_rate?: number;
   total_amount: number;

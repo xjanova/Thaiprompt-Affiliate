@@ -73,7 +73,7 @@ return [
 
     /*
     | 🛵 ผู้ช่วยตั้งค่าตอบแทนไรเดอร์ของร้าน — AI แค่ "เรียบเรียงคำแนะนำภาษาไทย" (ตัวเลขมาจากสูตรเสมอ)
-    | ใช้ AI pool + ผู้ให้บริการเดียวกับตลาดสด (FreshMarketSetting ai_provider/ai_model)
+    | ใช้ AI pool + ผู้ให้บริการเดียวกับตลาดไทยพร้อม (FreshMarketSetting ai_provider/ai_model)
     */
     'rider_pay_ai' => [
         'enabled' => (bool) env('RIDER_PAY_AI_ENABLED', true),

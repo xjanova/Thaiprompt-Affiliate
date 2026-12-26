@@ -19,7 +19,7 @@ use Tests\Feature\Rider\Fixtures\FakeDeliverableSource;
 use Tests\TestCase;
 
 /**
- * หน้าไรเดอร์ของสมาชิกธีมโนวาเต็ม (/user/rider/*)
+ * หน้าไรเดอร์ของสมาชิกธีมโนวาเต็ม (/rider/*)
  *
  * ทุกหน้าต้องอยู่ในเปลือก layouts.user-nova (ไม่ใช่โหมดสะพาน V4) · ดูงานของไรเดอร์คนอื่นไม่ได้ ·
  * งานที่ยังเปิดรับไม่เผยเบอร์ลูกค้า · หน้าตั้งค่าแสดงเลขบัตรแบบปิดบัง
@@ -153,7 +153,7 @@ class NovaRiderPagesTest extends TestCase
     public function test_completed_cod_job_shows_celebration_and_cod_summary(): void
     {
         $rider = $this->makeRider();
-        app(WalletService::class)->getOrCreateWallet($rider->user)->forceFill(['balance' => 1000])->save();
+        app(WalletService::class)->getOrCreateRiderWallet($rider->user)->forceFill(['balance' => 1000])->save();
         $job = $this->createJob(200);
         $service = app(RiderJobService::class);
 

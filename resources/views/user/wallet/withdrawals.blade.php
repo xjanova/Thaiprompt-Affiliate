@@ -39,7 +39,7 @@
             @endif
             <div class="nvm-eyebrow nvm-latin">Withdrawals</div>
             <h1 id="nvm-wds-h">คำขอถอนเงินของฉัน</h1>
-            <p class="nvm-ph__lead">ติดตามสถานะทุกคำขอ · ตรวจภายใน 24 ชั่วโมง โอนเข้าบัญชีเป็นรอบ วันที่ 2 และ 17 ของทุกเดือน</p>
+            <p class="nvm-ph__lead">ติดตามสถานะทุกคำขอ · โอนเข้าบัญชีตามรอบของแต่ละกระเป๋า</p>
             <div class="nvm-bal">
                 <small>รับเข้าบัญชีแล้วทั้งหมด</small>
                 <b class="nvm-foil nvm-num">฿{{ $doneInt }}<span>.{{ $doneDec }}</span></b>
@@ -96,7 +96,7 @@
                         <span class="nvm-tx__ic"><svg class="nvm-ico"><use href="#nvm-i-{{ $pmType === 'promptpay' ? 'qr' : 'bank' }}"/></svg></span>
                         <div class="nvm-tx__t">
                             <b>{{ $pmTitle }}@if($pmNo) <span class="nvm-num">•••• {{ $last4($pmNo) }}</span>@endif</b>
-                            <small class="nvm-num">{{ $w->request_id }}</small>
+                            <small class="nvm-num">{{ $w->request_id }} · {{ $w->wallet_label }}</small>
                             @if($w->fee > 0 || $w->tax > 0)
                                 <small class="nvm-num">ขอถอน {{ $baht($w->amount) }}@if($w->fee > 0) · ค่าธรรมเนียม {{ $baht($w->fee) }}@endif @if($w->tax > 0) · ภาษี {{ $baht($w->tax) }}@endif</small>
                             @endif
@@ -106,6 +106,9 @@
                             @if($w->user_note)<small>หมายเหตุ: {{ \Illuminate\Support\Str::limit($w->user_note, 80) }}</small>@endif
                             @if($w->isRejected() && $w->rejection_reason)
                                 <small class="nvm-err">เหตุผลที่ปฏิเสธ: {{ $w->rejection_reason }}</small>
+                            @endif
+                            @if($w->payout_date && in_array($w->status, ['pending', 'processing', 'approved'], true))
+                                <small>รอบโอน{{ $w->payout_date_text }}</small>
                             @endif
                             @if($w->transfer_completed_at)
                                 <small>โอนเมื่อ <span class="nvm-num">{{ $w->transfer_completed_at->format('d/m/Y H:i') }}</span></small>
@@ -155,7 +158,11 @@
             <ol class="nvm-steps">
                 <li>ยื่นคำขอ — ระบบกันยอดออกจากกระเป๋าทันที</li>
                 <li>ทีมงานตรวจสอบภายใน 24 ชั่วโมง</li>
-                <li>โอนเข้าบัญชีเป็นรอบ วันที่ 2 และ 17 ของทุกเดือน</li>
+                <li><div class="min-w-0 flex-1">โอนเข้าบัญชีเป็นรอบ
+                    @foreach(\App\Models\Wallet::TYPES as $type)
+                        <span class="nvm-help block mt-1"><b>{{ \App\Models\Wallet::typeLabel($type) }}</b> {{ \App\Support\Wallet\PayoutRound::text($type) }}</span>
+                    @endforeach
+                </div></li>
                 <li>มีปัญหา ติดต่อฝ่ายสนับสนุน พร้อมรหัสคำขอ</li>
             </ol>
         </aside>

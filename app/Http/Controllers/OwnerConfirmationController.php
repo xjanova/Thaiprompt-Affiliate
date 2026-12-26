@@ -15,7 +15,7 @@ use Illuminate\Http\Request;
 use Illuminate\View\View;
 
 /**
- * 🔒 หน้ายืนยันตัวเจ้าของบัญชี ก่อนใช้ PIN ที่เพิ่งตั้ง เปลี่ยน LINE ที่ใช้เข้าสู่ระบบ ให้แอปเข้าบัญชี จับคู่แอปแอดมิน หรือเพิ่มอีเมลแรก
+ * 🔒 หน้ายืนยันตัวเจ้าของบัญชี ก่อนใช้ PIN ที่เพิ่งตั้ง เปลี่ยน LINE ที่ใช้เข้าสู่ระบบ ให้แอปเข้าบัญชี จับคู่แอปแอดมิน เพิ่มอีเมลแรก ตั้งรหัสผ่านแรก หรือเปิด 2FA ครั้งแรก
  *
  * @see OwnerConfirmationService กติกาว่าเมื่อไรต้องยืนยัน และใช้หลักฐานอะไรได้
  */
@@ -137,10 +137,18 @@ class OwnerConfirmationController extends Controller
             return $back;
         }
 
-        if ($purpose === OwnerConfirmationService::EMAIL_ADD) {
-            $this->confirm->grant($user, $purpose);
+        if (in_array($purpose, [OwnerConfirmationService::EMAIL_ADD, OwnerConfirmationService::PASSWORD_SET, OwnerConfirmationService::TWO_FACTOR], true)) {
+            $purpose === OwnerConfirmationService::TWO_FACTOR
+                ? $this->confirm->grant($user, $purpose)
+                : $this->confirm->grantLoginSetup($user);
 
-            return $back->with('success', 'ยืนยันตัวแล้ว ใส่อีเมลใหม่ได้เลย ภายใน '.OwnerConfirmationService::EMAIL_GRANT_MINUTES.' นาที');
+            $next = match ($purpose) {
+                OwnerConfirmationService::EMAIL_ADD => 'ใส่อีเมลใหม่ได้เลย',
+                OwnerConfirmationService::PASSWORD_SET => 'ตั้งรหัสผ่านได้เลย',
+                OwnerConfirmationService::TWO_FACTOR => 'ตั้งค่า 2FA ต่อได้เลย',
+            };
+
+            return $back->with('success', "ยืนยันตัวแล้ว {$next} ภายใน ".OwnerConfirmationService::LONG_GRANT_MINUTES.' นาที');
         }
 
         // อีกแท็บทำไปแล้ว หรือครบเวลารอพอดี
@@ -179,6 +187,7 @@ class OwnerConfirmationController extends Controller
         return is_string($back) ? $back : route(match ($purpose) {
             OwnerConfirmationService::WALLET_PIN => 'user.wallet.transfer',
             OwnerConfirmationService::ADMIN_PAIR => 'admin.mobile-pair.index',
+            OwnerConfirmationService::TWO_FACTOR => 'user.two-factor.setup',
             default => 'user.profile',
         });
     }

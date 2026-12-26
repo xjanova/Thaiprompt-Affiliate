@@ -132,13 +132,13 @@ class EveRoleBrain
     {
         $needs = ['ถอนเงินออกจากกระเป๋า (ทุกบัญชีต้องผ่านก่อน)'];
         if ($user->role === 'seller') {
-            $needs[] = 'จัดการร้านค้าออนไลน์';
+            $needs[] = 'จัดการร้าน e-commerce';
         }
         if ($this->riders->findForUser($user)) {
             $needs[] = 'อนุมัติไรเดอร์และรับงาน';
         }
 
-        return implode(' และ ', $needs).' · ซื้อของและเปิดร้านตลาดสดไม่ต้องใช้';
+        return implode(' และ ', $needs).' · ซื้อของและเปิดร้านตลาดไทยพร้อมไม่ต้องใช้';
     }
 
     // =====================================================================
@@ -292,7 +292,7 @@ class EveRoleBrain
     // =====================================================================
 
     /**
-     * สถานะการเปิดร้าน (ร้านออนไลน์ + ร้านตลาดสด) และค่า GP ที่ใช้อยู่จริง
+     * สถานะการเปิดร้าน (ร้าน e-commerce + ร้านตลาดไทยพร้อม) และค่า GP ที่ใช้อยู่จริง
      *
      * @return array<int,string>
      */
@@ -300,7 +300,7 @@ class EveRoleBrain
     {
         $lines = array_merge($this->onlineShopLines($user), $this->freshShopLines($user));
 
-        return $lines ?: ['ร้านค้า: ลูกค้ายังไม่มีร้าน → เปิดได้ 2 แบบ คือร้านค้าออนไลน์ (หน้าสมัครเปิดร้าน) และร้านตลาดสด (หน้าสมัครผู้ขายตลาดสด)'];
+        return $lines ?: ['ร้านค้า: ลูกค้ายังไม่มีร้าน → เปิดได้ 2 แบบ คือร้าน e-commerce (หน้าสมัครเปิดร้าน) และร้านตลาดไทยพร้อม (หน้าสมัครผู้ขายตลาดไทยพร้อม)'];
     }
 
     /**
@@ -319,11 +319,11 @@ class EveRoleBrain
         if ($user->role === 'seller') {
             $check = $this->gate->check($user);
             $reason = $check['ok'] ? '' : $this->safeText($check['data']['reason'] ?? null, 150);
-            $lines = ['ร้านค้าออนไลน์'.$name.': '.($check['ok']
+            $lines = ['ร้าน e-commerce'.$name.': '.($check['ok']
                 ? 'เปิดใช้งานได้ปกติ'
                 : $this->safeText($check['message'], 200).($reason !== '' ? ' เหตุผล: "'.$reason.'"' : ''))];
             if ($store) {
-                $lines[] = 'ค่า GP ร้านออนไลน์ตอนนี้: '.$this->safeText($this->pricing->gpStateForStore($store)['note'], 260);
+                $lines[] = 'ค่า GP ร้าน e-commerce ตอนนี้: '.$this->safeText($this->pricing->gpStateForStore($store)['note'], 260);
             }
 
             return $lines;
@@ -332,12 +332,12 @@ class EveRoleBrain
         $reason = $this->safeText($store?->suspension_reason, 200);
 
         return match ($state) {
-            'pending' => ['ร้านค้าออนไลน์'.$name.': คำขอเปิดร้านรอทีมงานตรวจ (ส่งเมื่อ '.$this->thaiDate($store->created_at).')'],
-            'rejected' => ['ร้านค้าออนไลน์'.$name.': คำขอเปิดร้านไม่ผ่าน'.($reason !== '' ? ' เหตุผล: "'.$reason.'"' : '').' → แก้แล้วยื่นใหม่ได้ที่หน้าสมัครเปิดร้าน'],
-            'approved' => ['ร้านค้าออนไลน์'.$name.': '.($store->status === 'suspended'
+            'pending' => ['ร้าน e-commerce'.$name.': คำขอเปิดร้านรอทีมงานตรวจ (ส่งเมื่อ '.$this->thaiDate($store->created_at).')'],
+            'rejected' => ['ร้าน e-commerce'.$name.': คำขอเปิดร้านไม่ผ่าน'.($reason !== '' ? ' เหตุผล: "'.$reason.'"' : '').' → แก้แล้วยื่นใหม่ได้ที่หน้าสมัครเปิดร้าน'],
+            'approved' => ['ร้าน e-commerce'.$name.': '.($store->status === 'suspended'
                 ? 'ถูกระงับ'.($reason !== '' ? ' เหตุผล: "'.$reason.'"' : '').' → เปิดตั๋วช่วยเหลือเพื่อคุยกับทีมงาน'
                 : 'อนุมัติแล้ว')],
-            'role_not_eligible' => ['ร้านค้าออนไลน์: บัญชีประเภทนี้สมัครเปิดร้านเองไม่ได้ → เปิดตั๋วช่วยเหลือเพื่อคุยกับทีมงาน'],
+            'role_not_eligible' => ['ร้าน e-commerce: บัญชีประเภทนี้สมัครเปิดร้านเองไม่ได้ → เปิดตั๋วช่วยเหลือเพื่อคุยกับทีมงาน'],
             default => [],
         };
     }
@@ -364,13 +364,13 @@ class EveRoleBrain
         };
 
         return [
-            'ร้านตลาดสด "'.($this->safeText($shop->shop_name) ?: 'ยังไม่ตั้งชื่อ').'": '.$status,
-            'ค่า GP ร้านตลาดสดตอนนี้: '.$this->safeText($this->pricing->gpStateForFreshSeller($shop)['note'], 260),
+            'ร้านตลาดไทยพร้อม "'.($this->safeText($shop->shop_name) ?: 'ยังไม่ตั้งชื่อ').'": '.$status,
+            'ค่า GP ร้านตลาดไทยพร้อมตอนนี้: '.$this->safeText($this->pricing->gpStateForFreshSeller($shop)['note'], 260),
         ];
     }
 
     /**
-     * 🥬 ออเดอร์ตลาดสดที่ลูกค้าสั่ง (คนละตารางกับออเดอร์ร้านค้าออนไลน์)
+     * 🥬 ออเดอร์ตลาดไทยพร้อมที่ลูกค้าสั่ง (คนละตารางกับออเดอร์ร้าน e-commerce)
      *
      * @return array<int,string>
      */
@@ -385,7 +385,7 @@ class EveRoleBrain
             ->limit(3)
             ->get(['id', 'order_number', 'order_status', 'total_amount', 'created_at'])
             ->map(fn (FreshMarketOrder $o) => sprintf(
-                'ออเดอร์ตลาดสด %s (%s): %s · %s',
+                'ออเดอร์ตลาดไทยพร้อม %s (%s): %s · %s',
                 $this->safeText($o->order_number, 30) ?: 'ไม่มีเลขที่',
                 $this->thaiDate($o->created_at),
                 $o->status_label,

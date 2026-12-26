@@ -6,7 +6,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
- * ตัวเลือกหนึ่งรายการในกลุ่มตัวเลือกสินค้าตลาดสด (เช่น "กุ้ง +20")
+ * ตัวเลือกหนึ่งรายการในกลุ่มตัวเลือกสินค้าตลาดไทยพร้อม (เช่น "กุ้ง +20")
  *
  * ราคาเพิ่ม (price_delta) ใช้คำนวณฝั่งเซิร์ฟเวอร์เท่านั้น — ไม่เชื่อราคาที่ client ส่งมา
  *

@@ -125,7 +125,8 @@
     // หัวกลุ่ม (ไอคอน + ชื่อไทย + ชื่ออังกฤษ + ป้าย) — ใช้ทั้งปุ่ม accordion และลิงก์เดี่ยว
     $gHead = '<span class="tp-tile tp-grp-tile">'.(str_contains($gicon, 'fa-') ? '<i class="'.e($gicon).'"></i>' : $gicon).'</span>'
         .'<span class="tp-grp-txt"><span class="tp-grp-name" data-name>'.e($group['label'] ?? '').'</span>'.($tpSections ? '' : '<span class="tp-grp-en">'.e(\Illuminate\Support\Str::headline($gid)).'</span>').'</span>'
-        .(($tpCounts[$group['counter'] ?? ''] ?? 0) > 0 ? '<span class="tp-count" title="งานค้าง">'.number_format($tpCounts[$group['counter']]).'</span>' : '')
+        // อยู่ในหน้าเสมอ (0 = ซ่อน) — กระดิ่งอัปเดตเลขให้เองทุกรอบโพล ผ่าน data-work-count
+        .(isset($tpCounts[$group['counter'] ?? '']) ? '<span class="tp-count" title="งานค้าง" data-work-count="'.e($group['counter']).'"'.($tpCounts[$group['counter']] > 0 ? '' : ' hidden').'>'.number_format($tpCounts[$group['counter']]).'</span>' : '')
         .($gbadge ? '<span class="tp-pill tp-pill-gold tp-grp-badge">'.e($gbadge).'</span>' : '');
 @endphp
 @if($gsec !== $tpSec)

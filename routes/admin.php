@@ -268,6 +268,8 @@ Route::put('roles/{role}/permissions', [RoleController::class, 'updatePermission
 // KYC Verification Management
 Route::prefix('kyc')->name('kyc.')->group(function () {
     Route::get('/', [KycController::class, 'index'])->name('index');
+    // 🪪 (2026-12-25) สวิตช์เปิดปิดการยืนยันตัวตนด้วย AI ในแอป
+    Route::put('/ekyc-switch', [KycController::class, 'updateEkyc'])->middleware('throttle:20,1,admin-kyc-ekyc-switch')->name('ekyc-switch');
     Route::get('/{kycVerification}', [KycController::class, 'show'])->name('show');
     // 🪪 (2026-10-04) AI eKYC: รูปบัตร/ใบหน้า (ถอดรหัส · บันทึกการเปิดดู PDPA) + ขอให้ถ่ายใหม่
     // 🔒 (2026-10-29) + id_card/selfie = รูปของคำขอแบบเดิม (อัปโหลดเอง) ที่ย้ายออกจาก public disk แล้ว
@@ -406,6 +408,13 @@ Route::prefix('withdrawals')->name('withdrawals.')->group(function () {
         ->name('bank-payout.resolve');
 });
 
+// 💸 (2026-12-25) คำขอถอนรายได้ของเจ้าของบอท — โอนแล้ว/ยกเลิก (สิทธิ์ approve_withdrawals ตรวจใน controller)
+Route::prefix('owner-payouts')->name('owner-payouts.')->controller(\App\Http\Controllers\Admin\OwnerPayoutController::class)->group(function () {
+    Route::get('/', 'index')->name('index');
+    Route::post('/{payout}/paid', 'paid')->whereNumber('payout')->name('paid');
+    Route::post('/{payout}/cancel', 'cancel')->whereNumber('payout')->name('cancel');
+});
+
 // 🏦 (2026-12-21) ตั้งค่าโอนเงินถอนผ่าน SCB API (สิทธิ์ manage_payment_gateways)
 Route::prefix('bank-payout')->name('bank-payout.')->controller(\App\Http\Controllers\Admin\BankPayoutSettingsController::class)->group(function () {
     Route::get('/', 'index')->name('index');
@@ -436,6 +445,14 @@ Route::prefix('payout-accounts')->name('payout-accounts.')->group(function () {
     Route::post('/{paymentMethod}/reject', [\App\Http\Controllers\Admin\PayoutAccountVerificationController::class, 'reject'])
         ->whereNumber('paymentMethod')
         ->name('reject');
+});
+
+// 🧾 (2026-12-25) คำขอจดทะเบียน VAT ของร้าน — เทียบทะเบียนกรมสรรพากรก่อนอนุมัติ (สิทธิ์ approve_withdrawals)
+Route::prefix('store-vat-requests')->name('store-vat-requests.')->controller(\App\Http\Controllers\Admin\StoreVatRequestController::class)->group(function () {
+    Route::get('/', 'index')->name('index');
+    Route::get('/{vatRequest}/document', 'document')->whereNumber('vatRequest')->middleware('throttle:120,1,admin-vat-document')->name('document');
+    Route::post('/{vatRequest}/approve', 'approve')->whereNumber('vatRequest')->name('approve');
+    Route::post('/{vatRequest}/reject', 'reject')->whereNumber('vatRequest')->name('reject');
 });
 
 // Wallet Settings Management
@@ -3155,7 +3172,7 @@ Route::prefix('ai-api-keys')->name('ai-api-keys.')->group(function () {
 });
 
 // ============================================
-// ตลาดสดไทยพร้อม (Fresh Market) 🏪
+// ตลาดไทยพร้อม (Fresh Market) 🏪
 // ============================================
 Route::prefix('fresh-market')->name('fresh-market.')->group(function () {
     // แดชบอร์ด
@@ -3183,6 +3200,10 @@ Route::prefix('fresh-market')->name('fresh-market.')->group(function () {
     Route::post('/sellers/{seller}/gp-free', [FreshMarketController::class, 'updateSellerGpFree'])
         ->middleware('throttle:30,1,admin-fm-gp-free')
         ->name('sellers.gp-free');
+    // 📣 (2026-12-26) ให้ร้านขึ้นก่อน: โฆษณา / แอดมินเลือก (มีวันเริ่ม-สิ้นสุด + บันทึกประวัติ)
+    Route::post('/sellers/{seller}/promo', [FreshMarketController::class, 'updateSellerPromo'])
+        ->middleware('throttle:30,1,admin-fm-promo')
+        ->name('sellers.promo');
 
     // สินค้า
     Route::get('/listings', [FreshMarketController::class, 'listings'])->name('listings');

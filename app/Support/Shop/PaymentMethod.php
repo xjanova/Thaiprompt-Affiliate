@@ -56,7 +56,7 @@ final class PaymentMethod
      */
     public const WEB_CHECKOUT_VALUES = [self::CREDIT_CARD, self::BANK_TRANSFER, self::PAYSOLUTIONS];
 
-    /** ข้อความเมื่อมีคนส่ง COD มาสั่งออเดอร์ใหม่ (ใช้ร่วมกันทั้งร้านค้า/ตลาดสด/LINE) */
+    /** ข้อความเมื่อมีคนส่ง COD มาสั่งออเดอร์ใหม่ (ใช้ร่วมกันทั้งร้านค้า/ตลาดไทยพร้อม/LINE) */
     public const COD_DISABLED_MESSAGE = 'ระบบไม่รับชำระเงินปลายทาง กรุณาเติมเงินเข้ากระเป๋าแล้วชำระด้วยกระเป๋าเงิน';
 
     /** ชื่อเรียกอื่นที่เคยใช้ → ค่ามาตรฐาน */

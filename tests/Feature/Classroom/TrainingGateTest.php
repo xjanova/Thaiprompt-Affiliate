@@ -71,7 +71,7 @@ class TrainingGateTest extends TestCase
 
         return VendorStore::create([
             'user_id' => $user->id,
-            'store_name' => 'ร้านออนไลน์ '.$user->id,
+            'store_name' => 'ร้าน e-commerce '.$user->id,
             'store_slug' => 'gate-'.$user->id,
             'business_type' => 'individual',
             'status' => 'pending',

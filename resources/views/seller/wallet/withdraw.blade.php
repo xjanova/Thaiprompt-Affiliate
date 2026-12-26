@@ -17,7 +17,7 @@
             </a>
             <div>
                 <h1 style="font-size:clamp(19px,3.5vw,24px); font-weight:800; margin:0; color:var(--ink);">💸 ถอนเงิน</h1>
-                <div style="font-size:13px; color:var(--ink2); margin-top:2px;">ถอนเงินจากกระเป๋าของร้านค้า</div>
+                <div style="font-size:13px; color:var(--ink2); margin-top:2px;">ถอนเงินจากกระเป๋าร้าน e-commerce (แยกจากกระเป๋าส่วนตัว)</div>
             </div>
         </div>
         <div class="tp-card" style="padding:18px 20px; box-shadow:var(--inset-sm);" data-tour="shop.withdraw.balance">
@@ -70,8 +70,8 @@
         @if($paymentMethods->isEmpty())
             <div class="tp-card" style="padding:32px 24px; text-align:center; box-shadow:var(--inset-sm);" data-tour="shop.withdraw.no-method">
                 <span style="font-size:48px; display:block; margin-bottom:12px;">🏦</span>
-                <h3 style="font-size:16px; font-weight:800; color:var(--ink); margin:0 0 6px;">ยังไม่มีช่องทางรับเงิน</h3>
-                <p style="color:var(--ink2); font-size:13.5px; margin:0 0 18px;">กรุณาเพิ่มช่องทางรับเงินก่อนทำการถอน</p>
+                <h3 style="font-size:16px; font-weight:800; color:var(--ink); margin:0 0 6px;">ยังไม่มีช่องทางรับเงิน{{ $hasOtherAccounts ? 'สำหรับกระเป๋าร้าน e-commerce' : '' }}</h3>
+                <p style="color:var(--ink2); font-size:13.5px; margin:0 0 18px;">{{ $hasOtherAccounts ? 'บัญชีที่มีอยู่ตั้งไว้ให้กระเป๋าใบอื่น ไปติ๊กเลือกกระเป๋าร้าน e-commerceให้บัญชีเดิม หรือเพิ่มบัญชีใหม่' : 'กรุณาเพิ่มช่องทางรับเงินก่อนทำการถอน' }}</p>
                 @if(\Illuminate\Support\Facades\Route::has('user.wallet.payment-methods'))
                     <a href="{{ route('user.wallet.payment-methods') }}" class="tp-btn" style="display:inline-block; padding:11px 22px; border-radius:13px; background:linear-gradient(135deg, var(--accent1), var(--accent2)); color:#fff; font-weight:700; font-size:14px; box-shadow:var(--raise);">เพิ่มช่องทางรับเงิน</a>
                 @endif
@@ -102,7 +102,7 @@
             <div class="tp-card" style="padding:32px 24px; text-align:center; box-shadow:var(--inset-sm);" data-tour="shop.withdraw.no-balance">
                 <span style="font-size:48px; display:block; margin-bottom:12px;">💰</span>
                 <h3 style="font-size:16px; font-weight:800; color:var(--ink); margin:0 0 6px;">ไม่มียอดเงินที่สามารถถอนได้</h3>
-                <p style="color:var(--ink2); font-size:13.5px; margin:0 0 18px;">ยอดเงินในกระเป๋าของคุณเป็น 0 บาท</p>
+                <p style="color:var(--ink2); font-size:13.5px; margin:0 0 18px;">ยอดเงินในกระเป๋าร้าน e-commerce เป็น 0 บาท</p>
                 <a href="{{ route('seller.dashboard') }}" class="tp-btn" style="display:inline-block; padding:11px 22px; border-radius:13px; background:linear-gradient(135deg, var(--accent1), var(--accent2)); color:#fff; font-weight:700; font-size:14px; box-shadow:var(--raise);">กลับไปหน้าแดชบอร์ด</a>
             </div>
         @else
@@ -164,6 +164,8 @@
                         <dd class="tp-num m-0 text-right font-bold" x-text="'-' + baht(result?.tax)"></dd>
                         <dt class="font-extrabold">ได้รับเข้าบัญชี</dt>
                         <dd class="tp-num m-0 text-right text-lg font-extrabold text-emerald-700 dark:text-emerald-300" x-text="baht(result?.net_amount)"></dd>
+                        <dt style="color:var(--ink2);">รอบโอน</dt>
+                        <dd class="m-0 text-right font-bold" x-text="result?.payout_date_text"></dd>
                     </dl>
                     {{-- ภาษีแยกตามที่มาของเงิน + เหตุผลของอัตรา --}}
                     <div class="mt-2 text-xs" style="color:var(--ink2);" x-show="result && lines.length">
@@ -208,7 +210,7 @@
                                 {{ $withdrawalSettings['tax_mixed_note'] }}
                             </li>
                         @endif
-                        <li>ตรวจและโอนเข้าบัญชีเป็นรอบ วันที่ 2 และ 17 ของทุกเดือน</li>
+                        <li>โอนเข้าบัญชี{{ $withdrawalSettings['payout_text'] }} ขอวันนี้จะได้รับ{{ $withdrawalSettings['payout_next'] }} ({{ $withdrawalSettings['payout_cutoff'] }})</li>
                         <li>กรุณาตรวจสอบข้อมูลบัญชีให้ถูกต้อง</li>
                         @if(!empty($withdrawalSettings['require_verified_bank']))
                             <li>ถอนได้เฉพาะบัญชีที่แอดมินยืนยันหน้าสมุดบัญชีแล้ว (บัญชีที่ยังไม่ผ่านจะเลือกไม่ได้)</li>

@@ -302,30 +302,21 @@ class SellerCorePagesTest extends TestCase
         ])->assertStatus(422);
     }
 
-    public function test_store_vat_flag_requires_tax_id_and_is_audited(): void
+    public function test_store_vat_flag_cannot_be_set_by_seller(): void
     {
-        $base = [
-            'store_name' => $this->store->store_name,
-            'business_type' => 'individual',
-            'vat_registered' => '1',
-        ];
+        $base = ['store_name' => $this->store->store_name, 'business_type' => 'individual'];
 
+        // เปิด VAT ได้ทางคำขอที่แอดมินอนุมัติเท่านั้น (StoreVatRequestTest)
         $this->actingAs($this->seller)->from(route('seller.store.settings'))
-            ->put(route('seller.store.update'), $base + ['tax_id' => '123'])
+            ->put(route('seller.store.update'), $base + ['vat_registered' => '1', 'tax_id' => '0105561234560'])
             ->assertRedirect(route('seller.store.settings'))
-            ->assertSessionHasErrors('tax_id');
+            ->assertSessionHasErrors('vat_registered');
         $this->assertFalse((bool) $this->store->fresh()->vat_registered);
 
+        // ฟอร์มที่ไม่ส่งช่อง VAT ต้องไม่รีเซ็ตค่าที่แอดมินอนุมัติไว้
+        $this->store->forceFill(['vat_registered' => true, 'tax_id' => '0105561234560'])->save();
         $this->actingAs($this->seller)
-            ->put(route('seller.store.update'), $base + ['tax_id' => '1234567890123'])
-            ->assertRedirect(route('seller.store.settings'));
-        $this->assertTrue((bool) $this->store->fresh()->vat_registered);
-        $this->assertSame(1, AccountingActivityLog::where('loggable_type', VendorStore::class)
-            ->where('loggable_id', $this->store->id)->where('action', 'store.vat_registered_changed')->count());
-
-        // ฟอร์มที่ไม่ส่งช่อง VAT (ไคลเอนต์อื่น) ต้องไม่รีเซ็ตค่า
-        $this->actingAs($this->seller)
-            ->put(route('seller.store.update'), ['store_name' => $this->store->store_name, 'business_type' => 'individual'])
+            ->put(route('seller.store.update'), $base)
             ->assertRedirect(route('seller.store.settings'));
         $this->assertTrue((bool) $this->store->fresh()->vat_registered);
     }

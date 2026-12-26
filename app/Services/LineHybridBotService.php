@@ -444,7 +444,7 @@ HELP;
     private function handleCustomKeyword(string $lineUserId, array $keyword, ?string $messageText = null): array
     {
         // ข้อความที่แอดมินตั้งไว้มักมี **ตัวหนา** แบบ markdown ซึ่ง LINE ไม่แสดง → ตัดเครื่องหมายออก
-        $response = $this->cleanForLine((string) ($keyword['response'] ?? ''));
+        $response = self::cleanForLine((string) ($keyword['response'] ?? ''));
         if ($response === '') {
             // keyword ที่ไม่มีข้อความตอบ (เช่นตั้งเป็น flex อย่างเดียว) — ส่งข้อความว่างไป LINE จะถูกปฏิเสธ ลูกค้าไม่ได้อะไรเลย
             $response = 'ขอโทษค่ะ ไม่มีคำตอบสำหรับคำสั่งนี้';
@@ -512,7 +512,7 @@ HELP;
             ]);
 
             if ($result['success']) {
-                $reply = $this->cleanForLine((string) ($result['message'] ?? ''));
+                $reply = self::cleanForLine((string) ($result['message'] ?? ''));
                 if ($reply === '') {
                     // AI ตอบว่าง — ส่งข้อความว่างไป LINE จะถูกปฏิเสธ ลูกค้าเห็นเป็นบอทเงียบ → ไปข้อความขออภัยแทน
                     throw new \RuntimeException('AI returned an empty reply');
@@ -568,8 +568,20 @@ HELP;
      */
     private function lineChannelRules(): string
     {
-        $now = now()->timezone('Asia/Bangkok')->format('Y-m-d H:i');
         $registerUrl = url('/register');
+
+        return self::plainChatRules()."\n".<<<RULES
+- คำสั่งที่ผู้ใช้พิมพ์ในแชทนี้ได้: "ข้อมูล" ดูบัญชี, "kyc" ยืนยันตัวตน, "ช่วยเหลือ" ดูคำสั่งทั้งหมด
+- ลิงก์สมัครสมาชิกของระบบ: {$registerUrl} (ให้เมื่อผู้ใช้ถามวิธีสมัคร ห้ามแต่งลิงก์อื่น)
+RULES;
+    }
+
+    /**
+     * กติกาที่ใช้ได้กับบอท LINE ทุกตัว (OA หลักของเว็บและบอทของสมาชิก)
+     */
+    public static function plainChatRules(): string
+    {
+        $now = now()->timezone('Asia/Bangkok')->format('Y-m-d H:i');
 
         return <<<RULES
 ## กติกาการตอบในแชท LINE (ระบบแนบให้อัตโนมัติ)
@@ -578,15 +590,13 @@ HELP;
 - ตอบให้ตรงคำถามก่อน กระชับ อ่านจบได้ในหน้าจอเดียว ถ้าคำถามกำกวมให้ถามกลับสั้นๆ 1 คำถาม
 - ถ้าคำสั่งหรือคลังความรู้ไม่มีข้อมูลเรื่องนั้น ให้บอกตรงๆ ว่ายังไม่มีข้อมูล ห้ามแต่งตัวเลขราคา รายได้ ค่าคอมมิชชัน โปรโมชัน หรือเงื่อนไขขึ้นเอง
 - คุณทำรายการแทนผู้ใช้ไม่ได้ และส่งเรื่องต่อให้เจ้าหน้าที่ไม่ได้ ห้ามบอกว่าทำให้แล้วหรือแจ้งทีมงานแล้ว ให้บอกวิธีที่ผู้ใช้ทำเองได้
-- คำสั่งที่ผู้ใช้พิมพ์ในแชทนี้ได้: "ข้อมูล" ดูบัญชี, "kyc" ยืนยันตัวตน, "ช่วยเหลือ" ดูคำสั่งทั้งหมด
-- ลิงก์สมัครสมาชิกของระบบ: {$registerUrl} (ให้เมื่อผู้ใช้ถามวิธีสมัคร ห้ามแต่งลิงก์อื่น)
 RULES;
     }
 
     /**
      * ล้างคำตอบของ AI ก่อนส่งเข้า LINE (ตัด markdown ที่ LINE ไม่แสดง)
      */
-    private function cleanForLine(string $text): string
+    public static function cleanForLine(string $text): string
     {
         $apply = static function (string $pattern, string $replacement, string $subject): string {
             $out = preg_replace($pattern, $replacement, $subject);

@@ -43,6 +43,8 @@ class GpRuleTextsMigrationTest extends TestCase
 
         $this->runDataMigration(self::FILE);
         $this->runDataMigration(self::FILE);
+        // ชื่อตลาดเปลี่ยนทีหลัง ข้อความสุดท้ายบนเว็บจึงผ่าน migration นี้ด้วย
+        $this->runDataMigration('2026_12_25_220000_rename_fresh_market_and_split_shop_lessons.php');
 
         $content = (string) $lesson->fresh()->content;
         $this->assertStringNotContainsString('ร้านค้าจ่าย', $content);
@@ -60,9 +62,10 @@ class GpRuleTextsMigrationTest extends TestCase
         $newGp = explode("\n\n", $content)[1];
         $this->assertStringContainsString($newGp, (string) ClassroomLesson::where('title', $title)->value('content'));
         $seeded = ClassroomQuestion::where('question', $question->question)->firstOrFail();
-        $this->assertSame($seeded->choices, $question->choices);
+        // ลำดับตัวเลือกต่างกันได้ (seeder กระจายตำแหน่งคำตอบ) แต่ตัวเลือกและคำตอบที่ถูกต้องเป็นชุดเดียวกัน
+        $this->assertEqualsCanonicalizing($seeded->choices, $question->choices);
         $this->assertSame($seeded->explanation, $question->explanation);
-        $this->assertSame((int) $seeded->correct_index, (int) $question->correct_index);
+        $this->assertSame($seeded->correctChoice(), $question->correctChoice());
 
         $all = ClassroomLesson::pluck('content')->implode("\n").ClassroomQuestion::pluck('explanation')->implode("\n");
         foreach (['แพลตฟอร์มหักจากยอดขาย', 'ขาย − GP = รับจริง', '**ร้านค้าจ่าย** ให้แพลตฟอร์ม'] as $old) {
@@ -77,7 +80,10 @@ class GpRuleTextsMigrationTest extends TestCase
         (new ClassroomCurriculumSeeder)->run();
         $texts = fn () => [
             ClassroomLesson::orderBy('id')->get(['id', 'summary', 'content'])->toArray(),
-            ClassroomQuestion::orderBy('id')->get(['id', 'question', 'choices', 'explanation', 'correct_index'])->toArray(),
+            // ลำดับตัวเลือกต่างกันได้ (seeder กระจายตำแหน่งคำตอบ) แต่ชุดตัวเลือกและคำตอบที่ถูกต้องเหมือนกัน
+            ClassroomQuestion::orderBy('id')->get()->map(fn (ClassroomQuestion $q) => [
+                $q->id, $q->question, collect($q->choices)->sort()->values()->all(), $q->explanation, $q->correctChoice(),
+            ])->all(),
         ];
         $seeded = $texts();
 
@@ -102,8 +108,9 @@ class GpRuleTextsMigrationTest extends TestCase
         }
         foreach ($changes('questions') as $change) {
             $question = ClassroomQuestion::where('question', $change['question'])->where('explanation', $change['explanation'])->firstOrFail();
-            $this->assertSame($change['choices'], $question->choices);
-            $question->forceFill(['question' => $change['old_question'], 'explanation' => $change['old_explanation'], 'choices' => ['เดิม']])->save();
+            $this->assertEqualsCanonicalizing($change['choices'], $question->choices);
+            $this->assertSame($change['choices'][$change['correct_index']], $question->correctChoice());
+            $question->forceFill(['question' => $change['old_question'], 'explanation' => $change['old_explanation'], 'choices' => ['เดิม'], 'correct_index' => 3])->save();
         }
         $this->assertNotSame($seeded, $texts());
 

@@ -1,16 +1,16 @@
 /**
- * ร้านของฉัน (โหมดร้านค้า) — GET /seller/summary + ออเดอร์ใหม่ล่าสุด (SHOP-13 / SELLER-21)
+ * ร้าน e-commerce ของฉัน (โหมดร้านค้า) — GET /seller/summary + ออเดอร์ใหม่ล่าสุด (SHOP-13 / SELLER-21)
  *
  * - ตัวเลขงานค้าง (กดแล้วไปรายการที่กรองไว้) + ยอดขาย/รายรับสุทธิ/ค่า GP ของเดือนนี้
  * - ออเดอร์ใหม่รอยืนยัน 5 รายการล่าสุด → แตะเพื่อจัดการในแอป
- * - (2026-09-26) จัดการสินค้า (/merchant/products) · ตั้งค่าร้าน/ปักหมุด (/merchant/store-settings) · สมัครเปิดร้าน
+ * - (2026-09-26) จัดการสินค้า (/merchant/products) · ตั้งค่าร้าน/ปักหมุด (/merchant/store-settings) · สมัครเปิดร้าน e-commerce
  *   (/merchant/apply) ทำในแอปได้แล้ว — วางแผนราคา/กลยุทธ์ GP ยังอยู่บนเว็บไซต์ (WebsiteButton — ล็อกอินให้อัตโนมัติ)
  * - (ไรเดอร์รอบ 2) แถว "ค่าตอบแทนไรเดอร์" → /merchant/rider-pay?kind=shop
  * - ยังไม่มีร้าน (403 NOT_A_SELLER) → ชวนสมัครเปิดร้านในแอป · ร้านถูกระงับ (STORE_SUSPENDED) → แจ้งเหตุผล
  *   (คำขอเปิดร้านที่รออนุมัติ/ไม่ผ่าน ก็ได้ STORE_SUSPENDED จาก /seller/summary → เช็คสถานะคำขอแล้วแสดงให้ถูก)
  * - รีเฟรชเงียบๆ ทุก 30 วินาทีระหว่างเปิดหน้านี้ (ไม่มีสปินเนอร์เต็มจอ)
  * - AlertHealthBanner: เตือนเมื่อเครื่องนี้ตั้งค่าไว้จนเสียงออเดอร์อาจไม่ดัง
- * - ปุ่มสลับด้านบน → ร้านตลาดสด (/merchant/taladsod) ซึ่งเป็นอีกระบบ (รถเข็น/ตลาดนัด/ร้านอาหาร)
+ * - ปุ่มสลับด้านบน → ร้านตลาดไทยพร้อม (/merchant/taladsod) ซึ่งเป็นอีกระบบ (รถเข็น/ตลาดนัด/ร้านอาหาร)
  *
  * หน้าตา: การ์ดน้ำเงินกรมท่าลายกนก (ชื่อร้านตัวมีเชิง + ยอดขายวันนี้ตัวเลขทอง) → งานค้าง (StatTile)
  *         → ออเดอร์ใหม่ → ปุ่มทองจัดการออเดอร์ → งานบนเว็บ
@@ -56,6 +56,8 @@ import {
 } from '@/services/api/sellerStoreApi';
 import { ToggleRow, deliveryMethodInfo } from '@/components/seller';
 import { AlertHealthBanner } from '@/components/alerts/AlertHealthBanner';
+import { BoardEntryCard } from '@/components/merchant/BoardEntryCard';
+import { WorkModeBar } from '@/components/work/WorkModeBar';
 import { DARK_THEME, useTheme, radii, spacing, typography } from '@/theme';
 import { TrainingSeal } from '@/components/badges/TrustSeals';
 import { parseTrainingBadges } from '@/components/badges/trainingBadge';
@@ -200,7 +202,7 @@ export default function MerchantScreen() {
     }, [load])
   );
 
-  // ยังไม่มีร้านออนไลน์ → เช็คว่ามีร้านตลาดสดไหม (ชวนไปหน้าร้านตลาดสดแทน)
+  // ยังไม่มีร้าน e-commerce → เช็คว่ามีร้านตลาดไทยพร้อมไหม (ชวนไปหน้าร้านตลาดไทยพร้อมแทน)
   useEffect(() => {
     if (state.kind !== 'not_seller' || !userId) return;
     let alive = true;
@@ -294,7 +296,7 @@ export default function MerchantScreen() {
 
   if (!isAuthenticated) {
     return (
-      <Screen title="ร้านของฉัน" scroll={false}>
+      <Screen title="ร้าน e-commerce ของฉัน" scroll={false}>
         <EmptyState
           art="store"
           title="เข้าสู่ระบบก่อนนะ"
@@ -350,14 +352,14 @@ export default function MerchantScreen() {
                 <View style={styles.fmRow}>
                   <BrandArt name="basket" size={64} />
                   <View style={styles.flex}>
-                    <Text style={[typography.h3, { color: colors.textStrong }]}>คุณมีร้านในตลาดสด</Text>
+                    <Text style={[typography.h3, { color: colors.textStrong }]}>คุณมีร้านในตลาดไทยพร้อม</Text>
                     <Text style={[typography.bodySm, { color: colors.textMuted }]}>
-                      เปิดร้าน รับออเดอร์ และจัดการสินค้าตลาดสดได้ที่ "ร้านตลาดสด"
+                      เปิดร้าน รับออเดอร์ และจัดการสินค้าตลาดไทยพร้อมได้ที่ "ร้านตลาดไทยพร้อม"
                     </Text>
                   </View>
                 </View>
                 <Button3D
-                  title="ไปที่ร้านตลาดสด"
+                  title="ไปที่ร้านตลาดไทยพร้อม"
                   icon="basket"
                   iconRight="arrow-right"
                   variant="primary"
@@ -374,14 +376,14 @@ export default function MerchantScreen() {
                 <Text style={[typography.serif, styles.centerText, { color: colors.textStrong }]}>ยังไม่มีร้านค้า</Text>
                 <Text style={[typography.body, styles.lead, styles.centerText, { color: colors.textMuted }]}>
                   {application?.state === 'role_not_eligible'
-                    ? 'บัญชีของคุณมีบทบาทเฉพาะอยู่แล้ว หากต้องการเปิดร้านค้าด้วย กรุณาติดต่อทีมงาน'
+                    ? 'บัญชีของคุณมีบทบาทเฉพาะอยู่แล้ว หากต้องการเปิดร้าน e-commerce ด้วย กรุณาติดต่อทีมงาน'
                     : 'สมัครเปิดร้านในแอปได้เลย เมื่อร้านพร้อมขาย ออเดอร์ใหม่จะแจ้งเตือนมาที่แอปนี้ และจัดการร้านในแอปได้ทันที'}
                 </Text>
                 {application?.state === 'role_not_eligible' ? (
                   <Button3D title="ติดต่อทีมงาน" icon="headset" variant="secondary" size="lg" fullWidth style={styles.cta} onPress={() => router.push('/support')} />
                 ) : (
                   <Button3D
-                    title="สมัครเปิดร้าน"
+                    title="สมัครเปิดร้าน e-commerce"
                     icon="storefront"
                     iconRight="arrow-right"
                     size="lg"
@@ -433,7 +435,7 @@ export default function MerchantScreen() {
                 )}
                 <View style={styles.flex}>
                   <Text numberOfLines={1} style={[typography.serif, { color: colors.onHeader }]}>
-                    {store?.name || 'ร้านของฉัน'}
+                    {store?.name || 'ร้าน e-commerce ของฉัน'}
                   </Text>
                   <View style={styles.pills}>
                     {store?.is_verified && <Pill label="ร้านยืนยันแล้ว" tone="success" icon="seal-check" />}
@@ -690,16 +692,18 @@ export default function MerchantScreen() {
   };
 
   return (
-    <Screen title="ร้านของฉัน" subtitle="ออเดอร์และยอดขาย" refreshing={refreshing} onRefresh={onRefresh}>
+    <Screen title="ร้าน e-commerce ของฉัน" subtitle="ออเดอร์และยอดขาย" refreshing={refreshing} onRefresh={onRefresh}>
       <TourTarget id="shop.dash-app.mode">
         <MerchantModeSwitch current="shop" />
       </TourTarget>
       {/* เครื่องนี้ยังไม่พร้อมให้ออเดอร์ดัง → บอกพร้อมปุ่มแก้ (พร้อมแล้ว = ไม่แสดง) */}
       {state.kind === 'ready' && <AlertHealthBanner role="shop" style={styles.alertHealth} />}
+      {state.kind === 'ready' && <BoardEntryCard style={styles.alertHealth} />}
       <View style={styles.bannerWrap}>
         <BannerSlider placement="merchant" height={140} autoPlay={false} />
       </View>
       {renderBody()}
+      {state.kind === 'ready' && <WorkModeBar mode="shop" style={styles.workMode} />}
       {state.kind !== 'loading' && state.kind !== 'not_seller' && (
         <TourTarget id="shop.dash-app.help" style={{ alignSelf: 'center' }}>
           <Button3D title="ช่วยเหลือร้านค้า" icon="lifebuoy" variant="ghost" size="sm" onPress={() => router.push('/support')} style={styles.help} />
@@ -712,6 +716,9 @@ export default function MerchantScreen() {
 const styles = StyleSheet.create({
   alertHealth: {
     marginBottom: spacing.lg,
+  },
+  workMode: {
+    marginTop: spacing.xl,
   },
   switchRow: {
     borderTopWidth: 0,

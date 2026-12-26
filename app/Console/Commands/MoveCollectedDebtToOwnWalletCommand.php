@@ -14,7 +14,7 @@ use Illuminate\Support\Facades\DB;
 /**
  * 🧾 ย้ายเงินหักหนี้เก่าที่เข้ากองทุนคืนเงินผิดกระเป๋า (2026-12-23)
  *
- * ก่อนวันนั้น SellerPayoutService ลงเงินหักหนี้ทุกก้อนเข้ากองทุนคืนเงิน รวม VAT ขายหน้าร้านและค่า GP ตลาดสด
+ * ก่อนวันนั้น SellerPayoutService ลงเงินหักหนี้ทุกก้อนเข้ากองทุนคืนเงิน รวม VAT ขายหน้าร้านและค่า GP ตลาดไทยพร้อม
  * → กระเป๋า VAT ขาด กองทุนคืนเงินเกิน · คำสั่งนี้ย้ายเฉพาะก้อนที่มีหลักฐานในประวัติหักหนี้ (wallet_debts.metadata.deduction_history)
  *
  * - ค่าเริ่มต้น = แสดงรายการอย่างเดียว ไม่แตะเงิน · ใส่ --apply จึงย้ายจริง
@@ -28,7 +28,7 @@ class MoveCollectedDebtToOwnWalletCommand extends Command
         {--apply : ย้ายเงินจริง (ไม่ใส่ = แสดงรายการอย่างเดียว)}
         {--limit=500 : จำนวนแถวสูงสุดต่อรอบ}';
 
-    protected $description = 'ย้าย VAT หน้าร้าน/GP ตลาดสดที่หักจากรายได้ร้านแล้วเข้ากองทุนคืนเงินผิดกระเป๋า (ค่าเริ่มต้นแสดงอย่างเดียว)';
+    protected $description = 'ย้าย VAT หน้าร้าน/GP ตลาดไทยพร้อมที่หักจากรายได้ร้านแล้วเข้ากองทุนคืนเงินผิดกระเป๋า (ค่าเริ่มต้นแสดงอย่างเดียว)';
 
     public function handle(): int
     {
@@ -185,7 +185,7 @@ class MoveCollectedDebtToOwnWalletCommand extends Command
                 $meta = ['original_transaction_id' => $tx->id, 'reason' => 'move_collected_debt'];
                 foreach ([
                     'vat' => ['vat_collection', 'VAT ขายหน้าร้านที่เคยลงกองทุนคืนเงิน'],
-                    'fee' => [FreshMarketService::PLATFORM_GP_DEBT, 'ค่า GP / ค่าไรเดอร์ตลาดสดที่เคยลงกองทุนคืนเงิน'],
+                    'fee' => [FreshMarketService::PLATFORM_GP_DEBT, 'ค่า GP / ค่าไรเดอร์ตลาดไทยพร้อมที่เคยลงกองทุนคืนเงิน'],
                 ] as $wallet => [$subType, $label]) {
                     if ($split[$wallet] <= 0) {
                         continue;

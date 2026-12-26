@@ -9,15 +9,18 @@ use App\Models\OrderItem;
 use App\Models\Product;
 use App\Models\Slogan;
 use App\Models\VendorStore;
+use App\Models\Wallet;
 use App\Models\WalletSetting;
 use App\Models\WithdrawalRequest;
 use App\Services\AccountEmailChangeService;
 use App\Services\ImageUploadService;
+use App\Services\Security\AccountPassword;
 use App\Services\SellerPayoutService;
 use App\Services\Shop\SellerOrderService;
 use App\Services\Wallet\WithdrawalTaxService;
 use App\Services\WalletService;
 use App\Services\WithdrawalService;
+use App\Support\Wallet\PayoutRound;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
@@ -257,12 +260,7 @@ class DashboardController extends Controller
         $sellerOrders = fn () => Order::whereHas('items', fn ($q) => $q->where('seller_id', $sellerId));
 
         return [
-            'ship' => $count('ship', fn () => $sellerOrders()
-                ->where(fn ($q) => $q->where('payment_status', 'paid')
-                    ->orWhere(fn ($cod) => $cod->where('payment_method', \App\Support\Shop\PaymentMethod::COD)->where('payment_status', 'pending')))
-                ->whereIn('status', ['pending', 'paid', 'processing'])
-                ->whereNull('tracking_number')
-                ->count()),
+            'ship' => $count('ship', fn () => SellerOrderService::waitingToShip($sellerId)->count()),
             'stock' => $stockAlerts,
             'reviews' => $count('reviews', fn () => \App\Models\StoreRating::where('store_id', $store->id)
                 ->approved()
@@ -323,13 +321,19 @@ class DashboardController extends Controller
                 ->withErrors(['email' => 'เปลี่ยนอีเมลได้ที่หน้าโปรไฟล์สมาชิก (ต้องยืนยันตัวตนก่อน) ข้อมูลยังไม่ถูกบันทึก']);
         }
 
+        // 🔑 สมัครผ่าน LINE และยังไม่เคยตั้งรหัสผ่าน: ตั้งที่หน้าโปรไฟล์สมาชิกที่เดียว (มีขั้นยืนยันตัวเจ้าของ)
+        if ($request->filled('new_password') && app(AccountPassword::class)->neverSet($user)) {
+            return back()->withInput($request->except(['current_password', 'new_password', 'new_password_confirmation']))
+                ->withErrors(['new_password' => 'บัญชีนี้สมัครผ่าน LINE ตั้งรหัสผ่านได้ที่หน้าโปรไฟล์สมาชิก ข้อมูลยังไม่ถูกบันทึก']);
+        }
+
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
             // อีเมลเปลี่ยนที่นี่ไม่ได้แล้ว (ด้านบน) — ไม่ต้องตรวจโดเมนสงวนกับอีเมลเดิมที่ระบบตั้งให้
             'email' => ['required', 'email', 'max:255', 'unique:users,email,'.$user->id],
             'phone' => ['nullable', 'string', 'max:20'],
             'profile_picture' => ['nullable', 'image', 'mimes:jpeg,png,gif,webp', 'max:5120'], // 5MB max
-            'current_password' => ['nullable', 'string'],
+            'current_password' => ['nullable', 'required_with:new_password', 'string'],
             'new_password' => ['nullable', 'string', Password::min(8)->mixedCase()->numbers(), 'confirmed'],
         ]);
 
@@ -480,7 +484,7 @@ class DashboardController extends Controller
         $walletService = app(WalletService::class);
 
         // ดึงข้อมูลกระเป๋าเงิน
-        $wallet = $walletService->getOrCreateWallet($user);
+        $wallet = $walletService->getOrCreateShopWallet($user);
         $balance = $wallet->balance;
 
         // ดึงธุรกรรมล่าสุด
@@ -490,9 +494,7 @@ class DashboardController extends Controller
             ->get();
 
         // ดึงคำขอถอนเงินที่ยังไม่จบ (รวม "อนุมัติแล้วรอโอน" — เงินออกจากกระเป๋าไปแล้ว ชุดสถานะเดียวกับ API แอป)
-        $pendingWithdrawals = WithdrawalRequest::where('user_id', $user->id)
-            ->whereIn('status', ['pending', 'approved', 'processing'])
-            ->sum('amount');
+        $pendingWithdrawals = $wallet->pendingWithdrawalAmount();
 
         // รายได้จากการขาย (รอโอน / โอนแล้ว)
         $earningsSummary = app(SellerPayoutService::class)->summaryForSeller((int) $user->id);
@@ -504,6 +506,7 @@ class DashboardController extends Controller
 
         return view('seller.wallet.index', compact(
             'user',
+            'wallet',
             'balance',
             'transactions',
             'pendingWithdrawals',
@@ -521,14 +524,16 @@ class DashboardController extends Controller
         $walletService = app(WalletService::class);
 
         // ดึงข้อมูลกระเป๋าเงิน
-        $wallet = $walletService->getOrCreateWallet($user);
+        $wallet = $walletService->getOrCreateShopWallet($user);
         $balance = $wallet->balance;
 
         // ดึงช่องทางรับเงินของผู้ใช้
-        $paymentMethods = $user->paymentMethods()->active()->get();
+        $allMethods = $user->paymentMethods()->active()->get();
+        $paymentMethods = $allMethods->filter(fn ($method) => $method->allowsWallet(Wallet::TYPE_SHOP))->values();
+        $hasOtherAccounts = $paymentMethods->isEmpty() && $allMethods->isNotEmpty();
 
         // ดึงคำขอถอนเงินล่าสุด
-        $recentWithdrawals = WithdrawalRequest::where('user_id', $user->id)
+        $recentWithdrawals = WithdrawalRequest::with('wallet')->where('user_id', $user->id)
             ->latest()
             ->take(5)
             ->get();
@@ -538,12 +543,14 @@ class DashboardController extends Controller
         $withdrawalSettings = [
             'min_amount' => (float) WalletSetting::get('withdrawal_min_amount', 0),
             'max_amount' => (float) WalletSetting::get('withdrawal_max_amount', 999999999),
-            'fee_type' => (string) WalletSetting::get('withdrawal_fee_type', 'percentage'),
-            'fee_amount' => (float) WalletSetting::get('withdrawal_fee_amount', 0),
             // ข้อความกติกาค่าธรรมเนียม/ภาษี (ตัวเลขจริงต่อยอดถอนมาจาก withdrawPreview ที่เดียว)
-            'fee_text' => app(WithdrawalService::class)->feeText(),
+            'fee_text' => app(WithdrawalService::class)->feeText(Wallet::TYPE_SHOP),
+            // 📅 รอบโอนของกระเป๋าร้านค้า
+            'payout_text' => PayoutRound::text(Wallet::TYPE_SHOP),
+            'payout_next' => PayoutRound::dateText(PayoutRound::next(Wallet::TYPE_SHOP)),
+            'payout_cutoff' => PayoutRound::CUTOFF_TEXT,
             // กติกาภาษีตามที่มาของเงิน (ที่มาที่ร้านมีเงินอยู่จริงขึ้นก่อน · ว่าง = ปิดการหักภาษี)
-            'tax_policy' => $taxes->policy($user),
+            'tax_policy' => $taxes->policy($user, $wallet),
             'tax_mixed_note' => $taxes->mixedNote(),
             'requires_pin' => $wallet->hasPIN(),
             'kyc_verified' => $user->isKycVerified(),
@@ -559,6 +566,7 @@ class DashboardController extends Controller
             'wallet',
             'balance',
             'paymentMethods',
+            'hasOtherAccounts',
             'recentWithdrawals',
             'withdrawalSettings',
             'debtMessage'
@@ -582,7 +590,7 @@ class DashboardController extends Controller
 
         $amount = round((float) $request->input('amount'), 2);
 
-        return response()->json(['success' => true, 'data' => app(WithdrawalService::class)->preview(Auth::user(), $amount)]);
+        return response()->json(['success' => true, 'data' => app(WithdrawalService::class)->preview(Auth::user(), $amount, Wallet::TYPE_SHOP)]);
     }
 
     /** @return array<string, string> */
@@ -607,7 +615,7 @@ class DashboardController extends Controller
     public function submitWithdrawal(Request $request)
     {
         $user = Auth::user();
-        $wallet = app(WalletService::class)->getOrCreateWallet($user);
+        $wallet = app(WalletService::class)->getOrCreateShopWallet($user);
 
         $request->validate([
             'amount' => 'required|numeric|min:1|max:99999999|decimal:0,2',
@@ -646,7 +654,8 @@ class DashboardController extends Controller
                 (int) $request->input('payment_method_id'),
                 $request->input('user_note'),
                 $request->input('pin'),
-                $request->filled('expected_net_amount') ? (float) $request->input('expected_net_amount') : null
+                $request->filled('expected_net_amount') ? (float) $request->input('expected_net_amount') : null,
+                Wallet::TYPE_SHOP
             );
 
             $withdrawal->update([
@@ -658,7 +667,7 @@ class DashboardController extends Controller
 
             return redirect()
                 ->route('seller.wallet.withdrawals')
-                ->with('success', 'ส่งคำขอถอนเงินสำเร็จ รหัสคำขอ '.$withdrawal->request_id.' กรุณารอการอนุมัติ');
+                ->with('success', 'ส่งคำขอถอนเงินสำเร็จ รหัสคำขอ '.$withdrawal->request_id.' รอบโอน'.$withdrawal->payout_date_text);
         } catch (\Throwable $e) {
             return back()->withErrors(['amount' => $this->withdrawErrorMessage($e)])->withInput($keepInput);
         } finally {
@@ -673,7 +682,7 @@ class DashboardController extends Controller
     {
         $user = Auth::user();
 
-        $withdrawals = WithdrawalRequest::where('user_id', $user->id)
+        $withdrawals = WithdrawalRequest::with('wallet')->where('user_id', $user->id)
             ->with('paymentMethod')
             ->latest()
             ->paginate(15);

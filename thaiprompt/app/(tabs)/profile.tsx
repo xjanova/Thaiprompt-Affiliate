@@ -394,7 +394,7 @@ export default function ProfileScreen() {
   // Handle share referral
   const handleShareReferral = async () => {
     try {
-      const message = `มาใช้ ThaiPrompt สั่งของจากตลาดสดและร้านใกล้บ้านกัน ใช้รหัสแนะนำ ${referralCode} ตอนสมัครนะ\n${referralLink}`;
+      const message = `มาใช้ ThaiPrompt สั่งของจากตลาดไทยพร้อมและร้านใกล้บ้านกัน ใช้รหัสแนะนำ ${referralCode} ตอนสมัครนะ\n${referralLink}`;
       await Share.share({ message });
     } catch (error) {
       console.error('Share error:', error);
@@ -645,9 +645,17 @@ export default function ProfileScreen() {
             {isFeatureEnabled('MERCHANT_ENABLED') && (
               <MenuRow
                 icon="storefront"
-                title="ร้านของฉัน"
-                subtitle="ออเดอร์ใหม่และการจัดส่ง"
+                title="ร้าน e-commerce ของฉัน"
+                subtitle="POS ไลฟ์สด ออเดอร์ และการจัดส่ง"
                 onPress={() => router.push('/merchant' as never)}
+              />
+            )}
+            {isFeatureEnabled('MERCHANT_ENABLED') && isFeatureEnabled('TALADSOD_ENABLED') && (
+              <MenuRow
+                icon="basket"
+                title="จัดการร้านตลาดไทยพร้อม"
+                subtitle="เปิด-ปิดร้าน ออเดอร์ และเมนูอาหาร"
+                onPress={() => router.push('/merchant/taladsod' as never)}
               />
             )}
           </MenuGroup>
@@ -747,6 +755,12 @@ export default function ProfileScreen() {
           </MenuGroup>
 
           <MenuGroup title="ช่วยเหลือ">
+            <MenuRow
+              icon="chat-circle-dots"
+              title="คุยกับน้อง Eve"
+              subtitle="ถามวิธีใช้ หาสินค้า ตรวจสลิป"
+              onPress={() => router.push('/eve' as never)}
+            />
             <MenuRow
               icon="book-open"
               title="Wiki คู่มือการใช้งาน"

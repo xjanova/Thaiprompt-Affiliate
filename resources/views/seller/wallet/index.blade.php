@@ -1,6 +1,6 @@
 @extends('layouts.seller-v4')
 
-@section('title', 'กระเป๋าเงิน')
+@section('title', 'กระเป๋าร้าน e-commerce')
 
 @push('styles')
     @include('seller.partials.v4-styles')
@@ -30,16 +30,18 @@
                 <span class="tp-tile" style="width:52px; height:52px; border-radius:16px; font-size:22px;"><i class="fas fa-wallet"></i></span>
                 <div>
                     <div style="font-size:11px; color:var(--ink2); font-weight:600;">ร้านค้าของฉัน</div>
-                    <h1 style="font-size:clamp(19px,3.5vw,24px); font-weight:800; margin:2px 0 0;">กระเป๋าเงินของร้าน</h1>
+                    <h1 style="font-size:clamp(19px,3.5vw,24px); font-weight:800; margin:2px 0 0;">กระเป๋าร้าน e-commerce</h1>
                 </div>
             </div>
             <div style="display:flex; flex-wrap:wrap; gap:8px;">
                 <a href="{{ route('seller.wallet.withdraw') }}" class="tp-btn tp-btn-primary" data-tour="shop.wallet.withdraw-btn">💸 ถอนเงิน</a>
+                <a href="{{ route('user.wallet.topup', ['wallet' => 'shop']) }}" class="tp-btn" data-tour="shop.wallet.topup">➕ เติมเงินเข้ากระเป๋าร้าน e-commerce</a>
             </div>
         </div>
         <div class="sv4-well" style="margin-top:16px; padding:20px 22px;" data-tour="shop.wallet.balance">
             <div style="font-size:12px; color:var(--ink2);">ยอดเงินคงเหลือ (ถอนได้)</div>
             <div class="tp-num" style="font-size:clamp(34px,7vw,50px); font-weight:800; line-height:1.1; color:var(--deep1);">฿{{ number_format((float) $balance, 2) }}</div>
+            <div class="sv4-sub" style="margin-top:6px;">โอนเข้าบัญชี{{ \App\Support\Wallet\PayoutRound::text('shop') }} · ไม่มีค่าธรรมเนียมการถอน · แยกจากกระเป๋าส่วนตัว ย้ายเงินข้ามใบไม่ได้</div>
         </div>
     </div>
 

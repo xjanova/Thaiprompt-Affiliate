@@ -30,7 +30,7 @@ use Tests\TestCase;
  * 🛵 (2026-12-23) ร้านเลือกไรเดอร์ใกล้ร้านได้ถูกคน (eta-1, eta-10, eta-12, eta-14) — ต้องใช้ MySQL
  *
  * - รายชื่อบอกเวลาถึงร้าน อายุตำแหน่ง ป้ายใกล้ที่สุด และเวลาที่คนโปรดที่ติดงานน่าจะว่าง
- * - ร้านรู้ว่างานไปหาไรเดอร์ที่เลือกจริงไหม (pick_outcome) ทั้งแอป/เว็บ ร้านค้า/ตลาดสด
+ * - ร้านรู้ว่างานไปหาไรเดอร์ที่เลือกจริงไหม (pick_outcome) ทั้งแอป/เว็บ ร้านค้า/ตลาดไทยพร้อม
  */
 class RiderPickerEtaTest extends TestCase
 {
@@ -244,7 +244,7 @@ class RiderPickerEtaTest extends TestCase
         ])->assertOk()->assertJsonPath('data.pick_outcome.status', 'sent');
         $this->assertStringContainsString('ส่งงานให้ สมชาย', $res->json('message'));
 
-        // เว็บร้านตลาดสด: ไรเดอร์ที่เลือกออฟไลน์ไปแล้ว
+        // เว็บร้านตลาดไทยพร้อม: ไรเดอร์ที่เลือกออฟไลน์ไปแล้ว
         $gone = $this->riderAt(0.001, ['availability' => 'offline']);
         $order2 = $this->freshOrder($shop);
         $this->actingAs($sellerUser)
@@ -400,7 +400,7 @@ class RiderPickerEtaTest extends TestCase
     {
         FreshMarketSetting::clearCache();
         FreshMarketSetting::create([
-            'brand_name' => 'ตลาดสดทดสอบ',
+            'brand_name' => 'ตลาดไทยพร้อมทดสอบ',
             'platform_fee_percentage' => 10,
             'fee_mode' => 'percentage',
             'escrow_enabled' => true,

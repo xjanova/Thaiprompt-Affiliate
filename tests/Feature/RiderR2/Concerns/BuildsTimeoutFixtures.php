@@ -18,7 +18,7 @@ use Illuminate\Support\Str;
 /**
  * ⏱️ ฉากทดสอบกติกาตัดเวลา (2026-10-13) — ใช้กับ HandoverTestCase (MySQL)
  *
- * ตลาดสด: ร้านที่สีลม (13.7291, 100.5210) · ผู้ซื้อปักหมุดที่ DROP (13.7300, 100.5300) ~1 กม.
+ * ตลาดไทยพร้อม: ร้านที่สีลม (13.7291, 100.5210) · ผู้ซื้อปักหมุดที่ DROP (13.7300, 100.5300) ~1 กม.
  * สินค้า 100 + ค่าส่งไรเดอร์ (ผู้ซื้อจ่าย) จ่ายผ่าน Wallet ทั้งก้อน
  */
 trait BuildsTimeoutFixtures
@@ -27,7 +27,7 @@ trait BuildsTimeoutFixtures
     {
         FreshMarketSetting::clearCache();
         FreshMarketSetting::create([
-            'brand_name' => 'ตลาดสดทดสอบ', 'ai_provider' => 'groq', 'ai_model' => 'llama-3.3-70b-versatile',
+            'brand_name' => 'ตลาดไทยพร้อมทดสอบ', 'ai_provider' => 'groq', 'ai_model' => 'llama-3.3-70b-versatile',
             'platform_fee_percentage' => 10, 'fee_mode' => 'percentage', 'escrow_enabled' => true, 'cod_enabled' => true,
             'rider_enabled' => true, 'cashback_enabled' => false, 'mlm_commission_enabled' => false,
         ]);
@@ -40,7 +40,7 @@ trait BuildsTimeoutFixtures
     }
 
     /**
-     * ร้านตลาดสด + สินค้า 100 บาท
+     * ร้านตลาดไทยพร้อม + สินค้า 100 บาท
      *
      * @return array{0: FreshMarketSeller, 1: User, 2: FreshMarketListing}
      */
@@ -61,7 +61,7 @@ trait BuildsTimeoutFixtures
     }
 
     /**
-     * ออเดอร์ตลาดสดส่งด้วยไรเดอร์ จ่ายผ่าน Wallet (สินค้า + ค่าส่ง)
+     * ออเดอร์ตลาดไทยพร้อมส่งด้วยไรเดอร์ จ่ายผ่าน Wallet (สินค้า + ค่าส่ง)
      */
     protected function placeFreshRiderOrder(User $buyer, FreshMarketListing $listing): FreshMarketOrder
     {

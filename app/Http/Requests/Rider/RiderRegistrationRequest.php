@@ -10,7 +10,7 @@ use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Validation\Rule;
 
 /**
- * ใบสมัครไรเดอร์ — ใช้ร่วมกันทั้งแอป (POST /api/v1/rider/register) และเว็บ (POST /user/rider/register)
+ * ใบสมัครไรเดอร์ — ใช้ร่วมกันทั้งแอป (POST /api/v1/rider/register) และเว็บ (POST /rider/register)
  *
  * กติกาเดียวกันทุกช่องทาง (audit RIDER-27):
  *   - เลขบัตรประชาชน 13 หลัก + checksum ถูกต้อง + ไม่ซ้ำกับไรเดอร์คนอื่น

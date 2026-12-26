@@ -297,5 +297,7 @@ class EveTourCatalogTest extends TestCase
         $engine = file_get_contents(public_path('eve/eve-tour.js'));
         $this->assertStringContainsString("closest('[data-tour-pass]')", $engine);
         $this->assertStringContainsString('passAt: function', $engine);
+        // ขั้นไม่บังคับที่หน้านั้นไม่มี ต้องถูกตัดก่อนเริ่ม ไม่ให้ผู้เรียนรอขั้นละ 2.5 วิ
+        $this->assertStringContainsString('tour = fitToPage(tour);', $engine);
     }
 }

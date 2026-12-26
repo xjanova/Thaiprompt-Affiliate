@@ -14,7 +14,7 @@ use Illuminate\Support\Facades\Storage;
  * รองรับ 2 โหมด: config mode (auto-generate) + custom mode (อัปโหลดเอง)
  *
  * Layout 6 ปุ่ม (2500x1686):
- * 🛒 ตลาดสด | 🤖 AI Bots | 💰 สายงาน
+ * 🛒 ตลาดไทยพร้อม | 🤖 AI Bots | 💰 สายงาน
  * 🔮 ดูดวง   | 📊 แดชบอร์ด | ℹ️ ช่วยเหลือ
  */
 class ThaipromptRichMenuService
@@ -154,7 +154,7 @@ class ThaipromptRichMenuService
             ],
             'buttons' => [
                 [
-                    'label' => 'ตลาดสด',
+                    'label' => 'ตลาดไทยพร้อม',
                     'subtitle' => 'ช๊อปปิ้งของสด',
                     'icon' => 'shopping_cart',
                     'text_color' => '#22C55E',
@@ -233,7 +233,7 @@ class ThaipromptRichMenuService
         return [
             // Row 1
             ['bounds' => ['x' => 0, 'y' => 0, 'width' => self::COL_WIDTH, 'height' => self::ROW_HEIGHT],
-                'action' => ['type' => 'uri', 'label' => 'ตลาดสด', 'uri' => "{$appUrl}/taladsod"]],
+                'action' => ['type' => 'uri', 'label' => 'ตลาดไทยพร้อม', 'uri' => "{$appUrl}/taladsod"]],
             ['bounds' => ['x' => self::COL_WIDTH, 'y' => 0, 'width' => self::COL_WIDTH + 1, 'height' => self::ROW_HEIGHT],
                 'action' => ['type' => 'uri', 'label' => 'AI Bots', 'uri' => "{$appUrl}/ai-marketplace"]],
             ['bounds' => ['x' => self::COL_WIDTH * 2 + 1, 'y' => 0, 'width' => self::COL_WIDTH, 'height' => self::ROW_HEIGHT],

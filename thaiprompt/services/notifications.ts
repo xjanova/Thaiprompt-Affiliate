@@ -32,6 +32,7 @@ import {
 } from '@/constants/voiceAlerts';
 import { IMPORTANCE_NONE, type AlarmChannelState } from '@/components/alerts/alertHealth';
 import { LOCAL_ALERT_MARK, type ForegroundAlert } from '@/components/alerts/foregroundAlert';
+import { NOTIFICATION_CATEGORIES, notificationCategoryFor } from '@/components/alerts/notificationActions';
 
 // Key สำหรับเก็บ device_id
 const DEVICE_ID_STORAGE_KEY = 'device_id';
@@ -664,6 +665,7 @@ export const presentLocalAlert = async (alert: ForegroundAlert): Promise<boolean
       if (channel && channel.importance === Notifications.AndroidImportance.NONE) return false;
     }
 
+    const category = notificationCategoryFor(alert.data);
     await Notifications.scheduleNotificationAsync({
       identifier: alert.identifier,
       content: {
@@ -671,6 +673,8 @@ export const presentLocalAlert = async (alert: ForegroundAlert): Promise<boolean
         body: alert.body,
         sound: alert.sound,
         data: { ...alert.data, [LOCAL_ALERT_MARK]: 1 },
+        // ปุ่ม "รับงาน" / "รับ 15 นาที" (แจ้งเตือนอื่น = ไม่มีปุ่ม)
+        ...(category ? { categoryIdentifier: category } : null),
         priority: Notifications.AndroidNotificationPriority.MAX,
         interruptionLevel: 'timeSensitive',
       },
@@ -680,6 +684,24 @@ export const presentLocalAlert = async (alert: ForegroundAlert): Promise<boolean
   } catch (e) {
     console.warn('⚠️ Present local alert error:', e);
     return false;
+  }
+};
+
+/**
+ * ลงทะเบียนชุดปุ่มบนแจ้งเตือน (ระบบจำไว้ในเครื่อง ข้อความที่มาตอนแอปปิดอยู่ก็มีปุ่ม)
+ * ลงไม่สำเร็จ / แพลตฟอร์มไม่รองรับ = แจ้งเตือนไม่มีปุ่ม แตะตัวแจ้งเตือนได้เหมือนเดิม
+ */
+export const ensureNotificationCategories = async (): Promise<void> => {
+  for (const { id, actions } of NOTIFICATION_CATEGORIES) {
+    try {
+      await Notifications.setNotificationCategoryAsync(
+        id,
+        // ต้องเปิดแอป: การรับงานใช้ตำแหน่งล่าสุดและต้องปลดล็อกหน้าจอก่อน
+        actions.map((action) => ({ ...action, options: { opensAppToForeground: true } }))
+      );
+    } catch (e) {
+      console.warn('⚠️ Notification category error:', e);
+    }
   }
 };
 
@@ -766,6 +788,19 @@ export const addNotificationResponseListener = (
     console.error('Add notification response listener error:', e);
     // Return a dummy subscription that does nothing
     return { remove: () => {} } as Notifications.Subscription;
+  }
+};
+
+/**
+ * แอปถูกเปิดจากการแตะแจ้งเตือนที่ยังไม่ได้พาไปหน้าไหนหรือเปล่า (อ่านอย่างเดียว ไม่ล้างของค้าง)
+ * ใช้ตอนเปิดแอป: มีงานรออยู่ → ไม่หน่วงหน้าโหลดให้ครบเวลาขั้นต่ำ
+ */
+export const hasPendingNotificationTap = (): boolean => {
+  try {
+    return !!Notifications.getLastNotificationResponse();
+  } catch {
+    // แพลตฟอร์มที่ไม่รองรับ (เว็บ)
+    return false;
   }
 };
 

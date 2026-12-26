@@ -372,7 +372,7 @@ class ShopReviewFixesTest extends TestCase
         // หน้า show: ร้าน closed ไม่มีปุ่มเปิดร้าน แต่บอกที่มา
         $this->actingAs($this->admin)->get(route('admin.storefront.vendor-stores.show', $rejected))
             ->assertOk()->assertSee('tr-card', false)
-            ->assertSee('ใบสมัครเปิดร้านถูกปฏิเสธ')
+            ->assertSee('ใบสมัครเปิดร้าน e-commerce ถูกปฏิเสธ')
             ->assertDontSee(route('admin.storefront.vendor-stores.unsuspend', $rejected), false);
         $this->actingAs($this->admin)->get(route('admin.storefront.vendor-stores.show', $deleted))
             ->assertOk()->assertSee('เจ้าของร้านลบบัญชีแล้ว');
@@ -448,14 +448,14 @@ class ShopReviewFixesTest extends TestCase
             ->put(route('admin.storefront.vendor-stores.update', $store), [
                 'store_name' => $store->store_name,
                 'vat_registered' => '1',
-                'tax_id' => '0105561234567',
+                'tax_id' => '0105561234560',
                 'package_id' => $package->id,
                 'commission_rate' => '12',
             ])->assertSessionHasNoErrors();
 
         $store->refresh();
         $this->assertTrue((bool) $store->vat_registered);
-        $this->assertSame('0105561234567', $store->tax_id);
+        $this->assertSame('0105561234560', $store->tax_id);
         $logs = AccountingActivityLog::where('loggable_type', VendorStore::class)->where('loggable_id', $store->id);
         $this->assertSame(1, (clone $logs)->where('action', 'store.vat_registered_changed')->count());
         $this->assertSame(1, (clone $logs)->where('action', 'store.gp_settings_changed')->count());
@@ -464,7 +464,7 @@ class ShopReviewFixesTest extends TestCase
         // บันทึกซ้ำค่าเดิม → ไม่เพิ่มประวัติ
         $this->actingAs($this->admin)
             ->put(route('admin.storefront.vendor-stores.update', $store), [
-                'store_name' => $store->store_name, 'vat_registered' => '1', 'tax_id' => '0105561234567',
+                'store_name' => $store->store_name, 'vat_registered' => '1', 'tax_id' => '0105561234560',
                 'package_id' => $package->id, 'commission_rate' => '12',
             ])->assertSessionHasNoErrors();
         $this->assertSame(2, (clone $logs)->count());
@@ -473,7 +473,7 @@ class ShopReviewFixesTest extends TestCase
         $this->actingAs($this->admin)->from(route('admin.storefront.vendor-stores.edit', $store))
             ->put(route('admin.storefront.vendor-stores.update', $store), ['store_name' => $store->store_name, 'vat_registered' => '1', 'tax_id' => ''])
             ->assertSessionHasErrors('tax_id');
-        $this->assertSame('0105561234567', $store->fresh()->tax_id);
+        $this->assertSame('0105561234560', $store->fresh()->tax_id);
 
         // ยกเลิก VAT → บันทึกประวัติ
         $this->actingAs($this->admin)

@@ -5,10 +5,13 @@ namespace App\Http\Controllers\Api\V1;
 use App\Exceptions\ShopException;
 use App\Http\Controllers\Controller;
 use App\Models\EarningsLedger;
+use App\Models\FreshMarketOrder;
+use App\Models\FreshMarketSeller;
 use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\OrderMessage;
 use App\Models\OrderTrackingHistory;
+use App\Models\RiderJob;
 use App\Models\ShippingProvider;
 use App\Models\User;
 use App\Models\VendorStore;
@@ -38,6 +41,9 @@ class SellerOrderApiController extends Controller
 {
     /** ตัวกรองรายการที่แอปใช้ → เงื่อนไข */
     private const FILTERS = ['all', 'to_confirm', 'to_ship', 'shipping', 'delivered', 'completed', 'cancelled', 'awaiting_payment', 'unread_chat'];
+
+    /** กระดานรวม: ออเดอร์ที่ยังทำไม่เสร็จ ร้านละไม่เกินกี่ใบ (เก่าสุดก่อน) */
+    private const BOARD_LIMIT = 40;
 
     /** ออเดอร์สถานะนี้ปิดแชท (เหมือนฝั่งผู้ซื้อ OrderApiController::sendMessage) */
     private const CHAT_CLOSED_STATUSES = ['cancelled', 'refunded'];
@@ -103,6 +109,108 @@ class SellerOrderApiController extends Controller
                 ],
             ],
         ]);
+    }
+
+    /**
+     * 📋 (2026-12-25) GET /api/v1/seller/board — กระดานออเดอร์ที่ยังทำไม่เสร็จของทั้งสองร้านในคำขอเดียว
+     *
+     * แอปแสดงเป็น 3 ช่อง (column): new = รอรับ · doing = กำลังทำ · ready = เสร็จแล้ว รอไรเดอร์/ลูกค้ามารับ
+     * เก่าสุดขึ้นก่อน (ทำตามคิว) · ของออกจากร้านแล้วไม่อยู่บนกระดาน (ดูต่อในหน้ารายการของแต่ละร้าน)
+     *
+     * online / fresh_market = null เมื่อบัญชีนี้ไม่มีร้านแบบนั้นหรือร้านใช้งานไม่ได้ (เหตุผลอยู่ใน blocked.*)
+     */
+    public function board(Request $request): JsonResponse
+    {
+        $user = $request->user();
+        $denied = $this->denySeller($user);
+        $freshSeller = FreshMarketSeller::where('user_id', $user->id)->first();
+
+        if ($denied && ! $freshSeller) {
+            return $denied;
+        }
+
+        return response()->json([
+            'success' => true,
+            'message' => 'ดึงกระดานออเดอร์สำเร็จ',
+            'data' => [
+                'online' => $denied ? null : $this->onlineBoard((int) $user->id),
+                'fresh_market' => $freshSeller ? $this->freshMarketBoard($freshSeller) : null,
+                // ร้านตลาดไทยพร้อมปิดอยู่ = ลูกค้าสั่งไม่ได้ (เปิดกระดานค้างไว้ต้องรู้)
+                'fresh_market_open' => $freshSeller?->isOpenNow(),
+                'blocked' => [
+                    'online' => $denied ? ($denied->getData(true)['code'] ?? null) : null,
+                    'fresh_market' => $freshSeller ? null : 'NOT_SELLER',
+                ],
+                // แอปนับถอยหลังจากเวลาเครื่องร้าน — นาฬิกาเครื่องเพี้ยนก็ยังตรง
+                'server_time' => now()->toIso8601String(),
+            ],
+        ]);
+    }
+
+    /**
+     * @return array<int, array<string, mixed>>
+     */
+    private function onlineBoard(int $sellerId): array
+    {
+        $orders = Order::forSeller($sellerId)
+            ->with(['items', 'user:id,name'])
+            ->withCount(['unreadMessages as unread_customer_messages_count' => fn ($q) => $q->where('sender_type', 'customer')])
+            ->where(fn ($q) => $q
+                ->where(fn ($new) => $this->applyFilter($new, 'to_confirm'))
+                ->orWhere('status', 'processing'))
+            ->oldest('id')
+            ->limit(self::BOARD_LIMIT)
+            ->get();
+
+        \App\Services\Classroom\TrainingBadge::prime($orders->pluck('user_id'));
+
+        return $orders->map(function (Order $order) use ($sellerId) {
+            $rider = ShopPresenter::riderSummary($order);
+            // ยังไม่ได้เรียก / งานเก่าจบไปแล้ว = ของยังอยู่ขั้นทำ ร้านต้องกดเรียกไรเดอร์ (อีกครั้ง)
+            if ($rider !== null && ($rider['status'] === 'not_requested' || in_array($rider['status'], RiderJob::TERMINAL_STATUSES, true))) {
+                $rider = null;
+            }
+            $actions = $this->service->allowedActions($order, $sellerId);
+
+            return $this->presentListItem($order, $sellerId) + [
+                'column' => match (true) {
+                    // เรียกไรเดอร์แล้ว / แจ้งลูกค้ามารับแล้ว = ของเสร็จแล้ว รอคนมาเอา
+                    $rider !== null || $order->pickup_ready_at !== null => 'ready',
+                    in_array('confirm', $actions, true) => 'new',
+                    default => 'doing',
+                },
+                'items' => $order->items->where('seller_id', $sellerId)->map(fn (OrderItem $item) => [
+                    'name' => (string) $item->product_name,
+                    'quantity' => (int) $item->quantity,
+                ])->values(),
+                'note' => $order->customer_notes,
+                'rider' => $rider,
+                'allowed_actions' => $actions,
+            ];
+        })->values()->all();
+    }
+
+    /**
+     * @return array<int, array<string, mixed>>
+     */
+    private function freshMarketBoard(FreshMarketSeller $seller): array
+    {
+        $columns = [
+            FreshMarketOrder::STATUS_PENDING => 'new',
+            FreshMarketOrder::STATUS_ACCEPTED => 'doing',
+            FreshMarketOrder::STATUS_PREPARING => 'doing',
+            FreshMarketOrder::STATUS_READY => 'ready',
+        ];
+
+        return FreshMarketOrder::where('seller_id', $seller->id)
+            ->whereIn('order_status', array_keys($columns))
+            ->with(['buyer', 'listing', 'seller', 'riderJob.rider', 'items'])
+            ->oldest('id')
+            ->limit(self::BOARD_LIMIT)
+            ->get()
+            ->map(fn (FreshMarketOrder $order) => $order->toApiArray('seller') + ['column' => $columns[$order->order_status]])
+            ->values()
+            ->all();
     }
 
     /**
@@ -848,7 +956,7 @@ class SellerOrderApiController extends Controller
         return response()->json([
             'success' => false,
             'code' => ShopException::NOT_A_SELLER,
-            'message' => 'บัญชีนี้ยังไม่ได้เปิดร้านค้า',
+            'message' => 'บัญชีนี้ยังไม่ได้เปิดร้าน e-commerce',
         ], 403);
     }
 

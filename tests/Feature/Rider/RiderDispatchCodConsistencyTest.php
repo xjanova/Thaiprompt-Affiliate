@@ -252,7 +252,8 @@ class RiderDispatchCodConsistencyTest extends TestCase
             'approved_at' => now(),
         ], $overrides));
 
-        $wallet = app(WalletService::class)->getOrCreateWallet($user);
+        app(WalletService::class)->getOrCreateWallet($user);
+        $wallet = app(WalletService::class)->getOrCreateRiderWallet($user);
         $wallet->forceFill(['balance' => $walletBalance])->save();
 
         return $rider->fresh();

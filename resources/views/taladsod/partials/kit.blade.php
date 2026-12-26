@@ -1,5 +1,5 @@
 {{--
- | ชุดสไตล์ + สคริปต์กลางของหน้าตลาดสด ธีม V4 (ใช้ได้ทั้ง frontend-v4 และ user-v4)
+ | ชุดสไตล์ + สคริปต์กลางของหน้าตลาดไทยพร้อม ธีม V4 (ใช้ได้ทั้ง frontend-v4 และ user-v4)
  | ใส่ในหน้า:  @include('taladsod.partials.kit')   (คู่กับ <x-theme-v4.shop-kit /> สำหรับคลาส sf-*)
  |
  | คลาส ts-*: ป้าย/โทนสี, ปุ่ม 3 มิติ, การ์ดร้าน, แผนที่, แถบล่างมือถือ, กล่องยืนยัน, สวิตช์, ดาวรีวิว
@@ -33,7 +33,7 @@
     .ts-small { font-size: 12.5px; }
 
     /* หัวข้อเล็กเหนือชื่อส่วน — ธีมโนวาตั้งไว้เป็นตัวละติน uppercase + ยืดระยะ .28em
-       ซึ่งทำให้ภาษาไทยสระ/วรรณยุกต์แตกห่างกัน อ่านยาก → ในตลาดสดใช้ฟอนต์ไทยปกติ */
+       ซึ่งทำให้ภาษาไทยสระ/วรรณยุกต์แตกห่างกัน อ่านยาก → ในตลาดไทยพร้อมใช้ฟอนต์ไทยปกติ */
     .ts-scope .sf-kicker, .nv-body .ts-scope .sf-kicker {
         font-family: inherit; font-size: 13px; font-weight: 700; letter-spacing: .02em; text-transform: none;
     }
@@ -75,7 +75,7 @@
     .ts-icon-btn:active { box-shadow: var(--inset-sm); transform: translateY(1px); }
     .ts-spin { animation: tpSpin 1s linear infinite; }
 
-    /* แถบเมนูตลาดสด */
+    /* แถบเมนูตลาดไทยพร้อม */
     .ts-nav { display: flex; gap: 8px; overflow-x: auto; padding: 10px 2px 12px; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
     .ts-nav::-webkit-scrollbar { display: none; }
     .ts-nav a { position: relative; flex: none; display: inline-flex; align-items: center; gap: 7px; min-height: 42px; padding: 0 15px; border-radius: 14px; font-size: 13px; font-weight: 700;

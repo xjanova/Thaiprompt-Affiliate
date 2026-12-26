@@ -242,7 +242,7 @@ class RiderJobLifecycleTest extends TestCase
         app(RiderEarningService::class)->settle($job->fresh());
 
         $this->assertSame(1, WalletTransaction::where('reference_type', 'rider_job')->where('reference_id', $job->id)->count());
-        $this->assertEqualsWithDelta(100 + $earnings, (float) Wallet::where('user_id', $rider->user_id)->value('balance'), 0.001);
+        $this->assertEqualsWithDelta(100 + $earnings, (float) Wallet::where('user_id', $rider->user_id)->rider()->value('balance'), 0.001);
         $this->assertSame(1, (int) $rider->fresh()->completed_jobs);
         $this->assertEqualsWithDelta($earnings, (float) $rider->fresh()->total_earnings, 0.001);
         $this->assertSame('online', $rider->fresh()->availability);
@@ -285,7 +285,7 @@ class RiderJobLifecycleTest extends TestCase
         $this->assertNotNull($done->fresh()->cod_settled_at);
 
         $expected = round(1000 - (200 - $earnings), 2);
-        $this->assertEqualsWithDelta($expected, (float) Wallet::where('user_id', $rider->user_id)->value('balance'), 0.001);
+        $this->assertEqualsWithDelta($expected, (float) Wallet::where('user_id', $rider->user_id)->rider()->value('balance'), 0.001);
 
         $this->assertSame(1, WalletTransaction::where('reference_type', 'rider_job_cod')->where('reference_id', $job->id)->count());
         $this->assertEqualsWithDelta(
@@ -357,6 +357,36 @@ class RiderJobLifecycleTest extends TestCase
         // ยกเลิกแล้วสร้างงานใหม่ได้ (งานเดิมจบแล้ว)
         $new = $this->dispatch->createJobForSource($source, 'fresh_market');
         $this->assertNotSame($job->id, $new->id);
+    }
+
+    public function test_picking_up_right_after_accept_does_not_repeat_the_rider_coming_notice(): void
+    {
+        // แอปรับงานแล้วเปิดแผนที่ไปร้านทันที → ผู้ซื้อ/ร้านได้แจ้งเตือน "กำลังไปรับของ" อันเดียวจากตอนรับงาน
+        $rider = $this->makeRider();
+        $job = $this->dispatch->createJobForSource($this->makeSource(), 'fresh_market');
+        $this->jobs->accept($job, $rider);
+        $notices = fn (): int => Notification::whereIn('user_id', $job->fresh()->partyUserIds())->where('type', 'delivery_update')->count();
+        $afterAccept = $notices();
+        $this->assertGreaterThan(0, $afterAccept);
+
+        $moved = $this->jobs->markPickingUp($job->fresh(), $rider);
+
+        $this->assertSame('picking_up', $moved->status);
+        $this->assertSame($afterAccept, $notices());
+    }
+
+    public function test_picking_up_long_after_accept_still_notifies_buyer_and_shop(): void
+    {
+        $rider = $this->makeRider();
+        $job = $this->dispatch->createJobForSource($this->makeSource(), 'fresh_market');
+        $this->jobs->accept($job, $rider);
+        $notices = fn (): int => Notification::whereIn('user_id', $job->fresh()->partyUserIds())->where('type', 'delivery_update')->count();
+        $afterAccept = $notices();
+
+        $this->travel(5)->minutes();
+        $this->jobs->markPickingUp($job->fresh(), $rider);
+
+        $this->assertGreaterThan($afterAccept, $notices());
     }
 
     public function test_admin_reassign_keeps_status_and_moves_rider(): void
@@ -475,7 +505,7 @@ class RiderJobLifecycleTest extends TestCase
         $this->assertNull($fresh->completed_at);
         $this->assertNull($fresh->delivery_proof_image);
         $this->assertSame(0, WalletTransaction::where('reference_type', 'rider_job')->where('reference_id', $job->id)->count(), 'ไรเดอร์ต้องไม่ได้ค่าวิ่งของออเดอร์ที่คืนเงินแล้ว');
-        $this->assertEqualsWithDelta(100, (float) Wallet::where('user_id', $rider->user_id)->value('balance'), 0.001);
+        $this->assertEqualsWithDelta(100, (float) Wallet::where('user_id', $rider->user_id)->rider()->value('balance'), 0.001);
         $this->assertSame([], FakeDeliverableSource::$hookCalls, 'ออเดอร์ที่ปิดแล้วต้องไม่ถูกเปลี่ยนสถานะตามงาน');
         $this->assertSame('online', $rider->fresh()->availability);
     }
@@ -520,7 +550,7 @@ class RiderJobLifecycleTest extends TestCase
         $reply = (new \ReflectionMethod($manager, 'handleCommand'))
             ->invoke($manager, 'rider', $user->line_user_id, $conversation, []);
 
-        $this->assertStringContainsString('/user/rider/register', $reply['text']);
+        $this->assertStringContainsString('/rider/register', $reply['text']);
         $this->assertFalse(Rider::where('user_id', $user->id)->exists(), 'ห้ามสร้าง Rider ครึ่งๆ กลางๆ จากแชท');
     }
 
@@ -585,7 +615,8 @@ class RiderJobLifecycleTest extends TestCase
             'approved_at' => now(),
         ], $overrides));
 
-        $wallet = app(WalletService::class)->getOrCreateWallet($user);
+        app(WalletService::class)->getOrCreateWallet($user);
+        $wallet = app(WalletService::class)->getOrCreateRiderWallet($user);
         $wallet->forceFill(['balance' => $walletBalance])->save();
 
         return $rider->fresh();

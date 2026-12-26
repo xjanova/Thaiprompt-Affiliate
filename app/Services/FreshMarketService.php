@@ -38,7 +38,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
 /**
- * FreshMarketService - Core Business Logic ตลาดสดไทยพร้อม
+ * FreshMarketService - Core Business Logic ตลาดไทยพร้อม
  *
  * จัดการ: สินค้า, ค้นหา, ออเดอร์ (วงจรชีวิตครบ), เงิน (escrow/COD/GP/คืนเงิน), ไรเดอร์, คะแนน
  *
@@ -54,6 +54,9 @@ use Illuminate\Support\Facades\Log;
  */
 class FreshMarketService
 {
+    /** ร้านกด "ขอเวลาเพิ่ม" โดยไม่ระบุนาที (2026-12-25) */
+    public const PREP_EXTEND_DEFAULT = 5;
+
     // ===== reference_type ของ wallet_transactions (ใช้กันจ่ายซ้ำ) =====
     public const REF_PAYMENT = 'fresh_market_payment';
 
@@ -106,7 +109,7 @@ class FreshMarketService
     }
 
     /**
-     * ค่าตั้งระบบตลาดสด (โหลดตอนใช้จริง — cache ใน request อยู่แล้วที่ FreshMarketSetting::getSettings)
+     * ค่าตั้งระบบตลาดไทยพร้อม (โหลดตอนใช้จริง — cache ใน request อยู่แล้วที่ FreshMarketSetting::getSettings)
      */
     protected function settings(): FreshMarketSetting
     {
@@ -143,7 +146,7 @@ class FreshMarketService
             'line_display_name' => $data['line_display_name'] ?? $user->line_display_name ?? null,
             'is_active' => true,
             'is_suspended' => false,
-            // 🪪 (2026-12-23 เจ้าของสั่ง) ร้านตลาดสดไม่ต้องยืนยันตัวตน (eKYC) ก่อนขาย — เปิดอนุมัติอัตโนมัติ = ขายได้ทันทีที่สมัคร
+            // 🪪 (2026-12-23 เจ้าของสั่ง) ร้านตลาดไทยพร้อมไม่ต้องยืนยันตัวตน (eKYC) ก่อนขาย — เปิดอนุมัติอัตโนมัติ = ขายได้ทันทีที่สมัคร
             //    ยืนยันตัวตนเฉพาะตอนถอนเงิน · ปิดอนุมัติอัตโนมัติ → รอแอดมินยืนยันร้าน
             'is_verified' => FreshMarketListing::autoApproveSellers(),
             // 🚪 (2026-12-23) ร้านใหม่เริ่มแบบปิดทุกช่องทาง จนกว่าเจ้าของกดเปิดร้านเอง (FreshMarketSeller::START_CLOSED_MESSAGE)
@@ -174,7 +177,7 @@ class FreshMarketService
     }
 
     /**
-     * แพ็กเกจเริ่มต้นของร้านใหม่ — ตลาดสดไม่ขายแพ็กเกจ (เจ้าของสั่ง 2026-12-23) ทุกร้านจึงเป็นแบบฟรีไม่มีวันหมดอายุ
+     * แพ็กเกจเริ่มต้นของร้านใหม่ — ตลาดไทยพร้อมไม่ขายแพ็กเกจ (เจ้าของสั่ง 2026-12-23) ทุกร้านจึงเป็นแบบฟรีไม่มีวันหมดอายุ
      */
     protected function initialSubscription(): array
     {
@@ -182,7 +185,7 @@ class FreshMarketService
     }
 
     /**
-     * ตลาดสดไม่ขายแพ็กเกจ/สมาชิกรายเดือนแล้ว (เจ้าของสั่ง 2026-12-23: ค่า GP 10% เท่ากันทุกร้าน)
+     * ตลาดไทยพร้อมไม่ขายแพ็กเกจ/สมาชิกรายเดือนแล้ว (เจ้าของสั่ง 2026-12-23: ค่า GP 10% เท่ากันทุกร้าน)
      *
      * คงเมธอดไว้ให้แอปรุ่นเก่าที่ยังมีปุ่มสมัครได้คำตอบที่อ่านรู้เรื่อง — ไม่หักเงินทุกกรณี
      *
@@ -192,7 +195,7 @@ class FreshMarketService
     {
         throw FreshMarketException::make(
             'SUBSCRIPTION_DISABLED',
-            'ตลาดสดไม่มีแพ็กเกจรายเดือน ร้านลงขายได้ไม่จำกัด '.\App\Services\Pricing\NewShopGpFree::freshRuleText(),
+            'ตลาดไทยพร้อมไม่มีแพ็กเกจรายเดือน ร้านลงขายได้ไม่จำกัด '.\App\Services\Pricing\NewShopGpFree::freshRuleText(),
             422
         );
     }
@@ -278,7 +281,7 @@ class FreshMarketService
     }
 
     /**
-     * 🛡️ ด่าน AI ก่อนบันทึกสินค้าตลาดสด (เว็บ / แอป / LINE): รูปตรงกับสินค้าไหม / ผิดกฎหมายไหม
+     * 🛡️ ด่าน AI ก่อนบันทึกสินค้าตลาดไทยพร้อม (เว็บ / แอป / LINE): รูปตรงกับสินค้าไหม / ผิดกฎหมายไหม
      *
      * แก้สินค้าเดิมโดยไม่เปลี่ยนข้อความหรือรูป (เช่น แก้ราคา สต็อก) = ไม่เรียก AI
      * เรียกก่อนเปิด transaction และก่อนเก็บไฟล์รูปเสมอ
@@ -333,7 +336,7 @@ class FreshMarketService
     }
 
     /**
-     * ข้อความเมื่อลงขายเพิ่มไม่ได้ (ตลาดสดไม่จำกัดจำนวนลงขาย เหลือแค่ร้านที่ถูกระงับ/ปิด)
+     * ข้อความเมื่อลงขายเพิ่มไม่ได้ (ตลาดไทยพร้อมไม่จำกัดจำนวนลงขาย เหลือแค่ร้านที่ถูกระงับ/ปิด)
      */
     public function listingLimitMessage(): string
     {
@@ -480,7 +483,7 @@ class FreshMarketService
     }
 
     /**
-     * ซิงก์ราคาออนไลน์ทั้งตลาด (หรือเฉพาะร้าน) — เรียกหลังแอดมินเปลี่ยน GP ตลาดสด / ร้านสมัครสมาชิก
+     * ซิงก์ราคาออนไลน์ทั้งตลาด (หรือเฉพาะร้าน) — เรียกหลังแอดมินเปลี่ยน GP ตลาดไทยพร้อม / ร้านสมัครสมาชิก
      *
      * @return int จำนวนสินค้าที่ราคาเปลี่ยน
      */
@@ -506,7 +509,7 @@ class FreshMarketService
 
     /**
      * ข้อมูลราคาที่ร้านเห็นตอนตั้งราคา: ราคาร้าน, ราคาออนไลน์ที่ลูกค้าเห็น, อัตรา GP และ "ร้านได้จริง" ทุกช่องทาง
-     * ตลาดสดไม่มี VAT ทุกกรณี (vat_rate = 0, ไม่บวกผู้ซื้อ ไม่หักร้าน)
+     * ตลาดไทยพร้อมไม่มี VAT ทุกกรณี (vat_rate = 0, ไม่บวกผู้ซื้อ ไม่หักร้าน)
      *
      * @param  FreshMarketListing|FreshMarketSeller  $subject  สินค้า (ใช้ราคาร้านของสินค้า) หรือร้าน (ฟอร์มลงขายใหม่)
      * @param  float|null  $storePrice  ราคาร้านที่จะคำนวณ (null = ราคาร้านของสินค้า)
@@ -539,7 +542,7 @@ class FreshMarketService
     }
 
     /**
-     * ช่องทางราคาจากวิธีรับสินค้าของออเดอร์ตลาดสด: rider = ออนไลน์ (บวก GP) · pickup = ราคาร้าน
+     * ช่องทางราคาจากวิธีรับสินค้าของออเดอร์ตลาดไทยพร้อม: rider = ออนไลน์ (บวก GP) · pickup = ราคาร้าน
      */
     public static function channelForDelivery(string $deliveryType): string
     {
@@ -553,7 +556,8 @@ class FreshMarketService
     /**
      * ค้นหาสินค้าตามพิกัด + เงื่อนไข (เฉพาะสินค้าที่ผู้ซื้อเห็นได้)
      *
-     * @param  array  $filters  query, category_id (id หรือ slug), min_price, max_price, organic, sort
+     * @param  array  $filters  query, category_id (id หรือ slug), min_price, max_price, organic,
+     *                          sort (distance|recommended|newest|popular|price_asc|price_desc — ร้านที่เปิดอยู่ขึ้นก่อนเสมอ)
      */
     public function searchListings(float $lat, float $lng, ?float $radiusKm = null, array $filters = []): Collection
     {
@@ -588,15 +592,7 @@ class FreshMarketService
             $query->where('is_organic', true);
         }
 
-        match ($filters['sort'] ?? 'distance') {
-            'price_asc' => $query->orderBy('price', 'asc'),
-            'price_desc' => $query->orderBy('price', 'desc'),
-            'newest' => $query->orderBy('created_at', 'desc'),
-            'popular' => $query->orderBy('order_count', 'desc'),
-            default => null, // เรียงตามระยะทางจาก scope nearby อยู่แล้ว
-        };
-
-        return $query->limit(50)->get();
+        return $query->sortNearby($filters['sort'] ?? 'distance')->limit(50)->get();
     }
 
     /**
@@ -783,7 +779,7 @@ class FreshMarketService
     }
 
     /**
-     * รายได้สุทธิที่ร้านตลาดสดคาดว่าจะได้ = ยอดสินค้า − GP (อัตราปัจจุบัน) — ฐานของเพดานต้นทุนไรเดอร์ (C1)
+     * รายได้สุทธิที่ร้านตลาดไทยพร้อมคาดว่าจะได้ = ยอดสินค้า − GP (อัตราปัจจุบัน) — ฐานของเพดานต้นทุนไรเดอร์ (C1)
      *
      * สูตรเดียวกับ seller_earning ตอนสร้างออเดอร์ (แคชแบ็ค/ค่าแนะนำจ่ายจาก GP ไม่หักร้าน)
      */
@@ -876,7 +872,7 @@ class FreshMarketService
         $available = $this->availablePaymentMethods();
 
         if (empty($available)) {
-            throw FreshMarketException::make('PAYMENT_METHOD_DISABLED', 'ขณะนี้ตลาดสดยังไม่เปิดรับชำระเงิน', 422);
+            throw FreshMarketException::make('PAYMENT_METHOD_DISABLED', 'ขณะนี้ตลาดไทยพร้อมยังไม่เปิดรับชำระเงิน', 422);
         }
 
         $requested = $requested === 'escrow' ? 'wallet' : $requested;
@@ -1131,7 +1127,7 @@ class FreshMarketService
             }
 
             // ราคาต่อบรรทัด = ราคาสินค้า + ตัวเลือก (ตรวจกติกาตัวเลือกทุกบรรทัด) → GP + แคชแบ็คต่อบรรทัด
-            // 🧭 (2026-12-19) ส่งไรเดอร์ = ราคาออนไลน์ (ราคาร้าน + GP) · รับเอง = ราคาร้าน GP 0 · ตลาดสดไม่มี VAT
+            // 🧭 (2026-12-19) ส่งไรเดอร์ = ราคาออนไลน์ (ราคาร้าน + GP) · รับเอง = ราคาร้าน GP 0 · ตลาดไทยพร้อมไม่มี VAT
             //    GP ของบรรทัด = ยอดออนไลน์ − ยอดราคาร้าน → ร้านได้ยอดราคาร้านเต็มทุกสตางค์
             //    ราคาอ่านจากแถวที่ lock แล้วตอนนี้ → ร้านแก้ราคาภายหลัง ออเดอร์นี้ไม่เปลี่ยน (snapshot บนรายการออเดอร์)
             $channel = self::channelForDelivery($deliveryType);
@@ -1422,7 +1418,7 @@ class FreshMarketService
         $this->wallets->deductForService(
             $wallet,
             $amount,
-            'ชำระค่าสินค้าตลาดสด #'.$order->order_number,
+            'ชำระค่าสินค้าตลาดไทยพร้อม #'.$order->order_number,
             self::REF_PAYMENT,
             $order->id,
             ['order_number' => $order->order_number, 'items' => $order->riderItemsSummary()]
@@ -1475,7 +1471,7 @@ class FreshMarketService
             throw FreshMarketException::make('FORBIDDEN', 'ไม่มีสิทธิ์ทำรายการนี้', 403);
         }
 
-        // 🛵 (2026-12-20) ร้านตลาดสดเลือกวิธีเรียกไรเดอร์เองได้เหมือนร้านค้า (rider_pick = nearby | rider + pick_rider_id)
+        // 🛵 (2026-12-20) ร้านตลาดไทยพร้อมเลือกวิธีเรียกไรเดอร์เองได้เหมือนร้านค้า (rider_pick = nearby | rider + pick_rider_id)
         //   ลูกค้าล็อกไรเดอร์ที่ว่างอยู่ไว้แล้ว → ร้านเลือกไรเดอร์คนอื่นไม่ได้ (CUSTOMER_RIDER_LOCKED) — ตรวจก่อนบันทึกโบนัส/น้ำหนัก และก่อนเปลี่ยนสถานะ (ถูกปฏิเสธ = ออเดอร์ไม่เปลี่ยน)
         $riderOptions = [];
         if ($role === 'seller' && in_array($action, ['ready', 'call_rider'], true) && $order->delivery_type === 'rider') {
@@ -1487,7 +1483,9 @@ class FreshMarketService
 
         // ขนาดของ + โบนัสร้าน (2026-12-16): ร้านเลือกตอนกด "พร้อมส่ง" (ก่อนสร้างงานไรเดอร์) — กดซ้ำหลังพร้อมแล้วไม่แก้ค่า
         //   เฉพาะเมื่อกดพร้อมส่งได้จริงจากสถานะนี้ (ไม่ให้โบนัสค้างบนออเดอร์ที่เปลี่ยนสถานะไม่ได้)
-        if ($action === 'ready' && $role === 'seller' && $order->delivery_type === 'rider' && ! $order->rider_job_id
+        //   (2026-12-25) เรียกไรเดอร์ก่อนของเสร็จ (call_rider ระหว่างทำ) = สร้างงานครั้งแรกเหมือนกัน จึงใช้กติกาเดียวกัน
+        if ($role === 'seller' && $order->delivery_type === 'rider'
+            && (($action === 'ready' && ! $order->rider_job_id) || ($action === 'call_rider' && $order->sellerCanCallRiderEarly()))
             && in_array($order->order_status, FreshMarketOrder::ACTIONS['ready']['from']['seller'], true)) {
             [$size, $bonus] = RiderSenderBoostService::inputFrom($payload);
             // ⚖️ (2026-12-20) ของหนัก → โบนัสต้องไม่ต่ำกว่าค่าของหนัก (น้ำหนักจากหน่วยขาย/ที่ร้านกรอก package_weight_kg)
@@ -1495,7 +1493,15 @@ class FreshMarketService
             $this->wrapRiderError(fn () => app(RiderSenderBoostService::class)->prepareSource($order, $size, $bonus, $weight));
         }
 
+        // ⏱️ (2026-12-25) ร้านกดรับพร้อมบอกเวลา (prep_minutes) = เริ่มทำเลยในการกดครั้งเดียว
+        if ($action === 'accept' && $role === 'seller' && ($prepMinutes = $this->prepMinutesFrom($payload)) !== null) {
+            return $this->acceptWithPrepTime($order, $prepMinutes, $actor);
+        }
+
         return match ($action) {
+            'extend_prep' => $role === 'seller'
+                ? $this->extendPrepTime($order, $this->prepMinutesFrom($payload) ?? self::PREP_EXTEND_DEFAULT, $actor)
+                : throw FreshMarketException::make('FORBIDDEN', 'เฉพาะร้านที่เพิ่มเวลาทำได้', 403),
             'ready' => $this->stepTransition($order, $action, $role, $actor, $riderOptions),
             'accept', 'prepare', 'handover' => $this->stepTransition($order, $action, $role, $actor),
             'boost_rider' => $role === 'seller'
@@ -1518,6 +1524,236 @@ class FreshMarketService
                 : throw FreshMarketException::make('FORBIDDEN', 'ไม่มีสิทธิ์ปิดออเดอร์', 403),
             default => throw FreshMarketException::make('INVALID_ACTION', 'ไม่รู้จักคำสั่งนี้', 422),
         };
+    }
+
+    /**
+     * เวลาทำที่ร้านส่งมา (นาที) — ไม่ส่ง/ไม่ใช่ตัวเลข = null (กดรับแบบเดิม)
+     *
+     * ไม่เกินเวลาที่ผู้ซื้อเริ่มยกเลิกเองได้ (กติกาตัดเวลา 2026-10-13) — ร้านบอกเวลาเกินนั้นไม่มีความหมายกับผู้ซื้อ
+     */
+    private function prepMinutesFrom(array $payload): ?int
+    {
+        $minutes = $payload['prep_minutes'] ?? null;
+
+        return is_numeric($minutes)
+            ? min(app(MarketTimeouts::class)->prepBuyerCancelMinutes(), max(1, (int) $minutes))
+            : null;
+    }
+
+    /**
+     * ⏱️ ร้านรับออเดอร์พร้อมบอกเวลาทำ (2026-12-25): กดครั้งเดียว = รับ + เริ่มทำ + ตั้งเวลาเรียกไรเดอร์ล่วงหน้า
+     *
+     * - ไรเดอร์ถูกเรียกก่อนของเสร็จ fresh_market.rider_call_lead_minutes (10) นาที ให้มาถึงพอดี (dispatchDueRiders)
+     *   เวลาทำสั้นกว่านั้น = เรียกทันที · ร้านกด "พร้อม" ก่อนถึงเวลา = เรียกตอนนั้นเหมือนเดิม
+     * - กดซ้ำ (แตะรัว / ปุ่มบนแจ้งเตือน / แอปส่งซ้ำหลังเน็ตกลับมา / อีกเครื่องกดไปแล้ว) = ไม่ทำซ้ำ เวลาเดิมอยู่ครบ
+     * - ออเดอร์ที่รับไปแล้วแบบไม่บอกเวลา (เว็บ/LINE) = บอกเวลาเพิ่มทีหลังได้
+     *
+     * @throws FreshMarketException
+     */
+    public function acceptWithPrepTime(FreshMarketOrder $order, int $minutes, ?User $actor = null): FreshMarketOrder
+    {
+        $this->assertSellerCanOperate($order);
+
+        $dispatchOnAccept = (bool) Setting::get('fresh_market.rider_dispatch_on_accept', false);
+
+        [$locked, $wasPending, $callNow] = DB::transaction(function () use ($order, $minutes, $actor, $dispatchOnAccept) {
+            $locked = $this->lockOrder($order);
+            $from = $locked->order_status;
+            $inKitchen = in_array($from, [FreshMarketOrder::STATUS_ACCEPTED, FreshMarketOrder::STATUS_PREPARING], true);
+
+            if ($inKitchen && $locked->prep_due_at !== null) {
+                return [$locked, false, false];
+            }
+
+            if (! $inKitchen) {
+                $this->assertCanTransition($locked, 'accept', 'seller');
+            }
+
+            $now = now();
+            $locked->order_status = FreshMarketOrder::STATUS_PREPARING;
+            $locked->accepted_at ??= $now;
+            $locked->preparing_at ??= $now;
+            $locked->prep_due_at = $now->copy()->addMinutes($minutes)->min($this->prepDueLimit($locked))->max($now);
+            $locked->prep_minutes = $this->prepMinutesTotal($locked);
+            $callNow = $this->scheduleRiderCall($locked, $dispatchOnAccept && ! $inKitchen);
+
+            $locked->appendHistory([
+                'action' => 'accept',
+                'from' => $from,
+                'to' => $locked->order_status,
+                'by' => 'seller',
+                'user_id' => $actor?->id,
+                'meta' => ['prep_minutes' => $locked->prep_minutes],
+            ]);
+            $locked->save();
+
+            return [$locked, ! $inKitchen, $callNow];
+        });
+
+        if ($wasPending) {
+            $this->notifier->statusChanged($locked, 'accept', 'seller');
+        }
+
+        if ($callNow) {
+            // ตั้งค่า "เรียกทันทีที่รับ" ไว้ = ทางเดิม (เรียกไม่ได้ต้องแจ้งร้าน) · ไม่งั้น = เรียกล่วงหน้าแบบเงียบ
+            $dispatchOnAccept && $wasPending ? $this->dispatchRider($locked) : $this->callRiderAhead($locked);
+        }
+
+        return $locked->fresh() ?? $locked;
+    }
+
+    /**
+     * ⏱️ ร้านขอเวลาทำเพิ่ม (2026-12-25) → เลื่อนเวลาเสร็จ + เวลาเรียกไรเดอร์ แล้วบอกผู้ซื้อกับไรเดอร์ที่รับงานไปแล้ว
+     *
+     * @throws FreshMarketException PREP_TIME_NOT_SET | PREP_TIME_LIMIT
+     */
+    public function extendPrepTime(FreshMarketOrder $order, int $minutes, ?User $actor = null): FreshMarketOrder
+    {
+        $this->assertSellerCanOperate($order);
+
+        $locked = DB::transaction(function () use ($order, $minutes, $actor) {
+            $locked = $this->lockOrder($order);
+
+            if (! $locked->isTimedPreparation()) {
+                throw FreshMarketException::make('PREP_TIME_NOT_SET', 'เพิ่มเวลาได้เฉพาะออเดอร์ที่กำลังทำและบอกเวลาไว้แล้ว', 409);
+            }
+
+            $now = now();
+            // เลยเวลาแล้ว = นับเพิ่มจากตอนนี้ (ไม่ใช่จากเวลาที่ผ่านไปแล้ว)
+            // (max() คืนตัวเดิมที่ส่งเข้าไป จึงต้อง copy หลัง max ไม่งั้น addMinutes ไปขยับ $now)
+            $due = $locked->prep_due_at->max($now)->copy()->addMinutes($minutes)->min($this->prepDueLimit($locked));
+
+            if ($due->lte($locked->prep_due_at) || $due->lte($now)) {
+                throw FreshMarketException::make(
+                    'PREP_TIME_LIMIT',
+                    'เพิ่มเวลาไม่ได้แล้ว ทำได้นานสุด '.app(MarketTimeouts::class)->prepBuyerCancelMinutes().' นาทีนับจากรับออเดอร์ หลังจากนั้นลูกค้ายกเลิกได้',
+                    409
+                );
+            }
+
+            $locked->prep_due_at = $due;
+            $locked->prep_minutes = $this->prepMinutesTotal($locked);
+
+            // เรียกไปแล้ว (null) = ไม่ตั้งใหม่ · ยังไม่ถึงเวลา = เลื่อนตาม (ถึงเวลาแล้วพอดี ตัวกวาดเรียกในรอบถัดไป)
+            if ($locked->rider_call_at !== null) {
+                $locked->rider_call_at = $due->copy()->subMinutes(app(MarketTimeouts::class)->riderCallLeadMinutes())->max($now);
+            }
+
+            $locked->appendHistory([
+                'action' => 'extend_prep',
+                'from' => $locked->order_status,
+                'to' => $locked->order_status,
+                'by' => 'seller',
+                'user_id' => $actor?->id,
+                'meta' => ['prep_minutes' => $locked->prep_minutes],
+            ]);
+            $locked->save();
+
+            return $locked;
+        });
+
+        $this->notifier->prepExtended($locked);
+
+        return $locked->fresh() ?? $locked;
+    }
+
+    /**
+     * เวลาเสร็จช้าสุดที่ร้านบอกได้ = ตอนที่ผู้ซื้อเริ่มยกเลิกเองได้
+     */
+    private function prepDueLimit(FreshMarketOrder $order): \Illuminate\Support\Carbon
+    {
+        return \Illuminate\Support\Carbon::instance($order->accepted_at ?? now())
+            ->addMinutes(app(MarketTimeouts::class)->prepBuyerCancelMinutes());
+    }
+
+    private function prepMinutesTotal(FreshMarketOrder $order): int
+    {
+        return max(1, (int) round($order->accepted_at->diffInSeconds($order->prep_due_at, true) / 60));
+    }
+
+    /**
+     * ตั้งเวลาเรียกไรเดอร์ล่วงหน้าจากเวลาเสร็จ (ยังไม่ save)
+     *
+     * @return bool true = ต้องเรียกตอนนี้เลย (เวลาทำสั้นกว่าเวลาเผื่อ หรือตั้งให้เรียกทันทีที่รับ)
+     */
+    private function scheduleRiderCall(FreshMarketOrder $order, bool $immediately): bool
+    {
+        $order->rider_call_at = null;
+
+        if ($order->delivery_type !== 'rider' || $order->rider_job_id) {
+            return false;
+        }
+
+        if ($immediately) {
+            return true;
+        }
+
+        $lead = app(MarketTimeouts::class)->riderCallLeadMinutes();
+        if ($lead <= 0) {
+            return false;
+        }
+
+        $callAt = $order->prep_due_at->copy()->subMinutes($lead);
+        if ($callAt->lte(now())) {
+            return true;
+        }
+
+        $order->rider_call_at = $callAt;
+
+        return false;
+    }
+
+    /**
+     * เรียกไรเดอร์ก่อนของเสร็จ — เรียกไม่ได้ = เงียบไว้ (ตอนร้านกด "พร้อม" ระบบเรียกอีกครั้งและแจ้งร้านตามปกติ)
+     */
+    private function callRiderAhead(FreshMarketOrder $order): ?RiderJob
+    {
+        try {
+            if (app(RiderSenderBoostService::class)->needsShopDecision($order)) {
+                Log::info('FreshMarket: ของหนัก รอร้านตั้งค่าของหนักก่อนเรียกไรเดอร์', ['order_id' => $order->id]);
+
+                return null;
+            }
+
+            return $this->dispatchRider($order, [], true);
+        } catch (\Throwable $e) {
+            Log::warning('FreshMarket: เรียกไรเดอร์ล่วงหน้าไม่สำเร็จ', ['order_id' => $order->id, 'error' => $e->getMessage()]);
+
+            return null;
+        }
+    }
+
+    /**
+     * 🛵 (2026-12-25) ถึงเวลาเรียกไรเดอร์ล่วงหน้าของออเดอร์ที่ร้านกำลังทำ (รันทุกนาที — fresh-market:sweep-orders --only=riders)
+     *
+     * จองแถวด้วยการล้าง rider_call_at ก่อนเรียก → รันซ้อน/รันซ้ำไม่เรียกสองครั้ง และเรียกไม่ได้ก็ไม่วนเรียกทุกนาที
+     *
+     * @return int จำนวนออเดอร์ที่ได้งานไรเดอร์
+     */
+    public function dispatchDueRiders(int $limit = 100): int
+    {
+        $ids = FreshMarketOrder::whereNotNull('rider_call_at')
+            ->where('rider_call_at', '<=', now())
+            ->whereIn('order_status', [FreshMarketOrder::STATUS_ACCEPTED, FreshMarketOrder::STATUS_PREPARING])
+            ->orderBy('rider_call_at')
+            ->limit($limit)
+            ->pluck('id');
+
+        $count = 0;
+        foreach ($ids as $id) {
+            $claimed = FreshMarketOrder::whereKey($id)
+                ->whereNotNull('rider_call_at')
+                ->where('rider_call_at', '<=', now()) // ร้านเพิ่งขอเวลาเพิ่ม = ยังไม่ถึงเวลา
+                ->whereIn('order_status', [FreshMarketOrder::STATUS_ACCEPTED, FreshMarketOrder::STATUS_PREPARING])
+                ->update(['rider_call_at' => null]);
+
+            $order = $claimed > 0 ? FreshMarketOrder::find($id) : null;
+            if ($order && $order->delivery_type === 'rider' && $this->callRiderAhead($order)) {
+                $count++;
+            }
+        }
+
+        return $count;
     }
 
     /**
@@ -1602,6 +1838,7 @@ class FreshMarketService
                 $locked->preparing_at = $now;
             } elseif ($action === 'ready') {
                 $locked->ready_at = $now;
+                $locked->rider_call_at = null; // เสร็จก่อนเวลา → เรียกไรเดอร์ตรงนี้เลย ตัวกวาดไม่ต้องเรียกอีก
             } elseif ($action === 'handover') {
                 $locked->delivered_at = $now;
             }
@@ -1718,6 +1955,7 @@ class FreshMarketService
             $wasPaid = $locked->payment_status === 'paid'; // จดก่อนคืนเงิน (คืนแล้วสถานะเปลี่ยนเป็น refunded)
             $locked->order_status = FreshMarketOrder::STATUS_CANCELLED;
             $locked->cancelled_at = now();
+            $locked->rider_call_at = null; // ยกเลิกแล้วไม่ต้องเรียกไรเดอร์ล่วงหน้า
             $locked->cancel_reason = $reason;
             $locked->cancelled_by = $role;
 
@@ -1874,7 +2112,7 @@ class FreshMarketService
             $this->wallets->deposit(
                 $wallet,
                 $refund,
-                'คืนเงินตลาดสด #'.$locked->order_number,
+                'คืนเงินตลาดไทยพร้อม #'.$locked->order_number,
                 self::REF_REFUND,
                 $locked->id,
                 ['reason' => $reason, 'by' => $role, 'actor_id' => $actor?->id],
@@ -2029,9 +2267,9 @@ class FreshMarketService
 
             if ($payout > 0 && ! $this->walletTxExists(self::REF_PAYOUT, (int) $locked->id, (int) $sellerUser->id)) {
                 $this->wallets->deposit(
-                    $this->wallets->getOrCreateWallet($sellerUser),
+                    $this->wallets->getOrCreateMarketWallet($sellerUser),
                     $payout,
-                    'รายได้ขายสินค้าตลาดสด #'.$locked->order_number.' (ค่าสินค้าส่วนของร้าน)',
+                    'รายได้ขายสินค้าตลาดไทยพร้อม #'.$locked->order_number.' (ค่าสินค้าส่วนของร้าน)',
                     self::REF_PAYOUT,
                     $locked->id,
                     ['gross' => (float) $locked->total_amount, 'gp' => $gp, 'debt_collected' => $debtCollected]
@@ -2153,7 +2391,7 @@ class FreshMarketService
             'reason' => mb_substr($reason, 0, 255),
         ];
 
-        $wallet = $this->wallets->getOrCreateWallet($sellerUser);
+        $wallet = $this->wallets->getOrCreateMarketWallet($sellerUser);
         $lockedWallet = Wallet::whereKey($wallet->id)->lockForUpdate()->first();
         $take = ($lockedWallet && $lockedWallet->isActive())
             ? round(min(max(0.0, (float) $lockedWallet->balance), $amount), 2)
@@ -2163,7 +2401,7 @@ class FreshMarketService
             $this->wallets->deductForService(
                 $lockedWallet,
                 $take,
-                'หักคืนค่าไรเดอร์ที่ร้านออก (โบนัส/ส่งฟรี) — ยกเลิกออเดอร์ตลาดสด #'.$locked->order_number,
+                'หักคืนค่าไรเดอร์ที่ร้านออก (โบนัส/ส่งฟรี) — ยกเลิกออเดอร์ตลาดไทยพร้อม #'.$locked->order_number,
                 self::REF_RIDER_COST_CLAWBACK,
                 $locked->id,
                 $meta
@@ -2178,7 +2416,7 @@ class FreshMarketService
                 $remaining,
                 self::DEBT_SOURCE_RIDER_COST,
                 (int) $locked->id,
-                'ค่าไรเดอร์ที่ร้านออก (โบนัส/ส่งฟรี) ของออเดอร์ตลาดสดที่ถูกยกเลิก #'.$locked->order_number,
+                'ค่าไรเดอร์ที่ร้านออก (โบนัส/ส่งฟรี) ของออเดอร์ตลาดไทยพร้อมที่ถูกยกเลิก #'.$locked->order_number,
                 $actor?->id,
                 1,
                 $meta + ['partial_deducted' => $take]
@@ -2210,14 +2448,14 @@ class FreshMarketService
             return false;
         }
 
-        $wallet = $this->wallets->getOrCreateWallet($sellerUser);
+        $wallet = $this->wallets->getOrCreateMarketWallet($sellerUser);
         $lockedWallet = Wallet::whereKey($wallet->id)->lockForUpdate()->first();
 
         if ($lockedWallet && $lockedWallet->isActive() && (float) $lockedWallet->balance >= $gp) {
             $this->wallets->deductForService(
                 $lockedWallet,
                 $gp,
-                'ค่า GP ตลาดสด (เก็บเงินปลายทาง) #'.$locked->order_number,
+                'ค่า GP ตลาดไทยพร้อม (เก็บเงินปลายทาง) #'.$locked->order_number,
                 self::REF_COD_GP,
                 $locked->id,
                 ['gp_rate' => (float) $locked->gp_rate]
@@ -2233,7 +2471,7 @@ class FreshMarketService
             $gp,
             self::DEBT_SOURCE_GP,
             (int) $locked->id,
-            'ค่า GP ตลาดสด (เก็บเงินปลายทาง) #'.$locked->order_number,
+            'ค่า GP ตลาดไทยพร้อม (เก็บเงินปลายทาง) #'.$locked->order_number,
             null,
             1,
             ['order_number' => $locked->order_number, 'gp_rate' => (float) $locked->gp_rate]
@@ -2310,7 +2548,7 @@ class FreshMarketService
                 $this->wallets->deposit(
                     $this->wallets->getOrCreateWallet($buyer),
                     $amount,
-                    'แคชแบ็คตลาดสด #'.$locked->order_number,
+                    'แคชแบ็คตลาดไทยพร้อม #'.$locked->order_number,
                     self::REF_CASHBACK,
                     $locked->id
                 );
@@ -2365,7 +2603,7 @@ class FreshMarketService
                 $this->wallets->deposit(
                     $this->wallets->getOrCreateWallet($referrer),
                     $fee,
-                    'ค่าแนะนำเพื่อนตลาดสด (ออเดอร์ #'.$locked->order_number.')',
+                    'ค่าแนะนำเพื่อนตลาดไทยพร้อม (ออเดอร์ #'.$locked->order_number.')',
                     self::REF_REFERRAL,
                     $referral->id,
                     ['order_id' => $locked->id]
@@ -2485,7 +2723,7 @@ class FreshMarketService
     /**
      * สร้างงานไรเดอร์ให้ออเดอร์ (ไม่ throw — ล้มเหลวจะแจ้งร้าน + แอดมิน ไม่ให้ค้างเงียบ)
      */
-    public function dispatchRider(FreshMarketOrder $order, array $riderOptions = []): ?RiderJob
+    public function dispatchRider(FreshMarketOrder $order, array $riderOptions = [], bool $quiet = false): ?RiderJob
     {
         $order->loadMissing(['seller', 'listing']);
         $failReason = null;
@@ -2524,7 +2762,11 @@ class FreshMarketService
         }
 
         Log::warning('FreshMarket: เรียกไรเดอร์ไม่สำเร็จ', ['order_id' => $order->id, 'reason' => $failReason]);
-        $this->notifier->riderDispatchFailed($order, $failReason);
+
+        // เรียกล่วงหน้า (ของยังไม่เสร็จ): ไม่แจ้งร้าน/แอดมิน — ตอนกด "พร้อม" จะเรียกอีกครั้งและแจ้งถ้ายังไม่ได้
+        if (! $quiet) {
+            $this->notifier->riderDispatchFailed($order, $failReason);
+        }
 
         return null;
     }
@@ -2534,6 +2776,7 @@ class FreshMarketService
      *
      * - แอดมิน ($by = 'admin'): ออเดอร์พร้อมส่ง หรือส่งไม่สำเร็จ
      * - ร้าน ($by = 'seller', 2026-12-18): เฉพาะออเดอร์พร้อมส่ง (ของยังอยู่ที่ร้าน — เรียกไรเดอร์ไม่สำเร็จ / งานถูกยกเลิกก่อนรับของ)
+     *   หรือกำลังทำและบอกเวลาไว้แล้ว (2026-12-25 — เรียกมารอก่อนของเสร็จ · ออเดอร์ยังอยู่ขั้นกำลังทำ)
      *   ออเดอร์ส่งไม่สำเร็จ (ของออกจากร้านแล้ว) ยังเป็นของแอดมินตัดสินเหมือนเดิม
      *
      * @param  string  $by  admin|seller
@@ -2558,8 +2801,9 @@ class FreshMarketService
 
         $locked = DB::transaction(function () use ($order, $actor, $by, $allowedStatuses) {
             $locked = $this->lockOrder($order);
+            $whileCooking = $by === 'seller' && $locked->isTimedPreparation();
 
-            if (! in_array($locked->order_status, $allowedStatuses, true)) {
+            if (! $whileCooking && ! in_array($locked->order_status, $allowedStatuses, true)) {
                 throw FreshMarketException::make(
                     'INVALID_TRANSITION',
                     $by === 'seller'
@@ -2585,13 +2829,14 @@ class FreshMarketService
             }
 
             $from = $locked->order_status;
-            $locked->order_status = FreshMarketOrder::STATUS_READY;
+            $locked->order_status = $whileCooking ? $from : FreshMarketOrder::STATUS_READY;
             $locked->rider_job_id = null;
             $locked->rider_id = null;
+            $locked->rider_call_at = null;
             $locked->appendHistory([
                 'action' => 'redispatch',
                 'from' => $from,
-                'to' => FreshMarketOrder::STATUS_READY,
+                'to' => $locked->order_status,
                 'by' => $by,
                 'user_id' => $actor?->id,
             ]);

@@ -30,7 +30,7 @@ use Tests\TestCase;
  * (2026-10-13) owner ตัดสิน: ไรเดอร์รับงานผ่านแอปเท่านั้น → เลิกดู build แอปของผู้ซื้อ/ไรเดอร์
  * ต้องสแกนส่งมอบเสมอเมื่อ: เปิด rider.handover_enabled + งานมีออเดอร์ต้นทาง
  * (เว็บ/LINE รับงานไม่ได้แล้ว · API ไม่ส่ง X-App-Build ≥ rider.min_app_build = 426 — ดู RiderAppOnlyTest)
- * + ยังเก็บ client_app_build ตอนสั่งผ่านแอป (ร้านค้า/ตลาดสด) ไว้ดูย้อนหลัง
+ * + ยังเก็บ client_app_build ตอนสั่งผ่านแอป (ร้านค้า/ตลาดไทยพร้อม) ไว้ดูย้อนหลัง
  */
 class HandoverGatingTest extends TestCase
 {
@@ -136,7 +136,7 @@ class HandoverGatingTest extends TestCase
             $this->assertSame('pending', $job->fresh()->status, 'rider build '.var_export($build, true));
         }
 
-        // หน้าเว็บ /user/rider (แม้แนบ header มา ก็ไม่ใช่แอป)
+        // หน้าเว็บ /rider (แม้แนบ header มา ก็ไม่ใช่แอป)
         $job = $this->pendingShopJob(43);
         $this->actingAs($this->makeRider()->user)
             ->postJson(route('user.rider.jobs.accept', $job), [], ['X-App-Build' => '44'])
@@ -258,7 +258,7 @@ class HandoverGatingTest extends TestCase
     {
         FreshMarketSetting::clearCache();
         FreshMarketSetting::create([
-            'brand_name' => 'ตลาดสดทดสอบ',
+            'brand_name' => 'ตลาดไทยพร้อมทดสอบ',
             'platform_fee_percentage' => 10,
             'fee_mode' => 'percentage',
             'escrow_enabled' => true,

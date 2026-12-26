@@ -2,7 +2,7 @@
  * ชิ้นส่วนหน้าไลฟ์สดฝั่งผู้ขาย (/merchant/live/*)
  *
  * import { SellerLiveCard, LiveStatusPill, ScheduleChooser, LiveProductSheet, StoreProductPickerSheet,
- *          SecretField, alertLiveFailure, useKeepScreenOn, putBroadcastHandoff } from '@/components/merchant/live';
+ *          SecretField, alertLiveFailure, putBroadcastHandoff } from '@/components/merchant/live';
  */
 
 export { SellerLiveCard, LiveStatusPill } from './SellerLiveCard';
@@ -21,7 +21,6 @@ export { SecretField } from './SecretField';
 export type { SecretFieldProps } from './SecretField';
 
 export { alertLiveFailure } from './liveAlerts';
-export { useKeepScreenOn } from './useKeepScreenOn';
 export {
   clearBroadcastHandoff,
   isBroadcastUrlFresh,

@@ -125,11 +125,14 @@ class EveChatGuidanceTest extends TestCase
 
     public function test_guest_gets_knowledge_login_and_contact_but_no_member_pages(): void
     {
+        $this->seedClassroomLessons();
         $data = $this->chat(null, 'ผังผู้บริโภคคืออะไร', 'ไม่ทราบค่ะ');
 
         $this->assertStringContainsString('[📖 ความรู้เรื่องระบบ', $this->prompt);
         $this->assertStringNotContainsString('[ข้อมูลบัญชีของลูกค้า', substr($this->prompt, strpos($this->prompt, '[📖')));
-        $this->assertSame([route('login'), route('contact')], $this->urls($data));
+        $this->assertSame(route('login'), $this->urls($data)[0]);
+        $this->assertContains(route('contact'), $this->urls($data));
+        $this->assertStringContainsString('/user/classroom/', $this->urls($data)[1], 'ไม่รู้คำตอบ ต้องชวนไปบทเรียน (ล็อกอินแล้วเข้าได้ทันที)');
         $this->assertStringContainsString('หน้าติดต่อเรา', $data['reply']);
     }
 

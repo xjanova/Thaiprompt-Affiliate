@@ -77,8 +77,8 @@ class CheckoutIdempotencyStockRestoreTest extends TestCase
 
         $this->assertSame(1, Order::where('user_id', $buyer->id)->count(), 'ห้ามสร้างออเดอร์ซ้ำ');
         $this->assertSame(1, WalletTransaction::where('reference_type', 'order')->where('reference_id', $orderId)->count());
-        // 200 + VAT 7% = 214 → เหลือ 786
-        $this->assertEquals(786.0, $this->walletBalance($buyer), 'ห้ามตัดเงินซ้ำ');
+        // ร้านไม่จด VAT จ่าย 200 พอดี → เหลือ 800
+        $this->assertEquals(800.0, $this->walletBalance($buyer), 'ห้ามตัดเงินซ้ำ');
         $this->assertSame(8, (int) $product->fresh()->stock_quantity, 'ห้ามตัดสต็อกซ้ำ');
     }
 

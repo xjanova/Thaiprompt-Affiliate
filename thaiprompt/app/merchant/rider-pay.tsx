@@ -1,7 +1,7 @@
 /**
  * ค่าตอบแทนไรเดอร์ของร้าน (ไรเดอร์รอบ 2 ตามม็อกอัป SellerPricing)
  *
- * params: kind = shop (ร้านช้อป /seller/rider-pay — ค่าเริ่มต้น) | fresh (ร้านตลาดสด /fresh-market/seller/rider-pay)
+ * params: kind = shop (ร้านช้อป /seller/rider-pay — ค่าเริ่มต้น) | fresh (ร้านตลาดไทยพร้อม /fresh-market/seller/rider-pay)
  *         name = ชื่อร้าน (ไม่บังคับ — แสดงใต้ชื่อหน้า)
  *
  * - ค่าส่งตามระยะคำนวณอัตโนมัติจากสูตรของระบบ (ตรวจย้อนได้) — ร้านตั้งได้แค่
@@ -541,9 +541,9 @@ export default function RiderPayScreen() {
         return (
           <EmptyState
             art="store"
-            title={kind === 'fresh' ? 'ยังไม่มีร้านในตลาดสด' : 'ยังไม่ได้เปิดร้าน'}
+            title={kind === 'fresh' ? 'ยังไม่มีร้านในตลาดไทยพร้อม' : 'ยังไม่ได้เปิดร้าน'}
             message="เปิดร้านก่อน แล้วค่อยตั้งค่าตอบแทนไรเดอร์ได้"
-            actionLabel="สมัครเปิดร้าน"
+            actionLabel="สมัครเปิดร้าน e-commerce"
             onAction={() => router.replace(api.setupPath as never)}
           />
         );

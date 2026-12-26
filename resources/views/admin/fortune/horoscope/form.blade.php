@@ -123,13 +123,13 @@
                     <label class="tr-label" for="f-ai_image_provider">AI สร้างรูปภาพ</label>
                     <select id="f-ai_image_provider" name="ai_image_provider" class="tr-select">
                         <option value="pollinations" @selected(old('ai_image_provider', $campaign->ai_image_provider) === 'pollinations')>Pollinations (ฟรี)</option>
-                        <option value="openai" @selected(old('ai_image_provider', $campaign->ai_image_provider) === 'openai')>OpenAI DALL-E</option>
+                        <option value="openai" @selected(old('ai_image_provider', $campaign->ai_image_provider) === 'openai')>OpenAI (gpt-image-2.6)</option>
                         <option value="huggingface" @selected(old('ai_image_provider', $campaign->ai_image_provider) === 'huggingface')>Hugging Face (ฟรี)</option>
                     </select>
                 </div>
                 <div>
                     <label class="tr-label" for="f-ai_image_model">Image Model</label>
-                    <input id="f-ai_image_model" type="text" name="ai_image_model" value="{{ old('ai_image_model', $campaign->ai_image_model ?? 'flux') }}" placeholder="flux" class="tr-input" >
+                    <input id="f-ai_image_model" type="text" name="ai_image_model" value="{{ \App\Support\OpenAiImageModels::replacementFor((string) old('ai_image_model', $campaign->ai_image_model ?? 'flux')) }}" placeholder="flux" class="tr-input" >
                     @error('ai_image_model')<p class="tr-help text-tr-danger">{{ $message }}</p>@enderror
                 </div>
                 <div>
