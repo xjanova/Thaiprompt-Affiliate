@@ -1,7 +1,8 @@
 """สร้างชุดภาพ "แผนรายได้ Thaiprompt" (A4 แนวตั้ง 1080x1528 @2x) + PDF รวมเล่ม
 
 ใช้: python docs/promo/income-plans/build.py   → docs/promo/income-plans/out/
-ค่าในบล็อก "อัตรา" ตรวจกับ production 23 ธ.ค. 2569 · GP และภาษีตอนถอนใช้กติกาใหม่ที่เจ้าของสั่ง 23 ธ.ค. 2569
+ค่าในบล็อก "อัตรา" ตรวจกับ production 23 ธ.ค. 2569 · GP ใช้กติกาที่เจ้าของสั่ง 23 ธ.ค. 2569
+VAT ค่าธรรมเนียมถอน และรอบโอน ใช้กติกาที่เจ้าของสั่ง 25 ธ.ค. 2569 (ตรวจกับ production 26 ธ.ค. 2569)
 ส่วนแบ่งจากค่าส่ง/ค่าหิ้ว ใช้กติกาที่เจ้าของสั่ง 25 ธ.ค. 2569 (GpSplitService::splitRiderFee)
 เปลี่ยนค่าเมื่อไร ให้แก้ที่นี่แล้วรันใหม่
 """
@@ -17,7 +18,7 @@ OUT = HERE / "out"
 IMG = (ROOT / "public/images").as_uri()
 FONT = (ROOT / "thaiprompt/assets/fonts").as_uri()
 
-# ===== อัตรา (23 ธ.ค. 2569) =====
+# ===== อัตรา (26 ธ.ค. 2569) =====
 BASE, PER_KM, FREE_KM, RIDER = 10, 10, 1, 80          # rider.*
 VAT = 7                                                # pricing.vat_rate
 PV_LEVELS = [5, 3, 2, 1, 1]                            # unilevel_levels (จ่ายไม่เกิน 5 ชั้น)
@@ -25,8 +26,9 @@ MGMT = [16, 11, 8, 7, 6, 5, 5, 4, 4, 4] + [3] * 10     # gp_split.management_lev
 PLATFORM, KEYMEN, TREE = 30, 20, 50                    # GpSplitService (30 = ค่าบริหารระบบ)
 FEE_SHARED = 50                                        # % ของส่วนที่ระบบหักจากค่าส่ง/ค่าหิ้ว ที่นำมาแบ่งต่อด้วยสัดส่วนเดียวกับ GP
 FORTUNE = (20, 2, 99)                                  # แผนอัตราเดียว (24 ธ.ค.): สายตรง, ชั้นที่ 2, ยอดบิลขั้นต่ำ
-WD_PCT, WD_MIN, WD_MAX = 2.5, 10, 500                  # wallet_settings: ค่าธรรมเนียมถอน
-TAX = {"general": 3, "fresh": 3, "rider": 1.5, "shop": 0}   # ภาษีตอนถอน ตามที่มาของเงิน: ทุกครั้งที่ถอน ไม่มียอดขั้นต่ำ
+WD_FEE, WD_FREE = 10, 1000                             # wallet_settings: เฉพาะกระเป๋าส่วนตัว ถอนตั้งแต่ 1,000 บาทต่อรอบ เสีย 10 บาท ต่ำกว่านั้นฟรี
+TAX = {"general": 3, "fresh": 3, "rider": 1.5, "shop": 0, "shop_novat": 3, "own": 0}   # ภาษีตอนถอน ตามที่มาของเงิน: ทุกครั้งที่ถอน · shop = ร้าน e-commerce ที่จด VAT
+PAYOUT = {"general": "วันที่ 15 และ 30", "rider": "ทุกวันศุกร์", "shop": "ทุกวันอาทิตย์ อังคาร พฤหัสบดี เสาร์"}   # App/Support/Wallet/PayoutRound
 GP_FRESH = 10                                          # ตลาดไทยพร้อม คงที่ ไม่มีแพ็กเกจให้ซื้อ
 PACKAGES = [("Free", "ฟรี", 15), ("Basic", "999 บาท/เดือน", 10), ("Premium", "2,999 บาท/เดือน", 7), ("Enterprise", "ตามตกลง", 5)]  # ร้าน e-commerce
 GP_RANGE = f"{min(p[2] for p in PACKAGES)}–{max(p[2] for p in PACKAGES)}%"
@@ -59,14 +61,14 @@ def fee_split(total):
 
 def withdraw(x, who="general"):
     """ถอน x บาท → (ค่าธรรมเนียม, ภาษี, เข้าบัญชี) · who = ที่มาของเงิน (คีย์ใน TAX)"""
-    f = max(WD_MIN, min(WD_MAX, x * WD_PCT / 100))
+    f = WD_FEE if who == "general" and x >= WD_FREE else 0   # กระเป๋าร้านและไรเดอร์ไม่มีค่าธรรมเนียม
     t = x * TAX[who] / 100
     return f, t, x - f - t
 
 
-# ค่าที่คิดมือไว้ตรวจสูตร (ถอน 1,000 และ 100 บาท)
-assert withdraw(1000) == (25, 30, 945) and withdraw(1000, "rider") == (25, 15, 960) and withdraw(1000, "shop") == (25, 0, 975)
-assert withdraw(100) == (10, 3, 87)
+# ค่าที่คิดมือไว้ตรวจสูตร (ถอน 1,000 และ 500 บาท)
+assert withdraw(1000) == (10, 30, 960) and withdraw(1000, "rider") == (0, 15, 985) and withdraw(1000, "shop") == (0, 0, 1000)
+assert withdraw(500) == (0, 15, 485) and withdraw(1000, "shop_novat") == withdraw(1000, "fresh") == (0, 30, 970)
 assert [round(x, 2) for x in fee_split(40)] == [32, 5.2, .8, 2] and [round(x, 2) for x in fee_split(100)] == [80, 13, 2, 5]
 FEE_KEYMEN, FEE_TREE = (f"{fee_split(100)[i]:g}%" for i in (2, 3))   # 2% และ 5% ของค่าส่ง
 
@@ -157,12 +159,12 @@ goods, km = 200, 4
 f4, r4 = fee(km), rider(km)
 s4 = fee_split(f4)                                      # ไรเดอร์, แพลตฟอร์ม, คีย์แมน, 20 ชั้น
 assert abs(sum(s4) - f4) < .001 and s4[0] == r4
-vat = (goods + f4) * VAT / 100
-total = goods + f4 + vat
-assert abs(goods + r4 + (f4 - r4) + vat - total) < 0.001
+total = goods + f4                                      # ร้านที่ไม่จด VAT และตลาดไทยพร้อม: ไม่มี VAT
+total_vat = total * (100 + VAT) / 100                   # ร้าน e-commerce ที่จด VAT: รวมอยู่ในราคาและค่าส่งที่ลูกค้าเห็นแล้ว
+assert abs(goods + sum(s4) - total) < .001 and round(total_vat, 2) == 256.8
 page("one-order", "เงิน 1 ออเดอร์ ไปถึงใครบ้าง", f"ตัวอย่างร้านเปิดใหม่ เดือนแรก: อาหาร {goods} บาท ส่งไกล {km} กม.",
-     f'<div class="card navy c"><div class="m">ลูกค้าจ่ายทั้งหมด</div><div class="big">{b(total)} บาท</div><div class="m">สินค้า {goods} + ค่าส่ง {f4} + VAT 7% {b(vat)}<br>ร้านตลาดไทยพร้อมไม่มี VAT ลูกค้าจ่าย {goods + f4} บาท</div></div>'
-     f'<div class="card"><h2>แบ่งไปที่</h2>{table(["ผู้รับ", "คิดจาก", "ได้รับ"], [("<strong>ร้านค้า</strong>", "ราคาร้านเต็ม ไม่หัก GP", f"<b>{b(goods)}</b>"), ("<strong>ไรเดอร์</strong>", f"80% ของค่าส่ง {f4}", f"<b>{b(r4)}</b>"), ("นักธุรกิจ 20 ชั้น (รวม)", f"{FEE_TREE} ของค่าส่ง {f4}", b(s4[3])), ("คีย์แมนที่ดูแลเขตของร้าน", f"{FEE_KEYMEN} ของค่าส่ง {f4}", b(s4[2])), ("แพลตฟอร์ม", "ส่วนที่เหลือของค่าส่ง", b(s4[1])), ("ภาษีมูลค่าเพิ่ม", "แพลตฟอร์มนำส่งสรรพากร", b(vat)), ("รวม", "", b(total) + " บาท")], True)}</div>'
+     f'<div class="card navy c"><div class="m">ลูกค้าจ่ายทั้งหมด</div><div class="big">{b(total)} บาท</div><div class="m">สินค้า {goods} + ค่าส่ง {f4} ไม่มีอะไรบวกเพิ่มตอนจ่าย<br>ร้าน e-commerce ที่จด VAT ราคาที่เห็นรวม VAT 7% แล้ว ออเดอร์นี้จะเป็น {b(total_vat)} บาท</div></div>'
+     f'<div class="card"><h2>แบ่งไปที่</h2>{table(["ผู้รับ", "คิดจาก", "ได้รับ"], [("<strong>ร้านค้า</strong>", "ราคาร้านเต็ม ไม่หัก GP", f"<b>{b(goods)}</b>"), ("<strong>ไรเดอร์</strong>", f"80% ของค่าส่ง {f4}", f"<b>{b(r4)}</b>"), ("นักธุรกิจ 20 ชั้น (รวม)", f"{FEE_TREE} ของค่าส่ง {f4}", b(s4[3])), ("คีย์แมนที่ดูแลเขตของร้าน", f"{FEE_KEYMEN} ของค่าส่ง {f4}", b(s4[2])), ("แพลตฟอร์ม", "ส่วนที่เหลือของค่าส่ง", b(s4[1])), ("รวม", "", b(total) + " บาท")], True)}</div>'
      '<div class="card"><h2>GP คืออะไร</h2>ค่าใช้แพลตฟอร์มที่บวกบนราคาร้าน<br>ร้านเปิดใหม่ <strong>เดือนแรกเก็บ 0%</strong> ออเดอร์นี้มีส่วนแบ่งจากค่าส่งเท่านั้น<br>'
      f'พ้นเดือนแรก ตลาดไทยพร้อมเก็บ {GP_FRESH}% ร้าน e-commerce {GP_RANGE} ตามแพ็กเกจ<br>อัตราดูหน้า 3 วิธีแบ่งดูหน้า 5 และ 8–10</div>', OK)
 
@@ -171,11 +173,11 @@ gp = goods * GP_FRESH / 100
 shop_rows = [("<strong>เดือนแรก ทุกร้าน</strong>", "–", 0), ("<strong>ตลาดไทยพร้อม</strong>", "ไม่มีแพ็กเกจ", GP_FRESH)] + [(f"<strong>ร้าน e-commerce</strong> {n}", c, g) for n, c, g in PACKAGES]
 page("shop", "ร้านค้า", "ตั้งราคาเท่าไร ได้เต็มเท่านั้น<br>GP บวกเพิ่มจากราคาร้าน ไม่หักจากร้าน",
      f'<div class="card"><h2>เดือนแรก GP 0% จากนั้นคิดตามตาราง (ราคาร้าน {goods} บาท)</h2>{table(["ร้านแบบไหน", "ค่าแพ็กเกจ", "GP", "ลูกค้าเห็น", "ร้านได้"], [(n, c, f"{g}%", b(goods * (100 + g) / 100), f"<b>{goods}</b>") for n, c, g in shop_rows])}'
-     '<div class="m" style="margin-top:8px">GP คิดเฉพาะออเดอร์ที่ส่งถึงลูกค้า มารับเองหรือซื้อหน้าร้านไม่มี GP<br>ร้านที่เปิดอยู่ก่อนแล้ว ได้เดือนฟรีนับจากวันที่เริ่มใช้กติกานี้</div></div>'
-     f'<div class="row"><div class="card" style="flex:1.22"><h2>รายการที่ทำให้ร้านได้น้อยลง</h2>{table([f"ราคาร้าน {goods} บาท", "ร้านได้"], [("ให้โบนัสไรเดอร์ 20", f"<b>{goods - 20}</b>"), ("ตั้งค่าแนะนำ 10 PV", f"<b>{goods - 10}</b>"), ("ขาย POS (ตลาดไทยพร้อมไม่หัก VAT)", f"<b>{b(goods - goods * VAT / (100 + VAT))}</b>")])}</div>'
+     '<div class="m" style="margin-top:8px">GP คิดเฉพาะออเดอร์ที่ส่งถึงลูกค้า มารับเองหรือซื้อหน้าร้านไม่มี GP<br>ตารางนี้เป็นราคาก่อน VAT · ร้านที่จด VAT ระบบบวก VAT 7% ในราคาที่ลูกค้าเห็นให้<br>ร้านที่เปิดอยู่ก่อนแล้ว ได้เดือนฟรีนับจากวันที่เริ่มใช้กติกานี้</div></div>'
+     f'<div class="row"><div class="card" style="flex:1.22"><h2>รายการที่ทำให้ร้านได้น้อยลง</h2>{table([f"ราคาร้าน {goods} บาท", "ร้านได้"], [("ให้โบนัสไรเดอร์ 20", f"<b>{goods - 20}</b>"), ("ตั้งค่าแนะนำ 10 PV", f"<b>{goods - 10}</b>"), ("ขาย POS เฉพาะร้านจด VAT", f"<b>{b(goods - goods * VAT / (100 + VAT))}</b>")])}</div>'
      '<div class="card"><h2>เงินเข้าเมื่อไร</h2><ul><li>ไรเดอร์ส่ง หรือรับที่ร้าน:<br>เมื่อส่งมอบสำเร็จ</li><li>ส่งพัสดุ: หลังของถึง 7 วัน</li><li>ทิปจากลูกค้า ร้านได้เต็ม 100%</li></ul></div></div>'
-     f'<div class="card"><h2>ถอนเงิน หักภาษีตามประเภทร้าน</h2>{table(["ตัวอย่างถอน 1,000 บาท", "ค่าธรรมเนียม", "ภาษี", "เข้าบัญชี"], [(f"<strong>{n}</strong>", b(withdraw(1000, w)[0]), f"{TAX[w]}% = {b(withdraw(1000, w)[1])}", f"<b>{b(withdraw(1000, w)[2])}</b>") for n, w in (("ร้าน e-commerce", "shop"), ("ตลาดไทยพร้อม", "fresh"))])}'
-     '<div class="m" style="margin-top:8px">ร้าน e-commerce ไม่ถูกหักภาษีตอนถอน เพราะ GP และ VAT คิดเรียบร้อยตั้งแต่ตอนขาย<br>ร้าน e-commerce ยื่นภาษีเงินได้เอง</div></div>', OK, "role-shop", True)
+     f'<div class="card"><h2>ถอนเงิน หักภาษีตามประเภทร้าน</h2>{table(["ตัวอย่างถอน 1,000 บาท", "ค่าธรรมเนียม", "ภาษี", "เข้าบัญชี"], [(f"<strong>{n}</strong>", "ฟรี", f"{TAX[w]}% = {b(withdraw(1000, w)[1])}", f"<b>{b(withdraw(1000, w)[2])}</b>") for n, w in (("e-commerce ที่จด VAT", "shop"), ("ตลาดไทยพร้อม และ e-commerce ที่ไม่จด VAT", "fresh"))])}'
+     f'<div class="m" style="margin-top:8px">โอน{PAYOUT["shop"]}<br>ร้านที่จด VAT ไม่ถูกหักตอนถอน เพราะ VAT รวมในราคาขายแล้ว ร้านยื่นภาษีเงินได้เอง</div></div>', OK, "role-shop", True)
 
 # ---------- 4 ไรเดอร์ ----------
 kms = [1, 2, 4, 6, 10, 15]
@@ -187,7 +189,7 @@ page("rider", "ไรเดอร์", "ได้ 80% ของค่าส่�
      f'<div class="card"><h2>ตัวอย่าง 1 งาน</h2>{table(["ส่ง 4 กม.", "บาท"], [("80% ของค่าส่ง", b(r4)), ("โบนัสจากร้าน", bonus), ("ทิปจากลูกค้า", tip), ("รวมได้", b(r4 + bonus + tip))], True)}<div class="m" style="margin-top:8px">โบนัสและทิปได้เต็ม ไม่หัก<br>แต่ไม่ได้มีทุกงาน</div></div></div>'
      f'<div class="card"><h2>กรณีพิเศษ</h2><ul><li>ของหนักเกิน 1 กก. ร้านเพิ่มโบนัส 5 บาทต่อ กก. เช่น 4 กก. = เพิ่ม {3 * 5} บาท</li><li>รับของแล้วส่งไม่สำเร็จ ได้ครึ่งหนึ่ง เช่น งาน 4 กม. ได้ {b(r4 / 2)} บาท</li><li>ยอดนี้ยังไม่หักค่าน้ำมันและค่าดูแลรถของไรเดอร์เอง</li></ul></div>'
      f'<div class="card navy"><h2>ถอนเงิน ไรเดอร์จ่ายภาษีเพียง {TAX["rider"]}%</h2>อัตราปกติคือ {TAX["general"]}% แพลตฟอร์มออกให้อีก {TAX["general"] - TAX["rider"]}% เพราะหักส่วนแบ่งค่าส่ง 20% ไปแล้ว<br>'
-     f'ถอน 1,000 บาท: ค่าธรรมเนียม {b(rw[0])} ภาษี {b(rw[1])} เข้าบัญชี <strong style="color:#ffc65c">{b(rw[2])} บาท</strong></div>', OK, "role-rider")
+     f'โอน{PAYOUT["rider"]} ไม่มีค่าธรรมเนียม<br>ถอน 1,000 บาท: ภาษี {b(rw[1])} เข้าบัญชี <strong style="color:#ffc65c">{b(rw[2])} บาท</strong></div>', OK, "role-rider")
 
 # ---------- 5 ค่าส่ง 20% ----------
 p4 = f4 - r4                                           # ส่วนที่ระบบหักจากงาน 4 กม.
@@ -273,15 +275,15 @@ page("creator", "ไลฟ์ ของขวัญ และงานบริ�
      f'<div class="card navy"><h2>ตัวอย่างรวม</h2>ไลฟ์ได้ของขวัญ 500 บาท → {b(400)} บาท และรับงานบริการ 1,000 บาท → {b(850)} บาท<div class="big" style="margin-top:8px">รวม {b(1250)} บาท</div></div>', OK)
 
 # ---------- 13 ถอนเงิน ----------
-xs = [100, 500, 1000, 5000, 10000]
-page("withdraw", "ถอนเงิน ได้เข้าบัญชีเท่าไร", "รายได้ทุกแบบเข้ากระเป๋าไทยพร้อมก่อน แล้วค่อยถอนเข้าธนาคาร",
-     f'<div class="row c"><div class="card"><div>ค่าธรรมเนียมถอน <span class="mid">{WD_PCT}%</span></div><div class="m">ต่ำสุด {WD_MIN} · สูงสุด {WD_MAX} บาท</div></div><div class="card"><div>ภาษีตอนถอน <span class="mid">{TAX["general"]}%</span></div><div class="m">ทุกครั้งที่ถอน ไม่มียอดขั้นต่ำ</div></div></div>'
-     f'<div class="card why"><h2>ภาษีคิดตามที่มาของเงิน</h2>{table(["เงินมาจาก", "ภาษี", "เพราะอะไร"], [("<strong>รายได้ทั่วไป</strong>", f"<b>{TAX['general']}%</b>", "ค่าแนะนำ ปันผล ขายของตลาดไทยพร้อม และอื่น ๆ"), ("<strong>ไรเดอร์ส่งของ</strong>", f"<b>{TAX['rider']}%</b>", f"แพลตฟอร์มออกให้อีก {TAX['general'] - TAX['rider']}%<br>เพราะหักส่วนแบ่งค่าส่ง 20% ไปแล้ว"), ("<strong>ขายของร้าน e-commerce</strong>", f"<b>{TAX['shop']}%</b>", "GP และ VAT คิดเรียบร้อยตั้งแต่ตอนขาย<br>ร้านยื่นภาษีเงินได้เอง")])}</div>'
-     f'<div class="card"><h2>ถอน 1 ครั้ง เข้าบัญชีเท่าไร (บาท)</h2>{table(["ถอน", "ค่าธรรมเนียม", f"ทั่วไป / ตลาดไทยพร้อม {TAX['general']}%", f"ไรเดอร์ {TAX['rider']}%", f"ร้าน e-commerce {TAX['shop']}%"], [(b(x), b(withdraw(x)[0])) + tuple(f"<b>{b(withdraw(x, w)[2])}</b>" for w in ("general", "rider", "shop")) for x in xs])}<div class="m" style="margin-top:6px">กระเป๋าที่มีเงินหลายแบบ ระบบแยกคิดภาษีของแต่ละส่วนให้</div></div>'
-     '<div class="card navy"><h2>ก่อนถอน</h2><ul><li>ขั้นต่ำ 100 บาท สูงสุด 100,000 บาทต่อครั้ง</li><li>ยืนยันตัวตนและบัญชีธนาคารของตัวเองก่อน ทีมงานตรวจทุกรายการ</li><li>ถ้ามียอดค้างชำระ ระบบหักจากรายได้ที่เข้ามาก่อน</li></ul></div>', OK, dense=True)
+xs = [500, 1000, 5000]
+page("withdraw", "ถอนเงิน ได้เข้าบัญชีเท่าไร", "เงินแยก 4 กระเป๋าตามที่มา กดถอนแล้วโอนเข้าธนาคารตามรอบ",
+     f'<div class="card why"><h2>รอบโอนและค่าธรรมเนียม</h2>{table(["กระเป๋า", "โอนเมื่อไร", "ค่าธรรมเนียม"], [("<strong>ส่วนตัว</strong>", PAYOUT["general"], f"ตั้งแต่ {b(WD_FREE)} บาท เสีย {WD_FEE} ต่ำกว่านั้นฟรี"), ("<strong>ไรเดอร์</strong>", PAYOUT["rider"], "ฟรี"), ("<strong>ร้านทั้ง 2 แบบ</strong>", "อา. อ. พฤ. ส.", "ฟรี")])}</div>'
+     f'<div class="card why"><h2>ภาษีคิดตามที่มาของเงิน</h2>{table(["เงินมาจาก", "ภาษี", "เพราะอะไร"], [("<strong>รายได้ทั่วไป</strong>", f"<b>{TAX['general']}%</b>", "ค่าแนะนำ ปันผล ขายของตลาดไทยพร้อม และอื่น ๆ"), ("<strong>ไรเดอร์ส่งของ</strong>", f"<b>{TAX['rider']}%</b>", f"แพลตฟอร์มออกให้อีก {TAX['general'] - TAX['rider']}%"), ("<strong>e-commerce ไม่จด VAT</strong>", f"<b>{TAX['shop_novat']}%</b>", "ไม่คิด VAT กับลูกค้า หักตอนถอนแทน"), ("<strong>e-commerce จด VAT</strong>", f"<b>{TAX['shop']}%</b>", "VAT รวมในราคาขายแล้ว ร้านยื่นภาษีเอง"), ("<strong>เงินเติมเอง / ได้คืน</strong>", f"<b>{TAX['own']}%</b>", "ไม่ใช่รายได้")])}</div>'
+     f'<div class="card"><h2>ถอน 1 ครั้ง เข้าบัญชีเท่าไร (บาท)</h2>{table(["ถอน", "ส่วนตัว", "ไรเดอร์", f"ร้านที่ภาษี {TAX['fresh']}%", "ร้านจด VAT"], [(b(x),) + tuple(f"<b>{b(withdraw(x, w)[2])}</b>" for w in ("general", "rider", "fresh", "shop")) for x in xs])}</div>'
+     '<div class="card navy"><h2>ก่อนถอน</h2><ul><li>ขั้นต่ำ 100 สูงสุด 100,000 บาทต่อครั้ง ส่งคำขอก่อนเที่ยงคืนวันก่อนโอน</li><li>โอนข้ามกระเป๋าของตัวเองไม่ได้ แต่ละกระเป๋าตั้งบัญชีรับเงินได้</li><li>ยืนยันตัวตนและบัญชีธนาคารของตัวเองก่อน ทีมงานตรวจทุกรายการ</li></ul></div>', OK, dense=True)
 
 # ---------- 14 สถานะ ----------
-page("status", "อะไรจ่ายแล้ว อะไรยังไม่จ่าย", "สถานะจริงในระบบ ณ 25 ธันวาคม 2569",
+page("status", "อะไรจ่ายแล้ว อะไรยังไม่จ่าย", "สถานะจริงในระบบ ณ 26 ธันวาคม 2569",
      f'<div class="card"><h2>{OK}</h2><ul><li>รายได้ร้านค้า ไรเดอร์ ทิป ของขวัญ และงานบริการ</li><li>ค่าแนะนำดูดวง</li><li>ค่าแนะนำสินค้า 5 ชั้น เฉพาะสินค้าที่ร้านตั้ง PV ไว้</li><li>ส่วนแบ่งจากค่าส่ง: นักธุรกิจ 20 ชั้น {FEE_TREE} · คีย์แมน {FEE_KEYMEN}</li></ul></div>'
      f'<div class="card"><h2>{WAIT}</h2><ul><li>ส่วนแบ่งนักธุรกิจ 20 ชั้น (50% ของ GP)</li><li>ส่วนแบ่งคีย์แมน (20% ของ GP เฉพาะร้านในเขตที่ดูแล)</li><li>{GP_RULE}</li></ul></div>'
      f'<div class="card"><h2>{OFF}</h2><ul><li>ค่าแนะนำพิเศษจากออเดอร์แรกของเพื่อน</li><li>โบนัสเลื่อนยศ โบนัสยศรายเดือน และโบนัสกองกลาง (Pool)</li><li>แผนสองขา (Binary) และเงินคืนลูกค้า (Cashback)</li><li>ค่าแนะนำสินค้า Lazada: รอยืนยันว่า Lazada จ่ายค่าคอมจริงก่อน</li></ul></div>'
@@ -294,7 +296,7 @@ CSS += ".why td:last-child,.why th:last-child{text-align:left;padding-left:34px}
 def html(i, slug, head, body):
     return (f'<!doctype html><meta charset="utf-8"><style>{CSS}</style><div class="pg"><div class="top"><img src="{IMG}/brand/thaiprompt-logo-light.png">'
             f'<span class="no">แผนรายได้ · หน้า {i}/{len(pages)}</span></div>{head}<main{" class=dense" if slug in DENSE else ""}>{body}</main>'
-            '<footer><span>รายได้มาจากการซื้อขายจริงเท่านั้น · ไม่รับประกันรายได้<br>อัตรา ณ 25 ธ.ค. 2569 อาจเปลี่ยนตามประกาศ</span><b>thaiprompt.online · LINE @471wvwud</b></footer></div>')
+            '<footer><span>รายได้มาจากการซื้อขายจริงเท่านั้น · ไม่รับประกันรายได้<br>อัตรา ณ 26 ธ.ค. 2569 อาจเปลี่ยนตามประกาศ</span><b>thaiprompt.online · LINE @471wvwud</b></footer></div>')
 
 
 def main():
