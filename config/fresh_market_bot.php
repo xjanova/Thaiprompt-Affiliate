@@ -127,7 +127,7 @@ return [
 
         // สินค้าและร้านในเว็บ (น้องอีฟ)
         'online_shop' => ['route' => 'storefront.index', 'label' => '🛍️ สินค้าในเว็บ (ถามน้องอีฟได้ในหน้านี้)', 'use' => 'สินค้าออนไลน์ที่ไม่ใช่ของสด'],
-        'online_stores' => ['route' => 'storefront.stores', 'label' => '🏬 รวมร้านค้าในเว็บ', 'use' => 'ดูร้าน e-commerce ทั้งหมด'],
+        'online_stores' => ['route' => 'storefront.stores', 'label' => '🏬 รวมร้านค้าในเว็บ', 'use' => 'ดูร้านทั้งหมด แยกตลาดไทยพร้อมกับ e-commerce'],
         'online_orders' => ['route' => 'orders.index', 'label' => '📦 คำสั่งซื้อสินค้าในเว็บ', 'use' => 'ดูคำสั่งซื้อสินค้าออนไลน์ (ไม่ใช่ตลาดไทยพร้อม)', 'login' => true],
         'store_register' => ['route' => 'user.seller-apply.index', 'label' => '🏬 สมัครร้าน e-commerce', 'use' => 'สมัครขายสินค้าทั่วไปในเว็บ', 'login' => true, 'unless' => 'store', 'instead' => 'store_dashboard'],
         'store_dashboard' => ['route' => 'seller.dashboard', 'label' => '🏬 แดชบอร์ดร้าน e-commerce', 'use' => 'หน้าหลักของเจ้าของร้าน e-commerce', 'login' => true, 'needs' => 'store', 'else' => 'store_register'],

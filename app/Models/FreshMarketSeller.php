@@ -275,6 +275,23 @@ class FreshMarketSeller extends Model
     }
 
     /**
+     * Scope: เฉพาะร้านแนะนำ = โฆษณา/แอดมินเลือกที่มีผลอยู่ หรือดาวเยอะ (กติกาเดียวกับ recommendation())
+     */
+    public function scopeRecommended($query)
+    {
+        $now = now();
+
+        return $query->where(fn ($q) => $q
+            ->where(fn ($promo) => $promo
+                ->whereIn('promo_type', [self::PROMO_AD, self::PROMO_PICK])
+                ->where(fn ($d) => $d->whereNull('promo_starts_at')->orWhere('promo_starts_at', '<=', $now))
+                ->where(fn ($d) => $d->whereNull('promo_ends_at')->orWhere('promo_ends_at', '>', $now)))
+            ->orWhere(fn ($top) => $top
+                ->where('rating_average', '>=', self::TOP_RATED_AVERAGE)
+                ->where('rating_count', '>=', self::TOP_RATED_MIN_REVIEWS)));
+    }
+
+    /**
      * Scope: ค้นหาร้านใกล้พิกัด (Haversine)
      */
     public function scopeNearby($query, float $lat, float $lng, float $radiusKm = 10)

@@ -8,6 +8,7 @@ use App\Models\Product;
 use App\Models\ProductCategory;
 use App\Models\StoreBanner;
 use App\Models\VendorStore;
+use App\Services\Shop\StoreDirectory;
 use App\Support\LazadaDealSettings;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
@@ -829,72 +830,43 @@ class StorefrontController extends Controller
     }
 
     /**
-     * แสดงหน้ารายการร้านค้าทั้งหมด (Stores Listing)
+     * หน้ารวมร้านค้า — แยกร้านตลาดไทยพร้อมกับร้าน e-commerce ชัดเจน
+     *
+     * ?type=market|ecommerce (ไม่ระบุ = แสดงทั้งสองแบบ แยกคนละส่วน) · ?category=slug (ใช้คู่กับ type)
+     * ?search= · ?featured=1 ร้านแนะนำ · ?starred=1 ร้านที่ติดดาว · ?sort_by=
      *
      * @return \Illuminate\View\View
      */
-    public function stores(Request $request)
+    public function stores(Request $request, StoreDirectory $directory)
     {
-        // ดึงร้านค้าทั้งหมดพร้อม filter
-        $query = VendorStore::where('is_active', true)
-            ->with(['products' => function ($query) {
-                $query->publicVisible()->inStock()->latest()->take(4);
-            }])
-            ->withCount(['products' => function ($query) {
-                $query->publicVisible()->inStock();
-            }]);
+        // หน้าสาธารณะ: ?search[]=a ต้องไม่ทำให้ 500
+        $text = fn (string $key): string => is_scalar($request->query($key)) ? trim((string) $request->query($key)) : '';
 
-        // Filter by search
-        if ($search = $request->get('search')) {
-            $query->where(function ($q) use ($search) {
-                $q->where('store_name', 'like', "%{$search}%")
-                    ->orWhere('store_description', 'like', "%{$search}%");
-            });
-        }
-
-        // Filter by featured
-        if ($request->get('featured')) {
-            $query->where('is_featured_home', true);
-        }
-
-        // Sort options
-        $sortBy = $request->get('sort_by', 'rating');
-        switch ($sortBy) {
-            case 'newest':
-                $query->latest();
-                break;
-            case 'products':
-                $query->orderByDesc('products_count');
-                break;
-            case 'name':
-                $query->orderBy('store_name');
-                break;
-            case 'rating':
-            default:
-                $query->orderByDesc('rating_average');
-                break;
-        }
-
-        $stores = $query->paginate(12);
-
-        // ดึง Categories สำหรับ filter
-        $categories = ProductCategory::active()
-            ->root()
-            ->orderBy('sort_order')
-            ->get();
-
-        // สถิติ
-        $stats = [
-            'total_stores' => VendorStore::where('is_active', true)->count(),
-            'featured_stores' => VendorStore::where('is_active', true)->where('is_featured_home', true)->count(),
-            'total_products' => Product::publicVisible()->inStock()->count(),
+        $type = in_array($text('type'), StoreDirectory::TYPES, true) ? $text('type') : null;
+        $filters = [
+            'search' => mb_substr($text('search'), 0, 100),
+            'category' => $type ? $text('category') : '',
+            'featured' => $text('featured') === '1',
+            'starred' => $text('starred') === '1',
+            'sort' => array_key_exists($text('sort_by'), StoreDirectory::SORTS) ? $text('sort_by') : 'recommended',
         ];
+        $viewer = $request->user();
 
-        return view('storefront.stores', compact(
-            'stores',
-            'categories',
-            'stats',
-            'sortBy'
-        ));
+        $sections = [];
+        foreach ($type ? [$type] : StoreDirectory::TYPES as $key) {
+            $shops = $directory->paginate($key, $filters, $viewer, $type ? 12 : 8, $type ? null : 1);
+            $sections[$key] = [
+                'shops' => $shops,
+                'categories' => $directory->categories($key),
+                'starred' => $directory->starredIds($key, $viewer, $shops->getCollection()),
+            ];
+        }
+
+        $counts = [];
+        foreach (StoreDirectory::TYPES as $key) {
+            $counts[$key] = $directory->count($key);
+        }
+
+        return view('storefront.stores', compact('sections', 'type', 'filters', 'counts'));
     }
 }
