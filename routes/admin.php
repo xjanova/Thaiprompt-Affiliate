@@ -2652,8 +2652,8 @@ Route::prefix('fortune')->name('fortune.')->group(function () {
         Route::put('/tuning', [$cv, 'updateTuning'])->name('tuning.update');
         // ลองฟังค่าจูนก่อนบันทึก — สั่งงานที่เสียเครดิตเหมือนเสียงตัวอย่าง จำกัดความถี่เท่ากัน
         Route::post('/tuning/preview', [$cv, 'previewTuning'])->middleware('throttle:30,1')->name('tuning.preview');
-        Route::delete('/key', [$cv, 'deleteKey'])->name('key.delete');
-        Route::post('/credits', [$cv, 'credits'])->name('credits');
+        // 🔁 (2026-12-26) เพิ่มบัญชีเข้าพูล — แก้/ปิด/ลบรายบัญชีใช้เส้นทาง ai-api-keys ชุดเดียวกับหน้าคีย์ AI
+        Route::post('/keys', [$cv, 'storeKey'])->middleware('throttle:20,1')->name('keys.store');
         Route::post('/refresh-voices', [$cv, 'refreshVoices'])->name('refresh-voices');
         // สร้างเสียงตัวอย่างสั่งงานที่เสียเครดิต — จำกัดความถี่กันกดรัว
         Route::post('/sample', [$cv, 'sample'])->middleware('throttle:30,1')->name('sample');
@@ -3161,6 +3161,7 @@ Route::prefix('ai-api-keys')->name('ai-api-keys.')->group(function () {
     Route::post('/{id}/toggle', [AiApiKeyController::class, 'toggle'])->name('toggle');
     Route::post('/{id}/reset-errors', [AiApiKeyController::class, 'resetErrors'])->name('reset-errors');
     Route::post('/{id}/test', [AiApiKeyController::class, 'test'])->name('test');
+    Route::post('/{id}/credits', [AiApiKeyController::class, 'credits'])->name('credits');
     // 🔴 (2026-05-01) Clear critical state — admin ตรวจสอบแล้วและยืนยันให้ key กลับมาใช้
     Route::post('/{id}/clear-critical', [AiApiKeyController::class, 'clearCritical'])->name('clear-critical');
 

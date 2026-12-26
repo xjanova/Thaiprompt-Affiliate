@@ -3,32 +3,38 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\AiApiKey;
+use App\Models\AiApiKeySetting;
 use App\Models\FortuneCharacterVoiceClip;
 use App\Models\FortuneTellingSetting;
+use App\Services\AiApiKeyPoolService;
+use App\Services\ApiKeyCreditService;
 use App\Services\Fortune\FortuneCharacterVoiceService;
+use App\Services\Tts\ElevenLabsKeyPool;
 use App\Services\Tts\ElevenLabsTtsProvider;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Validator;
 use Illuminate\View\View;
 
 /**
  * 🎭 (2026-11-03) เสียงพากย์ตัวละคร — แม่หมอจันทรา / น้องบุษบา / แม่หมอโหมดคุณไสย (ElevenLabs v3)
  *
- * - (2026-11-04) ต่อ ElevenLabs ตรง — เจ้าของกรอก ElevenLabs API key เอง เก็บเข้ารหัส แสดงแบบ mask
+ * - (2026-11-04) ต่อ ElevenLabs ตรง — คีย์อยู่ใน AI Key Pool หมุนหลายบัญชี (ElevenLabsKeyPool)
  * - กด "สร้างเสียงตัวอย่าง" ทีละเสียง ฟังเทียบ แล้วเลือกเก็บเป็นเสียงของแต่ละตัวละคร
  * - ไฟล์ตัวอย่างแคชไว้ (ข้อความ+เสียงเดิม = ไฟล์เดิม กดซ้ำไม่เสียเครดิตซ้ำ)
  */
 class FortuneCharacterVoiceController extends Controller
 {
-    protected const VOICES_CACHE_KEY = 'fortune:elevenlabs_voices';
+    protected const VOICES_CACHE_KEY = ElevenLabsKeyPool::VOICES_CACHE;
 
-    protected const MODELS_CACHE_KEY = 'fortune:elevenlabs_models';
+    protected const MODELS_CACHE_KEY = ElevenLabsKeyPool::MODELS_CACHE;
 
-    protected const PLAN_CACHE_KEY = 'fortune:elevenlabs_plan';
+    protected const PLAN_CACHE_KEY = ElevenLabsKeyPool::PLAN_CACHE;
 
-    protected const EFFECTS_CACHE_KEY = 'fortune:elevenlabs_audio_effects';
+    protected const EFFECTS_CACHE_KEY = ElevenLabsKeyPool::EFFECTS_CACHE;
 
     public function index(): View
     {
@@ -51,8 +57,9 @@ class FortuneCharacterVoiceController extends Controller
 
         return view('admin.fortune.character-voices.index', [
             'pageTitle' => '🎭 เสียงพากย์ตัวละคร',
-            'hasKey' => $settings->getElevenlabsApiKey() !== null,
-            'maskedKey' => $settings->getElevenlabsApiKeyMasked(),
+            'hasKey' => $service->provider()->isAvailable(),
+            'pool' => $this->poolView($settings),
+            'voiceGaps' => $this->voiceGaps($personas, $voices['voices']),
             'model' => $service->provider()->model(),
             'models' => $models,
             // 🎚️ ฟอร์มจูนเปลี่ยนป้าย "โมเดลนี้ไม่ใช้" ตามโมเดลที่เลือกในดรอปดาวน์ทันที (ไม่ต้องบันทึกก่อน)
@@ -228,17 +235,14 @@ class FortuneCharacterVoiceController extends Controller
     }
 
     /**
-     * บันทึก key + ตั้งค่า — ช่อง key เว้นว่าง = ใช้ key เดิม
-     * key ใหม่ต้องผ่านการทดสอบ (เช็คโควต้า ไม่เสียโควต้า) ก่อนบันทึก
+     * บันทึกโมเดลเสียง + เพดานรายวัน (คีย์อยู่ในพูล — ดู storeKey)
      */
     public function updateSettings(Request $request): RedirectResponse
     {
         $validated = $request->validate([
-            'elevenlabs_api_key' => ['nullable', 'string', 'max:200', 'regex:/^[A-Za-z0-9_]{20,200}$/'],
             'elevenlabs_tts_model' => ['nullable', 'string', 'max:64', 'regex:/^[a-z0-9][a-z0-9_\-\.]*$/'],
             'character_voice_daily_char_limit' => 'nullable|integer|min:1000|max:2000000',
         ], [
-            'elevenlabs_api_key.regex' => 'รูปแบบ key ไม่ถูกต้อง — คัดลอก key จาก elevenlabs.io → Developers → API Keys (ปกติขึ้นต้นด้วย sk_)',
             'elevenlabs_tts_model.regex' => 'ชื่อโมเดลไม่ถูกต้อง (เช่น eleven_v3)',
         ]);
 
@@ -247,70 +251,72 @@ class FortuneCharacterVoiceController extends Controller
             'character_voice_daily_char_limit' => $validated['character_voice_daily_char_limit'] ?? null,
         ];
 
-        $newKey = trim((string) ($validated['elevenlabs_api_key'] ?? ''));
-        $message = '✅ บันทึกการตั้งค่าเสียงตัวละครแล้ว';
-        $check = null;
-
-        if ($newKey !== '') {
-            $check = (new ElevenLabsTtsProvider($settings, $newKey))->credits();
-            if (! $check['success']) {
-                // ⚠️ ห้ามใส่ key ลงใน error / old input — withInput() ตัดช่อง key ทิ้ง
-                return back()
-                    ->withInput($request->except('elevenlabs_api_key'))
-                    ->withErrors(['elevenlabs_api_key' => 'ใช้ key นี้ไม่ได้: '.$check['error']]);
-            }
-        }
-
-        // โมเดลต้องพูดไทยได้ในบัญชีของ key ที่จะใช้ — เช็คก่อนบันทึกอะไรทั้งนั้น จะได้ไม่บันทึกครึ่งๆ กลางๆ
+        // โมเดลต้องพูดไทยได้ในบัญชีที่ใช้อยู่ — เช็คก่อนบันทึกอะไรทั้งนั้น จะได้ไม่บันทึกครึ่งๆ กลางๆ
         $model = trim((string) ($validated['elevenlabs_tts_model'] ?? ''));
-        if ($model !== '') {
-            $provider = $newKey !== ''
-                ? new ElevenLabsTtsProvider($settings, $newKey)
-                : (new FortuneCharacterVoiceService($settings))->provider();
-            if (! collect($this->thaiModels($provider, $newKey !== ''))->contains(fn ($m) => $m['id'] === $model)) {
-                return back()
-                    ->withInput($request->except('elevenlabs_api_key'))
-                    ->withErrors(['elevenlabs_tts_model' => 'โมเดลนี้พูดภาษาไทยไม่ได้ หรือไม่มีในบัญชี ElevenLabs — เลือกจากรายการ']);
-            }
-        }
-
-        if ($check !== null) {
-            $settings->setElevenlabsApiKey($newKey);
-            $message = $check['balance'] !== null
-                ? '✅ บันทึก ElevenLabs key แล้ว (เหลือ '.number_format((int) $check['balance']).' ตัวอักษรในรอบบิลนี้)'
-                : '✅ บันทึก ElevenLabs key แล้ว (key นี้ไม่มีสิทธิ์ดูโควต้า แต่สร้างเสียงได้)';
-            Cache::forget(self::VOICES_CACHE_KEY);
-            Cache::forget(self::MODELS_CACHE_KEY);
-            Cache::forget(self::PLAN_CACHE_KEY);
+        if ($model !== '' && ! collect($this->thaiModels((new FortuneCharacterVoiceService($settings))->provider()))->contains(fn ($m) => $m['id'] === $model)) {
+            return back()->withInput()
+                ->withErrors(['elevenlabs_tts_model' => 'โมเดลนี้พูดภาษาไทยไม่ได้ หรือไม่มีในบัญชี ElevenLabs — เลือกจากรายการ']);
         }
 
         $settings->setElevenlabsTtsModel($model !== '' ? $model : null);
         $settings->update($update);
         FortuneTellingSetting::clearSettingsCache();
 
+        return back()->with('success', '✅ บันทึกการตั้งค่าเสียงตัวละครแล้ว');
+    }
+
+    /**
+     * 🔁 (2026-12-26) เพิ่มบัญชี ElevenLabs เข้าพูล — ทดสอบก่อน (ถามยอดเครดิต ไม่เสียโควต้า) ไม่ผ่าน = ไม่บันทึก
+     */
+    public function storeKey(Request $request, ApiKeyCreditService $credits): RedirectResponse
+    {
+        // ⚠️ ห้ามใส่ key ลงใน error / old input — validate ล้มต้องไม่พาคีย์กลับไปที่ session
+        $validator = Validator::make($request->all(), [
+            'name' => 'nullable|string|max:100',
+            'priority' => 'nullable|integer|min:0|max:100',
+            'elevenlabs_api_key' => ['required', 'string', 'regex:/^\s*[A-Za-z0-9_]{20,200}\s*$/'],
+        ], [
+            'elevenlabs_api_key.required' => 'วาง API key ก่อนกดเพิ่ม',
+            'elevenlabs_api_key.regex' => 'รูปแบบ key ไม่ถูกต้อง — คัดลอก key จาก elevenlabs.io → Developers → API Keys (ปกติขึ้นต้นด้วย sk_)',
+        ]);
+        $reject = fn ($errors) => back()->withInput($request->except('elevenlabs_api_key'))->withErrors($errors);
+        if ($validator->fails()) {
+            return $reject($validator);
+        }
+
+        $secret = trim((string) $request->input('elevenlabs_api_key'));
+        $existing = AiApiKey::forProvider(ElevenLabsKeyPool::PROVIDER)->get();
+        if ($same = $existing->first(fn (AiApiKey $k) => $k->api_key === $secret)) {
+            return $reject(['elevenlabs_api_key' => 'key นี้อยู่ในพูลแล้ว ("'.$same->name.'")']);
+        }
+
+        $check = (new ElevenLabsTtsProvider(FortuneTellingSetting::getGlobalSettings(), $secret))->credits();
+        if (! $check['success']) {
+            return $reject(['elevenlabs_api_key' => 'ใช้ key นี้ไม่ได้: '.$check['error']]);
+        }
+
+        $key = AiApiKey::create([
+            'name' => trim((string) $request->input('name')) ?: 'ElevenLabs '.($existing->count() + 1),
+            'provider' => ElevenLabsKeyPool::PROVIDER,
+            'api_key' => $secret,
+            'purpose' => 'tts',
+            'priority' => (int) $request->input('priority', 50),
+            'is_active' => true,
+            'last_test_passed_at' => now(),
+            'last_test_message' => 'OK — ทดสอบตอนเพิ่มจากหน้าเสียงตัวละคร',
+        ]);
+        $credits->refresh($key);
+
+        $message = '✅ เพิ่มบัญชี "'.$key->name.'" แล้ว '.($check['balance'] !== null
+            ? '(เหลือ '.number_format((int) $check['balance']).' เครดิต)'
+            : '(key นี้ไม่มีสิทธิ์ดูยอด แต่สร้างเสียงได้)');
+        $account = ApiKeyCreditService::stored($key)['account'] ?? null;
+        $twin = $account ? $existing->first(fn (AiApiKey $k) => (ApiKeyCreditService::stored($k)['account'] ?? null) === $account) : null;
+        if ($twin) {
+            $message .= ' — ⚠️ เป็นบัญชีเดียวกับ "'.$twin->name.'" ใช้เครดิตก้อนเดียวกัน หมุนสลับแล้วเครดิตไม่ได้เพิ่ม';
+        }
+
         return back()->with('success', $message);
-    }
-
-    /**
-     * ลบ key ออก (หน้าเว็บมี confirm ก่อน)
-     */
-    public function deleteKey(): RedirectResponse
-    {
-        FortuneTellingSetting::getGlobalSettings()->setElevenlabsApiKey(null);
-        FortuneTellingSetting::clearSettingsCache();
-        Cache::forget(self::VOICES_CACHE_KEY);
-
-        return back()->with('success', 'ลบ ElevenLabs key แล้ว — เสียงตัวละครจะหยุดสร้างใหม่ (ไฟล์ที่แคชไว้ยังเล่นได้)');
-    }
-
-    /**
-     * AJAX — โควต้าตัวอักษรคงเหลือ
-     */
-    public function credits(): JsonResponse
-    {
-        $result = (new FortuneCharacterVoiceService)->provider()->credits();
-
-        return response()->json($result, $result['success'] ? 200 : 422);
     }
 
     /**
@@ -382,6 +388,51 @@ class FortuneCharacterVoiceController extends Controller
                 ? 'ดึงรายชื่อเสียงจากบัญชี ElevenLabs แล้ว ('.count($voices['voices']).' เสียง)'
                 : 'ดึงรายชื่อเสียงจาก ElevenLabs ไม่สำเร็จ — ใช้รายชื่อสำรองไปก่อน'
         );
+    }
+
+    /**
+     * 🔁 (2026-12-26) ข้อมูลบัญชีในพูลสำหรับการ์ดบนหน้านี้ (ยังไม่มีตารางพูล = ว่าง)
+     */
+    protected function poolView(FortuneTellingSetting $settings): array
+    {
+        $view = [
+            'keys' => [], 'mode' => 'round_robin', 'modes' => AiApiKey::ROTATION_MODES, 'next' => null,
+            'totals' => null, 'twins' => [], 'legacy' => $settings->getElevenlabsApiKeyMasked(),
+        ];
+        $pool = app(ElevenLabsKeyPool::class);
+        if (! $pool->inCharge()) {
+            return $view;
+        }
+
+        $models = AiApiKey::forProvider(ElevenLabsKeyPool::PROVIDER)->get();
+        $accounts = $models->groupBy(fn (AiApiKey $k) => ApiKeyCreditService::stored($k)['account'] ?? 'key-'.$k->id);
+        $mode = AiApiKeySetting::forProvider(ElevenLabsKeyPool::PROVIDER)->rotation_mode;
+
+        return array_merge($view, [
+            'keys' => app(AiApiKeyPoolService::class)->getKeysWithStats(ElevenLabsKeyPool::PROVIDER),
+            'mode' => $mode,
+            // โหมดสุ่มบอกคิวถัดไปล่วงหน้าไม่ได้
+            'next' => $mode === 'random' ? null : $pool->queue()->first()?->id,
+            'totals' => ApiKeyCreditService::totals($pool->activeKeys()),
+            'twins' => $accounts->filter(fn ($keys) => $keys->count() > 1)->flatten()->pluck('id')->all(),
+            'legacy' => null,
+        ]);
+    }
+
+    /**
+     * ตัวละครที่เสียงที่เลือกไว้ไม่มีในบางบัญชี — สลับไปบัญชีนั้นแล้วพูดด้วยเสียงนี้ไม่ได้
+     *
+     * @return array<int, array{persona: string, accounts: string}>
+     */
+    protected function voiceGaps(array $personas, array $voices): array
+    {
+        $missing = array_column($voices, 'missing_in', 'id');
+
+        return collect($personas)
+            ->filter(fn ($p) => ! empty($missing[$p['selected_voice']]))
+            ->map(fn ($p) => ['persona' => $p['label'], 'accounts' => implode(', ', $missing[$p['selected_voice']])])
+            ->values()
+            ->all();
     }
 
     /**

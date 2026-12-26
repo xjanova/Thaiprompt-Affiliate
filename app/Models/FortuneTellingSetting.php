@@ -1834,7 +1834,9 @@ TXT;
         //    → กรอง: is_active + not critical + not disabled + last_test_passed_at IS NOT NULL
         //    เดิมใช้ where(is_active,true)+whereNull(disabled_until) → คืน untested key
         try {
+            // 🎙️ (2026-12-26) คีย์เสียงตอบแชทไม่ได้ — ห้ามกลายเป็น provider หลักของบอท
             $poolKey = AiApiKey::available()
+                ->whereNotIn('provider', AiApiKey::VOICE_PROVIDERS)
                 ->orderByDesc('priority')
                 ->first();
 

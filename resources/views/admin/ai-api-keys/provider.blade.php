@@ -2,6 +2,11 @@
 
 @section('title', $pageTitle)
 
+@php
+    $voiceOnly = in_array($provider, \App\Models\AiApiKey::VOICE_PROVIDERS, true);
+    $unit = $provider === 'elevenlabs' ? 'เครดิต' : 'Tokens';
+@endphp
+
 @section('content')
 <div x-data="providerDashboard()">
 
@@ -10,6 +15,9 @@
         <button @click="refreshStats()" class="tr-btn" type="button">
             <i class="fas fa-rotate" :class="{ 'fa-spin': loading }"></i> รีเฟรช
         </button>
+        @if($provider === 'elevenlabs')
+            <a href="{{ route('admin.fortune.character-voices.index') }}" class="tr-btn"><i class="fas fa-microphone" aria-hidden="true"></i> หน้าเสียงตัวละคร</a>
+        @endif
         <a href="{{ route('admin.ai-api-keys.create', $provider) }}" class="tr-btn tr-btn-primary">
             <i class="fas fa-plus"></i> เพิ่ม API Key
         </a>
@@ -19,9 +27,9 @@
     {{-- สถิติของ provider --}}
     <x-royal.stats :items="[
         ['label' => 'Keys ทั้งหมด', 'value' => $stats['total_keys'], 'icon' => 'fa-key', 'note' => 'Active '.$stats['active_keys'].' · พร้อมใช้ '.$stats['available_keys']],
-        ['label' => 'Tokens วันนี้', 'value' => number_format($stats['tokens_used_today']), 'icon' => 'fa-coins', 'tone' => 'warning'],
-        ['label' => 'Tokens เดือนนี้', 'value' => number_format($stats['tokens_used_month']), 'icon' => 'fa-calendar-days'],
-        ['label' => 'Tokens รวม', 'value' => number_format($stats['tokens_used_total']), 'icon' => 'fa-database'],
+        ['label' => $unit.'ที่ใช้วันนี้', 'value' => number_format($stats['tokens_used_today']), 'icon' => 'fa-coins', 'tone' => 'warning'],
+        ['label' => $unit.'ที่ใช้เดือนนี้', 'value' => number_format($stats['tokens_used_month']), 'icon' => 'fa-calendar-days'],
+        ['label' => $unit.'ที่ใช้ทั้งหมด', 'value' => number_format($stats['tokens_used_total']), 'icon' => 'fa-database'],
         ['label' => 'Requests วันนี้', 'value' => number_format($stats['requests_today']), 'icon' => 'fa-arrow-trend-up'],
     ]" />
 
@@ -32,10 +40,11 @@
                 <label class="tr-label">โหมดวนใช้</label>
                 <select x-model="currentSettings.rotation_mode" class="tr-select">
                     @foreach($rotationModes as $mode => $description)
-                    <option value="{{ $mode }}">{{ ucfirst(str_replace('_', ' ', $mode)) }}</option>
+                    <option value="{{ $mode }}">{{ $description }}</option>
                     @endforeach
                 </select>
             </div>
+            @unless($voiceOnly)
             {{-- Max Errors ก่อน Disable --}}
             <div>
                 <label class="tr-label">Max Errors ก่อน Disable</label>
@@ -46,6 +55,7 @@
                 <label class="tr-label">Disable Duration (นาที)</label>
                 <input type="number" x-model="currentSettings.disable_duration_minutes" min="1" max="1440" class="tr-input">
             </div>
+            @endunless
             {{-- ปุ่มบันทึก --}}
             <div>
                 <button type="submit" :disabled="savingSettings" class="tr-btn tr-btn-primary">
@@ -54,6 +64,9 @@
                 </button>
             </div>
         </form>
+        @if($provider === 'elevenlabs')
+            <p class="tr-hint mt-3 mb-0">บัญชีไหนเครดิตไม่พอ คีย์ใช้ไม่ได้ หรือไม่มีเสียงที่เลือก ระบบสลับไปบัญชีถัดไปให้ทันทีในคำขอเดียวกัน ทุกโหมด</p>
+        @endif
     </x-royal.card>
 
     {{-- ── ตาราง Keys ── --}}
@@ -65,11 +78,14 @@
                         <th>ชื่อ / Key</th>
                         <th>สถานะ</th>
                         <th class="num">Priority</th>
-                        <th class="num">Tokens วันนี้</th>
-                        <th class="num">Tokens เดือนนี้</th>
+                        <th>เครดิตเหลือ</th>
+                        <th class="num">{{ $unit }}วันนี้</th>
+                        <th class="num">{{ $unit }}เดือนนี้</th>
                         {{-- (2026-10-30) ราคาโมเดล + ค่าใช้จ่ายเดือนนี้ --}}
+                        @unless($provider === 'elevenlabs')
                         <th title="ราคาทางการของค่าย (USD) — เข้า = input, ออก = output, cache = input ที่ cache ไว้">ราคา (USD / 1M)</th>
                         <th title="ประมาณจาก input/output tokens ใน usage logs เดือนนี้ × ราคาโมเดล (ไม่รวมส่วนลด cache)">ค่าใช้จ่ายเดือนนี้</th>
+                        @endunless
                         <th class="num">Requests</th>
                         <th>ใช้ล่าสุด</th>
                         <th class="act">จัดการ</th>
@@ -90,17 +106,19 @@
                             <div class="flex flex-wrap gap-1 items-center">
                                 {{-- (2026-05-01) Critical state — สูงสุด priority --}}
                                 @if(!empty($key['is_critical']))
-                                <span class="tr-pill is-danger">CRITICAL</span>
+                                <span class="tr-pill is-danger" title="{{ $key['last_error'] }}">ล็อก — คีย์มีปัญหา</span>
+                                @elseif($key['is_available'] && $key['credit']['tone'] === 'danger')
+                                <span class="tr-pill is-danger">เครดิตหมด</span>
                                 @elseif($key['is_available'])
                                 <span class="tr-pill is-success">พร้อมใช้</span>
                                 @elseif($key['is_active'])
                                 <span class="tr-pill is-warning">
                                     @if($key['disabled_until'])
-                                        Disabled {{ $key['disabled_until'] }}
-                                    @elseif($key['daily_usage_percent'] >= 100)
-                                        ถึง Limit
+                                        พัก — กลับมา {{ $key['disabled_until'] }}
+                                    @elseif(! $key['is_tested'])
+                                        ยังไม่ผ่านการทดสอบ — ไม่ถูกใช้
                                     @else
-                                        Active
+                                        ถึงเพดานที่ตั้งไว้ — พักถึงรอบใหม่
                                     @endif
                                 </span>
                                 @else
@@ -166,8 +184,9 @@
                         <td data-label="Priority" class="num">
                             <span class="text-sm text-tr-ink">{{ $key['priority'] }}</span>
                         </td>
+                        <td data-label="เครดิตเหลือ">@include('admin.ai-api-keys._credit', ['key' => $key])</td>
                         {{-- Tokens วันนี้ + progress bar --}}
-                        <td data-label="Tokens วันนี้" class="num">
+                        <td data-label="{{ $unit }}วันนี้" class="num">
                             <div class="flex flex-col">
                                 <span class="text-sm text-tr-ink">{{ number_format($key['tokens_used_today']) }}</span>
                                 @if($key['tokens_limit_daily'])
@@ -179,7 +198,7 @@
                             </div>
                         </td>
                         {{-- Tokens เดือนนี้ + progress bar --}}
-                        <td data-label="Tokens เดือนนี้" class="num">
+                        <td data-label="{{ $unit }}เดือนนี้" class="num">
                             <div class="flex flex-col">
                                 <span class="text-sm text-tr-ink">{{ number_format($key['tokens_used_month']) }}</span>
                                 @if($key['tokens_limit_monthly'])
@@ -190,6 +209,7 @@
                                 @endif
                             </div>
                         </td>
+                        @unless($provider === 'elevenlabs')
                         {{-- ราคาโมเดลที่ key นี้ใช้จริง --}}
                         <td data-label="ราคา (USD / 1M)">
                             @php $price = $key['pricing'] ?? null; @endphp
@@ -219,6 +239,7 @@
                                 <div class="text-xs text-tr-warning" title="มี token ของโมเดลที่ไม่รู้ราคา — ยอดจริงสูงกว่านี้">+ บางส่วนไม่ทราบราคา</div>
                             @endif
                         </td>
+                        @endunless
                         {{-- Requests --}}
                         <td data-label="Requests" class="num">
                             <span class="text-sm text-tr-ink">{{ number_format($key['requests_today']) }}</span>
@@ -243,7 +264,7 @@
                     </tr>
                     @empty
                     <tr>
-                        <td class="full" colspan="10">
+                        <td class="full" colspan="11">
                             <x-royal.empty icon="fa-key" :title="'ยังไม่มี API Key สำหรับ '.$providerName">
                                 <a href="{{ route('admin.ai-api-keys.create', $provider) }}" class="tr-btn tr-btn-primary"><i class="fas fa-plus" aria-hidden="true"></i> เพิ่ม API Key</a>
                             </x-royal.empty>
@@ -277,6 +298,7 @@
 @endsection
 
 {{-- scripts stack: Alpine providerDashboard (คง endpoint/method/payload/CSRF เดิม 100%) --}}
+@include('admin.ai-api-keys._credit-script')
 @push('scripts')
 <script>
 function providerDashboard() {
@@ -284,6 +306,7 @@ function providerDashboard() {
         loading: false,
         savingSettings: false,
         currentSettings: @json($settings),
+        ...aiKeyCredits(@json(collect($keys)->mapWithKeys(fn ($k) => [$k['id'] => $k['credit']]))),
 
         // Error detail modal state
         errorModal: {
@@ -337,7 +360,9 @@ function providerDashboard() {
                 });
                 const data = await response.json();
                 if (data.success) {
-                    window.dispatchEvent(new CustomEvent('notify', { detail: { type: 'success', message: 'บันทึก Settings สำเร็จ' } }));
+                    window.dispatchEvent(new CustomEvent('notify', { detail: { type: 'success', message: 'บันทึกการวนใช้แล้ว มีผลกับงานถัดไปทันที' } }));
+                } else {
+                    this.fail(data.message);
                 }
             } catch (error) {
                 console.error('Error:', error);
@@ -383,6 +408,8 @@ function providerDashboard() {
                 });
                 const data = await response.json();
                 window.dispatchEvent(new CustomEvent('notify', { detail: { type: data.success ? 'success' : 'error', message: data.message } }));
+                // สถานะ/เครดิตในตารางเปลี่ยนตามผลทดสอบ — เว้นให้อ่านข้อความก่อน
+                setTimeout(() => window.location.reload(), data.success ? 1200 : 3500);
             } catch (error) {
                 console.error('Error:', error);
                 window.dispatchEvent(new CustomEvent('notify', { detail: { type: 'error', message: 'เกิดข้อผิดพลาดในการทดสอบ' } }));

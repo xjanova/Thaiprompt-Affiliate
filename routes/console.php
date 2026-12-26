@@ -575,6 +575,12 @@ Schedule::command('ai:recheck-critical --limit=20')
     ->name('ai-recheck-critical')
     ->runInBackground();
 
+// 🔄 (2026-12-26) ล้างตัวนับ "วันนี้/เดือนนี้" ของคีย์ AI ที่ค้างจากวันก่อน (คีย์ที่ไม่ได้ใช้ไม่ถูกล้างเอง)
+Schedule::call(fn () => app(\App\Services\AiApiKeyPoolService::class)->resetStaleCounters())
+    ->hourlyAt(1)
+    ->name('ai-key-reset-stale-counters')
+    ->onOneServer();
+
 // ────────────────────────────────────────────────────────────────
 // 💰 PAYMENT / SMS CHECKER
 // ────────────────────────────────────────────────────────────────

@@ -46,7 +46,7 @@
     <x-royal.card title="ผู้ให้บริการ" icon="fa-server" flush>
         <div class="tr-table-wrap">
             <table class="tr-table">
-                <thead><tr><th>ผู้ให้บริการ</th><th class="num">Keys</th><th>สถานะ</th><th class="num">Tokens วันนี้</th><th class="num">Tokens เดือนนี้</th><th class="num">Requests วันนี้</th><th class="act">จัดการ</th></tr></thead>
+                <thead><tr><th>ผู้ให้บริการ</th><th class="num">Keys</th><th>สถานะ</th><th>เครดิตเหลือ</th><th class="num">Tokens วันนี้</th><th class="num">Tokens เดือนนี้</th><th class="num">Requests วันนี้</th><th class="act">จัดการ</th></tr></thead>
                 <tbody>
                     @foreach($providers as $provider => $stats)
                         <tr>
@@ -57,6 +57,13 @@
                                     <span class="tr-pill is-success">{{ $stats['active_keys'] }} active</span>
                                     <span class="tr-pill is-info">{{ $stats['available_keys'] }} พร้อมใช้</span>
                                 </span>
+                            </td>
+                            <td data-label="เครดิตเหลือ" class="text-sm">
+                                @forelse($stats['credits'] as $credit)
+                                    <div><span class="text-tr-muted">{{ $credit['name'] }}:</span> <span class="tr-num text-tr-{{ $credit['tone'] }}">{{ $credit['text'] }}</span></div>
+                                @empty
+                                    <span class="text-tr-muted">{{ \App\Services\ApiKeyCreditService::supports($provider) ? 'ยังไม่มียอด — กดจัดการเพื่อเช็ค' : 'ค่ายนี้เช็คไม่ได้' }}</span>
+                                @endforelse
                             </td>
                             <td data-label="Tokens วันนี้" class="num">{{ number_format($stats['tokens_used_today']) }}</td>
                             <td data-label="Tokens เดือนนี้" class="num">{{ number_format($stats['tokens_used_month']) }}</td>
@@ -72,6 +79,7 @@
                             <td data-label="ผู้ให้บริการ" class="text-tr-muted">{{ $name }}</td>
                             <td data-label="Keys" class="num">0</td>
                             <td data-label="สถานะ"><span class="tr-pill">ยังไม่มีคีย์</span></td>
+                            <td data-label="เครดิตเหลือ" class="text-tr-muted">-</td>
                             <td data-label="Tokens วันนี้" class="num">-</td>
                             <td data-label="Tokens เดือนนี้" class="num">-</td>
                             <td data-label="Requests วันนี้" class="num">-</td>
@@ -86,7 +94,7 @@
     <x-royal.card title="โหมดการวนใช้ API Keys" icon="fa-arrows-rotate">
         <dl class="tr-dl">
             @foreach($rotationModes as $mode => $description)
-                <div><dt>{{ ucfirst(str_replace('_', ' ', $mode)) }}</dt><dd>{{ trim(preg_replace('/\x{2B50}\s*/u', '', $description)) }}</dd></div>
+                <div><dt>{{ \Illuminate\Support\Str::before($description, ' — ') }}</dt><dd>{{ \Illuminate\Support\Str::after($description, ' — ') }}</dd></div>
             @endforeach
         </dl>
     </x-royal.card>

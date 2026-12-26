@@ -1585,6 +1585,7 @@ class FortuneSettingsController extends Controller
         // ดึงจาก API Key Pool
         try {
             $poolKeys = AiApiKey::where('is_active', true)
+                ->whereNotIn('provider', AiApiKey::VOICE_PROVIDERS)
                 ->where(function ($q) {
                     $q->whereNull('disabled_until')
                         ->orWhere('disabled_until', '<', now());

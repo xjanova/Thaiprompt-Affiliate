@@ -2,12 +2,16 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Exceptions\ApiKeyRejectedException;
 use App\Http\Controllers\Controller;
 use App\Models\AiApiKey;
 use App\Models\AiApiKeySetting;
 use App\Models\AiApiKeyUsageLog;
+use App\Models\FortuneTellingSetting;
 use App\Services\AiApiKeyHealthProbeService;
 use App\Services\AiApiKeyPoolService;
+use App\Services\ApiKeyCreditService;
+use App\Services\Tts\ElevenLabsTtsProvider;
 use App\Support\AnthropicMessages;
 use GuzzleHttp\Client;
 use GuzzleHttp\Exception\ClientException;
@@ -101,6 +105,12 @@ class AiApiKeyController extends Controller
             'notes' => 'nullable|string|max:500',
         ]);
 
+        // 🎙️ (2026-12-26) ใส่คีย์ ElevenLabs เดิมซ้ำ = หมุนไปก็เครดิตก้อนเดียวกัน
+        if ($validated['provider'] === 'elevenlabs'
+            && AiApiKey::forProvider('elevenlabs')->get()->contains(fn (AiApiKey $k) => $k->api_key === trim($validated['api_key']))) {
+            return response()->json(['success' => false, 'message' => 'คีย์นี้อยู่ในพูลแล้ว'], 422);
+        }
+
         try {
             $key = $this->poolService->addKey($validated);
         } catch (QueryException $sqlErr) {
@@ -131,7 +141,8 @@ class AiApiKeyController extends Controller
                 'last_test_passed_at' => now(),
                 'last_test_message' => 'OK ('.($result['response_time_ms'] ?? '-').'ms) — auto-test',
             ]);
-            $testResult = ['passed' => true, 'response_time_ms' => $result['response_time_ms'] ?? null];
+            $testResult = ['passed' => true, 'response_time_ms' => $result['response_time_ms'] ?? null, 'message' => $result['model_warning'] ?? null];
+            $this->refreshCredits($key);
         } catch (\Throwable $testErr) {
             $key->update([
                 'last_test_failed_at' => now(),
@@ -143,7 +154,7 @@ class AiApiKeyController extends Controller
         return response()->json([
             'success' => true,
             'message' => $testResult['passed']
-                ? '✅ เพิ่ม API Key สำเร็จ + เทสผ่าน — key พร้อมใช้ใน Pool'
+                ? '✅ เพิ่ม API Key สำเร็จ + เทสผ่าน — key พร้อมใช้ใน Pool'.($testResult['message'] ? ' (⚠️ '.$testResult['message'].')' : '')
                 : '⚠️ เพิ่ม API Key สำเร็จ แต่เทสไม่ผ่าน — key จะไม่ถูกเลือก จนกว่าจะแก้ + ทดสอบใหม่ ('.($testResult['message'] ?? 'unknown error').')',
             'data' => [
                 'id' => $key->id,
@@ -255,6 +266,13 @@ class AiApiKeyController extends Controller
                     'last_test_failed_at' => now(),
                     'last_test_message' => mb_substr('Auto-test (update) failed: '.$testResult['message'], 0, 500),
                 ]);
+            if ($testResult['passed']) {
+                // คีย์ใหม่ใช้ได้ = ล็อกของคีย์เก่าไม่มีความหมายแล้ว (ปิดเองด้วยมือยังปิดอยู่)
+                if ($key->is_critical) {
+                    $key->clearCritical();
+                }
+                $this->refreshCredits($key);
+            }
         }
 
         $message = $apiKeyChanged
@@ -304,9 +322,9 @@ class AiApiKeyController extends Controller
 
             return [
                 'passed' => false,
-                'rejected' => $status === 401
+                'rejected' => $testErr instanceof ApiKeyRejectedException || $status === 401
                     || ($status === 400 && preg_match('/api[ _-]?key/i', (string) $response->getBody()) === 1),
-                'status' => $status,
+                'status' => $status ?? ($testErr instanceof ApiKeyRejectedException ? 401 : null),
                 'message' => \App\Support\SafeLog::exceptionMessage($testErr),
                 'response_time_ms' => null,
                 'model_warning' => null,
@@ -726,6 +744,8 @@ class AiApiKeyController extends Controller
                     : 'OK ('.($result['response_time_ms'] ?? '-').'ms)',
             ]);
 
+            $this->refreshCredits($key);
+
             return response()->json([
                 'success' => true,
                 'message' => $warning !== null
@@ -752,6 +772,32 @@ class AiApiKeyController extends Controller
     }
 
     /**
+     * 💳 (2026-12-26) AJAX — เช็คเครดิตคงเหลือของคีย์เดียว (ไม่เสียเครดิต)
+     */
+    public function credits(int $id, ApiKeyCreditService $service): JsonResponse
+    {
+        $key = AiApiKey::findOrFail($id);
+        $service->refresh($key);
+        $credit = ApiKeyCreditService::present($key);
+
+        return response()->json([
+            'success' => $credit['supported'] && $credit['error'] === null,
+            'message' => $credit['error'] ?? ($credit['supported'] ? 'เช็คเครดิตแล้ว' : $credit['note']),
+            'data' => $credit,
+        ]);
+    }
+
+    /** เช็คเครดิตหลังทดสอบผ่าน — เช็คไม่ได้ไม่ทำให้ผลทดสอบเสีย */
+    protected function refreshCredits(AiApiKey $key): void
+    {
+        try {
+            app(ApiKeyCreditService::class)->refresh($key);
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::warning('เช็คเครดิตคีย์ไม่สำเร็จ: '.\App\Support\SafeLog::exceptionMessage($e));
+        }
+    }
+
+    /**
      * ทดสอบ API Key ตาม provider
      *
      * 🔬 (2026-08-17) เพิ่มการตรวจ "model ที่ตั้งไว้มีอยู่จริงในบัญชีนี้ไหม"
@@ -766,6 +812,24 @@ class AiApiKeyController extends Controller
     protected function testApiKey(AiApiKey $key): array
     {
         $startTime = microtime(true);
+
+        // 🎙️ (2026-12-26) ElevenLabs ทดสอบด้วยการถามยอดเครดิต (ฟรี) — ไม่มี /models แบบ OpenAI
+        if ($key->provider === 'elevenlabs') {
+            $check = (new ElevenLabsTtsProvider(FortuneTellingSetting::getGlobalSettings()))->forKey($key)->credits();
+            if (! $check['success']) {
+                throw ($check['rejected'] ?? false)
+                    ? new ApiKeyRejectedException((string) $check['error'])
+                    : new \RuntimeException((string) $check['error']);
+            }
+
+            return [
+                'provider' => 'elevenlabs',
+                'response_time_ms' => round((microtime(true) - $startTime) * 1000),
+                'status' => 'ok',
+                'model_warning' => $check['balance'] === 0 ? 'เครดิตในแพ็กเหลือ 0 — เติมก่อนจึงจะสร้างเสียงได้' : null,
+            ];
+        }
+
         $model = $key->resolveModel();
 
         // ทดสอบตาม provider — ยิง GET /models (ฟรี ไม่กิน token)

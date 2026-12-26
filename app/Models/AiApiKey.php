@@ -64,7 +64,14 @@ class AiApiKey extends Model
         'typhoon' => 'Typhoon (SCB 10X)',
         'xiaomi' => 'Xiaomi MiMo',
         'minimax' => 'MiniMax (TTS / Audio)',
+        'elevenlabs' => 'ElevenLabs (เสียงพากย์)',
     ];
+
+    /**
+     * 🎙️ (2026-12-26) ค่ายที่ทำได้แค่เสียง — บังคับ purpose='tts' ตอนบันทึก (ดู booted())
+     * ถ้าปล่อย purpose ว่าง acquireKeyAnyProvider('chat') จะหยิบคีย์เสียงไปตอบแชทลูกค้า
+     */
+    public const VOICE_PROVIDERS = ['minimax', 'elevenlabs'];
 
     /**
      * 🎯 (2026-05-01) Default base URL ต่อ provider — แต่ละ key สามารถ override ได้ผ่าน $key->base_url
@@ -83,6 +90,7 @@ class AiApiKey extends Model
         // 🎙️ (2026-05-08) MiniMax v2 endpoint — `.io` not `.chat`
         //   ก่อนหน้า api.minimax.chat = v1 (legacy) — ใช้ v2 ที่ api.minimax.io
         'minimax' => 'https://api.minimax.io/v1',
+        'elevenlabs' => 'https://api.elevenlabs.io',
     ];
 
     /**
@@ -424,6 +432,7 @@ class AiApiKey extends Model
         'xiaomi' => ['_default' => 55],
         'anthropic' => ['_default' => 45],                         // Tier 1 ~50 RPM
         'minimax' => ['_default' => 18],
+        'elevenlabs' => ['_default' => 60],                        // จำกัดจริงคือ "คำขอพร้อมกัน" ตามแพ็ก (ตอบ 429)
     ];
 
     /**
@@ -459,19 +468,19 @@ class AiApiKey extends Model
         // 🎙️ (2026-05-08) Voice synthesis — Celtic 99฿ summary audio
         //    STRICT scope (เหมือน 'sensitive') — ไม่ fallback ไป any
         //    เหตุผล: TTS API คนละ schema — ใช้ key ผิดทางจะ fail แน่ๆ
-        'tts' => '🎙️ STRICT — TTS (สังเคราะห์เสียง MiniMax/OpenAI)',
+        'tts' => '🎙️ STRICT — TTS (สังเคราะห์เสียง ElevenLabs/MiniMax/OpenAI)',
     ];
 
     /**
      * โหมดการวนใช้
      */
     public const ROTATION_MODES = [
-        'smart' => 'Smart (⭐ กระจาย load อัจฉริยะ — แนะนำ)',
-        'round_robin' => 'Round Robin (วนตามลำดับ)',
-        'least_used' => 'Least Used (ใช้น้อยสุดก่อน)',
-        'priority' => 'Priority (ตาม priority สูง→ต่ำ)',
-        'random' => 'Random (สุ่ม)',
-        'failover' => 'Failover (ใช้ตัวหลัก, สำรองเมื่อ error)',
+        'smart' => 'สมาร์ท — เลือกคีย์ที่งานเบาสุดตอนนั้น (แนะนำ)',
+        'round_robin' => 'วนตามลำดับ — ใช้ทีละคีย์เรียงกันไป',
+        'least_used' => 'ใช้น้อยสุดก่อน — ดูจากยอดใช้วันนี้',
+        'priority' => 'ตามลำดับความสำคัญ — เลขสูงก่อน เลขเท่ากันสลับกัน',
+        'random' => 'สุ่ม',
+        'failover' => 'ตัวหลัก + สำรอง — ใช้ตัวหลักตัวเดียวจนกว่าจะใช้ไม่ได้',
     ];
 
     /**
@@ -565,6 +574,29 @@ class AiApiKey extends Model
         'requests_minute' => 0,
         'consecutive_errors' => 0,
     ];
+
+    protected static function booted(): void
+    {
+        static::saving(function (self $key) {
+            if (in_array($key->provider, self::VOICE_PROVIDERS, true)) {
+                $key->purpose = 'tts';
+            }
+            // เปลี่ยนตัวคีย์ = อาจเป็นคนละบัญชี ยอดเครดิตที่จำไว้ใช้ไม่ได้แล้ว
+            if ($key->exists && $key->isDirty('api_key') && isset($key->metadata['credits'])) {
+                $key->metadata = \Illuminate\Support\Arr::except($key->metadata, 'credits');
+            }
+        });
+
+        // คีย์ ElevenLabs เปลี่ยน = รายชื่อเสียง/โมเดลของบัญชีเปลี่ยนตาม (ไม่ว่าจะแก้จากหน้าไหน)
+        $flushVoiceCaches = function (self $key) {
+            if ($key->provider === 'elevenlabs'
+                && (! $key->exists || $key->wasRecentlyCreated || $key->wasChanged(['api_key', 'base_url', 'is_active', 'is_critical']))) {
+                \App\Services\Tts\ElevenLabsKeyPool::flushVendorCaches();
+            }
+        };
+        static::saved($flushVoiceCaches);
+        static::deleted($flushVoiceCaches);
+    }
 
     // ============================================================
     // Accessors & Mutators
@@ -741,6 +773,34 @@ class AiApiKey extends Model
     }
 
     /**
+     * Scope: ยังไม่ชนเพดานรายวัน/รายเดือนที่แอดมินตั้ง (ว่างหรือ 0 = ไม่จำกัด)
+     *
+     * 🩹 (2026-12-26) เดิมเพดานมีผลแค่ป้ายในหน้าแอดมิน ตัวเลือกคีย์ไม่เคยดู
+     * ตัวนับของวัน/เดือนก่อนไม่นับ (คีย์ที่ไม่ได้ใช้วันนี้ยังถือค่าเก่าอยู่)
+     */
+    public function scopeWithinTokenLimits($query)
+    {
+        return $query
+            ->where(fn ($q) => $q->whereNull('tokens_limit_daily')->orWhere('tokens_limit_daily', 0)
+                ->orWhereColumn('tokens_used_today', '<', 'tokens_limit_daily')
+                ->orWhere('tokens_reset_date', '<', now()->toDateString()))
+            ->where(fn ($q) => $q->whereNull('tokens_limit_monthly')->orWhere('tokens_limit_monthly', 0)
+                ->orWhereColumn('tokens_used_month', '<', 'tokens_limit_monthly')
+                ->orWhere('tokens_reset_date', '<', now()->startOfMonth()->toDateString()));
+    }
+
+    /** เงื่อนไขเดียวกับ scopeWithinTokenLimits() สำหรับคีย์ที่โหลดมาแล้ว */
+    public function withinTokenLimits(): bool
+    {
+        $resetDate = $this->tokens_reset_date?->toDateString();
+        $dailyStale = $resetDate !== null && $resetDate < now()->toDateString();
+        $monthlyStale = $resetDate !== null && $resetDate < now()->startOfMonth()->toDateString();
+
+        return (! $this->tokens_limit_daily || $dailyStale || $this->tokens_used_today < $this->tokens_limit_daily)
+            && (! $this->tokens_limit_monthly || $monthlyStale || $this->tokens_used_month < $this->tokens_limit_monthly);
+    }
+
+    /**
      * 🎯 (2026-05-02) Scope: filter ตาม purpose (hierarchical)
      *
      * @param  string  $purpose  'prediction' / 'chat' / 'free_card' / 'sensitive'
@@ -886,13 +946,13 @@ class AiApiKey extends Model
             return false;
         }
 
-        // เกิน daily limit
-        if ($this->tokens_limit_daily && $this->tokens_used_today >= $this->tokens_limit_daily) {
+        // 🩹 (2026-12-26) ยังไม่เคยเทสผ่าน = scopeAvailable() ไม่หยิบ — ป้าย "พร้อมใช้" ต้องตรงกับที่พูลเลือกจริง
+        if ($this->last_test_passed_at === null) {
             return false;
         }
 
-        // เกิน monthly limit
-        if ($this->tokens_limit_monthly && $this->tokens_used_month >= $this->tokens_limit_monthly) {
+        // เกินเพดานรายวัน/รายเดือน
+        if (! $this->withinTokenLimits()) {
             return false;
         }
 
@@ -1517,19 +1577,17 @@ class AiApiKey extends Model
      */
     protected function resetDailyCountersIfNeeded(): void
     {
+        // 🩹 (2026-12-26) เดิมเทียบ Carbon กับข้อความ 'Y-m-d' = ไม่เท่ากันเสมอ → ตัวนับถูกล้างทุกครั้งที่เรียก
+        //   ("วันนี้" เหลือแค่คำขอล่าสุด โหมด Least Used กับเพดานรายวันจึงทำงานผิด)
         $today = now()->toDateString();
+        $last = $this->tokens_reset_date?->toDateString();
 
-        if ($this->tokens_reset_date != $today) {
+        if ($last !== $today) {
             $this->update([
                 'tokens_used_today' => 0,
                 'requests_today' => 0,
                 'tokens_reset_date' => $today,
-            ]);
-
-            // Reset monthly ถ้าเป็นเดือนใหม่
-            if (now()->day === 1) {
-                $this->update(['tokens_used_month' => 0]);
-            }
+            ] + ($last !== null && $last < now()->startOfMonth()->toDateString() ? ['tokens_used_month' => 0] : []));
         }
     }
 
@@ -1542,6 +1600,9 @@ class AiApiKey extends Model
             'is_active' => true,
             'disabled_until' => null,
             'consecutive_errors' => 0,
+            // 🩹 (2026-12-26) เดิมไม่ปลดล็อก critical — ป้ายขึ้นว่าเปิดแล้ว แต่พูลไม่เคยหยิบไปใช้
+            'is_critical' => false,
+            'error_check_attempts' => 0,
         ]);
     }
 

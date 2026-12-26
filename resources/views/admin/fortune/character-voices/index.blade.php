@@ -32,7 +32,7 @@
         <a href="{{ route('admin.fortune.voice.index') }}" class="tr-btn"><i class="fas fa-headphones" aria-hidden="true"></i> จัดการเสียง</a>
     </x-royal.page-header>
     <p class="text-sm text-tr-muted mb-4" style="max-width:110ch;">
-        แม่หมอจันทรา · น้องบุษบา · แม่หมอโหมดคุณไสย และตัวละครที่เพิ่มเอง · ElevenLabs (ต่อตรงด้วย key ของเรา) ·
+        แม่หมอจันทรา · น้องบุษบา · แม่หมอโหมดคุณไสย และตัวละครที่เพิ่มเอง · ElevenLabs (หมุนหลายบัญชีของเราเอง) ·
                 สร้างเสียงเฉพาะตอนมีคนกดฟัง แล้วเก็บไฟล์ไว้ใช้ซ้ำ
     </p>
 
@@ -58,37 +58,15 @@
         </div>
     @endif
 
-    {{-- ════════════════ ElevenLabs key ════════════════ --}}
+    @include('admin.fortune.character-voices._elevenlabs-pool')
+
+    {{-- ════════════════ โมเดล + เพดาน ════════════════ --}}
     <div class="tr-card p-5 md:p-6 mb-6">
-        <div class="flex flex-wrap items-start justify-between gap-3 mb-4">
-            <div>
-                <h2 class="text-lg font-bold text-tr-ink"><i class="fas fa-key" aria-hidden="true"></i> ElevenLabs API key</h2>
-                <p class="text-xs text-tr-muted mt-1">
-                    สร้าง key ได้ที่ <a href="https://elevenlabs.io/app/developers/api-keys" target="_blank" rel="noopener" class="text-tr-info underline">elevenlabs.io → Developers → API Keys</a>
-                    (เปิดสิทธิ์ Text to Speech + Voices read) · เก็บแบบเข้ารหัส ไม่แสดง key เต็มที่ไหนอีก · ใช้โควต้าตัวอักษรของบัญชี ElevenLabs
-                </p>
-            </div>
-            <div class="text-right">
-                @if($hasKey)
-                    <span class="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-semibold text-tr-success bg-tr-success-soft"><i class="fas fa-circle-check" aria-hidden="true"></i> ตั้งแล้ว <code class="font-mono">{{ $maskedKey }}</code></span>
-                @else
-                    <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold text-tr-warning bg-tr-warning-soft"><i class="fas fa-circle-exclamation" aria-hidden="true"></i> ยังไม่ได้ตั้ง key</span>
-                @endif
-            </div>
-        </div>
+        <h2 class="text-lg font-bold text-tr-ink mb-4"><i class="fas fa-sliders" aria-hidden="true"></i> โมเดลเสียงและเพดานการใช้</h2>
 
         <form method="POST" action="{{ route('admin.fortune.character-voices.settings.update') }}" class="grid grid-cols-1 md:grid-cols-3 gap-4">
             @csrf
             @method('PUT')
-            <div class="md:col-span-3">
-                <label class="block text-sm font-medium text-tr-ink mb-1">
-                    {{ $hasKey ? 'เปลี่ยน key (เว้นว่าง = ใช้ key เดิม)' : 'วาง key ที่นี่' }}
-                </label>
-                <input type="password" name="elevenlabs_api_key" autocomplete="new-password" spellcheck="false"
-                       placeholder="sk_…"
-                       class="w-full rounded-lg border-tr-field text-sm font-mono">
-                <p class="text-xs text-tr-muted mt-1">ระบบทดสอบ key กับ ElevenLabs (เช็คโควต้า ไม่เสียโควต้า) ก่อนบันทึก</p>
-            </div>
             <div>
                 <label class="block text-sm font-medium text-tr-ink mb-1">โมเดลเสียง</label>
                 @php($selectedModel = old('elevenlabs_tts_model', $model))
@@ -113,11 +91,6 @@
             </div>
             <div class="flex flex-col justify-end gap-2">
                 <button type="submit" class="tr-btn w-full justify-center"><i class="fas fa-floppy-disk" aria-hidden="true"></i> บันทึก</button>
-                @if($hasKey)
-                    <button type="button" @click="checkCredits()" class="tr-btn w-full justify-center" :disabled="creditsLoading">
-                        <span x-text="creditsLoading ? 'กำลังเช็ค…' : 'เช็คโควต้า'"></span>
-                    </button>
-                @endif
             </div>
         </form>
 
@@ -132,7 +105,7 @@
                             <th class="px-3 py-2 text-right font-medium">เครดิต / ตัวอักษร</th>
                             <th class="px-3 py-2 text-right font-medium">ข้อความ 1,000 ตัวอักษร</th>
                             @if($plan)
-                                <th class="px-3 py-2 text-right font-medium">แพ็กนี้พูดได้ / เดือน</th>
+                                <th class="px-3 py-2 text-right font-medium">ทุกบัญชีรวมกันพูดได้ / รอบบิล</th>
                             @endif
                             <th class="px-3 py-2 text-left font-medium">จูนได้</th>
                         </tr>
@@ -173,7 +146,7 @@
             </div>
             <p class="text-xs text-tr-muted mt-2">
                 @if($plan)
-                    แพ็ก {{ $plan['tier'] ?? 'ElevenLabs' }}: {{ number_format($plan['limit']) }} เครดิตต่อเดือน
+                    แพ็ก{{ $plan['tier'] ? ' '.$plan['tier'] : 'รวมทุกบัญชี' }}: {{ number_format($plan['limit']) }} เครดิตต่อรอบบิล
                     @if($plan['price_usd'])
                         (${{ number_format($plan['price_usd'], 2) }} ก่อนภาษี → 1 เครดิต ≈ ${{ number_format($usdPerCredit, 5) }})
                     @endif
@@ -183,25 +156,16 @@
             </p>
         </div>
 
-        <div class="mt-3 text-sm" x-show="creditsText" x-text="creditsText"
-             :class="creditsOk ? 'text-tr-success' : 'text-tr-danger'"></div>
-
         @if($hasKey)
             <div class="mt-4 pt-4 border-t border-tr-border flex flex-wrap items-center justify-between gap-3">
                 <p class="text-xs text-tr-muted">
                     ไฟล์เสียงในห้องแชทที่เก็บไว้แล้ว {{ number_format($chatClipCount) }} ไฟล์ ·
-                    รายชื่อเสียง: {{ $voices['live'] ? 'ดึงสดจากบัญชี ElevenLabs' : 'รายชื่อสำรอง (ดึงสดไม่ได้)' }}
+                    รายชื่อเสียง: {{ $voices['live'] ? 'ดึงสดจากทุกบัญชีที่เปิดใช้' : 'รายชื่อสำรอง (ดึงสดไม่ได้)' }}
                 </p>
                 <div class="flex flex-wrap gap-2">
                     <form method="POST" action="{{ route('admin.fortune.character-voices.refresh-voices') }}">
                         @csrf
                         <button type="submit" class="tr-btn"><i class="fas fa-rotate" aria-hidden="true"></i> รีเฟรชรายชื่อเสียง</button>
-                    </form>
-                    <form method="POST" action="{{ route('admin.fortune.character-voices.key.delete') }}"
-                          data-confirm="ลบ ElevenLabs key ใช่ไหมคะ? เสียงตัวละครจะหยุดสร้างใหม่ (ไฟล์ที่เก็บไว้ยังเล่นได้)" data-confirm-tone="danger" data-confirm-ok="ลบ key">
-                        @csrf
-                        @method('DELETE')
-                        <button type="submit" class="px-4 py-2 rounded-lg text-sm font-semibold text-tr-danger border border-tr-danger hover:bg-tr-danger-soft transition bg-tr-danger-soft"><i class="fas fa-trash" aria-hidden="true"></i> ลบ key</button>
                     </form>
                 </div>
             </div>
@@ -224,7 +188,7 @@
 
     @unless($hasKey)
         <div class="mb-4 p-4 rounded-lg border border-tr-warning text-tr-warning text-sm bg-tr-warning-soft">
-            ตั้ง ElevenLabs key ด้านบนก่อน จึงจะสร้างเสียงตัวอย่างได้ (ระหว่างนี้กดฟังเสียงต้นฉบับภาษาอังกฤษได้ฟรี)
+            เพิ่มบัญชี ElevenLabs ด้านบนก่อน จึงจะสร้างเสียงตัวอย่างได้ (ระหว่างนี้กดฟังเสียงต้นฉบับภาษาอังกฤษได้ฟรี)
         </div>
     @endunless
 
@@ -314,9 +278,6 @@
             tuneModel: @js(old('elevenlabs_tts_model', $model)),
             modelSettings: {{ \Illuminate\Support\Js::from((object) $modelSettings) }},
             showMale: false,
-            creditsLoading: false,
-            creditsText: '',
-            creditsOk: true,
             toast: '',
             toastOk: true,
             CSRF: '{{ csrf_token() }}',
@@ -355,21 +316,6 @@
                 if (res.status === 429 && !body.error) body.error = 'กดถี่เกินไป รอสักครู่แล้วลองใหม่';
                 if (res.status === 422 && !body.error && body.message) body.error = body.message;
                 return { ok: res.ok, status: res.status, body };
-            },
-            async checkCredits() {
-                this.creditsLoading = true;
-                try {
-                    const { ok, body } = await this.request(@json(route('admin.fortune.character-voices.credits')), { method: 'POST' });
-                    this.creditsOk = ok;
-                    this.creditsText = ok
-                        ? (body.balance === null ? 'key นี้ไม่มีสิทธิ์ดูโควต้า (สร้างเสียงได้ตามปกติ)' : `เหลือ ${Number(body.balance).toLocaleString('th-TH')} / ${Number(body.limit).toLocaleString('th-TH')} ตัวอักษรในรอบบิลนี้`)
-                        : (body.error || 'เช็คโควต้าไม่สำเร็จ');
-                } catch (e) {
-                    this.creditsOk = false;
-                    this.creditsText = 'เชื่อมต่อไม่สำเร็จ ลองใหม่อีกครั้ง';
-                } finally {
-                    this.creditsLoading = false;
-                }
             },
             async generate(pKey, voiceId) {
                 const p = this.personas[pKey];

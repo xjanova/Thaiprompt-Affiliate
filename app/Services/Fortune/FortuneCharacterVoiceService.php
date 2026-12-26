@@ -7,6 +7,7 @@ use App\Models\FortuneTellingSetting;
 use App\Models\FortuneVoiceCharacter;
 use App\Models\FortuneVoiceUsage;
 use App\Services\FortuneVoiceStorageService;
+use App\Services\Tts\ElevenLabsKeyPool;
 use App\Services\Tts\ElevenLabsTtsProvider;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\Cache;
@@ -77,6 +78,9 @@ class FortuneCharacterVoiceService
     protected ElevenLabsTtsProvider $provider;
 
     protected FortuneVoiceStorageService $storage;
+
+    /** บัญชีในพูลที่ใช้สร้างคลิปล่าสุด (ลงบันทึกต้นทุน) */
+    protected ?int $usedKeyId = null;
 
     /** 🔊 (2026-11-10) ปรับความดังทุกคลิปให้เท่ากัน (ไม่มี ffmpeg = ข้ามเงียบ ๆ) */
     protected VoiceLoudnessNormalizer $normalizer;
@@ -217,6 +221,15 @@ class FortuneCharacterVoiceService
      */
     public function readiness(): array
     {
+        // 🔁 (2026-12-26) หลายบัญชี: พร้อมเมื่อมีอย่างน้อยหนึ่งบัญชีที่ใช้ได้และมีเครดิต
+        if ($this->provider->usesPool()) {
+            $state = app(ElevenLabsKeyPool::class)->readiness();
+
+            return $state['ready'] && $this->isFailingLately()
+                ? ['ready' => false, 'reason' => 'failing'] + $state
+                : $state;
+        }
+
         $fp = $this->provider->keyFingerprint();
         if ($fp === null) {
             return ['ready' => false, 'reason' => 'no_key', 'account_chars_left' => null];
@@ -362,7 +375,7 @@ class FortuneCharacterVoiceService
                 'user_ref' => $userRef,
                 'chars' => $chars,
                 'success' => $clip->status !== FortuneCharacterVoiceClip::STATUS_FAILED,
-                'meta' => ['clip_id' => $clip->id, 'model' => $model],
+                'meta' => array_filter(['clip_id' => $clip->id, 'model' => $model, 'key_id' => $this->usedKeyId]),
             ]);
         } finally {
             $lock->release();
@@ -437,6 +450,7 @@ class FortuneCharacterVoiceService
 
         try {
             $result = $this->provider->synthesize($text, ['voice' => $voice, 'output_path' => $tempPath, 'tuning' => $tuning]);
+            $this->usedKeyId = $result['key_id'] ?? null;
             if (! $result['success']) {
                 $clip->update(['status' => FortuneCharacterVoiceClip::STATUS_FAILED, 'error' => $this->short($result['error'])]);
 
