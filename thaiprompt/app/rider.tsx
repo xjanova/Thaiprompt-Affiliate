@@ -969,7 +969,7 @@ export default function RiderScreen() {
         </View>
       )}
 
-      {/* เปิดแอปครั้งหน้ามาหน้านี้เลย (ปิดได้) + ทางกลับหน้าลูกค้า */}
+      {/* ใช้โหมดอื่นอยู่ → ชวนเปลี่ยนมาใช้โหมดไรเดอร์เป็นหลัก */}
       {isApproved && <WorkModeBar mode="rider" style={styles.workMode} />}
 
       {flow.element}

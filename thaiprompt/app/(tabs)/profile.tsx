@@ -29,6 +29,8 @@ import { router, useFocusEffect } from 'expo-router';
 import * as ImagePicker from 'expo-image-picker';
 import * as Clipboard from 'expo-clipboard';
 import { useAuthStore } from '@/stores/authStore';
+import { useWorkMode } from '@/stores/workModeStore';
+import { modeInfo } from '@/components/work/modes';
 import { useAppStore } from '@/stores/appStore';
 import { useEkycStore } from '@/stores/ekycStore';
 import { VerifiedBadge } from '@/components/people/VerifiedBadge';
@@ -174,6 +176,22 @@ const PasswordField = ({
         )}
       </View>
     </View>
+  );
+};
+
+/** โหมดการใช้งานที่เลือกไว้ → แตะเพื่อเปลี่ยน */
+const ModeMenuGroup: React.FC = () => {
+  const mode = useWorkMode((s) => s.mode);
+  return (
+    <MenuGroup title="การใช้งาน">
+      <MenuRow
+        icon="squares-four"
+        title="โหมดการใช้งาน"
+        subtitle="เลือกหน้าแรกและเมนูให้ตรงกับงานของคุณ"
+        value={modeInfo(mode).label}
+        onPress={() => router.push('/mode' as never)}
+      />
+    </MenuGroup>
   );
 };
 
@@ -570,6 +588,8 @@ export default function ProfileScreen() {
         <View style={[styles.sheet, { backgroundColor: colors.background }]}>
           {/* แบนเนอร์ชวนผู้ซื้ออบรม (ซ่อนเองเมื่อผ่านแล้ว / server ยังไม่มีห้องเรียน) */}
           <TrainingInviteCard role="buyer" variant="banner" style={styles.trainingBanner} />
+
+          <ModeMenuGroup />
 
           <MenuGroup title="บัญชี">
             <MenuRow

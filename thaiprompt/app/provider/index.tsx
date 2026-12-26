@@ -30,6 +30,7 @@ import {
 } from '@/components/ui';
 import { CategoryBadge, NoticeBar } from '@/components/services/ServiceKit';
 import { ProviderJobCard } from '@/components/services/ProviderJobCard';
+import { WorkModeBar } from '@/components/work/WorkModeBar';
 import { useAuthStore } from '@/stores/authStore';
 import { addNotificationReceivedListener } from '@/services/notifications';
 import { getCurrentCoords } from '@/services/location';
@@ -428,6 +429,7 @@ export default function ProviderHomeScreen() {
           <ProviderJobCard key={job.id} job={job} onPress={() => router.push(`/provider/job/${job.id}` as never)} />
         ))
       )}
+      <WorkModeBar mode="provider" style={styles.block} />
     </Screen>
   );
 }

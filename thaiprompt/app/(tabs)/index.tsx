@@ -70,6 +70,7 @@ import {
   PROVINCE_SEARCH_RADIUS_KM,
   useBuyerLocation,
 } from '@/components/taladsod';
+import { BackToWorkCard } from '@/components/work/BackToWorkCard';
 import { useTheme, spacing, radii, typography, shadowStyle } from '@/theme';
 import { getAvatarUrl, getAvatarInitial } from '@/utils/user';
 import { KANOK_CREST_CLEARANCE } from '@/components/ui/KanokTabBar';
@@ -449,6 +450,7 @@ export default function HomeScreen() {
   const tileFillers = (4 - (tiles.length % 4)) % 4;
 
   const quickLinks: QuickLink[] = [
+    ...(isAuthenticated ? [{ id: 'mode', title: 'โหมด', icon: 'squares-four' as const, route: '/mode' }] : []),
     { id: 'support', title: 'ช่วยเหลือ', icon: 'headset', route: '/support' },
     { id: 'wiki', title: 'คู่มือ', icon: 'book-open', route: '/wiki' },
     { id: 'settings', title: 'ตั้งค่า', icon: 'gear-six', route: '/settings' },
@@ -673,6 +675,9 @@ export default function HomeScreen() {
                 <Icon name="sliders-horizontal" size={18} color={colors.navy} />
               </View>
             </Pressable>
+
+            {/* ใช้โหมดทำงานอยู่ → ทางกลับหน้างาน */}
+            <BackToWorkCard style={styles.backToWork} />
 
             {/* ---------- วันนี้ต้องการอะไร? ---------- */}
             {intents.length > 0 && (
@@ -1047,6 +1052,9 @@ const styles = StyleSheet.create({
     lineHeight: 12,
     fontWeight: '800',
     letterSpacing: 0.5,
+  },
+  backToWork: {
+    marginTop: spacing.lg,
   },
   intentWrap: {
     marginTop: spacing.xxl + 6,

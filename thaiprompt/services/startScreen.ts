@@ -11,7 +11,7 @@ import * as Linking from 'expo-linking';
 import { isFeatureEnabled } from '@/config/appConfig';
 import { hasPendingNotificationTap } from '@/services/notifications';
 import { getJobTrackingState } from '@/services/location';
-import { useWorkMode } from '@/stores/workModeStore';
+import { useWorkMode, type WorkMode } from '@/stores/workModeStore';
 
 let handledFor: string | null = null;
 let skipOnce = false;
@@ -43,6 +43,18 @@ const openedByLink = async (): Promise<boolean> => {
   return !!path?.replace(/\//g, '') || (!isWeb && !!hostname && !scheme?.startsWith('exp'));
 };
 
+/** หน้าที่ต้องวางทับแท็บหลักของแต่ละโหมด เรียงตามลำดับ (ว่าง = แท็บหลัก) */
+export const routesForMode = async (mode: WorkMode): Promise<string[]> => {
+  if (mode === 'rider' && isFeatureEnabled('RIDER_ENABLED')) {
+    // แอปถูกปิดกลางงาน → เปิดงานที่กำลังส่งทับหน้าไรเดอร์ให้เลย
+    const tracking = await getJobTrackingState().catch(() => null);
+    return tracking?.jobId ? ['/rider', `/rider-job-detail?id=${tracking.jobId}`] : ['/rider'];
+  }
+  if (mode === 'shop' && isFeatureEnabled('MERCHANT_ENABLED')) return ['/merchant/board'];
+  if (mode === 'provider' && isFeatureEnabled('SERVICES_ENABLED')) return ['/provider'];
+  return [];
+};
+
 const decide = async (userId: string): Promise<string[]> => {
   if (await openedByLink()) return [];
   if (skipOnce || hasPendingNotificationTap()) {
@@ -50,13 +62,10 @@ const decide = async (userId: string): Promise<string[]> => {
     return [];
   }
   const mode = await useWorkMode.getState().loadFor(userId);
-  if (mode === 'rider' && isFeatureEnabled('RIDER_ENABLED')) {
-    // แอปถูกปิดกลางงาน → เปิดงานที่กำลังส่งทับหน้าไรเดอร์ให้เลย
-    const tracking = await getJobTrackingState().catch(() => null);
-    return tracking?.jobId ? ['/rider', `/rider-job-detail?id=${tracking.jobId}`] : ['/rider'];
-  }
-  if (mode === 'shop' && isFeatureEnabled('MERCHANT_ENABLED')) return ['/merchant/board'];
-  return [];
+  // เครื่องนี้ยังไม่เคยเลือกโหมด → ถามครั้งเดียว (ปิดทุกระบบไว้ = ไม่มีอะไรให้เลือก)
+  const hasWorkMode = isFeatureEnabled('RIDER_ENABLED') || isFeatureEnabled('MERCHANT_ENABLED') || isFeatureEnabled('SERVICES_ENABLED');
+  if (!useWorkMode.getState().known && hasWorkMode) return ['/mode?first=1'];
+  return routesForMode(mode);
 };
 
 /** หน้าที่ต้องเปิดต่อจากแท็บหลัก เรียงตามลำดับ (ว่าง = อยู่หน้าลูกค้า) */

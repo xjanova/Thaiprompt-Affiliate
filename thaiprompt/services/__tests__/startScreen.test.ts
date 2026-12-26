@@ -44,10 +44,27 @@ beforeEach(() => {
 });
 
 describe('หน้าแรกหลังเปิดแอป', () => {
-  it('ลูกค้าทั่วไป / ข้อมูลเสีย = หน้าลูกค้าเหมือนเดิม', async () => {
-    expect(await fresh().takeStartRoutes(1)).toEqual([]);
+  it('เครื่องที่ยังไม่เคยเลือกโหมด / ข้อมูลเสีย = ถามโหมด · โหมดซื้อของ = แท็บหลักเหมือนเดิม', async () => {
+    expect(await fresh().takeStartRoutes(1)).toEqual(['/mode?first=1']);
     mockDisk.set('work_mode_1', '{oops');
+    expect(await fresh().takeStartRoutes(1)).toEqual(['/mode?first=1']);
+    save(1, 'customer');
     expect(await fresh().takeStartRoutes(1)).toEqual([]);
+  });
+
+  it('ถามแล้วไม่เลือก = ไม่ถามซ้ำ และยังจำหน้างานให้เองได้', async () => {
+    const app = fresh();
+    await app.takeStartRoutes(1);
+    app.useWorkMode.getState().asked(1);
+    expect(await fresh().takeStartRoutes(1)).toEqual([]);
+    const later = fresh();
+    await later.useWorkMode.getState().visited(1, 'rider');
+    expect(await fresh().takeStartRoutes(1)).toEqual(['/rider']);
+  });
+
+  it('โหมดช่าง → หน้างานช่าง', async () => {
+    save(1, 'provider');
+    expect(await fresh().takeStartRoutes(1)).toEqual(['/provider']);
   });
 
   it('ร้าน → กระดานออเดอร์ · ไรเดอร์ → หน้างาน · มีงานค้างอยู่ → เปิดงานนั้นเลย', async () => {
@@ -104,6 +121,8 @@ describe('หน้าแรกหลังเปิดแอป', () => {
     save(1, 'rider');
     mockState.features = false;
     expect(await fresh().takeStartRoutes(1)).toEqual([]);
+    // บัญชีที่ยังไม่เคยเลือกก็ไม่ถาม เพราะไม่มีโหมดอื่นให้เลือก
+    expect(await fresh().takeStartRoutes(2)).toEqual([]);
   });
 });
 
@@ -122,6 +141,20 @@ describe('จำโหมดทำงาน', () => {
     useWorkMode.getState().choose(1, 'customer');
     await useWorkMode.getState().visited(1, 'rider');
     expect(await fresh().useWorkMode.getState().loadFor(1)).toBe('customer');
+  });
+
+  it('โหมดที่ใช้ได้จริงจำไว้แม้เลือกโหมดเอง · เปลี่ยนโหมดไปมาไม่หาย · ไม่ปนข้ามบัญชี', async () => {
+    const { useWorkMode } = fresh();
+    useWorkMode.getState().choose(1, 'rider');
+    expect(useWorkMode.getState().ready).toEqual([]);
+    await useWorkMode.getState().visited(1, 'rider');
+    await useWorkMode.getState().visited(1, 'shop');
+    useWorkMode.getState().choose(1, 'customer');
+    const next = fresh().useWorkMode;
+    expect(await next.getState().loadFor(1)).toBe('customer');
+    expect(next.getState().ready).toEqual(['rider', 'shop']);
+    next.getState().choose(2, 'shop');
+    expect(next.getState().ready).toEqual([]);
   });
 
   it('กดเลือกระหว่างที่กำลังอ่านจากเครื่อง = ใช้ค่าที่กด', async () => {
