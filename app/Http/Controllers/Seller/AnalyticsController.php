@@ -119,7 +119,7 @@ class AnalyticsController extends Controller
 
         if (! $store) {
             return redirect()->route('seller.dashboard')
-                ->with('error', 'Store not found.');
+                ->with('error', 'ไม่พบร้านของคุณ กรุณาเปิดร้านก่อน');
         }
 
         $validated = $request->validate([
@@ -150,7 +150,7 @@ class AnalyticsController extends Controller
         $store = VendorStore::currentFor($user);
 
         if (! $store) {
-            return back()->with('error', 'Store not found.');
+            return back()->with('error', 'ไม่พบร้านของคุณ กรุณาเปิดร้านก่อน');
         }
 
         $validated = $request->validate([
@@ -182,7 +182,7 @@ class AnalyticsController extends Controller
         $store = VendorStore::currentFor($user);
 
         if (! $store) {
-            return back()->with('error', 'Store not found.');
+            return back()->with('error', 'ไม่พบร้านของคุณ กรุณาเปิดร้านก่อน');
         }
 
         $endDate = $request->input('end_date', now()->toDateString());
@@ -250,7 +250,7 @@ class AnalyticsController extends Controller
 
         if (! $store) {
             return redirect()->route('seller.dashboard')
-                ->with('error', 'Store not found.');
+                ->with('error', 'ไม่พบร้านของคุณ กรุณาเปิดร้านก่อน');
         }
 
         // Get AI-powered insights
@@ -285,7 +285,7 @@ class AnalyticsController extends Controller
 
         if (! $store) {
             return redirect()->route('seller.dashboard')
-                ->with('error', 'Store not found.');
+                ->with('error', 'ไม่พบร้านของคุณ กรุณาเปิดร้านก่อน');
         }
 
         $rfmSegments = $this->aiService->rfmAnalysis($store);
@@ -307,7 +307,7 @@ class AnalyticsController extends Controller
 
         if (! $store) {
             return redirect()->route('seller.dashboard')
-                ->with('error', 'Store not found.');
+                ->with('error', 'ไม่พบร้านของคุณ กรุณาเปิดร้านก่อน');
         }
 
         $cohorts = $this->aiService->cohortAnalysis($store);
@@ -329,7 +329,7 @@ class AnalyticsController extends Controller
 
         if (! $store) {
             return redirect()->route('seller.dashboard')
-                ->with('error', 'Store not found.');
+                ->with('error', 'ไม่พบร้านของคุณ กรุณาเปิดร้านก่อน');
         }
 
         $products = $this->aiService->productPerformance($store, 30);
