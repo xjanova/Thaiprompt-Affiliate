@@ -8,7 +8,9 @@ use App\Models\PaymentGateway;
 use App\Models\PaymentTransaction;
 use App\Services\Payment\PaymentService;
 use App\Services\Payment\WalletPaymentProvider;
+use App\Services\PaymentGatewayService;
 use App\Services\Shop\ShopPresenter;
+use App\Services\Wallet\WalletSlipAutoApprover;
 use App\Support\Shop\PaymentMethod;
 use Exception;
 use Illuminate\Http\JsonResponse;
@@ -29,6 +31,9 @@ class PaymentApiController extends Controller
 {
     /** วิธีชำระที่แอปใช้กับออเดอร์ร้านค้าที่ค้างจ่ายได้ */
     private const APP_PAYMENT_METHODS = [PaymentMethod::WALLET, PaymentMethod::PROMPTPAY, PaymentMethod::BANK_TRANSFER, PaymentMethod::TPIX];
+
+    /** ยอดต่ำสุดของการโอนธนาคาร (บาท) — เท่ากับหน้าเว็บ */
+    private const BANK_TOPUP_MIN = 100;
 
     /** วิธีเติมเงินที่บิลเก็บข้อมูลจ่ายครบในแถว (QR / บัญชีธนาคาร) → คืนบิลเดิมได้ */
     private const REUSABLE_TOPUP_METHODS = ['promptpay', 'bank_transfer'];
@@ -386,6 +391,16 @@ class PaymentApiController extends Controller
                 ], 409);
             }
 
+            // 🏦 โอนธนาคาร: กติกายอดเดียวกับหน้าฝากเงินบนเว็บ (ยอดต่ำกว่า 100 บาท ธนาคารไม่ส่งข้อความแจ้ง จับคู่เองไม่ได้)
+            if ($request->payment_method === 'bank_transfer') {
+                $errors = (float) $request->amount < self::BANK_TOPUP_MIN
+                    ? ['โอนผ่านธนาคารขั้นต่ำ '.self::BANK_TOPUP_MIN.' บาท']
+                    : \App\Models\WalletSetting::validateDepositAmount((float) $request->amount);
+                if ($errors) {
+                    return response()->json(['success' => false, 'code' => 'AMOUNT_NOT_ALLOWED', 'message' => implode(' ', $errors)], 422);
+                }
+            }
+
             // wallet (ไม่บังคับ) = personal | shop | rider · แอปรุ่นเดิมไม่ส่ง = กระเป๋าส่วนตัว
             $walletType = \App\Support\Wallet\TopupWallet::resolve($user, $request->input('wallet'));
             $existing = $this->reusableTopup($user->id, (float) $request->amount, (string) $request->payment_method, $walletType);
@@ -416,6 +431,11 @@ class PaymentApiController extends Controller
                     ],
                 ]
             );
+
+            // 🏦 บิลโอนธนาคารอยู่ได้เท่าอายุยอดจอง (เท่าบิลบนเว็บ) — ลูกค้าโอนช้ากว่า 30 นาทีก็ยังจับคู่ได้
+            if ($request->payment_method === 'bank_transfer') {
+                $transaction->update(['expired_at' => now()->addMinutes((int) config('smschecker.unique_amount_expiry', 1440))]);
+            }
 
             // ประมวลผล payment
             $result = $this->paymentService->processPayment($transaction, $request->all());
@@ -448,6 +468,96 @@ class PaymentApiController extends Controller
         } finally {
             $lock?->release();
         }
+    }
+
+    /**
+     * บิลโอนธนาคารที่ยังไม่จบของผู้ใช้ — ปิดแอปไปโอนเงินแล้วกลับมาเปิดบิลเดิมต่อได้ (ใหม่สุดก่อน ไม่เกิน 3 ใบ)
+     */
+    public function pendingBankTopups(): JsonResponse
+    {
+        $bills = PaymentTransaction::where('user_id', Auth::id())
+            ->where('type', 'wallet_topup')
+            ->whereIn('status', ['pending', 'processing'])
+            ->where(fn ($q) => $q
+                ->where(fn ($open) => $open->where('payment_method', 'bank_transfer')->where('expired_at', '>', now()))
+                ->orWhere(fn ($slip) => $slip->where('payment_method', PaymentGatewayService::BANK_SLIP_METHOD)->where('created_at', '>', now()->subDays(7))))
+            ->latest('id')
+            ->limit(3)
+            ->get()
+            ->map(fn (PaymentTransaction $bill) => $this->buildPaymentResponse($bill, [
+                'response' => is_array($bill->gateway_response) ? $bill->gateway_response : [],
+            ]))
+            ->values();
+
+        return response()->json(['success' => true, 'data' => $bills]);
+    }
+
+    /**
+     * แนบสลิปกับบิลโอนธนาคารใบเดิม — กติกาและการตรวจชุดเดียวกับหน้าเว็บ
+     */
+    public function attachTopupSlip(Request $request, string $transactionId, PaymentGatewayService $gateway): JsonResponse
+    {
+        $validator = Validator::make($request->all(), [
+            'slip' => 'required|image|mimes:jpeg,png,jpg|max:5120',
+        ], [
+            'slip.required' => 'กรุณาเลือกรูปสลิป',
+            'slip.uploaded' => 'อัปโหลดรูปไม่สำเร็จ กรุณาลองใหม่',
+            'slip.image' => 'ไฟล์สลิปต้องเป็นรูปภาพ',
+            'slip.mimes' => 'รองรับเฉพาะรูป JPG หรือ PNG',
+            'slip.max' => 'รูปสลิปต้องไม่เกิน 5MB',
+        ]);
+        if ($validator->fails()) {
+            return response()->json(['success' => false, 'code' => 'VALIDATION_ERROR', 'message' => $validator->errors()->first(), 'errors' => $validator->errors()], 422);
+        }
+
+        $bill = PaymentTransaction::where('transaction_id', $transactionId)
+            ->where('user_id', Auth::id())
+            ->where('type', 'wallet_topup')
+            ->first();
+        if (! $bill) {
+            return response()->json(['success' => false, 'code' => 'NOT_FOUND', 'message' => 'ไม่พบรายการเติมเงิน'], 404);
+        }
+
+        try {
+            $bill = $gateway->attachSlipToBankBill($bill, $request->file('slip'));
+        } catch (\Throwable $e) {
+            // service โยนข้อความไทยที่แสดงลูกค้าได้ — อย่างอื่นคือ error ของระบบ ห้ามหลุดออกไป
+            $known = preg_match('/\p{Thai}/u', $e->getMessage()) === 1;
+            if (! $known) {
+                Log::error('Attach topup slip failed', ['transaction_id' => $transactionId, 'error' => $e->getMessage()]);
+            }
+
+            return response()->json([
+                'success' => false,
+                'code' => 'SLIP_REJECTED',
+                'message' => $known ? $e->getMessage() : 'บันทึกสลิปไม่สำเร็จ กรุณาลองใหม่อีกครั้ง',
+            ], $known ? 422 : 500);
+        }
+
+        return response()->json([
+            'success' => true,
+            'message' => 'ได้รับสลิปแล้ว ระบบกำลังตรวจสอบ',
+            'data' => $this->buildPaymentResponse($bill->fresh(), []),
+        ]);
+    }
+
+    /**
+     * ผลตรวจสลิปของบิลที่แนบสลิปแล้ว (null = ยังไม่ได้แนบ) · checking = ระบบกำลังตรวจเอง ยังไม่ถึงมือแอดมิน
+     *
+     * @return array{checking: bool, message: string}|null
+     */
+    private function slipState(PaymentTransaction $transaction): ?array
+    {
+        if ($transaction->payment_method !== PaymentGatewayService::BANK_SLIP_METHOD) {
+            return null;
+        }
+        if ($transaction->status === 'failed') {
+            return ['checking' => false, 'message' => 'สลิปนี้ไม่ผ่านการตรวจ'.($transaction->notes ? ': '.$transaction->notes : '')];
+        }
+        $check = data_get($transaction->metadata, 'slip_check');
+        $message = WalletSlipAutoApprover::customerMessage(is_array($check) ? $check : null);
+
+        return ['checking' => $message === null, 'message' => $message ?? 'ระบบกำลังตรวจสลิปกับธนาคาร'];
     }
 
     /**
@@ -580,6 +690,7 @@ class PaymentApiController extends Controller
                     'completed_at' => $transaction->completed_at?->toISOString(),
                     'expired_at' => $transaction->expired_at?->toISOString(),
                     'is_expired' => $transaction->isExpired(),
+                    'slip' => $this->slipState($transaction),
                 ],
             ]);
         } catch (Exception $e) {
@@ -679,6 +790,7 @@ class PaymentApiController extends Controller
             'currency' => $transaction->currency,
             'payment_method' => $transaction->payment_method,
             'expired_at' => $transaction->expired_at?->toISOString(),
+            'slip' => $this->slipState($transaction),
         ];
 
         // เพิ่มข้อมูลเฉพาะตาม payment method

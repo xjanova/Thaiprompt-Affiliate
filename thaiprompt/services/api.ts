@@ -2601,6 +2601,8 @@ export interface PaymentTransaction {
   expires_at?: string;
   /** /payment/{id}/status บอกว่าหมดอายุแล้ว */
   is_expired?: boolean;
+  /** บิลโอนธนาคารที่แนบสลิปแล้ว: checking = ระบบกำลังตรวจเอง · false = ถึงมือแอดมินหรือมีผลแล้ว */
+  slip?: { checking: boolean; message: string } | null;
   // 🪙 เหรียญ TPIX — ใบเสนอยอดดิบจาก server (ใช้ normalizeTpixPayment จาก services/api/tpixApi ก่อนใช้)
   tpix?: unknown;
 }
