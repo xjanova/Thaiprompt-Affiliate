@@ -6,6 +6,8 @@ use App\Http\Controllers\Controller;
 use App\Models\MlmMember;
 use App\Services\BusinessUpgrade;
 use App\Services\GpSplitService;
+use App\Services\IncomePlanAudience;
+use App\Services\IncomePlanRates;
 use App\Services\ManagementTreeService;
 use App\Support\LocalRedirect;
 use Illuminate\Http\JsonResponse;
@@ -37,6 +39,10 @@ class MlmManagementController extends Controller
             'maxLevels' => ManagementTreeService::MAX_LEVELS,
             // สัดส่วนแบ่ง GP ตามค่าตั้งจริง (แสดงอย่างเดียว) — ไม่ hardcode ในหน้า
             'gp' => $gp = app(GpSplitService::class)->config(),
+            // ส่วน CEO เห็นเฉพาะ CEO/แอดมิน คนอื่นเห็นรวมอยู่ในแพลตฟอร์ม · ส่วนผู้ดูแลเขตเห็นทุกคน ตรงกับบทเรียนในห้องเรียน (เจ้าของสั่ง 2026-12-26)
+            'shares' => app(IncomePlanRates::class)->forAudience(
+                app(IncomePlanAudience::class)->of($request->user()) === IncomePlanAudience::LEAD ? IncomePlanAudience::LEAD : IncomePlanAudience::KEYMAN
+            )['gp'],
             // กี่ % ของค่าเที่ยว/ค่าหิ้วที่นำมาแบ่ง และค่าบริหารสายงานทั้ง 20 ชั้นรวมกันได้กี่ %
             'riderFeePool' => GpSplitService::riderFeePercent(),
             'riderFeeManagement' => GpSplitService::riderFeePercent((float) $gp['management_percent']),

@@ -1354,7 +1354,7 @@ return [
                 ['label' => 'สตูดิโอ QR และบาร์โค้ด', 'route' => 'qr-barcode.index', 'description' => 'QR จากสินค้าในร้าน ป้ายตั้งโต๊ะ และป้ายราคา'],
                 ['label' => 'คลัง QR ของฉัน', 'route' => 'qr-barcode.library', 'description' => 'ดูยอดสแกนและเปลี่ยนปลายทาง'],
                 ['label' => 'จำลองรายได้', 'route' => 'user.mlm.income-simulator', 'description' => 'ลองทุกบทบาทด้วยอัตราจริงของระบบ'],
-                ['label' => 'จำลองปันผลสายงาน', 'route' => 'user.mlm.dividend-simulator', 'description' => 'ส่วนแบ่ง GP แต่ละชั้นของทีม'],
+                ['label' => 'จำลองปันผล', 'route' => 'user.mlm.dividend-simulator', 'description' => 'หนึ่งออเดอร์แบ่ง GP ค่าส่ง ค่าหิ้ว และ PV ให้ใครเท่าไร'],
             ],
         ],
 

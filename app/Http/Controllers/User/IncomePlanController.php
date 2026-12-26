@@ -5,6 +5,7 @@ namespace App\Http\Controllers\User;
 use App\Http\Controllers\Controller;
 use App\Models\MlmMember;
 use App\Services\ConsumerTreeReadService;
+use App\Services\IncomePlanAudience;
 use App\Services\IncomePlanRates;
 use App\Services\ManagementTreeService;
 use Illuminate\Http\JsonResponse;
@@ -14,27 +15,47 @@ use Illuminate\View\View;
 /**
  * หน้าจำลองรายได้และหน้าจำลองปันผลสายงาน
  *
- * คำนวณในเบราว์เซอร์จากอัตราจริงของระบบ (IncomePlanRates) ไม่แตะเงินและไม่บันทึกอะไรลงฐานข้อมูล
+ * คำนวณในเบราว์เซอร์จากอัตราจริงของระบบ (IncomePlanRates) ตามสิทธิ์ของผู้ดู (IncomePlanAudience) ไม่แตะเงินและไม่บันทึกอะไรลงฐานข้อมูล
  */
 class IncomePlanController extends Controller
 {
+    public function __construct(
+        private readonly IncomePlanRates $rates,
+        private readonly IncomePlanAudience $audience,
+    ) {}
+
     /**
-     * จำลองรายได้ทุกบทบาทในหน้าเดียว
+     * จำลองรายได้ทุกบทบาทในหน้าเดียว (บทบาทผู้จัดการเขตเห็นเฉพาะคีย์แมนขึ้นไป)
      */
-    public function income(IncomePlanRates $rates): View
+    public function income(Request $request): View
     {
-        return view('user.mlm.income-simulator', ['rates' => $rates->all()]);
+        return view('user.mlm.income-simulator', $this->audienceData($request));
     }
 
     /**
-     * จำลองปันผลสายงาน — บิลเดียวแบ่งอย่างไร และทั้งทีมในหนึ่งเดือน
+     * จำลองปันผล — หนึ่งออเดอร์เงินไปหาใครบ้าง และทั้งเดือนได้เท่าไร
      */
-    public function dividend(Request $request, IncomePlanRates $rates): View
+    public function dividend(Request $request): View
     {
-        return view('user.mlm.dividend-simulator', [
-            'rates' => $rates->all(),
+        return view('user.mlm.dividend-simulator', $this->audienceData($request) + [
             'hasTeam' => MlmMember::where('user_id', $request->user()->id)->exists(),
         ]);
+    }
+
+    /**
+     * อัตราเท่าที่ผู้ใช้มีสิทธิ์เห็น · ?as=member|keyman ให้คนสิทธิ์สูงกว่าดูว่าคนอื่นเห็นอะไร
+     *
+     * @return array{rates: array<string, array<string, mixed>>, viewAs: string, viewChoices: array<int, string>}
+     */
+    private function audienceData(Request $request): array
+    {
+        $viewAs = $this->audience->viewing($request->user(), $request->query('as'));
+
+        return [
+            'rates' => $this->rates->forAudience($viewAs),
+            'viewAs' => $viewAs,
+            'viewChoices' => $this->audience->choices($request->user()),
+        ];
     }
 
     /**

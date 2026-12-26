@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\User;
 
+use App\Models\GpSplitPayout;
 use App\Models\MlmGlobalSetting;
 use App\Models\MlmMember;
 use App\Models\MlmPlan;
@@ -10,9 +11,12 @@ use App\Models\User;
 use App\Models\WalletSetting;
 use App\Services\DeliveryFeeCalculator;
 use App\Services\GpSplitService;
+use App\Services\IncomePlanAudience;
 use App\Services\IncomePlanRates;
 use App\Services\Pricing\PricingEngine;
+use App\Services\Seller\SellerProductService;
 use App\Services\Wallet\WithdrawalTaxService;
+use App\Services\ZoneMapService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -43,6 +47,8 @@ class IncomePlanTest extends TestCase
                 'group' => 'withdrawal', 'label' => $key, 'is_active' => 1, 'created_at' => now(), 'updated_at' => now(),
             ]);
         }
+        // CI สร้างฐานจาก schema dump ที่มีแต่โครงตาราง จึงไม่มีแถวที่ migration ใส่ไว้ — ตั้งวันเริ่มแบ่งค่าส่งเอง
+        Setting::set(GpSplitService::KEY_RIDER_FEE_SINCE, now()->subMinute()->toDateTimeString(), 'string', 'gp_split');
         Cache::flush();
     }
 
@@ -67,7 +73,7 @@ class IncomePlanTest extends TestCase
     }
 
     /** เรียกเครื่องคำนวณตัวจริงของหน้าเว็บผ่าน node แล้วคืนผลเป็น array */
-    private function js(string $expression): mixed
+    private function js(string $expression, ?array $rates = null): mixed
     {
         $node = (new ExecutableFinder)->find('node');
         if (! $node) {
@@ -78,7 +84,7 @@ class IncomePlanTest extends TestCase
         $script = "require('vm').runInThisContext(require('fs').readFileSync(process.argv[1], 'utf8'));"
             .'const p = globalThis.NvmPlan, r = JSON.parse(process.argv[2]);'
             .'process.stdout.write(JSON.stringify('.$expression.'));';
-        $process = new Process([$node, '-e', $script, public_path('theme-nova/member/income-plan.js'), json_encode($this->rates())]);
+        $process = new Process([$node, '-e', $script, public_path('theme-nova/member/income-plan.js'), json_encode($rates ?? $this->rates())]);
         $process->mustRun();
 
         return json_decode($process->getOutput(), true);
@@ -117,14 +123,158 @@ class IncomePlanTest extends TestCase
         $this->assertSame(40.0, $after['gp']['team']);
     }
 
-    public function test_gp_rates_never_reveal_the_company_internal_share(): void
+    public function test_each_audience_gets_only_the_shares_it_may_see(): void
     {
-        $gp = $this->rates()['gp'];
+        $gp = fn (string $audience) => app(IncomePlanRates::class)->forAudience($audience)['gp'];
 
-        $this->assertSame(['enabled', 'system', 'zone', 'team', 'levels'], array_keys($gp));
-        $this->assertSame([30.0, 20.0, 50.0], [$gp['system'], $gp['zone'], $gp['team']]);
-        $this->assertCount(GpSplitService::MAX_LEVELS, $gp['levels']);
-        $this->assertEqualsWithDelta(100, array_sum(array_column($gp['levels'], 'share')), 0.001);
+        $member = $gp(IncomePlanAudience::MEMBER);
+        $this->assertEqualsCanonicalizing(['enabled', 'team', 'system', 'levels'], array_keys($member));
+        $this->assertSame([50.0, 50.0], [$member['team'], $member['system']]);
+
+        $keyman = $gp(IncomePlanAudience::KEYMAN);
+        $this->assertEqualsCanonicalizing(['enabled', 'team', 'zone', 'system', 'levels'], array_keys($keyman));
+        $this->assertSame([20.0, 30.0], [$keyman['zone'], $keyman['system']]);
+
+        $lead = $gp(IncomePlanAudience::LEAD);
+        $this->assertSame([50.0, 20.0, 10.0, 20.0], [$lead['team'], $lead['zone'], $lead['lead'], $lead['system']]);
+
+        $this->assertCount(GpSplitService::MAX_LEVELS, $member['levels']);
+        $this->assertEqualsWithDelta(100, array_sum(array_column($member['levels'], 'share')), 0.001);
+    }
+
+    public function test_pages_hide_zone_and_ceo_shares_from_people_without_the_right(): void
+    {
+        [$claimedOnly, $keyman, $ceo] = [$this->user(), $this->user(), $this->user()];
+        $admin = User::factory()->create(['role' => 'admin']);
+        Setting::set(GpSplitService::KEY_KEYMEN_USER_IDS, json_encode([$keyman->id]));
+        Setting::set(GpSplitService::KEY_CEO_USER_ID, $ceo->id);
+        // เปิดให้ทุกคนจองเขตได้ ไม่ได้แปลว่าทุกคนมีสิทธิ์เห็นส่วนแบ่งผู้จัดการเขต
+        Setting::set(ZoneMapService::KEY_OPEN_TO_ALL, '1');
+
+        // [ผู้ใช้, ?as=, เห็นส่วนผู้จัดการเขต, เห็นส่วน CEO]
+        $cases = [
+            [$claimedOnly, null, false, false],
+            [$claimedOnly, 'keyman', false, false],
+            [$claimedOnly, 'lead', false, false],
+            [$keyman, null, true, false],
+            [$keyman, 'lead', true, false],
+            [$keyman, 'member', false, false],
+            [$ceo, null, true, true],
+            [$ceo, 'keyman', true, false],
+            [$admin, null, true, true],
+        ];
+
+        foreach ($cases as $i => [$user, $as, $zone, $lead]) {
+            foreach (['user.mlm.dividend-simulator', 'user.mlm.income-simulator'] as $route) {
+                $where = "แถว {$i} {$route}";
+                $response = $this->actingAs($user)->get(route($route, array_filter(['as' => $as])))->assertOk();
+                $gp = $response->viewData('rates')['gp'];
+                $this->assertSame([$zone, $lead], [isset($gp['zone']), isset($gp['lead'])], $where);
+
+                // เนื้อหาของหน้านี้เท่านั้น ไม่รวมเมนูของเปลือกหน้าและแถบเลือกมุมมองของคนที่มีสิทธิ์สูงกว่า
+                $this->assertSame(1, preg_match('/<div class="nvm-stack nvm-pl".*<button type="button" class="nvm-pl-dock"/s', $response->getContent(), $body), $where);
+                $html = preg_replace('/<nav class="nvm-pl-as".*?<\/nav>/s', '', $body[0]);
+                $this->assertSame($zone, preg_match('/ผู้จัดการเขต|คีย์แมน/u', $html) === 1, $where);
+                if (! $lead) {
+                    $this->assertStringNotContainsString('CEO', $html, $where);
+                }
+                $this->assertStringContainsString('ไรเดอร์', $html, $where);
+            }
+        }
+
+        $this->actingAs($ceo)->get(route('user.mlm.dividend-simulator'))->assertSee('CEO และภาพรวมทั้งระบบ');
+
+        // ลิงก์จากบทเรียนผู้จัดการเขต: คนที่ยังไม่มีสิทธิ์ได้คำอธิบายแทนหน้าที่ไม่ตรงกับปุ่ม
+        $notice = 'แบบจำลองของผู้จัดการเขตเปิดให้ผู้ที่บริษัทอนุมัติแล้ว';
+        $this->actingAs($claimedOnly)->get(route('user.mlm.income-simulator', ['role' => 'zone']))->assertOk()->assertSee($notice);
+        $this->actingAs($keyman)->get(route('user.mlm.income-simulator', ['role' => 'zone']))->assertOk()->assertDontSee($notice);
+
+        // ผังผู้บริหาร: ทุกคนเห็นส่วนผู้ดูแลเขต (ตรงกับบทเรียน) แต่ส่วน CEO เห็นเฉพาะ CEO/แอดมิน
+        foreach ([[$claimedOnly, false], [$keyman, false], [$ceo, true]] as [$user, $seesCeo]) {
+            $this->member($user);
+            $page = $this->actingAs($user)->get(route('user.mlm.management'))->assertOk()->assertSee('ผู้ดูแลเขตของร้าน');
+            $seesCeo ? $page->assertSee('</i>CEO', false) : $page->assertSee('แพลตฟอร์ม 30%')->assertDontSee('</i>CEO', false);
+        }
+    }
+
+    /** สูตรแบ่งค่าส่งใน JS ต้องได้เลขเดียวกับตัวที่จ่ายจริง และรวมทุกก้อนเท่าค่าส่งพอดี ไม่ว่าดูด้วยสิทธิ์ไหน */
+    public function test_trip_split_matches_the_engine_that_pays_and_keeps_every_satang(): void
+    {
+        $service = app(GpSplitService::class);
+        [$ceo, $manager] = [$this->user(), $this->user()];
+        $config = ['ceo_user_id' => $ceo->id] + $service->config();
+        $zone = ['amp_code' => null, 'label' => null, 'user_id' => $manager->id, 'problem' => null];
+        $delivery = app(DeliveryFeeCalculator::class);
+        $fees = [20, 25, 33, 57.5, 99.99, 100, 340];
+
+        foreach (IncomePlanAudience::ALL as $audience) {
+            $rates = app(IncomePlanRates::class)->forAudience($audience);
+            $this->assertTrue($rates['trip']['enabled']);
+            $out = $this->js(json_encode($fees).'.map(f => p.splitTrip(r, f))', $rates);
+
+            foreach ($fees as $i => $fee) {
+                $split = $delivery->split($fee);
+                $pool = intdiv((int) round($split['platform_fee'] * 100) * GpSplitService::RIDER_FEE_POOL_PERCENT, 100) / 100;
+                $paid = collect($service->planForBuyer(null, $pool, $config, $zone))->pluck('amount', 'role');
+                $where = "{$audience} ค่าส่ง {$fee}";
+
+                $this->assertEqualsWithDelta($split['rider_earnings'], $out[$i]['rider'], 0.0001, $where);
+                $this->assertEqualsWithDelta($pool, $out[$i]['pool'], 0.0001, $where);
+                $this->assertEqualsWithDelta($audience === IncomePlanAudience::MEMBER ? 0 : (float) $paid[GpSplitPayout::ROLE_KEYMAN], $out[$i]['zone'], 0.0001, $where);
+                $this->assertEqualsWithDelta($audience === IncomePlanAudience::LEAD ? (float) $paid[GpSplitPayout::ROLE_CEO] : 0, $out[$i]['lead'], 0.0001, $where);
+                $this->assertEqualsWithDelta($fee, $out[$i]['rider'] + $out[$i]['team'] + $out[$i]['zone'] + $out[$i]['lead'] + $out[$i]['system'], 0.0001, $where);
+            }
+        }
+
+        // กติกาเจ้าของ: ค่าส่ง 100 = ไรเดอร์ 80 · แพลตฟอร์ม 12 · CEO 1 · คีย์แมน 2 · 20 ชั้น 5
+        $lead = fn () => app(IncomePlanRates::class)->forAudience(IncomePlanAudience::LEAD);
+        $hundred = $this->js('p.splitTrip(r, 100)', $lead());
+        $this->assertEquals([80, 12, 1, 2, 5], [$hundred['rider'], $hundred['system'], $hundred['lead'], $hundred['zone'], $hundred['team']]);
+
+        // ยังไม่เปิดแบ่งค่าส่ง → ส่วนที่หักอยู่กับแพลตฟอร์มทั้งก้อน
+        Setting::where('key', GpSplitService::KEY_RIDER_FEE_SINCE)->delete();
+        Cache::flush();
+        $off = $this->js('p.splitTrip(r, 100)', $lead());
+        $this->assertEquals([80, 20, 0], [$off['rider'], $off['system'], $off['team']]);
+    }
+
+    /** ออเดอร์ตัวอย่าง: เงินเข้าต้องเท่าเงินออก และแต่ละประเภทมีเฉพาะก้อนที่เกิดจริง */
+    public function test_order_flow_is_balanced_for_every_order_kind(): void
+    {
+        $rates = app(IncomePlanRates::class)->forAudience(IncomePlanAudience::LEAD);
+        $rates['shop']['packages'][0]['rate'] = 10.0; // ฐานข้อมูลทดสอบไม่มีแพ็กเกจร้าน
+        $base = ['pkg' => $rates['shop']['packages'][0]['slug'], 'firstMonth' => false, 'price' => 333.33, 'promo' => 3, 'pv' => 47, 'rider' => true, 'km' => 4.5, 'fee' => 35];
+        $flow = fn (array $order) => $this->js('p.orderFlow(r, '.json_encode($order + $base).')', $rates);
+
+        foreach (['online' => ['gp', 'pv', 'trip'], 'fresh' => ['gp', 'trip'], 'errand' => ['errand', 'trip']] as $kind => $expected) {
+            $out = $flow(['kind' => $kind]);
+            $this->assertEqualsCanonicalizing($expected, array_keys(array_filter($out['from'])), $kind);
+            $this->assertEqualsWithDelta(array_sum($out['from']), array_sum($out['to']), 0.0001, $kind);
+            $this->assertCount(GpSplitService::MAX_LEVELS, $out['levels']);
+        }
+
+        // เดือนแรก GP 0% ยังมีส่วนแบ่งจากค่าส่ง · โปรมากกว่า GP ต้องไม่ติดลบ
+        $free = $flow(['kind' => 'fresh', 'firstMonth' => true]);
+        $this->assertEquals(0, $free['from']['gp']);
+        $this->assertGreaterThan(0, $free['to']['team']);
+        $this->assertEquals(0, $flow(['kind' => 'fresh', 'promo' => 9999])['from']['gp']);
+
+        // PV ไม่เกินเพดานที่ร้านตั้งได้จริง เงินร้านจึงไม่ติดลบแม้ราคาต่ำหรือเลื่อน PV สุด
+        foreach ([[20, 30], [20, 300], [333.33, 500], [0, 50]] as [$price, $pv]) {
+            $out = $flow(['kind' => 'online', 'price' => $price, 'pv' => $pv]);
+            $this->assertEqualsWithDelta(SellerProductService::maxSellerPv($price), $out['pv'], 0.0001);
+            $this->assertEqualsWithDelta($price - $out['pv'], $out['shopGets'], 0.0051);
+        }
+
+        // แอดมินปิดการแบ่ง = ไม่มีใครได้ส่วนแบ่ง ทั้ง GP และค่าส่ง
+        $off = $rates;
+        $off['gp']['enabled'] = $off['trip']['enabled'] = false;
+        $out = $this->js('p.orderFlow(r, '.json_encode(['kind' => 'online'] + $base).')', $off);
+        $this->assertEquals([0, 0, 0], [$out['to']['team'], $out['to']['zone'], $out['to']['lead']]);
+        $this->assertEqualsWithDelta(array_sum($out['from']), array_sum($out['to']), 0.0001);
+
+        // ช่องว่างทุกช่องต้องไม่ทำให้แผนภาพพัง
+        $this->assertEquals(62, $this->js("p.flowPaths(p.orderFlow(r, {kind: 'online', price: '', km: null}), [], [], 62)", $rates)['height']);
     }
 
     public function test_calculator_matches_the_rider_fee_and_withdrawal_engines(): void
