@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\Admin;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\Admin\AdminUserResource;
 use App\Models\User;
+use App\Services\Security\OwnerConfirmationService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
@@ -266,8 +267,13 @@ class AuthController extends Controller
             $tokenName .= ' ('.\Illuminate\Support\Str::limit($deviceName, 24, '').')';
         }
 
+        // 🔒 รหัสผ่านที่รีเซ็ตผ่านอีเมลซึ่งเพิ่งเพิ่มได้ ยังไม่พิสูจน์ตัวเจ้าของ (เหมือนแอปสมาชิก) เว้นแต่ใช้ 2FA อยู่ก่อนแล้ว
+        $confirm = app(OwnerConfirmationService::class);
+        $proven = $confirm->provesOwner($user, OwnerConfirmationService::PASSWORD)
+            || ! $confirm->needed($user, OwnerConfirmationService::ADMIN_PAIR);
+
         // ออก token พร้อม ability 'admin'
-        return $user->createToken($tokenName, ['admin'])->plainTextToken;
+        return $user->createToken($tokenName, OwnerConfirmationService::tokenAbilities($proven, ['admin']))->plainTextToken;
     }
 
     private function challengeKey(string $token): string

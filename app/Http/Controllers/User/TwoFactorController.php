@@ -3,12 +3,16 @@
 namespace App\Http\Controllers\User;
 
 use App\Http\Controllers\Controller;
+use App\Services\Security\AccountSecurityNotice;
+use App\Services\Security\OwnerConfirmationService;
 use App\Services\TwoFactorService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 
 class TwoFactorController extends Controller
 {
+    private const CONFIRM_FIRST = 'ยืนยันตัวเจ้าของบัญชีก่อนเปิด 2FA';
+
     protected TwoFactorService $twoFactorService;
 
     public function __construct(TwoFactorService $twoFactorService)
@@ -23,8 +27,9 @@ class TwoFactorController extends Controller
     {
         $user = Auth::user();
         $status = $this->twoFactorService->getStatus($user);
+        $confirmUrl = $this->ownerUnconfirmed() ? $this->ownerConfirmUrl() : null;
 
-        return view('user.two-factor.setup', compact('status'));
+        return view('user.two-factor.setup', compact('status', 'confirmUrl'));
     }
 
     /**
@@ -45,8 +50,14 @@ class TwoFactorController extends Controller
             'code' => ['required_if:preferred_method,authenticator', 'nullable', 'string', 'size:6'],
         ]);
 
+        // 🔒 (2026-12-25) เปิดครั้งแรก: แค่ล็อกอินค้างอยู่ไม่พอ คนที่เปิดก่อนจะกันเจ้าของจริงออกจากเงินได้
+        if ($this->ownerUnconfirmed()) {
+            return redirect()->to($this->ownerConfirmUrl())->with('info', self::CONFIRM_FIRST);
+        }
+
         $user = Auth::user();
         $preferredMethod = $request->input('preferred_method');
+        $firstTime = ! $this->twoFactorService->getStatus($user)['enabled'];
 
         // สำหรับ Google Authenticator ต้องยืนยันรหัสก่อนเปิดใช้งาน
         if ($preferredMethod === 'authenticator') {
@@ -62,6 +73,11 @@ class TwoFactorController extends Controller
 
         if (! $result['success']) {
             return redirect()->back()->with('error', $result['message']);
+        }
+
+        app(OwnerConfirmationService::class)->takeGrant($user, OwnerConfirmationService::TWO_FACTOR);
+        if ($firstTime) {
+            app(AccountSecurityNotice::class)->send($user, 'เปิด 2FA แล้ว', 'มีการเปิดความปลอดภัย 2 ชั้น (2FA) ของบัญชีคุณ');
         }
 
         // แสดง recovery codes ครั้งเดียวผ่าน session flash
@@ -85,6 +101,10 @@ class TwoFactorController extends Controller
             return response()->json(['success' => false, 'message' => 'เปิดใช้ 2FA อยู่แล้ว ถ้าต้องการเปลี่ยนแอป ให้ปิด 2FA ก่อนแล้วตั้งค่าใหม่'], 409);
         }
 
+        if ($this->ownerUnconfirmed()) {
+            return $this->ownerConfirmJson();
+        }
+
         $result = $this->twoFactorService->generateAuthenticatorSetup($user);
 
         return response()->json($result);
@@ -98,6 +118,11 @@ class TwoFactorController extends Controller
         $request->validate([
             'code' => ['required', 'string', 'size:6'],
         ]);
+
+        // ยืนยันตัวไว้นานเกินเวลา: บอกตั้งแต่ตอนตรวจรหัส ก่อนส่งฟอร์มเปิดใช้
+        if ($this->ownerUnconfirmed()) {
+            return $this->ownerConfirmJson();
+        }
 
         $user = Auth::user();
         $result = $this->twoFactorService->verifySetupCode($user, $request->input('code'));
@@ -306,6 +331,30 @@ class TwoFactorController extends Controller
         }
 
         return redirect()->to($verifyUrl)->with('info', $message);
+    }
+
+    /** กำลังจะเปิด 2FA ครั้งแรก แต่ยังไม่ได้ยืนยันตัวเจ้าของ (หรือยืนยันไว้นานเกินเวลา) */
+    private function ownerUnconfirmed(): bool
+    {
+        $confirm = app(OwnerConfirmationService::class);
+
+        return $confirm->needed(Auth::user(), OwnerConfirmationService::TWO_FACTOR)
+            && ! $confirm->hasGrant(Auth::user(), OwnerConfirmationService::TWO_FACTOR);
+    }
+
+    private function ownerConfirmUrl(): string
+    {
+        return route('account.confirm', OwnerConfirmationService::TWO_FACTOR);
+    }
+
+    private function ownerConfirmJson(): \Illuminate\Http\JsonResponse
+    {
+        return response()->json([
+            'success' => false,
+            'code' => 'OWNER_CONFIRM_REQUIRED',
+            'message' => self::CONFIRM_FIRST,
+            'confirm_url' => $this->ownerConfirmUrl(),
+        ], 403);
     }
 
     /**

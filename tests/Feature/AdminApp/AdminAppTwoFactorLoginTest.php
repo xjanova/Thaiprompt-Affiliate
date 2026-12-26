@@ -102,4 +102,28 @@ class AdminAppTwoFactorLoginTest extends TestCase
         $this->verify($challenge, $otp)->assertTooManyRequests();
         $this->assertSame(0, PersonalAccessToken::count());
     }
+
+    /** เข้าด้วยรหัสผ่านขณะอีเมลเพิ่งเพิ่ม ยังไม่พิสูจน์ตัวเจ้าของ (PIN แรกที่ตั้งจากแอปต้องรอ) — ใช้ 2FA อยู่ก่อนแล้วไม่ต้องรอ */
+    public function test_password_sign_in_marks_the_token_until_the_owner_is_proven(): void
+    {
+        $abilities = function (array $attrs): array {
+            $admin = User::factory()->create(['role' => 'admin', 'password' => Hash::make(self::PASSWORD)]);
+            $admin->forceFill($attrs + ['created_at' => now()->subMonth()])->save();
+            $token = $this->postJson('/api/admin/auth/login', ['email' => $admin->email, 'password' => self::PASSWORD, 'device_id' => 'device-abcdef123456'])
+                ->assertOk()->json('data.token');
+
+            return PersonalAccessToken::findToken($token)->abilities;
+        };
+
+        $this->assertSame(['admin'], $abilities([]));
+        $this->assertSame(['admin', 'first-pin-wait'], $abilities(['email_added_at' => now()->subHour()]));
+
+        $settings = $this->adminWithTwoFactor();
+        $settings->user->forceFill(['created_at' => now()->subMonth(), 'email_added_at' => now()->subHour()])->save();
+        foreach ([[now()->subHour(), ['admin', 'first-pin-wait']], [now()->subWeek(), ['admin']]] as [$enabledAt, $expected]) {
+            $settings->forceFill(['recovery_codes_generated_at' => $enabledAt])->save();
+            $token = $this->verify($this->challengeFor($settings), $this->otp($settings))->assertOk()->json('data.token');
+            $this->assertSame($expected, PersonalAccessToken::findToken($token)->abilities);
+        }
+    }
 }

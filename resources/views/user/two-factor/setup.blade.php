@@ -2,6 +2,7 @@
     ตั้งค่าการยืนยันตัวตน 2 ชั้น (ธีมโนวาเต็ม)
     - ยังไม่เปิด: 3 ขั้น ดาวน์โหลดแอป → สร้าง QR → ใส่รหัส
       ตรวจรหัสผ่าน fetch ก่อนส่งฟอร์ม — ถ้าส่งฟอร์มตรงแล้วรหัสผิด หน้าโหลดใหม่ QR หาย กดสร้างใหม่ = secret ใหม่ รายการในแอปที่สแกนไปแล้วใช้ไม่ได้
+      บัญชีที่มีวิธียืนยันตัวต้องผ่านหน้ายืนยันตัวก่อนสร้าง QR ($confirmUrl — OwnerConfirmationService::TWO_FACTOR)
     - เปิดแล้ว: สรุปสถานะ · รหัสกู้คืน · อุปกรณ์ที่เชื่อถือ · ปิด 2FA
     ปิด 2FA / สร้างรหัสกู้คืนใหม่ ต้องยืนยันรหัสปัจจุบันก่อน (TwoFactorController::requireFreshVerification พาไปหน้ายืนยันเอง)
 --}}
@@ -229,9 +230,14 @@
                             <span x-show="! qr"><svg class="nvm-ico"><use href="#nvm-i-qr"/></svg></span>
                         </div>
                         <div class="nvm-2fa-qr__side">
-                            <button type="button" class="nvm-btn nvm-btn--gold nvm-btn--sm" x-show="! qr" @click="generate()" :disabled="loading">
-                                <svg class="nvm-ico"><use href="#nvm-i-qr"/></svg><span x-text="loading ? 'กำลังสร้าง…' : 'สร้าง QR Code'">สร้าง QR Code</span>
-                            </button>
+                            @if($confirmUrl)
+                                <a class="nvm-btn nvm-btn--gold nvm-btn--sm" href="{{ $confirmUrl }}"><svg class="nvm-ico"><use href="#nvm-i-lock"/></svg>ยืนยันตัวก่อนสร้าง QR</a>
+                                <span class="nvm-help">กันคนอื่นที่ใช้เครื่องนี้เปิด 2FA แทนคุณ แล้วคุณถอนเงินเองไม่ได้</span>
+                            @else
+                                <button type="button" class="nvm-btn nvm-btn--gold nvm-btn--sm" x-show="! qr" @click="generate()" :disabled="loading">
+                                    <svg class="nvm-ico"><use href="#nvm-i-qr"/></svg><span x-text="loading ? 'กำลังสร้าง…' : 'สร้าง QR Code'">สร้าง QR Code</span>
+                                </button>
+                            @endif
                             <template x-if="secret">
                                 <div class="nvm-field">
                                     <span class="nvm-label">คีย์สำหรับใส่เอง</span>
@@ -314,6 +320,7 @@
                     try {
                         var res = await fetch(@js(route('user.two-factor.generate-authenticator')), { headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' } });
                         var data = await res.json().catch(function () { return null; });
+                        if (data && data.confirm_url) { window.location.href = data.confirm_url; return; }
                         if (res.ok && data && data.success) { this.qr = data.qr_code_svg; this.secret = data.secret; this.$nextTick(function () { document.getElementById('nvm-2fa-code').focus(); }); return; }
                         this.qrErr = errText(res, data, 'สร้าง QR ไม่สำเร็จ ลองใหม่อีกครั้ง');
                     } catch (e) {
@@ -330,6 +337,7 @@
                             body: JSON.stringify({ code: this.code }),
                         });
                         var data = await res.json().catch(function () { return null; });
+                        if (data && data.confirm_url) { window.location.href = data.confirm_url; return; }
                         if (res.ok && data && data.success) { this.ok = true; form.submit(); return; }
                         this.msg = res.status === 422 && data && data.errors ? 'กรอกรหัสให้ครบ 6 หลัก' : errText(res, data, 'รหัสไม่ถูกต้อง ลองรหัสใหม่จากแอป');
                         this.code = '';
