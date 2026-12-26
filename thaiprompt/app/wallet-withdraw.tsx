@@ -18,6 +18,8 @@
  *   - ลบบัญชี → ถามยืนยันพร้อม PIN → POST /wallet/bank-accounts/{id}/delete
  *     (มีคำขอถอนค้าง = 409 IN_USE · PIN ผิด = บอกจำนวนครั้งที่เหลือ · ลบบัญชีหลัก = server ตั้งบัญชีอื่นเป็นหลักให้)
  *
+ *   - เลือกว่าบัญชีใช้กับกระเป๋าไหน → ยืนยันด้วย PIN → POST /wallet/bank-accounts/{id}/wallets
+ *
  * หน้าตา: การ์ดยอดเงินน้ำเงินแบบบัตรโลหะ · บัญชีรับเงินเป็นแถวในการ์ดเดียว (เลือกแบบวิทยุ)
  *         ตัวเลขถอนตัวใหญ่ · ฟอร์ม PIN/บัญชีเป็นการ์ดขาวหัวไอคอน · ธนาคารเลือกเป็นแถว
  */
@@ -38,9 +40,11 @@ import * as ImagePicker from 'expo-image-picker';
 import { guardKycRequired } from '@/services/ekyc/kycGate';
 import { useAuthStore } from '@/stores/authStore';
 import {
+  accountWallets,
   addPayoutAccount,
   cancelWithdrawal,
   deletePayoutAccount,
+  getPayoutAccounts,
   getWithdrawInfo,
   getWithdrawals,
   normalizeWithdrawPreview,
@@ -49,6 +53,7 @@ import {
   toOwnWallet,
   type OwnWallet,
   setDefaultPayoutAccount,
+  setPayoutAccountWallets,
   setWalletPin,
   uploadPayoutAccountProof,
   withdraw,
@@ -78,6 +83,7 @@ import {
 } from '@/components/ui';
 import { WEB_PROFILE_PATH } from '@/utils/accountEmail';
 import { IconTile, MoneyInput, MoneyText, NavyCard, type TileTone } from '@/components/wallet/WalletKit';
+import { AccountWalletsPicker, PICK_WALLET_ERROR } from '@/components/wallet/AccountWallets';
 import { TaxPolicyCard, TaxSplitLines, WithdrawAmounts } from '@/components/wallet/WithdrawTax';
 import {
   exceedsBalance,
@@ -313,11 +319,17 @@ const PinSetupCard = ({ onDone }: { onDone: () => void }) => {
 
 const AddAccountCard = ({
   banks,
+  wallet,
+  pickWallets,
   onDone,
   onCancel,
 }: {
   /** ชื่อธนาคารที่เลือกได้ (มาจาก server) */
   banks: string[];
+  /** กระเป๋าที่เปิดอยู่ */
+  wallet: OwnWallet;
+  /** มีหลายกระเป๋า = ให้เลือกว่าบัญชีใช้กับใบไหน */
+  pickWallets: boolean;
   onDone: (created?: PayoutAccount) => void;
   onCancel?: () => void;
 }) => {
@@ -326,6 +338,7 @@ const AddAccountCard = ({
   const [bankName, setBankName] = useState('');
   const [accountName, setAccountName] = useState('');
   const [accountNumber, setAccountNumber] = useState('');
+  const [walletTypes, setWalletTypes] = useState<OwnWallet[] | null>(null);
   const [pin, setPin] = useState('');
   const [error, setError] = useState<string | null>(null);
 
@@ -344,6 +357,10 @@ const AddAccountCard = ({
       setError(type === 'promptpay' ? 'กรอกเบอร์โทรหรือเลขบัตรประชาชนที่ผูก PromptPay' : 'เลขบัญชีไม่ถูกต้อง');
       return;
     }
+    if (walletTypes?.length === 0) {
+      setError(PICK_WALLET_ERROR);
+      return;
+    }
     if (pin.length !== 6) {
       setError('กรอก PIN 6 หลักเพื่อยืนยัน');
       return;
@@ -353,6 +370,7 @@ const AddAccountCard = ({
       account_name: accountName.trim(),
       account_number: digits,
       ...(type === 'bank_transfer' ? { bank_name: bankName } : {}),
+      ...(walletTypes ? { wallet_types: walletTypes } : {}),
       pin,
     });
     if (result.success) {
@@ -422,6 +440,7 @@ const AddAccountCard = ({
         keyboardType="number-pad"
         placeholder={type === 'promptpay' ? '08x-xxx-xxxx' : 'xxx-x-xxxxx-x'}
       />
+      {pickWallets && <AccountWalletsPicker value={walletTypes} current={wallet} onChange={setWalletTypes} />}
       <Field label="PIN กระเป๋าเงิน" icon="lock" value={pin} onChangeText={(t) => setPin(onlyDigits(t, 6))} keyboardType="number-pad" secureTextEntry maxLength={6} placeholder="••••••" />
 
       {!!error && <ErrorNote text={error} />}
@@ -447,6 +466,8 @@ export default function WalletWithdrawScreen() {
   const walletRef = useRef(wallet);
 
   const [info, setInfo] = useState<WithdrawInfo | null>(null);
+  /** บัญชีที่ผูกไว้กับกระเป๋าใบอื่น — ถอนจากใบนี้ยังไม่ได้ แต่เปิดให้ใช้ได้ (เพิ่มซ้ำ = DUPLICATE_ACCOUNT) */
+  const [otherAccounts, setOtherAccounts] = useState<PayoutAccount[]>([]);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -473,6 +494,11 @@ export default function WalletWithdrawScreen() {
   const [removeTarget, setRemoveTarget] = useState<PayoutAccount | null>(null);
   const [removePin, setRemovePin] = useState('');
   const [removeError, setRemoveError] = useState<string | null>(null);
+  // เลือกกระเป๋าที่ใช้บัญชีนี้ (ยืนยันด้วย PIN)
+  const [walletsTarget, setWalletsTarget] = useState<PayoutAccount | null>(null);
+  const [walletsPick, setWalletsPick] = useState<OwnWallet[] | null>(null);
+  const [walletsPin, setWalletsPin] = useState('');
+  const [walletsError, setWalletsError] = useState<string | null>(null);
   /** กันกดตั้งบัญชีหลัก/ลบซ้อนกัน */
   const accountBusyRef = useRef(false);
   /** กำลังส่งรูปหน้าสมุดบัญชี (id บัญชี) */
@@ -536,13 +562,16 @@ export default function WalletWithdrawScreen() {
       return;
     }
     if (mode === 'refresh') setRefreshing(true);
-    const result = await getWithdrawInfo(wallet);
+    const [result, accounts] = await Promise.all([getWithdrawInfo(wallet), getPayoutAccounts()]);
     // สลับกระเป๋าไปแล้ว → ทิ้งคำตอบของกระเป๋าเดิม
     if (!mountedRef.current || walletRef.current !== wallet) return;
     if (result.success) {
       setInfo(result.data);
       setLoadError(null);
       const methods = result.data.payment_methods;
+      // โหลดรายการทั้งหมดไม่สำเร็จ = ไม่แสดงส่วนบัญชีของกระเป๋าอื่น (ถอนได้ตามปกติ)
+      const all = accounts.success && Array.isArray(accounts.data?.items) ? accounts.data.items : [];
+      setOtherAccounts(all.filter((a) => !methods.some((m) => m.id === a.id)));
       setAccountId((current) => {
         if (current && methods.some((m) => m.id === current)) return current;
         return (methods.find((m) => m.is_default) || methods[0])?.id ?? null;
@@ -831,6 +860,11 @@ export default function WalletWithdrawScreen() {
   const accountLabel = (m: PayoutAccount) =>
     `${m.type === 'promptpay' ? 'PromptPay' : m.bank_name || 'บัญชีธนาคาร'}${m.account_last4 ? ` ••${m.account_last4}` : ''}`;
 
+  const walletsText = (m: PayoutAccount) =>
+    accountWallets(m)
+      ?.map((t) => OWN_WALLET_LABELS[t])
+      .join(' · ') ?? 'ทุกกระเป๋า';
+
   const doSetDefault = async (m: PayoutAccount) => {
     if (accountBusyRef.current) return;
     accountBusyRef.current = true;
@@ -891,6 +925,56 @@ export default function WalletWithdrawScreen() {
     if (result.code === 'WALLET_LOCKED' || result.code === 'NOT_FOUND' || result.code === 'PIN_NOT_SET') loadInfo('refresh');
   };
 
+  const openWallets = (m: PayoutAccount) => {
+    const now = accountWallets(m);
+    // เปิดจากกระเป๋าที่ยังไม่ได้ใช้บัญชีนี้ → ติ๊กกระเป๋านี้เพิ่มไว้ให้
+    setWalletsPick(now && !now.includes(wallet) ? [...now, wallet] : now);
+    setWalletsPin('');
+    setWalletsError(null);
+    setWalletsTarget(m);
+  };
+
+  const closeWallets = () => {
+    if (accountBusyRef.current) return;
+    setWalletsTarget(null);
+    setWalletsPin('');
+    setWalletsError(null);
+  };
+
+  const submitWallets = async () => {
+    const target = walletsTarget;
+    if (!target || accountBusyRef.current) return;
+    // ห้ามส่งรายการว่าง — server นับว่าใช้ได้ทุกกระเป๋า
+    if (walletsPick?.length === 0) {
+      setWalletsError(PICK_WALLET_ERROR);
+      return;
+    }
+    accountBusyRef.current = true;
+    setWalletsError(null);
+    const result = await setPayoutAccountWallets(target.id, walletsPick ?? [], walletsPin);
+    accountBusyRef.current = false;
+    if (!mountedRef.current) return;
+
+    if (result.success) {
+      resultHaptic('success');
+      closeWallets();
+      setShowAddAccount(false);
+      loadInfo('refresh');
+      return;
+    }
+
+    resultHaptic('error');
+    setWalletsPin('');
+    if (result.code === 'WALLET_LOCKED' || result.code === 'NOT_FOUND' || result.code === 'PIN_NOT_SET') {
+      closeWallets();
+      Alert.alert('บันทึกไม่สำเร็จ', result.message);
+      loadInfo('refresh');
+      return;
+    }
+    const attempts = result.data?.attempts_remaining;
+    setWalletsError(result.code === 'INVALID_PIN' ? pinErrorText(result.message, attempts) : result.message);
+  };
+
   /** เลือกรูปหน้าสมุดบัญชี → ส่งให้แอดมินยืนยัน (ตัวเลือกรูปของระบบ ไม่ต้องขอสิทธิ์อ่านรูปทั้งเครื่อง) */
   const sendProof = async (id: number) => {
     if (proofUploadingId !== null) return;
@@ -937,6 +1021,42 @@ export default function WalletWithdrawScreen() {
     buttons.push({ text: 'ปิด', style: 'cancel' });
     Alert.alert(accountLabel(m), `${m.account_name}${m.is_default ? ' · บัญชีหลัก' : ''}`, buttons);
   };
+
+  // กระเป๋าที่เปิดอยู่ต้องอยู่ในรายการเสมอ (เข้ามาจากหน้าร้านที่ยังไม่มียอด) · ส่วนตัวอยู่หน้าสุด
+  const ownWallets = Array.from(new Set<OwnWallet>(['personal', ...(info?.wallets ?? []).map((w) => w.type), wallet]));
+
+  const renderWalletChips = () =>
+    ownWallets.length > 1 && (
+      <View style={styles.chipRow}>
+        {ownWallets.map((t) => (
+          <Chip key={t} label={OWN_WALLET_LABELS[t]} selected={wallet === t} onPress={() => switchWallet(t)} />
+        ))}
+      </View>
+    );
+
+  /** บัญชีที่ผูกกับกระเป๋าอื่น + ปุ่มเปิดให้ใช้กับกระเป๋านี้ */
+  const renderOtherAccounts = () =>
+    otherAccounts.length > 0 && (
+      <>
+        <SectionHeader title="บัญชีของกระเป๋าอื่น" style={styles.sectionHeader} />
+        <Card3D padding={0} contentStyle={styles.listCard}>
+          {otherAccounts.map((m, index) => (
+            <View
+              key={m.id}
+              style={[styles.otherRow, index > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.divider }]}
+            >
+              <View style={styles.flex}>
+                <Text numberOfLines={1} style={[typography.bodyStrong, { color: colors.textStrong }]}>
+                  {accountLabel(m)}
+                </Text>
+                <Text style={[typography.caption, { color: colors.textMuted }]}>รับเงินจาก {walletsText(m)}</Text>
+              </View>
+              <Button3D title="ใช้กับกระเป๋านี้" variant="ghost" size="sm" onPress={() => openWallets(m)} />
+            </View>
+          ))}
+        </Card3D>
+      </>
+    );
 
   // ---------- render ----------
   if (!isAuthenticated) {
@@ -1020,8 +1140,12 @@ export default function WalletWithdrawScreen() {
       return (
         <>
           {debtNotice}
+          {renderWalletChips()}
+          {!showAddAccount && renderOtherAccounts()}
           <AddAccountCard
             banks={payoutBankNames(info.banks)}
+            wallet={wallet}
+            pickWallets={ownWallets.length > 1}
             onDone={(created) => {
               setShowAddAccount(false);
               loadInfo('refresh');
@@ -1038,8 +1162,6 @@ export default function WalletWithdrawScreen() {
       );
     }
 
-    // กระเป๋าที่เปิดอยู่ต้องอยู่ในรายการเสมอ (เข้ามาจากหน้าร้านที่ยังไม่มียอด) · ส่วนตัวอยู่หน้าสุด
-    const ownWallets = Array.from(new Set<OwnWallet>(['personal', ...info.wallets.map((w) => w.type), wallet]));
     const quickAmounts = [info.limits.min_amount, 500, 1000, info.balance]
       .map((v) => Math.floor(Number(v) || 0))
       .filter((v, i, arr) => v > 0 && v <= info.balance && arr.indexOf(v) === i);
@@ -1047,13 +1169,7 @@ export default function WalletWithdrawScreen() {
     return (
       <>
         {debtNotice}
-        {ownWallets.length > 1 && (
-          <View style={styles.chipRow}>
-            {ownWallets.map((t) => (
-              <Chip key={t} label={OWN_WALLET_LABELS[t]} selected={wallet === t} onPress={() => switchWallet(t)} />
-            ))}
-          </View>
-        )}
+        {renderWalletChips()}
         {/* ยอดที่ถอนได้ — การ์ดน้ำเงินแบบบัตรโลหะ */}
         <NavyCard>
           <View style={styles.cardHeadRow}>
@@ -1087,7 +1203,7 @@ export default function WalletWithdrawScreen() {
         {/* บัญชีรับเงิน */}
         <SectionHeader
           title="โอนเข้าบัญชี"
-          actionLabel={info.payment_methods.length < 5 ? 'เพิ่มบัญชี' : undefined}
+          actionLabel={info.payment_methods.length + otherAccounts.length < 5 ? 'เพิ่มบัญชี' : undefined}
           onAction={() => setShowAddAccount(true)}
           style={styles.sectionHeader}
         />
@@ -1099,50 +1215,63 @@ export default function WalletWithdrawScreen() {
               <View
                 key={m.id}
                 style={[
-                  styles.accountRowWrap,
                   index > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.divider },
                   selected && { backgroundColor: colors.goldSoft },
                 ]}
               >
-                <Pressable
-                  onPress={() => {
-                    selectionHaptic();
-                    setAccountId(m.id);
-                  }}
-                  accessibilityRole="radio"
-                  accessibilityState={{ checked: selected }}
-                  accessibilityLabel={`${m.bank_name || 'PromptPay'} ${m.account_name} ลงท้าย ${m.account_last4}${m.is_default ? ' บัญชีหลัก' : ''}`}
-                  style={({ pressed }) => [styles.accountRow, pressed && styles.pressedDim]}
-                >
-                  <IconTile icon={m.type === 'promptpay' ? 'device-mobile' : 'bank'} tone={selected ? 'gold' : 'navy'} />
-                  <View style={styles.flex}>
-                    <Text numberOfLines={1} style={[typography.bodyStrong, { color: colors.textStrong }]}>
-                      {m.type === 'promptpay' ? 'PromptPay' : m.bank_name || 'บัญชีธนาคาร'}
-                    </Text>
-                    <Text numberOfLines={1} style={[typography.caption, { color: colors.textMuted }]}>
-                      {m.account_name} · {m.account_number_masked}
-                    </Text>
-                  </View>
-                  {(() => {
-                    const v = accountVerifyState(m, requireVerifiedBank);
-                    return v ? <Pill label={proofUploadingId === m.id ? 'กำลังส่งรูป…' : v.label} tone={v.tone} /> : null;
-                  })()}
-                  {m.is_default && <Pill label="หลัก" tone="gold" />}
-                  <Radio checked={selected} />
-                </Pressable>
-                <Pressable
-                  onPress={() => manageAccount(m)}
-                  accessibilityRole="button"
-                  accessibilityLabel={`จัดการบัญชี ${accountLabel(m)} ตั้งเป็นบัญชีหลักหรือลบ`}
-                  hitSlop={6}
-                  style={({ pressed }) => [styles.manageButton, pressed && styles.pressedDim]}
-                >
-                  <Icon name="dots-three-vertical" size={20} color={colors.textMuted} weight="bold" />
-                </Pressable>
+                <View style={styles.accountRowWrap}>
+                  <Pressable
+                    onPress={() => {
+                      selectionHaptic();
+                      setAccountId(m.id);
+                    }}
+                    accessibilityRole="radio"
+                    accessibilityState={{ checked: selected }}
+                    accessibilityLabel={`${m.bank_name || 'PromptPay'} ${m.account_name} ลงท้าย ${m.account_last4}${m.is_default ? ' บัญชีหลัก' : ''}`}
+                    style={({ pressed }) => [styles.accountRow, pressed && styles.pressedDim]}
+                  >
+                    <IconTile icon={m.type === 'promptpay' ? 'device-mobile' : 'bank'} tone={selected ? 'gold' : 'navy'} />
+                    <View style={styles.flex}>
+                      <Text numberOfLines={1} style={[typography.bodyStrong, { color: colors.textStrong }]}>
+                        {m.type === 'promptpay' ? 'PromptPay' : m.bank_name || 'บัญชีธนาคาร'}
+                      </Text>
+                      <Text numberOfLines={1} style={[typography.caption, { color: colors.textMuted }]}>
+                        {m.account_name} · {m.account_number_masked}
+                      </Text>
+                    </View>
+                    {(() => {
+                      const v = accountVerifyState(m, requireVerifiedBank);
+                      return v ? <Pill label={proofUploadingId === m.id ? 'กำลังส่งรูป…' : v.label} tone={v.tone} /> : null;
+                    })()}
+                    {m.is_default && <Pill label="หลัก" tone="gold" />}
+                    <Radio checked={selected} />
+                  </Pressable>
+                  <Pressable
+                    onPress={() => manageAccount(m)}
+                    accessibilityRole="button"
+                    accessibilityLabel={`จัดการบัญชี ${accountLabel(m)} ตั้งเป็นบัญชีหลักหรือลบ`}
+                    hitSlop={6}
+                    style={({ pressed }) => [styles.manageButton, pressed && styles.pressedDim]}
+                  >
+                    <Icon name="dots-three-vertical" size={20} color={colors.textMuted} weight="bold" />
+                  </Pressable>
+                </View>
+                {(ownWallets.length > 1 || accountWallets(m) !== null) && (
+                  <Pressable
+                    onPress={() => openWallets(m)}
+                    accessibilityRole="button"
+                    accessibilityLabel={`${accountLabel(m)} รับเงินจาก ${walletsText(m)} กดเพื่อเปลี่ยน`}
+                    style={({ pressed }) => [styles.walletsLine, pressed && styles.pressedDim]}
+                  >
+                    <Text style={[typography.caption, styles.flex, { color: colors.textMuted }]}>รับเงินจาก {walletsText(m)}</Text>
+                    <Text style={[typography.caption, styles.fieldLabel, { color: colors.goldDeep }]}>เปลี่ยน</Text>
+                  </Pressable>
+                )}
               </View>
             );
           })}
         </Card3D>
+        {renderOtherAccounts()}
         {selectedAccount && selectedVerify && (
           <Card3D padding={spacing.lg} style={styles.sectionHeader}>
             <Text style={[typography.body, { color: colors.text }]}>
@@ -1412,6 +1541,40 @@ export default function WalletWithdrawScreen() {
         />
         {!!removeError && <ErrorNote text={removeError} />}
       </ConsentSheet>
+
+      <ConsentSheet
+        visible={!!walletsTarget}
+        title="บัญชีนี้รับเงินจากกระเป๋าไหน"
+        description={walletsTarget ? `${accountLabel(walletsTarget)} · ${walletsTarget.account_name}` : undefined}
+        acceptLabel="บันทึก"
+        declineLabel="ยกเลิก"
+        acceptDisabled={walletsPin.length !== 6}
+        onAccept={submitWallets}
+        onDecline={closeWallets}
+      >
+        <AccountWalletsPicker
+          value={walletsPick}
+          current={wallet}
+          onChange={(next) => {
+            setWalletsPick(next);
+            setWalletsError(null);
+          }}
+        />
+        <Field
+          label="PIN กระเป๋าเงิน 6 หลัก"
+          value={walletsPin}
+          onChangeText={(t) => {
+            setWalletsPin(onlyDigits(t, 6));
+            setWalletsError(null);
+          }}
+          keyboardType="number-pad"
+          secureTextEntry
+          maxLength={6}
+          placeholder="••••••"
+          style={styles.pinInput}
+        />
+        {!!walletsError && <ErrorNote text={walletsError} />}
+      </ConsentSheet>
     </KeyboardAvoidingView>
   );
 }
@@ -1541,6 +1704,19 @@ const styles = StyleSheet.create({
   accountRowWrap: {
     flexDirection: 'row',
     alignItems: 'center',
+  },
+  walletsLine: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    minHeight: 44,
+    paddingHorizontal: 14,
+  },
+  otherRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    padding: 14,
   },
   accountRow: {
     flex: 1,
