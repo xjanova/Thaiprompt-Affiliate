@@ -47,6 +47,8 @@ class IncomePlanTest extends TestCase
                 'group' => 'withdrawal', 'label' => $key, 'is_active' => 1, 'created_at' => now(), 'updated_at' => now(),
             ]);
         }
+        // CI สร้างฐานจาก schema dump ที่มีแต่โครงตาราง จึงไม่มีแถวที่ migration ใส่ไว้ — ตั้งวันเริ่มแบ่งค่าส่งเอง
+        Setting::set(GpSplitService::KEY_RIDER_FEE_SINCE, now()->subMinute()->toDateTimeString(), 'string', 'gp_split');
         Cache::flush();
     }
 
