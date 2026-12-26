@@ -63,7 +63,8 @@ class ZoneMapController extends Controller
             'income' => $report->forMonth($month, (int) $request->user()->id),
             'incomeMonth' => $month->format('Y-m'),
             'incomeMonths' => KeymanZoneReport::months(),
-            'incomePercent' => (float) $gpSplit->config()['keymen_percent'],
+            'incomePercent' => $percent = (float) $gpSplit->config()['keymen_percent'],
+            'incomeFeePercent' => GpSplitService::riderFeePercent($percent),
             'incomeApproved' => $this->zones->isApproved($request->user()),
         ] : []) + [
             'isKeyman' => $isKeyman,

@@ -6,6 +6,7 @@ use App\Models\DeliveryHandover;
 use App\Models\PlatformTransaction;
 use App\Models\PlatformWallet;
 use App\Models\Rider;
+use App\Models\RiderFeeSplitPayout;
 use App\Models\RiderJob;
 use App\Models\RiderLocation;
 use App\Models\User;
@@ -891,6 +892,9 @@ class RiderEarningService
             'rider_earnings' => round((float) $job->rider_earnings, 2),
             'cod' => (float) $job->cod_amount > 0,
         ]);
+
+        // 🛵 (2026-12-25) ครึ่งหนึ่งของส่วนนี้แบ่งต่อให้ CEO / คีย์แมน / ผัง 20 ชั้น หลังเงินงานนี้ลงฐานข้อมูลแล้ว
+        GpSplitService::splitRiderFeeAfterCommit(RiderFeeSplitPayout::SOURCE_TRIP, (int) $job->id);
     }
 
     /**

@@ -45,7 +45,7 @@
 @section('content')
 <div class="flex flex-col gap-4" x-data="gpSplitForm()">
 
-    <x-royal.page-header title="แบ่งค่า GP" icon="fa-chart-pie" sub="แบ่ง GP ของออเดอร์ที่ส่งสำเร็จให้แพลตฟอร์ม CEO คีย์แมน และค่าบริหารสายงาน">
+    <x-royal.page-header title="แบ่งค่า GP" icon="fa-chart-pie" sub="แบ่ง GP ของออเดอร์ และส่วนที่หักจากค่าเที่ยวกับค่าหิ้ว ให้แพลตฟอร์ม CEO คีย์แมน และค่าบริหารสายงาน">
         <a href="{{ route('admin.pricing.gp-split.zone-totals') }}" class="tr-btn"><i class="fas fa-map-location-dot" aria-hidden="true"></i> กองคีย์แมนรายอำเภอ</a>
         <a href="{{ route('admin.pricing.gp-split.payouts') }}" class="tr-btn"><i class="fas fa-list" aria-hidden="true"></i> ประวัติส่วนแบ่ง</a>
     </x-royal.page-header>
@@ -53,6 +53,10 @@
         GP คือค่าที่ร้านจ่าย (อยู่ในราคาสินค้า ลูกค้าไม่เห็น) — เมื่อออเดอร์ส่งสำเร็จและพ้นระยะคืนสินค้าแล้ว (วันเดียวกับที่ปล่อยเงินร้าน) ระบบแบ่ง GP ตามสัดส่วนนี้แล้วโอนเข้ากระเป๋าผู้รับ
         ส่วนที่ไม่มีผู้รับคืนแพลตฟอร์มผ่านกระเป๋ากลาง · ผังบริหารสายงานแยกจากผังบริโภค (ที่คิดจาก PV ที่ร้านตั้ง)
     </p>
+    <ul class="tr-hint m-0 pl-5 list-disc space-y-1">
+        <li>GP ที่นำมาแบ่ง หักแคชแบ็กและคูปองที่แพลตฟอร์มออกให้ออเดอร์นั้นก่อน (ไม่หัก VAT และ PV)</li>
+        <li>ค่าเที่ยวไรเดอร์และค่าหิ้วใช้สัดส่วนเดียวกัน: ไรเดอร์ได้ส่วนของตัวเองก่อน ส่วนที่ระบบหักเป็นของแพลตฟอร์มครึ่งหนึ่ง อีกครึ่ง ({{ rtrim(rtrim(number_format($riderFeePool, 2), '0'), '.') }}% ของค่าเที่ยว/ค่าหิ้ว) นำมาแบ่ง · แบ่งทันทีเมื่องานส่งสำเร็จและเงินเข้าแพลตฟอร์มแล้ว · ทิปและค่าของที่ไรเดอร์สำรองจ่ายไม่ถูกแบ่ง</li>
+    </ul>
 
     @if(session('success'))
         <div class="tr-card py-3 px-4 text-tr-success font-bold"><i class="fas fa-check-circle"></i> {{ session('success') }}</div>
@@ -73,10 +77,10 @@
 
     {{-- สรุปยอด --}}
     @php
-        $gsStats = [['label' => 'กระเป๋ากลาง (GP ไม่มีผู้รับ)', 'value' => '฿'.number_format($centralBalance, 2), 'icon' => 'fa-inbox']];
+        $gsStats = [['label' => 'กระเป๋ากลาง (ไม่มีผู้รับ)', 'value' => '฿'.number_format($centralBalance, 2), 'icon' => 'fa-inbox']];
         foreach (['ceo' => 'fa-user-tie', 'keyman' => 'fa-key', 'management' => 'fa-sitemap', 'platform' => 'fa-building'] as $role => $icon) {
             $gsStats[] = ['label' => 'จ่าย'.$roleLabels[$role].'แล้ว', 'value' => '฿'.number_format((float) ($totals[$role]->total ?? 0), 2), 'icon' => $icon,
-                'note' => number_format((int) ($totals[$role]->orders ?? 0)).' ออเดอร์'];
+                'note' => number_format((int) ($totals[$role]->orders ?? 0)).' รายการ'];
         }
     @endphp
     <x-royal.stats :items="$gsStats" />
@@ -91,7 +95,7 @@
             <label class="inline-flex items-center gap-2.5 min-h-[44px] cursor-pointer mb-2.5">
                 <input type="hidden" name="enabled" value="0">
                 <input type="checkbox" name="enabled" value="1" @checked(old('enabled', $config['enabled']))>
-                <span class="font-bold">เปิดการแบ่งค่า GP อัตโนมัติเมื่อออเดอร์ส่งสำเร็จและพ้นระยะคืนสินค้า</span>
+                <span class="font-bold">เปิดการแบ่งค่า GP (เมื่อออเดอร์ส่งสำเร็จและพ้นระยะคืนสินค้า) ค่าเที่ยว และค่าหิ้ว (เมื่องานส่งสำเร็จ) อัตโนมัติ</span>
             </label>
 
             <div class="grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-3.5">
@@ -226,7 +230,7 @@
                         <th>ออเดอร์</th>
                         <th>ส่วน</th>
                         <th>ผู้รับ</th>
-                        <th class="num">GP ออเดอร์</th>
+                        <th class="num">ยอดที่นำมาแบ่ง</th>
                         <th class="num">จำนวนเงิน</th>
                         <th>สถานะ</th>
                     </tr>
@@ -237,14 +241,14 @@
                             <td data-label="ออเดอร์">#{{ $row->displayOrderNumber() ?? '—' }} <span class="sub">{{ $sourceLabels[$row->source] ?? $row->source }}</span></td>
                             <td data-label="ส่วน">{{ $row->roleLabel() }}</td>
                             <td data-label="ผู้รับ">{{ $row->user ? '#'.$row->user_id.' '.$row->user->name : '—' }}</td>
-                            <td data-label="GP ออเดอร์" class="num">฿{{ number_format((float) $row->gp_amount, 2) }}</td>
+                            <td data-label="ยอดที่นำมาแบ่ง" class="num">฿{{ number_format((float) $row->gp_amount, 2) }}</td>
                             <td data-label="จำนวนเงิน" class="num font-bold">฿{{ number_format((float) $row->amount, 2) }}</td>
                             <td data-label="สถานะ">
                                 {{ ['paid' => 'โอนแล้ว', 'retained' => 'แพลตฟอร์มเก็บ', 'central' => 'กระเป๋ากลาง', 'reversed' => 'ดึงคืนแล้ว'][$row->status] ?? $row->status }}
                             </td>
                         </tr>
                     @empty
-                        <tr><td class="p-6 text-center text-tr-muted" colspan="6">ยังไม่มีออเดอร์ที่แบ่ง GP</td></tr>
+                        <tr><td class="p-6 text-center text-tr-muted" colspan="6">ยังไม่มีรายการที่แบ่ง</td></tr>
                     @endforelse
                 </tbody>
             </table>
@@ -459,9 +463,9 @@
             },
             loseText(role) {
                 return {
-                    ceo: 'จะไม่ได้ส่วน CEO ของ GP อีก (ส่วนนี้เข้ากระเป๋ากลางถ้าไม่มี CEO)',
-                    keyman: 'ถ้าไม่ได้ติ๊กผู้จัดการเขตอยู่ด้วย จะไม่ได้ส่วนแบ่ง GP ของเขตที่ดูแล จองเขต/ปักหมุดไม่ได้ (ยกเว้นตอนเปิดให้ทุกคน) และเขตที่จองไว้จะซ่อนจากแผนที่เมื่อปิดการเปิดให้ทุกคน',
-                    zone: 'จะออกหนังสือแต่งตั้งไม่ได้ และถ้าไม่ได้ติ๊กคีย์แมนอยู่ด้วย จะไม่ได้ส่วนแบ่ง GP ของเขตที่ดูแล จองเขต/ปักหมุดไม่ได้ (ยกเว้นตอนเปิดให้ทุกคน) และเขตที่จองไว้จะซ่อนจากแผนที่เมื่อปิดการเปิดให้ทุกคน',
+                    ceo: 'จะไม่ได้ส่วน CEO อีก (ส่วนนี้เข้ากระเป๋ากลางถ้าไม่มี CEO)',
+                    keyman: 'ถ้าไม่ได้ติ๊กผู้จัดการเขตอยู่ด้วย จะไม่ได้ส่วนแบ่งของเขตที่ดูแล จองเขต/ปักหมุดไม่ได้ (ยกเว้นตอนเปิดให้ทุกคน) และเขตที่จองไว้จะซ่อนจากแผนที่เมื่อปิดการเปิดให้ทุกคน',
+                    zone: 'จะออกหนังสือแต่งตั้งไม่ได้ และถ้าไม่ได้ติ๊กคีย์แมนอยู่ด้วย จะไม่ได้ส่วนแบ่งของเขตที่ดูแล จองเขต/ปักหมุดไม่ได้ (ยกเว้นตอนเปิดให้ทุกคน) และเขตที่จองไว้จะซ่อนจากแผนที่เมื่อปิดการเปิดให้ทุกคน',
                 }[role] || '';
             },
             removeRow(r) {
@@ -502,10 +506,10 @@
                 const out = [];
                 if (r.found === false) out.push({ icon: 'fa-triangle-exclamation', text: 'ไม่พบผู้ใช้ — ลบแถวนี้ก่อนบันทึก', tone: 'bad' });
                 if (r.blocked && (r.roles.ceo || r.roles.keyman || r.roles.zone)) out.push({ icon: 'fa-ban', text: 'บัญชีถูกระงับ — บันทึกไม่ได้ เอาติ๊กออกก่อน', tone: 'bad' });
-                if (r.roles.ceo) out.push({ icon: 'fa-coins', text: 'ได้ ' + this.fmt(this.parts.ceo_percent) + '% ของ GP ทุกออเดอร์ (CEO)', tone: 'ok' });
+                if (r.roles.ceo) out.push({ icon: 'fa-coins', text: 'ได้ ' + this.fmt(this.parts.ceo_percent) + '% ของยอดที่นำมาแบ่งทุกออเดอร์และทุกเที่ยว (CEO)', tone: 'ok' });
                 if (this.approved(r)) {
                     out.push(r.zone_claims > 0
-                        ? { icon: 'fa-coins', text: 'ได้ ' + this.fmt(this.parts.keymen_percent) + '% ของ GP เฉพาะออเดอร์ของร้านใน ' + r.zone_claims + ' อำเภอที่ดูแล', tone: 'ok' }
+                        ? { icon: 'fa-coins', text: 'ได้ ' + this.fmt(this.parts.keymen_percent) + '% ของยอดที่นำมาแบ่ง เฉพาะร้านและจุดรับของใน ' + r.zone_claims + ' อำเภอที่ดูแล', tone: 'ok' }
                         : { icon: 'fa-triangle-exclamation', text: 'ยังไม่ได้จองเขต — ยังไม่ได้ส่วนแบ่งกองคีย์แมน', tone: 'warn' });
                 } else if (r.zone_claims > 0) {
                     out.push({ icon: 'fa-coins', text: 'ยังไม่อนุมัติ — ส่วนแบ่งของ ' + r.zone_claims + ' อำเภอที่จองไว้เข้ากระเป๋ากลาง', tone: 'warn' });
@@ -522,7 +526,7 @@
                         ? { icon: 'fa-map-location-dot', text: 'จองเขตได้เพราะเปิดให้ทุกคน · จองอยู่ ' + r.zone_claims + ' อำเภอ · ออกหนังสือแต่งตั้งไม่ได้', tone: 'warn' }
                         : { icon: 'fa-eye-slash', text: 'มีเขตที่จองไว้ ' + r.zone_claims + ' อำเภอ แต่ซ่อนจากแผนที่ (ไม่ได้ติ๊กคีย์แมนหรือผู้จัดการเขต)', tone: 'warn' });
                 }
-                if (r.paid_total > 0) out.push({ icon: 'fa-wallet', text: 'ได้รับ GP แล้วรวม ฿' + Number(r.paid_total).toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 }), tone: '' });
+                if (r.paid_total > 0) out.push({ icon: 'fa-wallet', text: 'ได้รับแล้วรวม ฿' + Number(r.paid_total).toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 }), tone: '' });
                 if (!r.roles.ceo && !r.roles.keyman && !r.roles.zone && r.found !== false && !(r.zone_claims > 0 || r.zone_profile)) {
                     out.push({ icon: 'fa-circle-minus', text: 'ยังไม่มีบทบาท — ติ๊กบทบาท หรือแถวนี้จะหายไปหลังบันทึก', tone: '' });
                 }

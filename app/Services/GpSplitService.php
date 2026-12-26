@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\BrandErrand;
 use App\Models\FreshMarketGpSplitPayout;
 use App\Models\FreshMarketOrder;
 use App\Models\GpSplitPayout;
@@ -9,6 +10,8 @@ use App\Models\MlmMember;
 use App\Models\Order;
 use App\Models\PlatformTransaction;
 use App\Models\PlatformWallet;
+use App\Models\RiderFeeSplitPayout;
+use App\Models\RiderJob;
 use App\Models\Setting;
 use App\Models\User;
 use App\Models\Wallet;
@@ -34,6 +37,10 @@ use Illuminate\Support\Facades\Log;
  *    = เงื่อนไขเดียวกับ SellerPayoutService::isOrderReleasable (ส่งถึง + ครบวันพักเงิน / ส่งมอบด้วยไรเดอร์สำเร็จ /
  *    รับที่ร้านแล้ว / COD ของไรเดอร์นำส่งเงินแล้ว) — ยังอยู่ในระยะคืนสินค้า = ยังไม่แบ่ง ให้ cron gp:split-pending ตามแบ่งทีหลัง
  *    ผลคือคืนสินค้าในระยะนี้ไม่ต้องตามดึง GP คืนจากผู้รับ (คนได้ GP ได้ช้าลงเท่าวันพักเงินร้าน)
+ *
+ * 🎁 (เจ้าของสั่ง 2026-12-25) ฐานที่แบ่ง = GP − แคชแบ็ก − คูปอง ที่แพลตฟอร์มออกให้ของออเดอร์นั้น (splittableGp) เหมือนตลาดสด
+ *    ไม่หัก VAT (ผู้ซื้อจ่ายเพิ่มต่างหาก) และไม่หัก PV (ร้านเป็นคนออก)
+ * 🛵 (เจ้าของสั่ง 2026-12-25) ส่วนที่ระบบหักจากค่าเที่ยวไรเดอร์และค่าหิ้วแบ่งด้วยสัดส่วนเดียวกัน — ดู splitRiderFee()
  *
  * กันจ่ายเกิน: คิดเป็นสตางค์ (จำนวนเต็ม) ทุกส่วนปัดลง เศษตกแพลตฟอร์ม → ผลรวมทุกก้อน = GP พอดีเสมอ
  * กันจ่ายซ้ำ: lock แถวออเดอร์ + มีแถว gp_split_payouts ของออเดอร์แล้ว = ข้าม
@@ -107,6 +114,20 @@ class GpSplitService
     private const FRESH_CASHBACK = 'fresh_market_cashback';
 
     private const FRESH_REFERRAL = 'fresh_market_referral';
+
+    /** รายจ่ายโปรโมชันของแพลตฟอร์มที่หักจาก GP ร้านออนไลน์ก่อนแบ่ง (PlatformExpenseService · _unfunded = กระเป๋า fee ไม่พอตอนลงรายการ แต่ยังเป็นต้นทุน) */
+    private const PROMO_COSTS = ['cashback_expense', 'cashback_expense_unfunded', 'order_discount', 'order_discount_unfunded'];
+
+    /**
+     * 🛵 แบ่งเฉพาะค่าเที่ยว/ค่าหิ้วที่เข้ากระเป๋าแพลตฟอร์มตั้งแต่วันที่นี้ (migration ตั้งให้ตอนเปิดใช้) · ไม่มีค่าตั้ง = ไม่แบ่ง
+     */
+    public const KEY_RIDER_FEE_SINCE = 'gp_split.rider_fee_since';
+
+    /** กี่ % ของส่วนที่ระบบหักจากค่าเที่ยว/ค่าหิ้ว ที่นำมาแบ่ง — ที่เหลือเป็นของแพลตฟอร์มเลย */
+    public const RIDER_FEE_POOL_PERCENT = 50;
+
+    /** reference_type กระเป๋าผู้รับ / source_type กระเป๋าแพลตฟอร์ม (id = rider_fee_splits.id) — ชื่อห้ามมีคำว่า rider: เงินก้อนนี้ไม่ใช่รายได้ไรเดอร์ และแอปอ่านชื่อที่มี rider เป็น "ค่าส่ง" */
+    public const REF_RIDER_FEE = 'trip_fee_split';
 
     public function __construct(
         private readonly WalletService $wallets,
@@ -305,10 +326,20 @@ class GpSplitService
                 return $result + ['reason' => 'already_split'];
             }
 
-            $gp = $this->collectedGp((int) $locked->id);
-            if ($gp <= 0) {
+            $collected = $this->collectedGp((int) $locked->id);
+            if ($collected <= 0) {
                 // ยังไม่ได้แบ่งเงินออเดอร์ (ไม่มี GP เข้ากระเป๋า) หรือ GP 0% (เดือนฟรีของร้านใหม่/แคมเปญ/ร้านทางการ) — ไม่บันทึก ให้ลองใหม่ได้
                 return $result + ['reason' => 'no_gp'];
+            }
+
+            $gp = $this->splittableGp((int) $locked->id, $collected);
+            if ($gp <= 0) {
+                // แคชแบ็ก/คูปองที่แพลตฟอร์มออกให้กิน GP หมดแล้ว → ปิดออเดอร์นี้เลย ไม่ให้ cron วนกลับมาหยิบจนเต็มโควตา
+                if (DB::table('gp_split_orders')->insertOrIgnore(['order_id' => (int) $locked->id, 'created_at' => now()]) > 0) {
+                    GpSplitPayout::create(['order_id' => $locked->id] + self::nothingLeftRow());
+                }
+
+                return $result + ['reason' => 'gp_used_by_promo'];
             }
 
             $errors = self::validateConfig($config);
@@ -514,8 +545,9 @@ class GpSplitService
      * @param  string  $walletSource  reference_type ของรายการกระเป๋าผู้รับ
      * @param  array<int, array<string, mixed>>  $plan
      * @param  callable(array<string, mixed>): mixed  $saveRow
+     * @param  string  $shareName  ต่อท้ายคำว่า "ส่วนแบ่ง" ในประวัติกระเป๋า (' GP' | 'ค่าเที่ยวไรเดอร์' | 'ค่าหิ้ว')
      */
-    private function executeShares(string $platformSource, string $walletSource, int $sourceId, string $orderNumber, string $orderLabel, float $gp, array $plan, callable $saveRow): void
+    private function executeShares(string $platformSource, string $walletSource, int $sourceId, string $orderNumber, string $orderLabel, float $gp, array $plan, callable $saveRow, string $shareName = ' GP'): void
     {
         $fee = PlatformWallet::getFeeWallet();
         $meta = ['order_number' => $orderNumber, 'gp_amount' => $gp];
@@ -532,7 +564,7 @@ class GpSplitService
                 $tx = $this->wallets->deposit(
                     $wallet,
                     $amount,
-                    $this->walletDescription($share, $orderNumber, $orderLabel),
+                    $this->walletDescription($share, $orderNumber, $orderLabel, $shareName),
                     $walletSource,
                     $sourceId,
                     $meta + ['gp_split_role' => $share['role'], 'level' => $share['level']],
@@ -542,7 +574,7 @@ class GpSplitService
 
                 // มีหนี้ค้าง → หักจากเงินที่เพิ่งเข้า (เหมือนคอม MLM)
                 try {
-                    (new DebtCollectionService)->collectFromWalletIncome((int) $user->id, $amount, $walletSource, $sourceId, 'ส่วนแบ่ง GP '.$orderLabel.' #'.$orderNumber);
+                    (new DebtCollectionService)->collectFromWalletIncome((int) $user->id, $amount, $walletSource, $sourceId, 'ส่วนแบ่ง'.$shareName.' '.$orderLabel.' #'.$orderNumber);
                 } catch (\Throwable $e) {
                     // ชนล็อก (deadlock) = MySQL ย้อนทั้ง transaction แล้ว → ห้ามไปต่อ ให้เริ่มใหม่ทั้งก้อน
                     TransactionGuard::rethrowIfAborted($e);
@@ -809,6 +841,249 @@ class GpSplitService
             ->sum('amount'), 2);
     }
 
+    /**
+     * GP ร้านออนไลน์ที่เหลือให้แบ่ง = GP ที่เข้ากระเป๋า fee − แคชแบ็ก − คูปอง ที่แพลตฟอร์มออกให้ของออเดอร์นี้
+     *
+     * @param  float|null  $collected  GP ที่เก็บได้ (null = อ่านให้)
+     */
+    public function splittableGp(int $orderId, ?float $collected = null): float
+    {
+        $promo = (float) PlatformTransaction::query()
+            ->where('source_type', 'Order')
+            ->where('source_id', $orderId)
+            ->whereIn('sub_type', self::PROMO_COSTS)
+            ->where('type', PlatformTransaction::TYPE_EXPENSE)
+            ->whereIn('status', ['completed', 'pending'])
+            ->sum('amount');
+
+        return round(max(0.0, ($collected ?? $this->collectedGp($orderId)) - $promo), 2);
+    }
+
+    /**
+     * แถวของออเดอร์ที่โปรโมชันของแพลตฟอร์มกิน GP หมด (ไม่มีอะไรแบ่ง) — แอดมินเห็นเหตุผลในประวัติ
+     *
+     * @return array<string, mixed>
+     */
+    private static function nothingLeftRow(): array
+    {
+        return [
+            'role' => GpSplitPayout::ROLE_PLATFORM,
+            'level' => 0,
+            'percentage' => 0,
+            'gp_amount' => 0,
+            'amount' => 0,
+            'status' => GpSplitPayout::STATUS_RETAINED,
+            'note' => 'แคชแบ็ก/คูปองที่แพลตฟอร์มออกให้เท่ากับหรือมากกว่า GP จึงไม่มีส่วนแบ่ง',
+        ];
+    }
+
+    // =====================================================================
+    // ค่าเที่ยวไรเดอร์และค่าหิ้ว (เจ้าของสั่ง 2026-12-25)
+    // =====================================================================
+
+    /**
+     * แบ่งส่วนที่ระบบหักจากค่าเที่ยวหรือค่าหิ้ว 1 งาน (idempotent)
+     *
+     * ไรเดอร์ได้ 80% ไปแล้วตอนปิดงาน (ทิป/โบนัส/ค่าของที่สำรองจ่ายได้เต็ม ไม่เกี่ยวกับตรงนี้) · ส่วนที่ระบบหัก 20% อยู่ในกระเป๋า fee
+     *  - ครึ่งหนึ่ง (10% ของค่าเที่ยว) เป็นของแพลตฟอร์ม ไม่แบ่งต่อ
+     *  - อีกครึ่งแบ่งด้วยสัดส่วนเดียวกับ GP: แพลตฟอร์ม 20 / CEO 10 / คีย์แมน 20 / ผัง 20 ชั้น 50
+     *    → ค่าเที่ยว 100 บาท: ไรเดอร์ 80 · แพลตฟอร์ม 12 · CEO 1 · คีย์แมน 2 · 20 ชั้น 5
+     * ผัง 20 ชั้นนับจากสายของผู้ซื้อ (ผู้รับต้องเป็นนักธุรกิจ) · คีย์แมน = ผู้ดูแลเขตของร้าน/สาขาที่ไรเดอร์ไปรับของ
+     * ค่าส่งของงานที่ส่งสำเร็จคืนผู้ซื้อไม่ได้ (RefundService::settleRiderJobsBeforeRefund) จึงแบ่งได้ทันทีและไม่ต้องดึงคืน
+     *
+     * @param  string  $kind  RiderFeeSplitPayout::SOURCE_TRIP (id = rider_jobs) | SOURCE_ERRAND (id = brand_errands)
+     * @return array{source_type: string, source_id: int, status: string, reason?: string, gp?: float, shares?: array<int, array<string, mixed>>}
+     */
+    public function splitRiderFee(string $kind, int $sourceId): array
+    {
+        $result = ['source_type' => $kind, 'source_id' => $sourceId, 'status' => 'skipped'];
+
+        $config = $this->config();
+        if (! $config['enabled']) {
+            return $result + ['reason' => 'disabled'];
+        }
+
+        $since = self::riderFeeSince();
+        if ($since === null) {
+            return $result + ['reason' => 'not_started'];
+        }
+
+        return DB::transaction(function () use ($kind, $sourceId, $config, $since, $result) {
+            $fee = self::riderFeeIncome($kind)->where('source_id', $sourceId)->orderBy('id')->first();
+            if (! $fee) {
+                return $result + ['reason' => 'no_fee'];
+            }
+            if ($fee->created_at === null || $fee->created_at->lt($since)) {
+                return $result + ['reason' => 'before_start'];
+            }
+
+            $feeCents = (int) round((float) $fee->amount * 100);
+            $pool = intdiv($feeCents * self::RIDER_FEE_POOL_PERCENT, 100) / 100; // เศษสตางค์อยู่กับแพลตฟอร์ม
+            if ($pool <= 0) {
+                return $result + ['reason' => 'no_fee'];
+            }
+
+            $errors = self::validateConfig($config);
+            if ($errors !== []) {
+                Log::warning('GpSplit: invalid config, rider fee not split', ['source_type' => $kind, 'source_id' => $sourceId, 'errors' => $errors]);
+
+                return $result + ['reason' => 'invalid_config', 'errors' => $errors];
+            }
+
+            $context = $this->riderFeeContext($kind, $sourceId, $config);
+            $plan = $this->planForBuyer($context['buyer_id'], $pool, $config, $context['zone']);
+
+            // กันซ้ำระดับฐานข้อมูล: 1 งาน = 1 แถวหัว (unique) — ใส่ไม่ได้ = แบ่งไปแล้ว
+            $key = ['source_type' => $kind, 'source_id' => $sourceId];
+            $header = $key + ['platform_fee' => $feeCents / 100, 'created_at' => now()] + $this->zoneLedger($pool, $config, $context['zone'], $plan);
+            if (DB::table('rider_fee_splits')->insertOrIgnore($header) === 0) {
+                return $result + ['reason' => 'already_split'];
+            }
+
+            $this->executeShares(
+                self::REF_RIDER_FEE,
+                self::REF_RIDER_FEE,
+                (int) DB::table('rider_fee_splits')->where($key)->value('id'),
+                $context['number'],
+                $context['label'],
+                $pool,
+                $plan,
+                fn (array $attrs) => RiderFeeSplitPayout::create($key + ['order_number' => mb_substr($context['number'], 0, 64)] + $attrs),
+                $kind === RiderFeeSplitPayout::SOURCE_ERRAND ? 'ค่าหิ้ว' : 'ค่าเที่ยวไรเดอร์'
+            );
+
+            Log::info('GpSplit: rider fee split', $key + ['pool' => $pool]);
+
+            return ['status' => 'split', 'gp' => $pool, 'shares' => $plan] + $result;
+        }, TransactionGuard::ATTEMPTS);
+    }
+
+    /**
+     * แบ่งค่าเที่ยว/ค่าหิ้วหลังรายการเงินของงานบันทึกลงฐานข้อมูลจริงแล้วเท่านั้น (เรียกใน transaction ที่ลงรายได้)
+     *
+     * ล้ม = ไม่กระทบการจ่ายเงินไรเดอร์ แค่ log แล้วให้ cron gp:split-rider-fees ตามแบ่ง
+     */
+    public static function splitRiderFeeAfterCommit(string $kind, int $sourceId): void
+    {
+        DB::afterCommit(function () use ($kind, $sourceId) {
+            try {
+                app(self::class)->splitRiderFee($kind, $sourceId);
+            } catch (\Throwable $e) {
+                Log::error('GpSplit: rider fee split failed', ['source_type' => $kind, 'source_id' => $sourceId, 'error' => $e->getMessage()]);
+            }
+        });
+    }
+
+    /**
+     * ค่าเที่ยว/ค่าหิ้วที่เข้ากระเป๋า fee แล้วแต่ยังไม่ได้แบ่ง (ให้ cron ตามเก็บ)
+     *
+     * @return int จำนวนงานที่แบ่งสำเร็จ
+     */
+    public function processPendingRiderFees(int $limit = 100, int $days = 60): int
+    {
+        $since = self::riderFeeSince();
+        if ($since === null || ! $this->config()['enabled']) {
+            return 0;
+        }
+
+        $done = 0;
+        foreach ([RiderFeeSplitPayout::SOURCE_TRIP, RiderFeeSplitPayout::SOURCE_ERRAND] as $kind) {
+            $ids = self::riderFeeIncome($kind)
+                ->where('created_at', '>=', $since->max(now()->subDays($days)))
+                ->where('amount', '>=', 0.02) // น้อยกว่านี้ครึ่งหนึ่งไม่ถึง 1 สตางค์
+                ->whereNotExists(function ($q) use ($kind) {
+                    $q->select(DB::raw(1))->from('rider_fee_splits')
+                        ->where('rider_fee_splits.source_type', $kind)
+                        ->whereColumn('rider_fee_splits.source_id', 'platform_transactions.source_id');
+                })
+                ->orderBy('id')
+                ->limit($limit)
+                ->pluck('source_id');
+
+            foreach ($ids as $id) {
+                try {
+                    if (($this->splitRiderFee($kind, (int) $id)['status'] ?? '') === 'split') {
+                        $done++;
+                    }
+                } catch (\Throwable $e) {
+                    Log::error('GpSplit: pending rider fee split failed', ['source_type' => $kind, 'source_id' => $id, 'error' => $e->getMessage()]);
+                }
+            }
+        }
+
+        return $done;
+    }
+
+    /**
+     * รายการเงินที่ระบบหักจากค่าเที่ยวหรือค่าหิ้วที่เข้ากระเป๋า fee แล้ว
+     *
+     * @return \Illuminate\Database\Eloquent\Builder<PlatformTransaction>
+     */
+    private static function riderFeeIncome(string $kind): \Illuminate\Database\Eloquent\Builder
+    {
+        [$sourceType, $subType] = match ($kind) {
+            RiderFeeSplitPayout::SOURCE_TRIP => [RiderEarningService::REF_EARNING, RiderEarningService::PLATFORM_SUB_TYPE],
+            RiderFeeSplitPayout::SOURCE_ERRAND => [BrandErrand::JOB_TYPE, BrandErrandService::PLATFORM_SUB_TYPE],
+        };
+
+        return PlatformTransaction::query()
+            ->where('source_type', $sourceType)
+            ->where('sub_type', $subType)
+            ->where('type', PlatformTransaction::TYPE_INCOME)
+            ->where('status', 'completed');
+    }
+
+    /**
+     * ผู้ซื้อ เขต และเลขที่แสดงของงาน
+     *
+     * @param  array<string, mixed>  $config
+     * @return array{buyer_id: ?int, number: string, label: string, zone: array{amp_code: ?string, label: ?string, user_id: ?int, problem: ?string}}
+     */
+    private function riderFeeContext(string $kind, int $sourceId, array $config): array
+    {
+        if ($kind === RiderFeeSplitPayout::SOURCE_ERRAND) {
+            $errand = BrandErrand::findOrFail($sourceId);
+
+            return [
+                'buyer_id' => $errand->riderCustomerUserId() ?: null,
+                'number' => (string) $errand->order_number,
+                'label' => 'รายการฝากซื้อ',
+                'zone' => $this->zones()->forErrand($errand, $config['keymen_user_ids']),
+            ];
+        }
+
+        $job = RiderJob::withTrashed()->findOrFail($sourceId);
+        $source = $job->deliverableSource();
+        $customer = $source?->riderCustomerUserId() ?? $job->customer_id;
+
+        return [
+            'buyer_id' => $customer ? (int) $customer : null,
+            'number' => (string) ($source?->order_number ?: $job->job_number),
+            'label' => 'งานไรเดอร์',
+            'zone' => $this->zones()->forRiderJob($job, $config['keymen_user_ids']),
+        ];
+    }
+
+    /**
+     * ส่วนแบ่ง $part% ของก้อนที่นำมาแบ่ง คิดเป็นกี่ % ของค่าเที่ยว/ค่าหิ้วเต็มจำนวน (ไว้แสดงผล)
+     *
+     * @example riderFeePercent(20) // 2.0 เมื่อไรเดอร์ได้ 80% (หัก 20% → นำมาแบ่ง 10% → 20% ของก้อนนั้น)
+     */
+    public static function riderFeePercent(float $part = 100.0): float
+    {
+        $kept = 100.0 - min(100.0, max(0.0, app(DeliveryFeeCalculator::class)->floatSetting('rider.rider_share_percent')));
+
+        return round($kept * self::RIDER_FEE_POOL_PERCENT / 100 * $part / 100, 4);
+    }
+
+    /**
+     * วันเริ่มแบ่งค่าเที่ยว/ค่าหิ้ว (null = ยังไม่เปิดใช้)
+     */
+    public static function riderFeeSince(): ?\Illuminate\Support\Carbon
+    {
+        return self::dateSetting(self::KEY_RIDER_FEE_SINCE);
+    }
+
     // =====================================================================
     // ตลาดไทยพร้อม (เจ้าของตัดสิน 2026-12-19 ข้อ 3)
     // =====================================================================
@@ -856,6 +1131,14 @@ class GpSplitService
 
             $gp = $this->splittableFreshGp((int) $locked->id);
             if ($gp <= 0) {
+                // แคชแบ็ก/ค่าแนะนำกิน GP หมด → ปิดออเดอร์นี้เลย เหมือนร้านออนไลน์ (เดิม cron หยิบซ้ำทุกรอบไม่จบ)
+                if (self::freshGpIncome((int) $locked->id) > 0
+                    && DB::table('fresh_market_gp_split_orders')->insertOrIgnore(['fresh_market_order_id' => (int) $locked->id, 'created_at' => now()]) > 0) {
+                    FreshMarketGpSplitPayout::create(['fresh_market_order_id' => $locked->id] + self::nothingLeftRow());
+
+                    return $result + ['reason' => 'gp_used_by_promo'];
+                }
+
                 return $result + ['reason' => 'no_gp'];
             }
 
@@ -895,17 +1178,30 @@ class GpSplitService
      */
     public function splittableFreshGp(int $orderId): float
     {
-        $sum = fn (string $subType, string $type) => (float) PlatformTransaction::query()
+        $left = self::freshGpIncome($orderId)
+            - self::freshSum($orderId, self::FRESH_CASHBACK, 'expense')
+            - self::freshSum($orderId, self::FRESH_REFERRAL, 'expense');
+
+        return round(max(0.0, $left), 2);
+    }
+
+    /**
+     * GP ของออเดอร์ตลาดสดที่เข้ากระเป๋า fee (ก่อนหักโปรโมชัน)
+     */
+    private static function freshGpIncome(int $orderId): float
+    {
+        return self::freshSum($orderId, self::FRESH_GP, 'income');
+    }
+
+    private static function freshSum(int $orderId, string $subType, string $type): float
+    {
+        return (float) PlatformTransaction::query()
             ->where('source_type', FreshMarketOrder::class)
             ->where('source_id', $orderId)
             ->where('sub_type', $subType)
             ->where('type', $type)
             ->where('status', 'completed')
             ->sum('amount');
-
-        $left = $sum(self::FRESH_GP, 'income') - $sum(self::FRESH_CASHBACK, 'expense') - $sum(self::FRESH_REFERRAL, 'expense');
-
-        return round(max(0.0, $left), 2);
     }
 
     /**
@@ -961,7 +1257,12 @@ class GpSplitService
      */
     public static function freshMarketSince(): ?\Illuminate\Support\Carbon
     {
-        $raw = Setting::get(self::KEY_FRESH_MARKET_SINCE);
+        return self::dateSetting(self::KEY_FRESH_MARKET_SINCE);
+    }
+
+    private static function dateSetting(string $key): ?\Illuminate\Support\Carbon
+    {
+        $raw = Setting::get($key);
         if (! is_string($raw) || trim($raw) === '') {
             return null;
         }
@@ -1009,13 +1310,13 @@ class GpSplitService
         ];
     }
 
-    private function walletDescription(array $share, string $orderNumber, string $orderLabel = 'ออเดอร์'): string
+    private function walletDescription(array $share, string $orderNumber, string $orderLabel, string $shareName): string
     {
         $label = match ($share['role']) {
-            GpSplitPayout::ROLE_CEO => 'ส่วนแบ่ง GP (CEO)',
-            GpSplitPayout::ROLE_KEYMAN => 'ส่วนแบ่ง GP ผู้ดูแลเขต'.($share['note'] ? ' '.$share['note'] : ''),
+            GpSplitPayout::ROLE_CEO => 'ส่วนแบ่ง'.$shareName.' (CEO)',
+            GpSplitPayout::ROLE_KEYMAN => 'ส่วนแบ่ง'.$shareName.' ผู้ดูแลเขต'.($share['note'] ? ' '.$share['note'] : ''),
             GpSplitPayout::ROLE_MANAGEMENT => 'ค่าบริหารสายงาน ชั้น '.$share['level'],
-            default => 'ส่วนแบ่ง GP',
+            default => 'ส่วนแบ่ง'.$shareName,
         };
 
         return $label.' '.$orderLabel.' #'.$orderNumber;

@@ -53,7 +53,7 @@
 <div class="min-w-0 space-y-4 md:space-y-5">
 
     {{-- ================= หัวหน้า ================= --}}
-    <x-royal.page-header title="แดชบอร์ดสายงาน" icon="fa-chart-pie" class="!mb-0" :sub="'สองผังแยกกันชัดเจน — ผังผู้บริโภค (PV) สมาชิกทุกคน รับคอมจากคะแนน PV '.(count($c['rates']) ?: 5).' ชั้น · ผังผู้บริหาร (GP) เฉพาะนักธุรกิจ รับค่าบริหารสายงานจากค่า GP '.$maxLevels.' ชั้น · CEO และคีย์แมน เป็นตำแหน่งที่แอดมินแต่งตั้ง ไม่อยู่ในผังไหน'">
+    <x-royal.page-header title="แดชบอร์ดสายงาน" icon="fa-chart-pie" class="!mb-0" :sub="'สองผังแยกกันชัดเจน — ผังผู้บริโภค (PV) สมาชิกทุกคน รับคอมจากคะแนน PV '.(count($c['rates']) ?: 5).' ชั้น · ผังผู้บริหาร (GP) เฉพาะนักธุรกิจ รับค่าบริหารสายงานจาก GP ค่าเที่ยวไรเดอร์ และค่าหิ้ว '.$maxLevels.' ชั้น · CEO และคีย์แมน เป็นตำแหน่งที่แอดมินแต่งตั้ง ไม่อยู่ในผังไหน'">
         <a href="{{ route('admin.pricing.gp-split') }}" class="tr-btn tr-btn-primary"><i class="fas fa-user-tie" aria-hidden="true"></i> ตั้ง CEO · คีย์แมน · แบ่ง GP</a>
         <a href="{{ route('admin.mlm.settings.index') }}" class="tr-btn"><i class="fas fa-gear" aria-hidden="true"></i> ตั้งค่าคอม PV</a>
         @component('admin.users._row-menu', ['small' => false])
@@ -106,7 +106,7 @@
                 <span class="text-xs font-bold text-tr-muted mt-2">นักธุรกิจ</span>
                 <b class="tr-num text-2xl font-bold">{{ $num($tiers['business']) }}</b>
                 <span class="text-xs text-tr-muted">
-                    อยู่ทั้งสองผัง · รับค่าบริหารสายงาน GP {{ $maxLevels }} ชั้น
+                    อยู่ทั้งสองผัง · รับค่าบริหารสายงาน {{ $maxLevels }} ชั้น
                     @if($tiers['business_new_month'] > 0) · +{{ $num($tiers['business_new_month']) }} เดือนนี้ @endif
                 </span>
             </a>
@@ -117,7 +117,7 @@
                 <b class="tr-num text-2xl font-bold">{{ $num(count($keymen)) }}</b>
                 <span class="text-xs text-tr-muted">
                     @if(count($keymen))
-                        ได้ {{ $pct($appointees['keymen_percent']) }} ของ GP เฉพาะออเดอร์ในเขตที่ดูแล
+                        ได้ {{ $pct($appointees['keymen_percent']) }} ของยอดที่นำมาแบ่ง เฉพาะในเขตที่ดูแล
                     @else
                         ยังไม่ได้ตั้ง — ส่วน {{ $pct($appointees['keymen_percent']) }} เข้ากระเป๋ากลาง
                     @endif
@@ -130,10 +130,10 @@
                 <b class="tr-num text-2xl font-bold is-text">{{ $ceo ? ($ceo['name'] ?? 'ไอดี #'.$ceo['id']) : 'ยังไม่ได้ตั้ง' }}</b>
                 <span class="text-xs text-tr-muted">
                     @if($ceo)
-                        รับ {{ $pct($appointees['ceo_percent']) }} ของ GP
+                        รับ {{ $pct($appointees['ceo_percent']) }} ของยอดที่นำมาแบ่ง
                         @if(! $ceo['usable']) · <span class="text-tr-danger">{{ $ceo['problem'] }}</span> @endif
                     @else
-                        ส่วน {{ $pct($appointees['ceo_percent']) }} ของ GP เข้ากระเป๋ากลาง
+                        ส่วน {{ $pct($appointees['ceo_percent']) }} ของยอดที่นำมาแบ่งเข้ากระเป๋ากลาง
                     @endif
                 </span>
             </a>
@@ -155,7 +155,7 @@
             <a href="{{ route('admin.pricing.gp-split') }}" class="tr-btn tr-btn-sm"><i class="fas fa-pen"></i> แก้สัดส่วน / ตั้งผู้รับ</a>
         </div>
         <p class="text-xs text-tr-muted">
-            ค่า GP 100% ของออเดอร์ที่ส่งสำเร็จ (ร้านจ่าย อยู่ในราคาสินค้า) แบ่งตามสัดส่วนนี้ · ส่วนที่ไม่มีผู้รับเข้ากระเป๋ากลางของแพลตฟอร์ม
+            ค่า GP ของออเดอร์ที่ส่งสำเร็จ (หลังหักแคชแบ็ก/คูปองที่แพลตฟอร์มออก) และครึ่งหนึ่งของส่วนที่หักจากค่าเที่ยวไรเดอร์กับค่าหิ้ว แบ่งตามสัดส่วนนี้ · ส่วนที่ไม่มีผู้รับเข้ากระเป๋ากลางของแพลตฟอร์ม
             @unless($gp['enabled']) · <b class="text-tr-warning">ตอนนี้ปิดการแบ่งอยู่</b> @endunless
         </p>
 
@@ -355,7 +355,7 @@
         <div x-show="tab === 'mg'" x-cloak role="tabpanel" aria-label="ผังผู้บริหาร (GP)">
             <p class="flex flex-wrap items-center gap-x-3.5 gap-y-1.5 my-3 p-3 rounded-lg border border-tr-border bg-tr-raised [&>i]:text-tr-gold-ink [&_.y]:text-tr-success [&_.y]:font-semibold [&_.n]:text-tr-danger [&_.n]:font-semibold" role="note">
                 <i class="fas fa-circle-info"></i>
-                <span><b>ผังผู้บริหาร</b> คิดจากค่า GP ของออเดอร์ที่ส่งสำเร็จ ลึก {{ $maxLevels }} ชั้น ไล่ตามแม่ในผังผู้บริหาร</span>
+                <span><b>ผังผู้บริหาร</b> คิดจากค่า GP ของออเดอร์ที่ส่งสำเร็จ ค่าเที่ยวไรเดอร์ และค่าหิ้ว ลึก {{ $maxLevels }} ชั้น ไล่ตามแม่ในผังผู้บริหาร</span>
                 <span class="y"><i class="fas fa-check"></i> นับเฉพาะนักธุรกิจ</span>
                 <span class="n"><i class="fas fa-xmark"></i> ไม่นับคะแนน PV · ไม่ต้องรักษายอด</span>
             </p>
@@ -451,7 +451,7 @@
     <p class="text-xs text-tr-muted">
         <i class="fas fa-circle-info"></i>
         ตัวเลขทั้งหมดดึงจากฐานข้อมูลจริงตอนเปิดหน้า · "เดือนนี้" = ตั้งแต่ 1 {{ $monthTh }} ·
-        คอม PV อยู่ตาราง mlm_commissions · ค่าบริหารสายงาน / CEO / คีย์แมนอยู่ตาราง gp_split_payouts (คนละแหล่ง ไม่รวมกัน)
+        คอม PV อยู่ตาราง mlm_commissions · ค่าบริหารสายงาน / CEO / คีย์แมนอยู่ตาราง gp_split_payouts · fresh_market_gp_split_payouts · rider_fee_split_payouts (คนละแหล่ง ไม่รวมกัน)
     </p>
 </div>
 @endsection

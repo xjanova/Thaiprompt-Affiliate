@@ -101,6 +101,8 @@ class MlmGlobalSettingController extends Controller
                 ->get(['id', 'name', 'level', 'bonus_multiplier']),
             'gpConfig' => $gpConfig,
             'gpConfigErrors' => GpSplitService::validateConfig($gpConfig),
+            // ค่าเที่ยว/ค่าหิ้วแบ่งด้วยสัดส่วนเดียวกัน จากกี่ % ของค่าเที่ยว/ค่าหิ้ว
+            'riderFeePool' => GpSplitService::riderFeePercent(),
         ]);
     }
 

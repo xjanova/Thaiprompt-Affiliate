@@ -7,7 +7,6 @@ use App\Models\FortuneSavedQuestion;
 use App\Services\FortuneChannelManager;
 use App\Services\FortuneConversationService;
 use App\Support\SafeLog;
-use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 
@@ -116,17 +115,17 @@ class ChatReplyRecovery
      */
     public function claim(string $platform, string $userId, ?string $id = null): ?array
     {
-        $pending = Cache::get($this->key($platform, $userId));
+        $pending = DurableCache::store()->get($this->key($platform, $userId));
 
         if (! is_array($pending) || ($id !== null && ($pending['id'] ?? null) !== $id)) {
             return null;
         }
 
-        if (! Cache::add("fortune:chat_pending_claim:{$pending['id']}", true, self::CLAIM_TTL_SECONDS)) {
+        if (! DurableCache::store()->add("fortune:chat_pending_claim:{$pending['id']}", true, self::CLAIM_TTL_SECONDS)) {
             return null;
         }
 
-        Cache::forget($this->key($platform, $userId));
+        DurableCache::store()->forget($this->key($platform, $userId));
 
         return $pending;
     }
@@ -203,11 +202,11 @@ class ChatReplyRecovery
      */
     protected function remember(string $platform, string $userId, array $turn): string
     {
-        $existing = Cache::get($this->key($platform, $userId));
+        $existing = DurableCache::store()->get($this->key($platform, $userId));
         $existing = is_array($existing) ? $existing : [];
         $id = (string) Str::uuid();
 
-        Cache::put($this->key($platform, $userId), [
+        DurableCache::store()->put($this->key($platform, $userId), [
             'id' => $id,
             'text' => isset($existing['text']) ? $existing['text']."\n".$turn['text'] : $turn['text'],
             'count' => (int) ($existing['count'] ?? 0) + (int) ($turn['count'] ?? 1),
@@ -229,7 +228,7 @@ class ChatReplyRecovery
 
     protected function sendHold(string $platform, string $userId): void
     {
-        if (! Cache::add("fortune:chat_hold_sent:{$platform}:{$userId}", true, self::HOLD_COOLDOWN_SECONDS)) {
+        if (! DurableCache::store()->add("fortune:chat_hold_sent:{$platform}:{$userId}", true, self::HOLD_COOLDOWN_SECONDS)) {
             return;
         }
 

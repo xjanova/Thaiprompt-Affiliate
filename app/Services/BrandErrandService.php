@@ -9,6 +9,7 @@ use App\Models\DeliveryHandover;
 use App\Models\PlatformTransaction;
 use App\Models\PlatformWallet;
 use App\Models\Rider;
+use App\Models\RiderFeeSplitPayout;
 use App\Models\RiderJob;
 use App\Models\ShopBrandBranch;
 use App\Models\User;
@@ -625,6 +626,8 @@ class BrandErrandService
                 'service_fee' => round((float) $locked->service_fee, 2),
                 'rider_share' => $locked->riderServiceFee(),
             ]);
+            // (2026-12-25) ครึ่งหนึ่งของส่วนนี้แบ่งต่อให้ CEO / คีย์แมน / ผัง 20 ชั้น หลังเงินใบนี้ลงฐานข้อมูลแล้ว
+            GpSplitService::splitRiderFeeAfterCommit(RiderFeeSplitPayout::SOURCE_ERRAND, (int) $locked->id);
         }
     }
 

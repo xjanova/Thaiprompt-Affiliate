@@ -195,7 +195,7 @@
     <x-royal.stats :items="[
         ['label' => 'PV สะสม', 'value' => number_format((float) $member->total_pv, 2), 'icon' => 'fa-gem', 'note' => 'เดือนนี้ '.number_format((float) ($ret['monthly_pv'] ?? 0), 2).' PV'],
         ['label' => 'คอม PV สะสม (จ่ายแล้ว)', 'value' => $baht($pvCommission['paid']), 'icon' => 'fa-coins', 'note' => 'รอจ่าย '.$baht($pvCommission['waiting'])],
-        ['label' => 'ค่าบริหารสายงาน (GP)', 'value' => $baht($mgPay['all_time'] ?? 0), 'icon' => 'fa-crown', 'note' => 'เดือนนี้ '.$baht($mgPay['this_month'] ?? 0).' · รายได้ GP ทุกบทบาท '.$baht($gpIncome)],
+        ['label' => 'ค่าบริหารสายงาน', 'value' => $baht($mgPay['all_time'] ?? 0), 'icon' => 'fa-crown', 'note' => 'เดือนนี้ '.$baht($mgPay['this_month'] ?? 0).' · ส่วนแบ่งทุกบทบาท '.$baht($gpIncome)],
         ['label' => 'ทีมผู้บริโภค 5 ชั้น', 'value' => $num($consumerTeamTotal), 'icon' => 'fa-users', 'note' => 'แนะนำตรง '.$num($directReferrals).' คน'],
         ['label' => 'ทีมนักธุรกิจ '.$maxLevels.' ชั้น', 'value' => $num($management['total_downline'] ?? 0), 'icon' => 'fa-sitemap', 'note' => $isBiz ? 'ลูกตรง '.$num($managementChildrenCount).' คน' : 'ยังไม่อยู่ในผังผู้บริหาร'],
     ]" />
@@ -251,7 +251,7 @@
                  x-data="mldMemberType(@js($formType), @js($isBiz), {{ (int) $managementChildrenCount }})" @pageshow.window="busy = false">
             <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 mb-3 text-base font-bold [&>span]:flex [&>span]:items-center [&>span]:gap-2 [&>span>i]:text-tr-gold-ink [&>i]:text-tr-gold-ink [&>small]:text-xs [&>small]:font-medium [&>small]:text-tr-muted">
                 <span id="mm-mg-h"><i class="fas fa-crown"></i> ผังผู้บริหาร (GP)</span>
-                <small>ค่าบริหารสายงานจาก GP · {{ $maxLevels }} ชั้น · เฉพาะนักธุรกิจ</small>
+                <small>ค่าบริหารสายงานจาก GP ค่าเที่ยว และค่าหิ้ว · {{ $maxLevels }} ชั้น · เฉพาะนักธุรกิจ</small>
             </div>
 
             @if($isBiz)
@@ -318,7 +318,7 @@
                     </label>
                     <label class="flex gap-2.5 items-start p-3 rounded-lg border border-tr-border cursor-pointer has-[:checked]:border-tr-gold-line has-[:checked]:bg-tr-raised has-[:disabled]:opacity-50 [&_input]:mt-1 [&_b]:block [&_small]:block [&_small]:text-xs [&_small]:text-tr-muted">
                         <input type="radio" name="member_type" value="business" x-model="type">
-                        <span><b><i class="fas fa-crown text-tr-muted"></i> นักธุรกิจ</b><small>อยู่ทั้งสองผัง · ได้ค่าบริหารสายงานจาก GP เพิ่ม</small></span>
+                        <span><b><i class="fas fa-crown text-tr-muted"></i> นักธุรกิจ</b><small>อยู่ทั้งสองผัง · ได้ค่าบริหารสายงานจาก GP ค่าเที่ยว และค่าหิ้วเพิ่ม</small></span>
                     </label>
                 </div>
 
@@ -380,7 +380,7 @@
                     </span>
                 </li>
             </ul>
-            <p class="text-xs text-tr-muted mt-3">CEO และคีย์แมนเป็นโบนัสแยกจากผัง ไม่ใช่ตำแหน่งในผัง · คีย์แมนได้เฉพาะออเดอร์ของร้านในเขตที่ดูแล · ยอดเป็นยอดที่จ่ายแล้วจากตารางแบ่งค่า GP</p>
+            <p class="text-xs text-tr-muted mt-3">CEO และคีย์แมนเป็นโบนัสแยกจากผัง ไม่ใช่ตำแหน่งในผัง · คีย์แมนได้เฉพาะออเดอร์ของร้านในเขตที่ดูแล · ยอดเป็นยอดที่จ่ายแล้วจากการแบ่งค่า GP ค่าเที่ยวไรเดอร์ และค่าหิ้ว</p>
         </section>
 
         {{-- ===== รักษายอด PV ===== --}}
@@ -463,7 +463,7 @@
     <div class="grid gap-4 lg:grid-cols-2 items-start">
         {{-- ===== ค่าบริหารสายงานล่าสุด (GP) ===== --}}
         <section class="tr-card tr-card-body" aria-labelledby="mm-gp-h">
-            <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 mb-3 text-base font-bold [&>span]:flex [&>span]:items-center [&>span]:gap-2 [&>span>i]:text-tr-gold-ink [&>i]:text-tr-gold-ink [&>small]:text-xs [&>small]:font-medium [&>small]:text-tr-muted"><span id="mm-gp-h"><i class="fas fa-crown"></i> ค่าบริหารสายงานล่าสุด</span><small>จากค่า GP ของออเดอร์ที่ส่งสำเร็จ</small></div>
+            <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 mb-3 text-base font-bold [&>span]:flex [&>span]:items-center [&>span]:gap-2 [&>span>i]:text-tr-gold-ink [&>i]:text-tr-gold-ink [&>small]:text-xs [&>small]:font-medium [&>small]:text-tr-muted"><span id="mm-gp-h"><i class="fas fa-crown"></i> ค่าบริหารสายงานล่าสุด</span><small>จากค่า GP ค่าเที่ยวไรเดอร์ และค่าหิ้ว</small></div>
             <div class="tr-table-wrap">
                 <table class="tr-table [&_td_small]:block [&_td_small]:text-xs [&_td_small]:text-tr-muted">
                     <thead><tr><th>วันที่</th><th>ออเดอร์</th><th>ชั้น</th><th class="r">จำนวน</th></tr></thead>
@@ -471,7 +471,7 @@
                         @forelse($mgPay['latest'] ?? [] as $p)
                             <tr>
                                 <td data-label="วันที่" class="whitespace-nowrap">{{ $thDate($p['created_at'], 'j M y H:i') }}</td>
-                                <td data-label="ออเดอร์">#{{ $p['order_id'] }}</td>
+                                <td data-label="ออเดอร์">#{{ $p['order_number'] ?? $p['order_id'] }}<small>{{ $p['source_label'] }}</small></td>
                                 <td data-label="ชั้น">ชั้น {{ $p['level'] }}</td>
                                 <td data-label="จำนวน" class="r">{{ $baht($p['amount']) }}</td>
                             </tr>

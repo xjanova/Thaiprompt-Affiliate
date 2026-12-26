@@ -23,7 +23,7 @@
     ]))">
 
     {{-- ===== หัวหน้า ===== --}}
-    <x-royal.page-header title="ตั้งค่าระบบสายงาน" icon="fa-gear" class="!mb-0" sub="อัตราคอม PV ของผังผู้บริโภค · ค่าแนะนำตรง · ระบบรักษายอด — ระบบใช้แผนคอมมิชชันเดียวทั้งระบบ ส่วนค่าบริหารสายงานของผังผู้บริหาร (จาก GP) ตั้งที่หน้าแบ่ง GP">
+    <x-royal.page-header title="ตั้งค่าระบบสายงาน" icon="fa-gear" class="!mb-0" sub="อัตราคอม PV ของผังผู้บริโภค · ค่าแนะนำตรง · ระบบรักษายอด — ระบบใช้แผนคอมมิชชันเดียวทั้งระบบ ส่วนค่าบริหารสายงานของผังผู้บริหาร (จาก GP ค่าเที่ยว ค่าหิ้ว) ตั้งที่หน้าแบ่ง GP">
         <a href="{{ route('admin.mlm.calculator') }}" class="tr-btn"><i class="fas fa-calculator" aria-hidden="true"></i> เครื่องคิดเลขคอม PV</a>
         <a href="{{ route('admin.pricing.gp-split') }}" class="tr-btn"><i class="fas fa-crown" aria-hidden="true"></i> แบ่ง GP · ผังผู้บริหาร</a>
     </x-royal.page-header>
@@ -197,7 +197,7 @@
         <div class="flex flex-col gap-4 min-w-0">
             <div class="tr-card tr-card-body border-t-[3px] border-t-tr-violet-fill">
                 <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 mb-3 text-base font-bold [&>span]:flex [&>span]:items-center [&>span]:gap-2 [&>span>i]:text-tr-gold-ink [&>i]:text-tr-gold-ink [&>small]:text-xs [&>small]:font-medium [&>small]:text-tr-muted"><span><i class="fas fa-crown"></i> ผังผู้บริหาร</span></div>
-                <p class="text-xs text-tr-muted">ค่าบริหารสายงานของนักธุรกิจมาจาก GP ของออเดอร์ แบ่งตามสัดส่วนแพลตฟอร์ม · CEO · คีย์แมน · ผังผู้บริหาร 20 ชั้น — ตั้งที่หน้าแบ่ง GP</p>
+                <p class="text-xs text-tr-muted">ค่าบริหารสายงานของนักธุรกิจมาจาก GP ของออเดอร์ ค่าเที่ยวไรเดอร์ และค่าหิ้ว แบ่งตามสัดส่วนแพลตฟอร์ม · CEO · คีย์แมน · ผังผู้บริหาร 20 ชั้น — ตั้งที่หน้าแบ่ง GP</p>
                 <div class="flex flex-wrap gap-2 mt-3">
                     <a class="tr-btn tr-btn-sm" href="{{ route('admin.pricing.gp-split') }}"><i class="fas fa-sliders"></i> แบ่ง GP</a>
                     <a class="tr-btn tr-btn-sm" href="{{ route('admin.mlm.genealogy.management') }}"><i class="fas fa-crown"></i> ดูผังผู้บริหาร</a>
