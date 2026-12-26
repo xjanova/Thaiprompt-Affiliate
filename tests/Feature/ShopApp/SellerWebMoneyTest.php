@@ -275,8 +275,10 @@ class SellerWebMoneyTest extends HandoverTestCase
         $a = $this->makeProduct($seller, 100);
         $b = $this->makeProduct($seller, 50);
         $this->makePaidOrder($buyer, [[$a, 1], [$b, 1]]);
+        // เวลาเดียวกันทุกแถว — เรียก now() ในลูปแล้ววินาทีขยับ ระยะเวลาเข้าชมจะเพี้ยนเป็น 61 วินาที
+        $visitBase = now();
         foreach (['s1', 's1', 's2'] as $i => $session) {
-            VendorStoreVisit::forceCreate(['store_id' => $store->id, 'session_id' => $session, 'visitor_id' => $session, 'visited_at' => now()->subSeconds(90 - $i * 60), 'page_url' => '/', 'ip_address' => '127.0.0.1']);
+            VendorStoreVisit::forceCreate(['store_id' => $store->id, 'session_id' => $session, 'visitor_id' => $session, 'visited_at' => $visitBase->copy()->subSeconds(90 - $i * 60), 'page_url' => '/', 'ip_address' => '127.0.0.1']);
         }
 
         $service = app(VendorAnalyticsService::class);
