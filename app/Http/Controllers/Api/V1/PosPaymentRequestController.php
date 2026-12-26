@@ -100,7 +100,7 @@ class PosPaymentRequestController extends Controller
                 (int) $request->input('address_id'),
                 (string) $request->input('pin'),
                 $idempotencyKey,
-                ClientAppBuild::fromRequest($request), // ไรเดอร์รอบ 2: build แอปที่จ่าย (ตัดสินการสแกนส่งมอบ)
+                ClientAppBuild::fromRequest($request), // build แอปที่จ่าย (เก็บลงออเดอร์)
                 $request->filled('expected_total') ? (float) $request->input('expected_total') : null
             );
 

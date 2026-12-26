@@ -213,10 +213,10 @@ class PosPaymentRequestCustomerTest extends PosRiderTestCase
         $this->assertSame('shop_delivery', $job->job_type);
         $this->assertSame('pending', $job->status);
         $this->assertEqualsWithDelta($fee, (float) $job->total_fee, 0.001, 'ค่าส่งงาน = ที่ลูกค้าจ่ายจริง');
-        // ไม่มี X-App-Build (หน้าเว็บ/แอปเก่า) → งานแบบเดิม ไม่ต้องสแกนส่งมอบ (กติกาไรเดอร์รอบ 2: ตัดสินตอนรับงานจาก build)
+        // (2026-10-13) งานที่มีออเดอร์ต้องสแกนส่งมอบเสมอ ไม่ดู build ของผู้จ่าย — ตั้งธงตอนไรเดอร์รับงาน
         $this->assertNull($order->getAttribute('client_app_build'));
         $this->assertFalse((bool) $job->handover_required);
-        $this->assertFalse($job->handoverRequiredOnAccept(43));
+        $this->assertTrue($job->handoverRequiredOnAccept());
         $this->assertTrue(OrderTrackingHistory::where('order_id', $order->id)->where('status', 'rider_requested')->exists());
 
         // POS เห็นสถานะ
@@ -240,8 +240,7 @@ class PosPaymentRequestCustomerTest extends PosRiderTestCase
 
     /**
      * จ่ายจากแอปรุ่นที่มีหน้าส่งมอบ (X-App-Build ≥ 43) → ออเดอร์เก็บ build · เงินพัก (settlement_deferred)
-     * → ไรเดอร์รับงานจากแอป build ≥ 43 → งานต้องสแกนส่งมอบสองฝ่าย (handover_required) ก่อนปลดเงิน
-     * ไรเดอร์รับจากหน้าเว็บ/แอปเก่า = งานแบบเดิม (กติกาเดียวกับ /cart/checkout)
+     * → ไรเดอร์รับงานแล้ว งานต้องสแกนส่งมอบสองฝ่าย (handover_required) ก่อนปลดเงิน (กติกาเดียวกับ /cart/checkout)
      */
     public function test_new_app_payment_makes_the_rider_job_require_the_two_way_handover(): void
     {
@@ -261,8 +260,7 @@ class PosPaymentRequestCustomerTest extends PosRiderTestCase
 
         $job = RiderJob::forSource($order)->firstOrFail();
         $this->assertFalse((bool) $job->handover_required, 'งานใหม่เริ่มแบบเดิม — ตัดสินตอนไรเดอร์รับงาน');
-        $this->assertTrue($job->handoverRequiredOnAccept(43), 'ไรเดอร์แอปใหม่รับงาน → ต้องสแกนส่งมอบ');
-        $this->assertFalse($job->handoverRequiredOnAccept(null), 'ไรเดอร์หน้าเว็บ/แอปเก่า → ปุ่มส่งของแบบเดิม');
+        $this->assertTrue($job->handoverRequiredOnAccept(), 'งานที่มีออเดอร์ต้องสแกนส่งมอบเสมอ');
 
         // ไรเดอร์รับงานจริงจากแอป build 43 → handover_required
         $riderUser = User::factory()->create();
@@ -511,11 +509,12 @@ class PosPaymentRequestCustomerTest extends PosRiderTestCase
     }
 
     /**
-     * ไรเดอร์รอบ 2: แอปรุ่นใหม่ (X-App-Build ≥ 43) ที่ยังไม่มีรูปโปรไฟล์ถ่ายสด → 422 PROFILE_PHOTO_REQUIRED
+     * ด่านรูปโปรไฟล์ถ่ายสด (ปิดเป็นค่าเริ่มต้น — เปิดเมื่อไรใช้กับแอป build 43): ยังไม่มีรูป → 422 PROFILE_PHOTO_REQUIRED
      * ตรวจก่อน PIN (PIN ผิดก็ไม่ถูกนับ) · ไม่ตัดเงิน · คำขอยังรอจ่าย · มีรูปแล้วจ่ายได้ตามปกติ
      */
     public function test_pay_requires_live_profile_photo_on_new_app_builds(): void
     {
+        config(['profile_photo.required' => true, 'profile_photo.min_build' => 43]);
         $r = $this->pendingRequest();
         $customer = $this->makeCustomer(1000);
         $address = $this->makeAddress($customer);

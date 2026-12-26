@@ -21,7 +21,7 @@ class PosTerminalSyncTest extends PosRiderTestCase
         [$otherSeller, $otherStore] = $this->makeRiderStore();
         [, $headers] = $this->makeTerminal($store);
 
-        $active = $this->makeStoreProduct($seller, $store, ['name' => 'ข้าวมันไก่', 'price' => 60, 'stock_quantity' => 7, 'main_image_url' => 'https://cdn.example.com/rice.jpg']);
+        $active = $this->makeStoreProduct($seller, $store, ['name' => 'ข้าวมันไก่', 'price' => 66, 'store_price' => 60, 'stock_quantity' => 7, 'main_image_url' => 'https://cdn.example.com/rice.jpg']);
         $this->makeStoreProduct($seller, $store, ['is_active' => false]);
         $this->makeStoreProduct($otherSeller, $otherStore);
 
@@ -37,7 +37,8 @@ class PosTerminalSyncTest extends PosRiderTestCase
             ->assertJsonPath('data.0.image_url', 'https://cdn.example.com/rice.jpg')
             ->assertJsonPath('data.0.orderable_online', true);
 
-        $this->assertEqualsWithDelta(60.0, $response->json('data.0.price'), 0.001);
+        $this->assertEqualsWithDelta(60.0, $response->json('data.0.price'), 0.001, 'ขายหน้าร้าน = ราคาร้าน ไม่มี GP');
+        $this->assertEqualsWithDelta(66.0, $response->json('data.0.online_price'), 0.001, 'ส่งไรเดอร์ = ราคาร้าน + GP 10%');
         $this->assertArrayHasKey('barcode', $response->json('data.0'));
 
         $this->postJson('/api/pos/sync/products', [], array_merge($headers, ['X-API-Key' => 'pk_wrong']))

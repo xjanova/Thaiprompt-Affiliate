@@ -327,8 +327,7 @@ class PosDeliveryRequestService
      * จ่ายคำขอ: PIN → ล็อกแถวคำขอ → ShopCheckoutService (wallet + rider) → ตั้งคำขอ paid
      * หลัง commit: เรียกไรเดอร์ (ล้มเหลว = ไม่กระทบเงิน ร้าน/แอดมินกดเรียกไรเดอร์เองได้)
      *
-     * $clientAppBuild = build ของแอปผู้จ่าย (header X-App-Build) — ไรเดอร์รอบ 2 ใช้ตัดสินตอนไรเดอร์รับงานว่า
-     * งานต้อง "สแกนส่งมอบสองฝ่าย" (handover_required) หรือใช้ปุ่มส่งของแบบเดิม (ClientAppBuild / RiderJob::handoverRequiredOnAccept)
+     * $clientAppBuild = build ของแอปผู้จ่าย (header X-App-Build) — เก็บลงออเดอร์ไว้ดูย้อนหลัง (งานสแกนส่งมอบเสมอ ไม่ดู build แล้ว)
      *
      * $expectedTotal = ยอดที่ลูกค้าเห็นตอนยืนยัน — คิดได้มากกว่านั้น = PRICE_CHANGED ไม่ตัดเงิน (กฎเดียวกับ /cart/checkout)
      *
@@ -376,7 +375,7 @@ class PosDeliveryRequestService
                     'note' => $locked->note,
                     'source' => 'pos',
                     'expected_total' => $expectedTotal,
-                    // ไรเดอร์รอบ 2: build แอปที่จ่าย → ออเดอร์ (client_app_build) ตัดสินการสแกนส่งมอบ เหมือน /cart/checkout
+                    // build แอปที่จ่าย → ออเดอร์ (client_app_build) เหมือน /cart/checkout
                     'client_app_build' => $clientAppBuild,
                 ], null, fn () => $this->lines->lockedSource($locked, $user));
 
