@@ -499,7 +499,7 @@ generate_rollback_commands() {
 
         if [ -n "$commit_hash" ]; then
             echo -e "${YELLOW}[$count]${NC} Rollback to: ${BLUE}${timestamp}${NC} (${commit_hash:0:8})"
-            echo -e "${GREEN}git reset --hard $commit_hash && composer install --no-dev --optimize-autoloader && php artisan migrate:rollback && php artisan config:cache && php artisan route:cache && php artisan view:cache && php artisan up${NC}"
+            echo -e "${GREEN}git reset --hard $commit_hash && composer install --no-dev --optimize-autoloader && php artisan migrate:rollback && php artisan config:cache && php -d memory_limit=512M artisan route:cache && php artisan view:cache && php artisan up${NC}"
             echo ""
             count=$((count + 1))
         fi
@@ -2154,7 +2154,10 @@ fi
 
 # Step 16: Cache Routes (with verification!)
 print_step 16 22 "Caching Routes (with Verification)"
-php artisan route:cache || print_warning "Route cache failed (continuing anyway)"
+# 🐛 (2026-12-26) ทุกคำสั่งที่โหลด route ทั้งระบบต้องใช้ 512M — เกิน 128M (ค่าเริ่มต้นของ CLI) แล้ว
+#   เคสจริง: route:list หน่วยความจำเต็ม แต่ข้อความถูกซ่อน → สคริปต์นึกว่าหน้าแรกหาย → ล้าง route cache ทิ้ง
+#   เว็บจริงจึงทำงานแบบไม่มี route cache จนถึง deploy รอบถัดไป
+php -d memory_limit=512M artisan route:cache || print_warning "Route cache failed (continuing anyway)"
 
 # ⚠️ CRITICAL: Verify home route accepts GET method
 print_info "→ Verifying home route methods..."
@@ -2162,24 +2165,26 @@ print_info "→ Verifying home route methods..."
 # Laravel 11 route:list outputs table format with │ borders
 # Use simple pattern: look for "GET|HEAD" and "home" on the same line
 # This works for both old and new Laravel output formats
-ROUTE_METHODS=$(php artisan route:list --path=/ --method=GET --name=home 2>/dev/null | grep -i "home" || echo "")
+ROUTE_METHODS=$(php -d memory_limit=512M artisan route:list --path=/ --method=GET --name=home 2>/dev/null | grep -i "home" || echo "")
 
 # Fallback: try with just --path=/ if named route check fails
 if [ -z "$ROUTE_METHODS" ]; then
-    ROUTE_METHODS=$(php artisan route:list --path=/ --method=GET 2>/dev/null | grep "GET" | head -1 || echo "")
+    ROUTE_METHODS=$(php -d memory_limit=512M artisan route:list --path=/ --method=GET 2>/dev/null | grep "GET" | head -1 || echo "")
 fi
 
 if [ -z "$ROUTE_METHODS" ]; then
     print_critical "⚠️  HOME ROUTE VERIFICATION FAILED!"
     print_error "Route '/' ไม่รองรับ GET method - อาจเกิด MethodNotAllowedHttpException"
     echo ""
+    # เก็บสาเหตุจริงก่อนล้าง cache: หน้าแรกหาย กับคำสั่งตรวจล้มเอง (เช่น หน่วยความจำเต็ม) แก้คนละแบบ
+    ROUTE_CHECK_OUTPUT=$(php -d memory_limit=512M artisan route:list --path=/ --method=GET 2>&1 | grep -v '^[[:space:]]*$' | head -3 | tr '\n' ' ' | cut -c1-300)
     print_info "→ Attempting recovery: clearing route cache..."
     php artisan route:clear
     print_warning "⚠️ Route cache ถูก clear - จะใช้ routes แบบไม่ cache"
     print_warning "   กรุณาตรวจสอบว่า OPcache ถูก clear แล้ว:"
     echo "   sudo systemctl reload php8.2-fpm"
     echo ""
-    log "WARNING: Home route verification failed - route cache cleared"
+    log "WARNING: Home route verification failed - route cache cleared · ${ROUTE_CHECK_OUTPUT:-no output}"
 else
     print_success "✓ Home route verified: GET|HEAD / is registered"
 fi
