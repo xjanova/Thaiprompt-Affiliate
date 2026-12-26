@@ -2,7 +2,7 @@
     ผังผู้บริหาร — MlmManagementController::index
     ดีไซน์ที่บอสเลือก 2026-12-17 (docs/design/member-trees/): พีระมิด 20 ชั้น (ทิศทาง A) + รายชั้นแบบกางดู/ค้นหา (ทิศทาง B)
     ตัวแปร: $member (?MlmMember), $summary (ManagementTreeService::summaryFor), $maxLevels, $gp (GpSplitService::config)
-    ผังนี้มีเฉพาะนักธุรกิจ · เงินมาจากค่า GP ของออเดอร์ที่ส่งสำเร็จ · ไม่มีคะแนน PV ปน
+    ผังนี้มีเฉพาะนักธุรกิจ · เงินมาจากค่า GP ของออเดอร์ที่ส่งสำเร็จ + ค่าเที่ยวไรเดอร์และค่าหิ้ว (2026-12-25) · ไม่มีคะแนน PV ปน
 --}}
 @extends('layouts.user-nova')
 
@@ -122,7 +122,7 @@
             <section class="nvm-card nvt-cta" aria-labelledby="nvt-upg-h" data-tour="network.management.upgrade" x-data="{ busy: false }">
                 <svg class="nvm-ico nvt-cta__crown"><use href="#nvm-i-crown"/></svg>
                 <h3 id="nvt-upg-h">อัปเกรดเป็นนักธุรกิจ</h3>
-                <p>เข้าผังผู้บริหาร รับค่าบริหารสายงานจาก GP ลึก {{ $maxLevels }} ชั้น ไม่ต้องรักษายอด PV — ผังผู้บริโภคของคุณยังอยู่เหมือนเดิม</p>
+                <p>เข้าผังผู้บริหาร รับค่าบริหารสายงานจาก GP ค่าเที่ยวไรเดอร์ และค่าหิ้ว ลึก {{ $maxLevels }} ชั้น ไม่ต้องรักษายอด PV — ผังผู้บริโภคของคุณยังอยู่เหมือนเดิม</p>
                 <form method="POST" action="{{ route('user.mlm.management.upgrade') }}" @submit="busy = true">
                     @csrf
                     <label class="nvm-sr" for="nvt-ref">รหัสนักธุรกิจที่แนะนำคุณ (ไม่บังคับ)</label>
@@ -148,7 +148,7 @@
                     <ul class="nvt-list">
                         @foreach(array_slice($summary['payouts']['latest'], 0, 8) as $row)
                             <li>
-                                <span>ออเดอร์{{ $row['source_label'] }} #{{ $row['order_number'] ?? '—' }} <small>· ชั้น {{ $row['level'] }}</small><br><small>{{ $fmtDate($row['created_at']) }}</small></span>
+                                <span>{{ in_array($row['source'], ['trip', 'errand'], true) ? '' : 'ออเดอร์' }}{{ $row['source_label'] }} #{{ $row['order_number'] ?? '—' }} <small>· ชั้น {{ $row['level'] }}</small><br><small>{{ $fmtDate($row['created_at']) }}</small></span>
                                 <span class="amt">฿{{ number_format($row['amount'], 2) }}</span>
                             </li>
                         @endforeach
@@ -161,7 +161,7 @@
 
         <section class="nvm-card nvt-box" aria-labelledby="nvt-gp-h" data-tour="network.management.source">
             <h2 class="nvt-h" id="nvt-gp-h"><span><svg class="nvm-ico"><use href="#nvm-i-info"/></svg>ค่าบริหารมาจากไหน</span></h2>
-            <p class="nvt-muted">ค่า GP 100% ของออเดอร์ที่ส่งสำเร็จ แบ่งเป็น</p>
+            <p class="nvt-muted">ค่า GP ของออเดอร์ที่ส่งสำเร็จ แบ่งเป็น</p>
             <div class="nvt-split" role="img" aria-label="สัดส่วนแบ่งค่า GP">
                 @foreach($split as [$label, $pct, $color])
                     @if($pct > 0)
@@ -175,6 +175,7 @@
                 @endforeach
             </ul>
             <p class="nvt-muted nvt-mt">คุณได้รับจาก "ค่าบริหารสายงาน" ตามชั้นที่ผู้ซื้ออยู่ใต้คุณ ชั้นที่ไม่มีนักธุรกิจคืนกองกลาง · "ผู้ดูแลเขตของร้าน" คือคีย์แมนหรือผู้จัดการเขตที่แอดมินอนุมัติ ได้เฉพาะออเดอร์ของร้านในเขตที่ดูแล แยกจากผังนี้</p>
+            <p class="nvt-muted nvt-mt">ค่าเที่ยวไรเดอร์และค่าหิ้วแบ่งด้วยสัดส่วนเดียวกัน: ไรเดอร์ได้ส่วนของตัวเองก่อน แล้วนำ {{ $pctTxt($riderFeePool) }} ของค่าเที่ยวหรือค่าหิ้วมาแบ่ง ค่าบริหารสายงานทั้ง {{ $maxLevels }} ชั้นรวมกันจึงได้ {{ $pctTxt($riderFeeManagement) }} ของค่าเที่ยวหรือค่าหิ้ว · GP ที่นำมาแบ่งหักแคชแบ็กและคูปองที่แพลตฟอร์มออกให้แล้ว</p>
         </section>
     </div>
 </div>

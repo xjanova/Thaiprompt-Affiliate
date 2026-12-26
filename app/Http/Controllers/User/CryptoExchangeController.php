@@ -103,7 +103,7 @@ class CryptoExchangeController extends Controller
                 'preview' => $preview,
             ]);
 
-        } catch (\Exception $e) {
+        } catch (\Throwable $e) {
             Log::error('Exchange preview error', [
                 'error' => $e->getMessage(),
             ]);
@@ -144,7 +144,7 @@ class CryptoExchangeController extends Controller
                     number_format($exchange->from_amount, 2)
                 ));
 
-        } catch (\Exception $e) {
+        } catch (\Throwable $e) {
             Log::error('Buy crypto failed', [
                 'user_id' => $user->id,
                 'currency' => $currency->code,
@@ -185,7 +185,7 @@ class CryptoExchangeController extends Controller
                     number_format($exchange->final_to_amount, 2)
                 ));
 
-        } catch (\Exception $e) {
+        } catch (\Throwable $e) {
             Log::error('Sell crypto failed', [
                 'user_id' => $user->id,
                 'currency' => $currency->code,

@@ -49,8 +49,10 @@ class ZoneMapApiController extends Controller
         $payload = $nearby->maskPayload($user, $this->zones->mapPayload($user));
         // ส่วนแบ่งจากออเดอร์ในเขตของฉันเดือนนี้ (เฉพาะคนที่จองเขตได้)
         if ($payload['me']['keyman']) {
+            $percent = (float) $gpSplit->config()['keymen_percent'];
             $payload['income'] = $report->forMonth(now(), (int) $user->id) + [
-                'percent' => (float) $gpSplit->config()['keymen_percent'],
+                'percent' => $percent,
+                'fee_percent' => GpSplitService::riderFeePercent($percent), // % ของค่าเที่ยว/ค่าหิ้วเต็มจำนวน
                 'approved' => $this->zones->isApproved($user),
             ];
         }

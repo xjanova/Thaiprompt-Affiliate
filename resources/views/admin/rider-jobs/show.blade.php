@@ -90,7 +90,7 @@
         ['label' => 'ระยะทาง', 'value' => number_format((float) $job->distance_km, 2).' กม.', 'icon' => 'fa-route', 'note' => 'ประมาณ '.(int) $job->estimated_duration_minutes.' นาที'],
         ['label' => 'ค่าส่งที่ลูกค้าจ่าย', 'value' => '฿'.number_format((float) $job->total_fee, 2), 'icon' => 'fa-receipt', 'tone' => 'info', 'note' => 'เริ่มต้น ฿'.number_format((float) $job->base_fee, 2).' + ระยะ ฿'.number_format((float) $job->distance_fee, 2)],
         ['label' => 'ไรเดอร์ได้', 'value' => '฿'.number_format((float) $job->rider_earnings, 2), 'icon' => 'fa-motorcycle', 'tone' => 'success', 'note' => ($jobData['earnings_settled'] ?? false) ? 'จ่ายเข้าวอลเลตแล้ว' : 'ยังไม่จ่าย'],
-        ['label' => 'แพลตฟอร์มได้', 'value' => '฿'.number_format((float) $job->platform_fee, 2), 'icon' => 'fa-building'],
+        ['label' => 'ระบบหัก', 'value' => '฿'.number_format((float) $job->platform_fee, 2), 'icon' => 'fa-building', 'note' => 'แพลตฟอร์มเก็บครึ่งหนึ่ง อีกครึ่งแบ่งต่อเหมือน GP'],
     ]" />
     @if ((float) $job->cod_amount > 0)
         <div class="tr-card p-4 text-sm"><i class="fas fa-hand-holding-dollar text-tr-gold-ink" aria-hidden="true"></i> เก็บเงินปลายทาง (COD) <b class="tr-num">฿{{ number_format((float) $job->cod_amount, 2) }}</b></div>

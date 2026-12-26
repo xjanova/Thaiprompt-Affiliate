@@ -321,9 +321,9 @@ class BotManagementController extends Controller
         $newBot->is_public = false;
         $newBot->save();
 
-        // Clone keyword responses
+        // คัดลอกคำตอบสำเร็จรูป แต่ให้บอทใหม่เริ่มนับการใช้งานเอง (หน้า Analytics จัดอันดับจากยอดนี้)
         foreach ($originalBot->keywordResponses as $keywordResponse) {
-            $newKeywordResponse = $keywordResponse->replicate();
+            $newKeywordResponse = $keywordResponse->replicate(['usage_count', 'last_used_at']);
             $newKeywordResponse->bot_profile_id = $newBot->id;
             $newKeywordResponse->save();
         }

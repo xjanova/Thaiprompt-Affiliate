@@ -7,6 +7,7 @@ use App\Mail\AccountSecurityNoticeMail;
 use App\Models\GiftSend;
 use App\Models\LineOaSetting;
 use App\Models\MobileAuthToken;
+use App\Models\TwoFactorUserSetting;
 use App\Models\User;
 use App\Models\Wallet;
 use App\Models\WalletSetting;
@@ -21,6 +22,7 @@ use Illuminate\Support\Facades\Mail;
 use Illuminate\Testing\TestResponse;
 use Laravel\Sanctum\PersonalAccessToken;
 use Laravel\Sanctum\Sanctum;
+use PragmaRX\Google2FA\Google2FA;
 use Tests\Concerns\DrivesMobileAppLogin;
 
 /**
@@ -32,6 +34,7 @@ use Tests\Concerns\DrivesMobileAppLogin;
  *
  *  4. ให้แอปเข้าบัญชีจากเว็บที่ล็อกอินอยู่ ต้องยืนยันตัวเจ้าของ และแอปที่ยังไม่พิสูจน์ตัวเจ้าของ ตั้ง PIN แรกแล้วต้องรอ
  *  5. บัญชีที่ระบบตั้งอีเมลให้ ต้องยืนยันตัวเจ้าของก่อนเพิ่มอีเมลแรก
+ *  6. เปิด 2FA ครั้งแรกต้องยืนยันตัวเจ้าของ
  *
  * (สมัครใหม่ด้วย LINE ไม่ติดขั้นตอนเพิ่ม: Tests\Feature\Auth\LineOneTapSignupTest และเทสต์ท้ายไฟล์นี้)
  *
@@ -668,7 +671,7 @@ class OwnerConfirmationTest extends MoneyTestCase
         $this->givePin($user);
         $this->confirm($user, 'email-add', 'pin', self::PIN)->assertSessionHas('success');
 
-        $this->travel(OwnerConfirmationService::EMAIL_GRANT_MINUTES + 1)->minutes();
+        $this->travel(OwnerConfirmationService::LONG_GRANT_MINUTES + 1)->minutes();
         $this->sendEmailCode($user, 'late@gmail.com')->assertStatus(403)->assertJsonPath('code', 'OWNER_CONFIRM_REQUIRED');
     }
 
@@ -687,6 +690,96 @@ class OwnerConfirmationTest extends MoneyTestCase
             $this->assertSame($email, $user->fresh()->email);
             $this->assertNotContains('email', app(OwnerConfirmationService::class)->methods($user->fresh(), 'wallet-pin'));
             $this->assertDatabaseHas('notifications', ['user_id' => $user->id, 'title' => '🔐 เพิ่มอีเมลของบัญชีแล้ว']);
+        }
+    }
+
+    // ───────────── เปิด 2FA ครั้งแรก ─────────────
+
+    /** ส่งฟอร์มเปิด 2FA ด้วยรหัสที่ถูกต้องของ secret นี้ */
+    private function enableTwoFactor(User $user, string $secret): TestResponse
+    {
+        return $this->actingAs($user->fresh())->post(route('user.two-factor.enable'), [
+            'preferred_method' => 'authenticator', 'code' => (new Google2FA)->getCurrentOtp($secret),
+        ]);
+    }
+
+    private function twoFactorOn(User $user): bool
+    {
+        return (bool) TwoFactorUserSetting::where('user_id', $user->id)->value('enabled');
+    }
+
+    public function test_first_two_factor_setup_needs_owner_confirmation(): void
+    {
+        $user = $this->owner();
+        $confirmUrl = route('account.confirm', 'two-factor');
+        // secret ที่มีอยู่ก่อน (สร้างไว้ก่อนมีกติกานี้) ก็ใช้ข้ามการยืนยันไม่ได้
+        $oldSecret = TwoFactorUserSetting::getOrCreateForUser($user)->generateGoogle2FASecret();
+
+        $this->actingAs($user)->get(route('user.two-factor.setup'))->assertOk()
+            ->assertSee($confirmUrl, false)->assertDontSee('@click="generate()"', false);
+        $this->getJson(route('user.two-factor.generate-authenticator'))
+            ->assertForbidden()->assertJsonPath('confirm_url', $confirmUrl)->assertJsonMissingPath('secret');
+        $this->postJson(route('user.two-factor.verify-authenticator-setup'), ['code' => (new Google2FA)->getCurrentOtp($oldSecret)])
+            ->assertForbidden()->assertJsonPath('code', 'OWNER_CONFIRM_REQUIRED');
+        $this->enableTwoFactor($user, $oldSecret)->assertRedirect($confirmUrl);
+        $this->assertFalse($this->twoFactorOn($user));
+
+        $this->get($confirmUrl)->assertOk()->assertSee('เปิดความปลอดภัย 2 ชั้น (2FA)');
+        $this->confirm($user, 'two-factor', 'password', 'ผิดแน่นอน')->assertSessionHasErrors('confirm');
+        $this->getJson(route('user.two-factor.generate-authenticator'))->assertForbidden();
+    }
+
+    public function test_confirmed_owner_turns_on_two_factor_once_and_is_notified(): void
+    {
+        $user = $this->owner();
+
+        $this->confirm($user, 'two-factor', 'password', self::PASSWORD)
+            ->assertRedirect(route('user.two-factor.setup'))->assertSessionHas('success');
+        $this->get(route('user.two-factor.setup'))->assertOk()->assertSee('@click="generate()"', false);
+        $secret = $this->getJson(route('user.two-factor.generate-authenticator'))->assertOk()->json('secret');
+
+        // รหัสผิดไม่เสียสิทธิ์ที่ยืนยันไว้
+        $wrong = sprintf('%06d', ((int) (new Google2FA)->getCurrentOtp($secret) + 1) % 1000000);
+        $this->postJson(route('user.two-factor.verify-authenticator-setup'), ['code' => $wrong])->assertOk()->assertJsonPath('success', false);
+
+        $this->enableTwoFactor($user, $secret)->assertRedirect(route('user.two-factor.recovery-codes'));
+        $this->assertTrue($this->twoFactorOn($user));
+        $this->assertDatabaseHas('notifications', ['user_id' => $user->id, 'title' => '🔐 เปิด 2FA แล้ว']);
+        Mail::assertSent(AccountSecurityNoticeMail::class, fn ($mail) => $mail->hasTo($user->email));
+
+        // ปิดแล้วเปิดใหม่ ต้องยืนยันตัวใหม่
+        TwoFactorUserSetting::where('user_id', $user->id)->update(['enabled' => false]);
+        $this->actingAs($user->fresh())->getJson(route('user.two-factor.generate-authenticator'))->assertForbidden();
+    }
+
+    public function test_two_factor_confirmation_expires_before_the_form_is_sent(): void
+    {
+        $user = $this->owner();
+        $this->givePin($user);
+        $this->confirm($user, 'two-factor', 'pin', self::PIN)->assertSessionHas('success');
+        $secret = $this->getJson(route('user.two-factor.generate-authenticator'))->assertOk()->json('secret');
+
+        $this->travel(OwnerConfirmationService::LONG_GRANT_MINUTES + 1)->minutes();
+        $this->enableTwoFactor($user, $secret)->assertRedirect(route('account.confirm', 'two-factor'));
+        $this->assertFalse($this->twoFactorOn($user));
+    }
+
+    public function test_line_only_member_can_confirm_before_turning_on_two_factor(): void
+    {
+        $user = $this->memberWithoutEmail(['line_user_id' => self::OLD_LINE]);
+
+        $this->actingAs($user)->getJson(route('user.two-factor.generate-authenticator'))->assertForbidden();
+        $this->confirmWithLine($user, 'two-factor')->assertRedirect(route('user.two-factor.setup'));
+        $this->getJson(route('user.two-factor.generate-authenticator'))->assertOk()->assertJsonPath('success', true);
+    }
+
+    public function test_two_factor_setup_is_not_blocked_for_new_accounts_or_accounts_with_nothing_to_confirm(): void
+    {
+        foreach ([$this->owner(['created_at' => now()]), $this->memberWithoutEmail()] as $user) {
+            $this->actingAs($user)->get(route('user.two-factor.setup'))->assertOk()->assertSee('@click="generate()"', false);
+            $secret = $this->getJson(route('user.two-factor.generate-authenticator'))->assertOk()->json('secret');
+            $this->enableTwoFactor($user, $secret)->assertRedirect(route('user.two-factor.recovery-codes'));
+            $this->assertTrue($this->twoFactorOn($user));
         }
     }
 

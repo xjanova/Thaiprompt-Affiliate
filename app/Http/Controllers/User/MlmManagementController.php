@@ -36,7 +36,10 @@ class MlmManagementController extends Controller
             'summary' => $member ? $this->tree->summaryFor($member) : null,
             'maxLevels' => ManagementTreeService::MAX_LEVELS,
             // สัดส่วนแบ่ง GP ตามค่าตั้งจริง (แสดงอย่างเดียว) — ไม่ hardcode ในหน้า
-            'gp' => app(GpSplitService::class)->config(),
+            'gp' => $gp = app(GpSplitService::class)->config(),
+            // กี่ % ของค่าเที่ยว/ค่าหิ้วที่นำมาแบ่ง และค่าบริหารสายงานทั้ง 20 ชั้นรวมกันได้กี่ %
+            'riderFeePool' => GpSplitService::riderFeePercent(),
+            'riderFeeManagement' => GpSplitService::riderFeePercent((float) $gp['management_percent']),
             // เติมรหัสนักธุรกิจคนแรกบนสายผู้แนะนำตัวจริงไว้ในฟอร์มอัปเกรด — ต่อสายแบบเดียวกับตอนสมัคร
             // (สมาชิกยังแก้/ลบเองได้ · เว้นว่างก็ต่อใต้คนเดียวกันนี้ — บอสสั่ง 2026-12-20 · แอปใช้ตัวเดียวกัน)
             'suggestedCode' => $this->tree->suggestedSponsorCode($member),

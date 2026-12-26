@@ -640,9 +640,9 @@ class ManagementTreeService
     }
 
     /**
-     * ยอดค่าบริหารสายงานที่สมาชิกได้รับ (role = management สถานะ paid) — รวมออเดอร์ร้านค้าและออเดอร์อาหาร (GpPayoutLedger)
+     * ยอดค่าบริหารสายงานที่สมาชิกได้รับ (role = management สถานะ paid) — รวมออเดอร์ร้านค้า ออเดอร์อาหาร ค่าเที่ยวไรเดอร์ และค่าหิ้ว (GpPayoutLedger)
      *
-     * order_id ของแถวอาหาร = id ออเดอร์อาหาร (ดู source คู่กันเสมอ) — คงคีย์เดิมไว้ให้แอปรุ่นเก่า
+     * order_id ของแถวอาหาร/ค่าเที่ยว/ค่าหิ้ว = id ของแหล่งนั้น (ดู source คู่กันเสมอ) — คงคีย์เดิมไว้ให้แอปรุ่นเก่า
      *
      * @return array{this_month: float, all_time: float, by_level_this_month: array<int, float>, latest: array<int, array{order_id: int, order_number: ?string, source: string, source_label: string, level: int, amount: float, created_at: ?string}>}
      */
@@ -677,9 +677,9 @@ class ManagementTreeService
             ->with(['order:id,order_number', 'foodOrder:id,order_number'])
             ->orderByDesc('created_at')->orderBy('source')->orderByDesc('id')
             ->limit(20)
-            ->get(['id', 'source', 'order_id', 'food_order_id', 'level', 'amount', 'created_at'])
+            ->get(['id', 'source', 'order_id', 'food_order_id', 'fee_source_id', 'fee_order_number', 'level', 'amount', 'created_at'])
             ->map(fn ($r) => [
-                'order_id' => (int) ($r->order_id ?? $r->food_order_id),
+                'order_id' => (int) ($r->order_id ?? $r->food_order_id ?? $r->fee_source_id),
                 'order_number' => $r->displayOrderNumber(),
                 'source' => (string) $r->source,
                 'source_label' => $sources[$r->source] ?? (string) $r->source,

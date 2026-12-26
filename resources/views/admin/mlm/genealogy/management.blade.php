@@ -20,7 +20,7 @@
 @section('content')
 <div class="space-y-4 md:space-y-5">
 
-    <x-royal.page-header title="ผังผู้บริหาร" icon="fa-crown" class="!mb-0" :sub="'ผังของนักธุรกิจเท่านั้น — ได้ค่าบริหารสายงาน '.$pct($config['management_percent']).' ของค่า GP แบ่งสูงสุด '.$maxLevels.' ชั้น · ผู้บริโภคไม่อยู่ในผังนี้และไม่นับเป็นชั้น · เลื่อนสมาชิกเป็นนักธุรกิจได้ที่หน้ารายละเอียดสมาชิก'">
+    <x-royal.page-header title="ผังผู้บริหาร" icon="fa-crown" class="!mb-0" :sub="'ผังของนักธุรกิจเท่านั้น — ได้ค่าบริหารสายงาน '.$pct($config['management_percent']).' ของยอดที่นำมาแบ่ง (GP ค่าเที่ยวไรเดอร์ ค่าหิ้ว) สูงสุด '.$maxLevels.' ชั้น · ผู้บริโภคไม่อยู่ในผังนี้และไม่นับเป็นชั้น · เลื่อนสมาชิกเป็นนักธุรกิจได้ที่หน้ารายละเอียดสมาชิก'">
         <a href="{{ route('admin.pricing.gp-split') }}" class="tr-btn"><i class="fas fa-sliders" aria-hidden="true"></i> ตั้งค่า GP · CEO · คีย์แมน · รากกลาง</a>
         <a href="{{ route('admin.mlm.reports.dashboard') }}" class="tr-btn"><i class="fas fa-chart-pie" aria-hidden="true"></i> แดชบอร์ด</a>
         {{-- พีระมิด 20 ชั้น หน้าตาเดียวกับหน้าสมาชิก (MlmManagementTreeController) --}}

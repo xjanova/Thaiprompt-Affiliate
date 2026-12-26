@@ -73,7 +73,7 @@
         ['label' => 'สำเร็จ', 'value' => number_format($totalCompleted), 'icon' => 'fa-circle-check', 'tone' => 'success', 'note' => $totalJobs > 0 ? 'อัตราสำเร็จ '.number_format($totalCompleted / $totalJobs * 100, 1).'%' : null],
         ['label' => 'ยกเลิก / ส่งไม่สำเร็จ', 'value' => number_format($totalLost), 'icon' => 'fa-ban', 'tone' => 'danger'],
         ['label' => 'ค่าส่งรวม (งานสำเร็จ)', 'value' => '฿'.number_format($totalRevenue, 2), 'icon' => 'fa-coins', 'tone' => 'info'],
-        ['label' => 'แพลตฟอร์มได้', 'value' => '฿'.number_format($totalPlatform, 2), 'icon' => 'fa-building', 'note' => 'จ่ายไรเดอร์ ฿'.number_format($totalRider, 2)],
+        ['label' => 'ระบบหักจากค่าส่ง', 'value' => '฿'.number_format($totalPlatform, 2), 'icon' => 'fa-building', 'note' => 'จ่ายไรเดอร์ ฿'.number_format($totalRider, 2)],
     ]" />
 
     @if ($rows->isEmpty())
@@ -143,7 +143,7 @@
                             <th class="num">ไม่สำเร็จ</th>
                             <th class="num">ค่าส่งรวม</th>
                             <th class="num">ไรเดอร์ได้</th>
-                            <th class="num">แพลตฟอร์ม</th>
+                            <th class="num">ระบบหัก</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -156,7 +156,7 @@
                                 <td data-label="ไม่สำเร็จ" class="num">{{ number_format($row['failed']) }}</td>
                                 <td data-label="ค่าส่งรวม" class="num">฿{{ number_format($row['revenue'], 2) }}</td>
                                 <td data-label="ไรเดอร์ได้" class="num">฿{{ number_format($row['rider_earnings'], 2) }}</td>
-                                <td data-label="แพลตฟอร์ม" class="num">฿{{ number_format($row['platform_fee'], 2) }}</td>
+                                <td data-label="ระบบหัก" class="num">฿{{ number_format($row['platform_fee'], 2) }}</td>
                             </tr>
                         @endforeach
                     </tbody>

@@ -2,6 +2,7 @@
  * 💰 ส่วนแบ่งจากออเดอร์ในเขตของฉันเดือนนี้ (เจ้าของสั่ง 2026-12-23) — เห็นเฉพาะผู้จัดการเขต/คีย์แมน
  *
  * ร้านในอำเภอที่ดูแลขายได้ = ได้กองคีย์แมนของออเดอร์นั้นทั้งก้อน · ออเดอร์ในเขตมากได้มาก ไม่หารจำนวนคน
+ * (2026-12-25) รวมส่วนแบ่งจากค่าเที่ยวไรเดอร์และค่าหิ้วที่ไปรับของในเขตด้วย
  * ตัวเลขตรงกับหน้าเว็บ /user/zone-map (KeymanZoneReport ฝั่ง server)
  */
 
@@ -30,6 +31,7 @@ export function ZoneIncomeCard({ income }: { income: ZoneIncome }) {
           <Text style={[typography.bodyStrong, { color: colors.textStrong }]}>ส่วนแบ่งจากออเดอร์ในเขตเดือนนี้</Text>
           <Text style={muted}>
             {count(income.orders)} ออเดอร์ · GP {formatBaht(income.gp, { decimals: 2 })}
+            {income.feePercent > 0 ? ` · ${count(income.jobs)} เที่ยว/งานหิ้ว` : ''}
           </Text>
         </View>
         <Text style={[typography.h3, { color: colors.goldDeep }]}>{formatBaht(income.paid, { decimals: 2 })}</Text>
@@ -47,7 +49,10 @@ export function ZoneIncomeCard({ income }: { income: ZoneIncome }) {
             <Text style={[typography.body, { color: colors.text }]} numberOfLines={1}>
               {r.label}
             </Text>
-            <Text style={muted}>{count(r.orders)} ออเดอร์</Text>
+            <Text style={muted}>
+              {count(r.orders)} ออเดอร์
+              {income.feePercent > 0 ? ` · ${count(r.jobs)} เที่ยว/งานหิ้ว` : ''}
+            </Text>
           </View>
           <Text style={[typography.bodyStrong, { color: colors.textStrong }]}>{formatBaht(r.amount, { decimals: 2 })}</Text>
         </View>
@@ -59,7 +64,8 @@ export function ZoneIncomeCard({ income }: { income: ZoneIncome }) {
       ) : null}
 
       <Text style={[muted, styles.gap]}>
-        ร้านในอำเภอที่คุณดูแลขายได้ คุณได้ {income.percent}% ของ GP ออเดอร์นั้นทั้งก้อน ไม่หารกับคีย์แมนคนอื่น นับเมื่อเงินเข้ากระเป๋าแล้ว ยังไม่หักค่าถอนและภาษี
+        ร้านในอำเภอที่คุณดูแลขายได้ คุณได้ {income.percent}% ของ GP ออเดอร์นั้น
+        {income.feePercent > 0 ? ` และ ${income.feePercent}% ของค่าเที่ยวกับค่าหิ้วที่ไรเดอร์มารับของในอำเภอของคุณ` : ''} ไม่หารกับคีย์แมนคนอื่น นับเมื่อเงินเข้ากระเป๋าแล้ว ยังไม่หักค่าถอนและภาษี
       </Text>
     </Card3D>
   );

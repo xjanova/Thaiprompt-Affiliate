@@ -108,7 +108,7 @@ class GpSplitSettingsController extends Controller
             ];
         }
 
-        // รวมออเดอร์ร้านค้า + ออเดอร์อาหาร (GpPayoutLedger) — 2026-12-23 เดิมนับแค่ร้านค้า
+        // รวมทุกแหล่ง: ออเดอร์ร้านค้า อาหาร ค่าเที่ยวไรเดอร์ ค่าหิ้ว (GpPayoutLedger)
         $totals = GpPayoutLedger::query(fn ($q) => $q->where('status', '!=', GpSplitPayout::STATUS_REVERSED))
             ->select('role', DB::raw('SUM(amount) as total'), DB::raw(GpPayoutLedger::DISTINCT_ORDER_SQL.' as orders'))
             ->groupBy('role')
@@ -153,6 +153,8 @@ class GpSplitSettingsController extends Controller
             'zoneRecipients' => $unapprovedZones === [] ? collect()
                 : User::query()->whereIn('id', $zoneMap->approvedIds())->whereNull('blocked_at')->orderBy('name')->get(['id', 'name']),
             'maxLevels' => GpSplitService::MAX_LEVELS,
+            // % ของค่าเที่ยว/ค่าหิ้วเต็มจำนวนที่นำมาแบ่งด้วยสัดส่วนเดียวกัน (ไรเดอร์ได้ 80% → 10%)
+            'riderFeePool' => GpSplitService::riderFeePercent(),
             'pageTitle' => 'แบ่งค่า GP',
         ]);
     }
@@ -233,7 +235,8 @@ class GpSplitSettingsController extends Controller
             'report' => $data,
             'month' => $month->format('Y-m'),
             'months' => KeymanZoneReport::months(),
-            'percent' => $this->service->config()['keymen_percent'],
+            'percent' => $percent = (float) $this->service->config()['keymen_percent'],
+            'feePercent' => GpSplitService::riderFeePercent($percent),
             'people' => User::withTrashed()->whereIn('id', array_filter(array_column($data['rows'], 'user_id')))->get(['id', 'name', 'deleted_at'])->keyBy('id'),
             'pageTitle' => 'กองคีย์แมนรายอำเภอ',
         ]);
@@ -242,8 +245,8 @@ class GpSplitSettingsController extends Controller
     /**
      * ประวัติส่วนแบ่ง GP ทั้งหมด (admin.pricing.gp-split.payouts) — กรอง + แบ่งหน้า + ส่งออก CSV (?export=csv)
      *
-     * รวมออเดอร์ร้านค้าและออเดอร์อาหาร (GpPayoutLedger)
-     * ตัวกรอง: source (shop|food) · order (ไอดีหรือเลขออเดอร์) · user (ไอดี/ชื่อ/อีเมล/เบอร์) · role · status · from / to (วันที่สร้าง Y-m-d)
+     * รวมออเดอร์ร้านค้า ออเดอร์อาหาร ค่าเที่ยวไรเดอร์ และค่าหิ้ว (GpPayoutLedger)
+     * ตัวกรอง: source (GpPayoutLedger::sourceLabels) · order (ไอดีหรือเลขออเดอร์) · user (ไอดี/ชื่อ/อีเมล/เบอร์) · role · status · from / to (วันที่สร้าง Y-m-d)
      */
     public function payouts(Request $request)
     {
@@ -335,7 +338,7 @@ class GpSplitSettingsController extends Controller
     }
 
     /**
-     * query ของประวัติส่วนแบ่งตามตัวกรอง (ร้านค้า + อาหาร หรือแหล่งเดียวเมื่อเลือก source / ส่ง $only)
+     * query ของประวัติส่วนแบ่งตามตัวกรอง (ทุกแหล่ง หรือแหล่งเดียวเมื่อเลือก source / ส่ง $only)
      *
      * @param  array{source: string, order: string, user: string, role: string, status: string, from: string, to: string}  $f
      */
@@ -356,11 +359,16 @@ class GpSplitSettingsController extends Controller
     {
         if ($f['order'] !== '') {
             $order = $f['order'];
-            [$column, $orders] = $source === GpPayoutLedger::SOURCE_FOOD
-                ? ['fresh_market_order_id', 'fresh_market_orders']
-                : ['order_id', 'orders'];
+            // ค่าเที่ยว/ค่าหิ้วจำเลขออเดอร์ไว้ในแถวเลย · ไอดี = ไอดีงานไรเดอร์/ใบฝากซื้อ
+            [$column, $orders] = match ($source) {
+                GpPayoutLedger::SOURCE_SHOP => ['order_id', 'orders'],
+                GpPayoutLedger::SOURCE_FOOD => ['fresh_market_order_id', 'fresh_market_orders'],
+                default => ['source_id', null],
+            };
             $query->where(function ($w) use ($order, $column, $orders) {
-                $w->whereIn($column, DB::table($orders)->select('id')->where('order_number', $order));
+                $orders === null
+                    ? $w->where('order_number', $order)
+                    : $w->whereIn($column, DB::table($orders)->select('id')->where('order_number', $order));
                 if (ctype_digit($order) && strlen($order) <= 18) {
                     $w->orWhere($column, (int) $order);
                 }
@@ -397,7 +405,7 @@ class GpSplitSettingsController extends Controller
     /**
      * ส่งออก CSV แบบ stream (อ่านทีละ 500 แถว ไม่โหลดทั้งตารางเข้าหน่วยความจำ)
      *
-     * อ่านทีละแหล่ง (ร้านค้าก่อน แล้วอาหาร) — chunkById ใช้ id ซึ่งซ้ำข้ามสองตารางได้ อ่านรวมกันแล้วแถวจะหาย
+     * อ่านทีละแหล่งตามลำดับ GpPayoutLedger::sourceLabels — chunkById ใช้ id ซึ่งซ้ำข้ามตารางได้ อ่านรวมกันแล้วแถวจะหาย
      *
      * @param  array{source: string, order: string, user: string, role: string, status: string, from: string, to: string}  $filters
      */
@@ -412,7 +420,7 @@ class GpSplitSettingsController extends Controller
             $out = fopen('php://output', 'w');
             // BOM ให้ Excel อ่านภาษาไทยถูก
             fwrite($out, "\xEF\xBB\xBF");
-            fputcsv($out, ['ไอดี', 'วันที่', 'ไอดีออเดอร์', 'เลขออเดอร์', 'ส่วน', 'ชั้น', 'ไอดีผู้รับ', 'ชื่อผู้รับ', '% ', 'GP ออเดอร์', 'จำนวนเงิน', 'สถานะ', 'ดึงคืนเมื่อ', 'หมายเหตุ', 'ที่มา']);
+            fputcsv($out, ['ไอดี', 'วันที่', 'ไอดีออเดอร์', 'เลขออเดอร์', 'ส่วน', 'ชั้น', 'ไอดีผู้รับ', 'ชื่อผู้รับ', '% ', 'ยอดที่นำมาแบ่ง', 'จำนวนเงิน', 'สถานะ', 'ดึงคืนเมื่อ', 'หมายเหตุ', 'ที่มา']);
 
             foreach ($filters['source'] !== '' ? [$filters['source']] : array_keys($sources) as $source) {
                 $this->payoutQuery($filters, $source)
@@ -422,8 +430,8 @@ class GpSplitSettingsController extends Controller
                             fputcsv($out, [
                                 $row->id,
                                 $row->created_at?->format('Y-m-d H:i:s'),
-                                $row->order_id ?? $row->food_order_id,
-                                $row->order?->order_number ?? $row->foodOrder?->order_number,
+                                $row->order_id ?? $row->food_order_id ?? $row->fee_source_id,
+                                $row->order?->order_number ?? $row->foodOrder?->order_number ?? $row->fee_order_number,
                                 $roles[$row->role] ?? $row->role,
                                 $row->level ?: '',
                                 $row->user_id,
@@ -712,12 +720,12 @@ class GpSplitSettingsController extends Controller
         $new['zone_open_to_all'] = $request->has('zone_open_to_all') ? $request->boolean('zone_open_to_all') : $current['zone_open_to_all'];
         $specs = [
             'enabled' => [GpSplitService::KEY_ENABLED, 'boolean', 'เปิดการแบ่งค่า GP'],
-            'platform_percent' => [GpSplitService::KEY_PLATFORM_PERCENT, 'float', 'ส่วนแบ่ง GP แพลตฟอร์ม'],
-            'ceo_percent' => [GpSplitService::KEY_CEO_PERCENT, 'float', 'ส่วนแบ่ง GP CEO'],
+            'platform_percent' => [GpSplitService::KEY_PLATFORM_PERCENT, 'float', 'ส่วนแบ่ง GP/ค่าเที่ยว แพลตฟอร์ม'],
+            'ceo_percent' => [GpSplitService::KEY_CEO_PERCENT, 'float', 'ส่วนแบ่ง GP/ค่าเที่ยว CEO'],
             'ceo_user_id' => [GpSplitService::KEY_CEO_USER_ID, 'integer', 'ไอดี CEO'],
-            'keymen_percent' => [GpSplitService::KEY_KEYMEN_PERCENT, 'float', 'ส่วนแบ่ง GP คีย์แมน/ผู้จัดการเขต'],
+            'keymen_percent' => [GpSplitService::KEY_KEYMEN_PERCENT, 'float', 'ส่วนแบ่ง GP/ค่าเที่ยว คีย์แมน/ผู้จัดการเขต'],
             'keymen_user_ids' => [GpSplitService::KEY_KEYMEN_USER_IDS, 'json', 'ไอดีคีย์แมน GP'],
-            'management_percent' => [GpSplitService::KEY_MANAGEMENT_PERCENT, 'float', 'ส่วนแบ่ง GP ค่าบริหารสายงาน'],
+            'management_percent' => [GpSplitService::KEY_MANAGEMENT_PERCENT, 'float', 'ส่วนแบ่ง GP/ค่าเที่ยว ค่าบริหารสายงาน'],
             'management_levels' => [GpSplitService::KEY_MANAGEMENT_LEVELS, 'json', '% ต่อชั้นผังบริหารสายงาน'],
             'management_root_member_id' => [ManagementTreeService::KEY_ROOT_MEMBER_ID, 'integer', 'รากกลางผังผู้บริหาร'],
             'zone_manager_user_ids' => [ZoneMapService::KEY_MANAGER_USER_IDS, 'json', 'ไอดีผู้จัดการเขต', 'zone_map'],

@@ -72,7 +72,7 @@
                 <label class="flex flex-col gap-1.5 min-w-0">
                     <span class="tr-label">ค่า GP ของออเดอร์ (บาท)</span>
                     <input type="number" class="tr-input" x-model="gp" min="0" step="0.01" inputmode="decimal" placeholder="0">
-                    <span class="tr-help">GP ที่ร้านจ่ายให้แพลตฟอร์มจากออเดอร์นี้ (ไม่ใช่ยอดขาย)</span>
+                    <span class="tr-help">GP ของออเดอร์นี้หลังหักแคชแบ็ก/คูปองที่แพลตฟอร์มออก (ไม่ใช่ยอดขาย) · ดูส่วนแบ่งค่าเที่ยวหรือค่าหิ้ว: กรอก {{ $fmtPct($riderFeePool) }}% ของค่าเที่ยวหรือค่าหิ้ว</span>
                 </label>
                 <label class="flex flex-col gap-1.5 min-w-0">
                     <span class="tr-label">ยศของผู้รับคอม PV</span>

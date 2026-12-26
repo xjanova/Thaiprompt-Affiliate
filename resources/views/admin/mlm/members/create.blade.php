@@ -60,7 +60,7 @@
             </label>
             <label class="flex gap-2.5 items-start p-3 rounded-lg border border-tr-border cursor-pointer has-[:checked]:border-tr-gold-line has-[:checked]:bg-tr-raised has-[:disabled]:opacity-50 [&_input]:mt-1 [&_b]:block [&_small]:block [&_small]:text-xs [&_small]:text-tr-muted">
                 <input type="radio" name="member_type" value="business" x-model="type">
-                <span><b><i class="fas fa-crown text-tr-muted"></i> นักธุรกิจ</b><small>อยู่ทั้งสองผัง · รับค่าบริหารสายงานจาก GP</small></span>
+                <span><b><i class="fas fa-crown text-tr-muted"></i> นักธุรกิจ</b><small>อยู่ทั้งสองผัง · รับค่าบริหารสายงานจาก GP ค่าเที่ยว และค่าหิ้ว</small></span>
             </label>
         </div>
         <p class="tr-help mt-3" x-show="type === 'business'" x-cloak>

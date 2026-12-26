@@ -80,7 +80,7 @@ class PricingSettingsController extends Controller
         'rider_share_percent' => [
             'key' => 'rider.rider_share_percent', 'type' => 'float', 'group' => 'rider', 'min' => 0, 'max' => 100, 'unit' => '%',
             'label' => 'ส่วนแบ่งไรเดอร์จากค่าส่ง',
-            'help' => 'ไรเดอร์ได้ % นี้ของค่าส่ง ที่เหลือเป็นรายได้แพลตฟอร์ม (ค่าส่งเริ่มต้น/ต่อกม. ตั้งที่หน้าตั้งค่าไรเดอร์)',
+            'help' => 'ไรเดอร์ได้ % นี้ของค่าส่งและค่าหิ้ว ที่เหลือระบบหักไว้: ครึ่งหนึ่งเป็นของแพลตฟอร์ม อีกครึ่งแบ่งต่อด้วยสัดส่วนที่หน้าแบ่งค่า GP (ค่าส่งเริ่มต้น/ต่อกม. ตั้งที่หน้าตั้งค่าไรเดอร์)',
         ],
         'shipped_auto_release_days' => [
             'key' => SellerPayoutService::SETTING_SHIPPED_AUTO_RELEASE_DAYS, 'type' => 'integer', 'group' => 'money', 'min' => 1, 'max' => 60, 'unit' => 'วัน',

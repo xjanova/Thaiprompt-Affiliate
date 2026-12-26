@@ -258,7 +258,7 @@ return [
             'permissions' => [],
             'submenu' => [
                 ['label' => 'ส่วนแบ่งรายได้ & GP', 'route' => 'admin.pricing.settings', 'icon' => 'fas fa-percent', 'description' => 'กติกาค่า GP ร้านค้า/ตลาดไทยพร้อม · แคมเปญฟรีค่า GP · ส่วนแบ่งไรเดอร์ · VAT · ตัวจำลองการแบ่งเงิน'],
-                ['label' => 'แบ่ง GP · CEO · คีย์แมน', 'route' => 'admin.pricing.gp-split', 'icon' => 'fas fa-sitemap', 'description' => 'ตั้งสัดส่วน GP ของแพลตฟอร์ม · CEO · คีย์แมน · ผังผู้บริหาร · ประวัติส่วนแบ่ง · กระเป๋ากลาง'],
+                ['label' => 'แบ่ง GP · CEO · คีย์แมน', 'route' => 'admin.pricing.gp-split', 'icon' => 'fas fa-sitemap', 'description' => 'ตั้งสัดส่วนแบ่ง GP ค่าเที่ยว และค่าหิ้วของแพลตฟอร์ม · CEO · คีย์แมน · ผังผู้บริหาร · ประวัติส่วนแบ่ง · กระเป๋ากลาง'],
                 ['label' => 'ประวัติแบ่ง GP', 'route' => 'admin.pricing.gp-split.payouts', 'icon' => 'fas fa-list-check'],
                 ['label' => 'คำขอใบกำกับภาษี', 'route' => 'admin.tax-invoices.index', 'icon' => 'fas fa-file-invoice', 'description' => 'ร้านที่จด VAT ขอเอกสาร VAT ที่แพลตฟอร์มชำระแทนแล้ว · ตรวจ/ออกเลขที่เอกสาร'],
             ],
@@ -352,7 +352,7 @@ return [
             'submenu' => [
                 ['label' => 'สมาชิกและระดับ', 'route' => 'admin.mlm.members.index', 'icon' => 'fas fa-users-cog', 'description' => 'ผู้บริโภค / นักธุรกิจ · เลื่อนระดับ · ย้ายแม่ในผังผู้บริหาร'],
                 ['label' => 'ผังผู้บริโภค (PV)', 'route' => 'admin.mlm.genealogy.index', 'icon' => 'fas fa-leaf', 'description' => 'คอมจากคะแนน PV 5 ชั้น · ผังหลัก · ผังงาน · สายเลือด'],
-                ['label' => 'ผังผู้บริหาร', 'route' => 'admin.mlm.genealogy.management', 'covers' => ['admin.mlm.reports.management'], 'icon' => 'fas fa-crown', 'description' => 'นักธุรกิจ · ค่าบริหารสายงานจาก GP 20 ชั้น'],
+                ['label' => 'ผังผู้บริหาร', 'route' => 'admin.mlm.genealogy.management', 'covers' => ['admin.mlm.reports.management'], 'icon' => 'fas fa-crown', 'description' => 'นักธุรกิจ · ค่าบริหารสายงานจาก GP ค่าเที่ยว และค่าหิ้ว 20 ชั้น'],
                 ['label' => 'ผู้มุ่งหวัง', 'route' => 'admin.mlm-prospects.index', 'icon' => 'fas fa-user-plus'],
                 ['label' => 'คำขอโอนย้ายทีม', 'route' => 'admin.team-transfer.index', 'icon' => 'fas fa-exchange-alt', 'description' => 'ย้ายสายงาน'],
                 ['label' => 'ย้ายทีมโดยตรง', 'route' => 'admin.team-transfer.direct', 'icon' => 'fas fa-random', 'description' => 'ย้ายทีมแบบตรง'],
@@ -1298,7 +1298,7 @@ return [
                 ['label' => 'ทีมของฉัน', 'route' => 'user.mlm.team', 'icon' => '👥', 'description' => 'การต่อสายงานทั้งสองผัง'],
                 // สองผังแยกกันชัดเจน (บอสสั่ง 2026-12-17) — สีเขียว = ผังผู้บริโภค PV · มงกุฎ = ผังผู้บริหาร GP
                 ['label' => '🛍️ ผังผู้บริโภค (PV)', 'route' => 'user.mlm.genealogy', 'description' => 'คอมจากคะแนน PV 5 ชั้น'],
-                ['label' => '👑 ผังผู้บริหาร', 'route' => 'user.mlm.management', 'description' => 'ค่าบริหารสายงานจาก GP 20 ชั้น'],
+                ['label' => '👑 ผังผู้บริหาร', 'route' => 'user.mlm.management', 'description' => 'ค่าบริหารสายงานจาก GP ค่าเที่ยว และค่าหิ้ว 20 ชั้น'],
                 ['label' => 'ลีดเดอร์บอร์ด', 'route' => 'user.ranks.leaderboard', 'icon' => '🏆'],
                 ['label' => '💼 บัตรแนะนำตัว', 'route' => 'user.business-card.index', 'description' => 'นามบัตรพร้อม QR ชวนต่อสายงาน'],
                 ['label' => '---', 'route' => null],

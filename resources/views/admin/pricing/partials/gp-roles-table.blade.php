@@ -37,8 +37,8 @@
     <div class="text-base font-semibold mb-1"><i class="fas fa-users-gear text-tr-gold-ink"></i> ใครเป็นใคร · ได้อะไร</div>
     <div class="text-xs text-tr-muted mb-3.5 max-w-[820px]">
         1 คน = 1 แถว · ติ๊กบทบาทได้หลายอย่างในคนเดียว ·
-        <b>CEO</b> ได้ % CEO ของ GP (1 คน) ·
-        <b>คีย์แมน GP</b> และ <b>ผู้จัดการเขต</b> ได้ % คีย์แมน เฉพาะออเดอร์ของร้านในอำเภอที่ตัวเองจองไว้ ·
+        <b>CEO</b> ได้ % CEO ของยอดที่นำมาแบ่ง (1 คน) ·
+        <b>คีย์แมน GP</b> และ <b>ผู้จัดการเขต</b> ได้ % คีย์แมน เฉพาะออเดอร์ของร้านและงานที่ไรเดอร์ไปรับของในอำเภอที่ตัวเองจองไว้ ·
         ทั้งสองบทบาทจองอำเภอ/ปักหมุดออฟฟิศได้เสมอ · ออกหนังสือแต่งตั้งได้เฉพาะ<b>ผู้จัดการเขต</b>
         · แก้ในตารางแล้วต้องกด "บันทึก" ด้านล่างจึงมีผล
     </div>
@@ -99,7 +99,7 @@
     {{-- สรุปสั้น --}}
     <div class="flex flex-wrap gap-2 mb-3 text-xs">
         <span class="tr-pill"><span x-text="ceoRow() ? 'CEO: #' + ceoRow().id + ' ' + (ceoRow().name || '') : 'ยังไม่มี CEO — ส่วน CEO เข้ากระเป๋ากลาง'"></span></span>
-        <span class="tr-pill"><span x-text="areaHolders() ? 'มีเขตและอนุมัติแล้ว ' + areaHolders() + ' คน · ได้ ' + fmt(parts.keymen_percent) + '% ของ GP ในเขตตัวเอง' : 'ยังไม่มีผู้ดูแลเขตที่อนุมัติ — ส่วนคีย์แมนเข้ากระเป๋ากลาง'"></span></span>
+        <span class="tr-pill"><span x-text="areaHolders() ? 'มีเขตและอนุมัติแล้ว ' + areaHolders() + ' คน · ได้ ' + fmt(parts.keymen_percent) + '% ของยอดที่นำมาแบ่งในเขตตัวเอง' : 'ยังไม่มีผู้ดูแลเขตที่อนุมัติ — ส่วนคีย์แมนเข้ากระเป๋ากลาง'"></span></span>
         <span class="tr-pill"><span x-text="'ผู้จัดการเขต ' + countRole('zone') + ' คน'"></span></span>
     </div>
 

@@ -12,6 +12,7 @@ use App\Models\WithdrawalRequest;
 use App\Services\ImageUploadService;
 use App\Services\Seller\SellerProductService;
 use App\Services\Seller\SellerStoreSettingsService;
+use App\Services\Wallet\WalletFeeLedger;
 use App\Services\WalletService;
 use App\Services\WebPService;
 use App\Services\WithdrawalService;
@@ -20,6 +21,7 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 use Laravel\Sanctum\Sanctum;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Concerns\MakesKycPhotos;
 use Tests\Concerns\MeasuresPeakMemory;
 use Tests\TestCase;
@@ -194,6 +196,99 @@ class LargePhotoUploadTest extends TestCase
         $this->assertSame('approved', $fresh->status, 'แนบสลิปใหม่แล้วกดยืนยันซ้ำได้');
         $this->assertNull($fresh->transfer_slip);
         $this->assertSame([], Storage::disk('public')->allFiles());
+    }
+
+    /**
+     * 🐛 (2026-12-25) ดิสก์เต็ม/สิทธิ์โฟลเดอร์ผิด → put() คืน false เงียบๆ — ห้ามปิดคำขอเป็น "โอนแล้ว" โดยไม่มีสลิป
+     */
+    public function test_slip_that_cannot_be_written_leaves_the_withdrawal_approved(): void
+    {
+        [$request, $admin] = $this->approvedWithdrawal();
+        $this->failWrites();
+
+        try {
+            app(WithdrawalService::class)->completeWithdrawal($request, $admin, UploadedFile::fake()->image('slip.jpg', 600, 900));
+            $this->fail('ต้องแจ้งว่าเก็บสลิปไม่สำเร็จ');
+        } catch (\Exception $e) {
+            $this->assertStringContainsString('บันทึกไฟล์รูปไม่สำเร็จ', $e->getMessage());
+        }
+
+        $fresh = WithdrawalRequest::findOrFail($request->id);
+        $this->assertSame('approved', $fresh->status);
+        $this->assertNull($fresh->transfer_slip);
+    }
+
+    public function test_slip_file_is_removed_when_completing_fails_after_the_upload(): void
+    {
+        [$request, $admin] = $this->approvedWithdrawal();
+        $this->mock(WalletFeeLedger::class)->shouldReceive('recordWithdrawal')->once()->andThrow(new \RuntimeException('ลงบัญชีไม่สำเร็จ'));
+
+        try {
+            app(WithdrawalService::class)->completeWithdrawal($request, $admin, UploadedFile::fake()->image('slip.jpg', 600, 900));
+            $this->fail('ต้องส่งข้อผิดพลาดต่อ');
+        } catch (\RuntimeException $e) {
+            $this->assertSame('ลงบัญชีไม่สำเร็จ', $e->getMessage());
+        }
+
+        $this->assertSame('approved', WithdrawalRequest::findOrFail($request->id)->status);
+        $this->assertSame([], Storage::disk('public')->allFiles(), 'ไม่มีสลิปกำพร้าค้างบน disk public');
+    }
+
+    // ── เขียนไฟล์ไม่ลง ──────────────────────────────────────────
+
+    /** วางไฟล์ทับชื่อโฟลเดอร์ → สร้างโฟลเดอร์ไม่ได้ put() จึงคืน false เหมือนดิสก์มีปัญหา */
+    private function blockDirectory(string $directory): void
+    {
+        Storage::disk('public')->put($directory, 'x');
+    }
+
+    /** ดิสก์เต็ม → put() คืน false โดยไม่โยน exception (disk ตั้ง throw=false) */
+    private function failWrites(): void
+    {
+        $disk = \Mockery::mock(Storage::disk('public'));
+        $disk->shouldReceive('put')->andReturn(false);
+        Storage::set('public', $disk);
+    }
+
+    /**
+     * @return array<string, array{0: bool}>
+     */
+    public static function writeFailures(): array
+    {
+        return ['เขียนไฟล์ไม่ลง' => [false], 'สร้างโฟลเดอร์ไม่ได้' => [true]];
+    }
+
+    #[DataProvider('writeFailures')]
+    public function test_upload_that_cannot_be_written_is_an_error_not_a_dead_path(bool $directoryBlocked): void
+    {
+        if ($directoryBlocked) {
+            $this->blockDirectory('products');
+            $this->blockDirectory('tarot');
+        } else {
+            $this->failWrites();
+        }
+        $file = UploadedFile::fake()->image('photo.jpg', 600, 900);
+
+        foreach (['uploadImage', 'uploadTarotCard'] as $method) {
+            try {
+                app(ImageUploadService::class)->{$method}($file);
+                $this->fail($method.' ต้องแจ้งว่าเก็บไฟล์ไม่สำเร็จ');
+            } catch (\Exception $e) {
+                $this->assertStringContainsString('บันทึกไฟล์รูปไม่สำเร็จ', $e->getMessage());
+                $this->assertStringNotContainsString('directory', $e->getMessage(), 'ห้ามหลุดพาธของเซิร์ฟเวอร์');
+            }
+        }
+    }
+
+    public function test_original_is_kept_when_its_webp_copy_cannot_be_written(): void
+    {
+        Storage::disk('public')->put('old/photo.jpg', UploadedFile::fake()->image('photo.jpg', 600, 900)->get());
+        // มีโฟลเดอร์ชื่อเดียวกับไฟล์ปลายทาง → เขียนทับไม่ได้
+        Storage::disk('public')->makeDirectory('old/photo.webp');
+
+        $this->assertNull(app(WebPService::class)->convertExistingImage('old/photo.jpg', deleteOriginal: true));
+
+        Storage::disk('public')->assertExists('old/photo.jpg');
     }
 
     // ── รูปสินค้า / รูปร้าน (ตัวกลางเดียวกันทุกหน้า) ──────────────
