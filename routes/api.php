@@ -295,6 +295,10 @@ Route::prefix('v1')->middleware('throttle:api')->group(function () {
             Route::get('/balance', [\App\Http\Controllers\Api\V1\MobileApiController::class, 'getWalletBalance']);
             Route::get('/transactions', [\App\Http\Controllers\Api\V1\MobileApiController::class, 'getWalletTransactions']);
             Route::post('/topup', [\App\Http\Controllers\Api\V1\PaymentApiController::class, 'initializeWalletTopup']);
+            // 🏦 เติมเงินด้วยโอนธนาคาร: บิลที่ค้างอยู่ + แนบสลิปกับบิลเดิม
+            Route::get('/topup/pending', [\App\Http\Controllers\Api\V1\PaymentApiController::class, 'pendingBankTopups']);
+            Route::post('/topup/{transactionId}/slip', [\App\Http\Controllers\Api\V1\PaymentApiController::class, 'attachTopupSlip'])
+                ->middleware('throttle:10,1,api-wallet-topup-slip');
             // ค้นหากระเป๋าเงินจาก wallet address (สำหรับ QR scan)
             Route::get('/lookup', [\App\Http\Controllers\Api\V1\MobileApiController::class, 'lookupWalletAddress']);
             // โอนเงินระหว่างกระเป๋า (ต้องใช้ PIN)
