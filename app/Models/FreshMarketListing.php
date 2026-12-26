@@ -605,6 +605,26 @@ class FreshMarketListing extends Model
     }
 
     /**
+     * คืนสต็อกของรายการที่คืนเงิน (ผู้กดเลือกเอง) — ออเดอร์ยังนับเป็นยอดสั่งอยู่ จึงไม่ลด order_count
+     */
+    public static function returnRefundedStock(int $listingId, int $quantity): void
+    {
+        if ($quantity < 1) {
+            return;
+        }
+
+        static::withTrashed()->whereKey($listingId)->update([
+            'quantity_available' => DB::raw('quantity_available + '.(int) $quantity),
+            'updated_at' => now(),
+        ]);
+
+        static::whereKey($listingId)
+            ->where('status', 'sold_out')
+            ->where('quantity_available', '>', 0)
+            ->update(['status' => 'active', 'is_available' => true]);
+    }
+
+    /**
      * ลดจำนวนสินค้า (คงไว้เพื่อความเข้ากันได้ — ใช้ reserveStock แทน)
      *
      * @deprecated ใช้ FreshMarketListing::reserveStock() ภายใน transaction

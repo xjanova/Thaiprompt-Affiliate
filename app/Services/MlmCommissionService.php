@@ -796,6 +796,14 @@ class MlmCommissionService
             return $result;
         }
 
+        // คืนเงินบางรายการไปแล้วก่อนคิดค่าแนะนำ (รอบลองใหม่) → คิดจากส่วนที่ยังไม่คืนเท่านั้น
+        $poolRefunded = (float) \App\Models\OrderRefund::forOrder(\App\Models\OrderRefund::CHANNEL_SHOP, (int) $order->id)->sum('pool_reversed');
+        if ($poolRefunded > 0 && (float) ($pvData['pv_amount_thb'] ?? 0) > 0) {
+            $kept = max(0.0, 1 - $poolRefunded / (float) $pvData['pv_amount_thb']);
+            $pvData['total_pv'] = round((float) ($pvData['total_pv'] ?? 0) * $kept, 2);
+            $pvData['pv_amount_thb'] = round((float) $pvData['pv_amount_thb'] * $kept, 2);
+        }
+
         // 🛡️ budget ต่อออเดอร์ (audit F7) = min(PV × อัตรา × max %, เงินที่ออเดอร์เก็บเข้า mlm_pool จริง)
         //    pv_amount_thb มาจาก OrderDistributionService::pvData() — ผู้เรียกที่ไม่ส่งมา ใช้สูตร PV อย่างเดียว (แบบเดิม)
         $totalPv = round((float) ($pvData['total_pv'] ?? 0), 2);

@@ -3247,3 +3247,6 @@ Route::prefix('personal-posts')->name('personal-posts.')->group(function () {
     Route::post('/{draft}/skip', [\App\Http\Controllers\Admin\PersonalPostController::class, 'skip'])->name('skip');
     Route::get('/{draft}/image', [\App\Http\Controllers\Admin\PersonalPostController::class, 'downloadImage'])->name('image');
 });
+
+// 💸 คืนเงินบางส่วน (ตลาดสด + ร้านค้า) — 2026-10-10
+require __DIR__.'/admin_refunds.php';

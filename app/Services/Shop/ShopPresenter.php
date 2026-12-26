@@ -293,6 +293,9 @@ class ShopPresenter
             'subtotal' => round((float) $item->subtotal, 2),
             'discount' => round((float) $item->discount_amount, 2),
             'total' => round((float) $item->total, 2),
+            // 💸 คืนเงินบางส่วน (2026-10-10)
+            'refunded_quantity' => (int) ($item->getAttribute('refunded_quantity') ?? 0),
+            'refunded_amount' => round((float) ($item->getAttribute('refunded_amount') ?? 0), 2),
             'status' => (string) $item->status,
             'can_review' => in_array($item->status, ['delivered', 'completed'], true)
                 ? ($item->relationLoaded('reviews') ? $item->reviews->isEmpty() : ! $item->hasReview())
@@ -344,25 +347,27 @@ class ShopPresenter
      */
     public static function refundSummary(Order $order): array
     {
-        if ($order->payment_status !== 'refunded') {
+        $isFull = $order->payment_status === 'refunded';
+        if (! $isFull && ! $order->getAttribute('refund_status')) {
             return ['refunded_amount' => null, 'withheld_rider_fee' => 0.0];
         }
 
+        // รวมทุกครั้งที่คืน: คืนเต็มจำนวน/ส่วนที่เหลือ + คืนบางรายการ + คืนค่าส่ง
         $refund = \App\Models\WalletTransaction::query()
-            ->where('reference_type', 'Order')
+            ->whereIn('reference_type', ['Order', \App\Services\Refunds\ShopRefundService::REF_REFUND, \App\Services\Refunds\ShopRefundService::REF_REFUND_DELIVERY])
             ->where('reference_id', $order->id)
             ->where('user_id', $order->user_id)
             ->where('type', 'refund')
-            ->first(['id', 'amount']);
+            ->sum('amount');
 
-        if (! $refund) {
+        if ($refund <= 0) {
             return ['refunded_amount' => null, 'withheld_rider_fee' => 0.0];
         }
 
-        $refunded = round((float) $refund->amount, 2);
+        $refunded = round((float) $refund, 2);
 
         // ส่วนต่างของออเดอร์ไรเดอร์ = ค่าวิ่งที่หักไว้ (ออเดอร์แบบอื่นไม่มีค่าวิ่งให้หัก)
-        $withheld = $order->isRiderDelivery()
+        $withheld = $isFull && $order->isRiderDelivery()
             ? round(max(0.0, (float) $order->total_amount
                 - app(\App\Services\Wallet\WalletTopupPackageService::class)->creditedAmount($order)
                 - $refunded), 2)
@@ -527,6 +532,9 @@ class ShopPresenter
             'total_amount' => round((float) $order->total_amount, 2),
             // คืนเงินแล้ว: refunded_amount = ยอดที่เข้ากระเป๋าจริง · withheld_rider_fee = ค่าวิ่งไรเดอร์ที่หักไว้
             ...self::refundSummary($order),
+            // 💸 คืนเงินบางส่วน: สถานะ (null|partial|full)
+            'refund_status' => $order->getAttribute('refund_status'),
+            'partially_refunded' => $order->getAttribute('refund_status') === 'partial',
             'currency' => 'THB',
             'shipping' => self::shipping($order),
             'items' => $order->items->map(fn (OrderItem $item) => self::orderItem($item))->values()->all(),
@@ -573,6 +581,8 @@ class ShopPresenter
             'payment_method' => $order->payment_method,
             'delivery_method' => $order->delivery_method ?? Order::DELIVERY_PARCEL,
             'total_amount' => round((float) $order->total_amount, 2),
+            'refunded_amount' => round((float) ($order->getAttribute('refunded_amount') ?? 0), 2),
+            'refund_status' => $order->getAttribute('refund_status'),
             'items_count' => (int) ($order->items_count ?? $order->items()->count()),
             'first_item' => $first ? [
                 'product_name' => (string) $first->product_name,

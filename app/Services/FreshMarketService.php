@@ -1964,6 +1964,11 @@ class FreshMarketService
             // ไรเดอร์รอบ 2 (money-review L1): ไรเดอร์ส่งสำเร็จและได้ค่าส่ง + โบนัสไปแล้ว → ต้นทุนที่ร้านเลือกจ่ายเรียกคืนจากร้าน
             $riderCostClawback = $this->clawbackRiderCosts($locked, $reason, $actor);
 
+            // คืนเงินบางส่วน (2026-10-10): ไรเดอร์ยังไม่ส่งสำเร็จ → คืนเงินที่เคยหักร้านไว้เป็นค่าไรเดอร์ตอนคืนบางรายการ
+            app(\App\Services\Refunds\FreshMarketRefundService::class)->returnRiderCostShortfallOnCancel($locked);
+            // เงินชดเชยที่แพลตฟอร์มเคยออก รวมอยู่ในยอดคืนเต็มแล้ว → กลับเข้ากระเป๋า fee
+            app(\App\Services\Refunds\FreshMarketRefundService::class)->returnPlatformGoodwillOnCancel($locked);
+
             $locked->appendHistory([
                 'action' => 'cancel',
                 'from' => $from,
@@ -2123,7 +2128,9 @@ class FreshMarketService
 
         $locked->payment_status = 'refunded';
         $locked->escrow_status = 'refunded';
-        $locked->refunded_amount = round($alreadyRefunded + $refund, 2);
+        // คืนเงินบางส่วน (2026-10-10): ค่าส่งที่แพลตฟอร์มคืนไปก่อนหน้า (อ้างอิงแยก) ต้องยังนับอยู่ในยอดคืนรวม
+        $deliveryRefunded = $this->walletTxSum(\App\Services\Refunds\FreshMarketRefundService::REF_REFUND_DELIVERY, (int) $locked->id, (int) $locked->buyer_id);
+        $locked->refunded_amount = round($alreadyRefunded + $refund + $deliveryRefunded, 2);
 
         return $refund;
     }
@@ -2263,6 +2270,8 @@ class FreshMarketService
         if ($locked->payment_status === 'paid' && $locked->escrow_status === 'held') {
             // 1) ระบบถือเงินไว้ → หักหนี้ GP ค้างของร้าน (ถ้ามี) → โอนส่วนที่เหลือให้ร้าน
             $debtCollected = $net > 0 ? $this->collectSellerGpDebt($sellerUser, $net, $locked) : 0.0;
+            // หนี้จากการคืนเงินลูกค้า → หักจากยอดขายครั้งถัดไปอัตโนมัติ (เจ้าของตัดสิน 2026-12-26)
+            $debtCollected = round($debtCollected + $this->collectSellerRefundDebt($sellerUser, round($net - $debtCollected, 2), $locked), 2);
             $payout = round($net - $debtCollected, 2);
 
             if ($payout > 0 && ! $this->walletTxExists(self::REF_PAYOUT, (int) $locked->id, (int) $sellerUser->id)) {
@@ -2373,6 +2382,12 @@ class FreshMarketService
         if (! $sellerUser) {
             Log::error('FreshMarket: ไม่พบบัญชีร้าน เรียกคืนต้นทุนไรเดอร์ไม่ได้', ['order_id' => $locked->id, 'amount' => $amount]);
 
+            return $result;
+        }
+
+        // คืนเงินบางส่วน (2026-10-10): ส่วนที่หักร้านไปแล้วตอนคืนบางรายการ (เงินพักไม่พอค่าไรเดอร์) ไม่หักซ้ำ
+        $amount = round(max(0.0, $amount - \App\Services\Refunds\FreshMarketRefundService::riderCostAlreadyCollected($locked, (int) $sellerUser->id)), 2);
+        if ($amount <= 0) {
             return $result;
         }
 
@@ -2518,6 +2533,46 @@ class FreshMarketService
 
         if ($collected > 0) {
             $this->creditPlatform($collected, self::PLATFORM_GP_DEBT, $locked, ['debt_ids' => $debtIds]);
+        }
+
+        return $collected;
+    }
+
+    /**
+     * หักหนี้ที่เกิดจากการคืนเงินลูกค้า (เงินในกระเป๋าร้านไม่พอตอนนั้น) จากเงินที่กำลังจะโอนให้ร้าน → กองทุนคืนเงิน
+     */
+    protected function collectSellerRefundDebt(User $sellerUser, float $available, FreshMarketOrder $locked): float
+    {
+        if ($available <= 0) {
+            return 0.0;
+        }
+
+        $debts = WalletDebt::active()
+            ->forUser((int) $sellerUser->id)
+            ->whereIn('source_type', \App\Services\Refunds\FreshMarketRefundService::SELLER_DEBT_SOURCES)
+            ->orderBy('id')
+            ->lockForUpdate()
+            ->get();
+
+        $collected = 0.0;
+        $debtIds = [];
+        foreach ($debts as $debt) {
+            $take = round(min((float) $debt->remaining_amount, $available - $collected), 2);
+            if ($take <= 0) {
+                continue;
+            }
+            $collected = round($collected + (float) $debt->deduct($take), 2);
+            $debtIds[] = (int) $debt->id;
+        }
+
+        if ($collected > 0) {
+            PlatformWallet::getRefundPoolWallet()->addFunds($collected, 'debt_collected_from_income', FreshMarketOrder::class, (int) $locked->id, [
+                'user_id' => (int) $sellerUser->id,
+                'debt_ids' => $debtIds,
+            ])->update([
+                'related_user_id' => (int) $sellerUser->id,
+                'description' => 'หักหนี้คืนเงินลูกค้าจากยอดขายตลาดไทยพร้อม #'.$locked->order_number,
+            ]);
         }
 
         return $collected;
@@ -3129,7 +3184,9 @@ class FreshMarketService
             }
 
             if ($item->stock_deducted) {
-                $restore[$item->listing_id] = ($restore[$item->listing_id] ?? 0) + (int) $item->quantity;
+                $restore[$item->listing_id] = ($restore[$item->listing_id] ?? 0)
+                    // ชิ้นที่คืนเงินไปก่อนหน้า ผู้กดเลือกเรื่องสต็อกไปแล้ว → ไม่คืนซ้ำ
+                    + max(0, (int) $item->quantity - (int) $item->refunded_quantity);
             } else {
                 $untracked[$item->listing_id] = true;
             }

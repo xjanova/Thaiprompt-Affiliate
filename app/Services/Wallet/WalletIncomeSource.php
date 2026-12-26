@@ -70,6 +70,8 @@ final class WalletIncomeSource
     private const REFUND_SOURCES = [
         // VAT ขายหน้าร้านที่หักจากรายได้ร้านก่อนโอน แล้วบิลถูกยกเลิก = เงินของยอดขายร้าน
         'pos_vat_refund' => self::SHOP,
+        // คืนค่าไรเดอร์ที่เคยหักร้านไว้ = เงินของยอดขายตลาดไทยพร้อม
+        'fresh_market_refund_rider_cost_return' => self::FRESH,
         'unusable_order_payment' => self::OWN,
         'tpix_payment' => self::OWN,
     ];
@@ -85,6 +87,14 @@ final class WalletIncomeSource
         'fresh_market_cod_gp' => self::FRESH,
         'fresh_market_rider_cost_clawback' => self::FRESH,
         'GpSplitClawback' => self::GENERAL,
+        // คืนเงินบางรายการ (App\Services\Refunds)
+        'EarningsLedgerPartialClawback' => self::SHOP,
+        'fresh_market_refund_clawback' => self::FRESH,
+        'fresh_market_refund_rider_cost' => self::FRESH,
+        'FreshGpSplitClawback' => self::GENERAL,
+        'OrderPartialCashbackClawback' => self::GENERAL,
+        'fresh_market_cashback_clawback' => self::GENERAL,
+        'fresh_market_referral_clawback' => self::GENERAL,
         'OrderCashbackClawback' => self::GENERAL,
         'MlmCommissionClawback' => self::GENERAL,
         'MlmCommissionManualClawback' => self::GENERAL,
@@ -95,6 +105,9 @@ final class WalletIncomeSource
 
     /** เงินคืน → รายการจ่ายที่คู่กัน (reference_id เดียวกัน) นอกเหนือจาก WalletTransaction::REFUND_PAYMENT_REFERENCES */
     private const EXTRA_REFUND_PAIRS = [
+        'OrderPartialRefund' => 'order',
+        'OrderPartialRefundDelivery' => 'order',
+        'fresh_market_refund_delivery' => 'fresh_market_payment',
         'withdrawal_refund' => 'withdrawal_request',
         'withdrawal_cancelled' => 'withdrawal_request',
         'team_transfer_refund' => 'team_transfer_fee',
@@ -179,6 +192,7 @@ final class WalletIncomeSource
         'EarningsLedger',
         'EarningsLedgerClawback',
         'OrderRiderCostClawback',
+        'EarningsLedgerPartialClawback',
     ];
 
     /**

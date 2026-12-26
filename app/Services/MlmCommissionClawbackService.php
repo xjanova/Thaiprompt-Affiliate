@@ -155,6 +155,90 @@ class MlmCommissionClawbackService
     }
 
     /**
+     * เรียกค่าแนะนำของออเดอร์คืนบางส่วน (คืนเงินบางรายการ — เจ้าของตัดสิน 2026-12-26)
+     *
+     * ยังไม่จ่าย = ลดยอด · จ่ายแล้ว = หักกระเป๋า ไม่พอเป็นหนี้ + จดยอดดึงคืนสะสม (remainingClawableAmount)
+     * → การคืนเงินครั้งต่อไป/คืนเต็มจำนวนดึงเฉพาะที่เหลือ
+     * PV ของออเดอร์ (ยอดสะสม/ขา binary/รอบ Pool Bonus) ย้อนครั้งเดียวตอนคืนครบทั้งออเดอร์ — ไม่ย้อนทีละส่วน
+     *
+     * @param  float  $ratio  เงินกองที่คืนครั้งนี้ ÷ เงินกองของออเดอร์ที่ยังเหลือก่อนคืน
+     * @return array{total_clawback_amount: float, own_unrecovered_amount: float, deducted: float, debts_created: array<int, int>}
+     */
+    public function clawbackOrderPortion(Order $order, float $ratio, ?int $adminId = null): array
+    {
+        $ratio = min(1.0, $ratio);
+        $report = ['total_clawback_amount' => 0.0, 'own_unrecovered_amount' => 0.0, 'deducted' => 0.0, 'debts_created' => []];
+        if ($ratio <= 0) {
+            return $report;
+        }
+
+        $full = $ratio >= 0.999999;
+        $itemIds = $order->items()->pluck('id')->all();
+        $rows = MlmCommission::query()
+            ->where(fn ($q) => $q
+                ->where(fn ($o) => $o->whereIn('source_type', [Order::class, 'Order'])->where('source_id', $order->id))
+                ->orWhere(fn ($i) => $i->whereIn('source_type', [\App\Models\OrderItem::class, 'OrderItem'])->whereIn('source_id', $itemIds)))
+            ->whereIn('status', ['pending', 'approved', 'paid', MlmCommission::STATUS_POOLED])
+            ->orderBy('id')
+            ->lockForUpdate()
+            ->get();
+
+        $paidByUser = [];
+        $affected = [];
+        foreach ($rows as $row) {
+            if ($row->status !== 'paid') {
+                $current = round((float) $row->commission_amount, 2);
+                $cut = $full ? $current : round($current * $ratio, 2);
+                $left = round($current - $cut, 2);
+                $row->update($left <= 0 ? [
+                    'status' => 'cancelled',
+                    'rejection_reason' => "Partial refund - Order #{$order->id}",
+                    'rejected_at' => now(),
+                ] : ['commission_amount' => $left]);
+            } else {
+                $remaining = $row->remainingClawableAmount();
+                $cut = $full ? $remaining : round($remaining * $ratio, 2);
+                if ($cut <= 0 || ! $row->user_id) {
+                    continue;
+                }
+
+                $details = is_array($row->calculation_details) ? $row->calculation_details : [];
+                $original = round((float) ($details['original_commission_amount'] ?? $row->commission_amount), 2);
+                $details['original_commission_amount'] = $original;
+                $details['clawback_amount'] = round((float) ($details['clawback_amount'] ?? 0) + $cut, 2);
+                $row->forceFill([
+                    'calculation_details' => $details,
+                    'status' => $details['clawback_amount'] >= $original - 0.001 ? 'clawback' : 'paid',
+                    'notes' => trim((string) $row->notes.' | Partial refund clawback '.number_format($cut, 2)." (Order #{$order->id})", ' |'),
+                ])->save();
+                $paidByUser[(int) $row->user_id] = round(($paidByUser[(int) $row->user_id] ?? 0.0) + $cut, 2);
+            }
+
+            if ($row->user_id && $cut > 0) {
+                $affected[(int) $row->user_id] = round(($affected[(int) $row->user_id] ?? 0.0) + $cut, 2);
+                $report['total_clawback_amount'] = round($report['total_clawback_amount'] + $cut, 2);
+            }
+        }
+
+        ksort($paidByUser);
+        foreach ($paidByUser as $userId => $amount) {
+            $money = $this->processClawback($userId, $amount, $order, $adminId);
+            $report['deducted'] = round($report['deducted'] + (float) $money['deducted_from_wallet'], 2);
+            $report['own_unrecovered_amount'] = round($report['own_unrecovered_amount'] + $amount - (float) $money['deducted_from_wallet'], 2);
+            if ($money['debt_id']) {
+                $report['debts_created'][] = (int) $money['debt_id'];
+            }
+        }
+
+        $this->notifyAffectedAffiliates(
+            ['affected_users' => array_map(fn ($id, $amount) => ['user_id' => $id, 'clawback_amount' => $amount], array_keys($affected), $affected)],
+            (string) ($order->order_number ?? $order->id)
+        );
+
+        return $report;
+    }
+
+    /**
      * แจ้งสมาชิกที่คอมมิชชันจากออเดอร์นี้ถูกยกเลิก (ยังไม่จ่าย) หรือถูกเรียกคืน (จ่ายแล้ว)
      *
      * DB::afterCommit → ส่งหลังธุรกรรมนอกสุด commit (rollback = ไม่ส่ง) · ส่งไม่สำเร็จห้ามกระทบการคืนเงิน

@@ -1270,6 +1270,69 @@ class Order extends Model implements RiderDeliverable
     }
 
     /**
+     * คืนเงินบางรายการ: ตัดจำนวนที่คืนเงินแล้วออกจากบันทึกการตัดสต็อก (ยกเลิกออเดอร์ภายหลังจะไม่คืนสต็อกชิ้นนั้นซ้ำ)
+     * และบวกกลับเข้าสินค้าเฉพาะเมื่อผู้กดเลือกคืนสต็อก — คืนได้ไม่เกินที่ออเดอร์นี้ตัดไปจริง
+     *
+     * @param  array<int, int>  $quantities  [product_id => จำนวนที่คืนเงิน]
+     */
+    public function settleRefundedStock(array $quantities, bool $restock): void
+    {
+        DB::transaction(function () use ($quantities, $restock) {
+            $fresh = static::whereKey($this->getKey())->lockForUpdate()->first();
+            if (! $fresh || $fresh->stock_deducted_at === null || $quantities === []) {
+                return;
+            }
+
+            $plan = $fresh->stockDeductionsMap();
+            $products = Product::withTrashed()->whereIn('id', $plan === null
+                ? OrderItem::where('order_id', $fresh->id)->pluck('product_id')->filter()->unique()->all()
+                : array_keys($quantities))->orderBy('id')->lockForUpdate()->get()->keyBy('id');
+
+            if ($plan === null) {
+                // ออเดอร์เก่าก่อนมีบันทึก → สร้างจากจำนวนที่สั่ง (เงื่อนไขเดียวกับ restoreStockOnce)
+                $plan = OrderItem::where('order_id', $fresh->id)->whereNotIn('status', ['cancelled', 'refunded'])
+                    ->get(['product_id', 'quantity'])->groupBy('product_id')
+                    ->map(fn ($rows, $id) => [
+                        'stock' => $products->get((int) $id)?->track_inventory ? (int) $rows->sum('quantity') : 0,
+                        'sales' => (int) $rows->sum('quantity'),
+                    ])->all();
+            }
+
+            $touched = [];
+            foreach ($quantities as $productId => $qty) {
+                $row = $plan[$productId] ?? null;
+                if ($row === null || $qty <= 0) {
+                    continue;
+                }
+
+                $stock = min((int) $qty, (int) $row['stock']);
+                $sales = min((int) $qty, (int) $row['sales']);
+                $plan[$productId] = ['stock' => (int) $row['stock'] - $stock, 'sales' => (int) $row['sales'] - $sales];
+
+                if (! $restock || ! $products->has((int) $productId)) {
+                    continue;
+                }
+
+                Product::whereKey($productId)->update(array_filter([
+                    'sales_count' => $sales > 0 ? DB::raw('GREATEST(sales_count - '.$sales.', 0)') : null,
+                    'stock_quantity' => $stock > 0 ? DB::raw('stock_quantity + '.$stock) : null,
+                ]) ?: ['updated_at' => now()]);
+                if ($stock > 0) {
+                    Product::whereKey($productId)->where('stock_quantity', '>', 0)->where('stock_status', 'out_of_stock')
+                        ->update(['stock_status' => 'in_stock']);
+                }
+                $touched[] = $productId;
+            }
+
+            static::whereKey($fresh->id)->update(['stock_deductions' => json_encode((object) $plan)]);
+            $this->syncStockDeductedAt($fresh->stock_deducted_at, $plan);
+            if ($touched !== []) {
+                app(\App\Services\Seller\ProductVariantService::class)->refreshParentsOf($touched);
+            }
+        });
+    }
+
+    /**
      * คืนสต็อก (เฉพาะออเดอร์ที่ตัดสต็อกไปแล้ว — ครั้งเดียว)
      *
      * @return bool true = คืนครั้งนี้

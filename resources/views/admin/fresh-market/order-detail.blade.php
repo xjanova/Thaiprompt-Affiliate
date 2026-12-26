@@ -117,6 +117,9 @@
                 </div>
             </div>
 
+            {{-- 💸 คืนเงินบางรายการ / หลังออเดอร์เสร็จ (2026-10-10) --}}
+            @include('admin.refunds.partials.order-panel', ['refundOrder' => $order])
+
             {{-- การจัดส่ง --}}
             <div class="tr-card !p-[20px]">
                 <div class="text-base font-semibold mb-[12px]"><i class="fas {{ $order->delivery_type === 'rider' ? 'fa-motorcycle' : 'fa-person-walking' }}"></i> การจัดส่ง · {{ $order->delivery_type === 'rider' ? 'ไรเดอร์ส่ง' : 'ลูกค้ามารับเอง' }}</div>

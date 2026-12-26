@@ -8,6 +8,7 @@ use App\Models\FreshMarketOrder;
 use App\Models\GpSplitPayout;
 use App\Models\MlmMember;
 use App\Models\Order;
+use App\Models\OrderRefund;
 use App\Models\PlatformTransaction;
 use App\Models\PlatformWallet;
 use App\Models\RiderFeeSplitPayout;
@@ -15,6 +16,8 @@ use App\Models\RiderJob;
 use App\Models\Setting;
 use App\Models\User;
 use App\Models\Wallet;
+use App\Services\Refunds\FreshMarketRefundService;
+use App\Services\Refunds\ShopRefundService;
 use App\Support\TransactionGuard;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -673,6 +676,113 @@ class GpSplitService
     }
 
     /**
+     * ดึงส่วนแบ่ง GP คืนบางส่วนเมื่อคืนเงินบางรายการ (เจ้าของตัดสิน 2026-12-26: เรียกคืนตามสัดส่วนของรายการที่คืนทันที)
+     *
+     * ลดยอดในแถวส่วนแบ่งเดิม (amount / gp_amount / zone_*) → รายงานรายได้ตรงเอง และการคืนเงินครั้งต่อไป/คืนเต็มจำนวน
+     * (reverseOrder) ดึงเฉพาะส่วนที่เหลือ ไม่ดึงซ้ำ · แถวแพลตฟอร์ม (retained) ลดตัวเลขอย่างเดียว ไม่มีเงินขยับ
+     * เรียกใน transaction ที่ล็อกแถวออเดอร์แล้ว
+     *
+     * @param  bool  $freshMarket  true = ออเดอร์ตลาดไทยพร้อม
+     * @param  float  $ratio  GP ที่คืนครั้งนี้ ÷ GP ที่ยังเหลือก่อนคืน (1 = ดึงส่วนที่เหลือทั้งหมด)
+     * @param  callable(int $userId, float $amount, int $payoutId, string $role): float  $recover  หักเงินผู้ใช้ คืนยอดที่หักได้จริง
+     * @return array{clawed: float, recovered: float, central_returned: float, central_shortfall: float, rows: int}
+     */
+    public function reversePortion(bool $freshMarket, int $orderId, string $orderNumber, float $ratio, callable $recover): array
+    {
+        $report = ['clawed' => 0.0, 'recovered' => 0.0, 'central_returned' => 0.0, 'central_shortfall' => 0.0, 'rows' => 0];
+        $ratio = min(1.0, $ratio);
+        if ($ratio <= 0) {
+            return $report;
+        }
+
+        $column = $freshMarket ? 'fresh_market_order_id' : 'order_id';
+        $source = $freshMarket ? FreshMarketOrder::class : 'Order';
+        $query = $freshMarket ? FreshMarketGpSplitPayout::query() : GpSplitPayout::query();
+        $rows = $query->where($column, $orderId)
+            ->whereIn('status', [GpSplitPayout::STATUS_PAID, GpSplitPayout::STATUS_CENTRAL, GpSplitPayout::STATUS_RETAINED])
+            ->orderBy('id')
+            ->lockForUpdate()
+            ->get();
+        if ($rows->isEmpty()) {
+            return $report;
+        }
+
+        $full = $ratio >= 0.999999;
+        $fee = PlatformWallet::getFeeWallet();
+        $meta = ['order_number' => $orderNumber, 'partial_refund' => true];
+
+        foreach ($rows as $row) {
+            $amount = round((float) $row->amount, 2);
+            $cut = $full ? $amount : round($amount * $ratio, 2);
+            $note = $row->note;
+
+            if ($cut > 0 && $row->status === GpSplitPayout::STATUS_CENTRAL) {
+                $central = self::centralWallet();
+                $take = round(max(0.0, min($cut, (float) $central->fresh()->balance)), 2);
+                if ($take > 0) {
+                    $central->deductFunds($take, self::SUB_CLAWBACK, $source, $orderId, $meta);
+                    $fee->addFunds($take, self::SUB_CLAWBACK, $source, $orderId, $meta + ['from' => 'central']);
+                    $report['central_returned'] = round($report['central_returned'] + $take, 2);
+                }
+                $short = round($cut - $take, 2);
+                if ($short > 0) {
+                    $report['central_shortfall'] = round($report['central_shortfall'] + $short, 2);
+                    Log::warning('GpSplit: central wallet short on partial reversal', ['source' => $source, 'order_id' => $orderId, 'payout_id' => $row->id, 'shortfall' => $short]);
+                }
+            } elseif ($cut > 0 && $row->status === GpSplitPayout::STATUS_PAID && $row->user_id) {
+                $got = round(max(0.0, (float) $recover((int) $row->user_id, $cut, (int) $row->id, (string) $row->role)), 2);
+                if ($got > 0) {
+                    $fee->addFunds($got, self::SUB_CLAWBACK, $source, $orderId, $meta + ['from_user_id' => $row->user_id, 'role' => $row->role]);
+                    $report['recovered'] = round($report['recovered'] + $got, 2);
+                }
+            }
+
+            if ($cut > 0 && $row->status !== GpSplitPayout::STATUS_RETAINED) {
+                $report['clawed'] = round($report['clawed'] + $cut, 2);
+                $report['rows']++;
+                $msg = 'คืนเงินบางรายการ ดึงคืน ฿'.number_format($cut, 2);
+                $note = mb_substr($note ? $msg.' · '.$note : $msg, 0, 255);
+            }
+
+            if ($full) {
+                $row->update(['status' => GpSplitPayout::STATUS_REVERSED, 'note' => $note] + ($freshMarket ? [] : ['reversed_at' => now()]));
+            } else {
+                $row->update([
+                    'amount' => round($amount - $cut, 2),
+                    'gp_amount' => round((float) $row->gp_amount * (1 - $ratio), 2),
+                    'note' => $note,
+                ]);
+            }
+        }
+
+        // หัวรายการ (รายงานเขตของผู้จัดการเขตนับจากตรงนี้)
+        $table = $freshMarket ? 'fresh_market_gp_split_orders' : 'gp_split_orders';
+        $head = DB::table($table)->where($column, $orderId)->first(['id', 'zone_gp', 'zone_amount']);
+        if ($head) {
+            DB::table($table)->where('id', $head->id)->update($full ? ['zone_reversed_at' => now()] : [
+                'zone_gp' => $head->zone_gp === null ? null : round((float) $head->zone_gp * (1 - $ratio), 2),
+                'zone_amount' => $head->zone_amount === null ? null : round((float) $head->zone_amount * (1 - $ratio), 2),
+            ]);
+        }
+
+        return $report;
+    }
+
+    /**
+     * ผลรวมรายการกระเป๋าแพลตฟอร์มที่เกิดจากการคืนเงินบางรายการของออเดอร์ (order_refunds) ตาม sub_type
+     *
+     * @param  array<int, string>  $subTypes
+     */
+    private static function partialRefundSum(string $channel, int $orderId, array $subTypes): float
+    {
+        return (float) PlatformTransaction::query()
+            ->where('source_type', 'OrderRefund')
+            ->whereIn('source_id', OrderRefund::where('channel', $channel)->where('order_id', $orderId)->select('id'))
+            ->whereIn('sub_type', $subTypes)
+            ->sum('amount');
+    }
+
+    /**
      * ออเดอร์ที่ส่งสำเร็จแต่ยังไม่ได้แบ่ง GP (ให้ cron ตามเก็บ)
      *
      * 🐛 Fix 2026-12-18 (cron ค้าง): เดิมเรียง source_id ASC limit 100 ไม่จำว่าออเดอร์ไหนล้ม
@@ -856,7 +966,11 @@ class GpSplitService
             ->whereIn('status', ['completed', 'pending'])
             ->sum('amount');
 
-        return round(max(0.0, ($collected ?? $this->collectedGp($orderId)) - $promo), 2);
+        // คืนเงินบางรายการก่อนแบ่ง: GP ของรายการที่คืนออกไปแล้ว ไม่นำมาแบ่ง · โปรโมชันที่เรียกคืนได้กลับมาเป็นของแบ่ง
+        $refunded = self::partialRefundSum(OrderRefund::CHANNEL_SHOP, $orderId, [ShopRefundService::PLATFORM_GP_REFUND, ShopRefundService::PLATFORM_GP_REFUND.'_unfunded']);
+        $promo -= self::partialRefundSum(OrderRefund::CHANNEL_SHOP, $orderId, [ShopRefundService::PLATFORM_CASHBACK_REVERSAL, ShopRefundService::PLATFORM_DISCOUNT_REVERSAL]);
+
+        return round(max(0.0, ($collected ?? $this->collectedGp($orderId)) - $refunded - max(0.0, $promo)), 2);
     }
 
     /**
@@ -1092,7 +1206,7 @@ class GpSplitService
      * แบ่ง GP ของออเดอร์ตลาดไทยพร้อมที่ปิดแล้ว (idempotent) — สัดส่วน/ผู้รับเหมือนออเดอร์ร้านค้า
      *
      * แบ่งเฉพาะ GP ที่เหลือหลังจ่ายแคชแบ็คผู้ซื้อและค่าแนะนำเพื่อน (เจ้าของเลือก 1ก)
-     * ออเดอร์ตลาดไทยพร้อมที่ปิดแล้วคืนเงินไม่ได้ (เงินออกจาก escrow แล้ว) จึงไม่ต้องดึงคืน
+     * ออเดอร์ที่ปิดแล้วคืนเงินบางรายการ/ทั้งหมดได้ (FreshMarketRefundService) → ดึงส่วนแบ่งคืนด้วย reversePortion
      * GP 0% (เดือนฟรีของร้านใหม่/แคมเปญ) → ไม่มีอะไรแบ่ง
      *
      * @return array{order_id: int, status: string, gp?: float, shares?: array<int, array<string, mixed>>, reason?: string}
@@ -1180,7 +1294,10 @@ class GpSplitService
     {
         $left = self::freshGpIncome($orderId)
             - self::freshSum($orderId, self::FRESH_CASHBACK, 'expense')
-            - self::freshSum($orderId, self::FRESH_REFERRAL, 'expense');
+            - self::freshSum($orderId, self::FRESH_REFERRAL, 'expense')
+            // คืนเงินหลังปิดออเดอร์แต่ก่อนแบ่ง: หัก GP ที่คืนไปแล้ว + แคชแบ็ค/ค่าแนะนำที่เรียกคืนได้กลับมาเป็นของแบ่ง
+            - self::partialRefundSum(OrderRefund::CHANNEL_FRESH_MARKET, $orderId, [FreshMarketRefundService::PLATFORM_GP_REVERSAL, FreshMarketRefundService::PLATFORM_GP_REVERSAL.'_unfunded'])
+            + self::partialRefundSum(OrderRefund::CHANNEL_FRESH_MARKET, $orderId, [FreshMarketRefundService::PLATFORM_CASHBACK_CLAWBACK, FreshMarketRefundService::PLATFORM_REFERRAL_CLAWBACK]);
 
         return round(max(0.0, $left), 2);
     }

@@ -418,6 +418,9 @@
     {{-- ⚖️ ร้านปฏิเสธ/ไม่กดรับออเดอร์ที่จ่ายแล้ว (2026-12-23) --}}
     @include('admin.shop-order-cases._order-link', ['socSource' => \App\Models\ShopOrderCase::SOURCE_ORDER, 'socOrderId' => $order->id])
 
+    {{-- ===== 💸 คืนเงินบางรายการ (2026-10-10) ===== --}}
+    @include('admin.refunds.partials.order-panel', ['refundOrder' => $order])
+
     {{-- ===== ข้อมูลการยกเลิก/คืนเงิน ===== --}}
     @if(in_array($order->status, ['cancelled', 'refunded'], true) || $order->refunded_at || $order->cancelled_at)
         <div class="tr-card ![border-left:4px_solid_var(--tr-danger)] p-5">

@@ -172,7 +172,9 @@ class CashbackService
                 $order->setRawAttributes($locked->getAttributes(), true);
 
                 // Calculate cashback
-                $cashbackAmount = $this->calculateOrderCashback($order);
+                // คืนเงินบางรายการไปแล้ว → แคชแบ็คเฉพาะส่วนที่ลูกค้ายังถือของอยู่
+                $cashbackAmount = round($this->calculateOrderCashback($order)
+                    * app(\App\Services\Refunds\ShopRefundService::class)->keptGoodsRatio($order), 2);
 
                 if ($cashbackAmount <= 0) {
                     Log::info('No cashback applicable for order', ['order_id' => $order->id]);

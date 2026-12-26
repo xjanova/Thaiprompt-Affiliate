@@ -55,6 +55,8 @@ class FreshMarketSellerAppApiController extends FreshMarketApiController
             'periods' => $periods,
             'daily' => $summary['daily'],
             'pending' => $summary['pending'],
+            // 💸 คืนเงินบางส่วน (2026-10-10): ค่าสินค้าที่คืนลูกค้า + หนี้คืนเงินที่ยังค้าง
+            'refunds' => $summary['refunds'],
             'gp_debt' => round((float) $summary['gp_debt'], 2),
             'wallet_balance' => (float) $summary['wallet_balance'],
             'payouts' => $summary['payouts']->map(fn (WalletTransaction $tx) => [
@@ -77,6 +79,9 @@ class FreshMarketSellerAppApiController extends FreshMarketApiController
                     'total_amount' => round((float) $order->total_amount, 2),
                     'platform_fee' => round((float) $order->platform_fee, 2),
                     'seller_earning' => round((float) $order->seller_earning, 2),
+                    // 💸 คืนเงินบางส่วน (2026-10-10)
+                    'refunded_amount' => round((float) ($order->refunded_amount ?? 0), 2),
+                    'refund_status' => $order->getAttribute('refund_status'),
                     'payment_method' => (string) $order->payment_method,
                     'payment_method_label' => TaladsodWebUi::paymentShortLabel($order->payment_method),
                     'completed_at' => $order->completed_at?->toIso8601String(),
