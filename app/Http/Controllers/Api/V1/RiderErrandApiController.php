@@ -36,7 +36,7 @@ class RiderErrandApiController extends Controller
 
     public function unavailable(Request $request, int $id): JsonResponse
     {
-        $data = $this->validateOrFail($request, ['photo' => ['required', 'image', 'max:10240']], ['photo.*' => 'กรุณาถ่ายรูปหน้าร้านหรือชั้นวางสินค้า (ไม่เกิน 10 MB)']);
+        $data = $this->validateOrFail($request, ['photo' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:10240']], ['photo.*' => 'กรุณาถ่ายรูปหน้าร้านหรือชั้นวางสินค้า (ไม่เกิน 10 MB)']);
 
         return $data instanceof JsonResponse ? $data : $this->run($request, $id, 'ปิดงานแล้ว ขอบคุณที่แจ้ง',
             fn ($rider, $job) => $this->errands->reportUnavailable($rider, $job, $data['photo']));

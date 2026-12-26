@@ -1453,74 +1453,274 @@ class FreshMarketChannelManager
             }
         }
 
-        // ใช้ AI สกัดข้อมูลจากข้อความ
-        try {
-            $parsed = $this->aiService->parseListingDetailsFromText($message, $ctx);
-        } catch (\Exception $e) {
-            $parsed = null;
+        // ราคาที่ระบบอ่านได้แต่ไม่พบในข้อความ (รอบก่อน) → ผู้ขายพิมพ์ยืนยัน = ใช้ราคานั้น
+        $reply = mb_strtolower(trim($message));
+        if (! empty($ctx['price_suggested']) && empty($ctx['price']) && in_array($reply, self::LISTING_CONFIRM_WORDS, true)) {
+            $conversation->setFlowContext('listing', ['price' => (float) $ctx['price_suggested'], 'price_suggested' => null]);
+
+            return $this->listingDetailsNextStep($conversation);
         }
 
-        // ถ้า parse ได้
-        if ($parsed && ! empty($parsed['title']) && ! empty($parsed['price'])) {
-            $stock = isset($parsed['quantity']) && (int) $parsed['quantity'] > 0
-                ? (int) $parsed['quantity']
-                : ($this->parseStockFromText($message, false) ?? (! empty($ctx['quantity']) ? (int) $ctx['quantity'] : null));
+        // 1) AI สกัดข้อมูลจากข้อความ (ล่ม/ติดโควต้า/ตอบผิดรูป = null → ใช้ตัวแยกแบบกฎแทน ไม่บอกผู้ขายว่าพิมพ์ผิด)
+        try {
+            $ai = $this->aiService->parseListingDetailsFromText($message, $ctx);
+        } catch (\Throwable $e) {
+            $ai = null;
+        }
+        $parsed = is_array($ai) ? $ai : [];
 
-            // Merge ข้อมูลที่ได้เข้า context
-            $conversation->setFlowContext('listing', array_filter([
-                'title' => $parsed['title'],
-                'price' => (float) $parsed['price'],
-                'unit' => $parsed['unit'] ?? 'ชิ้น',
-                'description' => $parsed['description'] ?? '',
-                'category_hint' => $parsed['category_hint'] ?? null,
-                'is_organic' => $parsed['is_organic'] ?? false,
-                'quantity' => $stock,
-            ], fn ($v) => $v !== null));
+        // 2) ราคาจาก AI ต้องเป็นตัวเลขที่ผู้ขายพิมพ์เองจริง (กัน AI เดา/คิดเลขเอง) — ไม่พบ = ถามยืนยันก่อน ไม่บันทึก
+        $price = self::listingNumber($parsed['price'] ?? null);
+        $unverifiedPrice = null;
+        if ($price !== null && ! self::priceAppearsInText($price, $message)) {
+            $unverifiedPrice = $price;
+            $price = null;
+        }
 
+        // 3) ตัวแยกแบบกฎ เติมส่วนที่ AI ไม่ได้ให้ (ราคาจากกฎมาจากข้อความโดยตรงเสมอ)
+        $rx = $this->parseListingDetailsByPattern($message, $ctx);
+        if ($price !== null && $rx['price'] !== null && abs($price - $rx['price']) >= 0.005) {
+            // AI หยิบเลขอื่นในข้อความ (เช่น จำนวนสต็อก) ไม่ตรงกับเลขที่ร้านเขียนกำกับว่าเป็นราคา → ถามยืนยัน ไม่เดาเอง
+            $unverifiedPrice = $price;
+            $price = null;
+        } elseif ($price === null && $rx['price'] !== null) {
+            $price = $rx['price'];
+            $unverifiedPrice = null;
+        }
+
+        $title = trim((string) ($parsed['title'] ?? ''));
+        if ($title === '' && $rx['title'] !== null) {
+            $title = $rx['title'];
+        }
+        $unit = trim((string) ($parsed['unit'] ?? '')) ?: ($rx['unit'] ?? '');
+        $stock = isset($parsed['quantity']) && is_numeric($parsed['quantity']) && (int) $parsed['quantity'] > 0
+            ? min(100000, (int) $parsed['quantity'])
+            : ($rx['quantity'] ?? null);
+
+        // 4) ตรวจเหมือนฟอร์มในแอป: ชื่อ ≤ 200 ตัวอักษร · ราคา 1–1,000,000 บาท
+        $errors = [];
+        if ($title !== '' && mb_strlen($title) > self::LISTING_TITLE_MAX) {
+            $errors[] = 'ชื่อสินค้ายาวได้ไม่เกิน '.self::LISTING_TITLE_MAX.' ตัวอักษร กรุณาพิมพ์ชื่อให้สั้นลง';
+            $title = '';
+        }
+        if ($price !== null && ($price < self::LISTING_PRICE_MIN || $price > self::LISTING_PRICE_MAX)) {
+            $errors[] = 'ราคาต้องอยู่ระหว่าง 1 ถึง 1,000,000 บาท';
+            $price = null;
+        }
+        if ($unverifiedPrice !== null && ($unverifiedPrice < self::LISTING_PRICE_MIN || $unverifiedPrice > self::LISTING_PRICE_MAX)) {
+            $unverifiedPrice = null;
+        }
+
+        // 5) บันทึกเท่าที่ได้ (ข้อความนี้ทับค่าเดิม) — ราคาที่ยังไม่ยืนยันเก็บแยกไว้ ไม่ใช่ราคาขาย
+        $update = array_filter([
+            'title' => $title !== '' ? $title : null,
+            'price' => $price,
+            'unit' => $unit !== '' ? mb_substr($unit, 0, 30) : null,
+            'description' => isset($parsed['description']) && is_string($parsed['description']) && trim($parsed['description']) !== ''
+                ? mb_substr(trim($parsed['description']), 0, 2000) : null,
+            'category_hint' => isset($parsed['category_hint']) && is_string($parsed['category_hint']) ? $parsed['category_hint'] : null,
+            'is_organic' => isset($parsed['is_organic']) ? (bool) $parsed['is_organic'] : null,
+            'quantity' => $stock,
+        ], fn ($v) => $v !== null);
+
+        if ($price !== null) {
+            $update['price_suggested'] = null;
+        } elseif ($unverifiedPrice !== null) {
+            $update['price_suggested'] = $unverifiedPrice;
+        }
+
+        if ($update !== []) {
+            $conversation->setFlowContext('listing', $update);
+        }
+
+        return $this->listingDetailsNextStep($conversation, $errors);
+    }
+
+    /** คำตอบที่ถือว่า "ยืนยันราคาที่ระบบอ่านได้" */
+    private const LISTING_CONFIRM_WORDS = ['ยืนยัน', 'ใช่', 'ถูก', 'ถูกต้อง', 'ตกลง', 'โอเค', 'ok', 'yes'];
+
+    /** กติกาเดียวกับฟอร์มลงขายในแอป (FreshMarketApiController::storeListing) */
+    private const LISTING_TITLE_MAX = 200;
+
+    private const LISTING_PRICE_MIN = 1.0;
+
+    private const LISTING_PRICE_MAX = 1000000.0;
+
+    /**
+     * หน่วยขายที่รู้จัก (คำที่ผู้ขายพิมพ์ → หน่วยมาตรฐาน)
+     *
+     * @var array<string, string>
+     */
+    private const LISTING_UNITS = [
+        'กิโลกรัม' => 'กก.', 'กิโล' => 'กก.', 'กก.' => 'กก.', 'กก' => 'กก.', 'โล' => 'กก.', 'kg' => 'กก.',
+        'ขีด' => 'ขีด', 'ถุง' => 'ถุง', 'กำ' => 'กำ', 'ชิ้น' => 'ชิ้น', 'ลูก' => 'ลูก', 'แพ็ค' => 'แพ็ค', 'แพ็ก' => 'แพ็ค',
+        'แพค' => 'แพ็ค', 'กล่อง' => 'กล่อง', 'ขวด' => 'ขวด', 'จาน' => 'จาน', 'ห่อ' => 'ห่อ', 'มัด' => 'มัด', 'หวี' => 'หวี',
+        'ตัว' => 'ตัว', 'ไม้' => 'ไม้', 'ถ้วย' => 'ถ้วย', 'แก้ว' => 'แก้ว', 'กระปุก' => 'กระปุก', 'ชุด' => 'ชุด', 'หัว' => 'หัว',
+        'ฟอง' => 'ฟอง', 'แผง' => 'แผง', 'ลัง' => 'ลัง', 'กระสอบ' => 'กระสอบ', 'แผ่น' => 'แผ่น', 'ซอง' => 'ซอง', 'ต้น' => 'ต้น',
+    ];
+
+    /**
+     * ขั้นต่อไปของการกรอกรายละเอียดสินค้า (อ่านจาก context ล่าสุด)
+     *
+     * ครบชื่อ+ราคา → ถามจำนวน (ถ้ายังไม่รู้) → ไปปักหมุด · ราคายังไม่ยืนยัน → ถามยืนยัน · ไม่ครบ → บอกสิ่งที่ขาด
+     *
+     * @param  array<int, string>  $errors  ข้อผิดพลาดที่ต้องบอกผู้ขาย (ชื่อยาวเกิน/ราคาเกินช่วง)
+     */
+    protected function listingDetailsNextStep(FreshMarketConversation $conversation, array $errors = []): array
+    {
+        $ctx = $conversation->getFlowContext('listing');
+        $progress = $conversation->getProgressText();
+        $errorText = $errors !== [] ? "\n\n⚠️ ".implode("\n⚠️ ", $errors) : '';
+
+        if ($errors === [] && ! empty($ctx['title']) && ! empty($ctx['price'])) {
             // ยังไม่รู้ว่ามีของกี่ชิ้น → ถามก่อน (สต็อก 0 = สินค้าไม่แสดง/สั่งไม่ได้)
-            if (! $stock) {
-                $unit = $parsed['unit'] ?? 'ชิ้น';
-                $progress = $conversation->getProgressText();
+            if (empty($ctx['quantity'])) {
+                $unit = $ctx['unit'] ?? 'ชิ้น';
 
                 return [
-                    'text' => "{$progress}\n\n✅ {$parsed['title']} ฿".number_format((float) $parsed['price'], 0)."/{$unit}\n\n📦 มีสินค้าพร้อมขายกี่ {$unit} ครับ?\nพิมพ์ตัวเลขได้เลย เช่น \"20\"",
+                    'text' => "{$progress}\n\n✅ {$ctx['title']} ฿".self::listingMoney($ctx['price'])."/{$unit}\n\n📦 มีสินค้าพร้อมขายกี่ {$unit} ครับ?\nพิมพ์ตัวเลขได้เลย เช่น \"20\"",
                 ];
             }
 
             return $this->goToListingLocation($conversation);
         }
 
-        // ถ้า parse ไม่สำเร็จ → ถามเพิ่ม
+        if (empty($ctx['price']) && ! empty($ctx['price_suggested']) && $errors === []) {
+            $suggested = self::listingMoney($ctx['price_suggested']);
+
+            return [
+                'text' => "{$progress}\n\n🤔 พี่ตลาดอ่านราคาได้ ฿{$suggested} แต่ยังไม่แน่ใจว่าตรงกับที่พิมพ์มาไหมครับ\n\nพิมพ์ \"ยืนยัน\" ถ้าราคา ฿{$suggested} ถูกต้อง\nหรือพิมพ์ราคาที่ถูกต้อง เช่น \"45 บาท\"",
+            ];
+        }
+
         $missing = [];
-        if (empty($parsed['title'] ?? $ctx['title'] ?? null)) {
+        if (empty($ctx['title'])) {
             $missing[] = '• ชื่อสินค้า';
         }
-        if (empty($parsed['price'] ?? $ctx['price'] ?? null)) {
+        if (empty($ctx['price'])) {
             $missing[] = '• ราคา';
         }
-        if (empty($parsed['unit'] ?? $ctx['unit'] ?? null)) {
+        if (empty($ctx['unit'])) {
             $missing[] = '• หน่วย (กก./ถุง/กำ/ชิ้น)';
         }
-
-        // ถ้ามีข้อมูลบางส่วน ให้ merge ไว้ก่อน
-        if ($parsed) {
-            $partialData = array_filter([
-                'title' => $parsed['title'] ?? null,
-                'price' => isset($parsed['price']) ? (float) $parsed['price'] : null,
-                'unit' => $parsed['unit'] ?? null,
-                'description' => $parsed['description'] ?? null,
-            ]);
-            if (! empty($partialData)) {
-                $conversation->setFlowContext('listing', $partialData);
-            }
-        }
-
-        $progress = $conversation->getProgressText();
         $missingText = ! empty($missing) ? "\n\nยังขาด:\n".implode("\n", $missing) : '';
 
         return [
-            'text' => "{$progress}\n\nพี่ตลาดต้องการข้อมูลเพิ่มครับ{$missingText}\n\nพิมพ์มาได้เลยครับ เช่น \"ผักบุ้งจีน 25 บาท/กำ มี 20 กำ\"",
+            'text' => "{$progress}{$errorText}\n\nพี่ตลาดต้องการข้อมูลเพิ่มครับ{$missingText}\n\nพิมพ์มาได้เลยครับ เช่น \"ผักบุ้งจีน 25 บาท/กำ มี 20 กำ\"",
         ];
+    }
+
+    /**
+     * ตัวแยกชื่อ/ราคา/หน่วย/จำนวนแบบกฎ (ใช้ได้แม้ AI ล่ม) — ราคาต้องมีคำบอกราคากำกับ (บาท/฿/"/หน่วย"/"หน่วยละ")
+     * หรือเป็นตัวเลขล้วนเมื่อมีชื่อสินค้าแล้วและกำลังรอราคา
+     *
+     * @param  array<string, mixed>  $ctx  context การลงขายตอนนี้
+     * @return array{title: ?string, price: ?float, unit: ?string, quantity: ?int}
+     */
+    public function parseListingDetailsByPattern(string $message, array $ctx = []): array
+    {
+        $text = self::normalizeListingDigits(trim($message));
+        $result = ['title' => null, 'price' => null, 'unit' => null, 'quantity' => null];
+
+        if ($text === '') {
+            return $result;
+        }
+
+        $units = array_keys(self::LISTING_UNITS);
+        usort($units, fn ($a, $b) => mb_strlen($b) <=> mb_strlen($a));
+        $unitRe = implode('|', array_map(fn ($u) => preg_quote($u, '/'), $units));
+        $num = '(\d{1,7}(?:\.\d{1,2})?)';
+
+        $match = null;
+        $unitWord = null;
+        $priceText = null;
+
+        if (preg_match('/'.$num.'\s*(?:บาท|บ\.|฿)?\s*(?:\/|ต่อ)\s*('.$unitRe.')/iu', $text, $m, PREG_OFFSET_CAPTURE)) {
+            // "120 บาท/กก." · "45/ถุง" · "25 บาทต่อกำ"
+            [$match, $priceText, $unitWord] = [$m[0], $m[1][0], $m[2][0]];
+        } elseif (preg_match('/('.$unitRe.')\s*ละ\s*'.$num.'/iu', $text, $m, PREG_OFFSET_CAPTURE)) {
+            // "กิโลละ 120" · "ถุงละ 50 บาท"
+            [$match, $unitWord, $priceText] = [$m[0], $m[1][0], $m[2][0]];
+        } elseif (preg_match('/฿\s*'.$num.'|'.$num.'\s*(?:บาท|บ\.)/u', $text, $m, PREG_OFFSET_CAPTURE)) {
+            // "฿45" · "45 บาท" (ไม่บอกหน่วย)
+            $match = $m[0];
+            $priceText = ($m[1][0] ?? '') !== '' ? $m[1][0] : ($m[2][0] ?? null);
+        } elseif (! empty($ctx['title']) && empty($ctx['price']) && preg_match('/^'.$num.'$/u', $text, $m)) {
+            // กำลังรอราคา + พิมพ์ตัวเลขล้วน "45"
+            $priceText = $m[1];
+        }
+
+        if ($priceText !== null && is_numeric($priceText)) {
+            $result['price'] = round((float) $priceText, 2);
+        }
+
+        if ($unitWord !== null) {
+            $result['unit'] = self::LISTING_UNITS[mb_strtolower($unitWord)] ?? self::LISTING_UNITS[$unitWord] ?? $unitWord;
+        }
+
+        // ชื่อ = ข้อความก่อนส่วนบอกราคา (ตัดคำว่า "ขาย"/"ราคา" และเครื่องหมายหัวท้าย)
+        if ($match !== null) {
+            $before = mb_strcut($text, 0, (int) $match[1]);
+            $before = preg_replace('/^\s*(?:ขาย|มีขาย|ลงขาย)\s*/u', '', $before) ?? $before;
+            $before = preg_replace('/\s*(?:ราคา|ขาย)\s*$/u', '', $before) ?? $before;
+            $title = trim($before, " \t\n\r\0\x0B,.:;-–—|/");
+            $result['title'] = $title !== '' ? $title : null;
+        }
+
+        $result['quantity'] = $this->parseStockFromText($text, false);
+
+        return $result;
+    }
+
+    /**
+     * ตัวเลขนี้อยู่ในข้อความของผู้ขายจริงไหม (เลขไทย/อารบิก · มีคอมมาหลักพันได้ · ติดคำว่า บาท/฿ ได้)
+     */
+    public static function priceAppearsInText(float $price, string $text): bool
+    {
+        $normalized = self::normalizeListingDigits($text);
+
+        preg_match_all('/\d+(?:\.\d+)?/u', $normalized, $matches);
+        foreach ($matches[0] as $number) {
+            if (abs((float) $number - $price) < 0.005) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * เลขไทย → เลขอารบิก + ตัดคอมมาหลักพัน ("๑,๒๐๐" → "1200")
+     */
+    public static function normalizeListingDigits(string $text): string
+    {
+        $text = strtr($text, ['๐' => '0', '๑' => '1', '๒' => '2', '๓' => '3', '๔' => '4', '๕' => '5', '๖' => '6', '๗' => '7', '๘' => '8', '๙' => '9']);
+
+        return preg_replace('/(?<=\d),(?=\d{3}(?:\D|$))/u', '', $text) ?? $text;
+    }
+
+    /**
+     * ราคาจาก AI → ตัวเลข (รับ "120", 120, "120 บาท", "๑๒๐") · อ่านไม่ได้ = null
+     */
+    private static function listingNumber(mixed $value): ?float
+    {
+        if (is_int($value) || is_float($value)) {
+            return round((float) $value, 2);
+        }
+
+        if (is_string($value) && preg_match('/\d+(?:\.\d+)?/u', self::normalizeListingDigits($value), $m)) {
+            return round((float) $m[0], 2);
+        }
+
+        return null;
+    }
+
+    /**
+     * ราคาในข้อความแชท: ทศนิยมเฉพาะเมื่อมีสตางค์ (12.50 → "12.50", 45 → "45", 1200 → "1,200")
+     */
+    public static function listingMoney(mixed $price): string
+    {
+        return \App\Support\RiderWebUi::money(is_numeric($price) ? (float) $price : 0.0);
     }
 
     /**
@@ -1533,7 +1733,7 @@ class FreshMarketChannelManager
         $progress = $conversation->getProgressText();
 
         $title = $ctx['title'] ?? 'สินค้า';
-        $price = number_format((float) ($ctx['price'] ?? 0), 0);
+        $price = self::listingMoney($ctx['price'] ?? 0);
         $unit = $ctx['unit'] ?? 'ชิ้น';
         $stock = (int) ($ctx['quantity'] ?? 0);
 
@@ -3084,7 +3284,7 @@ class FreshMarketChannelManager
         $progress = $conversation->getProgressText();
 
         $title = $ctx['title'] ?? 'สินค้า';
-        $price = number_format($ctx['price'] ?? 0, 0);
+        $price = self::listingMoney($ctx['price'] ?? 0);
         $unit = $ctx['unit'] ?? 'ชิ้น';
         $description = $ctx['description'] ?? '-';
         $imageCount = $ctx['image_count'] ?? 0;
@@ -3186,7 +3386,7 @@ class FreshMarketChannelManager
             }
 
             return [
-                'text' => "{$progress}\n\n🎉 ลงขายสินค้าเรียบร้อยแล้วครับ!\n\n📦 {$ctx['title']}\n💰 ฿".number_format($ctx['price'], 0)."/{$ctx['unit']}\n\nดูรายการสินค้าของคุณได้ที่ แผงควบคุมผู้ขายครับ 😊".$statusNote,
+                'text' => "{$progress}\n\n🎉 ลงขายสินค้าเรียบร้อยแล้วครับ!\n\n📦 {$ctx['title']}\n💰 ฿".self::listingMoney($ctx['price']).'/'.($ctx['unit'] ?? 'ชิ้น')."\n\nดูรายการสินค้าของคุณได้ที่ แผงควบคุมผู้ขายครับ 😊".$statusNote,
                 'quick_replies' => [
                     ...($shopNow && ! $shopNow->isSwitchedOpen() ? [self::SHOP_OPEN_BUTTON] : []),
                     ['label' => '🏷️ ลงขายเพิ่ม', 'postback' => 'action=sell_more', 'display_text' => 'ลงขาย'],
