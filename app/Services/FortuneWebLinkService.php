@@ -96,6 +96,12 @@ class FortuneWebLinkService
     /** handoff nonce ต้องเป็น uuid เท่านั้น */
     public const UUID_REGEX = '/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i';
 
+    /**
+     * 📚 (2026-11-15) หน้าประวัติคำทำนาย/บิลบนเว็บจันทรา (route `account.history` ฝั่ง juntraweb)
+     * ต้องผ่าน TO_PATH_REGEX — ห้ามมี query string / จุด
+     */
+    public const WEB_HISTORY_PATH = '/account/history';
+
     /** URL SSO default ของเว็บจันทรา (จันทรา.online = xn--82c4af5bzdj.online) */
     public const DEFAULT_SSO_URL = 'https://xn--82c4af5bzdj.online/auth/thaiprompt/redirect';
 
@@ -254,6 +260,54 @@ class FortuneWebLinkService
         $url = trim((string) ($this->settings->web_fortune_sso_url ?? ''));
 
         return $url !== '' ? $url : self::DEFAULT_SSO_URL;
+    }
+
+    /**
+     * โดเมนของเว็บจันทรา (scheme + host) — ถอดจาก URL SSO ที่ตั้งไว้
+     *
+     * @example
+     * $svc->webBaseUrl(); // 'https://xn--82c4af5bzdj.online'
+     */
+    public function webBaseUrl(): string
+    {
+        foreach ([$this->getSsoUrl(), self::DEFAULT_SSO_URL] as $candidate) {
+            $parts = parse_url($candidate);
+            $scheme = strtolower((string) ($parts['scheme'] ?? ''));
+            $host = (string) ($parts['host'] ?? '');
+            // รับเฉพาะ http/https ที่มี host — ค่าตั้งเพี้ยนให้ตกไปใช้ค่า default
+            if ($host !== '' && in_array($scheme, ['http', 'https'], true)) {
+                return $scheme.'://'.$host.(isset($parts['port']) ? ':'.$parts['port'] : '');
+            }
+        }
+
+        return 'https://xn--82c4af5bzdj.online';
+    }
+
+    /**
+     * 📚 (2026-11-15) ลิงก์ไปหน้าประวัติคำทำนายบนเว็บจันทรา — ใช้เป็นปุ่มในกล่อง "บิลของฉัน" ของบอท
+     *
+     * เจ้าของสั่ง: "มันควรเห็นบิลกันหมด … ถามในแพลตฟอร์มอื่น ก็มีปุ่มเด้งให้ไปดูที่เว็บก็ได้"
+     * บิลที่ซื้อบนเว็บอยู่คนละฐานข้อมูลกับบิลในแชท บอทจึงมองไม่เห็น — ให้ปุ่มพาไปดูที่เว็บแทน
+     *
+     * - ลิงก์เว็บเปิดอยู่สำหรับแพลตฟอร์มนั้น → Magic Link (ล็อกอินให้เลย)
+     * - ปิดอยู่ (LINE ตอนนี้) หรือแพลตฟอร์มอื่น → URL ตรง ลูกค้าล็อกอินเองที่เว็บ
+     *
+     * @param  string  $platform  'facebook' | 'line' | อื่น ๆ
+     * @param  string  $platformUserId  PSID หรือ LINE user id
+     * @param  int|null  $pageId  fortune_page_id ของสาขาต้นทาง (ถ้ามี)
+     *
+     * @example
+     * $url = $svc->billsHistoryUrl('line', $lineUserId);
+     */
+    public function billsHistoryUrl(string $platform, string $platformUserId, ?int $pageId = null): string
+    {
+        if ($platformUserId !== ''
+            && in_array($platform, self::ALLOWED_PLATFORMS, true)
+            && $this->isEnabledFor($platform)) {
+            return $this->generateChatLink($platform, $platformUserId, self::WEB_HISTORY_PATH, null, $pageId);
+        }
+
+        return $this->webBaseUrl().self::WEB_HISTORY_PATH;
     }
 
     /**
