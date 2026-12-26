@@ -4,6 +4,7 @@ namespace App\Services\Eve;
 
 use App\Http\Controllers\EveAssistantController;
 use App\Services\Eve\Product\EveProductAccess;
+use App\Services\Payment\CompanyBankAccount;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route as RouteFacade;
 use Throwable;
@@ -30,6 +31,11 @@ class EveAppMode
     /** ชวนเพื่อนและผังสมาชิก แอปมีจอของตัวเอง */
     private const INVITE = '/(ชวน(?!ซื้อ|ขาย)|แนะนำเพื่อน|(?:รหัส|ลิงก์|ลิ้งก์|ลิ้ง)\s?(?:ผู้)?แนะนำ|ผังสมาชิก)/u';
 
+    /** ถามวิธีเติมเงิน (ถามว่าเติมแล้วเงินไม่เข้า = ให้คุยต่อตามปกติ) */
+    private const TOPUP = '/(เติม\s?เงิน|ฝาก\s?เงิน|เติมกระเป๋า|เงินเข้ากระเป๋า|(?<![a-z])top\s?-?up(?![a-z]))/iu';
+
+    private const TOPUP_PROBLEM = '/(ไม่เข้า|ไม่ขึ้น|ไม่ได้รับ|หาย|ผิด|ซ้ำ|สลิป|ประวัติ|สถานะ|ยกเลิก|แล้ว(?!ใช้|จ่าย|ซื้อ))/u';
+
     /** คำที่ต้องไม่ปรากฏบนจอแชทของแอป (คำตอบของโมเดล + ความจำที่คุยไว้บนเว็บ) */
     private const HIDDEN_WORDS = '/(คอมมิ[ชส]ชั?่?น|ค่าคอม|ดาว(?:น์)?ไลน์|อั[พป]ไลน์|สายงาน|ลูกทีม|แม่ทีม|เลื่อนขั้น|แรง[คก]์|โบนัสทีม|จับคู่ทีม|คริปโต|(?<![a-z])tpix|staking|นักธุรกิจ)/iu';
 
@@ -43,6 +49,7 @@ class EveAppMode
     public function __construct(
         private readonly EveBusinessUpgrade $business,
         private readonly EveProductHelper $products,
+        private readonly CompanyBankAccount $company,
     ) {}
 
     public static function on(?Request $request = null): bool
@@ -66,6 +73,10 @@ class EveAppMode
 
         if ($this->business->intent($message) !== null || preg_match(self::HIDDEN_ASK, $message) === 1) {
             return $this->onWebsite($actor);
+        }
+
+        if ($this->topupOnWebOnly() && preg_match(self::TOPUP, $message) === 1 && preg_match(self::TOPUP_PROBLEM, $message) !== 1) {
+            return $this->topupOnWebsite($actor);
         }
 
         return preg_match(self::INVITE, $message) === 1 && ! $this->mentionsHidden($message) ? $this->invite($actor) : null;
@@ -97,7 +108,14 @@ class EveAppMode
         return '[ตอนนี้เขาคุยอยู่ในแอปมือถือ ไม่ใช่เว็บ กติกานี้มาก่อนข้อความอื่น] '
             .'เรียกว่า "แอป" ไม่ใช่ "เว็บ". เมนูล่างของแอปคือ หน้าหลัก ร้านค้า ออเดอร์ กระเป๋าเงิน และบัญชีของฉัน. ห้ามบอกตำแหน่งเมนูแบบเว็บ (เมนูซ้าย แถบบน) บอกแค่ชื่อหน้าแล้วให้กดปุ่มใต้ข้อความ. '
             .'ห้ามพูดเรื่องสายงาน คอมมิชชั่น แรงค์ รายได้จากการชวนคน คริปโต หรือการลงทุน ถูกถามให้บอกว่าดูได้ที่เว็บไซต์. '
-            .'ห้ามชวนซื้อหรือบอกวิธีซื้อแพ็กเกจ สมาชิกแบบเสียเงิน หรือของดิจิทัล.';
+            .'ห้ามชวนซื้อหรือบอกวิธีซื้อแพ็กเกจ สมาชิกแบบเสียเงิน หรือของดิจิทัล.'
+            .($this->topupOnWebOnly() ? ' ตอนนี้เติมเงินด้วยพร้อมเพย์หรือ QR ปิดอยู่ ห้ามสอนขั้นตอนนั้น ให้บอกว่าเติมด้วยการโอนธนาคารที่หน้าฝากเงินบนเว็บไซต์.' : '');
+    }
+
+    /** จอเติมเงินของแอปรับแค่พร้อมเพย์ — พร้อมเพย์ปิดแต่โอนธนาคารเปิด = เติมได้ที่เว็บไซต์ทางเดียว */
+    private function topupOnWebOnly(): bool
+    {
+        return ! $this->company->topupMethodEnabled('promptpay') && $this->company->topupMethodEnabled('bank_transfer');
     }
 
     /**
@@ -112,6 +130,12 @@ class EveAppMode
         foreach ($actions as $action) {
             if (isset($action['say']) || isset($action['app'])) {
                 $out[] = $action;
+
+                continue;
+            }
+            if (($action['web'] ?? false) === true) {
+                // ไม่ส่งชื่อ route = แอปเปิดหน้าเว็บ ไม่จับคู่กับจอของตัวเอง
+                $out[] = ['label' => $action['label'], 'url' => $action['url']];
 
                 continue;
             }
@@ -158,6 +182,24 @@ class EveAppMode
                 ['label' => 'ชวนเพื่อน', 'app' => '/referral'],
                 ['label' => 'ผังสมาชิก', 'app' => '/member-tree'],
             ]);
+    }
+
+    /** @return array<string, mixed> */
+    private function topupOnWebsite(EveActor $actor): array
+    {
+        if ($actor->isGuest()) {
+            return $this->answer('ตอนนี้เติมเงินด้วยการโอนธนาคารบนเว็บไซต์ค่ะ เข้าสู่ระบบก่อน แล้วถาม Eve อีกครั้ง จะมีปุ่มพาไปหน้าฝากเงินให้', [$this->button('เข้าสู่ระบบ', 'login')]);
+        }
+        $deposit = $this->button('เปิดหน้าฝากเงิน', 'user.wallet.deposit');
+
+        return $this->answer(
+            "ตอนนี้เติมเงินด้วยการโอนธนาคารบนเว็บไซต์ค่ะ พร้อมเพย์ยังปิดอยู่\n\n"
+            ."1. กดปุ่ม เปิดหน้าฝากเงิน ด้านล่าง ไม่ต้องเข้าสู่ระบบซ้ำ\n"
+            ."2. เลือกโอนผ่านธนาคาร กรอกยอด แล้วกด ดูยอดที่ต้องโอน\n"
+            ."3. โอนเข้าบัญชีที่แสดงให้ตรงทุกสตางค์ เงินจะเข้ากระเป๋าเอง\n\n"
+            .'ถ้าโอนแล้วเงินไม่เข้า แนบสลิปได้ที่หน้านั้นค่ะ',
+            [$deposit === null ? null : $deposit + ['web' => true]],
+        );
     }
 
     /** @return array<string, mixed> */
