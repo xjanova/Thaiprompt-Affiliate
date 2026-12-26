@@ -95,6 +95,7 @@ export const INTERNAL_ROUTE_PREFIXES = [
   '/member-tree',
   '/notifications',
   '/support',
+  '/eve',
   '/settings',
   '/edit-profile',
   '/kyc',

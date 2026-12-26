@@ -756,6 +756,12 @@ export default function ProfileScreen() {
 
           <MenuGroup title="ช่วยเหลือ">
             <MenuRow
+              icon="chat-circle-dots"
+              title="คุยกับน้อง Eve"
+              subtitle="ถามวิธีใช้ หาสินค้า ตรวจสลิป"
+              onPress={() => router.push('/eve' as never)}
+            />
+            <MenuRow
               icon="book-open"
               title="Wiki คู่มือการใช้งาน"
               subtitle="วิธีใช้งานทุกบริการในแอป"

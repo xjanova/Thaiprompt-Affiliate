@@ -7,6 +7,7 @@ use App\Models\EveProductWish;
 use App\Models\Product;
 use App\Services\Eve\EveActor;
 use App\Services\Eve\EveAdminBrain;
+use App\Services\Eve\EveAppMode;
 use App\Services\Eve\EveBusinessUpgrade;
 use App\Services\Eve\EveClassroomGuide;
 use App\Services\Eve\EveConfig;
@@ -32,6 +33,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Str;
 use Throwable;
 
 /**
@@ -163,7 +165,8 @@ class EveAssistantController extends Controller
         EveClassroomGuide $classroom,
         EveZoneGuide $zoneGuide,
         EveProductHelper $productHelper,
-        EveStepGuide $stepGuide
+        EveStepGuide $stepGuide,
+        EveAppMode $app
     ): JsonResponse {
         $data = $request->validate([
             'message' => 'required|string|min:1|max:500',
@@ -188,7 +191,9 @@ class EveAssistantController extends Controller
         // 👑 ขออัปเกรดเป็นนักธุรกิจ → เซิร์ฟเวอร์ทำให้เลย · 🗺️ ให้เลือกเขตผู้จัดการ → เซิร์ฟเวอร์เลือกเขตว่างจริงให้
         //    ทั้งสองเรื่องไม่ผ่าน AI จึงไม่กินโควตาและไม่ตอบมั่ว
         $recent = fn () => $this->loadMemberMemory($this->memoryOwnerId($actor), [])[0];
-        $done = $businessUpgrade->handle($actor, $data['message'], $recent)
+        //    📱 ในแอป: เรื่องที่ร้านค้าแอปไม่ให้มี (สายงาน คริปโต) ตอบสั้นๆ แล้วพาไปเว็บไซต์แทน
+        $inApp = EveAppMode::on($request);
+        $done = ($inApp ? $app->handle($actor, $data['message']) : $businessUpgrade->handle($actor, $data['message'], $recent))
             ?? $zoneGuide->handle($actor, $data['message'], $routeName, $recent);
         if ($done) {
             $memoryOwnerId = $this->memoryOwnerId($actor);
@@ -201,7 +206,7 @@ class EveAssistantController extends Controller
         }
 
         // 📸 ลงสินค้าจากรูปถ่าย → เซิร์ฟเวอร์จดและทวนให้ (พิมพ์ในแชทไม่ทำให้หักเงิน ต้องกดปุ่ม OK ในการ์ด)
-        if ($listing = $productHelper->handle($actor, $data['message'], (bool) ($data['product_card'] ?? false))) {
+        if (! $inApp && $listing = $productHelper->handle($actor, $data['message'], (bool) ($data['product_card'] ?? false))) {
             return response()->json([
                 'success' => true,
                 'data' => $listing + ['products' => [], 'search' => null, 'tours' => [], 'tier' => $actor->tier],
@@ -232,6 +237,16 @@ class EveAssistantController extends Controller
         //    🔒 ใช้แค่ในตัวอ่านเจตนา ไม่ถูกใส่ใน prompt — ปลอมมาก็ได้แค่หัวข้อผิดในแชทของตัวเอง
         $context = $memoryOwnerId === null ? $this->boundTranscript($data['history'] ?? []) : $history;
         $intent = $actor->isAdmin() ? null : $resolver->resolve($data['message'], $context, $actor, $routeName);
+
+        // 📱 ถามเฉพาะเรื่องที่แอปไม่แสดง → พาไปเว็บไซต์ ไม่ต้องเรียกโมเดล
+        if ($inApp && $intent !== null && $app->onlyHidden($intent)) {
+            $hidden = $app->onWebsite($actor);
+            $this->saveMemberMemory($memoryOwnerId, $history, $data['message'], $hidden['reply']);
+
+            return response()->json(['success' => true, 'data' => $hidden + [
+                'products' => [], 'search' => null, 'choices' => [], 'tours' => [], 'intent' => $intent->kind, 'tier' => $actor->tier,
+            ]]);
+        }
 
         // 💬 ทักทาย/ขอบคุณ หรือคำที่ต้องถามกลับก่อน → ตอบได้เลย ไม่เสียโทเค็นและไม่ต้องรอโมเดล
         if ($intent?->answersItself()) {
@@ -296,6 +311,9 @@ class EveAssistantController extends Controller
         }
         if ($memoryOwnerId === null && ($photoNote = $this->recentPhotoNote($request)) !== '') {
             $systemPrompt .= "\n\n".$photoNote;
+        }
+        if ($inApp && $intent !== null) {
+            $systemPrompt .= "\n\n".$app->rules();
         }
         $userMessage = $this->buildUserMessage($history, $data['message'], $memorySummary, $intent);
 
@@ -403,7 +421,7 @@ class EveAssistantController extends Controller
 
             // 👑 คุยเรื่องนักธุรกิจและยังเป็นผู้บริโภค → มีปุ่มให้ Eve อัปเกรดให้เลย
             $actions = $pages->actionsFor($actor, $menus, $routeName, $offerTicket, $learn, $unknown && $lesson !== null);
-            if ($offer = $businessUpgrade->offer($actor, $data['message'])) {
+            if (! $inApp && $offer = $businessUpgrade->offer($actor, $data['message'])) {
                 $actions = array_slice([$offer, ...$actions], 0, EvePageContext::MAX_ACTIONS);
             }
 
@@ -450,7 +468,7 @@ class EveAssistantController extends Controller
      *
      * รูปไม่ถูกเก็บ · สมาชิกจำเฉพาะข้อความของเทิร์นนี้ · ผู้เยี่ยมชมจำคำตอบไว้ใน session สั้นๆ เพื่อถามต่อได้
      */
-    public function photo(Request $request, EvePhotoReader $reader, EveCustomerPrompt $customerPrompt, EveKnowledge $knowledge, EvePageContext $pages, EveSlipCheck $slips): JsonResponse
+    public function photo(Request $request, EvePhotoReader $reader, EveCustomerPrompt $customerPrompt, EveKnowledge $knowledge, EvePageContext $pages, EveSlipCheck $slips, EveAppMode $app): JsonResponse
     {
         if (! EveConfig::get('photo_chat_enabled')) {
             return $this->politeFailure('ตอนนี้ปิดการส่งรูปไว้ค่ะ พิมพ์บอก Eve ได้เลยนะคะ');
@@ -490,6 +508,7 @@ class EveAssistantController extends Controller
             $reader->guidance(),
             $caption !== '' ? $knowledge->buildBlockFor($caption) : '',
             $pages->describe($routeName),
+            EveAppMode::on($request) ? $app->rules() : '',
         ]));
 
         try {
@@ -524,7 +543,12 @@ class EveAssistantController extends Controller
 
         $this->saveMemberMemory($memoryOwnerId, $history, trim('(ส่งรูปให้ดู) '.$caption), $reply);
         if ($memoryOwnerId === null) {
-            $request->session()->put(self::PHOTO_NOTE_KEY, ['at' => time(), 'note' => mb_substr($this->sanitizeTurnContent($reply), 0, 600)]);
+            $note = ['at' => time(), 'note' => mb_substr($this->sanitizeTurnContent($reply), 0, 600)];
+            if ($request->hasSession()) {
+                $request->session()->put(self::PHOTO_NOTE_KEY, $note);
+            } elseif ($key = $this->appPhotoNoteKey($request)) {
+                Cache::put($key, $note, self::PHOTO_NOTE_SECONDS);
+            }
         }
 
         return response()->json([
@@ -592,12 +616,21 @@ class EveAssistantController extends Controller
     /** คนที่ไม่มีความจำฝั่งเซิร์ฟเวอร์: คำตอบเรื่องรูปล่าสุด เพื่อถามต่อได้ ("แล้วสีอื่นล่ะ") */
     private function recentPhotoNote(Request $request): string
     {
-        $saved = $request->hasSession() ? $request->session()->get(self::PHOTO_NOTE_KEY) : null;
+        $key = $this->appPhotoNoteKey($request);
+        $saved = $request->hasSession() ? $request->session()->get(self::PHOTO_NOTE_KEY) : ($key ? Cache::get($key) : null);
         if (! is_array($saved) || time() - (int) ($saved['at'] ?? 0) > self::PHOTO_NOTE_SECONDS) {
             return '';
         }
 
         return '[รูปที่เขาเพิ่งส่งมา คุณดูแล้วและตอบไว้ว่า ใช้เป็นบริบทเมื่อเขาถามต่อเรื่องรูปเท่านั้น] '.($saved['note'] ?? '');
+    }
+
+    /** แอปไม่มี session → ใช้รหัสสุ่มของการคุยครั้งนี้ที่แอปส่งมา (UUID เดาไม่ได้ ไม่ผูกกับตัวบุคคล) */
+    private function appPhotoNoteKey(Request $request): ?string
+    {
+        $visitor = (string) $request->header('X-Eve-Visitor');
+
+        return EveAppMode::on($request) && Str::isUuid($visitor) ? self::PHOTO_NOTE_KEY.':'.sha1($visitor) : null;
     }
 
     /**
@@ -820,7 +853,9 @@ class EveAssistantController extends Controller
 
         // 👤 ข้อมูลบัญชีของลูกค้าคนนี้ (วอลเลต/คอม/ออเดอร์/แรงค์/ทิกเก็ต/ร้านค้า/สายงาน/KYC/ไรเดอร์)
         //    ดึงเฉพาะตอนที่เขาถามถึงเท่านั้น — คุยเล่นทั่วไปจะไม่มีข้อมูลการเงินหลุดเข้า prompt เลย
-        $blocks[] = $members->buildBlockFor($actor, $message, $intent->memberTopics());
+        $blocks[] = $members->buildBlockFor($actor, $message, EveAppMode::on()
+            ? array_values(array_diff($intent->memberTopics(), EveAppMode::HIDDEN_TOPICS))
+            : $intent->memberTopics());
 
         // 👤 นิสัย/ของที่ชอบ จากระบบ persona (RPG) — เฉพาะผู้ที่ล็อกอินและเชื่อมบัญชีได้
         //    ใช้ปรับน้ำเสียงและของที่แนะนำเท่านั้น จึงไม่ต้องส่งตอนตอบเรื่องบัญชี/วิธีใช้/ปัญหา
@@ -831,7 +866,8 @@ class EveAssistantController extends Controller
         }
 
         // 🧭 เมนูที่ตรงกับคำถาม (หรือภาพรวมทั้งหมดถ้าขอดู) → เรียกชื่อหน้าถูก ไม่แต่งเมนูเอง
-        $blocks[] = $pages->wantsOverview($message)
+        //    (ภาพรวมเป็นเมนูของเว็บ ในแอปใช้รายชื่อเมนูจาก EveAppMode::rules() แทน)
+        $blocks[] = ! EveAppMode::on() && $pages->wantsOverview($message)
             ? $pages->overview($actor)
             : $pages->describeMatches($actor, $menus);
 
@@ -1889,6 +1925,7 @@ class EveAssistantController extends Controller
             && preg_match('#^https?://#i', $affiliateUrl) === 1;
 
         return [
+            'id' => $p->id,   // แอปเปิดหน้าสินค้าของตัวเองด้วยเลขนี้
             'name' => $p->name,
             'price' => (float) $p->price,
             'image' => $p->main_image_url,
