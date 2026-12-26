@@ -272,6 +272,24 @@ class AdminAppLiveOpsTest extends TestCase
         $this->assertSame(3, $data['stats']['jobs_by_status']['pending']);
     }
 
+    public function test_unreadable_riders_are_null_in_stats_not_zero(): void
+    {
+        $this->makeRider();
+        $this->makeJob();
+        $this->actAs($this->makeAdmin());
+        Rider::retrieved(fn () => throw new \RuntimeException('riders unreadable'));
+
+        $data = $this->getJson('/api/admin/live-ops/snapshot')->assertOk()->json('data');
+
+        $this->assertSame(['riders'], $data['degraded']);
+        $this->assertSame([], $data['riders']);
+        foreach (['riders_online', 'riders_busy', 'riders_stale', 'riders_offline', 'riders_tracked'] as $key) {
+            $this->assertArrayHasKey($key, $data['stats']);
+            $this->assertNull($data['stats'][$key], $key);
+        }
+        $this->assertSame(1, $data['stats']['jobs_by_status']['pending'], 'สถิติงานยังอ่านได้ตามปกติ');
+    }
+
     public function test_snapshot_is_cached_and_shared_but_clock_is_fresh(): void
     {
         $this->makeRider();

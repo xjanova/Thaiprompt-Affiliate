@@ -131,7 +131,10 @@ class LiveOpsSnapshot
             'items' => [], 'without_coordinates' => 0,
         ]);
 
-        $stats = $this->section('stats', fn () => $this->stats($now, $cfg, $riders['all'], $jobItems['without_coordinates']), null);
+        // ตัวเลขที่คิดจากหมวดอื่น: หมวดนั้นอ่านไม่ได้ → null (ไม่ใช่ 0 ที่ดูเหมือน "ไม่มีไรเดอร์ออนไลน์")
+        $statRiders = in_array('riders', $this->degraded, true) ? null : $riders['all'];
+        $withoutCoordinates = in_array('jobs', $this->degraded, true) ? null : $jobItems['without_coordinates'];
+        $stats = $this->section('stats', fn () => $this->stats($now, $cfg, $statRiders, $withoutCoordinates), null);
         $demand = $this->section('demand_today', fn () => $this->demandToday($now, $cfg), []);
 
         return [
@@ -959,16 +962,17 @@ class LiveOpsSnapshot
 
     /**
      * สถิติรวม (รูปตามสัญญา snapshot.stats) — งานนับทั้งหมดไม่ติดเพดาน · "วันนี้" = ตั้งแต่เที่ยงคืนเวลาไทย
+     * ไรเดอร์นับจากรายชื่อที่โหลดมา (ติดเพดาน riders) · null = หมวดต้นทางอ่านไม่ได้ → ตัวเลขนั้นเป็น null
      *
      * @param  array<string, mixed>  $cfg
-     * @param  array<int, array<string, mixed>>  $riders
+     * @param  array<int, array<string, mixed>>|null  $riders
      * @return array<string, mixed>
      */
-    private function stats(CarbonInterface $now, array $cfg, array $riders, int $withoutCoordinates): array
+    private function stats(CarbonInterface $now, array $cfg, ?array $riders, ?int $withoutCoordinates): array
     {
         $counts = ['online' => 0, 'busy' => 0, 'offline' => 0];
         $stale = 0;
-        foreach ($riders as $r) {
+        foreach ($riders ?? [] as $r) {
             $a = $r['availability'];
             if (isset($counts[$a])) {
                 $counts[$a]++;
@@ -1020,9 +1024,9 @@ class LiveOpsSnapshot
         $avgDelivery = $row?->avg_delivery_seconds;
 
         return [
-            'riders_online' => $counts['online'],
-            'riders_busy' => $counts['busy'],
-            'riders_stale' => $stale,
+            'riders_online' => $riders === null ? null : $counts['online'],
+            'riders_busy' => $riders === null ? null : $counts['busy'],
+            'riders_stale' => $riders === null ? null : $stale,
             'jobs_by_status' => $jobsByStatus,
             'pending_over_sla' => $pendingOverSla,
             'delivered_today' => (int) ($row?->delivered_today ?? 0),
@@ -1030,8 +1034,8 @@ class LiveOpsSnapshot
             'avg_delivery_minutes_today' => $avgDelivery !== null ? round((float) $avgDelivery / 60, 1) : null,
             'delivery_fees_today' => round((float) ($row?->fees_today ?? 0), 2),
             // ── เพิ่มเติม ──
-            'riders_offline' => $counts['offline'],
-            'riders_tracked' => count($riders),
+            'riders_offline' => $riders === null ? null : $counts['offline'],
+            'riders_tracked' => $riders === null ? null : count($riders),
             'jobs_open' => array_sum($jobsByStatus),
             'jobs_active' => $jobsByStatus['accepted'] + $jobsByStatus['picking_up'] + $jobsByStatus['picked_up'] + $jobsByStatus['delivering'],
             'jobs_without_coordinates' => $withoutCoordinates,
