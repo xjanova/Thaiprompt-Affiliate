@@ -9,6 +9,7 @@ use App\Services\Payment\CompanyBankAccount;
 use App\Services\Payment\PaymentService;
 use App\Services\PaymentGatewayService;
 use App\Services\Wallet\WalletSlipAutoApprover;
+use App\Support\Wallet\TopupSlips;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -21,11 +22,15 @@ use Illuminate\Support\Facades\Storage;
  * อนุมัติ (เติมเงินผ่าน PaymentService::completePayment ครั้งเดียว) / ปฏิเสธ / สั่งตรวจซ้ำได้บนเว็บ
  * ทุกปุ่มล็อกแถวบิลแล้วเช็คซ้ำว่ายังรออยู่ (กดซ้ำ/สองคนกดพร้อมกัน/SlipOK อนุมัติไปก่อน = ไม่เติมซ้ำ)
  *
+ * บิลหนึ่งใบแนบสลิปได้หลายใบ (2026-12-26 — ดู TopupSlips): หน้านี้แสดงครบทุกใบ แอดมินเป็นคนกำหนดยอดที่เติม
+ *
  * สิทธิ์: กลุ่ม route แอดมิน (auth + role:admin,super_admin) + ต้องมีสิทธิ์ approve_withdrawals
  *         (สิทธิ์เดียวกับหน้าคำขอถอนเงิน — ปุ่มบนหน้านี้ขยับเงินจริง)
  */
 class WalletTopupSlipController extends Controller
 {
+    private const NEW_SLIP_MESSAGE = 'ลูกค้าเพิ่งแนบสลิปเพิ่ม กรุณาดูสลิปใบใหม่ก่อน แล้วกดอีกครั้ง';
+
     public function __construct()
     {
         $this->middleware(function ($request, $next) {
@@ -38,7 +43,7 @@ class WalletTopupSlipController extends Controller
     }
 
     /**
-     * รายการรอตรวจ + รายการที่โอนเกินยอด (เติมแล้ว ส่วนเกินรอแอดมินจัดการ)
+     * รายการรอตรวจ + รายการที่โอนเกินยอด (เติมแล้ว ส่วนเกินหรือสลิปใบอื่นในบิลรอแอดมินจัดการ)
      */
     public function index(Request $request, CompanyBankAccount $company)
     {
@@ -57,8 +62,8 @@ class WalletTopupSlipController extends Controller
             ->latest()
             ->limit(300)
             ->get()
-            ->filter(fn (PaymentTransaction $t) => (float) data_get($t->metadata, 'overpay.amount', 0) >= 1
-                && empty(data_get($t->metadata, 'overpay.resolved_at')))
+            ->filter(fn (PaymentTransaction $t) => empty(data_get($t->metadata, 'overpay.resolved_at'))
+                && ((float) data_get($t->metadata, 'overpay.amount', 0) >= 1 || (int) data_get($t->metadata, 'overpay.other_slips', 0) > 0))
             ->values();
 
         $recent = $this->slipBills()
@@ -87,13 +92,14 @@ class WalletTopupSlipController extends Controller
     }
 
     /**
-     * รูปสลิป (disk ส่วนตัว — มีชื่อ/เลขบัญชีผู้โอน ห้าม cache สาธารณะ)
+     * รูปสลิป (disk ส่วนตัว — มีชื่อ/เลขบัญชีผู้โอน ห้าม cache สาธารณะ) · ไม่ระบุใบ = ใบล่าสุด
      */
-    public function slip(int $id)
+    public function slip(int $id, ?int $no = null)
     {
         $txn = $this->slipBills()->findOrFail($id);
-        $path = (string) data_get($txn->metadata, 'slip_path', '');
-        $disk = (string) data_get($txn->metadata, 'slip_disk', 'local');
+        $slip = TopupSlips::find($txn->metadata, $no);
+        $path = (string) ($slip['path'] ?? '');
+        $disk = (string) ($slip['disk'] ?? 'local');
 
         abort_if($path === '' || ! Storage::disk($disk)->exists($path), 404, 'ไม่พบรูปสลิปของบิลนี้');
 
@@ -104,27 +110,29 @@ class WalletTopupSlipController extends Controller
     }
 
     /**
-     * อนุมัติ = เติมเงินเข้ากระเป๋า (ครั้งเดียว) · ระบุยอดเองได้ (เช่นสลิปโอนขาด) ไม่เกินยอดที่แจ้ง/ยอดในสลิป
+     * อนุมัติ = เติมเงินเข้ากระเป๋า (ครั้งเดียว) · ระบุยอดเองได้ (เช่นสลิปโอนขาด หรือโอนสองครั้งในบิลเดียว)
+     * ไม่เกินยอดที่แจ้งหรือยอดรวมตามสลิปทุกใบ — ไม่ระบุ = ยอดที่แจ้ง
      */
     public function approve(Request $request, int $id, WalletSlipAutoApprover $approver)
     {
         $txn = $this->slipBills()->findOrFail($id);
         $requested = round((float) data_get($txn->metadata, 'original_amount', $txn->amount), 2);
-        $slipAmount = round((float) data_get($txn->metadata, 'slip_check.slip_amount', 0), 2);
-        $max = max($requested, $slipAmount);
+        $max = TopupSlips::creditCap($txn->metadata, $requested);
 
         $validated = $request->validate([
             'credit_amount' => 'nullable|numeric|min:1|max:'.$max,
+            'slips_seen' => 'nullable|integer',
         ], [
             'credit_amount.min' => 'ยอดเติมต้องอย่างน้อย ฿1',
-            'credit_amount.max' => 'ยอดเติมต้องไม่เกิน ฿'.number_format($max, 2).' (ยอดที่แจ้งหรือยอดในสลิป)',
+            'credit_amount.max' => 'ยอดเติมต้องไม่เกิน ฿'.number_format($max, 2).' (ยอดที่แจ้งหรือยอดรวมตามสลิป)',
             'credit_amount.numeric' => 'ยอดเติมต้องเป็นตัวเลข',
         ]);
         $credit = isset($validated['credit_amount']) ? round((float) $validated['credit_amount'], 2) : $requested;
+        $slipsSeen = isset($validated['slips_seen']) ? (int) $validated['slips_seen'] : null;
         $admin = $request->user();
 
         try {
-            $outcome = DB::transaction(function () use ($txn, $credit, $admin, $approver) {
+            $outcome = DB::transaction(function () use ($txn, $credit, $slipsSeen, $admin, $approver) {
                 $locked = PaymentTransaction::whereKey($txn->id)->lockForUpdate()->first();
                 if (! $locked || $locked->isCompleted()) {
                     return 'already';
@@ -132,9 +140,12 @@ class WalletTopupSlipController extends Controller
                 if (! in_array($locked->status, ['pending', 'processing'], true)) {
                     return 'closed';
                 }
+                if ($this->hasNewerSlip($locked, $slipsSeen)) {
+                    return 'new_slip';
+                }
 
-                // จองเลขอ้างอิงสลิป (ถ้า SlipOK อ่านได้) — สลิปที่ระบบอื่นใช้ไปแล้วห้ามอนุมัติซ้ำ
-                if ($approver->claimFromLastCheck($locked) === 'taken') {
+                // จองเลขอ้างอิงของสลิปทุกใบ (ถ้า SlipOK อ่านได้) — ทุกใบถูกระบบอื่นใช้ไปแล้ว = ห้ามอนุมัติซ้ำ
+                if ($approver->claimSlipReferences($locked, true) === 'taken') {
                     return 'taken';
                 }
 
@@ -162,6 +173,7 @@ class WalletTopupSlipController extends Controller
             'approved' => back()->with('success', 'อนุมัติแล้ว เติมเงิน ฿'.number_format($credit, 2).' ให้ '.str_replace(["'", '"', '\\'], '', (string) ($txn->user->name ?? 'ผู้ใช้')).' (รหัส '.$txn->transaction_id.')'),
             'already' => back()->with('info', 'บิล '.$txn->transaction_id.' เติมเงินไปแล้ว — ไม่เติมซ้ำ'),
             'taken' => back()->with('error', 'เลขอ้างอิงในสลิปนี้ถูกใช้กับรายการอื่นไปแล้ว — ไม่อนุมัติ (ตรวจสอบก่อนปฏิเสธ)'),
+            'new_slip' => back()->with('error', self::NEW_SLIP_MESSAGE),
             default => back()->with('error', 'บิลนี้ปิดไปแล้ว อนุมัติไม่ได้'),
         };
     }
@@ -174,6 +186,7 @@ class WalletTopupSlipController extends Controller
         $txn = $this->slipBills()->findOrFail($id);
         $validated = $request->validate([
             'reason' => 'required|string|min:3|max:500',
+            'slips_seen' => 'nullable|integer',
         ], [
             'reason.required' => 'กรุณาระบุเหตุผลที่ปฏิเสธ',
             'reason.min' => 'เหตุผลสั้นเกินไป',
@@ -185,6 +198,9 @@ class WalletTopupSlipController extends Controller
             $locked = PaymentTransaction::whereKey($txn->id)->lockForUpdate()->first();
             if (! $locked || ! in_array($locked->status, ['pending', 'processing'], true)) {
                 return $locked?->status ?? 'missing';
+            }
+            if ($this->hasNewerSlip($locked, isset($validated['slips_seen']) ? (int) $validated['slips_seen'] : null)) {
+                return 'new_slip';
             }
 
             $metadata = $locked->metadata ?? [];
@@ -199,25 +215,31 @@ class WalletTopupSlipController extends Controller
             return 'rejected';
         });
 
-        return $outcome === 'rejected'
-            ? back()->with('success', 'ปฏิเสธบิล '.$txn->transaction_id.' แล้ว')
-            : back()->with('error', 'บิลนี้ไม่ได้รอตรวจแล้ว (สถานะ '.$outcome.') — ปฏิเสธไม่ได้');
+        return match ($outcome) {
+            'rejected' => back()->with('success', 'ปฏิเสธบิล '.$txn->transaction_id.' แล้ว'),
+            'new_slip' => back()->with('error', self::NEW_SLIP_MESSAGE),
+            default => back()->with('error', 'บิลนี้ไม่ได้รอตรวจแล้ว (สถานะ '.$outcome.') — ปฏิเสธไม่ได้'),
+        };
     }
 
     /**
      * สั่งตรวจสลิปกับ SlipOK อีกรอบ (เช่น ธนาคารเพิ่งยืนยันรายการ / โควตาเพิ่งเติม) — ผ่านครบ = เติมเงินเอง
+     * ไม่ระบุใบ (slip) = ใบล่าสุด
      */
     public function recheck(Request $request, int $id, WalletSlipAutoApprover $approver)
     {
         $txn = $this->slipBills()->findOrFail($id);
-        $result = $approver->check($txn, 'admin', $request->user());
+        $request->validate(['slip' => 'nullable|integer|min:1']);
+        $no = $request->filled('slip') ? (int) $request->input('slip') : null;
+        abort_if($no !== null && TopupSlips::find($txn->metadata, $no) === null, 404, 'ไม่พบสลิปใบนี้ในบิล');
+        $result = $approver->check($txn, 'admin', $request->user(), $no);
 
         $flash = $result['decision'] === WalletSlipAutoApprover::APPROVED ? 'success' : 'info';
 
         // layout ฝังข้อความ flash ลงสตริง JS ในเครื่องหมาย ' — ตัดอัญประกาศ/แบ็กสแลชจากข้อความของ SlipOK ออกก่อน
         $reason = str_replace(["'", '"', '\\', "\n", "\r"], ' ', $result['reason']);
 
-        return back()->with($flash, 'ผลตรวจ SlipOK ('.$txn->transaction_id.'): '.$reason);
+        return back()->with($flash, 'ผลตรวจ SlipOK ('.$txn->transaction_id.($no !== null ? ' สลิปใบที่ '.$no : '').'): '.$reason);
     }
 
     /**
@@ -242,6 +264,12 @@ class WalletTopupSlipController extends Controller
         });
 
         return back()->with('success', 'บันทึกว่าจัดการยอดโอนเกินของ '.$txn->transaction_id.' แล้ว');
+    }
+
+    /** ลูกค้าแนบสลิปเพิ่มหลังแอดมินเปิดหน้านี้ → ให้ดูใบใหม่ก่อนตัดสิน */
+    private function hasNewerSlip(PaymentTransaction $bill, ?int $slipsSeen): bool
+    {
+        return $slipsSeen !== null && count(TopupSlips::all($bill->metadata)) > $slipsSeen;
     }
 
     private function slipBills()

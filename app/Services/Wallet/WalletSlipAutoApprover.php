@@ -12,6 +12,7 @@ use App\Services\Fortune\SlipUsageRegistry;
 use App\Services\Payment\CompanyBankAccount;
 use App\Services\Payment\PaymentService;
 use App\Services\PaymentGatewayService;
+use App\Support\Wallet\TopupSlips;
 use Illuminate\Database\QueryException;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
@@ -62,9 +63,10 @@ class WalletSlipAutoApprover
      * ตรวจสลิปของบิลนี้ (เรียกได้ซ้ำ — บิลที่จบแล้วไม่ถูกแตะ)
      *
      * @param  string  $trigger  'auto' (หลังลูกค้าส่งสลิป) | 'admin' (แอดมินกดตรวจซ้ำ — ข้าม flood guard)
+     * @param  int|null  $slipNo  สลิปใบที่เท่าไร (บิลที่แนบหลายใบ) · null = ใบล่าสุด
      * @return array{decision:string, code:string, reason:string}
      */
-    public function check(PaymentTransaction $transaction, string $trigger = 'auto', ?User $admin = null): array
+    public function check(PaymentTransaction $transaction, string $trigger = 'auto', ?User $admin = null, ?int $slipNo = null): array
     {
         $txn = PaymentTransaction::find($transaction->id);
         if (! $txn || $txn->type !== 'wallet_topup' || $txn->payment_method !== PaymentGatewayService::BANK_SLIP_METHOD) {
@@ -77,8 +79,13 @@ class WalletSlipAutoApprover
             return $this->result(self::SKIPPED, 'not_pending', 'บิลนี้ปิดไปแล้ว (สถานะ '.$txn->status.')');
         }
 
+        // จำว่ากำลังตรวจใบไหน — ลูกค้าแนบใบใหม่ระหว่างรอ SlipOK ได้ ผลต้องลงใบที่ตรวจจริง
+        $target = TopupSlips::find($txn->metadata, $slipNo);
+        $path = $target['path'] ?? '';
+        $disk = $target['disk'] ?? 'local';
+
         // ตรวจอัตโนมัติไปแล้วครั้งหนึ่ง → ไม่ยิงซ้ำเอง (เปลืองโควตา) · แอดมินกด "ตรวจซ้ำ" ได้เสมอ
-        if ($trigger === 'auto' && ! empty(data_get($txn->metadata, 'slip_check.decision'))) {
+        if ($trigger === 'auto' && ! empty($target['check']['decision'])) {
             return $this->result(self::SKIPPED, 'already_checked', 'ตรวจอัตโนมัติไปแล้ว');
         }
 
@@ -87,18 +94,16 @@ class WalletSlipAutoApprover
 
         // ── ด่าน 0: สวิตช์ / SlipOK / สลิป / เพดาน ────────────────────────────────
         if (! $autoOn && $trigger === 'auto') {
-            return $this->review($txn, 'auto_off', 'ปิดการอนุมัติอัตโนมัติด้วยสลิปไว้ (ตั้งค่ากระเป๋าเงิน) — ตรวจสลิปแล้วกดอนุมัติได้เลย');
+            return $this->review($txn, $path, 'auto_off', 'ปิดการอนุมัติอัตโนมัติด้วยสลิปไว้ (ตั้งค่ากระเป๋าเงิน) — ตรวจสลิปแล้วกดอนุมัติได้เลย');
         }
 
         $account = $this->company->resolve();
         if (! $account) {
-            return $this->review($txn, 'no_company_account', 'ยังไม่ได้ตั้งบัญชีรับโอนของบริษัท — เทียบบัญชีปลายทางในสลิปไม่ได้');
+            return $this->review($txn, $path, 'no_company_account', 'ยังไม่ได้ตั้งบัญชีรับโอนของบริษัท — เทียบบัญชีปลายทางในสลิปไม่ได้');
         }
 
-        $path = (string) data_get($txn->metadata, 'slip_path', '');
-        $disk = (string) data_get($txn->metadata, 'slip_disk', 'local');
         if ($path === '' || ! Storage::disk($disk)->exists($path)) {
-            return $this->review($txn, 'slip_missing', 'ไม่พบไฟล์สลิปของบิลนี้');
+            return $this->review($txn, $path, 'slip_missing', 'ไม่พบไฟล์สลิปของบิลนี้');
         }
 
         try {
@@ -108,17 +113,17 @@ class WalletSlipAutoApprover
         } catch (\Throwable $e) {
             Log::warning('WalletSlipAutoApprover: เปิด SlipOkService ไม่ได้', ['transaction_id' => $txn->transaction_id, 'error' => $e->getMessage()]);
 
-            return $this->review($txn, 'slipok_error', 'ระบบตรวจสลิป SlipOK ใช้งานไม่ได้ชั่วคราว');
+            return $this->review($txn, $path, 'slipok_error', 'ระบบตรวจสลิป SlipOK ใช้งานไม่ได้ชั่วคราว');
         }
 
         if (! $slipok->isEnabled()) {
-            return $this->review($txn, 'slipok_disabled', 'ระบบตรวจสลิป SlipOK ปิดอยู่หรือยังไม่ได้ตั้งค่า — ตรวจด้วยตา');
+            return $this->review($txn, $path, 'slipok_disabled', 'ระบบตรวจสลิป SlipOK ปิดอยู่หรือยังไม่ได้ตั้งค่า — ตรวจด้วยตา');
         }
 
         if ($trigger === 'auto' && ! $slipok->canSpendForUser(self::PLATFORM, $userKey)) {
             $slipok->registerOverflowStrike(self::PLATFORM, $userKey);
 
-            return $this->review($txn, 'flood_guard', 'ลูกค้าส่งสลิปตรวจถี่เกินเพดาน (กันโควตา SlipOK หมด) — ตรวจด้วยตา');
+            return $this->review($txn, $path, 'flood_guard', 'ลูกค้าส่งสลิปตรวจถี่เกินเพดาน (กันโควตา SlipOK หมด) — ตรวจด้วยตา');
         }
 
         try {
@@ -126,7 +131,7 @@ class WalletSlipAutoApprover
         } catch (\Throwable $e) {
             Log::warning('WalletSlipAutoApprover: SlipOK ล้ม', ['transaction_id' => $txn->transaction_id, 'error' => $e->getMessage()]);
 
-            return $this->review($txn, 'slipok_error', 'ตรวจสลิปกับ SlipOK ไม่สำเร็จชั่วคราว');
+            return $this->review($txn, $path, 'slipok_error', 'ตรวจสลิปกับ SlipOK ไม่สำเร็จชั่วคราว');
         }
 
         $slip = $this->slipFacts($verify);
@@ -135,7 +140,7 @@ class WalletSlipAutoApprover
         // ── ด่าน 1: สลิปถูกใช้ไปแล้วหรือยัง (หลักฐานเชิงบวกเท่านั้น) ─────────────────
         $usage = $registry->usageFor($verify);
         if ($usage['used'] && ! $this->isOwnClaim($slip['trans_ref'], $txn)) {
-            return $this->review($txn, 'used', 'สลิปนี้ถูกใช้ไปแล้วที่ '.$this->whereUsed($usage), $slip + ['used_source' => $usage['used_source']], self::DUPLICATE);
+            return $this->review($txn, $path, 'used', 'สลิปนี้ถูกใช้ไปแล้วที่ '.$this->whereUsed($usage), $slip + ['used_source' => $usage['used_source']], self::DUPLICATE);
         }
 
         // ── ด่าน 2: SlipOK ยืนยันรายการ ────────────────────────────────────────────
@@ -151,20 +156,20 @@ class WalletSlipAutoApprover
                 default => 'SlipOK ตรวจไม่ผ่าน'.($code ? " (โค้ด {$code})" : '').($detail !== '' ? ': '.mb_substr($detail, 0, 120) : ''),
             };
 
-            return $this->review($txn, 'slipok_'.($code ?: 'error'), $why, $slip);
+            return $this->review($txn, $path, 'slipok_'.($code ?: 'error'), $why, $slip);
         }
         if ($slip['trans_ref'] === '') {
-            return $this->review($txn, 'no_trans_ref', 'สลิปไม่มีเลขอ้างอิงธนาคาร', $slip);
+            return $this->review($txn, $path, 'no_trans_ref', 'สลิปไม่มีเลขอ้างอิงธนาคาร', $slip);
         }
 
         // ── ด่าน 3: บัญชีปลายทาง = บัญชีบริษัท ────────────────────────────────────
         if (! $this->receiverMatchesCompany($slip, (bool) (FortuneTellingSetting::getSettings()->slipok_use_log ?? false))) {
-            return $this->review($txn, 'receiver_mismatch', 'บัญชีปลายทางในสลิป ('.($slip['receiver_account'] ?? '-').') ไม่ตรงกับบัญชีรับโอนของบริษัท', $slip);
+            return $this->review($txn, $path, 'receiver_mismatch', 'บัญชีปลายทางในสลิป ('.($slip['receiver_account'] ?? '-').') ไม่ตรงกับบัญชีรับโอนของบริษัท', $slip);
         }
 
         // ── ด่าน 4: อายุสลิป ───────────────────────────────────────────────────────
         if (! $slipok->slipAgeOk($verify)) {
-            return $this->review($txn, 'stale', 'สลิปเก่าเกิน '.SlipOkService::MAX_SLIP_AGE_DAYS.' วัน ('.($slip['trans_timestamp'] ?? '-').')', $slip);
+            return $this->review($txn, $path, 'stale', 'สลิปเก่าเกิน '.SlipOkService::MAX_SLIP_AGE_DAYS.' วัน ('.($slip['trans_timestamp'] ?? '-').')', $slip);
         }
 
         // ── ด่าน 5: ยอดเงิน ───────────────────────────────────────────────────────
@@ -175,24 +180,24 @@ class WalletSlipAutoApprover
         } elseif ($requested - $paid < self::SHORT_TOLERANCE) {
             $credit = $paid;
         } else {
-            return $this->review($txn, 'amount_short', sprintf('ยอดในสลิป ฿%s น้อยกว่ายอดที่แจ้ง ฿%s', number_format($paid, 2), number_format($requested, 2)), $slip);
+            return $this->review($txn, $path, 'amount_short', sprintf('ยอดในสลิป ฿%s น้อยกว่ายอดที่แจ้ง ฿%s', number_format($paid, 2), number_format($requested, 2)), $slip);
         }
         $overpaid = round($paid - $requested, 2);
 
         // สวิตช์ปิด + แอดมินกดตรวจเอง = บอกผลอย่างเดียว ไม่เติมเงินให้ (ยังไม่จองเลขอ้างอิง)
         if (! $autoOn) {
-            return $this->review($txn, 'passed_manual', 'สลิปผ่านครบทุกด่าน แต่ปิดการอนุมัติอัตโนมัติไว้ — ตรวจแล้วกดอนุมัติได้เลย', $slip);
+            return $this->review($txn, $path, 'passed_manual', 'สลิปผ่านครบทุกด่าน แต่ปิดการอนุมัติอัตโนมัติไว้ — ตรวจแล้วกดอนุมัติได้เลย', $slip);
         }
 
         // ── ด่าน 5.5: บิลที่แอดมินอนุมัติมือโดยไม่มีเลขอ้างอิง (SlipOK อ่านไม่ได้ตอนนั้น) ─────
         //    ไม่ได้ลงทะเบียนกลาง → ลูกค้าแคปสลิปรายการเดิมใหม่ (ไฟล์ไม่ซ้ำ) อาจได้เงินซ้ำ
         //    ยอดตรงกับบิลแบบนั้นของคนเดียวกันในช่วงอายุสลิป = ให้แอดมินดูก่อน
         if ($other = $this->unclaimedManualApprovalLike($txn, $paid)) {
-            return $this->review($txn, 'possible_manual_duplicate', 'ยอดตรงกับบิล '.$other->transaction_id.' ที่แอดมินอนุมัติไปโดยไม่มีเลขอ้างอิงสลิป — ตรวจว่าเป็นการโอนคนละครั้งก่อนอนุมัติ', $slip);
+            return $this->review($txn, $path, 'possible_manual_duplicate', 'ยอดตรงกับบิล '.$other->transaction_id.' ที่แอดมินอนุมัติไปโดยไม่มีเลขอ้างอิงสลิป — ตรวจว่าเป็นการโอนคนละครั้งก่อนอนุมัติ', $slip);
         }
 
         // ── ด่าน 6: จองเลขอ้างอิง + เติมเงิน (ล็อกบิล) ────────────────────────────────
-        return $this->claimAndCredit($txn, $slip, $credit, $overpaid, $trigger, $admin, $slipok, $userKey);
+        return $this->claimAndCredit($txn, $path, $slip, $credit, $overpaid, $trigger, $admin, $slipok, $userKey);
     }
 
     /**
@@ -219,10 +224,10 @@ class WalletSlipAutoApprover
     /**
      * จองเลขอ้างอิง + เติมเงิน — ทั้งหมดในทรานแซกชันเดียว (ล้ม = ไม่มีอะไรค้าง)
      */
-    private function claimAndCredit(PaymentTransaction $txn, array $slip, float $credit, float $overpaid, string $trigger, ?User $admin, SlipOkService $slipok, string $userKey): array
+    private function claimAndCredit(PaymentTransaction $txn, string $path, array $slip, float $credit, float $overpaid, string $trigger, ?User $admin, SlipOkService $slipok, string $userKey): array
     {
         try {
-            $outcome = DB::transaction(function () use ($txn, $slip, $credit, $overpaid, $trigger, $admin) {
+            $outcome = DB::transaction(function () use ($txn, $path, $slip, $credit, $overpaid, $trigger, $admin) {
                 $locked = PaymentTransaction::whereKey($txn->id)->lockForUpdate()->first();
                 if (! $locked) {
                     return $this->result(self::SKIPPED, 'not_found', 'ไม่พบบิล');
@@ -246,12 +251,12 @@ class WalletSlipAutoApprover
                 $now = now()->toIso8601String();
                 $metadata = $locked->metadata ?? [];
                 $metadata['original_amount'] = $credit; // completeWalletTopup เติมตามยอดนี้
-                $metadata['slip_check'] = $this->checkRecord(self::APPROVED, 'approved', 'ผ่านครบทุกด่าน', $slip, [
+                $metadata = TopupSlips::withCheck($metadata, $path, $this->checkRecord(self::APPROVED, 'approved', 'ผ่านครบทุกด่าน', $slip, [
                     'credited_amount' => $credit,
                     'requested_amount' => round((float) data_get($locked->metadata, 'original_amount', $locked->amount), 2),
                     'overpaid_amount' => $overpaid >= 1 ? $overpaid : null,
                     'trigger' => $trigger,
-                ]);
+                ]));
                 $metadata['auto_approved'] = ['by' => 'slipok', 'at' => $now, 'trigger' => $trigger, 'admin_id' => $admin?->id];
                 $metadata['requires_admin_review'] = false;
                 if ($overpaid >= 1) {
@@ -275,7 +280,7 @@ class WalletSlipAutoApprover
                 'error' => $e->getMessage(),
             ]);
 
-            return $this->review($txn, 'credit_failed', 'สลิปผ่านแต่เติมเงินอัตโนมัติไม่สำเร็จ — ตรวจแล้วกดอนุมัติได้', $slip);
+            return $this->review($txn, $path, 'credit_failed', 'สลิปผ่านแต่เติมเงินอัตโนมัติไม่สำเร็จ — ตรวจแล้วกดอนุมัติได้', $slip);
         }
 
         if ($outcome['decision'] === self::APPROVED) {
@@ -289,36 +294,59 @@ class WalletSlipAutoApprover
                 'overpaid' => $overpaid,
             ]);
         } elseif ($outcome['decision'] === self::DUPLICATE) {
-            return $this->review($txn, 'used', $outcome['reason'], $slip, self::DUPLICATE);
+            return $this->review($txn, $path, 'used', $outcome['reason'], $slip, self::DUPLICATE);
         }
 
         return $outcome;
     }
 
     /**
-     * แอดมินอนุมัติด้วยมือ: จองเลขอ้างอิงจากผลตรวจ SlipOK ล่าสุด (ถ้ามี) กันสลิปใบนี้ไปใช้ซ้ำในระบบอื่น
+     * แอดมินอนุมัติด้วยมือ: จองเลขอ้างอิงของสลิปทุกใบในบิล (ใบที่ SlipOK อ่านได้) กันนำไปใช้ซ้ำในระบบอื่น
      * เรียกภายในทรานแซกชันที่ล็อกบิลไว้แล้ว
      *
-     * @return string 'claimed' | 'own' | 'taken' | 'none' (ไม่มีเลขอ้างอิงให้จอง)
+     * บิลที่แนบหลายใบ: ใบหนึ่งถูกใช้ไปแล้วไม่ทำให้ใบอื่นใช้ไม่ได้ แต่ต้องมีอย่างน้อยหนึ่งใบที่ยังใช้ได้
+     *
+     * @param  bool  $sawEverySlip  true = แอดมินเห็นสลิปครบทุกใบก่อนกด (หน้าเว็บ) · false = เห็นเฉพาะใบล่าสุด (แอป SMS Checker)
+     * @return string 'claimed' | 'none' (ใบที่ยังใช้ได้ไม่มีเลขอ้างอิงให้จอง) | 'taken' (ไม่มีใบที่ใช้ได้ — ห้ามอนุมัติ)
      */
-    public function claimFromLastCheck(PaymentTransaction $txn): string
+    public function claimSlipReferences(PaymentTransaction $txn, bool $sawEverySlip = false): string
     {
-        $check = (array) data_get($txn->metadata, 'slip_check', []);
-        $ref = trim((string) ($check['trans_ref'] ?? ''));
-        if ($ref === '') {
-            return 'none';
+        $claimed = false;
+        $unread = false;
+        $taken = false;
+
+        // ใบล่าสุดก่อน — ถ้าต้องปฏิเสธ จะได้ไม่จองเลขของใบอื่นค้างไว้
+        foreach (array_reverse(TopupSlips::all($txn->metadata)) as $slip) {
+            $ref = TopupSlips::ref($slip);
+            if ($ref === '') {
+                $unread = $unread || $slip['latest'] || $sawEverySlip;
+
+                continue;
+            }
+
+            $check = $slip['check'];
+            $outcome = $this->tryClaim($txn, [
+                'trans_ref' => $ref,
+                'amount' => TopupSlips::amount($slip),
+                'sender_name' => $check['sender_name'] ?? null,
+                'receiver_account' => $check['receiver_account'] ?? null,
+                'receiver_name' => $check['receiver_name'] ?? null,
+                'sending_bank' => null,
+                'receiving_bank' => null,
+                'trans_timestamp' => $check['trans_timestamp'] ?? null,
+            ]);
+            if ($outcome === 'taken' && $slip['latest'] && ! $sawEverySlip) {
+                return 'taken';
+            }
+            $claimed = $claimed || $outcome !== 'taken';
+            $taken = $taken || $outcome === 'taken';
         }
 
-        return $this->tryClaim($txn, [
-            'trans_ref' => $ref,
-            'amount' => isset($check['slip_amount']) ? (float) $check['slip_amount'] : null,
-            'sender_name' => $check['sender_name'] ?? null,
-            'receiver_account' => $check['receiver_account'] ?? null,
-            'receiver_name' => $check['receiver_name'] ?? null,
-            'sending_bank' => null,
-            'receiving_bank' => null,
-            'trans_timestamp' => $check['trans_timestamp'] ?? null,
-        ]);
+        return match (true) {
+            $claimed => 'claimed',
+            $taken && ! $unread => 'taken',
+            default => 'none',
+        };
     }
 
     /**
@@ -382,12 +410,15 @@ class WalletSlipAutoApprover
             ->limit(50)
             ->get()
             ->first(function (PaymentTransaction $other) use ($paid) {
-                $ref = data_get($other->gateway_response, 'slipok_trans_ref') ?: data_get($other->metadata, 'slip_check.trans_ref');
-                if (! empty($ref)) {
-                    return false; // มีเลขอ้างอิง = ทะเบียนกลางกันซ้ำให้แล้ว
+                $slips = TopupSlips::all($other->metadata);
+                $unread = array_filter($slips, fn (array $slip) => TopupSlips::ref($slip) === '');
+                $hasRef = ! empty(data_get($other->gateway_response, 'slipok_trans_ref')) || count($unread) < count($slips);
+                if ($hasRef && (count($slips) <= 1 || $unread === [])) {
+                    return false; // ทุกใบมีเลขอ้างอิง = ทะเบียนกลางกันซ้ำให้แล้ว
                 }
 
-                foreach ([data_get($other->metadata, 'original_amount'), $other->amount, data_get($other->metadata, 'slip_check.slip_amount')] as $amount) {
+                $amounts = [data_get($other->metadata, 'original_amount'), $other->amount, ...array_map(fn (array $slip) => TopupSlips::amount($slip), $unread)];
+                foreach ($amounts as $amount) {
                     if ($amount !== null && abs(round((float) $amount, 2) - $paid) < 0.005) {
                         return true;
                     }
@@ -499,16 +530,16 @@ class WalletSlipAutoApprover
     /**
      * บันทึกผล "รอแอดมิน" ลงบิล — ไม่เขียนทับบิลที่จบไปแล้ว (เช่นแอดมินอนุมัติระหว่างรอ SlipOK)
      */
-    private function review(PaymentTransaction $txn, string $code, string $reason, array $slip = [], string $decision = self::REVIEW): array
+    private function review(PaymentTransaction $txn, string $path, string $code, string $reason, array $slip = [], string $decision = self::REVIEW): array
     {
         try {
-            DB::transaction(function () use ($txn, $code, $reason, $slip, $decision) {
+            DB::transaction(function () use ($txn, $path, $code, $reason, $slip, $decision) {
                 $locked = PaymentTransaction::whereKey($txn->id)->lockForUpdate()->first();
                 if (! $locked || ! in_array($locked->status, ['pending', 'processing'], true)) {
                     return;
                 }
                 $metadata = $locked->metadata ?? [];
-                $metadata['slip_check'] = $this->checkRecord($decision, $code, $reason, $slip);
+                $metadata = TopupSlips::withCheck($metadata, $path, $this->checkRecord($decision, $code, $reason, $slip));
                 $metadata['requires_admin_review'] = true;
                 $locked->update(['metadata' => $metadata]);
             });

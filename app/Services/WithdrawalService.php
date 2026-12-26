@@ -225,9 +225,9 @@ class WithdrawalService
     }
 
     /**
-     * พรีวิวของหน้าเว็บถอนเงิน (สมาชิกและร้านค้า) = amounts() + เหตุผลที่ยังส่งคำขอไม่ได้
+     * พรีวิวของหน้าเว็บถอนเงิน (สมาชิกและร้านค้า) = amounts() + ยอดที่เหลือในกระเป๋า + เหตุผลที่ยังส่งคำขอไม่ได้
      *
-     * @return array{amount: float, fee: float, tax: float, net_amount: float, can_submit: bool, errors: array<int, string>}
+     * @return array{amount: float, fee: float, tax: float, net_amount: float, balance_after: float, can_submit: bool, errors: array<int, string>}
      */
     public function preview(User $user, float $amount, string $walletType = Wallet::TYPE_PERSONAL): array
     {
@@ -237,15 +237,20 @@ class WithdrawalService
         if ($data['net_amount'] <= 0) {
             $errors[] = self::AMOUNT_TOO_SMALL_MESSAGE;
         }
-        if ($data['amount'] > $this->walletService->walletOfType($user, $walletType)->availableAmount()) {
+        $wallet = $this->walletService->walletOfType($user, $walletType);
+        $balanceAfter = round($wallet->availableAmount() - $data['amount'], 2);
+        if ($balanceAfter < 0) {
             $errors[] = 'ยอดเงินในกระเป๋าไม่เพียงพอ';
+        } elseif ($held = $this->walletService->codReserveBlocks($wallet, $data['amount'])) {
+            // 🛵 เงินที่ไรเดอร์ต้องนำส่ง — เดิมรู้ตอนกดส่งแล้วเท่านั้น
+            $errors[] = $held;
         }
         // มียอดค้างชำระ = ถอนไม่ได้ทุกยอด → ขึ้นเป็นเหตุผลแรก
         if ($debtMessage = DebtCollectionService::withdrawalBlockedMessage((int) $user->id)) {
             array_unshift($errors, $debtMessage);
         }
 
-        return $data + ['can_submit' => $errors === [], 'errors' => array_values($errors)];
+        return $data + ['balance_after' => max(0.0, $balanceAfter), 'can_submit' => $errors === [], 'errors' => array_values($errors)];
     }
 
     /**
