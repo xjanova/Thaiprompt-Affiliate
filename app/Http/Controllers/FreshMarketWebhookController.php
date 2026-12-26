@@ -95,6 +95,7 @@ class FreshMarketWebhookController extends Controller
                     'event_type' => $event['type'] ?? 'unknown',
                     'trace' => $e->getTraceAsString(),
                 ]);
+                $this->apologize($event);
             }
         }
 
@@ -105,6 +106,28 @@ class FreshMarketWebhookController extends Controller
         }
 
         return response('OK', 200);
+    }
+
+    /**
+     * ประมวลผลพังกลางทาง → ลูกค้าต้องได้คำตอบ ไม่ใช่ความเงียบ (reply ฟรี ไม่ใช้ push)
+     *
+     * ถ้าตอบไปแล้วก่อนพัง LINE จะไม่รับ replyToken เดิมซ้ำ ลูกค้าจึงไม่ได้ข้อความซ้อน
+     */
+    protected function apologize(array $event): void
+    {
+        $replyToken = $event['replyToken'] ?? null;
+        if (! is_string($replyToken) || $replyToken === '' || ! in_array($event['type'] ?? null, ['message', 'postback'], true)) {
+            return;
+        }
+
+        try {
+            $this->lineService->replyMessage($replyToken, [[
+                'type' => 'text',
+                'text' => "ขอโทษครับ ระบบขัดข้องชั่วคราว กรุณาลองใหม่อีกครั้งนะครับ 🙏\n\nถ้ากำลังสั่งซื้ออยู่ พิมพ์ \"สถานะ\" เช็คออเดอร์ก่อนกดซ้ำครับ",
+            ]]);
+        } catch (\Throwable $e) {
+            Log::error('FreshMarketWebhook: ส่งข้อความขอโทษไม่สำเร็จ', ['error' => $e->getMessage()]);
+        }
     }
 
     /**
@@ -153,14 +176,17 @@ class FreshMarketWebhookController extends Controller
         // Flood protection
         // ใช้ cache add + increment เพื่อป้องกัน race condition
         // add() จะสร้าง key เฉพาะเมื่อยังไม่มี (atomic) แล้ว increment ตาม
-        $floodKey = "fm_flood:{$userId}";
+        // รูปนับแยกและให้มากกว่า: เลือกหลายรูปแล้วส่งครั้งเดียว LINE แยกเป็นข้อความละรูป (ลงขายได้ 5 รูป เดิมรูปที่ 5 โดนตัดทิ้งเสมอ)
+        $isPhoto = $messageType === 'image';
+        $floodKey = $isPhoto ? "fm_flood_photo:{$userId}" : "fm_flood:{$userId}";
+        $floodLimit = $isPhoto ? 11 : 5;
         cache()->add($floodKey, 0, now()->addSeconds(10));
         $floodCount = (int) cache()->increment($floodKey);
 
-        if ($floodCount >= 5) {
+        if ($floodCount >= $floodLimit) {
             Log::warning('FreshMarketWebhook: Flood detected', ['user_id' => $userId]);
 
-            if ($replyToken && $floodCount === 5) {
+            if ($replyToken && $floodCount === $floodLimit) {
                 $this->lineService->replyMessage($replyToken, [
                     ['type' => 'text', 'text' => '⚠️ ส่งข้อความเร็วเกินไปครับ กรุณารอสักครู่นะครับ'],
                 ]);

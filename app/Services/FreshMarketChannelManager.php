@@ -21,9 +21,12 @@ use App\Services\FreshMarketBot\MarketLinkGuide;
 use App\Services\FreshMarketBot\MarketProductFinder;
 use App\Services\FreshMarketBot\MarketReplies;
 use App\Services\FreshMarketBot\MarketTopics;
+use App\Services\Media\ImageTooLargeException;
 use App\Support\Shop\ShopDeclineReasons;
 use App\Support\TransactionGuard;
+use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
@@ -48,6 +51,9 @@ class FreshMarketChannelManager
 
     /** คำที่ใช้แก้ใบสรุปคำสั่งซื้อ */
     private const EDIT_REVIEW_WORDS = ['แก้ไข', 'edit', 'เปลี่ยนจำนวน'];
+
+    /** รูปสินค้าต่อหนึ่งรายการที่ลงขายผ่าน LINE */
+    private const MAX_LISTING_PHOTOS = 5;
 
     protected FreshMarketSetting $settings;
 
@@ -196,36 +202,74 @@ class FreshMarketChannelManager
 
         $this->forgetCancelQuestion($conversation);
 
-        // ดาวน์โหลดรูปจาก LINE
-        $imageContent = $this->lineService->getMessageContent($messageId);
-        if (! $imageContent) {
-            $result = ['text' => 'ขอโทษครับ ไม่สามารถรับรูปภาพได้ กรุณาลองส่งใหม่อีกครั้งครับ 🙏'];
-            if ($replyToken) {
-                $this->sendReply($replyToken, $result);
-            }
-
-            return $result;
-        }
-
-        // อัพโหลดรูป
-        $imageUrl = $this->uploadImage($imageContent);
-        if (empty($imageUrl)) {
-            $result = ['text' => 'ขอโทษครับ ไม่สามารถบันทึกรูปภาพได้ กรุณาลองส่งใหม่ครับ 🙏'];
-            if ($replyToken) {
-                $this->sendReply($replyToken, $result);
-            }
-
-            return $result;
-        }
-
-        // Dispatch ตาม state
-        $result = $this->dispatchByState($conversation, 'image', $imageUrl, $extra);
+        // ต้องใช้รูปจริงเฉพาะตอนลงขาย — ขั้นอื่นตอบได้เลย ไม่ดาวน์โหลดและไม่เก็บไฟล์ (อาจเป็นสลิปหรือรูปส่วนตัวของผู้ซื้อ)
+        $result = $this->photoIsForListing($conversation)
+            ? $this->receiveListingPhoto($conversation, $messageId, $extra)
+            : $this->dispatchByState($conversation, 'image', '', $extra);
 
         if ($replyToken) {
             $this->sendReply($replyToken, $result);
         }
 
         return $result;
+    }
+
+    /**
+     * รูปที่ส่งมาตอนนี้เป็นรูปสินค้าที่ต้องเก็บหรือไม่
+     */
+    protected function photoIsForListing(FreshMarketConversation $conversation): bool
+    {
+        return match ($conversation->conversation_state ?? FreshMarketConversation::STATE_IDLE) {
+            FreshMarketConversation::STATE_IDLE => $this->canListRightAway($conversation),
+            FreshMarketConversation::STATE_LISTING_PHOTOS,
+            // ครบแล้ว = แค่บอกว่าเต็ม ไม่ต้องเก็บไฟล์ที่ไม่มีใครใช้
+            FreshMarketConversation::STATE_LISTING_DETAILS => count($conversation->getFlowContext('listing')['images'] ?? []) < self::MAX_LISTING_PHOTOS,
+            default => false,
+        };
+    }
+
+    /**
+     * มีร้านที่ผ่านด่านเดียวกับการพิมพ์ "ลงขาย" แล้ว (ยืนยันเบอร์แล้ว ไม่ถูกระงับ) — ไม่สร้างร้านให้
+     */
+    protected function canListRightAway(FreshMarketConversation $conversation): bool
+    {
+        $seller = ($conversation->seller_id ? FreshMarketSeller::find($conversation->seller_id) : null)
+            ?? FreshMarketSeller::findByLineUserId($conversation->line_user_id);
+
+        return $seller !== null && $seller->is_active && ! $seller->is_suspended && $seller->phone_verified_at !== null;
+    }
+
+    /**
+     * ดาวน์โหลดรูปสินค้าจาก LINE → ย่อเก็บ → เพิ่มเข้ารายการที่กำลังลงขาย
+     *
+     * รูปเดียวพังต้องได้คำตอบเสมอ และรูป/ข้อความถัดไปต้องทำต่อได้ (สถานะการลงขายไม่เปลี่ยน)
+     */
+    protected function receiveListingPhoto(FreshMarketConversation $conversation, string $messageId, array $extra): array
+    {
+        $content = $this->lineService->getMessageContent($messageId);
+        if (! $content) {
+            return ['text' => 'ขอโทษครับ ไม่สามารถรับรูปภาพได้ กรุณาลองส่งใหม่อีกครั้งครับ 🙏'];
+        }
+
+        try {
+            $imageUrl = '/storage/'.app(ImageUploadService::class)->uploadFromContent($content, 'fresh-market');
+        } catch (ImageTooLargeException $e) {
+            return ['text' => '⚠️ '.$e->getMessage().'ครับ'];
+        } catch (\Throwable $e) {
+            // \Throwable: เดิมจับแค่ \Exception แล้วเรียกคำสั่งที่ไม่มีอยู่ (\Error) → หลุดไปทั้งคำขอ ลูกค้าไม่ได้คำตอบเลย
+            Log::error('FreshMarket: เก็บรูปจาก LINE ล้มเหลว', ['error' => $e->getMessage(), 'message_id' => $messageId]);
+
+            return ['text' => 'ขอโทษครับ เปิดรูปนี้ไม่ได้ กรุณาส่งใหม่ หรือลองส่งรูปอื่นครับ 🙏'];
+        }
+
+        // ส่งหลายรูปพร้อมกัน LINE ยิงมาหลายคำขอพร้อมกันได้ → เพิ่มทีละรูปบนค่าล่าสุด ไม่งั้นรูปทับกันหาย
+        $add = fn (): array => $this->dispatchByState($conversation->refresh(), 'image', $imageUrl, $extra);
+
+        try {
+            return Cache::lock("fm_listing_photo:{$conversation->id}", 20)->block(10, $add);
+        } catch (LockTimeoutException $e) {
+            return $add();
+        }
     }
 
     /**
@@ -1130,11 +1174,28 @@ class FreshMarketChannelManager
     }
 
     /**
-     * idle + image → เริ่ม listing flow อัตโนมัติ
+     * idle + image → ร้านที่พร้อมขาย: เริ่ม listing flow อัตโนมัติ · คนอื่น: ถามก่อนว่าจะให้ช่วยเรื่องไหน
+     *
+     * ผู้ซื้อส่งรูปมาถามหรือส่งสลิปได้ ต้องไม่ถูกพาเข้าขั้นลงขาย และคนที่ยังไม่ยืนยันเบอร์ต้องผ่านด่านเดียวกับการพิมพ์ "ลงขาย"
      */
     protected function handleIdle_Image(FreshMarketConversation $conversation, string $imageUrl, array $extra): array
     {
-        // เริ่ม listing flow ทันทีเมื่อส่งรูปมา
+        if ($imageUrl === '' || ! $this->canListRightAway($conversation)) {
+            return [
+                'text' => "📸 ได้รับรูปแล้วครับ อยากให้พี่ตลาดช่วยเรื่องไหนครับ\n\n"
+                    ."• อยากขายของในรูป กด \"ลงขาย\" แล้วส่งรูปอีกครั้งตามขั้นตอน\n"
+                    ."• อยากซื้อ พิมพ์ชื่อของมาได้เลยครับ พี่ตลาดค้นจากรูปยังไม่ได้\n"
+                    .'• สลิปเติมเงิน แนบในแชทนี้ไม่ได้ครับ ส่งที่หน้าเติมเงินแทน'.$this->walletTopupLinkLine(),
+                'quick_replies' => [
+                    ['label' => '🏷️ ลงขาย', 'postback' => 'action=menu&choice=sell', 'display_text' => 'ลงขาย'],
+                    ['label' => '🛒 ซื้อของ', 'postback' => 'action=menu&choice=buy', 'display_text' => 'อยากซื้อ'],
+                    ['label' => '📦 เช็คสถานะ', 'postback' => 'action=track_order', 'display_text' => 'สถานะ'],
+                    ['label' => '🔙 กลับเมนู', 'postback' => 'action=menu&choice=back_to_menu', 'display_text' => 'กลับเมนู'],
+                ],
+            ];
+        }
+
+        // ร้านพร้อมขาย → เริ่ม listing flow ทันทีเมื่อส่งรูปมา
         $conversation->transitionTo(FreshMarketConversation::STATE_LISTING_PHOTOS, [
             'listing' => [
                 'images' => [$imageUrl],
@@ -1360,17 +1421,22 @@ class FreshMarketChannelManager
         $ctx = $conversation->getFlowContext('listing');
         $images = $ctx['images'] ?? [];
 
+        // ส่งรูปเพิ่มตอนอยู่ขั้นรายละเอียด: คำว่า "เสร็จ" ใช้ไม่ได้แล้ว (จะถูกอ่านเป็นชื่อสินค้า)
+        $next = $conversation->conversation_state === FreshMarketConversation::STATE_LISTING_DETAILS
+            ? 'พิมพ์ชื่อสินค้า ราคา และหน่วยได้เลยครับ เช่น "ผักบุ้งจีน 25 บาท/กำ"'
+            : 'พิมพ์ "เสร็จ" เพื่อไปขั้นตอนถัดไปครับ';
+
         // ป้องกันรูปซ้ำ
         if (in_array($imageUrl, $images)) {
             return ['text' => '📸 รูปนี้มีอยู่แล้วครับ ส่งรูปอื่นมาเพิ่มได้เลยครับ'];
         }
 
         // จำกัด 5 รูป — เช็คก่อนเพิ่ม
-        if (count($images) >= 5) {
+        if (count($images) >= self::MAX_LISTING_PHOTOS) {
             $progress = $conversation->getProgressText();
 
             return [
-                'text' => "{$progress}\n\n📸 รับได้สูงสุด 5 รูปครับ (ตอนนี้มี 5 รูปแล้ว)\n\nพิมพ์ \"เสร็จ\" เพื่อไปขั้นตอนถัดไปครับ",
+                'text' => "{$progress}\n\n📸 รับได้สูงสุด 5 รูปครับ (ตอนนี้มี 5 รูปแล้ว)\n\n{$next}",
             ];
         }
 
@@ -1386,7 +1452,7 @@ class FreshMarketChannelManager
         $progress = $conversation->getProgressText();
 
         // ครบ 5 รูป → auto-advance
-        if ($imageCount >= 5) {
+        if ($imageCount >= self::MAX_LISTING_PHOTOS) {
             $conversation->transitionTo(FreshMarketConversation::STATE_LISTING_DETAILS);
             $newProgress = $conversation->getProgressText();
 
@@ -1395,10 +1461,10 @@ class FreshMarketChannelManager
             ];
         }
 
-        $remaining = 5 - $imageCount;
+        $remaining = self::MAX_LISTING_PHOTOS - $imageCount;
 
         return [
-            'text' => "{$progress}\n\n📸 ได้รับรูปที่ {$imageCount} แล้วครับ!\n\nส่งรูปเพิ่มได้อีก {$remaining} รูป\nหรือพิมพ์ \"เสร็จ\" เพื่อไปขั้นตอนถัดไปครับ",
+            'text' => "{$progress}\n\n📸 ได้รับรูปที่ {$imageCount} แล้วครับ!\n\nส่งรูปเพิ่มได้อีก {$remaining} รูป\nหรือ{$next}",
         ];
     }
 
@@ -4119,6 +4185,11 @@ class FreshMarketChannelManager
             default => 'ขอโทษครับ พี่ตลาดไม่เข้าใจครับ 🤔',
         };
 
+        // รูปที่ส่งมาระหว่างสั่งซื้อมักเป็นสลิป — บอกที่ที่ส่งได้จริง ไม่งั้นลูกค้าเข้าใจว่าส่งสลิปให้แล้ว
+        if ($inputType === 'image' && str_starts_with((string) $state, 'order_')) {
+            $guidance .= "\n\nถ้าเป็นสลิปเติมเงิน แนบในแชทนี้ไม่ได้ครับ ส่งที่หน้าเติมเงินแทน".$this->walletTopupLinkLine();
+        }
+
         // ปุ่มของใบสรุปต้องมีรหัสใบเดียวกับการ์ด
         $review = '&r='.urlencode((string) ($conversation->getFlowContext('order')['review_token'] ?? ''));
 
@@ -4422,28 +4493,5 @@ class FreshMarketChannelManager
 
         // LINE API: สูงสุด 13 Quick Reply items
         return array_slice($items, 0, 13);
-    }
-
-    /**
-     * อัพโหลดรูปภาพ
-     */
-    protected function uploadImage(string $imageContent): string
-    {
-        try {
-            if (class_exists(\App\Services\ImageUploadService::class)) {
-                $service = app(ImageUploadService::class);
-
-                return $service->uploadFromContent($imageContent, 'fresh-market');
-            }
-
-            $filename = 'fresh-market/'.uniqid().'.jpg';
-            \Illuminate\Support\Facades\Storage::disk('public')->put($filename, $imageContent);
-
-            return \Illuminate\Support\Facades\Storage::disk('public')->url($filename);
-        } catch (\Exception $e) {
-            Log::error('FreshMarket: อัพโหลดรูปล้มเหลว', ['error' => $e->getMessage()]);
-
-            return '';
-        }
     }
 }
