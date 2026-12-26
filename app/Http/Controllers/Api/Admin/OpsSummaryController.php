@@ -19,7 +19,9 @@ use App\Services\LineFortuneService;
 use App\Services\LineGatekeeperService;
 use App\Support\SafeLog;
 use Carbon\CarbonInterface;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -325,15 +327,23 @@ class OpsSummaryController extends Controller
     }
 
     /**
-     * SMS เงินเข้าที่ยังไม่ผูกกับบิล ภายใน 24 ชม.
+     * นิยามของ "SMS เงินเข้าที่ยังไม่ผูกกับบิล" — ใช้ร่วมกับการเตือนงาน (WorkAlertCatalog)
      */
-    private function smsUnmatched(CarbonInterface $now, bool $withPreview = true): array
+    public static function smsUnmatchedQuery(CarbonInterface $now): Builder
     {
-        $base = fn () => SmsPaymentNotification::query()
+        return SmsPaymentNotification::query()
             ->where('type', 'credit')
             ->whereIn('status', ['pending', 'requires_admin_review'])
             ->whereNull('matched_transaction_id')
             ->where('created_at', '>=', $now->copy()->subHours(self::SMS_WINDOW_HOURS));
+    }
+
+    /**
+     * SMS เงินเข้าที่ยังไม่ผูกกับบิล ภายใน 24 ชม.
+     */
+    private function smsUnmatched(CarbonInterface $now, bool $withPreview = true): array
+    {
+        $base = fn () => self::smsUnmatchedQuery($now);
 
         $agg = $base()
             ->selectRaw('COUNT(*) AS c, COALESCE(SUM(amount), 0) AS amt, MIN(created_at) AS oldest')
@@ -361,16 +371,27 @@ class OpsSummaryController extends Controller
     }
 
     /**
+     * แถวบิลที่ค้างจริง (ตัดงานที่ยังวิ่งอยู่ออกแล้ว) — ใช้ร่วมกับการเตือนงาน (WorkAlertCatalog)
+     *
+     * @return Collection<int, FortuneReading>
+     */
+    public static function stuckReadingRows(CarbonInterface $now): Collection
+    {
+        return FortuneBillPresenter::selectListColumns(StuckReadingFinder::candidateScope(FortuneReading::query(), $now))
+            ->with('user:id,name')
+            ->limit(500)
+            ->get()
+            ->filter(fn (FortuneReading $r) => StuckReadingFinder::stuckReason($r, $now) !== null)
+            ->values();
+    }
+
+    /**
      * บิลจ่ายแล้วที่ระบบไม่ขยับ (นิยามใน StuckReadingFinder — รวมบิลที่ค้างเกิน 24 ชม. ซึ่ง
      * fortune:expire-stuck-paid ปักธง admin_review_needed ไว้ = stuck_reason "escalated_24h")
      */
     private function stuckReadings(CarbonInterface $now, bool $withPreview = true): array
     {
-        $stuck = FortuneBillPresenter::selectListColumns(StuckReadingFinder::candidateScope(FortuneReading::query(), $now))
-            ->with('user:id,name')
-            ->limit(500)
-            ->get()
-            ->filter(fn (FortuneReading $r) => StuckReadingFinder::stuckReason($r, $now) !== null)
+        $stuck = self::stuckReadingRows($now)
             ->sortBy(fn (FortuneReading $r) => StuckReadingFinder::stuckSince($r)?->getTimestamp() ?? PHP_INT_MAX)
             ->values();
 

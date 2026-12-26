@@ -20,7 +20,8 @@ class DevicesController extends Controller
 {
     /**
      * POST /api/admin/devices/push-token
-     * Body: { token: string, platform: android|ios|web, device_id?: string, app_version?: string }
+     * Body: { token: string, platform: android|ios|web, device_id?: string, app_version?: string, alarm_version?: int }
+     * alarm_version ≥ 1 = แอปรุ่นนี้ดังแบบนาฬิกาปลุกได้ · ไม่ส่งมา = แอปรุ่นเก่า (ได้แจ้งเตือนธรรมดา)
      */
     public function storePushToken(Request $request): JsonResponse
     {
@@ -29,6 +30,7 @@ class DevicesController extends Controller
             'platform' => 'required|string|in:android,ios,web',
             'device_id' => 'nullable|string|max:191',
             'app_version' => 'nullable|string|max:50',
+            'alarm_version' => 'nullable|integer|min:0|max:99',
         ]);
 
         $user = $request->user();
@@ -49,6 +51,7 @@ class DevicesController extends Controller
             'platform' => $data['platform'],
             'device_id' => $data['device_id'] ?? null,
             'app_version' => $data['app_version'] ?? null,
+            'alarm_version' => (int) ($data['alarm_version'] ?? 0),
         ];
 
         try {
@@ -73,6 +76,7 @@ class DevicesController extends Controller
                 'platform' => $row->platform,
                 'device_id' => $row->device_id,
                 'app_version' => $row->app_version,
+                'alarm_version' => $row->alarm_version,
                 'updated_at' => $row->updated_at?->toIso8601String(),
             ],
             'message' => 'ลงทะเบียนเครื่องรับแจ้งเตือนแล้ว',
@@ -128,7 +132,7 @@ class DevicesController extends Controller
     /**
      * id ของ Sanctum token ที่ใช้เรียกคำขอนี้ (null = ไม่ใช่ token จริง เช่น session/เทสต์)
      */
-    private static function currentAccessTokenId(Request $request): ?int
+    public static function currentAccessTokenId(Request $request): ?int
     {
         try {
             $token = $request->user()?->currentAccessToken();

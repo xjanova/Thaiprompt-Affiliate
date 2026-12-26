@@ -593,7 +593,7 @@ body `{ "provider": "gemini", "mode": "smart" }` — `mode` ∈ คีย์ข�
 | 8.6 | `POST fortune/readings/{id}/refund` ถอยครบผ่าน `voidApproval()` · (v3.1) 409 `GENERATION_IN_FLIGHT` / `REFUND_CONFIRM_REQUIRED` + `confirm` · message ตามจริง | แก้พฤติกรรม (รูปคำตอบเดิม) |
 | 8.7 | `POST fortune/readings/{id}/mark-paid` ยอดจริงของบิล (เลิก 49 ตายตัว) · (v3.1) 409 `BUSY` กันกดซ้ำ | แก้พฤติกรรม (รูปคำตอบเดิม + 422/409 ใหม่) |
 | 8.8 | `POST finance/withdrawals/{id}/complete` — เขียนสัญญาให้ครบ (โค้ดไม่ได้แก้) | เอกสาร |
-| 8.9 | แจ้งเตือนแอปแอดมิน: `POST/DELETE devices/push-token` + คำสั่ง `admin-app:push-alerts` | ใหม่ |
+| 8.9 | แจ้งเตือนแอปแอดมิน: `POST/DELETE devices/push-token` + คำสั่ง `admin-app:push-alerts` · **(v5) เสียงเตือนงานด่วน 1 นาที** `ops/alerts*` + `devices/test-alarm` | ใหม่ |
 
 ### 8.2 คิว "ลูกค้าขอคุยกับคน" (แก้พฤติกรรม)
 
@@ -659,7 +659,7 @@ body `{ "provider": "gemini", "mode": "smart" }` — `mode` ∈ คีย์ข�
 - = `withdrawal_requests.status = approved` (อนุมัติแล้ว ยังไม่ได้กด `finance/withdrawals/{id}/complete`)
 - `amount_thb` = ผลรวม `amount` (นิยามเดียวกับ `withdrawals_pending`) · `net_amount_thb` = ผลรวมยอดที่ต้องโอนจริง
 - `oldest_minutes` นับจาก `approved_at` (แถวเก่าที่ไม่มี `approved_at` ใช้ `created_at`) · ตัวอย่างเรียงอนุมัติเก่าสุดก่อน
-- พังแล้วได้ `null` + ชื่อ `withdrawals_approved` ใน `degraded` เหมือนกล่องอื่น · ไม่อยู่ในรายการแจ้งเตือน push (8.9)
+- พังแล้วได้ `null` + ชื่อ `withdrawals_approved` ใน `degraded` เหมือนกล่องอื่น · แจ้งเตือนแบบธรรมดาเฉพาะคนที่มีสิทธิ์ `approve_withdrawals` (8.9)
 
 ### 8.4 บิลค้างเกิน 24 ชม. — `stuck_reason = "escalated_24h"`
 
@@ -789,8 +789,10 @@ Body: `{reason?: string, confirm?: bool}` — `confirm` ใหม่ใน v3.1 
 #### `POST devices/push-token`
 
 ```json
-{"token": "<FCM registration token>", "platform": "android", "device_id": "pixel-7-abc", "app_version": "1.2.0"}
+{"token": "<FCM registration token>", "platform": "android", "device_id": "pixel-7-abc", "app_version": "1.2.0", "alarm_version": 1}
 ```
+
+- **(v5)** `alarm_version` ไม่บังคับ 0–255 — `1` = แอปรุ่นนี้ส่งเสียงเตือนเองได้ (จะได้ข้อความแบบ data ล้วน) · ไม่ส่ง = `0` = แอปรุ่นเก่า ได้แจ้งเตือนธรรมดาเหมือนเดิม
 
 - `token` บังคับ 20–512 ตัวอักษร · `platform` บังคับ `android` | `ios` | `web` · `device_id` ≤ 191 · `app_version` ≤ 50
 - 1 token = 1 แถว (unique): ลงทะเบียนซ้ำ = อัปเดตแถวเดิม (เครื่องเดิมล็อกอินแอดมินคนอื่น → แถวย้ายเจ้าของ)
@@ -817,34 +819,79 @@ body `{"token": "..."}` — ถอนได้เฉพาะ token ของต
 2. **เครื่องที่ส่งได้ (v3.1)** = เจ้าของยังเป็นแอดมิน (`is_super_admin` หรือ `role = admin` · ยังไม่ถูกลบ — นิยามเดียวกับ `AdminApiMiddleware`)
    **และ** Sanctum token ที่ใช้ลงทะเบียน (`access_token_id`) ยังอยู่และยังไม่หมดอายุ — แถวอื่น **ถูกลบทุกรอบ** (ลดสิทธิ์/ถอน token แล้วต้องเลิกได้ยอดเงิน)
    · ไม่เหลือเครื่อง → ล้างสถานะแล้วจบ
-3. นับกล่องคิวด้วย `OpsSummaryController::buildQueue()` (ตัวนับเดียวกับหน้าแรก ไม่ดึงตัวอย่าง)
-   แล้วเทียบกับ **จำนวนที่แจ้งไปล่าสุดของกล่องนั้น** (cache `admin_app:push_alerts:notified` · snapshot ล่าสุดอยู่ที่ `admin_app:push_alerts:snapshot`)
-   - รอบแรก = เก็บฐาน ไม่ส่ง · กล่องที่อ่านไม่ได้ (degraded) = ไม่ส่ง + คงค่ารอบก่อน
-   - **กันกระพริบ (v3.1):** แจ้งเมื่อจำนวน **สูงกว่าจำนวนที่แจ้งไปล่าสุด** และห่างจากครั้งก่อนของกล่องนั้น **≥ 15 นาที**
-     · จำนวนลงถึง 0 = รีเซ็ตจำนวนที่แจ้งเป็น 0 (คูลดาวน์ยังนับจากครั้งที่แจ้งจริง — ของใหม่ที่ยังค้างหลังพ้นคูลดาวน์จะถูกแจ้ง)
-     · ลดลงแต่ไม่ถึง 0 แล้วขึ้นกลับมาไม่เกินค่าที่แจ้งล่าสุด = ไม่แจ้ง (ยอมพลาดบ้างแลกกับไม่สแปม)
-4. ส่งหาทุกเครื่อง — FCM ตอบ `UNREGISTERED` / `SENDER_ID_MISMATCH` / `INVALID_ARGUMENT` ที่ระบุว่าผิดที่ token → **ลบแถวนั้น**
+3. **(v5)** อ่านงานแต่ละชนิดเป็น **รายการ id** (`App\Services\AdminApp\WorkAlerts\WorkAlertCatalog` — นิยามคิวเดียวกับหน้าแรก/คิวอนุมัติ)
+   แล้วเทียบกับรายการที่เคยเห็นในตาราง `admin_work_alerts` (1 แถวต่อ 1 ชนิด) — ตัวตัดสินใจอยู่ที่ `WorkAlertEngine`
+   - รอบแรก = จำของเดิม ไม่ส่ง · ชนิดที่อ่านไม่ได้ = ข้ามรอบนั้น
+   - มี **id ใหม่** = เริ่มรอบเตือน (`alert_id` ใหม่) · id ที่หายแล้วกลับมาภายใน 30 นาที = งานเดิม ไม่เตือนซ้ำ
+   - งานด่วน (`alarm`) ที่ยังไม่มีใครกดจัดการ → ดังซ้ำอย่างน้อยทุก 5 นาที รวมไม่เกิน **3 ครั้ง** · งานใหม่ที่เข้ามาระหว่างยังไม่มีคนรับ รวมเป็นรอบเดียวกัน
+   - งานธรรมดา (`notice`) ชนิดเดียวกันห่างกันอย่างน้อย 15 นาที
+   - มีคนรับแล้วแต่งานยังค้าง 15 นาที → สะกิดแบบแจ้งธรรมดา 1 ครั้ง
+   - งานหมดจากคิว → ส่ง `kind = stop` (`reason = handled`) · แอดมินทำรายการสำเร็จจากเว็บหรือแอป = ตรวจทันทีหลังตอบ (`RefreshAdminWorkCounts::terminate`) ไม่รอรอบ 2 นาที
+4. ส่งหาทุกเครื่องที่มีสิทธิ์เห็นงานชนิดนั้น — FCM ตอบ `UNREGISTERED` / `SENDER_ID_MISMATCH` / `INVALID_ARGUMENT` ที่ระบุว่าผิดที่ token → **ลบแถวนั้น**
    (INVALID_ARGUMENT ทั่วไปไม่ลบ — อาจเป็นเพราะ payload) · ไม่ log token
 
-| `data.type` | `data.route` | title | body (ตัวอย่าง) |
-|---|---|---|---|
-| `customer_requests` | `/chat` | 🙋 ลูกค้าขอคุยกับแอดมิน | มีคำขอใหม่ 1 ราย — รอแอดมินตอบทั้งหมด 2 ราย |
-| `bills_awaiting` | `/work?tab=bills` | 🧾 บิลรอตรวจการโอน | ลูกค้าแจ้งโอน/ส่งสลิปใหม่ — รอตรวจ 3 บิล (237.84 บาท) |
-| `withdrawals_pending` | `/work?tab=withdrawals` | 🏦 คำขอถอนเงินใหม่ | รออนุมัติ 1 รายการ (500.00 บาท) |
-| `sms_unmatched` | `/work?tab=sms` | 💬 เงินเข้ายังไม่ผูกบิล | SMS เงินเข้ารอจับคู่ 4 รายการ (156.00 บาท) |
-| `stuck_readings` | `/work?tab=stuck` | ⚠️ บิลจ่ายแล้วค้าง | ลูกค้าจ่ายแล้วยังไม่ได้คำทำนาย 1 บิล — เปิดดูแล้วเลือกวิธีกู้ (v3.1: เลิกบอก "กดทำนายซ้ำ" — บางบิลลูกค้ามีบิลใหม่แล้ว retry จะตอบ `NEWER_ACTIVE_BILL`) |
+**ระดับของงานแต่ละชนิด (v5)**
 
-ข้อความ FCM (HTTP v1 · project `plptdb`):
+| `type` | ระดับ | สิทธิ์ที่ต้องมี | `route` (แอปรุ่นใหม่) |
+|---|---|---|---|
+| `customer_requests` ลูกค้าขอคุยกับแอดมิน | **ดัง 1 นาที** | — | `/chat` |
+| `bills_awaiting` บิลดูดวงรอตรวจการโอน | **ดัง 1 นาที** | — | `/work?tab=bills` |
+| `topup_slips` สลิปเติมเงินรอตรวจ | **ดัง 1 นาที** | `approve_withdrawals` (ไม่มี = ไม่ส่ง) | `/finance/topup-slips` |
+| `withdrawals_pending` คำขอถอนเงินใหม่ | **ดัง 1 นาที** | `approve_withdrawals` (ไม่มี = แจ้งธรรมดา) | `/work?tab=withdrawals` |
+| `stuck_readings` บิลจ่ายแล้วค้าง | **ดัง 1 นาที** | — | `/work?tab=stuck` |
+| `shop_order_cases` ร้านไม่รับออเดอร์ที่จ่ายแล้ว | **ดัง 1 นาที** | — | `/approvals/shop-cases` |
+| `rider_jobs` งานไรเดอร์รอตัดสิน | **ดัง 1 นาที** | — | `/approvals/rider-jobs` |
+| `refund_requests` คำขอคืนเงินรอแอดมิน | แจ้งธรรมดา | — | `/refunds` |
+| `sms_unmatched` เงินเข้ายังไม่ผูกบิล | แจ้งธรรมดา | — | `/work?tab=sms` |
+| `withdrawals_approved` อนุมัติถอนแล้วรอโอน | แจ้งธรรมดา | `approve_withdrawals` (ไม่มี = ไม่ส่ง) | `/work?tab=withdrawals&sub=approved` |
+| `payout_accounts` บัญชีรับเงินรอยืนยัน | แจ้งธรรมดา | `approve_withdrawals` (ไม่มี = ไม่ส่ง) | `/finance/payout-accounts` |
+| `store_vat_requests` คำขอสถานะ VAT ของร้าน | แจ้งธรรมดา | `approve_withdrawals` (ไม่มี = ไม่ส่ง) | `/approvals/vat` |
+| `tickets` ตั๋วซัพพอร์ตรอตอบ | แจ้งธรรมดา | — | `/approvals/tickets` |
+| `seller_applications` คำขอเปิดร้าน | แจ้งธรรมดา | — | `/approvals/sellers` |
+| `rider_applications` ใบสมัครไรเดอร์ | แจ้งธรรมดา | — | `/approvals/riders` |
+| `rider_documents` เอกสารไรเดอร์ที่ส่งใหม่ | แจ้งธรรมดา | — | `/approvals/riders?status=documents` |
+| `ekyc` ยืนยันตัวตนรอตรวจ | แจ้งธรรมดา | — | `/approvals/ekyc` |
+
+- มีงานชิ้นเดียวและเป็นคำขอคุย/ตั๋ว → `route` ชี้ตรงไปที่ห้องหรือตั๋วนั้น (`/chat/{id}` · `/approvals/tickets/{id}`)
+- ข้อความมีแค่จำนวนและยอดรวม — ไม่มีชื่อลูกค้า เพราะขึ้นบนหน้าจอล็อก
+
+**แอปรุ่นใหม่ (`alarm_version ≥ 1` + android)** ได้ data ล้วน (ไม่มี `notification`) · ค่าเป็น string ทั้งหมด:
+
+```json
+{"v": "1", "kind": "alert", "type": "bills_awaiting", "level": "alarm", "alert_id": "<uuid ของรอบ>", "ring": "1",
+ "title": "...", "body": "...", "route": "/work?tab=bills", "count": "3", "sent_at": "<epoch ms>"}
+{"v": "1", "kind": "stop", "reason": "claimed", "by": "<ชื่อแอดมินที่รับ>", "type": "bills_awaiting", "alert_id": "...", "title": "...", "route": "...", "count": "3", "sent_at": "..."}
+```
+
+- `ring` = ครั้งที่ดังของรอบนี้ (`1`–`3`) หรือ `reminder` · `reason` = `claimed` (มีคนรับ) | `handled` (งานหมดแล้ว)
+- TTL 600 วินาทีสำหรับเสียงเตือนและคำสั่งหยุด (เครื่องเพิ่งกลับมาออนไลน์ไม่ดังย้อนหลัง) · 24 ชม. สำหรับงานธรรมดา
+
+**แอปรุ่นเก่า** ได้รูปเดิม (มี `notification`) เฉพาะตอนมีงานใหม่ และ `route` เป็นหน้าที่แอปรุ่นเก่ามีอยู่จริง:
 
 ```json
 {"message": {
   "token": "<token>",
-  "notification": {"title": "🧾 บิลรอตรวจการโอน", "body": "..."},
+  "notification": {"title": "🧾 บิลดูดวงรอตรวจการโอน", "body": "..."},
   "data": {"type": "bills_awaiting", "route": "/work?tab=bills", "count": "3"},
   "android": {"priority": "high", "ttl": "86400s", "notification": {"channel_id": "admin_ops_alerts", "tag": "bills_awaiting"}},
   "apns": {"payload": {"aps": {"sound": "default", "thread-id": "bills_awaiting"}}}
 }}
 ```
+
+#### `GET ops/alerts` (v5)
+
+`{"types": [{"type", "label", "hint", "level"}], "active": [{"alert_id", "type", "level", "title", "body", "route", "count", "ring", "claimed_by", "claimed_at", "started_at", "last_sent_at", "should_ring"}], "server_time"}`
+— เฉพาะชนิดที่แอดมินคนนี้มีสิทธิ์ · แอปที่เปิดอยู่เรียกเป็นทางสำรองเมื่อ push ไม่ถึง (`should_ring` = เพิ่งเตือนไม่เกิน 10 นาทีและยังไม่มีคนรับ)
+
+#### `POST ops/alerts/{type}/claim` (v5)
+
+body `{"alert_id": "..."}` → `data.state` = `claimed` (รับแล้ว → เครื่องอื่นได้คำสั่งหยุด) | `already` (มีคนรับก่อน ดู `claimed_by`) | `gone` (รอบนั้นจบไปแล้ว)
+· ชนิดที่ไม่มีหรือไม่มีสิทธิ์ → **404** `UNKNOWN_ALERT` · การรับไม่เปลี่ยนสถานะงานจริง แค่หยุดเสียง
+
+#### `POST devices/test-alarm` (v5)
+
+body `{"delay_seconds": 0–15}` → ส่งเสียงเตือนทดสอบผ่าน FCM จริงมาที่ **เครื่องที่เรียกเท่านั้น** หลังตอบแล้วตามเวลาที่ขอ (มีเวลาล็อกจอ/ปิดแอปก่อน)
+· 6 ครั้ง/นาที · **409** `PUSH_DISABLED` (ปิด FCM ในหลังบ้าน) | `DEVICE_NOT_REGISTERED` (เครื่องยังไม่ลงทะเบียนหรือแอปรุ่นเก่า)
 
 - แอป Android ควรสร้าง notification channel `admin_ops_alerts` (ไม่มี = FCM ใช้ช่องเริ่มต้น) · `tag` = แจ้งเตือนชนิดเดียวกันทับของเก่า
 - ค่าใน `data` เป็น string ทั้งหมด (`count` ด้วย) · แตะแจ้งเตือน → เปิด `data.route`
