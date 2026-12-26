@@ -1,5 +1,5 @@
 {{--
- | ชุดสไตล์ + สคริปต์กลางของหน้าตลาดสด ธีม V4 (ใช้ได้ทั้ง frontend-v4 และ user-v4)
+ | ชุดสไตล์ + สคริปต์กลางของหน้าตลาดไทยพร้อม ธีม V4 (ใช้ได้ทั้ง frontend-v4 และ user-v4)
  | ใส่ในหน้า:  @include('taladsod.partials.kit')   (คู่กับ <x-theme-v4.shop-kit /> สำหรับคลาส sf-*)
  |
  | คลาส ts-*: ป้าย/โทนสี, ปุ่ม 3 มิติ, การ์ดร้าน, แผนที่, แถบล่างมือถือ, กล่องยืนยัน, สวิตช์, ดาวรีวิว
@@ -30,7 +30,14 @@
     .ts-stack { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
     .ts-grid { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--ts-min, 220px)), 1fr)); }
     .ts-muted { color: var(--ink2); }
-    .ts-small { font-size: 12px; }
+    .ts-small { font-size: 12.5px; }
+
+    /* หัวข้อเล็กเหนือชื่อส่วน — ธีมโนวาตั้งไว้เป็นตัวละติน uppercase + ยืดระยะ .28em
+       ซึ่งทำให้ภาษาไทยสระ/วรรณยุกต์แตกห่างกัน อ่านยาก → ในตลาดไทยพร้อมใช้ฟอนต์ไทยปกติ */
+    .ts-scope .sf-kicker, .nv-body .ts-scope .sf-kicker {
+        font-family: inherit; font-size: 13px; font-weight: 700; letter-spacing: .02em; text-transform: none;
+    }
+    .ts-scope .sf-meta { font-size: 12px; }
     .ts-h1 { margin: 0; font-size: clamp(22px, 4.6vw, 30px); font-weight: 800; line-height: 1.25; color: var(--ink); overflow-wrap: anywhere; }
     .ts-h2 { margin: 0; font-size: 16.5px; font-weight: 800; color: var(--ink); display: flex; align-items: center; gap: 9px; }
     .ts-num { font-family: var(--tp-font-num); font-weight: 800; letter-spacing: -.3px; }
@@ -68,7 +75,7 @@
     .ts-icon-btn:active { box-shadow: var(--inset-sm); transform: translateY(1px); }
     .ts-spin { animation: tpSpin 1s linear infinite; }
 
-    /* แถบเมนูตลาดสด */
+    /* แถบเมนูตลาดไทยพร้อม */
     .ts-nav { display: flex; gap: 8px; overflow-x: auto; padding: 10px 2px 12px; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
     .ts-nav::-webkit-scrollbar { display: none; }
     .ts-nav a { position: relative; flex: none; display: inline-flex; align-items: center; gap: 7px; min-height: 42px; padding: 0 15px; border-radius: 14px; font-size: 13px; font-weight: 700;
@@ -94,13 +101,23 @@
     @media (min-width: 900px) { .ts-hero, .ts-hero-in { min-height: 320px; } }
 
     /* หมวดหมู่ */
-    .ts-cat { flex: none; display: flex; flex-direction: column; align-items: center; gap: 7px; width: 86px; padding: 12px 6px; border-radius: 18px; text-decoration: none; color: var(--ink);
-        background: var(--card-bg); box-shadow: var(--card-shadow-sm); text-align: center; transition: transform .15s ease; }
-    .ts-cat:hover { transform: translateY(-2px); }
-    .ts-cat.is-on { box-shadow: var(--inset-sm); color: var(--deep1); }
-    .ts-cat-ic { width: 46px; height: 46px; border-radius: 15px; display: grid; place-items: center; font-size: 22px; background: var(--a1soft); box-shadow: var(--inset-sm); overflow: hidden; }
-    .ts-cat-ic img { width: 100%; height: 100%; object-fit: cover; }
-    .ts-cat span { font-size: 11.5px; font-weight: 700; line-height: 1.3; }
+    /* หมวดหมู่ — การ์ดรูปถ่ายประจำหมวด (public/images/taladsod/categories/*.webp) อีโมจิเป็นตัวสำรองเมื่อไม่มีรูป */
+    .ts-cat { flex: none; display: flex; flex-direction: column; align-items: center; gap: 8px; width: 104px; padding: 7px 7px 11px; border-radius: 20px; text-decoration: none; color: var(--ink);
+        background: var(--card-bg); box-shadow: var(--card-shadow-sm); text-align: center; transition: transform .15s ease, box-shadow .15s ease; }
+    .ts-cat:hover { transform: translateY(-3px); box-shadow: var(--card-shadow); }
+    .ts-cat.is-on { box-shadow: 0 0 0 2px var(--accent1), var(--card-shadow-sm); color: var(--deep1); }
+    .ts-cat-ic { width: 90px; height: 90px; border-radius: 15px; display: grid; place-items: center; font-size: 40px; line-height: 1; background: var(--a1soft); box-shadow: var(--inset-sm); overflow: hidden; }
+    .ts-cat-ic img { width: 100%; height: 100%; object-fit: cover; transition: transform .3s ease; }
+    .ts-cat:hover .ts-cat-ic img { transform: scale(1.06); }
+    .ts-cat-ic.tp-tile { background: linear-gradient(135deg, var(--accent1), var(--accent2)); font-size: 30px; }
+    .nv-body .ts-cat-ic.tp-tile { background: var(--nv-btn-gold); }
+    .ts-cat > span:last-child { font-size: 13px; font-weight: 700; line-height: 1.3; }
+    @media (max-width: 520px) {
+        .ts-cat { width: 84px; padding: 6px 6px 9px; border-radius: 17px; gap: 6px; }
+        .ts-cat-ic { width: 72px; height: 72px; border-radius: 12px; font-size: 32px; }
+        .ts-cat > span:last-child { font-size: 12px; }
+    }
+    @media (prefers-reduced-motion: reduce) { .ts-cat, .ts-cat-ic img { transition: none; } .ts-cat:hover, .ts-cat:hover .ts-cat-ic img { transform: none; } }
 
     /* การ์ดร้าน */
     .ts-shop { display: flex; gap: 12px; align-items: flex-start; padding: 14px; border-radius: 20px; background: var(--card-bg); box-shadow: var(--card-shadow); border: var(--card-border);
@@ -185,7 +202,8 @@
 
     /* สถานะว่าง */
     .ts-empty { display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; padding: 38px 18px; }
-    .ts-empty .em { font-size: 46px; line-height: 1; }
+    /* ไอค่อนกล่องว่าง — กล่องทองแบบเดียวกับ tp-tile ทุกหน้า (เดิมเป็นอีโมจิ ขนาด/สไตล์ไม่เข้าชุด) */
+    .ts-empty .em { width: 64px; height: 64px; border-radius: 22px; font-size: 26px; line-height: 1; display: grid; place-items: center; }
 
     /* หน้าสินค้า: จอกว้าง = รูป+ข้อมูลซ้าย / สั่งซื้อขวา · มือถือ = รูป → สั่งซื้อ → ข้อมูลร้าน/รีวิว */
     .ts-pdp { display: grid; gap: 20px; grid-template-columns: minmax(0, 1fr) 380px; grid-template-areas: "gallery buy" "info buy"; align-items: start; }
@@ -209,255 +227,6 @@
 </style>
 @endpush
 
-@push('scripts')
-<script>
-(function () {
-    if (window.ts) { return; }
-
-    function csrf() {
-        var m = document.querySelector('meta[name="csrf-token"]');
-        return m ? m.getAttribute('content') : '';
-    }
-
-    function notify(message, type) {
-        window.dispatchEvent(new CustomEvent('notify', { detail: { message: message, type: type || 'info' } }));
-    }
-
-    function hasThai(text) {
-        return typeof text === 'string' && /[฀-๿]/.test(text);
-    }
-
-    function statusText(status) {
-        if (status === 0) { return 'เชื่อมต่อไม่ได้ กรุณาตรวจสอบอินเทอร์เน็ตแล้วลองใหม่'; }
-        if (status === 401) { return 'กรุณาเข้าสู่ระบบก่อนทำรายการ'; }
-        if (status === 403) { return 'ไม่มีสิทธิ์ทำรายการนี้'; }
-        if (status === 404) { return 'ไม่พบข้อมูลนี้แล้ว'; }
-        if (status === 413) { return 'ไฟล์มีขนาดใหญ่เกินไป'; }
-        if (status === 419) { return 'หน้านี้เปิดค้างไว้นานเกินไป กรุณารีเฟรชหน้าแล้วลองใหม่'; }
-        if (status === 422) { return 'ข้อมูลไม่ถูกต้อง กรุณาตรวจสอบแล้วลองใหม่'; }
-        if (status === 429) { return 'ทำรายการถี่เกินไป กรุณารอสักครู่แล้วลองใหม่'; }
-        return 'เกิดข้อผิดพลาด กรุณาลองใหม่อีกครั้ง';
-    }
-
-    /**
-     * เรียก endpoint แบบ JSON (session + CSRF) → {ok, status, code, message, data, body}
-     * ข้อความที่แสดงผู้ใช้เป็นภาษาไทยเสมอ (ข้อความจากเซิร์ฟเวอร์ใช้เฉพาะที่เป็นภาษาไทย)
-     */
-    async function req(method, url, data) {
-        method = (method || 'GET').toUpperCase();
-        var isForm = (typeof FormData !== 'undefined') && (data instanceof FormData);
-        var headers = { 'Accept': 'application/json', 'X-CSRF-TOKEN': csrf(), 'X-Requested-With': 'XMLHttpRequest' };
-        var opts = { method: method, headers: headers, credentials: 'same-origin' };
-
-        if (method === 'GET') {
-            if (data && typeof data === 'object') {
-                var qs = new URLSearchParams();
-                Object.keys(data).forEach(function (k) {
-                    if (data[k] !== null && data[k] !== undefined && data[k] !== '') { qs.append(k, data[k]); }
-                });
-                var q = qs.toString();
-                if (q) { url += (url.indexOf('?') === -1 ? '?' : '&') + q; }
-            }
-        } else if (isForm) {
-            opts.body = data;
-        } else {
-            headers['Content-Type'] = 'application/json';
-            opts.body = JSON.stringify(data || {});
-        }
-
-        var res;
-        try {
-            res = await fetch(url, opts);
-        } catch (e) {
-            return { ok: false, status: 0, code: 'NETWORK', message: statusText(0), data: null, body: null };
-        }
-
-        var body = null;
-        try { body = await res.json(); } catch (e) { body = null; }
-
-        var ok = res.ok && !!body && body.success !== false;
-        var message = '';
-
-        if (body && hasThai(body.message)) {
-            message = body.message;
-        }
-        if (!ok && body && body.errors && typeof body.errors === 'object') {
-            var keys = Object.keys(body.errors);
-            for (var i = 0; i < keys.length; i++) {
-                var first = Array.isArray(body.errors[keys[i]]) ? body.errors[keys[i]][0] : body.errors[keys[i]];
-                if (hasThai(first)) { message = first; break; }
-            }
-        }
-        if (!ok && (!message || res.status >= 500)) {
-            message = statusText(res.status);
-        }
-
-        return { ok: ok, status: res.status, code: (body && body.code) || null, message: message, data: body ? (body.data !== undefined ? body.data : null) : null, body: body };
-    }
-
-    /**
-     * ขอพิกัดจากเบราว์เซอร์ → Promise<{lat, lng, accuracy}> (ไม่ได้ = reject {code, message} ภาษาไทย)
-     */
-    function geo(options) {
-        return new Promise(function (resolve, reject) {
-            if (!('geolocation' in navigator)) {
-                reject({ code: 'UNSUPPORTED', message: 'เบราว์เซอร์นี้ไม่รองรับการระบุตำแหน่ง' });
-                return;
-            }
-            navigator.geolocation.getCurrentPosition(function (pos) {
-                resolve({ lat: pos.coords.latitude, lng: pos.coords.longitude, accuracy: pos.coords.accuracy });
-            }, function (err) {
-                var map = {
-                    1: { code: 'DENIED', message: 'ยังไม่ได้อนุญาตให้เข้าถึงตำแหน่ง กรุณากดอนุญาตในเบราว์เซอร์แล้วลองใหม่' },
-                    2: { code: 'UNAVAILABLE', message: 'หาตำแหน่งไม่ได้ กรุณาเปิด GPS แล้วลองใหม่' },
-                    3: { code: 'TIMEOUT', message: 'หาตำแหน่งนานเกินไป กรุณาลองใหม่อีกครั้ง' }
-                };
-                reject(map[err && err.code] || map[2]);
-            }, Object.assign({ enableHighAccuracy: true, timeout: 15000, maximumAge: 20000 }, options || {}));
-        });
-    }
-
-    /** เคยอนุญาตตำแหน่งแล้วหรือยัง (true/false/null = ไม่รู้) */
-    async function geoGranted() {
-        try {
-            if (!navigator.permissions || !navigator.permissions.query) { return null; }
-            var st = await navigator.permissions.query({ name: 'geolocation' });
-            return st.state === 'granted';
-        } catch (e) {
-            return null;
-        }
-    }
-
-    function money(n) {
-        var v = Math.round((Number(n) || 0) * 100) / 100;
-        var dec = Math.abs(v - Math.round(v)) >= 0.005 ? 2 : 0;
-        return v.toLocaleString('th-TH', { minimumFractionDigits: dec, maximumFractionDigits: dec });
-    }
-
-    function distance(km) {
-        if (km === null || km === undefined || km === '') { return '—'; }
-        var v = Number(km) || 0;
-        return v < 1 ? Math.max(0, Math.round(v * 1000)).toLocaleString('th-TH') + ' ม.' : v.toFixed(1) + ' กม.';
-    }
-
-    function timeAgo(iso) {
-        if (!iso) { return '—'; }
-        var t = new Date(iso).getTime();
-        if (isNaN(t)) { return '—'; }
-        var s = Math.max(0, Math.round((Date.now() - t) / 1000));
-        if (s < 45) { return 'เมื่อสักครู่'; }
-        if (s < 3600) { return Math.round(s / 60) + ' นาทีที่แล้ว'; }
-        if (s < 86400) { return Math.round(s / 3600) + ' ชั่วโมงที่แล้ว'; }
-        return Math.round(s / 86400) + ' วันที่แล้ว';
-    }
-
-    function hhmm(iso) {
-        if (!iso) { return ''; }
-        var d = new Date(iso);
-        if (isNaN(d.getTime())) { return ''; }
-        return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
-    }
-
-    window.ts = {
-        csrf: csrf, notify: notify, req: req, geo: geo, geoGranted: geoGranted,
-        get: function (u, d) { return req('GET', u, d); },
-        post: function (u, d) { return req('POST', u, d); },
-        put: function (u, d) { return req('PUT', u, d); },
-        del: function (u, d) { return req('DELETE', u, d); },
-        money: money, distance: distance, timeAgo: timeAgo, hhmm: hhmm
-    };
-
-    /**
-     * แผนที่ปักหมุด (ลงทะเบียนร้าน / ตั้งค่าร้าน / ที่อยู่จัดส่ง)
-     * cfg: { id, lat, lng, defaultLat, defaultLng, kind: 'shop'|'home' }
-     * ส่งอีเวนต์ ts-pin {id, lat, lng} ทุกครั้งที่หมุดเปลี่ยน · ฟังอีเวนต์ ts-map-refresh เพื่อคำนวณขนาดแผนที่ใหม่ (เช่นเพิ่งแสดงผล)
-     */
-    window.tsPinMap = function (cfg) {
-        cfg = cfg || {};
-        var toNum = function (v) { var n = parseFloat(v); return isFinite(n) ? n : null; };
-        // วัตถุ Leaflet เก็บนอก state ของ Alpine (ห้ามให้ถูกห่อเป็น reactive proxy)
-        var map = null;
-        var marker = null;
-
-        return {
-            lat: toNum(cfg.lat),
-            lng: toNum(cfg.lng),
-            locating: false,
-            error: '',
-
-            init: function () {
-                var self = this;
-                this.$nextTick(function () { self.boot(); });
-                window.addEventListener('ts-map-refresh', function () { self.refresh(); });
-                // ตั้งหมุดจากภายนอก (เช่นเลือกที่อยู่ที่บันทึกไว้): ts-pin-set {id?, lat, lng}
-                window.addEventListener('ts-pin-set', function (e) {
-                    var d = e.detail || {};
-                    if (cfg.id && d.id && d.id !== cfg.id) { return; }
-                    if (d.lat === null || d.lat === undefined || d.lng === null || d.lng === undefined) { return; }
-                    self.setPoint(d.lat, d.lng, 17);
-                });
-            },
-
-            boot: function () {
-                if (!window.tpMap || !window.tpMap.ready()) {
-                    this.error = 'โหลดแผนที่ไม่สำเร็จ — กดปุ่ม "ใช้ตำแหน่งปัจจุบัน" แทนได้';
-                    return;
-                }
-                var has = this.lat !== null && this.lng !== null;
-                var c = has ? [this.lat, this.lng] : [toNum(cfg.defaultLat) || 13.7563, toNum(cfg.defaultLng) || 100.5018];
-                map = window.tpMap.create(this.$refs.map, c[0], c[1], has ? 16 : 11);
-                if (!map) { return; }
-                if (has) { this.placeMarker(this.lat, this.lng); }
-                var self = this;
-                map.on('click', function (e) { self.setPoint(e.latlng.lat, e.latlng.lng); });
-                setTimeout(function () { self.refresh(); }, 300);
-            },
-
-            refresh: function () {
-                if (map) { map.invalidateSize(); }
-            },
-
-            placeMarker: function (lat, lng) {
-                if (!map) { return; }
-                var self = this;
-                if (!marker) {
-                    marker = window.tpMap.pin(map, lat, lng, cfg.kind || 'home', true);
-                    marker.on('dragend', function () {
-                        var p = marker.getLatLng();
-                        self.setPoint(p.lat, p.lng);
-                    });
-                } else {
-                    marker.setLatLng([lat, lng]);
-                }
-            },
-
-            setPoint: function (lat, lng, zoom) {
-                this.lat = Math.round(Number(lat) * 1e7) / 1e7;
-                this.lng = Math.round(Number(lng) * 1e7) / 1e7;
-                this.error = '';
-                this.placeMarker(this.lat, this.lng);
-                if (map && zoom) { map.setView([this.lat, this.lng], zoom); }
-                this.$dispatch('ts-pin', { id: cfg.id || null, lat: this.lat, lng: this.lng });
-            },
-
-            locate: function () {
-                var self = this;
-                this.locating = true;
-                this.error = '';
-                window.ts.geo().then(function (p) {
-                    self.setPoint(p.lat, p.lng, 17);
-                    if (p.accuracy && p.accuracy > 150) {
-                        self.error = 'ตำแหน่งคลาดเคลื่อนประมาณ ' + Math.round(p.accuracy) + ' ม. — ลากหมุดให้ตรงจุดได้';
-                    }
-                }).catch(function (e) {
-                    self.error = e.message;
-                }).finally(function () {
-                    self.locating = false;
-                });
-            }
-        };
-    };
-})();
-</script>
-@endpush
 @endonce
+@include('taladsod.partials.kit-js')
+

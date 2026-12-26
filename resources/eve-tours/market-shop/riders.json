@@ -1,0 +1,59 @@
+{
+  "id": "market-shop.riders",
+  "group": "market-shop",
+  "title": "ไรเดอร์ของร้านตลาดไทยพร้อม",
+  "summary": "ดูไรเดอร์คนโปรดและไรเดอร์ที่แบน เอาออกหรือเลิกแบนได้",
+  "pages": {
+    "web": [
+      "taladsod.seller.riders"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "ไรเดอร์ของร้าน",
+      "body": "หน้านี้เก็บรายชื่อไรเดอร์คนโปรดและไรเดอร์ที่ร้านแบนไว้ ใช้ตอนเรียกไรเดอร์มารับของจากหน้ารายละเอียดออเดอร์ค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "head",
+      "title": "ผลของรายชื่อ",
+      "body": "ไรเดอร์คนโปรดขึ้นก่อนตอนเลือกไรเดอร์ ไรเดอร์ที่แบนจะไม่ได้รับแจ้งและรับงานของร้านไม่ได้",
+      "target": {
+        "web": "shop.riders.head"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "favorites",
+      "title": "ไรเดอร์คนโปรด",
+      "body": "แสดงคะแนนและจำนวนงานที่ส่งสำเร็จ กด เอาออก เพื่อลบจากคนโปรด\nเพิ่มคนโปรดจากหน้านี้ไม่ได้ ให้เปิดออเดอร์ที่ส่งไรเดอร์ ก่อนกดสินค้าพร้อมส่ง เลือก เลือกไรเดอร์เอง แล้วแตะรูปหัวใจท้ายชื่อ",
+      "target": {
+        "web": "shop.riders.favorites"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "banned",
+      "title": "ไรเดอร์ที่แบน",
+      "body": "แสดงเหตุผลที่แบน กด เลิกแบน ถ้าต้องการให้กลับมารับงานของร้านได้ ระบบถามยืนยันก่อน การแบนทำจากรายชื่อตอนเลือกไรเดอร์เช่นกัน และแอดมินเห็นการแบนทุกครั้ง",
+      "target": {
+        "web": "shop.riders.banned"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    }
+  ]
+}

@@ -6,6 +6,7 @@ use App\Models\HoroscopeDailyPrediction;
 use App\Models\HoroscopeZodiacSign;
 use App\Services\Fortune\DailyArticleMirror;
 use App\Services\Fortune\DailyAstroBrief;
+use App\Services\Fortune\PersonaBreakDetector;
 use App\Services\Fortune\PlanetEphemeris;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Cache;
@@ -166,12 +167,15 @@ class HoroscopeDailyService
             // สร้าง prompt
             $prompt = $this->buildZodiacPrompt($zodiac, $date);
 
-            // เรียก AI
-            $result = $this->aiService->generateWithRetryAndFallback(
-                questions: [$prompt],
-                promptTemplate: null,
-                readingType: 'basic'
-            );
+            // เรียก AI — 🤖 (2026-11-07) งานที่ระบบสั่งเอง: คำสั่งต้องอยู่ system role (ดู withSystemAuthoredTask)
+            $result = $this->aiService
+                ->withSystemAuthoredTask()
+                ->generateWithRetryAndFallback(
+                    questions: [$prompt],
+                    promptTemplate: null,
+                    readingType: 'basic'
+                );
+            $this->assertInCharacter($result);
 
             // แยกคำทำนายจาก AI response
             $parsed = $this->parseAIPrediction($result['response'] ?? '');
@@ -257,11 +261,17 @@ class HoroscopeDailyService
             $brief = (new DailyAstroBrief)->build($birthDay, $date);
             $prompt = $this->buildBirthDayPromptFromBrief($brief);
 
-            $result = $this->aiService->generateWithRetryAndFallback(
-                questions: [$prompt],
-                promptTemplate: null,
-                readingType: 'basic'
-            );
+            // 🤖 (2026-11-07) withSystemAuthoredTask — พรอมต์ทั้งก้อนเป็นคำสั่งของระบบ ไม่ใช่คำถามลูกค้า
+            //    ส่งเป็น "คำถาม" เข้า template ของดูดวง 39฿ → Claude Haiku เห็นคำสั่งยาวในช่องผู้ใช้แล้วปฏิเสธบท
+            $result = $this->aiService
+                ->withConfigOverride(['key_wait_sec' => FortuneAIService::BATCH_KEY_WAIT_SEC])
+                ->withSystemAuthoredTask()
+                ->generateWithRetryAndFallback(
+                    questions: [$prompt],
+                    promptTemplate: null,
+                    readingType: 'basic'
+                );
+            $this->assertInCharacter($result);
 
             $parsed = $this->parseAIPrediction($result['response'] ?? '');
 
@@ -326,12 +336,46 @@ class HoroscopeDailyService
 
             return $prediction->fresh();
         } catch (\Exception $e) {
+            // 🪞🏁 (2026-10-31) เช็คเลนโพสก่อนทำเครื่องหมายว่าล้ม — แถวเดียวกันอาจถูก mirror ไปแล้ว
+            //    ระหว่างที่เรารอ AI เคสจริง 2026-10-31: วันศุกร์ mirror เสร็จ 00:01:10 แต่เลนแชท
+            //    เขียนทับเป็น failed พร้อมข้อความ error ตอน 00:01:15 ลูกค้าวันศุกร์จึงไม่ได้ดวงของวันนี้
+            //    จนรอบกู้ 00:20 ทั้งที่บทความเสร็จแล้ว
+            $lateAdopted = app(DailyArticleMirror::class)->adoptForDay($birthDay, $date);
+            if ($lateAdopted !== null) {
+                Log::warning('HoroscopeDaily: ยิง AI ล้มแต่เลนโพสมีบทความแล้ว → ใช้ของเลนโพส', [
+                    'birth_day' => $birthDay,
+                    'day_name' => DailyArticleMirror::dayName($birthDay),
+                    'target_date' => $date->toDateString(),
+                    'error' => $e->getMessage(),
+                ]);
+
+                $this->clearBirthDayCache($birthDay, $date);
+
+                return $lateAdopted;
+            }
+
             $prediction->update([
                 'status' => 'failed',
                 'overall_prediction_th' => 'เกิดข้อผิดพลาด: '.$e->getMessage(),
             ]);
 
             throw $e;
+        }
+    }
+
+    /**
+     * 🎭 (2026-11-07) คำปฏิเสธบทห้ามถูกบันทึกเป็นคำทำนาย — โยนให้ catch ทำเครื่องหมาย failed
+     *
+     * failed = รอบกู้ 00:20 ลองใหม่ และ DM ไม่หยิบไปส่ง (อ่านเฉพาะ status=generated)
+     *
+     * @throws \RuntimeException
+     */
+    protected function assertInCharacter(array $result): void
+    {
+        $reason = PersonaBreakDetector::reason((string) ($result['response'] ?? ''), strict: true);
+
+        if ($reason !== null) {
+            throw new \RuntimeException("AI ตอบหลุดบทแม่หมอ ({$reason}) — ไม่บันทึกเป็นคำทำนาย");
         }
     }
 
@@ -555,7 +599,7 @@ PROMPT;
      *
      * @return array ['overall', 'love', 'career', 'finance', 'health', 'scores' => [...]]
      */
-    protected function parseAIPrediction(string $response): array
+    public function parseAIPrediction(string $response): array
     {
         $result = [
             'overall' => null,

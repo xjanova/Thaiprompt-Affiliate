@@ -7,6 +7,7 @@ use App\Models\KycVerification;
 use App\Models\MlmCommission;
 use App\Models\Rider;
 use App\Models\RiderJob;
+use App\Models\ShopOrderCase;
 use App\Models\Ticket;
 use App\Models\VendorStore;
 use App\Support\SafeLog;
@@ -76,6 +77,11 @@ class ApprovalsSummaryController extends Controller
             'tickets' => $this->section('tickets', fn () => $this->box(
                 TicketsController::applyBucket(Ticket::query(), 'open'),
                 'COALESCE(last_reply_at, created_at)',
+                $now
+            )),
+            'shop_order_cases' => $this->section('shop_order_cases', fn () => $this->box(
+                ShopOrderCase::query()->awaitingDecision(),
+                'opened_at',
                 $now
             )),
             'mlm_commissions' => $this->section('mlm_commissions', fn () => $this->mlm($now)),

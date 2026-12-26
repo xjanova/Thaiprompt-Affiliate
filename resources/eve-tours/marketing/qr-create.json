@@ -1,0 +1,116 @@
+{
+  "id": "marketing.qr-create",
+  "group": "marketing",
+  "title": "สตูดิโอ QR",
+  "summary": "เลือกเนื้อหา แต่งแบบ ทำป้าย แล้วดาวน์โหลดหรือพิมพ์",
+  "pages": {
+    "web": [
+      "qr-barcode.index"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "สตูดิโอ QR",
+      "body": "หน้านี้ทำ QR และบาร์โค้ดไปใช้ได้ฟรี มี 3 ขั้น คือ เนื้อหา แต่งสวย และทำป้าย น้อง Eve จะพาดูทีละส่วนค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "type",
+      "title": "เลือกชนิด",
+      "body": "QR Code ใช้กับลิงก์ สินค้า WiFi หรือนามบัตร ส่วน บาร์โค้ด ใช้กับรหัสสินค้าหน้าร้าน",
+      "target": {
+        "web": "marketing.qr.type"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "steps",
+      "title": "3 ขั้นตอน",
+      "body": "กดชื่อขั้นเพื่อข้ามไปมาได้ ข้อมูลที่กรอกไว้ไม่หาย ขั้นแต่งสวยมีแบบสำเร็จรูป สี และโลโก้ ขั้นทำป้ายมีกรอบ โปสเตอร์ และป้ายราคา",
+      "target": {
+        "web": "marketing.qr.steps"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "kinds",
+      "title": "สแกนแล้วได้อะไร",
+      "body": "กดเลือกหนึ่งอย่าง เจ้าของร้านเลือก สินค้าในร้าน แล้วกดสินค้า ระบบใส่ลิงก์ ชื่อ ราคา และรูปให้เอง\nถ้าใช้ลิงก์เว็บ ให้วางลิงก์เต็มที่ขึ้นต้นด้วย https://",
+      "target": {
+        "web": "marketing.qr.kinds"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "barcode",
+      "title": "กรอกรหัสบาร์โค้ด",
+      "body": "เลือกรูปแบบแล้วกรอกรหัส ถ้าใช้ในร้านตัวเองเลือก CODE 128 รหัส EAN และ UPC ต้องกรอกตัวเลขให้ครบหลัก ระบบเติมหลักตรวจสอบให้",
+      "target": {
+        "web": "marketing.qr.barcode"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "preview",
+      "title": "ดูตัวอย่าง",
+      "body": "ภาพเปลี่ยนทันทีที่คุณแก้ ป้ายใต้ภาพบอกว่าสแกนง่ายหรือยาก และควรพิมพ์กว้างอย่างน้อยกี่เซนติเมตร ถ้าขึ้นว่าสแกนยาก ให้ใช้สีเข้มบนพื้นอ่อน",
+      "target": {
+        "web": "marketing.qr.preview"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "download",
+      "title": "ดาวน์โหลดหรือพิมพ์",
+      "body": "PNG เหมาะกับส่งแชทและโพสต์ SVG เหมาะกับโรงพิมพ์ ปุ่ม พิมพ์ จัดหลายดวงลงกระดาษ A4 ให้",
+      "target": {
+        "web": "marketing.qr.download"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "save",
+      "title": "เก็บเข้าคลัง",
+      "body": "ตั้งชื่อแล้วกดเก็บ กลับมาแก้หรือโหลดใหม่ได้ที่ คลัง QR ของฉัน ถ้าเลือกลิงก์ติดตาม จะดูยอดสแกนและเปลี่ยนปลายทางทีหลังได้",
+      "target": {
+        "web": "marketing.qr.save"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "test",
+      "title": "ลองสแกนก่อนใช้",
+      "body": "ก่อนพิมพ์จำนวนมากหรือแจก ให้ใช้มือถืออีกเครื่องสแกนดูว่าเปิดถูกหน้า",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    }
+  ]
+}

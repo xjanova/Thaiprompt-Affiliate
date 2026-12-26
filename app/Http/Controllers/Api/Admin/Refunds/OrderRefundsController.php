@@ -105,7 +105,7 @@ class OrderRefundsController extends Controller
     }
 
     /**
-     * POST /api/admin/refunds/requests/{id}/approve  body: { lines?, all_remaining?, extra_amount?, refund_delivery?, note? }
+     * POST /api/admin/refunds/requests/{id}/approve  body: { lines?, all_remaining?, extra_amount?, refund_delivery?, restock?, note? }
      */
     public function approve(Request $request, int $id): JsonResponse
     {
@@ -121,6 +121,7 @@ class OrderRefundsController extends Controller
                 'all_remaining' => $data['all_remaining'] ?? null,
                 'extra_amount' => $data['extra_amount'] ?? null,
                 'refund_delivery' => $data['refund_delivery'] ?? null,
+                'restock' => $data['restock'] ?? null,
                 'note' => $data['note'] ?? null,
             ], fn ($v) => $v !== null));
 
@@ -165,7 +166,7 @@ class OrderRefundsController extends Controller
 
     /**
      * POST /api/admin/refunds/orders/{channel}/{orderId}
-     * body: { lines: [{item_id, quantity}], all_remaining?, extra_amount?, refund_delivery?, reason, idempotency_key }
+     * body: { lines: [{item_id, quantity}], all_remaining?, extra_amount?, refund_delivery?, restock?, reason, idempotency_key }
      */
     public function refund(Request $request, string $channel, int $orderId): JsonResponse
     {
@@ -213,6 +214,7 @@ class OrderRefundsController extends Controller
             'all_remaining' => 'nullable|boolean',
             'extra_amount' => 'nullable|numeric|min:0',
             'refund_delivery' => 'nullable|boolean',
+            'restock' => 'nullable|boolean',
             'reason' => ($requireReason ? 'required' : 'nullable').'|string|min:3|max:500',
             'note' => 'nullable|string|max:1000',
             'idempotency_key' => 'nullable|string|max:100|regex:/^[A-Za-z0-9_\-:.]+$/',

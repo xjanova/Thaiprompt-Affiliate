@@ -40,24 +40,24 @@
     </x-seller-v4.header>
 
     {{-- ── สรุปค่าธรรมเนียมของร้าน ─────────────────────────── --}}
-    <div class="sv4-stats">
+    <div class="sv4-stats" data-tour="shop.pricing.fees">
         <div class="tp-card" style="padding:16px 17px;">
             <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
                 <span style="font-size:12px; color:var(--ink2); font-weight:700;">🔒 ค่า GP ของร้าน</span>
                 @if($gpPromoActive)
-                    <span class="sv4-pill" style="{{ SellerUi::pill(SellerUi::OK) }}">🎉 ฟรี GP ช่วงเปิดตัว</span>
+                    <span class="sv4-pill" style="{{ SellerUi::pill(SellerUi::OK) }}">🎉 ฟรีค่า GP</span>
                 @endif
             </div>
             <div class="tp-num" style="font-size:24px; font-weight:800; margin-top:6px; color:{{ ($gpInfo['rate'] ?? 0) > 0 ? 'var(--ink)' : SellerUi::OK }};" x-text="gpText || @js($gpRateText)">{{ $gpRateText }}</div>
             <div class="sv4-hint" style="margin-top:2px;" x-text="gpLabel || @js($gpInfo['label_th'] ?? '')">{{ $gpInfo['label_th'] ?? '' }}</div>
-            @if($gpPromoActive && $gpPromoEndsAt)
-                <div class="sv4-hint">โปรฯ ถึงวันที่ {{ $gpPromoEndsAt->format('d/m/Y') }}</div>
+            @if($gpState['free'] || $gpState['pending'])
+                <div class="sv4-hint">{{ $gpState['note'] }}</div>
             @endif
         </div>
         <div class="tp-card" style="padding:16px 17px;">
-            <span style="font-size:12px; color:var(--ink2); font-weight:700;">🧾 VAT ของร้าน</span>
-            <div style="font-size:17px; font-weight:800; margin-top:8px;">{{ $vatRegistered ? 'จดทะเบียน VAT' : 'ไม่ได้จด VAT' }}</div>
-            <div class="sv4-hint">{{ $vatRegistered ? 'ถอด VAT 7/107 ออกจากยอดขาย' : 'ไม่หัก VAT' }} · <a href="{{ route('seller.store.settings') }}#tax" class="sv4-link">ตั้งค่า</a></div>
+            <span style="font-size:12px; color:var(--ink2); font-weight:700;">🧾 ภาษีของร้าน</span>
+            <div style="font-size:15px; font-weight:800; margin-top:8px;">{{ $vatNote['title'] }}</div>
+            <div class="sv4-hint">{{ $vatNote['note'] }} · <a href="{{ route('seller.store.settings') }}#tax" class="sv4-link">ตั้งค่า</a></div>
         </div>
         <div class="tp-card" style="padding:16px 17px;">
             <span style="font-size:12px; color:var(--ink2); font-weight:700;">⚖️ ราคาคุ้มทุน</span>
@@ -78,7 +78,7 @@
               @submit.prevent="runPlan(true)">
             <div class="sv4-h2">🧾 ข้อมูลสินค้า</div>
 
-            <div>
+            <div data-tour="shop.pricing.product">
                 <label for="pp_product" class="sv4-label">เลือกสินค้า (ไม่บังคับ)</label>
                 <select id="pp_product" class="tp-input" x-model="productId" @change="pickProduct()">
                     <option value="">— วางแผนสินค้าใหม่ —</option>
@@ -90,28 +90,28 @@
             </div>
 
             <div class="sv4-grid" style="grid-template-columns:repeat(auto-fit, minmax(140px, 1fr));">
-                <div>
+                <div data-tour="shop.pricing.cost">
                     <label for="pp_cost" class="sv4-label">ต้นทุนต่อชิ้น (บาท) <span class="req">*</span></label>
                     <input id="pp_cost" type="number" min="0" step="0.01" inputmode="decimal" class="tp-input tp-num" x-model="cost" placeholder="เช่น 120">
                 </div>
-                <div>
+                <div data-tour="shop.pricing.competitor">
                     <label for="pp_competitor" class="sv4-label">ราคาคู่แข่ง (บาท)</label>
                     <input id="pp_competitor" type="number" min="0" step="0.01" inputmode="decimal" class="tp-input tp-num" x-model="competitor" placeholder="ไม่บังคับ">
                 </div>
             </div>
 
-            <div>
+            <div data-tour="shop.pricing.margin">
                 <label for="pp_margin" class="sv4-label">เป้ากำไร (% ของราคาขาย): <span class="tp-num" style="color:var(--deep1);" x-text="margin + '%'"></span></label>
                 <input id="pp_margin" type="range" min="0" max="90" step="1" class="tp-range" x-model="margin">
                 <div class="sv4-hint">ตัวอย่าง 20% = ขาย 100 บาท เหลือกำไร 20 บาท หลังหักต้นทุนและค่าธรรมเนียม</div>
             </div>
 
-            <div>
+            <div data-tour="shop.pricing.volume">
                 <label for="pp_volume" class="sv4-label">ยอดขายที่คาดต่อเดือน (ชิ้น)</label>
                 <input id="pp_volume" type="number" min="0" step="1" inputmode="numeric" class="tp-input tp-num" x-model="volume" placeholder="ไม่บังคับ — ใช้ประมาณกำไรรายเดือน">
             </div>
 
-            <div>
+            <div data-tour="shop.pricing.delivery">
                 <span class="sv4-label">วิธีจัดส่ง</span>
                 <div style="display:grid; grid-template-columns:repeat(3, 1fr); gap:8px;">
                     <template x-for="opt in deliveryOptions" :key="opt.key">
@@ -131,7 +131,7 @@
                 </div>
             </div>
 
-            <label class="sv4-well" style="display:flex; align-items:center; gap:12px; cursor:pointer;">
+            <label class="sv4-well" style="display:flex; align-items:center; gap:12px; cursor:pointer;" data-tour="shop.pricing.referral">
                 <span class="sv4-switch"><input type="checkbox" x-model="referralPool"><span></span></span>
                 <span style="min-width:0;">
                     <span style="font-weight:800; font-size:13px;">รวมค่าแนะนำสินค้า</span>
@@ -140,7 +140,7 @@
                 </span>
             </label>
 
-            <details class="sv4-details sv4-well">
+            <details class="sv4-details sv4-well" data-tour="shop.pricing.more">
                 <summary><span style="font-weight:800; font-size:13px;">⚙️ ตัวเลือกเพิ่มเติม</span><i class="fas fa-chevron-down sv4-chev"></i></summary>
                 <div style="display:flex; flex-direction:column; gap:12px; margin-top:12px;">
                     <div>
@@ -155,7 +155,7 @@
                 </div>
             </details>
 
-            <button type="submit" class="tp-btn tp-btn-primary sv4-btn-block" style="height:46px; font-size:14px;" :disabled="loading">
+            <button type="submit" class="tp-btn tp-btn-primary sv4-btn-block" style="height:46px; font-size:14px;" :disabled="loading" data-tour="shop.pricing.run">
                 <span x-show="!loading">✨ วางแผนราคา</span>
                 <span x-show="loading" x-cloak>กำลังคำนวณ…</span>
             </button>
@@ -184,12 +184,12 @@
                     </template>
 
                     {{-- คำแนะนำหลัก --}}
-                    <div class="sv4-note" style="--c:var(--accent1); font-size:13px;">
+                    <div class="sv4-note" style="--c:var(--accent1); font-size:13px;" data-tour="shop.pricing.recommend">
                         <b>🏆 แนะนำ: <span x-text="recommendedName()"></span></b> — <span x-text="result.recommended_reason_th"></span>
                     </div>
 
                     {{-- การ์ด 3 กลยุทธ์ --}}
-                    <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(210px, 1fr)); gap:16px; padding-top:8px;">
+                    <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(210px, 1fr)); gap:16px; padding-top:8px;" data-tour="shop.pricing.strategies">
                         <template x-for="s in result.strategies" :key="s.key">
                             <div class="tp-card pp-card" :class="s.key === result.recommended && 'is-rec'">
                                 <span class="sv4-pill tp-pill-gold pp-rec-badge" x-show="s.key === result.recommended" style="color:var(--tp-on-accent, #fff);">⭐ แนะนำ</span>
@@ -230,7 +230,7 @@
                     </div>
 
                     {{-- ตารางเทียบการแบ่งเงินเต็ม --}}
-                    <div class="tp-card" style="padding:0; overflow:hidden;">
+                    <div class="tp-card" style="padding:0; overflow:hidden;" data-tour="shop.pricing.breakdown">
                         <div style="padding:16px 20px;">
                             <div class="sv4-h2">📊 เทียบการแบ่งเงินต่อ 1 ชิ้น</div>
                             <div class="sv4-sub">ทุกบรรทัดคำนวณด้วย PricingEngine ชุดเดียวกับตอนโอนเงินให้ร้าน</div>
@@ -304,7 +304,7 @@
                         <div class="tp-card" style="padding:0; overflow:hidden;">
                             <div style="padding:16px 20px;">
                                 <div class="sv4-h2">📦 กำไรที่ราคาสมดุล ถ้าใช้แพ็กเกจร้านอื่น</div>
-                                <div class="sv4-sub">{{ $gpPromoActive ? 'ตอนนี้ไม่เก็บ GP (โปรฯ เปิดตัว) — ตารางนี้คืออัตราหลังหมดโปรฯ ใช้ประกอบการตัดสินใจ' : 'เทียบกำไรต่อชิ้นกับค่าแพ็กเกจก่อนเปลี่ยน' }}</div>
+                                <div class="sv4-sub">{{ $gpPromoActive ? 'ตอนนี้ร้านฟรีค่า GP — ตารางนี้คืออัตราหลังหมดช่วงฟรี ใช้ประกอบการตัดสินใจ' : 'เทียบกำไรต่อชิ้นกับค่าแพ็กเกจก่อนเปลี่ยน' }}</div>
                             </div>
                             <div class="sv4-table-wrap">
                                 <table class="sv4-table pp-cmp">
@@ -328,7 +328,7 @@
 
                     {{-- คำแนะนำภาษาไทย --}}
                     <template x-if="result.recommendations && result.recommendations.length">
-                        <div class="tp-card" style="padding:20px;">
+                        <div class="tp-card" style="padding:20px;" data-tour="shop.pricing.tips">
                             <div class="sv4-h2">💬 คำแนะนำสำหรับร้านคุณ</div>
                             <ol style="margin:12px 0 0; padding-left:20px; display:flex; flex-direction:column; gap:8px; font-size:13px; line-height:1.65;">
                                 <template x-for="(tip, i) in result.recommendations" :key="i">
@@ -341,7 +341,7 @@
             </template>
 
             {{-- สูตรคำนวณ (พับได้) --}}
-            <details class="tp-card sv4-details" style="padding:18px 20px;">
+            <details class="tp-card sv4-details" style="padding:18px 20px;" data-tour="shop.pricing.formula">
                 <summary><span class="sv4-h2">📐 ระบบคิดเงินอย่างไร (สูตรคำนวณ)</span><i class="fas fa-chevron-down sv4-chev"></i></summary>
                 <ol style="margin:14px 0 0; padding-left:0; list-style:none; display:flex; flex-direction:column; gap:8px; font-size:13px; line-height:1.65;">
                     @foreach($formulaSteps as $step)
@@ -446,7 +446,7 @@ function pricingPlanner(cfg) {
             return [
                 { key: 'price', label: 'ราคาขาย', strong: true, value: (s) => s.price !== null ? fmtMoney(s.price) : '—' },
                 { key: 'gp', label: 'ค่า GP แพลตฟอร์ม', value: (s) => neg(b(s, 'gp_amount')), style: bad },
-                { key: 'vat', label: 'VAT (7/107)', value: (s) => neg(b(s, 'vat_amount')), style: bad },
+                { key: 'vat', label: 'VAT ที่หักจากร้าน', value: (s) => neg(b(s, 'vat_amount')), style: bad },
                 { key: 'pool', label: 'ค่าแนะนำสินค้า', value: (s) => neg(b(s, 'referral_pool_amount')), style: bad },
                 { key: 'fee', label: 'ค่าธรรมเนียมรับชำระ', value: (s) => neg(b(s, 'payment_fee')), style: bad },
                 { key: 'net', label: 'ร้านได้รับสุทธิ', strong: true, value: (s) => s.seller_net_per_unit !== null ? fmtMoney(s.seller_net_per_unit) : '—' },

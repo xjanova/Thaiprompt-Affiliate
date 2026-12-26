@@ -145,10 +145,10 @@ class FreshMarketRiderPartialRefundTest extends TestCase
 
         $refund = $this->refundLines($order, [[$this->itemId($order, 0), 1]], ['refund_delivery' => true]);
 
-        $this->assertEqualsWithDelta(100.0 + $deliveryFee, (float) $refund->total_amount, 0.001);
+        $this->assertEqualsWithDelta(110.0 + $deliveryFee, (float) $refund->total_amount, 0.001);
         $this->assertEqualsWithDelta($deliveryFee, (float) $refund->delivery_amount, 0.001);
         $this->assertEqualsWithDelta($deliveryFee, (float) $refund->platform_borne, 0.001);
-        $this->assertEqualsWithDelta($buyerBefore + 100.0 + $deliveryFee, $this->balanceOf($this->buyer), 0.001);
+        $this->assertEqualsWithDelta($buyerBefore + 110.0 + $deliveryFee, $this->balanceOf($this->buyer), 0.001);
         $this->assertEqualsWithDelta($feeBefore - $deliveryFee, $this->fee(), 0.001, 'แพลตฟอร์มรับภาระค่าส่ง');
         $this->assertEqualsWithDelta($riderGot, $this->riderCredits($job), 0.001, 'ไม่เรียกค่าส่งคืนจากไรเดอร์');
         $this->assertSame(1, WalletTransaction::where('reference_type', FreshMarketRefundService::REF_REFUND_DELIVERY)->count());
@@ -162,15 +162,15 @@ class FreshMarketRiderPartialRefundTest extends TestCase
         }
 
         $this->complete($order);
-        $this->assertSame(90.0, $this->balanceOf($this->sellerUser));
+        $this->assertSame(100.0, $this->balanceOf($this->sellerUser), 'ราคาร้าน 100 (GP บวกบนราคาร้าน)');
         $this->assertBooks();
     }
 
     public function test_rider_bonus_shortfall_is_charged_once_even_when_the_order_is_cancelled_later(): void
     {
         $this->seller->update(['rider_bonus' => 100]);
-        $listing = $this->makeListing(50);
-        $order = $this->riderOrder($listing, 3); // 150 · GP 15 · ร้าน 135 · โบนัสไรเดอร์ 100
+        $listing = $this->makeListing(45); // ราคาร้าน 45 → ลูกค้าจ่าย 49.50 (GP 4.50)
+        $order = $this->riderOrder($listing, 3); // 148.50 · GP 13.50 · ร้าน 135 · โบนัสไรเดอร์ 100
         $this->assertEqualsWithDelta(100.0, (float) $order->rider_bonus_amount, 0.001);
         $this->deliveredByRider($order);
 
@@ -180,20 +180,20 @@ class FreshMarketRiderPartialRefundTest extends TestCase
         $this->assertEqualsWithDelta(10.0, (float) $refund->seller_debt, 0.001);
         $this->assertEqualsWithDelta(100.0, (float) $order->fresh()->seller_earning, 0.001, 'เงินพักร้านไม่ต่ำกว่าต้นทุนไรเดอร์');
 
-        // แอดมินยกเลิกจาก "ส่งถึงแล้ว" → คืนผู้ซื้อส่วนที่เหลือ 100 · เรียกต้นทุนไรเดอร์จากร้านแค่ 100 − 10 = 90 (ไม่หักซ้ำ)
+        // แอดมินยกเลิกจาก "ส่งถึงแล้ว" → คืนผู้ซื้อส่วนที่เหลือ 99 · เรียกต้นทุนไรเดอร์จากร้านแค่ 100 − 10 = 90 (ไม่หักซ้ำ)
         $this->market->cancelOrder($order->fresh(), 'ลูกค้าไม่รับของ', 'admin', $this->admin);
 
         $this->assertSame(1000.0 - (float) $order->delivery_fee, $this->balanceOf($this->buyer));
         $sellerDebts = round((float) WalletDebt::where('user_id', $this->sellerUser->id)->where('status', 'active')->sum('remaining_amount'), 2);
         $this->assertEqualsWithDelta(100.0, $sellerDebts, 0.001, 'ร้านรับภาระโบนัสไรเดอร์ครั้งเดียว = 100');
-        $this->assertEqualsWithDelta(150.0, (float) $order->fresh()->refunded_amount, 0.001);
+        $this->assertEqualsWithDelta(148.5, (float) $order->fresh()->refunded_amount, 0.001);
         $this->assertBooks();
     }
 
     public function test_rider_bonus_shortfall_then_completion_pays_seller_nothing_and_gp_on_the_rest(): void
     {
         $this->seller->update(['rider_bonus' => 100]);
-        $listing = $this->makeListing(50);
+        $listing = $this->makeListing(45); // ราคาร้าน 45 → ลูกค้าจ่าย 49.50 (GP 4.50)
         $order = $this->riderOrder($listing, 3);
         $this->deliveredByRider($order);
 
@@ -202,7 +202,7 @@ class FreshMarketRiderPartialRefundTest extends TestCase
         $this->complete($order);
 
         $this->assertSame(0.0, $this->balanceOf($this->sellerUser));
-        $this->assertEqualsWithDelta($feeBefore + 10.0, $this->fee(), 0.001, 'GP เหลือ 15 − 5 = 10');
+        $this->assertEqualsWithDelta($feeBefore + 9.0, $this->fee(), 0.001, 'GP เหลือ 13.50 − 4.50 = 9');
         $this->assertBooks();
     }
 
@@ -212,7 +212,7 @@ class FreshMarketRiderPartialRefundTest extends TestCase
         Wallet::where('user_id', $this->sellerUser->id)->update(['balance' => 50]);
         $this->initialMoney = $this->totalMoney();
 
-        $listing = $this->makeListing(50);
+        $listing = $this->makeListing(45); // ราคาร้าน 45 → ลูกค้าจ่าย 49.50 (GP 4.50)
         $order = $this->riderOrder($listing, 3);
         $this->market->applyAction($order, 'accept', 'seller', $this->sellerUser);
 

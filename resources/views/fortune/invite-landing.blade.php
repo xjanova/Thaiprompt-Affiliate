@@ -15,13 +15,10 @@
 
     <link rel="preconnect" href="https://fonts.bunny.net">
     <link href="https://fonts.bunny.net/css?family=figtree:400,500,600,700&display=swap" rel="stylesheet" />
-    <script src="https://cdn.tailwindcss.com"></script>
+    @vite('resources/css/app.css')
     <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
 
     <script>
-        tailwind.config = {
-            darkMode: 'class',
-        }
         if (localStorage.getItem('theme') === 'dark' || (!localStorage.getItem('theme') && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
             document.documentElement.classList.add('dark');
         }
@@ -261,7 +258,7 @@
                                 <span>💡</span> ตัวอย่าง
                             </h3>
                             <p class="text-xs text-purple-700 dark:text-purple-300 leading-relaxed">
-                                ถ้าคุณเชิญเพื่อน 10 คน แต่ละคนดูดวงเดือนละ 2 ครั้ง
+                                ถ้าคุณเชิญเพื่อน 10 คน แต่ละคนดูดวง{{ $commissionInfo['example_price'] ? ' (ราคา '.number_format($commissionInfo['example_price'], 0).' บาท) ' : '' }}เดือนละ 2 ครั้ง
                                 @if($commissionInfo['level1'])
                                     <br>→ รายได้ Level 1: <span class="font-bold">{{ $commissionInfo['level1_display'] }} x 10 x 2 = {{ number_format(($commissionInfo['level1'] ?? 0) * 10 * 2, 0) }} บาท/เดือน</span>
                                 @endif

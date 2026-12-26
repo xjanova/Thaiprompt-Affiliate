@@ -1,0 +1,83 @@
+{
+  "id": "wallet.topup-status",
+  "group": "wallet",
+  "title": "สถานะการเติมเงิน",
+  "summary": "ดูว่าเงินที่เติมเข้ากระเป๋าแล้วหรือยัง และต้องทำอะไรต่อ",
+  "pages": {
+    "web": [
+      "user.wallet.topup.status"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "สถานะการเติมเงิน",
+      "body": "หน้านี้บอกว่ารายการเติมเงินของคุณถึงขั้นไหนแล้วค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "state",
+      "title": "สถานะตอนนี้",
+      "body": "ชำระเงินสำเร็จ: เงินเข้ากระเป๋าแล้ว\nรอการชำระเงิน หรือ รอรับยอดโอน: ยังไม่ได้รับเงิน\nกำลังตรวจสอบการชำระ หรือ กำลังตรวจสลิปอัตโนมัติ: รอสักครู่ หน้านี้เปลี่ยนเอง\nรอแอดมินตรวจสลิป: ไม่ต้องส่งซ้ำ รอผลตรวจ\nรายการหมดอายุ: ถ้ายังไม่โอนให้สร้างรายการใหม่ ถ้าโอนแล้วให้แจ้งฝ่ายสนับสนุน",
+      "target": {
+        "web": "wallet.topup-status.state"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "bank",
+      "title": "บัญชีที่ต้องโอนเข้า",
+      "body": "กด คัดลอกเลขบัญชี และ คัดลอกยอด แล้วโอนจากแอปธนาคาร โอนให้ตรงทุกสตางค์ก่อนเวลาหมด ยอดไม่ตรงระบบจะจับคู่ไม่ได้\nโอนแล้วเงินไม่เข้า ให้แนบสลิปที่ช่องถัดลงไป",
+      "target": {
+        "web": "wallet.topup-status.bank"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "detail",
+      "title": "รายละเอียดรายการ",
+      "body": "ยอดที่ชำระคือเงินที่ต้องโอน เข้ากระเป๋าคือเงินที่จะได้ใช้ ถ้าเป็นบิลแนบสลิปจะมีบรรทัด ผลตรวจสลิป บอกเหตุผล",
+      "target": {
+        "web": "wallet.topup-status.detail"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "actions",
+      "title": "ปุ่มด้านล่าง",
+      "body": "ชำระเงินต่อ: กลับไปเลือกช่องทางของรายการเดิม\nสร้างรายการใหม่: ใช้เมื่อหมดอายุหรือไม่สำเร็จ\nกระเป๋าเงิน: กลับไปดูยอดเงิน\nปุ่มที่เห็นขึ้นกับสถานะ",
+      "target": {
+        "web": "wallet.topup-status.actions"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "help",
+      "title": "ยอดยังไม่เข้า",
+      "body": "ทำตามข้อในกล่องนี้ ถ้าต้องแจ้งฝ่ายสนับสนุน ให้เตรียมรหัสรายการและสลิปไว้",
+      "target": {
+        "web": "wallet.topup-status.help"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    }
+  ]
+}

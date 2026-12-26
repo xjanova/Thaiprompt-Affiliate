@@ -110,6 +110,8 @@ class MlmPvService
             'previous_balance' => $previousBalance,
             'new_balance' => $newBalance,
             'attributed_leg' => $attributedLeg,
+            // F11/M6: ใครได้ PV ขา binary จากออเดอร์นี้ — MlmBinaryService เติมให้ตอนลงขา ([] = ไม่มีใครได้)
+            'binary_leg_credits' => [],
             'description' => 'PV from Order #'.$order->id,
         ]);
     }
@@ -132,6 +134,12 @@ class MlmPvService
         DB::beginTransaction();
 
         try {
+            // 🔒 ล็อกแถวสมาชิกแล้วอ่านยอดล่าสุด → ปรับ PV พร้อมกันไม่ทำให้ previous/new_balance เพี้ยน
+            $locked = MlmMember::whereKey($member->id)->lockForUpdate()->first();
+            if ($locked) {
+                $member->setRawAttributes($locked->getAttributes(), true);
+            }
+
             $previousBalance = $member->total_pv;
             $newBalance = $previousBalance + $pvAmount;
 

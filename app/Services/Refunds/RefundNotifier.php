@@ -46,12 +46,16 @@ class RefundNotifier
             $this->send((int) $refund->buyer_id, self::TYPE_REFUNDED, 'คืนเงินคำสั่งซื้อแล้ว', $message, $data, '/user/wallet');
         }
 
+        // แพลตฟอร์มออกเงินชดเชยเองล้วน ๆ = ร้านไม่ได้ถูกหักอะไร
+        $shopUntouched = (float) $refund->items_amount <= 0 && $refund->extra_funded_by === OrderRefund::PAYER_PLATFORM;
+        $shopNote = $shopUntouched ? 'แพลตฟอร์มเป็นผู้ออกเงิน รายได้ร้านไม่ถูกหัก' : 'รายได้ร้านจากรายการที่คืนถูกหักตามสัดส่วนแล้ว';
+
         foreach (array_unique(array_filter($sellerUserIds)) as $sellerId) {
             $this->send(
                 (int) $sellerId,
                 self::TYPE_REFUNDED,
                 'มีการคืนเงินให้ลูกค้า',
-                "คำสั่งซื้อ #{$order} คืนเงินลูกค้า ฿{$amount} — รายได้ร้านจากรายการที่คืนถูกหักตามสัดส่วนแล้ว",
+                "คำสั่งซื้อ #{$order} คืนเงินลูกค้า ฿{$amount} — {$shopNote}",
                 $data
             );
         }

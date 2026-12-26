@@ -1,290 +1,252 @@
-@extends('layouts.admin-v3')
+{{--
+    กรอบอวาต้าร์ประจำยศ — ธีม V4 (2026-12-18 ยกจาก v3)
+    ข้อมูล: RankController::avatarFrames ส่ง $ranks (เรียงตามลำดับยศ)
+    อัปโหลด POST admin.ranks.upload-frame (avatar_frame, frame_animation) · ลบ DELETE admin.ranks.delete-frame
+    เปลี่ยนการเคลื่อนไหว POST admin.ranks.update-animation (JSON frame_animation)
+    สิ่งที่เปลี่ยน:
+      - เปลี่ยนการเคลื่อนไหวแล้วไม่ต้อง alert + โหลดหน้าใหม่ → แจ้งด้วย toast และเปลี่ยนตัวอย่างในหน้าทันที
+        ส่งไม่สำเร็จ → แจ้งเป็นภาษาไทยและคืนค่าเดิมในช่องเลือก (เดิมเงียบ หรือ alert ข้อความเดียวทุกกรณี)
+      - ฟอร์มอัปโหลดเลือกการเคลื่อนไหวเดิมของยศไว้ให้ (เดิมเริ่มที่ "ไม่มี" ทุกครั้ง อัปโหลดแล้วการเคลื่อนไหวหาย)
+      - อัปโหลดไม่ผ่าน (ไฟล์ผิดชนิด/ใหญ่เกิน) → แสดงข้อผิดพลาดในการ์ดของยศนั้น (เดิมไม่แสดง)
+      - ยศลำดับที่ไม่มีกรอบสำเร็จรูป (มีแค่ 1–8) และยังไม่ได้อัปโหลด → แสดงข้อความแทน ไม่ให้ทั้งหน้าพัง
+    คำศัพท์: "ยศ" = Rank (ไม่ใช่ "ระดับสมาชิก")
+--}}
+@extends('layouts.admin-v4')
 
-@section('title', 'จัดการกรอบอวาต้าร์')
+@section('own-errors', '1')
+
+@section('title', 'กรอบอวาต้าร์ประจำยศ')
+
+@php
+    $animations = [
+        'none' => 'ไม่เคลื่อนไหว',
+        'pulse' => 'เต้นเป็นจังหวะ (Pulse)',
+        'glow' => 'เรืองแสง (Glow)',
+        'sparkle' => 'วิบวับ (Sparkle)',
+        'rotate' => 'หมุน (Rotate)',
+    ];
+    $uploadFailedRank = (int) old('_rank', 0);
+    // แสดงตัวอย่างได้เมื่อมีกรอบที่อัปโหลด หรือมีกรอบสำเร็จรูปของลำดับนั้น (components/rank-avatar-frames/level-N)
+    $canPreview = fn ($rank) => $rank->hasCustomFrame() || view()->exists('components.rank-avatar-frames.level-'.(int) $rank->level);
+@endphp
 
 @section('content')
-{{--
-/**
- * Admin Avatar Frames Management
- *
- * จัดการกรอบอวาต้าร์สำหรับแต่ละ Rank
- * - อัพโหลด custom frame (PNG, SVG, WebP)
- * - เลือก animation type
- * - Preview ตัวอย่างกรอบ
- *
- * @version 1.0.0
- * @date 2025-11-26
- */
---}}
+<div class="min-w-0 space-y-4 md:space-y-5">
+    <x-royal.page-header title="กรอบอวาต้าร์ประจำยศ" icon="fa-image-portrait" class="!mb-0" sub="กรอบรอบรูปโปรไฟล์ของสมาชิกตามยศที่ถือ — ยศที่ไม่ได้อัปโหลดกรอบเองจะใช้กรอบสำเร็จรูปของระบบ" :back="route('admin.ranks.index')" />
 
-<div class="space-y-6">
-    {{-- Header --}}
-    <div class="bg-gradient-to-r from-purple-600 via-pink-600 to-indigo-600 rounded-2xl shadow-2xl p-8 text-white relative overflow-hidden">
-        <div class="absolute top-0 right-0 -mt-4 -mr-4 w-40 h-40 bg-white/10 rounded-full"></div>
-        <div class="absolute bottom-0 left-0 -mb-4 -ml-4 w-32 h-32 bg-white/10 rounded-full"></div>
-        <div class="relative z-10 flex items-center justify-between">
-            <div>
-                <div class="flex items-center gap-3 mb-2">
-                    <i class="fas fa-portrait text-4xl"></i>
-                    <h1 class="text-3xl font-bold">จัดการกรอบอวาต้าร์</h1>
-                </div>
-                <p class="text-purple-100">อัพโหลดกรอบ Avatar พิเศษสำหรับแต่ละระดับ Rank</p>
-            </div>
-            <a href="{{ route('admin.ranks.index') }}"
-               class="px-6 py-3 bg-white/20 backdrop-blur-lg rounded-xl hover:bg-white/30 transition flex items-center gap-2">
-                <i class="fas fa-arrow-left"></i>
-                <span>กลับไปหน้า Ranks</span>
-            </a>
+    @if($errors->any() && ! $uploadFailedRank)
+        <div class="tr-alert is-danger" role="alert"><i class="fas fa-circle-exclamation"></i><ul>@foreach($errors->all() as $message)<li>{{ $message }}</li>@endforeach</ul></div>
+    @endif
+
+    <div class="tr-alert is-warning">
+        <i class="fas fa-circle-info"></i>
+        <div>
+            <b>คำแนะนำไฟล์กรอบ</b>
+            <ul>
+                <li>ไฟล์ PNG, SVG หรือ WebP ขนาดไม่เกิน 2MB — พื้นหลังโปร่งใสเพื่อให้เห็นรูปโปรไฟล์ตรงกลาง</li>
+                <li>สี่เหลี่ยมจัตุรัส (1:1) อย่างน้อย 200×200 พิกเซล</li>
+                <li>การเคลื่อนไหวมีผลกับกรอบที่อัปโหลดเท่านั้น — กรอบสำเร็จรูปมีลูกเล่นของตัวเองอยู่แล้ว</li>
+            </ul>
         </div>
     </div>
 
-    {{-- Info Alert --}}
-    <div class="bg-blue-50 dark:bg-blue-900/30 border border-blue-200 dark:border-blue-800 rounded-xl p-4">
-        <div class="flex items-start gap-3">
-            <i class="fas fa-info-circle text-blue-500 text-xl mt-0.5"></i>
-            <div>
-                <h3 class="font-semibold text-blue-900 dark:text-blue-100">คำแนะนำการอัพโหลดกรอบ</h3>
-                <ul class="mt-2 text-sm text-blue-700 dark:text-blue-300 list-disc list-inside space-y-1">
-                    <li>รองรับไฟล์ PNG, SVG, WebP (แนะนำ PNG หรือ SVG เพื่อรองรับ transparency)</li>
-                    <li>ขนาดไฟล์สูงสุด 2MB</li>
-                    <li>ขนาดแนะนำ: 200x200 pixels หรือมากกว่า (อัตราส่วน 1:1)</li>
-                    <li>กรอบควรมีพื้นหลังโปร่งใส (transparent) เพื่อให้เห็น avatar ได้ชัดเจน</li>
-                    <li>ถ้าไม่อัพโหลด custom frame ระบบจะใช้ fallback frame ที่ออกแบบไว้</li>
-                </ul>
-            </div>
+    @if($ranks->isEmpty())
+        <div class="tr-card tr-card-body">
+            <p class="text-center text-tr-muted py-4 px-2">ยังไม่มียศในระบบ — <a class="tr-link inline-flex items-center gap-1.5 min-h-[32px] font-semibold" href="{{ route('admin.ranks.create') }}">สร้างยศก่อน</a> แล้วค่อยมาตั้งกรอบ</p>
         </div>
-    </div>
-
-    {{-- Ranks Grid --}}
-    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
-        @foreach($ranks as $rank)
-            @php
-                $rankBadges = [
-                    1 => '🥉', 2 => '🥈', 3 => '🥇', 4 => '💎',
-                    5 => '💠', 6 => '👑', 7 => '🏆', 8 => '⭐',
-                ];
-                $rankBadge = $rankBadges[$rank->level] ?? '🏅';
-                $hasCustomFrame = $rank->hasCustomFrame();
-            @endphp
-
-            <div class="bg-white dark:bg-gray-800 rounded-2xl shadow-xl overflow-hidden"
-                 x-data="{ showUpload: false }">
-                {{-- Rank Header --}}
-                <div class="p-4 bg-gradient-to-r {{ $rank->level >= 7 ? 'from-purple-500 to-pink-500' : ($rank->level >= 5 ? 'from-cyan-500 to-blue-500' : ($rank->level >= 3 ? 'from-yellow-400 to-amber-500' : 'from-gray-400 to-slate-500')) }} text-white">
-                    <div class="flex items-center justify-between">
-                        <div class="flex items-center gap-3">
-                            <span class="text-3xl">{{ $rankBadge }}</span>
-                            <div>
-                                <h3 class="font-bold text-lg">{{ $rank->name_th ?? $rank->name }}</h3>
-                                <p class="text-sm opacity-80">Level {{ $rank->level }}</p>
-                            </div>
+    @else
+        <div class="grid gap-4 grid-cols-[repeat(auto-fill,minmax(250px,1fr))]">
+            @foreach($ranks as $rank)
+                @php
+                    $rankName = $rank->name_th ?: $rank->name;
+                    $hasCustom = $rank->hasCustomFrame();
+                    $curAnim = array_key_exists((string) $rank->frame_animation, $animations) ? (string) $rank->frame_animation : 'none';
+                    $failedHere = $uploadFailedRank === (int) $rank->id;
+                @endphp
+                <div class="tr-card tr-card-body space-y-4" @pageshow.window="uploading = false"
+                     x-data="mldFrameCard(@js([
+                         'rankId' => $rank->id,
+                         'anim' => $curAnim,
+                         'openUpload' => $failedHere,
+                         'url' => route('admin.ranks.update-animation', $rank),
+                     ]))">
+                    <div class="flex items-center gap-3 p-2.5 rounded-lg border border-tr-border [&.is-bad]:border-dashed [&.is-bad]:border-tr-danger [&.is-picked]:border-tr-gold-line !p-0 !border-0">
+                        <x-rank-icon :rank="$rank" size="md" />
+                        <div class="flex-1 min-w-0 [&>b]:block [&>b]:truncate [&>small]:block [&>small]:truncate [&>small]:text-xs [&>small]:text-tr-muted">
+                            <b>{{ $rankName }}</b>
+                            <small>ลำดับยศ {{ $rank->level }}{{ $rank->is_active ? '' : ' · ปิดใช้งาน' }}</small>
                         </div>
-                        @if($hasCustomFrame)
-                            <span class="px-2 py-1 bg-green-500/30 text-green-100 text-xs rounded-full">
-                                <i class="fas fa-check mr-1"></i> Custom
-                            </span>
+                        <span class="tr-pill {{ $hasCustom ? 'is-success' : '' }}">{{ $hasCustom ? 'อัปโหลดเอง' : 'สำเร็จรูป' }}</span>
+                    </div>
+
+                    <div class="flex justify-center items-center min-h-[150px] py-2" data-rank-frame="{{ $rank->id }}">
+                        @if($canPreview($rank))
+                            <x-rank-avatar :rank-level="$rank->level" :rank="$rank" size="xl"
+                                           src="https://ui-avatars.com/api/?name={{ urlencode($rank->name) }}&background=random" />
                         @else
-                            <span class="px-2 py-1 bg-white/20 text-white text-xs rounded-full">
-                                Fallback
-                            </span>
+                            <p class="text-center text-tr-muted py-4 px-2">ยังไม่มีกรอบสำเร็จรูปสำหรับยศลำดับ {{ $rank->level }} — อัปโหลดกรอบเองได้</p>
                         @endif
                     </div>
-                </div>
 
-                {{-- Preview --}}
-                <div class="p-6">
-                    {{-- Avatar Preview with Frame --}}
-                    <div class="flex justify-center mb-6">
-                        <x-rank-avatar
-                            :rank-level="$rank->level"
-                            :rank="$rank"
-                            size="xl"
-                            src="https://ui-avatars.com/api/?name={{ urlencode($rank->name) }}&background=random"
-                        />
-                    </div>
+                    <p class="text-xs text-tr-muted">
+                        @if($hasCustom)
+                            <i class="fas fa-image"></i> ไฟล์: <span class="tr-code">{{ basename((string) $rank->avatar_frame) }}</span>
+                        @else
+                            <i class="fas fa-wand-magic-sparkles"></i> ใช้กรอบสำเร็จรูปของระบบ
+                        @endif
+                    </p>
 
-                    {{-- Current Frame Info --}}
-                    @if($hasCustomFrame)
-                        <div class="mb-4 p-3 bg-green-50 dark:bg-green-900/20 rounded-lg">
-                            <div class="flex items-center gap-2 text-green-700 dark:text-green-400 text-sm">
-                                <i class="fas fa-image"></i>
-                                <span>กรอบ Custom ถูกอัพโหลด</span>
-                            </div>
-                            <p class="text-xs text-green-600 dark:text-green-500 mt-1 truncate">
-                                {{ basename($rank->avatar_frame) }}
-                            </p>
-                        </div>
-                    @else
-                        <div class="mb-4 p-3 bg-gray-50 dark:bg-gray-700/50 rounded-lg">
-                            <div class="flex items-center gap-2 text-gray-600 dark:text-gray-400 text-sm">
-                                <i class="fas fa-magic"></i>
-                                <span>ใช้กรอบ Fallback (CSS)</span>
-                            </div>
-                        </div>
-                    @endif
-
-                    {{-- Animation Select --}}
-                    <div class="mb-4">
-                        <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                            Animation
-                        </label>
-                        <select class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white text-sm"
-                                onchange="updateAnimation({{ $rank->id }}, this.value)">
-                            <option value="none" {{ $rank->frame_animation === 'none' ? 'selected' : '' }}>ไม่มี Animation</option>
-                            <option value="pulse" {{ $rank->frame_animation === 'pulse' ? 'selected' : '' }}>Pulse (เต้น)</option>
-                            <option value="glow" {{ $rank->frame_animation === 'glow' ? 'selected' : '' }}>Glow (เรืองแสง)</option>
-                            <option value="sparkle" {{ $rank->frame_animation === 'sparkle' ? 'selected' : '' }}>Sparkle (วิบวับ)</option>
-                            <option value="rotate" {{ $rank->frame_animation === 'rotate' ? 'selected' : '' }}>Rotate (หมุน)</option>
+                    <label class="flex flex-col gap-1.5 min-w-0">
+                        <span class="tr-label">การเคลื่อนไหวของกรอบ</span>
+                        <select class="tr-select" x-model="anim" @change="saveAnimation()" :disabled="saving">
+                            @foreach($animations as $animKey => $animLabel)
+                                <option value="{{ $animKey }}">{{ $animLabel }}</option>
+                            @endforeach
                         </select>
-                    </div>
+                        <span class="tr-help" x-show="saving" x-cloak><i class="fas fa-spinner fa-spin"></i> กำลังบันทึก…</span>
+                        @unless($hasCustom)
+                            <span class="tr-help">เห็นผลเมื่ออัปโหลดกรอบเองแล้ว</span>
+                        @endunless
+                    </label>
 
-                    {{-- Action Buttons --}}
-                    <div class="flex gap-2">
-                        <button @click="showUpload = !showUpload"
-                                class="flex-1 px-4 py-2 bg-purple-500 hover:bg-purple-600 text-white rounded-lg transition flex items-center justify-center gap-2">
-                            <i class="fas fa-upload"></i>
-                            <span>อัพโหลด</span>
+                    <div class="flex flex-wrap gap-2">
+                        <button type="button" class="tr-btn" @click="showUpload = !showUpload" :aria-expanded="showUpload.toString()">
+                            <i class="fas fa-upload"></i> <span x-text="showUpload ? 'ปิด' : '{{ $hasCustom ? 'เปลี่ยนกรอบ' : 'อัปโหลดกรอบ' }}'">{{ $hasCustom ? 'เปลี่ยนกรอบ' : 'อัปโหลดกรอบ' }}</span>
                         </button>
-
-                        @if($hasCustomFrame)
-                            <form action="{{ route('admin.ranks.delete-frame', $rank) }}" method="POST"
-                                  onsubmit="return confirm('คุณแน่ใจหรือไม่ที่จะลบกรอบนี้?')">
+                        @if($hasCustom)
+                            <form method="POST" action="{{ route('admin.ranks.delete-frame', $rank) }}"
+                                  x-data="{ busy: false }" @pageshow.window="busy = false"
+                                  data-confirm="{{ 'ลบกรอบที่อัปโหลดของยศ '.$rankName.' ? ยศนี้จะกลับไปใช้กรอบสำเร็จรูป' }}" data-confirm-tone="danger" data-confirm-ok="ลบ">
                                 @csrf
                                 @method('DELETE')
-                                <button type="submit"
-                                        class="px-4 py-2 bg-red-500 hover:bg-red-600 text-white rounded-lg transition">
-                                    <i class="fas fa-trash"></i>
-                                </button>
+                                <button type="submit" class="tr-btn" :disabled="busy"><i class="fas" :class="busy ? 'fa-spinner fa-spin' : 'fa-trash'"></i> ลบกรอบ</button>
                             </form>
                         @endif
                     </div>
 
-                    {{-- Upload Form (Hidden by default) --}}
-                    <div x-show="showUpload" x-collapse class="mt-4">
-                        <form action="{{ route('admin.ranks.upload-frame', $rank) }}" method="POST" enctype="multipart/form-data"
-                              class="p-4 bg-gray-50 dark:bg-gray-700/50 rounded-lg">
-                            @csrf
-                            <div class="mb-3">
-                                <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                                    เลือกไฟล์กรอบ
-                                </label>
-                                <input type="file" name="avatar_frame" accept=".png,.svg,.webp" required
-                                       class="w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-semibold file:bg-purple-50 file:text-purple-700 hover:file:bg-purple-100">
-                            </div>
-                            <div class="mb-3">
-                                <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                                    Animation
-                                </label>
-                                <select name="frame_animation"
-                                        class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white text-sm">
-                                    <option value="none">ไม่มี Animation</option>
-                                    <option value="pulse">Pulse</option>
-                                    <option value="glow">Glow</option>
-                                    <option value="sparkle">Sparkle</option>
-                                    <option value="rotate">Rotate</option>
-                                </select>
-                            </div>
-                            <button type="submit"
-                                    class="w-full px-4 py-2 bg-green-500 hover:bg-green-600 text-white rounded-lg transition">
-                                <i class="fas fa-save mr-2"></i>
-                                บันทึก
-                            </button>
-                        </form>
-                    </div>
+                    <form method="POST" action="{{ route('admin.ranks.upload-frame', $rank) }}" enctype="multipart/form-data" class="space-y-4"
+                          x-show="showUpload" x-cloak
+                          @submit="if (uploading) { $event.preventDefault(); return; } uploading = true">
+                        @csrf
+                        <input type="hidden" name="_rank" value="{{ $rank->id }}">
+                        @if($failedHere && $errors->any())
+                            <div class="tr-alert is-danger" role="alert"><i class="fas fa-circle-exclamation"></i><ul>@foreach($errors->all() as $message)<li>{{ $message }}</li>@endforeach</ul></div>
+                        @endif
+                        <label class="flex flex-col gap-1.5 min-w-0">
+                            <span class="tr-label">ไฟล์กรอบ (PNG / SVG / WebP ≤ 2MB) *</span>
+                            <input type="file" name="avatar_frame" accept=".png,.svg,.webp,image/png,image/svg+xml,image/webp" class="tr-input" required>
+                        </label>
+                        <label class="flex flex-col gap-1.5 min-w-0">
+                            <span class="tr-label">การเคลื่อนไหว</span>
+                            <select name="frame_animation" class="tr-select">
+                                @foreach($animations as $animKey => $animLabel)
+                                    <option value="{{ $animKey }}" @selected(($failedHere ? old('frame_animation', $curAnim) : $curAnim) === $animKey)>{{ $animLabel }}</option>
+                                @endforeach
+                            </select>
+                        </label>
+                        <div class="flex flex-wrap gap-2">
+                            <button type="submit" class="tr-btn tr-btn-primary" :disabled="uploading"><i class="fas" :class="uploading ? 'fa-spinner fa-spin' : 'fa-floppy-disk'"></i> <span x-text="uploading ? 'กำลังอัปโหลด…' : 'บันทึกกรอบ'">บันทึกกรอบ</span></button>
+                        </div>
+                    </form>
                 </div>
-            </div>
-        @endforeach
-    </div>
-
-    {{-- Preview Section --}}
-    <div class="bg-white dark:bg-gray-800 rounded-2xl shadow-xl p-8">
-        <h2 class="text-xl font-bold text-gray-900 dark:text-white mb-6 flex items-center gap-2">
-            <i class="fas fa-eye text-purple-500"></i>
-            <span>ตัวอย่างกรอบทุกขนาด</span>
-        </h2>
-
-        <div class="overflow-x-auto">
-            <table class="w-full">
-                <thead>
-                    <tr class="text-left border-b border-gray-200 dark:border-gray-700">
-                        <th class="pb-4 text-gray-600 dark:text-gray-400">Rank</th>
-                        <th class="pb-4 text-gray-600 dark:text-gray-400 text-center">XS</th>
-                        <th class="pb-4 text-gray-600 dark:text-gray-400 text-center">SM</th>
-                        <th class="pb-4 text-gray-600 dark:text-gray-400 text-center">MD</th>
-                        <th class="pb-4 text-gray-600 dark:text-gray-400 text-center">LG</th>
-                        <th class="pb-4 text-gray-600 dark:text-gray-400 text-center">XL</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @foreach($ranks as $rank)
-                        <tr class="border-b border-gray-100 dark:border-gray-700/50">
-                            <td class="py-4">
-                                <div class="flex items-center gap-2">
-                                    <span class="text-xl">{{ $rankBadges[$rank->level] ?? '🏅' }}</span>
-                                    <span class="font-medium text-gray-900 dark:text-white">{{ $rank->name_th ?? $rank->name }}</span>
-                                </div>
-                            </td>
-                            <td class="py-4 text-center">
-                                <div class="flex justify-center">
-                                    <x-rank-avatar :rank-level="$rank->level" :rank="$rank" size="xs" :show-badge="false" />
-                                </div>
-                            </td>
-                            <td class="py-4 text-center">
-                                <div class="flex justify-center">
-                                    <x-rank-avatar :rank-level="$rank->level" :rank="$rank" size="sm" :show-badge="false" />
-                                </div>
-                            </td>
-                            <td class="py-4 text-center">
-                                <div class="flex justify-center">
-                                    <x-rank-avatar :rank-level="$rank->level" :rank="$rank" size="md" />
-                                </div>
-                            </td>
-                            <td class="py-4 text-center">
-                                <div class="flex justify-center">
-                                    <x-rank-avatar :rank-level="$rank->level" :rank="$rank" size="lg" />
-                                </div>
-                            </td>
-                            <td class="py-4 text-center">
-                                <div class="flex justify-center">
-                                    <x-rank-avatar :rank-level="$rank->level" :rank="$rank" size="xl" />
-                                </div>
-                            </td>
-                        </tr>
-                    @endforeach
-                </tbody>
-            </table>
+            @endforeach
         </div>
-    </div>
+
+        {{-- ===== ตัวอย่างทุกขนาด ===== --}}
+        <div class="tr-card tr-card-body">
+            <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 mb-3 text-base font-bold [&>span]:flex [&>span]:items-center [&>span]:gap-2 [&>span>i]:text-tr-gold-ink [&>i]:text-tr-gold-ink [&>small]:text-xs [&>small]:font-medium [&>small]:text-tr-muted"><span><i class="fas fa-eye"></i> ตัวอย่างกรอบทุกขนาด</span><small>ใช้รูปโปรไฟล์ของคุณเป็นตัวอย่าง</small></div>
+            <div class="tr-table-wrap">
+                <table class="tr-table [&_td_small]:block [&_td_small]:text-xs [&_td_small]:text-tr-muted">
+                    <thead>
+                        <tr><th>ยศ</th><th class="r">XS</th><th class="r">SM</th><th class="r">MD</th><th class="r">LG</th><th class="r">XL</th></tr>
+                    </thead>
+                    <tbody>
+                        @foreach($ranks as $rank)
+                            <tr data-rank-frame="{{ $rank->id }}">
+                                <td data-label="ยศ">
+                                    <div class="flex items-center gap-3 p-2.5 rounded-lg border border-tr-border [&.is-bad]:border-dashed [&.is-bad]:border-tr-danger [&.is-picked]:border-tr-gold-line !p-0 !border-0 max-w-[260px]">
+                                        <x-rank-icon :rank="$rank" size="sm" />
+                                        <div class="flex-1 min-w-0 [&>b]:block [&>b]:truncate [&>small]:block [&>small]:truncate [&>small]:text-xs [&>small]:text-tr-muted"><b>{{ $rank->name_th ?: $rank->name }}</b></div>
+                                    </div>
+                                </td>
+                                @if($canPreview($rank))
+                                    @foreach(['xs', 'sm', 'md', 'lg', 'xl'] as $size)
+                                        <td data-label="XS" class="r"><x-rank-avatar :rank-level="$rank->level" :rank="$rank" :size="$size" :show-badge="! in_array($size, ['xs', 'sm'], true)" /></td>
+                                    @endforeach
+                                @else
+                                    <td colspan="5"><span class="text-tr-muted">ยังไม่มีกรอบสำหรับยศลำดับ {{ $rank->level }}</span></td>
+                                @endif
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    @endif
 </div>
+@endsection
 
 @push('scripts')
 <script>
     /**
-     * อัพเดท animation ของกรอบ
+     * การ์ดกรอบของยศหนึ่งยศ — เปลี่ยนการเคลื่อนไหว (JSON) + เปิด/ปิดฟอร์มอัปโหลด + กันกดซ้ำ
+     * บันทึกสำเร็จ → สลับคลาส animate-*-frame ของรูปกรอบในหน้า (คลาสเดียวกับ components/rank-avatar) ไม่ต้องโหลดหน้าใหม่
+     * ไม่สำเร็จ → แจ้งภาษาไทย แล้วคืนค่าเดิมในช่องเลือก
      */
-    function updateAnimation(rankId, animation) {
-        fetch(`{{ url('admin/ranks') }}/${rankId}/update-animation`, {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                'X-CSRF-TOKEN': '{{ csrf_token() }}',
+    function mldFrameCard(cfg) {
+        const animClass = { none: '', pulse: 'animate-pulse-frame', glow: 'animate-glow-frame', sparkle: 'animate-sparkle-frame', rotate: 'animate-rotate-frame' };
+        return {
+            anim: cfg.anim || 'none',
+            saved: cfg.anim || 'none',
+            saving: false,
+            showUpload: !!cfg.openUpload,
+            uploading: false,
+
+            notify(type, message) { this.$dispatch('notify', { type, message }); },
+            csrf() { const m = document.querySelector('meta[name="csrf-token"]'); return m ? m.content : ''; },
+
+            async saveAnimation() {
+                if (this.saving || this.anim === this.saved) return;
+                this.saving = true;
+                try {
+                    const res = await fetch(cfg.url, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': this.csrf() },
+                        body: JSON.stringify({ frame_animation: this.anim }),
+                    });
+                    const data = await res.json().catch(() => ({}));
+                    if (!res.ok || !data.success) throw this.errorText(res.status, data);
+                    this.saved = this.anim;
+                    this.applyPreview();
+                    this.notify('success', 'บันทึกการเคลื่อนไหวของกรอบแล้ว');
+                } catch (e) {
+                    this.anim = this.saved;
+                    this.notify('error', typeof e === 'string' ? e : 'บันทึกไม่สำเร็จ ตรวจการเชื่อมต่อแล้วลองใหม่');
+                } finally {
+                    this.saving = false;
+                }
             },
-            body: JSON.stringify({ frame_animation: animation }),
-        })
-        .then(response => response.json())
-        .then(data => {
-            if (data.success) {
-                // แจ้งเตือนสำเร็จ
-                alert(data.message);
-                // Reload เพื่อดู preview ใหม่
-                location.reload();
-            }
-        })
-        .catch(error => {
-            console.error('Error:', error);
-            alert('เกิดข้อผิดพลาดในการอัพเดท animation');
-        });
+
+            // ข้อความผิดพลาดภาษาไทยตามสถานะ — ไม่แสดงข้อความดิบจากเซิร์ฟเวอร์ (ยกเว้นข้อความ validation ซึ่งเป็นภาษาไทยอยู่แล้ว)
+            errorText(status, data) {
+                if (status === 422 && data && data.errors) {
+                    const first = Object.values(data.errors)[0];
+                    if (first && first[0]) return String(first[0]);
+                }
+                if (status === 419) return 'เซสชันหมดอายุ กรุณารีเฟรชหน้าแล้วลองใหม่';
+                if (status === 403) return 'ไม่มีสิทธิ์แก้ไขยศนี้';
+                return 'บันทึกไม่สำเร็จ กรุณาลองใหม่';
+            },
+
+            // สลับคลาสการเคลื่อนไหวของรูปกรอบที่อัปโหลด (img alt="Rank Frame" ใน components/rank-avatar) ทุกขนาดของยศนี้
+            applyPreview() {
+                const all = Object.values(animClass).filter(Boolean);
+                document.querySelectorAll('[data-rank-frame="' + cfg.rankId + '"] img[alt="Rank Frame"]').forEach((img) => {
+                    img.classList.remove(...all);
+                    if (animClass[this.anim]) img.classList.add(animClass[this.anim]);
+                });
+            },
+        };
     }
 </script>
 @endpush
-@endsection

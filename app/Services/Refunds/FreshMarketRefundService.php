@@ -4,6 +4,7 @@ namespace App\Services\Refunds;
 
 use App\Exceptions\FreshMarketException;
 use App\Exceptions\RefundException;
+use App\Models\FreshMarketListing;
 use App\Models\FreshMarketOrder;
 use App\Models\FreshMarketOrderItem;
 use App\Models\FreshMarketReferral;
@@ -12,16 +13,19 @@ use App\Models\PlatformTransaction;
 use App\Models\PlatformWallet;
 use App\Models\RiderJob;
 use App\Models\User;
+use App\Models\Wallet;
 use App\Models\WalletDebt;
 use App\Models\WalletTransaction;
 use App\Services\FreshMarketService;
+use App\Services\GpSplitService;
 use App\Services\Refunds\Concerns\NormalizesRefundInput;
+use App\Support\TransactionGuard;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
 /**
- * 💸 คืนเงินบางรายการ / คืนส่วนที่เหลือทั้งหมด ของออเดอร์ตลาดสด (รวมออเดอร์ที่เสร็จสิ้นแล้ว)
+ * 💸 คืนเงินบางรายการ / คืนส่วนที่เหลือทั้งหมด ของออเดอร์ตลาดไทยพร้อม (รวมออเดอร์ที่เสร็จสิ้นแล้ว)
  *
  * ตัวเลขเงินมาจาก snapshot ต่อบรรทัดตอนสั่ง (fresh_market_order_items: line_total / platform_fee / cashback_amount)
  * — อัตรา GP ล็อกไว้บนออเดอร์ ไม่คิดใหม่ตามอัตราปัจจุบัน · คืนครั้งที่ครบจำนวนบรรทัด = ได้ส่วนที่เหลือพอดี (RefundMath)
@@ -37,11 +41,13 @@ use Illuminate\Support\Facades\Log;
  *      ร้าน −(ยอดคืน − GP ที่แพลตฟอร์มคืน) จากกระเป๋า ไม่พอ = หนี้ · เรียกแคชแบ็คของบรรทัดคืนจากผู้ซื้อ (ไม่พอ = หนี้)
  *  ▸ ทุกช่วง: ค่าส่ง/ค่าไรเดอร์ไม่คืน — เว้นแต่แอดมินติ๊ก "คืนค่าส่ง" (ไรเดอร์ส่งสำเร็จแล้วเท่านั้น) = แพลตฟอร์มรับภาระ ไม่เรียกจากไรเดอร์
  *  ▸ คืนครบทั้งออเดอร์ + ออเดอร์นี้เคยจ่ายค่าแนะนำเพื่อน (ออเดอร์แรก) → เรียกค่าแนะนำคืนจากผู้แนะนำ (ไม่พอ = หนี้)
- *  ▸ เงินชดเชยเพิ่ม (extra) = ร้านรับภาระ (ไม่ย้อน GP) · ยอดคืนรวมไม่เกินที่ผู้ซื้อจ่าย − ที่คืนไปแล้ว
+ *  ▸ ส่วนแบ่ง GP ที่จ่ายไปแล้ว (CEO/คีย์แมน/20 ชั้น/กระเป๋ากลาง) → เรียกคืนตามสัดส่วนทันที (ไม่พอ = หนี้)
+ *  ▸ สต็อก: ผู้กดเลือกเอง (restock) ค่าเริ่มต้นไม่คืน
+ *  ▸ เงินชดเชยเพิ่ม (extra): ร้านกด = ร้านออก · แอดมินกด = แพลตฟอร์มออก (ไม่ย้อน GP) · ยอดคืนรวมไม่เกินที่ผู้ซื้อจ่าย − ที่คืนไปแล้ว
  *  ▸ คืนครบทุกรายการก่อนร้านส่งมอบของ = ยกเลิกออเดอร์ (FreshMarketService::cancelOrder — คืนสต็อก/ยกเลิกไรเดอร์ด้วย)
  *
  * ความปลอดภัย: transaction เดียว · ล็อกแถวออเดอร์ก่อนเสมอ (ลำดับเดียวกับ completeOrder/cancelOrder → คืนเงินชนกับการปล่อยเงินได้ผลถูก)
- * · ล็อกแถวรายการ · idempotency key ต่อออเดอร์ (unique index) · ไม่แตะ mlm_commissions
+ * · ล็อกแถวรายการ · idempotency key ต่อออเดอร์ (unique index)
  */
 class FreshMarketRefundService
 {
@@ -79,6 +85,16 @@ class FreshMarketRefundService
     public const PLATFORM_CASHBACK_CLAWBACK = 'fresh_market_cashback_clawback';
 
     public const PLATFORM_REFERRAL_CLAWBACK = 'fresh_market_referral_clawback';
+
+    /** เงินชดเชยที่แอดมินให้ = แพลตฟอร์มออก · ซ้อนกับการคืนรายการ/ยกเลิกภายหลัง = กลับเข้ากระเป๋า fee */
+    public const PLATFORM_GOODWILL = 'fresh_market_refund_goodwill';
+
+    public const PLATFORM_GOODWILL_RETURN = 'fresh_market_refund_goodwill_return';
+
+    public const DEBT_SOURCE_GP_SPLIT = 'FreshGpSplitClawback';
+
+    /** หนี้คืนเงินที่หักจากยอดขายครั้งถัดไปของร้าน (FreshMarketService::collectSellerRefundDebt) */
+    public const SELLER_DEBT_SOURCES = [self::DEBT_SOURCE_REFUND, self::DEBT_SOURCE_RIDER_COST];
 
     public const PLATFORM_DELIVERY_REFUND = 'fresh_market_refund_delivery';
 
@@ -219,20 +235,23 @@ class FreshMarketRefundService
             ->where('status', WalletDebt::STATUS_ACTIVE)->lockForUpdate()->get() as $debt) {
             $debt->cancel();
         }
+        // หนี้ที่ถูกหักจากยอดขายรอบก่อนไปแล้ว = ร้านจ่ายแล้วเหมือนกัน → คืนด้วย
+        $collected = (float) WalletDebt::where('source_type', self::DEBT_SOURCE_RIDER_COST)->where('source_id', $locked->id)
+            ->where('user_id', $sellerUser->id)->sum('deducted_amount');
 
         $paid = (float) WalletTransaction::where('reference_type', self::REF_SELLER_RIDER_COST)
             ->where('reference_id', $locked->id)->where('user_id', $sellerUser->id)->where('status', 'completed')->sum('amount');
         $returned = (float) WalletTransaction::where('reference_type', self::REF_SELLER_RIDER_COST_RETURN)
             ->where('reference_id', $locked->id)->where('user_id', $sellerUser->id)->where('status', 'completed')->sum('amount');
-        $due = round($paid - $returned, 2);
+        $due = round($paid + $collected - $returned, 2);
 
         if ($due <= 0) {
             return 0.0;
         }
 
         try {
-            $this->ledger->creditUser($sellerUser, $due, 'คืนเงินที่หักไว้ (ค่าไรเดอร์ที่ร้านออก) — ออเดอร์ตลาดสดถูกยกเลิก #'.$locked->order_number,
-                self::REF_SELLER_RIDER_COST_RETURN, (int) $locked->id, ['order_number' => $locked->order_number], 'refund');
+            $this->ledger->creditUser($sellerUser, $due, 'คืนเงินที่หักไว้ (ค่าไรเดอร์ที่ร้านออก) — ออเดอร์ตลาดไทยพร้อมถูกยกเลิก #'.$locked->order_number,
+                self::REF_SELLER_RIDER_COST_RETURN, (int) $locked->id, ['order_number' => $locked->order_number], 'refund', Wallet::TYPE_MARKET);
         } catch (RefundException $e) {
             Log::error('FreshMarketRefund: คืนเงินที่หักร้านไว้ไม่ได้ (กระเป๋าร้านถูกระงับ)', ['order_id' => $locked->id, 'amount' => $due]);
 
@@ -240,6 +259,22 @@ class FreshMarketRefundService
         }
 
         return $due;
+    }
+
+    /**
+     * ยกเลิกออเดอร์หลังแพลตฟอร์มเคยออกเงินชดเชย → ยอดชดเชยถูกนับรวมในยอดคืนเต็มแล้ว คืนเงินก้อนนั้นเข้ากระเป๋า fee
+     *
+     * เรียกจาก FreshMarketService::cancelOrder ภายใน transaction ที่ล็อกออเดอร์แล้ว (สถานะ cancelled กันเรียกซ้ำ)
+     */
+    public function returnPlatformGoodwillOnCancel(FreshMarketOrder $locked): float
+    {
+        $left = OrderRefund::platformGoodwillLeft(OrderRefund::forOrder(OrderRefund::CHANNEL_FRESH_MARKET, (int) $locked->id)->get());
+        if ($left > 0) {
+            $this->ledger->platformIn(PlatformWallet::getFeeWallet(), $left, self::PLATFORM_GOODWILL_RETURN, FreshMarketOrder::class, (int) $locked->id,
+                ['order_number' => $locked->order_number], 'เงินชดเชยที่แพลตฟอร์มออกไว้ รวมอยู่ในยอดคืนแล้ว ออเดอร์ตลาดไทยพร้อม #'.$locked->order_number);
+        }
+
+        return $left;
     }
 
     // ╔══════════════════════════════════════════╗
@@ -262,6 +297,8 @@ class FreshMarketRefundService
         }
 
         $extra = $this->normalizeMoney($input['extra_amount'] ?? 0, 'ยอดเงินชดเชยเพิ่ม');
+        $extraPayer = $this->extraPayer($input, $role);
+        $restock = filter_var($input['restock'] ?? false, FILTER_VALIDATE_BOOLEAN);
         $refundDelivery = filter_var($input['refund_delivery'] ?? false, FILTER_VALIDATE_BOOLEAN);
         $reason = $this->normalizeReason($input['reason'] ?? null);
         $key = $this->normalizeIdempotencyKey($input['idempotency_key'] ?? null);
@@ -293,7 +330,7 @@ class FreshMarketRefundService
         }
 
         try {
-            [$refund, $sellerIds] = DB::transaction(fn () => $this->refundLocked($order, $lines, $extra, $refundDelivery, $role, $actor, $reason, $key, $requestId));
+            [$refund, $sellerIds] = DB::transaction(fn () => $this->refundLocked($order, $lines, $extra, $refundDelivery, $role, $actor, $reason, $key, $requestId, $extraPayer, $restock), TransactionGuard::ATTEMPTS);
         } catch (QueryException $e) {
             // คำขอซ้ำพร้อมกันด้วย key เดิม → ตัวที่แพ้ unique index อ่านแถวของตัวที่ชนะ
             $existing = $this->findByKey($order, $key);
@@ -338,7 +375,9 @@ class FreshMarketRefundService
         ?User $actor,
         string $reason,
         string $key,
-        ?int $requestId
+        ?int $requestId,
+        string $extraPayer = OrderRefund::PAYER_SELLER,
+        bool $restock = false
     ): array {
         /** @var FreshMarketOrder|null $locked */
         $locked = FreshMarketOrder::whereKey($order->id)->lockForUpdate()->first();
@@ -433,12 +472,21 @@ class FreshMarketRefundService
         $riderCosts = $locked->settlement_deferred
             ? round(max(0.0, (float) $locked->rider_bonus_amount) + max(0.0, (float) $locked->delivery_subsidy_amount), 2)
             : 0.0;
-        $sellerShare = round($itemsGross - $gpTotal + $extra - $overlap, 2);
+        // เงินชดเชย: ใครกดคนนั้นออก · ส่วนที่ซ้อนกับการคืนรายการ → คืนให้คนที่เคยออก (แบ่งตามที่ออกไว้)
+        $extraPlatform = $extraPayer === OrderRefund::PAYER_PLATFORM ? $extra : 0.0;
+        $extraSeller = round($extra - $extraPlatform, 2);
+        $platformLeft = OrderRefund::platformGoodwillLeft($priors);
+        $overlapPlatform = (float) RefundMath::allocate($overlap, [
+            'seller' => max(0.0, $priorExtra - $priorAdj - $platformLeft),
+            'platform' => $platformLeft,
+        ])['platform'];
+        $overlapSeller = round($overlap - $overlapPlatform, 2);
+        $sellerShare = round($itemsGross - $gpTotal + $extraSeller - $overlapSeller, 2);
 
         // ก่อนปล่อยเงิน: เงินชดเชยต้องไม่เกินรายได้ที่ร้านรอรับ (กันหักร้านเกินรายได้ของออเดอร์)
-        if ($phase === OrderRefund::PHASE_BEFORE_RELEASE && $extra > 0) {
-            $room = round(max(0.0, (float) $locked->seller_earning - $riderCosts) - ($itemsGross - $gpTotal - $overlap), 2);
-            if ($extra > max(0.0, $room) + 0.001) {
+        if ($phase === OrderRefund::PHASE_BEFORE_RELEASE && $extraSeller > 0) {
+            $room = round(max(0.0, (float) $locked->seller_earning - $riderCosts) - ($itemsGross - $gpTotal - $overlapSeller), 2);
+            if ($extraSeller > max(0.0, $room) + 0.001) {
                 throw RefundException::make('OVER_CAP', 'ก่อนปล่อยเงินให้ร้าน เงินชดเชยเพิ่มได้ไม่เกินรายได้ที่ร้านรอรับ ฿'.number_format(max(0.0, $room), 2), 422);
             }
         }
@@ -476,6 +524,8 @@ class FreshMarketRefundService
             'is_full' => $isFull,
             'items_amount' => $itemsToBuyer,
             'extra_amount' => $extra,
+            'extra_funded_by' => $extra > 0 ? $extraPayer : null,
+            'restocked' => $restock && $rows !== [],
             'delivery_amount' => $delivery,
             'total_amount' => $total,
             'refund_method' => OrderRefund::METHOD_WALLET,
@@ -486,7 +536,7 @@ class FreshMarketRefundService
             'lines' => $rows,
         ]);
 
-        $ledger = ['goodwill_overlap' => $overlap, 'wallet_tx' => [], 'platform_tx' => [], 'debts' => []];
+        $ledger = ['goodwill_overlap' => $overlap, 'platform_extra' => $extraPlatform, 'platform_overlap' => $overlapPlatform, 'wallet_tx' => [], 'platform_tx' => [], 'debts' => []];
         $money = [
             'gp_reversed' => $gpTotal,
             'cashback_clawback' => 0.0,
@@ -494,6 +544,7 @@ class FreshMarketRefundService
             'seller_wallet_clawback' => 0.0,
             'seller_debt' => 0.0,
             'referral_clawback' => 0.0,
+            'share_clawback' => 0.0,
             'platform_borne' => 0.0,
         ];
         $meta = ['order_number' => $locked->order_number, 'refund_id' => (int) $refund->id, 'reason' => mb_substr($reason, 0, 255)];
@@ -501,19 +552,33 @@ class FreshMarketRefundService
         // ---------- 1) เงินคืนผู้ซื้อ ----------
         $goods = round($itemsToBuyer + $extra, 2);
         if ($goods > 0) {
-            $tx = $this->ledger->creditUser($buyer, $goods, 'คืนเงินตลาดสด #'.$locked->order_number.': '.$reason, self::REF_REFUND, (int) $locked->id, $meta + ['by' => $role, 'actor_id' => $actor?->id]);
+            $tx = $this->ledger->creditUser($buyer, $goods, 'คืนเงินตลาดไทยพร้อม #'.$locked->order_number.': '.$reason, self::REF_REFUND, (int) $locked->id, $meta + ['by' => $role, 'actor_id' => $actor?->id]);
             $ledger['wallet_tx'][] = $tx?->id;
         }
         if ($delivery > 0) {
-            $tx = $this->ledger->creditUser($buyer, $delivery, 'คืนค่าส่งตลาดสด #'.$locked->order_number.' (แพลตฟอร์มรับภาระ)', self::REF_REFUND_DELIVERY, (int) $locked->id, $meta);
+            $tx = $this->ledger->creditUser($buyer, $delivery, 'คืนค่าส่งตลาดไทยพร้อม #'.$locked->order_number.' (แพลตฟอร์มรับภาระ)', self::REF_REFUND_DELIVERY, (int) $locked->id, $meta);
             $ledger['wallet_tx'][] = $tx?->id;
 
             // แพลตฟอร์มรับภาระค่าส่ง (ไรเดอร์ได้ค่าส่งไปแล้ว ไม่เรียกคืน) — กระเป๋า fee ไม่พอ = รายจ่ายค้างจ่าย
             $out = $this->ledger->platformOut(PlatformWallet::getFeeWallet(), $delivery, self::PLATFORM_DELIVERY_REFUND, 'OrderRefund', (int) $refund->id,
-                $meta, 'คืนค่าส่งผู้ซื้อ (แพลตฟอร์มรับภาระ) ออเดอร์ตลาดสด #'.$locked->order_number, (int) $locked->buyer_id);
+                $meta, 'คืนค่าส่งผู้ซื้อ (แพลตฟอร์มรับภาระ) ออเดอร์ตลาดไทยพร้อม #'.$locked->order_number, (int) $locked->buyer_id);
             $ledger['platform_tx'][] = $out['tx_id'];
             $money['platform_borne'] = round($money['platform_borne'] + $delivery, 2);
         }
+
+        if ($extraPlatform > 0) {
+            $out = $this->ledger->platformOut(PlatformWallet::getFeeWallet(), $extraPlatform, self::PLATFORM_GOODWILL, 'OrderRefund', (int) $refund->id,
+                $meta, 'เงินชดเชยลูกค้า (แอดมินให้ แพลตฟอร์มออก) ออเดอร์ตลาดไทยพร้อม #'.$locked->order_number, (int) $locked->buyer_id);
+            $ledger['platform_tx'][] = $out['tx_id'];
+            $money['platform_borne'] = round($money['platform_borne'] + $extraPlatform, 2);
+        }
+        if ($overlapPlatform > 0) {
+            $tx = $this->ledger->platformIn(PlatformWallet::getFeeWallet(), $overlapPlatform, self::PLATFORM_GOODWILL_RETURN, 'OrderRefund', (int) $refund->id,
+                $meta, 'เงินชดเชยที่แพลตฟอร์มออกไว้ รวมอยู่ในยอดคืนรายการแล้ว ออเดอร์ตลาดไทยพร้อม #'.$locked->order_number);
+            $ledger['platform_tx'][] = $tx?->id;
+        }
+        // ส่วนที่ร้านต้องรับผิดชอบเต็มก่อนหัก GP (ไม่รวมเงินชดเชยของแพลตฟอร์ม)
+        $sellerGross = round($itemsGross + $extraSeller - $overlapSeller, 2);
 
         // ---------- 2) ฝั่งร้าน + GP ตามช่วงเวลา ----------
         if ($phase === OrderRefund::PHASE_BEFORE_RELEASE) {
@@ -527,37 +592,37 @@ class FreshMarketRefundService
             if ($shortfall > 0) {
                 $res = $this->ledger->deductOrDebt(
                     (int) $sellerUser->id, $shortfall, self::REF_SELLER_RIDER_COST, (int) $locked->id,
-                    'หักค่าไรเดอร์ที่ร้านออก (เงินพักไม่พอหลังคืนเงินลูกค้า) — ออเดอร์ตลาดสด #'.$locked->order_number,
+                    'หักค่าไรเดอร์ที่ร้านออก (เงินพักไม่พอหลังคืนเงินลูกค้า) — ออเดอร์ตลาดไทยพร้อม #'.$locked->order_number,
                     self::DEBT_SOURCE_RIDER_COST, (int) $locked->id,
-                    'ค่าไรเดอร์ที่ร้านออก (โบนัส/ส่งฟรี) ส่วนที่เงินพักไม่พอหลังคืนเงินลูกค้า ออเดอร์ตลาดสด #'.$locked->order_number,
-                    $actor?->id, $meta
+                    'ค่าไรเดอร์ที่ร้านออก (โบนัส/ส่งฟรี) ส่วนที่เงินพักไม่พอหลังคืนเงินลูกค้า ออเดอร์ตลาดไทยพร้อม #'.$locked->order_number,
+                    $actor?->id, $meta, 1, Wallet::TYPE_MARKET
                 );
                 $this->collect($res, $money, $ledger);
             }
         } elseif ($phase === OrderRefund::PHASE_SELLER_CASH) {
             // COD นัดรับ: ร้านถือเงินสดเต็มจำนวน GP ยังไม่ถูกเก็บ → หักร้านเต็มยอดค่าสินค้า + GP ที่จะเก็บตอนปิดลดลง
             $res = $this->ledger->deductOrDebt(
-                (int) $sellerUser->id, $goods, self::REF_SELLER_CLAWBACK, (int) $locked->id,
-                'หักเงินคืนลูกค้า (ร้านรับเงินสดไว้) — ออเดอร์ตลาดสด #'.$locked->order_number,
+                (int) $sellerUser->id, $sellerGross, self::REF_SELLER_CLAWBACK, (int) $locked->id,
+                'หักเงินคืนลูกค้า (ร้านรับเงินสดไว้) — ออเดอร์ตลาดไทยพร้อม #'.$locked->order_number,
                 self::DEBT_SOURCE_REFUND, (int) $refund->id,
-                'เงินคืนลูกค้าออเดอร์ตลาดสด #'.$locked->order_number.' (ร้านรับเงินสดไว้แล้ว)',
-                $actor?->id, $meta
+                'เงินคืนลูกค้าออเดอร์ตลาดไทยพร้อม #'.$locked->order_number.' (ร้านรับเงินสดไว้แล้ว)',
+                $actor?->id, $meta, 1, Wallet::TYPE_MARKET
             );
             $this->collect($res, $money, $ledger);
         } else {
             // หลังปล่อยเงิน: GP ที่แพลตฟอร์มได้รับจริงคืนจากกระเป๋า fee · COD ที่ GP ยังเป็นหนี้ = ลดหนี้แทน
-            [$gpFromFee, $debtReduced] = $this->reverseGpAfterRelease($locked, $refund, $gpTotal, $priors, $meta, $ledger, $money);
-            $sellerDebit = round($goods - $gpFromFee, 2);
+            [$gpFromFee, $debtReduced] = $this->reverseGpAfterRelease($locked, $refund, $gpTotal, $priors, $meta, $ledger, $money, $actor);
+            $sellerDebit = round($sellerGross - $gpFromFee, 2);
             $ledger['gp_from_fee'] = $gpFromFee;
             $ledger['gp_debt_reduced'] = $debtReduced;
 
             if ($sellerDebit > 0) {
                 $res = $this->ledger->deductOrDebt(
                     (int) $sellerUser->id, $sellerDebit, self::REF_SELLER_CLAWBACK, (int) $locked->id,
-                    'หักคืนรายได้ (ลูกค้าได้รับเงินคืน) — ออเดอร์ตลาดสด #'.$locked->order_number,
+                    'หักคืนรายได้ (ลูกค้าได้รับเงินคืน) — ออเดอร์ตลาดไทยพร้อม #'.$locked->order_number,
                     self::DEBT_SOURCE_REFUND, (int) $refund->id,
-                    'หักคืนรายได้จากออเดอร์ตลาดสด #'.$locked->order_number.' (ลูกค้าได้รับเงินคืน): '.$reason,
-                    $actor?->id, $meta
+                    'หักคืนรายได้จากออเดอร์ตลาดไทยพร้อม #'.$locked->order_number.' (ลูกค้าได้รับเงินคืน): '.$reason,
+                    $actor?->id, $meta, 1, Wallet::TYPE_MARKET
                 );
                 $this->collect($res, $money, $ledger);
             }
@@ -588,6 +653,15 @@ class FreshMarketRefundService
                 'refunded_quantity' => (int) $item->getAttribute('refunded_quantity') + $row['quantity'],
                 'refunded_amount' => round((float) $item->getAttribute('refunded_amount') + $row['amount'], 2),
             ])->save();
+        }
+
+        if ($restock) {
+            foreach ($rows as $row) {
+                $item = $items->get($row['item_id']);
+                if ($item->listing_id && $item->stock_deducted) {
+                    FreshMarketListing::returnRefundedStock((int) $item->listing_id, (int) $row['quantity']);
+                }
+            }
         }
 
         $locked->refunded_amount = round((float) $locked->refunded_amount + $total, 2);
@@ -630,7 +704,7 @@ class FreshMarketRefundService
      *
      * @return array{0: float, 1: float} [GP ที่คืนจากกระเป๋า fee, หนี้ GP ที่ลดให้]
      */
-    protected function reverseGpAfterRelease(FreshMarketOrder $locked, OrderRefund $refund, float $gp, $priors, array $meta, array &$ledger, array &$money): array
+    protected function reverseGpAfterRelease(FreshMarketOrder $locked, OrderRefund $refund, float $gp, $priors, array $meta, array &$ledger, array &$money, ?User $actor = null): array
     {
         if ($gp <= 0) {
             return [0.0, 0.0];
@@ -671,8 +745,17 @@ class FreshMarketRefundService
         $gpFromFee = round(max(0.0, min($gp - $debtReduced, $received - $priorFee)), 2);
 
         if ($gpFromFee > 0) {
+            // ส่วนแบ่ง GP ที่จ่ายออกไปแล้ว → เรียกคืนตามสัดส่วน GP ที่คืน ก่อนจ่าย GP ออกจากกระเป๋า fee
+            $report = app(GpSplitService::class)->reversePortion(true, (int) $locked->id, (string) $locked->order_number, $gpFromFee / round($received - $priorFee, 2),
+                fn (int $userId, float $amount, int $payoutId, string $role) => $this->ledger->recoverShare(
+                    $userId, $amount, self::DEBT_SOURCE_GP_SPLIT, $payoutId, self::DEBT_SOURCE_GP_SPLIT, (int) $locked->id,
+                    'คืนเงินออเดอร์ตลาดไทยพร้อม #'.$locked->order_number, $actor?->id, $meta + ['role' => $role], $ledger
+                ));
+            $ledger['gp_split'] = $report;
+            $money['share_clawback'] = $report['clawed'];
+
             $out = $this->ledger->platformOut(PlatformWallet::getFeeWallet(), $gpFromFee, self::PLATFORM_GP_REVERSAL, 'OrderRefund', (int) $refund->id,
-                $meta + ['source_order_id' => (int) $locked->id], 'คืนค่า GP (ลูกค้าได้รับเงินคืน) ออเดอร์ตลาดสด #'.$locked->order_number);
+                $meta + ['source_order_id' => (int) $locked->id], 'คืนค่า GP (ลูกค้าได้รับเงินคืน) ออเดอร์ตลาดไทยพร้อม #'.$locked->order_number);
             $ledger['platform_tx'][] = $out['tx_id'];
             $money['platform_borne'] = round($money['platform_borne'] + $out['unfunded'], 2);
         }
@@ -710,9 +793,9 @@ class FreshMarketRefundService
 
         $res = $this->ledger->deductOrDebt(
             (int) $buyer->id, $claw, self::REF_CASHBACK_CLAWBACK, (int) $locked->id,
-            'เรียกคืนแคชแบ็คของรายการที่คืนเงิน — ออเดอร์ตลาดสด #'.$locked->order_number,
+            'เรียกคืนแคชแบ็คของรายการที่คืนเงิน — ออเดอร์ตลาดไทยพร้อม #'.$locked->order_number,
             self::DEBT_SOURCE_CASHBACK, (int) $refund->id,
-            'แคชแบ็คของรายการที่ได้รับเงินคืน ออเดอร์ตลาดสด #'.$locked->order_number,
+            'แคชแบ็คของรายการที่ได้รับเงินคืน ออเดอร์ตลาดไทยพร้อม #'.$locked->order_number,
             $actor?->id, $meta, 2
         );
         $ledger['wallet_tx'][] = $res['wallet_transaction_id'];
@@ -722,7 +805,7 @@ class FreshMarketRefundService
 
         if ($res['deducted'] > 0) {
             $tx = $this->ledger->platformIn(PlatformWallet::getFeeWallet(), $res['deducted'], self::PLATFORM_CASHBACK_CLAWBACK, 'OrderRefund', (int) $refund->id,
-                $meta, 'เรียกแคชแบ็คคืนจากผู้ซื้อ ออเดอร์ตลาดสด #'.$locked->order_number, (int) $buyer->id);
+                $meta, 'เรียกแคชแบ็คคืนจากผู้ซื้อ ออเดอร์ตลาดไทยพร้อม #'.$locked->order_number, (int) $buyer->id);
             $ledger['platform_tx'][] = $tx?->id;
         }
 
@@ -761,7 +844,7 @@ class FreshMarketRefundService
             (int) $referral->referrer_user_id, $fee, self::REF_REFERRAL_CLAWBACK, (int) $referral->id,
             'เรียกคืนค่าแนะนำเพื่อน (ออเดอร์แรกของเพื่อนได้รับเงินคืนทั้งหมด) #'.$locked->order_number,
             self::DEBT_SOURCE_REFERRAL, (int) $locked->id,
-            'ค่าแนะนำเพื่อนตลาดสดที่ต้องคืน — ออเดอร์ #'.$locked->order_number.' ได้รับเงินคืนทั้งหมด',
+            'ค่าแนะนำเพื่อนตลาดไทยพร้อมที่ต้องคืน — ออเดอร์ #'.$locked->order_number.' ได้รับเงินคืนทั้งหมด',
             $actor?->id, $meta + ['referral_id' => (int) $referral->id], 2
         );
         $ledger['wallet_tx'][] = $res['wallet_transaction_id'];
@@ -771,7 +854,7 @@ class FreshMarketRefundService
 
         if ($res['deducted'] > 0) {
             $tx = $this->ledger->platformIn(PlatformWallet::getFeeWallet(), $res['deducted'], self::PLATFORM_REFERRAL_CLAWBACK, 'OrderRefund', (int) $refund->id,
-                $meta + ['referral_id' => (int) $referral->id], 'เรียกค่าแนะนำเพื่อนคืน ออเดอร์ตลาดสด #'.$locked->order_number, (int) $referral->referrer_user_id);
+                $meta + ['referral_id' => (int) $referral->id], 'เรียกค่าแนะนำเพื่อนคืน ออเดอร์ตลาดไทยพร้อม #'.$locked->order_number, (int) $referral->referrer_user_id);
             $ledger['platform_tx'][] = $tx?->id;
         }
 

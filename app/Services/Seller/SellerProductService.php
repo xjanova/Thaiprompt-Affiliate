@@ -2,6 +2,7 @@
 
 namespace App\Services\Seller;
 
+use App\Exceptions\ShopException;
 use App\Http\Controllers\Seller\ProductController;
 use App\Models\OrderItem;
 use App\Models\Product;
@@ -10,8 +11,11 @@ use App\Models\ProductImage;
 use App\Models\User;
 use App\Models\VendorStore;
 use App\Services\ImageUploadService;
+use App\Services\Pricing\OnlinePriceSync;
 use App\Services\Pricing\PricingEngine;
+use App\Services\ProductSafety\ProductContentGuard;
 use App\Services\Shop\ShopPresenter;
+use App\Support\Shop\ShopVatNote;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -25,6 +29,8 @@ use Illuminate\Validation\Rule;
  * กติกาเดียวกับหลังร้านเว็บ (Seller\ProductController):
  *   - ผู้ขายเห็น/แก้ได้เฉพาะสินค้า seller_id = ตัวเอง
  *   - GP มาจาก PricingEngine เท่านั้น (ไม่รับ commission_rate จากผู้ขาย) — commission_rate เป็นค่าแสดงผล
+ *   - ราคาที่ผู้ขายกรอก = ราคาร้าน (store_price) · price = ราคาออนไลน์ (ราคาร้าน + GP) ซิงก์ด้วย OnlinePriceSync
+ *     แอปรุ่นเก่าส่งแค่ price → ถือเป็นราคาร้าน (resolveStorePrice) — เจ้าของสั่ง 2026-12-19
  *   - ค่าส่งต่อชิ้นไม่เกิน ProductController::MAX_SHIPPING_FEE · รูป JPG/PNG/WebP/GIF ไม่เกิน 5MB
  *   - ลบ = soft delete
  *
@@ -37,6 +43,43 @@ class SellerProductService
 {
     /** ราคาสูงสุดที่รับ (กันค่าเกินคอลัมน์ decimal(10,2) จน SQL error) — เท่ากับหน้าวางแผนราคา */
     public const MAX_PRICE = 10000000;
+
+    /**
+     * เพดาน PV ที่ร้านตั้งเองได้ = % ของราคาสินค้า (เจ้าของตัดสิน 2026-12-19 ข้อ 7: 10%)
+     * ยศคิดจาก PV แล้ว — ไม่มีเพดานร้านตั้ง PV สูงเพื่อดันยศได้ · แอดมินตั้ง PV ผ่านหลังบ้านได้ตามเดิม (ไม่ติดเพดานนี้)
+     */
+    public const MAX_SELLER_PV_PERCENT = 10.0;
+
+    /**
+     * PV สูงสุดที่ร้านตั้งได้สำหรับราคานี้ (ต่อชิ้น ปัดลง 2 ตำแหน่ง)
+     */
+    public static function maxSellerPv(float $price): float
+    {
+        return floor(max(0.0, $price) * self::MAX_SELLER_PV_PERCENT) / 100;
+    }
+
+    /**
+     * กฎตรวจ pv_value ของร้าน: ไม่ติดลบ และไม่เกิน MAX_SELLER_PV_PERCENT ของราคาที่ส่งมาในฟอร์มเดียวกัน
+     *
+     * @return array<int, mixed>
+     */
+    public static function sellerPvRules(mixed $price): array
+    {
+        return [
+            'nullable',
+            'numeric',
+            'min:0',
+            function (string $attribute, mixed $value, \Closure $fail) use ($price): void {
+                if (! is_numeric($value) || ! is_numeric($price)) {
+                    return; // ตัวเลขผิดรูปให้กฎ numeric/price แจ้งเอง
+                }
+                $max = self::maxSellerPv((float) $price);
+                if ((float) $value > $max + 1e-9) {
+                    $fail('PV ตั้งได้ไม่เกิน '.rtrim(rtrim(number_format(self::MAX_SELLER_PV_PERCENT, 2), '0'), '.').'% ของราคาสินค้า (ราคานี้ตั้งได้สูงสุด '.number_format($max, 2).' PV)');
+                }
+            },
+        ];
+    }
 
     /** รูปเพิ่มเติมสูงสุดต่อสินค้า (ไม่นับรูปหลัก) — เท่ากับฟอร์มเว็บ */
     public const MAX_GALLERY_IMAGES = 10;
@@ -59,7 +102,7 @@ class SellerProductService
     public const SHIPPING_METHODS = [
         'store_default' => 'ใช้ค่าเริ่มต้นของร้าน',
         'free' => 'ส่งฟรี',
-        'flat_rate' => 'ค่าส่งเหมาต่อชิ้น',
+        'flat_rate' => 'ตั้งค่าส่งเอง: ชิ้นแรก + ชิ้นถัดไป',
         'weight_based' => 'คิดตามน้ำหนัก',
     ];
 
@@ -82,7 +125,9 @@ class SellerProductService
         $rules = [
             'name' => 'required|string|max:255',
             'category_id' => 'required|integer|exists:product_categories,id',
-            'price' => 'required|numeric|min:0|max:'.self::MAX_PRICE,
+            // ราคาที่ร้านกรอก = ราคาร้าน (store_price) · แอปรุ่นเก่าส่งแค่ price → ถือเป็นราคาร้าน (ดู resolveStorePrice)
+            'store_price' => 'nullable|required_without:price|numeric|min:0|max:'.self::MAX_PRICE,
+            'price' => 'nullable|required_without:store_price|numeric|min:0|max:'.self::MAX_PRICE,
             'compare_at_price' => 'nullable|numeric|min:0|max:'.self::MAX_PRICE,
             'cost_price' => 'nullable|numeric|min:0|max:'.self::MAX_PRICE,
             'stock_quantity' => 'required|integer|min:0|max:1000000',
@@ -102,9 +147,14 @@ class SellerProductService
             'sku' => ['nullable', 'string', 'max:100', Rule::unique('products', 'sku')->ignore($product?->id)],
             'track_inventory' => 'nullable|boolean',
             'shipping_method' => 'nullable|in:'.implode(',', array_keys(self::SHIPPING_METHODS)),
-            'shipping_fee' => 'nullable|numeric|min:0|max:'.ProductController::MAX_SHIPPING_FEE,
+            'shipping_fee' => ['nullable', 'numeric', 'min:0', 'max:'.ProductController::MAX_SHIPPING_FEE, \App\Services\ShippingService::minimumFeeRule('ค่าส่งชิ้นแรก')],
+            // ค่าส่งชิ้นถัดไปชิ้นละ (ค่าส่งเหมา) — null/0 = คิดครั้งเดียวต่อรายการ
+            'shipping_fee_additional' => 'nullable|numeric|min:0|max:'.ProductController::MAX_SHIPPING_FEE,
             'shipping_weight_kg' => 'nullable|numeric|min:0|max:99999',
             'free_shipping_min_amount' => 'nullable|numeric|min:0|max:'.self::MAX_PRICE,
+            // 🎨 ตัวเลือกสินค้า (สี/ขนาด) เป็น JSON — ตรวจละเอียดใน ProductVariantService::parsePayload
+            //    ไม่ส่งคีย์ = ไม่แตะตัวเลือกเดิม (แอปรุ่นเก่า)
+            'variants_json' => 'nullable|string|max:200000',
         ];
 
         if ($product === null) {
@@ -113,6 +163,12 @@ class SellerProductService
                 'images' => 'nullable|array|max:'.self::MAX_GALLERY_IMAGES,
                 'images.*' => 'image|mimes:'.self::IMAGE_MIMES.'|max:'.self::MAX_IMAGE_KB,
             ];
+        } else {
+            // สต็อกที่ผู้ขายเห็นตอนเปิดหน้าแก้ไข (ไม่บังคับ) — ชื่อเดียวกับ endpoint ปรับสต็อก · ดู update()
+            $rules['expected_stock_quantity'] = 'nullable|integer';
+            // 🛡️ (2026-12-23) ยืนยันลบตัวเลือกทั้งหมด — แอปส่ง true หลังผู้ขายกดยืนยันเท่านั้น
+            //    ไม่ส่งมา = ห้ามลบตัวเลือกเดิม (แอปรุ่นที่ติดตั้งไปแล้วส่ง enabled=false ทั้งที่ร้านไม่ได้ปิด)
+            $rules['remove_variants'] = 'nullable|boolean';
         }
 
         return $rules;
@@ -147,9 +203,14 @@ class SellerProductService
             'category_id.integer' => 'หมวดหมู่สินค้าไม่ถูกต้อง',
             'category_id.exists' => 'ไม่พบหมวดหมู่ที่เลือก',
             'price.required' => 'กรุณากรอกราคาขาย',
+            'price.required_without' => 'กรุณากรอกราคาร้าน',
             'price.numeric' => 'ราคาขายต้องเป็นตัวเลข',
             'price.min' => 'ราคาขายต้องไม่ติดลบ',
             'price.max' => 'ราคาขายสูงเกินไป',
+            'store_price.required_without' => 'กรุณากรอกราคาร้าน',
+            'store_price.numeric' => 'ราคาร้านต้องเป็นตัวเลข',
+            'store_price.min' => 'ราคาร้านต้องไม่ติดลบ',
+            'store_price.max' => 'ราคาร้านสูงเกินไป',
             'compare_at_price.numeric' => 'ราคาก่อนลดต้องเป็นตัวเลข',
             'compare_at_price.min' => 'ราคาก่อนลดต้องไม่ติดลบ',
             'compare_at_price.max' => 'ราคาก่อนลดสูงเกินไป',
@@ -160,6 +221,7 @@ class SellerProductService
             'stock_quantity.integer' => 'จำนวนในสต็อกต้องเป็นจำนวนเต็ม',
             'stock_quantity.min' => 'จำนวนในสต็อกต้องไม่ติดลบ',
             'stock_quantity.max' => 'จำนวนในสต็อกมากเกินไป',
+            'expected_stock_quantity.integer' => 'สต็อกเดิมต้องเป็นจำนวนเต็ม',
             'short_description.max' => 'คำอธิบายสั้นต้องไม่เกิน 500 ตัวอักษร',
             'brand.max' => 'ชื่อแบรนด์ต้องไม่เกิน 100 ตัวอักษร',
             'weight.numeric' => 'น้ำหนักต้องเป็นตัวเลข',
@@ -173,6 +235,9 @@ class SellerProductService
             'shipping_fee.numeric' => 'ค่าส่งต้องเป็นตัวเลข',
             'shipping_fee.min' => 'ค่าส่งต้องไม่ติดลบ',
             'shipping_fee.max' => "ค่าส่งต่อชิ้นต้องไม่เกิน ฿{$maxShip}",
+            'shipping_fee_additional.numeric' => 'ค่าส่งชิ้นถัดไปต้องเป็นตัวเลข',
+            'shipping_fee_additional.min' => 'ค่าส่งชิ้นถัดไปต้องไม่ติดลบ',
+            'shipping_fee_additional.max' => "ค่าส่งชิ้นถัดไปต้องไม่เกิน ฿{$maxShip}",
             'shipping_weight_kg.numeric' => 'น้ำหนักจัดส่งต้องเป็นตัวเลข',
             'shipping_weight_kg.min' => 'น้ำหนักจัดส่งต้องไม่ติดลบ',
             'shipping_weight_kg.max' => 'น้ำหนักจัดส่งมากเกินไป',
@@ -217,9 +282,11 @@ class SellerProductService
      */
     public function listQuery(User $seller, string $filter, ?string $search): Builder
     {
+        // แถวตัวเลือก (สี/ขนาด) อยู่ใต้สินค้าหลัก ไม่แสดงเป็นสินค้าแยก
         $query = Product::query()
             ->with(['category:id,name', 'images'])
-            ->where('seller_id', $seller->id);
+            ->where('seller_id', $seller->id)
+            ->whereNull('parent_product_id');
 
         if ($search !== null && trim($search) !== '') {
             // escape ตัว wildcard ของ LIKE — คำค้นเป็นข้อความธรรมดาเสมอ
@@ -243,7 +310,7 @@ class SellerProductService
     {
         $counts = [];
         foreach (self::FILTERS as $filter) {
-            $query = Product::query()->where('seller_id', $seller->id);
+            $query = Product::query()->where('seller_id', $seller->id)->whereNull('parent_product_id');
             $this->applyFilter($query, $filter);
             $counts[$filter] = (int) $query->count();
         }
@@ -270,7 +337,7 @@ class SellerProductService
      */
     public function formMeta(User $seller, ?Product $product = null): array
     {
-        $store = VendorStore::where('user_id', $seller->id)->orderBy('id')->first();
+        $store = VendorStore::currentFor($seller);
         $subject = $product ?? (new Product)->forceFill([
             'seller_id' => $seller->id,
             'store_id' => $store?->id,
@@ -300,9 +367,14 @@ class SellerProductService
                 'rate' => $gpInfo['rate'] !== null ? round((float) $gpInfo['rate'], 2) : null,
                 'label' => (string) ($gpInfo['label_th'] ?? ''),
                 'source' => (string) ($gpInfo['source'] ?? 'unknown'),
-                'promo_active' => $this->safe(fn () => $this->pricing->gpPromoActive(), false),
-            ],
+                // แอปรุ่นเก่าอ่านคีย์นี้: true = ตอนนี้ฟรีค่า GP (เดือนแรกของร้านนี้ หรือแคมเปญทั้งระบบ)
+                'promo_active' => PricingEngine::isFreeGpSource($gpInfo['source'] ?? null),
+            ] + $this->storeGpPayload($store),
             'vat_registered' => $this->safe(fn () => $this->pricing->storeVatRegistered($store), false),
+            // true = ราคาที่ลูกค้าเห็นของร้านนี้รวม VAT แล้ว ไม่หักจากเงินร้าน (ร้านไม่จด VAT = false → แอปรุ่นเก่าขึ้น "ร้านไม่ได้จด VAT")
+            'buyer_vat_enabled' => $this->safe(fn () => $this->pricing->shopVatRate($store) > 0, false),
+            // ข้อความอธิบายผลของ VAT / หัก ณ ที่จ่าย กับร้านนี้ (แอปแสดงตามนี้)
+            'vat_note' => $this->safe(fn () => implode(' — ', ShopVatNote::for($this->pricing->shopVatRegistered($store))), ''),
             'shipping_methods' => collect(self::SHIPPING_METHODS)
                 ->map(fn (string $label, string $value) => ['value' => $value, 'label' => $label])
                 ->values(),
@@ -317,13 +389,34 @@ class SellerProductService
     }
 
     /**
-     * คำนวณเงินที่ร้านได้รับจากราคาเดียว (PricingEngine ชุดเดียวกับตอนแบ่งเงินจริง)
+     * สถานะค่า GP ของร้าน (gp_free, gp_free_until, gp_rate_after, gp_note ...) สำหรับแอป — อ่านไม่ได้ = ไม่ส่งช่องเหล่านี้
+     *
+     * gp_rate ไม่ส่งซ้ำ: อัตราของสินค้าอาจต่างจากของร้าน (แอดมินตั้งรายสินค้า) ให้ใช้ rate / gp_rate ของสินค้า
+     *
+     * @return array<string, mixed>
+     */
+    private function storeGpPayload(?VendorStore $store): array
+    {
+        return $this->safe(function () use ($store) {
+            $payload = PricingEngine::gpStatePayload($this->pricing->gpStateForStore($store));
+            unset($payload['gp_rate']);
+
+            return $payload;
+        }, []);
+    }
+
+    /**
+     * คำนวณเงินที่ร้านได้รับจากราคาร้าน (PricingEngine ชุดเดียวกับตอนแบ่งเงินจริง)
+     *
+     * $price = ราคาร้าน (ราคารับที่ร้าน/ขายหน้าร้าน) — แอปรุ่นเก่าส่ง price มาก็ถือเป็นราคาร้าน
+     * คีย์เดิม (unit_price, gp_amount, seller_net, ...) = ช่องทางออนไลน์ (ราคาร้าน + GP) ให้แอปรุ่นเก่าแสดงต่อได้
+     * คีย์ใหม่: store_price, online_price, channel_preview (ทุกช่องทาง: ลูกค้าจ่าย / ร้านได้จริง)
      *
      * @return array<string, mixed>
      */
     public function quote(User $seller, float $price, ?float $cost, ?Product $product): array
     {
-        $store = VendorStore::where('user_id', $seller->id)->orderBy('id')->first();
+        $store = VendorStore::currentFor($seller);
         $subject = $product ?? (new Product)->forceFill([
             'seller_id' => $seller->id,
             'store_id' => $store?->id,
@@ -333,11 +426,15 @@ class SellerProductService
         // ไม่กรอกต้นทุน = ไม่คำนวณกำไร (ไม่ใช้ต้นทุนเดิมของสินค้าแทน)
         $overrides = ['cost_per_unit' => $cost !== null && $cost > 0 ? $cost : null];
 
-        $breakdown = $this->pricing->breakdown($price, 1, $this->pricing->optionsForProduct($subject, $overrides));
+        $priced = $this->storePriceQuote($subject, $price, $overrides);
+        $breakdown = $priced['online'];
         $gpInfo = $this->pricing->gpRateInfoForProduct($subject);
         $data = $breakdown->toArray();
 
         return [
+            'store_price' => $priced['store_price'],
+            'online_price' => $priced['online_price'],
+            'channel_preview' => $priced['channels'],
             'unit_price' => (float) $data['unit_price'],
             'gp_rate' => (float) $data['gp_rate'],
             'gp_amount' => (float) $data['gp_amount'],
@@ -362,8 +459,106 @@ class SellerProductService
                 ->filter()
                 ->values(),
             'gp_label' => (string) ($gpInfo['label_th'] ?? ''),
-            'gp_promo_active' => $this->safe(fn () => $this->pricing->gpPromoActive(), false),
+            'gp_promo_active' => PricingEngine::isFreeGpSource($gpInfo['source'] ?? null),
+        ] + $this->storeGpPayload($store);
+    }
+
+    // =====================================================
+    // ราคาร้าน ↔ ราคาออนไลน์ (เจ้าของสั่ง 2026-12-19)
+    // =====================================================
+
+    /**
+     * คำนวณจากราคาร้าน: ราคาออนไลน์ + การแบ่งเงินช่องทางออนไลน์ + ตัวอย่างทุกช่องทาง (ใช้ร่วมกันเว็บ/แอป/หน้าวางแผนราคา)
+     *
+     * @param  Product  $subject  สินค้าจริงหรือสินค้าร่างของร้าน (ใช้หาอัตรา GP / PV)
+     * @param  array<string, mixed>  $overrides  ตัวเลือก breakdown เพิ่มเติม เช่น cost_per_unit, pv
+     * @return array{store_price: float, online_price: float, gp_rate: float, online: \App\Services\Pricing\PriceBreakdown, channels: array<string, array<string, mixed>>}
+     */
+    public function storePriceQuote(Product $subject, float $storePrice, array $overrides = []): array
+    {
+        $opts = $this->pricing->optionsForProduct($subject, $overrides);
+        $gpRate = (float) ($opts['gp_rate'] ?? 0);
+        // ปัดสตางค์แบบเดียวกับ engine (onlinePrice() ปัดราคาออนไลน์ให้เอง) · ร้านจด VAT ราคาออนไลน์รวม VAT แล้ว
+        $store = round(max(0.0, $storePrice), 2);
+        $online = $this->pricing->onlinePrice($store, $gpRate, $this->pricing->productVatRate($subject));
+
+        $breakdown = $this->pricing->breakdown(
+            $online,
+            1,
+            $this->pricing->channelOptions($opts, PricingEngine::CHANNEL_ONLINE)
+        );
+
+        $previewOpts = $opts;
+        unset($previewOpts['gp_rate']);
+
+        return [
+            'store_price' => $store,
+            'online_price' => $online,
+            'gp_rate' => $gpRate,
+            'online' => $breakdown,
+            'channels' => $this->pricing->channelPreview($store, $gpRate, false, $previewOpts),
         ];
+    }
+
+    /**
+     * ราคาร้านที่จะบันทึก จากข้อมูลที่ผ่าน validation แล้ว
+     *
+     * - ส่ง store_price มา → ใช้ค่านั้น
+     * - ส่งแค่ price (แอป/ฟอร์มรุ่นเก่า) → ถือเป็นราคาร้าน
+     *   ยกเว้นตอนแก้ไขแล้ว price = ราคาออนไลน์ปัจจุบัน (แอปเก่าโชว์ price แล้วส่งกลับมาเหมือนเดิม = ผู้ขายไม่ได้แก้ราคา)
+     *   → คงราคาร้านเดิม กันราคาบวก GP ซ้อนทุกครั้งที่กดบันทึก
+     *
+     * @param  array<string, mixed>  $data
+     */
+    public function resolveStorePrice(array $data, ?Product $product = null): float
+    {
+        if (isset($data['store_price']) && is_numeric($data['store_price'])) {
+            return round(max(0.0, (float) $data['store_price']), 2);
+        }
+
+        $price = round(max(0.0, (float) ($data['price'] ?? 0)), 2);
+
+        if ($product !== null
+            && is_numeric($product->getAttribute('store_price'))
+            && abs($price - (float) $product->getAttribute('price')) < 0.005) {
+            return round((float) $product->getAttribute('store_price'), 2);
+        }
+
+        return $price;
+    }
+
+    /**
+     * ตั้ง products.price = ราคาออนไลน์ (ราคาร้าน + GP ปัจจุบัน) หลังบันทึก store_price
+     * อ่าน GP ไม่ได้ → คง price เดิม (= ราคาร้านที่เพิ่งบันทึก) และ log ไว้ ไม่ทำให้การบันทึกสินค้าล้ม
+     */
+    public function syncOnlinePrice(Product $product): void
+    {
+        try {
+            app(OnlinePriceSync::class)->syncProduct($product);
+        } catch (\Throwable $e) {
+            Log::warning('Seller product: sync online price failed', [
+                'product_id' => $product->id,
+                'error' => $e->getMessage(),
+            ]);
+        }
+    }
+
+    /**
+     * ตัวอย่างทุกช่องทางของสินค้าที่บันทึกแล้ว (ราคาร้านปัจจุบัน + ต้นทุนที่บันทึกไว้)
+     *
+     * @return array<string, array<string, mixed>>|null
+     */
+    public function channelPreviewFor(Product $product): ?array
+    {
+        return $this->safe(function () use ($product) {
+            $cost = $product->getAttribute('cost_price');
+
+            return $this->storePriceQuote(
+                $product,
+                $this->pricing->storePriceOf($product),
+                ['cost_per_unit' => is_numeric($cost) && (float) $cost > 0 ? (float) $cost : null]
+            )['channels'];
+        }, null);
     }
 
     // =====================================================
@@ -378,12 +573,12 @@ class SellerProductService
      *
      * @throws \Throwable บันทึกไม่สำเร็จ (ลบไฟล์ที่อัปโหลดไปแล้วให้ก่อนโยนต่อ)
      */
-    public function create(User $seller, array $data, ?UploadedFile $mainImage, array $gallery): Product
+    public function create(User $seller, array $data, ?UploadedFile $mainImage, array $gallery, ?array $variants = null): Product
     {
         $uploaded = [];
 
         try {
-            return DB::transaction(function () use ($seller, $data, $mainImage, $gallery, &$uploaded) {
+            return DB::transaction(function () use ($seller, $data, $mainImage, $gallery, $variants, &$uploaded) {
                 // ไม่มีรูปหลักแต่มีรูปเพิ่มเติม → ใช้รูปแรกเป็นรูปหลัก
                 if (! $mainImage && count($gallery) > 0) {
                     $mainImage = array_shift($gallery);
@@ -397,18 +592,22 @@ class SellerProductService
 
                 $stock = (int) $data['stock_quantity'];
                 $method = $data['shipping_method'] ?? 'store_default';
+                $storePrice = $this->resolveStorePrice($data);
 
                 $product = Product::create([
                     'seller_id' => $seller->id,
                     // ผูกร้าน (หน้าร้านแอป/POS ค้นด้วย store_id) + slug ไม่ซ้ำ (ชื่อไทยได้)
-                    'store_id' => VendorStore::where('user_id', $seller->id)->orderBy('id')->value('id'),
+                    // 🐛 แก้ 2026-12-18: ใช้ "ร้านปัจจุบัน" (แถวล่าสุด) ตัวเดียวกับ SellerPanelGate — เดิมผูกกับแถวร้านเก่าสุด
+                    'store_id' => VendorStore::currentFor($seller)?->id,
                     'category_id' => (int) $data['category_id'],
                     'name' => trim((string) $data['name']),
                     'slug' => Product::generateUniqueSlug(trim((string) $data['name'])),
                     'sku' => ! empty($data['sku']) ? trim((string) $data['sku']) : 'PRD-'.strtoupper(Str::random(8)),
                     'description' => $data['description'] ?? null,
                     'short_description' => $data['short_description'] ?? null,
-                    'price' => round((float) $data['price'], 2),
+                    // ราคาร้าน = ที่ผู้ขายกรอก · price (ราคาออนไลน์) ตั้งชั่วคราวเท่าราคาร้าน แล้วซิงก์ + GP ด้านล่าง
+                    'store_price' => $storePrice,
+                    'price' => $storePrice,
                     'compare_at_price' => $this->money($data['compare_at_price'] ?? null),
                     'cost_price' => $this->money($data['cost_price'] ?? null),
                     'stock_quantity' => $stock,
@@ -425,6 +624,7 @@ class SellerProductService
                     'shipping_method' => $method,
                     // products.shipping_fee เป็น NOT NULL DEFAULT 0
                     'shipping_fee' => isset($data['shipping_fee']) ? round((float) $data['shipping_fee'], 2) : 0,
+                    'shipping_fee_additional' => $this->money($data['shipping_fee_additional'] ?? null),
                     'shipping_weight_kg' => $data['shipping_weight_kg'] ?? null,
                     'free_shipping_min_amount' => $this->money($data['free_shipping_min_amount'] ?? null),
                     'is_active' => true,
@@ -443,6 +643,12 @@ class SellerProductService
                 }
 
                 $this->syncDisplayedGpRate($product);
+                $this->syncOnlinePrice($product);
+
+                // ตัวเลือกสินค้า: สร้างแถวตัวเลือก + สต็อกรวม/ราคาต่ำสุดของสินค้าหลัก
+                if ($variants !== null && $variants['enabled']) {
+                    app(ProductVariantService::class)->sync($product, $variants);
+                }
 
                 return $product;
             });
@@ -457,18 +663,100 @@ class SellerProductService
     }
 
     /**
+     * 🛡️ ด่าน AI ก่อนบันทึก (เว็บ + แอป): รูปตรงกับสินค้าไหม / ผิดกฎหมายไหม — null = บันทึกได้
+     *
+     * แก้สินค้าเดิมโดยไม่เปลี่ยนชื่อ/รายละเอียด/ตัวเลือก/รูป (เช่น แก้ราคา สต็อก) = ไม่เรียก AI
+     * เรียกก่อนเปิด transaction เสมอ (รอ AI หลายวินาที)
+     *
+     * @param  array<string, mixed>  $data
+     * @param  array<int, UploadedFile|null>  $newImages
+     * @param  array<string, mixed>|null  $variants  ผลจาก parsePayload (null = ไม่แตะตัวเลือก)
+     * @return array{code: string, message: string, status: int}|null
+     */
+    public function contentDenied(int $userId, string $channel, array $data, array $newImages, ?Product $existing = null, ?array $variants = null): ?array
+    {
+        $newImages = array_values(array_filter($newImages));
+        $optionText = fn (mixed $options) => collect(is_array($options) ? $options : [])
+            ->map(fn ($g) => ($g['name'] ?? '').': '.implode(', ', (array) ($g['values'] ?? [])))
+            ->implode(' | ');
+        $clean = fn (mixed $v) => trim((string) preg_replace('/\s+/u', ' ', (string) $v));
+
+        $before = [];
+        $after = [];
+        foreach (['name', 'short_description', 'description', 'brand'] as $field) {
+            $before[$field] = $clean($existing?->getAttribute($field));
+            $after[$field] = array_key_exists($field, $data) ? $clean($data[$field]) : $before[$field];
+        }
+        $before['options'] = $clean($optionText($existing?->variant_options));
+        $after['options'] = $variants === null ? $before['options'] : $clean($optionText($variants['options'] ?? []));
+
+        if ($existing !== null && $newImages === [] && $before === $after) {
+            return null;
+        }
+
+        // แก้แค่ข้อความ → เทียบกับรูปเดิมทุกรูป (กันเปลี่ยนชื่อเป็นสินค้าอื่นหลังผ่านการตรวจ)
+        $images = $newImages;
+        if ($existing !== null && $before !== $after) {
+            // เปลี่ยนรูปหลักพร้อมกัน → รูปหลักเดิมกำลังจะถูกแทนที่ ไม่ต้องเทียบ
+            if (! (($data['main_image'] ?? null) instanceof UploadedFile)) {
+                $images[] = $existing->getRawOriginal('main_image_url');
+            }
+            $removed = array_filter(explode(',', (string) ($data['deleted_images'] ?? '')));
+            $images = array_merge($images, ProductImage::where('product_id', $existing->id)
+                ->when($removed !== [], fn ($q) => $q->whereNotIn('id', $removed))
+                ->pluck('image_url')->all());
+        }
+
+        $after['category'] = ProductCategory::whereKey($data['category_id'] ?? $existing?->category_id)->value('name');
+
+        return app(ProductContentGuard::class)->inspect($userId, $channel, $after, $images);
+    }
+
+    /**
      * แก้ไขข้อมูลสินค้า (ไม่รวมรูป — รูปมี endpoint แยก) ตรรกะเดียวกับ ProductController::update
      *
+     * 🐛 แก้ 2026-12-18: กันเขียนทับสต็อกตอนแก้ไขทั้งฟอร์ม (เดิมกันเฉพาะ setStock)
+     *    ส่ง expected_stock_quantity (สต็อกที่เห็นตอนเปิดหน้า) มาด้วย:
+     *      - stock_quantity = ค่าเดิม → ผู้ขายไม่ได้แก้สต็อก → ไม่เขียนสต็อกเลย (ยอดที่ขายไประหว่างนั้นไม่หายกลับมา)
+     *      - แก้สต็อก แต่สต็อกจริง (ล็อกแถว) ไม่ตรงค่าเดิม → โยน ShopException STOCK_CHANGED (409) ไม่บันทึกอะไร
+     *    ไม่ส่งมา (แอปรุ่นเก่า) → เขียนสต็อกตามเดิม
+     *
      * @param  array<string, mixed>  $data  ค่าที่ผ่าน rules($product) แล้ว
+     *
+     * @throws ShopException สต็อกเปลี่ยนไประหว่างแก้ไข (STOCK_CHANGED)
      */
-    public function update(Product $product, array $data): Product
+    public function update(Product $product, array $data, ?array $variants = null): Product
     {
-        return DB::transaction(function () use ($product, $data) {
+        return DB::transaction(function () use ($product, $data, $variants) {
             $locked = Product::whereKey($product->id)->lockForUpdate()->firstOrFail();
             $name = trim((string) $data['name']);
             $stock = (int) $data['stock_quantity'];
+            $current = (int) $locked->stock_quantity;
+            $expected = isset($data['expected_stock_quantity']) ? (int) $data['expected_stock_quantity'] : null;
+            $storePrice = $this->resolveStorePrice($data, $locked);
 
-            $locked->update([
+            $stockFields = [
+                'stock_quantity' => $stock,
+                'stock_status' => $stock > 0 ? 'in_stock' : 'out_of_stock',
+            ];
+
+            // มีตัวเลือก = สต็อกสินค้าหลักคือผลรวมของตัวเลือก (คำนวณใหม่หลังบันทึก)
+            if (($variants['enabled'] ?? $locked->hasVariantOptions()) === true) {
+                $stockFields = [];
+            } elseif ($expected !== null) {
+                if ($stock === $expected) {
+                    $stockFields = [];
+                } elseif ($current !== $expected) {
+                    throw ShopException::make(
+                        'STOCK_CHANGED',
+                        'สต็อกเปลี่ยนไปแล้ว (ตอนนี้เหลือ '.number_format($current).' ชิ้น) กรุณาตรวจสอบแล้วบันทึกอีกครั้ง',
+                        409,
+                        ['stock_quantity' => $current],
+                    );
+                }
+            }
+
+            $locked->update(array_merge([
                 'category_id' => (int) $data['category_id'],
                 'name' => $name,
                 // สร้าง slug ใหม่เฉพาะเมื่อเปลี่ยนชื่อ (SELLER-18)
@@ -478,28 +766,40 @@ class SellerProductService
                 'sku' => ! empty($data['sku']) ? trim((string) $data['sku']) : $locked->sku,
                 'description' => $data['description'] ?? null,
                 'short_description' => $data['short_description'] ?? null,
-                'price' => round((float) $data['price'], 2),
+                // ราคาร้าน (price = ราคาออนไลน์ ซิงก์ด้านล่าง) — ไม่เปลี่ยนราคาร้าน = ไม่แตะ price
+                'store_price' => $storePrice,
                 'compare_at_price' => $this->money($data['compare_at_price'] ?? null),
                 'cost_price' => $this->money($data['cost_price'] ?? null),
-                'stock_quantity' => $stock,
                 'track_inventory' => array_key_exists('track_inventory', $data) && $data['track_inventory'] !== null
                     ? (bool) $data['track_inventory']
                     : true,
-                'stock_status' => $stock > 0 ? 'in_stock' : 'out_of_stock',
                 'brand' => $data['brand'] ?? null,
                 'weight' => $data['weight'] ?? null,
                 'dimensions' => $data['dimensions'] ?? null,
                 // เงินคืนลูกค้า/PV เป็นฟีเจอร์เฉพาะเว็บ → คงค่าเดิม (ไม่แตะ)
                 'shipping_method' => $data['shipping_method'] ?? $locked->shipping_method ?? 'store_default',
                 'shipping_fee' => isset($data['shipping_fee']) ? round((float) $data['shipping_fee'], 2) : $locked->shipping_fee,
+                'shipping_fee_additional' => array_key_exists('shipping_fee_additional', $data)
+                    ? $this->money($data['shipping_fee_additional'])
+                    : $locked->shipping_fee_additional,
                 // ส่งคีย์มาเป็น null = ล้างค่า (ไม่ส่งคีย์ = คงค่าเดิม)
                 'shipping_weight_kg' => array_key_exists('shipping_weight_kg', $data) ? $data['shipping_weight_kg'] : $locked->shipping_weight_kg,
                 'free_shipping_min_amount' => array_key_exists('free_shipping_min_amount', $data)
                     ? $this->money($data['free_shipping_min_amount'])
                     : $locked->free_shipping_min_amount,
-            ]);
+            ], $stockFields));
 
             $this->syncDisplayedGpRate($locked);
+            $this->syncOnlinePrice($locked);
+
+            // ตัวเลือกสินค้า: บันทึกตาราง หรือส่งค่าใหม่ของสินค้าหลักไปทุกตัวเลือก
+            $variantService = app(ProductVariantService::class);
+            if ($variants !== null) {
+                $variantService->sync($locked->refresh(), $variants);
+            } elseif ($locked->hasVariantOptions()) {
+                $variantService->propagate($locked);
+                $variantService->refreshParent($locked);
+            }
 
             return $locked;
         });
@@ -516,16 +816,41 @@ class SellerProductService
     }
 
     /**
-     * ปรับจำนวนสต็อก (ตรงกับ ProductController::updateStock)
+     * ตั้งจำนวนสต็อก (ตรงกับ ProductController::updateStock)
+     *
+     * 🔒 (2026-11-28) ล็อกแถวสินค้าใน transaction + ตรวจค่าก่อนหน้า
+     *    เดิมเขียนทับจาก instance ที่อ่านไว้ก่อน → ระหว่างผู้ขายเปิดหน้าแก้สต็อก มีคนซื้อ (ตัดสต็อก) แล้วผู้ขายกดบันทึก
+     *    = ยอดที่ขายไปหายกลับมา (ขายเกินของจริง)
+     *
+     * @param  int|null  $expectedQuantity  สต็อกที่ผู้ขายเห็นก่อนแก้ (null = แอปรุ่นเก่าไม่ส่ง → ตั้งค่าใต้ล็อกโดยไม่ตรวจ)
+     * @return array{ok: bool, product: Product, code?: string, message?: string, current?: int}
      */
-    public function setStock(Product $product, int $quantity): Product
+    public function setStock(Product $product, int $quantity, ?int $expectedQuantity = null): array
     {
-        $product->forceFill([
-            'stock_quantity' => $quantity,
-            'stock_status' => $quantity > 0 ? 'in_stock' : 'out_of_stock',
-        ])->save();
+        return DB::transaction(function () use ($product, $quantity, $expectedQuantity) {
+            $locked = Product::whereKey($product->id)->lockForUpdate()->firstOrFail();
+            $current = (int) $locked->stock_quantity;
 
-        return $product;
+            // สต็อกเปลี่ยนไปหลังผู้ขายเปิดหน้า (มีคนซื้อ/คืนสต็อก/แก้จากอีกเครื่อง) → ไม่เขียนทับ ให้ดูค่าใหม่ก่อน
+            if ($expectedQuantity !== null && $current !== $expectedQuantity) {
+                return [
+                    'ok' => false,
+                    'product' => $locked,
+                    'code' => 'STOCK_CHANGED',
+                    'message' => 'สต็อกเปลี่ยนไปแล้ว (ตอนนี้เหลือ '.number_format($current).' ชิ้น) กรุณาตรวจสอบแล้วบันทึกอีกครั้ง',
+                    'current' => $current,
+                ];
+            }
+
+            $locked->forceFill([
+                'stock_quantity' => $quantity,
+                'stock_status' => $quantity > 0 ? 'in_stock' : 'out_of_stock',
+            ])->save();
+
+            $product->setRawAttributes($locked->getAttributes(), true);
+
+            return ['ok' => true, 'product' => $locked];
+        });
     }
 
     /**
@@ -533,6 +858,8 @@ class SellerProductService
      */
     public function delete(Product $product): void
     {
+        // ลบสินค้าหลัก = ลบตัวเลือก (สี/ขนาด) ทั้งหมดด้วย (กู้คืนได้ ออเดอร์เก่ายังอ้างอิงได้)
+        app(ProductVariantService::class)->deleteChildren($product);
         $product->delete();
     }
 
@@ -720,7 +1047,9 @@ class SellerProductService
             ];
         }
 
-        if ($product->has_variants || $product->parent_product_id) {
+        // แถวตัวเลือก (สี/ขนาด) แก้ที่สินค้าหลัก · สินค้าหลักที่มีตัวเลือกแก้ในแอปได้แล้ว (2026-12-20)
+        // has_variants แบบเก่าที่ไม่มีตารางตัวเลือก (ข้อมูลนำเข้า) ยังให้แก้บนเว็บ
+        if ($product->parent_product_id || ($product->has_variants && ! $product->hasVariantOptions())) {
             return [
                 'code' => 'VARIANTS_WEB_ONLY',
                 'message' => 'สินค้านี้มีตัวเลือกย่อย (สี/ขนาด) แก้ไขได้บนเว็บไซต์เท่านั้น',
@@ -745,11 +1074,16 @@ class SellerProductService
         $track = (bool) $product->track_inventory;
         $threshold = (int) ($product->low_stock_threshold ?? 0);
 
+        $storePrice = $this->safe(fn () => $this->pricing->storePriceOf($product), (float) $product->price);
         $data = [
             'id' => (int) $product->id,
             'name' => (string) $product->name,
             'sku' => $product->sku,
-            'price' => (float) $product->price,
+            // price = ราคาร้านที่ผู้ขายตั้ง — แอปรุ่นเก่าเติมฟอร์มแก้ไขจาก price แล้วส่งกลับเป็นราคาร้าน
+            // (ถ้าส่งราคาออนไลน์ ราคาร้านจะงอกขึ้น GP% ทุกครั้งที่กดบันทึก) · online_price = ราคาที่ลูกค้าเห็น
+            'price' => $storePrice,
+            'store_price' => $storePrice,
+            'online_price' => (float) $product->price,
             'compare_at_price' => $product->compare_at_price !== null ? (float) $product->compare_at_price : null,
             'stock_quantity' => $stock,
             'track_inventory' => $track,
@@ -797,14 +1131,20 @@ class SellerProductService
             'dimensions' => $product->dimensions,
             'shipping_method' => $product->shipping_method ?: 'store_default',
             'shipping_fee' => (float) ($product->shipping_fee ?? 0),
+            'shipping_fee_additional' => $product->shipping_fee_additional !== null ? (float) $product->shipping_fee_additional : null,
             'shipping_weight_kg' => $product->shipping_weight_kg !== null ? (float) $product->shipping_weight_kg : null,
             'free_shipping_min_amount' => $product->free_shipping_min_amount !== null ? (float) $product->free_shipping_min_amount : null,
             'low_stock_threshold' => $threshold,
-            'gp_rate' => $product->commission_rate !== null ? (float) $product->commission_rate : null,
+            // อัตราจริงตอนนี้ (ไม่ใช้ products.commission_rate ที่บันทึกไว้ตอนแก้สินค้าครั้งล่าสุด — ร้านหมดเดือนฟรีแล้วค่านั้นเก่า)
+            'gp_rate' => $this->safe(fn () => round($this->pricing->gpRateForProduct($product), 2), null),
+            // ลูกค้าจ่าย / ร้านได้จริง ทุกช่องทาง (ออนไลน์ · รับที่ร้าน · POS) จากราคาร้านปัจจุบัน
+            'channel_preview' => $this->channelPreviewFor($product),
             'view_count' => (int) ($product->view_count ?? 0),
             'images' => $images,
             'web_edit_path' => '/seller/products/'.$product->id.'/edit',
             'created_at' => $product->created_at?->toIso8601String(),
+            // 🎨 ตัวเลือกสินค้า (สี/ขนาด) สำหรับตัวแก้ไขในแอป — ส่งกลับมาเป็น variants_json รูปเดียวกัน
+            'options' => app(ProductVariantService::class)->editorState($product),
         ];
     }
 
@@ -831,7 +1171,7 @@ class SellerProductService
     /**
      * ลบไฟล์รูปเมื่อไม่มีสินค้า/รูปสินค้า/ออเดอร์ไหนอ้างอิงแล้ว (order_items.product_image เก็บ path รูปหลัก ณ ตอนซื้อ)
      */
-    private function deleteFileIfUnused(?string $path): void
+    public function deleteFileIfUnused(?string $path): void
     {
         if ($path === null || $path === '' || filter_var($path, FILTER_VALIDATE_URL)) {
             return;

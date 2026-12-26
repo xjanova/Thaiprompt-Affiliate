@@ -1,0 +1,107 @@
+{
+  "id": "shop.live-form-app",
+  "group": "shop",
+  "title": "สร้างไลฟ์ใหม่",
+  "summary": "กรอกชื่อ รายละเอียด เวลา วิธีส่งภาพ คอมเมนต์ และเลือกสินค้าในไลฟ์",
+  "pages": {
+    "web": [],
+    "app": [
+      "merchant/live/form"
+    ]
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "สร้างหรือแก้ไลฟ์",
+      "body": "กรอกข้อมูลไลฟ์แล้วกดปุ่มด้านล่าง สร้างแล้วยังไม่ออกอากาศ แอปจะพาไปหน้าควบคุมไลฟ์เพื่อเตรียมกล้องและกดเริ่มไลฟ์ค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "title",
+      "title": "ชื่อไลฟ์",
+      "body": "ตั้งชื่อที่บอกว่าไลฟ์นี้ขายอะไร เช่น ลดล้างสต๊อกเสื้อผ้าหน้าร้อน ตัวเลขใต้ช่องคือจำนวนตัวอักษรที่ใช้ไป ช่องนี้ต้องกรอก",
+      "target": {
+        "app": "shop.live-form-app.title"
+      },
+      "action": "input",
+      "require": true,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "desc",
+      "title": "รายละเอียด",
+      "body": "บอกลูกค้าว่าไลฟ์นี้มีอะไรพิเศษ เช่น ของแถมหรือส่วนลด ไม่กรอกก็ได้",
+      "target": {
+        "app": "shop.live-form-app.desc"
+      },
+      "action": "input",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "time",
+      "title": "วันเวลาที่จะไลฟ์",
+      "body": "ไลฟ์ตอนนี้ (ไม่ตั้งเวลา): สร้างแล้วเริ่มได้ทันที\nตั้งเวลาล่วงหน้า: เลือกวันและเวลา ไม่เกิน 60 วันข้างหน้า ลูกค้าจะเห็นไลฟ์นี้ในหน้า ไลฟ์ที่กำลังจะมา\nระหว่างกำลังไลฟ์จะเปลี่ยนเวลาไม่ได้",
+      "target": {
+        "app": "shop.live-form-app.time"
+      },
+      "action": "select",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "mode",
+      "title": "วิธีส่งภาพ",
+      "body": "กล้องมือถือ (WebRTC): เปิดกล้องในแอปแล้วไลฟ์ได้เลย ภาพถึงคนดูเร็ว แต่ไม่มีย้อนหลังและส่งต่อไม่ได้\nOBS หรือ Larix (RTMPS): ใช้โปรแกรมไลฟ์ มีย้อนหลังและส่งต่อ Facebook YouTube ได้\nเตรียมช่องส่งภาพแล้วจะเปลี่ยนไม่ได้",
+      "target": {
+        "app": "shop.live-form-app.mode"
+      },
+      "action": "select",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "comments",
+      "title": "คอมเมนต์",
+      "body": "เปิดสวิตช์ไว้เพื่อให้คนดูพิมพ์คอมเมนต์ในห้องไลฟ์ได้ เปลี่ยนได้ระหว่างไลฟ์",
+      "target": {
+        "app": "shop.live-form-app.comments"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "products",
+      "title": "สินค้าในไลฟ์",
+      "body": "กด เพิ่มสินค้าในไลฟ์ เพื่อเลือกสินค้าของร้าน แล้วใส่ราคาไลฟ์ จำนวน และจำกัดต่อคน ราคาไลฟ์ใช้ได้เฉพาะตอนกำลังไลฟ์และต้องถูกกว่าราคาปกติ ข้ามไปเพิ่มทีหลังที่หน้าควบคุมไลฟ์ก็ได้",
+      "target": {
+        "app": "shop.live-form-app.products"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "submit",
+      "title": "สร้างไลฟ์",
+      "body": "กรอกครบแล้วกด สร้างไลฟ์ (ตอนแก้ไขคือ บันทึกการแก้ไข) ลูกค้าจะเห็นไลฟ์เมื่อคุณกด เริ่มไลฟ์ ที่หน้าควบคุมเท่านั้น",
+      "target": {
+        "app": "shop.live-form-app.submit"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    }
+  ]
+}

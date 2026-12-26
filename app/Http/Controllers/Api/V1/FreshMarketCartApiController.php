@@ -7,7 +7,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
 /**
- * ตะกร้าตลาดสด (API แอป) — /api/v1/fresh-market/cart*
+ * ตะกร้าตลาดไทยพร้อม (API แอป) — /api/v1/fresh-market/cart*
  *
  * ทุกคำสั่งที่แก้ตะกร้าตอบ "ตะกร้าทั้งใบ" (CartDTO) ให้แอปแทน state ทั้งก้อน
  * ราคาในตะกร้าคำนวณใหม่ฝั่งเซิร์ฟเวอร์ทุกครั้ง — แอปห้ามส่งราคามาเอง

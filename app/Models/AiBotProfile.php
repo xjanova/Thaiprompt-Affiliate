@@ -2,9 +2,12 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasManyThrough;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 class AiBotProfile extends Model
@@ -16,9 +19,8 @@ class AiBotProfile extends Model
         'provider_id',
         'model_id',
         'name',
-        'description',
         'display_name',
-        'avatar_url',
+        'description',
         'system_prompt',
         'temperature',
         'max_tokens',
@@ -28,10 +30,6 @@ class AiBotProfile extends Model
         'response_scope',
         'enable_knowledge_base',
         'enable_web_search',
-        'enable_code_interpreter',
-        'line_oa_channel_id',
-        'line_oa_channel_secret',
-        'line_oa_access_token',
         'is_public',
         'is_rentable',
         'is_active',
@@ -48,7 +46,6 @@ class AiBotProfile extends Model
         'response_scope' => 'array',
         'enable_knowledge_base' => 'boolean',
         'enable_web_search' => 'boolean',
-        'enable_code_interpreter' => 'boolean',
         'is_public' => 'boolean',
         'is_rentable' => 'boolean',
         'is_active' => 'boolean',
@@ -56,6 +53,37 @@ class AiBotProfile extends Model
         'rental_price_per_message' => 'decimal:4',
         'commission_rate' => 'decimal:2',
     ];
+
+    /**
+     * บอท AI ที่ใช้ตอบแชทใน LINE OA หลักของไทยพร้อม (webhook /api/webhook/line)
+     *
+     * 🩹 (2026-12-16) เดิมใช้ where('is_active', true)->first() ซึ่งได้บอทของใครก็ได้
+     *   รวมถึงบอทที่สมาชิกสร้างเองผ่าน /api/v1/chatbot (สร้างแล้ว is_active = true ทันที)
+     *   → system prompt ของสมาชิกอาจไปตอบลูกค้าใน OA หลักได้
+     *
+     * ลำดับการเลือก:
+     *   1. id ที่ตั้งไว้ใน config services.line.main_ai_bot_id (LINE_MAIN_AI_BOT_ID ใน .env) ถ้าบอทนั้นเปิดอยู่
+     *   2. บอทที่เปิดอยู่และเจ้าของเป็นแอดมิน (is_super_admin หรือ role = admin) — id น้อยสุดก่อน
+     *   ไม่มีเลย → null (webhook จะแจ้งลูกค้าว่า AI ยังไม่พร้อม) — ไม่ตกไปใช้บอทของสมาชิก
+     */
+    public static function mainLineOaBot(): ?self
+    {
+        $configuredId = config('services.line.main_ai_bot_id');
+        if (! empty($configuredId)) {
+            $bot = self::where('is_active', true)->find((int) $configuredId);
+            if ($bot) {
+                return $bot;
+            }
+        }
+
+        return self::where('is_active', true)
+            ->whereHas('owner', function ($query) {
+                $query->where('is_super_admin', true)
+                    ->orWhere('role', 'admin');
+            })
+            ->orderBy('id')
+            ->first();
+    }
 
     /**
      * Get the owner of this bot
@@ -116,6 +144,14 @@ class AiBotProfile extends Model
     }
 
     /**
+     * ข้อความทั้งหมดในบทสนทนาของบอทนี้
+     */
+    public function messages(): HasManyThrough
+    {
+        return $this->hasManyThrough(AiMessage::class, AiConversation::class, 'bot_profile_id', 'conversation_id');
+    }
+
+    /**
      * Get usage logs
      */
     public function usageLogs(): HasMany
@@ -141,6 +177,23 @@ class AiBotProfile extends Model
     public function platformIntegrations(): HasMany
     {
         return $this->hasMany(ChatbotPlatformIntegration::class, 'bot_profile_id');
+    }
+
+    /**
+     * ค่าเชื่อม LINE OA ของบอท — เก็บใน chatbot_platform_integrations ที่เดียว (ค่าลับเข้ารหัส)
+     * ห้ามเพิ่มคอลัมน์ LINE ใน ai_bot_profiles อีก
+     */
+    public function lineIntegration(): HasOne
+    {
+        return $this->hasOne(ChatbotPlatformIntegration::class, 'bot_profile_id')->where('platform_type', 'line');
+    }
+
+    /**
+     * ชื่อที่แสดงให้ผู้ใช้เห็น — บอทเดิมและบอทที่สร้างผ่าน API ไม่มีชื่อแสดง ให้ใช้ name แทน
+     */
+    protected function displayName(): Attribute
+    {
+        return Attribute::get(fn (?string $value, array $attributes) => filled($value) ? $value : ($attributes['name'] ?? ''));
     }
 
     /**
@@ -181,9 +234,7 @@ class AiBotProfile extends Model
      */
     public function hasLineOaConfigured(): bool
     {
-        return ! empty($this->line_oa_channel_id)
-            && ! empty($this->line_oa_channel_secret)
-            && ! empty($this->line_oa_access_token);
+        return (bool) $this->lineIntegration?->verifyCredentials();
     }
 
     /**

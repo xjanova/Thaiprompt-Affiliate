@@ -1,5 +1,5 @@
 /**
- * รายละเอียดออเดอร์ตลาดสด (ผู้ซื้อ) — GET /fresh-market/orders/{id}
+ * รายละเอียดออเดอร์ตลาดไทยพร้อม (ผู้ซื้อ) — GET /fresh-market/orders/{id}
  *
  * - ฉลองสั่งสำเร็จ (?placed=1) · ไทม์ไลน์สถานะ · รีเฟรชเงียบทุก 15 วินาทีระหว่างออเดอร์ยังไม่จบและเปิดหน้านี้อยู่
  * - ไรเดอร์ส่ง: การ์ดไรเดอร์ + แผนที่สด (GET /orders/fresh-market/{id}/rider-location ทุก 15 วินาที)
@@ -56,8 +56,15 @@ import {
   type FmOrder,
 } from '@/services/api/taladsodApi';
 import { HandoverEntryCard } from '@/components/handover/HandoverEntryCard';
+import { BuyerRiderLockCard } from '@/components/checkout/BuyerRiderLockCard';
+import { GiftTargetsCard } from '@/components/gifts';
+import { PartyModerationPanel } from '@/components/moderation/PartyModerationPanel';
 import { useSensitiveScreen } from '@/hooks/useSensitiveScreen';
+import { LATE_CANCEL_REASON, buyerCancelView } from '@/utils/buyerCancel';
+import { freshShopCancelReason } from '@/utils/shopCancelReason';
+import { prepExpectText } from '@/components/taladsod/prepExpect';
 import { useTheme, radii, spacing, typography } from '@/theme';
+import { OrderChatButton } from '@/components/order-chat/OrderChatButton';
 
 const ORDER_POLL_MS = 15000;
 const CANCEL_REASONS = ['เปลี่ยนใจไม่สั่งแล้ว', 'สั่งผิด อยากสั่งใหม่', 'รอนานเกินไป'];
@@ -93,6 +100,8 @@ export default function TaladsodOrderScreen() {
   const [review, setReview] = useState('');
 
   const loadingRef = useRef(false);
+  /** กันกดยืนยันซ้ำในแผ่นล่าง (state อาจยังไม่อัปเดตทันในเฟรมเดียวกัน) */
+  const sheetBusyRef = useRef(false);
 
   const load = useCallback(
     async (mode: 'initial' | 'refresh' | 'silent') => {
@@ -133,11 +142,17 @@ export default function TaladsodOrderScreen() {
   const terminal = !!order && FM_ORDER_TERMINAL_STATUSES.includes(order.order_status);
   useFocusedInterval(() => load('silent'), ORDER_POLL_MS, !!order && !terminal && sheet === null && !redirecting);
 
-  const timeline = useMemo(() => (order ? buildFmTimeline(order) : []), [order]);
+  // ร้านเป็นคนยกเลิก = เหตุผลอยู่ในแถบแจ้งด้านบนแล้ว ไม่แสดงซ้ำในไทม์ไลน์
+  const shopReason = freshShopCancelReason(order);
+  const timeline = useMemo(
+    () => (order ? buildFmTimeline(shopReason ? { ...order, cancel_reason: 'ร้านยกเลิก' } : order) : []),
+    [order, shopReason]
+  );
 
   // ---------- การกระทำ ----------
   const openSheet = (kind: SheetKind) => {
-    setCancelReason(null);
+    // ยกเลิกเพราะออเดอร์ล่าช้า → เลือกเหตุผล "รอนานเกินไป" ไว้ให้ก่อน (เปลี่ยนได้)
+    setCancelReason(kind === 'cancel' && buyerCancelView(false, order).late ? LATE_CANCEL_REASON : null);
     setCancelOther('');
     setRating(5);
     setRiderRating(5);
@@ -150,15 +165,17 @@ export default function TaladsodOrderScreen() {
   };
 
   const submitCancel = async () => {
-    if (!order || sheetBusy) return;
+    if (!order || sheetBusy || sheetBusyRef.current) return;
     const reason = cancelReason === 'other' ? cancelOther.trim() : cancelReason;
     if (!reason) {
       resultHaptic('warning');
       Alert.alert('บอกเหตุผลสั้นๆ ก่อนนะ', 'ร้านจะได้รู้ว่าทำไมยกเลิก');
       return;
     }
+    sheetBusyRef.current = true;
     setSheetBusy(true);
     const res = await cancelFmOrder(order.id, reason);
+    sheetBusyRef.current = false;
     if (!mountedRef.current) return;
     setSheetBusy(false);
     if (res.success) {
@@ -171,6 +188,8 @@ export default function TaladsodOrderScreen() {
           ? 'เงินที่จ่ายไปคืนเข้ากระเป๋าเงินเรียบร้อย'
           : res.message || 'ยกเลิกเรียบร้อย'
       );
+      // ดึงสถานะล่าสุดอีกรอบ (งานไรเดอร์/การคืนเงินอาจอัปเดตตามหลัง)
+      load('silent');
     } else {
       resultHaptic('error');
       setSheet(null);
@@ -228,7 +247,7 @@ export default function TaladsodOrderScreen() {
   const renderBody = (): React.ReactElement => {
     if (!isAuthenticated) {
       return (
-        <Screen title="ออเดอร์ตลาดสด" scroll={false}>
+        <Screen title="ออเดอร์ตลาดไทยพร้อม" scroll={false}>
           <EmptyState icon="lock-key" title="เข้าสู่ระบบก่อนนะ" actionLabel="เข้าสู่ระบบ" onAction={() => router.push('/login')} />
         </Screen>
       );
@@ -236,7 +255,7 @@ export default function TaladsodOrderScreen() {
 
     if ((loading && !order) || redirecting) {
       return (
-        <Screen title="ออเดอร์ตลาดสด" scroll={false}>
+        <Screen title="ออเดอร์ตลาดไทยพร้อม" scroll={false}>
           <ActivityIndicator size="large" color={colors.gold} style={styles.loader} />
         </Screen>
       );
@@ -244,7 +263,7 @@ export default function TaladsodOrderScreen() {
 
     if (!order) {
       return (
-        <Screen title="ออเดอร์ตลาดสด" scroll={false}>
+        <Screen title="ออเดอร์ตลาดไทยพร้อม" scroll={false}>
           <EmptyState
             variant={error?.notFound ? 'empty' : 'error'}
             icon={error?.notFound ? 'magnifying-glass' : undefined}
@@ -258,7 +277,9 @@ export default function TaladsodOrderScreen() {
     }
 
     const isRider = order.delivery_type === 'rider';
-    const canCancel = order.allowed_actions.includes('cancel');
+    // ยกเลิกได้ตามปกติ (allowed_actions มี cancel) หรือเพราะออเดอร์ล่าช้า (buyer_can_cancel + หมายเหตุจาก server)
+    const cancelView = buyerCancelView(order.allowed_actions.includes('cancel'), order);
+    const canCancel = cancelView.show;
     const canConfirm = order.allowed_actions.includes('confirm');
     const showTracker = isRider && (RIDER_STAGE.includes(order.order_status) || !!order.rider_job);
     const trackerEnabled = isRider && !terminal;
@@ -272,10 +293,11 @@ export default function TaladsodOrderScreen() {
     const ratedStars = order.buyer_rating !== null ? Math.max(1, Math.min(5, order.buyer_rating)) : 0;
 
     const ratingSheet = sheet === 'confirm' || sheet === 'review';
+    const prepText = prepExpectText(order);
 
     return (
       <Screen
-        title="ออเดอร์ตลาดสด"
+        title="ออเดอร์ตลาดไทยพร้อม"
         subtitle={order.order_number}
         refreshing={refreshing}
         onRefresh={() => load('refresh')}
@@ -288,10 +310,28 @@ export default function TaladsodOrderScreen() {
               <Text style={[typography.bodySm, styles.flex, { color: colors.onHeader }]}>รอร้านกดรับออเดอร์ ปกติไม่เกินไม่กี่นาที</Text>
             </View>
           )}
+          {!!prepText && (
+            <View style={styles.heroNote}>
+              <Icon name="clock" size={15} color={colors.goldLight} />
+              <Text style={[typography.bodySm, styles.flex, { color: colors.onHeader }]}>{prepText}</Text>
+            </View>
+          )}
           {!!seller?.phone && !terminal && (
             <Button3D title="โทรหาร้าน" icon="phone" size="sm" variant="secondary" onPress={() => callPhone(seller.phone)} />
           )}
         </OrderStatusHero>
+
+        {/* ---------- ร้านยกเลิก: บอกเหตุผลให้เห็นชัด ---------- */}
+        {!!shopReason && (
+          <Notice tone="danger" icon="storefront" style={styles.handover}>
+            {`ร้านยกเลิกออเดอร์นี้ เหตุผล: ${shopReason}`}
+          </Notice>
+        )}
+
+        {/* ---------- 💛 ไรเดอร์คนโปรด: ล็อกที่เลือกไว้ตอนสั่ง + ปุ่มคนโปรดหลังส่งถึง (2026-12-20) ---------- */}
+        {isRider && (
+          <BuyerRiderLockCard lock={order.customer_rider_lock} delivered={order.favorite_rider} style={styles.handover} />
+        )}
 
         {/* ---------- รับของ: สแกน QR ใส่กันกับไรเดอร์ / ให้หัวใจหลังจบงาน ---------- */}
         {isRider && !!order.rider_job && (
@@ -304,6 +344,17 @@ export default function TaladsodOrderScreen() {
             style={styles.handover}
           />
         )}
+
+        {/* ---------- 💬📞 แชท + โทรในระบบ (ไม่ใช่ผู้ร่วมห้อง = ไม่แสดง) ---------- */}
+        <OrderChatButton type="fresh-market" orderId={order.id} />
+
+        {/* ---------- คะแนน + รายงาน/บล็อก ร้านและไรเดอร์ของออเดอร์นี้ ---------- */}
+        <PartyModerationPanel
+          source="fresh-market"
+          sourceId={order.id}
+          refreshKey={`${order.order_status}:${order.rider_job?.status ?? ''}`}
+          style={styles.handover}
+        />
 
         {/* ---------- ไรเดอร์ ---------- */}
         {showTracker && (
@@ -326,6 +377,14 @@ export default function TaladsodOrderScreen() {
             </Card3D>
           </>
         )}
+
+        {/* ---------- ให้ทิป / ส่งสติ๊กเกอร์ไรเดอร์หรือร้าน (ไม่มีสิทธิ์ = การ์ดไม่แสดง) ---------- */}
+        <GiftTargetsCard
+          contextType="fresh_market_order"
+          contextId={order.id}
+          refreshKey={`${order.order_status}:${order.rider_job?.status ?? ''}`}
+          style={styles.section}
+        />
 
         {/* ---------- นัดรับที่ร้าน ---------- */}
         {!isRider && !terminal && (
@@ -367,7 +426,7 @@ export default function TaladsodOrderScreen() {
         <SectionHeader title="สถานะออเดอร์" icon="clock" style={styles.section} />
         <Card3D padding={spacing.lg}>
           <OrderTimeline steps={timeline} />
-          {!!order.cancel_reason && order.order_status === 'cancelled' && (
+          {!shopReason && !!order.cancel_reason && order.order_status === 'cancelled' && (
             <Text style={[typography.caption, styles.gapTopSm, { color: colors.textMuted }]}>เหตุผล: {order.cancel_reason}</Text>
           )}
         </Card3D>
@@ -463,8 +522,27 @@ export default function TaladsodOrderScreen() {
               <Text style={[typography.caption, { color: colors.textMuted }]}>แล้ว ขอบคุณนะ</Text>
             </View>
           )}
-          {canCancel && (
-            <Button3D title="ยกเลิกออเดอร์" variant="ghost" size="md" fullWidth onPress={() => openSheet('cancel')} />
+          {cancelView.late ? (
+            // ร้านเตรียมของนาน / หาไรเดอร์ไม่ได้ → บอกเหตุผล + ปุ่มยกเลิกเด่นขึ้น
+            <Notice
+              tone="warning"
+              icon="hourglass"
+              action={
+                <Button3D
+                  title="ยกเลิกออเดอร์"
+                  icon="x-circle"
+                  size="sm"
+                  variant="secondary"
+                  disabled={sheetBusy}
+                  onPress={() => openSheet('cancel')}
+                  style={[styles.gapTopSm, styles.selfStart]}
+                />
+              }
+            >
+              {cancelView.note}
+            </Notice>
+          ) : (
+            canCancel && <Button3D title="ยกเลิกออเดอร์" variant="ghost" size="md" fullWidth onPress={() => openSheet('cancel')} />
           )}
           {terminal && (
             <Button3D
@@ -483,9 +561,18 @@ export default function TaladsodOrderScreen() {
           visible={sheet === 'cancel'}
           title="ยกเลิกออเดอร์นี้?"
           description={
-            order.payment_method === 'wallet'
-              ? 'ร้านยังไม่รับออเดอร์ ยกเลิกแล้วเงินคืนเข้ากระเป๋าเงินทันที'
-              : 'ร้านยังไม่รับออเดอร์ ยกเลิกได้เลยไม่มีค่าใช้จ่าย'
+            cancelView.late
+              ? [
+                  cancelView.note,
+                  order.payment_method === 'wallet' && order.payment_status === 'paid'
+                    ? 'ยกเลิกแล้วเงินที่จ่ายไปคืนเข้ากระเป๋าเงิน'
+                    : null,
+                ]
+                  .filter(Boolean)
+                  .join('\n')
+              : order.payment_method === 'wallet'
+                ? 'ร้านยังไม่รับออเดอร์ ยกเลิกแล้วเงินคืนเข้ากระเป๋าเงินทันที'
+                : 'ร้านยังไม่รับออเดอร์ ยกเลิกได้เลยไม่มีค่าใช้จ่าย'
           }
           submitLabel="ยืนยันยกเลิก"
           submitVariant="danger"
@@ -582,6 +669,9 @@ const styles = StyleSheet.create({
   },
   gapTopSm: {
     marginTop: spacing.sm,
+  },
+  selfStart: {
+    alignSelf: 'flex-start',
   },
   heroNote: {
     flexDirection: 'row',

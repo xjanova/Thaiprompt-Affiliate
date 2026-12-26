@@ -3,17 +3,17 @@
 namespace App\Http\Controllers\Pos;
 
 use App\Http\Controllers\Controller;
+use App\Http\Controllers\Seller\Concerns\ResolvesSellerStore;
 use App\Models\PosCategory;
-use App\Models\PosDevice;
 use App\Models\PosSetting;
 use App\Models\PosTransaction;
-use App\Models\PosTransactionItem;
 use App\Models\Product;
 use App\Models\User;
 use App\Rules\NotReservedEmailDomain;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
@@ -21,13 +21,94 @@ use Illuminate\Support\Str;
 /**
  * POS API Controller
  *
- * จัดการ API endpoints สำหรับ POS PWA
- * รองรับ Offline-First Architecture
+ * ข้อมูลของร้านสำหรับหน้าขายหน้าร้าน (สินค้า หมวด ลูกค้า ค่าตั้ง สรุปยอด) — ทุก query ผูกกับร้านของผู้เรียก
+ * การซิงก์ขายออฟไลน์/สต็อก/อุปกรณ์ถูกถอด 2026-12-23: ใช้ไม่ได้จริง และการขายต้องผ่าน PosCashierController::checkout ทางเดียว
  *
  * @version 1.0.0
  */
 class PosApiController extends Controller
 {
+    use ResolvesSellerStore;
+
+    /**
+     * เช็กว่า API ยังทำงานอยู่ (public — แอป MAUI ใช้ตรวจการเชื่อมต่อ)
+     */
+    public function health(): JsonResponse
+    {
+        return response()->json([
+            'success' => true,
+            'timestamp' => now()->toISOString(),
+        ]);
+    }
+
+    /**
+     * ร้านที่ผู้เรียก API มีสิทธิ์ดู — ผู้ขายเห็นได้แค่ร้านตัวเอง ส่วนแอดมินเลือกร้านผ่าน store_id ได้
+     * (ผู้ขายที่ไม่มีร้านได้ 0 เพื่อให้ผลลัพธ์ว่าง ไม่ใช่ข้อมูลทุกร้าน)
+     */
+    private function scopedStoreId(Request $request): ?int
+    {
+        if ($request->user()->hasRole(['admin', 'super_admin'])) {
+            return $request->integer('store_id') ?: null;
+        }
+
+        return $this->currentStore($request)?->id ?? 0;
+    }
+
+    /**
+     * สินค้าที่ผู้เรียก API มีสิทธิ์แตะ — ผู้ขายได้เฉพาะสินค้าของร้านตัวเอง (products.store_id)
+     * แอดมินไม่จำกัดร้าน (หรือจำกัดตาม store_id ที่ส่งมา) ตามกติกาของ scopedStoreId()
+     *
+     * 🐛 แก้ 2026-12-18: เดิม getProduct / บันทึกการเคลื่อนไหวสต็อก ใช้ Product::find() ตรง ๆ
+     *    → ผู้ขายร้าน A ดูข้อมูลและเพิ่ม/ลดสต็อกสินค้าของร้าน B ได้ (IDOR ข้ามร้าน)
+     */
+    private function scopedProducts(Request $request): Builder
+    {
+        $storeId = $this->scopedStoreId($request);
+
+        return Product::query()->when($storeId !== null, fn ($q) => $q->where('store_id', $storeId));
+    }
+
+    /**
+     * รายการขาย POS ที่ผู้เรียก API มีสิทธิ์ดู — ผู้ขายได้เฉพาะร้านตัวเอง (กติกาเดียวกับ scopedStoreId())
+     *
+     * 🔒 แก้ 2026-12-23: เดิมสรุปยอดวันนี้และรายการขายล่าสุดไม่กรองร้าน
+     *    → ผู้ขายทุกคนเห็นยอดขาย ชื่อ และเบอร์ลูกค้าของทุกร้าน
+     */
+    private function scopedTransactions(Request $request): Builder
+    {
+        $storeId = $this->scopedStoreId($request);
+
+        return PosTransaction::query()->when($storeId !== null, fn ($q) => $q->where('store_id', $storeId));
+    }
+
+    /**
+     * ส่งรูปในคีย์ image และ image_url ที่ PWA อ่านอยู่ (ตาราง products เก็บไว้ที่ main_image_url)
+     */
+    private function withImageKeys(Collection $products): Collection
+    {
+        return $products->each(function ($product) {
+            $product->image = $product->main_image_url;
+            $product->image_url = $product->main_image_url;
+        });
+    }
+
+    /**
+     * ลูกค้าของร้าน = คนที่เคยซื้อกับร้านนี้ ทั้งออนไลน์และหน้าร้าน
+     * ห้ามคืนผู้ใช้ทั้งระบบ เพราะผู้ขายจะเห็นชื่อ อีเมล และเบอร์ของคนที่ไม่ใช่ลูกค้าตัวเอง
+     */
+    private function storeCustomers(?int $storeId): Builder
+    {
+        $inStore = function ($q) use ($storeId) {
+            if ($storeId !== null) {
+                $q->where('store_id', $storeId);
+            }
+        };
+
+        return User::query()->where(function ($q) use ($inStore) {
+            $q->whereHas('orders', $inStore)->orWhereHas('posTransactions', $inStore);
+        });
+    }
+
     // ============================================
     // PRODUCTS
     // ============================================
@@ -38,11 +119,12 @@ class PosApiController extends Controller
     public function getAllProducts(Request $request): JsonResponse
     {
         try {
-            $storeId = $request->input('store_id');
+            $storeId = $this->scopedStoreId($request);
 
             $query = Product::query()
                 ->where('is_active', true)
                 ->where('is_blocked', false)
+                ->sellableRows()
                 ->select([
                     'id',
                     'name',
@@ -56,26 +138,17 @@ class PosApiController extends Controller
                     'low_stock_threshold',
                     'vat_percentage',
                     'category_id',
-                    'image',
+                    'main_image_url',
                     'is_active',
                     'updated_at',
                 ]);
 
             // กรองตามร้านค้า
-            if ($storeId) {
-                $query->where('vendor_store_id', $storeId);
+            if ($storeId !== null) {
+                $query->where('store_id', $storeId);
             }
 
-            $products = $query->get();
-
-            // แปลง image path เป็น URL
-            $products = $products->map(function ($product) {
-                if ($product->image) {
-                    $product->image_url = asset('storage/'.$product->image);
-                }
-
-                return $product;
-            });
+            $products = $this->withImageKeys($query->get());
 
             return response()->json([
                 'success' => true,
@@ -92,7 +165,6 @@ class PosApiController extends Controller
             return response()->json([
                 'success' => false,
                 'message' => 'ไม่สามารถดึงข้อมูลสินค้าได้',
-                'error' => $e->getMessage(),
             ], 500);
         }
     }
@@ -104,14 +176,17 @@ class PosApiController extends Controller
     {
         try {
             $since = $request->input('since');
-            $storeId = $request->input('store_id');
+            $storeId = $this->scopedStoreId($request);
 
             if (! $since) {
                 return $this->getAllProducts($request);
             }
 
             $query = Product::query()
-                ->where('updated_at', '>=', $since)
+                // ปิดขายสินค้าหลัก = ตัวเลือก (สี/ขนาด) เลิกขายด้วย แม้แถวตัวเลือกไม่ได้ถูกแก้
+                ->where(fn ($q) => $q->where('updated_at', '>=', $since)
+                    ->orWhereHas('parentProduct', fn ($parent) => $parent->withTrashed()->where('updated_at', '>=', $since)))
+                ->with(['parentProduct' => fn ($parent) => $parent->select(['id', 'is_active'])])
                 ->select([
                     'id',
                     'name',
@@ -125,19 +200,29 @@ class PosApiController extends Controller
                     'low_stock_threshold',
                     'vat_percentage',
                     'category_id',
-                    'image',
+                    'main_image_url',
                     'is_active',
                     'is_blocked',
                     'updated_at',
                     'deleted_at',
+                    'parent_product_id',
+                    'variant_options',
                 ])
                 ->withTrashed(); // รวม soft deleted เพื่อ sync การลบ
 
-            if ($storeId) {
-                $query->where('vendor_store_id', $storeId);
+            if ($storeId !== null) {
+                $query->where('store_id', $storeId);
             }
 
-            $products = $query->get();
+            $products = $this->withImageKeys($query->get());
+            // สินค้าที่มีตัวเลือก (สี/ขนาด) ขายที่ตัวเลือก — บอกเครื่องที่เก็บรายการไว้ให้เลิกขายแถวหลัก
+            $products->each(function (Product $product) {
+                // สินค้าหลักถูกปิดขายหรือลบ → ตัวเลือกขายไม่ได้ด้วย
+                if ($product->hasVariantOptions() || ($product->isVariant() && ! $product->parentProduct?->is_active)) {
+                    $product->is_active = false;
+                }
+                $product->makeHidden(['parent_product_id', 'variant_options', 'parentProduct']);
+            });
 
             return response()->json([
                 'success' => true,
@@ -163,10 +248,11 @@ class PosApiController extends Controller
     /**
      * ดึงสินค้าเดี่ยวตาม ID
      */
-    public function getProduct(int $id): JsonResponse
+    public function getProduct(Request $request, int $id): JsonResponse
     {
         try {
-            $product = Product::find($id);
+            // 🐛 แก้ 2026-12-18: จำกัดเฉพาะสินค้าของร้านผู้เรียก (สินค้าร้านอื่นตอบ 404 เหมือนไม่มีอยู่)
+            $product = $this->scopedProducts($request)->find($id);
 
             if (! $product) {
                 return response()->json([
@@ -196,20 +282,17 @@ class PosApiController extends Controller
         try {
             $query = $request->input('q', '');
             $categoryId = $request->input('category_id');
-            $storeId = $request->input('store_id');
+            $storeId = $this->scopedStoreId($request);
             $limit = $request->input('limit', 50);
 
             $productsQuery = Product::query()
                 ->where('is_active', true)
-                ->where('is_blocked', false);
+                ->where('is_blocked', false)
+                ->sellableRows();
 
             // ค้นหาตาม query
             if ($query) {
-                $productsQuery->where(function ($q) use ($query) {
-                    $q->where('name', 'like', "%{$query}%")
-                        ->orWhere('sku', 'like', "%{$query}%")
-                        ->orWhere('barcode', $query);
-                });
+                $productsQuery->posSearch((string) $query);
             }
 
             // กรองตาม category
@@ -218,8 +301,8 @@ class PosApiController extends Controller
             }
 
             // กรองตามร้านค้า
-            if ($storeId) {
-                $productsQuery->where('vendor_store_id', $storeId);
+            if ($storeId !== null) {
+                $productsQuery->where('store_id', $storeId);
             }
 
             $products = $productsQuery->limit($limit)->get();
@@ -248,15 +331,15 @@ class PosApiController extends Controller
     public function getAllCategories(Request $request): JsonResponse
     {
         try {
-            $storeId = $request->input('store_id');
+            $storeId = $this->scopedStoreId($request);
 
             $query = PosCategory::query()
                 ->where('is_active', true)
-                ->orderBy('sort_order')
+                ->orderBy('order')
                 ->orderBy('name');
 
-            if ($storeId) {
-                $query->where('vendor_store_id', $storeId);
+            if ($storeId !== null) {
+                $query->where('store_id', $storeId);
             }
 
             $categories = $query->get();
@@ -288,10 +371,15 @@ class PosApiController extends Controller
                 return $this->getAllCategories($request);
             }
 
-            $categories = PosCategory::query()
-                ->where('updated_at', '>=', $since)
-                ->withTrashed()
-                ->get();
+            $storeId = $this->scopedStoreId($request);
+
+            $query = PosCategory::query()->where('updated_at', '>=', $since);
+
+            if ($storeId !== null) {
+                $query->where('store_id', $storeId);
+            }
+
+            $categories = $query->get();
 
             return response()->json([
                 'success' => true,
@@ -319,31 +407,9 @@ class PosApiController extends Controller
     public function getAllCustomers(Request $request): JsonResponse
     {
         try {
-            $storeId = $request->input('store_id');
-
             // ดึงลูกค้าที่เกี่ยวข้องกับร้านค้า
-            $customers = User::query()
-                ->whereHas('orders', function ($q) use ($storeId) {
-                    if ($storeId) {
-                        $q->where('vendor_store_id', $storeId);
-                    }
-                })
-                ->orWhereHas('posTransactions', function ($q) use ($storeId) {
-                    if ($storeId) {
-                        $q->whereHas('device', function ($d) use ($storeId) {
-                            $d->where('vendor_store_id', $storeId);
-                        });
-                    }
-                })
-                ->select([
-                    'id',
-                    'name',
-                    'email',
-                    'phone',
-                    'member_code',
-                    'points',
-                    'updated_at',
-                ])
+            $customers = $this->storeCustomers($this->scopedStoreId($request))
+                ->select(['id', 'name', 'email', 'phone', 'updated_at'])
                 ->limit(1000)
                 ->get();
 
@@ -374,17 +440,9 @@ class PosApiController extends Controller
                 return $this->getAllCustomers($request);
             }
 
-            $customers = User::query()
+            $customers = $this->storeCustomers($this->scopedStoreId($request))
                 ->where('updated_at', '>=', $since)
-                ->select([
-                    'id',
-                    'name',
-                    'email',
-                    'phone',
-                    'member_code',
-                    'points',
-                    'updated_at',
-                ])
+                ->select(['id', 'name', 'email', 'phone', 'updated_at'])
                 ->get();
 
             return response()->json([
@@ -410,14 +468,13 @@ class PosApiController extends Controller
             $query = $request->input('q', '');
             $limit = $request->input('limit', 20);
 
-            $customers = User::query()
+            $customers = $this->storeCustomers($this->scopedStoreId($request))
                 ->where(function ($q) use ($query) {
                     $q->where('name', 'like', "%{$query}%")
                         ->orWhere('phone', 'like', "%{$query}%")
-                        ->orWhere('email', 'like', "%{$query}%")
-                        ->orWhere('member_code', $query);
+                        ->orWhere('email', 'like', "%{$query}%");
                 })
-                ->select(['id', 'name', 'email', 'phone', 'member_code', 'points'])
+                ->select(['id', 'name', 'email', 'phone'])
                 ->limit($limit)
                 ->get();
 
@@ -506,10 +563,10 @@ class PosApiController extends Controller
     {
         try {
             $deviceId = $request->input('device_id');
-            $storeId = $request->input('store_id');
+            $storeId = $this->scopedStoreId($request);
 
             // ดึงการตั้งค่าจาก PosSetting หรือค่าเริ่มต้น
-            $settings = PosSetting::where('vendor_store_id', $storeId)
+            $settings = PosSetting::where('store_id', $storeId)
                 ->first();
 
             // ค่าเริ่มต้น
@@ -555,366 +612,6 @@ class PosApiController extends Controller
     }
 
     // ============================================
-    // TRANSACTIONS (SYNC)
-    // ============================================
-
-    /**
-     * Sync รายการขายจาก offline
-     */
-    public function syncTransaction(Request $request): JsonResponse
-    {
-        try {
-            $transactionData = $request->input('transaction');
-            $itemsData = $request->input('items', []);
-
-            if (! $transactionData) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'ไม่มีข้อมูลรายการขาย',
-                ], 400);
-            }
-
-            DB::beginTransaction();
-
-            // เช็คว่ามี transaction นี้แล้วหรือยัง
-            $existing = PosTransaction::where('transaction_number', $transactionData['transaction_number'])
-                ->first();
-
-            if ($existing) {
-                DB::rollBack();
-
-                return response()->json([
-                    'success' => true,
-                    'data' => ['id' => $existing->id],
-                    'message' => 'รายการนี้ถูกบันทึกไปแล้ว',
-                    'duplicate' => true,
-                ]);
-            }
-
-            // สร้าง transaction ใหม่
-            $transaction = PosTransaction::create([
-                'transaction_number' => $transactionData['transaction_number'],
-                'session_id' => $transactionData['session_id'] ?? null,
-                'device_id' => $transactionData['device_id'] ?? null,
-                'customer_id' => $transactionData['customer_id'] ?? null,
-                'customer_name' => $transactionData['customer_name'] ?? null,
-                'customer_phone' => $transactionData['customer_phone'] ?? null,
-                'subtotal' => $transactionData['subtotal'] ?? 0,
-                'discount_amount' => $transactionData['discount_amount'] ?? 0,
-                'discount_type' => $transactionData['discount_type'] ?? 'fixed',
-                'discount_reason' => $transactionData['discount_reason'] ?? null,
-                'tax_amount' => $transactionData['tax_amount'] ?? 0,
-                'service_charge' => $transactionData['service_charge'] ?? 0,
-                'total_amount' => $transactionData['total_amount'] ?? 0,
-                'payment_method' => $transactionData['payment_method'] ?? 'cash',
-                'payment_status' => $transactionData['payment_status'] ?? 'completed',
-                'cash_received' => $transactionData['cash_received'] ?? 0,
-                'change_amount' => $transactionData['change_amount'] ?? 0,
-                'status' => $transactionData['status'] ?? 'completed',
-                'notes' => $transactionData['notes'] ?? null,
-                'synced_from_offline' => true,
-                'offline_created_at' => $transactionData['created_at'] ?? now(),
-            ]);
-
-            // สร้าง transaction items
-            foreach ($itemsData as $item) {
-                PosTransactionItem::create([
-                    'transaction_id' => $transaction->id,
-                    'product_id' => $item['product_id'] ?? null,
-                    'product_name' => $item['product_name'] ?? '',
-                    'product_sku' => $item['product_sku'] ?? '',
-                    'product_image' => $item['product_image'] ?? null,
-                    'unit_price' => $item['unit_price'] ?? 0,
-                    'quantity' => $item['quantity'] ?? 1,
-                    'discount_amount' => $item['discount'] ?? 0,
-                    'tax_amount' => $item['tax'] ?? 0,
-                    'subtotal' => $item['subtotal'] ?? ($item['unit_price'] * $item['quantity']),
-                ]);
-
-                // อัพเดทสต็อก (ถ้าจำเป็น)
-                if (! empty($item['product_id'])) {
-                    $product = Product::find($item['product_id']);
-                    if ($product && $product->track_inventory) {
-                        $product->decrement('stock_quantity', $item['quantity']);
-                    }
-                }
-            }
-
-            DB::commit();
-
-            return response()->json([
-                'success' => true,
-                'data' => [
-                    'id' => $transaction->id,
-                    'transaction_number' => $transaction->transaction_number,
-                ],
-                'message' => 'บันทึกรายการขายสำเร็จ',
-            ]);
-
-        } catch (\Exception $e) {
-            DB::rollBack();
-
-            Log::error('POS API: Failed to sync transaction', [
-                'error' => $e->getMessage(),
-                'trace' => $e->getTraceAsString(),
-            ]);
-
-            return response()->json([
-                'success' => false,
-                'message' => 'ไม่สามารถบันทึกรายการขายได้',
-                'error' => $e->getMessage(),
-            ], 500);
-        }
-    }
-
-    /**
-     * Sync หลายรายการขายพร้อมกัน
-     */
-    public function bulkSyncTransactions(Request $request): JsonResponse
-    {
-        try {
-            $transactions = $request->input('transactions', []);
-
-            $synced = 0;
-            $failed = 0;
-            $duplicates = 0;
-            $results = [];
-
-            foreach ($transactions as $data) {
-                try {
-                    $request->replace([
-                        'transaction' => $data['transaction'] ?? $data,
-                        'items' => $data['items'] ?? [],
-                    ]);
-
-                    $response = $this->syncTransaction($request);
-                    $responseData = json_decode($response->getContent(), true);
-
-                    if ($responseData['success']) {
-                        if (! empty($responseData['duplicate'])) {
-                            $duplicates++;
-                        } else {
-                            $synced++;
-                        }
-                        $results[] = [
-                            'local_id' => $data['id'] ?? null,
-                            'server_id' => $responseData['data']['id'] ?? null,
-                            'status' => 'success',
-                        ];
-                    } else {
-                        $failed++;
-                        $results[] = [
-                            'local_id' => $data['id'] ?? null,
-                            'status' => 'failed',
-                            'error' => $responseData['message'] ?? 'Unknown error',
-                        ];
-                    }
-                } catch (\Exception $e) {
-                    $failed++;
-                    $results[] = [
-                        'local_id' => $data['id'] ?? null,
-                        'status' => 'failed',
-                        'error' => $e->getMessage(),
-                    ];
-                }
-            }
-
-            return response()->json([
-                'success' => true,
-                'data' => [
-                    'synced' => $synced,
-                    'failed' => $failed,
-                    'duplicates' => $duplicates,
-                    'results' => $results,
-                ],
-                'message' => "Synced: {$synced}, Failed: {$failed}, Duplicates: {$duplicates}",
-            ]);
-
-        } catch (\Exception $e) {
-            return response()->json([
-                'success' => false,
-                'message' => 'ไม่สามารถ sync รายการขายได้',
-            ], 500);
-        }
-    }
-
-    // ============================================
-    // STOCK MOVEMENTS
-    // ============================================
-
-    /**
-     * Sync การเคลื่อนไหวสต็อก
-     */
-    public function syncStockMovements(Request $request): JsonResponse
-    {
-        try {
-            $movements = $request->input('movements', []);
-            $synced = 0;
-
-            foreach ($movements as $movement) {
-                $productId = $movement['product_id'] ?? null;
-                $quantity = $movement['quantity'] ?? 0;
-                $type = $movement['type'] ?? 'adjustment';
-
-                if (! $productId) {
-                    continue;
-                }
-
-                $product = Product::find($productId);
-                if (! $product) {
-                    continue;
-                }
-
-                // อัพเดทสต็อก
-                if ($type === 'sale' || $quantity < 0) {
-                    $product->decrement('stock_quantity', abs($quantity));
-                } else {
-                    $product->increment('stock_quantity', abs($quantity));
-                }
-
-                $synced++;
-            }
-
-            return response()->json([
-                'success' => true,
-                'data' => ['synced' => $synced],
-                'message' => "Synced {$synced} stock movements",
-            ]);
-
-        } catch (\Exception $e) {
-            return response()->json([
-                'success' => false,
-                'message' => 'ไม่สามารถ sync การเคลื่อนไหวสต็อกได้',
-            ], 500);
-        }
-    }
-
-    /**
-     * บันทึกการเคลื่อนไหวสต็อกเดี่ยว
-     */
-    public function recordStockMovement(Request $request): JsonResponse
-    {
-        try {
-            $validator = Validator::make($request->all(), [
-                'product_id' => 'required|exists:products,id',
-                'type' => 'required|in:in,out,adjustment,sale,return',
-                'quantity' => 'required|numeric',
-                'reason' => 'nullable|string',
-            ]);
-
-            if ($validator->fails()) {
-                return response()->json([
-                    'success' => false,
-                    'errors' => $validator->errors(),
-                ], 422);
-            }
-
-            $product = Product::find($request->input('product_id'));
-            $type = $request->input('type');
-            $quantity = abs($request->input('quantity'));
-
-            // อัพเดทสต็อก
-            if (in_array($type, ['out', 'sale'])) {
-                $product->decrement('stock_quantity', $quantity);
-            } else {
-                $product->increment('stock_quantity', $quantity);
-            }
-
-            return response()->json([
-                'success' => true,
-                'data' => [
-                    'product_id' => $product->id,
-                    'new_stock' => $product->fresh()->stock_quantity,
-                ],
-                'message' => 'บันทึกการเคลื่อนไหวสต็อกสำเร็จ',
-            ]);
-
-        } catch (\Exception $e) {
-            return response()->json([
-                'success' => false,
-                'message' => 'ไม่สามารถบันทึกการเคลื่อนไหวสต็อกได้',
-            ], 500);
-        }
-    }
-
-    // ============================================
-    // DEVICE & SESSION
-    // ============================================
-
-    /**
-     * ลงทะเบียน/อัพเดท Device
-     */
-    public function registerDevice(Request $request): JsonResponse
-    {
-        try {
-            $validator = Validator::make($request->all(), [
-                'device_code' => 'required|string',
-                'device_name' => 'required|string',
-                'device_type' => 'nullable|string',
-            ]);
-
-            if ($validator->fails()) {
-                return response()->json([
-                    'success' => false,
-                    'errors' => $validator->errors(),
-                ], 422);
-            }
-
-            $device = PosDevice::updateOrCreate(
-                ['device_code' => $request->input('device_code')],
-                [
-                    'device_name' => $request->input('device_name'),
-                    'device_type' => $request->input('device_type', 'pwa'),
-                    'last_active_at' => now(),
-                    'last_ip_address' => $request->ip(),
-                    'is_online' => true,
-                ]
-            );
-
-            return response()->json([
-                'success' => true,
-                'data' => $device,
-                'message' => 'ลงทะเบียนอุปกรณ์สำเร็จ',
-            ]);
-
-        } catch (\Exception $e) {
-            return response()->json([
-                'success' => false,
-                'message' => 'ไม่สามารถลงทะเบียนอุปกรณ์ได้',
-            ], 500);
-        }
-    }
-
-    /**
-     * Heartbeat - อัพเดทสถานะ online
-     */
-    public function heartbeat(Request $request): JsonResponse
-    {
-        try {
-            $deviceId = $request->input('device_id');
-
-            if ($deviceId) {
-                PosDevice::where('id', $deviceId)->update([
-                    'last_active_at' => now(),
-                    'last_ip_address' => $request->ip(),
-                    'is_online' => true,
-                ]);
-            }
-
-            return response()->json([
-                'success' => true,
-                'timestamp' => now()->toISOString(),
-                'server_time' => now()->format('Y-m-d H:i:s'),
-            ]);
-
-        } catch (\Exception $e) {
-            return response()->json([
-                'success' => false,
-            ], 500);
-        }
-    }
-
-    // ============================================
     // REPORTS
     // ============================================
 
@@ -924,19 +621,19 @@ class PosApiController extends Controller
     public function getTodaySummary(Request $request): JsonResponse
     {
         try {
-            $deviceId = $request->input('device_id');
-            $sessionId = $request->input('session_id');
+            $deviceId = $request->integer('device_id');
+            $sessionId = $request->integer('session_id');
 
-            $query = PosTransaction::query()
+            $query = $this->scopedTransactions($request)
                 ->whereDate('created_at', today())
                 ->where('status', 'completed');
 
             if ($deviceId) {
-                $query->where('device_id', $deviceId);
+                $query->where('pos_device_id', $deviceId);
             }
 
             if ($sessionId) {
-                $query->where('session_id', $sessionId);
+                $query->where('pos_session_id', $sessionId);
             }
 
             $transactions = $query->get();
@@ -979,19 +676,22 @@ class PosApiController extends Controller
     public function getRecentTransactions(Request $request): JsonResponse
     {
         try {
-            $deviceId = $request->input('device_id');
-            $limit = $request->input('limit', 20);
+            $deviceId = $request->integer('device_id');
+            $limit = min(100, max(1, $request->integer('limit', 20)));
 
-            $query = PosTransaction::query()
+            $query = $this->scopedTransactions($request)
                 ->with('items')
-                ->orderBy('created_at', 'desc')
+                ->orderByDesc('created_at')
+                ->orderByDesc('id')
                 ->limit($limit);
 
             if ($deviceId) {
-                $query->where('device_id', $deviceId);
+                $query->where('pos_device_id', $deviceId);
             }
 
-            $transactions = $query->get();
+            // ข้อมูลติดต่อลูกค้าไม่จำเป็นต่อรายการขายล่าสุด (ดูได้จากใบเสร็จของร้านเอง)
+            $transactions = $query->get()
+                ->makeHidden(['customer_phone', 'customer_email', 'customer_address']);
 
             return response()->json([
                 'success' => true,

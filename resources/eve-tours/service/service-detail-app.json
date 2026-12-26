@@ -1,0 +1,41 @@
+{
+  "id": "service.service-detail-app",
+  "group": "service",
+  "title": "รายละเอียดบริการ",
+  "summary": "อ่านราคาและรายละเอียดก่อนจอง",
+  "pages": {
+    "web": [],
+    "app": [
+      "services/[id]"
+    ]
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "รายละเอียดบริการ",
+      "body": "หน้านี้ใช้อ่านรายละเอียดก่อนตัดสินใจจอง ยังไม่มีการตัดเงินค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "info",
+      "title": "ข้อมูลที่ควรดู",
+      "body": "ดูราคาเริ่มต้น เวลาที่ใช้โดยประมาณ และจำนวนรีวิว ถ้ามีรูปหลายรูป เลื่อนซ้ายขวาได้ อ่านหัวข้อ รายละเอียด ว่ารวมอะไรบ้าง",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "book",
+      "title": "จองบริการ",
+      "body": "แตะ จองบริการ ที่ล่างสุด จะไปหน้าเลือกวันเวลาและที่อยู่",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    }
+  ]
+}

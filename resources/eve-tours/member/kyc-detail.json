@@ -1,0 +1,71 @@
+{
+  "id": "member.kyc-detail",
+  "group": "member",
+  "title": "รายละเอียดการยืนยันตัวตน",
+  "summary": "ดูเอกสารที่ส่ง สถานะ และเหตุผลถ้าไม่ผ่าน",
+  "pages": {
+    "web": [
+      "user.kyc.show"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "คำขอยืนยันตัวตนรอบนี้",
+      "body": "หน้านี้แสดงเอกสารและผลตรวจของคำขอยืนยันตัวตน 1 รอบ แก้รูปที่ส่งไปแล้วไม่ได้ ดูได้อย่างเดียวค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "docs",
+      "title": "เอกสารที่ส่ง",
+      "body": "แตะรูปเพื่อดูขนาดเต็ม แตะพื้นที่ว่างเพื่อปิด\nถ้าขึ้นว่า ยืนยันผ่านระบบ AI eKYC จะไม่มีรูปให้ดู เพราะรูปถูกเข้ารหัสไว้\nถ้าขึ้นว่า ไม่พบไฟล์รูปภาพ ต้องส่งเอกสารใหม่",
+      "target": {
+        "web": "member.kyc-detail.docs"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "status",
+      "title": "สถานะคำขอ",
+      "body": "รอการตรวจสอบ ปกติใช้เวลา 1 ถึง 3 วันทำการ ระบบจะแจ้งเตือนเมื่อตรวจเสร็จ ไม่ต้องส่งซ้ำ\nอนุมัติแล้ว ใช้งานได้ครบ รวมถึงถอนเงิน\nไม่ผ่านการตรวจสอบ หรือ หมดอายุ ต้องส่งใหม่",
+      "target": {
+        "web": "member.kyc-detail.status"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "reason",
+      "title": "เหตุผลจากทีมงาน",
+      "body": "อ่านตรงนี้ก่อนส่งใหม่ เช่น รูปไม่ชัด หรือเห็นบัตรไม่ครบ แล้วแก้ตามที่บอก",
+      "target": {
+        "web": "member.kyc-detail.reason"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "retry",
+      "title": "ส่งเอกสารใหม่",
+      "body": "กด ส่งเอกสารใหม่ เพื่อไปหน้าถ่ายรูปและส่งอีกรอบ น้อง Eve จะสอนต่อในหน้านั้น",
+      "target": {
+        "web": "member.kyc-detail.retry"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    }
+  ]
+}

@@ -58,6 +58,18 @@ class PaySolutionsProvider implements PaymentProviderInterface
     }
 
     /**
+     * ยอดต่ำสุด/สูงสุดต่อบิล (null = ไม่จำกัด) — หน้าสั่งซื้อใช้ตรวจก่อนสร้างออเดอร์
+     *
+     * @return array{0: float|int|null, 1: float|int|null}
+     */
+    public function amountLimits(): array
+    {
+        $limits = $this->gateway?->limits ?? [];
+
+        return [$limits['min_amount'] ?? null, $limits['max_amount'] ?? null];
+    }
+
+    /**
      * Validate payment request
      */
     public function validate(PaymentTransaction $transaction, array $data): bool
@@ -78,12 +90,12 @@ class PaySolutionsProvider implements PaymentProviderInterface
         }
 
         // Validate amount limits
-        $limits = $this->gateway->limits;
-        if (isset($limits['min_amount']) && $transaction->amount < $limits['min_amount']) {
-            throw new Exception("Minimum payment amount is {$limits['min_amount']} THB");
+        [$min, $max] = $this->amountLimits();
+        if ($min !== null && $transaction->amount < $min) {
+            throw new Exception("Minimum payment amount is {$min} THB");
         }
-        if (isset($limits['max_amount']) && $transaction->amount > $limits['max_amount']) {
-            throw new Exception("Maximum payment amount is {$limits['max_amount']} THB");
+        if ($max !== null && $transaction->amount > $max) {
+            throw new Exception("Maximum payment amount is {$max} THB");
         }
 
         // Validate payment method

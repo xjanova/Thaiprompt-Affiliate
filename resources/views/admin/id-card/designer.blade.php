@@ -1,649 +1,117 @@
-@extends('layouts.admin-v3')
+{{--
+    เลือกและปรับแบบบัตร (admin.id-card.designer ?type=member|rider&rank_level=0..)
+    ตัวแปร: $type, $level, $options[{url,label,current}], $customised, $fontsUrl, $config (ส่งให้ id-card-designer.js)
+--}}
+@extends('layouts.admin-royal')
 
-@section('title', 'ID Card Designer')
+@section('title', 'ปรับแบบบัตร')
 
 @section('content')
-{{--
-/**
- * Admin ID Card Designer
- *
- * หน้าออกแบบ Virtual ID Card ด้วย:
- * - ตั้งค่าพื้นหลัง (สี, gradient, รูปภาพ)
- * - ลากจัดตำแหน่งองค์ประกอบ (Drag & Drop)
- * - Preview แบบ realtime
- *
- * @version 1.0.0
- * @date 2025-11-26
- */
---}}
+@include('admin.id-card.partials.assets')
+@php($tall = $type === 'rider')
+<div class="space-y-4 md:space-y-5" x-data="idCardDesigner({{ \Illuminate\Support\Js::from($config) }})">
+    <x-royal.page-header title="เลือกและปรับแบบบัตร" icon="fa-pen-ruler" sub="ลากข้อมูลบนบัตรเพื่อย้ายตำแหน่ง กดบันทึกแล้วบัตรของผู้ใช้เปลี่ยนทันที" :back="route('admin.id-card.index')" class="!mb-0">
+        <label class="sr-only" for="idc-target">บัตรที่กำลังปรับ</label>
+        <select id="idc-target" x-ref="target" class="tr-select !w-auto" @change="go($event.target.value)">
+            @foreach($options as $o)<option value="{{ $o['url'] }}" @selected($o['current'])>{{ $o['label'] }}</option>@endforeach
+        </select>
+        <button type="button" class="tr-btn" @click="reset()" :disabled="busy !== ''"><i class="fas fa-rotate-left" aria-hidden="true"></i> แบบเริ่มต้น</button>
+        <button type="button" class="tr-btn tr-btn-primary" @click="save()" :disabled="busy !== ''"><i class="fas" :class="busy === 'save' ? 'fa-spinner fa-spin' : 'fa-floppy-disk'" aria-hidden="true"></i> <span x-text="busy === 'save' ? 'กำลังบันทึก…' : 'บันทึก'">บันทึก</span></button>
+    </x-royal.page-header>
 
-<div class="min-h-screen bg-gray-100 dark:bg-gray-900" x-data="idCardDesigner()">
-    {{-- Header --}}
-    <div class="sticky top-0 z-50 bg-white dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700 shadow-sm">
-        <div class="container mx-auto px-4 py-3">
-            <div class="flex items-center justify-between">
-                <div class="flex items-center gap-4">
-                    <a href="{{ route('admin.id-card.index') }}"
-                       class="p-2 text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200">
-                        <i class="fas fa-arrow-left text-xl"></i>
-                    </a>
-                    <div>
-                        <h1 class="text-xl font-bold text-gray-900 dark:text-white">
-                            ID Card Designer
-                        </h1>
-                        <p class="text-sm text-gray-500 dark:text-gray-400">
-                            ออกแบบบัตรสำหรับ <span class="font-semibold" x-text="currentRankName"></span>
-                        </p>
-                    </div>
+    <div class="idc-work">
+        <div class="idc-left tr-card p-4">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                <div class="flex gap-2" role="group" aria-label="ด้านของบัตร">
+                    <button type="button" class="tr-btn tr-btn-sm" :class="side === 'front' && 'tr-btn-primary'" :aria-pressed="side === 'front'" @click="side = 'front'">ด้านหน้า</button>
+                    <button type="button" class="tr-btn tr-btn-sm" :class="side === 'back' && 'tr-btn-primary'" :aria-pressed="side === 'back'" @click="side = 'back'">ด้านหลัง</button>
                 </div>
-
-                <div class="flex items-center gap-3">
-                    {{-- Rank Selector --}}
-                    <select x-model="selectedRankLevel"
-                            @change="changeRank()"
-                            class="px-4 py-2 bg-gray-100 dark:bg-gray-700 border-0 rounded-xl text-sm font-medium focus:ring-2 focus:ring-purple-500">
-                        @foreach($ranks as $rank)
-                            <option value="{{ $rank->level }}">{{ $rank->name_th ?? $rank->name }} (Level {{ $rank->level }})</option>
-                        @endforeach
-                    </select>
-
-                    {{-- Save Button --}}
-                    <button @click="saveSettings()"
-                            :disabled="saving"
-                            class="px-5 py-2 bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-700 hover:to-pink-700 text-white font-semibold rounded-xl shadow-lg hover:shadow-xl transition-all duration-200 disabled:opacity-50">
-                        <span x-show="!saving">
-                            <i class="fas fa-save mr-2"></i>
-                            บันทึก
-                        </span>
-                        <span x-show="saving">
-                            <i class="fas fa-spinner fa-spin mr-2"></i>
-                            กำลังบันทึก...
-                        </span>
-                    </button>
-                </div>
+                <label class="flex items-center gap-2 text-sm"><input type="checkbox" class="tr-check" x-model="long"> ลองชื่อยาว</label>
+            </div>
+            <div class="idc-stage {{ $tall ? 'is-tall' : '' }}" x-ref="stage" style="aspect-ratio: {{ $config['card']['spec']['size']['w'] }} / {{ $config['card']['spec']['size']['h'] }}">
+                <canvas x-ref="canvas" role="img" aria-label="ตัวอย่างบัตร"></canvas>
+                <template x-for="el in elements" :key="el.id">
+                    <button type="button" class="idc-hit" x-show="side === 'front' && boxes[el.id]" :class="sel === el.id && 'is-on'" :style="hitStyle(el.id)" :aria-label="'ย้าย' + el.name"
+                            @pointerdown="grab($event, el.id)" @pointermove="move($event)" @pointerup="drop()" @pointercancel="drop()" @keydown="nudge($event, el.id)" @focus="sel = el.id"></button>
+                </template>
+            </div>
+            <p class="tr-hint text-center mt-3 mb-0" x-show="drawError" x-cloak role="alert">แสดงตัวอย่างไม่สำเร็จ ตรวจอินเทอร์เน็ตแล้วรีเฟรชหน้า</p>
+            <p class="tr-hint text-center mt-3 mb-0" x-show="! drawError" x-text="side === 'back' ? 'ด้านหลังจัดวางให้อัตโนมัติ แก้ข้อความและเงื่อนไขได้ด้านล่าง' : (sel ? 'เลือกอยู่: ' + nameOf(sel) + ' — ลาก หรือใช้ปุ่มลูกศรขยับทีละนิด' : 'แตะข้อมูลบนบัตรเพื่อเลือก แล้วลากย้าย')"></p>
+            <div class="grid gap-2 mt-3" x-show="sel && side === 'front'" x-cloak>
+                <label class="idc-range"><span x-text="'ขนาด' + nameOf(sel)"></span><output x-text="sel ? Math.round(place(sel).s * 100) + '%' : ''"></output>
+                    <input type="range" :min="sel === 'qr' ? 85 : 50" max="200" step="1" :value="sel ? place(sel).s * 100 : 100" @input="setPlace(sel, { s: $event.target.value / 100 })"></label>
+                <button type="button" class="tr-btn tr-btn-sm justify-self-start" @click="undoPlace(sel)"><i class="fas fa-rotate-left" aria-hidden="true"></i> คืนตำแหน่งและขนาดเดิม</button>
             </div>
         </div>
-    </div>
 
-    {{-- Main Content --}}
-    <div class="container mx-auto px-4 py-6">
-        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
-
-            {{-- Left Panel: Settings --}}
-            <div class="lg:col-span-1 space-y-6">
-                {{-- Background Settings --}}
-                <div class="bg-white dark:bg-gray-800 rounded-2xl shadow-lg p-6">
-                    <h3 class="text-lg font-bold text-gray-900 dark:text-white mb-4 flex items-center gap-2">
-                        <i class="fas fa-palette text-purple-500"></i>
-                        พื้นหลังบัตร
-                    </h3>
-
-                    {{-- Background Type --}}
-                    <div class="mb-4">
-                        <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">ประเภทพื้นหลัง</label>
-                        <div class="grid grid-cols-3 gap-2">
-                            <button @click="settings.background_type = 'gradient'"
-                                    :class="settings.background_type === 'gradient' ? 'bg-purple-600 text-white' : 'bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300'"
-                                    class="px-3 py-2 rounded-lg text-sm font-medium transition-colors">
-                                Gradient
-                            </button>
-                            <button @click="settings.background_type = 'color'"
-                                    :class="settings.background_type === 'color' ? 'bg-purple-600 text-white' : 'bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300'"
-                                    class="px-3 py-2 rounded-lg text-sm font-medium transition-colors">
-                                สีเดียว
-                            </button>
-                            <button @click="settings.background_type = 'image'"
-                                    :class="settings.background_type === 'image' ? 'bg-purple-600 text-white' : 'bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300'"
-                                    class="px-3 py-2 rounded-lg text-sm font-medium transition-colors">
-                                รูปภาพ
-                            </button>
-                        </div>
-                    </div>
-
-                    {{-- Gradient Settings --}}
-                    <div x-show="settings.background_type === 'gradient'" class="space-y-3">
-                        <div>
-                            <label class="block text-sm text-gray-600 dark:text-gray-400 mb-1">สีเริ่มต้น (From)</label>
-                            <div class="flex gap-2">
-                                <input type="color" x-model="settings.background_gradient.from"
-                                       class="w-12 h-10 rounded border-0 cursor-pointer">
-                                <input type="text" x-model="settings.background_gradient.from"
-                                       class="flex-1 px-3 py-2 bg-gray-100 dark:bg-gray-700 border-0 rounded-lg text-sm">
-                            </div>
-                        </div>
-                        <div>
-                            <label class="block text-sm text-gray-600 dark:text-gray-400 mb-1">สีกลาง (Via)</label>
-                            <div class="flex gap-2">
-                                <input type="color" x-model="settings.background_gradient.via"
-                                       class="w-12 h-10 rounded border-0 cursor-pointer">
-                                <input type="text" x-model="settings.background_gradient.via"
-                                       class="flex-1 px-3 py-2 bg-gray-100 dark:bg-gray-700 border-0 rounded-lg text-sm">
-                            </div>
-                        </div>
-                        <div>
-                            <label class="block text-sm text-gray-600 dark:text-gray-400 mb-1">สีปลาย (To)</label>
-                            <div class="flex gap-2">
-                                <input type="color" x-model="settings.background_gradient.to"
-                                       class="w-12 h-10 rounded border-0 cursor-pointer">
-                                <input type="text" x-model="settings.background_gradient.to"
-                                       class="flex-1 px-3 py-2 bg-gray-100 dark:bg-gray-700 border-0 rounded-lg text-sm">
-                            </div>
-                        </div>
-                        <div>
-                            <label class="block text-sm text-gray-600 dark:text-gray-400 mb-1">ทิศทาง</label>
-                            <select x-model="settings.background_gradient.direction"
-                                    class="w-full px-3 py-2 bg-gray-100 dark:bg-gray-700 border-0 rounded-lg text-sm">
-                                <option value="br">ขวาล่าง ↘</option>
-                                <option value="bl">ซ้ายล่าง ↙</option>
-                                <option value="tr">ขวาบน ↗</option>
-                                <option value="tl">ซ้ายบน ↖</option>
-                                <option value="r">ขวา →</option>
-                                <option value="l">ซ้าย ←</option>
-                                <option value="b">ล่าง ↓</option>
-                                <option value="t">บน ↑</option>
-                            </select>
-                        </div>
-                    </div>
-
-                    {{-- Single Color --}}
-                    <div x-show="settings.background_type === 'color'" class="space-y-3">
-                        <div>
-                            <label class="block text-sm text-gray-600 dark:text-gray-400 mb-1">สีพื้นหลัง</label>
-                            <div class="flex gap-2">
-                                <input type="color" x-model="settings.background_color"
-                                       class="w-12 h-10 rounded border-0 cursor-pointer">
-                                <input type="text" x-model="settings.background_color"
-                                       class="flex-1 px-3 py-2 bg-gray-100 dark:bg-gray-700 border-0 rounded-lg text-sm">
-                            </div>
-                        </div>
-                    </div>
-
-                    {{-- Image Background --}}
-                    <div x-show="settings.background_type === 'image'" class="space-y-3">
-                        <div>
-                            <label class="block text-sm text-gray-600 dark:text-gray-400 mb-1">อัพโหลดภาพ</label>
-                            <input type="file" @change="uploadImage($event)"
-                                   accept="image/*"
-                                   class="w-full text-sm text-gray-500 file:mr-3 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-medium file:bg-purple-100 file:text-purple-700 hover:file:bg-purple-200">
-                        </div>
-                        <div x-show="settings.background_image">
-                            <img :src="settings.background_image" class="w-full h-24 object-cover rounded-lg">
-                        </div>
-                        <div>
-                            <label class="block text-sm text-gray-600 dark:text-gray-400 mb-1">Overlay ความเข้ม</label>
-                            <input type="range" x-model="settings.overlay_opacity" min="0" max="80"
-                                   class="w-full">
-                            <span class="text-xs text-gray-500" x-text="settings.overlay_opacity + '%'"></span>
-                        </div>
+        <div class="space-y-4 min-w-0">
+            <x-royal.card title="ภาพพื้นหลัง" icon="fa-image">
+                <div class="idc-arts {{ $tall ? 'is-tall' : '' }}" role="group" aria-label="เลือกภาพพื้นหลัง">
+                    <template x-for="a in arts" :key="a.id">
+                        <button type="button" class="idc-art" :class="! s.upload && s.artId === a.id && 'is-on'" :aria-pressed="! s.upload && s.artId === a.id" @click="pick(a)"><img :src="a.url" alt="" loading="lazy"><span x-text="a.name"></span></button>
+                    </template>
+                    <template x-if="s.upload"><button type="button" class="idc-art is-on" aria-pressed="true"><img :src="uploadUrl" alt=""><span>ภาพที่อัปโหลด</span></button></template>
+                </div>
+                <label class="tr-label mt-4" for="idc-file">หรืออัปโหลดภาพเอง</label>
+                <input id="idc-file" type="file" accept="image/jpeg,image/png,image/webp" class="tr-input" @change="upload($event)" :disabled="busy !== ''">
+                <p class="tr-hint mb-0">แนะนำ {{ $tall ? '1,200 × 1,832' : '1,832 × 1,200' }} พิกเซล ขอบภาพจะถูกตัดออกด้านละ 3 มม.</p>
+                <div class="mt-3" x-show="s.upload" x-cloak>
+                    <span class="tr-label">ภาพนี้เป็นโทน</span>
+                    <div class="flex gap-2">
+                        <button type="button" class="tr-btn tr-btn-sm" :class="s.tone === 'dark' && 'tr-btn-primary'" @click="s.tone = 'dark'">เข้ม (โลโก้สีสว่าง)</button>
+                        <button type="button" class="tr-btn tr-btn-sm" :class="s.tone === 'light' && 'tr-btn-primary'" @click="s.tone = 'light'">สว่าง (โลโก้สีเข้ม)</button>
                     </div>
                 </div>
+            </x-royal.card>
 
-                {{-- Element Visibility --}}
-                <div class="bg-white dark:bg-gray-800 rounded-2xl shadow-lg p-6">
-                    <h3 class="text-lg font-bold text-gray-900 dark:text-white mb-4 flex items-center gap-2">
-                        <i class="fas fa-eye text-blue-500"></i>
-                        แสดง/ซ่อนข้อมูล
-                    </h3>
-
-                    <div class="space-y-3">
-                        <template x-for="(element, key) in elements" :key="key">
-                            <label class="flex items-center justify-between p-3 bg-gray-50 dark:bg-gray-700/50 rounded-xl cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-700">
-                                <span class="text-sm font-medium text-gray-700 dark:text-gray-300" x-text="element.label"></span>
-                                <div class="relative">
-                                    <input type="checkbox" x-model="element.visible"
-                                           class="sr-only peer">
-                                    <div class="w-11 h-6 bg-gray-200 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-0.5 after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-purple-600"></div>
-                                </div>
-                            </label>
-                        </template>
-                    </div>
+            <x-royal.card title="สี" icon="fa-palette">
+                <div class="idc-colors">
+                    @foreach(['name' => 'ชื่อ', 'accent' => 'สีเน้นและกรอบ', 'sub' => 'ข้อความรอง', 'base' => 'สีพื้น'] as $key => $label)
+                        <label><span class="tr-label">{{ $label }}</span><input type="color" x-model="s.colors.{{ $key }}"></label>
+                    @endforeach
                 </div>
+                <label class="idc-range mt-4"><span>ความทึบของสีพื้นหลังตัวหนังสือ</span><output x-text="s.veil + '%'"></output><input type="range" min="0" max="100" step="5" x-model.number="s.veil"></label>
+                <p class="tr-hint mb-0">เพิ่มเมื่อลวดลายทำให้อ่านตัวหนังสือยาก</p>
+            </x-royal.card>
 
-                {{-- Effects --}}
-                <div class="bg-white dark:bg-gray-800 rounded-2xl shadow-lg p-6">
-                    <h3 class="text-lg font-bold text-gray-900 dark:text-white mb-4 flex items-center gap-2">
-                        <i class="fas fa-magic text-pink-500"></i>
-                        เอฟเฟกต์พิเศษ
-                    </h3>
-
-                    <div class="space-y-3">
-                        <label class="flex items-center justify-between p-3 bg-gray-50 dark:bg-gray-700/50 rounded-xl cursor-pointer">
-                            <span class="text-sm font-medium text-gray-700 dark:text-gray-300">Shimmer Effect</span>
-                            <input type="checkbox" x-model="settings.effects.shimmer"
-                                   class="w-5 h-5 rounded border-gray-300 text-purple-600 focus:ring-purple-500">
-                        </label>
-                        <label class="flex items-center justify-between p-3 bg-gray-50 dark:bg-gray-700/50 rounded-xl cursor-pointer">
-                            <span class="text-sm font-medium text-gray-700 dark:text-gray-300">Particles</span>
-                            <input type="checkbox" x-model="settings.effects.particles"
-                                   class="w-5 h-5 rounded border-gray-300 text-purple-600 focus:ring-purple-500">
-                        </label>
-                        <label class="flex items-center justify-between p-3 bg-gray-50 dark:bg-gray-700/50 rounded-xl cursor-pointer">
-                            <span class="text-sm font-medium text-gray-700 dark:text-gray-300">Glow Effect</span>
-                            <input type="checkbox" x-model="settings.effects.glow"
-                                   class="w-5 h-5 rounded border-gray-300 text-purple-600 focus:ring-purple-500">
-                        </label>
-                        <label class="flex items-center justify-between p-3 bg-gray-50 dark:bg-gray-700/50 rounded-xl cursor-pointer">
-                            <span class="text-sm font-medium text-gray-700 dark:text-gray-300">Holographic</span>
-                            <input type="checkbox" x-model="settings.effects.holographic"
-                                   class="w-5 h-5 rounded border-gray-300 text-purple-600 focus:ring-purple-500">
-                        </label>
+            <x-royal.card title="ข้อมูลที่แสดง" icon="fa-eye">
+                <template x-for="el in elements" :key="el.id">
+                    <div class="idc-row">
+                        <button type="button" :class="sel === el.id && 'is-on'" @click="side = 'front'; $nextTick(() => sel = el.id)" x-text="el.name"></button>
+                        <input type="checkbox" class="tr-switch" x-model="s.show[el.id]" :aria-label="'แสดง' + el.name">
                     </div>
+                </template>
+                @unless($tall)
+                    <div class="idc-row"><button type="button" @click="side = 'back'">บาร์โค้ดรหัสสมาชิก (ด้านหลัง)</button><input type="checkbox" class="tr-switch" x-model="s.show.barcode" aria-label="แสดงบาร์โค้ดรหัสสมาชิก"></div>
+                @endunless
+                <p class="tr-hint mb-0 mt-2" x-show="! s.show.qr" x-cloak>ปิด QR ด้านหน้าแล้ว ยังตรวจสอบบัตรได้จาก QR ด้านหลัง</p>
+            </x-royal.card>
+
+            <x-royal.card title="ข้อความบนบัตร" icon="fa-font">
+                <div class="space-y-3">
+                    <div><label class="tr-label" for="idc-label">ประเภทบัตร</label><input id="idc-label" type="text" maxlength="40" class="tr-input" x-model="s.texts.label"></div>
+                    @unless($tall)
+                        <div><label class="tr-label" for="idc-site">เว็บไซต์ด้านหน้า</label><input id="idc-site" type="text" maxlength="40" class="tr-input" x-model="s.texts.site"></div>
+                    @endunless
+                    <div><label class="tr-label" for="idc-rt">หัวข้อด้านหลัง</label><input id="idc-rt" type="text" maxlength="40" class="tr-input" x-model="s.texts.rules_title" @focus="side = 'back'"></div>
+                    <template x-for="(r, i) in s.texts.rules" :key="i">
+                        <div class="flex gap-2">
+                            <input type="text" maxlength="90" class="tr-input" x-model="s.texts.rules[i]" @focus="side = 'back'" :aria-label="'เงื่อนไขข้อ ' + (i + 1)">
+                            <button type="button" class="tr-btn" @click="removeRule(i)" :aria-label="'ลบเงื่อนไขข้อ ' + (i + 1)"><i class="fas fa-trash" aria-hidden="true"></i></button>
+                        </div>
+                    </template>
+                    <button type="button" class="tr-btn tr-btn-sm" x-show="s.texts.rules.length < 5" @click="addRule()"><i class="fas fa-plus" aria-hidden="true"></i> เพิ่มเงื่อนไข</button>
                 </div>
-            </div>
+            </x-royal.card>
 
-            {{-- Center: Preview --}}
-            <div class="lg:col-span-2">
-                <div class="sticky top-24">
-                    {{-- Preview Header --}}
-                    <div class="bg-white dark:bg-gray-800 rounded-2xl shadow-lg p-6 mb-6">
-                        <div class="flex items-center justify-between mb-4">
-                            <h3 class="text-lg font-bold text-gray-900 dark:text-white flex items-center gap-2">
-                                <i class="fas fa-desktop text-green-500"></i>
-                                Preview แบบ Realtime
-                            </h3>
-                            <div class="flex items-center gap-2">
-                                <button @click="previewScale = 1" :class="previewScale === 1 ? 'bg-purple-600 text-white' : 'bg-gray-100 dark:bg-gray-700'" class="px-3 py-1 rounded text-sm">100%</button>
-                                <button @click="previewScale = 0.8" :class="previewScale === 0.8 ? 'bg-purple-600 text-white' : 'bg-gray-100 dark:bg-gray-700'" class="px-3 py-1 rounded text-sm">80%</button>
-                                <button @click="previewScale = 0.6" :class="previewScale === 0.6 ? 'bg-purple-600 text-white' : 'bg-gray-100 dark:bg-gray-700'" class="px-3 py-1 rounded text-sm">60%</button>
-                            </div>
-                        </div>
-
-                        <p class="text-sm text-gray-500 dark:text-gray-400 mb-4">
-                            <i class="fas fa-info-circle mr-1"></i>
-                            ลากองค์ประกอบบนบัตรเพื่อจัดตำแหน่ง
-                        </p>
-
-                        {{-- ID Card Preview --}}
-                        <div class="flex justify-center">
-                            <div class="relative transition-transform duration-300"
-                                 :style="{ transform: 'scale(' + previewScale + ')' }">
-
-                                {{-- The Card --}}
-                                <div id="preview-card"
-                                     class="relative w-[450px] h-[280px] rounded-2xl overflow-hidden shadow-2xl"
-                                     :class="{ 'animate-glow': settings.effects?.glow }"
-                                     :style="getBackgroundStyle()">
-
-                                    {{-- Shimmer Effect --}}
-                                    <div x-show="settings.effects?.shimmer"
-                                         class="absolute inset-0 pointer-events-none z-30">
-                                        <div class="absolute inset-0 bg-gradient-to-r from-transparent via-white/20 to-transparent animate-shimmer"></div>
-                                    </div>
-
-                                    {{-- Holographic Effect --}}
-                                    <div x-show="settings.effects?.holographic"
-                                         class="absolute inset-0 pointer-events-none z-30 opacity-30 animate-holographic"
-                                         style="background: linear-gradient(45deg, transparent, rgba(255,255,255,0.3), transparent); background-size: 200% 200%;"></div>
-
-                                    {{-- Particles --}}
-                                    <div x-show="settings.effects?.particles" class="absolute inset-0 pointer-events-none z-30">
-                                        <template x-for="i in 5" :key="i">
-                                            <div class="absolute w-1 h-1 bg-white rounded-full animate-sparkle"
-                                                 :style="{ top: (Math.random() * 80 + 10) + '%', left: (Math.random() * 80 + 10) + '%', animationDelay: (i * 0.3) + 's' }"></div>
-                                        </template>
-                                    </div>
-
-                                    {{-- Draggable Elements Container --}}
-                                    <div class="absolute inset-0 p-6 z-20" id="elements-container">
-
-                                        {{-- Logo --}}
-                                        <div x-show="elements.logo.visible"
-                                             class="absolute draggable cursor-move group"
-                                             :style="{ left: elements.logo.x + 'px', top: elements.logo.y + 'px' }"
-                                             data-element="logo"
-                                             @mousedown="startDrag($event, 'logo')">
-                                            <div class="w-12 h-12 bg-white/20 backdrop-blur-md rounded-xl flex items-center justify-center shadow-lg group-hover:ring-2 group-hover:ring-white/50">
-                                                <img src="{{ asset('images/brand/thaiprompt-mark.png') }}" class="w-8 h-8 object-contain"
-                                                     onerror="this.src='https://ui-avatars.com/api/?name=TP&background=8B5CF6&color=fff&bold=true'">
-                                            </div>
-                                        </div>
-
-                                        {{-- Rank Badge --}}
-                                        <div x-show="elements.rank_badge.visible"
-                                             class="absolute draggable cursor-move group text-center"
-                                             :style="{ left: elements.rank_badge.x + 'px', top: elements.rank_badge.y + 'px' }"
-                                             data-element="rank_badge"
-                                             @mousedown="startDrag($event, 'rank_badge')">
-                                            <div class="text-4xl mb-1 group-hover:scale-110 transition-transform" x-text="previewData.rank?.badge_icon || '🏆'"></div>
-                                            <div class="text-white text-xs font-bold tracking-wider uppercase" x-text="previewData.rank?.name || 'RANK'"></div>
-                                        </div>
-
-                                        {{-- Profile Picture --}}
-                                        <div x-show="elements.profile.visible"
-                                             class="absolute draggable cursor-move group"
-                                             :style="{ left: elements.profile.x + 'px', top: elements.profile.y + 'px' }"
-                                             data-element="profile"
-                                             @mousedown="startDrag($event, 'profile')">
-                                            <div class="w-20 h-20 rounded-xl overflow-hidden shadow-xl group-hover:ring-2 group-hover:ring-white/50">
-                                                <img :src="previewData.user?.profile_picture_url"
-                                                     class="w-full h-full object-cover"
-                                                     :alt="previewData.user?.name">
-                                            </div>
-                                        </div>
-
-                                        {{-- Name --}}
-                                        <div x-show="elements.name.visible"
-                                             class="absolute draggable cursor-move group"
-                                             :style="{ left: elements.name.x + 'px', top: elements.name.y + 'px' }"
-                                             data-element="name"
-                                             @mousedown="startDrag($event, 'name')">
-                                            <div class="text-white font-bold text-xl tracking-wide drop-shadow-lg group-hover:bg-white/10 px-2 rounded"
-                                                 x-text="previewData.user?.name || 'ชื่อสมาชิก'"></div>
-                                        </div>
-
-                                        {{-- Member Number --}}
-                                        <div x-show="elements.member_number.visible"
-                                             class="absolute draggable cursor-move group"
-                                             :style="{ left: elements.member_number.x + 'px', top: elements.member_number.y + 'px' }"
-                                             data-element="member_number"
-                                             @mousedown="startDrag($event, 'member_number')">
-                                            <div class="text-white/60 text-xs font-mono tracking-widest group-hover:bg-white/10 px-2 rounded"
-                                                 x-text="'ID: ' + (previewData.user?.member_number || 'TP000001')"></div>
-                                        </div>
-
-                                        {{-- QR Code --}}
-                                        <div x-show="elements.qr.visible"
-                                             class="absolute draggable cursor-move group"
-                                             :style="{ left: elements.qr.x + 'px', top: elements.qr.y + 'px' }"
-                                             data-element="qr"
-                                             @mousedown="startDrag($event, 'qr')">
-                                            <div class="bg-white rounded-lg p-1.5 shadow-lg group-hover:ring-2 group-hover:ring-white/50">
-                                                <div class="w-14 h-14 bg-gray-100 flex items-center justify-center">
-                                                    <i class="fas fa-qrcode text-gray-400 text-2xl"></i>
-                                                </div>
-                                            </div>
-                                        </div>
-
-                                        {{-- Member Since --}}
-                                        <div x-show="elements.member_since.visible"
-                                             class="absolute draggable cursor-move group text-right"
-                                             :style="{ left: elements.member_since.x + 'px', top: elements.member_since.y + 'px' }"
-                                             data-element="member_since"
-                                             @mousedown="startDrag($event, 'member_since')">
-                                            <div class="text-white/60 text-xs group-hover:bg-white/10 px-2 rounded">เป็นสมาชิกตั้งแต่</div>
-                                            <div class="text-white/90 text-sm font-semibold" x-text="previewData.user?.created_at || 'Jan 2024'"></div>
-                                        </div>
-
-                                        {{-- Stars --}}
-                                        <div x-show="elements.stars.visible"
-                                             class="absolute draggable cursor-move group"
-                                             :style="{ left: elements.stars.x + 'px', top: elements.stars.y + 'px' }"
-                                             data-element="stars"
-                                             @mousedown="startDrag($event, 'stars')">
-                                            <div class="flex text-yellow-400 text-xs group-hover:bg-white/10 px-2 rounded">
-                                                <template x-for="i in Math.min(previewData.rank?.stars || 1, 5)" :key="i">
-                                                    <i class="fas fa-star"></i>
-                                                </template>
-                                            </div>
-                                        </div>
-                                    </div>
-                                </div>
-
-                                {{-- Shadow --}}
-                                <div class="absolute -bottom-4 left-1/2 -translate-x-1/2 w-[90%] h-8 bg-black/20 blur-xl rounded-full"></div>
-                            </div>
-                        </div>
-                    </div>
-
-                    {{-- Position Info --}}
-                    <div class="bg-white dark:bg-gray-800 rounded-2xl shadow-lg p-4">
-                        <h4 class="text-sm font-bold text-gray-700 dark:text-gray-300 mb-3">ตำแหน่งองค์ประกอบ (px)</h4>
-                        <div class="grid grid-cols-2 md:grid-cols-4 gap-2 text-xs">
-                            <template x-for="(element, key) in elements" :key="key">
-                                <div x-show="element.visible" class="bg-gray-50 dark:bg-gray-700/50 rounded-lg p-2">
-                                    <div class="font-medium text-gray-600 dark:text-gray-400" x-text="element.label"></div>
-                                    <div class="text-gray-500">
-                                        X: <span x-text="Math.round(element.x)"></span>,
-                                        Y: <span x-text="Math.round(element.y)"></span>
-                                    </div>
-                                </div>
-                            </template>
-                        </div>
-                    </div>
-                </div>
-            </div>
+            @unless($tall)
+                <label class="tr-option"><input type="checkbox" class="tr-check" x-model="applyAll"><span><b class="block">ใช้การจัดวางนี้กับบัตรสมาชิกทุกระดับ</b><span class="tr-hint">ตำแหน่ง ขนาด การเปิด/ปิด และข้อความ ส่วนสีและภาพของแต่ละระดับคงเดิม</span></span></label>
+            @endunless
         </div>
     </div>
 </div>
-
-<style>
-    @keyframes shimmer {
-        0% { transform: translateX(-100%); }
-        100% { transform: translateX(100%); }
-    }
-
-    @keyframes sparkle {
-        0%, 100% { opacity: 0; transform: scale(0); }
-        50% { opacity: 1; transform: scale(1); }
-    }
-
-    @keyframes holographic {
-        0%, 100% { opacity: 0.2; background-position: 0% 50%; }
-        50% { opacity: 0.4; background-position: 100% 50%; }
-    }
-
-    @keyframes glow {
-        0%, 100% { box-shadow: 0 0 20px rgba(236, 72, 153, 0.3), 0 0 40px rgba(139, 92, 246, 0.2); }
-        50% { box-shadow: 0 0 30px rgba(236, 72, 153, 0.5), 0 0 60px rgba(139, 92, 246, 0.3); }
-    }
-
-    .animate-shimmer {
-        animation: shimmer 3s infinite;
-    }
-
-    .animate-sparkle {
-        animation: sparkle 2s ease-in-out infinite;
-    }
-
-    .animate-holographic {
-        animation: holographic 4s ease-in-out infinite;
-    }
-
-    .animate-glow {
-        animation: glow 3s ease-in-out infinite;
-    }
-
-    .draggable:hover {
-        z-index: 50;
-    }
-</style>
 @endsection
 
 @push('scripts')
-<script>
-function idCardDesigner() {
-    return {
-        selectedRankLevel: {{ $rankLevel }},
-        currentRankName: '{{ $currentRank?->name_th ?? $currentRank?->name ?? "Default" }}',
-        saving: false,
-        previewScale: 1,
-        dragging: null,
-        dragOffset: { x: 0, y: 0 },
-
-        // Preview data
-        previewData: {
-            user: {
-                name: '{{ $sampleUser?->name ?? "ชื่อสมาชิก" }}',
-                member_number: '{{ $sampleUser?->member_number ?? "TP000001" }}',
-                profile_picture_url: '{{ $sampleUser?->profile_picture_url ?? "https://ui-avatars.com/api/?name=User&background=random" }}',
-                created_at: '{{ $sampleUser?->created_at?->format("M Y") ?? "Jan 2024" }}',
-            },
-            rank: {
-                name: '{{ $currentRank?->name ?? "Bronze" }}',
-                name_th: '{{ $currentRank?->name_th ?? "สำริด" }}',
-                badge_icon: '{{ $currentRank?->badge_icon ?? "🥉" }}',
-                stars: {{ $currentRank?->stars ?? 1 }},
-                color: '{{ $currentRank?->color ?? "#CD7F32" }}',
-            }
-        },
-
-        // Settings
-        settings: {
-            rank_level: {{ $setting->rank_level ?? $rankLevel }},
-            name: '{{ $setting->name ?? "ID Card Setting" }}',
-            background_type: '{{ $setting->background_type ?? "gradient" }}',
-            background_color: '{{ $setting->background_color ?? "#8B5CF6" }}',
-            background_gradient: @json($setting->background_gradient ?? ['from' => '#8B5CF6', 'via' => '#EC4899', 'to' => '#3B82F6', 'direction' => 'br']),
-            background_image: '{{ $setting->background_image ?? "" }}',
-            overlay_opacity: {{ $setting->overlay_opacity ?? 0 }},
-            effects: @json($setting->effects ?? ['shimmer' => false, 'particles' => false, 'glow' => false, 'holographic' => false]),
-        },
-
-        // Element positions
-        elements: {
-            logo: { x: {{ $setting->logo_position['x'] ?? 24 }}, y: {{ $setting->logo_position['y'] ?? 24 }}, visible: {{ json_encode($setting->logo_position['visible'] ?? true) }}, label: 'Logo' },
-            rank_badge: { x: {{ $setting->rank_badge_position['x'] ?? 380 }}, y: {{ $setting->rank_badge_position['y'] ?? 24 }}, visible: {{ json_encode($setting->rank_badge_position['visible'] ?? true) }}, label: 'Rank Badge' },
-            profile: { x: {{ $setting->profile_position['x'] ?? 24 }}, y: {{ $setting->profile_position['y'] ?? 176 }}, visible: {{ json_encode($setting->profile_position['visible'] ?? true) }}, label: 'รูปโปรไฟล์' },
-            name: { x: {{ $setting->name_position['x'] ?? 112 }}, y: {{ $setting->name_position['y'] ?? 184 }}, visible: {{ json_encode($setting->name_position['visible'] ?? true) }}, label: 'ชื่อ' },
-            member_number: { x: {{ $setting->member_number_position['x'] ?? 112 }}, y: {{ $setting->member_number_position['y'] ?? 216 }}, visible: {{ json_encode($setting->member_number_position['visible'] ?? true) }}, label: 'รหัสสมาชิก' },
-            qr: { x: {{ $setting->qr_position['x'] ?? 370 }}, y: {{ $setting->qr_position['y'] ?? 200 }}, visible: {{ json_encode($setting->qr_position['visible'] ?? true) }}, label: 'QR Code' },
-            member_since: { x: {{ $setting->member_since_position['x'] ?? 340 }}, y: {{ $setting->member_since_position['y'] ?? 168 }}, visible: {{ json_encode($setting->member_since_position['visible'] ?? true) }}, label: 'วันสมัคร' },
-            stars: { x: {{ $setting->stars_position['x'] ?? 112 }}, y: {{ $setting->stars_position['y'] ?? 240 }}, visible: {{ json_encode($setting->stars_position['visible'] ?? true) }}, label: 'ดาว' },
-        },
-
-        init() {
-            // Setup drag listeners
-            document.addEventListener('mousemove', this.onDrag.bind(this));
-            document.addEventListener('mouseup', this.stopDrag.bind(this));
-        },
-
-        getBackgroundStyle() {
-            switch (this.settings.background_type) {
-                case 'color':
-                    return { backgroundColor: this.settings.background_color };
-                case 'image':
-                    let style = `background-image: url('${this.settings.background_image}'); background-size: cover; background-position: center;`;
-                    if (this.settings.overlay_opacity > 0) {
-                        style = `background: linear-gradient(rgba(0,0,0,${this.settings.overlay_opacity/100}), rgba(0,0,0,${this.settings.overlay_opacity/100})), url('${this.settings.background_image}'); background-size: cover; background-position: center;`;
-                    }
-                    return { cssText: style };
-                case 'gradient':
-                default:
-                    const g = this.settings.background_gradient;
-                    const dirMap = {
-                        'br': 'to bottom right', 'bl': 'to bottom left',
-                        'tr': 'to top right', 'tl': 'to top left',
-                        'r': 'to right', 'l': 'to left',
-                        'b': 'to bottom', 't': 'to top'
-                    };
-                    const dir = dirMap[g.direction] || 'to bottom right';
-                    const colors = [g.from, g.via, g.to].filter(c => c);
-                    return { background: `linear-gradient(${dir}, ${colors.join(', ')})` };
-            }
-        },
-
-        startDrag(event, elementKey) {
-            this.dragging = elementKey;
-            const element = this.elements[elementKey];
-            this.dragOffset = {
-                x: event.clientX - element.x,
-                y: event.clientY - element.y
-            };
-            event.preventDefault();
-        },
-
-        onDrag(event) {
-            if (!this.dragging) return;
-
-            const container = document.getElementById('preview-card');
-            const rect = container.getBoundingClientRect();
-
-            // Calculate new position relative to container
-            let newX = (event.clientX - rect.left) / this.previewScale - 24; // Adjust for padding
-            let newY = (event.clientY - rect.top) / this.previewScale - 24;
-
-            // Constrain to container bounds
-            newX = Math.max(0, Math.min(newX, 400));
-            newY = Math.max(0, Math.min(newY, 240));
-
-            this.elements[this.dragging].x = newX;
-            this.elements[this.dragging].y = newY;
-        },
-
-        stopDrag() {
-            this.dragging = null;
-        },
-
-        async uploadImage(event) {
-            const file = event.target.files[0];
-            if (!file) return;
-
-            const formData = new FormData();
-            formData.append('image', file);
-
-            try {
-                const response = await fetch('{{ route("admin.id-card.upload-background") }}', {
-                    method: 'POST',
-                    headers: {
-                        'X-CSRF-TOKEN': '{{ csrf_token() }}'
-                    },
-                    body: formData
-                });
-
-                const data = await response.json();
-                if (data.success) {
-                    this.settings.background_image = data.url;
-                } else {
-                    alert(data.message || 'เกิดข้อผิดพลาด');
-                }
-            } catch (error) {
-                console.error(error);
-                alert('เกิดข้อผิดพลาดในการอัพโหลด');
-            }
-        },
-
-        async saveSettings() {
-            this.saving = true;
-
-            const payload = {
-                rank_level: this.selectedRankLevel,
-                name: `ID Card Level ${this.selectedRankLevel}`,
-                name_th: `บัตรประจำตัว Level ${this.selectedRankLevel}`,
-                background_type: this.settings.background_type,
-                background_color: this.settings.background_color,
-                background_gradient: this.settings.background_gradient,
-                background_image: this.settings.background_image,
-                overlay_opacity: this.settings.overlay_opacity,
-                effects: this.settings.effects,
-                logo_position: { x: this.elements.logo.x, y: this.elements.logo.y, visible: this.elements.logo.visible },
-                profile_position: { x: this.elements.profile.x, y: this.elements.profile.y, visible: this.elements.profile.visible },
-                name_position: { x: this.elements.name.x, y: this.elements.name.y, visible: this.elements.name.visible },
-                rank_badge_position: { x: this.elements.rank_badge.x, y: this.elements.rank_badge.y, visible: this.elements.rank_badge.visible },
-                member_number_position: { x: this.elements.member_number.x, y: this.elements.member_number.y, visible: this.elements.member_number.visible },
-                qr_position: { x: this.elements.qr.x, y: this.elements.qr.y, visible: this.elements.qr.visible },
-                member_since_position: { x: this.elements.member_since.x, y: this.elements.member_since.y, visible: this.elements.member_since.visible },
-                stars_position: { x: this.elements.stars.x, y: this.elements.stars.y, visible: this.elements.stars.visible },
-                is_active: true,
-            };
-
-            try {
-                const response = await fetch('{{ route("admin.id-card.save") }}', {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'X-CSRF-TOKEN': '{{ csrf_token() }}'
-                    },
-                    body: JSON.stringify(payload)
-                });
-
-                const data = await response.json();
-                if (data.success) {
-                    alert('บันทึกสำเร็จ!');
-                } else {
-                    alert(data.message || 'เกิดข้อผิดพลาด');
-                }
-            } catch (error) {
-                console.error(error);
-                alert('เกิดข้อผิดพลาดในการบันทึก');
-            } finally {
-                this.saving = false;
-            }
-        },
-
-        changeRank() {
-            window.location.href = '{{ route("admin.id-card.designer") }}?rank_level=' + this.selectedRankLevel;
-        }
-    }
-}
-</script>
+    <script src="{{ asset('theme-nova/member/id-card-designer.js') }}?v={{ filemtime(public_path('theme-nova/member/id-card-designer.js')) }}"></script>
 @endpush

@@ -1,0 +1,107 @@
+{
+  "id": "market-shop.earnings",
+  "group": "market-shop",
+  "title": "รายได้ร้านตลาดไทยพร้อม",
+  "summary": "ดูเงินที่ร้านได้ เงินที่รอเข้า และไปถอนเงิน",
+  "pages": {
+    "web": [
+      "taladsod.seller.earnings"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "รายได้ร้าน",
+      "body": "หน้านี้บอกว่าร้านขายได้เท่าไร ได้เงินจริงเท่าไร และเงินส่วนไหนยังไม่เข้า นับเฉพาะออเดอร์ที่เสร็จสิ้นแล้วค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "wallet",
+      "title": "กระเป๋าเงิน",
+      "body": "ตัวเลขคือยอดในกระเป๋าเงินของคุณตอนนี้ กดเพื่อไปดูและถอนเงิน ต้องยืนยันตัวตนให้ผ่านก่อนจึงถอนได้",
+      "target": {
+        "web": "market-shop.earnings.wallet"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "gp-free",
+      "title": "ช่วงฟรีค่า GP",
+      "body": "บอกวันสุดท้ายที่ฟรีและอัตราหลังจากนั้น เงินที่ร้านได้ต่อเมนูไม่เปลี่ยน เพราะค่า GP บวกบนราคาที่ลูกค้าจ่าย",
+      "target": {
+        "web": "market-shop.earnings.gp-free"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "kpis",
+      "title": "ยอดตามช่วงเวลา",
+      "body": "ตัวเลขใหญ่คือยอดสุทธิที่ร้านได้ ใต้ตัวเลขมีจำนวนออเดอร์ ยอดที่ลูกค้าจ่าย และค่า GP",
+      "target": {
+        "web": "market-shop.earnings.kpis"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "chart",
+      "title": "กราฟ 14 วัน",
+      "body": "แท่งละ 1 วัน ใช้ดูว่าวันไหนขายดี เพื่อเตรียมของให้พอ",
+      "target": {
+        "web": "market-shop.earnings.chart"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "pending",
+      "title": "เงินที่กำลังจะได้",
+      "body": "เงินของออเดอร์ที่ยังไม่จบ ส่วนที่ลูกค้าจ่ายผ่านกระเป๋าเงินจะเข้าร้านเมื่อลูกค้ายืนยันรับของ หรือเมื่อระบบปิดออเดอร์ให้เองหลังส่งถึง ถ้ามี GP ค้างชำระ จะบอกในกรอบนี้และหักจากออเดอร์ถัดไป",
+      "target": {
+        "web": "market-shop.earnings.pending"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "orders",
+      "title": "ออเดอร์สำเร็จล่าสุด",
+      "body": "ตัวเลขบวกคือเงินที่ร้านได้จากออเดอร์นั้น แตะเพื่อดูรายละเอียด",
+      "target": {
+        "web": "market-shop.earnings.orders"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "payouts",
+      "title": "เงินเข้ากระเป๋า",
+      "body": "รายการเงินจากตลาดไทยพร้อมที่เข้ากระเป๋าแล้ว กด ดูกระเป๋าเงิน / ถอนเงิน เพื่อถอนเข้าบัญชี ออเดอร์ที่ลูกค้ามารับเองและจ่ายเงินสด ร้านรับเงินที่หน้าร้าน จึงไม่อยู่ในรายการนี้",
+      "target": {
+        "web": "market-shop.earnings.payouts"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    }
+  ]
+}

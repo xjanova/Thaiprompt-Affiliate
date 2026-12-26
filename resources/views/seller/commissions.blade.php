@@ -20,32 +20,36 @@
 
     <x-seller-v4.header title="รายได้จากการขาย / ค่าแนะนำ" subtitle="ทุกบาทที่ร้านได้รับ แยกค่า GP, VAT และค่าแนะนำให้เห็นชัด" icon="💵">
         <a href="{{ route('seller.wallet.index') }}" class="tp-btn tp-btn-sm">👛 กระเป๋าเงิน</a>
-        <a href="{{ route('seller.wallet.withdraw') }}" class="tp-btn tp-btn-sm tp-btn-primary">💸 ถอนเงิน</a>
+        <a href="{{ route('seller.wallet.withdraw') }}" class="tp-btn tp-btn-sm tp-btn-primary" data-tour="shop.commissions.withdraw">💸 ถอนเงิน</a>
     </x-seller-v4.header>
 
-    <div class="sv4-stats">
+    <div class="sv4-stats" data-tour="shop.commissions.stats">
         <x-seller-v4.stat label="รายได้รอโอน" :value="'฿' . number_format((float) $summary['pending_amount'], 2)" icon="⏳" :color="SellerUi::WARN"
                           :hint="number_format((int) $summary['pending_count']) . ' รายการ' . ((int) $summary['waiting_delivery_count'] > 0 ? ' · รอส่งถึง ' . (int) $summary['waiting_delivery_count'] : '')" />
         <x-seller-v4.stat label="โอนเข้ากระเป๋าแล้ว" :value="'฿' . number_format((float) $summary['paid_amount'], 2)" icon="✅" :color="SellerUi::OK"
                           :hint="number_format((int) $summary['paid_count']) . ' รายการ'" />
+        @if((int) ($summary['awaiting_handover_count'] ?? 0) > 0)
+            <x-seller-v4.stat label="รอส่งมอบ (ประมาณการ)" :value="'฿' . number_format((float) $summary['awaiting_handover_amount'], 2)" icon="🛵" :color="SellerUi::INFO"
+                              :hint="number_format((int) $summary['awaiting_handover_count']) . ' ออเดอร์ไรเดอร์ที่ลูกค้าจ่ายแล้ว'" />
+        @endif
         <x-seller-v4.stat label="ค่าแนะนำรอโอน" :value="'฿' . number_format((float) $referral['pending_amount'], 2)" icon="🤝" :color="SellerUi::INFO" />
         <x-seller-v4.stat label="ค่าแนะนำที่ได้รับแล้ว" :value="'฿' . number_format((float) $referral['paid_amount'], 2)" icon="🎁" :color="SellerUi::VIOLET" />
     </div>
 
-    <div class="sv4-note" style="--c:var(--accent1);">
-        💡 รายได้จากการขายเข้ากระเป๋าอัตโนมัติหลังลูกค้าได้รับสินค้า + พักเงิน {{ (int) $summary['holding_days'] }} วัน
+    <div class="sv4-note" style="--c:var(--accent1);" data-tour="shop.commissions.note">
+        💡 ส่งพัสดุ: เข้ากระเป๋าหลังลูกค้าได้รับสินค้า + พักเงิน {{ (int) $summary['holding_days'] }} วัน · ส่งด้วยไรเดอร์หรือรับที่ร้าน: เข้าทันทีเมื่อส่งมอบ
         @if(! empty($summary['next_release_at']))
             · รอบถัดไปประมาณ <b>{{ \Illuminate\Support\Carbon::parse($summary['next_release_at'])->timezone(config('app.timezone'))->format('d/m/Y H:i') }}</b>
         @endif
     </div>
 
-    <nav class="sv4-tabs" aria-label="ประเภทรายได้">
+    <nav class="sv4-tabs" aria-label="ประเภทรายได้" data-tour="shop.commissions.tabs">
         @foreach($tabs as $key => $label)
             <a href="{{ route('seller.commissions', ['type' => $key]) }}" class="sv4-tab {{ $currentType === $key ? 'on' : '' }}">{{ $label }}</a>
         @endforeach
     </nav>
 
-    <div class="tp-card" style="padding:0; overflow:hidden;">
+    <div class="tp-card" style="padding:0; overflow:hidden;" data-tour="shop.commissions.table">
         @if($earnings->count() > 0)
             <div class="sv4-table-wrap">
                 <table class="sv4-table">
@@ -56,6 +60,7 @@
                             <th class="sv4-hide-sm" style="text-align:right;">ค่า GP</th>
                             <th class="sv4-hide-sm" style="text-align:right;">VAT</th>
                             <th class="sv4-hide-sm" style="text-align:right;">ค่าแนะนำ</th>
+                            <th class="sv4-hide-sm" style="text-align:right;" title="โบนัสไรเดอร์ ค่าส่งที่ร้านออก คูปองร้าน และหนี้ที่หัก">อื่น ๆ</th>
                             <th style="text-align:right;">ร้านได้สุทธิ</th>
                             <th style="text-align:center;">สถานะ</th>
                         </tr>
@@ -65,6 +70,7 @@
                             @php
                                 $isSale = $row->earning_type === \App\Models\EarningsLedger::TYPE_SELLER_SALE;
                                 $statusColor = SellerUi::earningStatusColor($row->status);
+                                $deductions = SellerUi::earningDeductions($row);
                             @endphp
                             <tr>
                                 <td>
@@ -84,7 +90,18 @@
                                 <td class="sv4-hide-sm tp-num" style="text-align:right; white-space:nowrap; color:{{ (float) $row->mlm_commission > 0 ? SellerUi::BAD : 'var(--ink2)' }};">
                                     {{ (float) $row->mlm_commission > 0 ? '−฿' . number_format((float) $row->mlm_commission, 2) : '—' }}
                                 </td>
-                                <td class="tp-num" style="text-align:right; white-space:nowrap; font-weight:800; color:{{ SellerUi::OK }};">฿{{ number_format((float) $row->net_amount, 2) }}</td>
+                                <td class="sv4-hide-sm tp-num" style="text-align:right; white-space:nowrap; color:{{ $deductions['other'] > 0 ? SellerUi::BAD : 'var(--ink2)' }};">
+                                    {{ $deductions['other'] > 0 ? '−฿' . number_format($deductions['other'], 2) : '—' }}
+                                    @if($deductions['other_label'] !== '')
+                                        <div style="font-size:10.5px; color:var(--ink2); white-space:normal;">{{ $deductions['other_label'] }}</div>
+                                    @endif
+                                </td>
+                                <td class="tp-num" style="text-align:right; white-space:nowrap; font-weight:800; color:{{ SellerUi::OK }};">฿{{ number_format((float) $row->net_amount, 2) }}
+                                    {{-- จอมือถือซ่อนคอลัมน์หักแยก → รวมให้เห็นบรรทัดเดียว --}}
+                                    @if($deductions['total'] > 0)
+                                        <div class="md:hidden" style="font-size:10.5px; font-weight:600; color:var(--ink2);">หัก ฿{{ number_format($deductions['total'], 2) }}</div>
+                                    @endif
+                                </td>
                                 <td style="text-align:center;">
                                     <span class="sv4-pill" style="{{ SellerUi::pill($statusColor) }}">{{ $row->status_label }}</span>
                                     @if($row->status === 'pending' && $row->available_at)

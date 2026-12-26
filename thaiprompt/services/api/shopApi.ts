@@ -17,6 +17,7 @@ import {
   type ApiResult,
   type Pagination,
 } from './client';
+import type { TpixPriceTag } from './tpixApi';
 
 // =====================================================
 // สินค้า / ร้าน
@@ -60,6 +61,10 @@ export interface ShopProduct {
   can_add_to_cart: boolean;
   seller_id: number | null;
   store: ProductStoreRef | null;
+  /** 🪙 ราคา TPIX ต่อชิ้นแบบตัวเลขล้วน เช่น "307.6924" (server เก่าไม่ส่ง · null = ซ่อน) */
+  price_tpix?: string | null;
+  /** 🪙 ป้ายราคา TPIX — แสดงด้วย <TpixPrice tpix={product.tpix} /> (null = ซ่อน) */
+  tpix?: TpixPriceTag | null;
 }
 
 export interface ShopProductReview {
@@ -81,6 +86,35 @@ export interface ShopProductDetail extends ShopProduct {
   store_detail: Record<string, unknown> | null;
   /** เหตุผลที่ซื้อไม่ได้ (null = ซื้อได้) */
   purchase_block_reason: string | null;
+  /** ตัวเลือกสินค้า (สี/ขนาด) — null/ไม่มี = สินค้าไม่มีตัวเลือก */
+  options?: ShopProductOptions | null;
+}
+
+export interface ShopProductOptionGroup {
+  name: string;
+  values: string[];
+}
+
+/** ตัวเลือกหนึ่งแบบ — ใส่ตะกร้าด้วย id นี้แทน id สินค้าหลัก */
+export interface ShopProductVariant {
+  id: number;
+  values: string[];
+  label: string;
+  price: number;
+  compare_at_price: number | null;
+  sku: string | null;
+  track_inventory: boolean;
+  /** null = ไม่นับสต็อก */
+  stock: number | null;
+  buyable: boolean;
+  reason: string | null;
+}
+
+export interface ShopProductOptions {
+  groups: ShopProductOptionGroup[];
+  variants: ShopProductVariant[];
+  /** เหตุผลที่ซื้อไม่ได้ทั้งสินค้า (null = ดูที่แต่ละตัวเลือก) */
+  block_reason: string | null;
 }
 
 export interface ShopCategory {
@@ -89,6 +123,9 @@ export interface ShopCategory {
   slug: string;
   icon: string | null;
   image: string | null;
+  /** ไอคอนทอง 3D ชุดเดียวกับเว็บหลัก */
+  icon_key?: string;
+  icon_image?: string | null;
   parent_id: number | null;
   products_count: number;
 }
@@ -118,7 +155,12 @@ export interface StoreListItem {
   isFeatured: boolean;
   productCount: number;
   rider_delivery: boolean;
+  /** ร้านเปิดรับออเดอร์อยู่ไหม (server รุ่นเก่าไม่ส่ง = ถือว่าเปิด) */
+  is_open?: boolean;
 }
+
+/** เวลาเปิด-ปิดรายวัน (to < from = ข้ามเที่ยงคืน) · null = เปิด 24 ชม. */
+export type StoreOpeningHours = Partial<Record<'mon' | 'tue' | 'wed' | 'thu' | 'fri' | 'sat' | 'sun', { open: boolean; from: string; to: string }>> | null;
 
 export interface StoreDetail {
   id: number | string;
@@ -140,7 +182,127 @@ export interface StoreDetail {
   cod_available: boolean;
   /** เจ้าของร้านยืนยันตัวตนแล้ว (ป้ายทอง) — คนละเรื่องกับ is_verified ของร้าน */
   owner_verified?: boolean;
+  /** ตรา "ผ่านการอบรม" ของร้าน (ห้องเรียน · role seller) ค่าดิบ — แปลงด้วย parseTrainingBadge ก่อนแสดง */
+  training_badge?: unknown;
+  /** ร้านเปิดรับออเดอร์อยู่ไหม (server รุ่นเก่าไม่ส่ง = ถือว่าเปิด) */
+  is_open?: boolean;
+  /** เหตุผลที่ร้านปิด (ข้อความไทยจาก server) */
+  closed_reason?: string | null;
+  opening_hours?: StoreOpeningHours;
+  /** 🎨 หน้าร้านที่ผู้ขายจัดเอง (เทมเพลต 3 แบบ ชุดเดียวกับเว็บ) — server รุ่นเก่าไม่ส่ง/ส่ง null = ใช้หน้าร้านแบบเดิม */
+  storefront?: StorefrontPayload | null;
+  /** 🏅 ของแต่งเกียรติยศของเจ้าของร้าน (ค่าดิบ) — แปลงด้วย normalizeUserCosmetics (giftsApi) ก่อนแสดง */
+  owner_cosmetics?: unknown;
 }
+
+/** เทมเพลตหน้าร้าน (ตรงกับ App\Support\Shop\StorefrontTemplates) */
+export type StorefrontTemplateKey = 'royal_night' | 'fresh_cream' | 'gallery_minimal';
+
+/** ส่วนของหน้าร้านที่แอปวาด (footer ไม่มาในแอป) */
+export type StorefrontSectionKey =
+  | 'header'
+  | 'slider'
+  | 'coupons'
+  | 'categories'
+  | 'featured_products'
+  | 'promotion'
+  | 'all_products'
+  | 'reviews';
+
+export interface StorefrontPalette {
+  background: string;
+  surface: string;
+  card: string;
+  border: string;
+  text: string;
+  text_muted: string;
+  accent: string;
+  accent_light: string;
+  on_accent: string;
+  success: string;
+  sale: string;
+}
+
+export interface StorefrontCoupon {
+  id: number;
+  code: string;
+  title: string;
+  condition: string;
+  type: string;
+  expires_at?: string | null;
+}
+
+export interface StorefrontReview {
+  id: number;
+  name: string;
+  rating: number;
+  comment: string;
+  verified: boolean;
+  seller_response: string | null;
+  created_at: string | null;
+}
+
+export interface StorefrontPayload {
+  template: StorefrontTemplateKey | string;
+  template_name: string;
+  dark: boolean;
+  palette: StorefrontPalette;
+  colors: { primary: string; secondary: string; accent: string };
+  sections: Array<{ key: StorefrontSectionKey | string; label: string }>;
+  header: { cover: string | null; show_logo: boolean; show_name: boolean; show_description: boolean; show_stats: boolean };
+  slides: Array<{ image: string; title: string | null; subtitle: string | null; link: string | null }>;
+  promotion: { image: string | null; text: string | null; link: string | null } | null;
+  coupons: StorefrontCoupon[];
+  categories_title: string;
+  categories: Array<{
+    id: number;
+    name: string;
+    slug: string;
+    icon: string | null;
+    image: string | null;
+    /** ไอคอนชุดของเทมเพลต (ภาพจาก ChatGPT) — ใช้ก่อน icon/image */
+    icon_key?: string;
+    icon_image?: string | null;
+  }>;
+  /** ไอคอนปุ่ม "ทั้งหมด" ของชุดเทมเพลต */
+  categories_all_icon?: string | null;
+  /** ไอคอนหัวข้อส่วน: coupons categories featured products reviews promotion follow chat verified shipping store flash */
+  section_icons?: Partial<Record<string, string>>;
+  featured_title: string;
+  featured: ShopProduct[];
+  reviews: {
+    average: number;
+    total: number;
+    distribution_percent: Record<string, number> | number[];
+    items: StorefrontReview[];
+  } | null;
+  is_following: boolean;
+  /** ผู้ใช้คนนี้เป็นเจ้าของร้าน (ไม่แสดงปุ่มติดตาม) — server รุ่นแรกไม่ส่ง */
+  is_owner?: boolean;
+  contact: { href: string; label: string; icon: string } | null;
+}
+
+/** ร้านปิดอยู่จริงไหม (ไม่มีค่า = เปิด) */
+export const isStoreClosed = (store: { is_open?: unknown } | null | undefined): boolean =>
+  !!store && (store.is_open === false || store.is_open === 0 || store.is_open === '0');
+
+/**
+ * GET /mobile/stores?search=&page=&per_page= — ร้านที่เปิดอยู่และมีสินค้าทั้งหมด
+ * data = StoreListItem[] · meta {current_page,last_page,total} (อาจอยู่ใน meta.meta หรือ meta.pagination)
+ */
+export const getStores = async (
+  params: { search?: string; page?: number; per_page?: number } = {}
+): Promise<ApiResult<{ stores: StoreListItem[]; page: number; lastPage: number; total: number }>> => {
+  const clean: Record<string, unknown> = { page: params.page ?? 1, per_page: params.per_page ?? 20 };
+  if (params.search?.trim()) clean.search = params.search.trim().slice(0, 100);
+  const result = await apiGet<any>('/mobile/stores', clean, { fallbackMessage: 'โหลดรายชื่อร้านไม่สำเร็จ ลองใหม่นะ' });
+  if (!result.success) return result;
+  const list: StoreListItem[] = Array.isArray(result.data) ? result.data : Array.isArray(result.data?.data) ? result.data.data : [];
+  const m: any = (result.meta as any)?.meta ?? (result.meta as any)?.pagination ?? result.meta ?? {};
+  const page = Number(m.current_page) || clean.page as number;
+  const lastPage = Number(m.last_page) || page;
+  return { ...result, data: { stores: list, page, lastPage, total: Number(m.total) || list.length } };
+};
 
 /** รายการสินค้า — data = ShopProduct[], meta.pagination */
 export const getProducts = async (
@@ -174,9 +336,21 @@ export const getFeaturedStores = (): Promise<ApiResult<StoreListItem[]>> =>
 export const getStore = (storeId: number | string): Promise<ApiResult<StoreDetail>> =>
   apiGet<StoreDetail>(`/mobile/stores/${storeId}`);
 
+/**
+ * POST /mobile/stores/{id}/follow — ระบุสถานะที่ต้องการ (ไม่ใช่สลับ) กดซ้ำปลอดภัย
+ * 422 CANNOT_FOLLOW_OWN_STORE = ร้านของตัวเอง
+ */
+export const setStoreFollow = (
+  storeId: number | string,
+  following: boolean
+): Promise<ApiResult<{ following: boolean; follower_count: number }>> =>
+  apiPost<{ following: boolean; follower_count: number }>(`/mobile/stores/${storeId}/follow`, { following }, {
+    fallbackMessage: following ? 'ติดตามร้านไม่สำเร็จ ลองใหม่นะ' : 'เลิกติดตามไม่สำเร็จ ลองใหม่นะ',
+  });
+
 export const getStoreProducts = async (
   storeId: number | string,
-  params: { page?: number; per_page?: number; search?: string; sort?: string; order?: 'asc' | 'desc' } = {}
+  params: { page?: number; per_page?: number; search?: string; sort?: string; order?: 'asc' | 'desc'; category_id?: number } = {}
 ): Promise<ApiResult<{ products: ShopProduct[]; pagination: ShopPagination | null }>> => {
   const result = await apiGet<ShopProduct[]>(`/mobile/stores/${storeId}/products`, params);
   if (!result.success) return result;
@@ -193,8 +367,41 @@ export const getStoreProducts = async (
 // ตะกร้า
 // =====================================================
 
-export type DeliveryMethod = 'parcel' | 'rider';
-export type CheckoutPaymentMethod = 'wallet' | 'promptpay' | 'cod';
+/** pickup = ลูกค้ามารับที่ร้านเอง (ค่าส่ง 0 ไม่ต้องใช้ที่อยู่) — server รุ่นเก่าไม่รู้จัก */
+export type DeliveryMethod = 'parcel' | 'rider' | 'pickup';
+
+/** จุดรับของที่ร้าน */
+export interface StorePickupPoint {
+  store_name: string;
+  address: string;
+  latitude: number | null;
+  longitude: number | null;
+  phone: string | null;
+}
+
+/** ร้านนี้เปิดให้มารับเองได้ไหม — server รุ่นเก่าไม่ส่งคีย์ = { available: false } */
+export interface CartPickupOption {
+  available: boolean;
+  reason: string | null;
+  point: StorePickupPoint | null;
+}
+
+export type OrderPickupStatus = 'awaiting_payment' | 'preparing' | 'ready' | 'picked_up' | 'cancelled';
+
+/** ข้อมูลรับที่ร้านของออเดอร์ฝั่งผู้ซื้อ (null = ไม่ใช่รับที่ร้าน) */
+export interface OrderPickup {
+  point: StorePickupPoint | null;
+  status: OrderPickupStatus | string;
+  status_label: string;
+  ready_at: string | null;
+  picked_up_at: string | null;
+  /** รหัส 6 หลักให้ร้าน — null จนกว่าจะชำระเงิน/พร้อมรับ */
+  code: string | null;
+  /** ข้อความใน QR "tp-pickup:{order_id}:{code}" */
+  qr_payload: string | null;
+}
+/** tpix = เหรียญ TPIX (เชน 4289) — เสนอเฉพาะเมื่อ server เปิดรับ (GET /payment/methods หรือ /tpix/price) */
+export type CheckoutPaymentMethod = 'wallet' | 'promptpay' | 'cod' | 'tpix';
 
 export interface CartItem {
   id: number;
@@ -211,6 +418,9 @@ export interface CartItem {
   is_available: boolean;
   unavailable_reason: string | null;
   store: { id: number; name: string } | null;
+  /** 🪙 ราคา TPIX ต่อชิ้น (server เก่าไม่ส่ง · null = ซ่อน) */
+  price_tpix?: string | null;
+  tpix?: TpixPriceTag | null;
 }
 
 export interface CartStoreGroup {
@@ -223,9 +433,17 @@ export interface CartStoreGroup {
   shipping_fee: number;
   parcel_fee: number;
   discount: number;
+  /** VAT ที่บวกเพิ่มตอนชำระ — server ปัจจุบันส่ง 0 เสมอ (ราคาร้านที่จด VAT รวม VAT แล้ว) */
+  vat: number;
+  /** VAT ที่รวมอยู่ในราคาและค่าส่งของร้านนี้แล้ว · ร้านไม่จด VAT หรือ server รุ่นเก่า = 0 */
+  vat_included: number;
   total: number;
   rider: CartRiderQuote;
+  /** รับที่ร้าน — server รุ่นเก่าไม่ส่ง = ใช้ไม่ได้ */
+  pickup: CartPickupOption;
   cod: { available: boolean; reason: string | null; limit: number | null };
+  /** ร้านนี้มีสินค้าที่ต้องจัดส่ง (ไม่ใช่ดิจิทัลล้วน) — server รุ่นเก่าไม่ส่ง */
+  has_physical?: boolean;
 }
 
 /** ค่าส่งไรเดอร์ของร้านหนึ่ง (fee = ที่ผู้ซื้อจ่ายจริง) — key ใหม่ของไรเดอร์รอบ 2 เป็นค่าว่างได้ (server เก่า) */
@@ -236,6 +454,11 @@ export interface CartRiderQuote {
   fee: number | null;
   distance_km: number | null;
   estimated_minutes: number | null;
+  /** ⏱️ ช่วงเวลาที่จะได้ของ (นาที) = เตรียมของ + ไรเดอร์ไปร้าน + วิ่งส่ง — server รุ่นเก่าไม่ส่ง */
+  prep_minutes?: number | null;
+  rider_to_shop_minutes?: number | null;
+  eta_min_minutes?: number | null;
+  eta_max_minutes?: number | null;
   /** ค่าส่งเต็ม (ก่อนร้านช่วยจ่าย) */
   fee_full: number | null;
   /** วิธีคิดระยะ: valhalla | google = ตามถนนจริง · haversine = เส้นตรง × ตัวคูณ */
@@ -274,11 +497,23 @@ export interface Cart {
     subtotal: number;
     shipping_fee: number;
     discount: number;
+    /** อัตรา VAT (%) ของร้านที่จด VAT · 0 = ไม่มี VAT */
+    vat_rate: number;
+    /** VAT ที่บวกเพิ่มตอนชำระ — server ปัจจุบันส่ง 0 เสมอ */
+    vat: number;
+    /** VAT ที่รวมอยู่ในยอดชำระแล้ว (เฉพาะร้านที่จด VAT) */
+    vat_included: number;
     grand_total: number;
     free_shipping_threshold: number | null;
     amount_to_free_shipping: number | null;
     rider_available: boolean;
+    /** ทุกร้านในตะกร้า (ที่มีของจริง) เปิดรับที่ร้าน — server รุ่นเก่าไม่ส่ง = false */
+    pickup_available: boolean;
+    /** server รู้จัก "รับที่ร้าน" (ส่งคีย์ pickup_available มา) — false = server รุ่นเก่า ซ่อนตัวเลือก */
+    pickup_supported: boolean;
     cod_available: boolean;
+    /** 🪙 false = ตะกร้านี้จ่ายด้วย TPIX ไม่ได้ (มีสินค้า Lazada) · undefined = server รุ่นเก่า */
+    tpix_payable?: boolean;
   };
 }
 
@@ -327,6 +562,8 @@ export interface CheckoutBody {
   note?: string;
   /** ล็อกเรียกไรเดอร์คนโปรด (เฉพาะส่งด้วยไรเดอร์) — ไม่มีสิทธิ์ = 422 RIDER_LOCK_NOT_ALLOWED */
   preferred_rider_id?: number;
+  /** ยอดรวมที่ผู้ซื้อเห็นตอนกดยืนยัน — server คิดได้มากกว่านี้ = 409 PRICE_CHANGED (ไม่ตัดเงิน) */
+  expected_total?: number;
 }
 
 export interface PaymentInstruction {
@@ -344,6 +581,13 @@ export interface PaymentInstruction {
   ref_no: string | null;
   promptpay: { account_name: string; promptpay_id: string } | null;
   message?: string;
+  /** หน้าจ่ายบนเว็บ (TPIX = pay_url) */
+  redirect_url?: string | null;
+  /**
+   * 🪙 ใบเสนอยอดเหรียญ TPIX (payment_method = 'tpix') — ข้อมูลดิบจาก server
+   * ใช้ normalizeTpixPayment() จาก tpixApi ก่อนใช้เสมอ
+   */
+  tpix?: unknown;
 }
 
 export interface CheckoutResult {
@@ -390,10 +634,13 @@ export interface PaymentMethodInfo {
 export const getPaymentMethods = (): Promise<ApiResult<{ methods: PaymentMethodInfo[] }>> =>
   apiGet<{ methods: PaymentMethodInfo[] }>('/payment/methods');
 
-/** ขอ QR ใหม่ / เปลี่ยนไปจ่ายด้วยกระเป๋าเงิน — 409 ALREADY_PAID / COD_ORDER / ORDER_NOT_PAYABLE */
+/**
+ * ขอ QR ใหม่ / เปลี่ยนไปจ่ายด้วยกระเป๋าเงิน / ออกยอดเหรียญ TPIX — 409 ALREADY_PAID / COD_ORDER / ORDER_NOT_PAYABLE
+ * tpix: data.tpix = ใบเสนอยอด (normalizeTpixPayment) · ใบเดิมยังไม่หมดเวลา = server คืนใบเดิม
+ */
 export const payOrder = (
   orderId: number,
-  paymentMethod: 'promptpay' | 'wallet' | 'bank_transfer'
+  paymentMethod: 'promptpay' | 'wallet' | 'bank_transfer' | 'tpix'
 ): Promise<ApiResult<PaymentInstruction & { order: { id: number; status: string; payment_status: string } }>> =>
   apiPost('/payment/order', { order_id: orderId, payment_method: paymentMethod });
 
@@ -434,9 +681,9 @@ export interface AddressInput {
   /** 5 หลัก */
   postal_code: string;
   country?: string;
-  /** ต้องส่งคู่กับ longitude */
-  latitude?: number;
-  longitude?: number;
+  /** ต้องส่งคู่กับ longitude · ตอนแก้ไขส่ง null ทั้งคู่ = ลบหมุดเดิม (ไม่ส่งคีย์ = คงหมุดเดิม) */
+  latitude?: number | null;
+  longitude?: number | null;
   notes?: string | null;
   is_default?: boolean;
 }
@@ -515,9 +762,14 @@ export interface ShopOrderRider {
     vehicle_plate: string | null;
     phone: string | null;
     verified?: boolean;
+    /** ตรา "ผ่านการอบรม" ของไรเดอร์ (ห้องเรียน) ค่าดิบ — server รุ่นเก่าไม่ส่ง */
+    training_badge?: unknown;
   } | null;
   /** หน้าติดตามสด /taladsod/track/{token} — มีเฉพาะระหว่างงานยังไม่จบ */
   tracking_url?: string | null;
+  /** ⏱️ เวลาถึงโดยประมาณ (นาที) — บอกไม่ได้/server รุ่นเก่า = null หรือไม่มีคีย์ */
+  eta_minutes?: number | null;
+  eta_target?: 'pickup' | 'dropoff' | null;
   delivered_at?: string | null;
 }
 
@@ -536,6 +788,12 @@ export interface ShopOrder {
   subtotal: number;
   shipping_fee: number;
   discount: number;
+  /** VAT ที่บวกเพิ่มตอนชำระ (เฉพาะออเดอร์เก่า) · server รุ่นเก่าไม่ส่ง */
+  vat?: number;
+  /** VAT ที่อยู่ในราคาและค่าส่งแล้ว (ร้านจด VAT) · server รุ่นเก่าไม่ส่ง */
+  vat_included?: number;
+  /** อัตรา VAT (%) ของออเดอร์นี้ */
+  vat_rate?: number;
   total_amount: number;
   currency: string;
   shipping: {
@@ -558,7 +816,13 @@ export interface ShopOrder {
   shipping_provider: string | null;
   tracking_url: string | null;
   rider: ShopOrderRider | null;
+  /** รับที่ร้าน (ค่าดิบ — ใช้ normalizeOrderPickup ก่อน) · null/ไม่มี = ไม่ใช่รับที่ร้าน หรือ server รุ่นเก่า */
+  pickup?: unknown;
   can_cancel: boolean;
+  /** ร้านเตรียมของช้าเกิน 45 นาที / หาไรเดอร์ไม่ได้เกิน 30 นาที → ผู้ซื้อยกเลิกเองได้ (server เก่าไม่ส่ง) */
+  buyer_can_cancel?: boolean;
+  /** ข้อความไทยอธิบายเหตุผลที่ยกเลิกได้ */
+  buyer_cancel_note?: string | null;
   can_pay: boolean;
   can_confirm_received: boolean;
   cancellation_reason: string | null;
@@ -569,6 +833,10 @@ export interface ShopOrder {
   cancelled_at: string | null;
   /** QR ที่ยังรอชำระ (เฉพาะ GET /orders/{id}) */
   payment?: PaymentInstruction | null;
+  /** 💛 (2026-12-20) ไรเดอร์คนโปรดที่ล็อกไว้ตอนสั่ง (ค่าดิบ — normalizeCustomerLock) · null = ไม่ได้ล็อก / server เก่า */
+  customer_rider_lock?: unknown;
+  /** 💛 ไรเดอร์ที่ส่งถึงมือแล้ว → ปุ่มคนโปรด (ค่าดิบ — normalizeDeliveredFavorite) */
+  favorite_rider?: unknown;
 }
 
 export interface ShopOrderTracking {

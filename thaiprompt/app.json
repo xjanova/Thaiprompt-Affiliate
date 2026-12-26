@@ -2,7 +2,7 @@
   "expo": {
     "name": "Thai Prompt APP",
     "slug": "thaiprompt",
-    "version": "3.389.0",
+    "version": "3.407.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "thaiprompt",
@@ -13,11 +13,15 @@
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.thaiprompt.affiliate",
-      "buildNumber": "46",
+      "buildNumber": "49",
+      "entitlements": {
+        "com.apple.developer.usernotifications.time-sensitive": true
+      },
       "infoPlist": {
-        "NSCameraUsageDescription": "แอปใช้กล้องเพื่อถ่ายรูปโปรไฟล์ ถ่ายรูปเอกสารยืนยันตัวตน (KYC) และสแกน QR Code ตอนรับ-ส่งของ",
+        "NSCameraUsageDescription": "แอปใช้กล้องเพื่อถ่ายรูปโปรไฟล์ ถ่ายรูปเอกสารยืนยันตัวตน (KYC) สแกน QR Code ตอนรับ-ส่งของ และส่งภาพตอนร้านค้าไลฟ์สดขายของ",
+        "NSMicrophoneUsageDescription": "แอปใช้ไมโครโฟนเฉพาะตอนที่คุณเริ่มเอง: ไลฟ์สดขายของ โทรหรือส่งข้อความเสียงในแชทออเดอร์ และพูดถามผู้ช่วยน้อง Eve",
         "NSPhotoLibraryUsageDescription": "แอปเข้าถึงรูปภาพที่คุณเลือกเพื่ออัปโหลดเอกสารและรูปโปรไฟล์",
-        "NSLocationWhenInUseUsageDescription": "ใช้ตำแหน่งขณะเปิดแอปเมื่อคุณเลือกเอง: หาร้านตลาดสดที่เปิดอยู่ใกล้คุณ ปักหมุดจุดส่งของ แชร์ตำแหน่งให้ไรเดอร์ของออเดอร์ สำหรับร้านรถเข็น/ตลาดนัดใช้ปักหมุดจุดขายวันนี้และแชร์ตำแหน่งร้านให้ลูกค้าเห็นระหว่างร้านเปิด และสำหรับไรเดอร์ใช้แสดงงานใกล้คุณและนำทางรับ-ส่งของ ไม่อนุญาตก็ยังเลือกจังหวัดหรือที่อยู่เองได้",
+        "NSLocationWhenInUseUsageDescription": "ใช้ตำแหน่งขณะเปิดแอปเมื่อคุณเลือกเอง: หาร้านตลาดไทยพร้อมที่เปิดอยู่ใกล้คุณ ปักหมุดจุดส่งของ แชร์ตำแหน่งให้ไรเดอร์ของออเดอร์ สำหรับร้านรถเข็น/ตลาดนัดใช้ปักหมุดจุดขายวันนี้และแชร์ตำแหน่งร้านให้ลูกค้าเห็นระหว่างร้านเปิด และสำหรับไรเดอร์ใช้แสดงงานใกล้คุณและนำทางรับ-ส่งของ ไม่อนุญาตก็ยังเลือกจังหวัดหรือที่อยู่เองได้",
         "NSLocationAlwaysAndWhenInUseUsageDescription": "สำหรับไรเดอร์เท่านั้น: ใช้ตำแหน่งขณะแอปทำงานเบื้องหลังเฉพาะช่วงที่คุณกำลังส่งงานที่รับไว้ เพื่อให้ลูกค้าติดตามสถานะการจัดส่งได้ และหยุดติดตามเมื่อจบงานหรือออฟไลน์",
         "UIBackgroundModes": [
           "location"
@@ -30,22 +34,23 @@
         "backgroundColor": "#0C1A33"
       },
       "package": "com.thaiprompt.affiliate",
-      "versionCode": 46,
+      "versionCode": 64,
       "permissions": [
         "android.permission.INTERNET",
         "android.permission.ACCESS_NETWORK_STATE",
         "android.permission.CAMERA",
+        "android.permission.RECORD_AUDIO",
         "android.permission.ACCESS_COARSE_LOCATION",
         "android.permission.ACCESS_FINE_LOCATION",
         "android.permission.ACCESS_BACKGROUND_LOCATION",
         "android.permission.FOREGROUND_SERVICE",
         "android.permission.FOREGROUND_SERVICE_LOCATION",
         "android.permission.POST_NOTIFICATIONS",
+        "android.permission.ACCESS_NOTIFICATION_POLICY",
         "android.permission.VIBRATE",
         "android.permission.REQUEST_INSTALL_PACKAGES"
       ],
       "blockedPermissions": [
-        "android.permission.RECORD_AUDIO",
         "android.permission.READ_MEDIA_IMAGES",
         "android.permission.READ_MEDIA_VIDEO",
         "android.permission.READ_MEDIA_AUDIO",
@@ -64,6 +69,35 @@
       "expo-router",
       "expo-secure-store",
       [
+        "react-native-android-widget",
+        {
+          "widgets": [
+            {
+              "name": "NpOrders",
+              "label": "ออเดอร์ Thai Prompt",
+              "description": "ร้านค้า: ออเดอร์รอยืนยัน/รอส่ง/กำลังส่ง + ยอดขายวันนี้ · ผู้ซื้อ: สถานะออเดอร์ล่าสุด",
+              "minWidth": "180dp",
+              "minHeight": "110dp",
+              "targetCellWidth": 4,
+              "targetCellHeight": 2,
+              "resizeMode": "horizontal|vertical",
+              "updatePeriodMillis": 1800000
+            },
+            {
+              "name": "NpRider",
+              "label": "ไรเดอร์ Thai Prompt",
+              "description": "สถานะออนไลน์ งานที่กำลังส่ง งานว่างใกล้คุณ และค่าส่งวันนี้",
+              "minWidth": "180dp",
+              "minHeight": "110dp",
+              "targetCellWidth": 4,
+              "targetCellHeight": 2,
+              "resizeMode": "horizontal|vertical",
+              "updatePeriodMillis": 1800000
+            }
+          ]
+        }
+      ],
+      [
         "expo-splash-screen",
         {
           "image": "./assets/images/splash-icon.png",
@@ -76,29 +110,50 @@
         "expo-notifications",
         {
           "icon": "./assets/images/notification-icon.png",
-          "color": "#CFA349"
+          "color": "#CFA349",
+          "sounds": [
+            "./assets/sounds/np_seller_new_order.wav",
+            "./assets/sounds/np_seller_order_reminder.wav",
+            "./assets/sounds/np_seller_order_urgent.wav",
+            "./assets/sounds/np_seller_rider_coming.wav",
+            "./assets/sounds/np_seller_rider_near.wav",
+            "./assets/sounds/np_seller_rider_arrived.wav",
+            "./assets/sounds/np_buyer_shop_accepted.wav",
+            "./assets/sounds/np_buyer_shop_slow.wav",
+            "./assets/sounds/np_buyer_shop_timeout.wav",
+            "./assets/sounds/np_buyer_rider_assigned.wav",
+            "./assets/sounds/np_buyer_rider_picked_up.wav",
+            "./assets/sounds/np_buyer_rider_near.wav",
+            "./assets/sounds/np_buyer_rider_arrived.wav",
+            "./assets/sounds/np_buyer_handover_ready.wav",
+            "./assets/sounds/np_buyer_delivered.wav",
+            "./assets/sounds/np_rider_new_job.wav",
+            "./assets/sounds/np_rider_near_shop.wav",
+            "./assets/sounds/np_rider_near_customer.wav",
+            "./assets/sounds/np_rider_handover_ready.wav"
+          ]
         }
       ],
       [
         "expo-camera",
         {
-          "cameraPermission": "แอปใช้กล้องเพื่อถ่ายรูปโปรไฟล์ ถ่ายรูปเอกสารยืนยันตัวตน (KYC) และสแกน QR Code ตอนรับ-ส่งของ",
-          "microphonePermission": false,
-          "recordAudioAndroid": false
+          "cameraPermission": "แอปใช้กล้องเพื่อถ่ายรูปโปรไฟล์ ถ่ายรูปเอกสารยืนยันตัวตน (KYC) สแกน QR Code ตอนรับ-ส่งของ และส่งภาพตอนร้านค้าไลฟ์สดขายของ",
+          "microphonePermission": "แอปใช้ไมโครโฟนเฉพาะตอนที่คุณเริ่มเอง: ไลฟ์สดขายของ โทรหรือส่งข้อความเสียงในแชทออเดอร์ และพูดถามผู้ช่วยน้อง Eve",
+          "recordAudioAndroid": true
         }
       ],
       [
         "expo-image-picker",
         {
           "photosPermission": "แอปเข้าถึงรูปภาพที่คุณเลือกเพื่ออัปโหลดเอกสารและรูปโปรไฟล์",
-          "cameraPermission": "แอปใช้กล้องเพื่อถ่ายรูปเอกสารยืนยันตัวตน (KYC) และรูปโปรไฟล์",
-          "microphonePermission": false
+          "cameraPermission": "แอปใช้กล้องเพื่อถ่ายรูปโปรไฟล์ ถ่ายรูปเอกสารยืนยันตัวตน (KYC) สแกน QR Code ตอนรับ-ส่งของ และส่งภาพตอนร้านค้าไลฟ์สดขายของ",
+          "microphonePermission": "แอปใช้ไมโครโฟนเฉพาะตอนที่คุณเริ่มเอง: ไลฟ์สดขายของ โทรหรือส่งข้อความเสียงในแชทออเดอร์ และพูดถามผู้ช่วยน้อง Eve"
         }
       ],
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "ใช้ตำแหน่งขณะเปิดแอปเมื่อคุณเลือกเอง: หาร้านตลาดสดที่เปิดอยู่ใกล้คุณ ปักหมุดจุดส่งของ แชร์ตำแหน่งให้ไรเดอร์ของออเดอร์ สำหรับร้านรถเข็น/ตลาดนัดใช้ปักหมุดจุดขายวันนี้และแชร์ตำแหน่งร้านให้ลูกค้าเห็นระหว่างร้านเปิด และสำหรับไรเดอร์ใช้แสดงงานใกล้คุณและนำทางรับ-ส่งของ ไม่อนุญาตก็ยังเลือกจังหวัดหรือที่อยู่เองได้",
+          "locationWhenInUsePermission": "ใช้ตำแหน่งขณะเปิดแอปเมื่อคุณเลือกเอง: หาร้านตลาดไทยพร้อมที่เปิดอยู่ใกล้คุณ ปักหมุดจุดส่งของ แชร์ตำแหน่งให้ไรเดอร์ของออเดอร์ สำหรับร้านรถเข็น/ตลาดนัดใช้ปักหมุดจุดขายวันนี้และแชร์ตำแหน่งร้านให้ลูกค้าเห็นระหว่างร้านเปิด และสำหรับไรเดอร์ใช้แสดงงานใกล้คุณและนำทางรับ-ส่งของ ไม่อนุญาตก็ยังเลือกจังหวัดหรือที่อยู่เองได้",
           "locationAlwaysAndWhenInUsePermission": "สำหรับไรเดอร์เท่านั้น: ใช้ตำแหน่งขณะแอปทำงานเบื้องหลังเฉพาะช่วงที่คุณกำลังส่งงานที่รับไว้ เพื่อให้ลูกค้าติดตามสถานะการจัดส่งได้ และหยุดติดตามเมื่อจบงานหรือออฟไลน์",
           "locationAlwaysPermission": "สำหรับไรเดอร์เท่านั้น: ใช้ตำแหน่งขณะแอปทำงานเบื้องหลังเฉพาะช่วงที่คุณกำลังส่งงานที่รับไว้ เพื่อให้ลูกค้าติดตามสถานะการจัดส่งได้",
           "isAndroidBackgroundLocationEnabled": true,

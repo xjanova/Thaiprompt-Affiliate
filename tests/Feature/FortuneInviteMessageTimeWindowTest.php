@@ -104,11 +104,13 @@ class FortuneInviteMessageTimeWindowTest extends TestCase
         $this->make('ทั่วไปส่งได้ทุกเวลา');
 
         // อยู่ในช่วง — ต้องมีโอกาสถูกสุ่ม
+        // สุ่ม 64 รอบ: มี 2 ข้อความ ถ้าสุ่ม 12 รอบ โอกาสไม่เจอเลย = 1/4096 ต่อชั่วโมง
+        // (CI ล้มจริงแบบนี้ 2026-12-17 ทั้งที่โค้ดถูก) · 64 รอบ = 1/2^64 ไม่มีทางเกิด
         foreach ([21, 23, 0, 2] as $hour) {
             $this->atHour($hour);
             $this->assertContains(
                 'ดึกแล้วแต่แม่หมอยังเปิดตำราอยู่ค่ะ',
-                $this->pickedMessages(),
+                $this->pickedMessages(64),
                 "ชั่วโมง {$hour} ต้องอยู่ในช่วงกลางคืน"
             );
         }

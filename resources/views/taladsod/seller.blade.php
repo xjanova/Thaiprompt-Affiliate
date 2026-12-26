@@ -1,5 +1,5 @@
 {{--
- | หน้าร้านตลาดสด (taladsod.seller) — ธีม V4 (frontend-v4)
+ | หน้าร้านตลาดไทยพร้อม (taladsod.seller) — ธีม V4 (frontend-v4)
  | Controller: FreshMarket\HomeController@seller
  | ตัวแปร: $seller (user), $listings (paginator + category + option_groups_count), $isOwner,
  |         $presence (presencePayload), $isFollowing, $followersCount, $shopEndpoints{location, follow, unfollow}
@@ -9,13 +9,14 @@
  --}}
 @extends('layouts.frontend-v4')
 
-@section('title', $seller->shop_name.' · ตลาดสดไทยพร้อม')
-@section('meta_description', \Illuminate\Support\Str::limit(strip_tags((string) ($seller->shop_description ?: 'ร้าน '.$seller->shop_name.' ในตลาดสดไทยพร้อม สั่งออนไลน์ รับเองหรือให้ไรเดอร์ส่ง')), 155))
+@section('title', $seller->shop_name.' · ตลาดไทยพร้อม')
+@section('meta_description', \Illuminate\Support\Str::limit(strip_tags((string) ($seller->shop_description ?: 'ร้าน '.$seller->shop_name.' ในตลาดไทยพร้อม สั่งออนไลน์ รับเองหรือให้ไรเดอร์ส่ง')), 155))
 
 @php
     $ui = \App\Support\TaladsodWebUi::class;
     $open = (bool) ($presence['is_open'] ?? false);
-    $live = (bool) ($presence['live_location_sharing'] ?? false);
+    // เจ้าของที่รอเวลาเปิดเห็นค่าที่ตั้งไว้ใน payload — หน้านี้แสดงแบบที่ลูกค้าเห็นเท่านั้น
+    $live = $open && (bool) ($presence['live_location_sharing'] ?? false);
     $location = $presence['location'] ?? null;
     $mobile = $seller->isMobileShop();
 
@@ -62,7 +63,7 @@
         <section class="ts-hero" style="min-height:0;">
             <img class="ts-hero-img" src="{{ asset('images/taladsod/banner-market.webp') }}" alt="">
             <div class="ts-hero-in" style="min-height:0; max-width:none; padding-top:clamp(60px, 12vw, 120px);">
-                <div style="display:flex; gap:16px; align-items:flex-end; flex-wrap:wrap;">
+                <div data-tour="market.shop.head" style="display:flex; gap:16px; align-items:flex-end; flex-wrap:wrap;">
                     <span class="ts-avatar lg" style="border:3px solid var(--ts-on);">
                         @if($seller->shop_image)
                             <img src="{{ $seller->shop_image }}" alt="รูปร้าน {{ $seller->shop_name }}">
@@ -76,6 +77,8 @@
                             @if($seller->is_verified)
                                 <i class="fas fa-circle-check" style="font-size:.6em; vertical-align:middle;" title="ร้านยืนยันแล้ว" aria-label="ร้านยืนยันแล้ว"></i>
                             @endif
+                            {{-- 🎓 เจ้าของร้านผ่านการอบรมผู้ขาย (ห้องเรียน) — ยังไม่ผ่าน = ไม่แสดง --}}
+                            <x-training-badge :user="(int) $seller->user_id" role="seller" :size="22" />
                         </h1>
                         <div class="ts-row" style="gap:6px; margin-top:8px;">
                             <span class="ts-pill solid" :class="open ? 'ts-tone-ok' : 'ts-tone-muted'">
@@ -89,7 +92,7 @@
                             <span class="ts-pill solid ts-tone-info"><i class="fas fa-bag-shopping" aria-hidden="true"></i> ขายแล้ว {{ number_format((int) $seller->total_sales) }}</span>
                         </div>
                     </div>
-                    <div class="ts-row" style="gap:8px;">
+                    <div data-tour="market.shop.follow" class="ts-row" style="gap:8px;">
                         @unless($isOwner)
                             <button type="button" class="ts-btn3d" :class="follow.following ? 'soft' : 'ts-tone-bad'" x-on:click="toggleFollow()" :disabled="followBusy"
                                     :aria-pressed="follow.following ? 'true' : 'false'">
@@ -106,7 +109,7 @@
 
         {{-- ════════ สถานะ + ตำแหน่งร้าน ════════ --}}
         <section class="ts-grid" style="--ts-min:300px; margin-top:18px; align-items:start;">
-            <div class="tp-card ts-stack">
+            <div data-tour="market.shop.location" class="tp-card ts-stack">
                 <h2 class="ts-h2"><i class="fas fa-location-dot" style="color:var(--accent2);" aria-hidden="true"></i> ร้านอยู่ที่ไหนตอนนี้</h2>
 
                 <div x-show="open && location" @if(! ($open && $location)) x-cloak @endif class="ts-stack" style="gap:10px;">
@@ -128,7 +131,7 @@
                 </div>
 
                 <div x-show="!open" @if($open) x-cloak @endif class="ts-empty tp-inset" style="border-radius:18px; padding:26px 16px;">
-                    <span class="em" aria-hidden="true">🌙</span>
+                    <span class="em tp-tile" aria-hidden="true"><i class="fas fa-moon"></i></span>
                     <b style="font-size:15px;">ร้านปิดอยู่</b>
                     <span class="ts-muted ts-small">{{ \App\Models\FreshMarketSeller::CLOSED_MESSAGE }}</span>
                     @unless($isOwner)
@@ -140,7 +143,7 @@
                 </div>
             </div>
 
-            <div class="tp-card ts-stack">
+            <div data-tour="market.shop.about" class="tp-card ts-stack">
                 <h2 class="ts-h2"><i class="fas fa-store" style="color:var(--accent2);" aria-hidden="true"></i> เกี่ยวกับร้าน</h2>
                 @if($seller->shop_description)
                     <p style="margin:0; font-size:14px; line-height:1.7; overflow-wrap:anywhere;">{!! nl2br(e($seller->shop_description)) !!}</p>
@@ -163,7 +166,7 @@
 
         {{-- ════════ เมนู / สินค้า ════════ --}}
         <section class="sf-section" aria-labelledby="ts-menu-h">
-            <div class="sf-section-h">
+            <div data-tour="market.shop.menu" class="sf-section-h">
                 <div>
                     <div class="sf-kicker">สั่งได้เลย</div>
                     <h2 id="ts-menu-h" class="sf-title">เมนูและสินค้าของร้าน</h2>
@@ -181,7 +184,7 @@
                 @endif
             @else
                 <div class="tp-card ts-empty">
-                    <span class="em" aria-hidden="true">📦</span>
+                    <span class="em tp-tile" aria-hidden="true"><i class="fas fa-box-open"></i></span>
                     <b>ร้านยังไม่มีสินค้าที่เปิดขาย</b>
                     <span class="ts-muted ts-small">ติดตามร้านไว้ เดี๋ยวมีเมนูใหม่จะเห็นก่อนใคร</span>
                 </div>

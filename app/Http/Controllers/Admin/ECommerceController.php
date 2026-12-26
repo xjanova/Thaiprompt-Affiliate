@@ -15,6 +15,7 @@ use App\Models\ShippingProvider;
 use App\Models\User;
 use App\Services\ImageUploadService;
 use App\Services\RefundService;
+use App\Support\AdminErrorText;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
@@ -32,6 +33,11 @@ class ECommerceController extends Controller
      */
     public function dashboard()
     {
+        // ช่วงเดือนนี้/เดือนก่อนแบบระบุปีด้วย (whereMonth อย่างเดียวจะรวมเดือนเดียวกันของทุกปี)
+        // ใช้ subMonthNoOverflow กันวันที่ 31 เลื่อนข้ามไปเดือนเดิม
+        $thisMonthRange = [now()->startOfMonth(), now()->endOfMonth()];
+        $lastMonthRange = [now()->subMonthNoOverflow()->startOfMonth(), now()->subMonthNoOverflow()->endOfMonth()];
+
         // Main statistics
         $stats = [
             'total_products' => Product::count(),
@@ -48,7 +54,7 @@ class ECommerceController extends Controller
 
             'total_revenue' => Order::where('payment_status', 'paid')->sum('total_amount'),
             'monthly_revenue' => Order::where('payment_status', 'paid')
-                ->whereMonth('created_at', now()->month)
+                ->whereBetween('created_at', $thisMonthRange)
                 ->sum('total_amount'),
             'total_customers' => Order::distinct('user_id')->count('user_id'),
 
@@ -58,14 +64,14 @@ class ECommerceController extends Controller
         ];
 
         // Growth statistics
-        $thisMonthOrders = Order::whereMonth('created_at', now()->month)->count();
-        $lastMonthOrders = Order::whereMonth('created_at', now()->subMonth()->month)->count();
+        $thisMonthOrders = Order::whereBetween('created_at', $thisMonthRange)->count();
+        $lastMonthOrders = Order::whereBetween('created_at', $lastMonthRange)->count();
         $orderGrowth = $lastMonthOrders > 0 ? (($thisMonthOrders - $lastMonthOrders) / $lastMonthOrders) * 100 : 0;
 
         $thisMonthRevenue = Order::where('payment_status', 'paid')
-            ->whereMonth('created_at', now()->month)->sum('total_amount');
+            ->whereBetween('created_at', $thisMonthRange)->sum('total_amount');
         $lastMonthRevenue = Order::where('payment_status', 'paid')
-            ->whereMonth('created_at', now()->subMonth()->month)->sum('total_amount');
+            ->whereBetween('created_at', $lastMonthRange)->sum('total_amount');
         $revenueGrowth = $lastMonthRevenue > 0 ? (($thisMonthRevenue - $lastMonthRevenue) / $lastMonthRevenue) * 100 : 0;
 
         // Monthly revenue chart (last 12 months)
@@ -111,7 +117,7 @@ class ECommerceController extends Controller
         // 💰 เงินที่แบ่งจากออเดอร์ร้านค้า (กระเป๋าแพลตฟอร์ม) — แสดง GP / VAT / กองทุนผู้แนะนำ ให้เห็นชัด
         $moneySplit = $this->orderMoneySplit();
 
-        // 🏷️ สถานะโปรฯ GP ฟรี + อัตรากลาง (แก้ได้ที่หน้าตั้งค่าส่วนแบ่งรายได้)
+        // 🏷️ สถานะแคมเปญฟรีค่า GP ทั้งระบบ + อัตรากลาง (แก้ได้ที่หน้าตั้งค่าส่วนแบ่งรายได้)
         $gpInfo = null;
         try {
             $engine = app(\App\Services\Pricing\PricingEngine::class);
@@ -288,8 +294,8 @@ class ECommerceController extends Controller
             'is_active' => 'boolean',
             'is_featured' => 'boolean',
             'track_inventory' => 'boolean',
-            'main_image' => 'nullable|image|max:5120',
-            'images.*' => 'nullable|image|max:5120',
+            'main_image' => 'nullable|image|mimes:jpg,jpeg,png,webp,gif|max:5120',
+            'images.*' => 'nullable|image|mimes:jpg,jpeg,png,webp,gif|max:5120',
             'shipping_method' => 'nullable|in:free,flat_rate,weight_based,store_default',
             'shipping_fee' => 'nullable|numeric|min:0',
             'shipping_weight_kg' => 'nullable|numeric|min:0',
@@ -444,8 +450,8 @@ class ECommerceController extends Controller
             'brand' => 'nullable|string|max:100',
             'weight' => 'nullable|numeric|min:0',
             'dimensions' => 'nullable|string|max:100',
-            'main_image' => 'nullable|image|max:5120',
-            'images.*' => 'nullable|image|max:5120',
+            'main_image' => 'nullable|image|mimes:jpg,jpeg,png,webp,gif|max:5120',
+            'images.*' => 'nullable|image|mimes:jpg,jpeg,png,webp,gif|max:5120',
             'shipping_method' => 'nullable|in:free,flat_rate,weight_based,store_default',
             'shipping_fee' => 'nullable|numeric|min:0',
             'shipping_weight_kg' => 'nullable|numeric|min:0',
@@ -477,12 +483,32 @@ class ECommerceController extends Controller
                     : null;
             }
 
+            // 🏪 (2026-12-19) price = ราคาออนไลน์ (ราคาร้าน + GP) — แอดมินแก้ราคาในฟอร์มนี้ = ราคาที่ลูกค้าเห็นออนไลน์
+            //    → เก็บราคาร้านที่ถอด GP และ VAT ออกแล้ว (ตามอัตรา GP หลังแก้) แล้วซิงก์ด้านล่างได้ราคาเดิมที่แอดมินกรอก
+            //    สินค้าร้านทางการไม่มีราคาร้านแยก: ราคาที่กรอก = ราคาที่ลูกค้าจ่าย (รวม VAT แล้ว)
+            //    ไม่แก้ราคา = ไม่แตะราคาร้าน (ราคาออนไลน์คิดใหม่ตาม GP ใหม่)
+            if (! $product->is_affiliate && abs((float) $validated['price'] - (float) $product->price) >= 0.005) {
+                $engine = app(\App\Services\Pricing\PricingEngine::class);
+                $product->store_price = $engine->isOfficialProduct($product)
+                    ? null
+                    : $engine->storePriceFromOnline((float) $validated['price'], $engine->gpRateForProduct($product), $engine->productVatRate($product));
+            }
+
+            // ราคาก่อนลดในฟอร์มแอดมินเป็นราคาที่ลูกค้าเห็นเหมือนช่องราคาขาย → เก็บบนฐานราคาร้านเหมือนที่ร้านกรอก
+            //    ไม่ได้แก้ = คงค่าที่ร้านกรอกไว้ (กันเศษสตางค์เพี้ยนทุกครั้งที่กดบันทึก)
+            if (array_key_exists('compare_at_price', $validated) && is_numeric($validated['compare_at_price'])) {
+                $typed = (float) $validated['compare_at_price'];
+                $shown = $product->shown_compare_at_price ?? (float) $product->compare_at_price;
+                if (abs($typed - $shown) < 0.005) {
+                    unset($validated['compare_at_price']);
+                } elseif (is_numeric($product->store_price) && ! $product->is_affiliate) {
+                    $engine = app(\App\Services\Pricing\PricingEngine::class);
+                    $validated['compare_at_price'] = $engine->storePriceFromOnline($typed, $engine->gpRateForProduct($product), $engine->productVatRate($product));
+                }
+            }
+
             // Handle main image upload
             if ($request->hasFile('main_image')) {
-                // Delete old image if exists
-                if ($product->main_image_url) {
-                    $this->imageUploadService->deleteImage($product->main_image_url);
-                }
                 $validated['main_image_url'] = $this->imageUploadService->uploadImage(
                     $request->file('main_image'),
                     'products',
@@ -490,6 +516,7 @@ class ECommerceController extends Controller
                     1200,
                     90
                 );
+                $oldMainImage = $product->getRawOriginal('main_image_url');
             }
 
             // Handle checkboxes
@@ -535,6 +562,9 @@ class ECommerceController extends Controller
                 ?? $request->free_shipping_min_amount_weight;
 
             $product->update($validated);
+
+            // 🏪 อัตรา GP รายสินค้า/ราคาเปลี่ยน → ราคาออนไลน์ = ราคาร้าน + GP ปัจจุบัน (ทำหลัง commit)
+            \App\Jobs\SyncOnlinePricesJob::productAfterCommit((int) $product->id);
 
             // Update or create PV for default MLM plan if specified
             if ($request->filled('pv_value')) {
@@ -610,6 +640,9 @@ class ECommerceController extends Controller
             }
 
             DB::commit();
+
+            // 🐛 (2026-12-25) เดิมส่ง URL จาก accessor เข้า deleteImage() ไฟล์เก่าจึงไม่เคยถูกลบ · ออเดอร์เก่ายังใช้รูปอยู่ = ไม่ลบ
+            app(\App\Services\Seller\SellerProductService::class)->deleteFileIfUnused($oldMainImage ?? null);
 
             return redirect()->back()->with('success', 'อัพเดทสินค้าเรียบร้อยแล้ว');
 
@@ -697,6 +730,11 @@ class ECommerceController extends Controller
      */
     private function failMessage(\Throwable $e): string
     {
+        // ข้อความไทยที่ผู้ใช้แก้เองได้ (เช่น รูปใหญ่เกินที่เปิดได้)
+        if ($e instanceof \Illuminate\Validation\ValidationException) {
+            return $e->getMessage();
+        }
+
         \Illuminate\Support\Facades\Log::error('Admin e-commerce action failed', [
             'route' => request()->route()?->getName(),
             'error' => $e->getMessage(),
@@ -811,7 +849,7 @@ class ECommerceController extends Controller
                 $order->cancel($adminNotes ?? 'ยกเลิกโดย Admin', auth()->id(), 'admin');
             } catch (\App\Exceptions\ShopException $e) {
                 // ข้อความไทยจากระบบ (เงินพักรอตัดสินการส่งมอบ / คืนเงินไม่สำเร็จ) — ไม่มีอะไรเปลี่ยน
-                return redirect()->back()->with('error', $e->getMessage());
+                return redirect()->back()->with('error', AdminErrorText::from($e));
             }
             $appendNote('ยกเลิกคำสั่งซื้อ');
 
@@ -825,14 +863,16 @@ class ECommerceController extends Controller
             }
 
             try {
-                $refundService = app(RefundService::class);
-                $refundService->processFullRefund($order, auth()->id(), $adminNotes ?? 'คืนเงินโดย Admin');
+                $this->refundOrderByAdmin($order, auth()->id(), $adminNotes ?? 'คืนเงินโดย Admin');
                 $appendNote('คืนเงินเต็มจำนวน');
 
                 return redirect()->back()->with('success', 'คืนเงินคำสั่งซื้อเรียบร้อยแล้ว');
+            } catch (\App\Exceptions\ShopException $e) {
+                // ข้อความไทยจาก Order::cancel (เงินพักรอตัดสินการส่งมอบ / คืนเงินไม่สำเร็จ) — ไม่มีอะไรเปลี่ยน
+                return redirect()->back()->with('error', AdminErrorText::from($e));
             } catch (\DomainException $e) {
                 // ข้อความไทยจาก RefundService (ยังไม่จ่ายเงิน / กระเป๋าลูกค้าถูกระงับ ฯลฯ)
-                return redirect()->back()->with('error', $e->getMessage());
+                return redirect()->back()->with('error', AdminErrorText::from($e));
             } catch (\Throwable $e) {
                 \Illuminate\Support\Facades\Log::error('Admin refund failed', [
                     'order_id' => $order->id,
@@ -914,9 +954,11 @@ class ECommerceController extends Controller
             }
 
             try {
-                app(RefundService::class)->processFullRefund($order, (int) $admin->id, $reason);
+                $this->refundOrderByAdmin($order, (int) $admin->id, $reason);
+            } catch (\App\Exceptions\ShopException $e) {
+                return redirect()->back()->with('error', AdminErrorText::from($e));
             } catch (\DomainException $e) {
-                return redirect()->back()->with('error', $e->getMessage());
+                return redirect()->back()->with('error', AdminErrorText::from($e));
             } catch (\Throwable $e) {
                 \Illuminate\Support\Facades\Log::error('Admin payment-status refund failed', [
                     'order_id' => $order->id,
@@ -938,6 +980,12 @@ class ECommerceController extends Controller
                     throw new \DomainException('สถานะการชำระเงินถูกเปลี่ยนโดยผู้อื่นระหว่างนี้ กรุณารีเฟรชหน้าแล้วลองใหม่');
                 }
 
+                // 🛡️ F31: ออเดอร์ที่ยกเลิก/คืนเงินแล้วห้ามเปลี่ยนเป็น "ชำระแล้ว" — เดิมได้ cancelled+paid (ออเดอร์ #29)
+                //    ปุ่มคืนเงินปกติใช้ไม่ได้ ลูกค้าขาดเงิน และยอดถูกนับเป็นยอดขายของกอง
+                if ($newStatus === 'paid' && in_array((string) $locked->status, ['cancelled', 'refunded'], true)) {
+                    throw new \DomainException('ออเดอร์นี้ถูกยกเลิกแล้ว ยืนยันรับเงินไม่ได้ — ถ้าลูกค้าโอนเงินมาหลังยกเลิก ให้คืนเงินลูกค้าเข้ากระเป๋าโดยตรง');
+                }
+
                 $locked->payment_status = $newStatus;
                 if ($newStatus === 'paid') {
                     $locked->paid_at = $locked->paid_at ?? now();
@@ -948,10 +996,27 @@ class ECommerceController extends Controller
                 }
                 // save() → OrderObserver: 'paid' = จ่ายเงินคืนลูกค้า + แบ่งเงินผู้ขาย (ทำครั้งเดียว)
                 $locked->save();
+
+                // 🐛 แก้ 2026-12-18: ยืนยันรับเงินด้วยมือต้องตัดสต็อกด้วย — ออเดอร์ที่ไม่ได้จ่ายด้วยวอลเลตตัดสต็อกตอนรับเงิน
+                //    (PaymentService) แต่ทางนี้ไม่เคยตัด → สินค้าขายไปแล้วสต็อกไม่ลด (ขายเกินได้)
+                //    deductStockOnce ตัดครั้งเดียวต่อออเดอร์ (stock_deducted_at) · strict=false เพราะรับเงินแล้วห้ามล้ม
+                if ($newStatus === 'paid') {
+                    $locked->deductStockOnce(false);
+                }
+
+                // 💳 (2026-12-22) แอดมินตัดสินการชำระเงินแล้ว → ปิดบิลบัตรที่ยังเปิดอยู่ (พร้อมหน้าจ่าย) กันลูกค้ารูดบัตรซ้ำ
+                if (in_array($newStatus, ['paid', 'failed'], true)) {
+                    app(\App\Services\Payment\PaymentService::class)->cancelOtherPendingOrderPayments(
+                        $locked,
+                        null,
+                        'แอดมินเปลี่ยนสถานะการชำระเงินด้วยมือ - ปิดบิลบัตรอัตโนมัติ',
+                        ['credit_card']
+                    );
+                }
                 $order->setRawAttributes($locked->getAttributes(), true);
             });
         } catch (\DomainException $e) {
-            return redirect()->back()->with('error', $e->getMessage());
+            return redirect()->back()->with('error', AdminErrorText::from($e));
         } catch (\Throwable $e) {
             \Illuminate\Support\Facades\Log::error('Admin payment-status update failed', [
                 'order_id' => $order->id,
@@ -964,6 +1029,29 @@ class ECommerceController extends Controller
         $this->auditPaymentStatusChange($order, $oldStatus, $newStatus, $reason, $reference);
 
         return redirect()->back()->with('success', 'อัพเดทสถานะการชำระเงินเรียบร้อยแล้ว (บันทึกเหตุผลไว้แล้ว)');
+    }
+
+    /**
+     * คืนเงินเต็มจำนวนจากหลังบ้าน (ปุ่มสถานะ "คืนเงิน" และปุ่มสถานะการชำระเงิน "คืนเงินแล้ว")
+     *
+     * 🐛 แก้ 2026-12-18: เดิมเรียก RefundService ตรงๆ ทุกกรณี → ออเดอร์ที่จ่ายแล้วแต่ยังไม่จัดส่ง
+     *    ได้เงินคืนแต่สต็อกไม่กลับ คูปองไม่ถูกปล่อย และรายการสินค้ายังค้าง pending/processing
+     *    ตอนนี้ออเดอร์ที่ยังไม่จัดส่ง (canBeCancelled) วิ่งผ่าน Order::cancel ซึ่งคืนเงินเต็มจำนวนด้วย RefundService ตัวเดียวกัน
+     *    แล้วคืนสต็อก + ปล่อยคูปอง + ปิดบิลค้าง + ตั้งรายการสินค้าเป็น refunded ให้ครบ
+     *    ออเดอร์ที่จัดส่งแล้ว / ข้อมูลเก่า cancelled+paid ใช้ทางเดิม (ของออกจากร้านไปแล้ว ไม่คืนสต็อก)
+     *
+     * @throws \App\Exceptions\ShopException เมื่อ Order::cancel ทำไม่สำเร็จ (ไม่มีอะไรเปลี่ยน)
+     * @throws \DomainException เมื่อ RefundService ปฏิเสธ (ไม่มีอะไรเปลี่ยน)
+     */
+    private function refundOrderByAdmin(Order $order, ?int $adminId, string $reason): void
+    {
+        if ($order->payment_status === 'paid' && $order->canBeCancelled()) {
+            $order->cancel($reason, $adminId, 'admin');
+
+            return;
+        }
+
+        app(RefundService::class)->processFullRefund($order, $adminId, $reason);
     }
 
     /**
@@ -1066,7 +1154,7 @@ class ECommerceController extends Controller
             'description' => 'nullable|string',
             'parent_id' => 'nullable|exists:product_categories,id',
             'sort_order' => 'nullable|integer',
-            'category_image' => 'nullable|image|max:5120',
+            'category_image' => 'nullable|image|mimes:jpg,jpeg,png,webp,gif|max:5120',
         ]);
 
         DB::beginTransaction();
@@ -1115,7 +1203,7 @@ class ECommerceController extends Controller
             'description' => 'nullable|string',
             'parent_id' => 'nullable|exists:product_categories,id',
             'sort_order' => 'nullable|integer',
-            'category_image' => 'nullable|image|max:5120',
+            'category_image' => 'nullable|image|mimes:jpg,jpeg,png,webp,gif|max:5120',
         ]);
 
         DB::beginTransaction();
@@ -1123,10 +1211,6 @@ class ECommerceController extends Controller
         try {
             // Handle image upload
             if ($request->hasFile('category_image')) {
-                // Delete old image if exists
-                if ($category->image_url) {
-                    $this->imageUploadService->deleteImage($category->image_url);
-                }
                 $validated['image_url'] = $this->imageUploadService->uploadImage(
                     $request->file('category_image'),
                     'categories',
@@ -1134,6 +1218,10 @@ class ECommerceController extends Controller
                     800,
                     90
                 );
+                // ลบรูปเดิมหลังรูปใหม่ผ่านแล้วเท่านั้น
+                if ($category->image_url) {
+                    $this->imageUploadService->deleteImage($category->image_url);
+                }
             }
 
             // Handle checkbox properly
@@ -1683,7 +1771,9 @@ class ECommerceController extends Controller
     {
         $messages = $order->messages()
             ->with('sender')
-            ->orderBy('created_at', 'desc')
+            // messages() เรียงเก่า→ใหม่มาแล้ว ต้องใช้ reorder() ไม่งั้นหน้าแรกเป็น 50 ข้อความเก่าสุด
+            ->reorder('created_at', 'desc')
+            ->orderBy('id', 'desc')
             ->paginate(50);
 
         return response()->json([

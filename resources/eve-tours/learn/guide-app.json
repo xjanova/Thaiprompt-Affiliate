@@ -1,0 +1,50 @@
+{
+  "id": "learn.guide-app",
+  "group": "learn",
+  "title": "อ่านคู่มือทีละขั้น",
+  "summary": "เลือกบท ดูภาพหน้าจอ และบันทึกว่าอ่านจบแล้ว",
+  "pages": {
+    "web": [],
+    "app": [
+      "classroom/guide/[slug]"
+    ]
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "คู่มือใช้งาน",
+      "body": "คู่มือนี้สอนทีละขั้นจากภาพหน้าจอจริง อ่านซ้ำได้ ไม่มีสอบค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "chapters",
+      "title": "เลือกบท",
+      "body": "แถบปุ่มใต้การ์ดแรกคือชื่อบท เลื่อนซ้ายขวาแล้วแตะบทที่ต้องการ บทที่อ่านจบแล้วมีเครื่องหมายถูก",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "step",
+      "title": "ดูภาพและหมายเลข",
+      "body": "หมายเลขบนภาพตรงกับคำอธิบายด้านล่าง แตะคำอธิบายแล้วกรอบบนภาพจะเด่นขึ้น แตะภาพเพื่อดูเต็มจอ บางขั้นมีลิงก์ เปิดหน้านี้บนเว็บไซต์",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "done",
+      "title": "จบบท",
+      "body": "แตะปุ่ม อ่านบทนี้จบแล้ว ที่ท้ายบท ระบบจะไปบทถัดไปให้ถ้ามี ความคืบหน้าเก็บในเครื่องนี้เท่านั้น",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    }
+  ]
+}

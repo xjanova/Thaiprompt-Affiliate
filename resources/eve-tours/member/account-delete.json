@@ -1,0 +1,107 @@
+{
+  "id": "member.account-delete",
+  "group": "member",
+  "title": "ลบบัญชี",
+  "summary": "ตรวจเงื่อนไข ยืนยันตัวตน และลบบัญชีถาวร",
+  "pages": {
+    "web": [
+      "account.delete"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "ลบบัญชีถาวร",
+      "body": "หน้านี้ใช้ลบบัญชีและข้อมูลส่วนตัว ลบแล้วกู้คืนไม่ได้ ต้องสมัครใหม่ น้อง Eve อธิบายอย่างเดียว คุณเป็นคนกดเองค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "ways",
+      "title": "วิธีลบบัญชี",
+      "body": "ลบได้ทั้งในแอปและบนหน้านี้ ถ้าเข้าสู่ระบบไม่ได้ ให้ส่งอีเมลจากอีเมลที่ใช้สมัครไปหาทีมงานตามที่อยู่ในกรอบนี้",
+      "target": {
+        "web": "member.delete.ways"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "data",
+      "title": "ข้อมูลที่ถูกลบ",
+      "body": "ข้อมูลส่วนตัว เอกสารยืนยันตัวตน และบัญชีธนาคารจะถูกลบหรือปกปิด ร้านค้าและโปรไฟล์ไรเดอร์ปิดถาวร กรอบถัดไปบอกข้อมูลที่ต้องเก็บตามกฎหมาย",
+      "target": {
+        "web": "member.delete.data"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "before",
+      "title": "สิ่งที่ต้องทำก่อน",
+      "body": "ถอนหรือใช้เงินในกระเป๋าให้เหลือ 0 บาท\nรอคำสั่งซื้อ งานส่งของ คำขอถอนเงิน และรายได้ที่รอโอนให้จบ\nชำระหนี้กับระบบให้หมด",
+      "target": {
+        "web": "member.delete.before"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "blocked",
+      "title": "ยังลบไม่ได้",
+      "body": "กรอบนี้บอกเหตุผลที่ยังลบไม่ได้ จัดการให้ครบทุกข้อแล้วกลับมาเปิดหน้านี้ใหม่\nถ้าขึ้นว่าต้องเพิ่มอีเมลจริง ให้เพิ่มที่หน้าโปรไฟล์ก่อน",
+      "target": {
+        "web": "member.delete.blocked"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "form",
+      "title": "ยืนยันตัวตน",
+      "body": "พิมพ์คำว่า ลบบัญชี ในช่องแรก แล้วยืนยันว่าเป็นเจ้าของด้วยรหัสผ่าน รหัสจากแอป 2FA หรือรหัส 6 หลักทางอีเมล\nถ้าจำรหัสผ่านไม่ได้ กดลิงก์ให้ยืนยันด้วยรหัสทางอีเมลแทน แล้วกด ส่งรหัสไปที่อีเมล",
+      "target": {
+        "web": "member.delete.form"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "submit",
+      "title": "ลบบัญชีถาวร",
+      "body": "ปุ่มนี้กดได้หลังพิมพ์คำยืนยันถูกต้อง ระบบจะถามอีกครั้งก่อนลบ เสร็จแล้วทุกเครื่องจะออกจากระบบ ให้จดเลขอ้างอิงที่ขึ้นบนหน้าไว้",
+      "target": {
+        "web": "member.delete.submit"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "login",
+      "title": "ต้องเข้าสู่ระบบก่อน",
+      "body": "ถ้ายังไม่ได้เข้าสู่ระบบ กด เข้าสู่ระบบ แล้วระบบจะพากลับมาที่หน้านี้ แบบฟอร์มลบบัญชีจะขึ้นแทนกล่องนี้",
+      "target": {
+        "web": "member.delete.login"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    }
+  ]
+}

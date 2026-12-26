@@ -29,7 +29,7 @@ use Tests\TestCase;
 /**
  * หน้าแอดมินอีคอมเมิร์ซ / ร้านค้า / หน้าร้าน / Official Shop / คอมมิชชั่น — ย้ายเป็น layouts.admin-v4 (Wave-2 Wa2)
  *
- * ตรวจ: ทุกหน้าเปิดได้ (200) และใช้ธีม V4 (มี tp-card) ทั้งแบบว่างและมีข้อมูล
+ * ตรวจ: ทุกหน้าเปิดได้ (200) และใช้ธีม V4 (มี tr-card) ทั้งแบบว่างและมีข้อมูล
  * + action ที่แก้ในรอบนี้: ระงับ/เปิดร้าน, ตั้ง VAT/แพ็กเกจ, เรียงร้านแนะนำ (SortableJS/JSON),
  *   อัตรา GP รายสินค้า, ประวัติการจัดส่ง (เดิม TypeError 500), เลขพัสดุไม่ถูกเขียนทับด้วย id แอดมิน,
  *   หน้า AI Selection ที่ไม่มี view → หน้า "ยังไม่เปิดให้บริการ" แทน 500
@@ -72,7 +72,7 @@ class AdminShopPagesTest extends TestCase
             $this->actingAs($this->admin)
                 ->get(route($routeName))
                 ->assertOk()
-                ->assertSee('tp-card', false);
+                ->assertSee('tr-card', false);
         }
     }
 
@@ -121,7 +121,7 @@ class AdminShopPagesTest extends TestCase
         foreach ($pages as $url) {
             $response = $this->actingAs($this->admin)->get($url);
             $this->assertSame(200, $response->status(), "GET {$url} → {$response->status()}");
-            $response->assertSee('tp-card', false);
+            $response->assertSee('tr-card', false);
         }
 
         // หน้ารายละเอียดออเดอร์แสดงการแบ่งเงิน + ประวัติการเปลี่ยนสถานะชำระเงิน
@@ -193,7 +193,7 @@ class AdminShopPagesTest extends TestCase
                 'is_featured_home' => '0',
                 'vat_registered' => '1',
                 // จด VAT ต้องมีเลขผู้เสียภาษี 13 หลัก (ตรวจแบบเดียวกับฝั่งผู้ขาย)
-                'tax_id' => '0105561234567',
+                'tax_id' => '0105561234560',
                 'rider_delivery_enabled' => '0',
                 'primary_color' => '#f97316',
                 'secondary_color' => '#ec4899',

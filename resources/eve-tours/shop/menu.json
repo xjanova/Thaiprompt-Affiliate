@@ -1,0 +1,243 @@
+{
+  "id": "shop.menu",
+  "group": "shop",
+  "title": "รู้จักเมนูร้านค้า",
+  "summary": "เมนูหลักของหลังร้านแต่ละเมนูใช้ทำอะไร และหาเมนูได้เร็วด้วยช่องค้นหา",
+  "pages": {
+    "web": [
+      "seller.dashboard",
+      "seller.products.index",
+      "seller.orders.index",
+      "seller.orders.pending-shipping",
+      "seller.riders.index",
+      "seller.wallet.index",
+      "seller.store.settings",
+      "seller.packages"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "เมนูของหลังร้าน",
+      "body": "หลังร้านมีเมนูหลายส่วน น้อง Eve จะพาดูเมนูหลักทีละเมนูว่าใช้ทำอะไร ระหว่างนี้ยังไม่ต้องกดเข้าเมนูใด จบแล้วค่อยเลือกไปหน้าที่ต้องการค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "search",
+      "title": "ค้นหาเมนู",
+      "body": "พิมพ์คำที่ต้องการ เช่น เพิ่มสินค้า หรือ คำสั่งซื้อ แล้วกดชื่อเมนูที่ขึ้นมาเพื่อไปหน้านั้นทันที เหมาะเมื่อจำไม่ได้ว่าเมนูอยู่ตรงไหน",
+      "target": {
+        "web": "shop.nav.search"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "balance",
+      "title": "ยอดเงินในกระเป๋า",
+      "body": "ตัวเลขนี้คือยอดเงินในกระเป๋าร้าน e-commerce กดเพื่อเปิดหน้ากระเป๋าเงิน เงินใบนี้แยกจากกระเป๋าส่วนตัว",
+      "target": {
+        "web": "shop.nav.balance"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "bell",
+      "title": "การแจ้งเตือน",
+      "body": "ปุ่มกระดิ่งเปิดรายการแจ้งเตือน เช่น มีออเดอร์ใหม่หรือข้อความจากลูกค้า ตัวเลขสีแดงคือจำนวนที่ยังไม่ได้อ่าน",
+      "target": {
+        "web": "shop.nav.bell"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "account",
+      "title": "เมนูบัญชี",
+      "body": "กดรูปหรือชื่อของคุณเพื่อเปิดเมนูบัญชี มี โปรไฟล์ ตั้งค่าร้าน บัญชีสมาชิก (สลับไปฝั่งซื้อของ) และ ออกจากระบบ",
+      "target": {
+        "web": "shop.nav.account"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "burger",
+      "title": "เปิดเมนูบนจอเล็ก",
+      "body": "บนจอเล็ก เมนูทั้งหมดซ่อนอยู่ใต้ปุ่มนี้ กดปุ่มนี้เพื่อเปิดเมนูร้านค้า แล้วน้อง Eve จะพาดูต่อค่ะ",
+      "target": {
+        "web": "shop.nav.burger"
+      },
+      "action": "click",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "menu",
+      "title": "เมนูร้านค้าทั้งหมด",
+      "body": "นี่คือเมนูร้านค้าทั้งหมด หัวข้อที่มีลูกศรด้านขวา กดเพื่อเปิดเมนูย่อย หน้าที่เปิดอยู่จะมีแถบเน้นสี ด้านบนสุดอาจมีเมนูที่คุณปักหมุดไว้",
+      "target": {
+        "web": "shop.nav.menu"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "dashboard",
+      "title": "แดชบอร์ด",
+      "body": "หน้าสรุปยอดขาย งานที่ต้องทำวันนี้ และทางลัด กดเพื่อกลับมาหน้านี้ได้ทุกเมื่อ",
+      "target": {
+        "web": "shop.nav.dashboard"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "products",
+      "title": "สินค้า",
+      "body": "ใช้ดูรายการสินค้า เพิ่มสินค้าใหม่ วางแผนราคา ขอใบกำกับภาษี และดูแพ็กเกจของร้าน",
+      "target": {
+        "web": "shop.nav.products"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "add-product",
+      "title": "ปุ่มเพิ่มสินค้า",
+      "body": "ปุ่มกลางของแถบล่างคือ เพิ่มสินค้า กดได้จากทุกหน้าเพื่อลงสินค้าใหม่ทันที",
+      "target": {
+        "web": "shop.nav.add-product"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "orders",
+      "title": "ยอดขายและออเดอร์",
+      "body": "ใช้ดูคำสั่งซื้อทั้งหมดที่ลูกค้าสั่งจากร้าน ยืนยันรับออเดอร์ เขียนเหตุผลของออเดอร์ที่ต้องชี้แจง และดูรายงานยอดขาย ในเมนูข้างชื่อ ยอดขาย ส่วนแถบล่างบนมือถือชื่อ ออเดอร์",
+      "target": {
+        "web": "shop.nav.orders"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "shipping",
+      "title": "จัดการการจัดส่ง",
+      "body": "แยกออเดอร์ตามขั้นตอน รอจัดส่ง จัดส่งแล้ว และสำเร็จ และมีหน้า ไรเดอร์ของร้าน สำหรับไรเดอร์คนโปรดและไรเดอร์ที่แบน",
+      "target": {
+        "web": "shop.nav.shipping"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "chat",
+      "title": "แชทกับลูกค้า",
+      "body": "รวมข้อความจากลูกค้าทั้งหมด และแยกข้อความที่ยังไม่ได้อ่านไว้ให้ตอบได้เร็ว",
+      "target": {
+        "web": "shop.nav.chat"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "wallet",
+      "title": "กระเป๋าเงิน",
+      "body": "ดูยอดเงิน รายได้จากการขาย และถอนเงินเข้าบัญชีของคุณ",
+      "target": {
+        "web": "shop.nav.wallet"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "marketing",
+      "title": "การตลาด",
+      "body": "สร้างคูปองร้าน โปรโมทสินค้า ดูคะแนนและรีวิวร้าน และรางวัลของร้าน",
+      "target": {
+        "web": "shop.nav.marketing"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "pos",
+      "title": "ระบบ POS",
+      "body": "POS คือระบบขายหน้าร้าน ใช้ขายของที่ร้านจริง ดูรายการขาย ตั้งค่าเครื่อง และพิมพ์ฉลากบาร์โค้ด",
+      "target": {
+        "web": "shop.nav.pos"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "analytics",
+      "title": "วิเคราะห์",
+      "body": "ดูภาพรวมยอดขาย กลุ่มลูกค้า ลูกค้าที่กลับมาซื้อซ้ำ และอันดับสินค้า",
+      "target": {
+        "web": "shop.nav.analytics"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "settings",
+      "title": "ตั้งค่าร้าน",
+      "body": "แก้ข้อมูลร้าน ภาษี ค่าส่ง และไรเดอร์ ปรับแต่งหน้าร้าน และจัดการพนักงาน",
+      "target": {
+        "web": "shop.nav.settings"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "end",
+      "title": "จบการแนะนำเมนู",
+      "body": "หน้าที่มีบทสอน กดปุ่ม สอนการใช้งานหน้านี้ เพื่อให้น้อง Eve พาทำทีละขั้นได้ ถ้าเปิดเมนูไว้บนจอเล็ก กดนอกเมนูหรือปุ่มปิดเพื่อปิดเมนูค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    }
+  ]
+}

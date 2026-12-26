@@ -29,7 +29,7 @@ class LazadaPublishStorefront extends Command
         {--visible : เปิดให้เห็นหน้าร้านทันที (ไม่งั้น stage ซ่อนไว้ก่อน)}
         {--fresh : ล้างสินค้า Lazada เดิมในร้านก่อน (คัดใหม่)}
         {--max-price= : เผยแพร่เฉพาะราคา ≤ นี้ (บาท) — คัดของใช้ทั่วไป}
-        {--dividend= : เปอร์เซ็นต์ปันผลเข้ากอง PV (ไม่ระบุ = ค่ากลาง MLM หรือ 50)}';
+        {--dividend= : เปอร์เซ็นต์ปันผลเข้ากอง PV (ไม่ระบุ = ค่ากลางสายงาน หรือ 50)}';
 
     protected $description = 'เผยแพร่สินค้า Lazada affiliate เข้าหน้าร้าน (ร้าน Lazada Affiliate) + คำนวณ PV จากค่าคอม';
 

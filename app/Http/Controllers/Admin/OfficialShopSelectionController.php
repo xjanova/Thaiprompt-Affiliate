@@ -46,11 +46,14 @@ class OfficialShopSelectionController extends Controller
      */
     private function unavailableView(): View
     {
-        return view('admin.feature-unavailable', [
-            'featureName' => 'AI คัดเลือกสินค้าเข้า Official Shop',
-            'reason' => 'ระบบคัดเลือกสินค้าอัตโนมัติยังไม่เปิดใช้ในช่วงเปิดตัว ระหว่างนี้เพิ่ม/นำเข้าสินค้าร้านทางการได้ที่หน้าสินค้า Official Shop',
-            'backUrl' => route('admin.official-shop.dashboard'),
-            'backLabel' => 'กลับ Official Shop',
+        // แท็บที่เปิดอยู่ดูจากชื่อ route (หน้าย่อยทั้งหมดใช้แท็บชุดเดียวกับ Official Shop)
+        $current = str_replace('admin.official-shop.selection.', '', (string) request()->route()?->getName());
+        $current = $current === 'index' ? 'selection' : $current;
+        $titles = ['selection' => 'คัดเลือกสินค้า', 'warnings' => 'คำเตือน', 'new-promotions' => 'โปรสินค้าใหม่', 'best-sellers' => 'ขายดี', 'settings' => 'ตั้งค่า'];
+
+        return view('admin.official-shop.selection-unavailable', [
+            'current' => $current,
+            'title' => $titles[$current] ?? 'คัดเลือกสินค้า',
         ]);
     }
 

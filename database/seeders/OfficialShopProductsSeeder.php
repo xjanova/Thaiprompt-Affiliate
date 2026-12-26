@@ -132,38 +132,6 @@ class OfficialShopProductsSeeder extends Seeder
                 'category_keyword' => 'courses',
             ],
 
-            // หมวด: บริการ / Software
-            [
-                'name' => 'TP Affiliate Pro License (1 Year)',
-                'slug' => 'tp-affiliate-pro-license-1-year',
-                'sku' => 'OFFICIAL-LIC-PRO-1Y',
-                'description' => 'License TP Affiliate Pro แบบ 1 ปี ระบบ MLM ครบครัน พร้อมฟีเจอร์ทั้งหมด และ Support ตลอดอายุการใช้งาน',
-                'short_description' => 'ระบบ Affiliate Marketing & MLM ระดับ Pro',
-                'price' => 29900.00,
-                'compare_at_price' => 39900.00,
-                'stock_quantity' => 999,
-                'brand' => 'TP Affiliate',
-                'commission_rate' => 35.00,
-                'is_featured' => true,
-                'is_virtual' => true,
-                'category_keyword' => 'software',
-            ],
-            [
-                'name' => 'AI Bot Premium Package (Monthly)',
-                'slug' => 'ai-bot-premium-package-monthly',
-                'sku' => 'OFFICIAL-AIBOT-PREMIUM',
-                'description' => 'แพ็กเกจ AI Bot Premium รายเดือน พร้อม AI ตอบกลับอัตโนมัติ รองรับหลายภาษา และฟีเจอร์พิเศษ',
-                'short_description' => 'AI Bot ระดับ Premium รายเดือน',
-                'price' => 999.00,
-                'compare_at_price' => 1499.00,
-                'stock_quantity' => 999,
-                'brand' => 'TP Affiliate',
-                'commission_rate' => 30.00,
-                'is_featured' => false,
-                'is_virtual' => true,
-                'category_keyword' => 'software',
-            ],
-
             // หมวด: สุขภาพ
             [
                 'name' => 'ชุดวิตามินรวม Premium Set',

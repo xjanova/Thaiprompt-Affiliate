@@ -1,149 +1,58 @@
-@extends('layouts.admin-v3')
+@extends('layouts.admin-royal')
 
 @section('title', 'จัดการอุปกรณ์ SMS Checker')
 
 @section('content')
-<div class="space-y-6">
-    {{-- Header --}}
-    <div class="flex items-center justify-between">
-        <div>
-            <h1 class="text-3xl font-bold text-gray-900 dark:text-white">
-                📱 จัดการอุปกรณ์ SMS Checker
-            </h1>
-            <p class="text-gray-500 dark:text-gray-400 mt-1">
-                ดูและจัดการอุปกรณ์ Android ที่ลงทะเบียนในระบบ
-            </p>
-        </div>
-        <div class="flex items-center space-x-3">
-            <a href="{{ route('admin.smschecker.index') }}"
-               class="px-4 py-2 bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300 rounded-lg hover:bg-gray-300 dark:hover:bg-gray-600 transition">
-                ← กลับ
-            </a>
-            <a href="{{ route('admin.smschecker.device-create') }}"
-               class="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition">
-                + เพิ่มอุปกรณ์ใหม่
-            </a>
-        </div>
-    </div>
+<div class="space-y-4 md:space-y-5">
+    <x-royal.page-header title="จัดการอุปกรณ์ SMS Checker" icon="fa-mobile-screen" sub="อุปกรณ์ Android ที่ลงทะเบียนในระบบ" :back="route('admin.smschecker.index')" class="!mb-0">
+        <a href="{{ route('admin.smschecker.device-create') }}" class="tr-btn tr-btn-primary"><i class="fas fa-plus" aria-hidden="true"></i> เพิ่มอุปกรณ์ใหม่</a>
+    </x-royal.page-header>
 
-    {{-- ตัวกรอง --}}
-    <div class="bg-white dark:bg-gray-800 rounded-xl shadow-lg p-6">
-        <form method="GET" action="{{ route('admin.smschecker.devices') }}" class="grid grid-cols-1 md:grid-cols-3 gap-4">
+    <section class="tr-card">
+        <form method="GET" action="{{ route('admin.smschecker.devices') }}" class="tr-filter grid-cols-1 md:grid-cols-[2fr_1fr_auto]">
             <div>
-                <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">ค้นหา</label>
-                <input type="text" name="search" value="{{ request('search') }}"
-                       placeholder="ค้นหาชื่ออุปกรณ์ หรือ Device ID..."
-                       class="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white rounded-lg focus:ring-2 focus:ring-blue-500">
+                <label class="tr-label" for="f-search">ค้นหา</label>
+                <input id="f-search" type="text" name="search" value="{{ request('search') }}" class="tr-input" placeholder="ชื่ออุปกรณ์ หรือ Device ID">
             </div>
             <div>
-                <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">สถานะ</label>
-                <select name="status"
-                        class="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white rounded-lg focus:ring-2 focus:ring-blue-500">
+                <label class="tr-label" for="f-status">สถานะ</label>
+                <select id="f-status" name="status" class="tr-select">
                     <option value="">ทั้งหมด</option>
-                    <option value="active" {{ request('status') === 'active' ? 'selected' : '' }}>🟢 Active</option>
-                    <option value="inactive" {{ request('status') === 'inactive' ? 'selected' : '' }}>⚪ Inactive</option>
-                    <option value="blocked" {{ request('status') === 'blocked' ? 'selected' : '' }}>🔴 Blocked</option>
+                    <option value="active" @selected(request('status') === 'active')>ใช้งาน</option>
+                    <option value="inactive" @selected(request('status') === 'inactive')>ปิดใช้งาน</option>
+                    <option value="blocked" @selected(request('status') === 'blocked')>บล็อก</option>
                 </select>
             </div>
-            <div class="flex items-end space-x-2">
-                <button type="submit"
-                        class="px-6 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition">
-                    🔍 ค้นหา
-                </button>
-                <a href="{{ route('admin.smschecker.devices') }}"
-                   class="px-6 py-2 bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300 rounded-lg hover:bg-gray-300 dark:hover:bg-gray-600 transition">
-                    รีเซ็ต
-                </a>
+            <div class="flex gap-2">
+                <button type="submit" class="tr-btn tr-btn-primary flex-1"><i class="fas fa-magnifying-glass" aria-hidden="true"></i> ค้นหา</button>
+                <a href="{{ route('admin.smschecker.devices') }}" class="tr-btn">ล้าง</a>
             </div>
         </form>
-    </div>
+    </section>
 
-    {{-- Flash Message --}}
-    @if(session('success'))
-    <div class="bg-green-100 dark:bg-green-900 border border-green-400 dark:border-green-700 text-green-700 dark:text-green-300 px-4 py-3 rounded-lg">
-        ✅ {{ session('success') }}
-    </div>
-    @endif
-
-    {{-- ตารางอุปกรณ์ --}}
-    <div class="bg-white dark:bg-gray-800 rounded-xl shadow-lg overflow-hidden">
-        <div class="overflow-x-auto">
-            <table class="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
-                <thead class="bg-gray-50 dark:bg-gray-700">
-                    <tr>
-                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase">อุปกรณ์</th>
-                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase">Device ID</th>
-                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase">เจ้าของ</th>
-                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase">สถานะ</th>
-                        <th class="px-6 py-3 text-center text-xs font-medium text-gray-500 dark:text-gray-300 uppercase">SMS</th>
-                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase">Active ล่าสุด</th>
-                        <th class="px-6 py-3 text-right text-xs font-medium text-gray-500 dark:text-gray-300 uppercase">จัดการ</th>
-                    </tr>
-                </thead>
-                <tbody class="divide-y divide-gray-200 dark:divide-gray-700">
-                    @forelse($devices as $device)
-                    <tr class="hover:bg-gray-50 dark:hover:bg-gray-700 transition">
-                        <td class="px-6 py-4">
-                            <a href="{{ route('admin.smschecker.device-show', $device) }}"
-                               class="text-blue-600 dark:text-blue-400 hover:underline font-medium">
-                                {{ $device->device_name ?? 'ไม่มีชื่อ' }}
-                            </a>
-                            <div class="text-xs text-gray-500 dark:text-gray-400 mt-1">
-                                {{ $device->platform }} {{ $device->app_version ? "v{$device->app_version}" : '' }}
-                            </div>
-                        </td>
-                        <td class="px-6 py-4 text-sm text-gray-600 dark:text-gray-400 font-mono">
-                            {{ $device->device_id }}
-                        </td>
-                        <td class="px-6 py-4 text-sm text-gray-600 dark:text-gray-400">
-                            @if($device->user)
-                                {{ $device->user->name ?? 'User #' . $device->user_id }}
-                            @else
-                                <span class="text-gray-400 dark:text-gray-500">-</span>
-                            @endif
-                        </td>
-                        <td class="px-6 py-4">
-                            @if($device->status === 'active')
-                                <span class="px-2 py-1 text-xs font-medium bg-green-100 text-green-700 dark:bg-green-900 dark:text-green-300 rounded-full">🟢 Active</span>
-                            @elseif($device->status === 'inactive')
-                                <span class="px-2 py-1 text-xs font-medium bg-gray-100 text-gray-700 dark:bg-gray-600 dark:text-gray-300 rounded-full">⚪ Inactive</span>
-                            @else
-                                <span class="px-2 py-1 text-xs font-medium bg-red-100 text-red-700 dark:bg-red-900 dark:text-red-300 rounded-full">🔴 Blocked</span>
-                            @endif
-                        </td>
-                        <td class="px-6 py-4 text-center text-sm text-gray-600 dark:text-gray-400">
-                            {{ number_format($device->notifications_count) }}
-                        </td>
-                        <td class="px-6 py-4 text-sm text-gray-600 dark:text-gray-400">
-                            {{ $device->last_active_at ? $device->last_active_at->diffForHumans() : 'ไม่เคย' }}
-                        </td>
-                        <td class="px-6 py-4 text-right">
-                            <a href="{{ route('admin.smschecker.device-show', $device) }}"
-                               class="text-blue-600 dark:text-blue-400 hover:underline text-sm">
-                                ดูรายละเอียด
-                            </a>
-                        </td>
-                    </tr>
-                    @empty
-                    <tr>
-                        <td colspan="7" class="px-6 py-12 text-center text-gray-500 dark:text-gray-400">
-                            📱 ยังไม่มีอุปกรณ์ในระบบ
-                            <br>
-                            <a href="{{ route('admin.smschecker.device-create') }}"
-                               class="text-blue-600 dark:text-blue-400 hover:underline mt-2 inline-block">
-                                + เพิ่มอุปกรณ์ใหม่
-                            </a>
-                        </td>
-                    </tr>
-                    @endforelse
+    <x-royal.card title="อุปกรณ์" icon="fa-list" :hint="number_format($devices->total()).' เครื่อง'" flush>
+        @if($devices->isEmpty())
+            <x-royal.empty icon="fa-mobile-screen" title="ไม่พบอุปกรณ์" />
+        @else
+            <div class="tr-table-wrap"><table class="tr-table">
+                <thead><tr><th>อุปกรณ์</th><th>Device ID</th><th>เจ้าของ</th><th>สถานะ</th><th class="num">SMS</th><th>ใช้งานล่าสุด</th><th class="act">จัดการ</th></tr></thead>
+                <tbody>
+                    @foreach($devices as $device)
+                        <tr>
+                            <td data-label="อุปกรณ์"><span><b>{{ $device->device_name ?? 'ไม่มีชื่อ' }}</b><span class="sub">{{ $device->platform }} {{ $device->app_version ? "v{$device->app_version}" : '' }}</span></span></td>
+                            <td data-label="Device ID"><span class="tr-code">{{ $device->device_id }}</span></td>
+                            <td data-label="เจ้าของ">{{ $device->user ? ($device->user->name ?? 'User #'.$device->user_id) : '-' }}</td>
+                            <td data-label="สถานะ">@include('admin.smschecker._device-status', ['d' => $device])</td>
+                            <td data-label="SMS" class="num">{{ number_format($device->notifications_count) }}</td>
+                            <td data-label="ใช้งานล่าสุด">{{ $device->last_active_at ? $device->last_active_at->diffForHumans() : 'ไม่เคย' }}</td>
+                            <td class="act"><a href="{{ route('admin.smschecker.device-show', $device) }}" class="tr-btn tr-btn-sm"><i class="fas fa-eye" aria-hidden="true"></i> ดูรายละเอียด</a></td>
+                        </tr>
+                    @endforeach
                 </tbody>
-            </table>
-        </div>
-    </div>
+            </table></div>
+        @endif
+    </x-royal.card>
 
-    {{-- Pagination --}}
-    <div class="mt-6">
-        {{ $devices->links() }}
-    </div>
+    {{ $devices->links('components.royal.pagination') }}
 </div>
 @endsection

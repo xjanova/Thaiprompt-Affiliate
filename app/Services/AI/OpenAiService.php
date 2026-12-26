@@ -15,20 +15,12 @@ class OpenAiService extends BaseAiService
         $startTime = microtime(true);
 
         try {
-            $response = Http::timeout(120)
+            $response = Http::timeout($options['timeout'] ?? 120)
                 ->withHeaders([
                     'Authorization' => 'Bearer '.$this->getApiKey(),
                     'Content-Type' => 'application/json',
                 ])
-                ->post($this->getEndpoint().'/chat/completions', [
-                    'model' => $this->model->model_identifier,
-                    'messages' => $this->formatMessages($messages),
-                    'temperature' => $options['temperature'] ?? 0.7,
-                    'max_tokens' => $options['max_tokens'] ?? 2000,
-                    'top_p' => $options['top_p'] ?? 1,
-                    'frequency_penalty' => $options['frequency_penalty'] ?? 0,
-                    'presence_penalty' => $options['presence_penalty'] ?? 0,
-                ]);
+                ->post($this->getEndpoint().'/chat/completions', $this->buildChatPayload($messages, $options));
 
             $responseTime = (microtime(true) - $startTime) * 1000;
 
@@ -66,6 +58,59 @@ class OpenAiService extends BaseAiService
                 'response_time_ms' => (microtime(true) - $startTime) * 1000,
             ];
         }
+    }
+
+    /**
+     * จำนวน token ขั้นต่ำของรุ่น reasoning — token ที่ใช้คิดนับรวมใน max_completion_tokens
+     * ถ้าให้น้อย (เช่น 500 ตามค่าบอทเดิม) โมเดลอาจคิดจนหมดโควต้าแล้วตอบกลับมาเป็นข้อความว่าง
+     */
+    private const REASONING_MIN_COMPLETION_TOKENS = 2000;
+
+    /**
+     * สร้าง body ของ /chat/completions ให้ตรงกับชนิดโมเดล
+     *
+     * 🩹 (2026-12-16) รุ่น reasoning ของ OpenAI (GPT-5/GPT-6 เช่น gpt-6-luna, o-series)
+     *   ปฏิเสธ max_tokens และ temperature ≠ 1 (400) — ต้องส่ง max_completion_tokens + reasoning_effort
+     *   แบบเดียวกับ AiConversationService ที่ใช้ gpt-6-luna บน production อยู่แล้ว
+     */
+    public function buildChatPayload(array $messages, array $options = []): array
+    {
+        $payload = [
+            'model' => $this->model->model_identifier,
+            'messages' => $this->formatMessages($messages),
+        ];
+
+        if ($this->isReasoningModel()) {
+            $payload['max_completion_tokens'] = max(
+                (int) ($options['max_tokens'] ?? 0),
+                self::REASONING_MIN_COMPLETION_TOKENS
+            );
+            $payload['reasoning_effort'] = $this->config['reasoning_effort'] ?? 'low';
+
+            return $payload;
+        }
+
+        return $payload + [
+            'temperature' => $options['temperature'] ?? 0.7,
+            'max_tokens' => $options['max_tokens'] ?? 2000,
+            'top_p' => $options['top_p'] ?? 1,
+            'frequency_penalty' => $options['frequency_penalty'] ?? 0,
+            'presence_penalty' => $options['presence_penalty'] ?? 0,
+        ];
+    }
+
+    /**
+     * เป็นรุ่น reasoning ของ OpenAI หรือไม่ (เฉพาะ provider openai — deepseek/google/meta ที่ใช้คลาสนี้ไม่เกี่ยว)
+     */
+    private function isReasoningModel(): bool
+    {
+        if ($this->provider->name !== 'openai') {
+            return false;
+        }
+
+        $model = strtolower((string) $this->model->model_identifier);
+
+        return (bool) preg_match('/^(gpt-5|gpt-6|o1|o3|o4)/', $model);
     }
 
     /**

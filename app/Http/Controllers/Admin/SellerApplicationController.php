@@ -47,7 +47,37 @@ class SellerApplicationController extends Controller
             'active' => VendorStore::where('status', 'active')->count(),
         ];
 
-        return view('admin.seller-applications.index', compact('applications', 'recent', 'stats'));
+        $autoApprove = $this->applications->autoApproveEnabled();
+
+        return view('admin.seller-applications.index', compact('applications', 'recent', 'stats', 'autoApprove'));
+    }
+
+    /**
+     * ตั้งโหมดอนุมัติคำขอเปิดร้าน: อัตโนมัติ / รอแอดมิน
+     *
+     * POST admin/seller-applications/settings  body: auto_approve (1|0)
+     * มีผลกับคำขอที่ยื่นหลังจากนี้เท่านั้น — คำขอที่ค้างอยู่ยังรอแอดมินกดเองตามเดิม
+     */
+    public function updateSettings(Request $request)
+    {
+        $validated = $request->validate([
+            'auto_approve' => ['required', 'boolean'],
+        ], [
+            'auto_approve.required' => 'กรุณาเลือกโหมดการอนุมัติ',
+            'auto_approve.boolean' => 'โหมดการอนุมัติไม่ถูกต้อง',
+        ]);
+
+        $enabled = (bool) $validated['auto_approve'];
+        $this->applications->setAutoApprove($enabled);
+
+        activity()
+            ->causedBy(auth()->user())
+            ->withProperties(['auto_approve' => $enabled])
+            ->log('seller_application_auto_approve_changed');
+
+        return back()->with('success', $enabled
+            ? 'เปิดอนุมัติอัตโนมัติแล้ว — คำขอเปิดร้านใหม่จะเปิดร้านให้ทันที (คำขอที่ค้างอยู่ยังต้องกดอนุมัติเอง)'
+            : 'เปลี่ยนเป็นรอแอดมินอนุมัติแล้ว — คำขอเปิดร้านใหม่จะเข้าคิวรอตรวจสอบ');
     }
 
     /**

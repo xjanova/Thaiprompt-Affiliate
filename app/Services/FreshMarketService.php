@@ -2,6 +2,8 @@
 
 namespace App\Services;
 
+use App\Events\Marketplace\NoRiderOrderCancelled;
+use App\Events\Marketplace\ShopMissedPrepDeadline;
 use App\Exceptions\FreshMarketException;
 use App\Models\FreshMarketBuyerPreference;
 use App\Models\FreshMarketCartItem;
@@ -21,15 +23,22 @@ use App\Models\User;
 use App\Models\Wallet;
 use App\Models\WalletDebt;
 use App\Models\WalletTransaction;
+use App\Services\Marketplace\MarketTimeouts;
 use App\Services\Pricing\PricingEngine;
+use App\Services\ProductSafety\ProductContentGuard;
 use App\Services\Rider\HandoverService;
+use App\Services\Rider\RiderSenderBoostService;
+use App\Services\Shop\ShopOrderCaseService;
+use App\Support\Shop\PaymentMethod;
+use App\Support\Shop\ShopDeclineReasons;
+use App\Support\TransactionGuard;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
 /**
- * FreshMarketService - Core Business Logic ตลาดสดไทยพร๊อม
+ * FreshMarketService - Core Business Logic ตลาดไทยพร้อม
  *
  * จัดการ: สินค้า, ค้นหา, ออเดอร์ (วงจรชีวิตครบ), เงิน (escrow/COD/GP/คืนเงิน), ไรเดอร์, คะแนน
  *
@@ -45,6 +54,9 @@ use Illuminate\Support\Facades\Log;
  */
 class FreshMarketService
 {
+    /** ร้านกด "ขอเวลาเพิ่ม" โดยไม่ระบุนาที (2026-12-25) */
+    public const PREP_EXTEND_DEFAULT = 5;
+
     // ===== reference_type ของ wallet_transactions (ใช้กันจ่ายซ้ำ) =====
     public const REF_PAYMENT = 'fresh_market_payment';
 
@@ -97,7 +109,7 @@ class FreshMarketService
     }
 
     /**
-     * ค่าตั้งระบบตลาดสด (โหลดตอนใช้จริง — cache ใน request อยู่แล้วที่ FreshMarketSetting::getSettings)
+     * ค่าตั้งระบบตลาดไทยพร้อม (โหลดตอนใช้จริง — cache ใน request อยู่แล้วที่ FreshMarketSetting::getSettings)
      */
     protected function settings(): FreshMarketSetting
     {
@@ -134,8 +146,12 @@ class FreshMarketService
             'line_display_name' => $data['line_display_name'] ?? $user->line_display_name ?? null,
             'is_active' => true,
             'is_suspended' => false,
-            // ปิดอนุมัติอัตโนมัติ → ต้องรอแอดมินยืนยันก่อน สินค้าจึงจะแสดง
+            // 🪪 (2026-12-23 เจ้าของสั่ง) ร้านตลาดไทยพร้อมไม่ต้องยืนยันตัวตน (eKYC) ก่อนขาย — เปิดอนุมัติอัตโนมัติ = ขายได้ทันทีที่สมัคร
+            //    ยืนยันตัวตนเฉพาะตอนถอนเงิน · ปิดอนุมัติอัตโนมัติ → รอแอดมินยืนยันร้าน
             'is_verified' => FreshMarketListing::autoApproveSellers(),
+            // 🚪 (2026-12-23) ร้านใหม่เริ่มแบบปิดทุกช่องทาง จนกว่าเจ้าของกดเปิดร้านเอง (FreshMarketSeller::START_CLOSED_MESSAGE)
+            //    เดิมเปิดทันที → ลูกค้าจ่ายเงินสั่งได้ทั้งที่เจ้าของยังไม่พร้อม · ร้านที่มีอยู่แล้วไม่ถูกแตะ
+            'is_open' => false,
         ], $this->initialSubscription());
 
         try {
@@ -143,98 +159,45 @@ class FreshMarketService
                 // เคยปิดร้าน (soft delete) → เปิดใหม่ด้วยข้อมูลล่าสุด
                 $existing->restore();
                 $existing->update($fields);
-
-                return $existing->fresh();
+                $seller = $existing->fresh();
+            } else {
+                $seller = FreshMarketSeller::create($fields);
             }
-
-            return FreshMarketSeller::create($fields);
         } catch (QueryException $e) {
             // ชน unique fm_seller_user_unique (กดสมัครซ้ำพร้อมกัน)
             Log::warning('FreshMarket: สมัครผู้ขายซ้ำ', ['user_id' => $user->id, 'error' => $e->getMessage()]);
 
             throw FreshMarketException::make('SELLER_EXISTS', 'คุณสมัครเป็นผู้ขายไว้แล้ว', 409);
         }
+
+        // 🎁 ร้านขายได้ทันทีที่สมัคร → เริ่มเดือนฟรีค่า GP เลย (รอแอดมินยืนยัน/เคยได้แล้ว = ไม่ทำอะไร)
+        app(\App\Services\Pricing\NewShopGpFree::class)->grantFreshSeller($seller);
+
+        return $seller;
     }
 
     /**
-     * แพ็กเกจเริ่มต้นของร้านใหม่ (ช่วงทดลองใช้สมาชิกรายเดือน ถ้าเปิดโหมดสมาชิก)
+     * แพ็กเกจเริ่มต้นของร้านใหม่ — ตลาดไทยพร้อมไม่ขายแพ็กเกจ (เจ้าของสั่ง 2026-12-23) ทุกร้านจึงเป็นแบบฟรีไม่มีวันหมดอายุ
      */
     protected function initialSubscription(): array
     {
-        $trialDays = (int) ($this->settings()->free_trial_days ?? 0);
-
-        if ($this->settings()->fee_mode !== 'percentage' && $trialDays > 0) {
-            return [
-                'subscription_type' => 'monthly',
-                'subscription_expires_at' => now()->addDays($trialDays),
-            ];
-        }
-
         return ['subscription_type' => 'free', 'subscription_expires_at' => null];
     }
 
     /**
-     * สมัคร/ต่ออายุสมาชิกรายเดือน (หักจาก wallet ร้าน) → ลงขายได้ตามโควต้าสมาชิก
+     * ตลาดไทยพร้อมไม่ขายแพ็กเกจ/สมาชิกรายเดือนแล้ว (เจ้าของสั่ง 2026-12-23: ค่า GP 10% เท่ากันทุกร้าน)
      *
-     * @throws FreshMarketException
+     * คงเมธอดไว้ให้แอปรุ่นเก่าที่ยังมีปุ่มสมัครได้คำตอบที่อ่านรู้เรื่อง — ไม่หักเงินทุกกรณี
+     *
+     * @throws FreshMarketException SUBSCRIPTION_DISABLED เสมอ
      */
-    public function subscribeSeller(FreshMarketSeller $seller): FreshMarketSeller
+    public function subscribeSeller(FreshMarketSeller $seller): never
     {
-        if ($this->settings()->fee_mode === 'percentage') {
-            throw FreshMarketException::make('SUBSCRIPTION_DISABLED', 'ขณะนี้ไม่มีแพ็กเกจสมาชิกรายเดือน', 422);
-        }
-
-        $fee = round((float) $this->settings()->monthly_subscription_fee, 2);
-        $user = $seller->user;
-
-        if (! $user) {
-            throw FreshMarketException::make('SELLER_NOT_FOUND', 'ไม่พบบัญชีผู้ขาย', 404);
-        }
-
-        return DB::transaction(function () use ($seller, $fee, $user) {
-            $locked = FreshMarketSeller::whereKey($seller->id)->lockForUpdate()->first();
-
-            if ($fee > 0) {
-                // กันกดซ้ำ: มีรายการสมัครภายใน 1 นาทีที่ผ่านมาแล้ว → ไม่หักซ้ำ
-                $recent = WalletTransaction::where('reference_type', self::REF_SUBSCRIPTION)
-                    ->where('reference_id', $locked->id)
-                    ->where('created_at', '>=', now()->subMinute())
-                    ->exists();
-
-                if ($recent) {
-                    throw FreshMarketException::make('DUPLICATE_REQUEST', 'ระบบกำลังดำเนินการต่ออายุสมาชิกให้อยู่ กรุณารอสักครู่', 409);
-                }
-
-                $wallet = $this->lockActiveWallet($user);
-
-                if ((float) $wallet->balance < $fee) {
-                    throw FreshMarketException::make(
-                        'INSUFFICIENT_BALANCE',
-                        'ยอดเงินใน Wallet ไม่เพียงพอ (ค่าสมาชิก ฿'.number_format($fee, 2).')',
-                        422
-                    );
-                }
-
-                $this->wallets->deductForService($wallet, $fee, 'ค่าสมาชิกร้านตลาดสด 30 วัน', self::REF_SUBSCRIPTION, $locked->id, [
-                    'seller_id' => $locked->id,
-                ]);
-
-                PlatformWallet::getFeeWallet()->addFunds($fee, self::PLATFORM_SUBSCRIPTION, FreshMarketSeller::class, $locked->id, [
-                    'user_id' => $user->id,
-                ]);
-            }
-
-            $base = $locked->subscription_expires_at && $locked->subscription_expires_at->isFuture()
-                ? $locked->subscription_expires_at->copy()
-                : now();
-
-            $locked->update([
-                'subscription_type' => 'monthly',
-                'subscription_expires_at' => $base->addDays(30),
-            ]);
-
-            return $locked->fresh();
-        });
+        throw FreshMarketException::make(
+            'SUBSCRIPTION_DISABLED',
+            'ตลาดไทยพร้อมไม่มีแพ็กเกจรายเดือน ร้านลงขายได้ไม่จำกัด '.\App\Services\Pricing\NewShopGpFree::freshRuleText(),
+            422
+        );
     }
 
     // ╔══════════════════════════════════════════╗
@@ -289,6 +252,14 @@ class FreshMarketService
             $data['cashback_percentage'] = min(max(0, (float) ($data['cashback_percentage'] ?? 0)), $gpRate);
             $data['cashback_amount'] = max(0, (float) ($data['cashback_amount'] ?? 0));
 
+            // 🏪 ราคาที่ร้านกรอก = ราคาร้าน (รับเองที่ร้าน) · price = ราคาออนไลน์ (ราคาร้าน + GP) ที่ผู้ซื้อเห็น
+            //    ช่องทางเดิมที่ส่งแค่ price (แอป/LINE รุ่นเก่า) = ราคาร้านเหมือนกัน
+            $storePrice = self::storePriceInput($data);
+            if ($storePrice !== null) {
+                $data['store_price'] = $storePrice;
+                $data['price'] = app(PricingEngine::class)->onlinePrice($storePrice, $gpRate);
+            }
+
             $fillable = array_flip((new FreshMarketListing)->getFillable());
             $attributes = array_intersect_key($data, $fillable);
 
@@ -310,19 +281,66 @@ class FreshMarketService
     }
 
     /**
-     * ข้อความเมื่อลงขายเต็มโควต้า
+     * 🛡️ ด่าน AI ก่อนบันทึกสินค้าตลาดไทยพร้อม (เว็บ / แอป / LINE): รูปตรงกับสินค้าไหม / ผิดกฎหมายไหม
+     *
+     * แก้สินค้าเดิมโดยไม่เปลี่ยนข้อความหรือรูป (เช่น แก้ราคา สต็อก) = ไม่เรียก AI
+     * เรียกก่อนเปิด transaction และก่อนเก็บไฟล์รูปเสมอ
+     *
+     * @param  array<string, mixed>  $data  ฟิลด์ที่ส่งมา (ไม่ส่ง = ใช้ค่าเดิมของสินค้า)
+     * @param  array<int, mixed>  $newImages  ไฟล์ใหม่ (หรือ URL ในระบบ — ช่องทาง LINE)
+     * @param  array<int, mixed>|null  $optionGroups  ตัวเลือกทั้งชุดที่จะบันทึก (null = ไม่แตะ)
+     * @param  array<int, mixed>  $optionImages  ไฟล์รูปตัวเลือกใหม่
+     * @param  array<int, string>|null  $keptImages  รูปเดิมที่ยังอยู่หลังบันทึก (null = ทุกรูปเดิม)
+     *
+     * @throws FreshMarketException
+     */
+    public function assertListingContent(
+        FreshMarketSeller $seller,
+        string $channel,
+        array $data,
+        array $newImages = [],
+        ?array $optionGroups = null,
+        array $optionImages = [],
+        ?FreshMarketListing $existing = null,
+        ?array $keptImages = null,
+    ): void {
+        $clean = fn (mixed $v) => trim((string) preg_replace('/\s+/u', ' ', is_array($v) ? implode(', ', array_filter($v, 'is_scalar')) : (string) $v));
+        $before = [];
+        $after = [];
+        foreach (['title', 'description', 'tags'] as $field) {
+            $before[$field] = $clean($existing?->getAttribute($field));
+            $after[$field] = array_key_exists($field, $data) ? $clean($data[$field]) : $before[$field];
+        }
+
+        $currentGroups = $existing ? app(FreshMarketOptionService::class)->groupsForApi($existing, true) : [];
+        $before['options'] = ProductContentGuard::optionText($currentGroups);
+        $after['options'] = $optionGroups === null ? $before['options'] : ProductContentGuard::optionText($optionGroups);
+
+        $newImages = array_values(array_filter($newImages));
+        if ($existing !== null && $newImages === [] && $optionImages === [] && $before === $after) {
+            return;
+        }
+
+        // ข้อความเปลี่ยน → เทียบกับรูปเดิมด้วย (กันเปลี่ยนชื่อเป็นสินค้าอื่นหลังผ่านการตรวจ)
+        if ($existing !== null && $before !== $after) {
+            $newImages = array_merge($newImages, $keptImages ?? (array) ($existing->images ?: [$existing->main_image_url]));
+        }
+
+        app(ProductContentGuard::class)->assertFreshMarket((int) $seller->user_id ?: null, $channel, [
+            'name' => $after['title'],
+            'description' => $after['description'],
+            'tags' => $after['tags'],
+            'options' => $after['options'],
+            'category' => FreshMarketCategory::whereKey($data['category_id'] ?? $existing?->category_id)->value('name'),
+        ], $newImages, $optionImages);
+    }
+
+    /**
+     * ข้อความเมื่อลงขายเพิ่มไม่ได้ (ตลาดไทยพร้อมไม่จำกัดจำนวนลงขาย เหลือแค่ร้านที่ถูกระงับ/ปิด)
      */
     public function listingLimitMessage(): string
     {
-        $free = (int) $this->settings()->max_listings_free;
-
-        if ($this->settings()->fee_mode === 'percentage') {
-            return 'ไม่สามารถลงขายเพิ่มได้ในขณะนี้';
-        }
-
-        $fee = number_format((float) $this->settings()->monthly_subscription_fee, 0);
-
-        return "ร้านทั่วไปลงขายได้สูงสุด {$free} รายการ สมัครสมาชิกรายเดือน ฿{$fee} เพื่อลงขายเพิ่มได้";
+        return 'ไม่สามารถลงขายเพิ่มได้ในขณะนี้';
     }
 
     /**
@@ -337,20 +355,198 @@ class FreshMarketService
     }
 
     /**
-     * อัตรา GP (%) ของสินค้า — อำนาจตัดสินอยู่ที่ PricingEngine
-     * โหมดสมาชิกล้วน (fee_mode=subscription) ร้านที่เป็นสมาชิกอยู่ไม่เสีย GP
+     * อัตรา GP (%) ของสินค้า — อำนาจตัดสินอยู่ที่ PricingEngine (ร้านใหม่เดือนแรก 0% · จากนั้น 10% ทุกร้าน)
      */
     public function gpRateFor(FreshMarketListing $listing): float
     {
-        $seller = $listing->relationLoaded('seller') ? $listing->seller : $listing->seller()->first();
-
-        if ($this->settings()->fee_mode === 'subscription' && $seller?->hasPaidSubscription()) {
-            return 0.0;
-        }
-
         $rate = (float) app(PricingEngine::class)->gpRateForFreshListing($listing);
 
         return round(max(0, min(100, $rate)), 2);
+    }
+
+    // ╔══════════════════════════════════════════╗
+    // ║  ราคาร้าน ↔ ราคาออนไลน์ (2026-12-19)     ║
+    // ╚══════════════════════════════════════════╝
+
+    /**
+     * ราคาร้านจากข้อมูลที่ร้านส่งมา: store_price (แอป/ฟอร์มใหม่) → price (ช่องทางเดิม = ราคาร้าน) → null
+     *
+     * @param  array<string, mixed>  $data
+     */
+    public static function storePriceInput(array $data): ?float
+    {
+        foreach (['store_price', 'price'] as $key) {
+            if (isset($data[$key]) && is_numeric($data[$key]) && is_finite((float) $data[$key])) {
+                return round(max(0.0, (float) $data[$key]), 2);
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * แปลงข้อมูลแก้สินค้าที่ร้านส่งมา: ราคาที่กรอก (store_price หรือ price เดิม) = ราคาร้าน
+     * → เก็บ store_price และเอา price ออก (price = ราคาออนไลน์ ระบบตั้งเองด้วย syncListingPrice หลังบันทึก)
+     *
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
+    public static function normalizePriceUpdate(array $data): array
+    {
+        $storePrice = self::storePriceInput($data);
+        unset($data['price'], $data['store_price']);
+
+        if ($storePrice !== null) {
+            $data['store_price'] = $storePrice;
+        }
+
+        return $data;
+    }
+
+    /**
+     * กันร้านเขียนทับสต็อกที่ขายไประหว่างเปิดหน้าแก้ (แอปและเว็บใช้ร่วมกัน — เรียกใน transaction, ล็อกแถวสินค้าก่อนเทียบ)
+     *
+     * - จำนวนที่ส่งมา = ที่ร้านเห็นตอนเปิดหน้า → ร้านไม่ได้แก้สต็อก ไม่แตะจำนวน (คงยอดที่ขายไปแล้ว)
+     * - แก้จำนวน แต่ของจริงไม่ตรงที่เห็น → STOCK_CHANGED (409) ไม่บันทึกอะไร พร้อมจำนวนตอนนี้
+     * - ไม่ส่งค่าที่เห็นมา (แอปรุ่นเก่า/ฟอร์มที่เปิดค้างไว้) / สินค้าไม่ได้นับสต็อกอยู่ → ตั้งค่าตามเดิม
+     *
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     *
+     * @throws FreshMarketException STOCK_CHANGED
+     */
+    public static function guardListingStock(FreshMarketListing $listing, array $data, ?int $expected): array
+    {
+        if ($expected === null || ! array_key_exists('quantity_available', $data)) {
+            return $data;
+        }
+
+        $locked = FreshMarketListing::whereKey($listing->id)->lockForUpdate()->firstOrFail();
+
+        if (! $locked->tracksStock()) {
+            return $data;
+        }
+
+        $current = (int) $locked->quantity_available;
+
+        if ((int) $data['quantity_available'] === $expected) {
+            unset($data['quantity_available']);
+
+            return $data;
+        }
+
+        if ($current !== $expected) {
+            throw FreshMarketException::make(
+                'STOCK_CHANGED',
+                'สต็อกเปลี่ยนไปแล้ว (ตอนนี้เหลือ '.number_format($current).') กรุณาตรวจสอบแล้วบันทึกอีกครั้ง',
+                409,
+                ['stock_quantity' => $current, 'quantity_available' => $current]
+            );
+        }
+
+        return $data;
+    }
+
+    /**
+     * ราคาออนไลน์ (ส่งไรเดอร์) ของสินค้า = ราคาร้าน × (1 + GP% ของร้านนี้) — GP 0 (โปรฯ/สมาชิก) = ราคาร้าน
+     */
+    public function onlinePriceFor(FreshMarketListing $listing): float
+    {
+        $engine = app(PricingEngine::class);
+
+        return $engine->onlinePrice($engine->storePriceOf($listing), $this->gpRateFor($listing));
+    }
+
+    /**
+     * ซิงก์ราคาออนไลน์ของสินค้า 1 รายการ (หลังร้านแก้ราคา / GP เปลี่ยน / เดือนฟรีเริ่มหรือหมด) — คืน true เมื่อมีการเปลี่ยน
+     *
+     * ข้อมูลเก่าที่ store_price ว่าง → ถือว่า price เดิมคือราคาร้าน (ตรงกับที่ migration เติมให้แถวเดิม)
+     * ออเดอร์ที่สั่งไปแล้วไม่กระทบ (ราคาล็อกบนรายการออเดอร์แล้ว)
+     */
+    public function syncListingPrice(FreshMarketListing $listing): bool
+    {
+        $engine = app(PricingEngine::class);
+        $storePrice = $engine->storePriceOf($listing);
+        $online = $engine->onlinePrice($storePrice, $this->gpRateFor($listing));
+
+        $storeChanged = ! is_numeric($listing->getAttribute('store_price'));
+        $priceChanged = abs($online - (float) $listing->getAttribute('price')) >= 0.005;
+
+        if (! $storeChanged && ! $priceChanged) {
+            return false;
+        }
+
+        // saveQuietly: แตะเฉพาะคอลัมน์ราคา ไม่ยิง observer สถานะ/สต็อกซ้ำ
+        $listing->forceFill(['store_price' => $storePrice, 'price' => $online])->saveQuietly();
+
+        return true;
+    }
+
+    /**
+     * ซิงก์ราคาออนไลน์ทั้งตลาด (หรือเฉพาะร้าน) — เรียกหลังแอดมินเปลี่ยน GP ตลาดไทยพร้อม / ร้านสมัครสมาชิก
+     *
+     * @return int จำนวนสินค้าที่ราคาเปลี่ยน
+     */
+    public function syncListingPrices(?FreshMarketSeller $seller = null): int
+    {
+        $changed = 0;
+
+        FreshMarketListing::query()
+            ->when($seller !== null, fn ($q) => $q->where('seller_id', $seller->id))
+            ->with('seller')
+            ->chunkById(200, function ($listings) use (&$changed) {
+                foreach ($listings as $listing) {
+                    try {
+                        $changed += $this->syncListingPrice($listing) ? 1 : 0;
+                    } catch (\Throwable $e) {
+                        Log::warning('FreshMarket: ซิงก์ราคาออนไลน์ไม่สำเร็จ', ['listing_id' => $listing->id, 'error' => $e->getMessage()]);
+                    }
+                }
+            });
+
+        return $changed;
+    }
+
+    /**
+     * ข้อมูลราคาที่ร้านเห็นตอนตั้งราคา: ราคาร้าน, ราคาออนไลน์ที่ลูกค้าเห็น, อัตรา GP และ "ร้านได้จริง" ทุกช่องทาง
+     * ตลาดไทยพร้อมไม่มี VAT ทุกกรณี (vat_rate = 0, ไม่บวกผู้ซื้อ ไม่หักร้าน)
+     *
+     * @param  FreshMarketListing|FreshMarketSeller  $subject  สินค้า (ใช้ราคาร้านของสินค้า) หรือร้าน (ฟอร์มลงขายใหม่)
+     * @param  float|null  $storePrice  ราคาร้านที่จะคำนวณ (null = ราคาร้านของสินค้า)
+     *                                  gp_free และช่อง gp_free_* / gp_rate_after / gp_note เป็นสถานะของร้านนี้เอง (PricingEngine::gpStateForFreshSeller)
+     * @return array<string, mixed> store_price, online_price, gp_rate, vat_rate, channel_preview + PricingEngine::gpStatePayload
+     */
+    public function pricingPayload(FreshMarketListing|FreshMarketSeller $subject, ?float $storePrice = null): array
+    {
+        $engine = app(PricingEngine::class);
+
+        if ($subject instanceof FreshMarketSeller) {
+            $listing = new FreshMarketListing(['seller_id' => $subject->id]);
+            $listing->setRelation('seller', $subject);
+        } else {
+            $listing = $subject;
+        }
+
+        $store = round(max(0.0, $storePrice ?? $engine->storePriceOf($listing)), 2);
+        $rate = $this->gpRateFor($listing);
+        $seller = $listing->relationLoaded('seller') ? $listing->seller : $listing->seller()->first();
+
+        return [
+            ...PricingEngine::gpStatePayload($engine->gpStateForFreshSeller($seller)),
+            'store_price' => $store,
+            'online_price' => $engine->onlinePrice($store, $rate),
+            'gp_rate' => $rate,
+            'vat_rate' => 0.0,
+            'channel_preview' => $engine->channelPreview($store, $rate, true),
+        ];
+    }
+
+    /**
+     * ช่องทางราคาจากวิธีรับสินค้าของออเดอร์ตลาดไทยพร้อม: rider = ออนไลน์ (บวก GP) · pickup = ราคาร้าน
+     */
+    public static function channelForDelivery(string $deliveryType): string
+    {
+        return $deliveryType === 'rider' ? PricingEngine::CHANNEL_ONLINE : PricingEngine::CHANNEL_PICKUP;
     }
 
     // ╔══════════════════════════════════════════╗
@@ -360,7 +556,8 @@ class FreshMarketService
     /**
      * ค้นหาสินค้าตามพิกัด + เงื่อนไข (เฉพาะสินค้าที่ผู้ซื้อเห็นได้)
      *
-     * @param  array  $filters  query, category_id (id หรือ slug), min_price, max_price, organic, sort
+     * @param  array  $filters  query, category_id (id หรือ slug), min_price, max_price, organic,
+     *                          sort (distance|recommended|newest|popular|price_asc|price_desc — ร้านที่เปิดอยู่ขึ้นก่อนเสมอ)
      */
     public function searchListings(float $lat, float $lng, ?float $radiusKm = null, array $filters = []): Collection
     {
@@ -395,15 +592,7 @@ class FreshMarketService
             $query->where('is_organic', true);
         }
 
-        match ($filters['sort'] ?? 'distance') {
-            'price_asc' => $query->orderBy('price', 'asc'),
-            'price_desc' => $query->orderBy('price', 'desc'),
-            'newest' => $query->orderBy('created_at', 'desc'),
-            'popular' => $query->orderBy('order_count', 'desc'),
-            default => null, // เรียงตามระยะทางจาก scope nearby อยู่แล้ว
-        };
-
-        return $query->limit(50)->get();
+        return $query->sortNearby($filters['sort'] ?? 'distance')->limit(50)->get();
     }
 
     /**
@@ -445,7 +634,7 @@ class FreshMarketService
      * คำนวณค่าส่งไรเดอร์จากร้าน → ตำแหน่งผู้ซื้อ (คำนวณฝั่งเซิร์ฟเวอร์เท่านั้น)
      *
      * ไรเดอร์รอบ 2: total_fee = ค่าส่งเต็ม · fee/buyer_fee = ที่ผู้ซื้อจ่าย (ร้านเลือกส่งฟรีได้)
-     * + ระยะตามถนน (distance_source, route_polyline) + โบนัสที่ร้านเติม + cod (ปิดเมื่อ rider.allow_cod = false)
+     * + ระยะตามถนน (distance_source, route_polyline) + โบนัสที่ร้านเติม + cod (ปิดเสมอ — ยกเลิกเก็บเงินปลายทาง 2026-12-17)
      *
      * ส่งยอดสินค้า ($itemsSubtotal) มาด้วย → จำกัดค่าส่งที่ร้านออก + โบนัส ไม่ให้เกินรายได้ร้าน (ยอด − GP) ของออเดอร์นั้น (C1)
      * ลดค่าส่งที่ออกให้ก่อน (ผู้ซื้อจ่ายส่วนที่เหลือ → subsidy_capped) แล้วลดโบนัส (bonus_capped)
@@ -461,7 +650,6 @@ class FreshMarketService
         $maxKm = (float) Setting::get('rider.max_distance_km', 15);
         $listing->loadMissing('seller');
         $calculator = app(DeliveryFeeCalculator::class);
-        $allowCod = $calculator->boolSetting('rider.allow_cod');
         $result = [
             'available' => false,
             'code' => null,
@@ -469,6 +657,11 @@ class FreshMarketService
             'distance_km' => null,
             'total_fee' => 0.0,
             'estimated_duration_minutes' => null,
+            // ⏱️ (2026-12-23) ช่วงเวลาที่ลูกค้าจะได้ของ (นาที) = เตรียมของ + ไรเดอร์ไปร้าน + วิ่งส่ง
+            'prep_minutes' => null,
+            'rider_to_shop_minutes' => null,
+            'eta_min_minutes' => null,
+            'eta_max_minutes' => null,
             'max_distance_km' => $maxKm,
             // ===== ไรเดอร์รอบ 2 (คีย์เดียวกับ rider ของตะกร้าร้านค้า) =====
             'fee' => 0.0,
@@ -484,9 +677,10 @@ class FreshMarketService
             'free_delivery' => DeliveryFeeCalculator::storeFreeDelivery($listing->seller),
             'subsidy_capped' => false,
             'bonus_capped' => false,
+            // 🚫 (2026-12-17) ยกเลิกเก็บเงินปลายทาง — คงคีย์ไว้ให้แอปรุ่นเก่า (available = false เสมอ)
             'cod' => [
                 'available' => false,
-                'reason' => $allowCod ? 'เก็บเงินปลายทางใช้ได้เมื่อส่งด้วยไรเดอร์' : \App\Services\Shop\ShopCartService::COD_PREPAID_REASON,
+                'reason' => PaymentMethod::COD_DISABLED_MESSAGE,
             ],
         ];
 
@@ -502,7 +696,7 @@ class FreshMarketService
 
         // ร้านปิดอยู่ (รวมร้านเคลื่อนที่ที่ยังไม่ได้เปิดร้านวันนี้) → ยังไม่รู้จุดรับของ และสั่งไม่ได้
         if ($seller && ! $seller->isOpenNow()) {
-            return array_merge($result, ['code' => 'SHOP_CLOSED', 'message' => 'ร้าน'.FreshMarketSeller::CLOSED_MESSAGE]);
+            return array_merge($result, ['code' => 'SHOP_CLOSED', 'message' => 'ร้าน'.($seller->closedMessage() ?? FreshMarketSeller::CLOSED_MESSAGE)]);
         }
 
         // จุดรับของ: ร้านเคลื่อนที่ = ตำแหน่งที่เปิดร้านตอนนี้ / ร้านประจำ = พิกัดร้าน / ไม่มีทั้งคู่ = พิกัดสินค้า
@@ -538,6 +732,9 @@ class FreshMarketService
         $result['distance_km'] = $distance;
         $result['total_fee'] = round((float) ($quote['total_fee'] ?? 0), 2);
         $result['estimated_duration_minutes'] = isset($quote['estimated_duration_minutes']) ? (int) $quote['estimated_duration_minutes'] : null;
+        foreach (['prep_minutes', 'rider_to_shop_minutes', 'eta_min_minutes', 'eta_max_minutes'] as $etaKey) {
+            $result[$etaKey] = isset($quote[$etaKey]) ? (int) $quote[$etaKey] : null;
+        }
         $result = array_merge($result, $this->riderQuoteFields($quote));
 
         $outOfArea = array_key_exists('within_service_area', $quote)
@@ -552,13 +749,6 @@ class FreshMarketService
         }
 
         $result['available'] = true;
-
-        // เก็บเงินปลายทางกับไรเดอร์: ปิดเมื่อ rider.allow_cod = false (ต้องจ่ายก่อน) หรือตลาดสดปิด COD
-        if ($allowCod && $this->settings()->cod_enabled) {
-            $result['cod'] = ['available' => true, 'reason' => null];
-        } elseif ($allowCod) {
-            $result['cod'] = ['available' => false, 'reason' => 'ขณะนี้ปิดรับเก็บเงินปลายทาง'];
-        }
 
         return $result;
     }
@@ -589,7 +779,7 @@ class FreshMarketService
     }
 
     /**
-     * รายได้สุทธิที่ร้านตลาดสดคาดว่าจะได้ = ยอดสินค้า − GP (อัตราปัจจุบัน) — ฐานของเพดานต้นทุนไรเดอร์ (C1)
+     * รายได้สุทธิที่ร้านตลาดไทยพร้อมคาดว่าจะได้ = ยอดสินค้า − GP (อัตราปัจจุบัน) — ฐานของเพดานต้นทุนไรเดอร์ (C1)
      *
      * สูตรเดียวกับ seller_earning ตอนสร้างออเดอร์ (แคชแบ็ค/ค่าแนะนำจ่ายจาก GP ไม่หักร้าน)
      */
@@ -599,45 +789,47 @@ class FreshMarketService
     }
 
     /**
-     * รายได้สุทธิที่ร้านคาดว่าจะได้จากหลายบรรทัด — GP ต่อบรรทัดตามอัตราของสินค้าแต่ละตัว (รอบแก้ 2 B10)
+     * รายได้สุทธิที่ร้านคาดว่าจะได้จากหลายบรรทัด (ส่งไรเดอร์) — ใช้เป็นเพดานค่าส่งที่ร้านออก/โบนัส
      *
-     * สูตรเดียวกับ createOrderFromItems ทุกขั้น (ปัดเศษ GP ต่อบรรทัด → รวม → ยอดสินค้ารวม − GP รวม)
-     * → เพดานค่าส่งที่ร้านออก/โบนัสในใบเสนอราคาตะกร้า = ตัวเลขที่ล็อกบนออเดอร์จริง
+     * GP บวกบนราคาร้าน (2026-12-19) → ร้านได้ = ยอดราคาร้านของบรรทัด (store_line_total จาก resolveLine)
+     * บรรทัดที่ไม่มี store_line_total (ส่งมาแค่ยอดออนไลน์) → ถอด GP ออก: ยอดออนไลน์ ÷ (1 + GP%) ปัดสตางค์
+     * → ตัวเลขเดียวกับ seller_earning ที่ createOrderFromItems ล็อกบนออเดอร์
      *
-     * @param  iterable<array{listing: FreshMarketListing, line_total: float|int|string}>  $lines
+     * @param  iterable<array{listing: FreshMarketListing, line_total: float|int|string, store_line_total?: float|int|string}>  $lines
      */
     public function expectedSellerNetForLines(iterable $lines): float
     {
         $rates = [];
-        $total = 0.0;
-        $gp = 0.0;
+        $net = 0.0;
+        $engine = app(PricingEngine::class);
 
         foreach ($lines as $line) {
             /** @var FreshMarketListing $listing */
             $listing = $line['listing'];
+
+            if (isset($line['store_line_total']) && is_numeric($line['store_line_total'])) {
+                $net += max(0.0, round((float) $line['store_line_total'], 2));
+
+                continue;
+            }
+
             $lineTotal = max(0.0, (float) $line['line_total']);
             $rate = $rates[$listing->id] ??= $this->gpRateFor($listing);
-
-            $total += $lineTotal;
-            $gp += round($lineTotal * $rate / 100, 2);
+            $net += $engine->storePriceFromOnline($lineTotal, $rate);
         }
 
-        return round(max(0.0, round($total, 2) - round($gp, 2)), 2);
+        return round(max(0.0, $net), 2);
     }
 
     /**
-     * วิธีชำระเริ่มต้นตามวิธีรับของ (ช่องทางที่ไม่ได้ให้ผู้ซื้อเลือก เช่น LINE ใช้ cod เป็นค่าเริ่มต้น)
+     * วิธีชำระเริ่มต้นเมื่อผู้ซื้อไม่ได้เลือก (เช่น LINE / ฟอร์มเว็บรุ่นเก่า)
      *
-     * ไรเดอร์รอบ 2 (state-review F5): ส่งด้วยไรเดอร์ต้องจ่ายก่อนเมื่อ rider.allow_cod = false
-     * → ค่าเริ่มต้นเป็น wallet (เงินพักไว้จนส่งมอบ) ไม่ใช่ cod ที่สั่งไม่ผ่านอยู่แล้ว
+     * 🚫 (2026-12-17) ยกเลิกเก็บเงินปลายทางทุกช่องทาง → ค่าเริ่มต้นเป็น wallet เสมอ ไม่ว่ารับเองหรือส่งด้วยไรเดอร์
+     *    (ช่องทางเก่าที่ยังส่ง 'cod' มาเป็นค่าเริ่มต้นก็ได้ wallet — ผู้ซื้อต้องเติมเงินเข้ากระเป๋าก่อนสั่ง)
      */
     public function defaultPaymentFor(string $deliveryType, ?string $preferredDefault): ?string
     {
-        if ($deliveryType === 'rider' && ! app(DeliveryFeeCalculator::class)->boolSetting('rider.allow_cod')) {
-            return 'wallet';
-        }
-
-        return $preferredDefault;
+        return 'wallet';
     }
 
     // ╔══════════════════════════════════════════╗
@@ -647,7 +839,9 @@ class FreshMarketService
     /**
      * วิธีชำระเงินที่เปิดอยู่
      *
-     * @return array<int, string> wallet | cod
+     * 🚫 (2026-12-17) ไม่มีเก็บเงินปลายทางแล้ว — ไม่อ่าน fresh_market cod_enabled อีก (คอลัมน์คงไว้เฉย ๆ)
+     *
+     * @return array<int, string> wallet
      */
     public function availablePaymentMethods(): array
     {
@@ -655,10 +849,6 @@ class FreshMarketService
 
         if ($this->settings()->escrow_enabled) {
             $methods[] = 'wallet';
-        }
-
-        if ($this->settings()->cod_enabled) {
-            $methods[] = 'cod';
         }
 
         return $methods;
@@ -674,10 +864,15 @@ class FreshMarketService
      */
     public function resolvePaymentMethod(?string $requested, ?string $preferredDefault = null): string
     {
+        // 🚫 (2026-12-17) ปฏิเสธเก็บเงินปลายทางชัด ๆ ก่อนเช็คอื่น — ให้ผู้ซื้อรู้ว่าต้องเติมเงินเข้ากระเป๋า
+        if ($requested !== null && PaymentMethod::isCod($requested)) {
+            throw FreshMarketException::make('COD_NOT_AVAILABLE', PaymentMethod::COD_DISABLED_MESSAGE, 422);
+        }
+
         $available = $this->availablePaymentMethods();
 
         if (empty($available)) {
-            throw FreshMarketException::make('PAYMENT_METHOD_DISABLED', 'ขณะนี้ตลาดสดยังไม่เปิดรับชำระเงิน', 422);
+            throw FreshMarketException::make('PAYMENT_METHOD_DISABLED', 'ขณะนี้ตลาดไทยพร้อมยังไม่เปิดรับชำระเงิน', 422);
         }
 
         $requested = $requested === 'escrow' ? 'wallet' : $requested;
@@ -689,7 +884,7 @@ class FreshMarketService
         if ($requested === 'transfer') {
             throw FreshMarketException::make(
                 'PAYMENT_METHOD_DISABLED',
-                'ยังไม่รองรับการโอนเงิน กรุณาเลือกชำระผ่าน Wallet หรือเก็บเงินปลายทาง',
+                'ยังไม่รองรับการโอนเงิน กรุณาเติมเงินเข้ากระเป๋าแล้วชำระผ่าน Wallet',
                 422
             );
         }
@@ -707,10 +902,12 @@ class FreshMarketService
      * @param  array  $data  quantity, option_ids (ตัวเลือกที่เลือก), item_note, delivery_type (pickup|rider),
      *                       payment_method (wallet|cod|null), default_payment_method, buyer_latitude, buyer_longitude,
      *                       delivery_address, delivery_notes, channel
+     * @param  float|null  $maxGrandTotal  ยอดสูงสุดที่ผู้ซื้อเห็นตอนกดยืนยัน (สินค้า + ค่าส่ง) — เกิน = 409 PRICE_CHANGED
+     *                                     ไม่สร้างออเดอร์ ไม่ตัดเงิน (null = ไม่ตรวจ เช่น LINE ที่ยังไม่มีหน้ายืนยันยอด)
      *
      * @throws FreshMarketException
      */
-    public function createOrder(User $buyer, FreshMarketListing $listing, array $data): FreshMarketOrder
+    public function createOrder(User $buyer, FreshMarketListing $listing, array $data, ?float $maxGrandTotal = null): FreshMarketOrder
     {
         $quantity = (int) ($data['quantity'] ?? 1);
 
@@ -730,7 +927,7 @@ class FreshMarketService
             'quantity' => $quantity,
             'option_ids' => $hasOptions ? $data['option_ids'] : [],
             'note' => $data['item_note'] ?? null,
-        ]], $data);
+        ]], $data, $maxGrandTotal);
     }
 
     /**
@@ -741,10 +938,40 @@ class FreshMarketService
      * @param  array  $data  delivery_type, payment_method, default_payment_method, buyer_latitude, buyer_longitude,
      *                       delivery_address, delivery_notes, channel, apply_default_options (bool),
      *                       cart_item_ids (รายการตะกร้าที่ต้องลบเมื่อสั่งสำเร็จ — lock + ตรวจครบในธุรกรรมเดียวกัน)
+     * @param  float|null  $maxGrandTotal  ยอดสูงสุดที่ผู้ซื้อยอมจ่าย (สินค้า + ค่าส่ง) — เกิน = PRICE_CHANGED ไม่สร้างออเดอร์
+     *                                     (ใช้กับการจ่ายล่วงหน้าด้วยเหรียญ TPIX: ราคาขึ้นระหว่างโอน ต้องไม่หักเงินเดิมในกระเป๋าเพิ่ม)
+     *                                     ❗ ห้ามรับค่าจาก input ผู้ใช้ — โค้ดฝั่งเซิร์ฟเวอร์ส่งเองเท่านั้น
      *
      * @throws FreshMarketException
      */
-    public function createOrderFromItems(User $buyer, int $sellerId, array $items, array $data): FreshMarketOrder
+    public function createOrderFromItems(User $buyer, int $sellerId, array $items, array $data, ?float $maxGrandTotal = null): FreshMarketOrder
+    {
+        return $this->buildOrderFromItems($buyer, $sellerId, $items, $data, false, $maxGrandTotal);
+    }
+
+    /**
+     * คำนวณยอดของคำสั่งซื้อแบบเดียวกับตอนสั่งจริง โดยไม่สร้างออเดอร์ (ไม่ตัดสต็อก ไม่หักเงิน ไม่แจ้งร้าน)
+     *
+     * ผ่านด่านเดียวกันทั้งหมด: ร้านเปิด · สต็อก · ตัวเลือก · ค่าส่งไรเดอร์ (จำกัดเพดานร้านแล้ว) · กติกา COD
+     * ใช้ออกยอดเหรียญ TPIX ก่อนจ่าย — ยอดที่ได้ตรงกับยอดที่ createOrderFromItems จะเก็บจริง
+     *
+     * @return array{total_amount: float, delivery_fee: float, grand_total: float, lines: int, seller_id: int, shop_name: string, payment_method: string}
+     *
+     * @throws FreshMarketException
+     */
+    public function previewOrderFromItems(User $buyer, int $sellerId, array $items, array $data): array
+    {
+        return $this->buildOrderFromItems($buyer, $sellerId, $items, $data, true, null);
+    }
+
+    /**
+     * ตัวสร้างออเดอร์จริง ($preview = true → คืนยอดก่อนเขียนข้อมูลใด ๆ)
+     *
+     * @return FreshMarketOrder|array<string, mixed>
+     *
+     * @throws FreshMarketException
+     */
+    protected function buildOrderFromItems(User $buyer, int $sellerId, array $items, array $data, bool $preview, ?float $maxGrandTotal): FreshMarketOrder|array
     {
         $lines = $this->normalizeOrderLines($items);
 
@@ -754,7 +981,7 @@ class FreshMarketService
             throw FreshMarketException::make('INVALID_DELIVERY_TYPE', 'รองรับเฉพาะรับเองหรือส่งด้วยไรเดอร์', 422);
         }
 
-        // ไรเดอร์รอบ 2 (F5): ช่องทางที่ตั้งค่าเริ่มต้นเป็น cod (LINE/เว็บ) + ส่งด้วยไรเดอร์ → ใช้ wallet แทน (ต้องจ่ายก่อน)
+        // 🚫 (2026-12-17) ไม่มีเก็บเงินปลายทาง — ไม่ได้เลือกวิธีจ่ายมา = wallet เสมอ · ส่ง cod มา = ปฏิเสธ
         $paymentMethod = $this->resolvePaymentMethod(
             $data['payment_method'] ?? null,
             $this->defaultPaymentFor($deliveryType, $data['default_payment_method'] ?? null)
@@ -766,14 +993,19 @@ class FreshMarketService
             throw FreshMarketException::make('LISTING_UNAVAILABLE', 'ร้านนี้ไม่พร้อมรับออเดอร์ในขณะนี้', 409);
         }
 
-        // ร้านปิดอยู่ (กดปิดร้าน / เลยเวลาปิด / ร้านเคลื่อนที่ยังไม่เปิดวันนี้) → เห็นร้านได้แต่สั่งไม่ได้
+        // ร้านปิดอยู่ (กดปิดร้าน / เลยเวลาปิด / นอกเวลาเปิดที่ตั้งไว้ / ร้านเคลื่อนที่ยังไม่เปิดวันนี้) → เห็นร้านได้แต่สั่งไม่ได้
         if (! $seller->isOpenNow()) {
-            throw FreshMarketException::make('SHOP_CLOSED', 'ร้าน'.FreshMarketSeller::CLOSED_MESSAGE, 409);
+            throw FreshMarketException::make('SHOP_CLOSED', 'ร้าน'.($seller->closedMessage() ?? FreshMarketSeller::CLOSED_MESSAGE), 409);
         }
 
         // ห้ามซื้อสินค้าร้านตัวเอง (กันปั่น escrow/แคชแบ็ค)
         if ((int) $seller->user_id === (int) $buyer->id) {
             throw FreshMarketException::make('SELF_PURCHASE', 'ไม่สามารถสั่งซื้อสินค้าของร้านตัวเองได้', 403);
+        }
+
+        // 🚩 (2026-12-19) ผู้ซื้อ/ร้านถูกแบนบทบาท หรือบล็อกกันอยู่ → สั่งไม่ได้ (รวมโหมด preview)
+        if ($partyReason = app(\App\Services\Moderation\PartyModerationService::class)->orderBlockReason((int) $buyer->id, (int) $seller->user_id)) {
+            throw FreshMarketException::make('PARTY_BLOCKED', $partyReason, 403);
         }
 
         // รายการแรกใช้เป็นจุดรับของสำรอง (ร้านที่ยังไม่ปักหมุด) และคอลัมน์เดิมของออเดอร์
@@ -789,17 +1021,8 @@ class FreshMarketService
 
         $listing->setRelation('seller', $seller);
 
-        // ร้านค้างค่า GP เกินเพดาน → ไม่รับเก็บเงินปลายทางชั่วคราว (จ่ายผ่าน wallet แล้วระบบหักหนี้ให้อัตโนมัติ)
-        if ($paymentMethod === 'cod'
-            && $seller->outstandingGpDebt() > (float) Setting::get('fresh_market.max_seller_gp_debt', 500)) {
-            throw FreshMarketException::make('PAYMENT_METHOD_DISABLED', 'ร้านนี้รับเฉพาะชำระผ่าน Wallet ชั่วคราว', 422);
-        }
-
-        // ไรเดอร์รอบ 2: ส่งด้วยไรเดอร์ต้องจ่ายก่อน (เงินพักไว้จนส่งมอบ) เว้นแต่แอดมินเปิด rider.allow_cod
-        if ($paymentMethod === 'cod' && $deliveryType === 'rider'
-            && ! app(DeliveryFeeCalculator::class)->boolSetting('rider.allow_cod')) {
-            throw FreshMarketException::make('COD_NOT_AVAILABLE', 'ส่งด้วยไรเดอร์ต้องชำระก่อน เงินพักไว้ปลอดภัยจนคุณได้รับของ', 422);
-        }
+        // 🚫 (2026-12-17) ไม่มีเก็บเงินปลายทาง: ด่านเดียวคือ resolvePaymentMethod ด้านบน (ปฏิเสธ cod ทุกกรณี)
+        //    โค้ด cod ด้านล่างคงไว้เพื่อความเข้ากันได้กับออเดอร์เก่า — ไม่มีทางมาถึงจากคำขอจริงแล้ว
 
         $deliveryFee = 0.0;
         $distance = null;
@@ -842,11 +1065,12 @@ class FreshMarketService
             ];
         }
 
-        $data['preferred_rider_id'] = $this->preferredRiderFor($buyer, $data, $deliveryType); // ไรเดอร์รอบ 2: ล็อกเรียกไรเดอร์
+        $data['preferred_rider_id'] = $this->preferredRiderFor($buyer, $data, $deliveryType, $seller); // ไรเดอร์รอบ 2: ล็อกเรียกไรเดอร์ (2026-12-20: ต้องว่างกับร้านนี้ตอนนี้)
 
         $order = DB::transaction(function () use (
             $buyer, $seller, $lines, $deliveryType, $paymentMethod,
-            $deliveryFee, $distance, $buyerLat, $buyerLng, $address, $data, $riderPricing, $riderQuote
+            $deliveryFee, $distance, $buyerLat, $buyerLng, $address, $data, $riderPricing, $riderQuote,
+            $preview, $maxGrandTotal
         ) {
             // ตะกร้า: lock + ตรวจว่ารายการยังอยู่ครบ (กดชำระซ้ำ/สองแท็บพร้อมกัน → ครั้งที่สองไม่มีของในตะกร้าแล้ว)
             $cartItemIds = FreshMarketCartItem::normalizeOptionIds($data['cart_item_ids'] ?? []);
@@ -903,6 +1127,10 @@ class FreshMarketService
             }
 
             // ราคาต่อบรรทัด = ราคาสินค้า + ตัวเลือก (ตรวจกติกาตัวเลือกทุกบรรทัด) → GP + แคชแบ็คต่อบรรทัด
+            // 🧭 (2026-12-19) ส่งไรเดอร์ = ราคาออนไลน์ (ราคาร้าน + GP) · รับเอง = ราคาร้าน GP 0 · ตลาดไทยพร้อมไม่มี VAT
+            //    GP ของบรรทัด = ยอดออนไลน์ − ยอดราคาร้าน → ร้านได้ยอดราคาร้านเต็มทุกสตางค์
+            //    ราคาอ่านจากแถวที่ lock แล้วตอนนี้ → ร้านแก้ราคาภายหลัง ออเดอร์นี้ไม่เปลี่ยน (snapshot บนรายการออเดอร์)
+            $channel = self::channelForDelivery($deliveryType);
             $optionService = app(FreshMarketOptionService::class);
             $resolved = [];
             $gpRates = [];
@@ -912,16 +1140,18 @@ class FreshMarketService
 
             foreach ($lines as $line) {
                 $locked = $lockedListings->get($line['listing_id']);
+                $rate = $gpRates[$locked->id] ??= ($channel === PricingEngine::CHANNEL_ONLINE ? $this->gpRateFor($locked) : 0.0);
                 $priced = $optionService->resolveLine(
                     $locked,
                     $line['option_ids'],
                     $line['quantity'],
                     $line['note'],
-                    (bool) ($data['apply_default_options'] ?? false)
+                    (bool) ($data['apply_default_options'] ?? false),
+                    $channel,
+                    $rate
                 );
 
-                $rate = $gpRates[$locked->id] ??= $this->gpRateFor($locked);
-                $lineGp = round($priced['line_total'] * $rate / 100, 2);
+                $lineGp = round(max(0.0, $priced['line_total'] - $priced['store_line_total']), 2);
                 $lineCashback = $this->computeCashback($locked, $line['quantity'], $priced['line_total'], $lineGp);
 
                 $resolved[] = $priced + [
@@ -952,29 +1182,35 @@ class FreshMarketService
                 ];
             }
 
-            // COD ส่งด้วยไรเดอร์: ยอดที่ไรเดอร์ต้องเก็บต้องไม่เกินวงเงิน COD ต่องาน
-            // (ตรวจตั้งแต่ตอนสั่ง — ไม่งั้นร้านเตรียมของเสร็จแล้วเรียกไรเดอร์ไม่ได้ ออเดอร์ค้างที่ READY)
-            if ($paymentMethod === 'cod' && $deliveryType === 'rider') {
-                $codLimit = app(DeliveryFeeCalculator::class)->maxCodAmount();
-                $codTotal = round($totalAmount + $deliveryFee, 2);
-
-                if ($codTotal > $codLimit) {
-                    throw FreshMarketException::make(
-                        'COD_NOT_AVAILABLE',
-                        $codLimit > 0
-                            ? 'ยอดรวม '.number_format($codTotal, 2).' บาท เกินวงเงินเก็บเงินปลายทาง '.number_format($codLimit, 2).' บาท กรุณาชำระผ่าน Wallet หรือลดจำนวนสินค้า'
-                            : 'ขณะนี้ปิดรับเก็บเงินปลายทางสำหรับการส่งด้วยไรเดอร์ กรุณาชำระผ่าน Wallet',
-                        422
-                    );
-                }
-            }
-
             // อัตรา GP ของออเดอร์: ทุกรายการอัตราเดียวกัน = อัตรานั้น, ต่างกัน = อัตราเฉลี่ยถ่วงน้ำหนัก
             $distinctRates = array_values(array_unique(array_map(fn ($r) => (string) $r, $gpRates)));
             $gpRate = count($distinctRates) === 1
                 ? (float) $distinctRates[0]
                 : ($totalAmount > 0 ? round($platformFee / $totalAmount * 100, 2) : 0.0);
             $sellerEarning = round($totalAmount - $platformFee, 2);
+            $grandTotal = round($totalAmount + $deliveryFee, 2);
+
+            // ดูยอดอย่างเดียว → คืนก่อนเขียนข้อมูลใด ๆ (ถึงตรงนี้มีแค่ล็อกแถว ธุรกรรมจบแบบไม่มีอะไรเปลี่ยน)
+            if ($preview) {
+                return [
+                    'total_amount' => $totalAmount,
+                    'delivery_fee' => round($deliveryFee, 2),
+                    'grand_total' => $grandTotal,
+                    'lines' => count($resolved),
+                    'seller_id' => (int) $seller->id,
+                    'shop_name' => (string) $seller->shop_name,
+                    'payment_method' => $paymentMethod,
+                ];
+            }
+
+            // ยอดจริงเกินยอดที่ผู้ซื้อจ่ายล่วงหน้าไว้ (ราคา/ค่าส่งเปลี่ยนระหว่างโอน) → ไม่สั่ง ไม่หักเงินส่วนเกินจากกระเป๋า
+            if ($maxGrandTotal !== null && $grandTotal > round($maxGrandTotal, 2)) {
+                throw FreshMarketException::make(
+                    'PRICE_CHANGED',
+                    'ยอดสั่งซื้อเปลี่ยนเป็น ฿'.number_format($grandTotal, 2).' (เดิม ฿'.number_format($maxGrandTotal, 2).') ระหว่างรอชำระ',
+                    409
+                );
+            }
 
             // คอลัมน์เดิม listing_id/quantity/unit_price = รายการแรก (หน้าเก่ายังแสดงได้) · total_amount = ยอดสินค้ารวมทุกรายการ
             $order = new FreshMarketOrder([
@@ -1017,6 +1253,7 @@ class FreshMarketService
                 ],
             ]);
             $order->preferred_rider_id = $data['preferred_rider_id']; // ไรเดอร์รอบ 2: ล็อกเรียกไรเดอร์ (ตรวจสิทธิ์แล้ว)
+            app(\App\Services\Rider\CustomerRiderLockService::class)->stampCheckoutLock($order, (int) $buyer->id); // 💛 ใครล็อก + เมื่อไร
             $order->client_app_build = \App\Support\Rider\ClientAppBuild::normalize($data['client_app_build'] ?? null); // ไรเดอร์รอบ 2: build แอปที่สั่ง (ตัดสินการสแกนส่งมอบ)
             $order->save();
 
@@ -1074,6 +1311,10 @@ class FreshMarketService
             return $order;
         });
 
+        if ($preview) {
+            return $order; // ยอดที่คำนวณได้ (array)
+        }
+
         Log::info('FreshMarket: สร้าง order สำเร็จ', [
             'order_id' => $order->id,
             'order_number' => $order->order_number,
@@ -1094,11 +1335,11 @@ class FreshMarketService
      *
      * @throws FreshMarketException
      */
-    protected function preferredRiderFor(User $buyer, array $data, string $deliveryType): ?int
+    protected function preferredRiderFor(User $buyer, array $data, string $deliveryType, ?FreshMarketSeller $seller = null): ?int
     {
         try {
             return app(\App\Services\Rider\RiderSocialService::class)
-                ->resolveCheckoutLock($buyer, $data['preferred_rider_id'] ?? null, $deliveryType === 'rider');
+                ->resolveCheckoutLock($buyer, $data['preferred_rider_id'] ?? null, $deliveryType === 'rider', $seller);
         } catch (\App\Exceptions\RiderSocialException $e) {
             throw FreshMarketException::make($e->errorCode, $e->getMessage(), $e->httpStatus);
         }
@@ -1177,7 +1418,7 @@ class FreshMarketService
         $this->wallets->deductForService(
             $wallet,
             $amount,
-            'ชำระค่าสินค้าตลาดสด #'.$order->order_number,
+            'ชำระค่าสินค้าตลาดไทยพร้อม #'.$order->order_number,
             self::REF_PAYMENT,
             $order->id,
             ['order_number' => $order->order_number, 'items' => $order->riderItemsSummary()]
@@ -1218,7 +1459,7 @@ class FreshMarketService
      *
      * @param  string  $action  accept|prepare|ready|handover|confirm|complete|cancel (deliver = handover)
      * @param  string  $role  buyer|seller|admin|system
-     * @param  array  $payload  reason (ยกเลิก)
+     * @param  array  $payload  reason, reason_code (ยกเลิก) · channel = web | app | line (ผู้เรียกใส่เอง ไม่รับจากผู้ใช้)
      *
      * @throws FreshMarketException
      */
@@ -1230,9 +1471,50 @@ class FreshMarketService
             throw FreshMarketException::make('FORBIDDEN', 'ไม่มีสิทธิ์ทำรายการนี้', 403);
         }
 
+        // 🛵 (2026-12-20) ร้านตลาดไทยพร้อมเลือกวิธีเรียกไรเดอร์เองได้เหมือนร้านค้า (rider_pick = nearby | rider + pick_rider_id)
+        //   ลูกค้าล็อกไรเดอร์ที่ว่างอยู่ไว้แล้ว → ร้านเลือกไรเดอร์คนอื่นไม่ได้ (CUSTOMER_RIDER_LOCKED) — ตรวจก่อนบันทึกโบนัส/น้ำหนัก และก่อนเปลี่ยนสถานะ (ถูกปฏิเสธ = ออเดอร์ไม่เปลี่ยน)
+        $riderOptions = [];
+        if ($role === 'seller' && in_array($action, ['ready', 'call_rider'], true) && $order->delivery_type === 'rider') {
+            $riderOptions = \App\Services\Shop\SellerOrderService::riderPickOptions($payload, (int) ($actor?->id ?? 0));
+            if ($riderOptions !== []) {
+                $this->wrapRiderError(fn () => app(\App\Services\Rider\CustomerRiderLockService::class)->assertShopPickAllowed($order, $riderOptions));
+            }
+        }
+
+        // ขนาดของ + โบนัสร้าน (2026-12-16): ร้านเลือกตอนกด "พร้อมส่ง" (ก่อนสร้างงานไรเดอร์) — กดซ้ำหลังพร้อมแล้วไม่แก้ค่า
+        //   เฉพาะเมื่อกดพร้อมส่งได้จริงจากสถานะนี้ (ไม่ให้โบนัสค้างบนออเดอร์ที่เปลี่ยนสถานะไม่ได้)
+        //   (2026-12-25) เรียกไรเดอร์ก่อนของเสร็จ (call_rider ระหว่างทำ) = สร้างงานครั้งแรกเหมือนกัน จึงใช้กติกาเดียวกัน
+        if ($role === 'seller' && $order->delivery_type === 'rider'
+            && (($action === 'ready' && ! $order->rider_job_id) || ($action === 'call_rider' && $order->sellerCanCallRiderEarly()))
+            && in_array($order->order_status, FreshMarketOrder::ACTIONS['ready']['from']['seller'], true)) {
+            [$size, $bonus] = RiderSenderBoostService::inputFrom($payload);
+            // ⚖️ (2026-12-20) ของหนัก → โบนัสต้องไม่ต่ำกว่าค่าของหนัก (น้ำหนักจากหน่วยขาย/ที่ร้านกรอก package_weight_kg)
+            $weight = RiderSenderBoostService::weightFrom($payload);
+            $this->wrapRiderError(fn () => app(RiderSenderBoostService::class)->prepareSource($order, $size, $bonus, $weight));
+        }
+
+        // ⏱️ (2026-12-25) ร้านกดรับพร้อมบอกเวลา (prep_minutes) = เริ่มทำเลยในการกดครั้งเดียว
+        if ($action === 'accept' && $role === 'seller' && ($prepMinutes = $this->prepMinutesFrom($payload)) !== null) {
+            return $this->acceptWithPrepTime($order, $prepMinutes, $actor);
+        }
+
         return match ($action) {
-            'accept', 'prepare', 'ready', 'handover' => $this->stepTransition($order, $action, $role, $actor),
-            'cancel' => $this->cancelOrder($order, (string) ($payload['reason'] ?? ''), $role, $actor),
+            'extend_prep' => $role === 'seller'
+                ? $this->extendPrepTime($order, $this->prepMinutesFrom($payload) ?? self::PREP_EXTEND_DEFAULT, $actor)
+                : throw FreshMarketException::make('FORBIDDEN', 'เฉพาะร้านที่เพิ่มเวลาทำได้', 403),
+            'ready' => $this->stepTransition($order, $action, $role, $actor, $riderOptions),
+            'accept', 'prepare', 'handover' => $this->stepTransition($order, $action, $role, $actor),
+            'boost_rider' => $role === 'seller'
+                ? $this->boostRider($order, $actor, $payload)
+                : throw FreshMarketException::make('FORBIDDEN', 'เฉพาะร้านผู้ส่งที่เพิ่มโบนัสได้', 403),
+            // ร้านเรียกไรเดอร์ใหม่เอง (2026-12-18): ออเดอร์พร้อมส่งที่เรียกไรเดอร์ไม่สำเร็จ / งานถูกยกเลิกก่อนรับของ
+            'call_rider' => $role === 'seller'
+                ? $this->redispatchRider($order, $actor, 'seller', $riderOptions)
+                : throw FreshMarketException::make('FORBIDDEN', 'เฉพาะร้านผู้ส่งที่เรียกไรเดอร์ใหม่จากเมนูนี้ได้', 403),
+            'cancel' => $this->cancelOrder($order, (string) ($payload['reason'] ?? ''), $role, $actor, [
+                'reason_code' => $payload['reason_code'] ?? null,
+                'channel' => $payload['channel'] ?? null,
+            ]),
             // ยืนยันรับของ = ผู้ซื้อเท่านั้น / ปิดออเดอร์แทน = แอดมินหรือระบบเท่านั้น
             'confirm' => $role === 'buyer'
                 ? $this->completeOrder($order, 'buyer', $actor)
@@ -1242,6 +1524,279 @@ class FreshMarketService
                 : throw FreshMarketException::make('FORBIDDEN', 'ไม่มีสิทธิ์ปิดออเดอร์', 403),
             default => throw FreshMarketException::make('INVALID_ACTION', 'ไม่รู้จักคำสั่งนี้', 422),
         };
+    }
+
+    /**
+     * เวลาทำที่ร้านส่งมา (นาที) — ไม่ส่ง/ไม่ใช่ตัวเลข = null (กดรับแบบเดิม)
+     *
+     * ไม่เกินเวลาที่ผู้ซื้อเริ่มยกเลิกเองได้ (กติกาตัดเวลา 2026-10-13) — ร้านบอกเวลาเกินนั้นไม่มีความหมายกับผู้ซื้อ
+     */
+    private function prepMinutesFrom(array $payload): ?int
+    {
+        $minutes = $payload['prep_minutes'] ?? null;
+
+        return is_numeric($minutes)
+            ? min(app(MarketTimeouts::class)->prepBuyerCancelMinutes(), max(1, (int) $minutes))
+            : null;
+    }
+
+    /**
+     * ⏱️ ร้านรับออเดอร์พร้อมบอกเวลาทำ (2026-12-25): กดครั้งเดียว = รับ + เริ่มทำ + ตั้งเวลาเรียกไรเดอร์ล่วงหน้า
+     *
+     * - ไรเดอร์ถูกเรียกก่อนของเสร็จ fresh_market.rider_call_lead_minutes (10) นาที ให้มาถึงพอดี (dispatchDueRiders)
+     *   เวลาทำสั้นกว่านั้น = เรียกทันที · ร้านกด "พร้อม" ก่อนถึงเวลา = เรียกตอนนั้นเหมือนเดิม
+     * - กดซ้ำ (แตะรัว / ปุ่มบนแจ้งเตือน / แอปส่งซ้ำหลังเน็ตกลับมา / อีกเครื่องกดไปแล้ว) = ไม่ทำซ้ำ เวลาเดิมอยู่ครบ
+     * - ออเดอร์ที่รับไปแล้วแบบไม่บอกเวลา (เว็บ/LINE) = บอกเวลาเพิ่มทีหลังได้
+     *
+     * @throws FreshMarketException
+     */
+    public function acceptWithPrepTime(FreshMarketOrder $order, int $minutes, ?User $actor = null): FreshMarketOrder
+    {
+        $this->assertSellerCanOperate($order);
+
+        $dispatchOnAccept = (bool) Setting::get('fresh_market.rider_dispatch_on_accept', false);
+
+        [$locked, $wasPending, $callNow] = DB::transaction(function () use ($order, $minutes, $actor, $dispatchOnAccept) {
+            $locked = $this->lockOrder($order);
+            $from = $locked->order_status;
+            $inKitchen = in_array($from, [FreshMarketOrder::STATUS_ACCEPTED, FreshMarketOrder::STATUS_PREPARING], true);
+
+            if ($inKitchen && $locked->prep_due_at !== null) {
+                return [$locked, false, false];
+            }
+
+            if (! $inKitchen) {
+                $this->assertCanTransition($locked, 'accept', 'seller');
+            }
+
+            $now = now();
+            $locked->order_status = FreshMarketOrder::STATUS_PREPARING;
+            $locked->accepted_at ??= $now;
+            $locked->preparing_at ??= $now;
+            $locked->prep_due_at = $now->copy()->addMinutes($minutes)->min($this->prepDueLimit($locked))->max($now);
+            $locked->prep_minutes = $this->prepMinutesTotal($locked);
+            $callNow = $this->scheduleRiderCall($locked, $dispatchOnAccept && ! $inKitchen);
+
+            $locked->appendHistory([
+                'action' => 'accept',
+                'from' => $from,
+                'to' => $locked->order_status,
+                'by' => 'seller',
+                'user_id' => $actor?->id,
+                'meta' => ['prep_minutes' => $locked->prep_minutes],
+            ]);
+            $locked->save();
+
+            return [$locked, ! $inKitchen, $callNow];
+        });
+
+        if ($wasPending) {
+            $this->notifier->statusChanged($locked, 'accept', 'seller');
+        }
+
+        if ($callNow) {
+            // ตั้งค่า "เรียกทันทีที่รับ" ไว้ = ทางเดิม (เรียกไม่ได้ต้องแจ้งร้าน) · ไม่งั้น = เรียกล่วงหน้าแบบเงียบ
+            $dispatchOnAccept && $wasPending ? $this->dispatchRider($locked) : $this->callRiderAhead($locked);
+        }
+
+        return $locked->fresh() ?? $locked;
+    }
+
+    /**
+     * ⏱️ ร้านขอเวลาทำเพิ่ม (2026-12-25) → เลื่อนเวลาเสร็จ + เวลาเรียกไรเดอร์ แล้วบอกผู้ซื้อกับไรเดอร์ที่รับงานไปแล้ว
+     *
+     * @throws FreshMarketException PREP_TIME_NOT_SET | PREP_TIME_LIMIT
+     */
+    public function extendPrepTime(FreshMarketOrder $order, int $minutes, ?User $actor = null): FreshMarketOrder
+    {
+        $this->assertSellerCanOperate($order);
+
+        $locked = DB::transaction(function () use ($order, $minutes, $actor) {
+            $locked = $this->lockOrder($order);
+
+            if (! $locked->isTimedPreparation()) {
+                throw FreshMarketException::make('PREP_TIME_NOT_SET', 'เพิ่มเวลาได้เฉพาะออเดอร์ที่กำลังทำและบอกเวลาไว้แล้ว', 409);
+            }
+
+            $now = now();
+            // เลยเวลาแล้ว = นับเพิ่มจากตอนนี้ (ไม่ใช่จากเวลาที่ผ่านไปแล้ว)
+            // (max() คืนตัวเดิมที่ส่งเข้าไป จึงต้อง copy หลัง max ไม่งั้น addMinutes ไปขยับ $now)
+            $due = $locked->prep_due_at->max($now)->copy()->addMinutes($minutes)->min($this->prepDueLimit($locked));
+
+            if ($due->lte($locked->prep_due_at) || $due->lte($now)) {
+                throw FreshMarketException::make(
+                    'PREP_TIME_LIMIT',
+                    'เพิ่มเวลาไม่ได้แล้ว ทำได้นานสุด '.app(MarketTimeouts::class)->prepBuyerCancelMinutes().' นาทีนับจากรับออเดอร์ หลังจากนั้นลูกค้ายกเลิกได้',
+                    409
+                );
+            }
+
+            $locked->prep_due_at = $due;
+            $locked->prep_minutes = $this->prepMinutesTotal($locked);
+
+            // เรียกไปแล้ว (null) = ไม่ตั้งใหม่ · ยังไม่ถึงเวลา = เลื่อนตาม (ถึงเวลาแล้วพอดี ตัวกวาดเรียกในรอบถัดไป)
+            if ($locked->rider_call_at !== null) {
+                $locked->rider_call_at = $due->copy()->subMinutes(app(MarketTimeouts::class)->riderCallLeadMinutes())->max($now);
+            }
+
+            $locked->appendHistory([
+                'action' => 'extend_prep',
+                'from' => $locked->order_status,
+                'to' => $locked->order_status,
+                'by' => 'seller',
+                'user_id' => $actor?->id,
+                'meta' => ['prep_minutes' => $locked->prep_minutes],
+            ]);
+            $locked->save();
+
+            return $locked;
+        });
+
+        $this->notifier->prepExtended($locked);
+
+        return $locked->fresh() ?? $locked;
+    }
+
+    /**
+     * เวลาเสร็จช้าสุดที่ร้านบอกได้ = ตอนที่ผู้ซื้อเริ่มยกเลิกเองได้
+     */
+    private function prepDueLimit(FreshMarketOrder $order): \Illuminate\Support\Carbon
+    {
+        return \Illuminate\Support\Carbon::instance($order->accepted_at ?? now())
+            ->addMinutes(app(MarketTimeouts::class)->prepBuyerCancelMinutes());
+    }
+
+    private function prepMinutesTotal(FreshMarketOrder $order): int
+    {
+        return max(1, (int) round($order->accepted_at->diffInSeconds($order->prep_due_at, true) / 60));
+    }
+
+    /**
+     * ตั้งเวลาเรียกไรเดอร์ล่วงหน้าจากเวลาเสร็จ (ยังไม่ save)
+     *
+     * @return bool true = ต้องเรียกตอนนี้เลย (เวลาทำสั้นกว่าเวลาเผื่อ หรือตั้งให้เรียกทันทีที่รับ)
+     */
+    private function scheduleRiderCall(FreshMarketOrder $order, bool $immediately): bool
+    {
+        $order->rider_call_at = null;
+
+        if ($order->delivery_type !== 'rider' || $order->rider_job_id) {
+            return false;
+        }
+
+        if ($immediately) {
+            return true;
+        }
+
+        $lead = app(MarketTimeouts::class)->riderCallLeadMinutes();
+        if ($lead <= 0) {
+            return false;
+        }
+
+        $callAt = $order->prep_due_at->copy()->subMinutes($lead);
+        if ($callAt->lte(now())) {
+            return true;
+        }
+
+        $order->rider_call_at = $callAt;
+
+        return false;
+    }
+
+    /**
+     * เรียกไรเดอร์ก่อนของเสร็จ — เรียกไม่ได้ = เงียบไว้ (ตอนร้านกด "พร้อม" ระบบเรียกอีกครั้งและแจ้งร้านตามปกติ)
+     */
+    private function callRiderAhead(FreshMarketOrder $order): ?RiderJob
+    {
+        try {
+            if (app(RiderSenderBoostService::class)->needsShopDecision($order)) {
+                Log::info('FreshMarket: ของหนัก รอร้านตั้งค่าของหนักก่อนเรียกไรเดอร์', ['order_id' => $order->id]);
+
+                return null;
+            }
+
+            return $this->dispatchRider($order, [], true);
+        } catch (\Throwable $e) {
+            Log::warning('FreshMarket: เรียกไรเดอร์ล่วงหน้าไม่สำเร็จ', ['order_id' => $order->id, 'error' => $e->getMessage()]);
+
+            return null;
+        }
+    }
+
+    /**
+     * 🛵 (2026-12-25) ถึงเวลาเรียกไรเดอร์ล่วงหน้าของออเดอร์ที่ร้านกำลังทำ (รันทุกนาที — fresh-market:sweep-orders --only=riders)
+     *
+     * จองแถวด้วยการล้าง rider_call_at ก่อนเรียก → รันซ้อน/รันซ้ำไม่เรียกสองครั้ง และเรียกไม่ได้ก็ไม่วนเรียกทุกนาที
+     *
+     * @return int จำนวนออเดอร์ที่ได้งานไรเดอร์
+     */
+    public function dispatchDueRiders(int $limit = 100): int
+    {
+        $ids = FreshMarketOrder::whereNotNull('rider_call_at')
+            ->where('rider_call_at', '<=', now())
+            ->whereIn('order_status', [FreshMarketOrder::STATUS_ACCEPTED, FreshMarketOrder::STATUS_PREPARING])
+            ->orderBy('rider_call_at')
+            ->limit($limit)
+            ->pluck('id');
+
+        $count = 0;
+        foreach ($ids as $id) {
+            $claimed = FreshMarketOrder::whereKey($id)
+                ->whereNotNull('rider_call_at')
+                ->where('rider_call_at', '<=', now()) // ร้านเพิ่งขอเวลาเพิ่ม = ยังไม่ถึงเวลา
+                ->whereIn('order_status', [FreshMarketOrder::STATUS_ACCEPTED, FreshMarketOrder::STATUS_PREPARING])
+                ->update(['rider_call_at' => null]);
+
+            $order = $claimed > 0 ? FreshMarketOrder::find($id) : null;
+            if ($order && $order->delivery_type === 'rider' && $this->callRiderAhead($order)) {
+                $count++;
+            }
+        }
+
+        return $count;
+    }
+
+    /**
+     * ร้านเพิ่มโบนัสไรเดอร์/เปลี่ยนขนาดของ ระหว่างที่งานยังรอไรเดอร์ (2026-12-16)
+     *
+     * @param  array<string, mixed>  $payload  package_size?, rider_bonus? (โบนัสรวมที่ต้องการ)
+     *
+     * @throws FreshMarketException
+     */
+    public function boostRider(FreshMarketOrder $order, ?User $actor, array $payload): FreshMarketOrder
+    {
+        if (! $actor) {
+            throw FreshMarketException::make('FORBIDDEN', 'ไม่มีสิทธิ์ทำรายการนี้', 403);
+        }
+
+        $job = $order->rider_job_id ? RiderJob::find($order->rider_job_id) : null;
+        if (! $job || ! $job->isOpen()) {
+            throw FreshMarketException::make('BOOST_NOT_ALLOWED', 'ออเดอร์นี้ยังไม่มีงานไรเดอร์ที่รอคนรับ', 409);
+        }
+
+        [$size, $bonus] = RiderSenderBoostService::inputFrom($payload);
+        $this->wrapRiderError(fn () => app(RiderSenderBoostService::class)->boost($job, $actor, $size, $bonus));
+
+        return $order->fresh() ?? $order;
+    }
+
+    /**
+     * แปลงข้อผิดพลาดของระบบไรเดอร์ → FreshMarketException (ข้อความไทยเดิม)
+     *
+     * @template T
+     *
+     * @param  callable(): T  $fn
+     * @return T
+     *
+     * @throws FreshMarketException
+     */
+    private function wrapRiderError(callable $fn): mixed
+    {
+        try {
+            return $fn();
+        } catch (\App\Exceptions\RiderJobException $e) {
+            throw FreshMarketException::make($e->errorCode, $e->getMessage(), $e->httpStatus);
+        }
     }
 
     /**
@@ -1255,8 +1810,12 @@ class FreshMarketService
     /**
      * ขั้นตอนฝั่งร้าน: รับ → เตรียม → พร้อม → (นัดรับ) ส่งมอบ
      */
-    protected function stepTransition(FreshMarketOrder $order, string $action, string $role, ?User $actor): FreshMarketOrder
+    protected function stepTransition(FreshMarketOrder $order, string $action, string $role, ?User $actor, array $riderOptions = []): FreshMarketOrder
     {
+        if ($role === 'seller') {
+            $this->assertSellerCanOperate($order);
+        }
+
         $target = FreshMarketOrder::ACTIONS[$action]['to'];
 
         [$locked, $changed] = DB::transaction(function () use ($order, $action, $role, $actor, $target) {
@@ -1279,6 +1838,7 @@ class FreshMarketService
                 $locked->preparing_at = $now;
             } elseif ($action === 'ready') {
                 $locked->ready_at = $now;
+                $locked->rider_call_at = null; // เสร็จก่อนเวลา → เรียกไรเดอร์ตรงนี้เลย ตัวกวาดไม่ต้องเรียกอีก
             } elseif ($action === 'handover') {
                 $locked->delivered_at = $now;
             }
@@ -1304,7 +1864,7 @@ class FreshMarketService
             );
 
             if ($shouldDispatch) {
-                $this->dispatchRider($locked);
+                $this->dispatchRider($locked, $riderOptions);
             }
         }
 
@@ -1314,29 +1874,49 @@ class FreshMarketService
     /**
      * ยกเลิกออเดอร์ + คืนสต็อก (ถ้ายังไม่ส่งมอบ) + คืนเงินเฉพาะที่เก็บมาแล้วจริง
      *
+     * ร้านยกเลิกต้องมีเหตุผลเสมอ (ทุกช่องทาง) · ออเดอร์ที่จ่ายเงินแล้วเปิดเรื่องให้แอดมินพิจารณาในธุรกรรมเดียวกัน
+     *
      * @param  string  $cancelledBy  buyer|seller|admin|system
+     * @param  array{reason_code?: ?string, channel?: ?string, not_accepted?: bool}  $context  not_accepted = ระบบยกเลิกเพราะร้านไม่กดรับ
      *
      * @throws FreshMarketException
      */
-    public function cancelOrder(FreshMarketOrder $order, string $reason, string $cancelledBy = 'system', ?User $actor = null): FreshMarketOrder
+    public function cancelOrder(FreshMarketOrder $order, string $reason, string $cancelledBy = 'system', ?User $actor = null, array $context = []): FreshMarketOrder
     {
         if (! in_array($cancelledBy, ['buyer', 'seller', 'admin', 'system'], true)) {
             throw FreshMarketException::make('FORBIDDEN', 'ไม่มีสิทธิ์ยกเลิกออเดอร์นี้', 403);
         }
 
+        if ($cancelledBy === 'seller') {
+            $this->assertSellerCanOperate($order);
+        }
+
         $role = $cancelledBy;
+        $declineReason = null;
+        if ($role === 'seller') {
+            $declineReason = ShopDeclineReasons::resolve(isset($context['reason_code']) ? (string) $context['reason_code'] : null, $reason);
+            if ($declineReason['error'] !== null) {
+                throw FreshMarketException::make('VALIDATION_ERROR', $declineReason['error'], 422);
+            }
+            $reason = $declineReason['display'];
+        }
+
         $reason = mb_substr(trim($reason), 0, 500);
+        $reasonGiven = $reason !== '';
 
         if ($reason === '') {
             $reason = match ($role) {
                 'buyer' => 'ผู้ซื้อยกเลิก',
-                'seller' => 'ร้านค้ายกเลิก',
                 'admin' => 'แอดมินยกเลิก',
                 default => 'ระบบยกเลิกอัตโนมัติ',
             };
         }
 
-        [$locked, $changed, $refunded] = DB::transaction(function () use ($order, $reason, $role, $actor) {
+        // กติกาตัดเวลา (2026-10-13): ผู้ซื้อยกเลิกเพราะร้านเตรียมช้า/หาไรเดอร์ไม่ได้ → เก็บไว้ยิง event หลัง commit
+        $timeoutCancel = null;
+
+        [$locked, $changed, $refunded] = DB::transaction(function () use ($order, &$reason, $reasonGiven, $role, $actor, $declineReason, $context, &$timeoutCancel) {
+            $timeoutCancel = null; // ลองใหม่หลังชนล็อก → ตัดสินใหม่จากสถานะล่าสุด
             $locked = $this->lockOrder($order);
 
             if ($locked->order_status === FreshMarketOrder::STATUS_CANCELLED) {
@@ -1349,11 +1929,33 @@ class FreshMarketService
                 throw FreshMarketException::make('HANDOVER_PENDING', $hold, 409);
             }
 
+            // ยกเลิกนอกตารางปกติของ role นี้ = ได้สิทธิ์จากกติกาตัดเวลา (ตรวจหลังล็อกแถวออเดอร์ + งานไรเดอร์แล้ว)
+            if ($role === 'buyer' && ! in_array($locked->order_status, FreshMarketOrder::ACTIONS['cancel']['from']['buyer'], true)) {
+                $kind = $locked->timeoutCancelKind('buyer');
+
+                if ($kind !== null) {
+                    $job = $kind === MarketTimeouts::KIND_NO_RIDER ? $locked->openRiderJob() : null;
+                    $timeoutCancel = [
+                        'kind' => $kind,
+                        'job_id' => $job?->id,
+                        'minutes' => MarketTimeouts::minutesSince($job
+                            ? $job->searchStartedAt()
+                            : (MarketTimeouts::prepStartedAt($locked) ?? MarketTimeouts::readyWithoutRiderSince($locked))),
+                    ];
+
+                    if (! $reasonGiven) {
+                        $reason = app(MarketTimeouts::class)->buyerCancelReason($kind);
+                    }
+                }
+            }
+
             $this->assertCanTransition($locked, 'cancel', $role);
 
             $from = $locked->order_status;
+            $wasPaid = $locked->payment_status === 'paid'; // จดก่อนคืนเงิน (คืนแล้วสถานะเปลี่ยนเป็น refunded)
             $locked->order_status = FreshMarketOrder::STATUS_CANCELLED;
             $locked->cancelled_at = now();
+            $locked->rider_call_at = null; // ยกเลิกแล้วไม่ต้องเรียกไรเดอร์ล่วงหน้า
             $locked->cancel_reason = $reason;
             $locked->cancelled_by = $role;
 
@@ -1364,6 +1966,8 @@ class FreshMarketService
 
             // คืนเงินบางส่วน (2026-10-10): ไรเดอร์ยังไม่ส่งสำเร็จ → คืนเงินที่เคยหักร้านไว้เป็นค่าไรเดอร์ตอนคืนบางรายการ
             app(\App\Services\Refunds\FreshMarketRefundService::class)->returnRiderCostShortfallOnCancel($locked);
+            // เงินชดเชยที่แพลตฟอร์มเคยออก รวมอยู่ในยอดคืนเต็มแล้ว → กลับเข้ากระเป๋า fee
+            app(\App\Services\Refunds\FreshMarketRefundService::class)->returnPlatformGoodwillOnCancel($locked);
 
             $locked->appendHistory([
                 'action' => 'cancel',
@@ -1395,8 +1999,20 @@ class FreshMarketService
                 $this->cancelRiderJobs($locked, $role, $reason);
             }
 
+            // เปิดเรื่องให้แอดมินพิจารณา (อยู่ท้ายสุด: บันทึกเรื่องไม่ได้ก็ไม่กระทบการคืนเงินด้านบน)
+            if ($wasPaid && $declineReason !== null) {
+                app(ShopOrderCaseService::class)->recordFreshDecline(
+                    $locked,
+                    $from !== FreshMarketOrder::STATUS_PENDING,
+                    $declineReason,
+                    (string) ($context['channel'] ?? '')
+                );
+            } elseif ($wasPaid && $role === 'system' && ! empty($context['not_accepted']) && $from === FreshMarketOrder::STATUS_PENDING) {
+                app(ShopOrderCaseService::class)->openFreshNotAccepted($locked);
+            }
+
             return [$locked, true, $refunded];
-        });
+        }, TransactionGuard::ATTEMPTS);
 
         if ($changed) {
             $this->notifier->statusChanged($locked, 'cancel', $role, ['refunded' => $refunded]);
@@ -1406,10 +2022,35 @@ class FreshMarketService
                 'by' => $role,
                 'actor_id' => $actor?->id,
                 'refunded' => $refunded,
+                'timeout' => $timeoutCancel['kind'] ?? null,
             ]);
+
+            if ($timeoutCancel !== null) {
+                $this->dispatchTimeoutEvent(fn () => $timeoutCancel['kind'] === MarketTimeouts::KIND_PREP
+                    ? ShopMissedPrepDeadline::dispatch((int) $locked->id, (int) $locked->seller_id, (int) $timeoutCancel['minutes'], ShopMissedPrepDeadline::BY_BUYER)
+                    : NoRiderOrderCancelled::dispatch(
+                        (int) ($timeoutCancel['job_id'] ?? 0),
+                        $locked->getMorphClass(),
+                        (int) $locked->id,
+                        (int) $timeoutCancel['minutes'],
+                        NoRiderOrderCancelled::BY_BUYER
+                    ));
+            }
         }
 
         return $locked;
+    }
+
+    /**
+     * ยิง event ของกติกาตัดเวลา (listener พังต้องไม่ทำให้การยกเลิก/คืนเงินที่ commit แล้วดูเหมือนล้ม)
+     */
+    protected function dispatchTimeoutEvent(callable $dispatch): void
+    {
+        try {
+            $dispatch();
+        } catch (\Throwable $e) {
+            Log::warning('FreshMarket: timeout event listener failed', ['error' => $e->getMessage()]);
+        }
     }
 
     /**
@@ -1451,6 +2092,9 @@ class FreshMarketService
             }
         }
 
+        // 🛵 (เจ้าของตัดสิน 2026-12-19 ข้อ 9) งานไรเดอร์ล้มหลังรับของเพราะฝั่งลูกค้า → ค่าวิ่งครึ่งหนึ่งหักจากเงินคืน
+        $collected = round($collected - app(RiderEarningService::class)->withheldFromRefund($locked, $collected), 2);
+
         $refund = round(max(0, $collected - $alreadyRefunded), 2);
 
         if ($refund > 0) {
@@ -1462,7 +2106,7 @@ class FreshMarketService
 
             $wallet = $this->wallets->getOrCreateWallet($buyer);
 
-            if (! $wallet->isActive()) {
+            if (! $wallet->canReceiveRefund()) {
                 throw FreshMarketException::make(
                     'WALLET_INACTIVE',
                     'กระเป๋าเงินผู้ซื้อถูกระงับ ระบบคืนเงินอัตโนมัติไม่ได้ กรุณาติดต่อแอดมิน',
@@ -1473,10 +2117,12 @@ class FreshMarketService
             $this->wallets->deposit(
                 $wallet,
                 $refund,
-                'คืนเงินตลาดสด #'.$locked->order_number,
+                'คืนเงินตลาดไทยพร้อม #'.$locked->order_number,
                 self::REF_REFUND,
                 $locked->id,
-                ['reason' => $reason, 'by' => $role, 'actor_id' => $actor?->id]
+                ['reason' => $reason, 'by' => $role, 'actor_id' => $actor?->id],
+                'deposit',
+                true // ล็อก PIN ชั่วคราวรับเงินคืนได้ (ตรวจ canReceiveRefund แล้ว)
             );
         }
 
@@ -1505,6 +2151,13 @@ class FreshMarketService
         $role = $by;
         $action = $role === 'buyer' ? 'confirm' : 'complete';
 
+        // 🛑 ร้านถูกระงับ/ปิดใช้งาน → ห้ามปล่อยเงินให้ร้านอัตโนมัติ (ผู้ซื้อยืนยัน / ระบบปิดเอง / ปิดหลังส่งมอบไรเดอร์)
+        //    เงินยังพักอยู่ในระบบ (escrow held) แอดมินตัดสินที่หน้าออเดอร์: ปิดออเดอร์ (= จ่ายร้าน) หรือยกเลิก (= คืนเงินผู้ซื้อ)
+        //    ⚠️ ไม่ใช้คอลัมน์ settlement_deferred — คอลัมน์นั้นคือ "ออเดอร์ไรเดอร์ เงินพักจนส่งมอบ" (ไรเดอร์รอบ 2) และมีผลกับยอดที่ร้านได้
+        if ($role !== 'admin') {
+            $this->holdSettlementIfSellerSuspended($order, $role, $action, $actor);
+        }
+
         [$locked, $changed, $summary] = DB::transaction(function () use ($order, $role, $action, $actor) {
             $locked = $this->lockOrder($order);
 
@@ -1513,6 +2166,11 @@ class FreshMarketService
             }
 
             $this->assertCanTransition($locked, $action, $role);
+
+            // กันชนกับแอดมินกดระงับร้านระหว่างทาง (อ่านสถานะร้านล่าสุดในธุรกรรมเดียวกับการปล่อยเงิน)
+            if ($role !== 'admin' && ! $this->sellerCanOperate((int) $locked->seller_id)) {
+                throw $this->settlementHoldException();
+            }
 
             // COD ส่งไรเดอร์: ต้องหักเงินที่ไรเดอร์เก็บเข้าระบบเรียบร้อยก่อน จึงจะโอนให้ร้าน (ไม่จ่ายเงินที่ยังไม่มีจริง)
             if ($locked->payment_method === 'cod' && $locked->delivery_type === 'rider' && ! $this->riderCodSettled($locked)) {
@@ -1559,7 +2217,7 @@ class FreshMarketService
             $locked->save();
 
             return [$locked, true, $summary];
-        });
+        }, TransactionGuard::ATTEMPTS);
 
         if ($changed) {
             try {
@@ -1569,6 +2227,13 @@ class FreshMarketService
             }
 
             $this->notifier->statusChanged($locked, $action, $role, $summary);
+
+            // 🥬 (เจ้าของตัดสิน 2026-12-19 ข้อ 3) แบ่ง GP ที่เหลือหลังแคชแบ็ค/ค่าแนะนำ — ล้ม = cron gp:split-fresh-market ตามเก็บ
+            try {
+                app(GpSplitService::class)->splitFreshMarketOrder($locked);
+            } catch (\Throwable $e) {
+                Log::warning('FreshMarket: แบ่ง GP ล้มเหลว รอ cron ตามเก็บ', ['order_id' => $locked->id, 'error' => $e->getMessage()]);
+            }
 
             Log::info('FreshMarket: order เสร็จสิ้น', ['order_id' => $locked->id, 'by' => $role] + $summary);
         }
@@ -1605,13 +2270,15 @@ class FreshMarketService
         if ($locked->payment_status === 'paid' && $locked->escrow_status === 'held') {
             // 1) ระบบถือเงินไว้ → หักหนี้ GP ค้างของร้าน (ถ้ามี) → โอนส่วนที่เหลือให้ร้าน
             $debtCollected = $net > 0 ? $this->collectSellerGpDebt($sellerUser, $net, $locked) : 0.0;
+            // หนี้จากการคืนเงินลูกค้า → หักจากยอดขายครั้งถัดไปอัตโนมัติ (เจ้าของตัดสิน 2026-12-26)
+            $debtCollected = round($debtCollected + $this->collectSellerRefundDebt($sellerUser, round($net - $debtCollected, 2), $locked), 2);
             $payout = round($net - $debtCollected, 2);
 
             if ($payout > 0 && ! $this->walletTxExists(self::REF_PAYOUT, (int) $locked->id, (int) $sellerUser->id)) {
                 $this->wallets->deposit(
-                    $this->wallets->getOrCreateWallet($sellerUser),
+                    $this->wallets->getOrCreateMarketWallet($sellerUser),
                     $payout,
-                    'รายได้ขายสินค้าตลาดสด #'.$locked->order_number.' (หัก GP แล้ว)',
+                    'รายได้ขายสินค้าตลาดไทยพร้อม #'.$locked->order_number.' (ค่าสินค้าส่วนของร้าน)',
                     self::REF_PAYOUT,
                     $locked->id,
                     ['gross' => (float) $locked->total_amount, 'gp' => $gp, 'debt_collected' => $debtCollected]
@@ -1739,7 +2406,7 @@ class FreshMarketService
             'reason' => mb_substr($reason, 0, 255),
         ];
 
-        $wallet = $this->wallets->getOrCreateWallet($sellerUser);
+        $wallet = $this->wallets->getOrCreateMarketWallet($sellerUser);
         $lockedWallet = Wallet::whereKey($wallet->id)->lockForUpdate()->first();
         $take = ($lockedWallet && $lockedWallet->isActive())
             ? round(min(max(0.0, (float) $lockedWallet->balance), $amount), 2)
@@ -1749,7 +2416,7 @@ class FreshMarketService
             $this->wallets->deductForService(
                 $lockedWallet,
                 $take,
-                'หักคืนค่าไรเดอร์ที่ร้านออก (โบนัส/ส่งฟรี) — ยกเลิกออเดอร์ตลาดสด #'.$locked->order_number,
+                'หักคืนค่าไรเดอร์ที่ร้านออก (โบนัส/ส่งฟรี) — ยกเลิกออเดอร์ตลาดไทยพร้อม #'.$locked->order_number,
                 self::REF_RIDER_COST_CLAWBACK,
                 $locked->id,
                 $meta
@@ -1764,7 +2431,7 @@ class FreshMarketService
                 $remaining,
                 self::DEBT_SOURCE_RIDER_COST,
                 (int) $locked->id,
-                'ค่าไรเดอร์ที่ร้านออก (โบนัส/ส่งฟรี) ของออเดอร์ตลาดสดที่ถูกยกเลิก #'.$locked->order_number,
+                'ค่าไรเดอร์ที่ร้านออก (โบนัส/ส่งฟรี) ของออเดอร์ตลาดไทยพร้อมที่ถูกยกเลิก #'.$locked->order_number,
                 $actor?->id,
                 1,
                 $meta + ['partial_deducted' => $take]
@@ -1796,14 +2463,14 @@ class FreshMarketService
             return false;
         }
 
-        $wallet = $this->wallets->getOrCreateWallet($sellerUser);
+        $wallet = $this->wallets->getOrCreateMarketWallet($sellerUser);
         $lockedWallet = Wallet::whereKey($wallet->id)->lockForUpdate()->first();
 
         if ($lockedWallet && $lockedWallet->isActive() && (float) $lockedWallet->balance >= $gp) {
             $this->wallets->deductForService(
                 $lockedWallet,
                 $gp,
-                'ค่า GP ตลาดสด (เก็บเงินปลายทาง) #'.$locked->order_number,
+                'ค่า GP ตลาดไทยพร้อม (เก็บเงินปลายทาง) #'.$locked->order_number,
                 self::REF_COD_GP,
                 $locked->id,
                 ['gp_rate' => (float) $locked->gp_rate]
@@ -1819,7 +2486,7 @@ class FreshMarketService
             $gp,
             self::DEBT_SOURCE_GP,
             (int) $locked->id,
-            'ค่า GP ตลาดสด (เก็บเงินปลายทาง) #'.$locked->order_number,
+            'ค่า GP ตลาดไทยพร้อม (เก็บเงินปลายทาง) #'.$locked->order_number,
             null,
             1,
             ['order_number' => $locked->order_number, 'gp_rate' => (float) $locked->gp_rate]
@@ -1872,6 +2539,46 @@ class FreshMarketService
     }
 
     /**
+     * หักหนี้ที่เกิดจากการคืนเงินลูกค้า (เงินในกระเป๋าร้านไม่พอตอนนั้น) จากเงินที่กำลังจะโอนให้ร้าน → กองทุนคืนเงิน
+     */
+    protected function collectSellerRefundDebt(User $sellerUser, float $available, FreshMarketOrder $locked): float
+    {
+        if ($available <= 0) {
+            return 0.0;
+        }
+
+        $debts = WalletDebt::active()
+            ->forUser((int) $sellerUser->id)
+            ->whereIn('source_type', \App\Services\Refunds\FreshMarketRefundService::SELLER_DEBT_SOURCES)
+            ->orderBy('id')
+            ->lockForUpdate()
+            ->get();
+
+        $collected = 0.0;
+        $debtIds = [];
+        foreach ($debts as $debt) {
+            $take = round(min((float) $debt->remaining_amount, $available - $collected), 2);
+            if ($take <= 0) {
+                continue;
+            }
+            $collected = round($collected + (float) $debt->deduct($take), 2);
+            $debtIds[] = (int) $debt->id;
+        }
+
+        if ($collected > 0) {
+            PlatformWallet::getRefundPoolWallet()->addFunds($collected, 'debt_collected_from_income', FreshMarketOrder::class, (int) $locked->id, [
+                'user_id' => (int) $sellerUser->id,
+                'debt_ids' => $debtIds,
+            ])->update([
+                'related_user_id' => (int) $sellerUser->id,
+                'description' => 'หักหนี้คืนเงินลูกค้าจากยอดขายตลาดไทยพร้อม #'.$locked->order_number,
+            ]);
+        }
+
+        return $collected;
+    }
+
+    /**
      * จ่ายแคชแบ็คให้ผู้ซื้อ (เงินมาจาก GP ในกระเป๋า fee) — ล้มได้โดยไม่กระทบการปิดออเดอร์
      */
     protected function payCashback(FreshMarketOrder $locked, float $gp): float
@@ -1896,7 +2603,7 @@ class FreshMarketService
                 $this->wallets->deposit(
                     $this->wallets->getOrCreateWallet($buyer),
                     $amount,
-                    'แคชแบ็คตลาดสด #'.$locked->order_number,
+                    'แคชแบ็คตลาดไทยพร้อม #'.$locked->order_number,
                     self::REF_CASHBACK,
                     $locked->id
                 );
@@ -1906,6 +2613,9 @@ class FreshMarketService
 
             return $amount;
         } catch (\Throwable $e) {
+            // ชนล็อก (deadlock) = MySQL ย้อนทั้ง transaction แล้ว → ห้ามไปต่อ ให้เริ่มใหม่ทั้งก้อน
+            TransactionGuard::rethrowIfAborted($e);
+
             Log::error('FreshMarket: จ่ายแคชแบ็คล้มเหลว (ข้ามไป)', ['order_id' => $locked->id, 'error' => $e->getMessage()]);
 
             return 0.0;
@@ -1948,7 +2658,7 @@ class FreshMarketService
                 $this->wallets->deposit(
                     $this->wallets->getOrCreateWallet($referrer),
                     $fee,
-                    'ค่าแนะนำเพื่อนตลาดสด (ออเดอร์ #'.$locked->order_number.')',
+                    'ค่าแนะนำเพื่อนตลาดไทยพร้อม (ออเดอร์ #'.$locked->order_number.')',
                     self::REF_REFERRAL,
                     $referral->id,
                     ['order_id' => $locked->id]
@@ -1958,6 +2668,9 @@ class FreshMarketService
 
             return $fee;
         } catch (\Throwable $e) {
+            // ชนล็อก (deadlock) = MySQL ย้อนทั้ง transaction แล้ว → ห้ามไปต่อ ให้เริ่มใหม่ทั้งก้อน
+            TransactionGuard::rethrowIfAborted($e);
+
             Log::error('FreshMarket: จ่ายค่าแนะนำล้มเหลว (ข้ามไป)', ['order_id' => $locked->id, 'error' => $e->getMessage()]);
 
             return 0.0;
@@ -2013,7 +2726,12 @@ class FreshMarketService
             $this->rateRider($fresh, $riderRating, $riderReview);
         }
 
-        return $fresh->fresh();
+        $rated = $fresh->fresh();
+
+        // 🔔 แจ้งร้าน (push เข้าแอป) — ผ่านเงื่อนไข whereNull('buyer_rating') มาแล้ว = ครั้งเดียวต่อออเดอร์
+        app(SellerReviewNotifier::class)->freshMarketOrder($rated);
+
+        return $rated;
     }
 
     /**
@@ -2060,7 +2778,7 @@ class FreshMarketService
     /**
      * สร้างงานไรเดอร์ให้ออเดอร์ (ไม่ throw — ล้มเหลวจะแจ้งร้าน + แอดมิน ไม่ให้ค้างเงียบ)
      */
-    public function dispatchRider(FreshMarketOrder $order): ?RiderJob
+    public function dispatchRider(FreshMarketOrder $order, array $riderOptions = [], bool $quiet = false): ?RiderJob
     {
         $order->loadMissing(['seller', 'listing']);
         $failReason = null;
@@ -2079,7 +2797,8 @@ class FreshMarketService
 
         if ($failReason === null) {
             try {
-                $job = app(RiderDispatchService::class)->createJobForSource($order, 'fresh_market');
+                // $riderOptions = วิธีเรียกที่ร้านเลือก (2026-12-20) — ว่าง = กระจายตามโหมดของระบบ
+                $job = app(RiderDispatchService::class)->createJobForSource($order, 'fresh_market', $riderOptions);
 
                 FreshMarketOrder::whereKey($order->id)->update(['rider_job_id' => $job->id]);
                 $order->rider_job_id = $job->id;
@@ -2098,29 +2817,53 @@ class FreshMarketService
         }
 
         Log::warning('FreshMarket: เรียกไรเดอร์ไม่สำเร็จ', ['order_id' => $order->id, 'reason' => $failReason]);
-        $this->notifier->riderDispatchFailed($order, $failReason);
+
+        // เรียกล่วงหน้า (ของยังไม่เสร็จ): ไม่แจ้งร้าน/แอดมิน — ตอนกด "พร้อม" จะเรียกอีกครั้งและแจ้งถ้ายังไม่ได้
+        if (! $quiet) {
+            $this->notifier->riderDispatchFailed($order, $failReason);
+        }
 
         return null;
     }
 
     /**
-     * แอดมินเรียกไรเดอร์ใหม่ (ออเดอร์ ready ที่ยังไม่มีไรเดอร์ / ส่งไม่สำเร็จ)
+     * เรียกไรเดอร์ใหม่ให้ออเดอร์ที่ยังไม่มีงานไรเดอร์ที่ดำเนินอยู่
+     *
+     * - แอดมิน ($by = 'admin'): ออเดอร์พร้อมส่ง หรือส่งไม่สำเร็จ
+     * - ร้าน ($by = 'seller', 2026-12-18): เฉพาะออเดอร์พร้อมส่ง (ของยังอยู่ที่ร้าน — เรียกไรเดอร์ไม่สำเร็จ / งานถูกยกเลิกก่อนรับของ)
+     *   หรือกำลังทำและบอกเวลาไว้แล้ว (2026-12-25 — เรียกมารอก่อนของเสร็จ · ออเดอร์ยังอยู่ขั้นกำลังทำ)
+     *   ออเดอร์ส่งไม่สำเร็จ (ของออกจากร้านแล้ว) ยังเป็นของแอดมินตัดสินเหมือนเดิม
+     *
+     * @param  string  $by  admin|seller
      *
      * @throws FreshMarketException
      */
-    public function redispatchRider(FreshMarketOrder $order, ?User $admin = null): FreshMarketOrder
+    public function redispatchRider(FreshMarketOrder $order, ?User $actor = null, string $by = 'admin', array $riderOptions = []): FreshMarketOrder
     {
+        $by = $by === 'seller' ? 'seller' : 'admin';
+
         if ($order->delivery_type !== 'rider') {
             throw FreshMarketException::make('NOT_RIDER_ORDER', 'ออเดอร์นี้ไม่ได้ส่งด้วยไรเดอร์', 422);
         }
 
-        $locked = DB::transaction(function () use ($order, $admin) {
-            $locked = $this->lockOrder($order);
+        if ($by === 'seller') {
+            $this->assertSellerCanOperate($order);
+        }
 
-            if (! in_array($locked->order_status, [FreshMarketOrder::STATUS_READY, FreshMarketOrder::STATUS_DELIVERY_FAILED], true)) {
+        $allowedStatuses = $by === 'seller'
+            ? [FreshMarketOrder::STATUS_READY]
+            : [FreshMarketOrder::STATUS_READY, FreshMarketOrder::STATUS_DELIVERY_FAILED];
+
+        $locked = DB::transaction(function () use ($order, $actor, $by, $allowedStatuses) {
+            $locked = $this->lockOrder($order);
+            $whileCooking = $by === 'seller' && $locked->isTimedPreparation();
+
+            if (! $whileCooking && ! in_array($locked->order_status, $allowedStatuses, true)) {
                 throw FreshMarketException::make(
                     'INVALID_TRANSITION',
-                    'เรียกไรเดอร์ใหม่ได้เฉพาะออเดอร์ที่พร้อมส่งหรือส่งไม่สำเร็จ',
+                    $by === 'seller'
+                        ? 'เรียกไรเดอร์ใหม่ได้เฉพาะออเดอร์ที่พร้อมส่งและยังไม่มีไรเดอร์มารับของ'
+                        : 'เรียกไรเดอร์ใหม่ได้เฉพาะออเดอร์ที่พร้อมส่งหรือส่งไม่สำเร็จ',
                     409
                 );
             }
@@ -2141,22 +2884,23 @@ class FreshMarketService
             }
 
             $from = $locked->order_status;
-            $locked->order_status = FreshMarketOrder::STATUS_READY;
+            $locked->order_status = $whileCooking ? $from : FreshMarketOrder::STATUS_READY;
             $locked->rider_job_id = null;
             $locked->rider_id = null;
+            $locked->rider_call_at = null;
             $locked->appendHistory([
                 'action' => 'redispatch',
                 'from' => $from,
-                'to' => FreshMarketOrder::STATUS_READY,
-                'by' => 'admin',
-                'user_id' => $admin?->id,
+                'to' => $locked->order_status,
+                'by' => $by,
+                'user_id' => $actor?->id,
             ]);
             $locked->save();
 
             return $locked;
         });
 
-        if (! $this->dispatchRider($locked)) {
+        if (! $this->dispatchRider($locked, $riderOptions)) {
             throw FreshMarketException::make('DISPATCH_FAILED', 'เรียกไรเดอร์ไม่สำเร็จ ดูรายละเอียดในแจ้งเตือน', 422);
         }
 
@@ -2171,6 +2915,9 @@ class FreshMarketService
         try {
             app(RiderDispatchService::class)->cancelJobsForSource($order, $role, $reason);
         } catch (\Throwable $e) {
+            // deadlock ใน transaction ของผู้เรียก = ถูกย้อนทั้งก้อนแล้ว → ห้ามยกเลิกต่อแบบไม่มีล็อก
+            RiderDispatchService::rethrowIfTransactionAborted($e);
+
             Log::error('FreshMarket: ยกเลิกงานไรเดอร์ล้มเหลว', ['order_id' => $order->id, 'error' => $e->getMessage()]);
         }
     }
@@ -2204,7 +2951,7 @@ class FreshMarketService
             }
 
             try {
-                $result = $this->cancelOrder($order, "ร้านไม่ได้ยืนยันออเดอร์ภายใน {$minutes} นาที ระบบยกเลิกให้อัตโนมัติ", 'system');
+                $result = $this->cancelOrder($order, "ร้านไม่ได้ยืนยันออเดอร์ภายใน {$minutes} นาที ระบบยกเลิกให้อัตโนมัติ", 'system', null, ['not_accepted' => true]);
 
                 if ($result->order_status === FreshMarketOrder::STATUS_CANCELLED) {
                     $count++;
@@ -2214,6 +2961,133 @@ class FreshMarketService
                 Log::info('FreshMarket: ข้ามการยกเลิกอัตโนมัติ', ['order_id' => $id, 'code' => $e->errorCode()]);
             } catch (\Throwable $e) {
                 Log::error('FreshMarket: ยกเลิกออเดอร์หมดเวลาล้มเหลว', ['order_id' => $id, 'error' => $e->getMessage()]);
+            }
+        }
+
+        return $count;
+    }
+
+    /**
+     * กติกาตัดเวลา (2026-10-13): ร้านรับออเดอร์แล้วไม่กด "พร้อม" ครบ fresh_market.prep_auto_cancel_minutes (90 นาที)
+     * → ระบบยกเลิก + คืนเงินผู้ซื้อเต็มจำนวน (รวมค่าส่ง) + คืนสต็อก + ยกเลิกงานไรเดอร์ที่ยังไม่รับของ
+     *   + แจ้งผู้ซื้อ/ร้าน (statusChanged) + แจ้งแอดมิน + ยิง ShopMissedPrepDeadline (auto)
+     *
+     * idempotent: ออเดอร์ที่ยกเลิกแล้วไม่ถูกเลือกซ้ำ · ร้านกด "พร้อม" พอดี → cancelOrder ตอบ INVALID_TRANSITION แล้วข้าม
+     *
+     * @return int จำนวนออเดอร์ที่ยกเลิก
+     */
+    public function expireOverduePreparation(int $limit = 100): int
+    {
+        $minutes = app(MarketTimeouts::class)->prepAutoCancelMinutes();
+        $cutoff = now()->subMinutes($minutes);
+
+        $ids = FreshMarketOrder::whereIn('order_status', [FreshMarketOrder::STATUS_ACCEPTED, FreshMarketOrder::STATUS_PREPARING])
+            ->where(function ($q) use ($cutoff) {
+                $q->where('accepted_at', '<=', $cutoff)
+                    ->orWhere(fn ($q2) => $q2->whereNull('accepted_at')->where('created_at', '<=', $cutoff));
+            })
+            ->orderBy('id')
+            ->limit($limit)
+            ->pluck('id');
+
+        $count = 0;
+        $reason = "ร้านรับออเดอร์แล้วแต่เตรียมสินค้าไม่เสร็จภายใน {$minutes} นาที ระบบยกเลิกและคืนเงินเต็มจำนวนอัตโนมัติ";
+
+        foreach ($ids as $id) {
+            $order = FreshMarketOrder::find($id);
+
+            if (! $order) {
+                continue;
+            }
+
+            $elapsed = MarketTimeouts::minutesSince(MarketTimeouts::prepStartedAt($order));
+
+            try {
+                $result = $this->cancelOrder($order, $reason, 'system');
+
+                // ยกเลิกในรอบนี้จริง (ไม่ใช่ถูกยกเลิกไปก่อนแล้วด้วยเหตุอื่น)
+                if ($result->order_status !== FreshMarketOrder::STATUS_CANCELLED
+                    || $result->cancelled_by !== 'system' || $result->cancel_reason !== $reason) {
+                    continue;
+                }
+
+                $count++;
+                $this->notifier->prepTimeoutCancelled($result, $elapsed);
+                $this->dispatchTimeoutEvent(fn () => ShopMissedPrepDeadline::dispatch(
+                    (int) $result->id,
+                    (int) $result->seller_id,
+                    $elapsed,
+                    ShopMissedPrepDeadline::BY_AUTO
+                ));
+            } catch (FreshMarketException $e) {
+                // สถานะเปลี่ยนไปแล้ว (ร้านเพิ่งกดพร้อม) / เงินพักรอตัดสิน → ข้าม
+                Log::info('FreshMarket: ข้ามการยกเลิกออเดอร์ที่ร้านเตรียมช้า', ['order_id' => $id, 'code' => $e->errorCode()]);
+            } catch (\Throwable $e) {
+                Log::error('FreshMarket: ยกเลิกออเดอร์ที่ร้านเตรียมช้าล้มเหลว', ['order_id' => $id, 'error' => $e->getMessage()]);
+            }
+        }
+
+        return $count;
+    }
+
+    /**
+     * 🛵 (2026-12-22) อาหารพร้อมส่งแล้วแต่ไม่มีงานไรเดอร์ (เรียกไม่สำเร็จ / แอดมินยกเลิกงาน) เกินเวลาหาไรเดอร์
+     *    → ยกเลิกโดยระบบ + คืนเงินเต็มจำนวน + แจ้งแอดมิน
+     *
+     * ตัวกวาดของระบบไรเดอร์ (autoCancelNoRider) ไล่จากงานที่ยังเปิดอยู่ จึงไม่เคยเห็นออเดอร์กลุ่มนี้ — เงินผู้ซื้อค้างไม่มีกำหนด
+     *
+     * @return int จำนวนออเดอร์ที่ยกเลิก
+     */
+    public function expireReadyWithoutRider(int $limit = 100): int
+    {
+        $minutes = app(MarketTimeouts::class)->noRiderAutoCancelMinutes();
+        $cutoff = now()->subMinutes($minutes);
+
+        $ids = FreshMarketOrder::where('order_status', FreshMarketOrder::STATUS_READY)
+            ->where('delivery_type', 'rider')
+            ->where(function ($q) use ($cutoff) {
+                $q->where('ready_at', '<=', $cutoff)
+                    ->orWhere(fn ($q2) => $q2->whereNull('ready_at')->where('updated_at', '<=', $cutoff));
+            })
+            ->whereDoesntHave('riderJob', fn ($q) => $q->whereNotIn('status', RiderJob::TERMINAL_STATUSES))
+            ->orderBy('id')
+            ->limit($limit)
+            ->pluck('id');
+
+        $count = 0;
+        $reason = MarketTimeouts::REASON_NO_RIDER.'ภายใน '.$minutes.' นาที ระบบยกเลิกและคืนเงินเต็มจำนวนอัตโนมัติ';
+
+        foreach ($ids as $id) {
+            $order = FreshMarketOrder::with('riderJob')->find($id);
+
+            if (! $order) {
+                continue;
+            }
+
+            $elapsed = MarketTimeouts::minutesSince(MarketTimeouts::readyWithoutRiderSince($order));
+
+            try {
+                $result = $this->cancelOrder($order, $reason, 'system');
+
+                if ($result->order_status !== FreshMarketOrder::STATUS_CANCELLED
+                    || $result->cancelled_by !== 'system' || $result->cancel_reason !== $reason) {
+                    continue;
+                }
+
+                $count++;
+                $this->notifier->noRiderCancelled($result, $elapsed);
+                $this->dispatchTimeoutEvent(fn () => NoRiderOrderCancelled::dispatch(
+                    (int) ($result->rider_job_id ?? 0),
+                    $result->getMorphClass(),
+                    (int) $result->id,
+                    $elapsed,
+                    NoRiderOrderCancelled::BY_AUTO
+                ));
+            } catch (FreshMarketException $e) {
+                // ยังไม่ครบเวลานับจากงานล่าสุดจบ / ร้านเพิ่งเรียกไรเดอร์ใหม่ / เงินพักรอตัดสิน → ข้าม
+                Log::info('FreshMarket: ข้ามการยกเลิกออเดอร์ที่ไม่มีไรเดอร์', ['order_id' => $id, 'code' => $e->errorCode()]);
+            } catch (\Throwable $e) {
+                Log::error('FreshMarket: ยกเลิกออเดอร์ที่ไม่มีไรเดอร์ล้มเหลว', ['order_id' => $id, 'error' => $e->getMessage()]);
             }
         }
 
@@ -2235,6 +3109,8 @@ class FreshMarketService
                 $q->where('delivered_at', '<=', $cutoff)
                     ->orWhere(fn ($q2) => $q2->whereNull('delivered_at')->where('updated_at', '<=', $cutoff));
             })
+            // ร้านถูกระงับ/ปิดใช้งาน → ไม่ปล่อยเงินอัตโนมัติ (รอแอดมินตัดสิน — ไม่กวาดซ้ำทุกรอบให้ log ท่วม)
+            ->whereHas('seller', fn ($q) => $q->where('is_active', true)->where('is_suspended', false))
             ->orderBy('id')
             ->limit($limit)
             ->pluck('id');
@@ -2308,7 +3184,9 @@ class FreshMarketService
             }
 
             if ($item->stock_deducted) {
-                $restore[$item->listing_id] = ($restore[$item->listing_id] ?? 0) + (int) $item->quantity;
+                $restore[$item->listing_id] = ($restore[$item->listing_id] ?? 0)
+                    // ชิ้นที่คืนเงินไปก่อนหน้า ผู้กดเลือกเรื่องสต็อกไปแล้ว → ไม่คืนซ้ำ
+                    + max(0, (int) $item->quantity - (int) $item->refunded_quantity);
             } else {
                 $untracked[$item->listing_id] = true;
             }
@@ -2365,6 +3243,105 @@ class FreshMarketService
             "ไม่สามารถ{$label}ได้ เพราะออเดอร์อยู่ในสถานะ \"{$locked->status_label}\"",
             409
         );
+    }
+
+    /**
+     * ร้านของออเดอร์ต้องยังทำรายการได้ (ไม่ถูกระงับ/ปิดใช้งาน) — ใช้กับการกระทำฝั่งร้านทุกช่องทาง (เว็บ / API / LINE)
+     *
+     * @throws FreshMarketException SELLER_SUSPENDED
+     */
+    protected function assertSellerCanOperate(FreshMarketOrder $order): void
+    {
+        $seller = FreshMarketSeller::find($order->seller_id);
+
+        if (! $seller || ! $seller->canOperate()) {
+            throw FreshMarketException::make('SELLER_SUSPENDED', FreshMarketSeller::SUSPENDED_ACTION_MESSAGE, 403);
+        }
+    }
+
+    /**
+     * ร้านมีอยู่จริงแต่ถูกระงับ/ปิดใช้งาน (ร้านที่ถูกลบไปแล้วปล่อยให้ settleCompletedOrder ตอบ SELLER_NOT_FOUND ตามเดิม)
+     */
+    protected function sellerIsSuspended(int $sellerId): bool
+    {
+        $seller = FreshMarketSeller::find($sellerId);
+
+        return $seller !== null && ! $seller->canOperate();
+    }
+
+    /**
+     * ร้านทำรายการได้ไหม (ใช้ตรวจซ้ำภายในธุรกรรมปล่อยเงิน)
+     */
+    protected function sellerCanOperate(int $sellerId): bool
+    {
+        return ! $this->sellerIsSuspended($sellerId);
+    }
+
+    /**
+     * ข้อผิดพลาดตอนพักการโอนเงินให้ร้านที่ถูกระงับ (ผู้ซื้อเห็นข้อความนี้ตอนกดยืนยันรับของ)
+     */
+    protected function settlementHoldException(): FreshMarketException
+    {
+        return FreshMarketException::make(
+            'SETTLEMENT_ON_HOLD',
+            'ร้านนี้อยู่ระหว่างการตรวจสอบของทีมงาน ระบบบันทึกว่าคุณได้รับสินค้าแล้ว เงินยังพักไว้กับระบบอย่างปลอดภัย ทีมงานจะเป็นผู้ปิดออเดอร์นี้ให้',
+            409
+        );
+    }
+
+    /**
+     * ร้านถูกระงับ → ไม่ปิดออเดอร์/ไม่โอนเงินให้ร้าน (เงินพักไว้ รอแอดมินตัดสิน) แล้วโยน SETTLEMENT_ON_HOLD
+     *
+     * ผู้ซื้อกดยืนยันรับของ → บันทึก buyer_confirmed_at + ประวัติ "settlement_held" ไว้ให้แอดมินใช้ประกอบการตัดสิน
+     * ระบบ (ปิดอัตโนมัติ/ปิดหลังส่งมอบไรเดอร์) → log อย่างเดียว · ร้านไม่ถูกระงับ / ออเดอร์ปิดไปแล้ว → ไม่ทำอะไร
+     *
+     * @throws FreshMarketException SETTLEMENT_ON_HOLD | INVALID_TRANSITION (สถานะยังยืนยันไม่ได้)
+     */
+    protected function holdSettlementIfSellerSuspended(FreshMarketOrder $order, string $role, string $action, ?User $actor): void
+    {
+        if ($order->order_status === FreshMarketOrder::STATUS_COMPLETED || ! $this->sellerIsSuspended((int) $order->seller_id)) {
+            return;
+        }
+
+        if ($role === 'buyer') {
+            $alreadyCompleted = DB::transaction(function () use ($order, $role, $action, $actor) {
+                $locked = $this->lockOrder($order);
+
+                if ($locked->order_status === FreshMarketOrder::STATUS_COMPLETED) {
+                    return true;
+                }
+
+                // สถานะยังยืนยันรับของไม่ได้ → ตอบข้อความปกติ (ไม่ใช่ข้อความพักเงิน)
+                $this->assertCanTransition($locked, $action, $role);
+
+                if ($locked->buyer_confirmed_at === null) {
+                    $locked->buyer_confirmed_at = now();
+                    $locked->appendHistory([
+                        'action' => 'settlement_held',
+                        'from' => $locked->order_status,
+                        'to' => $locked->order_status,
+                        'by' => $role,
+                        'user_id' => $actor?->id,
+                        'reason' => 'ผู้ซื้อยืนยันรับสินค้าแล้ว แต่ร้านถูกระงับ — พักการโอนเงิน รอแอดมินตัดสิน',
+                    ]);
+                    $locked->save();
+                }
+
+                return false;
+            });
+
+            if ($alreadyCompleted) {
+                return;
+            }
+        }
+
+        Log::warning('FreshMarket: ร้านถูกระงับ พักการโอนเงินของออเดอร์ รอแอดมินตัดสิน', [
+            'order_id' => $order->id,
+            'seller_id' => $order->seller_id,
+            'by' => $role,
+        ]);
+
+        throw $this->settlementHoldException();
     }
 
     /**

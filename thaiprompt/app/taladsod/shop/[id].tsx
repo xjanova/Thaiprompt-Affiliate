@@ -1,5 +1,5 @@
 /**
- * หน้าร้านตลาดสด — GET /fresh-market/shops/{id} (ธีมรอยัล ตามม็อกหน้าร้านที่เจ้าของอนุมัติ)
+ * หน้าร้านตลาดไทยพร้อม — GET /fresh-market/shops/{id} (ธีมรอยัล ตามม็อกหน้าร้านที่เจ้าของอนุมัติ)
  *
  * - รูปใหญ่ด้านบน (รูปร้าน → รูปเมนูแรก → ภาพสำรอง) + ปุ่มกระจกย้อนกลับ/ตะกร้า
  * - การ์ดร้านซ้อนบนรูป: โลโก้ ชื่อร้าน (ฟอนต์มีเชิง) · ปุ่มติดตาม · เปิด/ปิด เวลาปิด ตำแหน่ง · คะแนน/ระยะ/ผู้ติดตาม
@@ -28,6 +28,7 @@ import {
   PriceText,
   Screen,
   SectionHeader,
+  TpixPrice,
   resultHaptic,
   tapHaptic,
   usePressGuard,
@@ -57,6 +58,7 @@ import {
 } from '@/services/api/taladsodApi';
 import type { Coords } from '@/services/location';
 import { VerifiedBadge } from '@/components/people/VerifiedBadge';
+import { TrainingSeal } from '@/components/badges/TrustSeals';
 import { useTheme, spacing, typography, shadowStyle } from '@/theme';
 
 const SHOP_POLL_MS = 15000;
@@ -99,6 +101,9 @@ const MenuRow: React.FC<{ item: FmShopListing; shopOpen: boolean; last: boolean 
           {hasDiscount && <PriceText amount={item.compare_at_price} size="xs" tone="muted" strike bold={false} />}
           {item.has_options && <Text style={[typography.caption, { color: colors.textFaint }]}>เริ่มต้น</Text>}
         </View>
+        {/* 🪙 ราคาเหรียญ TPIX (ไม่มีข้อมูล = ไม่แสดง) */}
+        <TpixPrice tpix={item.tpix} size="xs" />
+
         {soldOut && <Pill label="หมดชั่วคราว" tone="danger" style={styles.menuPill} />}
       </View>
       <View style={styles.menuPhotoWrap}>
@@ -259,7 +264,7 @@ export default function TaladsodShopScreen() {
   // ---------- render ----------
   if (loading && !shop) {
     return (
-      <Screen title="ร้านตลาดสด" scroll={false}>
+      <Screen title="ร้านตลาดไทยพร้อม" scroll={false}>
         <ActivityIndicator size="large" color={colors.gold} style={styles.loader} />
       </Screen>
     );
@@ -267,13 +272,13 @@ export default function TaladsodShopScreen() {
 
   if (!shop) {
     return (
-      <Screen title="ร้านตลาดสด" scroll={false}>
+      <Screen title="ร้านตลาดไทยพร้อม" scroll={false}>
         <EmptyState
           variant={error?.notFound ? 'empty' : 'error'}
           art={error?.notFound ? 'store' : undefined}
           title={error?.notFound ? 'ไม่พบร้านนี้' : undefined}
           message={error?.notFound ? 'ร้านอาจปิดตัวหรือหยุดขายชั่วคราว' : error?.message}
-          actionLabel={error?.notFound ? 'กลับไปตลาดสด' : 'ลองใหม่'}
+          actionLabel={error?.notFound ? 'กลับไปตลาดไทยพร้อม' : 'ลองใหม่'}
           onAction={error?.notFound ? () => router.replace('/taladsod' as never) : () => load('initial')}
         />
       </Screen>
@@ -344,11 +349,20 @@ export default function TaladsodShopScreen() {
                 {shop.owner_verified && (
                   <View style={styles.nameRow} accessible accessibilityLabel="เจ้าของร้านยืนยันตัวตนแล้ว">
                     <VerifiedBadge size={14} />
-                    <Text style={[typography.caption, { color: colors.goldDeep }]}>เจ้าของร้านยืนยันตัวตนแล้ว</Text>
+                    <Text style={[typography.caption, { color: colors.success }]}>เจ้าของร้านยืนยันตัวตนแล้ว</Text>
                   </View>
                 )}
+                {/* ตรา "ผ่านการอบรม" ของร้าน (ห้องเรียน) — server รุ่นเก่าไม่ส่ง = ไม่แสดง */}
+                {!!shop.training_badge && (
+                  <TrainingSeal
+                    size={14}
+                    withLabel
+                    label={shop.training_badge.label}
+                    needsRefresh={shop.training_badge.needs_refresh}
+                  />
+                )}
                 <Text numberOfLines={1} style={[typography.caption, { color: colors.textMuted }]}>
-                  {shop.is_mobile ? 'ร้านรถเข็น / ตลาดนัด' : 'ร้านในตลาดสด'}
+                  {shop.is_mobile ? 'ร้านรถเข็น / ตลาดนัด' : 'ร้านในตลาดไทยพร้อม'}
                   {shop.total_sales > 0 ? ` · ขายแล้ว ${shop.total_sales.toLocaleString('th-TH')}` : ''}
                 </Text>
               </View>

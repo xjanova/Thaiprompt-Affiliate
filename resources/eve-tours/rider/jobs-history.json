@@ -1,0 +1,131 @@
+{
+  "id": "rider.jobs-history",
+  "group": "rider",
+  "title": "หน้างาน: งานปัจจุบันและประวัติ",
+  "summary": "ดูงานที่กำลังส่ง ปุ่มนำทาง และค้นประวัติงานตามสถานะ",
+  "pages": {
+    "web": [
+      "user.rider.jobs"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "งานปัจจุบันและประวัติ",
+      "body": "บทนี้พาดูแท็บ งานปัจจุบัน สำหรับงานที่คุณกำลังส่ง และแท็บ ประวัติ สำหรับงานที่จบแล้วค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "open-current",
+      "title": "เปิดแท็บงานปัจจุบัน",
+      "body": "กดแท็บ งานปัจจุบัน แล้วน้อง Eve จะสอนต่อค่ะ",
+      "target": {
+        "web": "rider.jobs.tab-current"
+      },
+      "action": "click",
+      "require": false,
+      "navigates": true,
+      "optional": true
+    },
+    {
+      "id": "current-job",
+      "title": "การ์ดงานที่กำลังทำ",
+      "body": "แสดงประเภทงาน เลขที่งาน เวลาที่รับงาน และรายได้งานนี้ แถบความคืบหน้าบอกขั้นตอน รับงาน ไปรับของ รับของแล้ว กำลังนำส่ง และส่งสำเร็จ ด้านล่างคือจุดรับของและจุดส่ง",
+      "target": {
+        "web": "rider.current-job"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "current-actions",
+      "title": "ปุ่มของงานนี้",
+      "body": "ดูรายละเอียดงาน เปิดข้อมูลเต็ม เช่น เบอร์ร้านและลูกค้า\nนำทางไปร้าน หรือ นำทางไปลูกค้า เปิดแผนที่นำทาง\nการอัปเดตสถานะ ส่งมอบของ และส่งตำแหน่ง GPS ทำในแอป",
+      "target": {
+        "web": "rider.current-job.actions"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "current-empty",
+      "title": "ยังไม่มีงานที่กำลังทำ",
+      "body": "ถ้ายังไม่ได้รับงาน จะเห็นกล่องนี้ กด ดูงานรอรับ เพื่อดูงานใกล้คุณ แล้วไปกดรับในแอป",
+      "target": {
+        "web": "rider.jobs.current-empty"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "open-history",
+      "title": "เปิดแท็บประวัติ",
+      "body": "กดแท็บ ประวัติ เพื่อดูงานที่จบแล้ว",
+      "target": {
+        "web": "rider.jobs.tab-history"
+      },
+      "action": "click",
+      "require": false,
+      "navigates": true,
+      "optional": true
+    },
+    {
+      "id": "history-filter",
+      "title": "กรองตามสถานะ",
+      "body": "เลือกดูเฉพาะงานที่ สำเร็จ ยกเลิก หรือ ส่งไม่สำเร็จ หรือกด ทั้งหมด เพื่อดูทุกงาน",
+      "target": {
+        "web": "rider.jobs.history-filter"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "history-list",
+      "title": "รายการงานที่จบแล้ว",
+      "body": "แต่ละแถวบอกประเภทงาน เลขที่งาน วันที่ และสถานะ งานที่ส่งสำเร็จแสดงรายได้ เช่น +฿45 งานที่ส่งไม่สำเร็จหลังรับของแสดงยอดครึ่งหนึ่งพร้อมคำว่า ได้ค่าวิ่งครึ่งหนึ่ง งานเก็บเงินปลายทางจะมีบรรทัด COD บอกยอด แตะแถวเพื่อดูรายละเอียด ด้านล่างบอกจำนวนงานทั้งหมด",
+      "target": {
+        "web": "rider.jobs.history-list"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "history-empty",
+      "title": "ยังไม่มีประวัติ",
+      "body": "งานที่ส่งสำเร็จ ยกเลิก หรือส่งไม่สำเร็จจะมาแสดงที่นี่",
+      "target": {
+        "web": "rider.jobs.history-empty"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "pager",
+      "title": "เปลี่ยนหน้า",
+      "body": "แสดงหน้าละ 15 งาน กดเลขหน้าหรือลูกศรเพื่อดูงานที่เก่ากว่า",
+      "target": {
+        "web": "rider.jobs.pager"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    }
+  ]
+}

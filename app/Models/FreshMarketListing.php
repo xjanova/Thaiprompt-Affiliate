@@ -10,7 +10,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 /**
- * FreshMarketListing - รายการสินค้าในตลาดสด
+ * FreshMarketListing - รายการสินค้าในตลาดไทยพร้อม
  *
  * @property int $id
  * @property int $seller_id
@@ -56,6 +56,8 @@ class FreshMarketListing extends Model
         'title',
         'description',
         'price',
+        // 🏪 ราคาร้าน (รับที่ร้าน/ขายหน้าร้าน) — price = ราคาออนไลน์ (ราคาร้าน + GP) ซิงก์โดย OnlinePriceSync
+        'store_price',
         'compare_at_price',
         'quantity_available',
         'track_stock',
@@ -86,6 +88,7 @@ class FreshMarketListing extends Model
         'images' => 'array',
         'tags' => 'array',
         'price' => 'decimal:2',
+        'store_price' => 'decimal:2',
         'compare_at_price' => 'decimal:2',
         'latitude' => 'decimal:8',
         'longitude' => 'decimal:8',
@@ -118,6 +121,16 @@ class FreshMarketListing extends Model
         // ทุกทางที่แก้จำนวนสต็อก (เว็บ, API, LINE, แอดมิน) ผ่านจุดนี้:
         // เติมสต็อกแล้ว → sold_out กลับเป็น active / สต็อกหมด → sold_out
         static::saving(function (self $listing) {
+            // คอลัมน์ NOT NULL ที่ฟอร์มส่งค่าว่างมาได้ (ความสด "ไม่ระบุ" / ล้างช่องแคชแบ็ค):
+            // middleware แปลง '' เป็น null → เดิม insert/update ล้มด้วย SQL error ร้านเห็นแค่ "ลงขายไม่สำเร็จ"
+            // ใช้ค่าเริ่มต้นเดียวกับฐานข้อมูลแทน (ครอบทุกทาง: เว็บ, แอป, LINE, แอดมิน)
+            if ($listing->freshness_level === null) {
+                $listing->freshness_level = 'สด';
+            }
+            if ($listing->cashback_percentage === null) {
+                $listing->cashback_percentage = 0;
+            }
+
             // ไม่ตัดสต็อก (ทำตามสั่ง) → จำนวนคงเหลือไม่มีผล ของไม่มีวันหมดเพราะสต็อก
             if (! $listing->tracksStock()) {
                 if ($listing->status === 'sold_out') {
@@ -223,24 +236,21 @@ class FreshMarketListing extends Model
      *
      * - สินค้าเปิดขาย (active + is_available)
      * - ร้านเปิดอยู่ ไม่ถูกระงับ
-     * - ถ้าปิดอนุมัติร้านอัตโนมัติ (Setting fresh_market.auto_approve_sellers = false)
-     *   ต้องเป็นร้านที่แอดมินยืนยันแล้วเท่านั้น
+     * - ร้านได้รับการยืนยันแล้วเสมอ (is_verified) — ได้ทันทีที่สมัครตอนเปิดอนุมัติอัตโนมัติ หรือแอดมินกดยืนยันร้านเอง
+     *   (2026-12-23: ไม่ผูกกับการยืนยันตัวตน eKYC ของเจ้าของร้านแล้ว — eKYC ใช้ตอนถอนเงินเท่านั้น)
      */
     public function scopeVisibleToBuyers($query)
     {
-        $requireVerified = ! static::autoApproveSellers();
-
-        return $query->active()->whereHas('seller', function ($seller) use ($requireVerified) {
-            $seller->where('is_active', true)->where('is_suspended', false);
-
-            if ($requireVerified) {
-                $seller->where('is_verified', true);
-            }
+        return $query->active()->whereHas('seller', function ($seller) {
+            $seller->where('is_active', true)
+                ->where('is_suspended', false)
+                ->where('is_verified', true);
         });
     }
 
     /**
-     * อนุมัติร้านอัตโนมัติหรือไม่ (ค่าเริ่มต้น: เปิด)
+     * อนุมัติร้านอัตโนมัติหรือไม่ (ค่าเริ่มต้น: เปิด) — เปิด = ร้านขายได้ทันทีที่สมัคร
+     * ปิด = รอแอดมินกดยืนยันร้านทุกร้าน
      */
     public static function autoApproveSellers(): bool
     {
@@ -250,18 +260,21 @@ class FreshMarketListing extends Model
     /**
      * Scope: ค้นหาสินค้าใกล้พิกัด (Haversine formula) ตาม "ตำแหน่งร้านตอนนี้"
      *
-     * - ร้านประจำที่: พิกัดสินค้า (ไม่มี = พิกัดร้าน) ตามเดิม
+     * - ร้านประจำที่: พิกัดร้าน (ร้านไม่ได้ปักหมุด = พิกัดสินค้า) — จุดเดียวกับที่ไรเดอร์ไปรับของ (pickupPoint)
+     *   พิกัดสินค้าคัดลอกจากร้านตอนลงขาย ร้านย้ายหมุดแล้วค่าเดิมค้าง จึงห้ามใช้ก่อนพิกัดร้าน (2026-12-26)
      * - ร้านเคลื่อนที่ (รถเข็น/ตลาดนัด) ที่เปิดอยู่: ตำแหน่งปัจจุบันของร้าน
      * - ร้านเคลื่อนที่ที่ปิดอยู่: ไม่มีตำแหน่ง → ไม่โผล่ในผลค้นหาใกล้ฉัน (ไม่เปิดเผยจุดล่าสุด/ที่อยู่บ้าน)
      *   แต่ยังเห็นในค้นหาด้วยคำ/หมวดหมู่ และหน้าร้าน (แสดงว่า "ปิดอยู่")
      * - ร้านที่เปิดอยู่ขึ้นก่อน แล้วเรียงตามระยะทาง
      *
-     * เพิ่มคอลัมน์: distance_km, shop_latitude, shop_longitude, shop_is_open (1|0)
+     * เพิ่มคอลัมน์: distance_km, shop_latitude, shop_longitude, shop_is_open (1|0), promo_tier, promo_order (ดู scopeSortNearby)
      * ใช้ join กับตารางย่อยที่ตั้งชื่อคอลัมน์ขึ้นต้น fm_shop_ → ไม่ชนชื่อ created_at/id/latitude ของสินค้า
      */
     public function scopeNearby($query, float $lat, float $lng, float $radiusKm = 10)
     {
         $table = $query->getModel()->getTable();
+
+        [$tierSql, $tierBindings] = FreshMarketSeller::promoTierSql();
 
         $shops = DB::table('fresh_market_sellers')
             ->select([
@@ -273,13 +286,16 @@ class FreshMarketListing extends Model
                 'longitude as fm_shop_lng',
             ])
             ->selectRaw(
-                'CASE WHEN is_open = 1 AND (closes_at IS NULL OR closes_at > ?) THEN 1 ELSE 0 END AS fm_shop_open',
+                'CASE WHEN is_open = 1 AND (closes_at IS NULL OR closes_at > ?) AND '
+                    .\App\Support\Shop\StoreHours::openNowSql('opening_hours').' THEN 1 ELSE 0 END AS fm_shop_open',
                 [now()->toDateTimeString()]
-            );
+            )
+            ->selectRaw($tierSql, $tierBindings)
+            ->selectRaw('CASE WHEN COALESCE(latitude, 0) <> 0 AND COALESCE(longitude, 0) <> 0 THEN 1 ELSE 0 END AS fm_shop_pinned');
 
         $effective = fn (string $current, string $fixed, string $listingColumn) => 'CASE WHEN fm_shop.fm_shop_mobile = 1 '
             ."THEN (CASE WHEN fm_shop.fm_shop_open = 1 THEN fm_shop.{$current} ELSE NULL END) "
-            ."ELSE COALESCE({$table}.{$listingColumn}, fm_shop.{$fixed}) END";
+            ."WHEN fm_shop.fm_shop_pinned = 1 THEN fm_shop.{$fixed} ELSE {$table}.{$listingColumn} END";
 
         $effLat = $effective('fm_shop_cur_lat', 'fm_shop_lat', 'latitude');
         $effLng = $effective('fm_shop_cur_lng', 'fm_shop_lng', 'longitude');
@@ -289,7 +305,7 @@ class FreshMarketListing extends Model
         $allColumns = $query->getQuery()->columns === null ? "{$table}.*, " : '';
 
         return $query->joinSub($shops, 'fm_shop', 'fm_shop.fm_shop_id', '=', "{$table}.seller_id")
-            ->selectRaw("{$allColumns}({$effLat}) AS shop_latitude, ({$effLng}) AS shop_longitude, fm_shop.fm_shop_open AS shop_is_open, (
+            ->selectRaw("{$allColumns}({$effLat}) AS shop_latitude, ({$effLng}) AS shop_longitude, fm_shop.fm_shop_open AS shop_is_open, fm_shop.promo_tier, fm_shop.promo_order, (
                 6371 * acos(LEAST(1, GREATEST(-1,
                     cos(radians(?)) * cos(radians({$effLat}))
                     * cos(radians({$effLng}) - radians(?))
@@ -299,6 +315,34 @@ class FreshMarketListing extends Model
             ->having('distance_km', '<=', $radiusKm)
             ->orderByDesc('shop_is_open')
             ->orderBy('distance_km');
+    }
+
+    /**
+     * Scope: เรียงผลค้นหาใกล้ฉันใหม่ (ใช้ต่อจาก scopeNearby เท่านั้น)
+     *
+     * ร้านที่เปิดอยู่ขึ้นก่อนเสมอ (สั่งได้จริง) แล้วตามที่เลือก · เท่ากัน = ใกล้กว่าขึ้นก่อน
+     * recommended = โฆษณา → แอดมินเลือก → ดาวเยอะ → ใกล้สุด (ต้องแสดงป้ายจาก FreshMarketSeller::recommendation())
+     *
+     * scopeNearby เรียงตามระยะไว้แล้ว ถ้าแค่ต่อ orderBy('price') ราคาจะไม่มีผลเลย จึงต้องล้างลำดับเดิมก่อน
+     */
+    public function scopeSortNearby($query, ?string $sort)
+    {
+        $table = $query->getModel()->getTable();
+        $order = match ($sort) {
+            'recommended' => [['promo_tier', 'asc'], ['promo_order', 'asc']],
+            'price_asc' => [[$table.'.price', 'asc']],
+            'price_desc' => [[$table.'.price', 'desc']],
+            'newest' => [[$table.'.created_at', 'desc']],
+            'popular' => [[$table.'.order_count', 'desc']],
+            default => [],
+        };
+
+        $query->reorder()->orderByDesc('shop_is_open');
+        foreach ($order as [$column, $direction]) {
+            $query->orderBy($column, $direction);
+        }
+
+        return $query->orderBy('distance_km');
     }
 
     /**
@@ -328,9 +372,14 @@ class FreshMarketListing extends Model
             ];
         }
 
+        // ร้านประจำที่: หมุดร้านก่อน (จุดที่ไรเดอร์ไปรับของ) ร้านไม่ได้ปักหมุด = พิกัดสินค้า
+        if ($seller?->hasPickupLocation()) {
+            return ['latitude' => (float) $seller->latitude, 'longitude' => (float) $seller->longitude];
+        }
+
         return [
-            'latitude' => $this->latitude !== null ? (float) $this->latitude : ($seller?->latitude !== null ? (float) $seller->latitude : null),
-            'longitude' => $this->longitude !== null ? (float) $this->longitude : ($seller?->longitude !== null ? (float) $seller->longitude : null),
+            'latitude' => $this->latitude !== null ? (float) $this->latitude : null,
+            'longitude' => $this->longitude !== null ? (float) $this->longitude : null,
         ];
     }
 
@@ -418,15 +467,33 @@ class FreshMarketListing extends Model
     }
 
     /**
-     * เปอร์เซ็นต์ส่วนลด
+     * ราคาก่อนลดในหน่วยราคาออนไลน์ (ที่ผู้ซื้อเห็น) — ร้านกรอก compare_at_price เป็นราคาร้าน
+     * แต่ price เป็นราคาออนไลน์ (ราคาร้าน + GP) → คูณด้วยสัดส่วนเดียวกันก่อนแสดงคู่กับ price
+     */
+    public function getOnlineCompareAtPriceAttribute(): ?float
+    {
+        if ($this->compare_at_price === null || (float) $this->compare_at_price <= 0) {
+            return null;
+        }
+
+        $compare = (float) $this->compare_at_price;
+        $store = $this->store_price !== null ? (float) $this->store_price : 0.0;
+
+        return $store > 0 ? round($compare * ((float) $this->price / $store), 2) : $compare;
+    }
+
+    /**
+     * เปอร์เซ็นต์ส่วนลด (เทียบราคาก่อนลดกับราคาขายในหน่วยเดียวกัน)
      */
     public function getDiscountPercentageAttribute(): float
     {
-        if (! $this->compare_at_price || $this->compare_at_price <= $this->price) {
+        $compare = $this->online_compare_at_price;
+
+        if (! $compare || $compare <= (float) $this->price) {
             return 0;
         }
 
-        return round(($this->compare_at_price - $this->price) / $this->compare_at_price * 100, 1);
+        return round(($compare - (float) $this->price) / $compare * 100, 1);
     }
 
     // ===== Methods =====
@@ -472,17 +539,13 @@ class FreshMarketListing extends Model
     }
 
     /**
-     * ร้านของสินค้านี้เปิดให้ผู้ซื้อเห็นอยู่หรือไม่ (เปิด, ไม่ถูกระงับ, ยืนยันแล้วถ้าบังคับ)
+     * ร้านของสินค้านี้เปิดให้ผู้ซื้อเห็นอยู่หรือไม่ (เปิด, ไม่ถูกระงับ, ยืนยันแล้ว — กฎเดียวกับ FreshMarketSeller::isVisibleToBuyers)
      */
     public function sellerIsVisible(): bool
     {
         $seller = $this->seller;
 
-        if (! $seller || ! $seller->is_active || $seller->is_suspended) {
-            return false;
-        }
-
-        return static::autoApproveSellers() || (bool) $seller->is_verified;
+        return $seller !== null && $seller->isVisibleToBuyers();
     }
 
     /**
@@ -532,6 +595,26 @@ class FreshMarketListing extends Model
         static::withTrashed()->whereKey($listingId)->update([
             'quantity_available' => DB::raw('quantity_available + '.(int) $quantity),
             'order_count' => DB::raw('CASE WHEN order_count > 0 THEN order_count - 1 ELSE 0 END'),
+            'updated_at' => now(),
+        ]);
+
+        static::whereKey($listingId)
+            ->where('status', 'sold_out')
+            ->where('quantity_available', '>', 0)
+            ->update(['status' => 'active', 'is_available' => true]);
+    }
+
+    /**
+     * คืนสต็อกของรายการที่คืนเงิน (ผู้กดเลือกเอง) — ออเดอร์ยังนับเป็นยอดสั่งอยู่ จึงไม่ลด order_count
+     */
+    public static function returnRefundedStock(int $listingId, int $quantity): void
+    {
+        if ($quantity < 1) {
+            return;
+        }
+
+        static::withTrashed()->whereKey($listingId)->update([
+            'quantity_available' => DB::raw('quantity_available + '.(int) $quantity),
             'updated_at' => now(),
         ]);
 

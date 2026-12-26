@@ -1,0 +1,71 @@
+{
+  "id": "crypto.staking-history",
+  "group": "crypto",
+  "title": "ประวัติการ Stake",
+  "summary": "ค้นและอ่านรายการ Stake ที่เคยทำ",
+  "pages": {
+    "web": [
+      "user.staking.history"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "ประวัติการ Stake",
+      "body": "หน้านี้แสดงรายการ Stake ทั้งหมด ทั้งที่ยังล็อกอยู่และที่ถอนแล้วค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "summary",
+      "title": "ตัวเลขสรุป",
+      "body": "รางวัลสะสมบวกตัวเลขของทุกเหรียญเข้าด้วยกัน จึงใช้ดูคร่าวๆ ไม่ใช่มูลค่าเงินบาท",
+      "target": {
+        "web": "crypto.staking-history.summary"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "filter",
+      "title": "ค้นหารายการ",
+      "body": "เลือกสถานะ ช่วงเวลา หรือวิธีเรียง แล้วกด กรอง กด ล้าง เพื่อดูทั้งหมด",
+      "target": {
+        "web": "crypto.staking-history.filter"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "row",
+      "title": "อ่านแต่ละรายการ",
+      "body": "แตะชื่อพูลเพื่อเปิดหน้ารับรางวัลหรือถอน\nปลดล็อก คือวันที่ถอนได้\nกำลัง Stake เหรียญยังอยู่ในพูล\nถอนแล้ว เหรียญกลับเข้ายอดแล้ว\nถูกตัด คือยอดถูกหักโดยระบบ ให้ติดต่อทีมงาน",
+      "target": {
+        "web": "crypto.staking-history.row"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "export",
+      "title": "ส่งออกเป็นไฟล์",
+      "body": "บันทึกเฉพาะรายการในหน้าที่เห็นอยู่เป็นไฟล์ CSV เปิดด้วยโปรแกรมตารางได้",
+      "target": {
+        "web": "crypto.staking-history.export"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    }
+  ]
+}

@@ -24,7 +24,7 @@ class MlmPlanSeeder extends Seeder
      */
     public function run(): void
     {
-        $this->command->info('🔧 กำลังตั้งค่า MLM Plans...');
+        $this->command->info('🔧 กำลังตั้งค่าแผนสายงาน...');
 
         // ✅ CRITICAL: ต้องมี Default Plan เพื่อให้ระบบสมัครสมาชิกทำงานได้
         // เพราะ mlm_members.mlm_plan_id เป็น NOT NULL

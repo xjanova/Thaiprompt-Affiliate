@@ -41,6 +41,7 @@ class ServiceArea extends Model
         'coordinates',
         'center_latitude',
         'center_longitude',
+        'radius_km',
         'is_active',
         'sort_order',
         'provider_count',

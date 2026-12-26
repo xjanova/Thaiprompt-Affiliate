@@ -33,7 +33,7 @@ class AnalyticsController extends Controller
     public function index(Request $request)
     {
         $user = Auth::user();
-        $store = VendorStore::where('user_id', $user->id)->first();
+        $store = VendorStore::currentFor($user);
 
         if (! $store) {
             return redirect()->route('seller.dashboard')
@@ -49,14 +49,14 @@ class AnalyticsController extends Controller
         $minConversion = $request->input('min_conversion', 0);
         $maxBounce = $request->input('max_bounce', 100);
 
+        // ตัวเลขวันนี้ต้องคำนวณก่อน — ยอดรวม กราฟ และตารางด้านล่างอ่านแถวของวันนี้ด้วย
+        $realTimeStats = $this->analyticsService->getRealTimeStats($store);
+
         // Get summary data
         $summary = $this->analyticsService->getAnalyticsSummary($store, $startDate, $endDate);
 
         // Get chart data
         $chartData = $this->analyticsService->getDailyChartData($store, $startDate, $endDate);
-
-        // Get real-time stats (today)
-        $realTimeStats = $this->analyticsService->getRealTimeStats($store);
 
         // Get recent analytics by day with filters
         $dailyAnalyticsQuery = VendorAnalytics::where('store_id', $store->id)
@@ -97,7 +97,7 @@ class AnalyticsController extends Controller
     public function settings()
     {
         $user = Auth::user();
-        $store = VendorStore::where('user_id', $user->id)->first();
+        $store = VendorStore::currentFor($user);
 
         if (! $store) {
             return redirect()->route('seller.dashboard')
@@ -115,11 +115,11 @@ class AnalyticsController extends Controller
     public function updateSettings(Request $request)
     {
         $user = Auth::user();
-        $store = VendorStore::where('user_id', $user->id)->first();
+        $store = VendorStore::currentFor($user);
 
         if (! $store) {
             return redirect()->route('seller.dashboard')
-                ->with('error', 'Store not found.');
+                ->with('error', 'ไม่พบร้านของคุณ กรุณาเปิดร้านก่อน');
         }
 
         $validated = $request->validate([
@@ -147,10 +147,10 @@ class AnalyticsController extends Controller
     public function cleanup(Request $request)
     {
         $user = Auth::user();
-        $store = VendorStore::where('user_id', $user->id)->first();
+        $store = VendorStore::currentFor($user);
 
         if (! $store) {
-            return back()->with('error', 'Store not found.');
+            return back()->with('error', 'ไม่พบร้านของคุณ กรุณาเปิดร้านก่อน');
         }
 
         $validated = $request->validate([
@@ -179,10 +179,10 @@ class AnalyticsController extends Controller
     public function export(Request $request)
     {
         $user = Auth::user();
-        $store = VendorStore::where('user_id', $user->id)->first();
+        $store = VendorStore::currentFor($user);
 
         if (! $store) {
-            return back()->with('error', 'Store not found.');
+            return back()->with('error', 'ไม่พบร้านของคุณ กรุณาเปิดร้านก่อน');
         }
 
         $endDate = $request->input('end_date', now()->toDateString());
@@ -246,11 +246,11 @@ class AnalyticsController extends Controller
     public function aiInsights()
     {
         $user = Auth::user();
-        $store = VendorStore::where('user_id', $user->id)->first();
+        $store = VendorStore::currentFor($user);
 
         if (! $store) {
             return redirect()->route('seller.dashboard')
-                ->with('error', 'Store not found.');
+                ->with('error', 'ไม่พบร้านของคุณ กรุณาเปิดร้านก่อน');
         }
 
         // Get AI-powered insights
@@ -281,11 +281,11 @@ class AnalyticsController extends Controller
     public function customerSegmentation()
     {
         $user = Auth::user();
-        $store = VendorStore::where('user_id', $user->id)->first();
+        $store = VendorStore::currentFor($user);
 
         if (! $store) {
             return redirect()->route('seller.dashboard')
-                ->with('error', 'Store not found.');
+                ->with('error', 'ไม่พบร้านของคุณ กรุณาเปิดร้านก่อน');
         }
 
         $rfmSegments = $this->aiService->rfmAnalysis($store);
@@ -303,11 +303,11 @@ class AnalyticsController extends Controller
     public function cohortAnalysis()
     {
         $user = Auth::user();
-        $store = VendorStore::where('user_id', $user->id)->first();
+        $store = VendorStore::currentFor($user);
 
         if (! $store) {
             return redirect()->route('seller.dashboard')
-                ->with('error', 'Store not found.');
+                ->with('error', 'ไม่พบร้านของคุณ กรุณาเปิดร้านก่อน');
         }
 
         $cohorts = $this->aiService->cohortAnalysis($store);
@@ -325,11 +325,11 @@ class AnalyticsController extends Controller
     public function productPerformance()
     {
         $user = Auth::user();
-        $store = VendorStore::where('user_id', $user->id)->first();
+        $store = VendorStore::currentFor($user);
 
         if (! $store) {
             return redirect()->route('seller.dashboard')
-                ->with('error', 'Store not found.');
+                ->with('error', 'ไม่พบร้านของคุณ กรุณาเปิดร้านก่อน');
         }
 
         $products = $this->aiService->productPerformance($store, 30);
@@ -347,7 +347,7 @@ class AnalyticsController extends Controller
     public function apiRevenuePrediction(Request $request)
     {
         $user = Auth::user();
-        $store = VendorStore::where('user_id', $user->id)->first();
+        $store = VendorStore::currentFor($user);
 
         if (! $store) {
             return response()->json(['error' => 'Store not found'], 404);
@@ -365,7 +365,7 @@ class AnalyticsController extends Controller
     public function apiInsights()
     {
         $user = Auth::user();
-        $store = VendorStore::where('user_id', $user->id)->first();
+        $store = VendorStore::currentFor($user);
 
         if (! $store) {
             return response()->json(['error' => 'Store not found'], 404);

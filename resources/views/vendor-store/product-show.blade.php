@@ -34,7 +34,7 @@
 
 <main style="flex:1; padding-bottom:40px; {{ $ppVars }}">
     <section class="sf-wrap" style="padding-top:18px;">
-        <a href="{{ route('store.show', $store->store_slug) }}" style="display:flex; align-items:center; gap:10px; padding:10px 14px; border-radius:18px; text-decoration:none; color:var(--on-accent, #fff); background:linear-gradient(135deg, var(--store-a), var(--store-b)); box-shadow:var(--raise);">
+        <a href="{{ route('store.show', $store->store_slug) }}" data-tour="order.product.store-bar" style="display:flex; align-items:center; gap:10px; padding:10px 14px; border-radius:18px; text-decoration:none; color:var(--on-accent, #fff); background:linear-gradient(135deg, var(--store-a), var(--store-b)); box-shadow:var(--raise);">
             <span style="width:36px; height:36px; flex:none; border-radius:12px; overflow:hidden; display:grid; place-items:center; background:rgba(255,255,255,.22);">
                 @if($ppLogo)<img src="{{ $ppLogo }}" alt="" style="width:100%; height:100%; object-fit:cover;" onerror="this.style.display='none';">@else 🏪 @endif
             </span>
@@ -62,7 +62,7 @@
     ])
 
     @if($relatedProducts && $relatedProducts->count() > 0)
-        <section class="sf-wrap sf-section">
+        <section class="sf-wrap sf-section" data-tour="order.product.related">
             <div class="sf-section-h">
                 <div>
                     <div class="sf-kicker" style="color:var(--store-a);">MORE FROM THIS STORE</div>

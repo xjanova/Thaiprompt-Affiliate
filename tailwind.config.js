@@ -5,9 +5,19 @@ export default {
     "./resources/**/*.js",
     "./resources/**/*.vue",
   ],
+  // ใช้จากค่าสีใน app/Models/VideoLevel.php (ป้ายระดับแพลตินัม) ซึ่งอยู่นอก content ด้านบน
+  safelist: ['to-slate-400'],
   darkMode: 'class',
   theme: {
     extend: {
+      // สีหลังบ้านแนว C — ค่าจริงอยู่ใน resources/css/admin-royal.css (สลับมืด/สว่างเอง)
+      colors: {
+        tr: Object.fromEntries([
+          'page', 'surface', 'raised', 'sunken', 'border', 'line', 'ink', 'muted', 'primary', 'link', 'gold', 'gold-line', 'gold-ink',
+          'success', 'success-soft', 'success-fill', 'warning', 'warning-soft', 'warning-fill', 'danger', 'danger-soft', 'danger-fill',
+          'info', 'info-soft', 'info-fill', 'neutral-soft', 'violet', 'violet-fill', 'navy', 'field', 'on-primary', 'primary-hover',
+        ].map((name) => [name, `var(--tr-${name})`])),
+      },
       fontFamily: {
         sans: ['Kanit', 'sans-serif'],
       },

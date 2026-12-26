@@ -1,11 +1,11 @@
 /**
- * MerchantModeSwitch — สลับ "ร้านค้าออนไลน์" (e-commerce) ↔ "ร้านตลาดสด" (รถเข็น/ตลาดนัด/ร้านอาหาร)
+ * MerchantModeSwitch — สลับ "ร้าน e-commerce" (e-commerce) ↔ "ร้านตลาดไทยพร้อม" (รถเข็น/ตลาดนัด/ร้านอาหาร)
  *
  * สองร้านเป็นคนละระบบ (ออเดอร์/สินค้า/รายได้แยกกัน) — ปุ่มนี้แค่พาไปอีกหน้าจอหนึ่ง
  * ใช้ router.replace เพื่อไม่ให้สลับไปมาแล้วกองหน้าจอซ้อนกัน
  *
  * หน้าตา: แถบสลับเต็มความกว้าง (segmented) — ฝั่งที่เลือก = เม็ดน้ำเงินกรมท่าตัวทอง
- * ตัวเลขออเดอร์ใหม่ของตลาดสด = ป้ายทองมุมขวา
+ * ตัวเลขออเดอร์ใหม่ของตลาดไทยพร้อม = ป้ายทองมุมขวา
  */
 
 import React from 'react';
@@ -20,7 +20,7 @@ export type MerchantMode = 'shop' | 'taladsod';
 
 export interface MerchantModeSwitchProps {
   current: MerchantMode;
-  /** จำนวนออเดอร์ใหม่ของตลาดสด (แสดงบนปุ่ม) */
+  /** จำนวนออเดอร์ใหม่ของตลาดไทยพร้อม (แสดงบนปุ่ม) */
   taladsodBadge?: number;
   style?: StyleProp<ViewStyle>;
 }
@@ -86,7 +86,7 @@ export const MerchantModeSwitch: React.FC<MerchantModeSwitchProps> = ({ current,
       accessibilityLabel="เลือกร้านที่จะจัดการ"
     >
       <Segment
-        label="ร้านค้าออนไลน์"
+        label="ร้าน e-commerce"
         icon="storefront"
         selected={current === 'shop'}
         onPress={() => {
@@ -94,7 +94,7 @@ export const MerchantModeSwitch: React.FC<MerchantModeSwitchProps> = ({ current,
         }}
       />
       <Segment
-        label="ร้านตลาดสด"
+        label="ร้านตลาดไทยพร้อม"
         icon="basket"
         selected={current === 'taladsod'}
         count={taladsodBadge}

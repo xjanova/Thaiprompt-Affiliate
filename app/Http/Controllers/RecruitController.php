@@ -35,6 +35,9 @@ class RecruitController extends Controller
 
         $teamLeader = $mlmMember->user;
 
+        // บัญชีแม่ทีมถูกลบแล้ว (soft delete) → ไม่มีหน้านี้ (เดิม 500 เพราะอ่าน id ของ null) (2026-12-23)
+        abort_if($teamLeader === null, 404, 'หน้านี้ไม่พร้อมใช้งาน');
+
         // ดึงหรือสร้าง customization อัตโนมัติ
         $customization = RecruitCustomization::firstOrCreate(
             ['user_id' => $teamLeader->id],

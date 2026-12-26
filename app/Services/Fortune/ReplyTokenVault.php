@@ -2,7 +2,6 @@
 
 namespace App\Services\Fortune;
 
-use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 
 /**
@@ -54,7 +53,7 @@ class ReplyTokenVault
         TakeoverSendGuard::bindReplyToken($replyToken, $platform, $userId);
 
         try {
-            Cache::put(self::key($platform, $userId), [
+            DurableCache::store()->put(self::key($platform, $userId), [
                 'token' => $replyToken,
                 'at' => now()->timestamp,
             ], self::TTL_SECONDS);
@@ -72,7 +71,7 @@ class ReplyTokenVault
     public static function take(string $platform, string $userId): ?string
     {
         try {
-            $data = Cache::pull(self::key($platform, $userId));
+            $data = DurableCache::store()->pull(self::key($platform, $userId));
 
             if (! is_array($data) || empty($data['token'])) {
                 return null;
@@ -98,12 +97,36 @@ class ReplyTokenVault
     }
 
     /**
+     * ⏱️ (2026-10-30) ดูเวลาที่เหลือของ token โดยไม่หยิบออก — ให้ job คำนวณงบ AI ให้ทันหน้าต่าง reply
+     *
+     * @return int|null วินาทีที่ยังยืมได้ · null = ไม่มี token / หมดอายุแล้ว
+     */
+    public static function secondsLeft(string $platform, string $userId): ?int
+    {
+        try {
+            $data = DurableCache::store()->get(self::key($platform, $userId));
+
+            if (! is_array($data) || empty($data['token'])) {
+                return null;
+            }
+
+            $left = self::MAX_AGE_SECONDS - (now()->timestamp - (int) ($data['at'] ?? 0));
+
+            return $left > 0 ? $left : null;
+        } catch (\Throwable $e) {
+            Log::debug('ReplyTokenVault: secondsLeft fail (non-blocking)', ['error' => $e->getMessage()]);
+
+            return null;
+        }
+    }
+
+    /**
      * ทิ้ง token (เรียกเมื่อเทิร์น webhook ใช้ token นั้นไปเองแล้ว)
      */
     public static function forget(string $platform, string $userId): void
     {
         try {
-            Cache::forget(self::key($platform, $userId));
+            DurableCache::store()->forget(self::key($platform, $userId));
         } catch (\Throwable $e) {
             Log::debug('ReplyTokenVault: forget fail (non-blocking)', ['error' => $e->getMessage()]);
         }

@@ -24,10 +24,10 @@ class HoroscopePublicSettingsController extends Controller
     public function index()
     {
         // ดึงตั้งค่าจากระบบ
-        $settings = FortuneTellingSetting::first();
+        $settings = FortuneTellingSetting::getGlobalSettings();
 
         return view('admin.fortune.horoscope-public.settings', [
-            'pageTitle' => '⚙️ ตั้งค่าระบบดูดวงสาธารณะ',
+            'pageTitle' => 'ตั้งค่าระบบดูดวงสาธารณะ',
             'settings' => $settings,
         ]);
     }
@@ -35,7 +35,6 @@ class HoroscopePublicSettingsController extends Controller
     /**
      * บันทึกการตั้งค่า
      *
-     * @param Request $request
      * @return \Illuminate\Http\RedirectResponse
      */
     public function update(Request $request)
@@ -53,14 +52,11 @@ class HoroscopePublicSettingsController extends Controller
         $validated['horoscope_public_enabled'] = $request->boolean('horoscope_public_enabled');
 
         // ดึง setting record แรก (หรือสร้างใหม่ถ้ายังไม่มี)
-        $settings = FortuneTellingSetting::first();
-
-        if ($settings) {
-            $settings->update($validated);
-        }
+        FortuneTellingSetting::getGlobalSettings()->update($validated);
+        FortuneTellingSetting::clearSettingsCache();
 
         return redirect()
             ->route('admin.fortune.horoscope-public.settings')
-            ->with('success', '✅ บันทึกการตั้งค่าสำเร็จ');
+            ->with('success', 'บันทึกการตั้งค่าสำเร็จ');
     }
 }

@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\FortuneTellingSetting;
 use App\Services\FortuneVoiceStorageService;
+use App\Support\AdminErrorText;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Artisan;
@@ -128,7 +129,7 @@ class FortuneVoiceStorageController extends Controller
 
             return response()->json([
                 'success' => false,
-                'message' => '❌ Exception: '.$e->getMessage(),
+                'message' => AdminErrorText::from($e, '❌ Exception'),
                 'driver' => $driver,
             ], 422);
         }
@@ -157,7 +158,7 @@ class FortuneVoiceStorageController extends Controller
         } catch (\Throwable $e) {
             return response()->json([
                 'success' => false,
-                'message' => '❌ รัน storage:link ไม่ได้: '.$e->getMessage(),
+                'message' => AdminErrorText::from($e, '❌ รัน storage:link ไม่ได้'),
             ], 500);
         }
     }
@@ -193,7 +194,7 @@ class FortuneVoiceStorageController extends Controller
         } catch (\Throwable $e) {
             return response()->json([
                 'success' => false,
-                'message' => '❌ Migrate exception: '.$e->getMessage(),
+                'message' => AdminErrorText::from($e, '❌ Migrate exception'),
             ], 500);
         }
     }

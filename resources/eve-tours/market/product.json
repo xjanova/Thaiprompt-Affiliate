@@ -1,0 +1,131 @@
+{
+  "id": "market.product",
+  "group": "market",
+  "title": "หน้าสินค้าตลาดไทยพร้อม",
+  "summary": "ดูราคา เลือกตัวเลือก จำนวน และใส่ตะกร้าหรือสั่งทันที",
+  "pages": {
+    "web": [
+      "taladsod.listing"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "รายละเอียดสินค้า",
+      "body": "หน้านี้ใช้ดูสินค้า เลือกตัวเลือกและจำนวน แล้วใส่ตะกร้าหรือสั่งทันที การกดปุ่มในหน้านี้ยังไม่ตัดเงินค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "gallery",
+      "title": "รูปสินค้า",
+      "body": "กดลูกศรหรือปัดรูปเพื่อดูรูปอื่น ป้ายบนรูปบอกข้อมูลพิเศษ เช่น อินทรีย์ หรือเงินคืน",
+      "target": {
+        "web": "market.product.gallery"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "price",
+      "title": "ชื่อและราคา",
+      "body": "ราคานี้เป็นราคาต่อ 1 หน่วย และจะเปลี่ยนตามตัวเลือกที่กด ป้ายด้านล่างบอกว่าของเหลือเท่าไร หมด หรือทำสดตามสั่ง",
+      "target": {
+        "web": "market.product.price"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "options",
+      "title": "ตัวเลือกสินค้า",
+      "body": "เลือกแบบที่ต้องการ เช่น เนื้อสัตว์ หรือไข่ดาว ป้ายข้างชื่อกลุ่มบอกว่าต้องเลือกหรือไม่ และเลือกได้กี่อย่าง ราคาที่บวกเพิ่มอยู่ท้ายแต่ละบรรทัด สินค้าบางอย่างมีหลายกลุ่ม ให้เลื่อนลงเลือกให้ครบ",
+      "target": {
+        "web": "market.product.options"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "quantity",
+      "title": "จำนวน",
+      "body": "กดลบหรือบวกเพื่อเลือกจำนวน ยอดรวมด้านล่างจะเปลี่ยนตาม",
+      "target": {
+        "web": "market.product.quantity"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "note",
+      "title": "โน้ตถึงร้าน",
+      "body": "เขียนสิ่งที่อยากให้ร้านทำ เช่น ไม่ใส่ผัก เผ็ดน้อย ช่องนี้ไม่บังคับ",
+      "target": {
+        "web": "market.product.note"
+      },
+      "action": "input",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "buy",
+      "title": "ใส่ตะกร้า หรือ สั่งเลย",
+      "body": "ใส่ตะกร้า เก็บไว้แล้วเลือกของอื่นต่อได้\nสั่งเลย ใส่ตะกร้าแล้วไปหน้ายืนยันสั่งซื้อทันที\nถ้าร้านปิดอยู่จะมีแค่ปุ่มใส่ตะกร้า ถ้ายังไม่เข้าสู่ระบบ ระบบจะพาไปเข้าสู่ระบบก่อน บนมือถือมีปุ่มสั่งที่แถบล่างของจอด้วย",
+      "target": {
+        "web": "market.product.buy"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "delivery",
+      "title": "เช็คค่าส่ง",
+      "body": "กด เช็คค่าส่งถึงตำแหน่งฉัน เพื่อดูค่าส่งและเวลาโดยประมาณก่อนสั่ง ต้องอนุญาตให้เบราว์เซอร์ใช้ตำแหน่ง ค่าส่งจริงคิดจากหมุดที่คุณปักตอนสั่ง",
+      "target": {
+        "web": "market.product.delivery"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "shop",
+      "title": "ร้านที่ขาย",
+      "body": "ดูว่าร้านเปิดหรือปิด กด ติดตามร้าน เพื่อรับแจ้งเตือนเมื่อร้านเปิด กด ดูเมนูร้าน เพื่อดูของอื่นในร้าน",
+      "target": {
+        "web": "market.product.shop"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "reviews",
+      "title": "รีวิวจากผู้ซื้อ",
+      "body": "อ่านคะแนนและความเห็นจากคนที่เคยซื้อ คุณให้คะแนนได้หลังได้รับของแล้ว ที่หน้ารายละเอียดออเดอร์",
+      "target": {
+        "web": "market.product.reviews"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    }
+  ]
+}

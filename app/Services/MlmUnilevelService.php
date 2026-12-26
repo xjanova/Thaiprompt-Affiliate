@@ -33,8 +33,15 @@ class MlmUnilevelService
      */
     public function findUnilevelPlacement(MlmMember $sponsor): ?array
     {
-        $maxWidth = MlmGlobalSetting::get('unilevel_max_width', null);
-        $maxDepth = MlmGlobalSetting::get('unilevel_max_depth', 10);
+        // 🐛 Fix 2026-12-16: ค่า "ไม่จำกัด" ถูกเก็บเป็น null แต่ getTypedValue ของ type integer แปลงเป็น 0
+        // เดิมเช็คแค่ === null → width 0 ไปไล่ BFS ทั้งสายล่างทุกครั้งที่สมัคร (สมัครใต้ผู้แนะนำตั้งต้นช้ามาก)
+        // ตีความ null / 0 / ติดลบ = ไม่จำกัด ให้ตรงกับ MlmTreeRebuildService
+        $widthCap = MlmGlobalSetting::positiveCap('unilevel_max_width');
+        $maxWidth = $widthCap !== null ? max(1, (int) $widthCap) : null;
+        $maxDepth = (int) MlmGlobalSetting::get('unilevel_max_depth', 10);
+        if ($maxDepth <= 0) {
+            $maxDepth = PHP_INT_MAX;
+        }
         $autoSpillover = MlmGlobalSetting::get('unilevel_auto_spillover', true);
 
         // ถ้าไม่จำกัด width หรือ sponsor ยังไม่เต็ม → วางเป็นลูกตรงของ sponsor
@@ -132,9 +139,14 @@ class MlmUnilevelService
     {
         // ใช้ Global Settings แทน per-plan settings
         $levels = MlmGlobalSetting::get('unilevel_levels', []);
-        $maxDepth = MlmGlobalSetting::get('unilevel_max_depth', 10);
+        // 🛡️ ผังผู้บริโภคจ่ายคอม PV ไม่เกิน 5 ชั้น (ConsumerTreeReadService::MAX_LEVELS) — ค่าตั้งเก่าที่ตั้งไว้ 10 ไม่ทำให้จ่ายเกิน
+        $maxDepth = min(
+            (int) MlmGlobalSetting::get('unilevel_max_depth', ConsumerTreeReadService::MAX_LEVELS),
+            ConsumerTreeReadService::MAX_LEVELS
+        );
         $compressionEnabled = MlmGlobalSetting::get('unilevel_compression_enabled', true);
-        $maxPerLevel = MlmGlobalSetting::get('unilevel_max_commission_per_level', null);
+        // 🛡️ F6: ค่าตั้ง NULL = ไม่จำกัด (เดิม (float)null = 0 → เพดาน 0 ทุกชั้น)
+        $maxPerLevel = MlmGlobalSetting::positiveCap('unilevel_max_commission_per_level');
 
         // ดึงอัตราแปลง PV → บาท (แอดมินตั้งค่าได้)
         $commissionPerPv = (float) MlmGlobalSetting::get('commission_per_pv', 1);
@@ -184,8 +196,7 @@ class MlmUnilevelService
                     }
                 }
 
-                // Apply max per level constraint
-                // แก้ Bug #24: ใช้ !== null เพื่อให้ค่า 0 ทำงานถูกต้อง
+                // Apply max per level constraint (null = ไม่จำกัด, ค่า > 0 = เพดาน — F6)
                 if ($maxPerLevel !== null && $commissionAmount > $maxPerLevel) {
                     $commissionAmount = $maxPerLevel;
                 }

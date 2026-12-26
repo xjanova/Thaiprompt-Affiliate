@@ -1,0 +1,155 @@
+{
+  "id": "rider.settings-app",
+  "group": "rider",
+  "title": "ตั้งค่าไรเดอร์",
+  "summary": "เปลี่ยนเบอร์ ยานพาหนะ รัศมี ค่าส่งขั้นต่ำ และประเภทงานที่อยากรับ",
+  "pages": {
+    "web": [],
+    "app": [
+      "rider-settings"
+    ]
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "ตั้งค่าไรเดอร์",
+      "body": "หน้านี้ใช้เปลี่ยนเบอร์ติดต่อ ยานพาหนะ และงานที่อยากรับ แก้แล้วต้องกด บันทึกการตั้งค่า ด้านล่างทุกครั้ง ถ้าจะออกโดยยังไม่บันทึก แอปจะถามก่อนค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "visibility",
+      "title": "หัวใจและการมองเห็นบนแผนที่",
+      "body": "หัวใจจากลูกค้า คือจำนวนหัวใจที่ลูกค้าให้หลังส่งสำเร็จ ลูกค้าประจำที่ให้หัวใจคุณมากพอเรียกคุณมาส่งของได้โดยตรง\nสวิตช์ด้านล่าง เปิดไว้ ลูกค้าเห็นตำแหน่งโดยประมาณของคุณบนแผนที่เฉพาะตอนออนไลน์ ปิดไว้ก็ยังรับงานได้ตามปกติ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true,
+      "target": {
+        "app": "rider.app.settings.visibility"
+      }
+    },
+    {
+      "id": "phone",
+      "title": "เบอร์ติดต่อ",
+      "body": "เบอร์ที่ลูกค้าและร้านใช้โทรหาคุณระหว่างส่งงาน ขึ้นต้นด้วย 0 และมี 9 ถึง 10 หลัก",
+      "action": "input",
+      "require": false,
+      "navigates": false,
+      "optional": true,
+      "target": {
+        "app": "rider.app.settings.phone"
+      }
+    },
+    {
+      "id": "vehicle",
+      "title": "ประเภทยานพาหนะ",
+      "body": "แตะเลือกยานพาหนะที่ใช้ตอนนี้ ถ้าบัญชีอนุมัติแล้วเปลี่ยนยานพาหนะ ต้องรอทีมงานตรวจเอกสารใหม่ และระหว่างนั้นรับงานไม่ได้ ถ้ามีงานค้างอยู่ จะเปลี่ยนได้หลังส่งงานเสร็จ",
+      "action": "select",
+      "require": false,
+      "navigates": false,
+      "optional": true,
+      "target": {
+        "app": "rider.app.settings.vehicle"
+      }
+    },
+    {
+      "id": "plate",
+      "title": "ทะเบียนรถ",
+      "body": "บังคับกรอกเมื่อใช้มอเตอร์ไซค์หรือรถยนต์ พิมพ์ตามป้ายทะเบียน เช่น 1กข 1234",
+      "action": "input",
+      "require": false,
+      "navigates": false,
+      "optional": true,
+      "target": {
+        "app": "rider.app.settings.plate"
+      }
+    },
+    {
+      "id": "brand-color",
+      "title": "ยี่ห้อและสีรถ",
+      "body": "ไม่บังคับ แต่ช่วยให้ร้านและลูกค้าจำรถของคุณได้ตอนรับและส่งของ",
+      "action": "input",
+      "require": false,
+      "navigates": false,
+      "optional": true,
+      "target": {
+        "app": "rider.app.settings.brand-color"
+      }
+    },
+    {
+      "id": "radius",
+      "title": "รัศมีรับงาน",
+      "body": "ปิดไว้ ระบบใช้รัศมีมาตรฐาน เปิดสวิตช์ถ้าอยากกำหนดเองว่ารับงานไกลจากตำแหน่งคุณได้ไม่เกินกี่กิโลเมตร",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true,
+      "target": {
+        "app": "rider.app.settings.radius"
+      }
+    },
+    {
+      "id": "radius-value",
+      "title": "ตั้งระยะ",
+      "body": "แตะปุ่มลบหรือบวกเพื่อปรับทีละ 1 กิโลเมตร ตั้งได้ 1 ถึง 50 กิโลเมตร หรือแตะปุ่มลัด 3, 5, 10, 20 กม.",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true,
+      "target": {
+        "app": "rider.app.settings.radius-value"
+      }
+    },
+    {
+      "id": "min-fee",
+      "title": "ค่าส่งขั้นต่ำ",
+      "body": "ใส่ค่าส่งต่ำสุดที่อยากรับเป็นบาท ระบบจะเสนองานที่ค่าส่งถึงตามนี้ก่อน เว้นว่างไว้ คือรับทุกราคา",
+      "action": "input",
+      "require": false,
+      "navigates": false,
+      "optional": true,
+      "target": {
+        "app": "rider.app.settings.min-fee"
+      }
+    },
+    {
+      "id": "job-types",
+      "title": "ประเภทงาน",
+      "body": "แตะเลือกได้หลายอย่าง เช่น ส่งอาหาร ส่งของตลาดไทยพร้อม หรือส่งเอกสาร แตะซ้ำเพื่อยกเลิก ถ้าไม่เลือกเลย คือรับทุกประเภท",
+      "action": "select",
+      "require": false,
+      "navigates": false,
+      "optional": true,
+      "target": {
+        "app": "rider.app.settings.job-types"
+      }
+    },
+    {
+      "id": "status",
+      "title": "สถานะบัญชีและเอกสาร",
+      "body": "บรรทัดนี้สรุปสถานะบัญชี และบอกว่าเอกสารครบหรือยังขาดกี่รายการ แตะ เอกสาร เพื่อไปหน้าอัปโหลดเอกสาร",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true,
+      "target": {
+        "app": "rider.app.settings.status"
+      }
+    },
+    {
+      "id": "save",
+      "title": "บันทึกการตั้งค่า",
+      "body": "แก้เสร็จแล้วแตะปุ่มนี้ ระหว่างยังไม่บันทึกจะมีป้าย ยังไม่บันทึก มุมขวาบน ถ้าเปลี่ยนยานพาหนะ แอปจะถามยืนยันอีกครั้งก่อนบันทึก",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true,
+      "target": {
+        "app": "rider.app.settings.save"
+      }
+    }
+  ]
+}

@@ -76,8 +76,8 @@ class RegistrationController extends Controller
             'description' => 'nullable|string|max:1000',
             'phone' => 'required|string|max:20',
             'id_card_number' => 'required|string|size:13',
-            'id_card_photo' => 'required|image|max:5120', // 5MB max
-            'profile_photo' => 'nullable|image|max:2048', // 2MB max
+            'id_card_photo' => 'required|image|mimes:jpg,jpeg,png,webp,gif|max:5120', // 5MB max
+            'profile_photo' => 'nullable|image|mimes:jpg,jpeg,png,webp,gif|max:2048', // 2MB max
             'categories' => 'required|array|min:1',
             'categories.*' => 'exists:service_categories,id',
             'service_areas' => 'required|array|min:1',
@@ -106,12 +106,12 @@ class RegistrationController extends Controller
         try {
             return DB::transaction(function () use ($request, $validated, $user) {
                 // อัพโหลดรูปบัตรประชาชน
-                $idCardPath = $request->file('id_card_photo')->store('providers/id-cards', 'private');
+                $idCardPath = app(\App\Services\ImageUploadService::class)->storeCompressed($request->file('id_card_photo'), 'providers/id-cards', 'local', 2400); // ดิสก์ส่วนตัว (เดิม 'private' ไม่มีอยู่จริง → สมัครพังทุกครั้ง)
 
                 // อัพโหลดรูปโปรไฟล์ (ถ้ามี)
                 $profilePhotoPath = null;
                 if ($request->hasFile('profile_photo')) {
-                    $profilePhotoPath = $request->file('profile_photo')->store('providers/profiles', 'public');
+                    $profilePhotoPath = app(\App\Services\ImageUploadService::class)->storeCompressed($request->file('profile_photo'), 'providers/profiles');
                 }
 
                 // สร้าง provider
@@ -128,7 +128,6 @@ class RegistrationController extends Controller
                     'bank_name' => $validated['bank_name'],
                     'bank_account_number' => $validated['bank_account_number'],
                     'bank_account_name' => $validated['bank_account_name'],
-                    'auto_accept' => $validated['auto_accept'] ?? false,
                     'auto_accept_bookings' => $validated['auto_accept'] ?? false,
                     'status' => 'offline',
                     'verification_status' => 'pending',
@@ -226,7 +225,7 @@ class RegistrationController extends Controller
             'display_name' => 'required|string|max:255',
             'description' => 'nullable|string|max:1000',
             'phone' => 'required|string|max:20',
-            'profile_photo' => 'nullable|image|max:2048',
+            'profile_photo' => 'nullable|image|mimes:jpg,jpeg,png,webp,gif|max:2048',
             'categories' => 'required|array|min:1',
             'categories.*' => 'exists:service_categories,id',
             'service_areas' => 'required|array|min:1',
@@ -238,11 +237,11 @@ class RegistrationController extends Controller
             return DB::transaction(function () use ($request, $validated, $provider) {
                 // อัพโหลดรูปโปรไฟล์ใหม่ (ถ้ามี)
                 if ($request->hasFile('profile_photo')) {
+                    $validated['profile_photo'] = app(\App\Services\ImageUploadService::class)->storeCompressed($request->file('profile_photo'), 'providers/profiles');
                     // ลบรูปเก่า
                     if ($provider->profile_photo) {
                         Storage::disk('public')->delete($provider->profile_photo);
                     }
-                    $validated['profile_photo'] = $request->file('profile_photo')->store('providers/profiles', 'public');
                 }
 
                 // อัพเดทข้อมูล
@@ -251,7 +250,7 @@ class RegistrationController extends Controller
                     'description' => $validated['description'] ?? null,
                     'phone' => $validated['phone'],
                     'profile_photo' => $validated['profile_photo'] ?? $provider->profile_photo,
-                    'auto_accept' => $validated['auto_accept'] ?? false,
+                    'auto_accept_bookings' => $validated['auto_accept'] ?? false, // คอลัมน์ auto_accept ไม่มีจริง
                 ]);
 
                 // อัพเดทหมวดหมู่
@@ -297,9 +296,9 @@ class RegistrationController extends Controller
     }
 
     /**
-     * Dashboard ผู้ให้บริการ
+     * Dashboard ผู้ให้บริการ — พาไปหน้างาน (ยังไม่ผ่านอนุมัติ = หน้าสมัคร)
      *
-     * @return \Illuminate\View\View|\Illuminate\Http\RedirectResponse
+     * @return \Illuminate\Http\RedirectResponse
      */
     public function dashboard()
     {
@@ -310,33 +309,8 @@ class RegistrationController extends Controller
             return redirect()->route('provider.register');
         }
 
-        // สถิติ
-        $stats = [
-            'total_bookings' => $provider->total_bookings,
-            'total_earnings' => $provider->total_earnings ?? 0,
-            'average_rating' => $provider->rating ?? 0,
-            'total_reviews' => $provider->total_reviews ?? 0,
-            'pending_bookings' => $provider->bookings()
-                ->whereIn('status', ['notifying_provider', 'waiting_provider'])
-                ->count(),
-            'active_bookings' => $provider->bookings()
-                ->whereIn('status', ['provider_accepted', 'provider_on_way', 'in_progress'])
-                ->count(),
-        ];
-
-        // รายได้ล่าสุด
-        $recentEarnings = $provider->bookings()
-            ->where('status', 'completed')
-            ->orderBy('completed_at', 'desc')
-            ->limit(5)
-            ->get();
-
-        return view('provider.dashboard', [
-            'provider' => $provider,
-            'stats' => $stats,
-            'recentEarnings' => $recentEarnings,
-            'pageTitle' => 'Dashboard ผู้ให้บริการ',
-        ]);
+        // หน้าแดชบอร์ดแยกไม่มีแล้ว (ไฟล์หน้าเดิมไม่อยู่ในระบบ เปิดแล้วพัง) หน้าแรกของผู้ให้บริการคือหน้างาน
+        return redirect()->route('provider.bookings.index');
     }
 
     /**
@@ -397,7 +371,7 @@ class RegistrationController extends Controller
             return DB::transaction(function () use ($validated, $provider) {
                 // อัพเดทการตั้งค่าพื้นฐาน
                 $provider->update([
-                    'auto_accept' => $validated['auto_accept'] ?? false,
+                    'auto_accept_bookings' => $validated['auto_accept'] ?? false, // คอลัมน์ auto_accept ไม่มีจริง
                     'notification_email' => $validated['notification_email'] ?? true,
                     'notification_line' => $validated['notification_line'] ?? true,
                     'notification_sms' => $validated['notification_sms'] ?? false,

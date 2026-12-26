@@ -28,7 +28,9 @@
 #   ./install.sh --help             # Show help
 #
 # Remote Installation (ยังไม่มีไฟล์):
-#   curl -fsSL https://raw.githubusercontent.com/xjanova/Thaiprompt-Affiliate/claude/Main/install.sh | bash -s -- --wizard
+#   (repo เป็น private ตั้งแต่ 2026-11-21 — ต้องมี GITHUB_TOKEN แบบอ่านอย่างเดียว)
+#   export GITHUB_TOKEN=...
+#   curl -fsSL -H "Authorization: Bearer $GITHUB_TOKEN" https://raw.githubusercontent.com/xjanova/Thaiprompt-Affiliate/claude/Main/install.sh | bash -s -- --wizard
 ################################################################################
 
 set -e  # Exit on error (except in safe seeder)
@@ -98,6 +100,27 @@ SCRIPT_VERSION="3.2.0"
 REPO_URL="https://github.com/xjanova/Thaiprompt-Affiliate.git"
 REPO_BRANCH="claude/Main"
 
+# The repository is private (2026-11-21): anonymous clone, fetch and download answer 404/401.
+# Export GITHUB_TOKEN (a read-only token) before running. git gets it from this one-shot
+# credential helper, so it is never written into .git/config or shown in the process list.
+git_private() {
+    if [ -n "${GITHUB_TOKEN:-}" ]; then
+        GIT_TERMINAL_PROMPT=0 git -c credential.helper='!f() { test "$1" = get && printf "username=x-access-token\npassword=%s\n" "$GITHUB_TOKEN"; }; f' "$@"
+    else
+        GIT_TERMINAL_PROMPT=0 git "$@"
+    fi
+}
+
+# The branch as a .tar.gz: through the API with GITHUB_TOKEN (private repo), else the public archive link.
+github_tarball() {
+    if [ -n "${GITHUB_TOKEN:-}" ]; then
+        curl -fsSL -H "Authorization: Bearer ${GITHUB_TOKEN}" \
+            "https://api.github.com/repos/xjanova/Thaiprompt-Affiliate/tarball/$1" -o "$2"
+    else
+        curl -fsSL "https://github.com/xjanova/Thaiprompt-Affiliate/archive/refs/heads/$1.tar.gz" -o "$2"
+    fi
+}
+
 # Default values for CLI options
 AUTO_MODE=false
 WIZARD_MODE=false
@@ -148,7 +171,8 @@ show_help() {
     echo "  ./install.sh --auto --mode=full   # CI/CD with full demo"
     echo ""
     echo -e "${WHITE}Remote Installation (ยังไม่มีไฟล์ในเครื่อง):${NC}"
-    echo "  curl -fsSL https://raw.githubusercontent.com/xjanova/Thaiprompt-Affiliate/claude/Main/install.sh | bash -s -- --wizard --clone"
+    echo "  export GITHUB_TOKEN=...   # repo เป็น private: token แบบอ่านอย่างเดียว"
+    echo "  curl -fsSL -H \"Authorization: Bearer \$GITHUB_TOKEN\" https://raw.githubusercontent.com/xjanova/Thaiprompt-Affiliate/claude/Main/install.sh | bash -s -- --wizard --clone"
     echo ""
     exit 0
 }
@@ -501,7 +525,7 @@ clone_repository() {
 
             # Clone to temp dir then copy files (ไม่ใช้ mv เพราะอาจมีปัญหากับไฟล์ที่มีอยู่)
             local TEMP_DIR=".tp-affiliate-temp-$$"
-            if git clone -b "$REPO_BRANCH" --depth 1 "$REPO_URL" "$TEMP_DIR" 2>&1; then
+            if git_private clone -b "$REPO_BRANCH" --depth 1 "$REPO_URL" "$TEMP_DIR" 2>&1; then
                 print_step "กำลังคัดลอกไฟล์ลงในโฟลเดอร์ปัจจุบัน..."
 
                 # ลบ .git ของ temp เพราะเราจะไม่ต้องการมัน (หรือจะ init ใหม่ทีหลัง)
@@ -580,7 +604,7 @@ clone_repository() {
     local MAX_CLONE_ATTEMPTS=3
 
     while [ $CLONE_ATTEMPT -le $MAX_CLONE_ATTEMPTS ]; do
-        if git clone -b "$REPO_BRANCH" --depth 1 "$REPO_URL" "$INSTALL_DIR" 2>&1; then
+        if git_private clone -b "$REPO_BRANCH" --depth 1 "$REPO_URL" "$INSTALL_DIR" 2>&1; then
             print_success "Clone สำเร็จ! ✓"
             cd "$INSTALL_DIR"
             return 0
@@ -2033,7 +2057,7 @@ else
                 if [ -d ".git" ]; then
                     # มี git repository - ใช้ git pull
                     print_info "พบ Git repository - กำลัง pull การอัพเดทล่าสุด..."
-                    git fetch origin 2>/dev/null || true
+                    git_private fetch origin 2>/dev/null || true
                     git checkout origin/main -- database/migrations/ database/seeders/ 2>/dev/null || \
                     git checkout origin/master -- database/migrations/ database/seeders/ 2>/dev/null || \
                     git checkout origin/claude/Main -- database/migrations/ database/seeders/ 2>/dev/null || {
@@ -2051,11 +2075,11 @@ else
                     BRANCH="${REPO_BRANCH:-claude/Main}"
 
                     # ดาวน์โหลด migrations directory
-                    if curl -sL "${REPO_URL}/archive/refs/heads/${BRANCH}.tar.gz" -o "$TEMP_DIR/repo.tar.gz" 2>/dev/null; then
+                    if github_tarball "$BRANCH" "$TEMP_DIR/repo.tar.gz" 2>/dev/null; then
                         tar -xzf "$TEMP_DIR/repo.tar.gz" -C "$TEMP_DIR" 2>/dev/null
 
                         # หา directory ที่ถูก extract
-                        EXTRACTED_DIR=$(ls -d "$TEMP_DIR"/Thaiprompt-Affiliate-* 2>/dev/null | head -1)
+                        EXTRACTED_DIR=$(ls -d "$TEMP_DIR"/*Thaiprompt-Affiliate-* 2>/dev/null | head -1)
 
                         if [ -d "$EXTRACTED_DIR/database/migrations" ]; then
                             print_info "กำลังอัพเดท migrations..."
@@ -2130,7 +2154,7 @@ else
                 # ดึง migrations และ seeders ใหม่จาก GitHub
                 if [ -d ".git" ]; then
                     print_info "พบ Git repository - กำลัง pull การอัพเดทล่าสุด..."
-                    git fetch origin 2>/dev/null || true
+                    git_private fetch origin 2>/dev/null || true
                     git checkout origin/main -- database/migrations/ database/seeders/ 2>/dev/null || \
                     git checkout origin/master -- database/migrations/ database/seeders/ 2>/dev/null || \
                     git checkout origin/claude/Main -- database/migrations/ database/seeders/ 2>/dev/null || {
@@ -2145,9 +2169,9 @@ else
                     REPO_URL="https://github.com/xjanova/Thaiprompt-Affiliate"
                     BRANCH="${REPO_BRANCH:-claude/Main}"
 
-                    if curl -sL "${REPO_URL}/archive/refs/heads/${BRANCH}.tar.gz" -o "$TEMP_DIR/repo.tar.gz" 2>/dev/null; then
+                    if github_tarball "$BRANCH" "$TEMP_DIR/repo.tar.gz" 2>/dev/null; then
                         tar -xzf "$TEMP_DIR/repo.tar.gz" -C "$TEMP_DIR" 2>/dev/null
-                        EXTRACTED_DIR=$(ls -d "$TEMP_DIR"/Thaiprompt-Affiliate-* 2>/dev/null | head -1)
+                        EXTRACTED_DIR=$(ls -d "$TEMP_DIR"/*Thaiprompt-Affiliate-* 2>/dev/null | head -1)
 
                         if [ -d "$EXTRACTED_DIR/database/migrations" ]; then
                             cp -r "$EXTRACTED_DIR/database/migrations/"* database/migrations/ 2>/dev/null || true

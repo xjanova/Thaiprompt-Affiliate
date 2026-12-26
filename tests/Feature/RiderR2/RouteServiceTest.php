@@ -239,14 +239,15 @@ class RouteServiceTest extends TestCase
         $quote = app(DeliveryFeeCalculator::class)->quote(self::FROM[0], self::FROM[1], self::TO[0], self::TO[1], null, now()->setTimezone('Asia/Bangkok')->setTime(9, 0));
 
         $this->assertSame(5.0, $quote['distance_km']);
-        $this->assertSame(60.0, $quote['total_fee'], '30 + (5 − 2) × 10');
-        $this->assertSame(48.0, $quote['rider_earnings']);
+        // ค่าเริ่มต้น 2026-12-20: ฿10 รวม 1 กม.แรก + ฿10/กม. · ไรเดอร์ได้ 80%
+        $this->assertSame(50.0, $quote['total_fee'], '10 + (5 − 1) × 10');
+        $this->assertSame(40.0, $quote['rider_earnings']);
         $this->assertSame(20, $quote['estimated_duration_minutes'], 'เดินทาง 15 นาที + รับของ 5 นาที');
         $this->assertSame('valhalla', $quote['distance_source']);
         $this->assertSame($shape, $quote['route_polyline']);
-        $this->assertSame(60.0, $quote['buyer_fee']);
+        $this->assertSame(50.0, $quote['buyer_fee']);
         $this->assertSame(0.0, $quote['shop_bonus']);
-        $this->assertSame(48.0, $quote['rider_total']);
+        $this->assertSame(40.0, $quote['rider_total']);
     }
 
     public function test_polyline_round_trip_and_precision_conversion(): void

@@ -20,7 +20,7 @@ use Symfony\Component\HttpFoundation\Response;
 /**
  * 💸 หลังบ้านเว็บ: คืนเงินบางรายการ / ส่วนที่เหลือ / หลังออเดอร์เสร็จ + ตัดสินคำขอคืนเงิน
  *
- * ฟอร์มอยู่ที่ resources/views/admin/refunds/partials/order-panel.blade.php (แทรกในหน้ารายละเอียดออเดอร์ตลาดสด + ร้านค้า)
+ * ฟอร์มอยู่ที่ resources/views/admin/refunds/partials/order-panel.blade.php (แทรกในหน้ารายละเอียดออเดอร์ตลาดไทยพร้อม + ร้านค้า)
  * เงินขยับผ่านบริการตัวเดียวกับแอปแอดมินเท่านั้น — สิทธิ์: กลุ่ม route admin (auth + role:admin,super_admin)
  */
 class OrderRefundController extends Controller
@@ -42,6 +42,7 @@ class OrderRefundController extends Controller
             'all_remaining' => 'nullable|boolean',
             'extra_amount' => 'nullable|numeric|min:0',
             'refund_delivery' => 'nullable|boolean',
+            'restock' => 'nullable|boolean',
             'reason' => 'required|string|min:3|max:500',
             'idempotency_key' => 'nullable|string|max:100|regex:/^[A-Za-z0-9_\-:.]+$/',
         ], [
@@ -64,6 +65,7 @@ class OrderRefundController extends Controller
             'all_remaining' => (bool) ($validated['all_remaining'] ?? false),
             'extra_amount' => $validated['extra_amount'] ?? 0,
             'refund_delivery' => (bool) ($validated['refund_delivery'] ?? false),
+            'restock' => (bool) ($validated['restock'] ?? false),
             'reason' => $validated['reason'],
             'idempotency_key' => $validated['idempotency_key'] ?? null,
         ];
@@ -88,12 +90,14 @@ class OrderRefundController extends Controller
         $validated = $request->validate([
             'note' => 'nullable|string|max:1000',
             'refund_delivery' => 'nullable|boolean',
+            'restock' => 'nullable|boolean',
         ]);
 
         return $this->run(function () use ($id, $validated) {
             $refundRequest = OrderRefundRequest::find($id) ?? throw RefundException::make('NOT_FOUND', 'ไม่พบคำขอคืนเงิน', 404);
             $result = $this->requests->approve($refundRequest, auth()->user(), 'admin', array_filter([
                 'note' => $validated['note'] ?? null,
+                'restock' => isset($validated['restock']) ? (bool) $validated['restock'] : null,
                 'refund_delivery' => isset($validated['refund_delivery']) ? (bool) $validated['refund_delivery'] : null,
             ], fn ($v) => $v !== null));
 

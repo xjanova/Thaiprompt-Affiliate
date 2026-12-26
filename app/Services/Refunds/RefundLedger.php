@@ -12,6 +12,7 @@ use App\Models\WalletTransaction;
 use App\Services\NotificationService;
 use App\Services\PlatformExpenseService;
 use App\Services\WalletService;
+use App\Support\TransactionGuard;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
@@ -19,7 +20,7 @@ use Illuminate\Support\Facades\Log;
  * ตัวเคลื่อนเงินของระบบคืนเงินบางส่วน — ทุกบาทเป็นแถวบัญชี (wallet_transactions / platform_transactions / wallet_debts)
  *
  * ต้องเรียกภายใน transaction ที่ล็อกแถวออเดอร์แล้วเท่านั้น (ผู้เรียกคุมลำดับ lock: ออเดอร์ → รายการ → wallet)
- * ไม่มีการ lockForUpdate บน mlm_commissions (deadlock — ดู rule ของโปรเจกต์)
+ * กระเป๋าที่ใช้: ผู้ซื้อ/ผู้รับส่วนแบ่ง = ส่วนตัว · ร้าน e-commerce = กระเป๋าร้าน · ร้านตลาดไทยพร้อม = กระเป๋าตลาด (ส่ง $walletType)
  */
 class RefundLedger
 {
@@ -38,15 +39,15 @@ class RefundLedger
      *
      * @throws RefundException WALLET_INACTIVE (กระเป๋าถูกระงับ → ไม่มีเงินขยับ)
      */
-    public function creditUser(User $user, float $amount, string $description, string $refType, int $refId, array $meta = [], string $type = 'refund'): ?WalletTransaction
+    public function creditUser(User $user, float $amount, string $description, string $refType, int $refId, array $meta = [], string $type = 'refund', string $walletType = Wallet::TYPE_PERSONAL): ?WalletTransaction
     {
         $amount = round($amount, 2);
         if ($amount <= 0) {
             return null;
         }
 
-        $wallet = $this->wallets->getOrCreateWallet($user);
-        if (! $wallet->isActive()) {
+        $wallet = $this->wallets->walletOfType($user, $walletType);
+        if (! $wallet->canReceiveRefund()) {
             throw RefundException::make('WALLET_INACTIVE', 'กระเป๋าเงินของผู้ซื้อถูกระงับอยู่ กรุณาปลดระงับก่อนคืนเงิน', 409);
         }
 
@@ -69,7 +70,8 @@ class RefundLedger
         string $debtReason,
         ?int $createdBy,
         array $meta = [],
-        int $priority = 1
+        int $priority = 1,
+        string $walletType = Wallet::TYPE_PERSONAL
     ): array {
         $amount = round($amount, 2);
         $result = ['deducted' => 0.0, 'debt_id' => null, 'debt_amount' => 0.0, 'wallet_transaction_id' => null];
@@ -79,18 +81,22 @@ class RefundLedger
         }
 
         $user = User::withTrashed()->find($userId);
-        $wallet = $user ? $this->wallets->getOrCreateWallet($user) : null;
+        $wallet = $user ? $this->wallets->walletOfType($user, $walletType) : null;
         $locked = $wallet ? Wallet::whereKey($wallet->id)->lockForUpdate()->first() : null;
 
-        if ($locked && $locked->isActive()) {
+        // ล็อก PIN ชั่วคราวก็หักคืนได้ (กติกาเดียวกับ RefundService::deductOrDebt)
+        if ($locked && $locked->status === 'active') {
             $take = round(min(max(0.0, (float) $locked->balance), $amount), 2);
 
             if ($take > 0) {
                 try {
-                    $tx = $this->wallets->deductForService($locked, $take, mb_substr($walletDescription, 0, 500), $refType, $refId, $meta);
+                    $tx = $this->wallets->deductForService($locked, $take, mb_substr($walletDescription, 0, 500), $refType, $refId, $meta, 'fee', true);
                     $result['deducted'] = $take;
                     $result['wallet_transaction_id'] = (int) $tx->id;
                 } catch (\Throwable $e) {
+                    // ชนล็อก (deadlock) = MySQL ย้อนทั้ง transaction แล้ว → ห้ามไปต่อ ให้เริ่มใหม่ทั้งก้อน
+                    TransactionGuard::rethrowIfAborted($e);
+
                     Log::warning('Partial refund: wallet deduction failed, converting to debt', [
                         'user_id' => $userId,
                         'amount' => $take,
@@ -118,6 +124,24 @@ class RefundLedger
         }
 
         return $result;
+    }
+
+    /**
+     * เรียกส่วนแบ่ง GP คืนจากผู้รับ (กระเป๋าส่วนตัว · ไม่พอ = หนี้ หักจากรายได้ครั้งถัดไป)
+     *
+     * @param  array<string, mixed>  $ledgerOut  บันทึกบัญชีของการคืนเงินครั้งนี้ (order_refunds.ledger)
+     * @return float ยอดที่หักได้จริง
+     */
+    public function recoverShare(int $userId, float $amount, string $refType, int $payoutId, string $debtSource, int $orderId, string $label, ?int $createdBy, array $meta, array &$ledgerOut): float
+    {
+        $res = $this->deductOrDebt($userId, $amount, $refType, $payoutId, "หักคืนส่วนแบ่ง GP — {$label}", $debtSource, $orderId,
+            "หักคืนส่วนแบ่ง GP — {$label}", $createdBy, $meta + ['gp_split_payout_id' => $payoutId], 2);
+        $ledgerOut['wallet_tx'][] = $res['wallet_transaction_id'];
+        if ($res['debt_id']) {
+            $ledgerOut['debts'][] = ['share' => $res['debt_id'], 'amount' => $res['debt_amount']];
+        }
+
+        return $res['deducted'];
     }
 
     /**

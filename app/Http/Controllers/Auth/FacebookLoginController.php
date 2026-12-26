@@ -14,6 +14,7 @@ use App\Services\Auth\MobileAppLogin;
 use App\Services\Auth\SocialLoginGuard;
 use App\Services\FacebookWebhookService;
 use App\Services\FortuneAffiliateService;
+use App\Support\FacebookGraphApi;
 use App\Support\LocalRedirect;
 use Exception;
 use Illuminate\Http\RedirectResponse;
@@ -58,6 +59,9 @@ class FacebookLoginController extends Controller
      */
     public function redirect(Request $request): RedirectResponse|View
     {
+        // ล็อกอินปกติ → ทิ้ง flow ของ Juntra ที่ค้าง (ไม่งั้น callback เด้งไป Juntra พร้อม access_denied)
+        app(\App\Services\Auth\FreshSocialOAuth::class)->abandonUnlessStarting($request);
+
         $mobileLogin = app(MobileAppLogin::class);
         $mobileToken = MobileAppLogin::text($request->query('mobile_token'));
         $mobileState = MobileAppLogin::text($request->query('state'));
@@ -95,18 +99,33 @@ class FacebookLoginController extends Controller
             Session::put('facebook_login_redirect', $target);
         }
 
-        // เก็บ referral code ถ้ามี (สำหรับสมัครใหม่ผ่านลิงก์)
-        if ($request->has('ref')) {
-            Session::put('facebook_login_referral', $request->get('ref'));
+        // เก็บ referral code ถ้ามี (สำหรับสมัครใหม่ผ่านลิงก์ หรือรหัสที่กรอกในแอป)
+        // ล้างของเก่าก่อนทุกครั้ง — กันรหัสจากรอบก่อนค้างใน session ไปติดบัญชีถัดไป
+        Session::forget('facebook_login_referral');
+        // ไม่มี ?ref → ใช้รหัสจากลิงก์เชิญที่เพิ่งเปิด (PendingReferral) ไม่ให้ผู้ชวนหาย
+        if ($ref = \App\Support\PendingReferral::resolve($request->query('ref'))) {
+            Session::put('facebook_login_referral', $ref);
+        }
+
+        // 🧭 (2026-12-17) ประเภทสมาชิกที่เลือกตอนสมัคร (ผู้บริโภค/นักธุรกิจ) — ไม่ส่งมา = ผู้บริโภค
+        Session::forget('facebook_login_member_type');
+        if (in_array($request->query('member_type'), \App\Models\MlmMember::TYPES, true)) {
+            Session::put('facebook_login_member_type', $request->query('member_type'));
         }
 
         // เก็บ origin page (login/register) เพื่อ redirect กลับ on error
         $referer = $request->headers->get('referer', '');
         Session::put('facebook_login_origin', str_contains($referer, '/register') ? 'register' : 'login');
 
-        return Socialite::driver('facebook')
-            ->scopes($setting->getScopes())
-            ->redirect();
+        $driver = Socialite::driver('facebook')
+            ->usingGraphVersion(FacebookGraphApi::VERSION)
+            ->fields(['id', 'name', 'email'])
+            ->scopes($setting->getScopes());
+        if (app(\App\Services\Auth\FreshSocialOAuth::class)->active($request)) {
+            $driver->with(['auth_type' => 'reauthenticate']);
+        }
+
+        return $driver->redirect();
     }
 
     /**
@@ -114,6 +133,10 @@ class FacebookLoginController extends Controller
      */
     public function callback(Request $request): RedirectResponse|View
     {
+        $bridge = app(\App\Services\Auth\FreshSocialOAuth::class);
+        if ($bridge->active($request) && ! $bridge->acceptCallback($request, 'facebook')) {
+            return $bridge->deny($request);
+        }
         // 🔗 (2026-08-28) เส้น "เชื่อมเพจด้วย Facebook" ของหลังบ้าน ใช้ redirect_uri ตัวเดียวกับที่นี่
         //    (เป็น URI เดียวที่ whitelist ไว้ในแอป — เพิ่มตัวใหม่ต้องไปแก้ตั้งค่าบน developers.facebook.com)
         //    แยกออกจากล็อกอินลูกค้าด้วย state ที่ขึ้นต้นด้วย pageconnect:
@@ -135,7 +158,10 @@ class FacebookLoginController extends Controller
         $errorRoute = $errorOrigin === 'register' ? 'register' : 'login';
 
         // ผิดพลาด → แอปกลับหน้าเข้าสู่ระบบของแอป · เว็บกลับหน้าเดิม (login/register)
-        $fail = function (string $message) use ($mobile, $mobileLogin, $errorRoute): RedirectResponse {
+        $fail = function (string $message) use ($mobile, $mobileLogin, $errorRoute, $bridge, $request): RedirectResponse {
+            if ($bridge->active($request)) {
+                return $bridge->deny($request);
+            }
             if ($mobile) {
                 Session::forget(['facebook_login_origin', 'facebook_login_referral', 'facebook_login_redirect']);
 
@@ -161,7 +187,10 @@ class FacebookLoginController extends Controller
         }
 
         try {
-            $fbUser = Socialite::driver('facebook')->user();
+            $fbUser = Socialite::driver('facebook')
+                ->usingGraphVersion(FacebookGraphApi::VERSION)
+                ->fields(['id', 'name', 'email'])
+                ->user();
         } catch (Exception $e) {
             Log::error('Facebook OAuth: callback failed', [
                 'error' => $e->getMessage(),
@@ -195,6 +224,10 @@ class FacebookLoginController extends Controller
             ]);
 
             return $fail('เกิดข้อผิดพลาดในระบบ กรุณาลองใหม่');
+        }
+
+        if ($bridge->active($request)) {
+            return $bridge->complete($request, 'facebook', $user);
         }
 
         // Login user — เฉพาะเว็บ
@@ -309,6 +342,8 @@ class FacebookLoginController extends Controller
                 if (! $user->facebook_psid && Schema::hasColumn('users', 'facebook_psid')) {
                     $user->update(['facebook_psid' => $psid]);
                 }
+                // PSID ที่ Graph ยืนยันแล้ว → ลงตาราง alias (เพจหลัก) ด้วย
+                $this->bindVerifiedPsid($user, $psid);
 
                 Log::info('Facebook OAuth: matched บัญชีที่บอทสมัครให้ ผ่าน ids_for_pages', [
                     'user_id' => $user->id,
@@ -320,9 +355,94 @@ class FacebookLoginController extends Controller
             }
         }
 
+        // 3.5 🔒 (2026-11-03 รีวิว) hint จาก Magic Link (wf_psid / wf_psid_weak) = "อ่อน" เท่านั้น
+        //    เดิมผูก ASID เข้าบัญชีของ PSID ใน session ถาวร — แต่เส้น /auth/facebook อยู่ใต้ guest
+        //    ลูกค้าที่ล็อกอินจากลิงก์แล้วจึงมาถึงตรงนี้ไม่ได้ เหลือแต่ลำดับ "เริ่ม OAuth ก่อน แล้วใช้ลิงก์ของคนอื่น"
+        //    ซึ่งคือการยึดบัญชี (FB ของคนถือ session ถูกผูกเข้าบัญชีเจ้าของลิงก์ตลอดไป)
+        //    ⇒ ไม่ผูกตัวตนจาก session แล้ว ใช้ hint แค่ "ไม่ต่อสายงานตอนสมัคร" ให้บิลแรกเป็นตัวตัดสินผู้แนะนำ
+        //    (ไม่ล็อกลูกค้า FB ใต้ผู้แนะนำเริ่มต้น — M5) · การผูกตัวตนข้าม PSID ต้องยืนยันผ่าน Graph (ขั้น 3) เท่านั้น
+        //    🔁 เฉพาะธง facebook_web_only เปิด — ธงปิด = ต่อสายงานตอนสมัครเสมอ (พฤติกรรมเดิม)
+        $hasWebFortuneHint = $this->fbWebOnlyOn() && $this->webFortuneHintPsid() !== null;
+
         // 4. สร้าง user ใหม่ + wallet + MLM (เก็บ PSID ด้วยถ้า map ได้
         //    — เผื่อลูกค้า login เว็บก่อนเคยคุยกับบอท ให้บอทหาบัญชีนี้เจอทีหลัง)
-        return $this->createNewUserFromFacebook($fbUser, $psid);
+        //    มี hint → ไม่ต่อสายงานตอนสมัคร
+        return $this->createNewUserFromFacebook($fbUser, $psid, ! $hasWebFortuneHint);
+    }
+
+    /**
+     * PSID ที่ gateway/หน้า expired ฝากไว้ใน session (เฉพาะ FB · ตัวเลขล้วน) — null = ไม่มี hint
+     *
+     * ใช้เป็นสัญญาณ "อ่อน" เท่านั้น (ไม่ต่อสายงานตอนสมัคร) — ห้ามใช้ผูกตัวตน
+     */
+    protected function webFortuneHintPsid(): ?string
+    {
+        // ธงปิด = ไม่มี hint (session ที่ค้างจากตอนธงเปิดก็ไม่นับ)
+        if (! $this->fbWebOnlyOn()) {
+            return null;
+        }
+
+        foreach (['wf_psid', 'wf_psid_weak'] as $key) {
+            try {
+                $psid = Session::get($key);
+            } catch (\Throwable) {
+                continue;
+            }
+            if (is_string($psid) && $psid !== '' && ctype_digit($psid)) {
+                return $psid;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * 🌐 ธง facebook_web_only เปิดอยู่ไหม (นโยบายกลาง FortuneBotMode::fbWebOnly)
+     *
+     * ธงปิด = ล็อกอิน Facebook ทำงานเหมือนก่อนมีโหมด FB web-only ทุกประการ
+     */
+    protected function fbWebOnlyOn(): bool
+    {
+        try {
+            return (new \App\Services\Fortune\FortuneBotMode)->fbWebOnly();
+        } catch (\Throwable) {
+            return false;
+        }
+    }
+
+    /**
+     * 🪪 ผูก PSID ที่ Graph (ids_for_pages) ยืนยันแล้วว่าเป็นของ ASID นี้ ลงตาราง alias ของ user
+     *
+     * ids_for_pages ใช้กับเพจหลักเท่านั้น → ใส่ fortune_page_id ของเพจหลัก (is_default)
+     * bind ไม่ย้ายเจ้าของเด็ดขาด (PSID ของคนอื่น = คืน false เฉย ๆ)
+     */
+    protected function bindVerifiedPsid(User $user, string $psid): bool
+    {
+        // 🔁 ตาราง alias เขียนเฉพาะตอนธง facebook_web_only เปิด — ธงปิด = ไม่แตะ (พฤติกรรมเดิม)
+        if (! $this->fbWebOnlyOn()) {
+            return false;
+        }
+
+        try {
+            $pageId = null;
+            if (Schema::hasTable('fortune_pages')) {
+                $pageId = \App\Models\FortunePage::query()->where('is_default', true)->value('id');
+            }
+
+            return \App\Models\FortuneMessengerPsid::bind(
+                (int) $user->id,
+                $psid,
+                $pageId !== null ? (int) $pageId : null,
+                'oauth_hint'
+            );
+        } catch (\Throwable $e) {
+            Log::warning('Facebook OAuth: ผูก PSID ที่ยืนยันแล้วลงตาราง alias ไม่สำเร็จ', [
+                'user_id' => $user->id,
+                'error' => $e->getMessage(),
+            ]);
+
+            return false;
+        }
     }
 
     /**
@@ -442,7 +562,17 @@ class FacebookLoginController extends Controller
     protected function reconcileMissingPsid(User $user, string $appScopedId): void
     {
         try {
-            if ($user->facebook_psid || ! Schema::hasColumn('users', 'facebook_psid')) {
+            // 🔐 (รีวิว) ธงเปิด: ทำต่อแม้คอลัมน์มี PSID แล้ว — บัญชีที่เกิดจากลิงก์เพจสาขามี PSID สาขาในคอลัมน์
+            //    แต่ PSID เพจหลักของคนเดียวกัน (Graph ยืนยัน) ต้องลงตาราง alias ด้วย ไม่งั้นลิงก์จากเพจหลัก
+            //    ครั้งหน้าจะได้บัญชีใบที่สอง · จำผลไว้ 7 วันกันยิง Graph ทุกครั้งที่ล็อกอิน
+            // 🔁 ธง facebook_web_only ปิด = พฤติกรรมเดิม: มี PSID ในคอลัมน์แล้ว (หรือไม่มีคอลัมน์) → ข้าม
+            $webOnly = $this->fbWebOnlyOn();
+            $doneKey = 'fb_oauth:psid_reconciled:'.$user->id.':'.$appScopedId;
+            if (! $webOnly) {
+                if ($user->facebook_psid || ! Schema::hasColumn('users', 'facebook_psid')) {
+                    return;
+                }
+            } elseif (Cache::has($doneKey)) {
                 return;
             }
 
@@ -458,17 +588,26 @@ class FacebookLoginController extends Controller
                     'bot_user_id' => $botUser->id,
                     'psid' => $psid,
                 ]);
+                if ($webOnly) {
+                    Cache::put($doneKey, true, now()->addDays(7));
+                }
 
                 return;
             }
 
-            $user->update(['facebook_psid' => $psid]);
+            if (! $user->facebook_psid && Schema::hasColumn('users', 'facebook_psid')) {
+                $user->update(['facebook_psid' => $psid]);
+            }
+            if ($webOnly) {
+                $this->bindVerifiedPsid($user, $psid);
+                Cache::put($doneKey, true, now()->addDays(7));
+            }
 
-            Log::info('Facebook OAuth: เติม PSID ให้บัญชีที่ link แล้ว', [
+            Log::info('Facebook OAuth: เติม PSID (ยืนยันผ่าน Graph) ให้บัญชีที่ link แล้ว', [
                 'user_id' => $user->id,
                 'psid' => $psid,
             ]);
-        } catch (Exception $e) {
+        } catch (\Throwable $e) {
             Log::warning('Facebook OAuth: reconcile PSID ล้มเหลว (ไม่กระทบ login)', [
                 'user_id' => $user->id,
                 'error' => $e->getMessage(),
@@ -525,7 +664,7 @@ class FacebookLoginController extends Controller
      * ใช้ FortuneAffiliateService::ensureWalletExists pattern
      * ผูก sponsor เป็น Super Admin (user_id=1) เป็น default
      */
-    protected function createNewUserFromFacebook($fbUser, ?string $psid = null): User
+    protected function createNewUserFromFacebook($fbUser, ?string $psid = null, bool $enrolMlm = true): User
     {
         // ไม่มีอีเมลจริงจาก FB → placeholder ใช้ prefix "fboauth_" แยก namespace
         // จากของบอท (fb_{PSID}@) — ข้างในนี้เป็น ASID คนละ ID space กับ PSID
@@ -538,7 +677,12 @@ class FacebookLoginController extends Controller
             ? $providerEmail
             : 'fboauth_'.$fbUser->getId().'@thaiprompt.local';
 
-        return DB::transaction(function () use ($fbUser, $email, $psid) {
+        // 🎁 (2026-12-16) ผู้แนะนำจากรหัสชวนเพื่อน (?ref=) — เดิมเก็บลง session แต่ไม่เคยถูกใช้
+        //    หาไม่เจอ = ใช้เส้นเดิม (ลิงก์เชิญของบอทดูดวง → ผู้แนะนำเริ่มต้น)
+        $refSponsor = app(\App\Services\ReferralShareService::class)
+            ->sponsorFromCode(Session::get('facebook_login_referral'));
+
+        return DB::transaction(function () use ($fbUser, $email, $psid, $enrolMlm, $refSponsor) {
             $userData = [
                 'name' => $fbUser->getName() ?: 'Facebook User',
                 'email' => $email,
@@ -562,23 +706,42 @@ class FacebookLoginController extends Controller
             $user = User::create($userData);
 
             // สร้าง wallet ทันที (รองรับการรับคอมมิชชั่น)
-            Wallet::firstOrCreate(
+            Wallet::personal()->firstOrCreate(
                 ['user_id' => $user->id],
                 ['balance' => 0, 'currency' => 'THB', 'status' => 'active']
             );
 
             // สร้าง MlmMember ผ่าน FortuneAffiliateService (มี logic ผูก sponsor + binary)
-            try {
-                $affiliateService = app(FortuneAffiliateService::class);
-                // ใช้ reflection เรียก protected method (หรือเปิด method เป็น public ในอนาคต)
-                $createMethod = new \ReflectionMethod($affiliateService, 'createMlmMember');
-                $createMethod->setAccessible(true);
-                $createMethod->invoke($affiliateService, $user, $fbUser->getId());
-            } catch (Exception $mlmErr) {
-                Log::warning('Facebook OAuth: createMlmMember failed (non-blocking)', [
+            // 🪪 (2026-11-03) มาจาก Magic Link (มี wf_psid) แต่ผูกบัญชีเดิมไม่ได้ → ไม่ต่อสายงานตอนนี้
+            //    สายงานต่อแล้วย้ายไม่ได้ — ให้บิลแรกเป็นตัวตัดสินผู้แนะนำ (M5) · กรณีอื่นคงพฤติกรรมเดิม
+            if (! $enrolMlm) {
+                Log::info('Facebook OAuth: ข้ามการต่อสายงานตอนสมัคร (มี hint จาก Magic Link)', [
                     'user_id' => $user->id,
-                    'error' => $mlmErr->getMessage(),
                 ]);
+            } else {
+                try {
+                    $affiliateService = app(FortuneAffiliateService::class);
+                    if ($refSponsor) {
+                        // มีรหัสชวนเพื่อนที่ถูกต้อง → ต่อสายใต้ผู้ชวนตรงๆ
+                        $affiliateService->enrollUserUnderSponsor($user, $refSponsor);
+                    } else {
+                        // ใช้ reflection เรียก protected method (หรือเปิด method เป็น public ในอนาคต)
+                        $createMethod = new \ReflectionMethod($affiliateService, 'createMlmMember');
+                        $createMethod->setAccessible(true);
+                        $createMethod->invoke($affiliateService, $user, $fbUser->getId());
+                    }
+
+                    // 🧭 เลือกนักธุรกิจ → ต่อเข้าผังผู้บริหารใต้ผู้แนะนำจริง (ทั้งสองทางข้างบน)
+                    app(\App\Services\ManagementTreeService::class)->applySignupChoice(
+                        MlmMember::where('user_id', $user->id)->first(),
+                        Session::pull('facebook_login_member_type')
+                    );
+                } catch (Exception $mlmErr) {
+                    Log::warning('Facebook OAuth: createMlmMember failed (non-blocking)', [
+                        'user_id' => $user->id,
+                        'error' => $mlmErr->getMessage(),
+                    ]);
+                }
             }
 
             Log::info('Facebook OAuth: new user created', [

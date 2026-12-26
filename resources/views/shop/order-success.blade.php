@@ -24,7 +24,7 @@
 <x-theme-v4.public-header active="orders" />
 
 <main style="flex:1; padding-bottom:40px;">
-    <section class="sf-wrap" style="padding-top:26px; max-width:860px; text-align:center;">
+    <section class="sf-wrap" style="padding-top:26px; max-width:860px; text-align:center;" data-tour="order.payment.status">
         <span style="width:84px; height:84px; margin:0 auto; border-radius:28px; display:grid; place-items:center; font-size:38px; color:var(--on-accent, #fff); background:linear-gradient(135deg, {{ $osPaid || $osCod ? 'var(--sf-ok, #4f9e7e), var(--sf-ok2, #3b8467)' : 'var(--accent1), var(--accent2)' }}); box-shadow:var(--card-shadow); animation:tpPop .5s ease both;">
             <i class="fas {{ $osPaid || $osCod ? 'fa-check' : 'fa-hourglass-half' }}"></i>
         </span>
@@ -46,7 +46,7 @@
     </section>
 
     <section class="sf-wrap sf-stack" style="padding-top:20px; max-width:860px;">
-        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(170px, 1fr)); gap:10px;">
+        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(170px, 1fr)); gap:10px;" data-tour="order.payment.facts">
             <div class="tp-card" style="padding:14px;">
                 <div class="tp-muted" style="font-size:12px;">วิธีชำระเงิน</div>
                 <div style="font-weight:800; color:var(--ink); margin-top:2px;">{{ \App\Support\Shop\PaymentMethod::labelTh($order->payment_method) }}</div>
@@ -66,7 +66,7 @@
         </div>
 
         @if($osRider)
-            <div class="tp-card" style="display:flex; align-items:center; gap:14px; flex-wrap:wrap;">
+            <div class="tp-card" style="display:flex; align-items:center; gap:14px; flex-wrap:wrap;" data-tour="order.payment.rider">
                 <span class="tp-tile" style="width:48px; height:48px; font-size:20px; background:linear-gradient(135deg, var(--accent2), var(--deep2));"><i class="fas fa-motorcycle"></i></span>
                 <div style="flex:1; min-width:200px;">
                     <div style="font-weight:800; color:var(--ink);">ไรเดอร์: {{ $osRider['status_label'] ?? 'รอร้านเรียกไรเดอร์' }}</div>
@@ -78,7 +78,7 @@
             </div>
         @endif
 
-        <div class="tp-card sf-stack" style="gap:10px;">
+        <div class="tp-card sf-stack" style="gap:10px;" data-tour="order.payment.items">
             <div class="tp-section-h">รายการสินค้า</div>
             @foreach($order->items as $item)
                 @php $osImg = \App\Services\Shop\ShopPresenter::imageUrl($item->product_image); @endphp
@@ -104,10 +104,13 @@
                     <div class="sf-row"><span>ส่วนลด</span><strong class="tp-num" style="color:var(--sf-ok, #4f9e7e);">-฿{{ number_format((float) $order->discount_amount, 2) }}</strong></div>
                 @endif
                 <div class="sf-row"><span>ค่าจัดส่ง</span><strong class="tp-num">{{ (float) $order->shipping_fee > 0 ? '฿'.number_format((float) $order->shipping_fee, 2) : 'ฟรี' }}</strong></div>
-                @if((float) ($order->tax_amount ?? 0) > 0)
+                @if($order->addedVatAmount() > 0)
                     <div class="sf-row"><span>ภาษี</span><strong class="tp-num">฿{{ number_format((float) $order->tax_amount, 2) }}</strong></div>
                 @endif
                 <div class="sf-total"><span style="font-weight:800; color:var(--ink);">ยอดรวมทั้งหมด</span><span class="tp-num">฿{{ number_format((float) $order->total_amount, 2) }}</span></div>
+                @if($order->includedVatAmount() > 0)
+                    <div class="tp-muted" style="font-size:12px; text-align:right;">รวม VAT {{ rtrim(rtrim(number_format((float) $order->vat_percentage, 2), '0'), '.') }}% แล้ว ฿{{ number_format($order->includedVatAmount(), 2) }}</div>
+                @endif
             </div>
         </div>
 
@@ -132,7 +135,7 @@
         @endif
 
         @if($osSiblings->isNotEmpty())
-            <div class="tp-card sf-stack" style="gap:10px;">
+            <div class="tp-card sf-stack" style="gap:10px;" data-tour="order.payment.siblings">
                 <div class="tp-section-h"><i class="fas fa-store" style="color:var(--deep1);"></i> คำสั่งซื้ออื่นจากการสั่งครั้งนี้ (แยกตามร้าน)</div>
                 @foreach($osSiblings as $sib)
                     <a href="{{ route('orders.show', $sib->id) }}" style="display:flex; align-items:center; gap:10px; flex-wrap:wrap; padding:10px 12px; border-radius:14px; text-decoration:none; background:var(--surf); box-shadow:var(--raise); color:var(--ink);">
@@ -148,10 +151,10 @@
             @if($osCanPay)
                 <form method="POST" action="{{ route('orders.retry-payment', $order->id) }}" style="margin:0; display:grid;">
                     @csrf
-                    <button type="submit" class="sf-btn3d is-alt"><i class="fas fa-credit-card"></i> ชำระเงินตอนนี้</button>
+                    <button type="submit" class="sf-btn3d is-alt" data-tour="order.payment.pay-now"><i class="fas fa-credit-card"></i> ชำระเงินตอนนี้</button>
                 </form>
             @endif
-            <a href="{{ route('orders.show', $order->id) }}" class="sf-btn3d"><i class="fas fa-receipt"></i> ดูรายละเอียดคำสั่งซื้อ</a>
+            <a href="{{ route('orders.show', $order->id) }}" class="sf-btn3d" data-tour="order.payment.detail"><i class="fas fa-receipt"></i> ดูรายละเอียดคำสั่งซื้อ</a>
             <a href="{{ route('storefront.index') }}" class="sf-btn3d is-soft"><i class="fas fa-bag-shopping"></i> ช้อปต่อ</a>
         </div>
         <p class="tp-muted" style="margin:0; text-align:center; font-size:12.5px;">มีคำถามเกี่ยวกับคำสั่งซื้อ? <a href="{{ route('contact') }}" style="color:var(--deep1); font-weight:700;">ติดต่อเรา</a></p>
@@ -159,4 +162,6 @@
 </main>
 
 <x-theme-v4.public-footer />
+{{-- 🎓 น้อง Eve — ถาม/ให้สอนการสั่งซื้อทีละขั้นได้ในหน้านี้ --}}
+<x-eve.widget surface="storefront" />
 @endsection

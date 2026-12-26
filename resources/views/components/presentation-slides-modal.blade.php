@@ -61,7 +61,7 @@
                                     <i class="fas fa-sitemap"></i>
                                 </div>
                                 <div class="flex-1">
-                                    <p class="text-white font-semibold">แผนการตลาด MLM</p>
+                                    <p class="text-white font-semibold">แผนการตลาดสายงาน</p>
                                     <p class="text-white/60 text-xs">Unilevel & Binary Plans</p>
                                 </div>
                             </button>
@@ -587,7 +587,7 @@ function openPresentationWithTopic(topicId) {
 function updateTopicDisplay() {
     const topicNames = {
         'system-overview': 'ภาพรวมระบบ',
-        'mlm-plans': 'แผนการตลาด MLM',
+        'mlm-plans': 'แผนการตลาดสายงาน',
         'ai-automation': 'AI & Automation',
         'tpix-token': 'TPIX Token',
         'academy-freedom': 'Academy & ปลดแอกธุรกิจ',

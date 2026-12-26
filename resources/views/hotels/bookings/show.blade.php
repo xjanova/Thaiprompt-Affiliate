@@ -178,10 +178,12 @@
                     <span class="text-gray-600 dark:text-gray-400">ภาษี (7%)</span>
                     <span class="font-medium dark:text-white">฿{{ number_format($booking->tax_amount) }}</span>
                 </div>
+                @if((float) $booking->service_charge > 0)
                 <div class="flex justify-between">
-                    <span class="text-gray-600 dark:text-gray-400">ค่าบริการ (10%)</span>
+                    <span class="text-gray-600 dark:text-gray-400">ค่าบริการ</span>
                     <span class="font-medium dark:text-white">฿{{ number_format($booking->service_charge) }}</span>
                 </div>
+                @endif
                 @if($booking->discount_amount > 0)
                     <div class="flex justify-between text-green-600 dark:text-green-400">
                         <span>ส่วนลด</span>

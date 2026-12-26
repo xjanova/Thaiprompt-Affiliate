@@ -20,12 +20,12 @@ class AffiliateController extends Controller
     public function dashboard(Request $request): JsonResponse
     {
         $user = $request->user();
-        $totalEarn = (float) FortuneCommission::where('user_id', $user->id)->sum('amount');
-        $thisMonth = (float) FortuneCommission::where('user_id', $user->id)
+        $totalEarn = (float) FortuneCommission::earned()->where('user_id', $user->id)->sum('amount');
+        $thisMonth = (float) FortuneCommission::earned()->where('user_id', $user->id)
             ->whereMonth('created_at', now()->month)
             ->whereYear('created_at', now()->year)
             ->sum('amount');
-        $lastMonth = (float) FortuneCommission::where('user_id', $user->id)
+        $lastMonth = (float) FortuneCommission::earned()->where('user_id', $user->id)
             ->whereMonth('created_at', now()->subMonth()->month)
             ->whereYear('created_at', now()->subMonth()->year)
             ->sum('amount');

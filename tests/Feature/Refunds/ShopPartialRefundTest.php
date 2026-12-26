@@ -98,7 +98,7 @@ class ShopPartialRefundTest extends MoneyTestCase
 
         // ส่งถึง + ครบระยะพักเงิน → ร้านได้ส่วนที่เหลือ 450
         $this->release($order);
-        $this->assertEqualsWithDelta(450.0, $this->walletBalance($seller), 0.001);
+        $this->assertEqualsWithDelta(450.0, $this->shopBalance($seller), 0.001);
         $this->assertBooks(600.0);
     }
 
@@ -109,7 +109,7 @@ class ShopPartialRefundTest extends MoneyTestCase
         [$order, , $bId] = $this->standardOrder($seller, $buyer);
         app(OrderDistributionService::class)->processOrderDistribution($order);
         $this->release($order);
-        $this->assertEqualsWithDelta(528.0, $this->walletBalance($seller), 0.001);
+        $this->assertEqualsWithDelta(528.0, $this->shopBalance($seller), 0.001);
 
         // อัตรา GP ของร้านเปลี่ยนภายหลัง → คืนเงินต้องใช้อัตราตอนแบ่งเงิน (12%) ไม่ใช่ 20%
         VendorStore::where('user_id', $seller->id)->update(['commission_rate' => 20]);
@@ -119,7 +119,7 @@ class ShopPartialRefundTest extends MoneyTestCase
         $this->assertSame(OrderRefund::PHASE_AFTER_RELEASE, $refund->phase);
         $this->assertEqualsWithDelta(12.0, (float) $refund->gp_reversed, 0.001);
         $this->assertEqualsWithDelta(88.0, (float) $refund->seller_wallet_clawback, 0.001);
-        $this->assertEqualsWithDelta(440.0, $this->walletBalance($seller), 0.001);
+        $this->assertEqualsWithDelta(440.0, $this->shopBalance($seller), 0.001);
         $this->assertEqualsWithDelta(100.0, $this->walletBalance($buyer), 0.001);
         $this->assertEqualsWithDelta(60.0, $this->platformBalance('fee'), 0.001);
         $this->assertSame(1, WalletTransaction::where('reference_type', ShopRefundService::REF_SELLER_CLAWBACK)->count());
@@ -136,7 +136,7 @@ class ShopPartialRefundTest extends MoneyTestCase
         $this->refund($order, [[$bId, 1]]);
         $this->release($order);                            // ร้านได้ 450
         $this->refund($order, [[$bId, 1]]);                 // หลังโอน: หักร้าน 90 → 360
-        $this->assertEqualsWithDelta(360.0, $this->walletBalance($seller), 0.001);
+        $this->assertEqualsWithDelta(360.0, $this->shopBalance($seller), 0.001);
 
         // รายการซ้ำเกินจำนวน → ปฏิเสธ
         try {
@@ -156,7 +156,7 @@ class ShopPartialRefundTest extends MoneyTestCase
         $this->assertSame('full', $order->refund_status);
         $this->assertEqualsWithDelta(600.0, (float) $order->refunded_amount, 0.001);
         $this->assertEqualsWithDelta(600.0, $this->walletBalance($buyer), 0.001, 'ผู้ซื้อได้คืนรวมเท่าที่จ่ายพอดี');
-        $this->assertEqualsWithDelta(0.0, $this->walletBalance($seller), 0.001);
+        $this->assertEqualsWithDelta(0.0, $this->shopBalance($seller), 0.001);
         $this->assertEqualsWithDelta(0.0, $this->platformBalance('fee'), 0.001);
         $this->assertEqualsWithDelta(0.0, $this->platformBalance(SellerPayoutService::ESCROW_WALLET_SLUG), 0.001);
         $this->assertSame(3, OrderRefund::where('order_id', $order->id)->count());
@@ -302,7 +302,7 @@ class ShopPartialRefundTest extends MoneyTestCase
         }
 
         $this->assertSame('delivered', $order->fresh()->status);
-        $this->assertEqualsWithDelta(540.0, $this->walletBalance($seller), 0.001);
+        $this->assertEqualsWithDelta(540.0, $this->shopBalance($seller), 0.001);
         $this->assertSame(0, OrderRefund::count());
     }
 
@@ -323,8 +323,9 @@ class ShopPartialRefundTest extends MoneyTestCase
 
         $goodwill = $this->refund($order, [], ['extra_amount' => 20]);
         $this->assertEqualsWithDelta(20.0, (float) $goodwill->total_amount, 0.001);
-        $this->assertEqualsWithDelta(0.0, (float) $goodwill->gp_reversed, 0.001, 'เงินชดเชย = ร้านรับภาระ ไม่ย้อน GP');
-        $this->assertEqualsWithDelta(20.0, (float) $goodwill->seller_held_reduced, 0.001);
+        $this->assertEqualsWithDelta(0.0, (float) $goodwill->gp_reversed, 0.001, 'เงินชดเชยไม่ย้อน GP');
+        $this->assertSame(OrderRefund::PAYER_PLATFORM, $goodwill->extra_funded_by, 'แอดมินกด = แพลตฟอร์มออก');
+        $this->assertEqualsWithDelta(0.0, (float) $goodwill->seller_held_reduced, 0.001, 'ร้านไม่ถูกหัก');
 
         $full = $this->refund($order, [[$aId, 1], [$bId, 2]]);
         $this->assertTrue($full->is_full);
@@ -349,5 +350,40 @@ class ShopPartialRefundTest extends MoneyTestCase
         $this->assertTrue($second->replayed);
         $this->assertEqualsWithDelta(100.0, $this->walletBalance($buyer), 0.001);
         $this->assertSame(1, OrderRefund::count());
+    }
+
+    public function test_seller_goodwill_is_paid_by_the_shop(): void
+    {
+        $seller = $this->makeSeller(10.0);
+        $buyer = $this->makeUser('ผู้ซื้อ');
+        [$order] = $this->standardOrder($seller, $buyer);
+        app(OrderDistributionService::class)->processOrderDistribution($order);
+
+        $goodwill = $this->refund($order, [], ['extra_amount' => 20], 'seller', $seller);
+
+        $this->assertSame(OrderRefund::PAYER_SELLER, $goodwill->extra_funded_by);
+        $this->assertEqualsWithDelta(20.0, (float) $goodwill->seller_held_reduced, 0.001);
+        $this->release($order);
+        $this->assertEqualsWithDelta(520.0, $this->shopBalance($seller), 0.001, '540 − 20');
+        $this->assertBooks(600.0);
+    }
+
+    public function test_stock_returns_only_when_the_person_refunding_asks_for_it(): void
+    {
+        $seller = $this->makeSeller(10.0);
+        $buyer = $this->makeUser('ผู้ซื้อ');
+        [$order, , $bId] = $this->standardOrder($seller, $buyer);
+        app(OrderDistributionService::class)->processOrderDistribution($order);
+        $order->fresh()->forceFill(['stock_deducted_at' => now()])->saveQuietly();
+        $product = $order->items()->find($bId)->product;
+        $before = (int) $product->fresh()->stock_quantity;
+
+        $kept = $this->refund($order, [[$bId, 1]]);
+        $this->assertFalse((bool) $kept->restocked);
+        $this->assertSame($before, (int) $product->fresh()->stock_quantity);
+
+        $returned = $this->refund($order, [[$bId, 1]], ['restock' => true]);
+        $this->assertTrue((bool) $returned->restocked);
+        $this->assertSame($before + 1, (int) $product->fresh()->stock_quantity);
     }
 }

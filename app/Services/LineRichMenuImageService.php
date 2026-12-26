@@ -2,10 +2,11 @@
 
 namespace App\Services;
 
+use App\Services\Media\ImageTooLargeException;
+use App\Services\Media\SafeImage;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
-use Intervention\Image\Drivers\Gd\Driver;
-use Intervention\Image\ImageManager;
+use Intervention\Image\Interfaces\ImageInterface;
 
 /**
  * LINE Rich Menu Image Service
@@ -53,33 +54,35 @@ class LineRichMenuImageService
         $targetWidth = self::DIMENSIONS[$size]['width'];
         $targetHeight = self::DIMENSIONS[$size]['height'];
 
-        // สร้าง ImageManager ด้วย GD driver (Intervention Image v3)
-        $manager = new ImageManager(new Driver);
+        // เปิดแบบคุมหน่วยความจำ (ย่อเหลือไม่เกิน 8 ล้านพิกเซล ยังใหญ่กว่าขนาดเมนู) แล้วค่อยครอปให้พอดี
+        try {
+            $webpData = (new SafeImage)->process(
+                (string) file_get_contents($file->getPathname()),
+                null,
+                null,
+                function (ImageInterface $image) use ($needsResize, $targetWidth, $targetHeight): string {
+                    if ($needsResize || $image->width() !== $targetWidth || $image->height() !== $targetHeight) {
+                        // Resize แบบ cover (รักษา aspect ratio แล้ว crop)
+                        $image->cover($targetWidth, $targetHeight);
+                    }
 
-        // โหลดภาพด้วย Intervention Image v3
-        $image = $manager->read($file->getPathname());
+                    // Optimize quality - เพิ่มความคมชัด
+                    $image->sharpen(10);
 
-        // ตรวจสอบขนาดปัจจุบัน
-        $currentWidth = $image->width();
-        $currentHeight = $image->height();
-
-        // ถ้าต้อง resize
-        if ($needsResize || $currentWidth !== $targetWidth || $currentHeight !== $targetHeight) {
-            // Resize แบบ cover (รักษา aspect ratio แล้ว crop)
-            $image->cover($targetWidth, $targetHeight);
+                    return (string) $image->toWebp(quality: 90);
+                },
+                8_000_000
+            );
+        } catch (ImageTooLargeException $e) {
+            throw $e->toValidation();
         }
-
-        // Optimize quality - เพิ่มความคมชัด
-        $image->sharpen(10);
 
         // สร้างชื่อไฟล์
         $filename = $this->generateFilename($size);
 
         // แปลงเป็น WebP และบันทึก (v3 API)
         $path = "rich-menus/{$filename}";
-        $webpData = $image->toWebp(quality: 90);
-
-        Storage::disk('public')->put($path, (string) $webpData);
+        Storage::disk('public')->put($path, $webpData);
 
         // ดึงข้อมูลไฟล์
         $sizeKb = round(Storage::disk('public')->size($path) / 1024, 2);

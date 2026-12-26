@@ -13,6 +13,14 @@
     $link = fn (string $name) => \Illuminate\Support\Facades\Route::has($name) ? route($name) : null;
     $supportEmail = class_exists(\App\Support\ContactInfo::class) ? \App\Support\ContactInfo::supportEmail() : null;
 
+    // ภาษีตอนถอนตามค่าตั้งจริง: ยอดขายร้าน e-commerce ก่อน แล้วตามด้วยเงินอื่นในกระเป๋า (ว่าง = ปิดการหักภาษี)
+    $withdrawTaxes = app(\App\Services\Wallet\WithdrawalTaxService::class);
+    $withdrawTaxOther = $withdrawTaxes->reasonFor(\App\Services\Wallet\WalletIncomeSource::GENERAL);
+    $withdrawTaxRules = array_filter([
+        $withdrawTaxes->reasonFor(\App\Services\Wallet\WalletIncomeSource::SHOP),
+        $withdrawTaxOther ? 'ยอดขายตลาดไทยพร้อมและรายได้อื่น '.$withdrawTaxOther : null,
+    ]);
+
     // [id, ไอคอน, หัวข้อแท็บ, รายการ [หัวข้อ, คำอธิบาย, ชื่อ route (ถ้ามี)]]
     $sections = [
         ['start', '🚀', 'เริ่มต้นขาย', [
@@ -35,14 +43,14 @@
         ]],
         ['money', '💰', 'รายได้และถอนเงิน', [
             ['รายได้เข้ากระเป๋าเมื่อไร', 'รายได้จากออเดอร์จะแสดงเป็น “รอโอน” และโอนเข้ากระเป๋าร้านหลังลูกค้าได้รับสินค้าและพ้นระยะรอตามที่ระบบกำหนด', 'seller.wallet.index'],
-            ['ถอนเงินเข้าบัญชี', 'เพิ่มบัญชีรับเงินแล้วกดถอน ระบบแสดงขั้นต่ำและค่าธรรมเนียมก่อนยืนยันทุกครั้ง', 'seller.wallet.withdraw'],
-            ['ค่าธรรมเนียมการขาย (GP)', 'อัตรา GP ขึ้นกับแพ็กเกจร้านและประกาศของแพลตฟอร์ม ดูอัตราที่ใช้กับร้านคุณได้ในหน้าวางแผนราคา', 'seller.pricing.planner'],
+            ['ถอนเงินเข้าบัญชี', 'เพิ่มบัญชีรับเงินแล้วกดถอน ระบบแสดงขั้นต่ำ ค่าธรรมเนียม และภาษีก่อนยืนยันทุกครั้ง', 'seller.wallet.withdraw'],
+            ['ภาษีตอนถอนเงิน', implode(' · ', $withdrawTaxRules) ?: 'ตอนนี้ไม่หักภาษีตอนถอนเงิน', 'seller.wallet.withdraw'],
+            ['ค่าธรรมเนียมการขาย (GP)', 'ร้านเปิดใหม่ฟรีเดือนแรก จากนั้นคิดตามแพ็กเกจที่ใช้ ระบบบวก GP เพิ่มบนราคาร้านตอนลูกค้าสั่งออนไลน์ ร้านได้รับเต็มราคาที่ตั้งไว้ ดูอัตราของร้านคุณได้ในหน้าวางแผนราคา', 'seller.pricing.planner'],
         ]],
         ['pos', '🏪', 'ขายหน้าร้าน (POS)', [
             ['เปิดหน้าขาย', 'ขายหน้าร้านผ่านเว็บได้ทันที ค้นหาหรือสแกนบาร์โค้ด แล้วรับเงินสด/QR/โอน', 'seller.pos.terminal'],
             ['ตั้งค่าใบเสร็จและภาษี', 'ใส่ชื่อร้านบนใบเสร็จ อัตรา VAT และวิธีชำระที่รับ', 'seller.pos.settings'],
             ['พิมพ์ฉลากบาร์โค้ด', 'พิมพ์ป้ายราคาติดสินค้า เพื่อให้สแกนขายได้เร็วขึ้น', 'seller.pos.labels.index'],
-            ['เชื่อมเครื่อง POS', 'สร้าง API Key เพื่อเชื่อมโปรแกรม POS บนคอมพิวเตอร์หรือแท็บเล็ต', 'seller.pos.terminals'],
             ['พนักงานและกะ', 'เพิ่มพนักงาน ตั้ง PIN เข้าเครื่อง POS และกำหนดกะการทำงาน', 'seller.staff.index'],
         ]],
         ['marketing', '📢', 'การตลาด', [
@@ -54,7 +62,7 @@
     ];
 
     $faqs = [
-        ['ต้องเสียค่าธรรมเนียมการขายเท่าไร?', 'อัตรา GP ขึ้นกับแพ็กเกจร้านและโปรโมชันของแพลตฟอร์มในช่วงนั้น ระบบแสดงอัตราที่ใช้กับร้านคุณและตัวอย่างการคำนวณ “ขาย − GP = รับจริง” ในหน้าตั้งราคา'],
+        ['ต้องเสียค่าธรรมเนียมการขายเท่าไร?', 'ร้านเปิดใหม่ฟรีค่า GP เดือนแรก จากนั้นคิดตามแพ็กเกจที่ใช้ ค่า GP บวกเพิ่มบนราคาร้านตอนลูกค้าสั่งออนไลน์ ไม่ได้หักจากร้าน เช่น ราคาร้าน 100 บาท GP 10% ลูกค้าเห็น 110 บาท ร้านได้ 100 บาทเต็ม สั่งแล้วรับที่ร้านและขายหน้าร้านไม่มีค่า GP'],
         ['ได้รับเงินจากการขายเมื่อไร?', 'หลังลูกค้าได้รับสินค้า รายได้จะอยู่ในสถานะ “รอโอน” ตามระยะรอที่ระบบกำหนด แล้วโอนเข้ากระเป๋าร้านอัตโนมัติ จากนั้นถอนเข้าบัญชีธนาคารได้'],
         ['ลูกค้ายกเลิกหรือขอคืนเงินทำอย่างไร?', 'ออเดอร์ที่ยังไม่จัดส่งยกเลิกได้จากหน้าออเดอร์ ส่วนการคืนสินค้าหลังจัดส่งให้ติดต่อทีมงานผ่านระบบ Ticket เพื่อความถูกต้องของยอดเงิน'],
         ['ใช้ระบบ POS ต้องมีเครื่องพิเศษไหม?', 'ไม่จำเป็น เปิดหน้าขายบนมือถือหรือคอมพิวเตอร์ได้ทันที ถ้ามีเครื่องสแกนบาร์โค้ดแบบ USB/บลูทูธก็ใช้ร่วมกันได้'],
@@ -68,7 +76,19 @@
     <x-seller-kit.header title="คู่มือผู้ขาย" icon="📘" crumb="ร้านค้า · ช่วยเหลือ"
                          subtitle="ขั้นตอนสำคัญตั้งแต่เปิดร้าน ขายของ รับเงิน ไปจนถึงเครื่องมือการตลาด" />
 
-    <div class="tp-card" style="padding:12px;">
+    {{-- (2026-12-19) คู่มือทีละขั้นพร้อมภาพหน้าจอจริงอยู่ในห้องเรียน --}}
+    @if($link('user.classroom.index'))
+        <a href="{{ route('user.classroom.guide', 'seller-shop') }}" data-tour="shop.guide.classroom" class="tp-card" style="padding:16px 18px; display:flex; align-items:center; gap:14px; text-decoration:none; color:inherit;">
+            <span aria-hidden="true" style="font-size:30px; line-height:1;">📖</span>
+            <span style="flex:1; min-width:0;">
+                <b style="display:block; font-size:15px;">ดูคู่มือแบบภาพหน้าจอจริงทีละขั้น</b>
+                <span style="font-size:13px; color:var(--ink2);">ตั้งร้าน ลงสินค้า รับออเดอร์ เรียกไรเดอร์ ลูกค้ารับที่ร้าน รับเงินและถอนเงิน — มีหมายเลขชี้ทุกปุ่มที่ต้องกด</span>
+            </span>
+            <span class="tp-btn tp-btn-primary" style="flex:none;">เปิดคู่มือ</span>
+        </a>
+    @endif
+
+    <div class="tp-card" style="padding:12px;" data-tour="shop.guide.search">
         <div style="position:relative;">
             <span aria-hidden="true" style="position:absolute; left:14px; top:50%; transform:translateY(-50%); color:var(--ink2);"><i class="fas fa-magnifying-glass"></i></span>
             <input type="search" x-model="q" class="tp-input" style="padding-left:40px;" placeholder="ค้นหาในคู่มือ เช่น ถอนเงิน คูปอง เลขพัสดุ" aria-label="ค้นหาในคู่มือ">
@@ -77,7 +97,7 @@
 
     {{-- แท็บหมวด (ซ่อนเมื่อกำลังค้นหา — แสดงผลลัพธ์ทุกหมวดแทน) --}}
     <div x-show="q.trim() === ''">
-        <nav class="tp-card" style="padding:6px; display:flex; gap:4px; overflow-x:auto; scrollbar-width:none;" aria-label="หมวดคู่มือ">
+        <nav class="tp-card" style="padding:6px; display:flex; gap:4px; overflow-x:auto; scrollbar-width:none;" aria-label="หมวดคู่มือ" data-tour="shop.guide.tabs">
             @foreach($sections as [$sId, $sIcon, $sTitle])
                 <button type="button" @click="tab = @js($sId)"
                         style="flex:none; border:0; cursor:pointer; font-family:inherit; padding:9px 13px; border-radius:12px; font-size:12.5px; font-weight:700; white-space:nowrap;"
@@ -96,7 +116,7 @@
 
     {{-- เนื้อหาแต่ละหมวด --}}
     @foreach($sections as [$sId, $sIcon, $sTitle, $sItems])
-        <section x-show="q.trim() !== '' || tab === @js($sId)" aria-label="{{ $sTitle }}">
+        <section x-show="q.trim() !== '' || tab === @js($sId)" aria-label="{{ $sTitle }}" @if($loop->first) data-tour="shop.guide.section" @endif>
             <div class="tp-section-h" style="margin-bottom:10px;">{{ $sIcon }} {{ $sTitle }}</div>
             <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); gap:14px;">
                 @foreach($sItems as $i => [$iTitle, $iText, $iRoute])

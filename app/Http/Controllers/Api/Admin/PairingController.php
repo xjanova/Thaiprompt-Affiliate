@@ -6,6 +6,8 @@ use App\Http\Controllers\Controller;
 use App\Http\Resources\Admin\AdminUserResource;
 use App\Models\MobileAuthToken;
 use App\Models\User;
+use App\Services\Security\AccountSecurityNotice;
+use App\Services\Security\OwnerConfirmationService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
@@ -19,8 +21,9 @@ use Illuminate\Support\Str;
  * ระบบ QR Pairing สำหรับ Admin App ↔ Web
  *
  * Flow:
- * 1. Admin login web อยู่แล้ว → POST /api/admin/auth/pair/init (ผ่าน admin web AJAX)
- *    → ได้ pair_code (8 ตัว uppercase) + qr_payload + expires_in
+ * 1. Admin login web อยู่แล้ว → POST /admin/mobile-pair/init (Admin\MobilePairController)
+ *    → ยืนยันตัวเจ้าของก่อน แล้วได้ pair_code (8 ตัว uppercase) + qr_payload + expires_in
+ *    (POST /api/admin/auth/pair/init ใช้ได้เฉพาะแอดมินที่ใช้ 2FA อยู่ เพราะ API ไม่มีหน้ายืนยันตัว)
  * 2. Web แสดง QR (encode pair_payload เช่น "thaipromptadmin://pair/<code>")
  * 3. Admin App สแกน QR → POST /api/admin/auth/pair/claim
  *    { pair_code, device_id, device_name?, code? (2FA) }
@@ -28,6 +31,7 @@ use Illuminate\Support\Str;
  *    - pair_code ยังไม่หมดอายุ + ยังไม่ถูกใช้
  *    - generator user ยังเป็น admin
  *    - ถ้า admin มี 2FA → ต้องใส่ code
+ *    - ผ่าน 2FA หรือยืนยันตัวเจ้าของตอนออก QR แล้ว อย่างใดอย่างหนึ่ง
  * 5. ออก Sanctum token (ability=['admin']) ผูกกับ device → return { token, admin }
  *
  * ทางเลือก: App polling /pair/status เพื่อรอ web confirm (รองรับ flow ที่ web ต้องกดยืนยันก่อน)
@@ -56,9 +60,14 @@ class PairingController extends Controller
      *
      * ต้อง auth:sanctum + admin.api middleware แล้ว (ออกที่ route group)
      */
-    public function init(Request $request): JsonResponse
+    public function init(Request $request, OwnerConfirmationService $confirm): JsonResponse
     {
         $admin = $request->user();
+
+        // แค่มี token แอปอยู่ ออกรหัสให้เครื่องอื่นไม่ได้
+        if ($confirm->needed($admin, OwnerConfirmationService::ADMIN_PAIR)) {
+            return $this->error('กรุณาสร้าง QR จากหน้า "จับคู่แอปแอดมิน" บนเว็บ เพื่อยืนยันตัวก่อน', 403, null, 'OWNER_CONFIRM_REQUIRED');
+        }
 
         // Rate limit ต่อ admin user (กันสร้าง pair_code รัวๆ)
         $rlKey = 'admin-pair-init:'.$admin->id;
@@ -201,6 +210,13 @@ class PairingController extends Controller
             $token->two_factor_passed = true;
         }
 
+        // รหัสนี้ไม่มีหลักฐานว่าเจ้าของเป็นคนสร้าง
+        if (! $token->two_factor_passed && ! $token->owner_proven) {
+            $token->delete();
+
+            return $this->error('กรุณายืนยันตัวบนเว็บแล้วสร้าง QR ใหม่', 403, null, 'OWNER_CONFIRM_REQUIRED');
+        }
+
         // ทุกอย่างผ่าน → claim
         $token->update([
             'user_id' => $admin->id,
@@ -225,6 +241,11 @@ class PairingController extends Controller
             'device_id' => $request->device_id,
             'ip' => $request->ip(),
         ]);
+
+        if ($token->owner_proven) {
+            app(AccountSecurityNotice::class)->send($admin, 'แอปแอดมินจับคู่กับบัญชีของคุณ',
+                'มีการจับคู่แอปแอดมินจากเว็บ (เครื่อง '.Str::limit(trim((string) $token->device_name), 40).')');
+        }
 
         return $this->success([
             'token' => $apiToken,
@@ -322,16 +343,8 @@ class PairingController extends Controller
         }
 
         try {
-            $secret = $twoFactor->google2fa_secret;
-            try {
-                $secret = decrypt($secret);
-            } catch (\Throwable $e) {
-                // raw secret
-            }
-
-            $google2fa = new \PragmaRX\Google2FA\Google2FA;
-
-            return $google2fa->verifyKey($secret, $code, 2);
+            // ตรวจแบบเดียวกับหน้าเว็บ · อ่าน secret ไม่ออก = ไม่ผ่าน
+            return $twoFactor->verifyGoogle2FACode($code);
         } catch (\Throwable $e) {
             Log::error('Pair 2FA verify error', ['error' => $e->getMessage()]);
 

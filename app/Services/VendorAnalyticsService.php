@@ -10,83 +10,113 @@ use Carbon\Carbon;
 
 class VendorAnalyticsService
 {
+    /** ตัวเลขของ "วันนี้" เก่าเกินกี่นาทีจึงคำนวณใหม่ */
+    private const TODAY_STALE_MINUTES = 5;
+
     /**
-     * Record daily analytics for a store
+     * คำนวณและบันทึกสถิติของร้าน 1 วัน (เรียกซ้ำได้ — ทับแถวเดิมของวันนั้น)
      */
     public function recordDailyAnalytics(VendorStore $store, $date = null): VendorAnalytics
     {
-        $date = $date ?? now()->toDateString();
+        $date = Carbon::parse($date ?? now())->toDateString();
         $startOfDay = Carbon::parse($date)->startOfDay();
         $endOfDay = Carbon::parse($date)->endOfDay();
 
-        $analytics = VendorAnalytics::firstOrNew([
-            'store_id' => $store->id,
-            'date' => $date,
-        ]);
+        // createOrFirst: เปิดหน้าพร้อมกันสองเครื่องไม่ชน unique (store_id, date)
+        $analytics = VendorAnalytics::where('store_id', $store->id)->whereDate('date', $date)->first()
+            ?? VendorAnalytics::createOrFirst(['store_id' => $store->id, 'date' => $date]);
 
-        // Traffic metrics
+        // การเข้าชม
         $visits = VendorStoreVisit::where('store_id', $store->id)
             ->whereBetween('visited_at', [$startOfDay, $endOfDay]);
 
         $analytics->page_views = (clone $visits)->count();
-        $analytics->unique_visitors = (clone $visits)->distinct('visitor_id')->count('visitor_id');
+        $analytics->unique_visitors = (clone $visits)->distinct()->count('visitor_id');
 
-        // Session metrics
-        $sessions = (clone $visits)->distinct('session_id')->get();
-        if ($sessions->count() > 0) {
-            $totalDuration = 0;
-            $bounces = 0;
+        // ต่อ session: ดูกี่หน้า และอยู่นานเท่าไร (query เดียว — ตัวเลขวันนี้คำนวณใหม่ทุก 5 นาที)
+        $sessions = (clone $visits)
+            ->selectRaw('session_id, COUNT(*) as views, TIMESTAMPDIFF(SECOND, MIN(visited_at), MAX(visited_at)) as seconds')
+            ->groupBy('session_id')
+            ->toBase()
+            ->get();
+        $sessionCount = $sessions->count();
+        $analytics->avg_session_duration = $sessionCount > 0 ? (int) round($sessions->sum('seconds') / $sessionCount) : 0;
+        $analytics->bounce_rate = $sessionCount > 0
+            ? round(($sessions->where('views', 1)->count() / $sessionCount) * 100, 2)
+            : 0;
 
-            foreach ($sessions as $sessionId => $sessionVisits) {
-                $sessionData = VendorStoreVisit::where('store_id', $store->id)
-                    ->where('session_id', $sessionVisits->session_id)
-                    ->whereBetween('visited_at', [$startOfDay, $endOfDay])
-                    ->orderBy('visited_at')
-                    ->get();
+        // ยอดขาย
+        $items = $this->paidItems($store, $startOfDay, $endOfDay);
 
-                if ($sessionData->count() > 1) {
-                    $duration = $sessionData->last()->visited_at->diffInSeconds($sessionData->first()->visited_at);
-                    $totalDuration += $duration;
-                } else {
-                    $bounces++;
-                }
-            }
-
-            $analytics->avg_session_duration = $sessions->count() > 0
-                ? round($totalDuration / $sessions->count())
-                : 0;
-
-            $analytics->bounce_rate = round(($bounces / $sessions->count()) * 100, 2);
-        }
-
-        // Sales metrics
-        $orders = OrderItem::where('seller_id', $store->user_id)
-            ->whereHas('order', function ($q) {
-                $q->where('payment_status', 'paid');
-            })
-            ->whereBetween('created_at', [$startOfDay, $endOfDay]);
-
-        $analytics->orders_count = (clone $orders)->count();
-        $analytics->total_sales = (clone $orders)->sum('seller_earning');
-        $analytics->gross_revenue = (clone $orders)->sum('total');
-
-        // Commission
-        $analytics->commission_paid = (clone $orders)->sum('commission_amount');
+        $analytics->total_sales = (clone $items)->sum('seller_earning');
+        $analytics->gross_revenue = (clone $items)->sum('total');
+        $analytics->commission_paid = (clone $items)->sum('commission_amount');
         $analytics->net_revenue = $analytics->gross_revenue - $analytics->commission_paid;
+        $this->fillOrderCounts($analytics, $this->countOrders($store, $startOfDay, $endOfDay));
 
-        // Average order value
-        if ($analytics->orders_count > 0) {
-            $analytics->avg_order_value = $analytics->total_sales / $analytics->orders_count;
-        }
-
-        // Conversion rate
-        if ($analytics->unique_visitors > 0) {
-            $analytics->conversion_rate = round(($analytics->orders_count / $analytics->unique_visitors) * 100, 2);
-        }
-
+        // ตัวเลขเท่าเดิมก็ต้องขยับเวลา ไม่งั้นถูกมองว่าเก่าและคำนวณใหม่ทุกครั้งที่เปิดหน้า
+        $analytics->updated_at = now();
         $analytics->save();
 
         return $analytics;
+    }
+
+    /**
+     * จำนวนออเดอร์ของร้านในช่วงเวลา (นับออเดอร์ไม่ซ้ำ — ออเดอร์ที่มี 3 สินค้าคือ 1 ออเดอร์)
+     */
+    public function countOrders(VendorStore $store, Carbon $from, Carbon $to): int
+    {
+        return (int) $this->paidItems($store, $from, $to)->distinct()->count('order_id');
+    }
+
+    /**
+     * จำนวนออเดอร์ของวันที่ผ่านไปแล้ว ที่ตรงกับยอดขายที่เก็บไว้ในแถว (null = ไม่มีชุดไหนตรง ห้ามแก้แถวนั้น)
+     *
+     * ยอดขายของแถวเก่าคิดไว้ตั้งแต่คืนนั้น คืนเงินทีหลังไม่ทำให้ลดลง → จำนวนออเดอร์ต้องนับออเดอร์ที่จ่ายในวันนั้น
+     * ไม่ว่าต่อมาจะเกิดอะไรขึ้น · ถ้ายอดไม่ตรง (เช่น คืนเงินก่อนสถิติถูกบันทึก) ลองนับแบบออเดอร์ที่ยังจ่ายอยู่ตอนนี้
+     */
+    public function countPastOrders(VendorStore $store, Carbon $from, Carbon $to, VendorAnalytics $row): ?int
+    {
+        $paidThatDay = OrderItem::where('seller_id', $store->user_id)
+            ->whereHas('order', fn ($q) => $q->where('paid_at', '<=', $to)
+                // ออเดอร์เก่าที่ไม่ได้เก็บเวลาจ่าย
+                ->orWhere(fn ($w) => $w->whereNull('paid_at')->whereIn('payment_status', ['paid', 'refunded'])))
+            ->whereBetween('created_at', [$from, $to]);
+
+        foreach ([$paidThatDay, $this->paidItems($store, $from, $to)] as $items) {
+            if (abs((float) (clone $items)->sum('seller_earning') - (float) $row->total_sales) < 0.005) {
+                return (int) (clone $items)->distinct()->count('order_id');
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * ใส่จำนวนออเดอร์และตัวเลขที่คิดจากจำนวนออเดอร์ (เฉลี่ยต่อออเดอร์ / อัตราซื้อ)
+     */
+    public function fillOrderCounts(VendorAnalytics $analytics, int $orders): VendorAnalytics
+    {
+        $visitors = (int) $analytics->unique_visitors;
+
+        $analytics->orders_count = $orders;
+        $analytics->avg_order_value = $orders > 0 ? round((float) $analytics->total_sales / $orders, 2) : 0;
+        // คอลัมน์ decimal(5,2) — ซื้อซ้ำหลายออเดอร์จากคนเดียวอาจเกิน 100%
+        $analytics->conversion_rate = $visitors > 0 ? min(999.99, round(($orders / $visitors) * 100, 2)) : 0;
+
+        return $analytics;
+    }
+
+    /**
+     * รายการสินค้าของร้านในออเดอร์ที่จ่ายเงินแล้ว
+     *
+     * @return \Illuminate\Database\Eloquent\Builder<OrderItem>
+     */
+    private function paidItems(VendorStore $store, Carbon $from, Carbon $to)
+    {
+        return OrderItem::where('seller_id', $store->user_id)
+            ->whereHas('order', fn ($q) => $q->where('payment_status', 'paid'))
+            ->whereBetween('created_at', [$from, $to]);
     }
 
     /**
@@ -105,7 +135,10 @@ class VendorAnalyticsService
             'avg_session_duration' => round($analytics->avg('avg_session_duration')),
             'total_orders' => $analytics->sum('orders_count'),
             'total_revenue' => $analytics->sum('total_sales'),
-            'avg_order_value' => round($analytics->avg('avg_order_value'), 2),
+            // เฉลี่ยต่อออเดอร์ทั้งช่วง (เดิมเอาค่าเฉลี่ยรายวันมาเฉลี่ยซ้ำ รวมวันที่ไม่มีออเดอร์)
+            'avg_order_value' => $analytics->sum('orders_count') > 0
+                ? round((float) $analytics->sum('total_sales') / $analytics->sum('orders_count'), 2)
+                : 0,
             'avg_conversion_rate' => round($analytics->avg('conversion_rate'), 2),
             'total_commission_paid' => $analytics->sum('commission_paid'),
             'total_net_revenue' => $analytics->sum('net_revenue'),
@@ -138,16 +171,14 @@ class VendorAnalyticsService
     {
         $today = now()->toDateString();
 
-        // Try to get existing analytics or calculate on the fly
         $analytics = VendorAnalytics::where('store_id', $store->id)
             ->where('date', $today)
             ->first();
 
-        if (! $analytics) {
+        // แถวของวันนี้ต้องคำนวณใหม่เป็นระยะ (งานตี 1 ประมวลผลเฉพาะเมื่อวาน — เดิมตัวเลขวันนี้ค้างตั้งแต่เปิดดูครั้งแรก)
+        if (! $analytics || ! $analytics->updated_at || $analytics->updated_at->lt(now()->subMinutes(self::TODAY_STALE_MINUTES))) {
             $analytics = $this->recordDailyAnalytics($store, $today);
         }
-
-        $todayStart = now()->startOfDay();
 
         // Get live counts
         $currentVisitors = VendorStoreVisit::where('store_id', $store->id)

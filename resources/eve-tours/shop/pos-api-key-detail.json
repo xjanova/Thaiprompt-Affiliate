@@ -1,0 +1,59 @@
+{
+  "id": "shop.pos-api-key-detail",
+  "group": "shop",
+  "title": "รายละเอียด API Key ของ POS",
+  "summary": "ดูการใช้งาน บล็อก หรือลบ Key ของโปรแกรม POS",
+  "pages": {
+    "web": [
+      "seller.pos.api-keys.show"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "API Key ของ POS",
+      "body": "API Key คือรหัสที่โปรแกรม POS บนคอมพิวเตอร์ใช้เชื่อมกับร้าน หน้านี้ใช้ดูว่า Key นี้มีเครื่องไหนใช้อยู่ ถ้าขายผ่านหน้าเว็บอย่างเดียว ไม่ต้องใช้ค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "info",
+      "title": "รายละเอียด Key",
+      "body": "แสดงเพียงบางส่วนเพื่อความปลอดภัย Key เต็มเห็นได้ครั้งเดียวตอนสร้าง ถ้าลืม ให้สร้างใหม่ที่หน้าเครื่อง POS แล้วบล็อกหรือลบอันเดิม อย่าส่ง Key ให้คนอื่น",
+      "target": {
+        "web": "shop.pos-key.info"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "manage",
+      "title": "บล็อกหรือลบ",
+      "body": "เครื่องหายหรือพนักงานลาออก ให้กด บล็อก Key นี้ เครื่องที่ใช้อยู่จะซิงก์ไม่ได้ทันที และปลดบล็อกภายหลังได้\nลบ API Key คือลบถาวร และลบเครื่องที่ผูกกับ Key นี้ด้วย",
+      "target": {
+        "web": "shop.pos-key.manage"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "terminals",
+      "title": "เครื่องที่ใช้ Key นี้",
+      "body": "ตรวจว่ามีเครื่องที่ไม่รู้จักหรือไม่ แตะเครื่องเพื่อดูรายละเอียด",
+      "target": {
+        "web": "shop.pos-key.terminals"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    }
+  ]
+}

@@ -13,6 +13,7 @@ use App\Models\Wallet;
 use App\Models\WalletDebt;
 use App\Models\WalletTransaction;
 use App\Services\FreshMarketService;
+use App\Services\GpSplitService;
 use App\Services\Refunds\FreshMarketRefundService;
 use App\Services\Refunds\RefundMath;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -391,5 +392,71 @@ final class FreshMarketSettingCashback
     {
         \App\Models\FreshMarketSetting::query()->update(['cashback_enabled' => true]);
         \App\Models\FreshMarketSetting::clearCache();
+    }
+
+    public function test_gp_shares_are_clawed_back_in_proportion_when_lines_are_refunded(): void
+    {
+        $ceo = User::factory()->create();
+        foreach ([
+            GpSplitService::KEY_ENABLED => ['1', 'boolean'],
+            GpSplitService::KEY_PLATFORM_PERCENT => ['20', 'float'],
+            GpSplitService::KEY_CEO_PERCENT => ['10', 'float'],
+            GpSplitService::KEY_KEYMEN_PERCENT => ['20', 'float'],
+            GpSplitService::KEY_MANAGEMENT_PERCENT => ['50', 'float'],
+            GpSplitService::KEY_CEO_USER_ID => [(string) $ceo->id, 'string'],
+            GpSplitService::KEY_KEYMEN_USER_IDS => ['[]', 'json'],
+            GpSplitService::KEY_MANAGEMENT_LEVELS => [json_encode(GpSplitService::defaultLevels()), 'json'],
+            GpSplitService::KEY_FRESH_MARKET_SINCE => [now()->subMinute()->toDateTimeString(), 'string'],
+        ] as $key => [$value, $type]) {
+            Setting::set($key, $value, $type, 'gp_split');
+        }
+
+        $listing = $this->makeListing(50);
+        $order = $this->complete($this->handOver($this->placeOrder([[$listing, 4]])));
+        $this->assertSame(2.0, $this->balanceOf($ceo), 'GP 20 → CEO 10%');
+        $this->assertBooks();
+
+        $refund = $this->refundLines($order, [[$this->itemId($order, 0), 1]]);
+        $this->assertSame(1.5, $this->balanceOf($ceo), 'คืน 1 ใน 4 → เรียกคืน 1 ใน 4');
+        $this->assertGreaterThanOrEqual(0.5, (float) $refund->share_clawback);
+        $this->assertBooks();
+
+        $this->refundLines($order, [[$this->itemId($order, 0), 3]]);
+        $this->assertSame(0.0, $this->balanceOf($ceo));
+        $this->assertBooks();
+    }
+
+    public function test_admin_goodwill_is_paid_by_the_platform_and_returns_when_the_order_is_cancelled(): void
+    {
+        $listing = $this->makeListing(50);
+        $order = $this->placeOrder([[$listing, 2]]);
+        $feeBefore = $this->fee();
+
+        $refund = $this->refundLines($order, [], ['extra_amount' => 20]);
+        $this->assertSame(OrderRefund::PAYER_PLATFORM, $refund->extra_funded_by);
+        $this->assertEqualsWithDelta($feeBefore - 20, $this->fee(), 0.001);
+
+        $this->market->cancelOrder($order->fresh(), 'ของหมด', 'admin', $this->admin);
+        $this->assertEqualsWithDelta($feeBefore, $this->fee(), 0.001);
+        $this->assertSame(1000.0, $this->balanceOf($this->buyer));
+        $this->assertBooks();
+    }
+
+    public function test_shop_refund_debt_is_taken_from_the_next_sale(): void
+    {
+        $listing = $this->makeListing(50);
+        $first = $this->complete($this->handOver($this->placeOrder([[$listing, 2]])));
+        Wallet::where('user_id', $this->sellerUser->id)->update(['balance' => 0]);
+        $this->initialMoney = $this->totalMoney();
+
+        $this->refundLines($first, [[$this->itemId($first, 0), 1]], ['restock' => true]);
+        $debt = WalletDebt::where('user_id', $this->sellerUser->id)->where('status', WalletDebt::STATUS_ACTIVE);
+        $this->assertEqualsWithDelta(45.0, (float) $debt->sum('remaining_amount'), 0.001);
+        $this->assertSame(99, (int) $listing->fresh()->quantity_available, 'เลือกคืนสต็อก 1 ชิ้น');
+
+        $this->complete($this->handOver($this->placeOrder([[$listing, 2]])));
+        $this->assertSame(45.0, $this->balanceOf($this->sellerUser), 'ยอดขาย 90 หักหนี้ 45');
+        $this->assertSame(0, $debt->count());
+        $this->assertBooks();
     }
 }

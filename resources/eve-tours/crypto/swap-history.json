@@ -1,0 +1,71 @@
+{
+  "id": "crypto.swap-history",
+  "group": "crypto",
+  "title": "ประวัติการสลับเหรียญ",
+  "summary": "ค้นและตรวจรายการสลับเหรียญบน TPIX DEX",
+  "pages": {
+    "web": [
+      "user.dex.swap-history"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "ประวัติการแลกเปลี่ยนบน DEX",
+      "body": "หน้านี้แสดงทุกครั้งที่คุณสลับเหรียญบน TPIX DEX ถ้าต้องการดูการแลกด้วยเงินบาท ให้ไปหน้าประวัติการแลกเปลี่ยนของกระเป๋าคริปโตค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "summary",
+      "title": "ตัวเลขสรุป",
+      "body": "จำนวนรายการทั้งหมด รายการของเดือนนี้ และค่าธรรมเนียมรวม ค่าธรรมเนียมนี้บวกตัวเลขของทุกเหรียญเข้าด้วยกัน จึงใช้ดูคร่าวๆ เท่านั้น",
+      "target": {
+        "web": "crypto.swap-history.summary"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "filter",
+      "title": "ค้นหารายการ",
+      "body": "พิมพ์ชื่อเหรียญ เลือกสถานะ ช่วงเวลา หรือวิธีเรียง แล้วกด กรอง ตัวกรองทำงานเมื่อกดปุ่มเท่านั้น",
+      "target": {
+        "web": "crypto.swap-history.filter"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "row",
+      "title": "อ่านแต่ละรายการ",
+      "body": "จ่าย คือเหรียญที่ให้ไป\nรับ คือเหรียญที่ได้หลังหักค่าธรรมเนียม\nเลขธุรกรรม กดปุ่มคัดลอกเพื่อส่งให้ทีมงานเมื่อมีปัญหา\nบนโทรศัพท์ให้ปัดตารางไปด้านข้าง",
+      "target": {
+        "web": "crypto.swap-history.row"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "export",
+      "title": "ส่งออกเป็นไฟล์",
+      "body": "ปุ่มนี้บันทึกเฉพาะรายการในหน้าที่เห็นอยู่เป็นไฟล์ CSV เปิดด้วยโปรแกรมตารางได้ ถ้ามีหลายหน้าต้องกดทีละหน้า",
+      "target": {
+        "web": "crypto.swap-history.export"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    }
+  ]
+}

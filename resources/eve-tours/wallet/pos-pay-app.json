@@ -1,0 +1,68 @@
+{
+  "id": "wallet.pos-pay-app",
+  "group": "wallet",
+  "title": "สแกนจ่ายร้านค้า ส่งด้วยไรเดอร์",
+  "summary": "สแกน QR จากเครื่อง POS ของร้าน เลือกที่อยู่ ดูยอด แล้วจ่ายจากกระเป๋าเงิน",
+  "pages": {
+    "web": [],
+    "app": [
+      "pos-pay"
+    ]
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "สแกนจ่ายร้านค้า",
+      "body": "หน้านี้ใช้จ่ายค่าสินค้าที่ร้านคิดเงินจากเครื่อง POS แล้วให้ไรเดอร์นำของไปส่งถึงที่อยู่ของคุณค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "scan",
+      "title": "สแกน QR ของร้าน",
+      "body": "กด เปิดกล้องสแกน แล้วส่อง QR บนจอเครื่อง POS ของร้าน QR มีเวลาจำกัด ถ้าหมดอายุให้ร้านออก QR ใหม่",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "address",
+      "title": "เลือกที่อยู่",
+      "body": "เลือกที่อยู่ที่ปักหมุดไว้ ระบบจะคิดค่าส่งไรเดอร์ตามระยะทางจากร้าน ถ้าส่งไม่ได้หน้าจอจะบอกเหตุผล",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "total",
+      "title": "ตรวจรายการและยอดรวม",
+      "body": "ราคาส่งถึงบ้านเป็นราคาออนไลน์ของร้าน อาจไม่เท่าราคาหน้าร้าน ตรวจรายการ ค่าสินค้า และค่าส่งให้ครบก่อนจ่าย",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "pay",
+      "title": "จ่ายด้วย PIN",
+      "body": "จ่ายจากกระเป๋าส่วนตัว ถ้ายอดไม่พอให้กด เติมเงิน ก่อน แล้วใส่ PIN 6 หลักเพื่อยืนยัน ห้ามบอก PIN กับใคร รวมถึงพนักงานร้าน",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "track",
+      "title": "ติดตามของ",
+      "body": "จ่ายสำเร็จแล้วแอปจะเปิดหน้าคำสั่งซื้อให้ ดูสถานะไรเดอร์และการส่งของได้ที่หน้านั้น",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    }
+  ]
+}

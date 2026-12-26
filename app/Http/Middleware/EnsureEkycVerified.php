@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Services\Ekyc\EkycGate;
 use App\Services\Ekyc\EkycService;
 use Closure;
 use Illuminate\Http\Request;
@@ -15,13 +16,19 @@ use Symfony\Component\HttpFoundation\Response;
  *
  * บังคับเฉพาะเมื่อ:
  *   1. config('ekyc.enforce') = true
- *   2. แอปส่ง header X-App-Build ≥ config('ekyc.min_build') (44) — แอปรุ่นเก่า/เว็บ = ปล่อยผ่าน (ใช้ KYC แบบเดิม)
- *   3. (ถ้าระบุพารามิเตอร์) ค่าใน request ตรงเงื่อนไข เช่น `ekyc.verified:availability=online`
+ *   2. (ถ้าระบุพารามิเตอร์) ค่าใน request ตรงเงื่อนไข เช่น `ekyc.verified:availability=online`
  *      = บังคับเฉพาะตอนเปิดรับงาน — การปิดรับงาน (offline) ต้องทำได้เสมอ
+ *
+ * 🔒 (2026-10-13) ตัดสินฝั่งเซิร์ฟเวอร์ ไม่ขึ้นกับ header — เดิมบังคับเฉพาะ X-App-Build ≥ 44
+ *    ทำให้เว็บ/แอปเก่า/curl ที่ไม่ส่ง header หลุดด่าน
+ *    แอปรุ่นเก่ากว่า ekyc.min_build (ยังไม่มีหน้า eKYC) → ข้อความให้อัปเดตแอปก่อน (รูปแบบ JSON เดิม)
+ *
+ * 🛒 (2026-12-23 เจ้าของสั่ง) เส้นสั่งซื้อและร้านตลาดไทยพร้อมไม่ใช้ด่านนี้แล้ว — เหลือสมัคร/เปิดรับงานไรเดอร์ สมัครร้าน e-commerce
+ *    และสมัครผู้ให้บริการ · การถอนเงินตรวจ User::isKycVerified() ที่เส้นถอนเงินเอง
  *
  * ⚠️ alias `kyc.verified` เป็นของหน้าเว็บผู้ขาย (EnsureKycVerified — redirect ไป onboarding) ห้ามสลับกัน
  *
- * @example Route::post('/cart/checkout', ...)->middleware('ekyc.verified');
+ * @example Route::post('/rider/register', ...)->middleware('ekyc.verified');
  * @example Route::post('/rider/availability', ...)->middleware('ekyc.verified:availability=online');
  */
 class EnsureEkycVerified
@@ -53,21 +60,36 @@ class EnsureEkycVerified
         return response()->json([
             'success' => false,
             'code' => self::CODE,
-            'message' => self::MESSAGE,
+            'message' => self::messageFor($request),
             'data' => ['kyc_status' => EkycService::publicStatus($user)],
         ], 422);
     }
 
     /**
-     * request นี้ต้องถูกบังคับไหม (เปิดฟีเจอร์ + แอปรุ่นที่มีหน้า eKYC)
+     * request นี้ต้องถูกบังคับไหม — ทุกช่องทาง (ไม่ดู header X-App-Build แล้ว)
      */
     public static function enforcedFor(Request $request): bool
     {
-        if (! filter_var(config('ekyc.enforce', true), FILTER_VALIDATE_BOOL)) {
-            return false;
+        return EkycGate::enforced();
+    }
+
+    /**
+     * ข้อความตอบกลับ: แอปรุ่นเก่า (ส่ง X-App-Build แต่ต่ำกว่า ekyc.min_build) ยังไม่มีหน้ายืนยันตัวตน → ให้อัปเดตแอปก่อน
+     */
+    public static function messageFor(Request $request): string
+    {
+        // ปิด AI eKYC อยู่ = ส่งรูปให้ทีมงานตรวจ ซึ่งแอปทุกรุ่นมีหน้านี้ ไม่ต้องให้อัปเดตแอป
+        if (! EkycGate::aiEnabled()) {
+            return EkycGate::MANUAL_MESSAGE;
         }
 
-        return EnsureProfilePhoto::appBuild($request) >= (int) config('ekyc.min_build', 44);
+        $build = EnsureProfilePhoto::appBuild($request);
+
+        if ($build > 0 && $build < (int) config('ekyc.min_build', 44)) {
+            return 'กรุณาอัปเดตแอปเป็นรุ่นล่าสุด แล้วยืนยันตัวตนก่อนใช้งานส่วนนี้';
+        }
+
+        return self::MESSAGE;
     }
 
     /**

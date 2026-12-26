@@ -10,6 +10,7 @@ use App\Models\OrderItem;
 use App\Models\OrderRefund;
 use App\Models\OrderRefundRequest;
 use App\Models\User;
+use App\Support\TransactionGuard;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -223,6 +224,14 @@ class RefundRequestService
                 $input['lines'] = $lines ?? [];
                 $input['extra_amount'] = $extra ?? 0;
             }
+            $input['restock'] = ! empty($override['restock']);
+            // ร้านเป็นคนยื่นเงินชดเชยเอง → ร้านออกเงิน (แอดมินแค่อนุมัติ) แก้ยอดเกินที่ร้านยื่นไม่ได้
+            if ($role === 'admin' && $locked->requested_role === 'seller') {
+                $input['extra_payer'] = OrderRefund::PAYER_SELLER;
+                if (round((float) ($input['extra_amount'] ?? 0), 2) > round((float) $locked->requested_amount, 2)) {
+                    throw RefundException::make('OVER_SELLER_REQUEST', 'เงินชดเชยต้องไม่เกินที่ร้านยื่นไว้ ฿'.number_format((float) $locked->requested_amount, 2).' (ร้านเป็นผู้ออกเงินส่วนนี้)', 422);
+                }
+            }
             if ($role === 'admin') {
                 $input['refund_delivery'] = (bool) ($override['refund_delivery'] ?? $locked->refund_delivery);
             }
@@ -257,7 +266,7 @@ class RefundRequestService
             ])->save();
 
             return ['request' => $locked, 'refund' => $refund, 'escalated' => false, 'already' => false];
-        });
+        }, TransactionGuard::ATTEMPTS);
 
         if (! $result['already']) {
             $this->notifier->requestDecided($result['request']);

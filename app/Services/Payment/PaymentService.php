@@ -13,6 +13,9 @@ use App\Models\User;
 use App\Models\VendorStore;
 use App\Models\Wallet;
 use App\Models\WalletTransaction;
+use App\Services\NotificationService;
+use App\Services\WalletService;
+use App\Support\TransactionGuard;
 use Exception;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -25,6 +28,9 @@ use Illuminate\Support\Facades\Log;
  */
 class PaymentService
 {
+    /** วิธีชำระแบบ QR/โอน ที่จองยอดทศนิยมให้ SMS จับคู่ (หนึ่งออเดอร์ควรมี QR ที่ยังจ่ายได้ใบเดียว) */
+    public const QR_PAYMENT_METHODS = ['promptpay', 'bank_transfer'];
+
     protected $providers = [];
 
     /**
@@ -45,6 +51,8 @@ class PaymentService
         'razorpay' => RazorpayProvider::class,
         'truemoney' => TrueMoneyProvider::class,
         'nfc_card' => NFCCardProvider::class,
+        // 🪙 (2026-10-13) เหรียญ TPIX บนเชน 4289 — ยืนยันเงินเข้าจากเชน (TpixPaymentService)
+        'tpix' => TpixPaymentProvider::class,
     ];
 
     public function __construct()
@@ -116,6 +124,20 @@ class PaymentService
     public function createOrderPayment(Order $order, string $paymentMethod, array $options = []): PaymentTransaction
     {
         return DB::transaction(function () use ($order, $paymentMethod, $options) {
+            // 🔁 (2026-10-13) ออก QR ใหม่ให้ออเดอร์ (ลูกค้ากด "ชำระใหม่") → ปิด QR เดิมที่ยังรอจ่าย + ปล่อยยอดจอง ในธุรกรรมเดียวกัน
+            //   เดิม QR เก่ายังเปิดอยู่ (ยอดจองอยู่ 24 ชม.) → ตอนยอดเก่าหมดเวลา cleanup ยกเลิกทั้งออเดอร์
+            //   ทั้งที่ QR ใหม่ยังจ่ายได้ → ลูกค้าโอนตาม QR ใหม่ = เงินเข้าออเดอร์ที่ถูกยกเลิก ไม่มีของ ไม่มีคืนเงิน
+            //   ปิดเฉพาะ QR (พร้อมเพย์/โอน) — จ่ายวอลเลตปิด QR ให้เองตอนจ่ายสำเร็จ (completeOrderPayment)
+            //   ถ้าวอลเลตไม่ผ่าน QR เดิมยังใช้ได้ · ยอดที่ปล่อยยังห้ามแจกซ้ำ 24 ชม. → QR ใหม่ได้ยอดคนละตัวกับ QR เดิมเสมอ
+            if (in_array($paymentMethod, self::QR_PAYMENT_METHODS, true)) {
+                $this->cancelOtherPendingOrderPayments(
+                    $order,
+                    null,
+                    'ลูกค้าขอชำระใหม่ - ยกเลิกบิลเดิมอัตโนมัติ (ออก QR ใหม่)',
+                    self::QR_PAYMENT_METHODS
+                );
+            }
+
             // หา store_id จาก order items (ถ้าทุก item เป็นร้านเดียวกัน)
             $storeId = $this->resolveStoreIdForOrder($order);
 
@@ -158,7 +180,7 @@ class PaymentService
     {
         $order->loadMissing('items.product');
 
-        $officialSellerId = Product::getOfficialSellerId();
+        $officialSellerId = Product::findOfficialSellerId() ?? 0;
         $storeIds = collect();
 
         foreach ($order->items as $item) {
@@ -247,24 +269,39 @@ class PaymentService
                 throw new Exception('Payment validation failed');
             }
 
-            // Process payment
-            $result = $provider->process($transaction, $paymentData);
+            $settle = function () use ($provider, $transaction, $paymentData) {
+                // Process payment
+                $result = $provider->process($transaction, $paymentData);
 
-            // Update transaction
-            $transaction->update([
-                'gateway' => $result['gateway'] ?? null,
-                'gateway_transaction_id' => $result['gateway_transaction_id'] ?? null,
-                'gateway_response' => $result['response'] ?? null,
-                'promptpay_qr_code' => $result['qr_code'] ?? null,
-                'promptpay_ref_no' => $result['ref_no'] ?? null,
-            ]);
+                // Update transaction
+                $transaction->update([
+                    'gateway' => $result['gateway'] ?? null,
+                    'gateway_transaction_id' => $result['gateway_transaction_id'] ?? null,
+                    'gateway_response' => $result['response'] ?? null,
+                    'promptpay_qr_code' => $result['qr_code'] ?? null,
+                    'promptpay_ref_no' => $result['ref_no'] ?? null,
+                ]);
 
-            // If payment is completed immediately (e.g., wallet payment)
-            if ($result['status'] === 'completed') {
-                $this->completePayment($transaction);
-            } else {
-                $transaction->update(['status' => 'processing']);
-            }
+                // If payment is completed immediately (e.g., wallet payment)
+                if ($result['status'] === 'completed') {
+                    $this->completePayment($transaction);
+                } else {
+                    $transaction->update(['status' => 'processing']);
+                }
+
+                return $result;
+            };
+
+            // 🔒 (2026-12-22) กระเป๋าเงิน: หักเงิน + ปิดบิล + ตั้งออเดอร์จ่ายแล้ว ต้องสำเร็จหรือล้มพร้อมกัน
+            //    เดิมหักเงิน commit ไปก่อน ถ้าขั้นปิดบิลล้ม = ลูกค้าถูกหักเงินแต่บิลขึ้น "ล้มเหลว" และกดจ่ายใหม่ไม่ได้
+            //    ช่องทางอื่นไม่ครอบ (มีการเรียก API ภายนอก ห้ามค้าง transaction รอ)
+            $result = $transaction->payment_method === 'wallet'
+                ? DB::transaction(function () use ($settle, $transaction) {
+                    $transaction->refresh(); // ลองใหม่หลังชนล็อก → ค่าที่ค้างในหน่วยความจำถูกย้อนไปแล้ว
+
+                    return $settle();
+                }, TransactionGuard::ATTEMPTS)
+                : $settle();
 
             return [
                 'success' => true,
@@ -272,6 +309,8 @@ class PaymentService
                 'data' => $result,
             ];
         } catch (Exception $e) {
+            TransactionGuard::rethrowIfAborted($e);
+
             $transaction->markAsFailed($e->getMessage());
 
             return [
@@ -284,10 +323,14 @@ class PaymentService
 
     /**
      * Complete payment transaction
+     *
+     * @param  float|null  $verifiedAmount  ยอดที่ "ผู้ให้บริการยืนยันว่าเก็บจากลูกค้าได้แล้วจริง" (บัตรผ่าน Stripe)
+     *                                      ใช้คืนเข้ากระเป๋าลูกค้าเมื่อเงินมาหลังออเดอร์ถูกยกเลิก/จ่ายไปแล้ว
+     *                                      null = ยังไม่มีหลักฐานจากผู้ให้บริการ → แจ้งแอดมินตรวจ ไม่คืนเอง
      */
-    public function completePayment(PaymentTransaction $transaction)
+    public function completePayment(PaymentTransaction $transaction, ?float $verifiedAmount = null)
     {
-        return DB::transaction(function () use ($transaction) {
+        return DB::transaction(function () use ($transaction, $verifiedAmount) {
             // Pessimistic lock: ป้องกัน double-spend / race condition
             // โหลด transaction ใหม่พร้อม lock เพื่อให้แน่ใจว่าไม่มี process อื่นทำพร้อมกัน
             $transaction = PaymentTransaction::lockForUpdate()->find($transaction->id);
@@ -303,12 +346,32 @@ class PaymentService
                 return true;
             }
 
+            // 🔒 (2026-12-22) บิลออเดอร์ที่คืนเงินเข้ากระเป๋าไปแล้ว (จ่ายซ้ำ/จ่ายหลังยกเลิก) = จบแล้ว
+            //    ผู้ให้บริการส่งแจ้งเตือนซ้ำได้ → ห้ามคืนซ้ำ/เปิดออเดอร์ใหม่
+            if ($transaction->type === 'order_payment' && $transaction->status === 'refunded') {
+                return true;
+            }
+
             $transaction->markAsCompleted();
+
+            // 🐛 (2026-11-09) markAsCompleted() เงียบ (ไม่เปลี่ยนสถานะ) ถ้าบิลเป็น failed/cancelled/refunded
+            //    เดิมโค้ดเดินต่อไปเติมเงินทั้งที่บิลยังไม่ completed → เรียกซ้ำ (เช่นปุ่ม retry ของแอดมิน)
+            //    ก็ผ่าน isCompleted() อีก = เติมเงินซ้ำได้ไม่จำกัด
+            //    บิลเติมเงินต้อง completed จริงก่อนจึงเติม (ทาง force approve ของแอป reset เป็น pending ให้ก่อนแล้ว)
+            //    จำกัดเฉพาะ wallet_topup — ออเดอร์ (Stripe/Razorpay webhook) คงพฤติกรรมเดิม
+            if ($transaction->type === 'wallet_topup' && ! $transaction->isCompleted()) {
+                Log::warning('PaymentService: skip wallet topup credit — transaction is not completable', [
+                    'transaction_id' => $transaction->transaction_id,
+                    'status' => $transaction->status,
+                ]);
+
+                return false;
+            }
 
             // Handle different transaction types
             switch ($transaction->type) {
                 case 'order_payment':
-                    $this->completeOrderPayment($transaction);
+                    $this->completeOrderPayment($transaction, $verifiedAmount);
                     break;
 
                 case 'wallet_topup':
@@ -327,6 +390,8 @@ class PaymentService
                 try {
                     app(\App\Services\TarotPaymentService::class)->finalizePaidTransaction($transaction);
                 } catch (\Throwable $tarotErr) {
+                    TransactionGuard::rethrowIfAborted($tarotErr);
+
                     // ห้าม error กระทบการ complete transaction (เงินเข้าแล้ว)
                     // reading ที่ค้าง pending จะถูก retry จาก paymentStatus polling
                     Log::error('PaymentService: finalize tarot reading ล้มเหลว', [
@@ -337,13 +402,13 @@ class PaymentService
             }
 
             return true;
-        });
+        }, TransactionGuard::ATTEMPTS);
     }
 
     /**
      * Complete order payment
      */
-    protected function completeOrderPayment(PaymentTransaction $transaction)
+    protected function completeOrderPayment(PaymentTransaction $transaction, ?float $verifiedAmount = null)
     {
         $order = $transaction->order;
 
@@ -352,6 +417,11 @@ class PaymentService
             //    ปิดพร้อมกันจะเข้าคิวทีละรายการ แล้วรายการหลังเห็นว่าออเดอร์จ่ายแล้ว
             $order = Order::whereKey($order->id)->lockForUpdate()->first() ?? $order;
 
+            // 💳 (2026-12-22) บิลบัตรถูกยืนยันด้วยทางอื่น (แอดมินกดเอง) ไม่ใช่จาก Stripe → ปิดหน้าจ่ายของบิลนี้ด้วย
+            if ($verifiedAmount === null) {
+                $transaction->closeCardPage();
+            }
+
             // 🛒 (2026-09-25) ออเดอร์ที่ถูกยกเลิกแล้วห้ามเปิดกลับเป็น "จ่ายแล้ว" — เงินที่เข้ามาหลังยกเลิกต้องให้แอดมินคืน
             if (in_array($order->status, ['cancelled', 'refunded'], true)) {
                 Log::critical('PaymentService: payment completed for a cancelled order — manual refund needed', [
@@ -359,6 +429,8 @@ class PaymentService
                     'transaction_id' => $transaction->id,
                     'amount' => $transaction->amount,
                 ]);
+
+                $this->settleUnusableOrderPayment($order, $transaction, $verifiedAmount, 'cancelled');
 
                 return;
             }
@@ -381,21 +453,34 @@ class PaymentService
                             'notes' => 'ออเดอร์ชำระด้วยช่องทางอื่นแล้ว - คืนเงินเข้ากระเป๋าอัตโนมัติ',
                         ]);
                     } catch (\Throwable $refundError) {
+                        TransactionGuard::rethrowIfAborted($refundError);
+
                         Log::error('PaymentService: auto refund of duplicate wallet payment failed', [
                             'order_id' => $order->id,
                             'transaction_id' => $transaction->id,
                             'error' => $refundError->getMessage(),
                         ]);
                     }
+                } else {
+                    $this->settleUnusableOrderPayment($order, $transaction, $verifiedAmount, 'duplicate');
                 }
 
                 return;
             }
 
+            // 🔒 (2026-12-22) บิลที่เคยถูกปิดเป็น failed/cancelled (หมดเวลา) แต่เงินเข้าจริงและออเดอร์ยังรับได้
+            //    → บิลต้องเป็น completed ด้วย ไม่งั้นแจ้งเตือนรอบสองของผู้ให้บริการจะถูกมองว่าเป็นเงินก้อนใหม่
+            if (! $transaction->isCompleted()) {
+                $transaction->update(['status' => 'completed', 'paid_at' => now()]);
+            }
+
+            // ข้อ 8 (เจ้าของตัดสิน 2026-12-19): จ่ายผ่านพร้อมเพย์/บัตร/ช่องทางอื่นแล้ว → "รอยืนยัน" (status paid)
+            //    ให้ร้านกดรับออเดอร์ก่อน เหมือนออเดอร์ที่จ่ายด้วยกระเป๋า (Order::markAsPaid) — เดิมข้ามไป processing
+            //    ทำให้ไม่ขึ้นในช่องรอยืนยันของร้าน · ร้านกดยืนยัน → processing (SellerOrderService::confirm)
             $order->update([
                 'payment_status' => 'paid',
                 'paid_at' => now(),
-                'status' => 'processing', // Move to processing after payment
+                'status' => 'paid',
             ]);
 
             // 🛒 (2026-09-25) CC-05: ตัดสต็อกผ่านจุดเดียว (ครั้งเดียวต่อออเดอร์ บันทึก stock_deducted_at)
@@ -409,32 +494,125 @@ class PaymentService
         }
     }
 
+    /** wallet_transactions.reference_type ของเงินที่คืนเพราะใช้กับออเดอร์ไม่ได้ (reference_id = บิล → คืนได้ครั้งเดียวต่อบิล) */
+    public const REF_UNUSABLE_PAYMENT = 'unusable_order_payment';
+
+    /**
+     * 💳 (2026-12-22) เงินเข้าแล้วแต่ใช้กับออเดอร์ไม่ได้ (ออเดอร์ยกเลิก/คืนเงินไปแล้ว หรือจ่ายด้วยบิลอื่นแล้ว)
+     *
+     * เดิมบันทึก log อย่างเดียว ลูกค้าถูกตัดบัตรโดยไม่มีของและไม่มีใครรู้
+     * - ผู้ให้บริการยืนยันยอดแล้ว ($verifiedAmount) → คืนเต็มจำนวนเข้ากระเป๋าลูกค้าทันที ครั้งเดียวต่อบิล + แจ้งลูกค้า
+     * - ไม่มีหลักฐานจากผู้ให้บริการ / ไม่แน่ใจว่าเป็นเงินก้อนใหม่ → ไม่คืนเอง แจ้งแอดมินให้ตรวจ
+     *
+     * เรียกใน transaction ที่ล็อกบิลและออเดอร์ไว้แล้ว (completePayment)
+     *
+     * @param  string  $why  cancelled | duplicate
+     */
+    protected function settleUnusableOrderPayment(Order $order, PaymentTransaction $transaction, ?float $verifiedAmount, string $why): void
+    {
+        $amount = round((float) $verifiedAmount, 2);
+
+        // ออเดอร์เคยได้รับเงินแล้ว ต้องมีบิลอื่นที่จ่ายสำเร็จจึงแน่ใจว่าก้อนนี้คือเงินซ้ำ
+        // (บิลเก่าก่อนแก้ไขอาจค้าง failed ทั้งที่ออเดอร์จ่ายด้วยบิลนี้เอง → แจ้งซ้ำแล้วคืน = จ่ายเงินเปล่า)
+        $orderWasPaid = in_array($order->payment_status, ['paid', 'refunded'], true) || $order->paid_at !== null;
+        $paidByAnother = ! $orderWasPaid || PaymentTransaction::where('order_id', $order->id)
+            ->where('type', 'order_payment')
+            ->where('id', '!=', $transaction->id)
+            ->where('status', 'completed')
+            ->exists();
+
+        $buyer = User::withTrashed()->find($order->user_id);
+        $credited = false;
+
+        if ($amount > 0 && $buyer && $paidByAnother) {
+            $alreadyCredited = WalletTransaction::where('reference_type', self::REF_UNUSABLE_PAYMENT)
+                ->where('reference_id', $transaction->id)
+                ->exists();
+
+            if (! $alreadyCredited) {
+                $wallets = app(WalletService::class);
+                // กระเป๋าถูกล็อกชั่วคราว (ใส่ PIN ผิด) หรือระงับอยู่ก็ต้องรับเงินของลูกค้าเองได้ — ถอนออกยังติดล็อกตามเดิม
+                $wallets->deposit(
+                    $wallets->getOrCreateWallet($buyer),
+                    $amount,
+                    ($why === 'cancelled' ? 'คืนเงินที่จ่ายหลังยกเลิกคำสั่งซื้อ #' : 'คืนเงินที่จ่ายซ้ำ คำสั่งซื้อ #').$order->order_number,
+                    self::REF_UNUSABLE_PAYMENT,
+                    (int) $transaction->id,
+                    [
+                        'order_id' => $order->id,
+                        'order_number' => $order->order_number,
+                        'payment_transaction_id' => $transaction->id,
+                        'payment_method' => $transaction->payment_method,
+                        'reason' => $why,
+                    ],
+                    'refund',
+                    true
+                );
+                $credited = true;
+            }
+
+            $transaction->update([
+                'status' => 'refunded',
+                'paid_at' => $transaction->paid_at ?? now(),
+                'notes' => $why === 'cancelled'
+                    ? 'เงินเข้าหลังออเดอร์ถูกยกเลิก - คืนเข้ากระเป๋าลูกค้าอัตโนมัติ'
+                    : 'ออเดอร์ชำระด้วยบิลอื่นแล้ว - คืนเข้ากระเป๋าลูกค้าอัตโนมัติ',
+            ]);
+
+            if (! $credited) {
+                return;
+            }
+        }
+
+        // ยังไม่คืน = บิลยังปิดอยู่เหมือนเดิม เงินก้อนนี้จะถูกพบซ้ำได้อีกหลายทาง → แจ้งแอดมินครั้งเดียว
+        if (! $credited && ! $transaction->claimMoneyReport((string) (data_get($transaction->metadata, 'stripe_payment_intent_id') ?: 'unverified'))) {
+            return;
+        }
+
+        NotificationService::sendAfterCommit(fn () => app(NotificationService::class)
+            ->notifyUnusableOrderPayment($order, $transaction, $credited ? $amount : (float) $transaction->amount, $why, $credited));
+    }
+
     /**
      * 🔒 (2026-10-04) G1: ยกเลิกรายการชำระอื่นของออเดอร์ที่ยังรอจ่าย (pending/processing) + ปล่อยยอดจองทศนิยม
      *
      * เรียกเมื่อออเดอร์ได้รับเงินแล้วจากรายการหนึ่ง — รายการที่เหลือห้ามรับเงินซ้ำ
      * (SMS ที่เข้ามาภายหลังจะกลายเป็นเงินไม่มีเจ้าของ ให้แอดมินคืน แทนการตัดบิลซ้ำเงียบๆ)
      *
+     * ใช้ร่วมกับ (2026-10-13): Order::cancel (ยกเลิกออเดอร์) และ createOrderPayment (ออก QR ใหม่ = ปิด QR เดิม)
+     *
      * @param  int|null  $exceptTransactionId  รายการที่จ่ายสำเร็จ (ไม่แตะ)
+     * @param  array<int, string>|null  $onlyMethods  ปิดเฉพาะวิธีชำระเหล่านี้ (null = ทุกวิธี)
      * @return int จำนวนรายการที่ยกเลิก
      */
-    public function cancelOtherPendingOrderPayments(Order $order, ?int $exceptTransactionId = null, string $reason = 'ออเดอร์ชำระด้วยช่องทางอื่นแล้ว - ยกเลิกบิลนี้อัตโนมัติ'): int
-    {
+    public function cancelOtherPendingOrderPayments(
+        Order $order,
+        ?int $exceptTransactionId = null,
+        string $reason = 'ออเดอร์ชำระด้วยช่องทางอื่นแล้ว - ยกเลิกบิลนี้อัตโนมัติ',
+        ?array $onlyMethods = null
+    ): int {
         $pending = PaymentTransaction::where('order_id', $order->id)
             ->where('type', 'order_payment')
             ->whereIn('status', ['pending', 'processing'])
             ->when($exceptTransactionId, fn ($q) => $q->where('id', '!=', $exceptTransactionId))
+            ->when($onlyMethods !== null, fn ($q) => $q->whereIn('payment_method', $onlyMethods))
             ->lockForUpdate()
             ->get();
 
         foreach ($pending as $other) {
+            // หน้าจ่ายบัตรที่เปิดค้างของบิลนี้ถูกสั่งปิดให้เอง (PaymentTransaction::closeCardPage)
             $other->update([
                 'status' => 'cancelled',
                 'notes' => $reason,
             ]);
 
+            // ยอดจองของบิลนี้ — บางเส้นจองด้วยประเภท 'order' (แอพ SmsChecker) จึงกรองแค่ "ไม่ใช่ยอดดูดวง/จันทรา"
+            //   (สองประเภทนั้น transaction_id ชี้ตารางอื่น ห้ามแตะ)
             UniquePaymentAmount::where('transaction_id', $other->id)
-                ->where('transaction_type', $other->type)
+                ->where(function ($q) {
+                    $q->whereNull('transaction_type')
+                        ->orWhereNotIn('transaction_type', ['fortune_reading', UniquePaymentAmount::TYPE_JUNTRAWEB_TOPUP]);
+                })
                 ->where('status', 'reserved')
                 ->get()
                 ->each(fn (UniquePaymentAmount $amount) => $amount->cancel());
@@ -444,6 +622,7 @@ class PaymentService
                 'cancelled_transaction_id' => $other->id,
                 'paid_transaction_id' => $exceptTransactionId,
             ]);
+
         }
 
         return $pending->count();
@@ -479,11 +658,13 @@ class PaymentService
             'transaction_amount' => $transaction->amount,
         ]);
 
-        // Get or create wallet
-        $wallet = Wallet::firstOrCreate(
-            ['user_id' => $user->id],
-            ['balance' => 0]
-        );
+        // Get or create wallet แล้ว lock แถว
+        // 🐛 (2026-11-09) เดิมอ่าน balance จาก object ที่ไม่ได้ lock แล้วเขียนทับ balance+ยอด
+        //    ถ้ามีการตัดเงิน/โอนเงินของกระเป๋าเดียวกันพร้อมกัน ยอดของอีกฝั่งจะหายหรือถูกเขียนทับ
+        //    (completePayment ครอบ DB::transaction อยู่แล้ว → lock อยู่จนจบ transaction)
+        //    เข้ากระเป๋าใบที่ลูกค้าเลือกตอนเติม (ส่วนตัว/ร้านค้า/ไรเดอร์)
+        $target = app(\App\Services\WalletService::class)->walletOfType($user, \App\Support\Wallet\TopupWallet::of($transaction));
+        $wallet = Wallet::whereKey($target->id)->lockForUpdate()->firstOrFail();
 
         // Create wallet transaction
         // ⚠️ ต้องใส่ user_id, balance_before, status='completed' ให้ถูกต้องตาม schema
@@ -494,7 +675,9 @@ class PaymentService
             'amount' => $depositAmount,
             'balance_before' => $wallet->balance,
             'balance_after' => $wallet->balance + $depositAmount,
-            'description' => 'เติมเงินผ่าน '.$transaction->payment_method,
+            'description' => 'เติมเงินผ่าน '.($transaction->payment_method === \App\Services\PaymentGatewayService::BANK_SLIP_METHOD
+                ? 'โอนธนาคาร (แนบสลิป)'
+                : $transaction->payment_method),
             'status' => 'completed',
             'completed_at' => now(),
             'metadata' => [
@@ -519,74 +702,37 @@ class PaymentService
             'deposit_amount' => $depositAmount,
             'new_balance' => $wallet->fresh()->balance,
         ]);
+
+        // 🔔 (2026-10-16) แจ้งผู้ใช้ว่าเงินเข้าแล้ว (กล่องแจ้งเตือน + push มือถือ) แบบเดียวกับ Stripe/PayPal
+        //    completePayment ล็อกแถว + คืนก่อนถ้า completed แล้ว → แจ้งครั้งเดียวต่อบิล
+        //    push เข้าคิวหลัง commit · แจ้งไม่ได้ห้ามทำให้การเติมเงินล้ม
+        try {
+            app(\App\Services\NotificationService::class)->notifyDeposit($user, $depositAmount);
+        } catch (\Throwable $e) {
+            TransactionGuard::rethrowIfAborted($e);
+
+            Log::warning('completeWalletTopup: notify failed', [
+                'transaction_id' => $transaction->id,
+                'error' => $e->getMessage(),
+            ]);
+        }
     }
 
     /**
-     * Complete withdrawal
+     * บิลชำระเงินประเภท 'withdrawal' — ปิดไม่ได้ ต้องถอนผ่านคำขอถอนเงินเท่านั้น
      *
-     * บันทึกสถานะและหักเงินจาก wallet ของผู้ใช้
-     * การโอนเงินจริงไปบัญชีธนาคารต้อง admin ดำเนินการแยก
+     * 🔒 (2026-12-23) เดิมหักกระเป๋าตรงนี้ได้เลย โดยไม่ผ่าน KYC บัญชีที่ยืนยัน ค่าธรรมเนียม และภาษี
+     *    ไม่มีโค้ดไหนสร้างบิลประเภทนี้ ถ้าโผล่มาคือผิดปกติ → หยุดทั้งรายการ (สถานะบิลและกระเป๋าไม่ขยับ)
      */
-    protected function completeWithdrawal(PaymentTransaction $transaction)
+    protected function completeWithdrawal(PaymentTransaction $transaction): never
     {
-        $user = $transaction->user;
-        if (! $user) {
-            Log::error('completeWithdrawal: ไม่พบ user', [
-                'transaction_id' => $transaction->id,
-            ]);
-
-            return;
-        }
-
-        $wallet = Wallet::where('user_id', $user->id)->first();
-        if (! $wallet) {
-            Log::error('completeWithdrawal: ไม่พบ wallet', [
-                'transaction_id' => $transaction->id,
-                'user_id' => $user->id,
-            ]);
-
-            return;
-        }
-
-        // ตรวจสอบยอดเงินเพียงพอ
-        if ($wallet->balance < $transaction->amount) {
-            Log::error('completeWithdrawal: ยอดเงินไม่เพียงพอ', [
-                'transaction_id' => $transaction->id,
-                'wallet_balance' => $wallet->balance,
-                'withdraw_amount' => $transaction->amount,
-            ]);
-
-            return;
-        }
-
-        // สร้าง wallet transaction
-        WalletTransaction::create([
-            'wallet_id' => $wallet->id,
-            'user_id' => $user->id,
-            'type' => 'withdrawal',
-            'amount' => $transaction->amount,
-            'balance_before' => $wallet->balance,
-            'balance_after' => $wallet->balance - $transaction->amount,
-            'description' => 'ถอนเงินผ่าน '.$transaction->payment_method,
-            'reference_type' => 'PaymentTransaction',
-            'reference_id' => $transaction->id,
-            'status' => 'completed',
-            'completed_at' => now(),
-        ]);
-
-        // หักเงินจาก wallet
-        $wallet->update([
-            'balance' => $wallet->balance - $transaction->amount,
-            'total_expense' => ($wallet->total_expense ?? 0) + $transaction->amount,
-            'last_transaction_at' => now(),
-        ]);
-
-        Log::info('completeWithdrawal: ถอนเงินสำเร็จ', [
+        Log::critical('PaymentService: withdrawal payment transaction refused — withdrawals must use WithdrawalService', [
             'transaction_id' => $transaction->id,
-            'user_id' => $user->id,
+            'user_id' => $transaction->user_id,
             'amount' => $transaction->amount,
-            'new_balance' => $wallet->fresh()->balance,
         ]);
+
+        throw new \RuntimeException('ปิดรายการถอนเงินจากหน้านี้ไม่ได้ กรุณาใช้คำขอถอนเงิน');
     }
 
     /**
@@ -714,69 +860,9 @@ class PaymentService
         return null;
     }
 
-    /**
-     * Refund payment
-     */
-    public function refundPayment(PaymentTransaction $transaction, ?float $amount = null)
-    {
-        return DB::transaction(function () use ($transaction, $amount) {
-            $refundAmount = $amount ?? $transaction->amount;
-
-            // Create refund transaction
-            $refund = PaymentTransaction::create([
-                'user_id' => $transaction->user_id,
-                'store_id' => $transaction->store_id,  // Inherit from original transaction
-                'type' => 'refund',
-                'payment_method' => $transaction->payment_method,
-                'status' => 'completed',
-                'amount' => $refundAmount,
-                'currency' => $transaction->currency,
-                'order_id' => $transaction->order_id,
-                'metadata' => [
-                    'original_transaction_id' => $transaction->id,
-                ],
-            ]);
-
-            // Process refund based on payment method
-            if ($transaction->payment_method === 'wallet') {
-                $wallet = Wallet::firstOrCreate(
-                    ['user_id' => $transaction->user_id],
-                    ['balance' => 0]
-                );
-
-                $wallet->increment('balance', $refundAmount);
-
-                WalletTransaction::create([
-                    'wallet_id' => $wallet->id,
-                    'user_id' => $transaction->user_id,
-                    'type' => 'refund',
-                    'amount' => $refundAmount,
-                    'balance_before' => $wallet->balance - $refundAmount,
-                    'balance_after' => $wallet->balance,
-                    'description' => 'คืนเงินสำหรับคำสั่งซื้อ #'.$transaction->order->order_number,
-                    'status' => 'completed',
-                    'completed_at' => now(),
-                    'metadata' => [
-                        'payment_transaction_id' => $transaction->id,
-                        'refund_transaction_id' => $refund->id ?? null,
-                    ],
-                ]);
-            }
-
-            // Update original transaction
-            $transaction->update(['status' => 'refunded']);
-
-            // Update order if exists
-            if ($transaction->order) {
-                $transaction->order->update([
-                    'payment_status' => 'refunded',
-                    'status' => 'refunded',
-                ]);
-            }
-
-            return $refund;
-        });
-    }
+    // 🗑️ (2026-11-22) ลบ refundPayment() เดิม — ไม่มีผู้เรียก (app/ tests/ routes/) และอันตรายถ้าถูกเรียก:
+    //    เพิ่มยอดกระเป๋าแบบ increment ตรง (ไม่ล็อก ไม่กันซ้ำ ข้าม WalletService) + บันทึก "completed" ให้ทุกช่องทาง
+    //    ทั้งที่ช่องทางนอกกระเป๋าไม่ได้คืนเงินจริง · คืนเงินออเดอร์ใช้ RefundService::processFullRefund
 
     /**
      * Verify payment (for webhook callbacks)
@@ -814,14 +900,8 @@ class PaymentService
                 'enabled' => true,
                 'category' => 'internal',
             ],
-            [
-                'id' => 'cash_on_delivery',
-                'name' => 'Cash on Delivery',
-                'description' => 'เก็บเงินปลายทาง',
-                'icon' => '💵',
-                'enabled' => true,
-                'category' => 'offline',
-            ],
+            // 🚫 (2026-12-17) ยกเลิกเก็บเงินปลายทาง (cash_on_delivery) — ไม่เสนอเป็นตัวเลือกอีก
+            //    provider ยังลงทะเบียนอยู่เพื่อปิดงานออเดอร์ COD ที่ค้างในระบบ
         ];
 
         // ดึง payment gateways ที่ active จาก database
@@ -836,6 +916,11 @@ class PaymentService
                 foreach ($gateways as $gateway) {
                     // ตรวจสอบว่ามี provider สำหรับ gateway นี้หรือไม่
                     if (! $this->hasProvider($gateway->code)) {
+                        continue;
+                    }
+
+                    // 🚫 ไม่มีเก็บเงินปลายทางแล้ว แม้แถว gateway ในฐานข้อมูลจะยังเปิดอยู่
+                    if (\App\Support\Shop\PaymentMethod::isCod($gateway->code)) {
                         continue;
                     }
 
@@ -906,6 +991,22 @@ class PaymentService
             }
         } catch (\Throwable $e) {
             Log::debug('OrderStripe availability check failed: '.$e->getMessage());
+        }
+
+        // 🪙 (2026-10-13) เหรียญ TPIX — แสดงเมื่อแอดมินเปิดรับและตั้งกระเป๋ารับเงินแล้ว (คิดยอดตามราคาจริงจากพูล DEX)
+        try {
+            if (app(\App\Services\TpixPay\TpixPaySettings::class)->paymentsEnabled()) {
+                $methods[] = [
+                    'id' => 'tpix',
+                    'name' => 'เหรียญ TPIX',
+                    'description' => 'จ่ายด้วยเหรียญ TPIX บนเชน TPIX ตามราคาตลาดจริง (TPIX DEX)',
+                    'icon' => '🪙',
+                    'enabled' => true,
+                    'category' => 'crypto',
+                ];
+            }
+        } catch (\Throwable $e) {
+            Log::debug('TPIX payment availability check failed: '.$e->getMessage());
         }
 
         return $methods;

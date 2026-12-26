@@ -15,12 +15,14 @@ use App\Models\Wallet;
 use App\Models\WalletDebt;
 use App\Models\WalletTransaction;
 use App\Services\FreshMarketService;
+use App\Services\GpSplitService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
+use Tests\Concerns\UsesShopWallet;
 use Tests\TestCase;
 
 /**
- * ทดสอบวงจรเงินของออเดอร์ตลาดสด (ต้องใช้ MySQL — รันบน CI)
+ * ทดสอบวงจรเงินของออเดอร์ตลาดไทยพร้อม (ต้องใช้ MySQL — รันบน CI)
  *
  * ครอบคลุม:
  * - จ่ายผ่าน wallet หักเงินผู้ซื้อจริง + ถือ escrow
@@ -34,6 +36,7 @@ use Tests\TestCase;
 class FreshMarketOrderFlowTest extends TestCase
 {
     use RefreshDatabase;
+    use UsesShopWallet;
 
     protected FreshMarketService $service;
 
@@ -54,7 +57,7 @@ class FreshMarketOrderFlowTest extends TestCase
 
         // ตั้งค่า: GP 10%, เปิด wallet + COD, ปิดไรเดอร์/แคชแบ็ค (ทดสอบเฉพาะเงินออเดอร์)
         FreshMarketSetting::create([
-            'brand_name' => 'ตลาดสดทดสอบ',
+            'brand_name' => 'ตลาดไทยพร้อมทดสอบ',
             'ai_provider' => 'groq',
             'ai_model' => 'llama-3.3-70b-versatile',
             'platform_fee_percentage' => 10,
@@ -117,9 +120,10 @@ class FreshMarketOrderFlowTest extends TestCase
 
         $this->assertSame('paid', $order->payment_status);
         $this->assertSame('held', $order->escrow_status);
+        // 🧭 (2026-12-19) รับเองที่ร้าน = ราคาร้าน ไม่มี GP → ร้านได้เต็ม (GP บวกเฉพาะส่งไรเดอร์)
         $this->assertSame(100.0, (float) $order->total_amount);
-        $this->assertSame(10.0, (float) $order->platform_fee);
-        $this->assertSame(90.0, (float) $order->seller_earning);
+        $this->assertSame(0.0, (float) $order->platform_fee);
+        $this->assertSame(100.0, (float) $order->seller_earning);
         $this->assertSame(900.0, $this->balanceOf($this->buyer));
         $this->assertSame(3, (int) $this->listing->fresh()->quantity_available);
 
@@ -155,7 +159,7 @@ class FreshMarketOrderFlowTest extends TestCase
      */
     public function test_cod_cancel_refunds_nothing(): void
     {
-        $order = $this->placeOrder($this->buyer, 1, 'cod');
+        $order = $this->placeLegacyCodOrder($this->buyer, 1);
 
         $this->assertSame('pending', $order->payment_status);
         $this->assertNull($order->escrow_status);
@@ -175,24 +179,26 @@ class FreshMarketOrderFlowTest extends TestCase
      */
     public function test_complete_releases_escrow_once_and_credits_gp_to_platform_fee_wallet(): void
     {
-        $order = $this->placeOrder($this->buyer, 2, 'wallet');
+        // ออเดอร์ที่มี GP 10 บาท (ออเดอร์เก่าก่อน 2026-12-19) — ตรวจเส้นทางเงิน GP ตอนปิดยอด
+        $order = $this->withLegacyGp($this->placeOrder($this->buyer, 2, 'wallet'));
 
         $this->service->applyAction($order, 'accept', 'seller', $this->sellerUser);
         $this->service->applyAction($order, 'ready', 'seller', $this->sellerUser);
         $this->service->applyAction($order, 'handover', 'seller', $this->sellerUser);
 
         $feeBefore = (float) PlatformWallet::getFeeWallet()->fresh()->balance;
+        $centralBefore = (float) GpSplitService::centralWallet()->fresh()->balance;
 
         $completed = $this->service->completeOrder($order->fresh(), 'buyer', $this->buyer);
         $this->assertSame(FreshMarketOrder::STATUS_COMPLETED, $completed->order_status);
         $this->assertSame('released', $completed->escrow_status);
-        $this->assertSame(90.0, $this->balanceOf($this->sellerUser));
+        $this->assertSame(90.0, $this->marketBalance($this->sellerUser));
 
         // ยืนยันซ้ำ / ระบบปิดซ้ำ → ไม่จ่ายซ้ำ
         $this->service->completeOrder($order->fresh(), 'buyer', $this->buyer);
         $this->service->completeOrder($order->fresh(), 'system');
 
-        $this->assertSame(90.0, $this->balanceOf($this->sellerUser));
+        $this->assertSame(90.0, $this->marketBalance($this->sellerUser));
         $this->assertSame(1, WalletTransaction::where('reference_type', FreshMarketService::REF_PAYOUT)
             ->where('reference_id', $order->id)->count());
 
@@ -202,7 +208,10 @@ class FreshMarketOrderFlowTest extends TestCase
             ->get();
         $this->assertCount(1, $gpRows);
         $this->assertSame(10.0, (float) $gpRows->first()->amount);
-        $this->assertSame(round($feeBefore + 10, 2), round((float) PlatformWallet::getFeeWallet()->fresh()->balance, 2));
+        // 🥬 (2026-12-19 ข้อ 3) GP ถูกแบ่งต่อหลังปิดออเดอร์ — ส่วนที่ไม่มีผู้รับย้ายไปกระเป๋ากลาง (ยังเป็นของแพลตฟอร์ม)
+        $feeAfter = (float) PlatformWallet::getFeeWallet()->fresh()->balance;
+        $centralAfter = (float) GpSplitService::centralWallet()->fresh()->balance;
+        $this->assertSame(10.0, round(($feeAfter - $feeBefore) + ($centralAfter - $centralBefore), 2));
     }
 
     /**
@@ -217,7 +226,8 @@ class FreshMarketOrderFlowTest extends TestCase
         $completed = $this->service->applyAction($order->fresh(), 'confirm', 'buyer', $this->buyer);
 
         $this->assertSame(FreshMarketOrder::STATUS_COMPLETED, $completed->order_status);
-        $this->assertSame(45.0, $this->balanceOf($this->sellerUser));
+        // รับเองที่ร้าน = ราคาร้าน ไม่มี GP → ร้านได้ 50 เต็ม
+        $this->assertSame(50.0, $this->marketBalance($this->sellerUser));
     }
 
     /**
@@ -245,13 +255,13 @@ class FreshMarketOrderFlowTest extends TestCase
     public function test_oversell_is_prevented(): void
     {
         try {
-            $this->placeOrder($this->buyer, 6, 'cod');
+            $this->placeOrder($this->buyer, 6, 'wallet');
             $this->fail('ควรโยน OUT_OF_STOCK');
         } catch (FreshMarketException $e) {
             $this->assertSame('OUT_OF_STOCK', $e->errorCode());
         }
 
-        $this->placeOrder($this->buyer, 5, 'cod');
+        $this->placeOrder($this->buyer, 5, 'wallet');
 
         $listing = $this->listing->fresh();
         $this->assertSame(0, (int) $listing->quantity_available);
@@ -316,7 +326,8 @@ class FreshMarketOrderFlowTest extends TestCase
     public function test_cod_gp_becomes_debt_and_is_collected_from_next_escrow_payout(): void
     {
         // ออเดอร์ COD 100 บาท → GP 10 บาท ร้านมีเงิน 0 → เป็นหนี้
-        $cod = $this->placeOrder($this->buyer, 2, 'cod');
+        // COD ใหม่สร้างไม่ได้แล้ว ทุกออเดอร์ COD เป็นของเก่าที่ GP รวมในราคา (10% ของ 100)
+        $cod = $this->withLegacyGp($this->placeLegacyCodOrder($this->buyer, 2));
         $this->service->applyAction($cod, 'accept', 'seller', $this->sellerUser);
         $this->service->applyAction($cod, 'ready', 'seller', $this->sellerUser);
 
@@ -336,13 +347,13 @@ class FreshMarketOrderFlowTest extends TestCase
         $this->assertSame(10.0, $this->seller->fresh()->outstandingGpDebt());
         $this->assertSame(1, WalletDebt::where('source_type', FreshMarketService::DEBT_SOURCE_GP)->count());
 
-        // ออเดอร์ wallet 50 บาท → ร้านได้สุทธิ 45 − หนี้ 10 = 35
+        // ออเดอร์ wallet รับเอง 50 บาท (ไม่มี GP) → ร้านได้สุทธิ 50 − หนี้ 10 = 40
         $walletOrder = $this->placeOrder($this->buyer, 1, 'wallet');
         $this->service->applyAction($walletOrder, 'accept', 'seller', $this->sellerUser);
         $this->service->applyAction($walletOrder, 'ready', 'seller', $this->sellerUser);
         $this->service->completeOrder($walletOrder->fresh(), 'buyer', $this->buyer);
 
-        $this->assertSame(35.0, $this->balanceOf($this->sellerUser));
+        $this->assertSame(40.0, $this->marketBalance($this->sellerUser));
         $this->assertSame(0.0, $this->seller->fresh()->outstandingGpDebt());
     }
 
@@ -370,7 +381,7 @@ class FreshMarketOrderFlowTest extends TestCase
      */
     public function test_restock_reactivates_sold_out_listing(): void
     {
-        $this->placeOrder($this->buyer, 5, 'cod');
+        $this->placeOrder($this->buyer, 5, 'wallet');
         $this->assertSame('sold_out', $this->listing->fresh()->status);
 
         $listing = $this->listing->fresh();
@@ -385,41 +396,45 @@ class FreshMarketOrderFlowTest extends TestCase
     // ===== Helpers =====
 
     /**
-     * COD ส่งด้วยไรเดอร์ที่ยอดเกินวงเงิน COD ต่องาน → ปฏิเสธตั้งแต่ตอนสั่ง
-     * (เดิมสั่งได้ ร้านเตรียมของเสร็จแล้วเรียกไรเดอร์ไม่ได้ ออเดอร์ค้าง READY ถาวร)
+     * 🚫 (2026-12-17) ไม่มีเก็บเงินปลายทางแล้ว — สั่ง COD ใหม่ถูกปฏิเสธทุกกรณี (นัดรับ/ไรเดอร์)
+     * แม้แอดมินเคยเปิด rider.allow_cod / cod_enabled ไว้ · ไม่ตัดสต็อก ไม่มีออเดอร์ค้าง
      */
-    public function test_cod_rider_order_over_the_cod_limit_is_rejected_at_checkout(): void
+    public function test_new_cod_order_is_rejected_even_when_legacy_settings_allow_it(): void
     {
-        // ไรเดอร์รอบ 2: ค่าเริ่มต้นปิด COD กับไรเดอร์ (ต้องจ่ายก่อน) — เทสต์นี้ตรวจเส้นทาง COD เดิมเมื่อแอดมินเปิดให้
         \App\Models\Setting::set('rider.allow_cod', '1', 'boolean', 'rider');
         FreshMarketSetting::query()->update(['rider_enabled' => true]);
         FreshMarketSetting::clearCache();
-        Setting::set('rider.max_cod_amount', '100', 'float', 'rider');
         $service = new FreshMarketService;
 
-        $riderOrder = fn (int $qty) => $service->createOrder($this->buyer, $this->listing->fresh(), [
-            'quantity' => $qty,
-            'delivery_type' => 'rider',
-            'payment_method' => 'cod',
-            'buyer_latitude' => 13.7600,
-            'buyer_longitude' => 100.5050,
-            'delivery_address' => '99 ถนนทดสอบ แขวงทดสอบ',
-        ]);
-
-        try {
-            $riderOrder(2); // 100 + ค่าส่ง > 100
-            $this->fail('ต้องปฏิเสธ COD ที่เกินวงเงิน');
-        } catch (FreshMarketException $e) {
-            $this->assertSame('COD_NOT_AVAILABLE', $e->errorCode());
+        foreach (['cod', 'cash_on_delivery'] as $method) {
+            foreach (['pickup', 'rider'] as $deliveryType) {
+                try {
+                    $service->createOrder($this->buyer, $this->listing->fresh(), [
+                        'quantity' => 1,
+                        'delivery_type' => $deliveryType,
+                        'payment_method' => $method,
+                        'buyer_latitude' => 13.7600,
+                        'buyer_longitude' => 100.5050,
+                        'delivery_address' => '99 ถนนทดสอบ แขวงทดสอบ',
+                    ]);
+                    $this->fail("ต้องปฏิเสธ {$method} ({$deliveryType})");
+                } catch (FreshMarketException $e) {
+                    $this->assertSame('COD_NOT_AVAILABLE', $e->errorCode());
+                    $this->assertSame(\App\Support\Shop\PaymentMethod::COD_DISABLED_MESSAGE, $e->getMessage());
+                }
+            }
         }
 
         $this->assertSame(5, (int) $this->listing->fresh()->quantity_available, 'ถูกปฏิเสธต้องไม่ตัดสต็อก');
         $this->assertSame(0, FreshMarketOrder::where('buyer_id', $this->buyer->id)->count());
+        $this->assertSame(['wallet'], $service->availablePaymentMethods());
 
-        // ยอดไม่เกินวงเงิน → สั่งได้
-        $ok = $riderOrder(1);
-        $this->assertSame('cod', $ok->payment_method);
-        $this->assertLessThanOrEqual(100.0, (float) $ok->total_amount + (float) $ok->delivery_fee);
+        // ไม่ได้ส่งวิธีจ่าย + ช่องทางเก่าตั้งค่าเริ่มต้นเป็น cod → ได้ wallet
+        $order = $service->createOrder($this->buyer, $this->listing->fresh(), [
+            'quantity' => 1, 'delivery_type' => 'pickup', 'default_payment_method' => 'cod',
+        ]);
+        $this->assertSame('wallet', $order->payment_method);
+        $this->assertSame('paid', $order->payment_status);
     }
 
     protected function placeOrder(User $buyer, int $quantity, string $paymentMethod): FreshMarketOrder
@@ -429,6 +444,46 @@ class FreshMarketOrderFlowTest extends TestCase
             'delivery_type' => 'pickup',
             'payment_method' => $paymentMethod,
         ]);
+    }
+
+    /**
+     * ออเดอร์ COD ที่ค้างอยู่ในระบบตั้งแต่ก่อนยกเลิก COD (2026-12-17) — ใช้ทดสอบเส้นเคลียร์เงินของออเดอร์เก่าเท่านั้น
+     * (ระบบจริงสร้าง COD ใหม่ไม่ได้แล้ว: resolvePaymentMethod ปฏิเสธ → จำลองด้วย service ที่ยังรับ cod แบบเดิม)
+     */
+    protected function placeLegacyCodOrder(User $buyer, int $quantity): FreshMarketOrder
+    {
+        $legacy = new class extends FreshMarketService
+        {
+            public function resolvePaymentMethod(?string $requested, ?string $preferredDefault = null): string
+            {
+                return $requested === 'cod' ? 'cod' : parent::resolvePaymentMethod($requested, $preferredDefault);
+            }
+        };
+
+        return $legacy->createOrder($buyer, $this->listing->fresh(), [
+            'quantity' => $quantity,
+            'delivery_type' => 'pickup',
+            'payment_method' => 'cod',
+        ]);
+    }
+
+    /**
+     * ทำให้ออเดอร์เป็นแบบเก่า (ก่อน 2026-12-19): GP 10% รวมอยู่ในราคา หักจากเงินร้าน
+     * ใช้ตรวจเส้นทางเงิน GP (ปิดยอด / หนี้ GP ของ COD) ที่ออเดอร์เก่ายังวิ่งผ่าน
+     */
+    protected function withLegacyGp(FreshMarketOrder $order): FreshMarketOrder
+    {
+        $gp = round((float) $order->total_amount * 0.10, 2);
+        $order->forceFill([
+            'gp_rate' => 10,
+            'platform_fee' => $gp,
+            'seller_earning' => round((float) $order->total_amount - $gp, 2),
+        ])->save();
+        foreach ($order->items as $item) {
+            $item->forceFill(['gp_rate' => 10, 'platform_fee' => round((float) $item->line_total * 0.10, 2)])->save();
+        }
+
+        return $order->fresh();
     }
 
     protected function balanceOf(User $user): float

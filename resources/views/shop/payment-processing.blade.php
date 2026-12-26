@@ -102,7 +102,7 @@
 
     <section class="sf-wrap sf-stack" style="padding-top:18px; max-width:760px;">
         @if($ppMethod === 'promptpay')
-            <div class="tp-card" style="text-align:center; padding:clamp(18px, 4vw, 30px);">
+            <div data-tour="order.processing.promptpay" class="tp-card" style="text-align:center; padding:clamp(18px, 4vw, 30px);">
                 <div class="tp-section-h" style="margin-bottom:4px;"><i class="fas fa-qrcode" style="color:var(--deep1);"></i> สแกน QR พร้อมเพย์</div>
                 <p class="tp-muted" style="margin:0 0 16px; font-size:13px;">เปิดแอปธนาคาร แล้วสแกน QR ด้านล่าง</p>
                 <div style="display:inline-block; padding:16px; border-radius:22px; background:var(--on-accent, #fff); box-shadow:var(--card-shadow);">
@@ -133,7 +133,7 @@
                 @endif
             </div>
         @elseif($ppMethod === 'bank_transfer')
-            <div class="tp-card sf-stack" style="gap:12px;">
+            <div data-tour="order.processing.bank" class="tp-card sf-stack" style="gap:12px;">
                 <div class="tp-section-h"><i class="fas fa-building-columns" style="color:var(--deep1);"></i> โอนเงินผ่านธนาคาร</div>
                 <div style="text-align:center;">
                     <div class="tp-muted" style="font-size:12.5px;">ยอดที่ต้องโอน (ตรงทุกหลัก)</div>
@@ -181,7 +181,7 @@
             {{ $ppExplain['note'] ?? 'กรุณาโอนตามยอดที่แสดงทุกประการ (รวมจุดทศนิยม) เพื่อให้ระบบยืนยันอัตโนมัติ ไม่ต้องรอแอดมิน' }}
         </div>
 
-        <div class="tp-card" style="display:flex; align-items:center; gap:14px; flex-wrap:wrap;">
+        <div data-tour="order.processing.status" class="tp-card" style="display:flex; align-items:center; gap:14px; flex-wrap:wrap;">
             <span class="tp-tile" style="width:46px; height:46px; font-size:18px;"><i class="fas fa-rotate" :class="checking && 'fa-spin'"></i></span>
             <div style="flex:1; min-width:200px;">
                 <div style="font-weight:800; color:var(--ink);">ระบบตรวจสถานะอัตโนมัติทุก 10 วินาที</div>
@@ -194,7 +194,7 @@
         </div>
 
         @if($ppSiblings->isNotEmpty())
-            <div class="tp-card sf-stack" style="gap:10px;">
+            <div data-tour="order.processing.siblings" class="tp-card sf-stack" style="gap:10px;">
                 <div class="tp-section-h"><i class="fas fa-store" style="color:var(--deep1);"></i> คำสั่งซื้ออื่นจากการสั่งครั้งนี้</div>
                 <p class="tp-muted" style="margin:0; font-size:12.5px;">สินค้ามาจากหลายร้าน ระบบแยกเป็นคำสั่งซื้อละร้าน — ชำระให้ครบทุกรายการ</p>
                 @foreach($ppSiblings as $sib)
@@ -203,7 +203,8 @@
                         @if($sib->payment_status === 'paid')
                             <span class="tp-pill tp-pill-soft"><i class="fas fa-check"></i> ชำระแล้ว</span>
                         @elseif(in_array($sib->payment_method, ['promptpay', 'bank_transfer'], true))
-                            <a href="{{ route('checkout.processing', $sib->id) }}" class="tp-btn tp-btn-sm tp-btn-primary" style="text-decoration:none;">ชำระรายการนี้</a>
+                            {{-- พร้อมเพย์มี QR รอแล้ว · โอนธนาคารยังไม่มีบิลจนกว่าจะเปิดหน้าชำระเงินของออเดอร์นั้น --}}
+                            <a href="{{ route($sib->payment_method === 'promptpay' ? 'checkout.processing' : 'checkout.payment', $sib->id) }}" class="tp-btn tp-btn-sm tp-btn-primary" style="text-decoration:none;">ชำระรายการนี้</a>
                         @else
                             <a href="{{ route('orders.show', $sib->id) }}" class="tp-btn tp-btn-sm" style="text-decoration:none;">ดูคำสั่งซื้อ</a>
                         @endif
@@ -212,7 +213,7 @@
             </div>
         @endif
 
-        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(180px, 1fr)); gap:10px;">
+        <div data-tour="order.processing.next" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(180px, 1fr)); gap:10px;">
             <a href="{{ route('orders.show', $order->id) }}" class="sf-btn3d is-soft">ดูคำสั่งซื้อ</a>
             <a href="{{ route('storefront.index') }}" class="sf-btn3d is-soft">กลับไปร้านค้า</a>
         </div>

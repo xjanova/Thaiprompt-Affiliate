@@ -46,6 +46,9 @@ return new class extends Migration
             // ยอดที่ผู้ซื้อได้คืน
             $table->decimal('items_amount', 12, 2)->default(0);
             $table->decimal('extra_amount', 12, 2)->default(0);
+            // ใครออกเงินชดเชย: seller (ร้านกด) | platform (แอดมินกด) · คืนสต็อกไหม (ผู้กดเลือกเอง)
+            $table->string('extra_funded_by', 20)->nullable();
+            $table->boolean('restocked')->default(false);
             $table->decimal('delivery_amount', 12, 2)->default(0);
             $table->decimal('total_amount', 12, 2)->default(0);
 
@@ -58,6 +61,8 @@ return new class extends Migration
             $table->decimal('seller_wallet_clawback', 12, 2)->default(0);
             $table->decimal('seller_debt', 12, 2)->default(0);
             $table->decimal('referral_clawback', 12, 2)->default(0);
+            // ส่วนแบ่ง GP (CEO/คีย์แมน/20 ชั้น) + ค่าแนะนำที่เรียกคืนตามสัดส่วน
+            $table->decimal('share_clawback', 12, 2)->default(0);
             $table->decimal('platform_borne', 12, 2)->default(0);
 
             // วิธีคืน: wallet (อัตโนมัติ) | manual (แอดมินโอนเอง — เช่น จ่ายด้วยเหรียญ)

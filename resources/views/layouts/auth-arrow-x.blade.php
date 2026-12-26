@@ -17,8 +17,7 @@
     {{-- Vite Assets --}}
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 
-    {{-- Alpine.js --}}
-    <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.13.5/dist/cdn.min.js"></script>
+    {{-- Alpine มากับ app.js แล้ว ห้ามโหลดจาก CDN ซ้ำ (สองตัว = วิดเจ็ตน้อง Eve ทำงานซ้อนสองรอบ) --}}
 
     <style>
         /**
@@ -227,6 +226,8 @@
         </div>
     </div>
 
+    {{-- น้อง Eve: ต้องอยู่ก่อนสแตก scripts เสมอ ไม่งั้นสคริปต์ของเธอไม่ถูกพิมพ์ กล่องแชทจะค้างเปิด --}}
+    <x-eve.page-widget />
     @stack('scripts')
 </body>
 </html>

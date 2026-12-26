@@ -57,9 +57,12 @@ class RiderJobLifecycleTest extends TestCase
     {
         parent::setUp();
 
-        // ไรเดอร์รอบ 2: เปิดระบบสแกนส่งมอบไว้เหมือน prod — คำขอในชุดนี้ไม่มี X-App-Build ≥ 43 จึงยังเป็นงานแบบเดิม
-        // (ปุ่ม "ส่งสำเร็จ") ตามด่านตอนรับงาน · งานที่ต้องสแกนส่งมอบทดสอบใน tests/Feature/RiderR2
-        \App\Models\Setting::set('rider.handover_enabled', '1', 'boolean', 'rider');
+        // (2026-10-13) ชุดนี้ทดสอบปุ่ม "ส่งสำเร็จ" แบบเดิม = ทางที่เหลือเมื่อแอดมินปิดระบบสแกนส่งมอบ (rider.handover_enabled = 0)
+        // เปิดระบบไว้ = ทุกงานที่มีออเดอร์ต้นทางต้องสแกนส่งมอบ → ทดสอบใน tests/Feature/RiderR2 + RiderAppOnlyTest
+        \App\Models\Setting::set('rider.handover_enabled', '0', 'boolean', 'rider');
+
+        // แอปจริงส่ง X-App-Build ทุกคำขอ — เส้นรับงาน/ทำงานส่งของ API บังคับ ≥ rider.min_app_build
+        $this->withHeader('X-App-Build', (string) config('rider.min_app_build'));
 
         Http::fake();
         Storage::fake('public');
@@ -67,6 +70,8 @@ class RiderJobLifecycleTest extends TestCase
         FakeDeliverableSource::reset();
 
         Setting::set('rider.require_deposit', '0', 'boolean', 'rider');
+        // ชุดนี้ใช้ปุ่ม "รับของแล้ว" แบบเดิม → ปิดบังคับสแกนรับของที่ร้าน (2026-12-17)
+        Setting::set('rider.pickup_scan_required', '0', 'boolean', 'rider');
         Setting::set('rider.dispatch_mode', 'broadcast', 'string', 'rider');
 
         $this->jobs = app(RiderJobService::class);
@@ -237,7 +242,7 @@ class RiderJobLifecycleTest extends TestCase
         app(RiderEarningService::class)->settle($job->fresh());
 
         $this->assertSame(1, WalletTransaction::where('reference_type', 'rider_job')->where('reference_id', $job->id)->count());
-        $this->assertEqualsWithDelta(100 + $earnings, (float) Wallet::where('user_id', $rider->user_id)->value('balance'), 0.001);
+        $this->assertEqualsWithDelta(100 + $earnings, (float) Wallet::where('user_id', $rider->user_id)->rider()->value('balance'), 0.001);
         $this->assertSame(1, (int) $rider->fresh()->completed_jobs);
         $this->assertEqualsWithDelta($earnings, (float) $rider->fresh()->total_earnings, 0.001);
         $this->assertSame('online', $rider->fresh()->availability);
@@ -280,7 +285,7 @@ class RiderJobLifecycleTest extends TestCase
         $this->assertNotNull($done->fresh()->cod_settled_at);
 
         $expected = round(1000 - (200 - $earnings), 2);
-        $this->assertEqualsWithDelta($expected, (float) Wallet::where('user_id', $rider->user_id)->value('balance'), 0.001);
+        $this->assertEqualsWithDelta($expected, (float) Wallet::where('user_id', $rider->user_id)->rider()->value('balance'), 0.001);
 
         $this->assertSame(1, WalletTransaction::where('reference_type', 'rider_job_cod')->where('reference_id', $job->id)->count());
         $this->assertEqualsWithDelta(
@@ -354,6 +359,36 @@ class RiderJobLifecycleTest extends TestCase
         $this->assertNotSame($job->id, $new->id);
     }
 
+    public function test_picking_up_right_after_accept_does_not_repeat_the_rider_coming_notice(): void
+    {
+        // แอปรับงานแล้วเปิดแผนที่ไปร้านทันที → ผู้ซื้อ/ร้านได้แจ้งเตือน "กำลังไปรับของ" อันเดียวจากตอนรับงาน
+        $rider = $this->makeRider();
+        $job = $this->dispatch->createJobForSource($this->makeSource(), 'fresh_market');
+        $this->jobs->accept($job, $rider);
+        $notices = fn (): int => Notification::whereIn('user_id', $job->fresh()->partyUserIds())->where('type', 'delivery_update')->count();
+        $afterAccept = $notices();
+        $this->assertGreaterThan(0, $afterAccept);
+
+        $moved = $this->jobs->markPickingUp($job->fresh(), $rider);
+
+        $this->assertSame('picking_up', $moved->status);
+        $this->assertSame($afterAccept, $notices());
+    }
+
+    public function test_picking_up_long_after_accept_still_notifies_buyer_and_shop(): void
+    {
+        $rider = $this->makeRider();
+        $job = $this->dispatch->createJobForSource($this->makeSource(), 'fresh_market');
+        $this->jobs->accept($job, $rider);
+        $notices = fn (): int => Notification::whereIn('user_id', $job->fresh()->partyUserIds())->where('type', 'delivery_update')->count();
+        $afterAccept = $notices();
+
+        $this->travel(5)->minutes();
+        $this->jobs->markPickingUp($job->fresh(), $rider);
+
+        $this->assertGreaterThan($afterAccept, $notices());
+    }
+
     public function test_admin_reassign_keeps_status_and_moves_rider(): void
     {
         $first = $this->makeRider();
@@ -372,32 +407,137 @@ class RiderJobLifecycleTest extends TestCase
         $this->assertSame('online', $first->fresh()->availability);
     }
 
+    public function test_admin_reassign_before_pickup_restarts_accept_clock_for_new_rider(): void
+    {
+        // เดิมคงเวลารับงานของไรเดอร์คนเก่าไว้ → ตัวตรวจ GPS ขาดหาย (นับจาก accepted_at) ดึงงานคืนจากคนใหม่ทันที
+        $first = $this->makeRider();
+        $admin = User::factory()->create();
+        $job = $this->dispatch->createJobForSource($this->makeSource(), 'fresh_market');
+        $this->jobs->accept($job, $first);
+
+        $this->travel(20)->minutes();
+        $second = $this->makeRider();
+        $this->jobs->adminReassign($job->fresh(), $second, $admin);
+
+        $moved = $job->fresh();
+        $this->assertSame((int) $second->id, (int) $moved->rider_id);
+        $this->assertSame('accepted', $moved->status);
+        $this->assertLessThanOrEqual(
+            5,
+            abs(now()->getTimestamp() - $moved->accepted_at->getTimestamp()),
+            'โอนงานก่อนรับของ = เริ่มนับเวลารับงานใหม่ให้ไรเดอร์คนใหม่'
+        );
+    }
+
+    // =====================================================
+    // บั๊กที่แก้ 2026-12-17: คืนงานแล้วรับซ้ำ / แจ้งเตือนรอบใหม่ / ปิดงานของออเดอร์ที่ยกเลิกแล้ว
+    // =====================================================
+
+    public function test_rider_who_released_job_cannot_accept_it_again(): void
+    {
+        $first = $this->makeRider();
+        $second = $this->makeRider();
+        $job = $this->dispatch->createJobForSource($this->makeSource(), 'fresh_market');
+
+        $this->jobs->accept($job, $first);
+        $this->jobs->release($job->fresh(), $first, 'รถเสีย');
+
+        // ปุ่มรับงานเรียก service ตรงๆ (ไม่ผ่านตัวกรองหน้ารายการงาน) → service ต้องกันเอง
+        $this->assertRiderJobError(RiderJobException::JOB_TAKEN, fn () => $this->jobs->accept($job->fresh(), $first->fresh()));
+
+        $fresh = $job->fresh();
+        $this->assertSame('pending', $fresh->status);
+        $this->assertNull($fresh->rider_id);
+        $this->assertSame(1, (int) $fresh->release_count);
+
+        // คนอื่นยังรับได้ และประวัติ "คืนงานแล้ว" ของคนแรกต้องไม่หายหลังมีคนรับ
+        $taken = $this->jobs->accept($job->fresh(), $second);
+        $this->assertSame((int) $second->id, (int) $taken->rider_id);
+        $this->assertContains((int) $first->id, $job->fresh()->releasedRiderIds());
+    }
+
+    public function test_released_job_is_offered_again_to_riders_already_notified(): void
+    {
+        $first = $this->makeRider();
+        $second = $this->makeRider();
+        $job = $this->dispatch->createJobForSource($this->makeSource(), 'fresh_market');
+
+        $offers = fn (Rider $rider) => Notification::where('user_id', $rider->user_id)->where('type', 'rider_job_offer')->count();
+        $this->assertSame(1, $offers($first));
+        $this->assertSame(1, $offers($second));
+
+        $this->jobs->accept($job->fresh(), $first);
+        $this->jobs->release($job->fresh(), $first, 'รถเสีย');
+
+        // เดิม: รายชื่อที่แจ้งไปแล้วไม่ถูกล้าง → งานกลับเข้าคิวแต่ไม่มีใครได้แจ้งเตือนอีก
+        $this->assertSame(2, $offers($second), 'งานกลับเข้าคิว = แจ้งไรเดอร์คนอื่นอีกรอบ');
+        $this->assertSame(1, $offers($first), 'คนที่คืนงานไม่ถูกแจ้งซ้ำ');
+
+        $candidates = array_map('intval', $job->fresh()->candidate_riders ?? []);
+        $this->assertContains((int) $second->id, $candidates);
+        $this->assertNotContains((int) $first->id, $candidates);
+    }
+
+    public function test_deliver_is_refused_when_source_order_was_cancelled_or_refunded(): void
+    {
+        $rider = $this->makeRider([], 100);
+        $source = $this->makeSource();
+        $job = $this->dispatch->createJobForSource($source, 'fresh_market');
+
+        $this->jobs->accept($job, $rider);
+        $this->jobs->markPickingUp($job->fresh(), $rider);
+        $this->jobs->markPickedUp($job->fresh(), $rider, null);
+        $this->jobs->markDelivering($job->fresh(), $rider);
+
+        // ออเดอร์ถูกยกเลิก/คืนเงินไปแล้ว แต่งานยังค้างสถานะกำลังส่ง (เช่น ยกเลิกชนกับจังหวะไรเดอร์กดรับของ)
+        $sourceId = (int) $source->getKey();
+        FakeDeliverableSource::configure($sourceId, array_merge(FakeDeliverableSource::$config[$sourceId], ['closed' => true]));
+        FakeDeliverableSource::$hookCalls = [];
+
+        $this->assertRiderJobError(
+            RiderJobException::SOURCE_NOT_DISPATCHABLE,
+            fn () => $this->jobs->deliver($job->fresh(), $rider, $this->photo(), 13.74, 100.53, false)
+        );
+
+        $fresh = $job->fresh();
+        $this->assertSame('failed', $fresh->status, 'งานของออเดอร์ที่ปิดแล้วต้องปิดเป็นส่งไม่สำเร็จ ไม่ใช่ส่งสำเร็จ');
+        $this->assertSame('order_cancelled', $fresh->failure_reason);
+        $this->assertNull($fresh->completed_at);
+        $this->assertNull($fresh->delivery_proof_image);
+        $this->assertSame(0, WalletTransaction::where('reference_type', 'rider_job')->where('reference_id', $job->id)->count(), 'ไรเดอร์ต้องไม่ได้ค่าวิ่งของออเดอร์ที่คืนเงินแล้ว');
+        $this->assertEqualsWithDelta(100, (float) Wallet::where('user_id', $rider->user_id)->rider()->value('balance'), 0.001);
+        $this->assertSame([], FakeDeliverableSource::$hookCalls, 'ออเดอร์ที่ปิดแล้วต้องไม่ถูกเปลี่ยนสถานะตามงาน');
+        $this->assertSame('online', $rider->fresh()->availability);
+    }
+
     // =====================================================
     // LINE (reply เท่านั้น)
     // =====================================================
 
-    public function test_line_accept_postback_goes_through_rider_job_service(): void
+    public function test_line_accept_postback_never_accepts_and_points_to_the_app(): void
     {
-        $first = $this->makeRider(['line_user_id' => 'Uline-first']);
-        $second = $this->makeRider(['line_user_id' => 'Uline-second']);
-        $pending = $this->makeRider(['line_user_id' => 'Uline-pending', 'status' => 'pending']);
+        // (2026-10-13) owner: ไรเดอร์รับงานผ่านแอปเท่านั้น — ปุ่มรับ/ปฏิเสธงานเก่าในแชท LINE ไม่แตะงานเลย
+        $this->makeRider(['line_user_id' => 'Uline-first']);
+        $this->makeRider(['line_user_id' => 'Uline-pending', 'status' => 'pending']);
         $job = $this->dispatch->createJobForSource($this->makeSource(), 'fresh_market');
 
         $manager = new FreshMarketChannelManager;
         $accept = new \ReflectionMethod($manager, 'handleRiderAcceptJobPostback');
+        $reject = new \ReflectionMethod($manager, 'handleRiderRejectJobPostback');
 
-        $denied = $accept->invoke($manager, 'Uline-pending', ['job_id' => $job->id]);
-        $this->assertStringContainsString('ตรวจสอบ', $denied['text']);
+        foreach (['Uline-first', 'Uline-pending', 'Uline-unknown'] as $lineUserId) {
+            $reply = $accept->invoke($manager, $lineUserId, ['job_id' => $job->id]);
+            $this->assertStringContainsString('รับงานและทำงานส่งได้ผ่านแอป Thai Prompt APP เท่านั้น', $reply['text']);
+            $this->assertStringContainsString('/app/download', $reply['text']);
+        }
 
-        $ok = $accept->invoke($manager, 'Uline-first', ['job_id' => $job->id]);
-        $this->assertStringContainsString('รับงานสำเร็จ', $ok['text']);
+        $reply = $reject->invoke($manager, 'Uline-first', ['job_id' => $job->id]);
+        $this->assertStringContainsString('ผ่านแอป Thai Prompt APP เท่านั้น', $reply['text']);
 
-        $taken = $accept->invoke($manager, 'Uline-second', ['job_id' => $job->id]);
-        $this->assertStringContainsString('ถูกไรเดอร์คนอื่นรับไปแล้ว', $taken['text']);
-
-        $this->assertSame((int) $first->id, (int) $job->fresh()->rider_id);
-        $this->assertNotSame((int) $second->id, (int) $job->fresh()->rider_id);
-        $this->assertNotSame((int) $pending->id, (int) $job->fresh()->rider_id);
+        $fresh = $job->fresh();
+        $this->assertSame('pending', $fresh->status);
+        $this->assertNull($fresh->rider_id);
+        $this->assertSame([], array_values(array_filter((array) $fresh->dispatch_attempts, fn ($a) => in_array($a['status'] ?? null, ['accepted', 'rejected'], true))));
     }
 
     public function test_line_rider_signup_replies_with_web_link_and_creates_nothing(): void
@@ -410,7 +550,7 @@ class RiderJobLifecycleTest extends TestCase
         $reply = (new \ReflectionMethod($manager, 'handleCommand'))
             ->invoke($manager, 'rider', $user->line_user_id, $conversation, []);
 
-        $this->assertStringContainsString('/user/rider/register', $reply['text']);
+        $this->assertStringContainsString('/rider/register', $reply['text']);
         $this->assertFalse(Rider::where('user_id', $user->id)->exists(), 'ห้ามสร้าง Rider ครึ่งๆ กลางๆ จากแชท');
     }
 
@@ -458,6 +598,7 @@ class RiderJobLifecycleTest extends TestCase
     private function makeRider(array $overrides = [], float $walletBalance = 0): Rider
     {
         $user = User::factory()->create();
+        $user->forceFill(['kyc_status' => 'approved', 'kyc_verified_at' => now()])->save(); // ไรเดอร์ต้องผ่าน eKYC ก่อนเปิดรับงาน/รับงาน (2026-10-13)
 
         $rider = Rider::create(array_merge([
             'user_id' => $user->id,
@@ -474,7 +615,8 @@ class RiderJobLifecycleTest extends TestCase
             'approved_at' => now(),
         ], $overrides));
 
-        $wallet = app(WalletService::class)->getOrCreateWallet($user);
+        app(WalletService::class)->getOrCreateWallet($user);
+        $wallet = app(WalletService::class)->getOrCreateRiderWallet($user);
         $wallet->forceFill(['balance' => $walletBalance])->save();
 
         return $rider->fresh();

@@ -2,13 +2,19 @@
 
 namespace App\Http\Controllers\Seller;
 
+use App\Exceptions\PosException;
 use App\Http\Controllers\Controller;
 use App\Models\Department;
 use App\Models\Employee;
+use App\Models\PosClockRecord;
 use App\Models\Position;
 use App\Models\PosStaffAssignment;
 use App\Models\VendorStore;
 use App\Models\WorkShift;
+use App\Services\Pos\PosCurrentStaffService;
+use App\Services\Pos\PosStaffClockService;
+use Carbon\Carbon;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -27,12 +33,18 @@ use Illuminate\Validation\Rule;
  */
 class StaffController extends Controller
 {
+    /** สถานะที่ยังทำงานอยู่ = เข้าเครื่อง POS ได้ */
+    private const WORKING_STATUSES = ['active', 'probation', 'notice_period'];
+
+    public function __construct(private readonly PosCurrentStaffService $currentStaff) {}
+
     /**
      * ดึงร้านค้าของ user ปัจจุบัน
      */
     protected function getStore()
     {
-        return VendorStore::where('user_id', auth()->id())->first();
+        // 🐛 แก้ 2026-12-18: ใช้ "ร้านปัจจุบัน" (แถวล่าสุด) ตัวเดียวกับด่าน has.vendor.store
+        return VendorStore::currentFor((int) auth()->id());
     }
 
     /**
@@ -102,7 +114,9 @@ class StaffController extends Controller
         $positions = Position::byStore($store->id)->where('is_active', true)->get();
         $workShifts = WorkShift::forStore($store->id)->active()->ordered()->get();
 
-        return view('seller.staff.create', compact('departments', 'positions', 'workShifts', 'store'));
+        $ownerConfirm = $this->currentStaff->staffEditConfirm(auth()->user(), $store->id);
+
+        return view('seller.staff.create', compact('departments', 'positions', 'workShifts', 'store', 'ownerConfirm'));
     }
 
     /**
@@ -135,6 +149,11 @@ class StaffController extends Controller
             'pos_permissions' => 'nullable|array',
             'pos_permissions.*' => 'in:sales,refund,discount,reports,inventory,drawer',
         ]);
+
+        // ร้านมีพนักงานตั้ง PIN แล้ว → เพิ่มคนที่ใช้เครื่องขายได้ ต้องให้เจ้าของยืนยัน
+        if (! empty($validated['pin_code']) && ($refused = $this->refusedByOwnerPin($request, $store))) {
+            return $refused;
+        }
 
         DB::beginTransaction();
         try {
@@ -172,15 +191,17 @@ class StaffController extends Controller
                 'basic_salary' => $validated['basic_salary'] ?? 0,
             ]);
 
-            // สร้าง POS Staff Assignment (ถ้ามี PIN)
-            if (! empty($validated['pin_code'])) {
+            // สร้าง POS Staff Assignment เมื่อเลือกกะ ติ๊กสิทธิ์ หรือใส่ PIN (เหมือนหน้าแก้ไข)
+            // ไม่มี PIN = เก็บกะ/สิทธิ์ไว้ก่อน ยังเข้าเครื่องไม่ได้จนกว่าร้านจะตั้ง PIN
+            $hasPin = ! empty($validated['pin_code']);
+            if ($hasPin || ! empty($validated['work_shift_id']) || ! empty($validated['pos_permissions'])) {
                 PosStaffAssignment::create([
                     'store_id' => $store->id,
                     'employee_id' => $employee->id,
                     'staff_code' => $employeeId,
                     // ส่ง PIN ดิบ — PosStaffAssignment::setPinCodeAttribute() hash ให้เอง
                     // (เดิม Hash::make ที่นี่ + mutator hash ซ้ำอีกรอบ → verifyPin ไม่มีวันผ่าน)
-                    'pin_code' => $validated['pin_code'],
+                    ...($hasPin ? ['pin_code' => $validated['pin_code']] : []),
                     'work_shift_id' => $validated['work_shift_id'] ?? null,
                     'pos_permissions' => $validated['pos_permissions'] ?? ['sales'],
                     'is_active' => true,
@@ -190,7 +211,7 @@ class StaffController extends Controller
             DB::commit();
 
             return redirect()->route('seller.staff.index')
-                ->with('success', "เพิ่มพนักงาน {$employee->full_name} สำเร็จ");
+                ->with('success', "เพิ่มพนักงาน {$employee->full_name} สำเร็จ".($hasPin ? '' : ' (ยังไม่ได้ตั้ง PIN จึงยังเข้าเครื่อง POS ไม่ได้)'));
 
         } catch (\Exception $e) {
             DB::rollBack();
@@ -198,7 +219,8 @@ class StaffController extends Controller
             // ไม่แสดง exception ดิบให้ผู้ใช้ — เก็บลง log
             \Illuminate\Support\Facades\Log::error('Seller staff store failed', ['store_id' => $store->id, 'error' => $e->getMessage()]);
 
-            return back()->withInput()
+            // PIN ห้ามค้างใน session
+            return back()->withInput($request->except('pin_code'))
                 ->with('error', 'เพิ่มพนักงานไม่สำเร็จ กรุณาตรวจสอบข้อมูลแล้วลองใหม่');
         }
     }
@@ -218,7 +240,51 @@ class StaffController extends Controller
             $q->orderBy('date', 'desc')->limit(10);
         }]);
 
-        return view('seller.staff.show', compact('employee', 'store'));
+        // บันทึกจากเครื่อง POS ของแต่ละวัน (ใช้แก้เวลาที่ลงผิด/ลืมลง)
+        $clockRecords = PosClockRecord::query()
+            ->where('pos_staff_assignment_id', $employee->posAssignment?->id)
+            ->whereIn('work_date', $employee->attendanceRecords->map(fn ($r) => $r->date->toDateString()))
+            ->whereNotNull('clock_in_at')
+            ->with('modifiedBy')
+            ->orderBy('clock_in_at')
+            ->get()
+            ->groupBy(fn ($r) => $r->work_date->toDateString());
+
+        $ownerConfirm = $this->usesPos($employee) ? $this->currentStaff->staffEditConfirm(auth()->user(), $store->id) : null;
+
+        return view('seller.staff.show', compact('employee', 'store', 'clockRecords', 'ownerConfirm'));
+    }
+
+    /**
+     * แก้เวลาเข้า-ออกงานของพนักงาน (ลืมลงเวลาออก / ลงผิด) — บันทึกผู้แก้และเหตุผลไว้ทุกครั้ง
+     */
+    public function updateClockRecord(Request $request, Employee $employee, PosClockRecord $record, PosStaffClockService $clock)
+    {
+        $store = $this->getStore();
+
+        abort_unless($store && $employee->store_id === $store->id, 403, 'ไม่มีสิทธิ์แก้ไขพนักงานนี้');
+        abort_unless($record->clock_in_at && $record->staffAssignment?->employee_id === $employee->id, 404);
+
+        $validated = $request->validate([
+            'clock_in_at' => 'required|date_format:Y-m-d\TH:i',
+            'clock_out_at' => 'nullable|date_format:Y-m-d\TH:i',
+            'reason' => 'required|string|max:255',
+        ], [
+            'clock_in_at.*' => 'กรุณาใส่วันและเวลาเข้างาน',
+            'clock_out_at.*' => 'กรุณาใส่วันและเวลาออกงานให้ถูกต้อง',
+            'reason.*' => 'กรุณาใส่เหตุผลที่แก้ (ไม่เกิน 255 ตัวอักษร)',
+        ]);
+
+        $clock->correct(
+            $record,
+            Carbon::parse($validated['clock_in_at']),
+            empty($validated['clock_out_at']) ? null : Carbon::parse($validated['clock_out_at']),
+            $request->user(),
+            $validated['reason'],
+        );
+
+        return redirect()->route('seller.staff.show', $employee)
+            ->with('success', "แก้เวลาทำงานวันที่ {$record->work_date->format('d/m/Y')} แล้ว");
     }
 
     /**
@@ -237,7 +303,9 @@ class StaffController extends Controller
         $positions = Position::byStore($store->id)->where('is_active', true)->get();
         $workShifts = WorkShift::forStore($store->id)->active()->ordered()->get();
 
-        return view('seller.staff.edit', compact('employee', 'departments', 'positions', 'workShifts', 'store'));
+        $ownerConfirm = $this->currentStaff->staffEditConfirm(auth()->user(), $store->id);
+
+        return view('seller.staff.edit', compact('employee', 'departments', 'positions', 'workShifts', 'store', 'ownerConfirm'));
     }
 
     /**
@@ -270,6 +338,10 @@ class StaffController extends Controller
             'pos_permissions.*' => 'in:sales,refund,discount,reports,inventory,drawer',
         ]);
 
+        if ($this->changesPosAccess($employee, $validated) && ($refused = $this->refusedByOwnerPin($request, $store))) {
+            return $refused;
+        }
+
         DB::beginTransaction();
         try {
             // อัปเดตพนักงาน
@@ -296,7 +368,7 @@ class StaffController extends Controller
                 'work_shift_id' => $validated['work_shift_id'] ?? null,
                 'pos_permissions' => $validated['pos_permissions'] ?? ['sales'],
                 // พนักงานทดลองงาน / แจ้งลาออก ยังทำงานอยู่ → ยังเข้าเครื่อง POS ได้ (ปิดเฉพาะลาออก/เลิกจ้างแล้ว)
-                'is_active' => in_array($validated['employment_status'], ['active', 'probation', 'notice_period'], true),
+                'is_active' => in_array($validated['employment_status'], self::WORKING_STATUSES, true),
             ];
 
             if (! empty($validated['pin_code'])) {
@@ -319,7 +391,8 @@ class StaffController extends Controller
 
             \Illuminate\Support\Facades\Log::error('Seller staff update failed', ['employee_id' => $employee->id, 'error' => $e->getMessage()]);
 
-            return back()->withInput()
+            // PIN ห้ามค้างใน session
+            return back()->withInput($request->except('pin_code'))
                 ->with('error', 'บันทึกข้อมูลพนักงานไม่สำเร็จ กรุณาลองใหม่');
         }
     }
@@ -327,12 +400,16 @@ class StaffController extends Controller
     /**
      * ลบพนักงาน
      */
-    public function destroy(Employee $employee)
+    public function destroy(Request $request, Employee $employee)
     {
         $store = $this->getStore();
 
         if ($employee->store_id !== $store->id) {
             abort(403, 'ไม่มีสิทธิ์ลบพนักงานนี้');
+        }
+
+        if ($this->usesPos($employee) && ($refused = $this->refusedByOwnerPin($request, $store))) {
+            return $refused;
         }
 
         $name = $employee->full_name;
@@ -342,6 +419,56 @@ class StaffController extends Controller
 
         return redirect()->route('seller.staff.index')
             ->with('success', "ลบพนักงาน {$name} สำเร็จ");
+    }
+
+    /**
+     * พนักงานคนนี้เข้าเครื่อง POS ได้อยู่ (ตั้ง PIN แล้วและยังเปิดใช้)
+     */
+    private function usesPos(Employee $employee): bool
+    {
+        return $employee->posAssignment?->is_active && $employee->posAssignment->pin_code;
+    }
+
+    /**
+     * การแก้ครั้งนี้เปลี่ยนว่าใครทำอะไรบนเครื่องขายได้ไหม — แก้ชื่อ เบอร์ เงินเดือน หรือกะ ไม่นับ
+     *
+     * @param  array<string, mixed>  $data
+     */
+    private function changesPosAccess(Employee $employee, array $data): bool
+    {
+        if (! empty($data['pin_code'])) {
+            return true;
+        }
+
+        $assignment = $employee->posAssignment;
+        if (! $assignment?->pin_code) {
+            return false; // ยังไม่มี PIN เข้าเครื่องไม่ได้อยู่แล้ว
+        }
+
+        $before = collect((array) $assignment->pos_permissions)->sort()->values()->all();
+        $after = collect($data['pos_permissions'] ?? ['sales'])->unique()->sort()->values()->all();
+
+        $working = fn (?string $status) => in_array($status, self::WORKING_STATUSES, true);
+
+        return $before !== $after
+            || ($assignment->is_active && $working($employee->employment_status)) !== $working($data['employment_status']);
+    }
+
+    /**
+     * ให้เจ้าของร้านยืนยันด้วย PIN กระเป๋าเงิน (ช่อง pin) — คืนคำตอบกลับฟอร์มเมื่อยังไม่ผ่าน
+     */
+    private function refusedByOwnerPin(Request $request, VendorStore $store): ?RedirectResponse
+    {
+        $pin = $request->input('pin');
+
+        try {
+            $this->currentStaff->assertCanEditStaff($request->user(), $store->id, is_string($pin) ? $pin : null);
+        } catch (PosException $e) {
+            // PIN ห้ามค้างใน session
+            return back()->withInput($request->except(['pin_code', 'pin']))->withErrors(['pin' => $e->getMessage()]);
+        }
+
+        return null;
     }
 
     // ========================================

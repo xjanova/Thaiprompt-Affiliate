@@ -23,8 +23,14 @@ class OrderItem extends Model
         'total',
         'commission_rate',
         'commission_amount',
+        // markup = GP บวกบนราคาร้าน (ออเดอร์ตั้งแต่ 2026-12-19) · null = inclusive แบบเดิม
+        'gp_mode',
         'seller_earning',
+        // PV ต่อชิ้น ณ เวลาสั่งซื้อ (null = ออเดอร์เก่า ไม่มี snapshot → แบ่งเงินด้วยค่าปัจจุบัน)
+        'pv_per_unit',
         'status',
+        // สินค้าในไลฟ์ที่บรรทัดนี้ถูกขาย (ใช้คืนโควตาราคาไลฟ์เมื่อยกเลิก)
+        'live_session_product_id',
     ];
 
     protected $casts = [
@@ -37,6 +43,7 @@ class OrderItem extends Model
         'commission_rate' => 'decimal:2',
         'commission_amount' => 'decimal:2',
         'seller_earning' => 'decimal:2',
+        'pv_per_unit' => 'decimal:2',
     ];
 
     /**

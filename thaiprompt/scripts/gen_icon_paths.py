@@ -28,9 +28,11 @@ phone envelope globe translate package truck tag gift ticket sparkle fire lightn
 bowl-food fork-knife carrot leaf plant buildings calendar calendar-blank list dots-three dots-three-vertical
 squares-four power wifi-slash cloud-slash file-text clipboard-text prohibit smiley thumbs-up trophy medal
 target road-horizon path chart-bar chart-line-up trend-up percent calculator megaphone flag lifebuoy
+microphone speaker-high speaker-slash
 fingerprint device-mobile cards sliders house-simple speedometer battery-full cell-signal-full wifi-high
 navigation-arrow broadcast storefront coffee cake hamburger pizza orange-slice fish egg-crack
 cpu scan-smiley flashlight
+graduation-cap play pause play-circle skip-forward exam certificate
 """.split()
 
 BOLD = set('plus minus check x arrow-right arrow-left caret-right caret-left caret-down caret-up sliders-horizontal hand-tap arrow-up-right'.split())

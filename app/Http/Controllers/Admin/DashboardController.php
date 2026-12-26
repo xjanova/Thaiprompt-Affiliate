@@ -10,16 +10,16 @@ use App\Models\KycVerification;
 use App\Models\MlmCommission;
 use App\Models\MlmMember;
 use App\Models\Ticket;
-use App\Models\TradingMarketData;
 use App\Models\User;
-use Illuminate\Support\Facades\DB;
+use App\Services\AdminWorkQueueService;
+use Illuminate\Support\Facades\Cache;
 
 class DashboardController extends Controller
 {
     /**
      * Show the admin dashboard
      */
-    public function index()
+    public function index(AdminWorkQueueService $workQueueService)
     {
         $stats = [
             'total_users' => User::count(),
@@ -62,7 +62,7 @@ class DashboardController extends Controller
             ->get();
 
         // Get recent commissions
-        $recentCommissions = MlmCommission::with(['mlmMember.user'])
+        $recentCommissions = MlmCommission::with(['member.user'])
             ->latest()
             ->limit(10)
             ->get();
@@ -74,14 +74,19 @@ class DashboardController extends Controller
             ->get();
 
         // Growth statistics
-        $thisMonthUsers = User::whereMonth('created_at', now()->month)->count();
-        $lastMonthUsers = User::whereMonth('created_at', now()->subMonth()->month)->count();
+        // ช่วงเดือนนี้/เดือนก่อนแบบระบุปีด้วย (whereMonth อย่างเดียวจะรวมเดือนเดียวกันของทุกปี)
+        // ใช้ subMonthNoOverflow กันวันที่ 31 เลื่อนข้ามไปเดือนเดิม
+        $thisMonthRange = [now()->startOfMonth(), now()->endOfMonth()];
+        $lastMonthRange = [now()->subMonthNoOverflow()->startOfMonth(), now()->subMonthNoOverflow()->endOfMonth()];
+
+        $thisMonthUsers = User::whereBetween('created_at', $thisMonthRange)->count();
+        $lastMonthUsers = User::whereBetween('created_at', $lastMonthRange)->count();
         $userGrowth = $lastMonthUsers > 0 ? (($thisMonthUsers - $lastMonthUsers) / $lastMonthUsers) * 100 : 0;
 
         $thisMonthRevenue = MlmCommission::where('status', 'paid')
-            ->whereMonth('created_at', now()->month)->sum('commission_amount');
+            ->whereBetween('created_at', $thisMonthRange)->sum('commission_amount');
         $lastMonthRevenue = MlmCommission::where('status', 'paid')
-            ->whereMonth('created_at', now()->subMonth()->month)->sum('commission_amount');
+            ->whereBetween('created_at', $lastMonthRange)->sum('commission_amount');
         $revenueGrowth = $lastMonthRevenue > 0 ? (($thisMonthRevenue - $lastMonthRevenue) / $lastMonthRevenue) * 100 : 0;
 
         // Crypto data
@@ -120,20 +125,6 @@ class DashboardController extends Controller
             'rejected' => KycVerification::rejected()->count(),
         ];
 
-        // Trading stats (if table exists)
-        $tradingStats = [];
-        try {
-            if (DB::getSchemaBuilder()->hasTable('trading_market_data')) {
-                $tradingStats = [
-                    'active_pairs' => TradingMarketData::distinct('symbol')->count('symbol'),
-                    'total_volume_24h' => TradingMarketData::where('created_at', '>=', now()->subDay())
-                        ->sum('volume'),
-                ];
-            }
-        } catch (\Exception $e) {
-            // Table doesn't exist or other error, skip
-        }
-
         // Ticket stats
         $ticketStats = [
             'open' => Ticket::open()->count(),
@@ -142,38 +133,19 @@ class DashboardController extends Controller
             'unassigned' => Ticket::open()->whereNull('assigned_to')->count(),
         ];
 
-        // Recent tickets
-        $recentTickets = Ticket::with(['user', 'category'])
-            ->latest()
-            ->limit(5)
-            ->get();
+        // งานที่รอแอดมิน: จำนวน + รายการต้นคิว (เงื่อนไขอยู่ที่ AdminWorkQueueService ที่เดียว)
+        $workQueue = $workQueueService->counts();
+        $queueRows = $workQueueService->previews(auth()->user());
 
         // Page View Analytics
         $pageViewStats = [];
         if (class_exists(\App\Models\PageView::class)) {
-            // สถิติผู้เข้าชมวันนี้
-            $todayStats = \App\Models\PageView::getSummary('today');
-            // สถิติผู้เข้าชม 7 วันล่าสุด
-            $weekStats = \App\Models\PageView::getSummary('7days');
-            // สถิติผู้เข้าชมเดือนนี้
-            $monthStats = \App\Models\PageView::getSummary('month');
-
-            // คำนวณการเปลี่ยนแปลงเทียบกับเมื่อวาน
-            $yesterdayStats = \App\Models\PageView::getSummary('yesterday');
-            $viewsChange = $yesterdayStats['total_views'] > 0
-                ? (($todayStats['total_views'] - $yesterdayStats['total_views']) / $yesterdayStats['total_views']) * 100
-                : 0;
-
-            $pageViewStats = [
-                'today' => $todayStats,
-                'week' => $weekStats,
-                'month' => $monthStats,
-                'yesterday' => $yesterdayStats,
-                'views_change' => $viewsChange,
-            ];
+            // ⚡ แคช 5 นาที — COUNT/DISTINCT บนตาราง page_views 12 query กินเวลา ~180ms บน prod ทุกครั้งที่เปิด dashboard
+            //    key ผูกกับวันที่ เพื่อให้ "วันนี้/เมื่อวาน" เปลี่ยนชุดทันทีหลังเที่ยงคืน
+            $pageViewStats = $this->cachedPageViewStats();
         }
 
-        // ใช้ dashboard view (ธีม V4 นวลทองคำ) — เดิมชี้ dashboard-v3 (Arrow X)
+        // ใช้ dashboard view (แนว C กรมท่า-ทอง: layouts/admin-royal)
         return view('admin.dashboard', compact(
             'stats',
             'monthlyRevenue',
@@ -188,10 +160,48 @@ class DashboardController extends Controller
             'cryptoWithdrawals',
             'cryptoTransactionsCount',
             'kycStats',
-            'tradingStats',
             'ticketStats',
-            'recentTickets',
+            'workQueue',
+            'queueRows',
             'pageViewStats'
         ));
+    }
+
+    /**
+     * สถิติผู้เข้าชม (วันนี้ / 7 วัน / เดือนนี้ / เมื่อวาน) แบบแคช 5 นาที
+     *
+     * ถ้า cache store ล่ม (เช่น Redis ไม่ตอบ) จะคำนวณสดแทน — หน้า dashboard ต้องไม่ 500 เพราะแคช
+     *
+     * @return array{today: array, week: array, month: array, yesterday: array, views_change: float|int}
+     */
+    protected function cachedPageViewStats(): array
+    {
+        $compute = function (): array {
+            $todayStats = \App\Models\PageView::getSummary('today');
+            $weekStats = \App\Models\PageView::getSummary('7days');
+            $monthStats = \App\Models\PageView::getSummary('month');
+            $yesterdayStats = \App\Models\PageView::getSummary('yesterday');
+
+            // เปอร์เซ็นต์การเปลี่ยนแปลงเทียบกับเมื่อวาน
+            $viewsChange = $yesterdayStats['total_views'] > 0
+                ? (($todayStats['total_views'] - $yesterdayStats['total_views']) / $yesterdayStats['total_views']) * 100
+                : 0;
+
+            return [
+                'today' => $todayStats,
+                'week' => $weekStats,
+                'month' => $monthStats,
+                'yesterday' => $yesterdayStats,
+                'views_change' => $viewsChange,
+            ];
+        };
+
+        try {
+            return Cache::remember('admin:dashboard:page-view-stats:'.today()->toDateString(), now()->addMinutes(5), $compute);
+        } catch (\Throwable $e) {
+            report($e);
+
+            return $compute();
+        }
     }
 }

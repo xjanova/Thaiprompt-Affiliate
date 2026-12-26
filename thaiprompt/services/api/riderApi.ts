@@ -57,7 +57,9 @@ export type RiderJobAction =
   | 'fail'
   | 'handover_scan'
   | 'arrival_photo'
-  | 'waited_photo';
+  | 'waited_photo'
+  /** สแกน QR/กรอกรหัสของร้านเพื่อรับของ (2026-12-17) — server ตัด picked_up ออกเมื่อบังคับสแกน */
+  | 'pickup_scan';
 
 export type RiderBlockCode =
   | 'SUSPENDED'
@@ -134,13 +136,37 @@ export interface RiderStatus {
   last_location: { latitude: number; longitude: number; updated_at: string; is_fresh: boolean } | null;
   can_go_online: boolean;
   online_block_reason: RiderBlockReason | null;
+  /** สิ่งที่ผู้สมัครต้องทำเองก่อนทีมงานอนุมัติได้ (เฉพาะสถานะ pending) — server รุ่นเก่าไม่ส่งมา */
+  approval_blockers?: ('KYC_REQUIRED' | 'PDPA_REQUIRED')[];
   can_accept_jobs: boolean;
   block_reason: RiderBlockReason | null;
   active_job_id: number | null;
-  deposit: { required: boolean; status: string | null; amount: number };
+  deposit: RiderDeposit;
   kyc: { status: string | null; verified: boolean; required_for_withdrawal: boolean };
   approved_at: string | null;
   created_at: string;
+}
+
+/**
+ * 🛡️ เงินประกันไรเดอร์ (2026-12-17) — server รุ่นเก่าส่งแค่ required/status/amount → ช่องอื่นเป็น optional
+ * ไรเดอร์เลือกยอดหักต่อบิลเอง ระบบหักทุกบิลจนครบ · complete = ครบแล้ว (แสดงสีเขียว)
+ * order_cap = รับงานบิลรวมได้ไม่เกินเท่านี้ (null = ไม่จำกัด) · บิลต่ำกว่า free_order_limit รับได้ทุกงาน
+ */
+export interface RiderDeposit {
+  required: boolean;
+  status: string | null;
+  status_text?: string;
+  amount: number;
+  target?: number;
+  collected?: number;
+  remaining?: number;
+  complete?: boolean;
+  per_bill?: number | null;
+  needs_plan?: boolean;
+  installment?: { enabled: boolean; min_per_bill: number; max_per_bill: number };
+  order_cap?: number | null;
+  order_multiplier?: number;
+  free_order_limit?: number;
 }
 
 export interface RiderStatusResponse {
@@ -165,6 +191,8 @@ export interface RiderRegisterBody {
   vehicle_plate?: string;
   vehicle_brand?: string;
   vehicle_color?: string;
+  /** ติ๊กยินยอม PDPA แล้ว (2026-12-19) — server บันทึก riders.pdpa_consent_at · ส่ง false = 422 */
+  pdpa_consent?: boolean;
 }
 
 export interface RiderRegisterResponse {
@@ -222,7 +250,7 @@ export interface RiderProfileBody {
 }
 
 /** ประเภทงานที่ไรเดอร์เลือกรับได้ (ตรงกับ RiderAccountService::JOB_TYPE_OPTIONS) */
-export type RiderJobType = 'delivery' | 'fresh_market' | 'shop_delivery' | 'food' | 'document';
+export type RiderJobType = 'delivery' | 'fresh_market' | 'shop_delivery' | 'food' | 'document' | 'brand_errand';
 
 export interface RiderAvailabilityResponse {
   availability: RiderAvailability;
@@ -253,6 +281,10 @@ export interface RiderLocationResponse {
   job_id: number | null;
   is_tracking: boolean;
   gps_resumed: boolean;
+  /** true = server ไม่ใช้ตำแหน่งที่ส่งไป (server รุ่นเก่าไม่ส่งคีย์นี้ = ใช้ตามปกติ) */
+  location_ignored?: boolean;
+  /** low_accuracy = คลาดเกิน 1 กม. */
+  ignored_reason?: string | null;
   availability: RiderAvailability;
   server_time: string;
 }
@@ -309,11 +341,56 @@ export interface RiderJobSummary {
   route_polyline?: string | null;
   /** ลูกค้าประจำล็อกเรียกไรเดอร์คนนี้โดยตรง (ได้ข้อเสนอก่อนคนอื่นช่วงสั้นๆ) */
   locked_by_buyer?: boolean;
+  /** ร้านเลือกไรเดอร์คนนี้ให้รับก่อน (2026-12-19 · server รุ่นเก่าไม่ส่งมา) — ไม่ใช่ลูกค้าเรียก */
+  locked_by_store?: boolean;
+  // ---------- ขนาดของ + โบนัสร้าน (2026-12-16 · optional — server รุ่นเก่าไม่ส่งมา) ----------
+  /** ขนาดของที่ร้านเลือก: small = ชิ้นเล็ก · medium = ขนาดกลาง · large = ชิ้นใหญ่/หนัก */
+  package_size?: RiderPackageSize | string | null;
+  /** ชื่อขนาดภาษาไทยจาก server (แสดงตามนี้) */
+  package_size_text?: string | null;
+  /** ร้านกดเพิ่มโบนัสระหว่างรอไรเดอร์ (โชว์ป้าย "ร้านเพิ่มโบนัส") */
+  bonus_raised?: boolean;
+  /** ของที่ต้องส่ง + น้ำหนัก (2026-12-20 · optional — server รุ่นเก่าไม่ส่งมา) — ไรเดอร์เห็นก่อนกดรับ */
+  cargo?: RiderJobCargo | null;
   /** ข้อมูลผู้ซื้อ (เฉพาะไรเดอร์ที่ได้รับข้อเสนอ/รับงานแล้ว) */
   buyer?: RiderJobBuyer | null;
+  /** ค่าวิ่งครึ่งหนึ่งที่เข้ากระเป๋าแล้วของงานที่ส่งไม่สำเร็จ (0 = ไม่ได้ · server รุ่นเก่าไม่ส่งมา) */
+  failed_half_fee?: number;
 }
 
 export type RiderDistanceSource = 'valhalla' | 'google' | 'haversine';
+
+/** ของ 1 บรรทัดในงานไรเดอร์ (2026-12-20) */
+export interface RiderJobCargoItem {
+  name: string;
+  quantity: number;
+  unit: string | null;
+  /** https:// หรือ /storage/... (แสดงผ่าน fmImageUrl) */
+  image_url: string | null;
+  /** น้ำหนักรวมของบรรทัดนี้ (กก.) · null = ร้านไม่ได้กรอกน้ำหนักสินค้า */
+  weight_kg: number | null;
+}
+
+/** ของที่ต้องส่ง + น้ำหนัก + ค่าของหนัก (RiderCargoService::riderPayload) — ตัวเลขทั้งหมดมาจาก server */
+export interface RiderJobCargo {
+  items: RiderJobCargoItem[];
+  /** จำนวนบรรทัดทั้งหมด (items เก็บไม่เกิน 20) */
+  item_count: number;
+  /** น้ำหนักรวม (กก.) · null = ไม่ทราบ */
+  weight_kg: number | null;
+  /** น้ำหนักเชื่อได้ (สินค้าทุกชิ้นมีน้ำหนัก หรือร้านกรอกเอง) */
+  weight_known: boolean;
+  is_heavy: boolean;
+  /** เกินที่มอเตอร์ไซค์รับได้ */
+  is_overweight: boolean;
+  /** ค่าของหนักที่ร้านจ่าย (รวมอยู่ในโบนัสร้านแล้ว — ห้ามบวกซ้ำ) */
+  heavy_surcharge: number;
+  max_kg: number | null;
+  heavy_text: string | null;
+}
+
+/** ขนาดของที่ร้านเลือกตอนเรียกไรเดอร์ (2026-12-16) */
+export type RiderPackageSize = 'small' | 'medium' | 'large';
 
 export interface RiderJobHandoverSummary {
   required: boolean;
@@ -329,6 +406,8 @@ export interface RiderEarningsBreakdown {
   delivery_fee: number;
   rider_earnings: number;
   shop_bonus: number;
+  /** ค่าหิ้วสุทธิของงานฝากซื้อ (รวมใน rider_total แล้ว) · server รุ่นเก่าไม่ส่ง */
+  carry_fee?: number;
   rider_total: number;
 }
 
@@ -339,10 +418,40 @@ export interface RiderJobBuyer {
   hearts_given: number;
   /** ผู้ซื้อยืนยันตัวตนแล้ว (ป้ายทอง) — ค่าดิบจาก server ใช้ isVerifiedFlag() ก่อนแสดง */
   verified?: boolean | number | string | null;
+  /** ตรา "ผ่านการอบรม" ของผู้ซื้อ (ห้องเรียน) ค่าดิบ — แปลงด้วย parseTrainingBadge ก่อนแสดง */
+  training_badge?: unknown;
+}
+
+/** งานฝากซื้อจากสาขาแบรนด์ (2026-12-22): ไรเดอร์แจ้งราคา → ลูกค้ายืนยัน → ซื้อ → ถ่ายใบเสร็จ → ส่ง */
+export interface RiderErrand {
+  status: string;
+  status_text: string;
+  items: { name: string; qty: number; note?: string | null }[];
+  buyer_note: string | null;
+  budget: number;
+  /** ราคาหน้าร้าน ไม่รวมค่าหิ้ว */
+  item_price: number | null;
+  /** ค่าหิ้วที่ไรเดอร์ตั้ง = ยอดที่ลูกค้าจ่าย · server รุ่นเก่าไม่ส่ง */
+  service_fee?: number;
+  /** ค่าหิ้วที่เข้ากระเป๋าไรเดอร์จริง (หลังหักส่วนของระบบ) */
+  service_fee_net?: number;
+  /** ไรเดอร์ได้กี่ % ของค่าหิ้ว (อัตราเดียวกับค่าส่ง) */
+  service_fee_share_percent?: number;
+  tip: number;
+  can_set_price: boolean;
+  can_report_unavailable: boolean;
+  can_pick_up: boolean;
 }
 
 export interface RiderJobDetail extends RiderJobSummary {
   description: string | null;
+  /** มีเฉพาะงานฝากซื้อ · server รุ่นเก่าไม่ส่ง */
+  errand?: RiderErrand | null;
+  /**
+   * สแกนรับของที่ร้าน (2026-12-17) — required = ต้องสแกน QR ของร้าน (ไม่มีปุ่ม "รับของแล้ว")
+   * method = รับของด้วยวิธีไหน (qr | code | button | admin) · server รุ่นเก่าไม่ส่ง
+   */
+  pickup_scan?: { required: boolean; method: string | null; geofence_m: number | null };
   customer_live_location: { latitude: number; longitude: number; updated_at: string } | null;
   gps_active: boolean;
   release_count: number;
@@ -371,6 +480,10 @@ export interface RiderJobDetail extends RiderJobSummary {
     has_profile_image: boolean;
   } | null;
   tracking_url?: string | null;
+  /** 💬📞 ห้องแชท/โทรของออเดอร์ต้นทาง (เฉพาะงานของฉัน · server รุ่นเก่า = ไม่มี) */
+  order_chat?: { type: 'shop' | 'fresh-market'; order_id: number } | null;
+  /** ⏱️ ของที่ร้านเสร็จหรือยัง (เฉพาะตลาดไทยพร้อมก่อนรับของ · ร้านไม่บอกเวลา/server รุ่นเก่า = ไม่มี) */
+  shop_prep?: { ready: boolean; ready_at: string | null; due_at: string | null } | null;
 }
 
 export interface AvailableJobsResponse {
@@ -409,7 +522,17 @@ export interface DeliverJobInput {
 
 export interface DeliverJobResponse {
   job: RiderJobDetail;
-  earnings: { rider_earnings: number; cod_amount: number; settled: boolean; wallet_balance: number };
+  earnings: {
+    /** ส่วนแบ่งจากค่าส่ง (ยังไม่รวมโบนัสร้าน) */
+    rider_earnings: number;
+    /** โบนัสที่ร้านเติม — server รุ่นเก่าไม่ส่งมา */
+    shop_bonus?: number;
+    /** ที่ไรเดอร์ได้จริงจากงานนี้ = rider_earnings + shop_bonus (ยอดเดียวกับที่เข้ากระเป๋า) — server รุ่นเก่าไม่ส่งมา */
+    rider_total?: number;
+    cod_amount: number;
+    settled: boolean;
+    wallet_balance: number;
+  };
 }
 
 export interface FailJobInput {
@@ -426,7 +549,12 @@ export interface RiderEarningsResponse {
   from: string | null;
   to: string | null;
   completed_jobs: number;
+  /** ทุกบาทที่ได้ในช่วงนี้ = ส่วนแบ่งค่าส่ง + โบนัสจากร้าน + ค่าหิ้ว (ไม่รวมค่าสินค้าที่ได้คืน) */
   gross_earnings: number;
+  /** แยกส่วน — server รุ่นเก่าไม่ส่งมา */
+  delivery_earnings?: number;
+  shop_bonus_earnings?: number;
+  carry_fee_earnings?: number;
   cod_jobs: number;
   cod_collected: number;
   cod_remitted: number;
@@ -434,6 +562,8 @@ export interface RiderEarningsResponse {
   /** ค่าส่งที่รอปลดเงิน (ส่งด้วยทางสำรองรูป 2 รอบ รอลูกค้า 24 ชม.) — server รุ่นเก่าไม่ส่งมา */
   pending_release_amount?: number;
   pending_release_jobs?: number;
+  /** ค่าวิ่งครึ่งหนึ่งจากงานที่ส่งไม่สำเร็จในช่วงนี้ — แยกบรรทัด ไม่รวมใน gross/total_earnings · server รุ่นเก่าไม่ส่งมา */
+  failed_half_total?: number;
   wallet_balance: number;
   total_earnings_all_time: number;
   daily: Array<{ date: string; jobs: number; earnings: number }>;
@@ -443,6 +573,9 @@ export interface RiderEarningsResponse {
     job_type_text: string;
     completed_at: string | null;
     rider_earnings: number;
+    /** โบนัสจากร้าน + ยอดที่ได้จริงของงาน — server รุ่นเก่าไม่ส่งมา */
+    shop_bonus?: number;
+    rider_total?: number;
     total_fee: number;
     cod_amount: number;
     settled: boolean;
@@ -548,6 +681,20 @@ export const grantLocationConsent = async (): Promise<ApiResult<RiderConsentResp
 export const updateRiderProfile = (body: RiderProfileBody): Promise<ApiResult<{ vehicle_changed: boolean; rider: RiderStatus }>> =>
   apiPut<{ vehicle_changed: boolean; rider: RiderStatus }>('/rider/profile', body);
 
+/**
+ * POST /rider/deposit-plan {per_bill} — 🛡️ เลือกยอดหักเงินประกันต่อบิล (เปลี่ยนได้ ยกเลิกไม่ได้)
+ * error: 403 NOT_ELIGIBLE (data.block_code DEPOSIT_PLAN_INVALID / DEPOSIT_COMPLETE / DEPOSIT_INSTALLMENT_OFF)
+ */
+export const setRiderDepositPlan = (perBill: number): Promise<ApiResult<{ rider: RiderStatus }>> =>
+  apiPost<{ rider: RiderStatus }>('/rider/deposit-plan', { per_bill: perBill });
+
+/**
+ * POST /rider/deposit-topup {amount} — 🛡️ เติมเงินประกันเองจากยอดในกระเป๋า (เติมเกินยอดรวมได้ เพิ่มวงเงินรับบิลใหญ่)
+ * error: 403 NOT_ELIGIBLE (data.block_code DEPOSIT_TOPUP_INSUFFICIENT)
+ */
+export const topUpRiderDeposit = (amount: number): Promise<ApiResult<{ rider: RiderStatus }>> =>
+  apiPost<{ rider: RiderStatus }>('/rider/deposit-topup', { amount });
+
 /** POST /rider/availability — error: HAS_ACTIVE_JOB 409, NOT_ELIGIBLE 403 (data.block_code), GPS_REQUIRED 403 */
 export const setRiderAvailability = (
   availability: 'online' | 'offline',
@@ -631,6 +778,21 @@ export const updateRiderJobStatus = (
     return apiUpload<{ job: RiderJobDetail }>(`/rider/jobs/${jobId}/status`, form);
   }
   return apiPost<{ job: RiderJobDetail }>(`/rider/jobs/${jobId}/status`, { status });
+};
+
+/** POST /rider/jobs/{id}/errand/price — แจ้งราคาหน้าร้าน + ค่าหิ้ว (รวมไม่เกินงบ) ให้ลูกค้ายืนยันก่อนซื้อ */
+export const setErrandPrice = (
+  jobId: number,
+  price: number,
+  serviceFee: number
+): Promise<ApiResult<{ job: RiderJobDetail }>> =>
+  apiPost<{ job: RiderJobDetail }>(`/rider/jobs/${jobId}/errand/price`, { price, service_fee: serviceFee });
+
+/** POST /rider/jobs/{id}/errand/unavailable (multipart) — ซื้อไม่ได้ ต้องอยู่ที่ร้านและแนบรูป → ปิดงาน คืนเงินลูกค้า */
+export const reportErrandUnavailable = (jobId: number, photoUri: string): Promise<ApiResult<{ job: RiderJobDetail }>> => {
+  const form = new FormData();
+  form.append('photo', fileFromUri(photoUri, `job-${jobId}-unavailable`) as unknown as Blob);
+  return apiUpload<{ job: RiderJobDetail }>(`/rider/jobs/${jobId}/errand/unavailable`, form);
 };
 
 /** POST /rider/jobs/{id}/deliver (multipart) — ส่งซ้ำได้ปลอดภัย (ไม่จ่ายซ้ำ) */

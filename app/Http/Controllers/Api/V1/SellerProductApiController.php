@@ -2,10 +2,13 @@
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Exceptions\ShopException;
 use App\Http\Controllers\Api\V1\Concerns\SellerAppResponses;
 use App\Http\Controllers\Controller;
 use App\Models\Product;
 use App\Models\User;
+use App\Services\Seller\ProductLimitGuard;
+use App\Services\Seller\ProductVariantService;
 use App\Services\Seller\SellerPanelGate;
 use App\Services\Seller\SellerProductService;
 use App\Services\Shop\ShopPresenter;
@@ -14,6 +17,7 @@ use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Validation\ValidationException;
 
 /**
  * จัดการสินค้าของร้านในแอป — กติกาเดียวกับหลังร้านเว็บ /seller/products (SellerProductService)
@@ -23,10 +27,11 @@ use Illuminate\Support\Facades\Log;
  *
  * GET    /seller/products                    รายการ (?filter=all|active|hidden|out_of_stock|low_stock|blocked&search=&page=&per_page=)
  * GET    /seller/products/meta               หมวดหมู่ + GP/VAT + เพดาน
- * POST   /seller/products/quote              คำนวณเงินที่ร้านได้รับ {price, cost?, product_id?}
+ * POST   /seller/products/quote              คำนวณเงินที่ร้านได้รับ {store_price (หรือ price แบบเดิม = ราคาร้าน), cost?, product_id?}
+ *                                            → store_price, online_price, channel_preview (ออนไลน์/รับที่ร้าน/POS)
  * POST   /seller/products                    สร้าง (multipart: ช่องข้อมูล + main_image + images[]) · header Idempotency-Key
  * GET    /seller/products/{id}               รายละเอียด
- * PUT    /seller/products/{id}               แก้ข้อมูล (JSON — รูปใช้ endpoint รูป)
+ * PUT    /seller/products/{id}               แก้ข้อมูล (JSON — รูปใช้ endpoint รูป) · expected_stock_quantity? กันเขียนทับสต็อก (409 STOCK_CHANGED)
  * POST   /seller/products/{id}/active        เปิด/ปิดการขาย {is_active}
  * POST   /seller/products/{id}/stock         ปรับสต็อก {stock_quantity}
  * DELETE /seller/products/{id}               ลบ (soft delete)
@@ -48,6 +53,7 @@ class SellerProductApiController extends Controller
     public function __construct(
         private readonly SellerPanelGate $gate,
         private readonly SellerProductService $products,
+        private readonly ProductLimitGuard $productLimit,
     ) {}
 
     public function index(Request $request): JsonResponse
@@ -97,15 +103,21 @@ class SellerProductApiController extends Controller
             return $denied;
         }
 
+        // store_price = ราคาร้าน · แอปรุ่นเก่าส่ง price → ถือเป็นราคาร้าน
         $data = $this->validateOrFail($request, [
-            'price' => 'required|numeric|min:0|max:'.SellerProductService::MAX_PRICE,
+            'store_price' => 'nullable|required_without:price|numeric|min:0|max:'.SellerProductService::MAX_PRICE,
+            'price' => 'nullable|required_without:store_price|numeric|min:0|max:'.SellerProductService::MAX_PRICE,
             'cost' => 'nullable|numeric|min:0|max:'.SellerProductService::MAX_PRICE,
             'product_id' => 'nullable|integer|min:1',
         ], [
-            'price.required' => 'กรุณากรอกราคาขาย',
+            'price.required_without' => 'กรุณากรอกราคาร้าน',
             'price.numeric' => 'ราคาขายต้องเป็นตัวเลข',
             'price.min' => 'ราคาขายต้องไม่ติดลบ',
             'price.max' => 'ราคาขายสูงเกินไป',
+            'store_price.required_without' => 'กรุณากรอกราคาร้าน',
+            'store_price.numeric' => 'ราคาร้านต้องเป็นตัวเลข',
+            'store_price.min' => 'ราคาร้านต้องไม่ติดลบ',
+            'store_price.max' => 'ราคาร้านสูงเกินไป',
             'cost.numeric' => 'ต้นทุนต้องเป็นตัวเลข',
         ]);
         if ($data instanceof JsonResponse) {
@@ -114,10 +126,11 @@ class SellerProductApiController extends Controller
 
         // สินค้าของคนอื่น = ถือว่าไม่ได้เลือก (คำนวณแบบสินค้าใหม่ของร้านตัวเอง)
         $product = isset($data['product_id']) ? $this->products->findOwned($user, (int) $data['product_id']) : null;
+        $storePrice = $this->products->resolveStorePrice($data);
 
         try {
             return $this->ok(
-                $this->products->quote($user, (float) $data['price'], isset($data['cost']) ? (float) $data['cost'] : null, $product),
+                $this->products->quote($user, $storePrice, isset($data['cost']) ? (float) $data['cost'] : null, $product),
                 'คำนวณแล้ว'
             );
         } catch (\Throwable $e) {
@@ -153,6 +166,10 @@ class SellerProductApiController extends Controller
         if ($data instanceof JsonResponse) {
             return $data;
         }
+        $variants = $this->parseVariants($data);
+        if ($variants instanceof JsonResponse) {
+            return $variants;
+        }
 
         // กันสร้างซ้ำ: key เดียวกัน = ผลเดิม (เน็ตหลุดหลังบันทึกแล้วกดใหม่ จะไม่ได้สินค้าซ้อน)
         $key = $this->idempotencyKey($request);
@@ -173,13 +190,26 @@ class SellerProductApiController extends Controller
                 return $replayed;
             }
 
+            // 💎 จำนวนสินค้าสูงสุดตามแพ็กเกจร้าน (เช็คหลังกันกดซ้ำ — คำขอเดิมที่บันทึกไปแล้วยังได้ผลเดิม)
+            if ($blocked = $this->productLimit->check($user)) {
+                return $this->fail('PRODUCT_LIMIT_REACHED', $blocked['message'], 422, [
+                    'limit' => $blocked['limit'],
+                    'count' => $blocked['count'],
+                ]);
+            }
+
             $main = $request->file('main_image');
             $gallery = array_values(array_filter(
                 (array) $request->file('images', []),
                 fn ($f) => $f instanceof UploadedFile
             ));
 
-            $product = $this->products->create($user, $data, $main instanceof UploadedFile ? $main : null, $gallery);
+            // 🛡️ AI ตรวจรูป/สินค้าผิดกฎหมาย ก่อนบันทึก
+            if ($rejected = $this->products->contentDenied((int) $user->id, 'app', $data, [$main instanceof UploadedFile ? $main : null, ...$gallery], null, $variants)) {
+                return $this->fail($rejected['code'], $rejected['message'], $rejected['status']);
+            }
+
+            $product = $this->products->create($user, $data, $main instanceof UploadedFile ? $main : null, $gallery, $variants);
 
             if ($cacheKey) {
                 Cache::put($cacheKey, (int) $product->id, now()->addHours(self::IDEMPOTENCY_TTL_HOURS));
@@ -188,6 +218,8 @@ class SellerProductApiController extends Controller
             $fresh = $this->products->findOwned($user, (int) $product->id) ?? $product;
 
             return $this->ok($this->products->present($fresh, true), 'เพิ่มสินค้าเรียบร้อยแล้ว', 201);
+        } catch (ValidationException $e) {
+            return $this->variantFailure($e);
         } catch (\Throwable $e) {
             Log::error('Seller product create failed (app)', ['user_id' => $user->id, 'error' => $e->getMessage()]);
 
@@ -208,16 +240,42 @@ class SellerProductApiController extends Controller
         if ($data instanceof JsonResponse) {
             return $data;
         }
+        $variants = $this->parseVariants($data);
+        if ($variants instanceof JsonResponse) {
+            return $variants;
+        }
+
+        // 🛡️ (2026-12-23) แอปรุ่น 3.402.0 และเก่ากว่าไม่ได้อ่านตัวเลือกเดิม แล้วส่ง enabled=false ทุกครั้งที่บันทึก
+        //    → สี/ขนาดของสินค้าหายทั้งหมด · ปิดตัวเลือกได้เฉพาะเมื่อส่ง remove_variants=true (ผู้ขายกดยืนยันแล้ว)
+        //    null = ไม่แตะตัวเลือก: service บันทึกช่องอื่น ไม่เขียนสต็อกหลัก แล้วรวมสต็อกจากตัวเลือกให้ใหม่
+        $optionsKept = false;
+        if (is_array($variants) && ! $variants['enabled'] && ! $request->boolean('remove_variants')) {
+            $variants = null;
+            $optionsKept = $product->hasVariantOptions();
+        }
+
+        // 🛡️ AI ตรวจเฉพาะเมื่อชื่อ/รายละเอียด/ตัวเลือกเปลี่ยน
+        if ($rejected = $this->products->contentDenied((int) $user->id, 'app', $data, [], $product, $variants)) {
+            return $this->fail($rejected['code'], $rejected['message'], $rejected['status']);
+        }
 
         try {
-            $this->products->update($product, $data);
+            $this->products->update($product, $data, $variants);
+        } catch (ValidationException $e) {
+            return $this->variantFailure($e);
+        } catch (ShopException $e) {
+            // 🐛 แก้ 2026-12-18: สต็อกเปลี่ยนระหว่างแก้ไข (ส่ง expected_stock_quantity มา) → 409 STOCK_CHANGED รูปเดียวกับ endpoint ปรับสต็อก
+            return $this->fail($e->errorCode, $e->getMessage(), $e->httpStatus, $e->context);
         } catch (\Throwable $e) {
             Log::error('Seller product update failed (app)', ['user_id' => $user->id, 'product_id' => $product->id, 'error' => $e->getMessage()]);
 
             return $this->fail('SERVER_ERROR', 'บันทึกการแก้ไขสินค้าไม่สำเร็จ กรุณาลองใหม่อีกครั้ง', 500);
         }
 
-        return $this->ok($this->presentFresh($user, $product), 'บันทึกสินค้าเรียบร้อยแล้ว');
+        return $this->ok(
+            $this->presentFresh($user, $product),
+            $optionsKept ? 'บันทึกสินค้าเรียบร้อยแล้ว ตัวเลือกสินค้าเดิมยังอยู่ครบ' : 'บันทึกสินค้าเรียบร้อยแล้ว'
+        );
     }
 
     public function setActive(Request $request, int $id): JsonResponse
@@ -258,12 +316,28 @@ class SellerProductApiController extends Controller
             return $denied;
         }
 
-        $data = $this->validateOrFail($request, ['stock_quantity' => 'required|integer|min:0|max:1000000'], $this->products->messages());
+        // expected_stock_quantity (ไม่บังคับ) = สต็อกที่ผู้ขายเห็นก่อนแก้ → เปลี่ยนไปแล้วตอบ 409 STOCK_CHANGED ไม่เขียนทับ
+        $data = $this->validateOrFail($request, [
+            'stock_quantity' => 'required|integer|min:0|max:1000000',
+            'expected_stock_quantity' => 'nullable|integer',
+        ], $this->products->messages());
         if ($data instanceof JsonResponse) {
             return $data;
         }
 
-        $this->products->setStock($product, (int) $data['stock_quantity']);
+        $expected = isset($data['expected_stock_quantity']) ? (int) $data['expected_stock_quantity'] : null;
+        // สินค้ามีตัวเลือก: สต็อกรวมคำนวณจากตัวเลือก แก้รายตัวเลือกในหน้าแก้ไขสินค้า
+        if ($product->hasVariantOptions()) {
+            return $this->fail('HAS_VARIANTS', 'สินค้านี้มีตัวเลือก กรุณาแก้สต็อกของแต่ละตัวเลือกในหน้าแก้ไขสินค้า', 422);
+        }
+
+        $result = $this->products->setStock($product, (int) $data['stock_quantity'], $expected);
+
+        if (! $result['ok']) {
+            return $this->fail($result['code'], $result['message'], 409, [
+                'stock_quantity' => $result['current'],
+            ]);
+        }
 
         return $this->ok($this->presentFresh($user, $product), 'อัปเดตสต็อกเรียบร้อยแล้ว');
     }
@@ -294,8 +368,15 @@ class SellerProductApiController extends Controller
 
         $files = array_values(array_filter((array) $request->file('images', []), fn ($f) => $f instanceof UploadedFile));
 
+        // 🛡️ AI ตรวจรูปใหม่เทียบกับสินค้าเดิม
+        if ($rejected = $this->products->contentDenied((int) $user->id, 'app', [], $files, $product)) {
+            return $this->fail($rejected['code'], $rejected['message'], $rejected['status']);
+        }
+
         try {
             $result = $this->products->addImages($product, $files);
+        } catch (ValidationException $e) {
+            return $this->fail('VALIDATION_ERROR', $e->getMessage(), 422, [], $e->errors());
         } catch (\Throwable $e) {
             Log::error('Seller product add images failed (app)', ['product_id' => $product->id, 'error' => $e->getMessage()]);
 
@@ -388,6 +469,35 @@ class SellerProductApiController extends Controller
      *
      * @return array{0: ?User, 1: ?Product, 2: ?JsonResponse}
      */
+    /**
+     * ตัวเลือกสินค้า (variants_json) — ไม่ส่งคีย์ = null (ไม่แตะตัวเลือกเดิม)
+     *
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>|JsonResponse|null
+     */
+    private function parseVariants(array $data): array|JsonResponse|null
+    {
+        if (! array_key_exists('variants_json', $data)) {
+            return null;
+        }
+
+        try {
+            $default = (float) ($data['store_price'] ?? $data['price'] ?? 0);
+
+            return app(ProductVariantService::class)->parsePayload($data['variants_json'], $default > 0 ? $default : 1.0);
+        } catch (ValidationException $e) {
+            return $this->variantFailure($e);
+        }
+    }
+
+    private function variantFailure(ValidationException $e): JsonResponse
+    {
+        $errors = $e->errors();
+        $first = (string) (collect($errors)->flatten()->first() ?? 'ข้อมูลตัวเลือกสินค้าไม่ถูกต้อง');
+
+        return $this->fail('VALIDATION_ERROR', $first, 422, [], $errors);
+    }
+
     private function editable(Request $request, int $id): array
     {
         [$user, $denied] = $this->seller($request);

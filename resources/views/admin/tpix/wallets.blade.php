@@ -1,235 +1,70 @@
-@extends('layouts.admin-v3')
+@extends('layouts.admin-royal')
 
 @section('title', 'TPIX Wallets Management')
 
 @section('content')
-<div class="space-y-6">
-    {{-- Header --}}
-    <div class="bg-gradient-to-r from-cyan-600 via-blue-600 to-indigo-600 rounded-2xl shadow-2xl p-8 text-white relative overflow-hidden">
-        <div class="absolute top-0 right-0 -mt-4 -mr-4 w-40 h-40 glass-fusion opacity-10 rounded-full" border border-white/20 dark:border-white/10></div>
-        <div class="absolute bottom-0 left-0 -mb-4 -ml-4 w-32 h-32 glass-fusion opacity-10 rounded-full" border border-white/20 dark:border-white/10></div>
-        <div class="relative z-10">
-            <div class="flex items-center justify-between">
-                <div>
-                    <h1 class="text-3xl font-bold mb-2 flex items-center gap-3">
-                        <span class="text-5xl">👛</span>
-                        <span>TPIX Wallets Management</span>
-                    </h1>
-                    <p class="text-cyan-100">จัดการ Wallets ทั้งหมดในระบบ TPIX Blockchain</p>
-                </div>
-                <a href="{{ route('admin.tpix.dashboard') }}" class="px-4 py-2 glass-fusion bg-opacity-20 hover:bg-opacity-30 rounded-xl text-sm font-semibold transition">
-                    ← Dashboard
-                </a>
-            </div>
-        </div>
-    </div>
+<div class="space-y-4 md:space-y-5" x-data="{ copy(text) { navigator.clipboard.writeText(text).then(() => $dispatch('notify', { type: 'success', message: 'คัดลอกที่อยู่แล้ว' })).catch(() => $dispatch('notify', { type: 'error', message: 'คัดลอกไม่สำเร็จ' })) } }">
+    <x-royal.page-header title="กระเป๋า TPIX" icon="fa-wallet" sub="กระเป๋าทั้งหมดในระบบ TPIX Blockchain" :back="route('admin.tpix.dashboard')" />
 
-    {{-- Filters --}}
-    <div class="glass-fusion dark:bg-slate-800 rounded-2xl shadow-xl p-6" hover:scale-105 transition-transform border border-white/20 dark:border-white/10>
-        <form method="GET" action="{{ route('admin.tpix.wallets') }}" class="grid grid-cols-1 md:grid-cols-4 gap-4">
-            {{-- Search --}}
+    <section class="tr-card">
+        <form method="GET" action="{{ route('admin.tpix.wallets') }}" class="tr-filter grid-cols-1 sm:grid-cols-2 xl:grid-cols-4">
             <div>
-                <label class="block text-sm font-semibold text-gray-700 dark:text-gray-300 dark:text-gray-300 mb-2">
-                    🔍 ค้นหา
-                </label>
-                <input
-                    type="text"
-                    name="search"
-                    value="{{ request('search') }}"
-                    placeholder="ที่อยู่, ชื่อ, อีเมล..."
-                    class="w-full px-4 py-2 rounded-xl border border-gray-300 dark:border-gray-600 dark:border-slate-600 glass-fusion dark:bg-slate-700 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500 focus:border-transparent transition"
-                >
+                <label class="tr-label" for="f-search">ค้นหา</label>
+                <input id="f-search" type="search" name="search" value="{{ request('search') }}" placeholder="ที่อยู่, ชื่อ, อีเมล..." class="tr-input">
             </div>
-
-            {{-- Status Filter --}}
             <div>
-                <label class="block text-sm font-semibold text-gray-700 dark:text-gray-300 dark:text-gray-300 mb-2">
-                    📊 สถานะ
-                </label>
-                <select
-                    name="status"
-                    class="w-full px-4 py-2 rounded-xl border border-gray-300 dark:border-gray-600 dark:border-slate-600 glass-fusion dark:bg-slate-700 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500 focus:border-transparent transition"
-                >
+                <label class="tr-label" for="f-status">สถานะ</label>
+                <select id="f-status" name="status" class="tr-select">
                     <option value="">ทั้งหมด</option>
-                    <option value="active" {{ request('status') == 'active' ? 'selected' : '' }}>Active</option>
-                    <option value="inactive" {{ request('status') == 'inactive' ? 'selected' : '' }}>Inactive</option>
-                    <option value="suspended" {{ request('status') == 'suspended' ? 'selected' : '' }}>Suspended</option>
+                    <option value="active" @selected(request('status') == 'active')>ใช้งาน</option>
+                    <option value="inactive" @selected(request('status') == 'inactive')>ปิดใช้งาน</option>
+                    <option value="suspended" @selected(request('status') == 'suspended')>ระงับ</option>
                 </select>
             </div>
-
-            {{-- Sort --}}
             <div>
-                <label class="block text-sm font-semibold text-gray-700 dark:text-gray-300 dark:text-gray-300 mb-2">
-                    📈 เรียงตาม
-                </label>
-                <select
-                    name="sort"
-                    class="w-full px-4 py-2 rounded-xl border border-gray-300 dark:border-gray-600 dark:border-slate-600 glass-fusion dark:bg-slate-700 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500 focus:border-transparent transition"
-                >
-                    <option value="created_at" {{ request('sort') == 'created_at' ? 'selected' : '' }}>วันที่สร้าง</option>
-                    <option value="balance" {{ request('sort') == 'balance' ? 'selected' : '' }}>ยอดคงเหลือ</option>
-                    <option value="address" {{ request('sort') == 'address' ? 'selected' : '' }}>ที่อยู่</option>
+                <label class="tr-label" for="f-sort">เรียงตาม</label>
+                <select id="f-sort" name="sort" class="tr-select">
+                    <option value="created_at" @selected(request('sort') == 'created_at')>วันที่สร้าง</option>
+                    <option value="balance" @selected(request('sort') == 'balance')>ยอดคงเหลือ</option>
+                    <option value="address" @selected(request('sort') == 'address')>ที่อยู่</option>
                 </select>
             </div>
-
-            {{-- Submit --}}
-            <div class="flex items-end gap-2">
-                <button
-                    type="submit"
-                    class="flex-1 px-6 py-2 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white font-semibold rounded-xl shadow-lg hover:shadow-xl transition"
-                >
-                    ค้นหา
-                </button>
-                <a
-                    href="{{ route('admin.tpix.wallets') }}"
-                    class="px-4 py-2 bg-gray-200 dark:bg-gray-700 dark:bg-slate-700 hover:bg-gray-300 dark:hover:bg-slate-600 text-gray-700 dark:text-gray-300 dark:text-gray-300 font-semibold rounded-xl transition"
-                >
-                    รีเซ็ต
-                </a>
+            <div class="flex gap-2">
+                <button type="submit" class="tr-btn tr-btn-primary flex-1"><i class="fas fa-magnifying-glass" aria-hidden="true"></i>ค้นหา</button>
+                <a href="{{ route('admin.tpix.wallets') }}" class="tr-btn"><i class="fas fa-rotate-left" aria-hidden="true"></i>รีเซ็ต</a>
             </div>
         </form>
-    </div>
+    </section>
 
-    {{-- Wallets Table --}}
-    <div class="glass-fusion dark:bg-slate-800 rounded-2xl shadow-xl overflow-hidden" border border-white/20 dark:border-white/10>
-        <div class="p-6 border-b border-gray-200 dark:border-gray-700 dark:border-slate-700">
-            <div class="flex items-center justify-between">
-                <h2 class="text-2xl font-bold text-gray-900 dark:text-white flex items-center gap-2">
-                    <span>📋</span>
-                    <span>รายการ Wallets ({{ number_format($wallets->total()) }} รายการ)</span>
-                </h2>
+    <x-royal.card :title="'รายการกระเป๋า ('.number_format($wallets->total()).' รายการ)'" icon="fa-list" :flush="true">
+        @if($wallets->isEmpty())
+            <x-royal.empty title="ไม่พบกระเป๋า" text="ลองปรับเกณฑ์การค้นหาใหม่" icon="fa-wallet" />
+        @else
+            <div class="tr-table-wrap">
+                <table class="tr-table">
+                    <thead><tr><th>ที่อยู่กระเป๋า</th><th>เจ้าของ</th><th class="num">ยอดคงเหลือ</th><th>สถานะ</th><th>สร้างเมื่อ</th><th class="act">จัดการ</th></tr></thead>
+                    <tbody>
+                        @foreach($wallets as $wallet)
+                            <tr>
+                                <td data-label="ที่อยู่กระเป๋า">
+                                    <span class="font-mono">{{ \Illuminate\Support\Str::limit($wallet->address, 20) }}</span>
+                                    <button type="button" class="tr-btn tr-btn-sm tr-btn-ghost" x-on:click="copy(@js($wallet->address))" aria-label="คัดลอกที่อยู่" title="คัดลอกที่อยู่"><i class="fas fa-copy" aria-hidden="true"></i></button>
+                                </td>
+                                <td data-label="เจ้าของ"><span>{{ $wallet->user->name ?? '-' }}<span class="sub">{{ $wallet->user->email ?? '' }}</span></span></td>
+                                <td data-label="ยอดคงเหลือ" class="num"><b>{{ number_format($wallet->balance, 4) }}</b> TPIX</td>
+                                <td data-label="สถานะ"><x-royal.status :value="$wallet->status" /></td>
+                                <td data-label="สร้างเมื่อ">{{ $wallet->created_at->format('d/m/Y H:i') }}</td>
+                                <td data-label="จัดการ" class="act">
+                                    <a href="{{ route('admin.tpix.transactions', ['search' => $wallet->address]) }}" class="tr-btn tr-btn-sm"><i class="fas fa-eye" aria-hidden="true"></i>ดูธุรกรรม</a>
+                                </td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
             </div>
-        </div>
-
-        <div class="overflow-x-auto">
-            <table class="min-w-full divide-y divide-gray-200 dark:divide-slate-700">
-                <thead class="bg-gray-100/50 dark:bg-gray-800/50/50 dark:bg-gray-800/50 dark:bg-slate-700">
-                    <tr>
-                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 dark:text-gray-300 uppercase tracking-wider">
-                            ที่อยู่ Wallet
-                        </th>
-                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 dark:text-gray-300 uppercase tracking-wider">
-                            เจ้าของ
-                        </th>
-                        <th class="px-6 py-3 text-right text-xs font-medium text-gray-500 dark:text-gray-400 dark:text-gray-300 uppercase tracking-wider">
-                            ยอดคงเหลือ
-                        </th>
-                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 dark:text-gray-300 uppercase tracking-wider">
-                            สถานะ
-                        </th>
-                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 dark:text-gray-300 uppercase tracking-wider">
-                            สร้างเมื่อ
-                        </th>
-                        <th class="px-6 py-3 text-right text-xs font-medium text-gray-500 dark:text-gray-400 dark:text-gray-300 uppercase tracking-wider">
-                            จัดการ
-                        </th>
-                    </tr>
-                </thead>
-                <tbody class="glass-fusion dark:bg-slate-800 divide-y divide-gray-200 dark:divide-slate-700">
-                    @forelse($wallets as $wallet)
-                    <tr class="hover:bg-gray-100/50 dark:bg-gray-800/50/50 dark:bg-gray-800/50 dark:hover:bg-slate-700 transition">
-                        <td class="px-6 py-4">
-                            <div class="flex items-center gap-3">
-                                <div class="w-10 h-10 rounded-full bg-gradient-to-br from-cyan-400 to-blue-500 flex items-center justify-center text-white font-bold text-xs">
-                                    {{ strtoupper(substr($wallet->address, 2, 2)) }}
-                                </div>
-                                <div>
-                                    <div class="text-sm font-mono font-semibold text-gray-900 dark:text-white">
-                                        {{ Str::limit($wallet->address, 20) }}
-                                    </div>
-                                    <button
-                                        onclick="copyToClipboard('{{ $wallet->address }}')"
-                                        class="text-xs text-blue-600 dark:text-blue-400 hover:text-blue-800 dark:hover:text-blue-300"
-                                    >
-                                        📋 Copy
-                                    </button>
-                                </div>
-                            </div>
-                        </td>
-                        <td class="px-6 py-4">
-                            @if($wallet->user)
-                            <div>
-                                <div class="text-sm font-semibold text-gray-900 dark:text-white">
-                                    {{ $wallet->user->name }}
-                                </div>
-                                <div class="text-xs text-gray-500 dark:text-gray-400 dark:text-gray-400">
-                                    {{ $wallet->user->email }}
-                                </div>
-                            </div>
-                            @else
-                            <span class="text-sm text-gray-500 dark:text-gray-400 dark:text-gray-400">-</span>
-                            @endif
-                        </td>
-                        <td class="px-6 py-4 text-right">
-                            <div class="text-lg font-bold text-gray-900 dark:text-white">
-                                {{ number_format($wallet->balance, 4) }}
-                            </div>
-                            <div class="text-xs text-gray-500 dark:text-gray-400 dark:text-gray-400">
-                                TPIX
-                            </div>
-                        </td>
-                        <td class="px-6 py-4">
-                            @php
-                                $statusColors = [
-                                    'active' => 'bg-green-100 dark:bg-green-900 text-green-800 dark:text-green-200',
-                                    'inactive' => 'bg-gray-100/50 dark:bg-gray-800/50 dark:bg-gray-700 text-gray-900 dark:text-white dark:text-gray-300',
-                                    'suspended' => 'bg-red-100 dark:bg-red-900 text-red-800 dark:text-red-200',
-                                ];
-                            @endphp
-                            <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium {{ $statusColors[$wallet->status] ?? $statusColors['inactive'] }}">
-                                {{ ucfirst($wallet->status) }}
-                            </span>
-                        </td>
-                        <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-600 dark:text-gray-400 dark:text-gray-400">
-                            {{ $wallet->created_at->format('d/m/Y H:i') }}
-                        </td>
-                        <td class="px-6 py-4 whitespace-nowrap text-right text-sm">
-                            <button
-                                onclick="viewWalletDetails({{ $wallet->id }})"
-                                class="text-blue-600 dark:text-blue-400 hover:text-blue-800 dark:hover:text-blue-300 font-medium"
-                            >
-                                ดูรายละเอียด →
-                            </button>
-                        </td>
-                    </tr>
-                    @empty
-                    <tr>
-                        <td colspan="6" class="px-6 py-12 text-center">
-                            <div class="flex flex-col items-center justify-center text-gray-500 dark:text-gray-400 dark:text-gray-400">
-                                <div class="text-6xl mb-4">👛</div>
-                                <div class="text-lg font-semibold mb-2">ไม่พบ Wallets</div>
-                                <div class="text-sm">ลองปรับเกณฑ์การค้นหาใหม่</div>
-                            </div>
-                        </td>
-                    </tr>
-                    @endforelse
-                </tbody>
-            </table>
-        </div>
-
-        {{-- Pagination --}}
-        @if($wallets->hasPages())
-        <div class="px-6 py-4 border-t border-gray-200 dark:border-gray-700 dark:border-slate-700">
-            {{ $wallets->appends(request()->query())->links() }}
-        </div>
         @endif
-    </div>
+    </x-royal.card>
+
+    {{ $wallets->appends(request()->query())->links('components.royal.pagination') }}
 </div>
-
-@push('scripts')
-<script>
-function copyToClipboard(text) {
-    navigator.clipboard.writeText(text).then(() => {
-        alert('คัดลอกที่อยู่ไปยังคลิปบอร์ดแล้ว!');
-    }).catch(err => {
-        console.error('Failed to copy:', err);
-    });
-}
-
-function viewWalletDetails(walletId) {
-    // Navigate to wallet details page (implement as needed)
-    alert('Wallet ID: ' + walletId + '\nรายละเอียดเต็มจะแสดงในเวอร์ชันถัดไป');
-}
-</script>
-@endpush
 @endsection

@@ -1,5 +1,5 @@
 /**
- * ร้านตลาดสดของฉัน (โหมดคนขาย) — รถเข็น / ตลาดนัด / ร้านอาหารในตลาดสด
+ * จัดการร้านตลาดไทยพร้อม (โหมดคนขาย) — รถเข็น / ตลาดนัด / ร้านอาหารในตลาดไทยพร้อม
  *
  * - การ์ดสถานะร้าน: "เปิดร้านที่นี่วันนี้" (ขอสิทธิ์ตำแหน่งแบบ prominent disclosure ก่อนกล่องของระบบ)
  *   → GPS → ชื่อจุดขาย → เวลาปิดอัตโนมัติ → แชร์ตำแหน่งสด (ส่งทุก 30 วิ เฉพาะตอนเปิดแอป)
@@ -7,17 +7,21 @@
  * - สวิตช์แชร์ตำแหน่งสด: ล็อกทันทีที่แตะ (รวมช่วงรอคำอธิบาย/GPS) + เช็คสถานะร้านล่าสุดก่อนส่ง
  *   (POST /seller/open ซ้ำ = อัปเดต แต่ถ้าร้านเพิ่งปิดไปจะกลายเป็นเปิดร้านใหม่และแจ้งผู้ติดตามทุกคน)
  * - ปิดร้าน: เตือนถ้ามีออเดอร์ค้าง (ออเดอร์ที่รับแล้วยังทำต่อได้)
+ * - ร้านใหม่ปิดอยู่เสมอจนเจ้าของกดเปิด · ลูกค้ายังมองไม่เห็นร้าน → ShopStatusCard บอกเหตุผล + ปุ่มยืนยันตัวตน
+ * - AlertHealthBanner: เตือนเมื่อเครื่องนี้ตั้งค่าไว้จนเสียงออเดอร์อาจไม่ดัง
  * - ตัวเลขรายได้/ออเดอร์ + ทางไปหน้าออเดอร์ สินค้า ลงขายใหม่ รายได้ ตั้งค่าร้าน (ในแอปทั้งหมด)
- *   เหลือเปิดเว็บแค่แผงควบคุมร้านเต็ม (/taladsod/seller-dashboard — สมาชิกรายเดือน ลิงก์แนะนำเพื่อน)
- * - รีเฟรชเงียบๆ ทุก 30 วินาทีเฉพาะตอนเปิดหน้านี้ + รีเฟรชทันทีเมื่อมีแจ้งเตือนออเดอร์/ร้านปิดอัตโนมัติ
- * - ยังไม่มีร้านตลาดสด (403 NOT_SELLER) → ชวนสมัครในแอป (หน้า register)
+ *   เหลือเปิดเว็บแค่แผงควบคุมร้านเต็ม (/taladsod/seller-dashboard — ลิงก์แนะนำเพื่อน)
+ * - สถานะค่า GP ของร้าน (GpStateNote): ฟรีถึงเมื่อไร / เริ่มนับเมื่อไร / อัตราหลังจากนั้น ตามที่ server ส่ง
+ * - กดเปิดร้านก่อนถึงเวลาเปิดที่ตั้งไว้ → ยังไม่ส่งตำแหน่ง พอถึงเวลาเปิดเริ่มส่งเอง (ไม่ถามสิทธิ์ซ้ำถ้าเคยยินยอมแล้ว)
+ * - รีเฟรชเงียบๆ ทุก 30 วินาทีเฉพาะตอนเปิดหน้านี้ (รอเวลาเปิดเพื่อส่งตำแหน่งสด = ถามต่อแม้อยู่หน้าย่อย) + รีเฟรชทันทีเมื่อมีแจ้งเตือนออเดอร์/ร้านปิดอัตโนมัติ
+ * - ยังไม่มีร้านตลาดไทยพร้อม (403 NOT_SELLER) → ชวนสมัครในแอป (หน้า register)
  *
  * หน้าตา: หัวร้าน (รูปร้าน + ชื่อตัวมีเชิง) → การ์ดสถานะร้านแบบการ์ด "ออนไลน์" (PresenceCard)
  *         → สรุปตัวเลข (StatTile) → ทางลัดออเดอร์/สินค้า (การ์ดช่องไอคอน) → งานบนเว็บ
  */
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Alert, Pressable, StyleSheet, View } from 'react-native';
+import { Alert, AppState, Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '@/components/ui/Text';
 import { Image } from 'expo-image';
 import { router, useFocusEffect } from 'expo-router';
@@ -41,7 +45,7 @@ import {
   subscribeShopLiveSharing,
   type ShopLiveState,
 } from '@/services/taladsodLiveLocation';
-import { getCurrentCoords } from '@/services/location';
+import { FRESH_FIX_MAX_AGE_MS, getCurrentCoords } from '@/services/location';
 import { addNotificationReceivedListener } from '@/services/notifications';
 import {
   BannerSlider,
@@ -60,16 +64,28 @@ import {
 } from '@/components/ui';
 import {
   FM_ACTIVE_STATUSES,
+  GpStateNote,
   IconTile,
   MerchantModeSwitch,
   NoticeBanner,
   OpenShopSheet,
   PresenceCard,
+  ShopStatusCard,
   hasShopLocationConsent,
+  isWaitingToShareLive,
+  needsGpsFor,
+  shouldShareLive,
   useShopLocationConsent,
 } from '@/components/merchant';
 import { SkeletonBlock, SkeletonCard } from '@/components/merchant/SkeletonBlock';
+import { OrderCasesEntry } from '@/components/merchant/OrderCaseKit';
+import { AlertHealthBanner } from '@/components/alerts/AlertHealthBanner';
+import { BoardEntryCard } from '@/components/merchant/BoardEntryCard';
+import { WorkModeBar } from '@/components/work/WorkModeBar';
 import { useTheme, palette, radii, spacing, typography, type Tone } from '@/theme';
+import { TrainingSeal } from '@/components/badges/TrustSeals';
+import { parseTrainingBadges } from '@/components/badges/trainingBadge';
+import { TrainingInviteCard } from '@/components/classroom/ClassroomKit';
 
 const POLL_MS = 30_000;
 const NOTICE_MS = 5_000;
@@ -82,12 +98,12 @@ type LoadState =
 
 type Notice = { tone: Tone; text: string } | null;
 
-/** ต้องใช้ GPS เมื่อเป็นร้านเคลื่อนที่ หรือร้านยังไม่มีที่อยู่ประจำ */
-const needsGpsFor = (p: OwnerPresence) => p.is_mobile || !p.has_fixed_location;
-
 export default function TaladsodSellerScreen() {
   const { colors } = useTheme();
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
+  // ตรา "ผ่านการอบรม" ของเจ้าของร้าน (โปรไฟล์ /me → training_badges.seller)
+  const rawTrainingBadges = useAuthStore((s) => s.user?.training_badges);
+  const sellerTraining = parseTrainingBadges(rawTrainingBadges)?.seller ?? null;
 
   const [state, setState] = useState<LoadState>({ kind: 'loading' });
   const [refreshing, setRefreshing] = useState(false);
@@ -168,7 +184,7 @@ export default function TaladsodSellerScreen() {
     }
     lastStopRef.current = live.stoppedReason;
     if (live.stoppedReason === 'shop_closed') {
-      showNotice('warning', 'ร้านปิดแล้ว จึงหยุดแชร์ตำแหน่ง กดเปิดร้านอีกครั้งเมื่อพร้อมขาย');
+      showNotice('warning', 'ร้านปิดหรือเลยเวลาเปิดที่ตั้งไว้แล้ว จึงหยุดแชร์ตำแหน่ง ดูสถานะที่การ์ดร้านได้เลย');
       load('silent');
     } else if (live.stoppedReason === 'permission') {
       showNotice('danger', 'หยุดแชร์ตำแหน่งเพราะยังไม่ได้สิทธิ์ตำแหน่ง');
@@ -183,8 +199,7 @@ export default function TaladsodSellerScreen() {
     : 'none';
   useEffect(() => {
     if (!presence) return;
-    const shouldShare = presence.is_open && needsGpsFor(presence) && presence.live_location_sharing;
-    if (!shouldShare) {
+    if (!shouldShareLive(presence)) {
       if (getShopLiveState().active) stopShopLiveSharing('manual');
       return;
     }
@@ -197,9 +212,28 @@ export default function TaladsodSellerScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [presenceKey]);
 
+  // รอเวลาเปิดอยู่ → ถามสถานะต่อแม้เดินไปหน้าย่อย/สลับแอปแล้วกลับมา พอร้านเปิดจริง effect ข้างบนเริ่มส่งตำแหน่งเอง
+  const waitingToShare = !!presence && isWaitingToShareLive(presence);
+  const focusedRef = useRef(false);
+  useEffect(() => {
+    if (!waitingToShare) return undefined;
+    const timer = setInterval(() => {
+      // หน้านี้เปิดอยู่ = รอบรีเฟรชปกติถามให้แล้ว
+      if (!focusedRef.current && AppState.currentState === 'active') load('silent');
+    }, POLL_MS);
+    const sub = AppState.addEventListener('change', (next) => {
+      if (next === 'active') load('silent');
+    });
+    return () => {
+      clearInterval(timer);
+      sub.remove();
+    };
+  }, [waitingToShare, load]);
+
   // ---------- เปิดหน้า: โหลด + รีเฟรชเงียบ + ฟังแจ้งเตือน ----------
   useFocusEffect(
     useCallback(() => {
+      focusedRef.current = true;
       load(state.kind === 'ready' ? 'silent' : 'initial');
       const timer = setInterval(() => load('silent'), POLL_MS);
       const sub = addNotificationReceivedListener((notification) => {
@@ -208,6 +242,7 @@ export default function TaladsodSellerScreen() {
         if (type === 'fresh_market_order' || type === 'fresh_market_shop') load('silent');
       });
       return () => {
+        focusedRef.current = false;
         clearInterval(timer);
         sub.remove();
       };
@@ -259,12 +294,14 @@ export default function TaladsodSellerScreen() {
   const handleSheetDone = (result: OpenShopResult, message: string) => {
     setSheet(null);
     applyPresence(result);
-    if (result.is_open && needsGpsFor(result) && result.live_location_sharing) {
+    if (shouldShareLive(result)) {
       startShopLiveSharing();
     } else {
       stopShopLiveSharing('manual');
     }
-    showNotice('success', message);
+    // เปิดนอกเวลาเปิดที่ตั้งไว้ = ลูกค้ายังสั่งไม่ได้ → ห้ามบอกว่า "เปิดร้านแล้ว" เฉยๆ
+    if (!result.is_open && result.owner_message) showNotice('warning', result.owner_message);
+    else showNotice('success', message);
     load('silent');
   };
 
@@ -321,11 +358,11 @@ export default function TaladsodSellerScreen() {
       if (next) {
         if (!(await consent.ensure())) return;
         if (!mountedRef.current) return;
-        point = await getCurrentCoords({ accuracy: 'high', timeoutMs: 10_000 });
+        point = await getCurrentCoords({ accuracy: 'high', timeoutMs: 10_000, maxAgeMs: FRESH_FIX_MAX_AGE_MS });
       } else if (presence.location) {
         point = { latitude: presence.location.latitude, longitude: presence.location.longitude };
       } else {
-        point = await getCurrentCoords({ timeoutMs: 8_000 });
+        point = await getCurrentCoords({ accuracy: 'high', timeoutMs: 8_000, maxAgeMs: FRESH_FIX_MAX_AGE_MS });
       }
       if (!mountedRef.current) return;
       if (!point) {
@@ -416,7 +453,7 @@ export default function TaladsodSellerScreen() {
       next ? 'เปลี่ยนเป็นร้านเคลื่อนที่?' : 'เปลี่ยนเป็นร้านประจำที่?',
       next
         ? 'เหมาะกับรถเข็นหรือร้านตลาดนัด ร้านจะปิดไว้ก่อน แล้วคุณกด "เปิดร้านที่นี่วันนี้" ที่จุดขายได้เลย'
-        : 'ร้านจะเปิดที่ที่อยู่ร้านที่ลงทะเบียนไว้ และหยุดแชร์ตำแหน่งสด',
+        : 'จุดขายจะเป็นที่อยู่ร้านที่ลงทะเบียนไว้ และหยุดแชร์ตำแหน่งสด',
       [
         { text: 'ยกเลิก', style: 'cancel' },
         { text: 'เปลี่ยน', onPress: () => doToggleMobile(next) },
@@ -430,11 +467,11 @@ export default function TaladsodSellerScreen() {
 
   if (!isAuthenticated) {
     return (
-      <Screen title="ร้านตลาดสดของฉัน" scroll={false}>
+      <Screen title="จัดการร้านตลาดไทยพร้อม" scroll={false}>
         <EmptyState
           art="cart"
           title="เข้าสู่ระบบก่อนนะ"
-          message="เข้าสู่ระบบเพื่อเปิดร้านและดูออเดอร์ตลาดสด"
+          message="เข้าสู่ระบบเพื่อเปิดร้านและดูออเดอร์ตลาดไทยพร้อม"
           actionLabel="เข้าสู่ระบบ"
           onAction={() => router.push('/login')}
         />
@@ -467,12 +504,12 @@ export default function TaladsodSellerScreen() {
         return (
           <Card3D gradientBorder padding={spacing.xl} contentStyle={styles.centerBox}>
             <BrandArt name="cart" size={128} />
-            <Text style={[typography.serif, styles.centerText, { color: colors.textStrong }]}>ยังไม่มีร้านในตลาดสด</Text>
+            <Text style={[typography.serif, styles.centerText, { color: colors.textStrong }]}>ยังไม่มีร้านในตลาดไทยพร้อม</Text>
             <Text style={[typography.body, styles.lead, styles.centerText, { color: colors.textMuted }]}>
               ขายของสด อาหารทำตามสั่ง รถเข็น หรือร้านตลาดนัดก็ได้ สมัครในแอปไม่กี่นาที แล้วลงเมนู เปิดร้าน และรับออเดอร์ได้เลย
             </Text>
             <Button3D
-              title="สมัครเปิดร้านในตลาดสด"
+              title="สมัครเปิดร้านในตลาดไทยพร้อม"
               icon="basket"
               variant="primary"
               size="lg"
@@ -513,6 +550,9 @@ export default function TaladsodSellerScreen() {
                 </Text>
                 <View style={styles.pills}>
                   {dashboard.is_verified && <Pill label="ร้านยืนยันแล้ว" tone="success" icon="seal-check" />}
+                  {!!sellerTraining && (
+                    <TrainingSeal size={22} needsRefresh={sellerTraining.needs_refresh} label={sellerTraining.label} compact />
+                  )}
                   {!!dashboard.status_label && <Pill label={dashboard.status_label} tone="neutral" />}
                 </View>
               </View>
@@ -526,8 +566,13 @@ export default function TaladsodSellerScreen() {
               />
             )}
 
+            {/* ลูกค้ายังมองไม่เห็นร้าน → เหตุผลและปุ่มขั้นต่อไป มาก่อนการ์ดเปิดร้าน */}
+            <ShopStatusCard shop={dashboard} style={styles.statusCard} />
+
             <PresenceCard
               presence={p}
+              canOpen={dashboard.is_visible_to_buyers}
+              onEditHours={() => openPage('/merchant/taladsod/profile')}
               live={live}
               needsGps={needsGpsFor(p)}
               activeOrders={activeOrders}
@@ -540,41 +585,22 @@ export default function TaladsodSellerScreen() {
               switching={switching}
             />
 
-            {!dashboard.is_visible_to_buyers && (
-              <Card3D padding={spacing.md} shadow="sm" style={styles.warning}>
-                <View style={styles.warningRow}>
-                  <IconTile icon="eye-slash" tone="warning" />
-                  <View style={[styles.flex, styles.warningContent]}>
-                    <Text style={[typography.bodyStrong, { color: colors.warning }]}>ลูกค้ายังมองไม่เห็นร้าน</Text>
-                    <Text style={[typography.bodySm, { color: colors.text }]}>
-                      สถานะร้าน: {dashboard.status_label || '-'} ตรวจข้อมูลร้านให้ครบ หรือติดต่อทีมงานที่หน้าช่วยเหลือ
-                    </Text>
-                  </View>
-                </View>
-                <Button3D
-                  title="ตั้งค่าร้าน"
-                  icon="sliders-horizontal"
-                  size="sm"
-                  variant="secondary"
-                  onPress={() => router.push('/merchant/taladsod/profile' as never)}
-                  style={styles.warningCta}
-                />
-              </Card3D>
-            )}
             {dashboard.outstanding_gp_debt > 0 && (
               <Card3D padding={spacing.md} shadow="sm" style={styles.warning}>
                 <View style={styles.warningRow}>
                   <IconTile icon="coins" tone="gold" />
                   <View style={[styles.flex, styles.warningContent]}>
-                    <Text style={[typography.bodyStrong, { color: colors.warning }]}>ค่าธรรมเนียม GP ค้างชำระ</Text>
+                    <Text style={[typography.bodyStrong, { color: colors.warning }]}>ค่า GP รอส่งให้ระบบ</Text>
                     <PriceText amount={dashboard.outstanding_gp_debt} size="lg" tone="strong" />
                     <Text style={[typography.caption, { color: colors.textMuted }]}>
-                      จากออเดอร์เก็บเงินปลายทาง ระบบหักจากกระเป๋าเงินเมื่อมียอดเพียงพอ
+                      จากออเดอร์ที่ร้านรับเงินสดเอง ระบบจะเก็บจากเงินออเดอร์ถัดไปให้เอง
                     </Text>
                   </View>
                 </View>
               </Card3D>
             )}
+
+            <GpStateNote state={dashboard.gp} style={styles.warning} />
 
             {/* ---------- ตัวเลข ---------- */}
             <SectionHeader title="สรุปร้าน" style={styles.section} />
@@ -666,13 +692,20 @@ export default function TaladsodSellerScreen() {
               </Card3D>
             </View>
 
+            {/* ---------- เรื่องที่แอดมินตรวจ (ออเดอร์จ่ายแล้วที่ร้านยกเลิกหรือไม่กดรับ · server รุ่นเก่า = ซ่อนเอง) ---------- */}
+            <OrderCasesEntry style={styles.warning} />
+
+            {/* ---------- ชวนอบรมร้านค้า (ห้องเรียน · ไม่บังคับ — ผ่านแล้ว/ยังไม่มีหลักสูตร = ซ่อนเอง) ---------- */}
+            <TrainingInviteCard role="seller" style={styles.section} />
+
             {/* ---------- จัดการร้าน (ในแอป) ---------- */}
             <SectionHeader title="จัดการร้าน" subtitle="ลงขายสินค้าใหม่ ดูรายได้ ตั้งค่าร้าน" style={styles.section} />
             <Card3D padding={0} contentStyle={styles.menuCard}>
               {([
                 { icon: 'plus', title: 'ลงขายสินค้าใหม่', caption: 'รูป ราคา หมวดหมู่ และตัวเลือก', path: '/merchant/taladsod/listing/new', tone: 'gold' },
                 { icon: 'chart-line-up', title: 'รายได้ร้าน', caption: 'รายรับสุทธิ ค่า GP เงินที่กำลังจะได้', path: '/merchant/taladsod/earnings', tone: 'success' },
-                { icon: 'sliders-horizontal', title: 'ตั้งค่าร้าน', caption: 'ชื่อร้าน เบอร์โทร ที่อยู่ หมุดร้าน', path: '/merchant/taladsod/profile', tone: 'navy' },
+                { icon: 'sliders-horizontal', title: 'ตั้งค่าร้าน', caption: 'รูปร้าน เวลาเปิด-ปิด เบอร์โทร ที่อยู่', path: '/merchant/taladsod/profile', tone: 'navy' },
+                { icon: 'users-three', title: 'ไรเดอร์ของร้าน', caption: 'ไรเดอร์คนโปรด และไรเดอร์ที่แบน', path: '/merchant/riders', tone: 'navy' },
                 // ไรเดอร์รอบ 2 — โบนัสไรเดอร์ / ส่งฟรี / คำแนะนำ
                 { icon: 'moped', title: 'ค่าตอบแทนไรเดอร์', caption: 'โบนัสไรเดอร์ ส่งฟรี และคำแนะนำจาก AI', path: '/merchant/rider-pay?kind=fresh', tone: 'gold' },
               ] as const).map((item, index) => (
@@ -701,7 +734,7 @@ export default function TaladsodSellerScreen() {
               <View style={styles.webNoteRow}>
                 <Icon name="lock" size={13} color={colors.textFaint} />
                 <Text style={[typography.caption, { color: colors.textMuted }]}>
-                  สมาชิกรายเดือน ลิงก์ชวนลูกค้า · เปิดในเบราว์เซอร์และเข้าสู่ระบบให้อัตโนมัติ
+                  ลิงก์ชวนลูกค้า · เปิดในเบราว์เซอร์และเข้าสู่ระบบให้อัตโนมัติ
                 </Text>
               </View>
             </Card3D>
@@ -714,15 +747,19 @@ export default function TaladsodSellerScreen() {
   };
 
   return (
-    <Screen title="ร้านตลาดสดของฉัน" subtitle="เปิดร้าน รับออเดอร์ จัดการสินค้า" refreshing={refreshing} onRefresh={onRefresh}>
+    <Screen title="จัดการร้านตลาดไทยพร้อม" subtitle="เปิดร้าน รับออเดอร์ จัดการสินค้า" refreshing={refreshing} onRefresh={onRefresh}>
       <MerchantModeSwitch
         current="taladsod"
         taladsodBadge={state.kind === 'ready' ? state.dashboard.stats.pending_orders : undefined}
       />
+      {/* เครื่องนี้ยังไม่พร้อมให้ออเดอร์ดัง → บอกพร้อมปุ่มแก้ (พร้อมแล้ว = ไม่แสดง) */}
+      {state.kind === 'ready' && <AlertHealthBanner role="shop" style={styles.statusCard} />}
+      {state.kind === 'ready' && <BoardEntryCard style={styles.statusCard} />}
       <View style={styles.bannerWrap}>
         <BannerSlider placement="merchant" height={132} autoPlay={false} refreshKey={bannerKey} />
       </View>
       {renderBody()}
+      {state.kind === 'ready' && <WorkModeBar mode="shop" style={styles.workMode} />}
       {state.kind === 'ready' && (
         <Button3D title="ช่วยเหลือร้านค้า" icon="lifebuoy" variant="ghost" size="sm" onPress={() => router.push('/support')} style={styles.help} />
       )}
@@ -745,6 +782,12 @@ export default function TaladsodSellerScreen() {
 const styles = StyleSheet.create({
   flex: {
     flex: 1,
+  },
+  statusCard: {
+    marginBottom: spacing.lg,
+  },
+  workMode: {
+    marginTop: spacing.xl,
   },
   bannerWrap: {
     marginHorizontal: -spacing.screen,
@@ -814,10 +857,6 @@ const styles = StyleSheet.create({
   },
   warningContent: {
     gap: spacing.xs,
-  },
-  warningCta: {
-    marginTop: spacing.md,
-    alignSelf: 'flex-start',
   },
   section: {
     marginTop: spacing.xxl,

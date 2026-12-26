@@ -2,12 +2,15 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Exceptions\AccountDeletionBlockedException;
 use App\Http\Controllers\Controller;
 use App\Models\Hotel;
 use App\Models\User;
 use App\Rules\NotReservedEmailDomain;
+use App\Services\AccountDeletionService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\Rule;
 
 class HotelOwnerController extends Controller
@@ -20,7 +23,7 @@ class HotelOwnerController extends Controller
     public function index(Request $request)
     {
         $query = User::where('is_hotel_admin', true)
-            ->with(['managedHotel']);
+            ->with(['managedHotel', 'roleModel']); // roleModel ใช้ตรวจสิทธิ์ปุ่มรายแถว
 
         // ค้นหา
         if ($request->has('search')) {
@@ -62,12 +65,13 @@ class HotelOwnerController extends Controller
         }
 
         // เรียงลำดับ
-        $sortBy = $request->get('sort_by', 'created_at');
-        $sortOrder = $request->get('sort_order', 'desc');
+        // รับเฉพาะคอลัมน์ที่กำหนด — ค่าจาก URL ห้ามต่อเข้า ORDER BY ตรง ๆ
+        $sortBy = in_array($request->get('sort_by'), ['created_at', 'name', 'email'], true) ? $request->get('sort_by') : 'created_at';
+        $sortOrder = $request->get('sort_order') === 'asc' ? 'asc' : 'desc';
 
         $query->orderBy($sortBy, $sortOrder);
 
-        $hotelOwners = $query->paginate($request->get('per_page', 20));
+        $hotelOwners = $query->paginate($request->get('per_page', 20))->withQueryString();
 
         // เพิ่มสถิติสำหรับแต่ละเจ้าของ
         $hotelOwners->getCollection()->transform(function ($owner) {
@@ -161,6 +165,9 @@ class HotelOwnerController extends Controller
             ->with('managedHotel')
             ->findOrFail($id);
 
+        // 🔒 เจ้าของโรงแรมบางรายเป็นทีมงานด้วย → ใช้กฎบัญชีเดียวกับหน้าจัดการผู้ใช้ (UserPolicy)
+        $this->authorize('update', $hotelOwner);
+
         // ดึงรายการโรงแรมที่ยังไม่มีเจ้าของ หรือเป็นโรงแรมที่เจ้าของคนนี้จัดการอยู่
         $availableHotels = Hotel::where(function ($query) use ($hotelOwner) {
             $query->whereNull('owner_id')
@@ -181,14 +188,14 @@ class HotelOwnerController extends Controller
             'name' => 'required|string|max:255',
             'email' => ['required', 'email', 'unique:users,email', new NotReservedEmailDomain],
             'phone' => 'nullable|string|max:50',
-            'password' => 'required|string|min:8',
+            'password' => 'required|string|min:8|confirmed',
             'managed_hotel_id' => 'nullable|exists:hotels,id',
         ]);
 
         $validated['password'] = Hash::make($validated['password']);
-        $validated['is_hotel_admin'] = true;
-
         $hotelOwner = User::create($validated);
+        // is_hotel_admin อยู่ใน $guarded — ต้อง forceFill ไม่เช่นนั้นบัญชีที่สร้างจะไม่เป็นเจ้าของโรงแรม
+        $hotelOwner->forceFill(['is_hotel_admin' => true])->save();
 
         // อัพเดท hotel owner_id ถ้ามีการกำหนดโรงแรม
         if (isset($validated['managed_hotel_id'])) {
@@ -212,11 +219,14 @@ class HotelOwnerController extends Controller
         $hotelOwner = User::where('is_hotel_admin', true)
             ->findOrFail($id);
 
+        // 🔒 เจ้าของโรงแรมบางรายเป็นทีมงานด้วย → ใช้กฎบัญชีเดียวกับหน้าจัดการผู้ใช้ (UserPolicy)
+        $this->authorize('update', $hotelOwner);
+
         $validated = $request->validate([
             'name' => 'required|string|max:255',
             'email' => ['required', 'email', Rule::unique('users')->ignore($hotelOwner->id), new NotReservedEmailDomain],
             'phone' => 'nullable|string|max:50',
-            'password' => 'nullable|string|min:8',
+            'password' => 'nullable|string|min:8|confirmed',
             'managed_hotel_id' => 'nullable|exists:hotels,id',
         ]);
 
@@ -260,6 +270,9 @@ class HotelOwnerController extends Controller
         $hotelOwner = User::where('is_hotel_admin', true)
             ->findOrFail($id);
 
+        // 🔒 เจ้าของโรงแรมบางรายเป็นทีมงานด้วย → ใช้กฎบัญชีเดียวกับหน้าจัดการผู้ใช้ (UserPolicy)
+        $this->authorize('update', $hotelOwner);
+
         if ($hotelOwner->blocked_at) {
             return response()->json([
                 'success' => false,
@@ -267,9 +280,16 @@ class HotelOwnerController extends Controller
             ], 422);
         }
 
-        $hotelOwner->update([
-            'blocked_at' => now(),
-        ]);
+        // กันระงับบัญชีตัวเองหรือบัญชีผู้ดูแลระบบจากหน้านี้
+        if ($hotelOwner->id === auth()->id() || $hotelOwner->role === 'admin' || $hotelOwner->is_super_admin) {
+            return response()->json([
+                'success' => false,
+                'message' => 'ระงับบัญชีผู้ดูแลระบบจากหน้านี้ไม่ได้',
+            ], 422);
+        }
+
+        // blocked_at อยู่ใน $guarded — update() จะไม่บันทึก ต้องใช้ suspend() ของ User
+        $hotelOwner->suspend(auth()->user(), 'บล็อกจากหน้าเจ้าของโรงแรม');
 
         // Also deactivate the managed hotel
         if ($hotelOwner->managedHotel) {
@@ -291,6 +311,9 @@ class HotelOwnerController extends Controller
         $hotelOwner = User::where('is_hotel_admin', true)
             ->findOrFail($id);
 
+        // 🔒 เจ้าของโรงแรมบางรายเป็นทีมงานด้วย → ใช้กฎบัญชีเดียวกับหน้าจัดการผู้ใช้ (UserPolicy)
+        $this->authorize('update', $hotelOwner);
+
         if (! $hotelOwner->blocked_at) {
             return response()->json([
                 'success' => false,
@@ -298,9 +321,7 @@ class HotelOwnerController extends Controller
             ], 422);
         }
 
-        $hotelOwner->update([
-            'blocked_at' => null,
-        ]);
+        $hotelOwner->unsuspend();
 
         return response()->json([
             'success' => true,
@@ -310,7 +331,8 @@ class HotelOwnerController extends Controller
     }
 
     /**
-     * ลบเจ้าของโรงแรม
+     * ลบเจ้าของโรงแรม — ผ่าน AccountDeletionService เหมือน UserController::destroy
+     * (ตรวจเงิน/งานค้าง ปกปิดข้อมูลส่วนบุคคล เพิกถอน token และ session ก่อน soft delete)
      *
      * @param  int  $id
      * @return \Illuminate\Http\RedirectResponse
@@ -320,6 +342,14 @@ class HotelOwnerController extends Controller
         $hotelOwner = User::where('is_hotel_admin', true)
             ->findOrFail($id);
 
+        // 🔒 เจ้าของโรงแรมบางรายเป็นทีมงานด้วย → ใช้กฎบัญชีเดียวกับหน้าจัดการผู้ใช้ (UserPolicy)
+        $this->authorize('delete', $hotelOwner);
+
+        // Policy ปล่อย super admin ผ่านทุกอย่าง → กันลบตัวเอง/ลบ super admin ซ้ำที่นี่ (เหมือน UserController::destroy)
+        if (auth()->id() === $hotelOwner->id || $hotelOwner->is_super_admin) {
+            return back()->with('error', 'ลบบัญชีของตัวเองหรือผู้ดูแลระบบสูงสุดไม่ได้');
+        }
+
         // ตรวจสอบว่ามีโรงแรมที่จัดการอยู่หรือไม่
         if ($hotelOwner->managedHotel) {
             return redirect()
@@ -327,11 +357,21 @@ class HotelOwnerController extends Controller
                 ->with('error', 'ไม่สามารถลบเจ้าของโรงแรมที่มีโรงแรมในการดูแลได้ กรุณาถอดโรงแรมออกก่อน');
         }
 
-        $hotelOwner->delete();
+        try {
+            $ref = app(AccountDeletionService::class)->delete($hotelOwner, 'admin', auth()->user());
+        } catch (AccountDeletionBlockedException $e) {
+            $reasons = collect($e->blockers())->pluck('message')->implode(' · ');
+
+            return back()->with('error', 'ยังลบเจ้าของโรงแรมนี้ไม่ได้: '.$reasons.' (หากต้องการหยุดการใช้งานทันที ให้ใช้ "บล็อก")');
+        } catch (\Throwable $e) {
+            Log::error('Admin delete hotel owner failed', ['user_id' => $hotelOwner->id, 'error' => $e->getMessage()]);
+
+            return back()->with('error', 'ลบเจ้าของโรงแรมไม่สำเร็จ กรุณาลองใหม่อีกครั้ง');
+        }
 
         return redirect()
             ->route('admin.hotel-owners.index')
-            ->with('success', 'ลบเจ้าของโรงแรมสำเร็จ');
+            ->with('success', 'ลบเจ้าของโรงแรมและปกปิดข้อมูลส่วนบุคคลเรียบร้อย (อ้างอิง '.$ref.')');
     }
 
     /**

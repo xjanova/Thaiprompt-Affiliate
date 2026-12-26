@@ -66,11 +66,7 @@ class CleanupUserData extends Command
         'vendor_public_products',
         'vendor_store_reviews',
 
-        // Learning/Academy
-        'user_article_progress',
-        'quiz_attempts',
-        'quiz_answers',
-        'certificates',
+        // Learning (ตาราง Academy เดิมถูกลบแล้ว 2026-10-13)
         'course_enrollments',
 
         // LINE Integration
@@ -85,6 +81,7 @@ class CleanupUserData extends Command
         'ai_bot_rentals',
         'ai_rental_transactions',
         'ai_owner_earnings',
+        'ai_owner_payouts',
         'ai_conversations',
         'ai_usage_logs',
         'ai_gen_subscriptions',
@@ -235,7 +232,7 @@ class CleanupUserData extends Command
             $this->warn('⚠️  คำเตือน: การดำเนินการนี้จะลบข้อมูลทั้งหมดและไม่สามารถกู้คืนได้!');
             $this->warn('   ข้อมูลที่จะลบ:');
             $this->warn('   - Users ทั้งหมด (ยกเว้น Admin)');
-            $this->warn('   - MLM Members และ Commissions');
+            $this->warn('   - สมาชิกสายงาน และ Commissions');
             $this->warn('   - Wallets และ Transactions');
             $this->warn('   - Orders และ Order Items');
             $this->warn('   - ไฟล์ที่ upload ทั้งหมด');
@@ -382,6 +379,7 @@ class CleanupUserData extends Command
             'ai_bot_profiles' => 'owner_id',
             'ai_bot_rentals' => 'renter_id',
             'ai_owner_earnings' => 'owner_id',
+            'ai_owner_payouts' => 'owner_id',
             'products' => 'seller_id',
             'orders' => 'user_id',
             'tickets' => 'user_id',

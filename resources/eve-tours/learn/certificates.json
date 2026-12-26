@@ -1,0 +1,47 @@
+{
+  "id": "learn.certificates",
+  "group": "learn",
+  "title": "ใบประกาศของฉัน",
+  "summary": "เปิด พิมพ์ และส่งลิงก์ตรวจสอบใบประกาศ",
+  "pages": {
+    "web": [
+      "user.classroom.certificates"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "ใบประกาศของฉัน",
+      "body": "หน้านี้เก็บใบประกาศที่ได้หลังเรียนจบหลักสูตร เปิดพิมพ์หรือส่งให้คนอื่นตรวจสอบได้ค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "item",
+      "title": "ใบประกาศ 1 ใบ",
+      "body": "บอกชื่อหลักสูตร วันที่ออก และรหัส\nเปิด / พิมพ์ เปิดใบประกาศเต็มหน้า แล้วพิมพ์เป็นกระดาษ A4 แนวนอน หรือบันทึกเป็น PDF จากหน้าต่างพิมพ์ของเครื่อง\nคัดลอกลิงก์ตรวจสอบ ใช้ส่งให้คนอื่นเปิดดูว่าเป็นใบจริง",
+      "target": {
+        "web": "learn.certificates.item"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "empty",
+      "title": "ยังไม่มีใบประกาศ",
+      "body": "ต้องเรียนครบทุกบทของหลักสูตรที่มีใบประกาศก่อน ถ้าหลักสูตรมีสอบท้ายคอร์สต้องสอบผ่านด้วย กด ห้องเรียน ด้านบนเพื่อเลือกหลักสูตร",
+      "target": {
+        "web": "learn.certificates.empty"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    }
+  ]
+}

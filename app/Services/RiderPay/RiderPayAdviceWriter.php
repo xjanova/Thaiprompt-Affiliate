@@ -14,7 +14,7 @@ use Illuminate\Support\Facades\Log;
  *
  * กติกาเหล็ก: AI ห้ามเปลี่ยนตัวเลข — ตัวเลขทุกตัวในคำตอบต้องอยู่ในชุดตัวเลขที่ระบบส่งไป ไม่งั้นทิ้งแล้วใช้ข้อความจากกฎ
  *
- * - ใช้ AI pool + ผู้ให้บริการเดียวกับตลาดสด (FreshMarketSetting ai_provider/ai_model, AiApiKeyPoolService) ไม่เพิ่ม SDK ใหม่
+ * - ใช้ AI pool + ผู้ให้บริการเดียวกับตลาดไทยพร้อม (FreshMarketSetting ai_provider/ai_model, AiApiKeyPoolService) ไม่เพิ่ม SDK ใหม่
  * - cache ต่อร้าน + ต่อชุดข้อมูล 6 ชม. (ข้อมูลเปลี่ยน = ข้อความใหม่) · AI ล้ม = จำไว้ 15 นาทีไม่ถามซ้ำ
  * - จำกัด 6 ครั้ง/ร้าน/6 ชม. (กันร้านกดบันทึกรัวจนเผาโควต้า AI) · ล็อกกันยิงซ้อนจากคำขอพร้อมกัน
  * - หมดเวลาเร็ว (services.rider_pay_ai.timeout ≈ 5 วินาที) · ทดลองค่า (preview) ไม่เรียก AI เลย
@@ -208,7 +208,7 @@ class RiderPayAdviceWriter
     }
 
     /**
-     * ถาม AI ผ่าน pool ของตลาดสด (null = ไม่มีคีย์/ตอบว่าง)
+     * ถาม AI ผ่าน pool ของตลาดไทยพร้อม (null = ไม่มีคีย์/ตอบว่าง)
      *
      * @param  array<string, mixed>  $facts
      * @param  array{headline: string, text: string}  $rules

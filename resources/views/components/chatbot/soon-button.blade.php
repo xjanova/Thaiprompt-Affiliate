@@ -1,0 +1,2 @@
+{{-- ปุ่มของฟีเจอร์ที่ยังไม่เปิดใช้: กดไม่ได้และเห็นชัดว่ากดไม่ได้ · จอสัมผัสไม่เห็น title หน้าที่ใช้จึงต้องมี <x-chatbot.notice tone="soon"> ด้วย --}}
+<button type="button" disabled title="ฟีเจอร์นี้กำลังพัฒนา" {{ $attributes->class('inline-flex items-center justify-center min-h-[44px] px-4 py-2 rounded-xl font-medium cursor-not-allowed bg-gray-200 dark:bg-gray-700 text-gray-600 dark:text-gray-300') }}>{{ $slot }}</button>

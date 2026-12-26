@@ -61,9 +61,12 @@
         </div>
 
         <div class="dash"></div>
+        @unless($transaction->canBeRefunded())
+            <div class="c" style="font-weight:700;">*** {{ $transaction->isRefunded() ? 'คืนเงินแล้ว '.$transaction->refunded_at?->format('d/m/Y H:i') : 'บิลนี้ยกเลิกแล้ว' }} ***</div>
+        @endunless
         <div class="row"><span>เลขที่</span><span>{{ $transaction->receipt_number }}</span></div>
         <div class="row"><span>วันที่</span><span>{{ optional($transaction->transaction_date)->format('d/m/Y H:i') }}</span></div>
-        <div class="row"><span>พนักงาน</span><span>{{ $transaction->user->name ?? '-' }}</span></div>
+        <div class="row"><span>พนักงาน</span><span>{{ $transaction->sellerName() }}</span></div>
         @if($transaction->customer_name)<div class="row"><span>ลูกค้า</span><span>{{ $transaction->customer_name }}</span></div>@endif
 
         <div class="dash"></div>
@@ -85,8 +88,12 @@
         <div class="dash"></div>
         <div class="row"><span>ยอดรวม</span><span>{{ number_format((float) $transaction->subtotal, 2) }}</span></div>
         @if($transaction->discount_amount > 0)<div class="row"><span>ส่วนลด</span><span>-{{ number_format((float) $transaction->discount_amount, 2) }}</span></div>@endif
-        @if($transaction->tax_amount > 0)<div class="row"><span>VAT</span><span>{{ number_format((float) $transaction->tax_amount, 2) }}</span></div>@endif
+        @if($transaction->service_charge > 0)<div class="row"><span>ค่าบริการ</span><span>{{ number_format((float) $transaction->service_charge, 2) }}</span></div>@endif
         <div class="row big" style="margin-top:4px;"><span>รวมทั้งสิ้น</span><span>฿{{ number_format((float) $transaction->total_amount, 2) }}</span></div>
+        {{-- VAT รวมในราคาแล้ว ไม่บวกเพิ่ม — แพลตฟอร์มนำส่งแทนร้าน (ตลาดไทยพร้อมไม่มี VAT) --}}
+        @if($transaction->tax_amount > 0)
+            <div class="row muted"><span>รวม VAT {{ rtrim(rtrim(number_format((float) $transaction->tax_percentage, 2), '0'), '.') }}% แล้ว (แพลตฟอร์มนำส่งแทนร้าน)</span><span>{{ number_format((float) $transaction->tax_amount, 2) }}</span></div>
+        @endif
 
         <div class="dash"></div>
         <div class="row"><span>ชำระโดย</span><span>{{ $payLabels[$transaction->payment_method] ?? $transaction->payment_method }}</span></div>

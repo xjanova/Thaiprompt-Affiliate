@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\FortuneCommission;
 use App\Models\FortuneTellingSetting;
 use App\Models\MlmMember;
+use App\Services\FortuneTreeService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
@@ -29,7 +30,10 @@ class FortuneReferralDashboardController extends Controller
     public function commissions(Request $request)
     {
         $user = auth()->user();
-        $levelFilter = $request->get('level', 'all');
+        // รับเฉพาะ '1' / '2' — ค่าอื่น (รวม ?level[]=1 ที่เป็นอาร์เรย์) ถือเป็น 'all'
+        // กันหน้าพังจากการแปลงอาร์เรย์เป็นสตริง และกันข้อความว่าง "ไม่มีรายการในชั้นนี้" ทั้งที่แสดงทุกชั้น
+        $levelQuery = $request->query('level');
+        $levelFilter = in_array($levelQuery, ['1', '2'], true) ? $levelQuery : 'all';
 
         // Query คอมมิชชั่นดูดวง
         $query = FortuneCommission::forUser($user->id)
@@ -44,12 +48,13 @@ class FortuneReferralDashboardController extends Controller
 
         $commissions = $query->paginate(15)->withQueryString();
 
-        // Stats
+        // Stats — นับเฉพาะรายได้จริง ไม่รวมรายการที่ถูกยกเลิก/ดึงคืน (ยอดต้องตรงกับเงินที่เข้ากระเป๋า)
         $stats = [
-            'total' => FortuneCommission::forUser($user->id)->sum('amount'),
-            'level1' => FortuneCommission::forUser($user->id)->level1()->sum('amount'),
-            'level2' => FortuneCommission::forUser($user->id)->level2()->sum('amount'),
+            'total' => FortuneCommission::forUser($user->id)->earned()->sum('amount'),
+            'level1' => FortuneCommission::forUser($user->id)->earned()->level1()->sum('amount'),
+            'level2' => FortuneCommission::forUser($user->id)->earned()->level2()->sum('amount'),
             'this_month' => FortuneCommission::forUser($user->id)
+                ->earned()
                 ->whereMonth('created_at', now()->month)
                 ->whereYear('created_at', now()->year)
                 ->sum('amount'),
@@ -83,7 +88,7 @@ class FortuneReferralDashboardController extends Controller
         }
 
         // คำนวณตัวอย่าง
-        $readingPrice = (float) ($settings->deep_reading_price ?? 99);
+        $readingPrice = $settings->fortuneExampleBillPrice();
         $level1Amount = $settings->getFortuneLevel1Amount($readingPrice);
         $level2Amount = $settings->isFortuneLevel2Enabled() ? $settings->getFortuneLevel2Amount($readingPrice) : 0;
 
@@ -139,11 +144,11 @@ class FortuneReferralDashboardController extends Controller
 
         // สถิติคอมมิชชั่นดูดวงของ user
         $stats = [
-            'total' => FortuneCommission::forUser($user->id)->sum('amount'),
-            'level1' => FortuneCommission::forUser($user->id)->level1()->sum('amount'),
-            'level2' => FortuneCommission::forUser($user->id)->level2()->sum('amount'),
+            'total' => FortuneCommission::forUser($user->id)->earned()->sum('amount'),
+            'level1' => FortuneCommission::forUser($user->id)->earned()->level1()->sum('amount'),
+            'level2' => FortuneCommission::forUser($user->id)->earned()->level2()->sum('amount'),
             'referral_count' => $currentMember
-                ? MlmMember::where('original_sponsor_id', $currentMember->id)->count()
+                ? MlmMember::where('unilevel_sponsor_id', $currentMember->id)->count()
                 : 0,
         ];
 
@@ -171,12 +176,12 @@ class FortuneReferralDashboardController extends Controller
         if (! $currentMember) {
             return response()->json([
                 'success' => false,
-                'message' => 'ไม่พบข้อมูลสมาชิกในระบบ MLM',
+                'message' => 'ไม่พบข้อมูลสมาชิกในระบบสายงาน',
             ], 404);
         }
 
         try {
-            $treeData = $this->buildFortuneTree($currentMember, $maxDepth);
+            $treeData = app(FortuneTreeService::class)->build($currentMember, $maxDepth);
 
             return response()->json([
                 'success' => true,
@@ -193,52 +198,5 @@ class FortuneReferralDashboardController extends Controller
                 'message' => 'เกิดข้อผิดพลาดในการโหลดผังสายงาน',
             ], 500);
         }
-    }
-
-    /**
-     * สร้าง tree data สำหรับผังสายงานดูดวง (User)
-     *
-     * @param  MlmMember  $member  root member
-     * @param  int  $maxDepth  ความลึกสูงสุด
-     * @param  int  $currentDepth  ความลึกปัจจุบัน
-     */
-    private function buildFortuneTree(MlmMember $member, int $maxDepth, int $currentDepth = 0): array
-    {
-        // 🐛 Fix 2026-07-24: เดิมอ่าน field ที่ไม่มีจริงบน MlmMember
-        // (personal_pv → PV โชว์ 0 เสมอ, rank_name → โชว์ '-' เสมอ)
-        // คอลัมน์จริงคือ total_pv และ rank ต้องอ่านผ่าน user->currentRank
-        $member->loadMissing('user.currentRank');
-
-        // ดึงสรุปคอมมิชชั่นดูดวงของสมาชิกคนนี้
-        $commissionStats = FortuneCommission::where('user_id', $member->user_id)
-            ->selectRaw('COUNT(*) as total_count, COALESCE(SUM(amount), 0) as total_amount')
-            ->first();
-
-        $node = [
-            'id' => $member->id,
-            'name' => $member->user?->name ?? 'Unknown',
-            'code' => $member->member_code ?? '-',
-            'avatar' => $member->user?->profile_picture_url,
-            'status' => $member->status ?? 'active',
-            'rank' => $member->user?->currentRank?->name ?? '-',
-            'pv' => (float) ($member->total_pv ?? 0),
-            'total_earnings' => (float) ($commissionStats->total_amount ?? 0),
-            'commission_count' => (int) ($commissionStats->total_count ?? 0),
-            'children' => [],
-        ];
-
-        // ดึง children ถ้ายังไม่เกิน depth
-        if ($currentDepth < $maxDepth) {
-            $children = MlmMember::with('user.currentRank')
-                ->where('original_sponsor_id', $member->id)
-                ->orderBy('created_at', 'asc')
-                ->get();
-
-            foreach ($children as $child) {
-                $node['children'][] = $this->buildFortuneTree($child, $maxDepth, $currentDepth + 1);
-            }
-        }
-
-        return $node;
     }
 }

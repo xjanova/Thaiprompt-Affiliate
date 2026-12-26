@@ -16,21 +16,15 @@ use Illuminate\Support\Facades\Cache;
 /**
  * 🎫 แอปแอดมิน: ตั๋วซัพพอร์ต — ตอบ/เปลี่ยนสถานะผ่าน TicketService ตัวเดียวกับหลังบ้านเว็บ Admin\TicketController
  *
- * กองสถานะของแอป (สถานะจริงในตาราง → กอง):
- *   open    = open · in_progress        (รอทีมงานทำ)
- *   pending = waiting_customer          (รอลูกค้าตอบ)
+ * กองของแอป (กติกาเดียวกับป้ายเมนูเว็บ — Ticket::scopeAwaitingStaff):
+ *   open    = ยังไม่ปิด และลูกค้ารอทีมงานตอบ (คนพูดล่าสุดคือลูกค้า)
+ *   pending = ยังไม่ปิด แต่ทีมงานตอบแล้ว รอลูกค้า
  *   closed  = resolved · closed
  * สิทธิ์: แอดมิน (เว็บใช้ role:admin,super_admin เหมือนกัน — ไม่มีสิทธิ์ย่อย)
  */
 class TicketsController extends Controller
 {
     use ApprovalResponses;
-
-    public const BUCKETS = [
-        'open' => ['open', 'in_progress'],
-        'pending' => ['waiting_customer'],
-        'closed' => ['resolved', 'closed'],
-    ];
 
     /** สถานะที่ตั้งได้ — ชุดเดียวกับ validation ของหน้าเว็บ (admin.tickets.update-status) */
     public const STATUSES = ['open', 'in_progress', 'waiting_customer', 'resolved', 'closed'];
@@ -63,7 +57,7 @@ class TicketsController extends Controller
         $bucket = (string) ($data['status'] ?? 'open');
 
         $query = Ticket::query()
-            ->with(['user:id,name,member_number', 'assignedTo:id,name', 'category:id,name'])
+            ->with(['user:id,name,member_number', 'assignedTo:id,name', 'category:id,name', 'lastPublicReply'])
             ->withCount(['replies as public_replies_count' => fn ($q) => $q->where('is_internal_note', false)]);
 
         self::applyBucket($query, $bucket);
@@ -96,11 +90,12 @@ class TicketsController extends Controller
      */
     public static function applyBucket(Builder $query, string $bucket): Builder
     {
-        if (isset(self::BUCKETS[$bucket])) {
-            $query->whereIn('status', self::BUCKETS[$bucket]);
-        }
-
-        return $query;
+        return match ($bucket) {
+            'open' => $query->awaitingStaff(),
+            'pending' => $query->awaitingCustomer(),
+            'closed' => $query->closed(),
+            default => $query,
+        };
     }
 
     /**
@@ -251,13 +246,11 @@ class TicketsController extends Controller
      */
     private function listItem(Ticket $ticket): array
     {
-        $bucket = 'closed';
-        foreach (self::BUCKETS as $name => $statuses) {
-            if (in_array($ticket->status, $statuses, true)) {
-                $bucket = $name;
-                break;
-            }
-        }
+        $bucket = match (true) {
+            ! $ticket->isOpen() => 'closed',
+            $ticket->isAwaitingStaff() => 'open',
+            default => 'pending',
+        };
 
         $waitingFrom = $ticket->last_reply_at ?? $ticket->created_at;
 

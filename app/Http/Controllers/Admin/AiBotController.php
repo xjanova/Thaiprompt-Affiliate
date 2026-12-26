@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Http\Controllers\Concerns\SavesBotLineCredentials;
 use App\Http\Controllers\Controller;
 use App\Models\AiBotProfile;
 use App\Models\AiModel;
@@ -9,15 +10,23 @@ use App\Models\AiProvider;
 use App\Services\AI\AiServiceFactory;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 
 class AiBotController extends Controller
 {
+    use SavesBotLineCredentials;
+
     /**
      * รายการ Bots ทั้งหมด
      */
     public function index()
     {
-        $bots = AiBotProfile::with(['provider', 'model', 'owner', 'conversations', 'usageLogs'])
+        // รวมยอดในคิวรีเดียว ไม่โหลดบทสนทนา/ล็อกทุกแถวและไม่ยิงคิวรีซ้ำรายบอท
+        $bots = AiBotProfile::with(['provider', 'model', 'owner'])
+            ->withCount('conversations')
+            ->withSum('conversations', 'total_messages')
+            ->withSum('usageLogs', 'total_tokens')
+            ->withSum('usageLogs', 'cost')
             ->where(function ($query) {
                 $query->where('owner_id', Auth::id())
                     ->orWhere('is_public', true);
@@ -26,15 +35,20 @@ class AiBotController extends Controller
             ->paginate(20);
 
         // สถิติรวม
-        $myBots = AiBotProfile::where('owner_id', Auth::id())->get();
+        $myBots = AiBotProfile::where('owner_id', Auth::id())
+            ->withCount('conversations')
+            ->withSum('conversations', 'total_messages')
+            ->withSum('usageLogs', 'total_tokens')
+            ->withSum('usageLogs', 'cost')
+            ->get();
 
         $stats = [
             'total_bots' => $myBots->count(),
             'active_bots' => $myBots->where('is_active', true)->count(),
-            'total_conversations' => $myBots->sum(fn ($bot) => $bot->conversations()->count()),
-            'total_messages' => $myBots->sum(fn ($bot) => $bot->conversations()->sum('total_messages')),
-            'total_tokens' => $myBots->sum(fn ($bot) => $bot->usageLogs()->sum('total_tokens')),
-            'total_cost' => $myBots->sum(fn ($bot) => $bot->usageLogs()->sum('cost')),
+            'total_conversations' => (int) $myBots->sum('conversations_count'),
+            'total_messages' => (int) $myBots->sum('conversations_sum_total_messages'),
+            'total_tokens' => (int) $myBots->sum('usage_logs_sum_total_tokens'),
+            'total_cost' => (float) $myBots->sum('usage_logs_sum_cost'),
         ];
 
         return view('admin.ai-bots.index', compact('bots', 'stats'));
@@ -74,15 +88,20 @@ class AiBotController extends Controller
             'rental_price_per_month' => 'nullable|numeric|min:0',
             'rental_price_per_message' => 'nullable|numeric|min:0',
             'commission_rate' => 'nullable|numeric|min:0|max:100',
-            'line_oa_channel_id' => 'nullable|string|max:255',
-            'line_oa_channel_secret' => 'nullable|string|max:255',
-            'line_oa_access_token' => 'nullable|string',
-        ]);
+            ...$this->lineCredentialRules($request),
+        ], $this->lineCredentialMessages());
 
+        $validated = $this->withoutBlankNumbers($validated);
         $validated['owner_id'] = Auth::id();
         $validated['is_active'] = true;
 
-        $bot = AiBotProfile::create($validated);
+        $bot = DB::transaction(function () use ($request, $validated) {
+            // ช่อง LINE ไม่อยู่ใน $fillable ของบอท จึงบันทึกแยกไปที่ตารางเชื่อมต่อแพลตฟอร์ม
+            $bot = AiBotProfile::create($validated);
+            $this->saveLineCredentials($request, $bot);
+
+            return $bot;
+        });
 
         return redirect()->route('admin.ai-bots.show', $bot->id)
             ->with('success', 'สร้าง Bot สำเร็จ!');
@@ -161,12 +180,13 @@ class AiBotController extends Controller
             'rental_price_per_month' => 'nullable|numeric|min:0',
             'rental_price_per_message' => 'nullable|numeric|min:0',
             'commission_rate' => 'nullable|numeric|min:0|max:100',
-            'line_oa_channel_id' => 'nullable|string|max:255',
-            'line_oa_channel_secret' => 'nullable|string|max:255',
-            'line_oa_access_token' => 'nullable|string',
-        ]);
+            ...$this->lineCredentialRules($request, $bot),
+        ], $this->lineCredentialMessages());
 
-        $bot->update($validated);
+        DB::transaction(function () use ($request, $bot, $validated) {
+            $bot->update($this->withoutBlankNumbers($validated));
+            $this->saveLineCredentials($request, $bot);
+        });
 
         return redirect()->route('admin.ai-bots.show', $bot->id)
             ->with('success', 'อัปเดต Bot สำเร็จ!');
@@ -185,10 +205,19 @@ class AiBotController extends Controller
 
         // ตรวจสอบว่ามีการใช้งานหรือไม่
         if ($bot->conversations()->where('status', 'active')->count() > 0) {
+            // หน้าเว็บลบด้วย fetch — ตอบ JSON ไม่งั้น fetch ตาม redirect ด้วย method DELETE แล้วได้ 405
+            if (request()->expectsJson()) {
+                return response()->json(['success' => false, 'error' => 'ไม่สามารถลบ Bot ที่มีบทสนทนาที่กำลังใช้งานอยู่'], 422);
+            }
+
             return back()->with('error', 'ไม่สามารถลบ Bot ที่มีบทสนทนาที่กำลังใช้งานอยู่');
         }
 
         $bot->delete();
+
+        if (request()->expectsJson()) {
+            return response()->json(['success' => true, 'message' => 'ลบ Bot สำเร็จ!']);
+        }
 
         return redirect()->route('admin.ai-bots.index')
             ->with('success', 'ลบ Bot สำเร็จ!');
@@ -266,9 +295,11 @@ class AiBotController extends Controller
                 ], 500);
             }
         } catch (\Exception $e) {
+            \Illuminate\Support\Facades\Log::error('AiBotController: '.\App\Support\SafeLog::exceptionMessage($e));
+
             return response()->json([
                 'success' => false,
-                'error' => $e->getMessage(),
+                'error' => 'ทดสอบบอทไม่สำเร็จ กรุณาตรวจการตั้งค่า AI',
             ], 500);
         }
     }
@@ -286,6 +317,16 @@ class AiBotController extends Controller
             'success' => true,
             'data' => $models,
         ]);
+    }
+
+    /**
+     * ช่องตัวเลขที่เว้นว่าง = ใช้ค่าเดิมหรือค่าเริ่มต้นของตาราง (คอลัมน์เป็น NOT NULL ส่ง null แล้ว SQL error)
+     */
+    private function withoutBlankNumbers(array $data): array
+    {
+        $numbers = ['temperature', 'max_tokens', 'top_p', 'frequency_penalty', 'presence_penalty'];
+
+        return array_filter($data, fn ($value, $field) => $value !== null || ! in_array($field, $numbers, true), ARRAY_FILTER_USE_BOTH);
     }
 
     /**
@@ -321,6 +362,14 @@ class AiBotController extends Controller
         $newBot->is_public = false;
         $newBot->is_rentable = false;
         $newBot->save();
+
+        if (request()->expectsJson()) {
+            return response()->json([
+                'success' => true,
+                'message' => 'คัดลอก Bot สำเร็จ!',
+                'redirect' => route('admin.ai-bots.edit', $newBot->id),
+            ]);
+        }
 
         return redirect()->route('admin.ai-bots.edit', $newBot->id)
             ->with('success', 'คัดลอก Bot สำเร็จ!');

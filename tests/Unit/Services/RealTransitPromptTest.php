@@ -188,11 +188,11 @@ class RealTransitPromptTest extends TestCase
 
         $block = (new ThaiAstrologyService)->formatTransitOutlookBlock($sunday, null, null, $now);
 
-        // คนวันอาทิตย์: มิตร = พฤหัสบดี, อังคาร · ศัตรู = เสาร์, ราหู
+        // คนวันอาทิตย์ (ดาวคู่ตามตำรา 2026-11-16): มิตร = พฤหัสบดี (คู่มิตร ๑-๕), ศุกร์ (คู่สมพล ๑-๖) · ศัตรู = อังคาร (คู่ศัตรู ๑-๓)
+        //   ตารางล่วงหน้ามีเฉพาะดาวเดินช้า (TIMING_PLANETS) — ศุกร์ไม่มีแถว จึงตรวจแค่ดาวที่อยู่ในตาราง
         $this->assertStringContainsString('พฤหัสบดี (ดาวมิตร):', $this->timelineRow($block, 'พฤหัสบดี'));
-        $this->assertStringContainsString('อังคาร (ดาวมิตร):', $this->timelineRow($block, 'อังคาร'));
-        $this->assertStringContainsString('เสาร์ (ดาวศัตรู):', $this->timelineRow($block, 'เสาร์'));
-        $this->assertStringContainsString('ราหู (ดาวศัตรู):', $this->timelineRow($block, 'ราหู'));
+        $this->assertStringContainsString('อังคาร (ดาวศัตรู):', $this->timelineRow($block, 'อังคาร'));
+        $this->assertStringNotContainsString('(ดาว', $this->timelineRow($block, 'เสาร์'), 'เสาร์เป็นกลางกับอาทิตย์ตามดาวคู่');
         $this->assertStringNotContainsString('(ดาว', $this->timelineRow($block, 'อาทิตย์'), 'ดาวเจ้าเรือนเองไม่ใช่มิตร/ศัตรู');
     }
 
@@ -203,10 +203,11 @@ class RealTransitPromptTest extends TestCase
 
         $block = (new ThaiAstrologyService)->formatTransitOutlookBlock($wednesday.' 20:00', null, null, $now);
 
-        // พุธกลางคืน = ราหู: มิตร = เสาร์ · ศัตรู = อาทิตย์ จันทร์ พุธ พฤหัสบดี (อนุมานจาก CHAOCHANA)
+        // พุธกลางคืน = ราหู: มิตร = เสาร์ (๗-๘), จันทร์ (สมพล ๒-๘) · ศัตรู = พุธ (๔-๘)
+        //   (จันทร์/พุธไม่มีแถวในตารางดาวเดินช้า) — อาทิตย์/พฤหัสบดีที่เดิมติดป้ายศัตรู ต้องเป็นกลางแล้ว
         $this->assertStringContainsString('เสาร์ (ดาวมิตร):', $this->timelineRow($block, 'เสาร์'));
-        $this->assertStringContainsString('อาทิตย์ (ดาวศัตรู):', $this->timelineRow($block, 'อาทิตย์'));
-        $this->assertStringContainsString('พฤหัสบดี (ดาวศัตรู):', $this->timelineRow($block, 'พฤหัสบดี'));
+        $this->assertStringNotContainsString('(ดาว', $this->timelineRow($block, 'อาทิตย์'), 'อาทิตย์เป็นกลางกับราหูตามดาวคู่');
+        $this->assertStringNotContainsString('(ดาว', $this->timelineRow($block, 'พฤหัสบดี'), 'พฤหัสบดีเป็นกลางกับราหูตามดาวคู่');
     }
 
     // ─────────────────────────────────────────────────────────────

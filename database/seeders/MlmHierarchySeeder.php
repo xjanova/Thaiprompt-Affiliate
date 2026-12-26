@@ -52,7 +52,7 @@ class MlmHierarchySeeder extends Seeder
     public function run(): void
     {
         $this->command->info('');
-        $this->command->info('🌳 กำลังสร้างระบบ MLM Hierarchy 5 ชั้น (3 ผังสายงาน)...');
+        $this->command->info('🌳 กำลังสร้างโครงสร้างสายงาน 5 ชั้น (3 ผังสายงาน)...');
         $this->command->info('');
 
         // ลบข้อมูล demo เดิมก่อน
@@ -60,16 +60,16 @@ class MlmHierarchySeeder extends Seeder
 
         // 1. สร้าง/ดึง Default MLM Plan
         $plan = $this->getOrCreateDefaultPlan();
-        $this->command->info("✅ MLM Plan ID: {$plan->id}");
+        $this->command->info("✅ แผนสายงาน ID: {$plan->id}");
 
         // 2. ดึง Default MLM Package
         $package = MlmPackage::where('slug', 'bronze-package')->first();
         if (! $package) {
-            $this->command->error('❌ ไม่พบ MLM Package กรุณารัน MlmPackageSeeder ก่อน');
+            $this->command->error('❌ ไม่พบแพคเกจสายงาน กรุณารัน MlmPackageSeeder ก่อน');
 
             return;
         }
-        $this->command->info("✅ MLM Package: {$package->name}");
+        $this->command->info("✅ แพคเกจสายงาน: {$package->name}");
 
         // 3. สร้าง Admin User และ MLM Members ทั้ง 31 คน
         $members = $this->createAllMembers($plan, $package);
@@ -111,7 +111,7 @@ class MlmHierarchySeeder extends Seeder
                 ->where('email', 'LIKE', 'mlm-member-%@example.com')
                 ->delete();
 
-            $this->command->info("   ลบ {$deletedCount} สมาชิก MLM เดิม (force delete)");
+            $this->command->info("   ลบ {$deletedCount} สมาชิกสายงานเดิม (force delete)");
         } else {
             $this->command->info('   ไม่มีข้อมูลเดิมที่ต้องลบ');
         }
@@ -166,7 +166,7 @@ class MlmHierarchySeeder extends Seeder
             'name' => 'Default Commission Plan',
             'name_th' => 'แผนคอมมิชชันหลัก',
             'slug' => 'default-plan',
-            'description' => 'Default MLM commission plan using global settings',
+            'description' => 'Default network commission plan using global settings',
             'description_th' => 'แผนคอมมิชชันหลักที่ใช้ตั้งค่าจาก Global Settings',
             'type' => 'hybrid',
             'is_active' => true,
@@ -229,7 +229,7 @@ class MlmHierarchySeeder extends Seeder
         }
         if (! $adminUser) {
             $adminUser = User::create([
-                'name' => 'MLM Admin (Root)',
+                'name' => 'Network Admin (Root)',
                 'email' => 'mlm-admin@thaiprompt.com',
                 'password' => Hash::make('password123'),
                 'role' => 'admin',
@@ -513,7 +513,7 @@ class MlmHierarchySeeder extends Seeder
     private function showResults(array $members): void
     {
         $this->command->info('');
-        $this->command->info('✨ สร้าง MLM Hierarchy สำเร็จ! รวม '.count($members).' สมาชิก');
+        $this->command->info('✨ สร้างโครงสร้างสายงานสำเร็จ! รวม '.count($members).' สมาชิก');
         $this->command->info('');
         $this->command->info('📊 โครงสร้าง Binary Tree (5 ชั้น):');
         $this->command->info('   Level 0 (Root): 1 คน');

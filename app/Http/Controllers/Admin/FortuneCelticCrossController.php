@@ -10,6 +10,7 @@ use App\Services\CelticCrossService;
 use App\Services\FortuneChannelManager;
 use App\Services\FortuneConversationService;
 use App\Services\SmsPaymentService;
+use App\Support\AdminErrorText;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -206,6 +207,7 @@ class FortuneCelticCrossController extends Controller
             'cards' => $cards,
             'positions' => FortuneReading::CELTIC_POSITIONS,
             'maxQuestions' => (int) ($settings->celtic_cross_max_questions ?? 0), // 0 = ไม่จำกัด
+            'settings' => $settings, // view ใช้ celtic_cross_qa_window_minutes
             'pageTitle' => "Celtic Cross #{$reading->id}",
         ]);
     }
@@ -288,7 +290,7 @@ class FortuneCelticCrossController extends Controller
                 'error' => $e->getMessage(),
             ]);
 
-            return back()->with('error', "❌ Reset ล้มเหลว: {$e->getMessage()}");
+            return back()->with('error', AdminErrorText::from($e, 'Reset ล้มเหลว'));
         }
     }
 
@@ -379,7 +381,7 @@ class FortuneCelticCrossController extends Controller
                 'error' => $e->getMessage(),
             ]);
 
-            return back()->with('error', "❌ ยกเลิกล้มเหลว: {$e->getMessage()}");
+            return back()->with('error', AdminErrorText::from($e, 'ยกเลิกล้มเหลว'));
         }
     }
 
@@ -471,7 +473,7 @@ class FortuneCelticCrossController extends Controller
                 'error' => $e->getMessage(),
             ]);
 
-            return back()->with('error', "❌ Force Approve ล้มเหลว: {$e->getMessage()}");
+            return back()->with('error', AdminErrorText::from($e, 'Force Approve ล้มเหลว'));
         }
     }
 
@@ -646,7 +648,7 @@ class FortuneCelticCrossController extends Controller
                 'error' => $e->getMessage(),
             ]);
 
-            return back()->with('error', "❌ คืนสถานะล้มเหลว: {$e->getMessage()}");
+            return back()->with('error', AdminErrorText::from($e, 'คืนสถานะล้มเหลว'));
         }
     }
 
@@ -825,7 +827,7 @@ class FortuneCelticCrossController extends Controller
                 'error' => $e->getMessage(),
             ]);
 
-            return back()->with('error', "❌ เพิ่มเวลาล้มเหลว: {$e->getMessage()}");
+            return back()->with('error', AdminErrorText::from($e, 'เพิ่มเวลาล้มเหลว'));
         }
     }
 

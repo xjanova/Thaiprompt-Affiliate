@@ -30,6 +30,10 @@ class AppBannerApiTest extends TestCase
         Cache::flush();
         // แบนเนอร์เปิดตัวมาจาก data migration — CI โหลด schema dump ที่ข้ามมันไป ต้องใส่เอง
         $this->runDataMigration(self::LAUNCH_BANNERS_MIGRATION);
+        // ข้อความฟรี GP ทุกร้าน → ฟรีเดือนแรกของร้านใหม่
+        $this->runDataMigration('2026_12_23_191200_start_new_shop_gp_free_rule.php');
+        // ชื่อตลาดเปลี่ยนทีหลัง (2026-12-25)
+        $this->runDataMigration('2026_12_25_220000_rename_fresh_market_and_split_shop_lessons.php');
     }
 
     public function test_launch_banners_are_seeded_once_with_absolute_images(): void
@@ -42,7 +46,7 @@ class AppBannerApiTest extends TestCase
             ->assertJsonPath('meta.placement', 'home')
             ->json('data');
 
-        $launch = collect($home)->firstWhere('title', 'เปิดตัวตลาดสดไทยพร้อม');
+        $launch = collect($home)->firstWhere('title', 'เปิดตัวตลาดไทยพร้อม');
         $this->assertNotNull($launch);
         $this->assertSame('ผัดกะเพราร้อนๆ ส่งถึงมือ สั่งเลย', $launch['subtitle']);
         $this->assertSame('screen', $launch['cta_type']);
@@ -53,7 +57,8 @@ class AppBannerApiTest extends TestCase
         $this->assertIsInt($launch['sort']);
 
         $merchant = $this->getJson('/api/v1/banners?placement=merchant')->assertOk()->json('data');
-        $this->assertSame('เปิดร้านฟรี ไม่มีค่า GP ช่วงเปิดตัว', $merchant[0]['title']);
+        $this->assertSame('เปิดร้านใหม่ ฟรีค่า GP เดือนแรก', $merchant[0]['title']);
+        $this->assertSame('รถเข็น ตลาดนัด ร้านเล็กก็ขายได้ จากนั้น 10%', $merchant[0]['subtitle']);
         $this->assertSame('url', $merchant[0]['cta_type']);
         $this->assertMatchesRegularExpression('#^https?://.+/taladsod/start/seller$#', $merchant[0]['cta_url']);
 
@@ -175,7 +180,7 @@ class AppBannerApiTest extends TestCase
 
         $data = $this->getJson('/api/v1/mobile/banners?position=home')->assertOk()->json('data');
 
-        $launch = collect($data)->firstWhere('title', 'เปิดตัวตลาดสดไทยพร้อม');
+        $launch = collect($data)->firstWhere('title', 'เปิดตัวตลาดไทยพร้อม');
         $this->assertNotNull($launch);
         $this->assertSame('/taladsod', $launch['link']);
         $this->assertSame('internal', $launch['linkType']);

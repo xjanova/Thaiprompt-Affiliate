@@ -1,8 +1,8 @@
 /**
- * สินค้าของร้านตลาดสด — GET /fresh-market/seller/listings
+ * สินค้าของร้านตลาดไทยพร้อม — GET /fresh-market/seller/listings
  *
  * - เปิด/ปิดขายด้วยสวิตช์ (เปลี่ยนทันทีบนจอ ล้มเหลว = คืนค่าเดิม + แจ้งเหตุผล)
- * - แก้ราคาเร็วๆ ในแผ่นล่าง · แตะการ์ด = แก้ข้อมูลทั้งหมด รูป กลุ่มตัวเลือก และลบสินค้า
+ * - แก้ราคาร้านเร็วๆ ในแผ่นล่าง (เห็นราคาที่ลูกค้าจ่ายจาก server ก่อนบันทึก) · แตะการ์ด = แก้ข้อมูลทั้งหมด รูป กลุ่มตัวเลือก และลบสินค้า
  * - ลงขายสินค้าใหม่ → หน้าลงขายในแอป (merchant/taladsod/listing/new)
  *
  * หน้าตา: กริดสองคอลัมน์ รูปสินค้าเด่น + ป้ายสถานะบนรูป · ราคาทอง · แถวเปิดขาย · ปุ่มแก้ราคา
@@ -42,12 +42,15 @@ import {
   Pill,
   PriceText,
   Screen,
+  formatBaht,
   resultHaptic,
   tapHaptic,
 } from '@/components/ui';
 import { FormSheet, Field } from '@/components/shop';
 import { FM_LISTING_FILTERS, FM_LISTING_STATUS } from '@/components/merchant';
+import { PricePreviewBox } from '@/components/merchant/PricePreviewBox';
 import { SkeletonBlock } from '@/components/merchant/SkeletonBlock';
+import { GP_MARKUP_TEXT } from '@/services/api/gpState';
 import { DARK_THEME, useTheme, radii, spacing, toneColors, typography } from '@/theme';
 
 /** ระยะห่างระหว่างคอลัมน์ของกริด */
@@ -190,6 +193,12 @@ export default function TaladsodListingsScreen() {
       setPriceTarget(null);
       return;
     }
+    // มีราคาก่อนลด (ราคาขีดฆ่า) อยู่ → ราคาร้านใหม่ต้องต่ำกว่า (server ตรวจซ้ำอีกชั้น)
+    const compare = priceTarget.compare_at_price;
+    if (compare !== null && compare > 0 && price >= compare) {
+      setPriceError(`ราคาร้านต้องต่ำกว่าราคาก่อนลด ${formatBaht(compare)} — ถ้าจะขึ้นราคา ให้แก้หรือลบราคาก่อนลดในหน้าแก้สินค้าก่อน`);
+      return;
+    }
     setPriceBusy(true);
     const res = await updateFmListing(priceTarget.id, { price });
     if (!mountedRef.current) return;
@@ -323,9 +332,9 @@ export default function TaladsodListingsScreen() {
   if (notSeller) {
     return (
       <Screen title="สินค้าของร้าน" scroll={false} contentStyle={styles.pad}>
-        <EmptyState art="cart" title="ยังไม่มีร้านในตลาดสด" message="สมัครเปิดร้านในแอปไม่กี่นาที แล้วลงขายสินค้าได้เลย" />
+        <EmptyState art="cart" title="ยังไม่มีร้านในตลาดไทยพร้อม" message="สมัครเปิดร้านในแอปไม่กี่นาที แล้วลงขายสินค้าได้เลย" />
         <Button3D
-          title="สมัครเปิดร้านในตลาดสด"
+          title="สมัครเปิดร้านในตลาดไทยพร้อม"
           icon="basket"
           variant="primary"
           fullWidth
@@ -408,7 +417,7 @@ export default function TaladsodListingsScreen() {
         onClose={() => setPriceTarget(null)}
       >
         <Field
-          label="ราคาขาย (บาท)"
+          label="ราคาร้าน (บาท)"
           value={priceText}
           onChangeText={(t) => {
             setPriceText(t.replace(/[^0-9.]/g, '').slice(0, 10));
@@ -417,8 +426,23 @@ export default function TaladsodListingsScreen() {
           keyboardType="decimal-pad"
           placeholder="เช่น 50"
           error={priceError}
-          hint={priceTarget && priceTarget.option_groups.length > 0 ? 'ราคาตัวเลือก (+฿) คิดเพิ่มจากราคานี้' : undefined}
+          hint={
+            [
+              GP_MARKUP_TEXT,
+              priceTarget && priceTarget.compare_at_price !== null && priceTarget.compare_at_price > 0
+                ? `ราคาก่อนลด ${formatBaht(priceTarget.compare_at_price)} — ราคาร้านต้องต่ำกว่านี้`
+                : null,
+              priceTarget && priceTarget.option_groups.length > 0 ? 'ราคาตัวเลือก (+฿) คิดเพิ่มจากราคานี้' : null,
+            ]
+              .filter(Boolean)
+              .join('\n')
+          }
           autoFocus
+        />
+        <PricePreviewBox
+          price={priceTarget ? parseBaht(priceText) : null}
+          unitLabel={priceTarget?.unit?.trim() || 'ชิ้น'}
+          style={styles.preview}
         />
       </FormSheet>
     </Screen>
@@ -434,6 +458,9 @@ const styles = StyleSheet.create({
   },
   notSellerCta: {
     marginBottom: spacing.xxl,
+  },
+  preview: {
+    marginTop: spacing.md,
   },
   list: {
     paddingHorizontal: spacing.screen,

@@ -8,8 +8,10 @@ use App\Models\Cart;
 use App\Models\CartItem;
 use App\Models\Order;
 use App\Models\OrderItem;
+use App\Models\PaymentTransaction;
 use App\Models\Product;
 use App\Models\ShippingAddress;
+use App\Models\ShopCheckoutIdempotencyKey;
 use App\Models\User;
 use App\Models\Wallet;
 use App\Models\WalletTransaction;
@@ -18,6 +20,8 @@ use App\Services\Pricing\PricingEngine;
 use App\Services\Rider\RiderSocialService;
 use App\Services\WalletService;
 use App\Support\Shop\PaymentMethod;
+use App\Support\TransactionGuard;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -28,10 +32,10 @@ use Illuminate\Support\Str;
  *
  * ลำดับ:
  *  1. ล็อกกันกดซ้ำ (ต่อผู้ใช้) + Idempotency-Key (ส่งซ้ำได้ผลเดิม 10 นาที)
- *  2. ใน transaction เดียว: ล็อกตะกร้า → ล็อกสินค้า → ตรวจสินค้า/สต็อก/ที่อยู่/ไรเดอร์/COD/คูปอง
+ *  2. ใน transaction เดียว: ล็อกตะกร้า → ล็อกสินค้า → ตรวจสินค้า/สต็อก/ที่อยู่/ไรเดอร์/คูปอง
  *     → สร้างออเดอร์แยกตามร้าน (order_items ใช้ PricingEngine::itemSnapshot = GP ณ เวลาซื้อ)
  *     → wallet: ตัดสต็อก + หักเงิน (WalletService::deductForService, ล็อกวอลเลต) + ตั้งจ่ายแล้ว
- *     → cod: ตัดสต็อก (จองของให้ร้านส่ง) สถานะรอร้านยืนยัน
+ *     → cod: 🚫 ปฏิเสธตั้งแต่ต้น (2026-12-17 ยกเลิกเก็บเงินปลายทาง — ต้องเติมเงินเข้ากระเป๋าก่อน)
  *     → promptpay: ยังไม่ตัดสต็อก (ตัดตอนระบบยืนยันเงินเข้า) สถานะรอชำระ
  *     → บันทึกการใช้คูปอง → ล้างตะกร้า
  *  3. หลัง commit: promptpay สร้าง QR ผ่าน PaymentService (ระบบ SMS Checker ยืนยันเงินเข้าเอง) · แจ้งร้าน/ผู้ซื้อ
@@ -68,29 +72,50 @@ class ShopCheckoutService
      */
     public function checkout(User $user, array $input, ?string $idempotencyKey = null, ?callable $lineSource = null): array
     {
-        $this->source = ($input['source'] ?? null) === 'web' ? 'web' : 'mobile_app';
+        $this->source = in_array($input['source'] ?? null, ['web', 'pos'], true) ? $input['source'] : 'mobile_app';
 
         $paymentMethod = PaymentMethod::normalize((string) ($input['payment_method'] ?? ''));
-        if (! in_array($paymentMethod, PaymentMethod::APP_CHECKOUT_VALUES, true)) {
+
+        // 🚫 (2026-12-17) ไม่มีเก็บเงินปลายทางอีกแล้ว ไม่ว่าแอดมินตั้งค่าไว้อย่างไร — ผู้ซื้อต้องเติมเงินเข้ากระเป๋าก่อน
+        if ($paymentMethod === PaymentMethod::COD) {
+            throw ShopException::make(ShopException::COD_NOT_AVAILABLE, PaymentMethod::COD_DISABLED_MESSAGE, 422);
+        }
+
+        // 💳 บัตร/โอนธนาคาร: เฉพาะหน้าเว็บ (แอปไม่มีหน้าจ่ายของวิธีเหล่านี้)
+        $allowedMethods = $this->source === 'web'
+            ? [...PaymentMethod::APP_CHECKOUT_VALUES, ...PaymentMethod::WEB_CHECKOUT_VALUES]
+            : PaymentMethod::APP_CHECKOUT_VALUES;
+        if (! in_array($paymentMethod, $allowedMethods, true)) {
             throw ShopException::make(ShopException::PAYMENT_METHOD_UNAVAILABLE, 'วิธีชำระเงินนี้ยังไม่รองรับในแอป', 422);
         }
 
-        $deliveryMethod = ($input['delivery_method'] ?? 'parcel') === 'rider' ? 'rider' : 'parcel';
+        $deliveryMethod = Order::normalizeDeliveryMethod($input['delivery_method'] ?? null);
         $input['preferred_rider_id'] = $this->preferredRiderFor($user, $input, $deliveryMethod); // ไรเดอร์รอบ 2: ล็อกเรียกไรเดอร์
 
-        // ไรเดอร์รอบ 2: ส่งด้วยไรเดอร์ต้องจ่ายก่อน (เงินพักไว้จนส่งมอบ) เว้นแต่แอดมินเปิด rider.allow_cod
-        if ($paymentMethod === PaymentMethod::COD && $deliveryMethod === 'rider'
-            && ! app(\App\Services\DeliveryFeeCalculator::class)->boolSetting('rider.allow_cod')) {
-            throw ShopException::make(ShopException::COD_NOT_AVAILABLE, 'ส่งด้วยไรเดอร์ต้องชำระก่อน เงินพักไว้ปลอดภัยจนคุณได้รับของ', 422);
-        }
-
-        $idemKey = $this->idempotencyCacheKey($user, $idempotencyKey);
+        // 🔁 (2026-11-28) Idempotency-Key: cache = ทางลัด · ตาราง shop_checkout_idempotency_keys = ตัวจริง
+        //    (แถวถูกเขียนใน transaction เดียวกับออเดอร์ — cache หาย/หมดอายุ ส่งซ้ำก็ได้ออเดอร์เดิม ไม่ตัดเงินซ้ำ)
+        $keyHash = $this->idempotencyHash($idempotencyKey);
+        $idemKey = $keyHash !== null ? 'shop:checkout:idem:'.$user->id.':'.$keyHash : null;
         if ($idemKey !== null && ($cached = Cache::get($idemKey)) !== null) {
             return $cached;
+        }
+        // ก่อนได้ล็อก: ตอบเฉพาะผลที่บันทึกครบแล้ว (คำขอแรกอาจยังสร้าง QR อยู่ — ประกอบใหม่ตอนนี้จะได้ผลไม่ครบ)
+        if ($keyHash !== null && ($replay = $this->replayFromDatabase($user, $keyHash, false)) !== null) {
+            return $replay;
         }
 
         if ($paymentMethod === PaymentMethod::PROMPTPAY && ! $this->isPromptPayAvailable()) {
             throw ShopException::make(ShopException::PAYMENT_METHOD_UNAVAILABLE, 'ชำระด้วยพร้อมเพย์ยังไม่พร้อมใช้งาน กรุณาเลือกวิธีอื่น', 422);
+        }
+
+        // 🪙 (2026-10-13) เหรียญ TPIX: ต้องเปิดรับ + รู้ราคาจริงก่อนสร้างออเดอร์ (ไม่งั้นได้ออเดอร์ที่ออกยอดเหรียญไม่ได้)
+        if ($paymentMethod === PaymentMethod::TPIX) {
+            if (! app(\App\Services\TpixPay\TpixPaySettings::class)->paymentsEnabled()) {
+                throw ShopException::make(ShopException::PAYMENT_METHOD_UNAVAILABLE, 'ยังไม่เปิดรับชำระด้วยเหรียญ TPIX กรุณาเลือกวิธีอื่น', 422);
+            }
+            if (app(\App\Services\TpixPay\TpixPriceService::class)->spot() === null) {
+                throw ShopException::make(ShopException::PAYMENT_METHOD_UNAVAILABLE, 'ยังดึงราคา TPIX จริงไม่ได้ในขณะนี้ กรุณาลองใหม่อีกครั้งหรือเลือกวิธีอื่น', 422);
+            }
         }
 
         $lock = Cache::lock('shop:checkout:user:'.$user->id, 30);
@@ -99,12 +124,45 @@ class ShopCheckoutService
         }
 
         try {
-            $orders = DB::transaction(fn () => $this->createOrders($user, $input, $paymentMethod, $deliveryMethod, $lineSource));
+            // ตรวจซ้ำหลังได้ล็อก — คำขอแรกอาจเพิ่ง commit ระหว่างที่คำขอนี้รอ
+            if ($keyHash !== null && ($replay = $this->replayFromDatabase($user, $keyHash)) !== null) {
+                return $replay;
+            }
+
+            $checkoutGroup = (string) Str::uuid();
+
+            try {
+                $orders = DB::transaction(function () use ($user, $input, $paymentMethod, $deliveryMethod, $lineSource, $keyHash, $checkoutGroup) {
+                    // จองคีย์เป็นอย่างแรกใน transaction: คำขอซ้ำที่หลุดล็อกมาจะรอ unique index จนคำขอแรก commit แล้วชน
+                    // (ล้มทีหลัง = rollback แถวนี้ไปด้วย ลองใหม่ด้วยคีย์เดิมได้)
+                    if ($keyHash !== null) {
+                        ShopCheckoutIdempotencyKey::create([
+                            'user_id' => $user->id,
+                            'key_hash' => $keyHash,
+                            'checkout_group' => $checkoutGroup,
+                        ]);
+                    }
+
+                    return $this->createOrders($user, $input, $paymentMethod, $deliveryMethod, $checkoutGroup, $lineSource);
+                }, TransactionGuard::ATTEMPTS);
+            } catch (UniqueConstraintViolationException $e) {
+                // คีย์นี้ถูกใช้สร้างออเดอร์ไปแล้ว → ตอบผลเดิม
+                $replay = $keyHash !== null ? $this->replayFromDatabase($user, $keyHash) : null;
+                if ($replay === null) {
+                    throw $e;
+                }
+
+                return $replay;
+            }
 
             $payments = [];
             if ($paymentMethod === PaymentMethod::PROMPTPAY) {
                 foreach ($orders as $order) {
                     $payments[] = $this->startPromptPay($order);
+                }
+            } elseif ($paymentMethod === PaymentMethod::TPIX) {
+                foreach ($orders as $order) {
+                    $payments[] = $this->startTpix($order);
                 }
             }
 
@@ -116,6 +174,7 @@ class ShopCheckoutService
 
             if ($idemKey !== null) {
                 Cache::put($idemKey, $result, self::IDEMPOTENCY_TTL);
+                $this->rememberResponse($user, (string) $keyHash, $result);
             }
 
             return $result;
@@ -125,11 +184,26 @@ class ShopCheckoutService
     }
 
     /**
+     * ยอดต่ำสุด/สูงสุดต่อออเดอร์ของวิธีชำระที่ออกบิลให้จ่ายทีหลัง (null = ไม่จำกัด / ตรวจที่จุดอื่น)
+     *
+     * @return array{0: float|int|null, 1: float|int|null}
+     */
+    private function paymentAmountLimits(string $paymentMethod): array
+    {
+        return match ($paymentMethod) {
+            PaymentMethod::CREDIT_CARD => [\App\Services\Payment\OrderStripeService::MIN_ORDER_BAHT, null],
+            PaymentMethod::PROMPTPAY, PaymentMethod::BANK_TRANSFER, PaymentMethod::PAYSOLUTIONS => app(\App\Services\Payment\PaymentService::class)
+                ->getProvider(PaymentMethod::providerKey($paymentMethod))->amountLimits(),
+            default => [null, null],
+        };
+    }
+
+    /**
      * สร้างออเดอร์ทั้งหมด (อยู่ใน transaction ของผู้เรียก)
      *
      * @return array<int, Order>
      */
-    private function createOrders(User $user, array $input, string $paymentMethod, string $deliveryMethod, ?callable $lineSource = null): array
+    private function createOrders(User $user, array $input, string $paymentMethod, string $deliveryMethod, string $checkoutGroup, ?callable $lineSource = null): array
     {
         // 1) ล็อกตะกร้า + รายการ + สินค้า (กดสั่งพร้อมกัน 2 ครั้ง → ครั้งที่สองเห็นตะกร้าว่าง)
         if ($lineSource !== null) {
@@ -163,10 +237,12 @@ class ShopCheckoutService
             $this->carts->assertStock($product, (int) $qtyByProduct[$item->product_id]);
         }
 
-        // 3) ที่อยู่จัดส่ง (บังคับเมื่อมีสินค้าที่ต้องส่ง)
+        // 3) ที่อยู่จัดส่ง (บังคับเมื่อมีสินค้าที่ต้องส่ง · 🏪 รับที่ร้าน = ไม่ต้องมีที่อยู่ ไม่บันทึกที่อยู่ลงออเดอร์)
         $hasPhysical = $lines->contains(fn (CartItem $item) => ! $item->product->is_virtual);
         $address = null;
-        if (! empty($input['address_id'])) {
+        if ($deliveryMethod === Order::DELIVERY_PICKUP) {
+            // ไม่ใช้ที่อยู่ — ไม่สร้างที่อยู่สำรองจากโปรไฟล์ด้วย
+        } elseif (! empty($input['address_id'])) {
             $address = ShippingAddress::where('user_id', $user->id)->find((int) $input['address_id']);
             if (! $address) {
                 throw ShopException::make(ShopException::ADDRESS_NOT_FOUND, 'ไม่พบที่อยู่จัดส่งนี้', 404);
@@ -175,7 +251,7 @@ class ShopCheckoutService
             // แอปรุ่นก่อนไม่ส่ง address_id (ใช้ที่อยู่ในโปรไฟล์) → ใช้ที่อยู่หลักของผู้ใช้ / สร้างจากโปรไฟล์
             $address = $this->fallbackAddress($user);
         }
-        if ($hasPhysical && ! $address) {
+        if ($hasPhysical && ! $address && $deliveryMethod !== Order::DELIVERY_PICKUP) {
             throw ShopException::make(ShopException::ADDRESS_REQUIRED, 'กรุณาเลือกที่อยู่จัดส่ง', 422);
         }
         if ($deliveryMethod === 'rider' && $hasPhysical && ! $address->hasLocation()) {
@@ -185,9 +261,33 @@ class ShopCheckoutService
         }
 
         // 4) แบ่งตามร้าน + ค่าส่ง
-        $groups = $this->carts->buildGroups($lines, $address, $deliveryMethod);
+        $groups = $this->carts->buildGroups($lines, $address, $deliveryMethod, $user);
+
+        // 🕘 (2026-11-19) ร้านพัก/นอกเวลาเปิด → สั่งไม่ได้ (บอกชื่อร้าน + เวลาเปิดครั้งถัดไป)
+        $storeIds = collect($groups)->pluck('store_id')->filter()->unique()->all();
+        $storesById = $storeIds ? \App\Models\VendorStore::whereIn('id', $storeIds)->get()->keyBy('id') : collect();
 
         foreach ($groups as $group) {
+            $groupStore = $storesById->get($group['store_id'] ?? null);
+            // 🚫 (2026-12-23) ซื้อของร้านตัวเองไม่ได้ (กติกาเดียวกับตลาดไทยพร้อม) — ไม่งั้นย้ายเงินในกระเป๋าเป็น "ยอดขายร้าน"
+            //    เพื่อเลี่ยงภาษีตอนถอน และปั้นยอดขายร้านได้
+            if (in_array((int) $user->id, [(int) ($group['seller_id'] ?? 0), (int) ($groupStore?->user_id ?? 0)], true)) {
+                throw ShopException::make(ShopException::SELF_PURCHASE, "ร้าน {$group['store_name']} เป็นร้านของคุณเอง สั่งซื้อไม่ได้ กรุณานำสินค้าออกจากตะกร้า", 403, ['store_id' => $group['store_id']]);
+            }
+            // 🚩 (2026-12-19) ผู้ซื้อ/ร้านถูกแบนบทบาท หรือบล็อกกันอยู่ → สั่งไม่ได้
+            if ($groupStore && ($partyReason = app(\App\Services\Moderation\PartyModerationService::class)->orderBlockReason((int) $user->id, (int) $groupStore->user_id))) {
+                throw ShopException::make('PARTY_BLOCKED', "ร้าน {$group['store_name']}: {$partyReason}", 403, ['store_id' => $group['store_id']]);
+            }
+
+            if ($groupStore && ($reason = $groupStore->orderBlockReason())) {
+                throw ShopException::make(
+                    ShopException::STORE_CLOSED,
+                    "ร้าน {$group['store_name']}: {$reason}",
+                    422,
+                    ['store_id' => $group['store_id']]
+                );
+            }
+
             if ($deliveryMethod === 'rider' && $group['has_physical'] && ! $group['rider']['available']) {
                 throw ShopException::make(
                     ShopException::RIDER_NOT_AVAILABLE,
@@ -197,15 +297,32 @@ class ShopCheckoutService
                 );
             }
 
-            if ($paymentMethod === PaymentMethod::COD && ! ($deliveryMethod === 'rider' && $group['cod']['available'])) {
+            // 🏪 รับที่ร้าน: ทุกร้านในตะกร้าต้องเปิดให้รับที่ร้าน (ไม่งั้นผู้ซื้อต้องเลือกวิธีอื่น)
+            if ($deliveryMethod === Order::DELIVERY_PICKUP && $group['has_physical'] && empty($group['pickup']['available'])) {
                 throw ShopException::make(
-                    ShopException::COD_NOT_AVAILABLE,
-                    $deliveryMethod === 'rider'
-                        ? "ร้าน {$group['store_name']}: ".($group['cod']['reason'] ?? 'เก็บเงินปลายทางไม่ได้')
-                        : 'เก็บเงินปลายทางใช้ได้เมื่อเลือกส่งด้วยไรเดอร์เท่านั้น',
+                    ShopException::STORE_PICKUP_NOT_AVAILABLE,
+                    "ร้าน {$group['store_name']}: ".($group['pickup']['reason'] ?? 'รับสินค้าที่ร้านไม่ได้'),
                     422,
                     ['store_id' => $group['store_id']]
                 );
+            }
+        }
+
+        // 💛 (2026-12-20) ลูกค้าล็อกไรเดอร์คนโปรด: ล็อกได้ทีละร้าน และไรเดอร์ต้องว่างกับร้านนั้นตอนนี้
+        //    (ออนไลน์ ไม่ติดงาน ไม่ถูกร้านแบน/ไม่บล็อกกัน อยู่ในระยะส่งของร้าน) — ไม่ผ่าน = 422 ยังไม่สร้างออเดอร์ ไม่ตัดเงิน
+        if (! empty($input['preferred_rider_id'])) {
+            $lockGroups = array_values(array_filter($groups, fn ($g) => ! empty($g['has_physical'])));
+            if (count($lockGroups) !== 1) {
+                throw ShopException::make(RiderSocialService::LOCK_NOT_ALLOWED, 'ล็อกไรเดอร์คนโปรดได้เมื่อสั่งจากร้านเดียวต่อครั้ง กรุณาแยกสั่งทีละร้าน', 422);
+            }
+
+            $lockStore = $storesById->get($lockGroups[0]['store_id'] ?? null);
+            if ($lockStore) {
+                try {
+                    app(\App\Services\Rider\CustomerRiderLockService::class)->assertLockableNow($user, (int) $input['preferred_rider_id'], $lockStore);
+                } catch (RiderSocialException $e) {
+                    throw ShopException::make($e->errorCode, $e->getMessage(), $e->httpStatus, $e->data);
+                }
             }
         }
 
@@ -216,7 +333,6 @@ class ShopCheckoutService
             $coupon = $this->coupons->evaluate($couponModel, $groups);
             // ไรเดอร์รอบ 2 (C1): คูปองร้านลดรายได้ร้าน → จำกัดค่าส่งที่ร้านออก/โบนัสใหม่ (ค่าที่ล็อกบนออเดอร์ = ที่จำกัดแล้ว)
             $groups = $this->carts->applyCouponToRiderCosts($groups, $coupon);
-            $this->assertCodStillAvailable($groups, $paymentMethod);
         }
 
         // 6) ยอดรวมแต่ละร้าน
@@ -226,18 +342,80 @@ class ShopCheckoutService
             $isCouponGroup = $coupon !== null && $coupon['group_key'] === $group['key'];
             $productDiscount = $isCouponGroup ? (float) $coupon['product_discount'] : 0.0;
             $shippingDiscount = $isCouponGroup ? min((float) $coupon['shipping_discount'], (float) $group['shipping_fee']) : 0.0;
+            // 🧾 VAT (เจ้าของสั่ง 2026-12-25): ร้านจด VAT รวมในราคาและค่าส่งแล้ว ไม่บวกเพิ่ม · ร้านไม่จด VAT = 0
+            //    สูตรเดียวกับ ShopCartService::quoteLines
             $total = round(max(0.0, $group['subtotal'] + $group['shipping_fee'] - $productDiscount - $shippingDiscount), 2);
+            $vat = $this->carts->vatIncludedIn($group, $isCouponGroup ? $coupon['line_discounts'] : [], $shippingDiscount);
 
             $plans[] = [
                 'group' => $group,
                 'product_discount' => round($productDiscount, 2),
                 'shipping_discount' => round($shippingDiscount, 2),
+                'vat' => $vat,
                 'total' => $total,
                 'line_discounts' => $isCouponGroup ? $coupon['line_discounts'] : [],
             ];
             $grandTotal += $total;
         }
         $grandTotal = round($grandTotal, 2);
+
+        // 💳 บัตร/โอนธนาคาร/พร้อมเพย์จ่ายแยกทีละร้าน: ร้านไหนยอดต่ำ/สูงกว่าที่ช่องทางนั้นรับ = จ่ายไม่ได้ → บอกก่อนสร้างออเดอร์
+        [$min, $max] = $this->paymentAmountLimits($paymentMethod);
+        foreach ($plans as $plan) {
+            $total = (float) $plan['total'];
+            $problem = match (true) {
+                $min !== null && $total < $min => 'ต่ำกว่าขั้นต่ำของการชำระด้วย'.PaymentMethod::labelTh($paymentMethod)." ({$min} บาท)",
+                $max !== null && $total > $max => 'เกินยอดสูงสุดของการชำระด้วย'.PaymentMethod::labelTh($paymentMethod)." ({$max} บาท)",
+                default => null,
+            };
+            if ($problem !== null) {
+                throw ShopException::make(
+                    ShopException::PAYMENT_METHOD_UNAVAILABLE,
+                    "ร้าน {$plan['group']['store_name']}: ยอด ฿".number_format($total, 2)." {$problem} กรุณาเลือกวิธีชำระอื่น",
+                    422
+                );
+            }
+        }
+
+        // 💰 (2026-11-13) ยอดที่ผู้ซื้อเห็นตอนกดยืนยัน (แอปส่ง expected_total) — คิดได้มากกว่านั้น = ไม่สั่ง ไม่ตัดเงิน
+        //    เดิมเปิดหน้าชำระค้างข้ามชั่วโมงเร่งด่วน / ร้านปิดส่งฟรี / ร้านแก้ราคา แล้วกดยืนยัน = กระเป๋าถูกตัดยอดใหม่ที่ไม่เคยเห็น
+        //    ถูกลงไม่ขวาง (ผู้ซื้อได้ประโยชน์) · ไม่ส่งมา (แอปรุ่นเก่า/เว็บ) = ไม่ตรวจ
+        if (isset($input['expected_total']) && is_numeric($input['expected_total'])) {
+            $expected = round(max(0.0, (float) $input['expected_total']), 2);
+            if ($grandTotal > $expected + 0.004) {
+                throw ShopException::make(
+                    ShopException::PRICE_CHANGED,
+                    'ยอดชำระเปลี่ยนเป็น ฿'.number_format($grandTotal, 2).' (ยอดที่ยืนยันไว้ ฿'.number_format($expected, 2).')',
+                    409,
+                    ['total' => $grandTotal, 'expected_total' => $expected]
+                );
+            }
+        }
+
+        // 🔴 ไลฟ์สด (2026-12-17): จองโควตาราคาไลฟ์ (ล็อกแถว + ตรวจซ้ำ) — ราคาไลฟ์ใช้ไม่ได้แล้ว = ไม่สั่ง ไม่ตัดเงิน
+        //    ล้มทีหลัง = transaction rollback โควตากลับเอง
+        $liveMap = app(\App\Services\Live\LiveOfferService::class)->reserve($groups, $user);
+        foreach ($plans as $i => $plan) {
+            $plans[$i]['live'] = $liveMap;
+        }
+
+        // 🪙 TPIX: เพดานต่อรายการ/ต่อวัน ตรวจก่อนสร้างออเดอร์ (ออเดอร์แยกตามร้าน = ใบเสนอยอดละร้าน)
+        if ($paymentMethod === PaymentMethod::TPIX) {
+            // สินค้า Lazada ต้องใช้เงินบาทซื้อจาก Lazada มาส่ง → จ่ายด้วย TPIX ไม่ได้ (เจ้าของสั่ง 2026-10-13)
+            if ($lines->contains(fn (CartItem $item) => \App\Services\TpixPay\TpixPriceService::isExternalProduct($item->product))) {
+                throw ShopException::make(ShopException::PAYMENT_METHOD_UNAVAILABLE, 'สินค้าจาก Lazada ชำระด้วยเหรียญ TPIX ไม่ได้ กรุณาเลือกวิธีชำระอื่น', 422);
+            }
+
+            $tpix = app(\App\Services\TpixPay\TpixPaymentService::class);
+            try {
+                foreach ($plans as $plan) {
+                    $tpix->assertWithinLimits(0, (float) $plan['total']);
+                }
+                $tpix->assertWithinLimits((int) $user->id, $grandTotal);
+            } catch (\App\Services\TpixPay\TpixPayException $e) {
+                throw ShopException::make(ShopException::PAYMENT_METHOD_UNAVAILABLE, $e->getMessage(), 422);
+            }
+        }
 
         // 7) วอลเลต: ล็อกแล้วตรวจยอดก่อนสร้างอะไร
         $wallet = null;
@@ -259,8 +437,7 @@ class ShopCheckoutService
             }
         }
 
-        // 8) สร้างออเดอร์ทีละร้าน
-        $checkoutGroup = (string) Str::uuid();
+        // 8) สร้างออเดอร์ทีละร้าน (checkout_group มาจากผู้เรียก — ผูกกับ Idempotency-Key ที่จองไว้)
         $orders = [];
 
         foreach ($plans as $plan) {
@@ -281,9 +458,6 @@ class ShopCheckoutService
                 $order->deductStockOnce(true);
                 $this->chargeWallet($wallet, $order);
                 $wallet = Wallet::whereKey($wallet->id)->lockForUpdate()->first();
-            } elseif ($paymentMethod === PaymentMethod::COD) {
-                // จองสต็อกให้ร้านส่งของ (ยกเลิก → คืนสต็อก)
-                $order->deductStockOnce(true);
             }
 
             $orders[] = $order;
@@ -369,15 +543,24 @@ class ShopCheckoutService
             // ไรเดอร์รอบ 2: ล็อกโบนัสไรเดอร์ที่ร้านจ่าย + ค่าส่งที่ร้านออกแทน (ส่งฟรี) ณ ตอนสั่ง — ค่าที่จำกัดเพดานแล้ว (C1)
             'rider_bonus_amount' => $group['delivery_method'] === 'rider' ? round((float) ($group['rider']['shop_bonus'] ?? 0), 2) : 0,
             'delivery_subsidy_amount' => $group['delivery_method'] === 'rider' ? round((float) ($group['rider']['shop_subsidy'] ?? 0), 2) : 0,
+            // 🧾 VAT ที่รวมอยู่ในราคาสินค้าและค่าส่งแล้ว (ร้านไม่จด VAT = 0) — ระบบแบ่งเงินส่งเข้ากระเป๋า vat
+            'tax_amount' => round((float) ($plan['vat'] ?? 0), 2),
+            'vat_percentage' => (float) $group['vat_rate'],
+            'vat_included' => (float) $group['vat_rate'] > 0,
             'total_amount' => round((float) $plan['total'], 2),
             'customer_notes' => $note !== null && trim($note) !== '' ? mb_substr(trim($note), 0, 500) : null,
             'cashback_amount' => 0,
             'cashback_processed' => false,
+            // 🏪 รับที่ร้าน: รหัส 6 หลักที่ผู้ซื้อยื่นให้ร้านตอนรับของ (เห็นเฉพาะผู้ซื้อ)
+            'pickup_code' => $group['delivery_method'] === Order::DELIVERY_PICKUP ? Order::newPickupCode() : null,
         ] + $this->deferredSettlementFields($group));
 
         $platformCommission = 0.0;
         $sellerEarning = 0.0;
         $officialSellerId = null;
+        $liveSessionId = null;
+        // 🏪 ช่องทางราคาของกลุ่ม (2026-12-19): รับที่ร้าน = ราคาร้าน GP 0 · ส่ง = ราคาออนไลน์ GP บวกบนราคาร้าน
+        $channel = (string) ($group['price_channel'] ?? PricingEngine::CHANNEL_ONLINE);
 
         foreach ($group['lines'] as $line) {
             /** @var Product $product */
@@ -386,16 +569,19 @@ class ShopCheckoutService
             $unitPrice = (float) $line['unit_price'];
             $lineDiscount = round((float) ($plan['line_discounts'][$line['line_key']] ?? 0), 2);
 
-            $snapshot = $this->pricing->itemSnapshot($product, $qty, $unitPrice);
+            $snapshot = $this->pricing->itemSnapshot($product, $qty, $unitPrice, $channel);
 
             if ($lineDiscount > 0) {
-                // ส่วนลดของร้าน → คิด GP และรายได้ร้านจากยอดหลังลด (ร้านเป็นผู้ออกส่วนลด)
+                // ส่วนลดของร้าน → คิด GP และรายได้ร้านจากยอดหลังลด (ร้านเป็นผู้ออกส่วนลด) · ช่องทางเดียวกับ snapshot
                 $netLine = round(max(0.0, $snapshot['subtotal'] - $lineDiscount), 2);
                 $pvPerUnit = (float) ($this->pricing->pvInfoForProduct($product)['pv'] ?? 0);
                 $breakdown = $this->pricing->breakdown(
                     $netLine,
                     1,
-                    $this->pricing->optionsForProduct($product, ['pv' => $pvPerUnit * $qty])
+                    $this->pricing->channelOptions(
+                        $this->pricing->optionsForProduct($product, ['pv' => $pvPerUnit * $qty]),
+                        $channel
+                    )
                 );
 
                 $snapshot['discount_amount'] = $lineDiscount;
@@ -420,7 +606,11 @@ class ShopCheckoutService
                 'product_image' => $product->main_image_url,
                 'product_attributes' => $line['cart_item']->getAttribute('attributes'),
                 'status' => 'pending',
+                // 🔴 ไลฟ์สด: บรรทัดที่ได้ราคาไลฟ์ (ยกเลิกออเดอร์ → คืนโควตา)
+                'live_session_product_id' => $plan['live']['items'][$line['line_key']] ?? null,
             ]));
+
+            $liveSessionId ??= $plan['live']['sessions'][$line['line_key']] ?? null;
 
             $platformCommission += (float) $snapshot['commission_amount'];
             $sellerEarning += (float) $snapshot['seller_earning'];
@@ -430,35 +620,14 @@ class ShopCheckoutService
             'platform_commission' => round($platformCommission, 2),
             'seller_earning' => round($sellerEarning, 2),
         ]);
+        if ($liveSessionId !== null) {
+            // 🔴 ไลฟ์สด: ออเดอร์นี้เกิดระหว่างไลฟ์ของร้าน (นับยอดขายต่อไลฟ์)
+            $order->forceFill(['live_session_id' => $liveSessionId]);
+        }
         $order->suppressStatusNotification = true;
         $order->save();
 
         return $order;
-    }
-
-    /**
-     * ไรเดอร์รอบ 2 (C1): ค่าส่งของผู้ซื้ออาจสูงขึ้นหลังจำกัดค่าส่งที่ร้านออก → ตรวจวงเงิน COD ซ้ำ
-     *
-     * @param  array<int, array<string, mixed>>  $groups
-     *
-     * @throws ShopException COD_NOT_AVAILABLE
-     */
-    private function assertCodStillAvailable(array $groups, string $paymentMethod): void
-    {
-        if ($paymentMethod !== PaymentMethod::COD) {
-            return;
-        }
-
-        foreach ($groups as $group) {
-            if (($group['delivery_method'] ?? null) === 'rider' && empty($group['cod']['available'])) {
-                throw ShopException::make(
-                    ShopException::COD_NOT_AVAILABLE,
-                    "ร้าน {$group['store_name']}: ".($group['cod']['reason'] ?? 'เก็บเงินปลายทางไม่ได้'),
-                    422,
-                    ['store_id' => $group['store_id']]
-                );
-            }
-        }
     }
 
     /**
@@ -580,6 +749,47 @@ class ShopCheckoutService
     }
 
     /**
+     * 🪙 ออกใบเสนอยอดเหรียญ TPIX ของออเดอร์ (หลัง commit) — ล้มเหลวไม่ทำให้ checkout ล้ม กดชำระใหม่ได้จากหน้าคำสั่งซื้อ
+     *
+     * @return array<string, mixed>
+     */
+    private function startTpix(Order $order): array
+    {
+        try {
+            $paymentService = app(PaymentService::class);
+            $transaction = $paymentService->createOrderPayment($order, PaymentMethod::TPIX, [
+                'metadata' => ['source' => $this->source, 'checkout_group' => $order->checkout_group],
+            ]);
+            $result = $paymentService->processPayment($transaction, []);
+
+            if (! ($result['success'] ?? false)) {
+                $message = (string) ($result['message'] ?? '');
+                Log::warning('Shop checkout: tpix quote failed', ['order_id' => $order->id, 'message' => $message]);
+
+                return [
+                    'order_id' => (int) $order->id,
+                    'payment_method' => PaymentMethod::TPIX,
+                    'status' => 'error',
+                    'message' => str_contains($message, 'TPIX')
+                        ? $message
+                        : 'ออกยอดชำระด้วย TPIX ไม่สำเร็จ กรุณากดชำระเงินอีกครั้งจากหน้าคำสั่งซื้อ',
+                ];
+            }
+
+            return ShopPresenter::payment($result['transaction'], $result['data'] ?? []);
+        } catch (\Throwable $e) {
+            Log::error('Shop checkout: tpix exception', ['order_id' => $order->id, 'error' => $e->getMessage()]);
+
+            return [
+                'order_id' => (int) $order->id,
+                'payment_method' => PaymentMethod::TPIX,
+                'status' => 'error',
+                'message' => 'ออกยอดชำระด้วย TPIX ไม่สำเร็จ กรุณากดชำระเงินอีกครั้งจากหน้าคำสั่งซื้อ',
+            ];
+        }
+    }
+
+    /**
      * @param  array<int, Order>  $orders
      * @param  array<int, array<string, mixed>>  $payments
      * @return array<string, mixed>
@@ -613,7 +823,7 @@ class ShopCheckoutService
         ];
 
         if ($paymentMethod === PaymentMethod::WALLET) {
-            $result['wallet_balance'] = round((float) (Wallet::where('user_id', $user->id)->value('balance') ?? 0), 2);
+            $result['wallet_balance'] = round((float) (Wallet::personal()->where('user_id', $user->id)->value('balance') ?? 0), 2);
         }
 
         return $result;
@@ -661,10 +871,16 @@ class ShopCheckoutService
             return;
         }
 
-        $order->forceFill(['preferred_rider_id' => $riderId])->saveQuietly();
+        $order->forceFill(['preferred_rider_id' => $riderId]);
+        // 💛 (2026-12-20) เก็บว่าใครล็อก + เมื่อไร (แอดมิน/ร้านเห็น)
+        app(\App\Services\Rider\CustomerRiderLockService::class)->stampCheckoutLock($order, (int) $order->user_id);
+        $order->saveQuietly();
     }
 
-    private function idempotencyCacheKey(User $user, ?string $key): ?string
+    /**
+     * sha256 ของ Idempotency-Key (null = ไม่ได้ส่ง/ว่าง/ยาวเกิน 100 → ไม่ใช้ idempotency)
+     */
+    private function idempotencyHash(?string $key): ?string
     {
         if ($key === null) {
             return null;
@@ -675,6 +891,103 @@ class ShopCheckoutService
             return null;
         }
 
-        return 'shop:checkout:idem:'.$user->id.':'.hash('sha256', $key);
+        return hash('sha256', $key);
+    }
+
+    /**
+     * ผลของการสั่งซื้อเดิมที่ใช้คีย์นี้ (จากตาราง) — null = คีย์นี้ยังไม่เคยสร้างออเดอร์
+     *
+     * มีผลตอบกลับที่บันทึกไว้ → คืนตามนั้น
+     * ไม่มี (เช่นโปรเซสตายหลัง commit ก่อนบันทึก) → ประกอบใหม่จากออเดอร์ของ checkout_group เดิม
+     *
+     * @return array<string, mixed>|null
+     *
+     * @throws ShopException ORDER_NOT_FOUND เมื่อคีย์ถูกใช้แล้วแต่ไม่พบออเดอร์ (ห้ามสร้างใหม่ทับ)
+     */
+    private function replayFromDatabase(User $user, string $keyHash, bool $allowRebuild = true): ?array
+    {
+        $row = ShopCheckoutIdempotencyKey::where('user_id', $user->id)->where('key_hash', $keyHash)->first();
+        if (! $row) {
+            return null;
+        }
+
+        if (($saved = $row->decodedResponse()) !== null) {
+            return $saved;
+        }
+
+        if (! $allowRebuild) {
+            return null;
+        }
+
+        $orders = Order::withTrashed()
+            ->where('user_id', $user->id)
+            ->where('checkout_group', $row->checkout_group)
+            ->orderBy('id')
+            ->get()
+            ->all();
+
+        if ($orders === []) {
+            throw ShopException::make(
+                ShopException::ORDER_NOT_FOUND,
+                'คำสั่งซื้อนี้ถูกส่งไปแล้ว กรุณาตรวจสอบที่หน้าคำสั่งซื้อของฉัน',
+                409
+            );
+        }
+
+        $paymentMethod = PaymentMethod::normalize((string) $orders[0]->payment_method);
+        $payments = [];
+        if (in_array($paymentMethod, [PaymentMethod::PROMPTPAY, PaymentMethod::TPIX], true)) {
+            foreach ($orders as $order) {
+                $payments[] = $this->existingPayment($order, $paymentMethod);
+            }
+        }
+
+        // ไม่บันทึกผลที่ประกอบใหม่ — ครั้งหน้าประกอบจากสถานะล่าสุดอีกรอบ (เช่น ผู้ซื้อกดชำระใหม่แล้ว)
+        return $this->presentResult($user, $orders, $paymentMethod, $payments);
+    }
+
+    /**
+     * รายการชำระที่ยังรอจ่ายของออเดอร์ (ใช้ตอบคำขอซ้ำ — ไม่สร้าง QR ใหม่)
+     *
+     * @return array<string, mixed>
+     */
+    private function existingPayment(Order $order, string $paymentMethod): array
+    {
+        $transaction = PaymentTransaction::where('type', 'order_payment')
+            ->where('order_id', $order->id)
+            ->whereIn('status', ['pending', 'processing', 'completed'])
+            ->latest('id')
+            ->first();
+
+        if ($transaction) {
+            return ShopPresenter::payment($transaction);
+        }
+
+        return [
+            'order_id' => (int) $order->id,
+            'payment_method' => $paymentMethod,
+            'status' => 'error',
+            'message' => 'ยังไม่มีรายการชำระเงิน กรุณากดชำระเงินอีกครั้งจากหน้าคำสั่งซื้อ',
+        ];
+    }
+
+    /**
+     * บันทึกผลตอบกลับลงแถวของคีย์ (หลัง commit) — บันทึกไม่ได้ไม่ทำให้การสั่งซื้อล้ม (ประกอบใหม่จากออเดอร์ได้)
+     *
+     * @param  array<string, mixed>  $result
+     */
+    private function rememberResponse(User $user, string $keyHash, array $result): void
+    {
+        try {
+            ShopCheckoutIdempotencyKey::where('user_id', $user->id)
+                ->where('key_hash', $keyHash)
+                ->whereNull('response')
+                ->update(['response' => json_encode($result, JSON_UNESCAPED_UNICODE | JSON_PRESERVE_ZERO_FRACTION)]);
+        } catch (\Throwable $e) {
+            Log::warning('Shop checkout: save idempotent response failed', [
+                'user_id' => $user->id,
+                'error' => $e->getMessage(),
+            ]);
+        }
     }
 }

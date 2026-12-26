@@ -2,17 +2,20 @@
 
 namespace App\Services\Seller;
 
+use App\Models\ClassroomCourse;
 use App\Models\Role;
+use App\Models\Setting;
 use App\Models\User;
 use App\Models\VendorPackage;
 use App\Models\VendorStore;
+use App\Services\Classroom\TrainingGate;
 use App\Services\NotificationService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 
 /**
- * 🏪 คำขอเปิดร้านค้า (SELLER-07) — ตรรกะเดียวใช้ร่วมกันระหว่างเว็บ (/user/seller-apply) และแอป (/api/v1/seller/application)
+ * 🏪 คำขอเปิดร้าน e-commerce (SELLER-07) — ตรรกะเดียวใช้ร่วมกันระหว่างเว็บ (/user/seller-apply) และแอป (/api/v1/seller/application)
  *
  * ขั้นตอน:
  *   1. สมาชิกยื่นคำขอ → สร้าง VendorStore status=pending, is_active=false
@@ -37,12 +40,31 @@ class SellerApplicationService
     /** สถานะที่ยื่นคำขอได้ */
     public const SUBMITTABLE_STATES = ['can_apply', 'rejected'];
 
+    /** คีย์ตั้งค่า: เปิด = อนุมัติคำขอเปิดร้านอัตโนมัติทันทีที่ยื่น · ปิด (ค่าเริ่มต้น) = รอแอดมินกดอนุมัติ */
+    public const SETTING_AUTO_APPROVE = 'seller.auto_approve_applications';
+
+    /**
+     * อนุมัติคำขอเปิดร้านอัตโนมัติอยู่หรือไม่ (ค่าเริ่มต้น: ปิด = รอแอดมิน)
+     */
+    public function autoApproveEnabled(): bool
+    {
+        return (bool) Setting::get(self::SETTING_AUTO_APPROVE, false);
+    }
+
+    /**
+     * ตั้งโหมดอนุมัติคำขอเปิดร้าน (true = อัตโนมัติ, false = รอแอดมิน)
+     */
+    public function setAutoApprove(bool $enabled): void
+    {
+        Setting::set(self::SETTING_AUTO_APPROVE, $enabled ? '1' : '0', 'boolean', 'seller');
+    }
+
     /**
      * ร้านล่าสุดของผู้ใช้ (ใช้แสดงสถานะคำขอ)
      */
     public function latestStore(User $user): ?VendorStore
     {
-        return VendorStore::where('user_id', $user->id)->latest('id')->first();
+        return VendorStore::currentFor($user);
     }
 
     /**
@@ -135,15 +157,18 @@ class SellerApplicationService
             'company_name.required_if' => 'กรุณากรอกชื่อบริษัท',
             'tax_id.required_if' => 'กรุณากรอกเลขประจำตัวผู้เสียภาษี',
             'tax_id.digits' => 'เลขประจำตัวผู้เสียภาษีต้องเป็นตัวเลข 13 หลัก',
-            'accept_terms.accepted' => 'กรุณายอมรับเงื่อนไขการเปิดร้านค้า',
+            'accept_terms.accepted' => 'กรุณายอมรับเงื่อนไขการเปิดร้าน e-commerce',
         ];
     }
 
     /**
      * ยื่นคำขอเปิดร้าน (หรือยื่นใหม่หลังถูกปฏิเสธ) — ล็อกแถวร้านเดิมกันกดส่งซ้ำพร้อมกัน
      *
+     * เปิดโหมดอนุมัติอัตโนมัติ หรือผู้ยื่นผ่าน KYC แล้ว → อนุมัติต่อทันทีหลังบันทึกคำขอ (autoApproveIfEligible)
+     * ถ้าอนุมัติอัตโนมัติไม่ผ่าน (เช่น บทบาทเปลี่ยนเป็นผู้ขายไม่ได้ / บัญชีถูกระงับ) คำขอยังเป็น pending รอแอดมินตามเดิม
+     *
      * @param  array<string, mixed>  $validated  ค่าที่ผ่าน rules() แล้ว
-     * @return array{ok: bool, state?: string, store?: VendorStore, resubmitted?: bool}
+     * @return array{ok: bool, state?: string, store?: VendorStore, resubmitted?: bool, auto_approved?: bool, kyc_approved?: bool}
      *
      * @throws \Throwable เมื่อบันทึกไม่สำเร็จ (ผู้เรียก log + ตอบภาษาไทย)
      */
@@ -151,7 +176,7 @@ class SellerApplicationService
     {
         $result = DB::transaction(function () use ($user, $validated) {
             // ล็อกแถวร้านเดิมของผู้ใช้ กันกดส่งซ้ำ 2 ครั้งพร้อมกันแล้วได้ร้านซ้อน
-            $existing = VendorStore::where('user_id', $user->id)->latest('id')->lockForUpdate()->first();
+            $existing = VendorStore::currentQuery($user)->lockForUpdate()->first();
             $state = $this->stateFor($user, $existing);
 
             if (! in_array($state, self::SUBMITTABLE_STATES, true)) {
@@ -190,11 +215,72 @@ class SellerApplicationService
             return ['ok' => true, 'store' => $store, 'resubmitted' => false];
         });
 
-        if ($result['ok']) {
-            $this->notifyAdmins($user, $result['store']);
+        if (! $result['ok']) {
+            return $result;
         }
 
+        // ทำนอกทรานแซกชันของการยื่น เพื่อให้คำขอถูกบันทึกก่อนเสมอ แม้อนุมัติล้มก็ไม่หาย
+        $approval = $this->autoApproveIfEligible($result['store'], $user);
+        $result['auto_approved'] = $approval !== null;
+        if ($approval !== null) {
+            $result['store'] = $approval['store'];
+            $result['kyc_approved'] = $approval['kyc_approved'];
+        }
+
+        $this->notifyAdmins($user, $result['store'], $result['auto_approved']);
+
         return $result;
+    }
+
+    /**
+     * อนุมัติคำขอที่รออยู่ทันที ถ้าเข้าเงื่อนไข: เปิดโหมดอนุมัติอัตโนมัติ หรือเจ้าของร้านผ่าน KYC แล้ว
+     *
+     * ไม่โยน exception — ไม่เข้าเงื่อนไข / อนุมัติไม่ผ่าน = คำขอยัง pending รอแอดมิน
+     *
+     * @return array{ok: bool, code: string, message: string, kyc_approved: bool, store: VendorStore}|null null = ไม่ได้อนุมัติ
+     */
+    public function autoApproveIfEligible(VendorStore $store, User $owner): ?array
+    {
+        try {
+            if (! $store->isPendingApproval()
+                || ! ($this->autoApproveEnabled() || app(SellerPanelGate::class)->kycApproved($owner))) {
+                return null;
+            }
+
+            $approval = $this->approve($store, null);
+            if ($approval['ok']) {
+                return $approval;
+            }
+
+            Log::info('Seller application auto-approve skipped', ['store_id' => $store->id, 'code' => $approval['code']]);
+        } catch (\Throwable $e) {
+            Log::error('Seller application auto-approve failed', ['store_id' => $store->id, 'error' => $e->getMessage()]);
+        }
+
+        return null;
+    }
+
+    /**
+     * KYC เพิ่งผ่าน → ถ้ามีคำขอเปิดร้านค้างอยู่ให้อนุมัติทันที (เรียกจาก SellerStoreKycObserver หลัง commit)
+     *
+     * ไม่โยน exception — การอนุมัติร้านล้มต้องไม่กระทบผล KYC
+     */
+    public function approvePendingStoreAfterKyc(int $userId): void
+    {
+        try {
+            $owner = User::find($userId);
+            $store = $owner ? $this->latestStore($owner) : null;
+            if (! $store) {
+                return;
+            }
+
+            $approval = $this->autoApproveIfEligible($store, $owner);
+            if ($approval !== null) {
+                $this->notifyAdmins($owner, $approval['store'], true);
+            }
+        } catch (\Throwable $e) {
+            Log::error('Seller application approval after KYC failed', ['user_id' => $userId, 'error' => $e->getMessage()]);
+        }
     }
 
     // =====================================================
@@ -233,17 +319,34 @@ class SellerApplicationService
                 return ['ok' => false, 'code' => 'ROLE_NOT_CONVERTIBLE', 'message' => 'ผู้ใช้มีบทบาท "'.$owner->role.'" อยู่ การเปลี่ยนเป็นผู้ขายต้องทำที่หน้าจัดการผู้ใช้'];
             }
 
+            // 🎓 (2026-12-25) ร้านใหม่ต้องสอบผ่านคอร์สผู้ขายก่อน — ครอบทั้งอนุมัติอัตโนมัติและแอดมินกด
+            if (! $isAdmin && app(TrainingGate::class)->blocks($locked, ClassroomCourse::ROLE_SELLER)) {
+                return ['ok' => false, 'code' => TrainingGate::CODE, 'message' => 'เจ้าของร้านยังสอบไม่ผ่านคอร์สผู้ขายในห้องเรียน อนุมัติได้หลังสอบผ่าน'];
+            }
+
             $freePackage = VendorPackage::where('package_slug', 'free')->where('is_active', true)->first();
 
-            $locked->update([
+            // 🔒 แอดมินอาจตั้งแพ็กเกจ/ค่าคอมไว้แล้วก่อนอนุมัติ → ห้ามทับ · ใช้ค่าของแพ็กเกจฟรีเฉพาะร้านที่ยังไม่มีแพ็กเกจ
+            //    และตั้ง subscription_status = active เฉพาะเมื่อร้านมีแพ็กเกจจริง (ไม่มีแพ็กเกจฟรีในระบบ → คงสถานะเดิม)
+            $effectivePackageId = $locked->package_id ?? $freePackage?->id;
+            $updates = [
                 'status' => 'active',
                 'is_active' => true,
                 'suspension_reason' => null,
-                'package_id' => $locked->package_id ?? $freePackage?->id,
-                'commission_rate' => $freePackage?->commission_rate ?? $locked->commission_rate,
-                'subscription_status' => 'active',
-                'subscription_started_at' => $locked->subscription_started_at ?? now(),
-            ]);
+                'package_id' => $effectivePackageId,
+            ];
+            // ค่าคอมที่ยังเป็นค่าเริ่มต้นของตาราง (10.00) = แอดมินยังไม่ได้แก้ → ใช้ของแพ็กเกจฟรี · ค่าอื่น = แอดมินตั้งเอง คงไว้
+            if ($locked->package_id === null && $freePackage && abs((float) $locked->commission_rate - 10.0) < 0.001) {
+                $updates['commission_rate'] = $freePackage->commission_rate;
+            }
+            // 🔒 ร้านจาก onboarding ที่กำลังทดลองใช้แพ็กเกจเสียเงิน → คงสถานะทดลอง/วันหมดอายุไว้
+            //    (เดิมตั้ง active ทับ = ได้แพ็กเกจเสียเงินถาวรโดยไม่จ่าย)
+            $onTrial = $locked->subscription_status === 'trial' && $locked->trial_ends_at !== null;
+            if ($effectivePackageId !== null && ! $onTrial) {
+                $updates['subscription_status'] = 'active';
+                $updates['subscription_started_at'] = $locked->subscription_started_at ?? now();
+            }
+            $locked->update($updates);
 
             // role อยู่ใน $guarded → ตั้งผ่าน forceFill (แอดมินคงบทบาทเดิม)
             if (! $isAdmin && $owner->role !== 'seller') {
@@ -261,10 +364,23 @@ class SellerApplicationService
             return $result;
         }
 
+        // 🎁 ร้านใหม่ฟรีค่า GP เดือนแรก: เจ้าของยืนยันตัวตนไว้แล้ว = เริ่มนับวันนี้ · ยังไม่ยืนยัน = เริ่มเมื่อยืนยันผ่าน (User hook)
+        //    ให้สิทธิ์ไม่สำเร็จไม่กระทบการอนุมัติ (NewShopGpFree บันทึก log เอง)
+        $result['store']->refresh();
+        $gpFree = app(\App\Services\Pricing\NewShopGpFree::class);
+        $gpFree->grantStore($result['store']);
+        $freeUntil = $gpFree->activeUntil($result['store']);
+
+        // 🪪 อนุมัติร้านได้โดยยังไม่ผ่าน KYC (ผู้ขายยืนยันตัวตนทีหลังได้) แต่หลังร้านเว็บ (kyc.verified) และแอป (SellerPanelGate)
+        //    บล็อกจนกว่า KYC จะผ่าน → ข้อความถึงผู้ขาย/แอดมินต้องบอกให้ตรงกับสถานะจริง
+        $kycApproved = app(SellerPanelGate::class)->kycApproved($result['owner']);
+
         $this->notifyOwner(
             $result['owner'],
-            'อนุมัติเปิดร้านค้าแล้ว 🎉',
-            'ร้าน "'.$result['store']->store_name.'" ได้รับการอนุมัติ เข้าหลังร้านเพื่อยืนยันตัวตนและเริ่มลงสินค้าได้เลย',
+            'อนุมัติเปิดร้าน e-commerce แล้ว 🎉',
+            'ร้าน "'.$result['store']->store_name.'" ได้รับการอนุมัติ '
+                .($kycApproved ? 'เข้าหลังร้านเพื่อเริ่มลงสินค้าได้เลย' : 'เข้าหลังร้านเพื่อยืนยันตัวตนและเริ่มลงสินค้าได้เลย')
+                .($freeUntil !== null ? ' ร้านนี้ฟรีค่า GP ถึงวันที่ '.$freeUntil->format('d/m/Y') : ''),
             ['store_id' => $result['store']->id, 'status' => 'approved'],
             $this->safeRoute('seller.onboarding.index'),
             'ไปหลังร้าน'
@@ -272,10 +388,16 @@ class SellerApplicationService
 
         Log::info('Seller application approved', ['store_id' => $result['store']->id, 'admin_id' => $admin?->id]);
 
+        $message = 'อนุมัติร้าน "'.$result['store']->store_name.'" เรียบร้อย';
+        if (! $kycApproved) {
+            $message .= ' — ⚠️ เจ้าของร้านยังไม่ผ่านการยืนยันตัวตน (KYC) จะเข้าหลังร้าน/ลงสินค้าไม่ได้จนกว่า KYC จะผ่าน';
+        }
+
         return [
             'ok' => true,
             'code' => 'APPROVED',
-            'message' => 'อนุมัติร้าน "'.$result['store']->store_name.'" เรียบร้อย',
+            'message' => $message,
+            'kyc_approved' => $kycApproved,
             'store' => $result['store'],
         ];
     }
@@ -374,8 +496,10 @@ class SellerApplicationService
 
     /**
      * แจ้งแอดมินว่ามีคำขอใหม่ (in-app + push ผ่าน NotificationService) — ล้มไม่เป็นไร
+     *
+     * @param  bool  $autoApproved  true = ระบบอนุมัติให้แล้ว (แจ้งให้ทราบเฉยๆ ไม่ต้องกดอนุมัติ)
      */
-    private function notifyAdmins(User $applicant, VendorStore $store): void
+    public function notifyAdmins(User $applicant, VendorStore $store, bool $autoApproved = false): void
     {
         try {
             $admins = User::query()
@@ -391,11 +515,15 @@ class SellerApplicationService
                 $service->create(
                     $admin,
                     'seller_application',
-                    'มีคำขอเปิดร้านค้าใหม่',
-                    'ร้าน "'.$store->store_name.'" โดย '.$applicant->name.' รอการอนุมัติ',
-                    ['store_id' => $store->id, 'user_id' => $applicant->id],
+                    $autoApproved ? 'เปิดร้านค้าใหม่ (อนุมัติอัตโนมัติ)' : 'มีคำขอเปิดร้านค้าใหม่',
+                    $autoApproved
+                        ? 'ร้าน "'.$store->store_name.'" โดย '.$applicant->name.' เปิดร้านแล้วโดยระบบอนุมัติอัตโนมัติ'
+                        : 'ร้าน "'.$store->store_name.'" โดย '.$applicant->name.' รอการอนุมัติ',
+                    ['store_id' => $store->id, 'user_id' => $applicant->id, 'auto_approved' => $autoApproved],
                     route('admin.seller-applications.index'),
-                    'ตรวจสอบคำขอ'
+                    $autoApproved ? 'ดูร้านค้า' : 'ตรวจสอบคำขอ',
+                    $autoApproved ? 'normal' : 'high',
+                    ! $autoApproved
                 );
             }
         } catch (\Throwable $e) {

@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Crypt;
+use Illuminate\Support\Facades\Log;
 
 /**
  * AI API Key Model
@@ -63,7 +64,14 @@ class AiApiKey extends Model
         'typhoon' => 'Typhoon (SCB 10X)',
         'xiaomi' => 'Xiaomi MiMo',
         'minimax' => 'MiniMax (TTS / Audio)',
+        'elevenlabs' => 'ElevenLabs (เสียงพากย์)',
     ];
+
+    /**
+     * 🎙️ (2026-12-26) ค่ายที่ทำได้แค่เสียง — บังคับ purpose='tts' ตอนบันทึก (ดู booted())
+     * ถ้าปล่อย purpose ว่าง acquireKeyAnyProvider('chat') จะหยิบคีย์เสียงไปตอบแชทลูกค้า
+     */
+    public const VOICE_PROVIDERS = ['minimax', 'elevenlabs'];
 
     /**
      * 🎯 (2026-05-01) Default base URL ต่อ provider — แต่ละ key สามารถ override ได้ผ่าน $key->base_url
@@ -82,182 +90,259 @@ class AiApiKey extends Model
         // 🎙️ (2026-05-08) MiniMax v2 endpoint — `.io` not `.chat`
         //   ก่อนหน้า api.minimax.chat = v1 (legacy) — ใช้ v2 ที่ api.minimax.io
         'minimax' => 'https://api.minimax.io/v1',
+        'elevenlabs' => 'https://api.elevenlabs.io',
     ];
 
     /**
      * 🎯 (2026-05-01) Models ที่มีให้เลือกแต่ละ provider — สำหรับ admin dropdown
      *
-     * ⚠️ Maintenance: เมื่อ provider ออกโมเดลใหม่ ให้เพิ่มที่นี่ — ลำดับแสดง = ลำดับใน array
-     *    ตัวแรกของแต่ละ provider = default model
+     * ⚠️ Maintenance: เมื่อ provider ออกโมเดลใหม่ ให้เพิ่มที่นี่ + MODEL_PRICING — ลำดับแสดง = ลำดับใน array
+     *    ตัวแรกของแต่ละ provider = default model ของ resolveModel() เมื่อ key ไม่ได้ตั้ง model
+     *    → วาง "ตัวคุ้มราคา" ไว้แรกเสมอ กัน key ใหม่เผลอ default เป็นตัวแพงสุด
+     *
+     * 🔄 (2026-10-30) อัปเดตทุกค่ายตามหน้า docs/pricing ทางการ (เช็ค 2026-10-30)
+     *   โมเดลที่ปิดแล้วถูกลบออก — migration 2026_10_30_120000 รีแมป DB rows ที่ค้างค่าเก่าให้อัตโนมัติ
+     * 🧹 (2026-11-04, owner) "ลบรุ่นเก่าให้หมด เหลือทั้งซีรีส์ของรุ่นล่าสุดในแต่ละเจ้า"
+     *   — migration 2026_11_04_120000 ย้าย key/setting ที่ค้างรุ่นที่ลบ ไปรุ่นใหม่ระดับเดียวกัน
      */
     public const MODELS_BY_PROVIDER = [
         'grok' => [
-            // 🆕 (2026-05-22) Grok 4 — newest generation (mid-2026)
-            'grok-4-latest',                  // ⭐ flagship — รุ่นใหม่สุด
-            'grok-4',                         // stable snapshot
-            'grok-4-fast',                    // low-latency variant
-            // Grok 3 — reasoning models (Feb 2026)
-            'grok-3-latest',                  // ⭐ apidog/xAI default (recommended)
-            'grok-3',                         // stable
-            'grok-3-mini',                    // ถูก + เร็ว
-            'grok-3-mini-fast',               // mini optimized for speed
-            'grok-3-fast',                    // full-size, optimized latency
-            // 🚫 (2026-05-22) Grok 2 series + grok-beta — DEPRECATED by xAI (400 "Model not found")
-            //   ลบออกจาก dropdown แล้ว — migration 2026_05_22_210000 อัปเดต DB อัตโนมัติ
+            // docs.x.ai/docs/models — ซีรีส์ 4.x ยังไม่มี grok-5
+            // 🧹 (2026-11-04, owner) เหลือเฉพาะซีรีส์ล่าสุด: 4.5/4.6 ราคาเท่า 4.7 · 4.20-0309 ราคาเท่า 4.3 → ลบ
+            'grok-4.3',                       // ⭐ DEFAULT — ระดับถูก ($1.25/$2.50) 1M context
+            'grok-4.7',                       // ตัวท็อป ($2/$6) 500K context — prompt ≥200K คิด 2 เท่า
+            'grok-build-0.1',                 // งานเขียนโค้ด ($1/$2)
         ],
         'groq' => [
-            // 🚫 (2026-05-24) ลบ models ที่ Groq ลบไปแล้ว — verify จาก console.groq.com/docs/models
-            //   - llama-3.1-70b-versatile          (shutdown 2025-01-24 → llama-3.3-70b-versatile)
-            //   - meta-llama/llama-4-maverick-...  (shutdown 2026-03-09 → openai/gpt-oss-120b)
-            //   - gemma2-9b-it                     (shutdown 2025-10-08 → llama-3.1-8b-instant)
-            //   - mixtral-8x7b-32768               (shutdown 2025-03-20 → llama-3.3-70b-versatile)
-            //   ลบจาก dropdown แล้ว — migration 2026_05_24_120000 อัปเดต DB อัตโนมัติ
-            'llama-3.3-70b-versatile',                          // ⭐ production default
-            'llama-3.1-8b-instant',                             // production — เร็ว+ถูก
-            'meta-llama/llama-4-scout-17b-16e-instruct',        // preview — Llama 4 Scout
-            'qwen/qwen3-32b',                                   // preview — Qwen 3
-            'openai/gpt-oss-120b',                              // production — flagship
-            'openai/gpt-oss-20b',                               // production — เร็วสุด 1000 t/s
+            // console.groq.com/docs/models — Llama ทั้งหมดปิดสำหรับ free/dev tier แล้ว
+            'openai/gpt-oss-120b',            // ⭐ DEFAULT — production ($0.15/$0.60)
+            'openai/gpt-oss-20b',             // production — เร็ว+ถูกสุด ($0.075/$0.30)
+            'qwen/qwen3.8-27b',               // preview ($0.80/$4.00) — preview อาจถูกปิดโดยแจ้งล่วงหน้าสั้น
         ],
         'openai' => [
-            // 🔬 (2026-08-17) Verified live กับ key prod (id 37) บน /v1/responses:
-            //   ✅ valid : gpt-5.6-luna / gpt-5.6-terra / gpt-5.6-sol (ยิงจริงผ่านทั้ง 3, effort=low → reasoning 0 token)
-            //   ✅ valid : gpt-5.4-mini / gpt-5.4-nano / gpt-5.4 / gpt-5.5 / gpt-5.5-pro / gpt-5-mini / gpt-5 / gpt-4o*
-            //   ❌ 400 model_not_found : gpt-5.5-mini  ← ไม่มีจริง! ลบออกแล้ว (เคยอยู่ใน dropdown ผิด)
-            //   ราคา/1M tokens (in/out · cached-in = 10% ของ in):
-            //     5.6-luna=$0.20/$1.20 · 5.6-terra=$2/$12 · 5.6-sol=$5/$30   (Terra+Luna ลดราคา 30 ก.ค. 2026)
-            //     5.5=$5/$30 · 5.5-pro=$30/$180 · 5.4=$2.50/$15 · 5.4-mini=$0.75/$4.50 · 5.4-nano=$0.20/$1.25
-            //   ⚠️ 5.6 ทุกตัว: context 1.05M / max output 128K — แต่คำขอที่ input เกิน 272K
-            //      จะถูกคิด input 2× และ output 1.5× "ทั้งคำขอ" (ของเราสูงสุด ~12K → ปลอดภัย)
-            //   ⚠️ ตัวแรก = default ของ resolveModel() เมื่อ key ไม่ได้ตั้ง model →
-            //      วาง "ตัวคุ้มราคา" (5.6-luna) ไว้แรก กัน key ใหม่เผลอ default เป็นตัวแพงสุด
-            //
-            // GPT-5.6 family (2026) — ⭐ generation ปัจจุบัน
-            //   🚫 ข้าม Terra: Artificial Analysis ยืนยัน Sol กับ Luna นำ Terra "ทุกจุด" บนกราฟ intelligence-vs-cost
-            //      (Luna max=52 ชนะ Terra high=50 ทั้งที่ถูกกว่า 10 เท่า) — คงไว้ใน dropdown เพื่อความครบ แต่ไม่แนะนำ
-            'gpt-5.6-luna',                   // ⭐ DEFAULT — ถูกสุด+ฉลาดกว่า 5.4-mini ($0.20/$1.20, AA index 52)
-            'gpt-5.6-sol',                    // flagship 5.6 ($5/$30, AA index 59) — ใช้กับ sensitive/งานยากจริง
-            'gpt-5.6-terra',                  // ⚠️ dominated by luna+sol ($2/$12, AA index 55) — ไม่แนะนำ
-            // GPT-5.4 family — gen ก่อนหน้า (ยังใช้ได้ แต่แพงกว่า+ฉลาดน้อยกว่า luna)
-            'gpt-5.4-mini',                   // เดิม DEFAULT ($0.75/$4.50, AA index ~41)
-            'gpt-5.4',                        // workhorse คุณภาพสูง ($2.50/$15)
-            'gpt-5.4-nano',                   // ($0.20/$1.25) — ราคาพอกัน luna แต่ฉลาดน้อยกว่าชัดเจน → ไม่มีเหตุผลเลือก
-            'gpt-5.4-pro',                    // 5.4 ตัวฉลาดสุด
-            // GPT-5.5 family — flagship ปัจจุบัน (แพง — ใช้เมื่อต้องการคุณภาพสูงสุด)
-            'gpt-5.5',                        // flagship multimodal ($5/$30)
-            'gpt-5.5-pro',                    // ฉลาดสุด reasoning+agentic ($30/$180 — แพงมาก)
-            // 🗑️ (2026-05-29) ลบ 'gpt-5.5-mini' — OpenAI ไม่มีรุ่นนี้ (ยืนยัน 400 model_not_found)
-            //    migration 2026_05_29_120000 รีแมป DB row ที่ติด gpt-5.5-mini → gpt-5.4-mini อัตโนมัติ
-            // Legacy GPT-5 (ส.ค. 2025) — ยังใช้ได้ แต่ gen เก่ากว่า 5.4
-            'gpt-5',
-            'gpt-5-mini',
-            // GPT-4 family — stable (ใช้ได้ตลอด, ถูก แต่ไม่ใช่ reasoning gen → อ่อนกับงาน premium)
-            'gpt-4o',                         // $2.50/$10
-            'gpt-4o-mini',                    // $0.15/$0.60 — ถูกสุด
-            'gpt-4-turbo',
-            'gpt-4',
-            'gpt-3.5-turbo',
-            // o-series reasoning models
-            'o1-preview',
-            'o1-mini',
-            'o3-mini',
-            // 🎙️ TTS models — เลือกได้ถ้า key purpose='tts'
+            // 🧹 (2026-11-04, owner) เหลือเฉพาะ GPT-6 — prod ใช้ 6-luna (ทำนาย) + 6.1-sol (sensitive) อยู่แล้ว
+            //   ไม่มี gpt-6.1-luna — OpenAI ตอบ "does not exist" กับคีย์ prod
+            //   Responses API: gpt-6-astra ไม่รับ effort 'none' / gpt-6.1-sol ไม่รับ 'none','minimal' (โค้ดส่ง 'low')
+            'gpt-6-luna',                     // ⭐ DEFAULT — ถูกสุด ($0.10/$0.50)
+            'gpt-6.1-terra',                  // ($1/$5)
+            'gpt-6.1-sol',                    // ($2/$10) — sensitive / งานยาก
+            'gpt-6-sol',                      // ($2/$10)
+            'gpt-6-astra',                    // flagship ($10/$50 — แพงมาก)
+            // 🎙️ TTS — เลือกได้ถ้า key purpose='tts' — ⚠️ ทั้ง 3 ตัวปิด 2027-01-06
+            //    ตัวแทน (gpt-realtime-2.1-mini) เป็น Realtime API ไม่ใช่ /v1/audio/speech — ต้องเขียน provider ใหม่
             'gpt-4o-mini-tts',
             'tts-1',
             'tts-1-hd',
         ],
         'gemini' => [
-            // 🚫 (2026-05-24) ลบ Gemini 2.0/1.5 ที่ Google deprecated — verify ai.google.dev/gemini-api/docs/models
-            //   - gemini-2.0-flash-001 / -lite / -exp → "will be shut down soon"
-            //   - gemini-1.5-flash / -flash-8b / -pro → not listed (likely removed)
-            //   migration 2026_05_24_120000 อัปเดต DB rows อัตโนมัติ → gemini-2.5-flash
-            //
-            // 🚫 (2026-05-26) ลบ gemini-3.1-flash-lite-preview — Google shut down แล้ว
-            //   error: "This model models/gemini-3.1-flash-lite-preview is no longer available"
-            //   ใช้ stable version แทน: gemini-3.1-flash-lite (drop `-preview` suffix)
-            //   migration 2026_05_26_140000 อัปเดต DB rows อัตโนมัติ → gemini-3.1-flash-lite
-            //
-            // 🚫 (2026-05-26 v2) ลบ ALL preview models — admin directive "ใช้ได้จริงเท่านั้น"
-            //   Google docs: "Most production apps should use a specific stable model"
-            //                 "Preview models will be deprecated with at least 2 weeks notice"
-            //   ลบ gemini-3.1-pro-preview + gemini-3-flash-preview (no stable Gemini 3 Pro yet)
-            //   → ใช้ gemini-2.5-pro สำหรับ reasoning, gemini-3.5-flash สำหรับ frontier flash
-            //   migration 2026_05_26_150000 อัปเดต DB rows: preview → gemini-2.5-pro
-
-            // ⭐ Stable models only — production-grade, ไม่มีความเสี่ยง shutdown 2-week notice
-            // Gemini 3.x stable (Q2 2026 release)
-            'gemini-3.5-flash',               // ⭐ frontier flash — multimodal/agentic, รุ่นใหม่สุด
-            'gemini-3.1-flash-lite',          // ⭐ ถูกที่สุด, high-volume
-
-            // Gemini 2.5 stable (legacy แต่ใช้ได้นาน)
-            'gemini-2.5-pro',                 // ⭐ ฉลาดสุด — deep reasoning, แทน 3.1-pro-preview
-            'gemini-2.5-flash',               // ⭐ balanced — default ปลอดภัย ใช้กันแพร่หลายในระบบเรา
-            'gemini-2.5-flash-lite',          // ถูก
+            // aistudio.google.com/docs/models + /deprecations (เช็ค 2026-11-04)
+            // 🧹 (2026-11-04, owner) เหลือซีรีส์ล่าสุด: Gemini 4 มีแค่ argon → tier flash/lite ยังต้องใช้ 3.x ตัวล่าสุด
+            //   ลบ 3.6-flash (ราคาเท่า 3.8) · 3.1-flash-lite (ปิด 2027-05-07) · 2.5-* (Google ย้ายเองตั้งแต่ 2026-12-01)
+            'gemini-3.8-flash',               // ⭐ DEFAULT — flash ใหม่สุด ($0.75/$3.75 → $1.50/$7.50 ตั้งแต่ 2027-01-01) มี free tier
+            'gemini-3.5-flash-lite',          // lite ล่าสุด ($0.30/$2.50) มี free tier — คีย์แชทฟรีใช้ตัวนี้
+            'gemini-4-argon',                 // flagship ($2/$10 → $4/$20 ตั้งแต่ 2026-12-01) ❌ ไม่มี free tier
+            // 🎙️ TTS (GA 2026-09-22) — แทน 2.5-*-preview-tts ที่ปิด 2026-11-17
+            'gemini-3.8-flash-tts',
+            'gemini-3.8-flash-lite-tts',
         ],
         'qwen' => [
-            'qwen-max',
-            'qwen-plus',
-            'qwen-turbo',
-            'qwen2.5-72b-instruct',
-            'qwen2.5-coder-32b-instruct',
+            // alibabacloud.com/help/en/model-studio/models (Singapore, เช็ค 2026-11-04)
+            // 🧹 (2026-11-04, owner) qwen-plus/max/flash ล็อกไว้กับรุ่นปี 2025 ไม่ได้ตามรุ่นใหม่ → ลบ
+            'qwen3.7-plus',                   // ⭐ DEFAULT — ระดับ plus (ยังไม่มี qwen3.8-plus) ($0.40/$1.60)
+            'qwen3.8-flash',                  // ถูกสุด ($0.15/$0.47)
+            'qwen3.8-max',                    // flagship ($2/$6)
         ],
         'openrouter' => [
-            // 🔄 (2026-05-02) อัปเดตชื่อ model ตาม OpenRouter ปัจจุบัน
-            //   ตัวเก่า "anthropic/claude-3.5-sonnet" ถูก deprecate → 404
-            'anthropic/claude-sonnet-4',          // ⭐ Claude Sonnet 4 — แทน 3.5-sonnet
-            'anthropic/claude-haiku-4.5',         // ⭐ Claude Haiku 4.5 — เร็ว+ถูก
-            'anthropic/claude-3-5-sonnet',        // hyphenated alias (ถ้ายังมี)
-            'anthropic/claude-3.7-sonnet',
-            'openai/gpt-4o',
-            'openai/gpt-4o-mini',
-            'meta-llama/llama-3.3-70b-instruct',
-            'meta-llama/llama-3.1-405b-instruct',
-            'google/gemini-2.0-flash-001',        // ⭐ stable แทน :free experimental
-            'mistralai/mistral-large',
-            'deepseek/deepseek-chat',
-            'x-ai/grok-2-1212',
+            // 🔄 (2026-10-30) เช็คจาก GET openrouter.ai/api/v1/models จริง — slug ปัจจุบันทั้งหมด
+            'anthropic/claude-haiku-5.5',     // ⭐ DEFAULT — ถูกสุด ($0.10/$0.50)
+            'anthropic/claude-sonnet-5.5',
+            'anthropic/claude-opus-5.5',
+            'openai/gpt-6-luna',
+            'openai/gpt-6.1-sol',
+            'google/gemini-3.5-flash-lite',
+            'google/gemini-3.8-flash',
+            'x-ai/grok-4.3',
+            'deepseek/deepseek-v4-pro-0813',
+            'qwen/qwen3.8-flash',
+            'mistralai/mistral-large-4-0',
+            'meta/muse-spark-1.3',
         ],
         'anthropic' => [
-            'claude-opus-4-7',
-            'claude-sonnet-4-6',
-            'claude-haiku-4-5',
-            'claude-opus-4',
-            'claude-sonnet-4',
-            'claude-3-5-sonnet-20241022',
-            'claude-3-5-haiku-20241022',
-            'claude-3-opus-20240229',
+            // platform.claude.com/docs models overview + model-deprecations (เช็ค 2026-11-04)
+            // 🤖 Claude 4.7+ / 5.x ไม่รับ temperature — request สร้างผ่าน App\Support\AnthropicMessages
+            // 🧹 (2026-11-04, owner) เหลือซีรีส์ 5.5 + Fable 5.1 — ลบ opus-5 / sonnet-5 / 4.x ทั้งหมด
+            'claude-haiku-5-5',               // ⭐ DEFAULT — ถูกสุด ($0.10/$0.50 เมื่อ prompt ≤100K)
+            'claude-sonnet-5-5',              // งานทั่วไปคุณภาพสูง ($2/$10)
+            'claude-opus-5-5',                // Opus ปัจจุบัน ($4/$20) — คิด (thinking) ตลอด ปิดไม่ได้
+            'claude-fable-5-1',               // ฉลาดสุด ($10/$50 — แพงมาก) — คิดตลอด
         ],
         'deepseek' => [
-            'deepseek-chat',
-            'deepseek-coder',
-            'deepseek-reasoner',
+            // api-docs.deepseek.com/quick_start/pricing
+            'deepseek-flash',                 // ⭐ DEFAULT — ชี้ V4.1-Flash เสมอ ($0.30/$1.20 ช่วง peak) รับรูปได้
+            'deepseek-v4-pro',                // V4-Pro ($1.32/$3.96 ช่วง peak)
         ],
         'typhoon' => [
-            'typhoon-v2-70b-instruct',
-            'typhoon-v2-8b-instruct',
-            'typhoon-v1.5x-70b-instruct',
+            // docs.opentyphoon.ai/en/models — ฟรี (5 req/s, 200 req/min)
+            // 🧹 (2026-11-04, owner) ลบ v2.1-12b รุ่นก่อน
+            'typhoon-v2.5-30b-a3b-instruct',  // ⭐ DEFAULT — flagship ปัจจุบัน 128K context
         ],
         'xiaomi' => [
-            'mimo-v2.5-pro',
-            'mimo-v2-pro',
-            'mimo-v2.5',
-            'mimo-v2-omni',
-            'mimo-v2-flash',
+            // mimo.mi.com pricing — ซีรีส์ v2.6 ทั้งหมด
+            'mimo-v2.6-pro',                  // ⭐ DEFAULT ($0.435/$0.87)
+            'mimo-v2.6-flash',                // ถูกสุด ($0.14/$0.28)
+            'mimo-v2.6-pro-ultraspeed',       // เร็วพิเศษ ($4.35/$8.70)
         ],
-        // 🎙️ (2026-05-08) MiniMax TTS — text-to-audio
-        //   ใช้กับ purpose='tts' — สังเคราะห์เสียงสรุปคำทำนาย Celtic 99฿
-        //   📚 https://platform.minimax.io/docs/api-reference/speech-t2a-http
-        //   v2 endpoint = https://api.minimax.io/v1/t2a_v2 (ไม่ต้อง group_id ใน URL แล้ว)
-        //   models เรียงจากใหม่→เก่า — ใหม่กว่า = quality ดีกว่า + ราคาถูกกว่า ตามทั่วไป
+        // 🎙️ MiniMax TTS — purpose='tts' · https://platform.minimax.io/docs/api-reference/speech-t2a-http
+        //   ราคาคิดต่อจำนวนตัวอักษร — hd $100 / turbo $60 ต่อ 1M ตัวอักษร
+        //   🧹 (2026-11-04, owner) เหลือ 2.8 — 2.6/02/01 ลบ (emotion 'whisper' ที่มีแค่ 2.6 เราไม่ได้ใช้ · ใช้ 'calm')
         'minimax' => [
-            'speech-2.8-hd',          // ⭐ ใหม่สุด — HD quality (current generation)
-            'speech-2.8-turbo',       // ⭐ ใหม่สุด — turbo (เร็ว+ถูก)
-            'speech-2.6-hd',          // gen ก่อน 2.8
-            'speech-2.6-turbo',
-            'speech-02-hd',           // older HD
-            'speech-02-turbo',        // older turbo
-            'speech-01-hd',           // legacy
-            'speech-01-turbo',        // legacy
+            'speech-2.8-hd',          // ⭐ HD — interjection tag ใช้ได้เฉพาะ 2.8
+            'speech-2.8-turbo',       // turbo (เร็ว+ถูก)
+        ],
+    ];
+
+    /**
+     * 💰 (2026-10-30) ราคาต่อโมเดล — USD ต่อ 1M tokens [input, output, cached_input|null]
+     *
+     * ใช้แสดงในตารางหน้า admin + คำนวณค่าใช้จ่ายโดยประมาณจาก usage logs (ดู pricingFor / estimateCostUsd)
+     *   null ช่องที่ 3     = ค่ายไม่ประกาศราคา cache
+     *   ['unit' => 'chars', 'price' => N] = คิด N USD ต่อ 1M ตัวอักษร (TTS) — ไม่คำนวณจาก token
+     *   ['free' => true]   = ไม่มีค่าใช้จ่าย (เช่น Typhoon)
+     *
+     * ⚠️ ราคาเปลี่ยนบ่อย — อัปเดตพร้อม MODELS_BY_PROVIDER ทุกครั้ง (เช็คล่าสุด 2026-10-30)
+     *    เป็น "ประมาณการ" — ไม่รวมส่วนลด batch / ราคาตามความยาว prompt / ช่วง off-peak / cache hit
+     */
+    public const MODEL_PRICING = [
+        'grok' => [
+            'grok-4.3' => [1.25, 2.50, 0.20],
+            'grok-4.7' => [2.00, 6.00, 0.50],
+            'grok-build-0.1' => [1.00, 2.00, 0.20],
+        ],
+        'groq' => [
+            'openai/gpt-oss-120b' => [0.15, 0.60, null],
+            'openai/gpt-oss-20b' => [0.075, 0.30, null],
+            'qwen/qwen3.8-27b' => [0.80, 4.00, null],
+        ],
+        'openai' => [
+            'gpt-6-luna' => [0.10, 0.50, 0.01],
+            'gpt-6.1-terra' => [1.00, 5.00, 0.05],
+            'gpt-6.1-sol' => [2.00, 10.00, 0.10],
+            'gpt-6-sol' => [2.00, 10.00, 0.20],
+            'gpt-6-astra' => [10.00, 50.00, 1.00],
+            // gpt-4o-mini-tts: input = text tokens, output = audio tokens
+            'gpt-4o-mini-tts' => [0.60, 12.00, null],
+            'tts-1' => ['unit' => 'chars', 'price' => 15.00],
+            'tts-1-hd' => ['unit' => 'chars', 'price' => 30.00],
+        ],
+        'gemini' => [
+            'gemini-3.8-flash' => [0.75, 3.75, 0.075],
+            'gemini-3.5-flash-lite' => [0.30, 2.50, 0.03],
+            'gemini-4-argon' => [2.00, 10.00, 0.10],
+            // TTS: output = audio tokens
+            'gemini-3.8-flash-tts' => [0.50, 9.00, null],
+            'gemini-3.8-flash-lite-tts' => [0.50, 6.00, null],
+        ],
+        'qwen' => [
+            'qwen3.7-plus' => [0.40, 1.60, null],
+            'qwen3.8-flash' => [0.15, 0.47, null],
+            'qwen3.8-max' => [2.00, 6.00, null],
+        ],
+        'openrouter' => [
+            'anthropic/claude-haiku-5.5' => [0.10, 0.50, 0.01],
+            'anthropic/claude-sonnet-5.5' => [2.00, 10.00, 0.10],
+            'anthropic/claude-opus-5.5' => [4.00, 20.00, 0.20],
+            'openai/gpt-6-luna' => [0.10, 0.50, 0.01],
+            'openai/gpt-6.1-sol' => [2.00, 10.00, 0.10],
+            'google/gemini-3.5-flash-lite' => [0.30, 2.50, 0.03],
+            'google/gemini-3.8-flash' => [0.825, 4.125, 0.0825],
+            'x-ai/grok-4.3' => [1.25, 2.50, 0.20],
+            'deepseek/deepseek-v4-pro-0813' => [1.32, 3.96, 0.044],
+            'qwen/qwen3.8-flash' => [0.15, 0.47, 0.016],
+            'mistralai/mistral-large-4-0' => [0.70, 2.10, 0.07],
+            'meta/muse-spark-1.3' => [1.25, 4.25, null],
+        ],
+        'anthropic' => [
+            // Haiku 5.5: ราคานี้สำหรับ prompt ≤100K tokens (เกินคิด $0.50/$2.50)
+            'claude-haiku-5-5' => [0.10, 0.50, 0.01],
+            'claude-sonnet-5-5' => [2.00, 10.00, 0.20],
+            'claude-opus-5-5' => [4.00, 20.00, 0.20],
+            'claude-fable-5-1' => [10.00, 50.00, 0.25],
+        ],
+        'deepseek' => [
+            // ราคาช่วง peak (จ-ศ 01-04, 06-10 UTC) — off-peak ถูกลงครึ่งหนึ่ง
+            'deepseek-flash' => [0.30, 1.20, 0.006],
+            'deepseek-v4-pro' => [1.32, 3.96, 0.044],
+        ],
+        'typhoon' => [
+            'typhoon-v2.5-30b-a3b-instruct' => ['free' => true],
+        ],
+        'xiaomi' => [
+            'mimo-v2.6-pro' => [0.435, 0.87, 0.0036],
+            'mimo-v2.6-flash' => [0.14, 0.28, 0.0028],
+            'mimo-v2.6-pro-ultraspeed' => [4.35, 8.70, 0.036],
+        ],
+        'minimax' => [
+            'speech-2.8-hd' => ['unit' => 'chars', 'price' => 100.00],
+            'speech-2.8-turbo' => ['unit' => 'chars', 'price' => 60.00],
+        ],
+    ];
+
+    /**
+     * 📜 (2026-11-04) ราคารุ่นที่ลบจาก dropdown แล้ว — ไม่ให้เลือกใหม่ แต่ usage log เก่ายังคิดค่าใช้จ่ายได้
+     *
+     * pricingFor() ดูที่นี่ต่อเมื่อไม่เจอใน MODEL_PRICING (รูปแบบเดียวกัน)
+     */
+    public const RETIRED_MODEL_PRICING = [
+        'grok' => [
+            'grok-4.6' => [2.00, 6.00, 0.50],
+            'grok-4.5' => [2.00, 6.00, 0.30],
+            'grok-4.20-0309-non-reasoning' => [1.25, 2.50, 0.20],
+            'grok-4.20-0309-reasoning' => [1.25, 2.50, 0.20],
+        ],
+        'openai' => [
+            'gpt-5.6-luna' => [0.20, 1.20, 0.02],
+            'gpt-5.6-sol' => [4.00, 20.00, 0.40],
+            'gpt-5.6-terra' => [2.00, 12.00, 0.20],
+            'gpt-5.5' => [5.00, 30.00, 0.50],
+            'gpt-5.5-pro' => [30.00, 180.00, null],
+            'gpt-5.4' => [2.50, 15.00, 0.25],
+            'gpt-5.4-mini' => [0.75, 4.50, 0.075],
+            'gpt-5.4-nano' => [0.20, 1.25, 0.02],
+            'gpt-5' => [1.25, 10.00, 0.125],
+            'gpt-5-mini' => [0.25, 2.00, 0.025],
+            'gpt-4o' => [2.50, 10.00, 1.25],
+            'gpt-4o-mini' => [0.15, 0.60, 0.075],
+        ],
+        'gemini' => [
+            'gemini-3.6-flash' => [0.75, 3.75, 0.075],
+            'gemini-3.1-flash-lite' => [0.25, 1.50, 0.025],
+            'gemini-2.5-pro' => [1.25, 10.00, 0.125],
+            'gemini-2.5-flash' => [0.30, 2.50, 0.03],
+            'gemini-2.5-flash-lite' => [0.10, 0.40, 0.01],
+        ],
+        'qwen' => [
+            'qwen-plus' => [0.40, 1.20, null],
+            'qwen-max' => [1.60, 6.40, null],
+            'qwen-flash' => [0.05, 0.40, null],
+            'qwen3-coder-flash' => [0.30, 1.50, null],
+        ],
+        'anthropic' => [
+            'claude-opus-5' => [5.00, 25.00, 0.50],
+            'claude-sonnet-5' => [2.00, 10.00, 0.20],
+            'claude-opus-4-8' => [5.00, 25.00, 0.50],
+            'claude-opus-4-7' => [5.00, 25.00, 0.50],
+            'claude-opus-4-6' => [5.00, 25.00, 0.50],
+            'claude-sonnet-4-6' => [3.00, 15.00, 0.30],
+            'claude-haiku-4-5' => [1.00, 5.00, 0.10],
+        ],
+        'typhoon' => [
+            'typhoon-v2.1-12b-instruct' => ['free' => true],
+        ],
+        'minimax' => [
+            'speech-2.6-hd' => ['unit' => 'chars', 'price' => 100.00],
+            'speech-2.6-turbo' => ['unit' => 'chars', 'price' => 60.00],
+            'speech-02-hd' => ['unit' => 'chars', 'price' => 100.00],
+            'speech-02-turbo' => ['unit' => 'chars', 'price' => 60.00],
         ],
     ];
 
@@ -294,34 +379,17 @@ class AiApiKey extends Model
      */
     public const MODEL_TPM_FREE_TIER = [
         'groq' => [
-            // 🚫 (2026-05-24) ลบ entries ของ models ที่ Groq ลบไปแล้ว (ดู MODELS_BY_PROVIDER comment)
-            //
-            // 🔧 (2026-05-24 v2) Verified จาก https://console.groq.com/docs/rate-limits — ค่าจริง free tier
-            //    ก่อนหน้านี้ผิด: 8b-instant=30000 (จริง=6000), 70b-versatile=6000 (จริง=12000)
-            //    → 8b ทะลุง่ายมาก → 413 "Request too large"
-            //    → 70b ถูก filter ทิ้งเร็วเกิน เพราะคิดว่าทะลุที่ 6000
-            '_default' => 6000,
-            'llama-3.3-70b-versatile' => 12000,                  // ✅ verified Groq free
-            'llama-3.1-8b-instant' => 6000,                      // ✅ verified — ก่อนหน้านี้ใส่ 30000 ผิด!
-            'meta-llama/llama-4-scout-17b-16e-instruct' => 30000, // ✅ verified — สูงสุด, เหมาะ heavy prompts
-            'qwen/qwen3-32b' => 6000,                            // ✅ verified preview
-            'openai/gpt-oss-120b' => 8000,                       // ✅ verified
-            'openai/gpt-oss-20b' => 8000,                        // ✅ verified
+            // 🔄 (2026-10-30) Llama/Qwen3 ปิดสำหรับ free/dev tier แล้ว — เหลือ gpt-oss (ดู MODELS_BY_PROVIDER)
+            //    console.groq.com/docs/rate-limits: gpt-oss 8K TPM · qwen3.8-27b 8K TPM (ตาราง base ของ Developer plan)
+            '_default' => 8000,
+            'openai/gpt-oss-120b' => 8000,
+            'openai/gpt-oss-20b' => 8000,
+            'qwen/qwen3.8-27b' => 8000,
         ],
         'gemini' => [
-            // Gemini ใช้ Project quota เป็นหลัก (RPD/TPD) — TPM ไม่ใช่ bottleneck หลัก
-            // แต่ใส่ไว้กันเหนียว
-            // 🚫 (2026-05-24) ลบ entries 2.0/1.5 ที่ Google deprecated
+            // Gemini ใช้ Project quota เป็นหลัก (RPD/TPD) — TPM ไม่ใช่ bottleneck หลัก ใส่ไว้กันเหนียว
+            // 🔄 (2026-10-30) ตัวเลข free tier ต่อโมเดลดูได้เฉพาะใน AI Studio — ใช้ 250K ทุกรุ่นตามเดิม
             '_default' => 250000,
-            // Gemini 3.x stable
-            'gemini-3.5-flash' => 250000,
-            'gemini-3.1-flash-lite' => 250000,
-            // 🚫 (2026-05-26 v2) ลบ ALL preview models — production-grade only
-            //   - gemini-3.1-pro-preview, gemini-3-flash-preview, gemini-3.1-flash-lite-preview shut down
-            // Gemini 2.5 stable
-            'gemini-2.5-pro' => 250000,
-            'gemini-2.5-flash' => 250000,
-            'gemini-2.5-flash-lite' => 250000,
         ],
         'grok' => ['_default' => 100000],
         'openai' => ['_default' => 200000],                  // Tier 1
@@ -336,25 +404,21 @@ class AiApiKey extends Model
 
     public const MODEL_RPM_FREE_TIER = [
         'groq' => [
-            // 🚫 (2026-05-24) ลบ entries ของ models ที่ Groq ลบไปแล้ว (ดู MODELS_BY_PROVIDER comment)
-            // 🔧 (2026-05-24 v2) Verified Groq free RPM — ทุกตัว 30 ยกเว้น qwen3-32b = 60
-            '_default' => 28,                                      // 30 actual - safety 5%
-            'llama-3.3-70b-versatile' => 28,
-            'llama-3.1-8b-instant' => 28,
-            'meta-llama/llama-4-scout-17b-16e-instruct' => 28,
-            'qwen/qwen3-32b' => 55,                                // ⭐ 60 actual — ดี ใช้สลับเป็น overflow
+            // 🔄 (2026-10-30) gpt-oss / qwen3.8-27b = 30 RPM → ใช้ 28 (safety 5%)
+            '_default' => 28,
             'openai/gpt-oss-120b' => 28,
             'openai/gpt-oss-20b' => 28,
+            'qwen/qwen3.8-27b' => 28,
         ],
         'gemini' => [
-            // 🚫 (2026-05-24) ลบ entries 2.0/1.5 ที่ Google deprecated/removed
-            '_default' => 9,                                       // เริ่มที่ 2.5 Flash
-            // Gemini 3.x stable
-            'gemini-3.5-flash' => 9,                               // 10 actual
-            'gemini-3.1-flash-lite' => 14,                         // 15 actual
-            // 🚫 (2026-05-26 v2) ลบ ALL preview models — production-grade only
-            //   - gemini-3.1-pro-preview, gemini-3-flash-preview, gemini-3.1-flash-lite-preview shut down
-            // Gemini 2.5 stable
+            // 🔄 (2026-10-30) Google ไม่ประกาศ RPM free tier บนเว็บแล้ว (ดูใน AI Studio) — ค่าประมาณเดิมต่อรุ่น
+            '_default' => 9,
+            'gemini-3.6-flash' => 9,
+            'gemini-3.8-flash' => 9,
+            'gemini-3.5-flash-lite' => 14,
+            'gemini-3.1-flash-lite' => 14,
+            // gemini-4-argon ไม่มี free tier → ทุก key เป็น paid (Tier 1 ~150 RPM)
+            'gemini-4-argon' => 140,
             'gemini-2.5-pro' => 4,                                 // 5 actual
             'gemini-2.5-flash' => 9,                               // 10 actual
             'gemini-2.5-flash-lite' => 14,                         // 15 actual
@@ -368,6 +432,7 @@ class AiApiKey extends Model
         'xiaomi' => ['_default' => 55],
         'anthropic' => ['_default' => 45],                         // Tier 1 ~50 RPM
         'minimax' => ['_default' => 18],
+        'elevenlabs' => ['_default' => 60],                        // จำกัดจริงคือ "คำขอพร้อมกัน" ตามแพ็ก (ตอบ 429)
     ];
 
     /**
@@ -403,19 +468,19 @@ class AiApiKey extends Model
         // 🎙️ (2026-05-08) Voice synthesis — Celtic 99฿ summary audio
         //    STRICT scope (เหมือน 'sensitive') — ไม่ fallback ไป any
         //    เหตุผล: TTS API คนละ schema — ใช้ key ผิดทางจะ fail แน่ๆ
-        'tts' => '🎙️ STRICT — TTS (สังเคราะห์เสียง MiniMax/OpenAI)',
+        'tts' => '🎙️ STRICT — TTS (สังเคราะห์เสียง ElevenLabs/MiniMax/OpenAI)',
     ];
 
     /**
      * โหมดการวนใช้
      */
     public const ROTATION_MODES = [
-        'smart' => 'Smart (⭐ กระจาย load อัจฉริยะ — แนะนำ)',
-        'round_robin' => 'Round Robin (วนตามลำดับ)',
-        'least_used' => 'Least Used (ใช้น้อยสุดก่อน)',
-        'priority' => 'Priority (ตาม priority สูง→ต่ำ)',
-        'random' => 'Random (สุ่ม)',
-        'failover' => 'Failover (ใช้ตัวหลัก, สำรองเมื่อ error)',
+        'smart' => 'สมาร์ท — เลือกคีย์ที่งานเบาสุดตอนนั้น (แนะนำ)',
+        'round_robin' => 'วนตามลำดับ — ใช้ทีละคีย์เรียงกันไป',
+        'least_used' => 'ใช้น้อยสุดก่อน — ดูจากยอดใช้วันนี้',
+        'priority' => 'ตามลำดับความสำคัญ — เลขสูงก่อน เลขเท่ากันสลับกัน',
+        'random' => 'สุ่ม',
+        'failover' => 'ตัวหลัก + สำรอง — ใช้ตัวหลักตัวเดียวจนกว่าจะใช้ไม่ได้',
     ];
 
     /**
@@ -509,6 +574,29 @@ class AiApiKey extends Model
         'requests_minute' => 0,
         'consecutive_errors' => 0,
     ];
+
+    protected static function booted(): void
+    {
+        static::saving(function (self $key) {
+            if (in_array($key->provider, self::VOICE_PROVIDERS, true)) {
+                $key->purpose = 'tts';
+            }
+            // เปลี่ยนตัวคีย์ = อาจเป็นคนละบัญชี ยอดเครดิตที่จำไว้ใช้ไม่ได้แล้ว
+            if ($key->exists && $key->isDirty('api_key') && isset($key->metadata['credits'])) {
+                $key->metadata = \Illuminate\Support\Arr::except($key->metadata, 'credits');
+            }
+        });
+
+        // คีย์ ElevenLabs เปลี่ยน = รายชื่อเสียง/โมเดลของบัญชีเปลี่ยนตาม (ไม่ว่าจะแก้จากหน้าไหน)
+        $flushVoiceCaches = function (self $key) {
+            if ($key->provider === 'elevenlabs'
+                && (! $key->exists || $key->wasRecentlyCreated || $key->wasChanged(['api_key', 'base_url', 'is_active', 'is_critical']))) {
+                \App\Services\Tts\ElevenLabsKeyPool::flushVendorCaches();
+            }
+        };
+        static::saved($flushVoiceCaches);
+        static::deleted($flushVoiceCaches);
+    }
 
     // ============================================================
     // Accessors & Mutators
@@ -685,6 +773,34 @@ class AiApiKey extends Model
     }
 
     /**
+     * Scope: ยังไม่ชนเพดานรายวัน/รายเดือนที่แอดมินตั้ง (ว่างหรือ 0 = ไม่จำกัด)
+     *
+     * 🩹 (2026-12-26) เดิมเพดานมีผลแค่ป้ายในหน้าแอดมิน ตัวเลือกคีย์ไม่เคยดู
+     * ตัวนับของวัน/เดือนก่อนไม่นับ (คีย์ที่ไม่ได้ใช้วันนี้ยังถือค่าเก่าอยู่)
+     */
+    public function scopeWithinTokenLimits($query)
+    {
+        return $query
+            ->where(fn ($q) => $q->whereNull('tokens_limit_daily')->orWhere('tokens_limit_daily', 0)
+                ->orWhereColumn('tokens_used_today', '<', 'tokens_limit_daily')
+                ->orWhere('tokens_reset_date', '<', now()->toDateString()))
+            ->where(fn ($q) => $q->whereNull('tokens_limit_monthly')->orWhere('tokens_limit_monthly', 0)
+                ->orWhereColumn('tokens_used_month', '<', 'tokens_limit_monthly')
+                ->orWhere('tokens_reset_date', '<', now()->startOfMonth()->toDateString()));
+    }
+
+    /** เงื่อนไขเดียวกับ scopeWithinTokenLimits() สำหรับคีย์ที่โหลดมาแล้ว */
+    public function withinTokenLimits(): bool
+    {
+        $resetDate = $this->tokens_reset_date?->toDateString();
+        $dailyStale = $resetDate !== null && $resetDate < now()->toDateString();
+        $monthlyStale = $resetDate !== null && $resetDate < now()->startOfMonth()->toDateString();
+
+        return (! $this->tokens_limit_daily || $dailyStale || $this->tokens_used_today < $this->tokens_limit_daily)
+            && (! $this->tokens_limit_monthly || $monthlyStale || $this->tokens_used_month < $this->tokens_limit_monthly);
+    }
+
+    /**
      * 🎯 (2026-05-02) Scope: filter ตาม purpose (hierarchical)
      *
      * @param  string  $purpose  'prediction' / 'chat' / 'free_card' / 'sensitive'
@@ -830,13 +946,13 @@ class AiApiKey extends Model
             return false;
         }
 
-        // เกิน daily limit
-        if ($this->tokens_limit_daily && $this->tokens_used_today >= $this->tokens_limit_daily) {
+        // 🩹 (2026-12-26) ยังไม่เคยเทสผ่าน = scopeAvailable() ไม่หยิบ — ป้าย "พร้อมใช้" ต้องตรงกับที่พูลเลือกจริง
+        if ($this->last_test_passed_at === null) {
             return false;
         }
 
-        // เกิน monthly limit
-        if ($this->tokens_limit_monthly && $this->tokens_used_month >= $this->tokens_limit_monthly) {
+        // เกินเพดานรายวัน/รายเดือน
+        if (! $this->withinTokenLimits()) {
             return false;
         }
 
@@ -869,6 +985,15 @@ class AiApiKey extends Model
      *   2. ตัวแรกของ MODELS_BY_PROVIDER[provider]
      *   3. null
      */
+    /**
+     * 🔄 (2026-10-30) default model ของ provider = ตัวแรกใน MODELS_BY_PROVIDER
+     * ให้ fallback ทุกจุดในระบบชี้ที่เดียว — ไม่ต้องตามแก้ hardcode เวลาค่ายปิดโมเดล
+     */
+    public static function defaultModelFor(string $provider): ?string
+    {
+        return self::MODELS_BY_PROVIDER[$provider][0] ?? null;
+    }
+
     public function resolveModel(): ?string
     {
         if (! empty($this->model)) {
@@ -878,6 +1003,94 @@ class AiApiKey extends Model
         $list = self::MODELS_BY_PROVIDER[$this->provider] ?? [];
 
         return $list[0] ?? null;
+    }
+
+    /**
+     * 💰 (2026-10-30) ราคาของ provider + model — normalize จาก MODEL_PRICING
+     *
+     * Anthropic: id ที่มีวันที่ต่อท้าย (claude-haiku-4-5-20251001) ใช้ราคาของ alias
+     *
+     * @return array{unit: string, input: float|null, output: float|null, cached: float|null, free: bool}|null
+     *                                                                                                         unit 'tokens' = USD/1M tokens · 'chars' = USD/1M ตัวอักษร (input = ราคา) · null = ไม่รู้ราคา
+     */
+    public static function pricingFor(string $provider, ?string $model): ?array
+    {
+        if (empty($model)) {
+            return null;
+        }
+
+        $table = (self::MODEL_PRICING[$provider] ?? []) + (self::RETIRED_MODEL_PRICING[$provider] ?? []);
+        $row = $table[$model] ?? null;
+        if ($row === null && $provider === 'anthropic') {
+            $row = $table[preg_replace('/-\d{8}$/', '', $model)] ?? null;
+        }
+        if ($row === null) {
+            return null;
+        }
+
+        if (! empty($row['free'])) {
+            return ['unit' => 'tokens', 'input' => 0.0, 'output' => 0.0, 'cached' => 0.0, 'free' => true];
+        }
+
+        if (($row['unit'] ?? null) === 'chars') {
+            return ['unit' => 'chars', 'input' => (float) $row['price'], 'output' => null, 'cached' => null, 'free' => false];
+        }
+
+        return [
+            'unit' => 'tokens',
+            'input' => (float) $row[0],
+            'output' => (float) $row[1],
+            'cached' => isset($row[2]) ? (float) $row[2] : null,
+            'free' => false,
+        ];
+    }
+
+    /**
+     * 💰 (2026-10-30) ประมาณค่าใช้จ่าย (USD) จากจำนวน token — ไม่รวมส่วนลด cache
+     *
+     * @return float|null null = ไม่รู้ราคา หรือโมเดลคิดต่อตัวอักษร (TTS)
+     */
+    public static function estimateCostUsd(string $provider, ?string $model, int $inputTokens, int $outputTokens): ?float
+    {
+        $price = self::pricingFor($provider, $model);
+        if ($price === null || $price['unit'] !== 'tokens') {
+            return null;
+        }
+
+        return ($inputTokens * $price['input'] + $outputTokens * $price['output']) / 1_000_000;
+    }
+
+    /**
+     * 💰 (2026-10-30) ข้อความใน dropdown เลือกโมเดล — ชื่อโมเดล + ราคา ให้ admin เห็นก่อนเลือก
+     *
+     * @return array<string, array<string, string>> [provider => [model => label]]
+     */
+    public static function modelOptionLabels(): array
+    {
+        $fmt = fn (float $v) => '$'.rtrim(rtrim(number_format($v, 4), '0'), '.');
+
+        $labels = [];
+        foreach (self::MODELS_BY_PROVIDER as $provider => $models) {
+            foreach ($models as $model) {
+                $p = self::pricingFor($provider, $model);
+                $labels[$provider][$model] = match (true) {
+                    $p === null => "{$model} — ไม่ทราบราคา",
+                    $p['free'] => "{$model} — ฟรี",
+                    $p['unit'] === 'chars' => "{$model} — {$fmt($p['input'])} / 1M ตัวอักษร",
+                    default => "{$model} — เข้า {$fmt($p['input'])} / ออก {$fmt($p['output'])} ต่อ 1M tokens",
+                };
+            }
+        }
+
+        return $labels;
+    }
+
+    /**
+     * ราคาของโมเดลที่ key นี้ใช้จริง (รวมกรณีไม่ได้ตั้ง model → default ของ provider)
+     */
+    public function getPricingAttribute(): ?array
+    {
+        return self::pricingFor((string) $this->provider, $this->resolveModel());
     }
 
     /**
@@ -944,7 +1157,7 @@ class AiApiKey extends Model
      *
      * Logic เหมือน getEffectiveRpmLimit แต่ดู MODEL_TPM_FREE_TIER
      *
-     * @return int  TPM limit (0 = unlimited)
+     * @return int TPM limit (0 = unlimited)
      */
     public function getEffectiveTpmLimit(): int
     {
@@ -1239,8 +1452,8 @@ class AiApiKey extends Model
      * บันทึกการใช้งาน tokens
      *
      * @param  array<string,mixed>|null  $context  Optional customer identity to denormalize
-     *   onto the log row. Keys: reading_id, user_id, fb_user_id, customer_name.
-     *   Used by warroom /workers → /chat deep-link.
+     *                                             onto the log row. Keys: reading_id, user_id, fb_user_id, customer_name.
+     *                                             Used by warroom /workers → /chat deep-link.
      */
     public function recordUsage(int $inputTokens, int $outputTokens, ?string $model = null, ?int $responseTimeMs = null, string $requestType = 'general', ?array $context = null): void
     {
@@ -1364,19 +1577,17 @@ class AiApiKey extends Model
      */
     protected function resetDailyCountersIfNeeded(): void
     {
+        // 🩹 (2026-12-26) เดิมเทียบ Carbon กับข้อความ 'Y-m-d' = ไม่เท่ากันเสมอ → ตัวนับถูกล้างทุกครั้งที่เรียก
+        //   ("วันนี้" เหลือแค่คำขอล่าสุด โหมด Least Used กับเพดานรายวันจึงทำงานผิด)
         $today = now()->toDateString();
+        $last = $this->tokens_reset_date?->toDateString();
 
-        if ($this->tokens_reset_date != $today) {
+        if ($last !== $today) {
             $this->update([
                 'tokens_used_today' => 0,
                 'requests_today' => 0,
                 'tokens_reset_date' => $today,
-            ]);
-
-            // Reset monthly ถ้าเป็นเดือนใหม่
-            if (now()->day === 1) {
-                $this->update(['tokens_used_month' => 0]);
-            }
+            ] + ($last !== null && $last < now()->startOfMonth()->toDateString() ? ['tokens_used_month' => 0] : []));
         }
     }
 
@@ -1389,6 +1600,9 @@ class AiApiKey extends Model
             'is_active' => true,
             'disabled_until' => null,
             'consecutive_errors' => 0,
+            // 🩹 (2026-12-26) เดิมไม่ปลดล็อก critical — ป้ายขึ้นว่าเปิดแล้ว แต่พูลไม่เคยหยิบไปใช้
+            'is_critical' => false,
+            'error_check_attempts' => 0,
         ]);
     }
 

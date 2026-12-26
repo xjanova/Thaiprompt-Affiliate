@@ -127,6 +127,37 @@ trait ProSessionTrait
             $window = max($window, $this->settings->getCelticAftercareTotalMinutes());
         }
 
+        // 🛟 (2026-11-07 FTU-261105-Y7178) ล้างนาฬิกา/ธงของ "รอบก่อน" บนบิลใบเดิมทุกครั้งที่เปิดรอบใหม่
+        //   ต้นตอ: บิล #14643 เปิด session รอบแรก 5 พ.ย. (ลูกค้าถาม → started_at = 5 พ.ย. 23:44)
+        //   แล้วถูกทำนายใหม่ + เปิด session อีกรอบ 7 พ.ย. 16:35 — แต่ started_at ของ 5 พ.ย. ยังค้าง
+        //   ⇒ isInProSession() เห็นว่า "เริ่มไป 2 วันแล้ว" = หมดเวลาตั้งแต่วินาทีแรก
+        //   ⇒ ลูกค้าได้ข้อความ "แม่หมออยู่ตอบเพิ่มอีก 7 นาที" แต่ถามไปกลับไม่มีใครตอบ
+        //   ⇒ timeout_notified=true ค้างด้วย = ไม่มีแม้แต่ข้อความปิดท้าย
+        //   (BirthdateCorrectionTrait ล้างเองอยู่แล้วเพราะรู้ปัญหานี้ — ย้ายมาล้างที่ต้นทางเลย ทุกเส้นได้หมด)
+        //   ⚠️ setConversationState = 1 UPDATE ต่อคีย์ → เขียนเฉพาะคีย์ที่ "มีค่าค้างจริง"
+        //      บิลที่เปิด session ครั้งแรก (เคสปกติเกือบทั้งหมด) จึงไม่มี query เพิ่มเลย
+        $staleResets = [
+            'pro_session_started_at' => null,
+            'pro_session_pending_exit_at' => null,
+            'pro_session_timeout_notified' => false,
+            'pro_session_timeout_notified_at' => null,
+            'time_notice_sent' => false,
+            'pro_session_nudge_count' => 0,
+            'pro_session_last_nudge_at' => null,
+            'pro_session_idle_streak' => 0,
+            'pro_session_idle_ask_at' => null,
+            'pro_session_closed_at' => null,
+            'pro_session_grace_used' => false,
+            'pro_session_post_polite_at' => null,
+        ];
+        foreach ($staleResets as $key => $fresh) {
+            $current = $reading->getConversationState($key);
+            if ($current !== null && $current !== $fresh) {
+                $reading->setConversationState($key, $fresh);
+            }
+        }
+        $this->clearPendingProSessionQuestion($reading, 'deep');
+
         $reading->setConversationState('pro_session_active', true);
         $reading->setConversationState('pro_session_type', $type);
         $reading->setConversationState('pro_session_window_minutes', $window);
@@ -290,6 +321,8 @@ trait ProSessionTrait
         $reading->setConversationState('pro_session_idle_ask_at', null);
         // 🛟 (2026-08-21) ปิด session = ไม่มีคำถามค้างให้กู้แล้ว — กันคำถามเก่าโผล่มาตอบข้ามวัน
         $this->clearPendingProSessionQuestion($reading);
+        // 🕊️ (2026-11-07) จดเวลาปิด — ใช้นับ "ช่วงผ่อนผัน" หลังหมดเวลา (ProSessionGraceTrait)
+        $reading->setConversationState('pro_session_closed_at', now()->toIso8601String());
     }
 
     /**
@@ -379,7 +412,9 @@ trait ProSessionTrait
     protected function closingInviteLine(FortuneReading $reading, bool $recallLineShown = false): string
     {
         if (! $this->justHadPaidReadingToday($reading)) {
-            return '💜 หากต้องการดูใหม่ พิมพ์ *"ดูดวง"* ได้ตลอดเลยค่ะ ✨';
+            // 🌐 (2026-11-03) FB web-only — ห้ามชวน 'พิมพ์ "ดูดวง"' ในแชท FB → ชวนเข้าห้องแม่หมอแทน
+            //   (LINE / ธงปิด = ข้อความเดิมทุกตัวอักษร — ตัดสินที่ RepurchaseCta จุดเดียว)
+            return RepurchaseCta::forReading($reading, '💜 หากต้องการดูใหม่ พิมพ์ *"ดูดวง"* ได้ตลอดเลยค่ะ ✨');
         }
 
         return $recallLineShown
@@ -570,6 +605,8 @@ trait ProSessionTrait
         $reading->setConversationState('pro_session_pending_exit', false);
         $reading->setConversationState('pro_session_timeout_notified', true);
         $reading->setConversationState('pro_session_timeout_notified_at', now()->toIso8601String());
+        // 🕊️ (2026-11-07) จดเวลาปิด — ใช้นับ "ช่วงผ่อนผัน" หลังหมดเวลา (ProSessionGraceTrait)
+        $reading->setConversationState('pro_session_closed_at', now()->toIso8601String());
 
         $name = $reading->resolveCustomerName();
 
@@ -607,10 +644,11 @@ trait ProSessionTrait
      */
     public function getTimedOutDeepProSessions(int $limit = 30, ?int $specificId = null): \Illuminate\Support\Collection
     {
+        // 🛟 (2026-11-07) proSessionRecentSince = จ่าย **หรือ** เปิด session ใน 2 ชม. (บิลที่ทำนายใหม่ทีหลัง)
         $query = FortuneReading::query()
             ->where('reading_type', FortuneReading::READING_TYPE_DEEP)
             ->where('is_paid', true)
-            ->where('paid_at', '>=', now()->subHours(2)); // window 7 นาที — 2 ชม. ครอบ stragglers
+            ->proSessionRecentSince(now()->subHours(2)); // window 7 นาที — 2 ชม. ครอบ stragglers
 
         if ($specificId) {
             $query->where('id', (int) $specificId);
@@ -1049,7 +1087,8 @@ trait ProSessionTrait
             ."💜 พลังงานที่ส่งมาให้ — ขอให้คุ้มครองเจ้าชะตาเดินทางต่อด้วยใจสงบ\n\n"
             ."🌙 *ปิดการส่งพลังเรียบร้อยแล้ว*\n"
             ."ขอให้เจ้าชะตาเจอแต่สิ่งดีๆ มีโชคลาภหนุนนำ และพบกันใหม่เมื่อพร้อมนะคะ ✨\n\n"
-            .'💎 หากต้องการดูใหม่ พิมพ์ *"ดูดวง"* ได้ตลอดเลยค่ะ';
+            // 🌐 (2026-11-03) FB web-only → CTA ห้องแม่หมอ (LINE คงข้อความเดิม)
+            .RepurchaseCta::forReading($reading, '💎 หากต้องการดูใหม่ พิมพ์ *"ดูดวง"* ได้ตลอดเลยค่ะ');
     }
 
     /**
@@ -1073,6 +1112,18 @@ trait ProSessionTrait
         $prompt = $type === 'celtic'
             ? $this->buildCelticProSessionPrompt($reading, $name, $remainingMin)
             : $this->buildDeepProSessionPrompt($reading, $name, $remainingMin);
+
+        // 🌐 (2026-11-03) FB web-only — งานที่จ่ายแล้วคุยต่อจนจบบน FB ได้ แต่พรอมต์ห้ามมีราคา/ชวนซื้อซ้ำ
+        //   (ไม่งั้น AI จะพูด "ลูกค้าจ่าย 99฿" / "สมราคา 99฿" กลับให้ลูกค้าในแชท FB) → เปลี่ยนวลี + scrub + กฎห้องแม่หมอ
+        //   LINE / Telegram / ธงปิด = ไม่แตะ (พรอมต์เดิมทุกตัวอักษร)
+        if (RepurchaseCta::appliesTo(null, null, $reading)) {
+            $prompt = strtr($prompt, [
+                'ลูกค้าจ่าย 39฿ จบแล้ว' => 'ลูกค้าดูดวงจบแล้ว',
+                'ลูกค้าจ่าย 99฿ ดูดวงไพ่ครบ 10 ใบ' => 'ลูกค้าเปิดไพ่ครบ 10 ใบแล้ว',
+                ' — ลึก สมราคา 99฿' => ' — ลึก มีน้ำหนัก',
+            ]);
+            $prompt = \App\Services\FortuneAIService::scrubFbWebOnlyPrompt($prompt);
+        }
 
         // 🏬 (2026-08-21) ตัวตนของเพจสาขา — แปะที่นี่จุดเดียวครอบทั้งเส้น Pro AI และเส้น fallback
         //   (เส้น fallback ใช้ $systemPrompt ก้อนเดียวกันนี้ต่อไปยัง chatWithCustomSystemPromptHistory)
@@ -1176,6 +1227,11 @@ trait ProSessionTrait
         $proTurnsDone = is_array($proHistoryForUpsell) ? intdiv(count($proHistoryForUpsell), 2) : 0;
         // เสนอ VIP ได้ "อย่างมากครั้งเดียว" = เฉพาะเทิร์นแรกของ session ; เทิร์นถัดไปห้ามเสนอ
         $allowCelticUpsell = $celticEnabledUpsell && $proTurnsDone < 1;
+        // 🌐 (2026-11-03) FB web-only — แชท FB ห้ามเสนอขาย/ราคา/ให้พิมพ์ "ดูดวง" → ปิด upsell ทั้งก้อน
+        //   (ซื้อใหม่ได้ที่ห้องแม่หมอบนเว็บเท่านั้น — LINE / ธงปิด = เหมือนเดิมทุกตัวอักษร)
+        if ($allowCelticUpsell && RepurchaseCta::appliesTo(null, null, $reading)) {
+            $allowCelticUpsell = false;
+        }
 
         $sellRule = $allowCelticUpsell
             ? "💎 *เสนอ VIP ไพ่ 10 ใบ {$celticPriceUpsell} บาท ได้มากสุดครั้งเดียว* ตามกติกา [💎] ด้านล่างเท่านั้น — ห้ามพูดราคา/แพคเกจอื่น"
@@ -1321,7 +1377,7 @@ trait ProSessionTrait
 2. ✅ *จำบริบทการสนทนา* — ต่อยอดจากคำถามเดิม ไม่ตอบซ้ำ
 3. ✅ *ฟันธง* — ห้าม \"อาจจะ/ขึ้นอยู่กับ\" — ใช้ภาษาแม่หมอเซียน
 4. ✅ *ตอบ 250-450 คำ* — ลึก สมราคา 99฿
-5. ✅ *แม่หมอวัย 40+ น้ำเสียงอบอุ่น เชี่ยวชาญจิตวิทยา* — เรียกลูกค้าว่า \"ลูก\" เสมอ (สลับ \"ลูกดวง\" ได้) — โทนดุแต่รัก ไม่ปลอบ ไม่อ้อม
+5. ✅ *แม่หมอวัย 40+ น้ำเสียงอบอุ่น เชี่ยวชาญจิตวิทยา* — เรียกลูกค้าว่า \"คุณ\" เสมอ (ห้ามใช้ ลูก/ลูกดวง และห้ามเรียกผู้ใช้ว่า \"ลูกค้า\" ในคำตอบ — คำนี้เป็นศัพท์ภายในของพรอมต์) — โทนดุแต่รัก ไม่ปลอบ ไม่อ้อม
 
 [ห้ามเด็ดขาด]
 1. ❌ *ห้ามตอบเรื่องคนอื่น* — ลูกค้าถามถึงเพื่อน/ญาติ → บอกว่า \"ให้เขามาดูเองนะคะ\"
@@ -1526,6 +1582,11 @@ trait ProSessionTrait
             // 📚 (2026-06-02) RAG-enriched prompt สำหรับ fallback chat — ดึงคำตอบแอดมินจริง
             //   primary generatePostReadingDeepResponse → generateProResponse inject เองแล้ว (ไม่ double)
             $systemPromptRag = $aiService->injectAdminQARagFewShot($systemPrompt, $messageText, $reading);
+            // 🌐 (2026-11-03) FB web-only — few-shot แอดมินจริงอาจมีราคา/เลขบัญชี/"พิมพ์ ดูดวง" → scrub ซ้ำหลัง RAG
+            //   (เส้นหลัก generateProResponse scrub เองแล้ว — นี่คือเส้น fallback)
+            if (RepurchaseCta::appliesTo(null, null, $reading)) {
+                $systemPromptRag = \App\Services\FortuneAIService::scrubFbWebOnlyPrompt($systemPromptRag);
+            }
 
             // Pro AI fallback chain — sensitive key → chat AI fallback
             // 🎚️ (2026-08-17) เลือกโมเดลตามบริบทเหมือน Celtic — luna ปกติ / sol เมื่อคำถามยาก
@@ -2081,13 +2142,16 @@ trait ProSessionTrait
     protected function findActiveProSessionReading(string $userId): ?FortuneReading
     {
         // ดึง 3 readings ล่าสุดที่ paid ภายใน 24 ชม. — เผื่อมีหลาย reading + admin restore
+        // 🛟 (2026-11-07 FTU-261105-Y7178) + บิลที่ "เปิด session" ใน 24 ชม. แม้จ่ายมานานกว่านั้น
+        //   (#14643 จ่าย 5 พ.ย. ทำนายใหม่ 7 พ.ย. → เดิมหาไม่เจอ = ลูกค้าที่ยังอยู่ใน session ถูกปล่อยลงแชทฟรี)
+        //   เรียงตาม updated_at — session ที่ยังเปิดอยู่คือใบที่เพิ่งถูกแตะล่าสุด
         $candidates = FortuneReading::where(function ($q) use ($userId) {
             $q->where('facebook_user_id', $userId)
                 ->orWhere('platform_user_id', $userId);
         })
             ->where('is_paid', true)
-            ->where('paid_at', '>=', now()->subMinutes(1440))
-            ->orderBy('paid_at', 'desc')
+            ->proSessionRecentSince(now()->subMinutes(1440))
+            ->orderBy('updated_at', 'desc')
             ->limit(3)
             ->get();
 
@@ -2220,7 +2284,8 @@ trait ProSessionTrait
                 FortuneReading::READING_TYPE_CELTIC_CROSS,
             ])
             ->where('is_paid', true)
-            ->where('paid_at', '>=', now()->subHours(2)); // ready ภายใน ~2 ชม. หลังจ่าย
+            // ready ภายใน ~2 ชม. หลังจ่าย — 🛟 (2026-11-07) หรือหลังเปิด session (บิลที่ทำนายใหม่ทีหลัง)
+            ->proSessionRecentSince(now()->subHours(2));
 
         if ($specificId) {
             $query->where('id', (int) $specificId);

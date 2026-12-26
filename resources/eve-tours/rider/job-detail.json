@@ -1,0 +1,167 @@
+{
+  "id": "rider.job-detail",
+  "group": "rider",
+  "title": "หน้ารายละเอียดงาน",
+  "summary": "อ่านข้อมูลงาน จุดรับและจุดส่ง ค่าส่ง เงินปลายทาง และไทม์ไลน์ของงาน",
+  "pages": {
+    "web": [
+      "user.rider.jobs.show"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "รายละเอียดงาน",
+      "body": "หน้านี้แสดงข้อมูลเต็มของงาน 1 งาน ใช้อ่านอย่างเดียว ปุ่มรับงาน อัปเดตสถานะ และส่งงานอยู่ในแอป Thai Prompt APP",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "back",
+      "title": "กลับไปหน้างาน",
+      "body": "กดลิงก์นี้เพื่อกลับไปแท็บงานที่เกี่ยวข้อง เช่น งานรอรับ งานปัจจุบัน หรือประวัติ",
+      "target": {
+        "web": "rider.job.back"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "summary",
+      "title": "รายได้และระยะทาง",
+      "body": "ตัวเลขใหญ่คือรายได้ของคุณจากงานนี้ บรรทัดใต้ตัวเลขคือระยะส่งและเวลาโดยประมาณ\nถ้างานส่งไม่สำเร็จหลังรับของแล้ว จะเปลี่ยนเป็น ได้ค่าวิ่งครึ่งหนึ่ง ถ้างานถูกยกเลิกหรือไม่ได้เงิน จะบอกว่าไม่ได้รับ",
+      "target": {
+        "web": "rider.job.summary"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "status",
+      "title": "สถานะงาน",
+      "body": "ป้ายแรกคือสถานะงานตอนนี้ ถ้ามีป้าย COD แปลว่าต้องเก็บเงินสดจากลูกค้าตามยอดที่แสดง ถ้ามีป้าย GPS หยุดส่ง แปลว่าแอปไม่ได้ส่งตำแหน่งของคุณ ให้เปิดแอปตรวจสอบ",
+      "target": {
+        "web": "rider.job.status"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "app-banner",
+      "title": "ทำงานนี้ในแอป",
+      "body": "กล่องนี้ขึ้นเมื่องานยังรอไรเดอร์ หรือคุณกำลังส่งงานนี้อยู่ เปิดแอปเพื่อกดรับงาน หรือส่งมอบของด้วยการสแกน QR หรือถ่ายรูป ถ้ายังไม่มีแอป กด ดาวน์โหลดแอป",
+      "target": {
+        "web": "rider.app-banner"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "progress",
+      "title": "ความคืบหน้างาน",
+      "body": "แสดง 5 ขั้น คือ รับงาน ไปรับของ รับของแล้ว กำลังนำส่ง และส่งสำเร็จ ขั้นที่ทำแล้วจะมีเวลากำกับ",
+      "target": {
+        "web": "rider.job.progress"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "pickup",
+      "title": "จุดรับของ",
+      "body": "ชื่อร้านหรือผู้ส่ง ที่อยู่ และหมายเหตุ ปุ่มด้านล่างคือ โทรหาร้าน นำทาง และ ดูแผนที่ แต่ละปุ่มแสดงเมื่อมีข้อมูลนั้น",
+      "target": {
+        "web": "rider.job.pickup"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "dropoff",
+      "title": "จุดส่งของ",
+      "body": "ก่อนรับงานจะเห็นแค่พื้นที่ส่งโดยประมาณ หลังรับงานจะเห็นชื่อลูกค้า ที่อยู่ หมายเหตุ และปุ่ม โทรหาลูกค้า นำทาง และ ดูแผนที่",
+      "target": {
+        "web": "rider.job.dropoff"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "live",
+      "title": "ตำแหน่งสดของลูกค้า",
+      "body": "ขึ้นเมื่อลูกค้ายินยอมแชร์ตำแหน่งระหว่างงานยังวิ่ง และอัปเดตไม่เกิน 5 นาที กดปุ่ม นำทางไปยังตำแหน่งลูกค้าตอนนี้ เพื่อเปิดแผนที่",
+      "target": {
+        "web": "rider.job.live"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "fees",
+      "title": "ค่าส่งและรายได้",
+      "body": "ค่าส่งรวม คือค่าส่งทั้งหมดของงาน ค่าบริการระบบ คือส่วนที่ระบบหัก รายได้ของคุณ คือส่วนที่เข้ากระเป๋า\nงานเก็บเงินปลายทาง ต้องมีเงินในกระเป๋าพอสำหรับยอดนำส่ง (เงินปลายทางลบรายได้ของคุณ) ระบบหักเองหลังส่งสำเร็จ\nส่งไม่สำเร็จหลังรับของแล้ว ระบบโอนรายได้ครึ่งหนึ่งให้เอง ด้านล่างคือรายการของที่ต้องส่ง",
+      "target": {
+        "web": "rider.job.fees"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "result",
+      "title": "งานที่ไม่สำเร็จ",
+      "body": "ถ้างานส่งไม่สำเร็จหรือถูกยกเลิก กล่องนี้บอกเหตุผลและหมายเหตุ",
+      "target": {
+        "web": "rider.job.result"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "photos",
+      "title": "รูปยืนยัน",
+      "body": "รูปที่ถ่ายตอนรับของ ตอนส่งของ หรือตอนส่งไม่สำเร็จ แตะรูปเพื่อดูขนาดเต็ม",
+      "target": {
+        "web": "rider.job.photos"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "timeline",
+      "title": "ไทม์ไลน์",
+      "body": "บันทึกวันเวลาของแต่ละเหตุการณ์ เช่น สร้างงาน รับงาน รับของ ส่งถึงลูกค้า และปิดงานสำเร็จ ใช้ตรวจย้อนหลังได้",
+      "target": {
+        "web": "rider.job.timeline"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    }
+  ]
+}

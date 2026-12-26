@@ -499,7 +499,7 @@ generate_rollback_commands() {
 
         if [ -n "$commit_hash" ]; then
             echo -e "${YELLOW}[$count]${NC} Rollback to: ${BLUE}${timestamp}${NC} (${commit_hash:0:8})"
-            echo -e "${GREEN}git reset --hard $commit_hash && composer install --no-dev --optimize-autoloader && php artisan migrate:rollback && php artisan config:cache && php artisan route:cache && php artisan view:cache && php artisan up${NC}"
+            echo -e "${GREEN}git reset --hard $commit_hash && composer install --no-dev --optimize-autoloader && php artisan migrate:rollback && php artisan config:cache && php -d memory_limit=512M artisan route:cache && php artisan view:cache && php artisan up${NC}"
             echo ""
             count=$((count + 1))
         fi
@@ -944,7 +944,12 @@ print_info "Removing untracked files and directories..."
 #                                    ทดสอบแล้วบน git 2.34.1 (prod) + 2.53: เก็บ 2 ไฟล์นี้ ลบ cache/sessions/views ตามเดิม
 #                                    (STEP 4.7 สร้างโฟลเดอร์คืน) · webhook ยังเข้าได้ — รายการยกเว้นอยู่ใน
 #                                    app/Http/Middleware/PreventRequestsDuringMaintenance.php · scheduler: ท้าย routes/console.php
-git clean -fdx -e 'storage/framework/down' -e 'storage/framework/maintenance.php' -e '.env*' -e 'storage/app/public/*' -e 'public/storage' -e 'storage/app/fortune' -e 'storage/app/ekyc' -e 'storage/app/profile-photos' -e 'storage/app/firebase-credentials.json' -e 'storage/app/google-credentials.json' -e 'storage/oauth-private.key' -e 'storage/oauth-public.key' -e 'backups/' -e 'vendor/' -e '.composer.lock.checksum' -e 'storage/logs/laravel-*.log' -e 'storage/logs/deployment.log' -e '.seeder_checksums' || print_warning "Git clean failed (continuing anyway)"
+#   - 'storage/app/riders' + 'storage/app/rider_jobs' : (2026-10-29) เอกสารสมัครไรเดอร์ (บัตร/ใบขับขี่/ทะเบียนรถ/รูปหน้าตรง)
+#                                    และรูปหลักฐานส่งมอบ (ถึงจุดส่ง/รอผู้รับ) อยู่บน disk local — เดิมไม่อยู่ในรายการนี้ ⇒ ลบทุก deploy
+#                                    ของจริงย้ายออกนอก git tree ที่ STEP 4.5.2 (บรรทัดนี้กันรอบแรกที่ยังเป็นโฟลเดอร์จริง)
+#   ⚠️ โฟลเดอร์ private ใหม่ใต้ storage/app ต้องใส่ 3 ที่: -e บรรทัดนี้ · persist_private_storage_dir (STEP 4.5.2) · .gitignore
+#      tests/Unit/DeployPrivateStorageTest.php เช็คให้ครบทั้ง 3 ที่
+git clean -fdx -e 'storage/framework/down' -e 'storage/framework/maintenance.php' -e '.env*' -e 'storage/app/public/*' -e 'public/storage' -e 'storage/app/fortune' -e 'storage/app/ekyc' -e 'storage/app/profile-photos' -e 'storage/app/kyc-private' -e 'storage/app/riders' -e 'storage/app/rider_jobs' -e 'storage/app/zone-appointments' -e 'storage/app/business-cards' -e 'storage/app/marketing-library' -e 'storage/app/bank-transfer-slips' -e 'storage/app/brand_errands' -e 'storage/app/providers' -e 'storage/app/order-chat' -e 'storage/app/firebase-credentials.json' -e 'storage/app/google-credentials.json' -e 'storage/oauth-private.key' -e 'storage/oauth-public.key' -e 'backups/' -e 'vendor/' -e '.composer.lock.checksum' -e 'storage/logs/laravel-*.log' -e 'storage/logs/deployment.log' -e '.seeder_checksums' || print_warning "Git clean failed (continuing anyway)"
 
 # Step 4.5: Restore Critical Files (PREVENT DATA LOSS!)
 print_info "Restoring critical files (.env, uploads)..."
@@ -977,6 +982,7 @@ else
 fi
 
 # Step 4.5.2: 🪪 (2026-10-04) รูป eKYC (บัตร/หน้า เข้ารหัสแล้ว) + รูปโปรไฟล์ถ่ายสด — ย้ายออกนอก git tree แบบเดียวกับ fortune
+#   🔒 (2026-10-29) + storage/app/kyc-private (รูป KYC แบบเดิมบน private disk)
 #   ปัญหา: git clean -fdx (STEP 4.4) ลบ storage/app/ekyc + storage/app/profile-photos ทุก deploy
 #     → เคสรอแอดมินตรวจไม่มีรูป · รอบที่ส่งบัตรแล้วกลายเป็น CARD_IMAGE_MISSING · หลักฐานของบัญชีที่อนุมัติแล้วหาย
 #   แก้: ไฟล์จริงอยู่ที่ ../ekyc_data และ ../profile_photo_data (sibling public_html นอก git tree, perms 700) แล้ว symlink เข้ามา
@@ -1010,6 +1016,31 @@ persist_private_storage_dir() {
 print_info "Ensuring external eKYC + profile photo storage (survives git clean)..."
 persist_private_storage_dir "storage/app/ekyc" "$(dirname "$SCRIPT_DIR")/ekyc_data"
 persist_private_storage_dir "storage/app/profile-photos" "$(dirname "$SCRIPT_DIR")/profile_photo_data"
+# 🔒 (2026-10-29) รูปเอกสาร KYC แบบเดิม (บัตร/คู่บัตร) ที่ย้ายออกจาก public disk — App\Services\Kyc\KycDocumentStorage
+#   เหตุผลเดียวกับ eKYC: ถ้าไม่ exclude + ย้ายออกนอก git tree → git clean -fdx ลบบัตรประชาชนลูกค้าทุก deploy
+persist_private_storage_dir "storage/app/kyc-private" "$(dirname "$SCRIPT_DIR")/kyc_private_data"
+# 🛵 (2026-10-29) เอกสารสมัครไรเดอร์ — App\Services\RiderAccountService::DOCUMENT_DISK → riders/{rider_id}/{type}/
+#   + รูปหลักฐานส่งมอบ — App\Services\Rider\HandoverService::PHOTO_DISK → rider_jobs/{job_id}/handover_{arrival|waited}/
+#   เดิมไม่อยู่ทั้งในรายการ -e และที่นี่ ⇒ git clean -fdx ลบทุก deploy (ตรวจ prod 2026-10-29: ยังไม่มีไรเดอร์ จึงยังไม่มีไฟล์หาย)
+persist_private_storage_dir "storage/app/riders" "$(dirname "$SCRIPT_DIR")/rider_data"
+persist_private_storage_dir "storage/app/rider_jobs" "$(dirname "$SCRIPT_DIR")/rider_job_data"
+# 📜 (2026-12-18) ลายเซ็น CEO + สำเนาลายเซ็นในหนังสือแต่งตั้งผู้จัดการเขตที่ออกแล้ว — App\Services\ZoneAppointmentService::DISK
+#   → zone-appointments/{signatures,issued}/ · ถ้าหายทุก deploy ใบประกาศที่ออกไปแล้วจะไม่มีลายเซ็น
+persist_private_storage_dir "storage/app/zone-appointments" "$(dirname "$SCRIPT_DIR")/zone_appointment_data"
+# 💼 (2026-12-22) รูปที่สมาชิกอัปโหลดเฉพาะบัตรแนะนำตัว + รูปพรีวิวลิงก์ — App\Services\BusinessCardService::DIR
+persist_private_storage_dir "storage/app/business-cards" "$(dirname "$SCRIPT_DIR")/business_card_data"
+# 📁 (2026-12-23) เอกสารการตลาดที่สมาชิกโหลดตามสิทธิ์ — config marketing_library.directory
+#   ไฟล์ไม่อยู่ใน git (repo เป็นสาธารณะ) ถ้าหายทุก deploy รายการยังอยู่แต่โหลดไม่ได้เลย
+persist_private_storage_dir "storage/app/marketing-library" "$(dirname "$SCRIPT_DIR")/marketing_library_data"
+# 🧾 (2026-12-23) ไฟล์ส่วนตัวที่ตกหล่นจากรายการนี้ — ตรวจ prod แล้วยังไม่มีไฟล์หาย (ยังไม่มีใครใช้) แต่ใช้เมื่อไรหายทุก deploy
+#   สลิปโอนเติมกระเป๋า (หลักฐานการเงิน) — App\Services\PaymentGatewayService → bank-transfer-slips/{ปี}/{เดือน}
+persist_private_storage_dir "storage/app/bank-transfer-slips" "$(dirname "$SCRIPT_DIR")/bank_transfer_slip_data"
+#   รูปหลักฐานงานฝากซื้อ — App\Services\BrandErrandService::PHOTO_DISK
+persist_private_storage_dir "storage/app/brand_errands" "$(dirname "$SCRIPT_DIR")/brand_errand_data"
+#   บัตรประชาชนผู้ให้บริการ — ServiceProviderApiController / Provider\RegistrationController → providers/id-cards
+persist_private_storage_dir "storage/app/providers" "$(dirname "$SCRIPT_DIR")/provider_data"
+#   รูป/เสียงในแชทออเดอร์เมื่อยังไม่ได้ตั้ง bucket R2 — App\Services\OrderChat\OrderChatMediaStorage
+persist_private_storage_dir "storage/app/order-chat" "$(dirname "$SCRIPT_DIR")/order_chat_data"
 
 # Step 4.6: Smart ENV Sync - Auto-update .env with new variables
 print_substep "4.6" "Syncing .env with .env.example..."
@@ -2123,7 +2154,10 @@ fi
 
 # Step 16: Cache Routes (with verification!)
 print_step 16 22 "Caching Routes (with Verification)"
-php artisan route:cache || print_warning "Route cache failed (continuing anyway)"
+# 🐛 (2026-12-26) ทุกคำสั่งที่โหลด route ทั้งระบบต้องใช้ 512M — เกิน 128M (ค่าเริ่มต้นของ CLI) แล้ว
+#   เคสจริง: route:list หน่วยความจำเต็ม แต่ข้อความถูกซ่อน → สคริปต์นึกว่าหน้าแรกหาย → ล้าง route cache ทิ้ง
+#   เว็บจริงจึงทำงานแบบไม่มี route cache จนถึง deploy รอบถัดไป
+php -d memory_limit=512M artisan route:cache || print_warning "Route cache failed (continuing anyway)"
 
 # ⚠️ CRITICAL: Verify home route accepts GET method
 print_info "→ Verifying home route methods..."
@@ -2131,24 +2165,26 @@ print_info "→ Verifying home route methods..."
 # Laravel 11 route:list outputs table format with │ borders
 # Use simple pattern: look for "GET|HEAD" and "home" on the same line
 # This works for both old and new Laravel output formats
-ROUTE_METHODS=$(php artisan route:list --path=/ --method=GET --name=home 2>/dev/null | grep -i "home" || echo "")
+ROUTE_METHODS=$(php -d memory_limit=512M artisan route:list --path=/ --method=GET --name=home 2>/dev/null | grep -i "home" || echo "")
 
 # Fallback: try with just --path=/ if named route check fails
 if [ -z "$ROUTE_METHODS" ]; then
-    ROUTE_METHODS=$(php artisan route:list --path=/ --method=GET 2>/dev/null | grep "GET" | head -1 || echo "")
+    ROUTE_METHODS=$(php -d memory_limit=512M artisan route:list --path=/ --method=GET 2>/dev/null | grep "GET" | head -1 || echo "")
 fi
 
 if [ -z "$ROUTE_METHODS" ]; then
     print_critical "⚠️  HOME ROUTE VERIFICATION FAILED!"
     print_error "Route '/' ไม่รองรับ GET method - อาจเกิด MethodNotAllowedHttpException"
     echo ""
+    # เก็บสาเหตุจริงก่อนล้าง cache: หน้าแรกหาย กับคำสั่งตรวจล้มเอง (เช่น หน่วยความจำเต็ม) แก้คนละแบบ
+    ROUTE_CHECK_OUTPUT=$(php -d memory_limit=512M artisan route:list --path=/ --method=GET 2>&1 | grep -v '^[[:space:]]*$' | head -3 | tr '\n' ' ' | cut -c1-300)
     print_info "→ Attempting recovery: clearing route cache..."
     php artisan route:clear
     print_warning "⚠️ Route cache ถูก clear - จะใช้ routes แบบไม่ cache"
     print_warning "   กรุณาตรวจสอบว่า OPcache ถูก clear แล้ว:"
     echo "   sudo systemctl reload php8.2-fpm"
     echo ""
-    log "WARNING: Home route verification failed - route cache cleared"
+    log "WARNING: Home route verification failed - route cache cleared · ${ROUTE_CHECK_OUTPUT:-no output}"
 else
     print_success "✓ Home route verified: GET|HEAD / is registered"
 fi
@@ -2289,7 +2325,8 @@ print_header "🔍 Post-Deployment Verification"
 print_step 22 22 "Verifying Deployment"
 
 # Check if application is accessible (non-critical check)
-if php artisan route:list >/dev/null 2>&1; then
+# route ทั้งระบบใช้หน่วยความจำเกิน 128M แล้ว
+if php -d memory_limit=512M artisan route:list >/dev/null 2>&1; then
     print_success "✓ Routes are accessible"
 else
     print_warning "⚠ Routes check skipped (cache warming up)"

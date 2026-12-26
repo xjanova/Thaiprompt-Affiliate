@@ -37,11 +37,31 @@ class EnsureHasVendorStore
         }
 
         // ตรวจสอบว่ามี store หรือยัง
-        $store = VendorStore::where('user_id', $user->id)->first();
+        $store = VendorStore::currentFor($user);
 
         if (! $store) {
             return redirect()->route('seller.onboarding.index')
                 ->with('info', 'กรุณาตั้งค่าร้านค้าของคุณก่อน');
+        }
+
+        // ⏳ ร้านใหม่รอทีมงานอนุมัติ → หน้ารออนุมัติ (ไม่ใช่หน้า "ถูกระงับ") · ยังชำระค่าแพ็กเกจไม่ได้จนกว่าจะอนุมัติ
+        if ($store->isPendingApproval()) {
+            if ($request->expectsJson()) {
+                return response()->json([
+                    'success' => false,
+                    'code' => 'STORE_PENDING',
+                    'message' => 'ร้านค้าของคุณกำลังรอทีมงานอนุมัติ',
+                ], 403);
+            }
+
+            $hasPendingPayment = \App\Models\VendorSubscription::where('store_id', $store->id)
+                ->where('status', 'pending')
+                ->exists();
+
+            return response()->view('seller.pending-approval', [
+                'store' => $store,
+                'hasPendingPayment' => $hasPendingPayment,
+            ], 403);
         }
 
         // 🔒 (2026-09-25) SELLER-20: ร้านที่ถูกระงับ/ปิด เข้าแผงผู้ขายไม่ได้ (เดิมเช็คแค่ว่ามีร้าน)

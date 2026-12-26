@@ -95,6 +95,16 @@ class KycVerificationPolicy
     }
 
     /**
+     * 🪪 เปิดหรือปิดการยืนยันตัวตนด้วย AI ในแอป (มีผลกับผู้ใช้ทุกคน)
+     */
+    public function manageEkyc(User $user): bool
+    {
+        return $user->hasPermission('manage_kyc')
+            || $user->role === 'admin'
+            || $user->is_super_admin;
+    }
+
+    /**
      * ตรวจสอบสิทธิ์ในการลบ KYC Verification
      *
      * ⚠️ CRITICAL: ป้องกัน IDOR vulnerability

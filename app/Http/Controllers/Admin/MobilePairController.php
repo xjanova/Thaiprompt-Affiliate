@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\AdminPushToken;
 use App\Models\MobileAuthToken;
 use App\Models\User;
+use App\Services\Security\OwnerConfirmationService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
@@ -23,6 +24,8 @@ use Laravel\Sanctum\PersonalAccessToken;
  *
  * ใช้ session auth (admin middleware) แทน Sanctum bearer
  * — ไม่ต้องออก self-token ก่อน
+ *
+ * 🔒 แค่ล็อกอินเว็บค้างอยู่ไม่พอ: ต้องยืนยันตัวเจ้าของก่อนออก QR (แอดมินที่ใช้ 2FA อยู่ ใส่รหัส 2FA ในแอปแทน)
  */
 class MobilePairController extends Controller
 {
@@ -47,17 +50,25 @@ class MobilePairController extends Controller
     /**
      * แสดงหน้า "เชื่อมต่อ Admin Mobile App"
      */
-    public function index(Request $request)
+    public function index(Request $request, OwnerConfirmationService $confirm)
     {
+        $admin = $request->user();
+        $mustConfirm = $confirm->needed($admin, OwnerConfirmationService::ADMIN_PAIR);
+
         return view('admin.mobile-pair', [
             'pageTitle' => 'เชื่อมต่อ Admin Mobile App',
+            'mustConfirm' => $mustConfirm,
+            'confirmFirst' => $mustConfirm && ! $confirm->hasGrant($admin, OwnerConfirmationService::ADMIN_PAIR),
+            'confirmUrl' => $this->confirmUrl(),
         ]);
     }
 
     /**
      * POST /admin/mobile-pair/init — สร้าง pair_code (session auth)
+     *
+     * ยังไม่ยืนยันตัวเจ้าของ = 403 OWNER_CONFIRM_REQUIRED พร้อม confirm_url (ยืนยัน 1 ครั้ง ออก QR ได้ 1 รหัส)
      */
-    public function init(Request $request): JsonResponse
+    public function init(Request $request, OwnerConfirmationService $confirm): JsonResponse
     {
         $admin = $request->user();
 
@@ -74,6 +85,16 @@ class MobilePairController extends Controller
         $isAdmin = ($admin->is_super_admin ?? false) || ($admin->role ?? null) === 'admin';
         if (! $isAdmin) {
             return $this->error('บัญชีนี้ไม่มีสิทธิ์ admin', 403);
+        }
+
+        $mustConfirm = $confirm->needed($admin, OwnerConfirmationService::ADMIN_PAIR);
+        if ($mustConfirm && ! $confirm->takeGrant($admin, OwnerConfirmationService::ADMIN_PAIR)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'กรุณายืนยันตัวก่อนสร้าง QR',
+                'error_code' => 'OWNER_CONFIRM_REQUIRED',
+                'confirm_url' => $this->confirmUrl(),
+            ], 403);
         }
 
         // สร้าง readable pair code
@@ -98,6 +119,7 @@ class MobilePairController extends Controller
             'generator_user_id' => $admin->id,
             'requires_2fa' => $requires2fa,
             'two_factor_passed' => false,
+            'owner_proven' => $mustConfirm,
         ]);
 
         Log::info('Admin web pair code generated', [
@@ -328,6 +350,15 @@ class MobilePairController extends Controller
             ->get(['user_id', 'device_id', 'device_name'])
             ->mapWithKeys(fn ($row) => [$row->user_id.'|'.substr((string) $row->device_id, 0, 12) => (string) $row->device_name])
             ->all();
+    }
+
+    /** หน้ายืนยันตัว แล้วพากลับมาหน้านี้ */
+    private function confirmUrl(): string
+    {
+        return route('account.confirm', [
+            'purpose' => OwnerConfirmationService::ADMIN_PAIR,
+            'back' => route('admin.mobile-pair.index', [], false),
+        ]);
     }
 
     private function isDeviceTokenName(string $name): bool

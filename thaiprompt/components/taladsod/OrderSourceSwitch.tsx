@@ -1,5 +1,5 @@
 /**
- * OrderSourceSwitch — สลับรายการคำสั่งซื้อ "ร้านค้า | ตลาดสด" (ธีมรอยัล)
+ * OrderSourceSwitch — สลับรายการคำสั่งซื้อ "ร้านค้า | ตลาดไทยพร้อม" (ธีมรอยัล)
  *
  * รางยุบลง + ปุ่มที่เลือกเป็นเม็ดน้ำเงินกรมท่าตัวทอง (แบบเดียวกับชิป/แท็บที่เลือกทั้งแอป)
  */
@@ -15,7 +15,7 @@ export type OrderSource = 'shop' | 'fresh';
 
 const OPTIONS: Array<{ key: OrderSource; label: string; icon: IconName }> = [
   { key: 'shop', label: 'ร้านค้า', icon: 'shopping-bag-open' },
-  { key: 'fresh', label: 'ตลาดสด', icon: 'basket' },
+  { key: 'fresh', label: 'ตลาดไทยพร้อม', icon: 'basket' },
 ];
 
 export const OrderSourceSwitch: React.FC<{ value: OrderSource; onChange: (next: OrderSource) => void; freshBadge?: number }> = ({

@@ -175,7 +175,7 @@ class LineBotKeywordAnalyticsController extends Controller
 
             return redirect()
                 ->route('admin.line-bot.keywords.analytics')
-                ->with('error', 'เกิดข้อผิดพลาดในการนำเข้า: '.$e->getMessage());
+                ->with('error', AdminErrorText::from($e, 'เกิดข้อผิดพลาดในการนำเข้า'));
         }
     }
 
@@ -200,7 +200,7 @@ class LineBotKeywordAnalyticsController extends Controller
         } catch (\Exception $e) {
             return redirect()
                 ->route('admin.line-bot.keywords.index')
-                ->with('error', 'เกิดข้อผิดพลาดในการ Clone: '.$e->getMessage());
+                ->with('error', AdminErrorText::from($e, 'เกิดข้อผิดพลาดในการ Clone'));
         }
     }
 

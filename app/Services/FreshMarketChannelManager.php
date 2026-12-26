@@ -11,16 +11,26 @@ use App\Models\FreshMarketReferral;
 use App\Models\FreshMarketSeller;
 use App\Models\FreshMarketSetting;
 use App\Models\Rider;
-use App\Models\RiderJob;
 use App\Models\User;
 use App\Models\Wallet;
+use App\Services\FreshMarketBot\GoodsLexicon;
+use App\Services\FreshMarketBot\MaleVoice;
+use App\Services\FreshMarketBot\MarketIntent;
+use App\Services\FreshMarketBot\MarketKnowledge;
+use App\Services\FreshMarketBot\MarketLinkGuide;
+use App\Services\FreshMarketBot\MarketProductFinder;
+use App\Services\FreshMarketBot\MarketReplies;
+use App\Services\FreshMarketBot\MarketTopics;
+use App\Support\Shop\ShopDeclineReasons;
+use App\Support\TransactionGuard;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 
 /**
- * FreshMarketChannelManager - จัดการการสนทนาตลาดสด
+ * FreshMarketChannelManager - จัดการการสนทนาตลาดไทยพร้อม
  *
  * State Machine v2: Dispatcher Pattern
  * route ตาม {state}:{inputType} ไปหา handler เฉพาะ
@@ -30,6 +40,15 @@ use Illuminate\Support\Str;
  */
 class FreshMarketChannelManager
 {
+    /** คำลงท้ายสุภาพท้ายข้อความ (ต่อกันได้หลายคำ เช่น "นะคะ") */
+    private const POLITE_ENDINGS = '(?:\s*(?:ค่ะ|คะ่|คะ|ค่า|ครับผม|ครับ|คร้าบ|คับ|ฮะ|จ้ะ|จ๊ะ|จ้า|นะ|น้า|เลย|ๆ))+';
+
+    /** ลิงก์ที่ AI เลือกได้ทุกคำถาม (นอกเหนือจากลิงก์ของหัวข้อที่ถาม) */
+    private const COMMON_LINKS = ['market_home', 'shop_register', 'rider_register', 'wallet', 'referral', 'online_shop', 'app', 'faq', 'contact'];
+
+    /** คำที่ใช้แก้ใบสรุปคำสั่งซื้อ */
+    private const EDIT_REVIEW_WORDS = ['แก้ไข', 'edit', 'เปลี่ยนจำนวน'];
+
     protected FreshMarketSetting $settings;
 
     protected FreshMarketAIService $aiService;
@@ -37,6 +56,8 @@ class FreshMarketChannelManager
     protected FreshMarketService $marketService;
 
     protected FreshMarketLineService $lineService;
+
+    protected ?MarketReplies $replies = null;
 
     public function __construct(?FreshMarketSetting $settings = null)
     {
@@ -68,15 +89,27 @@ class FreshMarketChannelManager
             return $timeoutResult;
         }
 
+        // 1.4 ร้านกำลังตอบว่าปฏิเสธออเดอร์เพราะอะไร
+        if ($answer = $this->answerDeclineQuestion($conversation, $message)) {
+            if ($replyToken) {
+                $this->sendReply($replyToken, $answer);
+            }
+
+            return $answer;
+        }
+
+        // 1.5 ตอบคำถาม "ยืนยันยกเลิกออเดอร์ไหมคะ?" ด้วยการพิมพ์ (มาก่อนใบสรุปที่ค้างอยู่ — ไม่งั้น "ยืนยัน" กลายเป็นสั่งของอีกอย่าง)
+        if ($answer = $this->answerCancelQuestion($conversation, $message)) {
+            if ($replyToken) {
+                $this->sendReply($replyToken, $answer);
+            }
+
+            return $answer;
+        }
+
         // 2. เช็คคำสั่ง "ยกเลิก" (ทุกสถานะ)
         if ($this->isCancel($message)) {
-            $wasInFlow = $conversation->conversation_state !== FreshMarketConversation::STATE_IDLE;
-            $conversation->resetToIdle();
-            $result = [
-                'text' => $wasInFlow
-                    ? "❌ ยกเลิกแล้วค่ะ\n\nมีอะไรให้พี่ตลาดช่วยพิมพ์มาได้เลยนะคะ 😊"
-                    : 'มีอะไรให้พี่ตลาดช่วยค่ะ? 😊',
-            ];
+            $result = $this->cancelByText($conversation, $message);
             if ($replyToken) {
                 $this->sendReply($replyToken, $result);
             }
@@ -98,13 +131,20 @@ class FreshMarketChannelManager
         //    ถ้าอยู่ระหว่าง flow อื่น → ไม่ hijack ข้อความ (ป้องกันพิมพ์ "ซื้อ" ใน listing_details แล้วโดนดึง)
         $isCommandAllowed = in_array($conversation->conversation_state, [
             FreshMarketConversation::STATE_IDLE,
+            FreshMarketConversation::STATE_SEARCH_LOCATION,
             FreshMarketConversation::STATE_SEARCH_BROWSING,
             FreshMarketConversation::STATE_ORDER_TRACKING,
         ]);
 
-        if ($isCommandAllowed) {
+        // ระหว่างสั่งซื้อ รับเฉพาะ "สถานะ" (ดูออเดอร์ก่อนหน้าได้ ใบที่กำลังสั่งไม่หาย)
+        $isOrdering = in_array($conversation->conversation_state, [
+            FreshMarketConversation::STATE_ORDER_QUANTITY,
+            FreshMarketConversation::STATE_ORDER_REVIEW,
+        ], true);
+
+        if ($isCommandAllowed || $isOrdering) {
             $command = $this->detectCommand($message);
-            if ($command) {
+            if ($command && ($isCommandAllowed || $command === 'track_order')) {
                 // ล้าง AI chat context เมื่อเปลี่ยนคำสั่ง
                 $conversation->clearFlowContext('ai_chat');
 
@@ -125,7 +165,8 @@ class FreshMarketChannelManager
 
         // 7. บันทึกคำตอบ + ส่งกลับ
         if (! empty($result['text'])) {
-            $conversation->addMessage('assistant', $result['text'], $result['metadata'] ?? []);
+            // log_text = ฉบับไม่มีที่อยู่/พิกัด (ประวัติแชทถูกส่งให้ AI ภายนอกอ่านต่อ)
+            $conversation->addMessage('assistant', $result['log_text'] ?? $result['text'], $result['metadata'] ?? []);
         }
 
         if ($replyToken) {
@@ -153,10 +194,12 @@ class FreshMarketChannelManager
             return $timeoutResult;
         }
 
+        $this->forgetCancelQuestion($conversation);
+
         // ดาวน์โหลดรูปจาก LINE
         $imageContent = $this->lineService->getMessageContent($messageId);
         if (! $imageContent) {
-            $result = ['text' => 'ขอโทษค่ะ ไม่สามารถรับรูปภาพได้ กรุณาลองส่งใหม่อีกครั้งค่ะ 🙏'];
+            $result = ['text' => 'ขอโทษครับ ไม่สามารถรับรูปภาพได้ กรุณาลองส่งใหม่อีกครั้งครับ 🙏'];
             if ($replyToken) {
                 $this->sendReply($replyToken, $result);
             }
@@ -167,7 +210,7 @@ class FreshMarketChannelManager
         // อัพโหลดรูป
         $imageUrl = $this->uploadImage($imageContent);
         if (empty($imageUrl)) {
-            $result = ['text' => 'ขอโทษค่ะ ไม่สามารถบันทึกรูปภาพได้ กรุณาลองส่งใหม่ค่ะ 🙏'];
+            $result = ['text' => 'ขอโทษครับ ไม่สามารถบันทึกรูปภาพได้ กรุณาลองส่งใหม่ครับ 🙏'];
             if ($replyToken) {
                 $this->sendReply($replyToken, $result);
             }
@@ -202,6 +245,8 @@ class FreshMarketChannelManager
 
             return $timeoutResult;
         }
+
+        $this->forgetCancelQuestion($conversation);
 
         // อัพเดทพิกัดเฉพาะ state ที่เกี่ยวข้องกับการค้นหา (ป้องกัน context pollution)
         $searchStates = [
@@ -270,8 +315,9 @@ class FreshMarketChannelManager
         // 5. ส่ง welcome message พร้อมปุ่มเมนู (replyMessage = ฟรี!)
         $greeting = $displayName !== 'ผู้ใช้ใหม่' ? " คุณ{$displayName}" : '';
         $template = $this->settings->greeting_message_template
-            ?? "สวัสดีค่ะ{name}! ยินดีต้อนรับสู่ตลาดสดไทยพร๊อม 🏪\n\n✅ สมัครสมาชิกอัตโนมัติเรียบร้อยแล้วค่ะ\n\nเลือกสิ่งที่ต้องการได้เลยนะคะ:";
-        $welcomeMessage = str_replace('{name}', $greeting, $template);
+            ?? "สวัสดีครับ{name}! ยินดีต้อนรับสู่ตลาดไทยพร้อม 🏪\n\n✅ สมัครสมาชิกอัตโนมัติเรียบร้อยแล้วครับ\n\nเลือกสิ่งที่ต้องการได้เลยนะครับ:";
+        // ข้อความที่แอดมินเก็บไว้อาจเป็นเสียงผู้หญิงของเดิม → พี่ตลาดพูดเป็นผู้ชายเสมอ (แปลงก่อนใส่ชื่อลูกค้า)
+        $welcomeMessage = str_replace('{name}', $greeting, MaleVoice::guard($template));
 
         $welcomeResult = $this->buildGreetingWithButtons($conversation);
         $welcomeResult['text'] = $welcomeMessage;
@@ -362,6 +408,19 @@ class FreshMarketChannelManager
         parse_str($data, $params);
         $action = $params['action'] ?? '';
 
+        // ปุ่มบนใบสรุปหมดเวลาเท่ากับการพิมพ์ตอบ (เดิมกดการ์ดค้างข้ามวันก็ยังสั่งได้)
+        if (in_array($action, ['confirm_order', 'edit_order'], true)
+            && $conversation->conversation_state === FreshMarketConversation::STATE_ORDER_REVIEW
+            && ($expired = $this->checkAndHandleTimeout($conversation))) {
+            if ($replyToken) {
+                $this->sendReply($replyToken, $expired);
+            }
+
+            return;
+        }
+
+        $this->forgetCancelQuestion($conversation);
+
         $result = match ($action) {
             'menu' => $this->handleMenuPostback($lineUserId, $params, $conversation),
             'order' => $this->handleOrderSelectPostback($lineUserId, $params, $conversation),
@@ -371,9 +430,11 @@ class FreshMarketChannelManager
             'cancel_order' => $this->handleCancelOrderPostback($lineUserId, $params, $conversation),
             'edit_order' => $this->handleEditOrderPostback($conversation),
             'track_order' => $this->handleTrackOrderPostback($lineUserId, $params, $conversation),
+            'buyer_cancel_order' => $this->handleBuyerCancelOrderPostback($params, $conversation),
             'sell_more' => $this->handleSellMorePostback($conversation),
             'seller_orders' => $this->buildSellerOrdersReply($conversation),
             'seller_order' => $this->handleSellerOrderPostback($params, $conversation),
+            'shop_open' => $this->handleShopOpenPostback($conversation),
             'rider_accept_job' => $this->handleRiderAcceptJobPostback($lineUserId, $params),
             'rider_reject_job' => $this->handleRiderRejectJobPostback($lineUserId, $params),
             default => $this->buildGreetingWithButtons($conversation),
@@ -395,9 +456,10 @@ class FreshMarketChannelManager
             'buy' => $this->handleCommand('buy', $lineUserId, $conversation, []),
             'sell' => $this->handleCommand('sell', $lineUserId, $conversation, []),
             'rider' => $this->handleCommand('rider', $lineUserId, $conversation, []),
-            'chat_ai' => $this->enterAIChatMode($conversation),
+            // โหมดคุยกับ AI ทำงานในสถานะ idle เท่านั้น → ใช้ทางเดียวกับการพิมพ์ (เดิมกดตอนติดตามออเดอร์แล้วถามอะไรก็ได้แต่สถานะออเดอร์)
+            'chat_ai' => $this->handleCommand('chat_ai', $lineUserId, $conversation, []),
             'help' => $this->handleCommand('help', $lineUserId, $conversation, []),
-            'back_to_menu' => $this->buildGreetingWithButtons($conversation),
+            'back_to_menu' => $this->backToMenu($conversation),
 
             // ===== Rider Registration: ประเภทไรเดอร์ =====
             'rider_type_delivery' => $this->handleRiderRegister_Text($conversation, '1', []),
@@ -415,6 +477,18 @@ class FreshMarketChannelManager
     }
 
     /**
+     * ปุ่ม "กลับเมนู" — ออกจากโหมดคุยกับ AI ด้วย (เท่ากับการพิมพ์ "กลับเมนู")
+     */
+    protected function backToMenu(FreshMarketConversation $conversation): array
+    {
+        if ($conversation->getFlowContext('ai_chat') !== []) {
+            $conversation->clearFlowContext('ai_chat');
+        }
+
+        return $this->buildGreetingWithButtons($conversation);
+    }
+
+    /**
      * เข้าสู่โหมด AI chat — AI ตอบ free text + สร้างปุ่มเอง
      */
     protected function enterAIChatMode(FreshMarketConversation $conversation): array
@@ -427,7 +501,7 @@ class FreshMarketChannelManager
         $botName = $this->settings->bot_name ?? 'พี่ตลาด';
 
         return [
-            'text' => "💬 เข้าสู่โหมดคุยกับ{$botName}ค่ะ!\n\nถามอะไรก็ได้เกี่ยวกับตลาดสดนะคะ 😊\nพิมพ์ \"กลับเมนู\" เพื่อกลับหน้าหลัก",
+            'text' => "💬 เข้าสู่โหมดคุยกับ{$botName}ครับ!\n\nถามได้ทุกเรื่องของไทยพร้อมเลยครับ 😊\nซื้อของ เปิดร้าน ไรเดอร์ กระเป๋าเงิน แนะนำเพื่อน หรือให้ช่วยคิดเรื่องขายของก็ได้\n\nพิมพ์ \"กลับเมนู\" เพื่อกลับหน้าหลัก",
             'quick_replies' => [
                 ['label' => '🔙 กลับเมนู', 'postback' => 'action=menu&choice=back_to_menu', 'display_text' => 'กลับเมนู'],
             ],
@@ -487,7 +561,7 @@ class FreshMarketChannelManager
             'order_quantity:image' => $this->handleWrongInputType($conversation, 'image'),
             'order_review:text' => $this->handleOrderReview_Text($conversation, $inputData, $extra),
             'order_review:image' => $this->handleWrongInputType($conversation, 'image'),
-            'order_review:location' => $this->handleWrongInputType($conversation, 'location'),
+            'order_review:location' => $this->handleOrderReview_Location($conversation, $inputData['lat'], $inputData['lng'], $extra),
             'order_tracking:text' => $this->handleOrderTracking_Text($conversation, $inputData, $extra),
             'order_tracking:image' => $this->handleWrongInputType($conversation, 'image'),
             'order_tracking:location' => $this->handleWrongInputType($conversation, 'location'),
@@ -524,35 +598,212 @@ class FreshMarketChannelManager
     // ╚══════════════════════════════════════════╝
 
     /**
-     * idle + text → Button-first greeting / AI chat mode
-     *
-     * ลำดับ:
-     * 1. ถ้าอยู่ในโหมด AI chat → ส่งไป AI (พร้อมปุ่มที่ AI สร้างเอง)
-     * 2. ถ้า admin เปิด ai_enabled_in_idle → AI ตอบ free text
-     * 3. Default: แสดงเมนูปุ่มให้เลือก (บังคับกดปุ่ม)
+     * idle + text → พี่ตลาดตอบเลย (ค้นของ / ส่งต่อน้องอีฟ / ตอบคำถาม) — ตอบไม่ได้จริง ๆ ค่อยแสดงเมนู
      */
     protected function handleIdle_Text(FreshMarketConversation $conversation, string $message, array $extra): array
     {
-        // 1. ถ้าอยู่ในโหมด AI chat (ผู้ใช้กด "คุยกับ AI" แล้ว)
-        $flowContext = $conversation->getFlowContext('ai_chat');
-        if (! empty($flowContext['active'])) {
-            // ถ้าพิมพ์ "กลับเมนู" → ออกจาก AI chat
-            if (in_array(mb_strtolower(trim($message)), ['กลับเมนู', 'เมนู', 'menu'])) {
-                $conversation->clearFlowContext('ai_chat');
-
-                return $this->buildGreetingWithButtons($conversation);
-            }
-
-            return $this->handleAIChatResponse($conversation, $message, $extra);
+        $reply = $this->answerFreely($conversation, $message, $extra);
+        if ($reply !== null) {
+            return $reply;
         }
 
-        // 2. ถ้า admin เปิดให้ AI ตอบ free text ใน idle
-        if ($this->settings->ai_enabled_in_idle ?? false) {
-            return $this->handleAIChatResponse($conversation, $message, $extra);
+        // AI ปิดอยู่และไม่ใช่หัวข้อที่ระบบตอบเองได้ → บอกทางไปคุยกับ AI ไว้บนสุด ไม่ใช่เมนูซ้ำ ๆ เฉย ๆ
+        $reply = $this->buildGreetingWithButtons($conversation);
+        if ($this->looksLikeQuestion($message)) {
+            $botName = $this->settings->bot_name ?? 'พี่ตลาด';
+            $chatLabel = MaleVoice::guard(($this->settings->menu_button_labels ?? [])['chat_ai'] ?? '💬 คุยกับ AI');
+            $reply['text'] = "ถ้าอยากถามคำถาม กดปุ่ม \"{$chatLabel}\" ด้านล่าง แล้วพิมพ์ถาม{$botName}ได้เลยครับ 😊\n\n"
+                .$reply['text'];
         }
 
-        // 3. Default: แสดงเมนูปุ่มให้เลือก
-        return $this->buildGreetingWithButtons($conversation);
+        return $reply;
+    }
+
+    /**
+     * สมองของพี่ตลาดกับข้อความที่ลูกค้าพิมพ์เอง (หน้าหลัก + ระหว่างค้นหา)
+     *
+     * 1. เลขออเดอร์ → สถานะออเดอร์
+     * 2. หาของในตลาดไทยพร้อม → ค้นเฉพาะตลาดไทยพร้อม (ไม่ใช้ AI)
+     * 3. หาสินค้าในเว็บ → ส่งต่อน้องอีฟ (ไม่ค้นเอง)
+     * 4. คำถาม → AI ตอบจากข้อมูลจริงของหัวข้อนั้น · AI ปิด/ล่ม → คำตอบของระบบ
+     *
+     * @param  bool  $searching  อยู่ในขั้นตอนค้นหา (พิมพ์ชื่อของลอย ๆ ได้)
+     * @return array|null null = ไม่มีคำตอบ (ทักทาย ข้อความว่าง หรือ AI ปิดอยู่) ให้ผู้เรียกแสดงเมนูของตัวเอง
+     */
+    protected function answerFreely(FreshMarketConversation $conversation, string $message, array $extra, bool $searching = false): ?array
+    {
+        $orderReply = $this->replyForTypedOrderNumber($conversation, $message);
+        if ($orderReply !== null) {
+            return $orderReply;
+        }
+
+        $intent = app(MarketIntent::class)->classify($message, $searching);
+
+        // ข้อความสั้นที่ตรงกับชื่อสินค้า/ชื่อร้านจริงในตลาดไทยพร้อม = หาของนั้น (ชนะคลังคำทุกแบบ)
+        $finder = app(MarketProductFinder::class);
+        $name = $intent['kind'] === MarketIntent::ONLINE && ! $this->mentionsOnlinePlace($message)
+            ? $intent['query']
+            : ($intent['probe'] ? app(MarketIntent::class)->cleanQuery(app(MarketIntent::class)->normalize($message)) : null);
+        if ($name !== null && $finder->knows($name)) {
+            $intent = array_merge($intent, ['kind' => MarketIntent::SEARCH, 'query' => $name, 'tokens' => []]);
+        }
+
+        switch ($intent['kind']) {
+            case MarketIntent::SEARCH:
+                return $this->marketSearchReply($conversation, $intent);
+
+            case MarketIntent::ONLINE:
+                return $this->replies()->handToEve($intent['query']);
+
+            case MarketIntent::QUESTION:
+                $inChat = ! empty($conversation->getFlowContext('ai_chat')['active']);
+                if ($inChat || ($this->settings->ai_enabled_in_idle ?? false)) {
+                    return $this->handleAIChatResponse($conversation, $message, $extra, $intent['topics']);
+                }
+
+                return $this->replies()->topic($intent['topics'], $this->linkStatus($conversation));
+        }
+
+        return null;
+    }
+
+    /** ลูกค้าพูดชัดว่าหมายถึงของในเว็บ/ออนไลน์ หรือเรียกน้องอีฟ */
+    protected function mentionsOnlinePlace(string $message): bool
+    {
+        return preg_match('/เว็[บป]|ออนไลน์|lazada|ลาซาด้า|shopee|ช้?อปปี้|น้อง\s*(?:อี[ฟพ]|eve)/iu', $message) === 1;
+    }
+
+    /**
+     * ค้นของในตลาดไทยพร้อมแล้วตอบ — ใช้ตำแหน่งที่ลูกค้าเพิ่งส่งมา (ถ้ามี) ไม่มีก็ค้นได้เลย
+     *
+     * @param  array{query: ?string, budget: ?float, tokens: array<int, string>}  $intent
+     */
+    protected function marketSearchReply(FreshMarketConversation $conversation, array $intent, ?array $near = null): array
+    {
+        $pin = $conversation->recentSearchPin();
+        $near ??= $pin ? ['lat' => $pin[0], 'lng' => $pin[1]] : null;
+
+        $result = $this->replies()->products($intent, $near);
+
+        if ($intent['query'] !== null) {
+            $conversation->update(['last_search_query' => mb_substr($intent['query'], 0, 190)]);
+        }
+
+        // ยังไม่รู้ตำแหน่ง → จำของที่หาไว้ ลูกค้ากด "หาใกล้ฉัน" แล้วค้นของเดิมให้ต่อ ไม่ต้องพิมพ์ใหม่
+        if ($near === null) {
+            $conversation->setFlowContext('want', [
+                'query' => $intent['query'],
+                'budget' => $intent['budget'] ?? null,
+                'tokens' => array_values($intent['tokens'] ?? []),
+                'at' => now()->toIso8601String(),
+            ]);
+        }
+
+        // อยู่ในขั้นตอนค้นหา → อัปเดตผลล่าสุดของขั้นตอนนั้น (หน้าหลักอยู่หน้าหลักต่อ ไม่มี "หมดเวลา")
+        if ($conversation->conversation_state !== FreshMarketConversation::STATE_IDLE && $result['listing_ids'] !== []) {
+            $conversation->startFlow(FreshMarketConversation::STATE_SEARCH_BROWSING, [
+                'search' => [
+                    'latitude' => $near['lat'] ?? null,
+                    'longitude' => $near['lng'] ?? null,
+                    'result_count' => count($result['listing_ids']),
+                    'result_listing_ids' => $result['listing_ids'],
+                ],
+            ]);
+        }
+
+        return $result['reply'];
+    }
+
+    /**
+     * ของที่ลูกค้าหาไว้ก่อนส่งตำแหน่ง (หยิบแล้วลบ · เก่าเกิน 30 นาที = ไม่ใช้)
+     */
+    protected function takePendingWant(FreshMarketConversation $conversation): ?array
+    {
+        $want = $conversation->getFlowContext('want');
+        if ($want === []) {
+            return null;
+        }
+
+        $conversation->clearFlowContext('want');
+        $fresh = ! empty($want['at']) && Carbon::parse($want['at'])->gt(now()->subMinutes(30));
+
+        return $fresh && ! empty($want['query'])
+            ? ['query' => (string) $want['query'], 'budget' => $want['budget'] ?? null, 'tokens' => (array) ($want['tokens'] ?? [])]
+            : null;
+    }
+
+    protected function replies(): MarketReplies
+    {
+        return $this->replies ??= app(MarketReplies::class, ['line' => $this->lineService]);
+    }
+
+    /**
+     * สถานะของคนที่คุยอยู่ (สมาชิก/ร้าน/ไรเดอร์) ใช้เลือกลิงก์ให้ถูกหน้า
+     *
+     * @return array{member: bool, shop: bool, store: bool, rider: bool}
+     */
+    protected function linkStatus(FreshMarketConversation $conversation): array
+    {
+        return app(MarketLinkGuide::class)->statusFor($this->lineBuyerFor($conversation), (string) $conversation->line_user_id);
+    }
+
+    /**
+     * ข้อความที่พิมพ์มา "ดูเป็นคำถาม/ประโยค" หรือไม่ (ใช้ตัดสินว่าจะบอกทางไปคุยกับ AI ไหม)
+     *
+     * คำทักสั้นๆ เช่น "ดีจ้า" / สติกเกอร์ตัวอักษร ไม่นับ — ได้เมนูปกติพอ
+     */
+    protected function looksLikeQuestion(string $message): bool
+    {
+        $text = trim($message);
+        if ($text === '') {
+            return false;
+        }
+
+        if (preg_match('/[?？]|ไหม|มั้ย|หรือเปล่า|รึเปล่า|ยังไง|อย่างไร|เท่าไหร่|เท่าไร|กี่|ทำไม|ที่ไหน|เมื่อไหร่|เมื่อไร|อะไร|ได้ไหม|ช่วย/u', $text)) {
+            return true;
+        }
+
+        // ประโยคยาวพอสมควร = น่าจะกำลังเล่าปัญหา/ถามอะไรอยู่
+        return mb_strlen($text) >= 20;
+    }
+
+    /**
+     * ลูกค้าพิมพ์เลขออเดอร์ (เช่น TSD261218AB12C) → ตอบสถานะออเดอร์
+     *
+     * คืน null ถ้าข้อความไม่มีเลขออเดอร์ (ให้ไหลต่อไปยังเมนู/AI ตามปกติ)
+     *
+     * 🔒 เห็นได้เฉพาะผู้ซื้อหรือร้านของออเดอร์นั้น — ไม่ใช่ของตัวเองตอบเหมือน "ไม่พบ"
+     *    (ไม่ยืนยันว่ามีเลขนี้อยู่จริง กันคนไล่เดาเลขออเดอร์)
+     */
+    protected function replyForTypedOrderNumber(FreshMarketConversation $conversation, string $message): ?array
+    {
+        // ตัว i: ลูกค้าพิมพ์ตัวเล็ก (tsd...) ก็ต้องเจอ
+        if (! preg_match('/TSD\s*\d{6}\s*[A-Za-z0-9]{5}(?![A-Za-z0-9])/iu', $message, $m)) {
+            return null;
+        }
+
+        $orderNumber = strtoupper((string) preg_replace('/\s+/u', '', $m[0]));
+        $lineUserId = (string) $conversation->line_user_id;
+
+        $order = FreshMarketOrder::with('seller')->where('order_number', $orderNumber)->first();
+        $viewer = $this->lineBuyerFor($conversation);
+
+        $isBuyer = $order && $viewer && (int) $order->buyer_id === (int) $viewer->id;
+        $isSeller = $order && $order->seller && (
+            ($order->seller->line_user_id && $order->seller->line_user_id === $lineUserId)
+            || ($viewer && (int) $order->seller->user_id === (int) $viewer->id)
+        );
+
+        if (! $isBuyer && ! $isSeller) {
+            return [
+                'text' => "📦 ไม่พบออเดอร์ #{$orderNumber} ในบัญชีของคุณครับ\n\nตรวจเลขอีกครั้ง หรือดูออเดอร์ทั้งหมดได้ที่:\n".url('/taladsod/orders'),
+                'quick_replies' => [
+                    ['label' => '🔙 กลับเมนู', 'postback' => 'action=menu&choice=back_to_menu', 'display_text' => 'กลับเมนู'],
+                ],
+            ];
+        }
+
+        return $this->handleTrackOrderPostback($lineUserId, ['order_id' => $order->id], $conversation);
     }
 
     /**
@@ -560,12 +811,13 @@ class FreshMarketChannelManager
      */
     protected function buildGreetingWithButtons(FreshMarketConversation $conversation): array
     {
-        $labels = $this->settings->menu_button_labels ?? [];
+        $labels = array_map(fn ($label) => is_string($label) ? MaleVoice::guard($label) : $label, $this->settings->menu_button_labels ?? []);
         $greeting = $this->settings->greeting_message_template
-            ?? "สวัสดีค่ะ! พี่ตลาดพร้อมช่วยเหลือค่ะ 😊\n\nเลือกสิ่งที่ต้องการได้เลยนะคะ:";
+            ?? "สวัสดีครับ! พี่ตลาดพร้อมช่วยเหลือครับ 😊\n\nเลือกสิ่งที่ต้องการได้เลยนะครับ:";
 
         return [
-            'text' => $greeting,
+            // {name} มีชื่อให้ใส่เฉพาะตอนเพิ่มเพื่อน (handleFollow)
+            'text' => str_replace('{name}', '', MaleVoice::guard($greeting)),
             'quick_replies' => [
                 ['label' => $labels['buy'] ?? '🛒 ซื้อของ', 'postback' => 'action=menu&choice=buy', 'display_text' => 'อยากซื้อ'],
                 ['label' => $labels['sell'] ?? '🏷️ ลงขาย', 'postback' => 'action=menu&choice=sell', 'display_text' => 'ลงขาย'],
@@ -578,11 +830,30 @@ class FreshMarketChannelManager
 
     /**
      * ส่งข้อความไป AI พร้อม parse structured response (JSON with buttons)
+     *
+     * AI ได้ข้อเท็จจริงของหัวข้อที่ถาม + รายการลิงก์ที่เลือกได้ · คำตอบผ่านด่านก่อนส่ง:
+     * เสียงผู้ชาย ลิงก์จากสมุดลิงก์เท่านั้น และตัวเลขเงินต้องมีที่มา
+     *
+     * @param  array<int, string>  $topics  หัวข้อที่ MarketIntent จับได้
      */
-    protected function handleAIChatResponse(FreshMarketConversation $conversation, string $message, array $extra): array
+    protected function handleAIChatResponse(FreshMarketConversation $conversation, string $message, array $extra, array $topics = []): array
     {
         try {
-            $context = $this->buildContext($conversation);
+            // ระหว่างรอ AI (อาจถึง 15-30 วินาที) ให้ลูกค้าเห็น "กำลังพิมพ์..." — ฟรี ไม่กินโควตา ไม่กิน replyToken
+            // ส่งเฉพาะตอนมี replyToken = มาจาก webhook จริง (เทสต์/เรียกตรงไม่ต้องยิง LINE)
+            if (! empty($extra['reply_token'])) {
+                $this->lineService->showLoadingAnimation((string) $conversation->line_user_id, 30);
+            }
+
+            $status = $this->linkStatus($conversation);
+            $guide = app(MarketLinkGuide::class);
+            $facts = app(MarketKnowledge::class)->factsForPrompt($topics, $status);
+            $linkKeys = array_values(array_unique(array_merge(MarketTopics::links($topics), self::COMMON_LINKS)));
+
+            $context = $this->buildContext($conversation) + [
+                'topic_facts' => $facts,
+                'link_menu' => $guide->menuForPrompt($linkKeys, $status),
+            ];
             $maxMessages = min($this->settings->ai_max_context_messages ?? 6, 8);
             $aiResult = $this->aiService->generateResponse(
                 $message,
@@ -590,74 +861,272 @@ class FreshMarketChannelManager
                 $context
             );
 
-            $response = $aiResult['response'];
+            // AI ใช้ไม่ได้ (คีย์หมด/ล่ม/คนใช้เยอะ) แต่เป็นเรื่องที่ระบบรู้คำตอบอยู่แล้ว → ตอบจากข้อมูลจริงแทน
+            if (! empty($aiResult['unavailable']) && ($known = $this->replies()->topic($topics, $status))) {
+                return $known;
+            }
 
             // พยายาม parse JSON (AI structured response with buttons)
-            $parsed = $this->parseAIStructuredResponse($response);
+            $parsed = $this->parseAIStructuredResponse((string) ($aiResult['response'] ?? ''));
+
+            // AI ตอบว่าง/ตอบมาแต่โครง JSON ที่ไม่มีข้อความ → ห้ามเงียบ (sendReply ไม่ส่งข้อความว่าง = ลูกค้าเห็นเป็นบอทค้าง)
+            if ($parsed['text'] === '') {
+                Log::warning('FreshMarketChannelManager: AI ตอบว่าง → ใช้ข้อความสำรอง');
+
+                return $this->replies()->topic($topics, $status) ?? $this->aiUnavailableReply();
+            }
+
+            // AI ฟังออกว่าลูกค้าหาของ (ตัวแยกเจตนาไม่รู้จักคำนั้น) → ค้น/ส่งต่อด้วยระบบจริง ไม่ใช้รายการที่ AI แต่ง
+            if ($lookup = $this->replyForAiLookup($conversation, $parsed['text'])) {
+                return $lookup;
+            }
+
+            // ตัวเลขเงิน/เปอร์เซ็นต์ที่ไม่มีในข้อมูลจริงหรือในคำพูดลูกค้า = AI แต่งเอง ห้ามส่ง
+            $said = collect($conversation->getMessageHistory(8))->where('role', 'user')->pluck('content')->implode("\n");
+            $source = implode("\n", [$facts, $said, $message, $context['nearby_listings'] ?? '', (string) $this->settings->ai_system_prompt]);
+            if (! MarketKnowledge::moneyIsGrounded($parsed['text'], $source)) {
+                Log::warning('FreshMarketChannelManager: AI ตอบตัวเลขเงินที่ไม่มีที่มา → ใช้คำตอบของระบบ', ['topics' => $topics]);
+
+                return $this->replies()->topic($topics, $status) ?? $this->noNumberReply($guide->render(['market_home', 'contact'], $status));
+            }
+
+            // แท็กค้นของที่อ่านไม่ออก (ว่าง/ยาวเกิน/ไม่ปิดวงเล็บ) ห้ามหลุดไปถึงลูกค้า
+            $clean = (string) preg_replace('/\[\s*(?:FIND|EVE)\b[^\]\n]*\]?/iu', '', $parsed['text']);
+            $picked = $guide->extract($clean);
+            $spoken = MaleVoice::speak($picked['text']);
+            if ($spoken === '') {
+                return $this->replies()->topic($topics, $status) ?? $this->aiUnavailableReply();
+            }
+            $links = $guide->render($picked['keys'] ?: MarketTopics::links(array_slice($topics, 0, 1)), $status);
 
             $result = [
-                'text' => $parsed['text'],
+                'text' => $spoken.($links !== '' ? "\n\n".$links : ''),
+                'log_text' => $spoken,
                 'metadata' => [
-                    'tokens_used' => $aiResult['tokens_used'],
-                    'ai_provider' => $aiResult['provider'],
-                    'ai_model' => $aiResult['model'],
+                    'tokens_used' => $aiResult['tokens_used'] ?? 0,
+                    'ai_provider' => $aiResult['provider'] ?? null,
+                    'ai_model' => $aiResult['model'] ?? null,
                 ],
             ];
 
-            // ถ้า AI แนะนำปุ่ม → แปลงเป็น Quick Reply
-            if (! empty($parsed['buttons'])) {
-                $result['quick_replies'] = array_map(function ($btn) {
-                    // ปุ่ม "กลับเมนู" → ใช้ postback เพื่อ routing ชัดเจน
-                    if (is_string($btn) && (str_contains($btn, 'กลับเมนู') || str_contains($btn, 'เมนู'))) {
-                        return ['label' => '🔙 กลับเมนู', 'postback' => 'action=menu&choice=back_to_menu', 'display_text' => 'กลับเมนู'];
-                    }
-
-                    return $btn; // Simple text button
-                }, $parsed['buttons']);
+            // ปุ่มที่ AI แนะนำ → แปลงเป็น Quick Reply ที่ "กดแล้วทำงานจริง"
+            $quickReplies = $this->buildAIQuickReplies($parsed['buttons']);
+            if (! empty($quickReplies)) {
+                $result['quick_replies'] = $quickReplies;
             }
 
             return $result;
-        } catch (\Exception $e) {
+        } catch (\Throwable $e) {
+            // \Throwable (ไม่ใช่แค่ \Exception): TypeError จากคำตอบ AI รูปแบบแปลกๆ ต้องไม่ทำให้ลูกค้าเจอความเงียบ
             Log::error('FreshMarketChannelManager: AI chat error', [
                 'error' => $e->getMessage(),
             ]);
 
-            // แจ้งผู้ใช้ว่า AI ไม่สามารถตอบได้ แทนที่จะ fallback เงียบๆ
-            return [
-                'text' => "⚠️ ขอโทษค่ะ ระบบ AI ไม่สามารถตอบได้ชั่วคราว\n\nกรุณาลองถามใหม่อีกครั้ง หรือเลือกจากเมนูด้านล่างค่ะ 🙏",
-                'quick_replies' => [
-                    ['label' => '🛒 ซื้อของ', 'postback' => 'action=menu&choice=buy', 'display_text' => 'อยากซื้อ'],
-                    ['label' => '🏷️ ลงขาย', 'postback' => 'action=menu&choice=sell', 'display_text' => 'ลงขาย'],
-                    ['label' => '🔙 กลับเมนู', 'postback' => 'action=menu&choice=back_to_menu', 'display_text' => 'กลับเมนู'],
-                ],
-            ];
+            return $this->aiUnavailableReply();
         }
+    }
+
+    /**
+     * AI ใส่แท็ก [FIND:ชื่อของ] (หาในตลาดไทยพร้อม) หรือ [EVE:ชื่อของ] (สินค้าในเว็บ) → ให้ระบบทำต่อ
+     */
+    protected function replyForAiLookup(FreshMarketConversation $conversation, string $text): ?array
+    {
+        if (! preg_match('/\[\s*(FIND|EVE)\s*:\s*([^\]\n]{1,80})\]/iu', $text, $m)) {
+            return null;
+        }
+
+        $query = app(MarketIntent::class)->cleanQuery(mb_strtolower(trim($m[2])));
+        if ($query === null) {
+            return null;
+        }
+
+        // เชื่อคลังคำก่อน AI: ของในเว็บไม่ค้นในตลาดไทยพร้อม และกลับกัน
+        $goods = app(GoodsLexicon::class)->scan($query);
+        $online = $goods['online'] !== [] || ($goods['fresh'] === [] && strtoupper($m[1]) === 'EVE');
+
+        return $online
+            ? $this->replies()->handToEve($query)
+            : $this->marketSearchReply($conversation, ['query' => $query, 'budget' => null, 'tokens' => $goods['fresh']]);
+    }
+
+    /** ถามเรื่องตัวเลขที่ระบบไม่มีข้อมูล → บอกตรง ๆ */
+    protected function noNumberReply(string $links): array
+    {
+        $text = 'เรื่องตัวเลขนี้ผมไม่มีข้อมูลที่ยืนยันได้ครับ ไม่อยากเดาให้เข้าใจผิด ดูราคาจริงบนหน้าตลาดไทยพร้อม หรือถามทีมงานได้เลยครับ';
+
+        return [
+            'text' => $text.($links !== '' ? "\n\n".$links : ''),
+            'log_text' => $text,
+            'quick_replies' => $this->aiUnavailableReply()['quick_replies'],
+        ];
+    }
+
+    /**
+     * ข้อความสำรองเมื่อ AI ตอบไม่ได้ — แจ้งผู้ใช้ตรงๆ พร้อมปุ่มทางไปต่อ (ไม่ fallback เงียบๆ)
+     */
+    protected function aiUnavailableReply(): array
+    {
+        return [
+            'text' => "⚠️ ขอโทษครับ ระบบ AI ไม่สามารถตอบได้ชั่วคราว\n\nกรุณาลองถามใหม่อีกครั้ง หรือเลือกจากเมนูด้านล่างครับ 🙏",
+            'quick_replies' => [
+                ['label' => '🛒 ซื้อของ', 'postback' => 'action=menu&choice=buy', 'display_text' => 'อยากซื้อ'],
+                ['label' => '🏷️ ลงขาย', 'postback' => 'action=menu&choice=sell', 'display_text' => 'ลงขาย'],
+                ['label' => '🔙 กลับเมนู', 'postback' => 'action=menu&choice=back_to_menu', 'display_text' => 'กลับเมนู'],
+            ],
+        ];
+    }
+
+    /**
+     * แปลงปุ่มที่ AI แนะนำเป็น Quick Reply
+     *
+     * กฎ LINE: "ป้ายปุ่ม = อินพุตจริง" — ปุ่มแบบ message จะส่งป้ายกลับมาเป็นข้อความของลูกค้า
+     * เดิม AI แนะนำปุ่ม "🛒 ซื้อของ" แล้วลูกค้ากด ข้อความ "🛒 ซื้อของ" ไม่ตรงคำสั่งใดเลย (มีอีโมจินำหน้า)
+     * → วนกลับไปถาม AI อีกรอบ ไม่เคยเข้า flow ซื้อของจริง
+     *
+     * ที่นี่จึง: (1) ปุ่มที่ตรงกับคำสั่งของระบบ → ผูก postback ตรงๆ (2) ปุ่มอื่น → ส่งเป็นคำถามต่อให้ AI
+     * (3) ทิ้งปุ่มที่ไม่ใช่ข้อความ/ว่าง/ซ้ำ (4) จำกัดจำนวนตามที่แอดมินตั้ง + ปิดท้ายด้วย "กลับเมนู" เสมอ
+     */
+    protected function buildAIQuickReplies(array $buttons): array
+    {
+        $maxButtons = max(1, min((int) ($this->settings->ai_max_buttons ?? 4), 12));
+        $backToMenu = ['label' => '🔙 กลับเมนู', 'postback' => 'action=menu&choice=back_to_menu', 'display_text' => 'กลับเมนู'];
+
+        // คำสั่งของระบบ → postback ที่ handlePostback รู้จักอยู่แล้ว
+        $postbackByCommand = [
+            'buy' => ['postback' => 'action=menu&choice=buy', 'display_text' => 'อยากซื้อ'],
+            'search' => ['postback' => 'action=menu&choice=buy', 'display_text' => 'อยากซื้อ'],
+            'sell' => ['postback' => 'action=menu&choice=sell', 'display_text' => 'ลงขาย'],
+            'rider' => ['postback' => 'action=menu&choice=rider', 'display_text' => 'สมัครไรเดอร์'],
+            'help' => ['postback' => 'action=menu&choice=help', 'display_text' => 'ช่วยเหลือ'],
+            'seller_orders' => ['postback' => 'action=seller_orders', 'display_text' => 'ออเดอร์ร้าน'],
+        ];
+
+        $items = [];
+        $seen = [];
+
+        foreach ($buttons as $button) {
+            if (! is_string($button)) {
+                continue; // AI บางรุ่นส่งปุ่มเป็น object/ตัวเลข — ไม่ใช้
+            }
+
+            // ปุ่มต้องไม่มีแท็กหรือลิงก์ของ AI ติดมา
+            $label = MaleVoice::guard(app(MarketLinkGuide::class)->extract($button)['text']);
+            $label = trim((string) preg_replace(['/\[[^\]]*\]/u', '/\s+/u'], ['', ' '], $label));
+            if ($label === '') {
+                continue;
+            }
+
+            $command = $this->detectCommand($label);
+            if ($command === 'menu' || str_contains($label, 'กลับเมนู')) {
+                continue; // ใส่ปุ่มกลับเมนูเองตอนท้าย (กันซ้ำ)
+            }
+
+            $label = mb_substr($label, 0, 20);
+            $key = mb_strtolower($label);
+            if (isset($seen[$key])) {
+                continue;
+            }
+            $seen[$key] = true;
+
+            if ($command !== null && isset($postbackByCommand[$command])) {
+                $items[] = ['label' => $label] + $postbackByCommand[$command];
+            } else {
+                // ปุ่มคำถามต่อ / คำสั่งที่พิมพ์ได้ (เช่น "ออเดอร์") — detectCommand ตัดอีโมจินำหน้าให้แล้ว
+                $items[] = ['label' => $label, 'text' => $label];
+            }
+
+            if (count($items) >= $maxButtons - 1) {
+                break;
+            }
+        }
+
+        $items[] = $backToMenu;
+
+        return $items;
     }
 
     /**
      * Parse AI structured response (JSON with text + buttons)
      *
      * AI ตอบเป็น: {"text": "ข้อความ", "buttons": ["ปุ่ม1", "ปุ่ม2"]}
-     * Fallback: ถ้าไม่ใช่ JSON → ใช้ text ตรงๆ + ปุ่มกลับเมนู
+     *
+     * โมเดลไม่ได้ตอบ JSON สะอาดเสมอ เคสที่ต้องรับให้ได้ (ไม่งั้นลูกค้าเห็น JSON ดิบ):
+     * - ครอบด้วย ```json ... ``` หรือมีคำเกริ่นก่อน/หลัง JSON
+     * - JSON ขาดท้าย (โดนตัดที่ max_tokens) → ดึงค่า "text" ออกมาเท่าที่ได้
+     * - ตอบเป็นข้อความธรรมดา → ใช้ข้อความนั้นตรงๆ
+     *
+     * @return array{text: string, buttons: array<int, mixed>}
      */
     protected function parseAIStructuredResponse(string $response): array
     {
-        // ลอง parse JSON
-        $cleaned = preg_replace('/^```json\s*|```$/m', '', trim($response));
-        $data = json_decode($cleaned, true);
+        $raw = trim($response);
+        $defaultButtons = ['🔙 กลับเมนู'];
 
-        if (json_last_error() === JSON_ERROR_NONE && isset($data['text'])) {
-            return [
-                'text' => $data['text'],
-                'buttons' => $data['buttons'] ?? ['🔙 กลับเมนู'],
-            ];
+        if ($raw === '') {
+            return ['text' => '', 'buttons' => $defaultButtons];
         }
 
-        // Fallback: ใช้ text ตรงๆ + ปุ่มกลับเมนู
-        return [
-            'text' => $response,
-            'buttons' => ['🔙 กลับเมนู'],
-        ];
+        // ตัดรั้ว ```json / ``` ออก
+        $stripped = preg_replace('/```[a-zA-Z]*\s*|```/u', '', $raw);
+        $cleaned = trim(is_string($stripped) ? $stripped : $raw);
+
+        // 1) JSON ทั้งก้อน หรือ JSON ที่ฝังอยู่กลางข้อความ (ตั้งแต่ { ตัวแรก ถึง } ตัวสุดท้าย)
+        $candidates = [$cleaned];
+        $open = strpos($cleaned, '{');
+        $close = strrpos($cleaned, '}');
+        if ($open !== false && $close !== false && $close > $open) {
+            $candidates[] = substr($cleaned, $open, $close - $open + 1);
+        }
+
+        foreach ($candidates as $candidate) {
+            $data = json_decode($candidate, true);
+            if (is_array($data) && isset($data['text']) && is_string($data['text'])) {
+                $buttons = isset($data['buttons']) && is_array($data['buttons']) ? $data['buttons'] : $defaultButtons;
+
+                return ['text' => $this->cleanAIText($data['text']), 'buttons' => $buttons];
+            }
+        }
+
+        // 2) หน้าตาเป็น JSON แต่ parse ไม่ผ่าน (ขาดท้าย) → ดึงค่า "text" ด้วย regex
+        if (preg_match('/"text"\s*:\s*"((?:\\\\.|[^"\\\\])*)/su', $cleaned, $m)) {
+            // ตัด backslash ค้างท้าย (โดนตัดกลาง escape) ก่อนถอดรหัส
+            $fragment = (string) preg_replace('/\\\\+$/', '', $m[1]);
+            $decoded = json_decode('"'.$fragment.'"');
+            $text = is_string($decoded) ? $decoded : stripcslashes($fragment);
+
+            return ['text' => $this->cleanAIText($text), 'buttons' => $defaultButtons];
+        }
+
+        // 3) ขึ้นต้นด้วย { แต่ไม่มี "text" เลย = โครง JSON เสีย → ถือว่าตอบว่าง (ผู้เรียกจะใช้ข้อความสำรอง)
+        if (str_starts_with($cleaned, '{') || str_starts_with($cleaned, '[')) {
+            return ['text' => '', 'buttons' => $defaultButtons];
+        }
+
+        // 4) ข้อความธรรมดา
+        return ['text' => $this->cleanAIText($cleaned), 'buttons' => $defaultButtons];
+    }
+
+    /**
+     * ล้างข้อความจาก AI ก่อนส่งเข้า LINE
+     *
+     * LINE ไม่แสดง markdown — **ตัวหนา** / ## หัวข้อ จะโผล่เป็นสัญลักษณ์ดิบให้ลูกค้าเห็น
+     */
+    protected function cleanAIText(string $text): string
+    {
+        $apply = static function (string $pattern, string $replacement, string $subject): string {
+            $out = preg_replace($pattern, $replacement, $subject);
+
+            // regex ล้ม (UTF-8 เพี้ยน) → คงข้อความเดิม ห้ามทำคำตอบหาย
+            return is_string($out) ? $out : $subject;
+        };
+
+        $text = $apply('/\*\*(.+?)\*\*/su', '$1', $text);
+        $text = $apply('/__(.+?)__/su', '$1', $text);
+        $text = $apply('/^\s{0,3}#{1,6}\s+/mu', '', $text);
+        $text = $apply('/`([^`\n]+)`/u', '$1', $text);
+        $text = $apply('/\n{3,}/u', "\n\n", $text);
+
+        return trim($text);
     }
 
     /**
@@ -677,7 +1146,7 @@ class FreshMarketChannelManager
         $progress = $conversation->getProgressText();
 
         return [
-            'text' => "{$progress}\n\n📸 ได้รับรูปที่ 1 แล้วค่ะ! เริ่มลงขายสินค้าให้เลยนะคะ\n\nส่งรูปเพิ่มได้อีก 4 รูป\nหรือพิมพ์ \"เสร็จ\" เพื่อไปขั้นตอนถัดไปค่ะ\n\nพิมพ์ \"ยกเลิก\" ถ้าไม่ได้ต้องการลงขาย",
+            'text' => "{$progress}\n\n📸 ได้รับรูปที่ 1 แล้วครับ! เริ่มลงขายสินค้าให้เลยนะครับ\n\nส่งรูปเพิ่มได้อีก 4 รูป\nหรือพิมพ์ \"เสร็จ\" เพื่อไปขั้นตอนถัดไปครับ\n\nพิมพ์ \"ยกเลิก\" ถ้าไม่ได้ต้องการลงขาย",
         ];
     }
 
@@ -703,7 +1172,7 @@ class FreshMarketChannelManager
         // ตรวจสอบรูปแบบเบอร์โทร (0xx-xxx-xxxx, 10 หลัก)
         if (strlen($phone) !== 10 || ! preg_match('/^0[689]\d{8}$/', $phone)) {
             return [
-                'text' => "⚠️ เบอร์โทรไม่ถูกต้องค่ะ\n\nกรุณาพิมพ์เบอร์มือถือ 10 หลัก\nเช่น 0812345678\n\nพิมพ์ \"ยกเลิก\" ถ้าต้องการเริ่มใหม่",
+                'text' => "⚠️ เบอร์โทรไม่ถูกต้องครับ\n\nกรุณาพิมพ์เบอร์มือถือ 10 หลัก\nเช่น 0812345678\n\nพิมพ์ \"ยกเลิก\" ถ้าต้องการเริ่มใหม่",
             ];
         }
 
@@ -734,7 +1203,7 @@ class FreshMarketChannelManager
                 $progress = $conversation->getProgressText();
 
                 return [
-                    'text' => "✅ บันทึกเบอร์โทรเรียบร้อยค่ะ\n\n{$progress}\n\n📸 ส่งรูปสินค้ามาเลยค่ะ (ได้สูงสุด 5 รูป)",
+                    'text' => "✅ บันทึกเบอร์โทรเรียบร้อยครับ\n\n{$progress}\n\n📸 ส่งรูปสินค้ามาเลยครับ (ได้สูงสุด 5 รูป)",
                 ];
             }
 
@@ -742,7 +1211,7 @@ class FreshMarketChannelManager
 
             if (! $result['success']) {
                 return [
-                    'text' => "⚠️ ส่ง OTP ไม่สำเร็จค่ะ: {$result['message']}\n\nกรุณาลองใหม่ หรือพิมพ์ \"ยกเลิก\"",
+                    'text' => "⚠️ ส่ง OTP ไม่สำเร็จครับ: {$result['message']}\n\nกรุณาลองใหม่ หรือพิมพ์ \"ยกเลิก\"",
                 ];
             }
 
@@ -760,14 +1229,14 @@ class FreshMarketChannelManager
             $formatted = substr($phone, 0, 3).'-'.substr($phone, 3, 3).'-'.substr($phone, 6);
 
             return [
-                'text' => "📤 ส่งรหัส OTP ไปที่ {$formatted} แล้วค่ะ\n\nกรุณาพิมพ์รหัส 6 หลักที่ได้รับทาง SMS\n\nพิมพ์ \"ส่งใหม่\" ถ้าไม่ได้รับ\nพิมพ์ \"เปลี่ยนเบอร์\" ถ้าต้องการเปลี่ยน\nพิมพ์ \"ยกเลิก\" ถ้าต้องการเริ่มใหม่",
+                'text' => "📤 ส่งรหัส OTP ไปที่ {$formatted} แล้วครับ\n\nกรุณาพิมพ์รหัส 6 หลักที่ได้รับทาง SMS\n\nพิมพ์ \"ส่งใหม่\" ถ้าไม่ได้รับ\nพิมพ์ \"เปลี่ยนเบอร์\" ถ้าต้องการเปลี่ยน\nพิมพ์ \"ยกเลิก\" ถ้าต้องการเริ่มใหม่",
             ];
 
         } catch (\Exception $e) {
             Log::error('FreshMarket: OTP send error', ['error' => $e->getMessage()]);
 
             return [
-                'text' => "⚠️ เกิดข้อผิดพลาดในการส่ง OTP ค่ะ\n\nกรุณาลองใหม่อีกครั้ง หรือพิมพ์ \"ยกเลิก\"",
+                'text' => "⚠️ เกิดข้อผิดพลาดในการส่ง OTP ครับ\n\nกรุณาลองใหม่อีกครั้ง หรือพิมพ์ \"ยกเลิก\"",
             ];
         }
     }
@@ -787,7 +1256,7 @@ class FreshMarketChannelManager
                 $conversation->transitionTo(FreshMarketConversation::STATE_SELLER_PHONE);
 
                 return [
-                    'text' => "📱 กรุณาพิมพ์เบอร์โทรมาใหม่ค่ะ\nเช่น 0812345678",
+                    'text' => "📱 กรุณาพิมพ์เบอร์โทรมาใหม่ครับ\nเช่น 0812345678",
                 ];
             }
 
@@ -799,16 +1268,16 @@ class FreshMarketChannelManager
                     $formatted = substr($phone, 0, 3).'-'.substr($phone, 3, 3).'-'.substr($phone, 6);
 
                     return [
-                        'text' => "📤 ส่งรหัส OTP ใหม่ไปที่ {$formatted} แล้วค่ะ\n\nกรุณาพิมพ์รหัส 6 หลักที่ได้รับ",
+                        'text' => "📤 ส่งรหัส OTP ใหม่ไปที่ {$formatted} แล้วครับ\n\nกรุณาพิมพ์รหัส 6 หลักที่ได้รับ",
                     ];
                 }
 
                 return [
-                    'text' => "⚠️ {$result['message']}\n\nกรุณารอสักครู่แล้วลองใหม่ค่ะ",
+                    'text' => "⚠️ {$result['message']}\n\nกรุณารอสักครู่แล้วลองใหม่ครับ",
                 ];
             } catch (\Exception $e) {
                 return [
-                    'text' => '⚠️ ส่ง OTP ไม่สำเร็จค่ะ กรุณาลองใหม่อีกครั้ง',
+                    'text' => '⚠️ ส่ง OTP ไม่สำเร็จครับ กรุณาลองใหม่อีกครั้ง',
                 ];
             }
         }
@@ -818,7 +1287,7 @@ class FreshMarketChannelManager
             $conversation->transitionTo(FreshMarketConversation::STATE_SELLER_PHONE);
 
             return [
-                'text' => "📱 กรุณาพิมพ์เบอร์โทรใหม่ค่ะ\nเช่น 0812345678",
+                'text' => "📱 กรุณาพิมพ์เบอร์โทรใหม่ครับ\nเช่น 0812345678",
             ];
         }
 
@@ -826,7 +1295,7 @@ class FreshMarketChannelManager
         $code = preg_replace('/[^0-9]/', '', $msg);
         if (strlen($code) !== 6) {
             return [
-                'text' => "⚠️ กรุณาพิมพ์รหัส OTP 6 หลักค่ะ\n\nพิมพ์ \"ส่งใหม่\" ถ้าไม่ได้รับ\nพิมพ์ \"เปลี่ยนเบอร์\" ถ้าต้องการเปลี่ยน\nพิมพ์ \"ยกเลิก\" ถ้าต้องการเริ่มใหม่",
+                'text' => "⚠️ กรุณาพิมพ์รหัส OTP 6 หลักครับ\n\nพิมพ์ \"ส่งใหม่\" ถ้าไม่ได้รับ\nพิมพ์ \"เปลี่ยนเบอร์\" ถ้าต้องการเปลี่ยน\nพิมพ์ \"ยกเลิก\" ถ้าต้องการเริ่มใหม่",
             ];
         }
 
@@ -834,7 +1303,7 @@ class FreshMarketChannelManager
             $conversation->transitionTo(FreshMarketConversation::STATE_SELLER_PHONE);
 
             return [
-                'text' => "⚠️ ไม่พบข้อมูลเบอร์โทรค่ะ\n\n📱 กรุณาพิมพ์เบอร์โทรมาใหม่ค่ะ\nเช่น 0812345678",
+                'text' => "⚠️ ไม่พบข้อมูลเบอร์โทรครับ\n\n📱 กรุณาพิมพ์เบอร์โทรมาใหม่ครับ\nเช่น 0812345678",
             ];
         }
 
@@ -845,7 +1314,7 @@ class FreshMarketChannelManager
 
             if (! $result['success']) {
                 return [
-                    'text' => "❌ รหัส OTP ไม่ถูกต้องหรือหมดอายุค่ะ\n\nกรุณาพิมพ์รหัส 6 หลักอีกครั้ง\nหรือพิมพ์ \"ส่งใหม่\" เพื่อขอรหัสใหม่",
+                    'text' => "❌ รหัส OTP ไม่ถูกต้องหรือหมดอายุครับ\n\nกรุณาพิมพ์รหัส 6 หลักอีกครั้ง\nหรือพิมพ์ \"ส่งใหม่\" เพื่อขอรหัสใหม่",
                 ];
             }
 
@@ -867,14 +1336,14 @@ class FreshMarketChannelManager
             $progress = $conversation->getProgressText();
 
             return [
-                'text' => "✅ ยืนยันเบอร์โทรเรียบร้อยค่ะ!\n\n{$progress}\n\n📸 ส่งรูปสินค้ามาเลยค่ะ (ได้สูงสุด 5 รูป)\n\nพิมพ์ \"ยกเลิก\" ถ้าต้องการเริ่มใหม่",
+                'text' => "✅ ยืนยันเบอร์โทรเรียบร้อยครับ!\n\n{$progress}\n\n📸 ส่งรูปสินค้ามาเลยครับ (ได้สูงสุด 5 รูป)\n\nพิมพ์ \"ยกเลิก\" ถ้าต้องการเริ่มใหม่",
             ];
 
         } catch (\Exception $e) {
             Log::error('FreshMarket: OTP verify error', ['error' => $e->getMessage()]);
 
             return [
-                'text' => '⚠️ เกิดข้อผิดพลาดค่ะ กรุณาลองใหม่อีกครั้ง',
+                'text' => '⚠️ เกิดข้อผิดพลาดครับ กรุณาลองใหม่อีกครั้ง',
             ];
         }
     }
@@ -893,7 +1362,7 @@ class FreshMarketChannelManager
 
         // ป้องกันรูปซ้ำ
         if (in_array($imageUrl, $images)) {
-            return ['text' => '📸 รูปนี้มีอยู่แล้วค่ะ ส่งรูปอื่นมาเพิ่มได้เลยค่ะ'];
+            return ['text' => '📸 รูปนี้มีอยู่แล้วครับ ส่งรูปอื่นมาเพิ่มได้เลยครับ'];
         }
 
         // จำกัด 5 รูป — เช็คก่อนเพิ่ม
@@ -901,7 +1370,7 @@ class FreshMarketChannelManager
             $progress = $conversation->getProgressText();
 
             return [
-                'text' => "{$progress}\n\n📸 รับได้สูงสุด 5 รูปค่ะ (ตอนนี้มี 5 รูปแล้ว)\n\nพิมพ์ \"เสร็จ\" เพื่อไปขั้นตอนถัดไปค่ะ",
+                'text' => "{$progress}\n\n📸 รับได้สูงสุด 5 รูปครับ (ตอนนี้มี 5 รูปแล้ว)\n\nพิมพ์ \"เสร็จ\" เพื่อไปขั้นตอนถัดไปครับ",
             ];
         }
 
@@ -922,14 +1391,14 @@ class FreshMarketChannelManager
             $newProgress = $conversation->getProgressText();
 
             return [
-                'text' => "{$newProgress}\n\n📸 ได้ 5 รูปครบแล้วค่ะ!\n\n📝 บอกรายละเอียดสินค้าได้เลยค่ะ\n• ชื่อสินค้า\n• ราคา\n• หน่วย (กก./ถุง/กำ/ชิ้น)\n\nเช่น \"มะม่วงน้ำดอกไม้ 120 บาท/กก.\"",
+                'text' => "{$newProgress}\n\n📸 ได้ 5 รูปครบแล้วครับ!\n\n📝 บอกรายละเอียดสินค้าได้เลยครับ\n• ชื่อสินค้า\n• ราคา\n• หน่วย (กก./ถุง/กำ/ชิ้น)\n\nเช่น \"มะม่วงน้ำดอกไม้ 120 บาท/กก.\"",
             ];
         }
 
         $remaining = 5 - $imageCount;
 
         return [
-            'text' => "{$progress}\n\n📸 ได้รับรูปที่ {$imageCount} แล้วค่ะ!\n\nส่งรูปเพิ่มได้อีก {$remaining} รูป\nหรือพิมพ์ \"เสร็จ\" เพื่อไปขั้นตอนถัดไปค่ะ",
+            'text' => "{$progress}\n\n📸 ได้รับรูปที่ {$imageCount} แล้วครับ!\n\nส่งรูปเพิ่มได้อีก {$remaining} รูป\nหรือพิมพ์ \"เสร็จ\" เพื่อไปขั้นตอนถัดไปครับ",
         ];
     }
 
@@ -946,7 +1415,7 @@ class FreshMarketChannelManager
         if (in_array($msg, ['เสร็จ', 'done', 'ต่อ', 'ถัดไป', 'next', 'เสร็จแล้ว'])) {
             if ($imageCount === 0) {
                 return [
-                    'text' => "⚠️ ยังไม่มีรูปสินค้าเลยค่ะ\n\n📸 กรุณาส่งรูปสินค้าอย่างน้อย 1 รูปก่อนนะคะ",
+                    'text' => "⚠️ ยังไม่มีรูปสินค้าเลยครับ\n\n📸 กรุณาส่งรูปสินค้าอย่างน้อย 1 รูปก่อนนะครับ",
                 ];
             }
 
@@ -954,7 +1423,7 @@ class FreshMarketChannelManager
             $progress = $conversation->getProgressText();
 
             return [
-                'text' => "{$progress}\n\n📝 บอกรายละเอียดสินค้าได้เลยค่ะ\n• ชื่อสินค้า\n• ราคา\n• หน่วย (กก./ถุง/กำ/ชิ้น)\n\nเช่น \"ผักบุ้งจีน 25 บาท/กำ\"",
+                'text' => "{$progress}\n\n📝 บอกรายละเอียดสินค้าได้เลยครับ\n• ชื่อสินค้า\n• ราคา\n• หน่วย (กก./ถุง/กำ/ชิ้น)\n\nเช่น \"ผักบุ้งจีน 25 บาท/กำ\"",
             ];
         }
 
@@ -962,7 +1431,7 @@ class FreshMarketChannelManager
         $progress = $conversation->getProgressText();
 
         return [
-            'text' => "{$progress}\n\nตอนนี้รอรูปสินค้าอยู่ค่ะ 📸\n".($imageCount > 0 ? "มีรูปแล้ว {$imageCount} รูป\n\n" : "\n")."• ส่งรูปมาได้เลยค่ะ (สูงสุด 5 รูป)\n• พิมพ์ \"เสร็จ\" เมื่อส่งรูปครบ\n• พิมพ์ \"ยกเลิก\" เพื่อเริ่มใหม่",
+            'text' => "{$progress}\n\nตอนนี้รอรูปสินค้าอยู่ครับ 📸\n".($imageCount > 0 ? "มีรูปแล้ว {$imageCount} รูป\n\n" : "\n")."• ส่งรูปมาได้เลยครับ (สูงสุด 5 รูป)\n• พิมพ์ \"เสร็จ\" เมื่อส่งรูปครบ\n• พิมพ์ \"ยกเลิก\" เพื่อเริ่มใหม่",
         ];
     }
 
@@ -984,74 +1453,274 @@ class FreshMarketChannelManager
             }
         }
 
-        // ใช้ AI สกัดข้อมูลจากข้อความ
-        try {
-            $parsed = $this->aiService->parseListingDetailsFromText($message, $ctx);
-        } catch (\Exception $e) {
-            $parsed = null;
+        // ราคาที่ระบบอ่านได้แต่ไม่พบในข้อความ (รอบก่อน) → ผู้ขายพิมพ์ยืนยัน = ใช้ราคานั้น
+        $reply = mb_strtolower(trim($message));
+        if (! empty($ctx['price_suggested']) && empty($ctx['price']) && in_array($reply, self::LISTING_CONFIRM_WORDS, true)) {
+            $conversation->setFlowContext('listing', ['price' => (float) $ctx['price_suggested'], 'price_suggested' => null]);
+
+            return $this->listingDetailsNextStep($conversation);
         }
 
-        // ถ้า parse ได้
-        if ($parsed && ! empty($parsed['title']) && ! empty($parsed['price'])) {
-            $stock = isset($parsed['quantity']) && (int) $parsed['quantity'] > 0
-                ? (int) $parsed['quantity']
-                : ($this->parseStockFromText($message, false) ?? (! empty($ctx['quantity']) ? (int) $ctx['quantity'] : null));
+        // 1) AI สกัดข้อมูลจากข้อความ (ล่ม/ติดโควต้า/ตอบผิดรูป = null → ใช้ตัวแยกแบบกฎแทน ไม่บอกผู้ขายว่าพิมพ์ผิด)
+        try {
+            $ai = $this->aiService->parseListingDetailsFromText($message, $ctx);
+        } catch (\Throwable $e) {
+            $ai = null;
+        }
+        $parsed = is_array($ai) ? $ai : [];
 
-            // Merge ข้อมูลที่ได้เข้า context
-            $conversation->setFlowContext('listing', array_filter([
-                'title' => $parsed['title'],
-                'price' => (float) $parsed['price'],
-                'unit' => $parsed['unit'] ?? 'ชิ้น',
-                'description' => $parsed['description'] ?? '',
-                'category_hint' => $parsed['category_hint'] ?? null,
-                'is_organic' => $parsed['is_organic'] ?? false,
-                'quantity' => $stock,
-            ], fn ($v) => $v !== null));
+        // 2) ราคาจาก AI ต้องเป็นตัวเลขที่ผู้ขายพิมพ์เองจริง (กัน AI เดา/คิดเลขเอง) — ไม่พบ = ถามยืนยันก่อน ไม่บันทึก
+        $price = self::listingNumber($parsed['price'] ?? null);
+        $unverifiedPrice = null;
+        if ($price !== null && ! self::priceAppearsInText($price, $message)) {
+            $unverifiedPrice = $price;
+            $price = null;
+        }
 
+        // 3) ตัวแยกแบบกฎ เติมส่วนที่ AI ไม่ได้ให้ (ราคาจากกฎมาจากข้อความโดยตรงเสมอ)
+        $rx = $this->parseListingDetailsByPattern($message, $ctx);
+        if ($price !== null && $rx['price'] !== null && abs($price - $rx['price']) >= 0.005) {
+            // AI หยิบเลขอื่นในข้อความ (เช่น จำนวนสต็อก) ไม่ตรงกับเลขที่ร้านเขียนกำกับว่าเป็นราคา → ถามยืนยัน ไม่เดาเอง
+            $unverifiedPrice = $price;
+            $price = null;
+        } elseif ($price === null && $rx['price'] !== null) {
+            $price = $rx['price'];
+            $unverifiedPrice = null;
+        }
+
+        $title = trim((string) ($parsed['title'] ?? ''));
+        if ($title === '' && $rx['title'] !== null) {
+            $title = $rx['title'];
+        }
+        $unit = trim((string) ($parsed['unit'] ?? '')) ?: ($rx['unit'] ?? '');
+        $stock = isset($parsed['quantity']) && is_numeric($parsed['quantity']) && (int) $parsed['quantity'] > 0
+            ? min(100000, (int) $parsed['quantity'])
+            : ($rx['quantity'] ?? null);
+
+        // 4) ตรวจเหมือนฟอร์มในแอป: ชื่อ ≤ 200 ตัวอักษร · ราคา 1–1,000,000 บาท
+        $errors = [];
+        if ($title !== '' && mb_strlen($title) > self::LISTING_TITLE_MAX) {
+            $errors[] = 'ชื่อสินค้ายาวได้ไม่เกิน '.self::LISTING_TITLE_MAX.' ตัวอักษร กรุณาพิมพ์ชื่อให้สั้นลง';
+            $title = '';
+        }
+        if ($price !== null && ($price < self::LISTING_PRICE_MIN || $price > self::LISTING_PRICE_MAX)) {
+            $errors[] = 'ราคาต้องอยู่ระหว่าง 1 ถึง 1,000,000 บาท';
+            $price = null;
+        }
+        if ($unverifiedPrice !== null && ($unverifiedPrice < self::LISTING_PRICE_MIN || $unverifiedPrice > self::LISTING_PRICE_MAX)) {
+            $unverifiedPrice = null;
+        }
+
+        // 5) บันทึกเท่าที่ได้ (ข้อความนี้ทับค่าเดิม) — ราคาที่ยังไม่ยืนยันเก็บแยกไว้ ไม่ใช่ราคาขาย
+        $update = array_filter([
+            'title' => $title !== '' ? $title : null,
+            'price' => $price,
+            'unit' => $unit !== '' ? mb_substr($unit, 0, 30) : null,
+            'description' => isset($parsed['description']) && is_string($parsed['description']) && trim($parsed['description']) !== ''
+                ? mb_substr(trim($parsed['description']), 0, 2000) : null,
+            'category_hint' => isset($parsed['category_hint']) && is_string($parsed['category_hint']) ? $parsed['category_hint'] : null,
+            'is_organic' => isset($parsed['is_organic']) ? (bool) $parsed['is_organic'] : null,
+            'quantity' => $stock,
+        ], fn ($v) => $v !== null);
+
+        if ($price !== null) {
+            $update['price_suggested'] = null;
+        } elseif ($unverifiedPrice !== null) {
+            $update['price_suggested'] = $unverifiedPrice;
+        }
+
+        if ($update !== []) {
+            $conversation->setFlowContext('listing', $update);
+        }
+
+        return $this->listingDetailsNextStep($conversation, $errors);
+    }
+
+    /** คำตอบที่ถือว่า "ยืนยันราคาที่ระบบอ่านได้" */
+    private const LISTING_CONFIRM_WORDS = ['ยืนยัน', 'ใช่', 'ถูก', 'ถูกต้อง', 'ตกลง', 'โอเค', 'ok', 'yes'];
+
+    /** กติกาเดียวกับฟอร์มลงขายในแอป (FreshMarketApiController::storeListing) */
+    private const LISTING_TITLE_MAX = 200;
+
+    private const LISTING_PRICE_MIN = 1.0;
+
+    private const LISTING_PRICE_MAX = 1000000.0;
+
+    /**
+     * หน่วยขายที่รู้จัก (คำที่ผู้ขายพิมพ์ → หน่วยมาตรฐาน)
+     *
+     * @var array<string, string>
+     */
+    private const LISTING_UNITS = [
+        'กิโลกรัม' => 'กก.', 'กิโล' => 'กก.', 'กก.' => 'กก.', 'กก' => 'กก.', 'โล' => 'กก.', 'kg' => 'กก.',
+        'ขีด' => 'ขีด', 'ถุง' => 'ถุง', 'กำ' => 'กำ', 'ชิ้น' => 'ชิ้น', 'ลูก' => 'ลูก', 'แพ็ค' => 'แพ็ค', 'แพ็ก' => 'แพ็ค',
+        'แพค' => 'แพ็ค', 'กล่อง' => 'กล่อง', 'ขวด' => 'ขวด', 'จาน' => 'จาน', 'ห่อ' => 'ห่อ', 'มัด' => 'มัด', 'หวี' => 'หวี',
+        'ตัว' => 'ตัว', 'ไม้' => 'ไม้', 'ถ้วย' => 'ถ้วย', 'แก้ว' => 'แก้ว', 'กระปุก' => 'กระปุก', 'ชุด' => 'ชุด', 'หัว' => 'หัว',
+        'ฟอง' => 'ฟอง', 'แผง' => 'แผง', 'ลัง' => 'ลัง', 'กระสอบ' => 'กระสอบ', 'แผ่น' => 'แผ่น', 'ซอง' => 'ซอง', 'ต้น' => 'ต้น',
+    ];
+
+    /**
+     * ขั้นต่อไปของการกรอกรายละเอียดสินค้า (อ่านจาก context ล่าสุด)
+     *
+     * ครบชื่อ+ราคา → ถามจำนวน (ถ้ายังไม่รู้) → ไปปักหมุด · ราคายังไม่ยืนยัน → ถามยืนยัน · ไม่ครบ → บอกสิ่งที่ขาด
+     *
+     * @param  array<int, string>  $errors  ข้อผิดพลาดที่ต้องบอกผู้ขาย (ชื่อยาวเกิน/ราคาเกินช่วง)
+     */
+    protected function listingDetailsNextStep(FreshMarketConversation $conversation, array $errors = []): array
+    {
+        $ctx = $conversation->getFlowContext('listing');
+        $progress = $conversation->getProgressText();
+        $errorText = $errors !== [] ? "\n\n⚠️ ".implode("\n⚠️ ", $errors) : '';
+
+        if ($errors === [] && ! empty($ctx['title']) && ! empty($ctx['price'])) {
             // ยังไม่รู้ว่ามีของกี่ชิ้น → ถามก่อน (สต็อก 0 = สินค้าไม่แสดง/สั่งไม่ได้)
-            if (! $stock) {
-                $unit = $parsed['unit'] ?? 'ชิ้น';
-                $progress = $conversation->getProgressText();
+            if (empty($ctx['quantity'])) {
+                $unit = $ctx['unit'] ?? 'ชิ้น';
 
                 return [
-                    'text' => "{$progress}\n\n✅ {$parsed['title']} ฿".number_format((float) $parsed['price'], 0)."/{$unit}\n\n📦 มีสินค้าพร้อมขายกี่ {$unit} คะ?\nพิมพ์ตัวเลขได้เลย เช่น \"20\"",
+                    'text' => "{$progress}\n\n✅ {$ctx['title']} ฿".self::listingMoney($ctx['price'])."/{$unit}\n\n📦 มีสินค้าพร้อมขายกี่ {$unit} ครับ?\nพิมพ์ตัวเลขได้เลย เช่น \"20\"",
                 ];
             }
 
             return $this->goToListingLocation($conversation);
         }
 
-        // ถ้า parse ไม่สำเร็จ → ถามเพิ่ม
+        if (empty($ctx['price']) && ! empty($ctx['price_suggested']) && $errors === []) {
+            $suggested = self::listingMoney($ctx['price_suggested']);
+
+            return [
+                'text' => "{$progress}\n\n🤔 พี่ตลาดอ่านราคาได้ ฿{$suggested} แต่ยังไม่แน่ใจว่าตรงกับที่พิมพ์มาไหมครับ\n\nพิมพ์ \"ยืนยัน\" ถ้าราคา ฿{$suggested} ถูกต้อง\nหรือพิมพ์ราคาที่ถูกต้อง เช่น \"45 บาท\"",
+            ];
+        }
+
         $missing = [];
-        if (empty($parsed['title'] ?? $ctx['title'] ?? null)) {
+        if (empty($ctx['title'])) {
             $missing[] = '• ชื่อสินค้า';
         }
-        if (empty($parsed['price'] ?? $ctx['price'] ?? null)) {
+        if (empty($ctx['price'])) {
             $missing[] = '• ราคา';
         }
-        if (empty($parsed['unit'] ?? $ctx['unit'] ?? null)) {
+        if (empty($ctx['unit'])) {
             $missing[] = '• หน่วย (กก./ถุง/กำ/ชิ้น)';
         }
-
-        // ถ้ามีข้อมูลบางส่วน ให้ merge ไว้ก่อน
-        if ($parsed) {
-            $partialData = array_filter([
-                'title' => $parsed['title'] ?? null,
-                'price' => isset($parsed['price']) ? (float) $parsed['price'] : null,
-                'unit' => $parsed['unit'] ?? null,
-                'description' => $parsed['description'] ?? null,
-            ]);
-            if (! empty($partialData)) {
-                $conversation->setFlowContext('listing', $partialData);
-            }
-        }
-
-        $progress = $conversation->getProgressText();
         $missingText = ! empty($missing) ? "\n\nยังขาด:\n".implode("\n", $missing) : '';
 
         return [
-            'text' => "{$progress}\n\nพี่ตลาดต้องการข้อมูลเพิ่มค่ะ{$missingText}\n\nพิมพ์มาได้เลยค่ะ เช่น \"ผักบุ้งจีน 25 บาท/กำ มี 20 กำ\"",
+            'text' => "{$progress}{$errorText}\n\nพี่ตลาดต้องการข้อมูลเพิ่มครับ{$missingText}\n\nพิมพ์มาได้เลยครับ เช่น \"ผักบุ้งจีน 25 บาท/กำ มี 20 กำ\"",
         ];
+    }
+
+    /**
+     * ตัวแยกชื่อ/ราคา/หน่วย/จำนวนแบบกฎ (ใช้ได้แม้ AI ล่ม) — ราคาต้องมีคำบอกราคากำกับ (บาท/฿/"/หน่วย"/"หน่วยละ")
+     * หรือเป็นตัวเลขล้วนเมื่อมีชื่อสินค้าแล้วและกำลังรอราคา
+     *
+     * @param  array<string, mixed>  $ctx  context การลงขายตอนนี้
+     * @return array{title: ?string, price: ?float, unit: ?string, quantity: ?int}
+     */
+    public function parseListingDetailsByPattern(string $message, array $ctx = []): array
+    {
+        $text = self::normalizeListingDigits(trim($message));
+        $result = ['title' => null, 'price' => null, 'unit' => null, 'quantity' => null];
+
+        if ($text === '') {
+            return $result;
+        }
+
+        $units = array_keys(self::LISTING_UNITS);
+        usort($units, fn ($a, $b) => mb_strlen($b) <=> mb_strlen($a));
+        $unitRe = implode('|', array_map(fn ($u) => preg_quote($u, '/'), $units));
+        $num = '(\d{1,7}(?:\.\d{1,2})?)';
+
+        $match = null;
+        $unitWord = null;
+        $priceText = null;
+
+        if (preg_match('/'.$num.'\s*(?:บาท|บ\.|฿)?\s*(?:\/|ต่อ)\s*('.$unitRe.')/iu', $text, $m, PREG_OFFSET_CAPTURE)) {
+            // "120 บาท/กก." · "45/ถุง" · "25 บาทต่อกำ"
+            [$match, $priceText, $unitWord] = [$m[0], $m[1][0], $m[2][0]];
+        } elseif (preg_match('/('.$unitRe.')\s*ละ\s*'.$num.'/iu', $text, $m, PREG_OFFSET_CAPTURE)) {
+            // "กิโลละ 120" · "ถุงละ 50 บาท"
+            [$match, $unitWord, $priceText] = [$m[0], $m[1][0], $m[2][0]];
+        } elseif (preg_match('/฿\s*'.$num.'|'.$num.'\s*(?:บาท|บ\.)/u', $text, $m, PREG_OFFSET_CAPTURE)) {
+            // "฿45" · "45 บาท" (ไม่บอกหน่วย)
+            $match = $m[0];
+            $priceText = ($m[1][0] ?? '') !== '' ? $m[1][0] : ($m[2][0] ?? null);
+        } elseif (! empty($ctx['title']) && empty($ctx['price']) && preg_match('/^'.$num.'$/u', $text, $m)) {
+            // กำลังรอราคา + พิมพ์ตัวเลขล้วน "45"
+            $priceText = $m[1];
+        }
+
+        if ($priceText !== null && is_numeric($priceText)) {
+            $result['price'] = round((float) $priceText, 2);
+        }
+
+        if ($unitWord !== null) {
+            $result['unit'] = self::LISTING_UNITS[mb_strtolower($unitWord)] ?? self::LISTING_UNITS[$unitWord] ?? $unitWord;
+        }
+
+        // ชื่อ = ข้อความก่อนส่วนบอกราคา (ตัดคำว่า "ขาย"/"ราคา" และเครื่องหมายหัวท้าย)
+        if ($match !== null) {
+            $before = mb_strcut($text, 0, (int) $match[1]);
+            $before = preg_replace('/^\s*(?:ขาย|มีขาย|ลงขาย)\s*/u', '', $before) ?? $before;
+            $before = preg_replace('/\s*(?:ราคา|ขาย)\s*$/u', '', $before) ?? $before;
+            $title = trim($before, " \t\n\r\0\x0B,.:;-–—|/");
+            $result['title'] = $title !== '' ? $title : null;
+        }
+
+        $result['quantity'] = $this->parseStockFromText($text, false);
+
+        return $result;
+    }
+
+    /**
+     * ตัวเลขนี้อยู่ในข้อความของผู้ขายจริงไหม (เลขไทย/อารบิก · มีคอมมาหลักพันได้ · ติดคำว่า บาท/฿ ได้)
+     */
+    public static function priceAppearsInText(float $price, string $text): bool
+    {
+        $normalized = self::normalizeListingDigits($text);
+
+        preg_match_all('/\d+(?:\.\d+)?/u', $normalized, $matches);
+        foreach ($matches[0] as $number) {
+            if (abs((float) $number - $price) < 0.005) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * เลขไทย → เลขอารบิก + ตัดคอมมาหลักพัน ("๑,๒๐๐" → "1200")
+     */
+    public static function normalizeListingDigits(string $text): string
+    {
+        $text = strtr($text, ['๐' => '0', '๑' => '1', '๒' => '2', '๓' => '3', '๔' => '4', '๕' => '5', '๖' => '6', '๗' => '7', '๘' => '8', '๙' => '9']);
+
+        return preg_replace('/(?<=\d),(?=\d{3}(?:\D|$))/u', '', $text) ?? $text;
+    }
+
+    /**
+     * ราคาจาก AI → ตัวเลข (รับ "120", 120, "120 บาท", "๑๒๐") · อ่านไม่ได้ = null
+     */
+    private static function listingNumber(mixed $value): ?float
+    {
+        if (is_int($value) || is_float($value)) {
+            return round((float) $value, 2);
+        }
+
+        if (is_string($value) && preg_match('/\d+(?:\.\d+)?/u', self::normalizeListingDigits($value), $m)) {
+            return round((float) $m[0], 2);
+        }
+
+        return null;
+    }
+
+    /**
+     * ราคาในข้อความแชท: ทศนิยมเฉพาะเมื่อมีสตางค์ (12.50 → "12.50", 45 → "45", 1200 → "1,200")
+     */
+    public static function listingMoney(mixed $price): string
+    {
+        return \App\Support\RiderWebUi::money(is_numeric($price) ? (float) $price : 0.0);
     }
 
     /**
@@ -1064,12 +1733,12 @@ class FreshMarketChannelManager
         $progress = $conversation->getProgressText();
 
         $title = $ctx['title'] ?? 'สินค้า';
-        $price = number_format((float) ($ctx['price'] ?? 0), 0);
+        $price = self::listingMoney($ctx['price'] ?? 0);
         $unit = $ctx['unit'] ?? 'ชิ้น';
         $stock = (int) ($ctx['quantity'] ?? 0);
 
         return [
-            'text' => "{$progress}\n\n✅ ข้อมูลสินค้า:\n• ชื่อ: {$title}\n• ราคา: ฿{$price}/{$unit}\n• มีขาย: {$stock} {$unit}\n\n📍 กดปุ่ม \"ส่งตำแหน่ง\" เพื่อระบุพิกัดร้านค่ะ\n\nหรือพิมพ์ \"ข้าม\" ถ้าจะใช้พิกัดเดิม",
+            'text' => "{$progress}\n\n✅ ข้อมูลสินค้า:\n• ชื่อ: {$title}\n• ราคา: ฿{$price}/{$unit}\n• มีขาย: {$stock} {$unit}\n\n📍 กดปุ่ม \"ส่งตำแหน่ง\" เพื่อระบุพิกัดร้านครับ\n\nหรือพิมพ์ \"ข้าม\" ถ้าจะใช้พิกัดเดิม",
         ];
     }
 
@@ -1143,7 +1812,7 @@ class FreshMarketChannelManager
             }
 
             return [
-                'text' => "⚠️ ยังไม่มีพิกัดที่บันทึกไว้ค่ะ\n\n📍 กรุณากดปุ่ม \"ส่งตำแหน่ง\" เพื่อระบุพิกัดร้านค่ะ",
+                'text' => "⚠️ ยังไม่มีพิกัดที่บันทึกไว้ครับ\n\n📍 กรุณากดปุ่ม \"ส่งตำแหน่ง\" เพื่อระบุพิกัดร้านครับ",
             ];
         }
 
@@ -1151,7 +1820,7 @@ class FreshMarketChannelManager
         $progress = $conversation->getProgressText();
 
         return [
-            'text' => "{$progress}\n\nตอนนี้รอพิกัดร้านค่ะ 📍\n\n• กดปุ่ม \"+\" → \"ส่งตำแหน่ง\" ใน LINE\n• หรือพิมพ์ \"ข้าม\" ถ้าจะใช้พิกัดเดิม\n• พิมพ์ \"ยกเลิก\" เพื่อเริ่มใหม่",
+            'text' => "{$progress}\n\nตอนนี้รอพิกัดร้านครับ 📍\n\n• กดปุ่ม \"+\" → \"ส่งตำแหน่ง\" ใน LINE\n• หรือพิมพ์ \"ข้าม\" ถ้าจะใช้พิกัดเดิม\n• พิมพ์ \"ยกเลิก\" เพื่อเริ่มใหม่",
         ];
     }
 
@@ -1193,49 +1862,27 @@ class FreshMarketChannelManager
     }
 
     /**
-     * search_location + text → ใช้เป็น query ค้นหา
+     * search_location + text → พิมพ์ชื่อของมาก็ค้นให้ (ไม่บังคับส่งตำแหน่ง) · ถามเรื่องอื่นก็ตอบ
      */
     protected function handleSearchLocation_Text(FreshMarketConversation $conversation, string $message, array $extra): array
     {
         $progress = $conversation->getProgressText();
 
-        // ถ้ามีพิกัดเดิม ลองค้นหาด้วย query
-        if ($conversation->last_search_latitude) {
-            $conversation->update(['last_search_query' => $message]);
-
-            return $this->searchNearbyAndRespond(
-                $conversation,
-                (float) $conversation->last_search_latitude,
-                (float) $conversation->last_search_longitude,
-                ['query' => $message]
-            );
-        }
-
-        return [
-            'text' => "{$progress}\n\n📍 ส่งตำแหน่งมาให้พี่ตลาดก่อนนะคะ\nจะได้หาของใกล้บ้านให้ค่ะ\n\nกดปุ่ม \"+\" → \"ส่งตำแหน่ง\" ใน LINE",
+        return $this->answerFreely($conversation, $message, $extra, true) ?? [
+            'text' => "{$progress}\n\n📍 ส่งตำแหน่งมาให้พี่ตลาดก่อนนะครับ จะได้หาของใกล้บ้านให้\nกดปุ่ม \"+\" → \"ส่งตำแหน่ง\" ใน LINE\n\nหรือพิมพ์ชื่อของที่อยากได้มาเลยก็ได้ครับ เช่น \"ส้มตำ\"",
+            'quick_replies' => [
+                ['label' => '📍 ส่งตำแหน่ง', 'location' => true],
+                ['label' => '🔙 กลับเมนู', 'postback' => 'action=menu&choice=back_to_menu', 'display_text' => 'กลับเมนู'],
+            ],
         ];
     }
 
     /**
-     * search_browsing + text → ค้นใหม่หรือถามเพิ่ม
+     * search_browsing + text → ค้นใหม่ หรือถามเรื่องอื่น
      */
     protected function handleSearchBrowsing_Text(FreshMarketConversation $conversation, string $message, array $extra): array
     {
-        // ลองค้นหาใหม่ด้วย query
-        if ($conversation->last_search_latitude) {
-            return $this->searchNearbyAndRespond(
-                $conversation,
-                (float) $conversation->last_search_latitude,
-                (float) $conversation->last_search_longitude,
-                ['query' => $message]
-            );
-        }
-
-        $conversation->transitionTo(FreshMarketConversation::STATE_SEARCH_LOCATION);
-
-        return [
-            'text' => "📍 ส่งตำแหน่งมาใหม่ จะค้นหา \"{$message}\" ใกล้บ้านให้ค่ะ",
-        ];
+        return $this->answerFreely($conversation, $message, $extra, true) ?? $this->buildGreetingWithButtons($conversation);
     }
 
     // ╔══════════════════════════════════════════╗
@@ -1260,8 +1907,13 @@ class FreshMarketChannelManager
             if (isset($listingIds[$index])) {
                 $listing = FreshMarketListing::find($listingIds[$index]);
                 if ($listing && $listing->isAvailableForPurchase()) {
+                    // ร้านปิดอยู่ → บอกตั้งแต่ตอนเลือกสินค้า
+                    if ($blocked = $this->shopClosedReply($listing)) {
+                        return $blocked;
+                    }
+
                     // เริ่ม order flow เหมือน postback
-                    $conversation->transitionTo(FreshMarketConversation::STATE_ORDER_QUANTITY, [
+                    $conversation->startFlow(FreshMarketConversation::STATE_ORDER_QUANTITY, [
                         'order' => [
                             'listing_id' => $listing->id,
                             'listing_title' => $listing->title,
@@ -1275,28 +1927,13 @@ class FreshMarketChannelManager
                     $progress = $conversation->getProgressText();
 
                     return [
-                        'text' => "{$progress}\n\n🛒 {$listing->title}\n💰 ฿".number_format($listing->price, 0)." / {$listing->unit}\n\nจะสั่งกี่ {$listing->unit} คะ?\nนัดรับเองหรือให้ส่ง?",
+                        'text' => "{$progress}\n\n🛒 {$listing->title}\n💰 ".FreshMarketLineService::baht($listing->price)." / {$listing->unit}\n\nจะสั่งกี่ {$listing->unit} ครับ?\nนัดรับเองหรือให้ส่ง?",
                     ];
                 }
             }
         }
 
-        // ถ้ามีพิกัดเดิม → ค้นหาด้วย query ใหม่
-        if ($conversation->last_search_latitude) {
-            return $this->searchNearbyAndRespond(
-                $conversation,
-                (float) $conversation->last_search_latitude,
-                (float) $conversation->last_search_longitude,
-                ['query' => $message]
-            );
-        }
-
-        // ไม่มีพิกัด → แนะนำส่งตำแหน่ง
-        $conversation->transitionTo(FreshMarketConversation::STATE_SEARCH_LOCATION);
-
-        return [
-            'text' => "📍 ส่งตำแหน่งมาเพื่อค้นหา \"{$message}\" ใกล้บ้านค่ะ",
-        ];
+        return $this->handleSearchBrowsing_Text($conversation, $message, $extra);
     }
 
     /**
@@ -1313,6 +1950,15 @@ class FreshMarketChannelManager
             $quantity = (int) $parsed['quantity'];
             $deliveryType = $parsed['delivery_type'] ?? 'pickup';
 
+            // เขียนได้เฉพาะเมื่อยังเป็นสินค้าที่กำลังคิดราคาอยู่ — ลูกค้ากดเลือกสินค้าอื่นระหว่างนี้ ใบสรุปจะเป็นของชิ้นใหม่ในราคาชิ้นเก่า
+            $sameItem = ['listing_id' => $ctx['listing_id'] ?? null, 'started_at' => $ctx['started_at'] ?? null];
+
+            // จำวิธีรับไว้ก่อนเสมอ — ขั้นถัดไปอาจหยุดกลางทาง (เงินไม่พอ/จำนวนผิด) แล้วลูกค้าตอบใหม่แค่ "2"
+            // 🐛 เดิมบอกให้เติมเงิน พอเติมแล้วพิมพ์ "2" ออเดอร์ส่งถึงบ้านกลายเป็นนัดรับเอง
+            if (! $conversation->setFlowContext('order', ['delivery_type' => $deliveryType], $sameItem)) {
+                return $this->itemChangedReply($conversation);
+            }
+
             // ราคาจริงจากตัวคำนวณเดียวกับตอนสร้างออเดอร์ (LINE ยังเลือกตัวเลือกไม่ได้ → กลุ่มบังคับใช้ตัวเลือกที่ถูกที่สุด)
             // ยอดที่ผู้ซื้อกด "ยืนยัน" ต้องตรงกับยอดที่ถูกเก็บจริง
             $pricedListing = FreshMarketListing::with('seller')->find($ctx['listing_id'] ?? 0);
@@ -1320,63 +1966,78 @@ class FreshMarketChannelManager
             if (! $pricedListing || ! $pricedListing->isAvailableForPurchase()) {
                 $conversation->resetToIdle();
 
-                return ['text' => 'ขอโทษค่ะ สินค้านี้ไม่พร้อมขายแล้วค่ะ 😅'];
+                return ['text' => 'ขอโทษครับ สินค้านี้ไม่พร้อมขายแล้วครับ 😅'];
+            }
+
+            // ร้านเพิ่งปิด → จบตรงนี้ (เดิมแนะนำให้ไปรับเองที่ร้านที่ปิดอยู่)
+            if ($closed = $this->shopClosedReply($pricedListing)) {
+                $conversation->resetToIdle();
+
+                return $closed;
             }
 
             try {
-                $priced = app(FreshMarketOptionService::class)->resolveLine($pricedListing, [], $quantity, null, true);
+                // นัดรับ = ราคาร้าน (ไม่บวก GP) · ส่งไรเดอร์ = ราคาร้าน + GP — ช่องทางเดียวกับตอนสร้างออเดอร์
+                $priced = app(FreshMarketOptionService::class)->resolveLine(
+                    $pricedListing, [], $quantity, null, true, FreshMarketService::channelForDelivery($deliveryType)
+                );
             } catch (FreshMarketException $e) {
-                return ['text' => '⚠️ '.$e->getMessage()."\n\nพิมพ์จำนวนใหม่ หรือสั่งผ่านแอป/เว็บเพื่อเลือกตัวเลือกเองได้ค่ะ"];
+                return ['text' => '⚠️ '.$e->getMessage()."\n\nพิมพ์จำนวนใหม่ หรือสั่งผ่านแอป/เว็บเพื่อเลือกตัวเลือกเองได้ครับ"];
             }
+
+            $conversation->setFlowContext('order', ['quantity' => $quantity], $sameItem);
 
             $unitPrice = (float) $priced['unit_price'];
             $totalAmount = (float) $priced['line_total'];
             $optionsLabel = collect($priced['selected_options'])
-                ->map(fn (array $o) => $o['group_name'].': '.$o['name'].($o['price_delta'] > 0 ? ' (+฿'.number_format($o['price_delta'], 0).')' : ''))
+                ->map(fn (array $o) => $o['group_name'].': '.$o['name'].($o['price_delta'] > 0 ? ' (+'.FreshMarketLineService::baht($o['price_delta']).')' : ''))
                 ->implode(', ');
 
             // ค่าส่งไรเดอร์คำนวณฝั่งเซิร์ฟเวอร์จากร้าน → ตำแหน่งผู้ซื้อ (ตัวเลขเดียวกับตอนสร้างออเดอร์)
             $deliveryFee = 0;
+            $dropOff = [];
             if ($deliveryType === 'rider') {
-                $buyerLat = $ctx['buyer_latitude'] ?? $conversation->last_search_latitude;
-                $buyerLng = $ctx['buyer_longitude'] ?? $conversation->last_search_longitude;
+                // จุดส่ง = ตำแหน่งที่ส่งมาในขั้นสั่งซื้อ หรือพิกัดค้นหาที่เพิ่งส่ง (พิกัดเก่าห้ามใช้ — ของจะไปผิดที่)
+                [$buyerLat, $buyerLng] = isset($ctx['buyer_latitude'], $ctx['buyer_longitude'])
+                    ? [$ctx['buyer_latitude'], $ctx['buyer_longitude']]
+                    : ($conversation->recentSearchPin() ?? [null, null]);
 
                 if (! $buyerLat || ! $buyerLng) {
-                    $conversation->setFlowContext('order', ['quantity' => $quantity, 'delivery_type' => 'rider']);
-
                     return [
-                        'text' => "📍 ให้ไรเดอร์ไปส่งที่ไหนคะ?\n\nกดปุ่ม \"+\" → \"ส่งตำแหน่ง\" เพื่อปักหมุดจุดส่งของค่ะ",
+                        'text' => "📍 ให้ไรเดอร์ไปส่งที่ไหนครับ?\n\nกดปุ่ม \"+\" → \"ส่งตำแหน่ง\" เพื่อปักหมุดจุดส่งของครับ",
                     ];
                 }
 
                 $listing = FreshMarketListing::with('seller')->find($ctx['listing_id'] ?? 0);
                 // ส่งยอดสินค้า → ค่าส่งที่ร้านออก/โบนัสถูกจำกัดไม่ให้เกินรายได้ร้าน (ไรเดอร์รอบ 2 C1 — ตรงกับตอนสร้างออเดอร์)
                 $quote = $listing
-                    ? $this->marketService->quoteDelivery($listing, (float) $buyerLat, (float) $buyerLng, $totalAmount)
-                    : ['available' => false, 'message' => 'ไม่พบสินค้านี้แล้วค่ะ'];
+                    // รายได้ร้าน = ยอดราคาร้านของบรรทัด (GP บวกบนราคาร้าน 2026-12-19) — ไม่ถอด GP จากยอดออนไลน์ซ้ำ
+                    ? $this->marketService->quoteDelivery($listing, (float) $buyerLat, (float) $buyerLng, $totalAmount, (float) ($priced['store_line_total'] ?? $totalAmount))
+                    : ['available' => false, 'message' => 'ไม่พบสินค้านี้แล้วครับ'];
 
                 if (! $quote['available']) {
-                    $conversation->setFlowContext('order', ['quantity' => $quantity, 'delivery_type' => 'pickup']);
+                    $conversation->setFlowContext('order', ['delivery_type' => 'pickup'], $sameItem);
 
                     return [
-                        'text' => '⚠️ '.($quote['message'] ?? 'ส่งด้วยไรเดอร์ไม่ได้ในขณะนี้')."\n\nพิมพ์ \"{$quantity} นัดรับ\" เพื่อไปรับเองที่ร้านได้ค่ะ",
+                        'text' => '⚠️ '.($quote['message'] ?? 'ส่งด้วยไรเดอร์ไม่ได้ในขณะนี้')."\n\nพิมพ์ \"{$quantity} นัดรับ\" เพื่อไปรับเองที่ร้านได้ครับ",
                     ];
                 }
 
                 // ไรเดอร์รอบ 2: ผู้ซื้อจ่าย fee (= buyer_fee) — ร้านเลือกส่งฟรีได้
                 $deliveryFee = (float) ($quote['fee'] ?? $quote['total_fee']);
-                $conversation->setFlowContext('order', [
+                $dropOff = [
                     'buyer_latitude' => (float) $buyerLat,
                     'buyer_longitude' => (float) $buyerLng,
-                ]);
+                    'buyer_address' => $ctx['buyer_address'] ?? null,
+                ];
+                $conversation->setFlowContext('order', $dropOff, $sameItem);
             }
 
-            // วิธีจ่ายที่ LINE จะใช้จริง (เก็บเงินปลายทาง ถ้าปิดอยู่ = หัก Wallet) — แสดงในสรุปก่อนกดยืนยัน
-            // ไรเดอร์รอบ 2 (F5): ส่งด้วยไรเดอร์ต้องจ่ายก่อน (rider.allow_cod = false) → หัก Wallet ไม่ใช่เก็บปลายทาง
+            // 🚫 (2026-12-17) ไม่มีเก็บเงินปลายทางแล้ว — LINE หัก Wallet เสมอ ทั้งนัดรับและส่งด้วยไรเดอร์ (แสดงในสรุปก่อนกดยืนยัน)
             try {
                 $paymentMethod = $this->marketService->resolvePaymentMethod(
                     null,
-                    $this->marketService->defaultPaymentFor($deliveryType, 'cod')
+                    $this->marketService->defaultPaymentFor($deliveryType, 'wallet')
                 );
             } catch (FreshMarketException $e) {
                 $conversation->resetToIdle();
@@ -1384,42 +2045,28 @@ class FreshMarketChannelManager
                 return ['text' => '⚠️ '.$e->getMessage()];
             }
 
-            if ($deliveryType === 'rider') {
-                $prepaidProblem = $this->riderPrepaidProblem($conversation, $paymentMethod, round($totalAmount + $deliveryFee, 2), $quantity);
-                if ($prepaidProblem !== null) {
-                    return ['text' => $prepaidProblem];
-                }
+            // ยอด Wallet ไม่พอ → บอกให้เติมเงินตั้งแต่ขั้นสรุป (ข้อความนี้ถูกส่งกลับเป็น reply ของ event นี้ — ไม่ push)
+            $prepaidProblem = $this->walletPrepaidProblem($conversation, round($totalAmount + $deliveryFee, 2));
+            if ($prepaidProblem !== null) {
+                return ['text' => $prepaidProblem];
             }
 
-            // เก็บเงินปลายทาง + ไรเดอร์: ยอดรวมต้องไม่เกินวงเงิน COD (กติกาเดียวกับตอนสร้างออเดอร์ — บอกก่อนให้กดยืนยัน)
-            if ($paymentMethod === 'cod' && $deliveryType === 'rider') {
-                $codLimit = app(DeliveryFeeCalculator::class)->maxCodAmount();
-                $codTotal = round($totalAmount + $deliveryFee, 2);
-
-                if ($codTotal > $codLimit) {
-                    return [
-                        'text' => '⚠️ '.($codLimit > 0
-                            ? 'ยอดรวม ฿'.number_format($codTotal, 0).' เกินวงเงินเก็บเงินปลายทาง ฿'.number_format($codLimit, 0)
-                            : 'ขณะนี้ยังไม่รับเก็บเงินปลายทางสำหรับการส่งด้วยไรเดอร์')
-                            ."\n\nลดจำนวน หรือพิมพ์ \"{$quantity} นัดรับ\" เพื่อไปรับเองที่ร้านได้ค่ะ",
-                    ];
-                }
-            }
-
-            $conversation->setFlowContext('order', [
+            // ใบสรุป + ไปขั้นตอน review ในก้อนเดียว (สินค้า จุดส่ง ราคา ต้องเป็นชุดเดียวกับที่คิดไว้ข้างบน)
+            $reviewReady = DB::transaction(fn () => $conversation->setFlowContext('order', $dropOff + [
                 'quantity' => $quantity,
                 'delivery_type' => $deliveryType,
                 'payment_method' => $paymentMethod,
                 'unit_price' => $unitPrice,
                 'options_label' => $optionsLabel !== '' ? $optionsLabel : null,
+                // ตัวเลือกที่ระบบเลือกให้ในใบนี้ — ตอนสั่งต้องได้ตัวเดียวกับที่ผู้ซื้อเห็น (ห้ามเลือกใหม่เงียบ ๆ)
+                'option_ids' => $priced['option_ids'],
                 'total_amount' => $totalAmount,
                 'delivery_fee' => $deliveryFee,
-            ]);
+                // ใบสรุปใหม่ = รหัสใหม่ (ใบก่อนหน้าใช้ไม่ได้ทันที)
+                'review_token' => Str::random(16),
+            ], $sameItem) && $conversation->transitionTo(FreshMarketConversation::STATE_ORDER_REVIEW));
 
-            // ไปขั้นตอน review
-            $conversation->transitionTo(FreshMarketConversation::STATE_ORDER_REVIEW);
-
-            return $this->showOrderReview($conversation);
+            return $reviewReady ? $this->showOrderReview($conversation) : $this->itemChangedReply($conversation);
         }
 
         // parse ไม่ได้ → ถามใหม่
@@ -1428,8 +2075,25 @@ class FreshMarketChannelManager
         $unit = $ctx['listing_unit'] ?? 'ชิ้น';
 
         return [
-            'text' => "{$progress}\n\nจะสั่ง {$title} กี่ {$unit} คะ?\nแล้วจะนัดรับเองหรือให้ส่ง?\n\nเช่น \"3 {$unit} นัดรับ\" หรือ \"2 {$unit} ส่งให้\"",
+            'text' => "{$progress}\n\nจะสั่ง {$title} กี่ {$unit} ครับ?\nแล้วจะนัดรับเองหรือให้ส่ง?\n\nเช่น \"3 {$unit} นัดรับ\" หรือ \"2 {$unit} ส่งให้\"",
         ];
+    }
+
+    /**
+     * ระหว่างคิดราคา ลูกค้ากดเลือกสินค้าอื่น/ยกเลิกไปแล้ว → ไม่ออกใบสรุปของชิ้นเก่า ถามต่อจากสิ่งที่เลือกล่าสุด
+     */
+    protected function itemChangedReply(FreshMarketConversation $conversation): array
+    {
+        $conversation->refresh();
+        $ctx = $conversation->getFlowContext('order');
+
+        if ($conversation->conversation_state !== FreshMarketConversation::STATE_ORDER_QUANTITY || empty($ctx['listing_title'])) {
+            return ['text' => "รายการก่อนหน้านี้เปลี่ยนไปแล้วครับ ยังไม่ได้สั่งซื้อจากข้อความล่าสุด\n\nมีอะไรให้พี่ตลาดช่วยพิมพ์มาได้เลยนะครับ 😊"];
+        }
+
+        $unit = $ctx['listing_unit'] ?? 'ชิ้น';
+
+        return ['text' => "🛒 ตอนนี้เลือก {$ctx['listing_title']} อยู่ครับ\n\nจะสั่งกี่ {$unit} ครับ?\nนัดรับเองหรือให้ส่ง?"];
     }
 
     /**
@@ -1437,12 +2101,13 @@ class FreshMarketChannelManager
      */
     protected function handleOrderQuantity_Location(FreshMarketConversation $conversation, float $lat, float $lng, array $extra): array
     {
-        $conversation->setFlowContext('order', array_filter([
+        // หมุดใหม่ไม่มีที่อยู่ = ล้างที่อยู่เดิมด้วย (ไม่งั้นไรเดอร์ได้หมุดใหม่คู่กับที่อยู่เก่า)
+        $conversation->setFlowContext('order', [
             'buyer_latitude' => $lat,
             'buyer_longitude' => $lng,
             'buyer_address' => ! empty($extra['address']) ? mb_substr((string) $extra['address'], 0, 500) : null,
             'delivery_type' => 'rider',
-        ], fn ($v) => $v !== null));
+        ]);
 
         $ctx = $conversation->getFlowContext('order');
 
@@ -1456,7 +2121,7 @@ class FreshMarketChannelManager
         $unit = $ctx['listing_unit'] ?? 'ชิ้น';
 
         return [
-            'text' => "{$progress}\n\n📍 บันทึกตำแหน่งจัดส่งแล้วค่ะ\n\nจะสั่ง {$title} กี่ {$unit} คะ?",
+            'text' => "{$progress}\n\n📍 บันทึกตำแหน่งจัดส่งแล้วครับ\n\nจะสั่ง {$title} กี่ {$unit} ครับ?",
         ];
     }
 
@@ -1465,20 +2130,20 @@ class FreshMarketChannelManager
      */
     protected function handleOrderReview_Text(FreshMarketConversation $conversation, string $message, array $extra): array
     {
-        $msg = mb_strtolower(trim($message));
+        $msg = $this->plainAnswer($message);
 
-        if (in_array($msg, ['ยืนยัน', 'ตกลง', 'ok', 'confirm', 'ใช่', 'โอเค', 'สั่ง'])) {
+        if (in_array($msg, ['ยืนยัน', 'ยืนยันสั่งซื้อ', 'ยืนยันคำสั่งซื้อ', 'ตกลง', 'ok', 'confirm', 'ใช่', 'โอเค', 'สั่ง', 'สั่งซื้อ'], true)) {
             return $this->createOrderFromContext($conversation);
         }
 
-        if (in_array($msg, ['แก้ไข', 'edit', 'เปลี่ยนจำนวน'])) {
+        if (in_array($msg, self::EDIT_REVIEW_WORDS, true)) {
             $conversation->transitionTo(FreshMarketConversation::STATE_ORDER_QUANTITY);
             $ctx = $conversation->getFlowContext('order');
             $title = $ctx['listing_title'] ?? 'สินค้า';
             $unit = $ctx['listing_unit'] ?? 'ชิ้น';
 
             return [
-                'text' => "📝 จะสั่ง {$title} กี่ {$unit} คะ?\nนัดรับเองหรือให้ส่ง?",
+                'text' => "📝 จะสั่ง {$title} กี่ {$unit} ครับ?\nนัดรับเองหรือให้ส่ง?",
             ];
         }
 
@@ -1490,15 +2155,37 @@ class FreshMarketChannelManager
     }
 
     /**
+     * order_review + location → เปลี่ยนจุดส่ง: ใบเดิมใช้ไม่ได้ทันที แล้วออกใบสรุปใหม่ของจุดใหม่
+     */
+    protected function handleOrderReview_Location(FreshMarketConversation $conversation, float $lat, float $lng, array $extra): array
+    {
+        if (($conversation->getFlowContext('order')['delivery_type'] ?? null) !== 'rider') {
+            return $this->handleWrongInputType($conversation, 'location');
+        }
+
+        if ($this->claimReview($conversation) === null) {
+            $this->dropDeadReview($conversation);
+
+            return $this->staleReviewReply();
+        }
+
+        $conversation->transitionTo(FreshMarketConversation::STATE_ORDER_QUANTITY);
+        $reply = $this->handleOrderQuantity_Location($conversation, $lat, $lng, $extra);
+        $reply['text'] = "📍 ได้รับจุดส่งใหม่แล้วครับ\n\n".($reply['text'] ?? '');
+
+        return $reply;
+    }
+
+    /**
      * order_tracking + text → แสดงสถานะ
      */
     protected function handleOrderTracking_Text(FreshMarketConversation $conversation, string $message, array $extra): array
     {
         $ctx = $conversation->getFlowContext('order');
-        $orderId = $ctx['order_id'] ?? null;
 
-        // ดึงสถานะล่าสุดจาก database (ไม่ใช่จาก context เก่า)
-        $order = $orderId ? FreshMarketOrder::find($orderId) : null;
+        // ดึงสถานะล่าสุดจาก database (ไม่ใช่จาก context เก่า) — ออเดอร์ที่จำไว้จบแล้วแต่มีใบใหม่กว่าค้างอยู่ = ใบที่ค้าง
+        $order = $this->orderToTrack($conversation);
+        $orderId = $order?->id ?? $ctx['order_id'] ?? null;
         $orderNumber = $order?->order_number ?? $ctx['order_number'] ?? '-';
         $orderStatus = $order?->order_status ?? $ctx['order_status'] ?? 'pending';
 
@@ -1543,7 +2230,7 @@ class FreshMarketChannelManager
             ];
         }
 
-        $text = "📦 ออเดอร์ #{$orderNumber}\n\nสถานะ: {$statusText}";
+        $text = "📦 ออเดอร์ #{$orderNumber}\n\nสถานะ: {$statusText}".($order ? $this->cancelledNote($order) : '');
         if ($order && $order->updated_at) {
             $text .= "\n\n🕐 อัพเดทล่าสุด: {$order->updated_at->diffForHumans()}";
         }
@@ -1565,16 +2252,21 @@ class FreshMarketChannelManager
     {
         $listingId = $params['listing_id'] ?? null;
         if (! $listingId) {
-            return ['text' => 'ไม่พบข้อมูลสินค้าค่ะ'];
+            return ['text' => 'ไม่พบข้อมูลสินค้าครับ'];
         }
 
         $listing = FreshMarketListing::find($listingId);
         if (! $listing || ! $listing->isAvailableForPurchase()) {
-            return ['text' => 'ขอโทษค่ะ สินค้านี้ไม่พร้อมขายแล้วค่ะ 😅'];
+            return ['text' => 'ขอโทษครับ สินค้านี้ไม่พร้อมขายแล้วครับ 😅'];
+        }
+
+        // ร้านปิดอยู่ → บอกตั้งแต่ตอนเลือกสินค้า
+        if ($blocked = $this->shopClosedReply($listing)) {
+            return $blocked;
         }
 
         // เริ่ม order flow
-        $conversation->transitionTo(FreshMarketConversation::STATE_ORDER_QUANTITY, [
+        $conversation->startFlow(FreshMarketConversation::STATE_ORDER_QUANTITY, [
             'order' => [
                 'listing_id' => $listing->id,
                 'listing_title' => $listing->title,
@@ -1588,7 +2280,7 @@ class FreshMarketChannelManager
         $progress = $conversation->getProgressText();
 
         return [
-            'text' => "{$progress}\n\n🛒 {$listing->title}\n💰 ฿".number_format($listing->price, 0)." / {$listing->unit}\n🏪 ".($listing->seller?->shop_name ?? 'ร้านค้า')."\n\nจะสั่งกี่ {$listing->unit} คะ?\nนัดรับเองหรือให้ส่ง?\n\nเช่น \"3 {$listing->unit} นัดรับ\"",
+            'text' => "{$progress}\n\n🛒 {$listing->title}\n💰 ".FreshMarketLineService::baht($listing->price)." / {$listing->unit}\n🏪 ".($listing->seller?->shop_name ?? 'ร้านค้า')."\n\nจะสั่งกี่ {$listing->unit} ครับ?\nนัดรับเองหรือให้ส่ง?\n\nเช่น \"3 {$listing->unit} นัดรับ\"",
         ];
     }
 
@@ -1609,7 +2301,7 @@ class FreshMarketChannelManager
         $progress = $conversation->getProgressText();
 
         return [
-            'text' => "{$progress}\n\n📝 บอกรายละเอียดใหม่ได้เลยค่ะ\n• ชื่อสินค้า\n• ราคา\n• หน่วย\n\nเช่น \"มะม่วง 150 บาท/กก.\"",
+            'text' => "{$progress}\n\n📝 บอกรายละเอียดใหม่ได้เลยครับ\n• ชื่อสินค้า\n• ราคา\n• หน่วย\n\nเช่น \"มะม่วง 150 บาท/กก.\"",
         ];
     }
 
@@ -1618,7 +2310,291 @@ class FreshMarketChannelManager
      */
     protected function handleConfirmOrderPostback(string $lineUserId, array $params, FreshMarketConversation $conversation): array
     {
-        return $this->createOrderFromContext($conversation);
+        return $this->createOrderFromContext($conversation, (string) ($params['r'] ?? ''));
+    }
+
+    /**
+     * ถือสิทธิ์ใบสรุปคำสั่งซื้อที่รอยืนยันอยู่ (ใช้ได้ครั้งเดียว) — คืนข้อมูลที่ผู้ซื้อเห็นในใบนั้น · null = ใช้ไม่ได้แล้ว
+     *
+     * 🔒 (2026-12-22) ล็อกแถวบทสนทนา: กดยืนยันรัว/กดพร้อมพิมพ์ "ยืนยัน" มาคนละคำขอ → สั่งได้ใบเดียว ตัดเงินครั้งเดียว
+     *    และการ์ดเก่าในแชทต้องไม่ไปสั่ง/ยกเลิกสินค้าอื่นที่เพิ่งเลือก
+     *
+     * @param  string|null  $token  รหัสบนการ์ดที่กด (null = พิมพ์ตอบ → ใบปัจจุบัน)
+     */
+    protected function claimReview(FreshMarketConversation $conversation, ?string $token = null): ?array
+    {
+        $ctx = DB::transaction(function () use ($conversation, $token) {
+            $row = FreshMarketConversation::whereKey($conversation->id)->lockForUpdate()->first();
+            $ctx = $row?->getFlowContext('order') ?? [];
+            $current = (string) ($ctx['review_token'] ?? '');
+
+            if (! $row || $row->conversation_state !== FreshMarketConversation::STATE_ORDER_REVIEW
+                || $current === '' || ($token !== null && ! hash_equals($current, $token))) {
+                return null;
+            }
+
+            $row->setFlowContext('order', ['review_token' => null, 'review_claimed_at' => now()->toIso8601String()]);
+
+            return $ctx;
+        }, TransactionGuard::ATTEMPTS);
+
+        $conversation->refresh();
+
+        return $ctx;
+    }
+
+    /**
+     * ใบสรุปที่ไม่มีวันยืนยันได้อีก (ใบก่อนมีระบบรหัส หรือกดยืนยันแล้วโปรแกรมล้มกลางทาง) → พาแชทกลับ idle
+     *
+     * ใบที่เพิ่งถูกยืนยันและกำลังสร้างออเดอร์อยู่ (ไม่ถึง 2 นาที) ไม่แตะ
+     */
+    protected function dropDeadReview(FreshMarketConversation $conversation): bool
+    {
+        $ctx = $conversation->getFlowContext('order');
+        $claimedAt = $ctx['review_claimed_at'] ?? null;
+
+        if ($conversation->conversation_state !== FreshMarketConversation::STATE_ORDER_REVIEW
+            || ! empty($ctx['review_token'])
+            || ($claimedAt && now()->subMinutes(2)->lt($claimedAt))) {
+            return false;
+        }
+
+        $conversation->resetToIdle();
+
+        return true;
+    }
+
+    /**
+     * คำตอบเมื่อกดการ์ดสรุปที่ใช้ไม่ได้แล้ว (สั่งไปแล้ว / แก้ไข / เลือกสินค้าใหม่ / ยกเลิกไปแล้ว)
+     */
+    protected function staleReviewReply(): array
+    {
+        return [
+            'text' => "⚠️ ใบสรุปคำสั่งซื้อนี้ใช้ไม่ได้แล้วครับ\nระบบไม่ได้สั่งเพิ่มและไม่ได้หักเงินเพิ่มครับ\n\nกด \"เช็คสถานะ\" เพื่อดูออเดอร์ล่าสุด หรือ \"ซื้อของ\" เพื่อเลือกสินค้าใหม่ได้เลยครับ",
+            'quick_replies' => [
+                ['label' => '📦 เช็คสถานะ', 'postback' => 'action=track_order', 'display_text' => 'สถานะ'],
+                ['label' => '🛒 ซื้อของ', 'postback' => 'action=menu&choice=buy', 'display_text' => 'อยากซื้อ'],
+            ],
+        ];
+    }
+
+    /**
+     * ออเดอร์ตลาดไทยพร้อมของผู้ซื้อที่ยังไม่จบ (ใหม่สุดก่อน)
+     *
+     * @return \Illuminate\Support\Collection<int, FreshMarketOrder>
+     */
+    protected function openBuyerOrders(FreshMarketConversation $conversation, int $limit = 5): \Illuminate\Support\Collection
+    {
+        $buyer = $this->lineBuyerFor($conversation);
+
+        return $buyer
+            ? FreshMarketOrder::where('buyer_id', $buyer->id)
+                ->whereNotIn('order_status', [FreshMarketOrder::STATUS_DELIVERED, FreshMarketOrder::STATUS_COMPLETED, FreshMarketOrder::STATUS_CANCELLED])
+                ->latest('id')->limit($limit)->get()
+            : collect();
+    }
+
+    /**
+     * ออเดอร์ที่ผู้ซื้อน่าจะถามถึงเมื่อพิมพ์/กด "สถานะ" (null = ไม่มีออเดอร์เลยในช่วงนี้)
+     *
+     * ออเดอร์ที่แชทจำไว้และยังไม่จบ → ออเดอร์ค้างใบล่าสุด → ออเดอร์ล่าสุดใน 7 วัน
+     * 🐛 เดิมออเดอร์ที่ระบบยกเลิกและคืนเงินให้แล้ว ลูกค้าถามแล้วได้ "ไม่พบข้อมูลออเดอร์" ไม่รู้ว่าเงินกลับมาหรือยัง
+     */
+    protected function orderToTrack(FreshMarketConversation $conversation): ?FreshMarketOrder
+    {
+        $buyer = $this->lineBuyerFor($conversation);
+        if (! $buyer) {
+            return null;
+        }
+
+        $rememberedId = $conversation->getFlowContext('order')['order_id'] ?? null;
+        $remembered = $rememberedId ? FreshMarketOrder::where('buyer_id', $buyer->id)->find($rememberedId) : null;
+        $finished = [FreshMarketOrder::STATUS_DELIVERED, FreshMarketOrder::STATUS_COMPLETED, FreshMarketOrder::STATUS_CANCELLED];
+
+        if ($remembered && ! in_array($remembered->order_status, $finished, true)) {
+            return $remembered;
+        }
+
+        return $this->openBuyerOrders($conversation, 1)->first()
+            ?? FreshMarketOrder::where('buyer_id', $buyer->id)->where('created_at', '>=', now()->subDays(7))->latest('id')->first()
+            ?? $remembered;
+    }
+
+    /**
+     * ออเดอร์ที่ถูกยกเลิก: บอกเหตุผลและเงินที่คืนแล้ว ('' = ไม่ได้ถูกยกเลิก)
+     */
+    protected function cancelledNote(FreshMarketOrder $order, bool $forBuyer = true): string
+    {
+        if ($order->order_status !== FreshMarketOrder::STATUS_CANCELLED) {
+            return '';
+        }
+
+        $reason = trim((string) $order->cancel_reason);
+        $refund = (float) $order->refunded_amount;
+
+        return ($reason !== '' ? "\nเหตุผล: {$reason}" : '')
+            .($refund > 0 ? "\n💰 คืนเงิน ฿".number_format($refund, 2).($forBuyer ? ' เข้า Wallet แล้ว' : ' ให้ผู้ซื้อแล้ว') : '');
+    }
+
+    /**
+     * ร้านปิดอยู่ → บอกตามจริงก่อนถามจำนวน/ออกใบสรุป (null = ร้านเปิด)
+     */
+    protected function shopClosedReply(FreshMarketListing $listing): ?array
+    {
+        $shop = $listing->seller;
+        if (! $shop || $shop->isOpenNow()) {
+            return null;
+        }
+
+        return [
+            'text' => "🏪 ร้าน{$shop->shop_name} ปิดอยู่ตอนนี้ครับ สั่งได้อีกครั้งเมื่อร้านเปิดนะครับ",
+            'quick_replies' => [
+                ['label' => '🛒 ดูสินค้าอื่น', 'postback' => 'action=menu&choice=buy', 'display_text' => 'อยากซื้อ'],
+                ['label' => '🔙 กลับเมนู', 'postback' => 'action=menu&choice=back_to_menu', 'display_text' => 'กลับเมนู'],
+            ],
+        ];
+    }
+
+    /**
+     * ผู้ซื้อพิมพ์ตอบคำถาม "ยืนยันยกเลิกออเดอร์ไหมคะ?" (null = ไม่ได้ถามไว้ หรือพิมพ์เรื่องอื่น)
+     *
+     * ถามหนึ่งครั้งตอบได้หนึ่งครั้ง · ถามไว้เกิน 5 นาทีแล้วเพิ่งตอบ หรือตอบกำกวม = ถามซ้ำก่อน (ยกเลิกแล้วย้อนไม่ได้)
+     */
+    protected function answerCancelQuestion(FreshMarketConversation $conversation, string $message): ?array
+    {
+        $asked = $conversation->getFlowContext('cancel_order');
+        if (empty($asked['order_id'])) {
+            return null;
+        }
+
+        $this->forgetCancelQuestion($conversation);
+        $answer = str_replace(' ', '', $this->plainAnswer($message));
+
+        if (in_array($answer, ['ไม่', 'ไม่ยกเลิก', 'ไม่ใช่', 'ไม่ต้อง', 'ไม่ต้องยกเลิก', 'ไม่ต้องการยกเลิก', 'ไม่อยากยกเลิก', 'ยังไม่ยกเลิก', 'ไม่เป็นไร', 'no'], true)) {
+            $reply = $this->handleTrackOrderPostback((string) $conversation->line_user_id, ['order_id' => $asked['order_id']], $conversation);
+        } elseif (preg_match('/^(?:ยืนยัน|ใช่|ตกลง|โอเค|ok|yes|confirm|(?:ยืนยัน|ใช่|ตกลง|ยืนยันการ)ยกเลิก(?:ออเดอร์|คำสั่งซื้อ)?)$/u', $answer)) {
+            $fresh = now()->subMinutes(5)->lt($asked['asked_at'] ?? '2000-01-01');
+            $reply = $this->handleBuyerCancelOrderPostback(['order_id' => $asked['order_id'], 'confirm' => $fresh ? '1' : ''], $conversation);
+        } elseif ($this->isUnclearCancelAnswer($conversation, $message, $answer)) {
+            // ห้ามปล่อยผ่าน: เดิมบอทเงียบเรื่องยกเลิก แล้ว "ยืนยัน" คำถัดไปกลายเป็นซื้อของอีกอย่าง
+            $reply = $this->handleBuyerCancelOrderPostback(['order_id' => $asked['order_id']], $conversation);
+        } else {
+            return null;
+        }
+
+        return $this->withOpenReviewNote($conversation, $reply);
+    }
+
+    /**
+     * น่าจะกำลังตอบคำถามยกเลิกอยู่แต่ไม่ชัด ("ขอยกเลิกค่ะ", "ได้ค่ะ", "ยืนยันยกเลิก?") → ต้องถามซ้ำ
+     *
+     * มีใบสรุปอีกใบรออยู่ = ถือว่าตอบเรื่องยกเลิกไว้ก่อนเสมอ ยกเว้นคำสั่งของใบสรุปเอง (เดาผิดทางนี้แค่ถูกถามซ้ำ อีกทางคือเสียเงิน)
+     */
+    protected function isUnclearCancelAnswer(FreshMarketConversation $conversation, string $message, string $answer): bool
+    {
+        if (preg_match('/ยกเลิก|คืนเงิน|cancel|refund/u', $answer)) {
+            return true;
+        }
+
+        // พูดถึงการสั่งซื้อ/จำนวน ("ยืนยันสั่งซื้อ", "โอเค 2 นัดรับ") หรือเลิกทำรายการในแชท = ไม่ใช่คำตอบเรื่องยกเลิกออเดอร์
+        if (preg_match('/สั่ง|\p{N}|^ref_/u', $answer) || $this->isCancel($message)) {
+            return false;
+        }
+
+        if (preg_match('/^(?:ยืนยัน|ใช่|ตกลง|โอเค|ok|yes|confirm|ได้|แน่ใจ|ไม่เอา|ไม่ต้องการ)/u', $answer)
+            || preg_match('/^'.self::POLITE_ENDINGS.'$/u', $answer)) {
+            return true;
+        }
+
+        return $conversation->conversation_state === FreshMarketConversation::STATE_ORDER_REVIEW
+            && ! in_array($answer, self::EDIT_REVIEW_WORDS, true)
+            && $this->detectCommand($message) !== 'track_order';
+    }
+
+    /**
+     * ลืมคำถามยกเลิก/ปฏิเสธออเดอร์ที่ถามไว้ — ตอบแล้ว หรือไปทำอย่างอื่นต่อ (กดปุ่ม/ส่งรูป/ส่งตำแหน่ง)
+     *
+     * "ยืนยัน" ต้องตอบสิ่งที่บอทถามล่าสุดเสมอ ไม่งั้นลูกค้ายืนยันสั่งของใหม่แต่ออเดอร์เก่าที่จ่ายแล้วถูกยกเลิก
+     */
+    protected function forgetCancelQuestion(FreshMarketConversation $conversation): void
+    {
+        foreach (['cancel_order', 'seller_decline'] as $question) {
+            if ($conversation->getFlowContext($question) !== []) {
+                $conversation->clearFlowContext($question);
+            }
+        }
+    }
+
+    /**
+     * ตอบเรื่องยกเลิกจบแล้วแต่ยังมีใบสรุปของอีกรายการรออยู่ → บอกไว้ เพราะ "ยืนยัน" คำถัดไปคือสั่งซื้อใบนั้น
+     */
+    protected function withOpenReviewNote(FreshMarketConversation $conversation, array $reply): array
+    {
+        $ctx = $conversation->getFlowContext('order');
+
+        if ($conversation->conversation_state === FreshMarketConversation::STATE_ORDER_REVIEW
+            && ! empty($ctx['review_token'])
+            && $conversation->getFlowContext('cancel_order') === []) {
+            $reply['text'] = ($reply['text'] ?? '')."\n\n🛒 ใบสรุป ".($ctx['listing_title'] ?? 'สินค้า')." ยังรออยู่ครับ\nพิมพ์ \"ยืนยัน\" เพื่อสั่งซื้อ หรือ \"ยกเลิก\" ถ้าไม่เอาแล้ว";
+        }
+
+        return $reply;
+    }
+
+    /**
+     * ผู้ซื้อบอก "ยกเลิก" หลังสั่งและจ่ายเงินไปแล้ว → ถามยืนยันยกเลิกออเดอร์จริง (null = ไม่มีออเดอร์ค้าง)
+     *
+     * 🐛 (2026-12-22) เดิมตอบ "ยกเลิกแล้ว" แต่ล้างแค่บทสนทนา ออเดอร์ยังอยู่และเงินยังถูกหัก
+     */
+    protected function cancelPlacedOrderReply(FreshMarketConversation $conversation): ?array
+    {
+        $orders = $this->openBuyerOrders($conversation);
+
+        if ($orders->count() <= 1) {
+            return $orders->isEmpty() ? null : $this->handleBuyerCancelOrderPostback(['order_id' => $orders->first()->id], $conversation);
+        }
+
+        return [
+            'text' => "คุณมีออเดอร์ที่ยังไม่จบ {$orders->count()} รายการครับ ต้องการยกเลิกออเดอร์ไหนครับ?\n\n"
+                .$orders->map(fn (FreshMarketOrder $o) => "• #{$o->order_number} ฿".number_format($o->grand_total, 2)." ({$o->status_label})")->implode("\n"),
+            'quick_replies' => $orders->map(fn (FreshMarketOrder $o) => [
+                'label' => '❌ #'.$o->order_number,
+                'postback' => "action=buyer_cancel_order&order_id={$o->id}",
+                'display_text' => 'ยกเลิก #'.$o->order_number,
+            ])->push(['label' => '🔙 กลับเมนู', 'postback' => 'action=menu&choice=back_to_menu', 'display_text' => 'กลับเมนู'])->all(),
+        ];
+    }
+
+    /**
+     * พิมพ์ "ยกเลิก" / "เริ่มใหม่" — ยกเลิกสิ่งที่กำลังทำในแชท · ไม่มีอะไรค้างในแชทแต่มีออเดอร์จริง = ถามยกเลิกออเดอร์
+     */
+    protected function cancelByText(FreshMarketConversation $conversation, string $message): array
+    {
+        $state = $conversation->conversation_state;
+        $cancelWord = in_array($this->plainAnswer($message), ['ยกเลิก', 'cancel'], true);
+
+        // ใบสรุปถูกยืนยันไปแล้วจากอีกคำขอหนึ่ง (กดปุ่มพร้อมพิมพ์) → ห้ามตอบว่ายกเลิกแล้ว
+        if ($state === FreshMarketConversation::STATE_ORDER_REVIEW && $this->claimReview($conversation) === null
+            && ! $this->dropDeadReview($conversation)) {
+            return ($cancelWord ? $this->cancelPlacedOrderReply($conversation) : null) ?? $this->staleReviewReply();
+        }
+
+        $nothingInChat = in_array($state, [FreshMarketConversation::STATE_IDLE, FreshMarketConversation::STATE_ORDER_TRACKING], true)
+            && empty($conversation->getFlowContext('ai_chat')['active']);
+        if ($nothingInChat && $cancelWord && ($placed = $this->cancelPlacedOrderReply($conversation))) {
+            return $placed;
+        }
+
+        $conversation->resetToIdle();
+        if ($nothingInChat) {
+            return ['text' => 'มีอะไรให้พี่ตลาดช่วยครับ? 😊'];
+        }
+
+        $stillOpen = $this->openBuyerOrders($conversation, 1)->isNotEmpty()
+            ? "\n(ออเดอร์ที่สั่งไปแล้วยังอยู่ครับ ถ้าต้องการยกเลิกออเดอร์ พิมพ์ \"ยกเลิก\" อีกครั้ง)"
+            : '';
+
+        return ['text' => "❌ ยกเลิกแล้วครับ{$stillOpen}\n\nมีอะไรให้พี่ตลาดช่วยพิมพ์มาได้เลยนะครับ 😊"];
     }
 
     /**
@@ -1626,10 +2602,22 @@ class FreshMarketChannelManager
      */
     protected function handleCancelOrderPostback(string $lineUserId, array $params, FreshMarketConversation $conversation): array
     {
+        // ยกเลิกได้เฉพาะใบสรุปที่ยังไม่ได้สั่ง — ใบที่สั่งไปแล้วต้องยกเลิกออเดอร์จริงของใบนั้น (ถามยืนยัน + คืนเงิน)
+        // การ์ดเก่ากว่านั้น = บอกว่าใช้ไม่ได้แล้ว ห้ามชวนยกเลิกออเดอร์อื่นที่ลูกค้าไม่ได้พูดถึง
+        $token = (string) ($params['r'] ?? '');
+        if ($this->claimReview($conversation, $token) === null) {
+            $this->dropDeadReview($conversation);
+            $ctx = $conversation->getFlowContext('order');
+
+            return $token !== '' && ! empty($ctx['placed_order_id']) && hash_equals((string) ($ctx['placed_token'] ?? ''), $token)
+                ? $this->handleBuyerCancelOrderPostback(['order_id' => $ctx['placed_order_id']], $conversation)
+                : $this->staleReviewReply();
+        }
+
         $conversation->resetToIdle();
 
         return [
-            'text' => '❌ ยกเลิกคำสั่งซื้อเรียบร้อยค่ะ ไว้มาอุดหนุนใหม่นะคะ 😊',
+            'text' => '❌ ยกเลิกคำสั่งซื้อเรียบร้อยครับ ไว้มาอุดหนุนใหม่นะครับ 😊',
             'quick_replies' => [
                 ['label' => '🛒 ซื้อของ', 'postback' => 'action=menu&choice=buy', 'display_text' => 'อยากซื้อ'],
                 ['label' => '🔙 กลับเมนู', 'postback' => 'action=menu&choice=back_to_menu', 'display_text' => 'กลับเมนู'],
@@ -1642,6 +2630,10 @@ class FreshMarketChannelManager
      */
     protected function handleEditOrderPostback(FreshMarketConversation $conversation): array
     {
+        if ($conversation->conversation_state !== FreshMarketConversation::STATE_ORDER_REVIEW) {
+            return $this->staleReviewReply();
+        }
+
         $conversation->transitionTo(FreshMarketConversation::STATE_ORDER_QUANTITY);
         $ctx = $conversation->getFlowContext('order');
         $title = $ctx['listing_title'] ?? 'สินค้า';
@@ -1649,7 +2641,7 @@ class FreshMarketChannelManager
         $progress = $conversation->getProgressText();
 
         return [
-            'text' => "{$progress}\n\n✏️ แก้ไขจำนวนสินค้า\n\nจะสั่ง {$title} กี่ {$unit} คะ?\nแล้วจะนัดรับเองหรือให้ส่ง?\n\nเช่น \"3 {$unit} นัดรับ\" หรือ \"2 {$unit} ส่งให้\"",
+            'text' => "{$progress}\n\n✏️ แก้ไขจำนวนสินค้า\n\nจะสั่ง {$title} กี่ {$unit} ครับ?\nแล้วจะนัดรับเองหรือให้ส่ง?\n\nเช่น \"3 {$unit} นัดรับ\" หรือ \"2 {$unit} ส่งให้\"",
         ];
     }
 
@@ -1662,7 +2654,20 @@ class FreshMarketChannelManager
 
         // ถ้ามี order_id → ดึงจาก DB โดยตรง
         if ($orderId) {
-            $order = FreshMarketOrder::find($orderId);
+            $order = FreshMarketOrder::with('seller')->find($orderId);
+
+            // 🔒 (2026-10-13) เห็นสถานะได้เฉพาะผู้ซื้อหรือร้านของออเดอร์นี้ — เดิมใครรู้เลขออเดอร์ (เรียงกัน) ก็กดดูได้
+            //    ไม่ใช่ของตัวเอง = ตอบเหมือนไม่พบออเดอร์ (ไม่บอกว่ามีอยู่จริง)
+            $viewer = $this->lineBuyerFor($conversation);
+            $isOrderBuyer = $order && $viewer && (int) $order->buyer_id === (int) $viewer->id;
+            $isOrderSeller = $order && $order->seller && (
+                ($order->seller->line_user_id && $order->seller->line_user_id === $lineUserId)
+                || ($viewer && (int) $order->seller->user_id === (int) $viewer->id)
+            );
+            if (! $isOrderBuyer && ! $isOrderSeller) {
+                $order = null;
+            }
+
             if ($order) {
                 $statusLabels = [
                     'pending' => '⏳ รอผู้ขายรับออเดอร์',
@@ -1676,30 +2681,112 @@ class FreshMarketChannelManager
                     'delivery_failed' => '⚠️ จัดส่งไม่สำเร็จ ทีมงานกำลังติดต่อกลับ',
                 ];
                 $statusText = $statusLabels[$order->order_status] ?? "📋 สถานะ: {$order->order_status}";
+                $text = "📦 ออเดอร์ #{$order->order_number}\n\n{$statusText}".$this->cancelledNote($order, $isOrderBuyer)."\n\n🕐 อัพเดทล่าสุด: {$order->updated_at->diffForHumans()}";
+                $quickReplies = [
+                    ['label' => '🔄 เช็คอีกครั้ง', 'postback' => "action=track_order&order_id={$orderId}", 'display_text' => 'สถานะ'],
+                    ['label' => '🔙 กลับเมนู', 'postback' => 'action=menu&choice=back_to_menu', 'display_text' => 'กลับเมนู'],
+                ];
+
+                // กติกาตัดเวลา (2026-10-13): ผู้ซื้อเจ้าของออเดอร์ยกเลิกได้ (ร้านยังไม่รับ / ร้านเตรียมช้า / หาไรเดอร์ไม่ได้เกินเวลา)
+                if ($isOrderBuyer && $order->canBeCancelled('buyer')) {
+                    $note = $order->buyerCancelNote(true);
+                    $text .= $note ? "\n\n⏱️ {$note}" : '';
+                    array_unshift($quickReplies, [
+                        'label' => '❌ ยกเลิกออเดอร์',
+                        'postback' => "action=buyer_cancel_order&order_id={$order->id}",
+                        'display_text' => 'ยกเลิกออเดอร์',
+                    ]);
+                }
 
                 return [
-                    'text' => "📦 ออเดอร์ #{$order->order_number}\n\n{$statusText}\n\n🕐 อัพเดทล่าสุด: {$order->updated_at->diffForHumans()}",
-                    'quick_replies' => [
-                        ['label' => '🔄 เช็คอีกครั้ง', 'postback' => "action=track_order&order_id={$orderId}", 'display_text' => 'สถานะ'],
-                        ['label' => '🔙 กลับเมนู', 'postback' => 'action=menu&choice=back_to_menu', 'display_text' => 'กลับเมนู'],
-                    ],
+                    'text' => $text,
+                    'quick_replies' => $quickReplies,
                 ];
             }
         }
 
-        // ไม่มี order_id → ดึงจาก context
-        $ctx = $conversation->getFlowContext('order');
-        if (! empty($ctx['order_id'])) {
-            return $this->handleTrackOrderPostback($lineUserId, ['order_id' => $ctx['order_id']], $conversation);
+        // ไม่ได้ระบุออเดอร์ → ออเดอร์ที่ลูกค้าน่าจะถามถึง
+        if (! $orderId && ($order = $this->orderToTrack($conversation))) {
+            return $this->handleTrackOrderPostback($lineUserId, ['order_id' => $order->id], $conversation);
         }
 
         return [
-            'text' => '📦 ไม่พบข้อมูลออเดอร์ค่ะ',
+            'text' => '📦 ไม่พบข้อมูลออเดอร์ครับ',
             'quick_replies' => [
                 ['label' => '🛒 สั่งซื้อใหม่', 'postback' => 'action=menu&choice=buy', 'display_text' => 'อยากซื้อ'],
                 ['label' => '🔙 กลับเมนู', 'postback' => 'action=menu&choice=back_to_menu', 'display_text' => 'กลับเมนู'],
             ],
         ];
+    }
+
+    /**
+     * Postback: ผู้ซื้อยกเลิกออเดอร์ที่มีอยู่แล้ว (ตอบ reply เท่านั้น — ห้าม push)
+     *
+     * กติกาเดียวกับแอป/เว็บ (FreshMarketService::cancelOrder role buyer): ร้านยังไม่รับ หรือเกินเวลา
+     * (ร้านเตรียมช้า / หาไรเดอร์ไม่ได้) → ยกเลิก + คืนเงินเต็มจำนวนเข้า Wallet
+     * กดครั้งแรกถามยืนยัน (confirm=1 จึงยกเลิกจริง) · ยกเลิกได้เฉพาะเจ้าของออเดอร์
+     */
+    protected function handleBuyerCancelOrderPostback(array $params, FreshMarketConversation $conversation): array
+    {
+        $orderId = (int) ($params['order_id'] ?? 0);
+        $buyer = $this->lineBuyerFor($conversation);
+        $order = $orderId > 0 ? FreshMarketOrder::find($orderId) : null;
+
+        if (! $buyer || ! $order || (int) $order->buyer_id !== (int) $buyer->id) {
+            return ['text' => '⚠️ ไม่พบออเดอร์นี้ในบัญชีของคุณครับ'];
+        }
+
+        // กดครั้งแรก = ถามยืนยันก่อน (ยกเลิกแล้วย้อนไม่ได้)
+        if (($params['confirm'] ?? '') !== '1') {
+            if (! $order->canBeCancelled('buyer')) {
+                return ['text' => '⚠️ ออเดอร์ #'.$order->order_number.' ยกเลิกไม่ได้ในตอนนี้ครับ ('.$order->status_label.')'];
+            }
+
+            $refundText = $order->payment_status === 'paid'
+                ? "\n💰 ระบบจะคืนเงิน ฿".number_format($order->grand_total, 2).' เข้า Wallet ทันที'
+                : '';
+
+            // จำไว้ว่าถามถึงออเดอร์ไหน — ลูกค้าพิมพ์ตอบได้ (answerCancelQuestion)
+            $conversation->setFlowContext('cancel_order', ['order_id' => $order->id, 'asked_at' => now()->toIso8601String()]);
+
+            return [
+                'text' => "❓ ยืนยันยกเลิกออเดอร์ #{$order->order_number} ไหมครับ?{$refundText}\n\nยกเลิกแล้วย้อนกลับไม่ได้นะครับ\nกดปุ่มด้านล่าง หรือพิมพ์ \"ยืนยันยกเลิก\" / \"ไม่ยกเลิก\"",
+                'quick_replies' => [
+                    ['label' => '✅ ยืนยันยกเลิก', 'postback' => "action=buyer_cancel_order&order_id={$order->id}&confirm=1", 'display_text' => 'ยืนยันยกเลิก'],
+                    ['label' => '↩️ ไม่ยกเลิก', 'postback' => "action=track_order&order_id={$order->id}", 'display_text' => 'ไม่ยกเลิก'],
+                ],
+            ];
+        }
+
+        try {
+            $cancelled = $this->marketService->cancelOrder($order, '', 'buyer', $buyer);
+            $refund = (float) ($cancelled->refunded_amount ?? 0);
+            $text = "✅ ยกเลิกออเดอร์ #{$cancelled->order_number} เรียบร้อยครับ"
+                .($refund > 0 ? "\n💰 คืนเงิน ฿".number_format($refund, 2).' เข้า Wallet แล้ว' : '');
+        } catch (FreshMarketException $e) {
+            $text = '⚠️ '.$e->getMessage();
+        } catch (\Throwable $e) {
+            Log::error('FreshMarket LINE: ผู้ซื้อยกเลิกออเดอร์ล้มเหลว', ['order_id' => $orderId, 'error' => $e->getMessage()]);
+            $text = '⚠️ ยกเลิกไม่สำเร็จ กรุณาลองใหม่อีกครั้งครับ';
+        }
+
+        return [
+            'text' => $text,
+            'quick_replies' => [
+                ['label' => '🔄 เช็คสถานะ', 'postback' => "action=track_order&order_id={$orderId}", 'display_text' => 'สถานะ'],
+                ['label' => '🔙 กลับเมนู', 'postback' => 'action=menu&choice=back_to_menu', 'display_text' => 'กลับเมนู'],
+            ],
+        ];
+    }
+
+    /**
+     * บัญชีผู้ซื้อของบทสนทนา LINE นี้ (ผูกไว้แล้ว หรือหาจาก line_user_id)
+     */
+    protected function lineBuyerFor(FreshMarketConversation $conversation): ?User
+    {
+        return $conversation->user_id
+            ? User::find($conversation->user_id)
+            : User::where('line_user_id', $conversation->line_user_id)->first();
     }
 
     /**
@@ -1718,7 +2805,7 @@ class FreshMarketChannelManager
         $progress = $conversation->getProgressText();
 
         return [
-            'text' => "{$progress}\n\n📸 ส่งรูปสินค้ามาเลยค่ะ (ได้สูงสุด 5 รูป)\n\nพิมพ์ \"ยกเลิก\" ถ้าต้องการเริ่มใหม่",
+            'text' => "{$progress}\n\n📸 ส่งรูปสินค้ามาเลยครับ (ได้สูงสุด 5 รูป)\n\nพิมพ์ \"ยกเลิก\" ถ้าต้องการเริ่มใหม่",
         ];
     }
 
@@ -1737,7 +2824,7 @@ class FreshMarketChannelManager
 
         if (! $seller) {
             return [
-                'text' => "🏪 คุณยังไม่มีร้านในตลาดสดค่ะ\n\nพิมพ์ \"ลงขาย\" เพื่อเปิดร้านได้เลย",
+                'text' => "🏪 คุณยังไม่มีร้านในตลาดไทยพร้อมครับ\n\nพิมพ์ \"ลงขาย\" เพื่อเปิดร้านได้เลย",
                 'quick_replies' => [
                     ['label' => '🏷️ ลงขาย', 'postback' => 'action=menu&choice=sell', 'display_text' => 'ลงขาย'],
                     ['label' => '🔙 กลับเมนู', 'postback' => 'action=menu&choice=back_to_menu', 'display_text' => 'กลับเมนู'],
@@ -1759,10 +2846,23 @@ class FreshMarketChannelManager
         $webUrl = url('/taladsod/seller/orders');
         $header = $notice ? "{$notice}\n\n" : '';
 
+        // สถานะร้านที่ผู้ซื้อยังมองไม่เห็น (ถูกระงับ / ปิดใช้งาน / รอแอดมิน) — บอกทุกครั้งที่ดูออเดอร์ร้าน
+        if ($statusMessage = $seller->sellingStatusMessage()) {
+            $header .= "⏳ {$statusMessage}\n\n";
+        }
+
+        // 🚪 ร้านปิดอยู่ → บอกเจ้าของ + ปุ่มเปิดร้าน
+        $closedNote = $seller->canOperate() ? $seller->ownerClosedMessage() : null;
+        $showOpenButton = $closedNote !== null && ! $seller->isSwitchedOpen();
+        if ($closedNote) {
+            $header .= "🚪 {$closedNote}\n\n";
+        }
+
         if ($orders->isEmpty()) {
             return [
-                'text' => "{$header}🏪 ตอนนี้ไม่มีออเดอร์ที่ต้องจัดการค่ะ\n\nดูออเดอร์ทั้งหมด: {$webUrl}",
+                'text' => "{$header}🏪 ตอนนี้ไม่มีออเดอร์ที่ต้องจัดการครับ\n\nดูออเดอร์ทั้งหมด: {$webUrl}",
                 'quick_replies' => [
+                    ...($showOpenButton ? [self::SHOP_OPEN_BUTTON] : []),
                     ['label' => '🔙 กลับเมนู', 'postback' => 'action=menu&choice=back_to_menu', 'display_text' => 'กลับเมนู'],
                 ],
             ];
@@ -1795,13 +2895,43 @@ class FreshMarketChannelManager
             }
         }
 
-        $quickReplies = array_slice($quickReplies, 0, 12);
+        $quickReplies = array_slice($quickReplies, 0, $showOpenButton ? 11 : 12); // LINE รับได้ 13 ปุ่ม
+        if ($showOpenButton) {
+            $quickReplies[] = self::SHOP_OPEN_BUTTON;
+        }
         $quickReplies[] = ['label' => '🔄 รีเฟรช', 'postback' => 'action=seller_orders', 'display_text' => 'ออเดอร์ร้าน'];
 
         return [
             'text' => $header."🏪 ออเดอร์ที่ต้องจัดการ\n\n".implode("\n\n", $lines)."\n\nจัดการทั้งหมดบนเว็บ: {$webUrl}",
             'quick_replies' => $quickReplies,
         ];
+    }
+
+    /** ปุ่มเปิดร้านในแชท (แสดงเฉพาะตอนร้านปิดอยู่) */
+    protected const SHOP_OPEN_BUTTON = ['label' => '🟢 เปิดร้าน', 'postback' => 'action=shop_open', 'display_text' => 'เปิดร้าน'];
+
+    /**
+     * ผู้ขายกด "เปิดร้าน" ใน LINE (ร้านใหม่เริ่มแบบปิด 2026-12-23) — กติกาเดียวกับปุ่มเปิดร้านบนเว็บ/แอป ตอบกลับอย่างเดียว
+     */
+    protected function handleShopOpenPostback(FreshMarketConversation $conversation): array
+    {
+        $seller = $conversation->seller_id
+            ? FreshMarketSeller::find($conversation->seller_id)
+            : FreshMarketSeller::findByLineUserId($conversation->line_user_id);
+
+        if (! $seller) {
+            return $this->buildSellerOrdersReply($conversation);
+        }
+
+        try {
+            $opened = app(FreshMarketShopPresenceService::class)->open($seller, [])['seller'];
+
+            // นอกเวลาเปิด / ยังไม่ยืนยันตัวตน → หัวข้อความบอกเหตุผลให้อยู่แล้ว ไม่บอกว่าสั่งได้
+            return $this->buildSellerOrdersReply($conversation, '✅ เปิดร้านแล้วครับ'.($opened->acceptsOrders() ? ' ลูกค้าสั่งได้เลย' : ''));
+        } catch (FreshMarketException $e) {
+            // เช่น ร้านรถเข็นต้องเปิดพร้อมตำแหน่ง → เปิดบนเว็บ/แอป
+            return $this->buildSellerOrdersReply($conversation, '⚠️ '.$e->getMessage()."\nเปิดร้านบนเว็บ: ".url('/taladsod/seller-dashboard'));
+        }
     }
 
     /**
@@ -1822,25 +2952,173 @@ class FreshMarketChannelManager
         $order = FreshMarketOrder::find($orderId);
 
         if (! $seller || ! $order || (int) $order->seller_id !== (int) $seller->id) {
-            return ['text' => '⚠️ ไม่พบออเดอร์นี้ในร้านของคุณค่ะ'];
+            return ['text' => '⚠️ ไม่พบออเดอร์นี้ในร้านของคุณครับ'];
+        }
+
+        // ปฏิเสธต้องบอกเหตุผลก่อนเสมอ (ปุ่มแรก = ถามเหตุผล ยังไม่ยกเลิกอะไร)
+        if ($op === 'cancel') {
+            return $this->declineSellerOrder($order, $seller, $params, $conversation);
         }
 
         $actor = $seller->user;
 
         try {
-            $this->marketService->applyAction($order, $op, 'seller', $actor, [
-                'reason' => 'ร้านไม่สะดวกรับออเดอร์ (ปฏิเสธผ่าน LINE)',
-            ]);
+            $this->marketService->applyAction($order, $op, 'seller', $actor, ['channel' => 'line']);
 
-            $notice = '✅ '.FreshMarketOrder::actionLabel($op).' #'.mb_substr((string) $order->order_number, -5).' เรียบร้อยค่ะ';
+            $notice = '✅ '.FreshMarketOrder::actionLabel($op).' #'.mb_substr((string) $order->order_number, -5).' เรียบร้อยครับ';
         } catch (FreshMarketException $e) {
             $notice = '⚠️ '.$e->getMessage();
         } catch (\Throwable $e) {
             Log::error('FreshMarket LINE: จัดการออเดอร์ร้านล้มเหลว', ['order_id' => $orderId, 'op' => $op, 'error' => $e->getMessage()]);
-            $notice = '⚠️ ทำรายการไม่สำเร็จ กรุณาลองใหม่อีกครั้งค่ะ';
+            $notice = '⚠️ ทำรายการไม่สำเร็จ กรุณาลองใหม่อีกครั้งครับ';
         }
 
         return $this->buildSellerOrdersReply($conversation, $notice);
+    }
+
+    /** ถามเหตุผลไว้เกินกี่นาทีถือว่าเลิกตอบแล้ว (ข้อความหลังจากนี้เป็นเรื่องอื่น) */
+    protected const DECLINE_ANSWER_MINUTES = 15;
+
+    /**
+     * ร้านปฏิเสธออเดอร์: ถามเหตุผล → ได้เหตุผลแล้วจึงปฏิเสธจริง (ตอบ reply เท่านั้น — ห้าม push)
+     *
+     * params: reason = รหัสจาก ShopDeclineReasons (ไม่มี = ถาม, other = รอร้านพิมพ์เอง) · text = ข้อความที่ร้านพิมพ์
+     *
+     * @param  array<string, mixed>  $params
+     */
+    protected function declineSellerOrder(FreshMarketOrder $order, FreshMarketSeller $seller, array $params, FreshMarketConversation $conversation): array
+    {
+        $short = mb_substr((string) $order->order_number, -5);
+
+        // ระหว่างถามเหตุผล ออเดอร์อาจถูกรับ/ยกเลิกไปแล้ว หรือร้านกดซ้ำ → ไม่ทำอะไรกับออเดอร์
+        if ($order->order_status !== FreshMarketOrder::STATUS_PENDING) {
+            return $this->buildSellerOrdersReply($conversation, "⚠️ ออเดอร์ #{$short} ปฏิเสธไม่ได้แล้วครับ ({$order->status_label})");
+        }
+
+        $code = (string) ($params['reason'] ?? '');
+        $text = trim((string) ($params['text'] ?? ''));
+
+        if (! ShopDeclineReasons::exists($code) || ($code === ShopDeclineReasons::OTHER && $text === '')) {
+            return $this->askDeclineReason($order, $conversation, $code === ShopDeclineReasons::OTHER);
+        }
+
+        try {
+            $cancelled = $this->marketService->applyAction($order, 'cancel', 'seller', $seller->user, [
+                'reason_code' => $code,
+                'reason' => $text,
+                'channel' => 'line',
+            ]);
+            $notice = "✅ ปฏิเสธออเดอร์ #{$short} เรียบร้อยครับ\nเหตุผล: {$cancelled->cancel_reason}"
+                .($cancelled->payment_status === 'refunded' ? "\n💰 คืนเงินลูกค้าแล้ว แอดมินจะตรวจเหตุผลอีกครั้ง" : '');
+        } catch (FreshMarketException $e) {
+            // เหตุผลสั้นไป/ใช้ไม่ได้ → ถามใหม่ ไม่ปล่อยให้ร้านคิดว่าปฏิเสธไปแล้ว
+            if ($e->errorCode() === 'VALIDATION_ERROR') {
+                return $this->askDeclineReason($order, $conversation, $code === ShopDeclineReasons::OTHER, '⚠️ '.$e->getMessage());
+            }
+            $notice = '⚠️ '.$e->getMessage();
+        } catch (\Throwable $e) {
+            Log::error('FreshMarket LINE: ร้านปฏิเสธออเดอร์ล้มเหลว', ['order_id' => $order->id, 'error' => $e->getMessage()]);
+            $notice = '⚠️ ทำรายการไม่สำเร็จ กรุณาลองใหม่อีกครั้งครับ';
+        }
+
+        return $this->buildSellerOrdersReply($conversation, $notice);
+    }
+
+    /**
+     * ถามเหตุผลที่ปฏิเสธ + จำไว้ว่าถามถึงออเดอร์ไหน
+     *
+     * @param  bool  $typing  true = ร้านกด "พิมพ์เหตุผลเอง" แล้ว ข้อความถัดไปคือเหตุผล
+     */
+    protected function askDeclineReason(FreshMarketOrder $order, FreshMarketConversation $conversation, bool $typing, ?string $notice = null): array
+    {
+        $conversation->setFlowContext('seller_decline', [
+            'order_id' => $order->id,
+            'typing' => $typing,
+            'asked_at' => now()->toIso8601String(),
+        ]);
+
+        $short = mb_substr((string) $order->order_number, -5);
+        $postback = "action=seller_order&op=cancel&order_id={$order->id}";
+        $back = ['label' => '↩️ ไม่ปฏิเสธ', 'postback' => 'action=seller_orders', 'display_text' => 'ไม่ปฏิเสธ'];
+        $head = $notice ? "{$notice}\n\n" : '';
+
+        if ($typing) {
+            return [
+                'text' => "{$head}✍️ พิมพ์เหตุผลที่ปฏิเสธออเดอร์ #{$short} ส่งมาได้เลยครับ\n(อย่างน้อย ".ShopDeclineReasons::MIN_TEXT.' ตัวอักษร ลูกค้าจะเห็นข้อความนี้)',
+                'quick_replies' => [
+                    ['label' => '📋 เลือกจากรายการ', 'postback' => $postback, 'display_text' => 'เลือกจากรายการ'],
+                    $back,
+                ],
+            ];
+        }
+
+        $paid = $order->payment_status === 'paid' ? "\n\n💰 ".ShopDeclineReasons::PAID_WARNING : '';
+
+        return [
+            'text' => "{$head}❓ ปฏิเสธออเดอร์ #{$short} เพราะอะไรครับ?\nกดเลือกเหตุผลด้านล่างได้เลยครับ{$paid}",
+            'quick_replies' => [
+                ...array_map(fn (string $code) => [
+                    'label' => ShopDeclineReasons::lineLabel($code),
+                    'postback' => "{$postback}&reason={$code}",
+                    'display_text' => ShopDeclineReasons::lineLabel($code),
+                ], ShopDeclineReasons::codes()),
+                $back,
+            ],
+        ];
+    }
+
+    /**
+     * ร้านพิมพ์ตอบคำถาม "ปฏิเสธเพราะอะไร" (null = ไม่ได้ถามไว้ / ถามไว้นานแล้ว / พิมพ์คำสั่งอื่น)
+     *
+     * ข้อความอิสระใช้เป็นเหตุผลได้เฉพาะตอนกด "พิมพ์เหตุผลเอง" แล้ว — ปฏิเสธแล้วย้อนไม่ได้ จึงไม่เดาจากข้อความลอยๆ
+     */
+    protected function answerDeclineQuestion(FreshMarketConversation $conversation, string $message): ?array
+    {
+        $asked = $conversation->getFlowContext('seller_decline');
+        if (empty($asked['order_id'])) {
+            return null;
+        }
+
+        $this->forgetCancelQuestion($conversation);
+
+        // เลิกตอบไปนานแล้ว หรือพิมพ์คำสั่งอื่น (ออเดอร์ร้าน, เมนู ฯลฯ) → ทำตามที่พิมพ์มา ออเดอร์ยังรอร้านเหมือนเดิม
+        if (now()->subMinutes(self::DECLINE_ANSWER_MINUTES)->gte($asked['asked_at'] ?? '2000-01-01')
+            || $this->detectCommand($message) !== null
+            || preg_match('/^ref_[A-Za-z0-9]{32}$/i', trim($message))) {
+            return null;
+        }
+
+        $answer = str_replace(' ', '', $this->plainAnswer($message));
+        if ($this->isCancel($message) || in_array($answer, ['ไม่', 'ไม่ปฏิเสธ', 'ไม่ใช่', 'ไม่ต้อง', 'ไม่เป็นไร', 'กลับ', 'no'], true)) {
+            return $this->buildSellerOrdersReply($conversation, '👌 ยังไม่ได้ปฏิเสธออเดอร์ครับ');
+        }
+
+        $code = ShopDeclineReasons::codeFor($message);
+        $typing = ! empty($asked['typing']);
+        $params = ['op' => 'cancel', 'order_id' => $asked['order_id']];
+
+        // LINE บนคอมไม่มีปุ่มลัด ร้านพิมพ์ป้ายปุ่มมาเอง → ต้องได้ผลเหมือนกด ไม่ใช่เก็บป้ายปุ่มเป็นเหตุผล
+        if ($answer === 'เลือกจากรายการ') {
+            return $this->handleSellerOrderPostback($params, $conversation);
+        }
+        if (in_array($answer, array_map(fn (string $label) => str_replace(' ', '', $label), ShopDeclineReasons::otherLabels()), true)) {
+            return $this->handleSellerOrderPostback($params + ['reason' => ShopDeclineReasons::OTHER], $conversation);
+        }
+
+        if ($code !== ShopDeclineReasons::OTHER) {
+            $params['reason'] = $code;
+        } elseif ($typing) {
+            $params += ['reason' => ShopDeclineReasons::OTHER, 'text' => $message];
+        }
+
+        $reply = $this->handleSellerOrderPostback($params, $conversation);
+
+        // ยังไม่ได้กด "พิมพ์เหตุผลเอง" แต่พิมพ์ข้อความอื่นมา → บอกวิธีตอบ
+        if (! isset($params['reason']) && $conversation->getFlowContext('seller_decline') !== []) {
+            $reply['text'] = '⚠️ ยังไม่ได้ปฏิเสธออเดอร์ครับ ถ้าจะพิมพ์เหตุผลเอง กดหรือพิมพ์ "'.ShopDeclineReasons::lineLabel(ShopDeclineReasons::OTHER)."\" ก่อนนะครับ\n\n".$reply['text'];
+        }
+
+        return $reply;
     }
 
     // ╔══════════════════════════════════════════╗
@@ -1873,15 +3151,15 @@ class FreshMarketChannelManager
         $user ??= User::where('line_user_id', $conversation->line_user_id)->first();
         $rider = $user ? Rider::where('user_id', $user->id)->first() : null;
 
-        $registerUrl = $this->riderWebUrl('user.rider.register', '/user/rider/register');
-        $statusUrl = $this->riderWebUrl('user.rider.status', '/user/rider/status');
+        $registerUrl = $this->riderWebUrl('user.rider.register', '/rider/register');
+        $statusUrl = $this->riderWebUrl('user.rider.status', '/rider/status');
 
         if ($rider) {
             $statusLine = match ($rider->status) {
-                'approved' => '✅ บัญชีไรเดอร์ของคุณอนุมัติแล้ว เปิดแอปไทยพร้อมแล้วกด "เริ่มรับงาน" ได้เลยค่ะ',
-                'pending' => '⏳ ใบสมัครไรเดอร์ของคุณอยู่ระหว่างตรวจสอบค่ะ',
-                'rejected' => '⚠️ ใบสมัครไม่ผ่าน'.($rider->rejection_reason ? " ({$rider->rejection_reason})" : '').' แก้ไขข้อมูลแล้วส่งใหม่ได้ค่ะ',
-                'suspended' => '⛔ บัญชีไรเดอร์ถูกระงับชั่วคราว กรุณาติดต่อทีมงานค่ะ',
+                'approved' => '✅ บัญชีไรเดอร์ของคุณอนุมัติแล้ว เปิดแอปไทยพร้อมแล้วกด "เริ่มรับงาน" ได้เลยครับ',
+                'pending' => '⏳ ใบสมัครไรเดอร์ของคุณอยู่ระหว่างตรวจสอบครับ',
+                'rejected' => '⚠️ ใบสมัครไม่ผ่าน'.($rider->rejection_reason ? " ({$rider->rejection_reason})" : '').' แก้ไขข้อมูลแล้วส่งใหม่ได้ครับ',
+                'suspended' => '⛔ บัญชีไรเดอร์ถูกระงับชั่วคราว กรุณาติดต่อทีมงานครับ',
                 default => 'ℹ️ สถานะบัญชีไรเดอร์: '.$rider->status_text,
             };
 
@@ -1895,10 +3173,10 @@ class FreshMarketChannelManager
 
         return [
             'text' => "🏍️ สมัครเป็นไรเดอร์ไทยพร้อม\n\n"
-                ."กรอกข้อมูลและอัปโหลดเอกสาร (บัตรประชาชน, ใบขับขี่, ทะเบียนรถ) ได้ที่ลิงก์นี้ค่ะ\n"
+                ."กรอกข้อมูลและอัปโหลดเอกสาร (บัตรประชาชน, ใบขับขี่, ทะเบียนรถ) ได้ที่ลิงก์นี้ครับ\n"
                 ."👉 {$registerUrl}\n\n"
                 ."หรือสมัครในแอปไทยพร้อม เมนู \"ไรเดอร์\"\n"
-                .'ทีมงานตรวจเอกสารแล้วจะแจ้งผลในแอปค่ะ 🙏',
+                .'ทีมงานตรวจเอกสารแล้วจะแจ้งผลในแอปครับ 🙏',
             'quick_replies' => [
                 ['label' => '🔙 กลับเมนู', 'postback' => 'action=menu&choice=back_to_menu', 'display_text' => 'กลับเมนู'],
             ],
@@ -1930,90 +3208,39 @@ class FreshMarketChannelManager
     // ╚══════════════════════════════════════════╝
 
     /**
-     * Postback: ไรเดอร์กดรับงาน (ตอบด้วย reply เท่านั้น)
+     * Postback: ไรเดอร์กดรับงานจากการ์ด LINE (ปุ่มเก่าที่ยังค้างในแชท)
      *
-     * ผ่าน RiderJobService::accept ตัวเดียวกับแอป → ตรวจสิทธิ์ครบ (อนุมัติ/ระงับ/online/GPS สด/
-     * งานค้าง/ออเดอร์ตัวเอง/วงเงิน COD/offer ของ cascade) + รับงานแบบ race-safe
+     * (2026-10-13) owner ตัดสิน: ไรเดอร์รับงานผ่านแอปเท่านั้น — LINE ไม่รับงานให้แล้ว ไม่แตะงานเลย
+     * ตอบด้วย reply token เท่านั้น (handlePostback → sendReply) — ห้าม push (โควต้า LINE OA 300 ครั้ง/เดือน)
      */
     protected function handleRiderAcceptJobPostback(string $lineUserId, array $params): ?array
     {
-        $jobId = (int) ($params['job_id'] ?? 0);
-
-        if ($jobId <= 0) {
-            return ['text' => '❌ ไม่พบข้อมูลงาน'];
-        }
-
-        $rider = Rider::where('line_user_id', $lineUserId)->first();
-
-        if (! $rider) {
-            return ['text' => '❌ ไม่พบข้อมูลไรเดอร์ กรุณาสมัครไรเดอร์ในแอปไทยพร้อมก่อนค่ะ'];
-        }
-
-        $job = RiderJob::find($jobId);
-
-        if (! $job) {
-            return ['text' => '❌ ไม่พบงานนี้ในระบบ'];
-        }
-
-        try {
-            $job = app(RiderJobService::class)->accept($job, $rider);
-        } catch (RiderJobException $e) {
-            return ['text' => '⚠️ '.$e->getMessage()];
-        } catch (\Throwable $e) {
-            Log::error('FreshMarket: rider accept via LINE failed', [
-                'job_id' => $jobId,
-                'rider_id' => $rider->id,
-                'error' => $e->getMessage(),
-            ]);
-
-            return ['text' => '⚠️ รับงานไม่สำเร็จ กรุณาลองใหม่ในแอปไทยพร้อมค่ะ'];
-        }
-
-        return [
-            'text' => "✅ รับงานสำเร็จ!\n\n"
-                ."📦 งาน: {$job->title}\n"
-                .'📍 รับ: '.mb_substr((string) $job->pickup_address, 0, 60)."\n"
-                .'📦 ส่ง: '.mb_substr((string) $job->delivery_address, 0, 60)."\n"
-                .'💰 รายได้: ฿'.number_format((float) $job->rider_earnings, 2)."\n"
-                .((float) $job->cod_amount > 0 ? '💵 เก็บเงินปลายทาง: ฿'.number_format((float) $job->cod_amount, 2)."\n" : '')
-                ."\n🗺️ เปิดแอปไทยพร้อมเพื่อนำทางและอัปเดตสถานะงานค่ะ",
-        ];
+        return $this->riderAppOnlyReply();
     }
 
     /**
-     * Postback: ไรเดอร์กดปฏิเสธงาน
+     * Postback: ไรเดอร์กดปฏิเสธงานจากการ์ด LINE (ปุ่มเก่าที่ยังค้างในแชท)
+     *
+     * (2026-10-13) ปุ่มงานทั้งหมดอยู่ในแอปแล้ว — ไม่เลื่อนข้อเสนองานจากแชท (ไรเดอร์กดไม่สนใจในแอป หรือปล่อยให้ข้อเสนอหมดเวลาเอง)
      */
     protected function handleRiderRejectJobPostback(string $lineUserId, array $params): ?array
     {
-        $jobId = $params['job_id'] ?? null;
+        return $this->riderAppOnlyReply();
+    }
 
-        if (! $jobId) {
-            return ['text' => '❌ ไม่พบข้อมูลงาน'];
-        }
-
-        $rider = Rider::where('line_user_id', $lineUserId)->first();
-
-        if (! $rider) {
-            return ['text' => '❌ ไม่พบข้อมูลไรเดอร์'];
-        }
-
-        $job = RiderJob::find($jobId);
-
-        if (! $job || $job->status !== 'pending') {
-            return ['text' => 'ℹ️ งานนี้ไม่ได้อยู่ในสถานะรอรับแล้ว'];
-        }
-
-        // Cascade: ตรวจสอบว่าเป็นไรเดอร์ที่กำลังได้รับ offer อยู่
-        if ($job->dispatch_type === 'cascade'
-            && $job->current_offer_rider_id
-            && (int) $job->current_offer_rider_id !== (int) $rider->id) {
-            return ['text' => 'ℹ️ งานนี้ถูกเสนอให้ไรเดอร์คนอื่นแล้ว'];
-        }
-
-        app(RiderDispatchService::class)->handleRiderReject($job, $rider);
+    /**
+     * ข้อความ reply "รับงาน/ทำงานส่งได้ในแอปเท่านั้น" + ลิงก์ดาวน์โหลดแอป (reply เท่านั้น ไม่ใช้ push)
+     *
+     * @return array{text: string}
+     */
+    protected function riderAppOnlyReply(): array
+    {
+        $downloadUrl = url((string) config('rider.app_download_path', '/app/download'));
 
         return [
-            'text' => "ℹ️ ปฏิเสธงาน {$job->job_number} แล้ว\n\nงานจะถูกส่งต่อให้ไรเดอร์คนอื่น",
+            'text' => '🏍️ '.RiderJobException::APP_ONLY_MESSAGE."ครับ\n\n"
+                ."เปิดแอป กด \"เริ่มรับงาน\" แล้วรับงานใกล้คุณได้เลย\n"
+                ."📲 ดาวน์โหลดแอป: {$downloadUrl}",
         ];
     }
 
@@ -2057,7 +3284,7 @@ class FreshMarketChannelManager
         $progress = $conversation->getProgressText();
 
         $title = $ctx['title'] ?? 'สินค้า';
-        $price = number_format($ctx['price'] ?? 0, 0);
+        $price = self::listingMoney($ctx['price'] ?? 0);
         $unit = $ctx['unit'] ?? 'ชิ้น';
         $description = $ctx['description'] ?? '-';
         $imageCount = $ctx['image_count'] ?? 0;
@@ -2098,7 +3325,7 @@ class FreshMarketChannelManager
 
         // ตรวจสอบข้อมูลครบ
         if (empty($ctx['title']) || empty($ctx['price'])) {
-            return ['text' => '⚠️ ข้อมูลไม่ครบค่ะ กรุณาบอกชื่อสินค้าและราคาก่อนนะคะ'];
+            return ['text' => '⚠️ ข้อมูลไม่ครบครับ กรุณาบอกชื่อสินค้าและราคาก่อนนะครับ'];
         }
 
         try {
@@ -2106,13 +3333,19 @@ class FreshMarketChannelManager
             $seller = $this->resolveOrCreateSeller($conversation);
 
             if (! $seller) {
-                return ['text' => '⚠️ ไม่สามารถสร้างร้านค้าได้ กรุณาลองใหม่ค่ะ'];
+                return ['text' => '⚠️ ไม่สามารถสร้างร้านค้าได้ กรุณาลองใหม่ครับ'];
             }
 
             // ร้านยังไม่มีพิกัด → ใช้พิกัดที่ส่งมาตอนลงขายเป็นพิกัดร้าน (ใช้เรียกไรเดอร์)
             if (! $seller->hasPickupLocation() && ! empty($ctx['latitude']) && ! empty($ctx['longitude'])) {
                 $seller->update(['latitude' => $ctx['latitude'], 'longitude' => $ctx['longitude']]);
             }
+
+            // 🛡️ AI ตรวจรูป/สินค้าผิดกฎหมาย (ไม่ผ่าน = FreshMarketException → ตอบเหตุผลให้ผู้ขายด้านล่าง)
+            $this->marketService->assertListingContent($seller, 'line', [
+                'title' => $ctx['title'],
+                'description' => $ctx['description'] ?? '',
+            ], (array) ($ctx['images'] ?? []));
 
             // สร้าง listing ผ่าน service (created_via: คอลัมน์ varchar(10) → 'line')
             $listing = $this->marketService->createListing($seller, [
@@ -2140,9 +3373,22 @@ class FreshMarketChannelManager
             // Reset กลับ idle
             $conversation->resetToIdle();
 
+            // ร้านยังขายไม่ได้ (รอแอดมิน / ถูกระงับ) → บอกสถานะร้าน
+            $statusNote = '';
+            if ($statusMessage = $seller->fresh()?->sellingStatusMessage()) {
+                $statusNote = "\n\n⏳ {$statusMessage}";
+            }
+
+            // 🚪 (2026-12-23) ร้านใหม่เริ่มแบบปิด → บอกเจ้าของ + ปุ่มเปิดร้านในแชท (ตอบกลับฟรี ไม่ใช้ push)
+            $shopNow = $seller->fresh();
+            if ($closedNote = $shopNow?->ownerClosedMessage()) {
+                $statusNote .= "\n\n🚪 {$closedNote}";
+            }
+
             return [
-                'text' => "{$progress}\n\n🎉 ลงขายสินค้าเรียบร้อยแล้วค่ะ!\n\n📦 {$ctx['title']}\n💰 ฿".number_format($ctx['price'], 0)."/{$ctx['unit']}\n\nดูรายการสินค้าของคุณได้ที่ แผงควบคุมผู้ขายค่ะ 😊",
+                'text' => "{$progress}\n\n🎉 ลงขายสินค้าเรียบร้อยแล้วครับ!\n\n📦 {$ctx['title']}\n💰 ฿".self::listingMoney($ctx['price']).'/'.($ctx['unit'] ?? 'ชิ้น')."\n\nดูรายการสินค้าของคุณได้ที่ แผงควบคุมผู้ขายครับ 😊".$statusNote,
                 'quick_replies' => [
+                    ...($shopNow && ! $shopNow->isSwitchedOpen() ? [self::SHOP_OPEN_BUTTON] : []),
                     ['label' => '🏷️ ลงขายเพิ่ม', 'postback' => 'action=sell_more', 'display_text' => 'ลงขาย'],
                     ['label' => '🛒 ซื้อของ', 'postback' => 'action=menu&choice=buy', 'display_text' => 'อยากซื้อ'],
                     ['label' => '🔙 กลับเมนู', 'postback' => 'action=menu&choice=back_to_menu', 'display_text' => 'กลับเมนู'],
@@ -2169,7 +3415,7 @@ class FreshMarketChannelManager
             $conversation->resetToIdle();
 
             return [
-                'text' => '⚠️ เกิดข้อผิดพลาดในการลงขายค่ะ กรุณาลองใหม่นะคะ 🙏',
+                'text' => '⚠️ เกิดข้อผิดพลาดในการลงขายครับ กรุณาลองใหม่นะครับ 🙏',
                 'quick_replies' => [
                     ['label' => '🏷️ ลองใหม่', 'postback' => 'action=sell_more', 'display_text' => 'ลงขาย'],
                     ['label' => '🔙 กลับเมนู', 'postback' => 'action=menu&choice=back_to_menu', 'display_text' => 'กลับเมนู'],
@@ -2269,18 +3515,26 @@ class FreshMarketChannelManager
         $text .= "📦 {$title} x{$quantity} {$unit}\n";
         if ($optionsLabel) {
             $text .= "🔸 ตัวเลือก: {$optionsLabel}\n";
-            $text .= "   (ระบบเลือกให้อัตโนมัติ — อยากเลือกเองสั่งผ่านแอป/เว็บได้ค่ะ)\n";
+            $text .= "   (ระบบเลือกให้อัตโนมัติ — อยากเลือกเองสั่งผ่านแอป/เว็บได้ครับ)\n";
         }
-        $text .= '💰 ฿'.number_format($unitPrice, 0)." x {$quantity} = ฿".number_format($total, 0)."\n";
+        // ยอดในใบสรุปต้องตรงกับยอดที่หักจริงทุกสตางค์
+        $baht = FreshMarketLineService::baht(...);
+        $text .= '💰 '.$baht($unitPrice)." x {$quantity} = ".$baht($total)."\n";
         if ($deliveryFee > 0) {
-            $text .= '🚗 ค่าส่ง: ฿'.number_format($deliveryFee, 0)."\n";
-            $text .= '💵 รวมทั้งหมด: ฿'.number_format($total + $deliveryFee, 0)."\n";
+            $text .= '🚗 ค่าส่ง: '.$baht($deliveryFee)."\n";
+            $text .= '💵 รวมทั้งหมด: '.$baht($total + $deliveryFee)."\n";
         }
         $text .= "📍 {$deliveryLabel}\n";
+        // บอกจุดส่งให้ตรวจก่อนจ่ายเงินเสมอ (ที่อยู่ + ลิงก์แผนที่ของหมุด)
+        if (($ctx['delivery_type'] ?? null) === 'rider' && isset($ctx['buyer_latitude'], $ctx['buyer_longitude'])) {
+            $dropOff = '🏠 ส่งที่: '.($ctx['buyer_address'] ?? 'หมุดที่คุณส่งมา')."\n"
+                .'🗺️ https://maps.google.com/?q='.round((float) $ctx['buyer_latitude'], 6).','.round((float) $ctx['buyer_longitude'], 6)."\n"
+                ."   (จุดส่งไม่ถูก ส่งตำแหน่งใหม่มาได้เลย)\n";
+            $text .= $dropOff;
+        }
         if ($paymentMethod) {
-            $text .= $paymentMethod === 'cod'
-                ? "💳 ชำระเงินสดตอนรับสินค้า\n"
-                : '💳 หักจาก Wallet ฿'.number_format($total + $deliveryFee, 0)." (ระบบถือเงินไว้จนคุณได้รับของ)\n";
+            // 🚫 ไม่มีเก็บเงินปลายทางแล้ว — หัก Wallet เสมอ
+            $text .= '💳 หักจาก Wallet '.$baht($total + $deliveryFee)." (ระบบถือเงินไว้จนคุณได้รับของ)\n";
         }
         $text .= "━━━━━━━━━━━━━━━\n\n";
         $text .= "พิมพ์ \"ยืนยัน\" เพื่อสั่งซื้อ\n";
@@ -2298,9 +3552,10 @@ class FreshMarketChannelManager
             'total' => $total + $deliveryFee,
             'delivery_type_label' => $deliveryLabel,
             'id' => 0,
+            'review_token' => $ctx['review_token'] ?? '',
         ]);
 
-        $result = ['text' => $text];
+        $result = ['text' => $text, 'log_text' => str_replace($dropOff ?? '', '', $text)];
         if ($flex) {
             $result['flex'] = $flex;
             $result['flex_alt_text'] = "สรุปคำสั่งซื้อ: {$title}";
@@ -2310,22 +3565,13 @@ class FreshMarketChannelManager
     }
 
     /**
-     * ไรเดอร์รอบ 2 (state-review F5): สั่งส่งด้วยไรเดอร์ผ่าน LINE ต้องจ่ายก่อนด้วย Wallet (rider.allow_cod = false)
+     * 🚫 (2026-12-17) ไม่มีเก็บเงินปลายทาง — สั่งผ่าน LINE ต้องจ่ายด้วย Wallet ก่อนทุกออเดอร์ (นัดรับ/ส่งด้วยไรเดอร์)
      *
-     * บอกผู้ซื้อตั้งแต่ขั้นสรุป (ก่อนกดยืนยัน) ว่าสั่งไม่ได้เพราะอะไร — null = สั่งได้
+     * บอกผู้ซื้อตั้งแต่ขั้นสรุป (ก่อนกดยืนยัน) ว่ายอดไม่พอ + ลิงก์เติมเงิน — null = สั่งได้
+     * ข้อความนี้เป็นคำตอบ (reply) ของ event ที่ผู้ซื้อพิมพ์มาเท่านั้น ห้ามนำไป push
      */
-    protected function riderPrepaidProblem(FreshMarketConversation $conversation, string $paymentMethod, float $grandTotal, int $quantity): ?string
+    protected function walletPrepaidProblem(FreshMarketConversation $conversation, float $grandTotal): ?string
     {
-        if (app(DeliveryFeeCalculator::class)->boolSetting('rider.allow_cod')) {
-            return null;
-        }
-
-        if ($paymentMethod !== 'wallet') {
-            return "⚠️ ส่งด้วยไรเดอร์ต้องชำระก่อน เงินพักไว้ปลอดภัยจนคุณได้รับของ\n"
-                ."แต่ตอนนี้ตลาดสดยังไม่เปิดชำระผ่าน Wallet\n\n"
-                ."พิมพ์ \"{$quantity} นัดรับ\" เพื่อไปรับเองที่ร้านได้ค่ะ";
-        }
-
         $buyer = $conversation->user_id
             ? User::find($conversation->user_id)
             : User::where('line_user_id', $conversation->line_user_id)->first();
@@ -2335,27 +3581,46 @@ class FreshMarketChannelManager
             return null;
         }
 
-        $balance = round((float) (Wallet::where('user_id', $buyer->id)->value('balance') ?? 0), 2);
+        $balance = round((float) (Wallet::personal()->where('user_id', $buyer->id)->value('balance') ?? 0), 2);
         if ($balance >= $grandTotal) {
             return null;
         }
 
-        return "⚠️ ส่งด้วยไรเดอร์ต้องชำระผ่าน Wallet ก่อน (เงินพักไว้ปลอดภัยจนคุณได้รับของ)\n"
+        return "⚠️ ระบบไม่รับชำระเงินปลายทาง ต้องชำระผ่าน Wallet ก่อน (เงินพักไว้ปลอดภัยจนคุณได้รับของ)\n"
             .'ยอดที่ต้องชำระ ฿'.number_format($grandTotal, 2).' แต่ Wallet คงเหลือ ฿'.number_format($balance, 2)."\n\n"
-            ."เติมเงินเข้า Wallet แล้วพิมพ์จำนวนอีกครั้ง หรือพิมพ์ \"{$quantity} นัดรับ\" เพื่อไปรับเองที่ร้านได้ค่ะ";
+            .'เติมเงินเข้า Wallet แล้วพิมพ์จำนวนอีกครั้งได้ครับ'.$this->walletTopupLinkLine();
     }
 
     /**
-     * สร้าง order จาก context
+     * บรรทัดลิงก์เติมเงิน (LINE ทำลิงก์ให้กดได้เอง) — ไม่มี route = ไม่ใส่
      */
-    protected function createOrderFromContext(FreshMarketConversation $conversation): array
+    protected function walletTopupLinkLine(): string
     {
-        $ctx = $conversation->getFlowContext('order');
+        return \Illuminate\Support\Facades\Route::has('user.wallet.topup')
+            ? "\n💰 เติมเงิน: ".route('user.wallet.topup')
+            : '';
+    }
+
+    /**
+     * สร้าง order จากใบสรุปที่ผู้ซื้อยืนยัน
+     *
+     * @param  string|null  $token  รหัสบนการ์ดที่กด (null = พิมพ์ "ยืนยัน")
+     */
+    protected function createOrderFromContext(FreshMarketConversation $conversation, ?string $token = null): array
+    {
+        $ctx = $this->claimReview($conversation, $token);
+        if ($ctx === null) {
+            $this->dropDeadReview($conversation);
+
+            return $this->staleReviewReply();
+        }
 
         try {
             $listing = FreshMarketListing::find($ctx['listing_id'] ?? 0);
             if (! $listing) {
-                return ['text' => '⚠️ ไม่พบสินค้านี้แล้วค่ะ กรุณาค้นหาใหม่'];
+                $conversation->resetToIdle();
+
+                return ['text' => '⚠️ ไม่พบสินค้านี้แล้วครับ กรุณาค้นหาใหม่'];
             }
 
             $quantity = max(1, min((int) ($ctx['quantity'] ?? 1), 999));
@@ -2367,24 +3632,29 @@ class FreshMarketChannelManager
                 : User::where('line_user_id', $conversation->line_user_id)->first();
 
             if (! $buyer) {
-                return ['text' => '⚠️ กรุณาลงทะเบียนก่อนสั่งซื้อค่ะ'];
+                $conversation->resetToIdle();
+
+                return ['text' => '⚠️ กรุณาลงทะเบียนก่อนสั่งซื้อครับ'];
             }
 
-            $buyerLat = $ctx['buyer_latitude'] ?? $conversation->last_search_latitude;
-            $buyerLng = $ctx['buyer_longitude'] ?? $conversation->last_search_longitude;
+            // จุดส่ง = จุดที่แสดงในใบสรุปเท่านั้น
+            $buyerLat = $ctx['buyer_latitude'] ?? null;
+            $buyerLng = $ctx['buyer_longitude'] ?? null;
 
-            // LINE ยังไม่มีขั้นเลือกวิธีจ่าย → เก็บเงินปลายทาง (ถ้าปิดอยู่ใช้ Wallet)
-            // ส่งด้วยไรเดอร์ + ปิด COD กับไรเดอร์ → service เปลี่ยนค่าเริ่มต้นเป็น Wallet ให้เอง (defaultPaymentFor)
+            // 🚫 (2026-12-17) ไม่มีเก็บเงินปลายทางแล้ว — LINE ไม่มีขั้นเลือกวิธีจ่าย → หัก Wallet เสมอ
+            // หักได้ไม่เกินยอดในใบสรุป — ราคา/ค่าส่งขึ้นหลังจากนั้น = PRICE_CHANGED (ให้ตรวจยอดใหม่ก่อน)
             $order = $this->marketService->createOrder($buyer, $listing, [
                 'quantity' => $quantity,
+                // ตัวเลือกที่แสดงในใบสรุป (null = ใบเก่าก่อนมีข้อมูลนี้ → ระบบเลือกให้)
+                'option_ids' => $ctx['option_ids'] ?? null,
                 'delivery_type' => $deliveryType,
                 'buyer_latitude' => $buyerLat,
                 'buyer_longitude' => $buyerLng,
                 'delivery_address' => $ctx['buyer_address']
                     ?? ($buyerLat && $buyerLng ? 'พิกัดที่ส่งผ่าน LINE ('.round((float) $buyerLat, 5).', '.round((float) $buyerLng, 5).')' : null),
-                'default_payment_method' => 'cod',
+                'default_payment_method' => 'wallet',
                 'channel' => 'line',
-            ]);
+            ], round((float) ($ctx['total_amount'] ?? 0) + (float) ($ctx['delivery_fee'] ?? 0), 2));
 
             $totalAmount = (float) $order->total_amount;
 
@@ -2394,6 +3664,9 @@ class FreshMarketChannelManager
                     'order_id' => $order->id,
                     'order_number' => $order->order_number,
                     'order_status' => 'pending',
+                    // รหัสของใบสรุปที่กลายเป็นออเดอร์นี้ — กด "ยกเลิก" บนการ์ดใบนั้น = ยกเลิกออเดอร์นี้
+                    'placed_token' => $ctx['review_token'] ?? null,
+                    'placed_order_id' => $order->id,
                 ],
             ]);
 
@@ -2418,7 +3691,7 @@ class FreshMarketChannelManager
                 : 'ชำระผ่าน Wallet แล้ว ระบบถือเงินไว้จนคุณได้รับของ';
 
             return [
-                'text' => "✅ สั่งซื้อสำเร็จค่ะ! หมายเลข: {$orderNumber}\n💳 {$payText}\nรอผู้ขายรับออเดอร์นะคะ 😊",
+                'text' => "✅ สั่งซื้อสำเร็จครับ! หมายเลข: {$orderNumber}\n💳 {$payText}\nรอผู้ขายรับออเดอร์นะครับ 😊",
                 'flex' => $flex,
                 'flex_alt_text' => "สั่งซื้อสำเร็จ: {$listing->title}",
                 'quick_replies' => [
@@ -2429,11 +3702,21 @@ class FreshMarketChannelManager
             ];
 
         } catch (FreshMarketException $e) {
+            // ราคา/ค่าส่งขึ้น หรือตัวเลือกหมด/ถูกแก้หลังใบสรุป → ยังไม่สั่ง ยังไม่หักเงิน แสดงใบสรุปใหม่ให้ยืนยันอีกครั้ง
+            $optionChanged = in_array($e->errorCode(), ['OPTION_UNAVAILABLE', 'INVALID_OPTION', 'OPTION_REQUIRED', 'OPTION_LIMIT'], true);
+            if ($optionChanged || $e->errorCode() === 'PRICE_CHANGED') {
+                $conversation->transitionTo(FreshMarketConversation::STATE_ORDER_QUANTITY);
+                $review = $this->handleOrderQuantity_Text($conversation, $quantity.($deliveryType === 'rider' ? ' ส่ง' : ' นัดรับ'), []);
+                $review['text'] = '⚠️ '.($optionChanged ? 'ตัวเลือกของสินค้านี้' : 'ราคาหรือค่าส่ง')."เปลี่ยนหลังจากใบสรุปก่อนหน้า ยังไม่ได้สั่งและยังไม่หักเงินครับ กรุณาตรวจใบใหม่\n\n".($review['text'] ?? '');
+
+                return $review;
+            }
+
             // ข้อผิดพลาดที่ผู้ซื้อต้องรู้ (ของหมด / ซื้อของร้านตัวเอง / เงินไม่พอ / นอกพื้นที่ส่ง)
             $conversation->resetToIdle();
 
             $hint = $e->errorCode() === 'INSUFFICIENT_BALANCE'
-                ? "\n\nเติมเงินเข้า Wallet แล้วสั่งใหม่ หรือเลือกนัดรับเองที่ร้านได้ค่ะ"
+                ? "\n\nเติมเงินเข้า Wallet แล้วสั่งใหม่ได้ครับ".$this->walletTopupLinkLine()
                 : '';
 
             return [
@@ -2455,7 +3738,7 @@ class FreshMarketChannelManager
             $conversation->resetToIdle();
 
             return [
-                'text' => '⚠️ ขอโทษค่ะ ไม่สามารถสร้างคำสั่งซื้อได้ กรุณาลองใหม่นะคะ 🙏',
+                'text' => '⚠️ ขอโทษครับ ไม่สามารถสร้างคำสั่งซื้อได้ กรุณาลองใหม่นะครับ 🙏',
                 'quick_replies' => [
                     ['label' => '🛒 ลองใหม่', 'postback' => 'action=menu&choice=buy', 'display_text' => 'อยากซื้อ'],
                     ['label' => '🔙 กลับเมนู', 'postback' => 'action=menu&choice=back_to_menu', 'display_text' => 'กลับเมนู'],
@@ -2473,14 +3756,19 @@ class FreshMarketChannelManager
      */
     protected function searchNearbyAndRespond(FreshMarketConversation $conversation, float $lat, float $lng, array $filters = []): array
     {
+        // หาของไว้ก่อนส่งตำแหน่ง → ค้นของนั้นใกล้บ้านต่อให้เลย
+        if ($filters === [] && ($want = $this->takePendingWant($conversation))) {
+            return $this->marketSearchReply($conversation, $want, ['lat' => $lat, 'lng' => $lng]);
+        }
+
         $listings = $this->marketService->searchListings($lat, $lng, null, $filters);
 
         if ($listings->isEmpty()) {
             $radius = $this->settings->default_search_radius_km;
-            $conversation->transitionTo(FreshMarketConversation::STATE_SEARCH_BROWSING);
+            $conversation->startFlow(FreshMarketConversation::STATE_SEARCH_BROWSING);
 
             return [
-                'text' => "📍 ได้รับตำแหน่งแล้วค่ะ\n\nยังไม่มีสินค้าในรัศมี {$radius} กม. ค่ะ 😅\nลองบอกพี่ตลาดว่าอยากได้อะไร จะช่วยหาให้ค่ะ!",
+                'text' => "📍 ได้รับตำแหน่งแล้วครับ\n\nยังไม่มีสินค้าในรัศมี {$radius} กม. ครับ 😅\nลองบอกพี่ตลาดว่าอยากได้อะไร จะช่วยหาให้ครับ!",
             ];
         }
 
@@ -2495,12 +3783,13 @@ class FreshMarketChannelManager
                 'image' => $listing->primary_image,
                 'distance' => number_format($listing->distance_km ?? 0, 1),
                 'shop_name' => $listing->seller?->shop_name ?? 'ร้านค้า',
+                'can_order' => $listing->seller?->acceptsOrders() ?? false,
             ];
         })->toArray();
 
         $flexCarousel = $this->lineService->buildListingsCarousel($listingData);
 
-        $conversation->transitionTo(FreshMarketConversation::STATE_SEARCH_BROWSING, [
+        $conversation->startFlow(FreshMarketConversation::STATE_SEARCH_BROWSING, [
             'search' => [
                 'latitude' => $lat,
                 'longitude' => $lng,
@@ -2510,7 +3799,7 @@ class FreshMarketChannelManager
         ]);
 
         return [
-            'text' => "📍 สินค้าใกล้คุณ ({$listings->count()} รายการ)\n\nกด \"สั่งซื้อ\" เพื่อสั่งซื้อได้เลยค่ะ",
+            'text' => "📍 สินค้าใกล้คุณ ({$listings->count()} รายการ)\n\nกด \"สั่งซื้อ\" เพื่อสั่งซื้อได้เลยครับ",
             'flex' => $flexCarousel,
             'flex_alt_text' => "สินค้าใกล้ตัว {$listings->count()} รายการ",
         ];
@@ -2532,16 +3821,21 @@ class FreshMarketChannelManager
         $state = $conversation->conversation_state;
         $conversation->resetToIdle();
 
+        // เลิกติดตามในแชทเฉย ๆ — ออเดอร์จ่ายเงินแล้วไม่มีวัน "หมดเวลา" (เดิมบอกว่าหมดเวลาแล้วชวนสั่งใหม่ ทั้งที่ร้านกำลังทำอยู่)
+        // ค้นหาของค้างไว้ก็เหมือนกัน: ไม่มีอะไรหาย ตอบข้อความใหม่ของลูกค้าไปเลย ไม่ต้องให้พิมพ์ซ้ำ
+        if ($state === FreshMarketConversation::STATE_ORDER_TRACKING || str_starts_with($state, 'search_')) {
+            return null;
+        }
+
         $flowName = match (true) {
             str_starts_with($state, 'seller_') => 'การยืนยันตัวตน',
             str_starts_with($state, 'listing_') => 'การลงขายสินค้า',
-            str_starts_with($state, 'search_') => 'การค้นหาสินค้า',
             str_starts_with($state, 'order_') => 'การสั่งซื้อ',
             default => 'รายการ',
         };
 
         return [
-            'text' => "⏰ {$flowName}หมดเวลาแล้วค่ะ (ไม่มีการตอบกลับนาน)\n\nเริ่มใหม่ได้เลยนะคะ 😊",
+            'text' => "⏰ {$flowName}หมดเวลาแล้วครับ (ไม่มีการตอบกลับนาน)\n\nเริ่มใหม่ได้เลยนะครับ 😊",
             'quick_replies' => [
                 ['label' => '🛒 ซื้อของ', 'postback' => 'action=menu&choice=buy', 'display_text' => 'อยากซื้อ'],
                 ['label' => '🏷️ ลงขาย', 'postback' => 'action=menu&choice=sell', 'display_text' => 'ลงขาย'],
@@ -2555,7 +3849,12 @@ class FreshMarketChannelManager
      */
     protected function detectCommand(string $message): ?string
     {
-        $message = mb_strtolower(trim($message));
+        // ตัดอีโมจิ/สัญลักษณ์หัว-ท้ายก่อนเทียบ: ป้ายปุ่มอย่าง "🛒 ซื้อของ" ที่ลูกค้ากดจะกลับมาเป็นข้อความทั้งป้าย
+        // (กฎ LINE "ป้ายปุ่ม = อินพุตจริง") เดิมเทียบทั้งสตริงเลยไม่ตรงคำสั่ง "ซื้อของ"
+        $message = $this->normalizeCommandText($message);
+        if ($message === '') {
+            return null;
+        }
 
         // ใช้ exact match เพื่อป้องกัน false positive
         // เช่น ผู้ใช้พิมพ์ "ผมไม่ได้จะซื้อ" จะไม่ trigger คำสั่ง "ซื้อ"
@@ -2577,6 +3876,9 @@ class FreshMarketChannelManager
             'ออเดอร์' => 'my_orders',
             'คำสั่งซื้อ' => 'my_orders',
             'ดูออเดอร์' => 'my_orders',
+            'สถานะ' => 'track_order',
+            'เช็คสถานะ' => 'track_order',
+            'สถานะออเดอร์' => 'track_order',
             'ออเดอร์ร้าน' => 'seller_orders',
             'ออเดอร์ขาย' => 'seller_orders',
             'จัดการออเดอร์' => 'seller_orders',
@@ -2587,7 +3889,22 @@ class FreshMarketChannelManager
             'หวัดดี' => 'greeting',
             'สวัสดีค่ะ' => 'greeting',
             'สวัสดีครับ' => 'greeting',
+            // เมนูช่วยเหลือบอกให้พิมพ์ "คุยกับ AI" ได้ แต่เดิมไม่มีคำสั่งนี้ → พิมพ์ตามแล้วได้เมนูเดิมวนกลับมา
+            'คุยกับ ai' => 'chat_ai',
+            'คุยกับai' => 'chat_ai',
+            'คุยกับเอไอ' => 'chat_ai',
+            'ถาม ai' => 'chat_ai',
+            'ถามai' => 'chat_ai',
+            'คุยกับพี่ตลาด' => 'chat_ai',
+            'ถามพี่ตลาด' => 'chat_ai',
         ];
+
+        // ชื่อบอทที่แอดมินตั้งเอง (bot_name) ก็ต้องเรียกได้เหมือนกัน
+        $botName = $this->normalizeCommandText((string) ($this->settings->bot_name ?? ''));
+        if ($botName !== '') {
+            $exactCommands['คุยกับ'.$botName] = 'chat_ai';
+            $exactCommands['ถาม'.$botName] = 'chat_ai';
+        }
 
         // exact match ก่อน (เร็วและแม่นยำ)
         if (isset($exactCommands[$message])) {
@@ -2595,6 +3912,53 @@ class FreshMarketChannelManager
         }
 
         return null;
+    }
+
+    /**
+     * ทำข้อความให้พร้อมเทียบคำสั่ง: ตัวพิมพ์เล็ก + ตัดอีโมจิ/สัญลักษณ์/วรรคตอนหัว-ท้าย + ยุบช่องว่างซ้ำ
+     *
+     * ⚠️ ภาษาไทย: ท้ายคำห้ามตัด "สระ/วรรณยุกต์" (\p{M}) ไม่งั้น "เมนู" จะเหลือ "เมน"
+     *    จึงลบตัวเลือกรูปอีโมจิ (U+FE0F) กับตัวเชื่อม (U+200D) ออกก่อน เพราะสองตัวนี้ก็เป็น \p{M}/\p{Cf}
+     *    ที่จะบังไม่ให้ตัดอีโมจิท้ายข้อความออกได้
+     */
+    protected function normalizeCommandText(string $message): string
+    {
+        $text = mb_strtolower(trim($message));
+
+        $steps = [
+            '/[\x{FE0F}\x{200B}\x{200C}\x{200D}]/u' => '',
+            '/^[^\p{L}\p{N}]+/u' => '',
+            '/[^\p{L}\p{M}\p{N}]+$/u' => '',
+            '/\s+/u' => ' ',
+        ];
+
+        foreach ($steps as $pattern => $replacement) {
+            $out = preg_replace($pattern, $replacement, $text);
+            if (! is_string($out)) {
+                // UTF-8 เพี้ยน → ใช้เท่าที่ทำได้ (อย่าทำข้อความหาย)
+                break;
+            }
+            $text = $out;
+        }
+
+        return trim($text);
+    }
+
+    /**
+     * คำตอบสั้น ๆ ที่ตัดคำลงท้ายสุภาพออกแล้ว: "ยืนยันค่ะ" → "ยืนยัน", "ยกเลิกเลยครับ" → "ยกเลิก", "ใช่ๆ" → "ใช่"
+     *
+     * ลงท้ายด้วยเครื่องหมายคำถาม = ถาม ไม่ใช่ตอบ ("ยืนยัน?") → คืนข้อความเดิม จะได้ไม่ตรงกับคำสั่งไหน (ห้ามสั่งซื้อ/ยกเลิก/คืนเงิน)
+     */
+    protected function plainAnswer(string $message): string
+    {
+        if (preg_match('/[?？❓❔⁉⁈][^\p{L}\p{N}]*$/u', $message)) {
+            return mb_strtolower(trim($message));
+        }
+
+        $text = $this->normalizeCommandText($message);
+        $plain = preg_replace('/'.self::POLITE_ENDINGS.'$/u', '', $text);
+
+        return is_string($plain) && trim($plain) !== '' ? trim($plain) : $text;
     }
 
     /**
@@ -2610,6 +3974,13 @@ class FreshMarketChannelManager
 
                 return $this->buildGreetingWithButtons($conversation);
 
+            case 'chat_ai':
+                // พิมพ์ "คุยกับ AI" → เข้าโหมดคุยกับ AI (เท่ากับกดปุ่ม 💬 ในเมนู)
+                // โหมดนี้ทำงานในสถานะ idle เท่านั้น จึงต้องพากลับ idle ก่อน (เช่นพิมพ์มาจากหน้าผลค้นหา)
+                $conversation->transitionTo('idle');
+
+                return $this->enterAIChatMode($conversation);
+
             case 'rider':
                 // สมัครไรเดอร์ = ส่งลิงก์หน้าสมัครบนเว็บ/แอป (ไม่สร้าง Rider ครึ่งๆ กลางๆ ในแชท)
                 return $this->buildRiderSignupReply($conversation);
@@ -2623,17 +3994,17 @@ class FreshMarketChannelManager
 
                 if (! $seller) {
                     return [
-                        'text' => "🏷️ ลงขายสินค้า\n\nกรุณาสมัครเป็นผู้ขายที่หน้าเว็บก่อนนะคะ\n".url('/taladsod/register-seller'),
+                        'text' => "🏷️ ลงขายสินค้า\n\nกรุณาสมัครเป็นผู้ขายที่หน้าเว็บก่อนนะครับ\n".url('/taladsod/register-seller'),
                     ];
                 }
 
                 if (! $seller->is_active || $seller->is_suspended) {
-                    return ['text' => '⛔ ร้านของคุณถูกระงับชั่วคราว กรุณาติดต่อทีมงานค่ะ'];
+                    return ['text' => '⛔ ร้านของคุณถูกระงับชั่วคราว กรุณาติดต่อทีมงานครับ'];
                 }
 
                 if ($seller->phone_verified_at) {
                     // ยืนยันแล้ว → ไปลงขายเลย
-                    $conversation->transitionTo(FreshMarketConversation::STATE_LISTING_PHOTOS, [
+                    $conversation->startFlow(FreshMarketConversation::STATE_LISTING_PHOTOS, [
                         'listing' => [
                             'images' => [],
                             'image_count' => 0,
@@ -2644,32 +4015,37 @@ class FreshMarketChannelManager
                     $progress = $conversation->getProgressText();
 
                     return [
-                        'text' => "🏷️ ลงขายสินค้า\n\n{$progress}\n\n📸 ส่งรูปสินค้ามาเลยค่ะ (ได้สูงสุด 5 รูป)\n\nพิมพ์ \"ยกเลิก\" ถ้าต้องการเริ่มใหม่",
+                        'text' => "🏷️ ลงขายสินค้า\n\n{$progress}\n\n📸 ส่งรูปสินค้ามาเลยครับ (ได้สูงสุด 5 รูป)\n\nพิมพ์ \"ยกเลิก\" ถ้าต้องการเริ่มใหม่",
                     ];
                 }
 
                 // ยังไม่ verify → ต้อง OTP ก่อน
-                $conversation->transitionTo(FreshMarketConversation::STATE_SELLER_PHONE);
+                $conversation->startFlow(FreshMarketConversation::STATE_SELLER_PHONE);
 
                 return [
-                    'text' => "🏷️ ลงขายสินค้า\n\n📱 ก่อนเริ่มลงขาย กรุณายืนยันเบอร์โทรศัพท์ค่ะ\n\nพิมพ์เบอร์โทรมาเลยค่ะ เช่น 0812345678\n\nพิมพ์ \"ยกเลิก\" ถ้าต้องการเริ่มใหม่",
+                    'text' => "🏷️ ลงขายสินค้า\n\n📱 ก่อนเริ่มลงขาย กรุณายืนยันเบอร์โทรศัพท์ครับ\n\nพิมพ์เบอร์โทรมาเลยครับ เช่น 0812345678\n\nพิมพ์ \"ยกเลิก\" ถ้าต้องการเริ่มใหม่",
                 ];
 
             case 'buy':
             case 'search':
-                $conversation->transitionTo(FreshMarketConversation::STATE_SEARCH_LOCATION, [
+                // เริ่มหาของรอบใหม่ → ลืมของที่หาค้างไว้ ไม่งั้นส่งตำแหน่งแล้วได้แต่ของเดิม
+                $conversation->clearFlowContext('want');
+                $conversation->startFlow(FreshMarketConversation::STATE_SEARCH_LOCATION, [
                     'search' => ['started_at' => now()->toIso8601String()],
                 ]);
 
                 $progress = $conversation->getProgressText();
 
                 return [
-                    'text' => "🛒 ค้นหาสินค้า\n\n{$progress}\n\n📍 ส่งตำแหน่งมาให้พี่ตลาดเลยค่ะ\nจะได้หาของใกล้บ้านให้นะคะ\n\nกดปุ่ม \"+\" → \"ส่งตำแหน่ง\" ใน LINE",
+                    'text' => "🛒 ค้นหาสินค้า\n\n{$progress}\n\n📍 ส่งตำแหน่งมาให้พี่ตลาดเลยครับ\nจะได้หาของใกล้บ้านให้นะครับ\n\nกดปุ่ม \"+\" → \"ส่งตำแหน่ง\" ใน LINE",
                 ];
+
+            case 'track_order':
+                return $this->handleTrackOrderPostback($lineUserId, [], $conversation);
 
             case 'my_orders':
                 $myOrdersReply = [
-                    'text' => "📦 ออเดอร์ของคุณ\n\nดูออเดอร์ทั้งหมดได้ที่:\n".url('/taladsod/orders')."\n\nหรือบอกเลขออเดอร์มาได้ค่ะ",
+                    'text' => "📦 ออเดอร์ของคุณ\n\nดูออเดอร์ทั้งหมดได้ที่:\n".url('/taladsod/orders')."\n\nหรือบอกเลขออเดอร์มาได้ครับ",
                 ];
 
                 // เป็นเจ้าของร้าน → เพิ่มปุ่มดูออเดอร์ร้าน
@@ -2684,7 +4060,7 @@ class FreshMarketChannelManager
 
             case 'help':
                 return [
-                    'text' => "📋 วิธีใช้งาน\n\nกดปุ่มด้านล่างเพื่อเลือกสิ่งที่ต้องการได้เลยค่ะ\n\nหรือพิมพ์ข้อความเหล่านี้ก็ได้:\n🛒 \"ซื้อของ\" — ค้นหาสินค้าใกล้ตัว\n🏷️ \"ลงขาย\" — ลงขายสินค้า\n📦 \"ออเดอร์\" — ดูคำสั่งซื้อ\n💬 \"คุยกับ AI\" — ถามพี่ตลาด\n❌ \"ยกเลิก\" — ยกเลิกสิ่งที่ทำอยู่\n🔙 \"กลับเมนู\" — กลับหน้าหลัก",
+                    'text' => "📋 วิธีใช้งาน\n\nกดปุ่มด้านล่างเพื่อเลือกสิ่งที่ต้องการได้เลยครับ\n\nหรือพิมพ์ข้อความเหล่านี้ก็ได้:\n🛒 \"ซื้อของ\" — ค้นหาสินค้าใกล้ตัว\n🏷️ \"ลงขาย\" — ลงขายสินค้า\n📦 \"ออเดอร์\" — ดูคำสั่งซื้อ\n💬 \"คุยกับ AI\" — ถามพี่ตลาด\n❌ \"ยกเลิก\" — ยกเลิกสิ่งที่ทำอยู่\n🔙 \"กลับเมนู\" — กลับหน้าหลัก",
                     'quick_replies' => [
                         ['label' => '🛒 ซื้อของ', 'postback' => 'action=menu&choice=buy', 'display_text' => 'อยากซื้อ'],
                         ['label' => '🏷️ ลงขาย', 'postback' => 'action=menu&choice=sell', 'display_text' => 'ลงขาย'],
@@ -2706,9 +4082,7 @@ class FreshMarketChannelManager
      */
     protected function isCancel(string $message): bool
     {
-        $msg = mb_strtolower(trim($message));
-
-        return in_array($msg, ['ยกเลิก', 'cancel', 'เริ่มใหม่', 'reset', 'หยุด']);
+        return in_array($this->plainAnswer($message), ['ยกเลิก', 'cancel', 'เริ่มใหม่', 'reset', 'หยุด'], true);
     }
 
     /**
@@ -2728,33 +4102,37 @@ class FreshMarketChannelManager
         };
 
         $guidance = match ($state) {
-            'seller_phone' => "📱 ตอนนี้รอเบอร์โทรค่ะ (ได้รับ{$inputLabel}มาค่ะ)\n\n• พิมพ์เบอร์โทร 10 หลัก\n• เช่น 0812345678",
-            'seller_otp' => "🔑 ตอนนี้รอรหัส OTP ค่ะ\n\n• พิมพ์รหัส 6 หลักที่ได้รับทาง SMS\n• พิมพ์ \"ส่งใหม่\" ถ้าไม่ได้รับ",
-            'listing_photos' => "📸 ตอนนี้รอรูปสินค้าค่ะ (ได้รับ{$inputLabel}มาค่ะ)\n\n• ส่ง \"รูปภาพ\" มาให้พี่ตลาดค่ะ\n• พิมพ์ \"เสร็จ\" เมื่อส่งรูปครบ",
-            'listing_details' => "📝 ตอนนี้รอข้อมูลสินค้าค่ะ (ได้รับ{$inputLabel}มาค่ะ)\n\n• พิมพ์ชื่อสินค้า ราคา หน่วย\n• เช่น \"ผักบุ้ง 25 บาท/กำ\"",
-            'listing_location' => "📍 ตอนนี้รอพิกัดร้านค่ะ\n\n• กดปุ่ม \"+\" ด้านล่าง → \"ส่งตำแหน่ง\"\n• หรือพิมพ์ \"ข้าม\" ใช้พิกัดเดิม",
-            'listing_review' => "ได้รับ{$inputLabel}ค่ะ แต่ตอนนี้รอยืนยันการลงขายค่ะ",
-            'order_quantity' => "ได้รับ{$inputLabel}ค่ะ แต่ตอนนี้รอจำนวนสินค้าค่ะ\n\nเช่น \"3 กก. นัดรับ\" หรือ \"2 ถุง ส่งให้\"",
-            'order_review' => "ได้รับ{$inputLabel}ค่ะ แต่ตอนนี้รอยืนยันคำสั่งซื้อค่ะ",
-            'order_tracking' => "ได้รับ{$inputLabel}ค่ะ แต่ตอนนี้กำลังติดตามออเดอร์ค่ะ\n\nพิมพ์ \"สถานะ\" เพื่อเช็คสถานะล่าสุด",
-            'search_location' => "ได้รับ{$inputLabel}ค่ะ แต่ตอนนี้รอตำแหน่งค่ะ\n\n• กดปุ่ม \"+\" ด้านล่าง → \"ส่งตำแหน่ง\"\nเพื่อค้นหาสินค้าใกล้ตัวค่ะ",
-            'search_browsing' => "ได้รับ{$inputLabel}ค่ะ แต่ตอนนี้กำลังดูรายการสินค้าค่ะ\n\nพิมพ์ชื่อสินค้าเพื่อค้นหา หรือส่งตำแหน่งมาใหม่ค่ะ",
-            'rider_register' => "ได้รับ{$inputLabel}ค่ะ แต่ตอนนี้รอเลือกประเภทไรเดอร์ค่ะ\n\nพิมพ์ 1 (ส่งของ), 2 (บริการ) หรือ 3 (ทั้งสอง) ค่ะ",
-            'rider_category' => "ได้รับ{$inputLabel}ค่ะ แต่ตอนนี้รอเลือกหมวดหมู่งานค่ะ\n\nพิมพ์ 1 (ตลาดสด), 2 (อาหาร), 3 (เอกสาร) หรือ 4 (ทั่วไป) ค่ะ",
-            default => 'ขอโทษค่ะ พี่ตลาดไม่เข้าใจค่ะ 🤔',
+            'seller_phone' => "📱 ตอนนี้รอเบอร์โทรครับ (ได้รับ{$inputLabel}มาครับ)\n\n• พิมพ์เบอร์โทร 10 หลัก\n• เช่น 0812345678",
+            'seller_otp' => "🔑 ตอนนี้รอรหัส OTP ครับ\n\n• พิมพ์รหัส 6 หลักที่ได้รับทาง SMS\n• พิมพ์ \"ส่งใหม่\" ถ้าไม่ได้รับ",
+            'listing_photos' => "📸 ตอนนี้รอรูปสินค้าครับ (ได้รับ{$inputLabel}มาครับ)\n\n• ส่ง \"รูปภาพ\" มาให้พี่ตลาดครับ\n• พิมพ์ \"เสร็จ\" เมื่อส่งรูปครบ",
+            'listing_details' => "📝 ตอนนี้รอข้อมูลสินค้าครับ (ได้รับ{$inputLabel}มาครับ)\n\n• พิมพ์ชื่อสินค้า ราคา หน่วย\n• เช่น \"ผักบุ้ง 25 บาท/กำ\"",
+            'listing_location' => "📍 ตอนนี้รอพิกัดร้านครับ\n\n• กดปุ่ม \"+\" ด้านล่าง → \"ส่งตำแหน่ง\"\n• หรือพิมพ์ \"ข้าม\" ใช้พิกัดเดิม",
+            'listing_review' => "ได้รับ{$inputLabel}ครับ แต่ตอนนี้รอยืนยันการลงขายครับ",
+            'order_quantity' => "ได้รับ{$inputLabel}ครับ แต่ตอนนี้รอจำนวนสินค้าครับ\n\nเช่น \"3 กก. นัดรับ\" หรือ \"2 ถุง ส่งให้\"",
+            'order_review' => "ได้รับ{$inputLabel}ครับ แต่ตอนนี้รอยืนยันคำสั่งซื้อครับ"
+                .($inputType === 'location' ? "\n\nใบนี้เป็นแบบนัดรับเอง ถ้าต้องการให้ส่ง กด \"แก้ไข\" แล้วพิมพ์จำนวนพร้อมคำว่า \"ส่ง\"" : ''),
+            'order_tracking' => "ได้รับ{$inputLabel}ครับ แต่ตอนนี้กำลังติดตามออเดอร์ครับ\n\nพิมพ์ \"สถานะ\" เพื่อเช็คสถานะล่าสุด",
+            'search_location' => "ได้รับ{$inputLabel}ครับ แต่ตอนนี้รอตำแหน่งครับ\n\n• กดปุ่ม \"+\" ด้านล่าง → \"ส่งตำแหน่ง\"\nเพื่อค้นหาสินค้าใกล้ตัวครับ",
+            'search_browsing' => "ได้รับ{$inputLabel}ครับ แต่ตอนนี้กำลังดูรายการสินค้าครับ\n\nพิมพ์ชื่อสินค้าเพื่อค้นหา หรือส่งตำแหน่งมาใหม่ครับ",
+            'rider_register' => "ได้รับ{$inputLabel}ครับ แต่ตอนนี้รอเลือกประเภทไรเดอร์ครับ\n\nพิมพ์ 1 (ส่งของ), 2 (บริการ) หรือ 3 (ทั้งสอง) ครับ",
+            'rider_category' => "ได้รับ{$inputLabel}ครับ แต่ตอนนี้รอเลือกหมวดหมู่งานครับ\n\nพิมพ์ 1 (ตลาดไทยพร้อม), 2 (อาหาร), 3 (เอกสาร) หรือ 4 (ทั่วไป) ครับ",
+            default => 'ขอโทษครับ พี่ตลาดไม่เข้าใจครับ 🤔',
         };
 
-        // Quick replies ตาม state เพื่อช่วยนำทาง
+        // ปุ่มของใบสรุปต้องมีรหัสใบเดียวกับการ์ด
+        $review = '&r='.urlencode((string) ($conversation->getFlowContext('order')['review_token'] ?? ''));
+
+        // Quick replies ตาม state เพื่อช่วยนำทาง (ปุ่ม "ยกเลิก" ส่งเป็นข้อความ = ยกเลิกขั้นตอนจริง ไม่ใช่แค่เปิดเมนู)
         $quickReplies = match ($state) {
             'listing_review' => [
                 ['label' => '✅ ยืนยัน', 'postback' => 'action=confirm_listing', 'display_text' => 'ยืนยัน'],
                 ['label' => '✏️ แก้ไข', 'postback' => 'action=edit_listing', 'display_text' => 'แก้ไข'],
-                ['label' => '❌ ยกเลิก', 'postback' => 'action=menu&choice=back_to_menu', 'display_text' => 'ยกเลิก'],
+                ['label' => '❌ ยกเลิก', 'text' => 'ยกเลิก'],
             ],
             'order_review' => [
-                ['label' => '✅ ยืนยัน', 'postback' => 'action=confirm_order', 'display_text' => 'ยืนยัน'],
+                ['label' => '✅ ยืนยัน', 'postback' => 'action=confirm_order'.$review, 'display_text' => 'ยืนยัน'],
                 ['label' => '✏️ แก้ไข', 'postback' => 'action=edit_order', 'display_text' => 'แก้ไข'],
-                ['label' => '❌ ยกเลิก', 'postback' => 'action=cancel_order', 'display_text' => 'ยกเลิก'],
+                ['label' => '❌ ยกเลิก', 'postback' => 'action=cancel_order'.$review, 'display_text' => 'ยกเลิก'],
             ],
             'order_tracking' => [
                 ['label' => '📦 เช็คสถานะ', 'postback' => 'action=track_order', 'display_text' => 'สถานะ'],
@@ -2770,16 +4148,16 @@ class FreshMarketChannelManager
                 ['label' => '🚚 ส่งของ', 'postback' => 'action=menu&choice=rider_type_delivery', 'display_text' => '1'],
                 ['label' => '🔧 บริการ', 'postback' => 'action=menu&choice=rider_type_service', 'display_text' => '2'],
                 ['label' => '🚚🔧 ทั้งสอง', 'postback' => 'action=menu&choice=rider_type_both', 'display_text' => '3'],
-                ['label' => '❌ ยกเลิก', 'postback' => 'action=menu&choice=back_to_menu', 'display_text' => 'ยกเลิก'],
+                ['label' => '❌ ยกเลิก', 'text' => 'ยกเลิก'],
             ],
             'rider_category' => [
-                ['label' => '🥬 ตลาดสด', 'postback' => 'action=menu&choice=rider_cat_fresh', 'display_text' => '1'],
+                ['label' => '🥬 ตลาดไทยพร้อม', 'postback' => 'action=menu&choice=rider_cat_fresh', 'display_text' => '1'],
                 ['label' => '🍜 อาหาร', 'postback' => 'action=menu&choice=rider_cat_food', 'display_text' => '2'],
                 ['label' => '📄 เอกสาร', 'postback' => 'action=menu&choice=rider_cat_doc', 'display_text' => '3'],
                 ['label' => '📦 ทั่วไป', 'postback' => 'action=menu&choice=rider_cat_all', 'display_text' => '4'],
             ],
             default => [
-                ['label' => '❌ ยกเลิก', 'postback' => 'action=menu&choice=back_to_menu', 'display_text' => 'ยกเลิก'],
+                ['label' => '❌ ยกเลิก', 'text' => 'ยกเลิก'],
             ],
         };
 
@@ -2802,6 +4180,7 @@ class FreshMarketChannelManager
     {
         // ลอง parse ด้วย regex ก่อน (เร็วกว่า AI)
         $quantity = null;
+        // ไม่ได้บอกวิธีรับ = ใช้ที่เลือกไว้แล้ว (เช่นส่งตำแหน่งจัดส่งมาก่อน แล้วตอบแค่จำนวน)
         $deliveryType = null;
 
         // หาตัวเลข
@@ -2820,7 +4199,7 @@ class FreshMarketChannelManager
         if ($quantity && $quantity > 0) {
             return [
                 'quantity' => $quantity,
-                'delivery_type' => $deliveryType ?? 'pickup',
+                'delivery_type' => $deliveryType ?? $orderCtx['delivery_type'] ?? 'pickup',
             ];
         }
 
@@ -2840,14 +4219,14 @@ class FreshMarketChannelManager
         $referral = FreshMarketReferral::claim($token, $lineUserId, $user);
 
         if (! $referral) {
-            return ['text' => 'ลิงก์แนะนำนี้หมดอายุหรือไม่ถูกต้องค่ะ'];
+            return ['text' => 'ลิงก์แนะนำนี้หมดอายุหรือไม่ถูกต้องครับ'];
         }
 
         $referrerSeller = $referral->referrerSeller;
         $referrerName = $referrerSeller?->shop_name ?? 'เพื่อน';
 
         return [
-            'text' => "🎉 ยินดีต้อนรับค่ะ!\n\nคุณได้รับคำแนะนำจาก \"{$referrerName}\"\n\n{$this->settings->welcome_message}",
+            'text' => "🎉 ยินดีต้อนรับครับ!\n\nคุณได้รับคำแนะนำจาก \"{$referrerName}\"\n\n".MaleVoice::guard((string) $this->settings->welcome_message),
         ];
     }
 
@@ -2923,7 +4302,7 @@ class FreshMarketChannelManager
             if (! empty($result['flex'])) {
                 $messages[] = [
                     'type' => 'flex',
-                    'altText' => $result['flex_alt_text'] ?? 'ตลาดสดไทยพร๊อม',
+                    'altText' => $result['flex_alt_text'] ?? 'ตลาดไทยพร้อม',
                     'contents' => $result['flex'],
                 ];
                 $lastIndex = count($messages) - 1;
@@ -2937,18 +4316,50 @@ class FreshMarketChannelManager
                 }
             }
 
-            if (! empty($messages)) {
+            if (empty($messages)) {
+                return;
+            }
+
+            if ($this->lineService->replyMessage($replyToken, $messages)) {
+                return;
+            }
+
+            // replyMessage คืน false (ไม่ throw) เมื่อส่งไม่สำเร็จ — เดิมไม่ได้ดูค่าที่คืนมา ลูกค้าจึงไม่ได้อะไรเลย
+            // reply ฟรีไม่จำกัด จึงลองซ้ำได้ (ไม่ใช้ push ที่มีโควตา) ตามกฎ LINE_MESSAGING_RULES:
+            //   - โทเคนตาย (Invalid reply token) → ส่งซ้ำไม่ได้ จบ
+            //   - 400 อื่น = ข้อความผิดรูปแบบ (ปุ่ม/flex) → ส่งใหม่เป็นข้อความล้วน
+            //   - 5xx / ต่อ LINE ไม่ติด → ส่งชุดเดิมอีกครั้ง
+            $error = (string) $this->lineService->getLastError();
+            if (str_contains($error, 'Invalid reply token')) {
+                return;
+            }
+
+            if (str_contains($error, 'HTTP 400')) {
+                $hadExtras = count($messages) > 1 || isset($messages[0]['quickReply']) || ($messages[0]['type'] ?? '') !== 'text';
+                if ($hadExtras && ! empty($result['text'])) {
+                    Log::warning('FreshMarket sendReply: LINE ปฏิเสธข้อความ → ส่งใหม่เป็นข้อความล้วน', [
+                        'error' => mb_substr($error, 0, 200),
+                    ]);
+                    $this->lineService->replyMessage($replyToken, [
+                        ['type' => 'text', 'text' => mb_substr($result['plain_text'] ?? $result['text'], 0, 5000)],
+                    ]);
+                }
+
+                return;
+            }
+
+            if (str_contains($error, 'HTTP 5') || str_contains($error, 'ไม่สามารถเชื่อมต่อ')) {
                 $this->lineService->replyMessage($replyToken, $messages);
             }
-        } catch (\Exception $e) {
+        } catch (\Throwable $e) {
             Log::error('FreshMarket sendReply error', ['error' => $e->getMessage()]);
             // Fallback: ส่ง text ธรรมดาไม่มีปุ่ม
             try {
-                $fallbackText = $result['text'] ?? 'ขอโทษค่ะ เกิดข้อผิดพลาด กรุณาลองใหม่นะคะ 🙏';
+                $fallbackText = $result['text'] ?? 'ขอโทษครับ เกิดข้อผิดพลาด กรุณาลองใหม่นะครับ 🙏';
                 $this->lineService->replyMessage($replyToken, [
                     ['type' => 'text', 'text' => mb_substr($fallbackText, 0, 5000)],
                 ]);
-            } catch (\Exception $e2) {
+            } catch (\Throwable $e2) {
                 Log::error('FreshMarket sendReply fallback error', ['error' => $e2->getMessage()]);
             }
         }
@@ -2962,6 +4373,12 @@ class FreshMarketChannelManager
         $items = [];
 
         foreach ($quickReplies as $reply) {
+            // ปุ่มป้ายว่าง = LINE ตอบ 400 ทั้งข้อความ (ลูกค้าไม่ได้อะไรเลย) → ข้ามปุ่มนั้นไป
+            $labelCheck = is_string($reply) ? $reply : ($reply['label'] ?? $reply['text'] ?? '');
+            if (! is_string($labelCheck) || trim($labelCheck) === '') {
+                continue;
+            }
+
             if (is_string($reply)) {
                 // Simple text button
                 $items[] = [
@@ -2971,6 +4388,12 @@ class FreshMarketChannelManager
                         'label' => mb_substr($reply, 0, 20),
                         'text' => $reply,
                     ],
+                ];
+            } elseif (! empty($reply['location'])) {
+                // ปุ่มเปิดแผนที่ส่งตำแหน่งของ LINE
+                $items[] = [
+                    'type' => 'action',
+                    'action' => ['type' => 'location', 'label' => mb_substr($reply['label'], 0, 20)],
                 ];
             } elseif (isset($reply['postback'])) {
                 // Postback button — routing ชัดเจน ไม่ต้อง text matching

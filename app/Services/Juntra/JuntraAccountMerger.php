@@ -7,6 +7,7 @@ use App\Models\MlmMember;
 use App\Models\User;
 use App\Models\Wallet;
 use App\Models\WalletTransaction;
+use App\Services\ManagementTreeService;
 use App\Services\MlmTeamTransferService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -79,6 +80,9 @@ class JuntraAccountMerger
                     'merge_failed_at' => null,
                     'merge_error' => null,
                 ]);
+
+                // 🔐 (รีวิว) ประวัติถาวร — แถวนี้อาจถูกแทนที่ภายหลัง (บัญชีจันทราใหม่รับ Thaiprompt คนเดิม)
+                JuntraAffiliateService::rememberMergeAlias((int) $shadow->id, (int) $real->id, (int) $account->juntra_user_id);
             });
         } catch (\Throwable $e) {
             return $this->markFailed($account->fresh() ?? $account, $real->id, $e->getMessage());
@@ -102,9 +106,16 @@ class JuntraAccountMerger
      */
     public function sweep(JuntraAccount $account): bool
     {
-        $shadowId = (int) $account->merged_from_user_id;
-        $realId = (int) $account->user_id;
-        if ($shadowId === 0 || $shadowId === $realId) {
+        return $this->sweepUsers((int) $account->merged_from_user_id, (int) $account->user_id, $account->id);
+    }
+
+    /**
+     * 🔐 (รีวิว) เก็บตกจากคู่ (เงา → บัญชีจริง) โดยตรง — ใช้กับประวัติใน juntra_account_merge_aliases ด้วย
+     */
+    public function sweepUsers(int $shadowId, int $realId, ?int $accountId = null): bool
+    {
+        $account = (object) ['id' => $accountId];
+        if ($shadowId === 0 || $realId === 0 || $shadowId === $realId) {
             return false;
         }
 
@@ -152,7 +163,11 @@ class JuntraAccountMerger
             ], User::find(1) ?? $real);
         }
 
-        $shadowMember->update(['status' => 'inactive']);
+        // 🔗 (2026-12-23) ย้ายลิงก์ผู้แนะนำจริงและแม่ในผังผู้บริหารที่ยังชี้ตำแหน่งเงาด้วย — เดิมย้ายแค่ผังผู้บริโภค
+        //   ตอนแบ่ง GP ระบบไล่สายจากผู้แนะนำจริงก่อน จึงไปเจอตำแหน่งที่ปิดแล้ว และบัญชีจริงของคนเดียวกันถูกข้าม
+        app(ManagementTreeService::class)->moveLinksToSurvivingMember($shadowMember->refresh(), $realMember->refresh());
+
+        $shadowMember->refresh()->update(['status' => 'inactive']);
 
         return false;
     }
@@ -186,7 +201,7 @@ class JuntraAccountMerger
      */
     private function moveWallet(int $shadowId, int $realId): bool
     {
-        $wallets = Wallet::whereIn('user_id', [$shadowId, $realId])->orderBy('id')->lockForUpdate()->get()->keyBy('user_id');
+        $wallets = Wallet::personal()->whereIn('user_id', [$shadowId, $realId])->orderBy('id')->lockForUpdate()->get()->keyBy('user_id');
         $from = $wallets->get($shadowId);
         $amount = $from ? round((float) $from->balance, 2) : 0.0;
         $income = $from ? (float) ($from->total_income ?? 0) : 0.0;

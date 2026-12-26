@@ -5,7 +5,10 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Hotel;
 use App\Models\HotelBooking;
+use App\Models\RoomType;
+use App\Models\User;
 use App\Services\HotelBookingService;
+use App\Support\AdminErrorText;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 
@@ -27,7 +30,7 @@ class HotelBookingManagementController extends Controller
         $query = HotelBooking::with(['hotel', 'roomType', 'user']);
 
         // Search
-        if ($request->has('search')) {
+        if ($request->filled('search')) {
             $search = $request->search;
             $query->where(function ($q) use ($search) {
                 $q->where('booking_number', 'LIKE', "%{$search}%")
@@ -38,30 +41,30 @@ class HotelBookingManagementController extends Controller
         }
 
         // Filter by status
-        if ($request->has('status') && $request->status !== 'all') {
+        if ($request->filled('status') && $request->status !== 'all') {
             $query->where('status', $request->status);
         }
 
         // Filter by hotel
-        if ($request->has('hotel_id')) {
+        if ($request->filled('hotel_id')) {
             $query->where('hotel_id', $request->hotel_id);
         }
 
         // Filter by date range
-        if ($request->has('date_from')) {
+        if ($request->filled('date_from')) {
             $query->where('check_in_date', '>=', $request->date_from);
         }
 
-        if ($request->has('date_to')) {
+        if ($request->filled('date_to')) {
             $query->where('check_out_date', '<=', $request->date_to);
         }
 
         // Filter by payment status
-        if ($request->has('payment_status')) {
+        if ($request->filled('payment_status')) {
             $query->where('payment_status', $request->payment_status);
         }
 
-        $bookings = $query->orderBy('created_at', 'DESC')->paginate(20);
+        $bookings = $query->orderBy('created_at', 'DESC')->paginate(20)->withQueryString();
 
         $hotels = Hotel::active()->get();
 
@@ -73,7 +76,10 @@ class HotelBookingManagementController extends Controller
             'total_revenue' => HotelBooking::where('payment_status', 'paid')->sum('total_amount'),
         ];
 
-        return view('admin.hotels.bookings.index', compact('bookings', 'hotels', 'stats'));
+        // จำนวนต่อแท็บสถานะ
+        $statusCounts = HotelBooking::selectRaw('status, count(*) as c')->groupBy('status')->pluck('c', 'status');
+
+        return view('admin.hotels.bookings.index', compact('bookings', 'hotels', 'stats', 'statusCounts'));
     }
 
     /**
@@ -85,7 +91,7 @@ class HotelBookingManagementController extends Controller
             'hotel',
             'roomType',
             'user',
-            'affiliate',
+            'mlmMember',
             'paymentTransaction',
             'review',
         ])->findOrFail($id);
@@ -136,9 +142,9 @@ class HotelBookingManagementController extends Controller
                 $booking->update(['internal_notes' => $request->internal_notes]);
             }
 
-            return back()->with('success', 'Booking status updated successfully.');
+            return back()->with('success', 'อัปเดตสถานะการจองแล้ว');
         } catch (\Exception $e) {
-            return back()->with('error', $e->getMessage());
+            return back()->with('error', AdminErrorText::from($e));
         }
     }
 
@@ -163,9 +169,9 @@ class HotelBookingManagementController extends Controller
                 $refundAmount
             );
 
-            return back()->with('success', 'Booking cancelled successfully.');
+            return back()->with('success', 'ยกเลิกการจองแล้ว');
         } catch (\Exception $e) {
-            return back()->with('error', $e->getMessage());
+            return back()->with('error', AdminErrorText::from($e));
         }
     }
 
@@ -175,8 +181,10 @@ class HotelBookingManagementController extends Controller
     public function create()
     {
         $hotels = Hotel::active()->get();
+        $roomTypes = RoomType::active()->whereIn('hotel_id', $hotels->pluck('id'))->orderBy('name')->get();
+        $users = User::orderBy('name')->get(['id', 'name', 'email']);
 
-        return view('admin.hotels.bookings.create', compact('hotels'));
+        return view('admin.hotels.bookings.create', compact('hotels', 'roomTypes', 'users'));
     }
 
     /**
@@ -217,11 +225,11 @@ class HotelBookingManagementController extends Controller
 
             return redirect()
                 ->route('admin.hotels.bookings.show', $booking->id)
-                ->with('success', 'Booking created successfully!');
+                ->with('success', 'สร้างการจองแล้ว');
         } catch (\Exception $e) {
             return back()
                 ->withInput()
-                ->with('error', $e->getMessage());
+                ->with('error', AdminErrorText::from($e));
         }
     }
 
@@ -231,7 +239,7 @@ class HotelBookingManagementController extends Controller
     public function export(Request $request)
     {
         // TODO: Implement export functionality (CSV/Excel)
-        return back()->with('info', 'Export feature coming soon.');
+        return back()->with('info', 'ยังไม่รองรับการส่งออกข้อมูลการจองโรงแรม');
     }
 
     /**
@@ -240,30 +248,59 @@ class HotelBookingManagementController extends Controller
     public function calendar(Request $request)
     {
         $hotelId = $request->get('hotel_id');
-        $month = $request->get('month', Carbon::now()->month);
-        $year = $request->get('year', Carbon::now()->year);
+        $month = (int) $request->get('month', Carbon::now()->month);
+        $year = (int) $request->get('year', Carbon::now()->year);
 
-        $query = HotelBooking::with(['hotel', 'roomType'])
-            ->whereMonth('check_in_date', $month)
-            ->whereYear('check_in_date', $year);
+        $query = HotelBooking::with(['hotel', 'roomType']);
+
+        // ระบุเดือน = เฉพาะเดือนนั้น · ไม่ระบุ = ช่วงกว้างพอให้เลื่อนเดือนในปฏิทินได้
+        if ($request->filled('month') || $request->filled('year')) {
+            $query->whereMonth('check_in_date', $month)->whereYear('check_in_date', $year);
+        } else {
+            $query->whereBetween('check_in_date', [now()->subMonths(6)->startOfMonth(), now()->addMonths(12)->endOfMonth()]);
+        }
 
         if ($hotelId) {
             $query->where('hotel_id', $hotelId);
         }
 
-        $bookings = $query->get();
+        // ส่งเฉพาะข้อมูลที่ปฏิทินใช้ (วันที่เป็น Y-m-d กันวันเลื่อนจากเขตเวลา)
+        $bookings = $query->get()->map(fn ($b) => [
+            'id' => $b->id,
+            'booking_number' => $b->booking_number,
+            'guest_name' => $b->guest_name,
+            'hotel_name' => $b->hotel->name ?? '-',
+            'room_type_name' => $b->roomType->name ?? '-',
+            'check_in_date' => $b->check_in_date?->format('Y-m-d'),
+            'check_out_date' => $b->check_out_date?->format('Y-m-d'),
+            'status' => $b->status,
+        ]);
         $hotels = Hotel::active()->get();
 
-        return view('admin.hotels.bookings.calendar', compact('bookings', 'hotels', 'month', 'year'));
+        $today = Carbon::today();
+        $active = ['confirmed', 'checked_in', 'checked_out', 'completed'];
+        $scoped = fn () => HotelBooking::query()->when($hotelId, fn ($q) => $q->where('hotel_id', $hotelId));
+        $totalRooms = (int) \App\Models\RoomType::query()->when($hotelId, fn ($q) => $q->where('hotel_id', $hotelId))->sum('total_rooms');
+        $occupiedRooms = (int) $scoped()->whereIn('status', $active)
+            ->whereDate('check_in_date', '<=', $today)->whereDate('check_out_date', '>', $today)->sum('number_of_rooms');
+
+        return view('admin.hotels.bookings.calendar', [
+            'bookings' => $bookings,
+            'hotels' => $hotels,
+            'month' => $month,
+            'year' => $year,
+            'todayBookings' => $scoped()->whereDate('created_at', $today)->count(),
+            'todayCheckIns' => $scoped()->whereIn('status', $active)->whereDate('check_in_date', $today)->count(),
+            'todayCheckOuts' => $scoped()->whereIn('status', $active)->whereDate('check_out_date', $today)->count(),
+            'occupancyRate' => $totalRooms > 0 ? min(100, round($occupiedRooms * 100 / $totalRooms)) : 0,
+        ]);
     }
 
-    /**
-     * Analytics/Reports
-     */
     public function analytics(Request $request)
     {
-        $startDate = $request->get('start_date', Carbon::now()->startOfMonth());
-        $endDate = $request->get('end_date', Carbon::now()->endOfMonth());
+        // ค่าจากฟอร์มเป็นข้อความ — แปลงเป็น Carbon และนับวันสุดท้ายทั้งวัน
+        $startDate = $request->filled('start_date') ? Carbon::parse($request->start_date)->startOfDay() : Carbon::now()->startOfMonth();
+        $endDate = $request->filled('end_date') ? Carbon::parse($request->end_date)->endOfDay() : Carbon::now()->endOfMonth();
         $hotelId = $request->get('hotel_id');
 
         $query = HotelBooking::whereBetween('created_at', [$startDate, $endDate]);
@@ -276,6 +313,8 @@ class HotelBookingManagementController extends Controller
             'total_bookings' => $query->count(),
             'confirmed_bookings' => (clone $query)->where('status', 'confirmed')->count(),
             'cancelled_bookings' => (clone $query)->where('status', 'cancelled')->count(),
+            'pending' => (clone $query)->where('status', 'pending')->count(),
+            'completed' => (clone $query)->whereIn('status', ['completed', 'checked_out'])->count(),
             'total_revenue' => (clone $query)->where('payment_status', 'paid')->sum('total_amount'),
             'average_booking_value' => (clone $query)->where('payment_status', 'paid')->avg('total_amount'),
         ];
@@ -289,6 +328,7 @@ class HotelBookingManagementController extends Controller
 
         // Top hotels
         $topHotels = HotelBooking::whereBetween('created_at', [$startDate, $endDate])
+            ->when($hotelId, fn ($q) => $q->where('hotel_id', $hotelId))
             ->with('hotel')
             ->selectRaw('hotel_id, COUNT(*) as bookings, SUM(total_amount) as revenue')
             ->groupBy('hotel_id')

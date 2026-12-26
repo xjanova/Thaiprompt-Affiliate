@@ -25,8 +25,8 @@ use App\Services\OrderDistributionService;
  *
  * ครอบคลุม: จ่ายแล้วแต่ยังไม่ส่งมอบ = ไม่แบ่งเงิน/ไม่จ่ายเงินคืน (observer + cron + เรียกตรง)
  * · ส่งมอบแล้ว = แบ่งเงิน + ปล่อยรายได้ร้านทันที · โบนัสไรเดอร์/ร้านออกค่าส่ง หักจากร้าน · ค่าส่งของผู้ซื้อไม่เข้าร้าน
- * · ยกเลิก/คืนเงินก่อนส่งมอบ (ไม่มี ledger/escrow) = คืนเต็มจำนวน ไม่มีเงินงอก · ตลาดสดเส้นทางเดียวกัน
- * · ตลาดสด COD + ไรเดอร์ ถูกปฏิเสธ (ร้านค้าอยู่ใน RiderPrepaidCheckoutTest)
+ * · ยกเลิก/คืนเงินก่อนส่งมอบ (ไม่มี ledger/escrow) = คืนเต็มจำนวน ไม่มีเงินงอก · ตลาดไทยพร้อมเส้นทางเดียวกัน
+ * · ตลาดไทยพร้อม COD + ไรเดอร์ ถูกปฏิเสธ (ร้านค้าอยู่ใน RiderPrepaidCheckoutTest)
  */
 class DeferredSettlementTest extends HandoverTestCase
 {
@@ -77,7 +77,7 @@ class DeferredSettlementTest extends HandoverTestCase
         $this->assertSame(EarningsLedger::STATUS_PAID, $ledger->status);
         $this->assertEqualsWithDelta(55.0, (float) data_get($ledger->breakdown, 'calculations.rider_cost_deduction'), 0.001);
         $this->assertEqualsWithDelta(0.0, (float) data_get($ledger->breakdown, 'calculations.shipping_share'), 0.001);
-        $this->assertEqualsWithDelta(35.0, $this->walletOf($seller), 0.001);
+        $this->assertEqualsWithDelta(35.0, $this->shopBalance($seller), 0.001);
 
         // ไรเดอร์: ค่าส่ง 32 + โบนัส 15 = 47
         $this->assertEqualsWithDelta(47.0, $this->riderEarningCredits($job), 0.001);
@@ -104,7 +104,7 @@ class DeferredSettlementTest extends HandoverTestCase
         $this->completeByScans($buyer, $order, $rider, $job);
 
         // ร้านได้เฉพาะค่าสินค้าหลังหัก GP (90) — ค่าส่ง 40 เป็นของไรเดอร์ 32 + แพลตฟอร์ม 8
-        $this->assertEqualsWithDelta(90.0, $this->walletOf($seller), 0.001);
+        $this->assertEqualsWithDelta(90.0, $this->shopBalance($seller), 0.001);
         $this->assertEqualsWithDelta(32.0, $this->riderEarningCredits($job), 0.001);
         $this->assertEqualsWithDelta(8.0, (float) PlatformTransaction::where('source_type', 'rider_job')
             ->where('source_id', $job->id)
@@ -135,7 +135,7 @@ class DeferredSettlementTest extends HandoverTestCase
         $this->assertSame('failed', $job->fresh()->status);
         $this->assertEqualsWithDelta(140.0, $this->walletOf($buyer), 0.001, 'คืนเต็มจำนวนรวมค่าส่ง');
         $this->assertSame(0.0, $this->riderEarningCredits($job));
-        $this->assertEqualsWithDelta(0.0, $this->walletOf($seller), 0.001);
+        $this->assertEqualsWithDelta(0.0, $this->shopBalance($seller), 0.001);
         $this->assertSame(0, EarningsLedger::where('source_type', 'Order')->where('source_id', $order->id)->count());
 
         // เงินในระบบเพิ่มเท่ายอดที่ผู้ซื้อเคยจ่ายเท่านั้น (ไม่มีเงินงอก)
@@ -183,7 +183,7 @@ class DeferredSettlementTest extends HandoverTestCase
     }
 
     // =====================================================
-    // ตลาดสด
+    // ตลาดไทยพร้อม
     // =====================================================
 
     public function test_fresh_market_cod_with_rider_is_rejected_unless_allowed(): void
@@ -195,14 +195,19 @@ class DeferredSettlementTest extends HandoverTestCase
             $this->fail('COD + ไรเดอร์ ต้องถูกปฏิเสธ');
         } catch (FreshMarketException $e) {
             $this->assertSame('COD_NOT_AVAILABLE', $e->errorCode());
-            $this->assertSame('ส่งด้วยไรเดอร์ต้องชำระก่อน เงินพักไว้ปลอดภัยจนคุณได้รับของ', $e->getMessage());
+            $this->assertSame(\App\Support\Shop\PaymentMethod::COD_DISABLED_MESSAGE, $e->getMessage());
         }
         $this->assertSame(0, FreshMarketOrder::where('buyer_id', $buyer->id)->count());
 
-        // แอดมินเปิด rider.allow_cod → สั่งได้แบบเดิม
+        // 🚫 (2026-12-17) ค่าเก่า rider.allow_cod เปิดค้าง → ยังปฏิเสธ (ไม่มีเก็บเงินปลายทางแล้ว)
         Setting::set('rider.allow_cod', '1', 'boolean', 'rider');
-        $order = $this->placeFreshMarketRiderOrder($service, $listing, $buyer, 'cod');
-        $this->assertSame('cod', $order->payment_method);
+        try {
+            $this->placeFreshMarketRiderOrder($service, $listing, $buyer, 'cod');
+            $this->fail('ไม่มีเก็บเงินปลายทางแล้ว ต้องถูกปฏิเสธแม้เปิด rider.allow_cod');
+        } catch (FreshMarketException $e) {
+            $this->assertSame('COD_NOT_AVAILABLE', $e->errorCode());
+        }
+        $this->assertSame(0, FreshMarketOrder::where('buyer_id', $buyer->id)->count());
     }
 
     public function test_fresh_market_rider_order_is_deferred_and_seller_pays_rider_costs(): void
@@ -211,35 +216,38 @@ class DeferredSettlementTest extends HandoverTestCase
 
         $order = $this->placeFreshMarketRiderOrder($service, $listing, $buyer, 'wallet');
         $this->assertTrue((bool) $order->settlement_deferred);
-        $this->assertEqualsWithDelta(90.0, (float) $order->seller_earning, 0.001, 'สินค้า 100 − GP 10 (ค่าส่งของผู้ซื้อไม่อยู่ในรายได้ร้าน)');
+        // ส่งไรเดอร์: ผู้ซื้อจ่ายราคาร้าน 100 + GP 10 = 110 ร้านได้ราคาร้านเต็ม 100 (ตลาดไทยพร้อมไม่มี VAT)
+        $this->assertEqualsWithDelta(100.0, (float) $order->seller_earning, 0.001, 'ราคาร้านเต็ม (ค่าส่งของผู้ซื้อไม่อยู่ในรายได้ร้าน)');
 
         // เลน pricing ล็อกโบนัสไรเดอร์ที่ร้านเติมไว้บนออเดอร์ตอนสั่ง (จำลองค่าที่ล็อกไว้)
         FreshMarketOrder::whereKey($order->id)->update(['rider_bonus_amount' => 5]);
         $order = $order->fresh();
         $this->assertSame('held', $order->escrow_status);
         $paid = $order->walletPaidAmount();
-        $this->assertEqualsWithDelta(100.0 + (float) $order->delivery_fee, $paid, 0.001);
+        $this->assertEqualsWithDelta(110.0 + (float) $order->delivery_fee, $paid, 0.001);
 
         $rider = $this->makeRider();
         $job = $this->makeFreshMarketJob($order, $rider);
 
         $buyerToken = $this->buyerGet($buyer, $order->id, 'fresh-market')->assertOk()->json('data.handover.qr_token');
-        $this->riderScan($rider, $job, ['token' => $buyerToken] + self::NEAR)->assertOk();
-        $riderToken = $this->riderGet($rider, $job)->json('data.handover.qr_token');
-        $data = $this->buyerScan($buyer, $order->id, $riderToken, 'fresh-market')->assertOk()
+        // ไรเดอร์สแกน QR ผู้ซื้อ = ปิดงานทันที (2026-12-17)
+        $this->riderScan($rider, $job, ['token' => $buyerToken] + self::NEAR)
+            ->assertOk()
+            ->assertJsonPath('data.handover.status', 'completed');
+        $data = $this->buyerGet($buyer, $order->id, 'fresh-market')->assertOk()
             ->assertJsonPath('data.handover.status', 'completed')
             ->json('data');
 
-        // ส่งมอบสำเร็จ → ปิดออเดอร์ตลาดสดทันที โอนเงินร้าน + จ่ายไรเดอร์ (ค่าส่ง + โบนัส)
+        // ส่งมอบสำเร็จ → ปิดออเดอร์ตลาดไทยพร้อมทันที โอนเงินร้าน + จ่ายไรเดอร์ (ค่าส่ง + โบนัส)
         $fresh = $order->fresh();
         $this->assertSame(FreshMarketOrder::STATUS_COMPLETED, $fresh->order_status);
         $this->assertSame('released', $fresh->escrow_status);
-        // ร้าน: 100 − GP 10 − โบนัส 5 = 85 และ seller_earning ถูกเขียนเป็นยอดที่ได้จริง
-        $this->assertEqualsWithDelta(85.0, $this->walletOf($sellerUser), 0.001);
-        $this->assertEqualsWithDelta(85.0, (float) $fresh->seller_earning, 0.001);
+        // ร้าน: ราคาร้าน 100 − โบนัส 5 = 95 และ seller_earning ถูกเขียนเป็นยอดที่ได้จริง
+        $this->assertEqualsWithDelta(95.0, $this->marketBalance($sellerUser), 0.001);
+        $this->assertEqualsWithDelta(95.0, (float) $fresh->seller_earning, 0.001);
         $this->assertEqualsWithDelta(round((float) $job->rider_earnings + 5, 2), $this->riderEarningCredits($job), 0.001);
         $this->assertNotNull($data['settlement']);
-        $this->assertEqualsWithDelta(85.0, $data['settlement']['seller_amount'], 0.001);
+        $this->assertEqualsWithDelta(95.0, $data['settlement']['seller_amount'], 0.001);
         $this->assertEqualsWithDelta($paid, $data['settlement']['total_paid'], 0.001);
     }
 
@@ -271,16 +279,16 @@ class DeferredSettlementTest extends HandoverTestCase
         $this->assertEqualsWithDelta($balanceAfterPay + $paid, $this->walletOf($buyer), 0.001, 'คืนเต็มจำนวนรวมค่าส่ง');
         $this->assertSame('failed', $job->fresh()->status);
         $this->assertSame(0.0, $this->riderEarningCredits($job));
-        $this->assertEqualsWithDelta(0.0, $this->walletOf($sellerUser), 0.001);
+        $this->assertEqualsWithDelta(0.0, $this->marketBalance($sellerUser), 0.001);
         $this->assertSame(DeliveryHandover::STATUS_REFUNDED, $this->handoverOf($job)->status);
     }
 
     // =====================================================
-    // fixtures ตลาดสด
+    // fixtures ตลาดไทยพร้อม
     // =====================================================
 
     /**
-     * ร้านตลาดสด (GP 10%) + สินค้า 100 บาท + ผู้ซื้อมีเงิน 1,000 · เปิดไรเดอร์
+     * ร้านตลาดไทยพร้อม (GP 10%) + สินค้า 100 บาท + ผู้ซื้อมีเงิน 1,000 · เปิดไรเดอร์
      *
      * @return array{0: FreshMarketService, 1: FreshMarketListing, 2: User, 3: User}
      */
@@ -288,7 +296,7 @@ class DeferredSettlementTest extends HandoverTestCase
     {
         FreshMarketSetting::clearCache();
         FreshMarketSetting::create([
-            'brand_name' => 'ตลาดสดทดสอบ',
+            'brand_name' => 'ตลาดไทยพร้อมทดสอบ',
             'ai_provider' => 'groq',
             'ai_model' => 'llama-3.3-70b-versatile',
             'platform_fee_percentage' => 10,
@@ -303,7 +311,7 @@ class DeferredSettlementTest extends HandoverTestCase
         Setting::set('pricing.fresh_market_gp_rate', '10', 'float', 'pricing');
         Setting::set('rider.max_distance_km', '15', 'float', 'rider');
 
-        $buyer = $this->makeUser('สมหญิง ตลาดสด', 1000);
+        $buyer = $this->makeUser('สมหญิง ตลาดไทยพร้อม', 1000);
         $sellerUser = $this->makeUser('ร้านผัก');
 
         $seller = FreshMarketSeller::create([
@@ -350,7 +358,7 @@ class DeferredSettlementTest extends HandoverTestCase
     }
 
     /**
-     * งานไรเดอร์ของออเดอร์ตลาดสด (ไรเดอร์ถือของ กำลังจัดส่ง)
+     * งานไรเดอร์ของออเดอร์ตลาดไทยพร้อม (ไรเดอร์ถือของ กำลังจัดส่ง)
      */
     private function makeFreshMarketJob(FreshMarketOrder $order, Rider $rider): RiderJob
     {
@@ -364,7 +372,7 @@ class DeferredSettlementTest extends HandoverTestCase
             'source_type' => $order->getMorphClass(),
             'source_id' => $order->id,
             'customer_id' => $order->buyer_id,
-            'title' => 'ส่งของตลาดสด '.$order->order_number,
+            'title' => 'ส่งของตลาดไทยพร้อม '.$order->order_number,
             'pickup_address' => 'ร้านผักทดสอบ',
             'pickup_latitude' => 13.7291,
             'pickup_longitude' => 100.5210,

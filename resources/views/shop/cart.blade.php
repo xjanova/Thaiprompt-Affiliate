@@ -1,6 +1,7 @@
 {{--
  | ตะกร้าสินค้า (เว็บ) — ธีม V4 (frontend-v4)
- | ข้อมูลจาก CartController@index: $cartItems (ShoppingCart + product), $subtotal, $shippingFee, $total
+ | ข้อมูลจาก CartController@index: $cartItems (ShoppingCart + product), $subtotal, $shippingFee, $total,
+ |   $linePrices [id แถวตะกร้า => ราคาต่อชิ้นที่ใช้จริง (รวมราคาไลฟ์)] — แถวที่ไม่มี = ราคาปกติ
  | ปรับจำนวน: PUT /cart/{id} (JSON {quantity}) · ลบ: DELETE cart.remove · ล้างตะกร้า: DELETE cart.clear
  --}}
 @extends('layouts.frontend-v4')
@@ -8,14 +9,16 @@
 @section('title', 'ตะกร้าสินค้า')
 
 @php
-    $ctLines = $cartItems->map(function ($item) {
+    $ctPrices = $linePrices ?? [];
+    $ctUnit = fn ($item) => round((float) ($ctPrices[(int) $item->id] ?? ($item->product->price ?? 0)), 2);
+    $ctLines = $cartItems->map(function ($item) use ($ctUnit) {
         $product = $item->product;
         $available = $product && $item->isAvailable();
         $enough = $product && $item->hasEnoughStock();
 
         return [
             'id' => (int) $item->id,
-            'price' => $product ? round((float) $product->price, 2) : 0,
+            'price' => $product ? $ctUnit($item) : 0,
             'qty' => (int) $item->quantity,
             'max' => $product && $product->track_inventory ? max(1, (int) $product->stock_quantity) : 99,
             'ok' => $available && $enough,
@@ -23,6 +26,10 @@
     })->values();
     $ctBlocked = $ctLines->contains(fn ($l) => ! $l['ok']);
     $ctUpdateUrl = url('/cart/__ID__');
+    // 🪙 ยอดที่ใช้แปลงเป็น TPIX = ยอดเดียวกับ subtotal() ฝั่ง Alpine ตอนโหลดหน้า (นับเฉพาะรายการที่สั่งได้)
+    $ctTpixThb = round((float) $ctLines->sum(fn ($l) => $l['ok'] ? $l['price'] * $l['qty'] : 0), 2);
+    // สินค้า Lazada จ่ายด้วย TPIX ไม่ได้ → ตะกร้าที่มีสินค้า Lazada ไม่แสดงยอด TPIX
+    $ctHasExternal = $cartItems->contains(fn ($item) => \App\Services\TpixPay\TpixPriceService::isExternalProduct($item->product));
 @endphp
 
 @section('content')
@@ -40,12 +47,13 @@
         @if($cartItems->count() > 0)
             <p class="tp-muted" style="margin:6px 0 0;">{{ number_format($cartItems->sum('quantity')) }} ชิ้น จาก {{ $cartItems->count() }} รายการ</p>
         @endif
+        <x-theme-v4.separate-order-note current="shop" style="margin-top:12px;" />
     </section>
 
     <section class="sf-wrap" style="padding-top:16px;">
         @if($cartItems->count() > 0)
             <div class="sf-2col" x-data="tpCartPage({{ \Illuminate\Support\Js::from(['lines' => $ctLines, 'url' => $ctUpdateUrl]) }})">
-                <div class="sf-stack">
+                <div class="sf-stack" data-tour="order.cart.items">
                     @if($ctBlocked)
                         <div class="sf-note sf-note-err" role="alert"><i class="fas fa-triangle-exclamation"></i> มีสินค้าบางรายการหมดหรือไม่พร้อมขาย กรุณาลบหรือลดจำนวนก่อนชำระเงิน</div>
                     @endif
@@ -82,7 +90,7 @@
                                     <span style="font-size:12px; font-weight:700; color:var(--deep2);"><i class="fas fa-fire"></i> เหลือเพียง {{ (int) $ctProduct->stock_quantity }} ชิ้น</span>
                                 @endif
                                 <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px; margin-top:4px;">
-                                    <div class="sf-qty" role="group" aria-label="จำนวนสินค้า">
+                                    <div class="sf-qty" role="group" aria-label="จำนวนสินค้า" data-tour="order.cart.qty">
                                         <button type="button" @click="change({{ (int) $item->id }}, -1)" :disabled="busy[{{ (int) $item->id }}]" aria-label="ลดจำนวน">−</button>
                                         <input type="number" min="1" :max="line({{ (int) $item->id }}).max" inputmode="numeric" aria-label="จำนวน"
                                                :value="line({{ (int) $item->id }}).qty"
@@ -90,20 +98,20 @@
                                         <button type="button" @click="change({{ (int) $item->id }}, 1)" :disabled="busy[{{ (int) $item->id }}]" aria-label="เพิ่มจำนวน">+</button>
                                     </div>
                                     <div style="text-align:right;">
-                                        <div class="tp-num" style="font-size:18px; font-weight:800; color:var(--deep1);" x-text="money(line({{ (int) $item->id }}).price * line({{ (int) $item->id }}).qty)">฿{{ number_format((float) ($ctProduct->price ?? 0) * (int) $item->quantity, 2) }}</div>
-                                        <div class="tp-muted" style="font-size:12px;">฿{{ number_format((float) ($ctProduct->price ?? 0), 2) }} / ชิ้น</div>
+                                        <div class="tp-num" style="font-size:18px; font-weight:800; color:var(--deep1);" x-text="money(line({{ (int) $item->id }}).price * line({{ (int) $item->id }}).qty)">฿{{ number_format($ctUnit($item) * (int) $item->quantity, 2) }}</div>
+                                        <div class="tp-muted" style="font-size:12px;">฿{{ number_format($ctUnit($item), 2) }} / ชิ้น@if(isset($ctPrices[(int) $item->id]) && $ctProduct && $ctPrices[(int) $item->id] < (float) $ctProduct->price) · <span style="color:var(--tp-bad, #d9534f); font-weight:700;">ราคาไลฟ์</span>@endif</div>
                                     </div>
                                 </div>
                             </div>
                             <form method="POST" action="{{ route('cart.remove', $item->id) }}" onsubmit="return confirm(@js('ลบสินค้านี้ออกจากตะกร้า?'))" style="margin:0;">
                                 @csrf
                                 @method('DELETE')
-                                <button type="submit" class="tp-icon-btn" style="width:44px; height:44px; color:var(--sf-sale, #e0564f);" aria-label="ลบออกจากตะกร้า" title="ลบออกจากตะกร้า"><i class="fas fa-trash-can"></i></button>
+                                <button type="submit" class="tp-icon-btn" style="width:44px; height:44px; color:var(--sf-sale, #e0564f);" data-tour="order.cart.remove" aria-label="ลบออกจากตะกร้า" title="ลบออกจากตะกร้า"><i class="fas fa-trash-can"></i></button>
                             </form>
                         </article>
                     @endforeach
 
-                    <div style="display:flex; flex-wrap:wrap; gap:10px; justify-content:space-between;">
+                    <div style="display:flex; flex-wrap:wrap; gap:10px; justify-content:space-between;" data-tour="order.cart.more-actions">
                         <a href="{{ route('storefront.index') }}" class="tp-btn" style="text-decoration:none; height:46px;"><i class="fas fa-arrow-left"></i> เลือกซื้อสินค้าต่อ</a>
                         <form method="POST" action="{{ route('cart.clear') }}" onsubmit="return confirm(@js('ล้างสินค้าทั้งหมดในตะกร้า? การกระทำนี้ย้อนกลับไม่ได้'))" style="margin:0;">
                             @csrf
@@ -114,7 +122,7 @@
                 </div>
 
                 <aside class="sf-sticky">
-                    <div class="tp-card sf-stack" style="gap:12px;">
+                    <div class="tp-card sf-stack" style="gap:12px;" data-tour="order.cart.summary">
                         <div class="tp-section-h">สรุปคำสั่งซื้อ</div>
                         <div class="sf-row"><span>ยอดรวมสินค้า</span><strong class="tp-num" x-text="money(subtotal())">฿{{ number_format((float) $subtotal, 2) }}</strong></div>
                         <div class="sf-row"><span>ค่าจัดส่ง</span><span>คำนวณตอนชำระเงิน</span></div>
@@ -123,27 +131,30 @@
                             · ร้านใกล้บ้านเลือกส่งด่วนด้วยไรเดอร์ได้
                         </div>
                         <div class="sf-total"><span style="font-weight:800; color:var(--ink);">ยอดรวม</span><span class="tp-num" x-text="money(subtotal())">฿{{ number_format((float) $total, 2) }}</span></div>
+                        {{-- 🪙 ยอดเป็นเหรียญ TPIX (เซิร์ฟเวอร์คำนวณ) — ปรับจำนวนแล้วยอดบาทเปลี่ยน จึงซ่อน (ยอด TPIX จริงคิดตอนชำระเงิน) --}}
+                        @unless($ctHasExternal)
+                            <div style="text-align:right; margin-top:-4px;" x-show="Math.abs(subtotal() - {{ $ctTpixThb }}) < 0.005"><x-tpix-price :thb="$ctTpixThb" /></div>
+                        @endunless
                         @if($ctBlocked)
-                            <button type="button" class="sf-btn3d is-block is-disabled" disabled>ชำระเงินไม่ได้ — มีสินค้าที่สั่งไม่ได้</button>
+                            <button type="button" class="sf-btn3d is-block is-disabled" disabled data-tour="order.cart.checkout">ชำระเงินไม่ได้ — มีสินค้าที่สั่งไม่ได้</button>
                         @else
-                            <a href="{{ route('checkout.index') }}" class="sf-btn3d is-block" style="min-height:54px; font-size:15.5px;" :class="anyBusy() && 'is-disabled'" @click="if (anyBusy()) { $event.preventDefault(); window.tpShop.notify('กำลังบันทึกจำนวนสินค้า รอสักครู่', 'info'); }"><i class="fas fa-lock"></i> ไปชำระเงิน</a>
+                            <a href="{{ route('checkout.index') }}" class="sf-btn3d is-block" style="min-height:54px; font-size:15.5px;" data-tour="order.cart.checkout" :class="anyBusy() && 'is-disabled'" @click="if (anyBusy()) { $event.preventDefault(); window.tpShop.notify('กำลังบันทึกจำนวนสินค้า รอสักครู่', 'info'); }"><i class="fas fa-lock"></i> ไปชำระเงิน</a>
                         @endif
                         <div style="display:flex; flex-wrap:wrap; gap:6px; justify-content:center;">
                             <span class="tp-pill tp-pill-soft"><i class="fas fa-wallet"></i> กระเป๋าเงิน</span>
                             <span class="tp-pill tp-pill-soft"><i class="fas fa-qrcode"></i> พร้อมเพย์</span>
-                            <span class="tp-pill tp-pill-soft"><i class="fas fa-motorcycle"></i> เก็บเงินปลายทาง (ไรเดอร์)</span>
                         </div>
                     </div>
                 </aside>
             </div>
         @else
-            <div class="tp-card" style="text-align:center; padding:clamp(32px, 6vw, 60px) 16px;">
+            <div class="tp-card" style="text-align:center; padding:clamp(32px, 6vw, 60px) 16px;" data-tour="order.cart.empty">
                 <div style="font-size:64px;" aria-hidden="true">🛒</div>
                 <h2 style="margin:12px 0 6px; font-size:22px; font-weight:800; color:var(--ink);">ตะกร้าสินค้าว่างเปล่า</h2>
                 <p class="tp-muted" style="margin:0 0 18px;">ยังไม่มีสินค้าในตะกร้า เริ่มช้อปกันเลย</p>
                 <div style="display:flex; flex-wrap:wrap; gap:10px; justify-content:center;">
                     <a href="{{ route('storefront.index') }}" class="sf-btn3d"><i class="fas fa-bag-shopping"></i> เริ่มช้อปปิ้ง</a>
-                    <a href="{{ route('taladsod.home') }}" class="sf-btn3d is-soft"><i class="fas fa-carrot"></i> ไปตลาดสด</a>
+                    <a href="{{ route('taladsod.home') }}" class="sf-btn3d is-soft"><i class="fas fa-carrot"></i> ไปตลาดไทยพร้อม</a>
                 </div>
             </div>
         @endif
@@ -151,6 +162,8 @@
 </main>
 
 <x-theme-v4.public-footer />
+{{-- 🎓 น้อง Eve — ถาม/ให้สอนการสั่งซื้อทีละขั้นได้ในหน้านี้ --}}
+<x-eve.widget surface="storefront" />
 @endsection
 
 @push('scripts')

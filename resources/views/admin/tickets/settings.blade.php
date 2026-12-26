@@ -1,12 +1,12 @@
-@extends('layouts.admin-v4')
+@extends('layouts.admin-royal')
 
 @section('title', 'ตั้งค่าระบบ Ticket')
 
 @section('content')
 {{--
-    ⚙️ ตั้งค่าระบบ Ticket (ธีม V4 นวลทองคำ)
+    ตั้งค่าระบบ Ticket
 
-    ⚠️ ของเดิมหน้านี้เป็น "ฟอร์มหลอก" ทั้งหน้า:
+    ของเดิมหน้านี้เป็น "ฟอร์มหลอก" ทั้งหน้า:
        - controller settings() ไม่ส่งข้อมูลอะไรมาเลย ทุกช่อง hardcode ค่าไว้ในหน้า
        - controller updateSettings() เป็นเมธอดว่าง แต่ redirect พร้อมข้อความ
          "อัปเดตการตั้งค่าเรียบร้อยแล้ว"
@@ -34,208 +34,108 @@
     $weekDays = [1 => 'จันทร์', 2 => 'อังคาร', 3 => 'พุธ', 4 => 'พฤหัสบดี', 5 => 'ศุกร์', 6 => 'เสาร์', 7 => 'อาทิตย์'];
 @endphp
 
-<div style="display:flex; flex-direction:column; gap:18px;">
+<x-royal.page-header title="ตั้งค่าระบบ Ticket" icon="fa-gear" sub="ค่าที่ใช้กับการรับเรื่อง การแจ้งเตือน ไฟล์แนบ และเวลาทำการ" />
 
-    {{-- ===== Header ===== --}}
-    <div style="display:flex; flex-wrap:wrap; align-items:flex-end; justify-content:space-between; gap:14px;">
-        <div>
-            <div style="font-size:11px; color:var(--ink2); font-weight:600; letter-spacing:.4px;">หลังบ้าน · ศูนย์ช่วยเหลือ · ตั้งค่า</div>
-            <h1 class="tp-num" style="font-size:clamp(22px,4vw,28px); font-weight:800; margin:4px 0 0;">ตั้งค่าระบบ Ticket ⚙️</h1>
-            <div style="font-size:12.5px; color:var(--ink2); margin-top:4px;">ค่าเหล่านี้ถูกบันทึกลงฐานข้อมูลจริง (กลุ่ม tickets)</div>
-        </div>
-        <div style="display:flex; flex-wrap:wrap; gap:9px;">
-            <a href="{{ route('admin.tickets.index') }}" class="tp-btn tp-btn-sm"><i class="fas fa-arrow-left"></i> กลับหน้าหลัก</a>
-            <button type="submit" form="ticketSettingsForm" class="tp-btn tp-btn-sm tp-btn-primary" style="font-weight:700;">
-                <i class="fas fa-save"></i> บันทึกการตั้งค่า
-            </button>
-        </div>
-    </div>
+<div class="space-y-4 md:space-y-5">
+    <section class="tr-card">
+        @include('admin.tickets._tabs', ['current' => 'settings'])
 
-    {{-- ===== Flash ===== --}}
-    @if(session('success'))
-        <div class="tp-card" style="padding:16px 18px; border-left:4px solid #5aa07e;">
-            <div style="display:flex; align-items:center; gap:10px; font-size:13.5px; color:var(--ink);">
-                <i class="fas fa-circle-check" style="color:#5aa07e;"></i>{{ session('success') }}
-            </div>
-        </div>
-    @endif
-    @if(session('error'))
-        <div class="tp-card" style="padding:16px 18px; border-left:4px solid #d9534f;">
-            <div style="display:flex; align-items:center; gap:10px; font-size:13.5px; color:var(--ink);">
-                <i class="fas fa-circle-exclamation" style="color:#d9534f;"></i>{{ session('error') }}
-            </div>
-        </div>
-    @endif
-    @if($errors->any())
-        <div class="tp-card" style="padding:16px 18px; border-left:4px solid #d9534f;">
-            <div style="font-size:13.5px; font-weight:700; color:#d9534f; margin-bottom:6px;">
-                <i class="fas fa-circle-exclamation"></i> ตรวจสอบข้อมูลอีกครั้ง
-            </div>
-            <ul style="margin:0; padding-left:20px; font-size:12.5px; color:var(--ink2);">
-                @foreach($errors->all() as $error)
-                    <li>{{ $error }}</li>
-                @endforeach
-            </ul>
-        </div>
-    @endif
+        <form id="ticketSettingsForm" method="POST" action="{{ route('admin.tickets.settings.update') }}">
+            @csrf
+            @method('PUT')
 
-    <form id="ticketSettingsForm" method="POST" action="{{ route('admin.tickets.settings.update') }}"
-          style="display:flex; flex-direction:column; gap:18px;">
-        @csrf
-        @method('PUT')
-
-        {{-- ===== ทั่วไป ===== --}}
-        <div class="tp-card" style="padding:20px;">
-            <div class="tp-section-h" style="margin-bottom:16px;"><i class="fas fa-sliders"></i> การตั้งค่าทั่วไป</div>
-
-            <div style="margin-bottom:16px;">
-                <label style="display:block; font-size:12.5px; color:var(--ink2); font-weight:600; margin-bottom:6px;">
-                    ความสำคัญเริ่มต้นสำหรับ Ticket ใหม่
-                </label>
-                <div class="tp-well tp-input" style="padding:0; max-width:320px;">
-                    <select name="default_priority"
-                            style="width:100%; background:transparent; border:none; outline:none; padding:10px 12px; color:var(--ink); font-size:14px;">
+            <x-royal.section title="การตั้งค่าทั่วไป" icon="fa-sliders">
+                <label class="block">
+                    <span class="tr-help block">ความสำคัญเริ่มต้นสำหรับ Ticket ใหม่</span>
+                    <select name="default_priority" class="tr-select w-full md:w-80">
                         @foreach($priorityOptions as $key => $label)
                             <option value="{{ $key }}" {{ old('default_priority', $settings['default_priority']) === $key ? 'selected' : '' }}>{{ $label }}</option>
                         @endforeach
                     </select>
-                </div>
-            </div>
-
-            <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:12px;">
-                @foreach($generalToggles as [$key, $label, $icon])
-                    <label class="tp-well" style="display:flex; align-items:center; gap:10px; padding:13px 15px; cursor:pointer;">
+                </label>
+                <div class="grid md:grid-cols-2 gap-4">
+                    @foreach($generalToggles as [$key, $label, $icon])
                         {{-- hidden 0 นำหน้า: checkbox ที่ไม่ติ๊กจะไม่ถูกส่งมาเลย --}}
-                        <input type="hidden" name="{{ $key }}" value="0">
-                        <input type="checkbox" name="{{ $key }}" value="1" {{ old($key, $settings[$key]) ? 'checked' : '' }}
-                               style="accent-color:#e0a52e; width:16px; height:16px; cursor:pointer;">
-                        <span style="font-size:13px; font-weight:600; color:var(--ink);">
-                            <i class="fas {{ $icon }}" style="color:var(--ink2); margin-right:6px;"></i>{{ $label }}
-                        </span>
-                    </label>
-                @endforeach
-            </div>
-        </div>
-
-        {{-- ===== การแจ้งเตือน ===== --}}
-        <div class="tp-card" style="padding:20px;">
-            <div class="tp-section-h" style="margin-bottom:16px;"><i class="fas fa-envelope"></i> การแจ้งเตือนทางอีเมล</div>
-            <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(280px,1fr)); gap:12px;">
-                @foreach($notifyToggles as [$key, $label, $icon])
-                    <label class="tp-well" style="display:flex; align-items:center; gap:10px; padding:13px 15px; cursor:pointer;">
-                        <input type="hidden" name="{{ $key }}" value="0">
-                        <input type="checkbox" name="{{ $key }}" value="1" {{ old($key, $settings[$key]) ? 'checked' : '' }}
-                               style="accent-color:#5aa07e; width:16px; height:16px; cursor:pointer;">
-                        <span style="font-size:13px; font-weight:600; color:var(--ink);">
-                            <i class="fas {{ $icon }}" style="color:var(--ink2); margin-right:6px;"></i>{{ $label }}
-                        </span>
-                    </label>
-                @endforeach
-            </div>
-        </div>
-
-        {{-- ===== ไฟล์แนบ ===== --}}
-        <div class="tp-card" style="padding:20px;">
-            <div class="tp-section-h" style="margin-bottom:16px;"><i class="fas fa-paperclip"></i> ไฟล์แนบ</div>
-
-            <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:16px; margin-bottom:14px;">
-                <div>
-                    <label style="display:block; font-size:12.5px; color:var(--ink2); font-weight:600; margin-bottom:6px;">
-                        ขนาดไฟล์สูงสุด (MB)
-                    </label>
-                    <div class="tp-well tp-input" style="padding:0;">
-                        <input type="number" name="max_file_size" min="1" max="100" required
-                               value="{{ old('max_file_size', $settings['max_file_size']) }}"
-                               style="width:100%; background:transparent; border:none; outline:none; padding:10px 12px; color:var(--ink); font-size:14px;">
-                    </div>
+                        <label class="flex items-center gap-3 cursor-pointer">
+                            <input type="hidden" name="{{ $key }}" value="0">
+                            <input type="checkbox" name="{{ $key }}" value="1" class="tr-switch" @checked(old($key, $settings[$key]))>
+                            <span class="text-sm"><i class="fas {{ $icon }} text-tr-gold-ink mr-1" aria-hidden="true"></i> {{ $label }}</span>
+                        </label>
+                    @endforeach
                 </div>
+            </x-royal.section>
 
-                <div>
-                    <label style="display:block; font-size:12.5px; color:var(--ink2); font-weight:600; margin-bottom:6px;">
-                        นามสกุลไฟล์ที่อนุญาต
-                    </label>
-                    <div class="tp-well tp-input" style="padding:0;">
-                        <input type="text" name="allowed_extensions" required
-                               value="{{ old('allowed_extensions', $settings['allowed_extensions']) }}"
-                               style="width:100%; background:transparent; border:none; outline:none; padding:10px 12px; color:var(--ink); font-size:14px; font-family:monospace;">
-                    </div>
-                    <div style="font-size:11px; color:var(--ink2); margin-top:5px;">คั่นด้วยจุลภาค เช่น jpg,png,pdf</div>
+            <x-royal.section title="การแจ้งเตือนทางอีเมล" icon="fa-envelope">
+                <div class="grid md:grid-cols-2 gap-4">
+                    @foreach($notifyToggles as [$key, $label, $icon])
+                        {{-- hidden 0 นำหน้า: checkbox ที่ไม่ติ๊กจะไม่ถูกส่งมาเลย --}}
+                        <label class="flex items-center gap-3 cursor-pointer">
+                            <input type="hidden" name="{{ $key }}" value="0">
+                            <input type="checkbox" name="{{ $key }}" value="1" class="tr-switch" @checked(old($key, $settings[$key]))>
+                            <span class="text-sm"><i class="fas {{ $icon }} text-tr-gold-ink mr-1" aria-hidden="true"></i> {{ $label }}</span>
+                        </label>
+                    @endforeach
                 </div>
-            </div>
+            </x-royal.section>
 
-            <label class="tp-well" style="display:flex; align-items:center; gap:10px; padding:13px 15px; cursor:pointer;">
-                <input type="hidden" name="scan_uploads" value="0">
-                <input type="checkbox" name="scan_uploads" value="1" {{ old('scan_uploads', $settings['scan_uploads']) ? 'checked' : '' }}
-                       style="accent-color:#d9534f; width:16px; height:16px; cursor:pointer;">
-                <span style="font-size:13px; font-weight:600; color:var(--ink);">
-                    <i class="fas fa-shield-virus" style="color:var(--ink2); margin-right:6px;"></i>สแกนไวรัสไฟล์ที่อัปโหลด
-                </span>
-            </label>
-        </div>
-
-        {{-- ===== ฐานความรู้ ===== --}}
-        <div class="tp-card" style="padding:20px;">
-            <div class="tp-section-h" style="margin-bottom:16px;"><i class="fas fa-book"></i> ฐานความรู้</div>
-            <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(280px,1fr)); gap:12px;">
-                @foreach($kbToggles as [$key, $label, $icon])
-                    <label class="tp-well" style="display:flex; align-items:center; gap:10px; padding:13px 15px; cursor:pointer;">
-                        <input type="hidden" name="{{ $key }}" value="0">
-                        <input type="checkbox" name="{{ $key }}" value="1" {{ old($key, $settings[$key]) ? 'checked' : '' }}
-                               style="accent-color:#d6824a; width:16px; height:16px; cursor:pointer;">
-                        <span style="font-size:13px; font-weight:600; color:var(--ink);">
-                            <i class="fas {{ $icon }}" style="color:var(--ink2); margin-right:6px;"></i>{{ $label }}
-                        </span>
+            <x-royal.section title="ไฟล์แนบ" icon="fa-paperclip">
+                <div class="grid md:grid-cols-2 gap-4">
+                    <label class="block">
+                        <span class="tr-help block">ขนาดไฟล์สูงสุด (MB)</span>
+                        <input type="number" name="max_file_size" min="1" max="100" required value="{{ old('max_file_size', $settings['max_file_size']) }}" class="tr-input w-full">
                     </label>
-                @endforeach
-            </div>
-        </div>
-
-        {{-- ===== เวลาทำการ ===== --}}
-        <div class="tp-card" style="padding:20px;">
-            <div class="tp-section-h" style="margin-bottom:16px;"><i class="fas fa-business-time"></i> เวลาทำการ</div>
-            <div style="font-size:11.5px; color:var(--ink2); margin-bottom:14px;">
-                ใช้กับนโยบาย SLA ที่ตั้งค่าให้นับเฉพาะเวลาทำการ
-            </div>
-
-            <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:16px; margin-bottom:16px;">
-                <div>
-                    <label style="display:block; font-size:12.5px; color:var(--ink2); font-weight:600; margin-bottom:6px;">เวลาเปิดทำการ</label>
-                    <div class="tp-well tp-input" style="padding:0;">
-                        <input type="time" name="business_hours_start" required
-                               value="{{ old('business_hours_start', $settings['business_hours_start']) }}"
-                               style="width:100%; background:transparent; border:none; outline:none; padding:10px 12px; color:var(--ink); font-size:14px;">
-                    </div>
-                </div>
-                <div>
-                    <label style="display:block; font-size:12.5px; color:var(--ink2); font-weight:600; margin-bottom:6px;">เวลาปิดทำการ</label>
-                    <div class="tp-well tp-input" style="padding:0;">
-                        <input type="time" name="business_hours_end" required
-                               value="{{ old('business_hours_end', $settings['business_hours_end']) }}"
-                               style="width:100%; background:transparent; border:none; outline:none; padding:10px 12px; color:var(--ink); font-size:14px;">
-                    </div>
-                </div>
-            </div>
-
-            <label style="display:block; font-size:12.5px; color:var(--ink2); font-weight:600; margin-bottom:8px;">วันทำการ</label>
-            @php $selectedDays = old('working_days', $settings['working_days']); @endphp
-            <div style="display:flex; flex-wrap:wrap; gap:9px;">
-                @foreach($weekDays as $num => $dayLabel)
-                    <label class="tp-well" style="display:flex; align-items:center; gap:8px; padding:10px 14px; cursor:pointer;">
-                        <input type="checkbox" name="working_days[]" value="{{ $num }}"
-                               {{ in_array($num, (array) $selectedDays) ? 'checked' : '' }}
-                               style="accent-color:#5689b8; width:15px; height:15px; cursor:pointer;">
-                        <span style="font-size:13px; font-weight:600; color:var(--ink);">{{ $dayLabel }}</span>
+                    <label class="block">
+                        <span class="tr-help block">นามสกุลไฟล์ที่อนุญาต (คั่นด้วยจุลภาค เช่น jpg,png,pdf)</span>
+                        <input type="text" name="allowed_extensions" required value="{{ old('allowed_extensions', $settings['allowed_extensions']) }}" class="tr-input w-full">
                     </label>
-                @endforeach
-            </div>
-        </div>
+                </div>
+                <label class="flex items-center gap-3 cursor-pointer">
+                    <input type="hidden" name="scan_uploads" value="0">
+                    <input type="checkbox" name="scan_uploads" value="1" class="tr-switch" @checked(old('scan_uploads', $settings['scan_uploads']))>
+                    <span class="text-sm"><i class="fas fa-shield-virus text-tr-gold-ink mr-1" aria-hidden="true"></i> สแกนไวรัสไฟล์ที่อัปโหลด</span>
+                </label>
+            </x-royal.section>
 
-        {{-- ===== ปุ่มบันทึกล่าง ===== --}}
-        <div style="display:flex; justify-content:flex-end;">
-            <button type="submit" class="tp-btn tp-btn-primary" style="font-weight:700; padding:11px 22px;">
-                <i class="fas fa-save"></i> บันทึกการตั้งค่า
-            </button>
-        </div>
-    </form>
+            <x-royal.section title="ฐานความรู้" icon="fa-book">
+                <div class="grid md:grid-cols-2 gap-4">
+                    @foreach($kbToggles as [$key, $label, $icon])
+                        {{-- hidden 0 นำหน้า: checkbox ที่ไม่ติ๊กจะไม่ถูกส่งมาเลย --}}
+                        <label class="flex items-center gap-3 cursor-pointer">
+                            <input type="hidden" name="{{ $key }}" value="0">
+                            <input type="checkbox" name="{{ $key }}" value="1" class="tr-switch" @checked(old($key, $settings[$key]))>
+                            <span class="text-sm"><i class="fas {{ $icon }} text-tr-gold-ink mr-1" aria-hidden="true"></i> {{ $label }}</span>
+                        </label>
+                    @endforeach
+                </div>
+            </x-royal.section>
+
+            <x-royal.section title="เวลาทำการ" icon="fa-business-time" hint="ใช้กับนโยบาย SLA ที่ตั้งค่าให้นับเฉพาะเวลาทำการ">
+                <div class="grid md:grid-cols-2 gap-4">
+                    <label class="block">
+                        <span class="tr-help block">เวลาเปิดทำการ</span>
+                        <input type="time" name="business_hours_start" required value="{{ old('business_hours_start', $settings['business_hours_start']) }}" class="tr-input w-full">
+                    </label>
+                    <label class="block">
+                        <span class="tr-help block">เวลาปิดทำการ</span>
+                        <input type="time" name="business_hours_end" required value="{{ old('business_hours_end', $settings['business_hours_end']) }}" class="tr-input w-full">
+                    </label>
+                </div>
+                <fieldset>
+                    <legend class="tr-help">วันทำการ</legend>
+                    @php $selectedDays = old('working_days', $settings['working_days']); @endphp
+                    <div class="flex flex-wrap gap-4">
+                        @foreach($weekDays as $num => $dayLabel)
+                            <label class="flex items-center gap-2 cursor-pointer">
+                                <input type="checkbox" name="working_days[]" value="{{ $num }}" class="tr-check" @checked(in_array($num, (array) $selectedDays))>
+                                <span class="text-sm">{{ $dayLabel }}</span>
+                            </label>
+                        @endforeach
+                    </div>
+                </fieldset>
+            </x-royal.section>
+
+            <x-royal.savebar />
+        </form>
+    </section>
 </div>
 @endsection

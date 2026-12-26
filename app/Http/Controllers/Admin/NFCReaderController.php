@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\NFCReader;
+use App\Support\AdminErrorText;
 use Exception;
 use Illuminate\Http\Request;
 
@@ -78,6 +79,8 @@ class NFCReaderController extends Controller
         // ✅ ตรวจสอบสิทธิ์ในการสร้าง
         $this->authorize('create', NFCReader::class);
 
+        $this->decodeSettings($request);
+
         $validated = $request->validate([
             'name' => 'required|string|max:255',
             'reader_id' => 'required|string|unique:nfc_readers,reader_id',
@@ -102,7 +105,7 @@ class NFCReaderController extends Controller
         } catch (Exception $e) {
             return back()
                 ->withInput()
-                ->with('error', 'ไม่สามารถเพิ่มเครื่องอ่านบัตรได้: '.$e->getMessage());
+                ->with('error', AdminErrorText::from($e, 'ไม่สามารถเพิ่มเครื่องอ่านบัตรได้'));
         }
     }
 
@@ -164,6 +167,8 @@ class NFCReaderController extends Controller
         // ✅ ตรวจสอบสิทธิ์ก่อนอัพเดท
         $this->authorize('update', $nfcReader);
 
+        $this->decodeSettings($request);
+
         $validated = $request->validate([
             'name' => 'required|string|max:255',
             'location' => 'required|string|max:255',
@@ -182,7 +187,7 @@ class NFCReaderController extends Controller
         } catch (Exception $e) {
             return back()
                 ->withInput()
-                ->with('error', 'ไม่สามารถอัพเดทข้อมูลได้: '.$e->getMessage());
+                ->with('error', AdminErrorText::from($e, 'ไม่สามารถอัพเดทข้อมูลได้'));
         }
     }
 
@@ -203,7 +208,7 @@ class NFCReaderController extends Controller
                 ->route('admin.nfc-readers.index')
                 ->with('success', 'ลบเครื่องอ่านบัตรสำเร็จ');
         } catch (Exception $e) {
-            return back()->with('error', 'ไม่สามารถลบเครื่องอ่านบัตรได้: '.$e->getMessage());
+            return back()->with('error', AdminErrorText::from($e, 'ไม่สามารถลบเครื่องอ่านบัตรได้'));
         }
     }
 
@@ -222,7 +227,7 @@ class NFCReaderController extends Controller
 
             return back()->with('success', 'เปิดใช้งานเครื่องอ่านบัตรสำเร็จ');
         } catch (Exception $e) {
-            return back()->with('error', 'ไม่สามารถเปิดใช้งานได้: '.$e->getMessage());
+            return back()->with('error', AdminErrorText::from($e, 'ไม่สามารถเปิดใช้งานได้'));
         }
     }
 
@@ -241,7 +246,7 @@ class NFCReaderController extends Controller
 
             return back()->with('success', 'ปิดการใช้งานเครื่องอ่านบัตรสำเร็จ');
         } catch (Exception $e) {
-            return back()->with('error', 'ไม่สามารถปิดการใช้งานได้: '.$e->getMessage());
+            return back()->with('error', AdminErrorText::from($e, 'ไม่สามารถปิดการใช้งานได้'));
         }
     }
 
@@ -260,7 +265,7 @@ class NFCReaderController extends Controller
 
             return back()->with('success', 'ตั้งค่าเครื่องอ่านบัตรเป็นโหมดปรับปรุงสำเร็จ');
         } catch (Exception $e) {
-            return back()->with('error', 'ไม่สามารถตั้งค่าได้: '.$e->getMessage());
+            return back()->with('error', AdminErrorText::from($e, 'ไม่สามารถตั้งค่าได้'));
         }
     }
 
@@ -303,5 +308,20 @@ class NFCReaderController extends Controller
             'last_heartbeat' => $nfcReader->last_heartbeat,
             'location' => $nfcReader->location,
         ]);
+    }
+
+    /**
+     * ฟอร์มส่งการตั้งค่าเป็นข้อความ JSON ต้องแปลงเป็น array ก่อน validate
+     * (ถ้า JSON ผิดรูปแบบจะปล่อยเป็นข้อความ ให้กติกา array แจ้ง error)
+     */
+    private function decodeSettings(Request $request): void
+    {
+        $raw = $request->input('settings');
+        if (is_string($raw)) {
+            $decoded = json_decode($raw, true);
+            if (is_array($decoded)) {
+                $request->merge(['settings' => $decoded]);
+            }
+        }
     }
 }

@@ -24,7 +24,7 @@
 
     <x-seller-kit.header title="หมวดหมู่ POS" icon="🗂️" crumb="ร้านค้า · POS"
                          subtitle="จัดกลุ่มสินค้าเพื่อให้พนักงานหาได้เร็วบนหน้าจอขาย">
-        <button type="button" class="tp-btn tp-btn-primary" @click="openCreate()">＋ เพิ่มหมวดหมู่</button>
+        <button type="button" class="tp-btn tp-btn-primary" @click="openCreate()" data-tour="shop.pos-cat.add">＋ เพิ่มหมวดหมู่</button>
     </x-seller-kit.header>
 
     @include('seller.pos.partials.nav')
@@ -32,7 +32,7 @@
     <x-seller-kit.errors />
 
     @if($categories->count() > 0)
-        <div style="display:grid; grid-template-columns:repeat(auto-fill,minmax(250px,1fr)); gap:16px;">
+        <div style="display:grid; grid-template-columns:repeat(auto-fill,minmax(250px,1fr)); gap:16px;" data-tour="shop.pos-cat.list">
             @foreach($categories as $category)
                 @php
                     $cColor = $safeColor($category->color);
@@ -52,7 +52,7 @@
                         <x-seller-kit.pill :tone="$category->is_active ? 'ok' : 'muted'">{{ $category->is_active ? 'เปิดใช้งาน' : 'ปิดใช้งาน' }}</x-seller-kit.pill>
                         @if($category->show_in_pos)<x-seller-kit.pill tone="info">แสดงในหน้าขาย</x-seller-kit.pill>@endif
                     </div>
-                    <div style="display:flex; gap:8px; margin-top:auto;">
+                    <div style="display:flex; gap:8px; margin-top:auto;" @if($loop->first) data-tour="shop.pos-cat.actions" @endif>
                         <button type="button" class="tp-btn tp-btn-sm" style="flex:1;" @click="openEdit({{ (int) $category->id }})">✏️ แก้ไข</button>
                         <form method="POST" action="{{ route('seller.pos.categories.destroy', $category->id) }}" style="flex:1;"
                               onsubmit="return confirm('ต้องการลบหมวดหมู่นี้ใช่หรือไม่? สินค้าในหมวดจะไม่ถูกลบ');">
@@ -85,15 +85,15 @@
             <template x-if="editing"><input type="hidden" name="_method" value="PUT"></template>
             <div id="cat-modal-title" style="font-size:18px; font-weight:800;" x-text="editing ? '✏️ แก้ไขหมวดหมู่' : '＋ เพิ่มหมวดหมู่ใหม่'"></div>
 
-            <div>
+            <div data-tour="shop.pos-cat.name">
                 <label for="cat-name" style="font-size:12.5px; font-weight:700;">ชื่อหมวดหมู่ <span style="color:var(--tp-bad, #d9534f);">*</span></label>
                 <input id="cat-name" type="text" name="name" x-model="form.name" required maxlength="255" class="tp-input" style="margin-top:6px;">
             </div>
-            <div>
+            <div data-tour="shop.pos-cat.desc">
                 <label for="cat-desc" style="font-size:12.5px; font-weight:700;">คำอธิบาย</label>
                 <textarea id="cat-desc" name="description" x-model="form.description" rows="2" class="tp-input" style="margin-top:6px; resize:vertical;"></textarea>
             </div>
-            <div style="display:grid; grid-template-columns:repeat(3,1fr); gap:12px;">
+            <div style="display:grid; grid-template-columns:repeat(3,1fr); gap:12px;" data-tour="shop.pos-cat.look">
                 <div>
                     <label for="cat-icon" style="font-size:12.5px; font-weight:700;">ไอคอน</label>
                     <input id="cat-icon" type="text" name="icon" x-model="form.icon" maxlength="100" placeholder="📦" class="tp-input" style="margin-top:6px; text-align:center;">
@@ -107,7 +107,7 @@
                     <input id="cat-order" type="number" name="order" x-model.number="form.order" min="0" class="tp-input tp-num" style="margin-top:6px;">
                 </div>
             </div>
-            <div style="display:flex; flex-wrap:wrap; gap:16px;">
+            <div style="display:flex; flex-wrap:wrap; gap:16px;" data-tour="shop.pos-cat.flags">
                 <label style="display:flex; align-items:center; gap:8px; font-size:13px; font-weight:700; cursor:pointer;">
                     <input type="hidden" name="is_active" value="0">
                     <input type="checkbox" name="is_active" value="1" x-model="form.is_active" style="width:18px; height:18px; accent-color:var(--accent1);"> เปิดใช้งาน
@@ -119,7 +119,7 @@
             </div>
             <div style="display:grid; grid-template-columns:1fr 1.4fr; gap:10px;">
                 <button type="button" class="tp-btn" @click="open = false">ยกเลิก</button>
-                <button type="submit" class="tp-btn tp-btn-primary" :disabled="saving" :style="{ opacity: saving ? .6 : 1 }"><span x-text="saving ? 'กำลังบันทึก…' : 'บันทึก'"></span></button>
+                <button type="submit" class="tp-btn tp-btn-primary" data-tour="shop.pos-cat.save" :disabled="saving" :style="{ opacity: saving ? .6 : 1 }"><span x-text="saving ? 'กำลังบันทึก…' : 'บันทึก'"></span></button>
             </div>
         </form>
       </div>

@@ -36,13 +36,6 @@ class JuntraMlmReadService
     /** เพดานจำนวนสมาชิกที่นับขนาดทีม — เกินนี้ตัวเลขทีมเป็น "อย่างน้อย" (team_size_capped) */
     private const MAX_TEAM_SCAN = 50000;
 
-    /** สถานะที่นับเป็นรายได้ — rejected = ถูกดึงคืน/ยกเลิกแล้ว เงินไม่อยู่ในกระเป๋า */
-    private const EARNED_STATUSES = [
-        FortuneCommission::STATUS_PENDING,
-        FortuneCommission::STATUS_APPROVED,
-        FortuneCommission::STATUS_PAID,
-    ];
-
     public function tree(int $userId, int $depth = self::DEFAULT_TREE_DEPTH): array
     {
         $depth = max(1, min($depth, self::MAX_TREE_DEPTH));
@@ -243,7 +236,7 @@ class JuntraMlmReadService
                 'tree' => null,
                 'depth_returned' => 0,
                 'total_descendants' => 0,
-                'note' => 'user is not enrolled in MLM',
+                'note' => 'user is not enrolled in the network',
             ];
         }
 
@@ -272,7 +265,7 @@ class JuntraMlmReadService
 
         $fortuneSums = FortuneCommission::query()
             ->whereIn('mlm_member_id', $members->pluck('id')->all())
-            ->whereIn('status', self::EARNED_STATUSES)
+            ->earned()
             ->select('mlm_member_id', DB::raw('SUM(amount) as total'))
             ->groupBy('mlm_member_id')
             ->pluck('total', 'mlm_member_id');
@@ -371,7 +364,7 @@ class JuntraMlmReadService
         $all = FortuneCommission::query()->where('user_id', $userId);
         // 🔧 (2026-09-21) การ์ด "รายได้" ไม่นับรายการที่ถูกดึงคืน (rejected) — เดิมนับทุกสถานะ
         //   บิลที่ถูกยกเลิกแล้วยังโผล่เป็นรายได้ ยอดบนการ์ดเกินเงินที่อยู่ในกระเป๋าจริง
-        $earned = (clone $all)->whereIn('status', self::EARNED_STATUSES);
+        $earned = (clone $all)->earned();
 
         return [
             'user' => $this->slimUser($userId),
@@ -400,7 +393,7 @@ class JuntraMlmReadService
      */
     private function walletSummary(int $userId): array
     {
-        $wallet = Wallet::where('user_id', $userId)->first(['balance', 'currency']);
+        $wallet = Wallet::personal()->where('user_id', $userId)->first(['balance', 'currency']);
 
         return [
             'balance' => (float) ($wallet?->balance ?? 0),
@@ -415,7 +408,7 @@ class JuntraMlmReadService
         $from = now()->startOfMonth()->subMonths($months - 1);
         $rows = FortuneCommission::query()
             ->where('user_id', $userId)
-            ->whereIn('status', self::EARNED_STATUSES)
+            ->earned()
             ->where('created_at', '>=', $from)
             ->get(['created_at', 'amount'])
             ->groupBy(fn (FortuneCommission $c) => $c->created_at->format('Y-m'))

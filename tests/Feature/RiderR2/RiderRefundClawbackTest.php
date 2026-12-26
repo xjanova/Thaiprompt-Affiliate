@@ -30,7 +30,7 @@ use PHPUnit\Framework\Attributes\Group;
  * แพลตฟอร์มต้องเหลือเท่าส่วนแบ่งค่าส่งของตัวเองพอดี — ไม่รับภาระแทนร้าน
  *
  * ครอบคลุม: ร้านค้า (รายได้ยังพักอยู่ / จ่ายร้านไปแล้ว + wallet ร้านไม่พอ → หนี้) ทั้งผ่าน Order::cancel และ RefundService
- *         · งานไรเดอร์ยังไม่สำเร็จ = ไม่เรียกคืน · ตลาดสด: แอดมินยกเลิกจาก "ส่งถึงแล้ว" (พอ / ไม่พอ → หนี้) + กดซ้ำไม่หักซ้ำ
+ *         · งานไรเดอร์ยังไม่สำเร็จ = ไม่เรียกคืน · ตลาดไทยพร้อม: แอดมินยกเลิกจาก "ส่งถึงแล้ว" (พอ / ไม่พอ → หนี้) + กดซ้ำไม่หักซ้ำ
  */
 #[Group('rider-r2')]
 class RiderRefundClawbackTest extends HandoverTestCase
@@ -43,7 +43,7 @@ class RiderRefundClawbackTest extends HandoverTestCase
     {
         // สินค้า 100 (GP 10) · ร้านส่งฟรี (ออกค่าส่ง 40) + โบนัส 15 · ผู้ซื้อจ่าย 100
         [$order, $buyer, $seller] = $this->makeDeferredShopOrder(bonus: 15, subsidy: 40, shipping: 0);
-        Wallet::where('user_id', $seller->id)->update(['balance' => 100]);
+        $this->setShopBalance($seller, 100);
         $job = $this->completeDelivery($order, shopBonus: 15);
 
         // ร้าน: 100 − GP 10 − ค่าส่ง 40 − โบนัส 15 = 35 (ยังพักอยู่ — ส่งแบบปุ่มเดิม ยังไม่ครบเวลาพักเงิน)
@@ -60,7 +60,7 @@ class RiderRefundClawbackTest extends HandoverTestCase
         $this->assertSame('refunded', $order->fresh()->payment_status);
         $this->assertEqualsWithDelta(100.0, $this->walletOf($buyer), 0.001, 'คืนค่าสินค้าเต็ม (ผู้ซื้อไม่ได้จ่ายค่าส่ง)');
         $this->assertSame(EarningsLedger::STATUS_CANCELLED, $ledger->fresh()->status, 'รายได้ที่ยังพักอยู่ถูกยกเลิก');
-        $this->assertEqualsWithDelta(45.0, $this->walletOf($seller), 0.001, 'เรียกคืนต้นทุนไรเดอร์ 55 จากร้าน');
+        $this->assertEqualsWithDelta(45.0, $this->shopBalance($seller), 0.001, 'เรียกคืนต้นทุนไรเดอร์ 55 จากร้าน');
         $this->assertEqualsWithDelta(47.0, $this->riderEarningCredits($job), 0.001, 'ไรเดอร์ไม่ถูกเรียกเงินคืน');
         $this->assertSame(0, WalletTransaction::where('reference_type', 'rider_job')->where('reference_id', $job->id)->where('type', '!=', 'deposit')->count());
 
@@ -78,19 +78,19 @@ class RiderRefundClawbackTest extends HandoverTestCase
     public function test_refund_after_seller_was_paid_and_wallet_is_short_records_rider_cost_debt(): void
     {
         [$order, $buyer, $seller] = $this->makeDeferredShopOrder(bonus: 15, subsidy: 40, shipping: 0);
-        Wallet::where('user_id', $seller->id)->update(['balance' => 20]);
+        $this->setShopBalance($seller, 20);
         $job = $this->completeDelivery($order, shopBonus: 15);
 
         // ครบเวลาพักเงิน → โอนรายได้ 35 ให้ร้าน (wallet ร้าน 55)
         $ledger = EarningsLedger::where('source_type', 'Order')->where('source_id', $order->id)->firstOrFail();
         $released = app(SellerPayoutService::class)->releaseLedger((int) $ledger->id, now()->addDays(4));
         $this->assertSame('credited', $released['status']);
-        $this->assertEqualsWithDelta(55.0, $this->walletOf($seller), 0.001);
+        $this->assertEqualsWithDelta(55.0, $this->shopBalance($seller), 0.001);
 
         $report = app(RefundService::class)->processFullRefund($order->fresh(), null, 'ลูกค้าไม่ได้รับของตามรูป');
 
         // ร้าน: หักคืนรายได้ 35 ก่อน (เหลือ 20) แล้วต้นทุนไรเดอร์ 55 → หักได้ 20 + หนี้ 35
-        $this->assertEqualsWithDelta(0.0, $this->walletOf($seller), 0.001);
+        $this->assertEqualsWithDelta(0.0, $this->shopBalance($seller), 0.001);
         $this->assertEqualsWithDelta(55.0, $report['summary']['total_rider_cost_clawback'], 0.001);
         $row = $report['rider_cost_clawback'][0];
         $this->assertSame((int) $seller->id, $row['user_id']);
@@ -124,7 +124,7 @@ class RiderRefundClawbackTest extends HandoverTestCase
     public function test_refund_without_a_completed_rider_job_does_not_charge_the_seller_rider_costs(): void
     {
         [$order, $buyer, $seller] = $this->makeDeferredShopOrder(bonus: 15, subsidy: 40, shipping: 0);
-        Wallet::where('user_id', $seller->id)->update(['balance' => 100]);
+        $this->setShopBalance($seller, 100);
         $rider = $this->makeRider();
         $job = $this->makeHandoverJob($order, $rider, 'delivering', ['shop_bonus' => 15, 'handover_required' => false]);
 
@@ -132,13 +132,13 @@ class RiderRefundClawbackTest extends HandoverTestCase
 
         $this->assertSame('failed', $job->fresh()->status, 'ไรเดอร์ยังไม่ส่งถึง → ไม่ได้ค่าส่ง');
         $this->assertSame([], $report['rider_cost_clawback']);
-        $this->assertEqualsWithDelta(100.0, $this->walletOf($seller), 0.001);
+        $this->assertEqualsWithDelta(100.0, $this->shopBalance($seller), 0.001);
         $this->assertEqualsWithDelta(100.0, $this->walletOf($buyer), 0.001);
         $this->assertSame(0.0, $this->riderEarningCredits($job));
     }
 
     // =====================================================
-    // ตลาดสด: แอดมินยกเลิกจาก "ส่งถึงแล้ว"
+    // ตลาดไทยพร้อม: แอดมินยกเลิกจาก "ส่งถึงแล้ว"
     // =====================================================
 
     public function test_fresh_market_admin_cancel_from_delivered_claws_back_rider_costs(): void
@@ -154,12 +154,13 @@ class RiderRefundClawbackTest extends HandoverTestCase
 
         $this->assertSame(FreshMarketOrder::STATUS_CANCELLED, $cancelled->order_status);
         $this->assertSame('refunded', $cancelled->escrow_status);
-        $this->assertEqualsWithDelta(1000.0 - $paid + 100.0, $this->walletOf($buyer), 0.001, 'คืนค่าสินค้า (ผู้ซื้อไม่ได้จ่ายค่าส่ง)');
+        // ผู้ซื้อจ่ายค่าสินค้า = ราคาร้าน 100 + GP 10 = 110 (ตลาดไทยพร้อมไม่มี VAT) → คืนเต็มที่จ่าย
+        $this->assertEqualsWithDelta(1000.0 - $paid + 110.0, $this->walletOf($buyer), 0.001, 'คืนค่าสินค้า (ผู้ซื้อไม่ได้จ่ายค่าส่ง)');
 
         // ร้านออกค่าส่ง 30 + โบนัส 12 = 42 → หักจาก wallet ร้าน 50 เหลือ 8
         $costs = round((float) $order->delivery_subsidy_amount + (float) $order->rider_bonus_amount, 2);
         $this->assertEqualsWithDelta(42.0, $costs, 0.001);
-        $this->assertEqualsWithDelta(8.0, $this->walletOf($sellerUser), 0.001);
+        $this->assertEqualsWithDelta(8.0, $this->marketBalance($sellerUser), 0.001);
         $this->assertEqualsWithDelta($riderPaid, $this->riderEarningCredits($job), 0.001, 'ไรเดอร์ไม่ถูกเรียกเงินคืน');
         $this->assertSame(0, WalletDebt::where('source_type', FreshMarketService::DEBT_SOURCE_RIDER_COST)->count());
 
@@ -168,7 +169,7 @@ class RiderRefundClawbackTest extends HandoverTestCase
 
         // กดยกเลิกซ้ำ → ไม่หักซ้ำ
         (new FreshMarketService)->cancelOrder($cancelled->fresh(), 'กดซ้ำ', 'admin', $admin);
-        $this->assertEqualsWithDelta(8.0, $this->walletOf($sellerUser), 0.001);
+        $this->assertEqualsWithDelta(8.0, $this->marketBalance($sellerUser), 0.001);
         $this->assertSame(1, WalletTransaction::where('reference_type', FreshMarketService::REF_RIDER_COST_CLAWBACK)->where('reference_id', $order->id)->count());
     }
 
@@ -178,7 +179,7 @@ class RiderRefundClawbackTest extends HandoverTestCase
 
         (new FreshMarketService)->cancelOrder($order->fresh(), 'คืนเงินลูกค้า', 'admin', User::factory()->create(['role' => 'admin']));
 
-        $this->assertEqualsWithDelta(0.0, $this->walletOf($sellerUser), 0.001);
+        $this->assertEqualsWithDelta(0.0, $this->marketBalance($sellerUser), 0.001);
         $debt = WalletDebt::where('source_type', FreshMarketService::DEBT_SOURCE_RIDER_COST)->where('source_id', $order->id)->firstOrFail();
         $this->assertSame((int) $sellerUser->id, (int) $debt->user_id);
         $this->assertEqualsWithDelta(32.0, (float) $debt->remaining_amount, 0.001, 'ต้นทุน 42 − หักได้ 10 = หนี้ 32');
@@ -227,7 +228,7 @@ class RiderRefundClawbackTest extends HandoverTestCase
     }
 
     /**
-     * ออเดอร์ตลาดสดส่งด้วยไรเดอร์ จ่าย wallet แล้ว ไรเดอร์ส่งสำเร็จ (ได้ค่าส่ง + โบนัส) สถานะ "ส่งถึงแล้ว" ยังไม่ปิดออเดอร์
+     * ออเดอร์ตลาดไทยพร้อมส่งด้วยไรเดอร์ จ่าย wallet แล้ว ไรเดอร์ส่งสำเร็จ (ได้ค่าส่ง + โบนัส) สถานะ "ส่งถึงแล้ว" ยังไม่ปิดออเดอร์
      * สินค้า 100 · ร้านส่งฟรี (ค่าส่งเต็ม 30) + โบนัส 12
      *
      * @return array{0: FreshMarketOrder, 1: User, 2: User}
@@ -236,16 +237,18 @@ class RiderRefundClawbackTest extends HandoverTestCase
     {
         FreshMarketSetting::clearCache();
         FreshMarketSetting::create([
-            'brand_name' => 'ตลาดสดทดสอบ', 'ai_provider' => 'groq', 'ai_model' => 'llama-3.3-70b-versatile',
+            'brand_name' => 'ตลาดไทยพร้อมทดสอบ', 'ai_provider' => 'groq', 'ai_model' => 'llama-3.3-70b-versatile',
             'platform_fee_percentage' => 10, 'fee_mode' => 'percentage', 'escrow_enabled' => true, 'cod_enabled' => true,
             'rider_enabled' => true, 'cashback_enabled' => false, 'mlm_commission_enabled' => false,
         ]);
         FreshMarketSetting::clearCache();
         Setting::set('pricing.fresh_market_gp_rate', '10', 'float', 'pricing');
         Setting::set('rider.max_distance_km', '15', 'float', 'rider');
+        $this->pinLegacyRiderFees(); // ตัวเลขในเทสคิดจากสูตรค่าส่งเดิม (ขั้นต่ำ ฿30)
 
-        $buyer = $this->makeUser('ผู้ซื้อตลาดสด', 1000);
-        $sellerUser = $this->makeUser('ร้านผักส่งฟรี', $sellerBalance);
+        $buyer = $this->makeUser('ผู้ซื้อตลาดไทยพร้อม', 1000);
+        $sellerUser = $this->makeUser('ร้านผักส่งฟรี');
+        $this->setMarketBalance($sellerUser, $sellerBalance);
         $seller = FreshMarketSeller::create([
             'user_id' => $sellerUser->id, 'shop_name' => 'ร้านผักส่งฟรี', 'phone' => '0812345678', 'address' => 'ตลาดทดสอบ',
             'latitude' => 13.7291, 'longitude' => 100.5210, 'is_active' => true, 'is_suspended' => false, 'is_verified' => true,
@@ -273,7 +276,7 @@ class RiderRefundClawbackTest extends HandoverTestCase
         $job = new RiderJob;
         $job->forceFill([
             'rider_id' => $rider->id, 'job_type' => 'fresh_market', 'source_type' => $order->getMorphClass(), 'source_id' => $order->id,
-            'customer_id' => $order->buyer_id, 'title' => 'ส่งของตลาดสด '.$order->order_number,
+            'customer_id' => $order->buyer_id, 'title' => 'ส่งของตลาดไทยพร้อม '.$order->order_number,
             'pickup_address' => 'ร้านผัก', 'pickup_latitude' => 13.7291, 'pickup_longitude' => 100.5210,
             'delivery_address' => '99 ถนนทดสอบ', 'delivery_latitude' => self::DROP_LAT, 'delivery_longitude' => self::DROP_LNG,
             'total_fee' => 30, 'rider_earnings' => 24, 'platform_fee' => 6, 'shop_bonus' => 12, 'cod_amount' => 0,

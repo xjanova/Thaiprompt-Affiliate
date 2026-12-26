@@ -173,7 +173,7 @@ class OrderApiController extends Controller
     }
 
     /**
-     * POST /api/v1/orders/{id}/confirm-received — ผู้ซื้อยืนยันรับสินค้า (delivered → completed)
+     * POST /api/v1/orders/{id}/confirm-received — ผู้ซื้อยืนยันรับสินค้า (delivered หรือพัสดุที่ shipped แล้ว → completed)
      */
     public function confirmReceived(int $id): JsonResponse
     {
@@ -189,13 +189,13 @@ class OrderApiController extends Controller
                     return $order;
                 }
 
-                if ($order->status !== 'delivered') {
-                    throw ShopException::make(ShopException::ACTION_NOT_ALLOWED, 'ยืนยันรับสินค้าได้เมื่อสินค้าส่งถึงแล้วเท่านั้น', 409);
+                if (! $order->canConfirmReceived()) {
+                    throw ShopException::make(ShopException::ACTION_NOT_ALLOWED, 'ยืนยันรับสินค้าได้หลังร้านจัดส่งสินค้าแล้วเท่านั้น', 409);
                 }
 
                 // ผู้ซื้อกดเอง ไม่ต้องแจ้งเตือนตัวเอง
                 $order->suppressStatusNotification = true;
-                $order->markAsCompleted();
+                $order->confirmReceivedByBuyer();
 
                 return $order;
             });
@@ -232,7 +232,7 @@ class OrderApiController extends Controller
             'title' => 'nullable|string|max:200',
             'comment' => 'required|string|min:2|max:1000',
             'images' => 'nullable|array|max:5',
-            'images.*' => 'image|max:2048',
+            'images.*' => 'image|mimes:jpg,jpeg,png,webp,gif|max:2048',
         ], [
             'rating.required' => 'กรุณาให้คะแนนสินค้า',
             'rating.min' => 'คะแนนต้องอยู่ระหว่าง 1-5',
@@ -276,7 +276,7 @@ class OrderApiController extends Controller
         try {
             $paths = [];
             foreach ((array) $request->file('images', []) as $image) {
-                $paths[] = $image->store('reviews', 'public');
+                $paths[] = app(\App\Services\ImageUploadService::class)->storeCompressed($image, 'reviews');
             }
 
             $review = ProductReview::create([
@@ -292,6 +292,9 @@ class OrderApiController extends Controller
             ]);
 
             $item->product?->updateRating();
+
+            // 🔔 แจ้งผู้ขาย (push เข้าแอป)
+            app(\App\Services\SellerReviewNotifier::class)->productReview($review);
 
             return response()->json([
                 'success' => true,
@@ -563,7 +566,7 @@ class OrderApiController extends Controller
             // อัพโหลดไฟล์แนบ (ถ้ามี)
             if ($request->hasFile('attachment')) {
                 $file = $request->file('attachment');
-                $attachmentPath = $file->store('order-messages/'.$order->id, 'public');
+                $attachmentPath = app(\App\Services\ImageUploadService::class)->storeCompressed($file, 'order-messages/'.$order->id);
                 $attachmentType = $this->getAttachmentType($file->getMimeType());
             }
 

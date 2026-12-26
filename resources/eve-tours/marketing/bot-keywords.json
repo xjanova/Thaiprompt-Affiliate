@@ -1,0 +1,41 @@
+{
+  "id": "marketing.bot-keywords",
+  "group": "marketing",
+  "title": "Keywords ของบอท",
+  "summary": "หน้าที่จะใช้ตั้งคำตอบสำเร็จรูป ตอนนี้ยังเพิ่มหรือแก้เองไม่ได้",
+  "pages": {
+    "web": [
+      "chatbot.keywords"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "Keywords ของบอท",
+      "body": "Keywords คือคำตอบสำเร็จรูป เมื่อลูกค้าพิมพ์คำที่ตั้งไว้ บอทตอบทันทีโดยไม่ใช้ AI ส่วนนี้กำลังพัฒนา ตอนนี้ยังเพิ่ม แก้ หรือลบเองไม่ได้ค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "list",
+      "title": "รายการที่มี",
+      "body": "ถ้ามีรายการอยู่แล้ว ตารางจะบอกคำ คำตอบ แบบการจับคู่ และสถานะ ตรงทุกตัว ต้องพิมพ์เหมือนกันทั้งหมด มีคำนี้ มีคำนั้นอยู่ในประโยคก็พอ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "instead",
+      "title": "ระหว่างนี้ทำอย่างไร",
+      "body": "เขียนคำถามที่ลูกค้าถามบ่อยพร้อมคำตอบไว้ในช่อง คำสั่งประจำตัวบอท ที่หน้าแก้ไขบอท บอทจะใช้ตอบได้",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    }
+  ]
+}

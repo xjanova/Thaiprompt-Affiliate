@@ -6,6 +6,7 @@ use App\Http\Controllers\Api\V1\Concerns\SellerAppResponses;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Services\Ekyc\EkycException;
+use App\Services\Ekyc\EkycGate;
 use App\Services\Ekyc\EkycService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -31,13 +32,27 @@ class EkycApiController extends Controller
 
     /**
      * GET /ekyc/status
+     *
+     * แอดมินปิด AI eKYC และผู้ใช้ยังต้องยืนยันตัวตน → 404 EKYC_DISABLED = แอปทุกรุ่นพาไปหน้าส่งรูปบัตรแบบเดิมเอง
+     * ยืนยันแล้ว / รอตรวจ / กำลังตรวจ → ตอบตามปกติ (หน้าผลและโปรไฟล์ยังอ่านสถานะได้) แต่ไม่ชวนถ่ายใหม่
      */
     public function status(Request $request): JsonResponse
     {
         /** @var User $user */
         $user = $request->user();
 
-        return $this->ok($this->ekyc->status($user));
+        $status = $this->ekyc->status($user);
+
+        if (! EkycGate::aiEnabled()) {
+            if (! $status['verified'] && ! $status['processing'] && $status['kyc_status'] !== 'pending') {
+                $disabled = EkycException::disabled();
+
+                return $this->fail($disabled->errorCode, $disabled->getMessage(), 404);
+            }
+            $status = array_merge($status, ['can_start' => false, 'can_retake' => false, 'can_request_review' => false]);
+        }
+
+        return $this->ok($status);
     }
 
     /**
@@ -65,11 +80,17 @@ class EkycApiController extends Controller
             return $bad;
         }
 
+        // ชนิดเอกสาร (แอปรุ่นเก่าไม่ส่ง = บัตรประชาชนไทย)
+        $docType = (string) ($request->input('doc_type') ?: EkycService::DOC_THAI_ID);
+        if (! array_key_exists($docType, (array) config('ekyc.documents', []))) {
+            return $this->fail('VALIDATION_ERROR', 'ไม่รองรับเอกสารชนิดนี้', 422, ['field' => 'doc_type']);
+        }
+
         /** @var User $user */
         $user = $request->user();
 
-        return $this->run(function () use ($user, $id, $request) {
-            $result = $this->ekyc->submitIdCard($user, $id, $request->file('image'));
+        return $this->run(function () use ($user, $id, $request, $docType) {
+            $result = $this->ekyc->submitIdCard($user, $id, $request->file('image'), $docType);
 
             return $this->ok($result, $result['status'] === 'retake' ? 'กรุณาถ่ายรูปบัตรใหม่อีกครั้ง' : 'อ่านข้อมูลบัตรแล้ว');
         });
@@ -82,11 +103,16 @@ class EkycApiController extends Controller
     {
         $data = $this->validateOrFail($request, [
             'name_th' => ['nullable', 'string', 'min:2', 'max:120', 'regex:/^[\p{Thai}\s.]+$/u'],
+            // ชื่อภาษาอังกฤษตามหนังสือเดินทาง/เอกสารต่างประเทศ (ตัวอักษรละติน รวมตัวมีเครื่องหมาย เช่น é ü)
+            'name_en' => ['nullable', 'string', 'min:2', 'max:120', "regex:/^[\p{Latin}\s.'\-]+$/u"],
             'birth_date' => ['nullable', 'date_format:Y-m-d', 'after:1900-01-01', 'before:today'],
         ], [
             'name_th.min' => 'กรุณากรอกชื่อ-นามสกุลภาษาไทยให้ครบ',
             'name_th.max' => 'ชื่อยาวเกินไป',
             'name_th.regex' => 'กรุณากรอกชื่อ-นามสกุลเป็นภาษาไทยตามบัตร',
+            'name_en.min' => 'กรุณากรอกชื่อ-นามสกุลภาษาอังกฤษให้ครบ',
+            'name_en.max' => 'ชื่อยาวเกินไป',
+            'name_en.regex' => 'กรุณากรอกชื่อ-นามสกุลเป็นตัวอักษรภาษาอังกฤษตามเอกสาร',
             'birth_date.date_format' => 'รูปแบบวันเกิดไม่ถูกต้อง',
             'birth_date.after' => 'วันเกิดไม่ถูกต้อง',
             'birth_date.before' => 'วันเกิดไม่ถูกต้อง',
@@ -95,7 +121,7 @@ class EkycApiController extends Controller
             return $data;
         }
 
-        if (($data['name_th'] ?? null) === null && ($data['birth_date'] ?? null) === null) {
+        if (($data['name_th'] ?? null) === null && ($data['name_en'] ?? null) === null && ($data['birth_date'] ?? null) === null) {
             return $this->fail('VALIDATION_ERROR', 'กรุณาระบุข้อมูลที่ต้องการแก้ไข', 422);
         }
 
@@ -141,6 +167,20 @@ class EkycApiController extends Controller
 
             return $this->ok($result, $message);
         });
+    }
+
+    /**
+     * POST /ekyc/request-review — ข้ามการถ่ายใหม่ ให้เจ้าหน้าที่ตรวจจากรูปรอบล่าสุด
+     */
+    public function requestReview(Request $request): JsonResponse
+    {
+        /** @var User $user */
+        $user = $request->user();
+
+        return $this->run(fn () => $this->ok(
+            $this->ekyc->requestReview($user),
+            'ส่งข้อมูลให้เจ้าหน้าที่ตรวจแล้ว จะแจ้งผลให้ทราบโดยเร็ว',
+        ));
     }
 
     /**

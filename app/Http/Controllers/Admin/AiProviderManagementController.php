@@ -151,9 +151,11 @@ class AiProviderManagementController extends Controller
             ]);
 
         } catch (\Exception $e) {
+            \Illuminate\Support\Facades\Log::error('AiProviderManagementController: '.\App\Support\SafeLog::exceptionMessage($e));
+
             return response()->json([
                 'success' => false,
-                'message' => 'เกิดข้อผิดพลาด: '.$e->getMessage(),
+                'message' => 'เชื่อมต่อผู้ให้บริการไม่สำเร็จ กรุณาตรวจ API Key และลองใหม่',
             ]);
         }
     }
@@ -237,7 +239,7 @@ class AiProviderManagementController extends Controller
 
             return response()->json([
                 'success' => false,
-                'message' => 'เกิดข้อผิดพลาด: '.$e->getMessage(),
+                'message' => 'เชื่อมต่อผู้ให้บริการไม่สำเร็จ กรุณาตรวจ API Key และลองใหม่',
             ]);
         }
     }

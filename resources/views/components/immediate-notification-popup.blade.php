@@ -1,5 +1,5 @@
 <!-- Immediate Notification Popup (Floating/Toast Style) พร้อม Keyboard Navigation + Accessibility -->
-<div x-data="immediateNotificationPopup()" x-init="init()" class="fixed inset-0 pointer-events-none z-[9999]">
+<div x-data="immediateNotificationPopup()" class="fixed inset-0 pointer-events-none z-[9999]">
     <!-- Container for notifications - positioned at top right -->
     <div class="fixed top-4 right-4 flex flex-col gap-3 pointer-events-auto max-w-sm w-full">
         <template x-for="(notification, index) in notifications" :key="notification.id">

@@ -2,8 +2,10 @@
 
 namespace App\Services\Seller;
 
+use App\Models\ClassroomCourse;
 use App\Models\User;
 use App\Models\VendorStore;
+use App\Services\Classroom\TrainingGate;
 use App\Services\VendorSubscriptionService;
 
 /**
@@ -38,7 +40,7 @@ class SellerPanelGate
         }
 
         $isAdmin = (bool) $user->is_super_admin || in_array($user->role, ['admin', 'super_admin'], true);
-        $store = VendorStore::where('user_id', $user->id)->orderBy('id')->first();
+        $store = VendorStore::currentFor($user);
 
         // 1) ต้องเป็นผู้ขาย (เว็บ: role:seller,super_admin — แอดมินผ่านเสมอ)
         if (! $isAdmin && $user->role !== 'seller') {
@@ -46,10 +48,10 @@ class SellerPanelGate
             $state = $this->applications->stateFor($user, $latest);
 
             if ($state === 'pending') {
-                return $this->deny(403, 'STORE_PENDING', 'คำขอเปิดร้านของคุณกำลังรอทีมงานตรวจสอบ', ['application_state' => $state]);
+                return $this->deny(403, 'STORE_PENDING', $this->pendingMessage($latest, 'คำขอเปิดร้านของคุณกำลังรอทีมงานตรวจสอบ'), ['application_state' => $state]);
             }
 
-            return $this->deny(403, 'NOT_A_SELLER', 'บัญชีนี้ยังไม่ได้เปิดร้านค้า', ['application_state' => $state]);
+            return $this->deny(403, 'NOT_A_SELLER', 'บัญชีนี้ยังไม่ได้เปิดร้าน e-commerce', ['application_state' => $state]);
         }
 
         if ($isAdmin) {
@@ -70,6 +72,11 @@ class SellerPanelGate
             return $this->deny(403, 'NOT_A_SELLER', 'ยังไม่ได้ตั้งค่าร้านค้า กรุณาตั้งค่าร้านบนเว็บไซต์ก่อน', ['web_path' => '/seller/onboarding']);
         }
 
+        // 4a) ร้านใหม่รอทีมงานอนุมัติ (เว็บ: EnsureHasVendorStore → หน้ารออนุมัติ)
+        if ($store->isPendingApproval()) {
+            return $this->deny(403, 'STORE_PENDING', $this->pendingMessage($store, 'ร้านค้าของคุณกำลังรอทีมงานอนุมัติ'), ['application_state' => 'pending']);
+        }
+
         // 4) ร้านถูกระงับ/ปิด (SELLER-20)
         if (! $store->is_active || in_array($store->status, ['suspended', 'closed'], true)) {
             return $this->deny(403, 'STORE_SUSPENDED', 'ร้านค้าของคุณถูกระงับการใช้งาน กรุณาติดต่อเจ้าหน้าที่', [
@@ -83,6 +90,18 @@ class SellerPanelGate
         }
 
         return ['ok' => true, 'store' => $store];
+    }
+
+    /**
+     * ร้านรออนุมัติเพราะยังสอบไม่ผ่าน = บอกให้ไปสอบ (ไม่ใช่ให้รอเฉย ๆ)
+     */
+    private function pendingMessage(?VendorStore $store, string $default): string
+    {
+        $training = app(TrainingGate::class);
+
+        return $store && $training->blocks($store, ClassroomCourse::ROLE_SELLER)
+            ? $training->message(ClassroomCourse::ROLE_SELLER)
+            : $default;
     }
 
     /**
@@ -102,6 +121,16 @@ class SellerPanelGate
         }
 
         return false;
+    }
+
+    /**
+     * เจ้าของร้านคนนี้ขายได้จริงไหม (แอดมินข้าม KYC เหมือนข้อ 2 ใน check()) — ใช้ตัดสินว่าเดือนฟรีค่า GP เริ่มนับได้หรือยัง
+     */
+    public function ownerMaySell(User $user): bool
+    {
+        return (bool) $user->is_super_admin
+            || in_array($user->role, ['admin', 'super_admin'], true)
+            || $this->kycApproved($user);
     }
 
     /**

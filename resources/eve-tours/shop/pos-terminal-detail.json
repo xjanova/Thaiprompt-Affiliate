@@ -1,0 +1,47 @@
+{
+  "id": "shop.pos-terminal-detail",
+  "group": "shop",
+  "title": "รายละเอียดเครื่อง POS",
+  "summary": "ดูการเชื่อมต่อ ปิดใช้งาน หรือลบเครื่อง POS บนคอมพิวเตอร์",
+  "pages": {
+    "web": [
+      "seller.pos.terminals.show"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "เครื่อง POS",
+      "body": "หน้านี้แสดงคอมพิวเตอร์หนึ่งเครื่องที่ติดตั้งโปรแกรม POS และผูกกับร้านแล้ว ป้ายด้านบนบอกว่าออนไลน์และเปิดใช้อยู่ไหมค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "info",
+      "title": "ข้อมูลเครื่อง",
+      "body": "ดูรุ่นเครื่อง เวอร์ชันแอป และ ซิงก์ล่าสุด ถ้าซิงก์ล่าสุดนานเกินไป ให้เปิดโปรแกรม POS และตรวจอินเทอร์เน็ตที่เครื่องนั้น",
+      "target": {
+        "web": "shop.pos-machine.info"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "manage",
+      "title": "ปิดหรือลบเครื่อง",
+      "body": "ปิดใช้งานเครื่องนี้ ใช้หยุดชั่วคราว กดแล้วมีผลทันที เปิดกลับได้\nลบเครื่องนี้ ใช้เมื่อเลิกใช้จริง ถ้าจะใช้อีกต้องลงทะเบียนใหม่ด้วย API Key",
+      "target": {
+        "web": "shop.pos-machine.manage"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    }
+  ]
+}

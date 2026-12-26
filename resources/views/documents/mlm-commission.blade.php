@@ -14,7 +14,7 @@
 
 @section('title', $pageTitle)
 
-@section('meta_description', 'TP-Affiliate Pro - ระบบ MLM และ Commission ระดับ Enterprise รองรับ Unilevel, Binary และ Hybrid พร้อมคำนวณคอมมิชชั่นอัตโนมัติ')
+@section('meta_description', 'TP-Affiliate Pro - ระบบสายงานและ Commission ระดับ Enterprise รองรับ Unilevel, Binary และ Hybrid พร้อมคำนวณคอมมิชชั่นอัตโนมัติ')
 
 @php
     $appName = \App\Models\Setting::get('app_name', 'TP-Affiliate Pro');
@@ -24,7 +24,7 @@
 
 {{-- Hero Section --}}
 {{-- ธีมโนวา: แถบหัวเอกสารกรมท่า+กนกทองชุดเดียวกันทุกหน้า / ปิดธีม = สีประจำหน้าเดิม --}}
-<section class="relative py-20 lg:py-32 {{ config('shop.nova_public', true) ? 'nv-hero-band' : 'bg-gradient-to-br from-pink-900 via-rose-900 to-red-900' }} overflow-hidden">
+<section class="relative py-20 lg:py-32 nv-hero-band overflow-hidden">
     {{-- Background Pattern --}}
     <div class="absolute inset-0 opacity-10">
         <div class="absolute inset-0" style="background-image: linear-gradient(rgba(255,255,255,.1) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.1) 1px, transparent 1px); background-size: 50px 50px;"></div>
@@ -36,7 +36,7 @@
             <ol class="flex items-center space-x-2 text-sm text-slate-400">
                 <li><a href="{{ route('home') }}" class="hover:text-white transition-colors">หน้าแรก</a></li>
                 <li><i class="fas fa-chevron-right text-xs"></i></li>
-                <li class="text-white">MLM & Commission System</li>
+                <li class="text-white">Network & Commission System</li>
             </ol>
         </nav>
 
@@ -48,10 +48,10 @@
             </div>
 
             <h1 class="text-4xl md:text-5xl lg:text-6xl font-bold text-white mb-6">
-                MLM & Commission System
+                Network & Commission System
             </h1>
             <p class="text-xl text-pink-100 leading-relaxed mb-8">
-                ระบบ Multi-Level Marketing ระดับ Enterprise
+                ระบบสายงานระดับ Enterprise
                 <br class="hidden md:block">
                 รองรับหลายแผน คำนวณคอมมิชชั่นอัตโนมัติ ไม่จำกัดชั้น
             </p>

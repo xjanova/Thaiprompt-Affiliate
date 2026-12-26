@@ -4,9 +4,7 @@ use App\Http\Controllers\Auth\LineLoginController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\RegisterController;
 use App\Http\Controllers\Auth\SetupController;
-use App\Http\Controllers\Frontend\GameController;
 use App\Http\Controllers\Frontend\HomeController;
-use App\Http\Controllers\Frontend\PageController;
 use App\Http\Controllers\LanguageController;
 use App\Http\Controllers\OtpController;
 use App\Http\Controllers\SitemapController;
@@ -30,221 +28,10 @@ Route::get('/offline', function () {
     return view('offline');
 })->name('offline');
 
-// PWA Manifest - ดึงไอคอนจาก SiteSetting ที่แอดมินอัพโหลดไว้ (ไม่ได้อัปโหลด → ไอคอนแบรนด์ Thai Prompt)
-Route::get('/manifest.json', function () {
-    $site = \App\Models\SiteSetting::getSetting();
-    $appName = $site->app_name ?: ($site->site_name ?: config('app.brand_name', 'Thai Prompt'));
-    // ใช้เฉพาะไฟล์ที่แอดมินอัปโหลดเอง (accessor *_url คืนค่า default เสมอ จึงต้องเช็คคอลัมน์ดิบ)
-    $appIcon = $site->app_icon ? $site->app_icon_url : null;
-    $favicon = $site->favicon ? $site->favicon_url : null;
-    // ชนิดไฟล์ตามนามสกุลจริง (อัปโหลดผ่าน ImageUploadService ได้ .webp แต่เผื่อไฟล์อื่น)
-    $mime = fn (string $url) => match (strtolower(pathinfo(parse_url($url, PHP_URL_PATH) ?: '', PATHINFO_EXTENSION))) {
-        'png' => 'image/png',
-        'jpg', 'jpeg' => 'image/jpeg',
-        'svg' => 'image/svg+xml',
-        'ico' => 'image/x-icon',
-        default => 'image/webp',
-    };
-
-    return response()->json([
-        'name' => $appName.' - ระบบ Affiliate Marketing',
-        'short_name' => $appName,
-        'description' => $site->app_description ?: ($site->site_description ?: 'ระบบ Affiliate Marketing ครบวงจร'),
-        'start_url' => '/user/dashboard?standalone=true',
-        'scope' => '/',
-        'display' => 'standalone',
-        'orientation' => 'any',
-        // สีแบรนด์ Thai Prompt: กรมท่า #0C1A33
-        'background_color' => '#0C1A33',
-        'theme_color' => '#0C1A33',
-        'lang' => 'th',
-        'dir' => 'ltr',
-        'categories' => ['business', 'finance', 'shopping'],
-        'icons' => array_values(array_filter([
-            // ไอคอนแอปที่แอดมินอัปโหลด (ถ้ามี)
-            $appIcon ? [
-                'src' => $appIcon,
-                'sizes' => '512x512',
-                'type' => $mime($appIcon),
-                'purpose' => 'any',
-            ] : null,
-            // Favicon ที่แอดมินอัปโหลด (ถ้ามี)
-            $favicon ? [
-                'src' => $favicon,
-                'sizes' => '64x64',
-                'type' => $mime($favicon),
-                'purpose' => 'any',
-            ] : null,
-            // ไอคอนแบรนด์ Thai Prompt (ค่าเริ่มต้น)
-            [
-                'src' => asset('images/brand/android-chrome-192.png'),
-                'sizes' => '192x192',
-                'type' => 'image/png',
-                'purpose' => 'any',
-            ],
-            [
-                'src' => asset('images/brand/android-chrome-512.png'),
-                'sizes' => '512x512',
-                'type' => 'image/png',
-                'purpose' => 'any',
-            ],
-        ])),
-        'shortcuts' => [
-            [
-                'name' => 'แดชบอร์ด',
-                'short_name' => 'หน้าแรก',
-                'description' => 'เปิดหน้าแดชบอร์ด',
-                'url' => '/user/dashboard',
-            ],
-            [
-                'name' => 'กระเป๋าเงิน',
-                'short_name' => 'กระเป๋า',
-                'description' => 'ดูยอดเงินและประวัติ',
-                'url' => '/user/wallet',
-            ],
-            [
-                'name' => 'คอมมิชชั่น',
-                'short_name' => 'คอมมิชชั่น',
-                'description' => 'ดูรายได้คอมมิชชั่น',
-                'url' => '/user/commissions',
-            ],
-        ],
-        'related_applications' => [],
-        'prefer_related_applications' => false,
-        'launch_handler' => [
-            'client_mode' => ['navigate-existing', 'auto'],
-        ],
-        'display_override' => ['standalone', 'minimal-ui'],
-    ], 200, [
-        'Content-Type' => 'application/manifest+json',
-        'Cache-Control' => 'public, max-age=3600',
-    ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT);
-})->name('manifest.json');
-
-// Demo Routes
-Route::get('/demo/loading', function () {
-    return view('demo-loading');
-})->name('demo.loading');
-
-Route::get('/demo/3d-navigation', function () {
-    return view('demo-3d-navigation');
-})->name('demo.3d-navigation');
-
-Route::get('/demo/space-shooter', function () {
-    return view('demo-space-shooter');
-})->name('demo.space-shooter');
-
-// V3 UI Themes Demo Routes
-Route::prefix('demo')->name('demo.')->group(function () {
-    Route::get('/', function () {
-        return view('demo.index');
-    })->name('index');
-
-    Route::get('/theme1', function () {
-        return view('demo.theme1');
-    })->name('theme1');
-
-    Route::get('/theme2', function () {
-        return view('demo.theme2');
-    })->name('theme2');
-
-    Route::get('/theme3', function () {
-        return view('demo.theme3');
-    })->name('theme3');
-
-    // Dashboard Examples
-    Route::get('/dashboard1', function () {
-        return view('demo.dashboard1');
-    })->name('dashboard1');
-
-    Route::get('/dashboard2', function () {
-        return view('demo.dashboard2');
-    })->name('dashboard2');
-
-    Route::get('/dashboard3', function () {
-        return view('demo.dashboard3');
-    })->name('dashboard3');
-
-    Route::get('/dashboard4', function () {
-        return view('demo.dashboard4');
-    })->name('dashboard4');
-
-    // Arrow X Components Showcase
-    Route::get('/components', function () {
-        return view('demo.components');
-    })->name('components');
-});
-
-// Tournament Routes
-// ⚠️ SEO: Tournament pages มี SEO value สูง
-Route::prefix('tournaments')->name('tournaments.')->group(function () {
-    Route::match(['GET', 'HEAD'], '/', [\App\Http\Controllers\TournamentController::class, 'index'])->name('index');
-    Route::match(['GET', 'HEAD'], '/{slug}', [\App\Http\Controllers\TournamentController::class, 'show'])->name('show');
-    Route::match(['GET', 'HEAD'], '/{slug}/leaderboard', [\App\Http\Controllers\TournamentController::class, 'leaderboard'])->name('leaderboard');
-
-    // Authenticated routes
-    Route::middleware('auth')->group(function () {
-        Route::post('/{slug}/register', [\App\Http\Controllers\TournamentController::class, 'register'])->name('register');
-        Route::post('/{slug}/submit-score', [\App\Http\Controllers\TournamentController::class, 'submitScore'])->name('submit-score');
-    });
-});
-
-// Rewards & Missions Routes (Authenticated)
-Route::middleware('auth')->prefix('rewards')->name('rewards.')->group(function () {
-    Route::get('/daily', [\App\Http\Controllers\RewardController::class, 'daily'])->name('daily');
-    Route::post('/daily/claim', [\App\Http\Controllers\RewardController::class, 'claimDaily'])->name('daily.claim');
-
-    Route::get('/missions', [\App\Http\Controllers\RewardController::class, 'missions'])->name('missions');
-    Route::post('/missions/{missionId}/claim', [\App\Http\Controllers\RewardController::class, 'claimMission'])->name('missions.claim');
-    Route::get('/missions/progress', [\App\Http\Controllers\RewardController::class, 'getMissionsProgress'])->name('missions.progress');
-});
-
-// Games Routes
-// ⚠️ SEO Critical: Game pages สำคัญสำหรับ organic traffic
-Route::prefix('games')->name('games.')->group(function () {
-    Route::match(['GET', 'HEAD'], '/', [\App\Http\Controllers\GameController::class, 'index'])->name('index');
-    Route::match(['GET', 'HEAD'], '/{slug}', [\App\Http\Controllers\GameController::class, 'show'])->name('show');
-
-    // API Routes for game progress
-    Route::middleware('auth')->group(function () {
-        Route::post('/{slug}/save-progress', [\App\Http\Controllers\GameController::class, 'saveProgress'])->name('save-progress');
-        Route::post('/{slug}/change-loadout', [\App\Http\Controllers\GameController::class, 'changeLoadout'])->name('change-loadout');
-
-        // Game Shop Routes
-        Route::prefix('{slug}/shop')->name('shop.')->group(function () {
-            Route::get('/', [\App\Http\Controllers\GameShopController::class, 'index'])->name('index');
-            Route::post('/purchase/{skinId}', [\App\Http\Controllers\GameShopController::class, 'purchaseSkin'])->name('purchase');
-            Route::get('/owned', [\App\Http\Controllers\GameShopController::class, 'getOwnedSkins'])->name('owned');
-        });
-
-        // Game Achievements Routes
-        Route::get('/{slug}/achievements', [\App\Http\Controllers\GameController::class, 'achievements'])->name('achievements');
-
-        // Multiplayer API Routes
-        Route::prefix('{slug}/multiplayer')->name('multiplayer.')->group(function () {
-            Route::post('/create-room', [\App\Http\Controllers\MultiplayerController::class, 'createRoom'])->name('create-room');
-            Route::get('/rooms', [\App\Http\Controllers\MultiplayerController::class, 'listRooms'])->name('rooms');
-            Route::post('/join/{roomCode}', [\App\Http\Controllers\MultiplayerController::class, 'joinRoom'])->name('join');
-            Route::post('/leave/{roomCode}', [\App\Http\Controllers\MultiplayerController::class, 'leaveRoom'])->name('leave');
-            Route::post('/update/{roomCode}', [\App\Http\Controllers\MultiplayerController::class, 'updatePosition'])->name('update');
-            Route::get('/state/{roomCode}', [\App\Http\Controllers\MultiplayerController::class, 'getRoomState'])->name('state');
-            Route::post('/death/{roomCode}', [\App\Http\Controllers\MultiplayerController::class, 'reportDeath'])->name('death');
-        });
-    });
-
-    Route::match(['GET', 'HEAD'], '/{slug}/leaderboard', [\App\Http\Controllers\GameController::class, 'leaderboard'])->name('leaderboard');
-});
-
-Route::get('/demo/game-selector', [GameController::class, 'index'])->name('demo.game-selector');
-Route::get('/api/games', [GameController::class, 'getGames'])->name('api.games');
-
-Route::get('/demo/audio-spectrum', function () {
-    return view('demo-audio-spectrum');
-})->name('demo.audio-spectrum');
-
-Route::get('/demo/snooker', function () {
-    return view('demo-snooker');
-})->name('demo.snooker');
+// PWA Manifest — แอปสมาชิก + แอปหลังบ้าน (รายละเอียดใน PwaManifestController)
+// ⚠️ ห้ามใส่ middleware auth: เบราว์เซอร์ดึง manifest แบบไม่ส่งคุกกี้
+Route::get('/manifest.json', [\App\Http\Controllers\PwaManifestController::class, 'member'])->name('manifest.json');
+Route::get('/manifest-admin.json', [\App\Http\Controllers\PwaManifestController::class, 'admin'])->name('manifest.admin');
 
 // Prompt to Web Routes
 // ⚠️ Public Tool: Prompt-to-web generator ต้องถูก index โดย search engines
@@ -258,10 +45,6 @@ Route::prefix('prompt-to-web')->name('prompt-to-web.')->group(function () {
     Route::delete('/{id}', [\App\Http\Controllers\PromptToWebController::class, 'delete'])->name('delete');
 });
 
-Route::get('/demo/tetris', function () {
-    return view('demo-tetris');
-})->name('demo.tetris');
-
 // Sitemap
 // ⚠️ SEO Critical: Search engines ใช้ HEAD request ตรวจสอบ sitemap
 Route::match(['GET', 'HEAD'], '/sitemap.xml', [SitemapController::class, 'index'])->name('sitemap');
@@ -269,6 +52,28 @@ Route::match(['GET', 'HEAD'], '/sitemap.xml', [SitemapController::class, 'index'
 // robots.txt (dynamic) — ต้องลบไฟล์ public/robots.txt ออกแล้ว route นี้ถึงจะทำงาน
 // (web server เสิร์ฟไฟล์ static ก่อน routing ตาม .htaccess REQUEST_FILENAME !-f)
 Route::match(['GET', 'HEAD'], '/robots.txt', [SitemapController::class, 'robots'])->name('robots');
+
+// 📜 ใบประกาศแต่งตั้งผู้จัดการเขตแบบออนไลน์ (2026-12-18) — สาธารณะ ตรวจสอบได้ด้วยรหัสสุ่มในลิงก์/QR
+Route::prefix('certificates/zone-manager')->name('zone-certificate.')->middleware('throttle:60,1')->group(function () {
+    Route::get('/{code}', [\App\Http\Controllers\ZoneCertificateController::class, 'show'])->name('show');
+    Route::get('/{code}/print/{type}', [\App\Http\Controllers\ZoneCertificateController::class, 'print'])
+        ->whereIn('type', ['letter', 'certificate'])->name('print');
+});
+
+// 💼 บัตรแนะนำตัวของสมาชิกแบบลิงก์สาธารณะ — รหัสสุ่มในลิงก์ ปิดลิงก์แล้วเป็น 404 ทันที
+Route::prefix('business-card/{token}')->name('business-card.')->middleware('throttle:120,1')
+    ->where(['token' => '[a-z0-9]{20}'])->group(function () {
+        Route::get('/', [\App\Http\Controllers\BusinessCardShareController::class, 'show'])->name('show');
+        Route::get('/photo', [\App\Http\Controllers\BusinessCardShareController::class, 'photo'])->name('photo');
+        Route::get('/preview', [\App\Http\Controllers\BusinessCardShareController::class, 'preview'])->name('preview');
+    });
+
+// 🪪 ตรวจสอบบัตรสมาชิก/บัตรไรเดอร์จาก QR — สาธารณะ รหัสสุ่ม แสดงเฉพาะสิ่งที่พิมพ์อยู่บนบัตรและสถานะล่าสุด
+Route::prefix('id/{token}')->name('id-card.verify')->middleware('throttle:60,1')->where(['token' => '[a-z0-9]{16}'])
+    ->controller(\App\Http\Controllers\IdCardVerifyController::class)->group(function () {
+        Route::get('/', 'show');
+        Route::get('/photo', 'photo')->name('.photo');
+    });
 
 // Language Switching
 Route::get('/lang/{locale}', [LanguageController::class, 'switch'])->name('lang.switch');
@@ -282,12 +87,7 @@ Route::prefix('api/translate')->name('api.translate.')->middleware('throttle:60,
     Route::get('/status', [\App\Http\Controllers\TranslationController::class, 'status'])->name('status');
 });
 
-// Public Certificate Verification
-// ⚠️ Public Service: Certificate verification ต้องเข้าถึงได้สาธารณะ
-Route::prefix('certificate')->name('certificate.')->group(function () {
-    Route::match(['GET', 'HEAD'], '/verify/{verificationCode}', [\App\Http\Controllers\Admin\CertificateController::class, 'verify'])->name('verify');
-    Route::match(['GET', 'HEAD'], '/share/{id}', [\App\Http\Controllers\Admin\CertificateController::class, 'share'])->name('share');
-});
+// 🗑️ (2026-10-13) ลบหน้า certificate.verify / certificate.share ของ Academy เดิมแล้ว
 
 // Setup Routes
 // ⚠️ Setup: ระบบติดตั้งครั้งแรก - สร้าง Super Admin (Step-by-Step Wizard)
@@ -304,13 +104,22 @@ Route::prefix('setup')->name('setup.')->group(function () {
 
 // Authentication Routes
 // ⚠️ Authentication: หน้า login/register ต้องรองรับ HEAD method
-Route::middleware('guest')->group(function () {
+// 🌐 external.browser: เปิดจาก LINE → เด้งไปเบราว์เซอร์หลักของเครื่องก่อน (คุกกี้ LINE แยกจาก Chrome/Safari)
+Route::middleware(['external.browser', 'guest'])->group(function () {
     Route::match(['GET', 'HEAD'], '/login', [LoginController::class, 'showLoginForm'])->name('login');
     Route::post('/login', [LoginController::class, 'login'])
         ->middleware(['turnstile:login', 'throttle.login']);
 
     Route::match(['GET', 'HEAD'], '/register', [RegisterController::class, 'showRegistrationForm'])->name('register');
     Route::post('/register', [RegisterController::class, 'register'])->middleware('turnstile:register');
+
+    // 🔑 ลืมรหัสผ่าน (ข้อ 13 เจ้าของตัดสิน 2026-12-19) — ส่งลิงก์ทางอีเมล แล้วตั้งรหัสผ่านใหม่
+    Route::match(['GET', 'HEAD'], '/forgot-password', [\App\Http\Controllers\Auth\PasswordResetController::class, 'showLinkRequestForm'])->name('password.request');
+    Route::post('/forgot-password', [\App\Http\Controllers\Auth\PasswordResetController::class, 'sendResetLinkEmail'])
+        ->middleware('throttle:5,1')->name('password.email');
+    Route::match(['GET', 'HEAD'], '/reset-password/{token}', [\App\Http\Controllers\Auth\PasswordResetController::class, 'showResetForm'])->name('password.reset');
+    Route::post('/reset-password', [\App\Http\Controllers\Auth\PasswordResetController::class, 'reset'])
+        ->middleware('throttle:10,1')->name('password.update');
 
     // LINE Login Routes (redirect ต้องอยู่ใน guest — สำหรับผู้ใช้ที่ยังไม่ได้ login)
     Route::match(['GET', 'HEAD'], '/auth/line', [LineLoginController::class, 'redirect'])->name('line.login');
@@ -357,6 +166,18 @@ Route::middleware('auth')->group(function () {
     Route::post('/auth/line/unlink', [LineLoginController::class, 'unlink'])->name('line.unlink');
 });
 
+// 🔒 (2026-12-23) ยืนยันตัวเจ้าของบัญชี ก่อนใช้ PIN ที่เพิ่งตั้งบนเว็บ หรือเปลี่ยน LINE ที่ใช้เข้าสู่ระบบ
+Route::middleware('auth')
+    ->prefix('account/confirm/{purpose}')
+    ->whereIn('purpose', \App\Services\Security\OwnerConfirmationService::PURPOSES)
+    ->controller(\App\Http\Controllers\OwnerConfirmationController::class)
+    ->group(function () {
+        Route::get('/', 'show')->name('account.confirm');
+        Route::post('/', 'confirm')->middleware('throttle:10,1,web-owner-confirm')->name('account.confirm.submit');
+        Route::post('/code', 'sendCode')->middleware('throttle:5,10,web-owner-confirm-code')->name('account.confirm.code');
+        Route::post('/line', 'line')->middleware('throttle:10,1,web-owner-confirm-line')->name('account.confirm.line');
+    });
+
 // Mobile App Web-Based Login (PKCE Authentication)
 // สำหรับ mobile app login ผ่านเว็บอย่างปลอดภัย
 Route::prefix('mobile-login')->name('mobile-login.')->group(function () {
@@ -364,7 +185,11 @@ Route::prefix('mobile-login')->name('mobile-login.')->group(function () {
     Route::match(['GET', 'HEAD'], '/', [\App\Http\Controllers\MobileLoginController::class, 'show'])->name('show');
 
     // ดำเนินการ login
-    Route::post('/login', [\App\Http\Controllers\MobileLoginController::class, 'login'])->name('login');
+    // 🔒 แก้ 2026-12-18: เดิมไม่มี throttle เลย = ทางเลี่ยง brute force ของ POST /login
+    //    throttle.login (ล็อก IP/อีเมลหลังผิดหลายครั้ง ตาม config/ratelimit.php) + ไม่เกิน 6 ครั้ง/นาที/IP
+    Route::post('/login', [\App\Http\Controllers\MobileLoginController::class, 'login'])
+        ->middleware(['throttle.login', 'throttle:6,1,web-mobile-login'])
+        ->name('login');
 
     // อนุมัติให้แอพเข้าถึง (ต้อง auth แล้ว)
     // 🩹 (2026-05-08) action: authorize → authorizeApp (PHP signature clash with Controller::authorize)
@@ -403,7 +228,8 @@ Route::prefix('language')->name('language.')->group(function () {
 // ✅ ระบบใหม่: polling session + auto-redirect หลังสมัครเสร็จ
 Route::prefix('line/registration')->name('line.registration.')->group(function () {
     // หน้าสมัครสมาชิก - แสดง QR Code และ polling status
-    Route::get('/', [\App\Http\Controllers\LineRegistrationController::class, 'showRegister'])->name('register');
+    // 🔒 guest (2026-12-18 เจ้าของสั่ง): เครื่องที่ล็อกอินอยู่แล้วกดลิงก์ชวน → ไปแดชบอร์ด ไม่โผล่หน้าสมัครจนกว่าจะออกจากระบบ
+    Route::get('/', [\App\Http\Controllers\LineRegistrationController::class, 'showRegister'])->middleware(['external.browser', 'guest'])->name('register');
 
     // API: เช็คสถานะ session (สำหรับ polling)
     Route::get('/status/{token}', [\App\Http\Controllers\LineRegistrationController::class, 'checkStatus'])->name('status');
@@ -419,11 +245,13 @@ Route::prefix('line/registration')->name('line.registration.')->group(function (
 });
 
 // OTP Routes
+// 🔒 แก้ 2026-12-18: เดิมเปิดสาธารณะไม่มี throttle เลย → ยิงส่ง SMS / ไล่เดารหัสได้ไม่จำกัด
+//    จำกัดต่อ IP (send กับ resend คือการส่งเหมือนกัน ใช้ตัวนับเดียวกัน) — ตัวนับต่อเบอร์อยู่ใน OtpVerification
 Route::prefix('otp')->name('otp.')->group(function () {
-    Route::post('/send', [OtpController::class, 'send'])->name('send');
-    Route::post('/verify', [OtpController::class, 'verify'])->name('verify');
-    Route::post('/resend', [OtpController::class, 'resend'])->name('resend');
-    Route::get('/status', [OtpController::class, 'status'])->name('status');
+    Route::post('/send', [OtpController::class, 'send'])->middleware('throttle:5,1,web-otp-send')->name('send');
+    Route::post('/verify', [OtpController::class, 'verify'])->middleware('throttle:10,1,web-otp-verify')->name('verify');
+    Route::post('/resend', [OtpController::class, 'resend'])->middleware('throttle:5,1,web-otp-send')->name('resend');
+    Route::get('/status', [OtpController::class, 'status'])->middleware('throttle:30,1,web-otp-status')->name('status');
 });
 
 // Frontend Routes
@@ -461,11 +289,17 @@ Route::get('/platform-wiki', function () {
 Route::post('/eve/chat', [\App\Http\Controllers\EveAssistantController::class, 'chat'])
     ->middleware('throttle:30,1')->name('eve.chat');
 
+// 🖼️ ส่งรูปให้น้อง Eve ดู · 🎙️ ถอดเสียงไมค์ (ใช้เมื่อเบราว์เซอร์ถอดเองไม่ได้) — นับ throttle แยกจากการพิมพ์คุย
+Route::post('/eve/photo', [\App\Http\Controllers\EveAssistantController::class, 'photo'])
+    ->middleware('throttle:8,1,eve-photo')->name('eve.photo');
+Route::post('/eve/voice', [\App\Http\Controllers\EveAssistantController::class, 'voice'])
+    ->middleware('throttle:15,1,eve-voice')->name('eve.voice');
+
 // 🔊 เสียงพูดน้อง Eve — พร็อกซี Google Translate TTS (ฟรี) ผ่านเซิร์ฟเวอร์เรา
 //    ยิงจากเบราว์เซอร์ตรงๆ ไม่ได้: <audio> ไม่รองรับ referrerpolicy → Google เห็น Referer เว็บเรา แล้วตอบ 404
 //    throttle สูงกว่า chat เพราะ 1 คำตอบถูกแบ่งเป็นหลายท่อน (ท่อนละ 1 คำขอ) และส่วนใหญ่เป็นแคชฮิต
 Route::get('/eve/tts', [\App\Http\Controllers\EveAssistantController::class, 'tts'])
-    ->middleware('throttle:120,1')->name('eve.tts');
+    ->middleware('throttle:120,1,eve-tts')->name('eve.tts'); // นับแยก: ท่อนเสียงของคำตอบต้องไม่กินโควต้าการพิมพ์คุย
 
 // 🧠 ความจำบทสนทนาของน้อง Eve — เฉพาะสมาชิกที่ล็อกอิน (เก็บ 7 วัน)
 //    ผู้ที่ไม่ได้ล็อกอินไม่มีความจำฝั่งเซิร์ฟเวอร์เลย จึงไม่ต้องมี endpoint ให้
@@ -477,26 +311,39 @@ Route::middleware('auth')->group(function () {
     // ปุ่ม "ล้างความจำ" — ทางลบข้อมูลด้วยตัวเองตาม PDPA สำหรับสมาชิกที่ใช้แต่เว็บ
     Route::delete('/eve/memory', [\App\Http\Controllers\EveAssistantController::class, 'forgetMemory'])
         ->middleware('throttle:10,1')->name('eve.memory.forget');
+
+    // 📸 น้อง Eve ลงสินค้าจากรูปถ่าย — หักเงินเฉพาะ /confirm (ปุ่ม OK ของร้าน) เท่านั้น
+    //    ⚠️ throttle ต้องมีชื่อแยก (ตัวที่ 3) — ไม่ใส่ = นับรวมกันทั้งบัญชี แล้วการถามสถานะระหว่างทำรูปจะกินโควต้าของปุ่ม OK
+    Route::prefix('eve/product')->name('eve.product.')->controller(\App\Http\Controllers\EveProductController::class)->group(function () {
+        Route::get('/', 'show')->middleware('throttle:90,1,eve-product-show')->name('show');
+        Route::post('/start', 'start')->middleware('throttle:20,1,eve-product-start')->name('start');
+        Route::post('/photo', 'photo')->middleware('throttle:15,1,eve-product-upload')->name('photo.store');
+        Route::patch('/', 'update')->middleware('throttle:60,1,eve-product-update')->name('update');
+        Route::post('/confirm', 'confirm')->middleware('throttle:10,1,eve-product-confirm')->name('confirm');
+        Route::post('/cancel', 'cancel')->middleware('throttle:20,1,eve-product-cancel')->name('cancel');
+        Route::post('/main-photo', 'mainPhoto')->middleware('throttle:20,1,eve-product-main')->name('main-photo');
+        Route::get('/{draft}/photo/{kind}', 'viewPhoto')->whereUuid('draft')->whereIn('kind', ['original', 'studio'])->middleware('throttle:120,1,eve-product-photo')->name('photo');
+    });
 });
 
-// Dynamic Page Routes (Privacy Policy, Terms, etc.)
-// ⚠️ Legal Critical: Privacy Policy, Terms of Service ต้องเข้าถึงได้ตลอดเวลา
-Route::match(['GET', 'HEAD'], '/page/{slug}', [PageController::class, 'show'])->name('page.show');
+// หน้าเนื้อหา hardcode ใน Blade (ยกเลิกระบบจัดการเพจ) — ลิงก์ /page/* เดิมยังอยู่ในเว็บอื่นและผลค้นหา จึงต้อง redirect ถาวร
+Route::match(['GET', 'HEAD'], '/faq', [HomeController::class, 'faq'])->name('faq');
+Route::permanentRedirect('/page/about-us', '/about');
+Route::permanentRedirect('/page/contact', '/contact');
+Route::permanentRedirect('/page/faq', '/faq');
+Route::permanentRedirect('/page/privacy-policy', '/privacy-policy');
+Route::permanentRedirect('/page/terms-of-service', '/terms-of-service');
 
-// Marketplace Routes (Public browsing, Auth for renting)
-// ⚠️ E-commerce Critical: Marketplace pages ต้องถูก index โดย search engines
+// รายละเอียดบอทในตลาด และการเช่า
 Route::prefix('marketplace')->name('marketplace.')->group(function () {
+    // ⚠️ GET /marketplace ถูกแทนด้วย redirect ไป storefront (กลุ่ม marketplace.v3 ด้านล่าง)
     Route::match(['GET', 'HEAD'], '/', [\App\Http\Controllers\MarketplaceController::class, 'index'])->name('index');
-    Route::match(['GET', 'HEAD'], '/{id}', [\App\Http\Controllers\MarketplaceController::class, 'show'])->name('show');
 
-    // Bot marketplace routes (alias to chatbot.marketplace)
-    Route::prefix('bots')->name('bots.')->group(function () {
-        Route::match(['GET', 'HEAD'], '/{id}', [\App\Http\Controllers\Chatbot\MarketplaceWebController::class, 'show'])->name('show');
-    });
-
-    // Authenticated routes
-    Route::middleware('auth')->group(function () {
-        Route::post('/{id}/rent', [\App\Http\Controllers\MarketplaceController::class, 'rent'])->name('rent');
+    // 🤖 (2026-12-25) เจ้าของสั่ง: ตลาดบอทเห็นและเช่าได้เฉพาะคนที่มีแพ็กเกจที่รวมบอท
+    Route::middleware(['auth', 'bot.package'])->group(function () {
+        Route::match(['GET', 'HEAD'], '/{id}', [\App\Http\Controllers\MarketplaceController::class, 'show'])->whereNumber('id')->name('show');
+        Route::match(['GET', 'HEAD'], '/bots/{id}', [\App\Http\Controllers\Chatbot\MarketplaceWebController::class, 'show'])->whereNumber('id')->name('bots.show');
+        Route::post('/{id}/rent', [\App\Http\Controllers\MarketplaceController::class, 'rent'])->whereNumber('id')->name('rent');
         Route::get('/rent-success/{rentalId}', [\App\Http\Controllers\MarketplaceController::class, 'rentSuccess'])->name('rent-success');
     });
 });
@@ -616,6 +463,43 @@ Route::prefix('admin-store')->name('admin-store.')->group(function () {
     })->name('show');
 });
 
+// =====================================================
+// 🔴 ไลฟ์สดขายของ (2026-12-17) — เว็บ "ดูและสั่งซื้อ" เท่านั้น (เริ่มไลฟ์จากแอป: routes/api_v1/live.php)
+//    หน้าดูถามสถานะทุก 3 วินาที → throttle ของ state เผื่อ 60 ครั้ง/นาทีต่อคน
+// =====================================================
+Route::prefix('live')->name('live.')->controller(\App\Http\Controllers\LiveController::class)->group(function () {
+    Route::get('/', 'index')->name('index');
+    Route::get('/{session}', 'show')->whereNumber('session')->name('show');
+    Route::get('/{session}/state', 'state')->whereNumber('session')->middleware('throttle:60,1,web-live-state')->name('state');
+    Route::post('/{session}/like', 'like')->whereNumber('session')->middleware('throttle:60,1,web-live-like')->name('like');
+    // หน้าส่งภาพใน WebView ของแอป — ลิงก์มีลายเซ็น หมดอายุเอง
+    Route::get('/broadcast/{session}', 'broadcast')->whereNumber('session')->middleware(['signed', 'throttle:20,1,web-live-broadcast'])->name('broadcast');
+    Route::get('/broadcast/{session}/ping', 'broadcastPing')->whereNumber('session')->middleware(['signed', 'throttle:10,1,web-live-broadcast-ping'])->name('broadcast.ping');
+
+    Route::middleware('auth')->group(function () {
+        Route::post('/{session}/comments', 'comment')->whereNumber('session')->middleware('throttle:40,1,web-live-comment')->name('comments.store');
+        Route::post('/stores/{store}/notify', 'notify')->whereNumber('store')->middleware('throttle:20,1,web-live-notify')->name('notify');
+    });
+});
+
+// =====================================================
+// 🎁 ทิป / สติ๊กเกอร์ของขวัญ (2026-12-19) — JSON สำหรับ <x-gifts.gift-sheet> (session + CSRF)
+//    กติกาเงินอยู่ที่ GiftService ที่เดียว (ใช้ร่วมกับ /api/v1/gifts)
+// =====================================================
+Route::middleware('auth')->prefix('gifts')->name('gifts.')->controller(\App\Http\Controllers\GiftController::class)->group(function () {
+    Route::get('/catalog', 'catalog')->middleware('throttle:60,1,web-gifts-read')->name('catalog');
+    Route::get('/targets', 'targets')->middleware('throttle:60,1,web-gifts-read')->name('targets');
+    Route::post('/send', 'send')->middleware('throttle:30,1,web-gifts-send')->name('send');
+    Route::get('/received', 'received')->middleware('throttle:60,1,web-gifts-read')->name('received');
+    Route::get('/sent', 'sent')->middleware('throttle:60,1,web-gifts-read')->name('sent');
+    // 🏅 ตู้ของแต่งเกียรติยศ + 🔐 ตั้ง PIN ครั้งแรก (2026-12-20)
+    Route::get('/wardrobe', 'wardrobePage')->name('wardrobe');
+    Route::get('/cosmetics', 'cosmetics')->middleware('throttle:60,1,web-gifts-read')->name('cosmetics');
+    Route::post('/cosmetics/{cosmetic}/equip', 'equip')->whereNumber('cosmetic')->middleware('throttle:30,1,web-gifts-equip')->name('cosmetics.equip');
+    Route::post('/cosmetics/{cosmetic}/unequip', 'unequip')->whereNumber('cosmetic')->middleware('throttle:30,1,web-gifts-equip')->name('cosmetics.unequip');
+    Route::post('/pin', 'setPin')->middleware('throttle:5,1,web-gifts-pin')->name('pin');
+});
+
 // Cart Routes (Authenticated)
 Route::middleware('auth')->prefix('cart')->name('cart.')->group(function () {
     Route::get('/', [\App\Http\Controllers\CartController::class, 'index'])->name('index');
@@ -643,8 +527,11 @@ Route::middleware('auth')->prefix('checkout')->name('checkout.')->group(function
     Route::get('/stripe/{orderId}/cancel', [\App\Http\Controllers\CheckoutController::class, 'stripeCancel'])->name('stripe.cancel');
 });
 
-// Payment Callback Routes (for webhooks - no auth required)
-Route::post('/payment/callback/{transactionId}', [\App\Http\Controllers\CheckoutController::class, 'paymentCallback'])->name('payment.callback');
+// ⛔ (2026-11-03) ถอด POST /payment/callback/{transactionId} ออกแล้ว
+//   route นี้ส่ง $request->all() ของผู้ใช้เข้า provider->verify() ตรงๆ ไม่เช็คเจ้าของ/ลายเซ็น
+//   ผู้ซื้อที่ login อยู่ส่ง {status:success, approved_by:x} → บิลโอน/COD กลายเป็น "จ่ายแล้ว" โดยไม่มีเงินเข้า
+//   gateway จริงยิงเข้า /api/webhook/* (มี webhook.verify ตรวจลายเซ็น) · สลิปโอนอนุมัติผ่านปุ่ม admin เท่านั้น
+//   ห้ามเพิ่มกลับ — ดู tests/Feature/Security/PaymentCallbackSelfApproveTest.php
 
 // Shipping Addresses Routes (Authenticated)
 Route::middleware('auth')->prefix('shipping-addresses')->name('shipping-addresses.')->group(function () {
@@ -671,6 +558,22 @@ Route::middleware('auth')->prefix('orders')->name('orders.')->group(function () 
 
     // Tracking (AJAX)
     Route::get('/{id}/tracking/realtime', [\App\Http\Controllers\OrderController::class, 'trackingRealtime'])->name('tracking.realtime');
+});
+
+// ========================================
+// 🪙 ชำระด้วยเหรียญ TPIX (เชน 4289) — หน้าจ่ายเปิดด้วยรหัสอ้างอิง (ลิงก์ใบแจ้งหนี้) ไม่ต้องล็อกอิน
+//    (แอปเปิดหน้านี้ในเบราว์เซอร์ได้ทันที · หน้าไม่มีข้อมูลส่วนตัว · ส่งเลขธุรกรรมได้แค่ "จ่าย" ใบนี้)
+// ========================================
+Route::prefix('tpix-pay')->name('tpix-pay.')->group(function () {
+    Route::middleware('auth')->group(function () {
+        Route::get('/topup', [\App\Http\Controllers\TpixPayController::class, 'topupForm'])->name('topup');
+        Route::post('/topup', [\App\Http\Controllers\TpixPayController::class, 'topupStore'])->middleware('throttle:10,1,tpix-topup')->name('topup.store');
+        Route::post('/order/{id}', [\App\Http\Controllers\TpixPayController::class, 'startForOrder'])->whereNumber('id')->middleware('throttle:10,1,tpix-order')->name('order');
+    });
+    Route::get('/{reference}', [\App\Http\Controllers\TpixPayController::class, 'show'])->middleware('throttle:60,1,tpix-show')->name('show');
+    Route::get('/{reference}/status', [\App\Http\Controllers\TpixPayController::class, 'status'])->middleware('throttle:40,1,tpix-status')->name('status');
+    Route::post('/{reference}/submit', [\App\Http\Controllers\TpixPayController::class, 'submit'])->middleware('throttle:12,1,tpix-submit')->name('submit');
+    Route::get('/{reference}/qr.svg', [\App\Http\Controllers\TpixPayController::class, 'qr'])->middleware('throttle:30,1,tpix-qr')->name('qr');
 });
 
 // ========================================
@@ -728,19 +631,6 @@ Route::middleware('auth')->prefix('hotels')->name('hotels.')->group(function () 
     });
 });
 
-// ========================================
-// SMART SLIDER FRONTEND ROUTES
-// ========================================
-use App\Http\Controllers\Frontend\SliderController;
-
-// ⚠️ Public Component: Slider component ต้องรองรับ HEAD method
-Route::prefix('sliders')->name('sliders.')->group(function () {
-    Route::match(['GET', 'HEAD'], '/{idOrAlias}', [SliderController::class, 'show'])->name('show');
-    Route::match(['GET', 'HEAD'], '/{idOrAlias}/data', [SliderController::class, 'getData'])->name('data');
-    Route::post('/{slider}/track-click', [SliderController::class, 'trackClick'])->name('track-click');
-    Route::post('/{slider}/track-slide-change', [SliderController::class, 'trackSlideChange'])->name('track-slide-change');
-});
-
 // User Routes (Protected by auth middleware and role check)
 // 🚨 (2026-07-27) เดิมหุ้มด้วย 'role:user' เฉยๆ → affiliate/provider/manager (55 บัญชีบน prod)
 //    โดนบล็อก แล้ว CheckRole เด้งกลับไป route('user.home') ซึ่งอยู่ใน group นี้เอง
@@ -751,8 +641,13 @@ Route::middleware(['auth', 'role:'.implode(',', CheckRole::MEMBER_ROLES)])->pref
     require __DIR__.'/user.php';
 });
 
+// แผงไรเดอร์ (/rider) — พื้นที่ของไรเดอร์ แยกจากหน้าสมาชิก
+Route::middleware(['auth', 'role:'.implode(',', CheckRole::MEMBER_ROLES)])->prefix('rider')->name('user.rider.')->group(function () {
+    require __DIR__.'/rider.php';
+});
+
 // Admin Routes (Protected by auth middleware and role check)
-Route::middleware(['auth', 'role:admin,super_admin'])->prefix('admin')->name('admin.')->group(function () {
+Route::middleware(['auth', 'role:admin,super_admin', 'admin.counts'])->prefix('admin')->name('admin.')->group(function () {
     require __DIR__.'/admin.php';
 });
 
@@ -760,6 +655,9 @@ Route::middleware(['auth', 'role:admin,super_admin'])->prefix('admin')->name('ad
 Route::middleware(['auth', 'role:seller,super_admin'])->prefix('seller')->name('seller.')->group(function () {
     require __DIR__.'/seller.php';
 });
+
+// 💬📞 แชท + โทรในระบบระหว่างออเดอร์ (2026-12-20) — ผู้ซื้อ · ร้าน · ไรเดอร์ + หน้าแอดมิน
+require __DIR__.'/order_chat_web.php';
 
 // POS Public Routes (ไม่ต้อง auth - สำหรับ health check และ MAUI App)
 Route::prefix('pos')->name('pos.')->group(function () {
@@ -858,29 +756,30 @@ Route::prefix('horoscope')->name('horoscope.')->middleware(\App\Http\Middleware\
     });
 });
 
-// QR Code & Barcode Generator Routes (Public)
-// ⚠️ Public Tool: QR/Barcode generator เป็น SEO-friendly tool
-Route::prefix('qr-barcode')->name('qr-barcode.')->group(function () {
-    // Public routes
-    Route::match(['GET', 'HEAD'], '/', [\App\Http\Controllers\QrBarcodeController::class, 'index'])->name('index');
-    Route::match(['GET', 'HEAD'], '/scanner', [\App\Http\Controllers\QrBarcodeController::class, 'scanner'])->name('scanner');
-    Route::post('/decode', [\App\Http\Controllers\QrBarcodeController::class, 'decode'])->name('decode');
-    Route::match(['GET', 'HEAD'], '/templates', [\App\Http\Controllers\QrBarcodeController::class, 'templates'])->name('templates');
-    Route::match(['GET', 'HEAD'], '/gallery', [\App\Http\Controllers\QrBarcodeController::class, 'gallery'])->name('gallery');
-    Route::match(['GET', 'HEAD'], '/show/{id}', [\App\Http\Controllers\QrBarcodeController::class, 'show'])->name('show');
-    Route::match(['GET', 'HEAD'], '/r/{shortUrl}', [\App\Http\Controllers\QrBarcodeController::class, 'redirect'])->name('redirect');
+// สตูดิโอ QR — หน้าสร้างและหน้าสแกนเปิดสาธารณะ (หน้า SEO) ส่วนคลังและสินค้าในร้านต้องล็อกอิน
+Route::prefix('qr-barcode')->name('qr-barcode.')->controller(\App\Http\Controllers\QrBarcodeController::class)->group(function () {
+    Route::match(['GET', 'HEAD'], '/', 'index')->name('index');
+    Route::match(['GET', 'HEAD'], '/scanner', 'scanner')->name('scanner');
+    // ลิงก์สั้นแบบเดิม — คงไว้ให้ป้ายที่พิมพ์ไปแล้วใช้ได้
+    Route::match(['GET', 'HEAD'], '/r/{shortUrl}', 'redirect')->where('shortUrl', '[A-Za-z0-9]{4,32}')->middleware('throttle:120,1,qr-go')->name('redirect');
 
-    // Authenticated routes
     Route::middleware('auth')->group(function () {
-        Route::post('/store', [\App\Http\Controllers\QrBarcodeController::class, 'store'])->name('store');
-        Route::get('/history', [\App\Http\Controllers\QrBarcodeController::class, 'history'])->name('history');
-        Route::get('/analytics', [\App\Http\Controllers\QrBarcodeController::class, 'analytics'])->name('analytics');
-        Route::put('/update/{id}', [\App\Http\Controllers\QrBarcodeController::class, 'update'])->name('update');
-        Route::delete('/delete/{id}', [\App\Http\Controllers\QrBarcodeController::class, 'destroy'])->name('destroy');
-        Route::post('/favorite/{id}', [\App\Http\Controllers\QrBarcodeController::class, 'toggleFavorite'])->name('favorite');
-        Route::post('/batch-generate', [\App\Http\Controllers\QrBarcodeController::class, 'batchGenerate'])->name('batch-generate');
+        Route::get('/library', 'library')->name('library');
+        Route::get('/products', 'products')->middleware('throttle:90,1,qr-products')->name('products');
+        Route::get('/show/{id}', 'show')->whereNumber('id')->name('show');
+        Route::post('/store', 'store')->middleware('throttle:40,1,qr-write')->name('store');
+        Route::put('/update/{id}', 'update')->whereNumber('id')->middleware('throttle:60,1,qr-write')->name('update');
+        Route::delete('/delete/{id}', 'destroy')->whereNumber('id')->middleware('throttle:60,1,qr-write')->name('destroy');
+        Route::post('/favorite/{id}', 'toggleFavorite')->whereNumber('id')->middleware('throttle:60,1,qr-write')->name('favorite');
+        Route::post('/batch-generate', 'batchGenerate')->middleware('throttle:12,1,qr-batch')->name('batch-generate');
     });
 });
+
+// ลิงก์ติดตามใน QR — สั้นที่สุดเท่าที่ทำได้ ยิ่งสั้น QR ยิ่งโปร่งและสแกนง่าย
+Route::match(['GET', 'HEAD'], '/q/{shortUrl}', [\App\Http\Controllers\QrBarcodeController::class, 'redirect'])
+    ->where('shortUrl', '[A-Za-z0-9]{4,32}')
+    ->middleware('throttle:120,1,qr-go')
+    ->name('qr.go');
 
 // ========================================
 // LABEL DESIGNER SYSTEM ROUTES
@@ -917,11 +816,6 @@ Route::prefix('label-designer')->name('label-designer.')->group(function () {
         Route::post('/create-template/{id}', [\App\Http\Controllers\LabelDesignerController::class, 'createTemplateFromLabel'])->name('create-template');
     });
 });
-
-// ========================================
-// SOFTWARE SALES SYSTEM ROUTES
-// ========================================
-require __DIR__.'/software_sales.php';
 
 // Legal Pages
 // ⚠️ Legal Compliance: Legal pages ต้องเข้าถึงได้ตลอดเวลา
@@ -960,6 +854,16 @@ Route::get('/account/delete/login', [\App\Http\Controllers\AccountDeletionContro
 Route::post('/account/delete', [\App\Http\Controllers\AccountDeletionController::class, 'destroy'])
     ->middleware(['auth', 'throttle:5,1,web-account-delete'])
     ->name('account.delete.destroy');
+// 🔒 (2026-10-29) รหัสยืนยันการลบบัญชีทางอีเมล (บัญชี LINE/FB/Google ที่ไม่รู้รหัสผ่าน)
+Route::post('/account/delete/send-code', [\App\Http\Controllers\AccountDeletionController::class, 'sendCode'])
+    ->middleware(['auth', 'throttle:3,10,web-account-delete-code'])
+    ->name('account.delete.send-code');
+
+// ✉️ (2026-10-29) ลิงก์ยืนยันอีเมลบัญชี (ส่งหลังเปลี่ยนอีเมล) — signed URL ไม่บังคับล็อกอิน
+Route::get('/account/email/verify/{id}/{hash}', [\App\Http\Controllers\AccountEmailVerificationController::class, 'verify'])
+    ->whereNumber('id')
+    ->middleware('throttle:10,1,account-email-verify-link')
+    ->name('account.email.verify');
 
 // การรับประกันซอฟต์แวร์ (รับประกันโดย บริษัท เอ็กซ์แมน เอ็นเตอร์ไพรส์ จำกัด)
 Route::match(['GET', 'HEAD'], '/software-warranty', function () {
@@ -972,24 +876,12 @@ Route::match(['GET', 'HEAD'], '/facebook-app-review-demo', function () {
     return view('facebook-app-review-demo');
 })->name('facebook-app-review-demo');
 
-// Cryptocurrency Price Charts
-// ⚠️ Public Tool: Crypto charts ต้องถูก index โดย search engines
-Route::prefix('crypto')->name('crypto.')->group(function () {
-    Route::match(['GET', 'HEAD'], '/charts', [\App\Http\Controllers\CryptoPriceChartController::class, 'index'])->name('charts');
-});
-
-// Cryptocurrency API Routes
-Route::prefix('api/crypto')->name('api.crypto.')->group(function () {
-    Route::get('/chart/{currency}', [\App\Http\Controllers\CryptoPriceChartController::class, 'getChartData'])->name('chart');
-    Route::get('/compare', [\App\Http\Controllers\CryptoPriceChartController::class, 'getComparisonData'])->name('compare');
-    Route::get('/market-overview', [\App\Http\Controllers\CryptoPriceChartController::class, 'getMarketOverview'])->name('market-overview');
-    Route::get('/realtime-prices', [\App\Http\Controllers\CryptoPriceChartController::class, 'getRealTimePrices'])->name('realtime-prices');
-});
-
 // ========================================
 // CHATBOT RENTAL SYSTEM ROUTES
 // ========================================
-Route::prefix('chatbot')->name('chatbot.')->middleware('auth')->group(function () {
+// 🤖 (2026-12-25) เจ้าของสั่ง: เฉพาะคนที่มีแพ็กเกจที่รวมบอท (bot.package) — คนอื่นถูกพาไปหน้าแพ็กเกจ/สมัครร้าน
+// {id} ต้องเป็นตัวเลข ไม่อย่างนั้น /chatbot/{id} จะบัง /chatbot/marketplace จนเปิดไม่ได้ (404)
+Route::prefix('chatbot')->name('chatbot.')->middleware(['auth', 'bot.package'])->where(['id' => '[0-9]+'])->group(function () {
     // Bot Management
     Route::get('/', [\App\Http\Controllers\Chatbot\ChatbotController::class, 'index'])->name('index');
     Route::get('/create', [\App\Http\Controllers\Chatbot\ChatbotController::class, 'create'])->name('create');
@@ -1005,105 +897,12 @@ Route::prefix('chatbot')->name('chatbot.')->middleware('auth')->group(function (
     Route::get('/{id}/playground', [\App\Http\Controllers\Chatbot\ChatbotController::class, 'playground'])->name('playground');
 });
 
-// Chatbot Marketplace
-// ⚠️ Marketplace: Chatbot marketplace ต้องถูก index โดย search engines
-Route::prefix('chatbot/marketplace')->name('chatbot.marketplace.')->group(function () {
+// Chatbot Marketplace — ใช้กติกาแพ็กเกจเดียวกับกลุ่มบน (ไม่ใช่หน้าสาธารณะแล้ว)
+Route::prefix('chatbot/marketplace')->name('chatbot.marketplace.')->middleware(['auth', 'bot.package'])->where(['id' => '[0-9]+'])->group(function () {
     Route::match(['GET', 'HEAD'], '/', [\App\Http\Controllers\Chatbot\MarketplaceWebController::class, 'index'])->name('index');
     Route::match(['GET', 'HEAD'], '/{id}', [\App\Http\Controllers\Chatbot\MarketplaceWebController::class, 'show'])->name('show');
-
-    Route::middleware('auth')->group(function () {
-        Route::get('/my-rentals', [\App\Http\Controllers\Chatbot\MarketplaceWebController::class, 'myRentals'])->name('my-rentals');
-        Route::get('/my-earnings', [\App\Http\Controllers\Chatbot\MarketplaceWebController::class, 'myEarnings'])->name('my-earnings');
-    });
-});
-
-// ========================================
-// TRADING BOT SYSTEM ROUTES
-// ========================================
-
-use App\Http\Controllers\Admin\TradingBotAdminController;
-use App\Http\Controllers\TradingBotController;
-
-// Public Trading Bot Marketplace
-// ⚠️ Marketplace: Trading bot marketplace ต้องถูก index โดย search engines
-Route::prefix('trading-bot')->name('trading-bot.')->group(function () {
-    Route::match(['GET', 'HEAD'], '/marketplace', [TradingBotController::class, 'marketplace'])->name('marketplace');
-});
-
-// Authenticated Trading Bot Routes
-Route::middleware('auth')->prefix('trading-bot')->name('trading-bot.')->group(function () {
-    // Dashboard
-    Route::get('/', [TradingBotController::class, 'index'])->name('index');
-
-    // Subscription
-    Route::post('/subscribe/{package}', [TradingBotController::class, 'subscribe'])->name('subscribe');
-
-    // Bot Management
-    Route::get('/bots/create', [TradingBotController::class, 'create'])->name('create');
-    Route::post('/bots', [TradingBotController::class, 'store'])->name('store');
-    Route::get('/bots/{bot}', [TradingBotController::class, 'show'])->name('show');
-    Route::get('/bots/{bot}/edit', [TradingBotController::class, 'edit'])->name('edit');
-    Route::put('/bots/{bot}', [TradingBotController::class, 'update'])->name('update');
-    Route::delete('/bots/{bot}', [TradingBotController::class, 'destroy'])->name('destroy');
-    Route::post('/bots/{bot}/start', [TradingBotController::class, 'start'])->name('start');
-    Route::post('/bots/{bot}/stop', [TradingBotController::class, 'stop'])->name('stop');
-    Route::get('/bots/{bot}/analytics', [TradingBotController::class, 'analytics'])->name('analytics');
-    Route::get('/bots/{bot}/advanced-config', [TradingBotController::class, 'advancedConfig'])->name('advanced-config');
-    Route::get('/bots/{bot}/pro-analytics', [TradingBotController::class, 'proAnalytics'])->name('pro-analytics');
-
-    // Multi-Exchange & Risk Management
-    Route::get('/multi-exchange', [TradingBotController::class, 'multiExchange'])->name('multi-exchange');
-    Route::get('/risk-management', [TradingBotController::class, 'riskManagement'])->name('risk-management');
-
-    // Trading Accounts
-    Route::get('/accounts', [TradingBotController::class, 'accounts'])->name('accounts');
-    Route::post('/accounts', [TradingBotController::class, 'storeAccount'])->name('accounts.store');
-
-    // Strategies
-    Route::get('/strategies', [TradingBotController::class, 'strategies'])->name('strategies');
-    Route::get('/strategies/create', [TradingBotController::class, 'createStrategy'])->name('strategies.create');
-    Route::post('/strategies', [TradingBotController::class, 'storeStrategy'])->name('strategies.store');
-});
-
-// Admin Trading Bot Routes
-Route::middleware(['auth', 'role:admin,super_admin'])->prefix('admin/trading-bot')->name('admin.trading-bot.')->group(function () {
-    // Dashboard
-    Route::get('/dashboard', [TradingBotAdminController::class, 'dashboard'])->name('dashboard');
-
-    // Package Management
-    Route::get('/packages', [TradingBotAdminController::class, 'packages'])->name('packages.index');
-    Route::get('/packages/create', [TradingBotAdminController::class, 'createPackage'])->name('packages.create');
-    Route::post('/packages', [TradingBotAdminController::class, 'storePackage'])->name('packages.store');
-    Route::get('/packages/{package}/edit', [TradingBotAdminController::class, 'editPackage'])->name('packages.edit');
-    Route::put('/packages/{package}', [TradingBotAdminController::class, 'updatePackage'])->name('packages.update');
-    Route::delete('/packages/{package}', [TradingBotAdminController::class, 'destroyPackage'])->name('packages.destroy');
-
-    // Subscription Management
-    Route::get('/subscriptions', [TradingBotAdminController::class, 'subscriptions'])->name('subscriptions.index');
-    Route::get('/subscriptions/{subscription}', [TradingBotAdminController::class, 'showSubscription'])->name('subscriptions.show');
-    Route::post('/subscriptions/{subscription}/cancel', [TradingBotAdminController::class, 'cancelSubscription'])->name('subscriptions.cancel');
-
-    // Bot Management
-    Route::get('/bots', [TradingBotAdminController::class, 'bots'])->name('bots.index');
-    Route::get('/bots/{bot}', [TradingBotAdminController::class, 'showBot'])->name('bots.show');
-    Route::post('/bots/{bot}/stop', [TradingBotAdminController::class, 'stopBot'])->name('bots.stop');
-    Route::post('/bots/{bot}/start', [TradingBotAdminController::class, 'startBot'])->name('bots.start');
-    Route::delete('/bots/{bot}', [TradingBotAdminController::class, 'destroyBot'])->name('bots.destroy');
-
-    // Exchange Management
-    Route::get('/exchanges', [TradingBotAdminController::class, 'exchanges'])->name('exchanges.index');
-    Route::post('/exchanges', [TradingBotAdminController::class, 'storeExchange'])->name('exchanges.store');
-    Route::put('/exchanges/{exchange}', [TradingBotAdminController::class, 'updateExchange'])->name('exchanges.update');
-
-    // Analytics
-    Route::get('/analytics', [TradingBotAdminController::class, 'analytics'])->name('analytics');
-
-    // Arbitrage Monitor
-    Route::get('/arbitrage-monitor', [TradingBotAdminController::class, 'arbitrageMonitor'])->name('arbitrage-monitor');
-
-    // Settings
-    Route::get('/settings', [TradingBotAdminController::class, 'settings'])->name('settings');
-    Route::put('/settings', [TradingBotAdminController::class, 'updateSettings'])->name('settings.update');
+    Route::get('/my-rentals', [\App\Http\Controllers\Chatbot\MarketplaceWebController::class, 'myRentals'])->name('my-rentals');
+    Route::get('/my-earnings', [\App\Http\Controllers\Chatbot\MarketplaceWebController::class, 'myEarnings'])->name('my-earnings');
 });
 
 /*
@@ -1131,7 +930,7 @@ Route::prefix('tpix')->name('tpix.')->group(function () {
 |--------------------------------------------------------------------------
 |
 | Routes สำหรับหน้าเอกสารอธิบาย Feature ของระบบ
-| ใช้สำหรับแสดงรายละเอียดจากหน้าแรก "ทำไมต้องเลือกร้านค้าชุมชนไทยพร๊อม"
+| ใช้สำหรับแสดงรายละเอียดจากหน้าแรก "ทำไมต้องเลือกร้านค้าชุมชนไทยพร้อม"
 |
 */
 use App\Http\Controllers\FeatureDocumentController;
@@ -1198,7 +997,7 @@ Route::prefix('nfc')->name('nfc.')->group(function () {
 | Unified Marketplace Routes (V3 Design)
 |--------------------------------------------------------------------------
 |
-| Marketplace รวม: AI Chatbots, Trading Bots, Software Products
+| Marketplace รวม: AI Chatbots, Trading Bots
 | ใช้ V3 Design System (Tailwind + Alpine.js + Glassmorphism)
 |
 */
@@ -1216,69 +1015,8 @@ Route::prefix('marketplace')->name('marketplace.v3.')->group(function () {
     })->name('search');
     Route::match(['GET', 'HEAD'], '/{type}/{slug}', function ($type, $slug) {
         return redirect()->route('shop.show', $slug);
-    })->name('show')->where('type', 'chatbot|trading|software');
+    })->name('show')->where('type', 'chatbot|trading');
 });
-
-/*
-|--------------------------------------------------------------------------
-| Developer Routes
-|--------------------------------------------------------------------------
-|
-| Routes สำหรับนักพัฒนาซอฟต์แวร์
-| - ลงทะเบียนและ KYC
-| - Dashboard และจัดการสินค้า
-|
-*/
-
-use App\Http\Controllers\Developer\DeveloperRegistrationController;
-
-Route::middleware(['auth'])->prefix('developer')->name('developer.')->group(function () {
-    // ลงทะเบียนนักพัฒนา
-    Route::get('/register', [DeveloperRegistrationController::class, 'showRegistrationForm'])->name('register');
-    Route::post('/register', [DeveloperRegistrationController::class, 'register'])->name('register.submit');
-
-    // หน้ารอการอนุมัติ
-    Route::get('/pending', [DeveloperRegistrationController::class, 'pending'])->name('pending');
-
-    // Dashboard (ต้องอนุมัติแล้ว) - ใช้ developer.approved middleware
-    Route::middleware(['developer.approved'])->group(function () {
-        Route::get('/dashboard', [DeveloperRegistrationController::class, 'dashboard'])->name('dashboard');
-    });
-});
-
-/*
-|--------------------------------------------------------------------------
-| Software Download Routes
-|--------------------------------------------------------------------------
-|
-| Routes สำหรับจัดการการดาวน์โหลดซอฟต์แวร์
-| - รองรับ license-based downloads
-| - One-time download tokens
-| - Multi-cloud storage support
-|
-*/
-
-use App\Http\Controllers\SoftwareDownloadController;
-
-// Download routes (ต้อง authenticate)
-Route::middleware(['auth'])->prefix('software')->name('software.')->group(function () {
-    // สร้าง download token จาก license
-    Route::post('/license/{license}/download-token', [SoftwareDownloadController::class, 'createToken'])
-        ->name('license.download-token');
-
-    // ดาวน์โหลดผ่าน product (ต้องมี license)
-    Route::get('/download/{product}', [SoftwareDownloadController::class, 'download'])
-        ->name('download');
-
-    // ประวัติการดาวน์โหลด
-    Route::get('/downloads/history', [SoftwareDownloadController::class, 'history'])
-        ->name('downloads.history');
-});
-
-// Public download route (ใช้ token - ไม่ต้อง auth)
-Route::get('/download/{token}', [SoftwareDownloadController::class, 'downloadByToken'])
-    ->name('software.download.file')
-    ->where('token', '[a-f0-9]{64}');
 
 /*
 |--------------------------------------------------------------------------
@@ -1397,7 +1135,7 @@ Route::prefix('webhook')->name('webhook.')->group(function () {
             \App\Http\Middleware\TrackPageView::class,
         ]);
 
-    // LINE Fresh Market Webhook (ตลาดสดไทยพร๊อม - LINE OA แยกจากดูดวง)
+    // LINE Fresh Market Webhook (ตลาดไทยพร้อม - LINE OA แยกจากดูดวง)
     // ⚡ withoutMiddleware: ลบ middleware ที่ไม่จำเป็นสำหรับ webhook
     Route::post('/line/taladsod', [\App\Http\Controllers\FreshMarketWebhookController::class, 'handle'])
         ->name('line.taladsod')
@@ -1417,11 +1155,26 @@ Route::prefix('webhook')->name('webhook.')->group(function () {
 
 // 🌐 (2026-07-24) Web Fortune Gateway — Magic Link "ดูดวงฟรีบนเว็บ" จากบอท FB/LINE
 //   ตรวจ token → หา/สร้างบัญชี → login อัตโนมัติ → ส่งต่อ SSO juntraweb (Passport)
-//   ทั้งระบบอยู่หลังสวิตช์ enable_web_fortune_button (default OFF)
-//   ต้องอยู่ใน web group ปกติ (ใช้ session สำหรับ Auth::login) + throttle กัน brute-force
+//   ทั้งระบบอยู่หลังสวิตช์ enable_web_fortune_button (default OFF) · FB เปิดเพิ่มได้ด้วย facebook_web_only
+//   ต้องอยู่ใน web group ปกติ (ใช้ session สำหรับ Auth::login)
+// 🔐 (2026-11-03) T13 — GET = หน้า interstitial ไม่มีผลข้างเคียง (crawler/prefetch ไม่กิน token)
+//   POST = ใช้ token จริง (single-use + CSRF) · throttle หลักนับต่อ token อยู่ใน controller (wfgo)
+//   throttle ต่อ IP ตั้งไว้กว้าง ๆ แค่กัน DoS (ลูกค้ามือถือใช้ CGNAT IP ร่วมกันเยอะ)
 Route::get('/web-fortune/go', [\App\Http\Controllers\WebFortuneGatewayController::class, 'go'])
     ->name('web-fortune.go')
+    ->middleware('throttle:240,1');
+Route::post('/web-fortune/go', [\App\Http\Controllers\WebFortuneGatewayController::class, 'consume'])
+    ->name('web-fortune.consume')
+    ->middleware('throttle:240,1');
+Route::get('/web-fortune/expired', [\App\Http\Controllers\WebFortuneGatewayController::class, 'expired'])
+    ->name('web-fortune.expired')
+    ->middleware('throttle:240,1');
+Route::post('/web-fortune/resend', [\App\Http\Controllers\WebFortuneGatewayController::class, 'resend'])
+    ->name('web-fortune.resend')
     ->middleware('throttle:30,1');
+Route::get('/web-fortune/sso', [\App\Http\Controllers\WebFortuneGatewayController::class, 'sso'])
+    ->name('web-fortune.sso')
+    ->middleware('throttle:60,1');
 
 // 🗑️ (2026-07-07) หน้าเช็คสถานะการลบข้อมูล (PDPA) — ลิงก์ที่ตอบกลับ Facebook ชี้มาที่นี่
 Route::get('/privacy/data-deletion-status/{code}', [FacebookDataDeletionController::class, 'status'])
@@ -1464,47 +1217,8 @@ Route::get('/fortune/track/fb-group/{psid}', [\App\Http\Controllers\Frontend\For
     ->name('fortune.track.fb-group')
     ->where('psid', '[A-Za-z0-9_-]+');
 
-// ========= THAIPROMPT_THAIAPP_MANAGER (v1.0.21) =========
-// `throttle:60,1` caps a compromised or scripted admin account at 60
-// admin-panel requests/min — legitimate UI work never touches this
-// (saving one form = 1 req; even rapid typing is well under the cap).
-Route::middleware(['auth', 'role:admin,super_admin', 'throttle:60,1'])
-    ->prefix('admin/thaiapp')->name('admin.thaiapp.')
-    ->group(function () {
-        Route::get('/', [\App\Http\Controllers\Admin\ThaiappManagerController::class, 'hub'])->name('hub');
-
-        Route::get('/nong-ying', [\App\Http\Controllers\Admin\ThaiappManagerController::class, 'nongYing'])->name('nong-ying');
-        Route::put('/nong-ying', [\App\Http\Controllers\Admin\ThaiappManagerController::class, 'updateNongYing'])->name('nong-ying.update');
-
-        Route::get('/ai-pool', [\App\Http\Controllers\Admin\ThaiappManagerController::class, 'aiPool'])->name('ai-pool');
-        Route::post('/ai-pool/keys', [\App\Http\Controllers\Admin\ThaiappManagerController::class, 'storeApiKey'])->name('ai-pool.keys.store');
-        Route::put('/ai-pool/keys/{id}', [\App\Http\Controllers\Admin\ThaiappManagerController::class, 'updateApiKey'])->name('ai-pool.keys.update');
-        Route::delete('/ai-pool/keys/{id}', [\App\Http\Controllers\Admin\ThaiappManagerController::class, 'destroyApiKey'])->name('ai-pool.keys.destroy');
-
-        Route::get('/ai-models', [\App\Http\Controllers\Admin\ThaiappManagerController::class, 'aiModels'])->name('ai-models');
-        Route::post('/ai-models/{tier}/sync', [\App\Http\Controllers\Admin\ThaiappManagerController::class, 'syncModel'])->name('ai-models.sync');
-        Route::delete('/ai-models/{tier}', [\App\Http\Controllers\Admin\ThaiappManagerController::class, 'destroyModel'])->name('ai-models.destroy');
-
-        Route::get('/banners', [\App\Http\Controllers\Admin\ThaiappManagerController::class, 'banners'])->name('banners');
-        Route::post('/banners', [\App\Http\Controllers\Admin\ThaiappManagerController::class, 'storeBanner'])->name('banners.store');
-        Route::put('/banners/{id}', [\App\Http\Controllers\Admin\ThaiappManagerController::class, 'updateBanner'])->name('banners.update');
-        Route::delete('/banners/{id}', [\App\Http\Controllers\Admin\ThaiappManagerController::class, 'destroyBanner'])->name('banners.destroy');
-
-        Route::get('/sliders', [\App\Http\Controllers\Admin\ThaiappManagerController::class, 'sliders'])->name('sliders');
-        Route::post('/sliders', [\App\Http\Controllers\Admin\ThaiappManagerController::class, 'storeSlider'])->name('sliders.store');
-        Route::put('/sliders/{id}', [\App\Http\Controllers\Admin\ThaiappManagerController::class, 'updateSlider'])->name('sliders.update');
-        Route::delete('/sliders/{id}', [\App\Http\Controllers\Admin\ThaiappManagerController::class, 'destroySlider'])->name('sliders.destroy');
-
-        Route::get('/menus', [\App\Http\Controllers\Admin\ThaiappManagerController::class, 'menus'])->name('menus');
-        Route::post('/menus', [\App\Http\Controllers\Admin\ThaiappManagerController::class, 'storeMenu'])->name('menus.store');
-        Route::put('/menus/{id}', [\App\Http\Controllers\Admin\ThaiappManagerController::class, 'updateMenu'])->name('menus.update');
-        Route::delete('/menus/{id}', [\App\Http\Controllers\Admin\ThaiappManagerController::class, 'destroyMenu'])->name('menus.destroy');
-
-        Route::get('/config', [\App\Http\Controllers\Admin\ThaiappManagerController::class, 'config'])->name('config');
-        Route::post('/config', [\App\Http\Controllers\Admin\ThaiappManagerController::class, 'storeConfig'])->name('config.store');
-        Route::put('/config/{id}', [\App\Http\Controllers\Admin\ThaiappManagerController::class, 'updateConfig'])->name('config.update');
-        Route::delete('/config/{id}', [\App\Http\Controllers\Admin\ThaiappManagerController::class, 'destroyConfig'])->name('config.destroy');
-
-        Route::get('/releases', [\App\Http\Controllers\Admin\ThaiappManagerController::class, 'releases'])->name('releases');
-    });
-// ======= END THAIPROMPT_THAIAPP_MANAGER (v1.0.21) =======
+// 📜 (2026-12-20) ตรวจสอบใบประกาศเรียนจบหลักสูตรห้องเรียน — สาธารณะ ไม่ต้องล็อกอิน (ลิงก์/QR บนใบประกาศ)
+Route::get('/classroom/verify/{code}', [\App\Http\Controllers\ClassroomCertificateVerifyController::class, 'show'])
+    ->where('code', '[A-Za-z0-9-]{4,20}')
+    ->middleware('throttle:30,1,classroom-verify')
+    ->name('classroom.verify');

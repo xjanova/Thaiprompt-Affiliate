@@ -6,7 +6,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
- * รายการสินค้าในออเดอร์ตลาดสด (snapshot ตอนสั่ง — ราคา/ชื่อ/ตัวเลือกไม่เปลี่ยนตามสินค้าภายหลัง)
+ * รายการสินค้าในออเดอร์ตลาดไทยพร้อม (snapshot ตอนสั่ง — ราคา/ชื่อ/ตัวเลือกไม่เปลี่ยนตามสินค้าภายหลัง)
  *
  * @property int $id
  * @property int $order_id

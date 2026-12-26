@@ -21,7 +21,7 @@ use Tests\TestCase;
  * หน้าร้านค้า/ตะกร้า/ชำระเงิน/คำสั่งซื้อ ธีม V4 (ต้องใช้ MySQL)
  *
  * ทุกหน้าต้องตอบ 200 และเป็นธีม V4 (มีคลาส tp-root / tp-card) ทั้งผู้เยี่ยมชมและผู้ซื้อที่ล็อกอิน
- * + ส่วนหัว/ส่วนท้ายกลาง (public header/footer) มีเมนู ตลาดสด / ร้านค้า / เป็นไรเดอร์ / เปิดร้าน
+ * + ส่วนหัว/ส่วนท้ายกลาง (public header/footer) มีเมนู ตลาดไทยพร้อม / ร้านค้า / เป็นไรเดอร์ / เปิดร้าน
  */
 #[Group('shop')]
 class StorefrontV4PagesTest extends TestCase
@@ -52,7 +52,7 @@ class StorefrontV4PagesTest extends TestCase
         $response->assertOk();
         $html = $response->getContent();
         $this->assertStringContainsString('tp-root', $html, 'ไม่ใช่ layout V4');
-        $this->assertStringContainsString('ตลาดสด', $html, 'ส่วนหัวสาธารณะไม่มีเมนูตลาดสด');
+        $this->assertStringContainsString('ตลาดไทยพร้อม', $html, 'ส่วนหัวสาธารณะไม่มีเมนูตลาดไทยพร้อม');
         $this->assertStringContainsString('เป็นไรเดอร์', $html);
         $this->assertStringContainsString('เปิดร้าน', $html);
         $this->assertStringNotContainsString('storefront-aurora', $html, 'ยังโหลด CSS ธีมเก่า');
@@ -109,7 +109,7 @@ class StorefrontV4PagesTest extends TestCase
 
     public function test_official_shop_pages_render_v4(): void
     {
-        // getOfficialSellerId() จำ id ไว้ใน static ข้ามเทสต์ (แถวผู้ใช้ถูก rollback ไปแล้ว) → สร้างผู้ใช้ด้วย id นั้นถ้ายังไม่มี
+        // getOfficialSellerId() สร้างบัญชีร้านทางการให้เมื่อยังไม่มี
         $officialId = Product::getOfficialSellerId();
         $official = User::find($officialId) ?? User::factory()->create([
             'id' => $officialId,
@@ -145,6 +145,8 @@ class StorefrontV4PagesTest extends TestCase
         $cart = $this->get(route('cart.index'));
         $this->assertV4Public($cart);
         $cart->assertSee($product->name);
+        // (2026-12-20) ไม่มีเก็บเงินปลายทางแล้วตั้งแต่ 2026-12-17 — ห้ามโฆษณาในหน้าตะกร้า
+        $cart->assertDontSee('เก็บเงินปลายทาง (ไรเดอร์)');
 
         $checkout = $this->get(route('checkout.index'));
         $this->assertV4Public($checkout);
@@ -158,7 +160,8 @@ class StorefrontV4PagesTest extends TestCase
         $this->assertV4Public($this->get(route('shop.show', $product->slug)));
     }
 
-    public function test_order_pages_render_v4_for_owner(): void
+    // หน้าออเดอร์ของสมาชิกย้ายไปธีม Nova แล้ว (checkout.success ยังเป็นหน้าสาธารณะ V4)
+    public function test_order_pages_render_for_owner(): void
     {
         [, , $product] = $this->catalog();
         $buyer = $this->makeBuyer(0);
@@ -173,10 +176,10 @@ class StorefrontV4PagesTest extends TestCase
         $this->actingAs($buyer);
 
         $index = $this->get(route('orders.index'));
-        $index->assertOk()->assertSee('tp-card', false)->assertSee($order->order_number);
+        $index->assertOk()->assertSee('nvm-body', false)->assertSee($order->order_number);
 
         $show = $this->get(route('orders.show', $order->id));
-        $show->assertOk()->assertSee('tp-card', false)->assertSee($order->order_number);
+        $show->assertOk()->assertSee('nvm-body', false)->assertSee($order->order_number);
 
         // โพลสถานะจากหน้า QR ยังได้ JSON
         $this->getJson(route('orders.show', $order->id))
@@ -189,7 +192,7 @@ class StorefrontV4PagesTest extends TestCase
         $order->forceFill(['status' => 'delivered', 'delivered_at' => now()])->save();
         $item = OrderItem::where('order_id', $order->id)->firstOrFail();
         $review = $this->get(route('orders.review.form', [$order->id, $item->id]));
-        $review->assertOk()->assertSee('tp-card', false)->assertSee('name="rating"', false);
+        $review->assertOk()->assertSee('nvm-body', false)->assertSee('name="rating"', false);
     }
 
     public function test_rider_order_page_shows_live_map_and_tracking_link(): void
@@ -214,7 +217,7 @@ class StorefrontV4PagesTest extends TestCase
         $this->actingAs($buyer)->get(route('orders.show', $order->id))
             ->assertOk()
             ->assertSee('รอร้านเรียกไรเดอร์')
-            ->assertDontSee('x-data="tpRiderLive(', false);
+            ->assertDontSee('x-data="nvmOsRiderLive(', false);
 
         $riderUser = User::factory()->create();
         $rider = \App\Models\Rider::create([
@@ -238,7 +241,7 @@ class StorefrontV4PagesTest extends TestCase
 
         $html = $this->actingAs($buyer)->get(route('orders.show', $order->id))
             ->assertOk()
-            ->assertSee('x-data="tpRiderLive(', false)
+            ->assertSee('x-data="nvmOsRiderLive(', false)
             ->assertSee('หน้าติดตามไรเดอร์')
             ->getContent();
 

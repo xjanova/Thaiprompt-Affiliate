@@ -3,10 +3,11 @@
 namespace App\Services\Refunds\Concerns;
 
 use App\Exceptions\RefundException;
+use App\Models\OrderRefund;
 use Illuminate\Support\Str;
 
 /**
- * ตรวจ/จัดรูปข้อมูลคำขอคืนเงิน (ใช้ร่วมกันทั้งตลาดสดและร้านค้า)
+ * ตรวจ/จัดรูปข้อมูลคำขอคืนเงิน (ใช้ร่วมกันทั้งตลาดไทยพร้อมและร้านค้า)
  */
 trait NormalizesRefundInput
 {
@@ -66,6 +67,17 @@ trait NormalizesRefundInput
         }
 
         return round((float) $value, 2);
+    }
+
+    /**
+     * ใครออกเงินชดเชย (เจ้าของตัดสิน 2026-12-26): ร้านกด = ร้าน · แอดมิน/ระบบกด = แพลตฟอร์ม
+     * RefundRequestService ส่ง extra_payer = seller เมื่อแอดมินอนุมัติเงินชดเชยที่ "ร้านยื่นเอง" (controller ไม่รับค่านี้จากผู้ใช้)
+     */
+    protected function extraPayer(array $input, string $role): string
+    {
+        return $role === 'seller' || ($input['extra_payer'] ?? null) === OrderRefund::PAYER_SELLER
+            ? OrderRefund::PAYER_SELLER
+            : OrderRefund::PAYER_PLATFORM;
     }
 
     protected function normalizeReason(mixed $reason, string $fallback = 'คืนเงินบางรายการ'): string

@@ -34,7 +34,7 @@ use Illuminate\Support\Facades\Log;
  *      → ได้ null → ยิง AI เอง → **เขียนทับ mirror** ตอน 00:01:51
  *      ช่องว่าง "เช็ค → AI ตอบ" คือหลายวินาที ซึ่งพอดีกับจังหวะที่เลน A เจนเสร็จ
  *   4. `FortuneDailyPreflight::healFailedPostLaneArticles()` (00:20 / 06:00) — ใบที่เลน A
- *      ล้มรายใบ ("0 keys" = พูลคีย์ว่างชั่วขณะ) เจนซ้ำเฉพาะใบนั้น แล้ว mirror ทับให้ตรง
+ *      ล้มรายใบ (เช่นรอคิว key นานเกิน) เจนซ้ำเฉพาะใบนั้น แล้ว mirror ทับให้ตรง
  *
  * 🔍 วิธีตรวจว่าตรงกันจริงไหม (คำถามนี้กลับมาบ่อย):
  *   SELECT b.birth_day, a.status,
@@ -168,6 +168,18 @@ class DailyArticleMirror
                 ->whereNotNull('ai_prediction')
                 ->latest('id')
                 ->first();
+
+            // 🎭 (2026-11-07) บทความที่เป็นคำปฏิเสธบท (แถวเก่า 5-7 พ.ย.) ห้ามคัดลอกไปเลนแชท/DM
+            //    คืน null = เลนแชทยิง AI เอง (มีด่านกันอีกชั้น) แทนการส่งคำปฏิเสธให้ลูกค้า
+            if ($content !== null && PersonaBreakDetector::isBreak((string) $content->ai_prediction, strict: true)) {
+                Log::warning('DailyArticleMirror: บทความเลนโพสเป็นคำตอบหลุดบท — ไม่คัดลอก', [
+                    'content_id' => $content->id,
+                    'birth_day' => $birthDay,
+                    'reason' => PersonaBreakDetector::reason((string) $content->ai_prediction, strict: true),
+                ]);
+
+                return null;
+            }
 
             return $content === null ? null : $this->mirror($content);
         } catch (\Throwable $e) {

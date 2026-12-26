@@ -158,7 +158,7 @@ class TpixDeploymentService
                 'running' => true,
                 'message' => 'Redis ทำงานปกติ',
             ];
-        } catch (Exception $e) {
+        } catch (\Throwable $e) {
             $services['redis'] = [
                 'running' => false,
                 'message' => 'Redis ไม่ทำงาน: '.$e->getMessage(),
@@ -172,7 +172,7 @@ class TpixDeploymentService
                 'running' => true,
                 'message' => 'Database เชื่อมต่อสำเร็จ',
             ];
-        } catch (Exception $e) {
+        } catch (\Throwable $e) {
             $services['database'] = [
                 'running' => false,
                 'message' => 'Database เชื่อมต่อไม่สำเร็จ: '.$e->getMessage(),
@@ -653,6 +653,26 @@ class TpixDeploymentService
             'status' => 'draft',
             'current_step' => 1,
         ]);
+    }
+
+    /**
+     * เหตุผลที่ Wizard ยังรับเงินหรือ Deploy ไม่ได้ (null = พร้อม)
+     *
+     * ต้องเช็กก่อนให้ผู้ใช้โอน เพราะเงินที่โอนบนเชนแล้วเรียกคืนไม่ได้
+     */
+    public function deploymentBlockedReason(): ?string
+    {
+        if (! config('tpix-pricing.wizard_enabled')) {
+            return 'ระบบ Deploy เหรียญยังไม่เปิดใช้งาน จึงยังไม่รับชำระเงิน';
+        }
+
+        $wallet = (string) config('tpix-pricing.service_fee_wallet');
+
+        if (! $this->blockchainService->isValidAddress($wallet) || trim(substr($wallet, 2), '0') === '') {
+            return 'ยังไม่ได้ตั้งกระเป๋ารับค่าบริการ จึงยังไม่รับชำระเงิน';
+        }
+
+        return null;
     }
 
     /**

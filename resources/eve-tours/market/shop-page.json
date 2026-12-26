@@ -1,0 +1,83 @@
+{
+  "id": "market.shop-page",
+  "group": "market",
+  "title": "หน้าร้านตลาดไทยพร้อม",
+  "summary": "ดูว่าร้านเปิดไหม อยู่ที่ไหน ติดตามร้าน และเลือกเมนู",
+  "pages": {
+    "web": [
+      "taladsod.seller"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "หน้าร้าน",
+      "body": "หน้านี้บอกว่าร้านเปิดอยู่ไหม อยู่ที่ไหน และมีอะไรขายบ้าง เลือกเมนูจากหน้านี้ได้เลยค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "head",
+      "title": "ชื่อร้านและสถานะ",
+      "body": "ป้ายบอกว่าร้านเปิดหรือปิดอยู่ คะแนนรีวิว และจำนวนที่ขายแล้ว ถ้าขึ้นว่า ตำแหน่งสด คือร้านกำลังส่งตำแหน่งปัจจุบันให้ลูกค้าดู",
+      "target": {
+        "web": "market.shop.head"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "follow",
+      "title": "ติดตามและแชร์ร้าน",
+      "body": "กด ติดตามร้าน เพื่อรับแจ้งเตือนเมื่อร้านเปิด กดซ้ำเพื่อเลิกติดตาม ปุ่มข้างๆ ใช้ส่งลิงก์ร้านให้คนอื่น",
+      "target": {
+        "web": "market.shop.follow"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "location",
+      "title": "ร้านอยู่ที่ไหนตอนนี้",
+      "body": "ถ้าร้านเปิด จะมีแผนที่และปุ่ม นำทาง รถเข็นและตลาดนัดย้ายที่ได้ ให้ดูตำแหน่งก่อนไปทุกครั้ง ถ้าร้านปิด แผนที่จะไม่แสดง",
+      "target": {
+        "web": "market.shop.location"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "about",
+      "title": "เกี่ยวกับร้าน",
+      "body": "อ่านคำแนะนำร้าน ประเภทร้าน พื้นที่ เวลาปิด และวันที่เริ่มเปิดร้าน",
+      "target": {
+        "web": "market.shop.about"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "menu",
+      "title": "เมนูและสินค้าของร้าน",
+      "body": "ของที่ร้านขายเรียงต่อจากหัวข้อนี้ กดที่สินค้าเพื่อเลือกตัวเลือกและใส่ตะกร้า ถ้าร้านปิด ใส่ตะกร้าเก็บไว้ได้ แต่ต้องรอร้านเปิดจึงจะสั่งได้",
+      "target": {
+        "web": "market.shop.menu"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    }
+  ]
+}

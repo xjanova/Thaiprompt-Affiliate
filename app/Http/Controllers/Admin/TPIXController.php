@@ -7,6 +7,7 @@ use App\Models\CryptoCurrency;
 use App\Models\CryptoTransaction;
 use App\Models\CryptoWallet;
 use App\Services\Crypto\TPIXBlockchainService;
+use App\Support\AdminErrorText;
 use Exception;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -115,7 +116,7 @@ class TPIXController extends Controller
             // ถ้ามี currency แต่ blockchain error ให้แสดง dashboard พร้อม warning
             $networkInfo = [
                 'error' => true,
-                'message' => $e->getMessage(),
+                'message' => AdminErrorText::from($e),
             ];
 
             $stats = [
@@ -199,7 +200,7 @@ class TPIXController extends Controller
 
             $networkInfo = [
                 'error' => true,
-                'message' => 'Failed to connect to TPIX blockchain: '.$e->getMessage(),
+                'message' => AdminErrorText::from($e, 'เชื่อมต่อ TPIX blockchain ไม่สำเร็จ'),
             ];
 
             return view('admin.tpix.network-status', compact('status', 'networkInfo'))
@@ -240,8 +241,9 @@ class TPIXController extends Controller
         }
 
         // Sort
-        $sort = $request->get('sort', 'created_at');
-        $order = $request->get('order', 'desc');
+        // รับเฉพาะคอลัมน์/ทิศทางที่หน้าเว็บมีให้เลือก (ค่าอื่นทำให้ query พัง)
+        $sort = in_array($request->get('sort'), ['created_at', 'balance', 'address'], true) ? $request->get('sort') : 'created_at';
+        $order = $request->get('order') === 'asc' ? 'asc' : 'desc';
         $query->orderBy($sort, $order);
 
         $wallets = $query->paginate(50);
@@ -296,14 +298,18 @@ class TPIXController extends Controller
             $query->where('created_at', '<=', $request->date_to.' 23:59:59');
         }
 
+        // ยอดสรุปต้องคิดก่อน paginate ไม่งั้นหน้า 2 ติด offset แล้วได้ 0
+        $totalCount = (clone $query)->count();
+        $totalAmount = (clone $query)->sum('amount');
+
         $query->orderBy('created_at', 'desc');
 
         $transactions = $query->paginate(50);
 
         // Stats
         $stats = [
-            'total_count' => $query->count(),
-            'total_amount' => $query->sum('amount'),
+            'total_count' => $totalCount,
+            'total_amount' => $totalAmount,
             'confirmed_count' => CryptoTransaction::where('crypto_currency_id', $tpixCurrency->id)
                 ->where('status', 'confirmed')->count(),
             'pending_count' => CryptoTransaction::where('crypto_currency_id', $tpixCurrency->id)

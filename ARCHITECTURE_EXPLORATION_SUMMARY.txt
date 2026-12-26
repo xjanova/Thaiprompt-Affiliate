@@ -17,7 +17,6 @@ KEY FINDINGS & DELIVERABLES
    - Financial system with wallet, commission, and payment tracking
    - E-commerce products and orders management
    - Marketplace integration (Shopee, Lazada, etc.)
-   - Software sales with customizable quotations and installments
    - AI & Bot marketplace (20+ models)
    - LINE Official Account integration (12+ models)
    - Learning platform with courses and quizzes
@@ -168,7 +167,6 @@ Routes:
 - /routes/api.php            - REST API routes
 - /routes/admin.php          - Admin panel routes (92KB)
 - /routes/seller.php         - Seller dashboard routes
-- /routes/software_sales.php - Software sales routes
 
 ================================================================================
 KEY STATISTICS

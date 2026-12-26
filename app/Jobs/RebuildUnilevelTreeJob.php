@@ -3,7 +3,6 @@
 namespace App\Jobs;
 
 use App\Models\MlmRebuildTask;
-use App\Services\MlmTreeRebuildService;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -20,11 +19,7 @@ use Illuminate\Support\Facades\Log;
  * - Progress tracking ผ่าน MlmRebuildTask
  * - ทำงานต่อได้แม้หน้าเว็บปิด
  *
- * การใช้งาน:
- * ```php
- * $task = MlmRebuildTask::createWithLock('unilevel_rebuild', $config, auth()->id());
- * RebuildUnilevelTreeJob::dispatch($task->id);
- * ```
+ * 🛑 ปิดใช้งานแล้ว — ดู handle()
  */
 class RebuildUnilevelTreeJob implements ShouldQueue
 {
@@ -57,46 +52,26 @@ class RebuildUnilevelTreeJob implements ShouldQueue
 
     /**
      * Execute the job.
+     *
+     * 🛑 ปิดใช้งานแล้ว (2026-12-18): การจัดเรียงผัง Unilevel ใหม่ไม่ตรงกับการวางตำแหน่งตอนสมัคร
+     *    (ReferralShareService::enroll วางใต้ผู้แนะนำจริง) — รันแล้วผังผู้บริโภคเพี้ยน คอม PV ไปผิดคน
+     *    job ที่ค้างอยู่ในคิวจะจบทันที และ task ที่ยังรอ/กำลังทำถูกทำเครื่องหมายยกเลิก
      */
-    public function handle(MlmTreeRebuildService $rebuildService): void
+    public function handle(): void
     {
-        Log::info('RebuildUnilevelTreeJob started', ['task_id' => $this->taskId]);
+        Log::warning('RebuildUnilevelTreeJob is disabled: tree rebuild does not match signup placement; job skipped', [
+            'task_id' => $this->taskId,
+        ]);
 
-        $task = MlmRebuildTask::find($this->taskId);
-
-        if (! $task) {
-            Log::error('Task not found', ['task_id' => $this->taskId]);
-
-            return;
-        }
-
-        // ตรวจสอบสถานะ
-        if (! in_array($task->status, [MlmRebuildTask::STATUS_PENDING, MlmRebuildTask::STATUS_RUNNING])) {
-            Log::warning('Task is not in valid state for processing', [
-                'task_id' => $this->taskId,
-                'status' => $task->status,
+        // ปิด task ที่ค้าง (pending/running) ทั้งหมด — หน้าแอดมินจะได้ไม่แสดงว่ากำลังจัดเรียงอยู่
+        MlmRebuildTask::query()
+            ->whereIn('status', [MlmRebuildTask::STATUS_PENDING, MlmRebuildTask::STATUS_RUNNING])
+            ->update([
+                'status' => MlmRebuildTask::STATUS_CANCELLED,
+                'completed_at' => now(),
+                'lock_key' => null,
+                'lock_expires_at' => null,
             ]);
-
-            return;
-        }
-
-        // ถ้า pending → เริ่ม
-        if ($task->status === MlmRebuildTask::STATUS_PENDING) {
-            $totalMembers = \App\Models\MlmMember::count();
-            $task->start($totalMembers);
-        }
-
-        // ดำเนินการ rebuild
-        $success = $rebuildService->executeRebuild($task);
-
-        if ($success) {
-            // อัพเดทสถิติหลัง rebuild
-            $rebuildService->updateStatisticsAfterRebuild();
-
-            Log::info('RebuildUnilevelTreeJob completed successfully', ['task_id' => $this->taskId]);
-        } else {
-            Log::error('RebuildUnilevelTreeJob failed', ['task_id' => $this->taskId]);
-        }
     }
 
     /**

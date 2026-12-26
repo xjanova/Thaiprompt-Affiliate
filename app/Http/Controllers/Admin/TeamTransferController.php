@@ -3,20 +3,40 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\MlmGlobalSetting;
 use App\Models\MlmMember;
 use App\Models\MlmTeamTransferRequest;
 use App\Services\MlmTeamTransferService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Log;
 
 /**
  * TeamTransferController - Admin Panel
  *
  * จัดการคำขอย้ายทีมสำหรับ Admin
+ *
+ * การย้ายทีม = ย้ายผู้แนะนำในผังผู้บริโภค (unilevel_sponsor_id) + ผัง Binary ถ้าเปิดใช้
+ * ไม่แตะผังผู้บริหาร (management_sponsor_id) — หน้าจอต้องไม่บอกว่าผังผู้บริหารย้ายตาม
+ *
+ * (2026-12-18) หน้าย้ายมาธีม V4:
+ *   - ส่ง $binaryEnabled ให้หน้า show/edit/direct → ส่วน Binary แสดงเฉพาะเมื่อเปิด binary_enabled
+ *   - 🐛 ค้นหาในหน้ารายการ: orWhereHas หลุดออกนอกตัวกรองสถานะ → ห่อด้วยวงเล็บ
+ *   - 🐛 sort_by/sort_dir จาก query ส่งตรงเข้า orderBy → จำกัดเฉพาะคอลัมน์ที่อนุญาต
+ *   - 🐛 สถิติ: วันที่สิ้นสุดตัดคำขอของวันนั้นทิ้งทั้งวัน (รวม "วันนี้") → นับถึงสิ้นวัน
+ *   - 🐛 ประวัติ: ตัวเลขสรุปนับเฉพาะ 20 แถวของหน้าปัจจุบัน → นับทั้งหมดของสมาชิก
+ *   - 🐛 ย้ายสำเร็จแต่ผู้แนะนำใหม่ไม่มีบัญชีผู้ใช้ → ข้อความสรุปพัง ขึ้นว่าผิดพลาดทั้งที่ย้ายไปแล้ว
+ *   - error ฐานข้อมูลไม่แสดงดิบบนหน้าจอ (บันทึก log แทน)
  */
 class TeamTransferController extends Controller
 {
+    /**
+     * คอลัมน์ที่อนุญาตให้เรียงในหน้ารายการ
+     */
+    private const SORTABLE = ['created_at', 'id', 'status', 'transfer_fee', 'paid_at', 'processed_at'];
+
     /**
      * MlmTeamTransferService instance
      */
@@ -50,23 +70,26 @@ class TeamTransferController extends Controller
             $query->where('status', $request->status);
         }
 
-        // Search by user name or member code
+        // ค้นหาชื่อ / อีเมล / รหัสสมาชิก
+        // 🐛 แก้: ห่อด้วยวงเล็บ — เดิม orWhereHas อยู่นอกวงเล็บ ทำให้ตัวกรองสถานะหลุดเมื่อค้นด้วยรหัสสมาชิก
         if ($request->filled('search')) {
-            $search = $request->search;
-            $query->whereHas('user', function ($q) use ($search) {
-                $q->where('name', 'like', "%{$search}%")
-                    ->orWhere('email', 'like', "%{$search}%");
-            })->orWhereHas('member', function ($q) use ($search) {
-                $q->where('member_code', 'like', "%{$search}%");
+            $search = trim((string) $request->input('search'));
+            $query->where(function ($q) use ($search) {
+                $q->whereHas('user', function ($u) use ($search) {
+                    $u->where('name', 'like', "%{$search}%")
+                        ->orWhere('email', 'like', "%{$search}%");
+                })->orWhereHas('member', function ($m) use ($search) {
+                    $m->where('member_code', 'like', "%{$search}%");
+                });
             });
         }
 
-        // Sort
-        $sortBy = $request->get('sort_by', 'created_at');
-        $sortDir = $request->get('sort_dir', 'desc');
-        $query->orderBy($sortBy, $sortDir);
+        // เรียงลำดับ — รับเฉพาะคอลัมน์ที่อนุญาต (เดิมส่งค่าจาก query ตรงเข้า orderBy)
+        $sortBy = in_array($request->input('sort_by'), self::SORTABLE, true) ? $request->input('sort_by') : 'created_at';
+        $sortDir = $request->input('sort_dir') === 'asc' ? 'asc' : 'desc';
+        $query->orderBy($sortBy, $sortDir)->orderBy('id', $sortDir);
 
-        $requests = $query->paginate(20);
+        $requests = $query->paginate(20)->withQueryString();
 
         // สถิติ
         $stats = [
@@ -109,6 +132,7 @@ class TeamTransferController extends Controller
 
         return view('admin.team-transfer.show', [
             'request' => $teamTransfer,
+            'binaryEnabled' => $this->binaryEnabled(),
             'pageTitle' => 'รายละเอียดคำขอย้ายทีม #'.$teamTransfer->id,
         ]);
     }
@@ -127,15 +151,19 @@ class TeamTransferController extends Controller
                 ->with('error', 'ไม่สามารถดำเนินการคำขอนี้ได้');
         }
 
-        $teamTransfer->load([
+        $binaryEnabled = $this->binaryEnabled();
+
+        // member.unilevelSponsor = แม่ทีมปัจจุบันในผังผู้บริโภค (เทียบกับแม่ทีมเดิมในคำขอ ว่าเปลี่ยนไปหรือยัง)
+        $teamTransfer->load(array_merge([
             'user',
-            'member',
+            'member.unilevelSponsor.user',
             'oldSponsor.user',
             'newSponsor.user',
-        ]);
+        ], $binaryEnabled ? ['oldBinaryParent.user', 'newBinaryParent.user'] : []));
 
         return view('admin.team-transfer.edit', [
             'request' => $teamTransfer,
+            'binaryEnabled' => $binaryEnabled,
             'pageTitle' => 'ดำเนินการย้ายทีม #'.$teamTransfer->id,
         ]);
     }
@@ -163,10 +191,10 @@ class TeamTransferController extends Controller
             return redirect()
                 ->route('admin.team-transfer.show', $teamTransfer)
                 ->with('success', 'ดำเนินการย้ายทีมเรียบร้อยแล้ว');
-        } catch (\Exception $e) {
+        } catch (\Throwable $e) {
             return back()
                 ->withInput()
-                ->with('error', $e->getMessage());
+                ->with('error', $this->errorMessage($e, 'ดำเนินการย้ายทีมไม่สำเร็จ'));
         }
     }
 
@@ -217,6 +245,9 @@ class TeamTransferController extends Controller
      */
     public function history($memberId)
     {
+        // สมาชิกเจ้าของประวัติ (อาจถูกลบไปแล้ว → null แต่ยังดูประวัติได้)
+        $member = MlmMember::with(['user', 'unilevelSponsor.user'])->find($memberId);
+
         $requests = MlmTeamTransferRequest::where('mlm_member_id', $memberId)
             ->with([
                 'oldSponsor.user',
@@ -225,10 +256,19 @@ class TeamTransferController extends Controller
                 'processor',
             ])
             ->latest()
-            ->paginate(20);
+            ->paginate(20)
+            ->withQueryString();
+
+        // 🐛 แก้: ตัวเลขสรุปเดิมนับจาก 20 แถวของหน้าปัจจุบัน → นับทุกคำขอของสมาชิกนี้
+        $statusCounts = MlmTeamTransferRequest::where('mlm_member_id', $memberId)
+            ->selectRaw('status, COUNT(*) as aggregate')
+            ->groupBy('status')
+            ->pluck('aggregate', 'status');
 
         return view('admin.team-transfer.history', [
             'requests' => $requests,
+            'member' => $member,
+            'statusCounts' => $statusCounts,
             'pageTitle' => 'ประวัติการย้ายทีม',
         ]);
     }
@@ -251,35 +291,44 @@ class TeamTransferController extends Controller
      */
     public function statistics(Request $request)
     {
-        $startDate = $request->get('start_date', now()->subMonth()->toDateString());
-        $endDate = $request->get('end_date', now()->toDateString());
+        // วันที่ผิดรูปแบบ → ใช้ค่าเริ่มต้น (เดิมส่งสตริงดิบเข้า query) · เริ่มหลังสิ้นสุด → สลับให้
+        $start = $this->parseDate($request->input('start_date')) ?? now()->subMonth();
+        $end = $this->parseDate($request->input('end_date')) ?? now();
+        if ($start->gt($end)) {
+            [$start, $end] = [$end, $start];
+        }
+
+        // 🐛 แก้: เดิม whereBetween กับวันที่ล้วน ("2026-12-18" = 00:00) ตัดคำขอของวันสุดท้ายทิ้งทั้งวัน
+        $range = [$start->copy()->startOfDay(), $end->copy()->endOfDay()];
 
         // สถิติตามสถานะ
         $byStatus = MlmTeamTransferRequest::selectRaw('status, COUNT(*) as count')
-            ->whereBetween('created_at', [$startDate, $endDate])
+            ->whereBetween('created_at', $range)
             ->groupBy('status')
             ->get();
 
         // สถิติรายวัน
         $byDate = MlmTeamTransferRequest::selectRaw('DATE(created_at) as date, COUNT(*) as count')
-            ->whereBetween('created_at', [$startDate, $endDate])
+            ->whereBetween('created_at', $range)
             ->groupBy('date')
             ->orderBy('date')
             ->get();
 
-        // Top sponsors (แม่ทีมที่มีลูกทีมย้ายออกมากที่สุด)
+        // Top sponsors (แม่ทีมที่มีลูกทีมย้ายออกมากที่สุด) — นับคำขอทุกสถานะ
         $topLosing = MlmTeamTransferRequest::selectRaw('old_unilevel_sponsor_id, COUNT(*) as count')
-            ->whereBetween('created_at', [$startDate, $endDate])
+            ->whereNotNull('old_unilevel_sponsor_id')
+            ->whereBetween('created_at', $range)
             ->groupBy('old_unilevel_sponsor_id')
             ->orderByDesc('count')
             ->limit(10)
             ->with('oldSponsor.user')
             ->get();
 
-        // Top sponsors (แม่ทีมที่มีลูกทีมย้ายเข้ามากที่สุด)
+        // Top sponsors (แม่ทีมที่มีลูกทีมย้ายเข้ามากที่สุด) — นับเฉพาะที่ย้ายสำเร็จ
         $topGaining = MlmTeamTransferRequest::selectRaw('new_unilevel_sponsor_id, COUNT(*) as count')
             ->where('status', MlmTeamTransferRequest::STATUS_COMPLETED)
-            ->whereBetween('created_at', [$startDate, $endDate])
+            ->whereNotNull('new_unilevel_sponsor_id')
+            ->whereBetween('created_at', $range)
             ->groupBy('new_unilevel_sponsor_id')
             ->orderByDesc('count')
             ->limit(10)
@@ -291,37 +340,52 @@ class TeamTransferController extends Controller
             'byDate' => $byDate,
             'topLosing' => $topLosing,
             'topGaining' => $topGaining,
-            'startDate' => $startDate,
-            'endDate' => $endDate,
+            'startDate' => $start->toDateString(),
+            'endDate' => $end->toDateString(),
             'pageTitle' => 'สถิติการย้ายทีม',
         ]);
     }
 
     // ============================================
     // Admin Direct Transfer Methods
-    // ย้ายทีมโดยตรง - รองรับทั้ง Unilevel และ Binary
+    // ย้ายทีมโดยตรง - ผังผู้บริโภค (Unilevel) + Binary เมื่อเปิดใช้
     // ============================================
 
     /**
      * แสดงฟอร์มย้ายทีมโดยตรง (Admin Direct Transfer)
      *
+     * เลือกสมาชิกไว้ก่อนได้ด้วย ?member_id= · ส่งไม่ผ่าน (validate/service) แล้วกลับมา
+     * ระบบเติมสมาชิก แม่ทีมใหม่ (และ Binary) ที่เลือกไว้จาก old input ให้ ไม่ต้องค้นใหม่
+     *
      * @return \Illuminate\View\View
      */
     public function directTransferForm(Request $request)
     {
-        // ถ้ามี member_id ส่งมา ให้ดึงข้อมูลสมาชิก
-        $selectedMember = null;
-        if ($request->filled('member_id')) {
-            $selectedMember = MlmMember::with([
-                'user',
-                'unilevelSponsor.user',
-                'binaryParent.user',
-            ])->find($request->member_id);
-        }
+        $binaryEnabled = $this->binaryEnabled();
+        $relations = $binaryEnabled ? ['user', 'unilevelSponsor.user', 'binaryParent.user'] : ['user', 'unilevelSponsor.user'];
+
+        // หาสมาชิกตาม id แล้วแปลงเป็นข้อมูลชุดเดียวกับ API ค้นหา (null ถ้าไม่ระบุ/ไม่พบ)
+        $pick = function ($id) use ($relations, $binaryEnabled) {
+            if (! is_numeric($id)) {
+                return null;
+            }
+            $member = MlmMember::with($relations)->find((int) $id);
+
+            return $member ? $this->memberPayload($member, $binaryEnabled) : null;
+        };
 
         return view('admin.team-transfer.direct', [
-            'selectedMember' => $selectedMember,
-            'pageTitle' => 'ย้ายทีม MLM โดยตรง',
+            'binaryEnabled' => $binaryEnabled,
+            'picked' => [
+                'member' => $pick($request->old('member_id', $request->query('member_id'))),
+                'sponsor' => $pick($request->old('new_unilevel_sponsor_id')),
+                'binaryParent' => $binaryEnabled ? $pick($request->old('new_binary_parent_id')) : null,
+                'binaryPosition' => $binaryEnabled ? $request->old('new_binary_position') : null,
+                // ค่าเริ่มต้นของสวิตช์ (ใช้เฉพาะตอนเปิด Binary — ปิด Binary แล้วย้ายผังผู้บริโภคเสมอ)
+                'moveConsumer' => $request->old('member_id') === null || (bool) $request->old('transfer_unilevel'),
+                'moveBinary' => $binaryEnabled && (bool) $request->old('transfer_binary'),
+            ],
+            'pageTitle' => 'ย้ายทีมสายงานโดยตรง',
         ]);
     }
 
@@ -332,6 +396,8 @@ class TeamTransferController extends Controller
      */
     public function directTransferProcess(Request $request)
     {
+        $binaryEnabled = $this->binaryEnabled();
+
         // Validate request
         $validated = $request->validate([
             'member_id' => 'required|exists:mlm_members,id',
@@ -344,22 +410,25 @@ class TeamTransferController extends Controller
         ], [
             'member_id.required' => 'กรุณาเลือกสมาชิกที่ต้องการย้าย',
             'member_id.exists' => 'ไม่พบสมาชิกที่เลือก',
-            'new_unilevel_sponsor_id.required_if' => 'กรุณาเลือก Sponsor ใหม่สำหรับ Unilevel',
-            'new_unilevel_sponsor_id.exists' => 'ไม่พบ Sponsor ที่เลือก',
-            'new_binary_parent_id.required_if' => 'กรุณาเลือก Parent ใหม่สำหรับ Binary',
-            'new_binary_parent_id.exists' => 'ไม่พบ Binary Parent ที่เลือก',
-            'new_binary_position.required_if' => 'กรุณาเลือกตำแหน่ง Binary',
-            'new_binary_position.in' => 'ตำแหน่ง Binary ไม่ถูกต้อง',
+            'new_unilevel_sponsor_id.required_if' => 'กรุณาเลือกแม่ทีมใหม่ในผังผู้บริโภค',
+            'new_unilevel_sponsor_id.exists' => 'ไม่พบแม่ทีมใหม่ที่เลือก',
+            'new_binary_parent_id.required_if' => 'กรุณาเลือกแม่ทีมใหม่ในผัง Binary',
+            'new_binary_parent_id.exists' => 'ไม่พบแม่ทีม Binary ที่เลือก',
+            'new_binary_position.required_if' => 'กรุณาเลือกขาซ้ายหรือขาขวาในผัง Binary',
+            'new_binary_position.in' => 'ตำแหน่งในผัง Binary ไม่ถูกต้อง',
+            'admin_notes.max' => 'หมายเหตุยาวได้ไม่เกิน 1,000 ตัวอักษร',
         ]);
 
-        // ตรวจสอบว่าเลือกย้ายอย่างน้อย 1 แผน
+        // ตรวจสอบว่าเลือกย้ายอย่างน้อย 1 ผัง · ปิด Binary อยู่ → ไม่ย้ายผัง Binary แม้มีค่าส่งมา
         $transferUnilevel = $request->boolean('transfer_unilevel');
-        $transferBinary = $request->boolean('transfer_binary');
+        $transferBinary = $binaryEnabled && $request->boolean('transfer_binary');
 
         if (! $transferUnilevel && ! $transferBinary) {
             return back()
                 ->withInput()
-                ->with('error', 'กรุณาเลือกอย่างน้อย 1 แผน (Unilevel หรือ Binary) ที่ต้องการย้าย');
+                ->with('error', $binaryEnabled
+                    ? 'กรุณาเลือกอย่างน้อย 1 อย่าง: ย้ายในผังผู้บริโภค หรือย้ายในผัง Binary'
+                    : 'กรุณาเลือกแม่ทีมใหม่ในผังผู้บริโภค');
         }
 
         try {
@@ -384,54 +453,56 @@ class TeamTransferController extends Controller
             $results = $this->transferService->adminDirectTransfer($member, $transferData, $admin);
 
             // สร้างข้อความสรุป
+            // 🐛 แก้: เดิม $newSponsor->user->name พังเมื่อแม่ทีมไม่มีบัญชีผู้ใช้ → ขึ้น error ทั้งที่ย้ายสำเร็จแล้ว
+            $label = function ($id) {
+                $target = $id ? MlmMember::with('user')->find($id) : null;
+
+                return $target ? ($target->user?->name ?: $target->member_code) : '-';
+            };
             $messages = [];
             if ($results['unilevel_transferred']) {
-                $newSponsor = MlmMember::with('user')->find($results['new_data']['unilevel_sponsor_id']);
-                $messages[] = "Unilevel: ย้ายไป {$newSponsor->user->name} สำเร็จ";
+                $messages[] = 'ผังผู้บริโภค: อยู่ใต้ '.$label($results['new_data']['unilevel_sponsor_id']).' แล้ว';
             }
             if ($results['binary_transferred']) {
-                $newParent = MlmMember::with('user')->find($results['new_data']['binary_parent_id']);
                 $positionLabel = $results['new_data']['binary_position'] === 'left' ? 'ซ้าย' : 'ขวา';
-                $messages[] = "Binary: ย้ายไป {$newParent->user->name} (ตำแหน่ง{$positionLabel}) สำเร็จ";
+                $messages[] = 'ผัง Binary: อยู่ใต้ '.$label($results['new_data']['binary_parent_id']).' ขา'.$positionLabel.' แล้ว';
             }
 
             return redirect()
                 ->route('admin.team-transfer.direct')
-                ->with('success', 'ย้ายทีมสำเร็จ! '.implode(' | ', $messages));
+                ->with('success', 'ย้ายทีม '.($member->user?->name ?: $member->member_code).' สำเร็จ · '.implode(' · ', $messages));
 
-        } catch (\Exception $e) {
+        } catch (\Throwable $e) {
             return back()
                 ->withInput()
-                ->with('error', $e->getMessage());
+                ->with('error', $this->errorMessage($e, 'ย้ายทีมไม่สำเร็จ'));
         }
     }
 
     /**
      * API: ค้นหาสมาชิกสำหรับ autocomplete
+     *
+     * คืนข้อมูลชุดเดิม (id, member_code, user_name, user_email, display) + ระดับสมาชิก
+     * และแม่ทีมปัจจุบันในผังผู้บริโภค (+ ผัง Binary เมื่อเปิดใช้) ให้หน้าย้ายทีมแสดง "ย้ายจาก → ไป" ได้
      */
     public function searchMembersApi(Request $request): JsonResponse
     {
-        $search = $request->get('q', '');
-        $excludeId = $request->get('exclude_id');
+        $search = trim((string) $request->query('q', ''));
+        $excludeId = $request->integer('exclude_id') ?: null;
 
-        if (strlen($search) < 2) {
+        // mb_strlen: ภาษาไทย 1 ตัว = 3 ไบต์ (strlen เดิมปล่อยให้ค้นด้วยอักษรตัวเดียว)
+        if (mb_strlen($search) < 2) {
             return response()->json([]);
         }
 
-        $members = $this->transferService->searchMembersForTransfer(
-            $search,
-            $excludeId ? (int) $excludeId : null
-        );
+        $binaryEnabled = $this->binaryEnabled();
 
-        return response()->json($members->map(function ($member) {
-            return [
-                'id' => $member->id,
-                'member_code' => $member->member_code,
-                'user_name' => $member->user?->name ?? 'N/A',
-                'user_email' => $member->user?->email ?? 'N/A',
-                'display' => "{$member->member_code} - {$member->user?->name}",
-            ];
-        }));
+        $members = $this->transferService->searchMembersForTransfer($search, $excludeId);
+        $members->load($binaryEnabled ? ['unilevelSponsor.user', 'binaryParent.user'] : ['unilevelSponsor.user']);
+
+        return response()->json(
+            $members->map(fn (MlmMember $member) => $this->memberPayload($member, $binaryEnabled))->values()
+        );
     }
 
     /**
@@ -470,5 +541,86 @@ class TeamTransferController extends Controller
                 ] : null,
             ],
         ]);
+    }
+
+    // ============================================
+    // ตัวช่วยภายใน
+    // ============================================
+
+    /**
+     * เปิดใช้ผัง Binary อยู่หรือไม่ (ค่าเริ่มต้น = ปิด)
+     */
+    private function binaryEnabled(): bool
+    {
+        return filter_var(MlmGlobalSetting::get('binary_enabled', false), FILTER_VALIDATE_BOOLEAN);
+    }
+
+    /**
+     * ข้อมูลสมาชิกสำหรับหน้าย้ายทีมโดยตรง (ใช้ทั้ง API ค้นหา และค่าที่เลือกไว้ตอนโหลดหน้า)
+     *
+     * ต้องโหลด user, unilevelSponsor.user (และ binaryParent.user เมื่อเปิด Binary) มาก่อน
+     */
+    private function memberPayload(MlmMember $member, bool $binaryEnabled): array
+    {
+        $name = $member->user?->name ?: 'ไม่พบชื่อผู้ใช้';
+        $sponsor = $member->unilevelSponsor;
+
+        $data = [
+            'id' => $member->id,
+            'member_code' => $member->member_code,
+            'user_name' => $name,
+            'user_email' => $member->user?->email ?? '',
+            'display' => trim($member->member_code.' - '.$name),
+            'is_business' => $member->isBusiness(),
+            // แม่ทีมปัจจุบันในผังผู้บริโภค
+            'sponsor_id' => $sponsor?->id,
+            'sponsor_name' => $sponsor ? ($sponsor->user?->name ?: 'ไม่พบชื่อผู้ใช้') : null,
+            'sponsor_code' => $sponsor?->member_code,
+        ];
+
+        if ($binaryEnabled) {
+            $parent = $member->binaryParent;
+            $data['binary_parent_name'] = $parent ? ($parent->user?->name ?: 'ไม่พบชื่อผู้ใช้') : null;
+            $data['binary_parent_code'] = $parent?->member_code;
+            $data['binary_position'] = $member->binary_position;
+        }
+
+        return $data;
+    }
+
+    /**
+     * แปลงวันที่รูปแบบ Y-m-d จาก query (ผิดรูปแบบ/ว่าง → null)
+     */
+    private function parseDate($value): ?Carbon
+    {
+        if (! is_string($value) || ! preg_match('/^\d{4}-\d{2}-\d{2}$/', $value)) {
+            return null;
+        }
+
+        try {
+            return Carbon::createFromFormat('!Y-m-d', $value);
+        } catch (\Throwable) {
+            return null;
+        }
+    }
+
+    /**
+     * ข้อความผิดพลาดที่แสดงให้แอดมิน
+     *
+     * service โยน \Exception พร้อมข้อความไทยที่ตั้งใจให้คนอ่าน → แสดงได้ตรง ๆ
+     * อย่างอื่น (error ฐานข้อมูลที่มี SQL, TypeError ฯลฯ) → บันทึก log แล้วแสดงข้อความกลาง
+     */
+    private function errorMessage(\Throwable $e, string $fallback): string
+    {
+        if (get_class($e) === \Exception::class && $e->getMessage() !== '') {
+            return $e->getMessage();
+        }
+
+        Log::error('Team transfer failed', [
+            'exception' => get_class($e),
+            'error' => $e->getMessage(),
+        ]);
+
+        return $fallback.' — ระบบขัดข้อง กรุณาลองใหม่อีกครั้ง';
     }
 }

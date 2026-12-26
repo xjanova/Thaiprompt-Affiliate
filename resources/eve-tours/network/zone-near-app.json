@@ -1,0 +1,96 @@
+{
+  "id": "network.zone-near-app",
+  "group": "network",
+  "title": "ผู้จัดการเขตใกล้คุณ",
+  "summary": "ดูว่าใครดูแลเขตที่คุณอยู่ แชทสอบถาม และร้องเรียนเรื่องในพื้นที่",
+  "pages": {
+    "web": [],
+    "app": [
+      "zone-map",
+      "zone-map/index"
+    ]
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "ผู้จัดการเขตใกล้คุณ",
+      "body": "หน้านี้บอกว่าใครดูแลเขตที่คุณอยู่และเขตรอบๆ คุณแชทสอบถามหรือร้องเรียนเรื่องในพื้นที่ได้ค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "locate",
+      "title": "ใช้ตำแหน่งตอนนี้",
+      "body": "แตะปุ่มนี้แล้วแตะ อนุญาตใช้ตำแหน่ง แอปจะแสดงเขตที่คุณอยู่และเขตรอบๆ ตำแหน่งใช้หาเขตเท่านั้น ระบบไม่บันทึกไว้",
+      "target": {
+        "app": "network.zone-near.locate"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "pick",
+      "title": "เลือกอำเภอเอง",
+      "body": "ถ้าไม่อยากเปิดตำแหน่ง หรืออยากดูอำเภออื่น แตะปุ่มนี้ แล้วเลือกจังหวัดกับอำเภอ หรือพิมพ์ชื่อหาได้เลย",
+      "target": {
+        "app": "network.zone-near.pick"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "detail",
+      "title": "ใครดูแลเขตนี้",
+      "body": "กรอบนี้บอกชื่อผู้จัดการเขต และออฟฟิศถ้ามี แตะ แชทกับผู้จัดการเขต เพื่อเริ่มคุย ถ้าเขตนี้ยังไม่มีคนดูแล จะมีปุ่ม ติดต่อทีมงาน แทน",
+      "target": {
+        "app": "network.zone-near.detail"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "complain",
+      "title": "ร้องเรียนเรื่องในเขตนี้",
+      "body": "แตะปุ่มนี้ เลือกเรื่อง เล่าว่าเกิดอะไรขึ้น แล้วแตะ ส่งเรื่องถึงทีมงาน คุณจะได้เลขที่เรื่องไว้ติดตาม\nถ้าเลือกเรื่อง ผู้จัดการเขต ระบบส่งให้ทีมงานเท่านั้น ผู้จัดการเขตจะไม่เห็น",
+      "target": {
+        "app": "network.zone-near.complain"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "list",
+      "title": "เขตรอบๆ",
+      "body": "แตะชื่อเขตเพื่อดูว่าใครดูแล หมายเลขตรงกับหมุดบนแผนที่ เขตที่อยู่ไกลจะไม่แสดง ถ้าจะดูพื้นที่อื่นให้แตะเลือกอำเภอเอง",
+      "target": {
+        "app": "network.zone-near.list"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "messages",
+      "title": "ข้อความของคุณ",
+      "body": "ไอคอนมุมขวาบนเปิดแชทที่คุยไว้ ตัวเลขบนไอคอนคือข้อความที่ยังไม่ได้อ่าน อย่าส่งรหัสผ่าน PIN หรือรหัส OTP ให้ใครในแชท",
+      "target": {
+        "app": "network.zone-near.messages"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    }
+  ]
+}

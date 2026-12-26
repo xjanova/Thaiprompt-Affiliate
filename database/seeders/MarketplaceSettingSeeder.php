@@ -239,7 +239,7 @@ class MarketplaceSettingSeeder extends Seeder
                 'setting_key' => 'lazada_commission_to_mlm',
                 'setting_value' => 'true',
                 'setting_type' => 'boolean',
-                'description' => 'กระจายค่าคอม affiliate เข้าระบบ MLM',
+                'description' => 'กระจายค่าคอม affiliate เข้าระบบสายงาน',
                 'is_public' => false,
             ],
         ];

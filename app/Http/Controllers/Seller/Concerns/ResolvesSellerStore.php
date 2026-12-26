@@ -12,6 +12,8 @@ use Illuminate\Http\Request;
  * แต่โมเดล User ไม่มี relation ชื่อ vendorStore → ได้ null เสมอ
  * (หน้าการตลาดเด้งไป onboarding · คูปอง/คะแนนร้าน/รางวัล 500 "store_slug on null")
  * จึงค้นจาก vendor_stores.user_id ตรง ๆ แบบเดียวกับ EnsureHasVendorStore middleware
+ *
+ * 🐛 แก้ 2026-12-18: ใช้ VendorStore::currentFor() (แถวล่าสุด) ตัวเดียวกับ middleware — เดิม first() ไม่เรียง ได้แถวเก่าสุด
  */
 trait ResolvesSellerStore
 {
@@ -26,7 +28,7 @@ trait ResolvesSellerStore
         }
 
         return $request->attributes->get('_seller_store')
-            ?? tap(VendorStore::where('user_id', $user->id)->first(), function ($store) use ($request) {
+            ?? tap(VendorStore::currentFor((int) $user->id), function ($store) use ($request) {
                 if ($store) {
                     $request->attributes->set('_seller_store', $store);
                 }

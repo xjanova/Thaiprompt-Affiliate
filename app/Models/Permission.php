@@ -86,7 +86,7 @@ class Permission extends Model
 
             // MLM & Affiliate
             'affiliate' => '🤝 แอฟฟิลิเอท',
-            'mlm' => '📊 MLM System',
+            'mlm' => '📊 ระบบสายงาน',
             'ranks' => '🏆 ระดับและแรงค์',
 
             // Communication
@@ -215,7 +215,7 @@ class Permission extends Model
 
             // กลุ่ม MLM & Affiliate
             'affiliate' => ['name' => 'แอฟฟิลิเอท', 'icon' => '🤝', 'group' => 'mlm'],
-            'mlm' => ['name' => 'MLM System', 'icon' => '📊', 'group' => 'mlm'],
+            'mlm' => ['name' => 'ระบบสายงาน', 'icon' => '📊', 'group' => 'mlm'],
             'ranks' => ['name' => 'ระดับและแรงค์', 'icon' => '🏆', 'group' => 'mlm'],
 
             // กลุ่ม Communication
@@ -305,7 +305,7 @@ class Permission extends Model
             'commerce' => '🛒 E-Commerce & POS',
             'hospitality' => '🏨 โรงแรม & บริการ',
             'finance' => '💰 การเงิน',
-            'mlm' => '📊 MLM & Affiliate',
+            'mlm' => '📊 สายงาน & Affiliate',
             'communication' => '📧 การสื่อสาร',
             'learning' => '🎓 การเรียนรู้',
             'marketing' => '📈 การตลาด',

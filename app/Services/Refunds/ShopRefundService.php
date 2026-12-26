@@ -12,12 +12,17 @@ use App\Models\PlatformWallet;
 use App\Models\Product;
 use App\Models\RiderJob;
 use App\Models\User;
+use App\Models\Wallet;
+use App\Services\GpSplitService;
+use App\Services\MlmCommissionClawbackService;
 use App\Services\OrderDistributionService;
 use App\Services\PlatformExpenseService;
 use App\Services\Refunds\Concerns\NormalizesRefundInput;
 use App\Services\RefundService;
 use App\Services\SellerPayoutService;
+use App\Services\Wallet\WalletIncomeSource;
 use App\Support\Shop\PaymentMethod;
+use App\Support\TransactionGuard;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -34,12 +39,14 @@ use Illuminate\Support\Facades\Log;
  *  - GP → คืนจากกระเป๋า fee · VAT → กระเป๋า vat · ค่าแนะนำ → กองทุน mlm_pool (ไม่พอ = รายจ่ายค้างจ่าย แพลตฟอร์มรับภาระ)
  *  - รายได้ร้าน: ยังไม่จ่าย = ลด ledger + ดึงเงินพักออกจาก seller_escrow (ไม่พอ = หักกระเป๋าร้าน/หนี้) · จ่ายแล้ว = หักกระเป๋าร้าน ไม่พอ = หนี้
  *  - ร้านทางการ = ดึงจากกระเป๋า admin_shop · ส่วนลดคูปองแพลตฟอร์ม = คืนรายจ่ายโปรตามสัดส่วน · คูปองร้าน = ลดยอดหักร้าน
- *  - แคชแบ็คที่จ่ายแล้ว → เรียกคืนจากผู้ซื้อตามสัดส่วน (ไม่พอ = หนี้) · คอม MLM ไม่แตะ (เรียกคืนเมื่อคืนครบ — RefundService)
+ *  - แคชแบ็คที่จ่ายแล้ว → เรียกคืนจากผู้ซื้อตามสัดส่วน (ไม่พอ = หนี้) · ส่วนแบ่ง GP (CEO/คีย์แมน/20 ชั้น/กระเป๋ากลาง) + ค่าแนะนำ → เรียกคืนตามสัดส่วนทันที (ไม่พอ = หนี้)
+ *  - เงินชดเชย (extra): ร้านกด = ร้านออก · แอดมินกด = แพลตฟอร์มออก (เจ้าของตัดสิน 2026-12-26)
+ *  - สต็อก: ผู้กดเลือกเอง (restock) ค่าเริ่มต้นไม่คืน
  *  - ค่าส่งไม่คืน เว้นแต่แอดมินติ๊ก "คืนค่าส่ง" ของออเดอร์ไรเดอร์ที่ส่งสำเร็จแล้ว = แพลตฟอร์มรับภาระ
  *  - คืนครบทุกรายการ = คืนเต็มจำนวนผ่าน RefundService::processFullRefund (หักยอดที่คืนบางส่วนไปแล้วออก)
  *
  * ต้องแบ่งเงินแล้วก่อน (ออเดอร์ปกติ = แบ่งให้ทันที · ไรเดอร์เงินพักที่ยังไม่ส่งมอบ = คืนบางรายการไม่ได้ ยกเลิกทั้งใบแทน)
- * ความปลอดภัย: ล็อกออเดอร์ → รายการ → ledger (ลำดับเดียวกับ SellerPayoutService::releaseLedger) · idempotency key · ไม่แตะ mlm_commissions
+ * ความปลอดภัย: ล็อกออเดอร์ → รายการ → ledger (ลำดับเดียวกับ SellerPayoutService::releaseLedger) → แถวค่าแนะนำ → กระเป๋า · idempotency key
  */
 class ShopRefundService
 {
@@ -66,6 +73,12 @@ class ShopRefundService
     public const PLATFORM_DELIVERY_REFUND = 'shop_refund_delivery';
 
     public const PLATFORM_DISCOUNT_REVERSAL = 'order_discount_partial_reversal';
+
+    /** เงินชดเชยที่แอดมินให้ = แพลตฟอร์มออก */
+    public const PLATFORM_GOODWILL = 'shop_refund_goodwill';
+
+    /** เงินชดเชยของแพลตฟอร์มที่ซ้อนกับการคืนรายการภายหลัง → กลับเข้ากระเป๋า fee */
+    public const PLATFORM_GOODWILL_RETURN = 'shop_refund_goodwill_return';
 
     public const PLATFORM_CASHBACK_REVERSAL = 'cashback_expense_partial_reversal';
 
@@ -160,6 +173,8 @@ class ShopRefundService
         }
 
         $extra = $this->normalizeMoney($input['extra_amount'] ?? 0, 'ยอดเงินชดเชยเพิ่ม');
+        $extraPayer = $this->extraPayer($input, $role);
+        $restock = filter_var($input['restock'] ?? false, FILTER_VALIDATE_BOOLEAN);
         $refundDelivery = filter_var($input['refund_delivery'] ?? false, FILTER_VALIDATE_BOOLEAN);
         $reason = $this->normalizeReason($input['reason'] ?? null);
         $key = $this->normalizeIdempotencyKey($input['idempotency_key'] ?? null);
@@ -201,13 +216,13 @@ class ShopRefundService
                 throw RefundException::make('USE_FULL_REFUND', 'คืนครบทุกรายการ: กรุณาคืนค่าส่ง/เงินชดเชยแยกก่อน แล้วจึงคืนทุกรายการที่เหลือ', 422);
             }
 
-            return $this->refundRemainingInFull($order, $role, $actor, $reason, $key, $requestId);
+            return $this->refundRemainingInFull($order, $role, $actor, $reason, $key, $requestId, $restock);
         }
 
         $this->ensureDistributed($order);
 
         try {
-            [$refund, $sellerIds] = DB::transaction(fn () => $this->refundLocked($order, $lines, $extra, $refundDelivery, $role, $actor, $reason, $key, $requestId));
+            [$refund, $sellerIds] = DB::transaction(fn () => $this->refundLocked($order, $lines, $extra, $refundDelivery, $role, $actor, $reason, $key, $requestId, $extraPayer, $restock), TransactionGuard::ATTEMPTS);
         } catch (QueryException $e) {
             if ($existing = $this->findByKey($order, $key)) {
                 $existing->replayed = true;
@@ -237,7 +252,7 @@ class ShopRefundService
      * @param  array<int, int>  $lines
      * @return array{0: OrderRefund, 1: array<int, int>}
      */
-    protected function refundLocked(Order $order, array $lines, float $extra, bool $refundDelivery, string $role, ?User $actor, string $reason, string $key, ?int $requestId): array
+    protected function refundLocked(Order $order, array $lines, float $extra, bool $refundDelivery, string $role, ?User $actor, string $reason, string $key, ?int $requestId, string $extraPayer = OrderRefund::PAYER_SELLER, bool $restock = false): array
     {
         /** @var Order|null $locked */
         $locked = Order::whereKey($order->id)->lockForUpdate()->first();
@@ -323,10 +338,12 @@ class ShopRefundService
         $priorExtraBySeller = $this->priorBySeller($priors, 'extra');
         $priorOverlapBySeller = $this->priorBySeller($priors, 'overlap');
 
+        $platformGoodwillLeft = OrderRefund::platformGoodwillLeft($priors);
+
         $overlap = 0.0;
         if ($itemsGross > $remainingGoods) {
             $overlap = round($itemsGross - $remainingGoods, 2);
-            $availableOverlap = round(array_sum($priorExtraBySeller) - array_sum($priorOverlapBySeller), 2);
+            $availableOverlap = round(array_sum($priorExtraBySeller) - array_sum($priorOverlapBySeller) + $platformGoodwillLeft, 2);
             if ($extra > 0 || $overlap > $availableOverlap + 0.01) {
                 throw RefundException::make('OVER_CAP', 'ยอดคืนเกินยอดที่ผู้ซื้อจ่าย (คืนค่าสินค้าได้อีกไม่เกิน ฿'.number_format($remainingGoods, 2).')', 422);
             }
@@ -337,9 +354,10 @@ class ShopRefundService
             throw RefundException::make('OVER_CAP', 'เงินชดเชยเพิ่มได้ไม่เกิน ฿'.number_format(max(0.0, $remainingGoods - $itemsToBuyer), 2).' (ไม่เกินยอดที่ผู้ซื้อจ่าย)', 422);
         }
 
-        // เงินชดเชย (ร้านรับภาระ): ร้านที่ทำรายการ / ตามสัดส่วนส่วนของร้านในรายการที่คืน / ร้านเดียวในออเดอร์
+        // เงินชดเชย: แอดมินกด = แพลตฟอร์มออก · ร้านกด (หรือร้านยื่นให้แอดมินอนุมัติ) = ร้านออก
+        $extraPlatform = $extra > 0 && $extraPayer === OrderRefund::PAYER_PLATFORM ? $extra : 0.0;
         $extraBySeller = [];
-        if ($extra > 0) {
+        if ($extra > 0 && $extraPlatform <= 0) {
             if ($role === 'seller') {
                 $extraBySeller = [(int) $actor->id => $extra];
             } else {
@@ -354,14 +372,18 @@ class ShopRefundService
             }
         }
 
-        // ส่วนที่ซ้อนกับเงินชดเชยครั้งก่อน → คืนให้ร้านที่เคยจ่ายชดเชย (ไม่หักซ้ำ)
+        // ส่วนที่ซ้อนกับเงินชดเชยครั้งก่อน → คืนให้คนที่เคยออกเงินชดเชย (ร้าน/แพลตฟอร์ม) ไม่หักซ้ำ
+        $overlapPlatform = 0.0;
         $overlapBySeller = [];
         if ($overlap > 0) {
             $left = [];
             foreach ($priorExtraBySeller as $sid => $amt) {
                 $left[$sid] = max(0.0, $amt - ($priorOverlapBySeller[$sid] ?? 0));
             }
+            $left[0] = $platformGoodwillLeft; // 0 = แพลตฟอร์ม
             $overlapBySeller = RefundMath::allocate($overlap, $left);
+            $overlapPlatform = round((float) ($overlapBySeller[0] ?? 0), 2);
+            unset($overlapBySeller[0]);
         }
 
         $delivery = 0.0;
@@ -439,6 +461,8 @@ class ShopRefundService
             'is_full' => false,
             'items_amount' => $itemsToBuyer,
             'extra_amount' => $extra,
+            'extra_funded_by' => $extra > 0 ? $extraPayer : null,
+            'restocked' => $restock && $lines !== [],
             'delivery_amount' => $delivery,
             'total_amount' => $total,
             'refund_method' => $refundMethod,
@@ -450,9 +474,16 @@ class ShopRefundService
         ]);
 
         $meta = ['order_number' => $locked->order_number, 'refund_id' => (int) $refund->id, 'reason' => mb_substr($reason, 0, 255)];
-        $ledgerOut = ['wallet_tx' => [], 'platform_tx' => [], 'debts' => [], 'sellers' => []];
+        $ledgerOut = ['wallet_tx' => [], 'platform_tx' => [], 'debts' => [], 'sellers' => [], 'platform_extra' => $extraPlatform, 'platform_overlap' => $overlapPlatform];
         $money = ['gp_reversed' => 0.0, 'vat_reversed' => 0.0, 'pool_reversed' => 0.0, 'cashback_clawback' => 0.0, 'seller_held_reduced' => 0.0,
-            'seller_wallet_clawback' => 0.0, 'seller_debt' => 0.0, 'platform_borne' => 0.0];
+            'seller_wallet_clawback' => 0.0, 'seller_debt' => 0.0, 'share_clawback' => 0.0, 'platform_borne' => 0.0];
+
+        $gpTotal = round(array_sum(array_map(fn ($s) => $s['official'] ? 0.0 : $s['gp'], $bySeller)), 2);
+        $vatTotal = round(array_sum(array_column($bySeller, 'vat')), 2);
+        $poolTotal = round(array_sum(array_column($bySeller, 'pool')), 2);
+
+        // ---------- 0) ส่วนแบ่งที่จ่ายออกไปแล้ว (CEO/คีย์แมน/20 ชั้น/ค่าแนะนำ) → เรียกคืนตามสัดส่วนก่อนย้อนกระเป๋าแพลตฟอร์ม ----------
+        $poolUnrecovered = $this->clawbackShares($locked, $refund, $gpTotal, $poolTotal, $priors, $meta, $ledgerOut, $money, $actor);
 
         // ---------- 1) เงินคืนผู้ซื้อ ----------
         $goods = round($itemsToBuyer + $extra, 2);
@@ -474,15 +505,25 @@ class ShopRefundService
             $money['platform_borne'] = round($money['platform_borne'] + $delivery, 2);
         }
 
+        if ($extraPlatform > 0) {
+            $out = $this->ledger->platformOut(PlatformWallet::getFeeWallet(), $extraPlatform, self::PLATFORM_GOODWILL, 'OrderRefund', (int) $refund->id,
+                $meta, "เงินชดเชยลูกค้า (แอดมินให้ แพลตฟอร์มออก) คำสั่งซื้อ #{$locked->order_number}", (int) $locked->user_id);
+            $ledgerOut['platform_tx'][] = $out['tx_id'];
+            $money['platform_borne'] = round($money['platform_borne'] + $extraPlatform, 2);
+        }
+        if ($overlapPlatform > 0) {
+            $tx = $this->ledger->platformIn(PlatformWallet::getFeeWallet(), $overlapPlatform, self::PLATFORM_GOODWILL_RETURN, 'OrderRefund', (int) $refund->id,
+                $meta, "เงินชดเชยที่แพลตฟอร์มออกไว้ รวมอยู่ในยอดคืนรายการแล้ว คำสั่งซื้อ #{$locked->order_number}");
+            $ledgerOut['platform_tx'][] = $tx?->id;
+        }
+
         // ---------- 2) กระเป๋าแพลตฟอร์ม: GP / VAT / ค่าแนะนำ ----------
-        $gpTotal = round(array_sum(array_map(fn ($s) => $s['official'] ? 0.0 : $s['gp'], $bySeller)), 2);
-        $vatTotal = round(array_sum(array_column($bySeller, 'vat')), 2);
-        $poolTotal = round(array_sum(array_column($bySeller, 'pool')), 2);
 
         foreach ([
             [PlatformWallet::getFeeWallet(), $gpTotal, self::PLATFORM_GP_REFUND, 'คืนค่า GP', 'gp_reversed'],
             [PlatformWallet::getVatWallet(), $vatTotal, self::PLATFORM_VAT_REFUND, 'คืน VAT', 'vat_reversed'],
-            [PlatformWallet::getMlmPoolWallet(), $poolTotal, self::PLATFORM_POOL_REFUND, 'คืนกองทุนค่าแนะนำ', 'pool_reversed'],
+            // กองทุนย้อนได้เท่าเงินของออเดอร์ที่ยังอยู่ในกอง — ค่าแนะนำที่ดึงคืนไม่ได้เป็นหนี้ของผู้รับ
+            [PlatformWallet::getMlmPoolWallet(), round($poolTotal - $poolUnrecovered, 2), self::PLATFORM_POOL_REFUND, 'คืนกองทุนค่าแนะนำ', 'pool_reversed'],
         ] as [$wallet, $amount, $subType, $label, $field]) {
             if ($amount <= 0) {
                 continue;
@@ -493,6 +534,7 @@ class ShopRefundService
             $money[$field] = $amount;
             $money['platform_borne'] = round($money['platform_borne'] + $out['unfunded'], 2);
         }
+        $money['pool_reversed'] = $poolTotal;
 
         // ส่วนลดคูปองแพลตฟอร์มของบรรทัดที่คืน → คืนรายจ่ายโปร (เฉพาะที่เคยหักจริง)
         $discountTotal = round(array_sum(array_column($rows, 'discount')), 2);
@@ -552,7 +594,7 @@ class ShopRefundService
                     "หักคืนรายได้ผู้ขาย (คืนเงินบางรายการ) คำสั่งซื้อ #{$locked->order_number}",
                     'SellerClawback', (int) $locked->id,
                     "หักคืนรายได้จากคำสั่งซื้อ #{$locked->order_number} (ลูกค้าได้รับเงินคืนบางรายการ): {$reason}",
-                    $actor?->id, $meta + ['ledger_id' => $ledgerRow?->id]
+                    $actor?->id, $meta + ['ledger_id' => $ledgerRow?->id, 'income_source' => WalletIncomeSource::forLedger($ledgerRow)], 1, Wallet::TYPE_SHOP
                 );
                 $entry['clawback'] = $res['deducted'];
                 $entry['debt'] = $res['debt_amount'];
@@ -584,7 +626,7 @@ class ShopRefundService
         }
 
         // ---------- 4) แคชแบ็คที่จ่ายแล้ว → เรียกคืนตามสัดส่วนยอดสินค้าที่คืน ----------
-        $money['cashback_clawback'] = $this->clawbackCashback($locked, $refund, $buyer, $goods, $goodsPaid, $priors, $meta, $ledgerOut, $actor);
+        $money['cashback_clawback'] = $this->clawbackCashback($locked, $refund, $buyer, $itemsGross, round($goodsPaid - (float) $items->sum(fn (OrderItem $i) => (float) $i->getAttribute('refunded_amount')), 2), $priors, $meta, $ledgerOut, $actor);
 
         // ---------- 5) บันทึก ----------
         foreach ($rows as $row) {
@@ -594,6 +636,13 @@ class ShopRefundService
                 'refunded_amount' => round((float) $item->getAttribute('refunded_amount') + $row['amount'], 2),
             ])->saveQuietly();
         }
+
+        $byProduct = [];
+        foreach ($rows as $row) {
+            $productId = (int) $items->get($row['item_id'])->product_id;
+            $byProduct[$productId] = ($byProduct[$productId] ?? 0) + $row['quantity'];
+        }
+        $locked->settleRefundedStock($byProduct, $restock);
 
         $locked->forceFill([
             'refunded_amount' => round((float) $locked->getAttribute('refunded_amount') + $total, 2),
@@ -608,17 +657,78 @@ class ShopRefundService
     }
 
     /**
+     * เรียกส่วนแบ่งที่จ่ายจากออเดอร์นี้คืนตามสัดส่วนของรายการที่คืน (เจ้าของตัดสิน 2026-12-26)
+     *  - ส่วนแบ่ง GP (CEO/คีย์แมน/20 ชั้น/กระเป๋ากลาง) → กลับกระเป๋า fee
+     *  - ค่าแนะนำของออเดอร์ → ยังไม่จ่าย = ลดยอด · จ่ายแล้ว = กลับกองทุน · ไม่พอ = หนี้
+     *
+     * @return float ค่าแนะนำที่จ่ายไปแล้วแต่ดึงคืนไม่ได้ (เป็นหนี้) — กองทุนย้อนส่วนนี้ไม่ได้
+     */
+    protected function clawbackShares(Order $locked, OrderRefund $refund, float $gp, float $pool, Collection $priors, array $meta, array &$ledgerOut, array &$money, ?User $actor): float
+    {
+        $split = app(GpSplitService::class);
+        $gpLeft = round($split->collectedGp((int) $locked->id) - (float) $priors->sum('gp_reversed'), 2);
+        if ($gp > 0 && $gpLeft > 0) {
+            $report = $split->reversePortion(false, (int) $locked->id, (string) $locked->order_number, $gp / $gpLeft,
+                fn (int $userId, float $amount, int $payoutId, string $role) => $this->ledger->recoverShare(
+                    $userId, $amount, 'GpSplitClawback', $payoutId, RefundService::DEBT_SOURCE_GP_SPLIT, (int) $locked->id,
+                    "คืนเงินบางรายการ คำสั่งซื้อ #{$locked->order_number}", $actor?->id, $meta + ['role' => $role], $ledgerOut
+                ));
+            $money['share_clawback'] = $report['clawed'];
+            $ledgerOut['gp_split'] = $report;
+        }
+
+        $poolCollected = (float) PlatformTransaction::where('source_type', 'Order')->where('source_id', $locked->id)
+            ->where('sub_type', 'mlm_commission_pool')->where('type', PlatformTransaction::TYPE_INCOME)->where('status', 'completed')->sum('amount');
+        $poolLeft = round($poolCollected - (float) $priors->sum('pool_reversed'), 2);
+        if ($pool <= 0 || $poolLeft <= 0) {
+            return 0.0;
+        }
+
+        $report = app(MlmCommissionClawbackService::class)->clawbackOrderPortion($locked, $pool / $poolLeft, $actor?->id);
+        if ($report['deducted'] > 0) {
+            $tx = $this->ledger->platformIn(PlatformWallet::getMlmPoolWallet(), $report['deducted'], 'mlm_clawback_return', 'OrderRefund', (int) $refund->id,
+                $meta, "ค่าแนะนำที่หักคืน (คืนเงินบางรายการ) คำสั่งซื้อ #{$locked->order_number}");
+            $ledgerOut['platform_tx'][] = $tx?->id;
+        }
+        foreach ($report['debts_created'] as $debtId) {
+            $ledgerOut['debts'][] = ['referral' => $debtId];
+        }
+        $money['share_clawback'] = round($money['share_clawback'] + $report['total_clawback_amount'], 2);
+        $unrecovered = round(min($pool, $report['own_unrecovered_amount']), 2);
+        $ledgerOut['pool_unrecovered'] = $unrecovered;
+
+        return $unrecovered;
+    }
+
+    /**
+     * สัดส่วนค่าสินค้าที่ลูกค้ายังไม่ได้รับเงินคืน (1 = ยังไม่เคยคืน) — แคชแบ็คที่จ่ายทีหลังคิดจากส่วนนี้
+     */
+    public function keptGoodsRatio(Order $order): float
+    {
+        $items = OrderItem::where('order_id', $order->id)->get();
+        $refunded = round((float) $items->sum(fn (OrderItem $i) => (float) $i->getAttribute('refunded_amount')), 2);
+        if ($refunded <= 0) {
+            return 1.0;
+        }
+
+        $paid = $this->goodsPaid($order, $items);
+
+        return $paid > 0 ? max(0.0, 1 - $refunded / $paid) : 0.0;
+    }
+
+    /**
      * แคชแบ็คที่ลูกค้าได้ไปแล้ว → เรียกคืนตามสัดส่วนยอดสินค้าที่คืน (ไม่พอ = หนี้) · รายจ่ายโปรที่เคยหักจริงคืนกระเป๋า fee
      */
-    protected function clawbackCashback(Order $locked, OrderRefund $refund, User $buyer, float $goods, float $goodsPaid, Collection $priors, array $meta, array &$ledgerOut, ?User $actor): float
+    protected function clawbackCashback(Order $locked, OrderRefund $refund, User $buyer, float $goods, float $goodsLeft, Collection $priors, array $meta, array &$ledgerOut, ?User $actor): float
     {
         $cashback = round((float) ($locked->cashback_amount ?? 0), 2);
-        if (! $locked->cashback_processed || $cashback <= 0 || $goods <= 0 || $goodsPaid <= 0) {
+        if (! $locked->cashback_processed || $cashback <= 0 || $goods <= 0 || $goodsLeft <= 0) {
             return 0.0;
         }
 
         $priorClawed = round((float) $priors->sum('cashback_clawback'), 2);
-        $claw = round(min(max(0.0, $cashback - $priorClawed), $cashback * $goods / $goodsPaid), 2);
+        // สัดส่วนคิดจากส่วนที่ยังเหลือทั้งสองฝั่ง → คืนกี่ครั้งก็รวมได้พอดี (เงินชดเชยไม่นับ)
+        $claw = round(max(0.0, $cashback - $priorClawed) * min(1.0, $goods / $goodsLeft), 2);
         if ($claw <= 0) {
             return 0.0;
         }
@@ -648,7 +758,7 @@ class ShopRefundService
     /**
      * คืนส่วนที่เหลือทั้งหมด → ยกเลิกคำสั่งซื้อ (ยังไม่จัดส่ง) หรือคืนเต็มจำนวน — RefundService หักยอดคืนบางส่วนออกเอง
      */
-    protected function refundRemainingInFull(Order $order, string $role, ?User $actor, string $reason, string $key, ?int $requestId): OrderRefund
+    protected function refundRemainingInFull(Order $order, string $role, ?User $actor, string $reason, string $key, ?int $requestId, bool $restock = false): OrderRefund
     {
         $adminId = $role === 'seller' ? null : $actor?->id;
 
@@ -657,7 +767,7 @@ class ShopRefundService
                 $order->cancel($reason, $adminId, $role === 'seller' ? 'seller' : 'admin');
             } else {
                 app(RefundService::class)->processFullRefund($order, $adminId, $reason, [
-                    'idempotency_key' => $key, 'role' => $role, 'actor_id' => $actor?->id, 'request_id' => $requestId,
+                    'idempotency_key' => $key, 'role' => $role, 'actor_id' => $actor?->id, 'request_id' => $requestId, 'restock' => $restock,
                 ]);
             }
         } catch (\App\Exceptions\ShopException $e) {

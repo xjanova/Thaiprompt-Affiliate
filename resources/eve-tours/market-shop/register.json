@@ -1,0 +1,131 @@
+{
+  "id": "market-shop.register",
+  "group": "market-shop",
+  "title": "สมัครเปิดร้านตลาดไทยพร้อม",
+  "summary": "กรอกข้อมูลร้าน ปักหมุด ยอมรับเงื่อนไข และส่งใบสมัคร",
+  "pages": {
+    "web": [
+      "taladsod.register-seller"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "สมัครเปิดร้าน",
+      "body": "หน้านี้คือฟอร์มเปิดร้านตลาดไทยพร้อม กรอกข้อมูลร้าน ปักหมุดบนแผนที่ แล้วกดสมัคร ช่องที่มีดอกจันต้องกรอก ไม่ต้องยืนยันตัวตนก่อนเปิดร้านค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "offer",
+      "title": "ค่าธรรมเนียมของร้านใหม่",
+      "body": "ป้ายนี้บอกช่วงฟรีค่า GP และอัตราหลังจากนั้น เดือนฟรีเริ่มนับเมื่อร้านผ่านการยืนยันและพร้อมขาย ได้ครั้งเดียวต่อเจ้าของร้าน",
+      "target": {
+        "web": "market-shop.register.offer"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "name",
+      "title": "ชื่อร้าน",
+      "body": "ตั้งชื่อที่ลูกค้าจำง่าย เช่น กะเพราป้าแดง แก้ทีหลังได้ที่หน้า ตั้งค่าร้าน",
+      "target": {
+        "web": "market-shop.shopform.name"
+      },
+      "action": "input",
+      "require": true,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "desc",
+      "title": "แนะนำร้าน",
+      "body": "ขายอะไร เด่นเรื่องอะไร เปิดกี่โมง ไม่บังคับ แต่ช่วยให้ลูกค้าตัดสินใจง่ายขึ้น",
+      "target": {
+        "web": "market-shop.shopform.desc"
+      },
+      "action": "input",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "phone",
+      "title": "เบอร์โทรร้าน",
+      "body": "ใช้เบอร์ที่รับสายได้ตอนขาย ลูกค้าเห็นเบอร์นี้หลังร้านรับออเดอร์แล้วเท่านั้น",
+      "target": {
+        "web": "market-shop.shopform.phone"
+      },
+      "action": "input",
+      "require": true,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "address",
+      "title": "ที่อยู่ร้าน",
+      "body": "บ้านเลขที่ ซอย ถนน หรือจุดสังเกตใกล้ร้าน เขียนให้ไรเดอร์หาร้านเจอ",
+      "target": {
+        "web": "market-shop.shopform.address"
+      },
+      "action": "input",
+      "require": true,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "area",
+      "title": "ตำบล อำเภอ จังหวัด",
+      "body": "ไม่บังคับ กรอกให้ครบช่วยให้ลูกค้ารู้ว่าร้านอยู่ย่านไหน",
+      "target": {
+        "web": "market-shop.shopform.area"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "pin",
+      "title": "ปักหมุดร้าน",
+      "body": "ต้องปักหมุดก่อนสมัคร กด ใช้ตำแหน่งปัจจุบัน แล้วอนุญาตให้ใช้ตำแหน่ง หรือแตะบนแผนที่ แล้วลากหมุดให้ตรงร้าน ระบบใช้คิดระยะทางและเรียกไรเดอร์\nรถเข็นหรือตลาดนัดปักที่จุดขายประจำหรือที่บ้านได้",
+      "target": {
+        "web": "market-shop.shopform.pin"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "agree",
+      "title": "ยอมรับเงื่อนไข",
+      "body": "อ่านเงื่อนไขการขายก่อน แล้วติ๊กช่องนี้เองถ้ายอมรับ ถ้าไม่ติ๊ก ปุ่มสมัครจะกดไม่ได้",
+      "target": {
+        "web": "market-shop.register.agree"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "submit",
+      "title": "ส่งใบสมัคร",
+      "body": "ตรวจครบแล้วกด สมัครเปิดร้าน ระบบจะพาไปหน้า หน้าร้านวันนี้ ร้านใหม่จะยังปิดอยู่ ให้ลงเมนูก่อนแล้วกด เปิดร้าน เอง ถ้าขึ้นว่ารอแอดมินยืนยัน ลงเมนูเตรียมไว้ได้เลย ลูกค้าจะเห็นร้านเมื่อยืนยันแล้ว",
+      "target": {
+        "web": "market-shop.register.submit"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    }
+  ]
+}

@@ -59,6 +59,18 @@ Schedule::command('lazada-hub:auto-import --limit=5')
     ->runInBackground();
 
 // ════════════════════════════════════════════════════════════════
+// 🏦 (2026-12-21) โอนเงินถอนผ่าน SCB API — ถามสถานะรายการที่ยังไม่ได้ผล
+// ════════════════════════════════════════════════════════════════
+// confirm แล้วธนาคารตอบไม่ชัด → ห้ามยิงซ้ำ ให้ inquiry ตัดสิน (SCB: สถานะสุดท้ายภายใน 45 นาที)
+// ไม่มีรายการค้าง = query เดียวแล้วจบ ไม่เรียกธนาคาร
+Schedule::command('payouts:reconcile')
+    ->everyFiveMinutes()
+    ->withoutOverlapping(10)
+    ->onOneServer()
+    ->name('withdrawal-payouts-reconcile')
+    ->runInBackground();
+
+// ════════════════════════════════════════════════════════════════
 // ⚡ (2026-09-09) Flash Deals — กวาดของที่ Lazada จัดโปรจริงขึ้นหน้าแรก
 // ════════════════════════════════════════════════════════════════
 // เดิมแถบ Flash Deals หน้าแรกคัดจาก compare_at_price > price OR is_featured
@@ -164,6 +176,15 @@ Schedule::command('fortune:remind-stuck-celtic --min-minutes=30 --max-hours=6 --
     ->name('fortune-remind-stuck-celtic')
     ->runInBackground();
 
+// 🔮 (2026-10-24) คืนเมนู LINE หลักให้คนที่ทำนายจบแล้ว (เมนูช่วงทำนายไม่มีปุ่ม "ดูดวง")
+//   ปกติสลับคืนตอนบอทส่งข้อความ — ตัวนี้เก็บคนที่จบโดยไม่มีข้อความตามมา (ดู FortunePredictionMenu)
+Schedule::command('fortune:prediction-menu-sweep')
+    ->everyFiveMinutes()
+    ->withoutOverlapping(10)
+    ->onOneServer()
+    ->name('fortune-prediction-menu-sweep')
+    ->runInBackground();
+
 // ════════════════════════════════════════════════════════════════
 // 🔔 (2026-06-20) Fortune Flow Nudge — กระตุ้นขั้นเลือกแพคเกจ / กล่องกติกา
 // ════════════════════════════════════════════════════════════════
@@ -226,6 +247,13 @@ Schedule::command('fortune:scan-link-spammers --min=3 --days=7 --min-days=2 --wl
     ->withoutOverlapping(30)
     ->onOneServer()
     ->name('fortune-scan-link-spammers')
+    ->runInBackground();
+
+// แบน Facebook ต้องถึงเพจจริง และแบนชั่วคราวต้องปลดบนเพจเมื่อครบเวลา
+Schedule::command('fortune:sync-page-bans --execute --limit=50')
+    ->everyFiveMinutes()
+    ->withoutOverlapping(60)
+    ->onOneServer()
     ->runInBackground();
 
 // ════════════════════════════════════════════════════════════════
@@ -315,33 +343,62 @@ Schedule::command('fortune:content:publish')
     });
 
 // ════════════════════════════════════════════════════════════════
-// 🤖 Bot Automation — รัน automation ที่ถึงเวลาตาม next_execution_at
+// 📘 (2026-11-11) เตรียมโพสต์เฟซบุ๊กส่วนตัวของเจ้าของ วันละ 4 โพสต์
 // ════════════════════════════════════════════════════════════════
-// ปัญหาก่อนแก้: command `bot:process-automations` มีอยู่แต่ไม่ถูกลงทะเบียน
-// scheduler เลย ทำให้ "โพสเดี๋ยวนี้" (manual) ใช้ได้ แต่ auto-post ไม่ยิง
-//
-// ทุกนาที — เช็ค BotAutomation::dueForExecution() (active + next_execution_at <= now)
-//   แล้วเรียก executeAutomation() ผ่าน BotAutomationService
-//
-// withoutOverlapping(5) — กัน overlap 5 นาที (เผื่อ AI gen content ช้า)
-// onOneServer() — กัน multi-server รันซ้ำ
-Schedule::command('bot:process-automations')
-    ->everyMinute()
-    ->withoutOverlapping(5)
+// ดึงเทรนด์ Google TH + ข่าวเทค → AI เขียนบทความ + สร้างภาพ (OpenAI gpt-image)
+// ระบบไม่โพสต์ให้ — เจ้าของเปิดหน้า admin.personal-posts.index แล้วกดโพสต์เอง
+// 05:30 = เทรนด์ของเช้าวันนั้นสดแล้ว และพร้อมก่อนเจ้าของตื่น · รอบ 12:30 เติมช่องที่ล้มตอนเช้า
+Schedule::command('personal-posts:prepare')
+    ->dailyAt('05:30')
+    ->timezone('Asia/Bangkok')
+    ->withoutOverlapping(60)
     ->onOneServer()
-    ->name('bot-process-automations')
+    ->name('personal-posts-prepare')
+    ->runInBackground();
+
+Schedule::command('personal-posts:prepare')
+    ->dailyAt('12:30')
+    ->timezone('Asia/Bangkok')
+    ->withoutOverlapping(60)
+    ->onOneServer()
+    ->name('personal-posts-prepare-retry')
     ->runInBackground();
 
 // ════════════════════════════════════════════════════════════════
-// 📤 Bot Scheduled Posts — โพสที่ admin ตั้งเวลาเฉพาะเจาะจงไว้
+// 🔁 (2026-11-07) รีโพสจากเพจหลักลงเพจสาขา — ตารางเหลื่อมเวลา (เช่น +30 นาที)
 // ════════════════════════════════════════════════════════════════
-// ทุกนาที — เช็ค BotScheduledPost::dueForPublishing() แล้ว dispatch
-//   PublishScheduledPostJob ทีละโพส (ผ่าน queue)
-Schedule::job(new \App\Jobs\BotAutomation\ProcessScheduledPostsJob)
+// แต่ละรอบเติมช่องที่ยังว่างในอีก N ชม.ข้างหน้า (ตั้งเวลาใน Facebook ไว้ล่วงหน้า)
+// รันซ้ำได้ปลอดภัย: ช่องที่มีโพสแล้วข้าม · โพสต้นฉบับ 1 ใบลงสาขาเดียวได้ครั้งเดียว
+// Toggle: fortune_pages.repost_enabled รายสาขา (หลังบ้าน → 🔁 รีโพสลงเพจสาขา)
+Schedule::command('fortune:repost-schedule')
+    ->everyFifteenMinutes()
+    ->timezone('Asia/Bangkok')
+    ->withoutOverlapping(30)
+    ->onOneServer()
+    ->name('fortune-branch-repost')
+    ->runInBackground()
+    ->when(function () {
+        try {
+            return \Illuminate\Support\Facades\Schema::hasColumn('fortune_pages', 'repost_enabled')
+                && \App\Models\FortunePage::query()
+                    ->where('repost_enabled', true)
+                    ->where('is_active', true)
+                    ->exists();
+        } catch (\Throwable $e) {
+            return false;
+        }
+    });
+
+// ════════════════════════════════════════════════════════════════
+// 🪙 (2026-10-13) ชำระด้วยเหรียญ TPIX — ตรวจธุรกรรมบนเชน 4289 + บันทึกราคาพูล DEX ทุกนาที
+// ════════════════════════════════════════════════════════════════
+// เงินที่ลูกค้าโอนแล้วแต่ไม่ได้ส่งเลขธุรกรรม / รอ confirmation / เชนล่มตอนส่ง → ตัวนี้ตามเก็บให้
+Schedule::command('tpix:pay-scan')
     ->everyMinute()
     ->withoutOverlapping(5)
     ->onOneServer()
-    ->name('bot-scheduled-posts-publish');
+    ->name('tpix-pay-scan')
+    ->runInBackground();
 
 // ════════════════════════════════════════════════════════════════
 // 🚨 (2026-05-25) GHOST SCHEDULES RESCUE — Migrate Kernel.php → routes/console.php
@@ -518,6 +575,12 @@ Schedule::command('ai:recheck-critical --limit=20')
     ->name('ai-recheck-critical')
     ->runInBackground();
 
+// 🔄 (2026-12-26) ล้างตัวนับ "วันนี้/เดือนนี้" ของคีย์ AI ที่ค้างจากวันก่อน (คีย์ที่ไม่ได้ใช้ไม่ถูกล้างเอง)
+Schedule::call(fn () => app(\App\Services\AiApiKeyPoolService::class)->resetStaleCounters())
+    ->hourlyAt(1)
+    ->name('ai-key-reset-stale-counters')
+    ->onOneServer();
+
 // ────────────────────────────────────────────────────────────────
 // 💰 PAYMENT / SMS CHECKER
 // ────────────────────────────────────────────────────────────────
@@ -548,6 +611,22 @@ Schedule::command('fortune:prune-saved-questions --failed-hours=48 --replied-day
     ->withoutOverlapping(30)
     ->onOneServer()
     ->name('fortune-prune-saved-questions')
+    ->runInBackground();
+
+// 6.3) (2026-11-14) ตัวนับเส้นทาง FB → เว็บจันทรา — ลบแถวเก่ากว่า 400 วัน (FortuneWebFunnelEvent::prunable)
+Schedule::command('model:prune', ['--model' => [\App\Models\FortuneWebFunnelEvent::class]])
+    ->dailyAt('03:50')
+    ->withoutOverlapping(30)
+    ->onOneServer()
+    ->name('fortune-prune-web-funnel')
+    ->runInBackground();
+
+// 6.4) (2026-11-30) บทสรุปสุดท้ายที่เว็บจันทราขอ — ลบแถวเก่ากว่า 30 วัน (JuntraFinale::prunable · สัญญากับเว็บ ≥ 7 วัน)
+Schedule::command('model:prune', ['--model' => [\App\Models\JuntraFinale::class]])
+    ->dailyAt('03:55')
+    ->withoutOverlapping(30)
+    ->onOneServer()
+    ->name('fortune-prune-juntra-finales')
     ->runInBackground();
 
 // 7) Crypto Scan Deposits — สแกน blockchain หา deposits ใหม่ (TPIX)
@@ -705,6 +784,54 @@ Schedule::command('orders:process-distribution --limit=50')
     ->name('orders-process-distribution')
     ->runInBackground();
 
+// 15a) MLM commission retry — ออเดอร์ที่คอมสายงานคำนวณไม่สำเร็จตอนแบ่งเงิน (ทุก 30 นาที)
+Schedule::command('mlm:retry-order-commissions --limit=50')
+    ->everyThirtyMinutes()
+    ->withoutOverlapping(30)
+    ->onOneServer()
+    ->name('mlm-retry-order-commissions')
+    ->runInBackground();
+
+// 15b) GP Split Pending — ออเดอร์ส่งสำเร็จที่ยังไม่ได้แบ่ง GP (แพลตฟอร์ม/CEO/ฝ่ายบริหาร/ค่าบริหารสายงาน) ทุก 10 นาที
+Schedule::command('gp:split-pending --limit=100')
+    ->everyTenMinutes()
+    ->withoutOverlapping(15)
+    ->onOneServer()
+    ->name('gp-split-pending')
+    ->runInBackground();
+
+// 15b2) 🥬 (2026-12-19) GP ตลาดไทยพร้อม — ออเดอร์ที่ปิดแล้วแต่การแบ่ง GP ตอนปิดล้ม ทุก 30 นาที
+Schedule::command('gp:split-fresh-market --limit=100')
+    ->everyThirtyMinutes()
+    ->withoutOverlapping(30)
+    ->onOneServer()
+    ->name('gp-split-fresh-market')
+    ->runInBackground();
+
+// 15b3) 🛵 (2026-12-25) ค่าเที่ยวไรเดอร์/ค่าหิ้ว — งานที่เงินเข้าแพลตฟอร์มแล้วแต่การแบ่งตอนปิดงานล้ม ทุก 30 นาที
+Schedule::command('gp:split-rider-fees --limit=100')
+    ->everyThirtyMinutes()
+    ->withoutOverlapping(30)
+    ->onOneServer()
+    ->name('gp-split-rider-fees')
+    ->runInBackground();
+
+// 15c) 🎥 (2026-12-16) ไลฟ์สด — ทุกนาที: จบไลฟ์เกินเวลา/ผู้ไลฟ์หลุด, คิดค่าส่งต่อรายนาที, นับคนดู
+Schedule::command('live:tick')
+    ->everyMinute()
+    ->withoutOverlapping(5)
+    ->onOneServer()
+    ->name('live-tick')
+    ->runInBackground();
+
+// 15d) 🎥 ไลฟ์สด — รายวัน: ลบไฟล์อัดเกินกำหนดออกจาก Cloudflare Stream, ยกเลิกไลฟ์ที่ค้างไม่ได้เริ่ม
+Schedule::command('live:purge-recordings --limit=200')
+    ->dailyAt('04:20')
+    ->withoutOverlapping(60)
+    ->onOneServer()
+    ->name('live-purge-recordings')
+    ->runInBackground();
+
 // 16) Earnings Release Pending — ปล่อย earnings ที่ถึงเวลา available (ทุก 10 นาที)
 Schedule::command('earnings:release-pending --limit=100')
     ->everyTenMinutes()
@@ -713,13 +840,8 @@ Schedule::command('earnings:release-pending --limit=100')
     ->name('earnings-release-pending')
     ->runInBackground();
 
-// 17) Payouts Process Scheduled — process payout requests ที่ scheduled
-Schedule::command('payouts:process-scheduled')
-    ->everyFifteenMinutes()
-    ->withoutOverlapping(20)
-    ->onOneServer()
-    ->name('payouts-process-scheduled')
-    ->runInBackground();
+// 17) (ถอดแล้ว 2026-11-06) payouts:process-scheduled — ตาราง payout_requests ไม่เคยมีแถว
+//     และคำสั่งพังทุกรอบ คำขอถอนเงินจริงไปทาง WithdrawalService → /admin/withdrawals
 
 // ────────────────────────────────────────────────────────────────
 // 📊 ANALYTICS / DEBT / LINE / INVESTMENT
@@ -757,22 +879,6 @@ Schedule::command('line:cleanup-tokens --force')
     ->name('line-cleanup-tokens')
     ->runInBackground();
 
-// 22) Investment Distribute ROI — ROI to staking positions (daily 00:05)
-Schedule::command('investment:distribute-roi')
-    ->dailyAt('00:05')
-    ->withoutOverlapping(60)
-    ->onOneServer()
-    ->name('investment-distribute-roi')
-    ->runInBackground();
-
-// 23) Investment Distribute ROI Retry — retry ROI ที่ fail (ทุก 6 ชั่วโมง)
-Schedule::command('investment:distribute-roi --retry')
-    ->everySixHours()
-    ->withoutOverlapping(60)
-    ->onOneServer()
-    ->name('investment-distribute-roi-retry')
-    ->runInBackground();
-
 // 24) Threat Intelligence Update — DB-driven schedule
 //    Settings: threat_auto_update_enabled / threat_update_frequency / threat_update_time
 //    Frequency: hourly | daily | weekly | custom (cron expression)
@@ -782,22 +888,27 @@ $threatTime = '03:00';
 $threatCustomCron = '';
 $threatDayOfWeek = 0;
 try {
-    $threatEnabled = (bool) \App\Models\Setting::get('threat_auto_update_enabled', 'boolean', true);
-    $threatFrequency = (string) \App\Models\Setting::get('threat_update_frequency', 'string', 'daily');
-    $threatTime = (string) \App\Models\Setting::get('threat_update_time', 'string', '03:00');
-    $threatCustomCron = (string) \App\Models\Setting::get('threat_update_cron', 'string', '');
-    $threatDayOfWeek = (int) \App\Models\Setting::get('threat_update_day', 'integer', 0);
+    // Setting::get รับแค่ (key, default) — ส่ง type เข้าไปด้วยจะได้คำว่า 'string' เป็นค่า default
+    // แล้ว dailyAt('string') กลายเป็น 00:00 ชนงานเที่ยงคืนทุกตัว
+    $threatEnabled = (bool) \App\Models\Setting::get('threat_auto_update_enabled', true);
+    $threatFrequency = (string) \App\Models\Setting::get('threat_update_frequency', 'daily');
+    $threatTime = (string) \App\Models\Setting::get('threat_update_time', '03:00');
+    $threatCustomCron = (string) \App\Models\Setting::get('threat_update_cron', '');
+    $threatDayOfWeek = (int) \App\Models\Setting::get('threat_update_day', 0);
 } catch (\Throwable $e) {
     // DB ไม่พร้อม (CI ก่อน migrate) → skip ลงทะเบียน schedule นี้
     $threatEnabled = false;
 }
 
+// ทุก event ของ threat:update ใช้ mutex เดียวกัน — รอบตั้งเวลากับปุ่มใน admin ห้ามรันซ้อนกัน
+$scheduleThreatUpdate = fn () => Schedule::command('threat:update')
+    ->createMutexNameUsing('framework/schedule-threat-update')
+    ->withoutOverlapping(60)
+    ->onOneServer()
+    ->runInBackground();
+
 if ($threatEnabled) {
-    $threatCmd = Schedule::command('threat:update')
-        ->withoutOverlapping(60)
-        ->onOneServer()
-        ->name('threat-update')
-        ->runInBackground();
+    $threatCmd = $scheduleThreatUpdate()->name('threat-update');
 
     switch ($threatFrequency) {
         case 'hourly':
@@ -819,41 +930,13 @@ if ($threatEnabled) {
     }
 }
 
-// ────────────────────────────────────────────────────────────────
-// 🎬 VIDEO AUTOMATION SYSTEM
-// ────────────────────────────────────────────────────────────────
-
-// 29) Video Automation Schedules — schedule processing (ทุก 5 นาที)
-Schedule::command('video-automation:process --schedules --limit=5')
-    ->everyFiveMinutes()
-    ->withoutOverlapping(10)
-    ->onOneServer()
-    ->name('video-automation-schedules')
-    ->runInBackground();
-
-// 30) Video Automation Pending — pending jobs (ทุก 2 นาที)
-Schedule::command('video-automation:process --pending --limit=3')
-    ->everyTwoMinutes()
-    ->withoutOverlapping(5)
-    ->onOneServer()
-    ->name('video-automation-pending')
-    ->runInBackground();
-
-// 31) Video Automation Retry — failed jobs retry (ทุก 30 นาที)
-Schedule::command('video-automation:process --retry --limit=5')
-    ->everyThirtyMinutes()
-    ->withoutOverlapping(35)
-    ->onOneServer()
-    ->name('video-automation-retry')
-    ->runInBackground();
-
-// 32) Video Automation Cleanup — ลบไฟล์ต้นฉบับหลังโพสสำเร็จ (hourly)
-Schedule::command('video-automation:process --cleanup --limit=10')
-    ->hourly()
-    ->withoutOverlapping(15)
-    ->onOneServer()
-    ->name('video-automation-cleanup')
-    ->runInBackground();
+// ปุ่มอัปเดตในหน้า admin: controller ตั้งธงไว้ แล้ว event นี้รับไปรันเบื้องหลังในนาทีถัดไป
+// เข้า queue ไม่ได้ เพราะ worker มี --timeout=120 และ retry_after=90 แต่งานนี้ใช้เวลาราว 16 นาที
+// อยู่นอก if ด้านบน เพราะแอดมินต้องกดเองได้แม้ปิด auto update
+$scheduleThreatUpdate()
+    ->name('threat-update-manual')
+    ->everyMinute()
+    ->when(fn () => app(\App\Services\ThreatIntelligenceService::class)->takeBackgroundUpdateRequest());
 
 // ════════════════════════════════════════════════════════════════
 // 🌸 (2026-08-04) ความจำบทสนทนาของน้อง Eve — เพดานเก็บ 7 วัน
@@ -890,7 +973,7 @@ Schedule::command('fortune:backfill-fb-names --limit=30 --days=14 --paid-first -
     ->name('fortune-backfill-fb-names');
 
 // ════════════════════════════════════════════════════════════════
-// 🥬 (2026-09-25) ตลาดสด: SLA ออเดอร์
+// 🥬 (2026-09-25) ตลาดไทยพร้อม: SLA ออเดอร์
 // ════════════════════════════════════════════════════════════════
 // - pending ที่ร้านไม่รับเกิน fresh_market.pending_expiry_minutes (30) → ยกเลิก + คืนสต็อก + คืนเงิน
 // - delivered ที่ผู้ซื้อไม่ยืนยันเกิน fresh_market.auto_complete_hours (24) → ปิดออเดอร์ + ปล่อยเงินให้ร้าน
@@ -901,6 +984,15 @@ Schedule::command('fresh-market:sweep-orders --limit=100')
     ->onOneServer()
     ->name('fresh-market-sweep-orders');
 
+// ⏱️ (2026-12-25) ร้านบอกเวลาทำไว้ → เรียกไรเดอร์ก่อนของเสร็จ fresh_market.rider_call_lead_minutes (10) นาที ให้มาถึงพอดี
+//    ต้องทุกนาที (รอบ 5 นาทีด้านบนช้าไป) · จองแถวก่อนเรียก รันซ้ำไม่เรียกสองครั้ง
+Schedule::command('fresh-market:sweep-orders --only=riders --limit=100')
+    ->everyMinute()
+    ->withoutOverlapping(5)
+    ->onOneServer()
+    ->name('fresh-market-call-riders-ahead')
+    ->runInBackground();
+
 // 🛒 (2026-09-26) ร้านรถเข็น/ตลาดนัด: ปิดร้านที่เลยเวลาปิด หรือตำแหน่งสดเงียบเกิน 30 นาที
 //    แจ้งเจ้าของร้านในแอป + Expo push (ไม่ใช่ LINE push) · อัปเดตแบบมีเงื่อนไข รันซ้ำได้
 Schedule::command('fresh-market:close-stale-shops --limit=200')
@@ -908,6 +1000,15 @@ Schedule::command('fresh-market:close-stale-shops --limit=200')
     ->withoutOverlapping(10)
     ->onOneServer()
     ->name('fresh-market-close-stale-shops')
+    ->runInBackground();
+
+// 💎 แพ็กเกจร้านค้า: ร้านที่แพ็กเกจเสียเงินหมดอายุ → กลับเป็นแพ็กเกจฟรี (อัตรา GP ของแพ็กเกจฟรี)
+//    ร้านที่กดยกเลิกการต่ออายุไว้ก็จบรอบที่นี่ · รันซ้ำได้ (ล็อกแถวร้านแล้วเช็คซ้ำ)
+Schedule::command('seller:expire-packages --limit=200')
+    ->hourly()
+    ->withoutOverlapping(30)
+    ->onOneServer()
+    ->name('seller-expire-packages')
     ->runInBackground();
 
 // ════════════════════════════════════════════════════════════════
@@ -956,6 +1057,58 @@ Schedule::command('rider:handover-release --limit=100')
     ->name('rider-handover-release')
     ->runInBackground();
 
+// 🛍️ ฝากซื้อจากสาขาแบรนด์ (2026-12-22): ลูกค้าไม่ตอบราคา → ยกเลิกคืนเงิน · จ่ายเงินที่ค้าง · แจ้งงานค้างนาน
+Schedule::command('brand-errand:sweep')
+    ->everyMinute()
+    ->withoutOverlapping(5)
+    ->onOneServer()
+    ->name('brand-errand-sweep')
+    ->runInBackground();
+
+// 🔊 เสียงน้องพร้อม (2026-12-19): ร้านยังไม่กดรับออเดอร์ → เตือนร้านซ้ำ, ใกล้/ครบเวลาแจ้งผู้ซื้อ
+//    (2026-12-23) ร้านเปิดอยู่: ทุกนาทีใน 15 นาทีแรก แล้วทุก 3 นาที จนครบ 2 ชั่วโมง จากนั้นทุก 60 นาที · ต้องรันทุกนาที
+//    (ร้านละครั้งต่อนาที กันซ้ำด้วยแคช — ดู OrderVoiceAlertService)
+Schedule::command('voice-alerts:remind-unaccepted --limit=2000')
+    ->everyMinute()
+    ->withoutOverlapping(5)
+    ->onOneServer()
+    ->name('voice-alerts-remind-unaccepted')
+    ->runInBackground();
+
+// ⚖️ (2026-12-23) ร้านไม่กดรับออเดอร์ที่จ่ายแล้ว → เปิดเรื่องให้ร้านชี้แจง · ครบ 24 ชม. ส่งแอดมิน · แจ้งแอดมินรวมรอบละข้อความ
+Schedule::command('shop-cases:sweep --limit=200')
+    ->everyFiveMinutes()
+    ->withoutOverlapping(10)
+    ->onOneServer()
+    ->name('shop-cases-sweep')
+    ->runInBackground();
+
+// 🚩 (2026-12-19) แบนบทบาท (ผู้ซื้อ/ร้าน/ไรเดอร์) แบบมีวันหมด → ปลดเองเมื่อครบเวลา (ไรเดอร์ยกเลิกระงับด้วย)
+Schedule::command('moderation:lift-expired-bans')
+    ->everyTenMinutes()
+    ->withoutOverlapping(10)
+    ->onOneServer()
+    ->name('moderation-lift-expired-bans')
+    ->runInBackground();
+
+// 🏅 (2026-12-20) ของแต่งเกียรติยศหมดอายุ → ถอดออก + ล้างแคช (การแสดงผลกรองของหมดอายุเองอยู่แล้ว รันซ้ำได้)
+Schedule::command('gifts:expire-cosmetics --limit=500')
+    ->everyTenMinutes()
+    ->withoutOverlapping(10)
+    ->onOneServer()
+    ->name('gifts-expire-cosmetics')
+    ->runInBackground();
+
+// 🔧 งานช่าง/บริการ (2026-11-21): งานที่จ่ายแล้วแต่ยังไม่มีช่างรับ → หาช่างใหม่ (ข้ามคนที่ปฏิเสธ),
+//    ตัดช่างที่เงียบเกินเวลา, หาไม่ได้เกิน --give-up นาที/ใกล้เวลานัด → ยกเลิก + คืนเงินอัตโนมัติ
+//    ถ้าไม่ตั้งเวลาไว้ เงินลูกค้าจะค้างในงานที่ไม่มีใครรับ (รันซ้ำได้ ไม่คืนเงินซ้ำ)
+Schedule::command('service-bookings:dispatch')
+    ->everyMinute()
+    ->withoutOverlapping(5)
+    ->onOneServer()
+    ->name('service-bookings-dispatch')
+    ->runInBackground();
+
 // ════════════════════════════════════════════════════════════════
 // 🔔 (2026-09-25) แจ้งเตือนตั้งเวลา (notifications.is_scheduled) — CC-07
 // ════════════════════════════════════════════════════════════════
@@ -966,6 +1119,15 @@ Schedule::command('notifications:send-scheduled')
     ->withoutOverlapping(5)
     ->onOneServer()
     ->name('notifications-send-scheduled')
+    ->runInBackground();
+
+// 🔔 (2026-10-16) push โปร/ประกาศตั้งเวลา (mobile_push_notifications.status=scheduled)
+// เดิมบันทึกไว้แต่ไม่มีใครส่ง · จองแถวก่อนยิง → แถวเดียวไม่ส่งซ้ำ · ค้างเกิน 6 ชม. = ปิดทิ้ง ไม่ส่ง
+Schedule::command('mobile-push:send-scheduled')
+    ->everyMinute()
+    ->withoutOverlapping(10)
+    ->onOneServer()
+    ->name('mobile-push-send-scheduled')
     ->runInBackground();
 
 // ════════════════════════════════════════════════════════════════
@@ -989,6 +1151,25 @@ Schedule::command('profile-photo:purge-cache --keep-days=1')
     ->withoutOverlapping(60)
     ->onOneServer()
     ->name('profile-photo-purge-cache')
+    ->runInBackground();
+
+// ════════════════════════════════════════════════════════════════
+// 💬📞 (2026-12-20) แชท + โทรระหว่างออเดอร์
+// ════════════════════════════════════════════════════════════════
+// ลบรูป/ข้อความเสียงเก่ากว่า N วัน (หน้าแอดมิน · ค่าเริ่มต้น 30) + ล้าง SDP/ICE ของสายที่จบแล้ว — ตัวข้อความยังอยู่
+Schedule::command('order-chat:purge-media')
+    ->dailyAt('04:20')
+    ->withoutOverlapping(60)
+    ->onOneServer()
+    ->name('order-chat-purge-media')
+    ->runInBackground();
+
+// จบสายที่ค้าง (ไม่มีคนรับ/หลุด/ครบเวลา) ให้แจ้งเตือน "โทรไม่ได้รับ" + บันทึกการโทรยังเกิด — ไม่มีสายค้าง = query เดียวจบ
+Schedule::command('order-chat:sweep-calls')
+    ->everyMinute()
+    ->withoutOverlapping(5)
+    ->onOneServer()
+    ->name('order-chat-sweep-calls')
     ->runInBackground();
 
 // ════════════════════════════════════════════════════════════════
@@ -1020,12 +1201,62 @@ Schedule::command('admin-app:push-alerts')
 // ปิดอยู่ = ไม่ลงทะเบียนอะไรเลย ; deploy.sh (migrate:smart) เป็นตัวรัน migration ตัวเดียวบน prod
 \App\Console\AutoMigrateSchedule::register(app(\Illuminate\Console\Scheduling\Schedule::class));
 
+// 15e) 🏅 (2026-12-18) เลื่อนยศอัตโนมัติ — รายวัน ตีหนึ่ง
+//     ทำงานจริงเฉพาะเมื่อเปิด enable_ranking_system + enable_auto_promotion (คำสั่งเช็คเอง)
+//     ถ้าเปิด "ต้องอนุมัติ" จะสร้างคำขอรออนุมัติ (มีค้างอยู่แล้ว = ไม่สร้างซ้ำ) · ข้ามบัญชีที่ถูกระงับ
+Schedule::command('rank:auto-promote')
+    ->dailyAt('01:00')
+    ->withoutOverlapping(60)
+    ->onOneServer()
+    ->name('rank-auto-promote')
+    ->runInBackground();
+
 // ════════════════════════════════════════════════════════════════
 // ⚠️ DROPPED (commands ไม่อยู่ใน artisan list)
 //   - snake-game:spawn-items     — command file ไม่พบ
 //   - line:cleanup-conversations — command file ไม่พบ
 // ถ้าต้องการกลับมา → restore command file ก่อน แล้วเพิ่ม Schedule ที่นี่
 // ════════════════════════════════════════════════════════════════
+
+// ════════════════════════════════════════════════════════════════
+// 💰 (2026-11-22) คำสั่ง mlm:* ที่จ่ายเงิน/ลบ PV — ตั้งเวลาไว้ แต่ "รันจริงเฉพาะเมื่อแอดมินเปิดค่าตั้ง"
+// ════════════════════════════════════════════════════════════════
+// ค่าตั้งทุกตัวปิดเป็นค่าเริ่มต้น → ติดตั้งใหม่/ไม่ได้แตะหน้าตั้งค่า = ไม่มีอะไรรัน
+// อ่านค่าตั้งไม่ได้ (DB ล่ม/ยังไม่ migrate) = ถือว่าปิด
+$mlmSettingOn = static function (string ...$keys): bool {
+    try {
+        foreach ($keys as $key) {
+            if (! filter_var(\App\Models\MlmGlobalSetting::get($key, false), FILTER_VALIDATE_BOOLEAN)) {
+                return false;
+            }
+        }
+
+        return true;
+    } catch (\Throwable) {
+        return false;
+    }
+};
+
+// • mlm:pool-bonus auto → คำนวณ (และจ่ายถ้าเปิด pool_bonus_auto_pay) เฉพาะ "รอบล่าสุดที่จบแล้ว"
+//     (MlmPoolBonusService::runAutoPoolBonus) · รันทุกวันได้: รอบที่คำนวณ/จ่ายแล้วจะถูกข้าม ไม่จ่ายซ้ำ
+//     ต้องเปิดทั้ง pool_bonus_enabled และ pool_bonus_auto_distribute
+Schedule::command('mlm:pool-bonus auto')
+    ->dailyAt('00:30')
+    ->withoutOverlapping(60)
+    ->onOneServer()
+    ->name('mlm-pool-bonus-auto')
+    ->when(fn () => $mlmSettingOn('pool_bonus_enabled', 'pool_bonus_auto_distribute'))
+    ->runInBackground();
+
+// • mlm:binary-flush-inactive --execute → ล้าง PV ขา binary ของสมาชิกที่ไม่รักษายอด (ทำลายข้อมูล ย้อนไม่ได้)
+//     รันเฉพาะเมื่อเปิด binary_flush_inactive_auto (หน้า MLM settings กลุ่ม flush · ค่าเริ่มต้นปิด)
+Schedule::command('mlm:binary-flush-inactive --execute')
+    ->dailyAt('03:30')
+    ->withoutOverlapping(60)
+    ->onOneServer()
+    ->name('mlm-binary-flush-inactive')
+    ->when(fn () => $mlmSettingOn('binary_flush_inactive_auto'))
+    ->runInBackground();
 
 // ════════════════════════════════════════════════════════════════
 // 🛠️ (2026-09-26) ทุก task ยังรันระหว่างเว็บปิดซ่อม (deploy.sh STEP 3→20 ~60-90 วิ)
@@ -1040,3 +1271,45 @@ foreach (Schedule::events() as $scheduledEvent) {
         $scheduledEvent->evenInMaintenanceMode();
     }
 }
+
+// ════════════════════════════════════════════════════════════════
+// 🏪 (2026-12-19) ราคาออนไลน์ = ราคาร้าน + GP — ซิงก์รายวัน จับเดือนฟรีของร้านใหม่/แคมเปญที่หมดเมื่อสิ้นวัน และอัตรา GP ที่เปลี่ยน
+//    00:01 = ทันทีหลังสิทธิ์ฟรีหมดตอน 23:59:59 ราคาที่ลูกค้าเห็นตรงกับอัตราจริงเร็วที่สุด
+// ════════════════════════════════════════════════════════════════
+Schedule::command('pricing:sync-online-prices')
+    ->dailyAt('00:01')
+    ->withoutOverlapping(30)
+    ->onOneServer()
+    ->name('pricing-sync-online-prices')
+    ->evenInMaintenanceMode()
+    ->runInBackground();
+
+// 🎁 (2026-12-23) เตือนร้านใหม่ก่อนหมดเดือนฟรีค่า GP (7 วัน และ 1 วัน) — แจ้งในแอป + push แอป (ไม่ใช่ LINE push)
+//    ส่งครั้งเดียวต่อร้านต่อรอบ (ตาราง gp_free_notices) รันซ้ำได้
+Schedule::command('pricing:notify-gp-free-ending')
+    ->dailyAt('10:20')
+    ->withoutOverlapping(30)
+    ->onOneServer()
+    ->name('pricing-notify-gp-free-ending')
+    ->evenInMaintenanceMode()
+    ->runInBackground();
+
+// 📸 (2026-12-25) น้อง Eve ลงสินค้า: คืนเงินงานที่ตายกลางทาง (ค้างเกิน 10 นาที) + ลบรูปชั่วคราวเก่า
+//    จำเป็น เพราะงานทำต่อหลังส่งคำตอบโดยไม่มี queue worker — เซิร์ฟเวอร์รีสตาร์ตกลางคัน = ไม่มีใครคืนเงินให้ร้าน
+Schedule::command('eve:product-sweep')
+    ->everyFiveMinutes()
+    ->withoutOverlapping(10)
+    ->onOneServer()
+    ->name('eve-product-sweep')
+    ->evenInMaintenanceMode()
+    ->runInBackground();
+
+// ☀️ (2026-12-25) รายงานเช้าของร้าน: ยอดเมื่อวาน ออเดอร์รอจัดการ ของหมด/ใกล้หมด — แจ้งในเว็บ + push แอป (ไม่ใช่ LINE push)
+//    ส่งวันละครั้งต่อเจ้าของร้าน (ตาราง shop_morning_reports) รันซ้ำได้
+Schedule::command('shop:morning-report')
+    ->dailyAt('07:30')
+    ->withoutOverlapping(60)
+    ->onOneServer()
+    ->name('shop-morning-report')
+    ->evenInMaintenanceMode()
+    ->runInBackground();

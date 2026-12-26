@@ -1,0 +1,71 @@
+{
+  "id": "network.fortune-tree",
+  "group": "network",
+  "title": "ผังสายงานดูดวง",
+  "summary": "ดูว่าใครอยู่ในสายดูดวงของคุณ เลือกความลึก และเลื่อนซูมผัง",
+  "pages": {
+    "web": [
+      "user.fortune-referral.tree"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "ผังสายงานดูดวง",
+      "body": "หน้านี้แสดงคนที่อยู่ในสายของคุณเป็นแผนผัง ค่าแนะนำดูดวงคิดแค่ 2 ชั้นแรก แม้ผังจะเปิดดูได้ลึกกว่านั้นค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "kpis",
+      "title": "ยอดสรุป",
+      "body": "บอกค่าแนะนำดูดวงรวม แยกสายตรงและชั้นหลาน ช่องสุดท้ายคือจำนวนคนที่อยู่ใต้คุณโดยตรง นับทุกคนในสายงาน แม้ยังไม่เคยดูดวง",
+      "target": {
+        "web": "network.fortune-tree.kpis"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "depth",
+      "title": "เลือกความลึก",
+      "body": "เลือกจำนวนระดับที่ต้องการดู ผังจะโหลดใหม่เอง กด รีเฟรช เพื่อดึงข้อมูลล่าสุด ถ้าทีมใหญ่ เลือก 3 ระดับจะอ่านง่ายกว่า",
+      "target": {
+        "web": "network.fortune-tree.depth"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "chart",
+      "title": "อ่านผัง",
+      "body": "การ์ดบนสุดคือคุณ เส้นลากลงไปหาคนที่อยู่ใต้คุณ กดการ์ดเพื่อดูชื่อและสถานะ ปุ่ม เปิดหน้าสมาชิก และ ดูผังของคนนี้ ที่เห็นในกรอบนั้นเป็นของผู้ดูแลระบบ สมาชิกทั่วไปเปิดไม่ได้",
+      "target": {
+        "web": "network.fortune-tree.chart"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "how",
+      "title": "เลื่อนและซูม",
+      "body": "มือถือ ใช้นิ้วเดียวลาก ใช้สองนิ้วบีบเพื่อซูม\nคอมพิวเตอร์ คลิกค้างแล้วลาก ใช้ล้อเมาส์เพื่อซูม\nถ้ายังไม่มีข้อมูล ให้ไปหน้า ชวนเพื่อนดูดวง เพื่อส่งลิงก์เชิญ",
+      "target": {
+        "web": "network.fortune-tree.how"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    }
+  ]
+}

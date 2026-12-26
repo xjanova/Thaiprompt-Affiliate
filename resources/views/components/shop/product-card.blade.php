@@ -35,9 +35,9 @@
                     </span>
                 @endif
 
-                @if($product->compare_at_price && $product->compare_at_price > $product->price)
+                @if($product->discount_percentage)
                     @php
-                        $discount = round((($product->compare_at_price - $product->price) / $product->compare_at_price) * 100);
+                        $discount = $product->discount_percentage;
                     @endphp
                     <span class="inline-flex items-center gap-1 px-2.5 py-1 bg-gradient-to-r from-red-500 via-rose-500 to-pink-500 text-white text-xs font-bold rounded-lg shadow-lg backdrop-blur-sm">
                         <svg class="w-3 h-3" fill="currentColor" viewBox="0 0 20 20">
@@ -145,13 +145,13 @@
 
             <!-- Price -->
             <div class="mb-3">
-                @if($product->compare_at_price && $product->compare_at_price > $product->price)
+                @if($product->discount_percentage)
                     <div class="flex items-baseline gap-2 flex-wrap">
                         <span class="text-2xl font-black text-transparent bg-clip-text bg-gradient-to-r from-indigo-600 to-purple-600">
                             ฿{{ number_format($product->price, 2) }}
                         </span>
                         <span class="text-sm text-gray-400 line-through">
-                            ฿{{ number_format($product->compare_at_price, 2) }}
+                            ฿{{ number_format($product->shown_compare_at_price, 2) }}
                         </span>
                     </div>
                 @else
@@ -199,7 +199,7 @@
                         <path d="M8 16.5a1.5 1.5 0 11-3 0 1.5 1.5 0 013 0zM15 16.5a1.5 1.5 0 11-3 0 1.5 1.5 0 013 0z"/>
                         <path d="M3 4a1 1 0 00-1 1v10a1 1 0 001 1h1.05a2.5 2.5 0 014.9 0H10a1 1 0 001-1V5a1 1 0 00-1-1H3zM14 7a1 1 0 00-1 1v6.05A2.5 2.5 0 0115.95 16H17a1 1 0 001-1v-5a1 1 0 00-.293-.707l-2-2A1 1 0 0015 7h-1z"/>
                     </svg>
-                    ค่าส่ง ฿{{ number_format($product->shipping_fee, 0) }}
+                    ค่าส่ง {{ \App\Services\ShippingService::baht(once(fn () => app(\App\Services\ShippingService::class))->buyerFee($product, (float) $product->shipping_fee)) }}
                     @if($product->free_shipping_min_amount > 0)
                         <span class="text-emerald-500">| ฟรีเมื่อครบ ฿{{ number_format($product->free_shipping_min_amount, 0) }}</span>
                     @endif

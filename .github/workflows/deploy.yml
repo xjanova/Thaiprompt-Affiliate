@@ -25,7 +25,7 @@ on:
 jobs:
   deploy:
     name: Deploy to ${{ github.event.inputs.environment || 'production' }}
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-latest  # public repo: GitHub-hosted (back to [self-hosted, linux, cluadex] if made private again)
     # 🔒 (2026-05-31) กัน deploy รันซ้อน — serialize ทุก deploy ทีละตัว (fixed group)
     #   แก้ race: deploy ตัวนึงรัน composer install (ล้าง vendor ชั่วขณะ) ชนกับ php artisan up
     #   ของ deploy อีกตัว → vendor/autoload.php หายวูบ → STEP 20 fail (incident 2026-05-31)
@@ -56,6 +56,14 @@ jobs:
       #   GitHub Actions infra issue ที่ download codeload.github.com fail
       #   (เกิดตั้งแต่ 2026-05-08 — auto-deploy ตายเงียบ 18 วัน)
       #   ใช้ openssh ที่ pre-installed ใน ubuntu runner — ไม่พึ่ง external action
+      # 🔒 (2026-12-01) ต่อ SSH ครั้งเดียว ไม่ใช้ ssh-keyscan แล้ว
+      #   keyscan เปิดการเชื่อมต่อทีละชนิดกุญแจ และเสนอชนิด sk-* ที่ prod ปฏิเสธ
+      #   ("no matching host key type found [preauth]") — Anti X นับแต่ละครั้งเป็น
+      #   ล็อกอิน SSH ผิด → บล็อก IP ของรันเนอร์ 24 ชม. (juntraweb deploy 2 รอบ = 4 ครั้ง,
+      #   2026-11-30) · accept-new เชื่อกุญแจเครื่องในการต่อครั้งแรกเหมือนที่ keyscan ทำ
+      #   · IdentitiesOnly = เสนอแค่กุญแจ deploy ตัวเดียว ไม่ลองกุญแจอื่นใน ~/.ssh
+      #   กุญแจ + known_hosts อยู่ใน RUNNER_TEMP ของ job นี้ แล้วลบทิ้งตอนจบ (step ถัดไป)
+      #   — รันเนอร์ self-hosted ไม่ล้างเครื่อง และ /home/runner/.ssh ใช้ร่วมกันทุก repo
       - name: Deploy via SSH (inline — no external action)
         env:
           SSH_HOST: ${{ secrets.SSH_HOST }}
@@ -64,17 +72,18 @@ jobs:
           SSH_PORT: ${{ secrets.SSH_PORT || '22' }}
           DEPLOY_DIR: ${{ vars.DEPLOY_PATH }}
         run: |
-          # Setup SSH key
-          mkdir -p ~/.ssh
-          echo "$SSH_KEY" > ~/.ssh/id_rsa
-          chmod 600 ~/.ssh/id_rsa
-          ssh-keyscan -p "$SSH_PORT" "$SSH_HOST" >> ~/.ssh/known_hosts 2>/dev/null
+          KEY="$RUNNER_TEMP/deploy_key"
+          HOSTS="$RUNNER_TEMP/deploy_known_hosts"
+          ( umask 077; printf '%s\n' "$SSH_KEY" > "$KEY" )
 
           echo "🚀 Connecting to $SSH_USER@$SSH_HOST:$SSH_PORT"
           echo "Deploy path: $DEPLOY_DIR"
 
-          # Run deploy.sh on remote — 15min timeout via SSH client option
-          ssh -o ConnectTimeout=30 -o ServerAliveInterval=60 -p "$SSH_PORT" "$SSH_USER@$SSH_HOST" << EOF
+          # Run deploy.sh on remote
+          ssh -i "$KEY" -o IdentitiesOnly=yes -o BatchMode=yes \
+            -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile="$HOSTS" \
+            -o ConnectTimeout=30 -o ServerAliveInterval=60 \
+            -p "$SSH_PORT" "$SSH_USER@$SSH_HOST" << EOF
             set -e
             echo "🚀 Starting deployment..."
             cd "$DEPLOY_DIR" || { echo "❌ Cannot cd to $DEPLOY_DIR"; exit 1; }
@@ -92,6 +101,10 @@ jobs:
 
             echo "✅ Deployment completed!"
           EOF
+
+      - name: Remove the deploy key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/deploy_key" "$RUNNER_TEMP/deploy_known_hosts"
 
       - name: Health check
         env:

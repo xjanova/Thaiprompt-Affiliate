@@ -4,33 +4,32 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\AiBotProfile;
+use App\Models\AiProvider;
 use App\Models\KnowledgeBase;
 use App\Models\KnowledgeChunk;
 use App\Services\AI\DocumentProcessorService;
 use App\Services\AI\EmbeddingService;
 use App\Services\AI\RagService;
 use App\Services\AI\TextChunkingService;
+use App\Support\AdminErrorText;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 
 class KnowledgeBaseController extends Controller
 {
-    private DocumentProcessorService $documentProcessor;
+    // สร้าง service ตอนใช้จริงเท่านั้น: EmbeddingService โยน exception ใน constructor
+    // เมื่อยังไม่มีผู้ให้บริการ OpenAI ทำให้ทุกหน้าของคลังความรู้ขึ้น 500
 
-    private TextChunkingService $chunkingService;
-
-    private EmbeddingService $embeddingService;
-
-    private RagService $ragService;
-
-    public function __construct()
+    /**
+     * ตั้งค่าผู้ให้บริการ OpenAI (ที่ใช้ทำ embedding) แล้วหรือยัง
+     */
+    private function embeddingReady(): bool
     {
-        $this->documentProcessor = new DocumentProcessorService;
-        $this->chunkingService = new TextChunkingService;
-        $this->embeddingService = new EmbeddingService;
-        $this->ragService = new RagService;
+        return AiProvider::where('name', 'openai')->where('is_active', true)->exists();
     }
+
+    private const NEEDS_OPENAI = 'ยังไม่ได้ตั้งค่าผู้ให้บริการ OpenAI (หรือปิดใช้งานอยู่) จึงยังประมวลผลและค้นหาคลังความรู้ไม่ได้';
 
     /**
      * Display knowledge bases for a bot
@@ -49,9 +48,21 @@ class KnowledgeBaseController extends Controller
             ->orderBy('created_at', 'desc')
             ->paginate(20);
 
-        $stats = $this->ragService->getStatistics($bot);
+        $embeddingReady = $this->embeddingReady();
+        // ยังไม่พร้อมก็ยังนับคลัง/ชิ้นส่วนที่มีอยู่ให้ดูได้ (สถิติการค้นต้องใช้ RagService)
+        if ($embeddingReady) {
+            $stats = (new RagService)->getStatistics($bot);
+        } else {
+            $completedIds = $bot->knowledgeBases()->completed()->pluck('id');
+            $stats = [
+                'knowledge_bases' => $completedIds->count(),
+                'total_chunks' => KnowledgeChunk::whereIn('knowledge_base_id', $completedIds)->count(),
+                'total_usage' => null,
+                'avg_similarity' => null,
+            ];
+        }
 
-        return view('admin.knowledge-bases.index', compact('bot', 'knowledgeBases', 'stats'));
+        return view('admin.knowledge-bases.index', compact('bot', 'knowledgeBases', 'stats', 'embeddingReady'));
     }
 
     /**
@@ -65,7 +76,9 @@ class KnowledgeBaseController extends Controller
             abort(403);
         }
 
-        return view('admin.knowledge-bases.create', compact('bot'));
+        $embeddingReady = $this->embeddingReady();
+
+        return view('admin.knowledge-bases.create', compact('bot', 'embeddingReady'));
     }
 
     /**
@@ -79,13 +92,18 @@ class KnowledgeBaseController extends Controller
             abort(403);
         }
 
+        if (! $this->embeddingReady()) {
+            return back()->withInput()->with('error', self::NEEDS_OPENAI);
+        }
+
         $validated = $request->validate([
             'name' => 'required|string|max:255',
             'description' => 'nullable|string',
             'type' => 'required|in:text,pdf,docx,url,file',
-            'content' => 'required_if:type,text|string',
-            'url' => 'required_if:type,url|url',
-            'file' => 'required_if:type,file,pdf,docx|file|max:10240', // 10MB
+            // nullable จำเป็น: ช่องของประเภทอื่นถูกส่งมาเป็นค่าว่าง (null) ถ้าไม่ใส่จะไม่ผ่านกฎ string/url
+            'content' => 'required_if:type,text|nullable|string',
+            'url' => 'required_if:type,url|nullable|url',
+            'file' => 'required_if:type,file,pdf,docx|nullable|file|max:10240', // 10MB
         ]);
 
         try {
@@ -123,7 +141,7 @@ class KnowledgeBaseController extends Controller
                 'error' => $e->getMessage(),
             ]);
 
-            return back()->with('error', 'Failed to create knowledge base: '.$e->getMessage());
+            return back()->with('error', AdminErrorText::from($e));
         }
     }
 
@@ -144,7 +162,9 @@ class KnowledgeBaseController extends Controller
             ->orderBy('chunk_index')
             ->paginate(20);
 
-        return view('admin.knowledge-bases.show', compact('bot', 'knowledgeBase', 'chunks'));
+        $embeddingReady = $this->embeddingReady();
+
+        return view('admin.knowledge-bases.show', compact('bot', 'knowledgeBase', 'chunks', 'embeddingReady'));
     }
 
     /**
@@ -191,7 +211,11 @@ class KnowledgeBaseController extends Controller
         $query = $validated['query'];
         $topK = $validated['top_k'] ?? 5;
 
-        $result = $this->ragService->search($bot, $query, $topK);
+        if (! $this->embeddingReady()) {
+            return response()->json(['success' => false, 'message' => self::NEEDS_OPENAI], 422);
+        }
+
+        $result = (new RagService)->search($bot, $query, $topK);
 
         return response()->json([
             'success' => true,
@@ -230,15 +254,16 @@ class KnowledgeBaseController extends Controller
             $knowledgeBase->raw_content = $content;
 
             // Step 2: Chunk text
-            $chunks = $this->chunkingService->chunkTextWithTokens($content);
+            $chunks = (new TextChunkingService)->chunkTextWithTokens($content);
 
             if (empty($chunks)) {
                 throw new \Exception('No chunks created from content');
             }
 
             // Step 3: Create embeddings and save chunks
+            $embeddingService = new EmbeddingService;
             foreach ($chunks as $chunkData) {
-                $embedding = $this->embeddingService->createEmbedding($chunkData['content']);
+                $embedding = $embeddingService->createEmbedding($chunkData['content']);
 
                 if ($embedding['success']) {
                     KnowledgeChunk::create([
@@ -282,7 +307,7 @@ class KnowledgeBaseController extends Controller
                 return $knowledgeBase->raw_content;
 
             case 'url':
-                $result = $this->documentProcessor->processUrl($knowledgeBase->source_url);
+                $result = (new DocumentProcessorService)->processUrl($knowledgeBase->source_url);
 
                 return $result['success'] ? $result['content'] : '';
 
@@ -290,7 +315,7 @@ class KnowledgeBaseController extends Controller
             case 'pdf':
             case 'docx':
                 $filePath = storage_path('app/public/'.$knowledgeBase->file_path);
-                $result = $this->documentProcessor->processFile($filePath);
+                $result = (new DocumentProcessorService)->processFile($filePath);
 
                 return $result['success'] ? $result['content'] : '';
 

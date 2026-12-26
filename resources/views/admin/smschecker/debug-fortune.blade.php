@@ -1,155 +1,107 @@
-@extends('layouts.admin-v3')
+@extends('layouts.admin-royal')
 
 @section('title', 'Debug Fortune -> SmsChecker')
 
 @section('content')
-<div class="container-fluid py-4">
-    <h2 class="mb-4">Fortune Reading -> SmsChecker Debug</h2>
+<div class="space-y-4 md:space-y-5">
+    <x-royal.page-header title="ตรวจบิลดูดวงที่ส่งให้ SmsChecker" icon="fa-bug" sub="Fortune Reading → SmsChecker (เปิดเฉพาะโหมด debug)" :back="route('admin.smschecker.index')" class="!mb-0" />
 
-    {{-- Status Counts --}}
-    <div class="card mb-4">
-        <div class="card-header bg-primary text-white">
-            <h5 class="mb-0">Fortune Reading Status Counts</h5>
-        </div>
-        <div class="card-body">
-            <table class="table table-sm table-bordered">
-                <thead><tr><th>Status</th><th>Count</th><th>Visible in App?</th></tr></thead>
-                <tbody>
-                @foreach($statusCounts as $status => $count)
-                    <tr>
-                        <td><code>{{ $status }}</code></td>
-                        <td>{{ $count }}</td>
-                        <td>
-                            @if(in_array($status, ['pending_payment', 'paid', 'completed']))
-                                <span class="badge bg-success">Yes</span>
-                            @else
-                                <span class="badge bg-secondary">No</span>
-                            @endif
-                        </td>
-                    </tr>
-                @endforeach
-                </tbody>
-            </table>
-        </div>
-    </div>
-
-    {{-- Validation Issues --}}
     @if(count($validationIssues) > 0)
-    <div class="card mb-4 border-danger">
-        <div class="card-header bg-danger text-white">
-            <h5 class="mb-0">Validation Issues ({{ count($validationIssues) }})</h5>
-        </div>
-        <div class="card-body">
-            @foreach($validationIssues as $issue)
-                <div class="alert alert-warning py-2">
-                    <strong>Fortune #{{ $issue['fortune_reading_id'] }}</strong>
-                    <ul class="mb-0 mt-1">
-                        @foreach($issue['issues'] as $i)
-                            <li>{{ $i }}</li>
-                        @endforeach
-                    </ul>
-                </div>
-            @endforeach
-        </div>
-    </div>
+        <x-royal.card title="พบปัญหาของข้อมูล" icon="fa-triangle-exclamation" :hint="count($validationIssues).' รายการ'">
+            <div class="space-y-3">
+                @foreach($validationIssues as $issue)
+                    <x-royal.alert tone="warning">
+                        <b>Fortune #{{ $issue['fortune_reading_id'] }}</b>
+                        <ul class="m-0 pl-5 list-disc">
+                            @foreach($issue['issues'] as $i)<li>{{ $i }}</li>@endforeach
+                        </ul>
+                    </x-royal.alert>
+                @endforeach
+            </div>
+        </x-royal.card>
     @endif
 
-    {{-- Active Devices --}}
-    <div class="card mb-4">
-        <div class="card-header bg-info text-white">
-            <h5 class="mb-0">Active Devices</h5>
-        </div>
-        <div class="card-body">
-            @if($devices->isEmpty())
-                <div class="alert alert-warning">No active devices found!</div>
+    <div class="grid grid-cols-1 xl:grid-cols-2 gap-4 md:gap-5 items-start">
+        <x-royal.card title="จำนวนตามสถานะ" icon="fa-chart-column" flush>
+            @if(empty($statusCounts))
+                <x-royal.empty title="ยังไม่มีข้อมูล" />
             @else
-                <table class="table table-sm table-bordered">
-                    <thead><tr><th>Device ID</th><th>Name</th><th>Last Active</th><th>FCM Token</th></tr></thead>
+                <div class="tr-table-wrap"><table class="tr-table">
+                    <thead><tr><th>สถานะ</th><th class="num">จำนวน</th><th>แสดงในแอป</th></tr></thead>
                     <tbody>
-                    @foreach($devices as $device)
+                        @foreach($statusCounts as $status => $count)
+                            <tr>
+                                <td data-label="สถานะ"><span class="tr-code">{{ $status }}</span></td>
+                                <td data-label="จำนวน" class="num">{{ number_format($count) }}</td>
+                                <td data-label="แสดงในแอป">@if(in_array($status, ['pending_payment', 'paid', 'completed']))<x-royal.status tone="success" icon="fa-check" label="แสดง" />@else<x-royal.status tone="neutral" icon="fa-minus" label="ไม่แสดง" />@endif</td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table></div>
+            @endif
+        </x-royal.card>
+
+        <x-royal.card title="อุปกรณ์ที่ใช้งาน" icon="fa-mobile-screen" flush>
+            @if($devices->isEmpty())
+                <x-royal.empty icon="fa-mobile-screen" title="ไม่พบอุปกรณ์ที่ใช้งาน" />
+            @else
+                <div class="tr-table-wrap"><table class="tr-table">
+                    <thead><tr><th>Device ID</th><th>ชื่อ</th><th>ใช้งานล่าสุด</th><th>FCM Token</th></tr></thead>
+                    <tbody>
+                        @foreach($devices as $device)
+                            <tr>
+                                <td data-label="Device ID"><span class="tr-code">{{ $device['device_id'] }}</span></td>
+                                <td data-label="ชื่อ">{{ $device['device_name'] }}</td>
+                                <td data-label="ใช้งานล่าสุด">{{ $device['last_active_at'] ?? 'ไม่เคย' }}</td>
+                                <td data-label="FCM Token">@if($device['has_fcm_token'])<x-royal.status tone="success" icon="fa-check" label="มี" />@else<x-royal.status tone="danger" icon="fa-xmark" label="ไม่มี" />@endif</td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table></div>
+            @endif
+        </x-royal.card>
+    </div>
+
+    <x-royal.card title="ข้อมูลที่ API จะส่งออก" icon="fa-code" :hint="count($transformed).' รายการ'">
+        @if(empty($transformed))
+            <x-royal.empty title="ไม่มีบิลดูดวงที่เข้าเงื่อนไข" />
+        @else
+            <div class="space-y-4">
+                @foreach($transformed as $idx => $order)
+                    <details class="rounded-xl border border-tr-border px-4 py-3">
+                        <summary class="cursor-pointer">#{{ $idx + 1 }} · ID <span class="tr-code">{{ $order['id'] }}</span> · <span class="tr-code">{{ $order['approval_status'] }}</span> · <b>{{ number_format($order['order_details_json']['amount'] ?? 0, 2) }} THB</b></summary>
+                        <div class="grid grid-cols-1 xl:grid-cols-2 gap-3 mt-3">
+                            <div class="min-w-0"><p class="tr-label">API Response JSON</p><pre class="m-0 p-3 rounded-lg bg-tr-sunken text-xs max-h-72 overflow-auto">{{ json_encode($order, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE) }}</pre></div>
+                            <div class="min-w-0"><p class="tr-label">Debug Info</p><pre class="m-0 p-3 rounded-lg bg-tr-sunken text-xs max-h-72 overflow-auto">{{ json_encode($order['_debug'] ?? [], JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE) }}</pre></div>
+                        </div>
+                    </details>
+                @endforeach
+            </div>
+        @endif
+    </x-royal.card>
+
+    <x-royal.card title="ข้อมูลดิบในฐานข้อมูล (20 ล่าสุด)" icon="fa-database" flush>
+        @if($fortuneReadings->isEmpty())
+            <x-royal.empty title="ยังไม่มีข้อมูล" />
+        @else
+            <div class="tr-table-wrap"><table class="tr-table">
+                <thead><tr><th>ID</th><th>Status</th><th>bill_reference</th><th class="num">bill_amount</th><th>fortune_type</th><th>customer</th><th>paid_at</th><th>created_at</th></tr></thead>
+                <tbody>
+                    @foreach($fortuneReadings as $r)
                         <tr>
-                            <td><code>{{ $device['device_id'] }}</code></td>
-                            <td>{{ $device['device_name'] }}</td>
-                            <td>{{ $device['last_active_at'] ?? 'Never' }}</td>
-                            <td>
-                                @if($device['has_fcm_token'])
-                                    <span class="badge bg-success">Yes</span>
-                                @else
-                                    <span class="badge bg-danger">No</span>
-                                @endif
-                            </td>
+                            <td data-label="ID" class="tr-num">{{ $r->id }}</td>
+                            <td data-label="Status"><span class="tr-code">{{ $r->conversation_status }}</span></td>
+                            <td data-label="bill_reference">{{ $r->bill_reference ?? 'NULL' }}</td>
+                            <td data-label="bill_amount" class="num">{{ $r->bill_amount ?? 'NULL' }}</td>
+                            <td data-label="fortune_type">{{ $r->fortune_type ?? 'NULL' }}</td>
+                            <td data-label="customer">{{ $r->customer_name ?? 'NULL' }}</td>
+                            <td data-label="paid_at">{{ $r->paid_at ?? 'NULL' }}</td>
+                            <td data-label="created_at">{{ $r->created_at }}</td>
                         </tr>
                     @endforeach
-                    </tbody>
-                </table>
-            @endif
-        </div>
-    </div>
-
-    {{-- Transformed Orders --}}
-    <div class="card mb-4">
-        <div class="card-header bg-dark text-white">
-            <h5 class="mb-0">Transformed Orders - {{ count($transformed) }} items</h5>
-        </div>
-        <div class="card-body">
-            @if(empty($transformed))
-                <div class="alert alert-info">No eligible fortune readings found</div>
-            @else
-                @foreach($transformed as $idx => $order)
-                    <div class="card mb-3">
-                        <div class="card-header py-2">
-                            <strong>#{{ $idx + 1 }}</strong> |
-                            ID: <code>{{ $order['id'] }}</code> |
-                            Status: <code>{{ $order['approval_status'] }}</code> |
-                            Amount: <strong>{{ number_format($order['order_details_json']['amount'] ?? 0, 2) }} THB</strong>
-                        </div>
-                        <div class="card-body py-2">
-                            <div class="row">
-                                <div class="col-md-6">
-                                    <h6>API Response JSON:</h6>
-                                    <pre class="bg-light p-2 small" style="max-height:300px;overflow-y:auto">{{ json_encode($order, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE) }}</pre>
-                                </div>
-                                <div class="col-md-6">
-                                    <h6>Debug Info:</h6>
-                                    <pre class="bg-light p-2 small" style="max-height:300px;overflow-y:auto">{{ json_encode($order['_debug'], JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE) }}</pre>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                @endforeach
-            @endif
-        </div>
-    </div>
-
-    {{-- Raw Fortune Readings --}}
-    <div class="card mb-4">
-        <div class="card-header bg-secondary text-white">
-            <h5 class="mb-0">Raw Fortune Readings (DB data)</h5>
-        </div>
-        <div class="card-body table-responsive">
-            <table class="table table-sm table-bordered table-striped small">
-                <thead>
-                    <tr>
-                        <th>ID</th><th>Status</th><th>bill_reference</th><th>bill_amount</th>
-                        <th>fortune_type</th><th>customer</th><th>paid_at</th><th>created_at</th>
-                    </tr>
-                </thead>
-                <tbody>
-                @foreach($fortuneReadings as $r)
-                    <tr>
-                        <td>{{ $r->id }}</td>
-                        <td><code>{{ $r->conversation_status }}</code></td>
-                        <td>{{ $r->bill_reference ?? 'NULL' }}</td>
-                        <td>{{ $r->bill_amount ?? 'NULL' }}</td>
-                        <td>{{ $r->fortune_type ?? 'NULL' }}</td>
-                        <td>{{ $r->customer_name ?? 'NULL' }}</td>
-                        <td>{{ $r->paid_at ?? 'NULL' }}</td>
-                        <td>{{ $r->created_at }}</td>
-                    </tr>
-                @endforeach
                 </tbody>
-            </table>
-        </div>
-    </div>
+            </table></div>
+        @endif
+    </x-royal.card>
 </div>
 @endsection

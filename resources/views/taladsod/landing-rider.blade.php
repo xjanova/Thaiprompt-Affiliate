@@ -5,16 +5,19 @@
  --}}
 @extends('layouts.frontend-v4')
 
-@section('title', 'สมัครไรเดอร์ รับงานส่งใกล้บ้าน · ตลาดสดไทยพร้อม')
-@section('meta_description', 'มาเป็นไรเดอร์ตลาดสดไทยพร้อม เลือกเวลาเอง รับงานส่งของสดและอาหารใกล้บ้าน ค่าส่งเข้ากระเป๋าทันทีที่ส่งสำเร็จ')
+@section('title', 'สมัครไรเดอร์ รับงานส่งใกล้บ้าน · ตลาดไทยพร้อม')
+@section('meta_description', 'มาเป็นไรเดอร์ตลาดไทยพร้อม เลือกเวลาเอง รับงานส่งของสดและอาหารใกล้บ้าน ค่าส่งเข้ากระเป๋าทันทีที่ส่งสำเร็จ')
 
 @php
     $ui = \App\Support\TaladsodWebUi::class;
-    $lrBase = (float) \App\Models\Setting::get('rider.base_fee', 30);
-    $lrPerKm = (float) \App\Models\Setting::get('rider.per_km_fee', 10);
-    $lrFreeKm = (float) \App\Models\Setting::get('rider.free_km', 2);
+    $lrBase = (float) \App\Models\Setting::get('rider.base_fee', \App\Services\DeliveryFeeCalculator::DEFAULTS['rider.base_fee']);
+    $lrPerKm = (float) \App\Models\Setting::get('rider.per_km_fee', \App\Services\DeliveryFeeCalculator::DEFAULTS['rider.per_km_fee']);
+    $lrFreeKm = (float) \App\Models\Setting::get('rider.free_km', \App\Services\DeliveryFeeCalculator::DEFAULTS['rider.free_km']);
     $lrShare = (float) \App\Models\Setting::get('rider.rider_share_percent', 80);
     $lrDeposit = filter_var(\App\Models\Setting::get('rider.require_deposit', false), FILTER_VALIDATE_BOOLEAN);
+    // 🛡️ เปิดผ่อนเงินประกันจากค่าวิ่ง → บอกยอดรวมบนหน้าสมัคร (2026-12-19)
+    $lrDepositCfg = $lrDeposit ? app(\App\Services\Rider\RiderDepositService::class)->config() : null;
+    $lrDepositInstall = $lrDepositCfg && $lrDepositCfg['enabled'] && $lrDepositCfg['target'] > 0;
     // ตัวอย่างคำนวณด้วยสูตรจริงของระบบ (DeliveryFeeCalculator) — อ่านไม่ได้ใช้สูตรประมาณ
     $lrExampleKm = 4;
     try {
@@ -65,7 +68,7 @@
                 <span class="ts-pill solid ts-tone-info" style="align-self:flex-start;"><i class="fas fa-motorcycle" aria-hidden="true"></i> รับสมัครไรเดอร์ทั่วประเทศ</span>
                 <h1 class="ts-hero-title">มาเป็นไรเดอร์<br>รับงานใกล้บ้าน รายได้เข้าทุกวัน</h1>
                 <p class="ts-hero-sub">ส่งของสดและอาหารจากร้านในชุมชน เลือกเวลาเอง ค่าส่งเข้ากระเป๋าทันทีที่ส่งสำเร็จ</p>
-                <div class="ts-row" style="margin-top:6px;">
+                <div data-tour="rider.landing.cta" class="ts-row" style="margin-top:6px;">
                     <a href="{{ $lrCtaUrl }}" class="ts-btn3d ts-tone-info lg"><i class="fas fa-id-card" aria-hidden="true"></i> {{ $lrCtaLabel }}</a>
                     <a href="#lr-earn" class="ts-btn3d soft lg"><i class="fas fa-calculator" aria-hidden="true"></i> ดูรายได้</a>
                 </div>
@@ -86,7 +89,7 @@
 
         <section id="lr-earn" class="sf-section" aria-labelledby="lr-earn-h" style="scroll-margin-top:90px;">
             <div class="ts-grid" style="--ts-min:300px; align-items:start;">
-                <div class="tp-card ts-stack">
+                <div data-tour="rider.landing.earn" class="tp-card ts-stack">
                     <h2 id="lr-earn-h" class="ts-h2"><i class="fas fa-sack-dollar" style="color:var(--accent2);" aria-hidden="true"></i> รายได้ต่องาน</h2>
                     <div class="ts-kv"><span>ค่าส่งเริ่มต้น</span><b>฿{{ $ui::money($lrBase) }}{{ $lrFreeKm > 0 ? ' (รวม '.rtrim(rtrim(number_format($lrFreeKm, 1), '0'), '.').' กม. แรก)' : '' }}</b></div>
                     <div class="ts-kv"><span>กิโลเมตรถัดไป</span><b>฿{{ $ui::money($lrPerKm) }} / กม.</b></div>
@@ -97,7 +100,7 @@
                     </div>
                     <p class="ts-help">งานเก็บเงินปลายทาง: ต้องมียอดในกระเป๋าพอสำหรับค่าสินค้าที่เก็บแทนร้าน ระบบหักคืนอัตโนมัติเมื่อส่งสำเร็จ</p>
                 </div>
-                <div class="tp-card ts-stack">
+                <div data-tour="rider.landing.needs" class="tp-card ts-stack">
                     <h2 class="ts-h2"><i class="fas fa-list-check" style="color:var(--accent2);" aria-hidden="true"></i> สิ่งที่ต้องมี</h2>
                     <ul style="list-style:none; margin:0; padding:0;" class="ts-stack">
                         @foreach($lrNeeds as $need)
@@ -105,7 +108,11 @@
                         @endforeach
                     </ul>
                     <div class="sf-note {{ $lrDeposit ? 'sf-note-warn' : 'sf-note-ok' }}">
-                        {{ $lrDeposit ? 'มีค่าประกันงานแรกเข้า (ขอคืนได้เมื่อหยุดทำงาน) — ทีมงานแจ้งยอดหลังอนุมัติ' : 'ไม่มีค่าสมัคร ไม่มีค่าประกันงาน สมัครฟรี' }}
+                        @if ($lrDepositInstall)
+                            มีเงินประกันไรเดอร์ ฿{{ $ui::money($lrDepositCfg['target']) }} — ไม่ต้องจ่ายก้อนก่อน เลือกยอดให้หักจากค่าวิ่งทีละบิลเองได้จนครบ · คืนเงินประกันเมื่อหยุดทำงาน เฉพาะคนที่สะสมครบยอดแล้ว
+                        @else
+                            {{ $lrDeposit ? 'มีค่าประกันงานแรกเข้า (คืนให้เมื่อหยุดทำงาน หลังวางครบยอดแล้ว) — ทีมงานแจ้งยอดหลังอนุมัติ' : 'ไม่มีค่าสมัคร ไม่มีค่าประกันงาน สมัครฟรี' }}
+                        @endif
                     </div>
                 </div>
             </div>
@@ -114,7 +121,7 @@
         <section class="sf-section" aria-labelledby="lr-steps-h">
             <div class="sf-section-h"><h2 id="lr-steps-h" class="sf-title">เริ่มรับงานใน 4 ขั้นตอน</h2></div>
             <div class="tp-card">
-                <ol class="sf-tl">
+                <ol data-tour="rider.landing.steps" class="sf-tl">
                     @foreach($lrSteps as $i => $step)
                         <li class="sf-tl-item">
                             <span class="sf-tl-dot ts-num">{{ $i + 1 }}</span>

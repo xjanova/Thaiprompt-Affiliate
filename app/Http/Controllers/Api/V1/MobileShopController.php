@@ -7,10 +7,14 @@ use App\Http\Controllers\Controller;
 use App\Models\Product;
 use App\Models\ProductCategory;
 use App\Models\ProductReview;
+use App\Models\StoreFollower;
+use App\Models\StoreLayoutSetting;
 use App\Models\VendorStore;
 use App\Services\Shop\ShopCartService;
 use App\Services\Shop\ShopCheckoutService;
 use App\Services\Shop\ShopPresenter;
+use App\Services\Shop\StorefrontService;
+use App\Support\Shop\CategoryIcons;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -95,6 +99,9 @@ class MobileShopController extends Controller
                 'slug' => (string) $c->slug,
                 'icon' => $c->icon,
                 'image' => ShopPresenter::imageUrl($c->image_url),
+                // ไอคอนทอง 3D ชุดเดียวกับเว็บหลัก (ภาพจาก ChatGPT)
+                'icon_key' => CategoryIcons::key($c->slug, $c->name),
+                'icon_image' => CategoryIcons::forCategory($c, CategoryIcons::MAIN_SITE_SET),
                 'parent_id' => $c->parent_id ? (int) $c->parent_id : null,
                 'products_count' => (int) $c->products_count,
             ])
@@ -142,7 +149,10 @@ class MobileShopController extends Controller
             'weight' => $product->weight !== null ? (float) $product->weight : null,
             'reviews' => $reviews,
             'store_detail' => $store ? ShopPresenter::store($store) : null,
+            // แอปรุ่นเก่า: สินค้าที่มีตัวเลือกได้ "กรุณาเลือกตัวเลือกสินค้า" (ซื้อในแอปไม่ได้จนกว่าจะอัปเดต)
             'purchase_block_reason' => $product->purchaseBlockReason(),
+            // 🎨 ตัวเลือกสินค้า (สี/ขนาด) — null = ไม่มีตัวเลือก · ใส่ตะกร้าด้วย variants[].id
+            'options' => app(\App\Services\Seller\ProductVariantService::class)->buyerPayload($product),
         ];
 
         return response()->json(['success' => true, 'data' => $data]);
@@ -171,6 +181,41 @@ class MobileShopController extends Controller
     }
 
     /**
+     * GET /api/v1/mobile/stores?search=&page=&per_page= — ร้านทั้งหมดที่เปิดอยู่
+     *
+     * ร้านที่เพิ่งเปิด (ยังไม่ยืนยัน/ไม่ได้ถูกแนะนำ) ต้องหาเจอได้ — เรียงร้านที่มีสินค้าขายก่อน แล้วตามเรตติ้ง
+     * ร้านที่ยังไม่มีสินค้าเผยแพร่ไม่แสดง (กดเข้าไปแล้วว่างเปล่า)
+     */
+    public function allStores(Request $request): JsonResponse
+    {
+        $perPage = min(50, max(1, (int) $request->input('per_page', 20)));
+        $search = is_string($request->input('search')) ? trim(mb_substr($request->input('search'), 0, 100)) : '';
+
+        $query = $this->storeQuery()->whereHas('products', fn ($q) => $q->publicVisible());
+
+        if ($search !== '') {
+            $like = '%'.addcslashes($search, '%_\\').'%';
+            $query->where(fn (Builder $q) => $q->where('store_name', 'like', $like)
+                ->orWhere('store_description', 'like', $like));
+        }
+
+        $page = $query->orderByDesc('is_verified')
+            ->orderByDesc('rating_average')
+            ->orderByDesc('id')
+            ->paginate($perPage);
+
+        return response()->json([
+            'success' => true,
+            'data' => collect($page->items())->map(fn (VendorStore $s) => $this->storeListItem($s, (bool) $s->is_verified))->values(),
+            'meta' => [
+                'current_page' => $page->currentPage(),
+                'last_page' => $page->lastPage(),
+                'total' => $page->total(),
+            ],
+        ]);
+    }
+
+    /**
      * GET /api/v1/mobile/stores/featured — ร้านแนะนำที่แอดมินเลือก
      */
     public function featuredStores(): JsonResponse
@@ -191,16 +236,78 @@ class MobileShopController extends Controller
     /**
      * GET /api/v1/mobile/stores/{storeId}
      */
-    public function store(string $storeId): JsonResponse
+    public function store(Request $request, string $storeId): JsonResponse
     {
         $store = $this->storeQuery()->find((int) $storeId);
         if (! $store) {
             return ShopException::make(ShopException::STORE_NOT_FOUND, 'ไม่พบร้านค้า', 404)->toJsonResponse();
         }
 
+        // 🎨 (2026-12-19) storefront = เทมเพลต/ลำดับส่วน/แบนเนอร์/คูปอง/สินค้าแนะนำ/รีวิว ชุดเดียวกับหน้าร้านเว็บ
+        //   คีย์เพิ่มต่อท้าย — แอปรุ่นเก่าไม่อ่านก็ไม่พัง · หน้าร้านต้องเปิดได้แม้ส่วนนี้พัง
+        $data = ShopPresenter::store($store, $store->public_products_count ?? null);
+        try {
+            $data['storefront'] = app(StorefrontService::class)->appPayload(
+                $store,
+                StoreLayoutSetting::getOrCreateForUser((int) $store->user_id),
+                $request->user()?->id
+            );
+        } catch (\Throwable $e) {
+            Log::warning('mobile store storefront payload failed', ['store_id' => $store->id, 'error' => $e->getMessage()]);
+            $data['storefront'] = null;
+        }
+        // 🏅 ของแต่งเกียรติยศของเจ้าของร้าน (หัวร้าน) — null = ไม่มี
+        $data['owner_cosmetics'] = app(\App\Services\Gifts\CosmeticService::class)->forUser((int) $store->user_id);
+
         return response()->json([
             'success' => true,
-            'data' => ShopPresenter::store($store, $store->public_products_count ?? null),
+            'data' => $data,
+        ]);
+    }
+
+    /**
+     * POST /api/v1/mobile/stores/{storeId}/follow  { following: true|false }
+     *
+     * 🎨 (2026-12-19) ปุ่ม "ติดตาม" บนหน้าร้านในแอป — ระบุสถานะที่ต้องการ (ไม่ใช่สลับ) จึงกดซ้ำ/ยิงซ้ำได้ปลอดภัย
+     *   ติดตามร้านตัวเองไม่ได้ · นับผู้ติดตามใหม่จากตารางจริงทุกครั้ง
+     */
+    public function followStore(Request $request, string $storeId): JsonResponse
+    {
+        $store = $this->storeQuery()->find((int) $storeId);
+        if (! $store) {
+            return ShopException::make(ShopException::STORE_NOT_FOUND, 'ไม่พบร้านค้า', 404)->toJsonResponse();
+        }
+
+        $validator = Validator::make($request->all(), ['following' => 'required|boolean'], [
+            'following.*' => 'ข้อมูลการติดตามไม่ถูกต้อง',
+        ]);
+        if ($validator->fails()) {
+            return response()->json(['success' => false, 'message' => $validator->errors()->first(), 'errors' => $validator->errors()], 422);
+        }
+
+        $userId = (int) $request->user()->id;
+        if ((int) $store->user_id === $userId) {
+            return response()->json(['success' => false, 'error_code' => 'CANNOT_FOLLOW_OWN_STORE', 'message' => 'ติดตามร้านของตัวเองไม่ได้'], 422);
+        }
+
+        $want = $request->boolean('following');
+        if ($want) {
+            // createOrFirst: ยิงซ้อนพร้อมกันชน unique key ก็ไม่พัง
+            StoreFollower::createOrFirst(
+                ['user_id' => $userId, 'store_id' => $store->id],
+                ['notify_new_products' => true, 'notify_promotions' => true, 'notify_live' => false]
+            );
+        } else {
+            StoreFollower::where('user_id', $userId)->where('store_id', $store->id)->delete();
+        }
+
+        $count = StoreFollower::where('store_id', $store->id)->count();
+        VendorStore::whereKey($store->id)->update(['followers_count' => $count]);
+
+        return response()->json([
+            'success' => true,
+            'data' => ['following' => $want, 'follower_count' => $count],
+            'message' => $want ? 'ติดตามร้านแล้ว' : 'เลิกติดตามร้านแล้ว',
         ]);
     }
 
@@ -222,6 +329,11 @@ class MobileShopController extends Controller
             });
 
         $this->applySearch($query, $request->input('search'));
+        // 🎨 (2026-12-19) แตะหมวดหมู่บนหน้าร้านในแอป → กรองสินค้าในร้านตามหมวด
+        $categoryId = (int) $request->input('category_id');
+        if ($categoryId > 0) {
+            $query->where('category_id', $categoryId);
+        }
         $this->applySort($query, $request);
 
         $products = $query->paginate($this->perPage($request), ['*'], 'page', max(1, (int) $request->input('page', 1)));
@@ -313,7 +425,7 @@ class MobileShopController extends Controller
     // =====================================================
 
     /**
-     * GET /api/v1/cart?address_id=&delivery_method=parcel|rider&coupon_code=
+     * GET /api/v1/cart?address_id=&delivery_method=parcel|rider|pickup&coupon_code=
      */
     public function cart(Request $request): JsonResponse
     {
@@ -407,7 +519,7 @@ class MobileShopController extends Controller
         $validator = Validator::make($request->all(), [
             'code' => 'required|string|max:50',
             'address_id' => 'nullable|integer',
-            'delivery_method' => 'nullable|in:parcel,rider',
+            'delivery_method' => 'nullable|in:parcel,rider,pickup',
         ], [
             'code.required' => 'กรุณาใส่โค้ดส่วนลด',
             'code.max' => 'โค้ดส่วนลดยาวเกินไป',
@@ -443,7 +555,8 @@ class MobileShopController extends Controller
 
     /**
      * POST /api/v1/cart/checkout
-     * body: {address_id, payment_method: wallet|promptpay|cod, delivery_method?: parcel|rider, coupon_code?, note?}
+     * body: {address_id, payment_method: wallet|promptpay|tpix, delivery_method?: parcel|rider|pickup, coupon_code?, note?}
+     *       (🚫 cod ถูกปฏิเสธ COD_NOT_AVAILABLE ตั้งแต่ 2026-12-17 — ต้องเติมเงินเข้ากระเป๋าก่อน)
      * header (ไม่บังคับ): Idempotency-Key
      */
     public function checkout(Request $request): JsonResponse
@@ -452,12 +565,14 @@ class MobileShopController extends Controller
             'address_id' => 'nullable|integer|min:1',
             'shipping_address_id' => 'nullable|integer|min:1',
             'payment_method' => 'required|string|max:30',
-            'delivery_method' => 'nullable|in:parcel,rider',
+            'delivery_method' => 'nullable|in:parcel,rider,pickup',
             'coupon_code' => 'nullable|string|max:50',
             'promo_code' => 'nullable|string|max:50',
             'note' => 'nullable|string|max:500',
             'preferred_rider_id' => 'nullable|integer|min:1', // ไรเดอร์รอบ 2: ล็อกเรียกไรเดอร์คนโปรด
+            'expected_total' => 'nullable|numeric|min:0|max:99999999', // ยอดที่ผู้ซื้อเห็นตอนกดยืนยัน (เกิน = 409 PRICE_CHANGED)
         ], [
+            'expected_total.numeric' => 'ยอดชำระไม่ถูกต้อง',
             'preferred_rider_id.integer' => 'ไรเดอร์ที่เลือกไม่ถูกต้อง',
             'preferred_rider_id.min' => 'ไรเดอร์ที่เลือกไม่ถูกต้อง',
             'payment_method.required' => 'กรุณาเลือกวิธีชำระเงิน',
@@ -479,6 +594,7 @@ class MobileShopController extends Controller
                 'coupon_code' => $request->input('coupon_code') ?? $request->input('promo_code'),
                 'note' => $request->input('note'),
                 'preferred_rider_id' => $request->input('preferred_rider_id'),
+                'expected_total' => $request->input('expected_total'),
                 'client_app_build' => \App\Support\Rider\ClientAppBuild::fromRequest($request), // ไรเดอร์รอบ 2: build แอปที่สั่ง
             ], $request->header('Idempotency-Key'));
 
@@ -550,6 +666,7 @@ class MobileShopController extends Controller
             'isOfficial' => $official,
             'isFeatured' => (bool) $store->is_featured_home,
             'productCount' => (int) ($store->public_products_count ?? 0),
+            'is_open' => $store->orderBlockReason() === null,
             'rider_delivery' => $store->canUseRiderDelivery(),
         ];
     }
@@ -565,7 +682,9 @@ class MobileShopController extends Controller
         $query->where(function (Builder $q) use ($like) {
             $q->where('name', 'like', $like)
                 ->orWhere('short_description', 'like', $like)
-                ->orWhere('brand', 'like', $like);
+                ->orWhere('brand', 'like', $like)
+                // ค้นด้วยชื่อร้านก็เจอสินค้าของร้านนั้น
+                ->orWhereHas('store', fn (Builder $s) => $s->where('store_name', 'like', $like));
         });
     }
 

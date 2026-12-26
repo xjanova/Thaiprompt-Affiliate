@@ -64,7 +64,7 @@
                 {{-- MLM & Affiliate --}}
                 <div class="bg-gradient-to-br from-orange-500/20 to-red-500/20 backdrop-blur-sm rounded-xl p-4 border border-orange-500/30 hover:scale-105 transition-transform">
                     <i class="fas fa-network-wired text-orange-400 text-2xl mb-2"></i>
-                    <div class="text-white font-bold text-sm">MLM System</div>
+                    <div class="text-white font-bold text-sm">Network System</div>
                     <div class="text-white/60 text-xs">Unilevel & Binary</div>
                 </div>
 
@@ -126,26 +126,14 @@
                     <div class="text-white/60 text-xs">ท่องเที่ยว</div>
                 </div>
 
-                {{-- Food & Supply Chain --}}
-                <div class="bg-gradient-to-br from-lime-500/20 to-green-500/20 backdrop-blur-sm rounded-xl p-4 border border-lime-500/30 hover:scale-105 transition-transform">
-                    <i class="fas fa-utensils text-lime-400 text-2xl mb-2"></i>
-                    <div class="text-white font-bold text-sm">Food Passport</div>
-                    <div class="text-white/60 text-xs">Traceability</div>
-                </div>
-
+                {{-- Supply Chain --}}
                 <div class="bg-gradient-to-br from-emerald-500/20 to-teal-500/20 backdrop-blur-sm rounded-xl p-4 border border-emerald-500/30 hover:scale-105 transition-transform">
                     <i class="fas fa-truck text-emerald-400 text-2xl mb-2"></i>
                     <div class="text-white font-bold text-sm">Supply Chain</div>
                     <div class="text-white/60 text-xs">Logistics</div>
                 </div>
 
-                {{-- Software & POS --}}
-                <div class="bg-gradient-to-br from-violet-500/20 to-purple-500/20 backdrop-blur-sm rounded-xl p-4 border border-violet-500/30 hover:scale-105 transition-transform">
-                    <i class="fas fa-code text-violet-400 text-2xl mb-2"></i>
-                    <div class="text-white font-bold text-sm">Software Sales</div>
-                    <div class="text-white/60 text-xs">License System</div>
-                </div>
-
+                {{-- POS --}}
                 <div class="bg-gradient-to-br from-fuchsia-500/20 to-pink-500/20 backdrop-blur-sm rounded-xl p-4 border border-fuchsia-500/30 hover:scale-105 transition-transform">
                     <i class="fas fa-cash-register text-fuchsia-400 text-2xl mb-2"></i>
                     <div class="text-white font-bold text-sm">POS System</div>
@@ -479,7 +467,7 @@
                             </div>
                             <div class="bg-white/10 rounded-lg p-3 text-center">
                                 <div class="text-xl mb-1">📊</div>
-                                <div class="text-white text-xs font-bold">MLM API</div>
+                                <div class="text-white text-xs font-bold">Network API</div>
                             </div>
                         </div>
                     </div>
@@ -545,7 +533,7 @@
                                 <span class="text-green-400">✓</span> จัดการสมาชิก
                             </div>
                             <div class="flex items-center gap-2 text-white/80 text-sm">
-                                <span class="text-green-400">✓</span> ตั้งค่า MLM
+                                <span class="text-green-400">✓</span> ตั้งค่าสายงาน
                             </div>
                             <div class="flex items-center gap-2 text-white/80 text-sm">
                                 <span class="text-green-400">✓</span> อนุมัติถอนเงิน

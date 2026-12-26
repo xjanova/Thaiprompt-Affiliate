@@ -45,6 +45,7 @@ import {
   type UpdateStage,
 } from '@/services/appUpdate';
 import { FONT, radii, spacing, typography, useTheme } from '@/theme';
+import { IS_PLAY_BUILD, openPlayStoreListing } from '@/config/distribution';
 
 const SHEET_RADIUS = 26;
 const GAUGE_SIZE = 240;
@@ -596,7 +597,25 @@ export default function AppUpdateScreen() {
             </Card3D>
           )}
 
-          {stage === 'unsupported' && (
+          {stage === 'unsupported' && IS_PLAY_BUILD && (
+            <Card3D padding={spacing.lg} radius={radii.xl}>
+              <Text style={[typography.h3, { color: colors.textStrong }]}>อัปเดตผ่าน Google Play</Text>
+              <Text style={[typography.bodySm, styles.playHint, { color: colors.textMuted }]}>
+                แอปที่ติดตั้งจาก Google Play อัปเดตได้ที่หน้าแอปใน Play Store · เวอร์ชันที่ติดตั้ง {installedVersion}
+              </Text>
+              <Button3D
+                title="เปิด Play Store"
+                icon="arrow-square-out"
+                onPress={() => {
+                  openPlayStoreListing().catch(() => {});
+                }}
+                fullWidth
+                style={styles.playButton}
+              />
+            </Card3D>
+          )}
+
+          {stage === 'unsupported' && !IS_PLAY_BUILD && (
             <Card3D padding={spacing.lg} radius={radii.xl}>
               <Text style={[typography.body, { color: colors.text }]}>
                 การอัปเดตภายในแอปใช้ได้บน Android เท่านั้น
@@ -616,6 +635,12 @@ export default function AppUpdateScreen() {
 const styles = StyleSheet.create({
   root: {
     flex: 1,
+  },
+  playHint: {
+    marginTop: spacing.xs,
+  },
+  playButton: {
+    marginTop: spacing.md,
   },
   flex: {
     flex: 1,

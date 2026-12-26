@@ -1,9 +1,13 @@
 /**
- * FmOrderCard — การ์ดออเดอร์ตลาดสดฝั่งร้าน (รายการ + ตัวเลือก + หมายเหตุ + ปุ่มตามสถานะ)
+ * FmOrderCard — การ์ดออเดอร์ตลาดไทยพร้อมฝั่งร้าน (รายการ + ตัวเลือก + หมายเหตุ + ปุ่มตามสถานะ)
  *
  * - แถบสีด้านซ้ายบอกสถานะ (ใหม่ = ส้ม, กำลังทำ = ทอง/ฟ้า, พร้อม = เขียว, ยกเลิก = แดง) + ป้ายสถานะพร้อมไอคอน
  * - ปุ่มแสดงตาม allowed_actions ที่ server ส่งมาเท่านั้น — ขั้นถัดไปเป็นปุ่มทองใหญ่ ยกเลิกเป็นปุ่มรองเล็ก
  * - onAction คืน Promise → ปุ่มหมุนโหลดและกันกดซ้ำให้เอง
+ * - เรียกไรเดอร์ใหม่ (2026-12-18): พร้อมส่งแต่ไม่มีงานไรเดอร์ที่ดำเนินอยู่ (can_call_rider) → ข้อความ + ปุ่ม call_rider
+ * - กดรับพร้อมบอกเวลา (2026-12-25): ปุ่มใหญ่ 10/15/20 นาทีแทนปุ่มรับ · กำลังทำ = นับถอยหลัง + ขอเวลาเพิ่ม + เรียกไรเดอร์ก่อน (PrepTime)
+ * - กดตอนเน็ตหลุด (2026-12-25): แทนปุ่มด้วย "รอเน็ตกลับมา แล้วแอปส่งให้เอง" (services/actionQueue)
+ * - สแกนรับของที่ร้าน (2026-12-17): ไรเดอร์รับงานแล้วยังไม่ได้รับของ → การ์ด "ให้ไรเดอร์สแกนรับของ" (RiderPickupQrCard)
  */
 
 import React from 'react';
@@ -14,62 +18,85 @@ import { Button3D, Card3D, Icon, Pill, PriceText, formatBaht, type IconName } fr
 import { callPhone, openHttpsLink } from '@/components/shop';
 import { fmImageUrl, type FmSellerAction, type FmSellerOrder } from '@/services/api/taladsodSellerApi';
 import { useTheme, radii, spacing, toneColors, typography } from '@/theme';
+import { TrainingBadgeSeal } from '@/components/badges/TrustSeals';
+import { riderEtaText } from '@/components/rider/riderEtaText';
+import { dropQueued, useQueuedAction } from '@/services/actionQueue';
+import type { OrderCase } from '@/services/api/orderCasesApi';
+import { OrderCaseLink } from './OrderCaseKit';
+import { PREP_EXTEND_MINUTES, PrepStatus, PrepTimePicker, QueuedNotice } from './PrepTime';
+import type { FmActionInput } from './useFmOrderActions';
+import { PICKUP_QR_JOB_STATUSES, RiderPickupQrCard } from './RiderPickupQrCard';
 import {
   FM_STATUS_ICON,
   FM_STATUS_LABEL,
   FM_STATUS_TONE,
   fmActionLook,
+  fmRiderStatusText,
   sortFmActions,
   timeAgoTh,
 } from './fmHelpers';
 
 export interface FmOrderCardProps {
   order: FmSellerOrder;
-  onAction: (order: FmSellerOrder, action: FmSellerAction) => unknown;
+  onAction: (order: FmSellerOrder, action: FmSellerAction, input?: FmActionInput) => unknown;
   /** ไฮไลต์ (มาจากแจ้งเตือน) */
   highlighted?: boolean;
   /** เวลาปัจจุบัน (ให้หน้าจอส่งมาเพื่อไม่ให้ทุกการ์ดตั้งนาฬิกาเอง) */
   now?: number;
+  /** ไรเดอร์สแกนรับของสำเร็จ → หน้าจอโหลดรายการใหม่ */
+  onRiderPickedUp?: () => void;
+  /** เรื่องที่แอดมินตรวจของออเดอร์นี้ (ไม่มี = ไม่แสดงลิงก์) */
+  orderCase?: OrderCase | null;
 }
 
-const RIDER_STATUS_TEXT: Record<string, string> = {
-  pending: 'กำลังหาไรเดอร์',
-  accepted: 'ไรเดอร์รับงานแล้ว',
-  picking_up: 'ไรเดอร์กำลังมารับของ',
-  picked_up: 'ไรเดอร์รับของแล้ว',
-  delivering: 'ไรเดอร์กำลังไปส่ง',
-  delivered: 'ไรเดอร์ส่งถึงแล้ว',
-  completed: 'ส่งสำเร็จ',
-  failed: 'ส่งไม่สำเร็จ',
-  cancelled: 'งานไรเดอร์ถูกยกเลิก',
-};
-
-/** แถวข้อมูลเล็ก: ไอคอนเส้น + ข้อความ (+ ปุ่มด้านขวา) · lines = 0 → ไม่จำกัดบรรทัด */
-const MetaRow: React.FC<{ icon: IconName; color: string; children: React.ReactNode; right?: React.ReactNode; lines?: number }> = ({
-  icon,
-  color,
-  children,
-  right,
-  lines = 1,
-}) => (
+/** แถวข้อมูลเล็ก: ไอคอนเส้น + ข้อความ (+ ตราต่อท้ายข้อความ) (+ ปุ่มด้านขวา) · lines = 0 → ไม่จำกัดบรรทัด */
+const MetaRow: React.FC<{
+  icon: IconName;
+  color: string;
+  children: React.ReactNode;
+  right?: React.ReactNode;
+  lines?: number;
+  badge?: React.ReactNode;
+}> = ({ icon, color, children, right, lines = 1, badge }) => (
   <View style={styles.metaRow}>
     <Icon name={icon} size={16} color={color} style={styles.metaIcon} />
-    <Text style={[typography.bodySm, styles.flex, { color }]} numberOfLines={lines > 0 ? lines : undefined}>
-      {children}
-    </Text>
+    {badge ? (
+      <View style={[styles.flex, styles.badgeRow]}>
+        <Text style={[typography.bodySm, styles.shrink, { color }]} numberOfLines={lines > 0 ? lines : undefined}>
+          {children}
+        </Text>
+        {badge}
+      </View>
+    ) : (
+      <Text style={[typography.bodySm, styles.flex, { color }]} numberOfLines={lines > 0 ? lines : undefined}>
+        {children}
+      </Text>
+    )}
     {right}
   </View>
 );
 
-export const FmOrderCard: React.FC<FmOrderCardProps> = ({ order, onAction, highlighted = false, now }) => {
+export const FmOrderCard: React.FC<FmOrderCardProps> = ({
+  order,
+  onAction,
+  highlighted = false,
+  now,
+  onRiderPickedUp,
+  orderCase,
+}) => {
   const { colors } = useTheme();
   const status = order.order_status;
   const tone = FM_STATUS_TONE[status] || 'neutral';
   const t = toneColors(tone, colors);
   const actions = sortFmActions(order.allowed_actions);
-  const primary = actions.filter((a) => a !== 'cancel');
-  const canCancel = actions.includes('cancel');
+  // ปุ่มที่กดไว้ตอนเน็ตหลุดยังรอส่ง → ซ่อนปุ่มสถานะ (กดซ้อนจะเรียงผิดขั้น)
+  const queued = useQueuedAction('fm_order', order.id);
+  // รอรับ หรือรับไปแล้วแบบไม่บอกเวลา (เว็บ/LINE) → ให้กดเลือกเวลาทำแทนปุ่มเดิม
+  const askPrep = order.supports_prep_time && (actions.includes('accept') || (actions.includes('prepare') && !order.prep_due_at));
+  const primary = queued ? [] : actions.filter((a) => a !== 'cancel' && !(askPrep && (a === 'accept' || a === 'prepare')));
+  const canCancel = !queued && actions.includes('cancel');
   const isCod = order.payment_method === 'cod';
+  const riderEta = riderEtaText(order.rider_job, 'shop');
 
   return (
     <Card3D
@@ -173,6 +200,11 @@ export const FmOrderCard: React.FC<FmOrderCardProps> = ({ order, onAction, highl
               <MetaRow
                 icon="user"
                 color={colors.text}
+                badge={
+                  order.buyer.training_badge ? (
+                    <TrainingBadgeSeal value={order.buyer.training_badge} role="buyer" size={15} compact />
+                  ) : undefined
+                }
                 right={
                   order.buyer.phone ? (
                     <Button3D
@@ -202,29 +234,39 @@ export const FmOrderCard: React.FC<FmOrderCardProps> = ({ order, onAction, highl
               <MetaRow
                 icon="moped"
                 color={colors.info}
-                right={
-                  order.rider_job.rider_phone ? (
-                    <Button3D
-                      title="โทรหาไรเดอร์"
-                      icon="phone"
-                      size="sm"
-                      variant="secondary"
-                      onPress={() => callPhone(order.rider_job?.rider_phone)}
-                    />
-                  ) : order.rider_job.tracking_url ? (
-                    <Button3D
-                      title="ติดตาม"
-                      icon="map-trifold"
-                      size="sm"
-                      variant="secondary"
-                      onPress={() => openHttpsLink(order.rider_job?.tracking_url, 'ติดตามไรเดอร์')}
-                    />
-                  ) : null
-                }
               >
-                {RIDER_STATUS_TEXT[order.rider_job.status] || order.rider_job.status}
+                {fmRiderStatusText(order.rider_job.status, order.rider_job.status_label)}
                 {order.rider_job.rider_name ? ` · ${order.rider_job.rider_name}` : ''}
               </MetaRow>
+            )}
+            {/* ถึงร้าน/ถึงลูกค้าในกี่นาที — ตำแหน่งเก่าหรือ server รุ่นเก่า = ไม่แสดง */}
+            {!!riderEta && (
+              <MetaRow icon="clock" color={colors.success}>
+                {riderEta}
+              </MetaRow>
+            )}
+            {/* โทร + ติดตาม แสดงคู่กัน (เดิมปุ่มติดตามหายไปพอดีตอนไรเดอร์กำลังมา) */}
+            {!!order.rider_job && (!!order.rider_job.rider_phone || !!order.rider_job.tracking_url) && (
+              <View style={styles.riderButtons}>
+                {!!order.rider_job.tracking_url && (
+                  <Button3D
+                    title="ติดตาม"
+                    icon="map-trifold"
+                    size="sm"
+                    variant="secondary"
+                    onPress={() => openHttpsLink(order.rider_job?.tracking_url, 'ติดตามไรเดอร์')}
+                  />
+                )}
+                {!!order.rider_job.rider_phone && (
+                  <Button3D
+                    title="โทรหาไรเดอร์"
+                    icon="phone"
+                    size="sm"
+                    variant="secondary"
+                    onPress={() => callPhone(order.rider_job?.rider_phone)}
+                  />
+                )}
+              </View>
             )}
             {status === 'cancelled' && !!order.cancel_reason && (
               <MetaRow icon="x-circle" color={colors.danger} lines={0}>
@@ -232,6 +274,19 @@ export const FmOrderCard: React.FC<FmOrderCardProps> = ({ order, onAction, highl
               </MetaRow>
             )}
           </View>
+        )}
+
+        <OrderCaseLink item={orderCase} style={styles.caseLink} />
+
+        {/* ---------- ให้ไรเดอร์สแกนรับของ (ไรเดอร์รับงานแล้ว ยังไม่ได้รับของ) ---------- */}
+        {order.delivery_type === 'rider' && !!order.rider_job && PICKUP_QR_JOB_STATUSES.includes(order.rider_job.status) && (
+          <RiderPickupQrCard
+            source="fresh-market"
+            orderId={order.id}
+            jobStatus={order.rider_job.status}
+            onPickedUp={onRiderPickedUp}
+            style={styles.pickupQr}
+          />
         )}
 
         {/* ---------- ยอด ---------- */}
@@ -244,10 +299,46 @@ export const FmOrderCard: React.FC<FmOrderCardProps> = ({ order, onAction, highl
             <PriceText amount={order.grand_total || order.total_amount} size="lg" tone="strong" />
           </View>
           <View style={styles.right}>
-            <Text style={[typography.caption, { color: colors.textMuted }]}>ร้านได้รับ</Text>
-            <PriceText amount={order.seller_earning} size="md" tone="success" />
+            <Text style={[typography.caption, { color: colors.textMuted }]}>
+              {order.seller_net_final ? 'ร้านได้รับ' : 'ร้านจะได้รับ'}
+            </Text>
+            <PriceText amount={order.seller_net} size="md" tone="success" />
+            {order.rider_bonus_amount + order.delivery_subsidy_amount > 0 && (
+              <Text style={[typography.micro, { color: colors.textMuted }]}>
+                หักค่าไรเดอร์ที่ร้านออก {formatBaht(order.rider_bonus_amount + order.delivery_subsidy_amount)} แล้ว
+              </Text>
+            )}
           </View>
         </View>
+
+        {/* 💛 (2026-12-20) ลูกค้าล็อกไรเดอร์คนโปรด — ล็อกยังมีผล + ไรเดอร์ว่าง = ร้านเลือกคนอื่นไม่ได้ (server ตัดสิน) */}
+        {!!order.customer_rider_lock && order.delivery_type === 'rider' && (
+          <MetaRow icon="heart" color={order.customer_rider_lock.pick_disabled ? colors.warning : colors.textMuted} lines={0}>
+            {`ลูกค้าเลือกไรเดอร์ ${order.customer_rider_lock.rider.display_name} · ${order.customer_rider_lock.status_label}${
+              order.customer_rider_lock.pick_disabled ? ' — ร้านเลือกไรเดอร์คนอื่นไม่ได้' : ''
+            }`}
+          </MetaRow>
+        )}
+
+        {/* ---------- เวลาทำ ---------- */}
+        <PrepStatus
+          order={order}
+          now={now}
+          onExtend={() => onAction(order, 'extend_prep', { prepMinutes: PREP_EXTEND_MINUTES })}
+          onCallRider={() => onAction(order, 'call_rider')}
+          style={styles.block}
+        />
+        {!!queued && <QueuedNotice item={queued} onCancel={() => dropQueued('fm_order', order.id)} style={styles.block} />}
+        {askPrep && !queued && (
+          <View style={styles.block}>
+            <PrepTimePicker
+              title={actions.includes('accept') ? undefined : 'เริ่มทำ ใช้เวลากี่นาที'}
+              onPick={(minutes) => onAction(order, 'accept', { prepMinutes: minutes })}
+              onSkip={actions.includes('accept') ? () => onAction(order, 'accept') : () => onAction(order, 'prepare')}
+              skipLabel={actions.includes('accept') ? undefined : 'เริ่มทำโดยไม่บอกเวลา'}
+            />
+          </View>
+        )}
 
         {/* ---------- ปุ่ม ---------- */}
         {primary.length > 0 && (
@@ -268,6 +359,37 @@ export const FmOrderCard: React.FC<FmOrderCardProps> = ({ order, onAction, highl
             })}
           </View>
         )}
+        {/* เรียกไรเดอร์ใหม่ (2026-12-18): เรียกไม่สำเร็จตอนกดพร้อมส่ง / งานถูกยกเลิกก่อนไรเดอร์รับของ */}
+        {order.can_call_rider && !queued && (
+          <View style={[styles.callRider, { backgroundColor: colors.inset, borderColor: colors.border }]}>
+            <View style={styles.metaRow}>
+              <Icon name="warning-circle" size={16} color={colors.warning} weight="fill" style={styles.metaIcon} />
+              <Text style={[typography.bodySm, styles.flex, { color: colors.textStrong }]}>
+                ออเดอร์นี้ยังไม่มีไรเดอร์มารับของ กดเรียกไรเดอร์ใหม่ได้เลย ถ้ายังเรียกไม่สำเร็จ ระบบจะแจ้งสาเหตุในแจ้งเตือนของร้าน
+              </Text>
+            </View>
+            <Button3D
+              title={fmActionLook('call_rider', order.delivery_type).label}
+              icon={fmActionLook('call_rider', order.delivery_type).icon}
+              variant="primary"
+              size="lg"
+              fullWidth
+              onPress={() => onAction(order, 'call_rider')}
+            />
+          </View>
+        )}
+        {/* ขนาดของ + โบนัส (2026-12-16): งานรอไรเดอร์อยู่ → ร้านเพิ่มโบนัสได้ (server ไม่ใส่ใน allowed_actions — ดูจาก rider_boost.job_open) */}
+        {!!order.rider_boost?.job_open && (
+          <Button3D
+            title={fmActionLook('boost_rider', order.delivery_type).label}
+            icon="coins"
+            variant="secondary"
+            size="md"
+            fullWidth
+            onPress={() => onAction(order, 'boost_rider')}
+            style={styles.cancel}
+          />
+        )}
         {canCancel && (
           <Button3D
             title="ยกเลิกออเดอร์"
@@ -285,6 +407,18 @@ export const FmOrderCard: React.FC<FmOrderCardProps> = ({ order, onAction, highl
 };
 
 const styles = StyleSheet.create({
+  riderButtons: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing.sm,
+  },
+  callRider: {
+    gap: spacing.sm,
+    marginTop: spacing.md,
+    padding: spacing.md,
+    borderRadius: radii.lg,
+    borderWidth: 1,
+  },
   card: {
     marginBottom: spacing.md,
   },
@@ -304,6 +438,14 @@ const styles = StyleSheet.create({
   },
   flex: {
     flex: 1,
+  },
+  shrink: {
+    flexShrink: 1,
+  },
+  badgeRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
   },
   center: {
     alignItems: 'center',
@@ -361,6 +503,16 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 5,
     marginTop: 3,
+  },
+  caseLink: {
+    marginTop: spacing.md,
+  },
+  block: {
+    marginTop: spacing.md,
+  },
+  pickupQr: {
+    marginTop: spacing.md,
+    marginBottom: 0,
   },
   metaBox: {
     marginTop: spacing.md,

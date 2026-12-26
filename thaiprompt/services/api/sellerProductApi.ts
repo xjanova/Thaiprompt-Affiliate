@@ -11,6 +11,7 @@
  */
 
 import { apiDelete, apiGet, apiPost, apiPut, apiUpload, fileFromUri, num, type ApiResult, type Pagination } from './client';
+import { gpRateText, normalizeGpState, type GpState } from './gpState';
 
 // =====================================================
 // ชนิดข้อมูล
@@ -67,7 +68,10 @@ export interface SellerProductDetail extends SellerProductListItem {
   weight: number | null;
   dimensions: string | null;
   shipping_method: SellerShippingMethod;
+  /** ค่าส่งชิ้นแรก (ค่าส่งเหมา) */
   shipping_fee: number;
+  /** ค่าส่งชิ้นถัดไปชิ้นละ — null/0 = ซื้อกี่ชิ้นก็คิดค่าส่งชิ้นแรกครั้งเดียว */
+  shipping_fee_additional: number | null;
   shipping_weight_kg: number | null;
   free_shipping_min_amount: number | null;
   low_stock_threshold: number;
@@ -76,6 +80,8 @@ export interface SellerProductDetail extends SellerProductListItem {
   images: SellerProductImage[];
   web_edit_path: string;
   created_at: string | null;
+  /** ตัวเลือกสินค้า (สี/ขนาด) สำหรับตัวแก้ไข — เซิร์ฟเวอร์รุ่นเก่าไม่ส่งมา */
+  options?: import('@/components/seller/productOptions').ApiOptionsState | null;
 }
 
 export type SellerProductCounts = Record<SellerProductFilter, number>;
@@ -94,8 +100,20 @@ export interface SellerCategory {
 
 export interface SellerProductMeta {
   categories: SellerCategory[];
-  gp: { rate: number | null; label: string; source: string; promo_active: boolean };
+  gp: {
+    rate: number | null;
+    label: string;
+    source: string;
+    /** true = ตอนนี้ร้านนี้ฟรีค่า GP */
+    promo_active: boolean;
+    /** สถานะค่า GP ของร้าน: ฟรีถึงเมื่อไร / อัตราหลังจากนั้น (null = ไม่รู้) */
+    state: GpState | null;
+  };
   vat_registered: boolean;
+  /** true = ราคาที่ลูกค้าเห็นรวม VAT แล้ว ไม่หักจากเงินร้าน · server รุ่นเก่าไม่ส่ง = false */
+  buyer_vat_enabled: boolean;
+  /** ข้อความอธิบาย VAT / หัก ณ ที่จ่าย ของร้านนี้จาก server · server รุ่นเก่า = '' */
+  vat_note: string;
   shipping_methods: { value: SellerShippingMethod; label: string }[];
   limits: {
     max_price: number;
@@ -106,7 +124,26 @@ export interface SellerProductMeta {
   };
 }
 
+/**
+ * ตัวอย่างเงินแต่ละช่องทางขาย (2026-12-19 — ราคาร้าน vs ราคาออนไลน์): ลูกค้าจ่ายเท่าไร / ร้านได้จริงเท่าไร
+ * channel = online (สั่งออนไลน์ ส่งไรเดอร์/พัสดุ) · pickup (สั่งในแอปแล้วรับที่ร้าน) · pos (ขายหน้าร้าน)
+ */
+export interface SellerChannelPreview {
+  channel: string;
+  label: string;
+  /** ราคาสินค้าต่อชิ้นในช่องทางนี้ (ออนไลน์ = ราคาร้าน + GP · รับที่ร้าน/POS = ราคาร้าน) */
+  unit_price: number;
+  customer_pays: number;
+  seller_net: number;
+}
+
 export interface SellerProductQuote {
+  /** ราคาร้านที่คิดให้ (null = server รุ่นเก่าไม่ส่ง) */
+  store_price: number | null;
+  /** ราคาที่ลูกค้าเห็นตอนสั่งออนไลน์ = ราคาร้าน + GP (null = server รุ่นเก่าไม่ส่ง) */
+  online_price: number | null;
+  /** ตัวอย่างทุกช่องทาง (ว่าง = server รุ่นเก่า → ซ่อนส่วนนี้) */
+  channels: SellerChannelPreview[];
   unit_price: number;
   gp_rate: number;
   gp_amount: number;
@@ -127,6 +164,11 @@ export interface SellerProductInput {
   name: string;
   category_id: number;
   price: number;
+  /**
+   * ราคาร้าน (2026-12-23) — ส่งคู่กับ price เสมอ server ใช้ค่านี้ตรงๆ
+   * ส่งแค่ price: ถ้าราคาใหม่บังเอิญเท่าราคาออนไลน์เดิม server ถือว่า "ไม่ได้เปลี่ยน" แล้วคงราคาเก่าไว้เงียบๆ
+   */
+  store_price?: number;
   compare_at_price: number | null;
   cost_price: number | null;
   stock_quantity: number;
@@ -139,8 +181,20 @@ export interface SellerProductInput {
   sku: string | null;
   shipping_method: SellerShippingMethod;
   shipping_fee: number | null;
+  /** ค่าส่งชิ้นถัดไป — ไม่ส่งคีย์ = คงค่าเดิม · null = ล้าง (คิดค่าส่งครั้งเดียวต่อรายการ) */
+  shipping_fee_additional?: number | null;
   shipping_weight_kg: number | null;
   free_shipping_min_amount: number | null;
+  /**
+   * สต็อกที่เห็นตอนเปิดหน้าแก้ไข (2026-12-18) — เฉพาะตอนแก้ไข (PUT) ไม่ส่งตอนสร้าง
+   * stock_quantity เท่าค่านี้ = ไม่แตะสต็อก (ยอดที่ขายไประหว่างนั้นไม่หายกลับมา)
+   * แก้สต็อกแต่สต็อกจริงเปลี่ยนไปแล้ว = 409 STOCK_CHANGED (data.stock_quantity = สต็อกตอนนี้)
+   */
+  expected_stock_quantity?: number;
+  /** ตัวเลือกสินค้า (สี/ขนาด) เป็น JSON — ไม่ส่ง = ไม่แตะตัวเลือกเดิม · ดู optionsToJson */
+  variants_json?: string;
+  /** true = ผู้ขายกดยืนยันลบตัวเลือกทั้งหมดแล้ว · ไม่ส่ง = server ไม่ยอมลบตัวเลือกให้ */
+  remove_variants?: true;
 }
 
 /** รหัสด่านผู้ขาย (403) — ใช้ตัดสินใจแสดง SellerGateNotice */
@@ -217,6 +271,7 @@ export const normalizeSellerProduct = (raw: any): SellerProductDetail => ({
   dimensions: text(raw?.dimensions),
   shipping_method: SHIPPING_METHODS.includes(raw?.shipping_method) ? raw.shipping_method : 'store_default',
   shipping_fee: num(raw?.shipping_fee),
+  shipping_fee_additional: numOrNull(raw?.shipping_fee_additional),
   shipping_weight_kg: numOrNull(raw?.shipping_weight_kg),
   free_shipping_min_amount: numOrNull(raw?.free_shipping_min_amount),
   low_stock_threshold: num(raw?.low_stock_threshold),
@@ -229,6 +284,8 @@ export const normalizeSellerProduct = (raw: any): SellerProductDetail => ({
     ? raw.web_edit_path
     : '/seller/products',
   created_at: text(raw?.created_at),
+  // ห้ามตกคีย์นี้: ฟอร์มใช้เป็นค่าเริ่มต้นของสี/ขนาด (เดิมไม่ได้ส่งต่อ → ฟอร์มคิดว่าไม่มีตัวเลือกแล้วสั่งลบทั้งหมด)
+  options: raw?.options && typeof raw.options === 'object' ? raw.options : null,
 });
 
 const emptyCounts = (): SellerProductCounts => ({
@@ -240,7 +297,7 @@ const emptyCounts = (): SellerProductCounts => ({
   blocked: 0,
 });
 
-const normalizeMeta = (raw: any): SellerProductMeta => ({
+export const normalizeSellerProductMeta = (raw: any): SellerProductMeta => ({
   categories: (Array.isArray(raw?.categories) ? raw.categories : [])
     .map((c: any) => ({ id: num(c?.id), name: typeof c?.name === 'string' ? c.name : '', parent_id: numOrNull(c?.parent_id) }))
     .filter((c: SellerCategory) => c.id > 0 && c.name !== ''),
@@ -249,8 +306,12 @@ const normalizeMeta = (raw: any): SellerProductMeta => ({
     label: typeof raw?.gp?.label === 'string' ? raw.gp.label : '',
     source: typeof raw?.gp?.source === 'string' ? raw.gp.source : 'unknown',
     promo_active: raw?.gp?.promo_active === true,
+    // อัตราของสินค้ามาในช่อง rate · server รุ่นเก่าไม่มี gp_free → ใช้ promo_active แทน
+    state: normalizeGpState({ gp_free: raw?.gp?.promo_active, ...raw?.gp, gp_rate: raw?.gp?.rate }),
   },
   vat_registered: raw?.vat_registered === true,
+  buyer_vat_enabled: raw?.buyer_vat_enabled === true,
+  vat_note: typeof raw?.vat_note === 'string' ? raw.vat_note : '',
   shipping_methods: (Array.isArray(raw?.shipping_methods) ? raw.shipping_methods : [])
     .filter((m: any) => SHIPPING_METHODS.includes(m?.value))
     .map((m: any) => ({ value: m.value as SellerShippingMethod, label: typeof m.label === 'string' ? m.label : m.value })),
@@ -262,6 +323,25 @@ const normalizeMeta = (raw: any): SellerProductMeta => ({
     image_types: Array.isArray(raw?.limits?.image_types) ? raw.limits.image_types : ['jpg', 'png', 'webp', 'gif'],
   },
 });
+
+/**
+ * ข้อความเสริมใต้สถานะ GP ของร้านในฟอร์มสินค้า — null = ไม่มีอะไรต้องบอกเพิ่ม
+ * - สินค้านี้มีอัตราของตัวเอง (แอดมินกำหนดรายสินค้า) ไม่ตรงกับอัตราของร้าน → บอกอัตราที่ใช้จริง
+ * - server รุ่นเก่าไม่มี gp_note → บอกที่มาของอัตราแทน (ยกเว้นตอนฟรี)
+ */
+export const productGpText = (
+  gp: SellerProductMeta['gp'] | undefined,
+  quote: Pick<SellerProductQuote, 'gp_rate' | 'gp_label'> | null
+): string | null => {
+  const state = gp?.state ?? null;
+  const storeRate = state ? (state.free ? 0 : state.rate) : null;
+  // อัตรา 0 ที่ไม่มีคำอธิบาย = อาจแค่ server ไม่ได้ส่งมา → ไม่บอกว่าสินค้านี้ฟรี
+  const known = !!quote && (quote.gp_rate > 0 || quote.gp_label !== '');
+  if (quote && known && storeRate !== null && Math.abs(quote.gp_rate - storeRate) >= 0.005) {
+    return `สินค้านี้ใช้ค่า GP ${gpRateText(quote.gp_rate)}${quote.gp_label ? ` (${quote.gp_label})` : ''}`;
+  }
+  return gp?.label && !state?.note && !state?.free ? gp.label : null;
+};
 
 const mapDetail = (result: ApiResult<any>): ApiResult<SellerProductDetail> =>
   result.success ? { ...result, data: normalizeSellerProduct(result.data) } : result;
@@ -306,11 +386,30 @@ export const getSellerProductMeta = async (): Promise<ApiResult<SellerProductMet
   const result = await apiGet<any>('/seller/products/meta', undefined, {
     fallbackMessage: 'โหลดข้อมูลฟอร์มสินค้าไม่สำเร็จ ลองใหม่อีกครั้งนะ',
   });
-  return result.success ? { ...result, data: normalizeMeta(result.data) } : result;
+  return result.success ? { ...result, data: normalizeSellerProductMeta(result.data) } : result;
 };
 
 export const getSellerProduct = async (id: number): Promise<ApiResult<SellerProductDetail>> =>
   mapDetail(await apiGet<any>(`/seller/products/${id}`, undefined, { fallbackMessage: 'โหลดสินค้าไม่สำเร็จ ลองใหม่อีกครั้งนะ' }));
+
+/** channel_preview ของ server เป็น object ตามชื่อช่องทาง — แปลงเป็นรายการเรียง online → pickup → pos (ช่องทางแปลกถูกข้าม) */
+export const normalizeChannelPreview = (raw: unknown): SellerChannelPreview[] => {
+  if (!raw || typeof raw !== 'object') return [];
+  const order = ['online', 'pickup', 'pos'];
+  const source = raw as Record<string, any>;
+  return order
+    .filter((key) => source[key] && typeof source[key] === 'object')
+    .map((key) => {
+      const c = source[key];
+      return {
+        channel: key,
+        label: typeof c.label_th === 'string' && c.label_th !== '' ? c.label_th : key,
+        unit_price: num(c.unit_price),
+        customer_pays: num(c.customer_pays),
+        seller_net: num(c.seller_net),
+      };
+    });
+};
 
 export const quoteSellerProduct = async (
   body: { price: number; cost?: number | null; product_id?: number | null },
@@ -330,6 +429,9 @@ export const quoteSellerProduct = async (
   return {
     ...result,
     data: {
+      store_price: numOrNull(d.store_price),
+      online_price: numOrNull(d.online_price),
+      channels: normalizeChannelPreview(d.channel_preview),
       unit_price: num(d.unit_price),
       gp_rate: num(d.gp_rate),
       gp_amount: num(d.gp_amount),
@@ -397,8 +499,22 @@ export const updateSellerProduct = async (id: number, input: SellerProductInput)
 export const setSellerProductActive = async (id: number, isActive: boolean): Promise<ApiResult<SellerProductDetail>> =>
   mapDetail(await apiPost<any>(`/seller/products/${id}/active`, { is_active: isActive }, { fallbackMessage: 'เปลี่ยนสถานะการขายไม่สำเร็จ' }));
 
-export const setSellerProductStock = async (id: number, quantity: number): Promise<ApiResult<SellerProductDetail>> =>
-  mapDetail(await apiPost<any>(`/seller/products/${id}/stock`, { stock_quantity: quantity }, { fallbackMessage: 'อัปเดตสต็อกไม่สำเร็จ' }));
+/**
+ * ตั้งจำนวนสต็อก
+ * @param expected สต็อกที่ผู้ขายเห็นตอนเปิดแผ่นแก้ — มีคนซื้อไประหว่างนั้น = 409 STOCK_CHANGED (data.stock_quantity = สต็อกตอนนี้) ไม่เขียนทับ
+ */
+export const setSellerProductStock = async (
+  id: number,
+  quantity: number,
+  expected?: number
+): Promise<ApiResult<SellerProductDetail>> =>
+  mapDetail(
+    await apiPost<any>(
+      `/seller/products/${id}/stock`,
+      { stock_quantity: quantity, ...(expected === undefined ? {} : { expected_stock_quantity: expected }) },
+      { fallbackMessage: 'อัปเดตสต็อกไม่สำเร็จ' }
+    )
+  );
 
 export const deleteSellerProduct = (id: number): Promise<ApiResult<{ id: number }>> =>
   apiDelete<{ id: number }>(`/seller/products/${id}`, undefined, { fallbackMessage: 'ลบสินค้าไม่สำเร็จ ลองใหม่อีกครั้งนะ' });

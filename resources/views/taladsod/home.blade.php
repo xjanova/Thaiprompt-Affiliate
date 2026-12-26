@@ -1,18 +1,18 @@
 {{--
- | หน้าแรกตลาดสดไทยพร้อม (taladsod.home) — ธีม V4 (frontend-v4)
+ | หน้าแรกตลาดไทยพร้อม (taladsod.home) — ธีม V4 (frontend-v4)
  | Controller: FreshMarket\HomeController@index
- | ตัวแปร: $settings, $categories, $featuredListings, $latestListings, $topSellers, $serviceProviders,
- |         $banners (MobileBanner::toAppApi + href), $openShops (shopCard + url), $gpFree (bool), $nearbyShopsUrl
+ | ตัวแปร: $settings, $categories, $featuredListings, $latestListings, $topSellers,
+ |         $banners (MobileBanner::toAppApi + href), $openShops (shopCard + url), $gpOffer (ข้อเสนอค่า GP ร้านใหม่), $nearbyShopsUrl
  | "เปิดอยู่ใกล้คุณ": GET taladsod.api.nearby-shops?lat&lng&radius → {data:{shops[], count, radius_km}}
  --}}
 @extends('layouts.frontend-v4')
 
-@section('title', 'ตลาดสดไทยพร้อม — ของสด อาหาร รถเข็นใกล้บ้าน ส่งถึงมือ')
-@section('meta_description', 'ตลาดสดไทยพร้อม สั่งของสด อาหารร้อนๆ จากร้านและรถเข็นใกล้บ้าน ดูร้านที่เปิดอยู่ตอนนี้บนแผนที่ ไรเดอร์ส่งถึงมือ หรือไปรับเองที่ร้าน')
+@section('title', 'ตลาดไทยพร้อม — ของสด อาหาร รถเข็นใกล้บ้าน ส่งถึงมือ')
+@section('meta_description', 'ตลาดไทยพร้อม สั่งของสด อาหารร้อนๆ จากร้านและรถเข็นใกล้บ้าน ดูร้านที่เปิดอยู่ตอนนี้บนแผนที่ ไรเดอร์ส่งถึงมือ หรือไปรับเองที่ร้าน')
 
 @php
     $ui = \App\Support\TaladsodWebUi::class;
-    $brand = $settings->brand_name ?? 'ตลาดสดไทยพร้อม';
+    $brand = $settings->brand_name ?? 'ตลาดไทยพร้อม';
 
     // แบนเนอร์จากแอดมิน — ไม่มีเลยใช้ภาพเปิดตัว (ภาพไม่มีตัวหนังสือ เว็บวางข้อความทับ)
     $slides = collect($banners ?? [])->map(fn ($b) => [
@@ -25,7 +25,7 @@
 
     if ($slides === []) {
         $slides[] = [
-            'title' => 'ตลาดสดใกล้บ้าน ส่งถึงมือ',
+            'title' => 'ตลาดไทยพร้อมใกล้บ้าน ส่งถึงมือ',
             'subtitle' => 'ของสด อาหารร้อนๆ จากร้านและรถเข็นในชุมชน ดูร้านที่เปิดอยู่ตอนนี้แล้วสั่งได้เลย',
             'image' => asset('images/taladsod/banner-market.webp'),
             'cta' => 'หาร้านใกล้ฉัน',
@@ -54,7 +54,7 @@
         {{-- ════════ แบนเนอร์แคมเปญ ════════ --}}
         {{-- ts-hero-stack: ทุกสไลด์ซ้อนอยู่ช่องเดียวกัน (grid) → ตอนเปลี่ยนสไลด์ ความสูงไม่กระโดด
              หยุดเลื่อนเฉพาะตอนเมาส์ชี้ (จอสัมผัสไม่หยุดค้าง) --}}
-        <section aria-label="แบนเนอร์แคมเปญ" class="ts-hero-stack" style="padding-top:6px; position:relative;"
+        <section data-tour="market.home.banner" aria-label="แบนเนอร์แคมเปญ" class="ts-hero-stack" style="padding-top:6px; position:relative;"
                  x-data="tsHeroSlider({{ count($slides) }})"
                  x-on:pointerenter="if ($event.pointerType === 'mouse') { hover = true; stop(); }"
                  x-on:pointerleave="if ($event.pointerType === 'mouse') { hover = false; start(); }"
@@ -93,7 +93,7 @@
                     <h2 id="ts-cats-h" class="ts-h2"><i class="fas fa-layer-group" style="color:var(--accent2);" aria-hidden="true"></i> เลือกตามหมวด</h2>
                     <a href="{{ route('taladsod.search') }}" class="ts-link ts-small">ค้นหาทั้งหมด <i class="fas fa-arrow-right" aria-hidden="true"></i></a>
                 </div>
-                <div class="sf-scroll">
+                <div data-tour="market.home.categories" class="sf-scroll">
                     @foreach($categories as $category)
                         <a href="{{ route('taladsod.category', $category->slug) }}" class="ts-cat">
                             <span class="ts-cat-ic">
@@ -117,7 +117,7 @@
                     <div class="sf-kicker">ร้าน · รถเข็น · ตลาดนัด</div>
                     <h2 id="ts-near-h" class="sf-title">เปิดอยู่ใกล้คุณ</h2>
                 </div>
-                <div class="ts-row" style="gap:8px;">
+                <div data-tour="market.home.radius" class="ts-row" style="gap:8px;">
                     <template x-for="r in [2, 5, 10, 20]" :key="r">
                         <button type="button" class="sf-chip" :class="radius === r ? 'is-on' : ''" x-on:click="setRadius(r)" x-text="r + ' กม.'"></button>
                     </template>
@@ -127,7 +127,7 @@
             <div class="tp-card" style="padding:14px;">
                 <div class="ts-grid" style="--ts-min:320px; align-items:start;">
                     {{-- แผนที่ --}}
-                    <div>
+                    <div data-tour="market.home.map">
                         <div class="ts-map" x-ref="map" x-show="located" x-cloak aria-label="แผนที่ร้านที่เปิดอยู่ใกล้คุณ"></div>
                         <div class="ts-map ts-map-empty" x-show="!located" style="background:linear-gradient(160deg, var(--a1soft), var(--surf));">
                             <div class="ts-stack" style="align-items:center; max-width:320px;">
@@ -147,7 +147,7 @@
                     <div class="ts-stack" style="gap:10px;">
                         {{-- ก่อนแชร์ตำแหน่ง: ร้านที่เปิดอยู่ตอนนี้ --}}
                         <div class="ts-stack" style="gap:10px;" x-show="!located">
-                            <div class="ts-row" style="justify-content:space-between;">
+                            <div data-tour="market.home.shops" class="ts-row" style="justify-content:space-between;">
                                 <b style="font-size:14px;"><span class="ts-dot live ts-tone-ok" style="display:inline-block; margin-right:6px;"></span>เปิดอยู่ตอนนี้</b>
                                 <span class="ts-muted ts-small">{{ count($openShops) }} ร้าน</span>
                             </div>
@@ -155,16 +155,17 @@
                                 @include('taladsod.partials.shop-card', ['shop' => $shop])
                             @empty
                                 <div class="ts-empty tp-inset" style="border-radius:18px;">
-                                    <span class="em" aria-hidden="true">🌙</span>
+                                    <span class="em tp-tile" aria-hidden="true"><i class="fas fa-moon"></i></span>
                                     <b>ยังไม่มีร้านเปิดตอนนี้</b>
                                     <span class="ts-muted ts-small">ติดตามร้านที่ชอบ แล้วเราจะแจ้งเตือนเมื่อร้านเปิด</span>
+                                    <a href="{{ route('taladsod.search') }}" class="tp-btn tp-btn-sm"><i class="fas fa-utensils" aria-hidden="true"></i> ดูเมนูทั้งหมด</a>
                                 </div>
                             @endforelse
                         </div>
 
-                        {{-- หลังแชร์ตำแหน่ง: ร้านใกล้คุณเรียงตามระยะ --}}
+                        {{-- หลังแชร์ตำแหน่ง: ร้านในรัศมี (โฆษณา/แนะนำขึ้นก่อน พร้อมป้าย แล้วเรียงตามระยะ) --}}
                         <div class="ts-stack" style="gap:10px;" x-show="located" x-cloak>
-                            <div class="ts-row" style="justify-content:space-between;">
+                            <div data-tour="market.home.shops" class="ts-row" style="justify-content:space-between;">
                                 <b style="font-size:14px;" x-text="shops.length > 0 ? ('พบ ' + shops.length + ' ร้านในรัศมี ' + radius + ' กม.') : ('ยังไม่มีร้านเปิดในรัศมี ' + radius + ' กม.')"></b>
                                 <button type="button" class="tp-btn tp-btn-sm" x-on:click="locate()" :disabled="busy">
                                     <i class="fas fa-rotate" :class="busy ? 'ts-spin' : ''" aria-hidden="true"></i> อัปเดต
@@ -179,6 +180,7 @@
                                     <span style="flex:1; min-width:0; display:flex; flex-direction:column; gap:6px;">
                                         <b style="font-size:14.5px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;" x-text="shop.shop_name"></b>
                                         <span class="ts-row" style="gap:6px;">
+                                            <template x-if="shop.recommend"><span class="ts-pill" :class="shop.recommend.type === 'ad' ? 'ts-tone-muted' : 'ts-tone-gold'" x-text="shop.recommend.label"></span></template>
                                             <span class="ts-pill ts-tone-ok"><span class="ts-dot" :class="shop.location && shop.location.is_live ? 'live' : ''"></span> <span x-text="shop.location && shop.location.is_live ? 'เปิดอยู่ · ตำแหน่งสด' : 'เปิดอยู่'"></span></span>
                                             <span class="ts-pill ts-tone-deep" x-show="shop.is_mobile"><i class="fas fa-cart-flatbed" aria-hidden="true"></i> รถเข็น/ตลาดนัด</span>
                                             <span class="ts-pill ts-tone-info"><i class="fas fa-location-dot" aria-hidden="true"></i> <span x-text="window.ts.distance(shop.distance_km)"></span></span>
@@ -195,7 +197,7 @@
                                 </a>
                             </template>
                             <div class="ts-empty tp-inset" style="border-radius:18px;" x-show="shops.length === 0">
-                                <span class="em" aria-hidden="true">🧭</span>
+                                <span class="em tp-tile" aria-hidden="true"><i class="fas fa-compass"></i></span>
                                 <b>ยังไม่มีร้านเปิดใกล้คุณ</b>
                                 <span class="ts-muted ts-small">ลองขยายรัศมีค้นหา หรือดูสินค้าทั้งหมดด้านล่าง</span>
                             </div>
@@ -206,7 +208,7 @@
 
             {{-- ร้านที่ติดตาม (เฉพาะผู้ที่ login) --}}
             <div x-show="followed.length > 0" x-cloak style="margin-top:16px;">
-                <b style="display:block; font-size:14px; margin-bottom:8px;"><i class="fas fa-heart" style="color:var(--ts-bad);" aria-hidden="true"></i> ร้านที่คุณติดตาม</b>
+                <b data-tour="market.home.followed" style="display:block; font-size:14px; margin-bottom:8px;"><i class="fas fa-heart" style="color:var(--ts-bad);" aria-hidden="true"></i> ร้านที่คุณติดตาม</b>
                 <div class="sf-scroll">
                     <template x-for="shop in followed" :key="'f' + shop.id">
                         <a :href="shop.url" class="sf-chip" style="min-height:44px;">
@@ -220,14 +222,12 @@
         </section>
 
         {{-- ════════ ชวนเปิดร้าน / เป็นไรเดอร์ ════════ --}}
-        <section class="sf-section" aria-label="ร่วมเป็นส่วนหนึ่งของตลาดสด">
+        <section class="sf-section" aria-label="ร่วมเป็นส่วนหนึ่งของตลาดไทยพร้อม">
             <div class="ts-grid" style="--ts-min:300px;">
                 <a href="{{ route('taladsod.landing.seller') }}" class="ts-hero" style="min-height:200px; text-decoration:none;">
                     <img class="ts-hero-img" src="{{ asset('images/taladsod/banner-merchant.webp') }}" alt="" loading="lazy">
                     <div class="ts-hero-in" style="min-height:200px;">
-                        @if($gpFree)
-                            <span class="ts-pill solid ts-tone-ok" style="align-self:flex-start;"><i class="fas fa-gift" aria-hidden="true"></i> ฟรี GP ช่วงเปิดตัว</span>
-                        @endif
+                        <span class="ts-pill solid ts-tone-ok" style="align-self:flex-start;"><i class="fas fa-gift" aria-hidden="true"></i> {{ $gpOffer }}</span>
                         <h2 class="ts-hero-title" style="font-size:clamp(20px,3.6vw,28px);">เปิดร้านฟรี ขายได้ทันที</h2>
                         <p class="ts-hero-sub">รถเข็น ตลาดนัด ร้านเล็ก เปิดร้านที่ไหนก็บอกลูกค้าได้ด้วยปุ่มเดียว</p>
                         <span class="ts-btn3d ts-tone-gold sm" style="align-self:flex-start;">เปิดร้านเลย <i class="fas fa-arrow-right" aria-hidden="true"></i></span>
@@ -264,7 +264,7 @@
 
         {{-- ════════ มาใหม่ ════════ --}}
         <section class="sf-section" aria-labelledby="ts-latest-h">
-            <div class="sf-section-h">
+            <div data-tour="market.home.latest" class="sf-section-h">
                 <div>
                     <div class="sf-kicker">สดใหม่ทุกวัน</div>
                     <h2 id="ts-latest-h" class="sf-title">เมนูและของสดมาใหม่</h2>
@@ -279,9 +279,9 @@
                 </div>
             @else
                 <div class="tp-card ts-empty">
-                    <span class="em" aria-hidden="true">🧺</span>
+                    <span class="em tp-tile" aria-hidden="true"><i class="fas fa-basket-shopping"></i></span>
                     <b style="font-size:16px;">ร้านค้ากำลังทยอยลงสินค้า</b>
-                    <span class="ts-muted">อยากขายของในตลาดสด? เปิดร้านฟรีได้เลยวันนี้</span>
+                    <span class="ts-muted">อยากขายของในตลาดไทยพร้อม? เปิดร้านฟรีได้เลยวันนี้</span>
                     <a href="{{ route('taladsod.landing.seller') }}" class="ts-btn3d ts-tone-gold sm"><i class="fas fa-store" aria-hidden="true"></i> เปิดร้านฟรี</a>
                 </div>
             @endif
@@ -310,29 +310,6 @@
                             'presence' => $seller->presencePayload(),
                             'url' => route('taladsod.seller', $seller->id),
                         ]])
-                    @endforeach
-                </div>
-            </section>
-        @endif
-
-        {{-- ════════ ช่างบริการ ════════ --}}
-        @if(isset($serviceProviders) && $serviceProviders->count() > 0)
-            <section class="sf-section" aria-labelledby="ts-svc-h">
-                <div class="sf-section-h">
-                    <div>
-                        <div class="sf-kicker">ช่างใกล้บ้าน</div>
-                        <h2 id="ts-svc-h" class="sf-title">ช่างบริการพร้อมรับงาน</h2>
-                    </div>
-                </div>
-                <div class="ts-grid" style="--ts-min:230px;">
-                    @foreach($serviceProviders as $provider)
-                        <div class="tp-card" style="display:flex; gap:12px; align-items:center; padding:14px;">
-                            <span class="ts-avatar" style="width:46px; height:46px; font-size:17px;">{{ $ui::initial(data_get($provider, 'display_name') ?: data_get($provider, 'name'), 'ช') }}</span>
-                            <span style="min-width:0;">
-                                <b style="display:block; font-size:14px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">{{ data_get($provider, 'display_name') ?: data_get($provider, 'name', 'ช่างบริการ') }}</b>
-                                <span class="ts-muted ts-small"><span class="ts-star-view">★</span> {{ number_format((float) data_get($provider, 'rating', 0), 1) }} · งานสำเร็จ {{ number_format((int) data_get($provider, 'total_bookings', 0)) }} งาน</span>
-                            </span>
-                        </div>
                     @endforeach
                 </div>
             </section>
@@ -457,7 +434,7 @@
                 const box = document.createElement('div');
                 box.className = 'ts-map-popup';
                 const name = document.createElement('b');
-                name.textContent = shop.shop_name || 'ร้านตลาดสด';
+                name.textContent = shop.shop_name || 'ร้านตลาดไทยพร้อม';
                 const meta = document.createElement('span');
                 meta.textContent = (shop.is_mobile ? 'รถเข็น/ตลาดนัด · ' : '') + window.ts.distance(shop.distance_km)
                     + (shop.location && shop.location.label ? ' · ' + shop.location.label : '');

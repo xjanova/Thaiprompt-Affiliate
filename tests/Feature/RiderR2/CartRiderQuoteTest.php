@@ -15,7 +15,7 @@ use App\Services\DeliveryFeeCalculator;
 use App\Services\FreshMarketService;
 use App\Services\RiderDispatchService;
 use App\Services\Routing\Polyline;
-use App\Services\Shop\ShopCartService;
+use App\Support\Shop\PaymentMethod;
 use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
@@ -23,11 +23,12 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Queue;
 use Laravel\Sanctum\Sanctum;
+use Tests\Feature\RiderR2\Concerns\PinsLegacyRiderFees;
 use Tests\Feature\Shop\Concerns\BuildsShopFixtures;
 use Tests\TestCase;
 
 /**
- * 🛵 ไรเดอร์รอบ 2 — ค่าส่งในตะกร้า (ร้านค้า + ตลาดสด) + คีย์ใหม่ตามสัญญากลาง
+ * 🛵 ไรเดอร์รอบ 2 — ค่าส่งในตะกร้า (ร้านค้า + ตลาดไทยพร้อม) + คีย์ใหม่ตามสัญญากลาง
  *
  * ตรวจ: ส่วนเพิ่มกลางคืน/เร่งด่วน (เวลาไทย), โบนัสร้านช่วงเร่งด่วน, ส่งฟรี (ผู้ซื้อ 0 ร้านออกเต็ม),
  *       COD ปิดพร้อมเหตุผลเมื่อ rider.allow_cod = false, ออเดอร์ล็อกโบนัส/ค่าส่งที่ร้านออก,
@@ -36,6 +37,7 @@ use Tests\TestCase;
 class CartRiderQuoteTest extends TestCase
 {
     use BuildsShopFixtures;
+    use PinsLegacyRiderFees;
     use RefreshDatabase;
 
     protected function setUp(): void
@@ -47,6 +49,7 @@ class CartRiderQuoteTest extends TestCase
         Cache::flush();
 
         $this->setGpRate(10);
+        $this->pinLegacyRiderFees(); // ตัวเลขในเทสคิดจากสูตรค่าส่งเดิม (฿30 รวม 2 กม.)
         Setting::set('rider.max_distance_km', '15', 'float', 'rider');
         Setting::set('rider.max_cod_amount', '2000', 'float', 'rider');
 
@@ -173,10 +176,9 @@ class CartRiderQuoteTest extends TestCase
         $this->assertFalse($rider['free_delivery']);
         $this->assertEquals($rider['fee'], $data['stores'][0]['shipping_fee']);
 
-        // งานไรเดอร์ต้องจ่ายก่อน (ค่าเริ่มต้น rider.allow_cod = false)
+        // 🚫 (2026-12-17) ไม่มีเก็บเงินปลายทางแล้ว — คีย์ cod ยังอยู่ให้แอปรุ่นเก่า แต่ปิดเสมอ
         $this->assertFalse($data['stores'][0]['cod']['available']);
-        $this->assertSame(ShopCartService::COD_PREPAID_REASON, $data['stores'][0]['cod']['reason']);
-        $this->assertSame('ส่งด้วยไรเดอร์ต้องชำระก่อน เงินพักไว้ปลอดภัยจนคุณได้รับของ', $data['stores'][0]['cod']['reason']);
+        $this->assertSame(PaymentMethod::COD_DISABLED_MESSAGE, $data['stores'][0]['cod']['reason']);
         $this->assertFalse($data['summary']['cod_available']);
 
         $this->postJson('/api/v1/cart/checkout', ['address_id' => $address->id, 'payment_method' => 'cod', 'delivery_method' => 'rider'])
@@ -185,10 +187,10 @@ class CartRiderQuoteTest extends TestCase
         $this->assertSame(0, Order::where('user_id', $buyer->id)->count());
     }
 
-    public function test_cod_returns_when_admin_allows_it(): void
+    public function test_cod_stays_off_even_when_legacy_admin_setting_allows_it(): void
     {
         Http::fake();
-        // แอดมินเปิด COD เอง → ใช้ได้ตามวงเงินเดิม (ตั้งก่อนคำขอแรก — ค่าตั้งโหลดครั้งเดียวต่อ instance)
+        // 🚫 (2026-12-17) ค่าเก่า rider.allow_cod เปิดค้างไว้ → ยังไม่มีเก็บเงินปลายทาง (โค้ดไม่อ่านค่านี้แล้ว)
         Setting::set('rider.allow_cod', '1', 'boolean', 'rider');
         [$seller, $store] = $this->makeSellerWithStore(['rider_delivery_enabled' => true]);
         $product = $this->makeProduct($seller, $store, ['price' => 150]);
@@ -199,8 +201,15 @@ class CartRiderQuoteTest extends TestCase
         $this->postJson('/api/v1/cart/items', ['product_id' => $product->id, 'quantity' => 1])->assertOk();
         $this->getJson('/api/v1/cart?delivery_method=rider&address_id='.$address->id)
             ->assertOk()
-            ->assertJsonPath('data.stores.0.cod.available', true)
-            ->assertJsonPath('data.stores.0.cod.reason', null);
+            ->assertJsonPath('data.stores.0.cod.available', false)
+            ->assertJsonPath('data.stores.0.cod.reason', PaymentMethod::COD_DISABLED_MESSAGE)
+            ->assertJsonPath('data.summary.cod_available', false);
+
+        $this->postJson('/api/v1/cart/checkout', ['address_id' => $address->id, 'payment_method' => 'cod', 'delivery_method' => 'rider'])
+            ->assertStatus(422)
+            ->assertJsonPath('code', 'COD_NOT_AVAILABLE')
+            ->assertJsonPath('message', PaymentMethod::COD_DISABLED_MESSAGE);
+        $this->assertSame(0, Order::where('user_id', $buyer->id)->count());
     }
 
     public function test_shop_cart_free_delivery_charges_buyer_zero_and_uses_valhalla_route(): void
@@ -232,7 +241,81 @@ class CartRiderQuoteTest extends TestCase
         $this->assertEquals(44, $rider['shop_subsidy']);
         $this->assertTrue($rider['free_delivery']);
         $this->assertEquals(0, $data['stores'][0]['shipping_fee']);
+        // ร้านไม่จด VAT → ไม่มี VAT ในยอด (เจ้าของสั่ง 2026-12-25)
         $this->assertEquals(200, $data['summary']['grand_total']);
+    }
+
+    // =====================================================
+    // ยอดที่ผู้ซื้อกดยืนยัน ต้องไม่ถูกตัดมากกว่าที่เห็น (2026-11-13)
+    // =====================================================
+
+    public function test_checkout_rejects_when_total_rose_above_what_the_buyer_confirmed(): void
+    {
+        config(['services.valhalla.enabled' => true, 'services.valhalla.url' => 'http://127.0.0.1:8002']);
+        $shape = Polyline::encode([[self::STORE_LAT, self::STORE_LNG], [self::STORE_LAT + 0.01, self::STORE_LNG + 0.01]], 6);
+        Http::fake(['127.0.0.1:8002/route' => Http::response(['trip' => [
+            'summary' => ['length' => 5.0, 'time' => 780],
+            'legs' => [['shape' => $shape]],
+        ]])]);
+
+        // ร้านส่งฟรี → ผู้ซื้อเห็นยอด 300
+        [$seller, $store] = $this->makeSellerWithStore(['rider_delivery_enabled' => true, 'rider_free_delivery' => true]);
+        $product = $this->makeProduct($seller, $store, ['price' => 300]);
+        $buyer = $this->makeBuyer(1000);
+        $address = $this->makeAddress($buyer, true);
+
+        Sanctum::actingAs($buyer);
+        $this->postJson('/api/v1/cart/items', ['product_id' => $product->id, 'quantity' => 1])->assertOk();
+        $seen = $this->getJson('/api/v1/cart?address_id='.$address->id.'&delivery_method=rider')->assertOk()->json('data');
+        $this->assertEquals(300, $seen['summary']['grand_total'], 'ร้านไม่จด VAT → ไม่บวก VAT');
+        $this->assertTrue($seen['stores'][0]['has_physical'], 'ของต้องจัดส่ง → แอปบังคับมีที่อยู่บนจอก่อนสั่ง');
+
+        // ระหว่างผู้ซื้อเปิดหน้าชำระค้าง ร้านปิดส่งฟรี → ยอดจริงเป็น 300 + 60 = 360
+        $store->forceFill(['rider_free_delivery' => false])->save();
+
+        $this->postJson('/api/v1/cart/checkout', [
+            'address_id' => $address->id, 'payment_method' => 'wallet', 'delivery_method' => 'rider',
+            'expected_total' => 300,
+        ])->assertStatus(409)
+            ->assertJsonPath('code', 'PRICE_CHANGED');
+
+        // ไม่สร้างออเดอร์ ไม่ตัดเงิน
+        $this->assertSame(0, Order::where('user_id', $buyer->id)->count());
+        $this->assertEqualsWithDelta(1000.0, (float) \App\Models\Wallet::where('user_id', $buyer->id)->value('balance'), 0.001);
+
+        // ผู้ซื้อเห็นยอดใหม่แล้วยืนยัน → สั่งได้ ตัดตามยอดที่ยืนยัน
+        $this->postJson('/api/v1/cart/checkout', [
+            'address_id' => $address->id, 'payment_method' => 'wallet', 'delivery_method' => 'rider',
+            'expected_total' => 360,
+        ])->assertCreated();
+
+        $this->assertEquals(360, (float) Order::where('user_id', $buyer->id)->firstOrFail()->total_amount);
+        $this->assertEqualsWithDelta(640.0, (float) \App\Models\Wallet::where('user_id', $buyer->id)->value('balance'), 0.001);
+    }
+
+    public function test_checkout_without_expected_total_or_with_a_higher_one_still_works(): void
+    {
+        Http::fake();
+        [$seller, $store] = $this->makeSellerWithStore(['rider_delivery_enabled' => true]);
+        $buyer = $this->makeBuyer(1000);
+        $address = $this->makeAddress($buyer, true);
+        Sanctum::actingAs($buyer);
+
+        // แอปรุ่นเก่า/เว็บ ไม่ส่งยอด → ไม่ตรวจ
+        $first = $this->makeProduct($seller, $store, ['price' => 100]);
+        $this->postJson('/api/v1/cart/items', ['product_id' => $first->id, 'quantity' => 1])->assertOk();
+        $this->postJson('/api/v1/cart/checkout', ['address_id' => $address->id, 'payment_method' => 'wallet', 'delivery_method' => 'parcel'])
+            ->assertCreated();
+
+        // ยอดจริงถูกกว่าที่ส่งมา → ไม่ขวาง ตัดตามยอดจริง
+        $second = $this->makeProduct($seller, $store, ['price' => 100]);
+        $this->postJson('/api/v1/cart/items', ['product_id' => $second->id, 'quantity' => 1])->assertOk();
+        $this->postJson('/api/v1/cart/checkout', [
+            'address_id' => $address->id, 'payment_method' => 'wallet', 'delivery_method' => 'parcel',
+            'expected_total' => 5000,
+        ])->assertCreated();
+
+        $this->assertSame(2, Order::where('user_id', $buyer->id)->count());
     }
 
     // =====================================================
@@ -260,7 +343,7 @@ class CartRiderQuoteTest extends TestCase
 
         $order = Order::where('user_id', $buyer->id)->firstOrFail();
         $this->assertEquals(0, (float) $order->shipping_fee, 'ส่งฟรี → ผู้ซื้อไม่จ่ายค่าส่ง');
-        $this->assertEquals(300, (float) $order->total_amount);
+        $this->assertEquals(300, (float) $order->total_amount, 'ร้านไม่จด VAT → ไม่บวก VAT');
         $this->assertEquals(15, (float) $order->rider_bonus_amount);
         $this->assertEquals(60, (float) $order->delivery_subsidy_amount, 'ร้านออกค่าส่งเต็ม 60 บาท');
 
@@ -273,7 +356,7 @@ class CartRiderQuoteTest extends TestCase
         $this->assertSame($shape, $job->route_polyline);
 
         $summary = $job->toApiSummary();
-        $this->assertSame(['delivery_fee' => 60.0, 'rider_earnings' => 48.0, 'shop_bonus' => 15.0, 'rider_total' => 63.0], $summary['earnings_breakdown']);
+        $this->assertSame(['delivery_fee' => 60.0, 'rider_earnings' => 48.0, 'shop_bonus' => 15.0, 'carry_fee' => 0.0, 'rider_total' => 63.0], $summary['earnings_breakdown']);
         $this->assertSame('valhalla', $summary['distance_source']);
         $this->assertSame($shape, $summary['route_polyline']);
 
@@ -318,7 +401,7 @@ class CartRiderQuoteTest extends TestCase
     }
 
     // =====================================================
-    // ตลาดสด
+    // ตลาดไทยพร้อม
     // =====================================================
 
     public function test_fresh_market_quote_has_rider_keys_and_order_charges_buyer_fee(): void
@@ -326,7 +409,7 @@ class CartRiderQuoteTest extends TestCase
         Http::fake();
         FreshMarketSetting::clearCache();
         FreshMarketSetting::create([
-            'brand_name' => 'ตลาดสดทดสอบ',
+            'brand_name' => 'ตลาดไทยพร้อมทดสอบ',
             'ai_provider' => 'groq',
             'ai_model' => 'llama-3.3-70b-versatile',
             'platform_fee_percentage' => 10,
@@ -372,9 +455,10 @@ class CartRiderQuoteTest extends TestCase
         $this->assertEquals($data['fee_full'], $data['total_fee'], 'total_fee = ค่าส่งเต็ม');
         $this->assertEquals($data['fee_full'], $data['shop_subsidy']);
         $this->assertEquals(12, $data['shop_bonus']);
-        $this->assertEquals(100, $data['grand_total'], 'ผู้ซื้อจ่ายแค่ค่าสินค้า');
+        // ส่งไรเดอร์ = ราคาร้าน 100 + GP 10% (ตลาดไทยพร้อมไม่มี VAT) — ส่งฟรีจึงไม่มีค่าส่ง
+        $this->assertEquals(110, $data['grand_total'], 'ผู้ซื้อจ่ายแค่ค่าสินค้า (ราคาร้าน + GP)');
         $this->assertFalse($data['cod']['available']);
-        $this->assertSame(ShopCartService::COD_PREPAID_REASON, $data['cod']['reason']);
+        $this->assertSame(PaymentMethod::COD_DISABLED_MESSAGE, $data['cod']['reason']);
 
         $order = app(FreshMarketService::class)->createOrderFromItems($buyer, $seller->id, [
             ['listing_id' => $listing->id, 'quantity' => 1],

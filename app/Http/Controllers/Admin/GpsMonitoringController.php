@@ -100,8 +100,8 @@ class GpsMonitoringController extends Controller
                 'provider_longitude' => $booking->provider->current_longitude ?? null,
                 'user_latitude' => $booking->user_live_latitude,
                 'user_longitude' => $booking->user_live_longitude,
-                'service_latitude' => $booking->locations->where('type', 'service')->first()?->latitude,
-                'service_longitude' => $booking->locations->where('type', 'service')->first()?->longitude,
+                'service_latitude' => $booking->locations->where('type', 'service_location')->first()?->latitude,
+                'service_longitude' => $booking->locations->where('type', 'service_location')->first()?->longitude,
             ];
         });
 
@@ -140,7 +140,7 @@ class GpsMonitoringController extends Controller
                 'latitude' => $provider->current_latitude,
                 'longitude' => $provider->current_longitude,
                 'last_update' => $provider->last_location_update,
-                'is_available' => $provider->is_available ?? false,
+                'is_available' => $provider->status === 'available',
             ];
         })->toArray();
     }
@@ -182,7 +182,7 @@ class GpsMonitoringController extends Controller
         $locations = [];
 
         foreach ($bookings as $booking) {
-            $serviceLocation = $booking->locations->where('type', 'service')->first();
+            $serviceLocation = $booking->locations->where('type', 'service_location')->first();
             if ($serviceLocation && $serviceLocation->latitude && $serviceLocation->longitude) {
                 $locations[] = [
                     'id' => $serviceLocation->id,
@@ -213,7 +213,7 @@ class GpsMonitoringController extends Controller
                 continue;
             }
 
-            $serviceLocation = $booking->locations->where('type', 'service')->first();
+            $serviceLocation = $booking->locations->where('type', 'service_location')->first();
             if (! $serviceLocation || ! $serviceLocation->latitude) {
                 continue;
             }
@@ -239,7 +239,7 @@ class GpsMonitoringController extends Controller
     private function calculateStats($bookings)
     {
         // นับ providers ที่ online
-        $activeProviders = ServiceProvider::where('is_available', true)
+        $activeProviders = ServiceProvider::where('status', 'available')
             ->whereNotNull('current_latitude')
             ->where('last_location_update', '>=', now()->subMinutes(10))
             ->count();

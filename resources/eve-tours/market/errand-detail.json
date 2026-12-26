@@ -1,0 +1,107 @@
+{
+  "id": "market.errand-detail",
+  "group": "market",
+  "title": "ติดตามงานฝากซื้อ",
+  "summary": "ดูสถานะ ยืนยันราคา บอกรหัสรับของ และยกเลิกงานฝากซื้อ",
+  "pages": {
+    "web": [
+      "taladsod.errands.show"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "ติดตามงานฝากซื้อ",
+      "body": "หน้านี้ใช้ดูงานฝากซื้อ 1 งาน ขั้นที่ต้องทำเองคือยืนยันราคา และบอกรหัสตอนรับของ หน้าจะอัปเดตเองเมื่อสถานะเปลี่ยนค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "status",
+      "title": "สถานะงาน",
+      "body": "ลำดับงานคือ กำลังหาไรเดอร์ รับงานแล้วรอแจ้งราคา รอคุณยืนยันราคา ไรเดอร์กำลังซื้อของ กำลังไปส่ง และส่งถึงแล้ว",
+      "target": {
+        "web": "market.errand.status"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "price",
+      "title": "ยืนยันราคา",
+      "body": "ตรวจค่าสินค้าหน้าร้านและค่าหิ้วของไรเดอร์ ถ้ารับได้กด ยืนยันราคา ให้ซื้อเลย หลังกดแล้วยกเลิกเองไม่ได้ เพราะไรเดอร์ออกเงินซื้อ\nถ้าไม่รับ กด ไม่รับราคานี้ ยกเลิก ด้านล่าง ต้องตอบภายในเวลาที่กำหนด ไม่อย่างนั้นระบบยกเลิกงาน และอาจหักค่าเสียเวลาไรเดอร์จากเงินคืน",
+      "target": {
+        "web": "market.errand.price"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "receive",
+      "title": "รับของจากไรเดอร์",
+      "body": "ตรวจของให้ครบก่อน แล้วบอกรหัสในกรอบนี้ให้ไรเดอร์เพื่อปิดงาน อย่าบอกรหัสก่อนได้ของ\nถ้ามีปุ่ม ได้รับของแล้ว กดเมื่อได้ของครบ ระบบจะจ่ายเงินให้ไรเดอร์ทันที\nถ้าของไม่มา ไม่ครบ หรือเสียหาย และมีลิงก์ แจ้งปัญหาการรับของ ให้กดแจ้ง เงินจะยังพักไว้",
+      "target": {
+        "web": "market.errand.receive"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "items",
+      "title": "รายการที่ฝากซื้อ",
+      "body": "ของที่คุณสั่ง จำนวน ที่อยู่จัดส่ง และโน้ตถึงไรเดอร์",
+      "target": {
+        "web": "market.errand.items"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "money",
+      "title": "เงินของงานนี้",
+      "body": "จ่ายไว้ คือยอดทั้งหมดที่ตัดจากกระเป๋า แยกเป็นงบ ค่าส่ง และทิป เมื่อซื้อแล้วจะดูรูปใบเสร็จได้ เมื่องานจบจะเห็นยอดที่คืนเข้ากระเป๋า",
+      "target": {
+        "web": "market.errand.money"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "rider",
+      "title": "ติดต่อไรเดอร์",
+      "body": "กด โทร เพื่อคุยกับไรเดอร์ เช่น ของหมดหรือขอเปลี่ยน กด ดูตำแหน่งไรเดอร์ เพื่อดูบนแผนที่",
+      "target": {
+        "web": "market.errand.rider"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "cancel",
+      "title": "ยกเลิกงาน",
+      "body": "ยกเลิกได้จนกว่าจะยืนยันราคา ถ้าไรเดอร์ยังไม่เดินทาง คืนเงินเต็มจำนวน ถ้าเดินทางไปแล้วอาจหักค่าเสียเวลา ยอดประมาณจะแสดงก่อนให้คุณยืนยัน",
+      "target": {
+        "web": "market.errand.cancel"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    }
+  ]
+}

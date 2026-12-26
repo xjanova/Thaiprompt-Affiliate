@@ -40,7 +40,7 @@ class TreeController extends Controller
     {
         return response()->json([
             'success' => false,
-            'message' => 'This endpoint has been deprecated. Please use MLM Genealogy endpoints instead.',
+            'message' => 'This endpoint has been deprecated. Please use network genealogy endpoints instead.',
             'deprecated' => true,
             'migration_guide' => [
                 'old_endpoint' => '/api/v1/tree',
@@ -59,7 +59,7 @@ class TreeController extends Controller
     {
         return response()->json([
             'success' => false,
-            'message' => 'This endpoint has been deprecated. Please use admin MLM genealogy instead.',
+            'message' => 'This endpoint has been deprecated. Please use admin network genealogy instead.',
             'deprecated' => true,
             'migration_guide' => [
                 'old_endpoint' => '/api/v1/admin/tree',
@@ -77,7 +77,7 @@ class TreeController extends Controller
     {
         return response()->json([
             'success' => false,
-            'message' => 'This endpoint has been deprecated. Binary tree is available through MLM genealogy.',
+            'message' => 'This endpoint has been deprecated. Binary tree is available through network genealogy.',
             'deprecated' => true,
             'migration_guide' => [
                 'old_endpoint' => '/api/v1/tree/binary',
@@ -95,7 +95,7 @@ class TreeController extends Controller
     {
         return response()->json([
             'success' => false,
-            'message' => 'This endpoint has been deprecated. Binary tree is available through admin MLM genealogy.',
+            'message' => 'This endpoint has been deprecated. Binary tree is available through admin network genealogy.',
             'deprecated' => true,
             'migration_guide' => [
                 'old_endpoint' => '/api/v1/admin/tree/binary',

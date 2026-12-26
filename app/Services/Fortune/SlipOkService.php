@@ -820,6 +820,15 @@ class SlipOkService
     }
 
     /**
+     * 🧾 (2026-11-24) เวอร์ชัน public ของด่าน 3 — ให้เส้น "ใช้สิทธิ์สลิปจากเพจในไลน์" ตัดสินยอดด้วยกฎเดียวกัน
+     *   (เส้นนั้นเรียก evaluateForReading ไม่ได้ เพราะเลขอ้างอิงถูกจองไว้ในทะเบียนแล้ว = ตีเป็นซ้ำเสมอ)
+     */
+    public function minimumAmountFor(FortuneReading $reading): float
+    {
+        return $this->minAmountForReading($reading);
+    }
+
+    /**
      * ยอดขั้นต่ำที่อนุมัติได้ = max(slipok_min_amount, ราคาบิลจริง)
      *   - กันโอนต่ำกว่าราคาสินค้า (Celtic 99 / Deep 39)
      *   - user spec: "ไม่ต่ำกว่า 99"

@@ -67,6 +67,12 @@ class FortuneReferral extends Model
 
     public const STATUS_EXPIRED = 'expired';
 
+    /**
+     * 🗓️ (F15/M11) ระยะผูกผู้เชิญ นับจากเวลาที่เพื่อนกดลิงก์ (followed_at)
+     *   เดิมหมดอายุ 24 ชม. นับจากตอนสร้างลิงก์ → เพื่อนที่กดทันแต่จ่ายวันถัดไปไปลงใต้ผู้ดูแลถาวร
+     */
+    public const ATTRIBUTION_WINDOW_DAYS = 30;
+
     // ============================
     // Relationships
     // ============================
@@ -183,11 +189,47 @@ class FortuneReferral extends Model
      */
     public function markAsFollowed(string $lineUserId): void
     {
+        // 🗓️ (F15) แถวของเพื่อนที่กดแล้วมีอายุ followed_at + 30 วัน — เผื่อต่อสายทันทีไม่สำเร็จ ยังผูกตอนมีบิลแรกได้
+        $followedAt = now();
+
         $this->update([
             'referred_line_user_id' => $lineUserId,
             'status' => self::STATUS_FOLLOWED,
-            'followed_at' => now(),
+            'followed_at' => $followedAt,
+            'expires_at' => $followedAt->copy()->addDays(self::ATTRIBUTION_WINDOW_DAYS),
         ]);
+    }
+
+    /**
+     * 🔗 (2026-12-24) เพื่อนส่งรหัสจากลิงก์ → จองแถวของเพื่อนคนนี้ (followed)
+     *
+     * เดิม 1 ลิงก์ = 1 คน ภายใน 24 ชม. → แชร์ลงกลุ่มแล้วคนที่สองเจอ "ลิงก์นี้ถูกใช้งานแล้ว"
+     *   คนแรกใช้แถวของลิงก์เอง คนถัดไป (หรือลิงก์เก่าที่เคยหมดอายุ) ได้แถวใหม่ของผู้เชิญคนเดิม
+     *   จองด้วย UPDATE ... WHERE pending → กดพร้อมกันสองคนไม่ทับแถวเดียวกัน
+     */
+    public function claimFor(string $lineUserId): self
+    {
+        $won = self::whereKey($this->id)
+            ->where('status', self::STATUS_PENDING)
+            ->whereNull('referred_line_user_id')
+            ->update(['status' => self::STATUS_FOLLOWED, 'referred_line_user_id' => $lineUserId]) === 1;
+
+        $row = $won ? $this->fresh() : self::createForUser($this->referrerUser, $this->referrerMlmMember);
+        if (! $won && $this->referrer_mlm_member_id) {
+            $prospect = MlmProspect::create([
+                'sponsor_mlm_member_id' => $this->referrer_mlm_member_id,
+                'sponsor_user_id' => $this->referrer_user_id,
+                'referral_token' => $row->referral_token,
+                'invitation_url' => url('/fortune/invite/'.$this->referral_token),
+                'status' => 'pending',
+                'is_locked' => false,
+                'notes' => 'จากระบบเชิญเพื่อนดูดวง',
+            ]);
+            $row->update(['mlm_prospect_id' => $prospect->id]);
+        }
+        $row->markAsFollowed($lineUserId);
+
+        return $row;
     }
 
     /**
@@ -232,7 +274,7 @@ class FortuneReferral extends Model
     /**
      * สร้าง referral record สำหรับคนเชิญ
      *
-     * หมดอายุ 24 ชม. (1 วัน) เพื่อจำกัดเวลารับเชิญ
+     * 🔗 (2026-12-24) ลิงก์ไม่หมดอายุ — แชร์ลงกลุ่ม/โพสต์ครั้งเดียว ใครกดเมื่อไหร่ก็ต่อสายได้ (ดู claimFor)
      */
     public static function createForUser(User $user, ?MlmMember $member = null, ?int $prospectId = null): self
     {
@@ -242,7 +284,7 @@ class FortuneReferral extends Model
             'referrer_mlm_member_id' => $member?->id,
             'mlm_prospect_id' => $prospectId,
             'status' => self::STATUS_PENDING,
-            'expires_at' => now()->addHours(24),
+            'expires_at' => null,
         ]);
     }
 

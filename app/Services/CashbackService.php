@@ -7,6 +7,7 @@ use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\Wallet;
 use App\Models\WalletTransaction;
+use App\Support\TransactionGuard;
 use Exception;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -49,7 +50,14 @@ class CashbackService
             return 0;
         }
         // ⚠️ แก้ไข: ใช้ unit_price แทน price (OrderItem ไม่มี field price)
-        $itemTotal = $item->unit_price * $item->quantity;
+        // 🎟️ ฐานคิดเงินคืน = ยอดที่ลูกค้าจ่ายจริงของบรรทัดนี้ (ราคา × จำนวน − ส่วนลดคูปองร้าน)
+        //    เดิมคิดจากราคาเต็ม → แพลตฟอร์มจ่ายเงินคืนบนส่วนที่ลูกค้าไม่ได้จ่าย (บรรทัดที่ไม่มีส่วนลดได้เท่าเดิม)
+        //    ร้านจด VAT ราคารวม VAT แล้ว → ถอด VAT ก่อน (VAT เป็นเงินนำส่งสรรพากร ไม่ใช่ยอดซื้อ)
+        $itemTotal = max(0.0, round(
+            (float) $item->unit_price * (int) $item->quantity - (float) ($item->discount_amount ?? 0),
+            2
+        ));
+        $itemTotal = $item->order?->withoutVat($itemTotal) ?? $itemTotal;
 
         // Check for product-specific cashback first
         $productSetting = CashbackSetting::getProductSetting($product->id);
@@ -74,7 +82,10 @@ class CashbackService
      */
     public function calculateProductCashback($product, float $price, int $quantity = 1): array
     {
-        $itemTotal = $price * $quantity;
+        // ฐานเดียวกับตอนจ่ายเงินคืนจริง: ราคาที่ลูกค้าเห็นของร้านจด VAT รวม VAT แล้ว → ถอดออกก่อน
+        $engine = app(\App\Services\Pricing\PricingEngine::class);
+        $itemTotal = round($price * $quantity, 2);
+        $itemTotal = round($itemTotal - $engine->vatInPrice($itemTotal, $engine->productVatRate($product)), 2);
 
         // Check for product-specific cashback first
         $productSetting = CashbackSetting::getProductSetting($product->id);
@@ -134,9 +145,10 @@ class CashbackService
             return null;
         }
 
-        // For COD orders, don't process cashback until admin approves
-        // This will be handled separately when admin confirms receipt
-        if ($order->payment_method === 'cod' && $order->status !== 'delivered') {
+        // เก็บเงินปลายทาง: จ่ายเงินคืนหลังของถึงมือผู้ซื้อแล้ว (delivered หรือ completed)
+        // 🐛 (2026-12-17) เดิมรับเฉพาะ delivered — ไรเดอร์นำส่งเงิน COD ช้า (ยอดวอลเลตไม่พอ) แล้วผู้ซื้อกด
+        //    "ได้รับสินค้า" ไปก่อน (completed) → พอเงินเข้า (paid) ด่านนี้ข้ามเงินคืนถาวร ไม่มีใครลองใหม่
+        if ($order->payment_method === 'cod' && ! in_array($order->status, ['delivered', 'completed'], true)) {
             Log::info('COD order not delivered yet, skipping cashback', ['order_id' => $order->id]);
 
             return null;
@@ -160,7 +172,9 @@ class CashbackService
                 $order->setRawAttributes($locked->getAttributes(), true);
 
                 // Calculate cashback
-                $cashbackAmount = $this->calculateOrderCashback($order);
+                // คืนเงินบางรายการไปแล้ว → แคชแบ็คเฉพาะส่วนที่ลูกค้ายังถือของอยู่
+                $cashbackAmount = round($this->calculateOrderCashback($order)
+                    * app(\App\Services\Refunds\ShopRefundService::class)->keptGoodsRatio($order), 2);
 
                 if ($cashbackAmount <= 0) {
                     Log::info('No cashback applicable for order', ['order_id' => $order->id]);
@@ -225,7 +239,7 @@ class CashbackService
                 ]);
 
                 return $transaction;
-            });
+            }, TransactionGuard::ATTEMPTS);
         } catch (Exception $e) {
             Log::error('Failed to process cashback', [
                 'order_id' => $order->id,
@@ -310,10 +324,44 @@ class CashbackService
         $totalTransactions = $query->count();
         $averageCashback = $totalTransactions > 0 ? $totalCashback / $totalTransactions : 0;
 
+        // แนวโน้มรายเดือน และผู้ใช้ที่ได้รับสูงสุด (หน้าสถิติอ่านคีย์เหล่านี้ แต่เดิมไม่เคยส่งไป)
+        $monthlyTrend = (clone $query)
+            ->selectRaw("DATE_FORMAT(created_at, '%Y-%m') as month, COUNT(*) as count, SUM(amount) as total")
+            ->groupBy('month')
+            ->orderByDesc('month')
+            ->limit(12)
+            ->get()
+            ->mapWithKeys(fn ($row) => [$row->month => [
+                'count' => (int) $row->count,
+                'total' => (float) $row->total,
+                'average' => $row->count > 0 ? $row->total / $row->count : 0,
+            ]])
+            ->all();
+
+        $topUsers = (clone $query)
+            ->with('user:id,name,email')
+            ->selectRaw('user_id, COUNT(*) as count, SUM(amount) as total')
+            ->groupBy('user_id')
+            ->orderByDesc('total')
+            ->limit(10)
+            ->get()
+            ->map(fn ($row) => [
+                'name' => $row->user?->name,
+                'email' => $row->user?->email,
+                'count' => (int) $row->count,
+                'total' => (float) $row->total,
+            ])
+            ->values()
+            ->all();
+
         return [
             'total_cashback' => $totalCashback,
             'total_transactions' => $totalTransactions,
+            'total_orders' => (clone $query)->distinct()->count('reference_id'),
+            'active_settings' => CashbackSetting::where('is_active', true)->count(),
             'average_cashback' => round($averageCashback, 2),
+            'monthly_trend' => $monthlyTrend,
+            'top_users' => $topUsers,
             'formatted_total' => '฿'.number_format($totalCashback, 2),
             'formatted_average' => '฿'.number_format($averageCashback, 2),
         ];

@@ -17,9 +17,11 @@ import { router, useFocusEffect } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuthStore } from '@/stores/authStore';
 import { useCartStore, type CartItem } from '@/stores/cartStore';
-import { Button3D, Card3D, EmptyState, Icon, Pill, PriceText, Screen, resultHaptic } from '@/components/ui';
-import { IconTile, MetaItem, QuantityStepper, StickyBar, ThumbImage } from '@/components/shop';
+import { Button3D, Card3D, EmptyState, Icon, Pill, PriceText, Screen, TpixPrice, TpixTotal, resultHaptic } from '@/components/ui';
+import { useTpixSpot } from '@/stores/tpixPriceStore';
+import { IconTile, MetaItem, NoticeBanner, QuantityStepper, StickyBar, ThumbImage, vatLabel } from '@/components/shop';
 import { useTheme, spacing, typography } from '@/theme';
+import { TourTarget } from '@/components/eve/tour/EveTour';
 
 const QTY_DEBOUNCE_MS = 450;
 
@@ -29,12 +31,44 @@ interface ItemRowProps {
   busy: boolean;
   onQuantity: (next: number) => void;
   onRemove: () => void;
+  /** แถวแรกของตะกร้า — เป็นจุดที่น้อง Eve ชี้ตอนสอน (ปุ่มจำนวน / ปุ่มลบ) */
+  tour?: boolean;
 }
 
-const ItemRow: React.FC<ItemRowProps> = ({ item, quantity, busy, onQuantity, onRemove }) => {
+const ItemRow: React.FC<ItemRowProps> = ({ item, quantity, busy, onQuantity, onRemove, tour = false }) => {
   const { colors } = useTheme();
   const hasDiscount = item.original_price !== null && item.original_price > item.unit_price;
   const maxQty = Math.max(1, Math.min(99, item.max_quantity || 99));
+
+  // แถวชื่อ + ปุ่มลบ / แถวปุ่มจำนวน — ครอบทั้งแถวเป็นจุดสอน (ไม่ครอบชิดปุ่ม จะได้ไม่บีบพื้นที่แตะ hitSlop)
+  const topRow = (
+    <View style={styles.itemTop}>
+      <Text numberOfLines={2} style={[typography.bodyStrong, styles.flex, { color: colors.textStrong }]}>
+        {item.name}
+      </Text>
+      <Pressable
+        onPress={onRemove}
+        disabled={busy}
+        accessibilityRole="button"
+        accessibilityLabel={`ลบ ${item.name} ออกจากตะกร้า`}
+        hitSlop={10}
+        style={({ pressed }) => [styles.removeButton, { backgroundColor: colors.inset, opacity: busy ? 0.4 : pressed ? 0.6 : 1 }]}
+      >
+        <Icon name="trash" size={15} color={colors.textMuted} />
+      </Pressable>
+    </View>
+  );
+  const qtyRow = (
+    <View style={styles.qtyRow}>
+      <QuantityStepper value={quantity} min={1} max={maxQty} size="sm" onChange={onQuantity} busy={busy} />
+      <View style={styles.lineTotal}>
+        <PriceText amount={item.unit_price * quantity} size="md" tone="strong" />
+        {quantity > 1 && (
+          <TpixPrice tpix={item.tpix} thb={item.unit_price * quantity} quantity={quantity} size="xs" align="right" />
+        )}
+      </View>
+    </View>
+  );
 
   return (
     <View style={[styles.itemRow, !item.is_available && styles.dimmed]}>
@@ -47,26 +81,14 @@ const ItemRow: React.FC<ItemRowProps> = ({ item, quantity, busy, onQuantity, onR
       </Pressable>
 
       <View style={styles.flex}>
-        <View style={styles.itemTop}>
-          <Text numberOfLines={2} style={[typography.bodyStrong, styles.flex, { color: colors.textStrong }]}>
-            {item.name}
-          </Text>
-          <Pressable
-            onPress={onRemove}
-            disabled={busy}
-            accessibilityRole="button"
-            accessibilityLabel={`ลบ ${item.name} ออกจากตะกร้า`}
-            hitSlop={10}
-            style={({ pressed }) => [styles.removeButton, { backgroundColor: colors.inset, opacity: busy ? 0.4 : pressed ? 0.6 : 1 }]}
-          >
-            <Icon name="trash" size={15} color={colors.textMuted} />
-          </Pressable>
-        </View>
+        {tour ? <TourTarget id="order.cart.remove">{topRow}</TourTarget> : topRow}
 
         <View style={styles.priceRow}>
           <PriceText amount={item.unit_price} size="sm" tone="gold" />
           {hasDiscount && <PriceText amount={item.original_price} size="xs" tone="muted" strike bold={false} />}
         </View>
+        {/* 🪙 ราคาเหรียญ TPIX ต่อชิ้น */}
+        <TpixPrice tpix={item.tpix} size="xs" />
 
         {!item.is_available ? (
           <MetaItem
@@ -75,11 +97,10 @@ const ItemRow: React.FC<ItemRowProps> = ({ item, quantity, busy, onQuantity, onR
             color={colors.danger}
             style={styles.unavailable}
           />
+        ) : tour ? (
+          <TourTarget id="order.cart.qty">{qtyRow}</TourTarget>
         ) : (
-          <View style={styles.qtyRow}>
-            <QuantityStepper value={quantity} min={1} max={maxQty} size="sm" onChange={onQuantity} busy={busy} />
-            <PriceText amount={item.unit_price * quantity} size="md" tone="strong" />
-          </View>
+          qtyRow
         )}
         {item.is_available && item.stock !== null && item.stock <= 5 && (
           <MetaItem icon="warning" text={`เหลือเพียง ${item.stock} ชิ้น`} color={colors.warning} style={styles.lowStock} />
@@ -96,6 +117,8 @@ export default function CartScreen() {
   const cart = useCartStore((s) => s.cart);
   const loading = useCartStore((s) => s.loading);
   const loadError = useCartStore((s) => s.error);
+  // 🪙 ราคา TPIX สด (ใช้คิดยอดรวมโดยประมาณ)
+  useTpixSpot(isAuthenticated);
 
   const [refreshing, setRefreshing] = useState(false);
   /** จำนวนที่ผู้ใช้กดไว้แต่ยังไม่ได้ส่ง/ยังไม่ตอบกลับ */
@@ -245,6 +268,12 @@ export default function CartScreen() {
     return Array.from(byStore.values()).filter((g) => g.items.length > 0);
   }, [cart?.stores, availableItems]);
 
+  /** 🪙 รายการสำหรับคิดยอดเหรียญรวม (รายการราคาเหรียญคงที่ไม่แปลงจากบาท) */
+  const tpixLines = useMemo(
+    () => availableItems.map((i) => ({ tpix: i.tpix, quantity: i.quantity, thb: i.line_total })),
+    [availableItems]
+  );
+
   const removeUnavailable = () => {
     Alert.alert(
       'เอาสินค้าที่สั่งไม่ได้ออก?',
@@ -311,15 +340,17 @@ export default function CartScreen() {
   if (items.length === 0) {
     return (
       <Screen title="ตะกร้าสินค้า" scroll={false}>
-        <EmptyState
-          art="cart"
-          title="ตะกร้ายังว่างอยู่"
-          message="เลือกของถูกใจแล้วกดใส่ตะกร้าได้เลย"
-          actionLabel="ไปช้อปเลย"
-          onAction={() => router.replace('/(tabs)/shop' as never)}
-          secondaryActionLabel="ไปตลาดสด"
-          onSecondaryAction={() => router.push('/taladsod' as never)}
-        />
+        <TourTarget id="order.cart.empty" style={styles.flex}>
+          <EmptyState
+            art="cart"
+            title="ตะกร้ายังว่างอยู่"
+            message="เลือกของถูกใจแล้วกดใส่ตะกร้าได้เลย"
+            actionLabel="ไปช้อปเลย"
+            onAction={() => router.replace('/(tabs)/shop' as never)}
+            secondaryActionLabel="ไปตลาดไทยพร้อม"
+            onSecondaryAction={() => router.push('/taladsod' as never)}
+          />
+        </TourTarget>
       </Screen>
     );
   }
@@ -334,19 +365,23 @@ export default function CartScreen() {
         refreshing={refreshing}
         onRefresh={onRefresh}
         right={
-          <Button3D
-            title="ล้าง"
-            icon="trash"
-            variant="ghost"
-            size="sm"
-            onPress={clearAll}
-            loading={clearing}
-            accessibilityLabel="ล้างตะกร้าทั้งหมด"
-          />
+          <TourTarget id="order.cart.more-actions">
+            <Button3D
+              title="ล้าง"
+              icon="trash"
+              variant="ghost"
+              size="sm"
+              onPress={clearAll}
+              loading={clearing}
+              accessibilityLabel="ล้างตะกร้าทั้งหมด"
+            />
+          </TourTarget>
         }
         contentStyle={{ paddingBottom: 130 + Math.max(insets.bottom, spacing.md) }}
       >
-        {groups.map((group) => (
+        <NoticeBanner tone="info" text="สินค้าร้านค้า ตลาดไทยพร้อม และฝากหิ้ว สั่งรวมกันไม่ได้ ต้องทำแยกคนละออเดอร์" />
+        <TourTarget id="order.cart.items">
+        {groups.map((group, groupIndex) => (
           <Card3D key={group.key} padding={0} radius={22} style={styles.group}>
             <View style={[styles.groupHeader, { borderBottomColor: colors.divider }]}>
               <IconTile icon="storefront" size={38} />
@@ -364,6 +399,7 @@ export default function CartScreen() {
                     busy={!!busyItems[item.id]}
                     onQuantity={(next) => changeQuantity(item, next)}
                     onRemove={() => removeItem(item)}
+                    tour={groupIndex === 0 && index === 0}
                   />
                 </View>
               </View>
@@ -376,8 +412,10 @@ export default function CartScreen() {
             )}
           </Card3D>
         ))}
+        </TourTarget>
 
         {unavailableItems.length > 0 && (
+          <TourTarget id="order.cart.unavailable">
           <Card3D padding={0} radius={22} style={styles.group}>
             <View style={[styles.groupHeader, { borderBottomColor: colors.divider }]}>
               <IconTile icon="warning" tone="danger" size={38} weight="fill" />
@@ -400,9 +438,11 @@ export default function CartScreen() {
               <Button3D title="เอาสินค้าเหล่านี้ออก" icon="trash" variant="danger" size="sm" onPress={removeUnavailable} />
             </View>
           </Card3D>
+          </TourTarget>
         )}
 
         {/* สรุปยอดจาก server */}
+        <TourTarget id="order.cart.summary">
         <Card3D variant="inset" padding={spacing.lg} radius={20} style={styles.group}>
           <View style={styles.summaryRow}>
             <Text style={[typography.body, { color: colors.text }]}>ค่าสินค้า ({summary.available_items_count} ชิ้น)</Text>
@@ -422,6 +462,19 @@ export default function CartScreen() {
               <PriceText amount={-summary.discount} size="sm" tone="success" />
             </View>
           )}
+          {/* VAT ที่บวกเพิ่ม (server รุ่นเก่า) */}
+          {summary.vat > 0 && (
+            <View style={styles.summaryRow}>
+              <Text style={[typography.body, { color: colors.text }]}>{vatLabel(summary.vat_rate)}</Text>
+              <PriceText amount={summary.vat} decimals={2} size="sm" tone="strong" />
+            </View>
+          )}
+          {/* ร้านที่จด VAT: ราคารวม VAT แล้ว ไม่บวกเพิ่ม · ร้านไม่จด VAT ไม่แสดง */}
+          {summary.vat_included > 0 && (
+            <Text style={[typography.caption, styles.vatNote, { color: colors.textMuted }]}>
+              {`รวม ${vatLabel(summary.vat_rate)} แล้ว ฿${summary.vat_included.toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
+            </Text>
+          )}
           <View style={[styles.summaryNote, { borderTopColor: colors.divider }]}>
             <Icon name="info" size={15} color={colors.textMuted} />
             <Text style={[typography.caption, styles.flex, { color: colors.textMuted }]}>
@@ -429,14 +482,20 @@ export default function CartScreen() {
             </Text>
           </View>
         </Card3D>
+        </TourTarget>
       </Screen>
 
       {/* แถบชำระเงิน */}
       <StickyBar style={styles.bottomBar}>
         <View style={styles.flex}>
-          <Text style={[typography.caption, { color: colors.textMuted }]}>ยอดรวมโดยประมาณ</Text>
-          <PriceText amount={summary.grand_total} size="lg" tone="gold" />
+          <TourTarget id="order.cart.total">
+            <Text style={[typography.caption, { color: colors.textMuted }]}>ยอดรวมโดยประมาณ</Text>
+            <PriceText amount={summary.grand_total} size="lg" tone="gold" />
+            {/* 🪙 ยอดเหรียญ TPIX โดยประมาณ (ราคาสดจาก DEX · ยอดจริงออกตอนสั่งซื้อ) */}
+            {summary.tpix_payable !== false && <TpixTotal thb={summary.grand_total} lines={tpixLines} size="xs" />}
+          </TourTarget>
         </View>
+        <TourTarget id="order.cart.checkout">
         <Button3D
           title={unavailableItems.length > 0 ? 'จัดการตะกร้าก่อน' : 'ไปชำระเงิน'}
           iconRight={unavailableItems.length > 0 ? undefined : 'arrow-right'}
@@ -446,6 +505,7 @@ export default function CartScreen() {
           onPress={goCheckout}
           style={styles.checkoutButton}
         />
+        </TourTarget>
       </StickyBar>
     </View>
   );
@@ -508,6 +568,10 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
     marginTop: spacing.sm,
   },
+  lineTotal: {
+    flexShrink: 1,
+    alignItems: 'flex-end',
+  },
   unavailable: {
     marginTop: spacing.xs,
   },
@@ -539,6 +603,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginBottom: spacing.sm,
   },
+  vatNote: { textAlign: 'right', marginTop: 4 },
   summaryNote: {
     flexDirection: 'row',
     alignItems: 'flex-start',

@@ -138,6 +138,61 @@ class LineMobileLoginTest extends TestCase
         $this->assertSame(1, User::where('line_user_id', 'U0000000000000000000000000000test')->count());
     }
 
+    /** สมาชิกผู้ชวน + ผู้แนะนำตั้งต้น สำหรับเทสต์รหัสชวนเพื่อน */
+    private function inviter(string $code): \App\Models\MlmMember
+    {
+        $plan = \App\Models\MlmPlan::firstOrCreate(['slug' => 'hybrid-line-test'], [
+            'name' => 'Hybrid', 'name_th' => 'ไฮบริด', 'type' => 'hybrid', 'is_active' => true, 'is_default' => true,
+        ]);
+
+        return \App\Models\MlmMember::create([
+            'user_id' => User::factory()->create()->id,
+            'mlm_plan_id' => $plan->id,
+            'member_code' => $code,
+            'unilevel_level' => 1,
+            'unilevel_path' => '',
+            'status' => 'active',
+            'is_qualified' => true,
+            'joined_at' => now(),
+        ]);
+    }
+
+    /** (2026-12-23) Android ปิดแอประหว่างอยู่หน้า LINE → แอปลืมรหัส แต่เซิร์ฟเวอร์จำไว้คู่กับ state */
+    public function test_invite_code_sent_with_the_login_url_survives_an_app_restart(): void
+    {
+        $inviter = $this->inviter('MLMLINEREF1');
+        $state = $this->getJson('/api/v1/auth/line/mobile-url?referral_code=MLMLINEREF1')->assertOk()->json('data.state');
+
+        // หน้าเว็บ callback ยังรู้ว่าเป็นคำขอจากแอป
+        $this->get('/auth/line/callback?'.http_build_query(['code' => 'code-1', 'state' => $state]))->assertOk();
+
+        $this->postJson('/api/v1/auth/line/mobile-callback', ['code' => 'code-1', 'state' => $state])->assertCreated();
+
+        $user = User::where('line_user_id', 'U0000000000000000000000000000test')->firstOrFail();
+        $this->assertSame((int) $inviter->user_id, (int) $user->sponsor_id);
+        $this->assertSame($inviter->id, (int) \App\Models\MlmMember::where('user_id', $user->id)->value('original_sponsor_id'));
+    }
+
+    public function test_code_from_the_callback_wins_and_a_malformed_code_never_blocks_the_login(): void
+    {
+        $this->inviter('MLMLINEREF2');
+        $typed = $this->inviter('MLMLINEREF3');
+        $state = $this->getJson('/api/v1/auth/line/mobile-url?referral_code=MLMLINEREF2')->json('data.state');
+        $this->postJson('/api/v1/auth/line/mobile-callback', ['code' => 'code-1', 'state' => $state, 'referral_code' => 'MLMLINEREF3'])->assertCreated();
+        $this->assertSame((int) $typed->user_id, (int) User::where('line_user_id', 'U0000000000000000000000000000test')->value('sponsor_id'));
+
+        $this->getJson('/api/v1/auth/line/mobile-url?referral_code[]=x')->assertOk();
+        $this->getJson('/api/v1/auth/line/mobile-url?referral_code='.urlencode('<b>'))->assertOk();
+    }
+
+    /** state ที่ออกก่อน deploy เก็บแค่ true — ต้องยังล็อกอินได้ */
+    public function test_state_issued_before_the_deploy_still_works(): void
+    {
+        Cache::put(\App\Http\Controllers\Auth\LineLoginController::MOBILE_STATE_CACHE_PREFIX.'old-state', true, now()->addMinutes(5));
+
+        $this->postJson('/api/v1/auth/line/mobile-callback', ['code' => 'code-1', 'state' => 'old-state'])->assertCreated();
+    }
+
     public function test_state_is_single_use_so_a_code_is_never_exchanged_twice(): void
     {
         [, $state] = $this->requestAuthUrl();

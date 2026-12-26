@@ -1,5 +1,5 @@
 {{--
- | รายละเอียดออเดอร์ตลาดสด (ผู้ซื้อ — taladsod.orders.show) — ธีม V4 (frontend-v4)
+ | รายละเอียดออเดอร์ตลาดไทยพร้อม (ผู้ซื้อ — taladsod.orders.show) — ธีม V4 (frontend-v4)
  | Controller: FreshMarket\HomeController@orderDetail
  | ตัวแปร: $order (seller, listing, riderJob.rider, items), $allowedActions (ของผู้ซื้อ: confirm|cancel), $canReview
  | ฟอร์ม: PUT taladsod.orders.confirm {buyer_rating?, buyer_review?, rider_rating?} · PUT taladsod.orders.cancel {reason?}
@@ -9,7 +9,7 @@
  --}}
 @extends('layouts.frontend-v4')
 
-@section('title', 'ออเดอร์ #'.$order->order_number.' · ตลาดสด')
+@section('title', 'ออเดอร์ #'.$order->order_number.' · ตลาดไทยพร้อม')
 
 @section('meta')
     <meta name="robots" content="noindex">
@@ -81,10 +81,10 @@
         </nav>
 
         {{-- ════════ หัวออเดอร์ + ขั้นตอน ════════ --}}
-        <section class="tp-card" style="padding:20px;">
+        <section data-tour="market.order.status" class="tp-card" style="padding:20px;">
             <div class="ts-row" style="justify-content:space-between; gap:12px;">
                 <div style="min-width:0;">
-                    <div class="sf-kicker">ออเดอร์ตลาดสด</div>
+                    <div class="sf-kicker">ออเดอร์ตลาดไทยพร้อม</div>
                     <h1 class="ts-h1" style="font-size:clamp(20px,4vw,27px);">#{{ $order->order_number }}</h1>
                     <div class="ts-muted ts-small" style="margin-top:4px;">สั่งเมื่อ {{ $ui::date($order->created_at) }} · {{ $ui::deliveryLabel($order->delivery_type) }}</div>
                 </div>
@@ -129,11 +129,15 @@
             </div>
         </section>
 
+{{-- 💬📞 แชท + โทรในระบบระหว่างออเดอร์ (2026-12-20) — ไม่ใช่ผู้ร่วมห้อง/ออเดอร์ไม่มีห้อง = ไม่แสดง --}}
+@include('order-chat._widget', ['chatType' => 'fresh-market', 'chatOrderId' => $order->id])
+
+
         <div class="sf-2col" style="margin-top:16px;">
             <div class="sf-stack">
                 {{-- ════════ ติดตามไรเดอร์สด ════════ --}}
                 @if($showLive)
-                    <section class="tp-card ts-stack" aria-labelledby="od-live-h">
+                    <section data-tour="market.order.rider" class="tp-card ts-stack" aria-labelledby="od-live-h">
                         <div class="ts-row" style="justify-content:space-between;">
                             <h2 id="od-live-h" class="ts-h2"><i class="fas fa-motorcycle" style="color:var(--accent2);" aria-hidden="true"></i> ติดตามไรเดอร์</h2>
                             @if($trackingUrl)
@@ -161,6 +165,7 @@
                             </div>
                         </template>
                         {{-- GPS ขาดช่วง (is_stale) = จุดสีเหลืองไม่กะพริบ + บอกเหตุผล (ไม่หลอกว่าเป็นตำแหน่งสด) --}}
+                        <p style="margin:0; font-size:14px; font-weight:700;" x-show="riderLoc && etaText" x-cloak><i class="fas fa-clock" style="color:var(--accent2);" aria-hidden="true"></i> <span x-text="etaText"></span></p>
                         <p class="ts-muted ts-small" style="margin:0;" x-show="riderLoc && updatedAt"><span class="ts-dot" :class="stale ? 'ts-tone-warn' : 'live ts-tone-ok'" style="display:inline-block; margin-right:6px;"></span>ตำแหน่งไรเดอร์อัปเดต <span x-text="window.ts.timeAgo(updatedAt)"></span><span x-show="stale && reasonText" x-text="' · ' + reasonText"></span></p>
 
                         {{-- แชร์ตำแหน่งของฉัน --}}
@@ -182,7 +187,7 @@
                 @endif
 
                 {{-- ════════ รายการสินค้า ════════ --}}
-                <section class="tp-card" aria-labelledby="od-items-h">
+                <section data-tour="market.order.items" class="tp-card" aria-labelledby="od-items-h">
                     <h2 id="od-items-h" class="ts-h2" style="margin-bottom:6px;"><i class="fas fa-bowl-food" style="color:var(--accent2);" aria-hidden="true"></i> รายการสินค้า</h2>
                     @foreach($lines as $item)
                         <div class="ts-line">
@@ -216,6 +221,9 @@
                     </div>
                 </section>
 
+                {{-- ════════ 🎁 ทิปไรเดอร์ / ร้าน (2026-12-19) — แสดงเฉพาะเมื่อผู้ซื้อทิปได้จริง ════════ --}}
+                <x-gifts.tip-panel context-type="fresh_market_order" :context-id="$order->id" />
+
                 {{-- ════════ รีวิว ════════ --}}
                 @if($order->buyer_rating)
                     <section class="tp-card ts-stack">
@@ -226,7 +234,7 @@
                         @endif
                     </section>
                 @elseif($canReview && ! in_array('confirm', $allowedActions, true))
-                    <section id="review" class="tp-card" x-data="{ rating: {{ (int) old('buyer_rating', 5) }}, riderRating: {{ (int) old('rider_rating', 0) }} }">
+                    <section data-tour="market.order.review" id="review" class="tp-card" x-data="{ rating: {{ (int) old('buyer_rating', 5) }}, riderRating: {{ (int) old('rider_rating', 0) }} }">
                         <form method="POST" action="{{ route('taladsod.orders.review', $order) }}" class="ts-stack" x-data="{ sending: false }" x-on:submit="sending = true">
                             @csrf
                             <h2 class="ts-h2"><i class="fas fa-star" style="color:var(--sf-star, #e6b347);" aria-hidden="true"></i> ให้คะแนนร้าน</h2>
@@ -257,19 +265,23 @@
             <aside class="sf-sticky sf-stack" aria-label="ข้อมูลออเดอร์">
                 {{-- ปุ่มของผู้ซื้อ --}}
                 @if(in_array('confirm', $allowedActions, true) || in_array('cancel', $allowedActions, true))
-                    <div class="tp-card ts-stack">
+                    <div data-tour="market.order.actions" class="tp-card ts-stack">
                         @if(in_array('confirm', $allowedActions, true))
                             <p style="margin:0; font-size:13.5px;">ได้รับสินค้าครบแล้ว? กดยืนยันเพื่อปิดออเดอร์และโอนเงินให้ร้าน</p>
                             <button type="button" class="ts-btn3d ts-tone-ok block lg" x-on:click="dialog = 'confirm'"><i class="fas fa-circle-check" aria-hidden="true"></i> ได้รับสินค้าแล้ว</button>
                         @endif
                         @if(in_array('cancel', $allowedActions, true))
+                            {{-- กติกาตัดเวลา (2026-10-13): ร้านเตรียมช้า / หาไรเดอร์ไม่ได้เกินเวลา → บอกเหตุผลที่ยกเลิกได้ --}}
+                            @if($cancelNote = $order->buyerCancelNote(true))
+                                <p style="margin:0; font-size:13px; color:var(--ink2);"><i class="fas fa-stopwatch" aria-hidden="true"></i> {{ $cancelNote }}</p>
+                            @endif
                             <button type="button" class="tp-btn ts-btn-ghost ts-tone-bad" x-on:click="dialog = 'cancel'"><i class="fas fa-xmark" aria-hidden="true"></i> ยกเลิกออเดอร์</button>
                         @endif
                     </div>
                 @endif
 
                 {{-- ร้าน --}}
-                <div class="tp-card ts-stack">
+                <div data-tour="market.order.shop" class="tp-card ts-stack">
                     <h2 class="ts-h2"><i class="fas fa-store" style="color:var(--accent2);" aria-hidden="true"></i> ร้าน</h2>
                     @if($shop)
                         <a href="{{ route('taladsod.seller', $shop->id) }}" class="ts-row" style="gap:10px; flex-wrap:nowrap; text-decoration:none; color:var(--ink);">
@@ -310,7 +322,7 @@
                 @endif
 
                 {{-- จ่ายเงิน --}}
-                <div class="tp-card ts-stack" style="gap:4px;">
+                <div data-tour="market.order.payment" class="tp-card ts-stack" style="gap:4px;">
                     <h2 class="ts-h2" style="margin-bottom:6px;"><i class="fas fa-wallet" style="color:var(--accent2);" aria-hidden="true"></i> การชำระเงิน</h2>
                     <div class="ts-kv"><span>วิธีจ่าย</span><b>{{ $ui::paymentShortLabel($order->payment_method) }}</b></div>
                     <div class="ts-kv"><span>สถานะ</span><b>{{ $order->payment_status_label }}</b></div>
@@ -373,6 +385,12 @@
             </form>
         </div>
     @endif
+
+    {{-- 🚩 คะแนน + รายงาน/บล็อก ร้านและไรเดอร์ของออเดอร์นี้ --}}
+    {{-- 💛 (2026-12-20) ไรเดอร์ที่ลูกค้าล็อกไว้ + ปุ่มไรเดอร์คนโปรดหลังส่งถึง --}}
+    <x-rider.buyer-order-card :order="$order" class="mt-4" />
+
+    <x-moderation.source-parties source-type="fresh-market" :source-id="$order->id" class="mt-4" />
 </main>
 
 <x-theme-v4.public-footer />
@@ -394,7 +412,7 @@
 
         return {
             dialog: null, changed: false,
-            rider: null, riderLoc: null, updatedAt: null, stale: false, hasJob: false, reasonText: '',
+            rider: null, riderLoc: null, updatedAt: null, stale: false, hasJob: false, reasonText: '', etaText: '',
             sharing: false, canShare: false, shareBusy: false, lastShared: null, shareError: '',
 
             init() {
@@ -451,6 +469,8 @@
                     this.riderLoc = { lat: Number(d.rider_location.latitude), lng: Number(d.rider_location.longitude) };
                     this.updatedAt = d.rider_location.updated_at;
                     this.stale = !!d.rider_location.is_stale;
+                    // ⏱️ เวลาถึงโดยประมาณ (ก่อนรับของ = ถึงร้าน · หลังรับของ = ถึงจุดส่ง) — ตำแหน่งเก่า = ไม่บอก
+                    this.etaText = d.eta_minutes ? (d.eta_target === 'pickup' ? 'ไรเดอร์ถึงร้าน' : 'ไรเดอร์ถึงจุดส่ง') + 'ประมาณ ' + d.eta_minutes + ' นาที' : '';
                     this.$nextTick(() => this.drawMap(d.pickup));
                 } else {
                     this.riderLoc = null;

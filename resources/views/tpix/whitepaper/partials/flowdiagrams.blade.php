@@ -274,7 +274,7 @@ flowchart TD
                 </div>
                 <div class="mt-6 p-4 bg-green-50 dark:bg-green-900/20 rounded-xl">
                     <p class="text-sm text-gray-700 dark:text-gray-300 mb-3">
-                        <strong>💡 คำอธิบาย:</strong> กระบวนการแจกจ่ายคอมมิชชั่นจากการขายผ่านระบบ MLM 5 ระดับ
+                        <strong>💡 คำอธิบาย:</strong> กระบวนการแจกจ่ายคอมมิชชั่นจากการขายผ่านระบบสายงาน 5 ระดับ
                         พร้อม rank bonus และการบันทึกทุก transaction
                     </p>
                     <ul class="space-y-1 text-sm text-gray-600 dark:text-gray-400">

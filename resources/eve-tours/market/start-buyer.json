@@ -1,0 +1,71 @@
+{
+  "id": "market.start-buyer",
+  "group": "market",
+  "title": "เริ่มสั่งของในตลาดไทยพร้อม",
+  "summary": "อ่านขั้นตอนสั่งของสดและอาหาร แล้วไปเลือกร้าน",
+  "pages": {
+    "web": [
+      "taladsod.landing.buyer"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "วิธีสั่งของในตลาดไทยพร้อม",
+      "body": "หน้านี้แนะนำการสั่งของสดและอาหารสำหรับคนที่ยังไม่เคยสั่ง อ่านแล้วกดปุ่มไปเลือกร้านได้เลยค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "buttons",
+      "title": "ปุ่มเริ่มต้น",
+      "body": "เริ่มช้อปเลย พาไปหน้าแรกตลาดไทยพร้อม ถ้ายังไม่มีบัญชีจะเห็นปุ่ม สมัครฟรี ต้องมีบัญชีก่อนจึงจะสั่งซื้อได้",
+      "target": {
+        "web": "market.start.buttons"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "steps",
+      "title": "สั่งของ 4 ขั้นตอน",
+      "body": "1 เลือกร้านที่เปิดอยู่ใกล้บ้าน\n2 เลือกเมนู ตัวเลือก และเขียนโน้ตถึงร้าน\n3 ให้ไรเดอร์ส่ง หรือไปรับเองที่ร้านโดยไม่เสียค่าส่ง\n4 รับของ กดยืนยัน แล้วให้ดาว\nเติมเงินเข้ากระเป๋าไว้ก่อนสั่ง เพราะตลาดไทยพร้อมไม่รับเก็บเงินปลายทางแล้ว",
+      "target": {
+        "web": "market.start.steps"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "near",
+      "title": "ดูร้านใกล้ฉัน",
+      "body": "กด ดูร้านใกล้ฉัน เพื่อไปที่แผนที่ร้านที่เปิดอยู่ตอนนี้ แล้วกดแชร์ตำแหน่งที่หน้านั้น",
+      "target": {
+        "web": "market.start.near"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "roles",
+      "title": "อยากขายหรือรับส่งของ",
+      "body": "ถ้าต้องการเปิดร้านกด เปิดร้านฟรี ถ้าต้องการรับงานส่งของกด สมัครไรเดอร์ แต่ละปุ่มพาไปหน้าแนะนำของบทบาทนั้น",
+      "target": {
+        "web": "market.start.roles"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    }
+  ]
+}

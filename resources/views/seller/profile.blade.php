@@ -23,7 +23,7 @@
         @method('PUT')
 
         {{-- รูปโปรไฟล์ --}}
-        <div class="tp-card" style="padding:20px; display:flex; flex-wrap:wrap; align-items:center; gap:18px;">
+        <div class="tp-card" style="padding:20px; display:flex; flex-wrap:wrap; align-items:center; gap:18px;" data-tour="shop.profile.avatar">
             <label for="profile_picture" style="position:relative; cursor:pointer; flex:none;" title="เปลี่ยนรูปโปรไฟล์">
                 <img :src="avatarPreview || @js($user->profile_picture_url ?: $avatarFallback)" alt="รูปโปรไฟล์ {{ $user->name }}"
                      onerror="this.onerror=null; this.src=this.dataset.fallback;" data-fallback="{{ $avatarFallback }}"
@@ -49,17 +49,21 @@
         <div class="tp-card" style="padding:20px;">
             <div class="sv4-h2">📝 ข้อมูลส่วนตัว</div>
             <div class="sv4-grid" style="margin-top:14px;">
-                <div>
+                <div data-tour="shop.profile.name">
                     <label for="name" class="sv4-label">ชื่อ-นามสกุล <span class="req">*</span></label>
                     <input type="text" name="name" id="name" required maxlength="255" class="tp-input" value="{{ old('name', $user->name) }}">
                     @error('name')<div class="sv4-err">{{ $message }}</div>@enderror
                 </div>
-                <div>
+                <div data-tour="shop.profile.email">
                     <label for="email" class="sv4-label">อีเมล <span class="req">*</span></label>
-                    <input type="email" name="email" id="email" required maxlength="255" class="tp-input" value="{{ old('email', $user->email) }}">
+                    {{-- 🔒 เปลี่ยนอีเมลต้องยืนยันตัวตน — ทำได้ที่หน้าโปรไฟล์สมาชิกเท่านั้น --}}
+                    <input type="email" name="email" id="email" required maxlength="255" class="tp-input" value="{{ $user->email }}" readonly aria-describedby="email-change-hint">
+                    <div id="email-change-hint" style="margin-top:4px; font-size:12px; color:var(--ink2);">
+                        เปลี่ยนอีเมลได้ที่ <a href="{{ route('user.profile') }}" style="color:var(--deep1);">หน้าโปรไฟล์สมาชิก</a> (ต้องยืนยันตัวตนก่อน)
+                    </div>
                     @error('email')<div class="sv4-err">{{ $message }}</div>@enderror
                 </div>
-                <div>
+                <div data-tour="shop.profile.phone">
                     <label for="phone" class="sv4-label">เบอร์โทรศัพท์</label>
                     <input type="tel" name="phone" id="phone" maxlength="20" class="tp-input tp-num" value="{{ old('phone', $user->phone) }}">
                     @error('phone')<div class="sv4-err">{{ $message }}</div>@enderror
@@ -67,8 +71,20 @@
             </div>
         </div>
 
-        {{-- เปลี่ยนรหัสผ่าน --}}
-        <div class="tp-card" style="padding:20px;" x-data="{ show: false }">
+        {{-- เปลี่ยนรหัสผ่าน — สมัครผ่าน LINE และยังไม่เคยตั้ง = ไปตั้งที่หน้าโปรไฟล์สมาชิก (ไม่ต้องใช้รหัสเดิม) --}}
+        @if(app(\App\Services\Security\AccountPassword::class)->neverSet($user))
+        <div class="tp-card" style="padding:20px;" data-tour="shop.profile.password">
+            <div class="sv4-row" style="flex-wrap:wrap;">
+                <div>
+                    <div class="sv4-h2">🔐 ตั้งรหัสผ่าน</div>
+                    <div class="sv4-sub">คุณสมัครผ่าน LINE และยังไม่เคยตั้งรหัสผ่าน ตั้งใหม่ได้เลยโดยไม่ต้องใช้รหัสเดิม</div>
+                    @error('new_password')<div class="sv4-err">{{ $message }}</div>@enderror
+                </div>
+                <a href="{{ route('user.profile') }}#nvm-pf-pw" class="tp-btn tp-btn-sm">ตั้งรหัสผ่านที่หน้าโปรไฟล์สมาชิก</a>
+            </div>
+        </div>
+        @else
+        <div class="tp-card" style="padding:20px;" x-data="{ show: false }" data-tour="shop.profile.password">
             <div class="sv4-row" style="flex-wrap:wrap;">
                 <div>
                     <div class="sv4-h2">🔐 เปลี่ยนรหัสผ่าน</div>
@@ -93,10 +109,11 @@
                 </div>
             </div>
         </div>
+        @endif
 
         <div style="display:flex; flex-wrap:wrap; gap:10px; justify-content:flex-end;">
             <a href="{{ route('seller.dashboard') }}" class="tp-btn">ยกเลิก</a>
-            <button type="submit" class="tp-btn tp-btn-primary" style="padding:0 24px;" :disabled="busy">
+            <button type="submit" class="tp-btn tp-btn-primary" style="padding:0 24px;" :disabled="busy" data-tour="shop.profile.submit">
                 <span x-show="!busy">💾 บันทึกโปรไฟล์</span>
                 <span x-show="busy" x-cloak>กำลังบันทึก…</span>
             </button>

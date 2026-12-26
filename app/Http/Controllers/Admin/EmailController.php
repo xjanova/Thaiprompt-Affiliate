@@ -67,7 +67,7 @@ class EmailController extends Controller
             });
         }
 
-        $logs = $query->latest()->paginate(50);
+        $logs = $query->latest()->paginate(50)->withQueryString();
 
         return view('admin.email.logs', compact('logs'));
     }
@@ -152,6 +152,16 @@ class EmailController extends Controller
         // Handle checkboxes
         $validated['is_active'] = $request->has('is_active');
         $validated['is_default'] = $request->has('is_default');
+
+        // ฟอร์มไม่ส่งค่าลับกลับมาแสดง — ช่องที่เว้นว่างต้องคงค่าเดิม และคีย์ที่ไม่มีในฟอร์ม (เช่น refresh_token) ต้องไม่หาย
+        $current = (array) $provider->configuration;
+        $incoming = (array) ($validated['configuration'] ?? []);
+        foreach (['password', 'client_secret'] as $secret) {
+            if (blank($incoming[$secret] ?? null)) {
+                unset($incoming[$secret]);
+            }
+        }
+        $validated['configuration'] = array_merge($current, $incoming);
 
         $provider->update($validated);
 
@@ -330,7 +340,7 @@ class EmailController extends Controller
 
             return response()->json([
                 'success' => false,
-                'message' => 'Failed to preview template: '.$e->getMessage(),
+                'message' => 'แสดงตัวอย่างเทมเพลตไม่สำเร็จ',
             ], 500);
         }
     }

@@ -116,6 +116,12 @@ class SendBillReminderJob implements ShouldQueue
         $platform = $reading->platform
             ?: (\App\Services\Fortune\FortuneRecipient::platformFromUserId((string) $userId));
 
+        // 🌐 (2026-11-03) FB web-only — ห้ามทวงบิลใน Messenger (เช็คตอน handle เพราะ job อาจถูก dispatch ก่อนสลับธง)
+        //   ไม่ mark stage / ไม่เรียก AI — บิลค้างปล่อยหมดอายุเอง (design 1.5) · LINE ไม่ผ่านด่านนี้
+        if (\App\Services\Fortune\FbWebOnlyOutboundGuard::blocks($platform, (string) $userId, $reading, 'bill_reminder_job')) {
+            return;
+        }
+
         // 🚦 (2026-09-01) ทวงบิลฝั่ง LINE = push ไม่วิกฤต (นโยบายเจ้าของ 2026-08-31: push สงวนไว้
         //   ให้ของลูกค้าจ่ายแล้ว) — โควตาต่ำกว่ากันชน → "สละ" การทวง stage นี้ไปเลย ไม่เลื่อน
         //   ⚠️ ต้อง mark stage ว่าใช้แล้ว ไม่งั้น cron ทุกนาทีจะวนกลับมา gen AI ใหม่ตลอดอายุบิล
@@ -138,8 +144,12 @@ class SendBillReminderJob implements ShouldQueue
         // AI generate → fallback hardcoded
         $message = $this->generateAiReminder($reading, $personaContext) ?? $this->getFallbackText($reading);
 
+        // 🖼️ (2026-10-12, owner) เปิดบิลแล้วไม่โอน → แนบชุดตัวอย่าง (ภาพกราฟชีวิต · ไพ่ 10 ใบ · ผังดวง + "ไม่ได้ยกเมฆ")
+        //   เฉพาะคนที่ยังไม่เคยได้ และไม่เคยจ่าย — ตัวกันซ้ำอยู่ใน FortuneSalesShowcase::claim (ตาราง ไม่ใช่ cache)
+        $showcase = \App\Services\Fortune\FortuneSalesShowcase::prepare((string) $userId, 'bill', FortuneTellingSetting::getSettings());
+
         try {
-            $this->sendMessage($platform, $userId, $message);
+            $this->sendMessage($platform, $userId, $message, $showcase);
 
             // Mark stage ที่ส่งแล้ว (+ sent_at compat กับโค้ดเก่า)
             $reading->setConversationState('bill_reminder_stage', $this->stage);
@@ -463,7 +473,8 @@ EOT;
             ."ถ้าไม่สะดวกจะดูแล้ว → พิมพ์ 'ยกเลิก' ได้เลย ไม่เป็นไรนะคะ 🙏";
     }
 
-    private function sendMessage(string $platform, string $userId, string $message): void
+    /** @param  array{urls: list<string>, text: string}|null  $showcase  ชุดตัวอย่าง (FortuneSalesShowcase::prepare) ต่อท้ายข้อความทวง */
+    private function sendMessage(string $platform, string $userId, string $message, ?array $showcase = null): void
     {
         // ✈️ (2026-09-13) Telegram ใช้เส้นเดียวกับ FB (ข้อความ + เสียงกระตุ้น) — เดิมตกไป "platform ไม่รู้จัก"
         if (in_array($platform, ['facebook', 'telegram'], true)) {
@@ -483,9 +494,18 @@ EOT;
             } catch (\Throwable $e) {
                 // เสียงเป็นแค่ตัวช่วย ไม่ critical
             }
+
+            if ($showcase !== null) {
+                \App\Services\Fortune\FortuneSalesShowcase::send($fbService, $userId, $showcase);
+            }
         } elseif ($platform === 'line') {
             $lineService = app(\App\Services\LineFortuneService::class);
-            $lineService->sendMessage($userId, $message);
+            if ($showcase === null) {
+                $lineService->sendMessage($userId, $message);
+            } else {
+                // push ครั้งเดียว ≤ 5 กล่อง: ข้อความทวง + ภาพ ≤ 3 + ข้อความชุดตัวอย่าง (ไม่เพิ่มจำนวน push)
+                \App\Services\Fortune\FortuneSalesShowcase::send($lineService, $userId, $showcase, $message);
+            }
         } else {
             Log::warning('SendBillReminderJob: platform ไม่รู้จัก', ['platform' => $platform]);
         }

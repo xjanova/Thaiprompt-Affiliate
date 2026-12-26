@@ -1,0 +1,78 @@
+{
+  "id": "shop.achievements",
+  "group": "shop",
+  "title": "รางวัลและสถานะร้าน",
+  "summary": "รู้จัก Trophy แต้ม คะแนนร้าน และเส้นทางสู่ร้าน Premium",
+  "pages": {
+    "web": [
+      "seller.achievements.index"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "รางวัลและสถานะร้าน",
+      "body": "Trophy คือรางวัลที่ร้านได้เมื่อทำได้ตามเป้า เช่น ยอดขาย รีวิว หรือจำนวนสินค้า ระบบตรวจและมอบให้ตอนเปิดหน้า Trophy ทั้งหมด แต้ม Trophy เป็นส่วนหนึ่งของคะแนนร้าน"
+    },
+    {
+      "id": "stats",
+      "title": "ตัวเลขสรุป",
+      "body": "Trophy ที่ได้รับ แต้ม Trophy สถานะร้านว่าเป็น Premium หรือร้านทั่วไป และคะแนน AI ของร้าน",
+      "target": {
+        "web": "shop.ach.stats"
+      }
+    },
+    {
+      "id": "premium",
+      "title": "เส้นทางสู่ร้าน Premium",
+      "body": "แถบนี้เทียบคะแนนร้านกับเกณฑ์ที่ต้องถึง และบอกคำแนะนำด้านที่ยังต่ำ ผ่านเกณฑ์แล้วยังไม่ได้เป็น Premium ทันที ต้องรอทีมงานให้สถานะ",
+      "target": {
+        "web": "shop.ach.premium"
+      }
+    },
+    {
+      "id": "earned",
+      "title": "Trophy ที่ได้รับ",
+      "body": "รายการ Trophy ที่ร้านได้แล้ว",
+      "target": {
+        "web": "shop.ach.earned"
+      }
+    },
+    {
+      "id": "show",
+      "title": "โชว์บนหน้าร้าน",
+      "body": "ช่องนี้ใต้ Trophy ใช้เลือกว่าจะโชว์หรือซ่อนรางวัลนั้น ระบบบันทึกให้ทันที แต่ตอนนี้หน้าร้านที่ลูกค้าเห็นยังไม่แสดง Trophy ตั้งไว้ล่วงหน้าได้",
+      "target": {
+        "web": "shop.ach.show"
+      },
+      "action": "select",
+      "optional": true
+    },
+    {
+      "id": "locked",
+      "title": "Trophy ที่ยังรอปลดล็อก",
+      "body": "ตัวอย่าง Trophy ที่ยังไม่ได้ บอกเงื่อนไขที่ต้องทำให้ถึง",
+      "target": {
+        "web": "shop.ach.locked"
+      },
+      "optional": true
+    },
+    {
+      "id": "trophies-link",
+      "title": "Trophy ทั้งหมด",
+      "body": "กดเพื่อดู Trophy ทุกระดับ ระบบจะตรวจสิทธิ์ล่าสุดและมอบ Trophy ใหม่ให้ทันทีถ้าร้านทำได้ถึงเกณฑ์",
+      "target": {
+        "web": "shop.ach.trophies-link"
+      }
+    },
+    {
+      "id": "premium-link",
+      "title": "สถานะ Premium",
+      "body": "กดเพื่อดูเกณฑ์ Premium แยกแต่ละด้านและสิทธิพิเศษของร้าน Premium",
+      "target": {
+        "web": "shop.ach.premium-link"
+      }
+    }
+  ]
+}

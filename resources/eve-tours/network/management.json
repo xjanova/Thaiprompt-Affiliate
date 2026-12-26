@@ -1,0 +1,131 @@
+{
+  "id": "network.management",
+  "group": "network",
+  "title": "ผังผู้บริหาร",
+  "summary": "รู้ว่าใครอยู่ในผังนี้ ค่าบริหารมาจากไหน อัปเกรดเป็นนักธุรกิจ และดูรายชื่อแต่ละชั้น",
+  "pages": {
+    "web": [
+      "user.mlm.management"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "ผังผู้บริหาร",
+      "body": "ผังนี้มีเฉพาะสมาชิกที่เป็นนักธุรกิจ ลึก 20 ชั้น ค่าบริหารสายงานมาจากค่า GP ของออเดอร์ ค่าเที่ยวไรเดอร์ และค่าหิ้ว ไม่ได้มาจากคะแนน PV และไม่ต้องรักษายอด น้อง Eve จะพาดูทีละส่วนค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "switch",
+      "title": "สลับผัง",
+      "body": "ปุ่มขวาคือผังที่ดูอยู่ ปุ่มซ้ายกลับไปผังผู้บริโภค (PV) การเป็นนักธุรกิจไม่ทำให้ผังผู้บริโภคของคุณหายไป",
+      "target": {
+        "web": "network.tree.switch"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "upgrade",
+      "title": "อัปเกรดเป็นนักธุรกิจ",
+      "body": "กรอบนี้แสดงเมื่อคุณยังเป็นผู้บริโภค ช่องรหัสไม่บังคับ ถ้าใส่ ต้องเป็นรหัสของนักธุรกิจที่ยังใช้งานอยู่ ใช้รหัสตัวเองหรือคนในสายใต้คุณไม่ได้ ถ้าเว้นว่าง ระบบจะต่อสายให้เอง\nกด อัปเกรดเป็นนักธุรกิจ แล้วมีผลทันที ไม่มีหน้าถามซ้ำ และเปลี่ยนกลับเองไม่ได้",
+      "target": {
+        "web": "network.management.upgrade"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "overview",
+      "title": "ภาพรวม",
+      "body": "บอกจำนวนนักธุรกิจในผังของคุณ และมีนักธุรกิจอยู่กี่ชั้นจาก 20 ชั้น ถ้าคุณเป็นนักธุรกิจแล้วจะบอกวันที่เริ่มด้วย",
+      "target": {
+        "web": "network.management.overview"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "rates",
+      "title": "อัตราค่าบริหาร",
+      "body": "ตารางนี้บอกว่าแต่ละชั้นได้กี่เปอร์เซ็นต์ของก้อนค่าบริหารสายงาน ไม่ใช่เปอร์เซ็นต์ของราคาสินค้า บริษัทปรับอัตราได้ ให้ยึดตัวเลขในตารางนี้",
+      "target": {
+        "web": "network.management.rates"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "pyramid",
+      "title": "พีระมิด 20 ชั้น",
+      "body": "แถวบนสุดคือคุณ แต่ละแถวบอกจำนวนนักธุรกิจ อัตรา และยอดบาทที่คุณได้จากชั้นนั้นเดือนนี้ กดแถวที่มีคนเพื่อดูรายชื่อด้านล่าง\nแถวที่ไม่มีนักธุรกิจ เงินส่วนนั้นคืนกองกลาง",
+      "target": {
+        "web": "network.management.pyramid"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "parent",
+      "title": "ผู้แนะนำในผังผู้บริหาร",
+      "body": "นักธุรกิจที่อยู่เหนือคุณในผังนี้ อาจเป็นคนละคนกับผู้แนะนำในผังผู้บริโภค เพราะผังนี้ข้ามคนที่เป็นผู้บริโภค",
+      "target": {
+        "web": "network.management.parent"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "latest",
+      "title": "รายการล่าสุด",
+      "body": "แต่ละบรรทัดบอกเลขออเดอร์ ชั้น วันที่ และยอดที่เข้ากระเป๋าเงินของคุณแล้ว ยอดเดือนนี้และยอดสะสมอยู่ที่กรอบบนสุดของหน้า",
+      "target": {
+        "web": "network.management.latest"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "source",
+      "title": "ค่าบริหารมาจากไหน",
+      "body": "แถบสีแสดงว่าค่า GP ของออเดอร์แบ่งให้ใครบ้าง คุณได้จากส่วน ค่าบริหารสายงาน เท่านั้น\nส่วนของ GP แบ่งหลังออเดอร์ส่งถึงและพ้นระยะคืนสินค้าแล้ว ส่วนของค่าเที่ยวไรเดอร์และค่าหิ้วแบ่งเมื่องานส่งสำเร็จ ออเดอร์ที่ไม่มีทั้งค่า GP และค่าเที่ยวไม่มีค่าบริหาร",
+      "target": {
+        "web": "network.management.source"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "list",
+      "title": "ค้นหานักธุรกิจ",
+      "body": "พิมพ์ชื่อหรือรหัสอย่างน้อย 2 ตัวอักษร หรือเลื่อนลงแล้วกดแถวของชั้นเพื่อเปิดรายชื่อ ชั้นหนึ่งแสดงหน้าละ 20 คน ใช้ปุ่ม ก่อนหน้า และ ถัดไป",
+      "target": {
+        "web": "network.management.search"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    }
+  ]
+}

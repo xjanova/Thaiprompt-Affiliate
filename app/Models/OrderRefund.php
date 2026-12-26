@@ -22,6 +22,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property bool $is_full
  * @property float $items_amount
  * @property float $extra_amount
+ * @property string|null $extra_funded_by seller|platform
+ * @property bool $restocked คืนสต็อกแล้ว
  * @property float $delivery_amount
  * @property float $total_amount
  * @property float $gp_reversed
@@ -32,6 +34,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property float $seller_wallet_clawback
  * @property float $seller_debt
  * @property float $referral_clawback
+ * @property float $share_clawback ส่วนแบ่ง GP + ค่าแนะนำที่เรียกคืนตามสัดส่วน
  * @property float $platform_borne
  * @property string $refund_method wallet|manual
  * @property string $payout_status completed|pending_manual|manual_paid
@@ -61,6 +64,11 @@ class OrderRefund extends Model
 
     public const METHOD_MANUAL = 'manual';
 
+    /** ใครออกเงินชดเชย (extra_amount) */
+    public const PAYER_SELLER = 'seller';
+
+    public const PAYER_PLATFORM = 'platform';
+
     public const PAYOUT_COMPLETED = 'completed';
 
     public const PAYOUT_PENDING_MANUAL = 'pending_manual';
@@ -80,6 +88,8 @@ class OrderRefund extends Model
         'is_full',
         'items_amount',
         'extra_amount',
+        'extra_funded_by',
+        'restocked',
         'delivery_amount',
         'total_amount',
         'gp_reversed',
@@ -90,6 +100,7 @@ class OrderRefund extends Model
         'seller_wallet_clawback',
         'seller_debt',
         'referral_clawback',
+        'share_clawback',
         'platform_borne',
         'refund_method',
         'payout_status',
@@ -105,6 +116,8 @@ class OrderRefund extends Model
 
     protected $casts = [
         'is_full' => 'boolean',
+        'restocked' => 'boolean',
+        'share_clawback' => 'decimal:2',
         'items_amount' => 'decimal:2',
         'extra_amount' => 'decimal:2',
         'delivery_amount' => 'decimal:2',
@@ -152,6 +165,21 @@ class OrderRefund extends Model
     }
 
     /**
+     * เงินชดเชยที่แพลตฟอร์มออกไว้และยังไม่ถูกนับรวมในการคืนรายการ
+     *
+     * @param  iterable<self>  $refunds
+     */
+    public static function platformGoodwillLeft(iterable $refunds): float
+    {
+        $left = 0.0;
+        foreach ($refunds as $refund) {
+            $left += (float) data_get($refund->ledger, 'platform_extra', 0) - (float) data_get($refund->ledger, 'platform_overlap', 0);
+        }
+
+        return round(max(0.0, $left), 2);
+    }
+
+    /**
      * ป้ายช่วงเวลาภาษาไทย
      */
     public function getPhaseLabelAttribute(): string
@@ -182,6 +210,7 @@ class OrderRefund extends Model
             'is_full' => (bool) $this->is_full,
             'items_amount' => round((float) $this->items_amount, 2),
             'extra_amount' => round((float) $this->extra_amount, 2),
+            'restocked' => (bool) $this->restocked,
             'delivery_amount' => round((float) $this->delivery_amount, 2),
             'total_amount' => round((float) $this->total_amount, 2),
             'refund_method' => $this->refund_method,
@@ -198,6 +227,7 @@ class OrderRefund extends Model
         ];
 
         if ($withMoney) {
+            $data['extra_funded_by'] = $this->extra_funded_by;
             $data['money'] = [
                 'gp_reversed' => round((float) $this->gp_reversed, 2),
                 'vat_reversed' => round((float) $this->vat_reversed, 2),
@@ -207,6 +237,7 @@ class OrderRefund extends Model
                 'seller_wallet_clawback' => round((float) $this->seller_wallet_clawback, 2),
                 'seller_debt' => round((float) $this->seller_debt, 2),
                 'referral_clawback' => round((float) $this->referral_clawback, 2),
+                'share_clawback' => round((float) $this->share_clawback, 2),
                 'platform_borne' => round((float) $this->platform_borne, 2),
             ];
         }

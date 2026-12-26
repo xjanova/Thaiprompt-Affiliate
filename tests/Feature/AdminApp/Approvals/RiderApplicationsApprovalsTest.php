@@ -107,6 +107,46 @@ class RiderApplicationsApprovalsTest extends TestCase
         $this->postJson('/api/admin/approvals/riders/'.$complete->id.'/approve')->assertOk();
     }
 
+    /**
+     * 🛵 (เจ้าของตัดสิน 2026-12-19 ข้อ 9) ต้องผ่าน eKYC และยินยอม PDPA ก่อนอนุมัติ
+     */
+    public function test_approve_requires_ekyc_and_pdpa_consent(): void
+    {
+        $this->actAs($this->admin);
+
+        $noKyc = $this->makeRiderApplicant();
+        $noKyc->user->forceFill(['kyc_status' => 'pending', 'kyc_verified_at' => null])->save();
+        $this->getJson('/api/admin/approvals/riders/'.$noKyc->id)
+            ->assertOk()
+            ->assertJsonPath('data.actions.can_approve', false);
+        $this->postJson('/api/admin/approvals/riders/'.$noKyc->id.'/approve')
+            ->assertStatus(422)
+            ->assertJsonPath('error_code', 'KYC_REQUIRED');
+        $this->assertSame('pending', $noKyc->fresh()->status);
+
+        $noConsent = $this->makeRiderApplicant(['pdpa_consent_at' => null]);
+        $this->postJson('/api/admin/approvals/riders/'.$noConsent->id.'/approve')
+            ->assertStatus(422)
+            ->assertJsonPath('error_code', 'PDPA_REQUIRED');
+        $this->assertSame('pending', $noConsent->fresh()->status);
+    }
+
+    public function test_repeat_approve_clears_documents_changed_flag_only_when_documents_complete(): void
+    {
+        $this->actAs($this->admin);
+
+        // ไรเดอร์ที่อนุมัติแล้วแต่เอกสารที่บังคับไม่ครบ: กดอนุมัติซ้ำต้องไม่ทำให้หลุดจากคิว "เอกสารเปลี่ยน"
+        $incomplete = $this->makeRiderApplicant(['status' => 'approved', 'documents_changed_at' => now()->subMinutes(15)], withDocuments: false);
+        $this->postJson('/api/admin/approvals/riders/'.$incomplete->id.'/approve')->assertOk();
+        $this->assertNotNull($incomplete->fresh()->documents_changed_at);
+        $this->assertSame('approved', $incomplete->fresh()->status);
+
+        // เอกสารครบ: กดอนุมัติซ้ำ = ถือว่าตรวจเอกสารแล้ว (พฤติกรรมเดิม)
+        $complete = $this->makeRiderApplicant(['status' => 'approved', 'documents_changed_at' => now()->subMinutes(15)]);
+        $this->postJson('/api/admin/approvals/riders/'.$complete->id.'/approve')->assertOk();
+        $this->assertNull($complete->fresh()->documents_changed_at);
+    }
+
     public function test_reject_validates_reason_and_repeat_is_idempotent(): void
     {
         $rider = $this->makeRiderApplicant();

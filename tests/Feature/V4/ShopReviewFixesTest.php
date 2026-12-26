@@ -178,18 +178,18 @@ class ShopReviewFixesTest extends TestCase
 
         // ก่อนแก้: เปิดอยู่ทั้งหมด → checkbox ต้องมี checked (ยืนยันว่า regex ด้านล่างจับได้จริง)
         $initial = $this->actingAs($this->seller)->get(route('seller.store.settings'))->assertOk()->getContent();
-        $this->assertMatchesRegularExpression('/name="enable_cod" value="1"\s+checked/', $initial);
+        // (2026-12-23) ไม่มีเก็บเงินปลายทางแล้ว → หน้าตั้งค่าไม่แสดงสวิตช์ COD และไม่แตะค่าเดิมของร้าน
+        $this->assertStringNotContainsString('name="enable_cod"', $initial);
         $this->assertMatchesRegularExpression('/name="enable_reviews" value="1"\s+checked/', $initial);
         $this->assertMatchesRegularExpression('/name="rider_delivery_enabled" value="1" x-model="enabled"\s+checked/', $initial);
 
-        // ปิด COD/รีวิว/ไรเดอร์ แต่เลขผู้เสียภาษีผิด → กลับมาหน้าฟอร์มพร้อม old input
+        // ปิดรีวิว/ไรเดอร์ แต่เลขผู้เสียภาษีผิด → กลับมาหน้าฟอร์มพร้อม old input
         $response = $this->actingAs($this->seller)
             ->from(route('seller.store.settings'))
             ->followingRedirects()
             ->put(route('seller.store.update'), [
                 'store_name' => $this->store->store_name,
                 'business_type' => 'individual',
-                'enable_cod' => '0',
                 'enable_reviews' => '0',
                 'rider_delivery_enabled' => '0',
                 'vat_registered' => '1',
@@ -198,23 +198,21 @@ class ShopReviewFixesTest extends TestCase
 
         $response->assertOk()->assertSee('tp-card', false);
         $html = $response->getContent();
-        $this->assertDoesNotMatchRegularExpression('/name="enable_cod" value="1"\s+checked/', $html, 'COD ที่ปิดไว้เด้งกลับเป็นเปิด');
         $this->assertDoesNotMatchRegularExpression('/name="enable_reviews" value="1"\s+checked/', $html, 'รีวิวที่ปิดไว้เด้งกลับเป็นเปิด');
         $this->assertDoesNotMatchRegularExpression('/name="rider_delivery_enabled" value="1" x-model="enabled"\s+checked/', $html, 'ไรเดอร์ที่ปิดไว้เด้งกลับเป็นเปิด');
 
         // ค่าใน DB ยังไม่เปลี่ยน (บันทึกไม่ผ่าน)
-        $this->assertTrue((bool) $this->store->fresh()->enable_cod);
+        $this->assertTrue((bool) $this->store->fresh()->enable_reviews);
 
         // บันทึกจริง: hidden 0 → ปิดได้ · ติ๊ก (checkbox ส่ง 1 ทับ hidden) → เปิด
         $this->actingAs($this->seller)->put(route('seller.store.update'), [
             'store_name' => $this->store->store_name,
             'business_type' => 'individual',
-            'enable_cod' => '0',
             'enable_reviews' => '1',
             'rider_delivery_enabled' => '0',
         ])->assertRedirect(route('seller.store.settings'));
         $store = $this->store->fresh();
-        $this->assertFalse((bool) $store->enable_cod);
+        $this->assertTrue((bool) $store->enable_cod, 'ค่า COD เดิมต้องไม่ถูกแตะ');
         $this->assertTrue((bool) $store->enable_reviews);
         $this->assertFalse((bool) $store->rider_delivery_enabled);
     }
@@ -302,7 +300,7 @@ class ShopReviewFixesTest extends TestCase
         $this->assertStringNotContainsString('ลูกค้าขอยกเลิก', (string) $order->fresh()->admin_notes);
 
         foreach ([route('admin.ecommerce.orders.show', $order), route('admin.ecommerce.orders.tracking', $order)] as $url) {
-            $this->actingAs($this->admin)->get($url)->assertOk()->assertSee('tp-card', false)->assertSee('ตรวจสลิปแล้ว');
+            $this->actingAs($this->admin)->get($url)->assertOk()->assertSee('tr-card', false)->assertSee('ตรวจสลิปแล้ว');
         }
     }
 
@@ -346,7 +344,7 @@ class ShopReviewFixesTest extends TestCase
         $this->assertEquals(10.0, (float) $store->fresh()->commission_rate);
 
         $this->actingAs($this->admin)->get(route('admin.storefront.vendor-stores.edit', $store))
-            ->assertOk()->assertSee('tp-card', false)->assertSee('maxlength="7"', false)->assertSee('name="tax_id"', false);
+            ->assertOk()->assertSee('tr-card', false)->assertSee('maxlength="7"', false)->assertSee('name="tax_id"', false);
     }
 
     // =====================================================
@@ -373,8 +371,8 @@ class ShopReviewFixesTest extends TestCase
 
         // หน้า show: ร้าน closed ไม่มีปุ่มเปิดร้าน แต่บอกที่มา
         $this->actingAs($this->admin)->get(route('admin.storefront.vendor-stores.show', $rejected))
-            ->assertOk()->assertSee('tp-card', false)
-            ->assertSee('ใบสมัครเปิดร้านถูกปฏิเสธ')
+            ->assertOk()->assertSee('tr-card', false)
+            ->assertSee('ใบสมัครเปิดร้าน e-commerce ถูกปฏิเสธ')
             ->assertDontSee(route('admin.storefront.vendor-stores.unsuspend', $rejected), false);
         $this->actingAs($this->admin)->get(route('admin.storefront.vendor-stores.show', $deleted))
             ->assertOk()->assertSee('เจ้าของร้านลบบัญชีแล้ว');
@@ -412,7 +410,7 @@ class ShopReviewFixesTest extends TestCase
         // ตัวกรอง: ถูกระงับ ไม่รวมร้านปิดถาวร
         $newlySuspended = $this->adminStore(['status' => 'suspended', 'is_active' => false, 'store_name' => 'ร้านโดนระงับ']);
         $this->actingAs($this->admin)->get(route('admin.storefront.vendor-stores.index', ['status' => 'suspended']))
-            ->assertOk()->assertSee('tp-card', false)
+            ->assertOk()->assertSee('tr-card', false)
             ->assertSee($newlySuspended->store_name)
             ->assertDontSee($rejected->store_name);
         $this->actingAs($this->admin)->get(route('admin.storefront.vendor-stores.index', ['status' => 'closed']))
@@ -450,14 +448,14 @@ class ShopReviewFixesTest extends TestCase
             ->put(route('admin.storefront.vendor-stores.update', $store), [
                 'store_name' => $store->store_name,
                 'vat_registered' => '1',
-                'tax_id' => '0105561234567',
+                'tax_id' => '0105561234560',
                 'package_id' => $package->id,
                 'commission_rate' => '12',
             ])->assertSessionHasNoErrors();
 
         $store->refresh();
         $this->assertTrue((bool) $store->vat_registered);
-        $this->assertSame('0105561234567', $store->tax_id);
+        $this->assertSame('0105561234560', $store->tax_id);
         $logs = AccountingActivityLog::where('loggable_type', VendorStore::class)->where('loggable_id', $store->id);
         $this->assertSame(1, (clone $logs)->where('action', 'store.vat_registered_changed')->count());
         $this->assertSame(1, (clone $logs)->where('action', 'store.gp_settings_changed')->count());
@@ -466,7 +464,7 @@ class ShopReviewFixesTest extends TestCase
         // บันทึกซ้ำค่าเดิม → ไม่เพิ่มประวัติ
         $this->actingAs($this->admin)
             ->put(route('admin.storefront.vendor-stores.update', $store), [
-                'store_name' => $store->store_name, 'vat_registered' => '1', 'tax_id' => '0105561234567',
+                'store_name' => $store->store_name, 'vat_registered' => '1', 'tax_id' => '0105561234560',
                 'package_id' => $package->id, 'commission_rate' => '12',
             ])->assertSessionHasNoErrors();
         $this->assertSame(2, (clone $logs)->count());
@@ -475,7 +473,7 @@ class ShopReviewFixesTest extends TestCase
         $this->actingAs($this->admin)->from(route('admin.storefront.vendor-stores.edit', $store))
             ->put(route('admin.storefront.vendor-stores.update', $store), ['store_name' => $store->store_name, 'vat_registered' => '1', 'tax_id' => ''])
             ->assertSessionHasErrors('tax_id');
-        $this->assertSame('0105561234567', $store->fresh()->tax_id);
+        $this->assertSame('0105561234560', $store->fresh()->tax_id);
 
         // ยกเลิก VAT → บันทึกประวัติ
         $this->actingAs($this->admin)
@@ -518,7 +516,7 @@ class ShopReviewFixesTest extends TestCase
         $this->assertSame(4, (int) $product->low_stock_threshold);
 
         $this->actingAs($this->admin)->get(route('admin.ecommerce.products.edit', $product))
-            ->assertOk()->assertSee('tp-card', false);
+            ->assertOk()->assertSee('tr-card', false);
     }
 
     // =====================================================

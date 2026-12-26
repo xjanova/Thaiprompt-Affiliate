@@ -1,0 +1,119 @@
+{
+  "id": "shop.wallet",
+  "group": "shop",
+  "title": "กระเป๋าเงินของร้าน",
+  "summary": "ดูยอดเงินที่ถอนได้ รายได้รอโอน รายได้ล่าสุด และธุรกรรมในกระเป๋า",
+  "pages": {
+    "web": [
+      "seller.wallet.index"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "กระเป๋าเงิน",
+      "body": "กระเป๋าเงินเก็บรายได้จากการขาย ใช้ถอนเงินเข้าบัญชีและชำระค่าแพ็กเกจ แยกจากกระเป๋าส่วนตัว และย้ายเงินข้ามใบไม่ได้ค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "balance",
+      "title": "ยอดเงินคงเหลือ",
+      "body": "ยอดเงินที่ถอนได้ตอนนี้ เงินที่ส่งคำขอถอนไปแล้วถูกหักออกจากยอดนี้แล้ว",
+      "target": {
+        "web": "shop.wallet.balance"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "withdraw-btn",
+      "title": "ปุ่มถอนเงิน",
+      "body": "พาไปหน้ากรอกคำขอถอนเงินเข้าบัญชีของคุณ ปุ่มข้างกันใช้เติมเงินเข้ากระเป๋าร้าน e-commerce เงินจะยังไม่ออกจากกระเป๋าจนกว่าจะกดยืนยันในหน้านั้น",
+      "target": {
+        "web": "shop.wallet.withdraw-btn"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "pending",
+      "title": "คำขอที่รอดำเนินการ",
+      "body": "บอกยอดคำขอถอนเงินที่ยังโอนไม่เสร็จ รวมคำขอที่อนุมัติแล้วแต่รอโอน กด ดูรายละเอียด เพื่อดูสถานะ",
+      "target": {
+        "web": "shop.wallet.pending"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "earnings",
+      "title": "รายได้จากการขาย",
+      "body": "รายได้รอโอน: รายได้จากออเดอร์ที่ยังไม่ครบเงื่อนไขปล่อยเงิน\nโอนเข้ากระเป๋าแล้ว: รายได้ที่เข้ากระเป๋าแล้ว\nรอส่งมอบ: ออเดอร์ไรเดอร์ที่ลูกค้าจ่ายแล้วแต่ยังไม่ส่งมอบ ตัวเลขเป็นค่าประมาณ แสดงเมื่อมีออเดอร์แบบนี้\nกดการ์ดเพื่อดูทีละออเดอร์",
+      "target": {
+        "web": "shop.wallet.earnings"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "release",
+      "title": "เงินเข้ากระเป๋าเมื่อไร",
+      "body": "ส่งพัสดุ: เข้ากระเป๋าอัตโนมัติหลังลูกค้าได้รับสินค้าและพ้นระยะพักเงินตามจำนวนวันที่แสดง\nส่งด้วยไรเดอร์หรือรับที่ร้าน: เข้าเมื่อส่งมอบสินค้าแล้ว\nถ้ามียอดรอโอน จะบอกเวลารอบถัดไปโดยประมาณ",
+      "target": {
+        "web": "shop.wallet.release"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "quick",
+      "title": "เมนูด่วน",
+      "body": "ถอนเงิน ประวัติถอนเงิน รายได้จากการขาย และรายงานยอดขาย",
+      "target": {
+        "web": "shop.wallet.quick"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "recent",
+      "title": "รายได้ล่าสุด",
+      "body": "แต่ละแถวแสดงยอดขาย ยอดหัก ยอดสุทธิ และสถานะการโอน ยอดหักรวมค่า GP ภาษี ค่าแนะนำ และรายการอื่นถ้ามี เช่น คูปองร้าน ค่าส่งที่ร้านออก หรือหักหนี้",
+      "target": {
+        "web": "shop.wallet.recent-earnings"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "transactions",
+      "title": "ธุรกรรมในกระเป๋า",
+      "body": "ตัวเลขสีเขียวที่มีเครื่องหมายบวกคือเงินเข้า สีแดงที่มีเครื่องหมายลบคือเงินออก เช่น ถอนเงินหรือจ่ายค่าแพ็กเกจ",
+      "target": {
+        "web": "shop.wallet.transactions"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    }
+  ]
+}

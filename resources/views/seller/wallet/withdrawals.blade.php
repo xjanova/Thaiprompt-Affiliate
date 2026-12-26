@@ -34,14 +34,14 @@
     @endif
 
     {{-- ── ปุ่มถอนเงินใหม่ ───────────────────────────────────── --}}
-    <div>
+    <div data-tour="shop.withdrawals.new">
         <a href="{{ route('seller.wallet.withdraw') }}" class="tp-btn" style="display:inline-flex; align-items:center; gap:8px; padding:11px 20px; border-radius:14px; background:linear-gradient(135deg, var(--accent1), var(--accent2)); color:#fff; font-weight:700; font-size:14px; box-shadow:var(--raise);">
             💸 ถอนเงินใหม่
         </a>
     </div>
 
     {{-- ── ตารางประวัติ ─────────────────────────────────────── --}}
-    <div class="tp-card" style="padding:0; overflow:hidden;">
+    <div class="tp-card" style="padding:0; overflow:hidden;" data-tour="shop.withdrawals.list">
         @if($withdrawals->isEmpty())
             <div style="text-align:center; padding:60px 24px;">
                 <span style="font-size:56px; display:block; margin-bottom:14px;">📭</span>
@@ -70,7 +70,7 @@
                             @php $wc = $wStatusColor[$withdrawal->status] ?? '#9a8f7c'; @endphp
                             <tr style="border-top:1px solid color-mix(in srgb, var(--ink2) 13%, transparent);">
                                 <td style="padding:15px 20px;">
-                                    <p style="font-weight:700; color:var(--ink); margin:0; font-size:13.5px;">{{ $withdrawal->request_id }}</p>
+                                    <p style="font-weight:700; color:var(--ink); margin:0; font-size:13.5px;">{{ $withdrawal->request_id }} · {{ $withdrawal->wallet_label }}</p>
                                     @if($withdrawal->user_note)<p style="font-size:11.5px; color:var(--ink2); margin:3px 0 0;">{{ Str::limit($withdrawal->user_note, 30) }}</p>@endif
                                 </td>
                                 <td style="padding:15px 20px;">
@@ -87,10 +87,16 @@
                                 </td>
                                 <td style="padding:15px 20px; text-align:right;">
                                     <p class="tp-num" style="font-weight:800; color:var(--ink); margin:0; font-size:14.5px;">฿{{ number_format($withdrawal->amount, 2) }}</p>
-                                    @if($withdrawal->fee > 0)<p style="font-size:11.5px; color:var(--ink2); margin:2px 0 0;">ค่าธรรมเนียม: ฿{{ number_format($withdrawal->fee, 2) }}</p>@endif
+                                    <p class="tp-num" style="font-size:11.5px; color:var(--ink2); margin:2px 0 0;">ค่าธรรมเนียม: ฿{{ number_format($withdrawal->fee, 2) }}</p>
+                                    <p class="tp-num" style="font-size:11.5px; color:var(--ink2); margin:2px 0 0;">ภาษี: ฿{{ number_format($withdrawal->tax, 2) }}</p>
+                                    @foreach($withdrawal->taxLineTexts() as $taxLine)
+                                        <p class="tp-num" style="font-size:11px; color:var(--ink2); margin:2px 0 0;">{{ $taxLine }}</p>
+                                    @endforeach
+                                    <p class="tp-num" style="font-size:12.5px; font-weight:800; color:var(--ink); margin:3px 0 0;">ได้รับ: ฿{{ number_format($withdrawal->net_amount, 2) }}</p>
                                 </td>
-                                <td style="padding:15px 20px; text-align:center;">
+                                <td style="padding:15px 20px; text-align:center;" @if($loop->first) data-tour="shop.withdrawals.status" @endif>
                                     <span class="tp-pill" style="background:color-mix(in srgb, {{ $wc }} 18%, transparent); color:{{ $wc }}; font-size:11px; font-weight:700;">{{ $withdrawal->status_label }}</span>
+                                    @if($withdrawal->payout_date && in_array($withdrawal->status, ['pending', 'processing', 'approved'], true))<p style="font-size:11px; color:var(--ink2); margin:4px 0 0;">รอบโอน{{ $withdrawal->payout_date_text }}</p>@endif
                                     @if($withdrawal->status === 'rejected' && $withdrawal->rejection_reason)<p style="font-size:11px; color:#d9534f; margin:4px 0 0;">{{ Str::limit($withdrawal->rejection_reason, 30) }}</p>@endif
                                 </td>
                                 <td style="padding:15px 20px; text-align:center;">

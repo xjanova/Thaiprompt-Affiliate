@@ -50,7 +50,7 @@
                         </div>
                         <div class="flex items-center gap-2">
                             <i class="fas fa-check-circle text-green-500"></i>
-                            <span class="text-gray-700 dark:text-gray-300">MLM System</span>
+                            <span class="text-gray-700 dark:text-gray-300">Network System</span>
                         </div>
                         <div class="flex items-center gap-2">
                             <i class="fas fa-check-circle text-green-500"></i>

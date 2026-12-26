@@ -3,12 +3,12 @@
  *
  * - หัวน้ำเงินลายกนก + บัตร TP Wallet แบบบัตรโลหะ: ยอดคงเหลือ (ทอง) · พร้อมใช้ · รอดำเนินการ
  * - ปุ่มลัด: เติมเงิน · ถอนเงิน (ต้องยืนยันตัวตนก่อน) · โอนเงิน (PLAY-18: ปิดใน build สโตร์) · ประวัติ
- * - รายรับ/รายจ่ายเดือนนี้ · เตือนยืนยันตัวตน (KYC) · ธุรกรรมล่าสุด 10 รายการ
+ * - รายรับ/รายจ่ายเดือนนี้ · ชวนยืนยันตัวตนไว้ถอนเงิน (สั่งซื้อ/เติมเงินไม่ต้องยืนยัน) · ธุรกรรมล่าสุด 10 รายการ
  * - QR รับเงินระหว่างผู้ใช้ (P2P) render เฉพาะเมื่อเปิดฟีเจอร์เท่านั้น (PLAY-18)
  * - นโยบาย Google Play: รายได้จากระบบเครือข่ายแสดงเป็น "ค่าแนะนำ" (walletTransactionTitle)
  */
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -23,14 +23,16 @@ import {
 } from 'react-native';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
-import { router, useIsFocused } from 'expo-router';
+import { router, useFocusEffect, useIsFocused } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import QRCode from 'react-native-qrcode-svg';
 import { Text } from '@/components/ui/Text';
 import { useAuthStore } from '@/stores/authStore';
 import { getWallet, getWalletTransactions, getKycStatus } from '@/services/api';
+import { normalizeOwnWallets, type OwnWallet } from '@/services/api/accountApi';
 import { isFeatureEnabled } from '@/config/appConfig';
 import { walletTransactionTitle } from '@/utils/storePolicy';
+import { shouldReloadOnFocus, toMoney } from '@/utils/walletMath';
 import {
   Button3D,
   EmptyState,
@@ -43,7 +45,8 @@ import {
   tapHaptic,
   type IconName,
 } from '@/components/ui';
-import { useTheme, spacing, typography, shadowStyle, type Tone } from '@/theme';
+import { EveDockButton } from '@/components/eve/tour/EveTour';
+import { useTheme, radii, spacing, typography, shadowStyle, type Tone } from '@/theme';
 import { KANOK_CREST_CLEARANCE } from '@/components/ui/KanokTabBar';
 import { useSensitiveScreen } from '@/hooks/useSensitiveScreen';
 
@@ -51,6 +54,14 @@ const KANOK = require('@/assets/images/brand/kanok-gold.webp');
 
 /** เงินบาท 2 ตำแหน่ง มีจุลภาค (API บางค่าส่งมาเป็นข้อความ เช่น "2196.00") */
 const money = (value: unknown): string => formatBaht(value ?? 0, { decimals: 2 });
+
+/** สีและไอคอนประจำกระเป๋าแต่ละใบ (ชุดเดียวกับหน้าเว็บ) */
+const WALLET_LOOK: Record<OwnWallet, { icon: IconName; color: string }> = {
+  personal: { icon: 'wallet', color: '#A87A24' },
+  market: { icon: 'basket', color: '#2E8B4A' },
+  shop: { icon: 'storefront', color: '#3468C4' },
+  rider: { icon: 'motorcycle', color: '#B4532A' },
+};
 
 // Wallet data type
 interface WalletData {
@@ -61,8 +72,12 @@ interface WalletData {
   totalExpense: number;
   thisMonthIncome: number;
   thisMonthExpense: number;
+  /** เงินคืนเข้ากระเป๋าเดือนนี้ (server รุ่นเก่าไม่ส่ง) */
+  thisMonthRefund?: number;
   currency: string;
   walletAddress?: string;
+  /** การ์ดกระเป๋าทุกใบ (server รุ่นเก่าไม่ส่ง) */
+  wallets?: unknown;
 }
 
 // Transaction type
@@ -185,6 +200,9 @@ export default function WalletScreen() {
   const { isAuthenticated, user } = useAuthStore();
   // PLAY-18: โอนเงินระหว่างผู้ใช้ (P2P) ปิดไว้จนกว่าจะยื่น Financial features declaration
   const p2pEnabled = isFeatureEnabled('P2P_TRANSFER_ENABLED');
+  // สแกน QR ของร้าน (POS → ส่งด้วยไรเดอร์) จ่ายค่าสินค้า+ค่าส่งจากกระเป๋า — ไม่ใช่ P2P
+  // เปิด P2P อยู่ = ใช้ตัวสแกนหน้าโอนเงินแทน (รองรับ QR ร้านแล้ว) แถวปุ่มลัดจะได้ไม่เกิน 4 ปุ่ม
+  const scanPayEnabled = isFeatureEnabled('SHOPPING_ENABLED') && !p2pEnabled;
 
   const [wallet, setWallet] = useState<WalletData | null>(null);
   const [transactions, setTransactions] = useState<Transaction[]>([]);
@@ -194,20 +212,35 @@ export default function WalletScreen() {
   const [showQrModal, setShowQrModal] = useState(false);
   const [balanceHidden, setBalanceHidden] = useState(false);
 
-  // โหลดข้อมูล
+  /** เวลาที่โหลดสำเร็จล่าสุด (0 = ยังไม่เคย) — เว้นช่วงตอนสลับแท็บไปมา */
+  const loadedAtRef = useRef(0);
+  /** รอบโหลดล่าสุด — ผลของรอบเก่าที่ตอบช้าต้องไม่ทับยอดใหม่ */
+  const loadIdRef = useRef(0);
+
+  // โหลดข้อมูล (ไม่มีวงหมุนเต็มจอเมื่อมีข้อมูลอยู่แล้ว)
   const loadData = useCallback(async () => {
+    const loadId = ++loadIdRef.current;
+    const isStale = () => loadId !== loadIdRef.current;
     if (!isAuthenticated) {
+      // ออกจากระบบ → ห้ามค้างยอดของบัญชีเดิมไว้ให้บัญชีถัดไปเห็น
+      loadedAtRef.current = 0;
+      setWallet(null);
+      setTransactions([]);
+      setKycStatus(null);
       setIsLoading(false);
       return;
     }
 
     try {
       const walletResponse = await getWallet();
+      if (isStale()) return;
       if (walletResponse?.success && walletResponse.data) {
         setWallet(walletResponse.data);
+        loadedAtRef.current = Date.now();
       }
 
       const txResponse = await getWalletTransactions(1, 'all', 10);
+      if (isStale()) return;
       if (txResponse?.success && txResponse.data) {
         const txItems = txResponse.data.items.map((tx: any) => ({
           id: tx.id,
@@ -224,19 +257,23 @@ export default function WalletScreen() {
       }
 
       const kycResponse = await getKycStatus();
+      if (isStale()) return;
       if (kycResponse?.success && kycResponse.data) {
         setKycStatus(kycResponse.data.status);
       }
     } catch (error) {
       console.error('Load wallet data error:', error);
     } finally {
-      setIsLoading(false);
+      if (!isStale()) setIsLoading(false);
     }
   }, [isAuthenticated]);
 
-  useEffect(() => {
-    loadData();
-  }, [loadData]);
+  // แท็บค้าง mount อยู่ → กลับมาทุกครั้ง (หลังเติม/ถอน/จ่ายเงิน) ต้องเห็นยอดล่าสุดเอง ไม่ต้องดึงลงรีเฟรช
+  useFocusEffect(
+    useCallback(() => {
+      if (!isAuthenticated || shouldReloadOnFocus(loadedAtRef.current, Date.now())) loadData();
+    }, [isAuthenticated, loadData])
+  );
 
   const onRefresh = async () => {
     setRefreshing(true);
@@ -244,20 +281,23 @@ export default function WalletScreen() {
     setRefreshing(false);
   };
 
+  const ownWallets = normalizeOwnWallets(wallet?.wallets);
+
   // ---------- การกระทำ ----------
   const handleTopUp = () => {
     router.push('/wallet-topup');
   };
 
-  const handleWithdraw = () => {
-    if (kycStatus !== 'approved') {
-      Alert.alert('ต้องยืนยันตัวตน', 'กรุณายืนยันตัวตน (KYC) ก่อนทำการถอนเงิน', [
+  const handleWithdraw = (from: OwnWallet = 'personal') => {
+    // ยังไม่รู้สถานะ (โหลดไม่เสร็จ/ไม่สำเร็จ) → เข้าหน้าถอนได้เลย หน้านั้นตรวจกับ server เอง
+    if (kycStatus !== null && kycStatus !== 'approved') {
+      Alert.alert('ยืนยันตัวตนก่อนถอนเงิน', 'ทำครั้งเดียว ครั้งต่อไปถอนได้เลย', [
         { text: 'ยกเลิก', style: 'cancel' },
         { text: 'ยืนยันตัวตน', onPress: () => router.push('/ekyc?from=withdraw' as never) },
       ]);
       return;
     }
-    router.push('/wallet-withdraw');
+    router.push((from === 'personal' ? '/wallet-withdraw' : `/wallet-withdraw?wallet=${from}`) as never);
   };
 
   const handleTransfer = () => {
@@ -356,6 +396,7 @@ export default function WalletScreen() {
             <Text accessibilityRole="header" style={[typography.serifLg, styles.flex, { color: colors.onHeader }]}>
               กระเป๋าเงิน
             </Text>
+            <EveDockButton />
             {p2pEnabled && (
               <Pressable
                 onPress={handleShowQr}
@@ -406,7 +447,7 @@ export default function WalletScreen() {
               style={styles.cardLabelRow}
             >
               <Icon name={balanceHidden ? 'eye-slash' : 'eye'} size={15} color="rgba(214,222,238,0.75)" />
-              <Text style={[typography.caption, { color: 'rgba(214,222,238,0.75)' }]}>ยอดเงินคงเหลือ</Text>
+              <Text style={[typography.caption, { color: 'rgba(214,222,238,0.75)' }]}>{ownWallets.length > 1 ? 'ยอดในกระเป๋าส่วนตัว' : 'ยอดเงินคงเหลือ'}</Text>
             </Pressable>
             <Text
               style={[typography.moneyLg, styles.cardAmount]}
@@ -435,8 +476,9 @@ export default function WalletScreen() {
           <OnHeaderProvider value>
             <View style={styles.quickRow}>
               <QuickAction icon="plus" label="เติมเงิน" primary onPress={handleTopUp} />
-              <QuickAction icon="bank" label="ถอนเงิน" onPress={handleWithdraw} />
+              <QuickAction icon="bank" label="ถอนเงิน" onPress={() => handleWithdraw()} />
               {p2pEnabled && <QuickAction icon="paper-plane-tilt" label="โอนเงิน" onPress={handleTransfer} />}
+              {scanPayEnabled && <QuickAction icon="scan" label="สแกนจ่าย" onPress={() => router.push('/pos-pay' as never)} />}
               <QuickAction icon="clock-counter-clockwise" label="ประวัติ" onPress={handleHistory} />
             </View>
           </OnHeaderProvider>
@@ -447,6 +489,39 @@ export default function WalletScreen() {
           <Text style={[typography.caption, styles.purpose, { color: colors.textMuted }]}>
             ยอดในกระเป๋าใช้ชำระค่าสินค้าและค่าจัดส่งในแอป และรับค่าส่งของ/ยอดขายจากร้าน
           </Text>
+
+          {/* กระเป๋าแยกใบ: ส่วนตัว / ร้านตลาดไทยพร้อม / ร้าน e-commerce (เฉพาะคนที่มีร้าน) */}
+          {ownWallets.length > 1 && (
+            <View style={styles.walletCards}>
+              {ownWallets.map((w) => (
+                <Pressable
+                  key={w.type}
+                  onPress={() => handleWithdraw(w.type)}
+                  accessibilityRole="button"
+                  accessibilityLabel={balanceHidden ? `${w.label} ยอดเงินถูกซ่อนอยู่` : `${w.label} ${money(w.balance)}`}
+                  accessibilityHint="เปิดหน้าถอนเงินของกระเป๋านี้"
+                  style={({ pressed }) => [
+                    styles.walletCard,
+                    { backgroundColor: colors.card, borderColor: colors.border, borderLeftColor: WALLET_LOOK[w.type].color, opacity: pressed ? 0.8 : 1 },
+                    shadowStyle('sm', colors.shadowDark),
+                  ]}
+                >
+                  <View style={[styles.statIcon, { backgroundColor: WALLET_LOOK[w.type].color }]}>
+                    <Icon name={WALLET_LOOK[w.type].icon} size={18} color="#FFFFFF" weight="fill" />
+                  </View>
+                  <View style={styles.flex}>
+                    <Text style={[typography.bodyStrong, { color: colors.textStrong }]}>{w.label}</Text>
+                    {!!w.description && <Text style={[typography.caption, { color: colors.textMuted }]}>{w.description}</Text>}
+                    <Text style={[typography.h2, { color: colors.textStrong }]}>{balanceHidden ? '฿ • • • • •' : money(w.balance)}</Text>
+                    {w.pending > 0 && !balanceHidden && (
+                      <Text style={[typography.caption, { color: colors.textMuted }]}>รอโอนเข้าบัญชี {money(w.pending)}</Text>
+                    )}
+                  </View>
+                  <Icon name="caret-right" size={16} color={colors.textFaint} weight="bold" />
+                </Pressable>
+              ))}
+            </View>
+          )}
 
           {/* รายรับ/รายจ่ายเดือนนี้ */}
           <View style={styles.statsRow}>
@@ -466,12 +541,18 @@ export default function WalletScreen() {
             </View>
           </View>
 
-          {/* เตือนยืนยันตัวตน */}
-          {kycStatus !== 'approved' && (
+          {toMoney(wallet?.thisMonthRefund) > 0 && (
+            <Text style={[typography.caption, styles.refundNote, { color: colors.textMuted }]}>
+              เงินคืนเข้ากระเป๋าเดือนนี้ {money(wallet?.thisMonthRefund)} (ไม่นับเป็นรายรับ)
+            </Text>
+          )}
+
+          {/* ยืนยันตัวตนใช้เฉพาะตอนถอนเงิน (ยังไม่รู้สถานะ = ไม่แสดง) */}
+          {kycStatus !== null && kycStatus !== 'approved' && (
             <Pressable
               onPress={() => router.push('/ekyc?from=withdraw' as never)}
               accessibilityRole="button"
-              accessibilityLabel="ยืนยันตัวตนเพื่อปลดล็อคการถอนเงิน"
+              accessibilityLabel="ยืนยันตัวตนไว้สำหรับถอนเงิน"
               style={({ pressed }) => [
                 styles.kyc,
                 { backgroundColor: colors.warningSoft, borderColor: colors.warning, opacity: pressed ? 0.8 : 1 },
@@ -481,13 +562,13 @@ export default function WalletScreen() {
                 <Icon name="identification-card" size={22} color={colors.warning} />
               </View>
               <View style={styles.flex}>
-                <Text style={[typography.bodyStrong, { color: colors.textStrong }]}>ยืนยันตัวตน</Text>
+                <Text style={[typography.bodyStrong, { color: colors.textStrong }]}>ยืนยันตัวตนไว้สำหรับถอนเงิน</Text>
                 <Text style={[typography.caption, { color: colors.textMuted }]}>
                   {kycStatus === 'pending'
-                    ? 'รอการตรวจสอบเอกสาร'
+                    ? 'เจ้าหน้าที่กำลังตรวจเอกสาร ตรวจเสร็จแล้วถอนเงินได้'
                     : kycStatus === 'rejected'
                       ? 'เอกสารถูกปฏิเสธ กรุณาส่งใหม่'
-                      : 'กรุณายืนยันตัวตนเพื่อปลดล็อคการถอนเงิน'}
+                      : 'ใช้เฉพาะตอนถอนเงิน สั่งซื้อและเติมเงินได้ตามปกติ'}
                 </Text>
               </View>
               <Icon name="caret-right" size={18} color={colors.warning} weight="bold" />
@@ -574,6 +655,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingHorizontal: spacing.xl,
     paddingTop: spacing.sm,
+    gap: spacing.sm,
   },
   headBtn: {
     width: 40,
@@ -688,9 +770,15 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     marginBottom: spacing.md,
   },
+  walletCards: { gap: spacing.sm, marginBottom: spacing.lg },
+  walletCard: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, padding: spacing.md, borderRadius: radii.lg, borderWidth: 1, borderLeftWidth: 5 },
   statsRow: {
     flexDirection: 'row',
     gap: spacing.md,
+  },
+  refundNote: {
+    marginTop: spacing.sm,
+    textAlign: 'center',
   },
   stat: {
     flex: 1,

@@ -103,7 +103,7 @@ class UnifiedReportController extends Controller
         return view('admin.unified-reports.mlm', [
             'report' => $report,
             'period' => $period,
-            'pageTitle' => 'รายงาน MLM/Affiliate',
+            'pageTitle' => 'รายงานสายงาน/Affiliate',
         ]);
     }
 
@@ -370,6 +370,9 @@ class UnifiedReportController extends Controller
             default => $this->reportService->getExecutiveSummary($period, $startDate, $endDate),
         };
 
+        // แปลง stdClass/Eloquent เป็น array ล้วน (fputcsv รับ object ไม่ได้)
+        $data = json_decode(json_encode($data), true) ?: [];
+
         $filename = "report-{$type}-".now()->format('Y-m-d').'.csv';
 
         $headers = [
@@ -438,9 +441,9 @@ class UnifiedReportController extends Controller
 
             // MLM
             if (isset($data['mlm'])) {
-                fputcsv($file, ['MLM', 'สมาชิกทั้งหมด', $data['mlm']['total_affiliates'], 'คน']);
-                fputcsv($file, ['MLM', 'สมาชิกใหม่', $data['mlm']['new_affiliates'], 'คน']);
-                fputcsv($file, ['MLM', 'คอมมิชชั่นรวม', $data['mlm']['total_commissions'], 'บาท']);
+                fputcsv($file, ['สายงาน', 'สมาชิกทั้งหมด', $data['mlm']['total_affiliates'], 'คน']);
+                fputcsv($file, ['สายงาน', 'สมาชิกใหม่', $data['mlm']['new_affiliates'], 'คน']);
+                fputcsv($file, ['สายงาน', 'คอมมิชชั่นรวม', $data['mlm']['total_commissions'], 'บาท']);
             }
         } else {
             // แปลงข้อมูลแบบ recursive
@@ -468,7 +471,7 @@ class UnifiedReportController extends Controller
                     $this->flattenArrayToCsv($file, $value, $label);
                 }
             } else {
-                fputcsv($file, [$label, $value]);
+                fputcsv($file, [$label, UnifiedReportExport::safeCell($value)]);
             }
         }
     }

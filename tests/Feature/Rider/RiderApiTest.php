@@ -51,9 +51,12 @@ class RiderApiTest extends TestCase
     {
         parent::setUp();
 
-        // ไรเดอร์รอบ 2: เปิดระบบสแกนส่งมอบไว้เหมือน prod — คำขอในชุดนี้ไม่มี X-App-Build ≥ 43 จึงยังเป็นงานแบบเดิม
-        // (ปุ่ม "ส่งสำเร็จ") ตามด่านตอนรับงาน · งานที่ต้องสแกนส่งมอบทดสอบใน tests/Feature/RiderR2
-        \App\Models\Setting::set('rider.handover_enabled', '1', 'boolean', 'rider');
+        // (2026-10-13) ชุดนี้ทดสอบปุ่ม "ส่งสำเร็จ" แบบเดิม = ทางที่เหลือเมื่อแอดมินปิดระบบสแกนส่งมอบ (rider.handover_enabled = 0)
+        // เปิดระบบไว้ = ทุกงานที่มีออเดอร์ต้นทางต้องสแกนส่งมอบ → ทดสอบใน tests/Feature/RiderR2 + RiderAppOnlyTest
+        \App\Models\Setting::set('rider.handover_enabled', '0', 'boolean', 'rider');
+
+        // แอปจริงส่ง X-App-Build ทุกคำขอ — เส้นรับงาน/ทำงานส่งบังคับ ≥ rider.min_app_build (ไม่ส่ง = 426 ทดสอบใน RiderAppOnlyTest)
+        $this->withHeader('X-App-Build', (string) config('rider.min_app_build'));
 
         Http::fake();
         Storage::fake('public');
@@ -62,6 +65,8 @@ class RiderApiTest extends TestCase
         FakeDeliverableSource::reset();
 
         Setting::set('rider.require_deposit', '0', 'boolean', 'rider');
+        // ชุดนี้ใช้ปุ่ม "รับของแล้ว" แบบเดิม → ปิดบังคับสแกนรับของที่ร้าน (2026-12-17)
+        Setting::set('rider.pickup_scan_required', '0', 'boolean', 'rider');
         Setting::set('rider.dispatch_mode', 'broadcast', 'string', 'rider');
     }
 
@@ -104,7 +109,8 @@ class RiderApiTest extends TestCase
 
     public function test_register_validates_thai_id_and_age_and_is_double_tap_safe(): void
     {
-        $user = User::factory()->create();
+        // แอป build ≥ 44 ต้องยืนยันตัวตนก่อนสมัคร (middleware ekyc.verified) — ชุดนี้ทดสอบ validation ของใบสมัคร
+        $user = User::factory()->create(['kyc_status' => 'approved']);
         Sanctum::actingAs($user);
 
         // checksum ผิด
@@ -140,10 +146,40 @@ class RiderApiTest extends TestCase
         $this->assertSame(1, Rider::where('user_id', $user->id)->count());
 
         // เลขบัตรซ้ำกับไรเดอร์คนอื่น
-        Sanctum::actingAs(User::factory()->create());
+        Sanctum::actingAs(User::factory()->create(['kyc_status' => 'approved']));
         $this->postJson('/api/v1/rider/register', $this->registration())
             ->assertStatus(422)
             ->assertJsonValidationErrors('id_card_number');
+    }
+
+    public function test_register_records_pdpa_consent_when_the_app_sends_it(): void
+    {
+        $user = User::factory()->create(['kyc_status' => 'approved']);
+        Sanctum::actingAs($user);
+
+        // ส่งมาแต่ไม่ยอมรับ → 422 และยังไม่สร้างใบสมัคร
+        $this->postJson('/api/v1/rider/register', array_merge($this->registration(), ['pdpa_consent' => false]))
+            ->assertStatus(422)
+            ->assertJsonPath('code', 'VALIDATION_ERROR')
+            ->assertJsonValidationErrors('pdpa_consent');
+        $this->assertFalse(Rider::where('user_id', $user->id)->exists());
+
+        // แอปรุ่นใหม่ติ๊กยินยอม → สมัครได้ + บันทึกเวลา
+        $this->postJson('/api/v1/rider/register', array_merge($this->registration(), ['pdpa_consent' => true]))
+            ->assertCreated()
+            ->assertJsonPath('data.outcome', 'created');
+        $this->assertNotNull(Rider::where('user_id', $user->id)->firstOrFail()->getAttribute('pdpa_consent_at'));
+    }
+
+    public function test_old_app_register_without_pdpa_field_still_works(): void
+    {
+        $user = User::factory()->create(['kyc_status' => 'approved']);
+        Sanctum::actingAs($user);
+
+        $this->postJson('/api/v1/rider/register', $this->registration())
+            ->assertCreated()
+            ->assertJsonPath('data.outcome', 'created');
+        $this->assertNull(Rider::where('user_id', $user->id)->firstOrFail()->getAttribute('pdpa_consent_at'));
     }
 
     public function test_approved_rider_cannot_register_again(): void
@@ -501,12 +537,12 @@ class RiderApiTest extends TestCase
         $this->assertNotNull($fresh->delivery_proof_image);
         $this->assertSame('ฝากไว้กับ รปภ.', $fresh->delivery_note);
 
-        $balance = (float) Wallet::where('user_id', $rider->user_id)->value('balance');
+        $balance = (float) Wallet::where('user_id', $rider->user_id)->rider()->value('balance');
         $this->assertEqualsWithDelta((float) $fresh->rider_earnings, $balance, 0.001);
 
         // กดซ้ำ → ไม่จ่ายซ้ำ
         $this->post("/api/v1/rider/jobs/{$job->id}/deliver", ['photo' => $this->photo()], ['Accept' => 'application/json'])->assertOk();
-        $this->assertEqualsWithDelta($balance, (float) Wallet::where('user_id', $rider->user_id)->value('balance'), 0.001);
+        $this->assertEqualsWithDelta($balance, (float) Wallet::where('user_id', $rider->user_id)->rider()->value('balance'), 0.001);
 
         // งานเสร็จแล้ว → ไม่ใช่งานปัจจุบัน แต่อยู่ในประวัติ + รายได้
         $this->getJson('/api/v1/rider/jobs/current')->assertOk()->assertJsonPath('data.has_job', false);
@@ -651,6 +687,7 @@ class RiderApiTest extends TestCase
     private function makeRider(array $overrides = [], float $walletBalance = 0): Rider
     {
         $user = User::factory()->create();
+        $user->forceFill(['kyc_status' => 'approved', 'kyc_verified_at' => now()])->save(); // ไรเดอร์ต้องผ่าน eKYC ก่อนเปิดรับงาน/รับงาน (2026-10-13)
 
         $rider = new Rider;
         $rider->forceFill(array_merge([
@@ -669,7 +706,8 @@ class RiderApiTest extends TestCase
             'approved_at' => now(),
         ], $overrides))->save();
 
-        $wallet = app(WalletService::class)->getOrCreateWallet($user);
+        app(WalletService::class)->getOrCreateWallet($user);
+        $wallet = app(WalletService::class)->getOrCreateRiderWallet($user);
         $wallet->forceFill(['balance' => $walletBalance])->save();
 
         return $rider->fresh();

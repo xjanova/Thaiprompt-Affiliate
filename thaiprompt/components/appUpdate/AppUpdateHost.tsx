@@ -3,7 +3,7 @@
  *
  * ตรวจเมื่อไร
  *   - หลังเปิดแอปไม่กี่วินาที (เบื้องหลัง ไม่มีตัวหมุน ไม่หน่วงการเปิดแอป)
- *   - กลับเข้าแอปเมื่อห่างจากครั้งที่ตรวจสำเร็จเกิน 6 ชั่วโมง · พลาด = เงียบ
+ *   - กลับเข้าแอปเมื่อห่างจากครั้งที่ตรวจสำเร็จเกิน 30 นาที · พลาด = เงียบ
  *
  * แสดงอะไร
  *   - อัปเดตทั่วไป → bottom sheet "มีเวอร์ชันใหม่" · "อัปเดตเลย" = ไปหน้าอัปเดต · "ไว้ทีหลัง"/แตะพื้นหลัง/ปุ่มย้อนกลับ
@@ -16,9 +16,9 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, Modal, Pressable, ScrollView, StatusBar, StyleSheet, View } from 'react-native';
 import { router, usePathname } from 'expo-router';
-import Animated, { SlideInDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Text } from '@/components/ui/Text';
+import { SheetEntrance, useBackdropGuard } from '@/components/ui/SheetEntrance';
 import { Button3D, Icon, OnHeaderProvider, RoyalHeader } from '@/components/ui';
 import {
   APP_UPDATE_ROUTE,
@@ -29,6 +29,8 @@ import {
   useAppUpdateStore,
   type AppUpdateLatest,
 } from '@/services/appUpdate';
+import { setAppUpdateRequiredHandler } from '@/services/api/client';
+import { IS_PLAY_BUILD } from '@/config/distribution';
 import { radii, shadowStyle, spacing, typography, useTheme, withAlpha } from '@/theme';
 import { UpdateGauge } from './UpdateGauge';
 import { GlassCard, GlassTag, GoldEmblem, NoteList, TrustLine, VersionJump } from './UpdateParts';
@@ -37,6 +39,8 @@ import { GlassCard, GlassTag, GoldEmblem, NoteList, TrustLine, VersionJump } fro
 const STARTUP_CHECK_DELAY_MS = 3500;
 /** รอให้หน้านิ่งก่อนแสดงหน้าต่าง (กันเด้งระหว่างเปลี่ยนหน้า) */
 const ROUTE_SETTLE_MS = 700;
+/** server ตอบ 426 ซ้ำๆ → พาไปหน้าอัปเดตไม่ถี่กว่านี้ */
+const FORCE_NAV_COOLDOWN_MS = 60_000;
 
 // =====================================================
 // bottom sheet "มีเวอร์ชันใหม่"
@@ -49,19 +53,19 @@ const UpdatePromptSheet: React.FC<{
 }> = ({ latest, onUpdate, onLater }) => {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
+  // หน้าต่างเด้งขึ้นเองหลังเปิดแอป — แตะที่ตั้งใจกดหน้าเดิมแล้วไปโดนพื้นหลัง ต้องไม่นับเป็น "ไว้ทีหลัง"
+  const guardBackdrop = useBackdropGuard(true);
 
   return (
     <Modal visible transparent animationType="fade" statusBarTranslucent onRequestClose={onLater}>
       <View style={styles.sheetRoot}>
         <Pressable
           style={[StyleSheet.absoluteFill, { backgroundColor: colors.overlay }]}
-          onPress={onLater}
+          onPress={guardBackdrop(onLater)}
           accessibilityRole="button"
           accessibilityLabel="ไว้ทีหลัง"
         />
-        <Animated.View
-          entering={SlideInDown.springify().damping(18)}
-          accessibilityViewIsModal
+        <SheetEntrance
           style={[
             styles.sheet,
             { backgroundColor: colors.card, paddingBottom: Math.max(insets.bottom, spacing.lg) + spacing.sm },
@@ -97,7 +101,7 @@ const UpdatePromptSheet: React.FC<{
             <Button3D title="ไว้ทีหลัง" variant="ghost" size="md" fullWidth onPress={onLater} />
             <TrustLine style={styles.trustGap} />
           </View>
-        </Animated.View>
+        </SheetEntrance>
       </View>
     </Modal>
   );
@@ -176,7 +180,7 @@ export const AppUpdateHost: React.FC = () => {
     return () => clearTimeout(timer);
   }, [supported]);
 
-  // กลับเข้าแอป → ตรวจใหม่ถ้าห่างจากครั้งก่อนเกิน 6 ชั่วโมง
+  // กลับเข้าแอป → ตรวจใหม่ถ้าห่างจากครั้งก่อนเกิน 30 นาที
   useEffect(() => {
     if (!supported) return undefined;
     const sub = AppState.addEventListener('change', (next) => {
@@ -187,6 +191,30 @@ export const AppUpdateHost: React.FC = () => {
       }
     });
     return () => sub.remove();
+  }, [supported]);
+
+  // server ตอบ 426 APP_UPDATE_REQUIRED (เช่น endpoint ไรเดอร์) → พาไปหน้าอัปเดตในแอป
+  // หน้าที่เรียกยังแสดงข้อความไทยจาก server เอง · iOS (ไม่มีระบบอัปเดตในตัว) = แค่ข้อความ
+  // งานไรเดอร์ยิงซ้ำเป็นรอบ → พาไปไม่เกินครั้งละ 1 นาที และไม่พาซ้ำถ้าอยู่หน้าอัปเดตอยู่แล้ว
+  const pathnameRef = useRef(pathname);
+  pathnameRef.current = pathname;
+  const forceNavAtRef = useRef(0);
+  useEffect(() => {
+    // build Google Play: ไม่มีระบบอัปเดตในตัว แต่ยังพาไปหน้าอัปเดต (ปุ่มเปิด Play Store) ได้
+    if (!supported && !IS_PLAY_BUILD) return undefined;
+    setAppUpdateRequiredHandler(() => {
+      if (pathnameRef.current?.startsWith(APP_UPDATE_ROUTE)) return;
+      const t = Date.now();
+      if (t - forceNavAtRef.current < FORCE_NAV_COOLDOWN_MS) return;
+      forceNavAtRef.current = t;
+      try {
+        router.push(APP_UPDATE_ROUTE as never);
+      } catch {
+        // router ยังไม่พร้อม — ให้ 426 ครั้งถัดไปลองใหม่ได้
+        forceNavAtRef.current = 0;
+      }
+    });
+    return () => setAppUpdateRequiredHandler(null);
   }, [supported]);
 
   // รอหน้านิ่งก่อนแสดง
@@ -212,13 +240,15 @@ export const AppUpdateHost: React.FC = () => {
     const t = Date.now();
     if (t - navAtRef.current < 1200) return;
     navAtRef.current = t;
-    const state = useAppUpdateStore.getState();
-    if (!state.info?.required) state.dismissPrompt('update').catch(() => {});
     try {
       router.push(APP_UPDATE_ROUTE as never);
     } catch {
-      // router ยังไม่พร้อม — กดใหม่ได้
+      // router ยังไม่พร้อม — ปลดล็อกให้กดใหม่ได้ทันที และยังไม่ปิดหน้าต่าง (เดิมปิดก่อน → หน้าต่างหายแต่ไม่ไปไหน)
+      navAtRef.current = 0;
+      return;
     }
+    const state = useAppUpdateStore.getState();
+    if (!state.info?.required) state.dismissPrompt('update').catch(() => {});
   }, []);
 
   const later = useCallback(() => {

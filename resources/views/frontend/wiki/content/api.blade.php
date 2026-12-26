@@ -159,7 +159,7 @@ POST /oauth/token
         </tbody>
     </table>
 
-    <h3 class="text-xl font-bold mt-8 mb-6">💎 MLM & Affiliate</h3>
+    <h3 class="text-xl font-bold mt-8 mb-6">💎 Network & Affiliate</h3>
 
     <table class="w-full border-collapse bg-white dark:bg-gray-800 rounded-lg overflow-hidden">
         <thead class="bg-gradient-to-r from-secondary-50 to-accent-50 dark:from-secondary-900/30 dark:to-accent-900/20">
@@ -173,7 +173,7 @@ POST /oauth/token
             <tr>
                 <td class="p-4 border border-gray-200 dark:border-gray-600"><span class="bg-green-500 text-white px-2 py-1 rounded text-xs font-bold">GET</span></td>
                 <td class="p-4 border border-gray-200 dark:border-gray-600"><code>/api/v1/mlm/members</code></td>
-                <td class="p-4 border border-gray-200 dark:border-gray-600">รายการสมาชิก MLM</td>
+                <td class="p-4 border border-gray-200 dark:border-gray-600">รายการสมาชิกสายงาน</td>
             </tr>
             <tr>
                 <td class="p-4 border border-gray-200 dark:border-gray-600"><span class="bg-green-500 text-white px-2 py-1 rounded text-xs font-bold">GET</span></td>
@@ -188,7 +188,7 @@ POST /oauth/token
             <tr>
                 <td class="p-4 border border-gray-200 dark:border-gray-600"><span class="bg-blue-500 text-white px-2 py-1 rounded text-xs font-bold">POST</span></td>
                 <td class="p-4 border border-gray-200 dark:border-gray-600"><code>/api/v1/mlm/register</code></td>
-                <td class="p-4 border border-gray-200 dark:border-gray-600">สมัครสมาชิก MLM ใหม่</td>
+                <td class="p-4 border border-gray-200 dark:border-gray-600">สมัครสมาชิกสายงานใหม่</td>
             </tr>
             <tr>
                 <td class="p-4 border border-gray-200 dark:border-gray-600"><span class="bg-blue-500 text-white px-2 py-1 rounded text-xs font-bold">POST</span></td>

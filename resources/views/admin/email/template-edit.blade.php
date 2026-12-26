@@ -1,136 +1,71 @@
-@extends('layouts.admin-v3')
+@extends('layouts.admin-royal')
 
-@section('title', 'แก้ไข Email Template')
+@section('title', 'แก้ไขเทมเพลตอีเมล')
 
 @section('content')
-<div class="max-w-4xl mx-auto space-y-6">
-    <!-- Header -->
-    <div class="flex items-center justify-between">
-        <div>
-            <h1 class="text-2xl font-bold text-gray-900 dark:text-white">แก้ไข Email Template</h1>
-            <p class="mt-1 text-sm text-gray-600 dark:text-gray-400 dark:text-gray-400">{{ $template->name }}</p>
+<x-royal.page-header title="แก้ไขเทมเพลตอีเมล" icon="fa-file-lines" :sub="$template->name" :back="route('admin.email.templates.index')" />
+
+<form action="{{ route('admin.email.templates.update', $template) }}" method="POST" class="grid xl:grid-cols-3 gap-4 md:gap-5 items-start" data-once>
+    @csrf
+    @method('PUT')
+
+    <x-royal.card title="เนื้อหา" icon="fa-pen" class="xl:col-span-2">
+        <div class="space-y-4">
+            <div>
+                <label class="tr-label">หัวข้ออีเมล (Subject) <span class="req">*</span></label>
+                <input type="text" name="subject" value="{{ old('subject', $template->subject) }}" placeholder="ยินดีต้อนรับสู่ @{{app_name}}" class="tr-input w-full" required>
+            </div>
+            <div>
+                <label class="tr-label">เนื้อหา HTML <span class="req">*</span></label>
+                <textarea name="body_html" rows="16" class="tr-textarea w-full font-mono text-sm" required>{{ old('body_html', $template->body_html) }}</textarea>
+                <p class="tr-hint mt-1">ใช้ HTML และตัวแปรได้</p>
+            </div>
+            <div>
+                <label class="tr-label">เนื้อหา Plain Text</label>
+                <textarea name="body_text" rows="7" class="tr-textarea w-full font-mono text-sm" placeholder="สำหรับโปรแกรมอีเมลที่ไม่รองรับ HTML">{{ old('body_text', $template->body_text) }}</textarea>
+            </div>
         </div>
-        <a href="{{ route('admin.email.templates.index') }}" class="px-4 py-2 bg-gray-600 text-white rounded-xl hover:bg-gray-700">
-            ← กลับ
-        </a>
+    </x-royal.card>
+
+    <div class="space-y-4 md:space-y-5 min-w-0">
+        <x-royal.card title="การตั้งค่า" icon="fa-sliders">
+            <div class="space-y-4">
+                <div>
+                    <label class="tr-label">ชื่อ Template</label>
+                    <input type="text" value="{{ $template->name }}" disabled class="tr-input w-full">
+                <p class="tr-hint mt-1">ไม่สามารถแก้ไขชื่อได้</p>
+                </div>
+                <div>
+                    <label class="tr-label">หมวดหมู่ <span class="req">*</span></label>
+                    <select name="category" class="tr-select w-full" required>
+                        <option value="system" @selected(old('category', $template->category) === 'system')>System - ระบบ</option>
+                        <option value="transactional" @selected(old('category', $template->category) === 'transactional')>Transactional - ธุรกรรม</option>
+                        <option value="marketing" @selected(old('category', $template->category) === 'marketing')>Marketing - การตลาด</option>
+                    </select>
+                </div>
+                <label class="flex items-center gap-2"><input type="checkbox" name="is_active" value="1" class="tr-check" @checked($errors->any() ? old('is_active') : $template->is_active)> <span>เปิดใช้งาน</span></label>
+                <div>
+                    <label class="tr-label">Variables (คั่นด้วยจุลภาค)</label>
+                    <input type="text" name="variables" value="{{ old('variables', is_array($template->variables) ? implode(', ', $template->variables) : '') }}" placeholder="user_name, app_name, activation_link" class="tr-input w-full">
+                    <p class="tr-hint mt-1">ตัวแปรที่ใช้บ่อย: user_name, user_email, app_name, app_url, amount, action_url (ในเนื้อหาเขียนเป็น @{{user_name}})</p>
+                </div>
+                <div>
+                    <label class="tr-label">คำอธิบาย</label>
+                    <textarea name="description" rows="3" class="tr-textarea w-full">{{ old('description', $template->description) }}</textarea>
+                </div>
+            </div>
+        </x-royal.card>
+        <div class="flex flex-wrap gap-2">
+            <button type="submit" class="tr-btn tr-btn-primary flex-1"><i class="fas fa-floppy-disk" aria-hidden="true"></i> บันทึกการแก้ไข</button>
+            <a href="{{ route('admin.email.templates.index') }}" class="tr-btn">ยกเลิก</a>
+        </div>
+        <button type="submit" form="delete-form" class="tr-btn tr-btn-danger w-full"><i class="fas fa-trash-can" aria-hidden="true"></i> ลบ Template</button>
     </div>
+</form>
 
-    <!-- Form -->
-    <form action="{{ route('admin.email.templates.update', $template) }}" method="POST" class="glass-fusion dark:bg-gray-800 rounded-xl shadow-md p-6 space-y-6">
-        @csrf
-        @method('PUT')
-
-        <!-- Basic Info -->
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-            <div>
-                <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 dark:text-gray-300 mb-2">
-                    ชื่อ Template
-                </label>
-                <input type="text" value="{{ $template->name }}" disabled
-                       class="w-full rounded-md border-gray-300 dark:border-gray-600 dark:border-gray-600 dark:bg-gray-700 dark:text-white bg-gray-100/50 dark:bg-gray-800/50 cursor-not-allowed">
-                <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">ไม่สามารถแก้ไขชื่อได้</p>
-            </div>
-
-            <div>
-                <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 dark:text-gray-300 mb-2">
-                    หมวดหมู่ <span class="text-red-500">*</span>
-                </label>
-                <select name="category" class="w-full rounded-md border-gray-300 dark:border-gray-600 dark:border-gray-600 dark:bg-gray-700 dark:text-white" required>
-                    <option value="system" {{ $template->category === 'system' ? 'selected' : '' }}>System - ระบบ</option>
-                    <option value="transactional" {{ $template->category === 'transactional' ? 'selected' : '' }}>Transactional - ธุรกรรม</option>
-                    <option value="marketing" {{ $template->category === 'marketing' ? 'selected' : '' }}>Marketing - การตลาด</option>
-                </select>
-            </div>
-        </div>
-
-        <div class="flex items-center">
-            <label class="flex items-center cursor-pointer">
-                <input type="checkbox" name="is_active" value="1" {{ $template->is_active ? 'checked' : '' }} class="rounded border-gray-300 dark:border-gray-600 text-blue-600 shadow-sm focus:border-blue-300 focus:ring focus:ring-blue-200 focus:ring-opacity-50">
-                <span class="ml-2 text-sm text-gray-700 dark:text-gray-300 dark:text-gray-300">เปิดใช้งาน</span>
-            </label>
-        </div>
-
-        <!-- Subject -->
-        <div>
-            <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 dark:text-gray-300 mb-2">
-                หัวข้ออีเมล (Subject) <span class="text-red-500">*</span>
-            </label>
-            <input type="text" name="subject" value="{{ old('subject', $template->subject) }}"
-                   class="w-full rounded-md border-gray-300 dark:border-gray-600 dark:border-gray-600 dark:bg-gray-700 dark:text-white @error('subject') border-red-500 @enderror"
-                   required>
-            @error('subject')
-                <p class="mt-1 text-sm text-red-500">{{ $message }}</p>
-            @enderror
-        </div>
-
-        <!-- Body HTML -->
-        <div>
-            <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 dark:text-gray-300 mb-2">
-                เนื้อหา HTML <span class="text-red-500">*</span>
-            </label>
-            <textarea name="body_html" rows="15"
-                      class="w-full rounded-md border-gray-300 dark:border-gray-600 dark:border-gray-600 dark:bg-gray-700 dark:text-white font-mono text-sm @error('body_html') border-red-500 @enderror"
-                      required>{{ old('body_html', $template->body_html) }}</textarea>
-            @error('body_html')
-                <p class="mt-1 text-sm text-red-500">{{ $message }}</p>
-            @enderror
-        </div>
-
-        <!-- Body Text -->
-        <div>
-            <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 dark:text-gray-300 mb-2">
-                เนื้อหา Plain Text
-            </label>
-            <textarea name="body_text" rows="8"
-                      class="w-full rounded-md border-gray-300 dark:border-gray-600 dark:border-gray-600 dark:bg-gray-700 dark:text-white font-mono text-sm">{{ old('body_text', $template->body_text) }}</textarea>
-        </div>
-
-        <!-- Variables -->
-        <div>
-            <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 dark:text-gray-300 mb-2">
-                Variables (คั่นด้วยจุลภาค)
-            </label>
-            <input type="text" name="variables" value="{{ old('variables', is_array($template->variables) ? implode(', ', $template->variables) : '') }}"
-                   class="w-full rounded-md border-gray-300 dark:border-gray-600 dark:border-gray-600 dark:bg-gray-700 dark:text-white">
-        </div>
-
-        <!-- Description -->
-        <div>
-            <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 dark:text-gray-300 mb-2">
-                คำอธิบาย
-            </label>
-            <textarea name="description" rows="3"
-                      class="w-full rounded-md border-gray-300 dark:border-gray-600 dark:border-gray-600 dark:bg-gray-700 dark:text-white">{{ old('description', $template->description) }}</textarea>
-        </div>
-
-        <!-- Actions -->
-        <div class="flex items-center justify-between pt-6 border-t border-gray-200 dark:border-gray-700 dark:border-gray-700">
-            <button type="button" onclick="confirmDelete()" class="px-6 py-2 bg-red-600 text-white rounded-xl hover:bg-red-700">
-                🗑️ ลบ Template
-            </button>
-            <div class="flex items-center space-x-4">
-                <a href="{{ route('admin.email.templates.index') }}" class="px-6 py-2 bg-gray-200 dark:bg-gray-700 dark:bg-gray-700 text-gray-700 dark:text-gray-300 dark:text-gray-300 rounded-xl hover:bg-gray-300 dark:hover:bg-gray-600">
-                    ยกเลิก
-                </a>
-                <button type="submit" class="px-6 py-2 bg-blue-600 text-white rounded-xl hover:bg-blue-700">
-                    บันทึกการแก้ไข
-                </button>
-            </div>
-        </div>
-    </form>
-
-    <!-- Delete Form -->
-    <form id="delete-form" action="{{ route('admin.email.templates.destroy', $template) }}" method="POST" class="hidden">
-        @csrf
-        @method('DELETE')
-    </form>
-</div>
-
-<script>
-function confirmDelete() {
-    if (confirm('คุณแน่ใจหรือไม่ที่จะลบ Template นี้?')) {
-        document.getElementById('delete-form').submit();
-    }
-}
-</script>
+<form id="delete-form" action="{{ route('admin.email.templates.destroy', $template) }}" method="POST"
+      data-confirm="คุณแน่ใจหรือไม่ที่จะลบ Template นี้?" data-confirm-tone="danger">
+    @csrf
+    @method('DELETE')
+</form>
 @endsection

@@ -111,6 +111,9 @@ class CoinExchangeController extends Controller
 
         DB::beginTransaction();
         try {
+            // 🔒 (2026-12-22) อ่านยอดเหรียญใหม่ภายใต้ล็อกแถว — เดิมส่งพร้อมกันสองคำขอใช้เหรียญก้อนเดียวแลกได้สองรอบ
+            $videoCoin = VideoCoin::whereKey($videoCoin->id)->lockForUpdate()->first();
+
             // Deduct coins
             $videoCoin->exchangeToMoney($coinsAmount, $exchangeRate->id);
 

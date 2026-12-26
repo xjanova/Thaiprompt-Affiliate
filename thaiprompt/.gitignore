@@ -45,6 +45,10 @@ coverage/
 # Build outputs
 android/
 ios/
+# โค้ดเนทีฟของโมดูลที่เขียนเอง ต้องอยู่ใน git (ไม่ใช่ผลจาก prebuild)
+!modules/*/android/
+!modules/*/ios/
+modules/*/android/build/
 *.apk
 *.aab
 *.ipa

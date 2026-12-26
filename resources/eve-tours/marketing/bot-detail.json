@@ -1,0 +1,59 @@
+{
+  "id": "marketing.bot-detail",
+  "group": "marketing",
+  "title": "รายละเอียดบอท",
+  "summary": "ดูค่าของบอทและเข้าเมนูจัดการแต่ละส่วน",
+  "pages": {
+    "web": [
+      "chatbot.show"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "รายละเอียดบอท",
+      "body": "หน้านี้สรุปค่าของบอท 1 ตัว และเป็นทางเข้าไปจัดการส่วนอื่นค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "edit",
+      "title": "แก้ไขบอท",
+      "body": "ปุ่ม แก้ไข อยู่ด้านบน ใช้เปลี่ยนชื่อ คำสั่งประจำตัวบอท โมเดล ค่าเชื่อม LINE และเปิดหรือปิดบอท",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "info",
+      "title": "ข้อมูลที่แสดง",
+      "body": "ด้านบนคือจำนวนบทสนทนาและโมเดลที่ใช้ ถัดมาคือค่าการตอบ และ System Prompt คือคำสั่งประจำตัวบอทที่คุณเขียนไว้",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "menu",
+      "title": "เมนูการจัดการ",
+      "body": "Platform Integrations ดูการเชื่อม LINE\nAnalytics ดูสถิติ\nทดสอบ Bot ดูหน้าลองแชท\nKeywords และ Auto Content ยังตั้งค่าไม่ได้ กำลังพัฒนา",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "next",
+      "title": "ขั้นต่อไป",
+      "body": "ถ้ายังไม่ได้เชื่อม LINE ให้กด แก้ไข แล้วกรอกค่า LINE ให้ครบ จากนั้นเปิด Platform Integrations",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    }
+  ]
+}

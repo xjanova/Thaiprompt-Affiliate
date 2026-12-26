@@ -1,12 +1,13 @@
 /**
- * ตัวช่วยของโหมดคนขายตลาดสด — ป้าย/สีสถานะออเดอร์, ปุ่มการกระทำ, เวลาแบบไทย
+ * ตัวช่วยของโหมดคนขายตลาดไทยพร้อม — ป้าย/สีสถานะออเดอร์, ปุ่มการกระทำ, เวลาแบบไทย
  *
  * ไอคอนเป็นชื่อไอคอนเส้น (components/ui/iconPaths.ts) — ห้ามใช้อีโมจิ
  */
 
 import type { Tone } from '@/theme';
 import type { IconName } from '@/components/ui/iconPaths';
-import type { FmOrderStatus, FmSellerAction, FmOrderFilter, FmListingStatus } from '@/services/api/taladsodSellerApi';
+import { msUntil } from '@/utils/serverClock';
+import type { FmOrderStatus, FmSellerAction, FmOrderFilter, FmListingStatus, OwnerPresence } from '@/services/api/taladsodSellerApi';
 
 // =====================================================
 // สถานะออเดอร์
@@ -94,6 +95,12 @@ export const fmActionLook = (action: FmSellerAction, deliveryType: 'pickup' | 'r
         : { label: 'พร้อมให้มารับ', icon: 'check-circle', variant: 'primary', done: 'แจ้งลูกค้าแล้วว่าของพร้อมรับ' };
     case 'handover':
       return { label: 'ส่งมอบให้ลูกค้าแล้ว', icon: 'handshake', variant: 'primary', done: 'บันทึกการส่งมอบแล้ว' };
+    case 'boost_rider':
+      return { label: 'ยังไม่มีคนรับ? เพิ่มโบนัส', icon: 'coins', variant: 'secondary', done: 'อัปเดตโบนัสแล้ว ระบบแจ้งไรเดอร์อีกรอบ' };
+    case 'call_rider':
+      return { label: 'เรียกไรเดอร์ใหม่', icon: 'moped', variant: 'primary', done: 'เรียกไรเดอร์ใหม่แล้ว ระบบกำลังหาไรเดอร์ให้' };
+    case 'extend_prep':
+      return { label: 'ขอเวลาเพิ่ม', icon: 'clock', variant: 'secondary', done: 'ขอเวลาเพิ่มแล้ว ลูกค้าได้รับแจ้งเตือน' };
     case 'cancel':
     default:
       return { label: 'ยกเลิก', icon: 'x-circle', variant: 'danger', done: 'ยกเลิกออเดอร์แล้ว' };
@@ -106,13 +113,55 @@ export const sortFmActions = (actions: string[]): FmSellerAction[] => {
   return order.filter((a) => actions.includes(a));
 };
 
-export const FM_CANCEL_REASONS = [
-  'ของหมด',
-  'ร้านปิดแล้ว / ไม่สะดวกทำ',
-  'ลูกค้าขอยกเลิก',
-  'อยู่ไกลเกินส่ง',
-  'ติดต่อลูกค้าไม่ได้',
-];
+// =====================================================
+// สถานะงานไรเดอร์ (มุมมองร้าน)
+// =====================================================
+
+/**
+ * ข้อความไทยของสถานะงานไรเดอร์ที่ server ส่งมาใน order.rider_job.status
+ * ครบทุกสถานะของ RiderJob (TRANSITIONS) + สถานะส่งมอบของ DeliveryHandover (เผื่อ server ส่งมาแทน)
+ */
+export const FM_RIDER_STATUS_TEXT: Record<string, string> = {
+  // ---------- RiderJob ----------
+  pending: 'กำลังหาไรเดอร์',
+  accepted: 'ไรเดอร์รับงานแล้ว',
+  picking_up: 'ไรเดอร์กำลังมารับของ',
+  picked_up: 'ไรเดอร์รับของแล้ว',
+  delivering: 'ไรเดอร์กำลังไปส่ง',
+  arrived: 'ไรเดอร์ถึงจุดส่งแล้ว',
+  awaiting_release: 'ไรเดอร์วางของที่จุดส่งแล้ว รอยืนยันรับของ',
+  delivered: 'ไรเดอร์ส่งถึงแล้ว',
+  completed: 'ส่งสำเร็จ',
+  failed: 'ส่งไม่สำเร็จ',
+  cancelled: 'งานไรเดอร์ถูกยกเลิก',
+  // ---------- DeliveryHandover ----------
+  waiting: 'รอสแกนส่งมอบกับลูกค้า',
+  rider_confirmed: 'ไรเดอร์ยืนยันส่งมอบแล้ว',
+  buyer_confirmed: 'ลูกค้ายืนยันรับของแล้ว',
+  fallback_waiting: 'ไรเดอร์รอลูกค้าที่จุดส่ง',
+  fallback_pending_release: 'ไรเดอร์วางของที่จุดส่งแล้ว รอยืนยันรับของ',
+  disputed: 'ลูกค้าแจ้งปัญหา ทีมงานกำลังตรวจสอบ',
+  released: 'ส่งมอบสำเร็จ',
+  refunded: 'คืนเงินให้ลูกค้าแล้ว',
+};
+
+/** ข้อความสำรองเมื่อเป็นสถานะใหม่ที่แอปยังไม่รู้จัก (ห้ามโชว์ค่าดิบภาษาอังกฤษ) */
+export const FM_RIDER_STATUS_FALLBACK = 'ไรเดอร์กำลังดำเนินการ';
+
+/**
+ * ข้อความสถานะไรเดอร์สำหรับร้าน: แอปรู้จัก → ข้อความของแอป · ไม่รู้จัก → ป้ายไทยจาก server (status_label) · ไม่มี → ข้อความสำรอง
+ *
+ * @example fmRiderStatusText('awaiting_release') // 'ไรเดอร์วางของที่จุดส่งแล้ว รอยืนยันรับของ'
+ * @example fmRiderStatusText('new_state', 'สถานะใหม่') // 'สถานะใหม่'
+ */
+export const fmRiderStatusText = (status: string | null | undefined, serverLabel?: string | null): string => {
+  const key = typeof status === 'string' ? status.trim() : '';
+  if (key && Object.prototype.hasOwnProperty.call(FM_RIDER_STATUS_TEXT, key)) return FM_RIDER_STATUS_TEXT[key];
+  const label = typeof serverLabel === 'string' ? serverLabel.trim() : '';
+  // ป้ายจาก server ใช้ได้เฉพาะที่เป็นภาษาไทย (กันค่าดิบภาษาอังกฤษหลุดขึ้นจอ)
+  if (label && /[฀-๿]/.test(label)) return label;
+  return FM_RIDER_STATUS_FALLBACK;
+};
 
 // =====================================================
 // สถานะสินค้า
@@ -169,6 +218,31 @@ export const clockTh = (iso: string | null | undefined, now: Date = new Date()):
   return `${prefix}${hh}:${mm} น.`;
 };
 
+export interface PrepCountdown {
+  text: string;
+  tone: Tone;
+  /** นาทีที่เหลือ (ติดลบ = เลยเวลามาแล้ว) */
+  minutes: number;
+}
+
+/**
+ * นับถอยหลังเวลาทำ — "เหลือ 4 นาที" / "ถึงเวลาแล้ว" / "เลยเวลามา 3 นาที" (นับตามเวลา server)
+ * ปัดเป็นนาทีที่ใกล้ที่สุด: นาฬิกาเครื่องช้ากว่า server แค่วินาทีเดียว ปัดขึ้นจะกลายเป็น "เหลือ 16 นาที" ทั้งที่เพิ่งกด 15
+ * ไม่มีเวลา/เวลาใช้ไม่ได้ = null
+ */
+export const prepCountdown = (
+  dueAt: string | null | undefined,
+  now: number = Date.now(),
+  clockOffset: number = 0
+): PrepCountdown | null => {
+  const left = msUntil(dueAt, clockOffset, now);
+  if (left === null) return null;
+  const minutes = left >= 0 ? Math.round(left / 60_000) : -Math.floor(-left / 60_000);
+  if (minutes > 0) return { text: `เหลือ ${minutes} นาที`, tone: minutes <= 3 ? 'warning' : 'gold', minutes };
+  if (minutes === 0) return { text: 'ถึงเวลาแล้ว', tone: 'warning', minutes: 0 };
+  return { text: `เลยเวลามา ${-minutes} นาที`, tone: 'danger', minutes };
+};
+
 /** เวลาปิดร้านแบบ HH:MM → Date จริง (ผ่านไปแล้ว = พรุ่งนี้) — ตรงกับกติกาของ server */
 export const resolveClosingTime = (hhmm: string, now: Date = new Date()): Date | null => {
   const match = /^(\d{1,2}):(\d{2})$/.exec(hhmm);
@@ -184,3 +258,23 @@ export const resolveClosingTime = (hhmm: string, now: Date = new Date()): Date |
 
 export const toHHMM = (date: Date): string =>
   `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
+
+// =====================================================
+// ตำแหน่งสดของร้าน
+// =====================================================
+
+type LiveShareState = Pick<
+  OwnerPresence,
+  'is_mobile' | 'has_fixed_location' | 'is_open' | 'outside_hours' | 'live_location_sharing'
+>;
+
+/** ต้องใช้ GPS เมื่อเป็นร้านเคลื่อนที่ หรือร้านยังไม่มีที่อยู่ประจำ */
+export const needsGpsFor = (p: Pick<OwnerPresence, 'is_mobile' | 'has_fixed_location'>): boolean =>
+  p.is_mobile || !p.has_fixed_location;
+
+/** ควรส่งตำแหน่งสดตอนนี้ไหม — ร้านเปิดรับออเดอร์จริงเท่านั้น (ก่อนถึงเวลาเปิดที่ตั้งไว้ไม่ส่ง) */
+export const shouldShareLive = (p: LiveShareState): boolean => p.is_open && needsGpsFor(p) && p.live_location_sharing;
+
+/** เปิดร้านและเลือกส่งตำแหน่งสดไว้แล้ว แต่ยังไม่ถึงเวลาเปิด → รอ แล้วเริ่มส่งเองเมื่อร้านเปิด */
+export const isWaitingToShareLive = (p: LiveShareState): boolean =>
+  !p.is_open && p.outside_hours && needsGpsFor(p) && p.live_location_sharing;

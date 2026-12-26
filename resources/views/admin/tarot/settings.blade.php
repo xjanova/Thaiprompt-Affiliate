@@ -1,60 +1,53 @@
-@extends('layouts.admin-v3')
+@extends('layouts.admin-royal')
 
 @section('title', 'ตั้งค่าระบบทาโร่ต์')
 
 @section('content')
-<div class="container mx-auto px-4 py-8 max-w-4xl">
-    <h1 class="text-3xl font-bold mb-6">ตั้งค่าระบบทาโร่ต์</h1>
+<x-royal.page-header title="ตั้งค่าระบบทาโร่ต์" icon="fa-gear" sub="เปิดปิดระบบและค่าการทำนายของไพ่ทาโรต์" />
 
-    @if(session('success'))
-    <div class="bg-green-100 border border-green-400 text-green-700 px-4 py-3 rounded mb-4">
-        {{ session('success') }}
-    </div>
-    @endif
+<div class="space-y-4 md:space-y-5">
+    @include('admin.tarot._tabs')
 
-    <form action="{{ route('admin.tarot.settings.update') }}" method="POST" class="glass-fusion rounded-xl shadow p-6">
-        @csrf
-        @method('PUT')
+<form action="{{ route('admin.tarot.settings.update') }}" method="POST">
+    @csrf
+    @method('PUT')
 
-        <div class="mb-6">
-            <h3 class="text-lg font-bold mb-4">การเปิดใช้งาน</h3>
-            <label class="flex items-center mb-3">
-                <input type="checkbox" name="enable_tarot_system" value="1" {{ $settings['enable_tarot_system'] ?? false ? 'checked' : '' }} class="rounded">
-                <span class="ml-2">เปิดใช้งานระบบทาโร่ต์</span>
-            </label>
-            <label class="flex items-center mb-3">
-                <input type="checkbox" name="allow_guest_readings" value="1" {{ $settings['allow_guest_readings'] ?? false ? 'checked' : '' }} class="rounded">
-                <span class="ml-2">อนุญาตให้ผู้เยี่ยมชมทำนาย</span>
-            </label>
-            <label class="flex items-center mb-3">
-                <input type="checkbox" name="show_reversed_cards" value="1" {{ $settings['show_reversed_cards'] ?? false ? 'checked' : '' }} class="rounded">
-                <span class="ml-2">แสดงไพ่กลับหัว</span>
-            </label>
-            <label class="flex items-center">
-                <input type="checkbox" name="enable_ai_interpretation" value="1" {{ $settings['enable_ai_interpretation'] ?? false ? 'checked' : '' }} class="rounded">
-                <span class="ml-2">ใช้ AI ในการแปลความหมาย</span>
-            </label>
-        </div>
-
-        <div class="mb-6">
-            <h3 class="text-lg font-bold mb-4">การตั้งค่าทั่วไป</h3>
-            <div class="mb-4">
-                <label class="block text-sm font-medium mb-2">จำนวนวันที่เก็บบันทึก</label>
-                <input type="number" name="save_readings_days" value="{{ $settings['save_readings_days'] ?? 90 }}" class="w-full rounded-xl border-gray-300 dark:border-gray-600">
+    <section class="tr-card">
+        <x-royal.section title="การเปิดใช้งาน" icon="fa-toggle-on" hint="สวิตช์หลักของระบบไพ่ทาโรต์">
+            <div>
+            @foreach([
+                'enable_tarot_system' => ['fa-hand-sparkles', 'เปิดใช้งานระบบทาโร่ต์'],
+                'allow_guest_readings' => ['fa-user', 'อนุญาตให้ผู้เยี่ยมชมทำนาย'],
+                'show_reversed_cards' => ['fa-rotate', 'แสดงไพ่กลับหัว'],
+                'enable_ai_interpretation' => ['fa-robot', 'ใช้ AI ในการแปลความหมาย'],
+            ] as $key => [$icon, $label])
+                <label class="flex items-center justify-between gap-3 py-3 border-b border-tr-line last:border-0 cursor-pointer">
+                    <span class="flex items-center gap-2 text-tr-ink"><i class="fas {{ $icon }} fa-fw text-tr-gold-ink" aria-hidden="true"></i>{{ $label }}</span>
+                    <input type="checkbox" name="{{ $key }}" value="1" class="tr-switch" @checked($settings[$key] ?? false)>
+                </label>
+            @endforeach
             </div>
-            <div class="mb-4">
-                <label class="block text-sm font-medium mb-2">ความเร็วอนิเมชั่น</label>
-                <select name="animation_speed" class="w-full rounded-xl border-gray-300 dark:border-gray-600">
-                    <option value="slow" {{ ($settings['animation_speed'] ?? 'medium') == 'slow' ? 'selected' : '' }}>ช้า</option>
-                    <option value="medium" {{ ($settings['animation_speed'] ?? 'medium') == 'medium' ? 'selected' : '' }}>ปานกลาง</option>
-                    <option value="fast" {{ ($settings['animation_speed'] ?? 'medium') == 'fast' ? 'selected' : '' }}>เร็ว</option>
+        </x-royal.section>
+
+        <x-royal.section title="การตั้งค่าทั่วไป" icon="fa-sliders">
+            <div class="grid md:grid-cols-2 gap-4">
+            <div>
+                <label class="tr-label" for="save_readings_days"><i class="fas fa-calendar fa-fw text-tr-gold-ink" aria-hidden="true"></i> จำนวนวันที่เก็บบันทึก</label>
+                <input type="number" min="1" id="save_readings_days" name="save_readings_days" value="{{ old('save_readings_days', $settings['save_readings_days'] ?? 90) }}" class="tr-input w-full">
+            </div>
+            <div>
+                <label class="tr-label" for="animation_speed"><i class="fas fa-gauge-high fa-fw text-tr-gold-ink" aria-hidden="true"></i> ความเร็วอนิเมชัน</label>
+                <select id="animation_speed" name="animation_speed" class="tr-select w-full">
+                    @foreach(['slow' => 'ช้า', 'medium' => 'ปานกลาง', 'fast' => 'เร็ว'] as $v => $label)
+                        <option value="{{ $v }}" @selected(old('animation_speed', $settings['animation_speed'] ?? 'medium') == $v)>{{ $label }}</option>
+                    @endforeach
                 </select>
             </div>
-        </div>
+            </div>
+        </x-royal.section>
+    </section>
 
-        <button type="submit" class="bg-blue-600 hover:bg-blue-700 text-white px-6 py-3 rounded-xl font-semibold">
-            บันทึกการตั้งค่า
-        </button>
-    </form>
+    <x-royal.savebar />
+</form>
 </div>
 @endsection

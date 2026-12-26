@@ -171,6 +171,9 @@
             50% { transform: translateY(-100px) scale(1); }
         }
     </style>
+    {{-- 📱 ติดตั้งเป็นแอปได้จากหน้านี้ + กันหน้าโผล่ซ้ำตอนกดย้อนกลับหลังล็อกอิน --}}
+    <x-pwa.head />
+    <x-guest-page-guard />
 </head>
 <body class="min-h-screen bg-gradient-to-br from-slate-900 via-green-950 to-emerald-950 relative overflow-x-hidden"
       x-data="lineRegistration()"
@@ -226,9 +229,20 @@
                     </div>
                 </div>
 
+                {{-- รหัสเชิญในลิงก์หาเจ้าของไม่เจอ → บอกตรง ๆ แต่ยังสมัครต่อได้ (เดิมขึ้นหน้า 500) --}}
+                @if($referralNotFound ?? false)
+                <div class="mb-6 flex items-start gap-3 rounded-2xl border border-amber-400/40 bg-amber-500/15 p-4" role="alert" data-testid="referral-not-found" data-tour="signup.line-invite.ref-missing">
+                    <i class="fas fa-exclamation-triangle mt-0.5 text-amber-400"></i>
+                    <div class="text-sm">
+                        <p class="font-semibold text-amber-200">ไม่พบรหัสเชิญนี้ในระบบ</p>
+                        <p class="mt-1 text-amber-100/80">ลิงก์เชิญอาจพิมพ์ผิดหรือหมดอายุ คุณยังสมัครต่อได้ตามปกติ หรือขอลิงก์ใหม่จากผู้แนะนำของคุณ</p>
+                    </div>
+                </div>
+                @endif
+
                 {{-- ✨ Sponsor Info (บังคับแสดงเสมอ - สำคัญสำหรับการต่อสายงาน) --}}
                 @if($sponsor)
-                <div class="mb-8 relative overflow-hidden">
+                <div class="mb-8 relative overflow-hidden" data-tour="signup.line-invite.sponsor">
                     {{-- Background Glow --}}
                     <div class="absolute inset-0 bg-gradient-to-r from-indigo-600/30 via-purple-500/20 to-pink-500/30 rounded-3xl blur-xl"></div>
 
@@ -246,7 +260,7 @@
                             <div class="relative">
                                 <div class="absolute -inset-1 bg-gradient-to-r from-indigo-400 via-purple-500 to-pink-500 rounded-full blur opacity-70 animate-pulse"></div>
                                 @if($sponsor->line_picture_url || $sponsor->profile_picture)
-                                    <img src="{{ $sponsor->line_picture_url ?? asset('storage/' . $sponsor->profile_picture) }}"
+                                    <img src="{{ $sponsor->profile_picture_url }}"
                                          alt="{{ $sponsor->name }}"
                                          class="relative w-16 h-16 rounded-full object-cover ring-2 ring-white/50 shadow-xl">
                                 @else
@@ -291,7 +305,7 @@
                 </div>
                 @else
                 {{-- Fallback: ถ้าไม่มี sponsor (ไม่ควรเกิดขึ้น แต่เผื่อไว้) --}}
-                <div class="mb-6 bg-gradient-to-r from-slate-500/20 to-gray-500/20 border border-slate-500/30 rounded-2xl p-4">
+                <div class="mb-6 bg-gradient-to-r from-slate-500/20 to-gray-500/20 border border-slate-500/30 rounded-2xl p-4" data-tour="signup.line-invite.sponsor">
                     <div class="flex items-center gap-4">
                         <div class="w-14 h-14 rounded-full bg-gradient-to-br from-slate-400 to-gray-600 flex items-center justify-center ring-2 ring-slate-400/50">
                             <i class="fas fa-building text-white text-xl"></i>
@@ -310,12 +324,37 @@
                 <div class="mb-8">
                     {{-- Status: Pending - รอเพิ่มเพื่อน --}}
                     <div x-show="status === 'pending'" class="space-y-6">
+                        {{-- ทางหลัก: สมัครด้วย LINE (LINE Login พร้อมรหัสผู้แนะนำ → ไปกรอกฟอร์มสมัครต่อ) --}}
+                        @if($lineLoginUrl)
+                        {{-- 🧭 (2026-12-20) เลือก 2 ขั้นก่อนกด LINE: อยากใช้ทำอะไร (ผู้ใช้/ร้านค้า/ไรเดอร์) + แบบสมาชิก
+                             ลิงก์ LINE Login ได้ ?member_type= และ ?redirect= ไปหน้าสมัครร้าน/ไรเดอร์ต่อทันทีหลังสมัคร --}}
+                        @php($pickIntent = \App\Support\SignupIntent::normalize(request('as')) ?? \App\Support\SignupIntent::USER)
+                        @php($pickType = in_array(request('member_type'), \App\Models\MlmMember::TYPES, true) ? request('member_type') : 'consumer')
+                        <x-signup.role-picker :member-type="$pickType" :intent="$pickIntent">
+                            <div class="text-center">
+                                <a href="{{ $lineLoginUrl }}"
+                                   :href="withChoice(@js($lineLoginUrl))"
+                                   data-testid="signup-line-button"
+                                   data-tour="signup.line-invite.line-button" data-tour-pass
+                                   class="inline-flex items-center justify-center w-full px-8 py-4 bg-[#06C755] hover:bg-[#05B34D] text-white font-bold text-lg rounded-xl transition-all shadow-lg hover:shadow-xl transform hover:-translate-y-0.5">
+                                    <i class="fab fa-line text-2xl mr-2"></i>
+                                    <span>สมัครด้วย LINE</span>
+                                </a>
+                                <p class="text-slate-300 text-sm mt-3">
+                                    กดครั้งเดียว ระบบสมัครให้อัตโนมัติ และบันทึกผู้แนะนำให้เลย
+                                </p>
+                            </div>
+                        </x-signup.role-picker>
+                        @endif
+
                         {{-- Step 1: QR Code --}}
-                        <div class="bg-white/5 rounded-2xl p-6 text-center">
+                        <div class="bg-white/5 rounded-2xl p-6 text-center" data-tour="signup.line-invite.qr">
                             <div class="mb-4">
                                 <div class="inline-flex items-center gap-2 px-4 py-2 bg-yellow-500/20 border border-yellow-500/30 text-yellow-400 rounded-full text-sm font-semibold">
                                     <div class="status-dot bg-yellow-500"></div>
-                                    <span>ขั้นตอนที่ 1: เพิ่มเพื่อน LINE OA</span>
+                                    {{-- (2026-12-20) เลขขั้นต้องตรงกับกล่อง "ขั้นตอนการสมัคร" ด้านล่าง:
+                                         มีปุ่มสมัครด้วย LINE = QR เป็นทางสำรองของขั้นที่ 2 · ไม่มีปุ่ม = QR คือขั้นที่ 1 --}}
+                                    <span>{{ $lineLoginUrl ? 'อีกทาง (ขั้นที่ 2): สแกนเพิ่มเพื่อน LINE OA' : 'ขั้นตอนที่ 1: เพิ่มเพื่อน LINE OA' }}</span>
                                 </div>
                             </div>
 
@@ -329,7 +368,7 @@
                                 <p class="text-slate-400 text-sm mb-4">สแกน QR Code ด้วยแอพ LINE</p>
 
                                 @if($addFriendUrl)
-                                <a href="{{ $addFriendUrl }}"
+                                <a href="{{ $addFriendUrl }}" data-tour-pass
                                    target="_blank"
                                    @click="recordAddFriendClick()"
                                    class="inline-flex items-center px-6 py-3 bg-[#06C755] hover:bg-[#05B34D] text-white font-bold rounded-xl transition-all shadow-lg hover:shadow-xl transform hover:-translate-y-0.5">
@@ -349,28 +388,40 @@
                         </div>
 
                         {{-- Instructions --}}
-                        <div class="bg-gradient-to-r from-blue-500/10 to-cyan-500/10 border border-blue-500/20 rounded-2xl p-5">
+                        <div class="bg-gradient-to-r from-blue-500/10 to-cyan-500/10 border border-blue-500/20 rounded-2xl p-5" data-tour="signup.line-invite.how">
                             <h3 class="text-white font-bold mb-4 flex items-center gap-2">
                                 <i class="fas fa-info-circle text-blue-400"></i>
                                 ขั้นตอนการสมัคร
                             </h3>
                             <ol class="space-y-3 text-slate-300 text-sm">
+                                @if($lineLoginUrl)
                                 <li class="flex items-start gap-3">
                                     <span class="flex-shrink-0 w-6 h-6 bg-blue-500 text-white rounded-full flex items-center justify-center text-xs font-bold">1</span>
-                                    <span>สแกน QR Code หรือกดปุ่ม "เพิ่มเพื่อน LINE OA"</span>
+                                    <span>กดปุ่ม "สมัครด้วย LINE" แล้วอนุญาตให้เข้าสู่ระบบ</span>
                                 </li>
                                 <li class="flex items-start gap-3">
                                     <span class="flex-shrink-0 w-6 h-6 bg-blue-500 text-white rounded-full flex items-center justify-center text-xs font-bold">2</span>
-                                    <span>กด "เพิ่มเพื่อน" ในแอพ LINE</span>
+                                    <span>กด "เพิ่มเพื่อน" LINE OA เมื่อ LINE ถาม (หรือสแกน QR Code ด้านบน)</span>
                                 </li>
                                 <li class="flex items-start gap-3">
                                     <span class="flex-shrink-0 w-6 h-6 bg-blue-500 text-white rounded-full flex items-center justify-center text-xs font-bold">3</span>
-                                    <span>ทำตามคำแนะนำจากบอท LINE</span>
+                                    <span>กรอกข้อมูลสมัครสมาชิกให้ครบแล้วกดยืนยัน</span>
+                                </li>
+                                @else
+                                {{-- ไม่มีปุ่มสมัครด้วย LINE → เริ่มจากเพิ่มเพื่อนด้วย QR ด้านบน แล้วสมัครต่อในแชท LINE --}}
+                                <li class="flex items-start gap-3">
+                                    <span class="flex-shrink-0 w-6 h-6 bg-blue-500 text-white rounded-full flex items-center justify-center text-xs font-bold">1</span>
+                                    <span>สแกน QR Code ด้านบน หรือกดปุ่ม "เพิ่มเพื่อน LINE OA"</span>
                                 </li>
                                 <li class="flex items-start gap-3">
-                                    <span class="flex-shrink-0 w-6 h-6 bg-blue-500 text-white rounded-full flex items-center justify-center text-xs font-bold">4</span>
-                                    <span>หน้านี้จะอัพเดทอัตโนมัติเมื่อสมัครเสร็จ</span>
+                                    <span class="flex-shrink-0 w-6 h-6 bg-blue-500 text-white rounded-full flex items-center justify-center text-xs font-bold">2</span>
+                                    <span>ตอบคำถามในแชท LINE เพื่อสมัครสมาชิกต่อ</span>
                                 </li>
+                                <li class="flex items-start gap-3">
+                                    <span class="flex-shrink-0 w-6 h-6 bg-blue-500 text-white rounded-full flex items-center justify-center text-xs font-bold">3</span>
+                                    <span>สมัครเสร็จ หน้านี้จะพาเข้าสู่ระบบให้เอง</span>
+                                </li>
+                                @endif
                             </ol>
                         </div>
                     </div>
@@ -442,7 +493,7 @@
                     </div>
 
                     {{-- Status: Expired - หมดอายุ --}}
-                    <div x-show="status === 'expired'" class="space-y-6">
+                    <div x-show="status === 'expired'" class="space-y-6" data-tour="signup.line-invite.expired">
                         <div class="bg-gradient-to-r from-red-500/20 to-orange-500/20 border border-red-500/30 rounded-2xl p-6 text-center">
                             <div class="mb-4">
                                 <div class="inline-flex items-center gap-2 px-4 py-2 bg-red-500/30 border border-red-500/40 text-red-400 rounded-full text-sm font-semibold">
@@ -456,7 +507,8 @@
                             <h3 class="text-xl font-bold text-white mb-2">กรุณาเริ่มใหม่</h3>
                             <p class="text-slate-400 mb-4">Session การสมัครหมดอายุแล้ว กรุณาเริ่มใหม่อีกครั้ง</p>
 
-                            <a href="{{ route('line.registration.register') }}{{ request('ref') ? '?ref=' . request('ref') : '' }}"
+                            {{-- ใช้รหัสที่ผ่านการกรองแล้วจาก session (request('ref') อาจเป็น array/ขยะ → เดิมพังทั้งหน้า) --}}
+                            <a href="{{ route('line.registration.register', array_filter(['ref' => $session->referral_code])) }}"
                                class="inline-flex items-center px-6 py-3 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl transition-all">
                                 <i class="fas fa-redo mr-2"></i>
                                 เริ่มใหม่
@@ -466,7 +518,7 @@
                 </div>
 
                 {{-- Footer Links --}}
-                <div class="pt-6 border-t border-white/10 text-center space-y-2">
+                <div class="pt-6 border-t border-white/10 text-center space-y-2" data-tour="signup.line-invite.login">
                     <p class="text-slate-400 text-sm">
                         มีบัญชีแล้ว?
                         <a href="{{ route('login') }}" class="text-blue-400 hover:text-blue-300 font-semibold ml-1">
@@ -486,7 +538,7 @@
 
                 {{-- Signup Rewards --}}
                 @if(isset($signupRewards) && $signupRewards->count() > 0)
-                <div class="glass-card rounded-2xl p-5 border border-green-500/30">
+                <div class="glass-card rounded-2xl p-5 border border-green-500/30" data-tour="signup.line-invite.rewards">
                     <h3 class="text-lg font-bold text-white mb-4 flex items-center gap-2">
                         <div class="w-8 h-8 bg-green-500 rounded-lg flex items-center justify-center">
                             <i class="fas fa-gift text-white"></i>
@@ -592,8 +644,8 @@
                                 <i class="fas fa-clock text-green-400 text-sm"></i>
                             </div>
                             <div>
-                                <p class="font-semibold text-white text-sm">ถอนเงินรวดเร็ว</p>
-                                <p class="text-xs text-slate-400">ระบบถอนเงินอัตโนมัติ ภายใน 24 ชม.</p>
+                                <p class="font-semibold text-white text-sm">ถอนเงินเข้าบัญชีได้</p>
+                                <p class="text-xs text-slate-400">{{ app(\App\Services\WithdrawalService::class)->policyTexts()['schedule'] }}</p>
                             </div>
                         </div>
                         <div class="flex items-start gap-3">
@@ -631,6 +683,10 @@
             </div>
         </div>
     </div>
+
+    {{-- 🎓 น้อง Eve — กด "สอนการใช้งานหน้านี้" ให้พาสมัครผ่าน LINE ทีละขั้นได้ --}}
+    <x-eve.widget surface="storefront" />
+    @stack('scripts')
 
     {{-- Alpine.js Component --}}
     <script>
@@ -865,5 +921,6 @@
             container.appendChild(firefly);
         }
     </script>
+    <x-pwa.install />
 </body>
 </html>

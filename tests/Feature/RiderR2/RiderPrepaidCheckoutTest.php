@@ -59,7 +59,8 @@ class RiderPrepaidCheckoutTest extends TestCase
             ->assertStatus(422)
             ->assertJsonPath('success', false)
             ->assertJsonPath('code', 'COD_NOT_AVAILABLE')
-            ->assertJsonPath('message', 'ส่งด้วยไรเดอร์ต้องชำระก่อน เงินพักไว้ปลอดภัยจนคุณได้รับของ');
+            // 🚫 (2026-12-17) ไม่มีเก็บเงินปลายทางแล้ว — ข้อความให้เติมเงินเข้ากระเป๋า
+            ->assertJsonPath('message', \App\Support\Shop\PaymentMethod::COD_DISABLED_MESSAGE);
 
         $this->assertSame(0, Order::where('user_id', $buyer->id)->count());
         $this->assertSame(5, (int) $product->fresh()->stock_quantity);

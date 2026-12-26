@@ -47,7 +47,7 @@
                 </div>
             </div>
             @if($unreadCount > 0)
-                <form action="{{ route($np . 'read-all') }}" method="POST" style="display:inline;">
+                <form data-tour="shop.notifications.read-all" action="{{ route($np . 'read-all') }}" method="POST" style="display:inline;">
                     @csrf
                     <button type="submit" class="tp-btn tp-btn-sm"><span>✓</span> อ่านทั้งหมด ({{ $unreadCount }})</button>
                 </form>
@@ -56,7 +56,7 @@
     </div>
 
     {{-- ── สถิติ ─────────────────────────────────────────────── --}}
-    <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(140px,1fr)); gap:14px;">
+    <div data-tour="shop.notifications.stats" style="display:grid; grid-template-columns:repeat(auto-fit,minmax(140px,1fr)); gap:14px;">
         @foreach($statCards as [$icon, $label, $value, $color])
             <div class="tp-card" style="padding:16px;">
                 <div style="display:flex; align-items:center; gap:12px;">
@@ -84,7 +84,7 @@
                 </div>
             </div>
             @if($notifications->count() > 0)
-                <label style="display:inline-flex; align-items:center; cursor:pointer; margin-top:12px; gap:8px;">
+                <label data-tour="shop.notifications.select" style="display:inline-flex; align-items:center; cursor:pointer; margin-top:12px; gap:8px;">
                     <input type="checkbox" :checked="allChecked()" @change="toggleAll($event.target.checked)" style="width:16px; height:16px; accent-color:var(--accent1);">
                     <span style="font-size:13px; color:var(--ink2);">เลือกทั้งหมดในหน้านี้</span>
                 </label>
@@ -97,7 +97,7 @@
                     $icColor = $tone[$notification->color] ?? $toneDefault;
                     $prColor = $tone[$notification->priority_color] ?? $toneDefault;
                 @endphp
-                <div style="padding:16px 24px; border-top:1px solid color-mix(in srgb, var(--ink2) 10%, transparent); {{ ! $notification->is_read ? 'background:color-mix(in srgb, var(--accent1) 7%, transparent);' : '' }}">
+                <div data-tour="shop.notifications.item" style="padding:16px 24px; border-top:1px solid color-mix(in srgb, var(--ink2) 10%, transparent); {{ ! $notification->is_read ? 'background:color-mix(in srgb, var(--accent1) 7%, transparent);' : '' }}">
                     <div style="display:flex; gap:14px;">
                         <div style="flex-shrink:0; padding-top:8px;">
                             <input type="checkbox" class="notification-checkbox" style="width:18px; height:18px; accent-color:var(--accent1);"

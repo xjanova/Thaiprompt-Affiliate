@@ -8,29 +8,33 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Rider\RiderRegistrationRequest;
 use App\Models\Rider;
 use App\Models\RiderJob;
+use App\Services\Rider\RiderDepositService;
 use App\Services\RiderAccountService;
 use App\Services\RiderDispatchService;
 use App\Services\RiderEarningService;
+use App\Services\Wallet\WalletIncomeSource;
+use App\Services\Wallet\WithdrawalTaxService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
- * หน้าเว็บไรเดอร์ /user/rider/* (session auth — ผู้ใช้ที่ล็อกอินเว็บ)
+ * หน้าเว็บไรเดอร์ /rider/* (session auth — ผู้ใช้ที่ล็อกอินเว็บ)
  *
- * - สมัคร (กติกาเดียวกับแอป: RiderRegistrationRequest), อัปโหลดเอกสาร (private disk เท่านั้น)
- * - แดชบอร์ด, รายการงาน (รอรับ/กำลังทำ/ประวัติ), รายละเอียดงาน, รายได้, ตั้งค่า
- * - ปุ่มงานทั้งหมด (รับ/คืน/อัปเดตสถานะ/ส่งสำเร็จ/ส่งไม่สำเร็จ) เรียก RiderJobService ผ่าน trait RiderJobActions
- *   → หน้า taladsod.rider.active-job ใช้ route ชุดนี้แทน API sanctum เดิมที่เรียกไม่ได้จากเว็บ
+ * (2026-10-13) owner ตัดสิน: "ไรเดอร์รับงานผ่านแอปเท่านั้น ในเว็บรับไม่ได้ แต่สมัครและใช้โปรไฟล์ได้"
+ * - ทำได้บนเว็บ: สมัคร (กติกาเดียวกับแอป: RiderRegistrationRequest — ไม่ต้อง eKYC), ดูสถานะ, อัปโหลด/เปิดเอกสาร
+ *   (private disk เท่านั้น), แดชบอร์ด, รายการงาน + รายละเอียดงาน (อ่านอย่างเดียว), รายได้, ตั้งค่า + ความยินยอม, ปิดรับงาน
+ * - ทำไม่ได้บนเว็บ: เปิดรับงาน, รับ/ไม่สนใจ/คืนงาน, อัปเดตสถานะ, ส่งสำเร็จ, ส่งไม่สำเร็จ, แจ้ง GPS, ส่งตำแหน่งจากเบราว์เซอร์
+ *   → ตอบ APP_ONLY (RiderJobException::appOnly) ให้ไปใช้แอป Thai Prompt APP (/app/download)
+ *   route เดิมยังอยู่ (หน้าเว็บที่เปิดค้าง/บุ๊กมาร์กได้คำตอบที่อ่านรู้เรื่อง ไม่ใช่ 404)
  *
  * ทุก action ที่เปลี่ยนข้อมูลตอบได้ 2 แบบ:
- *   - AJAX (Accept: application/json) → {success, code?, message, data}
+ *   - AJAX (Accept: application/json) → {success, code?, message, data} (APP_ONLY = 403)
  *   - ฟอร์มปกติ → redirect กลับพร้อม flash success / error
  */
 class RiderController extends Controller
@@ -69,12 +73,7 @@ class RiderController extends Controller
             return redirect()->route('user.rider.status');
         }
 
-        $activeJob = $rider->activeJob();
-        [$availableJobs, $availableReason] = $this->availableJobsPayload($rider, $activeJob);
-        $blockReason = $rider->acceptBlockReason();
-
-        return view('user.rider.dashboard', [
-            'rider' => $rider,
+        return view('user.rider.dashboard', array_merge($this->liveData($rider), [
             'riderData' => $this->riderPayload($rider),
             'stats' => [
                 'total_jobs' => (int) $rider->total_jobs,
@@ -85,17 +84,46 @@ class RiderController extends Controller
                 'rating' => round((float) $rider->rating, 2),
                 'rating_count' => (int) $rider->rating_count,
             ],
-            'activeJob' => $activeJob,
-            'activeJobData' => $activeJob?->toApiDetail($rider),
-            'todayEarnings' => $this->earnings->summary($rider, 'today'),
             'weekEarnings' => $this->earnings->summary($rider, 'week'),
-            // งานรอรับใกล้ตัว (เงื่อนไขเดียวกับหน้า "งาน" และแอป) — แสดงบนแดชบอร์ดพร้อมปุ่มรับงาน
-            'availableJobs' => $availableJobs,
-            'availableReason' => $availableReason,
-            'canAcceptJobs' => $blockReason === null,
-            'blockReason' => $blockReason,
             'recentJobs' => RiderJob::where('rider_id', $rider->id)->latest('id')->limit(10)->get(),
             'pageTitle' => 'แดชบอร์ดไรเดอร์',
+        ]));
+    }
+
+    /**
+     * ข้อมูลสดของแดชบอร์ด (user.rider.live) — หน้าเว็บถามเองทุก 30 วินาทีขณะเปิดดูอยู่
+     *
+     * ส่ง ?sig= ของรอบก่อนมา แล้วไม่มีอะไรเปลี่ยน → ไม่ส่ง HTML ซ้ำ (html = null)
+     * สถานะบัญชีเปลี่ยนจนดูแดชบอร์ดไม่ได้แล้ว → 409 ให้หน้าเว็บโหลดใหม่
+     */
+    public function live(Request $request): JsonResponse
+    {
+        $rider = $this->currentRider();
+
+        if (! $rider || ! in_array($rider->status, ['approved', 'suspended'], true)) {
+            return response()->json(['success' => false, 'code' => 'RIDER_STATUS_CHANGED', 'message' => 'สถานะบัญชีไรเดอร์เปลี่ยนแล้ว', 'data' => null], 409);
+        }
+
+        $data = $this->liveData($rider);
+        $status = view('user.rider.partials.dash-status', $data)->render();
+        $jobs = view('user.rider.partials.dash-jobs', $data)->render();
+        $signature = md5($status.$jobs);
+
+        return response()->json([
+            'success' => true,
+            'message' => '',
+            'data' => [
+                'signature' => $signature,
+                'html' => $request->query('sig') === $signature ? null : ['status' => $status, 'jobs' => $jobs],
+                'account_status' => (string) $rider->status,
+                'availability' => (string) $rider->availability,
+                'job_ids' => array_map(fn (array $job) => (int) $job['id'], $data['availableJobs']),
+                'today' => [
+                    'earnings' => (float) $data['todayEarnings']['gross_earnings'],
+                    'jobs' => (int) $data['todayEarnings']['completed_jobs'],
+                ],
+                'time' => now()->format('H:i'),
+            ],
         ]);
     }
 
@@ -143,7 +171,7 @@ class RiderController extends Controller
 
         try {
             ['rider' => $rider, 'outcome' => $outcome] = $this->accounts->register($request->user(), $request->riderData());
-            $this->recordPdpaConsent($rider);
+            $this->accounts->recordPdpaConsent($rider);
         } catch (RiderJobException $e) {
             return back()->withInput()->with('error', $e->getMessage());
         } catch (\Throwable $e) {
@@ -181,14 +209,22 @@ class RiderController extends Controller
         }
 
         $missing = $this->accounts->missingDocuments($rider);
+        $payload = $this->riderPayload($rider);
 
         return view('user.rider.status', [
             'rider' => $rider,
-            'riderData' => $this->riderPayload($rider),
+            'riderData' => $payload,
+            // ยังไม่ยืนยันตัวตน / ยังไม่ยินยอม PDPA → แอดมินกดอนุมัติไม่ได้ ต้องบอกผู้สมัครตรง ๆ (ไม่ใช่ "ทีมงานกำลังตรวจ")
+            'needsKyc' => in_array('KYC_REQUIRED', $payload['approval_blockers'], true),
+            'needsPdpa' => in_array('PDPA_REQUIRED', $payload['approval_blockers'], true),
+            'kycVerified' => (bool) $payload['kyc']['verified'],
+            'kycPending' => (bool) $rider->user?->isKycPending(),
             'documents' => $this->accounts->documentList($rider, fn (Rider $r, string $t) => $this->documentUrl($t)),
             'missingDocuments' => $missing,
             'missingDocumentLabels' => $this->accounts->documentLabels($missing),
             'canReapply' => in_array($rider->status, ['rejected', 'inactive'], true),
+            // 🎓 ยังติดด่านสอบ → เรียนระหว่างรอทีมงานได้เลย
+            'mustStudy' => $rider->status === 'pending' && app(\App\Services\Classroom\TrainingGate::class)->blocks($rider, \App\Models\ClassroomCourse::ROLE_RIDER),
             'pageTitle' => 'ติดตามสถานะการสมัคร',
         ]);
     }
@@ -271,7 +307,9 @@ class RiderController extends Controller
     // =====================================================
 
     /**
-     * เปิด/ปิดรับงาน (user.rider.availability) — availability=online|offline, latitude?, longitude?
+     * ปิดรับงาน (user.rider.availability) — availability=offline
+     *
+     * (2026-10-13) เปิดรับงาน (online) ทำได้ในแอปเท่านั้น → APP_ONLY · ปิดรับงานทำได้เสมอ (ไรเดอร์ลืมปิดในแอป)
      */
     public function setAvailability(Request $request): JsonResponse|RedirectResponse
     {
@@ -280,18 +318,16 @@ class RiderController extends Controller
 
             $data = $this->validateRiderInput($request, [
                 'availability' => ['required', Rule::in(['online', 'offline'])],
-                'latitude' => ['nullable', 'numeric', 'between:-90,90'],
-                'longitude' => ['nullable', 'numeric', 'between:-180,180'],
             ]);
 
             if ($data['availability'] === 'online') {
-                $this->recordLocationFromRequest($request, $rider);
+                throw RiderJobException::appOnly();
             }
 
-            $rider = $this->accounts->setAvailability($rider, $data['availability']);
+            $rider = $this->accounts->setAvailability($rider, 'offline');
 
             return [
-                $data['availability'] === 'online' ? 'เปิดรับงานแล้ว' : 'ปิดรับงานแล้ว',
+                'ปิดรับงานแล้ว',
                 [
                     'availability' => (string) $rider->availability,
                     'availability_text' => $rider->availability_text,
@@ -324,24 +360,13 @@ class RiderController extends Controller
     }
 
     /**
-     * ส่งตำแหน่งจากเบราว์เซอร์ (user.rider.location) — ใช้ในหน้างานที่กำลังทำ
+     * ส่งตำแหน่งจากเบราว์เซอร์ (user.rider.location)
+     *
+     * (2026-10-13) ตำแหน่งระหว่างรับงาน/ส่งงานส่งจากแอปเท่านั้น → APP_ONLY
      */
     public function updateLocation(Request $request): JsonResponse|RedirectResponse
     {
-        return $this->handle($request, 'location', function () use ($request) {
-            $rider = $this->riderOrFail();
-            $result = $this->doRecordLocation($request, $rider);
-
-            return [
-                'อัปเดตตำแหน่งสำเร็จ',
-                [
-                    'has_active_job' => (bool) $result['has_active_job'],
-                    'job_id' => $result['job_id'] !== null ? (int) $result['job_id'] : null,
-                    'is_tracking' => (bool) $result['is_tracking'],
-                    'gps_resumed' => (bool) $result['gps_resumed'],
-                ],
-            ];
-        });
+        return $this->appOnly($request, 'location');
     }
 
     // =====================================================
@@ -401,7 +426,9 @@ class RiderController extends Controller
     }
 
     /**
-     * รายละเอียดงาน (user.rider.jobs.show) — เห็นได้เฉพาะงานของตัวเอง หรืองานที่ยังเปิดรับและเสนอให้ตัวเองได้
+     * รายละเอียดงาน (user.rider.jobs.show) — อ่านอย่างเดียว · เห็นได้เฉพาะงานของตัวเอง หรืองานที่ยังเปิดรับและเสนอให้ตัวเองได้
+     *
+     * (2026-10-13) ไม่มีปุ่มทำงานบนเว็บแล้ว — แบนเนอร์พาไปทำงานในแอป
      */
     public function showJob(RiderJob $job)
     {
@@ -418,116 +445,76 @@ class RiderController extends Controller
             'job' => $job,
             'jobData' => $job->toApiDetail($rider),
             'isMine' => $isMine,
-            'allowedActions' => $job->allowedActionsFor($rider),
-            'failureReasons' => array_intersect_key(RiderJob::FAILURE_REASONS, array_flip(RiderJob::RIDER_FAILURE_REASONS)),
             'codAmount' => round((float) $job->cod_amount, 2),
-            'endpoints' => $this->jobEndpoints($job),
-            'activeJobPageUrl' => ($isMine && $job->isTrackable()) ? route('taladsod.rider.active-job', $job) : null,
             'pageTitle' => 'งาน #'.$job->job_number,
         ]);
     }
 
+    // ===== ปุ่มงาน — ทำได้ในแอปเท่านั้น (2026-10-13) =====
+    // route เดิมยังอยู่ ตอบ APP_ONLY (JSON 403 / redirect กลับพร้อม flash error) — ไม่แตะงานเลย
+
     /**
-     * รับงาน (user.rider.jobs.accept)
+     * รับงาน (user.rider.jobs.accept) → APP_ONLY
      */
     public function acceptJob(Request $request, RiderJob $job): JsonResponse|RedirectResponse
     {
-        return $this->handle($request, 'accept', function () use ($request, $job) {
-            $rider = $this->riderOrFail();
-            $accepted = $this->doAccept($request, $job, $rider);
-
-            return ['รับงานสำเร็จ! กรุณาเดินทางไปรับของที่ร้าน', ['job' => $accepted->toApiDetail($rider)], route('taladsod.rider.active-job', $accepted)];
-        });
+        return $this->appOnly($request, 'accept');
     }
 
     /**
-     * ไม่สนใจงาน (user.rider.jobs.reject)
+     * ไม่สนใจงาน (user.rider.jobs.reject) → APP_ONLY
      */
     public function rejectJob(Request $request, RiderJob $job): JsonResponse|RedirectResponse
     {
-        return $this->handle($request, 'reject', function () use ($job) {
-            $this->doReject($job, $this->riderOrFail());
-
-            return ['ซ่อนงานนี้แล้ว', ['job_id' => (int) $job->id], route('user.rider.jobs')];
-        });
+        return $this->appOnly($request, 'reject');
     }
 
     /**
-     * คืนงาน (user.rider.jobs.release) — reason?
+     * คืนงาน (user.rider.jobs.release) → APP_ONLY
      */
     public function releaseJob(Request $request, RiderJob $job): JsonResponse|RedirectResponse
     {
-        return $this->handle($request, 'release', function () use ($request, $job) {
-            $released = $this->doRelease($request, $job, $this->riderOrFail());
-
-            return ['คืนงานแล้ว ระบบจะหาไรเดอร์คนอื่นให้', ['job_id' => (int) $released->id, 'status' => (string) $released->status], route('user.rider.jobs')];
-        });
+        return $this->appOnly($request, 'release');
     }
 
     /**
-     * อัปเดตสถานะระหว่างทาง (user.rider.jobs.status) — status=picking_up|picked_up|delivering, photo?
+     * อัปเดตสถานะระหว่างทาง (user.rider.jobs.status) → APP_ONLY
      */
     public function updateJobStatus(Request $request, RiderJob $job): JsonResponse|RedirectResponse
     {
-        return $this->handle($request, 'update_status', function () use ($request, $job) {
-            $rider = $this->riderOrFail();
-            [$updated, $message] = $this->doUpdateStatus($request, $job, $rider);
-
-            return [$message, ['job' => $updated->toApiDetail($rider)]];
-        });
+        return $this->appOnly($request, 'update_status');
     }
 
     /**
-     * ส่งของสำเร็จ (user.rider.jobs.deliver) — photo, latitude?, longitude?, cod_collected?, note?
+     * ส่งของสำเร็จ (user.rider.jobs.deliver) → APP_ONLY
      */
     public function deliverJob(Request $request, RiderJob $job): JsonResponse|RedirectResponse
     {
-        return $this->handle($request, 'deliver', function () use ($request, $job) {
-            $rider = $this->riderOrFail();
-            [$done, $message] = $this->doDeliver($request, $job, $rider);
-
-            return [$message, [
-                'job' => $done->toApiDetail($rider),
-                'wallet_balance' => $rider->fresh()->walletBalance(),
-            ], route('user.rider.jobs.show', $done)];
-        });
+        return $this->appOnly($request, 'deliver');
     }
 
     /**
-     * ส่งไม่สำเร็จ (user.rider.jobs.fail) — reason_code, note?, photo?
+     * ส่งไม่สำเร็จ (user.rider.jobs.fail) → APP_ONLY
      */
     public function failJob(Request $request, RiderJob $job): JsonResponse|RedirectResponse
     {
-        return $this->handle($request, 'fail', function () use ($request, $job) {
-            $rider = $this->riderOrFail();
-            [$failed, $message] = $this->doFail($request, $job, $rider);
-
-            return [$message, ['job' => $failed->toApiDetail($rider)], route('user.rider.jobs.show', $failed)];
-        });
+        return $this->appOnly($request, 'fail');
     }
 
     /**
-     * แจ้ง GPS หาย (user.rider.jobs.gps-lost)
+     * แจ้ง GPS หาย (user.rider.jobs.gps-lost) → APP_ONLY
      */
     public function reportGpsLost(Request $request, RiderJob $job): JsonResponse|RedirectResponse
     {
-        return $this->handle($request, 'gps_lost', function () use ($job) {
-            $result = $this->doGpsLost($job, $this->riderOrFail());
-
-            return [$result['message'], $result];
-        });
+        return $this->appOnly($request, 'gps_lost');
     }
 
     /**
-     * ยืนยันปิด GPS (user.rider.jobs.gps-off)
+     * ยืนยันปิด GPS (user.rider.jobs.gps-off) → APP_ONLY
      */
     public function confirmGpsOff(Request $request, RiderJob $job): JsonResponse|RedirectResponse
     {
-        return $this->handle($request, 'gps_off', function () use ($job) {
-            $result = $this->doGpsOff($job, $this->riderOrFail());
-
-            return [$result['message'], $result];
-        });
+        return $this->appOnly($request, 'gps_off');
     }
 
     // =====================================================
@@ -563,6 +550,8 @@ class RiderController extends Controller
             'dailyEarnings' => $summary['daily'],
             'monthlyEarnings' => $this->earnings->summary($rider, 'month')['gross_earnings'],
             'walletBalance' => $rider->walletBalance(),
+            // ภาษีตอนถอนรายได้ไรเดอร์ (null = ปิดการหักภาษี)
+            'withdrawTaxText' => app(WithdrawalTaxService::class)->reasonFor(WalletIncomeSource::RIDER),
             'recentJobs' => RiderJob::where('rider_id', $rider->id)
                 ->where('status', 'completed')
                 ->orderByDesc('completed_at')
@@ -627,9 +616,71 @@ class RiderController extends Controller
         });
     }
 
+    /**
+     * 🛡️ เลือกยอดหักเงินประกันต่อบิล (user.rider.deposit-plan) — 2026-12-17
+     */
+    public function depositPlan(Request $request): JsonResponse|RedirectResponse
+    {
+        return $this->handle($request, 'deposit_plan', function () use ($request) {
+            $rider = $this->riderOrFail();
+            $data = $this->validateRiderInput($request, ['per_bill' => ['required', 'numeric', 'min:1', 'max:100000']], [
+                'per_bill.required' => 'กรุณาระบุยอดหักต่อบิล',
+                'per_bill.numeric' => 'ยอดหักต่อบิลต้องเป็นตัวเลข',
+                'per_bill.min' => 'ยอดหักต่อบิลต้องไม่ต่ำกว่า 1 บาท',
+            ]);
+
+            $rider = app(RiderDepositService::class)->setPlan($rider, (float) $data['per_bill']);
+
+            return ['บันทึกยอดหักเงินประกันต่อบิลแล้ว', ['rider' => $this->riderPayload($rider->fresh())]];
+        });
+    }
+
+    /**
+     * 🛡️ เติมเงินประกันเองจากยอดในกระเป๋า (user.rider.deposit-topup) — 2026-12-17
+     */
+    public function depositTopUp(Request $request): JsonResponse|RedirectResponse
+    {
+        return $this->handle($request, 'deposit_topup', function () use ($request) {
+            $rider = $this->riderOrFail();
+            $data = $this->validateRiderInput($request, ['amount' => ['required', 'numeric', 'min:1', 'max:100000']], [
+                'amount.required' => 'กรุณาระบุยอดที่จะเติม',
+                'amount.numeric' => 'ยอดที่จะเติมต้องเป็นตัวเลข',
+                'amount.min' => 'เติมเงินประกันได้ตั้งแต่ 1 บาท',
+            ]);
+
+            $rider = app(RiderDepositService::class)->topUp($rider, (float) $data['amount']);
+
+            return ['เติมเงินประกันแล้ว ฿'.number_format((float) $data['amount'], 2), ['rider' => $this->riderPayload($rider->fresh())]];
+        });
+    }
+
     // =====================================================
     // ภายใน
     // =====================================================
+
+    /**
+     * ส่วนของแดชบอร์ดที่เปลี่ยนตลอดวัน: สถานะรับงาน งานที่กำลังทำ งานใกล้ตัว รายได้วันนี้ (ใช้ทั้ง index และ live)
+     *
+     * @return array<string, mixed>
+     */
+    private function liveData(Rider $rider): array
+    {
+        $activeJob = $rider->activeJob();
+        // งานรอรับใกล้ตัว (เงื่อนไขเดียวกับหน้า "งาน" และแอป)
+        [$availableJobs, $availableReason] = $this->availableJobsPayload($rider, $activeJob);
+        $blockReason = $rider->acceptBlockReason();
+
+        return [
+            'rider' => $rider,
+            'activeJob' => $activeJob,
+            'activeJobData' => $activeJob?->toApiDetail($rider),
+            'todayEarnings' => $this->earnings->summary($rider, 'today'),
+            'availableJobs' => $availableJobs,
+            'availableReason' => $availableReason,
+            'canAcceptJobs' => $blockReason === null,
+            'blockReason' => $blockReason,
+        ];
+    }
 
     private function currentRider(): ?Rider
     {
@@ -669,20 +720,6 @@ class RiderController extends Controller
     }
 
     /**
-     * บันทึกเวลาที่ผู้สมัครยินยอม PDPA (ถ้ายังไม่ได้ migrate คอลัมน์ ข้ามไปเงียบ ๆ — ใบสมัครต้องไม่ล้มเพราะเรื่องนี้)
-     */
-    private function recordPdpaConsent(Rider $rider): void
-    {
-        try {
-            if (Schema::hasColumn('riders', 'pdpa_consent_at')) {
-                Rider::withTrashed()->whereKey($rider->id)->update(['pdpa_consent_at' => now()]);
-            }
-        } catch (\Throwable $e) {
-            Log::warning('RiderWeb: cannot record PDPA consent', ['rider_id' => $rider->id, 'error' => $e->getMessage()]);
-        }
-    }
-
-    /**
      * @throws RiderJobException NOT_RIDER
      */
     private function riderOrFail(): Rider
@@ -712,24 +749,15 @@ class RiderController extends Controller
     }
 
     /**
-     * URL ของปุ่มงานทั้งหมด (ให้หน้าเว็บเรียกด้วย fetch + CSRF)
+     * ตอบ "ทำได้ในแอปเท่านั้น" (APP_ONLY) — AJAX = JSON 403 / ฟอร์มปกติ = redirect กลับพร้อม flash error
      *
-     * @return array<string, string>
+     * ไม่ตรวจว่าเป็นไรเดอร์ก่อน: ผลเหมือนกันทุกคน และไม่แตะข้อมูลงานเลย
      */
-    private function jobEndpoints(RiderJob $job): array
+    private function appOnly(Request $request, string $action): JsonResponse|RedirectResponse
     {
-        return [
-            'accept' => route('user.rider.jobs.accept', $job),
-            'reject' => route('user.rider.jobs.reject', $job),
-            'release' => route('user.rider.jobs.release', $job),
-            'status' => route('user.rider.jobs.status', $job),
-            'deliver' => route('user.rider.jobs.deliver', $job),
-            'fail' => route('user.rider.jobs.fail', $job),
-            'gps_lost' => route('user.rider.jobs.gps-lost', $job),
-            'gps_off' => route('user.rider.jobs.gps-off', $job),
-            'location' => route('user.rider.location'),
-            'show' => route('user.rider.jobs.show', $job),
-        ];
+        return $this->handle($request, $action, function () {
+            throw RiderJobException::appOnly();
+        });
     }
 
     /**

@@ -34,6 +34,7 @@ class VendorStore extends Model
 
     protected $fillable = [
         'rider_bonus',  // ไรเดอร์รอบ 2
+        'rider_max_distance_km',  // ร้านส่งได้ไม่เกินกี่ กม. (2026-12-19)
         'rider_bonus_peak',  // ไรเดอร์รอบ 2
         'rider_free_delivery',  // ไรเดอร์รอบ 2
         'user_id',
@@ -68,12 +69,15 @@ class VendorStore extends Model
         'minimum_order_amount',
         'shipping_fee',
         'free_shipping_threshold',
+        'weight_first_kg_fee',
+        'weight_extra_kg_fee',
         'enable_cod',
         // 🛵 (2026-09-25) ส่งด้วยไรเดอร์ของแพลตฟอร์ม + จุดรับของ (migration 2026_09_25_170000)
         'rider_delivery_enabled',
         'pickup_latitude',
         'pickup_longitude',
         'pickup_address',
+        'store_pickup_enabled',  // 🏪 รับที่ร้าน
         'vat_registered',
         'enable_reviews',
         'auto_approve_orders',
@@ -96,10 +100,22 @@ class VendorStore extends Model
         'subscription_expires_at',
         'subscription_status',
         'trial_ends_at',
+        // 🕘 (2026-11-19) เวลาเปิด-ปิด + พักร้าน
+        'accepting_orders',
+        'opening_hours',
+        'closed_message',
     ];
 
+    /**
+     * ไม่ส่งออก API/JSON: เขตที่ระบบคิดจากที่อยู่ร้าน (ไม่อยู่ใน $fillable โดยตั้งใจ — ร้านตั้งเองไม่ได้)
+     */
+    protected $hidden = ['zone_amp_code', 'gp_free_until'];
+
     protected $casts = [
+        'accepting_orders' => 'boolean',
+        'opening_hours' => 'array',
         'rider_bonus' => 'decimal:2',  // ไรเดอร์รอบ 2
+        'rider_max_distance_km' => 'decimal:2',
         'rider_bonus_peak' => 'decimal:2',  // ไรเดอร์รอบ 2
         'rider_free_delivery' => 'boolean',  // ไรเดอร์รอบ 2
         'banner_position_y' => 'integer',
@@ -107,10 +123,13 @@ class VendorStore extends Model
         'minimum_order_amount' => 'decimal:2',
         'shipping_fee' => 'decimal:2',
         'free_shipping_threshold' => 'decimal:2',
+        'weight_first_kg_fee' => 'decimal:2',
+        'weight_extra_kg_fee' => 'decimal:2',
         'enable_cod' => 'boolean',
         'rider_delivery_enabled' => 'boolean',
         'pickup_latitude' => 'float',
         'pickup_longitude' => 'float',
+        'store_pickup_enabled' => 'boolean',
         'vat_registered' => 'boolean',
         'enable_reviews' => 'boolean',
         'auto_approve_orders' => 'boolean',
@@ -128,6 +147,8 @@ class VendorStore extends Model
         'subscription_started_at' => 'datetime',
         'subscription_expires_at' => 'datetime',
         'trial_ends_at' => 'datetime',
+        // เดือนฟรีค่า GP ของร้านใหม่ — ไม่อยู่ใน $fillable โดยตั้งใจ (เขียนผ่าน NewShopGpFree เท่านั้น)
+        'gp_free_until' => 'datetime',
     ];
 
     /**
@@ -144,6 +165,9 @@ class VendorStore extends Model
             }
         });
 
+        // 📍 (2026-12-23) เขต (อำเภอ) ของร้าน — คิดใหม่เฉพาะตอนที่อยู่/หมุดเปลี่ยน ออเดอร์ใหม่คัดลอกไปใช้แบ่งกองคีย์แมน
+        static::saving(fn (self $store) => app(\App\Services\OrderZoneService::class)->stampShop($store));
+
         // ล้างแคช "ร้านแนะนำ" ของหน้าร้านเมื่อข้อมูลร้านเปลี่ยน
         // (StorefrontController::getFeaturedStores แคชไว้ 10 นาที — ถ้าไม่ล้าง
         //  แอดมินติ๊ก/ปลดร้านแนะนำแล้วหน้าแรกยังเป็นของเก่า)
@@ -157,6 +181,26 @@ class VendorStore extends Model
 
         static::saved($forgetFeatured);
         static::deleted($forgetFeatured);
+
+        // 🎁 (2026-12-23) ร้านเพิ่งเปิดขายได้ (อนุมัติ / เลิกระงับ / แอดมินเปิดใช้งาน) → เริ่มนับเดือนฟรีค่า GP ถ้ายังไม่เคยได้
+        //    ทำหลัง commit และล้มเองเงียบ ๆ (log) — ห้ามทำให้การอนุมัติร้านล้ม
+        static::updated(function (self $store) {
+            if (($store->wasChanged('status') || $store->wasChanged('is_active'))
+                && $store->status === 'active' && $store->is_active) {
+                \Illuminate\Support\Facades\DB::afterCommit(
+                    fn () => app(\App\Services\Pricing\NewShopGpFree::class)->grantStore($store)
+                );
+            }
+        });
+
+        // 🏪 (2026-12-19) แพ็กเกจ/อัตรา GP ของร้านเปลี่ยน (แอดมินแก้, สมัคร/ต่อ/หมดอายุแพ็กเกจ, เดือนฟรีเริ่ม/เลื่อนวัน)
+        //    หรือสถานะจด VAT เปลี่ยน (2026-12-25: ร้านจด VAT ราคาที่ลูกค้าเห็นรวม VAT แล้ว)
+        //    → ราคาออนไลน์ของสินค้าทุกชิ้นของร้านนี้ต้องคิดใหม่ — ทำหลัง commit
+        static::updated(function (self $store) {
+            if ($store->wasChanged(['package_id', 'commission_rate', 'gp_free_until', 'vat_registered']) && (int) $store->user_id > 0) {
+                \App\Jobs\SyncOnlinePricesJob::sellerAfterCommit((int) $store->user_id);
+            }
+        });
     }
 
     // ========================================
@@ -224,11 +268,60 @@ class VendorStore extends Model
     }
 
     /**
+     * "ร้านปัจจุบัน" ของผู้ใช้ — ที่เดียวที่ตัดสินว่าผู้ใช้ที่มีหลายแถวร้านใช้ร้านไหน
+     *
+     * ไม่นับร้านที่ถูกลบ (soft delete) · หลายแถว = เอาแถวล่าสุด (id มากสุด) เสมอ
+     * (เดิม middleware ใช้ first() แบบไม่เรียง, onboarding ใช้แถวแรก, คำขอเปิดร้านใช้แถวล่าสุด → ได้คนละร้าน)
+     *
+     * @return \Illuminate\Database\Eloquent\Builder<self>
+     */
+    public static function currentQuery(User|int $user): \Illuminate\Database\Eloquent\Builder
+    {
+        $userId = $user instanceof User ? (int) $user->id : (int) $user;
+
+        return static::query()->where('user_id', $userId)->orderByDesc('id');
+    }
+
+    public static function currentFor(User|int $user): ?self
+    {
+        return static::currentQuery($user)->first();
+    }
+
+    /**
+     * ร้านยังรอทีมงานอนุมัติ (สมัครใหม่ / เปิดร้านจาก onboarding)
+     */
+    public function isPendingApproval(): bool
+    {
+        return $this->status === 'pending';
+    }
+
+    /**
      * ร้านถูกระงับ/ปิด/ปิดใช้งานอยู่หรือไม่ (เงื่อนไขเดียวกับ EnsureHasVendorStore — ใช้ทั้งเว็บและ API แอป)
      */
     public function isBlockedFromSelling(): bool
     {
         return ! (bool) $this->is_active || in_array($this->status, ['suspended', 'closed'], true);
+    }
+
+    /**
+     * เหตุผลที่ร้านรับออเดอร์ไม่ได้ตอนนี้ (null = รับได้)
+     *
+     * พักร้าน (accepting_orders=false) หรือ นอกเวลาเปิด (opening_hours) — ใช้ทั้งหน้าร้านและตอนชำระเงิน
+     * accepting_orders ยังไม่มีค่า (ก่อน migrate) = ถือว่าเปิด
+     */
+    public function orderBlockReason(): ?string
+    {
+        if ($this->accepting_orders === false) {
+            return $this->closed_message ?: 'ร้านปิดรับออเดอร์ชั่วคราว';
+        }
+
+        if (! \App\Support\Shop\StoreHours::isOpenAt($this->opening_hours)) {
+            $next = \App\Support\Shop\StoreHours::nextOpenText($this->opening_hours);
+
+            return 'ร้านปิดอยู่'.($next ? ' '.$next : '');
+        }
+
+        return null;
     }
 
     /**
@@ -240,6 +333,35 @@ class VendorStore extends Model
             && $this->hasPickupLocation()
             && (bool) $this->is_active
             && ! in_array($this->status, ['suspended', 'closed'], true);
+    }
+
+    /**
+     * 🏪 ร้านนี้เปิดให้ผู้ซื้อมารับสินค้าเองที่ร้านได้จริงหรือไม่ (เปิดตัวเลือก + มีพิกัดจุดรับของ + ร้านเปิดอยู่)
+     */
+    public function canOfferStorePickup(): bool
+    {
+        return (bool) $this->store_pickup_enabled
+            && $this->hasPickupLocation()
+            && (bool) $this->is_active
+            && ! in_array($this->status, ['suspended', 'closed'], true);
+    }
+
+    /**
+     * 🏪 ที่อยู่/พิกัดที่ผู้ซื้อต้องไปรับของ (แสดงในตะกร้าและหน้าออเดอร์ของผู้ซื้อ)
+     *
+     * @return array{store_name: string, address: string, latitude: float, longitude: float, phone: ?string}
+     */
+    public function storePickupPoint(): array
+    {
+        $point = $this->riderPickupPoint();
+
+        return [
+            'store_name' => $point['name'],
+            'address' => $point['address'],
+            'latitude' => $point['latitude'],
+            'longitude' => $point['longitude'],
+            'phone' => $point['phone'],
+        ];
     }
 
     /**
@@ -699,6 +821,36 @@ class VendorStore extends Model
                 $q->where('feature_slug', $featureSlug);
             })
             ->exists();
+    }
+
+    /**
+     * 🤖 ร้านนี้มีสิทธิ์ใช้ระบบบอทแชท/ตลาดบอทไหม (เจ้าของสั่ง 2026-12-25: เฉพาะคนที่ซื้อแพ็กเกจที่มีบอท)
+     *
+     * ได้สิทธิ์จาก 1) แพ็กเกจร้านที่มีแชทบอท AI และยังไม่หมดอายุ (นับช่วงทดลองใช้ของแพ็กเกจนั้นด้วย)
+     * หรือ 2) ซื้อฟีเจอร์เสริม AI ChatBot แยก และยังไม่หมดอายุ
+     */
+    public function hasBotPackage(): bool
+    {
+        $running = $this->isOnTrial()
+            || ($this->subscription_status === 'active'
+                && (! $this->subscription_expires_at || $this->subscription_expires_at->isFuture()));
+
+        if ($running && $this->package?->allow_ai_bot) {
+            return true;
+        }
+
+        return $this->activeFeatures()
+            ->notExpired()
+            ->whereHas('feature', fn ($q) => $q->where('feature_slug', 'ai-chatbot'))
+            ->exists();
+    }
+
+    /**
+     * ผู้ใช้คนนี้มีร้านที่ใช้ระบบบอทได้ไหม — จุดเดียวที่เมนู หน้าหลักสมาชิก และน้อง Eve ใช้ตัดสินร่วมกัน
+     */
+    public static function userHasBotPackage(User $user): bool
+    {
+        return (bool) static::currentFor($user)?->hasBotPackage();
     }
 
     /**

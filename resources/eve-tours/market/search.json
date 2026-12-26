@@ -1,0 +1,96 @@
+{
+  "id": "market.search",
+  "group": "market",
+  "title": "ค้นหาของสดและอาหาร",
+  "summary": "พิมพ์คำค้น เลือกหมวด หรือหาของจากร้านใกล้ตัว แล้วเปิดดูสินค้า",
+  "pages": {
+    "web": [
+      "taladsod.search",
+      "taladsod.category"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "ค้นหาของในตลาดไทยพร้อม",
+      "body": "หน้านี้ใช้หาเมนูและของสด จะพิมพ์ชื่อ เลือกหมวด หรือหาจากร้านใกล้ตัวก็ได้ น้อง Eve จะพาดูทีละส่วนค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "query",
+      "title": "คำค้นหา",
+      "body": "พิมพ์ชื่อเมนูหรือของสด เช่น กะเพรา หรือ ผักบุ้ง แล้วกดปุ่มรูปแว่นขยายทางขวา ใช้คำสั้นๆ จะพบง่ายกว่า ช่องนี้ค้นจากชื่อและรายละเอียดสินค้า ไม่ได้ค้นจากชื่อร้าน",
+      "target": {
+        "web": "market.search.query"
+      },
+      "action": "input",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "near",
+      "title": "ค้นหาใกล้ฉัน",
+      "body": "กด ค้นหาใกล้ฉัน แล้วกดอนุญาตเมื่อเบราว์เซอร์ถามตำแหน่ง ระบบจะแสดงเฉพาะร้านในระยะที่เลือก กดซ้ำเพื่อยกเลิก เมื่อเปิดอยู่จะมีช่อง อินทรีย์เท่านั้น ให้ติ๊กเพิ่มได้",
+      "target": {
+        "web": "market.search.near"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "near-options",
+      "title": "ระยะและการเรียงลำดับ",
+      "body": "เลือกรัศมีจากตำแหน่งของคุณ และเลือกเรียงตาม ใกล้ที่สุด มาใหม่ ขายดี หรือตามราคา เลือกแล้วหน้าจะค้นหาใหม่ให้ทันที",
+      "target": {
+        "web": "market.search.near-options"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "categories",
+      "title": "หมวดหมู่",
+      "body": "กดรูปหมวดเพื่อดูเฉพาะของในหมวดนั้น หมวดที่เลือกอยู่จะเด่นกว่าหมวดอื่น กด ทั้งหมด เพื่อเลิกเลือกหมวด",
+      "target": {
+        "web": "market.search.categories"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "results",
+      "title": "ผลการค้นหา",
+      "body": "ตรงนี้บอกว่ากำลังดูหมวดหรือคำค้นอะไร และพบกี่รายการ ถ้าไม่พบ ให้เปลี่ยนคำค้น เลือกหมวดอื่น หรือขยายรัศมี",
+      "target": {
+        "web": "market.search.results"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "card",
+      "title": "เลือกสินค้า",
+      "body": "กดการ์ดเพื่อดูรายละเอียด เลือกตัวเลือก และใส่ตะกร้า ป้าย ร้านปิดอยู่ คือใส่ตะกร้าเก็บไว้ได้ แต่ต้องรอร้านเปิดจึงจะสั่งได้",
+      "target": {
+        "web": "market.listing.card"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    }
+  ]
+}

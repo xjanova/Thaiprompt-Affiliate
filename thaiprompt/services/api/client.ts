@@ -11,19 +11,18 @@
 import axios, { type AxiosError, type AxiosRequestConfig } from 'axios';
 import { apiClient, clearAuthToken } from '@/services/api';
 import { APP_CONFIG } from '@/constants';
-import { APP_FEATURE_BUILD } from '@/config/appConfig';
+import { APP_REQUEST_BUILD } from '@/config/appConfig';
 
 export { apiClient };
 
 // =====================================================
-// X-App-Build — ชุดฟีเจอร์ของแอป (ค่าคงที่ในโค้ด APP_FEATURE_BUILD = 44)
-// server ใช้ตัดสินว่าแอปรุ่นนี้รองรับฟีเจอร์ใหม่หรือยัง (ส่งมอบด้วย QR ≥ 43 · ยืนยันตัวตนด้วย AI eKYC ≥ 44)
+// X-App-Build — เลข build จริงของเครื่อง (ไม่ต่ำกว่าชุดฟีเจอร์ APP_FEATURE_BUILD = 44) ดู APP_REQUEST_BUILD
+// server ใช้ตัดสินว่าแอปรุ่นนี้รองรับฟีเจอร์ใหม่หรือยัง (ส่งมอบด้วย QR ≥ 43 · ไรเดอร์/ยืนยันตัวตนด้วย AI eKYC ≥ 44)
 // header ตั้งไว้ตอนสร้าง apiClient ใน services/api.ts แล้ว (ติดทุก request ตั้งแต่ request แรก)
-// ห้ามใช้ nativeBuildVersion — EAS appVersionSource: remote อาจออก versionCode ไม่ตรงกับโค้ด
 // =====================================================
 
-/** เลขชุดฟีเจอร์ที่ส่งใน X-App-Build (คงชื่อเดิมไว้ให้โค้ดที่ import อยู่) */
-export const APP_BUILD_NUMBER: number = APP_FEATURE_BUILD;
+/** เลขที่ส่งใน X-App-Build (คงชื่อเดิมไว้ให้โค้ดที่ import อยู่) */
+export const APP_BUILD_NUMBER: number = APP_REQUEST_BUILD;
 
 // =====================================================
 // ชนิดข้อมูลผลลัพธ์
@@ -124,12 +123,17 @@ export const THAI_ERROR_MESSAGES: Record<string, string> = {
   OUTSTANDING_DEBT: 'ยังมียอดค้างชำระกับระบบ',
   ACTIVE_ORDERS: 'ยังมีคำสั่งซื้อที่ยังไม่จบ',
   ACTIVE_RIDER_JOBS: 'ยังมีงานไรเดอร์ที่ยังไม่จบ',
-  ACTIVE_FRESH_MARKET_ORDERS: 'ยังมีออเดอร์ตลาดสดที่ยังไม่จบ',
+  ACTIVE_FRESH_MARKET_ORDERS: 'ยังมีออเดอร์ตลาดไทยพร้อมที่ยังไม่จบ',
   UNSETTLED_COD: 'ยังมียอดเก็บเงินปลายทางที่ยังไม่นำส่ง',
   INVALID_REDIRECT_PATH: 'เปิดหน้านี้บนเว็บไซต์ไม่ได้',
+  STORE_CLOSED: 'ร้านนี้ปิดรับออเดอร์อยู่ ลองใหม่ตอนร้านเปิดนะ',
+  // 426 จาก middleware EnsureRiderAppBuild (ปกติใช้ข้อความไทยจาก server)
+  APP_UPDATE_REQUIRED: 'กรุณาอัปเดตแอปเป็นรุ่นล่าสุดก่อนใช้งานส่วนนี้',
 
-  // กระเป๋าเงิน / ถอนเงิน / ยืนยันตัวตน (ด่าน eKYC ใช้ code เดียวกันตอนสั่งซื้อ/ไรเดอร์ออนไลน์/เปิดร้าน)
+  // กระเป๋าเงิน / ถอนเงิน / ยืนยันตัวตน (ด่าน eKYC ใช้ code เดียวกันตอนไรเดอร์ออนไลน์/เปิดร้าน e-commerce)
   KYC_REQUIRED: 'กรุณายืนยันตัวตนก่อนใช้งานส่วนนี้ ใช้เวลาประมาณ 1 นาที',
+  EMAIL_REQUIRED: 'กรุณาเพิ่มอีเมลจริงของคุณก่อนถอนเงิน ทำได้ที่หน้าโปรไฟล์บนเว็บไซต์',
+  STOCK_CHANGED: 'สต็อกเปลี่ยนไประหว่างแก้ไข ตรวจจำนวนแล้วกดบันทึกอีกครั้งนะ',
   PIN_NOT_SET: 'ตั้งรหัส PIN กระเป๋าเงินก่อนนะ',
   WALLET_LOCKED: 'กระเป๋าเงินถูกล็อกชั่วคราว ลองใหม่ภายหลังนะ',
   PAYMENT_METHOD_REQUIRED: 'เพิ่มบัญชีรับเงินก่อนนะ',
@@ -179,7 +183,7 @@ export const THAI_ERROR_MESSAGES: Record<string, string> = {
   STORE_SUSPENDED: 'ร้านของคุณถูกระงับชั่วคราว',
   STORE_NOT_FOUND: 'ไม่พบร้านค้านี้',
 
-  // ตลาดสด
+  // ตลาดไทยพร้อม
   SELF_PURCHASE: 'ซื้อสินค้าจากร้านของตัวเองไม่ได้',
   LISTING_UNAVAILABLE: 'สินค้านี้ปิดการขายแล้ว',
   OUT_OF_DELIVERY_AREA: 'อยู่นอกระยะจัดส่งของร้านนี้',
@@ -204,6 +208,14 @@ export const THAI_ERROR_MESSAGES: Record<string, string> = {
   HANDOVER_CODE_INVALID: 'รหัส 6 หลักไม่ถูกต้อง',
   HANDOVER_CODE_LOCKED: 'กรอกรหัสผิดหลายครั้ง รอสักครู่แล้วลองใหม่นะ',
   HANDOVER_REQUIRED: 'งานนี้ต้องสแกน QR กับผู้ซื้อก่อนปิดงาน',
+  // สแกนรับของที่ร้าน (ข้อความสำรอง — ปกติใช้ข้อความไทยจาก server)
+  PICKUP_SCAN_REQUIRED: 'งานนี้ต้องสแกน QR ที่ร้านเพื่อรับของ',
+  PICKUP_NOT_READY: 'ยังรับของด้วยการสแกนไม่ได้ในตอนนี้',
+  PICKUP_TOKEN_INVALID: 'QR นี้ไม่ใช่ QR รับของของงานนี้ สแกน QR บนมือถือของร้านนะ',
+  PICKUP_TOKEN_EXPIRED: 'QR หมดอายุแล้ว สแกน QR ใหม่ที่ร้านเพิ่งเปลี่ยนนะ',
+  PICKUP_CODE_INVALID: 'รหัสรับของไม่ถูกต้อง',
+  PICKUP_CODE_LOCKED: 'กรอกรหัสผิดหลายครั้ง รอสักครู่แล้วลองใหม่ หรือสแกน QR ของร้านแทนนะ',
+  TOO_FAR_FROM_PICKUP: 'ยังอยู่ไกลจากร้าน เข้าใกล้ร้านอีกนิดนะ',
   // ยกเลิกออเดอร์ไม่ได้ระหว่างรอปลดเงิน/ร้องเรียน (ข้อความสำรอง — ปกติใช้ข้อความไทยจาก server)
   HANDOVER_IN_REVIEW: 'ออเดอร์นี้อยู่ระหว่างรอปลดเงินหรือทีมงานกำลังตรวจสอบ ยังยกเลิกไม่ได้ ติดต่อทีมงานที่หน้าช่วยเหลือนะ',
   ORDER_NOT_CANCELLABLE: 'ออเดอร์นี้ยกเลิกไม่ได้ในสถานะปัจจุบัน ถ้ามีปัญหาติดต่อทีมงานที่หน้าช่วยเหลือนะ',
@@ -225,6 +237,33 @@ export const THAI_ERROR_MESSAGES: Record<string, string> = {
   EKYC_PROCESSING: 'ระบบยังตรวจคำขอก่อนหน้าอยู่ รอสักครู่นะ',
   EKYC_SESSION_DONE: 'รอบนี้ตรวจเสร็จแล้ว กำลังเปิดผลให้',
   EKYC_PENDING_REVIEW: 'เจ้าหน้าที่กำลังตรวจข้อมูลยืนยันตัวตนของคุณอยู่',
+
+  // ห้องเรียน (อบรมรับป้าย "ผ่านการอบรม")
+  QUIZ_LOCKED: 'ดูวิดีโอให้ครบทุกบทก่อน แล้วค่อยทำแบบทดสอบนะ',
+  QUIZ_COOLDOWN: 'เพิ่งทำแบบทดสอบไป รอสักครู่แล้วลองใหม่ได้นะ',
+  ATTEMPT_EXPIRED: 'หมดเวลาทำแบบทดสอบรอบนี้แล้ว เริ่มรอบใหม่ได้เลย',
+  ATTEMPT_SUBMITTED: 'ส่งคำตอบชุดนี้ไปแล้ว ดูผลสอบได้เลย',
+  ATTEMPT_NOT_FOUND: 'ไม่พบแบบทดสอบรอบนี้ เริ่มรอบใหม่ได้เลย',
+  QUIZ_BUSY: 'กำลังเตรียมแบบทดสอบอยู่ ลองกดอีกครั้งนะ',
+  COURSE_NOT_FOUND: 'ไม่พบหลักสูตรนี้ หรือหลักสูตรปิดอยู่',
+  LESSON_NOT_FOUND: 'ไม่พบบทเรียนนี้ หรือบทเรียนปิดอยู่',
+  CLASSROOM_ERROR: 'ระบบห้องเรียนขัดข้องชั่วคราว ลองใหม่อีกครั้งนะ',
+
+  // ไลฟ์สดขายของ (ข้อความสำรอง — ปกติใช้ข้อความไทยจาก server · 5xx ใช้ข้อความนี้เสมอ)
+  LIVE_DISABLED: 'ระบบไลฟ์สดยังไม่เปิดให้ใช้งาน',
+  LIVE_NOT_ALLOWED: 'ร้านของคุณยังไม่ได้รับสิทธิ์ไลฟ์สด ติดต่อทีมงานที่หน้าช่วยเหลือนะ',
+  LIVE_NOT_CONFIGURED: 'ระบบไลฟ์สดยังตั้งค่าไม่ครบ ติดต่อทีมงานที่หน้าช่วยเหลือนะ',
+  LIVE_NOT_FOUND: 'ไม่พบไลฟ์นี้',
+  LIVE_INVALID_STATE: 'ไลฟ์นี้ทำรายการนี้ไม่ได้ในสถานะตอนนี้ รีเฟรชแล้วลองใหม่นะ',
+  LIVE_ALREADY_RUNNING: 'ร้านของคุณมีไลฟ์ที่กำลังออกอากาศอยู่ จบไลฟ์นั้นก่อนนะ',
+  LIVE_PROVIDER_ERROR: 'ระบบส่งภาพไลฟ์ขัดข้องชั่วคราว ลองใหม่อีกครั้งนะ',
+  PRODUCT_NOT_ALLOWED: 'สินค้านี้ใส่ในไลฟ์ไม่ได้',
+  COMMENT_BLOCKED: 'คอมเมนต์ในไลฟ์นี้ไม่ได้',
+  COMMENT_TOO_FAST: 'คอมเมนต์เร็วเกินไป รอสักครู่นะ',
+  RESTREAM_DISABLED: 'ระบบส่งต่อไลฟ์ไปแพลตฟอร์มอื่นยังไม่เปิด',
+  RESTREAM_NOT_SUPPORTED: 'ไลฟ์จากกล้องมือถือส่งต่อไป Facebook/YouTube ไม่ได้ ต้องใช้โหมด OBS/Larix (RTMPS)',
+  RESTREAM_LIMIT: 'ส่งต่อพร้อมกันครบจำนวนที่ใช้ได้แล้ว',
+  RESTREAM_PASS_REQUIRED: 'ต้องซื้อแพ็กส่งต่อไลฟ์ก่อนนะ',
 };
 
 const STATUS_CODE: Record<number, string> = {
@@ -234,6 +273,7 @@ const STATUS_CODE: Record<number, string> = {
   409: 'CONFLICT',
   419: 'UNAUTHENTICATED',
   422: 'VALIDATION_ERROR',
+  426: 'APP_UPDATE_REQUIRED',
   429: 'TOO_MANY_REQUESTS',
 };
 
@@ -346,6 +386,43 @@ if (!suspendedInterceptorInstalled) {
             ? error.response.data.message
             : THAI_ERROR_MESSAGES.ACCOUNT_SUSPENDED;
           suspendedHandler?.(message);
+        }
+      } catch {
+        // ห้ามให้ตัวจัดการนี้ทำ request ล้มซ้ำ
+      }
+      return Promise.reject(error);
+    }
+  );
+}
+
+// =====================================================
+// แอปรุ่นเก่าเกินไป (426 APP_UPDATE_REQUIRED) → พาไปหน้าอัปเดต (ลงทะเบียนครั้งเดียว)
+// ใช้กับทุก endpoint — ตอนนี้ server ตอบ 426 จาก EnsureRiderAppBuild (เปิดรับงาน/รับงาน/ส่งงาน/ส่งมอบ)
+// =====================================================
+
+type AppUpdateRequiredHandler = (info: { message: string; minBuild?: number }) => void;
+let appUpdateRequiredHandler: AppUpdateRequiredHandler | null = null;
+let appUpdateInterceptorInstalled = false;
+
+/** AppUpdateHost ลงทะเบียนตัวจัดการตอน server ตอบ 426 (ต้องอัปเดตแอป) */
+export const setAppUpdateRequiredHandler = (handler: AppUpdateRequiredHandler | null): void => {
+  appUpdateRequiredHandler = handler;
+};
+
+if (!appUpdateInterceptorInstalled) {
+  appUpdateInterceptorInstalled = true;
+  apiClient.interceptors.response.use(
+    (response) => response,
+    (error) => {
+      try {
+        if (error?.response?.status === 426) {
+          const body = error.response.data;
+          const message = isThaiText(body?.message) ? body.message : THAI_ERROR_MESSAGES.APP_UPDATE_REQUIRED;
+          const minBuild = Number(body?.data?.min_build);
+          appUpdateRequiredHandler?.({
+            message,
+            minBuild: Number.isFinite(minBuild) && minBuild > 0 ? minBuild : undefined,
+          });
         }
       } catch {
         // ห้ามให้ตัวจัดการนี้ทำ request ล้มซ้ำ

@@ -1,0 +1,28 @@
+/* =====================================================================
+   ธีมโนวา — บัตรสมาชิก / บัตรไรเดอร์ (user/partials/id-card-panel)
+   ===================================================================== */
+.nvm-idc { display: grid; grid-template-columns: repeat(2, minmax(0, 460px)); justify-content: center; gap: 20px; }
+.nvm-idc--tall { grid-template-columns: repeat(2, minmax(0, 290px)); }
+.nvm-idc figure { margin: 0; min-width: 0; }
+.nvm-idc canvas { display: block; width: 100%; height: auto; aspect-ratio: var(--idc-ratio); border-radius: 3.7% / 5.9%; background: var(--nvm-track); box-shadow: var(--nvm-shadow-lg); }
+.nvm-idc--tall canvas { border-radius: 5.9% / 3.7%; }
+.nvm-idc figcaption { margin-top: 12px; text-align: center; font-size: 12.5px; color: var(--nvm-ink-3); }
+.nvm-idc-acts { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 18px; }
+.nvm-idc-retry, .nvm-idc-hint a { padding: 0; border: 0; background: none; font: inherit; font-weight: 600; text-decoration: underline; color: var(--nvm-ink); cursor: pointer; }
+.nvm-idc-printbox { scroll-margin-top: 90px; }
+.nvm-idc-prints { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.nvm-idc-print { display: flex; flex-direction: column; gap: 4px; padding: 16px 18px; border: 0; border-radius: 14px; background: var(--nvm-paper-2); box-shadow: inset 0 0 0 1px var(--nvm-line); font: inherit; color: var(--nvm-ink); text-align: left; cursor: pointer; transition: box-shadow .2s; }
+.nvm-idc-print:hover, .nvm-idc-print:focus-visible { box-shadow: inset 0 0 0 2px var(--nv-gold-500); }
+.nvm-idc-print:disabled { opacity: .6; cursor: progress; }
+.nvm-idc-print small { font-size: 13px; line-height: 1.55; color: var(--nvm-ink-2); }
+.nvm-idc-show { text-align: center; max-height: calc(100dvh - 32px); overflow-y: auto; }
+.nvm-idc-show img { display: block; width: 100%; height: auto; margin: 0 auto; border-radius: 3.7% / 5.9%; }
+.nvm-idc-show img.is-tall { width: 62%; border-radius: 5.9% / 3.7%; }
+.nvm-idc-show canvas { display: block; width: min(210px, 60%); height: auto; margin: 16px auto 8px; border-radius: 10px; }
+
+@media (max-width: 767px) {
+    .nvm-idc { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+    .nvm-idc--tall { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+    .nvm-idc-acts > * { flex: 1 1 100%; }
+    .nvm-idc-prints { grid-template-columns: minmax(0, 1fr); }
+}

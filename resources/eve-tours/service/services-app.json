@@ -1,0 +1,60 @@
+{
+  "id": "service.services-app",
+  "group": "service",
+  "title": "เรียกช่างและบริการ",
+  "summary": "ค้นหาบริการ เลือกหมวด และดูการจอง",
+  "pages": {
+    "web": [],
+    "app": [
+      "services",
+      "services/index"
+    ]
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "เรียกช่าง/บริการ",
+      "body": "หน้านี้ใช้หาช่างหรือบริการถึงบ้าน เช่น ล้างแอร์ ซ่อมไฟ ทำความสะอาด แล้วจองวันเวลาได้ค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "search",
+      "title": "ค้นหา",
+      "body": "พิมพ์คำอย่างน้อย 2 ตัวอักษร เช่น ล้างแอร์ รายการที่ตรงจะขึ้นใต้ช่องค้นหา แตะเพื่อดูรายละเอียด",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "category",
+      "title": "เลือกประเภทบริการ",
+      "body": "ถ้าไม่แน่ใจชื่อบริการ เลื่อนลงแล้วแตะการ์ดหมวด เพื่อดูบริการทั้งหมดในหมวดนั้น",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "bookings",
+      "title": "การจองของฉัน",
+      "body": "ปุ่ม การจองของฉัน มุมขวาบน ใช้ดูงานที่จองไว้และติดตามช่าง",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "pay",
+      "title": "เตรียมเงินก่อนจอง",
+      "body": "ค่าบริการตัดจากกระเป๋าเงินตอนจอง ตรวจยอดในกระเป๋าก่อน ถ้าไม่มีช่างรับงาน ระบบคืนเงินให้อัตโนมัติ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    }
+  ]
+}

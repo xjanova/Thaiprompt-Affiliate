@@ -1,0 +1,47 @@
+{
+  "id": "market.errands",
+  "group": "market",
+  "title": "รายการฝากซื้อของฉัน",
+  "summary": "ดูงานที่ฝากไรเดอร์ซื้อและเปิดดูสถานะแต่ละงาน",
+  "pages": {
+    "web": [
+      "taladsod.errands.index"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "รายการฝากซื้อของฉัน",
+      "body": "หน้านี้รวมงานที่คุณฝากไรเดอร์ไปซื้อของจากร้านแบรนด์ แยกจากออเดอร์ตลาดไทยพร้อมทั่วไปค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "empty",
+      "title": "ยังไม่มีงานฝากซื้อ",
+      "body": "กด เลือกสาขาใกล้คุณ เพื่อหาสาขาที่ต้องการ แล้วกดปุ่ม ฝากไรเดอร์ซื้อ ที่สาขานั้น",
+      "target": {
+        "web": "market.errands.empty"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "card",
+      "title": "เปิดดูงานฝากซื้อ",
+      "body": "แต่ละแถวบอกสาขา ของที่ฝาก และสถานะ ถ้าขึ้นว่า รอคุณยืนยันราคา ให้รีบกดเข้าไปตรวจราคาและยืนยัน เพราะไรเดอร์จะยังไม่ซื้อ และถ้าเกินเวลาที่กำหนดระบบจะยกเลิกงาน",
+      "target": {
+        "web": "market.errands.card"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    }
+  ]
+}

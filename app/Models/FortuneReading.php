@@ -341,6 +341,30 @@ class FortuneReading extends Model
     ];
 
     /**
+     * 🔒 บิลที่ "กำลังทำนายอยู่" ของลูกค้าคนนี้ (จ่ายแล้ว + IN_PREDICTION_STATUSES)
+     *
+     * แหล่งเดียวของ IN-PREDICTION Hard Guard (FortuneConversationService) และเมนู LINE ช่วงทำนาย
+     * (FortunePredictionMenu) — สองที่ต้องเห็นตรงกันเสมอ ไม่งั้นเมนูซ่อนปุ่มดูดวงทั้งที่ guard ปล่อยแล้ว
+     * บิลที่ปักธง admin_review_alerted (ระบบยอมแพ้ ส่งให้คนกู้) ไม่นับ — ลูกค้าต้องเริ่มใหม่ได้
+     */
+    public static function findInPredictionFor(string $userId): ?self
+    {
+        return self::where(function ($q) use ($userId) {
+            $q->where('facebook_user_id', $userId)
+                ->orWhere('platform_user_id', $userId);
+        })
+            ->where('is_paid', true)
+            ->whereIn('conversation_status', self::IN_PREDICTION_STATUSES)
+            ->where(function ($flag) {
+                $flag->whereNull('conversation_state')
+                    ->orWhereRaw("JSON_EXTRACT(conversation_state, '$.admin_review_alerted') IS NULL")
+                    ->orWhereRaw("JSON_EXTRACT(conversation_state, '$.admin_review_alerted') != true");
+            })
+            ->latest('updated_at')
+            ->first();
+    }
+
+    /**
      * 🎂 (2026-05-21) หาวันเกิดล่าสุดของ user (ใช้ใน DM greeting "ดวงประจำวันสั้นๆ")
      *
      * Look up ล่าสุดที่ลูกค้าเคยกรอก birth_date — ไม่จำกัด is_paid (free reading
@@ -1136,6 +1160,12 @@ class FortuneReading extends Model
      */
     public function reviveBillForRepay(): ?self
     {
+        // 🌐 (2026-11-03) FB web-only — ห้ามปลุกบิลที่หมดอายุกลับมารอจ่าย (= ออก QR ใหม่) บน FB
+        //   เงินที่เข้ามาหลังบิลตาย → คิวเงินกำพร้าให้แอดมินตัดสิน (caller ได้ null = จัดการแบบ revive ไม่ได้อยู่แล้ว)
+        if (\App\Services\Fortune\FbBillingGuard::blocks($this, null, null, 'reviveBillForRepay')) {
+            return null;
+        }
+
         // 🔒 (2026-05-03 audit fix #2) Race-safe via DB transaction + row lock
         //    เดิม: 2 messages พร้อมๆ → 2 UPAs สร้างพร้อมกัน → 1 UPA orphan
         //    ใหม่: lockForUpdate() บล็อกอีก message ให้รอ → re-check limit หลัง lock
@@ -1596,6 +1626,37 @@ class FortuneReading extends Model
     public const PAID_PROCESSING_TIMEOUT_MINUTES = 10;
 
     /**
+     * 🛟 (2026-11-07 FTU-261105-Y7178) บิลที่ "เปิด Pro Session มาไม่นาน" — ไม่ใช่แค่ "จ่ายมาไม่นาน"
+     *
+     * ต้นตอ: บิล #14643 จ่าย 5 พ.ย. 23:40 แต่ทำนายใหม่แล้วส่งให้ลูกค้า 7 พ.ย. 16:35
+     *   ตัวค้นหา session เดิมกรองด้วย `paid_at >= now - 24 ชม.` อย่างเดียว ⇒ บิลนี้ตกรอบทุกตัว
+     *   (หา session ไม่เจอ / cron ตามถาม / cron แจ้งหมดเวลา) ⇒ ลูกค้าถามแล้วไหลไปแชทฟรีจนเงียบหาย
+     *
+     * เงื่อนไข: จ่ายภายในช่วงนี้ **หรือ** เปิด session ภายในช่วงนี้ (pro_session_opened_at)
+     *   ⚠️ สาขาที่สองต้องมี `updated_at >= since` นำหน้าเสมอ — เปิด session ทีไรเขียน state = updated_at เด้ง
+     *      จึงเป็นเงื่อนไขจำเป็นที่ถูกต้องเสมอ และช่วยไม่ให้ต้องแกะ JSON ทั้งตาราง (cron รันทุกนาที)
+     *   ⚠️ `LIKE '20%'` กันค่า JSON null — JSON_UNQUOTE(null) = สตริง 'null' ซึ่งเทียบตัวอักษรแล้ว "มากกว่า" '2026…'
+     *   เทียบเวลาเป็นสตริง ISO ได้เพราะทุกค่าบันทึกด้วย timezone เดียวกันของแอป (+07:00)
+     *
+     * @param  \Illuminate\Database\Eloquent\Builder  $query
+     * @param  \DateTimeInterface  $since  จุดตัดเวลา (เช่น now()->subDay())
+     * @return \Illuminate\Database\Eloquent\Builder
+     */
+    public function scopeProSessionRecentSince($query, \DateTimeInterface $since)
+    {
+        $iso = \Carbon\Carbon::instance($since)->toIso8601String();
+
+        return $query->where(function ($q) use ($since, $iso) {
+            $q->where('paid_at', '>=', $since)
+                ->orWhere(function ($opened) use ($since, $iso) {
+                    $opened->where('updated_at', '>=', $since)
+                        ->whereRaw("JSON_UNQUOTE(JSON_EXTRACT(conversation_state, '$.pro_session_opened_at')) LIKE '20%'")
+                        ->whereRaw("JSON_UNQUOTE(JSON_EXTRACT(conversation_state, '$.pro_session_opened_at')) >= ?", [$iso]);
+                });
+        });
+    }
+
+    /**
      * Scope: ค้นหา reading ที่กำลัง conversation อยู่
      *
      * 🛡️ (2026-05-24) USER RULE — ลูกค้าโอนตรงยอด ตัดบิลแล้ว แต่ยังไม่ใช้บริการเสร็จสิ้น
@@ -1953,15 +2014,21 @@ class FortuneReading extends Model
                     continue;
                 }
 
+                // 🌐 (2026-11-03) FB web-only — บิล FB ที่ปล่อยหมดอายุเองหลังย้ายไปเว็บ:
+                //   ไม่ส่ง DM เตือนสติ/ปลุก (ข้อความเรื่องบิลใน Messenger) · ไม่ BillTrollGuard แบน
+                //   (เราตั้งใจปล่อยให้หมดอายุเอง ลูกค้าไม่ได้เบี้ยว) · เหตุผล = moved_to_web
+                //   ยังยกเลิก UPA + แจ้ง SMS Checker + ปิดบิลตามเดิม
+                $webOnly = \App\Services\Fortune\FbBillingGuard::appliesTo($reading);
+
                 // 1. ยกเลิก UniquePaymentAmount (ถ้ายัง reserved)
                 $upa = $reading->uniquePaymentAmount;
                 if ($upa && $upa->status === 'reserved') {
                     $upa->cancel();
                 }
 
-                // 2. ส่ง DM "คำเตือนสติแบบนักปราชญ์" ให้ผู้ใช้ก่อนปิด conversation
+                // 2. ส่ง DM แจ้งยกเลิกบิล (บรรทัดเดียว) ให้ผู้ใช้ก่อนปิด conversation
                 //    (ส่งก่อน update status เพื่อให้ flow handler ไม่ตีเป็น completed)
-                if ($channelManager) {
+                if ($channelManager && ! $webOnly) {
                     try {
                         $platform = $reading->platform ?? 'facebook';
                         $userId = $reading->platform_user_id ?? $reading->facebook_user_id;
@@ -1970,7 +2037,7 @@ class FortuneReading extends Model
                         //   ส่งคำเตือน/รูปซ้ำ ก่อน status COMPLETED commit (race double-send)
                         $alreadyWarned = (bool) $reading->getConversationState('cancel_warning_sent');
 
-                        // 🚦 (2026-09-01) DM เตือนสติตอนบิลหมดอายุ ฝั่ง LINE = push ไม่วิกฤต
+                        // 🚦 (2026-09-01) DM แจ้งบิลหมดอายุ ฝั่ง LINE = push ไม่วิกฤต
                         //   โควตาต่ำกว่ากันชน → สละ (mark ว่าเตือนแล้ว กัน cron วนส่งเมื่อโควตากลับ)
                         if ($platform === 'line' && ! $alreadyWarned
                             && ! app(\App\Services\LineFortuneService::class)->canSpendNonCriticalPush()) {
@@ -1981,17 +2048,10 @@ class FortuneReading extends Model
                         if (! empty($userId) && ! $alreadyWarned) {
                             $platformService = $channelManager->getPlatform($platform);
                             if ($platformService) {
-                                // 📜 (2026-06-07) บิลยกเลิกโดยระบบ (หมดเวลา 30 นาที) → เตือนด้วย (โทนนุ่ม)
-                                //   user: "ปล่อยให้หมดเวลาเอง → โทนนุ่มกว่า + แยกรูปต่างหาก"
-                                //   mode='expire' → รูป scope=expire + ข้อความนุ่ม (อาจแค่ลืม ไม่ใช่เจตนาเบี้ยว)
-                                //   helper เช็ค toggle expire เอง → ปิด/ไม่มีรูป = false → fallback wakeup เดิม (20 variants)
-                                $sentWarning = \App\Models\FortuneConsentImage::deliverCancelWarning($platformService, (string) $userId, 'expire');
-                                if ($sentWarning) {
-                                    $reading->setConversationState('cancel_warning_sent', true);
-                                } else {
-                                    $platformService->sendMessage($userId, self::buildCancelWakeupMessage($reading));
-                                    $reading->setConversationState('cancel_warning_sent', true);
-                                }
+                                // 🙏 (2026-11-09 owner) บิลหมดเวลา → แจ้งสั้น ๆ ว่ายกเลิกแล้วเท่านั้น
+                                //   ไม่ส่งรูป/ข้อความเตือน (เดิม deliverCancelWarning mode=expire) และไม่มีข้อคิดชวนซื้อ
+                                $platformService->sendMessage($userId, self::buildCancelNotice($reading));
+                                $reading->setConversationState('cancel_warning_sent', true);
                             }
                         }
                     } catch (\Throwable $dmErr) {
@@ -2004,7 +2064,10 @@ class FortuneReading extends Model
 
                 // 3. mark cancellation timestamp (ใช้สำหรับ AI rebuttal — กันส่งซ้ำ)
                 $reading->setConversationState('cancelled_at', now()->toIso8601String());
-                $reading->setConversationState('cancellation_reason', 'auto_expired');
+                $reading->setConversationState(
+                    'cancellation_reason',
+                    $webOnly ? \App\Services\Fortune\FbBillingGuard::CANCEL_REASON : 'auto_expired'
+                );
 
                 // 🛑 (2026-05-06) Pay-Later removed — ไม่มี fraud detection สำหรับ Request-Before-Pay
                 //   เดิม: เช็ค is_request_before_pay flag → mark fraud_risk + alert admin
@@ -2040,7 +2103,9 @@ class FortuneReading extends Model
                 // 🛡️ (2026-06-12) Bill-Troll Guard — บิลที่ 3 ที่ไม่ชำระ (หลังเตือนแล้ว) → แบนถาวร
                 //   best-effort: พังก็ไม่ block การยกเลิกบิลอื่นๆ
                 try {
-                    app(\App\Services\Fortune\BillTrollGuardService::class)->maybeBanAfterUnpaidCancel($reading);
+                    if (! $webOnly) {
+                        app(\App\Services\Fortune\BillTrollGuardService::class)->maybeBanAfterUnpaidCancel($reading);
+                    }
                 } catch (\Throwable $banErr) {
                     \Log::warning('FortuneReading: BillTrollGuard check ล้มเหลว (best-effort)', [
                         'reading_id' => $reading->id,
@@ -2061,240 +2126,31 @@ class FortuneReading extends Model
     }
 
     /**
-     * สร้าง "คำเตือนสติแบบนักปราชญ์" สำหรับส่งให้ผู้ใช้เมื่อบิลถูกยกเลิก
+     * ข้อความแจ้งยกเลิกแบบกลาง ๆ บรรทัดเดียว
      *
-     * โครงสร้าง: [Header แจ้งยกเลิก + เลขบิล + เหตุผล] + [ปรัชญา 20+ variants]
-     *
-     * @param  string  $reason  'auto_expired' (cron 30 นาที) | 'user_cancelled' (ลูกค้ากดยกเลิกเอง)
+     * 🙏 (2026-11-09 owner) "ยกเลิกก็ยกเลิกแค่นั้น" — แจ้งว่ายกเลิกแล้วเท่านั้น
+     *   ห้ามมีข้อคิดเตือนสติ / เปรียบเทียบราคา / ชวนพิมพ์ "ดูดวง" / ชวนซื้อใหม่
+     *   (เดิมแนบ "คำเตือนสตินักปราชญ์" 25 แบบ เช่น "คนเก่งซื้อความรู้ คนพนันซื้อความหวัง" — ลบทิ้งแล้ว)
      */
-    public static function buildCancelWakeupMessage(self $reading, string $reason = 'auto_expired'): string
+    public const CANCEL_NOTICE = 'ยกเลิกให้แล้วค่ะ 🙏';
+
+    /**
+     * สร้างข้อความแจ้งยกเลิกบิล (บรรทัดเดียว ไม่มีชวนซื้อ)
+     *
+     * @param  string  $reason  'auto_expired' (บิลหมดเวลาชำระ) | 'user_cancelled' (ระบบปิดบิลเดิมให้ระหว่าง flow)
+     */
+    public static function buildCancelNotice(self $reading, string $reason = 'auto_expired'): string
     {
-        // 🚫 / ✋ Header — เปลี่ยนตาม reason
-        $billRef = $reading->bill_reference ?? '-';
-        // ⏰ (2026-06-12) แสดงเป็น ชม.+นาที ตาม setting จริง (default 3 ชม.)
-        $timeoutTotal = self::billTimeoutMinutes();
-        $timeoutMin = $timeoutTotal >= 60
-            ? (intdiv($timeoutTotal, 60).' ชั่วโมง'.($timeoutTotal % 60 > 0 ? ' '.($timeoutTotal % 60).' นาที' : ''))
-            : $timeoutTotal.' นาที';
+        $billRef = trim((string) ($reading->bill_reference ?? ''));
 
         if ($reason === 'user_cancelled') {
-            // ลูกค้ากดยกเลิกเอง — ใช้โทน "ขอบคุณที่แจ้ง" + เตือนสติเบา ๆ
-            $header = "✋ *รับทราบ — ยกเลิกบิลดูดวงตามคำขอแล้วค่ะ*\n"
-                ."═══════════════════════\n"
-                ."📋 เลขบิล: {$billRef}\n"
-                ."═══════════════════════\n\n"
-                ."💭 *ก่อนจากกัน แม่หมอขอฝากข้อคิดสักนิด...*\n\n";
-        } else {
-            // auto_expired (default) / auto_expired_grace — โทน "ระบบยกเลิกให้แล้ว"
-            $header = "🚫 *บิลดูดวงของเจ้าชะตาถูกยกเลิกอัตโนมัติแล้ว*\n"
-                ."═══════════════════════\n"
-                ."📋 เลขบิล: {$billRef}\n"
-                ."⏱️ เหตุผล: ไม่ได้รับการชำระเงินภายใน {$timeoutMin}\n"
-                ."═══════════════════════\n\n"
-                ."💭 *ก่อนปิดท้าย แม่หมอขอฝากข้อคิดสักนิด...*\n\n";
+            return $billRef !== '' ? "ยกเลิกบิล {$billRef} ให้แล้วค่ะ 🙏" : self::CANCEL_NOTICE;
         }
 
-        // ราคาดึงจาก settings (admin ตั้งได้) — fallback 39 ถ้าไม่ตั้ง
-        $price = 0;
-        try {
-            $settings = \App\Models\FortuneTellingSetting::getSettings();
-            $price = (int) ($settings->deep_reading_price ?? 0);
-            if ($price <= 0) {
-                $price = (int) ($settings->reading_price ?? 0);
-            }
-        } catch (\Throwable $e) {
-            // ignore — fallback ด้านล่าง
-        }
-        if ($price <= 0) {
-            $price = 39;
-        }
-
-        // 20 คำเตือนสตินักปราชญ์ (ใช้คำพูดของคนมีความรู้ เปรียบเทียบเชิงปรัชญา)
-        $wisdomMessages = [
-            // 1. กาแฟ vs ความรู้
-            "📜 *กาแฟ 1 แก้ว เจ้าชะตาจ่าย {$price} บาท ได้ความตื่นเช้าแค่ชั่วโมง*\n\n"
-                ."แต่ความรู้เรื่องอนาคตของตัวเอง — กลับไม่ลงทุน\n"
-                ."คนสำเร็จคือคนที่ลงทุนกับ \"การรู้ก่อน\" — ไม่ใช่ \"การเดาทีหลัง\" ✨\n\n"
-                ."🔮 พิมพ์ 'ดูดวง' เมื่อพร้อมเริ่มใหม่",
-
-            // 2. หวย vs ดวงดาว
-            "📜 *เจ้าชะตาเสี่ยงซื้อหวย 80 บาท หวังโชค 6 ล้าน*\n\n"
-                ."แต่ {$price} บาทรู้ทิศทางชีวิตจากดาวเจ้าชนะ — กลับไม่กล้า\n"
-                ."ปราชญ์โบราณว่า: \"คนเก่งซื้อความรู้ คนพนันซื้อความหวัง\" 🎯\n\n"
-                ."🔮 ถ้าวันนี้พร้อม พิมพ์ 'ดูดวง' ได้เลย",
-
-            // 3. การลงทุนน้อย แต่ไม่ทำ
-            "📜 *ขงจื๊อกล่าว: \"การเดินทางพันลี้ เริ่มจากก้าวแรก\"*\n\n"
-                ."แค่ {$price} บาท — ก้าวแรกที่ไม่กล้าเริ่ม\n"
-                ."จะหวังเดินถึงปลายทางได้อย่างไร? 🌅\n\n"
-                ."ดวงไม่ได้บอกอนาคต — แต่บอก \"ความเป็นไปได้\" ที่จิตเรามองข้าม\n\n"
-                ."🔮 ก้าวแรกรออยู่เสมอ พิมพ์ 'ดูดวง' เมื่อพร้อม",
-
-            // 4. ความเสียดาย
-            "📜 *พระพุทธเจ้าตรัสว่า: \"ความประมาทเป็นทางแห่งความตาย\"*\n\n"
-                ."ความประมาท = คิดว่ารู้แล้วทุกอย่าง\n"
-                ."ความฉลาด = ขวนขวายหาความรู้ แม้ราคาเพียง {$price} บาท\n\n"
-                ."ที่นี่ไม่ใช่งมงาย — ใช้หลักดาวเจ้าชนะ + ไพ่ที่จิตเจ้าชะตาเลือก\n"
-                ."🔮 ลองพิสูจน์ด้วยตัวเอง พิมพ์ 'ดูดวง'",
-
-            // 5. การลงทุนเล็กผลตอบแทนใหญ่
-            "📜 *นักปราชญ์ตะวันตกว่า: \"ความรู้คือพลัง ความไม่รู้คือกรง\"*\n\n"
-                ."{$price} บาท แลกการเปิดกรงที่ขังจิตใจของเจ้าชะตา\n"
-                ."คุ้มกว่าค่ามื้อกลางวันเสียอีก 🍱\n\n"
-                ."🔮 พิมพ์ 'ดูดวง' เมื่อพร้อมก้าวออกจากกรง",
-
-            // 6. โซเครติส
-            "📜 *โซเครติสว่า: \"รู้จักตนเอง คือจุดเริ่มต้นของปัญญา\"*\n\n"
-                ."การรู้จักดวงตัวเอง = รู้จักจุดแข็ง จุดอ่อน จังหวะชีวิต\n"
-                ."ราคาเพียง {$price} บาท — ถูกกว่าหนังสือเล่มหนึ่ง 📚\n\n"
-                .'🔮 ที่นี่วิเคราะห์จากดาวเจ้าชนะของเจ้าชะตาคนเดียว — ไม่ใช่คำกลางๆ',
-
-            // 7. กระเป๋าเงิน
-            "📜 *เงินในกระเป๋าหายไปเฉยๆ ทุกเดือนกี่ {$price} บาท?*\n\n"
-                ."ค่าขนม ค่ารถ ค่าแอป — เจ้าชะตาจ่ายโดยไม่คิด\n"
-                ."แต่ความรู้เรื่องชะตาตัวเอง — กลับลังเล 🤔\n\n"
-                ."ความสำเร็จ = ลำดับความสำคัญถูก\n\n"
-                ."🔮 พิมพ์ 'ดูดวง' เมื่อพร้อมจัดลำดับใหม่",
-
-            // 8. กุญแจอนาคต
-            "📜 *กุญแจอนาคต ราคา {$price} บาท*\n\n"
-                ."ประตูข้างหน้ามีหลายบาน บางบานเปิดสู่โอกาส บางบานเปิดสู่ปัญหา\n"
-                ."ดาวเจ้าชนะของเจ้าชะตา = แผนที่บอกว่าควรเปิดบานไหน 🗝️\n\n"
-                ."ไม่กล้าซื้อกุญแจ ก็ต้องเดินชนกำแพงไปเรื่อยๆ\n\n"
-                ."🔮 พิมพ์ 'ดูดวง' เมื่อพร้อมรับกุญแจ",
-
-            // 9. นักลงทุนกับนักผัดวันประกันพรุ่ง
-            "📜 *Warren Buffett ว่า: \"การลงทุนที่ดีที่สุดคือลงทุนในตัวเอง\"*\n\n"
-                ."{$price} บาทเรียนรู้ดวงตัวเอง = การลงทุนเล็กที่สุดในชีวิต\n"
-                ."แต่คนผัดวันประกันพรุ่ง — ลังเลแม้แค่นี้ 🕰️\n\n"
-                .'🔮 พรุ่งนี้ที่ดีกว่า เริ่มจากการตัดสินใจวันนี้',
-
-            // 10. ดาวยิปซีจริง
-            "📜 *ที่นี่ไม่ใช่หมอดูที่ใดก็ตาม*\n\n"
-                ."✨ ใช้หลัก *ดาวเจ้าชนะ* — คำนวณจริงจากวันเดือนปีเกิด\n"
-                ."✨ ไพ่ยิปซีที่ *จิตเจ้าชะตาเลือก* — ไม่ใช่สุ่มมั่ว\n"
-                ."✨ คำทำนายเจาะตัวเจ้าชะตาคนเดียว ไม่ใช่คำกลางๆ\n\n"
-                ."{$price} บาท — พิสูจน์ด้วยตัวเอง\n\n"
-                ."🔮 พิมพ์ 'ดูดวง' เมื่อพร้อม",
-
-            // 11. ลาว-จื๊อ
-            "📜 *ลาว-จื๊อว่า: \"ผู้รู้คนอื่นฉลาด ผู้รู้ตนเองเป็นบัณฑิต\"*\n\n"
-                ."การรู้ตนเอง = รู้ดวง รู้จังหวะ รู้สิ่งที่ดาวส่งสัญญาณ\n"
-                ."{$price} บาท — น้อยกว่าค่ารถบัสไปทำงาน 1 วัน 🚌\n\n"
-                ."🔮 บัณฑิตเริ่มจากความเต็มใจรู้ — พิมพ์ 'ดูดวง'",
-
-            // 12. กลัวเสียเงินกับกลัวพลาดโอกาส
-            "📜 *คนแพ้กลัวเสียเงิน คนชนะกลัวพลาดโอกาส*\n\n"
-                ."{$price} บาทไม่ใช่เงินที่ทำให้จน\n"
-                ."แต่ \"ไม่รู้จังหวะชีวิต\" อาจทำให้พลาดโอกาสล้านบาท 💎\n\n"
-                ."🔮 พิมพ์ 'ดูดวง' เมื่อพร้อมเปลี่ยนมุมมอง",
-
-            // 13. ค่าโทรศัพท์รายเดือน
-            "📜 *ค่าเน็ตมือถือเดือนละกี่ร้อย — เจ้าชะตาจ่ายไม่กระพริบตา*\n\n"
-                ."แต่ {$price} บาทรู้อนาคตชีวิต — กลับลังเล 📱\n\n"
-                ."สิ่งที่ใช้แล้วหายไป = จ่ายง่าย\n"
-                ."สิ่งที่ใช้แล้วเปลี่ยนชีวิต = ลังเล\n\n"
-                ."ปราชญ์ว่า: \"ลำดับความสำคัญผิด ชีวิตก็ผิดทาง\"\n\n"
-                ."🔮 พิมพ์ 'ดูดวง' เมื่อพร้อมจัดลำดับใหม่",
-
-            // 14. ยุวกาล / นักธุรกิจ
-            "📜 *Steve Jobs ว่า: \"คุณเชื่อมจุดได้แค่มองย้อนกลับ\"*\n\n"
-                ."แต่ดวงดาว = แผนที่ที่เห็นจุดข้างหน้า ก่อนที่ชีวิตจะเดินผ่าน 🌟\n"
-                ."{$price} บาท เห็นแผนที่ก่อนเดิน\n\n"
-                ."🔮 พิมพ์ 'ดูดวง' เมื่อพร้อมเชื่อมจุดล่วงหน้า",
-
-            // 15. ไม่งมงาย — มีหลักการ
-            "📜 *การดูดวงที่นี่ไม่ใช่งมงาย*\n\n"
-                ."✓ คำนวณจากตำแหน่งดาวจริง ณ เวลาเกิด\n"
-                ."✓ ใช้ไพ่ยิปซี 78 ใบ — ที่จิตเจ้าชะตาเลือกเอง\n"
-                ."✓ มีหลักการ มีระบบ ไม่ใช่ยกเมฆ\n\n"
-                ."{$price} บาท — ทดสอบด้วยตัวเองว่าเป็นอย่างไร\n\n"
-                ."🔮 พิมพ์ 'ดูดวง' เมื่อพร้อมพิสูจน์",
-
-            // 16. ไม่เริ่มต้น = ไม่มีอะไรเปลี่ยน
-            "📜 *ไอน์สไตน์ว่า: \"คนบ้าคือคนที่ทำสิ่งเดิมแล้วหวังผลใหม่\"*\n\n"
-                ."ถ้าไม่กล้าลงทุน {$price} บาทกับสิ่งใหม่ —\n"
-                ."ชีวิตก็จะวนลูปเหมือนเดิมไปเรื่อย ๆ 🔄\n\n"
-                ."🔮 ทางออก = กล้าทำสิ่งที่ไม่เคยทำ\n"
-                ."พิมพ์ 'ดูดวง' เมื่อพร้อมเปลี่ยน",
-
-            // 17. ค่าหวยเสี่ยงสูง
-            "📜 *ซื้อหวย 200 บาท โอกาสถูก 1 ใน ล้าน*\n\n"
-                ."{$price} บาทดูดวง โอกาสได้คำตอบเจาะตัว = 100% ✨\n\n"
-                ."ปราชญ์ว่า: \"คนฉลาดเลือกความน่าจะเป็นที่สูงเสมอ\"\n\n"
-                ."🔮 พิมพ์ 'ดูดวง' เมื่อพร้อมเลือกฉลาด",
-
-            // 18. การลงทุนกับการกลัว
-            "📜 *Frank Herbert ว่า: \"ความกลัวคือผู้ฆ่าจิตใจ\"*\n\n"
-                ."กลัวเสีย {$price} บาท = กลัวสิ่งเล็ก\n"
-                ."แต่กลัวอนาคตที่ไม่รู้ = ใช้ชีวิตทั้งชีวิต 🌑\n\n"
-                ."🔮 ความกลัวเล็กแลกความกลัวใหญ่\n"
-                ."พิมพ์ 'ดูดวง' เมื่อพร้อมเลิกกลัว",
-
-            // 19. รู้แล้วจะรอ — รอแล้วจะเสีย
-            "📜 *เวลาคือทรัพย์ที่ซื้อคืนไม่ได้*\n\n"
-                ."รู้ดวงตอนนี้ = ตัดสินใจถูกในเดือนหน้า\n"
-                ."ไม่รู้ดวง = เดาเองไปทั้งปี ⏰\n\n"
-                ."{$price} บาท — ถูกกว่าที่จะปล่อยให้เสียเวลา\n\n"
-                ."🔮 พิมพ์ 'ดูดวง' เมื่อพร้อมประหยัดเวลา",
-
-            // 20. คนสำเร็จ vs คนไม่สำเร็จ
-            "📜 *ความแตกต่างของคนสำเร็จ ≠ ความฉลาด แต่คือ \"การลงมือ\"*\n\n"
-                ."{$price} บาทไม่ใช่เงิน — เป็นการตัดสินใจ\n"
-                ."ลงมือ = เห็นผล\n"
-                ."ลังเล = อยู่ที่เดิม 🌱\n\n"
-                ."ที่นี่ใช้ดาวเจ้าชนะ + ไพ่ยิปซีจริง — ไม่ยกเมฆ\n\n"
-                ."🔮 พิมพ์ 'ดูดวง' เมื่อพร้อมตัดสินใจ",
-
-            // 21. กรรมบังตา — น่าเสียดาย
-            "📜 *น่าเสียดาย…*\n\n"
-                ."ดวงดาวส่งจังหวะมาแล้ว เจ้าชะตาเห็น\n"
-                ."กุญแจวางตรงหน้า — แค่ {$price} บาท\n"
-                ."แต่จิตไม่กล้าหยิบ\n\n"
-                ."นี่ไม่ใช่ความขี้เหนียว — นี่คือ *กรรมเก่ายังบังตา*\n"
-                ."ทำให้ลังเลแม้กับสิ่งที่เห็นชัดว่าคุ้ม 🕯️\n\n"
-                ."🔮 พิมพ์ 'ดูดวง' เมื่อพร้อมตัดกรรม",
-
-            // 22. คนกรรมเบา vs คนกรรมหนัก
-            "📜 *คนกรรมเบาลงมือก่อน — คนกรรมหนักลังเลก่อน*\n\n"
-                ."{$price} บาทไม่ใช่เรื่องเงิน — เป็นเรื่อง *จิต*\n"
-                ."ที่ติดอยู่กับกรรมเก่า จนตัดสินใจไม่ได้แม้สิ่งเล็กที่สุด\n\n"
-                ."น่าเสียดาย — เพราะดาวเจ้าชนะของเจ้าชะตาเปิดประตูให้แล้ว\n"
-                ."แต่จิตยังถูกกรรมเก่าฉุดอยู่หลังประตูเดิม 🚪\n\n"
-                ."🔮 พิมพ์ 'ดูดวง' เมื่อพร้อมก้าว",
-
-            // 23. การไม่ตัดสินใจ = ผลของกรรม
-            "📜 *การไม่ตัดสินใจ ก็คือการตัดสินใจอย่างหนึ่ง*\n\n"
-                ."พระว่า: \"กรรมที่ทำให้ลังเลซ้ำๆ คือกรรมที่ยังต้องชดใช้\"\n\n"
-                ."ไม่ใช่ {$price} บาทที่หยุดเจ้าชะตา\n"
-                ."แต่คือกรรมเก่าที่กระซิบในใจว่า \"อย่าเริ่ม อย่าลอง อย่าก้าว\"\n\n"
-                ."น่าเสียดายที่จังหวะดาวมาถึง — แต่กรรมขังจิตไว้ที่เดิม 🌙\n\n"
-                ."🔮 พิมพ์ 'ดูดวง' เมื่อพร้อมปลด",
-
-            // 24. กุญแจ vs ตัวล็อค
-            "📜 *กุญแจอยู่ตรงหน้า — ตัวล็อคอยู่ในจิต*\n\n"
-                ."ดูดวง {$price} บาท ไม่ใช่กุญแจของหมอ —\n"
-                ."เป็นกุญแจที่ *จิตเจ้าชะตาเลือกหยิบหรือไม่หยิบ*\n\n"
-                ."• คนที่หยิบ = คนที่กรรมเริ่มเบา\n"
-                ."• คนที่ลังเล = คนที่กรรมยังหนักพอจะกั้นจิต\n\n"
-                ."น่าเสียดายเหลือเกิน — จังหวะดาวจริงเปิดมาแล้ว 🗝️\n\n"
-                ."🔮 พิมพ์ 'ดูดวง' เมื่อกรรมเริ่มคลาย",
-
-            // 25. กรรมหนัก = ความกลัวเงินเล็ก
-            "📜 *ปราชญ์โบราณว่า: คนที่กลัวเสียเงินเล็ก คือคนที่กรรมยังบังให้มองไม่เห็นโอกาสใหญ่*\n\n"
-                ."{$price} บาท — เจ้าชะตามองว่ามาก\n"
-                ."เพราะกรรมในจิตปรับมุมมองให้ \"กลัวเสีย\" มากกว่า \"กล้าได้\"\n\n"
-                ."น่าเสียดาย…\n"
-                ."ดาวเจ้าชนะส่งจังหวะมาแล้ว ไพ่ก็ตั้งรอ\n"
-                ."แต่กรรมเก่าทำให้จิตเลือก *อยู่ที่เดิม* ที่คุ้นเคย ⚖️\n\n"
-                ."🔮 พิมพ์ 'ดูดวง' เมื่อพร้อมเปลี่ยนวิบาก",
-        ];
-
-        // หมุนตาม reading_id ให้ stable (เจ้าชะตาคนเดิมเห็นเหมือนเดิม)
-        $idx = abs(crc32((string) $reading->id)) % count($wisdomMessages);
-
-        // Header (ยกเลิกอัตโนมัติ + เลขบิล + เหตุผล) ถูก compose ที่ต้น method แล้ว
-        return $header.$wisdomMessages[$idx];
+        // auto_expired — บิลหมดเวลาชำระ
+        return $billRef !== ''
+            ? "บิล {$billRef} หมดเวลาชำระ ยกเลิกให้แล้วค่ะ 🙏"
+            : 'บิลหมดเวลาชำระ ยกเลิกให้แล้วค่ะ 🙏';
     }
 
     /**
@@ -3497,6 +3353,11 @@ class FortuneReading extends Model
      */
     public function reissueThaiQrAmount(): ?UniquePaymentAmount
     {
+        // 🌐 (2026-11-03) FB web-only — ห้ามจองยอด QR ไทยใหม่ให้บิล FB (caller จัดการ null อยู่แล้ว)
+        if (\App\Services\Fortune\FbBillingGuard::blocks($this, null, null, 'reissueThaiQrAmount')) {
+            return null;
+        }
+
         $settings = FortuneTellingSetting::getSettings();
 
         $basePrice = $this->reading_type === self::READING_TYPE_CELTIC_CROSS
@@ -3778,13 +3639,13 @@ class FortuneReading extends Model
         //   ที่ผู้รับซ้อนกัน (เช่นกระเป๋ากลาง) จะต่อคิวกันแทนที่จะ deadlock กลางทาง
         $walletUserIds = $commissions->pluck('user_id')->unique()->values()->all();
         if ($walletUserIds !== []) {
-            Wallet::whereIn('user_id', $walletUserIds)->orderBy('id')->lockForUpdate()->get();
+            Wallet::personal()->whereIn('user_id', $walletUserIds)->orderBy('id')->lockForUpdate()->get();
         }
 
         foreach ($commissions as $comm) {
             try {
-                \Illuminate\Support\Facades\DB::transaction(function () use ($comm) {
-                    $this->reverseCommissionRow($comm);
+                \Illuminate\Support\Facades\DB::transaction(function () use ($comm, $adminId) {
+                    $this->reverseCommissionRow($comm, $adminId);
                 });
                 $reverted[] = "commission#{$comm->id} (-{$comm->amount})";
             } catch (\Illuminate\Database\DeadlockException $e) {
@@ -3867,59 +3728,104 @@ class FortuneReading extends Model
     }
 
     /**
+     * 🔧 (2026-12-23) ดึงค่าแนะนำที่จ่ายแล้วของบิลนี้คืนทั้งหมด เพื่อจ่ายใหม่ให้ถูกคน/ถูกอัตรา — บิลยังชำระอยู่ตามเดิม
+     *
+     * ⚠️ เรียกภายใน DB::transaction เดียวกับการจ่ายใหม่ (fortune:repair-payouts)
+     */
+    public function reverseCommissionsForRepair(string $why): void
+    {
+        FortuneCommission::where('fortune_reading_id', $this->id)
+            ->where('status', FortuneCommission::STATUS_PAID)
+            ->orderBy('id')
+            ->get()
+            ->each(fn (FortuneCommission $row) => $this->reverseCommissionRow($row, null, $why));
+    }
+
+    /**
      * 🔁 (2026-06-08) Reverse 1 commission row + ดึงเงินคืนจาก wallet
      *
      * mirror ของ FortuneCommissionService::depositToWallet (ทำกลับด้าน)
-     * ⚠️ เรียกภายใน DB::transaction จาก voidApproval เท่านั้น
+     * ⚠️ เรียกภายใน DB::transaction จาก voidApproval / reverseCommissionsForRepair เท่านั้น
      */
-    protected function reverseCommissionRow(FortuneCommission $comm): void
+    protected function reverseCommissionRow(FortuneCommission $comm, ?int $adminId = null, string $why = 'ถูกยกเลิกการอนุมัติ'): void
     {
         // ดึงเงินคืนจาก wallet (ถ้าเคยจ่ายเข้า wallet จริง)
         // 🔒 (2026-09-21) lockForUpdate แบบเดียวกับฝั่งจ่าย (depositToWallet) — เดิมอ่านยอดโดยไม่ล็อก
         //   คอมเข้ากระเป๋าเดียวกันพร้อมกับการดึงคืน = ยอดหนึ่งในสองหายไป
-        $wallet = Wallet::where('user_id', $comm->user_id)->lockForUpdate()->first();
+        $wallet = Wallet::personal()->where('user_id', $comm->user_id)->lockForUpdate()->first();
+        $amount = round((float) $comm->amount, 2);
+        $taken = 0.0;
         if ($wallet) {
             $before = (float) ($wallet->balance ?? 0);
-            $after = $before - (float) $comm->amount;
+            // 🧾 (F25/M7) ดึงเท่าที่ยอดมี — ห้ามทำกระเป๋าติดลบ ส่วนที่ขาดเป็น WalletDebt ด้านล่าง
+            $taken = round(max(0.0, min($before, $amount)), 2);
+            $after = round($before - $taken, 2);
 
-            WalletTransaction::create([
-                'wallet_id' => $wallet->id,
-                'user_id' => $wallet->user_id,
-                'type' => 'withdrawal',
-                'amount' => (float) $comm->amount,
-                'balance_before' => $before,
-                'balance_after' => $after,
-                'currency' => $wallet->currency,
-                'description' => "ดึงคืนค่าแนะนำดูดวง — บิล #{$this->id} ถูกยกเลิกการอนุมัติ",
-                'reference_type' => FortuneCommission::class,
-                'reference_id' => $comm->id,
-                'status' => 'completed',
-                'metadata' => [
-                    'reading_id' => $this->id,
-                    'mode' => 'fortune_commission_reversal',
-                ],
-                'completed_at' => now(),
-            ]);
-
-            if ($after < 0) {
-                \Illuminate\Support\Facades\Log::warning('FortuneReading::reverseCommissionRow — wallet ติดลบหลังดึงคืน (ลูกค้าใช้เงินไปแล้ว)', [
-                    'reading_id' => $this->id,
+            if ($taken > 0) {
+                // type 'fee' แบบเดียวกับการดึงคืนคอม MLM (MlmCommissionClawbackService → WalletService::deductForService)
+                //   เดิมบันทึกเป็น 'withdrawal' → รายงานนับเป็น "ถอนเงิน" ทั้งที่ไม่ใช่
+                WalletTransaction::create([
                     'wallet_id' => $wallet->id,
+                    'user_id' => $wallet->user_id,
+                    'type' => 'fee',
+                    'amount' => $taken,
+                    'balance_before' => $before,
                     'balance_after' => $after,
+                    'currency' => $wallet->currency,
+                    'description' => "ดึงคืนค่าแนะนำดูดวง — บิล #{$this->id} {$why}",
+                    'reference_type' => FortuneCommission::class,
+                    'reference_id' => $comm->id,
+                    'status' => 'completed',
+                    'metadata' => [
+                        'reading_id' => $this->id,
+                        'mode' => 'fortune_commission_reversal',
+                        'commission_amount' => $amount,
+                    ],
+                    'completed_at' => now(),
                 ]);
             }
 
             $wallet->update([
                 'balance' => $after,
-                'total_income' => max(0, (float) ($wallet->total_income ?? 0) - (float) $comm->amount),
+                'total_income' => max(0, (float) ($wallet->total_income ?? 0) - $amount),
                 'last_transaction_at' => now(),
+            ]);
+        }
+
+        // 🧾 (F25/M7) ส่วนที่ดึงจากกระเป๋าไม่ได้ (ผู้รับถอน/ใช้ไปแล้ว) → หนี้ WalletDebt แบบเดียวกับคอม MLM
+        $debtAmount = round($amount - $taken, 2);
+        if ($debtAmount > 0) {
+            $debt = WalletDebt::createDebt(
+                (int) $comm->user_id,
+                $debtAmount,
+                'FortuneClawback',
+                (int) $comm->id,
+                "ดึงคืนค่าแนะนำดูดวงไม่ครบ — บิล #{$this->id} {$why}",
+                $adminId,
+                1,
+                [
+                    'reading_id' => $this->id,
+                    'bill_reference' => $this->bill_reference,
+                    'clawback_type' => 'fortune_commission',
+                    'commission_amount' => $amount,
+                    'deducted_from_wallet' => $taken,
+                ]
+            );
+
+            \Illuminate\Support\Facades\Log::warning('FortuneReading::reverseCommissionRow — ยอดในกระเป๋าไม่พอดึงคืน บันทึกเป็นหนี้', [
+                'reading_id' => $this->id,
+                'commission_id' => $comm->id,
+                'user_id' => $comm->user_id,
+                'taken_from_wallet' => $taken,
+                'debt_id' => $debt->id,
+                'debt_amount' => $debtAmount,
             ]);
         }
 
         // mark commission เป็น rejected (= ยกเลิก) + บันทึกเหตุผล
         $comm->update([
             'status' => FortuneCommission::STATUS_REJECTED,
-            'notes' => trim((string) ($comm->notes ?? '')).' | ⛔ REVERSED: void approval บิล #'.$this->id,
+            'notes' => trim((string) ($comm->notes ?? '')).' | ⛔ '.FortuneCommission::VOID_REVERSAL_NOTE.' บิล #'.$this->id,
         ]);
     }
 

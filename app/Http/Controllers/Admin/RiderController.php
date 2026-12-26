@@ -10,6 +10,7 @@ use App\Models\RiderLocation;
 use App\Models\ServiceCategory;
 use App\Models\Setting;
 use App\Services\DeliveryFeeCalculator;
+use App\Services\Rider\RiderDepositService;
 use App\Services\RiderAccountService;
 use App\Services\RiderJobService;
 use Illuminate\Http\JsonResponse;
@@ -43,6 +44,13 @@ class RiderController extends Controller
     public const SETTINGS_SPEC = [
         'dispatch_mode' => ['key' => 'rider.dispatch_mode', 'type' => 'string', 'options' => ['broadcast', 'cascade'], 'label' => 'โหมดกระจายงาน'],
         'require_deposit' => ['key' => 'rider.require_deposit', 'type' => 'boolean', 'label' => 'บังคับวางเงินประกันก่อนรับงาน'],
+        // 🛡️ ผ่อนเงินประกันจากค่าวิ่ง (2026-12-17) — ไรเดอร์เลือกยอดหักต่อบิลเอง แอดมินกำหนดยอดรวม + กรอบต่อบิล
+        'deposit_installment_enabled' => ['key' => 'rider.deposit_installment_enabled', 'type' => 'boolean', 'label' => 'ผ่อนเงินประกันโดยหักจากค่าวิ่ง'],
+        'deposit_target_amount' => ['key' => 'rider.deposit_target_amount', 'type' => 'float', 'min' => 0, 'max' => 10000, 'label' => 'ยอดเงินประกันทั้งหมด', 'unit' => 'บาท'],
+        'deposit_min_per_bill' => ['key' => 'rider.deposit_min_per_bill', 'type' => 'float', 'min' => 0, 'max' => 10000, 'label' => 'ไรเดอร์เลือกหักต่อบิลได้ไม่ต่ำกว่า', 'unit' => 'บาท'],
+        'deposit_max_per_bill' => ['key' => 'rider.deposit_max_per_bill', 'type' => 'float', 'min' => 0, 'max' => 10000, 'label' => 'ไรเดอร์เลือกหักต่อบิลได้ไม่เกิน', 'unit' => 'บาท'],
+        'deposit_order_multiplier' => ['key' => 'rider.deposit_order_multiplier', 'type' => 'float', 'min' => 0, 'max' => 100, 'label' => 'รับงานบิลรวมได้ไม่เกินเงินประกัน', 'unit' => 'เท่า'],
+        'deposit_free_order_limit' => ['key' => 'rider.deposit_free_order_limit', 'type' => 'float', 'min' => 0, 'max' => 100000, 'label' => 'บิลต่ำกว่ายอดนี้ รับได้แม้เงินประกันยังไม่ครบ', 'unit' => 'บาท'],
         'base_fee' => ['key' => 'rider.base_fee', 'type' => 'float', 'min' => 0, 'max' => 1000, 'label' => 'ค่าส่งเริ่มต้น', 'unit' => 'บาท'],
         'per_km_fee' => ['key' => 'rider.per_km_fee', 'type' => 'float', 'min' => 0, 'max' => 200, 'label' => 'ค่าส่งต่อกิโลเมตร', 'unit' => 'บาท/กม.'],
         'free_km' => ['key' => 'rider.free_km', 'type' => 'float', 'min' => 0, 'max' => 50, 'label' => 'ระยะที่รวมในค่าส่งเริ่มต้น', 'unit' => 'กม.'],
@@ -55,7 +63,7 @@ class RiderController extends Controller
         'max_dispatch_rounds' => ['key' => 'rider.max_dispatch_rounds', 'type' => 'integer', 'min' => 1, 'max' => 20, 'label' => 'จำนวนรอบกระจายงานสูงสุด', 'unit' => 'รอบ'],
         'rebroadcast_interval_minutes' => ['key' => 'rider.rebroadcast_interval_minutes', 'type' => 'integer', 'min' => 1, 'max' => 60, 'label' => 'กระจายงานซ้ำทุก', 'unit' => 'นาที'],
         'offer_timeout_seconds' => ['key' => 'rider.offer_timeout_seconds', 'type' => 'integer', 'min' => 30, 'max' => 600, 'label' => 'เวลาให้ไรเดอร์ตัดสินใจ (โหมดทีละคน)', 'unit' => 'วินาที'],
-        'max_cod_amount' => ['key' => 'rider.max_cod_amount', 'type' => 'float', 'min' => 0, 'max' => 100000, 'label' => 'ยอดเก็บเงินปลายทางสูงสุดต่องาน', 'unit' => 'บาท'],
+        // 🚫 (2026-12-17) ถอด max_cod_amount / allow_cod ออกจากฟอร์ม — ยกเลิกเก็บเงินปลายทางทุกช่องทาง
         'pending_timeout_minutes' => ['key' => 'rider.pending_timeout_minutes', 'type' => 'integer', 'min' => 1, 'max' => 240, 'label' => 'ส่งต่อแอดมินเมื่อไม่มีคนรับเกิน', 'unit' => 'นาที'],
         'location_fresh_minutes' => ['key' => 'rider.location_fresh_minutes', 'type' => 'integer', 'min' => 1, 'max' => 120, 'label' => 'พิกัดไรเดอร์ถือว่าสดภายใน', 'unit' => 'นาที'],
         'location_retention_days' => ['key' => 'rider.location_retention_days', 'type' => 'integer', 'min' => 1, 'max' => 365, 'label' => 'เก็บประวัติตำแหน่ง', 'unit' => 'วัน'],
@@ -68,17 +76,41 @@ class RiderController extends Controller
         'night_start_hour' => ['key' => 'rider.night_start_hour', 'type' => 'integer', 'min' => 0, 'max' => 23, 'label' => 'กลางคืนเริ่ม', 'unit' => 'นาฬิกา'],
         'night_end_hour' => ['key' => 'rider.night_end_hour', 'type' => 'integer', 'min' => 0, 'max' => 23, 'label' => 'กลางคืนสิ้นสุด', 'unit' => 'นาฬิกา'],
         'peak_surcharge' => ['key' => 'rider.peak_surcharge', 'type' => 'float', 'min' => 0, 'max' => 500, 'label' => 'ค่าส่งเพิ่มชั่วโมงเร่งด่วน (11–13, 17–19 น.)', 'unit' => 'บาท'],
-        'allow_cod' => ['key' => 'rider.allow_cod', 'type' => 'boolean', 'label' => 'อนุญาตเก็บเงินปลายทางกับงานไรเดอร์'],
         'handover_enabled' => ['key' => 'rider.handover_enabled', 'type' => 'boolean', 'label' => 'งานใหม่ต้องส่งมอบด้วยการสแกน QR'],
         'handover_geofence_m' => ['key' => 'rider.handover_geofence_m', 'type' => 'integer', 'min' => 20, 'max' => 2000, 'label' => 'ไรเดอร์ต้องอยู่ห่างจุดส่งไม่เกิน', 'unit' => 'เมตร'],
         'handover_qr_ttl_seconds' => ['key' => 'rider.handover_qr_ttl_seconds', 'type' => 'integer', 'min' => 15, 'max' => 600, 'label' => 'QR ส่งมอบเปลี่ยนใหม่ทุก', 'unit' => 'วินาที'],
         'handover_wait_seconds' => ['key' => 'rider.handover_wait_seconds', 'type' => 'integer', 'min' => 30, 'max' => 1800, 'label' => 'รอผู้ซื้อก่อนถ่ายรูปรอบสอง', 'unit' => 'วินาที'],
         'handover_auto_release_hours' => ['key' => 'rider.handover_auto_release_hours', 'type' => 'integer', 'min' => 1, 'max' => 168, 'label' => 'ปลดเงินอัตโนมัติหลังวางของ (ถ้าไม่ร้องเรียน)', 'unit' => 'ชั่วโมง'],
         'handover_buyer_confirmed_release_minutes' => ['key' => 'rider.handover_buyer_confirmed_release_minutes', 'type' => 'integer', 'min' => 5, 'max' => 1440, 'label' => 'ผู้ซื้อยืนยันรับของแล้วแต่ไรเดอร์ยืนยันไม่ได้ ปลดเงินอัตโนมัติหลัง', 'unit' => 'นาที'],
+        // สแกนรับของที่ร้าน (2026-12-17)
+        'pickup_scan_required' => ['key' => 'rider.pickup_scan_required', 'type' => 'boolean', 'label' => 'ไรเดอร์ต้องสแกน QR ที่ร้านเพื่อรับของ'],
         'lock_min_hearts' => ['key' => 'rider.lock_min_hearts', 'type' => 'integer', 'min' => 1, 'max' => 1000, 'label' => 'หัวใจขั้นต่ำที่ผู้ซื้อให้ไรเดอร์ก่อนล็อกเรียกได้', 'unit' => 'ดวง'],
         'lock_offer_seconds' => ['key' => 'rider.lock_offer_seconds', 'type' => 'integer', 'min' => 10, 'max' => 600, 'label' => 'ไรเดอร์ที่ถูกล็อกได้สิทธิ์รับก่อน', 'unit' => 'วินาที'],
         'nearby_radius_km' => ['key' => 'rider.nearby_radius_km', 'type' => 'float', 'min' => 0.5, 'max' => 20, 'label' => 'รัศมีแสดงไรเดอร์ใกล้ผู้ซื้อ', 'unit' => 'กม.'],
         'nearby_fuzz_m' => ['key' => 'rider.nearby_fuzz_m', 'type' => 'integer', 'min' => 0, 'max' => 2000, 'label' => 'เบลอตำแหน่งไรเดอร์บนแผนที่', 'unit' => 'เมตร'],
+        // ===== กติกาตัดเวลา (2026-10-13) =====
+        'no_rider_buyer_cancel_minutes' => ['key' => 'rider.no_rider_buyer_cancel_minutes', 'type' => 'integer', 'min' => 5, 'max' => 720, 'label' => 'หาไรเดอร์ไม่ได้ ผู้ซื้อยกเลิกรับเงินคืนเต็มได้หลัง', 'unit' => 'นาที'],
+        'no_rider_auto_cancel_minutes' => ['key' => 'rider.no_rider_auto_cancel_minutes', 'type' => 'integer', 'min' => 10, 'max' => 1440, 'label' => 'หาไรเดอร์ไม่ได้ ระบบยกเลิกและคืนเงินอัตโนมัติหลัง', 'unit' => 'นาที'],
+        'gps_lost_release_minutes' => ['key' => 'rider.gps_lost_release_minutes', 'type' => 'integer', 'min' => 3, 'max' => 120, 'label' => 'GPS ไรเดอร์หายเกินเวลานี้ (ก่อนรับของ = คืนงาน / หลังรับของ = แจ้งเตือน)', 'unit' => 'นาที'],
+        // ===== ขนาดของ + โบนัสร้าน (2026-12-16) =====
+        'max_order_bonus' => ['key' => 'rider.max_order_bonus', 'type' => 'float', 'min' => 100, 'max' => 2000, 'label' => 'โบนัสไรเดอร์สูงสุดต่อออเดอร์ (ร้านตั้งเอง)', 'unit' => 'บาท'],
+        'size_bonus_hint_medium' => ['key' => 'rider.size_bonus_hint_medium', 'type' => 'float', 'min' => 0, 'max' => 500, 'label' => 'โบนัสที่แนะนำ — ของขนาดกลาง', 'unit' => 'บาท'],
+        'size_bonus_hint_large' => ['key' => 'rider.size_bonus_hint_large', 'type' => 'float', 'min' => 0, 'max' => 1000, 'label' => 'โบนัสที่แนะนำ — ของชิ้นใหญ่/หนัก', 'unit' => 'บาท'],
+        'boost_nudge_minutes' => ['key' => 'rider.boost_nudge_minutes', 'type' => 'integer', 'min' => 0, 'max' => 120, 'label' => 'ยังไม่มีคนรับเกินเวลานี้ แจ้งร้านให้เพิ่มโบนัส (0 = ไม่แจ้ง)', 'unit' => 'นาที'],
+        // ===== น้ำหนักของ (2026-12-20) =====
+        'weight_free_kg' => ['key' => 'rider.weight_free_kg', 'type' => 'float', 'min' => 0, 'max' => 50, 'label' => 'น้ำหนักที่ไม่คิดค่าของหนัก', 'unit' => 'กก.'],
+        'weight_fee_per_kg' => ['key' => 'rider.weight_fee_per_kg', 'type' => 'float', 'min' => 0, 'max' => 500, 'label' => 'ค่าของหนักต่อกิโลที่เกิน', 'unit' => 'บาท/กก.'],
+        'weight_max_kg' => ['key' => 'rider.weight_max_kg', 'type' => 'float', 'min' => 1, 'max' => 500, 'label' => 'น้ำหนักสูงสุดที่มอเตอร์ไซค์รับได้', 'unit' => 'กก.'],
+        // ===== ฝากซื้อจากสาขาแบรนด์ (2026-12-22) =====
+        'errand_enabled' => ['key' => 'rider.errand_enabled', 'type' => 'boolean', 'label' => 'เปิดให้ฝากไรเดอร์ซื้อจากสาขาแบรนด์'],
+        'errand_min_fee' => ['key' => 'rider.errand_min_fee', 'type' => 'float', 'min' => 0, 'max' => 1000, 'label' => 'ค่าส่งขั้นต่ำของงานฝากซื้อ', 'unit' => 'บาท'],
+        'errand_detour_free_km' => ['key' => 'rider.errand_detour_free_km', 'type' => 'float', 'min' => 0, 'max' => 50, 'label' => 'อ้อมไปร้านฟรี', 'unit' => 'กม.'],
+        'errand_detour_per_km' => ['key' => 'rider.errand_detour_per_km', 'type' => 'float', 'min' => 0, 'max' => 200, 'label' => 'ค่าอ้อมส่วนที่เกิน', 'unit' => 'บาท/กม.'],
+        'errand_max_budget' => ['key' => 'rider.errand_max_budget', 'type' => 'float', 'min' => 1, 'max' => 50000, 'label' => 'งบค่าสินค้าสูงสุดต่อครั้ง', 'unit' => 'บาท'],
+        'errand_max_km' => ['key' => 'rider.errand_max_km', 'type' => 'float', 'min' => 1, 'max' => 200, 'label' => 'ฝากซื้อได้ไกลสุด', 'unit' => 'กม.'],
+        'errand_far_min_tip' => ['key' => 'rider.errand_far_min_tip', 'type' => 'float', 'min' => 0, 'max' => 1000, 'label' => 'ทิปขั้นต่ำเมื่อเกินระยะปกติ', 'unit' => 'บาท'],
+        'errand_approve_minutes' => ['key' => 'rider.errand_approve_minutes', 'type' => 'integer', 'min' => 1, 'max' => 120, 'label' => 'รอลูกค้ายืนยันราคาไม่เกิน', 'unit' => 'นาที'],
+        'errand_cancel_percent' => ['key' => 'rider.errand_cancel_percent', 'type' => 'float', 'min' => 0, 'max' => 100, 'label' => 'ค่าเสียเวลาไรเดอร์เมื่อยกเลิก', 'unit' => '%'],
     ];
 
     public function __construct(
@@ -179,6 +211,7 @@ class RiderController extends Controller
             'documentsByRider' => $documentsByRider,
             'pageTitle' => 'ไรเดอร์รอตรวจสอบ',
             'pendingCount' => Rider::where('status', 'pending')->count(),
+            'waitingCount' => Rider::where('status', 'pending')->where('created_at', '<=', now()->subDays(2))->count(),
         ]);
     }
 
@@ -194,7 +227,13 @@ class RiderController extends Controller
             'completed' => $rider->jobs()->where('status', 'completed')->count(),
             'cancelled' => $rider->jobs()->where('status', 'cancelled')->count(),
             'failed' => $rider->jobs()->where('status', 'failed')->count(),
-            'earnings' => round((float) $rider->jobs()->where('status', 'completed')->sum('rider_earnings'), 2),
+            // รวมโบนัสร้านให้ตรงกับยอดรายได้สะสมของไรเดอร์ (total_earnings)
+            'earnings' => round(
+                (float) $rider->jobs()->where('status', 'completed')->sum('rider_earnings')
+                + (float) $rider->jobs()->where('status', 'completed')->sum('shop_bonus')
+                + (float) $rider->jobs()->where('status', 'completed')->sum('carry_fee'),
+                2
+            ),
         ];
 
         $recentJobs = $rider->jobs()
@@ -210,6 +249,7 @@ class RiderController extends Controller
         }
 
         $missing = $this->accounts->missingDocuments($rider);
+        $approvalBlockers = in_array($rider->status, ['pending', 'rejected', 'inactive'], true) ? $this->accounts->approvalBlockers($rider) : [];
 
         return view('admin.riders.show', [
             'rider' => $rider,
@@ -219,12 +259,18 @@ class RiderController extends Controller
             'documents' => $this->accounts->documentList($rider, fn (Rider $r, string $t) => route('admin.riders.document', [$r, $t])),
             'missingDocuments' => $missing,
             'missingDocumentLabels' => $this->accounts->documentLabels($missing),
-            'canApprove' => in_array($rider->status, ['pending', 'rejected', 'inactive'], true) && $missing === [],
+            'canApprove' => in_array($rider->status, ['pending', 'rejected', 'inactive'], true) && $missing === [] && $approvalBlockers === [],
+            'approvalBlockers' => $approvalBlockers,
             'documentsChangedAt' => $this->accounts->documentsChangedAt($rider),
             'activeJob' => $rider->activeJob(),
             'walletBalance' => $rider->walletBalance(),
             'lastLocation' => $this->locationPayload($rider),
             'riderData' => $this->accounts->statusPayload($rider, fn (Rider $r, string $t) => route('admin.riders.document', [$r, $t])),
+            // 🛡️ เงินประกัน: ประวัติที่แอดมินบันทึก + คืนได้ไหม + ยอด COD ที่ไรเดอร์ยังต้องนำส่ง
+            'depositRecords' => app(RiderDepositService::class)->records($rider),
+            'depositRefundBlock' => app(RiderDepositService::class)->refundBlockReason($rider),
+            'depositCollected' => app(RiderDepositService::class)->collectedFor($rider),
+            'codOwed' => RiderJob::codReserveForUser((int) $rider->user_id),
             'pageTitle' => 'รายละเอียดไรเดอร์: '.$rider->full_name,
         ]);
     }
@@ -253,8 +299,12 @@ class RiderController extends Controller
     public function approve(Request $request, Rider $rider): JsonResponse|RedirectResponse
     {
         if ($rider->status === 'approved') {
-            // อนุมัติซ้ำ = ถือว่าตรวจเอกสารที่เปลี่ยนแล้ว
-            $rider->forceFill(['documents_changed_at' => null])->save();
+            // อนุมัติซ้ำ = ถือว่าตรวจเอกสารที่เปลี่ยนแล้ว — เฉพาะเมื่อเอกสารที่บังคับยังครบ
+            // (เดิมล้างธง "เอกสารเปลี่ยน" ทุกกรณี ไรเดอร์ที่ลบ/เปลี่ยนเอกสารจนไม่ครบจึงหลุดจากคิวตรวจ
+            //  ทั้งที่ปุ่ม "ตรวจเอกสารแล้ว" (markDocumentsReviewed) ไม่ยอมให้ผ่าน)
+            if ($this->accounts->missingDocuments($rider) === []) {
+                $rider->forceFill(['documents_changed_at' => null])->save();
+            }
 
             return $this->respond($request, true, 'ไรเดอร์คนนี้อนุมัติอยู่แล้ว');
         }
@@ -272,6 +322,19 @@ class RiderController extends Controller
                 422,
                 'DOCUMENTS_INCOMPLETE',
                 ['missing' => $missing]
+            );
+        }
+
+        // 🛵 (2026-12-19 ข้อ 9) ต้องผ่าน eKYC + ยินยอม PDPA ก่อนอนุมัติ
+        $blockers = $this->accounts->approvalBlockers($rider);
+        if ($blockers !== []) {
+            return $this->respond(
+                $request,
+                false,
+                'อนุมัติไม่ได้: '.implode(' · ', $blockers),
+                422,
+                (string) array_key_first($blockers),
+                ['blockers' => array_keys($blockers)]
             );
         }
 
@@ -375,6 +438,98 @@ class RiderController extends Controller
         $reason = trim((string) $request->input('reason', '')) ?: 'ระงับโดยแอดมิน';
 
         return $this->suspendRider($request, $rider, $reason);
+    }
+
+    /**
+     * 🛡️ บันทึกเงินประกันที่ไรเดอร์จ่ายเป็นก้อนนอกระบบ (admin.riders.deposit.record)
+     * ไม่ขยับเงินในกระเป๋า — แค่บวกยอดเงินประกันสะสม
+     */
+    public function recordDeposit(Request $request, Rider $rider): JsonResponse|RedirectResponse
+    {
+        $validator = Validator::make($request->all(), [
+            'amount' => ['required', 'numeric', 'min:1', 'max:1000000'],
+            'method' => ['required', Rule::in(['cash', 'transfer'])],
+            'reference' => ['nullable', 'string', 'max:100'],
+            'note' => ['nullable', 'string', 'max:500'],
+        ], [
+            'amount.required' => 'กรุณาใส่ยอดเงินที่รับ',
+            'amount.min' => 'ยอดเงินต้องตั้งแต่ ฿1 ขึ้นไป',
+            'method.required' => 'เลือกช่องทางที่รับเงิน',
+            'method.in' => 'เลือกช่องทางที่รับเงิน (เงินสด หรือ โอน)',
+        ]);
+
+        if ($validator->fails()) {
+            return $this->respond($request, false, $validator->errors()->first(), 422, 'VALIDATION_ERROR');
+        }
+
+        try {
+            $record = app(RiderDepositService::class)->recordLumpSum(
+                $rider,
+                (float) $request->input('amount'),
+                (string) $request->input('method'),
+                $request->input('reference'),
+                $request->input('note'),
+                Auth::id(),
+            );
+        } catch (\Throwable $e) {
+            return $this->failure($request, 'record_deposit', $e, $rider);
+        }
+
+        return $this->respond(
+            $request,
+            true,
+            'บันทึกเงินประกัน ฿'.number_format((float) $record->amount, 2).' แล้ว · ยอดสะสม ฿'.number_format((float) $record->collected_after, 2),
+            200,
+            null,
+            ['record_id' => $record->id, 'collected' => (float) $record->collected_after, 'status' => $rider->fresh()->deposit_status]
+        );
+    }
+
+    /**
+     * 🛡️ คืนเงินประกันตอนไรเดอร์เลิก (admin.riders.deposit.refund)
+     * ยอดคืนแอดมินใส่เอง (ไม่เกินยอดที่วางไว้ · คืนไม่เต็มต้องใส่เหตุผล)
+     */
+    public function refundDeposit(Request $request, Rider $rider): JsonResponse|RedirectResponse
+    {
+        $validator = Validator::make($request->all(), [
+            'amount' => ['required', 'numeric', 'min:0.01', 'max:1000000'],
+            'method' => ['required', Rule::in(['wallet', 'cash', 'transfer'])],
+            'reference' => ['nullable', 'string', 'max:100'],
+            'note' => ['nullable', 'string', 'max:500'],
+        ], [
+            'amount.required' => 'กรุณาใส่ยอดที่คืน',
+            'amount.min' => 'ยอดคืนต้องมากกว่า 0',
+            'method.required' => 'เลือกช่องทางคืนเงิน',
+            'method.in' => 'เลือกช่องทางคืนเงิน (เข้ากระเป๋า / เงินสด / โอน)',
+        ]);
+
+        if ($validator->fails()) {
+            return $this->respond($request, false, $validator->errors()->first(), 422, 'VALIDATION_ERROR');
+        }
+
+        try {
+            $record = app(RiderDepositService::class)->refund(
+                $rider,
+                (float) $request->input('amount'),
+                (string) $request->input('method'),
+                $request->input('reference'),
+                $request->input('note'),
+                Auth::id(),
+            );
+        } catch (\Throwable $e) {
+            return $this->failure($request, 'refund_deposit', $e, $rider);
+        }
+
+        $message = 'คืนเงินประกัน ฿'.number_format((float) $record->amount, 2).' แล้ว ('.$record->method_text.')';
+        if ((float) $record->withheld > 0) {
+            $message .= ' · ไม่คืน ฿'.number_format((float) $record->withheld, 2);
+        }
+
+        return $this->respond($request, true, $message, 200, null, [
+            'record_id' => $record->id,
+            'withheld' => (float) $record->withheld,
+            'status' => 'refunded',
+        ]);
     }
 
     /**
@@ -807,8 +962,32 @@ class RiderController extends Controller
                 $v->errors()->add('settings.max_offer_radius_km', 'รัศมีกระจายงานสูงสุดต้องไม่น้อยกว่ารัศมีรอบแรก');
             }
 
+            if ((float) $value('weight_max_kg') < (float) $value('weight_free_kg')) {
+                $v->errors()->add('settings.weight_max_kg', 'น้ำหนักสูงสุดต้องไม่น้อยกว่าน้ำหนักที่ไม่คิดค่าของหนัก');
+            }
+
             if ((float) $value('min_fee') > 0 && (float) $value('base_fee') > (float) $value('min_fee') * 10) {
                 $v->errors()->add('settings.base_fee', 'ค่าส่งเริ่มต้นสูงผิดปกติเมื่อเทียบกับค่าส่งขั้นต่ำ กรุณาตรวจสอบ');
+            }
+
+            // ผ่อนเงินประกัน: เปิดใช้ต้องมียอดรวม · ขั้นสูงต่อบิล (ถ้าตั้ง) ต้องไม่ต่ำกว่าขั้นต่ำ และขั้นต่ำต้องไม่เกินยอดรวม
+            $depositMin = (float) $value('deposit_min_per_bill');
+            $depositMax = (float) $value('deposit_max_per_bill');
+            if ($depositMax > 0 && $depositMax < $depositMin) {
+                $v->errors()->add('settings.deposit_max_per_bill', 'ยอดหักต่อบิลสูงสุดต้องไม่น้อยกว่ายอดขั้นต่ำ');
+            }
+            if (filter_var($value('deposit_installment_enabled'), FILTER_VALIDATE_BOOLEAN)) {
+                $depositTarget = (float) $value('deposit_target_amount');
+                if ($depositTarget <= 0) {
+                    $v->errors()->add('settings.deposit_target_amount', 'เปิดผ่อนเงินประกันต้องตั้งยอดเงินประกันทั้งหมดมากกว่า 0');
+                } elseif ($depositMin > $depositTarget) {
+                    $v->errors()->add('settings.deposit_min_per_bill', 'ยอดหักต่อบิลขั้นต่ำต้องไม่เกินยอดเงินประกันทั้งหมด');
+                }
+            }
+
+            // ระบบยกเลิกเองต้องช้ากว่าเวลาที่ผู้ซื้อเริ่มยกเลิกได้ (ไม่งั้นผู้ซื้อไม่มีโอกาสตัดสินใจเอง)
+            if ((int) $value('no_rider_auto_cancel_minutes') <= (int) $value('no_rider_buyer_cancel_minutes')) {
+                $v->errors()->add('settings.no_rider_auto_cancel_minutes', 'เวลาที่ระบบยกเลิกอัตโนมัติต้องมากกว่าเวลาที่ผู้ซื้อเริ่มยกเลิกเองได้');
             }
         });
 
@@ -998,7 +1177,7 @@ class RiderController extends Controller
     }
 
     /**
-     * พิกัดเงียบเกิน gps_lost_timeout_seconds ของตลาดสด (ค่าเริ่มต้น 120 วินาที)
+     * พิกัดเงียบเกิน gps_lost_timeout_seconds ของตลาดไทยพร้อม (ค่าเริ่มต้น 120 วินาที)
      */
     private function isStale(Rider $rider): bool
     {

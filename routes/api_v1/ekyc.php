@@ -7,7 +7,7 @@
  * ชื่อ route ขึ้นต้นด้วย api.v1.ekyc.
  *
  * throttle ทุกเส้นมี prefix ของตัวเอง (ไม่ใช้ตัวนับร่วมกับเส้นอื่น)
- * ด่าน `ekyc.verified` (ต้องยืนยันก่อนสั่งซื้อ/รับงาน/สมัครร้าน) ติดที่เส้นเหล่านั้นใน routes/api.php
+ * ด่าน `ekyc.verified` (ต้องยืนยันก่อนสมัคร/เปิดรับงานไรเดอร์ สมัครร้านออนไลน์ สมัครผู้ให้บริการ) ติดที่เส้นเหล่านั้นใน routes/api.php
  */
 
 use App\Http\Controllers\Api\V1\EkycApiController;
@@ -35,4 +35,9 @@ Route::prefix('ekyc')->name('api.v1.ekyc.')->controller(EkycApiController::class
     Route::post('/sessions/{id}/face', 'face')
         ->middleware('throttle:6,1,api-ekyc-face')
         ->name('sessions.face');
+
+    // AI ให้ถ่ายใหม่ → ผู้ใช้ขอให้เจ้าหน้าที่ตรวจแทน (ใช้รูปบัตร + ใบหน้ารอบล่าสุด ไม่อัปโหลดใหม่)
+    Route::post('/request-review', 'requestReview')
+        ->middleware('throttle:6,1,api-ekyc-request-review')
+        ->name('request-review');
 });

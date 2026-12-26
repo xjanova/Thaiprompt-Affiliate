@@ -21,7 +21,7 @@ use Illuminate\Support\Facades\Validator;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
- * 💸 คืนเงิน (แอปผู้ซื้อ/ร้าน) — ตลาดสด + ร้านค้า
+ * 💸 คืนเงิน (แอปผู้ซื้อ/ร้าน) — ตลาดไทยพร้อม + ร้านค้า
  *
  * ผู้ซื้อ:
  *  - POST /api/v1/refunds/requests            ยื่นคำขอคืนเงิน (multipart: channel, order_id, reason, photo?, lines[]?, amount?)
@@ -32,7 +32,7 @@ use Symfony\Component\HttpFoundation\Response;
  *  - POST /api/v1/seller/refunds/requests/{id}/approve    อนุมัติ (ปล่อยเงินแล้ว = ส่งต่อแอดมิน)
  *  - POST /api/v1/seller/refunds/requests/{id}/reject     ไม่อนุมัติ {note}
  *  - GET  /api/v1/seller/refunds/{channel}/{orderId}      รายการที่คืนได้
- *  - POST /api/v1/seller/refunds/{channel}/{orderId}      คืนเงินเอง {lines[], all_remaining?, extra_amount?, reason, idempotency_key}
+ *  - POST /api/v1/seller/refunds/{channel}/{orderId}      คืนเงินเอง {lines[], all_remaining?, extra_amount?, restock?, reason, idempotency_key}
  *    → หลังปล่อยเงิน (นอกหน้าต่างเวลา) = สร้างคำขอให้แอดมินอนุมัติ ตอบ 202 {escalated: true}
  *
  * ตอบ { success, message, data } · ผิดพลาด { success: false, message, code } (ข้อความไทย ไม่ส่งข้อความ exception ดิบ)
@@ -186,6 +186,7 @@ class OrderRefundApiController extends Controller
                 'lines' => $data['lines'] ?? null,
                 'extra_amount' => $data['extra_amount'] ?? null,
                 'all_remaining' => $data['all_remaining'] ?? null,
+                'restock' => $data['restock'] ?? null,
                 'note' => $data['note'] ?? null,
             ], fn ($v) => $v !== null));
 
@@ -291,6 +292,7 @@ class OrderRefundApiController extends Controller
             'lines.*.quantity' => 'required|integer|min:1|max:9999',
             'all_remaining' => 'nullable|boolean',
             'extra_amount' => 'nullable|numeric|min:0',
+            'restock' => 'nullable|boolean',
             'reason' => ($requireReason ? 'required' : 'nullable').'|string|min:3|max:500',
             'note' => 'nullable|string|max:1000',
             'idempotency_key' => 'nullable|string|max:100|regex:/^[A-Za-z0-9_\-:.]+$/',

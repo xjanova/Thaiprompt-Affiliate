@@ -12,7 +12,7 @@ use App\Support\TaladsodWebUi;
 use Illuminate\Support\Facades\Log;
 
 /**
- * รายได้ร้านตลาดสด (ฝั่งผู้ขาย) — ที่เดียวที่คำนวณตัวเลขรายได้
+ * รายได้ร้านตลาดไทยพร้อม (ฝั่งผู้ขาย) — ที่เดียวที่คำนวณตัวเลขรายได้
  *
  * ใช้ร่วมกันระหว่างหน้าเว็บ /taladsod/seller/earnings และ API แอป GET /fresh-market/seller/earnings
  * → ตัวเลขสองฝั่งตรงกันเสมอ (อ่านอย่างเดียว ไม่แตะเงิน)
@@ -128,13 +128,8 @@ class FreshMarketSellerEarningsService
             'cod_to_collect' => round((float) ($pendingRow->cod_to_collect ?? 0), 2),
         ];
 
-        $gpFree = $this->gpPromoActive();
-        $gpFreeUntil = null;
-        try {
-            $gpFreeUntil = $gpFree ? app(PricingEngine::class)->gpPromoEndsAt() : null;
-        } catch (\Throwable $e) {
-            $gpFreeUntil = null;
-        }
+        // สถานะค่า GP ของร้านนี้เอง (เดือนฟรีของร้านใหม่นับแยกทีละร้าน)
+        $gp = $this->gpState($seller);
 
         // เงินเข้ากระเป๋า = กระเป๋าของเจ้าของร้าน (ไม่ใช่ผู้ใช้ที่ล็อกอิน — แต่ทุกทางเข้าเป็นเจ้าของร้านเองอยู่แล้ว)
         $ownerId = (int) $seller->user_id;
@@ -160,10 +155,11 @@ class FreshMarketSellerEarningsService
             'pending' => $pending,
             'refunds' => $refunds,
             'gp_debt' => $seller->outstandingGpDebt(),
-            'gp_rate' => $this->currentGpRate($seller),
-            'gp_free' => $gpFree,
-            'gp_free_until' => $gpFreeUntil,
-            'wallet_balance' => round((float) (Wallet::where('user_id', $ownerId)->value('balance') ?? 0), 2),
+            'gp_rate' => $gp['rate'],
+            'gp_free' => $gp['free'],
+            'gp_free_until' => $gp['free_until'],
+            'gp' => $gp,
+            'wallet_balance' => round((float) (Wallet::market()->where('user_id', $ownerId)->value('balance') ?? 0), 2),
             'payouts' => WalletTransaction::where('user_id', $ownerId)
                 ->where('reference_type', FreshMarketService::REF_PAYOUT)
                 ->latest('id')
@@ -178,19 +174,17 @@ class FreshMarketSellerEarningsService
     }
 
     /**
-     * โปรฯ "GP ฟรีช่วงเปิดตัว" ยังมีผลอยู่หรือไม่ (อ่านไม่ได้ = ถือว่าไม่มีโปรฯ)
+     * สถานะค่า GP ของร้านนี้: อัตราตอนนี้ ฟรีถึงเมื่อไร หลังจากนั้นเท่าไร (หน้าร้านและ API ใช้ชุดเดียวกัน)
+     *
+     * @return array<string, mixed> PricingEngine::gpStateForFreshSeller
      */
-    public function gpPromoActive(): bool
+    public function gpState(FreshMarketSeller $seller): array
     {
-        try {
-            return app(PricingEngine::class)->gpPromoActive();
-        } catch (\Throwable $e) {
-            return false;
-        }
+        return app(PricingEngine::class)->gpStateForFreshSeller($seller);
     }
 
     /**
-     * อัตรา GP ตลาดสดที่ร้านนี้โดนหักตอนนี้ (%) — อ่านไม่ได้ = 0
+     * อัตรา GP ตลาดไทยพร้อมของร้านนี้ตอนนี้ (%) — อ่านไม่ได้ = 0
      */
     public function currentGpRate(FreshMarketSeller $seller): float
     {

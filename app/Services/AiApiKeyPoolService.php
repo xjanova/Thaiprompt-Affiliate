@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\AiApiKey;
 use App\Models\AiApiKeySetting;
+use App\Models\AiApiKeyUsageLog;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 
@@ -127,7 +128,8 @@ class AiApiKeyPoolService
         // 🆕 (2026-05-07) ถ้าระบุ $purpose แต่ไม่เจอ key → fallback หา key ใดๆ ที่ available
         //   เหตุผล: ระบบต้องไม่หยุดถ้า admin ลืมตั้ง purpose key
         //   แต่ log warning เพื่อให้ admin รู้ว่าควรเพิ่ม dedicated key
-        if (! $key && $purpose !== null) {
+        //   🎙️ (2026-12-26) ยกเว้น tts — คีย์แชทสร้างเสียงไม่ได้ (STRICT ตาม scopeForPurpose)
+        if (! $key && $purpose !== null && $purpose !== 'tts') {
             Log::warning('AI API Key Pool: ไม่มี key ตรง purpose → fallback ใช้ key ทั่วไป', [
                 'provider' => $provider,
                 'purpose' => $purpose,
@@ -242,7 +244,7 @@ class AiApiKeyPoolService
      */
     protected function baseQuery(string $provider, ?string $purpose = null)
     {
-        $query = AiApiKey::forProvider($provider)->available();
+        $query = AiApiKey::forProvider($provider)->available()->withinTokenLimits();
         if ($purpose !== null) {
             $query->forPurpose($purpose);
         }
@@ -300,8 +302,11 @@ class AiApiKeyPoolService
      */
     protected function getPriorityKey(string $provider, ?string $purpose = null): ?AiApiKey
     {
+        // 🩹 (2026-12-26) priority เท่ากัน = สลับตัวที่พักนานสุด (เดิมได้ตัวเดิมตลอด เหมือนโหมด failover ทุกอย่าง)
         $key = $this->baseQuery($provider, $purpose)
             ->orderByDesc('priority')
+            ->orderBy('last_used_at')
+            ->orderBy('id')
             ->first();
 
         if ($key) {
@@ -335,6 +340,7 @@ class AiApiKeyPoolService
         // พยายามใช้ key ที่ priority สูงสุดก่อน
         $key = $this->baseQuery($provider, $purpose)
             ->orderByDesc('priority')
+            ->orderBy('id')
             ->first();
 
         if ($key) {
@@ -614,6 +620,10 @@ class AiApiKeyPoolService
                 $eligible = $tierKeys->filter(function ($key) use ($isChatFamily) {
                     $provider = $key->provider;
 
+                    if (! $key->withinTokenLimits()) {
+                        return false;
+                    }
+
                     if (Cache::has("pool:cooldown:{$provider}:{$key->id}")) {
                         return false;
                     }
@@ -848,6 +858,64 @@ class AiApiKeyPoolService
     }
 
     /**
+     * 🔁 (2026-12-26) คีย์ที่พร้อมใช้ของ provider "ทุกตัว" เรียงตามโหมดวน — ตัวแรกคือคิวถัดไป ที่เหลือคือตัวสำรอง
+     *
+     * ใช้กับงานที่ถ้าคีย์แรกถูกปฏิเสธต้องสลับไปตัวถัดไปในคำขอเดียวกัน (เสียงพากย์ ElevenLabs)
+     * ไม่ขยับคิวเอง — เรียก beginUse() เมื่อหยิบคีย์ไปใช้จริง จึงเรียกดูคิวจากหน้าแอดมินได้
+     *
+     * priority = ตาม priority, ถ้าเท่ากันสลับตัวที่พักนานสุด · failover = ยึดตัวหลักตัวเดิมจนกว่าจะใช้ไม่ได้
+     *
+     * @return \Illuminate\Support\Collection<int, AiApiKey>
+     */
+    public function orderedKeys(string $provider, string $purpose): \Illuminate\Support\Collection
+    {
+        $keys = $this->baseQuery($provider, $purpose)->orderBy('id')->get();
+        // คีย์ที่ยิงถี่ครบโควต้าต่อนาทีพักก่อน — ครบทุกตัวก็ยังใช้ (ค่ายจะตอบ 429 เองถ้าเกินจริง)
+        $calm = $keys->filter(fn (AiApiKey $k) => $k->getEffectiveRpmLimit() <= 0
+            || $this->getKeyRpm($provider, $k->id) < $k->getEffectiveRpmLimit());
+        $keys = ($calm->isEmpty() ? $keys : $calm)->values();
+
+        $rested = fn (AiApiKey $k) => $k->last_used_at?->getTimestamp() ?? 0;
+        $usedToday = fn (AiApiKey $k) => $k->tokens_reset_date?->isToday() ? $k->tokens_used_today : 0;
+
+        $ordered = match (AiApiKeySetting::forProvider($provider)->rotation_mode) {
+            'least_used' => $keys->sortBy([fn ($a, $b) => [$usedToday($a), $rested($a), $a->id] <=> [$usedToday($b), $rested($b), $b->id]]),
+            'priority' => $keys->sortBy([fn ($a, $b) => [-$a->priority, $rested($a), $a->id] <=> [-$b->priority, $rested($b), $b->id]]),
+            'failover' => $keys->sortBy([fn ($a, $b) => [-$a->priority, $a->id] <=> [-$b->priority, $b->id]]),
+            'random' => $keys->shuffle(),
+            'smart' => $keys->sortBy([fn ($a, $b) => [$this->getKeyLoadScore($provider, $a), $rested($a), $a->id]
+                <=> [$this->getKeyLoadScore($provider, $b), $rested($b), $b->id]]),
+            default => $this->rotateAfter($keys, (int) Cache::get($this->rotationPointer($provider, $purpose), 0)),
+        };
+
+        return $ordered->values();
+    }
+
+    /** หยิบคีย์จาก orderedKeys() ไปใช้ — ขยับคิว + นับภาระ · จบงานเรียก releaseKey() เสมอ */
+    public function beginUse(AiApiKey $key, string $purpose): void
+    {
+        Cache::put($this->rotationPointer($key->provider, $purpose), $key->id, now()->addDays(7));
+        $this->incrementKeyRpm($key->provider, $key->id);
+
+        $inflightKey = self::INFLIGHT_PREFIX."{$key->provider}:{$key->id}";
+        Cache::add($inflightKey, 0, 120);
+        Cache::increment($inflightKey);
+    }
+
+    /** วนต่อจากคีย์ที่ใช้ล่าสุด (จำ id ไม่ใช่ลำดับ — เพิ่ม/พักคีย์ระหว่างทางแล้วคิวไม่กระโดด) */
+    private function rotateAfter(\Illuminate\Support\Collection $keys, int $lastId): \Illuminate\Support\Collection
+    {
+        [$next, $done] = $keys->partition(fn (AiApiKey $k) => $k->id > $lastId);
+
+        return $next->concat($done);
+    }
+
+    private function rotationPointer(string $provider, string $purpose): string
+    {
+        return self::CACHE_PREFIX."rr_last_{$provider}_{$purpose}";
+    }
+
+    /**
      * คืน key กลับ pool (ลด in-flight + บันทึก rpm)
      *
      * เรียกเมื่อ AI call เสร็จ (สำเร็จหรือล้มเหลว) — ควรอยู่ใน finally block
@@ -952,7 +1020,7 @@ class AiApiKeyPoolService
      *   "Rate limit reached for model `llama-3.3-70b-versatile`
      *    in organization `org_01khzabedsegztw5mffmz4y` ..."
      *
-     * @return string|null  org_id (เช่น "org_01khzabedsegztw5mffmz4y") หรือ null ถ้าไม่พบ
+     * @return string|null org_id (เช่น "org_01khzabedsegztw5mffmz4y") หรือ null ถ้าไม่พบ
      */
     public function extractGroqOrgId(string $errorMessage): ?string
     {
@@ -1208,13 +1276,28 @@ class AiApiKeyPoolService
             // เฉพาะ provider ที่มี keys
             if ($providerStats['total_keys'] > 0) {
                 $stats[$provider] = array_merge(
-                    ['name' => $name],
+                    ['name' => $name, 'credits' => $this->knownCredits($provider)],
                     $providerStats
                 );
             }
         }
 
         return $stats;
+    }
+
+    /** 💳 ยอดคงเหลือที่เช็คล่าสุดของแต่ละคีย์ (เฉพาะคีย์ที่รู้ยอด) @return array<int, array{name: string, text: string, tone: string}> */
+    protected function knownCredits(string $provider): array
+    {
+        if (! ApiKeyCreditService::supports($provider)) {
+            return [];
+        }
+
+        return AiApiKey::forProvider($provider)->orderByDesc('priority')->orderBy('id')->get()
+            ->map(fn (AiApiKey $k) => ['name' => $k->name] + ApiKeyCreditService::present($k))
+            ->filter(fn (array $c) => $c['text'] !== null)
+            ->map(fn (array $c) => \Illuminate\Support\Arr::only($c, ['name', 'text', 'tone']))
+            ->values()
+            ->all();
     }
 
     /**
@@ -1227,7 +1310,9 @@ class AiApiKeyPoolService
             ->orderBy('id')
             ->get();
 
-        return $keys->map(function ($key) use ($provider) {
+        $monthCosts = $this->getMonthCostsByKey($keys);
+
+        return $keys->map(function ($key) use ($provider, $monthCosts) {
             return [
                 'id' => $key->id,
                 'name' => $key->name,
@@ -1267,8 +1352,59 @@ class AiApiKeyPoolService
                 'rpm' => $this->getKeyRpm($provider, $key->id),
                 'load_score' => $this->getKeyLoadScore($provider, $key),
                 'rate_limit_per_minute' => $key->rate_limit_per_minute,
+                // 💰 (2026-10-30) ราคาโมเดล + ค่าใช้จ่ายเดือนนี้ (ประมาณจาก usage logs)
+                'pricing' => $key->pricing,
+                'cost_month_usd' => $monthCosts[$key->id]['usd'] ?? 0.0,
+                'cost_month_partial' => $monthCosts[$key->id]['partial'] ?? false,
+                'is_tested' => $key->last_test_passed_at !== null,
+                // 💳 (2026-12-26) เครดิตคงเหลือที่เช็คล่าสุด
+                'credit' => ApiKeyCreditService::present($key),
             ];
         })->toArray();
+    }
+
+    /**
+     * 💰 (2026-10-30) ค่าใช้จ่ายโดยประมาณเดือนนี้ต่อ key (USD) — คำนวณจาก input/output tokens ใน usage logs
+     *
+     * ใช้ model ที่บันทึกใน log (ถ้าว่าง → model ของ key) เพราะ key อาจเคยเปลี่ยน model กลางเดือน
+     * partial = true เมื่อมี token ของโมเดลที่ไม่รู้ราคา (ยอดจริงสูงกว่าที่แสดง)
+     *
+     * @param  \Illuminate\Support\Collection<int, AiApiKey>  $keys
+     * @return array<int, array{usd: float, partial: bool}>
+     */
+    protected function getMonthCostsByKey($keys): array
+    {
+        if ($keys->isEmpty()) {
+            return [];
+        }
+
+        $rows = AiApiKeyUsageLog::query()
+            ->selectRaw('ai_api_key_id, model, SUM(input_tokens) as input_tokens, SUM(output_tokens) as output_tokens')
+            ->whereIn('ai_api_key_id', $keys->pluck('id'))
+            ->where('created_at', '>=', now()->startOfMonth())
+            ->where('is_success', true)
+            ->groupBy('ai_api_key_id', 'model')
+            ->get();
+
+        $byId = $keys->keyBy('id');
+        $costs = [];
+        foreach ($rows as $row) {
+            $key = $byId->get($row->ai_api_key_id);
+            if (! $key) {
+                continue;
+            }
+            $usd = AiApiKey::estimateCostUsd(
+                (string) $key->provider,
+                $row->model ?: $key->resolveModel(),
+                (int) $row->input_tokens,
+                (int) $row->output_tokens
+            );
+            $costs[$key->id]['usd'] = ($costs[$key->id]['usd'] ?? 0.0) + ($usd ?? 0.0);
+            $costs[$key->id]['partial'] = ($costs[$key->id]['partial'] ?? false)
+                || ($usd === null && ((int) $row->input_tokens + (int) $row->output_tokens) > 0);
+        }
+
+        return $costs;
     }
 
     /**
@@ -1367,25 +1503,24 @@ class AiApiKeyPoolService
     }
 
     /**
-     * Reset counters ของทุก keys (สำหรับ daily/monthly reset)
+     * ล้างตัวนับ "วันนี้/เดือนนี้" ที่ค้างจากวันก่อน — ตั้งเวลาทุกชั่วโมงใน routes/console.php
+     *
+     * 🩹 (2026-12-26) เดิมมีเมธอดล้างแต่ไม่มีใครเรียก คีย์ที่ไม่ได้ใช้จึงค้างยอดเก่าไว้เป็นเดือน
+     *   (หน้าแอดมินโชว์ผิด และ Least Used หลบคีย์ที่จริงๆ ว่าง) · รันซ้ำกี่รอบก็ได้ผลเท่าเดิม
      */
-    public function resetDailyCounters(): int
+    public function resetStaleCounters(): int
     {
-        return AiApiKey::query()->update([
-            'tokens_used_today' => 0,
-            'requests_today' => 0,
-            'requests_minute' => 0,
-            'tokens_reset_date' => now()->toDateString(),
-        ]);
-    }
+        AiApiKey::query()
+            ->where('tokens_reset_date', '<', now()->startOfMonth()->toDateString())
+            ->update(['tokens_used_month' => 0]);
 
-    /**
-     * Reset monthly counters
-     */
-    public function resetMonthlyCounters(): int
-    {
-        return AiApiKey::query()->update([
-            'tokens_used_month' => 0,
-        ]);
+        return AiApiKey::query()
+            ->where('tokens_reset_date', '<', now()->toDateString())
+            ->update([
+                'tokens_used_today' => 0,
+                'requests_today' => 0,
+                'requests_minute' => 0,
+                'tokens_reset_date' => now()->toDateString(),
+            ]);
     }
 }

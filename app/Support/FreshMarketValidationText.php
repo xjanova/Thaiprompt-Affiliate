@@ -3,7 +3,7 @@
 namespace App\Support;
 
 /**
- * ข้อความ validation ภาษาไทยของฟอร์มตลาดสด (สมัครร้าน / ตั้งค่าร้าน / ลงขาย / แก้สินค้า)
+ * ข้อความ validation ภาษาไทยของฟอร์มตลาดไทยพร้อม (สมัครร้าน / ตั้งค่าร้าน / ลงขาย / แก้สินค้า)
  *
  * ใช้ร่วมกันระหว่างหน้าเว็บ (FreshMarket\HomeController) และ API แอป (Api\V1\FreshMarketApiController)
  * → ผู้ใช้เห็นข้อความเดียวกันทั้งสองช่องทาง (โปรเจกต์ไม่มี lang/th/validation.php จึงต้องส่งข้อความเอง)
@@ -30,6 +30,7 @@ class FreshMarketValidationText
             'exists' => 'กรุณาเลือก:attributeที่มีอยู่ในระบบ',
             'in' => ':attributeไม่ถูกต้อง',
             'image' => ':attributeต้องเป็นไฟล์รูปภาพ',
+            'mimes' => ':attributeต้องเป็นไฟล์ JPG, PNG หรือ WEBP เท่านั้น',
             'regex' => 'รูปแบบ:attributeไม่ถูกต้อง',
             'between' => [
                 'numeric' => ':attributeไม่ถูกต้อง',

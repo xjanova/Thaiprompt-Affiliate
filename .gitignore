@@ -44,6 +44,29 @@ database/database.sqlite
 # Logs
 storage/logs/*.log
 
+# 🔒 (2026-10-29) เอกสารยืนยันตัวตน (บัตรประชาชน/ใบหน้า) บน private disk — ห้ามเข้า git ทุกกรณี
+#   ต้อง ignore ด้วย ไม่งั้น deploy.sh STEP 4.1 `git stash push -u` กวาดไฟล์เข้า stash (= บัตรลูกค้าไปอยู่ใน .git)
+#   ไม่มี / ท้าย — บน prod ทั้ง 3 path เป็น symlink ออกนอก git tree (persist_private_storage_dir)
+storage/app/kyc-private
+storage/app/kyc-temp
+storage/app/ekyc
+# 🛵 (2026-10-29) เอกสารสมัครไรเดอร์ + รูปหลักฐานส่งมอบ — เหตุผลเดียวกัน (symlink ออกนอก git tree บน prod)
+storage/app/riders
+storage/app/rider_jobs
+# รูปโปรไฟล์ถ่ายสด (ProfilePhotoService) — persist ตั้งแต่ 2026-10-04 แต่ตกหล่นจากตรงนี้
+#   ⇒ stash -u กวาด symlink ไปทุก deploy (stash บน prod 44 ก้อนมี storage/app/profile-photos)
+storage/app/profile-photos
+# 📜 (2026-12-18) ลายเซ็น CEO สำหรับหนังสือแต่งตั้งผู้จัดการเขต — เหตุผลเดียวกัน
+storage/app/zone-appointments
+# 💼 (2026-12-22) รูปที่สมาชิกอัปโหลดเฉพาะบัตรแนะนำตัว + รูปพรีวิวลิงก์ — เหตุผลเดียวกัน
+storage/app/business-cards
+storage/app/marketing-library
+# 🧾 (2026-12-23) สลิปโอนเติมกระเป๋า / รูปงานฝากซื้อ / บัตรผู้ให้บริการ / ไฟล์แชทออเดอร์ — เหตุผลเดียวกัน
+storage/app/bank-transfer-slips
+storage/app/brand_errands
+storage/app/providers
+storage/app/order-chat
+
 # Uploaded files (ป้องกันไฟล์อัปโหลดถูก track ใน git)
 storage/app/public/*
 !storage/app/public/.gitkeep

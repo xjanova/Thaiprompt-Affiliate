@@ -21,7 +21,7 @@
     @include('seller.analytics.partials.nav')
 
     @if($rows->isNotEmpty())
-        <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:16px;">
+        <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:16px;" data-tour="shop.an-products.top">
             @foreach($top3 as $i => $p)
                 <div class="tp-card" style="display:flex; flex-direction:column; gap:8px; {{ $i === 0 ? 'background:linear-gradient(140deg, color-mix(in srgb, var(--accent1) 24%, var(--card-bg)), var(--card-bg) 70%);' : '' }}">
                     <div style="display:flex; justify-content:space-between; align-items:center;">
@@ -35,7 +35,7 @@
             @endforeach
         </div>
 
-        <div class="tp-card" style="padding:0; overflow:hidden;">
+        <div class="tp-card" style="padding:0; overflow:hidden;" data-tour="shop.an-products.table">
             <div class="tp-section-h" style="padding:16px 18px;">📊 ตารางอันดับทั้งหมด</div>
             <div style="overflow-x:auto;">
                 <table style="width:100%; border-collapse:collapse; min-width:680px;">

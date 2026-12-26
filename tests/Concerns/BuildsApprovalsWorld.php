@@ -7,6 +7,7 @@ use App\Models\MlmCommission;
 use App\Models\MlmMember;
 use App\Models\MlmPlan;
 use App\Models\Rider;
+use App\Models\ShopOrderCase;
 use App\Models\Ticket;
 use App\Models\User;
 use App\Models\VendorStore;
@@ -50,19 +51,27 @@ trait BuildsApprovalsWorld
     protected function makeRiderApplicant(array $attrs = [], bool $withDocuments = true): Rider
     {
         $user = User::factory()->create(['role' => 'user']);
+        // 🛵 (2026-12-19 ข้อ 9) อนุมัติได้ต้องผ่าน eKYC + ยินยอม PDPA — ผู้สมัครตัวอย่างผ่านทั้งสองอย่าง
+        $user->forceFill(['kyc_status' => 'approved', 'kyc_verified_at' => now()])->save();
+
+        // riders_id_card_number_active_unique: เลขบัตรซ้ำกันไม่ได้ → คนแรกใช้เลขตัวอย่าง คนถัดไปได้เลขจาก user id
+        $idCard = Rider::where('id_card_number', '1234567890121')->exists()
+            ? '12345'.str_pad((string) $user->id, 8, '0', STR_PAD_LEFT)
+            : '1234567890121';
 
         $rider = new Rider;
         $rider->forceFill(array_merge([
             'user_id' => $user->id,
             'full_name' => 'สมชาย ขยันส่ง',
             'phone' => '0898765432',
-            'id_card_number' => '1234567890121',
+            'id_card_number' => $idCard,
             'status' => 'pending',
             'availability' => 'offline',
             'rider_type' => 'delivery',
             'vehicle_type' => 'motorcycle',
             'vehicle_plate' => '1กข 1234',
             'province' => 'กรุงเทพมหานคร',
+            'pdpa_consent_at' => now(),
         ], $attrs))->save();
 
         if ($withDocuments) {
@@ -76,6 +85,26 @@ trait BuildsApprovalsWorld
         }
 
         return $rider->fresh();
+    }
+
+    /** เรื่องที่ร้านปฏิเสธออเดอร์ที่จ่ายเงินแล้ว (ค่าเริ่มต้น: รอแอดมินพิจารณา) */
+    protected function makeShopOrderCase(array $attrs = []): ShopOrderCase
+    {
+        $orderId = random_int(100000, 99999999);
+        $case = new ShopOrderCase;
+        $case->forceFill(array_merge([
+            'source_type' => ShopOrderCase::SOURCE_ORDER,
+            'source_id' => $orderId,
+            'order_no' => 'T'.$orderId,
+            'kind' => ShopOrderCase::KIND_DECLINED,
+            'reason_code' => 'out_of_stock',
+            'channel' => 'app',
+            'amount' => 200,
+            'status' => ShopOrderCase::STATUS_OPEN,
+            'opened_at' => now(),
+        ], $attrs))->save();
+
+        return $case->fresh();
     }
 
     /** ตั๋วซัพพอร์ตผ่าน TicketService (เส้นทางเดียวกับผู้ใช้เปิดตั๋วจากเว็บ) */

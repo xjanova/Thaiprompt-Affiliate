@@ -81,6 +81,7 @@ class ProcessCryptoWithdrawals extends Command
             $this->line("  Reviewing: {$stats['reviewing']}");
             $this->line("  Approved: {$stats['approved']}");
             $this->line("  Processing: {$stats['processing']}");
+            $this->line("  Needs send review: {$stats['send_review']}");
             $this->line("  Completed (24h): {$stats['completed_24h']}");
             $this->line("  Failed (24h): {$stats['failed_24h']}");
 

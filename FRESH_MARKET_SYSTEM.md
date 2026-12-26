@@ -1,4 +1,4 @@
-# ระบบตลาดสดไทยพร๊อม — Fresh Market System
+# ระบบตลาดไทยพร้อม — Fresh Market System
 
 > **Super Platform**: ซื้อ-ขาย-ส่ง-บริการ ในที่เดียว
 >
@@ -8,11 +8,11 @@
 
 ## ภาพรวมระบบ
 
-ตลาดสดไทยพร๊อมเป็น On-Demand Marketplace ที่รวม 4 บทบาทหลัก:
+ตลาดไทยพร้อมเป็น On-Demand Marketplace ที่รวม 4 บทบาทหลัก:
 
 | บทบาท | คำอธิบาย | การสมัคร |
 |--------|----------|----------|
-| **ผู้ซื้อ (Buyer)** | ซื้อของสดออนไลน์ สั่งซื้อผ่าน LINE | เพิ่มเพื่อน LINE OA ตลาดสด |
+| **ผู้ซื้อ (Buyer)** | ซื้อของสดออนไลน์ สั่งซื้อผ่าน LINE | เพิ่มเพื่อน LINE OA ตลาดไทยพร้อม |
 | **ผู้ขาย (Seller)** | เปิดร้านออนไลน์ ขายของผ่าน LINE | เพิ่มเพื่อน → OTP → ถ่ายรูปสินค้า |
 | **ไรเดอร์ (Rider)** | รับส่งของจากร้านค้าถึงผู้ซื้อ | เพิ่มเพื่อน → OTP → วางค่าประกัน |
 | **ช่างบริการ (Service)** | ให้บริการถึงบ้าน (ช่างประปา/ไฟฟ้า/แอร์/นวด/เสริมสวย) | เพิ่มเพื่อน → OTP → เลือกหมวดหมู่ |
@@ -24,7 +24,7 @@
 ```
                     ┌─────────────────┐
                     │   LINE OA       │
-                    │  (ตลาดสด)       │
+                    │  (ตลาดไทยพร้อม)       │
                     └────────┬────────┘
                              │ Webhook
                     ┌────────▼────────┐
@@ -61,7 +61,7 @@
 | id | bigint | Primary key |
 | user_id | bigint FK | เชื่อม users |
 | line_user_id | string | LINE User ID |
-| fresh_market_linked | boolean | เชื่อมกับตลาดสด |
+| fresh_market_linked | boolean | เชื่อมกับตลาดไทยพร้อม |
 | full_name | string | ชื่อ-นามสกุล |
 | phone | string | เบอร์โทร |
 | rider_type | enum | delivery/service/both |
@@ -127,7 +127,7 @@
 
 ## LINE OA Integration
 
-### ตลาดสด OA
+### ตลาดไทยพร้อม OA
 
 - **Webhook**: `/api/webhook/fresh-market`
 - **ChannelManager**: `App\Services\FreshMarketChannelManager`
@@ -137,7 +137,7 @@
 
 - **Rich Menu**: `App\Services\ThaipromptRichMenuService`
 - **Admin Editor**: `/admin/rich-menu/thaiprompt`
-- **6 ปุ่ม**: ตลาดสด, AI Bots, MLM, ดูดวง, แดชบอร์ด, ช่วยเหลือ
+- **6 ปุ่ม**: ตลาดไทยพร้อม, AI Bots, MLM, ดูดวง, แดชบอร์ด, ช่วยเหลือ
 
 ---
 
@@ -166,7 +166,7 @@ POST /admin/rich-menu/thaiprompt/deploy       → Deploy Rich Menu
 
 ## Frontend Pages
 
-### หน้าแรกตลาดสด (`/taladsod`)
+### หน้าแรกตลาดไทยพร้อม (`/taladsod`)
 
 ```
 ┌─────────────────────────────────────┐
@@ -206,6 +206,6 @@ POST /admin/rich-menu/thaiprompt/deploy       → Deploy Rich Menu
 | `app/Services/RiderDispatchService.php` | จัดการจ่ายงานไรเดอร์ |
 | `app/Services/ThaipromptRichMenuService.php` | Rich Menu Thaiprompt OA |
 | `app/Services/FreshMarketChannelManager.php` | LINE Webhook handler |
-| `resources/views/taladsod/home.blade.php` | หน้าแรกตลาดสด |
+| `resources/views/taladsod/home.blade.php` | หน้าแรกตลาดไทยพร้อม |
 | `resources/views/taladsod/landing-*.blade.php` | Landing pages |
-| `routes/taladsod.php` | Routes ตลาดสด |
+| `routes/taladsod.php` | Routes ตลาดไทยพร้อม |

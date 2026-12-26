@@ -42,13 +42,14 @@ trait DrivesMobileAppLogin
      *
      * @return array{login_url: string, login_token: string, state: string}
      */
-    protected function initMobileLogin(?string $provider = null): array
+    protected function initMobileLogin(?string $provider = null, array $extra = []): array
     {
-        $payload = [
+        // $extra = ช่องเพิ่มที่แอปส่งมา เช่น referral_code
+        $payload = array_merge([
             'device_id' => 'test-device-1',
             'device_name' => 'Pixel ทดสอบ',
             'code_verifier' => $this->codeVerifier,
-        ];
+        ], $extra);
 
         if ($provider !== null) {
             $payload['provider'] = $provider;
@@ -107,6 +108,10 @@ trait DrivesMobileAppLogin
     {
         $provider = Mockery::mock(\Laravel\Socialite\Two\AbstractProvider::class);
         $provider->shouldReceive('user')->andReturn($user);
+        if ($driver === 'facebook') {
+            $provider->shouldReceive('usingGraphVersion')->with(\App\Support\FacebookGraphApi::VERSION)->andReturnSelf();
+            $provider->shouldReceive('fields')->with(['id', 'name', 'email'])->andReturnSelf();
+        }
         // ขาไป (หน้าอนุญาตของผู้ให้บริการ) ยังเรียกได้ระหว่าง mock
         $provider->shouldReceive('with')->andReturnSelf();
         $provider->shouldReceive('scopes')->andReturnSelf();

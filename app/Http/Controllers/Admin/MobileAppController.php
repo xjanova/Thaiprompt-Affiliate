@@ -41,7 +41,7 @@ class MobileAppController extends Controller
         // สถิติ Push Notification
         $pushStats = [
             'total_sent' => MobilePushNotification::count(),
-            'this_month' => MobilePushNotification::whereMonth('created_at', now()->month)->count(),
+            'this_month' => MobilePushNotification::whereBetween('created_at', [now()->startOfMonth(), now()->endOfMonth()])->count(), // ระบุปีด้วย
             'success_rate' => $this->calculatePushSuccessRate(),
         ];
 
@@ -264,7 +264,8 @@ class MobileAppController extends Controller
             'total' => MobilePushNotification::count(),
             'sent' => MobilePushNotification::where('status', 'sent')->count(),
             'failed' => MobilePushNotification::where('status', 'failed')->count(),
-            'pending' => MobilePushNotification::where('status', 'pending')->count(),
+            // รวมที่ตั้งเวลาไว้ (scheduled) ด้วย — เดิมไม่ถูกนับในการ์ดใดเลย
+            'pending' => MobilePushNotification::whereIn('status', ['pending', 'scheduled'])->count(),
         ];
 
         return view('admin.mobile-app.push.index', compact('notifications', 'stats'));
@@ -399,36 +400,6 @@ class MobileAppController extends Controller
     // =====================================================
 
     /**
-     * แสดงรายการ Banners
-     *
-     * @return \Illuminate\View\View
-     */
-    public function bannersIndex()
-    {
-        $banners = MobileBanner::orderBy('sort_order')
-            ->paginate(20);
-
-        $stats = [
-            'active' => MobileBanner::where('is_active', true)->count(),
-            'inactive' => MobileBanner::where('is_active', false)->count(),
-            'total_views' => MobileBanner::sum('view_count'),
-            'total_clicks' => MobileBanner::sum('click_count'),
-        ];
-
-        return view('admin.mobile-app.banners.index', compact('banners', 'stats'));
-    }
-
-    /**
-     * แสดงฟอร์มสร้าง Banner
-     *
-     * @return \Illuminate\View\View
-     */
-    public function bannersCreate()
-    {
-        return view('admin.mobile-app.banners.create');
-    }
-
-    /**
      * บันทึก Banner ใหม่
      *
      * @return \Illuminate\Http\RedirectResponse
@@ -437,7 +408,7 @@ class MobileAppController extends Controller
     {
         $validated = $request->validate([
             'title' => ['required', 'string', 'max:100'],
-            'image' => ['required_without:cropped_image', 'nullable', 'image', 'max:5120'],
+            'image' => ['required_without:cropped_image', 'nullable', 'image', 'mimes:jpg,jpeg,png,webp,gif', 'max:5120'],
             'cropped_image' => ['nullable', 'string'],
             'link_url' => ['nullable', 'string', 'max:500'],
             'link_type' => ['nullable', 'in:internal,external,product,category'],
@@ -453,7 +424,7 @@ class MobileAppController extends Controller
             // แปลง base64 เป็นไฟล์และบันทึก
             $validated['image'] = $this->saveCroppedImage($request->cropped_image, 'banners');
         } elseif ($request->hasFile('image')) {
-            $path = $request->file('image')->store('banners', 'public');
+            $path = app(\App\Services\ImageUploadService::class)->storeCompressed($request->file('image'), 'banners');
             $validated['image'] = '/storage/'.$path;
         }
 
@@ -479,16 +450,6 @@ class MobileAppController extends Controller
     }
 
     /**
-     * แสดงฟอร์มแก้ไข Banner
-     *
-     * @return \Illuminate\View\View
-     */
-    public function bannersEdit(MobileBanner $banner)
-    {
-        return view('admin.mobile-app.banners.edit', compact('banner'));
-    }
-
-    /**
      * อัปเดท Banner
      *
      * @return \Illuminate\Http\RedirectResponse
@@ -497,7 +458,7 @@ class MobileAppController extends Controller
     {
         $validated = $request->validate([
             'title' => ['required', 'string', 'max:100'],
-            'image' => ['nullable', 'image', 'max:5120'],
+            'image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp,gif', 'max:5120'],
             'cropped_image' => ['nullable', 'string'],
             'link_url' => ['nullable', 'string', 'max:500'],
             'link_type' => ['nullable', 'in:internal,external,product,category'],
@@ -513,7 +474,7 @@ class MobileAppController extends Controller
             // แปลง base64 เป็นไฟล์และบันทึก
             $validated['image'] = $this->saveCroppedImage($request->cropped_image, 'banners');
         } elseif ($request->hasFile('image')) {
-            $path = $request->file('image')->store('banners', 'public');
+            $path = app(\App\Services\ImageUploadService::class)->storeCompressed($request->file('image'), 'banners');
             $validated['image'] = '/storage/'.$path;
         }
 
@@ -529,7 +490,9 @@ class MobileAppController extends Controller
 
         $validated['is_active'] = $validated['is_active'] ?? false;
 
+        $oldImage = $banner->getRawOriginal('image');
         $banner->update($validated);
+        $this->deleteBannerFile($oldImage);
 
         return redirect()
             ->route('admin.mobile-app.banners.index')
@@ -543,7 +506,9 @@ class MobileAppController extends Controller
      */
     public function bannersDestroy(MobileBanner $banner)
     {
+        $oldImage = $banner->getRawOriginal('image');
         $banner->delete();
+        $this->deleteBannerFile($oldImage);
 
         return redirect()
             ->route('admin.mobile-app.banners.index')
@@ -587,6 +552,20 @@ class MobileAppController extends Controller
             'success' => true,
             'message' => 'อัปเดทลำดับสำเร็จ',
         ]);
+    }
+
+    /**
+     * ลบไฟล์รูป Banner ที่ไม่มี Banner ไหนใช้แล้ว (เฉพาะไฟล์ที่อัปโหลดเข้า banners/)
+     */
+    private function deleteBannerFile(?string $image): void
+    {
+        $image = (string) $image;
+        if (! str_starts_with($image, '/storage/banners/') || str_contains($image, '..')
+            || MobileBanner::where('image', $image)->exists()) {
+            return;
+        }
+
+        \Illuminate\Support\Facades\Storage::disk('public')->delete(substr($image, strlen('/storage/')));
     }
 
     /**
