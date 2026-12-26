@@ -93,7 +93,9 @@ class FreshMarketNearMeTest extends HandoverTestCase
         $this->shopAt('ร้านโฆษณา', 4.0, [], ['promo_type' => 'ad', 'promo_ends_at' => now()->addDay()]);
         $this->shopAt('ร้านโฆษณาหมดอายุ', 1.0, [], ['promo_type' => 'ad', 'promo_ends_at' => now()->subMinute()]);
         $this->shopAt('ร้านโฆษณายังไม่เริ่ม', 1.5, [], ['promo_type' => 'ad', 'promo_starts_at' => now()->addDay(), 'promo_ends_at' => now()->addDays(3)]);
-        $this->shopAt('ร้านโฆษณานอกรัศมี', 9.0, [], ['promo_type' => 'ad', 'promo_ends_at' => now()->addDay()]);
+        // ลงของทีหลังแต่ลำดับโฆษณาอยู่หลัง — ลำดับเท่ากันระบบให้ของใหม่กว่าขึ้นก่อน เทสต์จึงต้องกำหนดลำดับให้ชัด
+        $this->travel(2)->seconds();
+        $this->shopAt('ร้านโฆษณานอกรัศมี', 9.0, [], ['promo_type' => 'ad', 'promo_rank' => 200, 'promo_ends_at' => now()->addDay()]);
 
         $expected = ['ร้านโฆษณา', 'ร้านแอดมินเลือก', 'ร้านดาวเยอะ', 'ร้านธรรมดา', 'ร้านดาวเดียวรีวิว', 'ร้านโฆษณาหมดอายุ', 'ร้านโฆษณายังไม่เริ่ม'];
 
