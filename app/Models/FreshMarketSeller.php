@@ -109,7 +109,26 @@ class FreshMarketSeller extends Model
      * ใช้: ->with('seller:'.FreshMarketSeller::SUMMARY_COLUMNS)
      */
     public const SUMMARY_COLUMNS = 'id,user_id,shop_name,shop_image,rating_average,is_active,is_suspended,is_verified,latitude,longitude,'
-        .'is_mobile,is_open,opened_at,closes_at,location_label,current_latitude,current_longitude,location_updated_at,live_location_sharing,opening_hours,gp_free_until';
+        .'is_mobile,is_open,opened_at,closes_at,location_label,current_latitude,current_longitude,location_updated_at,live_location_sharing,opening_hours,gp_free_until,'
+        .'rating_count,promo_type,promo_rank,promo_starts_at,promo_ends_at';
+
+    /** ร้านซื้อโฆษณา — ต้องแสดงป้าย "โฆษณา" ทุกครั้งที่ขึ้นก่อน (ห้ามซ่อนว่าเป็นโฆษณา) */
+    public const PROMO_AD = 'ad';
+
+    /** ร้านที่แอดมินเลือกให้ขึ้นก่อน */
+    public const PROMO_PICK = 'pick';
+
+    /** ป้ายที่ผู้ซื้อเห็นบนร้าน/สินค้าที่ขึ้นก่อน */
+    public const PROMO_LABELS = [
+        self::PROMO_AD => 'โฆษณา',
+        self::PROMO_PICK => 'ไทยพร้อมแนะนำ',
+        'top_rated' => 'ดาวเยอะ',
+    ];
+
+    /** ดาวเยอะ = คะแนนเฉลี่ยและจำนวนรีวิวต้องถึงทั้งคู่ (รีวิวเดียว 5 ดาวยังไม่นับ) */
+    public const TOP_RATED_AVERAGE = 4.5;
+
+    public const TOP_RATED_MIN_REVIEWS = 5;
 
     /** ข้อความตอนร้านปิด (เว็บ/แอปใช้ข้อความเดียวกัน) */
     public const CLOSED_MESSAGE = 'ปิดอยู่ — ติดตามร้านเพื่อรับแจ้งเตือนเมื่อเปิด';
@@ -124,10 +143,10 @@ class FreshMarketSeller extends Model
     public const LIVE_LOCATION_STALE_MINUTES = 30;
 
     /**
-     * ไม่ส่งออก API/JSON: เขตที่ระบบคิดจากที่อยู่ร้าน และวันหมดเดือนฟรีค่า GP (เรื่องของร้าน ผู้ซื้อไม่ต้องเห็น)
-     * ทั้งสองช่องไม่อยู่ใน $fillable โดยตั้งใจ — ร้านตั้งเองไม่ได้
+     * ไม่ส่งออก API/JSON: เขตที่ระบบคิดจากที่อยู่ร้าน วันหมดเดือนฟรีค่า GP และช่วงเวลาโฆษณา (เรื่องของร้าน ผู้ซื้อไม่ต้องเห็น)
+     * ทุกช่องไม่อยู่ใน $fillable โดยตั้งใจ — ร้านตั้งเองไม่ได้ (ป้ายที่ผู้ซื้อเห็นใช้ recommendation())
      */
-    protected $hidden = ['zone_amp_code', 'gp_free_until'];
+    protected $hidden = ['zone_amp_code', 'gp_free_until', 'promo_type', 'promo_rank', 'promo_starts_at', 'promo_ends_at'];
 
     protected $casts = [
         'rider_bonus' => 'decimal:2',  // ไรเดอร์รอบ 2
@@ -159,6 +178,10 @@ class FreshMarketSeller extends Model
         'opening_hours' => 'array',
         // เดือนฟรีค่า GP ของร้านใหม่ — เขียนผ่าน NewShopGpFree เท่านั้น
         'gp_free_until' => 'datetime',
+        // ร้านขึ้นก่อน — เขียนผ่านหลังบ้านเท่านั้น (Admin\FreshMarketController@updateSellerPromo)
+        'promo_rank' => 'integer',
+        'promo_starts_at' => 'datetime',
+        'promo_ends_at' => 'datetime',
     ];
 
     /**
@@ -407,6 +430,84 @@ class FreshMarketSeller extends Model
     {
         return $this->latitude !== null && $this->longitude !== null
             && (float) $this->latitude != 0.0 && (float) $this->longitude != 0.0;
+    }
+
+    // ===== ร้านที่ขึ้นก่อน (โฆษณา / แอดมินเลือก / ดาวเยอะ) =====
+
+    /**
+     * ประเภทโฆษณา/แนะนำที่ "มีผลตอนนี้" (ad|pick) — ยังไม่ถึงวันเริ่มหรือหมดเวลาแล้ว = null
+     */
+    public function activePromo(): ?string
+    {
+        $type = $this->rawAttribute('promo_type');
+
+        if (! in_array($type, [self::PROMO_AD, self::PROMO_PICK], true)
+            || $this->promo_starts_at?->isFuture()
+            || ($this->promo_ends_at && ! $this->promo_ends_at->isFuture())) {
+            return null;
+        }
+
+        return $type;
+    }
+
+    /**
+     * ดาวเยอะจริงหรือไม่ (คะแนนเฉลี่ยและจำนวนรีวิวถึงเกณฑ์ทั้งคู่)
+     */
+    public function isTopRated(): bool
+    {
+        return (float) $this->rawAttribute('rating_average') >= self::TOP_RATED_AVERAGE
+            && (int) $this->rawAttribute('rating_count') >= self::TOP_RATED_MIN_REVIEWS;
+    }
+
+    /**
+     * ลำดับการขึ้นก่อน: 0 โฆษณา · 1 แอดมินเลือก · 2 ดาวเยอะ · 3 ร้านทั่วไป (กติกาเดียวกับ promoTierSql)
+     */
+    public function promoTier(): int
+    {
+        return match (true) {
+            $this->activePromo() === self::PROMO_AD => 0,
+            $this->activePromo() === self::PROMO_PICK => 1,
+            $this->isTopRated() => 2,
+            default => 3,
+        };
+    }
+
+    /**
+     * ลำดับในกลุ่มโฆษณา/แอดมินเลือกที่มีผลอยู่ (เลขน้อยขึ้นก่อน) — ร้านอื่นเท่ากันหมด
+     */
+    public function promoRank(): int
+    {
+        return $this->activePromo() ? (int) $this->rawAttribute('promo_rank') : 0;
+    }
+
+    /**
+     * ป้ายบอกผู้ซื้อว่าทำไมร้านนี้ขึ้นก่อน (null = ร้านทั่วไป)
+     *
+     * @return array{type: string, label: string}|null
+     */
+    public function recommendation(): ?array
+    {
+        $type = $this->activePromo() ?? ($this->isTopRated() ? 'top_rated' : null);
+
+        return $type ? ['type' => $type, 'label' => self::PROMO_LABELS[$type]] : null;
+    }
+
+    /**
+     * promoTier() + promoRank() เป็น SQL สำหรับเรียงลำดับในคิวรี (คอลัมน์ promo_tier, promo_order)
+     *
+     * @return array{0: string, 1: array<int, string|float|int>} [ข้อความ select, ค่าที่ผูก]
+     */
+    public static function promoTierSql(): array
+    {
+        $now = now()->toDateTimeString();
+        $live = '(promo_starts_at IS NULL OR promo_starts_at <= ?) AND (promo_ends_at IS NULL OR promo_ends_at > ?)';
+
+        return [
+            "CASE WHEN promo_type = 'ad' AND {$live} THEN 0 WHEN promo_type = 'pick' AND {$live} THEN 1 "
+                .'WHEN rating_average >= ? AND rating_count >= ? THEN 2 ELSE 3 END AS promo_tier, '
+                ."CASE WHEN promo_type IN ('ad', 'pick') AND {$live} THEN promo_rank ELSE 0 END AS promo_order",
+            [$now, $now, $now, $now, self::TOP_RATED_AVERAGE, self::TOP_RATED_MIN_REVIEWS, $now, $now],
+        ];
     }
 
     // ===== ร้านเคลื่อนที่ (รถเข็น/ตลาดนัด) + เปิด/ปิดร้าน =====

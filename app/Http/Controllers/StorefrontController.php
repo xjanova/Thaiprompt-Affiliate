@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\CashbackSetting;
+use App\Models\Coupon;
 use App\Models\Product;
 use App\Models\ProductCategory;
 use App\Models\StoreBanner;
@@ -87,6 +89,15 @@ class StorefrontController extends Controller
             ? app(\App\Services\CategoryImageService::class)->cover($activeCategory)
             : null;
 
+        // ── เฉพาะหน้าแรก ─────────────────────────────────────────────────────
+        // ลูกค้าต้องเห็นของทั้งสองแบบ: ตลาดไทยพร้อม (ใกล้บ้าน) และ e-commerce (ส่งทั่วไทย)
+        // โหมดค้นหา/หมวดไม่ใช้ จึงไม่ดึง — ไม่ให้หน้าค้นหาช้าลง
+        // ตลาดไม่แคช: ป้าย "ร้านปิดอยู่" ต้องตรงกับตอนนี้ · ตลาดมีปัญหาต้องไม่ทำให้หน้าแรกล่ม จึงคืนรายการว่างแทน
+        $isHome = $browseMode === 'home';
+        $marketListings = $isHome ? rescue(fn () => app(\App\Services\FreshMarketHomeFeed::class)->everywhere(), collect(), true) : collect();
+        $shopPicks = $isHome ? $this->getShopPicks() : collect();
+        $homePerks = $isHome ? $this->getHomePerks() : [];
+
         return view('storefront.index', compact(
             'banners',
             'categories',
@@ -98,8 +109,74 @@ class StorefrontController extends Controller
             'stats',
             'browseMode',
             'activeCategory',
-            'categoryCover'
+            'categoryCover',
+            'marketListings',
+            'shopPicks',
+            'homePerks'
         ));
+    }
+
+    /**
+     * สินค้า e-commerce ยอดนิยมบนหน้าแรก (แคช 5 นาที)
+     *
+     * เอาเฉพาะชิ้นที่มีรูปจริง — การ์ดกล่องเปล่าในแถวแรกทำให้คนไม่กล้าซื้อ
+     * ชิ้นที่ยังไม่มีรูปยังอยู่ครบในรายการ "สินค้าทั้งหมด" ด้านล่าง
+     *
+     * @return \Illuminate\Support\Collection<int, Product>
+     */
+    private function getShopPicks()
+    {
+        return Cache::remember('storefront_home_picks_v1', 300, fn () => $this->withRealImage(Product::with(['category', 'mlmProductPv'])
+            ->publicVisible()
+            ->inStock())
+            ->orderByDesc('sales_count')
+            ->latest('published_at')
+            ->take(12)
+            ->get());
+    }
+
+    /**
+     * สิทธิประโยชน์ผู้ซื้อที่ "ใช้ได้จริงตอนนี้" (แคช 5 นาที)
+     *
+     * หน้าแรกโชว์เฉพาะของที่เปิดใช้อยู่ — ไม่มีแคมเปญ/คูปอง = ไม่พูดถึง (ห้ามโฆษณาสิ่งที่ลูกค้าใช้ไม่ได้)
+     *
+     * @return array{cashback: ?string, coupons: int, discounted: int}
+     */
+    private function getHomePerks(): array
+    {
+        return Cache::remember('storefront_home_perks_v1', 300, function () {
+            $cashback = rescue(fn () => CashbackSetting::getGlobalSetting(), null, true);
+            $value = (float) ($cashback?->value ?? 0);
+            $amount = rtrim(rtrim(number_format($value, 2), '0'), '.');
+
+            return [
+                'cashback' => $value > 0
+                    ? ($cashback->value_type === 'percentage' ? "คืน {$amount}% ของยอดซื้อ" : "คืน {$amount} บาทต่อคำสั่งซื้อ")
+                    : null,
+                'coupons' => (int) rescue(fn () => Coupon::where('is_active', true)
+                    ->where('is_public', true)
+                    ->whereNull('user_id')
+                    ->where(fn ($q) => $q->whereNull('starts_at')->orWhere('starts_at', '<=', now()))
+                    ->where(fn ($q) => $q->whereNull('expires_at')->orWhere('expires_at', '>=', now()))
+                    ->where(fn ($q) => $q->whereNull('usage_limit')->orWhereColumn('used_count', '<', 'usage_limit'))
+                    ->count(), 0, true),
+                'discounted' => $this->withRealImage(Product::publicVisible()->inStock()->discounted())->count(),
+            ];
+        });
+    }
+
+    /**
+     * กรองเฉพาะสินค้าที่มีรูปจริง (ไม่ใช่ช่องว่าง / no-image / ภาพ placeholder ของข้อมูลตัวอย่าง)
+     *
+     * @param  \Illuminate\Database\Eloquent\Builder<Product>  $query
+     * @return \Illuminate\Database\Eloquent\Builder<Product>
+     */
+    private function withRealImage($query)
+    {
+        return $query->whereNotNull('products.main_image_url')
+            ->where('products.main_image_url', '!=', '')
+            ->where('products.main_image_url', 'not like', '%no-image%')
+            ->where('products.main_image_url', 'not like', '%placeholder%');
     }
 
     /**

@@ -2,13 +2,16 @@
  | หน้าร้านค้าหลัก (Storefront) — ธีม V4 (frontend-v4)
  | ข้อมูลจาก StorefrontController@index:
  |   $banners, $categories, $flashDeals, $flashDealEndTime, $flashDealCheckedAt, $featuredStores,
- |   $products (paginator), $stats, $browseMode ('home'|'browse'), $activeCategory, $categoryCover
+ |   $products (paginator), $stats, $browseMode ('home'|'browse'), $activeCategory, $categoryCover,
+ |   $marketListings, $shopPicks, $homePerks (เฉพาะหน้าแรก)
  | โหลดสินค้าเพิ่ม: กดปุ่มเท่านั้น (GET storefront.products ตอบ JSON) — ห้ามโหลดอัตโนมัติตอนเลื่อน (เจ้าของสั่งไว้)
  --}}
 @extends('layouts.frontend-v4')
 
-@section('title', 'ร้านค้าออนไลน์ - สินค้าคุณภาพ ราคาดี ส่งทั่วไทย')
-@section('meta_description', 'ช้อปสินค้าคุณภาพหลากหลายหมวดหมู่ ราคาพิเศษ ส่งทั่วประเทศ ส่งด่วนด้วยไรเดอร์ในพื้นที่ ร้านค้าทางการและร้านค้าคุณภาพ')
+@section('title', $browseMode === 'home' ? 'ไทยพร้อม - ของกินใกล้บ้าน ช้อปออนไลน์ เปิดรับไรเดอร์และร้านค้าทั่วประเทศ' : 'ร้านค้าออนไลน์ - สินค้าคุณภาพ ราคาดี ส่งทั่วไทย')
+@section('meta_description', $browseMode === 'home'
+    ? 'สั่งของกินของสดจากร้านใกล้บ้านในตลาดไทยพร้อม ช้อปสินค้าออนไลน์ส่งทั่วไทย เปิดรับไรเดอร์ ร้านค้า และนักธุรกิจขยายโครงข่ายทั่วประเทศ'
+    : 'ช้อปสินค้าคุณภาพหลากหลายหมวดหมู่ ราคาพิเศษ ส่งทั่วประเทศ ส่งด่วนด้วยไรเดอร์ในพื้นที่ ร้านค้าทางการและร้านค้าคุณภาพ')
 
 @php
     // ค่าตัวกรองจาก query string — บังคับเป็น string เสมอ (กัน ?q[]=x)
@@ -24,6 +27,7 @@
         try {
             $sfIds = collect($products->items())->pluck('id')
                 ->merge(($flashDeals ?? collect())->pluck('id'))
+                ->merge(($shopPicks ?? collect())->pluck('id'))
                 ->filter()->unique()->values()->all();
             if ($sfIds !== []) {
                 $sfFavIds = \App\Models\ProductFavorite::where('user_id', auth()->id())
@@ -61,45 +65,41 @@
     $sfTabUrl = fn (string $type) => route('storefront.index', array_filter(array_merge(request()->except(['page', 'shop_type']), $type === 'all' ? [] : ['shop_type' => $type]), fn ($v) => $v !== null && $v !== ''));
     $sfCoverService = app(\App\Services\CategoryImageService::class);
 
-    // หน้าแรก (ยังไม่เลือกดูอะไร) = ธีม "โนวา" · หน้าค้นหา/หมวด ยังเป็นธีม V4
+    // หน้าแรก (ยังไม่เลือกดูอะไร) = หน้าแนะนำบริการ + สินค้าสองแบบ · หน้าค้นหา/หมวด = รายการสินค้าอย่างเดียว
     $sfNova = $browseMode === 'home';
     $sfNovaVer = static fn (string $p) => is_file(public_path($p)) ? filemtime(public_path($p)) : 1;
 @endphp
 
 @if($sfNova)
-    @push('styles')
-        <link href="https://fonts.googleapis.com/css2?family=Trirong:wght@600;700&family=Cinzel:wght@600&display=swap" rel="stylesheet">
-        <link rel="stylesheet" href="{{ asset('theme-nova/nova.css') }}?v={{ $sfNovaVer('theme-nova/nova.css') }}">
-        {{-- ซ่อนการ์ดไว้เผยตอนเลื่อนถึง — ถ้าสคริปต์โหลดไม่ขึ้นภายใน 3 วิ ให้โชว์ทุกอย่างตามปกติ --}}
-        <script>document.documentElement.classList.add('nv-js');setTimeout(function(){if(!window.__nvReady){document.documentElement.classList.remove('nv-js');}},3000);</script>
-    @endpush
-    @push('scripts')
-        <script src="{{ asset('theme-nova/nova.js') }}?v={{ $sfNovaVer('theme-nova/nova.js') }}" defer></script>
-    @endpush
-@endif
-
-@if($sfNova)
-    {{-- ธีมโนวา: เปลี่ยนตัวแปรสี V4 ทั้งหน้า (การ์ดสินค้า/ร้าน ชิป ปุ่ม แจ้งเตือน) เป็นกรมท่า-ทอง — ดู theme-nova/nova.css --}}
+    {{-- เปลี่ยนตัวแปรสี V4 ทั้งหน้า (การ์ดสินค้า/ร้าน ชิป ปุ่ม แจ้งเตือน) เป็นกรมท่า-ทอง — ดู theme-nova/nova.css --}}
     @section('body_class', 'nv-body')
 @endif
 
 @section('content')
 <x-theme-v4.shop-kit />
 @if($sfNova)
-<div class="nv-page">
-    <x-nova.header active="home" />
-    @include('storefront.nova.top')
-    <div class="nv-sheet nv-sheet--2">
-        <img class="nv-sheet__crest" src="{{ asset('images/nova/brand/tabbar-kanok-arch.webp') }}" alt="" aria-hidden="true" decoding="async">
+<div class="nv-page hm-page">
+    {{-- แถบหัวแบบทึบโหลด nova.css ให้เอง · หน้านี้มีช่องค้นหาใหญ่ของตัวเองแล้ว --}}
+    <x-nova.header active="home" :solid="true" :search="false" />
+    @push('styles')
+        <link rel="stylesheet" href="{{ asset('theme-nova/home.css') }}?v={{ $sfNovaVer('theme-nova/home.css') }}">
+    @endpush
+    @push('scripts')
+        <script src="{{ asset('theme-nova/home.js') }}?v={{ $sfNovaVer('theme-nova/home.js') }}" defer></script>
+    @endpush
 @else
 <x-theme-v4.public-header active="shop" :search="true" :search-value="$sfSearch" />
 @endif
 
 <main style="flex:1; padding-bottom:40px;">
 
-    {{-- ════════ HERO (เฉพาะหน้าแรกของร้านค้า — ธีม V4 เดิม เมื่อปิดธีมโนวา) ════════ --}}
-
     @if($sfNova)
+        @include('storefront.nova.top')
+        @include('storefront.nova.rewards')
+        @include('storefront.nova.bottom')
+        <div class="hm-wrap">
+            @include('storefront.nova.app-band')
+        </div>
         @include('storefront.partials.brand-band')
     @endif
 
@@ -156,15 +156,11 @@
         </section>
     @endif
 
-    {{-- ════════ FLASH DEALS (ดีลที่ยืนยันกับปลายทางแล้วเท่านั้น) — ธีมโนวามีแถบดีลของตัวเองใน nova/top ════════ --}}
-
-    {{-- ════════ หมวดหมู่ (หน้าแรก) — ธีมโนวาใช้การ์ดหมวดหมู่ในแถบกลางคืนแทน ════════ --}}
-
     {{-- ════════ ร้านค้าแนะนำ ════════ --}}
     <section class="sf-wrap sf-section" data-tour="order.browse.stores">
         <div class="sf-section-h">
             <div>
-                <div class="sf-kicker">FEATURED STORES</div>
+                <div class="sf-kicker">ร้าน e-commerce ในระบบ</div>
                 <h2 class="sf-title">ร้านค้าแนะนำ</h2>
             </div>
             <a href="{{ route('storefront.stores') }}" class="tp-btn" style="text-decoration:none;">ดูร้านทั้งหมด <i class="fas fa-arrow-right"></i></a>
@@ -202,12 +198,11 @@
     {{-- ════════ สินค้าทั้งหมด ════════ --}}
     <section class="sf-wrap sf-section" id="products">
         @if($sfNova)
-            <div class="sf-section-h nv-sec--decor">
+            <div class="sf-section-h">
                 <div>
-                    <div class="sf-kicker">ALL PRODUCTS</div>
-                    <h2 class="sf-title">สินค้า<em>ทั้งหมด</em></h2>
+                    <div class="sf-kicker">ช้อปออนไลน์ ส่งทั่วไทย</div>
+                    <h2 class="sf-title">สินค้าทั้งหมด</h2>
                 </div>
-                <img class="nv-deco nv-hide-m" src="{{ asset('images/nova/deco/bag.webp') }}" alt="" aria-hidden="true" loading="lazy" decoding="async" style="--x:262px;--y:-26px;--w:84px;--z:10;--t:9s;--r0:-6deg;--r1:2deg">
             </div>
         @endif
         <div class="tp-card" style="padding:clamp(14px, 2.4vw, 22px);">
@@ -301,20 +296,17 @@
                     <h3 style="margin:10px 0 6px; font-size:18px; font-weight:800; color:var(--ink);">ไม่พบสินค้า</h3>
                     <p class="tp-muted" style="margin:0 0 16px; font-size:13.5px;">ลองค้นหาด้วยคำอื่น หรือล้างตัวกรอง</p>
                     <a href="{{ route('storefront.index') }}" class="sf-btn3d">ดูสินค้าทั้งหมด</a>
+                    @if($sfSearch !== '')
+                        <a href="{{ route('taladsod.search', ['q' => $sfSearch]) }}" class="tp-btn">หาในตลาดไทยพร้อม</a>
+                    @endif
                 </div>
             @endif
         </div>
     </section>
-
-    {{-- ════════ จุดเด่น + รับข่าวสาร (หน้าแรก V4 — ธีมโนวาใช้ส่วนสร้างรายได้/แถบแอปแทน) ════════ --}}
 </main>
 
 @if($sfNova)
-        @include('storefront.nova.bottom')
-    </div>
     <x-nova.footer />
-    <x-nova.guide />
-    <div class="nv-toast" id="nv-toast" role="status" aria-live="polite"></div>
 </div>
 @else
 <x-theme-v4.public-footer />

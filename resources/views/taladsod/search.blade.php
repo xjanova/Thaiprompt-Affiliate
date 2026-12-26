@@ -2,7 +2,7 @@
  | ค้นหาสินค้าตลาดไทยพร้อม (taladsod.search) + สินค้าตามหมวด (taladsod.category) — ธีม V4 (frontend-v4)
  | Controller: FreshMarket\HomeController@search / @category
  | ตัวแปร: $listings (Collection หรือ Paginator), $categories, $settings, $currentCategory (FreshMarketCategory|null)
- | ตัวกรอง (GET): q, category (slug|id), lat, lng, radius, sort (distance|newest|price_asc|price_desc|popular), organic
+ | ตัวกรอง (GET): q, category (slug|id), lat, lng, radius, sort (recommended|distance|newest|price_asc|price_desc|popular), organic
  --}}
 @extends('layouts.frontend-v4')
 
@@ -13,13 +13,14 @@
     $hasLocation = is_numeric(request('lat')) && is_numeric(request('lng'));
     $radius = is_numeric(request('radius')) ? (float) request('radius') : (float) ($settings->default_search_radius_km ?? 10);
     $maxRadius = (float) ($settings->max_search_radius_km ?? 50);
-    $sort = is_scalar(request('sort')) ? (string) request('sort') : 'distance';
+    $sort = is_scalar(request('sort')) ? (string) request('sort') : 'recommended';
     $isPaginator = $listings instanceof \Illuminate\Contracts\Pagination\Paginator;
     $resultCount = $isPaginator && method_exists($listings, 'total') ? $listings->total() : $listings->count();
     $searched = $q !== '' || $currentCategory || $hasLocation;
     $onCategoryRoute = request()->routeIs('taladsod.category');
     $pageTitle = $currentCategory ? $currentCategory->name : ($q !== '' ? 'ผลการค้นหา "'.$q.'"' : 'ค้นหาของสดและอาหาร');
-    $radiusOptions = array_values(array_filter([2, 5, 10, 20, 50], fn ($r) => $r <= max(2, $maxRadius)));
+    // ระยะที่ส่งมาจากหน้าแรกอาจไม่อยู่ในชุดนี้ ต้องมีให้เลือก ไม่งั้นช่องจะโชว์ค่าอื่นผิด ๆ
+    $radiusOptions = collect([2, 5, 10, 20, 50])->filter(fn ($r) => $r <= max(2, $maxRadius))->push($radius <= $maxRadius ? $radius : $maxRadius)->map(fn ($r) => (float) $r)->unique()->sort()->values()->all();
 @endphp
 
 @section('title', $pageTitle.' · ตลาดไทยพร้อม')
@@ -74,6 +75,7 @@
                         <div>
                             <label class="ts-label" for="ts-sort">เรียงตาม</label>
                             <select id="ts-sort" name="sort" class="tp-input" x-on:change="$refs.form.submit()">
+                                <option value="recommended" @selected($sort === 'recommended')>แนะนำ</option>
                                 <option value="distance" @selected($sort === 'distance')>ใกล้ที่สุด</option>
                                 <option value="newest" @selected($sort === 'newest')>มาใหม่</option>
                                 <option value="popular" @selected($sort === 'popular')>ขายดี</option>
@@ -149,7 +151,15 @@
                     <span class="em tp-tile" aria-hidden="true"><i class="fas fa-box-open"></i></span>
                     <b style="font-size:16px;">ยังไม่พบสินค้าที่ตรงกับการค้นหา</b>
                     <span class="ts-muted">ลองคำอื่น เลือกหมวดอื่น{{ $hasLocation ? ' หรือขยายรัศมีค้นหา' : '' }} — ร้านรถเข็นจะโผล่เมื่อเปิดร้านอยู่เท่านั้น</span>
-                    <a href="{{ route('taladsod.search') }}" class="tp-btn"><i class="fas fa-rotate-left" aria-hidden="true"></i> ล้างการค้นหา</a>
+                    <div class="ts-row" style="justify-content:center;">
+                        @if($q !== '' && $hasLocation)
+                            <a href="{{ route('taladsod.search', ['q' => $q]) }}" class="ts-btn3d ts-tone-gold sm"><i class="fas fa-store" aria-hidden="true"></i> หาจากทั้งตลาด</a>
+                        @endif
+                        @if($q !== '')
+                            <a href="{{ route('storefront.index', ['search' => $q]) }}" class="tp-btn"><i class="fas fa-bag-shopping" aria-hidden="true"></i> หาในช้อปออนไลน์</a>
+                        @endif
+                        <a href="{{ route('taladsod.search') }}" class="tp-btn"><i class="fas fa-rotate-left" aria-hidden="true"></i> ล้างการค้นหา</a>
+                    </div>
                 </div>
             @else
                 <div class="sf-grid">

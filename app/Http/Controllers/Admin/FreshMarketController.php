@@ -376,6 +376,7 @@ class FreshMarketController extends Controller
                 'suspended' => $query->where('is_suspended', true),
                 'unverified' => $query->where('is_verified', false),
                 'verified' => $query->where('is_verified', true),
+                'promo' => $query->whereNotNull('promo_type'),
                 default => null,
             };
         }
@@ -389,6 +390,11 @@ class FreshMarketController extends Controller
             });
         }
 
+        // แท็บ "ขึ้นก่อน" เรียงตามลำดับที่ผู้ซื้อเห็น
+        if ($request->status === 'promo') {
+            $query->orderBy('promo_type')->orderBy('promo_rank');
+        }
+
         $sellers = $query->latest()->paginate(20)->withQueryString();
 
         // จำนวนต่อแท็บสถานะ (เงื่อนไขเดียวกับตัวกรองด้านบน)
@@ -398,6 +404,7 @@ class FreshMarketController extends Controller
             'unverified' => FreshMarketSeller::where('is_verified', false)->count(),
             'verified' => FreshMarketSeller::where('is_verified', true)->count(),
             'suspended' => FreshMarketSeller::where('is_suspended', true)->count(),
+            'promo' => FreshMarketSeller::whereNotNull('promo_type')->count(),
         ];
 
         return view('admin.fresh-market.sellers', compact('sellers', 'tabCounts'));
@@ -457,6 +464,52 @@ class FreshMarketController extends Controller
         return redirect()
             ->route('admin.fresh-market.sellers.show', $seller)
             ->with('success', $changed ? 'บันทึกวันสิ้นสุดฟรีค่า GP แล้ว ราคาออนไลน์ของร้านนี้จะปรับตามภายในไม่กี่นาที' : 'วันที่เหมือนเดิม ไม่มีอะไรเปลี่ยน');
+    }
+
+    /**
+     * ตั้งร้านให้ขึ้นก่อนในหน้าแรก/ค้นหาใกล้ฉัน: โฆษณา หรือ แอดมินเลือก (บันทึกประวัติทุกครั้ง)
+     *
+     * โฆษณาต้องมีวันสิ้นสุดเสมอ (ร้านจ่ายเป็นช่วงเวลา) และผู้ซื้อเห็นป้าย "โฆษณา" ทุกครั้ง
+     */
+    public function updateSellerPromo(Request $request, FreshMarketSeller $seller): RedirectResponse
+    {
+        $validated = $request->validate([
+            'promo_type' => 'nullable|in:'.FreshMarketSeller::PROMO_AD.','.FreshMarketSeller::PROMO_PICK,
+            'promo_rank' => 'nullable|integer|min:1|max:999',
+            'promo_starts_on' => 'nullable|date_format:Y-m-d',
+            'promo_ends_on' => 'nullable|required_if:promo_type,'.FreshMarketSeller::PROMO_AD.'|date_format:Y-m-d|after_or_equal:today|after_or_equal:promo_starts_on',
+        ], [
+            'promo_type.in' => 'กรุณาเลือกแบบที่มีในรายการ',
+            'promo_rank.*' => 'ลำดับต้องเป็นตัวเลข 1 ถึง 999',
+            'promo_starts_on.date_format' => 'วันที่เริ่มไม่ถูกต้อง',
+            'promo_ends_on.required_if' => 'ร้านโฆษณาต้องระบุวันสิ้นสุด',
+            'promo_ends_on.date_format' => 'วันที่สิ้นสุดไม่ถูกต้อง',
+            'promo_ends_on.after_or_equal' => 'วันที่สิ้นสุดต้องไม่ก่อนวันนี้และไม่ก่อนวันเริ่ม',
+        ]);
+
+        $type = $validated['promo_type'] ?? null;
+        $day = fn (?string $value) => $type && $value ? Carbon::createFromFormat('Y-m-d', $value) : null;
+
+        // ช่องเหล่านี้ไม่อยู่ใน $fillable โดยตั้งใจ (ร้านตั้งเองไม่ได้) จึงเขียนด้วย forceFill
+        $seller->forceFill([
+            'promo_type' => $type,
+            'promo_rank' => (int) ($validated['promo_rank'] ?? 0) ?: 100,
+            'promo_starts_at' => $day($validated['promo_starts_on'] ?? null)?->startOfDay(),
+            'promo_ends_at' => $day($validated['promo_ends_on'] ?? null)?->endOfDay(),
+        ])->save();
+
+        $this->auditSeller($seller, 'fresh_market_seller_promo', [
+            'promo_type' => $type,
+            'promo_rank' => $seller->promo_rank,
+            'starts_at' => $seller->promo_starts_at?->toDateTimeString(),
+            'ends_at' => $seller->promo_ends_at?->toDateTimeString(),
+        ]);
+
+        return redirect()
+            ->route('admin.fresh-market.sellers.show', $seller)
+            ->with('success', $type
+                ? 'บันทึกแล้ว ร้านนี้จะขึ้นก่อนพร้อมป้าย "'.FreshMarketSeller::PROMO_LABELS[$type].'"'
+                : 'บันทึกแล้ว ร้านนี้กลับไปเรียงตามปกติ');
     }
 
     /**

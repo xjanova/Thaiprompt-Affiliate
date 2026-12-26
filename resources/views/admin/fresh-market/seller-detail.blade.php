@@ -6,6 +6,7 @@
  |   $gp (PricingEngine::gpStateForFreshSeller), $gpFreeUntil (Carbon|null — วันสิ้นสุดเดือนฟรีค่า GP)
  | การกระทำ (ฟอร์ม POST ผ่านโมดัลยืนยัน): sellers.verify / sellers.suspend {reason?} / sellers.activate
  | ฟอร์มในหน้า: sellers.gp-free {gp_free_until, gp_free_note} — เปลี่ยนวันสิ้นสุดเดือนฟรี (บันทึกประวัติ)
+ |   sellers.promo {promo_type, promo_rank, promo_starts_on, promo_ends_on} — ให้ร้านขึ้นก่อน (โฆษณา/แอดมินเลือก)
 --}}
 @extends('layouts.admin-royal')
 
@@ -127,6 +128,50 @@
                     <input type="text" name="gp_free_note" required maxlength="300" class="tr-input" value="{{ old('gp_free_note') }}" placeholder="เช่น ร้านติดปัญหาช่วงเปิดร้าน">
                 </label>
                 <button type="submit" class="tr-btn tr-btn-primary" :disabled="busy"><i class="fas fa-check" aria-hidden="true"></i> บันทึกวันสิ้นสุด</button>
+            </form>
+        </div>
+
+        {{-- ให้ร้านขึ้นก่อน (โฆษณา / แอดมินเลือก) --}}
+        <div class="tr-card !p-[20px]" id="promo">
+            <div class="text-base font-semibold mb-[6px]"><i class="fas fa-bullhorn"></i> ให้ร้านขึ้นก่อน</div>
+            <div class="text-[13px] font-semibold">
+                @if ($promoNow = $seller->recommendation())
+                    ตอนนี้ขึ้นก่อนด้วยป้าย "{{ $promoNow['label'] }}"{{ $seller->activePromo() && $seller->promo_ends_at ? ' ถึง '.$seller->promo_ends_at->thaidate('j M Y') : '' }}
+                @elseif ($seller->promo_type)
+                    {{ $seller->promo_starts_at?->isFuture() ? 'ตั้งไว้แล้ว เริ่ม '.$seller->promo_starts_at->thaidate('j M Y') : 'หมดเวลาแล้วเมื่อ '.$seller->promo_ends_at?->thaidate('j M Y') }}
+                @else
+                    ตอนนี้เรียงตามปกติ
+                @endif
+            </div>
+            <div class="text-[12px] text-tr-muted mt-[4px] mb-[12px]">ลำดับที่ผู้ซื้อเห็น: ร้านที่เปิดอยู่ → โฆษณา → แอดมินเลือก → ดาวเยอะ ({{ \App\Models\FreshMarketSeller::TOP_RATED_AVERAGE }} ดาวขึ้นไป รีวิว {{ \App\Models\FreshMarketSeller::TOP_RATED_MIN_REVIEWS }} ครั้งขึ้นไป) → ใกล้สุด · อยู่นอกรัศมีของผู้ซื้อจะไม่แสดง</div>
+            <form method="POST" action="{{ route('admin.fresh-market.sellers.promo', $seller) }}" class="flex flex-col gap-[10px]" x-data="{ busy: false, type: @js((string) old('promo_type', $seller->promo_type)) }" @submit="busy = true">
+                @csrf
+                <label>
+                    <span class="block text-[12.5px] text-tr-muted font-semibold mb-[6px]">แบบ</span>
+                    <select name="promo_type" class="tr-input" x-model="type">
+                        <option value="">เรียงตามปกติ</option>
+                        <option value="ad">โฆษณา (ร้านซื้อพื้นที่ ผู้ซื้อเห็นป้าย "โฆษณา")</option>
+                        <option value="pick">แอดมินเลือก (ป้าย "ไทยพร้อมแนะนำ")</option>
+                    </select>
+                </label>
+                <div class="flex flex-col gap-[10px]" x-show="type !== ''" x-cloak>
+                    <label>
+                        <span class="block text-[12.5px] text-tr-muted font-semibold mb-[6px]">เริ่มวันที่ (ว่าง = ทันที)</span>
+                        <input type="date" name="promo_starts_on" class="tr-input tr-num" value="{{ old('promo_starts_on', $seller->promo_starts_at?->format('Y-m-d')) }}">
+                    </label>
+                    <label>
+                        <span class="block text-[12.5px] text-tr-muted font-semibold mb-[6px]">ถึงวันที่ <span x-show="type === 'pick'">(ว่าง = ไม่มีวันหมด)</span></span>
+                        <input type="date" name="promo_ends_on" class="tr-input tr-num" min="{{ now()->format('Y-m-d') }}" :required="type === 'ad'" :disabled="type === ''" value="{{ old('promo_ends_on', $seller->promo_ends_at?->format('Y-m-d')) }}">
+                    </label>
+                    <label>
+                        <span class="block text-[12.5px] text-tr-muted font-semibold mb-[6px]">ลำดับในกลุ่มเดียวกัน (เลขน้อยขึ้นก่อน)</span>
+                        <input type="number" name="promo_rank" min="1" max="999" class="tr-input tr-num" value="{{ old('promo_rank', $seller->promo_rank ?: 100) }}">
+                    </label>
+                </div>
+                @foreach (['promo_type', 'promo_rank', 'promo_starts_on', 'promo_ends_on'] as $promoField)
+                    @error($promoField)<p class="text-[12.5px] text-tr-danger m-0">{{ $message }}</p>@enderror
+                @endforeach
+                <button type="submit" class="tr-btn tr-btn-primary" :disabled="busy"><i class="fas fa-check" aria-hidden="true"></i> บันทึก</button>
             </form>
         </div>
 

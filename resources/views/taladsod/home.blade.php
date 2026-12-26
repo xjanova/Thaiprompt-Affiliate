@@ -163,7 +163,7 @@
                             @endforelse
                         </div>
 
-                        {{-- หลังแชร์ตำแหน่ง: ร้านใกล้คุณเรียงตามระยะ --}}
+                        {{-- หลังแชร์ตำแหน่ง: ร้านในรัศมี (โฆษณา/แนะนำขึ้นก่อน พร้อมป้าย แล้วเรียงตามระยะ) --}}
                         <div class="ts-stack" style="gap:10px;" x-show="located" x-cloak>
                             <div data-tour="market.home.shops" class="ts-row" style="justify-content:space-between;">
                                 <b style="font-size:14px;" x-text="shops.length > 0 ? ('พบ ' + shops.length + ' ร้านในรัศมี ' + radius + ' กม.') : ('ยังไม่มีร้านเปิดในรัศมี ' + radius + ' กม.')"></b>
@@ -180,6 +180,7 @@
                                     <span style="flex:1; min-width:0; display:flex; flex-direction:column; gap:6px;">
                                         <b style="font-size:14.5px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;" x-text="shop.shop_name"></b>
                                         <span class="ts-row" style="gap:6px;">
+                                            <template x-if="shop.recommend"><span class="ts-pill" :class="shop.recommend.type === 'ad' ? 'ts-tone-muted' : 'ts-tone-gold'" x-text="shop.recommend.label"></span></template>
                                             <span class="ts-pill ts-tone-ok"><span class="ts-dot" :class="shop.location && shop.location.is_live ? 'live' : ''"></span> <span x-text="shop.location && shop.location.is_live ? 'เปิดอยู่ · ตำแหน่งสด' : 'เปิดอยู่'"></span></span>
                                             <span class="ts-pill ts-tone-deep" x-show="shop.is_mobile"><i class="fas fa-cart-flatbed" aria-hidden="true"></i> รถเข็น/ตลาดนัด</span>
                                             <span class="ts-pill ts-tone-info"><i class="fas fa-location-dot" aria-hidden="true"></i> <span x-text="window.ts.distance(shop.distance_km)"></span></span>

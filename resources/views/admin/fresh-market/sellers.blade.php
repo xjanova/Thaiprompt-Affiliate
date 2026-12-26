@@ -1,7 +1,7 @@
 {{--
  | ผู้ขายตลาดไทยพร้อม (admin.fresh-market.sellers) — ธีม V4
  | ตัวแปรจาก Admin\FreshMarketController@sellers: $sellers (paginator, with user, withCount listings/orders)
- | ตัวกรอง GET: status (active|suspended|unverified|verified), search
+ | ตัวกรอง GET: status (active|suspended|unverified|verified|promo), search
  | สถานะร้านใช้ $seller->status_key (suspended|inactive|unverified|active) — ไม่มีคอลัมน์ status จริง
  | การกระทำ: POST sellers.verify / sellers.suspend {reason?} / sellers.activate (ผ่านโมดัลยืนยัน)
 --}}
@@ -12,7 +12,7 @@
 @section('content')
 @include('admin.riders.partials.v4-kit')
 @php
-    $statusFilters = ['' => 'ทั้งหมด', 'active' => 'เปิดขาย', 'unverified' => 'รอยืนยัน', 'verified' => 'ยืนยันแล้ว', 'suspended' => 'ถูกระงับ'];
+    $statusFilters = ['' => 'ทั้งหมด', 'active' => 'เปิดขาย', 'unverified' => 'รอยืนยัน', 'verified' => 'ยืนยันแล้ว', 'promo' => 'ขึ้นก่อน', 'suspended' => 'ถูกระงับ'];
     $hasFilter = request()->hasAny(['status', 'search']);
 @endphp
 <x-royal.page-header title="ผู้ขายตลาดไทยพร้อม" icon="fa-store" sub="ยืนยันร้าน ระงับร้านที่ผิดกฎ และดูยอดขาย/ค่า GP ค้างของแต่ละร้าน" :back="route('admin.fresh-market.dashboard')" />
@@ -85,6 +85,9 @@
                                     @include('admin.riders.partials.status', ['statusKind' => 'seller', 'statusValue' => $seller->status_key, 'statusLabel' => null])
                                     @if ($seller->is_verified && $seller->status_key !== 'unverified')
                                         <span class="text-xs text-tr-muted"><i class="fas fa-certificate"></i> ยืนยันแล้ว</span>
+                                    @endif
+                                    @if ($seller->promo_type)
+                                        <span class="text-xs text-tr-muted"><i class="fas fa-bullhorn"></i> {{ \App\Models\FreshMarketSeller::PROMO_LABELS[$seller->promo_type] ?? $seller->promo_type }}{{ $seller->activePromo() ? '' : ($seller->promo_starts_at?->isFuture() ? ' (ยังไม่เริ่ม)' : ' (หมดเวลา)') }}</span>
                                     @endif
                                 </div>
                             </td>

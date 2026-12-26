@@ -221,7 +221,7 @@ class ZoneSuggestionService
      *
      * @return array<string, array{0: float, 1: float}>
      */
-    private function centers(): array
+    public function centers(): array
     {
         if ($this->centers === null) {
             $raw = @file_get_contents(resource_path('data/zone-map/amphoe-centers.json'));

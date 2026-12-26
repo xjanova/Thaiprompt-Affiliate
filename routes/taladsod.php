@@ -54,6 +54,13 @@ Route::prefix('taladsod')->name('taladsod.')->group(function () {
     Route::get('/api/nearby-shops', [HomeController::class, 'nearbyShops'])
         ->middleware('throttle:60,1,web-fm-nearby-shops')
         ->name('api.nearby-shops');
+    // หน้าแรกไทยพร้อม: ร้าน + สินค้าในรัศมีจริงจาก GPS หรืออำเภอที่เลือกเอง (2026-12-26)
+    Route::get('/api/near-me', [\App\Http\Controllers\FreshMarket\NearMeController::class, 'feed'])
+        ->middleware('throttle:60,1,web-fm-near-me')
+        ->name('api.near-me');
+    Route::get('/api/places', [\App\Http\Controllers\FreshMarket\NearMeController::class, 'places'])
+        ->middleware('throttle:30,1,web-fm-places')
+        ->name('api.places');
     // ตำแหน่งร้านตอนนี้ (poll บนหน้าร้าน — ร้านเคลื่อนที่เปิดเผยตำแหน่งเฉพาะตอนเปิดร้าน) (2026-09-26)
     Route::get('/shop/{id}/location', [\App\Http\Controllers\FreshMarket\ShopPresenceController::class, 'shopLocation'])
         ->whereNumber('id')
