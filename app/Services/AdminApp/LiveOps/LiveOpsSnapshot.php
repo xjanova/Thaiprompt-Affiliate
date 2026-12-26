@@ -669,7 +669,9 @@ class LiveOpsSnapshot
         }
 
         // งานวิ่งอยู่แต่ GPS ไรเดอร์เงียบ (หรือระบบหยุดงานชั่วคราวเพราะ GPS หาย)
-        if (RiderJob::isActiveStatus($status) && ($rider === null || $rider['stale'] || ! $job->gps_active)) {
+        // อ่านหมวดไรเดอร์ไม่ได้ = ไม่รู้ว่าเงียบไหม → ดูเฉพาะธงบนตัวงาน ไม่งั้นทุกงานจะขึ้นเตือนพร้อมกัน
+        $riderSilent = $rider === null ? ! in_array('riders', $this->degraded, true) : $rider['stale'];
+        if (RiderJob::isActiveStatus($status) && ($riderSilent || ! $job->gps_active)) {
             $alerts[] = 'gps_stale';
         }
 

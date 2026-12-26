@@ -290,6 +290,21 @@ class AdminAppLiveOpsTest extends TestCase
         $this->assertSame(1, $data['stats']['jobs_by_status']['pending'], 'สถิติงานยังอ่านได้ตามปกติ');
     }
 
+    public function test_unreadable_riders_do_not_flag_every_running_job_as_gps_stale(): void
+    {
+        $running = $this->makeJob(['status' => 'delivering', 'rider_id' => $this->makeRider()->id, 'gps_active' => true]);
+        $paused = $this->makeJob(['status' => 'delivering', 'rider_id' => $this->makeRider()->id, 'gps_active' => false]);
+        $this->actAs($this->makeAdmin());
+        Rider::retrieved(fn () => throw new \RuntimeException('riders unreadable'));
+
+        $data = $this->getJson('/api/admin/live-ops/snapshot')->assertOk()->json('data');
+
+        $this->assertSame(['riders'], $data['degraded']);
+        $alerts = array_column($data['jobs'], 'alerts', 'id');
+        $this->assertNotContains('gps_stale', $alerts[$running->id], 'ไม่รู้ว่า GPS เงียบ = ห้ามเตือน');
+        $this->assertContains('gps_stale', $alerts[$paused->id], 'ระบบหยุดงานเพราะ GPS หาย ยังต้องเตือน');
+    }
+
     public function test_snapshot_is_cached_and_shared_but_clock_is_fresh(): void
     {
         $this->makeRider();
