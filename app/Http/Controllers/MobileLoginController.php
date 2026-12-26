@@ -7,6 +7,7 @@ use App\Models\User;
 use App\Services\Auth\MobileAppLogin;
 use App\Services\Security\AccountSecurityNotice;
 use App\Services\Security\OwnerConfirmationService;
+use App\Services\TwoFactorService;
 use App\Support\InAppBrowser;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -73,6 +74,19 @@ class MobileLoginController extends Controller
                 'error' => 'expired',
                 'message' => 'ลิงก์หมดอายุแล้ว กรุณาเปิดจากแอพใหม่อีกครั้ง',
             ]);
+        }
+
+        // เพิ่งใส่รหัส 2 ชั้นของการล็อกอินรอบนี้เสร็จ → เข้าแอปต่อเลย
+        if (Auth::check() && ($signIn = app(MobileAppLogin::class)->takeTwoFactor(Auth::user(), $mobileAuthToken))) {
+            $response = $this->issueAuthCode($request, $mobileAuthToken, $signIn['owner_proven']);
+
+            if (! $signIn['keep_web']) {
+                Auth::guard('web')->logout();
+                $request->session()->invalidate();
+                $request->session()->regenerateToken();
+            }
+
+            return $response;
         }
 
         // ถ้า user login อยู่แล้ว → ไปหน้า confirm
@@ -168,8 +182,12 @@ class MobileLoginController extends Controller
         $request->session()->regenerate();
 
         // เพิ่งใส่รหัสผ่านถูก จึงไม่ต้องยืนยันตัวซ้ำ
-        return $this->issueAuthCode($request, $mobileAuthToken, app(OwnerConfirmationService::class)
-            ->provesOwner(Auth::user(), OwnerConfirmationService::PASSWORD));
+        $user = Auth::user();
+        $proven = app(OwnerConfirmationService::class)->provesOwner($user, OwnerConfirmationService::PASSWORD);
+
+        return app(TwoFactorService::class)->loginPassed($user)
+            ? $this->issueAuthCode($request, $mobileAuthToken, $proven)
+            : app(MobileAppLogin::class)->askTwoFactor($user, $mobileAuthToken, $request->token, $proven, true);
     }
 
     /**
@@ -289,6 +307,7 @@ class MobileLoginController extends Controller
             'auth_code_expires_at' => now()->addSeconds(self::AUTH_CODE_EXPIRY),
             'user_id' => Auth::id(),
             'owner_proven' => $ownerProven,
+            'two_factor_passed' => app(TwoFactorService::class)->loginProven(Auth::user()),
         ]);
 
         Log::info('Mobile login authorized successfully', [

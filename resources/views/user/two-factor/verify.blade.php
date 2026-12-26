@@ -3,7 +3,7 @@
     มาจาก RequireTwoFactor / TwoFactorController::requireFreshVerification — action บอกว่ากำลังจะทำอะไร, redirect ผ่าน safeRedirect แล้ว
     ส่งรหัสผ่าน fetch → verify-code / verify-recovery-code (ตอบ JSON, ผิด = 422, ถี่เกิน = 429)
 --}}
-@extends('layouts.user-nova')
+@extends('layouts.user-nova', ['nvmLocked' => ($action ?? null) === 'login'])
 
 @section('title', 'ยืนยันตัวตน 2 ชั้น')
 
@@ -11,8 +11,11 @@
     $nvArt = fn (string $name, string $fallback) => is_file(public_path("images/nova/account/{$name}.webp"))
         ? asset("images/nova/account/{$name}.webp") : asset("images/nova/{$fallback}.webp");
     $action = (string) ($action ?? 'general');
+    $isLogin = $action === 'login';
+    $sendVia = $sendVia ?? null; // 'SMS' / 'LINE' = ต้องกดขอรหัสก่อน
     // ชื่อรายการที่กำลังจะทำ — ให้ผู้ใช้รู้ว่ารหัสนี้ใช้ยืนยันอะไร (กันหลงกรอกให้หน้าปลอม)
     $purpose = match (true) {
+        $isLogin => 'เข้าสู่ระบบ',
         $action === 'withdrawal' => 'ถอนเงิน',
         $action === 'transfer' => 'โอนเงิน',
         $action === 'payment_method_change' => 'เปลี่ยนบัญชีรับเงิน',
@@ -34,10 +37,12 @@
 <section class="nvm-ph" aria-labelledby="nvm-2fv-h">
     <div class="nvm-ph__in">
         <div class="nvm-ph__txt">
-            <a class="nvm-ph__back" href="{{ $back }}"><svg class="nvm-ico"><use href="#nvm-i-arrow"/></svg>ย้อนกลับ</a>
+            @unless($isLogin)
+                <a class="nvm-ph__back" href="{{ $back }}"><svg class="nvm-ico"><use href="#nvm-i-arrow"/></svg>ย้อนกลับ</a>
+            @endunless
             <div class="nvm-eyebrow nvm-latin">Verify it's you</div>
             <h1 id="nvm-2fv-h">ยืนยันตัวตน</h1>
-            <p class="nvm-ph__lead">{{ $purpose ? 'ก่อน'.$purpose.' ' : '' }}กรอกรหัส 6 หลักจากแอป Authenticator ในมือถือของคุณ</p>
+            <p class="nvm-ph__lead">{{ $purpose ? 'ก่อน'.$purpose.' ' : '' }}กรอกรหัส 6 หลัก{{ $sendVia ? 'ที่ส่งทาง '.$sendVia : 'จากแอป Authenticator ในมือถือของคุณ' }}</p>
             @if($purpose)
                 <div class="nvm-pills"><span class="nvm-pill nvm-pill--glass"><svg class="nvm-ico"><use href="#nvm-i-lock"/></svg>รายการ: {{ $purpose }}</span></div>
             @endif
@@ -50,13 +55,17 @@
     <section class="nvm-card nvm-box nvm-2fv" aria-labelledby="nvm-2fv-form-h">
         {{-- รหัสจากแอป --}}
         <form x-show="mode === 'code'" @submit.prevent="send()" class="nvm-form" x-ref="codeForm">
-            <div class="nvm-sec-h"><div><small class="nvm-latin">Authenticator code</small><h2 id="nvm-2fv-form-h">รหัสจากแอป</h2></div></div>
+            <div class="nvm-sec-h"><div><small class="nvm-latin">{{ $sendVia ? 'One-time code' : 'Authenticator code' }}</small><h2 id="nvm-2fv-form-h">{{ $sendVia ? 'รหัสทาง '.$sendVia : 'รหัสจากแอป' }}</h2></div></div>
+            @if($sendVia)
+                <button type="button" class="nvm-btn nvm-btn--line" @click="requestCode()" :disabled="busy">ส่งรหัสทาง {{ $sendVia }}</button>
+                <span class="nvm-help" x-show="sent" x-cloak x-text="sent" role="status"></span>
+            @endif
             <div data-tour="member.two-factor-verify.code" class="nvm-field">
-                <label class="nvm-sr" for="nvm-2fv-code">รหัส 6 หลักจากแอป Authenticator</label>
+                <label class="nvm-sr" for="nvm-2fv-code">รหัส 6 หลัก{{ $sendVia ? 'ที่ส่งทาง '.$sendVia : 'จากแอป Authenticator' }}</label>
                 <input id="nvm-2fv-code" x-ref="code" type="text" x-model="code" @input="code = code.replace(/\D/g, '').slice(0, 6); if (code.length === 6) send()"
                        inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" required autofocus placeholder="000000"
                        class="nvm-input nvm-otp" :class="err ? 'is-bad' : ''" :disabled="busy" aria-describedby="nvm-2fv-help">
-                <span class="nvm-help" id="nvm-2fv-help">ในแอปมองหาชื่อ {{ config('app.name', 'Thaiprompt') }} — รหัสเปลี่ยนทุก 30 วินาที ถ้าใกล้หมดเวลา รอรหัสใหม่</span>
+                <span class="nvm-help" id="nvm-2fv-help">{{ $sendVia ? 'กดส่งรหัสด้านบน แล้วกรอกรหัสล่าสุดที่ได้รับ' : 'ในแอปมองหาชื่อ '.config('app.name', 'Thaiprompt').' — รหัสเปลี่ยนทุก 30 วินาที ถ้าใกล้หมดเวลา รอรหัสใหม่' }}</span>
                 <span class="nvm-err" x-show="err" x-cloak x-text="err" role="alert"></span>
             </div>
             @if($rememberDays)
@@ -101,7 +110,16 @@
             <li>มือถือหายหรือลบแอปไปแล้ว ใช้รหัสกู้คืนที่จดไว้แทน</li>
             <li>ไม่มีทั้งสองอย่าง แจ้งทีมงานเพื่อยืนยันตัวตนด้วยวิธีอื่น</li>
         </ol>
-        <a class="nvm-btn nvm-btn--line nvm-btn--sm nvm-gap-t" href="{{ route('user.tickets.create') }}"><svg class="nvm-ico"><use href="#nvm-i-info"/></svg>ติดต่อทีมงาน</a>
+        @if($isLogin)
+            {{-- ยังเข้าสู่ระบบไม่เสร็จ เปิดหน้าอื่นไม่ได้ → ออกจากระบบก่อน --}}
+            <p class="nvm-desc">ออกจากระบบแล้วแจ้งทีมงานได้ที่หน้าติดต่อเรา</p>
+            <form method="POST" action="{{ route('logout') }}">
+                @csrf
+                <button type="submit" class="nvm-btn nvm-btn--line nvm-btn--sm nvm-gap-t">ออกจากระบบ</button>
+            </form>
+        @else
+            <a class="nvm-btn nvm-btn--line nvm-btn--sm nvm-gap-t" href="{{ route('user.tickets.create') }}"><svg class="nvm-ico"><use href="#nvm-i-info"/></svg>ติดต่อทีมงาน</a>
+        @endif
         <p class="nvm-note"><svg class="nvm-ico"><use href="#nvm-i-lock"/></svg>ทีมงานไม่เคยขอรหัส 6 หลักหรือรหัสกู้คืนของคุณ ทั้งทางแชต โทรศัพท์ หรืออีเมล</p>
     </aside>
 </div>
@@ -128,11 +146,23 @@
 
         window.Alpine.data('nvm2faVerify', function () {
             return {
-                mode: 'code', code: '', rec: '', remember: false, busy: false, err: '', note: '', next: @js($redirect),
+                mode: 'code', code: '', rec: '', remember: false, busy: false, err: '', note: '', sent: '', next: @js($redirect),
                 action: @js($action),
                 switchTo(m) {
                     this.mode = m; this.err = '';
                     this.$nextTick(() => (m === 'code' ? this.$refs.code : this.$refs.rec).focus());
+                },
+                async requestCode() {
+                    if (this.busy) return;
+                    this.busy = true; this.err = ''; this.sent = '';
+                    try {
+                        var r = await post(@js(route('user.two-factor.send-code')), { action: this.action });
+                        if (r.res.ok && r.data && r.data.success) { this.sent = r.data.message; } else { this.err = errText(r, 'ส่งรหัสไม่สำเร็จ ลองใหม่อีกครั้ง'); }
+                    } catch (e) {
+                        this.err = 'เชื่อมต่อไม่ได้ ตรวจอินเทอร์เน็ตแล้วลองใหม่';
+                    }
+                    this.busy = false;
+                    this.$nextTick(() => this.$refs.code.focus());
                 },
                 async send() {
                     if (this.busy || this.code.length !== 6) return;

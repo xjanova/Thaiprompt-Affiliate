@@ -7,6 +7,7 @@ use App\Http\Middleware\EnsureAccountActive;
 use App\Models\User;
 use App\Services\PushTokenService;
 use App\Services\Security\OwnerConfirmationService;
+use App\Services\TwoFactorService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
@@ -47,6 +48,10 @@ class AuthController extends Controller
                 'code' => 'ACCOUNT_SUSPENDED',
                 'message' => EnsureAccountActive::SUSPENDED_MESSAGE,
             ], 403);
+        }
+
+        if (app(TwoFactorService::class)->neededAtLogin($user)) {
+            return TwoFactorService::appSignInRefused();
         }
 
         $proven = app(OwnerConfirmationService::class)->provesOwner($user, OwnerConfirmationService::PASSWORD);

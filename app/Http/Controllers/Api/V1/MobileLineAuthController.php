@@ -7,6 +7,7 @@ use App\Models\LineLoginLog;
 use App\Models\LineOaSetting;
 use App\Models\User;
 use App\Services\Security\OwnerConfirmationService;
+use App\Services\TwoFactorService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -118,6 +119,10 @@ class MobileLineAuthController extends Controller
 
             // ค้นหา user ที่มี LINE ID นี้
             $user = User::where('line_user_id', $lineUserId)->first();
+
+            if ($user && app(TwoFactorService::class)->neededAtLogin($user)) {
+                return TwoFactorService::appSignInRefused();
+            }
 
             if ($user) {
                 // มี user อยู่แล้ว - login

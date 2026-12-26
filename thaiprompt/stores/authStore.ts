@@ -46,6 +46,8 @@ interface AuthState {
   webAuthCodeVerifier: string | null;
   webAuthState: string | null;
   webAuthLoginToken: string | null;
+  /** การเข้าสู่ระบบครั้งล่าสุดถูกปฏิเสธเพราะต้องใส่รหัส 2 ชั้น (อ่านผ่าน takeTwoFactorRequired) */
+  twoFactorRequired: boolean;
 
   // Actions
   initialize: () => Promise<void>;
@@ -66,6 +68,10 @@ interface AuthState {
   clearSession: (message?: string | null) => Promise<void>;
   refreshUser: () => Promise<void>;
   clearError: () => void;
+  /**
+   * การเข้าสู่ระบบครั้งล่าสุดต้องใส่รหัส 2 ชั้นไหม — ใช่ = ล้างข้อความแล้วให้หน้าเข้าสู่ระบบเปิดหน้าเว็บต่อ (อ่านได้ครั้งเดียว)
+   */
+  takeTwoFactorRequired: () => boolean;
   updateUser: (user: Partial<User>) => void;
 }
 
@@ -85,6 +91,9 @@ const saveUserToStorage = async (user: User): Promise<void> => {
  */
 const thaiMessageOr = (message: string | undefined, fallback: string): string =>
   message && /[\u0E00-\u0E7F]/.test(message) ? message : fallback;
+
+/** เซิร์ฟเวอร์ให้เข้าสู่ระบบผ่านหน้าเว็บแทน เพราะบัญชีนี้ต้องใส่รหัส 2 ชั้น */
+const TWO_FACTOR_REQUIRED = 'TWO_FACTOR_REQUIRED';
 
 /**
  * โหลดข้อมูล user จาก SecureStore
@@ -116,6 +125,13 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   webAuthCodeVerifier: null,
   webAuthState: null,
   webAuthLoginToken: null,
+  twoFactorRequired: false,
+
+  takeTwoFactorRequired: () => {
+    const required = get().twoFactorRequired;
+    if (required) set({ twoFactorRequired: false, error: null });
+    return required;
+  },
 
   /**
    * Initialize - เรียกตอนเปิด app
@@ -299,6 +315,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
 
       set({
         error: response.message || 'เข้าสู่ระบบไม่สำเร็จ',
+        twoFactorRequired: response.code === TWO_FACTOR_REQUIRED,
         isLoading: false,
       });
       return false;
@@ -391,6 +408,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
 
       set({
         error: response.message || 'เข้าสู่ระบบด้วย LINE ไม่สำเร็จ',
+        twoFactorRequired: response.code === TWO_FACTOR_REQUIRED,
         isLoading: false,
         lineLoginState: null,
       });

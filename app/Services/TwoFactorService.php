@@ -5,8 +5,11 @@ namespace App\Services;
 use App\Models\TwoFactorSetting;
 use App\Models\TwoFactorUserSetting;
 use App\Models\User;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cookie;
 use Illuminate\Support\Facades\Session;
+use Illuminate\Support\Str;
 
 /**
  * TwoFactorService - บริการจัดการ Two-Factor Authentication
@@ -18,6 +21,15 @@ use Illuminate\Support\Facades\Session;
  */
 class TwoFactorService
 {
+    /** session: id ผู้ใช้ที่ผ่านขั้นรหัสตอนเข้าสู่ระบบแล้ว (อยู่จนออกจากระบบ ไม่ขึ้นกับช่วงผ่อนผัน) */
+    private const LOGIN_SESSION = '2fa_login_user';
+
+    /** ability ของ token แอปที่ผ่านขั้นรหัสตอนเข้าสู่ระบบแล้ว */
+    private const TOKEN_PASSED = '2fa-passed';
+
+    /** คุกกี้ของอุปกรณ์ที่ผู้ใช้เลือกให้จำ (ต่อท้ายด้วย id ผู้ใช้) */
+    private const DEVICE_COOKIE = 'tp_2fa_device_';
+
     private OtpService $otpService;
 
     public function __construct(OtpService $otpService)
@@ -30,34 +42,106 @@ class TwoFactorService
      */
     public function isRequired(string $action, User $user, ?float $amount = null): bool
     {
-        // Check global 2FA settings
+        // ผู้ใช้ที่ยังไม่เปิด 2FA ไม่ต้องยืนยัน
+        $userSettings = $this->settingsNeeding($action, $user, $amount);
+
+        return $userSettings !== null && ! $this->provenOnThisBrowser($user, $userSettings);
+    }
+
+    /**
+     * บัญชีนี้ต้องใส่รหัสตอนเข้าสู่ระบบไหม (ดูจากการตั้งค่าอย่างเดียว ไม่ดู session หรืออุปกรณ์ — ใช้กับ API ของแอป)
+     */
+    public function neededAtLogin(User $user): bool
+    {
+        return $this->settingsNeeding('login', $user) !== null;
+    }
+
+    /**
+     * session นี้ใช้งานเป็นผู้ใช้คนนี้ได้หรือยัง (EnsureTwoFactorLogin เรียกทุกหน้า)
+     */
+    public function loginPassed(User $user): bool
+    {
+        if ((int) Session::get(self::LOGIN_SESSION) === (int) $user->id) {
+            return true;
+        }
+
+        $userSettings = $this->settingsNeeding('login', $user);
+        if ($userSettings === null) {
+            return true;
+        }
+
+        if (! $this->provenOnThisBrowser($user, $userSettings)) {
+            return false;
+        }
+
+        // จำไว้ทั้ง session จะได้ไม่ถามซ้ำกลางทาง และไม่ต้องบันทึกอุปกรณ์ทุกหน้า
+        $this->markLoginPassed($user);
+
+        return true;
+    }
+
+    /** session นี้ผ่านขั้นรหัสมาจริง (บัญชีที่ไม่ต้องใส่รหัส = false) */
+    public function loginProven(User $user): bool
+    {
+        return $this->loginPassed($user) && (int) Session::get(self::LOGIN_SESSION) === (int) $user->id;
+    }
+
+    public function markLoginPassed(User $user): void
+    {
+        Session::put(self::LOGIN_SESSION, (int) $user->id);
+    }
+
+    /**
+     * @param  list<string>  $abilities
+     * @return list<string>
+     */
+    public static function tokenAbilities(bool $passed, array $abilities): array
+    {
+        return $passed ? [...$abilities, self::TOKEN_PASSED] : $abilities;
+    }
+
+    /** คำขอนี้มาจาก token แอปที่ผ่านขั้นรหัสมาแล้วไหม */
+    public static function tokenPassed(User $user): bool
+    {
+        return in_array(self::TOKEN_PASSED, (array) ($user->currentAccessToken()?->abilities ?? []), true);
+    }
+
+    /**
+     * API ของแอปที่ออก token ตรงๆ ไม่มีหน้าให้ใส่รหัส → แอปต้องพาไปเข้าสู่ระบบผ่านหน้าเว็บแทน
+     * (แอปรุ่นที่ไม่รู้จัก code นี้จะแสดงข้อความ)
+     */
+    public static function appSignInRefused(): JsonResponse
+    {
+        return response()->json([
+            'success' => false,
+            'code' => 'TWO_FACTOR_REQUIRED',
+            'message' => 'บัญชีนี้ต้องใส่รหัส 2 ชั้น กรุณาอัปเดตแอปเป็นรุ่นล่าสุดแล้วเข้าสู่ระบบอีกครั้ง',
+        ], 403);
+    }
+
+    /** การตั้งค่า 2FA ของผู้ใช้ ถ้าเรื่องนี้ต้องใช้รหัสและผู้ใช้เปิด 2FA ไว้ */
+    private function settingsNeeding(string $action, User $user, ?float $amount = null): ?TwoFactorUserSetting
+    {
         if (! TwoFactorSetting::isRequiredFor($action, $user, $amount)) {
-            return false;
+            return null;
         }
 
-        // Check user's 2FA settings
-        $userSettings = TwoFactorUserSetting::where('user_id', $user->id)->first();
+        return TwoFactorUserSetting::where('user_id', $user->id)->where('enabled', true)->first();
+    }
 
-        if (! $userSettings || ! $userSettings->enabled) {
-            // If 2FA is required but user hasn't set it up, they must set it up
-            return false;
-        }
-
+    private function provenOnThisBrowser(User $user, TwoFactorUserSetting $userSettings): bool
+    {
         // ยืนยันไปแล้วใน session นี้ภายในช่วงผ่อนผัน → ไม่ถามซ้ำ (ครอบคลุมทุก action ใน session เดียวกัน)
         // 🔒 (2026-10-29) เดิมใช้ last_verified_at ในฐานข้อมูล → ยืนยันบนเครื่องหนึ่งครั้ง ทุก session ทุกเครื่อง
         //    (รวมถึงเครื่องที่ถูกขโมย session) ข้าม 2FA ได้ 15 นาที
         // ต้องเป็นการยืนยันของผู้ใช้คนนี้เท่านั้น (เช็คก่อนล็อกอิน เช่น OAuth callback ผู้ใช้ยังไม่ใช่ Auth::user())
         if ($this->isVerified(null, $user->id)) {
-            return false;
+            return true;
         }
 
-        // Check if device is trusted
-        $deviceFingerprint = $this->getDeviceFingerprint();
-        if ($deviceFingerprint && $userSettings->isTrustedDevice($deviceFingerprint)) {
-            return false;
-        }
+        $deviceFingerprint = $this->getDeviceFingerprint($user);
 
-        return true;
+        return $deviceFingerprint !== null && $userSettings->isTrustedDevice($deviceFingerprint);
     }
 
     /**
@@ -102,10 +186,7 @@ class TwoFactorService
 
         // Remember device if requested
         if ($rememberDevice && TwoFactorSetting::canRememberDevice()) {
-            $deviceFingerprint = $this->getDeviceFingerprint();
-            if ($deviceFingerprint) {
-                $userSettings->addTrustedDevice($deviceFingerprint, $this->getDeviceName());
-            }
+            $userSettings->addTrustedDevice($this->rememberDevice($user), $this->getDeviceName());
         }
 
         // Clear verification session
@@ -340,18 +421,25 @@ class TwoFactorService
     }
 
     /**
-     * Get device fingerprint
+     * ลายนิ้วมือของอุปกรณ์ที่จำไว้ = hash ของรหัสสุ่มในคุกกี้ (ไม่ซ้ำกันทุกเบราว์เซอร์ และไม่เปลี่ยนตามเครือข่าย)
      */
-    private function getDeviceFingerprint(): ?string
+    private function getDeviceFingerprint(User $user): ?string
     {
-        $userAgent = request()->userAgent();
-        $ip = request()->ip();
+        $token = request()->cookie(self::DEVICE_COOKIE.$user->id);
 
-        if (! $userAgent) {
-            return null;
-        }
+        return is_string($token) && strlen($token) === 64 ? hash('sha256', $token) : null;
+    }
 
-        return hash('sha256', $userAgent.'|'.$ip);
+    /**
+     * ฝากรหัสสุ่มไว้ในเบราว์เซอร์นี้ คืนลายนิ้วมือที่ต้องเก็บในบัญชี
+     */
+    private function rememberDevice(User $user): string
+    {
+        $token = Str::random(64);
+        $days = TwoFactorSetting::getActive()->remember_device_days ?? 30;
+        Cookie::queue(Cookie::make(self::DEVICE_COOKIE.$user->id, $token, $days * 24 * 60, httpOnly: true, sameSite: 'lax'));
+
+        return hash('sha256', $token);
     }
 
     /**
@@ -391,6 +479,7 @@ class TwoFactorService
         Session::put('2fa_verified_at', now()->toDateTimeString());
         Session::put('2fa_verified_for', $action);
         Session::put('2fa_verified_user', (int) $user->id);
+        $this->markLoginPassed($user);
     }
 
     /**
@@ -435,7 +524,7 @@ class TwoFactorService
      */
     public function clearVerification(): void
     {
-        Session::forget(['2fa_verified_at', '2fa_verified_for', '2fa_verified_user', '2fa_verification_pending']);
+        Session::forget(['2fa_verified_at', '2fa_verified_for', '2fa_verified_user', '2fa_verification_pending', self::LOGIN_SESSION]);
     }
 
     /**

@@ -86,6 +86,7 @@ export default function LoginScreen() {
     handleLineCallback,
     loginWithWeb,
     handleWebAuthCallback,
+    takeTwoFactorRequired,
     isLoading,
     error,
     clearError,
@@ -147,6 +148,60 @@ export default function LoginScreen() {
     });
   }, []);
 
+  /**
+   * เข้าสู่ระบบผ่านหน้าเว็บ (PKCE)
+   * ขอ login_url (มี provider = เว็บพาไปหน้าอนุญาตทันที) → กลับ thaiprompt://auth?code → แลก token
+   */
+  const openWebSignIn = useCallback(
+    async (label: string, provider?: SocialProvider) => {
+      const deviceId = await getDeviceId();
+      const deviceName = Device.modelName || Device.deviceName || 'Mobile App';
+      const result = await loginWithWeb(deviceId, deviceName, provider, normalizeReferralCode(referral));
+      if (!result.success || !result.loginUrl) {
+        // ข้อความจาก store เป็นภาษาไทยเสมอ (แสดงในกล่องแดงบนการ์ดด้วย)
+        Alert.alert(label, result.message || 'เชื่อมต่อไม่ได้ ลองใหม่อีกครั้งนะ');
+        return;
+      }
+
+      setWebAuthSessionPending(true);
+      try {
+        const browserResult = await WebBrowser.openAuthSessionAsync(result.loginUrl, WEB_AUTH_REDIRECT_URL);
+        // ผู้ใช้ปิดหน้าต่างเอง (cancel / dismiss) = ไม่ต้องแจ้งอะไร
+        if (browserResult.type !== 'success' || !browserResult.url) return;
+
+        const { code, state, error: authError } = parseWebAuthRedirect(browserResult.url);
+        if (code && state) {
+          // deep link (หน้า /auth) อาจได้ code ตัวเดียวกัน — ใครได้ก่อนคนนั้นแลก
+          if (!claimWebAuthCode(code)) return;
+          const ok = await handleWebAuthCallback(code, state);
+          if (ok) router.replace('/(tabs)');
+        } else if (authError && authError !== 'access_denied') {
+          Alert.alert(`${label} ไม่สำเร็จ`, 'ลองใหม่อีกครั้ง หรือใช้อีเมลแทนนะ');
+        }
+      } finally {
+        setWebAuthSessionPending(false);
+      }
+    },
+    [loginWithWeb, handleWebAuthCallback, referral]
+  );
+
+  /** บัญชีที่ต้องใส่รหัส 2 ชั้น เข้าสู่ระบบจากในแอปตรงๆ ไม่ได้ → เปิดหน้าเว็บให้ใส่รหัส แล้วกลับเข้าแอปเอง */
+  const continueWithTwoFactor = useCallback(
+    (provider?: SocialProvider) => {
+      if (!takeTwoFactorRequired()) return;
+      Alert.alert('ต้องใส่รหัส 2 ชั้น', 'เข้าสู่ระบบต่อในหน้าเว็บ แล้วใส่รหัส 6 หลัก เสร็จแล้วจะกลับเข้าแอปเอง', [
+        { text: 'ยกเลิก', style: 'cancel' },
+        {
+          text: 'ไปต่อ',
+          onPress: () => {
+            openWebSignIn('เข้าสู่ระบบ', provider).catch(() => Alert.alert('เข้าสู่ระบบไม่สำเร็จ', 'ลองใหม่อีกครั้งนะ'));
+          },
+        },
+      ]);
+    },
+    [takeTwoFactorRequired, openWebSignIn]
+  );
+
   // callback จาก LINE (deep link)
   useEffect(() => {
     const run = async () => {
@@ -158,6 +213,7 @@ export default function LoginScreen() {
           const inviteCode = takePendingReferral() ?? (await loadPendingReferral(params.state));
           const ok = await handleLineCallback(params.code, params.state, inviteCode);
           if (ok) router.replace('/(tabs)');
+          else continueWithTwoFactor('line');
         } finally {
           clearPendingReferral();
           if (mountedRef.current) setLineLoading(false);
@@ -206,6 +262,7 @@ export default function LoginScreen() {
             const ok = await handleLineCallback(code, state, takePendingReferral());
             clearPendingReferral();
             if (ok) router.replace('/(tabs)');
+            else continueWithTwoFactor('line');
           }
         }
       } else {
@@ -216,12 +273,9 @@ export default function LoginScreen() {
     } finally {
       if (mountedRef.current) setLineLoading(false);
     }
-  }, [lineLoading, loginWithLine, handleLineCallback, referral, referralUsable]);
+  }, [lineLoading, loginWithLine, handleLineCallback, continueWithTwoFactor, referral, referralUsable]);
 
-  /**
-   * เข้าสู่ระบบด้วย Facebook / Google ผ่านหน้าเว็บ (PKCE)
-   * ขอ login_url พร้อม provider → เว็บพาไปหน้าอนุญาตทันที → กลับ thaiprompt://auth?code → แลก token
-   */
+  /** เข้าสู่ระบบด้วย Facebook / Google ผ่านหน้าเว็บ */
   const loginSocial = useCallback(
     async (provider: WebProvider) => {
       if (socialLoading || lineLoading) return;
@@ -229,40 +283,14 @@ export default function LoginScreen() {
       setSocialLoading(provider);
       try {
         if (!(await referralUsable())) return;
-        const deviceId = await getDeviceId();
-        const deviceName = Device.modelName || Device.deviceName || 'Mobile App';
-        const result = await loginWithWeb(deviceId, deviceName, provider, normalizeReferralCode(referral));
-        if (!result.success || !result.loginUrl) {
-          // ข้อความจาก store เป็นภาษาไทยเสมอ (แสดงในกล่องแดงบนการ์ดด้วย)
-          Alert.alert(`เข้าสู่ระบบด้วย ${label}`, result.message || `เชื่อมต่อ ${label} ไม่ได้ ลองใหม่อีกครั้งนะ`);
-          return;
-        }
-
-        setWebAuthSessionPending(true);
-        try {
-          const browserResult = await WebBrowser.openAuthSessionAsync(result.loginUrl, WEB_AUTH_REDIRECT_URL);
-          // ผู้ใช้ปิดหน้าต่างเอง (cancel / dismiss) = ไม่ต้องแจ้งอะไร
-          if (browserResult.type !== 'success' || !browserResult.url) return;
-
-          const { code, state, error: authError } = parseWebAuthRedirect(browserResult.url);
-          if (code && state) {
-            // deep link (หน้า /auth) อาจได้ code ตัวเดียวกัน — ใครได้ก่อนคนนั้นแลก
-            if (!claimWebAuthCode(code)) return;
-            const ok = await handleWebAuthCallback(code, state);
-            if (ok) router.replace('/(tabs)');
-          } else if (authError && authError !== 'access_denied') {
-            Alert.alert(`เข้าสู่ระบบด้วย ${label} ไม่สำเร็จ`, 'ลองใหม่อีกครั้ง หรือใช้อีเมลแทนนะ');
-          }
-        } finally {
-          setWebAuthSessionPending(false);
-        }
+        await openWebSignIn(`เข้าสู่ระบบด้วย ${label}`, provider);
       } catch {
         Alert.alert(`เข้าสู่ระบบด้วย ${label} ไม่สำเร็จ`, 'ลองใหม่อีกครั้ง หรือใช้อีเมลแทนนะ');
       } finally {
         if (mountedRef.current) setSocialLoading(null);
       }
     },
-    [socialLoading, lineLoading, loginWithWeb, handleWebAuthCallback, referral, referralUsable]
+    [socialLoading, lineLoading, openWebSignIn, referralUsable]
   );
 
   const showSocial = lineEnabled || socialEnabled.facebook || socialEnabled.google;
@@ -291,6 +319,7 @@ export default function LoginScreen() {
     if (!validate()) return;
     const ok = await login(email.trim(), password);
     if (ok) router.replace('/(tabs)');
+    else continueWithTwoFactor();
   };
 
   const goBack = () => {

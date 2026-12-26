@@ -13,6 +13,7 @@ use App\Services\LineService;
 use App\Services\LineTokenService;
 use App\Services\ReferralShareService;
 use App\Services\Security\OwnerConfirmationService;
+use App\Services\TwoFactorService;
 use App\Support\LocalRedirect;
 use App\Support\PendingReferral;
 use Illuminate\Http\RedirectResponse;
@@ -722,6 +723,22 @@ class LineLoginController extends Controller
      */
     protected function authorizeMobileApp(User $user, string $mobileToken, string $mobileState, ?string $idToken = null): RedirectResponse|View
     {
-        return app(MobileAppLogin::class)->authorize($user, $mobileToken, $mobileState, 'line', OwnerConfirmationService::lineLoginVia($idToken));
+        $mobileLogin = app(MobileAppLogin::class);
+        $via = OwnerConfirmationService::lineLoginVia($idToken);
+
+        if (app(TwoFactorService::class)->loginPassed($user)) {
+            return $mobileLogin->authorize($user, $mobileToken, $mobileState, 'line', $via);
+        }
+
+        $pending = $mobileLogin->findPending($mobileToken, $mobileState);
+        if (! $pending) {
+            return $mobileLogin->expiredView();
+        }
+
+        // หน้าใส่รหัสต้องล็อกอินเว็บก่อน — ใส่เสร็จแล้วออกจากระบบเว็บให้เอง (เบราว์เซอร์ของมือถือไม่ค้าง session)
+        Auth::login($user);
+        Session::regenerate();
+
+        return $mobileLogin->askTwoFactor($user, $pending, $mobileToken, app(OwnerConfirmationService::class)->provesOwner($user, $via), false);
     }
 }

@@ -719,6 +719,10 @@ class MobileApiController extends Controller
             // ค้นหา user ด้วย LINE User ID
             $user = User::where('line_user_id', $lineUserId)->first();
 
+            if ($user && app(\App\Services\TwoFactorService::class)->neededAtLogin($user)) {
+                return \App\Services\TwoFactorService::appSignInRefused();
+            }
+
             if ($user) {
                 // User มีอยู่แล้ว - อัพเดทข้อมูล LINE
                 $user->update([
@@ -3501,6 +3505,8 @@ class MobileApiController extends Controller
                 'created_at' => now()->toISOString(),
                 'expires_at' => now()->addSeconds($ttl)->getTimestamp(),
                 'ip' => $request->ip(),
+                // แอปที่ใส่รหัส 2 ชั้นตอนเข้าสู่ระบบแล้ว เปิดหน้าเว็บได้โดยไม่ต้องใส่ซ้ำ
+                'two_factor' => \App\Services\TwoFactorService::tokenPassed($user),
             ], now()->addSeconds($ttl));
 
             $webUrl = rtrim(config('app.url'), '/').'/mobile-web-session?token='.$token;

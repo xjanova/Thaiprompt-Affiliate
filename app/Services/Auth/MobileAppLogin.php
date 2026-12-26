@@ -8,6 +8,7 @@ use App\Models\MobileAuthToken;
 use App\Models\User;
 use App\Services\LineService;
 use App\Services\Security\OwnerConfirmationService;
+use App\Services\TwoFactorService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Session;
@@ -38,6 +39,9 @@ class MobileAppLogin
      * อายุ auth_code (วินาที) — แอปต้องแลกให้ทันภายในเวลานี้
      */
     public const AUTH_CODE_TTL_SECONDS = 60;
+
+    /** session: การล็อกอินจากแอปที่รอใส่รหัส 2 ชั้น */
+    private const TWO_FACTOR_SESSION = 'mobile_login_two_factor';
 
     /**
      * ชื่อที่แสดงของผู้ให้บริการ (ใช้ใน log / ข้อความ)
@@ -175,6 +179,46 @@ class MobileAppLogin
     }
 
     /**
+     * บัญชีต้องใส่รหัส 2 ชั้นก่อนเข้าแอป → จำการล็อกอินรอบนี้ไว้ แล้วพาไปหน้าใส่รหัส (ผู้ใช้ล็อกอินเว็บอยู่แล้ว)
+     *
+     * ใส่เสร็จจะกลับมาที่ /mobile-login ซึ่งเรียก takeTwoFactor() แล้วพาเข้าแอปต่อ
+     *
+     * @param  bool  $ownerProven  การล็อกอินรอบนี้พิสูจน์ตัวเจ้าของแล้วไหม (OwnerConfirmationService::provesOwner)
+     * @param  bool  $keepWebSession  ให้เบราว์เซอร์ล็อกอินเว็บค้างไว้หลังเข้าแอปไหม
+     */
+    public function askTwoFactor(User $user, MobileAuthToken $token, string $loginToken, bool $ownerProven, bool $keepWebSession): RedirectResponse
+    {
+        Session::put(self::TWO_FACTOR_SESSION, [
+            'token_id' => $token->id,
+            'user_id' => $user->id,
+            'owner_proven' => $ownerProven,
+            'keep_web' => $keepWebSession,
+        ]);
+
+        return redirect()->route('user.two-factor.verify', [
+            'action' => 'login',
+            'redirect' => route('mobile-login.show', ['token' => $loginToken, 'state' => $token->state], false),
+        ]);
+    }
+
+    /**
+     * การล็อกอินจากแอปที่เพิ่งผ่านหน้าใส่รหัส (ใช้ครั้งเดียว · ต้องเป็นคนเดิม แอปรอบเดิม และใส่รหัสผ่านแล้วจริง)
+     *
+     * @return array{owner_proven: bool, keep_web: bool}|null
+     */
+    public function takeTwoFactor(User $user, MobileAuthToken $token): ?array
+    {
+        $pending = Session::pull(self::TWO_FACTOR_SESSION);
+
+        if (! is_array($pending) || $pending['token_id'] !== $token->id || $pending['user_id'] !== $user->id
+            || ! app(TwoFactorService::class)->loginProven($user)) {
+            return null;
+        }
+
+        return ['owner_proven' => $pending['owner_proven'], 'keep_web' => $pending['keep_web']];
+    }
+
+    /**
      * พากลับหน้าเข้าสู่ระบบของแอป (บนเว็บ) พร้อมข้อความภาษาไทย
      *
      * ใช้ตอนผู้ใช้กดยกเลิกที่ Google/Facebook หรือเกิดข้อผิดพลาดระหว่างทาง
@@ -246,6 +290,7 @@ class MobileAppLogin
             'auth_code' => hash('sha256', $authCode),
             'auth_code_expires_at' => now()->addSeconds(self::AUTH_CODE_TTL_SECONDS),
             'owner_proven' => app(OwnerConfirmationService::class)->provesOwner($user, $via),
+            'two_factor_passed' => app(TwoFactorService::class)->loginProven($user),
         ]);
 
         Log::info("Mobile app authorized via {$label} login", [

@@ -108,6 +108,7 @@ class FreshSocialOAuthTest extends TestCase
 
         $twoFactor = Mockery::mock(TwoFactorService::class);
         $twoFactor->shouldReceive('isRequired')->andReturn(false);
+        $twoFactor->shouldReceive('loginPassed')->andReturn(true);
         $this->app->instance(TwoFactorService::class, $twoFactor);
         foreach (['facebook' => FacebookLoginController::class, 'google' => GoogleLoginController::class] as $provider => $controller) {
             $mock = Mockery::mock($controller, $provider === 'google'
