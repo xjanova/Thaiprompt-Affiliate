@@ -305,18 +305,14 @@ class ServiceBookingController extends Controller
     public function myBookings(Request $request)
     {
         $query = ServiceBooking::where('user_id', auth()->id())
-            ->with(['service', 'category', 'provider']);
+            ->with(['service.category', 'category', 'provider']);
 
         if ($request->filled('status')) {
             $query->status($request->status);
         }
 
         $bookings = $query->latest()->paginate(20);
-        $bookings->through(fn (ServiceBooking $b) => $b->toArray() + [
-            'display_name' => $b->display_name,
-            'status_text' => $b->status_text,
-            'job' => $this->intakePresenter->present($b, BookingIntakePresenter::CUSTOMER),
-        ]);
+        $bookings->through(fn (ServiceBooking $b) => $this->customerPayload($b));
 
         return response()->json([
             'success' => true,

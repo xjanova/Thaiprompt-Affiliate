@@ -171,7 +171,7 @@ class ServiceBookingNotificationService
         [$title, $message, $priority] = match ($event) {
             'booking_accepted' => ["✅ {$who}รับงานแล้ว", "{$providerName} รับงาน {$serviceName} แล้ว".($booking->isCallFee() ? ' · โทรคุยราคาและเวลาในระบบได้เลย' : " · เลขที่จอง {$number}"), 'high'],
             'booking_rejected' => ["{$who}ไม่สะดวกรับงาน", "การจอง {$number} กำลังหา{$who}คนใหม่ให้ หรือยกเลิกได้ในแอป", 'high'],
-            'provider_withdrew' => ["{$who}ไปไม่ได้แล้ว", "กำลังหา{$who}คนใหม่ให้ ถ้าหาไม่ได้จะคืนค่าธรรมเนียมเต็มจำนวน", 'high'],
+            'searching_again' => ["{$who}ไปไม่ได้แล้ว", "กำลังหา{$who}คนใหม่ให้ ถ้าหาไม่ได้จะคืนค่าธรรมเนียมเต็มจำนวน", 'high'],
             'agreement_proposed' => ["{$who}ส่งสรุปให้ยืนยัน", $this->agreementText($booking).' · เปิดดูแล้วกดตกลงหรือขอคุยเพิ่ม', 'high'],
             'agreement_accepted' => ["{$who}ตกลงแล้ว", $this->agreementText($booking), 'high'],
             'agreement_declined' => ["{$who}ขอคุยเพิ่ม", $this->agreementText($booking), 'high'],

@@ -105,7 +105,7 @@ class TradeCallFlowTest extends MoneyTestCase
         ];
     }
 
-    private function call(string $slug, array $extra = []): ServiceBooking
+    private function placeCall(string $slug, array $extra = []): ServiceBooking
     {
         $category = $this->category($slug);
         $this->actingAs($this->buyer)
@@ -127,7 +127,7 @@ class TradeCallFlowTest extends MoneyTestCase
     {
         foreach (app(TradeCatalog::class)->slugs() as $slug) {
             $before = $this->balance();
-            $booking = $this->call($slug);
+            $booking = $this->placeCall($slug);
 
             $this->assertSame('paid', $booking->payment_status, $slug);
             $this->assertSame(30.0, (float) $booking->total_amount, $slug);
@@ -178,7 +178,7 @@ class TradeCallFlowTest extends MoneyTestCase
 
     public function test_online_lesson_needs_no_location(): void
     {
-        $booking = $this->call('tutoring', ['mode' => 'online', 'customer_latitude' => null, 'customer_longitude' => null, 'customer_address' => null]);
+        $booking = $this->placeCall('tutoring', ['mode' => 'online', 'customer_latitude' => null, 'customer_longitude' => null, 'customer_address' => null]);
 
         $this->assertSame('online', $booking->intake['mode']);
         $this->assertSame(0, $booking->locations()->count());
@@ -186,7 +186,7 @@ class TradeCallFlowTest extends MoneyTestCase
 
     public function test_photos_open_only_through_the_signed_link(): void
     {
-        $booking = $this->call('plumber', ['photos' => [UploadedFile::fake()->image('leak.jpg', 300, 200)]]);
+        $booking = $this->placeCall('plumber', ['photos' => [UploadedFile::fake()->image('leak.jpg', 300, 200)]]);
         $this->assertCount(1, $booking->intake['photos']);
 
         auth()->logout();
@@ -203,7 +203,7 @@ class TradeCallFlowTest extends MoneyTestCase
     {
         $this->provider($this->category('massage-spa'));
         $before = $this->balance();
-        $booking = $this->call('massage-spa');
+        $booking = $this->placeCall('massage-spa');
         $this->assertSame('notifying_provider', $booking->status);
 
         $this->actingAs($this->buyer)->post(route('user.bookings.cancel', $booking), ['reason' => 'เปลี่ยนใจ']);
@@ -216,7 +216,7 @@ class TradeCallFlowTest extends MoneyTestCase
     {
         $this->provider($this->category('massage-spa'));
         $before = $this->balance();
-        $booking = $this->call('massage-spa');
+        $booking = $this->placeCall('massage-spa');
         app(ServiceBookingService::class)->acceptBooking($booking->fresh());
 
         $this->actingAs($this->buyer)->get(route('user.bookings.show', $booking))->assertOk()->assertSee('ไม่คืนค่าธรรมเนียม');
@@ -234,7 +234,7 @@ class TradeCallFlowTest extends MoneyTestCase
         $category = $this->category('air-conditioner');
         $first = $this->provider($category, 'ช่างคนแรก');
         $before = $this->balance();
-        $booking = $this->call('air-conditioner');
+        $booking = $this->placeCall('air-conditioner');
         $svc = app(ServiceBookingService::class);
         $svc->acceptBooking($booking->fresh());
         $second = $this->provider($category, 'ช่างคนที่สอง');
@@ -256,7 +256,7 @@ class TradeCallFlowTest extends MoneyTestCase
     public function test_finished_job_pays_the_provider_nothing_through_the_system(): void
     {
         $provider = $this->provider($this->category('tutoring'));
-        $booking = $this->call('tutoring');
+        $booking = $this->placeCall('tutoring');
         $svc = app(ServiceBookingService::class);
         $svc->acceptBooking($booking->fresh());
         $svc->startService($booking->fresh());
@@ -273,7 +273,7 @@ class TradeCallFlowTest extends MoneyTestCase
     public function test_private_details_open_only_after_accepting(): void
     {
         $provider = $this->provider($this->category('roadside-assist'));
-        $booking = $this->call('roadside-assist');
+        $booking = $this->placeCall('roadside-assist');
 
         foreach (['provider.bookings.pending', 'provider.bookings.index'] as $page) {
             $this->actingAs($provider->user)->get(route($page))->assertOk()
@@ -299,7 +299,7 @@ class TradeCallFlowTest extends MoneyTestCase
     public function test_agreement_goes_back_and_forth_until_both_say_yes(): void
     {
         $provider = $this->provider($this->category('renovation'));
-        $booking = $this->call('renovation');
+        $booking = $this->placeCall('renovation');
         app(ServiceBookingService::class)->acceptBooking($booking->fresh());
 
         $this->actingAs($provider->user)->post(route('provider.bookings.agreement', $booking), ['price' => 1500, 'note' => 'รวมค่าสี'])->assertSessionHas('success');
@@ -321,7 +321,7 @@ class TradeCallFlowTest extends MoneyTestCase
     public function test_chat_and_call_open_after_acceptance_and_close_for_a_provider_who_left(): void
     {
         $provider = $this->provider($this->category('electrician'));
-        $booking = $this->call('electrician');
+        $booking = $this->placeCall('electrician');
         $url = "/api/v1/order-chat/service/{$booking->id}";
 
         Sanctum::actingAs($this->buyer);
@@ -356,7 +356,7 @@ class TradeCallFlowTest extends MoneyTestCase
 
     public function test_admin_booking_page_shows_what_the_customer_asked_for(): void
     {
-        $booking = $this->call('pest-control');
+        $booking = $this->placeCall('pest-control');
         $admin = User::factory()->create(['role' => 'admin', 'is_super_admin' => true]);
 
         $this->actingAs($admin)->get(route('admin.service-bookings.show', $booking))

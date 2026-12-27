@@ -842,7 +842,7 @@ class ServiceBookingService
         $booking->refresh();
 
         // ห้องแชต/สายของงานปิดเองทันที (OrderChatResolver ไม่ให้ห้องกับงานที่ยังไม่มีคนรับ)
-        $this->notificationService->pushToCustomer($booking, 'provider_withdrew');
+        $this->notificationService->pushToCustomer($booking, 'searching_again');
         Log::info('Service booking: provider withdrew', ['booking_id' => $booking->id, 'provider_id' => $provider?->id]);
         $this->tryAssignProvider($booking);
     }
