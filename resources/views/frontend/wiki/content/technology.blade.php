@@ -108,12 +108,12 @@
                     <tr class="hover:bg-gray-50 dark:hover:bg-gray-700/50 transition">
                         <td class="p-4 border border-gray-200 dark:border-gray-700"><strong>🔄 API Endpoints</strong></td>
                         <td class="p-4 text-center border border-gray-200 dark:border-gray-700"><span class="font-bold text-secondary-600 dark:text-secondary-400">{{ $stats['api_endpoints'] ?? 1500 }}+</span></td>
-                        <td class="p-4 border border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-300">RESTful API routes</td>
+                        <td class="p-4 border border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-300">เส้นทางเว็บและ API ทั้งระบบ</td>
                         <td class="p-4 text-center border border-gray-200 dark:border-gray-700"><span class="bg-green-500 text-white px-3 py-1 rounded-full text-sm">Active</span></td>
                     </tr>
                     <tr class="hover:bg-gray-50 dark:hover:bg-gray-700/50 transition">
                         <td class="p-4 border border-gray-200 dark:border-gray-700"><strong>📋 Blade Views</strong></td>
-                        <td class="p-4 text-center border border-gray-200 dark:border-gray-700"><span class="font-bold text-accent-600 dark:text-accent-400">1,590+</span></td>
+                        <td class="p-4 text-center border border-gray-200 dark:border-gray-700"><span class="font-bold text-accent-600 dark:text-accent-400">{{ number_format($stats['blade_views'] ?? 0) }}</span></td>
                         <td class="p-4 border border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-300">Frontend templates</td>
                         <td class="p-4 text-center border border-gray-200 dark:border-gray-700"><span class="bg-green-500 text-white px-3 py-1 rounded-full text-sm">Active</span></td>
                     </tr>
@@ -536,8 +536,8 @@
         </div>
 
         <div class="bg-gradient-to-r from-primary-50 to-secondary-50 dark:from-primary-900/20 dark:to-secondary-900/20 p-6 rounded-xl border-l-4 border-primary-500">
-            <h4 class="font-bold mb-4 text-primary-600 dark:text-primary-400">🎯 Disaster Recovery Metrics</h4>
-            <div class="grid grid-cols-1 md:grid-cols-3 gap-6 text-center">
+            <h4 class="font-bold mb-4 text-primary-600 dark:text-primary-400">🎯 เป้าหมายการกู้คืนระบบ</h4>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6 text-center">
                 <div>
                     <div class="text-3xl font-extrabold text-primary-600 dark:text-primary-400">4 hours</div>
                     <div class="font-semibold text-gray-900 dark:text-white">RTO (Recovery Time Objective)</div>
@@ -547,11 +547,6 @@
                     <div class="text-3xl font-extrabold text-secondary-600 dark:text-secondary-400">15 min</div>
                     <div class="font-semibold text-gray-900 dark:text-white">RPO (Recovery Point Objective)</div>
                     <div class="text-sm text-gray-500 dark:text-gray-400 mt-1">Maximum data loss tolerance</div>
-                </div>
-                <div>
-                    <div class="text-3xl font-extrabold text-accent-600 dark:text-accent-400">99.9%</div>
-                    <div class="font-semibold text-gray-900 dark:text-white">Uptime SLA</div>
-                    <div class="text-sm text-gray-500 dark:text-gray-400 mt-1">~43 min downtime/month allowed</div>
                 </div>
             </div>
         </div>

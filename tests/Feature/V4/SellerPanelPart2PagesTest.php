@@ -784,6 +784,7 @@ class SellerPanelPart2PagesTest extends TestCase
 
     public function test_user_guide_renders_on_seller_v4(): void
     {
+        config(['classroom.user_manual_enabled' => true]);
         $this->assertV4Page(route('seller.user-guide.index'));
     }
 
@@ -802,7 +803,7 @@ class SellerPanelPart2PagesTest extends TestCase
             }
         }
 
-        foreach (['seller.marketing.index', 'seller.coupons.index', 'seller.staff.index', 'seller.user-guide.index', 'seller.pos.index'] as $expected) {
+        foreach (['seller.marketing.index', 'seller.coupons.index', 'seller.staff.index', 'user.classroom.index', 'seller.pos.index'] as $expected) {
             $this->assertContains($expected, $names);
         }
         $this->assertNotContains('chatbot.marketplace.my-rentals', $names);

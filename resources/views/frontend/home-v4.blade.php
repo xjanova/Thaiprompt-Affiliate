@@ -1,7 +1,7 @@
 {{--
   * หน้าแรก (Landing) ธีม V4 "นวลทองคำ" — อิงดีไซน์จากไฟล์ต้นแบบ .theme-new
   * เพิ่ม: ส่วนสินค้าแนะนำ (ดึงจาก DB จริง) + ลิงก์ไปหน้าร้านอีคอมเมิร์ซ /storefront
-  * ข้อมูลจาก HomeController@index: $products (Collection), $stats (array)
+  * ข้อมูลจาก HomeController@about: $products (Collection), $stats (ตัวเลขจริงจาก PublicStats)
 --}}
 @extends('layouts.frontend-v4')
 
@@ -36,10 +36,10 @@
     ];
 
     $trust = [
-        ['value' => number_format($stats['products'] ?? 0).'+', 'th' => 'สินค้าพร้อมขาย', 'en' => 'Products live'],
+        ['value' => number_format($stats['products'] ?? 0), 'th' => 'สินค้าพร้อมขาย', 'en' => 'Products live'],
         ['value' => number_format($stats['categories'] ?? 0), 'th' => 'หมวดหมู่สินค้า', 'en' => 'Categories'],
-        ['value' => number_format($stats['members'] ?? 0).'+', 'th' => 'สมาชิกแพลตฟอร์ม', 'en' => 'Members'],
-        ['value' => '99.9%', 'th' => 'ความเสถียรระบบ', 'en' => 'Uptime'],
+        ['value' => number_format($stats['members'] ?? 0), 'th' => 'สมาชิกแพลตฟอร์ม', 'en' => 'Members'],
+        ['value' => number_format($stats['signups_7d'] ?? 0), 'th' => 'สมาชิกใหม่ 7 วันล่าสุด', 'en' => 'New in 7 days'],
     ];
 @endphp
 
@@ -72,27 +72,22 @@
                 <a href="#products" style="text-decoration:none; display:inline-grid; place-items:center; padding:14px 24px; border-radius:14px; font-weight:600; font-size:14px; color:var(--ink); background:var(--card-bg); box-shadow:var(--raise);">ดูสินค้าแนะนำ</a>
             </div>
             <div style="display:flex; gap:26px; margin-top:34px; flex-wrap:wrap;">
-                <div><div style="font-family:'Sora','Anuphan'; font-weight:800; font-size:24px; letter-spacing:-.5px; background:linear-gradient(135deg,var(--deep1),var(--deep2)); -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent;">{{ number_format($stats['products'] ?? 0) }}+</div><div style="font-size:11.5px; color:var(--ink2); font-weight:600; margin-top:2px;">สินค้าพร้อมขาย</div></div>
+                <div><div style="font-family:'Sora','Anuphan'; font-weight:800; font-size:24px; letter-spacing:-.5px; background:linear-gradient(135deg,var(--deep1),var(--deep2)); -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent;">{{ number_format($stats['products'] ?? 0) }}</div><div style="font-size:11.5px; color:var(--ink2); font-weight:600; margin-top:2px;">สินค้าพร้อมขาย</div></div>
                 <div><div style="font-family:'Sora','Anuphan'; font-weight:800; font-size:24px; letter-spacing:-.5px; background:linear-gradient(135deg,var(--deep1),var(--deep2)); -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent;">{{ number_format($stats['categories'] ?? 0) }}</div><div style="font-size:11.5px; color:var(--ink2); font-weight:600; margin-top:2px;">หมวดหมู่</div></div>
-                <div><div style="font-family:'Sora','Anuphan'; font-weight:800; font-size:24px; letter-spacing:-.5px; background:linear-gradient(135deg,var(--deep1),var(--deep2)); -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent;">24/7</div><div style="font-size:11.5px; color:var(--ink2); font-weight:600; margin-top:2px;">บริการ</div></div>
+                <div><div style="font-family:'Sora','Anuphan'; font-weight:800; font-size:24px; letter-spacing:-.5px; background:linear-gradient(135deg,var(--deep1),var(--deep2)); -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent;">{{ number_format($stats['shops'] ?? 0) }}</div><div style="font-size:11.5px; color:var(--ink2); font-weight:600; margin-top:2px;">ร้านค้าที่เปิดอยู่</div></div>
             </div>
         </div>
 
         {{-- HERO CARD --}}
         <div style="padding:24px; border-radius:28px; background:var(--card-bg); box-shadow:var(--card-shadow); border:var(--card-border); -webkit-backdrop-filter:var(--card-blur); backdrop-filter:var(--card-blur);">
-            <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:16px;"><div style="font-size:12px; color:var(--ink2); font-weight:700;">ภาพรวมแพลตฟอร์ม · LIVE</div><span style="display:inline-flex; align-items:center; gap:6px; font-size:10.5px; font-weight:700; color:var(--sf-ok,#4f9e7e); background:rgba(79,158,126,.14); padding:4px 10px; border-radius:20px;"><span style="width:6px; height:6px; border-radius:50%; background:var(--sf-ok,#4f9e7e);"></span>เรียลไทม์</span></div>
+            <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:16px;"><div style="font-size:12px; color:var(--ink2); font-weight:700;">ภาพรวมแพลตฟอร์ม</div><span style="display:inline-flex; align-items:center; gap:6px; font-size:10.5px; font-weight:700; color:var(--sf-ok,#4f9e7e); background:rgba(79,158,126,.14); padding:4px 10px; border-radius:20px;"><span style="width:6px; height:6px; border-radius:50%; background:var(--sf-ok,#4f9e7e);"></span>นับจากระบบจริง</span></div>
             <div style="padding:20px 22px; border-radius:20px; background:linear-gradient(135deg,var(--accent1),var(--accent2)); box-shadow:0 8px 22px rgba(0,0,0,.12); color:var(--on-accent,#fff);">
                 <div style="font-size:12px; font-weight:600; opacity:.92;">สินค้าพร้อมขายในระบบ</div>
                 <div style="font-family:'Sora','Anuphan'; font-weight:800; font-size:34px; letter-spacing:-1px; margin:3px 0; text-shadow:0 1px 3px rgba(0,0,0,.16);">{{ number_format($stats['products'] ?? 0) }} <span style="font-size:18px; opacity:.85;">รายการ</span></div>
-                <div style="display:flex; align-items:flex-end; gap:4px; height:34px; margin-top:8px;">
-                    @foreach([55,72,48,88,64,95,70,82,60] as $h)
-                        <span style="flex:1; height:{{ $h }}%; border-radius:4px 4px 1px 1px; background:rgba(255,255,255,.75);"></span>
-                    @endforeach
-                </div>
             </div>
             <div style="display:grid; grid-template-columns:1fr 1fr; gap:11px; margin-top:14px;">
                 <div style="padding:14px; border-radius:15px; background:var(--surf); box-shadow:var(--inset-sm);"><div style="font-size:10.5px; color:var(--ink2); font-weight:600;">หมวดหมู่สินค้า</div><div style="font-family:'Sora','Anuphan'; font-weight:700; font-size:19px; margin-top:2px; color:var(--ink);">{{ number_format($stats['categories'] ?? 0) }}</div></div>
-                <div style="padding:14px; border-radius:15px; background:var(--surf); box-shadow:var(--inset-sm);"><div style="font-size:10.5px; color:var(--ink2); font-weight:600;">สมาชิก</div><div style="font-family:'Sora','Anuphan'; font-weight:700; font-size:19px; margin-top:2px; color:var(--ink);">{{ number_format($stats['members'] ?? 0) }}+</div></div>
+                <div style="padding:14px; border-radius:15px; background:var(--surf); box-shadow:var(--inset-sm);"><div style="font-size:10.5px; color:var(--ink2); font-weight:600;">สมาชิก</div><div style="font-family:'Sora','Anuphan'; font-weight:700; font-size:19px; margin-top:2px; color:var(--ink);">{{ number_format($stats['members'] ?? 0) }}</div></div>
             </div>
             <a href="{{ $shopUrl }}" style="text-decoration:none; display:flex; align-items:center; justify-content:center; gap:8px; margin-top:14px; padding:12px 14px; border-radius:15px; background:var(--surf); box-shadow:var(--inset-sm); font-size:12.5px; color:var(--deep1); font-weight:700;">เข้าสู่ร้านค้า <span style="font-family:'Sora','Anuphan';">→</span></a>
         </div>

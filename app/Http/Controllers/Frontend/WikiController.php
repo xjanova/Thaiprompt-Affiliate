@@ -63,24 +63,13 @@ class WikiController extends Controller
     private function getSystemStats(): array
     {
         // ใช้ cache เพื่อประสิทธิภาพ (cache 1 ชั่วโมง)
-        return cache()->remember('wiki_system_stats', 3600, function () {
+        return cache()->remember('wiki_system_stats_v2', 3600, function () {
             // ดึง version จาก VERSION file
             $versionPath = base_path('VERSION');
             $version = '3.485.333';
 
             if (File::exists($versionPath)) {
                 $version = trim(File::get($versionPath));
-            }
-
-            // นับ migrations
-            $migrationsCount = 0;
-            if (File::isDirectory(database_path('migrations'))) {
-                $migrationFiles = File::allFiles(database_path('migrations'));
-                foreach ($migrationFiles as $file) {
-                    if ($file->getExtension() === 'php') {
-                        $migrationsCount++;
-                    }
-                }
             }
 
             // นับ models (รวม subdirectories)
@@ -133,6 +122,14 @@ class WikiController extends Controller
                 }
             }
 
+            // นับไฟล์หน้าจอ (Blade)
+            $bladeViews = 0;
+            foreach (File::allFiles(resource_path('views')) as $file) {
+                if (str_ends_with($file->getFilename(), '.blade.php')) {
+                    $bladeViews++;
+                }
+            }
+
             // นับ Business Categories (จาก Models)
             $businessCategories = 30; // จากการวิเคราะห์โครงสร้าง (อัพเดท 2026-03)
 
@@ -147,7 +144,8 @@ class WikiController extends Controller
                 'total_users' => $dbStats['users'],
                 'total_affiliates' => $dbStats['affiliates'],
                 'total_commissions' => $dbStats['commissions'],
-                'database_tables' => $migrationsCount,
+                'database_tables' => $dbStats['tables'],
+                'blade_views' => $bladeViews,
                 'database_models' => $modelsCount,
                 'http_controllers' => $controllersCount,
                 'services_count' => $servicesCount,
@@ -170,9 +168,13 @@ class WikiController extends Controller
             'users' => 0,
             'affiliates' => 0,
             'commissions' => 0,
+            'tables' => 0,
         ];
 
         try {
+            // นับตารางจริงในฐานข้อมูล (เดิมเอาจำนวนไฟล์ migration มาบอกว่าเป็นจำนวนตาราง)
+            $defaultStats['tables'] = count(Schema::getTables());
+
             // นับ users
             if (Schema::hasTable('users')) {
                 $defaultStats['users'] = User::count();

@@ -12,7 +12,6 @@ use App\Http\Controllers\User\RankController;
 use App\Http\Controllers\User\SettingsController;
 use App\Http\Controllers\User\TicketController;
 use App\Http\Controllers\User\TwoFactorController;
-use App\Http\Controllers\User\UserGuideController;
 use App\Http\Controllers\User\WalletController;
 use Illuminate\Support\Facades\Route;
 
@@ -73,8 +72,8 @@ Route::put('/settings', [SettingsController::class, 'update'])->name('settings.u
 Route::delete('/settings/sessions/{sessionId}', [SettingsController::class, 'deleteSession'])->name('settings.sessions.delete');
 Route::delete('/settings/sessions', [SettingsController::class, 'deleteOtherSessions'])->name('settings.sessions.delete-others');
 
-// User Guide (คู่มือการใช้งาน)
-Route::get('/user-guide', [UserGuideController::class, 'index'])->name('user-guide.index');
+// คู่มือสมาชิกแบบเก่าถูกลบแล้ว — ลิงก์เก่าพาไปห้องเรียน
+Route::redirect('/user-guide', '/user/classroom')->name('user-guide.index');
 
 // MLM Prospects (ผู้มุ่งหวัง)
 Route::prefix('prospects')->name('prospects.')->group(function () {

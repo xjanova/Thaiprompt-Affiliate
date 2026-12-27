@@ -310,7 +310,7 @@
             <div class="grid md:grid-cols-2 gap-3 text-gray-700 dark:text-gray-300">
                 <div><strong class="text-green-700 dark:text-green-400">พัฒนาโดยทีมไทย 100%</strong> - ไม่ใช่ Copy มาจากต่างประเทศ</div>
                 <div><strong class="text-green-700 dark:text-green-400">เงินทุนหมุนเวียนในไทย</strong> - ไม่รั่วไหลไปต่างประเทศ</div>
-                <div><strong class="text-green-700 dark:text-green-400">Support เป็นภาษาไทย 24/7</strong> - เข้าใจบริบทธุรกิจไทย</div>
+                <div><strong class="text-green-700 dark:text-green-400">Support เป็นภาษาไทย</strong> - เข้าใจบริบทธุรกิจไทย</div>
                 <div><strong class="text-green-700 dark:text-green-400">ราคาที่เข้าถึงได้</strong> - ไม่ต้องจ่าย License ต่างประเทศ</div>
             </div>
         </div>

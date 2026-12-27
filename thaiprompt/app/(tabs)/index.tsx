@@ -108,6 +108,7 @@ interface QuickLink {
   title: string;
   icon: IconName;
   route: string;
+  requiresLogin?: boolean;
 }
 
 const getGreeting = (): string => {
@@ -803,7 +804,7 @@ export default function HomeScreen() {
               {quickLinks.map((q) => (
                 <Pressable
                   key={q.id}
-                  onPress={() => go(q.route, false)}
+                  onPress={() => go(q.route, q.requiresLogin ?? false)}
                   accessibilityRole="button"
                   accessibilityLabel={q.title}
                   style={({ pressed }) => [

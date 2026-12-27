@@ -29,7 +29,7 @@
         <div class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
             <div class="inline-flex items-center gap-2 px-4 py-2 bg-white/20 rounded-full text-white text-sm font-medium mb-6">
                 <i class="fas fa-book-open"></i>
-                <span>คู่มือการใช้งาน</span>
+                <span>เริ่มต้นใช้งาน</span>
             </div>
             <h1 class="text-4xl md:text-5xl lg:text-6xl font-bold text-white mb-6">
                 📝 วิธีสมัครสมาชิก

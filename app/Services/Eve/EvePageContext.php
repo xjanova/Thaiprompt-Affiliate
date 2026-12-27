@@ -8,6 +8,7 @@ use App\Models\Rider;
 use App\Models\VendorStore;
 use App\Services\MenuService;
 use App\Services\ZoneAppointmentService;
+use App\Support\UserManual;
 use Illuminate\Support\Facades\Route as RouteFacade;
 use Throwable;
 
@@ -107,9 +108,23 @@ class EvePageContext
             return null;
         }
 
-        $pages = (array) config('eve_pages.pages', []);
+        $pages = $this->pages();
 
         return $pages[$routeName] ?? null;
+    }
+
+    /**
+     * ทุกหน้าในสมุดแผนที่ ยกเว้นคู่มือแบบเก่าที่ปิดอยู่ (UserManual)
+     *
+     * @return array<string,array<string,mixed>>
+     */
+    private function pages(): array
+    {
+        return array_filter(
+            (array) config('eve_pages.pages', []),
+            fn (string $route) => ! UserManual::hides($route),
+            ARRAY_FILTER_USE_KEY
+        );
     }
 
     /**
@@ -119,7 +134,7 @@ class EvePageContext
      */
     private function openPages(): array
     {
-        $pages = (array) config('eve_pages.pages', []);
+        $pages = $this->pages();
         if (\App\Models\Product::officialShopOpen()) {
             return $pages;
         }
@@ -367,7 +382,7 @@ class EvePageContext
     /** ข้อความพูดถึงหน้าใดหน้าหนึ่งที่รู้จักไหม (ไม่ดูสิทธิ์ ไม่แตะ DB) — ใช้แยกคำถามเรื่องระบบออกจากคุยทั่วไป */
     public function mentionsPage(string $message): bool
     {
-        foreach ((array) config('eve_pages.pages', []) as $page) {
+        foreach ($this->pages() as $page) {
             if ($this->keywordHits($page, $message) !== []) {
                 return true;
             }

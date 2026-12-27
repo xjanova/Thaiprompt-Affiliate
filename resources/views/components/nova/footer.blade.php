@@ -54,7 +54,7 @@
                     <li><a href="{{ $rfRoute('contact') }}">ติดต่อเรา</a></li>
                     <li><a href="{{ $rfRoute('faq') }}">คำถามที่พบบ่อย</a></li>
                     <li><a href="{{ config('marketing_library.channel.url') }}" target="_blank" rel="noopener">ช่อง YouTube ไทยพร้อม</a></li>
-                    <li><a href="{{ $rfRoute('wiki.index') }}">วิกิแพลตฟอร์ม</a></li>
+                    <li><a href="{{ $rfRoute('user.classroom.index') }}">ห้องเรียน</a></li>
                     <li><a href="{{ $rfRoute('terms-of-service.html') }}">ข้อกำหนดการใช้งาน</a></li>
                     <li><a href="{{ $rfRoute('privacy-policy.html') }}">นโยบายความเป็นส่วนตัว</a></li>
                     <li><a href="{{ $rfRoute('cookie-policy') }}">นโยบายคุกกี้</a></li>

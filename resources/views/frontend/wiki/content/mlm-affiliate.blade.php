@@ -504,6 +504,7 @@
             </div>
 
             <h3>🎨 ตัวอย่าง Genealogy Tree</h3>
+    <x-wiki.sample-note />
 
             <div class="bg-white dark:bg-gray-800 border-2 border-gray-200 dark:border-gray-700 rounded-xl p-8 my-8">
                 <div class="text-center">

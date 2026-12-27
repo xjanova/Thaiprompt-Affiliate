@@ -433,7 +433,7 @@ php artisan optimize</code></pre>
             ยังแก้ปัญหาไม่ได้? ติดต่อเราได้เลย!
         </h3>
         <p class="text-gray-600 dark:text-gray-400 mb-8">
-            ทีมงานพร้อมให้บริการ 24/7 ตอบกลับภายใน 24 ชั่วโมง
+            ส่งเรื่องถึงทีมงานได้ทุกเวลา
         </p>
         <div class="flex gap-4 justify-center flex-wrap">
             <a href="{{ route('user.tickets.create') }}" class="inline-flex items-center gap-2 px-8 py-4 bg-primary-500 hover:bg-primary-600 text-white no-underline rounded-xl font-bold transition-all duration-300 hover:-translate-y-1 hover:shadow-lg">

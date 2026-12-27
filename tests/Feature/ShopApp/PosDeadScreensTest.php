@@ -100,6 +100,7 @@ class PosDeadScreensTest extends TestCase
         $this->assertStringContainsString('ขายสินค้า', $labels);
         $this->assertStringNotContainsString('API Key', $labels);
 
+        config(['classroom.user_manual_enabled' => true]);
         $terminals = route('seller.pos.terminals');
         foreach (['seller.pos.index', 'seller.pos.devices', 'seller.pos.settings', 'seller.user-guide.index'] as $name) {
             $this->actingAs($this->seller)->get(route($name))->assertOk()->assertDontSee('href="'.$terminals.'"', false);

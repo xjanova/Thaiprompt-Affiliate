@@ -60,6 +60,7 @@ class SoftwareSalesRemovedTest extends TestCase
     {
         $this->assertTrue(Route::has('software-warranty'));
         $this->get('/software-warranty')->assertOk();
+        config(['classroom.user_manual_enabled' => true]);
         $this->get('/wiki')->assertOk()->assertDontSee('Software Sales');
     }
 }

@@ -466,7 +466,7 @@
                             💬 ยังมีคำถามหรือต้องการความช่วยเหลือ?
                         </h3>
                         <p class="text-gray-600 dark:text-gray-400 mb-6">
-                            ทีมงานของเรายินดีให้บริการตลอด 24/7
+                            ส่งเรื่องถึงทีมงานได้ทุกเวลา
                         </p>
                         <div class="flex flex-wrap justify-center gap-4" data-tour="learn.wiki.help">
                             <a href="{{ route('user.tickets.create') }}" class="inline-flex items-center gap-2 px-6 py-3 bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-semibold transition-all duration-300 transform hover:scale-105 shadow-lg">

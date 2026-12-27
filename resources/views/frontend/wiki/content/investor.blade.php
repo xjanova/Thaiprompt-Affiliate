@@ -51,7 +51,7 @@
                 <li>🎮 <strong>{{ $stats['http_controllers'] ?? 421 }}+</strong> HTTP Controllers</li>
                 <li>⚙️ <strong>{{ $stats['services_count'] ?? 295 }}+</strong> Business Services</li>
                 <li>🗄️ <strong>{{ $stats['database_tables'] ?? 694 }}+</strong> Database Tables</li>
-                <li>🌐 <strong>{{ $stats['api_endpoints'] ?? 1500 }}+</strong> API Endpoints</li>
+                <li>🌐 <strong>{{ $stats['api_endpoints'] ?? 1500 }}+</strong> Routes (เว็บ + API)</li>
             </ul>
         </div>
     </div>
@@ -194,21 +194,21 @@
         </div>
 
         <div class="bg-gradient-to-br from-secondary-50 to-secondary-100 dark:from-secondary-900/30 dark:to-secondary-800/20 border-l-4 border-secondary-500 p-6 rounded-lg">
-            <div class="text-sm text-gray-600 dark:text-gray-400 mb-2">API Coverage</div>
+            <div class="text-sm text-gray-600 dark:text-gray-400 mb-2">System Routes</div>
             <h4 class="text-3xl font-extrabold text-secondary-600 dark:text-secondary-400">{{ $stats['api_endpoints'] ?? 1500 }}+</h4>
-            <p class="text-sm text-gray-600 dark:text-gray-400 mt-2">REST Endpoints</p>
+            <p class="text-sm text-gray-600 dark:text-gray-400 mt-2">เส้นทางเว็บและ API ทั้งระบบ</p>
         </div>
 
         <div class="bg-gradient-to-br from-accent-50 to-accent-100 dark:from-accent-900/30 dark:to-accent-800/20 border-l-4 border-accent-500 p-6 rounded-lg">
-            <div class="text-sm text-gray-600 dark:text-gray-400 mb-2">Test Coverage</div>
-            <h4 class="text-3xl font-extrabold text-accent-600 dark:text-accent-400">85%+</h4>
-            <p class="text-sm text-gray-600 dark:text-gray-400 mt-2">Code Coverage</p>
+            <div class="text-sm text-gray-600 dark:text-gray-400 mb-2">สมาชิกในระบบ</div>
+            <h4 class="text-3xl font-extrabold text-accent-600 dark:text-accent-400">{{ number_format(\App\Support\PublicStats::all()['members']) }}</h4>
+            <p class="text-sm text-gray-600 dark:text-gray-400 mt-2">นับจากระบบจริง</p>
         </div>
 
         <div class="bg-gradient-to-br from-primary-50 to-primary-100 dark:from-primary-900/30 dark:to-primary-800/20 border-l-4 border-primary-500 p-6 rounded-lg">
-            <div class="text-sm text-gray-600 dark:text-gray-400 mb-2">Uptime SLA</div>
-            <h4 class="text-3xl font-extrabold text-primary-600 dark:text-primary-400">99.9%</h4>
-            <p class="text-sm text-gray-600 dark:text-gray-400 mt-2">Guaranteed</p>
+            <div class="text-sm text-gray-600 dark:text-gray-400 mb-2">สินค้าพร้อมขาย</div>
+            <h4 class="text-3xl font-extrabold text-primary-600 dark:text-primary-400">{{ number_format(\App\Support\PublicStats::all()['products']) }}</h4>
+            <p class="text-sm text-gray-600 dark:text-gray-400 mt-2">นับจากระบบจริง</p>
         </div>
     </div>
 

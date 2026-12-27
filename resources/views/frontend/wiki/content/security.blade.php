@@ -16,14 +16,6 @@
                 <div class="text-white text-2xl font-bold">256-bit</div>
                 <div class="text-white/90 text-sm">AES Encryption</div>
             </div>
-            <div class="bg-white/20 px-6 py-4 rounded-xl backdrop-blur-sm">
-                <div class="text-white text-2xl font-bold">99.99%</div>
-                <div class="text-white/90 text-sm">Uptime SLA</div>
-            </div>
-            <div class="bg-white/20 px-6 py-4 rounded-xl backdrop-blur-sm">
-                <div class="text-white text-2xl font-bold">24/7</div>
-                <div class="text-white/90 text-sm">Security Monitoring</div>
-            </div>
         </div>
     </div>
 </div>
@@ -527,8 +519,6 @@
                 <div class="text-3xl mb-2">📋</div>
                 <h5 class="font-bold mb-2 text-primary-600 dark:text-primary-400">DR Plan</h5>
                 <p class="text-gray-600 dark:text-gray-400 text-sm leading-relaxed">
-                    <strong>Documentation:</strong> 100+ page runbook<br>
-                    <strong>Team:</strong> 24/7 on-call rotation<br>
                     <strong>Testing:</strong> Twice yearly DR drill<br>
                     <strong>Communication:</strong> Status page, email, SMS
                 </p>
@@ -552,38 +542,8 @@
 {{-- 4: Security Monitoring --}}
 <section id="tab4" class="wiki-section mb-12">
     <h2 class="text-primary-600 dark:text-primary-400 text-2xl font-bold mb-8 flex items-center gap-2">
-        <span>📊</span> 24/7 Security Operations Center (SOC)
+        <span>📊</span> Security Monitoring
     </h2>
-
-    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
-        <div class="bg-gradient-to-br from-primary-50 to-primary-100 dark:from-primary-900/30 dark:to-primary-800/20 p-6 rounded-xl border-l-4 border-primary-500">
-            <div class="text-4xl mb-2">👁️</div>
-            <h4 class="text-sm text-gray-600 dark:text-gray-400 mb-1">Monitored Events/Day</h4>
-            <div class="text-3xl font-extrabold text-primary-600 dark:text-primary-400">2.4M+</div>
-            <div class="text-sm text-gray-500 dark:text-gray-400 mt-2">Logs analyzed in real-time</div>
-        </div>
-
-        <div class="bg-gradient-to-br from-secondary-50 to-secondary-100 dark:from-secondary-900/30 dark:to-secondary-800/20 p-6 rounded-xl border-l-4 border-secondary-500">
-            <div class="text-4xl mb-2">⚡</div>
-            <h4 class="text-sm text-gray-600 dark:text-gray-400 mb-1">Mean Detection Time</h4>
-            <div class="text-3xl font-extrabold text-secondary-600 dark:text-secondary-400">< 5 min</div>
-            <div class="text-sm text-gray-500 dark:text-gray-400 mt-2">From incident to alert</div>
-        </div>
-
-        <div class="bg-gradient-to-br from-accent-50 to-accent-100 dark:from-accent-900/30 dark:to-accent-800/20 p-6 rounded-xl border-l-4 border-accent-500">
-            <div class="text-4xl mb-2">🚨</div>
-            <h4 class="text-sm text-gray-600 dark:text-gray-400 mb-1">Threats Blocked/Month</h4>
-            <div class="text-3xl font-extrabold text-accent-600 dark:text-accent-400">18,500</div>
-            <div class="text-sm text-gray-500 dark:text-gray-400 mt-2">Automated prevention</div>
-        </div>
-
-        <div class="bg-gradient-to-br from-primary-50 to-primary-100 dark:from-primary-900/30 dark:to-primary-800/20 p-6 rounded-xl border-l-4 border-primary-500">
-            <div class="text-4xl mb-2">⏱️</div>
-            <h4 class="text-sm text-gray-600 dark:text-gray-400 mb-1">Mean Response Time</h4>
-            <div class="text-3xl font-extrabold text-primary-600 dark:text-primary-400">< 15 min</div>
-            <div class="text-sm text-gray-500 dark:text-gray-400 mt-2">Alert to action</div>
-        </div>
-    </div>
 
     <h3 class="text-secondary-600 dark:text-secondary-400 text-xl font-bold mb-6">
         🎯 Security Alert Categories
@@ -727,28 +687,6 @@
                 <p class="text-gray-600 dark:text-gray-400 text-sm leading-relaxed">
                     Annual certification exam (80% to pass). Certificate displayed on profile. Gamification with security champion badges
                 </p>
-            </div>
-        </div>
-    </div>
-
-    <div class="bg-gray-100 dark:bg-gray-800 p-6 rounded-xl mb-8">
-        <h4 class="font-bold mb-6 text-gray-900 dark:text-white">📊 Security Metrics Dashboard</h4>
-        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-            <div class="bg-white dark:bg-gray-700 p-6 rounded-xl shadow text-center">
-                <div class="text-3xl font-extrabold text-primary-600 dark:text-primary-400 mb-2">99.97%</div>
-                <div class="text-sm text-gray-500 dark:text-gray-400">System Uptime (Last 30 days)</div>
-            </div>
-            <div class="bg-white dark:bg-gray-700 p-6 rounded-xl shadow text-center">
-                <div class="text-3xl font-extrabold text-secondary-600 dark:text-secondary-400 mb-2">0</div>
-                <div class="text-sm text-gray-500 dark:text-gray-400">Data Breaches (All-time)</div>
-            </div>
-            <div class="bg-white dark:bg-gray-700 p-6 rounded-xl shadow text-center">
-                <div class="text-3xl font-extrabold text-accent-600 dark:text-accent-400 mb-2">8.2 min</div>
-                <div class="text-sm text-gray-500 dark:text-gray-400">Avg Incident Response Time</div>
-            </div>
-            <div class="bg-white dark:bg-gray-700 p-6 rounded-xl shadow text-center">
-                <div class="text-3xl font-extrabold text-primary-600 dark:text-primary-400 mb-2">96%</div>
-                <div class="text-sm text-gray-500 dark:text-gray-400">Employee Security Training Rate</div>
             </div>
         </div>
     </div>

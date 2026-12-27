@@ -858,6 +858,7 @@ class NewShopGpFreeTest extends TestCase
 
         // หน้าสาธารณะบอกอัตราจริง ไม่ใช่ขั้นค่าคอมที่แต่งขึ้น
         auth()->logout();
+        config(['classroom.user_manual_enabled' => true]);
         $wiki = (string) $this->getJson(route('wiki.content', ['category' => 'vendor']))->assertOk()->json('content');
         $this->assertStringContainsString(NewShopGpFree::storeRuleText(), $wiki);
         $this->assertStringContainsString('ร้าน e-commerce แพ็กเกจ premium', $wiki);

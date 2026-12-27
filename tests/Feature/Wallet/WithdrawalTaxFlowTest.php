@@ -272,6 +272,7 @@ class WithdrawalTaxFlowTest extends WithdrawalTaxTestCase
         foreach (['user.wallet.withdrawals', 'seller.wallet.withdrawals'] as $page) {
             $this->get(route($page))->assertOk()->assertSee('ยอดขายร้าน e-commerce')->assertSee('รายได้ไรเดอร์');
         }
+        config(['classroom.user_manual_enabled' => true]);
         $this->get(route('seller.user-guide.index'))->assertOk()->assertSee($shop)->assertSee('ยอดขายตลาดไทยพร้อมและรายได้อื่น '.$general);
 
         $this->actingAs($this->admin());
@@ -287,6 +288,7 @@ class WithdrawalTaxFlowTest extends WithdrawalTaxTestCase
             'withdrawal_fee_amount' => '2.5', 'withdrawal_fee_min' => '10', 'withdrawal_fee_max' => '500',
         ]);
         $rules = app(WithdrawalService::class)->policyTexts();
+        config(['classroom.user_manual_enabled' => true]);
 
         $wiki = $this->getJson(route('wiki.content', ['category' => 'crypto']))->assertOk()->json('content');
         $wallet = $this->withoutVite()->get(route('documents.multi-currency-wallet'))->assertOk()->getContent();
