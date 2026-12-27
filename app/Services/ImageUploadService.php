@@ -98,6 +98,29 @@ class ImageUploadService
     }
 
     /**
+     * เก็บรูปที่ได้มาเป็นไบต์ (เช่นรูปที่ลูกค้าส่งในแชท LINE) — ย่อแล้วเก็บเป็น JPG เสมอ เพราะ LINE ไม่รับ WebP
+     *
+     * @return string path บน disk public
+     *
+     * @throws ImageTooLargeException รูปมีพิกเซลเกินที่เปิดได้ (ข้อความไทย)
+     * @throws \RuntimeException ไฟล์เสีย/ไม่ใช่รูป/บันทึกไม่สำเร็จ
+     */
+    public function uploadFromContent(string $content, string $directory, int $maxEdge = 1600): string
+    {
+        $bytes = (new SafeImage)->process(
+            $content,
+            $maxEdge,
+            $maxEdge,
+            fn (ImageInterface $image): string => (string) $image->toJpeg(quality: 85)
+        );
+
+        $path = $directory.'/'.Str::random(40).'.jpg';
+        SafeImage::write('public', $path, $bytes);
+
+        return $path;
+    }
+
+    /**
      * Upload multiple images
      */
     public function uploadMultiple(

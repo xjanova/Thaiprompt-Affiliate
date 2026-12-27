@@ -672,7 +672,8 @@ class FreshMarketLineService
         $unit = $listing['unit'] ?? 'ชิ้น';
         $imageCount = $listing['image_count'] ?? 0;
         $description = $listing['description'] ?? '';
-        $heroImage = $listing['images'][0] ?? null;
+        // รูปเก็บเป็น path สั้น (/storage/...) — LINE ปฏิเสธทั้งการ์ดถ้าไม่ใช่ URL เต็ม
+        $heroImage = self::flexImageUrl($listing['images'][0] ?? null);
 
         $bodyContents = [
             [
