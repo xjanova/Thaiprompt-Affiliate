@@ -82,7 +82,7 @@ final class EveIntent
     {
         $topics = $this->topics;
         if ($this->teach && ! $this->own && ! $this->is(self::SUPPORT)) {
-            $topics = array_intersect($topics, ['withdraw', 'kyc', 'rider', 'shop', 'sales']);
+            $topics = array_intersect($topics, ['withdraw', 'kyc', 'rider', 'shop', 'sales', 'training']);
         }
         // ถามแค่ว่าเมนูอยู่ไหน หรือแจ้งปัญหา ไม่ต้องคำนวณยอดขาย · วิเคราะห์ร้านแล้วไม่ต้องส่งสรุปร้านแบบย่อซ้ำ (นิยามยอดคนละแบบ)
         $topics = array_diff($topics, $this->is(self::MENU, self::SUPPORT) ? ['sales'] : (in_array('sales', $topics, true) ? ['store'] : []));
@@ -98,7 +98,7 @@ final class EveIntent
     public function knowledgeTopics(): array
     {
         if ($this->own && ! $this->teach && ! $this->is(self::SUPPORT)) {
-            return [];
+            return array_values(array_intersect($this->topics, ['training']));   // ผลสอบต้องเทียบกับเกณฑ์ผ่านเสมอ
         }
 
         $topics = array_map(fn (string $t) => $t === 'team' ? 'tree' : $t, $this->topics);

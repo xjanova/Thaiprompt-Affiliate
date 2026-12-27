@@ -134,6 +134,9 @@ class EveIntentResolver
 
         // ── เรื่องที่อยู่ในข้อความนี้เอง ──
         $topics = $this->topicsIn($text, $actor);
+        if ($topics === ['training']) {
+            $topics = [...$topics, ...$this->examRole($context, $actor)];
+        }
         $lookup = $this->lookupText($message, $text);
         $product = $this->looksLikeProduct($text, $bare, $topics, $actor);
 
@@ -370,6 +373,24 @@ class EveIntentResolver
         }
 
         return array_values(array_unique($topics));
+    }
+
+    /**
+     * "ต้องสอบไหม" ไม่บอกว่าบทบาทไหน แต่เพิ่งคุยเรื่องสมัครไรเดอร์อยู่ → หมายถึงไรเดอร์
+     *
+     * @param  array{user:array<int,string>,eve:string}  $context
+     * @return array<int,string>
+     */
+    private function examRole(array $context, EveActor $actor): array
+    {
+        foreach ($context['user'] as $previous) {
+            $roles = array_values(array_intersect(['shop', 'rider'], $this->topicsIn($this->normalize($previous), $actor)));
+            if ($roles !== []) {
+                return count($roles) === 1 ? $roles : [];
+            }
+        }
+
+        return [];
     }
 
     /** @param  array<int,string>  $topics */

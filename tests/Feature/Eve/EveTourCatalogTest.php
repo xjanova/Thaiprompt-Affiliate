@@ -145,7 +145,7 @@ class EveTourCatalogTest extends TestCase
             foreach ($tour['steps'] as $s) {
                 $texts[] = $s['title'];
                 $texts[] = $s['body'];
-                foreach ($s['override'] ?? [] as $o) {
+                foreach ([...array_values($s['override'] ?? []), $s['training'] ?? [], $s['training']['app'] ?? []] as $o) {
                     $texts[] = $o['title'] ?? '';
                     $texts[] = $o['body'] ?? '';
                 }
