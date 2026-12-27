@@ -234,9 +234,9 @@ class EveKnowledge
             'เปิดร้านได้ 2 แบบ: ร้าน e-commerce (ส่งพัสดุทั่วประเทศ) สมัครที่หน้าสมัครเปิดร้าน และร้านตลาดไทยพร้อม (อาหารและของสดส่งใกล้บ้าน) สมัครที่หน้าสมัครผู้ขายตลาดไทยพร้อม',
             'ร้าน e-commerce: '.($this->applications->autoApproveEnabled() ? 'ระบบอนุมัติให้อัตโนมัติ' : 'ทีมงานตรวจคำขอก่อนเปิดร้าน')
                 .' และเจ้าของร้านต้องผ่าน KYC · ค่า GP: '.$this->safeText($this->pricing->newStoreOfferText(), 200),
-            'ร้านตลาดไทยพร้อม: ไม่ต้องทำ KYC เพื่อเปิดร้าน (ต้องทำก่อนถอนเงิน) · ค่า GP: '.$this->safeText($this->pricing->newFreshShopOfferText(), 200),
+            'ร้านตลาดไทยพร้อม: เปิดขายได้เลย ไม่ต้องรออนุมัติ ไม่ต้องสอบ และไม่ต้องทำ KYC (ต้องทำก่อนถอนเงิน) ลงขายได้ร้านละไม่เกิน '.\App\Models\FreshMarketSeller::MAX_LISTINGS.' รายการ มากกว่านั้นต้องรอระบบอัปเกรดร้าน · ค่า GP: '.$this->safeText($this->pricing->newFreshShopOfferText(), 200),
             NewShopGpFree::MARKUP_NOTE,
-            ...$this->trainingLine('ร้านใหม่ทั้งสองแบบ', 'คอร์สผู้ขาย', 'เปิดร้าน'),
+            ...$this->trainingLine('ร้าน e-commerce ใหม่', 'คอร์สผู้ขาย', 'เปิดร้าน'),
             ...Product\EveProductAccess::knowledgeLines(),
         ];
     }

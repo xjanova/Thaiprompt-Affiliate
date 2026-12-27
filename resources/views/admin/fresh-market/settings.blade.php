@@ -96,7 +96,7 @@
             <div class="text-base font-semibold mb-[4px]"><i class="fas fa-percent"></i> ค่าธรรมเนียมร้านค้า</div>
             <div class="tr-num text-xl font-bold">ตลาดไทยพร้อม {{ \App\Services\Pricing\NewShopGpFree::rateText($freshGpRate) }}% คงที่</div>
             <div class="text-[12.5px] text-tr-muted mb-[14px]">
-                {{ \App\Services\Pricing\NewShopGpFree::freshRuleText() }} เท่ากันทุกร้าน ไม่มีค่าสมาชิก ลงขายได้ไม่จำกัด
+                {{ \App\Services\Pricing\NewShopGpFree::freshRuleText() }} เท่ากันทุกร้าน ไม่มีค่าสมาชิก ลงขายได้ร้านละไม่เกิน {{ \App\Models\FreshMarketSeller::MAX_LISTINGS }} รายการ
                 · เปลี่ยนวันสิ้นสุดเดือนฟรีของแต่ละร้านได้ที่หน้ารายละเอียดผู้ขาย
                 @if (\Illuminate\Support\Facades\Route::has('admin.pricing.settings'))
                     · <a href="{{ route('admin.pricing.settings') }}" class="w1-link">ไปหน้า ส่วนแบ่งรายได้ & GP →</a>

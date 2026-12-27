@@ -36,7 +36,7 @@
                 @if($canCreate)
                     <a class="nvm-btn nvm-btn--gold" href="{{ route('taladsod.listing.create') }}"><svg class="nvm-ico"><use href="#nvm-i-plus"/></svg>ลงขายสินค้าใหม่</a>
                 @else
-                    <span class="nvm-pill nvm-pill--warn">ร้านยังลงขายไม่ได้ในขณะนี้</span>
+                    <span class="nvm-pill nvm-pill--warn">{{ $seller->canOperate() ? 'ลงขายครบ '.\App\Models\FreshMarketSeller::MAX_LISTINGS.' รายการแล้ว รอระบบอัปเกรดร้าน' : 'ร้านยังลงขายไม่ได้ในขณะนี้' }}</span>
                 @endif
             </div>
         </div>

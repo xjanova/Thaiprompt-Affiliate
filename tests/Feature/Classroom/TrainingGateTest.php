@@ -9,6 +9,7 @@ use App\Models\User;
 use App\Models\VendorStore;
 use App\Services\Classroom\ClassroomCertifier;
 use App\Services\Classroom\TrainingGate;
+use App\Services\FreshMarketService;
 use App\Services\FreshMarketShopPresenceService;
 use App\Services\Seller\SellerApplicationService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -110,24 +111,30 @@ class TrainingGateTest extends TestCase
         $this->assertNull($rider->onlineBlockReason(), 'ไม่มีข้อสอบ = ไม่บังคับ');
     }
 
-    public function test_new_fresh_market_shop_cannot_open_until_the_seller_course_is_passed(): void
+    public function test_new_fresh_market_shop_opens_without_exam_and_stops_at_ten_listings(): void
     {
-        [$course] = $this->readyCourse('seller');
+        $this->readyCourse('seller');
         $shop = $this->shop();
-        $presence = app(FreshMarketShopPresenceService::class);
+
+        $this->assertTrue((bool) app(FreshMarketShopPresenceService::class)->open($shop, [])['seller']->is_open);
+        $this->assertSame([], app(TrainingGate::class)->pendingRoles($shop->user));
+
+        $market = app(FreshMarketService::class);
+        for ($i = 1; $i <= FreshMarketSeller::MAX_LISTINGS; $i++) {
+            $market->createListing($shop, ['title' => 'เมนู '.$i, 'price' => 50, 'unit' => 'จาน', 'delivery_radius_km' => 5]);
+        }
+        $this->assertFalse($shop->fresh()->canCreateListing());
 
         try {
-            $presence->open($shop, []);
-            $this->fail('ร้านที่ยังไม่สอบต้องเปิดไม่ได้');
+            $market->createListing($shop->fresh(), ['title' => 'เมนูเกิน', 'price' => 50, 'unit' => 'จาน', 'delivery_radius_km' => 5]);
+            $this->fail('รายการที่ 11 ต้องลงไม่ได้');
         } catch (FreshMarketException $e) {
-            $this->assertStringContainsString($course->title, $e->getMessage());
+            $this->assertStringContainsString('10 รายการ', $e->getMessage());
         }
-        $this->assertFalse((bool) $shop->fresh()->is_open);
-        $this->assertStringContainsString($course->title, (string) $shop->fresh()->ownerClosedMessage());
 
-        app(ClassroomCertifier::class)->certify($shop->user, $course);
-
-        $this->assertTrue((bool) $presence->open($shop->fresh(), [])['seller']->is_open);
+        // ลบ 1 รายการแล้วลงใหม่ได้
+        $shop->listings()->first()->delete();
+        $this->assertTrue($shop->fresh()->canCreateListing());
     }
 
     public function test_new_online_store_is_not_approved_before_passing_and_is_approved_after(): void

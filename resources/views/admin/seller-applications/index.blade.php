@@ -13,6 +13,9 @@
         ['label' => 'รออนุมัติ', 'icon' => 'fa-clock', 'href' => route('admin.seller-applications.index'), 'active' => $tab === 'pending', 'count' => $stats['pending'], 'hot' => true],
         ['label' => 'ความเคลื่อนไหว 30 วันล่าสุด', 'icon' => 'fa-clock-rotate-left', 'href' => route('admin.seller-applications.index', ['tab' => 'recent']), 'active' => $tab === 'recent'],
     ];
+    // ติดด่านสอบ = แอดมินก็กดอนุมัติไม่ได้ ระบบอนุมัติให้เองทันทีที่เจ้าของร้านสอบผ่าน
+    $trainingGate = app(\App\Services\Classroom\TrainingGate::class);
+    $waitsExam = fn ($store) => $trainingGate->blocks($store, \App\Models\ClassroomCourse::ROLE_SELLER);
     $bizLabel = fn ($store) => $store->business_type === 'company' ? 'นิติบุคคล' : 'บุคคลธรรมดา';
 @endphp
 
@@ -34,11 +37,11 @@
             <h2 class="m-0 text-base font-semibold"><i class="fas fa-sliders text-tr-gold-ink" aria-hidden="true"></i> โหมดอนุมัติคำขอเปิดร้าน</h2>
             <p class="tr-hint m-0 mt-1">
                 @if($autoApprove)
-                    <strong>อนุมัติอัตโนมัติ</strong> — สมาชิกที่ยื่นคำขอจะเปิดร้านได้ทันที (ยังต้องผ่าน KYC ก่อนลงสินค้า) และแอดมินจะได้รับแจ้งเตือนที่กระดิ่ง
+                    <strong>อนุมัติอัตโนมัติ</strong> — สมาชิกที่สอบผ่านคอร์สผู้ขายแล้วจะเปิดร้านได้ทันที (ยังต้องผ่าน KYC ก่อนลงสินค้า) และแอดมินจะได้รับแจ้งเตือนที่กระดิ่ง
                 @else
                     <strong>รอแอดมินอนุมัติ</strong> — คำขอใหม่ของคนที่ยังไม่ผ่าน KYC จะเข้าคิวด้านล่างจนกว่าแอดมินจะกดอนุมัติ
                 @endif
-                <br>สมาชิกที่ผ่าน KYC แล้วได้รับอนุมัติทันทีทั้งสองโหมด (รวมคำขอที่ค้างอยู่เมื่อ KYC ผ่าน)
+                <br>สมาชิกที่ผ่าน KYC และสอบผ่านคอร์สผู้ขายแล้วได้รับอนุมัติทันทีทั้งสองโหมด (รวมคำขอที่ค้างอยู่เมื่อ KYC ผ่าน)
                 <br>การสลับโหมดไม่ได้อนุมัติคำขอที่ค้างอยู่ให้ ต้องกดอนุมัติเอง หรือรอเจ้าของร้านผ่าน KYC
             </p>
         </div>
@@ -93,7 +96,7 @@
             <x-royal.tabs label="คำขอเปิดร้าน" :items="$tabs" />
             <div class="tr-table-wrap">
                 <table class="tr-table">
-                    <thead><tr><th>ร้าน</th><th>เจ้าของ</th><th>KYC</th><th>ยื่นเมื่อ</th></tr></thead>
+                    <thead><tr><th>ร้าน</th><th>เจ้าของ</th><th>KYC</th><th>สอบคอร์สผู้ขาย</th><th>ยื่นเมื่อ</th></tr></thead>
                     <tbody>
                         @foreach($applications as $store)
                             <tr data-row="{{ $store->id }}">
@@ -102,6 +105,10 @@
                                 <td data-label="KYC">
                                     @if($store->user?->kyc_status === 'approved')<x-royal.status tone="success" icon="fa-circle-check" label="ผ่านแล้ว" />
                                     @else<x-royal.status tone="warning" icon="fa-clock" :label="$store->user?->kyc_status ?? 'ยังไม่ส่ง'" />@endif
+                                </td>
+                                <td data-label="สอบคอร์สผู้ขาย">
+                                    @if($waitsExam($store))<x-royal.status tone="warning" icon="fa-graduation-cap" label="ยังไม่ผ่าน" />
+                                    @else<x-royal.status tone="success" icon="fa-circle-check" label="ผ่าน/ไม่ต้องสอบ" />@endif
                                 </td>
                                 <td data-label="ยื่นเมื่อ" class="whitespace-nowrap"><span>{{ $store->updated_at?->format('d/m/Y') }}<span class="sub">{{ $store->updated_at?->format('H:i') }} น.</span></span></td>
                             </tr>
@@ -122,6 +129,7 @@
                             <x-royal.status value="pending" label="รออนุมัติ" />
                         </div>
 
+                        @if($waitsExam($store))<x-royal.alert tone="info">รอเจ้าของร้านสอบผ่านคอร์สผู้ขายในห้องเรียน สอบผ่านแล้วระบบอนุมัติให้เองทันทีถ้าเปิดโหมดอัตโนมัติหรือผ่าน KYC แล้ว</x-royal.alert>@endif
                         @if($owner?->blocked_at)<x-royal.alert tone="danger">บัญชีเจ้าของถูกระงับ</x-royal.alert>@endif
                         @if($owner?->trashed())<x-royal.alert tone="danger">บัญชีเจ้าของถูกลบแล้ว</x-royal.alert>@endif
 

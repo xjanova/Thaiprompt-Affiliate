@@ -13,8 +13,9 @@ use Illuminate\Database\Eloquent\Model;
 /**
  * 🎓 ด่าน "ต้องสอบผ่านคอร์สเบื้องต้นก่อน" (เจ้าของสั่ง 2026-12-25)
  *
- * - ร้านใหม่ต้องสอบผ่านคอร์สผู้ขาย จึงเปิดร้านได้ · ไรเดอร์ใหม่ต้องสอบผ่านคอร์สไรเดอร์ จึงรับงานได้
+ * - ร้าน e-commerce ใหม่ต้องสอบผ่านคอร์สผู้ขาย จึงเปิดร้านได้ · ไรเดอร์ใหม่ต้องสอบผ่านคอร์สไรเดอร์ จึงรับงานได้
  * - "ใหม่" = แถวที่มี training_required = true (แถวที่มีอยู่ก่อนเปิดใช้ถูกตั้งเป็น false ใน migration)
+ * - ร้านตลาดไทยพร้อมไม่ต้องสอบ เปิดขายได้เลย (เจ้าของสั่ง 2026-12-27)
  * - ใบรับรองรุ่นกติกาเก่า (ควรทบทวน) ยังนับว่าผ่าน — ไม่หยุดคนที่ทำงานอยู่
  * - คอร์สของบทบาทนั้นสอบไม่ได้จริง (ปิดคอร์ส / ไม่มีบทเรียน / ไม่มีข้อสอบ) = ไม่บังคับ กันติดตายทั้งระบบ
  *
@@ -31,7 +32,7 @@ class TrainingGate
      */
     public function blocks(Model $record, string $role): bool
     {
-        if (! config('classroom.gate.enabled') || ! $this->isRequired($record)) {
+        if (! config('classroom.gate.enabled') || $record instanceof FreshMarketSeller || ! $this->isRequired($record)) {
             return false;
         }
 
@@ -84,11 +85,10 @@ class TrainingGate
     public function pendingRoles(User $user): array
     {
         $stores = VendorStore::query()->where('user_id', $user->id)->where('status', 'pending')->get();
-        $shops = FreshMarketSeller::query()->where('user_id', $user->id)->get();
         $riders = Rider::query()->where('user_id', $user->id)->whereIn('status', ['pending', 'approved'])->get();
 
         $roles = [];
-        if ($stores->concat($shops)->contains(fn (Model $shop) => $this->blocks($shop, ClassroomCourse::ROLE_SELLER))) {
+        if ($stores->contains(fn (VendorStore $store) => $this->blocks($store, ClassroomCourse::ROLE_SELLER))) {
             $roles[] = ClassroomCourse::ROLE_SELLER;
         }
         if ($riders->contains(fn (Rider $rider) => $this->blocks($rider, ClassroomCourse::ROLE_RIDER))) {

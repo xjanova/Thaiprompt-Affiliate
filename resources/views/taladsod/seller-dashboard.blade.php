@@ -81,13 +81,6 @@
 
 @include('taladsod.partials.seller-nav', ['seller' => $seller, 'active' => 'dashboard'])
 
-@if(app(\App\Services\Classroom\TrainingGate::class)->blocks($seller, \App\Models\ClassroomCourse::ROLE_SELLER))
-    {{-- 🎓 ร้านใหม่ที่ยังสอบไม่ผ่าน กดเปิดร้านไม่ได้ → บอกว่าเหลืออะไร --}}
-    <x-classroom.start-checklist role="seller"
-        :steps="[['label' => 'สมัครร้านตลาดไทยพร้อม', 'sub' => $seller->shop_name, 'done' => true]]"
-        :finish="['label' => 'กดเปิดร้าน', 'sub' => 'สอบผ่านแล้วกดเปิดร้านรับออเดอร์ได้']" />
-@endif
-
 @if(! $visible)
     {{-- สถานะร้าน: ถูกระงับ / ปิดใช้งาน / รอแอดมินยืนยัน — ข้อความเดียวกับแอปและ LINE --}}
     <section data-tour="market-shop.dashboard.not-visible" class="nvm-card nvm-alert" role="status">
@@ -314,6 +307,8 @@
         </div>
         @if($canCreateListing)
             <a href="{{ route('taladsod.listing.create') }}" class="nvm-btn nvm-btn--gold nvm-gap-t"><svg class="nvm-ico"><use href="#nvm-i-plus"/></svg>ลงขายใหม่</a>
+        @elseif($seller->canOperate())
+            <p class="nvm-gap-t">{{ app(\App\Services\FreshMarketService::class)->listingLimitMessage() }}</p>
         @endif
     @else
         <div class="nvm-empty">

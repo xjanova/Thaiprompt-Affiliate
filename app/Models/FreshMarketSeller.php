@@ -336,11 +336,24 @@ class FreshMarketSeller extends Model
     }
 
     /**
-     * ตรวจสอบว่าลงขายได้อีกหรือไม่ — ตลาดไทยพร้อมไม่ขายแพ็กเกจ (เจ้าของสั่ง 2026-12-23) จึงไม่จำกัดจำนวนลงขาย
+     * ตรวจสอบว่าลงขายได้อีกหรือไม่ — ทุกร้านลงได้ไม่เกิน MAX_LISTINGS รายการ (เจ้าของสั่ง 2026-12-27)
      */
     public function canCreateListing(): bool
     {
-        return $this->canOperate();
+        return $this->canOperate() && ! $this->reachedListingLimit();
+    }
+
+    /** จำนวนรายการสูงสุดต่อร้าน จนกว่าระบบอัปเกรดจะเปิด */
+    public const MAX_LISTINGS = 10;
+
+    /**
+     * ร้านมีรายการครบเพดานแล้วหรือยัง — นับทุกสถานะที่ยังไม่ลบ (ซ่อน/ของหมดก็นับ ไม่งั้นซ่อนแล้วลงใหม่ได้เรื่อย ๆ)
+     *
+     * บังคับเฉพาะตอนเพิ่มรายการใหม่ · รายการเดิมแก้ไขและขายต่อได้ตามปกติ
+     */
+    public function reachedListingLimit(): bool
+    {
+        return $this->listings()->count() >= self::MAX_LISTINGS;
     }
 
     /**
@@ -673,12 +686,6 @@ class FreshMarketSeller extends Model
             $next = StoreHours::nextOpenText($this->opening_hours);
 
             return 'ตอนนี้อยู่นอกเวลาเปิดที่ตั้งไว้'.($next ? ' '.$next : '').' แก้เวลาได้ที่หน้าตั้งค่าร้าน';
-        }
-
-        // 🎓 ร้านใหม่ที่ยังสอบไม่ผ่าน กดเปิดร้านไม่ได้ → บอกตั้งแต่หน้าร้าน
-        $training = app(\App\Services\Classroom\TrainingGate::class);
-        if ($training->blocks($this, ClassroomCourse::ROLE_SELLER)) {
-            return $training->message(ClassroomCourse::ROLE_SELLER);
         }
 
         return self::START_CLOSED_MESSAGE;
