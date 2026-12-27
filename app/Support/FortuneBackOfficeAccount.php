@@ -20,7 +20,7 @@ class FortuneBackOfficeAccount
     public const BACK_OFFICE_ROLES = ['admin', 'super_admin', 'staff', 'moderator', 'manager', 'support', 'editor'];
 
     /** บทบาทระดับลูกค้า — role_id ที่ชี้มาที่บทบาทเหล่านี้ไม่ใช่ทีมงาน */
-    public const CUSTOMER_ROLES = ['user', 'customer', 'member', 'affiliate', 'seller', 'buyer', 'shop_owner', 'vendor'];
+    public const CUSTOMER_ROLES = ['user', 'customer', 'member', 'affiliate', 'provider', 'instructor', 'seller', 'buyer', 'shop_owner', 'vendor'];
 
     /**
      * เป็นบัญชีหลังบ้านหรือไม่ — เช็คไม่ได้ (exception) = ถือว่าใช่ (fail-closed)

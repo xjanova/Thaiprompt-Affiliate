@@ -334,8 +334,10 @@ return [
             'order' => 300,
             'permissions' => [],
             'submenu' => [
-                ['label' => 'รายชื่อผู้ใช้', 'route' => 'admin.users.index', 'icon' => 'fas fa-list'],
-                ['label' => 'บทบาทและสิทธิ์', 'route' => 'admin.roles.index', 'icon' => 'fas fa-user-shield'],
+                ['label' => 'รายชื่อผู้ใช้', 'route' => 'admin.users.index', 'icon' => 'fas fa-list', 'description' => 'ทุกบัญชี · กรองตามประเภทสมาชิก ร้าน ไรเดอร์ และบทบาท'],
+                ['label' => 'ทีมงานหลังบ้าน', 'route' => 'admin.users.staff', 'icon' => 'fas fa-user-tie', 'description' => 'แอดมินและ Super Admin · สิทธิ์รายคน'],
+                ['label' => 'บัญชีที่ต้องตรวจ', 'route' => 'admin.users.review', 'icon' => 'fas fa-triangle-exclamation', 'description' => 'บทบาทไม่ตรงกับร้านหรือสิทธิ์จริง พร้อมวิธีแก้'],
+                ['label' => 'บทบาทและสิทธิ์', 'route' => 'admin.roles.index', 'icon' => 'fas fa-user-shield', 'description' => 'บทบาทไหนเข้าใช้งานส่วนใดได้'],
                 ['label' => 'แบบบัตรสมาชิกและไรเดอร์', 'route' => 'admin.id-card.index', 'icon' => 'fas fa-address-card'],
             ],
         ],

@@ -1,107 +1,91 @@
 @extends('layouts.admin-royal')
 
-@section('title', 'จัดการสิทธิ์ผู้ใช้ - ' . $user->name)
+@section('title', 'สิทธิ์ของ ' . $user->name)
 
 @php
-    // ป้ายชื่อของสิทธิ์ทุกตัวใน User::availablePermissions() — ต้องแสดงครบ
-    // เพราะการบันทึกเขียนทับรายการทั้งชุด สิทธิ์ที่ไม่มีช่องติ๊กจะหายไป
-    $permissionGroups = [
-        'ระบบหลัก' => [
-            'view_dashboard' => ['ดูแดชบอร์ด', 'อนุญาตให้เข้าถึงและดูข้อมูลในหน้าแดชบอร์ด'],
-            'view_reports' => ['ดูรายงาน', 'สามารถดูรายงานและสถิติต่างๆ ของระบบ'],
-        ],
-        'การจัดการผู้ใช้' => [
-            'manage_users' => ['จัดการผู้ใช้', 'สร้าง แก้ไข และลบผู้ใช้ในระบบ'],
-            'manage_permissions' => ['จัดการสิทธิ์', 'ตั้งค่าสิทธิ์การเข้าถึงของผู้ใช้อื่น'],
-        ],
-        'การตั้งค่าระบบ' => [
-            'manage_settings' => ['จัดการการตั้งค่า', 'แก้ไขการตั้งค่าทั่วไปของระบบ'],
-            'manage_branding' => ['จัดการโลโก้และธีม', 'อัพโหลดโลโก้, favicon และปรับแต่งสีธีม'],
-        ],
-        'กระเป๋าเงิน' => [
-            'manage_wallets' => ['จัดการกระเป๋าเงิน', null],
-            'approve_withdrawals' => ['อนุมัติการถอนเงิน', null],
-            'view_all_wallets' => ['ดูกระเป๋าเงินทั้งหมด', null],
-            'manage_wallet_settings' => ['ตั้งค่ากระเป๋าเงิน', null],
-        ],
-        'ยศ (Rank)' => [
-            'manage_ranks' => ['จัดการยศ', null],
-            'approve_rank_promotions' => ['อนุมัติการเลื่อนยศ', null],
-            'view_rank_analytics' => ['ดูสถิติยศ', null],
-        ],
-        'ยืนยันตัวตน (KYC)' => [
-            'view_kyc_verifications' => ['ดูคำขอ KYC', null],
-            'approve_kyc' => ['อนุมัติ KYC', null],
-            'manage_kyc' => ['จัดการ KYC', null],
-        ],
-        'คริปโต' => [
-            'manage_crypto_wallets' => ['จัดการกระเป๋าคริปโต', null],
-            'approve_crypto_withdrawals' => ['อนุมัติการถอนคริปโต', null],
-            'view_all_crypto_wallets' => ['ดูกระเป๋าคริปโตทั้งหมด', null],
-            'manage_crypto_settings' => ['ตั้งค่าคริปโต', null],
-            'manage_crypto_currencies' => ['จัดการสกุลคริปโต', null],
-        ],
-    ];
+    use App\Support\AdminPermissionCatalog;
 
-    // สิทธิ์ที่ model เพิ่มภายหลังแต่ยังไม่มีป้าย → แสดงชื่อรหัส กันหายตอนบันทึก
-    $labelled = array_merge(...array_values(array_map('array_keys', $permissionGroups)));
-    foreach (array_diff($availablePermissions, $labelled) as $extra) {
-        $permissionGroups['อื่น ๆ'][$extra] = [$extra, null];
-    }
-
-    $totalPermissions = count($availablePermissions);
-    $userPermissions = $user->permissions ?? [];
-    $grantedPermissions = $user->is_super_admin ? $totalPermissions : count(array_intersect($userPermissions, $availablePermissions));
-    $isDisabled = (bool) $user->is_super_admin;
+    $super = (bool) $user->is_super_admin;
+    $direct = old('permissions', $user->permissions ?? []);
+    $opensBackOffice = in_array($user->role, ['admin', 'super_admin'], true);
+    // สิทธิ์อื่นนอกจากกลุ่มที่มีผลจริง ต้องแสดงครบ เพราะการบันทึกเขียนทับทั้งชุด สิทธิ์ที่ไม่มีช่องติ๊กจะหายไป
+    $others = array_values(array_diff($availablePermissions, array_keys(AdminPermissionCatalog::ENFORCED)));
+    // ชื่อสิทธิ์ => จากบทบาทให้อะไร (ใช้บอกข้างช่องติ๊ก)
+    $roleGives = array_values(array_intersect(array_keys(AdminPermissionCatalog::ENFORCED), $rolePermissions));
 @endphp
 
 @section('content')
 <div class="space-y-5">
-    <x-royal.page-header title="จัดการสิทธิ์การเข้าถึง" icon="fa-shield-halved" :sub="$user->name . ' · ' . $user->email" :back="route('admin.users.index')" />
+    <x-royal.page-header :title="'สิทธิ์ของ ' . $user->name" icon="fa-key" :sub="'บทบาท: ' . $user->getRoleDisplayName()" :back="route('admin.users.show', $user)" />
 
-    <x-royal.stats :items="[
-        ['label' => 'สิทธิ์ที่ได้รับ', 'value' => $grantedPermissions, 'icon' => 'fa-circle-check', 'tone' => 'success'],
-        ['label' => 'สิทธิ์ทั้งหมด', 'value' => $totalPermissions, 'icon' => 'fa-list'],
-        ['label' => 'ระดับการเข้าถึง', 'value' => ($totalPermissions ? round($grantedPermissions / $totalPermissions * 100) : 0) . '%', 'icon' => 'fa-percent', 'tone' => 'info'],
-        ['label' => 'ประเภทบัญชี', 'value' => $user->is_super_admin ? 'Super Admin' : $user->getRoleDisplayName(), 'icon' => $user->is_super_admin ? 'fa-crown' : 'fa-user'],
-    ]" />
-
-    @if($isDisabled)
-        <div class="tr-alert is-warning">
-            <i class="fas fa-crown" aria-hidden="true"></i>
-            <div><strong>บัญชีนี้เป็น Super Admin</strong> มีสิทธิ์เข้าถึงทุกฟีเจอร์โดยอัตโนมัติและไม่สามารถแก้ไขได้ — สิทธิ์ด้านล่างแสดงเพื่อให้เห็นเท่านั้น</div>
-        </div>
+    @if($super)
+        <x-royal.alert tone="warning" icon="fa-crown" title="บัญชีนี้เป็น Super Admin">ทำได้ทุกอย่างอยู่แล้ว สิทธิ์ด้านล่างแสดงให้ดูเท่านั้น</x-royal.alert>
+    @elseif(! $opensBackOffice)
+        <x-royal.alert tone="warning" title="บัญชีนี้เข้าหลังบ้านไม่ได้">
+            สิทธิ์ด้านล่างจะมีผลเมื่อเปลี่ยนบทบาทเป็นผู้ดูแลระบบก่อน <a href="{{ route('admin.users.edit', $user) }}" class="tr-link">เปลี่ยนบทบาท</a>
+        </x-royal.alert>
     @endif
 
-    <form method="POST" action="{{ route('admin.users.permissions.update', $user) }}" data-once>
+    <form method="POST" action="{{ route('admin.users.permissions.update', $user) }}" class="space-y-4" data-once
+          x-data="{ fromRole: @js((bool) old('use_role_permissions', $roleLinked)) }">
         @csrf
         @method('PUT')
 
-        <div class="grid md:grid-cols-2 2xl:grid-cols-3 gap-4 items-start">
-            @foreach($permissionGroups as $groupName => $permissions)
-                <x-royal.card :title="$groupName" icon="fa-folder-open">
-                    <div class="space-y-2">
-                        @foreach($permissions as $permission => [$label, $description])
-                            <label class="tr-option">
-                                <input type="checkbox" name="permissions[]" value="{{ $permission }}" class="tr-check"
-                                       @checked($isDisabled || in_array($permission, $userPermissions)) @disabled($isDisabled)>
-                                <span class="min-w-0">
-                                    <span class="block font-semibold">{{ $label }}</span>
-                                    @if($description)<span class="tr-hint block">{{ $description }}</span>@endif
-                                </span>
-                            </label>
-                        @endforeach
-                    </div>
-                </x-royal.card>
-            @endforeach
-        </div>
+        @if($role && ! $super)
+            <x-royal.card title="สิทธิ์จากบทบาท" icon="fa-user-shield">
+                <input type="hidden" name="use_role_permissions" value="0">
+                <label class="tr-option">
+                    <input type="checkbox" name="use_role_permissions" value="1" class="tr-check" x-model="fromRole">
+                    <span class="min-w-0">
+                        <span class="block font-semibold">ใช้สิทธิ์ของบทบาท "{{ $role->display_name }}" ด้วย</span>
+                        <span class="tr-hint block">
+                            {{ $roleGives === [] ? 'บทบาทนี้ยังไม่ได้ให้สิทธิ์เรื่องเงินหรือคีย์ระบบ' : 'จะได้เพิ่ม: ' . collect($roleGives)->map(fn ($p) => AdminPermissionCatalog::ENFORCED[$p][0])->implode(' · ') }}
+                        </span>
+                    </span>
+                </label>
+            </x-royal.card>
+        @endif
 
-        <div class="flex flex-wrap justify-end gap-2 mt-5">
-            <a href="{{ route('admin.users.index') }}" class="tr-btn">กลับ</a>
-            @if(!$isDisabled)
-                <button type="submit" class="tr-btn tr-btn-primary"><i class="fas fa-floppy-disk"></i> บันทึกการตั้งค่า</button>
-            @endif
-        </div>
+        <x-royal.card title="สิทธิ์ที่มีผลจริง" icon="fa-shield-halved" hint="ไม่ติ๊ก = ทำไม่ได้">
+            <div class="grid md:grid-cols-2 gap-2">
+                @foreach(AdminPermissionCatalog::ENFORCED as $name => [$label, $what])
+                    <label class="tr-option">
+                        <input type="checkbox" name="permissions[]" value="{{ $name }}" class="tr-check"
+                               @checked($super || in_array($name, $direct, true)) @disabled($super)>
+                        <span class="min-w-0">
+                            <span class="block font-semibold">{{ $label }}</span>
+                            <span class="tr-hint block">{{ $what }}</span>
+                            @if(! $super && in_array($name, $roleGives, true))
+                                <span class="tr-hint block text-tr-success" x-show="fromRole" x-cloak><i class="fas fa-circle-check" aria-hidden="true"></i> ได้จากบทบาทแล้ว</span>
+                            @endif
+                        </span>
+                    </label>
+                @endforeach
+            </div>
+            <p class="tr-help mt-3">งานอื่นในหลังบ้าน เช่น ผู้ใช้ ออเดอร์ ร้าน ไรเดอร์ และตรวจตัวตน ผู้ดูแลระบบทุกคนทำได้โดยไม่ต้องติ๊ก</p>
+        </x-royal.card>
+
+        <details class="tr-card">
+            <summary class="tr-card-body cursor-pointer font-semibold">สิทธิ์อื่นอีก {{ count($others) }} รายการ <span class="tr-hint">ยังไม่มีหน้าไหนใช้ตรวจ ติ๊กหรือไม่ติ๊กผลเท่ากัน</span></summary>
+            <div class="tr-card-body grid md:grid-cols-2 2xl:grid-cols-3 gap-2 border-t border-tr-line">
+                @foreach($others as $name)
+                    <label class="tr-option">
+                        <input type="checkbox" name="permissions[]" value="{{ $name }}" class="tr-check"
+                               @checked($super || in_array($name, $direct, true)) @disabled($super)>
+                        <span class="min-w-0">
+                            <span class="block">{{ $permissionLabels[$name] ?? $name }}</span>
+                            <span class="tr-code text-tr-muted">{{ $name }}</span>
+                        </span>
+                    </label>
+                @endforeach
+            </div>
+        </details>
+
+        @error('permissions.*')<p class="tr-error">{{ $message }}</p>@enderror
+
+        @unless($super)
+            <x-royal.savebar label="บันทึกสิทธิ์" :cancel="route('admin.users.show', $user)" />
+        @endunless
     </form>
 </div>
 @endsection

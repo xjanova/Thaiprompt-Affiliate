@@ -1,6 +1,6 @@
 @extends('layouts.admin-royal')
 
-@section('title', 'แดชบอร์ดของ ' . $user->name)
+@section('title', 'รายได้สายงานของ ' . $user->name)
 
 @php
     $months = $chartData->map(fn ($d) => ['month' => $d->month, 'total' => (float) $d->total, 'count' => (int) $d->count])->values();
@@ -9,10 +9,9 @@
 
 @section('content')
 <div class="space-y-5">
-    <x-royal.page-header :title="'แดชบอร์ดของ ' . $user->name" icon="fa-chart-line"
-        :sub="$user->email . ' · ' . $user->getRoleDisplayName() . ' · สมาชิกตั้งแต่ ' . optional($user->created_at)->format('d/m/Y')"
-        :back="route('admin.users.index')">
-        <a href="{{ route('admin.users.show', $user) }}" class="tr-btn"><i class="fas fa-id-card"></i> รายละเอียดผู้ใช้</a>
+    <x-royal.page-header :title="'รายได้สายงานของ ' . $user->name" icon="fa-chart-line"
+        :sub="$user->getRoleDisplayName() . ' · สมาชิกตั้งแต่ ' . optional($user->created_at)->format('d/m/Y')"
+        :back="route('admin.users.show', $user)">
     </x-royal.page-header>
 
     <x-royal.stats :items="[
