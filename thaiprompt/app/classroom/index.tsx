@@ -192,6 +192,19 @@ export default function ClassroomHomeScreen() {
   const certifiedCount = courses.filter((c) => c.certified && !c.needs_refresh).length;
 
   const renderBody = () => {
+    // ยังไม่ได้เข้าสู่ระบบ = ไม่ได้โหลดอะไร (เดิมค้างที่โครงโหลดตลอด)
+    if (!userId) {
+      return (
+        <EmptyState
+          compact
+          icon="lock-key"
+          title="เข้าสู่ระบบก่อนนะ"
+          message="เข้าสู่ระบบเพื่อดูหลักสูตรและเก็บความคืบหน้า"
+          actionLabel="เข้าสู่ระบบ"
+          onAction={() => router.push('/login' as never)}
+        />
+      );
+    }
     switch (state.kind) {
       case 'loading':
         return (
@@ -358,7 +371,7 @@ export default function ClassroomHomeScreen() {
       )}
 
       {/* ---------- หลักสูตรทั่วไป ---------- */}
-      {showCatalog && (
+      {showCatalog && (!!userId || catalog.kind === 'ready') && (
         <>
           <SectionHeader title="หลักสูตรทั้งหมด" subtitle="เรียนฟรี เก็บ XP รับตราและใบประกาศ" style={styles.section} />
           <View style={[styles.searchBox, { backgroundColor: colors.inset, borderColor: colors.border }]}>

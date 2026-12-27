@@ -208,6 +208,8 @@ export default function WalletScreen() {
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [refreshing, setRefreshing] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
+  /** รายการธุรกรรมโหลดไม่สำเร็จ — ห้ามบอกว่า "ยังไม่มีธุรกรรม" */
+  const [txFailed, setTxFailed] = useState(false);
   const [kycStatus, setKycStatus] = useState<string | null>(null);
   const [showQrModal, setShowQrModal] = useState(false);
   const [balanceHidden, setBalanceHidden] = useState(false);
@@ -255,6 +257,7 @@ export default function WalletScreen() {
         }));
         setTransactions(txItems);
       }
+      setTxFailed(!txResponse?.success);
 
       const kycResponse = await getKycStatus();
       if (isStale()) return;
@@ -364,6 +367,27 @@ export default function WalletScreen() {
         )}
         <ActivityIndicator size="large" color={colors.gold} />
         <Text style={[typography.bodySm, { color: colors.textMuted, marginTop: spacing.md }]}>กำลังโหลด...</Text>
+      </View>
+    );
+  }
+
+  // ---------- โหลดไม่สำเร็จ ----------
+  // ห้ามแสดง ฿0.00 แทนยอดที่ยังไม่รู้ ลูกค้าจะเข้าใจว่าเงินหาย
+  if (!wallet) {
+    return (
+      <View style={[styles.flex, { backgroundColor: colors.background, paddingTop: insets.top }]}>
+        {isFocused && (
+          <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} backgroundColor={colors.background} />
+        )}
+        <EmptyState
+          variant="error"
+          title="โหลดยอดเงินไม่สำเร็จ"
+          message="เงินของคุณยังอยู่ครบ ลองโหลดใหม่อีกครั้งนะ"
+          onAction={() => {
+            setIsLoading(true);
+            return loadData();
+          }}
+        />
       </View>
     );
   }
@@ -583,6 +607,8 @@ export default function WalletScreen() {
                 <TransactionRow key={tx.id} transaction={tx} last={i === transactions.length - 1} />
               ))}
             </View>
+          ) : txFailed ? (
+            <EmptyState compact variant="error" title="โหลดรายการไม่สำเร็จ" onAction={loadData} />
           ) : (
             <EmptyState compact art="wallet" title="ยังไม่มีธุรกรรม" message="เติมเงินครั้งแรก แล้วรายการจะแสดงที่นี่" />
           )}

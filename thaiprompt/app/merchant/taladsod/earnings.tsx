@@ -307,7 +307,7 @@ export default function TaladsodSellerEarningsScreen() {
                 <View key={o.id} style={[styles.row, i > 0 && [styles.rowBorder, { borderTopColor: colors.divider }]]}>
                   <IconTile icon="receipt" />
                   <View style={styles.flex}>
-                    <Text numberOfLines={1} style={[typography.bodyStrong, { color: colors.textStrong }]}>
+                    <Text numberOfLines={1} ellipsizeMode="middle" style={[typography.bodyStrong, { color: colors.textStrong }]}>
                       #{o.order_number}
                       {o.title ? ` · ${o.title}` : ''}
                       {o.items_count > 1 ? ` +${o.items_count - 1}` : ''}

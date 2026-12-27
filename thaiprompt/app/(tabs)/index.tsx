@@ -152,7 +152,7 @@ const ServiceTileView = ({ tile, onPress }: { tile: ServiceTile; onPress: () => 
           </View>
         )}
       </View>
-      <Text numberOfLines={1} style={[styles.tileLabel, { color: colors.textStrong }]}>
+      <Text numberOfLines={2} style={[styles.tileLabel, { color: colors.textStrong }]}>
         {tile.title}
       </Text>
     </Pressable>
@@ -452,7 +452,7 @@ export default function HomeScreen() {
   const quickLinks: QuickLink[] = [
     ...(isAuthenticated ? [{ id: 'mode', title: 'โหมด', icon: 'squares-four' as const, route: '/mode' }] : []),
     { id: 'support', title: 'ช่วยเหลือ', icon: 'headset', route: '/support' },
-    { id: 'wiki', title: 'คู่มือ', icon: 'book-open', route: '/wiki' },
+    { id: 'classroom', title: 'วิธีใช้', icon: 'book-open', route: '/classroom' },
     { id: 'settings', title: 'ตั้งค่า', icon: 'gear-six', route: '/settings' },
   ];
 
@@ -814,7 +814,9 @@ export default function HomeScreen() {
                   <View style={[styles.quickIcon, { backgroundColor: colors.navySoft }]}>
                     <Icon name={q.icon} size={19} color={colors.navy} />
                   </View>
-                  <Text style={[typography.caption, { color: colors.textStrong, fontWeight: '600' }]}>{q.title}</Text>
+                  <Text numberOfLines={1} style={[typography.caption, { color: colors.textStrong, fontWeight: '600' }]}>
+                    {q.title}
+                  </Text>
                 </Pressable>
               ))}
             </View>
@@ -1089,6 +1091,7 @@ const styles = StyleSheet.create({
     fontSize: 12.5,
     lineHeight: 17,
     fontWeight: '600',
+    textAlign: 'center',
   },
   bleed: {
     marginHorizontal: -spacing.screen,
@@ -1121,10 +1124,10 @@ const styles = StyleSheet.create({
   },
   quick: {
     flex: 1,
-    flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.sm,
-    padding: spacing.sm + 2,
+    gap: spacing.xs + 2,
+    paddingVertical: spacing.md,
+    paddingHorizontal: spacing.xs,
     borderRadius: 18,
     borderWidth: 1,
   },

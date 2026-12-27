@@ -70,7 +70,7 @@ export const ListingCard: React.FC<ListingCardProps> = ({ listing, width, hideSh
           recyclingKey={`l-${listing.id}`}
         />
         <View style={styles.listingBadges}>
-          {hasDiscount && <Pill label="ลดราคา" tone="danger" />}
+          {hasDiscount && <Pill label="ลดราคา" onPhoto />}
           {hasOptions && <Pill label="เลือกได้" solid />}
         </View>
         {closed && (

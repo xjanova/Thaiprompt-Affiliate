@@ -128,6 +128,8 @@ export default function NotificationsScreen() {
     };
   }, []);
 
+  const loadedRef = useRef(false);
+
   const load = useCallback(
     async (mode: 'initial' | 'refresh' | 'silent') => {
       if (!isAuthenticated) {
@@ -147,6 +149,7 @@ export default function NotificationsScreen() {
         setItems(visible);
         setUnreadCount(Math.max(0, (Number(response.data.unreadCount) || 0) - hiddenUnread));
         setError(null);
+        loadedRef.current = true;
       } else if (mode !== 'silent') {
         setError('โหลดการแจ้งเตือนไม่สำเร็จ ตรวจสอบอินเทอร์เน็ตแล้วลองใหม่นะ');
       }
@@ -156,12 +159,10 @@ export default function NotificationsScreen() {
     [isAuthenticated]
   );
 
-  // เปิดหน้า = ดึงใหม่ (ครั้งแรกแสดงตัวโหลด ครั้งต่อไปเงียบๆ)
-  const loadedRef = useRef(false);
+  // เปิดหน้า = ดึงใหม่ (ยังไม่เคยสำเร็จ = แสดงตัวโหลด/ข้อผิดพลาด · สำเร็จแล้ว = เงียบๆ)
   useFocusEffect(
     useCallback(() => {
       load(loadedRef.current ? 'silent' : 'initial');
-      loadedRef.current = true;
     }, [load])
   );
 

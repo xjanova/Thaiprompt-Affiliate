@@ -53,7 +53,7 @@ const statusLine = (data: BuyerHandoverData): string => {
   if (h.buyer_confirmed && !h.rider_confirmed) return 'คุณสแกนแล้ว รอไรเดอร์สแกน QR ของคุณ';
   const near = data.job?.distance_to_dropoff_m;
   if (near !== null && near !== undefined && near <= 200) return 'ไรเดอร์ใกล้ถึงแล้ว เตรียมเปิด QR ให้สแกน';
-  return 'ไรเดอร์กำลังมาส่ง ตอนรับของให้สแกน QR ใส่กัน เงินจึงถูกโอนให้ร้าน';
+  return 'ไรเดอร์กำลังมาส่ง ได้รับของครบแล้วค่อยยื่น QR ให้ไรเดอร์สแกน';
 };
 
 export const HandoverEntryCard: React.FC<HandoverEntryCardProps> = ({
@@ -149,7 +149,10 @@ export const HandoverEntryCard: React.FC<HandoverEntryCardProps> = ({
         <OnHeaderProvider value>
           <View style={styles.pills}>
           <Pill label={h.rider_confirmed ? 'ไรเดอร์สแกนแล้ว' : 'รอไรเดอร์สแกน'} tone={h.rider_confirmed ? 'success' : 'neutral'} icon={h.rider_confirmed ? 'check' : 'clock'} />
-          <Pill label={h.buyer_confirmed ? 'คุณสแกนแล้ว' : 'รอคุณสแกน'} tone={h.buyer_confirmed ? 'success' : 'gold'} icon={h.buyer_confirmed ? 'check' : 'scan'} />
+          {/* ไรเดอร์สแกนครั้งเดียวก็จบ — บอก "รอคุณสแกน" เฉพาะตอนที่ต้องสแกนจริง */}
+          {(h.buyer_confirmed || h.rider_confirmed) && (
+            <Pill label={h.buyer_confirmed ? 'คุณสแกนแล้ว' : 'รอคุณสแกน'} tone={h.buyer_confirmed ? 'success' : 'gold'} icon={h.buyer_confirmed ? 'check' : 'scan'} />
+          )}
           </View>
         </OnHeaderProvider>
         <Button3D

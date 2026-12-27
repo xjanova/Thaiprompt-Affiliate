@@ -155,7 +155,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'flex-end',
     justifyContent: 'center',
-    gap: spacing.md,
+    gap: spacing.xs,
     marginTop: spacing.md,
   },
   stepper: {
@@ -165,7 +165,7 @@ const styles = StyleSheet.create({
   stepRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.sm,
+    gap: spacing.xs,
   },
   stepBtn: {
     width: 44,
@@ -176,7 +176,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   stepValue: {
-    minWidth: 44,
+    minWidth: 36,
     textAlign: 'center',
     fontVariant: ['tabular-nums'],
   },

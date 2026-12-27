@@ -532,6 +532,8 @@ export default function MerchantOrderDetailScreen() {
   }
 
   const allowed = new Set(detail.allowed_actions || []);
+  // มีแต่ยกเลิก/เพิ่มค่าไรเดอร์ = ยังไม่มีอะไรให้ร้านทำ → ต้องบอกว่ากำลังรออะไร ไม่ใช่ชวนให้ยกเลิก
+  const hasNext = [...allowed].some((a) => a !== 'cancel' && a !== 'boost_rider');
   // 💛 ลูกค้าล็อกไรเดอร์คนโปรด → แผ่นเรียกไรเดอร์แสดง "ลูกค้าเลือกไรเดอร์ไว้แล้ว" แทนตัวเลือก
   const customerLock = normalizeCustomerLock(detail.customer_rider_lock);
   const shipping = detail.shipping;
@@ -680,13 +682,23 @@ export default function MerchantOrderDetailScreen() {
         </Card3D>
       )}
 
+      {!hasNext && isOpen && (
+        <TourTarget id="shop.order-app.waiting">
+        <Card3D variant="flat" padding={spacing.md} style={styles.block}>
+          <View style={styles.titleRow}>
+            <IconTile icon={waiting.icon} tone="neutral" size={36} />
+            <Text style={[typography.bodySm, styles.flex, { color: colors.textMuted }]}>{waiting.text}</Text>
+          </View>
+        </Card3D>
+        </TourTarget>
+      )}
       {/* ---------- ปุ่มดำเนินการ (ตาม allowed_actions) ---------- */}
       {allowed.size > 0 && (
         <TourTarget id="shop.order-app.actions">
         <Card3D padding={spacing.lg} style={styles.block}>
           <View style={styles.titleRow}>
             <IconTile icon="hand-tap" tone="gold" size={36} />
-            <Text style={[typography.h3, styles.flex, { color: colors.textStrong }]}>ขั้นตอนถัดไป</Text>
+            <Text style={[typography.h3, styles.flex, { color: colors.textStrong }]}>{hasNext ? 'ขั้นตอนถัดไป' : 'จัดการออเดอร์'}</Text>
           </View>
           <View style={styles.actions}>
             {allowed.has('confirm') && (
@@ -769,16 +781,6 @@ export default function MerchantOrderDetailScreen() {
             onPress={() => router.push('/merchant/store-settings' as never)}
           />
         </Card3D>
-      )}
-      {allowed.size === 0 && isOpen && (
-        <TourTarget id="shop.order-app.waiting">
-        <Card3D variant="flat" padding={spacing.md} style={styles.block}>
-          <View style={styles.titleRow}>
-            <IconTile icon={waiting.icon} tone="neutral" size={36} />
-            <Text style={[typography.bodySm, styles.flex, { color: colors.textMuted }]}>{waiting.text}</Text>
-          </View>
-        </Card3D>
-        </TourTarget>
       )}
 
       {/* ---------- รับที่ร้าน ---------- */}

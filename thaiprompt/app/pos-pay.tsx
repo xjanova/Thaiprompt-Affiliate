@@ -1126,7 +1126,7 @@ const PosPayContent: React.FC<{ token: string }> = ({ token }) => {
           <View style={styles.flex}>
             <Text style={[typography.bodyStrong, { color: colors.textStrong }]}>เงินของคุณถูกพักไว้อย่างปลอดภัย</Text>
             <Text style={[typography.caption, { color: colors.textMuted }]}>
-              ร้านและไรเดอร์จะได้เงินเมื่อคุณกับไรเดอร์สแกน QR ใส่กันตอนรับของแล้วเท่านั้น
+              ร้านและไรเดอร์จะได้เงินเมื่อไรเดอร์สแกน QR ของคุณตอนรับของแล้วเท่านั้น
             </Text>
           </View>
         </View>

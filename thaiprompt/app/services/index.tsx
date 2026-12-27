@@ -117,7 +117,7 @@ export default function ServicesHomeScreen() {
   );
 
   const right = isAuthenticated ? (
-    <Button3D title="การจองของฉัน" size="sm" variant="secondary" icon="receipt" onPress={() => router.push('/services/bookings' as never)} />
+    <Button3D title="การจอง" size="sm" variant="secondary" icon="receipt" onPress={() => router.push('/services/bookings' as never)} />
   ) : null;
 
   if (!isAuthenticated) {

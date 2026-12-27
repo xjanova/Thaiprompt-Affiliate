@@ -130,7 +130,7 @@ const LegRow: React.FC<{
         <Text numberOfLines={1} style={[typography.caption, { color: colors.textMuted }]}>
           {label}
         </Text>
-        <Text numberOfLines={1} style={[typography.h3, { color: colors.textStrong }]}>
+        <Text numberOfLines={2} style={[typography.h3, { color: colors.textStrong }]}>
           {title}
         </Text>
         {!!note && (

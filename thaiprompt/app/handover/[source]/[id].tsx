@@ -755,9 +755,11 @@ export default function BuyerHandoverScreen() {
 
           {/* ---------- ขั้นตอน ---------- */}
           {/* (2026-12-17) ไรเดอร์สแกน QR ของคุณครั้งเดียว = รับของเรียบร้อย ไม่ต้องสแกนกลับ */}
-          <View style={styles.stepper}>
-            {step(1, 'ได้รับของครบแล้ว ยื่น QR นี้ให้ไรเดอร์สแกน', h.rider_confirmed, !h.rider_confirmed)}
-          </View>
+          {!disputed && !pendingRelease && (
+            <View style={styles.stepper}>
+              {step(1, 'ได้รับของครบแล้ว ยื่น QR นี้ให้ไรเดอร์สแกน', h.rider_confirmed, !h.rider_confirmed)}
+            </View>
+          )}
 
           {/* ---------- ทางสำรอง / ร้องเรียน ---------- */}
           {disputed && (
@@ -923,12 +925,14 @@ export default function BuyerHandoverScreen() {
             />
           )}
 
-          <View style={[styles.note, { borderColor: colors.border }]}>
-            <Icon name="info" size={18} color={colors.goldDeep} />
-            <Text style={[typography.caption, styles.flex, { color: colors.textMuted }]}>
-              ไรเดอร์สแกน QR นี้ = คุณยืนยันว่าได้รับของครบแล้ว เงินที่พักไว้จะโอนให้ร้านและไรเดอร์ทันที ยกเลิกไม่ได้ ถ้ายังไม่ได้รับของครบ ห้ามให้ไรเดอร์สแกน แล้วกด "แจ้งปัญหา"
-            </Text>
-          </View>
+          {!disputed && !pendingRelease && (
+            <View style={[styles.note, { borderColor: colors.border }]}>
+              <Icon name="info" size={18} color={colors.goldDeep} />
+              <Text style={[typography.caption, styles.flex, { color: colors.textMuted }]}>
+                ไรเดอร์สแกน QR นี้ = คุณยืนยันว่าได้รับของครบแล้ว เงินที่พักไว้จะโอนให้ร้านและไรเดอร์ทันที ยกเลิกไม่ได้ ถ้ายังไม่ได้รับของครบ ห้ามให้ไรเดอร์สแกน แล้วกด "แจ้งปัญหา"
+              </Text>
+            </View>
+          )}
         </>,
         {
           headerExtra,

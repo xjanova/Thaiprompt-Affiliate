@@ -95,8 +95,14 @@ export default function ServiceCategoryScreen() {
                     </Text>
                   )}
                   <View style={styles.meta}>
-                    <Text style={[typography.caption, { color: colors.textMuted }]}>เริ่มต้น </Text>
-                    <PriceText amount={toNum(s.base_price)} size="md" tone="gold" bold />
+                    {toNum(s.base_price) > 0 ? (
+                      <>
+                        <Text style={[typography.caption, { color: colors.textMuted }]}>เริ่มต้น </Text>
+                        <PriceText amount={toNum(s.base_price)} size="md" tone="gold" bold />
+                      </>
+                    ) : (
+                      <Text style={[typography.bodyStrong, { color: colors.goldDeep }]}>สอบถามราคา</Text>
+                    )}
                     {!!duration && (
                       <View style={styles.duration}>
                         <Icon name="clock" size={14} color={colors.textMuted} />

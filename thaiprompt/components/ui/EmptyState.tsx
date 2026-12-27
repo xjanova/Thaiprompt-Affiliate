@@ -134,7 +134,7 @@ export const EmptyState: React.FC<EmptyStateProps> = ({
           onPress={onAction}
           variant={variant === 'empty' ? 'primary' : 'secondary'}
           size={compact ? 'sm' : 'md'}
-          icon={variant === 'empty' ? undefined : 'arrows-clockwise'}
+          icon={variant === 'empty' || (actionLabel && actionLabel !== d.action) ? undefined : 'arrows-clockwise'}
           style={styles.action}
         />
       )}

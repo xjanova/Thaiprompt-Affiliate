@@ -197,7 +197,7 @@ const TicketDetailModal: React.FC<{
           <View style={styles.modalHeader}>
             <View style={styles.flex}>
               <Text style={[typography.serif, { color: colors.onHeader }]} numberOfLines={1}>
-                {t ? `#${t.ticketNumber}` : 'กำลังเปิด...'}
+                {t ? `#${t.ticketNumber}` : error ? 'เปิดเรื่องไม่สำเร็จ' : 'กำลังเปิด...'}
               </Text>
               {!!t && (
                 <Text style={[typography.bodySm, { color: colors.onHeaderMuted, marginTop: -2 }]} numberOfLines={1}>
@@ -340,6 +340,7 @@ export default function SupportScreen() {
   const [category, setCategory] = useState('general');
   const [message, setMessage] = useState('');
   const [formError, setFormError] = useState<string | null>(null);
+  const [subjectError, setSubjectError] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
 
   const mountedRef = useRef(true);
@@ -366,6 +367,7 @@ export default function SupportScreen() {
       if (response?.success && response.data) {
         setTickets(Array.isArray(response.data.tickets) ? response.data.tickets : []);
         setError(null);
+        loadedRef.current = true;
       } else if (mode !== 'silent') {
         setError('โหลดรายการไม่สำเร็จ ตรวจสอบอินเทอร์เน็ตแล้วลองใหม่นะ');
       }
@@ -377,20 +379,21 @@ export default function SupportScreen() {
 
   useFocusEffect(
     useCallback(() => {
+      // จำว่าโหลดแล้วเฉพาะตอนสำเร็จ — ครั้งแรกพลาด กลับมาหน้านี้ต้องแจ้งข้อผิดพลาดได้อีก
       load(loadedRef.current ? 'silent' : 'initial');
-      loadedRef.current = true;
     }, [load])
   );
 
   const openCreate = () => {
     setFormError(null);
+    setSubjectError(null);
     setCreateOpen(true);
   };
 
   const submitCreate = async () => {
     if (creating) return;
     if (subject.trim().length < 3) {
-      setFormError('ใส่หัวข้อสั้นๆ อย่างน้อย 3 ตัวอักษร');
+      setSubjectError('ใส่หัวข้อสั้นๆ อย่างน้อย 3 ตัวอักษร');
       return;
     }
     if (message.trim().length < 5) {
@@ -536,10 +539,11 @@ export default function SupportScreen() {
           value={subject}
           onChangeText={(v) => {
             setSubject(v);
-            setFormError(null);
+            setSubjectError(null);
           }}
           placeholder="เช่น ถอนเงินแล้วยังไม่เข้าบัญชี"
           maxLength={150}
+          error={subjectError}
         />
         <Text style={[typography.caption, styles.catLabel, { color: colors.textMuted }]}>หมวด</Text>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.cats}>

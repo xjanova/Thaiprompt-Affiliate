@@ -375,7 +375,7 @@ export default function ClassroomQuizScreen() {
               <Text style={[typography.h1, styles.gapTop, { color: colors.textStrong }]}>
                 {result.score}/{result.total}
               </Text>
-              <Pill label="ยังไม่ผ่าน" tone="warning" />
+              <Pill label="ยังไม่ผ่าน" tone="warning" style={{ alignSelf: 'center' }} />
               <Text style={[typography.bodySm, styles.centerText, styles.gapTop, { color: colors.textMuted }]}>
                 ต้องตอบถูกอย่างน้อย {passScore} ข้อ ดูเฉลยด้านล่าง ทบทวนบทเรียนแล้วลองใหม่ได้เลย
               </Text>

@@ -233,7 +233,11 @@ export default function TaladsodListingsScreen() {
    */
   const renderItem = ({ item }: { item: FmOwnerListing }) => {
     const img = fmImageUrl(item.main_image_url || item.images[0]);
-    const st = FM_LISTING_STATUS[item.status] || { label: item.status, tone: 'neutral' as const };
+    const suspended = item.status === 'suspended';
+    const st =
+      item.status === 'active' && !item.is_available
+        ? { label: 'ปิดขาย', tone: 'neutral' as const }
+        : FM_LISTING_STATUS[item.status] || { label: item.status, tone: 'neutral' as const };
     const groups = item.option_groups.length;
     // ป้ายบนรูป = พื้นม่านมืดเสมอ → จุดสถานะใช้สีสว่างของชุดสีโหมดมืด
     const statusDot = toneColors(st.tone, DARK_THEME.colors).fg;
@@ -303,13 +307,13 @@ export default function TaladsodListingsScreen() {
             <PriceText amount={item.price} size="lg" tone="gold" suffix={item.unit ? `/${item.unit}` : undefined} />
           </Pressable>
           <View style={styles.switchRow}>
-            <Text style={[typography.caption, styles.flex, { color: item.is_available ? colors.success : colors.textMuted }]}>
-              {item.is_available ? 'เปิดขาย' : 'ปิดขาย'}
+            <Text style={[typography.caption, styles.flex, { color: suspended ? colors.danger : item.is_available ? colors.success : colors.textMuted }]}>
+              {suspended ? 'ถูกระงับ' : item.is_available ? 'เปิดขาย' : 'ปิดขาย'}
             </Text>
             <Switch
-              value={item.is_available}
+              value={item.is_available && !suspended}
               onValueChange={(next) => toggleAvailable(item, next)}
-              disabled={item.status === 'suspended'}
+              disabled={suspended}
               trackColor={{ false: colors.border, true: colors.success }}
               thumbColor={colors.card}
               accessibilityLabel={`${item.title} เปิดขาย`}

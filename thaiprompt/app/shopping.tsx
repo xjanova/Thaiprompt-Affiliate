@@ -85,7 +85,7 @@ const StoreBubble: React.FC<{ store: StoreListItem }> = ({ store }) => {
         {store.name}
       </Text>
       <Text numberOfLines={1} style={[typography.micro, styles.storeSub, { color: colors.textMuted }]}>
-        {store.isOfficial ? 'ร้านยืนยันแล้ว' : `${Number(store.productCount) || 0} สินค้า`}
+        {store.isOfficial ? 'ร้านยืนยันแล้ว' : `${(Number(store.productCount) || 0).toLocaleString('th-TH')} สินค้า`}
       </Text>
       {store.rider_delivery && (
         <View style={styles.storeRider}>

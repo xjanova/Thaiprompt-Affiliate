@@ -58,6 +58,7 @@ export default function BlockedPartiesScreen() {
       setError(blockResult.message);
     }
     if (reportResult.success) setAgainstMe(reportResult.data);
+    else setError(reportResult.message);
   }, []);
 
   useEffect(() => {
@@ -100,9 +101,15 @@ export default function BlockedPartiesScreen() {
         <ActivityIndicator style={styles.loader} color={colors.gold} />
       ) : (
         <View style={styles.stack}>
-          {!!error && <Text style={[typography.bodySm, { color: colors.danger }]}>{error}</Text>}
+          {!!error && blocks.length === 0 && againstMe.length === 0 ? (
+            <EmptyState variant="error" message={error} onAction={() => load()} />
+          ) : (
+            !!error && <Text style={[typography.bodySm, { color: colors.danger }]}>{error}</Text>
+          )}
 
-          <Card3D style={styles.card}>
+          {(!error || blocks.length > 0 || againstMe.length > 0) && (
+          <>
+          <Card3D contentStyle={styles.card}>
             <SectionHeader title="ที่ฉันบล็อกไว้" />
             {blocks.length === 0 ? (
               <EmptyState compact icon="shield" title="ยังไม่ได้บล็อกใคร" message="บล็อกได้จากหน้าออเดอร์หรือหน้างานไรเดอร์" />
@@ -136,7 +143,7 @@ export default function BlockedPartiesScreen() {
             )}
           </Card3D>
 
-          <Card3D style={styles.card}>
+          <Card3D contentStyle={styles.card}>
             <SectionHeader title="รายงานที่ฉันโดน" subtitle="ไม่แสดงชื่อผู้รายงาน · ไม่เป็นธรรมติดต่อทีมงานเพื่อขอปลดคะแนน" />
             {againstMe.length === 0 ? (
               <EmptyState compact icon="check" title="ไม่มีรายงานถึงคุณ" message="รักษามาตรฐานนี้ไว้นะ" />
@@ -157,6 +164,8 @@ export default function BlockedPartiesScreen() {
               ))
             )}
           </Card3D>
+          </>
+          )}
         </View>
       )}
     </Screen>

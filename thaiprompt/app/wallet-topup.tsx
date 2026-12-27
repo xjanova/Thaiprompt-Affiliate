@@ -262,7 +262,8 @@ export default function WalletTopupScreen() {
   const { isAuthenticated } = useAuthStore();
 
   // State - ข้อมูลพื้นฐาน
-  const [walletBalance, setWalletBalance] = useState<number>(0);
+  // null = ยังโหลดยอดไม่ได้ (ห้ามแสดง ฿0.00 ให้ตกใจ)
+  const [walletBalance, setWalletBalance] = useState<number | null>(null);
   const [selectedAmount, setSelectedAmount] = useState<number | null>(null);
   const [customAmount, setCustomAmount] = useState<string>('');
   const [isLoading, setIsLoading] = useState(false);
@@ -274,6 +275,8 @@ export default function WalletTopupScreen() {
   const [transaction, setTransaction] = useState<PaymentTransaction | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [loadingMethods, setLoadingMethods] = useState(false);
+  // โหลดวิธีชำระไม่สำเร็จ (คนละเรื่องกับ "ยังไม่เปิดให้เติม")
+  const [methodsError, setMethodsError] = useState(false);
 
   // สร้างรายการไม่สำเร็จ (แสดงการ์ดพร้อมปุ่มลองใหม่ในขั้นเลือกวิธีชำระ)
   const [createError, setCreateError] = useState<string | null>(null);
@@ -319,6 +322,7 @@ export default function WalletTopupScreen() {
   // โหลดวิธีชำระเงิน (กรอง wallet ออกเพื่อป้องกันการ pump เงิน)
   const loadPaymentMethods = useCallback(async () => {
     setLoadingMethods(true);
+    setMethodsError(false);
     try {
       console.log('📋 Loading deposit methods...');
       const response = await getDepositMethods();
@@ -339,10 +343,12 @@ export default function WalletTopupScreen() {
         );
         console.log('📋 Got methods:', filteredMethods.length, '(filtered wallet out)');
         setPaymentMethods(filteredMethods);
+      } else {
+        setMethodsError(true);
       }
     } catch (error) {
       console.error('Load payment methods error:', error);
-      if (mountedRef.current) Alert.alert('เกิดข้อผิดพลาด', 'ไม่สามารถโหลดวิธีชำระเงินได้');
+      if (mountedRef.current) setMethodsError(true);
     } finally {
       if (mountedRef.current) setLoadingMethods(false);
     }
@@ -742,7 +748,7 @@ export default function WalletTopupScreen() {
           {isLoading ? (
             <ActivityIndicator color={colors.goldLight} />
           ) : (
-            <MoneyText text={formatCurrency(walletBalance)} color={colors.goldLight} size={34} />
+            <MoneyText text={walletBalance === null ? '—' : formatCurrency(walletBalance)} color={colors.goldLight} size={34} />
           )}
         </View>
         {/* PLAY-18: กระเป๋าเงินแบบใช้ในระบบ — สำหรับสินค้าจริงและค่าจัดส่งเท่านั้น */}
@@ -843,12 +849,16 @@ export default function WalletTopupScreen() {
       {amount > 0 && (
         <Card3D variant="inset" style={styles.block} padding={spacing.lg}>
           <InfoRow label="จำนวนเงินที่จะเติม" value={formatCurrency(amount)} />
-          <View style={[styles.divider, { backgroundColor: colors.divider }]} />
-          <InfoRow label="ยอดเงินหลังเติม" strong>
-            <Text style={[typography.h2, styles.tabular, { color: colors.success }]}>
-              {formatCurrency(walletBalance + amount)}
-            </Text>
-          </InfoRow>
+          {walletBalance !== null && (
+            <>
+              <View style={[styles.divider, { backgroundColor: colors.divider }]} />
+              <InfoRow label="ยอดเงินหลังเติม" strong>
+                <Text style={[typography.h2, styles.tabular, { color: colors.success }]}>
+                  {formatCurrency(walletBalance + amount)}
+                </Text>
+              </InfoRow>
+            </>
+          )}
         </Card3D>
       )}
 
@@ -883,7 +893,7 @@ export default function WalletTopupScreen() {
 
       {/* สร้างรายการไม่สำเร็จ → การ์ดแจ้งพร้อมปุ่มลองใหม่ */}
       {!!createError && (
-        <Card3D style={styles.block} padding={spacing.lg}>
+        <Card3D style={[styles.block, { marginBottom: spacing.lg }]} padding={spacing.lg}>
           <View style={styles.statusRow}>
             <View style={[styles.statusSpinner, { backgroundColor: colors.dangerSoft }]}>
               <Icon name="warning-circle" size={20} color={colors.danger} />
@@ -913,6 +923,14 @@ export default function WalletTopupScreen() {
             กำลังโหลดวิธีชำระเงิน...
           </Text>
         </View>
+      ) : methodsError && paymentMethods.length === 0 ? (
+        <Card3D variant="flat" padding={spacing.xl} contentStyle={styles.centerBox}>
+          <IconTile icon="warning-circle" tone="gold" size={56} />
+          <Text style={[typography.body, styles.centerText, { color: colors.textMuted }]}>
+            โหลดวิธีชำระเงินไม่สำเร็จ ตรวจสอบอินเทอร์เน็ตแล้วลองใหม่นะ
+          </Text>
+          <Button3D title="ลองใหม่" icon="arrows-clockwise" size="md" onPress={loadPaymentMethods} />
+        </Card3D>
       ) : paymentMethods.length === 0 ? (
         <Card3D variant="flat" padding={spacing.xl} contentStyle={styles.centerBox}>
           <IconTile icon="wallet" tone="gold" size={56} />
@@ -1019,7 +1037,7 @@ export default function WalletTopupScreen() {
       )}
 
       {/* ยอดโอนมีเศษสตางค์ → บอกบรรทัดเดียวว่าทำไม และเงินเข้าจริงเท่าไร */}
-      {topupCredit(transaction).extra > 0 && (
+      {topupCredit(transaction).extra > 0 && !transaction?.slip && (
         <Text style={[typography.bodySm, styles.centerText, styles.creditNote, { color: colors.textMuted }]}>
           โอนให้ตรงทุกสตางค์ เศษสตางค์ใช้จับคู่ยอดโอน เงินเข้ากระเป๋า {formatCurrency(topupCredit(transaction).credit)}
         </Text>
@@ -1186,7 +1204,7 @@ export default function WalletTopupScreen() {
           {isSuccess && (
             <View style={[styles.newBalance, { borderTopColor: colors.divider }]}>
               <Text style={[typography.caption, { color: colors.textMuted }]}>ยอดเงินใหม่</Text>
-              <MoneyText text={formatCurrency(walletBalance)} color={colors.textStrong} size={28} />
+              <MoneyText text={walletBalance === null ? '—' : formatCurrency(walletBalance)} color={colors.textStrong} size={28} />
             </View>
           )}
         </Card3D>

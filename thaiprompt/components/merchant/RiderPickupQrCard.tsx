@@ -192,11 +192,11 @@ const styles = StyleSheet.create({
   codeRow: {
     flexDirection: 'row',
     justifyContent: 'center',
-    gap: spacing.sm,
+    gap: spacing.xs,
     marginTop: spacing.md,
   },
   codeTile: {
-    width: 44,
+    width: 40,
     height: 54,
     borderRadius: radii.md,
     borderWidth: 1,

@@ -12,6 +12,7 @@
  *
  * มิติ: ไล่เฉด + ประกายครึ่งบน + เส้นไฮไลต์ 1px + ขอบล่างบาง 2px + เงาเรืองสีปุ่ม
  * ตอนกด: ย่อ 0.97 + จมลงบนขอบ + เงาหด (reanimated) + สั่นเบา
+ * ข้อความยาวเกินปุ่ม (จอแคบ / ปุ่มคู่ / ตัวอักษรใหญ่) ขึ้นบรรทัดที่สอง ไม่ตัดคำทิ้ง
  * กันกดซ้ำในตัว: ถ้า onPress คืน Promise ปุ่มจะหมุนโหลดและล็อกจนเสร็จเอง
  *
  * icon / iconRight: ชื่อไอคอน (เช่น "plus") · อีโมจิเดิม (แปลงเป็นไอคอนให้) · หรือ element
@@ -76,10 +77,10 @@ export interface Button3DProps {
   testID?: string;
 }
 
-const SIZE_SPEC: Record<Button3DSize, { height: number; padX: number; font: number; radius: number; edge: number; icon: number; gap: number }> = {
-  sm: { height: 38, padX: 14, font: 13.5, radius: 12, edge: 2, icon: 16, gap: 6 },
-  md: { height: 50, padX: 18, font: 15.5, radius: 16, edge: 2, icon: 19, gap: 8 },
-  lg: { height: 56, padX: 22, font: 16.5, radius: 18, edge: 3, icon: 21, gap: 10 },
+const SIZE_SPEC: Record<Button3DSize, { height: number; padX: number; font: number; radius: number; edge: number; icon: number; gap: number; line: number }> = {
+  sm: { height: 38, padX: 14, font: 13.5, radius: 12, edge: 2, icon: 16, gap: 6, line: 18 },
+  md: { height: 50, padX: 18, font: 15.5, radius: 16, edge: 2, icon: 19, gap: 8, line: 21 },
+  lg: { height: 56, padX: 22, font: 16.5, radius: 18, edge: 3, icon: 21, gap: 10, line: 23 },
 };
 
 export const Button3D: React.FC<Button3DProps> = ({
@@ -211,7 +212,7 @@ export const Button3D: React.FC<Button3DProps> = ({
           style={[
             styles.body,
             {
-              height: spec.height,
+              minHeight: spec.height,
               borderRadius: spec.radius,
               paddingHorizontal: spec.padX,
             },
@@ -268,7 +269,7 @@ export const Button3D: React.FC<Button3DProps> = ({
             ) : (
               <IconSlot icon={icon} size={spec.icon} color={look.text} weight={iconWeight} />
             )}
-            <Text numberOfLines={1} style={[styles.label, { fontSize: spec.font, color: look.text }, textStyle]}>
+            <Text numberOfLines={2} style={[styles.label, { fontSize: spec.font, lineHeight: spec.line, color: look.text }, textStyle]}>
               {label}
             </Text>
             {!isBusy && <IconSlot icon={iconRight} size={spec.icon} color={look.text} weight={iconWeight} />}

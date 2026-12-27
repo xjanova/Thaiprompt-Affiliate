@@ -8,11 +8,11 @@
  */
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Alert, Pressable, StyleSheet, View } from 'react-native';
+import { Alert, StyleSheet, View } from 'react-native';
 import { Image } from 'expo-image';
 import { useFocusEffect } from 'expo-router';
 import { Text } from '@/components/ui/Text';
-import { Card3D, EmptyState, Screen, SectionHeader } from '@/components/ui';
+import { Button3D, Card3D, EmptyState, Icon, Screen, SectionHeader, type IconName } from '@/components/ui';
 import {
   getStoreRiders,
   setBannedRider,
@@ -91,12 +91,12 @@ export default function MerchantRidersScreen() {
     ]);
   };
 
-  const avatar = (r: StoreRiderCandidate, fallback: string) =>
+  const avatar = (r: StoreRiderCandidate, fallback: IconName) =>
     r.photo_url ? (
       <Image source={{ uri: r.photo_url }} style={styles.avatar} contentFit="cover" />
     ) : (
       <View style={[styles.avatar, styles.avatarEmpty, { backgroundColor: colors.inset }]}>
-        <Text>{fallback}</Text>
+        <Icon name={fallback} size={24} color={colors.textMuted} />
       </View>
     );
 
@@ -105,31 +105,30 @@ export default function MerchantRidersScreen() {
       {!!error && <Text style={[typography.caption, styles.error, { color: colors.danger }]}>{error}</Text>}
 
       <TourTarget id="shop.riders.favorites">
-      <SectionHeader title={`💛 ไรเดอร์คนโปรด (${favorites.length})`} />
+      <SectionHeader title={`ไรเดอร์คนโปรด (${favorites.length})`} />
       {loaded && favorites.length === 0 ? (
         <EmptyState
           art="scooter"
           title="ยังไม่มีไรเดอร์คนโปรด"
-          message='ตอนกด "เรียกไรเดอร์" เลือก "เลือกไรเดอร์เอง" แล้วแตะ 🤍 ที่ไรเดอร์ที่ไว้ใจ'
+          message='ตอนกด "เรียกไรเดอร์" เลือก "เลือกไรเดอร์เอง" แล้วแตะหัวใจที่ไรเดอร์ที่ไว้ใจ'
         />
       ) : (
         favorites.map((r) => (
-          <Card3D key={r.id} style={styles.card}>
+          <Card3D key={r.id} padding={spacing.md} radius={radii.lg} style={styles.card}>
             <View style={styles.row}>
-              {avatar(r, '🛵')}
+              {avatar(r, 'moped')}
               <View style={styles.info}>
                 <Text style={[typography.bodyStrong, { color: colors.textStrong }]} numberOfLines={1}>
                   {r.display_name}
-                  {r.verified ? ' ✅' : ''}
                 </Text>
-                <Text style={[typography.caption, { color: colors.textMuted }]} numberOfLines={1}>
-                  {r.rating !== null ? `⭐ ${r.rating.toFixed(1)} (${r.rating_count})` : '⭐ ยังไม่มีคะแนน'} · 🏁 {r.completed_jobs} งาน
-                  {r.reputation ? ` · 🛡️ ${r.reputation.score}` : ''}
+                <Text style={[typography.caption, { color: colors.textMuted }]} numberOfLines={2}>
+                  {r.verified ? 'ยืนยันตัวตนแล้ว · ' : ''}
+                  {r.rating !== null ? `${r.rating.toFixed(1)} ดาว (${r.rating_count.toLocaleString('th-TH')} รีวิว)` : 'ยังไม่มีคะแนน'} · ส่งแล้ว{' '}
+                  {r.completed_jobs.toLocaleString('th-TH')} งาน
+                  {r.reputation ? ` · ความน่าไว้ใจ ${r.reputation.score}` : ''}
                 </Text>
               </View>
-              <Pressable onPress={() => removeFavorite(r)} hitSlop={8} style={styles.action} accessibilityRole="button" accessibilityLabel="เอาออกจากคนโปรด">
-                <Text style={[typography.caption, { color: colors.textMuted }]}>เอาออก</Text>
-              </Pressable>
+              <Button3D title="เอาออก" size="sm" variant="secondary" onPress={() => removeFavorite(r)} accessibilityLabel="เอาออกจากคนโปรด" />
             </View>
           </Card3D>
         ))
@@ -137,14 +136,14 @@ export default function MerchantRidersScreen() {
       </TourTarget>
 
       <TourTarget id="shop.riders.banned">
-      <SectionHeader title={`🚫 ไรเดอร์ที่แบน (${banned.length})`} />
+      <SectionHeader title={`ไรเดอร์ที่แบน (${banned.length})`} />
       {loaded && banned.length === 0 ? (
         <Text style={[typography.caption, styles.muted, { color: colors.textMuted }]}>ยังไม่ได้แบนไรเดอร์คนใด</Text>
       ) : (
         banned.map((r) => (
-          <Card3D key={r.id} style={styles.card}>
+          <Card3D key={r.id} padding={spacing.md} radius={radii.lg} style={styles.card}>
             <View style={styles.row}>
-              {avatar(r, '🚫')}
+              {avatar(r, 'prohibit')}
               <View style={styles.info}>
                 <Text style={[typography.bodyStrong, { color: colors.textStrong }]} numberOfLines={1}>
                   {r.display_name}
@@ -153,9 +152,7 @@ export default function MerchantRidersScreen() {
                   {r.reason ? `เหตุผล: ${r.reason}` : 'ไม่ได้ระบุเหตุผล'}
                 </Text>
               </View>
-              <Pressable onPress={() => unban(r)} hitSlop={8} style={styles.action} accessibilityRole="button" accessibilityLabel="เลิกแบนไรเดอร์">
-                <Text style={[typography.caption, { color: colors.danger }]}>เลิกแบน</Text>
-              </Pressable>
+              <Button3D title="เลิกแบน" size="sm" variant="secondary" onPress={() => unban(r)} accessibilityLabel="เลิกแบนไรเดอร์" />
             </View>
           </Card3D>
         ))
@@ -169,12 +166,11 @@ export default function MerchantRidersScreen() {
 }
 
 const styles = StyleSheet.create({
-  card: { marginBottom: spacing.sm, padding: spacing.md, borderRadius: radii.lg },
+  card: { marginBottom: spacing.sm },
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   info: { flex: 1, minWidth: 0 },
   avatar: { width: 46, height: 46, borderRadius: 23 },
   avatarEmpty: { alignItems: 'center', justifyContent: 'center' },
-  action: { minHeight: 44, justifyContent: 'center', paddingHorizontal: spacing.sm },
   error: { marginBottom: spacing.sm },
   muted: { marginTop: spacing.sm, marginBottom: spacing.md },
 });

@@ -995,11 +995,11 @@ function TourOverlay() {
           )}
           {showNext ? (
             <Pressable
-              style={[s.btn, s.btnMain, !canNext && { opacity: 0.45 }]}
+              style={[s.btn, canNext ? s.btnMain : s.btnSoft, !canNext && { opacity: 0.75 }]}
               onPress={() => advance()}
               accessibilityState={{ disabled: !canNext }}
             >
-              <Text style={s.btnMainTxt}>{nextLabel}</Text>
+              <Text style={canNext ? s.btnMainTxt : s.btnSoftTxt}>{nextLabel}</Text>
             </Pressable>
           ) : located && (
             <Text style={s.tapNote}>แตะในกรอบที่กระพริบเพื่อไปต่อ</Text>

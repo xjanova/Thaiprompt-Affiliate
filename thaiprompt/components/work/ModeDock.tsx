@@ -31,6 +31,11 @@ export const ModeDockLayout: React.FC<{ children: React.ReactNode }> = ({ childr
   /** ข้อมูลของบัญชีไหน — สลับบัญชีแล้วต้องไม่ใช้เมนูของบัญชีเดิม */
   const [info, setInfo] = useState<DockContext & { userId: number | string | null }>({ userId: null });
 
+  // เปิดแอปมาจากลิงก์/แจ้งเตือน = ข้ามหน้าเลือกโหมด โหมดที่จำไว้จึงยังไม่ถูกอ่าน → อ่านเองที่นี่ ไม่งั้นแถบเมนูหาย
+  useEffect(() => {
+    if (isAuthenticated && userId) useWorkMode.getState().loadFor(userId).catch(() => {});
+  }, [isAuthenticated, userId]);
+
   const onDockPage = isAuthenticated && ready && isDockPath(mode, pathname);
 
   useEffect(() => {

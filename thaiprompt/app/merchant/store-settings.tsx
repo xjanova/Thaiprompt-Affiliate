@@ -586,13 +586,16 @@ export default function StoreSettingsScreen() {
                 {uploading === 'logo' ? <ActivityIndicator size="small" color={colors.goldLight} /> : <Icon name="camera" size={13} color={colors.goldLight} />}
               </View>
             </Pressable>
-            <View style={styles.flex}>
+            <View style={[styles.flex, styles.identityText]}>
               <Text numberOfLines={1} style={[typography.serif, { color: colors.textStrong }]}>
                 {store.store_name}
               </Text>
               <View style={styles.pills}>
                 {store.is_verified && <Pill label="ร้านยืนยันแล้ว" tone="success" icon="seal-check" />}
-                <Pill label={store.is_active ? 'เปิดร้านอยู่' : 'ปิดร้านอยู่'} tone={store.is_active ? 'gold' : 'danger'} />
+                <Pill
+                  label={!store.is_active ? 'ปิดร้านอยู่' : !store.accepting_orders ? 'พักร้านอยู่' : 'เปิดร้านอยู่'}
+                  tone={!store.is_active ? 'danger' : !store.accepting_orders ? 'warning' : 'gold'}
+                />
               </View>
             </View>
           </View>
@@ -1054,6 +1057,10 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  // โลโก้ลอยทับแบนเนอร์ 34px · ชื่อร้านต้องอยู่ใต้แบนเนอร์
+  identityText: {
+    paddingTop: 38,
   },
   identity: {
     flexDirection: 'row',

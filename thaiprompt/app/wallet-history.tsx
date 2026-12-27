@@ -104,6 +104,13 @@ const dayLabel = (day: TxDay): string => {
   return `${day.d} ${TH_MONTHS[day.m]} ${day.y + 543}`;
 };
 
+/** วันที่เต็มแบบไทยในหน้ารายละเอียด (อ่านไม่ออก = ข้อความเดิม) */
+const thaiTxDate = (raw: string): string => {
+  const day = parseTxDate(raw);
+  if (!day) return raw;
+  return `${day.d} ${TH_MONTHS[day.m]} ${day.y + 543}${day.time ? ` ${day.time} น.` : ''}`;
+};
+
 interface RowMeta {
   /** แถวแรกของวัน (มุมบนโค้ง + หัวกลุ่ม) */
   first: boolean;
@@ -392,13 +399,13 @@ export default function WalletHistoryScreen() {
                 size="xl"
                 tone={selected.type === 'in' ? 'success' : 'strong'}
               />
-              <Pill label={st.label} tone={st.tone} size="md" />
+              <Pill label={st.label} tone={st.tone} size="md" style={{ alignSelf: 'center' }} />
             </View>
             <Card3D variant="inset" padding={spacing.md}>
               {[
                 { label: 'ประเภท', value: walletReferenceLabel(selected.referenceType, selected.type === 'in') },
                 ...(selected.description ? [{ label: 'รายละเอียด', value: selected.description }] : []),
-                { label: 'วันที่', value: selected.date || selected.dateRelative || '-' },
+                { label: 'วันที่', value: thaiTxDate(selected.date) || selected.dateRelative || '-' },
                 { label: 'เลขอ้างอิง', value: `#${selected.id}` },
               ].map((row, index) => (
                 <View

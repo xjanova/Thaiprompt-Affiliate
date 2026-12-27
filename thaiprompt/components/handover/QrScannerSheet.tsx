@@ -200,7 +200,7 @@ export const QrScannerSheet: React.FC<QrScannerSheetProps> = ({
         <Button3D title="อนุญาตใช้กล้อง" icon="camera" size="lg" fullWidth onPress={() => requestPermission().catch(() => {})} />
       )}
       {!!codeFallback && (
-        <Button3D title={`กรอกรหัส ${codeLength} หลักแทน`} icon="key" variant="ghost" size="md" fullWidth onPress={() => setMode('code')} />
+        <Button3D title={`กรอกรหัส ${codeLength} หลักแทน`} icon="key" variant="secondary" size="md" fullWidth onPress={() => setMode('code')} />
       )}
     </View>
   );
@@ -259,7 +259,7 @@ export const QrScannerSheet: React.FC<QrScannerSheetProps> = ({
         loading={busy}
         onPress={submitCode}
       />
-      <Button3D title="กลับไปสแกน QR" icon="scan" variant="ghost" size="md" fullWidth disabled={busy} onPress={() => setMode('camera')} />
+      <Button3D title="กลับไปสแกน QR" icon="scan" variant="secondary" size="md" fullWidth disabled={busy} onPress={() => setMode('camera')} />
     </View>
   );
 

@@ -196,7 +196,7 @@ export default function SellerLiveListScreen() {
         <EmptyState
           icon="broadcast"
           title="ยังไม่มีไลฟ์"
-          message={`สร้างไลฟ์แรกของร้าน เลือกสินค้าและตั้งราคาพิเศษเฉพาะช่วงไลฟ์ แล้วกดเริ่มออกอากาศจากแอปนี้ (ไลฟ์ได้ครั้งละไม่เกิน ${formatMinutes(data.max_duration_minutes)})`}
+          message={!canCreate ? 'ตอนนี้ร้านยังสร้างไลฟ์ใหม่ไม่ได้ ดูเหตุผลด้านบน' : `สร้างไลฟ์แรกของร้าน เลือกสินค้าและตั้งราคาพิเศษเฉพาะช่วงไลฟ์ แล้วกดเริ่มออกอากาศจากแอปนี้ (ไลฟ์ได้ครั้งละไม่เกิน ${formatMinutes(data.max_duration_minutes)})`}
           actionLabel={canCreate ? 'สร้างไลฟ์ใหม่' : undefined}
           onAction={canCreate ? () => router.push('/merchant/live/form' as never) : undefined}
         />

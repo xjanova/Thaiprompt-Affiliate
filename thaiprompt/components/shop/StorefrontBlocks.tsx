@@ -37,6 +37,28 @@ import { DARK_THEME, LIGHT_THEME, spacing, typography, useTheme, type AppTheme }
 const isHex = (v: unknown): v is string => typeof v === 'string' && /^#(?:[0-9a-f]{3}){1,2}$/i.test(v);
 const isColor = (v: unknown): v is string => typeof v === 'string' && (isHex(v) || /^rgba?\([\d\s.,%]+\)$/i.test(v));
 
+/** ความสว่างของสี hex (0–1) · รูปแบบอื่น = null */
+const luminance = (hex: string): number | null => {
+  if (!isHex(hex)) return null;
+  const h = hex.length === 4 ? hex.replace(/[0-9a-f]/gi, '$&$&') : hex;
+  const [r, g, b] = [1, 3, 5].map((i) => {
+    const v = parseInt(h.slice(i, i + 2), 16) / 255;
+    return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+};
+
+/** ค่าความต่างของสองสี (1–21) · คำนวณไม่ได้ = NaN */
+const contrastRatio = (a: string, b: string): number => {
+  const la = luminance(a);
+  const lb = luminance(b);
+  if (la === null || lb === null) return NaN;
+  return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
+};
+
+/** สีไอคอนบนพื้นสีร้าน: ขาวหรือเข้ม แล้วแต่ว่าอันไหนอ่านออก */
+const onBrand = (brand: string): string => ((luminance(brand) ?? 0) > 0.36 ? '#1B1408' : '#FFFFFF');
+
 /**
  * ธีมแอปตามเทมเพลตหน้าร้าน — ใช้กับ <ThemeOverrideProvider> ครอบทั้งจอร้าน
  * ค่าสีที่ไม่ถูกรูปแบบ → คงสีเดิมของธีมแอป (กัน server ส่งค่าแปลกมาแล้วจอพัง)
@@ -46,7 +68,11 @@ export const storefrontTheme = (sf: StorefrontPayload | null | undefined): AppTh
   const base = sf.dark ? DARK_THEME : LIGHT_THEME;
   const p = sf.palette;
   const pick = (value: unknown, fallback: string) => (isColor(value) ? value : fallback);
-  const brand = pick(sf.colors?.primary, pick(p.accent, base.colors.gold));
+  const card = pick(p.card, base.colors.card);
+  const accent = pick(p.accent, base.colors.gold);
+  // สีที่ร้านตั้งเองใช้เป็นสีตัวหนังสือ (ราคา โค้ดคูปอง) → จางเกินไปบนการ์ดให้กลับไปใช้สีของเทมเพลต
+  const own = sf.colors?.primary;
+  const brand = isColor(own) && !(contrastRatio(own, card) < 2.2) ? own : accent;
   const brandLight = pick(sf.colors?.secondary, pick(p.accent_light, base.colors.goldLight));
 
   return {
@@ -55,7 +81,7 @@ export const storefrontTheme = (sf: StorefrontPayload | null | undefined): AppTh
       ...base.colors,
       background: pick(p.background, base.colors.background),
       surface: pick(p.surface, base.colors.surface),
-      card: pick(p.card, base.colors.card),
+      card,
       border: pick(p.border, base.colors.border),
       divider: pick(p.border, base.colors.divider),
       text: pick(p.text, base.colors.text),
@@ -64,7 +90,6 @@ export const storefrontTheme = (sf: StorefrontPayload | null | undefined): AppTh
       gold: brand,
       goldDeep: brand,
       goldLight: brandLight,
-      textOnGold: pick(p.on_accent, base.colors.textOnGold),
       success: pick(p.success, base.colors.success),
       danger: pick(p.sale, base.colors.danger),
     },
@@ -251,7 +276,7 @@ export const StorefrontCoupons: React.FC<{ coupons: StorefrontPayload['coupons']
               ]}
             >
               <View style={[styles.couponIcon, { backgroundColor: colors.gold }]}>
-                <Icon name={c.type === 'free_shipping' ? 'truck' : 'ticket'} size={18} color={colors.textOnGold} weight="fill" />
+                <Icon name={c.type === 'free_shipping' ? 'truck' : 'ticket'} size={18} color={onBrand(colors.gold)} weight="fill" />
               </View>
               <View style={styles.flexOne}>
                 <Text numberOfLines={1} style={[typography.bodyStrong, { color: colors.textStrong }]}>
@@ -321,7 +346,7 @@ export const StorefrontCategories: React.FC<{
           ) : image ? (
             <Image source={{ uri: image }} style={styles.catImage} contentFit="cover" />
           ) : (
-            <Icon name={id === null ? 'squares-four' : 'tag'} size={22} color={on ? colors.textOnGold : colors.goldDeep} />
+            <Icon name={id === null ? 'squares-four' : 'tag'} size={22} color={on ? onBrand(colors.gold) : colors.goldDeep} />
           )}
         </View>
         <Text numberOfLines={2} style={[typography.micro, styles.catName, { color: on ? colors.goldDeep : colors.text }]}>

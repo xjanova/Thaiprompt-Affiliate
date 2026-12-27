@@ -251,8 +251,8 @@ export default function MerchantBoardScreen() {
                 style={({ pressed }) => [
                   styles.tab,
                   {
-                    backgroundColor: selected ? colors.goldSoft : urgent ? colors.warningSoft : colors.card,
-                    borderColor: selected ? colors.gold : urgent ? colors.warning : colors.border,
+                    backgroundColor: selected ? colors.goldSoft : colors.card,
+                    borderColor: selected ? colors.gold : colors.border,
                     opacity: pressed ? 0.8 : 1,
                   },
                 ]}

@@ -910,7 +910,7 @@ export default function OrderChatScreen() {
         </View>
       ) : loadError ? (
         <View style={styles.center}>
-          <EmptyState icon="chat-circle-dots" title="เปิดห้องแชทไม่ได้" message={loadError} />
+          <EmptyState compact icon="chat-circle-dots" title="เปิดห้องแชทไม่ได้" message={loadError} />
           <Button3D title="ลองใหม่" icon="arrows-clockwise" size="sm" variant="secondary" onPress={loadRoom} />
           <Button3D title="กลับ" size="sm" variant="ghost" onPress={() => (router.canGoBack() ? router.back() : router.replace('/orders' as never))} />
         </View>

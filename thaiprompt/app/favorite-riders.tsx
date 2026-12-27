@@ -178,12 +178,18 @@ export default function FavoriteRidersScreen() {
         <ActivityIndicator style={styles.loader} color={colors.gold} />
       ) : (
         <View style={styles.stack}>
-          {!!error && <Text style={[typography.bodySm, { color: colors.danger }]}>{error}</Text>}
+          {!!error && favorites.length === 0 && recent.length === 0 ? (
+            <EmptyState variant="error" message={error} onAction={() => load()} />
+          ) : (
+            !!error && <Text style={[typography.bodySm, { color: colors.danger }]}>{error}</Text>
+          )}
 
-          <Card3D style={styles.card}>
+          {(!error || favorites.length > 0 || recent.length > 0) && (
+          <>
+          <Card3D contentStyle={styles.card}>
             <SectionHeader
               title="คนโปรดของฉัน"
-              subtitle={`ตอนชำระเงิน เลือกล็อกคนที่ว่างได้ ร้านจะเลือกไรเดอร์คนอื่นแทนไม่ได้ · เขาได้สิทธิ์รับก่อน ${lockSeconds} วินาที ไม่รับ ระบบหาคนอื่นให้`}
+              subtitle={`เลือกล็อกคนที่ว่างได้ตอนชำระเงิน ถ้าไม่รับใน ${lockSeconds} วินาที ระบบหาคนอื่นให้`}
             />
             {favorites.length === 0 ? (
               <EmptyState
@@ -197,7 +203,7 @@ export default function FavoriteRidersScreen() {
             )}
           </Card3D>
 
-          <Card3D style={styles.card}>
+          <Card3D contentStyle={styles.card}>
             <SectionHeader title="เคยส่งของให้คุณ" subtitle="เพิ่มเป็นคนโปรดได้เฉพาะไรเดอร์ที่เคยส่งของถึงมือคุณ" />
             {recent.length === 0 ? (
               <EmptyState compact icon="moped" title="ยังไม่มีรายการ" message="สั่งของแบบส่งด้วยไรเดอร์ แล้วไรเดอร์ที่ส่งถึงจะขึ้นที่นี่" />
@@ -205,6 +211,8 @@ export default function FavoriteRidersScreen() {
               recent.map(renderRow)
             )}
           </Card3D>
+          </>
+          )}
         </View>
       )}
     </Screen>

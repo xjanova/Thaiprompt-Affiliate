@@ -107,7 +107,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product, width, onPres
 
         <View style={styles.priceRow}>
           <View style={styles.priceCol}>
-            <PriceText amount={price} size="md" tone="strong" />
+            <PriceText amount={price} size={width < 170 && price >= 1000 ? 'sm' : 'md'} tone="strong" />
             {hasDiscount && <PriceText amount={original} size="xs" tone="muted" strike bold={false} />}
             {/* 🪙 ราคาเหรียญ TPIX (ไม่มีข้อมูล = ไม่แสดง) */}
             <TpixPrice tpix={product.tpix} size="xs" style={styles.tpix} />

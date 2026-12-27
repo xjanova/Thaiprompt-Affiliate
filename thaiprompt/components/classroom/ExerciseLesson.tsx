@@ -165,7 +165,7 @@ export const ExerciseLesson: React.FC<ExerciseLessonProps> = ({ lesson }) => {
               <Text style={[typography.h1, styles.gapTop, { color: colors.textStrong }]}>
                 {result.score}/{result.total}
               </Text>
-              <Pill label={result.passed ? 'ผ่านแล้ว' : 'ยังไม่ผ่าน'} tone={result.passed ? 'success' : 'warning'} />
+              <Pill label={result.passed ? 'ผ่านแล้ว' : 'ยังไม่ผ่าน'} tone={result.passed ? 'success' : 'warning'} style={{ alignSelf: 'center' }} />
               <Text style={[typography.bodySm, styles.centerText, styles.gapTop, { color: colors.textMuted }]}>
                 {result.passed
                   ? 'เก่งมาก ดูเฉลยด้านล่างเพื่อทบทวนได้'

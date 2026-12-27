@@ -298,6 +298,7 @@ export const FmOrderCard: React.FC<FmOrderCardProps> = ({
             </Text>
             <PriceText amount={order.grand_total || order.total_amount} size="lg" tone="strong" />
           </View>
+          {(order.seller_net_final || order.order_status !== 'cancelled') && (
           <View style={styles.right}>
             <Text style={[typography.caption, { color: colors.textMuted }]}>
               {order.seller_net_final ? 'ร้านได้รับ' : 'ร้านจะได้รับ'}
@@ -309,6 +310,7 @@ export const FmOrderCard: React.FC<FmOrderCardProps> = ({
               </Text>
             )}
           </View>
+          )}
         </View>
 
         {/* 💛 (2026-12-20) ลูกค้าล็อกไรเดอร์คนโปรด — ล็อกยังมีผล + ไรเดอร์ว่าง = ร้านเลือกคนอื่นไม่ได้ (server ตัดสิน) */}

@@ -414,5 +414,5 @@ const styles = StyleSheet.create({
   removeBtn: { marginTop: spacing.sm },
   block: { marginTop: spacing.md },
   map: { marginTop: spacing.sm, borderRadius: radii.md, overflow: 'hidden' },
-  locBtn: { marginTop: spacing.sm, alignSelf: 'flex-start' },
+  locBtn: { marginTop: spacing.sm, alignSelf: 'flex-end' },
 });

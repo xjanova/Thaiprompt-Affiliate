@@ -152,7 +152,7 @@ const buildTimeline = (order: ShopOrder): TimelineStep[] => {
     {
       key: 'shipped',
       label: isPickup
-        ? stateOf(3) === 'current' ? 'ร้านกำลังเตรียมของ' : 'พร้อมให้รับที่ร้าน'
+        ? stateOf(3) === 'current' && normalizeOrderPickup(order.pickup)?.status !== 'ready' ? 'ร้านกำลังเตรียมของ' : 'พร้อมให้รับที่ร้าน'
         : isRider
           ? stateOf(3) === 'current' ? 'ร้านกำลังเตรียมของให้ไรเดอร์' : 'ไรเดอร์รับของแล้ว'
           : stateOf(3) === 'current' ? 'ร้านกำลังแพ็กสินค้า' : 'จัดส่งแล้ว',
@@ -663,6 +663,11 @@ export default function OrderDetailScreen() {
         <NoticeBanner tone="danger" icon="storefront" text={`ร้านยกเลิกออเดอร์นี้ เหตุผล: ${shopReason}`} style={styles.block} />
       )}
 
+      {order.can_confirm_received && (
+        <TourTarget id="order.order-detail.confirm">
+          <Button3D title="ได้รับสินค้าแล้ว" icon="check-circle" variant="primary" size="lg" fullWidth onPress={confirmReceived} style={styles.gapTop} />
+        </TourTarget>
+      )}
       {/* ---------- ชำระเงินที่ค้าง ---------- */}
       {!IS_PLAY_BUILD && payment && order.payment_status !== 'paid' && payment.payment_method === 'tpix' && (
         <TourTarget id="order.order-detail.pay">
@@ -700,7 +705,7 @@ export default function OrderDetailScreen() {
             )}
           </Card3D>
           {payState !== 'paid' && (
-            <Button3D title="จ่ายด้วยกระเป๋าเงินแทน" icon="wallet" variant="ghost" size="sm" onPress={payWithWallet} style={styles.center} />
+            <Button3D title="จ่ายด้วยกระเป๋าเงินแทน" icon="wallet" variant="ghost" size="sm" onPress={payWithWallet} style={[styles.center, styles.gapTopSm]} />
           )}
         </TourTarget>
       )}
@@ -708,10 +713,10 @@ export default function OrderDetailScreen() {
         <TourTarget id="order.order-detail.pay">
           <PromptPayQR payment={payment} state={payState} onRenew={() => startPay('promptpay')} />
           {payState !== 'paid' && (
-            <Button3D title="จ่ายด้วยกระเป๋าเงินแทน" icon="wallet" variant="ghost" size="sm" onPress={payWithWallet} style={styles.center} />
+            <Button3D title="จ่ายด้วยกระเป๋าเงินแทน" icon="wallet" variant="ghost" size="sm" onPress={payWithWallet} style={[styles.center, styles.gapTopSm]} />
           )}
           {payState !== 'paid' && tpixAvailable && (
-            <Button3D title="จ่ายด้วยเหรียญ TPIX แทน" icon="coins" variant="ghost" size="sm" onPress={startTpix} style={styles.center} />
+            <Button3D title="จ่ายด้วยเหรียญ TPIX แทน" icon="coins" variant="ghost" size="sm" onPress={startTpix} style={[styles.center, styles.gapTopSm]} />
           )}
         </TourTarget>
       )}
@@ -793,9 +798,6 @@ export default function OrderDetailScreen() {
           style={styles.block}
         />
       )}
-
-      {/* ---------- คะแนน + รายงาน/บล็อก ร้านและไรเดอร์ของออเดอร์นี้ ---------- */}
-      <PartyModerationPanel source="shop" sourceId={order.id} refreshKey={`${order.status}:${rider?.status ?? ''}`} style={styles.block} />
 
       {/* ---------- ไรเดอร์ ---------- */}
       {isRider && rider && (
@@ -1008,7 +1010,7 @@ export default function OrderDetailScreen() {
           {order.shipping_fee > 0 ? (
             <PriceText amount={order.shipping_fee} size="sm" tone="strong" />
           ) : (
-            <Pill label="ส่งฟรี" tone="success" icon="truck" />
+            <Pill label={isPickup ? 'รับที่ร้าน' : 'ส่งฟรี'} tone="success" icon={isPickup ? 'storefront' : 'truck'} />
           )}
         </View>
         {order.discount > 0 && (
@@ -1038,11 +1040,6 @@ export default function OrderDetailScreen() {
       </TourTarget>
 
       {/* ---------- ปุ่มดำเนินการ ---------- */}
-      {order.can_confirm_received && (
-        <TourTarget id="order.order-detail.confirm">
-          <Button3D title="ได้รับสินค้าแล้ว" icon="check-circle" variant="primary" size="lg" fullWidth onPress={confirmReceived} style={styles.gapTop} />
-        </TourTarget>
-      )}
       {(cancelView.late || cancelView.show) && (
       <TourTarget id="order.order-detail.cancel">
       {cancelView.late ? (
@@ -1071,6 +1068,9 @@ export default function OrderDetailScreen() {
       )}
       </TourTarget>
       )}
+      {/* ---------- คะแนน + รายงาน/บล็อก ร้านและไรเดอร์ของออเดอร์นี้ ---------- */}
+      <PartyModerationPanel source="shop" sourceId={order.id} refreshKey={`${order.status}:${rider?.status ?? ''}`} style={styles.block} />
+
       <TourTarget id="order.order-detail.help">
         <Button3D
           title="ต้องการความช่วยเหลือ"

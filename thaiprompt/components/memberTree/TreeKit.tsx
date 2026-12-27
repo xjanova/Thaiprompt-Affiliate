@@ -190,7 +190,7 @@ export const MemberRow: React.FC<{
           {type === 'business' ? <TypeTag type="business" /> : null}
         </View>
         {!!meta && (
-          <Text numberOfLines={1} style={[typography.caption, { color: colors.textMuted }]}>
+          <Text numberOfLines={2} style={[typography.caption, { color: colors.textMuted }]}>
             {meta}
           </Text>
         )}

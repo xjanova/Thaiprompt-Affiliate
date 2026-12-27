@@ -543,13 +543,20 @@ export default function MerchantScreen() {
             <View style={styles.grid}>
               <StatTile label="รอยืนยัน" value={counts.to_confirm} icon="bell-ringing" tone="warning" style={styles.tile} onPress={() => openOrders('to_confirm')} />
               <StatTile label="รอจัดส่ง" value={counts.to_ship} icon="package" tone="gold" style={styles.tile} onPress={() => openOrders('to_ship')} />
-              <StatTile label="กำลังจัดส่ง" value={counts.shipping} icon="truck" tone="info" style={styles.tile} onPress={() => openOrders('shipping')} />
+              <StatTile
+                label="กำลังจัดส่ง"
+                value={counts.shipping}
+                icon="truck"
+                tone="info"
+                caption={counts.rider_active > 0 ? `ไรเดอร์กำลังวิ่ง ${counts.rider_active} งาน` : undefined}
+                style={styles.tile}
+                onPress={() => openOrders('shipping')}
+              />
               <StatTile
                 label="รอลูกค้าชำระ"
                 value={counts.awaiting_payment}
                 icon="hourglass"
                 tone="neutral"
-                caption={counts.rider_active > 0 ? `ไรเดอร์กำลังวิ่ง ${counts.rider_active} งาน` : undefined}
                 style={styles.tile}
                 onPress={() => openOrders('awaiting_payment')}
               />

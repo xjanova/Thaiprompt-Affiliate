@@ -147,7 +147,7 @@ export default function PrivacyScreen() {
       icon="lock-key"
       heading="นโยบายความเป็นส่วนตัว"
       dateLabel="อัปเดตล่าสุด: 1 มกราคม 2568"
-      badge={{ icon: 'shield-check', text: 'สอดคล้องกับ พ.ร.บ. คุ้มครองข้อมูลส่วนบุคคล (PDPA)' }}
+      badge={{ icon: 'shield-check', text: 'สอดคล้องกับ PDPA' }}
       sections={PRIVACY_SECTIONS}
       footer={'ความเป็นส่วนตัวของท่านเป็นสิ่งสำคัญสำหรับเรา\n© Thaiprompt Co., Ltd.'}
       webUrl={APP_INFO.PRIVACY_URL}

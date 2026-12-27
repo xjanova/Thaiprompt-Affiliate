@@ -783,9 +783,9 @@ export default function ProfileScreen() {
             />
             <MenuRow
               icon="book-open"
-              title="Wiki คู่มือการใช้งาน"
-              subtitle="วิธีใช้งานทุกบริการในแอป"
-              onPress={() => router.push('/wiki')}
+              title="วิธีใช้งาน"
+              subtitle="บทเรียนและคู่มือในห้องเรียน"
+              onPress={() => router.push('/classroom' as never)}
             />
             <MenuRow
               icon="headset"
