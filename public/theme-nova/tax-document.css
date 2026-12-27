@@ -1,0 +1,39 @@
+/* เอกสารภาษี A4: หนังสือรับรอง 50 ทวิ และใบสรุปทั้งปี */
+* { box-sizing: border-box; }
+body { margin: 0; background: #e5e7eb; color: #000; font: 13px/1.45 "Sarabun", "TH Sarabun New", "Noto Sans Thai", Tahoma, sans-serif; }
+.bar { display: flex; gap: 12px; justify-content: center; padding: 14px; }
+.bar a, .bar button { font: inherit; font-size: 15px; min-height: 44px; padding: 10px 22px; border-radius: 8px; border: 1px solid #374151; background: #fff; color: #111; text-decoration: none; cursor: pointer; }
+.bar button { background: #1d4ed8; border-color: #1d4ed8; color: #fff; }
+.sheet { position: relative; width: 210mm; max-width: 100%; min-height: 290mm; margin: 0 auto 18px; padding: 11mm 12mm; background: #fff; }
+.copy { font-size: 12px; margin: 0 0 4px; }
+.top { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+h1 { margin: 0; font-size: 17px; text-align: center; flex: 1; }
+h1 small { display: block; font-size: 13px; font-weight: 400; }
+.no { white-space: nowrap; }
+.box { border: 1px solid #000; border-radius: 6px; padding: 7px 10px; margin-top: 7px; }
+.row { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 16px; }
+.taxid { letter-spacing: 1.5px; font-weight: 700; }
+table { width: 100%; border-collapse: collapse; margin-top: 7px; }
+th, td { border: 1px solid #000; padding: 4px 7px; vertical-align: top; }
+th { text-align: center; font-weight: 700; }
+.num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.mid { text-align: center; white-space: nowrap; }
+.types tbody td { border-top: 0; border-bottom: 0; }
+.types .total td { border: 1px solid #000; }
+.total td { font-weight: 700; }
+.tick { display: inline-block; width: 14px; height: 14px; border: 1px solid #000; text-align: center; line-height: 12px; margin: 0 3px 0 8px; font-size: 12px; vertical-align: middle; }
+.sign { display: flex; gap: 8px; margin-top: 7px; }
+.sign > div { border: 1px solid #000; border-radius: 6px; padding: 8px 10px; flex: 1; }
+.sign .who { flex: 1.7; text-align: center; }
+.sign img { display: block; height: 46px; max-width: 200px; object-fit: contain; margin: 0 auto; }
+.gap { height: 46px; }
+.void { position: absolute; top: 40%; left: 0; right: 0; text-align: center; font-size: 72px; font-weight: 700; color: rgba(200, 0, 0, .3); transform: rotate(-20deg); pointer-events: none; }
+.note { font-size: 12px; margin: 7px 0 0; }
+@media screen and (max-width: 760px) { .sheet { padding: 14px; min-height: 0; overflow-x: auto; } .top, .sign { flex-wrap: wrap; } }
+@page { size: A4; margin: 0; }
+@media print {
+  body { background: #fff; }
+  .bar { display: none; }
+  .sheet { width: 210mm; margin: 0; break-after: page; }
+  .sheet:last-of-type { break-after: auto; }
+}

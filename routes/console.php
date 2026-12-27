@@ -1313,3 +1313,11 @@ Schedule::command('shop:morning-report')
     ->name('shop-morning-report')
     ->evenInMaintenanceMode()
     ->runInBackground();
+
+// 🧾 (2026-12-27) หนังสือรับรอง 50 ทวิ: เก็บตกรายการที่โอนแล้วแต่ยังไม่มีใบ (ปกติออกทันทีตอนโอนสำเร็จ) รันซ้ำได้
+Schedule::command('tax:sync-certificates')
+    ->dailyAt('06:10')
+    ->withoutOverlapping(30)
+    ->onOneServer()
+    ->name('tax-sync-certificates')
+    ->runInBackground();

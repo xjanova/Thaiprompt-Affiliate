@@ -45,7 +45,8 @@
                 <b class="nvm-foil nvm-num">฿{{ $doneInt }}<span>.{{ $doneDec }}</span></b>
             </div>
             @if($nvR('user.wallet.withdraw'))
-                <div data-tour="wallet.withdrawals.new" class="nvm-gap-t"><a class="nvm-btn nvm-btn--gold" href="{{ route('user.wallet.withdraw') }}"><svg class="nvm-ico"><use href="#nvm-i-cash"/></svg>ถอนเงิน</a></div>
+                <div data-tour="wallet.withdrawals.new" class="nvm-gap-t"><a class="nvm-btn nvm-btn--gold" href="{{ route('user.wallet.withdraw') }}"><svg class="nvm-ico"><use href="#nvm-i-cash"/></svg>ถอนเงิน</a>
+                    <a class="nvm-btn nvm-btn--line" href="{{ route('user.wallet.tax-certificates.index') }}"><svg class="nvm-ico"><use href="#nvm-i-id"/></svg>หนังสือรับรอง 50 ทวิ</a></div>
             @endif
         </div>
         <img class="nvm-ph__art" src="{{ asset('images/nova/wallet/hourglass.webp') }}" alt="" width="200" height="200">
