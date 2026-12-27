@@ -8,6 +8,7 @@ use App\Models\FortuneTellingSetting;
 use App\Services\Fortune\FortuneScopeGuard;
 use App\Services\Fortune\PersonaBreakDetector;
 use App\Support\AnthropicMessages;
+use App\Support\GeminiAnswer;
 use App\Support\SafeLog;
 use Carbon\Carbon;
 use Exception;
@@ -1926,7 +1927,7 @@ G) **ห้ามเป็นผู้ช่วยความรู้ทั่
 
                     // บอก Pool ว่าคีย์นี้พัง (403 free tier / เครดิตหมด → สะสม strike จนถูกพักเอง)
                     try {
-                        $poolKey->recordSmartError(mb_substr($e->getMessage(), 0, 300), $attemptModel);
+                        $this->recordErrorForKey($poolKey, mb_substr($e->getMessage(), 0, 1000), $attemptModel);
                     } catch (\Throwable $ignored) {
                     }
 
@@ -2512,7 +2513,7 @@ PROMPT;
             }
 
             $data = $response->json();
-            $text = $data['candidates'][0]['content']['parts'][0]['text'] ?? '';
+            $text = GeminiAnswer::text($data);
 
             if (empty(trim($text))) {
                 Log::warning('FortuneAIService chatWithImageGemini: empty response', ['model' => $model]);
@@ -4122,7 +4123,7 @@ PROMPT;
         }
 
         $data = $response->json();
-        $text = $data['candidates'][0]['content']['parts'][0]['text'] ?? '';
+        $text = GeminiAnswer::text($data);
 
         if (empty($text)) {
             throw new Exception('Gemini Chat (history): ไม่ได้รับคำตอบ');
@@ -5163,7 +5164,7 @@ PROMPT;
         }
 
         $data = $response->json();
-        $text = self::geminiAnswerText($data);
+        $text = GeminiAnswer::text($data);
 
         if (empty($text)) {
             throw new Exception('Gemini Chat: ไม่ได้รับคำตอบ (empty response)');
@@ -5186,26 +5187,6 @@ PROMPT;
             'model' => $model,
             'finish_reason' => $finishReason,
         ];
-    }
-
-    /**
-     * ข้อความคำตอบทั้งหมดของ Gemini (ต่อทุกชิ้นเข้าด้วยกัน)
-     *
-     * Gemini แบ่งคำตอบเป็นหลาย parts ได้ อ่านแค่ชิ้นแรก = คำตอบขาดกลางคำ
-     * (เจอจริง 2026-12-27: Eve ตอบแค่ "ไป" และ "การเปิดร้าน e") · ชิ้นที่เป็นความคิดของโมเดล (thought) ไม่ใช่คำตอบ
-     *
-     * @param  array<string, mixed>  $data  JSON จาก generateContent
-     */
-    protected static function geminiAnswerText(array $data): string
-    {
-        $text = '';
-        foreach ((array) ($data['candidates'][0]['content']['parts'] ?? []) as $part) {
-            if (is_array($part) && empty($part['thought'])) {
-                $text .= (string) ($part['text'] ?? '');
-            }
-        }
-
-        return $text;
     }
 
     /**
@@ -7482,7 +7463,8 @@ PROMPT;
 
             $data = $response->json();
 
-            if (empty($data['candidates'][0]['content']['parts'][0]['text'] ?? null)) {
+            $text = GeminiAnswer::text($data);
+            if (empty($text)) {
                 Log::error('Gemini API: Empty response', ['data' => $data]);
                 $blockReason = $data['promptFeedback']['blockReason'] ?? null;
                 if ($blockReason) {
@@ -7492,7 +7474,7 @@ PROMPT;
             }
 
             return [
-                'response' => $data['candidates'][0]['content']['parts'][0]['text'],
+                'response' => $text,
                 'tokens_used' => $data['usageMetadata']['totalTokenCount'] ?? 0,
                 'provider' => 'gemini',
                 'model' => $this->model,
@@ -8564,12 +8546,13 @@ TXT;
         $data = $response->json();
         $responseTime = (int) ((microtime(true) - $startTime) * 1000);
 
-        if (empty($data['candidates'][0]['content']['parts'][0]['text'] ?? null)) {
+        $text = GeminiAnswer::text($data);
+        if (empty($text)) {
             throw new Exception('Gemini Playground: ไม่ได้รับคำตอบจาก AI');
         }
 
         return [
-            'response' => $data['candidates'][0]['content']['parts'][0]['text'],
+            'response' => $text,
             'tokens_used' => $data['usageMetadata']['totalTokenCount'] ?? 0,
             'provider' => 'gemini',
             'model' => $this->model,
