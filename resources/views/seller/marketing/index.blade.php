@@ -8,6 +8,8 @@
         \App\Models\OfficialShopProduct::TYPE_NEW_PRODUCT => ['สินค้าใหม่', 'info'],
         \App\Models\OfficialShopProduct::TYPE_BEST_SELLER => ['ขายดี', 'ok'],
     ];
+    // ร้านทางการยังไม่เปิด = ซ่อนตัวเลข สิทธิ์โปรโมท และรายการที่ผูกกับร้านทางการ
+    $officialOpen = \App\Models\Product::officialShopOpen();
     $canPromote = (bool) ($promoCheck['can_promote'] ?? false);
     $availableAt = $promoCheck['available_at'] ?? null;
 @endphp
@@ -16,12 +18,13 @@
 <div style="display:flex; flex-direction:column; gap:18px;">
 
     <x-seller-kit.header title="ศูนย์การตลาด" icon="📢" crumb="ร้านค้า · การตลาด"
-                         :subtitle="'เครื่องมือเพิ่มยอดขายของ '.($store->store_name ?? 'ร้านคุณ').' — คูปอง โปรโมทสินค้าใหม่ และพื้นที่ Official Shop'">
+                         :subtitle="'เครื่องมือเพิ่มยอดขายของ '.($store->store_name ?? 'ร้านคุณ').' '.($officialOpen ? '— คูปอง โปรโมทสินค้าใหม่ และพื้นที่ Official Shop' : '— คูปอง คะแนนร้าน และรางวัลร้าน')">
         <a href="{{ route('seller.coupons.create') }}" class="tp-btn tp-btn-primary tp-btn-sm" data-tour="shop.marketing.coupon">🎟️ สร้างคูปอง</a>
     </x-seller-kit.header>
 
     @include('seller.marketing.partials.nav')
 
+    @if($officialOpen)
     <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:14px;" data-tour="shop.marketing.stats">
         <x-seller-kit.stat label="สินค้าใน Official Shop" :value="number_format($stats['in_official_shop'])" icon="🏅" tone="gold" />
         <x-seller-kit.stat label="AI แนะนำ" :value="number_format($stats['ai_featured'])" icon="🤖" tone="violet" />
@@ -101,6 +104,8 @@
             <x-seller-kit.empty icon="🏅" title="ยังไม่มีสินค้าใน Official Shop" text="สินค้าที่รีวิวดี ขายดี หรือใช้สิทธิ์โปรโมทสินค้าใหม่ จะถูกคัดขึ้นหน้า Official Shop อัตโนมัติ" />
         @endif
     </div>
+
+    @endif
 
     {{-- ทางลัดเครื่องมือการตลาด --}}
     <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:14px;" data-tour="shop.marketing.shortcuts">

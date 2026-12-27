@@ -366,7 +366,7 @@ class="relative">
                     </div>
                     <h3 class="text-xl font-bold text-white mb-2">ตะกร้าว่างเปล่า</h3>
                     <p class="text-white/60 text-center mb-6">ยังไม่มีสินค้าในตะกร้า<br>ไปเลือกซื้อสินค้ากันเถอะ!</p>
-                    <a href="{{ route('official-shop.index') }}"
+                    <a href="{{ route('storefront.index') }}"
                        @click="closePanel()"
                        class="inline-flex items-center gap-2 px-6 py-3 text-white bg-gradient-to-r from-orange-500 to-red-500 rounded-xl hover:shadow-lg hover:shadow-orange-500/30 transition-all font-medium">
                         <i class="fas fa-store"></i>

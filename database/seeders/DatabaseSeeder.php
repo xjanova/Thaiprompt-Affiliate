@@ -107,8 +107,7 @@ class DatabaseSeeder extends Seeder
             MuCategorySeeder::class,            // 🔮 หมวดสายมู (ปี่เซี้ยะ/พีระมิด/แก้ปีชง/นักษัตร/เครื่องราง) — ใช้กับ lazada:mu-import
             LazadaCategoryMapSeeder::class,     // 🗂️ แผนที่แปลงหมวด Lazada → หมวดหน้าร้าน (ต้องมาหลัง ProductCategorySeeder)
             LazadaMuKeywordSeeder::class,       // 🔮 คีย์เวิร์ดไล่เก็บของสายมูจาก Lazada (ต้องมาหลัง MuCategorySeeder)
-            ProductSeeder::class,               // สินค้าตัวอย่าง
-            OfficialShopProductsSeeder::class,  // 🆕 สินค้าของระบบ (Official Shop) - seller_id = null, คอมมิชชั่นสูง 25-40%
+            ProductSeeder::class,               // สินค้าตัวอย่าง (ข้ามบนเว็บจริง)
             // WalletTopupPackagesSeeder::class,   // ❌ ยกเลิก - ระบบเติมเงินไม่ใช้สินค้าแล้ว ใช้ PaymentTransaction โดยตรง
             VendorPackageSeeder::class,         // แพคเกจสำหรับผู้ขาย/Vendor
             VendorPackageFeatureSeeder::class,  // ฟีเจอร์ของแพคเกจ Vendor
