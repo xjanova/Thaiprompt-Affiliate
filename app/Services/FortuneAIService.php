@@ -5163,7 +5163,7 @@ PROMPT;
         }
 
         $data = $response->json();
-        $text = $data['candidates'][0]['content']['parts'][0]['text'] ?? '';
+        $text = self::geminiAnswerText($data);
 
         if (empty($text)) {
             throw new Exception('Gemini Chat: ไม่ได้รับคำตอบ (empty response)');
@@ -5186,6 +5186,26 @@ PROMPT;
             'model' => $model,
             'finish_reason' => $finishReason,
         ];
+    }
+
+    /**
+     * ข้อความคำตอบทั้งหมดของ Gemini (ต่อทุกชิ้นเข้าด้วยกัน)
+     *
+     * Gemini แบ่งคำตอบเป็นหลาย parts ได้ อ่านแค่ชิ้นแรก = คำตอบขาดกลางคำ
+     * (เจอจริง 2026-12-27: Eve ตอบแค่ "ไป" และ "การเปิดร้าน e") · ชิ้นที่เป็นความคิดของโมเดล (thought) ไม่ใช่คำตอบ
+     *
+     * @param  array<string, mixed>  $data  JSON จาก generateContent
+     */
+    protected static function geminiAnswerText(array $data): string
+    {
+        $text = '';
+        foreach ((array) ($data['candidates'][0]['content']['parts'] ?? []) as $part) {
+            if (is_array($part) && empty($part['thought'])) {
+                $text .= (string) ($part['text'] ?? '');
+            }
+        }
+
+        return $text;
     }
 
     /**

@@ -176,6 +176,23 @@ class EveChatKeyFallbackTest extends TestCase
         }
     }
 
+    /** Gemini ส่งคำตอบมาหลายชิ้น — เคยอ่านแค่ชิ้นแรก ลูกค้าเห็นแค่ "การเปิดร้าน e" */
+    public function test_answer_sent_in_several_parts_reaches_the_customer_whole(): void
+    {
+        $answer = $this->geminiOk('');
+        $answer['candidates'][0]['content']['parts'] = [
+            ['text' => 'ผู้ใช้ถามเรื่องเปิดร้าน', 'thought' => true],
+            ['text' => 'การเปิดร้าน e'],
+            ['text' => '-commerce ให้ไปที่หน้าเปิดร้านค่ะ', 'thoughtSignature' => 'abc'],
+            ['text' => '', 'thoughtSignature' => 'def'],
+        ];
+        Http::fake(['generativelanguage.googleapis.com/*' => Http::response($answer)]);
+
+        $result = $this->chatWith('gemini-3.5-flash-lite', ['max_tokens' => 700, 'short_thinking' => true]);
+
+        $this->assertSame('การเปิดร้าน e-commerce ให้ไปที่หน้าเปิดร้านค่ะ', $result['response']);
+    }
+
     /** แชทดูดวงใช้ฟังก์ชันเดียวกัน ไม่ได้ขอ short_thinking → คำขอต้องเหมือนเดิมทุกอย่าง */
     public function test_other_callers_send_the_same_request_as_before(): void
     {
@@ -187,9 +204,9 @@ class EveChatKeyFallbackTest extends TestCase
     }
 
     /** @param  array<string,mixed>  $config */
-    private function chatWith(string $model, array $config): void
+    private function chatWith(string $model, array $config): array
     {
-        (new FortuneAIService($this->settings()))->chatWithCustomSystemPrompt(
+        return (new FortuneAIService($this->settings()))->chatWithCustomSystemPrompt(
             systemMessage: 'คุณคือน้อง Eve',
             userMessage: 'อยากเปิดร้าน e-commerce ต้องทำยังไง',
             config: $config,
