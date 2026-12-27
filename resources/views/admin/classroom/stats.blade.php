@@ -56,6 +56,30 @@
         </div>
     </div>
 
+    @if($flagged->isNotEmpty())
+    <div class="tr-card tr-card-body flex flex-col gap-2.5">
+        <h2 class="flex items-center gap-2 text-base font-bold"><i class="fas fa-shield-halved text-tr-gold-ink"></i> การสอบที่ควรตรวจดู</h2>
+        <p class="text-tr-muted text-sm">เป็นสัญญาณให้ดูเพิ่ม ไม่ใช่ข้อสรุปว่าลอก เช่น คนในบ้านใช้ไวไฟเดียวกัน หรือมีสายเข้าระหว่างสอบ</p>
+        <div class="tr-table-wrap">
+            <table class="tr-table">
+                <thead><tr><th>ผู้ใช้</th><th>ส่งเมื่อ</th><th>คะแนน</th><th>ใช้เวลา</th><th>ออกจากหน้า</th><th>สัญญาณ</th></tr></thead>
+                <tbody>
+                    @foreach($flagged as $row)
+                        <tr>
+                            <td data-label="ผู้ใช้">{{ $row->user?->name ?? 'ผู้ใช้ถูกลบ' }} <span class="text-tr-muted text-xs">#{{ $row->user_id }}</span></td>
+                            <td data-label="ส่งเมื่อ">{{ $row->submitted_at?->format('d/m/Y H:i') }}</td>
+                            <td data-label="คะแนน">{{ $row->score }}/{{ $row->total }} {{ $row->passed ? 'ผ่าน' : 'ไม่ผ่าน' }}</td>
+                            <td data-label="ใช้เวลา">{{ gmdate('i:s', (int) ($row->integrity['seconds'] ?? 0)) }} นาที</td>
+                            <td data-label="ออกจากหน้า">{{ (int) ($row->integrity['leaves'] ?? 0) }} ครั้ง</td>
+                            <td data-label="สัญญาณ">@foreach($row->integrity['flags'] ?? [] as $flag)<span class="tr-pill is-warning">{{ \App\Services\Classroom\ExamIntegrity::FLAGS[$flag] ?? $flag }}</span> @endforeach</td>
+                        </tr>
+                    @endforeach
+                </tbody>
+            </table>
+        </div>
+    </div>
+    @endif
+
     @if($course->isRoleTraining())
     <div class="tr-card tr-card-body flex flex-col gap-2.5">
         <h2 class="flex items-center gap-2 text-base font-bold [&>i]:text-tr-gold-ink"><i class="fas fa-award text-tr-gold-ink"></i> ผู้ผ่านการอบรม{{ $course->roleLabel() }}</h2>

@@ -19,13 +19,14 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property int $total
  * @property int $pass_score
  * @property bool $passed
+ * @property array<string, mixed>|null $integrity สัญญาณตอนสอบ (ExamIntegrity::report) ให้แอดมินดูเท่านั้น
  * @property \Illuminate\Support\Carbon|null $started_at
  * @property \Illuminate\Support\Carbon|null $submitted_at
  * @property \Illuminate\Support\Carbon|null $expires_at
  */
 class ClassroomAttempt extends Model
 {
-    /** เวลาทำข้อสอบต่อครั้ง (นาที) */
+    /** เวลาทำข้อสอบมากที่สุดต่อครั้ง (นาที) — เวลาจริงดู ExamIntegrity::minutesFor */
     public const TTL_MINUTES = 30;
 
     protected $table = 'classroom_attempts';
@@ -57,13 +58,14 @@ class ClassroomAttempt extends Model
         'total' => 'integer',
         'pass_score' => 'integer',
         'passed' => 'boolean',
+        'integrity' => 'array',
         'started_at' => 'datetime',
         'submitted_at' => 'datetime',
         'expires_at' => 'datetime',
     ];
 
     /** เฉลยห้ามหลุดออกไปกับ toArray()/JSON */
-    protected $hidden = ['answer_key'];
+    protected $hidden = ['answer_key', 'integrity'];
 
     public function user(): BelongsTo
     {

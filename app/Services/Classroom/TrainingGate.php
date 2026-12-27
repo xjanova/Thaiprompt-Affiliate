@@ -2,7 +2,6 @@
 
 namespace App\Services\Classroom;
 
-use App\Models\ClassroomAttempt;
 use App\Models\ClassroomCertification;
 use App\Models\ClassroomCourse;
 use App\Models\FreshMarketSeller;
@@ -66,8 +65,8 @@ class TrainingGate
             'lessons' => $course->activeLessons()->count(),
             'questions' => $questions,
             'pass' => ClassroomQuizService::requiredScore($course, $questions),
-            'minutes' => ClassroomAttempt::TTL_MINUTES,
-            'cooldown' => max(0, (int) $course->retry_cooldown_seconds),
+            'minutes' => ExamIntegrity::minutesFor($questions),
+            'cooldown' => ExamIntegrity::cooldownSeconds($course, 1),
         ];
     }
 

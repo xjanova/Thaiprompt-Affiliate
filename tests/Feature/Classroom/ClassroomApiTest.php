@@ -7,6 +7,7 @@ use App\Models\ClassroomAttempt;
 use App\Models\ClassroomCertification;
 use App\Models\ClassroomLessonProgress;
 use App\Models\User;
+use App\Services\Classroom\ExamIntegrity;
 use App\Services\Classroom\YouTubeId;
 use Database\Seeders\ClassroomSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -165,6 +166,7 @@ class ClassroomApiTest extends TestCase
             // (2026-12-20) หลักสูตรครบชุด — เพิ่มฟิลด์ท้ายเท่านั้น (แอปรุ่นเก่าไม่อ่าน)
             'kind', 'audience', 'audience_label', 'category', 'level', 'level_label', 'cover_url', 'is_featured',
             'xp_reward', 'certificate_enabled', 'estimated_seconds', 'lesson_types',
+            'exam_minutes',
         ], array_keys($list[0]));
         $this->assertSame(2, $list[0]['lesson_count']);
         $this->assertSame(180, $list[0]['total_seconds']);
@@ -239,7 +241,7 @@ class ClassroomApiTest extends TestCase
         $this->assertSame(1, ClassroomAttempt::query()->where('user_id', $user->id)->count());
 
         $attempt = ClassroomAttempt::find($quiz['attempt_id']);
-        $this->assertEquals(now()->addMinutes(30)->getTimestamp(), $attempt->expires_at->getTimestamp());
+        $this->assertEquals(now()->addMinutes(10)->getTimestamp(), $attempt->expires_at->getTimestamp());
     }
 
     public function test_passing_certifies_once_and_fires_event_once(): void
@@ -299,21 +301,66 @@ class ClassroomApiTest extends TestCase
         $this->assertFalse($result['passed']);
         $this->assertSame(2, $result['score']);
         $this->assertNull($result['certification']);
-        $this->assertSame(now()->addSeconds(60)->toIso8601String(), $result['retry_available_at']);
+        $this->assertSame(now()->addMinutes(10)->toIso8601String(), $result['retry_available_at']);
         Event::assertNotDispatched(TrainingCertified::class);
 
         $this->startQuiz($user, $course)->assertStatus(429)
             ->assertJsonPath('code', 'QUIZ_COOLDOWN')
-            ->assertJsonPath('data.retry_available_at', now()->addSeconds(60)->toIso8601String());
+            ->assertJsonPath('data.retry_available_at', now()->addMinutes(10)->toIso8601String());
 
         Sanctum::actingAs($user);
         $this->getJson('/api/v1/classroom/courses/'.$course->id)->assertOk()
             ->assertJsonPath('data.last_attempt.passed', false)
             ->assertJsonPath('data.last_attempt.score', 2)
-            ->assertJsonPath('data.retry_available_at', now()->addSeconds(60)->toIso8601String());
+            ->assertJsonPath('data.retry_available_at', now()->addMinutes(10)->toIso8601String());
 
-        $this->travel(61)->seconds();
-        $this->startQuiz($user, $course)->assertOk();
+        $this->travel(601)->seconds();
+        $second = $this->startQuiz($user, $course)->assertOk()->json('data');
+
+        // ไม่ผ่านซ้ำ → พักนานขึ้น
+        $this->submitQuiz($user, (int) $second['attempt_id'], $this->answersFor($second, 0))->assertOk()
+            ->assertJsonPath('data.retry_available_at', now()->addMinutes(30)->toIso8601String());
+    }
+
+    public function test_exam_result_never_reveals_answers_and_keeps_integrity_private(): void
+    {
+        [$course, $user] = $this->readyCourse('seller');
+        $lesson = $course->lessons()->firstOrFail();
+        $course->questions()->update(['topic' => $lesson->title]);
+
+        $quiz = $this->startQuiz($user, $course)->assertOk()->json('data');
+        Sanctum::actingAs($user);
+        $response = $this->postJson('/api/v1/classroom/attempts/'.$quiz['attempt_id'].'/submit', [
+            'answers' => $this->answersFor($quiz, 0),
+            'integrity' => ['leaves' => 5, 'away_seconds' => 40],
+        ])->assertOk();
+
+        foreach ($response->json('data.results') as $row) {
+            $this->assertNull($row['correct_index']);
+            $this->assertSame([], $row['correct_indexes']);
+            $this->assertSame('ทบทวนบท: '.$lesson->title, $row['explanation']);
+            $this->assertSame($lesson->id, $row['lesson_id']);
+        }
+        $this->assertStringNotContainsString('คำอธิบายข้อ', $response->getContent());
+        $this->assertStringNotContainsString('integrity', $response->getContent());
+        $this->assertSame(['left_page', 'too_fast'], ClassroomAttempt::find($quiz['attempt_id'])->integrity['flags']);
+    }
+
+    public function test_exam_covers_every_topic_and_prefers_unseen_questions(): void
+    {
+        $course = $this->makeCourse('seller', ['question_count' => 4]);
+        foreach ($this->makeQuestions($course, 12) as $i => $question) {
+            $question->update(['topic' => 'หัวข้อ '.($i % 4)]);
+        }
+        $pool = $course->questions()->get();
+
+        $first = ExamIntegrity::pick($pool, 4);
+        $this->assertCount(4, $first->pluck('topic')->unique());
+
+        $second = ExamIntegrity::pick($pool, 4, array_fill_keys($first->pluck('id')->all(), 1));
+        $this->assertCount(4, $second->pluck('topic')->unique());
+        $this->assertSame([], array_intersect($first->pluck('id')->all(), $second->pluck('id')->all()));
+        $this->assertCount(12, ExamIntegrity::pick($pool, 50));
     }
 
     public function test_expired_attempt_cannot_be_submitted(): void

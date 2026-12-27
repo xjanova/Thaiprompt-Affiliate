@@ -377,6 +377,6 @@ class ClassroomCurriculumSeeder extends Seeder
             'correct_indexes' => $type === ClassroomQuestion::TYPE_MULTIPLE ? $indexes : null,
             'explanation' => $row[3] ?? null,
             'is_active' => true,
-        ]);
+        ] + (isset($row[5]) && Schema::hasColumn('classroom_questions', 'topic') ? ['topic' => $row[5]] : []));
     }
 }

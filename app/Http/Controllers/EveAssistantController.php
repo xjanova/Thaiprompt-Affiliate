@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\EveMemberMemory;
 use App\Models\EveProductWish;
 use App\Models\Product;
+use App\Services\Classroom\ExamIntegrity;
 use App\Services\Eve\EveActor;
 use App\Services\Eve\EveAdminBrain;
 use App\Services\Eve\EveAppMode;
@@ -116,6 +117,8 @@ class EveAssistantController extends Controller
 
     private const PHOTO_DAILY_MEMBER = 40;
 
+    private const EXAM_REPLY = 'ตอนนี้คุณกำลังทำข้อสอบอยู่ Eve ขอพักคุยก่อนนะคะ ส่งคำตอบเสร็จแล้วกลับมาคุยกันต่อได้ทันทีค่ะ สู้ๆ นะคะ';
+
     private const PHOTO_NOTE_KEY = 'eve_photo_note';
 
     private const PHOTO_NOTE_SECONDS = 900;
@@ -184,6 +187,11 @@ class EveAssistantController extends Controller
         // 👤 "กำลังคุยกับใคร" — อ่านจาก Auth เท่านั้น ห้ามเชื่อค่าจาก request เด็ดขาด
         //    (ถ้ารับจาก body ใครก็ส่ง tier=admin มาเปิดเครื่องมือหลังบ้านได้)
         $actor = EveActor::fromRequest($request);
+
+        // 🛡️ กำลังสอบอยู่ = พักคุยก่อน (กันถามคำตอบ) · ส่งคำตอบหรือหมดเวลาแล้วคุยต่อได้ทันที
+        if (ExamIntegrity::isTakingExam($user?->id)) {
+            return $this->politeFailure(self::EXAM_REPLY);
+        }
 
         // 📍 หน้าปัจจุบัน — ถ้าไม่รู้จักชื่อ route นี้ จะได้ null แล้วเงียบไป (ไม่พูดถึงหน้า)
         $routeName = is_string($data['page'] ?? null) && $pages->lookup($data['page']) ? $data['page'] : null;
@@ -482,6 +490,9 @@ class EveAssistantController extends Controller
 
         $actor = EveActor::fromRequest($request);
         $user = $request->user();
+        if (ExamIntegrity::isTakingExam($user?->id)) {
+            return $this->politeFailure(self::EXAM_REPLY);
+        }
         $caption = trim((string) ($data['message'] ?? ''));
         if ($caption !== '' && ($attack = FortuneAIService::detectAdversarialInput($caption)) !== null) {
             return $this->politeFailure($this->scrubInternalArtifacts(FortuneAIService::buildAdversarialReply($attack)));
