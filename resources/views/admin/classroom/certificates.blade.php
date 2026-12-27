@@ -29,7 +29,7 @@
                 <tbody>
                     @forelse($certificates as $cert)
                         <tr>
-                            <td data-label="รหัส"><code>{{ $cert->code }}</code></td>
+                            <td data-label="รหัส"><a href="{{ route('classroom.verify', $cert->code) }}" target="_blank" rel="noopener" title="เปิดดูใบประกาศ"><code>{{ $cert->code }}</code></a></td>
                             <td data-label="ผู้รับ">
                                 <div class="font-bold">{{ $cert->recipient_name }}</div>
                                 <div class="text-tr-muted text-xs">

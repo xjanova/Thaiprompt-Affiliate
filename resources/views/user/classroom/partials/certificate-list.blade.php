@@ -21,8 +21,11 @@
 @else
     <ul class="nvm-cv-lessons">
         @foreach($certificates as $cert)
-            <li class="nvm-cv-lesson" data-tour="learn.certificates.item">
-                <span class="nvm-cv-ltype" aria-hidden="true">📜</span>
+            <li class="nvm-cv-lesson nvm-cv-lesson--cert" data-tour="learn.certificates.item">
+                <a href="{{ route('user.classroom.certificate', $cert['code']) }}" class="nvm-cv-cert" tabindex="-1" aria-hidden="true">
+                    <img src="{{ $cert['thumb_url'] }}" alt="" width="240" height="170" loading="lazy">
+                    <img src="{{ $cert['trophy_url'] }}" alt="" width="64" height="64" loading="lazy">
+                </a>
                 <div class="nvm-cv-lesson__t">
                     <small>ออกเมื่อ {{ $clDate($cert['issued_at']) }} · รหัส <span class="nvm-num">{{ $cert['code'] }}</span></small>
                     <b>{{ $cert['course_title'] }}</b>

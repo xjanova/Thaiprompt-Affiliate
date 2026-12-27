@@ -155,4 +155,64 @@ class EveChatKeyFallbackTest extends TestCase
         Http::assertSent(fn (Request $r) => ($r->header('x-goog-api-key')[0] ?? '') === 'admin-secret'
             && str_contains($r->url(), '/models/gemini-3.8-flash:generateContent'));
     }
+
+    /**
+     * คำตอบขาดกลางประโยค ("การเปิดร้าน e") เจอจริงบนเว็บ 2026-12-27
+     * Gemini 3+ ปิด thinking ไม่ได้ และส่วนที่คิดนับรวมในเพดานเดียวกับคำตอบ
+     */
+    public function test_eve_keeps_room_for_the_answer_when_the_model_thinks_first(): void
+    {
+        $expected = [
+            'gemini-3.8-flash' => ['thinkingLevel' => 'low'],
+            'gemini-3.5-flash-lite' => ['thinkingLevel' => 'minimal'],
+        ];
+        foreach ($expected as $model => $thinking) {
+            Http::fake(['generativelanguage.googleapis.com/*' => Http::response($this->geminiOk('ได้ค่ะ'))]);
+            $this->chatWith($model, ['max_tokens' => 700, 'short_thinking' => true]);
+
+            Http::assertSent(fn (Request $r) => str_contains($r->url(), "/models/{$model}:")
+                && $r['generationConfig']['thinkingConfig'] === $thinking
+                && $r['generationConfig']['maxOutputTokens'] > 700);
+        }
+    }
+
+    /** Gemini ส่งคำตอบมาหลายชิ้น — เคยอ่านแค่ชิ้นแรก ลูกค้าเห็นแค่ "การเปิดร้าน e" */
+    public function test_answer_sent_in_several_parts_reaches_the_customer_whole(): void
+    {
+        $answer = $this->geminiOk('');
+        $answer['candidates'][0]['content']['parts'] = [
+            ['text' => 'ผู้ใช้ถามเรื่องเปิดร้าน', 'thought' => true],
+            ['text' => 'การเปิดร้าน e'],
+            ['text' => '-commerce ให้ไปที่หน้าเปิดร้านค่ะ', 'thoughtSignature' => 'abc'],
+            ['text' => '', 'thoughtSignature' => 'def'],
+        ];
+        Http::fake(['generativelanguage.googleapis.com/*' => Http::response($answer)]);
+
+        $result = $this->chatWith('gemini-3.5-flash-lite', ['max_tokens' => 700, 'short_thinking' => true]);
+
+        $this->assertSame('การเปิดร้าน e-commerce ให้ไปที่หน้าเปิดร้านค่ะ', $result['response']);
+    }
+
+    /** แชทดูดวงใช้ฟังก์ชันเดียวกัน ไม่ได้ขอ short_thinking → คำขอต้องเหมือนเดิมทุกอย่าง */
+    public function test_other_callers_send_the_same_request_as_before(): void
+    {
+        Http::fake(['generativelanguage.googleapis.com/*' => Http::response($this->geminiOk('ได้ค่ะ'))]);
+        $this->chatWith('gemini-3.8-flash', ['max_tokens' => 700]);
+
+        Http::assertSent(fn (Request $r) => $r['generationConfig']['maxOutputTokens'] === 700
+            && ! isset($r['generationConfig']['thinkingConfig']));
+    }
+
+    /** @param  array<string,mixed>  $config */
+    private function chatWith(string $model, array $config): array
+    {
+        return (new FortuneAIService($this->settings()))->chatWithCustomSystemPrompt(
+            systemMessage: 'คุณคือน้อง Eve',
+            userMessage: 'อยากเปิดร้าน e-commerce ต้องทำยังไง',
+            config: $config,
+            providerOverride: 'gemini',
+            modelOverride: $model,
+            apiKeyOverride: 'admin-secret',
+        );
+    }
 }

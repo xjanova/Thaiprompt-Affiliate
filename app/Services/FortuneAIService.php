@@ -335,6 +335,9 @@ class FortuneAIService
      */
     protected const GEMINI_PRO_TIMEOUT = 60;
 
+    /** เพดานที่เผื่อให้ส่วนที่ Gemini 3+ ใช้คิดก่อนตอบ เมื่อผู้เรียกส่ง short_thinking */
+    protected const GEMINI_THINKING_ROOM = 2048;
+
     /**
      * 🐢 OpenAI Responses API (GPT-5+, o-series) — reasoning models
      * ตอบช้ามาก (30-120s) เพราะใช้ reasoning ก่อน gen output
@@ -5137,6 +5140,11 @@ PROMPT;
         ];
         if (str_contains($model, '2.5')) {
             $genConfigChat2['thinkingConfig'] = ['thinkingBudget' => 0];
+        } elseif (! empty($config['short_thinking']) && preg_match('/gemini-[3-9]/', $model) === 1) {
+            // ✂️ (2026-12-27) Gemini 3+ ปิด thinking ไม่ได้ และส่วนที่คิดนับรวมใน maxOutputTokens → คำตอบขาดกลางประโยค
+            //    คิดให้น้อยที่สุดที่รุ่นนั้นรับ (3.8-flash ส่ง minimal แล้ว error) + เผื่อเพดานให้ส่วนที่คิด (จ่ายเท่าที่ใช้จริง)
+            $genConfigChat2['thinkingConfig'] = ['thinkingLevel' => str_contains($model, 'flash-lite') ? 'minimal' : 'low'];
+            $genConfigChat2['maxOutputTokens'] += self::GEMINI_THINKING_ROOM;
         }
 
         // ⏱️ $config['timeout'] — ผู้เรียกที่รอนานไม่ได้ (เช่น FortuneFarewellJudge) ตั้งเพดานเองได้
@@ -5155,10 +5163,20 @@ PROMPT;
         }
 
         $data = $response->json();
-        $text = $data['candidates'][0]['content']['parts'][0]['text'] ?? '';
+        $text = self::geminiAnswerText($data);
 
         if (empty($text)) {
             throw new Exception('Gemini Chat: ไม่ได้รับคำตอบ (empty response)');
+        }
+
+        $finishReason = $data['candidates'][0]['finishReason'] ?? null;
+        if ($finishReason === 'MAX_TOKENS') {
+            Log::warning('Gemini Chat: คำตอบชนเพดานความยาว อาจขาดกลางประโยค', [
+                'model' => $model,
+                'max_output_tokens' => $genConfigChat2['maxOutputTokens'],
+                'thinking_tokens' => $data['usageMetadata']['thoughtsTokenCount'] ?? 0,
+                'answer_tokens' => $data['usageMetadata']['candidatesTokenCount'] ?? 0,
+            ]);
         }
 
         return [
@@ -5166,7 +5184,28 @@ PROMPT;
             'tokens_used' => $data['usageMetadata']['totalTokenCount'] ?? 0,
             'provider' => 'gemini',
             'model' => $model,
+            'finish_reason' => $finishReason,
         ];
+    }
+
+    /**
+     * ข้อความคำตอบทั้งหมดของ Gemini (ต่อทุกชิ้นเข้าด้วยกัน)
+     *
+     * Gemini แบ่งคำตอบเป็นหลาย parts ได้ อ่านแค่ชิ้นแรก = คำตอบขาดกลางคำ
+     * (เจอจริง 2026-12-27: Eve ตอบแค่ "ไป" และ "การเปิดร้าน e") · ชิ้นที่เป็นความคิดของโมเดล (thought) ไม่ใช่คำตอบ
+     *
+     * @param  array<string, mixed>  $data  JSON จาก generateContent
+     */
+    protected static function geminiAnswerText(array $data): string
+    {
+        $text = '';
+        foreach ((array) ($data['candidates'][0]['content']['parts'] ?? []) as $part) {
+            if (is_array($part) && empty($part['thought'])) {
+                $text .= (string) ($part['text'] ?? '');
+            }
+        }
+
+        return $text;
     }
 
     /**
