@@ -19,6 +19,7 @@ use App\Services\Eve\EveMemberBrain;
 use App\Services\Eve\EvePageContext;
 use App\Services\Eve\EvePhotoReader;
 use App\Services\Eve\EveProductHelper;
+use App\Services\Eve\EveReplyButtons;
 use App\Services\Eve\EveSlipCheck;
 use App\Services\Eve\EveStepGuide;
 use App\Services\Eve\EveTicketHandoff;
@@ -166,7 +167,8 @@ class EveAssistantController extends Controller
         EveZoneGuide $zoneGuide,
         EveProductHelper $productHelper,
         EveStepGuide $stepGuide,
-        EveAppMode $app
+        EveAppMode $app,
+        EveReplyButtons $buttons
     ): JsonResponse {
         $data = $request->validate([
             'message' => 'required|string|min:1|max:500',
@@ -316,6 +318,20 @@ class EveAssistantController extends Controller
         if ($inApp && $intent !== null) {
             $systemPrompt .= "\n\n".$app->rules();
         }
+        // 🔘 คิดปุ่มไว้ก่อนตอบ แล้วบอกโมเดลว่าจะมีปุ่มอะไรจริง → ไม่ชวนกดปุ่มที่เขาไม่เห็น
+        //    👑 คุยเรื่องนักธุรกิจและยังเป็นผู้บริโภค → มีปุ่มให้ Eve อัปเกรดให้เลย
+        $offer = $inApp ? null : $businessUpgrade->offer($actor, $data['message']);
+        if ($intent !== null) {
+            $planned = $pages->topicActions(
+                $actor,
+                $menus,
+                $routeName,
+                $intent->is(EveIntent::SUPPORT) || $handoff->asked($data['message']),
+                $lesson !== null ? $classroom->action($lesson) : null,
+                offer: $offer
+            );
+            $systemPrompt .= "\n\n".$buttons->describe($inApp ? $app->actions($planned) : $planned, $menus);
+        }
         $userMessage = $this->buildUserMessage($history, $data['message'], $memorySummary, $intent);
 
         // แอดมินต้องการรายงาน/สรุปที่ยาวกว่าลูกค้า (ลูกค้า 320 / แอดมิน 1200)
@@ -420,10 +436,10 @@ class EveAssistantController extends Controller
                 $intent === null ? [] : $this->relevantTours($intent, $pageTours, $menus, $routeName)
             );
 
-            // 👑 คุยเรื่องนักธุรกิจและยังเป็นผู้บริโภค → มีปุ่มให้ Eve อัปเกรดให้เลย
-            $actions = $pages->actionsFor($actor, $menus, $routeName, $offerTicket, $learn, $unknown && $lesson !== null);
-            if (! $inApp && $offer = $businessUpgrade->offer($actor, $data['message'])) {
-                $actions = array_slice([$offer, ...$actions], 0, EvePageContext::MAX_ACTIONS);
+            $actions = $pages->actionsFor($actor, $menus, $routeName, $offerTicket, $learn, $unknown && $lesson !== null, $offer);
+            // 🔘 โมเดลยังเรียกปุ่มที่ไม่ได้ขึ้นจริง → แก้เป็นทางที่ทำได้ ก่อนส่งและก่อนจำ
+            if ($intent !== null) {
+                $reply = $buttons->reconcile($reply, $inApp ? $app->actions($actions) : $actions, $menus, $actor, $routeName);
             }
 
             // 💾 บันทึกเทิร์นล่าสุดลงความจำของสมาชิก (เก็บเฉพาะข้อความที่ผ่านการล้างแล้ว)
@@ -469,7 +485,7 @@ class EveAssistantController extends Controller
      *
      * รูปไม่ถูกเก็บ · สมาชิกจำเฉพาะข้อความของเทิร์นนี้ · ผู้เยี่ยมชมจำคำตอบไว้ใน session สั้นๆ เพื่อถามต่อได้
      */
-    public function photo(Request $request, EvePhotoReader $reader, EveCustomerPrompt $customerPrompt, EveKnowledge $knowledge, EvePageContext $pages, EveSlipCheck $slips, EveAppMode $app): JsonResponse
+    public function photo(Request $request, EvePhotoReader $reader, EveCustomerPrompt $customerPrompt, EveKnowledge $knowledge, EvePageContext $pages, EveSlipCheck $slips, EveAppMode $app, EveReplyButtons $buttons): JsonResponse
     {
         if (! EveConfig::get('photo_chat_enabled')) {
             return $this->politeFailure('ตอนนี้ปิดการส่งรูปไว้ค่ะ พิมพ์บอก Eve ได้เลยนะคะ');
@@ -510,6 +526,7 @@ class EveAssistantController extends Controller
             $caption !== '' ? $knowledge->buildBlockFor($caption) : '',
             $pages->describe($routeName),
             EveAppMode::on($request) ? $app->rules() : '',
+            $buttons->describe([]),   // คำตอบเรื่องรูปไม่มีปุ่มใต้ข้อความ
         ]));
 
         try {
@@ -528,7 +545,7 @@ class EveAssistantController extends Controller
             $search = null;
             if ($slipQr === null && $slipSeen === null) {
                 [$reply, $products, $mood, $search] = $this->runProductSearch($reply, $caption, $user?->id, $history, false);
-                $reply = $this->scrubInternalArtifacts($reply) ?: 'ได้เลยค่ะ';
+                $reply = $buttons->reconcile($this->scrubInternalArtifacts($reply) ?: 'ได้เลยค่ะ', [], [], $actor, $routeName);
             } elseif ($user === null) {
                 $reply = 'ได้รับสลิปแล้วค่ะ เข้าสู่ระบบก่อนนะคะ Eve จะได้ตรวจว่าเงินเข้าไหมและเทียบกับบิลของคุณให้ แล้วส่งสลิปมาใหม่อีกครั้งได้เลย';
                 $mood = 'calm';
@@ -1440,7 +1457,7 @@ class EveAssistantController extends Controller
 
             if (empty($products) && $intent?->food) {
                 // 🍜 ของกินไม่ได้ขายในคลังสินค้าออนไลน์อยู่แล้ว → พาไปตลาดไทยพร้อม ไม่ใช่จดให้ทีมงานไปหามาขาย
-                $reply = trim($reply."\n\nของกินและของสดดูได้ที่ตลาดไทยพร้อมค่ะ กดปุ่มด้านล่างเพื่อเลือกร้านใกล้บ้านได้เลย");
+                $reply = trim($reply."\n\nของกินและของสดดูได้ที่ตลาดไทยพร้อมค่ะ เลือกร้านใกล้บ้านได้เลย");
                 $search = null;
             } elseif (empty($products)) {
                 $this->recordWish($query, $budget, $userId);
