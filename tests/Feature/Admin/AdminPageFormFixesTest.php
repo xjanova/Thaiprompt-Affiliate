@@ -66,12 +66,13 @@ class AdminPageFormFixesTest extends TestCase
         $user = $this->role('user');
         $admin = $this->role('admin');
 
-        $this->actingAs($this->super)->post(route('admin.users.store'), [
+        $created = $this->actingAs($this->super)->post(route('admin.users.store'), [
             'name' => 'สมาชิกใหม่', 'email' => 'new-member@mailbox-check.co', 'role_id' => $user->id,
             'password' => 'Str0ng!Pass99', 'password_confirmation' => 'Str0ng!Pass99',
-        ])->assertSessionHasNoErrors()->assertRedirect(route('admin.users.index'));
+        ])->assertSessionHasNoErrors();
 
         $member = User::where('email', 'new-member@mailbox-check.co')->firstOrFail();
+        $created->assertRedirect(route('admin.users.show', $member));
         $this->assertSame([$user->id, 'user'], [(int) $member->role_id, $member->role]);
 
         $this->put(route('admin.users.update', $member), ['name' => 'ชื่อแก้แล้ว', 'email' => $member->email, 'role_id' => $admin->id])

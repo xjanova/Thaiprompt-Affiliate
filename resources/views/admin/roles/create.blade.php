@@ -9,6 +9,7 @@
     <form action="{{ route('admin.roles.store') }}" method="POST" class="space-y-4" data-once>
         @csrf
         @include('admin.roles._form', ['role' => null])
+        @include('admin.roles._scope-note', ['role' => null])
         @include('admin.roles._permission-picker', ['selected' => old('permissions', [])])
                 <x-royal.savebar label="บันทึก" :cancel="route('admin.roles.index')" />
     </form>

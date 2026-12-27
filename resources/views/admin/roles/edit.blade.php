@@ -17,6 +17,7 @@
         @csrf
         @method('PUT')
         @include('admin.roles._form')
+        @include('admin.roles._scope-note')
         @include('admin.roles._permission-picker', ['selected' => old('permissions', $rolePermissions)])
                 <x-royal.savebar label="บันทึกการแก้ไข" :cancel="route('admin.roles.index')" />
     </form>

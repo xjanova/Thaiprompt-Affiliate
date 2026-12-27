@@ -947,11 +947,16 @@ class User extends Authenticatable
             'view_all_crypto_wallets',
             'manage_crypto_settings',
             'manage_crypto_currencies',
+            // สิทธิ์ที่โค้ดตรวจจริงแต่เดิมไม่มีให้ติ๊ก (ดู App\Support\AdminPermissionCatalog)
+            'manage_payment_gateways',
+            'manage_ai_bots',
+            'manage_ai_providers',
+            'manage_api_keys',
         ];
     }
 
     /**
-     * Get all permissions for this user (from role)
+     * สิทธิ์ทั้งหมดของผู้ใช้ = จากบทบาท (role_id) รวมกับที่ให้รายคน — แหล่งเดียวกับ hasPermission()
      */
     public function getAllPermissions(): array
     {
@@ -959,12 +964,10 @@ class User extends Authenticatable
             return static::availablePermissions();
         }
 
-        if ($this->roleModel) {
-            return $this->roleModel->getPermissionNames();
-        }
-
-        // Fallback to old permissions array
-        return $this->permissions ?? [];
+        return array_values(array_unique(array_merge(
+            $this->roleModel?->getPermissionNames() ?? [],
+            $this->permissions ?? []
+        )));
     }
 
     /**
@@ -982,7 +985,12 @@ class User extends Authenticatable
             'seller' => 'ผู้ขาย',
             'admin' => 'ผู้ดูแลระบบ',
             'super_admin' => 'ผู้ดูแลระบบสูงสุด',
-            default => $this->role,
+            'affiliate' => 'นักขาย (บทบาทเดิม)',
+            'provider' => 'ผู้ให้บริการ (บทบาทเดิม)',
+            'manager' => 'ผู้จัดการ (บทบาทเดิม)',
+            'instructor' => 'ผู้สอน (บทบาทเดิม)',
+            'moderator' => 'ผู้ดูแล',
+            default => (string) $this->role,
         };
     }
 
