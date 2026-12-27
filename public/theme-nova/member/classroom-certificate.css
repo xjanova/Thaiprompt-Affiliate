@@ -33,15 +33,15 @@ body.crt-body {
 .crt-sheet--partner { --crt-ac: #55259a; }
 .crt-sheet p, .crt-sheet h1 { margin: 0; }
 .crt-bg { position: absolute; inset: 0; width: 100%; height: 100%; }
-.crt-head { position: absolute; inset: 7.2cqw 14cqw auto; }
-.crt-logo { display: block; height: 4.9cqw; width: auto; margin: 0 auto; }
-.crt-title { font-size: 4.3cqw; font-weight: 700; line-height: 1.45; color: #0b1b3f; letter-spacing: .02em; }
+.crt-head { position: absolute; inset: 8.9cqw 14cqw auto; }
+.crt-logo { display: block; height: 4.5cqw; width: auto; margin: 0 auto; }
+.crt-title { font-size: 4.2cqw; font-weight: 700; line-height: 1.38; color: #0b1b3f; letter-spacing: .02em; }
 .crt-en { font-family: 'Cinzel', serif; font-weight: 600; font-size: 1.25cqw; line-height: 1.2; letter-spacing: .36em; text-indent: .36em; text-transform: uppercase; color: #8f6a1c; }
-.crt-mid { position: absolute; inset: 20.4cqw 13cqw 20.6cqw; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .3cqw; }
+.crt-mid { position: absolute; inset: 21.4cqw 13cqw 20cqw; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .3cqw; }
 .crt-sub { font-size: 1.55cqw; line-height: 1.5; color: #3c4560; }
 /* ช่องชื่อสูงพอให้วรรณยุกต์ซ้อนและสระล่างไม่โดนตัด ห้ามใส่ overflow:hidden */
 .crt-name {
-    width: 100%; font-family: 'Charm', 'Trirong', serif; font-weight: 700; font-size: 5cqw; line-height: 1.55; padding-top: 1.1cqw; white-space: nowrap; color: var(--crt-ac);
+    width: 100%; font-family: 'Charm', 'Trirong', serif; font-weight: 700; font-size: 4.8cqw; line-height: 1.55; padding-top: 1.3cqw; white-space: nowrap; color: var(--crt-ac);
     border-bottom: .16cqw solid transparent; border-image: linear-gradient(90deg, transparent 8%, #b8902f 28%, #e6c66e 50%, #b8902f 72%, transparent 92%) 1; margin-bottom: .6cqw !important;
 }
 .crt-name--sm { font-size: 4.2cqw; }
