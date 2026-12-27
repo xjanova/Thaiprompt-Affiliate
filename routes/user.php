@@ -480,6 +480,12 @@ Route::prefix('ranks')->name('ranks.')->group(function () {
     Route::get('/id-card/photo', [\App\Http\Controllers\User\IdCardController::class, 'memberPhoto'])->name('id-card.photo');
 });
 
+// 🏆 ทำเนียบคนเก่ง — 50 อันดับแรกของแต่ละด้าน
+Route::prefix('hall-of-fame')->name('hall-of-fame.')->group(function () {
+    Route::get('/', [\App\Http\Controllers\User\HallOfFameController::class, 'index'])->name('index');
+    Route::get('/{board}', [\App\Http\Controllers\User\HallOfFameController::class, 'show'])->name('show');
+});
+
 // Email Preferences
 Route::prefix('email')->name('email.')->group(function () {
     Route::get('/preferences', [EmailPreferenceController::class, 'index'])->name('preferences');
