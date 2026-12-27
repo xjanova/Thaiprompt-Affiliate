@@ -111,7 +111,7 @@ export interface BlockInput {
 // แปลงข้อมูล
 // =====================================================
 
-const ROLES: PartyRole[] = ['buyer', 'store', 'rider'];
+const ROLES: PartyRole[] = ['buyer', 'store', 'rider', 'provider'];
 const STATUSES: ReportStatus[] = ['open', 'upheld', 'dismissed', 'voided'];
 
 const str = (value: unknown, fallback = ''): string => (typeof value === 'string' && value.length > 0 ? value : fallback);
@@ -119,7 +119,7 @@ const bool = (value: unknown): boolean => value === true || value === 1 || value
 const role = (value: unknown): PartyRole => (ROLES.includes(value as PartyRole) ? (value as PartyRole) : 'buyer');
 const status = (value: unknown): ReportStatus => (STATUSES.includes(value as ReportStatus) ? (value as ReportStatus) : 'open');
 
-export const ROLE_LABELS: Record<PartyRole, string> = { buyer: 'ผู้ซื้อ', store: 'ร้านค้า', rider: 'ไรเดอร์' };
+export const ROLE_LABELS: Record<PartyRole, string> = { buyer: 'ผู้ซื้อ', store: 'ร้านค้า', rider: 'ไรเดอร์', provider: 'ผู้ให้บริการ' };
 
 export const normalizeReputation = (raw: any): Reputation => {
   const byCategory: Record<string, number> = {};
