@@ -214,6 +214,49 @@ class ClassroomCurriculumSeeder extends Seeder
     }
 
     /**
+     * เพิ่มข้อคำถามใหม่เข้าแบบฝึกหัด/ข้อสอบของหลักสูตรที่ลงเว็บไปแล้ว — มีคำถามนั้นแล้ว = ข้าม จึงรันซ้ำได้
+     *
+     * แบบฝึกหัดที่แอดมินลบหรือเปลี่ยนชื่อไปแล้ว = ไม่เพิ่ม
+     *
+     * @param  array<int, string>  $texts  ข้อความคำถามตามไฟล์เนื้อหา
+     */
+    public static function addMissingQuestions(string $seedKey, array $texts): int
+    {
+        $course = ClassroomCourse::query()->where('seed_key', $seedKey)->first();
+        $data = collect(self::curricula())->firstWhere('seed_key', $seedKey);
+        if ($course === null || $data === null) {
+            return 0;
+        }
+
+        return DB::transaction(function () use ($course, $data, $texts): int {
+            $added = 0;
+            $add = function (?ClassroomLesson $lesson, array $rows) use ($course, $texts, &$added): void {
+                foreach ($rows as $row) {
+                    if (! in_array($row[0], $texts, true)
+                        || ClassroomQuestion::query()->where('course_id', $course->id)->where('question', $row[0])->exists()) {
+                        continue;
+                    }
+                    self::addQuestion($course, $lesson, $row);
+                    $added++;
+                }
+            };
+
+            foreach ($data['modules'] as $moduleData) {
+                foreach ($moduleData['lessons'] as $lessonData) {
+                    $lesson = empty($lessonData['questions']) ? null : $course->lessons()
+                        ->where('type', ClassroomLesson::TYPE_EXERCISE)->where('title', $lessonData['title'])->first();
+                    if ($lesson !== null) {
+                        $add($lesson, $lessonData['questions']);
+                    }
+                }
+            }
+            $add(null, $data['exam'] ?? []);
+
+            return $added;
+        });
+    }
+
+    /**
      * กระจายตำแหน่งคำตอบที่ถูก (ไฟล์เนื้อหาเขียนคำตอบไว้ข้อแรกให้อ่านตรวจง่าย)
      *
      * ข้อสอบท้ายคอร์สสลับตัวเลือกตอนเปิดชุดอยู่แล้ว แต่แบบฝึกหัดแสดงตามลำดับที่เก็บ ไม่กระจาย = กดข้อแรกก็ถูกเกือบทุกข้อ
