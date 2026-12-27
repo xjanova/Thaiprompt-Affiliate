@@ -341,6 +341,7 @@ class TradeCallFlowTest extends MoneyTestCase
     public function test_app_form_endpoint_and_multipart_free_json_call(): void
     {
         $category = $this->category('hair-salon');
+        $this->category('roadside-assist');
         Sanctum::actingAs($this->buyer);
 
         // แอปค้นด้วยอาการได้: รายการหมวดมีคำค้นและกลุ่มมาด้วย
@@ -357,6 +358,21 @@ class TradeCallFlowTest extends MoneyTestCase
             ->assertCreated()
             ->assertJsonPath('data.job.trade', 'hair-salon')
             ->assertJsonPath('data.job.fee', 30);
+    }
+
+    public function test_migration_adds_new_trades_once_and_leaves_existing_names_alone(): void
+    {
+        ServiceCategory::withTrashed()->whereIn('slug', ['roadside-assist', 'locksmith'])->forceDelete();
+        // แอดมินเคยสร้างหมวดกุญแจไว้เองด้วย slug อื่น
+        $own = ServiceCategory::create(['slug' => 'my-keys', 'name' => 'ช่างกุญแจ', 'is_active' => true]);
+
+        $migration = require database_path('migrations/2026_12_28_100000_add_call_fee_intake_to_service_bookings.php');
+        $migration->up();
+        $migration->up();
+
+        $this->assertSame(1, ServiceCategory::where('slug', 'roadside-assist')->where('is_active', true)->count());
+        $this->assertSame(0, ServiceCategory::where('slug', 'locksmith')->count());
+        $this->assertTrue($own->fresh()->is_active);
     }
 
     public function test_admin_booking_page_shows_what_the_customer_asked_for(): void
