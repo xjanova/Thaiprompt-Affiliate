@@ -402,6 +402,7 @@ return [
         'repository_id' => '1226199914',
         'audience' => 'thaiprompt-admin-app-release',
         'workflows' => ['release.yml', 'publish-website.yml'],
+        'file_host' => 'release-assets.githubusercontent.com', // ที่ GitHub เก็บไฟล์ของ Release
     ],
 
 ];

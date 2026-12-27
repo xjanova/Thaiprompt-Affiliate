@@ -73,7 +73,7 @@ Route::prefix('auth')->name('api.admin.auth.')->group(function () {
 // 📲 รับแอปแอดมินรุ่นใหม่จาก GitHub Actions — ยืนยันตัวด้วยใบรับรอง OIDC ของ GitHub (ไม่ใช่ token แอดมิน)
 // ────────────────────────────────────────────────────────────
 Route::prefix('app/releases/{build}')->where(['build' => '[1-9][0-9]{0,5}'])->middleware('throttle:30,1,admin-app-release')->name('api.admin.app.releases.')->group(function () {
-    Route::put('/files/{abi}', [AppReleaseController::class, 'upload'])->whereIn('abi', AdminAppReleaseStore::ABIS)->name('upload');
+    Route::post('/files/{abi}', [AppReleaseController::class, 'fetch'])->whereIn('abi', AdminAppReleaseStore::ABIS)->name('fetch');
     Route::post('/publish', [AppReleaseController::class, 'publish'])->name('publish');
 });
 

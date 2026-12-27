@@ -4,6 +4,7 @@ namespace App\Services\AdminApp\Release;
 
 use App\Services\AppDownloadService;
 use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use RuntimeException;
@@ -18,6 +19,9 @@ use ZipArchive;
  * release.json เขียนเป็นอย่างสุดท้ายแบบ temp + rename → รุ่นที่ยังมาไม่ครบไม่มีใครเห็น
  *
  * ขั้นส่งไฟล์: stage() ทีละสถาปัตยกรรม (พักใน disk local) → publish() เมื่อครบ
+ *
+ * เว็บไปดึงไฟล์จาก GitHub เอง ไม่รับไฟล์ที่ส่งเข้ามา: เครื่องของ GitHub อยู่ต่างประเทศ ส่งผ่าน Cloudflare เข้ามา
+ * ได้แค่ ~120 KB/วินาที แล้วสายหลุดก่อนครบ (0.5.1 เมื่อ 2026-12-27) · ดึงเองได้ > 5 MB/วินาที
  */
 class AdminAppReleaseStore
 {
@@ -27,7 +31,7 @@ class AdminAppReleaseStore
 
     private const MANIFEST = 'release.json';
 
-    /** ไม่มี universal: ใหญ่เกินที่เว็บรับ และ versionCode ต่ำกว่าไฟล์แยก จึงลงทับไม่ได้อยู่แล้ว */
+    /** ไม่มี universal: versionCode ต่ำกว่าไฟล์แยก จึงลงทับไม่ได้อยู่แล้ว */
     public const ABIS = ['arm64-v8a', 'armeabi-v7a', 'x86_64'];
 
     /** ต้องมีเสมอ — มือถือแอดมินทุกเครื่องใช้ตัวนี้ */
@@ -35,8 +39,10 @@ class AdminAppReleaseStore
 
     private const MIN_BYTES = 1_000_000;
 
-    /** ต่ำกว่า post_max_size ของเว็บจริง (64M) */
-    public const MAX_BYTES = 62_000_000;
+    private const MAX_BYTES = 120_000_000;
+
+    /** ลองได้ 2 รอบ — รวมแล้วต้องจบก่อน Cloudflare ตัดที่ 100 วินาที */
+    private const DOWNLOAD_SECONDS = 40;
 
     /**
      * รุ่นล่าสุดที่เปิดให้โหลด (null = ยังไม่เคยส่งรุ่นไหนขึ้นมา)
@@ -61,21 +67,22 @@ class AdminAppReleaseStore
     }
 
     /**
-     * พักไฟล์ของสถาปัตยกรรมหนึ่งไว้ก่อน (ยังไม่มีใครเห็น) — ส่งซ้ำได้ ทับของเดิม
+     * ดึงไฟล์ของสถาปัตยกรรมหนึ่งจาก GitHub มาพักไว้ก่อน (ยังไม่มีใครเห็น) — สั่งซ้ำได้ ทับของเดิม
      *
-     * @param  resource  $body
+     * @param  string  $url  ลิงก์ชั่วคราวของไฟล์ใน GitHub Release (มีลายเซ็นในตัว — ห้ามเขียนลง log)
      *
-     * @throws RuntimeException ไฟล์ไม่ครบ ไม่ใช่ APK หรือเป็นของสถาปัตยกรรมอื่น
+     * @throws RuntimeException ดึงไม่ได้ ไฟล์ไม่ครบ ไม่ใช่ APK หรือเป็นของสถาปัตยกรรมอื่น
      */
-    public function stage(int $build, string $abi, $body, string $sha256): int
+    public function stage(int $build, string $abi, string $url, string $sha256): int
     {
         $this->refuseOlder($build);
+        $this->assertGithubFile($url);
         $dir = $this->stagingDir($build);
         File::ensureDirectoryExists($dir);
         $tmp = $dir.'/'.$abi.'.'.Str::lower(Str::random(8)).'.part';
 
         try {
-            $size = $this->receive($body, $tmp, $sha256);
+            $size = $this->download($url, $tmp, $sha256);
             $this->assertApk($tmp, $abi);
             if (! @rename($tmp, $dir.'/'.$abi.'.apk')) {
                 throw new RuntimeException('เก็บไฟล์ไม่สำเร็จ');
@@ -187,34 +194,39 @@ class AdminAppReleaseStore
         }
     }
 
-    /** @param resource $body */
-    private function receive($body, string $path, string $sha256): int
+    /** โหลดได้จากที่เก็บไฟล์ Release ของ GitHub ที่เดียว — กันถูกใช้ให้ยิงเข้าเครือข่ายภายใน */
+    private function assertGithubFile(string $url): void
     {
-        $out = @fopen($path, 'wb');
-        if (! is_resource($body) || $out === false) {
-            throw new RuntimeException('รับไฟล์ไม่สำเร็จ');
+        $host = preg_quote((string) config('services.admin_app_release.file_host'), '#');
+        if (! preg_match('#^https://'.$host.'/[\x21-\x7e]+$#D', $url)) {
+            throw new RuntimeException('ลิงก์ไฟล์ต้องมาจาก GitHub Release เท่านั้น');
         }
-        $hash = hash_init('sha256');
-        $size = 0;
+    }
+
+    private function download(string $url, string $path, string $sha256): int
+    {
         try {
-            while (! feof($body)) {
-                $chunk = (string) fread($body, 1 << 20);
-                $size += strlen($chunk);
-                if ($size > self::MAX_BYTES) {
-                    throw new RuntimeException('ไฟล์ใหญ่เกินที่เว็บรับได้');
-                }
-                hash_update($hash, $chunk);
-                if (fwrite($out, $chunk) !== strlen($chunk)) {
-                    throw new RuntimeException('เขียนไฟล์ไม่สำเร็จ (พื้นที่ดิสก์)');
-                }
-            }
-        } finally {
-            fclose($out);
+            $res = Http::withoutRedirecting()->connectTimeout(10)->timeout(self::DOWNLOAD_SECONDS)->retry(2, 1000, throw: false)
+                ->withOptions(['on_headers' => function ($r) {
+                    if ((int) $r->getHeaderLine('Content-Length') > self::MAX_BYTES) {
+                        throw new RuntimeException('ไฟล์ใหญ่เกินไป');
+                    }
+                }])->sink($path)->get($url);
+        } catch (\Throwable $e) {
+            // ข้อความเต็มมีลิงก์พร้อมลายเซ็น — ส่งต่อแค่ชนิดกับเลขข้อผิดพลาด
+            preg_match('/cURL error \d+/', $e->getMessage(), $m);
+            throw new RuntimeException('โหลดไฟล์จาก GitHub ไม่สำเร็จ ('.($m[0] ?? class_basename($e)).')');
         }
-        if ($size < self::MIN_BYTES) {
-            throw new RuntimeException("ไฟล์เล็กผิดปกติ ($size ไบต์)");
+        if (! $res->successful()) {
+            throw new RuntimeException('GitHub ไม่ให้ไฟล์ (HTTP '.$res->status().')');
         }
-        if (! hash_equals(strtolower($sha256), hash_final($hash))) {
+
+        clearstatcache(true, $path);
+        $size = (int) @filesize($path);
+        if ($size < self::MIN_BYTES || $size > self::MAX_BYTES) {
+            throw new RuntimeException("ขนาดไฟล์ผิดปกติ ($size ไบต์)");
+        }
+        if (! hash_equals(strtolower($sha256), (string) hash_file('sha256', $path))) {
             throw new RuntimeException('ไฟล์มาไม่ครบ (hash ไม่ตรง)');
         }
 
