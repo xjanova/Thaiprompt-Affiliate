@@ -45,7 +45,7 @@ use Illuminate\Support\Str;
  */
 class FreshMarketListing extends Model
 {
-    use SoftDeletes;
+    use Concerns\HeldByPhotoReview, SoftDeletes;
 
     protected $table = 'fresh_market_listings';
 
@@ -156,6 +156,11 @@ class FreshMarketListing extends Model
                 $listing->is_available = false;
             }
         });
+    }
+
+    public function sellingColumn(): string
+    {
+        return 'is_available';
     }
 
     // ===== Relationships =====

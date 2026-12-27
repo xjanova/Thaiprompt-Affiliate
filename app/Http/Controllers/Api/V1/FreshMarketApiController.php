@@ -990,9 +990,9 @@ class FreshMarketApiController extends Controller
 
         // 🛡️ AI ตรวจรูป/สินค้าผิดกฎหมาย ก่อนเก็บไฟล์
         try {
-            $this->marketService->assertListingContent($seller, 'api', $data, \App\Services\ProductSafety\ProductContentGuard::uploadedFiles($request->file('images')), $optionGroups ?? [], \App\Services\ProductSafety\ProductContentGuard::uploadedFiles($request->file('option_groups')));
+            $photoFlag = $this->marketService->assertListingContent($seller, 'api', $data, \App\Services\ProductSafety\ProductContentGuard::uploadedFiles($request->file('images'))[0] ?? null, $optionGroups ?? [], null, $request->boolean('confirm_photo_review'));
         } catch (FreshMarketException $e) {
-            return $this->error($e->errorCode(), $e->getMessage(), $e->httpStatus());
+            return $this->error($e->errorCode(), $e->getMessage(), $e->httpStatus(), $e->data());
         }
 
         $imageUrls = [];
@@ -1007,17 +1007,18 @@ class FreshMarketApiController extends Controller
         $data['main_image_url'] = $imageUrls[0] ?? null;
         $data['created_via'] = 'api';
 
-        return $this->handle(function () use ($seller, $data, $optionGroups, $request, $imageUrls) {
+        return $this->handle(function () use ($seller, $data, $optionGroups, $request, $imageUrls, $photoFlag) {
             $optionService = app(\App\Services\FreshMarketOptionService::class);
 
             try {
                 // สินค้า + ตัวเลือกบันทึกพร้อมกัน (ตัวเลือกพัง = ไม่มีสินค้าที่ขายได้โดยไม่มีตัวเลือกบังคับ)
-                $listing = \Illuminate\Support\Facades\DB::transaction(function () use ($seller, $data, $optionGroups, $request, $optionService) {
+                $listing = \Illuminate\Support\Facades\DB::transaction(function () use ($seller, $data, $optionGroups, $request, $optionService, $photoFlag) {
                     $listing = $this->marketService->createListing($seller, $data);
 
                     if (is_array($optionGroups) && ! empty($optionGroups)) {
                         $optionService->syncGroups($listing, $optionGroups, $request);
                     }
+                    app(\App\Services\ProductSafety\ProductPhotoReviewService::class)->settle($listing, $photoFlag, (int) auth()->id());
 
                     return $listing;
                 });
@@ -1128,9 +1129,9 @@ class FreshMarketApiController extends Controller
             $optionService = app(\App\Services\FreshMarketOptionService::class);
 
             // 🛡️ AI ตรวจเฉพาะเมื่อชื่อ/รายละเอียด/ตัวเลือก/รูปเปลี่ยน
-            $this->marketService->assertListingContent($seller, 'api', $data, [], $hasGroups ? (array) $optionGroups : null, \App\Services\ProductSafety\ProductContentGuard::uploadedFiles($request->file('option_groups')), $listing);
+            $photoFlag = $this->marketService->assertListingContent($seller, 'api', $data, null, $hasGroups ? (array) $optionGroups : null, $listing, $request->boolean('confirm_photo_review'));
 
-            \Illuminate\Support\Facades\DB::transaction(function () use ($listing, $data, $hasGroups, $optionGroups, $request, $optionService, $expectedStock) {
+            \Illuminate\Support\Facades\DB::transaction(function () use ($listing, $data, $hasGroups, $optionGroups, $request, $optionService, $expectedStock, $photoFlag) {
                 $data = FreshMarketService::guardListingStock($listing, $data, $expectedStock);
                 $listing->update($data);
                 $this->marketService->syncListingPrice($listing);
@@ -1138,6 +1139,7 @@ class FreshMarketApiController extends Controller
                 if ($hasGroups) {
                     $optionService->syncGroups($listing, is_array($optionGroups) ? $optionGroups : [], $request);
                 }
+                app(\App\Services\ProductSafety\ProductPhotoReviewService::class)->settle($listing, $photoFlag, (int) auth()->id());
             });
 
             $fresh = $listing->fresh(['optionGroups.options']);
@@ -1146,8 +1148,10 @@ class FreshMarketApiController extends Controller
                 'status' => $fresh->status,
                 'is_available' => (bool) $fresh->is_available,
                 'option_groups' => $optionService->groupsForApi($fresh, true),
+                'photo_review_status' => $fresh->photoReviewStatus(),
+                'photo_review_message' => $fresh->photoReviewMessage(),
                 'updated_at' => $fresh->updated_at?->toIso8601String(),
-            ]), 'อัพเดทสินค้าสำเร็จ');
+            ]), 'อัพเดทสินค้าสำเร็จ'.($fresh->photoHeld() ? ' · '.$fresh->photoReviewMessage() : ''));
         });
     }
 

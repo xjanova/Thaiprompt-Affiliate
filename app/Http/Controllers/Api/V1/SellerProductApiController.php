@@ -4,9 +4,11 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Exceptions\ShopException;
 use App\Http\Controllers\Api\V1\Concerns\SellerAppResponses;
+use App\Http\Controllers\Concerns\ChecksProductPhoto;
 use App\Http\Controllers\Controller;
 use App\Models\Product;
 use App\Models\User;
+use App\Services\ProductSafety\ProductPhotoReviewService;
 use App\Services\Seller\ProductLimitGuard;
 use App\Services\Seller\ProductVariantService;
 use App\Services\Seller\SellerPanelGate;
@@ -16,6 +18,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
 
@@ -35,6 +38,7 @@ use Illuminate\Validation\ValidationException;
  * POST   /seller/products/{id}/active        เปิด/ปิดการขาย {is_active}
  * POST   /seller/products/{id}/stock         ปรับสต็อก {stock_quantity}
  * DELETE /seller/products/{id}               ลบ (soft delete)
+ * 📷 รูปหลักไม่ผ่าน AI = 422 + data.can_confirm → ส่งซ้ำพร้อม confirm_photo_review=1 เพื่อใช้รูปนี้และรอแอดมินอนุมัติ
  * POST   /seller/products/{id}/images        เพิ่มรูป (multipart images[])
  * DELETE /seller/products/{id}/images/{img}  ลบรูป (0 = รูปหลัก)
  * POST   /seller/products/{id}/images/main   ตั้งรูปหลัก {image_id}
@@ -42,7 +46,7 @@ use Illuminate\Validation\ValidationException;
  */
 class SellerProductApiController extends Controller
 {
-    use SellerAppResponses;
+    use ChecksProductPhoto, SellerAppResponses;
 
     /** เวลาที่จำผลการสร้างสินค้าต่อ Idempotency-Key (กันสร้างซ้ำตอนเน็ตหลุดแล้วกดใหม่) */
     private const IDEMPOTENCY_TTL_HOURS = 24;
@@ -54,6 +58,7 @@ class SellerProductApiController extends Controller
         private readonly SellerPanelGate $gate,
         private readonly SellerProductService $products,
         private readonly ProductLimitGuard $productLimit,
+        private readonly ProductPhotoReviewService $photoReviews,
     ) {}
 
     public function index(Request $request): JsonResponse
@@ -205,11 +210,17 @@ class SellerProductApiController extends Controller
             ));
 
             // 🛡️ AI ตรวจรูป/สินค้าผิดกฎหมาย ก่อนบันทึก
-            if ($rejected = $this->products->contentDenied((int) $user->id, 'app', $data, [$main instanceof UploadedFile ? $main : null, ...$gallery], null, $variants)) {
-                return $this->fail($rejected['code'], $rejected['message'], $rejected['status']);
+            $flag = $this->products->contentDenied((int) $user->id, 'app', $data, SellerProductService::incomingMain($main, $gallery), null, $variants);
+            if ($blocked = $this->photoBlocked($request, $flag)) {
+                return $blocked;
             }
 
-            $product = $this->products->create($user, $data, $main instanceof UploadedFile ? $main : null, $gallery, $variants);
+            $product = DB::transaction(function () use ($user, $data, $main, $gallery, $variants, $flag) {
+                $product = $this->products->create($user, $data, $main instanceof UploadedFile ? $main : null, $gallery, $variants);
+                $this->photoReviews->settle($product, $flag, (int) $user->id);
+
+                return $product;
+            });
 
             if ($cacheKey) {
                 Cache::put($cacheKey, (int) $product->id, now()->addHours(self::IDEMPOTENCY_TTL_HOURS));
@@ -217,7 +228,7 @@ class SellerProductApiController extends Controller
 
             $fresh = $this->products->findOwned($user, (int) $product->id) ?? $product;
 
-            return $this->ok($this->products->present($fresh, true), 'เพิ่มสินค้าเรียบร้อยแล้ว', 201);
+            return $this->ok($this->products->present($fresh, true), $this->savedMessage($fresh, 'เพิ่มสินค้าเรียบร้อยแล้ว'), 201);
         } catch (ValidationException $e) {
             return $this->variantFailure($e);
         } catch (\Throwable $e) {
@@ -255,12 +266,16 @@ class SellerProductApiController extends Controller
         }
 
         // 🛡️ AI ตรวจเฉพาะเมื่อชื่อ/รายละเอียด/ตัวเลือกเปลี่ยน
-        if ($rejected = $this->products->contentDenied((int) $user->id, 'app', $data, [], $product, $variants)) {
-            return $this->fail($rejected['code'], $rejected['message'], $rejected['status']);
+        $flag = $this->products->contentDenied((int) $user->id, 'app', $data, null, $product, $variants);
+        if ($blocked = $this->photoBlocked($request, $flag)) {
+            return $blocked;
         }
 
         try {
-            $this->products->update($product, $data, $variants);
+            DB::transaction(function () use ($product, $data, $variants, $flag, $user) {
+                $this->products->update($product, $data, $variants);
+                $this->photoReviews->settle($product, $flag, (int) $user->id);
+            });
         } catch (ValidationException $e) {
             return $this->variantFailure($e);
         } catch (ShopException $e) {
@@ -274,7 +289,7 @@ class SellerProductApiController extends Controller
 
         return $this->ok(
             $this->presentFresh($user, $product),
-            $optionsKept ? 'บันทึกสินค้าเรียบร้อยแล้ว ตัวเลือกสินค้าเดิมยังอยู่ครบ' : 'บันทึกสินค้าเรียบร้อยแล้ว'
+            $this->savedMessage($product, $optionsKept ? 'บันทึกสินค้าเรียบร้อยแล้ว ตัวเลือกสินค้าเดิมยังอยู่ครบ' : 'บันทึกสินค้าเรียบร้อยแล้ว')
         );
     }
 
@@ -299,6 +314,10 @@ class SellerProductApiController extends Controller
         $data = $this->validateOrFail($request, ['is_active' => 'required|boolean'], $this->products->messages());
         if ($data instanceof JsonResponse) {
             return $data;
+        }
+
+        if ($data['is_active'] && $product->photoHeld()) {
+            return $this->fail('PHOTO_REVIEW_REQUIRED', (string) $product->photoReviewMessage(), 423);
         }
 
         $this->products->setActive($product, (bool) $data['is_active']);
@@ -368,13 +387,15 @@ class SellerProductApiController extends Controller
 
         $files = array_values(array_filter((array) $request->file('images', []), fn ($f) => $f instanceof UploadedFile));
 
-        // 🛡️ AI ตรวจรูปใหม่เทียบกับสินค้าเดิม
-        if ($rejected = $this->products->contentDenied((int) $user->id, 'app', [], $files, $product)) {
-            return $this->fail($rejected['code'], $rejected['message'], $rejected['status']);
+        // 🛡️ AI ตรวจเฉพาะเมื่อรูปใหม่จะขึ้นเป็นรูปหลัก
+        $newMain = SellerProductService::incomingMain(null, $files, $product);
+        $flag = $newMain ? $this->products->contentDenied((int) $user->id, 'app', [], $newMain, $product) : null;
+        if ($blocked = $this->photoBlocked($request, $flag)) {
+            return $blocked;
         }
 
         try {
-            $result = $this->products->addImages($product, $files);
+            $result = $this->changeMain($product, $flag, $newMain !== null, fn () => $this->products->addImages($product, $files));
         } catch (ValidationException $e) {
             return $this->fail('VALIDATION_ERROR', $e->getMessage(), 422, [], $e->errors());
         } catch (\Throwable $e) {
@@ -387,7 +408,7 @@ class SellerProductApiController extends Controller
             return $this->fail($result['code'], $result['message'], 422);
         }
 
-        return $this->ok($this->presentFresh($user, $product), 'อัปโหลดรูปสินค้าแล้ว');
+        return $this->ok($this->presentFresh($user, $product), $this->savedMessage($product, 'อัปโหลดรูปสินค้าแล้ว'));
     }
 
     public function deleteImage(Request $request, int $id, int $imageId): JsonResponse
@@ -397,12 +418,19 @@ class SellerProductApiController extends Controller
             return $denied;
         }
 
-        $result = $this->products->deleteImage($product, $imageId);
+        // ลบรูปหลัก = รูปถัดไปขึ้นมาแทน จึงต้องผ่านการตรวจเหมือนกัน
+        $newMain = $imageId === 0 ? $this->products->galleryPath($product) : null;
+        $flag = $newMain ? $this->products->contentDenied((int) $user->id, 'app', [], $newMain, $product) : null;
+        if ($blocked = $this->photoBlocked($request, $flag)) {
+            return $blocked;
+        }
+
+        $result = $this->changeMain($product, $flag, $newMain !== null, fn () => $this->products->deleteImage($product, $imageId));
         if (! $result['ok']) {
             return $this->fail($result['code'], $result['message'], $result['status']);
         }
 
-        return $this->ok($this->presentFresh($user, $product), 'ลบรูปแล้ว');
+        return $this->ok($this->presentFresh($user, $product), $this->savedMessage($product, 'ลบรูปแล้ว'));
     }
 
     public function setMainImage(Request $request, int $id): JsonResponse
@@ -417,12 +445,18 @@ class SellerProductApiController extends Controller
             return $data;
         }
 
-        $result = $this->products->setMainImage($product, (int) $data['image_id']);
+        $newMain = $this->products->galleryPath($product, (int) $data['image_id']);
+        $flag = $newMain ? $this->products->contentDenied((int) $user->id, 'app', [], $newMain, $product) : null;
+        if ($blocked = $this->photoBlocked($request, $flag)) {
+            return $blocked;
+        }
+
+        $result = $this->changeMain($product, $flag, $newMain !== null, fn () => $this->products->setMainImage($product, (int) $data['image_id']));
         if (! $result['ok']) {
             return $this->fail($result['code'], $result['message'], $result['status']);
         }
 
-        return $this->ok($this->presentFresh($user, $product), 'ตั้งรูปหลักแล้ว');
+        return $this->ok($this->presentFresh($user, $product), $this->savedMessage($product, 'ตั้งรูปหลักแล้ว'));
     }
 
     public function reorderImages(Request $request, int $id): JsonResponse
@@ -451,6 +485,47 @@ class SellerProductApiController extends Controller
     // =====================================================
     // ตัวช่วย
     // =====================================================
+
+    /**
+     * ยังบันทึกไม่ได้เพราะด่าน AI — can_confirm = ส่งซ้ำพร้อม confirm_photo_review=1 ได้ (รอแอดมินอนุมัติรูป)
+     *
+     * @param  array<string, mixed>|null  $flag
+     */
+    private function photoBlocked(Request $request, ?array $flag): ?JsonResponse
+    {
+        if ($flag === null || ($flag['can_confirm'] && $this->photoConfirmed($request))) {
+            return null;
+        }
+
+        return $this->fail($flag['code'], $flag['message'], $flag['status'], [
+            'can_confirm' => $flag['can_confirm'],
+            'photo_issue' => $flag['photo_issue'],
+        ]);
+    }
+
+    /**
+     * เปลี่ยนรูปหลักพร้อมตั้งสถานะรออนุมัติใน transaction เดียวกัน
+     *
+     * @param  array<string, mixed>|null  $flag
+     * @param  callable(): array<string, mixed>  $change
+     * @return array<string, mixed>
+     */
+    private function changeMain(Product $product, ?array $flag, bool $mainChanges, callable $change): array
+    {
+        return DB::transaction(function () use ($product, $flag, $mainChanges, $change) {
+            $result = $change();
+            if ($result['ok'] && $mainChanges) {
+                $this->photoReviews->settle($product, $flag, (int) auth()->id());
+            }
+
+            return $result;
+        });
+    }
+
+    private function savedMessage(Product $product, string $message): string
+    {
+        return $product->photoHeld() ? $message.' · '.$product->photoReviewMessage() : $message;
+    }
 
     /**
      * @return array{0: ?User, 1: ?JsonResponse}

@@ -277,6 +277,8 @@
             <span class="nvm-err" x-show="imageError" x-text="imageError" x-cloak></span>
             @error('images')<span class="nvm-err">{{ $message }}</span>@enderror
             @error('images.*')<span class="nvm-err">{{ $message }}</span>@enderror
+            @unless($isEdit)<span class="nvm-help">รูปแรกที่เลือกคือรูปหลัก</span>@endunless
+            <x-seller.photo-check :item="$listing" />
         </div>
     </section>
 

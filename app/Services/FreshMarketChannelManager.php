@@ -3407,14 +3407,16 @@ class FreshMarketChannelManager
                 $seller->update(['latitude' => $ctx['latitude'], 'longitude' => $ctx['longitude']]);
             }
 
-            // 🛡️ AI ตรวจรูป/สินค้าผิดกฎหมาย (ไม่ผ่าน = FreshMarketException → ตอบเหตุผลให้ผู้ขายด้านล่าง)
-            $this->marketService->assertListingContent($seller, 'line', [
+            // 🛡️ AI ตรวจข้อความ + รูปหลัก (ไม่ผ่าน = FreshMarketException → ตอบเหตุผลให้ผู้ขายด้านล่าง)
+            //    กดยืนยันอีกครั้งด้วยรูปเดิมหลังได้คำเตือน = ยืนยันใช้รูปนี้ รอแอดมินอนุมัติ
+            $mainImage = $ctx['images'][0] ?? null;
+            $photoFlag = $this->marketService->assertListingContent($seller, 'line', [
                 'title' => $ctx['title'],
                 'description' => $ctx['description'] ?? '',
-            ], (array) ($ctx['images'] ?? []));
+            ], $mainImage, confirmed: $mainImage !== null && ($ctx['photo_confirm'] ?? null) === $mainImage);
 
             // สร้าง listing ผ่าน service (created_via: คอลัมน์ varchar(10) → 'line')
-            $listing = $this->marketService->createListing($seller, [
+            $listing = \Illuminate\Support\Facades\DB::transaction(fn () => tap($this->marketService->createListing($seller, [
                 'title' => $ctx['title'],
                 'price' => $ctx['price'],
                 'unit' => $ctx['unit'] ?? 'ชิ้น',
@@ -3427,7 +3429,7 @@ class FreshMarketChannelManager
                 'quantity_available' => (int) ($ctx['quantity'] ?? 0),
                 'is_organic' => $ctx['is_organic'] ?? false,
                 'created_via' => 'line',
-            ]);
+            ]), fn ($created) => app(\App\Services\ProductSafety\ProductPhotoReviewService::class)->settle($created, $photoFlag, (int) $seller->user_id)));
 
             // Transition ไป complete
             $conversation->transitionTo(FreshMarketConversation::STATE_LISTING_COMPLETE, [
@@ -3440,9 +3442,9 @@ class FreshMarketChannelManager
             $conversation->resetToIdle();
 
             // ร้านยังขายไม่ได้ (รอแอดมิน / ถูกระงับ) → บอกสถานะร้าน
-            $statusNote = '';
+            $statusNote = $listing->photoHeld() ? "\n\n📷 รอแอดมินอนุมัติรูปก่อนขึ้นขายครับ" : '';
             if ($statusMessage = $seller->fresh()?->sellingStatusMessage()) {
-                $statusNote = "\n\n⏳ {$statusMessage}";
+                $statusNote .= "\n\n⏳ {$statusMessage}";
             }
 
             // 🚪 (2026-12-23) ร้านใหม่เริ่มแบบปิด → บอกเจ้าของ + ปุ่มเปิดร้านในแชท (ตอบกลับฟรี ไม่ใช้ push)
@@ -3462,6 +3464,20 @@ class FreshMarketChannelManager
             ];
 
         } catch (FreshMarketException $e) {
+            // รูปไม่ผ่านแต่ยืนยันใช้ได้ → เก็บข้อมูลที่กรอกไว้ ให้เลือกเปลี่ยนรูปหรือยืนยัน
+            if ($e->data()['can_confirm'] ?? false) {
+                $conversation->transitionTo(FreshMarketConversation::STATE_LISTING_REVIEW);
+                $conversation->setFlowContext('listing', ['photo_confirm' => $ctx['images'][0] ?? null]);
+
+                return [
+                    'text' => '📷 '.$e->data()['photo_issue']."\n\nพิมพ์ \"ยืนยัน\" = ใช้รูปนี้ แล้วรอแอดมินอนุมัติก่อนขึ้นขาย\nพิมพ์ \"แก้ไข\" = กลับไปแก้ข้อมูลหรือเปลี่ยนรูป\n\n(ตรวจเฉพาะรูปแรกที่ใช้โชว์ครับ)",
+                    'quick_replies' => [
+                        ['label' => '✏️ แก้ไข', 'postback' => 'action=edit_listing', 'display_text' => 'แก้ไข'],
+                        ['label' => '✅ ใช้รูปนี้', 'postback' => 'action=confirm_listing', 'display_text' => 'ยืนยัน'],
+                    ],
+                ];
+            }
+
             // ข้อผิดพลาดที่ผู้ขายต้องรู้ (ลงขายเต็มโควต้า / ร้านถูกระงับ) → บอกตรงๆ
             $conversation->resetToIdle();
 

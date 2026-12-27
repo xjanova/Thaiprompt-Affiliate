@@ -134,11 +134,13 @@ class FreshMarketSellerListingApiController extends FreshMarketApiController
             return $this->error('TOO_MANY_IMAGES', 'รูปสินค้ารวมกันได้ไม่เกิน 5 รูป', 422);
         }
 
-        // 🛡️ AI ตรวจรูปใหม่เทียบกับสินค้าเดิม ก่อนเก็บไฟล์
+        // 🛡️ AI ตรวจเฉพาะเมื่อรูปหลักเปลี่ยน ก่อนเก็บไฟล์
+        $keepsMain = $listing->main_image_url && in_array($listing->main_image_url, $current, true);
+        $newMain = $keepsMain ? null : ($current[0] ?? \App\Services\ProductSafety\ProductContentGuard::uploadedFiles($request->file('images'))[0] ?? null);
         try {
-            $this->marketService->assertListingContent($seller, 'api', [], \App\Services\ProductSafety\ProductContentGuard::uploadedFiles($request->file('images')), null, [], $listing);
+            $photoFlag = $this->marketService->assertListingContent($seller, 'api', [], $newMain, null, $listing, $request->boolean('confirm_photo_review'));
         } catch (FreshMarketException $e) {
-            return $this->error($e->errorCode(), $e->getMessage(), $e->httpStatus());
+            return $this->error($e->errorCode(), $e->getMessage(), $e->httpStatus(), $e->data());
         }
 
         foreach ($request->file('images', []) as $image) {
@@ -149,7 +151,7 @@ class FreshMarketSellerListingApiController extends FreshMarketApiController
             ? $listing->main_image_url
             : ($current[0] ?? null);
 
-        $listing->update(['images' => $current, 'main_image_url' => $main]);
+        $this->saveListingImages($listing, ['images' => $current, 'main_image_url' => $main], $photoFlag, $newMain !== null);
 
         // แทนรูปทั้งชุด → ลบไฟล์รูปเดิมที่ไม่มีสินค้า/ตัวเลือก/ออเดอร์ไหนใช้แล้ว (กันไฟล์ค้างบน disk)
         foreach (array_diff($previous, $current) as $url) {
@@ -175,7 +177,14 @@ class FreshMarketSellerListingApiController extends FreshMarketApiController
         $images = array_values(array_filter((array) ($listing->images ?? []), fn ($u) => $u !== $data['url']));
 
         $main = $listing->main_image_url === $data['url'] ? ($images[0] ?? null) : $listing->main_image_url;
-        $listing->update(['images' => $images, 'main_image_url' => $main]);
+        // ลบรูปหลัก = รูปถัดไปขึ้นมาแทน จึงต้องผ่านการตรวจเหมือนกัน
+        $newMain = $main !== $listing->main_image_url ? $main : null;
+        try {
+            $photoFlag = $this->marketService->assertListingContent($seller, 'api', [], $newMain, null, $listing, $request->boolean('confirm_photo_review'));
+        } catch (FreshMarketException $e) {
+            return $this->error($e->errorCode(), $e->getMessage(), $e->httpStatus(), $e->data());
+        }
+        $this->saveListingImages($listing, ['images' => $images, 'main_image_url' => $main], $photoFlag, $newMain !== null);
 
         // ลบไฟล์เฉพาะรูปของสินค้านี้ และเฉพาะเมื่อไม่มีสินค้า/ตัวเลือก/ออเดอร์ไหนใช้แล้ว (รูปในออเดอร์เก่ายังอยู่)
         if ($ownedImage) {
@@ -202,7 +211,13 @@ class FreshMarketSellerListingApiController extends FreshMarketApiController
             return $this->error('IMAGE_NOT_FOUND', 'ไม่พบรูปนี้ในสินค้า', 404);
         }
 
-        $listing->update(['main_image_url' => $data['url']]);
+        $newMain = $data['url'] !== $listing->main_image_url ? $data['url'] : null;
+        try {
+            $photoFlag = $this->marketService->assertListingContent($seller, 'api', [], $newMain, null, $listing, $request->boolean('confirm_photo_review'));
+        } catch (FreshMarketException $e) {
+            return $this->error($e->errorCode(), $e->getMessage(), $e->httpStatus(), $e->data());
+        }
+        $this->saveListingImages($listing, ['main_image_url' => $data['url']], $photoFlag, $newMain !== null);
 
         return $this->ok($this->ownerListing($listing->fresh(['category:id,name,icon', 'optionGroups.options'])), 'ตั้งรูปหลักแล้ว');
     }
@@ -249,7 +264,7 @@ class FreshMarketSellerListingApiController extends FreshMarketApiController
         );
 
         return $this->handle(function () use ($request, $listing, $data) {
-            $this->assertOptionContent($listing, $data['option_groups'] ?? [], $request->file('option_groups'));
+            $this->assertOptionContent($listing, $data['option_groups'] ?? []);
             $this->optionService()->syncGroups($listing, $data['option_groups'] ?? [], $request);
 
             return $this->ok($this->groupsPayload($listing), 'บันทึกตัวเลือกสินค้าแล้ว');
@@ -277,7 +292,7 @@ class FreshMarketSellerListingApiController extends FreshMarketApiController
         );
 
         return $this->handle(function () use ($request, $listing, $data) {
-            $this->assertOptionContent($listing, [$data], $request->file('options'));
+            $this->assertOptionContent($listing, [$data]);
             $this->optionService()->saveGroup($listing, $data, null, $request);
 
             return $this->ok($this->groupsPayload($listing), 'เพิ่มกลุ่มตัวเลือกแล้ว', 201);
@@ -305,7 +320,7 @@ class FreshMarketSellerListingApiController extends FreshMarketApiController
         );
 
         return $this->handle(function () use ($request, $listing, $group, $data) {
-            $this->assertOptionContent($listing, [$data], $request->file('options'));
+            $this->assertOptionContent($listing, [$data]);
             $this->optionService()->saveGroup($listing, $data, $group, $request);
 
             return $this->ok($this->groupsPayload($listing), 'บันทึกกลุ่มตัวเลือกแล้ว');
@@ -434,20 +449,35 @@ class FreshMarketSellerListingApiController extends FreshMarketApiController
     // ===== Helpers =====
 
     /**
-     * 🛡️ AI ตรวจตัวเลือกสินค้า — เฉพาะชื่อที่ยังไม่มีในสินค้านี้ หรือรูปใหม่ (แก้ราคา/เปิดปิด ไม่เรียก AI)
+     * บันทึกรูปพร้อมตั้งสถานะรออนุมัติใน transaction เดียวกัน
+     *
+     * @param  array<string, mixed>  $values
+     * @param  array<string, mixed>|null  $photoFlag
+     */
+    private function saveListingImages(FreshMarketListing $listing, array $values, ?array $photoFlag, bool $mainChanges): void
+    {
+        \Illuminate\Support\Facades\DB::transaction(function () use ($listing, $values, $photoFlag, $mainChanges) {
+            $listing->update($values);
+            if ($mainChanges) {
+                app(\App\Services\ProductSafety\ProductPhotoReviewService::class)->settle($listing, $photoFlag, (int) auth()->id());
+            }
+        });
+    }
+
+    /**
+     * 🛡️ AI ตรวจตัวเลือกสินค้า — เฉพาะชื่อที่ยังไม่มีในสินค้านี้ (แก้ราคา/เปิดปิด/รูปตัวเลือก ไม่เรียก AI)
      *
      * @param  array<int, mixed>  $groups  กลุ่มที่กำลังบันทึก (บางส่วนหรือทั้งชุด)
      *
      * @throws FreshMarketException
      */
-    protected function assertOptionContent(FreshMarketListing $listing, array $groups, mixed $files): void
+    protected function assertOptionContent(FreshMarketListing $listing, array $groups): void
     {
         $existing = $this->optionService()->groupsForApi($listing, true);
         $known = collect($existing)->flatMap(fn ($g) => [$g['name'] ?? null, ...collect($g['options'] ?? [])->pluck('name')])->filter();
         $names = collect($groups)->flatMap(fn ($g) => [$g['name'] ?? null, ...collect($g['options'] ?? [])->pluck('name')])->filter();
-        $images = \App\Services\ProductSafety\ProductContentGuard::uploadedFiles($files);
 
-        if ($images === [] && $names->diff($known)->isEmpty()) {
+        if ($names->diff($known)->isEmpty()) {
             return;
         }
 
@@ -455,7 +485,7 @@ class FreshMarketSellerListingApiController extends FreshMarketApiController
             'name' => $listing->title,
             'description' => $listing->description,
             'options' => $names->implode(', '),
-        ], [], $images);
+        ]);
     }
 
     /**
@@ -467,6 +497,9 @@ class FreshMarketSellerListingApiController extends FreshMarketApiController
         return array_merge($this->listingSummary($listing), $this->sellerPricingFields($listing), [
             'status' => $listing->status,
             'is_available' => (bool) $listing->is_available,
+            // 📷 รูปหลักรอแอดมินอนุมัติ / ไม่อนุมัติ (null = ปกติ)
+            'photo_review_status' => $listing->photoReviewStatus(),
+            'photo_review_message' => $listing->photoReviewMessage(),
             'category_id' => $listing->category_id !== null ? (int) $listing->category_id : null,
             'tags' => $listing->tags ?? [],
             'cashback_percentage' => (float) $listing->cashback_percentage,
