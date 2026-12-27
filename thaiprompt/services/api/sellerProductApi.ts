@@ -50,6 +50,9 @@ export interface SellerProductListItem {
   category: { id: number; name: string } | null;
   sales_count: number;
   updated_at: string | null;
+  /** รูปหลักรอแอดมินอนุมัติ / ไม่อนุมัติ (null = ปกติ) */
+  photo_review_status: string | null;
+  photo_review_message: string | null;
 }
 
 export interface SellerProductImage {
@@ -258,6 +261,8 @@ const normalizeListItem = (raw: any): SellerProductListItem => ({
       : null,
   sales_count: num(raw?.sales_count),
   updated_at: text(raw?.updated_at),
+  photo_review_status: text(raw?.photo_review_status),
+  photo_review_message: text(raw?.photo_review_message),
 });
 
 export const normalizeSellerProduct = (raw: any): SellerProductDetail => ({
@@ -472,10 +477,12 @@ export const createSellerProduct = async (
   input: SellerProductInput,
   images: { mainUri: string | null; galleryUris: string[] },
   idempotencyKey: string,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  confirmPhoto = false
 ): Promise<ApiResult<SellerProductDetail>> => {
   const form = new FormData();
   appendInput(form, input);
+  if (confirmPhoto) form.append('confirm_photo_review', '1');
   const stamp = Date.now();
   if (images.mainUri) {
     form.append('main_image', fileFromUri(images.mainUri, `product-main-${stamp}`) as unknown as Blob);
@@ -492,9 +499,16 @@ export const createSellerProduct = async (
   );
 };
 
+/** ผู้ขายยืนยันใช้รูปหลักที่ AI ไม่ให้ผ่าน (ดู components/merchant/photoConfirm) */
+const withConfirm = <T extends object>(body: T, confirmPhoto: boolean) => (confirmPhoto ? { ...body, confirm_photo_review: true } : body);
+
 /** แก้ข้อมูลสินค้า (ส่งครบทุกช่องของฟอร์ม — ช่องว่างส่ง null เพื่อล้างค่า) */
-export const updateSellerProduct = async (id: number, input: SellerProductInput): Promise<ApiResult<SellerProductDetail>> =>
-  mapDetail(await apiPut<any>(`/seller/products/${id}`, input, { fallbackMessage: 'บันทึกสินค้าไม่สำเร็จ ลองใหม่อีกครั้งนะ' }));
+export const updateSellerProduct = async (
+  id: number,
+  input: SellerProductInput,
+  confirmPhoto = false
+): Promise<ApiResult<SellerProductDetail>> =>
+  mapDetail(await apiPut<any>(`/seller/products/${id}`, withConfirm(input, confirmPhoto), { fallbackMessage: 'บันทึกสินค้าไม่สำเร็จ ลองใหม่อีกครั้งนะ' }));
 
 export const setSellerProductActive = async (id: number, isActive: boolean): Promise<ApiResult<SellerProductDetail>> =>
   mapDetail(await apiPost<any>(`/seller/products/${id}/active`, { is_active: isActive }, { fallbackMessage: 'เปลี่ยนสถานะการขายไม่สำเร็จ' }));
@@ -522,9 +536,11 @@ export const deleteSellerProduct = (id: number): Promise<ApiResult<{ id: number 
 export const addSellerProductImages = async (
   id: number,
   uris: string[],
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  confirmPhoto = false
 ): Promise<ApiResult<SellerProductDetail>> => {
   const form = new FormData();
+  if (confirmPhoto) form.append('confirm_photo_review', '1');
   const stamp = Date.now();
   uris.forEach((uri, i) => form.append('images[]', fileFromUri(uri, `product-${id}-${stamp}-${i}`) as unknown as Blob));
   return mapDetail(
@@ -533,11 +549,19 @@ export const addSellerProductImages = async (
 };
 
 /** ลบรูป (imageId 0 = รูปหลัก) */
-export const deleteSellerProductImage = async (id: number, imageId: number): Promise<ApiResult<SellerProductDetail>> =>
-  mapDetail(await apiDelete<any>(`/seller/products/${id}/images/${imageId}`, undefined, { fallbackMessage: 'ลบรูปไม่สำเร็จ' }));
+export const deleteSellerProductImage = async (
+  id: number,
+  imageId: number,
+  confirmPhoto = false
+): Promise<ApiResult<SellerProductDetail>> =>
+  mapDetail(await apiDelete<any>(`/seller/products/${id}/images/${imageId}`, confirmPhoto ? withConfirm({}, true) : undefined, { fallbackMessage: 'ลบรูปไม่สำเร็จ' }));
 
-export const setSellerProductMainImage = async (id: number, imageId: number): Promise<ApiResult<SellerProductDetail>> =>
-  mapDetail(await apiPost<any>(`/seller/products/${id}/images/main`, { image_id: imageId }, { fallbackMessage: 'ตั้งรูปหลักไม่สำเร็จ' }));
+export const setSellerProductMainImage = async (
+  id: number,
+  imageId: number,
+  confirmPhoto = false
+): Promise<ApiResult<SellerProductDetail>> =>
+  mapDetail(await apiPost<any>(`/seller/products/${id}/images/main`, withConfirm({ image_id: imageId }, confirmPhoto), { fallbackMessage: 'ตั้งรูปหลักไม่สำเร็จ' }));
 
 /** เรียงรูปเพิ่มเติม (ต้องส่ง id ครบทุกรูป ไม่รวมรูปหลัก) */
 export const reorderSellerProductImages = async (id: number, order: number[]): Promise<ApiResult<SellerProductDetail>> =>
