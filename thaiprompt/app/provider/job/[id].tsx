@@ -24,7 +24,7 @@ import {
   type ProviderJob,
   type ProviderJobStep,
 } from '@/services/api/providerApi';
-import { formatDurationMinutes, formatThaiDateTimeShort, providerJobTone } from '@/utils/serviceBooking';
+import { formatDurationMinutes, formatThaiDateTimeShort, providerJobLabel, providerJobTone } from '@/utils/serviceBooking';
 
 const REJECT_REASONS = ['ไม่สะดวกช่วงเวลานี้', 'อยู่ไกลเกินไป', 'ไม่มีอุปกรณ์สำหรับงานนี้', 'ติดงานอื่นอยู่'];
 
@@ -194,6 +194,7 @@ export default function ProviderJobDetailScreen() {
     .join(' · ');
   const duration = formatDurationMinutes(job.duration_minutes);
   const phone = job.customer?.phone;
+  const closed = ['completed', 'cancelled', 'provider_rejected'].includes(String(job.status));
 
   return (
     <Screen title="รายละเอียดงาน" subtitle={job.booking_number} onRefresh={() => load('refresh')} refreshing={refreshing}>
@@ -203,13 +204,15 @@ export default function ProviderJobDetailScreen() {
           <CategoryBadge name={job.service?.category?.name || job.service?.name || ''} icon={job.service?.category?.icon} color={job.service?.category?.color} size={52} />
           <View style={styles.flex}>
             <Text style={[typography.h2, { color: colors.textStrong }]}>{job.service?.name || 'งานบริการ'}</Text>
-            <Text style={[typography.caption, { color: colors.textMuted }]}>{job.service?.category?.name || ''}</Text>
+            {!!job.service?.category?.name && (
+              <Text style={[typography.caption, { color: colors.textMuted }]}>{job.service.category.name}</Text>
+            )}
+            <Pill label={providerJobLabel(job.status, job.status_text)} tone={providerJobTone(job.status)} style={styles.statusPill} />
           </View>
-          <Pill label={job.status_text || job.status} tone={providerJobTone(job.status)} />
         </View>
         <View style={[styles.earnRow, { borderTopColor: colors.divider }]}>
           <View>
-            <Text style={[typography.caption, { color: colors.textMuted }]}>รายได้ของคุณ</Text>
+            <Text style={[typography.caption, { color: colors.textMuted }]}>{job.status === 'cancelled' || job.status === 'provider_rejected' ? 'รายได้ (งานไม่สำเร็จ)' : 'รายได้ของคุณ'}</Text>
             <PriceText amount={job.provider_earnings} size="xl" tone="gold" bold />
           </View>
           <View style={styles.alignEnd}>
@@ -243,11 +246,12 @@ export default function ProviderJobDetailScreen() {
         <InfoRow
           icon="user"
           label="ลูกค้า"
-          value={job.customer?.name || (a.can_accept ? 'แสดงชื่อและเบอร์หลังรับงาน' : '-')}
+          value={a.can_accept ? 'แสดงชื่อและเบอร์หลังรับงาน' : job.customer?.name || '-'}
           last={!job.customer_notes}
         />
         {!!job.customer_notes && <InfoRow icon="note-pencil" label="ลูกค้าฝากบอก" value={job.customer_notes} last />}
-        {(hasCoords || !!phone) && (
+        {/* ก่อนรับงาน/งานจบแล้ว ยังไม่ต้องนำทางหรือโทร */}
+        {!a.can_accept && !closed && (hasCoords || !!phone) && (
           <View style={[styles.row, styles.gapTop]}>
             {hasCoords && (
               <Button3D
@@ -290,7 +294,7 @@ export default function ProviderJobDetailScreen() {
       )}
 
       {/* ---------- ปุ่มตาม actions ---------- */}
-      {a.can_accept && <Button3D title="รับงานนี้" icon="handshake" size="lg" fullWidth onPress={accept} loadingText="กำลังรับงาน..." style={styles.block} />}
+      {a.can_accept && !rejectOpen && <Button3D title="รับงานนี้" icon="handshake" size="lg" fullWidth onPress={accept} loadingText="กำลังรับงาน..." style={styles.block} />}
       {a.can_start_journey && (
         <Button3D title="เริ่มเดินทาง" icon="navigation-arrow" size="lg" fullWidth onPress={() => advance('start-journey')} loadingText="กำลังอัปเดต..." style={styles.block} />
       )}
@@ -332,6 +336,7 @@ export default function ProviderJobDetailScreen() {
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
+  statusPill: { marginTop: spacing.xs, alignSelf: 'flex-start' },
   block: { marginBottom: spacing.lg },
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   gapTop: { marginTop: spacing.md },

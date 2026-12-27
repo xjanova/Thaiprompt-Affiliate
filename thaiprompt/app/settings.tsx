@@ -729,7 +729,7 @@ export default function SettingsScreen() {
                 : 'เข้าใจแล้ว'
           }
           declineLabel={deleteStep === 'confirm' ? 'ยกเลิก' : 'ไม่ลบแล้ว'}
-          acceptVariant="danger"
+          acceptVariant={deleteStep === 'confirm' || deletionCheck?.can_delete ? 'danger' : 'primary'}
           acceptDisabled={deleteStep === 'confirm' && !canSubmitDelete}
           onAccept={() => {
             if (deleteStep === 'confirm') {

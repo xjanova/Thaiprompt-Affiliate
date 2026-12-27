@@ -25,7 +25,7 @@ export default function ErrandScreen() {
 
   return (
     <Screen title="ฝากซื้อ">
-      <Card3D style={styles.card} padding={spacing.lg}>
+      <Card3D contentStyle={styles.card} padding={spacing.lg}>
         <Text style={[typography.h3, { color: colors.text }]}>ดูราคาและสถานะ</Text>
         <Text style={[typography.body, { color: colors.textMuted }]}>
           ไรเดอร์แจ้งราคาแล้วต้องกดยืนยันก่อน ไรเดอร์จึงจะซื้อให้

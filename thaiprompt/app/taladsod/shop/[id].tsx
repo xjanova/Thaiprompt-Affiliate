@@ -366,6 +366,8 @@ export default function TaladsodShopScreen() {
                   {shop.total_sales > 0 ? ` · ขายแล้ว ${shop.total_sales.toLocaleString('th-TH')}` : ''}
                 </Text>
               </View>
+            </View>
+
               {!shop.is_owner && (
                 <Pressable
                   onPress={toggleFollow}
@@ -383,19 +385,17 @@ export default function TaladsodShopScreen() {
                 >
                   <Icon name={following ? 'heart' : 'plus'} size={15} color={following ? colors.goldDeep : colors.navy} weight={following ? 'fill' : 'bold'} />
                   <Text style={[styles.followText, { color: following ? colors.goldDeep : colors.navy }]}>
-                    {following ? 'ติดตามแล้ว' : 'ติดตาม'}
+                    {following ? 'ติดตามแล้ว' : 'ติดตามร้าน'}
                   </Text>
                 </Pressable>
               )}
-            </View>
-
             {/* สถานะเปิด/ปิด + เวลา + ตำแหน่ง */}
             <View style={styles.statusLine}>
               <View style={[styles.statusDot, { backgroundColor: isOpen ? colors.success : colors.textFaint }]} />
-              <Text style={[typography.caption, { color: isOpen ? colors.success : colors.textMuted, fontWeight: '600' }]}>
+              <Text style={[typography.caption, styles.noShrink, { color: isOpen ? colors.success : colors.textMuted, fontWeight: '600' }]}>
                 {isOpen ? 'เปิดอยู่' : 'ปิดอยู่'}
               </Text>
-              {!!closeTime && <Text style={[typography.caption, { color: colors.textMuted }]}>· ถึง {closeTime}</Text>}
+              {!!closeTime && <Text style={[typography.caption, styles.noShrink, { color: colors.textMuted }]}>· ถึง {closeTime}</Text>}
               {!!locationLabel && isOpen && (
                 <Text numberOfLines={1} style={[typography.caption, styles.flexShrink, { color: colors.textMuted }]}>
                   · {locationLabel}
@@ -544,7 +544,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
-    height: 36,
+    minHeight: 44,
+    justifyContent: 'center',
+    marginTop: spacing.md,
     paddingHorizontal: spacing.md,
     borderRadius: 12,
     borderWidth: 1.5,
@@ -558,6 +560,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 6,
     marginTop: spacing.md,
+  },
+  noShrink: {
+    flexShrink: 0,
   },
   statusDot: {
     width: 8,

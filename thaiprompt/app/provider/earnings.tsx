@@ -50,8 +50,8 @@ export default function ProviderEarningsScreen() {
     load(days);
   }, [days, load]);
 
-  // แสดงกราฟแท่งเฉพาะวันล่าสุด (สูงสุด 14 แท่ง)
-  const daily = (data?.daily || []).slice(-14);
+  // แสดงกราฟแท่งเฉพาะวันล่าสุด (สูงสุด 14 แท่ง) — server เรียงใหม่สุดก่อน กราฟอ่านซ้าย (เก่า) → ขวา (ใหม่)
+  const daily = (data?.daily || []).slice(0, 14).reverse();
   const maxDay = Math.max(1, ...daily.map((d) => d.total));
 
   return (

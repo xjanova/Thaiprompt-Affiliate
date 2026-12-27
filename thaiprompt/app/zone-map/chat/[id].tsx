@@ -161,7 +161,7 @@ export default function ZoneChatRoomScreen() {
             keyboardShouldPersistTaps="handled"
             ListEmptyComponent={
               <Text style={[typography.bodySm, styles.empty, { color: colors.textMuted }]}>
-                ยังไม่มีข้อความ ทักทายเพื่อสอบถามเรื่องพื้นที่ได้เลย
+                {canSend ? 'ยังไม่มีข้อความ ทักทายเพื่อสอบถามเรื่องพื้นที่ได้เลย' : 'ยังไม่มีข้อความ'}
               </Text>
             }
           />

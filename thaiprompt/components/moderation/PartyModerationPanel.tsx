@@ -70,7 +70,7 @@ export const PartyModerationPanel: React.FC<PartyModerationPanelProps> = ({ sour
   if (parties.length === 0) return null;
 
   return (
-    <Card3D style={[styles.card, style]}>
+    <Card3D style={style} contentStyle={styles.card}>
       <SectionHeader title="ความน่าไว้ใจ & รายงานปัญหา" />
       {parties.map((party, index) => (
         <View
@@ -85,7 +85,7 @@ export const PartyModerationPanel: React.FC<PartyModerationPanelProps> = ({ sour
           <View style={styles.actions}>
             <Button3D
               title={party.reported_by_me ? 'รายงานแล้ว' : 'รายงาน'}
-              variant="danger"
+              variant="ghost"
               size="sm"
               disabled={party.reported_by_me}
               onPress={() => setReporting(party)}

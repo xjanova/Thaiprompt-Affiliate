@@ -28,7 +28,7 @@ import { restartEkycSession } from '@/services/ekyc/flow';
 import { decisionForCode, isWaitCode, waitWhileProcessing } from '@/services/ekyc/outcome';
 import { radii, spacing, typography, useTheme } from '@/theme';
 
-type View_ = 'loading' | 'processing' | 'success' | 'pending' | 'retake' | 'rejected' | 'none';
+type View_ = 'loading' | 'processing' | 'success' | 'pending' | 'retake' | 'rejected' | 'none' | 'error';
 
 /** คำอธิบายสั้นใต้เหตุผล (วิธีแก้) */
 const REASON_HELP: Record<string, string> = {
@@ -65,6 +65,7 @@ export default function EkycResultScreen() {
   const storeFrom = useEkycStore((s) => s.from);
   const startedAt = useEkycStore((s) => s.startedAt);
   const [loaded, setLoaded] = useState(!!decision);
+  const [reloadKey, setReloadKey] = useState(0);
   const [retrying, setRetrying] = useState(false);
   const [skipping, setSkipping] = useState(false);
   const skippingRef = useRef(false);
@@ -85,7 +86,7 @@ export default function EkycResultScreen() {
       .finally(() => {
         if (mountedRef.current) setLoaded(true);
       });
-  }, [isAuthenticated, mountedRef]);
+  }, [isAuthenticated, mountedRef, reloadKey]);
 
   // ปุ่มย้อนกลับของเครื่อง = ออกจากขั้นตอนทั้งชุด
   useEffect(() => {
@@ -142,7 +143,8 @@ export default function EkycResultScreen() {
     }
     if (!loaded && !status && waitState === 'idle') return 'loading';
     if (waitState !== 'idle' || status?.processing) return 'processing';
-    if (!status) return 'none';
+    // โหลดสถานะไม่สำเร็จ ≠ ยังไม่ได้ยืนยัน (บอกผิดแล้วผู้ใช้จะเริ่มทำใหม่ทั้งที่ผ่านแล้ว)
+    if (!status) return 'error';
     if (status.verified) return 'success';
     if (status.kyc_status === 'pending') return 'pending';
     if (status.kyc_status === 'rejected') return 'rejected';
@@ -292,6 +294,21 @@ export default function EkycResultScreen() {
     );
   }
 
+  if (view === 'error') {
+    return (
+      <Screen title="ยืนยันตัวตน" onBack={exit} scroll={false}>
+        <EmptyState
+          variant="error"
+          message="โหลดผลยืนยันตัวตนไม่สำเร็จ ตรวจสอบอินเทอร์เน็ตแล้วลองใหม่นะ"
+          onAction={() => {
+            setLoaded(false);
+            setReloadKey((k) => k + 1);
+          }}
+        />
+      </Screen>
+    );
+  }
+
   if (view === 'loading') {
     return (
       <EkycShell title="ยืนยันตัวตน" onBack={exit}>
@@ -355,7 +372,7 @@ export default function EkycResultScreen() {
       >
         <Card3D padding={spacing.lg} radius={22}>
           <Text style={[typography.h2, styles.cardTitle, { color: colors.textStrong }]}>ตอนนี้คุณทำสิ่งเหล่านี้ได้แล้ว</Text>
-          <CheckRow first state="done" title="สั่งซื้อสินค้าและอาหาร" subtitle="ทั้งร้านค้าและตลาดไทยพร้อม" />
+          <CheckRow first state="done" title="ถอนเงินเข้าบัญชี" subtitle="ชื่อบัญชีต้องตรงกับชื่อในบัตร" />
           <CheckRow state="done" title="สมัครเป็นไรเดอร์" subtitle="ยังต้องส่งใบขับขี่และทะเบียนรถเพิ่ม" />
           <CheckRow state="done" title="สมัครเปิดร้าน e-commerce" subtitle="ข้อมูลบัตรใช้ต่อได้เลย ไม่ต้องกรอกซ้ำ" />
         </Card3D>
@@ -419,13 +436,13 @@ export default function EkycResultScreen() {
         onBack={exit}
         hero={heroBlock(
           heroCircle(target === 'card' ? 'identification-card' : 'scan-smiley', 'warn'),
-          'ยังยืนยันไม่ผ่าน ลองอีกครั้งนะ',
+          canRetry ? 'ยังยืนยันไม่ผ่าน ลองอีกครั้งนะ' : 'ยังยืนยันไม่ผ่าน',
           canRetry ? `ลองได้อีก ${attemptsLeft} ครั้งวันนี้` : 'วันนี้ลองครบแล้ว เจ้าหน้าที่จะตรวจให้'
         )}
         bottom={
           <View style={styles.stack}>
             <View style={styles.row}>
-              <Button3D title="ไว้ก่อน" variant="secondary" size="lg" onPress={exit} disabled={skipping} />
+              <Button3D title={canRetry ? 'ไว้ก่อน' : 'กลับ'} variant="secondary" size="lg" onPress={exit} disabled={skipping} style={canRetry ? undefined : styles.flex} />
               {canRetry && (
                 <Button3D
                   title={target === 'card' ? 'ถ่ายบัตรใหม่' : 'ถ่ายหน้าใหม่'}

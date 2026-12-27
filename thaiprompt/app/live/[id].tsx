@@ -482,6 +482,8 @@ export default function LiveWatchScreen() {
             containerStyle={styles.flex}
           />
         </Pressable>
+      </View>
+      <View style={styles.statRow}>
         {isLive && (
           <View style={styles.stat}>
             <Icon name="eye" size={15} color={colors.textMuted} />
@@ -710,7 +712,7 @@ const LiveProductCard: React.FC<LiveProductCardProps> = ({ product: p, pinned, s
             <Icon name="package" size={26} color={colors.textFaint} />
           </View>
         )}
-        {pinned && <Pill label="ปักหมุด" tone="danger" icon="fire" style={styles.pinPill} />}
+        {pinned && <Pill label="ปักหมุด" onPhoto icon="fire" style={styles.pinPill} />}
       </View>
       <Text numberOfLines={2} style={[typography.caption, styles.productName, { color: colors.textStrong }]}>
         {p.name}
@@ -760,6 +762,7 @@ const styles = StyleSheet.create({
     marginTop: spacing.xxxl,
   },
   listContent: {
+    paddingHorizontal: spacing.screen,
     paddingBottom: spacing.md,
   },
   titleRow: {
@@ -773,6 +776,13 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: spacing.md,
     marginTop: spacing.sm,
+  },
+  statRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: spacing.md,
+    marginTop: spacing.xs,
   },
   storeRow: {
     flex: 1,
@@ -861,7 +871,6 @@ const styles = StyleSheet.create({
   inputBar: {
     borderTopWidth: 1,
     paddingTop: spacing.sm,
-    marginHorizontal: -spacing.screen,
     paddingHorizontal: spacing.screen,
   },
   note: {
@@ -887,6 +896,6 @@ const styles = StyleSheet.create({
     gap: 6,
     borderTopWidth: 1,
     paddingTop: spacing.sm,
-    marginHorizontal: -spacing.screen,
+    paddingHorizontal: spacing.screen,
   },
 });

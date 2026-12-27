@@ -300,7 +300,7 @@ export default function SellerApplyScreen() {
         return (
           <Card3D gradientBorder padding={spacing.xl} contentStyle={styles.centerBox}>
             <BrandArt name="store" size={112} />
-            <Pill label="อนุมัติแล้ว" tone="success" icon="seal-check" size="md" style={styles.gapMd} />
+            <Pill label="อนุมัติแล้ว" tone="success" icon="seal-check" size="md" style={[styles.gapMd, { alignSelf: 'center' }]} />
             <Text style={[typography.serif, styles.centerText, styles.gapSm, { color: colors.textStrong }]}>คุณเป็นผู้ขายแล้ว</Text>
             <Text style={[typography.body, styles.centerText, styles.gapSm, { color: colors.textMuted }]}>
               {status.kyc_approved ? 'เริ่มลงสินค้าและรับออเดอร์ได้เลย' : 'ยืนยันตัวตน (KYC) แล้วเริ่มลงสินค้าได้เลย'}

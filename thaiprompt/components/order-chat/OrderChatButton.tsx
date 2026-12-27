@@ -75,7 +75,7 @@ export const OrderChatButton: React.FC<Props> = ({ type, orderId }) => {
       accessibilityLabel={incoming ? `สายเรียกเข้าจาก ${incoming.peer.name} แตะเพื่อรับสาย` : 'เปิดแชทและโทรในระบบ'}
       style={({ pressed }) => [
         styles.card,
-        { backgroundColor: withAlpha(tone, 0.1), borderColor: withAlpha(tone, 0.35), opacity: pressed ? 0.85 : 1 },
+        { backgroundColor: incoming ? withAlpha(tone, 0.1) : colors.card, borderColor: incoming ? withAlpha(tone, 0.35) : colors.border, opacity: pressed ? 0.85 : 1 },
       ]}
     >
       <View style={[styles.iconWrap, { backgroundColor: withAlpha(tone, 0.16) }]}>
@@ -89,7 +89,7 @@ export const OrderChatButton: React.FC<Props> = ({ type, orderId }) => {
           {incoming
             ? `${incoming.peer.name} กำลังโทรหาคุณ แตะเพื่อรับสาย`
             : badge.writable
-              ? 'คุยกับผู้ซื้อ · ร้าน · ไรเดอร์ ส่งรูป ข้อความเสียง หรือโทรผ่านเน็ต ไม่เสียค่าโทร'
+              ? 'คุยกับทุกฝ่ายในออเดอร์นี้ ส่งรูป ข้อความเสียง หรือโทรผ่านเน็ต ไม่เสียค่าโทร'
               : 'ออเดอร์นี้จบแล้ว เปิดดูข้อความเก่าได้'}
         </Text>
       </View>

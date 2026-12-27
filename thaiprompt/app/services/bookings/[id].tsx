@@ -279,6 +279,8 @@ export default function ServiceBookingDetailScreen() {
   }
   const showReview = canReviewBooking(booking) && !reviewed;
   const cancellable = isCancellableBooking(booking.status);
+  // ให้คะแนนไปแล้ว → ไม่ชวนให้คะแนนซ้ำ
+  const hint = booking.status === 'completed' && !showReview ? 'ขอบคุณที่ใช้บริการ' : info.hint;
 
   return (
     <Screen title="รายละเอียดการจอง" subtitle={booking.booking_number} onRefresh={() => load('refresh')} refreshing={refreshing}>
@@ -291,7 +293,7 @@ export default function ServiceBookingDetailScreen() {
           </View>
           <BookingStatusPill status={booking.status} />
         </View>
-        {!!info.hint && <NoticeBar tone={info.tone === 'danger' ? 'danger' : 'info'} icon="info" text={info.hint} style={styles.gapTop} />}
+        {!!hint && <NoticeBar tone={info.tone === 'danger' ? 'danger' : 'info'} icon="info" text={hint} style={styles.gapTop} />}
         {booking.status === 'cancelled' && !!booking.cancellation_reason && (
           <Text style={[typography.bodySm, styles.gapTop, { color: colors.textMuted }]}>เหตุผล: {booking.cancellation_reason}</Text>
         )}
@@ -337,7 +339,7 @@ export default function ServiceBookingDetailScreen() {
           <View style={styles.row}>
             <Icon name="magnifying-glass" size={22} color={colors.textMuted} />
             <Text style={[typography.bodySm, styles.flex, { color: colors.textMuted }]}>
-              {booking.status === 'cancelled' ? 'ไม่มีผู้ให้บริการ' : 'ระบบกำลังหาช่างให้คุณ จะแจ้งเตือนทันทีเมื่อมีช่างรับงาน'}
+              {booking.status === 'cancelled' ? 'ไม่มีผู้ให้บริการ' : booking.status === 'pending' ? 'ระบบจะเริ่มหาช่างหลังชำระเงินแล้ว' : 'ระบบกำลังหาช่างให้คุณ จะแจ้งเตือนทันทีเมื่อมีช่างรับงาน'}
             </Text>
           </View>
         )}
@@ -362,7 +364,7 @@ export default function ServiceBookingDetailScreen() {
           icon="credit-card"
           label="ชำระเงิน"
           value={`${booking.payment_method === 'tpix' ? (IS_PLAY_BUILD ? 'ชำระทางเว็บไซต์' : 'เหรียญ TPIX') : booking.payment_method === 'promptpay' ? 'พร้อมเพย์' : booking.payment_method === 'wallet' ? 'กระเป๋าเงิน' : booking.payment_method || '-'}${
-            booking.payment_status === 'paid' ? ' · ชำระแล้ว' : booking.payment_status === 'refunded' ? ' · คืนเงินแล้ว' : ''
+            booking.payment_status === 'paid' ? ' · ชำระแล้ว' : booking.payment_status === 'refunded' ? ' · คืนเงินแล้ว' : booking.status === 'pending' ? ' · ยังไม่ชำระ' : ''
           }`}
           last
         />

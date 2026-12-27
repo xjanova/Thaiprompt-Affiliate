@@ -1236,14 +1236,17 @@ export default function WalletWithdrawScreen() {
                         {m.type === 'promptpay' ? 'PromptPay' : m.bank_name || 'บัญชีธนาคาร'}
                       </Text>
                       <Text numberOfLines={1} style={[typography.caption, { color: colors.textMuted }]}>
-                        {m.account_name} · {m.account_number_masked}
+                        ••{m.account_last4} · {m.account_name}
                       </Text>
+                      {/* ป้ายอยู่ใต้ชื่อ — วางข้างกันแล้วเลขบัญชีถูกตัดจนแยกบัญชีไม่ออก */}
+                      <View style={styles.accountPills}>
+                        {(() => {
+                          const v = accountVerifyState(m, requireVerifiedBank);
+                          return v ? <Pill label={proofUploadingId === m.id ? 'กำลังส่งรูป…' : v.label} tone={v.tone} /> : null;
+                        })()}
+                        {m.is_default && <Pill label="หลัก" tone="gold" />}
+                      </View>
                     </View>
-                    {(() => {
-                      const v = accountVerifyState(m, requireVerifiedBank);
-                      return v ? <Pill label={proofUploadingId === m.id ? 'กำลังส่งรูป…' : v.label} tone={v.tone} /> : null;
-                    })()}
-                    {m.is_default && <Pill label="หลัก" tone="gold" />}
                     <Radio checked={selected} />
                   </Pressable>
                   <Pressable
@@ -1648,6 +1651,13 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     gap: spacing.sm,
     marginTop: spacing.md,
+    marginBottom: spacing.sm,
+  },
+  accountPills: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing.xs,
+    marginTop: 2,
   },
   bankList: {
     borderWidth: 1,

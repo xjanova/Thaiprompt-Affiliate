@@ -32,7 +32,7 @@ export interface BookingStatusInfo {
 }
 
 export const BOOKING_STATUS: Record<ServiceBookingStatus, BookingStatusInfo> = {
-  pending: { label: 'รอชำระเงิน', tone: 'warning', icon: 'hourglass', hint: 'ชำระเงินให้เรียบร้อยเพื่อเริ่มหาช่าง' },
+  pending: { label: 'รอชำระเงิน', tone: 'warning', icon: 'hourglass', hint: 'ยังไม่ได้ชำระเงิน ระบบจึงยังไม่หาช่าง ยกเลิกแล้วจองใหม่ได้' },
   paid: { label: 'กำลังหาผู้ให้บริการ', tone: 'info', icon: 'magnifying-glass', hint: 'ระบบกำลังหาช่างใกล้คุณ ถ้าไม่มีผู้รับงาน ระบบคืนเงินให้อัตโนมัติ' },
   notifying_provider: { label: 'รอช่างยืนยัน', tone: 'info', icon: 'bell-ringing', hint: 'ส่งงานให้ช่างแล้ว รอช่างกดรับงาน' },
   waiting_provider: { label: 'รอช่างยืนยัน', tone: 'info', icon: 'bell-ringing', hint: 'ส่งงานให้ช่างแล้ว รอช่างกดรับงาน' },
@@ -41,7 +41,7 @@ export const BOOKING_STATUS: Record<ServiceBookingStatus, BookingStatusInfo> = {
   provider_on_way: { label: 'ช่างกำลังเดินทาง', tone: 'gold', icon: 'navigation-arrow', hint: 'ช่างกำลังไปหาคุณ ติดตามตำแหน่งได้ด้านล่าง' },
   in_progress: { label: 'กำลังให้บริการ', tone: 'gold', icon: 'gear-six', hint: 'ช่างกำลังทำงานให้คุณ' },
   completed: { label: 'เสร็จสิ้น', tone: 'success', icon: 'check-circle', hint: 'ขอบคุณที่ใช้บริการ ให้คะแนนช่างได้เลย' },
-  cancelled: { label: 'ยกเลิกแล้ว', tone: 'danger', icon: 'x-circle', hint: 'การจองนี้ถูกยกเลิก' },
+  cancelled: { label: 'ยกเลิกแล้ว', tone: 'danger', icon: 'x-circle', hint: '' },
 };
 
 const UNKNOWN_STATUS: BookingStatusInfo = { label: 'กำลังดำเนินการ', tone: 'neutral', icon: 'clock', hint: '' };
@@ -123,7 +123,17 @@ export const PROVIDER_TABS: Array<{ key: ProviderJobTab; label: string }> = [
   { key: 'history', label: 'ประวัติ' },
 ];
 
-/** สีป้ายสถานะงานของช่าง (ข้อความใช้ status_text จาก server ก่อนเสมอ) */
+/**
+ * ข้อความป้ายสถานะฝั่งช่าง — server ส่ง status_text ในมุมลูกค้า ("รอช่างยืนยัน")
+ * สองสถานะนี้ช่างเป็นคนกดเอง จึงต้องพูดกับช่าง · สถานะอื่นใช้ข้อความจาก server
+ */
+export const providerJobLabel = (status: string | null | undefined, statusText?: string | null): string => {
+  if (status === 'waiting_provider' || status === 'notifying_provider') return 'รอคุณตอบรับ';
+  if (status === 'provider_accepted') return 'คุณรับงานแล้ว';
+  return statusText || status || '';
+};
+
+/** สีป้ายสถานะงานของช่าง */
 export const providerJobTone = (status: string | null | undefined): Tone => {
   switch (status) {
     case 'notifying_provider':

@@ -210,7 +210,7 @@ export const PresenceCard: React.FC<PresenceCardProps> = ({
                 <View style={styles.statusLine}>
                   <View style={[styles.liveDot, { backgroundColor: liveGreen }]} />
                   <Text style={[typography.caption, styles.flex, { color: colors.onHeaderMuted }]} numberOfLines={2}>
-                    ปิดร้านอัตโนมัติ {clockTh(presence.closes_at)}
+                    ปิดร้านอัตโนมัติ {clockTh(presence.closes_at).replace(' น.', '\u00A0น.')}
                   </Text>
                 </View>
               )}

@@ -292,14 +292,14 @@ export default function SellerProductsScreen() {
       <View style={[styles.cardFoot, { borderTopColor: colors.divider }]}>
         <View style={styles.switchWrap}>
           <Switch
-            value={item.is_active}
+            value={item.is_active && !item.is_blocked}
             onValueChange={(next) => toggleActive(item, next)}
             disabled={item.is_blocked}
             trackColor={{ false: colors.border, true: colors.success }}
             thumbColor={colors.card}
             accessibilityLabel={`${item.name} เปิดขาย`}
           />
-          <Text style={[typography.caption, { color: item.is_active ? colors.success : colors.textMuted }]}>
+          <Text style={[typography.caption, { color: item.is_blocked ? colors.danger : item.is_active ? colors.success : colors.textMuted }]}>
             {item.is_blocked ? 'ถูกระงับ' : item.is_active ? 'เปิดขาย' : 'ปิดขาย'}
           </Text>
         </View>

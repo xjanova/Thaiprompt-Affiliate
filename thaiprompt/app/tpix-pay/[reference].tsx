@@ -585,8 +585,8 @@ function TpixPayScreen() {
                   : 'คำสั่งซื้อ'}
           </Text>
           <PriceText amount={payment.amount_thb} decimals={2} size="lg" tone="strong" />
+          <Pill label={statusLabel} tone={STATUS_TONE[shownStatus] || 'neutral'} icon={STATUS_ICON[shownStatus]} style={{ marginTop: spacing.xs }} />
         </View>
-        <Pill label={statusLabel} tone={STATUS_TONE[shownStatus] || 'neutral'} icon={STATUS_ICON[shownStatus]} />
       </View>
     </Card3D>
   );

@@ -354,7 +354,7 @@ export default function NotificationSettingsScreen() {
               <Chip
                 key={role}
                 label={VOICE_ROLE_LABEL[role]}
-                icon={<Icon name={icon} size={16} color={voiceRole === role ? colors.textStrong : colors.textMuted} />}
+                icon={icon}
                 selected={voiceRole === role}
                 onPress={() => setVoiceRole(role)}
                 size="sm"

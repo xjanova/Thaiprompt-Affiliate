@@ -506,33 +506,6 @@ export default function ZoneMapScreen() {
         </Card3D>
       </TourTarget>
 
-      {/* ผู้จัดการเขต: สถานะของฉัน */}
-      {me?.keyman ? (
-        <TourTarget id="network.zone-map.mine">
-          <Card3D style={styles.block}>
-            <View style={styles.rowCenter}>
-              <Icon name="crosshair" size={20} color={colors.gold} />
-              <View style={{ flex: 1 }}>
-                <Text style={[typography.bodyStrong, { color: colors.textStrong }]}>
-                  {me.hasProfile ? `เขตของคุณ ${myCount}/${data?.maxClaims ?? 150} อำเภอ` : 'คุณเป็นผู้จัดการเขตได้'}
-                </Text>
-                <Text style={[typography.caption, { color: colors.textMuted }]}>
-                  {me.hasProfile ? 'แก้ชื่อ รูป สี และปักหมุดออฟฟิศได้ที่ปุ่มด้านขวา' : 'ลงชื่อ รูป และสีประจำตัวก่อน แล้วค่อยจองอำเภอบนแผนที่'}
-                </Text>
-              </View>
-              <Button3D
-                title={me.hasProfile ? 'ข้อมูลของฉัน' : 'ลงชื่อ'}
-                size="sm"
-                variant={me.hasProfile ? 'secondary' : 'primary'}
-                onPress={() => router.push('/zone-map/profile')}
-              />
-            </View>
-          </Card3D>
-        </TourTarget>
-      ) : null}
-
-      {me?.keyman && data?.income ? <ZoneIncomeCard income={data.income} /> : null}
-
       {/* จังหวัดที่ดูอยู่: จอง/ยกเลิกทั้งจังหวัด (ผู้จัดการเขต) */}
       {me?.keyman && level === 'province' && provinceStats && !sel ? (
         <Card3D style={styles.block}>
@@ -609,6 +582,33 @@ export default function ZoneMapScreen() {
           ) : null}
         </Card3D>
       ) : null}
+
+      {/* ผู้จัดการเขต: สถานะของฉัน */}
+      {me?.keyman ? (
+        <TourTarget id="network.zone-map.mine">
+          <Card3D style={styles.block}>
+            <View style={styles.rowCenter}>
+              <Icon name="crosshair" size={20} color={colors.gold} />
+              <View style={{ flex: 1 }}>
+                <Text style={[typography.bodyStrong, { color: colors.textStrong }]}>
+                  {me.hasProfile ? `เขตของคุณ ${myCount}/${data?.maxClaims ?? 150} อำเภอ` : 'คุณเป็นผู้จัดการเขตได้'}
+                </Text>
+                <Text style={[typography.caption, { color: colors.textMuted }]}>
+                  {me.hasProfile ? 'แก้ชื่อ รูป สี และปักหมุดออฟฟิศได้ที่ปุ่มด้านขวา' : 'ลงชื่อ รูป และสีประจำตัวก่อน แล้วค่อยจองอำเภอบนแผนที่'}
+                </Text>
+              </View>
+              <Button3D
+                title={me.hasProfile ? 'ข้อมูลของฉัน' : 'ลงชื่อ'}
+                size="sm"
+                variant={me.hasProfile ? 'secondary' : 'primary'}
+                onPress={() => router.push('/zone-map/profile')}
+              />
+            </View>
+          </Card3D>
+        </TourTarget>
+      ) : null}
+
+      {me?.keyman && data?.income ? <ZoneIncomeCard income={data.income} /> : null}
 
       {/* รายชื่อผู้จัดการเขต */}
       <TourTarget id="network.zone-map.managers">

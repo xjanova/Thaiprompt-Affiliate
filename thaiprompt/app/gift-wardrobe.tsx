@@ -132,7 +132,7 @@ export default function GiftWardrobeScreen() {
       ) : (
         <View style={styles.stack}>
           {!!error && !data && (
-            <Card3D style={styles.card}>
+            <Card3D contentStyle={styles.card}>
               <Text style={[typography.bodySm, { color: colors.danger }]}>{error}</Text>
               <Button3D title="ลองใหม่" icon="arrows-clockwise" size="sm" variant="secondary" onPress={() => load()} />
             </Card3D>
@@ -140,7 +140,7 @@ export default function GiftWardrobeScreen() {
 
           {/* ตัวอย่างหน้าตาที่คนอื่นเห็น */}
           {!!data && (
-            <Card3D gradientBorder style={styles.card}>
+            <Card3D gradientBorder contentStyle={styles.card}>
               <SectionHeader title="คนอื่นเห็นคุณแบบนี้" subtitle="ในคอมเมนต์ไลฟ์ การ์ดไรเดอร์ และหัวร้าน" />
               <View style={styles.previewRow}>
                 <PersonAvatar uri={user?.avatar} name={displayName} size={60} frame={equipped?.frame} />
@@ -178,7 +178,7 @@ export default function GiftWardrobeScreen() {
               const list = data.items.filter((c) => c.kind === kind);
               if (list.length === 0) return null;
               return (
-                <Card3D key={kind} style={styles.card}>
+                <Card3D key={kind} contentStyle={styles.card}>
                   <SectionHeader
                     title={cosmeticKindLabel(kind)}
                     subtitle={kind === 'badge' ? `สวมได้พร้อมกัน ${data.limits.max_badges} อัน` : 'สวมได้ทีละชิ้น — สวมชิ้นใหม่จะแทนชิ้นเดิม'}

@@ -546,7 +546,7 @@ export default function ProductDetailScreen() {
                 <>
                   <Icon name="star" size={15} color={colors.gold} weight="fill" />
                   <Text style={[typography.bodySm, styles.bold, { color: colors.textStrong }]}>{Number(product.rating).toFixed(1)}</Text>
-                  <Text style={[typography.bodySm, { color: colors.textMuted }]}>({product.review_count} รีวิว)</Text>
+                  <Text style={[typography.bodySm, { color: colors.textMuted }]}>({Number(product.review_count).toLocaleString('th-TH')} รีวิว)</Text>
                 </>
               ) : (
                 <Text style={[typography.bodySm, { color: colors.textMuted }]}>ยังไม่มีรีวิว</Text>

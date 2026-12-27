@@ -427,7 +427,7 @@ const PhotoSlot: React.FC<{
     >
       <IconTile icon="camera" tone={required ? 'gold' : 'navy'} size={52} />
       <Text style={[typography.bodyStrong, { color: colors.textStrong }]}>{label}</Text>
-      <Pill label={required ? 'จำเป็น' : 'ไม่บังคับ'} tone={required ? 'gold' : 'neutral'} />
+      <Pill label={required ? 'จำเป็น' : 'ไม่บังคับ'} tone={required ? 'gold' : 'neutral'} style={{ alignSelf: 'center' }} />
     </Pressable>
   );
 };
@@ -1163,7 +1163,7 @@ export default function RiderJobDetailScreen() {
   // สถานะพิเศษ
   // =====================================================
 
-  const screenTitle = job ? `งาน ${job.job_number}` : 'งานของฉัน';
+  const screenTitle = job ? `งาน …${job.job_number.slice(-4)}` : 'งานของฉัน';
 
   if (initialLoading && !job) {
     return (

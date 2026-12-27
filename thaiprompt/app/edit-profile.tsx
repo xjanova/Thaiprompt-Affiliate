@@ -323,7 +323,7 @@ export default function EditProfileScreen() {
       </Card3D>
 
       {/* ---------- บัญชีธนาคาร ---------- */}
-      <GroupLabel title="บัญชีรับเงิน" subtitle="ใช้ตอนถอนเงิน ชื่อบัญชีต้องตรงกับชื่อจริง" style={styles.section} />
+      <GroupLabel title="บัญชีรับเงิน" subtitle="เก็บไว้ในโปรไฟล์ ตอนถอนเงินให้เพิ่มบัญชีที่หน้าถอนเงิน" style={styles.section} />
       <Card3D padding={spacing.lg}>
         <Field label="ธนาคาร" value={form.bank_name} onChangeText={set('bank_name')} placeholder="เช่น กสิกรไทย" maxLength={100} containerStyle={styles.noTop} />
         <Field label="เลขบัญชี" value={form.bank_account} onChangeText={set('bank_account')} placeholder="ตัวเลขเท่านั้น" keyboardType="number-pad" error={errors.bank_account} maxLength={20} />

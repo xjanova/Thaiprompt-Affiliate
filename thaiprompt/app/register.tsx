@@ -542,7 +542,7 @@ export default function RegisterScreen() {
                             styles.checkbox,
                             accept
                               ? { borderColor: colors.gold, backgroundColor: colors.gold }
-                              : { borderColor: colors.border, backgroundColor: colors.inset },
+                              : { borderColor: colors.textFaint, backgroundColor: colors.inset },
                           ]}
                         >
                           {accept && <Icon name="check" size={15} color={colors.textOnGold} weight="bold" />}

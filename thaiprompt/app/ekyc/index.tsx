@@ -61,6 +61,7 @@ export default function EkycIntroScreen() {
   const [consent, setConsent] = useState(false);
   const [starting, setStarting] = useState(false);
   const [legacyOnly, setLegacyOnly] = useState(false);
+  const [loadFailed, setLoadFailed] = useState(false);
   const startingRef = useRef(false);
 
   // จำว่ามาจากการกระทำไหน (หน้าผลใช้ทำปุ่มกลับไปทำต่อ) + เริ่มขั้นตอนใหม่ทุกครั้งที่เปิดหน้านี้
@@ -76,8 +77,10 @@ export default function EkycIntroScreen() {
     if (!res.success) {
       // server ยังไม่มีระบบ eKYC (404) → ใช้การส่งเอกสารแบบเดิมแทน (ไม่ขังผู้ใช้)
       if (res.status === 404) setLegacyOnly(true);
+      else setLoadFailed(true);
       return;
     }
+    setLoadFailed(false);
     useEkycStore.getState().setStatus(res.data);
     // รอเจ้าหน้าที่ตรวจอยู่ / ยังตรวจคำขอก่อนหน้า → ดูผลแทน (ถ่ายใหม่ได้จากหน้าผลถ้า server ให้ can_retake)
     if (res.data.processing || (res.data.kyc_status === 'pending' && !res.data.can_start)) {
@@ -177,7 +180,7 @@ export default function EkycIntroScreen() {
           {verified ? 'ยืนยันตัวตนเรียบร้อยแล้ว' : 'ยืนยันตัวตนด้วย AI'}
         </Text>
         <Text style={[typography.bodySm, { color: colors.onHeaderMuted }]}>
-          ครั้งเดียว ใช้ได้ทั้งสั่งของ รับงาน และเปิดร้าน
+          ครั้งเดียว ใช้ได้ทั้งถอนเงิน รับงาน และเปิดร้าน
         </Text>
       </View>
     </View>
@@ -314,6 +317,16 @@ export default function EkycIntroScreen() {
           <Text style={[typography.bodySm, styles.flex, { color: colors.text }]}>
             ระบบยืนยันตัวตนด้วย AI ยังไม่เปิดใช้ในตอนนี้ ส่งรูปบัตรและเซลฟี่ให้เจ้าหน้าที่ตรวจแทนได้เลย
           </Text>
+        </View>
+      )}
+
+      {loadFailed && !status && (
+        <View style={[styles.warn, { backgroundColor: colors.warningSoft }]}>
+          <Icon name="warning-circle" size={18} color={colors.warning} />
+          <Text style={[typography.bodySm, styles.flex, { color: colors.text }]}>
+            โหลดสถานะยืนยันตัวตนไม่สำเร็จ
+          </Text>
+          <Button3D title="ลองใหม่" size="sm" variant="secondary" onPress={refresh} />
         </View>
       )}
 

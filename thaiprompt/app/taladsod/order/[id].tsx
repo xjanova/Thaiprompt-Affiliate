@@ -328,6 +328,27 @@ export default function TaladsodOrderScreen() {
           </Notice>
         )}
 
+        {/* ---------- ส่งไม่สำเร็จ: บอกว่าเกิดอะไรขึ้นและติดต่อใคร ---------- */}
+        {order.order_status === 'delivery_failed' && (
+          <Notice
+            tone="danger"
+            icon="warning-circle"
+            style={styles.handover}
+            action={
+              <Button3D
+                title="ติดต่อทีมงาน"
+                icon="headset"
+                size="sm"
+                variant="secondary"
+                onPress={() => router.push('/support' as never)}
+                style={[styles.gapTopSm, styles.selfStart]}
+              />
+            }
+          >
+            จัดส่งไม่สำเร็จ ทีมงานกำลังตรวจสอบและจะติดต่อกลับ
+          </Notice>
+        )}
+
         {/* ---------- 💛 ไรเดอร์คนโปรด: ล็อกที่เลือกไว้ตอนสั่ง + ปุ่มคนโปรดหลังส่งถึง (2026-12-20) ---------- */}
         {isRider && (
           <BuyerRiderLockCard lock={order.customer_rider_lock} delivered={order.favorite_rider} style={styles.handover} />
@@ -344,6 +365,59 @@ export default function TaladsodOrderScreen() {
             style={styles.handover}
           />
         )}
+
+        {/* ---------- ปุ่ม ---------- */}
+        <View style={styles.actions}>
+          {canConfirm && (
+            <Button3D title="ได้รับของแล้ว" icon="check-circle" variant="primary" size="lg" fullWidth onPress={() => openSheet('confirm')} />
+          )}
+          {order.can_review && !canConfirm && (
+            <Button3D title="ให้คะแนนร้าน" icon="star" size="lg" fullWidth onPress={() => openSheet('review')} />
+          )}
+          {order.buyer_rating !== null && (
+            <View style={styles.ratedRow} accessible accessibilityLabel={`คุณให้ ${ratedStars} ดาว แล้ว ขอบคุณนะ`}>
+              <Text style={[typography.caption, { color: colors.textMuted }]}>คุณให้</Text>
+              <View style={styles.ratedStars}>
+                {Array.from({ length: ratedStars }).map((_, n) => (
+                  <Icon key={n} name="star" size={14} color={colors.gold} weight="fill" />
+                ))}
+              </View>
+              <Text style={[typography.caption, { color: colors.textMuted }]}>แล้ว ขอบคุณนะ</Text>
+            </View>
+          )}
+          {cancelView.late ? (
+            // ร้านเตรียมของนาน / หาไรเดอร์ไม่ได้ → บอกเหตุผล + ปุ่มยกเลิกเด่นขึ้น
+            <Notice
+              tone="warning"
+              icon="hourglass"
+              action={
+                <Button3D
+                  title="ยกเลิกออเดอร์"
+                  icon="x-circle"
+                  size="sm"
+                  variant="secondary"
+                  disabled={sheetBusy}
+                  onPress={() => openSheet('cancel')}
+                  style={[styles.gapTopSm, styles.selfStart]}
+                />
+              }
+            >
+              {cancelView.note}
+            </Notice>
+          ) : (
+            canCancel && <Button3D title="ยกเลิกออเดอร์" variant="ghost" size="md" fullWidth onPress={() => openSheet('cancel')} />
+          )}
+          {terminal && (
+            <Button3D
+              title="สั่งจากร้านนี้อีก"
+              icon="storefront"
+              variant="secondary"
+              size="md"
+              fullWidth
+              onPress={() => (seller ? router.push(`/taladsod/shop/${seller.id}` as never) : router.push('/taladsod' as never))}
+            />
+          )}
+        </View>
 
         {/* ---------- 💬📞 แชท + โทรในระบบ (ไม่ใช่ผู้ร่วมห้อง = ไม่แสดง) ---------- */}
         <OrderChatButton type="fresh-market" orderId={order.id} />
@@ -502,59 +576,6 @@ export default function TaladsodOrderScreen() {
             )}
           </Card3D>
         )}
-
-        {/* ---------- ปุ่ม ---------- */}
-        <View style={styles.actions}>
-          {canConfirm && (
-            <Button3D title="ได้รับของแล้ว" icon="check-circle" variant="primary" size="lg" fullWidth onPress={() => openSheet('confirm')} />
-          )}
-          {order.can_review && !canConfirm && (
-            <Button3D title="ให้คะแนนร้าน" icon="star" size="lg" fullWidth onPress={() => openSheet('review')} />
-          )}
-          {order.buyer_rating !== null && (
-            <View style={styles.ratedRow} accessible accessibilityLabel={`คุณให้ ${ratedStars} ดาว แล้ว ขอบคุณนะ`}>
-              <Text style={[typography.caption, { color: colors.textMuted }]}>คุณให้</Text>
-              <View style={styles.ratedStars}>
-                {Array.from({ length: ratedStars }).map((_, n) => (
-                  <Icon key={n} name="star" size={14} color={colors.gold} weight="fill" />
-                ))}
-              </View>
-              <Text style={[typography.caption, { color: colors.textMuted }]}>แล้ว ขอบคุณนะ</Text>
-            </View>
-          )}
-          {cancelView.late ? (
-            // ร้านเตรียมของนาน / หาไรเดอร์ไม่ได้ → บอกเหตุผล + ปุ่มยกเลิกเด่นขึ้น
-            <Notice
-              tone="warning"
-              icon="hourglass"
-              action={
-                <Button3D
-                  title="ยกเลิกออเดอร์"
-                  icon="x-circle"
-                  size="sm"
-                  variant="secondary"
-                  disabled={sheetBusy}
-                  onPress={() => openSheet('cancel')}
-                  style={[styles.gapTopSm, styles.selfStart]}
-                />
-              }
-            >
-              {cancelView.note}
-            </Notice>
-          ) : (
-            canCancel && <Button3D title="ยกเลิกออเดอร์" variant="ghost" size="md" fullWidth onPress={() => openSheet('cancel')} />
-          )}
-          {terminal && (
-            <Button3D
-              title="สั่งจากร้านนี้อีก"
-              icon="storefront"
-              variant="secondary"
-              size="md"
-              fullWidth
-              onPress={() => (seller ? router.push(`/taladsod/shop/${seller.id}` as never) : router.push('/taladsod' as never))}
-            />
-          )}
-        </View>
 
         {/* ---------- ยกเลิก ---------- */}
         <FormSheet
@@ -718,7 +739,8 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
   },
   actions: {
-    marginTop: spacing.xxl,
+    marginTop: spacing.md,
+    marginBottom: spacing.sm,
     gap: spacing.sm,
   },
   ratedRow: {

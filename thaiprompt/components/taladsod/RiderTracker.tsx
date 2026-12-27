@@ -297,6 +297,8 @@ export const RiderTracker: React.FC<RiderTrackerProps> = ({
               <Text numberOfLines={1} style={[typography.bodyStrong, styles.name, { color: colors.textStrong }]}>
                 {rider.name || 'ไรเดอร์'}
               </Text>
+            </View>
+            <View style={styles.sealRow}>
               {/* ตรายืนยันตัวตน + ตราผ่านการอบรม (server รุ่นเก่าไม่ส่ง = ไม่แสดง) */}
               <TrustSeals verified={rider.verified} training={rider.training_badge} size={15} compact />
               {!!rider.rating && (
@@ -306,7 +308,7 @@ export const RiderTracker: React.FC<RiderTrackerProps> = ({
                 </View>
               )}
             </View>
-            <Text numberOfLines={1} style={[typography.caption, { color: colors.textMuted }]}>
+            <Text numberOfLines={2} style={[typography.caption, { color: colors.textMuted }]}>
               {[rider.vehicle_type_text, rider.vehicle_plate ? `ทะเบียน ${rider.vehicle_plate}` : null].filter(Boolean).join(' · ') ||
                 'ไรเดอร์ในชุมชน'}
             </Text>
@@ -408,6 +410,12 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
+  },
+  sealRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: spacing.xs,
   },
   name: {
     flexShrink: 1,

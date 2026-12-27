@@ -101,7 +101,7 @@ export default function ServiceDetailScreen() {
               )}
             </View>
           </View>
-          <InfoRow icon="coins" label="ราคาเริ่มต้น" value={<PriceText amount={toNum(service.base_price)} size="lg" tone="gold" bold />} />
+          <InfoRow icon="coins" label="ราคาเริ่มต้น" value={toNum(service.base_price) > 0 ? <PriceText amount={toNum(service.base_price)} size="lg" tone="gold" bold /> : 'สอบถามราคา'} />
           {!!duration && <InfoRow icon="clock" label="ใช้เวลาประมาณ" value={duration} />}
           {typeof service.reviews_count === 'number' && (
             <InfoRow icon="star" label="รีวิว" value={service.reviews_count > 0 ? `${service.reviews_count} รีวิว` : 'ยังไม่มีรีวิว'} last />

@@ -379,7 +379,7 @@ export default function CartScreen() {
         }
         contentStyle={{ paddingBottom: 130 + Math.max(insets.bottom, spacing.md) }}
       >
-        <NoticeBanner tone="info" text="สินค้าร้านค้า ตลาดไทยพร้อม และฝากหิ้ว สั่งรวมกันไม่ได้ ต้องทำแยกคนละออเดอร์" />
+        <NoticeBanner tone="info" text="สินค้าร้านค้า ตลาดไทยพร้อม และฝากหิ้ว สั่งรวมกันไม่ได้ ต้องทำแยกคนละออเดอร์" style={styles.group} />
         <TourTarget id="order.cart.items">
         {groups.map((group, groupIndex) => (
           <Card3D key={group.key} padding={0} radius={22} style={styles.group}>
@@ -490,7 +490,7 @@ export default function CartScreen() {
         <View style={styles.flex}>
           <TourTarget id="order.cart.total">
             <Text style={[typography.caption, { color: colors.textMuted }]}>ยอดรวมโดยประมาณ</Text>
-            <PriceText amount={summary.grand_total} size="lg" tone="gold" />
+            <PriceText amount={summary.grand_total} size={summary.grand_total >= 10000 ? 'md' : 'lg'} tone="gold" />
             {/* 🪙 ยอดเหรียญ TPIX โดยประมาณ (ราคาสดจาก DEX · ยอดจริงออกตอนสั่งซื้อ) */}
             {summary.tpix_payable !== false && <TpixTotal thb={summary.grand_total} lines={tpixLines} size="xs" />}
           </TourTarget>

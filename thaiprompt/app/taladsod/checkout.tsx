@@ -1080,7 +1080,11 @@ export default function TaladsodCheckoutScreen() {
                   ? 'กำลังสั่ง…'
                   : quotePending
                     ? 'กำลังคำนวณค่าส่ง…'
-                    : payment === 'tpix'
+                    : feePending
+                      ? pin
+                        ? 'จุดนี้ส่งไม่ถึง เปลี่ยนจุดส่ง'
+                        : 'ปักหมุดจุดส่งก่อน'
+                      : payment === 'tpix'
                       ? `ไปจ่ายด้วย TPIX ${formatBaht(total)}`
                       : `ยืนยันสั่ง ${formatBaht(total)}`
               }
@@ -1088,7 +1092,7 @@ export default function TaladsodCheckoutScreen() {
               size="lg"
               fullWidth
               loading={placing}
-              disabled={!shopCart.can_checkout || quotePending}
+              disabled={!shopCart.can_checkout || quotePending || (feePending && !!pin)}
               onPress={confirmAndSubmit}
             />
           )}

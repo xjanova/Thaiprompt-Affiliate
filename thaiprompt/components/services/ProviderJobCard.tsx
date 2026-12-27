@@ -9,7 +9,7 @@ import { Card3D, Icon, Pill, PriceText } from '@/components/ui';
 import { CategoryBadge } from './ServiceKit';
 import { useTheme, spacing, radii, typography } from '@/theme';
 import type { ProviderJob } from '@/services/api/providerApi';
-import { formatCountdown, formatDurationMinutes, formatThaiDateTimeShort, providerJobTone } from '@/utils/serviceBooking';
+import { formatCountdown, formatDurationMinutes, formatThaiDateTimeShort, providerJobLabel, providerJobTone } from '@/utils/serviceBooking';
 
 /** นับถอยหลังถึงเส้นตายตอบรับ (อัปเดตทุกวินาที เฉพาะเมื่อมี deadline) */
 export const useCountdown = (deadline: string | null | undefined): string | null => {
@@ -55,7 +55,7 @@ export const ProviderJobCard: React.FC<{ job: ProviderJob; onPress: () => void }
         </View>
       )}
       <View style={[styles.row, styles.gapTop]}>
-        <Pill label={job.status_text || job.status} tone={providerJobTone(job.status)} />
+        <Pill label={providerJobLabel(job.status, job.status_text)} tone={providerJobTone(job.status)} />
         <View style={styles.flex} />
         {!!countdown && (
           <View style={[styles.countdown, { backgroundColor: colors.warningSoft }]}>

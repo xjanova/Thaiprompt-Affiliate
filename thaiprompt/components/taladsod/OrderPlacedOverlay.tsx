@@ -72,7 +72,7 @@ export const OrderPlacedOverlay: React.FC<{
   onClose: () => void;
   title?: string;
   message?: string;
-}> = ({ visible, onClose, title = 'สั่งเรียบร้อยแล้ว!', message = 'ร้านได้รับออเดอร์แล้ว รอสักครู่นะ' }) => {
+}> = ({ visible, onClose, title = 'สั่งเรียบร้อยแล้ว!', message = 'ส่งออเดอร์ให้ร้านแล้ว รอร้านกดรับนะ' }) => {
   const { colors, gradients } = useTheme();
   const { width } = useWindowDimensions();
   const pop = useSharedValue(0);

@@ -447,7 +447,7 @@ export default function StoreDetailScreen() {
           {storefront?.header?.show_stats !== false && (
           <View style={[styles.stats, { borderTopColor: colors.divider }]}>
             <View style={styles.stat}>
-              <Text style={[typography.h3, styles.statValue, { color: colors.textStrong }]}>{Number(store?.product_count) || 0}</Text>
+              <Text style={[typography.h3, styles.statValue, { color: colors.textStrong }]}>{(Number(store?.product_count) || 0).toLocaleString('th-TH')}</Text>
               <Text style={[typography.micro, { color: colors.textMuted }]}>สินค้า</Text>
             </View>
             <View style={[styles.statDivider, { backgroundColor: colors.divider }]} />
@@ -458,11 +458,11 @@ export default function StoreDetailScreen() {
                   {ratingCount > 0 ? rating.toFixed(1) : '—'}
                 </Text>
               </View>
-              <Text style={[typography.micro, { color: colors.textMuted }]}>{ratingCount > 0 ? `${ratingCount} รีวิว` : 'ยังไม่มีรีวิว'}</Text>
+              <Text style={[typography.micro, { color: colors.textMuted }]}>{ratingCount > 0 ? `${ratingCount.toLocaleString('th-TH')} รีวิว` : 'ยังไม่มีรีวิว'}</Text>
             </View>
             <View style={[styles.statDivider, { backgroundColor: colors.divider }]} />
             <View style={styles.stat}>
-              <Text style={[typography.h3, styles.statValue, { color: colors.textStrong }]}>{followerCount}</Text>
+              <Text style={[typography.h3, styles.statValue, { color: colors.textStrong }]}>{followerCount.toLocaleString('th-TH')}</Text>
               <Text style={[typography.micro, { color: colors.textMuted }]}>ผู้ติดตาม</Text>
             </View>
           </View>

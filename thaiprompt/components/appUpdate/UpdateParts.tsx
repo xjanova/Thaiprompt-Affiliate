@@ -161,6 +161,6 @@ const styles = StyleSheet.create({
   },
   trustText: {
     flexShrink: 1,
-    textAlign: 'center',
+    textAlign: 'left',
   },
 });

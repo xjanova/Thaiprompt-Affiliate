@@ -398,7 +398,11 @@ export default function ReadingScreen() {
               </Text>
             </View>
 
-            <GlassIconButton icon="share-network" accessibilityLabel="แชร์ผลดูดวง" onPress={handleShare} />
+            {cards.length > 0 ? (
+              <GlassIconButton icon="share-network" accessibilityLabel="แชร์ผลดูดวง" onPress={handleShare} />
+            ) : (
+              <View style={{ width: 44 }} />
+            )}
           </Animated.View>
 
           {/* Spread Info */}
@@ -414,12 +418,14 @@ export default function ReadingScreen() {
 
           {/* Cards Section */}
           <View style={styles.cardsSection}>
-            <View style={styles.sectionTitleRow}>
-              <Icon name="cards" size={20} color={colors.goldLight} />
-              <Text style={[typography.h2, { color: colors.onHeader }]}>
-                ไพ่ที่คุณเลือก ({cards.length} ใบ)
-              </Text>
-            </View>
+            {cards.length > 0 && (
+              <View style={styles.sectionTitleRow}>
+                <Icon name="cards" size={20} color={colors.goldLight} />
+                <Text style={[typography.h2, { color: colors.onHeader }]}>
+                  ไพ่ที่คุณเลือก ({cards.length} ใบ)
+                </Text>
+              </View>
+            )}
 
             {cards.map((card, i) => (
               <ReadingCard

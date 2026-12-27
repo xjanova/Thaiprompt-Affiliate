@@ -152,7 +152,7 @@ export const PromptPayQR: React.FC<PromptPayQRProps> = ({ payment, state, title,
       <View style={styles.header}>
         <IconTile icon="qr-code" tone="gold" size={40} />
         <View style={styles.flex}>
-          <Text style={[typography.h3, { color: colors.textStrong }]} numberOfLines={1}>
+          <Text style={[typography.h3, { color: colors.textStrong }]} numberOfLines={2}>
             {title || 'สแกนจ่ายด้วยพร้อมเพย์'}
           </Text>
           <Text style={[typography.micro, { color: colors.textMuted }]}>Thai QR · พร้อมเพย์</Text>

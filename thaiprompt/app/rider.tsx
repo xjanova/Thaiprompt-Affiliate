@@ -827,7 +827,7 @@ export default function RiderScreen() {
         {isFeatureEnabled('SERVICES_ENABLED') && (
           <ActionTile
             icon="gear-six"
-            title="รับงานช่าง/บริการด้วย"
+            title="รับงานช่างด้วย"
             caption="ซ่อมแอร์ ไฟ ประปา แม่บ้าน นวด"
             onPress={() => router.push('/provider' as never)}
           />
@@ -927,7 +927,7 @@ export default function RiderScreen() {
               icon="star"
               tone="gold"
               value={rider.rating_count > 0 ? num(rider.rating).toFixed(1) : '-'}
-              caption={rider.rating_count > 0 ? `จาก ${rider.rating_count} รีวิว` : 'ยังไม่มีรีวิว'}
+              caption={rider.rating_count > 0 ? `จาก ${num(rider.rating_count).toLocaleString('th-TH')} รีวิว` : 'ยังไม่มีรีวิว'}
               style={styles.gridItem}
             />
             <StatTile

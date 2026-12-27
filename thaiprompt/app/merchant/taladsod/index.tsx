@@ -624,7 +624,7 @@ export default function TaladsodSellerScreen() {
               />
               <StatTile
                 label="รายรับสุทธิสะสม"
-                value={<PriceText amount={stats.total_revenue} size="lg" tone="success" />}
+                value={<PriceText amount={stats.total_revenue} size="md" tone="success" />}
                 icon="coins"
                 tone="success"
                 caption={`จาก ${stats.total_sales.toLocaleString('th-TH')} ออเดอร์ที่สำเร็จ`}

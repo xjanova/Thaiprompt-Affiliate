@@ -32,7 +32,7 @@ export interface BannerCardProps {
   subtitle?: string | null;
   ctaLabel?: string | null;
   onPress?: () => unknown;
-  /** ความสูง (ค่าเริ่มต้น 172) */
+  /** ความสูงขั้นต่ำ (ค่าเริ่มต้น 172) — ข้อความยาวการ์ดสูงขึ้นเอง ไม่ตัดหัวข้อ/ปุ่ม */
   height?: number;
   /** ป้ายเหนือหัวข้อ เช่น "ใหม่" */
   badge?: string;
@@ -65,7 +65,7 @@ export const BannerCard: React.FC<BannerCardProps> = ({
       style={style}
       accessibilityLabel={accessibilityLabel || [title, subtitle].filter(Boolean).join(' — ') || 'แบนเนอร์'}
     >
-      <View style={[styles.frame, { height, borderRadius: radius, backgroundColor: '#0C1A33' }]}>
+      <View style={[styles.frame, { minHeight: height, borderRadius: radius, backgroundColor: '#0C1A33' }]}>
         {source ? (
           <Image
             source={source}

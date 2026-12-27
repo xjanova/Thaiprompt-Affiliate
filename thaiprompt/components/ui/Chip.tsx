@@ -13,7 +13,7 @@
 import React from 'react';
 import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
-import { useTheme, radii, toneColors, shadowStyle, type Tone } from '@/theme';
+import { palette, useTheme, radii, toneColors, shadowStyle, type Tone } from '@/theme';
 import { Text } from './Text';
 import { IconSlot } from './Icon';
 import { selectionHaptic } from './haptics';
@@ -149,17 +149,19 @@ export interface PillProps {
   size?: ChipSize;
   /** ทองไล่เฉดแบบเด่น (เช่น ป้าย "ใหม่") */
   solid?: boolean;
+  /** วางบนรูปถ่าย: พื้นแดงทึบ ตัวขาว (พื้นโปร่งปกติอ่านไม่ออกบนรูปในโหมดมืด) */
+  onPhoto?: boolean;
   style?: StyleProp<ViewStyle>;
 }
 
-export const Pill: React.FC<PillProps> = ({ label, tone = 'neutral', icon, size = 'sm', solid = false, style }) => {
+export const Pill: React.FC<PillProps> = ({ label, tone = 'neutral', icon, size = 'sm', solid = false, onPhoto = false, style }) => {
   const { colors, gradients } = useTheme();
   const onHeader = useOnHeader();
   const t = toneColors(tone, colors);
   const font = size === 'sm' ? 11.5 : 13;
   const padY = size === 'sm' ? 3 : 5;
   const padX = size === 'sm' ? 8 : 12;
-  const fg = solid ? colors.textOnGold : onHeader ? ON_HEADER_FG[tone] : t.fg;
+  const fg = solid ? colors.textOnGold : onPhoto ? '#FFFFFF' : onHeader ? ON_HEADER_FG[tone] : t.fg;
 
   const content = (
     <View style={[styles.pillRow, { paddingVertical: padY, paddingHorizontal: padX }]}>
@@ -187,7 +189,9 @@ export const Pill: React.FC<PillProps> = ({ label, tone = 'neutral', icon, size 
     <View
       style={[
         styles.pill,
-        onHeader
+        onPhoto
+          ? { backgroundColor: palette.red500 }
+          : onHeader
           ? { backgroundColor: colors.headerGlass, borderWidth: 1, borderColor: colors.headerGlassBorder }
           : { backgroundColor: t.bg },
         style,

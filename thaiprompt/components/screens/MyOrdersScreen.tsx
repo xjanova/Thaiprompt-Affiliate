@@ -108,7 +108,7 @@ const OrderRow: React.FC<{ order: ShopOrderListItem }> = ({ order }) => {
           icon={order.delivery_method === 'pickup' ? 'storefront' : order.delivery_method === 'rider' ? 'moped' : 'package'}
           text={`${
             order.delivery_method === 'pickup' ? 'รับที่ร้าน' : order.delivery_method === 'rider' ? 'ส่งด้วยไรเดอร์' : 'ส่งพัสดุ'
-          } · ${order.items_count} ชิ้น`}
+          } · ${order.items_count} รายการ`}
           style={styles.flex}
         />
         <PriceText amount={order.total_amount} size="md" tone="gold" />

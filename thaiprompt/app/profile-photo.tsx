@@ -177,7 +177,7 @@ export default function MyProfileScreen() {
     <View style={styles.hero}>
       <PersonAvatar uri={avatar} name={user.name} size={108} verified={verified} surfaceColor={colors.navyFill} />
       <View style={styles.nameRow}>
-        <Text style={[typography.serifLg, { color: colors.onHeader }]} numberOfLines={1}>
+        <Text style={[typography.serifLg, { color: colors.onHeader, flexShrink: 1, textAlign: 'center' }]} numberOfLines={2}>
           {user.name}
         </Text>
         {verified && <VerifiedBadge size={22} />}

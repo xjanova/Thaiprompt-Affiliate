@@ -248,7 +248,7 @@ const HistoryRow: React.FC<{ job: RiderJobSummary; first: boolean; last: boolean
           {job.title || job.job_type_text}
         </Text>
         <Text style={[typography.caption, { color: colors.textMuted }]} numberOfLines={1}>
-          {job.job_number} · {formatThaiDateTime(job.completed_at || job.accepted_at || job.created_at)}
+          {formatThaiDateTime(job.completed_at || job.accepted_at || job.created_at)} · {job.job_number}
         </Text>
         {!!awaiting && (
           <Text style={[typography.caption, { color: awaiting.tone === 'danger' ? colors.danger : colors.goldDeep }]} numberOfLines={2}>
@@ -521,7 +521,7 @@ export default function RiderEarningsScreen() {
             label="ยอดในกระเป๋า"
             icon="wallet"
             tone="info"
-            value={<PriceText amount={summary.wallet_balance} size="lg" tone="strong" />}
+            value={<PriceText amount={summary.wallet_balance} size="md" tone="strong" />}
             onPress={() => router.push('/(tabs)/wallet' as never)}
             style={styles.gridItem}
           />
@@ -529,7 +529,7 @@ export default function RiderEarningsScreen() {
             label="รายได้สะสมทั้งหมด"
             icon="trophy"
             tone="gold"
-            value={<PriceText amount={summary.total_earnings_all_time} size="lg" tone="strong" />}
+            value={<PriceText amount={summary.total_earnings_all_time} size="md" tone="strong" />}
             style={styles.gridItem}
           />
           <StatTile

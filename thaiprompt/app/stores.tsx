@@ -49,7 +49,7 @@ const StoreRow: React.FC<{ store: StoreListItem }> = ({ store }) => {
             {store.isOfficial && <Icon name="seal-check" size={17} color={colors.goldDeep} weight="fill" />}
           </View>
           <View style={styles.metaRow}>
-            <Text style={[typography.caption, { color: colors.textMuted }]}>{Number(store.productCount) || 0} สินค้า</Text>
+            <Text style={[typography.caption, { color: colors.textMuted }]}>{(Number(store.productCount) || 0).toLocaleString('th-TH')} สินค้า</Text>
             {ratingCount > 0 && (
               <>
                 <Text style={[typography.caption, { color: colors.textFaint }]}>·</Text>
