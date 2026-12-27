@@ -296,7 +296,7 @@ class ClassroomController extends Controller
         $answers = $request->input('answers', []);
 
         try {
-            $result = $this->quiz->submit($user, $attempt, is_array($answers) ? $answers : []);
+            $result = $this->quiz->submit($user, $attempt, is_array($answers) ? $answers : [], (array) $request->input('integrity', []), $request->ip());
         } catch (ClassroomException $e) {
             if ($e->errorCode === 'ATTEMPT_SUBMITTED') {
                 return redirect()->route('user.classroom.result', $attempt);

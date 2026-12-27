@@ -9,7 +9,7 @@
        $lesson (บทแบบฝึกหัด · null = ข้อสอบท้ายคอร์ส)
      ฟิลด์: question · type (single|multiple|true_false) · choices[0..5] (ช่องว่างถูกตัดทิ้ง)
             single/true_false → correct_index (วงกลม) · multiple → correct_indexes[] (ช่องติ๊ก ≥ 1)
-            explanation · is_active · lesson_id (ซ่อน — เฉพาะเพิ่มข้อแบบฝึกหัด)
+            topic (เฉพาะข้อสอบ = ชื่อบทที่มีคำตอบ) · explanation · is_active · lesson_id (ซ่อน — เฉพาะเพิ่มข้อแบบฝึกหัด)
      ถูก/ผิด ใช้ตัวเลือกคงที่ ClassroomQuestion::TRUE_FALSE_CHOICES (ช่องตัวเลือกถูกปิดไม่ส่ง)
      ════════════════════════════════════════════════════════════ --}}
 @php
@@ -104,8 +104,26 @@
         </div>
         @error('correct_index') <div class="tr-error">{{ $message }}</div> @enderror
 
+        @unless($lesson)
         <div>
-            <label class="tr-label" for="explanation">คำอธิบายเฉลย (แสดงหลังส่งคำตอบ)</label>
+            <label class="tr-label" for="topic">บทเรียนที่มีคำตอบข้อนี้</label>
+            <select id="topic" name="topic" class="tr-select">
+                @php
+                    $topicNow = (string) old('topic', $question->topic);
+                    $topics = $course->lessons()->pluck('title')->push($topicNow)->filter()->unique();
+                @endphp
+                <option value="">ไม่ระบุ</option>
+                @foreach($topics as $topicTitle)
+                    <option value="{{ $topicTitle }}" @selected($topicNow === $topicTitle)>{{ $topicTitle }}</option>
+                @endforeach
+            </select>
+            <div class="tr-help">ระบบสุ่มข้อสอบให้ครบทุกบท และบอกคนที่ตอบผิดว่าต้องกลับไปอ่านบทไหน</div>
+            @error('topic') <div class="tr-error">{{ $message }}</div> @enderror
+        </div>
+        @endunless
+
+        <div>
+            <label class="tr-label" for="explanation">{{ $lesson ? 'คำอธิบายเฉลย (แสดงหลังส่งคำตอบ)' : 'คำอธิบายเฉลย (เห็นเฉพาะแอดมิน ผู้สอบไม่เห็น เพื่อกันลอก)' }}</label>
             <textarea id="explanation" name="explanation" class="tr-textarea" rows="2" maxlength="1000">{{ old('explanation', $question->explanation) }}</textarea>
             @error('explanation') <div class="tr-error">{{ $message }}</div> @enderror
         </div>

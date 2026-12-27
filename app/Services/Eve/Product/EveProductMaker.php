@@ -48,7 +48,7 @@ class EveProductMaker
         $this->assertReady($draft, $user, $revision, $fee);
 
         // ด่านตรวจสินค้าเดิมของระบบ — ทำก่อนหักเงิน ของที่ห้ามขายจะไม่โดนหักแล้วต้องคืน
-        $this->publisher->assertAllowed($draft, [(string) $draft->photo_path]);
+        $this->publisher->assertAllowed($draft, (string) $draft->photo_path);
 
         $attempt = DB::transaction(function () use ($draft, $user, $revision, $fee) {
             $locked = EveProductDraft::whereKey($draft->id)->lockForUpdate()->firstOrFail();
@@ -146,7 +146,7 @@ class EveProductMaker
     private function assertStudioPhotoMatches(EveProductDraft $draft, string $path): void
     {
         try {
-            $this->publisher->assertAllowed($draft, [$path]);
+            $this->publisher->assertAllowed($draft, $path);
         } catch (EveProductException $e) {
             throw new EveProductException('IMAGE_MISMATCH', in_array($e->errorCode, ['PRODUCT_IMAGE_MISMATCH', 'PRODUCT_PROHIBITED'], true)
                 ? 'รูปที่ AI ทำออกมาไม่ตรงกับสินค้า Eve จึงไม่เอามาใช้ค่ะ ลองถ่ายรูปให้ชัดขึ้นแล้วกดใหม่ได้'

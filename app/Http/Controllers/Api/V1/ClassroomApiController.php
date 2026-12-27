@@ -16,6 +16,7 @@ use App\Services\Classroom\ClassroomPresenter;
 use App\Services\Classroom\ClassroomProgressService;
 use App\Services\Classroom\ClassroomQuizService;
 use App\Services\Classroom\ClassroomRewardService;
+use App\Services\Classroom\ExamIntegrity;
 use App\Support\SafeLog;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -291,7 +292,7 @@ class ClassroomApiController extends Controller
         return $this->run(function () use ($user, $id) {
             $attempt = $this->quiz->start($user, $this->activeCourse($id));
 
-            return $this->ok($this->presenter->attemptQuestions($attempt), 'เริ่มสอบได้เลย มีเวลา 30 นาที');
+            return $this->ok($this->presenter->attemptQuestions($attempt), 'เริ่มสอบได้เลย มีเวลา '.ExamIntegrity::minutesFor((int) $attempt->total).' นาที');
         });
     }
 
@@ -313,8 +314,8 @@ class ClassroomApiController extends Controller
         /** @var User $user */
         $user = $request->user();
 
-        return $this->run(function () use ($user, $id, $data) {
-            $result = $this->quiz->submit($user, $id, (array) $data['answers']);
+        return $this->run(function () use ($user, $id, $data, $request) {
+            $result = $this->quiz->submit($user, $id, (array) $data['answers'], (array) $request->input('integrity', []), $request->ip());
             $payload = $this->presenter->attemptResult($result['attempt'], $result['certification'], $result['completion'] ?? null);
 
             $message = $payload['passed']

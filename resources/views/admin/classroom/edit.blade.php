@@ -120,8 +120,9 @@
                 </div>
             @endif
             <div>
-                <label class="tr-label" for="retry_cooldown_seconds">รอสอบใหม่หลังไม่ผ่าน (วินาที)</label>
+                <label class="tr-label" for="retry_cooldown_seconds">รอสอบใหม่อย่างน้อย (วินาที)</label>
                 <input id="retry_cooldown_seconds" name="retry_cooldown_seconds" type="number" min="0" max="86400" class="tr-input" required value="{{ old('retry_cooldown_seconds', $course->retry_cooldown_seconds) }}">
+                <div class="tr-help">ใส่ 0 = ไม่ต้องรอ · มากกว่า 0 = ไม่ผ่านซ้ำแล้วระบบให้รอนานขึ้นเอง กันการสุ่มเดา</div>
                 @error('retry_cooldown_seconds') <div class="tr-error">{{ $message }}</div> @enderror
             </div>
             <div>

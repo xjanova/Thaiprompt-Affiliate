@@ -346,13 +346,14 @@ export const getFmPricePreview = async (
  */
 export const createFmListing = async (
   input: FmCreateListingInput,
-  options: { signal?: AbortSignal } = {}
+  options: { signal?: AbortSignal; confirmPhoto?: boolean } = {}
 ): Promise<ApiResult<FmOwnerListingFull>> => {
   const form = new FormData();
   const put = (key: string, value: unknown) => {
     if (value === undefined || value === null) return;
     form.append(key, typeof value === 'boolean' ? (value ? '1' : '0') : String(value));
   };
+  if (options.confirmPhoto) put('confirm_photo_review', true);
   put('title', input.title);
   put('description', input.description);
   put('category_id', input.category_id);
@@ -382,9 +383,12 @@ export const createFmListing = async (
 /** PUT /fresh-market/listings/{id} — ส่งเฉพาะช่องที่เปลี่ยน */
 export const updateFmListingDetails = async (
   listingId: number,
-  body: FmListingDetailsBody
+  body: FmListingDetailsBody,
+  confirmPhoto = false
 ): Promise<ApiResult<FmOwnerListingFull>> => {
-  const result = await withMessage(apiPut<any>(`/fresh-market/listings/${listingId}`, body));
+  const result = await withMessage(
+    apiPut<any>(`/fresh-market/listings/${listingId}`, confirmPhoto ? { ...body, confirm_photo_review: true } : body)
+  );
   return result.success ? { ...result, data: normalizeListingFull(result.data) } : result;
 };
 

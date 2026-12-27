@@ -138,7 +138,7 @@ class NovaClassroomVideoPagesTest extends TestCase
         $resultPage = $this->actingAs($user)->get(route('user.classroom.result', $attempt->id))->assertOk()
             ->assertSee('ผ่านการอบรมผู้ขาย')
             ->assertSee('data-training-badge="seller"', false)
-            ->assertSee('คำอธิบายข้อ 1');
+            ->assertDontSee('คำอธิบายข้อ 1');
         $this->assertFullNova($resultPage->getContent());
     }
 

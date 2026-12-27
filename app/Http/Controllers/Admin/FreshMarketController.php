@@ -645,6 +645,15 @@ class FreshMarketController extends Controller
      */
     public function approveListing(FreshMarketListing $listing)
     {
+        // รูปหลักรอตัดสินอยู่ = อนุมัติรูปไปด้วย (ไม่งั้นสินค้าเปิดขายไม่ได้)
+        $photoReviews = app(\App\Services\ProductSafety\ProductPhotoReviewService::class);
+        if ($review = $photoReviews->pendingFor($listing)) {
+            $photoReviews->approve($review, auth()->user());
+            $listing->refresh();
+        } elseif ($listing->photoHeld()) {
+            return redirect()->back()->with('error', 'สินค้านี้ไม่ผ่านอนุมัติรูปหลัก ต้องรอร้านเปลี่ยนรูปก่อน');
+        }
+
         $hasStock = (int) $listing->quantity_available > 0;
 
         $listing->update([

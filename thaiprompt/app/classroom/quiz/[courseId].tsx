@@ -5,7 +5,8 @@
  * - ต้องเลือกคำตอบก่อนไปข้อถัดไป/ก่อนส่ง (ข้อความเตือนไทยใต้ตัวเลือก) · ส่งแล้วกันกดซ้ำ (in-flight guard)
  * - QUIZ_LOCKED (ยังดูวิดีโอไม่ครบ) · QUIZ_COOLDOWN (นับถอยหลังจาก retry_available_at) · ATTEMPT_EXPIRED (หมดเวลา → เริ่มรอบใหม่)
  * - ผ่าน = การ์ดฉลองพร้อมตรา "ผ่านการอบรม" + "+N คะแนนความประพฤติ" · รีเฟรชโปรไฟล์ให้ตราขึ้นทุกจุด
- * - ไม่ผ่าน = เฉลยเฉพาะข้อที่ผิดพร้อมคำอธิบาย + นับถอยหลังทำใหม่
+ * - ไม่ผ่าน = บอกข้อที่ผิดและบทที่ต้องทบทวน (server ไม่ส่งเฉลย กันลอก) + นับถอยหลังทำใหม่
+ * - นับการสลับออกจากแอปขณะสอบ ส่งไปกับคำตอบให้ทีมงานดู (integrity)
  * - ออกกลางคัน → ถามยืนยันก่อน (คำตอบที่เลือกไว้จะหาย)
  *
  * (2026-12-20) คำถาม 3 ชนิด: ข้อเดียว · ถูก/ผิด · หลายคำตอบ (ส่งเป็น array) · เฉลยข้อหลายคำตอบแสดงครบทุกตัว
@@ -13,7 +14,7 @@
  */
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Alert, Linking, Pressable, StyleSheet, View } from 'react-native';
+import { Alert, AppState, Linking, Pressable, StyleSheet, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import Animated, { FadeInDown, ZoomIn } from 'react-native-reanimated';
 import { router, useLocalSearchParams, useNavigation } from 'expo-router';
@@ -89,6 +90,22 @@ export default function ClassroomQuizScreen() {
 
   inProgressRef.current = phase.kind === 'answering';
 
+  // สลับออกจากแอประหว่างสอบ — นับไว้ส่งไปกับคำตอบ (ไม่ตัดสิทธิ์)
+  const leavesRef = useRef({ leaves: 0, away_seconds: 0, leftAt: 0 });
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (state) => {
+      const l = leavesRef.current;
+      if (state === 'background' && inProgressRef.current && !l.leftAt) {
+        l.leaves += 1;
+        l.leftAt = Date.now();
+      } else if (state === 'active' && l.leftAt) {
+        l.away_seconds += Math.round((Date.now() - l.leftAt) / 1000);
+        l.leftAt = 0;
+      }
+    });
+    return () => sub.remove();
+  }, []);
+
   // ออกกลางคันระหว่างตอบ → ถามก่อน (ปุ่มย้อนกลับของหัว/ของเครื่อง/ปัด)
   useEffect(() => {
     const unsub = navigation.addListener('beforeRemove', (e: any) => {
@@ -149,6 +166,7 @@ export default function ClassroomQuizScreen() {
           setIntroError('แบบทดสอบนี้ยังไม่มีคำถาม ลองใหม่ภายหลังนะ');
           return;
         }
+        leavesRef.current = { leaves: 0, away_seconds: 0, leftAt: 0 };
         setAnswers({});
         setIndex(0);
         setInlineError(null);
@@ -202,7 +220,10 @@ export default function ClassroomQuizScreen() {
     setInlineError(null);
     try {
       // ข้อหลายคำตอบส่งเป็น array · ข้อเดียว/ถูกผิดส่งเป็นตัวเลข (เหมือนเดิม)
-      const res = await submitLmsQuiz(attempt.attempt_id, buildAnswersPayload(attempt.questions, answers));
+      const res = await submitLmsQuiz(attempt.attempt_id, buildAnswersPayload(attempt.questions, answers), {
+        leaves: leavesRef.current.leaves,
+        away_seconds: leavesRef.current.away_seconds,
+      });
       if (!mountedRef.current) return;
       if (res.success) {
         inProgressRef.current = false;
@@ -377,7 +398,7 @@ export default function ClassroomQuizScreen() {
               </Text>
               <Pill label="ยังไม่ผ่าน" tone="warning" style={{ alignSelf: 'center' }} />
               <Text style={[typography.bodySm, styles.centerText, styles.gapTop, { color: colors.textMuted }]}>
-                ต้องตอบถูกอย่างน้อย {passScore} ข้อ ดูเฉลยด้านล่าง ทบทวนบทเรียนแล้วลองใหม่ได้เลย
+                ต้องตอบถูกอย่างน้อย {passScore} ข้อ ดูเรื่องที่ต้องทบทวนด้านล่าง กลับไปอ่านบทเรียนแล้วลองใหม่ได้เลย
               </Text>
               {cooldownMs > 0 && (
                 <Text style={[typography.bodyStrong, styles.gapTop, { color: colors.warning }]} accessibilityLiveRegion="polite">
@@ -413,10 +434,10 @@ export default function ClassroomQuizScreen() {
           />
         )}
 
-        {/* เฉลยข้อที่ผิด */}
+        {/* ข้อที่ผิด + บทที่ต้องทบทวน */}
         {wrong.length > 0 && (
           <>
-            <Text style={[typography.h2, styles.sectionTitle, { color: colors.textStrong }]}>เฉลยข้อที่ตอบผิด ({wrong.length} ข้อ)</Text>
+            <Text style={[typography.h2, styles.sectionTitle, { color: colors.textStrong }]}>ข้อที่ต้องทบทวน ({wrong.length} ข้อ)</Text>
             {wrong.map((r, wi) => {
               const q = questionById.get(r.question_id);
               const qNo = attempt.questions.findIndex((x) => x.id === r.question_id) + 1;

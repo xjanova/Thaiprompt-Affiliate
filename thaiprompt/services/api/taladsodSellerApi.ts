@@ -402,6 +402,9 @@ export interface FmOwnerListing {
   order_count: number;
   option_groups: FmOptionGroup[];
   updated_at: string | null;
+  /** รูปหลักรอแอดมินอนุมัติ / ไม่อนุมัติ (null = ปกติ) */
+  photo_review_status: string | null;
+  photo_review_message: string | null;
 }
 
 export interface FmListingUpdateBody {
@@ -574,6 +577,8 @@ export const normalizeListing = (raw: any): FmOwnerListing => ({
   order_count: num(raw?.order_count),
   option_groups: normalizeOptionGroups(raw?.option_groups),
   updated_at: toText(raw?.updated_at),
+  photo_review_status: toText(raw?.photo_review_status),
+  photo_review_message: toText(raw?.photo_review_message),
 });
 
 export const normalizeOrder = (raw: any): FmSellerOrder => ({
@@ -799,8 +804,13 @@ export const updateFmListing = async (listingId: number, body: FmListingUpdateBo
 };
 
 /** POST /fresh-market/listings/{id}/images (multipart images[] ≤ 5MB/รูป · รวมไม่เกิน 5 รูป) */
-export const addFmListingImages = async (listingId: number, uris: string[]): Promise<ApiResult<FmOwnerListing>> => {
+export const addFmListingImages = async (
+  listingId: number,
+  uris: string[],
+  confirmPhoto = false
+): Promise<ApiResult<FmOwnerListing>> => {
   const form = new FormData();
+  if (confirmPhoto) form.append('confirm_photo_review', '1');
   uris.forEach((uri, i) => {
     form.append('images[]', fileFromUri(uri, `listing-${listingId}-${Date.now()}-${i}`) as unknown as Blob);
   });
@@ -813,14 +823,18 @@ export const addFmListingImages = async (listingId: number, uris: string[]): Pro
 };
 
 /** DELETE /fresh-market/listings/{id}/images {url} — url = path เดิมจาก server */
-export const removeFmListingImage = async (listingId: number, url: string): Promise<ApiResult<FmOwnerListing>> => {
-  const result = await withSellerMessage(apiDelete<any>(`/fresh-market/listings/${listingId}/images`, { url }));
+export const removeFmListingImage = async (listingId: number, url: string, confirmPhoto = false): Promise<ApiResult<FmOwnerListing>> => {
+  const result = await withSellerMessage(
+    apiDelete<any>(`/fresh-market/listings/${listingId}/images`, confirmPhoto ? { url, confirm_photo_review: true } : { url })
+  );
   return result.success ? { ...result, data: normalizeListing(result.data) } : result;
 };
 
 /** POST /fresh-market/listings/{id}/images/main {url} */
-export const setFmListingMainImage = async (listingId: number, url: string): Promise<ApiResult<FmOwnerListing>> => {
-  const result = await withSellerMessage(apiPost<any>(`/fresh-market/listings/${listingId}/images/main`, { url }));
+export const setFmListingMainImage = async (listingId: number, url: string, confirmPhoto = false): Promise<ApiResult<FmOwnerListing>> => {
+  const result = await withSellerMessage(
+    apiPost<any>(`/fresh-market/listings/${listingId}/images/main`, confirmPhoto ? { url, confirm_photo_review: true } : { url })
+  );
   return result.success ? { ...result, data: normalizeListing(result.data) } : result;
 };
 

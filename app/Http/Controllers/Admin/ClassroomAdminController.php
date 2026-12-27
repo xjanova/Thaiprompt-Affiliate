@@ -519,6 +519,8 @@ class ClassroomAdminController extends Controller
             'certified' => $certified,
             'certifiedTotal' => $certified->total(),
             'needsRefresh' => $needsRefresh,
+            // 🛡️ การสอบที่มีสัญญาณน่าดู (ExamIntegrity) — ให้คนตัดสิน ระบบไม่ตัดสิทธิ์เอง
+            'flagged' => (clone $attempts)->with('user:id,name')->whereJsonLength('integrity->flags', '>', 0)->latest('id')->limit(30)->get(),
         ]);
     }
 
@@ -724,6 +726,7 @@ class ClassroomAdminController extends Controller
             'question' => 'required|string|max:1000',
             'type' => ['sometimes', 'string', Rule::in(array_keys(ClassroomQuestion::TYPES))],
             'explanation' => 'nullable|string|max:1000',
+            'topic' => 'nullable|string|max:190',
             'is_active' => 'sometimes|boolean',
         ];
         if ($isTrueFalse) {
@@ -749,6 +752,7 @@ class ClassroomAdminController extends Controller
             'correct_indexes.required' => 'กรุณาติ๊กคำตอบที่ถูกอย่างน้อย 1 ข้อ',
             'correct_indexes.array' => 'กรุณาติ๊กคำตอบที่ถูกอย่างน้อย 1 ข้อ',
             'explanation.max' => 'คำอธิบายยาวเกิน 1,000 ตัวอักษร',
+            'topic.max' => 'ชื่อหัวข้อยาวเกิน 190 ตัวอักษร',
         ]);
 
         $validator->after(function ($v) use ($choices, $correct, $corrects, $isMultiple, $isTrueFalse) {
@@ -772,6 +776,8 @@ class ClassroomAdminController extends Controller
             'correct_indexes' => $isMultiple ? $corrects : null,
             'explanation' => $request->filled('explanation') ? trim((string) $request->input('explanation')) : null,
             'is_active' => $request->boolean('is_active', true),
+            // ฟอร์มที่ไม่มีช่องนี้ต้องไม่ล้างหัวข้อเดิม
+            ...($request->has('topic') ? ['topic' => trim((string) $request->input('topic')) ?: null] : []),
         ];
     }
 }

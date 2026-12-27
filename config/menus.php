@@ -422,6 +422,7 @@ return [
                 ['label' => 'ภาพรวม', 'route' => 'admin.ecommerce.dashboard', 'icon' => 'fas fa-gauge-high'],
                 ['label' => 'คำสั่งซื้อ', 'route' => 'admin.ecommerce.orders.index', 'icon' => 'fas fa-shopping-cart'],
                 ['label' => 'สินค้าทั้งหมด', 'route' => 'admin.ecommerce.products.index', 'icon' => 'fas fa-box'],
+                ['label' => 'อนุมัติรูปสินค้า', 'route' => 'admin.ecommerce.photo-reviews.index', 'icon' => 'fas fa-image'],
                 ['label' => 'หมวดหมู่สินค้า', 'route' => 'admin.ecommerce.categories.index', 'icon' => 'fas fa-tags'],
                 ['label' => 'รีวิวสินค้า', 'route' => 'admin.ecommerce.reviews.index', 'icon' => 'fas fa-star'],
                 ['label' => 'สินค้าที่ถูกบล็อก', 'route' => 'admin.ecommerce.products.blocked', 'icon' => 'fas fa-ban'],

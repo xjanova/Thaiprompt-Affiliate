@@ -37,7 +37,7 @@
     @include('taladsod.partials.listing-form', ['mode' => 'create', 'listing' => null, 'optionGroups' => []])
 
     <div data-tour="market-shop.listing.save" class="nvm-card nvm-td-bar">
-        <span>สินค้าขึ้นหน้าร้านทันทีหลังบันทึก{{ $seller->is_verified ? '' : ' (เมื่อร้านได้รับการยืนยัน)' }}</span>
+        <span>สินค้าขึ้นหน้าร้านทันทีเมื่อรูปหลักผ่านการตรวจ{{ $seller->is_verified ? '' : ' (เมื่อร้านได้รับการยืนยัน)' }}</span>
         <button type="submit" class="nvm-btn nvm-btn--gold" :disabled="sending">
             <svg class="nvm-ico"><use href="#nvm-i-check"/></svg><span x-text="sending ? 'กำลังบันทึก…' : 'ลงขายสินค้า'">ลงขายสินค้า</span>
         </button>

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Seller;
 
+use App\Http\Controllers\Concerns\ChecksProductPhoto;
 use App\Http\Controllers\Controller;
 use App\Models\Product;
 use App\Models\ProductCategory;
@@ -9,6 +10,7 @@ use App\Models\ProductImage;
 use App\Services\ImageUploadService;
 use App\Services\Pricing\PricingEngine;
 use App\Services\ProductSafety\ProductContentGuard;
+use App\Services\ProductSafety\ProductPhotoReviewService;
 use App\Services\Seller\ProductVariantService;
 use App\Services\Seller\SellerProductService;
 use App\Services\ShippingService;
@@ -18,6 +20,8 @@ use Illuminate\Support\Str;
 
 class ProductController extends Controller
 {
+    use ChecksProductPhoto;
+
     /**
      * เพดานค่าส่งต่อสินค้าที่ผู้ขายตั้งเองได้ (บาท) — กันตั้งค่าส่งสูงผิดปกติ (เช่น 10,000 บาท)
      * ร่วมกับคูปองส่งฟรีเพื่อดึงเงินจากระบบ (รีวิว Wave-1) · ค่าส่งเกินนี้ให้แอดมินตั้งแทน
@@ -140,8 +144,9 @@ class ProductController extends Controller
         $variants = $variantService->parsePayload($request->input('variants_json'), $storePrice);
 
         // 🛡️ AI ตรวจรูป/สินค้าผิดกฎหมาย ก่อนเก็บไฟล์และก่อนเปิด transaction
-        if ($denied = $products->contentDenied((int) auth()->id(), 'web', $request->all(), $this->newImages($request), null, $variants)) {
-            return back()->withInput()->with('error', $denied['message']);
+        $denied = $products->contentDenied((int) auth()->id(), 'web', $request->all(), $this->incomingMain($request), null, $variants);
+        if ($blocked = $this->photoBlocked($request, $denied)) {
+            return $blocked;
         }
 
         DB::beginTransaction();
@@ -240,10 +245,12 @@ class ProductController extends Controller
                 }
             }
 
+            $held = app(ProductPhotoReviewService::class)->settle($product, $denied, (int) auth()->id());
+
             DB::commit();
 
             return redirect()->route('seller.products.index')
-                ->with('success', 'เพิ่มสินค้าเรียบร้อยแล้ว');
+                ->with('success', $held ? 'บันทึกสินค้าแล้ว รอแอดมินอนุมัติรูปหลักก่อนขึ้นขาย' : 'เพิ่มสินค้าเรียบร้อยแล้ว');
 
         } catch (\Illuminate\Validation\ValidationException $e) {
             DB::rollBack();
@@ -351,8 +358,9 @@ class ProductController extends Controller
             : null;
 
         // 🛡️ AI ตรวจเฉพาะเมื่อชื่อ/รายละเอียด/ตัวเลือก/รูปเปลี่ยน (แก้ราคา สต็อก ไม่ต้องรอ)
-        if ($denied = $products->contentDenied((int) auth()->id(), 'web', $request->all(), $this->newImages($request), $product, $variants)) {
-            return back()->withInput()->with('error', $denied['message']);
+        $denied = $products->contentDenied((int) auth()->id(), 'web', $request->all(), $this->incomingMain($request, $product), $product, $variants);
+        if ($blocked = $this->photoBlocked($request, $denied)) {
+            return $blocked;
         }
 
         DB::beginTransaction();
@@ -505,13 +513,15 @@ class ProductController extends Controller
                 }
             }
 
+            $held = app(ProductPhotoReviewService::class)->settle($product, $denied, (int) auth()->id());
+
             DB::commit();
 
             // 🐛 (2026-12-25) เดิมส่ง URL จาก accessor เข้า deleteImage() ไฟล์เก่าจึงไม่เคยถูกลบ · ออเดอร์เก่ายังใช้รูปอยู่ = ไม่ลบ
             app(SellerProductService::class)->deleteFileIfUnused($oldMainImage ?? null);
 
             return redirect()->route('seller.products.index')
-                ->with('success', 'อัพเดตสินค้าเรียบร้อยแล้ว');
+                ->with('success', $held ? 'บันทึกสินค้าแล้ว สินค้ายังไม่ขึ้นขาย: '.$product->photoReviewMessage() : 'อัพเดตสินค้าเรียบร้อยแล้ว');
 
         } catch (\Illuminate\Validation\ValidationException $e) {
             DB::rollBack();
@@ -559,6 +569,10 @@ class ProductController extends Controller
         $product = Product::where('id', $id)
             ->where('seller_id', auth()->id())
             ->firstOrFail();
+
+        if ($product->photoHeld()) {
+            return back()->with('error', $product->photoReviewMessage());
+        }
 
         $product->is_active = ! $product->is_active;
         $product->save();
@@ -703,14 +717,29 @@ class ProductController extends Controller
         ];
     }
 
-    /**
-     * รูปที่ส่งมาใหม่ทั้งหมด (รูปหลัก + รูปเพิ่มเติม)
-     *
-     * @return array<int, \Illuminate\Http\UploadedFile>
-     */
-    private function newImages(Request $request): array
+    private function incomingMain(Request $request, ?Product $product = null): ?\Illuminate\Http\UploadedFile
     {
-        return ProductContentGuard::uploadedFiles([$request->file('main_image'), $request->file('images')]);
+        // ฟอร์มเว็บไม่เลื่อนรูปเพิ่มเติมขึ้นเป็นรูปหลัก แต่หน้าร้านโชว์รูปแรกแทนเมื่อไม่มีรูปหลัก
+        $gallery = $product?->images()->exists() ? [] : ProductContentGuard::uploadedFiles($request->file('images'));
+
+        return SellerProductService::incomingMain($request->file('main_image'), $gallery, $product);
+    }
+
+    /**
+     * คำตอบเมื่อยังบันทึกไม่ได้ (หรือคำขอตรวจรูปอย่างเดียว) — null = บันทึกต่อได้
+     *
+     * @param  array<string, mixed>|null  $denied
+     */
+    private function photoBlocked(Request $request, ?array $denied): \Illuminate\Http\JsonResponse|\Illuminate\Http\RedirectResponse|null
+    {
+        if ($this->photoCheckOnly($request)) {
+            return $this->photoCheckReply($denied);
+        }
+        if ($denied === null || ($denied['can_confirm'] && $this->photoConfirmed($request))) {
+            return null;
+        }
+
+        return back()->withInput()->with('error', $denied['message'])->with('photo_can_confirm', $denied['can_confirm']);
     }
 
     /**

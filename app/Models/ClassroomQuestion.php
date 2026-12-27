@@ -20,6 +20,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property array<int, string> $choices
  * @property int $correct_index
  * @property string|null $explanation
+ * @property string|null $topic ชื่อบทเรียนที่มีคำตอบ
  * @property bool $is_active
  */
 class ClassroomQuestion extends Model
@@ -54,6 +55,7 @@ class ClassroomQuestion extends Model
         'correct_index',
         'correct_indexes',
         'explanation',
+        'topic',
         'is_active',
     ];
 

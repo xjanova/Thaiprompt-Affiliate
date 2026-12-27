@@ -462,6 +462,7 @@
                         @error('images.*')<div class="sv4-err">{{ $message }}</div>@enderror
                     </div>
                 </div>
+                <x-seller.photo-check :item="$product" />
             </div>
 
             {{-- 6) หมวดหมู่และรายละเอียด --}}
