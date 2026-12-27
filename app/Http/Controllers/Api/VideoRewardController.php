@@ -187,7 +187,10 @@ class VideoRewardController extends Controller
                 break;
         }
 
-        $leaderboard = $query->limit(100)->get();
+        $leaderboard = $query->limit(100)->get()->map(fn (UserVideoLevel $row) => array_merge(
+            $row->toArray(),
+            ['user' => BoardVisibility::publicProfile($row->user)]
+        ));
 
         return response()->json([
             'success' => true,

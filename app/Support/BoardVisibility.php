@@ -52,6 +52,21 @@ final class BoardVisibility
     }
 
     /**
+     * ข้อมูลสมาชิกเท่าที่บอร์ดส่งให้คนอื่นเห็นได้ — ห้ามส่งโมเดล User ทั้งก้อน (มีอีเมล เบอร์ ที่อยู่ ติดไปด้วย)
+     *
+     * @return array{id: int, name: string, avatar: ?string, profile_picture_url: string}|null
+     */
+    public static function publicProfile(?User $user): ?array
+    {
+        return $user === null ? null : [
+            'id' => (int) $user->id,
+            'name' => (string) $user->name,
+            'avatar' => $user->avatar,
+            'profile_picture_url' => $user->profile_picture_url,
+        ];
+    }
+
+    /**
      * ตัดแถวของบัญชีที่ซ่อนออกจาก query (แถวที่ไม่มีเจ้าของยังอยู่)
      *
      * @template T
