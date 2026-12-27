@@ -60,13 +60,13 @@ class EveTrainingRuleTest extends TestCase
     }
 
     /** @return array<string, mixed> */
-    private function chat(?User $user, string $message, array $history = []): array
+    private function chat(?User $user, string $message, array $history = [], string $modelReply = 'ได้ค่ะ'): array
     {
-        $this->mock(FortuneAIService::class, function (MockInterface $mock) {
-            $mock->shouldReceive('chatWithCustomSystemPrompt')->andReturnUsing(function (...$args) {
+        $this->mock(FortuneAIService::class, function (MockInterface $mock) use ($modelReply) {
+            $mock->shouldReceive('chatWithCustomSystemPrompt')->andReturnUsing(function (...$args) use ($modelReply) {
                 $this->prompt = array_values($args)[0];
 
-                return ['response' => 'ได้ค่ะ'];
+                return ['response' => $modelReply];
             });
         });
         if ($user) {
@@ -149,6 +149,36 @@ class EveTrainingRuleTest extends TestCase
         $data = $this->chat(null, 'ต้องสอบไหม', [['role' => 'user', 'content' => 'สมัครไรเดอร์ยังไง'], ['role' => 'assistant', 'content' => 'กรอกใบสมัครค่ะ']]);
         $this->assertContains(route('user.classroom.course', $rider->id), array_column($data['actions'], 'url'));
         $this->assertStringNotContainsString($seller->title, $this->prompt);
+    }
+
+    public function test_answers_about_starting_never_leave_out_the_exam(): void
+    {
+        $this->openCourse('seller', ['title' => 'คอร์สผู้ขายของจริง']);
+        $course = $this->openCourse('rider', ['title' => 'คอร์สไรเดอร์ของจริง']);
+        $shop = 'ร้านใหม่ต้องเรียนและสอบผ่านคอร์ส "คอร์สผู้ขายของจริง" ในห้องเรียนก่อน จึงจะเปิดร้านได้ค่ะ';
+        $rider = 'ไรเดอร์ใหม่ต้องเรียนและสอบผ่านคอร์ส "คอร์สไรเดอร์ของจริง" ในห้องเรียนก่อน จึงจะเปิดรับงานได้ค่ะ';
+
+        $this->assertStringContainsString('ร้านตลาดไทยพร้อม: สมัครและลงเมนูได้เลย แต่กดเปิดร้านไม่ได้จนกว่าจะสอบผ่าน', $this->knows('อยากเปิดร้าน'));
+        foreach (['เปิดร้านตลาดไทยพร้อมกดตรงไหน' => $shop, 'เปิดร้าน e-commerce ยังไง' => $shop, 'สมัครไรเดอร์ยังไง' => $rider] as $question => $sentence) {
+            $this->assertStringContainsString($sentence, $this->chat(null, $question, [], 'สมัครได้เลย ไม่ต้องรออนุมัติค่ะ')['reply'], $question);
+        }
+
+        // บอกอยู่แล้ว หรือถามเรื่องอื่น → ไม่เติม ("ตรวจสอบ" ไม่ใช่การบอกเรื่องสอบ)
+        $this->assertStringNotContainsString($shop, $this->chat(null, 'เปิดร้านตลาดไทยพร้อมกดตรงไหน', [], 'สมัครแล้วสอบให้ผ่านก่อนค่ะ')['reply']);
+        $this->assertStringContainsString($shop, $this->chat(null, 'เปิดร้านตลาดไทยพร้อมกดตรงไหน', [], 'กรอกแล้วตรวจสอบข้อมูลค่ะ')['reply']);
+        foreach (['เปิดร้านเสียตังไหม', 'ถอนเงินยังไง'] as $other) {
+            $this->assertStringNotContainsString('สอบผ่านคอร์ส', $this->chat(null, $other, [], 'ได้เลยค่ะ')['reply'], $other);
+        }
+
+        // สอบผ่านแล้วไม่ต้องได้ยินอีก
+        $user = $this->eveUser();
+        app(ClassroomCertifier::class)->certify($user, $course);
+        $this->assertStringNotContainsString($rider, $this->chat($user, 'สมัครไรเดอร์ยังไง', [], 'กรอกใบสมัครค่ะ')['reply']);
+
+        // ปิดคอร์ส = ไม่บังคับ
+        $course->update(['is_active' => false]);
+        Cache::flush();
+        $this->assertStringNotContainsString($rider, $this->chat($this->eveUser(), 'สมัครไรเดอร์ยังไง', [], 'กรอกใบสมัครค่ะ')['reply']);
     }
 
     public function test_a_new_rider_hears_what_is_left_and_an_exempt_one_is_left_alone(): void
