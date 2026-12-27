@@ -358,6 +358,83 @@ $job?->forceFill(['tracking_token' => $job->tracking_token ?: Str::random(40)])-
 $ids['track'] = $job?->tracking_token;
 $ids['board'] = array_key_first(App\Services\HallOfFame\HallOfFameService::boards());
 
+// 📊 หน้าที่ต้องมีข้อมูลย้อนหลังหรือค่าตั้งของระบบ (ค่าตั้งชุดเดียวกับที่ใช้จริงบนเว็บ ณ 2026-12-28)
+foreach (['mlm_enabled' => ['1', 'boolean'], 'unilevel_enabled' => ['1', 'boolean'], 'commission_per_pv' => ['1', 'decimal'], 'max_commission_percentage' => ['50.00', 'decimal'],
+    'volume_retention_enabled' => ['1', 'boolean'], 'volume_retention_monthly_pv' => ['100', 'decimal'], 'volume_retention_grace_days' => ['7', 'integer'],
+    'unilevel_levels' => [json_encode(array_map(fn ($l, $p) => ['level' => $l, 'percentage' => $p], [1, 2, 3, 4, 5], [5, 3, 2, 1, 1])), 'json']] as $name => [$value, $type]) {
+    $put('mlm_global_settings', ['key' => $name], ['value' => $value, 'type' => $type, 'input_type' => 'text', 'group' => 'general', 'description' => $name]);
+}
+App\Models\FortuneTellingSetting::getSettings()->forceFill(['fortune_flat_plan_enabled' => true, 'fortune_flat_min_bill' => 99])->save();
+DB::table('coin_exchange_rates')->delete();
+foreach ([[100, 10, 0.10, 1], [500, 55, 0.11, 3], [1000, 120, 0.12, 5]] as [$coins, $money, $rate, $level]) {
+    $put('coin_exchange_rates', ['coins_amount' => $coins], ['money_amount' => $money, 'rate' => $rate, 'min_level' => $level, 'min_coins' => $coins, 'is_active' => true]);
+}
+DB::table('products')->where('seller_id', $seller->id)->update(['is_public_approved' => true, 'public_approved_at' => now(), 'pv_value' => 4]);
+(new Database\Seeders\StoreTrophySeeder)->setContainer(app())->setCommand(new class extends Illuminate\Console\Command
+{
+    public function info($string, $verbosity = null) {}
+})->run();
+
+$put('mlm_team_transfer_requests', ['user_id' => $b[0]->id, 'reason' => 'ย้ายไปอยู่กับเพื่อนในพื้นที่เดียวกัน'], ['mlm_member_id' => $kids[0], 'old_unilevel_sponsor_id' => $mlm($partner->id), 'new_unilevel_sponsor_id' => $kids[1], 'status' => 'pending', 'transfer_fee' => 0]);
+foreach ([['demo-visitor-1', 'locked', 2], ['demo-visitor-2', 'converted', 9], ['demo-visitor-3', 'expired', 40]] as [$who, $state, $days]) {
+    $put('lead_locks', ['visitor_identifier' => $who, 'team_leader_id' => $partner->id], ['ip_address' => '192.0.2.10', 'locked_at' => now()->subDays($days), 'expires_at' => now()->subDays($days)->addDays(30),
+        'status' => $state, 'converted_at' => $state === 'converted' ? now()->subDays($days - 1) : null, 'mlm_member_id' => $state === 'converted' ? $kids[0] : null, 'source_url' => 'https://main.thaiprompt.online/join/demo']);
+}
+foreach ([[$partner, 3, 860], [$b[0], 1, 240], [$b[1], 2, 410], [$b[2], 1, 180], [$b[3], 1, 95]] as [$u, $rank, $points]) {
+    $u->forceFill(['current_rank_id' => $rank, 'rank_points' => $points, 'rank_updated_at' => now()->subDays(6)])->save();
+}
+foreach ([[1, 1, 20, 99, 'paid'], [2, 2, 2, 99, 'paid'], [1, 1, 20, 99, 'pending']] as $i => [$from, $level, $amount, $price, $state]) {
+    $put('fortune_commissions', ['user_id' => $partner->id, 'notes' => 'demo-fc-'.$i], ['from_user_id' => $b[$from]->id, 'fortune_reading_id' => 900 + $i, 'level' => $level, 'commission_type' => 'fixed', 'commission_rate' => $amount, 'amount' => $amount, 'reading_price' => $price,
+        'status' => $state, 'paid_at' => $state === 'paid' ? now()->subDays($i + 1) : null, 'created_at' => now()->subHours(5 + $i * 9)]);
+}
+
+// กระเป๋าร้านค้า บัญชีรับเงิน และประวัติถอน
+$shopWallet = $wallets->getOrCreateShopWallet($seller);
+$shopWallet->forceFill(['balance' => 2480])->save();
+foreach ([['SHOPW-DEMO-1', 'commission', 640, 1840, 2480, 'รายได้จากออเดอร์ที่ส่งสำเร็จ', 1], ['SHOPW-DEMO-2', 'withdrawal', 500, 2340, 1840, 'ถอนเข้าบัญชีธนาคาร', 6], ['SHOPW-DEMO-3', 'commission', 920, 1420, 2340, 'รายได้จากออเดอร์ที่ส่งสำเร็จ', 9]] as [$no, $type, $amount, $before, $after, $text, $days]) {
+    $put('wallet_transactions', ['transaction_id' => $no], ['wallet_id' => $shopWallet->id, 'user_id' => $seller->id, 'type' => $type, 'amount' => $amount, 'balance_before' => $before, 'balance_after' => $after, 'currency' => 'THB', 'description' => $text, 'status' => 'completed', 'completed_at' => now()->subDays($days), 'created_at' => now()->subDays($days)]);
+}
+$bank = $put('payment_methods', ['user_id' => $seller->id, 'account_number' => '0000000000'], ['type' => 'bank_transfer', 'name' => 'บัญชีร้าน', 'is_default' => true, 'is_active' => true, 'account_name' => 'แม่ครัว ตัวอย่าง', 'bank_name' => 'ธนาคารกสิกรไทย', 'bank_code' => 'KBANK', 'is_verified' => true, 'verified_at' => now()->subDays(20), 'verification_status' => 'approved']);
+foreach ([['WD-DEMO-1', 500, 'completed', 6], ['WD-DEMO-2', 800, 'pending', 0]] as [$no, $amount, $state, $days]) {
+    $put('withdrawal_requests', ['request_id' => $no], ['user_id' => $seller->id, 'wallet_id' => $shopWallet->id, 'amount' => $amount, 'fee' => 0, 'tax' => 0, 'net_amount' => $amount, 'currency' => 'THB', 'status' => $state, 'payment_method_id' => $bank, 'payment_type' => 'bank_transfer',
+        'payment_details' => ['bank_name' => 'ธนาคารกสิกรไทย', 'account_name' => 'แม่ครัว ตัวอย่าง', 'account_number' => '0000000000'], 'payout_date' => now()->subDays($days)->addDays(3)->toDateString(), 'transfer_completed_at' => $state === 'completed' ? now()->subDays($days - 2) : null, 'created_at' => now()->subDays($days)]);
+}
+foreach ([['paid', 220, -9], ['available', 186, -1], ['pending', 110, null]] as $i => [$state, $amount, $days]) {
+    $put('earnings_ledger', ['user_id' => $seller->id, 'source_type' => 'order', 'source_id' => $orders->values()[$i]], ['earning_type' => 'seller_sale', 'gross_amount' => $amount, 'net_amount' => $amount, 'status' => $state, 'available_at' => $days === null ? null : now()->addDays($days + 2),
+        'paid_at' => $state === 'paid' ? now()->subDays(7) : null, 'description' => 'ขายสินค้า ออเดอร์ '.$orders->keys()[$i], 'created_at' => now()->subDays(3 + $i)]);
+}
+foreach ([[0, 'active', 4, 10, 64, 9], [1, 'expired', 30, -16, 120, 14]] as [$i, $state, $from, $to, $views, $sales]) {
+    $put('new_product_promotions', ['product_id' => $products[$i]->id, 'store_id' => $store->id], ['requested_by' => $seller->id, 'status' => $state, 'starts_at' => now()->subDays($from), 'ends_at' => now()->addDays($to), 'views_during_promo' => $views, 'sales_during_promo' => $sales]);
+}
+
+// สถิติร้าน 60 วัน และลูกค้าเก่าย้อนหลัง 4 เดือน (หน้าวิเคราะห์ คาดการณ์ และกลุ่มลูกค้าตามเดือน)
+for ($d = 1; $d <= 60; $d++) {
+    $n = 3 + ($d * 7 % 5);
+    $sale = $n * 88;
+    $visit = 40 + ($d * 13 % 31);
+    $put('vendor_analytics', ['store_id' => $store->id, 'date' => now()->subDays($d)->toDateString()], ['page_views' => $visit * 3, 'unique_visitors' => $visit, 'bounce_rate' => 34 + $d % 9, 'avg_session_duration' => 95 + $d % 40, 'orders_count' => $n, 'total_sales' => $sale, 'avg_order_value' => 88,
+        'products_viewed' => $visit * 2, 'products_added_to_cart' => $n + 4, 'conversion_rate' => round($n / $visit * 100, 2), 'cart_abandonment_rate' => round(4 / ($n + 4) * 100, 2), 'gross_revenue' => $sale, 'net_revenue' => $sale]);
+}
+$done = App\Models\Order::query()->where('order_number', 'DEMO-0999')->with('items')->first();
+$copy = function (App\Models\Order $src, string $no, array $attrs, array $itemAttrs = []) {
+    if (App\Models\Order::query()->where('order_number', $no)->exists()) {
+        return;
+    }
+    $o = $src->replicate();
+    $o->forceFill(['order_number' => $no] + $attrs)->save();
+    foreach ($src->items as $item) {
+        $item->replicate()->forceFill(['order_id' => $o->id, 'created_at' => $attrs['created_at'] ?? now()] + $itemAttrs)->save();
+    }
+};
+foreach ([[0, 4], [1, 4], [2, 4], [0, 3], [1, 3], [3, 3], [0, 2], [2, 2], [3, 2], [1, 1], [3, 1], [0, 1]] as $i => [$who, $months]) {
+    $at = now()->subMonthsNoOverflow($months)->startOfMonth()->addDays(3 + $i);
+    $copy($done, 'DEMO-OLD-'.($i + 1), ['user_id' => $b[$who]->id, 'created_at' => $at, 'updated_at' => $at, 'paid_at' => $at, 'delivered_at' => $at]);
+}
+$parcel = App\Models\Order::query()->where('order_number', 'DEMO-1005')->with('items')->first();
+if ($parcel) {
+    $copy($parcel, 'DEMO-1007', ['status' => 'shipped', 'shipped_at' => now()->subHours(20), 'tracking_number' => 'TH0000000000X', 'created_at' => now()->subDays(2)], ['status' => 'shipped']);
+}
+
 Cache::flush();
 file_put_contents($idsPath, json_encode($ids, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT));
 echo "เติมข้อมูลตัวอย่างสำหรับคู่มือเสร็จ\n";

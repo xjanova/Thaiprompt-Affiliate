@@ -138,12 +138,12 @@
       "x": 2.31,
       "y": 63.03,
       "w": 95.38,
-      "h": 9.24
+      "h": 11.61
      },
      {
       "id": "shop.commissions#tabs",
       "x": 2.31,
-      "y": 73.22,
+      "y": 75.59,
       "w": 95.38,
       "h": 6.96
      }
@@ -157,9 +157,9 @@
      {
       "id": "shop.commissions#table",
       "x": 2.31,
-      "y": 54,
+      "y": 44.88,
       "w": 95.38,
-      "h": 33.59
+      "h": 42.68
      }
     ]
    }
@@ -524,16 +524,9 @@
      {
       "id": "shop.sales-report#table",
       "x": 2.31,
-      "y": 10.75,
+      "y": 9.8,
       "w": 95.38,
-      "h": 76.75
-     },
-     {
-      "id": "shop.sales-report#earning",
-      "x": 97.56,
-      "y": 22.54,
-      "w": 1.67,
-      "h": 9.75
+      "h": 80.95
      }
     ]
    }
@@ -728,18 +721,18 @@
       "h": 19.6
      },
      {
-      "id": "shop.wallet#earnings",
+      "id": "shop.wallet#pending",
       "x": 2.31,
       "y": 55.5,
       "w": 95.38,
-      "h": 16.29
+      "h": 6.99
      },
      {
-      "id": "shop.wallet#release",
+      "id": "shop.wallet#earnings",
       "x": 2.31,
-      "y": 72.74,
+      "y": 63.43,
       "w": 95.38,
-      "h": 9.24
+      "h": 16.29
      }
     ]
    },
@@ -749,18 +742,39 @@
     "height": 1055,
     "marks": [
      {
+      "id": "shop.wallet#release",
+      "x": 2.31,
+      "y": 9.82,
+      "w": 95.38,
+      "h": 11.61
+     },
+     {
       "id": "shop.wallet#quick",
       "x": 2.31,
-      "y": 25.34,
+      "y": 22.38,
       "w": 95.38,
       "h": 28.55
      },
      {
+      "id": "shop.wallet#recent",
+      "x": 2.31,
+      "y": 51.88,
+      "w": 95.38,
+      "h": 38.88
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/shop-start-money/seller-wallet-index-3.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
       "id": "shop.wallet#transactions",
       "x": 2.31,
-      "y": 54.84,
+      "y": 53.33,
       "w": 95.38,
-      "h": 32.7
+      "h": 34.18
      }
     ]
    }
@@ -781,11 +795,67 @@
       "h": 13.03
      },
      {
-      "id": "shop.wallet-withdraw#no-method",
+      "id": "shop.wallet-withdraw#method",
       "x": 8.72,
       "y": 45.91,
       "w": 82.56,
-      "h": 32.02
+      "h": 10.25
+     },
+     {
+      "id": "shop.wallet-withdraw#amount",
+      "x": 8.72,
+      "y": 57.11,
+      "w": 82.56,
+      "h": 19.37
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/shop-start-money/seller-wallet-withdraw-2.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "shop.wallet-withdraw#note",
+      "x": 8.72,
+      "y": 9.77,
+      "w": 82.56,
+      "h": 16.65
+     },
+     {
+      "id": "shop.wallet-withdraw#pin",
+      "x": 8.72,
+      "y": 27.37,
+      "w": 82.56,
+      "h": 10.25
+     },
+     {
+      "id": "shop.wallet-withdraw#terms",
+      "x": 8.72,
+      "y": 38.57,
+      "w": 82.56,
+      "h": 52.19
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/shop-start-money/seller-wallet-withdraw-3.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "shop.wallet-withdraw#submit",
+      "x": 8.72,
+      "y": 38.27,
+      "w": 82.56,
+      "h": 12.56
+     },
+     {
+      "id": "shop.wallet-withdraw#recent",
+      "x": 2.31,
+      "y": 54.74,
+      "w": 95.38,
+      "h": 32.82
      }
     ]
    }
@@ -810,7 +880,7 @@
       "x": 2.31,
       "y": 28.85,
       "w": 95.38,
-      "h": 41.23
+      "h": 47.87
      }
     ]
    }

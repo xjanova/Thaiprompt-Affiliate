@@ -64,10 +64,12 @@ const resolveUrl = (url) => url.replace(/\{([a-z_]+)\}/g, (_, k) => {
   if (!(k in ids)) throw new Error(`ids.json ไม่มี ${k}`);
   return String(ids[k]);
 });
+// ตัวเลือกจุดแบบอ่านง่ายสำหรับหน้าที่ยังไม่มี data-tour: btn:ข้อความบนปุ่ม · card:ข้อความหัวการ์ด · field:ชื่อช่อง · css:ตัวเลือกปกติ
 const pct = (v, total) => Math.round((v / total) * 10000) / 100;
 
 /** ซ่อนของลอยที่บังเนื้อหา และเปลี่ยนที่อยู่เครื่องทดลองเป็นที่อยู่เว็บจริง */
 const tidy = (page) => page.evaluate(() => {
+  document.querySelectorAll('.tp-cookie').forEach((el) => el.remove());
   document.querySelectorAll('button, a, div').forEach((el) => {
     if (!/^\s*(🔔\s*)?(น้อง Eve|สอนการใช้งานหน้านี้|เปิดเสียงแจ้งเตือน|มีออเดอร์ใหม่)/.test(el.innerText || '')) return;
     for (let n = el; n && n !== document.body; n = n.parentElement) {
@@ -83,7 +85,22 @@ const tidy = (page) => page.evaluate(() => {
 
 /** ตำแหน่งของทุกจุดในหน้า (null = ไม่เห็นบนจอนี้) */
 const measure = (page, targets) => page.evaluate((list) => list.map(({ id, sel }) => {
-  const el = [...document.querySelectorAll(sel)].find((e) => {
+  const [, kind, text] = /^(btn|card|field|css):([\s\S]+)$/.exec(sel) || [];
+  const says = (e) => (e.innerText || '').trim().replace(/\s+/g, ' ').startsWith(text);
+  const card = (e) => {
+    for (let n = e; n && n.tagName !== 'MAIN' && n !== document.body; n = n.parentElement) {
+      const c = getComputedStyle(n);
+      if (n.offsetWidth > 120 && n.offsetHeight > 36 && parseFloat(c.borderRadius) >= 8 && (c.backgroundColor !== 'rgba(0, 0, 0, 0)' || c.backgroundImage !== 'none')) return n;
+    }
+    return e;
+  };
+  const list = {
+    btn: () => [...document.querySelectorAll('main a, main button')].filter(says),
+    card: () => [...document.querySelectorAll('main h1, main h2, main h3, main p, main span, main div')].filter((e) => says(e) && e.children.length < 3 && e.innerText.length < text.length + 60).map(card),
+    field: () => [...document.querySelectorAll(`main [name="${text}"]`)].map((e) => (e.parentElement.querySelector('label') ? e.parentElement : e)),
+    css: () => [...document.querySelectorAll(text)],
+  }[kind] || (() => [...document.querySelectorAll(sel)]);
+  const el = list().find((e) => {
     const r = e.getBoundingClientRect();
     return r.width > 2 && r.height > 2 && getComputedStyle(e).visibility !== 'hidden' && r.right > 4 && r.left < innerWidth - 4;
   });
@@ -148,8 +165,9 @@ async function shoot(page) {
       for (const [sel, value] of shot.fill || []) await page.locator(sel).first().fill(value);
       for (const sel of shot.click || []) { await page.locator(sel).first().click({ timeout: 5000 }); await page.waitForTimeout(500); }
       await tidy(page);
+      if (shot.hide) await page.addStyleTag({ content: `${shot.hide.join(',')} { display: none !important; }` });
 
-      const steps = (topic.tours || []).flatMap((id) => (tours[id] ? tours[id].steps : []).map((s) => ({ id: `${id}#${s.id}`, sel: s.target && s.target.web ? `[data-tour="${s.target.web}"]` : null, optional: s.optional })));
+      const steps = (topic.tours || []).flatMap((id) => (tours[id] ? tours[id].steps : []).filter((s) => !(topic.skip || []).includes(s.id)).map((s) => ({ id: `${id}#${s.id}`, sel: s.target && s.target.web ? `[data-tour="${s.target.web}"]` : null, optional: s.optional })));
       const seen = new Set();
       const targets = [
         ...steps.filter((s) => s.sel && !seen.has(s.sel) && seen.add(s.sel)),

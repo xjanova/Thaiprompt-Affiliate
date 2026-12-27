@@ -49,6 +49,20 @@
       "h": 38.24
      }
     ]
+   },
+   {
+    "image": "images/classroom/guides/shop-marketing/seller-achievements-index-3.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "shop.achievements#locked",
+      "x": 2.31,
+      "y": 9.87,
+      "w": 95.38,
+      "h": 80.89
+     }
+    ]
    }
   ]
  },
@@ -97,6 +111,13 @@
       "y": 24.5,
       "w": 95.38,
       "h": 7.2
+     },
+     {
+      "id": "shop.achievements-trophies#tier",
+      "x": 2.31,
+      "y": 48.52,
+      "w": 95.38,
+      "h": 42.24
      }
     ]
    }
@@ -110,11 +131,18 @@
     "height": 1055,
     "marks": [
      {
+      "id": "shop.analytics-ai#insights",
+      "x": 2.31,
+      "y": 29.32,
+      "w": 95.38,
+      "h": 40.33
+     },
+     {
       "id": "shop.analytics-ai#forecast",
       "x": 2.31,
-      "y": 64.31,
+      "y": 70.6,
       "w": 95.38,
-      "h": 26.45
+      "h": 20.16
      }
     ]
    },
@@ -124,11 +152,18 @@
     "height": 1055,
     "marks": [
      {
+      "id": "shop.analytics-ai#anomalies",
+      "x": 2.31,
+      "y": 9.85,
+      "w": 95.38,
+      "h": 43.99
+     },
+     {
       "id": "shop.analytics-ai#funnel",
       "x": 2.31,
-      "y": 48.05,
+      "y": 54.78,
       "w": 95.38,
-      "h": 39.45
+      "h": 35.97
      }
     ]
    }
@@ -140,7 +175,22 @@
     "image": "images/classroom/guides/shop-marketing/seller-analytics-cohort-1.webp",
     "width": 488,
     "height": 1055,
-    "marks": []
+    "marks": [
+     {
+      "id": "shop.analytics-cohort#table",
+      "x": 2.31,
+      "y": 29.32,
+      "w": 95.38,
+      "h": 26.87
+     },
+     {
+      "id": "shop.analytics-cohort#howto",
+      "x": 2.31,
+      "y": 57.14,
+      "w": 95.38,
+      "h": 20.74
+     }
+    ]
    }
   ]
  },
@@ -217,9 +267,9 @@
      {
       "id": "shop.analytics#daily",
       "x": 2.31,
-      "y": 69.55,
+      "y": 9.83,
       "w": 95.38,
-      "h": 18.04
+      "h": 80.92
      }
     ]
    }
@@ -845,7 +895,7 @@
       "x": 2.31,
       "y": 29.68,
       "w": 95.38,
-      "h": 33.25
+      "h": 18.45
      }
     ]
    }
@@ -866,23 +916,37 @@
       "h": 7.2
      },
      {
-      "id": "shop.marketing-promote#list",
+      "id": "shop.marketing-promote#blocked",
       "x": 2.31,
       "y": 29.32,
       "w": 95.38,
-      "h": 61.43
+      "h": 11.23
      },
+     {
+      "id": "shop.marketing-promote#list",
+      "x": 2.31,
+      "y": 41.5,
+      "w": 95.38,
+      "h": 49.26
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/shop-marketing/seller-marketing-select-product-2.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
      {
       "id": "shop.marketing-promote#score",
       "x": 6.67,
-      "y": 73.31,
+      "y": 9.77,
       "w": 46.67,
       "h": 5.21
      },
      {
       "id": "shop.marketing-promote#submit",
       "x": 52.82,
-      "y": 73.31,
+      "y": 9.77,
       "w": 40.51,
       "h": 5.21
      }

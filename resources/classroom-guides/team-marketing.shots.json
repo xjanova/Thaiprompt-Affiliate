@@ -296,11 +296,11 @@
       "h": 6.4
      },
      {
-      "id": "marketing.recruit-leads#empty",
-      "x": 6.41,
-      "y": 66.97,
-      "w": 87.18,
-      "h": 23.79
+      "id": "marketing.recruit-leads#row",
+      "x": 9.49,
+      "y": 77.55,
+      "w": 25.7,
+      "h": 10.07
      }
     ]
    }
@@ -324,6 +324,27 @@
    },
    {
     "image": "images/classroom/guides/team-marketing/marketplace-products-2.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "marketing.affiliate-products#price",
+      "x": 6.41,
+      "y": 9.83,
+      "w": 87.18,
+      "h": 4.74
+     },
+     {
+      "id": "marketing.affiliate-products#open",
+      "x": 6.41,
+      "y": 17.65,
+      "w": 87.18,
+      "h": 5.45
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/team-marketing/marketplace-products-3.webp",
     "width": 488,
     "height": 1055,
     "marks": [
@@ -362,14 +383,14 @@
      {
       "id": "marketing.dividend-simulator#team",
       "x": 6.41,
-      "y": 9.87,
+      "y": 9.78,
       "w": 87.18,
       "h": 42.65
      },
      {
       "id": "marketing.dividend-simulator#chart",
       "x": 6.41,
-      "y": 64.31,
+      "y": 64.22,
       "w": 87.18,
       "h": 26.36
      }
@@ -383,16 +404,16 @@
      {
       "id": "marketing.dividend-simulator#referral",
       "x": 2.31,
-      "y": 9.78,
+      "y": 9.81,
       "w": 95.38,
-      "h": 39.41
+      "h": 60.29
      },
      {
       "id": "marketing.dividend-simulator#rider",
       "x": 2.31,
-      "y": 49.9,
+      "y": 70.82,
       "w": 95.38,
-      "h": 26.17
+      "h": 19.94
      }
     ]
    },
@@ -404,16 +425,16 @@
      {
       "id": "marketing.dividend-simulator#result",
       "x": 2.31,
-      "y": 9.88,
+      "y": 9.82,
       "w": 95.38,
       "h": 49.39
      },
      {
       "id": "marketing.dividend-simulator#status",
       "x": 2.31,
-      "y": 59.98,
+      "y": 59.92,
       "w": 95.38,
-      "h": 30.78
+      "h": 30.84
      }
     ]
    }
@@ -464,16 +485,16 @@
      {
       "id": "marketing.income-simulator#result",
       "x": 2.31,
-      "y": 9.89,
+      "y": 9.8,
       "w": 95.38,
       "h": 53.15
      },
      {
       "id": "marketing.income-simulator#goal",
       "x": 2.31,
-      "y": 63.75,
+      "y": 63.66,
       "w": 95.38,
-      "h": 21.92
+      "h": 27.1
      }
     ]
    },
@@ -485,9 +506,9 @@
      {
       "id": "marketing.income-simulator#status",
       "x": 2.31,
-      "y": 9.83,
+      "y": 9.85,
       "w": 95.38,
-      "h": 80.92
+      "h": 80.9
      }
     ]
    }

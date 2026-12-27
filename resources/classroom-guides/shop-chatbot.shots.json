@@ -5,7 +5,43 @@
     "image": "images/classroom/guides/shop-chatbot/chatbot-analytics-1.webp",
     "width": 488,
     "height": 1055,
-    "marks": []
+    "marks": [
+     {
+      "id": "mark#0",
+      "x": 2.82,
+      "y": 27.37,
+      "w": 46.41,
+      "h": 11.37
+     },
+     {
+      "id": "mark#1",
+      "x": 2.82,
+      "y": 52.49,
+      "w": 94.36,
+      "h": 33.18
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/shop-chatbot/chatbot-analytics-2.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "mark#2",
+      "x": 2.82,
+      "y": 9.83,
+      "w": 94.36,
+      "h": 33.18
+     },
+     {
+      "id": "mark#3",
+      "x": 2.82,
+      "y": 44.67,
+      "w": 94.36,
+      "h": 19.43
+     }
+    ]
    }
   ]
  },
@@ -15,7 +51,43 @@
     "image": "images/classroom/guides/shop-chatbot/chatbot-auto-content-1.webp",
     "width": 488,
     "height": 1055,
-    "marks": []
+    "marks": [
+     {
+      "id": "mark#0",
+      "x": 2.82,
+      "y": 32.58,
+      "w": 94.36,
+      "h": 7.58
+     },
+     {
+      "id": "mark#1",
+      "x": 2.82,
+      "y": 41.82,
+      "w": 94.36,
+      "h": 32.82
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/shop-chatbot/chatbot-auto-content-2.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "mark#2",
+      "x": 2.82,
+      "y": 9.83,
+      "w": 94.36,
+      "h": 39.81
+     },
+     {
+      "id": "mark#3",
+      "x": 2.82,
+      "y": 51.3,
+      "w": 94.36,
+      "h": 35.07
+     }
+    ]
    }
   ]
  },
@@ -25,7 +97,113 @@
     "image": "images/classroom/guides/shop-chatbot/chatbot-create-1.webp",
     "width": 488,
     "height": 1055,
-    "marks": []
+    "marks": [
+     {
+      "id": "mark#0",
+      "x": 9.23,
+      "y": 35.55,
+      "w": 81.54,
+      "h": 13.27
+     },
+     {
+      "id": "mark#1",
+      "x": 9.23,
+      "y": 49.53,
+      "w": 81.54,
+      "h": 13.27
+     },
+     {
+      "id": "mark#2",
+      "x": 9.23,
+      "y": 63.51,
+      "w": 81.54,
+      "h": 16.94
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/shop-chatbot/chatbot-create-2.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "mark#3",
+      "x": 9.23,
+      "y": 9.83,
+      "w": 81.54,
+      "h": 10.43
+     },
+     {
+      "id": "mark#4",
+      "x": 9.23,
+      "y": 20.97,
+      "w": 81.54,
+      "h": 10.43
+     },
+     {
+      "id": "mark#5",
+      "x": 9.23,
+      "y": 32.11,
+      "w": 81.54,
+      "h": 34
+     },
+     {
+      "id": "mark#6",
+      "x": 9.23,
+      "y": 78.91,
+      "w": 81.54,
+      "h": 10.43
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/shop-chatbot/chatbot-create-3.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "mark#7",
+      "x": 9.23,
+      "y": 9.83,
+      "w": 81.54,
+      "h": 10.43
+     },
+     {
+      "id": "mark#8",
+      "x": 9.23,
+      "y": 20.97,
+      "w": 81.54,
+      "h": 10.43
+     },
+     {
+      "id": "mark#9",
+      "x": 2.82,
+      "y": 41.23,
+      "w": 94.36,
+      "h": 29.86
+     },
+     {
+      "id": "mark#10",
+      "x": 2.82,
+      "y": 72.75,
+      "w": 94.36,
+      "h": 18.01
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/shop-chatbot/chatbot-create-4.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "mark#11",
+      "x": 50.51,
+      "y": 9.83,
+      "w": 46.67,
+      "h": 7.11
+     }
+    ]
    }
   ]
  },
@@ -35,7 +213,78 @@
     "image": "images/classroom/guides/shop-chatbot/chatbot-edit-1.webp",
     "width": 488,
     "height": 1055,
-    "marks": []
+    "marks": [
+     {
+      "id": "mark#0",
+      "x": 9.23,
+      "y": 27.73,
+      "w": 81.54,
+      "h": 13.27
+     },
+     {
+      "id": "mark#1",
+      "x": 9.23,
+      "y": 55.69,
+      "w": 81.54,
+      "h": 16.94
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/shop-chatbot/chatbot-edit-2.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "mark#2",
+      "x": 2.82,
+      "y": 9.83,
+      "w": 94.36,
+      "h": 67.42
+     },
+     {
+      "id": "mark#3",
+      "x": 9.23,
+      "y": 40.28,
+      "w": 81.54,
+      "h": 34
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/shop-chatbot/chatbot-edit-3.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "mark#4",
+      "x": 2.82,
+      "y": 9.83,
+      "w": 94.36,
+      "h": 56.16
+     },
+     {
+      "id": "mark#5",
+      "x": 2.82,
+      "y": 67.65,
+      "w": 94.36,
+      "h": 23.1
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/shop-chatbot/chatbot-edit-4.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "mark#6",
+      "x": 50.51,
+      "y": 9.83,
+      "w": 46.67,
+      "h": 7.11
+     }
+    ]
    }
   ]
  },
@@ -45,7 +294,43 @@
     "image": "images/classroom/guides/shop-chatbot/chatbot-index-1.webp",
     "width": 488,
     "height": 1055,
-    "marks": []
+    "marks": [
+     {
+      "id": "mark#0",
+      "x": 11.03,
+      "y": 37.56,
+      "w": 77.95,
+      "h": 7.82
+     },
+     {
+      "id": "mark#1",
+      "x": 2.82,
+      "y": 53.67,
+      "w": 94.36,
+      "h": 20.97
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/shop-chatbot/chatbot-index-2.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "mark#2",
+      "x": 2.82,
+      "y": 9.83,
+      "w": 94.36,
+      "h": 45.97
+     },
+     {
+      "id": "mark#3",
+      "x": 9.23,
+      "y": 45.97,
+      "w": 67.18,
+      "h": 6.87
+     }
+    ]
    }
   ]
  },
@@ -55,7 +340,43 @@
     "image": "images/classroom/guides/shop-chatbot/chatbot-integrations-1.webp",
     "width": 488,
     "height": 1055,
-    "marks": []
+    "marks": [
+     {
+      "id": "mark#0",
+      "x": 2.82,
+      "y": 52.01,
+      "w": 94.36,
+      "h": 22.75
+     },
+     {
+      "id": "mark#1",
+      "x": 9.23,
+      "y": 65.4,
+      "w": 81.54,
+      "h": 6.4
+     },
+     {
+      "id": "mark#2",
+      "x": 2.82,
+      "y": 75.47,
+      "w": 94.36,
+      "h": 15.28
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/shop-chatbot/chatbot-integrations-2.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "mark#3",
+      "x": 2.82,
+      "y": 9.83,
+      "w": 94.36,
+      "h": 27.01
+     }
+    ]
    }
   ]
  },
@@ -65,7 +386,29 @@
     "image": "images/classroom/guides/shop-chatbot/chatbot-keywords-1.webp",
     "width": 488,
     "height": 1055,
-    "marks": []
+    "marks": [
+     {
+      "id": "mark#0",
+      "x": 2.82,
+      "y": 18.6,
+      "w": 40.24,
+      "h": 7.11
+     },
+     {
+      "id": "mark#1",
+      "x": 2.82,
+      "y": 42.77,
+      "w": 94.36,
+      "h": 7.58
+     },
+     {
+      "id": "mark#2",
+      "x": 2.82,
+      "y": 52.01,
+      "w": 94.36,
+      "h": 38.74
+     }
+    ]
    }
   ]
  },
@@ -75,7 +418,50 @@
     "image": "images/classroom/guides/shop-chatbot/chatbot-marketplace-index-1.webp",
     "width": 488,
     "height": 1055,
-    "marks": []
+    "marks": [
+     {
+      "id": "mark#0",
+      "x": 9.23,
+      "y": 46.68,
+      "w": 81.54,
+      "h": 10.43
+     },
+     {
+      "id": "mark#1",
+      "x": 9.23,
+      "y": 57.82,
+      "w": 81.54,
+      "h": 10.43
+     },
+     {
+      "id": "mark#2",
+      "x": 9.23,
+      "y": 68.96,
+      "w": 81.54,
+      "h": 6.87
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/shop-chatbot/chatbot-marketplace-index-2.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "mark#3",
+      "x": 2.82,
+      "y": 9.83,
+      "w": 94.36,
+      "h": 39.34
+     },
+     {
+      "id": "mark#4",
+      "x": 9.23,
+      "y": 39.34,
+      "w": 81.54,
+      "h": 6.87
+     }
+    ]
    }
   ]
  },
@@ -85,7 +471,57 @@
     "image": "images/classroom/guides/shop-chatbot/chatbot-playground-1.webp",
     "width": 488,
     "height": 1055,
-    "marks": []
+    "marks": [
+     {
+      "id": "mark#0",
+      "x": 2.82,
+      "y": 18.6,
+      "w": 36.21,
+      "h": 7.11
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/shop-chatbot/chatbot-playground-2.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "mark#1",
+      "x": 7.18,
+      "y": 9.83,
+      "w": 68.21,
+      "h": 9.95
+     },
+     {
+      "id": "mark#2",
+      "x": 2.82,
+      "y": 26.3,
+      "w": 94.36,
+      "h": 27.96
+     },
+     {
+      "id": "mark#3",
+      "x": 2.82,
+      "y": 55.92,
+      "w": 94.36,
+      "h": 20.85
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/shop-chatbot/chatbot-playground-3.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "mark#4",
+      "x": 2.82,
+      "y": 9.83,
+      "w": 94.36,
+      "h": 32.94
+     }
+    ]
    }
   ]
  },
@@ -95,7 +531,64 @@
     "image": "images/classroom/guides/shop-chatbot/chatbot-show-1.webp",
     "width": 488,
     "height": 1055,
-    "marks": []
+    "marks": [
+     {
+      "id": "mark#0",
+      "x": 2.82,
+      "y": 18.72,
+      "w": 29.37,
+      "h": 7.11
+     },
+     {
+      "id": "mark#1",
+      "x": 2.82,
+      "y": 27.49,
+      "w": 46.41,
+      "h": 11.37
+     },
+     {
+      "id": "mark#2",
+      "x": 2.82,
+      "y": 54.98,
+      "w": 94.36,
+      "h": 35.78
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/shop-chatbot/chatbot-show-2.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "mark#3",
+      "x": 2.82,
+      "y": 9.83,
+      "w": 94.36,
+      "h": 20.85
+     },
+     {
+      "id": "mark#4",
+      "x": 2.82,
+      "y": 32.35,
+      "w": 94.36,
+      "h": 47.63
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/shop-chatbot/chatbot-show-3.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "mark#5",
+      "x": 2.82,
+      "y": 9.83,
+      "w": 94.36,
+      "h": 22.04
+     }
+    ]
    }
   ]
  },
@@ -105,7 +598,36 @@
     "image": "images/classroom/guides/shop-chatbot/marketplace-rent-success-1.webp",
     "width": 488,
     "height": 1055,
-    "marks": []
+    "marks": [
+     {
+      "id": "mark#0",
+      "x": 2.82,
+      "y": 30.92,
+      "w": 94.36,
+      "h": 53.2
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/shop-chatbot/marketplace-rent-success-2.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "mark#1",
+      "x": 2.82,
+      "y": 9.83,
+      "w": 94.36,
+      "h": 37.91
+     },
+     {
+      "id": "mark#2",
+      "x": 2.82,
+      "y": 49.41,
+      "w": 94.36,
+      "h": 6.87
+     }
+    ]
    }
   ]
  },
@@ -115,7 +637,29 @@
     "image": "images/classroom/guides/shop-chatbot/marketplace-show-1.webp",
     "width": 488,
     "height": 1055,
-    "marks": []
+    "marks": [
+     {
+      "id": "mark#0",
+      "x": 2.82,
+      "y": 14.34,
+      "w": 94.36,
+      "h": 54.62
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/shop-chatbot/marketplace-show-2.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "mark#1",
+      "x": 9.23,
+      "y": 9.83,
+      "w": 81.54,
+      "h": 6.87
+     }
+    ]
    }
   ]
  },
@@ -125,7 +669,64 @@
     "image": "images/classroom/guides/shop-chatbot/my-rentals-index-1.webp",
     "width": 488,
     "height": 1055,
-    "marks": []
+    "marks": [
+     {
+      "id": "mark#0",
+      "x": 2.82,
+      "y": 26.18,
+      "w": 94.36,
+      "h": 22.99
+     },
+     {
+      "id": "mark#1",
+      "x": 2.82,
+      "y": 50.83,
+      "w": 94.36,
+      "h": 22.99
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/shop-chatbot/my-rentals-index-2.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "mark#2",
+      "x": 9.23,
+      "y": 9.83,
+      "w": 81.54,
+      "h": 10.66
+     },
+     {
+      "id": "mark#3",
+      "x": 9.23,
+      "y": 32.58,
+      "w": 49.94,
+      "h": 7.35
+     },
+     {
+      "id": "mark#4",
+      "x": 9.23,
+      "y": 75.95,
+      "w": 46.58,
+      "h": 6.87
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/shop-chatbot/my-rentals-index-3.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "mark#5",
+      "x": 9.23,
+      "y": 9.83,
+      "w": 52.3,
+      "h": 7.35
+     }
+    ]
    }
   ]
  },
@@ -135,7 +736,50 @@
     "image": "images/classroom/guides/shop-chatbot/my-rentals-show-1.webp",
     "width": 488,
     "height": 1055,
-    "marks": []
+    "marks": [
+     {
+      "id": "mark#0",
+      "x": 2.82,
+      "y": 19.55,
+      "w": 94.36,
+      "h": 40.76
+     },
+     {
+      "id": "mark#1",
+      "x": 2.82,
+      "y": 61.97,
+      "w": 94.36,
+      "h": 28.79
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/shop-chatbot/my-rentals-show-2.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "mark#2",
+      "x": 2.82,
+      "y": 9.83,
+      "w": 94.36,
+      "h": 23.7
+     },
+     {
+      "id": "mark#3",
+      "x": 9.23,
+      "y": 43.36,
+      "w": 81.54,
+      "h": 6.87
+     },
+     {
+      "id": "mark#4",
+      "x": 2.82,
+      "y": 62.2,
+      "w": 94.36,
+      "h": 28.55
+     }
+    ]
    }
   ]
  },
@@ -145,7 +789,50 @@
     "image": "images/classroom/guides/shop-chatbot/my-rentals-transactions-1.webp",
     "width": 488,
     "height": 1055,
-    "marks": []
+    "marks": [
+     {
+      "id": "mark#0",
+      "x": 2.82,
+      "y": 18.84,
+      "w": 94.36,
+      "h": 19.67
+     },
+     {
+      "id": "mark#1",
+      "x": 9.23,
+      "y": 43.13,
+      "w": 81.54,
+      "h": 10.43
+     },
+     {
+      "id": "mark#2",
+      "x": 9.23,
+      "y": 54.27,
+      "w": 81.54,
+      "h": 10.43
+     },
+     {
+      "id": "mark#3",
+      "x": 9.23,
+      "y": 76.54,
+      "w": 81.54,
+      "h": 6.87
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/shop-chatbot/my-rentals-transactions-2.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "mark#4",
+      "x": 2.82,
+      "y": 9.83,
+      "w": 94.36,
+      "h": 27.13
+     }
+    ]
    }
   ]
  },
@@ -155,7 +842,43 @@
     "image": "images/classroom/guides/shop-chatbot/owner-dashboard-earnings-1.webp",
     "width": 488,
     "height": 1055,
-    "marks": []
+    "marks": [
+     {
+      "id": "mark#0",
+      "x": 9.23,
+      "y": 46.92,
+      "w": 81.54,
+      "h": 10.43
+     },
+     {
+      "id": "mark#1",
+      "x": 9.23,
+      "y": 58.06,
+      "w": 81.54,
+      "h": 10.43
+     },
+     {
+      "id": "mark#2",
+      "x": 9.23,
+      "y": 69.19,
+      "w": 81.54,
+      "h": 6.87
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/shop-chatbot/owner-dashboard-earnings-2.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "mark#3",
+      "x": 2.82,
+      "y": 9.83,
+      "w": 94.36,
+      "h": 29.86
+     }
+    ]
    }
   ]
  },
@@ -165,7 +888,50 @@
     "image": "images/classroom/guides/shop-chatbot/owner-dashboard-index-1.webp",
     "width": 488,
     "height": 1055,
-    "marks": []
+    "marks": [
+     {
+      "id": "mark#0",
+      "x": 2.82,
+      "y": 16.71,
+      "w": 46.41,
+      "h": 11.37
+     },
+     {
+      "id": "mark#1",
+      "x": 2.82,
+      "y": 41.82,
+      "w": 94.36,
+      "h": 25.59
+     },
+     {
+      "id": "mark#2",
+      "x": 2.82,
+      "y": 69.08,
+      "w": 94.36,
+      "h": 21.68
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/shop-chatbot/owner-dashboard-index-2.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "mark#3",
+      "x": 2.82,
+      "y": 9.83,
+      "w": 94.36,
+      "h": 26.54
+     },
+     {
+      "id": "mark#4",
+      "x": 2.82,
+      "y": 38.03,
+      "w": 94.36,
+      "h": 40.28
+     }
+    ]
    }
   ]
  },
@@ -175,7 +941,43 @@
     "image": "images/classroom/guides/shop-chatbot/owner-dashboard-payouts-1.webp",
     "width": 488,
     "height": 1055,
-    "marks": []
+    "marks": [
+     {
+      "id": "mark#0",
+      "x": 9.23,
+      "y": 59,
+      "w": 81.54,
+      "h": 7.11
+     },
+     {
+      "id": "mark#1",
+      "x": 9.23,
+      "y": 66.82,
+      "w": 81.54,
+      "h": 6.87
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/shop-chatbot/owner-dashboard-payouts-2.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "mark#2",
+      "x": 2.82,
+      "y": 9.83,
+      "w": 94.36,
+      "h": 29.86
+     },
+     {
+      "id": "mark#3",
+      "x": 2.82,
+      "y": 41.35,
+      "w": 94.36,
+      "h": 49.41
+     }
+    ]
    }
   ]
  },
@@ -185,7 +987,43 @@
     "image": "images/classroom/guides/shop-chatbot/owner-dashboard-rentals-1.webp",
     "width": 488,
     "height": 1055,
-    "marks": []
+    "marks": [
+     {
+      "id": "mark#0",
+      "x": 9.23,
+      "y": 46.92,
+      "w": 81.54,
+      "h": 7.11
+     },
+     {
+      "id": "mark#1",
+      "x": 9.23,
+      "y": 54.74,
+      "w": 81.54,
+      "h": 7.11
+     },
+     {
+      "id": "mark#2",
+      "x": 9.23,
+      "y": 70.38,
+      "w": 81.54,
+      "h": 6.87
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/shop-chatbot/owner-dashboard-rentals-2.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "mark#3",
+      "x": 2.82,
+      "y": 9.83,
+      "w": 94.36,
+      "h": 28.08
+     }
+    ]
    }
   ]
  }
