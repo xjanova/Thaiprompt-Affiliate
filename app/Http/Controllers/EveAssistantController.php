@@ -340,7 +340,7 @@ class EveAssistantController extends Controller
                 $lesson !== null ? $classroom->action($lesson) : null,
                 offer: $offer
             );
-            $systemPrompt .= "\n\n".$buttons->describe($inApp ? $app->actions($planned) : $planned, $menus);
+            $systemPrompt .= "\n\n".$buttons->describe($inApp ? $app->actions($planned) : $planned);
         }
         $userMessage = $this->buildUserMessage($history, $data['message'], $memorySummary, $intent);
 
@@ -450,7 +450,9 @@ class EveAssistantController extends Controller
             $actions = $pages->actionsFor($actor, $menus, $routeName, $offerTicket, $learn, $unknown && $lesson !== null, $offer);
             // 🔘 โมเดลยังเรียกปุ่มที่ไม่ได้ขึ้นจริง → แก้เป็นทางที่ทำได้ ก่อนส่งและก่อนจำ
             if ($intent !== null) {
-                $reply = $buttons->reconcile($reply, $inApp ? $app->actions($actions) : $actions, $menus, $actor, $routeName);
+                $shown = $inApp ? $app->actions($actions) : $actions;
+                $reply = $buttons->reconcile($reply, $shown, $menus, $actor, $routeName);
+                $reply = $search === null ? $buttons->signInFirst($reply, $shown, $menus, $actor) : $reply;
             }
 
             // 💾 บันทึกเทิร์นล่าสุดลงความจำของสมาชิก (เก็บเฉพาะข้อความที่ผ่านการล้างแล้ว)

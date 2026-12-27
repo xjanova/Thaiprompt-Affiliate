@@ -99,11 +99,26 @@ class EveReplyButtonsTest extends TestCase
 
         $this->assertSame(['เข้าสู่ระบบ'], array_column($data['actions'], 'label'));
         $this->assertSame(['เข้าสู่ระบบ'], $this->promised());
-        $this->assertStringContainsString('ให้บอกว่ากด "เข้าสู่ระบบ" ก่อน', $this->prompt);
         $this->assertSame('กดปุ่ม "เข้าสู่ระบบ" ด้านล่างก่อน แล้วเปิดหน้า "เปิดร้าน e-commerce" เพื่อสมัครได้เลยค่ะ', $data['reply']);
 
         $data = $this->chat(null, 'สมัครไรเดอร์ยังไง', 'เข้าสู่ระบบก่อน แล้วกดปุ่มสมัครเป็นไรเดอร์ได้เลยค่ะ');
         $this->assertSame('เข้าสู่ระบบก่อน แล้วเปิดหน้า "สมัครเป็นไรเดอร์" ได้เลยค่ะ', $data['reply']);
+    }
+
+    public function test_guest_always_hears_to_sign_in_first_when_every_matching_page_needs_it(): void
+    {
+        $tail = 'กดปุ่ม "เข้าสู่ระบบ" ด้านล่าง แล้วถามอีกครั้ง Eve จะพาไปต่อ';
+        foreach (['เปิดร้าน e-commerce ยังไง', 'สมัครไรเดอร์ยังไง', 'ถอนเงินยังไง'] as $question) {
+            $data = $this->chat(null, $question, 'กรอกข้อมูลให้ครบแล้วส่งได้เลยค่ะ');
+            $this->assertStringEndsWith($tail, $data['reply'], $question);
+            $this->assertContains('เข้าสู่ระบบ', array_column($data['actions'], 'label'), $question);
+        }
+
+        // บอกอยู่แล้ว มีหน้าที่เปิดได้เลย คุยทั่วไป หรือล็อกอินแล้ว → ไม่เติม
+        $this->assertStringNotContainsString($tail, $this->chat(null, 'ถอนเงินยังไง', 'เข้าสู่ระบบก่อน แล้วเปิดหน้าถอนเงินค่ะ')['reply']);
+        $this->assertStringNotContainsString($tail, $this->chat(null, 'เปิดร้านตลาดไทยพร้อมกดตรงไหน', 'เปิดหน้าแนะนำได้เลยค่ะ')['reply']);
+        $this->assertSame('ร่มพกพาช่วยได้ค่ะ', $this->chat(null, 'วันนี้ฝนตกหนักมากเลย', 'ร่มพกพาช่วยได้ค่ะ')['reply']);
+        $this->assertSame('กรอกยอดแล้วยืนยันค่ะ', $this->chat($this->eveUser(), 'ถอนเงินยังไง', 'กรอกยอดแล้วยืนยันค่ะ')['reply']);
     }
 
     public function test_signed_in_answer_keeps_real_buttons_and_loses_missing_ones(): void
