@@ -10,6 +10,7 @@ use App\Models\VendorPackage;
 use App\Models\VendorStore;
 use App\Services\Classroom\TrainingGate;
 use App\Services\NotificationService;
+use App\Support\Seller\SellerAgreement;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
@@ -129,6 +130,8 @@ class SellerApplicationService
             'company_name' => ['nullable', 'required_if:business_type,company', 'string', 'max:255'],
             'tax_id' => ['nullable', 'required_if:business_type,company', 'digits:13'],
             'accept_terms' => ['accepted'],
+            // ฉบับที่ผู้สมัครเห็นตอนกดยอมรับ (แอปรุ่นเก่าไม่ส่ง = ยังไม่บันทึก ระบบให้กดยอมรับในหน้าสถานะคำขอ)
+            'seller_terms_version' => ['nullable', 'string', 'in:'.SellerAgreement::VERSION],
         ];
     }
 
@@ -157,7 +160,8 @@ class SellerApplicationService
             'company_name.required_if' => 'กรุณากรอกชื่อบริษัท',
             'tax_id.required_if' => 'กรุณากรอกเลขประจำตัวผู้เสียภาษี',
             'tax_id.digits' => 'เลขประจำตัวผู้เสียภาษีต้องเป็นตัวเลข 13 หลัก',
-            'accept_terms.accepted' => 'กรุณายอมรับเงื่อนไขการเปิดร้าน e-commerce',
+            'accept_terms.accepted' => 'กรุณาอ่านและยอมรับข้อตกลงผู้ขาย',
+            'seller_terms_version.in' => 'ข้อตกลงผู้ขายมีฉบับใหม่ กรุณาเปิดอ่านและยอมรับอีกครั้ง',
         ];
     }
 
@@ -203,6 +207,7 @@ class SellerApplicationService
 
             if ($existing) {
                 $existing->update($data);
+                $this->recordTerms($existing, $validated);
 
                 return ['ok' => true, 'store' => $existing->fresh(), 'resubmitted' => true];
             }
@@ -211,6 +216,8 @@ class SellerApplicationService
                 'user_id' => $user->id,
                 'store_slug' => $this->uniqueSlug((string) $validated['store_name'], (int) $user->id),
             ]);
+
+            $this->recordTerms($store, $validated);
 
             return ['ok' => true, 'store' => $store, 'resubmitted' => false];
         });
@@ -230,6 +237,18 @@ class SellerApplicationService
         $this->notifyAdmins($user, $result['store'], $result['auto_approved']);
 
         return $result;
+    }
+
+    /**
+     * จดว่ายอมรับข้อตกลงผู้ขายฉบับไหน — เฉพาะเมื่อแบบฟอร์มบอกฉบับมาด้วย (รู้แน่ว่าผู้สมัครเห็นข้อตกลงนี้)
+     *
+     * @param  array<string, mixed>  $validated
+     */
+    private function recordTerms(VendorStore $store, array $validated): void
+    {
+        if (($validated['seller_terms_version'] ?? null) === SellerAgreement::VERSION) {
+            SellerAgreement::recordAcceptance($store);
+        }
     }
 
     /**

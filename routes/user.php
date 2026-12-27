@@ -152,6 +152,9 @@ Route::prefix('seller-apply')->name('seller-apply.')->group(function () {
     Route::post('/', [\App\Http\Controllers\User\SellerApplicationController::class, 'store'])
         ->middleware('throttle:10,1')
         ->name('store');
+    Route::post('/accept-terms', [\App\Http\Controllers\User\SellerApplicationController::class, 'acceptTerms'])
+        ->middleware('throttle:10,1')
+        ->name('accept-terms');
 });
 
 // Wallet Management (User) - รองรับทั้ง LINE และ Facebook user

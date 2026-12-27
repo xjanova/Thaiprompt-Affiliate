@@ -2,7 +2,16 @@
 
 namespace App\Services\Classroom;
 
+use App\Models\Setting;
+use App\Models\Wallet;
 use App\Services\IncomePlanRates;
+use App\Services\Marketplace\MarketTimeouts;
+use App\Services\ProductSafety\ProductContentGuard;
+use App\Services\Refunds\RefundPolicy;
+use App\Services\SellerPayoutService;
+use App\Services\Shop\ShopOrderCaseService;
+use App\Support\Seller\SellerAgreement;
+use App\Support\Wallet\PayoutRound;
 use Illuminate\Support\Facades\Route;
 use Throwable;
 
@@ -30,6 +39,11 @@ class ClassroomLiveText
 
     public function fill(string $markdown): string
     {
+        // บทเรียน "ข้อตกลงผู้ขาย" = เนื้อหาเดียวกับหน้าเว็บเสมอ (ใส่ก่อน แล้วเติมตัวเลขพร้อมกันด้านล่าง)
+        if (str_contains($markdown, SellerAgreement::TOKEN)) {
+            $markdown = str_replace(SellerAgreement::TOKEN, SellerAgreement::markdown(), $markdown);
+        }
+
         if (str_contains($markdown, '](page:')) {
             $markdown = (string) preg_replace_callback(
                 '/\[([^\]\n]+)\]\(page:([a-z0-9._-]+)(\?[a-z0-9=&_-]*)?\)/i',
@@ -77,6 +91,7 @@ class ClassroomLiveText
                     'service.share' => $this->pct($all['service']['percent']),
                 ],
                 $this->withdraw($all['withdraw']),
+                $this->shopRules($all['withdraw']),
             );
         } catch (Throwable $e) {
             report($e);
@@ -125,6 +140,44 @@ class ClassroomLiveText
     }
 
     /**
+     * กติกาออเดอร์และเงินของร้านทั้งสองแบบ (ข้อตกลงผู้ขาย + คอร์สอบรมผู้ขาย) — อ่านจากบริการที่บังคับใช้จริง
+     *
+     * @param  array<string, mixed>  $withdraw
+     * @return array<string, string>
+     */
+    private function shopRules(array $withdraw): array
+    {
+        $payout = app(SellerPayoutService::class);
+        $timeouts = app(MarketTimeouts::class);
+        $hold = $payout->holdingDays();
+        $parcel = $hold > 0
+            ? 'เข้าหลังของถึงมือลูกค้า '.$this->num($hold).' วัน'
+            : 'เข้าเมื่อของถึงมือลูกค้า';
+
+        return [
+            'order.accept_minutes' => $this->num(app(ShopOrderCaseService::class)->notAcceptedMinutes()).' นาที',
+            'order.reason_hours' => $this->num(ShopOrderCaseService::REASON_HOURS).' ชั่วโมง',
+            'order.no_rider_auto' => $this->num($timeouts->noRiderAutoCancelMinutes()).' นาที',
+            'order.refund_days' => $this->num(app(RefundPolicy::class)->buyerRequestDays()).' วัน',
+            'shop.release' => implode("\n", [
+                '- **ลูกค้ามารับที่ร้าน** เข้าทันทีเมื่อยืนยันรหัสรับของถูกต้อง',
+                '- **ไรเดอร์** เข้าเมื่อส่งมอบให้ลูกค้าสำเร็จ',
+                '- **พัสดุ** '.$parcel.' ถ้าลูกค้าไม่กดยืนยันรับของ จะเข้าเมื่อครบ '
+                    .$this->num($payout->shippedAutoReleaseDays() + $hold).' วันนับจากวันที่ส่ง',
+            ]),
+            'shop.payout_days' => PayoutRound::text(Wallet::TYPE_SHOP),
+            'shop.tax_vat' => $this->pct($withdraw['tax']['shop']),
+            'shop.tax_no_vat' => $this->pct($withdraw['tax']['shop_no_vat']),
+            'market.accept_minutes' => $this->num(max(5, (int) Setting::get('fresh_market.pending_expiry_minutes', 30))).' นาที',
+            'market.prep_buyer' => $this->num($timeouts->prepBuyerCancelMinutes()).' นาที',
+            'market.prep_auto' => $this->num($timeouts->prepAutoCancelMinutes()).' นาที',
+            'market.auto_hours' => $this->num(max(1, (int) Setting::get('fresh_market.auto_complete_hours', 24))).' ชั่วโมง',
+            'market.tax' => $this->pct($withdraw['tax']['fresh']),
+            'shop.prohibited' => '- '.implode("\n- ", ProductContentGuard::prohibitedLabels()),
+        ];
+    }
+
+    /**
      * ตารางเทียบร้านสองแบบ (เจ้าของสั่ง 2026-12-25) — ใช้ร่วมกันทุกบทเรียน แก้ที่นี่ที่เดียว
      */
     private function shopCompare(string $freeMonths, string $marketRate, string $low, string $high): string
@@ -135,7 +188,7 @@ class ClassroomLiveText
             '| เรื่อง | ตลาดไทยพร้อม (เดิม "ตลาดสด") | ร้าน e-commerce |',
             '| --- | --- | --- |',
             '| **เหมาะกับ** | อาหาร ของสด รถเข็น ตลาดนัด ร้านใกล้บ้าน | ร้านขายสินค้าออนไลน์เต็มรูปแบบ |',
-            '| **การเปิดร้าน** | สมัครแล้วขายได้เลย | ส่งคำขอให้ตรวจก่อน (บางช่วงระบบอนุมัติให้อัตโนมัติ) |',
+            '| **การเปิดร้าน** | สมัคร เรียนและสอบผ่าน แล้วเปิดขายได้เลย ไม่ต้องรออนุมัติ | สมัคร เรียนและสอบผ่าน แล้วรออนุมัติ (บางช่วงระบบอนุมัติให้อัตโนมัติ) |',
             '| **ยืนยันตัวตน** | เฉพาะตอนถอนเงิน | ก่อนลงสินค้า และตอนถอนเงิน |',
             '| **จุดเด่น** | กดเปิดปิดร้านรายวัน ร้านเคลื่อนที่บนแผนที่ แจ้งคนที่ติดตามเมื่อเปิดร้าน | POS ไลฟ์สด แต่งหน้าร้าน คูปอง พนักงาน ฉลากบาร์โค้ด ใบกำกับภาษี รายงาน |',
             '| **ค่า GP** | '.$free.$marketRate.' | '.$free.($low === $high ? $low : 'ตามแพ็กเกจ '.$low.' ถึง '.$high).' |',

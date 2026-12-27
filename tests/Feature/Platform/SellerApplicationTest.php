@@ -7,6 +7,7 @@ use App\Models\Notification;
 use App\Models\User;
 use App\Models\VendorStore;
 use App\Services\Seller\SellerApplicationService;
+use App\Support\Seller\SellerAgreement;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
@@ -28,6 +29,29 @@ class SellerApplicationTest extends TestCase
         parent::setUp();
 
         $this->withoutVite();
+    }
+
+    public function test_seller_terms_version_is_recorded_and_can_be_accepted_later(): void
+    {
+        $member = User::factory()->create(['role' => 'user']);
+        $this->actingAs($member, 'web')
+            ->post(route('user.seller-apply.store'), $this->form() + ['seller_terms_version' => SellerAgreement::VERSION])
+            ->assertSessionHasNoErrors();
+        $this->assertTrue(SellerAgreement::acceptedBy(VendorStore::where('user_id', $member->id)->firstOrFail()));
+
+        // แอปรุ่นเก่าไม่ส่งฉบับมา → ยังไม่บันทึก แล้วกดยอมรับทีหลังในหน้าสถานะคำขอ
+        $other = User::factory()->create(['role' => 'user']);
+        $this->actingAs($other, 'web')->post(route('user.seller-apply.store'), $this->form())->assertSessionHasNoErrors();
+        $store = VendorStore::where('user_id', $other->id)->firstOrFail();
+        $this->assertFalse(SellerAgreement::acceptedBy($store));
+        $this->actingAs($other, 'web')->get(route('user.seller-apply.index'))
+            ->assertOk()
+            ->assertSee(route('user.seller-apply.accept-terms'));
+
+        $this->actingAs($other, 'web')->post(route('user.seller-apply.accept-terms'), [
+            'accept_terms' => '1', 'seller_terms_version' => SellerAgreement::VERSION,
+        ])->assertSessionHasNoErrors();
+        $this->assertTrue(SellerAgreement::acceptedBy($store->fresh()));
     }
 
     public function test_member_can_apply_and_admin_can_approve(): void

@@ -831,6 +831,11 @@ Route::match(['GET', 'HEAD'], '/terms-of-service', function () {
     return view('terms-of-service');
 })->name('terms-of-service');
 
+// 📜 ข้อตกลงผู้ขาย (ร้าน e-commerce) — ฉบับเดียวกับบทเรียนในคอร์สอบรมผู้ขาย
+Route::match(['GET', 'HEAD'], '/seller-agreement', function () {
+    return view('seller-agreement');
+})->name('seller-agreement');
+
 // 🔗 รองรับ URL เดิม .html (เคยเป็นไฟล์ static ธีมเก่า — ลบไฟล์แล้ว ให้ route V4 ทำงานแทน)
 Route::match(['GET', 'HEAD'], '/terms-of-service.html', function () {
     return view('terms-of-service');
