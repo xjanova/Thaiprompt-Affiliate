@@ -1,0 +1,41 @@
+{
+ "support": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/app-help/support-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "learn.support-app#new",
+      "x": 55.19,
+      "y": 1.3,
+      "w": 28.65,
+      "h": 5.92
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/app-help/support-2.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "learn.support-app#list",
+      "x": 4.1,
+      "y": 61.49,
+      "w": 95.13,
+      "h": 5.21
+     },
+     {
+      "id": "learn.support-app#send",
+      "x": 4.1,
+      "y": 83.18,
+      "w": 91.79,
+      "h": 8.18
+     }
+    ]
+   }
+  ]
+ }
+}
