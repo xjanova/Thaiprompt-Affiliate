@@ -30,8 +30,10 @@
     <div class="nvm-cr-read" aria-hidden="true"><i x-ref="bar"></i></div>
 
     <article class="nvm-card nvm-cr-article" aria-labelledby="nvm-cv-ar-h">
-        <header class="nvm-cr-article__top">
-            @if(! empty($lesson['course']['cover_url']))
+        <header class="nvm-cr-article__top{{ $lesson['image_url'] ? ' has-art' : '' }}">
+            @if($lesson['image_url'])
+                <img class="nvm-cr-article__art" src="{{ $lesson['image_url'] }}" alt="" width="960" height="540" fetchpriority="high">
+            @elseif(! empty($lesson['course']['cover_url']))
                 <img src="{{ $lesson['course']['cover_url'] }}" alt="" width="800" height="450">
             @endif
             <a class="nvm-ph__back" href="{{ route('user.classroom.course', $lesson['course']['id']) }}"><svg class="nvm-ico"><use href="#nvm-i-arrow"/></svg>{{ \Illuminate\Support\Str::limit($lesson['course']['title'], 60) }}</a>
@@ -50,7 +52,20 @@
             </div>
         </header>
         <div class="nvm-cr-article__in" :class="{ 'has-toc': toc.length > 2 }">
-            <div class="nvm-cv-prose" x-ref="prose">
+            <div class="nvm-cv-prose{{ $lesson['screen'] ? ' has-screen' : '' }}" x-ref="prose">
+                @if($lesson['screen'])
+                    {{-- ภาพหน้าจอจริงของระบบ (ข้อมูลในภาพเป็นข้อมูลตัวอย่าง) --}}
+                    <figure class="nvm-cr-screen">
+                        <img src="{{ $lesson['screen']['image_url'] }}" alt="ภาพหน้าจอ {{ $lesson['screen']['label'] }}" width="585" height="1080">
+                        <figcaption>
+                            <b>{{ $lesson['screen']['label'] }}</b>
+                            <span>หน้าจอจริง ข้อมูลในภาพเป็นตัวอย่าง</span>
+                            @if($lesson['screen']['open_url'])
+                                <a class="nvm-cr-open" href="{{ $lesson['screen']['open_url'] }}" target="_blank" rel="noopener">เปิดหน้านี้</a>
+                            @endif
+                        </figcaption>
+                    </figure>
+                @endif
                 @if($lesson['content_html'] !== '' && $lesson['content_html'] !== null)
                     {!! $lesson['content_html'] !!}
                 @else

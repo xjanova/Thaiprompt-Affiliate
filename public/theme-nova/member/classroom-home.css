@@ -177,9 +177,21 @@ a.nvm-cr-stat:hover img { transform: translateY(-3px) rotate(-4deg); }
 .nvm-cr-article__top::before { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(95deg, rgba(7, 13, 32, .95), rgba(7, 13, 32, .8) 48%, rgba(7, 13, 32, .4)); }
 .nvm-cr-article__top h1 { margin: 10px 0 0; max-width: 720px; font-family: var(--nvm-font-display); font-size: clamp(22px, 3vw, 32px); font-weight: 700; line-height: 1.38; text-wrap: balance; }
 .nvm-cr-article__top p { margin: 10px 0 0; max-width: 660px; font-size: 14.5px; line-height: 1.7; color: var(--nv-on-night-2); }
+/* บทที่มีภาพประกอบของตัวเอง: โชว์ภาพเต็มข้างหัวเรื่อง (จอเล็กอยู่ด้านบน) ไม่ใช้เป็นพื้นหลังจาง */
+.nvm-cr-article__top.has-art { padding-right: calc(46% + 28px); min-height: 300px; }
+.nvm-cr-article__top.has-art > .nvm-cr-article__art { inset: 0 0 0 auto; width: 46%; }
+.nvm-cr-article__top.has-art::before { background: linear-gradient(90deg, var(--nv-navy-900) 54%, rgba(7, 13, 32, .55) 62%, rgba(7, 13, 32, 0) 74%); }
 .nvm-cr-article__in { display: grid; grid-template-columns: minmax(0, 1fr); padding: 30px 40px 36px; }
 .nvm-cr-article__in.has-toc { grid-template-columns: minmax(0, 1fr) 220px; gap: 44px; }
 .nvm-cr-article .nvm-cv-prose { max-width: 740px; font-size: 16px; }
+/* บทที่สอนใช้ระบบ: ภาพหน้าจอจริงในกรอบโทรศัพท์ เนื้อหาไหลข้างภาพ (จอเล็กอยู่บนเนื้อหา) */
+.nvm-cr-article .nvm-cr-screen { float: right; width: 264px; margin: 4px 0 24px 32px; text-align: center; }
+.nvm-cr-article .nvm-cr-screen img { display: block; width: 100%; height: auto; margin: 0; padding: 7px; border-radius: 32px; background: var(--nv-navy-900); box-shadow: 0 0 0 1px var(--nvm-line-2), var(--nvm-shadow-lg); }
+.nvm-cr-article .nvm-cr-screen figcaption { display: grid; justify-items: center; gap: 3px; margin-top: 12px; font-size: 13px; line-height: 1.55; color: var(--nvm-ink-3); }
+.nvm-cr-article .nvm-cr-screen figcaption b { font-size: 14px; color: var(--nvm-ink); }
+.nvm-cr-article .nvm-cr-screen figcaption a { margin-top: 5px; }
+.nvm-cr-article .has-screen > blockquote, .nvm-cr-article .has-screen > ol, .nvm-cr-article .has-screen > ul, .nvm-cr-article .has-screen::after { display: flow-root; }
+.nvm-cr-article .has-screen::after { content: ""; clear: both; }
 .nvm-cr-article .nvm-cv-prose h2 { padding-top: .2em; font-size: 21px; font-weight: 700; scroll-margin-top: 90px; }
 .nvm-cr-article .nvm-cv-prose h3 { font-weight: 700; }
 .nvm-cr-article .nvm-cv-prose h2::before { content: ""; display: block; width: 34px; height: 4px; margin-bottom: 10px; border-radius: 4px; background: var(--nv-btn-gold); }
@@ -264,6 +276,10 @@ a.nvm-cr-stat:hover img { transform: translateY(-3px) rotate(-4deg); }
     .nvm-cr .nvm-cv-ltype img { width: 34px; height: 34px; }
     .nvm-cr .nvm-cv-lesson { grid-template-columns: auto minmax(0, 1fr) auto; }
     .nvm-cr-article__top { padding: 24px 20px 20px; }
+    .nvm-cr-article__top.has-art { min-height: 0; padding: 0 20px 20px; }
+    .nvm-cr-article__top.has-art::before { content: none; }
+    .nvm-cr-article__top.has-art > .nvm-cr-article__art { position: static; display: block; width: calc(100% + 40px); max-width: none; height: auto; margin: 0 -20px 18px; aspect-ratio: 16 / 9; }
     .nvm-cr-article__in { padding: 20px 20px 24px; }
     .nvm-cr-article .nvm-cv-prose { font-size: 15.5px; }
+    .nvm-cr-article .nvm-cr-screen { float: none; width: min(270px, 78%); margin: 0 auto 26px; }
 }
