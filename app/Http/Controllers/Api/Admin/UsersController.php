@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Resources\Admin\AdminUserListResource;
 use App\Models\FortuneReading;
 use App\Models\User;
+use App\Services\AdminApp\MemberProfilePresenter;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -66,14 +67,16 @@ class UsersController extends Controller
 
     /**
      * GET /api/admin/users/{user}
+     *
+     * ฟิลด์เดิมครบ + ประเภทสมาชิก บทบาท สิ่งที่ต้องตรวจ สิทธิ์ทีมงาน และกระเป๋าทุกใบ (MemberProfilePresenter)
      */
-    public function show(User $user): JsonResponse
+    public function show(User $user, Request $request, MemberProfilePresenter $presenter): JsonResponse
     {
         $user->load(['wallet', 'currentRank']);
 
         return response()->json([
             'success' => true,
-            'data' => new AdminUserListResource($user),
+            'data' => $presenter->detail($user, $request->user(), $request),
         ]);
     }
 
@@ -211,8 +214,9 @@ class UsersController extends Controller
                 ?: ($u->profile_picture
                     ? (str_starts_with($u->profile_picture, 'http')
                         ? $u->profile_picture
-                        : '/storage/' . ltrim($u->profile_picture, '/'))
+                        : '/storage/'.ltrim($u->profile_picture, '/'))
                     : null);
+
             return [
                 'id' => $u->id,
                 'name' => $u->name,
@@ -244,8 +248,9 @@ class UsersController extends Controller
         }
         $parts = preg_split('/\s+/', $name);
         if (count($parts) >= 2) {
-            return mb_strtoupper(mb_substr($parts[0], 0, 1) . mb_substr(end($parts), 0, 1));
+            return mb_strtoupper(mb_substr($parts[0], 0, 1).mb_substr(end($parts), 0, 1));
         }
+
         return mb_strtoupper(mb_substr($name, 0, 2));
     }
 }

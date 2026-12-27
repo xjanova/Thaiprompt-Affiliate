@@ -9,6 +9,7 @@ use App\Http\Resources\Admin\WalletResource;
 use App\Http\Resources\Admin\WalletTransactionResource;
 use App\Models\Wallet;
 use App\Services\WalletService;
+use App\Support\Wallet\AdminWalletAccess;
 use App\Support\Wallet\PayoutRound;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -37,6 +38,10 @@ class WalletController extends Controller
      */
     public function index(Request $request): JsonResponse
     {
+        if (! $this->canManageWallets($request->user())) {
+            return $this->forbidden();
+        }
+
         $filters = $request->only(['search', 'status', 'min_balance', 'max_balance', 'user_id']);
         $perPage = (int) $request->input('per_page', 20);
         $perPage = max(1, min(100, $perPage));
@@ -93,10 +98,19 @@ class WalletController extends Controller
      * GET /api/admin/finance/wallets/transactions
      *
      * คืน transaction ทั้งระบบ พร้อม filter
+     * Query: ?search=&type=&status=&wallet_id=&user_id=&wallet_type=personal|market|shop|rider&direction=in|out&date_from=&date_to=
      */
     public function transactions(Request $request): JsonResponse
     {
-        $filters = $request->only(['search', 'type', 'status', 'wallet_id', 'date_from', 'date_to']);
+        if (! $this->canManageWallets($request->user())) {
+            return $this->forbidden();
+        }
+
+        // ค่าที่เป็น array (?type[]=x) ทำให้ query พัง — รับเฉพาะค่าเดี่ยว
+        $filters = array_filter(
+            $request->only(['search', 'type', 'status', 'wallet_id', 'user_id', 'wallet_type', 'direction', 'date_from', 'date_to']),
+            'is_scalar'
+        );
         $perPage = (int) $request->input('per_page', 20);
         $perPage = max(1, min(100, $perPage));
 
@@ -111,9 +125,14 @@ class WalletController extends Controller
     /**
      * GET /api/admin/finance/wallets/{wallet}
      */
-    public function show(Wallet $wallet): JsonResponse
+    public function show(Wallet $wallet, Request $request): JsonResponse
     {
-        $wallet->load('user');
+        if (! $this->canManageWallets($request->user())) {
+            return $this->forbidden();
+        }
+
+        // เจ้าของที่ลบบัญชีแล้วยังต้องเห็นชื่อ (เงินและประวัติยังอยู่)
+        $wallet->load(['user' => fn ($q) => $q->withTrashed()]);
 
         $stats = $this->walletService->getWalletStatistics($wallet);
 
@@ -325,25 +344,14 @@ class WalletController extends Controller
 
     private function canManageWallets($admin): bool
     {
-        // Super admin ได้หมด
-        if ($admin->is_super_admin ?? false) {
-            return true;
-        }
-        // ถ้ามี hasPermission method ตรวจ permission เฉพาะ
-        if (method_exists($admin, 'hasPermission')) {
-            return $admin->hasPermission('view_all_wallets')
-                || $admin->hasPermission('manage_wallets');
-        }
-
-        // fallback: admin role
-        return ($admin->role ?? null) === 'admin';
+        return AdminWalletAccess::allows($admin);
     }
 
     private function forbidden(): JsonResponse
     {
         return response()->json([
             'success' => false,
-            'message' => 'ไม่มีสิทธิ์จัดการ wallet',
+            'message' => AdminWalletAccess::DENIED_MESSAGE,
             'error_code' => 'PERMISSION_DENIED',
         ], 403);
     }

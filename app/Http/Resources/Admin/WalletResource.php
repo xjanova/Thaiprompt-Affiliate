@@ -39,8 +39,10 @@ class WalletResource extends JsonResource
                 'id' => $this->user->id,
                 'name' => $this->user->name,
                 'email' => $this->user->email,
+                'member_number' => $this->user->member_number,
                 'avatar_url' => $this->user->avatar_url,
                 'phone' => $this->user->phone,
+                'is_deleted' => $this->user->deleted_at !== null,
             ]),
 
             // Activity
