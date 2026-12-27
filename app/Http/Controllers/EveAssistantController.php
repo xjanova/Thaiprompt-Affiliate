@@ -25,6 +25,7 @@ use App\Services\Eve\EveSlipCheck;
 use App\Services\Eve\EveStepGuide;
 use App\Services\Eve\EveTicketHandoff;
 use App\Services\Eve\EveTourCatalog;
+use App\Services\Eve\EveTrainingRule;
 use App\Services\Eve\EveZoneGuide;
 use App\Services\Eve\PersonaIdentityResolver;
 use App\Services\Fortune\FortuneVoiceTranscribeService;
@@ -171,7 +172,8 @@ class EveAssistantController extends Controller
         EveProductHelper $productHelper,
         EveStepGuide $stepGuide,
         EveAppMode $app,
-        EveReplyButtons $buttons
+        EveReplyButtons $buttons,
+        EveTrainingRule $training
     ): JsonResponse {
         $data = $request->validate([
             'message' => 'required|string|min:1|max:500',
@@ -431,6 +433,7 @@ class EveAssistantController extends Controller
                 $unknown = $products === [] && $handoff->admitsUnknown($reply);
                 $lesson ??= $unknown ? $findLesson() : null;
                 [$reply, $offerTicket] = $handoff->finish($reply, $data['message'], $actor, $products !== [], $lesson);
+                $reply = $training->mention($reply, $data['message'], $intent, $user);
                 // คนที่กำลังเจอปัญหาต้องมีทางไปหาทีมงานเสมอ แม้คำตอบจะไม่ได้พูดถึงตั๋ว
                 $offerTicket = $offerTicket || $intent->is(EveIntent::SUPPORT);
                 // ค้นสินค้าอยู่ไม่ต้องชวนเรียน · ไม่รู้คำตอบและไม่มีบทที่ตรง → พาไปหน้ารวมห้องเรียน
