@@ -6,9 +6,10 @@
  * - sound: น้อง Eve อ่านคำอธิบายแต่ละขั้นออกเสียง (คีย์เดียวกับเว็บ eve-tour-sound: '0' = ปิด)
  *
  * - avatar: แสดงตัวน้อง Eve (ตัวเดียวกับเว็บ) บนปุ่ม สอน และการ์ดสอน · ปิด = เหลือแต่ข้อความ
- * - docked: ปิดปุ่มลอยข้างจอไว้ (เจ้าของสั่ง 2026-12-24: ตัวลอยบังเนื้อหา) น้อง Eve ไปอยู่เป็นไอคอนบนหัวหน้าจอแทน กดเรียกได้ทุกเมื่อ
+ * - docked: น้อง Eve อยู่เป็นไอคอนบนหัวหน้าจอ ไม่ลอยข้างจอ (เจ้าของสั่ง 2026-12-24: ตัวลอยบังเนื้อหา)
+ *   เป็นค่าเริ่มต้นตั้งแต่ 2026-12-27 เพราะปุ่มลอยบังปุ่มอื่น เช่น ส่งคำตอบ · ผู้ใช้ที่เลือกให้ลอยเอง (เก็บ '0') ยังได้แบบลอย
  *
- * เก็บในเครื่องด้วย AsyncStorage · ค่าเริ่มต้นเปิดทั้งหมดและลอยข้างจอ (เหมือนเว็บ)
+ * เก็บในเครื่องด้วย AsyncStorage · ค่าเริ่มต้นเปิดทั้งหมด และอยู่บนหัวหน้าจอ
  */
 
 import { create } from 'zustand';
@@ -36,7 +37,7 @@ export const useEveTourPrefs = create<EveTourPrefsState>((set, get) => ({
   enabled: true,
   sound: true,
   avatar: true,
-  docked: false,
+  docked: true,
   loaded: false,
 
   // อ่านจากเครื่องครั้งเดียว — เรียกซ้ำจากหลายหน้าไม่ทับค่าที่ผู้ใช้เพิ่งกดเปลี่ยน (setItem ยังเขียนไม่เสร็จ)
@@ -50,7 +51,7 @@ export const useEveTourPrefs = create<EveTourPrefsState>((set, get) => ({
         AsyncStorage.getItem(EVE_TOUR_DOCKED_KEY),
       ]);
       if (get().loaded) return;   // ระหว่างรออ่าน ผู้ใช้กดเปลี่ยนไปแล้ว → ใช้ค่าที่กด
-      set({ enabled: enabled !== '0', sound: sound !== '0', avatar: avatar !== '0', docked: docked === '1', loaded: true });
+      set({ enabled: enabled !== '0', sound: sound !== '0', avatar: avatar !== '0', docked: docked !== '0', loaded: true });
     } catch {
       set({ loaded: true });   // อ่านไม่ได้ = ใช้ค่าเริ่มต้น (เปิด)
     }
