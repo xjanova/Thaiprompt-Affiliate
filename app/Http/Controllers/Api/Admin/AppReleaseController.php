@@ -13,7 +13,7 @@ use Illuminate\Support\Facades\Log;
 use RuntimeException;
 
 /**
- * 📲 Admin Mobile API: รุ่นล่าสุดของแอปแอดมิน + รับไฟล์รุ่นใหม่จาก GitHub Actions (docs/ADMIN_APP_API.md หัวข้อ 13)
+ * 📲 Admin Mobile API: รุ่นล่าสุดของแอปแอดมิน + รับรุ่นใหม่จาก GitHub Actions (docs/ADMIN_APP_API.md หัวข้อ 13)
  */
 class AppReleaseController extends Controller
 {
@@ -29,16 +29,16 @@ class AppReleaseController extends Controller
         ]])->header('Cache-Control', 'no-store, private');
     }
 
-    /** PUT /api/admin/app/releases/{build}/files/{abi} — body = ไฟล์ APK ดิบ · header X-Apk-Sha256 */
-    public function upload(Request $request, GithubActionsIdentity $identity, int $build, string $abi): JsonResponse
+    /** POST /api/admin/app/releases/{build}/files/{abi} — {url, sha256} แล้วเว็บไปดึงไฟล์จาก GitHub เอง */
+    public function fetch(Request $request, GithubActionsIdentity $identity, int $build, string $abi): JsonResponse
     {
         return $this->fromGithub($request, $identity, function () use ($request, $build, $abi) {
-            $sha = (string) $request->header('X-Apk-Sha256');
-            if (! preg_match('/^[0-9a-f]{64}$/i', $sha)) {
-                throw new RuntimeException('ต้องส่ง X-Apk-Sha256');
-            }
+            $in = $request->validate([
+                'url' => ['required', 'string', 'max:4000'],
+                'sha256' => ['required', 'string', 'regex:/^[0-9a-fA-F]{64}$/D'],
+            ]);
 
-            return ['build' => $build, 'abi' => $abi, 'size' => $this->store->stage($build, $abi, $request->getContent(true), $sha)];
+            return ['build' => $build, 'abi' => $abi, 'size' => $this->store->stage($build, $abi, $in['url'], $in['sha256'])];
         });
     }
 

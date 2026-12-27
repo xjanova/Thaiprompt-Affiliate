@@ -6,6 +6,8 @@ use App\Services\AdminApp\Release\AdminAppReleaseStore;
 use App\Services\AdminApp\Release\GithubActionsIdentity;
 use Firebase\JWT\JWT;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\Client\Factory;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
@@ -17,7 +19,7 @@ use Tests\TestCase;
 use ZipArchive;
 
 /**
- * 📲 รุ่นของแอปแอดมิน: GitHub Actions ส่งไฟล์ขึ้นเว็บ → แอปเช็กรุ่น → หน้าโหลดในหลังบ้าน
+ * 📲 รุ่นของแอปแอดมิน: GitHub Actions บอกลิงก์ → เว็บดึงไฟล์มาเก็บ → แอปเช็กรุ่น → หน้าโหลดในหลังบ้าน
  */
 #[Group('admin-app')]
 class AdminAppReleaseTest extends TestCase
@@ -27,10 +29,15 @@ class AdminAppReleaseTest extends TestCase
 
     private const KID = 'test-key';
 
+    private const FILES = 'https://release-assets.githubusercontent.com/github-production-release-asset/1226199914/';
+
     private static ?OpenSSLAsymmetricKey $key = null;
 
     /** @var array<int, string> */
     private array $tmp = [];
+
+    /** @var array<string, string> ไฟล์ที่อยู่ใน GitHub Release (ลิงก์ => เนื้อไฟล์) */
+    private array $github = [];
 
     protected function setUp(): void
     {
@@ -39,7 +46,11 @@ class AdminAppReleaseTest extends TestCase
         Storage::fake('public');
         Storage::fake('local');
         Cache::flush();
-        Http::fake([GithubActionsIdentity::ISSUER.'/*' => fn () => Http::response(['keys' => [$this->jwk(self::githubKey())]])]);
+        Http::preventStrayRequests();
+        Http::fake([
+            GithubActionsIdentity::ISSUER.'/*' => fn () => Http::response(['keys' => [$this->jwk(self::githubKey())]]),
+            self::FILES.'*' => fn ($request) => isset($this->github[$request->url()]) ? Http::response($this->github[$request->url()]) : Http::response('expired', 403),
+        ]);
     }
 
     protected function tearDown(): void
@@ -104,14 +115,19 @@ class AdminAppReleaseTest extends TestCase
         return (string) file_get_contents($path);
     }
 
+    /** ไฟล์อยู่ใน GitHub Release แล้วสั่งให้เว็บไปดึง */
     private function send(int $build, string $body, string $abi = 'arm64-v8a', ?string $token = null, ?string $sha = null): TestResponse
     {
-        return $this->call('PUT', "/api/admin/app/releases/$build/files/$abi", [], [], [], [
-            'HTTP_AUTHORIZATION' => 'Bearer '.($token ?? $this->token()),
-            'HTTP_X_APK_SHA256' => $sha ?? hash('sha256', $body),
-            'HTTP_ACCEPT' => 'application/json',
-            'CONTENT_TYPE' => 'application/vnd.android.package-archive',
-        ], $body);
+        $url = self::FILES.md5($body).'?sig=secret';
+        $this->github[$url] = $body;
+
+        return $this->fetch($build, $url, $sha ?? hash('sha256', $body), $abi, $token);
+    }
+
+    private function fetch(int $build, string $url, string $sha, string $abi = 'arm64-v8a', ?string $token = null): TestResponse
+    {
+        return $this->withHeader('Authorization', 'Bearer '.($token ?? $this->token()))
+            ->postJson("/api/admin/app/releases/$build/files/$abi", ['url' => $url, 'sha256' => $sha]);
     }
 
     /** @param array<string, string> $bodies */
@@ -234,8 +250,8 @@ class AdminAppReleaseTest extends TestCase
         $this->send(9, random_bytes(1_100_000))->assertStatus(422)->assertJsonPath('message', 'ไฟล์นี้ไม่ใช่ APK');
         $this->send(9, $arm64, 'x86_64')->assertStatus(422);
         $this->send(9, $arm64, 'mips')->assertStatus(404);
-        $this->call('PUT', '/api/admin/app/releases/99999999999999999999/files/arm64-v8a')->assertStatus(404);
-        $this->call('PUT', '/api/admin/app/releases/0/files/arm64-v8a')->assertStatus(404);
+        $this->postJson('/api/admin/app/releases/99999999999999999999/files/arm64-v8a')->assertStatus(404);
+        $this->postJson('/api/admin/app/releases/0/files/arm64-v8a')->assertStatus(404);
         $this->assertSame([], Storage::disk('local')->allFiles());
 
         // เปิดรุ่นโดยไฟล์ไม่ครบ / ไม่มี arm64 / hash คนละตัว
@@ -248,6 +264,45 @@ class AdminAppReleaseTest extends TestCase
 
         // ของเดิมที่พักไว้ยังอยู่ — ส่งให้ถูกแล้วเปิดได้
         $this->publish(9, '0.5.1', ['arm64-v8a' => $arm64])->assertOk();
+    }
+
+    public function test_files_are_only_pulled_from_github_releases(): void
+    {
+        $body = $this->apk();
+        $sha = hash('sha256', $body);
+        foreach ([
+            'https://example.com/a.apk',
+            'http://release-assets.githubusercontent.com/a.apk',
+            'https://release-assets.githubusercontent.com.evil.example/a.apk',
+            'https://release-assets.githubusercontent.com@127.0.0.1/a.apk',
+            'https://release-assets.githubusercontent.com:8443/a.apk',
+            'https://release-assets.githubusercontent.com\\@127.0.0.1/a.apk',
+            "https://release-assets.githubusercontent.com/a.apk\n",
+            'https://release-assets.githubusercontent.com/a b',
+            'http://169.254.169.254/latest/meta-data',
+            'file:///etc/passwd',
+        ] as $url) {
+            $this->fetch(9, $url, $sha)->assertStatus(422);
+        }
+        // ไม่ยิงออกไปไหนเลยนอกจากไปเอากุญแจของ GitHub
+        Http::assertSentCount(1);
+        $this->assertSame([], Storage::disk('local')->allFiles());
+    }
+
+    public function test_a_failed_download_is_reported_without_leaking_the_signed_link(): void
+    {
+        $sha = str_repeat('a', 64);
+        $expired = $this->fetch(9, self::FILES.'gone?sig=secret', $sha)->assertStatus(422)->assertJsonPath('message', 'GitHub ไม่ให้ไฟล์ (HTTP 403)');
+        $this->assertStringNotContainsString('sig=', (string) $expired->getContent());
+
+        Http::swap(new Factory);
+        Http::fake([
+            GithubActionsIdentity::ISSUER.'/*' => fn () => Http::response(['keys' => [$this->jwk(self::githubKey())]]),
+            self::FILES.'*' => fn ($request) => throw new ConnectionException('cURL error 28 for '.$request->url()),
+        ]);
+        $down = $this->fetch(9, self::FILES.'slow?sig=secret', $sha)->assertStatus(422)->assertJsonPath('message', 'โหลดไฟล์จาก GitHub ไม่สำเร็จ (cURL error 28)');
+        $this->assertStringNotContainsString('sig=', (string) $down->getContent());
+        $this->assertSame([], Storage::disk('local')->allFiles());
     }
 
     public function test_newer_wins_older_is_refused_and_old_files_are_cleaned(): void
