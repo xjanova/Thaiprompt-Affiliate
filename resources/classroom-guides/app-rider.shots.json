@@ -1,0 +1,359 @@
+{
+ "rider-apply": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/app-rider/rider-apply-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "signup.rider-apply#benefits",
+      "x": 2.82,
+      "y": 10.31,
+      "w": 94.36,
+      "h": 44.79
+     },
+     {
+      "id": "signup.rider-apply#prepare",
+      "x": 2.82,
+      "y": 53.91,
+      "w": 94.36,
+      "h": 19.67
+     },
+     {
+      "id": "signup.rider-apply#start",
+      "x": 2.82,
+      "y": 72.39,
+      "w": 94.36,
+      "h": 8.18
+     }
+    ]
+   }
+  ]
+ },
+ "rider-documents": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/app-rider/rider-documents-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "rider.documents-app#summary",
+      "x": 2.82,
+      "y": 10.31,
+      "w": 94.36,
+      "h": 16.47
+     },
+     {
+      "id": "rider.documents-app#card",
+      "x": 2.82,
+      "y": 25.59,
+      "w": 94.36,
+      "h": 21.09
+     }
+    ]
+   }
+  ]
+ },
+ "rider-earnings": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/app-rider/rider-earnings-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "rider.earnings-app#total",
+      "x": 2.82,
+      "y": 10.31,
+      "w": 94.36,
+      "h": 24.29
+     },
+     {
+      "id": "rider.earnings-app#period",
+      "x": 7.31,
+      "y": 12.38,
+      "w": 85.38,
+      "h": 6.16
+     },
+     {
+      "id": "rider.earnings-app#kpis",
+      "x": 2.82,
+      "y": 33.41,
+      "w": 94.36,
+      "h": 27.25
+     }
+    ]
+   }
+  ]
+ },
+ "rider-home": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/app-rider/rider-home-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "rider.dashboard-app#status",
+      "x": 2.82,
+      "y": 10.31,
+      "w": 94.36,
+      "h": 17.42
+     },
+     {
+      "id": "rider.dashboard-app#go-job",
+      "x": 2.82,
+      "y": 26.54,
+      "w": 94.36,
+      "h": 10.07
+     },
+     {
+      "id": "rider.dashboard-app#today",
+      "x": 2.82,
+      "y": 64.45,
+      "w": 94.36,
+      "h": 26.9
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/app-rider/rider-home-2.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "rider.dashboard-app#menu",
+      "x": 2.82,
+      "y": 9.6,
+      "w": 94.36,
+      "h": 46.92
+     },
+     {
+      "id": "rider.dashboard-app#deposit",
+      "x": 2.82,
+      "y": 57.23,
+      "w": 94.36,
+      "h": 34.12
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/app-rider/rider-home-3.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "rider.dashboard-app#location",
+      "x": 2.82,
+      "y": 9.6,
+      "w": 94.36,
+      "h": 41.47
+     },
+     {
+      "id": "rider.dashboard-app#stats",
+      "x": 2.82,
+      "y": 55.33,
+      "w": 94.36,
+      "h": 29.15
+     }
+    ]
+   }
+  ]
+ },
+ "rider-job": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/app-rider/rider-job-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "rider.job-detail-app#hero",
+      "x": 2.82,
+      "y": 10.31,
+      "w": 94.36,
+      "h": 37.32
+     },
+     {
+      "id": "rider.job-detail-app#progress",
+      "x": 3.21,
+      "y": 29.21,
+      "w": 93.59,
+      "h": 16.35
+     },
+     {
+      "id": "rider.job-detail-app#stops",
+      "x": 2.82,
+      "y": 46.45,
+      "w": 94.36,
+      "h": 24.88
+     },
+     {
+      "id": "rider.job-detail-app#primary",
+      "x": 2.82,
+      "y": 78.67,
+      "w": 94.36,
+      "h": 8.18
+     },
+     {
+      "id": "rider.job-detail-app#secondary",
+      "x": 2.82,
+      "y": 85.66,
+      "w": 94.36,
+      "h": 8.29
+     },
+     {
+      "id": "rider.job-detail-app#side",
+      "x": 2.82,
+      "y": 93.25,
+      "w": 94.36,
+      "h": 5.92
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/app-rider/rider-job-2.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "rider.job-detail-app#fees",
+      "x": 2.82,
+      "y": 29.62,
+      "w": 94.36,
+      "h": 24.53
+     },
+     {
+      "id": "rider.job-detail-app#tracking",
+      "x": 2.82,
+      "y": 52.96,
+      "w": 94.36,
+      "h": 18.6
+     }
+    ]
+   }
+  ]
+ },
+ "rider-jobs": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/app-rider/rider-jobs-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "rider.jobs-app#earnings",
+      "x": 58.75,
+      "y": 1.42,
+      "w": 25.1,
+      "h": 5.69
+     },
+     {
+      "id": "rider.jobs-app#live",
+      "x": 2.82,
+      "y": 10.31,
+      "w": 34.91,
+      "h": 6.4
+     },
+     {
+      "id": "rider.jobs-app#busy",
+      "x": 2.82,
+      "y": 15.52,
+      "w": 94.36,
+      "h": 27.49
+     }
+    ]
+   }
+  ]
+ },
+ "rider-settings": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/app-rider/rider-settings-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "rider.settings-app#visibility",
+      "x": 2.82,
+      "y": 10.31,
+      "w": 94.36,
+      "h": 24.17
+     },
+     {
+      "id": "rider.settings-app#phone",
+      "x": 6.92,
+      "y": 40.4,
+      "w": 86.15,
+      "h": 10.78
+     },
+     {
+      "id": "rider.settings-app#vehicle",
+      "x": 6.92,
+      "y": 50,
+      "w": 86.15,
+      "h": 16
+     },
+     {
+      "id": "rider.settings-app#plate",
+      "x": 6.92,
+      "y": 67.77,
+      "w": 86.15,
+      "h": 10.78
+     },
+     {
+      "id": "rider.settings-app#brand-color",
+      "x": 6.92,
+      "y": 77.37,
+      "w": 86.15,
+      "h": 10.78
+     },
+     {
+      "id": "rider.settings-app#save",
+      "x": 2.82,
+      "y": 91,
+      "w": 94.36,
+      "h": 8.18
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/app-rider/rider-settings-2.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "rider.settings-app#radius",
+      "x": 6.92,
+      "y": 37.56,
+      "w": 86.15,
+      "h": 9.72
+     },
+     {
+      "id": "rider.settings-app#min-fee",
+      "x": 6.92,
+      "y": 46.09,
+      "w": 86.15,
+      "h": 10.78
+     },
+     {
+      "id": "rider.settings-app#job-types",
+      "x": 6.92,
+      "y": 55.69,
+      "w": 86.15,
+      "h": 18.6
+     },
+     {
+      "id": "rider.settings-app#status",
+      "x": 2.82,
+      "y": 75,
+      "w": 94.36,
+      "h": 7.82
+     }
+    ]
+   }
+  ]
+ }
+}
