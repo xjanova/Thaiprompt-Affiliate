@@ -1264,6 +1264,16 @@ return [
             'permissions' => [],
         ],
 
+        // 🏆 (2026-12-27) ทำเนียบคนเก่ง — 50 อันดับแรก 9 ด้าน นับจากรายการจริง ไม่แสดง CEO/superadmin
+        [
+            'id' => 'hall-of-fame',
+            'label' => 'ทำเนียบคนเก่ง',
+            'icon' => '🏆',
+            'route' => 'user.hall-of-fame.index',
+            'order' => 3.5,
+            'permissions' => [],
+        ],
+
         [
             'id' => 'tickets',
             'label' => 'Ticket Support',

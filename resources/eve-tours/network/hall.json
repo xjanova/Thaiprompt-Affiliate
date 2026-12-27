@@ -1,0 +1,47 @@
+{
+  "id": "network.hall",
+  "group": "network",
+  "title": "ทำเนียบคนเก่ง",
+  "summary": "ดูคนเก่งของแต่ละด้านและอันดับที่ตัวเองติด",
+  "pages": {
+    "web": [
+      "user.hall-of-fame.index"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "ทำเนียบคนเก่ง",
+      "body": "หน้านี้รวมคนเก่งของแต่ละด้าน นับจากผลงานจริงในระบบค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "mine",
+      "title": "อันดับของคุณ",
+      "body": "ถ้าคุณติด 50 คนแรกของด้านไหน จะมีป้ายชื่อด้านและอันดับตรงนี้ กดป้ายเพื่อเปิดดูด้านนั้น",
+      "target": {
+        "web": "network.hall.mine"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "boards",
+      "title": "เลือกด้านที่อยากดู",
+      "body": "แต่ละการ์ดแสดง 3 อันดับแรก กดการ์ดเพื่อดู 50 อันดับ ถ้าขึ้นว่า ตำแหน่งแชมป์ยังว่าง แปลว่ายังไม่มีใครมีผลงานในด้านนั้น",
+      "target": {
+        "web": "network.hall.boards"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    }
+  ]
+}

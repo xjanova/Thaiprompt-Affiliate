@@ -1,0 +1,74 @@
+{
+  "id": "network.hall-board",
+  "group": "network",
+  "title": "50 อันดับของแต่ละด้าน",
+  "summary": "ดูอันดับ เปลี่ยนด้าน และดูวิธีนับ",
+  "pages": {
+    "web": [
+      "user.hall-of-fame.show"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "me",
+      "title": "อันดับของคุณ",
+      "body": "ป้ายตรงนี้บอกอันดับและผลงานของคุณ แม้ไม่ติด 50 คนแรกก็ยังบอก ถ้ายังไม่มีผลงานจะขึ้นว่า คุณยังไม่มีอันดับ",
+      "target": {
+        "web": "network.hall-board.me"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "tabs",
+      "title": "เปลี่ยนด้าน",
+      "body": "เลื่อนแถบนี้แล้วกดชื่อด้านอื่นที่อยากดู",
+      "target": {
+        "web": "network.hall-board.tabs"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "period",
+      "title": "เลือกช่วงเวลา",
+      "body": "เลือกดูแบบ ตลอดกาล รายปี รายเดือน หรือรายวัน แล้วกดลูกศรซ้ายขวาเพื่อย้อนดูช่วงก่อนหน้า ด้านคะแนนยศมีแบบตลอดกาลอย่างเดียว",
+      "target": {
+        "web": "network.hall-board.period"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "podium",
+      "title": "3 อันดับแรก",
+      "body": "สามคนแรกได้กรอบทอง เงิน และทองแดง อันดับถัดไปอยู่ในรายการด้านล่าง",
+      "target": {
+        "web": "network.hall-board.podium"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "rule",
+      "title": "วิธีนับอันดับ",
+      "body": "ตรงนี้บอกว่านับจากอะไรและไม่นับอะไร",
+      "target": {
+        "web": "network.hall-board.rule"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    }
+  ]
+}
