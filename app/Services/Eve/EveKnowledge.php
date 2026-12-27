@@ -246,7 +246,7 @@ class EveKnowledge
             'ร้าน e-commerce: '.($this->applications->autoApproveEnabled() ? 'ระบบอนุมัติให้อัตโนมัติ' : 'ทีมงานตรวจคำขอก่อนเปิดร้าน')
                 .($exam ? 'หลังสอบผ่านคอร์สผู้ขาย' : '')
                 .' และเจ้าของร้านต้องผ่าน KYC · ค่า GP: '.$this->safeText($this->pricing->newStoreOfferText(), 200),
-            'ร้านตลาดไทยพร้อม: ไม่ต้องทำ KYC เพื่อเปิดร้าน (ต้องทำก่อนถอนเงิน) · ค่า GP: '.$this->safeText($this->pricing->newFreshShopOfferText(), 200),
+            'ร้านตลาดไทยพร้อม: ลงขายสินค้าได้เลย ไม่ต้องรออนุมัติและไม่ต้องทำ KYC (ต้องทำก่อนถอนเงิน) ลงได้ร้านละไม่เกิน '.\App\Models\FreshMarketSeller::MAX_LISTINGS.' รายการ มากกว่านั้นต้องรอระบบอัปเกรดร้าน · ค่า GP: '.$this->safeText($this->pricing->newFreshShopOfferText(), 200),
             NewShopGpFree::MARKUP_NOTE,
             ...($withTraining ? $this->training->shortLines(ClassroomCourse::ROLE_SELLER) : []),
             ...Product\EveProductAccess::knowledgeLines(),

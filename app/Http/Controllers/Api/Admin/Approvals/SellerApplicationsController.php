@@ -203,6 +203,8 @@ class SellerApplicationsController extends Controller
             'owner' => $this->personRef($owner),
             'rejection_reason' => $store->status === 'closed' ? $store->suspension_reason : null,
             'submitted_at' => $this->iso($submittedAt),
+            // ติดขั้นไหนอยู่: steps / reasons / can_approve / next (null = ตัดสินไปแล้ว)
+            'pending_progress' => app(SellerApplicationService::class)->pendingProgress($store),
             'waiting_minutes' => $store->status === 'pending' ? $this->minutesSince($submittedAt) : null,
         ];
     }

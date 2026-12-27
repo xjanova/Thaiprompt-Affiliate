@@ -9,6 +9,7 @@ use App\Models\User;
 use App\Models\VendorStore;
 use App\Services\Classroom\ClassroomCertifier;
 use App\Services\Classroom\TrainingGate;
+use App\Services\FreshMarketService;
 use App\Services\FreshMarketShopPresenceService;
 use App\Services\Seller\SellerApplicationService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -130,6 +131,29 @@ class TrainingGateTest extends TestCase
         $this->assertTrue((bool) $presence->open($shop->fresh(), [])['seller']->is_open);
     }
 
+    public function test_fresh_market_shop_lists_before_the_exam_and_stops_at_ten_listings(): void
+    {
+        $this->readyCourse('seller');
+        $shop = $this->shop();
+
+        $market = app(FreshMarketService::class);
+        for ($i = 1; $i <= FreshMarketSeller::MAX_LISTINGS; $i++) {
+            $market->createListing($shop, ['title' => 'เมนู '.$i, 'price' => 50, 'unit' => 'จาน', 'delivery_radius_km' => 5]);
+        }
+        $this->assertFalse($shop->fresh()->canCreateListing());
+
+        try {
+            $market->createListing($shop->fresh(), ['title' => 'เมนูเกิน', 'price' => 50, 'unit' => 'จาน', 'delivery_radius_km' => 5]);
+            $this->fail('รายการที่ 11 ต้องลงไม่ได้');
+        } catch (FreshMarketException $e) {
+            $this->assertStringContainsString('10 รายการ', $e->getMessage());
+        }
+
+        // ลบ 1 รายการแล้วลงใหม่ได้
+        $shop->listings()->first()->delete();
+        $this->assertTrue($shop->fresh()->canCreateListing());
+    }
+
     public function test_new_online_store_is_not_approved_before_passing_and_is_approved_after(): void
     {
         [$course] = $this->readyCourse('seller');
@@ -137,6 +161,10 @@ class TrainingGateTest extends TestCase
         $service = app(SellerApplicationService::class);
 
         $this->assertSame(TrainingGate::CODE, $service->approve($store)['code']);
+        $progress = $service->pendingProgress($store);
+        $this->assertFalse($progress['can_approve']);
+        $this->assertContains('ยังไม่ได้ยืนยันตัวตน (KYC)', $progress['reasons']);
+        $this->assertContains('ยังไม่ได้สอบ', $progress['reasons']);
         $this->assertSame('pending', $store->fresh()->status);
 
         app(ClassroomCertifier::class)->certify($store->user, $course);

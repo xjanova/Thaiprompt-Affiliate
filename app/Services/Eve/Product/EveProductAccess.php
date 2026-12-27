@@ -85,7 +85,9 @@ class EveProductAccess
         if ($seller?->canCreateListing()) {
             $shops[EveProductDraft::CHANNEL_FRESH] = ['channel' => EveProductDraft::CHANNEL_FRESH, 'id' => (int) $seller->id, 'name' => (string) $seller->shop_name];
         } elseif ($seller) {
-            $blocked[EveProductDraft::CHANNEL_FRESH] = $this->block('SELLER_SUSPENDED', FreshMarketSeller::SUSPENDED_ACTION_MESSAGE, null, null);
+            $blocked[EveProductDraft::CHANNEL_FRESH] = $seller->canOperate()
+                ? $this->block('LISTING_LIMIT', app(\App\Services\FreshMarketService::class)->listingLimitMessage(), 'ดูสินค้าในร้าน', $this->url('taladsod.seller.listings'))
+                : $this->block('SELLER_SUSPENDED', FreshMarketSeller::SUSPENDED_ACTION_MESSAGE, null, null);
         }
 
         return ['shops' => $shops, 'blocked' => $blocked];

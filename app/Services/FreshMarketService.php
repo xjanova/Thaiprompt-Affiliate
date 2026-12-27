@@ -195,7 +195,7 @@ class FreshMarketService
     {
         throw FreshMarketException::make(
             'SUBSCRIPTION_DISABLED',
-            'ตลาดไทยพร้อมไม่มีแพ็กเกจรายเดือน ร้านลงขายได้ไม่จำกัด '.\App\Services\Pricing\NewShopGpFree::freshRuleText(),
+            'ตลาดไทยพร้อมไม่มีแพ็กเกจรายเดือน ร้านลงขายได้ไม่เกิน '.FreshMarketSeller::MAX_LISTINGS.' รายการ '.\App\Services\Pricing\NewShopGpFree::freshRuleText(),
             422
         );
     }
@@ -222,6 +222,12 @@ class FreshMarketService
         }
 
         return DB::transaction(function () use ($seller, $data) {
+            // ล็อกแถวร้านแล้วนับซ้ำ — กดลงขายพร้อมกันหลายเครื่องต้องไม่เกินเพดาน
+            $locked = FreshMarketSeller::whereKey($seller->id)->lockForUpdate()->first();
+            if ($locked?->reachedListingLimit()) {
+                throw FreshMarketException::make('LISTING_LIMIT', $this->listingLimitMessage(), 403);
+            }
+
             // ถ้าไม่ระบุพิกัด ใช้พิกัดร้าน
             if (empty($data['latitude']) && $seller->latitude) {
                 $data['latitude'] = $seller->latitude;
@@ -336,11 +342,11 @@ class FreshMarketService
     }
 
     /**
-     * ข้อความเมื่อลงขายเพิ่มไม่ได้ (ตลาดไทยพร้อมไม่จำกัดจำนวนลงขาย เหลือแค่ร้านที่ถูกระงับ/ปิด)
+     * ข้อความเมื่อลงขายครบเพดานต่อร้านแล้ว
      */
     public function listingLimitMessage(): string
     {
-        return 'ไม่สามารถลงขายเพิ่มได้ในขณะนี้';
+        return 'ร้านตลาดไทยพร้อมลงขายได้ร้านละไม่เกิน '.FreshMarketSeller::MAX_LISTINGS.' รายการ ตอนนี้ครบแล้ว หากต้องการลงมากกว่านี้กรุณารอระบบอัปเกรดร้านที่จะเปิดภายหลัง หรือลบรายการที่ไม่ขายแล้วก่อน';
     }
 
     /**
