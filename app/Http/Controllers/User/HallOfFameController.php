@@ -4,7 +4,6 @@ namespace App\Http\Controllers\User;
 
 use App\Http\Controllers\Controller;
 use App\Services\HallOfFame\HallOfFameService;
-use App\Support\BoardVisibility;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
@@ -56,7 +55,7 @@ class HallOfFameController extends Controller
             'period' => $period,
             'rows' => $this->hall->top($board, $period),
             'standing' => $this->hall->standing($request->user(), $board, $period),
-            'hiddenFromBoard' => BoardVisibility::isHidden($request->user()),
+            'hiddenFromBoard' => in_array((int) $request->user()->id, HallOfFameService::hiddenUserIds(), true),
         ]);
     }
 }
