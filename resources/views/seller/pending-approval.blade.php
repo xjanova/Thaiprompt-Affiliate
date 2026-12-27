@@ -7,8 +7,11 @@
     $nvTraining = app(\App\Services\Classroom\TrainingGate::class);
     $nvMustStudy = $nvTraining->blocks($store, \App\Models\ClassroomCourse::ROLE_SELLER);
     $nvCourse = $nvMustStudy ? $nvTraining->requirementFor($store->user, \App\Models\ClassroomCourse::ROLE_SELLER) : null;
+    // 🪪 สถานะ KYC จากชุดขั้นตอนเดียวกับหลังบ้าน
+    $nvKyc = collect(app(\App\Services\Seller\SellerApplicationService::class)->pendingProgress($store)['steps'] ?? [])->firstWhere('key', 'kyc');
     $nvPendingDetails = array_values(array_filter([
         ['label' => 'ร้านค้า', 'value' => $store->store_name],
+        $nvKyc ? ['label' => $nvKyc['label'], 'value' => $nvKyc['detail']] : null,
         $nvCourse ? ['label' => 'คอร์สที่ต้องเรียน (คอร์สเดียว)', 'value' => $nvCourse['title']] : null,
         $nvCourse ? ['label' => 'เรียนแล้ว', 'value' => $nvCourse['completed_lessons'].' จาก '.$nvCourse['lesson_count'].' บท'] : null,
         $nvCourse ? ['label' => 'ข้อสอบ', 'value' => 'ต้องตอบถูก '.$nvCourse['pass_score'].' จาก '.$nvCourse['question_count'].' ข้อ'] : null,

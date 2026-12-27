@@ -2,6 +2,7 @@
 
 namespace App\Services\Eve;
 
+use App\Models\ClassroomCourse;
 use App\Models\MlmGlobalSetting;
 use App\Models\VendorPackage;
 use App\Models\WalletSetting;
@@ -42,6 +43,9 @@ class EveKnowledge
 
     private const ZONE_PATTERN = '/((?:ผู้จัดการ|หัวหน้า|ผู้ดูแล)(?:ประจำ)?(?:เขต|อำเภอ|โซน)|แผนที่เขต|เขต(?:ดูแล|ว่าง|ที่ว่าง|ของฉัน)|(?:จอง|เลือก|ดูแล|สมัคร)(?:ทั้ง)?(?:เขต|อำเภอ|โซน))/u';
 
+    /** ถามเรื่องสอบหรืออบรมก่อนเริ่มงาน (ไม่ใช่ สอบถาม ตรวจสอบ ทดสอบ หรือหาซื้อหนังสือสอบ) */
+    public const TRAINING_PATTERN = '/^(?!.*(หนังสือ|ติวเตอร์|แนวข้อสอบ|ก\.?พ\.?(?![ก-๙])|โอเน็ต|มหาลัย|มหาวิทยาลัย|ใบขับขี่.{0,6}สอบ|สอบ.{0,6}ใบขับขี่)).*((?<!ตรวจ|ทด|กระ|ไต่|สืบ)สอบ(?!ถาม|สวน|ปาก|บัญชี|เทียบ)|แบบทดสอบ|(ต้อง|บังคับ).{0,10}(อบรม|(เข้า|เรียน|ผ่าน|จบ|ลง)คอร์ส|เข้าเรียน|(?<!ร้อง|โรง)เรียน(?=ก่อน|ไหม|หรือ|มั้ย|อะไร|คอร์ส|กี่|บท|ให้ครบ|จบ|$))|(คอร์ส|อบรม|(?<!ร้อง|โรง)เรียน).{0,16}(บังคับ|ก่อน(ถึง|จึง|เปิด|รับ|เริ่ม|ขาย|วิ่ง|สมัคร)))/u';
+
     public function __construct(
         private readonly ConsumerTreeReadService $consumerTree,
         private readonly GpSplitService $gpSplit,
@@ -49,6 +53,7 @@ class EveKnowledge
         private readonly PricingEngine $pricing,
         private readonly SellerApplicationService $applications,
         private readonly RiderAccountService $riders,
+        private readonly EveTrainingRule $training,
     ) {}
 
     /**
@@ -68,6 +73,7 @@ class EveKnowledge
             'bot' => self::BOT_PATTERN,
             'zone' => self::ZONE_PATTERN,
             'ticket' => self::SUPPORT_PATTERN,
+            'training' => self::TRAINING_PATTERN,
         ];
 
         $topics = array_keys(array_filter($rules, fn (string $pattern) => preg_match($pattern, $message) === 1));
@@ -88,15 +94,18 @@ class EveKnowledge
     public function buildBlockFor(string $message, ?array $topics = null): string
     {
         $lines = [];
-        foreach ($topics ?? $this->detectTopics($message) as $topic) {
+        $topics ??= $this->detectTopics($message);
+        foreach ($topics as $topic) {
             try {
                 $lines = array_merge($lines, match ($topic) {
                     'tree' => $this->treeLines(),
                     'commission' => $this->commissionLines(),
                     'withdraw' => $this->withdrawLines(),
                     'kyc' => $this->kycLines(),
-                    'rider' => $this->riderLines(),
-                    'shop' => $this->shopLines(),
+                    // ถามเรื่องสอบด้วย = บรรทัดย่อถูกแทนด้วยกติกาเต็มของ training ไม่ส่งซ้ำ
+                    'rider' => $this->riderLines(! in_array('training', $topics, true)),
+                    'shop' => $this->shopLines(! in_array('training', $topics, true)),
+                    'training' => $this->training->detailLines($this->training->rolesIn($message, $topics)),
                     'bot' => $this->botLines(),
                     'zone' => $this->zoneLines(),
                     'ticket' => $this->ticketLines(),
@@ -213,7 +222,7 @@ class EveKnowledge
     /**
      * @return array<int,string>
      */
-    private function riderLines(): array
+    private function riderLines(bool $withTraining = true): array
     {
         return [
             'สมัครไรเดอร์: กรอกใบสมัครที่หน้าสมัครเป็นไรเดอร์ อัปโหลดเอกสาร และผ่านการยืนยันตัวตน (KYC) แล้วรอทีมงานอนุมัติ',
@@ -221,36 +230,27 @@ class EveKnowledge
             'ยานพาหนะที่สมัครได้: '.implode(' · ', RiderAccountService::VEHICLE_TYPES),
             'การเปิดรับงาน รับงาน และอัปเดตสถานะส่งของ ทำในแอปเท่านั้น หน้าเว็บใช้ดูงาน รายได้ เอกสาร และตั้งค่า',
             'รายได้เข้ากระเป๋าเงินหลังส่งงานสำเร็จ แล้วถอนได้จากหน้ากระเป๋าเงิน',
-            ...$this->trainingLine('ไรเดอร์ใหม่', 'คอร์สไรเดอร์', 'เปิดรับงาน'),
+            ...($withTraining ? $this->training->shortLines(ClassroomCourse::ROLE_RIDER) : []),
         ];
     }
 
     /**
      * @return array<int,string>
      */
-    private function shopLines(): array
+    private function shopLines(bool $withTraining = true): array
     {
+        $exam = $this->training->active(ClassroomCourse::ROLE_SELLER);
+
         return [
             'เปิดร้านได้ 2 แบบ: ร้าน e-commerce (ส่งพัสดุทั่วประเทศ) สมัครที่หน้าสมัครเปิดร้าน และร้านตลาดไทยพร้อม (อาหารและของสดส่งใกล้บ้าน) สมัครที่หน้าสมัครผู้ขายตลาดไทยพร้อม',
             'ร้าน e-commerce: '.($this->applications->autoApproveEnabled() ? 'ระบบอนุมัติให้อัตโนมัติ' : 'ทีมงานตรวจคำขอก่อนเปิดร้าน')
+                .($exam ? 'หลังสอบผ่านคอร์สผู้ขาย' : '')
                 .' และเจ้าของร้านต้องผ่าน KYC · ค่า GP: '.$this->safeText($this->pricing->newStoreOfferText(), 200),
-            'ร้านตลาดไทยพร้อม: เปิดขายได้เลย ไม่ต้องรออนุมัติ ไม่ต้องสอบ และไม่ต้องทำ KYC (ต้องทำก่อนถอนเงิน) ลงขายได้ร้านละไม่เกิน '.\App\Models\FreshMarketSeller::MAX_LISTINGS.' รายการ มากกว่านั้นต้องรอระบบอัปเกรดร้าน · ค่า GP: '.$this->safeText($this->pricing->newFreshShopOfferText(), 200),
+            'ร้านตลาดไทยพร้อม: ลงขายสินค้าได้เลย ไม่ต้องรออนุมัติและไม่ต้องทำ KYC (ต้องทำก่อนถอนเงิน) ลงได้ร้านละไม่เกิน '.\App\Models\FreshMarketSeller::MAX_LISTINGS.' รายการ มากกว่านั้นต้องรอระบบอัปเกรดร้าน · ค่า GP: '.$this->safeText($this->pricing->newFreshShopOfferText(), 200),
             NewShopGpFree::MARKUP_NOTE,
-            ...$this->trainingLine('ร้าน e-commerce ใหม่', 'คอร์สผู้ขาย', 'เปิดร้าน'),
+            ...($withTraining ? $this->training->shortLines(ClassroomCourse::ROLE_SELLER) : []),
             ...Product\EveProductAccess::knowledgeLines(),
         ];
-    }
-
-    /**
-     * ด่านสอบก่อนเริ่มงาน (TrainingGate) — ปิดด่านอยู่ไม่ต้องพูดถึง
-     *
-     * @return array<int,string>
-     */
-    private function trainingLine(string $who, string $course, string $then): array
-    {
-        return config('classroom.gate.enabled')
-            ? [$who.'ต้องเรียนและสอบผ่าน'.$course.'ในห้องเรียนก่อน จึงจะ'.$then.'ได้ (เรียนฟรี คนที่เริ่มงานอยู่ก่อนแล้วไม่ต้องสอบ)']
-            : [];
     }
 
     /**

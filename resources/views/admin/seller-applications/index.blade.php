@@ -13,9 +13,9 @@
         ['label' => 'รออนุมัติ', 'icon' => 'fa-clock', 'href' => route('admin.seller-applications.index'), 'active' => $tab === 'pending', 'count' => $stats['pending'], 'hot' => true],
         ['label' => 'ความเคลื่อนไหว 30 วันล่าสุด', 'icon' => 'fa-clock-rotate-left', 'href' => route('admin.seller-applications.index', ['tab' => 'recent']), 'active' => $tab === 'recent'],
     ];
-    // ติดด่านสอบ = แอดมินก็กดอนุมัติไม่ได้ ระบบอนุมัติให้เองทันทีที่เจ้าของร้านสอบผ่าน
-    $trainingGate = app(\App\Services\Classroom\TrainingGate::class);
-    $waitsExam = fn ($store) => $trainingGate->blocks($store, \App\Models\ClassroomCourse::ROLE_SELLER);
+    // แต่ละร้านติดขั้นไหน (KYC / เรียน / สอบ / บัญชี) — ชุดเดียวกับแอปแอดมินและหน้าผู้สมัคร
+    $sellerApps = app(\App\Services\Seller\SellerApplicationService::class);
+    $progress = $tab === 'pending' ? $applications->getCollection()->mapWithKeys(fn ($s) => [$s->id => $sellerApps->pendingProgress($s)]) : collect();
     $bizLabel = fn ($store) => $store->business_type === 'company' ? 'นิติบุคคล' : 'บุคคลธรรมดา';
 @endphp
 
@@ -96,19 +96,16 @@
             <x-royal.tabs label="คำขอเปิดร้าน" :items="$tabs" />
             <div class="tr-table-wrap">
                 <table class="tr-table">
-                    <thead><tr><th>ร้าน</th><th>เจ้าของ</th><th>KYC</th><th>สอบคอร์สผู้ขาย</th><th>ยื่นเมื่อ</th></tr></thead>
+                    <thead><tr><th>ร้าน</th><th>เจ้าของ</th><th>ยังไม่อนุมัติเพราะ</th><th>ยื่นเมื่อ</th></tr></thead>
                     <tbody>
                         @foreach($applications as $store)
                             <tr data-row="{{ $store->id }}">
                                 <td data-label="ร้าน"><span><button type="button" class="tr-rowlink" data-open="{{ $store->id }}">{{ $store->store_name }}</button><span class="sub">{{ $bizLabel($store) }}</span></span></td>
                                 <td data-label="เจ้าของ"><span>{{ $store->user?->name ?? 'ไม่พบบัญชีเจ้าของ' }}<span class="sub break-all">{{ $store->user?->email }}</span></span></td>
-                                <td data-label="KYC">
-                                    @if($store->user?->kyc_status === 'approved')<x-royal.status tone="success" icon="fa-circle-check" label="ผ่านแล้ว" />
-                                    @else<x-royal.status tone="warning" icon="fa-clock" :label="$store->user?->kyc_status ?? 'ยังไม่ส่ง'" />@endif
-                                </td>
-                                <td data-label="สอบคอร์สผู้ขาย">
-                                    @if($waitsExam($store))<x-royal.status tone="warning" icon="fa-graduation-cap" label="ยังไม่ผ่าน" />
-                                    @else<x-royal.status tone="success" icon="fa-circle-check" label="ผ่าน/ไม่ต้องสอบ" />@endif
+                                <td data-label="ยังไม่อนุมัติเพราะ">
+                                    <span class="flex flex-wrap gap-1">
+                                        @foreach($progress[$store->id]['reasons'] ?? [] as $reason)<x-royal.status tone="warning" icon="fa-clock" :label="$reason" />@endforeach
+                                    </span>
                                 </td>
                                 <td data-label="ยื่นเมื่อ" class="whitespace-nowrap"><span>{{ $store->updated_at?->format('d/m/Y') }}<span class="sub">{{ $store->updated_at?->format('H:i') }} น.</span></span></td>
                             </tr>
@@ -129,7 +126,21 @@
                             <x-royal.status value="pending" label="รออนุมัติ" />
                         </div>
 
-                        @if($waitsExam($store))<x-royal.alert tone="info">รอเจ้าของร้านสอบผ่านคอร์สผู้ขายในห้องเรียน สอบผ่านแล้วระบบอนุมัติให้เองทันทีถ้าเปิดโหมดอัตโนมัติหรือผ่าน KYC แล้ว</x-royal.alert>@endif
+                        @if($info = $progress[$store->id] ?? null)
+                            <section class="space-y-2" aria-label="ขั้นตอนก่อนอนุมัติ">
+                                <b class="text-sm">ขั้นตอนก่อนอนุมัติ</b>
+                                <ol class="m-0 list-none space-y-2 p-0">
+                                    @foreach($info['steps'] as $step)
+                                        <li class="flex items-start justify-between gap-3">
+                                            <span class="min-w-0 text-sm">{{ $loop->iteration }}. {{ $step['label'] }}<span class="block tr-hint">{{ $step['detail'] }}</span></span>
+                                            @if($step['state'] === 'done')<x-royal.status tone="success" icon="fa-circle-check" label="ผ่านแล้ว" />
+                                            @elseif($step['state'] === 'todo')<x-royal.status tone="warning" icon="fa-circle-exclamation" label="ยังไม่ผ่าน" />
+                                            @else<x-royal.status tone="info" icon="fa-clock" label="รอ" />@endif
+                                        </li>
+                                    @endforeach
+                                </ol>
+                            </section>
+                        @endif
                         @if($owner?->blocked_at)<x-royal.alert tone="danger">บัญชีเจ้าของถูกระงับ</x-royal.alert>@endif
                         @if($owner?->trashed())<x-royal.alert tone="danger">บัญชีเจ้าของถูกลบแล้ว</x-royal.alert>@endif
 
@@ -170,7 +181,7 @@
                         <button type="button" class="tr-btn tr-btn-danger-outline" @click="rejecting = true; $nextTick(() => { $refs.reason.focus(); $refs.reason.scrollIntoView({ block: 'center' }); })"><i class="fas fa-ban" aria-hidden="true"></i> ปฏิเสธ</button>
                         <form method="POST" action="{{ route('admin.seller-applications.approve', $store->id) }}" data-confirm="อนุมัติร้าน {{ $store->store_name }} ?">
                             @csrf
-                            <button type="submit" class="tr-btn tr-btn-success"><i class="fas fa-check" aria-hidden="true"></i> อนุมัติ</button>
+                            <button type="submit" class="tr-btn tr-btn-success disabled:cursor-not-allowed disabled:opacity-50" @disabled(! ($info['can_approve'] ?? true)) @if(! ($info['can_approve'] ?? true)) title="{{ $info['next'] }}" @endif><i class="fas fa-check" aria-hidden="true"></i> อนุมัติ</button>
                         </form>
                     </div>
                     <div class="tr-desk-f" x-show="rejecting" x-cloak>

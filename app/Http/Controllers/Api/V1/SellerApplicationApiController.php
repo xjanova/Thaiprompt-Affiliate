@@ -6,8 +6,8 @@ use App\Http\Controllers\Api\V1\Concerns\SellerAppResponses;
 use App\Http\Controllers\Controller;
 use App\Models\ClassroomCourse;
 use App\Models\User;
-use App\Services\Classroom\TrainingGate;
 use App\Models\VendorStore;
+use App\Services\Classroom\TrainingGate;
 use App\Services\Seller\SellerApplicationService;
 use App\Services\Seller\SellerPanelGate;
 use Illuminate\Http\JsonResponse;
@@ -99,6 +99,8 @@ class SellerApplicationApiController extends Controller
             'state' => $state,
             'can_submit' => in_array($state, SellerApplicationService::SUBMITTABLE_STATES, true),
             'kyc_approved' => $this->gate->kycApproved($user),
+            // ขั้นตอนที่เหลือก่อนร้านได้รับอนุมัติ (null = ไม่ได้รออนุมัติอยู่)
+            'pending_progress' => $state === 'pending' && $store ? $this->applications->pendingProgress($store) : null,
             'rejection_reason' => $state === 'rejected' ? $store?->suspension_reason : null,
             'application' => $store ? $this->presentStore($store) : null,
             'contact_email' => $user->email,

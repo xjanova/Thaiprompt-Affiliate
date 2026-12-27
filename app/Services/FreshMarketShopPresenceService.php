@@ -4,12 +4,14 @@ namespace App\Services;
 
 use App\Exceptions\FreshMarketException;
 use App\Jobs\NotifyFreshMarketShopFollowersJob;
+use App\Models\ClassroomCourse;
 use App\Models\FreshMarketOrder;
 use App\Models\FreshMarketSeller;
 use App\Models\FreshMarketShopFollower;
 use App\Models\RiderJob;
 use App\Models\Setting;
 use App\Models\User;
+use App\Services\Classroom\TrainingGate;
 use App\Support\Shop\StoreHours;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Cache;
@@ -83,6 +85,12 @@ class FreshMarketShopPresenceService
     {
         if (! $seller->is_active || $seller->is_suspended) {
             throw FreshMarketException::make('SHOP_UNAVAILABLE', 'ร้านถูกระงับหรือปิดใช้งานอยู่ จึงเปิดร้านไม่ได้ กรุณาติดต่อทีมงาน', 403);
+        }
+
+        // 🎓 (2026-12-25) ร้านใหม่ต้องสอบผ่านคอร์สผู้ขายในห้องเรียนก่อน
+        $training = app(TrainingGate::class);
+        if ($training->blocks($seller, ClassroomCourse::ROLE_SELLER)) {
+            throw FreshMarketException::make(TrainingGate::CODE, $training->message(ClassroomCourse::ROLE_SELLER), 403);
         }
 
         $lat = $data['latitude'] ?? null;

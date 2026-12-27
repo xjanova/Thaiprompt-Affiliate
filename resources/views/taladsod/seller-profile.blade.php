@@ -18,6 +18,7 @@
     $statusMessage = $seller->sellingStatusMessage();
     // ร้านเปิด/ปิดตอนนี้ — ตัวตัดสินเดียวกับที่ลูกค้าเห็นและตอนสั่งซื้อ
     $shopOpen = $seller->isOpenNow();
+    $mustStudy = app(\App\Services\Classroom\TrainingGate::class)->blocks($seller, \App\Models\ClassroomCourse::ROLE_SELLER);
     $shopClosedText = $shopOpen ? null : $seller->ownerClosedMessage();
 @endphp
 
@@ -57,7 +58,13 @@
     </section>
 @endif
 
-@if($shopClosedText)
+@if($mustStudy)
+    <x-classroom.start-checklist role="seller"
+        :steps="[['label' => 'สมัครร้านตลาดไทยพร้อม', 'sub' => $seller->shop_name, 'done' => true]]"
+        :finish="['label' => 'กดเปิดร้าน', 'sub' => 'สอบผ่านแล้วกดเปิดร้านรับออเดอร์ได้']" />
+@endif
+
+@if($shopClosedText && ! $mustStudy)
     <section class="nvm-card nvm-alert" role="status">
         <span class="nvm-alert__ic"><svg class="nvm-ico"><use href="#nvm-i-clock"/></svg></span>
         <div class="nvm-alert__txt"><b>ร้านปิดอยู่ตอนนี้</b><p>{{ $shopClosedText }}</p></div>

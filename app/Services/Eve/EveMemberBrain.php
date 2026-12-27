@@ -192,6 +192,11 @@ class EveMemberBrain
             $topics[] = 'shop';
         }
 
+        // 🎓 ผลสอบคอร์สบังคับก่อนเปิดร้าน/รับงาน
+        if (preg_match(EveKnowledge::TRAINING_PATTERN, $m)) {
+            $topics[] = 'training';
+        }
+
         // เรื่องร้านค้า — เฉพาะผู้ขายเท่านั้น
         if ($actor->tier === EveActor::TIER_SELLER
             && preg_match('/(ร้านของ|ร้านฉัน|ยอดขาย|ขายได้|สินค้าของ(ฉัน|ผม|ร้าน)|ออเดอร์ร้าน|ลูกค้าสั่ง|สต็อก|ของหมด|สรุปร้าน|ร้านเป็นไง)/u', $m)) {
@@ -210,6 +215,9 @@ class EveMemberBrain
     private function collect(User $user, array $topics): array
     {
         $lines = [];
+        if (in_array('training', $topics, true)) {
+            $topics = [...array_diff($topics, ['training']), 'training'];   // ไว้ท้ายสุด จะได้ตัดบรรทัดที่เรื่องร้าน/ไรเดอร์ส่งไปแล้ว
+        }
 
         foreach ($topics as $topic) {
             try {
@@ -226,6 +234,8 @@ class EveMemberBrain
                     'withdraw' => $this->roles->withdrawLines($user),
                     'rider' => $this->roles->riderLines($user),
                     'shop' => $this->roles->shopLines($user),
+                    // สถานะเดียวกันอาจมากับเรื่องร้าน/ไรเดอร์แล้ว ไม่ส่งซ้ำ
+                    'training' => array_values(array_diff($this->roles->trainingLines($user), $lines)),
                     default => [],
                 });
             } catch (Throwable $e) {

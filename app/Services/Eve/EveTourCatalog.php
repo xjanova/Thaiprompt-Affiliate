@@ -17,7 +17,8 @@ use Throwable;
  *   id, group (คีย์ใน GROUPS = ชื่อโฟลเดอร์), title, summary,
  *   pages: { web: [ชื่อ route], app: [ชื่อจอในแอป] },
  *   steps: [{ id, title, body, target: {web: "<data-tour>", app: "<tourTarget>"},
- *             action: info|input|select|click, require, navigates, optional, platforms, override: {app: {title, body}} }]
+ *             action: info|input|select|click, require, navigates, optional, platforms, override: {app: {title, body}},
+ *             training: {role: seller|rider|any, title, body, app: {title, body}} }]  ← ข้อความที่ใช้แทนเมื่อบังคับสอบก่อนเริ่มงาน (EveTrainingRule)
  *
  * ⚠️ ข้อความทุกขั้นห้ามมีอีโมจิ (เจ้าของสั่ง 2026-12-20) — มีเทสต์ตรวจทุกไฟล์
  */
@@ -53,6 +54,9 @@ class EveTourCatalog
     ];
 
     private ?array $memo = null;
+
+    /** @var array<string,bool> */
+    private array $examActive = [];
 
     public function __construct(private ?string $dir = null)
     {
@@ -108,7 +112,7 @@ class EveTourCatalog
                     continue;
                 }
 
-                $override = $step['override'][$platform] ?? [];
+                $override = [...$step['override'][$platform] ?? [], ...$this->examText($step, $platform)];
                 $steps[] = array_filter([
                     'id' => $step['id'],
                     'title' => $override['title'] ?? $step['title'],
@@ -224,6 +228,10 @@ class EveTourCatalog
             if ($action !== 'info' && empty($s['target'])) {
                 $p[] = "{$label}: action {$action} needs a target";
             }
+            if (isset($s['training']) && (! in_array($s['training']['role'] ?? null, [...EveTrainingRule::ROLES, EveTrainingRule::ANY], true)
+                || ! is_string($s['training']['body'] ?? null) || trim($s['training']['body']) === '')) {
+                $p[] = "{$label}: bad training";
+            }
             foreach ($s['platforms'] ?? [] as $pf) {
                 if (! in_array($pf, self::PLATFORMS, true)) {
                     $p[] = "{$label}: bad platform {$pf}";
@@ -232,6 +240,25 @@ class EveTourCatalog
         }
 
         return $p;
+    }
+
+    /**
+     * ข้อความของขั้นนี้ตอนที่บังคับสอบก่อนเปิดร้าน/รับงาน (ปิดกฎเมื่อไร กลับไปใช้ข้อความเดิมเอง)
+     *
+     * @param  array<string,mixed>  $step
+     * @return array<string,string>
+     */
+    private function examText(array $step, string $platform): array
+    {
+        $role = $step['training']['role'] ?? null;
+        if ($role === null) {
+            return [];
+        }
+        $this->examActive[$role] ??= app(EveTrainingRule::class)->active($role);
+
+        return $this->examActive[$role]
+            ? array_intersect_key([...$step['training'], ...$step['training'][$platform] ?? []], ['title' => 1, 'body' => 1])
+            : [];
     }
 
     /** @return array<int,string> */

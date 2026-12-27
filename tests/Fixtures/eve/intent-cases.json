@@ -275,5 +275,21 @@
   {"set": "dev", "id": "s004", "role": "seller", "history": [], "message": "ควรเติมสต็อกตัวไหนก่อน", "intent": "howto", "topics": ["sales"]},
   {"set": "dev", "id": "s005", "role": "seller", "history": [], "message": "ยอดขายไม่เข้ากระเป๋า", "intent": "support", "topics": ["wallet"]},
   {"set": "dev", "id": "s006", "role": "customer", "history": [], "message": "ควรขายอะไรดี", "intent": "howto", "topics": ["sales"]},
-  {"set": "dev", "id": "s007", "role": "customer", "history": [], "message": "แนะนำสินค้าขายดีหน่อย", "intent": "chat", "topics": []}
+  {"set": "dev", "id": "s007", "role": "customer", "history": [], "message": "แนะนำสินค้าขายดีหน่อย", "intent": "chat", "topics": []},
+  {"set": "exam", "id": "e001", "role": "guest", "history": [], "message": "ต้องสอบก่อนไหมถึงจะเริ่มงานได้", "intent": "howto", "topics": ["training"]},
+  {"set": "exam", "id": "e002", "role": "guest", "history": [], "message": "สอบไม่ผ่านต้องทำยังไง", "intent": "howto", "topics": ["training"]},
+  {"set": "exam", "id": "e003", "role": "guest", "history": [], "message": "สมัครไรเดอร์ต้องสอบไหม", "intent": "howto", "topics": ["training"]},
+  {"set": "exam", "id": "e004", "role": "guest", "history": [], "message": "เปิดร้านต้องสอบอะไรบ้าง", "intent": "howto", "topics": ["training"]},
+  {"set": "exam", "id": "e005", "role": "guest", "history": [], "message": "สอบที่ไหน", "intent": "howto", "topics": ["training"]},
+  {"set": "exam", "id": "e006", "role": "guest", "history": [], "message": "สอบตกแล้วสอบใหม่ได้กี่ครั้ง", "intent": "howto", "topics": ["training"]},
+  {"set": "exam", "id": "e007", "role": "guest", "history": [], "message": "ต้องอบรมก่อนขายไหมคะ", "intent": "howto", "topics": ["training"]},
+  {"set": "exam", "id": "e008", "role": "guest", "history": [], "message": "เรียนคอร์สไหนก่อนเปิดร้าน", "intent": "howto", "topics": ["training"]},
+  {"set": "exam", "id": "e009", "role": "customer", "history": [], "message": "ฉันสอบผ่านหรือยัง", "intent": "account", "topics": ["training"]},
+  {"set": "exam", "id": "e010", "role": "customer", "history": [], "message": "สอบผ่านแล้วทำไมยังเปิดร้านไม่ได้", "intent": "support", "topics": ["training"]},
+  {"set": "exam", "id": "e011", "role": "customer", "history": [], "message": "ร้านเก่าต้องสอบใหม่ไหม", "intent": "howto", "topics": ["training"]},
+  {"set": "exam", "id": "e012", "role": "guest", "history": [], "message": "บ่สอบได้บ่", "intent": "howto", "topics": ["training"]},
+  {"set": "exam", "id": "e013", "role": "guest", "history": [], "message": "หาหนังสือเตรียมสอบ ก.พ.", "intent": "product", "topics": []},
+  {"set": "exam", "id": "e014", "role": "guest", "history": [], "message": "หากระสอบทรายซ้อมมวย", "intent": "product", "topics": []},
+  {"set": "exam", "id": "e015", "role": "guest", "history": [], "message": "สอบถามเรื่องสมัครไรเดอร์", "intent": "howto", "topics": ["rider"]},
+  {"set": "exam", "id": "e016", "role": "guest", "history": [{"role": "user", "content": "สมัครไรเดอร์ยังไง"}, {"role": "assistant", "content": "กรอกใบสมัครที่หน้าสมัครเป็นไรเดอร์ค่ะ"}], "message": "ต้องสอบมั้ยอะ", "intent": "howto", "topics": ["rider"]}
 ]

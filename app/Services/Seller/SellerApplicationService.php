@@ -444,6 +444,89 @@ class SellerApplicationService
     }
 
     /**
+     * คำขอที่รออยู่ผ่านขั้นไหนแล้ว ติดขั้นไหน — แหล่งเดียวของหลังบ้านเว็บ แอปแอดมิน และหน้าผู้สมัคร
+     *
+     * state: done = ผ่านแล้ว · todo = เจ้าของร้านต้องทำ · wait = รอทีมงาน/รอขั้นก่อนหน้า
+     * can_approve = แอดมินกดอนุมัติได้ตอนนี้ (เงื่อนไขเดียวกับ approve()) — ยังไม่ผ่าน KYC ก็กดได้ แต่จะลงสินค้าไม่ได้
+     *
+     * @return array{steps: array<int, array{key: string, label: string, detail: string, state: string}>, reasons: array<int, string>, can_approve: bool, next: string}|null null = ไม่ใช่คำขอที่รออนุมัติ
+     */
+    public function pendingProgress(VendorStore $store): ?array
+    {
+        if ($store->status !== 'pending') {
+            return null;
+        }
+
+        $steps = [['key' => 'applied', 'label' => 'ส่งคำขอเปิดร้าน', 'detail' => 'ส่งเมื่อ '.($store->updated_at?->format('d/m/Y H:i') ?? '-'), 'state' => 'done']];
+        $reasons = [];
+        $add = function (string $key, string $label, string $detail, string $state, ?string $reason = null) use (&$steps, &$reasons): void {
+            $steps[] = compact('key', 'label', 'detail', 'state');
+            if ($reason !== null) {
+                $reasons[] = $reason;
+            }
+        };
+
+        $owner = $store->user;
+        if (! $owner || $owner->trashed()) {
+            $add('account', 'บัญชีเจ้าของร้าน', 'ไม่พบบัญชี หรือบัญชีถูกลบแล้ว', 'todo', 'ไม่พบบัญชีเจ้าของร้าน');
+
+            return ['steps' => $steps, 'reasons' => $reasons, 'can_approve' => false, 'next' => 'อนุมัติไม่ได้จนกว่าจะมีบัญชีเจ้าของร้าน'];
+        }
+
+        $canApprove = true;
+        $isAdmin = $owner->is_super_admin || in_array($owner->role, ['admin', 'super_admin'], true);
+        if ($owner->isSuspended()) {
+            $canApprove = false;
+            $add('account', 'บัญชีเจ้าของร้าน', 'บัญชีถูกระงับ ต้องยกเลิกการระงับก่อน', 'wait', 'บัญชีเจ้าของร้านถูกระงับ');
+        } elseif (! $isAdmin && ! in_array($owner->role, self::CONVERTIBLE_ROLES, true)) {
+            $canApprove = false;
+            $add('account', 'บัญชีเจ้าของร้าน', 'บัญชีมีบทบาทอื่นอยู่ ทีมงานต้องเปลี่ยนบทบาทให้ก่อน', 'wait', 'บัญชีมีบทบาทอื่นอยู่');
+        }
+
+        // 🪪 ยืนยันตัวตน
+        $kycApproved = app(SellerPanelGate::class)->kycApproved($owner);
+        if ($kycApproved) {
+            $add('kyc', 'ยืนยันตัวตน (KYC)', 'ผ่านแล้ว', 'done');
+        } elseif ($owner->isKycPending()) {
+            $add('kyc', 'ยืนยันตัวตน (KYC)', 'ส่งเอกสารแล้ว รอตรวจ', 'wait', 'KYC รอตรวจ');
+        } elseif ($owner->kyc_status === 'rejected') {
+            $add('kyc', 'ยืนยันตัวตน (KYC)', 'เอกสารไม่ผ่าน ต้องส่งใหม่', 'todo', 'KYC ไม่ผ่าน ต้องส่งใหม่');
+        } else {
+            $add('kyc', 'ยืนยันตัวตน (KYC)', 'ยังไม่ได้ยืนยันตัวตน', 'todo', 'ยังไม่ได้ยืนยันตัวตน (KYC)');
+        }
+
+        // 🎓 เรียนและสอบ
+        $training = app(TrainingGate::class);
+        $mustStudy = ! $isAdmin && $training->blocks($store, ClassroomCourse::ROLE_SELLER);
+        $course = $mustStudy ? $training->requirementFor($owner, ClassroomCourse::ROLE_SELLER) : null;
+        if ($course !== null) {
+            $canApprove = false;
+            $lessons = $course['completed_lessons'].' จาก '.$course['lesson_count'].' บท';
+            $studied = (bool) $course['quiz_unlocked'];
+            $add('lessons', 'เรียนคอร์สผู้ขายให้ครบ', $studied ? 'เรียนครบแล้ว' : 'เรียนแล้ว '.$lessons, $studied ? 'done' : 'todo', $studied ? null : 'ยังเรียนไม่ครบ ('.$lessons.')');
+
+            $last = $course['last_attempt'];
+            $score = $last !== null ? 'ครั้งล่าสุดได้ '.$last['score'].' จาก '.$last['total'].' ข้อ' : null;
+            $add('exam', 'สอบให้ผ่าน '.$course['pass_score'].' จาก '.$course['question_count'].' ข้อ', $score ?? 'ยังไม่เคยสอบ', $studied ? 'todo' : 'wait',
+                $score !== null ? 'สอบยังไม่ผ่าน ('.$score.')' : 'ยังไม่ได้สอบ');
+        } else {
+            $add('exam', 'เรียนและสอบคอร์สผู้ขาย', $training->certified($owner, ClassroomCourse::ROLE_SELLER) ? 'สอบผ่านแล้ว' : 'ร้านนี้ไม่ต้องสอบ', 'done');
+        }
+
+        $auto = $this->autoApproveEnabled() || $kycApproved;
+        $next = match (true) {
+            $course !== null && $auto => 'สอบผ่านแล้วระบบอนุมัติให้ทันที'.($kycApproved ? '' : ' แต่ต้องผ่าน KYC ก่อนลงสินค้า'),
+            $course !== null => 'สอบผ่านและ KYC ผ่านแล้วระบบอนุมัติให้ทันที หรือทีมงานกดอนุมัติหลังสอบผ่าน',
+            ! $canApprove => 'ทีมงานต้องแก้เรื่องบัญชีก่อนจึงจะอนุมัติได้',
+            ! $kycApproved => 'KYC ผ่านแล้วระบบอนุมัติให้ทันที หรือทีมงานกดอนุมัติได้เลย',
+            default => 'ครบทุกขั้นแล้ว รอทีมงานกดอนุมัติ',
+        };
+        $steps[] = ['key' => 'approval', 'label' => 'ร้านได้รับอนุมัติ', 'detail' => $next, 'state' => 'wait'];
+
+        return ['steps' => $steps, 'reasons' => $reasons ?: ['รอทีมงานกดอนุมัติ'], 'can_approve' => $canApprove, 'next' => $next];
+    }
+
+    /**
      * แจ้งผลให้ผู้สมัคร (in-app + push ผ่าน NotificationService) — ล้มไม่เป็นไร
      *
      * @param  array<string, mixed>  $data

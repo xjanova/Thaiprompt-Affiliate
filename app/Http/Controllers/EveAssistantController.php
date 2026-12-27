@@ -282,13 +282,14 @@ class EveAssistantController extends Controller
             array_column($menus, 'route')
         );
         $lesson = $intent !== null && ! $intent->is(EveIntent::PRODUCT)
-            && ($classroom->wantsToLearn($data['message']) || $intent->is(EveIntent::MENU))
+            && ($classroom->wantsToLearn($data['message']) || $intent->is(EveIntent::MENU) || in_array('training', $intent->topics, true))
                 ? $findLesson()
                 : null;
 
         // 🧩 ขั้นตอนบนหน้าจอจากบทสอนรายหน้า — ค้นทั้งคลัง ส่งแค่หน้าเดียวเฉพาะขั้นที่ตรงคำถาม
         //    ขอคำปรึกษาเรื่องยอดขาย ใช้ตัวเลขร้านแทน ไม่ต้องส่งวิธีกดปุ่มไปด้วย
-        $steps = $intent !== null && (! in_array('sales', $intent->topics, true) || $intent->is(EveIntent::MENU)) && ($intent->is(EveIntent::HOWTO, EveIntent::MENU, EveIntent::SUPPORT)
+        //    ถามเรื่องสอบล้วนๆ กติกาจาก EveTrainingRule มีขั้นตอนครบแล้ว
+        $steps = $intent !== null && $intent->topics !== ['training'] && (! in_array('sales', $intent->topics, true) || $intent->is(EveIntent::MENU)) && ($intent->is(EveIntent::HOWTO, EveIntent::MENU, EveIntent::SUPPORT)
             || ($intent->is(EveIntent::CHAT) && $classroom->wantsToLearn($data['message'])))
                 ? $stepGuide->find($actor, $intent->followUp ? $intent->lookup : $data['message'], array_column($menus, 'route'), $routeName, self::STEPS_MAX_CHARS)
                 : null;

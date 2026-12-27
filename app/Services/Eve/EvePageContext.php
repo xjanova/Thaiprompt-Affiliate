@@ -56,6 +56,7 @@ class EvePageContext
         'sales' => ['seller.analytics.index', 'seller.analytics.products', 'taladsod.seller.earnings'],
         'bot' => ['chatbot.index', 'seller.packages', 'user.seller-apply.index'],
         'zone' => ['user.zone-map.index'],
+        'training' => ['user.classroom.index'],
     ];
 
     /** ลูกค้าถามหาเมนู/หน้า ไม่ใช่หาสินค้า */
