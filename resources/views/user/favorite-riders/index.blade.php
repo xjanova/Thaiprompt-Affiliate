@@ -97,6 +97,7 @@
                             · <span x-text="'❤️ ' + r.hearts_total"></span>
                             <template x-if="r.trips > 0"><span x-text="' · ส่งให้คุณ ' + r.trips + ' ครั้ง'"></span></template>
                         </div>
+                        <x-rider.delivery-stats expr="r.delivery_stats" />
                         <span class="mt-1 inline-block rounded-full px-2 py-0.5 text-[11px] font-medium" :class="tone(r)" x-text="r.availability ? r.availability.status_label : 'ไม่พร้อมรับงาน'"></span>
                     </div>
                     <button type="button" class="min-h-[44px] min-w-[44px] rounded-xl px-3 py-2 text-lg transition hover:bg-amber-100 disabled:opacity-50 dark:hover:bg-amber-900/40"
@@ -125,6 +126,7 @@
                             <span x-text="r.rating ? ('⭐ ' + r.rating) : '⭐ ยังไม่มีคะแนน'"></span>
                             · <span x-text="'ส่งให้คุณ ' + r.trips + ' ครั้ง'"></span>
                         </div>
+                        <x-rider.delivery-stats expr="r.delivery_stats" />
                     </div>
                     <button type="button" class="min-h-[44px] min-w-[44px] rounded-xl px-3 py-2 text-lg transition hover:bg-amber-100 disabled:opacity-50 dark:hover:bg-amber-900/40"
                             :disabled="busyId === r.id" title="เพิ่มเป็นไรเดอร์คนโปรด" @click="toggle(r, true)">🤍</button>

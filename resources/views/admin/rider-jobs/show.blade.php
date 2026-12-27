@@ -86,6 +86,10 @@
         </div>
     @endif
 
+    @if ($failureReview)
+        @include('admin.rider-jobs.partials.failure-review')
+    @endif
+
     <x-royal.stats :items="[
         ['label' => 'ระยะทาง', 'value' => number_format((float) $job->distance_km, 2).' กม.', 'icon' => 'fa-route', 'note' => 'ประมาณ '.(int) $job->estimated_duration_minutes.' นาที'],
         ['label' => 'ค่าส่งที่ลูกค้าจ่าย', 'value' => '฿'.number_format((float) $job->total_fee, 2), 'icon' => 'fa-receipt', 'tone' => 'info', 'note' => 'เริ่มต้น ฿'.number_format((float) $job->base_fee, 2).' + ระยะ ฿'.number_format((float) $job->distance_fee, 2)],

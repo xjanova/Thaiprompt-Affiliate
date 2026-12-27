@@ -836,7 +836,8 @@ class ECommerceController extends Controller
         };
 
         // ไรเดอร์รอบ 2 รอบแก้ 2 (B4): เงินพักรอตัดสินการส่งมอบ → ยกเลิก/คืนเงินทางนี้ไม่ได้ (ชี้ไปหน้างานไรเดอร์)
-        if (in_array($newStatus, ['cancelled', 'refunded'], true) && ($hold = $order->riderHandoverHoldMessage())) {
+        if (in_array($newStatus, ['cancelled', 'refunded'], true)
+            && ($hold = $order->riderHandoverHoldMessage() ?? app(\App\Services\Rider\FailureReviewService::class)->refundHoldMessage($order))) {
             return redirect()->back()->with('error', $hold);
         }
 

@@ -1925,7 +1925,8 @@ class FreshMarketService
 
             // ไรเดอร์รอบ 2 รอบแก้ 2 (B4): เงินพักรอตัดสินการส่งมอบ (วางของแล้ว/ร้องเรียน/ผู้ซื้อยืนยันรับของแล้ว)
             // → ยกเลิกทางปกติไม่ได้ ให้แอดมินตัดสินที่หน้างานไรเดอร์ · ล็อกแถวงานไว้ (กันร้องเรียน/วางของแทรกกลางการยกเลิก)
-            if ($locked->delivery_type === 'rider' && ($hold = app(HandoverService::class)->cancelHoldMessage($locked, true))) {
+            if ($locked->delivery_type === 'rider' && ($hold = app(HandoverService::class)->cancelHoldMessage($locked, true)
+                ?? app(\App\Services\Rider\FailureReviewService::class)->refundHoldMessage($locked))) {
                 throw FreshMarketException::make('HANDOVER_PENDING', $hold, 409);
             }
 

@@ -12,6 +12,7 @@ use App\Models\RiderLocation;
 use App\Models\User;
 use App\Models\Wallet;
 use App\Models\WalletTransaction;
+use App\Services\Rider\FailureReviewService;
 use App\Services\Rider\RiderDepositService;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -388,7 +389,9 @@ class RiderEarningService
 
             /** @var RiderJob|null $locked */
             $locked = RiderJob::whereKey($job->id)->lockForUpdate()->first();
-            if (! $locked || ! self::failedHalfFeeApplies($locked)) {
+            // 🛡️ (2026-12-27) จ่ายเฉพาะงานที่ตรวจหลักฐานแล้วอนุมัติ — รอตัดสิน/ไม่อนุมัติ/ไม่เคยตรวจ = ไม่จ่าย
+            if (! $locked || ! self::failedHalfFeeApplies($locked)
+                || $locked->failure_review_status !== FailureReviewService::APPROVED) {
                 return;
             }
 
@@ -497,7 +500,7 @@ class RiderEarningService
     }
 
     /**
-     * ข้อความบอกไรเดอร์/แอดมินว่าระบบจะโอนค่าวิ่งครึ่งหนึ่งให้อัตโนมัติ (null = งานนี้ไม่เข้าเกณฑ์)
+     * ข้อความบอกไรเดอร์/แอดมินว่าค่าวิ่งครึ่งหนึ่งอยู่ขั้นไหน ตามผลตรวจหลักฐาน (null = งานนี้ไม่เข้าเกณฑ์)
      *
      * ใช้แทนข้อความเดิม "งานนี้ไม่มีรายได้ค่าส่ง" / "ทีมงานจะติดต่อเรื่องค่าวิ่ง" / "กรุณาตรวจสอบค่าวิ่งให้ไรเดอร์"
      * ที่ขัดกับการจ่ายอัตโนมัติ (rider:sweep-pending → settleFailed) และชวนแอดมินจ่ายซ้ำ
@@ -508,7 +511,7 @@ class RiderEarningService
             return null;
         }
 
-        return 'ระบบจะโอนค่าวิ่งครึ่งหนึ่ง ฿'.number_format($job->failedHalfFee(), 2).' เข้ากระเป๋าไรเดอร์ให้อัตโนมัติ';
+        return FailureReviewService::riderNotice($job);
     }
 
     private static function failedHalfSince(): ?\Illuminate\Support\Carbon
@@ -554,8 +557,8 @@ class RiderEarningService
             if (! self::failedHalfFeeApplies($job) || $left <= 0) {
                 continue;
             }
-            // ตัดสินไว้แล้วตอนงานล้ม · null = งานที่ล้มก่อนมีการบันทึก → ตรวจจากพิกัดที่ยังเหลืออยู่
-            if ($job->failure_gps_far ?? $this->customerFaultContradictedByGps($job)) {
+            // เคยหักไปแล้ว = คงยอดเดิม (ผลตรวจเปลี่ยนทีหลังต้องไม่ทำให้ยอดคืนลูกค้าขยับ)
+            if (FailureReviewService::withheldFor($job) <= 0 && ! $this->mayWithhold($job)) {
                 continue;
             }
 
@@ -581,6 +584,24 @@ class RiderEarningService
         }
 
         return round($withheld, 2);
+    }
+
+    /**
+     * 🛡️ (2026-12-27) หักจากลูกค้าได้เฉพาะเมื่อหลักฐานครบ หรือแอดมินตัดสินให้หัก — รอตัดสิน/ไม่อนุมัติ = ไม่หัก
+     */
+    private function mayWithhold(RiderJob $job): bool
+    {
+        if ($job->failure_customer_fault !== null) {
+            return $job->failure_customer_fault
+                && in_array($job->failure_review_status, [FailureReviewService::EVIDENCE_OK, FailureReviewService::APPROVED], true);
+        }
+
+        if (in_array($job->failure_review_status, [FailureReviewService::PENDING, FailureReviewService::REJECTED], true)) {
+            return false;
+        }
+
+        // งานก่อนมีการตรวจหลักฐาน → กติกาเดิม (เทียบ GPS)
+        return ! ($job->failure_gps_far ?? $this->customerFaultContradictedByGps($job));
     }
 
     /** ห่างจุดส่งเกินกี่เมตรถือว่า "ยังไม่ได้ไปถึงแถวจุดส่ง" (เผื่อหมุดคลาดเคลื่อน/ที่อยู่ผิด) */
@@ -665,6 +686,7 @@ class RiderEarningService
             ->whereNotNull('picked_up_at')
             ->where('rider_earnings', '>', 0)
             ->where('failed_at', '>=', $since)
+            ->where('failure_review_status', FailureReviewService::APPROVED)
             ->whereNotExists(function ($q) {
                 $q->select(DB::raw(1))->from('wallet_transactions')
                     ->where('wallet_transactions.reference_type', self::REF_FAILED_HALF)

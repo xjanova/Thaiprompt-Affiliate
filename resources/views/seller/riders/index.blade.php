@@ -55,6 +55,7 @@
                                 <span x-text="r.vehicle_label"></span>
                                 <template x-if="r.reputation"><span x-text="'🛡️ ' + r.reputation.score"></span></template>
                             </div>
+                            <x-rider.delivery-stats expr="r.delivery_stats" />
                         </div>
                         <button type="button" class="min-h-[44px] rounded-lg px-3 text-sm text-gray-600 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-gray-700"
                                 @click="unfavorite(r)">เอาออก</button>

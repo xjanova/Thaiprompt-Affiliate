@@ -429,7 +429,12 @@ trait RiderJobActions
             $photo
         );
 
-        return [$failed, 'บันทึกว่าส่งไม่สำเร็จแล้ว ทีมงานจะติดต่อเพื่อจัดการคืนสินค้า'];
+        // บอกตรงๆ ว่าค่าวิ่งครึ่งหนึ่งอยู่ขั้นไหน และหลักฐานข้อไหนยังขาด
+        $notice = \App\Services\RiderEarningService::failedHalfFeeNotice($failed);
+        $missing = collect($failed->failure_evidence ?? [])->where('ok', '!==', true)->pluck('text')->implode(' · ');
+
+        return [$failed, 'บันทึกว่าส่งไม่สำเร็จแล้ว กรุณานำของคืนร้าน'
+            .($notice ? ' '.$notice : '').($missing !== '' ? ' (หลักฐานที่ขาด: '.$missing.')' : '')];
     }
 
     /**

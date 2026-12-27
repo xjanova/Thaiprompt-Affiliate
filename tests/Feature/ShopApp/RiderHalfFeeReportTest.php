@@ -112,6 +112,10 @@ class RiderHalfFeeReportTest extends HandoverTestCase
         Sanctum::actingAs($rider->user);
         $this->postJson('/api/v1/rider/jobs/'.$job->id.'/fail', ['reason_code' => 'customer_unreachable'])->assertOk();
 
+        // กติกา 2026-12-27: จ่ายครึ่งหนึ่งหลังแอดมินอนุมัติเท่านั้น
+        $admin = \App\Models\User::factory()->create(['role' => 'admin']);
+        app(\App\Services\Rider\FailureReviewService::class)->decide($job->fresh(), $admin, true, 'หลักฐานชัดเจน');
+
         return [$rider, $job->fresh()];
     }
 }

@@ -33,7 +33,7 @@
         'pickup' => 'รับของ',
         'brand_errand' => 'ฝากซื้อของ',
     ];
-    $hasFilter = request()->hasAny(['search', 'status', 'manual_needed', 'handover_review', 'disputed', 'job_type', 'rider_id', 'date_from', 'date_to']);
+    $hasFilter = request()->hasAny(['search', 'status', 'manual_needed', 'handover_review', 'failure_review', 'disputed', 'job_type', 'rider_id', 'date_from', 'date_to']);
 @endphp
 <x-royal.page-header title="งานส่งของ" icon="fa-box" sub="ติดตามทุกงานส่ง มอบหมายไรเดอร์ ยกเลิก หรือสร้างงานใหม่ให้ออเดอร์">
     <a href="{{ route('admin.rider-jobs.statistics') }}" class="tr-btn"><i class="fas fa-chart-column" aria-hidden="true"></i> สถิติ</a>
@@ -73,9 +73,10 @@
 
     <section class="tr-card tp-card !p-0">
         @php
-            $trTabs = [['label' => 'ทั้งหมด', 'href' => route('admin.rider-jobs.index'), 'active' => ! request()->hasAny(['status', 'manual_needed', 'handover_review']), 'count' => $stats['total'] ?? 0, 'icon' => 'fa-list']];
+            $trTabs = [['label' => 'ทั้งหมด', 'href' => route('admin.rider-jobs.index'), 'active' => ! request()->hasAny(['status', 'manual_needed', 'handover_review', 'failure_review']), 'count' => $stats['total'] ?? 0, 'icon' => 'fa-list']];
             $trTabs[] = ['label' => 'รอไรเดอร์รับ', 'href' => route('admin.rider-jobs.index', ['status' => 'pending']), 'active' => request('status') === 'pending', 'count' => $stats['pending'] ?? 0, 'icon' => 'fa-hourglass-half'];
             $trTabs[] = ['label' => 'ต้องจัดเอง', 'href' => route('admin.rider-jobs.index', ['manual_needed' => 1]), 'active' => request()->boolean('manual_needed'), 'count' => $stats['manual_needed'] ?? 0, 'icon' => 'fa-hand', 'hot' => true];
+            $trTabs[] = ['label' => 'ส่งไม่สำเร็จ รอตัดสิน', 'href' => route('admin.rider-jobs.index', ['failure_review' => 1]), 'active' => request()->boolean('failure_review'), 'count' => $stats['failure_review'] ?? 0, 'icon' => 'fa-scale-balanced', 'hot' => true];
             foreach (['completed' => ['เสร็จสิ้น', 'fa-circle-check'], 'cancelled' => ['ยกเลิก', 'fa-ban'], 'failed' => ['ส่งไม่สำเร็จ', 'fa-triangle-exclamation']] as $v => [$l, $ic]) {
                 $trTabs[] = ['label' => $l, 'href' => route('admin.rider-jobs.index', ['status' => $v]), 'active' => request('status') === $v, 'count' => $stats[$v] ?? 0, 'icon' => $ic];
             }

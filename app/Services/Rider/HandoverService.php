@@ -1983,6 +1983,8 @@ class HandoverService
             'vehicle_type' => $rider->vehicle_type,
             'vehicle_label' => $vehicleLabel !== '' ? $vehicleLabel : $rider->vehicle_type_text,
             'plate_masked' => self::maskPlate($rider->vehicle_plate),
+            // 📊 (2026-12-27) อัตรานำส่งสำเร็จ 6 เดือน (แคช 10 นาทีต่อคน)
+            'delivery_stats' => app(RiderDeliveryStats::class)->for((int) $rider->id),
             'hearts_total' => (int) ($rider->hearts_count ?? 0),
             'hearts_from_me' => $heartsFromMe,
             'can_lock' => $heartsFromMe >= max(1, $this->config->intSetting('rider.lock_min_hearts')),

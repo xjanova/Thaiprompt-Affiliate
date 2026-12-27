@@ -2153,6 +2153,9 @@ Route::prefix('rider-jobs')->name('rider-jobs.')->group(function () {
     Route::post('/{job}/force-pickup', [RiderJobController::class, 'forcePickup'])->name('force-pickup');
 
     // 🛵 ไรเดอร์รอบ 2: ตัดสินการส่งมอบ (ร้องเรียน / วางของรอปลดเงิน) + รูปทางสำรอง (private disk)
+    // 🛡️ (2026-12-27) ตัดสินค่าวิ่งครึ่งหนึ่งของงานส่งไม่สำเร็จ
+    Route::post('/{job}/failure/{decision}', [RiderJobController::class, 'failureDecision'])
+        ->whereIn('decision', ['charge', 'platform', 'reject'])->name('failure-decision');
     Route::post('/{job}/handover/release', [RiderJobController::class, 'handoverRelease'])->name('handover.release');
     Route::post('/{job}/handover/refund', [RiderJobController::class, 'handoverRefund'])->name('handover.refund');
     Route::get('/{job}/handover/photo/{kind}', [RiderJobController::class, 'handoverPhoto'])

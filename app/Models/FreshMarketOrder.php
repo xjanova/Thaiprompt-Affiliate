@@ -494,7 +494,9 @@ class FreshMarketOrder extends Model implements RiderDeliverable
         }
 
         // ไรเดอร์รอบ 2 รอบแก้ 2 (B4): เงินพักรอตัดสินการส่งมอบ → ยกเลิกทางปกติไม่ได้ (ปุ่มหาย · cancelOrder ปฏิเสธพร้อมข้อความ)
-        if ($action === 'cancel' && $this->delivery_type === 'rider' && $this->riderHandoverHoldMessage() !== null) {
+        // (2026-12-27) รอตรวจหลักฐานส่งไม่สำเร็จก็พักเหมือนกัน
+        if ($action === 'cancel' && $this->delivery_type === 'rider'
+            && ($this->riderHandoverHoldMessage() ?? app(\App\Services\Rider\FailureReviewService::class)->refundHoldMessage($this)) !== null) {
             return false;
         }
 

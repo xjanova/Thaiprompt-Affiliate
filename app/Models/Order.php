@@ -741,7 +741,7 @@ class Order extends Model implements RiderDeliverable
 
             // ไรเดอร์รอบ 2 รอบแก้ 2 (B4): เงินพักรอตัดสินการส่งมอบ (วางของแล้ว/ร้องเรียน/ผู้ซื้อยืนยันรับของแล้ว)
             // → ยกเลิกทางปกติไม่ได้ ต้องให้แอดมินตัดสินที่หน้างานไรเดอร์ (ปล่อยเงิน/คืนเงิน) — ล็อกแถวงานไว้กันร้องเรียนแทรก
-            if ($hold = $order->riderHandoverHoldMessage(true)) {
+            if ($hold = $order->riderHandoverHoldMessage(true) ?? app(\App\Services\Rider\FailureReviewService::class)->refundHoldMessage($order)) {
                 throw ShopException::make(ShopException::HANDOVER_PENDING, $hold, 409);
             }
 
@@ -980,8 +980,9 @@ class Order extends Model implements RiderDeliverable
             return false;
         }
 
-        // ไรเดอร์รอบ 2 รอบแก้ 2 (B4): เงินพักรอแอดมินตัดสินการส่งมอบ
-        return $this->riderHandoverHoldMessage() === null;
+        // ไรเดอร์รอบ 2 รอบแก้ 2 (B4): เงินพักรอแอดมินตัดสินการส่งมอบ · (2026-12-27) หรือรอตรวจหลักฐานส่งไม่สำเร็จ
+        return $this->riderHandoverHoldMessage() === null
+            && app(\App\Services\Rider\FailureReviewService::class)->refundHoldMessage($this) === null;
     }
 
     /**

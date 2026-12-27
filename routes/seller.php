@@ -327,6 +327,9 @@ Route::middleware(['kyc.verified', 'has.vendor.store'])->group(function () {
         // 🛵 (2026-12-19) ร้านเลือกไรเดอร์ตอนเรียก: ว่างใกล้ร้าน + คนโปรด (คะแนนดาว/งาน/ความน่าเชื่อถือ)
         Route::get('/{orderId}/rider-candidates', [\App\Http\Controllers\Seller\StoreRiderController::class, 'candidates'])
             ->whereNumber('orderId')->middleware('throttle:60,1')->name('rider-candidates');
+        // 📦 (2026-12-27) ยืนยันเรื่องของคืนหลังไรเดอร์ส่งไม่สำเร็จ
+        Route::post('/{orderId}/rider-return', [\App\Http\Controllers\Seller\RiderReturnController::class, 'shop'])
+            ->whereNumber('orderId')->middleware('throttle:20,1')->name('rider-return');
         Route::get('/{id}/print', [OrderManagementController::class, 'print'])->name('print');
         // Order Tracking & Chat (V2)
         Route::get('/{orderId}/tracking-manage', [OrderManagementController::class, 'tracking'])->name('tracking');

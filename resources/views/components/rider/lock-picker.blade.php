@@ -67,6 +67,7 @@
                         <span x-text="'🏁 ' + r.completed_jobs + ' งาน'"></span>
                         <span x-show="r.availability.distance_km !== null" x-text="'📍 ' + r.availability.distance_km + ' กม. จากร้าน'"></span>
                     </span>
+                    <x-rider.delivery-stats expr="r.delivery_stats" />
                     <span class="mt-0.5 inline-block rounded-full px-2 py-0.5 text-[11px]"
                           :class="r.availability.lockable ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300' : (r.availability.status === 'busy' ? 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-200' : 'bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-300')"
                           x-text="r.availability.status === 'busy' ? ('กำลังส่งงานอื่น · ' + r.availability.status_label) : r.availability.status_label"></span>

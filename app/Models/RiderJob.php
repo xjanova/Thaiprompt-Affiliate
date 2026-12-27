@@ -101,8 +101,8 @@ class RiderJob extends Model
     public const RIDER_FAILURE_REASONS = ['customer_unreachable', 'wrong_address', 'customer_refused', 'item_damaged', 'other'];
 
     /**
-     * 🛵 (เจ้าของตัดสิน 2026-12-19 ข้อ 9) งานล้มเพราะฝั่งลูกค้า → ค่าวิ่งครึ่งหนึ่งหักจากเงินคืนลูกค้าก่อน
-     *    สาเหตุอื่น (สินค้าเสียหาย/อื่นๆ/ออเดอร์ถูกยกเลิก/แอดมินปิดงาน) → แพลตฟอร์มจ่าย
+     * 🛵 งานล้มเพราะฝั่งลูกค้า (ตามที่ไรเดอร์แจ้ง) → หักค่าวิ่งครึ่งหนึ่งจากเงินคืนลูกค้าได้ เมื่อหลักฐานครบหรือแอดมินอนุมัติ
+     *    สาเหตุอื่น → แพลตฟอร์มจ่ายได้เฉพาะที่แอดมินอนุมัติ (2026-12-27 App\Services\Rider\FailureReviewService)
      */
     public const CUSTOMER_FAULT_REASONS = ['customer_unreachable', 'wrong_address', 'customer_refused'];
 
@@ -294,6 +294,10 @@ class RiderJob extends Model
         'cancelled_at' => 'datetime',
         'failed_at' => 'datetime',
         'failure_gps_far' => 'boolean',
+        'failure_evidence' => 'array',
+        'failure_customer_fault' => 'boolean',
+        'failure_reviewed_at' => 'datetime',
+        'failure_return_at' => 'datetime',
         'cod_collected_at' => 'datetime',
         'cod_settled_at' => 'datetime',
         'earnings_settled_at' => 'datetime',
@@ -1447,6 +1451,10 @@ class RiderJob extends Model
                 'reason_code' => $this->failure_reason,
                 'reason_text' => self::FAILURE_REASONS[$this->failure_reason] ?? $this->failure_reason,
                 'note' => $this->failure_note,
+                // 🛡️ (2026-12-27) ผลตรวจหลักฐาน — เห็นเฉพาะไรเดอร์เจ้าของงาน/แอดมิน
+                'review_status' => ($viewer === null || $isMine) ? $this->failure_review_status : null,
+                'review_text' => ($viewer === null || $isMine) ? \App\Services\Rider\FailureReviewService::riderNotice($this) : null,
+                'evidence' => ($viewer === null || $isMine) ? ($this->failure_evidence ?? []) : [],
             ] : null,
             'cancellation' => $this->status === 'cancelled' ? [
                 'by' => $this->cancelled_by,

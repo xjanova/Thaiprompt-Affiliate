@@ -14,6 +14,7 @@ use App\Models\Rider;
 use App\Models\RiderJob;
 use App\Services\DeliveryFeeCalculator;
 use App\Services\FreshMarketService;
+use App\Services\Rider\FailureReviewService;
 use App\Services\Rider\HandoverService;
 use App\Services\Rider\PickupScanService;
 use App\Services\RiderDispatchService;
@@ -82,6 +83,11 @@ class RiderJobController extends Controller
                 ->where(fn ($q) => HandoverService::scopeAdminResolvable($q));
         }
 
+        // 🛡️ (2026-12-27) ส่งไม่สำเร็จ รอแอดมินตัดสินค่าวิ่งครึ่งหนึ่ง
+        if ($request->boolean('failure_review')) {
+            $query->where('status', 'failed')->where('failure_review_status', FailureReviewService::PENDING);
+        }
+
         if ($request->filled('job_type')) {
             $query->where('job_type', $request->job_type);
         }
@@ -105,6 +111,7 @@ class RiderJobController extends Controller
             'completed' => RiderJob::where('status', 'completed')->count(),
             'cancelled' => RiderJob::where('status', 'cancelled')->count(),
             'failed' => RiderJob::where('status', 'failed')->count(),
+            'failure_review' => RiderJob::where('status', 'failed')->where('failure_review_status', FailureReviewService::PENDING)->count(),
             'total_earnings' => round((float) RiderJob::where('status', 'completed')->sum('total_fee'), 2),
             // ไรเดอร์รอบ 2: เงินพักรอแอดมิน/รอปลดอัตโนมัติ
             // รอบแก้ 2 (B7): นับเฉพาะเรื่องที่แอดมินกดตัดสินได้จริง (เงื่อนไขเดียวกับ adminCanResolve) — ไม่มีตัวนับค้างถาวร
@@ -169,6 +176,7 @@ class RiderJobController extends Controller
             'source' => $this->sourceInfo($job),
             'dispatchAttempts' => $job->dispatch_attempts ?? [],
             'handover' => $this->handoverPanel($job),
+            'failureReview' => $this->failureReviewPanel($job),
             'pageTitle' => 'รายละเอียดงาน: #'.$job->job_number,
         ]);
     }
@@ -268,6 +276,71 @@ class RiderJobController extends Controller
             'X-Content-Type-Options' => 'nosniff',
             'Content-Security-Policy' => "default-src 'none'",
         ], 'inline');
+    }
+
+    /**
+     * 🛡️ ตัดสินค่าวิ่งครึ่งหนึ่งของงานส่งไม่สำเร็จ (admin.rider-jobs.failure-decision) — charge | platform | reject + reason บังคับ
+     */
+    public function failureDecision(Request $request, RiderJob $job, string $decision): JsonResponse|RedirectResponse
+    {
+        $validator = Validator::make($request->all(), [
+            'reason' => ['required', 'string', 'min:3', 'max:1000'],
+        ], [
+            'reason.required' => 'กรุณาระบุเหตุผล',
+            'reason.min' => 'กรุณาระบุเหตุผลให้ชัดเจน',
+            'reason.max' => 'เหตุผลยาวเกินไป (ไม่เกิน 1,000 ตัวอักษร)',
+        ]);
+
+        if ($validator->fails()) {
+            return $this->respond($request, false, $validator->errors()->first(), 422, 'VALIDATION_ERROR');
+        }
+
+        try {
+            $done = app(FailureReviewService::class)->decide($job, Auth::user(), $decision !== 'reject', (string) $request->input('reason'), $decision === 'charge');
+        } catch (\Throwable $e) {
+            return $this->failure($request, 'failure_decision', $e, $job);
+        }
+
+        $message = match (true) {
+            $decision === 'reject' => 'ไม่อนุมัติค่าวิ่ง และแจ้งไรเดอร์แล้ว',
+            $done->failedHalfFeePaid() > 0 => 'อนุมัติแล้ว ค่าวิ่งครึ่งหนึ่งเข้ากระเป๋าไรเดอร์แล้ว',
+            default => 'อนุมัติแล้ว ระบบจะโอนค่าวิ่งให้ไรเดอร์เมื่อกระเป๋าค่าธรรมเนียมมีเงินพอ',
+        };
+
+        return $this->respond($request, true, $message, 200, null, ['job' => ['id' => (int) $done->id, 'review_status' => $done->failure_review_status]]);
+    }
+
+    /**
+     * ข้อมูลแผงตัดสินค่าวิ่งครึ่งหนึ่ง (null = งานไม่เข้าเกณฑ์)
+     *
+     * @return array<string, mixed>|null
+     */
+    private function failureReviewPanel(RiderJob $job): ?array
+    {
+        if ($job->status !== 'failed' || $job->failure_review_status === null) {
+            return null;
+        }
+
+        $status = $job->failure_review_status;
+        $withheld = FailureReviewService::withheldFor($job);
+
+        return [
+            'amount' => $job->failedHalfFee(),
+            'status_text' => FailureReviewService::statusLabel($status),
+            'tone' => ['pending' => 'warn', 'evidence_ok' => 'info', 'approved' => 'ok', 'rejected' => 'bad'][$status] ?? 'mute',
+            'evidence' => $job->failure_evidence ?? [],
+            'return_text' => FailureReviewService::RETURN_LABELS[$job->failure_return_status] ?? 'ร้านยังไม่ยืนยันเรื่องของคืน',
+            'history' => app(FailureReviewService::class)->riderHistory((int) $job->rider_id),
+            'payer_text' => match (true) {
+                $withheld > 0 => 'หักจากเงินคืนลูกค้าแล้ว ฿'.number_format($withheld, 2),
+                round((float) $job->cod_amount, 2) > 0 => 'งานเก็บเงินปลายทาง ไม่มีเงินลูกค้าให้หัก ถ้าอนุมัติ แพลตฟอร์มเป็นผู้จ่าย',
+                ! $job->failedByCustomer() => 'ไม่ใช่เหตุจากลูกค้า ถ้าอนุมัติ แพลตฟอร์มเป็นผู้จ่าย',
+                default => 'ยังไม่ได้หักจากลูกค้า',
+            },
+            'reviewer' => $job->failure_reviewed_by ? \App\Models\User::whereKey($job->failure_reviewed_by)->value('name') : null,
+            'can_decide' => in_array($status, [FailureReviewService::PENDING, FailureReviewService::EVIDENCE_OK], true),
+            'can_charge' => FailureReviewService::mayChargeCustomer($job),
+        ];
     }
 
     /**

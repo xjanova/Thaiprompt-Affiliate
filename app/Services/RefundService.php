@@ -117,7 +117,7 @@ class RefundService
 
             // ไรเดอร์รอบ 2 รอบแก้ 2 (B4): เงินพักรอตัดสินการส่งมอบ (วางของแล้ว/ร้องเรียน/ผู้ซื้อยืนยันรับของแล้ว)
             // → คืนเงินทางนี้ไม่ได้ (ไรเดอร์จะถูกสั่งคืนของทั้งที่ของอยู่กับผู้ซื้อ) ให้แอดมินตัดสินที่หน้างานไรเดอร์
-            if ($hold = $locked->riderHandoverHoldMessage(true)) {
+            if ($hold = $locked->riderHandoverHoldMessage(true) ?? app(\App\Services\Rider\FailureReviewService::class)->refundHoldMessage($locked)) {
                 throw new \DomainException($hold);
             }
 

@@ -99,6 +99,7 @@
                             <span x-text="'❤️ ' + r.hearts_total"></span>
                             <span x-show="r.distance_km !== null" x-text="'📍 ~' + r.distance_km + ' กม.'"></span>
                         </div>
+                        <x-rider.delivery-stats expr="r.delivery_stats" />
                         <div class="font-bold text-emerald-700 dark:text-emerald-300" style="font-size:12px;"
                              x-show="r.eta_to_pickup_minutes" x-text="'⏱️ ถึงร้านประมาณ ' + r.eta_to_pickup_minutes + ' นาที'"></div>
                         <div class="font-bold text-amber-700 dark:text-amber-300" style="font-size:12px;"
