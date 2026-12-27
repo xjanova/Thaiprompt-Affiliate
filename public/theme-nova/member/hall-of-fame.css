@@ -50,7 +50,7 @@
 .hof-card::after { content: ""; position: absolute; z-index: 1; inset: -40%; background: linear-gradient(115deg, transparent 42%, rgba(255, 244, 214, .22) 50%, transparent 58%); transform: translateX(-70%); transition: transform .9s var(--nv-ease); pointer-events: none; }
 .hof-card:hover { transform: translateY(-5px); box-shadow: 0 26px 54px -22px color-mix(in srgb, var(--hof) 70%, #000), inset 0 0 0 2px var(--nv-gold-300); }
 .hof-card:hover::after { transform: translateX(70%); }
-.hof-card:focus-visible, .hof-tabs a:focus-visible, .hof-period a:focus-visible { outline: 3px solid var(--nv-gold-400); outline-offset: 2px; }
+.hof-card:focus-visible, .hof-tabs a:focus-visible, .hof-period a:focus-visible, .hof-step a:focus-visible { outline: 3px solid var(--nv-gold-400); outline-offset: 2px; }
 .hof-card__head { display: flex; align-items: center; gap: 14px; }
 .hof-card__art { flex: none; width: 96px; height: 96px; filter: drop-shadow(0 10px 14px rgba(0, 0, 0, .45)); transition: transform .5s var(--nv-ease); }
 .hof-card:hover .hof-card__art { transform: scale(1.08) rotate(-3deg); }
@@ -72,13 +72,21 @@
 .hof-note { margin: 0; text-align: center; font-size: 13px; color: var(--nvm-ink-3); }
 
 /* ── แถบเลือกด้าน + ช่วงเวลา ────────────────────────── */
-.hof-tabs { position: relative; display: flex; gap: 8px; min-width: 0; overflow-x: auto; padding: 4px 2px 8px; scrollbar-width: thin; }
+.hof-tabs { position: relative; display: flex; gap: 8px; min-width: 0; overflow-x: auto; padding: 4px 2px 8px; scrollbar-width: none; }
 @media (min-width: 1100px) { .hof-tabs { flex-wrap: wrap; justify-content: center; } }
 .hof-tabs a { flex: none; display: flex; align-items: center; gap: 8px; min-height: 48px; padding: 4px 16px 4px 6px; border-radius: 999px; font-size: 14px; font-weight: 600; text-decoration: none; color: var(--nvm-ink-2); background: var(--nvm-paper); box-shadow: inset 0 0 0 1px var(--nvm-line-2); transition: background .2s; }
 .hof-tabs a:hover { background: var(--nvm-paper-2); }
 .hof-tabs a.is-on { color: #1a1405; background: var(--nv-btn-gold); }
 .hof-tabs img { width: 38px; height: 38px; }
-.hof-period { align-self: center; display: inline-flex; padding: 4px; border-radius: 999px; background: var(--nvm-track); }
+.hof-when { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.hof-step { display: flex; align-items: center; gap: 10px; }
+.hof-step b { min-width: 170px; text-align: center; font-family: var(--nvm-font-display); font-size: 18px; color: var(--nvm-ink); }
+.hof-step a, .hof-step span { width: 44px; height: 44px; display: grid; place-items: center; border-radius: 50%; }
+.hof-step a { color: var(--nvm-gold-ink); background: var(--nvm-paper); box-shadow: inset 0 0 0 1px var(--nvm-line-2); }
+.hof-step a:hover { background: var(--nvm-paper-2); }
+.hof-step .nvm-ico { width: 18px; height: 18px; transform: rotate(180deg); }
+.hof-step .is-next .nvm-ico { transform: none; }
+.hof-period { display: inline-flex; padding: 4px; border-radius: 999px; background: var(--nvm-track); }
 .hof-period a { min-height: 44px; padding: 0 24px; display: grid; place-items: center; border-radius: 999px; font-size: 14px; font-weight: 600; text-decoration: none; color: var(--nvm-ink-2); }
 .hof-period a.is-on { color: var(--nvm-gold-ink); background: var(--nvm-paper); box-shadow: 0 2px 8px -2px rgba(20, 26, 43, .25), inset 0 0 0 1px var(--nvm-line-2); }
 
@@ -130,6 +138,7 @@
     .hof-hero--board .nvm-ph__in { min-height: 0; }
     .hof-grid { grid-template-columns: minmax(0, 1fr); gap: 12px; }
     .hof-card__art { width: 84px; height: 84px; }
+    .hof-period a { padding: 0 15px; }
     .hof-stage { padding: 18px 8px 0; }
     .hof-stage ol { gap: 6px; }
     .hof-pod--1 { --fr: 148px; --step: 112px; }

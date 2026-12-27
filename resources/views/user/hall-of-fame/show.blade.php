@@ -1,6 +1,7 @@
 {{--
     ทำเนียบคนเก่ง — 50 อันดับของด้านหนึ่ง (HallOfFameController::show)
     $rows: แถวอันดับ (position, user_id, name, sub, avatar, score) · $standing: อันดับจริงของตัวเอง (null = ยังไม่มีผลงาน)
+    $period: ช่วงเวลาที่เลือก (HallOfFamePeriod)
 --}}
 @extends('layouts.user-nova')
 
@@ -14,7 +15,9 @@
     $meId = (int) auth()->id();
     $podium = array_slice($rows, 0, 3);
     $rest = array_slice($rows, 3);
-    $isMonth = $period === 'month';
+    $url = fn ($p) => route('user.hall-of-fame.show', ['board' => $board] + $p->query());
+    // เปลี่ยนด้านแล้วคงช่วงเวลาที่เลือกไว้
+    $keep = $period->query();
 @endphp
 
 @section('content')
@@ -36,7 +39,7 @@
                 @elseif($hiddenFromBoard)
                     <span class="nvm-pill nvm-pill--glass">บัญชีผู้บริหารไม่แสดงบนทำเนียบ</span>
                 @else
-                    <span class="nvm-pill nvm-pill--glass">คุณยังไม่มีอันดับ{{ $isMonth ? 'ในเดือนนี้' : 'ในด้านนี้' }}</span>
+                    <span class="nvm-pill nvm-pill--glass">คุณยังไม่มีอันดับ{{ $period->isAll() ? 'ในด้านนี้' : 'ในช่วงนี้' }}</span>
                 @endif
             </div>
         </div>
@@ -46,17 +49,35 @@
 
 <nav class="hof-tabs" aria-label="เลือกด้าน" data-tour="network.hall-board.tabs" x-data x-init="const on = $el.querySelector('.is-on'); if (on) $el.scrollLeft = on.offsetLeft - ($el.clientWidth - on.offsetWidth) / 2">
     @foreach($boards as $key => $item)
-        <a class="{{ $key === $board ? 'is-on' : '' }}" href="{{ route('user.hall-of-fame.show', $key) }}" @if($key === $board) aria-current="page" @endif>
+        <a class="{{ $key === $board ? 'is-on' : '' }}" href="{{ route('user.hall-of-fame.show', ['board' => $key] + $keep) }}" @if($key === $board) aria-current="page" @endif>
             <img src="{{ asset('images/hall-of-fame/'.$key.'.webp') }}" alt="" width="320" height="320">{{ $item['title'] }}
         </a>
     @endforeach
 </nav>
 
-@if($info['monthly'])
-    <nav class="hof-period" aria-label="ช่วงเวลา" data-tour="network.hall-board.period">
-        <a class="{{ $isMonth ? '' : 'is-on' }}" href="{{ route('user.hall-of-fame.show', $board) }}" @if(! $isMonth) aria-current="true" @endif>ตลอดกาล</a>
-        <a class="{{ $isMonth ? 'is-on' : '' }}" href="{{ route('user.hall-of-fame.show', [$board, 'period' => 'month']) }}" @if($isMonth) aria-current="true" @endif>เดือนนี้</a>
-    </nav>
+@if($info['dated'])
+    <div class="hof-when" data-tour="network.hall-board.period">
+        <nav class="hof-period" aria-label="ช่วงเวลา">
+            @foreach(\App\Services\HallOfFame\HallOfFamePeriod::TYPES as $type => $name)
+                <a class="{{ $period->type === $type ? 'is-on' : '' }}" href="{{ $url(\App\Services\HallOfFame\HallOfFamePeriod::make($type)) }}" @if($period->type === $type) aria-current="true" @endif>{{ $name }}</a>
+            @endforeach
+        </nav>
+        @unless($period->isAll())
+            <div class="hof-step">
+                @if($period->previous())
+                    <a href="{{ $url($period->previous()) }}" aria-label="ก่อนหน้า {{ $period->previous()->label() }}"><svg class="nvm-ico"><use href="#nvm-i-chev"/></svg></a>
+                @else
+                    <span></span>
+                @endif
+                <b>{{ $period->label() }}</b>
+                @if($period->next())
+                    <a class="is-next" href="{{ $url($period->next()) }}" aria-label="ถัดไป {{ $period->next()->label() }}"><svg class="nvm-ico"><use href="#nvm-i-chev"/></svg></a>
+                @else
+                    <span></span>
+                @endif
+            </div>
+        @endunless
+    </div>
 @endif
 
 @if($podium)
@@ -96,8 +117,8 @@
 @else
     <section class="hof-stage hof-stage--none">
         <img src="{{ asset('images/hall-of-fame/frame-1.webp') }}" alt="" width="400" height="400">
-        <b>{{ $isMonth ? 'เดือนนี้ยังไม่มีแชมป์' : 'ตำแหน่งแชมป์ยังว่าง' }}</b>
-        <p>คนแรกที่มีผลงานในด้านนี้จะได้กรอบทองอันดับ 1</p>
+        <b>{{ $period->isAll() ? 'ตำแหน่งแชมป์ยังว่าง' : $period->label().' '.($period->isCurrent() ? 'ยังไม่มีแชมป์' : 'ไม่มีแชมป์') }}</b>
+        <p>{{ $period->isCurrent() ? 'คนแรกที่มีผลงานในด้านนี้จะได้กรอบทองอันดับ 1' : 'ไม่มีผลงานในด้านนี้ในช่วงเวลาที่เลือก' }}</p>
     </section>
 @endif
 

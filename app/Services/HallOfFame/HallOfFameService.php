@@ -30,10 +30,6 @@ class HallOfFameService
 {
     public const LIMIT = 50;
 
-    public const PERIOD_ALL = 'all';
-
-    public const PERIOD_MONTH = 'month';
-
     /** รีวิวขั้นต่ำก่อนขึ้นกระดานร้านขวัญใจ (กันร้านที่มีรีวิวเดียว 5 ดาวแซงทุกร้าน) */
     public const MIN_SHOP_REVIEWS = 3;
 
@@ -44,46 +40,46 @@ class HallOfFameService
 
     /**
      * รายชื่อด้านทั้งหมด เรียงตามที่แสดงบนหน้าเว็บ
-     * monthly = มีวันที่ของแต่ละรายการ จึงดูเฉพาะเดือนนี้ได้ · shop = แสดงชื่อร้านแทนชื่อคน
+     * dated = มีวันที่ของแต่ละรายการ จึงดูรายปี รายเดือน รายวันได้ · shop = แสดงชื่อร้านแทนชื่อคน
      *
      * @return array<string, array<string, mixed>>
      */
     public static function boards(): array
     {
         return [
-            'stars' => ['title' => 'ดาวเด่นคะแนนยศ', 'latin' => 'Rising Stars', 'unit' => 'คะแนน', 'monthly' => false, 'tone' => 'violet',
+            'stars' => ['title' => 'ดาวเด่นคะแนนยศ', 'latin' => 'Rising Stars', 'unit' => 'คะแนน', 'dated' => false, 'tone' => 'violet',
                 'lead' => 'สมาชิกที่สะสมคะแนนยศได้มากที่สุด',
                 'rule' => 'นับคะแนนยศสะสมในบัญชี เท่ากันแล้วคนที่ได้ก่อนอยู่เหนือกว่า',
                 'cta' => ['ดูระดับของฉัน', 'user.ranks.dashboard']],
-            'connectors' => ['title' => 'นักชวนมือทอง', 'latin' => 'Golden Connectors', 'unit' => 'คน', 'monthly' => true, 'tone' => 'rose',
+            'connectors' => ['title' => 'นักชวนมือทอง', 'latin' => 'Golden Connectors', 'unit' => 'คน', 'dated' => true, 'tone' => 'rose',
                 'lead' => 'คนที่ชวนเพื่อนเข้ามาเป็นสมาชิกได้มากที่สุด',
                 'rule' => 'นับสมาชิกที่สมัครด้วยรหัสหรือลิงก์แนะนำโดยตรง ไม่นับคนที่สมัครเองโดยไม่มีผู้แนะนำ',
                 'cta' => ['รับลิงก์ชวนเพื่อน', 'user.mlm.referral']],
-            'scholars' => ['title' => 'นักเรียนดีเด่น', 'latin' => 'Top Scholars', 'unit' => 'XP', 'monthly' => true, 'tone' => 'sapphire',
+            'scholars' => ['title' => 'นักเรียนดีเด่น', 'latin' => 'Top Scholars', 'unit' => 'XP', 'dated' => true, 'tone' => 'sapphire',
                 'lead' => 'คนที่เก็บ XP จากห้องเรียนได้มากที่สุด',
                 'rule' => 'นับ XP จากบทเรียน แบบฝึกหัด และข้อสอบในห้องเรียน',
                 'cta' => ['เข้าห้องเรียน', 'user.classroom.index']],
-            'sellers' => ['title' => 'ร้านขายดี', 'latin' => 'Best Sellers', 'unit' => 'ออเดอร์', 'monthly' => true, 'tone' => 'emerald', 'shop' => true,
+            'sellers' => ['title' => 'ร้านขายดี', 'latin' => 'Best Sellers', 'unit' => 'ออเดอร์', 'dated' => true, 'tone' => 'emerald', 'shop' => true,
                 'lead' => 'ร้านที่ส่งออเดอร์สำเร็จมากที่สุด ทั้งร้าน e-commerce และตลาดไทยพร้อม',
                 'rule' => 'นับจำนวนออเดอร์ที่ส่งถึงลูกค้าแล้ว ไม่นับออเดอร์ที่ยกเลิก คืนเงิน ซื้อร้านตัวเอง หรือขายหน้าร้านผ่าน POS',
                 'cta' => ['สมัครเปิดร้าน', 'user.seller-apply.index']],
-            'loved-shops' => ['title' => 'ร้านขวัญใจลูกค้า', 'latin' => 'Most Loved Shops', 'unit' => 'ดาว', 'monthly' => true, 'tone' => 'ruby', 'shop' => true,
+            'loved-shops' => ['title' => 'ร้านขวัญใจลูกค้า', 'latin' => 'Most Loved Shops', 'unit' => 'ดาว', 'dated' => true, 'tone' => 'ruby', 'shop' => true,
                 'lead' => 'ร้านที่ลูกค้าให้ดาวเฉลี่ยสูงที่สุด',
                 'rule' => 'เฉลี่ยดาวจากลูกค้าทั้งสองตลาด ต้องมีอย่างน้อย '.self::MIN_SHOP_REVIEWS.' รีวิว ดาวเท่ากันแล้วร้านที่มีรีวิวมากกว่าอยู่เหนือกว่า',
                 'cta' => ['ไปตลาดไทยพร้อม', 'taladsod.home']],
-            'riders' => ['title' => 'ไรเดอร์ยอดขยัน', 'latin' => 'Star Riders', 'unit' => 'งาน', 'monthly' => true, 'tone' => 'topaz',
+            'riders' => ['title' => 'ไรเดอร์ยอดขยัน', 'latin' => 'Star Riders', 'unit' => 'งาน', 'dated' => true, 'tone' => 'topaz',
                 'lead' => 'ไรเดอร์ที่ส่งงานสำเร็จมากที่สุด',
                 'rule' => 'นับงานที่ส่งถึงมือลูกค้าแล้ว ไม่นับงานที่ยกเลิก ส่งไม่สำเร็จ หรือเรียกตัวเอง',
                 'cta' => ['ไปหน้าไรเดอร์', 'user.rider.dashboard']],
-            'pros' => ['title' => 'มือโปรงานบริการ', 'latin' => 'Service Pros', 'unit' => 'งาน', 'monthly' => true, 'tone' => 'turquoise',
+            'pros' => ['title' => 'มือโปรงานบริการ', 'latin' => 'Service Pros', 'unit' => 'งาน', 'dated' => true, 'tone' => 'turquoise',
                 'lead' => 'ผู้ให้บริการที่ทำงานเสร็จมากที่สุด',
                 'rule' => 'นับการจองบริการที่ทำเสร็จแล้ว ไม่นับการจองที่ยกเลิกหรือจองตัวเอง',
                 'cta' => null],
-            'givers' => ['title' => 'คนใจดี', 'latin' => 'Kind Hearts', 'unit' => 'ชิ้น', 'monthly' => true, 'tone' => 'pink',
+            'givers' => ['title' => 'คนใจดี', 'latin' => 'Kind Hearts', 'unit' => 'ชิ้น', 'dated' => true, 'tone' => 'pink',
                 'lead' => 'คนที่มอบของขวัญให้กำลังใจคนอื่นมากที่สุด',
                 'rule' => 'นับจำนวนชิ้นของขวัญที่ส่งสำเร็จ ไม่นับมูลค่าเงิน',
                 'cta' => null],
-            'reviewers' => ['title' => 'นักรีวิวตัวยง', 'latin' => 'Top Reviewers', 'unit' => 'รีวิว', 'monthly' => true, 'tone' => 'aqua',
+            'reviewers' => ['title' => 'นักรีวิวตัวยง', 'latin' => 'Top Reviewers', 'unit' => 'รีวิว', 'dated' => true, 'tone' => 'aqua',
                 'lead' => 'คนที่ช่วยรีวิวสินค้าและร้านให้คนอื่นมากที่สุด',
                 'rule' => 'นับรีวิวที่ผ่านการตรวจแล้ว ไม่นับรีวิวแบบไม่เปิดเผยชื่อ',
                 'cta' => ['รีวิวของที่ซื้อ', 'orders.index']],
@@ -93,9 +89,9 @@ class HallOfFameService
     /**
      * ช่วงเวลาที่ใช้ได้กับด้านนี้ (ด้านที่ไม่มีวันที่รายรายการ = ตลอดกาลเสมอ)
      */
-    public static function period(string $board, ?string $period): string
+    public static function period(string $board, mixed $type, mixed $at = null): HallOfFamePeriod
     {
-        return $period === self::PERIOD_MONTH && self::boards()[$board]['monthly'] ? self::PERIOD_MONTH : self::PERIOD_ALL;
+        return self::boards()[$board]['dated'] ? HallOfFamePeriod::make($type, $at) : HallOfFamePeriod::all();
     }
 
     /**
@@ -103,11 +99,11 @@ class HallOfFameService
      *
      * @return array<int, array{position: int, user_id: int, name: string, sub: ?string, avatar: ?string, score: string}>
      */
-    public function top(string $board, string $period = self::PERIOD_ALL): array
+    public function top(string $board, ?HallOfFamePeriod $period = null): array
     {
-        $period = self::period($board, $period);
+        $period ??= HallOfFamePeriod::all();
         // รายชื่อบัญชีที่ซ่อนอยู่ในคีย์ → ตั้ง CEO/superadmin คนใหม่แล้วหายจากบอร์ดทันที ไม่ต้องรอแคชหมดอายุ
-        $key = implode(':', ['hall-of-fame', $board, $period, now()->format('Ym'), md5(json_encode(BoardVisibility::hiddenUserIds()))]);
+        $key = implode(':', ['hall-of-fame', $board, $period->type, $period->at(), md5(json_encode(BoardVisibility::hiddenUserIds()))]);
 
         return Cache::remember($key, self::CACHE_SECONDS, fn () => $this->present($board, $this->ranked($board, $period)->limit(self::LIMIT)->get()->all()));
     }
@@ -117,9 +113,9 @@ class HallOfFameService
      *
      * @return array{position: int, score: string}|null
      */
-    public function standing(User $user, string $board, string $period = self::PERIOD_ALL): ?array
+    public function standing(User $user, string $board, ?HallOfFamePeriod $period = null): ?array
     {
-        $period = self::period($board, $period);
+        $period ??= HallOfFamePeriod::all();
         $mine = DB::query()->fromSub($this->scores($board, $period), 't')->where('user_id', $user->id)->first();
         if ($mine === null) {
             return null;
@@ -135,7 +131,7 @@ class HallOfFameService
         return ['position' => $ahead + 1, 'score' => $this->formatScore($board, $score)];
     }
 
-    private function ranked(string $board, string $period): Builder
+    private function ranked(string $board, HallOfFamePeriod $period): Builder
     {
         return DB::query()->fromSub($this->scores($board, $period), 't')
             ->orderByDesc('score')->orderBy('tie')->orderBy('user_id');
@@ -144,23 +140,21 @@ class HallOfFameService
     /**
      * คะแนนของทุกคนที่ขึ้นบอร์ดได้ — คอลัมน์ user_id, score (จำนวนเต็ม), tie (น้อยกว่า = เหนือกว่า), votes
      */
-    private function scores(string $board, string $period): Builder
+    private function scores(string $board, HallOfFamePeriod $period): Builder
     {
-        $since = $period === self::PERIOD_MONTH ? now()->startOfMonth() : null;
-
         $scores = match ($board) {
             'stars' => $this->starScores(),
-            'connectors' => $this->connectorScores($since),
+            'connectors' => $this->connectorScores($period),
             'scholars' => $this->totals(
-                DB::table('classroom_xp_events')->selectRaw('user_id, xp as amount, created_at as happened_at'), $since),
-            'sellers' => $this->totals($this->shopSales(), $since),
-            'loved-shops' => $this->shopStars($since),
-            'riders' => $this->totals($this->riderJobs(), $since),
-            'pros' => $this->totals($this->serviceJobs(), $since),
+                DB::table('classroom_xp_events')->selectRaw('user_id, xp as amount, created_at as happened_at'), $period),
+            'sellers' => $this->totals($this->shopSales(), $period),
+            'loved-shops' => $this->shopStars($period),
+            'riders' => $this->totals($this->riderJobs(), $period),
+            'pros' => $this->totals($this->serviceJobs(), $period),
             'givers' => $this->totals(
                 DB::table('gift_sends')->where('status', GiftSend::STATUS_COMPLETED)->whereColumn('sender_user_id', '<>', 'recipient_user_id')
-                    ->selectRaw('sender_user_id as user_id, quantity as amount, created_at as happened_at'), $since),
-            'reviewers' => $this->totals($this->reviews(), $since),
+                    ->selectRaw('sender_user_id as user_id, quantity as amount, created_at as happened_at'), $period),
+            'reviewers' => $this->totals($this->reviews(), $period),
         };
 
         $query = DB::query()->fromSub($scores, 's')
@@ -182,11 +176,10 @@ class HallOfFameService
     /**
      * รวมผลงานต่อคนจากแถว (user_id, amount, happened_at)
      */
-    private function totals(Builder $events, ?\DateTimeInterface $since): Builder
+    private function totals(Builder $events, HallOfFamePeriod $period): Builder
     {
-        return DB::query()->fromSub($events, 'e')
+        return $period->apply(DB::query()->fromSub($events, 'e'), 'e.happened_at')
             ->whereNotNull('e.user_id')
-            ->when($since, fn ($q) => $q->where('e.happened_at', '>=', $since))
             ->groupBy('e.user_id')
             ->selectRaw('e.user_id, CAST(SUM(e.amount) AS SIGNED) as score, COALESCE(UNIX_TIMESTAMP(MAX(e.happened_at)), 0) as tie, COUNT(*) as votes');
     }
@@ -201,7 +194,7 @@ class HallOfFameService
      * ผู้แนะนำจริง = original_sponsor_id ถ้าว่างใช้ unilevel_sponsor_id (กติกาเดียวกับ ManagementTreeService)
      * หัวสายของระบบรับคนที่สมัครเองโดยไม่มีรหัส จึงไม่ใช่ผลงานการชวน และไม่ขึ้นบอร์ดนี้
      */
-    private function connectorScores(?\DateTimeInterface $since): Builder
+    private function connectorScores(HallOfFamePeriod $period): Builder
     {
         $events = DB::table('mlm_members as m')
             ->join('mlm_members as s', 's.id', '=', DB::raw('COALESCE(NULLIF(m.original_sponsor_id, 0), m.unilevel_sponsor_id)'))
@@ -213,7 +206,7 @@ class HallOfFameService
             ->whereColumn('m.user_id', '<>', 's.user_id')
             ->selectRaw('s.user_id, 1 as amount, m.created_at as happened_at');
 
-        return $this->totals($events, $since);
+        return $this->totals($events, $period);
     }
 
     /**
@@ -257,7 +250,7 @@ class HallOfFameService
     /**
      * ดาวเฉลี่ยของร้าน (เก็บเป็นร้อยเท่าให้เทียบเป็นจำนวนเต็ม 467 = 4.67)
      */
-    private function shopStars(?\DateTimeInterface $since): Builder
+    private function shopStars(HallOfFamePeriod $period): Builder
     {
         $store = DB::table('store_ratings as r')
             ->join('vendor_stores as v', 'v.id', '=', 'r.store_id')
@@ -270,8 +263,7 @@ class HallOfFameService
             ->whereNotNull('o.buyer_rating')
             ->selectRaw('s.user_id, o.buyer_rating as amount, COALESCE(o.completed_at, o.delivered_at, o.created_at) as happened_at');
 
-        return DB::query()->fromSub($store->unionAll($market), 'e')
-            ->when($since, fn ($q) => $q->where('e.happened_at', '>=', $since))
+        return $period->apply(DB::query()->fromSub($store->unionAll($market), 'e'), 'e.happened_at')
             ->groupBy('e.user_id')
             ->havingRaw('COUNT(*) >= ?', [self::MIN_SHOP_REVIEWS])
             ->selectRaw('e.user_id, CAST(ROUND(AVG(e.amount) * 100) AS SIGNED) as score, -COUNT(*) as tie, COUNT(*) as votes');

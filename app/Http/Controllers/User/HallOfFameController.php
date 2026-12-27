@@ -40,15 +40,14 @@ class HallOfFameController extends Controller
     }
 
     /**
-     * หน้า 50 อันดับของด้านหนึ่ง (?period=month = เฉพาะเดือนนี้)
+     * หน้า 50 อันดับของด้านหนึ่ง (?period=year|month|day&at=... ดู HallOfFamePeriod)
      */
     public function show(Request $request, string $board): View
     {
         $boards = HallOfFameService::boards();
         abort_unless(isset($boards[$board]), 404);
 
-        $asked = $request->query('period');
-        $period = HallOfFameService::period($board, is_string($asked) ? $asked : null);
+        $period = HallOfFameService::period($board, $request->query('period'), $request->query('at'));
 
         return view('user.hall-of-fame.show', [
             'boards' => $boards,
