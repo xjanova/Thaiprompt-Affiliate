@@ -15,6 +15,7 @@ use App\Models\ServiceBooking;
 use App\Models\User;
 use App\Models\Wallet;
 use App\Models\WalletTransaction;
+use App\Support\BoardVisibility;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -741,7 +742,7 @@ class UnifiedReportService
      */
     protected function getTopEarners(array $dates, int $limit = 10): array
     {
-        return $this->liveCommissions($dates)
+        return BoardVisibility::exclude($this->liveCommissions($dates))
             ->where('status', 'paid')
             ->whereNotNull('user_id')
             ->select('user_id', DB::raw('SUM(commission_amount) as total_earned'))
@@ -758,7 +759,7 @@ class UnifiedReportService
      */
     protected function getTopRecruiters(array $dates, int $limit = 10): array
     {
-        return DB::table('mlm_members as recruits')
+        return BoardVisibility::exclude(DB::table('mlm_members as recruits'), 'sponsors.user_id')
             ->join('mlm_members as sponsors', 'recruits.unilevel_sponsor_id', '=', 'sponsors.id')
             ->join('users', 'sponsors.user_id', '=', 'users.id')
             ->whereNull('recruits.deleted_at')
@@ -959,7 +960,7 @@ class UnifiedReportService
             return [];
         }
 
-        return Wallet::with('user:id,name,email')
+        return BoardVisibility::exclude(Wallet::with('user:id,name,email'))
             ->orderByDesc('balance')
             ->limit($limit)
             ->get(['id', 'user_id', 'balance'])

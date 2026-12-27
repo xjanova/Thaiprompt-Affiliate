@@ -7,6 +7,7 @@ use App\Models\ServiceBooking;
 use App\Models\ServiceProvider;
 use App\Services\ServiceBookingService;
 use App\Support\AdminErrorText;
+use App\Support\BoardVisibility;
 use Illuminate\Http\Request;
 
 /**
@@ -285,7 +286,8 @@ class ServiceBookingController extends Controller
             ->get();
 
         // Top Providers
-        $topProviders = ServiceBooking::selectRaw('provider_id, COUNT(*) as count, AVG(rating) as avg_rating')
+        $topProviders = BoardVisibility::excludeProviders(ServiceBooking::query(), 'provider_id')
+            ->selectRaw('provider_id, COUNT(*) as count, AVG(rating) as avg_rating')
             ->whereBetween('created_at', [$startDate, $endDate.' 23:59:59'])
             ->whereNotNull('provider_id')
             ->with('provider')

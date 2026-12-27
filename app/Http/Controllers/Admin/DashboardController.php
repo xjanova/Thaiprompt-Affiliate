@@ -12,6 +12,7 @@ use App\Models\MlmMember;
 use App\Models\Ticket;
 use App\Models\User;
 use App\Services\AdminWorkQueueService;
+use App\Support\BoardVisibility;
 use Illuminate\Support\Facades\Cache;
 
 class DashboardController extends Controller
@@ -62,13 +63,16 @@ class DashboardController extends Controller
             ->get();
 
         // Get recent commissions
-        $recentCommissions = MlmCommission::with(['member.user'])
+        $recentCommissions = BoardVisibility::excludeMembers(
+            BoardVisibility::exclude(MlmCommission::with(['member.user'])),
+            'mlm_member_id'
+        )
             ->latest()
             ->limit(10)
             ->get();
 
         // Get top MLM members (เปลี่ยนจาก affiliates)
-        $topAffiliates = MlmMember::with('user')
+        $topAffiliates = BoardVisibility::exclude(MlmMember::with('user'))
             ->orderBy('total_pv', 'desc') // เรียงตาม PV แทน earnings
             ->limit(5)
             ->get();

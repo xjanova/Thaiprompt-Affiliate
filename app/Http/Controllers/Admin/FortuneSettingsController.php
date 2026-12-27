@@ -11,6 +11,7 @@ use App\Models\PaymentBankAccount;
 use App\Services\FortuneAIService;
 use App\Services\FortuneConversationService;
 use App\Services\FortuneWebLinkService;
+use App\Support\BoardVisibility;
 use App\Support\FacebookGraphApi;
 use App\Support\SafeLog;
 use Carbon\Carbon;
@@ -88,7 +89,7 @@ class FortuneSettingsController extends Controller
         }
 
         // Top 5 ผู้ใช้บ่อย
-        $topUsers = FortuneReading::select('facebook_user_id', 'facebook_user_name',
+        $topUsers = BoardVisibility::excludeFortuneCustomers(FortuneReading::query())->select('facebook_user_id', 'facebook_user_name',
             DB::raw('COUNT(*) as reading_count'),
             DB::raw('MAX(created_at) as last_reading'))
             ->groupBy('facebook_user_id', 'facebook_user_name')

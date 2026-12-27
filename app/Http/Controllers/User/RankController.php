@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Rank;
 use App\Models\User;
 use App\Services\RankingService;
+use App\Support\BoardVisibility;
 use Illuminate\Http\Request;
 
 class RankController extends Controller
@@ -105,8 +106,9 @@ class RankController extends Controller
         $leaderboard = $this->rankingService->getLeaderboard(100);
         // อันดับจริงของตัวเอง แม้ไม่ติด 100 อันดับแรก (ต้องมียศก่อนถึงจะอยู่บนกระดาน)
         $myPosition = $user->current_rank_id ? $this->getUserLeaderboardPosition($user) : null;
+        $hiddenFromBoard = BoardVisibility::isHidden($user);
 
-        return view('user.ranks.leaderboard', compact('leaderboard', 'myPosition'));
+        return view('user.ranks.leaderboard', compact('leaderboard', 'myPosition', 'hiddenFromBoard'));
     }
 
     public function requestPromotion(Request $request)
@@ -166,10 +168,17 @@ class RankController extends Controller
         ]);
     }
 
-    private function getUserLeaderboardPosition($user)
+    /**
+     * อันดับของผู้ใช้บนกระดาน (null = บัญชี CEO/superadmin ซึ่งไม่ขึ้นบอร์ด)
+     */
+    private function getUserLeaderboardPosition(User $user): ?int
     {
+        if (BoardVisibility::isHidden($user)) {
+            return null;
+        }
+
         // 🐛 rank_points เป็น null (โมเดลที่ยังไม่ refresh หลังสร้าง) → where('>', null) โยน InvalidArgumentException = หน้า 500
-        return User::whereNotNull('current_rank_id')
+        return BoardVisibility::exclude(User::whereNotNull('current_rank_id'), 'id')
             ->where('rank_points', '>', (int) ($user->rank_points ?? 0))
             ->count() + 1;
     }

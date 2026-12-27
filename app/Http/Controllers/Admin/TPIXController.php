@@ -8,6 +8,7 @@ use App\Models\CryptoTransaction;
 use App\Models\CryptoWallet;
 use App\Services\Crypto\TPIXBlockchainService;
 use App\Support\AdminErrorText;
+use App\Support\BoardVisibility;
 use Exception;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -86,7 +87,7 @@ class TPIXController extends Controller
                 ->get();
 
             // Top wallets
-            $topWallets = CryptoWallet::with('user')
+            $topWallets = BoardVisibility::exclude(CryptoWallet::with('user'))
                 ->where('currency_id', $tpixCurrency->id)
                 ->orderBy('balance', 'desc')
                 ->limit(10)
@@ -142,7 +143,7 @@ class TPIXController extends Controller
                 ->where('crypto_currency_id', $tpixCurrency->id)
                 ->orderBy('created_at', 'desc')->limit(20)->get();
 
-            $topWallets = CryptoWallet::with('user')
+            $topWallets = BoardVisibility::exclude(CryptoWallet::with('user'))
                 ->where('currency_id', $tpixCurrency->id)
                 ->orderBy('balance', 'desc')->limit(10)->get();
 

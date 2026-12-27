@@ -7,6 +7,7 @@ use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\Wallet;
 use App\Models\WalletTransaction;
+use App\Support\BoardVisibility;
 use App\Support\TransactionGuard;
 use Exception;
 use Illuminate\Support\Facades\DB;
@@ -338,7 +339,7 @@ class CashbackService
             ]])
             ->all();
 
-        $topUsers = (clone $query)
+        $topUsers = BoardVisibility::exclude(clone $query)
             ->with('user:id,name,email')
             ->selectRaw('user_id, COUNT(*) as count, SUM(amount) as total')
             ->groupBy('user_id')

@@ -8,6 +8,7 @@ use App\Models\RankPromotion;
 use App\Models\RankSetting;
 use App\Models\User;
 use App\Models\UserRankProgress;
+use App\Support\BoardVisibility;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
@@ -375,7 +376,7 @@ class RankingService
      */
     public function getLeaderboard(int $limit = 100): array
     {
-        return User::with(['currentRank', 'mlmMembers'])
+        return BoardVisibility::exclude(User::with(['currentRank', 'mlmMembers']), 'id')
             ->whereNotNull('current_rank_id')
             ->orderByDesc('rank_points')
             ->orderBy('rank_updated_at')
