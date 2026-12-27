@@ -132,7 +132,7 @@ describe('ปิดปุ่มลอย', () => {
     expect(r.root.findByType(EveDockButton).findAll((n) => n.props.accessibilityLabel === LAUNCH).length).toBeGreaterThan(0);
 
     await hit(LAUNCH);
-    expect(texts()).toContain('ให้น้อง Eve ลอยข้างจอเหมือนเดิม');
+    expect(texts()).toContain('ให้น้อง Eve ลอยข้างจอ');
     await press('ปิด');
     expect(labelled(CLOSE)).toHaveLength(0);
   });
@@ -141,7 +141,7 @@ describe('ปิดปุ่มลอย', () => {
     await hit(CLOSE);
     expect(labelled(LAUNCH)).toHaveLength(1);
     await hit(LAUNCH);
-    expect(texts()).toContain('ให้น้อง Eve ลอยข้างจอเหมือนเดิม');
+    expect(texts()).toContain('ให้น้อง Eve ลอยข้างจอ');
   });
 
   it('สอนจบแล้วปุ่มลอยไม่กลับมาเอง · กดให้ลอยเหมือนเดิมแล้วกลับมา', async () => {
@@ -152,7 +152,7 @@ describe('ปิดปุ่มลอย', () => {
     await act(async () => { api!.stop(); });
     expect(labelled(CLOSE)).toHaveLength(0);
     await hit(LAUNCH);
-    await press('ให้น้อง Eve ลอยข้างจอเหมือนเดิม');
+    await press('ให้น้อง Eve ลอยข้างจอ');
     expect(useEveTourPrefs.getState().docked).toBe(false);
     expect(labelled(CLOSE)).toHaveLength(1);
   });
