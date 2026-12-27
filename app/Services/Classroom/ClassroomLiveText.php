@@ -2,6 +2,7 @@
 
 namespace App\Services\Classroom;
 
+use App\Models\Setting;
 use App\Models\Wallet;
 use App\Services\IncomePlanRates;
 use App\Services\Marketplace\MarketTimeouts;
@@ -139,7 +140,7 @@ class ClassroomLiveText
     }
 
     /**
-     * กติกาออเดอร์และเงินของร้าน e-commerce (ข้อตกลงผู้ขาย + คอร์สอบรมผู้ขาย) — อ่านจากบริการที่บังคับใช้จริง
+     * กติกาออเดอร์และเงินของร้านทั้งสองแบบ (ข้อตกลงผู้ขาย + คอร์สอบรมผู้ขาย) — อ่านจากบริการที่บังคับใช้จริง
      *
      * @param  array<string, mixed>  $withdraw
      * @return array<string, string>
@@ -167,6 +168,11 @@ class ClassroomLiveText
             'shop.payout_days' => PayoutRound::text(Wallet::TYPE_SHOP),
             'shop.tax_vat' => $this->pct($withdraw['tax']['shop']),
             'shop.tax_no_vat' => $this->pct($withdraw['tax']['shop_no_vat']),
+            'market.accept_minutes' => $this->num(max(5, (int) Setting::get('fresh_market.pending_expiry_minutes', 30))).' นาที',
+            'market.prep_buyer' => $this->num($timeouts->prepBuyerCancelMinutes()).' นาที',
+            'market.prep_auto' => $this->num($timeouts->prepAutoCancelMinutes()).' นาที',
+            'market.auto_hours' => $this->num(max(1, (int) Setting::get('fresh_market.auto_complete_hours', 24))).' ชั่วโมง',
+            'market.tax' => $this->pct($withdraw['tax']['fresh']),
             'shop.prohibited' => '- '.implode("\n- ", ProductContentGuard::prohibitedLabels()),
         ];
     }
@@ -182,7 +188,7 @@ class ClassroomLiveText
             '| เรื่อง | ตลาดไทยพร้อม (เดิม "ตลาดสด") | ร้าน e-commerce |',
             '| --- | --- | --- |',
             '| **เหมาะกับ** | อาหาร ของสด รถเข็น ตลาดนัด ร้านใกล้บ้าน | ร้านขายสินค้าออนไลน์เต็มรูปแบบ |',
-            '| **การเปิดร้าน** | สมัครแล้วขายได้เลย | ส่งคำขอให้ตรวจก่อน (บางช่วงระบบอนุมัติให้อัตโนมัติ) |',
+            '| **การเปิดร้าน** | สมัคร เรียนและสอบผ่าน แล้วเปิดขายได้เลย ไม่ต้องรออนุมัติ | สมัคร เรียนและสอบผ่าน แล้วรออนุมัติ (บางช่วงระบบอนุมัติให้อัตโนมัติ) |',
             '| **ยืนยันตัวตน** | เฉพาะตอนถอนเงิน | ก่อนลงสินค้า และตอนถอนเงิน |',
             '| **จุดเด่น** | กดเปิดปิดร้านรายวัน ร้านเคลื่อนที่บนแผนที่ แจ้งคนที่ติดตามเมื่อเปิดร้าน | POS ไลฟ์สด แต่งหน้าร้าน คูปอง พนักงาน ฉลากบาร์โค้ด ใบกำกับภาษี รายงาน |',
             '| **ค่า GP** | '.$free.$marketRate.' | '.$free.($low === $high ? $low : 'ตามแพ็กเกจ '.$low.' ถึง '.$high).' |',

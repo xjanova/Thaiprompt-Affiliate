@@ -21,7 +21,7 @@ class ClassroomSeeder extends Seeder
     /** รุ่นกติกาเริ่มต้น */
     public const RULES_VERSION = '2026-10';
 
-    /** คอร์สผู้ขายเปลี่ยนเป็นกติกาของร้าน e-commerce ทั้งชุด (2026-12-27) */
+    /** คอร์สผู้ขายเปลี่ยนเป็นกติกาที่ระบบใช้จริงของร้านทั้งสองแบบ (2026-12-27) */
     public const SELLER_RULES_VERSION = '2026-12';
 
     public function run(): void
@@ -77,7 +77,7 @@ class ClassroomSeeder extends Seeder
             ClassroomCourse::ROLE_SELLER => [
                 'attributes' => [
                     'title' => 'ห้องเรียนผู้ขาย: เปิดร้านบน Thai Prompt อย่างมืออาชีพ',
-                    'description' => 'เรียนรู้การรับออเดอร์ การส่งของ เงินของร้าน การคืนเงิน และข้อตกลงผู้ขาย อ่านให้ครบทุกบทแล้วสอบผ่าน รับป้าย "ผ่านการอบรมผู้ขาย" ข้างป้ายยืนยันตัวตน ร้าน e-commerce ใหม่ต้องสอบผ่านคอร์สนี้ก่อนเปิดร้าน',
+                    'description' => 'เรียนรู้การรับออเดอร์ การส่งของ เงินของร้าน การคืนเงิน และข้อตกลงผู้ขาย อ่านให้ครบทุกบทแล้วสอบผ่าน รับป้าย "ผ่านการอบรมผู้ขาย" ข้างป้ายยืนยันตัวตน ร้านใหม่ทั้งร้าน e-commerce และร้านตลาดไทยพร้อมต้องสอบผ่านคอร์สนี้ก่อนเปิดร้าน',
                     'rules_version' => self::SELLER_RULES_VERSION,
                     'question_count' => 15,
                     'pass_score' => 13,
@@ -130,7 +130,7 @@ class ClassroomSeeder extends Seeder
     }
 
     /**
-     * คลังข้อสอบผู้ขาย 30 ข้อ (ร้าน e-commerce) — ทุกข้อมีคำตอบในบทเรียนของคอร์สเดียวกัน
+     * คลังข้อสอบผู้ขาย 30 ข้อ (ร้านทั้งสองแบบ) — ทุกข้อมีคำตอบในบทเรียนของคอร์สเดียวกัน
      *
      * @return array<int, array{0: string, 1: array<int, string>, 2: int, 3: string}>
      */
