@@ -15,7 +15,6 @@ use App\Support\BoardVisibility;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 
 /**
  * 🏆 ทำเนียบคนเก่ง — อันดับ 50 คนแรกของแต่ละด้าน (/user/hall-of-fame)
@@ -247,8 +246,9 @@ class HallOfFameService
         $store = DB::table('order_items as i')
             ->join('orders as o', 'o.id', '=', 'i.order_id')
             ->whereNull('o.deleted_at')
-            // ฐานข้อมูลจริงไม่มีคอลัมน์นี้ (บิลหน้าร้านอยู่ใน pos_terminal_sales) → เช็กก่อนใช้เหมือน PosDeliveryRequestService
-            ->when(Schema::hasColumn('orders', 'pos_terminal_id'), fn ($q) => $q->whereNull('o.pos_terminal_id'))
+            // บิลหน้าร้านอยู่ใน pos_terminal_sales · ออเดอร์ที่เครื่อง POS เรียกไรเดอร์อยู่ใน orders จึงตัดด้วยคำขอของ POS
+            // ⚠️ ห้ามใช้ orders.pos_terminal_id: ฐานข้อมูลจริงไม่มีคอลัมน์นี้
+            ->whereNotExists(fn ($q) => $q->selectRaw('1')->from('pos_delivery_requests as pos')->whereColumn('pos.order_id', 'o.id'))
             ->whereIn('o.status', self::DONE)
             ->where('o.payment_status', '<>', 'refunded')
             ->whereNotIn('i.status', ['cancelled', 'refunded'])
