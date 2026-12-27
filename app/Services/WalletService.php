@@ -909,28 +909,37 @@ class WalletService
      */
     protected function assertCodReserveAllows(Wallet $wallet, float $amount): void
     {
-        // เงิน COD ของไรเดอร์หักจากกระเป๋าไรเดอร์เท่านั้น
-        if (! $wallet->isRider()) {
-            return;
-        }
-
-        $reserve = \App\Models\RiderJob::codReserveForUser((int) $wallet->user_id);
-        if ($reserve <= 0) {
-            return;
-        }
-
-        $free = round((float) $wallet->balance - $reserve, 2);
-        if (round($amount, 2) > $free) {
+        if ($message = $this->codReserveBlocks($wallet, $amount)) {
             $this->logAction($wallet, 'transaction_failed', 'Blocked by rider COD reserve', 'warning', [
-                'reserve' => $reserve,
+                'reserve' => $this->codReserve($wallet),
                 'amount' => round($amount, 2),
             ]);
 
-            throw new Exception(
-                'ยอด '.number_format($reserve, 2).' บาท ถูกกันไว้สำหรับนำส่งเงินเก็บปลายทางของงานไรเดอร์ '
-                .'ตอนนี้ถอน/โอนได้สูงสุด '.number_format(max(0.0, $free), 2).' บาท'
-            );
+            throw new Exception($message);
         }
+    }
+
+    /**
+     * เงินที่กันไว้นำส่งเงินเก็บปลายทาง — หักจากกระเป๋าไรเดอร์เท่านั้น กระเป๋าอื่น = 0
+     */
+    public function codReserve(Wallet $wallet): float
+    {
+        return $wallet->isRider() ? max(0.0, round((float) \App\Models\RiderJob::codReserveForUser((int) $wallet->user_id), 2)) : 0.0;
+    }
+
+    /**
+     * เหตุผลที่ถอน/โอนยอดนี้ไม่ได้เพราะติดเงินนำส่ง (null = ไม่ติด) — หน้าถอนใช้บอกก่อนกดส่ง
+     */
+    public function codReserveBlocks(Wallet $wallet, float $amount): ?string
+    {
+        $reserve = $this->codReserve($wallet);
+        $free = round((float) $wallet->balance - $reserve, 2);
+        if ($reserve <= 0 || round($amount, 2) <= $free) {
+            return null;
+        }
+
+        return 'ยอด '.number_format($reserve, 2).' บาท ถูกกันไว้สำหรับนำส่งเงินเก็บปลายทางของงานไรเดอร์ '
+            .'ตอนนี้ถอน/โอนได้สูงสุด '.number_format(max(0.0, $free), 2).' บาท';
     }
 
     /**

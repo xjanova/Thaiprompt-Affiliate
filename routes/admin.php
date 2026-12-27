@@ -430,7 +430,7 @@ Route::prefix('bank-payout')->name('bank-payout.')->controller(\App\Http\Control
 // 🧾 สลิปเติมเงินรอตรวจ (2026-12-21) — บิลโอนธนาคาร + แนบสลิป ที่ SlipOK ตัดสินเองไม่ได้
 Route::prefix('wallet-topup-slips')->name('wallet-topup-slips.')->controller(\App\Http\Controllers\Admin\WalletTopupSlipController::class)->group(function () {
     Route::get('/', 'index')->name('index');
-    Route::get('/{id}/slip', 'slip')->whereNumber('id')->name('slip');
+    Route::get('/{id}/slip/{no?}', 'slip')->whereNumber('id')->whereNumber('no')->name('slip');
     Route::post('/{id}/approve', 'approve')->whereNumber('id')->name('approve');
     Route::post('/{id}/reject', 'reject')->whereNumber('id')->name('reject');
     Route::post('/{id}/recheck', 'recheck')->whereNumber('id')->middleware('throttle:20,1')->name('recheck');

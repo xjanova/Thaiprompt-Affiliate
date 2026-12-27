@@ -116,6 +116,24 @@ class RiderCodSettlementTest extends MoneyTestCase
         $this->assertSame(0.0, RiderJob::codReserveForUser((int) $this->makeUser('สมาชิกทั่วไป')->id));
     }
 
+    /** 💸 (2026-12-26) เดิมรู้ว่าติดเงินนำส่งตอนกดส่งคำขอแล้วเท่านั้น — ต้องบอกตั้งแต่หน้าถอนเงินและตอนกรอกยอด */
+    public function test_withdraw_page_shows_the_cod_hold_before_submitting(): void
+    {
+        [$order] = $this->makeCodRiderOrder();
+        $rider = $this->makeRider(200);
+        $this->makeJob($order, $rider, 'delivering');
+
+        $this->withoutVite()->actingAs($rider->user)->get(route('user.wallet.withdraw', ['wallet' => 'rider']))->assertOk()
+            ->assertSee('กันไว้นำส่งเงินเก็บปลายทาง ฿108.00');
+
+        $blocked = $this->getJson(route('user.wallet.withdraw.preview', ['wallet' => 'rider', 'amount' => 150]))->assertOk();
+        $this->assertFalse($blocked->json('data.can_submit'));
+        $this->assertStringContainsString('เก็บปลายทาง', implode(' ', $blocked->json('data.errors')));
+
+        $free = $this->getJson(route('user.wallet.withdraw.preview', ['wallet' => 'rider', 'amount' => 92]))->assertOk();
+        $this->assertStringNotContainsString('เก็บปลายทาง', implode(' ', $free->json('data.errors')));
+    }
+
     public function test_account_deletion_is_blocked_while_cod_is_unsettled(): void
     {
         [$order] = $this->makeCodRiderOrder();

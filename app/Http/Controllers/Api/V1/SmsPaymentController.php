@@ -158,7 +158,11 @@ class SmsPaymentController extends Controller
         // 🏦 (2026-11-09) บิลเติมเงินแบบโอนธนาคาร + แนบสลิป → ส่งเส้นทางรูปสลิป (รูปดึงได้เฉพาะเครื่องแอดมิน)
         //    รูปแบบเดียวกับ slip ของบิลดูดวง ให้แอพโชว์ปุ่มดูสลิปก่อนกดอนุมัติ
         if ($txn->payment_method === \App\Services\PaymentGatewayService::BANK_SLIP_METHOD) {
-            $orderDetails['product_name'] = 'เติมเงินกระเป๋า (โอนธนาคาร + สลิป) — รอตรวจสลิป';
+            // แอปโชว์รูปได้ใบเดียว (ใบล่าสุด) — แนบหลายใบต้องบอกให้ไปดูครบบนเว็บ
+            $slipCount = count(\App\Support\Wallet\TopupSlips::all($txn->metadata));
+            $orderDetails['product_name'] = $slipCount > 1
+                ? "เติมเงินกระเป๋า (โอนธนาคาร + สลิป {$slipCount} ใบ) — ดูครบทุกใบบนเว็บแอดมินก่อนอนุมัติ"
+                : 'เติมเงินกระเป๋า (โอนธนาคาร + สลิป) — รอตรวจสลิป';
             if (! empty($txn->metadata['slip_path'])) {
                 $orderDetails['slip'] = [
                     'log_id' => null,
@@ -2730,7 +2734,7 @@ class SmsPaymentController extends Controller
             // 🧾 (2026-12-21) บิลเติมเงินแบบแนบสลิป: จองเลขอ้างอิงสลิป (ถ้า SlipOK เคยอ่านได้) ก่อนเติม
             //    เลขนี้ถูกใช้กับรายการอื่นแล้ว (บอทแม่หมอ/จันทรา/เติมกระเป๋าอีกบิล) = ห้ามอนุมัติ แม้เป็น force approve
             if ($locked->payment_method === \App\Services\PaymentGatewayService::BANK_SLIP_METHOD
-                && app(\App\Services\Wallet\WalletSlipAutoApprover::class)->claimFromLastCheck($locked) === 'taken') {
+                && app(\App\Services\Wallet\WalletSlipAutoApprover::class)->claimSlipReferences($locked) === 'taken') {
                 throw new \RuntimeException('เลขอ้างอิงในสลิปนี้ถูกใช้กับรายการอื่นไปแล้ว — ไม่อนุมัติ');
             }
 

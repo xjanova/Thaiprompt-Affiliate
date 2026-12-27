@@ -18,6 +18,7 @@ use App\Services\Wallet\WithdrawalTaxService;
 use App\Services\WalletService;
 use App\Services\WithdrawalService;
 use App\Support\Wallet\PayoutRound;
+use App\Support\Wallet\TopupSlips;
 use App\Support\Wallet\TopupWallet;
 use Exception;
 use Illuminate\Http\Request;
@@ -178,7 +179,9 @@ class WalletController extends Controller
         $wallet = $this->walletService->walletOfType($user, TopupWallet::resolve($user, old('wallet', $request->query('wallet'))));
         $walletOptions = TopupWallet::options($user);
 
-        return view('user.wallet.topup', compact('wallet', 'walletOptions'));
+        $openTopups = $this->paymentGatewayService->openBankTopups($user);
+
+        return view('user.wallet.topup', compact('wallet', 'walletOptions', 'openTopups'));
     }
 
     /**
@@ -400,11 +403,17 @@ class WalletController extends Controller
             $companyQr = $companyAccount ? $company->promptPayQr((float) $transaction->amount) : '';
         }
 
-        // 🧾 บิลแนบสลิป: ผลตรวจ SlipOK ในภาษาที่ลูกค้าเข้าใจ (ไม่โชว์เหตุผลภายใน)
+        // 🧾 บิลแนบสลิป: ผลตรวจ SlipOK ในภาษาที่ลูกค้าเข้าใจ (ไม่โชว์เหตุผลภายใน) — แนบหลายใบ บอกผลทีละใบ
         $slipCheck = data_get($transaction->metadata, 'slip_check');
+        $slips = array_map(fn (array $slip) => [
+            'no' => $slip['no'],
+            'at' => $slip['attached_at'] ? \Illuminate\Support\Carbon::parse($slip['attached_at'])->timezone(config('app.timezone')) : $transaction->created_at,
+            'approved' => ($slip['check']['decision'] ?? null) === 'approved',
+            'message' => \App\Services\Wallet\WalletSlipAutoApprover::customerMessage($slip['check']) ?? 'กำลังตรวจสลิปกับธนาคาร',
+        ], TopupSlips::all($transaction->metadata));
         $slipMessage = \App\Services\Wallet\WalletSlipAutoApprover::customerMessage(is_array($slipCheck) ? $slipCheck : null);
 
-        return view('user.wallet.topup-status', compact('transaction', 'companyAccount', 'companyQr', 'slipCheck', 'slipMessage'));
+        return view('user.wallet.topup-status', compact('transaction', 'companyAccount', 'companyQr', 'slipCheck', 'slipMessage', 'slips'));
     }
 
     /**
@@ -461,7 +470,9 @@ class WalletController extends Controller
             && ! $company->isConfigured()
             && $user->hasRole(['admin', 'super_admin']);
 
-        return view('user.wallet.deposit', compact('wallet', 'walletOptions', 'availableGateways', 'companyAccount', 'bankAccountMissing'));
+        $openTopups = $this->paymentGatewayService->openBankTopups($user);
+
+        return view('user.wallet.deposit', compact('wallet', 'walletOptions', 'availableGateways', 'companyAccount', 'bankAccountMissing', 'openTopups'));
     }
 
     /**
@@ -529,6 +540,10 @@ class WalletController extends Controller
             'max_amount' => (float) \App\Models\WalletSetting::get('withdrawal_max_amount', 999999999),
             'fee_text' => $this->withdrawalService->feeText($wallet->type),
         ];
+        // 💰 ถอนได้จริงตอนนี้ = ยอดในกระเป๋า − เงินที่ไรเดอร์ต้องนำส่ง · คำขอที่รอโอนถูกหักจากกระเป๋าไปแล้ว
+        $heldForCod = min($this->walletService->codReserve($wallet), $wallet->availableAmount());
+        $withdrawable = round($wallet->availableAmount() - $heldForCod, 2);
+        $pendingAmount = $wallet->pendingWithdrawalAmount();
         // 📅 รอบโอนของกระเป๋าใบนี้
         $payout = [
             'text' => PayoutRound::text($wallet->type),
@@ -544,7 +559,7 @@ class WalletController extends Controller
         // 🧾 (2026-12-23) มียอดค้างชำระ → บอกก่อนกรอกฟอร์ม (null = ไม่มี)
         $debtMessage = \App\Services\DebtCollectionService::withdrawalBlockedMessage((int) $user->id);
 
-        return view('user.wallet.withdraw', compact('wallet', 'paymentMethods', 'hasOtherAccounts', 'payout', 'feePolicy', 'taxPolicy', 'taxMixedNote', 'requireVerifiedBank', 'debtMessage'));
+        return view('user.wallet.withdraw', compact('wallet', 'paymentMethods', 'hasOtherAccounts', 'payout', 'feePolicy', 'taxPolicy', 'taxMixedNote', 'requireVerifiedBank', 'debtMessage', 'withdrawable', 'heldForCod', 'pendingAmount'));
     }
 
     /**
@@ -1146,13 +1161,15 @@ class WalletController extends Controller
             ->firstOrFail();
 
         try {
-            $this->paymentGatewayService->attachSlipToBankBill($transaction, $request->file('slip'));
+            $bill = $this->paymentGatewayService->attachSlipToBankBill($transaction, $request->file('slip'));
         } catch (Exception $e) {
             return redirect()->route('user.wallet.topup.status', $transactionId)->with('error', $e->getMessage());
         }
 
+        $slips = count(TopupSlips::all($bill->metadata));
+
         return redirect()->route('user.wallet.topup.status', $transactionId)
-            ->with('success', 'ได้รับสลิปแล้ว ระบบกำลังตรวจสอบ');
+            ->with('success', $slips > 1 ? 'ได้รับสลิปใบที่ '.$slips.' แล้ว ระบบกำลังตรวจสอบ' : 'ได้รับสลิปแล้ว ระบบกำลังตรวจสอบ');
     }
 
     /**

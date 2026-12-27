@@ -16,7 +16,8 @@
 @endphp
 
 <div class="nvm-field" @if($qrUrl) x-data="nvmCompanyQr(@js($qrUrl))" x-effect="load(amount)" @else x-data @endif>
-    <span class="nvm-label">โอนเข้าบัญชีบริษัท</span>
+    {{-- หน้าบิลมีหัวข้อ "โอนเข้าบัญชีนี้" อยู่แล้ว ไม่ต้องขึ้นซ้ำ --}}
+    @if($dynamic)<span class="nvm-label">โอนเข้าบัญชีบริษัท</span>@endif
     <dl class="nvm-kv">
         <dt>ธนาคาร</dt><dd>{{ $account['bank_name'] }}@if(! empty($account['branch'])) <small class="nvm-help">สาขา {{ $account['branch'] }}</small>@endif</dd>
         <dt>ชื่อบัญชี</dt><dd>{{ $account['account_name'] }}</dd>
@@ -26,21 +27,18 @@
         <button type="button" @click="nvmCopy(@js(preg_replace('/\D/', '', $account['account_number'])), 'คัดลอกเลขบัญชีแล้ว')"><svg class="nvm-ico"><use href="#nvm-i-copy"/></svg>คัดลอกเลขบัญชี</button>
     </div>
 
-    <dl class="nvm-kv nvm-gap-t">
-        @if($dynamic)
+    @if($dynamic)
+        <dl class="nvm-kv nvm-gap-t">
             <dt class="nvm-kv__total">ยอดที่ต้องโอน</dt>
             <dd class="nvm-num nvm-kv__total" x-text="(parseFloat(amount) > 0) ? '฿' + Number(amount).toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : 'กรอกจำนวนเงินด้านบน'">กรอกจำนวนเงินด้านบน</dd>
-        @else
-            <dt class="nvm-kv__total">ยอดที่ต้องโอน (ตรงทุกสตางค์)</dt>
-            <dd class="nvm-num nvm-kv__total">฿{{ number_format((float) $amount, 2) }}</dd>
-        @endif
-    </dl>
-    @unless($dynamic)
+        </dl>
+    @else
+        <span class="nvm-label nvm-gap-t">ยอดที่ต้องโอน (ตรงทุกสตางค์)</span>
         <div class="nvm-copy nvm-copy--box">
             <code class="nvm-num" aria-label="ยอดที่ต้องโอน">{{ number_format((float) $amount, 2, '.', '') }}</code>
             <button type="button" @click="nvmCopy(@js(number_format((float) $amount, 2, '.', '')), 'คัดลอกยอดแล้ว')"><svg class="nvm-ico"><use href="#nvm-i-copy"/></svg>คัดลอกยอด</button>
         </div>
-    @endunless
+    @endif
 
     {{-- QR พร้อมเพย์ของบัญชีเดียวกัน (ฝังยอด) · ไม่มีพร้อมเพย์ = ใช้รูป QR ที่แอดมินอัปโหลดไว้ (ถ้ามี) --}}
     @if($qrUrl)
