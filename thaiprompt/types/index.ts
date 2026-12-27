@@ -55,6 +55,8 @@ export interface LoginResponse {
     user: User;
   };
   errors?: Record<string, string[]>;
+  /** รหัสเหตุผลจากเซิร์ฟเวอร์ เช่น TWO_FACTOR_REQUIRED */
+  code?: string;
 }
 
 export interface ApiResponse<T> {

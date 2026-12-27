@@ -78,6 +78,7 @@ class WalletQrAndTopupTest extends TestCase
         $this->mock(TwoFactorService::class, function ($m) {
             $m->shouldReceive('isRequired')->andReturn(true);
             $m->shouldReceive('isVerified')->andReturn(false);
+            $m->shouldReceive('loginPassed')->andReturn(true); // เข้าสู่ระบบเสร็จแล้ว เหลือยืนยันรายการโอน
         });
 
         $this->actingAs($user)

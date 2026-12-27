@@ -155,15 +155,23 @@ class TwoFactorController extends Controller
      */
     public function verify(Request $request)
     {
-        $action = $request->input('action', 'general');
+        $user = Auth::user();
+        // ยังเข้าสู่ระบบไม่เสร็จ → หน้านี้มีไว้ใส่รหัสเข้าสู่ระบบเท่านั้น ไม่ว่าลิงก์จะระบุอะไรมา
+        $action = $this->twoFactorService->loginPassed($user) ? $request->input('action', 'general') : 'login';
         $redirect = $this->safeRedirect($request->input('redirect'));
+        // วิธีที่ต้องกดขอรหัสก่อน (null = ใช้แอป Authenticator)
+        $sendVia = match ($this->twoFactorService->getStatus($user)['preferred_method']) {
+            'sms' => 'SMS',
+            'line' => 'LINE',
+            default => null,
+        };
 
         // จำนวนวันที่ "จำอุปกรณ์นี้" ใช้ได้ — null = ผู้ดูแลปิดตัวเลือกนี้ (ไม่แสดงช่องติ๊กที่กดแล้วไม่มีผล)
         $rememberDays = \App\Models\TwoFactorSetting::canRememberDevice()
             ? (int) (\App\Models\TwoFactorSetting::getActive()->remember_device_days ?? 30)
             : null;
 
-        return view('user.two-factor.verify', compact('action', 'redirect', 'rememberDays'));
+        return view('user.two-factor.verify', compact('action', 'redirect', 'rememberDays', 'sendVia'));
     }
 
     /**

@@ -72,6 +72,8 @@ return Application::configure(basePath: dirname(__DIR__))
             \App\Http\Middleware\CheckMaintenanceMode::class, // Maintenance mode check
             // 🔒 (2026-09-25) บัญชีที่ถูกระงับ (users.blocked_at) → ออกจากระบบทันทีทุกหน้า
             \App\Http\Middleware\EnsureAccountActive::class,
+            // 🔒 (2026-12-26) บัญชีที่ต้องใส่รหัส 2 ชั้นตอนเข้าสู่ระบบ → ใส่ให้เสร็จก่อนใช้หน้าอื่น
+            \App\Http\Middleware\EnsureTwoFactorLogin::class,
         ]);
 
         // 🔒 (2026-09-25) กลุ่ม api: บัญชีที่ถูกระงับ → เพิกถอน token + ตอบ 403 ACCOUNT_SUSPENDED

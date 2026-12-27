@@ -54,29 +54,23 @@ class LoginController extends Controller
 
             $request->session()->regenerate();
 
-            // ตรวจสอบว่าต้องการ 2FA สำหรับการ login หรือไม่
-            // หากผู้ใช้ยังไม่ได้ตั้งค่า 2FA จะข้ามการตรวจสอบ
-            if ($this->twoFactorService->isRequired('login', $user)) {
-                // เก็บข้อมูลใน session ก่อน redirect ไป 2FA
-                $request->session()->put('2fa_user_id', $user->id);
-                $request->session()->put('2fa_action', 'login');
-
-                return redirect()->route('user.two-factor.verify');
-            }
-
             // Redirect based on user role
-            // Check if user is super admin or admin role
-            if ($user->is_super_admin || $user->role === 'admin' || $user->role === 'super_admin') {
-                return redirect()->intended(route('admin.dashboard'));
+            $home = match (true) {
+                $user->is_super_admin || $user->role === 'admin' || $user->role === 'super_admin' => route('admin.dashboard'),
+                $user->role === 'seller' => route('seller.dashboard'),
+                // Default to user home (App-Like Interface) for regular users
+                default => route('user.home'),
+            };
+
+            // ต้องใส่รหัส 2 ชั้นก่อน (EnsureTwoFactorLogin กันทุกหน้าไว้จนกว่าจะใส่) แล้วค่อยพาไปหน้าที่ตั้งใจเปิด
+            if (! $this->twoFactorService->loginPassed($user)) {
+                return redirect()->route('user.two-factor.verify', [
+                    'action' => 'login',
+                    'redirect' => $request->session()->pull('url.intended', $home),
+                ]);
             }
 
-            // Check if user is seller
-            if ($user->role === 'seller') {
-                return redirect()->intended(route('seller.dashboard'));
-            }
-
-            // Default to user home (App-Like Interface) for regular users
-            return redirect()->intended(route('user.home'));
+            return redirect()->intended($home);
         }
 
         throw ValidationException::withMessages([

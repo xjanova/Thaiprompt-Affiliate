@@ -13,6 +13,9 @@
  | โหมดสะพาน V4 ($nvmV4Bridge — ส่งมาจาก layouts.user-v4):
  |   หน้าที่ยังเขียนด้วยคลาส tp-* ได้เปลือกนี้ + theme-v4.css + nova-v4-bridge.css (ทับตัวแปรสีเป็นโนวา)
  |
+ | โหมดล็อก ($nvmLocked — หน้าใส่รหัส 2 ชั้นตอนเข้าสู่ระบบ):
+ |   ยังเข้าสู่ระบบไม่เสร็จ จึงไม่แสดงแถบบน เมนู แถบล่าง และน้อง Eve (มีชื่อ ยอดเงิน และจำนวนแจ้งเตือนของบัญชี)
+ |
  | พื้นที่ ($nvmArea — 'user' ค่าเริ่มต้น / 'seller' ส่งมาจาก layouts.seller-v4 และ layouts.seller-nova / 'rider' จาก layouts.rider-nova):
  |   ฝั่งร้านค้าใช้เปลือกโนวาชุดเดียวกับสมาชิก แต่เมนูมาจาก config/menus.php['seller'], ปักหมุด namespace 'seller',
  |   แถบบน/แถบล่างชี้ route ของร้าน และน้อง Eve โหมดผู้ขาย
@@ -21,6 +24,7 @@
 @php
     // พื้นที่ของเปลือก: สมาชิก (ค่าเริ่มต้น) ร้านค้า หรือไรเดอร์ — ค่าอื่นถือเป็นสมาชิก
     $nvmArea = in_array($nvmArea ?? 'user', ['seller', 'rider'], true) ? $nvmArea : 'user';
+    $nvmLocked = ! empty($nvmLocked);
     $nvmHtmlClass = trim((! empty($nvmV4Bridge) ? 'nvm-v4 ' : '').'nvm-area-'.$nvmArea);
 @endphp
 <html lang="th" class="{{ $nvmHtmlClass }}">
@@ -37,7 +41,7 @@
         $tpFavicon = $tpSite->favicon_url ?: asset('images/brand/favicon.ico');
 
         // เมนูของพื้นที่นี้ (สมาชิก/ร้านค้า) ดึงครั้งเดียว แล้วส่งให้ทั้งเมนูข้างและช่องค้นหาในแถบบน
-        $nvmMenus = app(\App\Services\MenuService::class)->getMenuForRole($nvmArea, auth()->user());
+        $nvmMenus = $nvmLocked ? [] : app(\App\Services\MenuService::class)->getMenuForRole($nvmArea, auth()->user());
         $nvmCssVer = is_file(public_path('theme-nova/nova-member.css')) ? filemtime(public_path('theme-nova/nova-member.css')) : 1;
         $nvmV4Bridge = ! empty($nvmV4Bridge);
         $nvmBridgeVer = $nvmV4Bridge && is_file(public_path('theme-nova/nova-v4-bridge.css')) ? filemtime(public_path('theme-nova/nova-v4-bridge.css')) : 1;
@@ -133,11 +137,15 @@
     <x-nova.member-icons />
 
     <div x-data="nvmShell" @keydown.escape.window="closeMenu()">
-        <x-nova.member-topbar :menus="$nvmMenus" :area="$nvmArea" />
+        @unless($nvmLocked)
+            <x-nova.member-topbar :menus="$nvmMenus" :area="$nvmArea" />
+        @endunless
 
-        <div class="nvm-shell">
-            <x-nova.member-sidebar :menus="$nvmMenus" :area="$nvmArea" />
-            <div class="nvm-scrim" x-show="menuOpen" x-cloak @click="closeMenu()" x-transition.opacity></div>
+        <div class="nvm-shell" @if($nvmLocked) style="grid-template-columns: minmax(0, 1fr)" @endif>
+            @unless($nvmLocked)
+                <x-nova.member-sidebar :menus="$nvmMenus" :area="$nvmArea" />
+                <div class="nvm-scrim" x-show="menuOpen" x-cloak @click="closeMenu()" x-transition.opacity></div>
+            @endunless
 
             <main class="nvm-main">
                 <div class="nvm-main__in">
@@ -147,7 +155,9 @@
         </div>
     </div>
 
-    <x-nova.member-tabbar :area="$nvmArea" />
+    @unless($nvmLocked)
+        <x-nova.member-tabbar :area="$nvmArea" />
+    @endunless
 
     {{-- แจ้งเตือนลอย: รับอีเวนต์ notify ชุดเดียวกับ user-v4 (window.showNotification / $dispatch('notify')) --}}
     <div class="nvm-toasts" role="status" aria-live="polite"
@@ -200,7 +210,9 @@
          (วิดเจ็ตส่งสคริปต์ตัวเองผ่าน @push('scripts') ถ้าวางทีหลัง stack จะไม่ถูก render = ปุ่มขึ้นแต่กดไม่ทำงาน)
          mobileOffset=92 ยกพ้นแถบล่างมือถือ (nvm-tabbar สูง ~66px + ซุ้มกนก) --}}
     {{-- แผงไรเดอร์ใช้สวิตช์เปิด/ปิดน้อง Eve ชุดเดียวกับหน้าสมาชิก --}}
-    <x-eve.widget :surface="$nvmArea === 'rider' ? 'user' : $nvmArea" :mobile-offset="92" />
+    @unless($nvmLocked)
+        <x-eve.widget :surface="$nvmArea === 'rider' ? 'user' : $nvmArea" :mobile-offset="92" />
+    @endunless
 
     {{-- 📲 ชวนติดตั้งแอป (ไม่โชว์ถ้าเปิดเป็นแอปอยู่แล้ว / อยู่ในเบราว์เซอร์ของ LINE-FB) --}}
     <x-pwa.install :bottom="92" />

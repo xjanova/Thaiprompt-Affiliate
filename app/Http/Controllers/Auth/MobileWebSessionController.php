@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Services\TwoFactorService;
 use App\Support\WebSessionRedirect;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -114,6 +115,10 @@ class MobileWebSessionController extends Controller
 
         Auth::login($target);
         $request->session()->regenerate();
+
+        if (($payload['two_factor'] ?? false) === true) {
+            app(TwoFactorService::class)->markLoginPassed($target);
+        }
 
         Log::info('Mobile web session login', [
             'user_id' => $target->id,

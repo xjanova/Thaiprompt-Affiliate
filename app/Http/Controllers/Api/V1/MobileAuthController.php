@@ -7,6 +7,7 @@ use App\Models\MobileAuthToken;
 use App\Models\User;
 use App\Services\Auth\MobileAppLogin;
 use App\Services\Security\OwnerConfirmationService;
+use App\Services\TwoFactorService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -233,7 +234,10 @@ class MobileAuthController extends Controller
 
             // สร้าง API token
             $tokenName = 'mobile-app-'.substr($mobileAuthToken->device_id, 0, 8);
-            $apiToken = $user->createToken($tokenName, OwnerConfirmationService::tokenAbilities((bool) $mobileAuthToken->owner_proven))->plainTextToken;
+            $apiToken = $user->createToken($tokenName, TwoFactorService::tokenAbilities(
+                (bool) $mobileAuthToken->two_factor_passed,
+                OwnerConfirmationService::tokenAbilities((bool) $mobileAuthToken->owner_proven)
+            ))->plainTextToken;
 
             Log::info('Mobile auth exchange success', [
                 'user_id' => $user->id,

@@ -255,6 +255,7 @@ export const login = async (
         success: false,
         message: loginFailureMessage(error.response.status, error.response.data),
         errors: error.response.data?.errors,
+        code: error.response.data?.code,
       };
     }
     return {
@@ -642,6 +643,7 @@ export const lineLoginCallback = async (
         success: false,
         message: error.response.data?.message || 'เข้าสู่ระบบด้วย LINE ไม่สำเร็จ',
         errors: error.response.data?.errors,
+        code: error.response.data?.code,
       };
     }
     return {
