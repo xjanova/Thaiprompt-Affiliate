@@ -98,8 +98,8 @@ class EveTrainingRuleTest extends TestCase
 
         $rider = $this->knows('ไรเดอร์ต้องสอบอะไรก่อน');
         $this->assertStringContainsString('2 บท ข้อสอบ 4 ข้อ ต้องถูกอย่างน้อย 3 ข้อ', $rider);
-        $this->assertStringContainsString('เว้นระหว่างครั้ง 1 นาที', $rider);
-        $this->assertStringContainsString('มีเวลาทำ 30 นาที', $rider);
+        $this->assertStringContainsString('เว้นระหว่างครั้ง 10 นาที ไม่ผ่านซ้ำจะเว้นนานขึ้น', $rider);
+        $this->assertStringContainsString('มีเวลาทำ 10 นาที', $rider);
         $this->assertStringNotContainsString('คอร์สผู้ขายของจริง', $rider);
         $this->assertSame(1, substr_count($rider, 'คอร์สไรเดอร์ของจริง'), 'กติกาเต็มแทนบรรทัดย่อ ไม่ส่งซ้ำ');
 

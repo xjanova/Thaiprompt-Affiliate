@@ -54,6 +54,24 @@ class EveChatGuidanceTest extends TestCase
         return array_column($data['actions'], 'url');
     }
 
+    public function test_eve_stays_quiet_while_the_member_is_taking_an_exam(): void
+    {
+        $me = $this->eveMember('คนสอบ ทดสอบ', 'MLMABAB0009');
+        $course = \App\Models\ClassroomCourse::query()->create(['role' => 'buyer', 'title' => 'คอร์สสอบ', 'question_count' => 1, 'pass_score' => 1, 'is_active' => true]);
+        $attempt = \App\Models\ClassroomAttempt::query()->create([
+            'user_id' => $me->user->id, 'course_id' => $course->id, 'question_ids' => [1], 'choice_order' => [], 'answer_key' => [],
+            'total' => 1, 'pass_score' => 1, 'passed' => false, 'started_at' => now(), 'expires_at' => now()->addMinutes(10),
+        ]);
+
+        $this->mock(FortuneAIService::class)->shouldNotReceive('chatWithCustomSystemPrompt');
+        $this->actingAs($me->user)->postJson('/eve/chat', ['message' => 'ร้านต้องถอนเงินยังไง'])
+            ->assertOk()->assertJsonPath('success', false)
+            ->assertJsonPath('message', fn (string $text) => str_contains($text, 'กำลังทำข้อสอบอยู่'));
+
+        $attempt->update(['submitted_at' => now()]);
+        $this->assertSame('ได้ค่ะ', $this->chat($me->user, 'วันนี้อากาศดีไหม')['reply']);
+    }
+
     public function test_tree_question_gets_data_knowledge_and_matching_buttons(): void
     {
         $me = $this->eveMember('ฉันเอง ทดสอบ', 'MLMABAB0001');

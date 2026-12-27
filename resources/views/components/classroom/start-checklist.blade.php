@@ -31,7 +31,7 @@
             'sub' => match (true) {
                 ! $scReady => 'ข้อสอบเปิดเมื่อเรียนครบทุกบท',
                 $scLast !== null => 'ครั้งล่าสุดได้ '.$scLast['score'].' ข้อ สอบใหม่ได้',
-                default => 'พร้อมสอบแล้ว มีเวลา 30 นาที',
+                default => 'พร้อมสอบแล้ว มีเวลา '.$scCourse['exam_minutes'].' นาที',
             },
             'done' => false,
         ],
