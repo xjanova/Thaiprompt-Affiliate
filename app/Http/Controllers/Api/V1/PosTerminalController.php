@@ -3,13 +3,13 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
-use App\Models\Order;
 use App\Models\PosApiKey;
 use App\Models\PosTerminal;
 use App\Models\PosTerminalSale;
 use App\Models\Product;
 use App\Models\ProductCategory;
 use App\Models\VendorStore;
+use App\Services\Pos\PosDeliveryRequestService;
 use App\Services\Pos\PosTerminalAuthenticator;
 use App\Services\Pricing\PricingEngine;
 use App\Services\TpixPay\TpixPriceService;
@@ -1213,7 +1213,7 @@ class PosTerminalController extends Controller
         }
 
         // บิลที่ส่งไรเดอร์ผ่านแอปแล้ว (ลูกค้าจ่ายออนไลน์ มีออเดอร์ในระบบอยู่แล้ว) → ไม่บันทึกเป็นยอดหน้าร้านซ้ำ
-        if (Order::where('pos_terminal_id', $terminal->id)->where('pos_local_id', mb_substr($localId, 0, 50))->exists()) {
+        if (PosDeliveryRequestService::hasOrderForSale($terminal->id, $localId)) {
             return null;
         }
 
