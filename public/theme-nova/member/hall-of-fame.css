@@ -1,0 +1,159 @@
+/* ทำเนียบคนเก่ง (user.hall-of-fame.*) — คลาส hof-* ใช้คู่กับ nova-member.css */
+
+/* สีอัญมณีประจำด้าน */
+.hof-tone--violet { --hof: #a26bff; } .hof-tone--rose { --hof: #ff6f9f; } .hof-tone--sapphire { --hof: #4d86ff; }
+.hof-tone--emerald { --hof: #2fc98a; } .hof-tone--ruby { --hof: #ff5470; } .hof-tone--topaz { --hof: #ff9d3c; }
+.hof-tone--turquoise { --hof: #2fc9c9; } .hof-tone--pink { --hof: #ff86c8; } .hof-tone--aqua { --hof: #56b9ff; }
+
+/* ── หัวหน้า ─────────────────────────────────────────── */
+.hof-hero { --ph: url(../../images/hall-of-fame/hero.webp); }
+.hof-hero .nvm-ph__in { min-height: 330px; }
+/* ภาพเต็มความสูงชิดขวา เห็นถ้วยทั้งใบทุกความกว้างจอ ขอบซ้ายละลายเข้าพื้นกรมท่า */
+.hof-hero:not(.hof-hero--board) .nvm-ph__bg { inset: 0 0 0 auto; height: 100%; aspect-ratio: 16 / 9; -webkit-mask-image: linear-gradient(90deg, transparent, #000 45%); mask-image: linear-gradient(90deg, transparent, #000 45%); }
+.hof-hero:not(.hof-hero--board)::before { background: linear-gradient(95deg, rgba(7, 13, 32, .8), transparent 60%); }
+.hof-hero:not(.hof-hero--board) .nvm-ph__txt { max-width: 56%; }
+.hof-hero h1 { font-size: clamp(30px, 4.4vw, 50px); }
+.hof-hero a.nvm-pill { text-decoration: none; }
+.hof-hero--board { --ph: none; background: radial-gradient(46% 120% at 84% 50%, color-mix(in srgb, var(--hof) 46%, transparent), transparent 72%), linear-gradient(150deg, var(--nv-navy-700), var(--nv-navy-900) 62%); }
+.hof-hero--board::before { background: linear-gradient(95deg, rgba(7, 13, 32, .7), transparent 70%); }
+.hof-hero--board .nvm-ph__in { min-height: 240px; }
+
+/* ประกายดาวระยิบ */
+.hof-spark { position: absolute; inset: 0; z-index: -1; pointer-events: none; }
+.hof-spark i { position: absolute; width: 18px; height: 18px; background: radial-gradient(closest-side, #fff, rgba(255, 236, 190, .55) 40%, transparent); clip-path: polygon(50% 0, 56% 44%, 100% 50%, 56% 56%, 50% 100%, 44% 56%, 0 50%, 44% 44%); animation: hof-twinkle 3.2s ease-in-out infinite; }
+.hof-spark i:nth-child(1) { left: 47%; top: 18%; }
+.hof-spark i:nth-child(2) { left: 58%; top: 66%; width: 26px; height: 26px; animation-delay: .7s; }
+.hof-spark i:nth-child(3) { left: 71%; top: 12%; animation-delay: 1.3s; }
+.hof-spark i:nth-child(4) { left: 92%; top: 30%; width: 28px; height: 28px; animation-delay: 1.9s; }
+.hof-spark i:nth-child(5) { left: 96%; top: 76%; animation-delay: .4s; }
+.hof-spark i:nth-child(6) { left: 38%; top: 82%; width: 13px; height: 13px; animation-delay: 2.4s; }
+@keyframes hof-twinkle { 0%, 100% { opacity: .1; transform: scale(.5) rotate(0); } 50% { opacity: 1; transform: scale(1.1) rotate(45deg); } }
+
+/* ── รูปสมาชิก ──────────────────────────────────────── */
+.hof-av { position: relative; flex: none; display: block; width: 40px; height: 40px; }
+.hof-av__in { position: absolute; inset: 0; border-radius: 50%; overflow: hidden; display: grid; place-items: center; font-family: var(--nvm-font-display); font-weight: 700; font-size: 17px; color: #1a1405; background: var(--nv-btn-gold); }
+.hof-av__in img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+/* ช่องกลมของกรอบ = ครึ่งหนึ่งของภาพพอดี รูปใหญ่กว่าช่องเล็กน้อยกันขอบโหว่ */
+.hof-av--frame { width: var(--fr, 190px); height: var(--fr, 190px); }
+.hof-av--frame .hof-av__in { inset: 23.5%; font-size: calc(var(--fr, 190px) * .24); }
+.hof-av__frame { position: absolute; inset: 0; width: 100%; height: 100%; }
+
+.hof-no { flex: none; min-width: 30px; height: 30px; padding: 0 6px; border-radius: 999px; display: grid; place-items: center; font-style: normal; font-weight: 700; font-size: 14px; color: var(--nvm-ink-2); background: var(--nvm-track); }
+.hof-no--1 { color: #3a2600; background: linear-gradient(180deg, #fff1c7, #e5b54f); }
+.hof-no--2 { color: #1d2736; background: linear-gradient(180deg, #ffffff, #aebccc); }
+.hof-no--3 { color: #3d1b08; background: linear-gradient(180deg, #ffdcc2, #d08a5b); }
+
+/* ── การ์ดแต่ละด้าน ─────────────────────────────────── */
+.hof-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(310px, 1fr)); gap: 16px; }
+.hof-grid > li { min-width: 0; display: flex; }
+.hof-card { position: relative; flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 14px; padding: 18px; border-radius: 24px; overflow: hidden; isolation: isolate; text-decoration: none; color: var(--nv-on-night) !important; background: radial-gradient(90% 70% at 12% 0, color-mix(in srgb, var(--hof) 42%, transparent), transparent 72%), linear-gradient(165deg, var(--nv-navy-700), var(--nv-navy-900) 70%); box-shadow: var(--nvm-shadow-lg), inset 0 0 0 1.5px color-mix(in srgb, var(--hof) 40%, var(--nv-gold-400)); transition: transform .35s var(--nv-ease), box-shadow .35s; }
+.hof-card::after { content: ""; position: absolute; z-index: 1; inset: -40%; background: linear-gradient(115deg, transparent 42%, rgba(255, 244, 214, .22) 50%, transparent 58%); transform: translateX(-70%); transition: transform .9s var(--nv-ease); pointer-events: none; }
+.hof-card:hover { transform: translateY(-5px); box-shadow: 0 26px 54px -22px color-mix(in srgb, var(--hof) 70%, #000), inset 0 0 0 2px var(--nv-gold-300); }
+.hof-card:hover::after { transform: translateX(70%); }
+.hof-card:focus-visible, .hof-tabs a:focus-visible, .hof-period a:focus-visible, .hof-step a:focus-visible { outline: 3px solid var(--nv-gold-400); outline-offset: 2px; }
+.hof-card__head { display: flex; align-items: center; gap: 14px; }
+.hof-card__art { flex: none; width: 96px; height: 96px; filter: drop-shadow(0 10px 14px rgba(0, 0, 0, .45)); transition: transform .5s var(--nv-ease); }
+.hof-card:hover .hof-card__art { transform: scale(1.08) rotate(-3deg); }
+.hof-card__t { min-width: 0; }
+.hof-card__t small { display: block; font-size: 10.5px; color: var(--nv-gold-300); }
+.hof-card__t b { display: block; margin: 2px 0 3px; font-family: var(--nvm-font-display); font-size: 20px; line-height: 1.3; color: var(--nv-gold-100); }
+.hof-card__t span { display: block; text-wrap: balance; font-size: 13px; line-height: 1.45; color: var(--nv-on-night-2); }
+.hof-mini { display: flex; flex-direction: column; gap: 4px; padding: 8px; border-radius: 16px; background: rgba(4, 8, 22, .5); }
+.hof-mini__row { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 2px 6px; }
+.hof-mini .hof-no { min-width: 26px; height: 26px; font-size: 13px; }
+.hof-mini .hof-av { width: 34px; height: 34px; }
+.hof-mini__name { flex: 1; min-width: 0; font-size: 14px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hof-mini__score { flex: none; font-size: 12px; color: var(--nv-on-night-2); }
+.hof-mini__score b { font-size: 15px; color: var(--nv-gold-200); }
+.hof-card__none { flex: 1; padding: 16px; border-radius: 16px; font-size: 13px; line-height: 1.5; text-align: center; color: var(--nv-on-night-2); background: rgba(4, 8, 22, .4); box-shadow: inset 0 0 0 1px rgba(245, 210, 127, .16); }
+.hof-card__none b { display: block; margin-bottom: 2px; font-size: 14.5px; color: var(--nv-gold-200); }
+.hof-card__go { margin-top: auto; display: inline-flex; align-items: center; gap: 6px; font-size: 13.5px; font-weight: 600; color: var(--nv-gold-200); }
+.hof-card__go .nvm-ico { width: 15px; height: 15px; }
+.hof-note { margin: 0; text-align: center; font-size: 13px; color: var(--nvm-ink-3); }
+
+/* ── แถบเลือกด้าน + ช่วงเวลา ────────────────────────── */
+.hof-tabs { position: relative; display: flex; gap: 8px; min-width: 0; overflow-x: auto; padding: 4px 2px 8px; scrollbar-width: none; }
+@media (min-width: 1100px) { .hof-tabs { flex-wrap: wrap; justify-content: center; } }
+.hof-tabs a { flex: none; display: flex; align-items: center; gap: 8px; min-height: 48px; padding: 4px 16px 4px 6px; border-radius: 999px; font-size: 14px; font-weight: 600; text-decoration: none; color: var(--nvm-ink-2); background: var(--nvm-paper); box-shadow: inset 0 0 0 1px var(--nvm-line-2); transition: background .2s; }
+.hof-tabs a:hover { background: var(--nvm-paper-2); }
+.hof-tabs a.is-on { color: #1a1405; background: var(--nv-btn-gold); }
+.hof-tabs img { width: 38px; height: 38px; }
+.hof-when { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.hof-step { display: flex; align-items: center; gap: 10px; }
+.hof-step b { min-width: 170px; text-align: center; font-family: var(--nvm-font-display); font-size: 18px; color: var(--nvm-ink); }
+.hof-step a, .hof-step span { width: 44px; height: 44px; display: grid; place-items: center; border-radius: 50%; }
+.hof-step a { color: var(--nvm-gold-ink); background: var(--nvm-paper); box-shadow: inset 0 0 0 1px var(--nvm-line-2); }
+.hof-step a:hover { background: var(--nvm-paper-2); }
+.hof-step .nvm-ico { width: 18px; height: 18px; transform: rotate(180deg); }
+.hof-step .is-next .nvm-ico { transform: none; }
+.hof-period { display: inline-flex; padding: 4px; border-radius: 999px; background: var(--nvm-track); }
+.hof-period a { min-height: 44px; padding: 0 24px; display: grid; place-items: center; border-radius: 999px; font-size: 14px; font-weight: 600; text-decoration: none; color: var(--nvm-ink-2); }
+.hof-period a.is-on { color: var(--nvm-gold-ink); background: var(--nvm-paper); box-shadow: 0 2px 8px -2px rgba(20, 26, 43, .25), inset 0 0 0 1px var(--nvm-line-2); }
+
+/* ── เวที 3 อันดับแรก ───────────────────────────────── */
+.hof-stage { position: relative; padding: 26px 22px 0; border-radius: 28px; overflow: hidden; color: var(--nv-on-night); background: radial-gradient(50% 70% at 50% 18%, color-mix(in srgb, var(--hof) 50%, transparent), transparent 75%), linear-gradient(180deg, var(--nv-navy-700), var(--nv-navy-950)); box-shadow: var(--nvm-shadow-lg), inset 0 0 0 1.5px rgba(245, 210, 127, .4); }
+.hof-stage ol { list-style: none; margin: 0 auto; padding: 0; max-width: 860px; display: flex; align-items: flex-end; justify-content: center; gap: 14px; }
+.hof-pod { flex: 1 1 0; min-width: 0; max-width: 270px; display: flex; flex-direction: column; align-items: center; text-align: center; }
+.hof-pod--1 { order: 2; --fr: 230px; --step: 128px; }
+.hof-pod--2 { order: 1; --fr: 180px; --step: 96px; }
+.hof-pod--3 { order: 3; --fr: 180px; --step: 78px; }
+.hof-pod--1 .hof-av { filter: drop-shadow(0 0 26px rgba(251, 227, 168, .5)); }
+.hof-pod .hof-av--frame { max-width: 100%; }
+.hof-pod__name { max-width: 100%; margin-top: 2px; font-size: 17px; line-height: 1.4; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hof-pod--1 .hof-pod__name { font-size: 20px; color: var(--nv-gold-100); }
+.hof-pod__sub { max-width: 100%; font-size: 13px; color: var(--nv-on-night-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hof-pod__base { width: 100%; min-height: var(--step); margin-top: 12px; padding: 10px 8px 14px; display: flex; flex-direction: column; align-items: center; gap: 2px; border-radius: 18px 18px 0 0; background: linear-gradient(180deg, color-mix(in srgb, var(--pod) 60%, transparent), rgba(4, 8, 22, .3)); box-shadow: inset 0 3px 0 var(--pod); }
+.hof-pod--1 { --pod: #f0c96a; } .hof-pod--2 { --pod: #b9c6d6; } .hof-pod--3 { --pod: #d3905f; }
+.hof-pod__no { font-family: var(--nvm-font-display); font-size: 30px; font-weight: 700; line-height: 1.1; color: #fff; text-shadow: 0 2px 8px rgba(0, 0, 0, .5); }
+.hof-pod__score { font-size: 13px; color: var(--nv-on-night); }
+.hof-pod__score b { font-size: 19px; }
+.hof-stage--none { display: flex; flex-direction: column; align-items: center; padding: 26px 20px 34px; text-align: center; }
+.hof-stage--none img { width: 200px; height: 200px; }
+.hof-stage--none b { font-family: var(--nvm-font-display); font-size: 21px; color: var(--nv-gold-100); }
+.hof-stage--none p { margin: 4px 0 0; font-size: 14px; color: var(--nv-on-night-2); }
+
+/* ── อันดับ 4-50 ────────────────────────────────────── */
+.hof-list { list-style: none; margin: 0; padding: 0; }
+.hof-list li { display: flex; align-items: center; gap: 12px; min-height: 60px; padding: 8px 10px; border-top: 1px solid var(--nvm-line); }
+.hof-list li:first-child { border-top: 0; }
+.hof-list li.is-me { border-radius: 16px; border-color: transparent; background: color-mix(in srgb, var(--nv-gold-400) 20%, transparent); box-shadow: inset 0 0 0 1.5px var(--nv-gold-500); }
+.hof-list__who { flex: 1; min-width: 0; }
+.hof-list__who b, .hof-list__who small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hof-list__who b { font-size: 15px; }
+.hof-list__who small { font-size: 12.5px; color: var(--nvm-ink-3); }
+.hof-list__score { flex: none; font-size: 12.5px; color: var(--nvm-ink-3); }
+.hof-list__score b { font-size: 17px; color: var(--nvm-gold-ink); }
+
+.hof-rule { display: flex; align-items: center; justify-content: space-between; gap: 14px 24px; }
+.hof-rule h2 { margin: 0 0 4px; font-family: var(--nvm-font-display); font-size: 17px; color: var(--nvm-ink); }
+.hof-rule p { margin: 0; font-size: 14px; line-height: 1.6; color: var(--nvm-ink-2); }
+.hof-rule .nvm-btn { flex: none; }
+
+@media (max-width: 767px) {
+    .hof-hero:not(.hof-hero--board) .nvm-ph__bg { inset: 0 0 auto auto; height: 230px; }
+    .hof-hero:not(.hof-hero--board) .nvm-ph__in { min-height: 0; padding-top: 214px; }
+    .hof-hero:not(.hof-hero--board) .nvm-ph__txt { max-width: none; }
+    .hof-hero:not(.hof-hero--board) h1 { padding-right: 0; }
+    .hof-hero:not(.hof-hero--board)::before { background: linear-gradient(0deg, var(--nv-navy-900) 40%, transparent 62%); }
+    .hof-hero--board .nvm-ph__in { min-height: 0; }
+    .hof-grid { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+    .hof-card__art { width: 84px; height: 84px; }
+    .hof-period a { padding: 0 15px; }
+    .hof-stage { padding: 18px 8px 0; }
+    .hof-stage ol { gap: 6px; }
+    .hof-pod--1 { --fr: 148px; --step: 112px; }
+    .hof-pod--2, .hof-pod--3 { --fr: 112px; }
+    .hof-pod .hof-av--frame { max-width: none; margin-inline: -8px; }
+    .hof-pod__name { font-size: 13.5px; }
+    .hof-pod--1 .hof-pod__name { font-size: 15px; }
+    .hof-pod__sub { font-size: 11.5px; }
+    .hof-pod__no { font-size: 24px; }
+    .hof-pod__score { font-size: 12px; }
+    .hof-pod__score b { font-size: 16px; }
+    .hof-list li { gap: 9px; padding: 8px 4px; }
+    .hof-rule { flex-direction: column; align-items: stretch; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .hof-spark i { animation: none; opacity: .7; }
+    .hof-card, .hof-card__art, .hof-card::after { transition: none; }
+}
