@@ -263,7 +263,7 @@
             <label class="nvm-opt">
                 <input type="radio" name="payment_method" value="wallet" x-model="pay" @checked($cfPay === 'wallet')>
                 <span class="nvm-opt__ic"><svg class="nvm-ico"><use href="#nvm-i-wallet"/></svg></span>
-                <span><b>กระเป๋าเงิน</b><small class="nvm-num">คงเหลือ {{ number_format($cfBalance, 2) }} บาท</small></span>
+                <span><b>กระเป๋าเงิน</b><small class="nvm-num">ยอดคงเหลือ ฿{{ number_format($cfBalance, 2) }}</small></span>
             </label>
             @if($cfTpix)
                 <label class="nvm-opt">

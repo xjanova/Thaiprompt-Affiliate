@@ -166,6 +166,8 @@ class ServiceProviderFlowTest extends MoneyTestCase
         $booking->refresh()->forceFill([
             'provider_response_deadline' => now()->subMinute(),
             'created_at' => now()->subHour(),
+            // เวลาที่เลิกหานับจากรอบหาล่าสุด ไม่ใช่เวลาสร้าง
+            'search_started_at' => now()->subHour(),
             'scheduled_at' => now()->addMinutes(20),
         ])->save();
 
