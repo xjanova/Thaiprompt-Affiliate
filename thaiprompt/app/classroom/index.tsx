@@ -359,13 +359,18 @@ export default function ClassroomHomeScreen() {
       {guides.length > 0 && (
         <>
           <SectionHeader title="คู่มือใช้งาน" subtitle="ทีละขั้น จากหน้าจอจริง ไม่ต้องสอบ อ่านทบทวนได้ทุกเมื่อ" style={styles.section} />
-          {guides.map((guide) => (
-            <GuideCard
-              key={guide.slug}
-              guide={guide}
-              progressPct={guideProgress[guide.slug]}
-              onPress={() => router.push(`/classroom/guide/${guide.slug}` as never)}
-            />
+          {guides.map((guide, i) => (
+            <View key={guide.slug}>
+              {/* หัวหมวดขึ้นเมื่อเริ่มหมวดใหม่ (รายการเรียงตามหมวดมาจากเซิร์ฟเวอร์แล้ว) */}
+              {guide.category_label !== '' && guide.category_label !== guides[i - 1]?.category_label && (
+                <Text style={[typography.bodyStrong, styles.guideGroup, { color: colors.textStrong }]}>{guide.category_label}</Text>
+              )}
+              <GuideCard
+                guide={guide}
+                progressPct={guideProgress[guide.slug]}
+                onPress={() => router.push(`/classroom/guide/${guide.slug}` as never)}
+              />
+            </View>
           ))}
         </>
       )}
@@ -484,6 +489,7 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
     marginTop: spacing.md,
   },
+  guideGroup: { marginTop: 14, marginBottom: 8 },
   searchBox: {
     flexDirection: 'row',
     alignItems: 'center',

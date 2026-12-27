@@ -20,6 +20,7 @@ use Throwable;
  * - topics    1 หน้าจอ = 1 บท (ครบทุกฟังก์ชัน) — เขียนแค่ ใช้เพื่ออะไร/ใช้อย่างไร/ข้อควรระวัง
  *             "คืออะไร" มาจาก config/eve_pages.php และคำอธิบายหมายเลขมาจากบทสอนของน้อง Eve (resources/eve-tours)
  *             ข้อความจึงมีที่แก้ที่เดียว ถ่ายภาพด้วย scripts/classroom-guides/capture-topics.cjs
+ *             หน้าจอของแอปมือถือใช้ `screen` (ชื่อจอใน thaiprompt/app) แทน `page` แล้วใช้บทสอนของ Eve ฝั่งแอป
  *
  * web_only: true (ทั้งเล่มหรือเฉพาะบท) = ไม่ส่งไปแอปมือถือ (เรื่องสายงานและเงินดิจิทัลไม่อยู่ในแอปตามกติกาของร้านแอป)
  *
@@ -49,11 +50,14 @@ class ClassroomGuideCatalog
     /** ขั้นทักทาย/ปิดท้ายของบทสอน Eve ที่ไม่ใช่จุดบนหน้าจอ */
     private const TOUR_CHATTER = ['intro', 'done', 'finish', 'end', 'outro', 'welcome'];
 
+    /** เรื่องที่ห้ามอยู่ในแอปมือถือ (กติการ้านแอป) — ภาพหรือบทที่พูดถึงคำเหล่านี้แสดงเฉพาะบนเว็บ */
+    private const WEB_ONLY_WORDS = '/คอมมิช|ค่าคอม|ค่าแนะนำ|สายงาน|แม่ทีม|นักธุรกิจ|เครือข่าย|ปันผล|ลงทุน|คริปโต|เงินดิจิทัล|บล็อกเชน|\bPV\b|TPIX|TPX|Crypto|Blockchain|Staking|Affiliate/iu';
+
     /** @var array<string, array<string, mixed>|null> */
     private array $memo = [];
 
     /** @var array<string, array{title: string, body: string, target: string|null}>|null */
-    private ?array $tourSteps = null;
+    private array $tourSteps = [];
 
     public function __construct(
         private readonly MarketTimeouts $timeouts,
@@ -92,7 +96,8 @@ class ClassroomGuideCatalog
             }
             $guide = $this->find($slug);
             if ($guide !== null) {
-                $out[] = $this->summary($guide);
+                $app = $this->findForApp($slug);
+                $out[] = $this->summary($guide) + ['app' => $app === null ? null : $this->summary($app)];
             }
         }
 
@@ -103,17 +108,17 @@ class ClassroomGuideCatalog
     }
 
     /**
-     * คู่มือที่แอปมือถือแสดงได้ (ตัดเล่ม web_only)
+     * คู่มือที่แอปมือถือแสดงได้ (ตัดเล่มและบทที่แสดงเฉพาะบนเว็บ จำนวนบทและภาพจึงตรงกับที่แอปเปิดเห็น)
      *
      * @return array<int, array<string, mixed>>
      */
     public function allForApp(): array
     {
-        return array_values(array_filter($this->all(), fn ($g) => ! $g['web_only']));
+        return array_values(array_filter(array_column($this->all(), 'app')));
     }
 
     /**
-     * คู่มือเต็ม 1 เล่มสำหรับแอป — ตัดบท web_only และรวม "คืออะไร/ใช้เพื่ออะไร/ใช้อย่างไร" ไว้ในขั้นแรกของบท
+     * คู่มือเต็ม 1 เล่มสำหรับแอป — ตัดบท web_only กับภาพที่มีเรื่องห้ามอยู่ในแอป (WEB_ONLY_WORDS) และรวม "คืออะไร/ใช้เพื่ออะไร/ใช้อย่างไร" ไว้ในขั้นแรกของบท
      * (แอปทุกรุ่นรู้จักแค่ body/warn ของขั้น จึงอ่านได้ครบโดยไม่ต้องอัปเดตแอป)
      *
      * @return array<string, mixed>|null
@@ -128,19 +133,33 @@ class ClassroomGuideCatalog
         $chapters = [];
         $number = 0;
         foreach ($guide['chapters'] as $chapter) {
-            if ($chapter['web_only']) {
+            $about = implode(' ', [$chapter['title'], $chapter['what'], $chapter['why'], $chapter['warn'], ...$chapter['how']]);
+            if ($chapter['web_only'] || preg_match(self::WEB_ONLY_WORDS, $about)) {
                 continue;
             }
-            foreach ($chapter['steps'] as $i => $step) {
+            // ภาพที่มีจุดพูดถึงเรื่องห้าม = ในภาพก็เห็นเรื่องนั้นด้วย จึงตัดทั้งภาพ ไม่ใช่แค่ข้อความ
+            $steps = array_values(array_filter($chapter['steps'], fn ($step) => ! preg_match(
+                self::WEB_ONLY_WORDS,
+                implode(' ', [$step['title'], $step['body'], $step['tip'], $step['warn'], ...array_column($step['marks'], 'title'), ...array_column($step['marks'], 'text')]),
+            )));
+            if ($steps === []) {
+                continue;
+            }
+            foreach ($steps as $i => $step) {
                 $step['number'] = ++$number;
+                if ($chapter['why'] !== '') {
+                    $step['title'] = $chapter['title'].(count($steps) > 1 ? ' (ภาพที่ '.($i + 1).' จาก '.count($steps).')' : '');
+                }
                 if ($i === 0 && $chapter['why'] !== '') {
                     $how = implode("\n", array_map(fn ($n, $t) => ($n + 1).'. '.$t, array_keys($chapter['how']), $chapter['how']));
                     $step['body'] = trim("ใช้เพื่ออะไร\n{$chapter['why']}\n\nใช้อย่างไร\n{$how}");
                     $step['warn'] = $chapter['warn'] !== '' ? $chapter['warn'] : null;
                 }
                 $step['marks'] = array_map(fn ($m) => ['n' => $m['n'], 'text' => ($m['title'] !== '' ? $m['title']."\n" : '').$m['text'], 'box' => $m['box']], $step['marks']);
-                $chapter['steps'][$i] = $step;
+                $steps[$i] = $step;
             }
+            $chapter['steps'] = $steps;
+            $chapter['more'] = [];
             $chapters[] = $chapter;
         }
         $guide['chapters'] = $chapters;
@@ -312,7 +331,7 @@ class ClassroomGuideCatalog
     }
 
     /** ส่วนที่มีเฉพาะบทแบบ "1 หน้าจอ = 1 บท" — บทแบบเล่าเป็นขั้นตอนเป็นค่าว่าง */
-    private const PLAIN_CHAPTER = ['group' => '', 'page' => '', 'web_only' => false, 'what' => '', 'why' => '', 'how' => [], 'warn' => '', 'more' => [], 'open_url' => null];
+    private const PLAIN_CHAPTER = ['group' => '', 'page' => '', 'screen' => '', 'web_only' => false, 'what' => '', 'why' => '', 'how' => [], 'warn' => '', 'more' => [], 'open_url' => null];
 
     /**
      * @param  array<string, mixed>  $raw
@@ -349,12 +368,14 @@ class ClassroomGuideCatalog
         foreach ($raw['topics'] as $topic) {
             $id = (string) ($topic['slug'] ?? '');
             $page = (string) ($topic['page'] ?? '');
+            $screen = (string) ($topic['screen'] ?? '');
+            $tourSteps = $this->tourSteps($screen !== '' ? 'app' : 'web');
             $title = (string) ($topic['title'] ?? $pages[$page]['title'] ?? '');
             $own = [];
             foreach ((array) ($topic['marks'] ?? []) as $i => $mark) {
                 $own["mark#{$i}"] = ['title' => (string) ($mark['title'] ?? ''), 'body' => (string) ($mark['text'] ?? ''), 'target' => (string) ($mark['sel'] ?? '')];
             }
-            $texts = $own + $this->tourSteps();
+            $texts = $own + $tourSteps;
 
             $steps = [];
             $shown = [];
@@ -393,7 +414,7 @@ class ClassroomGuideCatalog
             $more = [];
             // skip: ["*"] = บทสอนนี้ครอบหลายหน้า จุดที่เหลืออยู่ในบทของหน้าอื่นแล้ว
             foreach (in_array('*', (array) ($topic['skip'] ?? []), true) ? [] : (array) ($topic['tours'] ?? []) as $tour) {
-                foreach ($this->tourSteps() as $key => $step) {
+                foreach ($tourSteps as $key => $step) {
                     if (! str_starts_with($key, $tour.'#') || in_array(substr($key, strlen($tour) + 1), self::TOUR_CHATTER, true)
                         || isset($shown[$step['target'] ?? $key]) || in_array(substr($key, strlen($tour) + 1), (array) ($topic['skip'] ?? []), true)) {
                         continue;
@@ -410,6 +431,7 @@ class ClassroomGuideCatalog
                 'summary' => $this->fill((string) ($topic['what'] ?? $pages[$page]['desc'] ?? ''), $vars),
                 'group' => (string) ($topic['group'] ?? ''),
                 'page' => $page,
+                'screen' => $screen,
                 'web_only' => (bool) ($topic['web_only'] ?? false),
                 'what' => $this->fill((string) ($topic['what'] ?? $pages[$page]['desc'] ?? ''), $vars),
                 'why' => $this->fill((string) ($topic['why'] ?? ''), $vars),
@@ -436,23 +458,23 @@ class ClassroomGuideCatalog
     }
 
     /**
-     * ทุกจุดของบทสอนบนเว็บ (คีย์ "tour#step") — ข้อความเดียวกับที่น้อง Eve พูดบนหน้านั้น
+     * ทุกจุดของบทสอนฝั่งเว็บหรือแอป (คีย์ "tour#step") — ข้อความเดียวกับที่น้อง Eve พูดบนหน้านั้น
      *
      * @return array<string, array{title: string, body: string, target: string|null}>
      */
-    private function tourSteps(): array
+    private function tourSteps(string $platform): array
     {
-        if ($this->tourSteps !== null) {
-            return $this->tourSteps;
+        if (isset($this->tourSteps[$platform])) {
+            return $this->tourSteps[$platform];
         }
         $out = [];
-        foreach ($this->tours->forPlatform('web') as $tour) {
+        foreach ($this->tours->forPlatform($platform) as $tour) {
             foreach ($tour['steps'] as $step) {
                 $out[$tour['id'].'#'.$step['id']] = ['title' => (string) $step['title'], 'body' => (string) $step['body'], 'target' => $step['target'] ?? null];
             }
         }
 
-        return $this->tourSteps = $out;
+        return $this->tourSteps[$platform] = $out;
     }
 
     /**

@@ -119,6 +119,7 @@
    "tours": [
     "site.about"
    ],
+   "web_only": true,
    "shot": {
     "account": "guest",
     "url": "/about"

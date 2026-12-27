@@ -24,6 +24,7 @@
     "order.browse",
     "site.home"
    ],
+   "web_only": true,
    "shot": {
     "account": "guest",
     "url": "/"
@@ -127,6 +128,7 @@
    "tours": [
     "member.home"
    ],
+   "web_only": true,
    "shot": {
     "account": "buyer",
     "url": "/user/home"
@@ -148,6 +150,7 @@
    "tours": [
     "member.dashboard"
    ],
+   "web_only": true,
    "shot": {
     "account": "buyer",
     "url": "/user/dashboard"

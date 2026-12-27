@@ -1,7 +1,8 @@
 {{--
     บทเรียนชนิดบทความ (user.classroom.lesson, type = article) · ธีมโนวาเต็ม
     Controller: User\ClassroomController@lesson (เรียก ClassroomProgressService::open ก่อน = เริ่มนับเวลาอ่าน)
-    ตัวแปร: lesson (ClassroomPresenter::lessonDetail — เหมือน GET /api/v1/classroom/lessons/{id}), pageTitle
+    ตัวแปร: lesson (ClassroomPresenter::lessonDetail — เหมือน GET /api/v1/classroom/lessons/{id}), pageTitle,
+            topic (บทในคู่มือที่สอนหน้าจอเดียวกัน — ClassroomGuideCatalog::topicForRoute, null = ไม่มี)
 
     กดจบได้เมื่อเปิดอ่านครบ min_read_seconds — ตัดสินที่เซิร์ฟเวอร์ (422 READ_TOO_FAST {wait_seconds}) หน้านี้แค่นับถอยหลังให้ดู
     content_html = Markdown ที่แปลงแบบ escape HTML ดิบ + ตัดลิงก์อันตรายแล้ว (ClassroomLesson::contentHtml)
@@ -13,6 +14,9 @@
 @push('styles')
     <link rel="stylesheet" href="{{ asset('theme-nova/member/classroom-video.css') }}?v={{ filemtime(public_path('theme-nova/member/classroom-video.css')) }}">
     <link rel="stylesheet" href="{{ asset('theme-nova/member/classroom-home.css') }}?v={{ filemtime(public_path('theme-nova/member/classroom-home.css')) }}">
+    @if($topic)
+        <link rel="stylesheet" href="{{ asset('theme-nova/member/classroom-guide.css') }}?v={{ filemtime(public_path('theme-nova/member/classroom-guide.css')) }}">
+    @endif
 @endpush
 
 @php
@@ -52,8 +56,8 @@
             </div>
         </header>
         <div class="nvm-cr-article__in" :class="{ 'has-toc': toc.length > 2 }">
-            <div class="nvm-cv-prose{{ $lesson['screen'] ? ' has-screen' : '' }}" x-ref="prose">
-                @if($lesson['screen'])
+            <div class="nvm-cv-prose{{ $lesson['screen'] && ! $topic ? ' has-screen' : '' }}" x-ref="prose">
+                @if($lesson['screen'] && ! $topic)
                     {{-- ภาพหน้าจอจริงของระบบ (ข้อมูลในภาพเป็นข้อมูลตัวอย่าง) --}}
                     <figure class="nvm-cr-screen">
                         <img src="{{ $lesson['screen']['image_url'] }}" alt="ภาพหน้าจอ {{ $lesson['screen']['label'] }}" width="585" height="1080">
@@ -80,6 +84,19 @@
             </nav>
         </div>
     </article>
+
+    @if($topic)
+        {{-- หน้าจอจริงพร้อมเลขกำกับ ชุดเดียวกับในคู่มือ (ถ่ายใหม่ที่เดียว ขึ้นทั้งสองที่) --}}
+        <section class="nvm-cg nvm-stack" aria-labelledby="nvm-cr-shots-h">
+            <div class="nvm-cv-row nvm-cv-row--between">
+                <h2 id="nvm-cr-shots-h">หน้าจอจริง: {{ $topic['chapter']['title'] }}</h2>
+                <a class="nvm-btn nvm-btn--line nvm-btn--sm" href="{{ $topic['url'] }}">อ่านวิธีใช้ทีละขั้นในคู่มือ<svg class="nvm-ico"><use href="#nvm-i-chev"/></svg></a>
+            </div>
+            @foreach($topic['chapter']['steps'] as $i => $step)
+                @include('user.classroom.partials.guide-step', ['step' => ['number' => $i + 1] + $step, 'label' => 'ภาพที่'])
+            @endforeach
+        </section>
+    @endif
 
     <section class="nvm-card nvm-box nvm-cr-finish" data-tour="learn.lesson.read" :class="{ 'is-won': won }" aria-label="สถานะการอ่าน">
         <div class="nvm-stack">

@@ -68,6 +68,8 @@ export interface GuideSummary {
   slug: string;
   /** seller | rider | buyer | (อื่นๆ) */
   role: string;
+  /** ชื่อหมวดตามงานที่ทำ (ว่าง = เซิร์ฟเวอร์รุ่นเก่ายังไม่ส่งมา) */
+  category_label: string;
   title: string;
   summary: string;
   chapter_count: number;
@@ -143,6 +145,7 @@ export const normalizeGuideChapter = (raw: any, index: number): GuideChapter => 
 export const normalizeGuideSummary = (raw: any): GuideSummary => ({
   slug: str(raw?.slug),
   role: str(raw?.role),
+  category_label: str(raw?.category_label),
   title: str(raw?.title),
   summary: str(raw?.summary),
   chapter_count: Math.max(0, Math.round(num(raw?.chapter_count, 0))),
