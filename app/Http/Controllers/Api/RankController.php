@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\Rank;
+use App\Services\Classroom\CourseHonours;
 use App\Services\RankingService;
 use App\Support\BoardVisibility;
 use Illuminate\Http\Request;
@@ -65,9 +66,11 @@ class RankController extends Controller
     {
         // จำกัด 1-100 กันการดึงรายชื่อสมาชิกทั้งระบบในครั้งเดียว
         $limit = max(1, min(100, $request->integer('limit', 100)));
+        $rows = $this->rankingService->getLeaderboard($limit);
+        CourseHonours::prime(array_map(fn (array $row) => $row['user']?->id, $rows));
         $leaderboard = array_map(
             fn (array $row) => array_merge($row, ['user' => BoardVisibility::publicProfile($row['user'])]),
-            $this->rankingService->getLeaderboard($limit)
+            $rows
         );
 
         return response()->json([

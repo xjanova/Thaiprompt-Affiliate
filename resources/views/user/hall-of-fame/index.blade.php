@@ -11,6 +11,8 @@
     <link rel="stylesheet" href="{{ asset('theme-nova/member/hall-of-fame.css') }}?v={{ filemtime(public_path('theme-nova/member/hall-of-fame.css')) }}">
 @endpush
 
+@php \App\Services\Classroom\CourseHonours::prime(array_merge(...array_values(array_map(fn ($rows) => array_column(array_slice($rows, 0, 3), 'user_id'), $tops)))); @endphp
+
 @section('content')
 <div class="nvm-stack">
 
@@ -53,6 +55,7 @@
                                 <i class="hof-no hof-no--{{ $row['position'] }} nvm-num">{{ $row['position'] }}</i>
                                 @include('user.hall-of-fame._avatar', ['row' => $row, 'frame' => null])
                                 <span class="hof-mini__name">{{ $row['name'] }}</span>
+                                <x-course-honours :user="$row['user_id']" :size="20" class="hof-cups" />
                                 <span class="hof-mini__score"><b class="nvm-num">{{ $row['score'] }}</b> {{ $info['unit'] }}</span>
                             </span>
                         @endforeach
@@ -66,7 +69,7 @@
     @endforeach
 </ul>
 
-<p class="hof-note">แสดงชื่อและอักษรแรกของนามสกุล ไม่แสดงรายได้ของใคร อันดับอัปเดตทุก 10 นาที</p>
+<p class="hof-note">ถ้วยข้างชื่อ = เรียนและสอบผ่านคอร์สใน<a href="{{ route('user.classroom.index') }}">ห้องเรียน</a> แสดงชื่อและอักษรแรกของนามสกุล ไม่แสดงรายได้ของใคร อันดับอัปเดตทุก 10 นาที</p>
 
 </div>
 @endsection

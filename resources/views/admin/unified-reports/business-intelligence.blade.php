@@ -122,10 +122,11 @@
                 <table class="tr-table">
                     <thead><tr><th>#</th><th>ชื่อ</th><th class="num">รายได้</th></tr></thead>
                     <tbody>
+                        @php \App\Services\Classroom\CourseHonours::prime(array_column($mlmReport['top_earners'] ?? [], 'user_id')); @endphp
                         @forelse(($mlmReport['top_earners'] ?? []) as $index => $earner)
                             <tr>
                                 <td data-label="#">{{ $index + 1 }}</td>
-                                <td data-label="ชื่อ"><span class="block">{{ data_get($earner, 'user.name') ?? '—' }}<span class="sub break-all">{{ data_get($earner, 'user.email') }}</span></span></td>
+                                <td data-label="ชื่อ"><span class="block">{{ data_get($earner, 'user.name') ?? '—' }} <x-course-honours :user="data_get($earner, 'user_id')" :size="20" /><span class="sub break-all">{{ data_get($earner, 'user.email') }}</span></span></td>
                                 <td data-label="รายได้" class="num">฿{{ number_format(data_get($earner, 'total_earned', 0), 2) }}</td>
                             </tr>
                         @empty

@@ -327,7 +327,7 @@
                             @foreach($topAffiliates as $i => $m)
                                 <tr>
                                     <td data-label="อันดับ" class="tr-num"><b>{{ $i + 1 }}</b></td>
-                                    <td data-label="สมาชิก">{{ $m->user->name ?? '—' }}</td>
+                                    <td data-label="สมาชิก">{{ $m->user->name ?? '—' }} <x-course-honours :user="$m->user_id" :size="20" /></td>
                                     <td data-label="แนะนำตรง" class="num">{{ number_format($m->total_direct_referrals ?? 0) }} คน</td>
                                     <td data-label="รายได้รวม" class="num"><b>฿{{ number_format($m->total_earnings ?? 0, 2) }}</b></td>
                                 </tr>

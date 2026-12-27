@@ -11,6 +11,7 @@
 @php
     $me = auth()->user();
     $rankName = fn ($r) => $r ? ($r->name_th ?: $r->name) : null;
+    \App\Services\Classroom\CourseHonours::prime(array_map(fn ($row) => $row['user']->id, $leaderboard));
     $total = count($leaderboard);
     $inTop = collect($leaderboard)->search(fn ($row) => $row['user']->id === $me->id);
     $podium = $total >= 3 ? array_slice($leaderboard, 0, 3) : [];
@@ -56,6 +57,7 @@
         <li class="nvm-card nvm-rk-pod nvm-rk-pod--{{ $i + 1 }} {{ $row['user']->id === $me->id ? 'is-me' : '' }}">
             <span class="nvm-rk-pod__no nvm-num">{{ $i + 1 }}</span>
             <b class="nvm-rk-pod__name">{{ $row['user']->name }}</b>
+            <x-course-honours :user="$row['user']->id" :size="28" class="ch-row--c" />
             @if($row['rank'])
                 <span class="nvm-rk-pod__rank"><x-nova.rank-badge :rank="$row['rank']" size="sm" />{{ $rankName($row['rank']) }}</span>
             @endif
@@ -84,6 +86,7 @@
                                 <span class="nvm-rk-who">
                                     <span class="nvm-rk-av" aria-hidden="true">{{ mb_substr((string) $row['user']->name, 0, 1) }}</span>
                                     <b>{{ $row['user']->name }}</b>
+                                    <x-course-honours :user="$row['user']->id" />
                                     @if($isMe)<span class="nvm-chip nvm-chip--gold">คุณ</span>@endif
                                 </span>
                             </td>

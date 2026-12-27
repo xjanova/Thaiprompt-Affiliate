@@ -124,6 +124,18 @@
 .hof-list__score { flex: none; font-size: 12.5px; color: var(--nvm-ink-3); }
 .hof-list__score b { font-size: 17px; color: var(--nvm-gold-ink); }
 
+/* ถ้วยคอร์สท้ายชื่อ (x-course-honours) */
+.hof-cups { flex: none; }
+.hof-pod .hof-cups { justify-content: center; margin-top: 4px; }
+.hof-list .hof-cups { max-width: 180px; justify-content: flex-end; }
+.hof-note a, .hof-rule p a { color: var(--nvm-gold-ink); font-weight: 600; }
+@media (max-width: 700px) {
+    .hof-mini .hof-cups { max-width: 70px; justify-content: flex-end; }
+    .hof-list li:has(.hof-cups) { flex-wrap: wrap; }
+    .hof-list .hof-cups { order: 9; flex-basis: 100%; max-width: none; justify-content: flex-start; padding-left: 92px; }
+    .hof-pod .hof-cups { --ch: 22px !important; }
+}
+
 .hof-rule { display: flex; align-items: center; justify-content: space-between; gap: 14px 24px; }
 .hof-rule h2 { margin: 0 0 4px; font-family: var(--nvm-font-display); font-size: 17px; color: var(--nvm-ink); }
 .hof-rule p { margin: 0; font-size: 14px; line-height: 1.6; color: var(--nvm-ink-2); }
