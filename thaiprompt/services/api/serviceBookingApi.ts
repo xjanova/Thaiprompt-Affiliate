@@ -6,7 +6,8 @@
  * - รูปแบบ response บางตัว (pricing / live-tracking / cancellation-fee) อ่านแบบ defensive ทุก key เป็น optional
  */
 
-import { apiGet, apiPost, type ApiResult } from './client';
+import { normalizeTradeForm, normalizeTradeJob, toFormEntries, type TradeForm, type TradeJob } from '@/utils/serviceTrades';
+import { apiGet, apiPost, apiUpload, fileFromUri, type ApiResult } from './client';
 
 // =====================================================
 // Types
@@ -21,6 +22,12 @@ export interface ServiceCategory {
   image?: string | null;
   color?: string | null;
   active_services_count?: number | null;
+  /** กลุ่มบนหน้าเลือกอาชีพ */
+  group?: string | null;
+  /** คำค้นของอาชีพ (อาการ/เรื่องที่เรียกได้) */
+  keywords?: string | null;
+  /** คำเรียกผู้ให้บริการของอาชีพนี้ */
+  provider_word?: string | null;
 }
 
 export interface ServiceItem {
@@ -33,52 +40,16 @@ export interface ServiceItem {
   base_price?: number | string | null;
   duration_minutes?: number | string | null;
   options?: unknown;
+  category_id?: number | null;
   category?: ServiceCategory | null;
   reviews_count?: number | null;
   pricing_rules?: unknown;
   pricingRules?: unknown;
 }
 
-/** ผล POST /services/calculate-price (ServicePricingService::calculateTotalPrice) */
-export interface ServicePricing {
-  base_price?: number | string;
-  distance_km?: number | string;
-  distance_price?: number | string;
-  options_price?: number | string;
-  subtotal?: number | string;
-  tax_rate?: number | string;
-  tax_amount?: number | string;
-  discount_amount?: number | string;
-  total_amount?: number | string;
-  [key: string]: unknown;
-}
-
-/**
- * วิธีชำระที่ server รองรับจริง (ServiceBookingService::processPayment รับแค่ wallet)
- * tpix = POST /bookings ตอบ 201 พร้อม data.tpix (ใบเสนอยอด) → ไปหน้า /tpix-pay/{reference}
- */
-export type ServicePaymentMethod = 'wallet' | 'tpix';
-
 /** ข้อความ "ยอดเงินในกระเป๋าไม่เพียงพอ" (server ตอบ 400 ไม่มี code) */
 export const isInsufficientBalance = (res: { code?: string; message?: string }): boolean =>
   res.code === 'INSUFFICIENT_BALANCE' || /ไม่เพียงพอ|ไม่พอ/.test(res.message || '');
-
-export interface CreateBookingBody {
-  service_id: number;
-  /** ISO 8601 ต้องเป็นอนาคต */
-  scheduled_at: string;
-  customer_latitude: number;
-  customer_longitude: number;
-  customer_address: string;
-  building_name?: string;
-  floor_number?: string;
-  room_number?: string;
-  landmark?: string;
-  contact_name?: string;
-  contact_phone?: string;
-  customer_notes?: string;
-  payment_method: ServicePaymentMethod;
-}
 
 export interface BookingProvider {
   id: number;
@@ -133,6 +104,12 @@ export interface ServiceBooking {
   rated_at?: string | null;
   created_at?: string | null;
   service?: ServiceItem | null;
+  category?: ServiceCategory | null;
+  display_name?: string | null;
+  status_text?: string | null;
+  can_cancel?: boolean;
+  /** สรุปงานตามอาชีพ (null = การจองรุ่นเก่า) */
+  job?: TradeJob | null;
   provider?: BookingProvider | null;
   items?: Array<{ id?: number; name?: string; item_name?: string; quantity?: number | string; price?: number | string; total_price?: number | string }>;
   locations?: BookingLocation[];
@@ -227,43 +204,68 @@ export const getCategoryServices = async (categoryId: number): Promise<ApiResult
 export const getService = (serviceId: number): Promise<ApiResult<ServiceItem>> =>
   apiGet<ServiceItem>(`/services/${serviceId}`, undefined, { fallbackMessage: 'โหลดรายละเอียดบริการไม่สำเร็จ' });
 
-/** POST /services/calculate-price — distance_km = 0 ตอนยังไม่รู้ว่าช่างคนไหน (ราคาประเมิน) */
-export const calculateServicePrice = (
-  serviceId: number,
-  distanceKm: number = 0,
-  selectedOptions?: unknown[]
-): Promise<ApiResult<ServicePricing>> =>
-  apiPost<ServicePricing>(
-    '/services/calculate-price',
-    { service_id: serviceId, distance_km: Math.max(0, distanceKm), ...(selectedOptions?.length ? { selected_options: selectedOptions } : {}) },
-    { fallbackMessage: 'คำนวณราคาไม่สำเร็จ' }
-  );
+/** GET /service-categories/{id}/form — คำถามของอาชีพ + ค่าธรรมเนียม */
+export const getTradeForm = async (categoryId: number): Promise<ApiResult<{ form: TradeForm; category: ServiceCategory | null }>> => {
+  const res = await apiGet<any>(`/service-categories/${categoryId}/form`, undefined, { fallbackMessage: 'โหลดแบบฟอร์มไม่สำเร็จ ลองใหม่นะ' });
+  if (!res.success) return res;
+  const form = normalizeTradeForm(res.data);
+  if (!form) return { success: false, message: 'โหลดแบบฟอร์มไม่สำเร็จ ลองใหม่นะ' } as ApiResult<never>;
+  return { ...res, data: { form, category: res.data?.category ?? null } };
+};
 
 // =====================================================
 // การจอง
 // =====================================================
 
 /**
- * POST /bookings — message บอกว่าเจอช่างแล้วหรือยังกำลังหา
- * @param idempotencyKey ใช้คีย์เดิมเมื่อกดซ้ำด้วยข้อมูลชุดเดิม (เน็ตหลุดแล้วลองใหม่) → server ตอบการจองเดิม ไม่ตัดเงินซ้ำ
+ * POST /bookings — เรียกบริการตามอาชีพ (body จาก buildCallBody) · มีรูป = multipart
+ * คีย์เดิมต่อข้อมูลชุดเดิม → กดซ้ำหลังเน็ตหลุดได้รายการเดิม ไม่จ่ายค่าธรรมเนียมสองรอบ
  */
-export const createServiceBooking = (body: CreateBookingBody, idempotencyKey: string): Promise<ApiResult<ServiceBooking>> =>
-  apiPost<ServiceBooking>('/bookings', body, {
-    fallbackMessage: 'จองบริการไม่สำเร็จ ลองใหม่อีกครั้งนะ',
-    headers: { 'Idempotency-Key': idempotencyKey },
-  });
+export const createServiceCall = async (
+  body: Record<string, unknown>,
+  photos: string[],
+  idempotencyKey: string
+): Promise<ApiResult<ServiceBooking>> => {
+  const options = { fallbackMessage: 'เรียกบริการไม่สำเร็จ ลองใหม่อีกครั้งนะ', headers: { 'Idempotency-Key': idempotencyKey } };
+  if (photos.length === 0) return apiPost<ServiceBooking>('/bookings', body, options);
+  const form = new FormData();
+  toFormEntries(body).forEach(([k, v]) => form.append(k, v));
+  photos.forEach((uri, i) => form.append('photos[]', fileFromUri(uri, `photo${i + 1}`) as unknown as Blob));
+  return apiUpload<ServiceBooking>('/bookings', form, options);
+};
+
+/** การจองพร้อมสรุปงานที่อ่านง่าย */
+const withJob = (raw: any): ServiceBooking => ({ ...raw, job: normalizeTradeJob(raw?.job) });
+
+export interface AgreementInput {
+  price?: number | null;
+  scheduled_at?: string | null;
+  note?: string;
+}
+
+/** POST /bookings/{id}/agreement — ส่งสรุปราคา/เวลาให้อีกฝ่ายยืนยัน */
+export const proposeBookingAgreement = (bookingId: number, input: AgreementInput): Promise<ApiResult<unknown>> =>
+  apiPost<unknown>(`/bookings/${bookingId}/agreement`, input, { fallbackMessage: 'ส่งสรุปไม่สำเร็จ ลองใหม่นะ' });
+
+/** POST /bookings/{id}/agreement/respond */
+export const respondBookingAgreement = (bookingId: number, accept: boolean, proposedAt: string | null): Promise<ApiResult<unknown>> =>
+  apiPost<unknown>(`/bookings/${bookingId}/agreement/respond`, { accept, proposed_at: proposedAt }, { fallbackMessage: 'ตอบไม่สำเร็จ ลองใหม่นะ' });
 
 /** GET /bookings?status=&page= */
 export const getMyBookings = async (
   params: { status?: string; page?: number } = {}
 ): Promise<ApiResult<Paginated<ServiceBooking>>> => {
   const res = await apiGet<any>('/bookings', params, { fallbackMessage: 'โหลดรายการจองไม่สำเร็จ' });
-  return res.success ? { ...res, data: toPaginated<ServiceBooking>(res.data) } : res;
+  if (!res.success) return res;
+  const page = toPaginated<ServiceBooking>(res.data);
+  return { ...res, data: { ...page, data: page.data.map(withJob) } };
 };
 
 /** GET /bookings/{id} */
-export const getBooking = (bookingId: number): Promise<ApiResult<ServiceBooking>> =>
-  apiGet<ServiceBooking>(`/bookings/${bookingId}`, undefined, { fallbackMessage: 'โหลดรายละเอียดการจองไม่สำเร็จ' });
+export const getBooking = async (bookingId: number): Promise<ApiResult<ServiceBooking>> => {
+  const res = await apiGet<any>(`/bookings/${bookingId}`, undefined, { fallbackMessage: 'โหลดรายละเอียดการจองไม่สำเร็จ' });
+  return res.success ? { ...res, data: res.data ? withJob(res.data) : res.data } : res;
+};
 
 /** GET /bookings/{id}/live-tracking → ตำแหน่งที่ให้บริการ + ช่าง */
 export const getBookingLiveTracking = async (bookingId: number): Promise<ApiResult<LiveTracking>> => {

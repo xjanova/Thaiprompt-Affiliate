@@ -11,7 +11,7 @@ import { AppState, Pressable, StyleSheet, View } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
 import { Text } from '@/components/ui/Text';
 import { Icon, tapHaptic } from '@/components/ui';
-import { getOrderChatBadge, type OrderChatBadge, type OrderChatType } from '@/services/api/orderChatApi';
+import { getOrderChatBadge, orderChatNoun, type OrderChatBadge, type OrderChatType } from '@/services/api/orderChatApi';
 import { radii, spacing, typography, useTheme, withAlpha } from '@/theme';
 
 const POLL_MS = 20_000;
@@ -89,8 +89,8 @@ export const OrderChatButton: React.FC<Props> = ({ type, orderId }) => {
           {incoming
             ? `${incoming.peer.name} กำลังโทรหาคุณ แตะเพื่อรับสาย`
             : badge.writable
-              ? 'คุยกับทุกฝ่ายในออเดอร์นี้ ส่งรูป ข้อความเสียง หรือโทรผ่านเน็ต ไม่เสียค่าโทร'
-              : 'ออเดอร์นี้จบแล้ว เปิดดูข้อความเก่าได้'}
+              ? (type === 'service' ? 'คุยรายละเอียด ราคา และเวลานัด ส่งรูปหรือโทรผ่านเน็ต ไม่เสียค่าโทร' : 'คุยกับทุกฝ่ายในออเดอร์นี้ ส่งรูป ข้อความเสียง หรือโทรผ่านเน็ต ไม่เสียค่าโทร')
+              : `${orderChatNoun(type)}นี้จบแล้ว เปิดดูข้อความเก่าได้`}
         </Text>
       </View>
       {badge.unread > 0 && !incoming ? (

@@ -53,6 +53,7 @@ import {
   getOrderChatRoom,
   hangupOrderCall,
   isOrderChatType,
+  orderChatNoun,
   markOrderChatRead,
   pollOrderChat,
   reportOrderChatMessage,
@@ -239,7 +240,7 @@ export default function OrderChatScreen() {
     setLoading(false);
     if (!res.success) {
       setLoadError(
-        res.status === 404 ? 'ไม่พบห้องแชทของออเดอร์นี้ หรือคุณไม่ได้อยู่ในออเดอร์นี้แล้ว' : res.message
+        res.status === 404 ? `ไม่พบห้องแชทของ${orderChatNoun(chatType)}นี้ หรือคุณไม่ได้อยู่ใน${orderChatNoun(chatType)}นี้แล้ว` : res.message
       );
       return;
     }
@@ -881,7 +882,7 @@ export default function OrderChatScreen() {
 
   if (!chatType || !orderId) {
     return (
-      <Screen title="แชทออเดอร์">
+      <Screen title={`แชท${orderChatNoun(chatType)}`}>
         <EmptyState icon="chat-circle-dots" title="ไม่พบห้องแชท" message="ลิงก์ไม่ถูกต้อง กลับไปเปิดจากหน้าออเดอร์อีกครั้งนะ" />
       </Screen>
     );
@@ -901,7 +902,7 @@ export default function OrderChatScreen() {
               : '';
 
   return (
-    <Screen title={room ? `แชทออเดอร์ ${room.order.number}` : 'แชทออเดอร์'} subtitle={subtitle} scroll={false}>
+    <Screen title={room ? `แชท${orderChatNoun(chatType)} ${room.order.number}` : `แชท${orderChatNoun(chatType)}`} subtitle={subtitle} scroll={false}>
       {engineAllowed && <OrderChatEngine ref={engineRef} onEvent={onEngineEvent} onUnavailable={onEngineUnavailable} />}
 
       {loading ? (
@@ -964,7 +965,7 @@ export default function OrderChatScreen() {
 
           {room && !room.writable ? (
             <View style={[styles.closedBar, { backgroundColor: colors.inset, paddingBottom: insets.bottom + spacing.sm }]}>
-              <Text style={[typography.bodySm, { color: colors.textMuted, textAlign: 'center' }]}>ออเดอร์นี้จบแล้ว ห้องแชทเป็นแบบอ่านอย่างเดียว</Text>
+              <Text style={[typography.bodySm, { color: colors.textMuted, textAlign: 'center' }]}>{orderChatNoun(chatType)}นี้จบแล้ว ห้องแชทเป็นแบบอ่านอย่างเดียว</Text>
             </View>
           ) : (
             <View style={[styles.composer, { backgroundColor: colors.surface, borderTopColor: colors.divider, paddingBottom: insets.bottom + spacing.sm }]}>
@@ -1037,7 +1038,7 @@ export default function OrderChatScreen() {
       <Modal visible={callState.phase !== 'idle'} transparent animationType="fade" onRequestClose={() => (callState.phase === 'incoming' ? declineCall() : undefined)}>
         <View style={[styles.callScreen, { backgroundColor: colors.navyDeep, paddingTop: insets.top + spacing.xxxl, paddingBottom: insets.bottom + spacing.xxxl }]}>
           <Text style={[typography.caption, { color: colors.onHeaderMuted }]}>
-            โทรผ่านระบบ (ไม่เสียค่าโทร) · ออเดอร์ {callState.call?.order.number ?? room?.order.number ?? ''}
+            โทรผ่านระบบ (ไม่เสียค่าโทร) · {orderChatNoun(callState.call?.order.type ?? chatType)} {callState.call?.order.number ?? room?.order.number ?? ''}
           </Text>
           <View style={[styles.callAvatar, { backgroundColor: withAlpha(palette.white, 0.12) }]}>
             <Icon name="phone" size={48} color={colors.goldLight} weight="fill" />

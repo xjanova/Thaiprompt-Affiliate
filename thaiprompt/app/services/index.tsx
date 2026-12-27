@@ -1,5 +1,5 @@
 /**
- * เรียกช่าง/บริการ — หน้ารวมหมวด + ค้นหา
+ * เรียกช่าง/บริการ — หน้ารวมอาชีพ (แบ่งกลุ่มตาม server) + ค้นหาด้วยชื่ออาชีพหรืออาการ
  *
  * - GET /service-categories (pull-to-refresh ไม่โชว์สปินเนอร์เต็มจอ)
  * - ค้นหา: กรองชื่อหมวดทันที + โหลดบริการของทุกหมวดครั้งเดียวเมื่อเริ่มค้น แล้วกรองชื่อบริการ
@@ -21,6 +21,7 @@ import {
   type ServiceItem,
 } from '@/services/api/serviceBookingApi';
 import { formatDurationMinutes, toNum } from '@/utils/serviceBooking';
+import { groupCategories } from '@/utils/serviceTrades';
 
 export default function ServicesHomeScreen() {
   const { colors, gradients } = useTheme();
@@ -104,7 +105,7 @@ export default function ServicesHomeScreen() {
   const filteredCategories = useMemo(
     () =>
       q
-        ? categories.filter((c) => `${c.name} ${c.description || ''}`.toLowerCase().includes(q))
+        ? categories.filter((c) => `${c.name} ${c.description || ''} ${c.keywords || ''}`.toLowerCase().includes(q))
         : categories,
     [categories, q]
   );
@@ -126,7 +127,7 @@ export default function ServicesHomeScreen() {
         <EmptyState
           icon="gear-six"
           title="เข้าสู่ระบบก่อนนะ"
-          message="เข้าสู่ระบบเพื่อจองช่างมืออาชีพถึงบ้าน"
+          message="เข้าสู่ระบบเพื่อเรียกช่างและบริการ"
           actionLabel="เข้าสู่ระบบ"
           onAction={() => router.push('/login' as never)}
         />
@@ -140,9 +141,9 @@ export default function ServicesHomeScreen() {
       <Card3D padding={0} radius={radii.xl} shadow="md" style={styles.block}>
         <LinearGradient colors={gradients.hero} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.banner}>
           <View style={styles.flex}>
-            <Text style={[typography.serif, { color: colors.onHeader }]}>ช่างมืออาชีพถึงบ้าน</Text>
+            <Text style={[typography.serif, { color: colors.onHeader }]}>เรียกคนช่วยได้ทุกเรื่อง</Text>
             <Text style={[typography.bodySm, { color: colors.onHeaderMuted }]}>
-              ช่างแอร์ ช่างไฟ ประปา แม่บ้าน หมอนวด เลือกวันเวลาได้เอง จ่ายผ่านแอป ไม่มีผู้รับงานคืนเงินอัตโนมัติ
+              รถเสีย ช่างซ่อม แม่บ้าน หมอนวด ครูสอนพิเศษ จ่ายแค่ค่าธรรมเนียมต่อบิล ค่างานโทรคุยกันเองในแอป
             </Text>
           </View>
           <View style={[styles.bannerIcon, { backgroundColor: colors.headerGlass, borderColor: colors.headerGlassBorder }]}>
@@ -157,7 +158,7 @@ export default function ServicesHomeScreen() {
         <TextInput
           value={query}
           onChangeText={setQuery}
-          placeholder="ค้นหาบริการ เช่น ล้างแอร์ ซ่อมไฟ"
+          placeholder="พิมพ์อาการหรือบริการ เช่น ยางแตก ล้างแอร์"
           placeholderTextColor={colors.textFaint}
           returnKeyType="search"
           accessibilityLabel="ค้นหาบริการ"
@@ -171,13 +172,11 @@ export default function ServicesHomeScreen() {
       </View>
 
       {/* ---------- ผลค้นหาบริการ ---------- */}
-      {q.length >= 2 && (
+      {q.length >= 2 && (servicesLoading || matchedServices.length > 0) && (
         <View style={styles.block}>
           <SectionHeader title="บริการที่ตรงกับคำค้น" />
           {servicesLoading && !allServices ? (
             <Text style={[typography.bodySm, { color: colors.textMuted }]}>กำลังค้นหา...</Text>
-          ) : matchedServices.length === 0 ? (
-            <Text style={[typography.bodySm, { color: colors.textMuted }]}>ไม่พบบริการที่ตรงกับ “{query.trim()}”</Text>
           ) : (
             <Card3D padding={0}>
               {matchedServices.map((s, i) => (
@@ -210,7 +209,7 @@ export default function ServicesHomeScreen() {
       )}
 
       {/* ---------- หมวด ---------- */}
-      <SectionHeader title="เลือกประเภทบริการ" />
+      {q.length > 0 && <SectionHeader title="อาชีพที่ตรงกับคำค้น" />}
       {loading && categories.length === 0 ? (
         <EmptyState compact icon="gear-six" title="กำลังโหลด..." message="รอสักครู่นะ" />
       ) : error && categories.length === 0 ? (
@@ -219,27 +218,30 @@ export default function ServicesHomeScreen() {
         <EmptyState
           compact
           icon="magnifying-glass"
-          title={q ? 'ไม่พบหมวดที่ค้นหา' : 'ยังไม่มีบริการเปิดให้จอง'}
-          message={q ? 'ลองคำค้นอื่นดูนะ' : 'เร็วๆ นี้จะมีช่างมาให้บริการในพื้นที่ของคุณ'}
+          title={q ? 'ไม่พบหมวดที่ค้นหา' : 'ยังไม่มีบริการเปิดให้เรียก'}
+          message={q ? 'ลองคำอื่น เช่น ชื่ออาชีพหรืออาการ' : 'ลองใหม่อีกครั้งภายหลังนะ'}
           actionLabel={q ? 'ล้างคำค้นหา' : undefined}
           onAction={q ? () => setQuery('') : undefined}
         />
       ) : (
-        <View style={styles.grid}>
-          {filteredCategories.map((c) => (
-            <CategoryCard
-              key={c.id}
-              name={c.name}
-              description={c.description}
-              icon={c.icon}
-              color={c.color}
-              image={c.image}
-              count={c.active_services_count ?? null}
-              onPress={() => router.push(`/services/category/${c.id}?name=${encodeURIComponent(c.name)}` as never)}
-              style={styles.gridItem}
-            />
-          ))}
-        </View>
+        groupCategories(filteredCategories).map((g) => (
+          <View key={g.title || 'all'} style={styles.block}>
+            {!!g.title && q.length === 0 && <SectionHeader title={g.title} />}
+            <View style={styles.grid}>
+              {g.items.map((c) => (
+                <CategoryCard
+                  key={c.id}
+                  name={c.name}
+                  description={c.description}
+                  color={c.color}
+                  image={c.image}
+                  onPress={() => router.push(`/services/category/${c.id}?name=${encodeURIComponent(c.name)}` as never)}
+                  style={styles.gridItem}
+                />
+              ))}
+            </View>
+          </View>
+        ))
       )}
     </Screen>
   );

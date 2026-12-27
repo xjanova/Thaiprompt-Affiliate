@@ -477,7 +477,7 @@ export const routeForNotification = (data: PushData | null | undefined): string 
     case 'order_call_missed':
     case 'order_call': {
       // แชท/โทรระหว่างออเดอร์ (OrderChatNotifier) — ห้องเดียวสำหรับทุกบทบาท server ตัดสินสิทธิ์เอง
-      const chatType = data.order_type === 'shop' || data.order_type === 'fresh-market' ? data.order_type : null;
+      const chatType = data.order_type === 'shop' || data.order_type === 'fresh-market' || data.order_type === 'service' ? data.order_type : null;
       const callId = toId(data.call_id);
       if (chatType && orderId) {
         path = `/order-chat/${chatType}/${orderId}`;
