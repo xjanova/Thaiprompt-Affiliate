@@ -9,6 +9,7 @@ use App\Models\VideoChannel;
 use App\Models\VideoCoin;
 use App\Models\VideoContent;
 use App\Models\VideoLevel;
+use App\Services\Classroom\CourseHonours;
 use App\Support\BoardVisibility;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -187,7 +188,9 @@ class VideoRewardController extends Controller
                 break;
         }
 
-        $leaderboard = $query->limit(100)->get()->map(fn (UserVideoLevel $row) => array_merge(
+        $rows = $query->limit(100)->get();
+        CourseHonours::prime($rows->pluck('user_id'));
+        $leaderboard = $rows->map(fn (UserVideoLevel $row) => array_merge(
             $row->toArray(),
             ['user' => BoardVisibility::publicProfile($row->user)]
         ));

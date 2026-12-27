@@ -181,11 +181,12 @@
                         </tr>
                     </thead>
                     <tbody>
+                        @php \App\Services\Classroom\CourseHonours::prime($topRiders->pluck('user_id')); @endphp
                         @foreach ($topRiders as $index => $rider)
                             <tr>
                                 <td data-label="อันดับ">@if($index < 3)<i class="fas fa-medal text-tr-gold-ink" aria-hidden="true"></i> @endif#{{ $index + 1 }}</td>
                                 <td data-label="ไรเดอร์">
-                                    <a href="{{ route('admin.riders.show', $rider) }}" class="tr-link">{{ $rider->full_name }}</a>
+                                    <a href="{{ route('admin.riders.show', $rider) }}" class="tr-link">{{ $rider->full_name }}</a> <x-course-honours :user="$rider->user_id" :size="20" />
                                     <div class="text-xs text-tr-muted">{{ $rider->phone }}</div>
                                 </td>
                                 <td data-label="งานสำเร็จช่วงนี้" class="num"><b>{{ number_format($rider->completed_jobs_count) }}</b> งาน</td>

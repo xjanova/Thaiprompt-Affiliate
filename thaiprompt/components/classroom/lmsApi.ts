@@ -269,11 +269,20 @@ export interface LmsCatalog {
   courses: LmsCourseSummary[];
 }
 
+/** ถ้วยเกียรติยศของสายที่เรียนผ่าน (server: CourseHonours) */
+export interface LmsHonour {
+  field: string;
+  label: string;
+  count: number;
+  image: string;
+}
+
 export interface LmsLeaderRow {
   rank: number;
   name: string;
   xp: number;
   is_me: boolean;
+  honours: LmsHonour[];
 }
 
 export interface LmsAchievements {
@@ -691,6 +700,9 @@ export const normalizeAchievements = (raw: any): LmsAchievements => ({
       name: str(r?.name) ?? 'สมาชิก',
       xp: nonNeg(r?.xp),
       is_me: isTruthyFlag(r?.is_me),
+      honours: (Array.isArray(r?.honours) ? r.honours : [])
+        .map((h: any) => ({ field: str(h?.field) ?? '', label: str(h?.label) ?? '', count: nonNeg(h?.count), image: str(h?.image) ?? '' }))
+        .filter((h: LmsHonour) => h.image !== ''),
     }))
     .sort((a: LmsLeaderRow, b: LmsLeaderRow) => a.rank - b.rank),
 });

@@ -13,6 +13,7 @@
 
 @php
     $meId = (int) auth()->id();
+    \App\Services\Classroom\CourseHonours::prime(array_column($rows, 'user_id'));
     $podium = array_slice($rows, 0, 3);
     $rest = array_slice($rows, 3);
     $url = fn ($p) => route('user.hall-of-fame.show', ['board' => $board] + $p->query());
@@ -87,6 +88,7 @@
                 <li class="hof-pod hof-pod--{{ $row['position'] }} {{ $row['user_id'] === $meId ? 'is-me' : '' }}">
                     @include('user.hall-of-fame._avatar', ['row' => $row, 'frame' => $row['position']])
                     <b class="hof-pod__name">{{ $row['name'] }}</b>
+                    <x-course-honours :user="$row['user_id']" :size="$row['position'] === 1 ? 34 : 28" class="hof-cups" />
                     @if($row['sub'])<span class="hof-pod__sub">{{ $row['sub'] }}</span>@endif
                     <span class="hof-pod__base">
                         <span class="hof-pod__no nvm-num">{{ $row['position'] }}</span>
@@ -107,6 +109,7 @@
                         <i class="hof-no nvm-num">{{ $row['position'] }}</i>
                         @include('user.hall-of-fame._avatar', ['row' => $row, 'frame' => null])
                         <span class="hof-list__who"><b>{{ $row['name'] }}</b>@if($row['sub'])<small>{{ $row['sub'] }}</small>@endif</span>
+                        <x-course-honours :user="$row['user_id']" :size="26" class="hof-cups" />
                         @if($row['user_id'] === $meId)<span class="nvm-chip nvm-chip--gold">คุณ</span>@endif
                         <span class="hof-list__score"><b class="nvm-num">{{ $row['score'] }}</b> {{ $info['unit'] }}</span>
                     </li>
@@ -126,6 +129,7 @@
     <div>
         <h2>นับอันดับอย่างไร</h2>
         <p>{{ $info['rule'] }} อันดับอัปเดตทุก 10 นาที</p>
+        <p>ถ้วยข้างชื่อคือคอร์สที่เจ้าของชื่อเรียนและสอบผ่านใน<a href="{{ route('user.classroom.achievements') }}">ห้องเรียน</a> เลขที่มุมถ้วยคือจำนวนคอร์ส</p>
     </div>
     @if($info['cta'] && \Illuminate\Support\Facades\Route::has($info['cta'][1]))
         <a class="nvm-btn nvm-btn--gold" href="{{ route($info['cta'][1]) }}">{{ $info['cta'][0] }}</a>

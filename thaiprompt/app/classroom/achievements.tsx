@@ -7,7 +7,7 @@
  */
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Image, StyleSheet, View } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
 import { Text } from '@/components/ui/Text';
 import { Card3D, EmptyState, Pill, Screen, SectionHeader } from '@/components/ui';
@@ -167,7 +167,7 @@ export default function ClassroomAchievementsScreen() {
               <View
                 key={`${row.rank}-${i}`}
                 accessible
-                accessibilityLabel={`อันดับ ${row.rank} ${row.is_me ? 'คุณ' : row.name} ${formatXp(row.xp)}`}
+                accessibilityLabel={`อันดับ ${row.rank} ${row.is_me ? 'คุณ' : row.name} ${row.honours.map((h) => h.label).join(' ')} ${formatXp(row.xp)}`}
                 style={[
                   styles.boardRow,
                   i < leaderboard.length - 1 && { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.divider },
@@ -185,6 +185,9 @@ export default function ClassroomAchievementsScreen() {
                 <Text numberOfLines={1} style={[typography.bodyStrong, styles.flex, { color: colors.textStrong }]}>
                   {row.name}
                 </Text>
+                {row.honours.map((h) => (
+                  <Image key={h.field} source={{ uri: h.image }} style={styles.cup} accessibilityLabel={`${h.label} ${h.count} คอร์ส`} />
+                ))}
                 {row.is_me && <Pill label="คุณ" tone="gold" />}
                 <Text style={[typography.bodySm, styles.xp, { color: row.is_me ? colors.goldDeep : colors.textMuted }]}>{formatXp(row.xp)}</Text>
               </View>
@@ -244,6 +247,7 @@ const styles = StyleSheet.create({
   board: {
     overflow: 'hidden',
   },
+  cup: { width: 24, height: 24, marginLeft: 2 },
   boardRow: {
     flexDirection: 'row',
     alignItems: 'center',

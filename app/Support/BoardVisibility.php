@@ -6,6 +6,7 @@ use App\Models\MlmMember;
 use App\Models\ServiceProvider;
 use App\Models\Setting;
 use App\Models\User;
+use App\Services\Classroom\CourseHonours;
 use App\Services\GpSplitService;
 
 /**
@@ -54,7 +55,7 @@ final class BoardVisibility
     /**
      * ข้อมูลสมาชิกเท่าที่บอร์ดส่งให้คนอื่นเห็นได้ — ห้ามส่งโมเดล User ทั้งก้อน (มีอีเมล เบอร์ ที่อยู่ ติดไปด้วย)
      *
-     * @return array{id: int, name: string, avatar: ?string, profile_picture_url: string}|null
+     * @return array{id: int, name: string, avatar: ?string, profile_picture_url: string, course_honours: array<int, array<string, mixed>>}|null
      */
     public static function publicProfile(?User $user): ?array
     {
@@ -63,6 +64,8 @@ final class BoardVisibility
             'name' => (string) $user->name,
             'avatar' => $user->avatar,
             'profile_picture_url' => $user->profile_picture_url,
+            // 🏆 ถ้วยคอร์สที่เรียนผ่าน (รายการหลายคนให้เรียก CourseHonours::prime ก่อน)
+            'course_honours' => CourseHonours::for((int) $user->id),
         ];
     }
 

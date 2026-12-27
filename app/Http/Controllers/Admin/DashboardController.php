@@ -76,6 +76,7 @@ class DashboardController extends Controller
             ->orderBy('total_pv', 'desc') // เรียงตาม PV แทน earnings
             ->limit(5)
             ->get();
+        \App\Services\Classroom\CourseHonours::prime($topAffiliates->pluck('user_id'));
 
         // Growth statistics
         // ช่วงเดือนนี้/เดือนก่อนแบบระบุปีด้วย (whereMonth อย่างเดียวจะรวมเดือนเดียวกันของทุกปี)

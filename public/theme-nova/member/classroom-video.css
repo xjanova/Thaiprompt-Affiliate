@@ -80,6 +80,23 @@
 .nvm-cv-clock.is-low { color: var(--nvm-bad); background: var(--nvm-bad-bg); }
 .nvm-cv-clock .nvm-ico { width: 16px; height: 16px; }
 
+/* 🏆 ตู้ถ้วยเกียรติยศ (CourseHonours::cabinet) */
+.nvm-cv-cups { display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 12px; align-items: start; }
+.nvm-cv-cup { border-radius: 20px; color: var(--nv-on-night); background: radial-gradient(70% 50% at 50% 30%, rgba(245, 210, 127, .16), transparent), linear-gradient(180deg, var(--nv-navy-700), var(--nv-navy-950)); box-shadow: inset 0 0 0 1px rgba(245, 210, 127, .22); }
+.nvm-cv-cup.is-won { box-shadow: inset 0 0 0 1.5px var(--nv-gold-500), 0 8px 24px -12px rgba(217, 164, 65, .7); }
+.nvm-cv-cup summary { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 14px 10px; text-align: center; cursor: pointer; list-style: none; }
+.nvm-cv-cup summary::-webkit-details-marker { display: none; }
+.nvm-cv-cup img { width: 104px; height: 104px; object-fit: contain; }
+.nvm-cv-cup:not(.is-won) img { filter: grayscale(1) brightness(.6); opacity: .7; }
+.nvm-cv-cup b { font-size: 14.5px; }
+.nvm-cv-cup summary span { font-size: 13px; color: var(--nv-gold-200); }
+.nvm-cv-cup[open] { grid-column: 1 / -1; }
+.nvm-cv-cup ul { list-style: none; margin: 0; padding: 0 16px 14px; }
+.nvm-cv-cup li { display: flex; align-items: center; gap: 8px; min-height: 44px; border-top: 1px solid rgba(245, 210, 127, .14); font-size: 14px; }
+.nvm-cv-cup li a { flex: 1; padding: 8px 0; color: inherit; overflow-wrap: anywhere; }
+.nvm-cv-cup li .nvm-ico { flex: none; width: 16px; height: 16px; opacity: .55; }
+.nvm-cv-cup li.is-ok .nvm-ico { color: var(--nv-gold-200); opacity: 1; }
+
 /* ผลสอบ */
 .nvm-cv-result { display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center; }
 .nvm-cv-result h2 { margin: 0; font-family: var(--nvm-font-display); font-size: clamp(21px, 4.6vw, 26px); font-weight: 700; line-height: 1.3; color: var(--nvm-ink); }

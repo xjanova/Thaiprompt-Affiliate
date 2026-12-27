@@ -55,10 +55,11 @@
                 <table class="tr-table">
                     <thead><tr><th>#</th><th>ชื่อ</th><th class="num">รายได้</th></tr></thead>
                     <tbody>
+                        @php \App\Services\Classroom\CourseHonours::prime(array_merge(array_column($report['top_earners'] ?? [], 'user_id'), array_column($report['top_recruiters'] ?? [], 'id'))); @endphp
                         @forelse(($report['top_earners'] ?? []) as $i => $earner)
                             <tr>
                                 <td data-label="#">{{ $i + 1 }}</td>
-                                <td data-label="ชื่อ">{{ data_get($earner, 'user.name') ?? '—' }}</td>
+                                <td data-label="ชื่อ">{{ data_get($earner, 'user.name') ?? '—' }} <x-course-honours :user="data_get($earner, 'user_id')" :size="20" /></td>
                                 <td data-label="รายได้" class="num">฿{{ number_format(data_get($earner, 'total_earned', 0), 2) }}</td>
                             </tr>
                         @empty
@@ -77,7 +78,7 @@
                         @forelse(($report['top_recruiters'] ?? []) as $i => $recruiter)
                             <tr>
                                 <td data-label="#">{{ $i + 1 }}</td>
-                                <td data-label="ชื่อ">{{ data_get($recruiter, 'name') ?? '—' }}</td>
+                                <td data-label="ชื่อ">{{ data_get($recruiter, 'name') ?? '—' }} <x-course-honours :user="data_get($recruiter, 'id')" :size="20" /></td>
                                 <td data-label="จำนวน" class="num">{{ number_format(data_get($recruiter, 'referrals_count', 0)) }} คน</td>
                             </tr>
                         @empty
