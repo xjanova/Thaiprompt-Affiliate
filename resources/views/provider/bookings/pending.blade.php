@@ -51,10 +51,11 @@
     {{-- Pending Bookings List --}}
     <div class="space-y-6">
         @forelse($bookings as $booking)
+        @php $job = $jobs[$booking->id] ?? null; @endphp
         <div class="backdrop-blur-xl bg-white/90 dark:bg-gray-800/90 border-2 border-yellow-400/50 dark:border-yellow-500/30 rounded-2xl shadow-xl overflow-hidden animate-pulse-subtle"
              x-data="{ expanded: false }">
             {{-- Urgent Banner --}}
-            @if($booking->provider_response_deadline && $booking->provider_response_deadline->diffInMinutes(now()) < 5)
+            @if($booking->provider_response_deadline && now()->diffInMinutes($booking->provider_response_deadline, false) < 5)
                 <div class="bg-red-500 text-white px-4 py-2 text-center font-semibold">
                     <i class="fas fa-exclamation-triangle mr-2 animate-pulse"></i>
                     ด่วน! เหลือเวลาตอบรับ {{ $booking->provider_response_deadline->diffForHumans() }}
@@ -68,14 +69,15 @@
                         <div class="flex items-start gap-4">
                             {{-- Service Icon --}}
                             <div class="flex-shrink-0 w-20 h-20 rounded-xl bg-gradient-to-br from-purple-400 to-pink-400 flex items-center justify-center text-4xl shadow-lg">
-                                {{ $booking->service->category->icon ?? '🔧' }}
+                                @php $jobIcon = ($booking->category ?: $booking->service?->category)?->icon; @endphp
+                    @if($jobIcon && str_ends_with($jobIcon, '.svg'))<img src="{{ asset($jobIcon) }}" alt="" class="w-full h-full object-cover rounded-xl">@else<i class="fas fa-wrench text-white"></i>@endif
                             </div>
 
                             {{-- Booking Details --}}
                             <div class="flex-1">
                                 <div class="flex items-center gap-3 mb-2">
                                     <h3 class="text-xl font-bold text-gray-900 dark:text-white">
-                                        {{ $booking->service->name }}
+                                        {{ $jobs[$booking->id]['headline'] ?? $booking->display_name }}
                                     </h3>
                                     <span class="px-3 py-1 bg-yellow-100 dark:bg-yellow-900/30 text-yellow-700 dark:text-yellow-300 rounded-full text-xs font-semibold">
                                         <i class="fas fa-clock mr-1"></i>รอตอบรับ
@@ -89,19 +91,11 @@
                                     </div>
                                     <div class="flex items-center gap-2">
                                         <i class="fas fa-calendar text-purple-600 dark:text-purple-400 w-4"></i>
-                                        <span class="font-semibold">{{ $booking->scheduled_at?->format('d/m/Y') }}</span>
-                                        <span class="text-purple-600 dark:text-purple-400 font-bold">{{ $booking->scheduled_at?->format('H:i') }} น.</span>
+                                        <span class="font-semibold">{{ $job ? $job['when_text'] : $booking->scheduled_at?->format('d/m/Y H:i').' น.' }}</span>
                                     </div>
-                                    <div class="flex items-center gap-2">
-                                        <i class="fas fa-user text-purple-600 dark:text-purple-400 w-4"></i>
-                                        <span>{{ $booking->user->name ?? 'N/A' }}</span>
-                                    </div>
-                                    <div class="flex items-center gap-2">
-                                        <i class="fas fa-phone text-purple-600 dark:text-purple-400 w-4"></i>
-                                        <a href="tel:{{ $booking->contact_phone ?? $booking->user->phone }}"
-                                           class="text-blue-600 dark:text-blue-400 hover:underline">
-                                            {{ $booking->contact_phone ?? $booking->user->phone ?? 'N/A' }}
-                                        </a>
+                                    <div class="flex items-center gap-2 text-xs">
+                                        <i class="fas fa-lock text-purple-600 dark:text-purple-400 w-4"></i>
+                                        <span>ชื่อและเบอร์ลูกค้าเปิดให้ดูหลังรับงาน</span>
                                     </div>
                                 </div>
 
@@ -117,54 +111,19 @@
                             </div>
                         </div>
 
-                        {{-- Location Info --}}
-                        @php
-                            $location = $booking->locations()->serviceLocation()->first();
-                        @endphp
-                        @if($location)
-                            <div class="mt-4 p-4 bg-blue-50 dark:bg-blue-900/20 rounded-xl border border-blue-200 dark:border-blue-800">
-                                <div class="flex items-start gap-3">
-                                    <i class="fas fa-map-marker-alt text-blue-600 dark:text-blue-400 text-xl mt-0.5"></i>
-                                    <div class="flex-1">
-                                        <p class="font-semibold text-blue-800 dark:text-blue-300">สถานที่ให้บริการ</p>
-                                        <p class="text-sm text-blue-700 dark:text-blue-400 mt-1">{{ $location->address }}</p>
-                                        @if($location->building_name || $location->floor_number || $location->room_number)
-                                            <p class="text-sm text-blue-600 dark:text-blue-400 mt-1">
-                                                @if($location->building_name) {{ $location->building_name }} @endif
-                                                @if($location->floor_number) ชั้น {{ $location->floor_number }} @endif
-                                                @if($location->room_number) ห้อง {{ $location->room_number }} @endif
-                                            </p>
-                                        @endif
-                                        @if($location->landmark)
-                                            <p class="text-sm text-blue-600 dark:text-blue-400 mt-1">
-                                                <i class="fas fa-info-circle mr-1"></i>{{ $location->landmark }}
-                                            </p>
-                                        @endif
-
-                                        {{-- Map Link --}}
-                                        <a href="https://www.google.com/maps/dir/?api=1&destination={{ $location->latitude }},{{ $location->longitude }}"
-                                           target="_blank"
-                                           class="inline-flex items-center gap-2 mt-2 text-sm text-blue-700 dark:text-blue-400 hover:text-blue-800 dark:hover:text-blue-300 font-semibold">
-                                            <i class="fas fa-directions"></i>
-                                            นำทาง Google Maps
-                                            <i class="fas fa-external-link-alt text-xs"></i>
-                                        </a>
-                                    </div>
-                                </div>
-                            </div>
+                        @if($job)
+                            <div class="mt-4">@include('provider.bookings._intake', ['job' => $job])</div>
                         @endif
 
-                        {{-- Customer Notes --}}
-                        @if($booking->customer_notes)
-                            <div class="mt-3 p-3 bg-gray-50 dark:bg-gray-700/50 rounded-lg border-l-4 border-purple-500">
-                                <p class="text-sm text-gray-600 dark:text-gray-400">
-                                    <i class="fas fa-comment text-purple-600 dark:text-purple-400 mr-2"></i>
-                                    <span class="font-semibold">หมายเหตุ:</span> {{ $booking->customer_notes }}
-                                </p>
-                            </div>
+                        {{-- ก่อนรับงานเห็นแค่ย่าน ที่อยู่เต็มเปิดหลังรับงาน (กติกาเดียวกับแอป) --}}
+                        @if($booking->customer_address)
+                            <p class="mt-4 text-sm text-gray-700 dark:text-gray-300">
+                                <i class="fas fa-map-marker-alt text-purple-600 mr-2"></i>{{ \App\Services\ServiceTrades\BookingIntakePresenter::roughArea((string) $booking->customer_address) ?? 'ดูที่อยู่ได้หลังรับงาน' }}
+                            </p>
                         @endif
 
                         {{-- Expandable Service Details --}}
+                        @if(! $job)
                         <div class="mt-4">
                             <button @click="expanded = !expanded"
                                     class="flex items-center gap-2 text-sm text-purple-600 dark:text-purple-400 font-semibold hover:text-purple-700 dark:hover:text-purple-300">
@@ -196,7 +155,7 @@
                                 {{-- Service Duration --}}
                                 <div class="flex items-center justify-between text-sm">
                                     <span class="text-gray-600 dark:text-gray-400">ระยะเวลาบริการ</span>
-                                    <span class="font-semibold text-gray-900 dark:text-white">{{ $booking->service_duration_minutes ?? $booking->service->duration_minutes ?? 60 }} นาที</span>
+                                    <span class="font-semibold text-gray-900 dark:text-white">{{ $booking->service_duration_minutes ?? $booking->service?->duration_minutes ?? 60 }} นาที</span>
                                 </div>
 
                                 {{-- Distance --}}
@@ -208,10 +167,20 @@
                                 @endif
                             </div>
                         </div>
+                        @endif
                     </div>
 
                     {{-- Right: Price & Actions --}}
                     <div class="lg:min-w-[280px] space-y-4">
+                        @if($job)
+                            <div class="p-4 bg-gradient-to-br from-green-50 to-emerald-50 dark:from-green-900/20 dark:to-emerald-900/20 rounded-xl border border-green-200 dark:border-green-800">
+                                <p class="font-bold text-green-700 dark:text-green-400">ค่างานตกลงกับลูกค้าเอง</p>
+                                <p class="text-sm text-green-700 dark:text-green-400 mt-1">รับงานแล้วโทรคุยในระบบได้เลย คุณได้ค่างานเต็มจำนวน ไม่หักเปอร์เซ็นต์</p>
+                                @if($job['reference_price'])
+                                    <p class="text-sm text-gray-600 dark:text-gray-400 mt-2">ราคาอ้างอิงที่ลูกค้าเห็น {{ number_format((float) $job['reference_price'], 0) }} บาท</p>
+                                @endif
+                            </div>
+                        @else
                         {{-- Price Summary --}}
                         <div class="p-4 bg-gradient-to-br from-purple-50 to-pink-50 dark:from-purple-900/20 dark:to-pink-900/20 rounded-xl border border-purple-200 dark:border-purple-800">
                             <div class="space-y-2 text-sm">
@@ -256,6 +225,8 @@
                                 หลังหักค่าธรรมเนียมแพลตฟอร์ม {{ $booking->platform_fee_percentage ?? 10 }}%
                             </p>
                         </div>
+
+                        @endif
 
                         {{-- Action Buttons --}}
                         <div class="space-y-3">

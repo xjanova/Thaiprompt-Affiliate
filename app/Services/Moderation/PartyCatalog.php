@@ -5,7 +5,7 @@ namespace App\Services\Moderation;
 /**
  * แคตตาล็อกของระบบบล็อก/รายงานข้ามฝ่าย — บทบาท หมวดรายงาน คะแนนตั้งต้น
  *
- * ฝ่าย (party) = (user_id, role) · role ∈ buyer | store | rider
+ * ฝ่าย (party) = (user_id, role) · role ∈ buyer | store | rider | provider
  * หมวดรายงานแยกตามบทบาทของ "ผู้ถูกรายงาน" (รายงานไรเดอร์เลือกได้เฉพาะหมวดของไรเดอร์)
  * points = คะแนนที่หักตั้งต้นเมื่อรายงานถูกยืนยัน (แอดมินปรับได้ตอนตัดสิน)
  */
@@ -17,12 +17,16 @@ final class PartyCatalog
 
     public const ROLE_RIDER = 'rider';
 
-    public const ROLES = [self::ROLE_BUYER, self::ROLE_STORE, self::ROLE_RIDER];
+    /** ผู้ให้บริการของงานเรียกบริการ (ช่าง หมอนวด ครู ฯลฯ) */
+    public const ROLE_PROVIDER = 'provider';
+
+    public const ROLES = [self::ROLE_BUYER, self::ROLE_STORE, self::ROLE_RIDER, self::ROLE_PROVIDER];
 
     public const ROLE_LABELS = [
         self::ROLE_BUYER => 'ผู้ซื้อ',
         self::ROLE_STORE => 'ร้านค้า',
         self::ROLE_RIDER => 'ไรเดอร์',
+        self::ROLE_PROVIDER => 'ผู้ให้บริการ',
     ];
 
     /** ชื่อย่อของธุรกรรมที่ใช้ใน API/ฟอร์ม → คลาสโมเดล */
@@ -30,6 +34,7 @@ final class PartyCatalog
         'shop' => \App\Models\Order::class,
         'fresh-market' => \App\Models\FreshMarketOrder::class,
         'rider-job' => \App\Models\RiderJob::class,
+        'service' => \App\Models\ServiceBooking::class,
     ];
 
     /** หมวดรายงานต่อบทบาทของผู้ถูกรายงาน: key => [label, points] */
@@ -50,6 +55,15 @@ final class PartyCatalog
             'wrong_items' => ['ของไม่ครบ/ผิดรายการ', 10],
             'bad_quality' => ['ของไม่สด/คุณภาพแย่', 10],
             'extra_money' => ['เก็บเงินเพิ่ม/เกินราคา', 20],
+            'other' => ['อื่นๆ', 5],
+        ],
+        self::ROLE_PROVIDER => [
+            'late_no_show' => ['มาช้า/ไม่มาตามนัด', 10],
+            'rude' => ['พูดจาไม่สุภาพ', 10],
+            'bad_work' => ['งานไม่เรียบร้อย/ไม่ตรงที่ตกลง', 15],
+            'extra_money' => ['เก็บเงินเกินที่ตกลง', 20],
+            'damaged' => ['ทำของเสียหาย', 15],
+            'harassment' => ['คุกคาม/ไม่ปลอดภัย', 25],
             'other' => ['อื่นๆ', 5],
         ],
         self::ROLE_BUYER => [

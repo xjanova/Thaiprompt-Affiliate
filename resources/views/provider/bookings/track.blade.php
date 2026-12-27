@@ -71,7 +71,7 @@
                             Live Tracking
                         </h1>
                         <p class="text-xs text-gray-600 dark:text-gray-400">
-                            #{{ $booking->booking_number }} - {{ $booking->service->name }}
+                            #{{ $booking->booking_number }} - {{ $booking->display_name }}
                         </p>
                     </div>
                 </div>
@@ -204,15 +204,15 @@
                     </div>
                     <div class="flex-1">
                         <h3 class="font-bold text-gray-900 dark:text-white">
-                            {{ $booking->user->name }}
+                            {{ $booking->user?->name }}
                         </h3>
                         <p class="text-sm text-gray-600 dark:text-gray-400">ลูกค้า</p>
                     </div>
 
                     {{-- Contact Actions --}}
                     <div class="flex gap-2">
-                        @if($booking->contact_phone ?? $booking->user->phone)
-                            <a href="tel:{{ $booking->contact_phone ?? $booking->user->phone }}"
+                        @if($booking->contact_phone ?? $booking->user?->phone)
+                            <a href="tel:{{ $booking->contact_phone ?? $booking->user?->phone }}"
                                class="p-3 bg-green-100 dark:bg-green-900/30 text-green-600 dark:text-green-400 rounded-full hover:bg-green-200 dark:hover:bg-green-900/50 transition-colors">
                                 <i class="fas fa-phone"></i>
                             </a>
@@ -238,7 +238,7 @@
                             <div class="flex items-center justify-between">
                                 <span class="text-gray-600 dark:text-gray-400">บริการ</span>
                                 <span class="font-medium text-gray-900 dark:text-white">
-                                    {{ $booking->service->name }}
+                                    {{ $booking->display_name }}
                                 </span>
                             </div>
                             <div class="flex items-center justify-between">
@@ -248,9 +248,9 @@
                                 </span>
                             </div>
                             <div class="flex items-center justify-between">
-                                <span class="text-gray-600 dark:text-gray-400">รายได้ของคุณ</span>
+                                <span class="text-gray-600 dark:text-gray-400">{{ $booking->isCallFee() ? 'ค่างานที่ตกลง' : 'รายได้ของคุณ' }}</span>
                                 <span class="font-bold text-green-600 dark:text-green-400">
-                                    ฿{{ number_format($booking->provider_earnings ?? 0, 2) }}
+                                    {{ $booking->isCallFee() ? ($booking->agreed_price !== null ? '฿'.number_format((float) $booking->agreed_price, 2) : 'ตกลงกับลูกค้า') : '฿'.number_format((float) ($booking->provider_earnings ?? 0), 2) }}
                                 </span>
                             </div>
                         </div>
@@ -829,7 +829,8 @@ function providerLiveTracker() {
         },
 
         openChat() {
-            alert('ฟีเจอร์แชทกำลังพัฒนา');
+            // ห้องแชตและโทรในระบบอยู่หน้ารายละเอียดงาน
+            window.location.href = @js(route('provider.bookings.show', $booking).'?chat=1');
         },
 
         getMapStyles() {

@@ -104,24 +104,24 @@
                     <div class="nvm-os-order__head" data-tour="service.bookings.card">
                         <div>
                             <div class="nvm-os-order__no">
-                                <a href="{{ route('user.bookings.show', $booking) }}">{{ $booking->service?->name ?? 'บริการ' }}</a>
+                                <a href="{{ route('user.bookings.show', $booking) }}">{{ $booking->display_name }}</a>
                                 <span class="nvm-chip {{ $tn ? 'nvm-chip--'.$tn : '' }}">{{ $booking->status_text }}</span>
                             </div>
-                            <div class="nvm-os-order__meta nvm-num">#{{ $booking->booking_number }}@if($booking->service?->category) · {{ $booking->service->category->name }}@endif</div>
+                            <div class="nvm-os-order__meta nvm-num">#{{ $booking->booking_number }}@if($booking->category ?: $booking->service?->category) · {{ ($booking->category ?: $booking->service->category)->name }}@endif</div>
                         </div>
                         <div class="nvm-os-order__amt">
-                            <small>ราคารวม</small>
+                            <small>{{ $booking->isCallFee() ? 'ค่าธรรมเนียม' : 'ราคารวม' }}</small>
                             {{-- 🐛 เดิมอ่าน total_price (ไม่มีคอลัมน์นี้) ยอดเลยขึ้น ฿0.00 ทุกรายการ --}}
                             <b class="nvm-num">฿{{ number_format((float) $booking->total_amount, 2) }}</b>
                         </div>
                     </div>
 
                     <ul class="nvm-os-lines">
-                        <li><svg class="nvm-ico"><use href="#nvm-i-clock"/></svg><span class="nvm-num">นัดหมาย {{ $bkFmt($booking->scheduled_at) }}</span></li>
+                        <li><svg class="nvm-ico"><use href="#nvm-i-clock"/></svg><span class="nvm-num">{{ $booking->isCallFee() ? $booking->scheduled_at_formatted : 'นัดหมาย '.$bkFmt($booking->scheduled_at) }}</span></li>
                         @if($booking->provider)
                             <li><svg class="nvm-ico"><use href="#nvm-i-user"/></svg><span>{{ $booking->provider->display_name ?: $booking->provider->name }}</span></li>
                         @elseif(! in_array($booking->status, ['cancelled', 'completed', 'provider_rejected'], true))
-                            <li class="is-note"><svg class="nvm-ico"><use href="#nvm-i-search"/></svg><span>กำลังหาผู้ให้บริการ…</span></li>
+                            <li class="is-note"><svg class="nvm-ico"><use href="#nvm-i-search"/></svg><span>กำลังหา{{ $booking->provider_word }}</span></li>
                         @endif
                     </ul>
 
@@ -135,7 +135,7 @@
                         @endif
                         @if($booking->canCancel())
                             <button type="button" class="nvm-btn nvm-btn--line nvm-btn--sm nvm-os-btn-bad"
-                                    @click="cancel = { url: @js(route('user.bookings.cancel', $booking)), no: @js($booking->booking_number), paid: {{ $booking->payment_status === 'paid' ? 'true' : 'false' }} }; reason = ''">
+                                    @click="cancel = { url: @js(route('user.bookings.cancel', $booking)), no: @js($booking->booking_number), paid: {{ $booking->payment_status === 'paid' ? 'true' : 'false' }}, keep: {{ $booking->isCallFee() && $booking->keepsCallFeeWhenCancelledBy('customer') ? 'true' : 'false' }} }; reason = ''">
                                 <svg class="nvm-ico"><use href="#nvm-i-x"/></svg>ยกเลิก
                             </button>
                         @endif
@@ -165,7 +165,8 @@
     <div class="nvm-card nvm-modal__box">
         <h2 id="nvm-os-bk-cc-h"><svg class="nvm-ico"><use href="#nvm-i-info"/></svg>ยกเลิกการจอง?</h2>
         <p class="nvm-desc nvm-gap-t">การจอง <b class="nvm-num" x-text="cancel && ('#' + cancel.no)"></b> จะถูกยกเลิกและย้อนกลับไม่ได้</p>
-        <p class="nvm-note" x-show="cancel && cancel.paid"><svg class="nvm-ico"><use href="#nvm-i-info"/></svg>ชำระเงินแล้ว — ระบบคืนเงินเข้ากระเป๋าเงินของคุณอัตโนมัติ</p>
+        <p class="nvm-note" x-show="cancel && cancel.paid && ! cancel.keep"><svg class="nvm-ico"><use href="#nvm-i-info"/></svg>ชำระเงินแล้ว — ระบบคืนเงินเข้ากระเป๋าเงินของคุณอัตโนมัติ</p>
+        <p class="nvm-note is-bad" x-show="cancel && cancel.keep"><svg class="nvm-ico"><use href="#nvm-i-info"/></svg>มีคนรับงานแล้ว ยกเลิกตอนนี้ไม่คืนค่าธรรมเนียม</p>
         <form method="POST" :action="cancel ? cancel.url : ''" class="nvm-form" @submit="if (busy || reason.trim() === '') { $event.preventDefault(); return; } busy = true">
             @csrf
             <div class="nvm-field">

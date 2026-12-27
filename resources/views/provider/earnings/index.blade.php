@@ -123,7 +123,7 @@
                                 <td class="px-4 py-3">
                                     <span class="font-mono text-sm text-gray-900 dark:text-white">{{ $booking->booking_number }}</span>
                                 </td>
-                                <td class="px-4 py-3 text-sm text-gray-600 dark:text-gray-400">{{ $booking->service->name ?? '-' }}</td>
+                                <td class="px-4 py-3 text-sm text-gray-600 dark:text-gray-400">{{ $booking->display_name }}</td>
                                 <td class="px-4 py-3 text-sm text-gray-600 dark:text-gray-400">{{ $booking->completed_at ? $booking->completed_at->format('d/m/Y H:i') : '-' }}</td>
                                 <td class="px-4 py-3 text-sm text-right font-semibold text-green-600 dark:text-green-400">฿{{ number_format($booking->provider_earnings ?? 0, 2) }}</td>
                             </tr>

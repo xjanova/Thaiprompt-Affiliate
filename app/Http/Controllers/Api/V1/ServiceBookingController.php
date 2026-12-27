@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Http\Controllers\Concerns\HandlesServiceCalls;
 use App\Http\Controllers\Controller;
 use App\Models\Service;
 use App\Models\ServiceBooking;
@@ -9,7 +10,10 @@ use App\Models\ServiceCategory;
 use App\Models\ServiceProvider;
 use App\Services\ServiceBookingService;
 use App\Services\ServicePricingService;
+use App\Services\ServiceTrades\BookingIntakePresenter;
+use App\Services\ServiceTrades\TradeCatalog;
 use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
 
 /**
  * ServiceBookingController - API V1 (Mobile App)
@@ -18,9 +22,13 @@ use Illuminate\Http\Request;
  */
 class ServiceBookingController extends Controller
 {
+    use HandlesServiceCalls;
+
     public function __construct(
         protected ServiceBookingService $bookingService,
-        protected ServicePricingService $pricingService
+        protected ServicePricingService $pricingService,
+        protected TradeCatalog $trades,
+        protected BookingIntakePresenter $intakePresenter
     ) {}
 
     /**
@@ -35,11 +43,37 @@ class ServiceBookingController extends Controller
         $categories = ServiceCategory::active()
             ->ordered()
             ->withCount('activeServices')
-            ->get();
+            ->get()
+            // คำเรียกผู้ให้บริการ + ปุ่มของแต่ละอาชีพ (แอปโชว์บนการ์ดหมวด)
+            ->each(function (ServiceCategory $category) {
+                $trade = $this->trades->forCategory($category);
+                $category->setAttribute('provider_word', $trade['provider']);
+                $category->setAttribute('call_label', $trade['call']);
+                $category->setAttribute('keywords', $this->trades->keywordsFor($category));
+                $category->setAttribute('group', $this->trades->groupFor($category));
+                $category->setAttribute('urgent_ready', $trade['now']);
+            });
 
         return response()->json([
             'success' => true,
             'data' => $categories,
+        ]);
+    }
+
+    /**
+     * คำถามของอาชีพ (แอปสร้างหน้าเรียกบริการจากข้อมูลนี้ — เพิ่มอาชีพใหม่ไม่ต้องออกแอปใหม่)
+     *
+     * GET /api/v1/service-categories/{category}/form
+     */
+    public function categoryForm(ServiceCategory $category)
+    {
+        abort_unless($category->is_active, 404);
+
+        return response()->json([
+            'success' => true,
+            'data' => array_merge($this->trades->publicForm($category), [
+                'category' => $category->only(['id', 'name', 'slug', 'description', 'icon', 'color']),
+            ]),
         ]);
     }
 
@@ -97,20 +131,8 @@ class ServiceBookingController extends Controller
             'selected_options' => 'nullable|array',
         ]);
 
-        $service = Service::findOrFail($validated['service_id']);
-
-        $optionsPricing = $this->pricingService->calculateOptionsPrice(
-            $service,
-            $validated['selected_options'] ?? []
-        );
-
-        $pricing = $this->pricingService->calculateTotalPrice([
-            'base_price' => $service->base_price,
-            'distance_km' => $validated['distance_km'],
-            'service_id' => $service->id,
-            'options_price' => $optionsPricing['total_price'],
-            'discount_amount' => 0,
-        ]);
+        // จ่ายผ่านระบบแค่ค่าธรรมเนียมเรียก (ค่างานตกลงกันเอง) — แอปรุ่นเก่าที่ยังถามราคาได้ยอดตรงกับที่ตัดจริง
+        $pricing = $this->pricingService->callFeePricing($this->trades->fee());
 
         return response()->json([
             'success' => true,
@@ -127,26 +149,26 @@ class ServiceBookingController extends Controller
      */
     public function createBooking(Request $request)
     {
-        $validated = $request->validate([
-            'service_id' => 'required|exists:services,id',
-            'scheduled_at' => 'required|date|after:now',
-            'customer_latitude' => 'required|numeric',
-            'customer_longitude' => 'required|numeric',
-            'customer_address' => 'required|string|max:500',
-            'building_name' => 'nullable|string|max:255',
-            'floor_number' => 'nullable|string|max:50',
-            'room_number' => 'nullable|string|max:50',
-            'landmark' => 'nullable|string|max:255',
-            'contact_name' => 'nullable|string|max:255',
-            'contact_phone' => 'nullable|string|max:20',
-            'selected_options' => 'nullable|array',
-            'customer_notes' => 'nullable|string|max:1000',
-            // 🪙 tpix = จ่ายด้วยเหรียญ TPIX → ได้ก้อน tpix (ใบเสนอยอด) การจองรอชำระจนได้เหรียญ
-            'payment_method' => 'required|string|in:wallet,promptpay,card,tpix',
-        ]);
+        $validated = $request->validate(array_merge($this->serviceCallRules(), [
+            'category_id' => 'nullable|required_without:service_id|exists:service_categories,id',
+            'service_id' => 'nullable|exists:services,id',
+        ]), $this->serviceCallMessages());
+
+        $service = ! empty($validated['service_id']) ? Service::with('category')->findOrFail($validated['service_id']) : null;
+        $category = $service?->category ?? ServiceCategory::find($validated['category_id'] ?? 0);
+        if (! $category || ! $category->is_active || ($service && ! $service->isBookable())) {
+            return response()->json(['success' => false, 'message' => 'บริการนี้ปิดรับงานชั่วคราว'], 422);
+        }
+
+        // แอปรุ่นก่อนหน้ายังไม่ส่งคำตอบตามอาชีพ → รับไว้เหมือนเดิม ไม่บังคับ (ต้องมีที่อยู่ + พิกัดเหมือนเดิม)
+        $hasIntake = $request->has('topics');
+        if (! $hasIntake && ($service === null || blank($validated['customer_address'] ?? null))) {
+            return response()->json(['success' => false, 'message' => 'กรุณาอัปเดตแอปเป็นรุ่นล่าสุดเพื่อเรียกบริการนี้'], 422);
+        }
 
         // พิกัด 0,0 = แอปยังไม่ได้ตำแหน่งจริง → ห้ามจอง (ไม่งั้นจับคู่ช่างทั่วประเทศ)
-        if ((float) $validated['customer_latitude'] == 0.0 && (float) $validated['customer_longitude'] == 0.0) {
+        if (isset($validated['customer_latitude'], $validated['customer_longitude'])
+            && (float) $validated['customer_latitude'] == 0.0 && (float) $validated['customer_longitude'] == 0.0) {
             return response()->json([
                 'success' => false,
                 'message' => 'ยังไม่ได้ตำแหน่งที่ให้บริการ กรุณาเลือกตำแหน่งบนแผนที่อีกครั้ง',
@@ -154,7 +176,6 @@ class ServiceBookingController extends Controller
         }
 
         $user = auth()->user();
-        $validated['user'] = $user;
 
         // 🛡️ กันจองซ้ำ/ตัดเงินซ้ำ: Idempotency-Key เดิม = ได้การจองเดิม (เน็ตหลุดแล้วกดใหม่)
         //    + lock ต่อผู้ใช้ กันกดรัวพร้อมกัน
@@ -169,7 +190,7 @@ class ServiceBookingController extends Controller
                     'success' => true,
                     'replayed' => true,
                     'message' => 'การจองนี้ส่งไปแล้ว',
-                    'data' => $existing->load(['service', 'provider']),
+                    'data' => $this->customerPayload($existing),
                 ], 200);
             }
         }
@@ -183,8 +204,17 @@ class ServiceBookingController extends Controller
             ], 409);
         }
 
+        $photos = [];
         try {
-            $booking = $this->bookingService->createBooking($validated);
+            $photos = $this->storeServiceCallPhotos($request);
+            $booking = $this->bookingService->createCallBooking(
+                $user,
+                $category,
+                array_merge($validated, ['answers' => $request->input('answers', []), 'photo_paths' => $photos]),
+                $service,
+                $hasIntake
+            );
+            $photos = [];
 
             if ($cacheKey) {
                 \Illuminate\Support\Facades\Cache::put($cacheKey, (int) $booking->id, now()->addHours(24));
@@ -207,14 +237,14 @@ class ServiceBookingController extends Controller
                         'success' => false,
                         'code' => $e->errorCode,
                         'message' => 'ออกยอดชำระด้วย TPIX ไม่สำเร็จ ยังไม่มีการตัดเงิน ลองใหม่หรือจ่ายด้วยกระเป๋าเงิน: '.$e->getMessage(),
-                        'data' => ['booking' => $booking->load(['service']), 'tpix' => null],
+                        'data' => ['booking' => $this->customerPayload($booking), 'tpix' => null],
                     ], 422);
                 }
 
                 return response()->json([
                     'success' => true,
                     'message' => 'สร้างการจองแล้ว โอนเหรียญ TPIX เพื่อยืนยันการจอง',
-                    'data' => array_merge($booking->load(['service'])->toArray(), [
+                    'data' => array_merge($this->customerPayload($booking), [
                         'payment_method' => 'tpix',
                         'tpix' => \App\Services\TpixPay\TpixPaymentPresenter::present($quote),
                     ]),
@@ -243,12 +273,20 @@ class ServiceBookingController extends Controller
 
             return response()->json([
                 'success' => true,
-                'message' => $assigned
-                    ? 'จองบริการสำเร็จ กำลังรอผู้ให้บริการยืนยัน'
-                    : 'จองบริการสำเร็จ กำลังหาผู้ให้บริการที่ว่างใกล้คุณ (ถ้าไม่มีผู้รับงาน ระบบคืนเงินให้อัตโนมัติ)',
-                'data' => $booking->fresh()->load(['service', 'provider']),
+                'message' => $this->serviceCallPlacedMessage($booking, $assigned),
+                'data' => $this->customerPayload($booking->fresh()),
             ], 201);
+        } catch (ValidationException $e) {
+            $this->discardServiceCallPhotos($photos);
+
+            return response()->json([
+                'success' => false,
+                'message' => collect($e->errors())->flatten()->first(),
+                'errors' => $e->errors(),
+            ], 422);
         } catch (\Exception $e) {
+            $this->discardServiceCallPhotos($photos);
+
             return response()->json([
                 'success' => false,
                 'message' => $e->getMessage(),
@@ -268,13 +306,14 @@ class ServiceBookingController extends Controller
     public function myBookings(Request $request)
     {
         $query = ServiceBooking::where('user_id', auth()->id())
-            ->with(['service', 'provider']);
+            ->with(['service.category', 'category', 'provider']);
 
         if ($request->filled('status')) {
             $query->status($request->status);
         }
 
         $bookings = $query->latest()->paginate(20);
+        $bookings->through(fn (ServiceBooking $b) => $this->customerPayload($b));
 
         return response()->json([
             'success' => true,
@@ -299,8 +338,6 @@ class ServiceBookingController extends Controller
         }
 
         $booking->load([
-            'service',
-            'provider',
             'items',
             'locations',
             'trackings' => fn ($q) => $q->latest()->limit(10),
@@ -308,8 +345,75 @@ class ServiceBookingController extends Controller
 
         return response()->json([
             'success' => true,
-            'data' => $booking,
+            'data' => $this->customerPayload($booking),
         ]);
+    }
+
+    /**
+     * ข้อมูลการเรียกบริการของลูกค้า (แถวการจอง + คำตอบตามอาชีพ/ข้อตกลง + ห้องแชต)
+     */
+    protected function customerPayload(ServiceBooking $booking): array
+    {
+        $booking->loadMissing(['service.category', 'category', 'provider']);
+
+        // เบอร์และตำแหน่งของผู้ให้บริการส่งเฉพาะช่วงที่งานยังดำเนินอยู่
+        if (! $booking->isAccepted()) {
+            $booking->provider?->makeHidden(['phone', 'current_latitude', 'current_longitude', 'last_location_update']);
+        }
+
+        return $booking->toArray() + [
+            'display_name' => $booking->display_name,
+            'status_text' => $booking->status_text,
+            'can_cancel' => $booking->canCancel(),
+            'job' => $this->intakePresenter->present($booking, BookingIntakePresenter::CUSTOMER),
+        ];
+    }
+
+    /**
+     * ลูกค้าส่งสรุปราคา/เวลาให้อีกฝ่ายยืนยัน
+     *
+     * POST /api/v1/bookings/{booking}/agreement {price?, scheduled_at?, note?}
+     */
+    public function proposeAgreement(Request $request, ServiceBooking $booking)
+    {
+        if ((int) $booking->user_id !== (int) auth()->id()) {
+            return response()->json(['success' => false, 'message' => 'ไม่มีสิทธิ์เข้าถึง'], 403);
+        }
+        $terms = $this->validateAgreement($request);
+
+        return $this->agreementResponse(
+            fn () => $this->bookingService->proposeAgreement($booking, BookingIntakePresenter::CUSTOMER, $terms),
+            'ส่งให้อีกฝ่ายยืนยันแล้ว'
+        );
+    }
+
+    /**
+     * ลูกค้าตอบข้อเสนอราคา/เวลา
+     *
+     * POST /api/v1/bookings/{booking}/agreement/respond {accept, proposed_at?}
+     */
+    public function respondAgreement(Request $request, ServiceBooking $booking)
+    {
+        if ((int) $booking->user_id !== (int) auth()->id()) {
+            return response()->json(['success' => false, 'message' => 'ไม่มีสิทธิ์เข้าถึง'], 403);
+        }
+        $validated = $request->validate(['accept' => 'required|boolean', 'proposed_at' => 'nullable|string|max:40']);
+
+        return $this->agreementResponse(
+            fn () => $this->bookingService->respondAgreement($booking, BookingIntakePresenter::CUSTOMER, (bool) $validated['accept'], $validated['proposed_at'] ?? null),
+            $validated['accept'] ? 'ตกลงแล้ว' : 'บอกอีกฝ่ายแล้วว่าขอคุยเพิ่ม'
+        );
+    }
+
+    private function agreementResponse(callable $action, string $message)
+    {
+        try {
+            $booking = $action();
+        } catch (\DomainException $e) {
+            return response()->json(['success' => false, 'message' => $e->getMessage()], 422);
+        }
+
+        return response()->json(['success' => true, 'message' => $message, 'data' => $this->customerPayload($booking)]);
     }
 
     /**
@@ -341,12 +445,12 @@ class ServiceBookingController extends Controller
                 ],
                 'provider' => $booking->provider ? [
                     'id' => $booking->provider->id,
-                    'name' => $booking->provider->name,
-                    'phone' => $booking->provider->user->phone ?? null,
+                    'name' => $booking->provider->display_name ?: $booking->provider->name,
+                    'phone' => $booking->isAccepted() ? $booking->provider->phone : null,
                     'current_location' => [
-                        'latitude' => $booking->provider->current_latitude,
-                        'longitude' => $booking->provider->current_longitude,
-                        'updated_at' => $booking->provider->last_location_update,
+                        'latitude' => $booking->isAccepted() ? $booking->provider->current_latitude : null,
+                        'longitude' => $booking->isAccepted() ? $booking->provider->current_longitude : null,
+                        'updated_at' => $booking->isAccepted() ? $booking->provider->last_location_update : null,
                     ],
                 ] : null,
                 'latest_tracking' => $latestTracking,
@@ -606,6 +710,11 @@ class ServiceBookingController extends Controller
             ], 403);
         }
 
+        // ติดตามได้เฉพาะระหว่างที่งานยังเป็นของผู้ให้บริการคนนี้และยังไม่จบ
+        if (! $booking->isAccepted()) {
+            return response()->json(['success' => false, 'message' => 'ติดตามได้หลังรับงานและก่อนงานจบเท่านั้น'], 409);
+        }
+
         // ดึงตำแหน่งลูกค้า
         $serviceLocation = $booking->locations()->where('type', 'service_location')->first();
         $customerLocation = null;
@@ -722,7 +831,7 @@ class ServiceBookingController extends Controller
     {
         // ตรวจสอบสิทธิ์ (ทั้ง User และ Provider สามารถเข้าถึงได้)
         $provider = ServiceProvider::where('user_id', auth()->id())->first();
-        $isProvider = $provider && $booking->provider_id === $provider->id;
+        $isProvider = $provider && $booking->provider_id === $provider->id && $booking->isAccepted();
         $isUser = $booking->user_id === auth()->id();
 
         if (! $isProvider && ! $isUser) {
@@ -737,7 +846,7 @@ class ServiceBookingController extends Controller
 
         // ดึงตำแหน่ง Provider
         $providerLocation = null;
-        if ($booking->provider) {
+        if ($booking->provider && $booking->isAccepted()) {
             $providerLocation = [
                 'latitude' => $booking->provider->current_latitude,
                 'longitude' => $booking->provider->current_longitude,

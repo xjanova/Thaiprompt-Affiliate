@@ -659,6 +659,12 @@ Route::middleware(['auth', 'role:seller,super_admin'])->prefix('seller')->name('
 // 💬📞 แชท + โทรในระบบระหว่างออเดอร์ (2026-12-20) — ผู้ซื้อ · ร้าน · ไรเดอร์ + หน้าแอดมิน
 require __DIR__.'/order_chat_web.php';
 
+// รูปที่ลูกค้าแนบตอนเรียกบริการ (ลิงก์ลงชื่อ อายุสั้น — แอปเปิดได้โดยไม่มี session)
+Route::get('/service-calls/{booking}/photo/{index}', \App\Http\Controllers\ServiceCallPhotoController::class)
+    ->whereNumber(['booking', 'index'])
+    ->middleware(['signed', 'throttle:120,1,service-call-photo'])
+    ->name('service-calls.photo');
+
 // POS Public Routes (ไม่ต้อง auth - สำหรับ health check และ MAUI App)
 Route::prefix('pos')->name('pos.')->group(function () {
     // Health Check API - สำหรับ MAUI App ตรวจสอบการเชื่อมต่อ

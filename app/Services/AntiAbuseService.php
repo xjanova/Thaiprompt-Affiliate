@@ -104,6 +104,20 @@ class AntiAbuseService
      */
     public function calculateCancellationFee(ServiceBooking $booking): array
     {
+        // เรียกบริการแบบค่าธรรมเนียมต่อบิล: ยังไม่มีคนรับงาน = คืนเต็ม · มีคนรับแล้ว = ไม่คืนค่าธรรมเนียม
+        if ($booking->isCallFee()) {
+            $kept = $booking->keepsCallFeeWhenCancelledBy('user');
+
+            return [
+                'fee' => $kept ? (float) $booking->total_amount : 0,
+                'percentage' => $kept ? 100 : 0,
+                'reason' => $kept
+                    ? "{$booking->provider_word}รับงานแล้ว จึงไม่คืนค่าธรรมเนียมเรียกบริการ"
+                    : 'ยังไม่มีคนรับงาน คืนค่าธรรมเนียมเต็มจำนวน',
+                'is_late' => false,
+            ];
+        }
+
         // ถ้ากำลังให้บริการอยู่ = 100%
         if (in_array($booking->status, self::IN_SERVICE_STATUSES)) {
             return [
@@ -171,6 +185,25 @@ class AntiAbuseService
         string $cancelledByType,
         string $reason
     ): array {
+        // ค่าธรรมเนียมต่อบิลมีกติกาเดียวทุกช่องทาง → ใช้เส้นยกเลิกหลัก (ไม่มีค่าปรับ ไม่หักคะแนน)
+        if ($booking->isCallFee()) {
+            $feeInfo = $this->calculateCancellationFee($booking);
+            try {
+                app(ServiceBookingService::class)->cancelBooking($booking, $reason, $cancelledByType === 'user' ? 'customer' : $cancelledByType);
+            } catch (\DomainException $e) {
+                throw $e;
+            } catch (\Exception $e) {
+                return ['success' => false, 'fee' => 0, 'message' => $e->getMessage()];
+            }
+            $kept = $booking->fresh()?->payment_status === 'paid';
+
+            return [
+                'success' => true,
+                'fee' => $kept ? $feeInfo['fee'] : 0,
+                'message' => $kept ? 'ยกเลิกแล้ว ไม่คืนค่าธรรมเนียมเพราะมีคนรับงานแล้ว' : 'ยกเลิกแล้ว คืนค่าธรรมเนียมเข้ากระเป๋าให้แล้ว',
+            ];
+        }
+
         // ตรวจสอบว่ายกเลิกได้หรือไม่
         $cancellableStatuses = array_merge(self::CANCELLABLE_STATUSES, self::IN_SERVICE_STATUSES);
         if (! in_array($booking->status, $cancellableStatuses)) {

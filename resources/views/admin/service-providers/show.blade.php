@@ -55,7 +55,7 @@
                             @foreach($provider->bookings as $booking)
                                 <tr>
                                     <td data-label="เลขที่"><a href="{{ route('admin.service-bookings.show', $booking) }}" class="tr-link tr-code">{{ $booking->booking_number }}</a></td>
-                                    <td data-label="บริการ">{{ $booking->service->name ?? '-' }}</td>
+                                    <td data-label="บริการ">{{ $booking->display_name }}</td>
                                     <td data-label="ลูกค้า">{{ $booking->user->name ?? '-' }}</td>
                                     <td data-label="วันที่">{{ $booking->created_at->format('d/m/Y') }}</td>
                                     <td data-label="สถานะ"><x-royal.status :value="$booking->status" :label="$booking->status_text" /></td>
