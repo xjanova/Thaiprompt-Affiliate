@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Str;
 
 /**
  * StoreTrophy Model
@@ -88,6 +89,20 @@ class StoreTrophy extends Model
         'platinum' => ['name' => 'Platinum', 'name_th' => 'แพลทินัม', 'color' => '#E5E4E2'],
         'diamond' => ['name' => 'Diamond', 'name_th' => 'เพชร', 'color' => '#B9F2FF'],
     ];
+
+    /**
+     * รูปโทรฟี: รูปที่แอดมินตั้งเอง → รูปชุดของระบบตามชื่ออังกฤษ (images/trophies/first-sale.webp) → null = ใช้ไอคอนแทน
+     */
+    public function getImageSrcAttribute(): ?string
+    {
+        if ($this->image_url) {
+            return str_starts_with($this->image_url, 'http') ? $this->image_url : asset($this->image_url);
+        }
+
+        $path = 'images/trophies/'.Str::slug((string) $this->name).'.webp';
+
+        return is_file(public_path($path)) ? asset($path) : null;
+    }
 
     /**
      * ร้านค้าที่ได้รับ Trophy นี้

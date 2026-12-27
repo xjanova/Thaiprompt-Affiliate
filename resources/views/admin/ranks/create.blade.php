@@ -80,7 +80,7 @@
                         </label>
                         <label class="flex flex-col gap-1.5 min-w-0">
                             <span class="tr-label">ไอคอนรูปภาพ (URL หรือ path)</span>
-                            <input type="text" name="icon" value="{{ old('icon') }}" class="tr-input" maxlength="255" placeholder="/images/ranks/bronze.svg">
+                            <input type="text" name="icon" value="{{ old('icon') }}" class="tr-input" maxlength="255" placeholder="/images/ranks/bronze.webp">
                             @error('icon')<span class="tr-error">{{ $message }}</span>@enderror
                         </label>
                     </div>
