@@ -347,7 +347,7 @@ class EveAssistantController extends Controller
         // แอดมินต้องการรายงาน/สรุปที่ยาวกว่าลูกค้า (ลูกค้า 320 / แอดมิน 1200)
         // คำถามเรื่องสายงาน/บัญชี/วิธีใช้ ต้องอธิบายหลายบรรทัด → เผื่อความยาวให้ ไม่งั้นคำตอบขาดกลางประโยค
         $needsRoom = $intent !== null && ($steps !== null || $lesson !== null || ! $intent->is(EveIntent::PRODUCT, EveIntent::CHAT));
-        $config = ['temperature' => 0.6, 'max_tokens' => max($actor->maxTokens(), $needsRoom ? self::DETAILED_MAX_TOKENS : 0)];
+        $config = ['temperature' => 0.6, 'max_tokens' => max($actor->maxTokens(), $needsRoom ? self::DETAILED_MAX_TOKENS : 0), 'short_thinking' => true];
 
         // ⚙️ provider/model/คีย์ จากหน้าตั้งค่าแอดมิน (admin/eve/settings) — default = gemini + พูลอัตโนมัติ
         //    model ที่แอดมินตั้งต้องผ่านปุ่ม "ทดสอบคุยจริง" ในหน้านั้นมาแล้ว (กฎ: ห้ามตั้ง model โดยไม่ยิงจริง)
