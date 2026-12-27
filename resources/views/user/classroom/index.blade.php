@@ -278,14 +278,45 @@
 @endif
 
 @if(! empty($guides))
-    <section aria-labelledby="nvm-cg-list-h" class="nvm-stack nvm-rv">
+    @php
+        $guideCats = array_intersect_key(\App\Services\Classroom\ClassroomGuideCatalog::CATEGORIES, array_flip(array_column($guides, 'category')));
+        // ดัชนีค้นหา: ชื่อหน้าจอทุกบทของทุกเล่ม (ค้นในเครื่อง ไม่ยิงเซิร์ฟเวอร์)
+        $guideIndex = [];
+        foreach ($guides as $g) {
+            foreach ($g['chapters'] as $c) {
+                $guideIndex[] = [$c['title'], $g['category_label'], route('user.classroom.guide', $g['slug']).'#cg-'.$c['slug']];
+            }
+        }
+    @endphp
+    <section aria-labelledby="nvm-cg-list-h" class="nvm-stack nvm-rv" x-data="{
+            cat: '', q: '', index: {{ \Illuminate\Support\Js::from($guideIndex) }},
+            hits() { const q = this.q.trim().toLowerCase(); return q === '' ? [] : this.index.filter((r) => r[0].toLowerCase().includes(q)).slice(0, 24); },
+         }">
         <div class="nvm-cr-head">
             <h2 id="nvm-cg-list-h" data-tour="learn.classroom.guides">คู่มือใช้งานจากหน้าจอจริง</h2>
-            <p>ไม่ต้องสอบ เปิดทำตามทีละขั้นได้ทุกเมื่อ</p>
+            <p>{{ count($guideIndex) }} หน้าจอ มีหมายเลขชี้ทุกปุ่ม เลือกตามงานที่คุณทำ ไม่ต้องสอบ</p>
         </div>
-        <div class="nvm-cv-grid">
+        <div class="nvm-cg-find">
+            <label class="nvm-sr" for="nvm-cg-q">ค้นหาหน้าจอที่อยากใช้เป็น</label>
+            <input id="nvm-cg-q" type="search" x-model="q" placeholder="ค้นหาหน้าจอ เช่น ถอนเงิน คูปอง ติดตามไรเดอร์" autocomplete="off">
+            <div class="nvm-cg-cats" role="group" aria-label="เลือกหมวดคู่มือ" x-show="q.trim() === ''">
+                <button type="button" :aria-pressed="(cat === '').toString()" aria-pressed="true" @click="cat = ''">ทั้งหมด</button>
+                @foreach($guideCats as $key => $label)
+                    <button type="button" :aria-pressed="(cat === '{{ $key }}').toString()" aria-pressed="false" @click="cat = '{{ $key }}'">{{ $label }}</button>
+                @endforeach
+            </div>
+        </div>
+        <ul class="nvm-cg-hits" x-show="q.trim() !== ''" x-cloak>
+            <template x-for="r in hits()" :key="r[2]">
+                <li><a :href="r[2]"><span x-text="r[0]"></span><small x-text="r[1]"></small></a></li>
+            </template>
+            <li x-show="hits().length === 0" class="nvm-cv-muted">ไม่พบหน้าจอที่ตรงกับคำนี้ ลองใช้คำสั้นลง หรือเลือกจากหมวดแทน</li>
+        </ul>
+        <div class="nvm-cv-grid" x-show="q.trim() === ''">
             @foreach($guides as $g)
-                @include('user.classroom.partials.guide-card', ['g' => $g])
+                <div x-show="cat === '' || cat === '{{ $g['category'] }}'">
+                    @include('user.classroom.partials.guide-card', ['g' => $g])
+                </div>
             @endforeach
         </div>
     </section>

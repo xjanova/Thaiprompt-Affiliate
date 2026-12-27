@@ -1,0 +1,370 @@
+{
+ "about": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/help-report/about-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "site.about#start",
+      "x": 2.82,
+      "y": 44.33,
+      "w": 94.36,
+      "h": 6.99
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/help-report/about-2.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "site.about#products",
+      "x": 2.82,
+      "y": 9.85,
+      "w": 94.36,
+      "h": 18.47
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/help-report/about-3.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "site.about#services",
+      "x": 2.82,
+      "y": 9.78,
+      "w": 94.36,
+      "h": 80.98
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/help-report/about-4.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "site.about#wallet",
+      "x": 11.79,
+      "y": 9.85,
+      "w": 79.49,
+      "h": 6.66
+     }
+    ]
+   }
+  ]
+ },
+ "contact": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/help-report/contact-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "site.contact#channels",
+      "x": 2.82,
+      "y": 27.48,
+      "w": 94.36,
+      "h": 63.27
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/help-report/contact-2.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "site.contact#company",
+      "x": 2.82,
+      "y": 9.83,
+      "w": 94.36,
+      "h": 40.7
+     },
+     {
+      "id": "site.contact#brand",
+      "x": 2.82,
+      "y": 52.19,
+      "w": 94.36,
+      "h": 35.6
+     }
+    ]
+   }
+  ]
+ },
+ "faq": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/help-report/faq-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "site.faq#list",
+      "x": 2.82,
+      "y": 30.15,
+      "w": 94.36,
+      "h": 60.61
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/help-report/faq-2.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "site.faq#contact",
+      "x": 30.46,
+      "y": 9.89,
+      "w": 39.08,
+      "h": 7.35
+     }
+    ]
+   }
+  ]
+ },
+ "privacy-policy": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/help-report/privacy-policy-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "site.privacy#toc",
+      "x": 8.21,
+      "y": 34.18,
+      "w": 88.74,
+      "h": 56.58
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/help-report/privacy-policy-2.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "site.privacy#contact",
+      "x": 8.21,
+      "y": 9.79,
+      "w": 88.74,
+      "h": 42.42
+     }
+    ]
+   }
+  ]
+ },
+ "terms-of-service": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/help-report/terms-of-service-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "site.terms#toc",
+      "x": 8.21,
+      "y": 34.18,
+      "w": 88.74,
+      "h": 56.58
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/help-report/terms-of-service-2.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "site.terms#contact",
+      "x": 8.21,
+      "y": 9.8,
+      "w": 88.74,
+      "h": 26.17
+     }
+    ]
+   }
+  ]
+ },
+ "tickets-create": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/help-report/tickets-create-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "learn.ticket-create#category",
+      "x": 6.41,
+      "y": 40.61,
+      "w": 87.18,
+      "h": 32.73
+     },
+     {
+      "id": "learn.ticket-create#subject",
+      "x": 6.41,
+      "y": 74.05,
+      "w": 87.18,
+      "h": 9.98
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/help-report/tickets-create-2.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "learn.ticket-create#detail",
+      "x": 6.41,
+      "y": 9.86,
+      "w": 87.18,
+      "h": 29.89
+     },
+     {
+      "id": "learn.ticket-create#priority",
+      "x": 6.41,
+      "y": 40.46,
+      "w": 87.18,
+      "h": 30.95
+     },
+     {
+      "id": "learn.ticket-create#submit",
+      "x": 6.41,
+      "y": 72.13,
+      "w": 87.18,
+      "h": 6.87
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/help-report/tickets-create-3.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "learn.ticket-create#tips",
+      "x": 2.31,
+      "y": 50.33,
+      "w": 95.38,
+      "h": 37.26
+     }
+    ]
+   }
+  ]
+ },
+ "tickets-index": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/help-report/tickets-index-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "learn.tickets#new",
+      "x": 6.92,
+      "y": 33.98,
+      "w": 86.15,
+      "h": 6.4
+     },
+     {
+      "id": "learn.tickets#stats",
+      "x": 2.31,
+      "y": 44.17,
+      "w": 95.38,
+      "h": 29.06
+     },
+     {
+      "id": "learn.tickets#tabs",
+      "x": 6.41,
+      "y": 83.03,
+      "w": 87.18,
+      "h": 6.4
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/help-report/tickets-index-2.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "learn.tickets#row",
+      "x": 6.41,
+      "y": 65.38,
+      "w": 87.18,
+      "h": 10.55
+     }
+    ]
+   }
+  ]
+ },
+ "tickets-show": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/help-report/tickets-show-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "learn.ticket-detail#status",
+      "x": 6.92,
+      "y": 26.36,
+      "w": 86.15,
+      "h": 8.77
+     },
+     {
+      "id": "learn.ticket-detail#note",
+      "x": 2.31,
+      "y": 38.92,
+      "w": 95.38,
+      "h": 11.37
+     },
+     {
+      "id": "learn.ticket-detail#thread",
+      "x": 6.41,
+      "y": 53.38,
+      "w": 87.18,
+      "h": 6.49
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/help-report/tickets-show-2.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "learn.ticket-detail#reply",
+      "x": 2.31,
+      "y": 10.91,
+      "w": 95.38,
+      "h": 37.06
+     },
+     {
+      "id": "learn.ticket-detail#info",
+      "x": 6.41,
+      "y": 57.77,
+      "w": 87.18,
+      "h": 21.5
+     },
+     {
+      "id": "learn.ticket-detail#close",
+      "x": 6.41,
+      "y": 79.99,
+      "w": 87.18,
+      "h": 5.45
+     }
+    ]
+   }
+  ]
+ }
+}

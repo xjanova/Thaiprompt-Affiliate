@@ -1,0 +1,176 @@
+{
+ "pos-pay": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/app-wallet/pos-pay-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "wallet.pos-pay-app#address",
+      "x": 8.33,
+      "y": 42.59,
+      "w": 83.33,
+      "h": 4.27
+     },
+     {
+      "id": "wallet.pos-pay-app#pay",
+      "x": 8.33,
+      "y": 46.62,
+      "w": 83.33,
+      "h": 4.27
+     },
+     {
+      "id": "wallet.pos-pay-app#scan",
+      "x": 8.33,
+      "y": 51.6,
+      "w": 83.33,
+      "h": 8.18
+     }
+    ]
+   }
+  ]
+ },
+ "topup": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/app-wallet/topup-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "wallet.topup-app#amount",
+      "x": 2.82,
+      "y": 34.83,
+      "w": 94.36,
+      "h": 39.22
+     },
+     {
+      "id": "wallet.topup-app#method",
+      "x": 2.82,
+      "y": 90.52,
+      "w": 94.36,
+      "h": 8.18
+     }
+    ]
+   }
+  ]
+ },
+ "wallet": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/app-wallet/wallet-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "wallet.index-app#card",
+      "x": 2.82,
+      "y": 7.94,
+      "w": 94.36,
+      "h": 26.07
+     },
+     {
+      "id": "wallet.index-app#buttons",
+      "x": 0.77,
+      "y": 35.19,
+      "w": 98.46,
+      "h": 10.9
+     },
+     {
+      "id": "wallet.index-app#month",
+      "x": 2.82,
+      "y": 56.28,
+      "w": 46.92,
+      "h": 15.52
+     },
+     {
+      "id": "wallet.index-app#recent",
+      "x": 2.82,
+      "y": 75.95,
+      "w": 94.36,
+      "h": 15.4
+     }
+    ]
+   }
+  ]
+ },
+ "wallet-history": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/app-wallet/wallet-history-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "wallet.history-app#filter",
+      "x": 2.82,
+      "y": 10.31,
+      "w": 94.36,
+      "h": 5.21
+     },
+     {
+      "id": "wallet.history-app#list",
+      "x": 2.82,
+      "y": 20.14,
+      "w": 94.36,
+      "h": 10.07
+     }
+    ]
+   }
+  ]
+ },
+ "withdraw": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/app-wallet/withdraw-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "wallet.withdraw-app#ready",
+      "x": 2.82,
+      "y": 23.34,
+      "w": 94.36,
+      "h": 26.3
+     },
+     {
+      "id": "wallet.withdraw-app#account",
+      "x": 2.82,
+      "y": 55.81,
+      "w": 94.36,
+      "h": 11.85
+     },
+     {
+      "id": "wallet.withdraw-app#amount",
+      "x": 2.82,
+      "y": 73.82,
+      "w": 94.36,
+      "h": 25.71
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/app-wallet/withdraw-2.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "wallet.withdraw-app#confirm",
+      "x": 6.92,
+      "y": 18.36,
+      "w": 86.15,
+      "h": 8.18
+     },
+     {
+      "id": "wallet.withdraw-app#net",
+      "x": 2.82,
+      "y": 29.15,
+      "w": 94.36,
+      "h": 38.74
+     }
+    ]
+   }
+  ]
+ }
+}

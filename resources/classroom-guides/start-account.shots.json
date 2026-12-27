@@ -1,0 +1,1060 @@
+{
+ "account-delete": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/start-account/account-delete-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "member.account-delete#ways",
+      "x": 2.82,
+      "y": 32.58,
+      "w": 94.36,
+      "h": 35.93
+     },
+     {
+      "id": "member.account-delete#data",
+      "x": 2.82,
+      "y": 69.46,
+      "w": 94.36,
+      "h": 21.3
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/start-account/account-delete-2.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "member.account-delete#before",
+      "x": 2.82,
+      "y": 9.88,
+      "w": 94.36,
+      "h": 24.8
+     },
+     {
+      "id": "member.account-delete#blocked",
+      "x": 9.23,
+      "y": 45.79,
+      "w": 81.54,
+      "h": 24.24
+     }
+    ]
+   }
+  ]
+ },
+ "dashboard": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/start-account/dashboard-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "member.dashboard#wallet",
+      "x": 4.87,
+      "y": 9.82,
+      "w": 90.26,
+      "h": 23.12
+     },
+     {
+      "id": "member.dashboard#upgrade",
+      "x": 2.31,
+      "y": 33.89,
+      "w": 95.38,
+      "h": 17.06
+     },
+     {
+      "id": "member.dashboard#learn",
+      "x": 2.31,
+      "y": 54.74,
+      "w": 95.38,
+      "h": 36.02
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/start-account/dashboard-2.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "member.dashboard#kpis",
+      "x": 2.31,
+      "y": 9.78,
+      "w": 95.38,
+      "h": 30.57
+     },
+     {
+      "id": "member.dashboard#chart",
+      "x": 6.41,
+      "y": 43.51,
+      "w": 87.18,
+      "h": 6.49
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/start-account/dashboard-3.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "member.dashboard#rank",
+      "x": 7.95,
+      "y": 7.98,
+      "w": 84.1,
+      "h": 6.49
+     },
+     {
+      "id": "member.dashboard#services",
+      "x": 0.77,
+      "y": 70.76,
+      "w": 98.46,
+      "h": 20
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/start-account/dashboard-4.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "member.dashboard#retention",
+      "x": 6.41,
+      "y": 8.08,
+      "w": 87.18,
+      "h": 6.49
+     },
+     {
+      "id": "member.dashboard#activity",
+      "x": 6.41,
+      "y": 52.63,
+      "w": 87.18,
+      "h": 6.49
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/start-account/dashboard-5.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "member.dashboard#referral",
+      "x": 6.41,
+      "y": 56.34,
+      "w": 87.18,
+      "h": 6.49
+     }
+    ]
+   }
+  ]
+ },
+ "email-preferences": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/start-account/email-preferences-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "member.email-preferences#master",
+      "x": 6.41,
+      "y": 46.16,
+      "w": 87.18,
+      "h": 12.41
+     },
+     {
+      "id": "member.email-preferences#topics",
+      "x": 6.41,
+      "y": 57.86,
+      "w": 87.18,
+      "h": 32.9
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/start-account/email-preferences-2.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "member.email-preferences#save",
+      "x": 6.41,
+      "y": 9.87,
+      "w": 87.18,
+      "h": 8.41
+     },
+     {
+      "id": "member.email-preferences#language",
+      "x": 2.31,
+      "y": 21.13,
+      "w": 95.38,
+      "h": 33.59
+     },
+     {
+      "id": "member.email-preferences#bulk",
+      "x": 2.31,
+      "y": 55.43,
+      "w": 95.38,
+      "h": 35.33
+     }
+    ]
+   }
+  ]
+ },
+ "home": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/start-account/home-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "site.home#start",
+      "x": 2.31,
+      "y": 34.97,
+      "w": 95.38,
+      "h": 6.4
+     },
+     {
+      "id": "site.home#near",
+      "x": 5.38,
+      "y": 55.16,
+      "w": 89.23,
+      "h": 14.31
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/start-account/home-2.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "order.browse#services",
+      "x": 2.31,
+      "y": 9.83,
+      "w": 95.38,
+      "h": 27.08
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/start-account/home-3.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "order.browse#categories",
+      "x": 2.31,
+      "y": 9.82,
+      "w": 95.38,
+      "h": 35.32
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/start-account/home-4.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "site.home#earn",
+      "x": 2.31,
+      "y": 9.87,
+      "w": 95.38,
+      "h": 80.89
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/start-account/home-5.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "site.home#app",
+      "x": 7.44,
+      "y": 9.83,
+      "w": 85.13,
+      "h": 14.93
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/start-account/home-6.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "order.browse#stores",
+      "x": 0.77,
+      "y": 9.87,
+      "w": 98.46,
+      "h": 16.12
+     },
+     {
+      "id": "order.browse#tabs",
+      "x": 2.82,
+      "y": 38.8,
+      "w": 67.46,
+      "h": 7.58
+     },
+     {
+      "id": "order.browse#sort",
+      "x": 2.82,
+      "y": 46.62,
+      "w": 55.14,
+      "h": 6.4
+     },
+     {
+      "id": "order.browse#grid",
+      "x": 2.82,
+      "y": 53.73,
+      "w": 94.36,
+      "h": 37.03
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/start-account/home-7.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "order.browse#more",
+      "x": 2.82,
+      "y": 9.8,
+      "w": 94.36,
+      "h": 3.55
+     }
+    ]
+   }
+  ]
+ },
+ "login": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/start-account/login-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "member.login#email",
+      "x": 9.23,
+      "y": 33,
+      "w": 81.54,
+      "h": 10.43
+     },
+     {
+      "id": "member.login#password",
+      "x": 9.23,
+      "y": 44.14,
+      "w": 81.54,
+      "h": 10.43
+     },
+     {
+      "id": "member.login#options",
+      "x": 9.23,
+      "y": 55.27,
+      "w": 81.54,
+      "h": 3.55
+     },
+     {
+      "id": "member.login#submit",
+      "x": 9.23,
+      "y": 59.54,
+      "w": 81.54,
+      "h": 6.87
+     },
+     {
+      "id": "member.login#register",
+      "x": 9.23,
+      "y": 68.07,
+      "w": 81.54,
+      "h": 6.04
+     }
+    ]
+   }
+  ]
+ },
+ "member-home": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/start-account/member-home-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "member.home#balance",
+      "x": 6.92,
+      "y": 20.56,
+      "w": 86.15,
+      "h": 8.18
+     },
+     {
+      "id": "member.home#actions",
+      "x": 6.92,
+      "y": 34.9,
+      "w": 86.15,
+      "h": 6.4
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/start-account/member-home-2.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "member.home#services",
+      "x": 2.31,
+      "y": 9.84,
+      "w": 95.38,
+      "h": 80.92
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/start-account/member-home-3.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "member.home#quick",
+      "x": 2.31,
+      "y": 9.83,
+      "w": 95.38,
+      "h": 29.09
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/start-account/member-home-4.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "member.home#stats",
+      "x": 2.31,
+      "y": 9.8,
+      "w": 95.38,
+      "h": 51.93
+     },
+     {
+      "id": "member.home#latest",
+      "x": 2.31,
+      "y": 62.44,
+      "w": 95.38,
+      "h": 28.32
+     }
+    ]
+   }
+  ]
+ },
+ "moderation-index": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/start-account/moderation-index-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "member.moderation#score",
+      "x": 6.41,
+      "y": 28.55,
+      "w": 87.18,
+      "h": 21.09
+     },
+     {
+      "id": "member.moderation#blocks",
+      "x": 11.54,
+      "y": 53.67,
+      "w": 76.92,
+      "h": 4.5
+     },
+     {
+      "id": "member.moderation#sent",
+      "x": 11.54,
+      "y": 79.03,
+      "w": 76.92,
+      "h": 4.5
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/start-account/moderation-index-2.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "member.moderation#received",
+      "x": 11.54,
+      "y": 64.1,
+      "w": 76.92,
+      "h": 4.5
+     }
+    ]
+   }
+  ]
+ },
+ "notifications-index": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/start-account/notifications-index-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "member.notifications#unread",
+      "x": 6.92,
+      "y": 25.09,
+      "w": 86.15,
+      "h": 8.18
+     },
+     {
+      "id": "member.notifications#shortcuts",
+      "x": 6.92,
+      "y": 33.98,
+      "w": 86.15,
+      "h": 4.5
+     },
+     {
+      "id": "member.notifications#filter",
+      "x": 6.41,
+      "y": 51.13,
+      "w": 70.62,
+      "h": 6.4
+     },
+     {
+      "id": "member.notifications#select",
+      "x": 6.41,
+      "y": 58.01,
+      "w": 87.18,
+      "h": 5.95
+     },
+     {
+      "id": "member.notifications#item",
+      "x": 6.41,
+      "y": 63.48,
+      "w": 87.18,
+      "h": 17.69
+     },
+     {
+      "id": "member.notifications#buttons",
+      "x": 25.9,
+      "y": 74.54,
+      "w": 66.67,
+      "h": 5.21
+     }
+    ]
+   }
+  ]
+ },
+ "password-request": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/start-account/password-request-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "member.forgot-password#email",
+      "x": 11.28,
+      "y": 52.61,
+      "w": 77.44,
+      "h": 10.66
+     },
+     {
+      "id": "member.forgot-password#submit",
+      "x": 11.28,
+      "y": 64.93,
+      "w": 77.44,
+      "h": 8.29
+     },
+     {
+      "id": "member.forgot-password#mail",
+      "x": 11.28,
+      "y": 74.88,
+      "w": 77.44,
+      "h": 13.74
+     }
+    ]
+   }
+  ]
+ },
+ "password-reset": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/start-account/password-reset-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "member.reset-password#email",
+      "x": 11.28,
+      "y": 50.24,
+      "w": 77.44,
+      "h": 10.66
+     },
+     {
+      "id": "member.reset-password#password",
+      "x": 11.28,
+      "y": 62.56,
+      "w": 77.44,
+      "h": 26.78
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/start-account/password-reset-2.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "member.reset-password#confirm",
+      "x": 11.28,
+      "y": 71.68,
+      "w": 77.44,
+      "h": 10.66
+     },
+     {
+      "id": "member.reset-password#submit",
+      "x": 11.28,
+      "y": 84,
+      "w": 77.44,
+      "h": 6.75
+     }
+    ]
+   }
+  ]
+ },
+ "profile": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/start-account/profile-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "member.profile#photo",
+      "x": 6.92,
+      "y": 11.02,
+      "w": 43.33,
+      "h": 17.55
+     },
+     {
+      "id": "member.profile#name",
+      "x": 6.41,
+      "y": 67.61,
+      "w": 87.18,
+      "h": 9.98
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/start-account/profile-2.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "member.profile#email",
+      "x": 6.41,
+      "y": 9.82,
+      "w": 87.18,
+      "h": 14.96
+     },
+     {
+      "id": "member.profile#contact",
+      "x": 6.41,
+      "y": 25.49,
+      "w": 87.18,
+      "h": 20.68
+     },
+     {
+      "id": "member.profile#address",
+      "x": 2.31,
+      "y": 58.99,
+      "w": 95.38,
+      "h": 31.77
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/start-account/profile-3.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "member.profile#save",
+      "x": 2.31,
+      "y": 9.82,
+      "w": 95.38,
+      "h": 13.21
+     },
+     {
+      "id": "member.profile#password",
+      "x": 2.31,
+      "y": 23.74,
+      "w": 95.38,
+      "h": 62.38
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/start-account/profile-4.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "member.profile#kyc",
+      "x": 2.31,
+      "y": 28.03,
+      "w": 95.38,
+      "h": 14.97
+     },
+     {
+      "id": "member.profile#more",
+      "x": 2.31,
+      "y": 43.71,
+      "w": 95.38,
+      "h": 41.68
+     }
+    ]
+   }
+  ]
+ },
+ "register": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/start-account/register-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "signup.register#video",
+      "x": 9.23,
+      "y": 28.67,
+      "w": 81.54,
+      "h": 12.8
+     },
+     {
+      "id": "signup.register#role",
+      "x": 9.23,
+      "y": 51.9,
+      "w": 81.54,
+      "h": 38.86
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/start-account/register-2.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "signup.register#plan",
+      "x": 9.23,
+      "y": 9.88,
+      "w": 81.54,
+      "h": 31.82
+     },
+     {
+      "id": "signup.register#summary",
+      "x": 9.23,
+      "y": 42.6,
+      "w": 81.54,
+      "h": 9.2
+     },
+     {
+      "id": "signup.register#name",
+      "x": 9.23,
+      "y": 56.02,
+      "w": 81.54,
+      "h": 7.11
+     },
+     {
+      "id": "signup.register#email",
+      "x": 9.23,
+      "y": 67.15,
+      "w": 81.54,
+      "h": 7.11
+     },
+     {
+      "id": "signup.register#password",
+      "x": 9.23,
+      "y": 74.97,
+      "w": 81.54,
+      "h": 15.78
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/start-account/register-3.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "signup.register#referral",
+      "x": 9.23,
+      "y": 62.3,
+      "w": 81.54,
+      "h": 7.11
+     },
+     {
+      "id": "signup.register#submit",
+      "x": 9.23,
+      "y": 70.12,
+      "w": 81.54,
+      "h": 7.82
+     }
+    ]
+   }
+  ]
+ },
+ "settings": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/start-account/settings-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "member.settings#tabs",
+      "x": 2.31,
+      "y": 34.15,
+      "w": 93.3,
+      "h": 6.4
+     },
+     {
+      "id": "member.settings#tab-security",
+      "x": 26.63,
+      "y": 34.63,
+      "w": 37.91,
+      "h": 5.45
+     },
+     {
+      "id": "member.settings#tab-more",
+      "x": 63,
+      "y": 34.63,
+      "w": 31.58,
+      "h": 5.45
+     },
+     {
+      "id": "member.settings#language",
+      "x": 2.31,
+      "y": 41.26,
+      "w": 95.38,
+      "h": 37.53
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/start-account/settings-2.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "member.settings#dark",
+      "x": 2.31,
+      "y": 60.07,
+      "w": 95.38,
+      "h": 27.52
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/start-account/settings-3.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "member.settings#security",
+      "x": 2.31,
+      "y": 41.26,
+      "w": 95.38,
+      "h": 49.5
+     },
+     {
+      "id": "member.settings#devices",
+      "x": 6.41,
+      "y": 71.45,
+      "w": 87.18,
+      "h": 19.31
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/start-account/settings-4.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "member.settings#links",
+      "x": 2.31,
+      "y": 41.26,
+      "w": 95.38,
+      "h": 49.5
+     }
+    ]
+   }
+  ]
+ },
+ "shipping-addresses-create": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/start-account/shipping-addresses-create-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "member.address-form#name",
+      "x": 6.41,
+      "y": 40.61,
+      "w": 87.18,
+      "h": 9.98
+     },
+     {
+      "id": "member.address-form#phone",
+      "x": 6.41,
+      "y": 51.3,
+      "w": 87.18,
+      "h": 9.98
+     },
+     {
+      "id": "member.address-form#line1",
+      "x": 6.41,
+      "y": 62,
+      "w": 87.18,
+      "h": 9.98
+     },
+     {
+      "id": "member.address-form#line2",
+      "x": 6.41,
+      "y": 72.69,
+      "w": 87.18,
+      "h": 9.98
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/start-account/shipping-addresses-create-2.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "member.address-form#area",
+      "x": 6.41,
+      "y": 9.8,
+      "w": 87.18,
+      "h": 44.31
+     },
+     {
+      "id": "member.address-form#notes",
+      "x": 6.41,
+      "y": 54.83,
+      "w": 87.18,
+      "h": 15.67
+     },
+     {
+      "id": "member.address-form#default",
+      "x": 6.41,
+      "y": 71.21,
+      "w": 87.18,
+      "h": 3.67
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/start-account/shipping-addresses-create-3.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "member.address-form#save",
+      "x": 6.41,
+      "y": 70.62,
+      "w": 87.18,
+      "h": 14.81
+     }
+    ]
+   }
+  ]
+ },
+ "shipping-addresses-index": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/start-account/shipping-addresses-index-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "member.addresses#add",
+      "x": 6.92,
+      "y": 34.12,
+      "w": 86.15,
+      "h": 6.4
+     },
+     {
+      "id": "member.addresses#card",
+      "x": 2.31,
+      "y": 44.08,
+      "w": 95.38,
+      "h": 24.79
+     },
+     {
+      "id": "member.addresses#buttons",
+      "x": 6.41,
+      "y": 59.98,
+      "w": 87.18,
+      "h": 6.99
+     }
+    ]
+   }
+  ]
+ },
+ "two-factor-setup": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/start-account/two-factor-setup-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "member.two-factor-setup#app",
+      "x": 17.18,
+      "y": 62.69,
+      "w": 76.41,
+      "h": 16.06
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/start-account/two-factor-setup-2.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "member.two-factor-setup#qr",
+      "x": 17.18,
+      "y": 9.83,
+      "w": 76.41,
+      "h": 32.94
+     },
+     {
+      "id": "member.two-factor-setup#code",
+      "x": 17.18,
+      "y": 51.08,
+      "w": 76.41,
+      "h": 15.64
+     }
+    ]
+   }
+  ]
+ }
+}

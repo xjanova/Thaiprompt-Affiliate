@@ -1,0 +1,253 @@
+{
+ "slug": "classroom-rewards",
+ "role": "buyer",
+ "category": "learn",
+ "order": 1,
+ "title": "ห้องเรียน ใบประกาศ และรางวัล",
+ "summary": "เลือกหลักสูตร เรียน สอบ เก็บตราและใบประกาศ ใช้คู่มือ และแต่งตัวด้วยของขวัญ",
+ "captured_note": "ภาพทั้งหมดถ่ายจากหน้าจอจริงของระบบบนมือถือ ชื่อคน ร้าน ยอดเงิน และเลขบัญชีในภาพเป็นข้อมูลสมมติ",
+ "topics": [
+  {
+   "slug": "classroom-index",
+   "group": "เรียนและสอบ",
+   "page": "user.classroom.index",
+   "why": "หาบทเรียนที่ตรงกับงานของคุณ เรียนฟรีเมื่อสะดวก",
+   "how": [
+    "เลือกหมวดงานหรือเส้นทาง",
+    "ค้นหาชื่อเรื่องหรือชื่อหน้าจอ",
+    "แตะการ์ดเพื่อเปิด",
+    "กลับมาเรียนต่อจากที่ค้างไว้"
+   ],
+   "warn": "แต้ม XP ใช้จัดอันดับการเรียนเท่านั้น ไม่ใช่เงินและแลกเงินไม่ได้",
+   "tours": [
+    "learn.classroom"
+   ],
+   "shot": {
+    "account": "buyer",
+    "url": "/user/classroom"
+   }
+  },
+  {
+   "slug": "classroom-my",
+   "group": "เรียนและสอบ",
+   "page": "user.classroom.my",
+   "why": "กลับมาเรียนต่อได้ทันที ไม่ต้องหาบทเดิม",
+   "how": [
+    "ดูการ์ดใต้หัวข้อกำลังเรียน",
+    "ดูแถบว่าถึงบทไหน",
+    "กดเรียนต่อ",
+    "เรียนจบแล้วเปิดทบทวนได้"
+   ],
+   "warn": "เรียนทีละหลักสูตรให้จบ จะจำได้ดีกว่าเปิดค้างไว้หลายเรื่อง",
+   "tours": [
+    "learn.my-courses"
+   ],
+   "shot": {
+    "account": "buyer",
+    "url": "/user/classroom/my"
+   }
+  },
+  {
+   "slug": "classroom-course",
+   "group": "เรียนและสอบ",
+   "page": "user.classroom.course",
+   "why": "รู้ว่าหลักสูตรนี้มีอะไร ใช้เวลาเท่าไร และจบอย่างไร",
+   "how": [
+    "อ่านเงื่อนไขการจบ",
+    "กดเริ่มเรียน",
+    "เรียนตามลำดับ",
+    "ครบทุกบทแล้วพักก่อนกดเริ่มสอบ"
+   ],
+   "warn": "กดเริ่มสอบแล้วเวลาเดินทันที เตรียมเน็ตและที่เงียบให้พร้อม",
+   "tours": [
+    "learn.course"
+   ],
+   "shot": {
+    "account": "buyer",
+    "url": "/user/classroom/courses/{course}"
+   }
+  },
+  {
+   "slug": "classroom-lesson",
+   "group": "เรียนและสอบ",
+   "page": "user.classroom.lesson",
+   "why": "เรียนทีละบทให้ระบบบันทึกว่าจบจริง",
+   "how": [
+    "วิดีโอให้ดูจนครบ",
+    "บทความอ่านจนปุ่มกดได้",
+    "แบบฝึกหัดตอบทุกข้อ",
+    "กดบทถัดไป"
+   ],
+   "warn": "กดข้ามวิดีโอไม่ถูกนับ และปิดหน้าก่อนกดอ่านจบแล้ว ระบบจะไม่บันทึก",
+   "tours": [
+    "learn.lesson"
+   ],
+   "shot": {
+    "account": "buyer",
+    "url": "/user/classroom/lessons/{lesson}"
+   }
+  },
+  {
+   "slug": "classroom-result",
+   "group": "เรียนและสอบ",
+   "page": "user.classroom.result",
+   "why": "รู้ว่าผิดข้อไหนและเพราะอะไร ก่อนสอบใหม่หรือไปต่อ",
+   "how": [
+    "ดูคะแนน",
+    "อ่านคำอธิบายข้อที่ผิด",
+    "กลับไปทบทวนบทนั้น",
+    "ผ่านแล้วเปิดใบประกาศ"
+   ],
+   "warn": "ข้อสอบสุ่มใหม่ทุกครั้ง จำเฉลยไม่ช่วย และห้ามเผยแพร่ข้อสอบ",
+   "tours": [
+    "learn.quiz-result"
+   ],
+   "shot": {
+    "account": "buyer",
+    "url": "/user/classroom/attempts/{attempt_done}/result"
+   }
+  },
+  {
+   "slug": "classroom-guide",
+   "group": "เรียนและสอบ",
+   "page": "user.classroom.guide",
+   "why": "ทำตามได้ทีละขั้นจากภาพหน้าจอจริงที่มีเลขกำกับ",
+   "how": [
+    "เลือกบทจากสารบัญ",
+    "ดูเลขบนภาพคู่กับคำอธิบาย",
+    "กดเปิดหน้าจริงแล้วทำตาม",
+    "กดอ่านจบแล้ว"
+   ],
+   "warn": "ข้อมูลร้านและคนในภาพเป็นตัวอย่าง หน้าจอของคุณอาจต่างเล็กน้อยตามสถานะบัญชี",
+   "tours": [
+    "learn.guide"
+   ],
+   "shot": {
+    "account": "buyer",
+    "url": "/user/classroom/guides/seller-shop"
+   }
+  },
+  {
+   "slug": "classroom-achievements",
+   "group": "รางวัล",
+   "page": "user.classroom.achievements",
+   "why": "เห็นความก้าวหน้าของการเรียน และเป้าถัดไป",
+   "how": [
+    "ดูเลเวลและแต้มที่ขาด",
+    "ดูตราที่ใกล้ได้",
+    "อ่านเงื่อนไขใต้ชื่อตรา",
+    "เรียนบทที่ช่วยให้ครบ"
+   ],
+   "warn": "ตราได้จากการเรียนจริงเท่านั้น ไม่มีการซื้อขาย",
+   "tours": [
+    "learn.achievements"
+   ],
+   "shot": {
+    "account": "buyer",
+    "url": "/user/classroom/achievements"
+   }
+  },
+  {
+   "slug": "classroom-certificates",
+   "group": "รางวัล",
+   "page": "user.classroom.certificates",
+   "why": "เก็บหลักฐานการเรียน และให้คนอื่นตรวจได้ว่าเป็นของจริง",
+   "how": [
+    "เลือกใบที่ต้องการ",
+    "กดเปิดหรือพิมพ์",
+    "คัดลอกลิงก์ตรวจสอบส่งให้ผู้ขอ",
+    "ตรวจชื่อก่อนพิมพ์"
+   ],
+   "warn": "ใบประกาศบอกว่าเรียนจบหลักสูตร ไม่ใช่ใบอนุญาตประกอบอาชีพ",
+   "tours": [
+    "learn.certificates"
+   ],
+   "shot": {
+    "account": "buyer",
+    "url": "/user/classroom/certificates"
+   }
+  },
+  {
+   "slug": "gifts-wardrobe",
+   "group": "รางวัล",
+   "page": "gifts.wardrobe",
+   "why": "ดูของที่ได้รับ และเลือกแต่งชื่อหรือรูปโปรไฟล์",
+   "how": [
+    "ดูตัวอย่างว่าคนอื่นเห็นอย่างไร",
+    "กดสวมชิ้นที่ชอบ",
+    "กดถอดเมื่อเปลี่ยนใจ",
+    "เลื่อนดูตู้โชว์เหรียญ"
+   ],
+   "warn": "ของบางชิ้นมีวันหมดอายุ และของแต่งแลกเป็นเงินไม่ได้",
+   "tours": [
+    "member.wardrobe"
+   ],
+   "shot": {
+    "account": "buyer",
+    "url": "/gifts/wardrobe"
+   }
+  },
+  {
+   "slug": "video-coins-index",
+   "group": "รางวัล",
+   "page": "user.video-coins.index",
+   "why": "ดูยอดเหรียญจากการดูวิดีโอและอัตราแลก",
+   "how": [
+    "ดูยอดคงเหลือ",
+    "ดูว่าวันนี้ได้เท่าไร",
+    "อ่านอัตราแลก",
+    "กดแลกเมื่อถึงเกณฑ์"
+   ],
+   "warn": "เหรียญไม่ใช่เงินจนกว่าจะแลกและได้รับอนุมัติ อัตราเปลี่ยนได้",
+   "tours": [
+    "wallet.video-coins"
+   ],
+   "web_only": true,
+   "shot": {
+    "account": "buyer",
+    "url": "/user/video-coins"
+   }
+  },
+  {
+   "slug": "video-coins-transactions",
+   "group": "รางวัล",
+   "page": "user.video-coins.transactions",
+   "why": "ตรวจว่าเหรียญเข้าออกจากอะไร",
+   "how": [
+    "เลือกประเภทหรือช่วงวันที่",
+    "กดค้นหา",
+    "ดูเครื่องหมายบวกและลบ"
+   ],
+   "warn": "ยอดไม่ตรงให้จดวันที่และรายการ แล้วแจ้งปัญหา",
+   "tours": [
+    "wallet.video-coins-history"
+   ],
+   "web_only": true,
+   "shot": {
+    "account": "buyer",
+    "url": "/user/video-coins/transactions"
+   }
+  },
+  {
+   "slug": "video-coins-exchange",
+   "group": "รางวัล",
+   "page": "user.video-coins.exchange",
+   "why": "ส่งคำขอแลกเหรียญและตามผล",
+   "how": [
+    "ดูว่าเหรียญถึงแพ็กเกจไหม",
+    "เลือกแพ็กเกจ",
+    "กดแลกแล้วยืนยัน",
+    "ดูสถานะในประวัติ"
+   ],
+   "warn": "ส่งแล้วต้องรอแอดมินอนุมัติ ถ้าไม่ผ่านเหรียญจะคืนให้",
+   "tours": [
+    "wallet.video-coins-exchange"
+   ],
+   "web_only": true,
+   "shot": {
+    "account": "buyer",
+    "url": "/user/video-coins/exchange"
+   }
+  }
+ ]
+}

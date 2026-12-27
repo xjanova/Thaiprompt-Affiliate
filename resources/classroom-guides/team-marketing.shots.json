@@ -1,0 +1,783 @@
+{
+ "business-card-index": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/team-marketing/business-card-index-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "marketing.business-card#side",
+      "x": 6.41,
+      "y": 30.07,
+      "w": 87.18,
+      "h": 5.45
+     },
+     {
+      "id": "marketing.business-card#edit",
+      "x": 6.41,
+      "y": 35.75,
+      "w": 87.18,
+      "h": 24.64
+     },
+     {
+      "id": "marketing.business-card#actions",
+      "x": 6.41,
+      "y": 66.97,
+      "w": 87.18,
+      "h": 12.8
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/team-marketing/business-card-index-2.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "marketing.business-card#design",
+      "x": 2.31,
+      "y": 9.86,
+      "w": 95.38,
+      "h": 6.87
+     },
+     {
+      "id": "marketing.business-card#text",
+      "x": 2.31,
+      "y": 42.54,
+      "w": 95.38,
+      "h": 15.82
+     },
+     {
+      "id": "marketing.business-card#visible",
+      "x": 6.41,
+      "y": 61.2,
+      "w": 87.18,
+      "h": 4.62
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/team-marketing/business-card-index-3.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "marketing.business-card#share",
+      "x": 2.31,
+      "y": 32.17,
+      "w": 95.38,
+      "h": 21.24
+     },
+     {
+      "id": "marketing.business-card#print",
+      "x": 6.41,
+      "y": 61.35,
+      "w": 87.18,
+      "h": 24.05
+     }
+    ]
+   }
+  ]
+ },
+ "marketing-library-index": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/team-marketing/marketing-library-index-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "marketing.library#rights",
+      "x": 6.92,
+      "y": 24.32,
+      "w": 86.15,
+      "h": 3.79
+     },
+     {
+      "id": "marketing.library#rule",
+      "x": 2.31,
+      "y": 31.66,
+      "w": 95.38,
+      "h": 12.03
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/team-marketing/marketing-library-index-2.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "marketing.library#channel",
+      "x": 2.31,
+      "y": 9.78,
+      "w": 95.38,
+      "h": 15.64
+     },
+     {
+      "id": "marketing.library#clip",
+      "x": 38.21,
+      "y": 40.02,
+      "w": 56.41,
+      "h": 5.92
+     }
+    ]
+   }
+  ]
+ },
+ "marketing-recruit-analytics": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/team-marketing/marketing-recruit-analytics-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "marketing.recruit-analytics#days",
+      "x": 6.92,
+      "y": 30.95,
+      "w": 56.16,
+      "h": 6.4
+     },
+     {
+      "id": "marketing.recruit-analytics#funnel",
+      "x": 6.41,
+      "y": 50,
+      "w": 87.18,
+      "h": 34.18
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/team-marketing/marketing-recruit-analytics-2.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "marketing.recruit-analytics#daily",
+      "x": 2.31,
+      "y": 9.77,
+      "w": 95.38,
+      "h": 39.99
+     },
+     {
+      "id": "marketing.recruit-analytics#device",
+      "x": 2.31,
+      "y": 50.47,
+      "w": 95.38,
+      "h": 24.38
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/team-marketing/marketing-recruit-analytics-3.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "marketing.recruit-analytics#referrer",
+      "x": 2.31,
+      "y": 46.42,
+      "w": 95.38,
+      "h": 41.12
+     }
+    ]
+   }
+  ]
+ },
+ "marketing-recruit-index": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/team-marketing/marketing-recruit-index-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "marketing.recruit-page#view",
+      "x": 6.92,
+      "y": 30.54,
+      "w": 86.15,
+      "h": 6.4
+     },
+     {
+      "id": "marketing.recruit-page#stats",
+      "x": 2.31,
+      "y": 40.49,
+      "w": 95.38,
+      "h": 23.1
+     },
+     {
+      "id": "marketing.recruit-page#name",
+      "x": 6.41,
+      "y": 73.4,
+      "w": 87.18,
+      "h": 9.98
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/team-marketing/marketing-recruit-index-2.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "marketing.recruit-page#contact",
+      "x": 6.41,
+      "y": 9.8,
+      "w": 87.18,
+      "h": 9.98
+     },
+     {
+      "id": "marketing.recruit-page#pitch",
+      "x": 6.41,
+      "y": 36.88,
+      "w": 87.18,
+      "h": 20.47
+     },
+     {
+      "id": "marketing.recruit-page#image",
+      "x": 6.41,
+      "y": 58.06,
+      "w": 87.18,
+      "h": 13.3
+     },
+     {
+      "id": "marketing.recruit-page#active",
+      "x": 6.41,
+      "y": 72.07,
+      "w": 87.18,
+      "h": 10.78
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/team-marketing/marketing-recruit-index-3.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "marketing.recruit-page#save",
+      "x": 6.41,
+      "y": 9.86,
+      "w": 87.18,
+      "h": 6.4
+     },
+     {
+      "id": "marketing.recruit-page#share",
+      "x": 6.41,
+      "y": 72.75,
+      "w": 87.18,
+      "h": 6.87
+     }
+    ]
+   }
+  ]
+ },
+ "marketing-recruit-leads": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/team-marketing/marketing-recruit-leads-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "marketing.recruit-leads#stats",
+      "x": 2.31,
+      "y": 31.52,
+      "w": 95.38,
+      "h": 19.02
+     },
+     {
+      "id": "marketing.recruit-leads#tabs",
+      "x": 6.41,
+      "y": 60.1,
+      "w": 87.18,
+      "h": 6.4
+     },
+     {
+      "id": "marketing.recruit-leads#row",
+      "x": 9.49,
+      "y": 77.55,
+      "w": 25.7,
+      "h": 10.07
+     }
+    ]
+   }
+  ]
+ },
+ "marketplace-products": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/team-marketing/marketplace-products-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "marketing.affiliate-products#filter",
+      "x": 6.41,
+      "y": 35.52,
+      "w": 87.18,
+      "h": 47.75
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/team-marketing/marketplace-products-2.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "marketing.affiliate-products#price",
+      "x": 6.41,
+      "y": 9.83,
+      "w": 87.18,
+      "h": 4.74
+     },
+     {
+      "id": "marketing.affiliate-products#open",
+      "x": 6.41,
+      "y": 17.65,
+      "w": 87.18,
+      "h": 5.45
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/team-marketing/marketplace-products-3.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "marketing.affiliate-products#howto",
+      "x": 6.41,
+      "y": 30.15,
+      "w": 87.18,
+      "h": 25.28
+     }
+    ]
+   }
+  ]
+ },
+ "mlm-dividend-simulator": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/team-marketing/mlm-dividend-simulator-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "marketing.dividend-simulator#order",
+      "x": 2.31,
+      "y": 39.45,
+      "w": 95.38,
+      "h": 51.3
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/team-marketing/mlm-dividend-simulator-2.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "marketing.dividend-simulator#team",
+      "x": 6.41,
+      "y": 9.78,
+      "w": 87.18,
+      "h": 42.65
+     },
+     {
+      "id": "marketing.dividend-simulator#chart",
+      "x": 6.41,
+      "y": 64.22,
+      "w": 87.18,
+      "h": 26.36
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/team-marketing/mlm-dividend-simulator-3.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "marketing.dividend-simulator#referral",
+      "x": 2.31,
+      "y": 9.81,
+      "w": 95.38,
+      "h": 60.29
+     },
+     {
+      "id": "marketing.dividend-simulator#rider",
+      "x": 2.31,
+      "y": 70.82,
+      "w": 95.38,
+      "h": 19.94
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/team-marketing/mlm-dividend-simulator-4.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "marketing.dividend-simulator#result",
+      "x": 2.31,
+      "y": 9.82,
+      "w": 95.38,
+      "h": 49.39
+     },
+     {
+      "id": "marketing.dividend-simulator#status",
+      "x": 2.31,
+      "y": 59.92,
+      "w": 95.38,
+      "h": 30.84
+     }
+    ]
+   }
+  ]
+ },
+ "mlm-income-simulator": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/team-marketing/mlm-income-simulator-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "marketing.income-simulator#roles",
+      "x": 6.41,
+      "y": 44.11,
+      "w": 87.18,
+      "h": 46.65
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/team-marketing/mlm-income-simulator-2.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "marketing.income-simulator#presets",
+      "x": 6.41,
+      "y": 9.8,
+      "w": 87.18,
+      "h": 16.59
+     },
+     {
+      "id": "marketing.income-simulator#inputs",
+      "x": 2.31,
+      "y": 29.23,
+      "w": 95.38,
+      "h": 61.52
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/team-marketing/mlm-income-simulator-3.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "marketing.income-simulator#result",
+      "x": 2.31,
+      "y": 9.8,
+      "w": 95.38,
+      "h": 53.15
+     },
+     {
+      "id": "marketing.income-simulator#goal",
+      "x": 2.31,
+      "y": 63.66,
+      "w": 95.38,
+      "h": 27.1
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/team-marketing/mlm-income-simulator-4.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "marketing.income-simulator#status",
+      "x": 2.31,
+      "y": 9.85,
+      "w": 95.38,
+      "h": 80.9
+     }
+    ]
+   }
+  ]
+ },
+ "prospects-create": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/team-marketing/prospects-create-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "marketing.prospect-create#make",
+      "x": 6.41,
+      "y": 47.62,
+      "w": 87.18,
+      "h": 6.4
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/team-marketing/prospects-create-2.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "marketing.prospect-create#notes",
+      "x": 2.31,
+      "y": 58.5,
+      "w": 95.38,
+      "h": 29.03
+     }
+    ]
+   }
+  ]
+ },
+ "prospects-index": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/team-marketing/prospects-index-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "marketing.prospects#create",
+      "x": 6.92,
+      "y": 30.54,
+      "w": 86.15,
+      "h": 6.4
+     },
+     {
+      "id": "marketing.prospects#stats",
+      "x": 2.31,
+      "y": 40.49,
+      "w": 95.38,
+      "h": 28.52
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/team-marketing/prospects-index-2.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "marketing.prospects#filter",
+      "x": 6.41,
+      "y": 9.86,
+      "w": 87.18,
+      "h": 57.97
+     },
+     {
+      "id": "marketing.prospects#row",
+      "x": 9.49,
+      "y": 74.5,
+      "w": 28.7,
+      "h": 14.16
+     }
+    ]
+   }
+  ]
+ },
+ "prospects-show": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/team-marketing/prospects-show-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "marketing.prospect-detail#status",
+      "x": 6.92,
+      "y": 28.67,
+      "w": 86.15,
+      "h": 4.5
+     },
+     {
+      "id": "marketing.prospect-detail#qr",
+      "x": 6.41,
+      "y": 45.82,
+      "w": 87.18,
+      "h": 39.81
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/team-marketing/prospects-show-2.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "marketing.prospect-detail#link",
+      "x": 6.41,
+      "y": 9.8,
+      "w": 87.18,
+      "h": 6.87
+     },
+     {
+      "id": "marketing.prospect-detail#tools",
+      "x": 6.41,
+      "y": 47.99,
+      "w": 87.18,
+      "h": 18.07
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/team-marketing/prospects-show-3.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "marketing.prospect-detail#info",
+      "x": 6.41,
+      "y": 63.89,
+      "w": 87.18,
+      "h": 21.5
+     }
+    ]
+   }
+  ]
+ },
+ "qr-barcode-index": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/team-marketing/qr-barcode-index-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "marketing.qr-create#type",
+      "x": 2.31,
+      "y": 39.21,
+      "w": 95.38,
+      "h": 7.82
+     },
+     {
+      "id": "marketing.qr-create#steps",
+      "x": 2.31,
+      "y": 47.5,
+      "w": 95.38,
+      "h": 6.64
+     },
+     {
+      "id": "marketing.qr-create#kinds",
+      "x": 6.41,
+      "y": 62,
+      "w": 87.18,
+      "h": 28.76
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/team-marketing/qr-barcode-index-2.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "marketing.qr-create#preview",
+      "x": 6.41,
+      "y": 9.82,
+      "w": 87.18,
+      "h": 40.28
+     },
+     {
+      "id": "marketing.qr-create#download",
+      "x": 6.41,
+      "y": 54.39,
+      "w": 87.18,
+      "h": 13.27
+     },
+     {
+      "id": "marketing.qr-create#save",
+      "x": 6.41,
+      "y": 74.54,
+      "w": 87.18,
+      "h": 11.73
+     }
+    ]
+   }
+  ]
+ },
+ "qr-barcode-library": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/team-marketing/qr-barcode-library-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "marketing.qr-library#filter",
+      "x": 2.31,
+      "y": 35.72,
+      "w": 95.38,
+      "h": 6.4
+     },
+     {
+      "id": "marketing.qr-library#card",
+      "x": 2.31,
+      "y": 49.47,
+      "w": 47.44,
+      "h": 35.07
+     }
+    ]
+   }
+  ]
+ },
+ "qr-barcode-scanner": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/team-marketing/qr-barcode-scanner-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "marketing.qr-scan#camera",
+      "x": 7.95,
+      "y": 26.07,
+      "w": 84.1,
+      "h": 29.44
+     },
+     {
+      "id": "marketing.qr-scan#image",
+      "x": 7.95,
+      "y": 66.45,
+      "w": 84.1,
+      "h": 17.92
+     }
+    ]
+   }
+  ]
+ },
+ "qr-barcode-show": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/team-marketing/qr-barcode-show-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "marketing.qr-detail#file",
+      "x": 2.31,
+      "y": 21.06,
+      "w": 95.38,
+      "h": 57.82
+     }
+    ]
+   }
+  ]
+ }
+}

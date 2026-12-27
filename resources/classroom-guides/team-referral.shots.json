@@ -1,0 +1,1126 @@
+{
+ "commissions": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/team-referral/commissions-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "network.commissions#earned",
+      "x": 6.92,
+      "y": 28.67,
+      "w": 86.15,
+      "h": 8.18
+     },
+     {
+      "id": "network.commissions#kpis",
+      "x": 2.31,
+      "y": 40.65,
+      "w": 95.38,
+      "h": 31.28
+     },
+     {
+      "id": "network.commissions#wallet",
+      "x": 63.33,
+      "y": 76.04,
+      "w": 30.26,
+      "h": 5.45
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/team-referral/commissions-2.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "network.commissions#row",
+      "x": 6.41,
+      "y": 41.57,
+      "w": 87.18,
+      "h": 9.63
+     }
+    ]
+   }
+  ]
+ },
+ "fortune-referral-commissions": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/team-referral/fortune-referral-commissions-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "network.fortune-commissions#links",
+      "x": 6.92,
+      "y": 28.67,
+      "w": 86.15,
+      "h": 4.5
+     },
+     {
+      "id": "network.fortune-commissions#kpis",
+      "x": 2.31,
+      "y": 36.73,
+      "w": 95.38,
+      "h": 30.57
+     },
+     {
+      "id": "network.fortune-commissions#tabs",
+      "x": 6.41,
+      "y": 77.1,
+      "w": 87.18,
+      "h": 6.4
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/team-referral/fortune-referral-commissions-2.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "network.fortune-commissions#row",
+      "x": 6.41,
+      "y": 51.39,
+      "w": 87.18,
+      "h": 12.06
+     }
+    ]
+   }
+  ]
+ },
+ "fortune-referral-recruit": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/team-referral/fortune-referral-recruit-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "network.fortune-recruit#link",
+      "x": 6.41,
+      "y": 52.25,
+      "w": 87.18,
+      "h": 11.08
+     },
+     {
+      "id": "network.fortune-recruit#share",
+      "x": 6.41,
+      "y": 63.57,
+      "w": 87.18,
+      "h": 5.69
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/team-referral/fortune-referral-recruit-2.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "network.fortune-recruit#rates",
+      "x": 6.41,
+      "y": 9.78,
+      "w": 87.18,
+      "h": 15.76
+     },
+     {
+      "id": "network.fortune-recruit#example",
+      "x": 6.41,
+      "y": 26.25,
+      "w": 87.18,
+      "h": 30.84
+     },
+     {
+      "id": "network.fortune-recruit#how",
+      "x": 2.31,
+      "y": 59.93,
+      "w": 95.38,
+      "h": 30.83
+     }
+    ]
+   }
+  ]
+ },
+ "fortune-referral-tree": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/team-referral/fortune-referral-tree-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "network.fortune-tree#kpis",
+      "x": 2.31,
+      "y": 36.73,
+      "w": 95.38,
+      "h": 30.57
+     },
+     {
+      "id": "network.fortune-tree#depth",
+      "x": 6.41,
+      "y": 70.14,
+      "w": 87.18,
+      "h": 16.53
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/team-referral/fortune-referral-tree-2.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "network.fortune-tree#chart",
+      "x": 2.31,
+      "y": 9.77,
+      "w": 95.38,
+      "h": 71.65
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/team-referral/fortune-referral-tree-3.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "network.fortune-tree#how",
+      "x": 2.31,
+      "y": 56.66,
+      "w": 95.38,
+      "h": 30.88
+     }
+    ]
+   }
+  ]
+ },
+ "hall-of-fame-index": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/team-referral/hall-of-fame-index-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "network.hall#mine",
+      "x": 6.92,
+      "y": 46.15,
+      "w": 86.15,
+      "h": 4.5
+     },
+     {
+      "id": "network.hall#boards",
+      "x": 2.31,
+      "y": 54.21,
+      "w": 95.38,
+      "h": 36.55
+     }
+    ]
+   }
+  ]
+ },
+ "hall-of-fame-show": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/team-referral/hall-of-fame-show-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "network.hall-board#me",
+      "x": 6.92,
+      "y": 26.98,
+      "w": 86.15,
+      "h": 4.5
+     },
+     {
+      "id": "network.hall-board#tabs",
+      "x": 2.31,
+      "y": 35.04,
+      "w": 95.38,
+      "h": 8.29
+     },
+     {
+      "id": "network.hall-board#podium",
+      "x": 2.31,
+      "y": 44.05,
+      "w": 95.38,
+      "h": 40.31
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/team-referral/hall-of-fame-show-2.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "network.hall-board#rule",
+      "x": 2.31,
+      "y": 61.11,
+      "w": 95.38,
+      "h": 26.43
+     }
+    ]
+   }
+  ]
+ },
+ "mlm-binary-position": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/team-referral/mlm-binary-position-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "network.binary-position#position",
+      "x": 6.92,
+      "y": 29.65,
+      "w": 86.15,
+      "h": 4.5
+     },
+     {
+      "id": "network.binary-position#legs",
+      "x": 2.31,
+      "y": 37.71,
+      "w": 95.38,
+      "h": 53.05
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/team-referral/mlm-binary-position-2.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "network.binary-position#balance",
+      "x": 2.31,
+      "y": 9.8,
+      "w": 95.38,
+      "h": 48.79
+     },
+     {
+      "id": "network.binary-position#link",
+      "x": 2.31,
+      "y": 59.3,
+      "w": 95.38,
+      "h": 24.4
+     }
+    ]
+   }
+  ]
+ },
+ "mlm-commissions": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/team-referral/mlm-commissions-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "network.mlm-commissions#kpis",
+      "x": 2.31,
+      "y": 30.98,
+      "w": 95.38,
+      "h": 30.57
+     },
+     {
+      "id": "network.mlm-commissions#filter",
+      "x": 6.41,
+      "y": 71.36,
+      "w": 87.18,
+      "h": 19.4
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/team-referral/mlm-commissions-2.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "network.mlm-commissions#row",
+      "x": 6.41,
+      "y": 40.67,
+      "w": 92.82,
+      "h": 11.23
+     }
+    ]
+   }
+  ]
+ },
+ "mlm-dashboard": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/team-referral/mlm-dashboard-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "network.dashboard#status",
+      "x": 6.92,
+      "y": 27.13,
+      "w": 86.15,
+      "h": 8.77
+     },
+     {
+      "id": "network.dashboard#link",
+      "x": 6.92,
+      "y": 36.37,
+      "w": 86.15,
+      "h": 5.92
+     },
+     {
+      "id": "network.dashboard#tiles",
+      "x": 2.31,
+      "y": 52.25,
+      "w": 95.38,
+      "h": 27.19
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/team-referral/mlm-dashboard-2.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "network.dashboard#kpis",
+      "x": 2.31,
+      "y": 9.77,
+      "w": 95.38,
+      "h": 30.57
+     },
+     {
+      "id": "network.dashboard#binary",
+      "x": 6.41,
+      "y": 50.24,
+      "w": 87.18,
+      "h": 36.43
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/team-referral/mlm-dashboard-3.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "network.dashboard#recent",
+      "x": 6.41,
+      "y": 7.96,
+      "w": 87.18,
+      "h": 6.49
+     },
+     {
+      "id": "network.dashboard#retention",
+      "x": 6.41,
+      "y": 63.77,
+      "w": 87.18,
+      "h": 6.49
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/team-referral/mlm-dashboard-4.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "network.dashboard#rank",
+      "x": 6.41,
+      "y": 27.14,
+      "w": 87.18,
+      "h": 6.49
+     }
+    ]
+   }
+  ]
+ },
+ "mlm-genealogy": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/team-referral/mlm-genealogy-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "network.genealogy#me",
+      "x": 2.31,
+      "y": 10.31,
+      "w": 95.38,
+      "h": 21.42
+     },
+     {
+      "id": "network.genealogy#switch",
+      "x": 2.31,
+      "y": 32.67,
+      "w": 95.38,
+      "h": 8.41
+     },
+     {
+      "id": "network.genealogy#retention",
+      "x": 2.31,
+      "y": 55.15,
+      "w": 95.38,
+      "h": 21.09
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/team-referral/mlm-genealogy-2.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "network.genealogy#rates",
+      "x": 2.31,
+      "y": 9.77,
+      "w": 95.38,
+      "h": 30.92
+     },
+     {
+      "id": "network.genealogy#rings",
+      "x": 5.9,
+      "y": 70.68,
+      "w": 88.21,
+      "h": 20.08
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/team-referral/mlm-genealogy-3.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "network.genealogy#link",
+      "x": 2.31,
+      "y": 72.16,
+      "w": 96.92,
+      "h": 18.6
+     }
+    ]
+   }
+  ]
+ },
+ "mlm-management": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/team-referral/mlm-management-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "network.management#switch",
+      "x": 2.31,
+      "y": 32.67,
+      "w": 95.38,
+      "h": 8.41
+     },
+     {
+      "id": "network.management#overview",
+      "x": 2.31,
+      "y": 60.66,
+      "w": 95.38,
+      "h": 23.55
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/team-referral/mlm-management-2.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "network.management#rates",
+      "x": 6.92,
+      "y": 9.8,
+      "w": 86.15,
+      "h": 4.03
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/team-referral/mlm-management-3.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "network.management#pyramid",
+      "x": 5.9,
+      "y": 9.8,
+      "w": 88.21,
+      "h": 4.03
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/team-referral/mlm-management-4.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "network.management#parent",
+      "x": 2.31,
+      "y": 9.86,
+      "w": 95.38,
+      "h": 12.03
+     },
+     {
+      "id": "network.management#latest",
+      "x": 6.92,
+      "y": 24.97,
+      "w": 86.15,
+      "h": 4.03
+     },
+     {
+      "id": "network.management#list",
+      "x": 6.92,
+      "y": 48.96,
+      "w": 86.15,
+      "h": 6.4
+     }
+    ]
+   }
+  ]
+ },
+ "mlm-referral": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/team-referral/mlm-referral-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "network.referral#qr",
+      "x": 14.87,
+      "y": 49.47,
+      "w": 70.26,
+      "h": 32.46
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/team-referral/mlm-referral-2.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "network.referral#qr-buttons",
+      "x": 6.41,
+      "y": 9.77,
+      "w": 87.18,
+      "h": 6.87
+     },
+     {
+      "id": "network.referral#link",
+      "x": 6.41,
+      "y": 28.58,
+      "w": 87.18,
+      "h": 11.17
+     },
+     {
+      "id": "network.referral#code",
+      "x": 6.41,
+      "y": 40.46,
+      "w": 87.18,
+      "h": 11.17
+     },
+     {
+      "id": "network.referral#share",
+      "x": 2.31,
+      "y": 54.47,
+      "w": 95.38,
+      "h": 24.5
+     }
+    ]
+   }
+  ]
+ },
+ "mlm-team": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/team-referral/mlm-team-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "network.team#me",
+      "x": 2.31,
+      "y": 10.31,
+      "w": 95.38,
+      "h": 21.42
+     },
+     {
+      "id": "network.team#switch",
+      "x": 2.31,
+      "y": 32.67,
+      "w": 95.38,
+      "h": 8.41
+     },
+     {
+      "id": "network.team#count",
+      "x": 6.92,
+      "y": 56.58,
+      "w": 86.15,
+      "h": 6.87
+     },
+     {
+      "id": "network.team#search",
+      "x": 6.92,
+      "y": 63.68,
+      "w": 86.15,
+      "h": 6.4
+     },
+     {
+      "id": "network.team#filter",
+      "x": 6.92,
+      "y": 70.32,
+      "w": 86.15,
+      "h": 5.69
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/team-referral/mlm-team-2.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "network.team#row",
+      "x": 6.92,
+      "y": 73.46,
+      "w": 86.15,
+      "h": 8.26
+     }
+    ]
+   }
+  ]
+ },
+ "ranks-dashboard": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/team-referral/ranks-dashboard-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "network.ranks#points",
+      "x": 6.92,
+      "y": 26.1,
+      "w": 86.15,
+      "h": 4.5
+     },
+     {
+      "id": "network.ranks#next",
+      "x": 6.41,
+      "y": 43.48,
+      "w": 87.18,
+      "h": 6.1
+     },
+     {
+      "id": "network.ranks#conditions",
+      "x": 6.41,
+      "y": 54.89,
+      "w": 87.18,
+      "h": 4.03
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/team-referral/ranks-dashboard-2.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "network.ranks#card",
+      "x": 7.95,
+      "y": 9.86,
+      "w": 84.1,
+      "h": 6.4
+     },
+     {
+      "id": "network.ranks#shortcuts",
+      "x": 2.31,
+      "y": 19.34,
+      "w": 95.38,
+      "h": 20.02
+     },
+     {
+      "id": "network.ranks#perks",
+      "x": 2.31,
+      "y": 40.08,
+      "w": 95.38,
+      "h": 50.68
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/team-referral/ranks-dashboard-3.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "network.ranks#roadmap",
+      "x": 6.41,
+      "y": 9.86,
+      "w": 87.18,
+      "h": 6.49
+     }
+    ]
+   }
+  ]
+ },
+ "ranks-id-card": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/team-referral/ranks-id-card-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "network.id-card#card",
+      "x": 6.41,
+      "y": 38.86,
+      "w": 87.18,
+      "h": 51.9
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/team-referral/ranks-id-card-2.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "network.id-card#buttons",
+      "x": 6.41,
+      "y": 9.87,
+      "w": 87.18,
+      "h": 19.19
+     },
+     {
+      "id": "network.id-card#print",
+      "x": 6.41,
+      "y": 41.01,
+      "w": 87.18,
+      "h": 26.37
+     },
+     {
+      "id": "network.id-card#stats",
+      "x": 2.31,
+      "y": 70.22,
+      "w": 95.38,
+      "h": 20.54
+     }
+    ]
+   }
+  ]
+ },
+ "ranks-leaderboard": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/team-referral/ranks-leaderboard-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "network.leaderboard#me",
+      "x": 6.92,
+      "y": 26.1,
+      "w": 86.15,
+      "h": 4.5
+     },
+     {
+      "id": "network.leaderboard#podium",
+      "x": 2.31,
+      "y": 34.15,
+      "w": 95.38,
+      "h": 20.02
+     },
+     {
+      "id": "network.leaderboard#table",
+      "x": 6.41,
+      "y": 63.98,
+      "w": 92.82,
+      "h": 5.66
+     }
+    ]
+   }
+  ]
+ },
+ "ranks-progress": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/team-referral/ranks-progress-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "network.ranks-progress#status",
+      "x": 6.92,
+      "y": 26.1,
+      "w": 86.15,
+      "h": 4.5
+     },
+     {
+      "id": "network.ranks-progress#item",
+      "x": 6.41,
+      "y": 43.25,
+      "w": 87.18,
+      "h": 21.26
+     },
+     {
+      "id": "network.ranks-progress#conditions",
+      "x": 23.59,
+      "y": 56.75,
+      "w": 66.92,
+      "h": 3.5
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/team-referral/ranks-progress-2.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "network.ranks-progress#meter",
+      "x": 23.59,
+      "y": 9.84,
+      "w": 66.92,
+      "h": 5.63
+     }
+    ]
+   }
+  ]
+ },
+ "team-transfer-approvals": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/team-referral/team-transfer-approvals-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "network.team-transfer-approvals#tabs",
+      "x": 6.41,
+      "y": 42.42,
+      "w": 72.24,
+      "h": 6.4
+     },
+     {
+      "id": "network.team-transfer-approvals#card",
+      "x": 10.51,
+      "y": 51.42,
+      "w": 78.97,
+      "h": 9.18
+     },
+     {
+      "id": "network.team-transfer-approvals#acts",
+      "x": 10.51,
+      "y": 81.36,
+      "w": 78.97,
+      "h": 5.45
+     }
+    ]
+   }
+  ]
+ },
+ "team-transfer-create": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/team-referral/team-transfer-create-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "network.team-transfer-create#code",
+      "x": 6.41,
+      "y": 40.61,
+      "w": 87.18,
+      "h": 12.83
+     },
+     {
+      "id": "network.team-transfer-create#reason",
+      "x": 6.41,
+      "y": 54.15,
+      "w": 87.18,
+      "h": 20.65
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/team-referral/team-transfer-create-2.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "network.team-transfer-create#notes",
+      "x": 6.41,
+      "y": 9.86,
+      "w": 87.18,
+      "h": 15.67
+     },
+     {
+      "id": "network.team-transfer-create#submit",
+      "x": 6.41,
+      "y": 26.24,
+      "w": 87.18,
+      "h": 6.87
+     },
+     {
+      "id": "network.team-transfer-create#current",
+      "x": 2.31,
+      "y": 35.96,
+      "w": 95.38,
+      "h": 18.39
+     },
+     {
+      "id": "network.team-transfer-create#fee",
+      "x": 2.31,
+      "y": 55.07,
+      "w": 95.38,
+      "h": 22.9
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/team-referral/team-transfer-create-3.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "network.team-transfer-create#steps",
+      "x": 2.31,
+      "y": 54.03,
+      "w": 95.38,
+      "h": 33.5
+     }
+    ]
+   }
+  ]
+ },
+ "team-transfer-index": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/team-referral/team-transfer-index-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "network.team-transfer#actions",
+      "x": 6.92,
+      "y": 25.33,
+      "w": 86.15,
+      "h": 6.4
+     },
+     {
+      "id": "network.team-transfer#card",
+      "x": 6.41,
+      "y": 37.41,
+      "w": 87.18,
+      "h": 6.34
+     },
+     {
+      "id": "network.team-transfer#acts",
+      "x": 6.41,
+      "y": 80.5,
+      "w": 87.18,
+      "h": 5.45
+     }
+    ]
+   }
+  ]
+ },
+ "team-transfer-show": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/team-referral/team-transfer-show-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "network.team-transfer-detail#status",
+      "x": 6.92,
+      "y": 29.65,
+      "w": 86.15,
+      "h": 4.5
+     },
+     {
+      "id": "network.team-transfer-detail#flow",
+      "x": 2.31,
+      "y": 37.71,
+      "w": 95.38,
+      "h": 47.03
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/team-referral/team-transfer-show-2.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "network.team-transfer-detail#timeline",
+      "x": 2.31,
+      "y": 26.92,
+      "w": 95.38,
+      "h": 16.85
+     },
+     {
+      "id": "network.team-transfer-detail#fee",
+      "x": 2.31,
+      "y": 44.48,
+      "w": 95.38,
+      "h": 18.63
+     },
+     {
+      "id": "network.team-transfer-detail#actions",
+      "x": 2.31,
+      "y": 63.82,
+      "w": 95.38,
+      "h": 23.73
+     }
+    ]
+   }
+  ]
+ },
+ "zone-map-index": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/team-referral/zone-map-index-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "network.zone-map#near-locate",
+      "x": 7.44,
+      "y": 29.5,
+      "w": 85.13,
+      "h": 6.87
+     },
+     {
+      "id": "network.zone-map#near-pick",
+      "x": 7.44,
+      "y": 36.14,
+      "w": 42.82,
+      "h": 6.87
+     },
+     {
+      "id": "network.zone-map#near-messages",
+      "x": 49.74,
+      "y": 36.14,
+      "w": 42.82,
+      "h": 6.87
+     }
+    ]
+   }
+  ]
+ }
+}

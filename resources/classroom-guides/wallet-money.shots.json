@@ -1,0 +1,918 @@
+{
+ "kyc-create": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/wallet-money/kyc-create-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "signup.kyc#id-card",
+      "x": 6.41,
+      "y": 40.61,
+      "w": 87.18,
+      "h": 28.47
+     },
+     {
+      "id": "signup.kyc#selfie",
+      "x": 6.41,
+      "y": 69.79,
+      "w": 87.18,
+      "h": 20.97
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/wallet-money/kyc-create-2.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "signup.kyc#submit",
+      "x": 49.74,
+      "y": 31.31,
+      "w": 43.85,
+      "h": 6.87
+     },
+     {
+      "id": "signup.kyc#tips",
+      "x": 2.31,
+      "y": 49.02,
+      "w": 95.38,
+      "h": 38.51
+     }
+    ]
+   }
+  ]
+ },
+ "kyc-index": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/wallet-money/kyc-index-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "signup.kyc#pill",
+      "x": 6.92,
+      "y": 28.67,
+      "w": 86.15,
+      "h": 4.5
+     },
+     {
+      "id": "signup.kyc#status",
+      "x": 2.31,
+      "y": 36.73,
+      "w": 95.38,
+      "h": 47.01
+     },
+     {
+      "id": "signup.kyc#start",
+      "x": 27.96,
+      "y": 71.18,
+      "w": 44.08,
+      "h": 6.4
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/wallet-money/kyc-index-2.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "signup.kyc#how",
+      "x": 2.31,
+      "y": 48.67,
+      "w": 95.38,
+      "h": 38.86
+     }
+    ]
+   }
+  ]
+ },
+ "nfc-index": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/wallet-money/nfc-index-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "wallet.nfc#stats",
+      "x": 2.31,
+      "y": 27.93,
+      "w": 95.38,
+      "h": 32.79
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/wallet-money/nfc-index-2.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "wallet.nfc#status",
+      "x": 6.41,
+      "y": 21.18,
+      "w": 87.18,
+      "h": 3.79
+     },
+     {
+      "id": "wallet.nfc#limit",
+      "x": 6.41,
+      "y": 25.68,
+      "w": 87.18,
+      "h": 8.95
+     },
+     {
+      "id": "wallet.nfc#actions",
+      "x": 6.41,
+      "y": 55.07,
+      "w": 87.18,
+      "h": 10.66
+     }
+    ]
+   }
+  ]
+ },
+ "nfc-show": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/wallet-money/nfc-show-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "wallet.nfc-card#balance",
+      "x": 2.31,
+      "y": 34.15,
+      "w": 95.38,
+      "h": 56.61
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/wallet-money/nfc-show-2.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "wallet.nfc-card#recent",
+      "x": 2.31,
+      "y": 9.77,
+      "w": 95.38,
+      "h": 23.28
+     },
+     {
+      "id": "wallet.nfc-card#status",
+      "x": 2.31,
+      "y": 33.77,
+      "w": 95.38,
+      "h": 32.88
+     },
+     {
+      "id": "wallet.nfc-card#limits",
+      "x": 2.31,
+      "y": 67.36,
+      "w": 95.38,
+      "h": 23.4
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/wallet-money/nfc-show-3.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "wallet.nfc-card#auto",
+      "x": 2.31,
+      "y": 67.71,
+      "w": 95.38,
+      "h": 19.88
+     }
+    ]
+   }
+  ]
+ },
+ "nfc-transactions": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/wallet-money/nfc-transactions-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "wallet.nfc-history#head",
+      "x": 6.92,
+      "y": 10.78,
+      "w": 86.15,
+      "h": 19.82
+     },
+     {
+      "id": "wallet.nfc-history#list",
+      "x": 2.31,
+      "y": 34.15,
+      "w": 95.38,
+      "h": 30.72
+     }
+    ]
+   }
+  ]
+ },
+ "wallet-debts": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/wallet-money/wallet-debts-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "wallet.debts#stats",
+      "x": 2.31,
+      "y": 40.11,
+      "w": 95.38,
+      "h": 29.12
+     },
+     {
+      "id": "wallet.debts#auto",
+      "x": 2.31,
+      "y": 70.18,
+      "w": 95.38,
+      "h": 12.03
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/wallet-money/wallet-debts-2.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "wallet.debts#list",
+      "x": 2.31,
+      "y": 56.73,
+      "w": 95.38,
+      "h": 30.78
+     },
+     {
+      "id": "wallet.debts#filter",
+      "x": 6.41,
+      "y": 65.59,
+      "w": 87.18,
+      "h": 6.4
+     }
+    ]
+   }
+  ]
+ },
+ "wallet-deposit": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/wallet-money/wallet-deposit-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "wallet.deposit#method",
+      "x": 6.41,
+      "y": 49.74,
+      "w": 87.18,
+      "h": 14.57
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/wallet-money/wallet-deposit-2.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "wallet.deposit#bank-amount",
+      "x": 6.41,
+      "y": 9.78,
+      "w": 87.18,
+      "h": 24.67
+     },
+     {
+      "id": "wallet.deposit#bank-submit",
+      "x": 6.41,
+      "y": 45.39,
+      "w": 87.18,
+      "h": 6.87
+     },
+     {
+      "id": "wallet.deposit#tips",
+      "x": 2.31,
+      "y": 55.1,
+      "w": 95.38,
+      "h": 35.66
+     }
+    ]
+   }
+  ]
+ },
+ "wallet-index": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/wallet-money/wallet-index-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "wallet.index#balance",
+      "x": 6.92,
+      "y": 31.78,
+      "w": 86.15,
+      "h": 8.18
+     },
+     {
+      "id": "wallet.index#menu",
+      "x": 2.31,
+      "y": 55.37,
+      "w": 95.38,
+      "h": 27.19
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/wallet-money/wallet-index-2.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "wallet.index#stats",
+      "x": 2.31,
+      "y": 9.81,
+      "w": 95.38,
+      "h": 30.57
+     },
+     {
+      "id": "wallet.index#recent",
+      "x": 2.31,
+      "y": 41.4,
+      "w": 95.38,
+      "h": 49.35
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/wallet-money/wallet-index-3.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "wallet.index#accounts",
+      "x": 2.31,
+      "y": 62.04,
+      "w": 95.38,
+      "h": 25.62
+     }
+    ]
+   }
+  ]
+ },
+ "wallet-payment-methods": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/wallet-money/wallet-payment-methods-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "wallet.payment-methods#add",
+      "x": 6.92,
+      "y": 40.14,
+      "w": 86.15,
+      "h": 6.4
+     },
+     {
+      "id": "wallet.payment-methods#list",
+      "x": 2.31,
+      "y": 50.1,
+      "w": 95.38,
+      "h": 37.91
+     }
+    ]
+   }
+  ]
+ },
+ "wallet-qr-code": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/wallet-money/wallet-qr-code-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "wallet.qr-code#qr",
+      "x": 14.87,
+      "y": 49.47,
+      "w": 70.26,
+      "h": 32.46
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/wallet-money/wallet-qr-code-2.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "wallet.qr-code#amount",
+      "x": 10.26,
+      "y": 9.77,
+      "w": 79.49,
+      "h": 14.48
+     },
+     {
+      "id": "wallet.qr-code#share",
+      "x": 6.41,
+      "y": 25.21,
+      "w": 87.18,
+      "h": 13.51
+     },
+     {
+      "id": "wallet.qr-code#fees",
+      "x": 2.31,
+      "y": 41.56,
+      "w": 95.38,
+      "h": 21.98
+     },
+     {
+      "id": "wallet.qr-code#howto",
+      "x": 2.31,
+      "y": 64.25,
+      "w": 95.38,
+      "h": 26.51
+     }
+    ]
+   }
+  ]
+ },
+ "wallet-qr-transfer": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/wallet-money/wallet-qr-transfer-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "wallet.qr-transfer#balance",
+      "x": 6.92,
+      "y": 26.1,
+      "w": 86.15,
+      "h": 8.18
+     },
+     {
+      "id": "wallet.qr-transfer#pay",
+      "x": 2.31,
+      "y": 37.83,
+      "w": 95.38,
+      "h": 52.93
+     },
+     {
+      "id": "wallet.qr-transfer#modes",
+      "x": 6.41,
+      "y": 46.93,
+      "w": 87.18,
+      "h": 6.4
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/wallet-money/wallet-qr-transfer-2.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "wallet.qr-transfer#howto",
+      "x": 2.31,
+      "y": 52.38,
+      "w": 95.38,
+      "h": 35.16
+     }
+    ]
+   }
+  ]
+ },
+ "wallet-tax-certificates-index": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/wallet-money/wallet-tax-certificates-index-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "wallet.tax-certificates#stats",
+      "x": 2.31,
+      "y": 31.75,
+      "w": 95.38,
+      "h": 23.93
+     },
+     {
+      "id": "wallet.tax-certificates#list",
+      "x": 2.31,
+      "y": 56.64,
+      "w": 95.38,
+      "h": 24.17
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/wallet-money/wallet-tax-certificates-index-2.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "wallet.tax-certificates#profile",
+      "x": 2.31,
+      "y": 29.98,
+      "w": 95.38,
+      "h": 57.52
+     }
+    ]
+   }
+  ]
+ },
+ "wallet-topup": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/wallet-money/wallet-topup-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "wallet.topup#amount",
+      "x": 6.41,
+      "y": 47.16,
+      "w": 87.18,
+      "h": 24.67
+     },
+     {
+      "id": "wallet.topup#next",
+      "x": 6.41,
+      "y": 72.55,
+      "w": 87.18,
+      "h": 6.4
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/wallet-money/wallet-topup-2.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "wallet.topup#steps",
+      "x": 2.31,
+      "y": 27.53,
+      "w": 95.38,
+      "h": 30.88
+     },
+     {
+      "id": "wallet.topup#use",
+      "x": 2.31,
+      "y": 59.11,
+      "w": 95.38,
+      "h": 28.47
+     }
+    ]
+   }
+  ]
+ },
+ "wallet-topup-payment": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/wallet-money/wallet-topup-payment-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "wallet.topup-payment#amount",
+      "x": 6.92,
+      "y": 26.1,
+      "w": 86.15,
+      "h": 8.18
+     },
+     {
+      "id": "wallet.topup-payment#method",
+      "x": 6.41,
+      "y": 47.16,
+      "w": 87.18,
+      "h": 12.44
+     },
+     {
+      "id": "wallet.topup-payment#submit",
+      "x": 6.41,
+      "y": 60.32,
+      "w": 87.18,
+      "h": 6.4
+     }
+    ]
+   }
+  ]
+ },
+ "wallet-topup-status": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/wallet-money/wallet-topup-status-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "wallet.topup-status#state",
+      "x": 6.92,
+      "y": 10.78,
+      "w": 86.15,
+      "h": 35.64
+     },
+     {
+      "id": "wallet.topup-status#bank",
+      "x": 6.41,
+      "y": 59.3,
+      "w": 87.18,
+      "h": 27.34
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/wallet-money/wallet-topup-status-2.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "wallet.topup-status#detail",
+      "x": 6.41,
+      "y": 22.78,
+      "w": 87.18,
+      "h": 20.38
+     },
+     {
+      "id": "wallet.topup-status#actions",
+      "x": 6.41,
+      "y": 47.75,
+      "w": 87.18,
+      "h": 6.87
+     },
+     {
+      "id": "wallet.topup-status#help",
+      "x": 2.31,
+      "y": 57.47,
+      "w": 95.38,
+      "h": 30.13
+     }
+    ]
+   }
+  ]
+ },
+ "wallet-transactions": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/wallet-money/wallet-transactions-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "wallet.transactions#menu",
+      "x": 2.31,
+      "y": 40.65,
+      "w": 95.38,
+      "h": 12.65
+     },
+     {
+      "id": "wallet.transactions#stats",
+      "x": 2.31,
+      "y": 54.24,
+      "w": 95.38,
+      "h": 23.93
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/wallet-money/wallet-transactions-2.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "wallet.transactions#filter",
+      "x": 2.31,
+      "y": 9.81,
+      "w": 95.38,
+      "h": 48.76
+     },
+     {
+      "id": "wallet.transactions#list",
+      "x": 2.31,
+      "y": 59.52,
+      "w": 95.38,
+      "h": 31.24
+     }
+    ]
+   }
+  ]
+ },
+ "wallet-transfer": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/wallet-money/wallet-transfer-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "wallet.transfer#balance",
+      "x": 6.92,
+      "y": 28.67,
+      "w": 86.15,
+      "h": 8.18
+     },
+     {
+      "id": "wallet.transfer#to",
+      "x": 6.41,
+      "y": 49.74,
+      "w": 87.18,
+      "h": 14.96
+     },
+     {
+      "id": "wallet.transfer#amount",
+      "x": 6.41,
+      "y": 65.41,
+      "w": 87.18,
+      "h": 21.59
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/wallet-money/wallet-transfer-2.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "wallet.transfer#submit",
+      "x": 6.41,
+      "y": 12.54,
+      "w": 87.18,
+      "h": 6.87
+     },
+     {
+      "id": "wallet.transfer#my-address",
+      "x": 2.31,
+      "y": 26.28,
+      "w": 95.38,
+      "h": 27.81
+     },
+     {
+      "id": "wallet.transfer#before",
+      "x": 2.31,
+      "y": 54.81,
+      "w": 95.38,
+      "h": 32.75
+     }
+    ]
+   }
+  ]
+ },
+ "wallet-withdraw": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/wallet-money/wallet-withdraw-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "wallet.withdraw#balance",
+      "x": 6.92,
+      "y": 32.23,
+      "w": 86.15,
+      "h": 11.2
+     },
+     {
+      "id": "wallet.withdraw#blocked",
+      "x": 2.31,
+      "y": 47.22,
+      "w": 95.38,
+      "h": 19.19
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/wallet-money/wallet-withdraw-2.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "wallet.withdraw#method",
+      "x": 6.41,
+      "y": 9.87,
+      "w": 87.18,
+      "h": 18.39
+     },
+     {
+      "id": "wallet.withdraw#amount",
+      "x": 6.41,
+      "y": 28.98,
+      "w": 87.18,
+      "h": 19.46
+     },
+     {
+      "id": "wallet.withdraw#submit",
+      "x": 6.41,
+      "y": 79.07,
+      "w": 87.18,
+      "h": 6.87
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/wallet-money/wallet-withdraw-3.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "wallet.withdraw#rules",
+      "x": 2.31,
+      "y": 9.87,
+      "w": 95.38,
+      "h": 80.89
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/wallet-money/wallet-withdraw-4.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "wallet.withdraw#requests",
+      "x": 2.31,
+      "y": 71.93,
+      "w": 95.38,
+      "h": 15.64
+     }
+    ]
+   }
+  ]
+ },
+ "wallet-withdrawals": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/wallet-money/wallet-withdrawals-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "wallet.withdrawals#new",
+      "x": 6.92,
+      "y": 37.57,
+      "w": 86.15,
+      "h": 6.4
+     },
+     {
+      "id": "wallet.withdrawals#stats",
+      "x": 2.31,
+      "y": 47.76,
+      "w": 95.38,
+      "h": 30.57
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/wallet-money/wallet-withdrawals-2.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "wallet.withdrawals#list",
+      "x": 2.31,
+      "y": 9.84,
+      "w": 95.38,
+      "h": 37.2
+     },
+     {
+      "id": "wallet.withdrawals#status",
+      "x": 2.31,
+      "y": 47.76,
+      "w": 95.38,
+      "h": 30.18
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/wallet-money/wallet-withdrawals-3.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "wallet.withdrawals#timeline",
+      "x": 2.31,
+      "y": 44.05,
+      "w": 95.38,
+      "h": 43.51
+     }
+    ]
+   }
+  ]
+ }
+}

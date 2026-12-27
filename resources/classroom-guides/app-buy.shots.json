@@ -1,0 +1,591 @@
+{
+ "cart": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/app-buy/cart-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "order.cart#more-actions",
+      "x": 62.12,
+      "y": 1.42,
+      "w": 21.73,
+      "h": 5.69
+     },
+     {
+      "id": "order.cart#items",
+      "x": 2.82,
+      "y": 19.79,
+      "w": 94.36,
+      "h": 45.02
+     },
+     {
+      "id": "order.cart#remove",
+      "x": 30.51,
+      "y": 28.67,
+      "w": 62.56,
+      "h": 4.74
+     },
+     {
+      "id": "order.cart#qty",
+      "x": 30.51,
+      "y": 34.72,
+      "w": 62.56,
+      "h": 6.87
+     },
+     {
+      "id": "order.cart#summary",
+      "x": 2.82,
+      "y": 63.63,
+      "w": 94.36,
+      "h": 19.79
+     },
+     {
+      "id": "order.cart#checkout",
+      "x": 51.03,
+      "y": 91,
+      "w": 46.15,
+      "h": 8.18
+     },
+     {
+      "id": "order.cart#total",
+      "x": 2.82,
+      "y": 91.82,
+      "w": 47.69,
+      "h": 6.52
+     }
+    ]
+   }
+  ]
+ },
+ "checkout": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/app-buy/checkout-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "order.checkout-app#address",
+      "x": 2.82,
+      "y": 10.31,
+      "w": 94.36,
+      "h": 18.48
+     },
+     {
+      "id": "order.checkout-app#delivery",
+      "x": 2.82,
+      "y": 27.61,
+      "w": 94.36,
+      "h": 37.56
+     },
+     {
+      "id": "order.checkout-app#payment",
+      "x": 2.82,
+      "y": 63.98,
+      "w": 94.36,
+      "h": 25.95
+     },
+     {
+      "id": "order.checkout-app#submit",
+      "x": 51.03,
+      "y": 91,
+      "w": 46.15,
+      "h": 8.18
+     },
+     {
+      "id": "order.checkout-app#bar-total",
+      "x": 2.82,
+      "y": 91.82,
+      "w": 47.69,
+      "h": 6.52
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/app-buy/checkout-2.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "order.checkout-app#coupon",
+      "x": 2.82,
+      "y": 9.6,
+      "w": 94.36,
+      "h": 20.97
+     },
+     {
+      "id": "order.checkout-app#summary",
+      "x": 2.82,
+      "y": 29.38,
+      "w": 94.36,
+      "h": 31.52
+     },
+     {
+      "id": "order.checkout-app#notes",
+      "x": 2.82,
+      "y": 59.72,
+      "w": 94.36,
+      "h": 20.26
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/app-buy/checkout-3.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "order.checkout-app#total",
+      "x": 2.82,
+      "y": 65.17,
+      "w": 94.36,
+      "h": 18.6
+     }
+    ]
+   }
+  ]
+ },
+ "order": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/app-buy/order-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "order.order-detail#tabs",
+      "x": 2.82,
+      "y": 10.31,
+      "w": 94.36,
+      "h": 8.06
+     },
+     {
+      "id": "order.order-detail#chat",
+      "x": 2.82,
+      "y": 17.18,
+      "w": 94.36,
+      "h": 12.8
+     },
+     {
+      "id": "order.order-detail#header",
+      "x": 2.82,
+      "y": 28.79,
+      "w": 94.36,
+      "h": 23.82
+     },
+     {
+      "id": "order.order-detail#rider",
+      "x": 2.82,
+      "y": 51.42,
+      "w": 94.36,
+      "h": 14.34
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/app-buy/order-2.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "order.order-detail#timeline",
+      "x": 2.82,
+      "y": 9.6,
+      "w": 94.36,
+      "h": 47.63
+     },
+     {
+      "id": "order.order-detail#items",
+      "x": 2.82,
+      "y": 56.04,
+      "w": 94.36,
+      "h": 29.5
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/app-buy/order-3.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "order.order-detail#address",
+      "x": 2.82,
+      "y": 14.45,
+      "w": 94.36,
+      "h": 17.65
+     },
+     {
+      "id": "order.order-detail#summary",
+      "x": 2.82,
+      "y": 30.92,
+      "w": 94.36,
+      "h": 18.6
+     },
+     {
+      "id": "order.order-detail#cancel",
+      "x": 2.82,
+      "y": 48.34,
+      "w": 94.36,
+      "h": 8.53
+     },
+     {
+      "id": "order.order-detail#help",
+      "x": 2.82,
+      "y": 90.64,
+      "w": 94.36,
+      "h": 7.11
+     }
+    ]
+   }
+  ]
+ },
+ "order-chat": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/app-buy/order-chat-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "market.order-chat-app#send",
+      "x": 34.62,
+      "y": 90.64,
+      "w": 52.31,
+      "h": 9
+     },
+     {
+      "id": "market.order-chat-app#tools",
+      "x": 0.77,
+      "y": 93.25,
+      "w": 12.82,
+      "h": 6.4
+     }
+    ]
+   }
+  ]
+ },
+ "orders": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/app-buy/orders-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "order.my-orders#header",
+      "x": 0.77,
+      "y": 7.94,
+      "w": 98.46,
+      "h": 9.95
+     },
+     {
+      "id": "order.my-orders#tabs",
+      "x": 0.77,
+      "y": 16.71,
+      "w": 98.46,
+      "h": 6.64
+     },
+     {
+      "id": "order.my-orders#card",
+      "x": 0.77,
+      "y": 22.16,
+      "w": 98.46,
+      "h": 25
+     }
+    ]
+   }
+  ]
+ },
+ "product": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/app-buy/product-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "order.product-app#gallery",
+      "x": 0.77,
+      "y": 0,
+      "w": 98.46,
+      "h": 43.13
+     },
+     {
+      "id": "order.product-app#topbar",
+      "x": 0.77,
+      "y": 0.36,
+      "w": 98.46,
+      "h": 6.64
+     },
+     {
+      "id": "order.product-app#price",
+      "x": 7.95,
+      "y": 47.87,
+      "w": 84.1,
+      "h": 6.16
+     },
+     {
+      "id": "order.product-app#rating",
+      "x": 7.95,
+      "y": 52.84,
+      "w": 84.1,
+      "h": 4.38
+     },
+     {
+      "id": "order.product-app#stock",
+      "x": 7.95,
+      "y": 56.04,
+      "w": 84.1,
+      "h": 4.15
+     },
+     {
+      "id": "order.product-app#shop",
+      "x": 2.82,
+      "y": 61.37,
+      "w": 94.36,
+      "h": 11.14
+     },
+     {
+      "id": "order.product-app#qty",
+      "x": 2.82,
+      "y": 83.65,
+      "w": 94.36,
+      "h": 8.53
+     },
+     {
+      "id": "order.product-app#add-cart",
+      "x": 2.82,
+      "y": 91,
+      "w": 46.92,
+      "h": 8.18
+     },
+     {
+      "id": "order.product-app#buy-now",
+      "x": 50.26,
+      "y": 91,
+      "w": 46.92,
+      "h": 8.18
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/app-buy/product-2.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "order.product-app#details",
+      "x": 2.82,
+      "y": 37.91,
+      "w": 94.36,
+      "h": 14.93
+     },
+     {
+      "id": "order.product-app#reviews",
+      "x": 2.82,
+      "y": 51.66,
+      "w": 94.36,
+      "h": 20.02
+     },
+     {
+      "id": "order.product-app#save-share",
+      "x": 2.82,
+      "y": 70.5,
+      "w": 94.36,
+      "h": 8.77
+     }
+    ]
+   }
+  ]
+ },
+ "shop": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/app-buy/shop-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "order.browse-app#cart",
+      "x": 70.51,
+      "y": 1.18,
+      "w": 13.33,
+      "h": 6.16
+     },
+     {
+      "id": "order.browse-app#search",
+      "x": 2.82,
+      "y": 10.31,
+      "w": 94.36,
+      "h": 9.24
+     },
+     {
+      "id": "order.browse-app#market",
+      "x": 2.82,
+      "y": 18.36,
+      "w": 94.36,
+      "h": 24.17
+     },
+     {
+      "id": "order.browse-app#stores",
+      "x": 2.82,
+      "y": 41.35,
+      "w": 94.36,
+      "h": 24.41
+     },
+     {
+      "id": "order.browse-app#categories",
+      "x": 2.82,
+      "y": 64.57,
+      "w": 94.36,
+      "h": 8.53
+     },
+     {
+      "id": "order.browse-app#sort",
+      "x": 2.82,
+      "y": 78.32,
+      "w": 94.36,
+      "h": 6.64
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/app-buy/shop-2.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "order.browse-app#product",
+      "x": 2.82,
+      "y": 10.55,
+      "w": 46.92,
+      "h": 36.02
+     }
+    ]
+   }
+  ]
+ },
+ "store": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/app-buy/store-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "order.store#header",
+      "x": 2.82,
+      "y": 9.6,
+      "w": 94.36,
+      "h": 50.59
+     },
+     {
+      "id": "order.store#actions",
+      "x": 7.31,
+      "y": 40.94,
+      "w": 85.38,
+      "h": 7.35
+     },
+     {
+      "id": "order.store#coupons",
+      "x": 2.82,
+      "y": 59,
+      "w": 94.36,
+      "h": 20.38
+     },
+     {
+      "id": "order.store#categories",
+      "x": 2.82,
+      "y": 78.2,
+      "w": 94.36,
+      "h": 18.13
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/app-buy/store-2.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "order.store#featured",
+      "x": 2.82,
+      "y": 9.83,
+      "w": 94.36,
+      "h": 41.47
+     },
+     {
+      "id": "order.store#filter",
+      "x": 2.82,
+      "y": 50.12,
+      "w": 94.36,
+      "h": 7.35
+     },
+     {
+      "id": "order.store#sort",
+      "x": 2.82,
+      "y": 63.15,
+      "w": 94.36,
+      "h": 6.64
+     },
+     {
+      "id": "order.store#grid",
+      "x": 2.82,
+      "y": 68.6,
+      "w": 46.92,
+      "h": 30.92
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/app-buy/store-3.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "order.store#reviews",
+      "x": 2.82,
+      "y": 34.24,
+      "w": 94.36,
+      "h": 63.51
+     }
+    ]
+   }
+  ]
+ },
+ "stores": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/app-buy/stores-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "order.stores-app#search",
+      "x": 2.82,
+      "y": 10.31,
+      "w": 94.36,
+      "h": 9.24
+     },
+     {
+      "id": "order.stores-app#strips",
+      "x": 2.82,
+      "y": 18.36,
+      "w": 94.36,
+      "h": 20.38
+     },
+     {
+      "id": "order.stores-app#row",
+      "x": 2.82,
+      "y": 44.43,
+      "w": 94.36,
+      "h": 14.1
+     }
+    ]
+   }
+  ]
+ }
+}

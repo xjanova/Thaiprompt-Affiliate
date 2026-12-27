@@ -1,0 +1,412 @@
+{
+ "tm-dashboard": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/app-market-shop/tm-dashboard-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "market-shop.dashboard-app#switch",
+      "x": 2.82,
+      "y": 10.31,
+      "w": 94.36,
+      "h": 7.58
+     },
+     {
+      "id": "market-shop.dashboard-app#open",
+      "x": 7.31,
+      "y": 59.42,
+      "w": 85.38,
+      "h": 10.07
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/app-market-shop/tm-dashboard-2.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "market-shop.dashboard-app#close",
+      "x": 7.31,
+      "y": 9.54,
+      "w": 85.38,
+      "h": 7.35
+     },
+     {
+      "id": "market-shop.dashboard-app#mobile",
+      "x": 7.31,
+      "y": 23.05,
+      "w": 85.38,
+      "h": 7.94
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/app-market-shop/tm-dashboard-3.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "market-shop.dashboard-app#manage",
+      "x": 2.82,
+      "y": 23.7,
+      "w": 94.36,
+      "h": 44.31
+     }
+    ]
+   }
+  ]
+ },
+ "tm-earnings": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/app-market-shop/tm-earnings-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "market-shop.earnings-app#period",
+      "x": 2.82,
+      "y": 30.57,
+      "w": 94.36,
+      "h": 5.21
+     },
+     {
+      "id": "market-shop.earnings-app#gp",
+      "x": 2.82,
+      "y": 36.02,
+      "w": 94.36,
+      "h": 8.77
+     },
+     {
+      "id": "market-shop.earnings-app#chart",
+      "x": 2.82,
+      "y": 46.45,
+      "w": 94.36,
+      "h": 34.48
+     },
+     {
+      "id": "market-shop.earnings-app#pending",
+      "x": 2.82,
+      "y": 82.58,
+      "w": 94.36,
+      "h": 16.94
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/app-market-shop/tm-earnings-2.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "market-shop.earnings-app#withdraw",
+      "x": 66.42,
+      "y": 89.87,
+      "w": 27.17,
+      "h": 5.92
+     }
+    ]
+   }
+  ]
+ },
+ "tm-listing-edit": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/app-market-shop/tm-listing-edit-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "market-shop.listing-edit-app#photos",
+      "x": 2.82,
+      "y": 24.17,
+      "w": 31.28,
+      "h": 14.45
+     },
+     {
+      "id": "market-shop.listing-edit-app#details",
+      "x": 2.82,
+      "y": 44.79,
+      "w": 94.36,
+      "h": 54.74
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/app-market-shop/tm-listing-edit-2.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "market-shop.listing-edit-app#options",
+      "x": 2.82,
+      "y": 34.36,
+      "w": 94.36,
+      "h": 30.33
+     },
+     {
+      "id": "market-shop.listing-edit-app#delete",
+      "x": 7.18,
+      "y": 88.39,
+      "w": 85.64,
+      "h": 7.35
+     }
+    ]
+   }
+  ]
+ },
+ "tm-listing-new": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/app-market-shop/tm-listing-new-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "market-shop.listing-create-app#photos",
+      "x": 2.82,
+      "y": 17.65,
+      "w": 29.23,
+      "h": 13.51
+     },
+     {
+      "id": "market-shop.listing-create-app#details",
+      "x": 2.82,
+      "y": 40.28,
+      "w": 94.36,
+      "h": 49.64
+     },
+     {
+      "id": "market-shop.listing-create-app#submit",
+      "x": 2.82,
+      "y": 91,
+      "w": 94.36,
+      "h": 8.18
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/app-market-shop/tm-listing-new-2.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "market-shop.listing-create-app#price",
+      "x": 6.92,
+      "y": 9.6,
+      "w": 86.15,
+      "h": 16
+     },
+     {
+      "id": "market-shop.listing-create-app#stock",
+      "x": 7.31,
+      "y": 57.05,
+      "w": 42.56,
+      "h": 13.98
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/app-market-shop/tm-listing-new-3.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "market-shop.listing-create-app#options",
+      "x": 2.82,
+      "y": 47.75,
+      "w": 94.36,
+      "h": 30.33
+     }
+    ]
+   }
+  ]
+ },
+ "tm-listings": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/app-market-shop/tm-listings-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "market-shop.listings-app#add",
+      "x": 2.82,
+      "y": 9.36,
+      "w": 94.36,
+      "h": 7.35
+     },
+     {
+      "id": "market-shop.listings-app#filter",
+      "x": 2.82,
+      "y": 16.94,
+      "w": 94.36,
+      "h": 7.11
+     },
+     {
+      "id": "market-shop.listings-app#edit",
+      "x": 2.82,
+      "y": 22.87,
+      "w": 46.92,
+      "h": 27.13
+     },
+     {
+      "id": "market-shop.listings-app#toggle",
+      "x": 33.85,
+      "y": 56.04,
+      "w": 12.82,
+      "h": 3.55
+     },
+     {
+      "id": "market-shop.listings-app#price",
+      "x": 5.9,
+      "y": 59.36,
+      "w": 40.77,
+      "h": 5.92
+     }
+    ]
+   }
+  ]
+ },
+ "tm-orders": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/app-market-shop/tm-orders-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "market-shop.orders-app#filter",
+      "x": 2.82,
+      "y": 17.18,
+      "w": 96.41,
+      "h": 7.11
+     },
+     {
+      "id": "market-shop.orders-app#card",
+      "x": 2.82,
+      "y": 23.1,
+      "w": 94.36,
+      "h": 72.27
+     },
+     {
+      "id": "market-shop.orders-app#steps",
+      "x": 8.21,
+      "y": 70.14,
+      "w": 84.87,
+      "h": 11.73
+     },
+     {
+      "id": "market-shop.orders-app#cancel",
+      "x": 32.23,
+      "y": 87.56,
+      "w": 36.82,
+      "h": 5.92
+     }
+    ]
+   }
+  ]
+ },
+ "tm-profile": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/app-market-shop/tm-profile-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "market-shop.profile-app#image",
+      "x": 2.82,
+      "y": 10.31,
+      "w": 94.36,
+      "h": 17.3
+     },
+     {
+      "id": "market-shop.profile-app#type",
+      "x": 2.82,
+      "y": 27.84,
+      "w": 94.36,
+      "h": 17.06
+     },
+     {
+      "id": "market-shop.profile-app#hours",
+      "x": 2.82,
+      "y": 45.62,
+      "w": 94.36,
+      "h": 18.84
+     },
+     {
+      "id": "market-shop.profile-app#save",
+      "x": 2.82,
+      "y": 91,
+      "w": 94.36,
+      "h": 8.18
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/app-market-shop/tm-profile-2.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "market-shop.profile-app#info",
+      "x": 2.82,
+      "y": 9.6,
+      "w": 94.36,
+      "h": 47.16
+     }
+    ]
+   }
+  ]
+ },
+ "tm-register": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/app-market-shop/tm-register-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "market-shop.register-app#info",
+      "x": 2.82,
+      "y": 56.52,
+      "w": 94.36,
+      "h": 33.41
+     },
+     {
+      "id": "market-shop.register-app#submit",
+      "x": 2.82,
+      "y": 91,
+      "w": 94.36,
+      "h": 8.18
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/app-market-shop/tm-register-2.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "market-shop.register-app#address",
+      "x": 2.82,
+      "y": 9.6,
+      "w": 94.36,
+      "h": 73.7
+     },
+     {
+      "id": "market-shop.register-app#pin",
+      "x": 6.92,
+      "y": 70.02,
+      "w": 43.33,
+      "h": 5.92
+     }
+    ]
+   }
+  ]
+ }
+}

@@ -265,7 +265,7 @@ a.nvm-cr-stat:hover img { transform: translateY(-3px) rotate(-4deg); }
     .nvm-cr-steps__img i { left: -30px; bottom: auto; top: 16px; }
     .nvm-cr-steps__txt { padding: 0; }
     .nvm-cr-card__body { padding: 14px 16px 16px; }
-    .nvm-cr-filters .nvm-cv-chips { flex-wrap: nowrap; margin: 0 -16px; padding: 2px 16px; overflow-x: auto; scrollbar-width: none; }
+    .nvm-cr-filters .nvm-cv-chips { flex-wrap: nowrap; margin: 0 -14px; padding: 2px 14px; overflow-x: auto; scrollbar-width: none; }
     .nvm-cr-filters .nvm-cv-chips::-webkit-scrollbar { display: none; }
     .nvm-cr-filters .nvm-cv-chipbtn { white-space: nowrap; }
     .nvm-cr-course__in { grid-template-columns: minmax(0, 1fr); gap: 20px; padding: 20px; }

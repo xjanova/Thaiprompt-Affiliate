@@ -1,0 +1,530 @@
+{
+ "booking": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/app-service/booking-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "service.booking-detail-app#status",
+      "x": 2.82,
+      "y": 10.31,
+      "w": 94.36,
+      "h": 49.53
+     },
+     {
+      "id": "service.booking-detail-app#map",
+      "x": 2.82,
+      "y": 60.55,
+      "w": 94.36,
+      "h": 38.98
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/app-service/booking-2.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "service.booking-detail-app#chat",
+      "x": 2.82,
+      "y": 24.17,
+      "w": 94.36,
+      "h": 11.37
+     },
+     {
+      "id": "service.booking-detail-app#help",
+      "x": 2.82,
+      "y": 90.64,
+      "w": 94.36,
+      "h": 7.11
+     }
+    ]
+   }
+  ]
+ },
+ "bookings": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/app-service/bookings-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "service.bookings-app#tabs",
+      "x": 0.77,
+      "y": 7.94,
+      "w": 98.46,
+      "h": 9
+     },
+     {
+      "id": "service.bookings-app#card",
+      "x": 2.82,
+      "y": 16.71,
+      "w": 94.36,
+      "h": 12.68
+     }
+    ]
+   }
+  ]
+ },
+ "favorite-riders": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/app-service/favorite-riders-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "service.favorite-riders-app#favorites",
+      "x": 2.82,
+      "y": 10.31,
+      "w": 94.36,
+      "h": 27.01
+     },
+     {
+      "id": "service.favorite-riders-app#add",
+      "x": 2.82,
+      "y": 38.03,
+      "w": 94.36,
+      "h": 35.43
+     }
+    ]
+   }
+  ]
+ },
+ "provider-apply": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/app-service/provider-apply-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "mark#0",
+      "x": 6.92,
+      "y": 19.08,
+      "w": 86.15,
+      "h": 7.11
+     },
+     {
+      "id": "mark#1",
+      "x": 6.92,
+      "y": 39.69,
+      "w": 86.15,
+      "h": 7.11
+     },
+     {
+      "id": "mark#2",
+      "x": 6.92,
+      "y": 52.73,
+      "w": 86.15,
+      "h": 11.61
+     },
+     {
+      "id": "mark#3",
+      "x": 34.87,
+      "y": 72.27,
+      "w": 32.22,
+      "h": 5.92
+     },
+     {
+      "id": "mark#4",
+      "x": 40.02,
+      "y": 91.82,
+      "w": 57.16,
+      "h": 7.35
+     }
+    ]
+   }
+  ]
+ },
+ "provider-earnings": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/app-service/provider-earnings-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "mark#0",
+      "x": 2.82,
+      "y": 9.36,
+      "w": 94.36,
+      "h": 6.16
+     },
+     {
+      "id": "mark#1",
+      "x": 2.82,
+      "y": 16.23,
+      "w": 46.92,
+      "h": 14.34
+     },
+     {
+      "id": "mark#2",
+      "x": 2.82,
+      "y": 30.81,
+      "w": 94.36,
+      "h": 12.56
+     },
+     {
+      "id": "mark#3",
+      "x": 2.82,
+      "y": 69.67,
+      "w": 94.36,
+      "h": 13.15
+     }
+    ]
+   }
+  ]
+ },
+ "provider-home": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/app-service/provider-home-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "mark#0",
+      "x": 2.82,
+      "y": 10.31,
+      "w": 94.36,
+      "h": 12.56
+     },
+     {
+      "id": "mark#1",
+      "x": 2.82,
+      "y": 23.58,
+      "w": 46.92,
+      "h": 12.56
+     },
+     {
+      "id": "mark#2",
+      "x": 2.82,
+      "y": 53.44,
+      "w": 94.36,
+      "h": 7.35
+     },
+     {
+      "id": "mark#3",
+      "x": 2.82,
+      "y": 66,
+      "w": 94.36,
+      "h": 6.16
+     }
+    ]
+   }
+  ]
+ },
+ "provider-job": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/app-service/provider-job-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "mark#0",
+      "x": 2.82,
+      "y": 10.31,
+      "w": 94.36,
+      "h": 22.99
+     },
+     {
+      "id": "mark#1",
+      "x": 2.82,
+      "y": 38.51,
+      "w": 94.36,
+      "h": 51.42
+     },
+     {
+      "id": "mark#2",
+      "x": 5.9,
+      "y": 81.16,
+      "w": 88.21,
+      "h": 7.35
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/app-service/provider-job-2.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "mark#3",
+      "x": 2.82,
+      "y": 78.79,
+      "w": 94.36,
+      "h": 8.18
+     }
+    ]
+   }
+  ]
+ },
+ "provider-profile": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/app-service/provider-profile-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "mark#0",
+      "x": 2.82,
+      "y": 10.31,
+      "w": 94.36,
+      "h": 55.69
+     },
+     {
+      "id": "mark#5",
+      "x": 2.82,
+      "y": 82.46,
+      "w": 94.36,
+      "h": 8.18
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/app-service/provider-profile-2.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "mark#1",
+      "x": 2.82,
+      "y": 9.6,
+      "w": 94.36,
+      "h": 71.8
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/app-service/provider-profile-3.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "mark#2",
+      "x": 2.82,
+      "y": 9.6,
+      "w": 94.36,
+      "h": 22.39
+     },
+     {
+      "id": "mark#3",
+      "x": 2.82,
+      "y": 32.7,
+      "w": 94.36,
+      "h": 26.3
+     },
+     {
+      "id": "mark#4",
+      "x": 2.82,
+      "y": 59.72,
+      "w": 94.36,
+      "h": 21.68
+     }
+    ]
+   }
+  ]
+ },
+ "riders-nearby": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/app-service/riders-nearby-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "service.riders-nearby-app#map",
+      "x": 0.77,
+      "y": 0.36,
+      "w": 98.46,
+      "h": 44.19
+     },
+     {
+      "id": "service.riders-nearby-app#tabs",
+      "x": 2.82,
+      "y": 43.25,
+      "w": 88.74,
+      "h": 6.64
+     },
+     {
+      "id": "service.riders-nearby-app#hearts",
+      "x": 3.21,
+      "y": 55.27,
+      "w": 93.59,
+      "h": 20.97
+     },
+     {
+      "id": "service.riders-nearby-app#lock",
+      "x": 7.31,
+      "y": 66.17,
+      "w": 85.38,
+      "h": 8.18
+     }
+    ]
+   }
+  ]
+ },
+ "service-detail": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/app-service/service-detail-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "service.service-detail-app#info",
+      "x": 2.82,
+      "y": 10.31,
+      "w": 94.36,
+      "h": 35.43
+     },
+     {
+      "id": "service.service-detail-app#book",
+      "x": 2.82,
+      "y": 91,
+      "w": 94.36,
+      "h": 8.18
+     }
+    ]
+   }
+  ]
+ },
+ "service-request": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/app-service/service-request-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "service.category-app#topic",
+      "x": 2.82,
+      "y": 17.3,
+      "w": 94.36,
+      "h": 75.83
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/app-service/service-request-2.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "service.category-app#time",
+      "x": 2.82,
+      "y": 9.6,
+      "w": 94.36,
+      "h": 6.16
+     },
+     {
+      "id": "service.category-app#place",
+      "x": 5.9,
+      "y": 29.27,
+      "w": 88.21,
+      "h": 7.35
+     },
+     {
+      "id": "service.category-app#photo",
+      "x": 2.82,
+      "y": 72.99,
+      "w": 94.36,
+      "h": 26.54
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/app-service/service-request-3.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "service.category-app#fee",
+      "x": 2.82,
+      "y": 37.91,
+      "w": 94.36,
+      "h": 23.93
+     },
+     {
+      "id": "service.category-app#call",
+      "x": 2.82,
+      "y": 62.56,
+      "w": 94.36,
+      "h": 8.18
+     }
+    ]
+   }
+  ]
+ },
+ "services": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/app-service/services-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "service.services-app#bookings",
+      "x": 56.09,
+      "y": 0.95,
+      "w": 27.76,
+      "h": 5.69
+     },
+     {
+      "id": "service.services-app#search",
+      "x": 2.82,
+      "y": 25.95,
+      "w": 94.36,
+      "h": 7.11
+     },
+     {
+      "id": "service.services-app#category",
+      "x": 2.82,
+      "y": 38.74,
+      "w": 46.92,
+      "h": 17.3
+     }
+    ]
+   }
+  ]
+ },
+ "tarot": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/app-service/tarot-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "mark#0",
+      "x": 2.82,
+      "y": 51.18,
+      "w": 94.36,
+      "h": 12.44
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/app-service/tarot-2.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "mark#1",
+      "x": 2.82,
+      "y": 58.89,
+      "w": 94.36,
+      "h": 28.32
+     }
+    ]
+   }
+  ]
+ }
+}

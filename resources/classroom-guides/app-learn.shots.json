@@ -1,0 +1,258 @@
+{
+ "app-achievements": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/app-learn/app-achievements-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "learn.achievements-app#level",
+      "x": 2.82,
+      "y": 10.31,
+      "w": 94.36,
+      "h": 25.59
+     },
+     {
+      "id": "learn.achievements-app#badges",
+      "x": 3.21,
+      "y": 45.08,
+      "w": 46.67,
+      "h": 18.25
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/app-learn/app-achievements-2.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "learn.achievements-app#board",
+      "x": 2.82,
+      "y": 83.41,
+      "w": 94.36,
+      "h": 14.34
+     }
+    ]
+   }
+  ]
+ },
+ "app-certificates": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/app-learn/app-certificates-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "learn.certificates-app#card",
+      "x": 3.21,
+      "y": 10.49,
+      "w": 93.59,
+      "h": 38.98
+     },
+     {
+      "id": "learn.certificates-app#actions",
+      "x": 7.31,
+      "y": 36.2,
+      "w": 85.38,
+      "h": 5.92
+     }
+    ]
+   }
+  ]
+ },
+ "app-classroom": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/app-learn/app-classroom-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "learn.classroom-app#level",
+      "x": 2.82,
+      "y": 10.31,
+      "w": 94.36,
+      "h": 25.59
+     },
+     {
+      "id": "learn.classroom-app#mine",
+      "x": 2.82,
+      "y": 43.72,
+      "w": 94.36,
+      "h": 28.79
+     },
+     {
+      "id": "learn.classroom-app#training",
+      "x": 2.82,
+      "y": 75.59,
+      "w": 94.36,
+      "h": 23.93
+     }
+    ]
+   }
+  ]
+ },
+ "app-course": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/app-learn/app-course-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "learn.course-app#head",
+      "x": 2.82,
+      "y": 10.31,
+      "w": 94.36,
+      "h": 35.19
+     },
+     {
+      "id": "learn.course-app#certificate",
+      "x": 3.21,
+      "y": 46.39,
+      "w": 93.59,
+      "h": 16.59
+     },
+     {
+      "id": "learn.course-app#lessons",
+      "x": 2.82,
+      "y": 71.68,
+      "w": 94.36,
+      "h": 21.21
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/app-learn/app-course-2.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "learn.course-app#quiz",
+      "x": 2.82,
+      "y": 67.89,
+      "w": 94.36,
+      "h": 29.86
+     }
+    ]
+   }
+  ]
+ },
+ "app-lesson": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/app-learn/app-lesson-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "learn.lesson-app#article",
+      "x": 2.82,
+      "y": 23.7,
+      "w": 94.36,
+      "h": 8.53
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/app-learn/app-lesson-2.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "mark#0",
+      "x": 2.82,
+      "y": 89.57,
+      "w": 94.36,
+      "h": 8.18
+     }
+    ]
+   }
+  ]
+ },
+ "app-quiz": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/app-learn/app-quiz-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "mark#0",
+      "x": 2.82,
+      "y": 36.73,
+      "w": 94.36,
+      "h": 23.93
+     },
+     {
+      "id": "learn.quiz-app#start",
+      "x": 2.82,
+      "y": 61.37,
+      "w": 94.36,
+      "h": 8.18
+     }
+    ]
+   }
+  ]
+ },
+ "eve": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/app-learn/eve-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "learn.eve-chat-app#forget",
+      "x": 71.03,
+      "y": 1.3,
+      "w": 12.82,
+      "h": 5.92
+     },
+     {
+      "id": "mark#0",
+      "x": 1.79,
+      "y": 33.29,
+      "w": 83.27,
+      "h": 11.61
+     },
+     {
+      "id": "learn.eve-chat-app#type",
+      "x": 13.08,
+      "y": 90.64,
+      "w": 73.85,
+      "h": 9
+     }
+    ]
+   }
+  ]
+ },
+ "wardrobe": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/app-learn/wardrobe-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "member.wardrobe-app#preview",
+      "x": 3.21,
+      "y": 10.49,
+      "w": 93.59,
+      "h": 19.91
+     },
+     {
+      "id": "mark#0",
+      "x": 8.97,
+      "y": 50.24,
+      "w": 82.05,
+      "h": 12.56
+     }
+    ]
+   }
+  ]
+ }
+}

@@ -146,6 +146,79 @@ class ClassroomGuideTest extends TestCase
         }
     }
 
+    /**
+     * คู่มือแบบ "1 หน้าจอ = 1 บท": ทุกบทต้องบอกครบ (คืออะไร/ใช้เพื่ออะไร/ใช้อย่างไร/ระวัง) มีภาพ และทุกภาพมีเลขกำกับ
+     */
+    public function test_every_topic_is_complete_and_every_screen_is_numbered(): void
+    {
+        $catalog = app(ClassroomGuideCatalog::class);
+        $topics = 0;
+
+        foreach ($catalog->all() as $summary) {
+            $this->assertArrayHasKey($summary['category'], ClassroomGuideCatalog::CATEGORIES, $summary['slug']);
+            foreach ($catalog->find($summary['slug'])['chapters'] as $chapter) {
+                if ($chapter['why'] === '') {
+                    continue;   // เล่มแบบเล่าเป็นขั้นตอน ตรวจในเทสต์ก่อนหน้า
+                }
+                $topics++;
+                $at = $summary['slug'].'/'.$chapter['slug'];
+                if ($chapter['screen'] !== '') {
+                    $files = array_map(fn ($f) => base_path("thaiprompt/app/{$f}.tsx"), [$chapter['screen'], "(tabs)/{$chapter['screen']}", $chapter['screen'].'/index']);
+                    $this->assertNotEmpty(array_filter($files, 'is_file'), "จอแอปไม่มีอยู่: {$chapter['screen']} ({$at})");
+                } else {
+                    $this->assertTrue(Route::has($chapter['page']), "route ไม่มีอยู่: {$chapter['page']} ({$at})");
+                }
+                $this->assertNotSame('', $chapter['what'], "{$at} ไม่มี คืออะไร");
+                $this->assertNotEmpty($chapter['how'], "{$at} ไม่มี ใช้อย่างไร");
+                $this->assertNotSame('', $chapter['warn'], "{$at} ไม่มี ข้อควรระวัง");
+                $this->assertNotEmpty($chapter['steps'], "{$at} ไม่มีภาพ — รัน capture-topics.cjs");
+                foreach ($chapter['steps'] as $step) {
+                    $this->assertNotEmpty($step['marks'], "{$step['id']} ไม่มีเลขกำกับ");
+                    $this->assertSame(range(1, count($step['marks'])), array_column($step['marks'], 'n'), $step['id']);
+                    foreach ($step['marks'] as $mark) {
+                        $this->assertNotSame('', $mark['text'], "{$step['id']} หมายเลข {$mark['n']} ไม่มีคำอธิบาย");
+                    }
+                }
+            }
+        }
+
+        $this->assertGreaterThan(200, $topics);
+    }
+
+    public function test_app_never_receives_network_or_crypto_content(): void
+    {
+        Sanctum::actingAs($this->member());
+
+        $list = $this->getJson('/api/v1/classroom/guides')->assertOk()->json('data');
+        $slugs = array_column($list, 'slug');
+        $this->assertContains('buy-online', $slugs);
+        $this->assertNotContains('team-referral', $slugs);
+        $this->getJson('/api/v1/classroom/guides/team-referral')->assertNotFound();
+
+        foreach ($list as $summary) {
+            $guide = $this->getJson('/api/v1/classroom/guides/'.$summary['slug'])->assertOk()->json('data');
+            $this->assertCount($summary['chapter_count'], $guide['chapters'], $summary['slug']);
+            $this->assertDoesNotMatchRegularExpression(
+                '/คอมมิช|ค่าแนะนำ|สายงาน|ลงทุน|ปันผล|TPIX|Crypto|Blockchain/iu',
+                json_encode($guide['chapters'], JSON_UNESCAPED_UNICODE),
+                $summary['slug'],
+            );
+        }
+    }
+
+    public function test_lesson_about_a_screen_shows_the_numbered_pictures(): void
+    {
+        $title = array_search('shop-orders', (array) config('classroom_art.lesson_screens'), true);
+        $lesson = $this->makeLesson($this->makeCourse('seller'), 100, ['title' => $title, 'type' => 'article', 'content' => 'เนื้อหาบทเรียน']);
+
+        $this->actingAs($this->member())->get(route('user.classroom.lesson', $lesson))
+            ->assertOk()
+            ->assertSee('หน้าจอจริง:')
+            ->assertSee('nvm-cg-mark', false)
+            ->assertSee(route('user.classroom.guide', 'shop-products-orders'), false)
+            ->assertDontSee('images/classroom/screens/shop-orders.webp', false);
+    }
+
     public function test_rule_numbers_come_from_system_settings(): void
     {
         $guide = app(ClassroomGuideCatalog::class)->find(self::SLUG);

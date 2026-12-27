@@ -1,0 +1,528 @@
+{
+ "bookings-index": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/services-booking/bookings-index-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "service.bookings#new",
+      "x": 6.92,
+      "y": 34.22,
+      "w": 86.15,
+      "h": 6.4
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/services-booking/bookings-index-2.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "service.bookings#tabs",
+      "x": 6.41,
+      "y": 14.28,
+      "w": 87.18,
+      "h": 6.4
+     },
+     {
+      "id": "service.bookings#card",
+      "x": 10.51,
+      "y": 23.05,
+      "w": 78.97,
+      "h": 13.68
+     },
+     {
+      "id": "service.bookings#actions",
+      "x": 10.51,
+      "y": 44.14,
+      "w": 78.97,
+      "h": 6.99
+     }
+    ]
+   }
+  ]
+ },
+ "bookings-show": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/services-booking/bookings-show-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "service.booking-detail#status",
+      "x": 6.92,
+      "y": 29.65,
+      "w": 86.15,
+      "h": 8.77
+     },
+     {
+      "id": "service.booking-detail#actions",
+      "x": 6.92,
+      "y": 46.79,
+      "w": 86.15,
+      "h": 6.4
+     },
+     {
+      "id": "service.booking-detail#provider",
+      "x": 2.31,
+      "y": 56.74,
+      "w": 95.38,
+      "h": 27.18
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/services-booking/bookings-show-2.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "service.booking-detail#timeline",
+      "x": 6.41,
+      "y": 9.87,
+      "w": 87.18,
+      "h": 6.49
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/services-booking/bookings-show-3.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "service.booking-detail#price",
+      "x": 2.31,
+      "y": 22.07,
+      "w": 95.38,
+      "h": 24.44
+     },
+     {
+      "id": "service.booking-detail#help",
+      "x": 2.31,
+      "y": 62.9,
+      "w": 95.38,
+      "h": 24.64
+     }
+    ]
+   }
+  ]
+ },
+ "bookings-track": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/services-booking/bookings-track-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "service.booking-track#map",
+      "x": 6.41,
+      "y": 37.47,
+      "w": 87.18,
+      "h": 6.49
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/services-booking/bookings-track-2.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "service.booking-track#eta",
+      "x": 6.41,
+      "y": 9.83,
+      "w": 87.18,
+      "h": 19.02
+     },
+     {
+      "id": "service.booking-track#provider",
+      "x": 2.31,
+      "y": 31.69,
+      "w": 95.38,
+      "h": 25.21
+     },
+     {
+      "id": "service.booking-track#share",
+      "x": 2.31,
+      "y": 57.61,
+      "w": 95.38,
+      "h": 24.28
+     }
+    ]
+   }
+  ]
+ },
+ "favorite-riders-index": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/services-booking/favorite-riders-index-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "service.favorite-riders#rule",
+      "x": 6.41,
+      "y": 11.02,
+      "w": 87.18,
+      "h": 21.33
+     },
+     {
+      "id": "service.favorite-riders#favorites",
+      "x": 10.77,
+      "y": 36.02,
+      "w": 78.46,
+      "h": 4.03
+     },
+     {
+      "id": "service.favorite-riders#row",
+      "x": 10.77,
+      "y": 40.28,
+      "w": 78.46,
+      "h": 26.72
+     },
+     {
+      "id": "service.favorite-riders#recent",
+      "x": 10.77,
+      "y": 72.69,
+      "w": 78.46,
+      "h": 4.03
+     }
+    ]
+   }
+  ]
+ },
+ "service-reviews-edit": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/services-booking/service-reviews-edit-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "service.review-edit#stars",
+      "x": 6.41,
+      "y": 43.72,
+      "w": 87.18,
+      "h": 11.02
+     },
+     {
+      "id": "service.review-edit#comment",
+      "x": 6.41,
+      "y": 55.45,
+      "w": 87.18,
+      "h": 25.95
+     },
+     {
+      "id": "service.review-edit#save",
+      "x": 6.41,
+      "y": 82.11,
+      "w": 87.18,
+      "h": 6.87
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/services-booking/service-reviews-edit-2.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "service.review-edit#booking",
+      "x": 2.31,
+      "y": 52.25,
+      "w": 95.38,
+      "h": 35.25
+     }
+    ]
+   }
+  ]
+ },
+ "service-reviews-index": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/services-booking/service-reviews-index-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "service.reviews#item",
+      "x": 6.41,
+      "y": 38.86,
+      "w": 87.18,
+      "h": 14.93
+     },
+     {
+      "id": "service.reviews#actions",
+      "x": 6.41,
+      "y": 60.95,
+      "w": 87.18,
+      "h": 5.45
+     }
+    ]
+   }
+  ]
+ },
+ "services-category": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/services-booking/services-category-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "service.category#topic",
+      "x": 6.41,
+      "y": 50.62,
+      "w": 87.18,
+      "h": 39.1
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/services-booking/services-category-2.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "service.category#time",
+      "x": 6.41,
+      "y": 9.86,
+      "w": 87.18,
+      "h": 9.95
+     },
+     {
+      "id": "service.category#location",
+      "x": 6.41,
+      "y": 21.24,
+      "w": 87.18,
+      "h": 69.52
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/services-booking/services-category-3.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "service.category#contact",
+      "x": 6.41,
+      "y": 9.85,
+      "w": 87.18,
+      "h": 6.4
+     },
+     {
+      "id": "service.category#fee",
+      "x": 6.41,
+      "y": 17.67,
+      "w": 87.18,
+      "h": 19.38
+     },
+     {
+      "id": "service.category#payment",
+      "x": 6.41,
+      "y": 38.47,
+      "w": 87.18,
+      "h": 12.83
+     },
+     {
+      "id": "service.category#submit",
+      "x": 6.41,
+      "y": 52.72,
+      "w": 87.18,
+      "h": 6.4
+     },
+     {
+      "id": "service.category#search",
+      "x": 6.41,
+      "y": 72.95,
+      "w": 87.18,
+      "h": 9.98
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/services-booking/services-category-4.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "service.category#sort",
+      "x": 6.41,
+      "y": 9.83,
+      "w": 87.18,
+      "h": 9.98
+     },
+     {
+      "id": "service.category#card",
+      "x": 2.31,
+      "y": 22.66,
+      "w": 95.38,
+      "h": 46.18
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/services-booking/services-category-5.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "service.category#others",
+      "x": 2.31,
+      "y": 72.32,
+      "w": 95.38,
+      "h": 15.23
+     }
+    ]
+   }
+  ]
+ },
+ "services-index": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/services-booking/services-index-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "service.services#search",
+      "x": 6.92,
+      "y": 31.46,
+      "w": 86.15,
+      "h": 10.07
+     },
+     {
+      "id": "service.services#categories",
+      "x": 2.31,
+      "y": 61.52,
+      "w": 95.38,
+      "h": 29.24
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/services-booking/services-index-2.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "service.services#filter",
+      "x": 6.41,
+      "y": 9.77,
+      "w": 87.18,
+      "h": 57.97
+     },
+     {
+      "id": "service.services#view",
+      "x": 61.05,
+      "y": 71.62,
+      "w": 36.64,
+      "h": 5.45
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/services-booking/services-index-3.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "service.services#card",
+      "x": 2.31,
+      "y": 9.77,
+      "w": 95.38,
+      "h": 46.18
+     }
+    ]
+   }
+  ]
+ },
+ "services-show": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/services-booking/services-show-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "service.service-detail#about",
+      "x": 6.41,
+      "y": 9.83,
+      "w": 87.18,
+      "h": 19.73
+     },
+     {
+      "id": "service.service-detail#topic",
+      "x": 6.41,
+      "y": 60.09,
+      "w": 87.18,
+      "h": 30.66
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/services-booking/services-show-2.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "service.service-detail#time",
+      "x": 6.41,
+      "y": 9.86,
+      "w": 87.18,
+      "h": 9.95
+     },
+     {
+      "id": "service.service-detail#location",
+      "x": 6.41,
+      "y": 21.23,
+      "w": 87.18,
+      "h": 69.53
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/services-booking/services-show-3.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "service.service-detail#contact",
+      "x": 6.41,
+      "y": 36.15,
+      "w": 87.18,
+      "h": 6.4
+     },
+     {
+      "id": "service.service-detail#fee",
+      "x": 6.41,
+      "y": 43.97,
+      "w": 87.18,
+      "h": 19.38
+     },
+     {
+      "id": "service.service-detail#payment",
+      "x": 6.41,
+      "y": 64.77,
+      "w": 87.18,
+      "h": 12.83
+     },
+     {
+      "id": "service.service-detail#submit",
+      "x": 6.41,
+      "y": 79.02,
+      "w": 87.18,
+      "h": 6.4
+     }
+    ]
+   }
+  ]
+ }
+}

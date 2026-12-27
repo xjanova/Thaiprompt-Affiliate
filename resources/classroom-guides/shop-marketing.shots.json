@@ -1,0 +1,961 @@
+{
+ "seller-achievements-index": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/shop-marketing/seller-achievements-index-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "shop.achievements#trophies-link",
+      "x": 2.31,
+      "y": 20.7,
+      "w": 33.55,
+      "h": 5.21
+     },
+     {
+      "id": "shop.achievements#premium-link",
+      "x": 35.34,
+      "y": 20.7,
+      "w": 35.88,
+      "h": 5.21
+     },
+     {
+      "id": "shop.achievements#stats",
+      "x": 2.31,
+      "y": 35.01,
+      "w": 95.38,
+      "h": 54.03
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/shop-marketing/seller-achievements-index-2.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "shop.achievements#premium",
+      "x": 2.31,
+      "y": 9.77,
+      "w": 95.38,
+      "h": 40.17
+     },
+     {
+      "id": "shop.achievements#earned",
+      "x": 2.31,
+      "y": 50.89,
+      "w": 95.38,
+      "h": 38.24
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/shop-marketing/seller-achievements-index-3.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "shop.achievements#locked",
+      "x": 2.31,
+      "y": 9.87,
+      "w": 95.38,
+      "h": 80.89
+     }
+    ]
+   }
+  ]
+ },
+ "seller-achievements-premium-status": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/shop-marketing/seller-achievements-premium-status-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "shop.achievements-premium#premium",
+      "x": 2.31,
+      "y": 35.01,
+      "w": 95.38,
+      "h": 55.75
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/shop-marketing/seller-achievements-premium-status-2.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "shop.achievements-premium#benefits",
+      "x": 2.31,
+      "y": 69.58,
+      "w": 95.38,
+      "h": 17.97
+     }
+    ]
+   }
+  ]
+ },
+ "seller-achievements-trophies": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/shop-marketing/seller-achievements-trophies-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "shop.achievements-trophies#nav",
+      "x": 2.31,
+      "y": 24.5,
+      "w": 95.38,
+      "h": 7.2
+     },
+     {
+      "id": "shop.achievements-trophies#tier",
+      "x": 2.31,
+      "y": 48.52,
+      "w": 95.38,
+      "h": 42.24
+     }
+    ]
+   }
+  ]
+ },
+ "seller-analytics-ai-insights": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/shop-marketing/seller-analytics-ai-insights-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "shop.analytics-ai#insights",
+      "x": 2.31,
+      "y": 29.32,
+      "w": 95.38,
+      "h": 40.33
+     },
+     {
+      "id": "shop.analytics-ai#forecast",
+      "x": 2.31,
+      "y": 70.6,
+      "w": 95.38,
+      "h": 20.16
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/shop-marketing/seller-analytics-ai-insights-2.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "shop.analytics-ai#anomalies",
+      "x": 2.31,
+      "y": 9.85,
+      "w": 95.38,
+      "h": 43.99
+     },
+     {
+      "id": "shop.analytics-ai#funnel",
+      "x": 2.31,
+      "y": 54.78,
+      "w": 95.38,
+      "h": 35.97
+     }
+    ]
+   }
+  ]
+ },
+ "seller-analytics-cohort": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/shop-marketing/seller-analytics-cohort-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "shop.analytics-cohort#table",
+      "x": 2.31,
+      "y": 29.32,
+      "w": 95.38,
+      "h": 26.87
+     },
+     {
+      "id": "shop.analytics-cohort#howto",
+      "x": 2.31,
+      "y": 57.14,
+      "w": 95.38,
+      "h": 20.74
+     }
+    ]
+   }
+  ]
+ },
+ "seller-analytics-index": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/shop-marketing/seller-analytics-index-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "shop.analytics#export",
+      "x": 2.31,
+      "y": 18.34,
+      "w": 33.77,
+      "h": 5.21
+     },
+     {
+      "id": "shop.analytics#nav",
+      "x": 2.31,
+      "y": 24.5,
+      "w": 95.38,
+      "h": 7.2
+     },
+     {
+      "id": "shop.analytics#filter",
+      "x": 2.31,
+      "y": 32.64,
+      "w": 95.38,
+      "h": 35.55
+     },
+     {
+      "id": "shop.analytics#realtime",
+      "x": 2.31,
+      "y": 69.14,
+      "w": 95.38,
+      "h": 21.62
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/shop-marketing/seller-analytics-index-2.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "shop.analytics#summary",
+      "x": 2.31,
+      "y": 9.8,
+      "w": 95.38,
+      "h": 80.95
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/shop-marketing/seller-analytics-index-3.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "shop.analytics#charts",
+      "x": 2.31,
+      "y": 9.8,
+      "w": 95.38,
+      "h": 67.09
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/shop-marketing/seller-analytics-index-4.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "shop.analytics#daily",
+      "x": 2.31,
+      "y": 9.83,
+      "w": 95.38,
+      "h": 80.92
+     }
+    ]
+   }
+  ]
+ },
+ "seller-analytics-products": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/shop-marketing/seller-analytics-products-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "shop.analytics-products#top",
+      "x": 2.31,
+      "y": 26.95,
+      "w": 95.38,
+      "h": 63.8
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/shop-marketing/seller-analytics-products-2.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "shop.analytics-products#table",
+      "x": 2.31,
+      "y": 46.33,
+      "w": 95.38,
+      "h": 41.26
+     }
+    ]
+   }
+  ]
+ },
+ "seller-analytics-segmentation": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/shop-marketing/seller-analytics-segmentation-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "shop.analytics-segments#groups",
+      "x": 2.31,
+      "y": 29.32,
+      "w": 95.38,
+      "h": 47.69
+     }
+    ]
+   }
+  ]
+ },
+ "seller-analytics-settings": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/shop-marketing/seller-analytics-settings-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "shop.analytics-settings#retention",
+      "x": 7.18,
+      "y": 29.21,
+      "w": 85.64,
+      "h": 25.77
+     },
+     {
+      "id": "shop.analytics-settings#tracking",
+      "x": 7.18,
+      "y": 55.92,
+      "w": 85.64,
+      "h": 29.35
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/shop-marketing/seller-analytics-settings-2.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "shop.analytics-settings#save",
+      "x": 55.15,
+      "y": 39.19,
+      "w": 37.67,
+      "h": 6.16
+     },
+     {
+      "id": "shop.analytics-settings#cleanup",
+      "x": 2.31,
+      "y": 48.55,
+      "w": 95.38,
+      "h": 38.98
+     }
+    ]
+   }
+  ]
+ },
+ "seller-coupons-create": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/shop-marketing/seller-coupons-create-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "shop.coupon-form#name",
+      "x": 7.18,
+      "y": 34.89,
+      "w": 85.64,
+      "h": 10.19
+     },
+     {
+      "id": "shop.coupon-form#desc",
+      "x": 7.18,
+      "y": 45.56,
+      "w": 85.64,
+      "h": 10.19
+     },
+     {
+      "id": "shop.coupon-form#type",
+      "x": 7.18,
+      "y": 56.46,
+      "w": 85.64,
+      "h": 24.85
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/shop-marketing/seller-coupons-create-2.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "shop.coupon-form#amounts",
+      "x": 7.18,
+      "y": 9.86,
+      "w": 85.64,
+      "h": 42.18
+     },
+     {
+      "id": "shop.coupon-form#dates",
+      "x": 7.18,
+      "y": 52.75,
+      "w": 85.64,
+      "h": 20.85
+     },
+     {
+      "id": "shop.coupon-form#public",
+      "x": 7.18,
+      "y": 74.32,
+      "w": 85.64,
+      "h": 10.43
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/shop-marketing/seller-coupons-create-3.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "shop.coupon-form#preview",
+      "x": 7.18,
+      "y": 65.91,
+      "w": 85.64,
+      "h": 12.5
+     },
+     {
+      "id": "shop.coupon-form#submit",
+      "x": 61.33,
+      "y": 79.12,
+      "w": 31.49,
+      "h": 6.16
+     }
+    ]
+   }
+  ]
+ },
+ "seller-coupons-edit": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/shop-marketing/seller-coupons-edit-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "shop.coupon-form#name",
+      "x": 7.18,
+      "y": 44.55,
+      "w": 85.64,
+      "h": 10.19
+     },
+     {
+      "id": "shop.coupon-form#desc",
+      "x": 7.18,
+      "y": 55.21,
+      "w": 85.64,
+      "h": 10.19
+     },
+     {
+      "id": "shop.coupon-form#type",
+      "x": 7.18,
+      "y": 66.11,
+      "w": 85.64,
+      "h": 24.64
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/shop-marketing/seller-coupons-edit-2.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "shop.coupon-form#amounts",
+      "x": 7.18,
+      "y": 9.8,
+      "w": 85.64,
+      "h": 31.52
+     },
+     {
+      "id": "shop.coupon-form#dates",
+      "x": 7.18,
+      "y": 42.03,
+      "w": 85.64,
+      "h": 20.85
+     },
+     {
+      "id": "shop.coupon-form#public",
+      "x": 7.18,
+      "y": 63.6,
+      "w": 85.64,
+      "h": 10.43
+     },
+     {
+      "id": "shop.coupon-form#preview",
+      "x": 7.18,
+      "y": 74.73,
+      "w": 85.64,
+      "h": 12.5
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/shop-marketing/seller-coupons-edit-3.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "shop.coupon-form#submit",
+      "x": 55.65,
+      "y": 79.18,
+      "w": 37.17,
+      "h": 6.16
+     }
+    ]
+   }
+  ]
+ },
+ "seller-coupons-index": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/shop-marketing/seller-coupons-index-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "shop.coupons#create",
+      "x": 2.31,
+      "y": 18.34,
+      "w": 30.24,
+      "h": 6.16
+     },
+     {
+      "id": "shop.coupons#nav",
+      "x": 2.31,
+      "y": 25.44,
+      "w": 95.38,
+      "h": 7.2
+     },
+     {
+      "id": "shop.coupons#stats",
+      "x": 2.31,
+      "y": 33.59,
+      "w": 95.38,
+      "h": 40.4
+     },
+     {
+      "id": "shop.coupons#list",
+      "x": 2.31,
+      "y": 74.94,
+      "w": 95.38,
+      "h": 15.82
+     },
+     {
+      "id": "shop.coupons#toggle",
+      "x": 77.44,
+      "y": 77.19,
+      "w": 15.38,
+      "h": 4.5
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/shop-marketing/seller-coupons-index-2.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "shop.coupons#code",
+      "x": 7.18,
+      "y": 29.89,
+      "w": 85.64,
+      "h": 7.35
+     },
+     {
+      "id": "shop.coupons#badges",
+      "x": 7.18,
+      "y": 37.23,
+      "w": 85.64,
+      "h": 3.44
+     },
+     {
+      "id": "shop.coupons#actions",
+      "x": 7.18,
+      "y": 46,
+      "w": 85.64,
+      "h": 5.21
+     }
+    ]
+   }
+  ]
+ },
+ "seller-marketing-index": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/shop-marketing/seller-marketing-index-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "shop.marketing#coupon",
+      "x": 2.31,
+      "y": 20.7,
+      "w": 27.84,
+      "h": 5.21
+     },
+     {
+      "id": "shop.marketing#nav",
+      "x": 2.31,
+      "y": 26.87,
+      "w": 95.38,
+      "h": 7.2
+     },
+     {
+      "id": "shop.marketing#shortcuts",
+      "x": 2.31,
+      "y": 35.01,
+      "w": 95.38,
+      "h": 34.36
+     }
+    ]
+   }
+  ]
+ },
+ "seller-marketing-official-products": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/shop-marketing/seller-marketing-official-products-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "shop.marketing-official#nav",
+      "x": 2.31,
+      "y": 21.18,
+      "w": 95.38,
+      "h": 7.2
+     },
+     {
+      "id": "shop.marketing-official#table",
+      "x": 2.31,
+      "y": 29.32,
+      "w": 95.38,
+      "h": 13.12
+     }
+    ]
+   }
+  ]
+ },
+ "seller-marketing-promotion-history": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/shop-marketing/seller-marketing-promotion-history-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "shop.marketing-history#new",
+      "x": 2.31,
+      "y": 15.37,
+      "w": 30.56,
+      "h": 5.21
+     },
+     {
+      "id": "shop.marketing-history#table",
+      "x": 2.31,
+      "y": 29.68,
+      "w": 95.38,
+      "h": 18.45
+     }
+    ]
+   }
+  ]
+ },
+ "seller-marketing-select-product": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/shop-marketing/seller-marketing-select-product-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "shop.marketing-promote#nav",
+      "x": 2.31,
+      "y": 21.18,
+      "w": 95.38,
+      "h": 7.2
+     },
+     {
+      "id": "shop.marketing-promote#blocked",
+      "x": 2.31,
+      "y": 29.32,
+      "w": 95.38,
+      "h": 11.23
+     },
+     {
+      "id": "shop.marketing-promote#list",
+      "x": 2.31,
+      "y": 41.5,
+      "w": 95.38,
+      "h": 49.26
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/shop-marketing/seller-marketing-select-product-2.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "shop.marketing-promote#score",
+      "x": 6.67,
+      "y": 9.77,
+      "w": 46.67,
+      "h": 5.21
+     },
+     {
+      "id": "shop.marketing-promote#submit",
+      "x": 52.82,
+      "y": 9.77,
+      "w": 40.51,
+      "h": 5.21
+     }
+    ]
+   }
+  ]
+ },
+ "seller-marketing-warnings": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/shop-marketing/seller-marketing-warnings-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "shop.marketing-warnings#list",
+      "x": 2.31,
+      "y": 29.32,
+      "w": 95.38,
+      "h": 33.55
+     },
+     {
+      "id": "shop.marketing-warnings#score",
+      "x": 7.95,
+      "y": 44.04,
+      "w": 53.85,
+      "h": 16.59
+     },
+     {
+      "id": "shop.marketing-warnings#tips",
+      "x": 2.31,
+      "y": 63.83,
+      "w": 95.38,
+      "h": 17.97
+     }
+    ]
+   }
+  ]
+ },
+ "seller-store-rating-all": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/shop-marketing/seller-store-rating-all-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "shop.store-rating-all#filter",
+      "x": 2.31,
+      "y": 29.68,
+      "w": 95.38,
+      "h": 41.94
+     },
+     {
+      "id": "shop.store-rating-all#filter-go",
+      "x": 7.18,
+      "y": 63.21,
+      "w": 69.89,
+      "h": 6.16
+     },
+     {
+      "id": "shop.store-rating-all#card",
+      "x": 2.31,
+      "y": 72.57,
+      "w": 95.38,
+      "h": 18.19
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/shop-marketing/seller-store-rating-all-2.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "shop.store-rating-all#reply",
+      "x": 7.18,
+      "y": 39.11,
+      "w": 26.53,
+      "h": 5.21
+     }
+    ]
+   }
+  ]
+ },
+ "seller-store-rating-index": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/shop-marketing/seller-store-rating-index-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "shop.store-rating#stats-link",
+      "x": 2.31,
+      "y": 18.34,
+      "w": 19.36,
+      "h": 5.21
+     },
+     {
+      "id": "shop.store-rating#all-link",
+      "x": 21.15,
+      "y": 18.34,
+      "w": 24.86,
+      "h": 5.21
+     },
+     {
+      "id": "shop.store-rating#summary",
+      "x": 2.31,
+      "y": 32.64,
+      "w": 95.38,
+      "h": 43.1
+     },
+     {
+      "id": "shop.store-rating#pending",
+      "x": 2.31,
+      "y": 76.69,
+      "w": 95.38,
+      "h": 8.53
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/shop-marketing/seller-store-rating-index-2.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "shop.store-rating#card",
+      "x": 2.31,
+      "y": 18.45,
+      "w": 95.38,
+      "h": 28.15
+     },
+     {
+      "id": "shop.store-rating#reply",
+      "x": 7.18,
+      "y": 39.14,
+      "w": 26.53,
+      "h": 5.21
+     }
+    ]
+   }
+  ]
+ },
+ "seller-store-rating-show": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/shop-marketing/seller-store-rating-show-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "shop.store-rating-detail#card",
+      "x": 2.31,
+      "y": 32.64,
+      "w": 95.38,
+      "h": 19.54
+     },
+     {
+      "id": "shop.store-rating-detail#reply",
+      "x": 7.18,
+      "y": 44.72,
+      "w": 24.88,
+      "h": 5.21
+     },
+     {
+      "id": "shop.store-rating-detail#subscores",
+      "x": 2.31,
+      "y": 52.9,
+      "w": 95.38,
+      "h": 19.19
+     },
+     {
+      "id": "shop.store-rating-detail#order",
+      "x": 2.31,
+      "y": 72.8,
+      "w": 95.38,
+      "h": 17.96
+     }
+    ]
+   }
+  ]
+ },
+ "seller-store-rating-statistics": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/shop-marketing/seller-store-rating-statistics-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "shop.store-rating-stats#nav",
+      "x": 2.31,
+      "y": 24.5,
+      "w": 95.38,
+      "h": 7.2
+     },
+     {
+      "id": "shop.store-rating-stats#summary",
+      "x": 2.31,
+      "y": 32.64,
+      "w": 95.38,
+      "h": 43.1
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/shop-marketing/seller-store-rating-statistics-2.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "shop.store-rating-stats#monthly",
+      "x": 2.31,
+      "y": 50.27,
+      "w": 95.38,
+      "h": 37.29
+     }
+    ]
+   }
+  ]
+ }
+}

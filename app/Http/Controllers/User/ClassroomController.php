@@ -145,8 +145,12 @@ class ClassroomController extends Controller
         $this->progress->open($user, $model);
 
         if (! $model->isVideo()) {
+            $detail = $this->presenter->lessonDetail($user, $model);
+
             return view($model->isArticle() ? 'user.classroom.lesson-article' : 'user.classroom.lesson-exercise', [
-                'lesson' => $this->presenter->lessonDetail($user, $model),
+                'lesson' => $detail,
+                // หน้าจอของบทนี้มีภาพที่ใส่เลขกำกับไว้ในคู่มือแล้ว → โชว์ชุดนั้นแทนภาพเปล่า
+                'topic' => $this->guides->topicForRoute($detail['screen']['route'] ?? null),
                 'pageTitle' => $model->title,
             ]);
         }
