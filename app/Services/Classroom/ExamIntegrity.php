@@ -60,7 +60,12 @@ class ExamIntegrity
             return $base;
         }
 
-        $steps = array_values((array) config('classroom.exam.'.($course->isRoleTraining() ? 'role_retry_minutes' : 'general_retry_minutes'), []));
+        $key = match (true) {
+            in_array($course->role, ClassroomCourse::GATE_ROLES, true) => 'gate_retry_minutes',
+            $course->isRoleTraining() => 'role_retry_minutes',
+            default => 'general_retry_minutes',
+        };
+        $steps = array_values((array) config('classroom.exam.'.$key, []));
         $minutes = $steps === [] ? 0 : (int) $steps[min($fails, count($steps)) - 1];
 
         return max($base, $minutes * 60);

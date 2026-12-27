@@ -301,25 +301,25 @@ class ClassroomApiTest extends TestCase
         $this->assertFalse($result['passed']);
         $this->assertSame(2, $result['score']);
         $this->assertNull($result['certification']);
-        $this->assertSame(now()->addMinutes(10)->toIso8601String(), $result['retry_available_at']);
+        $this->assertSame(now()->addMinutes(1)->toIso8601String(), $result['retry_available_at']);
         Event::assertNotDispatched(TrainingCertified::class);
 
         $this->startQuiz($user, $course)->assertStatus(429)
             ->assertJsonPath('code', 'QUIZ_COOLDOWN')
-            ->assertJsonPath('data.retry_available_at', now()->addMinutes(10)->toIso8601String());
+            ->assertJsonPath('data.retry_available_at', now()->addMinutes(1)->toIso8601String());
 
         Sanctum::actingAs($user);
         $this->getJson('/api/v1/classroom/courses/'.$course->id)->assertOk()
             ->assertJsonPath('data.last_attempt.passed', false)
             ->assertJsonPath('data.last_attempt.score', 2)
-            ->assertJsonPath('data.retry_available_at', now()->addMinutes(10)->toIso8601String());
+            ->assertJsonPath('data.retry_available_at', now()->addMinutes(1)->toIso8601String());
 
         $this->travel(601)->seconds();
         $second = $this->startQuiz($user, $course)->assertOk()->json('data');
 
         // ไม่ผ่านซ้ำ → พักนานขึ้น
         $this->submitQuiz($user, (int) $second['attempt_id'], $this->answersFor($second, 0))->assertOk()
-            ->assertJsonPath('data.retry_available_at', now()->addMinutes(30)->toIso8601String());
+            ->assertJsonPath('data.retry_available_at', now()->addMinutes(3)->toIso8601String());
     }
 
     public function test_exam_result_never_reveals_answers_and_keeps_integrity_private(): void
@@ -490,13 +490,13 @@ class ClassroomApiTest extends TestCase
         (new ClassroomSeeder)->run();
 
         $counts = \App\Models\ClassroomCourse::query()->withCount('questions')->get()->pluck('questions_count', 'role')->all();
-        $this->assertSame(['seller' => 30, 'rider' => 30, 'buyer' => 10, 'partner' => 20], array_intersect_key($counts, ['seller' => 1, 'rider' => 1, 'buyer' => 1, 'partner' => 1]));
+        $this->assertSame(['seller' => 20, 'rider' => 20, 'buyer' => 10, 'partner' => 20], array_intersect_key($counts, ['seller' => 1, 'rider' => 1, 'buyer' => 1, 'partner' => 1]));
         // (2026-12-20) +พาร์ทเนอร์ = 4 บทบาท
         $this->assertSame(4, \App\Models\ClassroomCourse::query()->count());
         $this->assertSame(0, \App\Models\ClassroomLesson::query()->count(), 'ไม่ใส่บทเรียน — แอดมินวางลิงก์เอง');
 
         $rider = \App\Models\ClassroomCourse::query()->where('role', 'rider')->first();
-        $this->assertSame([15, 13, 10], [$rider->question_count, $rider->pass_score, $rider->points_reward]);
+        $this->assertSame([10, 8, 10], [$rider->question_count, $rider->pass_score, $rider->points_reward]);
         $buyer = \App\Models\ClassroomCourse::query()->where('role', 'buyer')->first();
         $this->assertSame([5, 4, 5], [$buyer->question_count, $buyer->pass_score, $buyer->points_reward]);
 

@@ -44,9 +44,9 @@ class ClassroomAudienceCurriculumTest extends TestCase
         (new ClassroomCurriculumSeeder)->run();
 
         $general = ClassroomCourse::query()->general()->get();
-        $this->assertSame(15, $general->count());
-        $this->assertSame(['all' => 2, 'buyer' => 2, 'market' => 1, 'partner' => 4, 'rider' => 2, 'seller' => 4], $general->countBy('audience')->sortKeys()->all());
-        $this->assertSame(15, $general->pluck('seed_key')->unique()->count());
+        $this->assertSame(16, $general->count());
+        $this->assertSame(['all' => 2, 'buyer' => 2, 'market' => 1, 'partner' => 4, 'rider' => 2, 'seller' => 5], $general->countBy('audience')->sortKeys()->all());
+        $this->assertSame(16, $general->pluck('seed_key')->unique()->count());
 
         foreach ($general as $course) {
             $this->assertGreaterThan(0, $course->modules()->count(), $course->seed_key);
