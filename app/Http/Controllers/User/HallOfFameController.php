@@ -20,7 +20,14 @@ class HallOfFameController extends Controller
     public function index(Request $request): View
     {
         $boards = HallOfFameService::boards();
-        $tops = array_map(fn (string $board) => $this->hall->top($board), array_combine(array_keys($boards), array_keys($boards)));
+        $tops = $broken = [];
+        foreach (array_keys($boards) as $board) {
+            $rows = $this->attempt(fn () => $this->hall->top($board));
+            $tops[$board] = $rows ?? [];
+            if ($rows === null) {
+                $broken[] = $board;
+            }
+        }
 
         // ด้านที่มีเจ้าของตำแหน่งแล้วขึ้นก่อน ลำดับเดิมในกลุ่มเดียวกันไม่เปลี่ยน
         uksort($boards, fn (string $a, string $b) => ($tops[$a] === []) <=> ($tops[$b] === []));
@@ -35,7 +42,7 @@ class HallOfFameController extends Controller
             }
         }
 
-        return view('user.hall-of-fame.index', compact('boards', 'tops', 'mine'));
+        return view('user.hall-of-fame.index', compact('boards', 'tops', 'mine', 'broken'));
     }
 
     /**
@@ -48,14 +55,39 @@ class HallOfFameController extends Controller
 
         $period = HallOfFameService::period($board, $request->query('period'), $request->query('at'));
 
+        $result = $this->attempt(fn () => [
+            'rows' => $this->hall->top($board, $period),
+            'standing' => $this->hall->standing($request->user(), $board, $period),
+        ]);
+
         return view('user.hall-of-fame.show', [
             'boards' => $boards,
             'board' => $board,
             'info' => $boards[$board],
             'period' => $period,
-            'rows' => $this->hall->top($board, $period),
-            'standing' => $this->hall->standing($request->user(), $board, $period),
+            'rows' => $result['rows'] ?? [],
+            'standing' => $result['standing'] ?? null,
+            'broken' => $result === null,
             'hiddenFromBoard' => in_array((int) $request->user()->id, HallOfFameService::hiddenUserIds(), true),
         ]);
+    }
+
+    /**
+     * ด้านเดียวที่ดึงข้อมูลไม่ได้ต้องไม่ทำให้ทั้งหน้าล่ม: บันทึก error แล้วคืน null
+     *
+     * @template T
+     *
+     * @param  \Closure(): T  $load
+     * @return T|null
+     */
+    private function attempt(\Closure $load): mixed
+    {
+        try {
+            return $load();
+        } catch (\Throwable $e) {
+            report($e);
+
+            return null;
+        }
     }
 }

@@ -37,6 +37,8 @@
                 @if($standing)
                     <span class="nvm-pill nvm-pill--gold"><svg class="nvm-ico"><use href="#nvm-i-award"/></svg>อันดับของคุณ <span class="nvm-num">#{{ number_format($standing['position']) }}</span></span>
                     <span class="nvm-pill nvm-pill--glass"><span class="nvm-num">{{ $standing['score'] }}</span> {{ $info['unit'] }}</span>
+                @elseif($broken)
+                    <span class="nvm-pill nvm-pill--glass">ยังแสดงอันดับไม่ได้</span>
                 @elseif($hiddenFromBoard)
                     <span class="nvm-pill nvm-pill--glass">บัญชีนี้ไม่แสดงบนทำเนียบ</span>
                 @else
@@ -117,6 +119,12 @@
             </ol>
         </section>
     @endif
+@elseif($broken)
+    <section class="hof-stage hof-stage--none">
+        <img src="{{ asset('images/hall-of-fame/frame-1.webp') }}" alt="" width="400" height="400">
+        <b>ยังแสดงอันดับไม่ได้</b>
+        <p>ด้านนี้ขัดข้องชั่วคราว กรุณากลับมาดูใหม่ภายหลัง</p>
+    </section>
 @else
     <section class="hof-stage hof-stage--none">
         <img src="{{ asset('images/hall-of-fame/frame-1.webp') }}" alt="" width="400" height="400">
