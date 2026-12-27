@@ -366,7 +366,7 @@ class AppDownloadService
      *
      * @return array<int, string>
      */
-    private static function cleanNotes(mixed $notes): array
+    public static function cleanNotes(mixed $notes): array
     {
         $out = [];
         foreach ((array) $notes as $note) {

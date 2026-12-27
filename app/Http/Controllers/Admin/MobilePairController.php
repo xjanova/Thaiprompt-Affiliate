@@ -6,6 +6,8 @@ use App\Http\Controllers\Controller;
 use App\Models\AdminPushToken;
 use App\Models\MobileAuthToken;
 use App\Models\User;
+use App\Services\AdminApp\Release\AdminAppReleaseStore;
+use App\Services\AppDownloadService;
 use App\Services\Security\OwnerConfirmationService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -50,9 +52,12 @@ class MobilePairController extends Controller
     /**
      * แสดงหน้า "เชื่อมต่อ Admin Mobile App"
      */
-    public function index(Request $request, OwnerConfirmationService $confirm)
+    public function index(Request $request, OwnerConfirmationService $confirm, AdminAppReleaseStore $releases, AppDownloadService $downloads)
     {
         $admin = $request->user();
+        $release = $releases->latest();
+        $apps = collect($release['files'] ?? [])->keyBy('abi');
+        $mainApk = $apps->get(AdminAppReleaseStore::REQUIRED_ABI);
         $mustConfirm = $confirm->needed($admin, OwnerConfirmationService::ADMIN_PAIR);
 
         return view('admin.mobile-pair', [
@@ -60,6 +65,11 @@ class MobilePairController extends Controller
             'mustConfirm' => $mustConfirm,
             'confirmFirst' => $mustConfirm && ! $confirm->hasGrant($admin, OwnerConfirmationService::ADMIN_PAIR),
             'confirmUrl' => $this->confirmUrl(),
+            // ไฟล์ติดตั้งแอป: มือถือปัจจุบันใช้ arm64 · QR ให้เครื่องที่ยังไม่มีแอปสแกนโหลดได้เลย
+            'release' => $release,
+            'mainApk' => $mainApk,
+            'otherApks' => $apps->except(AdminAppReleaseStore::REQUIRED_ABI)->values(),
+            'apkQr' => $mainApk === null ? null : $downloads->qrSvg($mainApk['url']),
         ]);
     }
 

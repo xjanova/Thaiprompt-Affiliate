@@ -70,6 +70,33 @@
                 </template>
             </x-royal.card>
 
+            @if($mainApk)
+                <div id="app-download" class="scroll-mt-24">
+                    <x-royal.card title="โหลดแอปแอดมิน {{ $release['version'] }}" icon="fa-download">
+                        <div class="flex flex-col items-center text-center">
+                            @if($apkQr)
+                                {{-- พื้นขาวเสมอ ให้กล้องอ่าน QR ได้ --}}
+                                <div class="p-3 rounded-lg border border-tr-border bg-white" role="img" aria-label="QR โหลดแอปแอดมิน">{!! $apkQr !!}</div>
+                                <p class="tr-hint mt-2">สแกนด้วยกล้องมือถือเครื่องที่จะลงแอป</p>
+                            @endif
+                            <a class="tr-btn tr-btn-primary tr-btn-block mt-3" href="{{ $mainApk['url'] }}" download><i class="fas fa-download" aria-hidden="true"></i> โหลดไฟล์ติดตั้ง ({{ number_format($mainApk['size'] / 1048576, 1) }} MB)</a>
+                            <p class="tr-hint mt-2">ลงทับแอปเดิมได้ ไม่ต้องถอน · ออกเมื่อ {{ \Illuminate\Support\Carbon::parse($release['published_at'])->timezone('Asia/Bangkok')->locale('th')->isoFormat('D MMM YYYY HH:mm') }}</p>
+                        </div>
+                        @if($release['notes'])
+                            <ul class="list-disc pl-5 mt-3 space-y-1">
+                                @foreach($release['notes'] as $note)<li>{{ $note }}</li>@endforeach
+                            </ul>
+                        @endif
+                        @if($otherApks->isNotEmpty())
+                            <p class="tr-hint mt-3">ลงไม่ได้? เครื่องอาจเป็นรุ่นอื่น:
+                                @foreach($otherApks as $f)<a class="underline" href="{{ $f['url'] }}" download>{{ $f['abi'] === 'armeabi-v7a' ? 'มือถือรุ่นเก่า 32 บิต' : 'เครื่องจำลอง x86' }}</a>@if(! $loop->last) · @endif @endforeach
+                            </p>
+                        @endif
+                        <p class="tr-hint mt-2">ห้ามส่งลิงก์หรือ QR นี้ให้คนนอก</p>
+                    </x-royal.card>
+                </div>
+            @endif
+
             <x-royal.card title="ขั้นตอน" icon="fa-list-ol">
                 <ol class="list-decimal pl-5 space-y-1">
                     @if($mustConfirm)
