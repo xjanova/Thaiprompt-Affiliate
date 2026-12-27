@@ -21,7 +21,7 @@ use Illuminate\Support\Facades\DB;
  *
  * กติกาที่ใช้ร่วมกันทุกด้าน
  * - นับจากรายการที่เกิดขึ้นจริงในระบบเท่านั้น ไม่มีตัวเลขตั้งต้นหรือตัวเลขสุ่ม
- * - ไม่แสดงบัญชี CEO/superadmin (BoardVisibility) บัญชีที่ถูกระงับหรือลบ และบัญชีสาธิต
+ * - ไม่แสดงบัญชี CEO/superadmin (BoardVisibility) บัญชีที่เจ้าของสั่งยกเว้น (KEY_HIDDEN_USER_IDS) บัญชีที่ถูกระงับหรือลบ และบัญชีสาธิต
  * - ไม่แสดงยอดเงิน อีเมล หรือเบอร์โทร · นามสกุลย่อเหลืออักษรแรก
  * - ทำรายการกับตัวเอง (ซื้อร้านตัวเอง ส่งให้ตัวเอง) ไม่นับ
  * - คะแนนเท่ากัน คนที่ทำได้ก่อนอยู่เหนือกว่า
@@ -29,6 +29,9 @@ use Illuminate\Support\Facades\DB;
 class HallOfFameService
 {
     public const LIMIT = 50;
+
+    /** ไอดีผู้ใช้ที่เจ้าของสั่งไม่ให้ขึ้นทำเนียบเป็นกรณีพิเศษ (json) */
+    public const KEY_HIDDEN_USER_IDS = 'hall_of_fame.hidden_user_ids';
 
     /** รีวิวขั้นต่ำก่อนขึ้นกระดานร้านขวัญใจ (กันร้านที่มีรีวิวเดียว 5 ดาวแซงทุกร้าน) */
     public const MIN_SHOP_REVIEWS = 3;
@@ -95,6 +98,18 @@ class HallOfFameService
     }
 
     /**
+     * ไอดีผู้ใช้ที่ห้ามขึ้นทำเนียบ: CEO, superadmin และบัญชีที่เจ้าของสั่งยกเว้น
+     *
+     * @return array<int, int>
+     */
+    public static function hiddenUserIds(): array
+    {
+        $extra = array_map('intval', (array) Setting::get(self::KEY_HIDDEN_USER_IDS, []));
+
+        return array_values(array_unique([...BoardVisibility::hiddenUserIds(), ...$extra]));
+    }
+
+    /**
      * 50 อันดับแรกของด้านหนึ่ง
      *
      * @return array<int, array{position: int, user_id: int, name: string, sub: ?string, avatar: ?string, score: string}>
@@ -103,7 +118,7 @@ class HallOfFameService
     {
         $period ??= HallOfFamePeriod::all();
         // รายชื่อบัญชีที่ซ่อนอยู่ในคีย์ → ตั้ง CEO/superadmin คนใหม่แล้วหายจากบอร์ดทันที ไม่ต้องรอแคชหมดอายุ
-        $key = implode(':', ['hall-of-fame', $board, $period->type, $period->at(), md5(json_encode(BoardVisibility::hiddenUserIds()))]);
+        $key = implode(':', ['hall-of-fame', $board, $period->type, $period->at(), md5(json_encode(self::hiddenUserIds()))]);
 
         return Cache::remember($key, self::CACHE_SECONDS, fn () => $this->present($board, $this->ranked($board, $period)->limit(self::LIMIT)->get()->all()));
     }
@@ -170,7 +185,7 @@ class HallOfFameService
             $this->withoutSuspendedShops($query);
         }
 
-        return BoardVisibility::exclude($query, 'u.id');
+        return $query->whereNotIn('u.id', self::hiddenUserIds());
     }
 
     /**

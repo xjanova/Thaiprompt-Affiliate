@@ -37,7 +37,7 @@
                     <span class="nvm-pill nvm-pill--gold"><svg class="nvm-ico"><use href="#nvm-i-award"/></svg>อันดับของคุณ <span class="nvm-num">#{{ number_format($standing['position']) }}</span></span>
                     <span class="nvm-pill nvm-pill--glass"><span class="nvm-num">{{ $standing['score'] }}</span> {{ $info['unit'] }}</span>
                 @elseif($hiddenFromBoard)
-                    <span class="nvm-pill nvm-pill--glass">บัญชีผู้บริหารไม่แสดงบนทำเนียบ</span>
+                    <span class="nvm-pill nvm-pill--glass">บัญชีนี้ไม่แสดงบนทำเนียบ</span>
                 @else
                     <span class="nvm-pill nvm-pill--glass">คุณยังไม่มีอันดับ{{ $period->isAll() ? 'ในด้านนี้' : 'ในช่วงนี้' }}</span>
                 @endif
