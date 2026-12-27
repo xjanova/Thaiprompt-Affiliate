@@ -6,6 +6,7 @@ use App\Exceptions\GiftException;
 use App\Models\GiftSend;
 use App\Models\Wallet;
 use App\Services\Gifts\CosmeticService;
+use App\Services\Gifts\GiftCabinet;
 use App\Services\Gifts\GiftService;
 use App\Services\Pos\PosCurrentStaffService;
 use App\Services\Security\AccountSecurityNotice;
@@ -173,11 +174,10 @@ class GiftController extends Controller
     /**
      * หน้าเว็บ "ตู้ของขวัญ / ของแต่ง"
      */
-    public function wardrobePage(Request $request): View
+    public function wardrobePage(Request $request, GiftCabinet $cabinet): View
     {
-        return view('gifts.wardrobe', [
+        return view('gifts.wardrobe', $cabinet->forUser($request->user()) + [
             'pageTitle' => 'ตู้ของขวัญ / ของแต่ง',
-            'inventory' => $this->cosmetics->inventory($request->user()),
             'user' => $request->user(),
         ]);
     }

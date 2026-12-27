@@ -12,6 +12,9 @@
 @endphp
 
 <div class="tp-card" style="display:flex; flex-direction:column; align-items:center; text-align:center; gap:8px; padding:18px 14px; {{ $achieved ? '' : 'opacity:.62;' }}">
+    @if($trophy->image_src)
+        <img src="{{ $trophy->image_src }}" alt="" width="112" height="112" loading="lazy" style="object-fit:contain; {{ $achieved ? '' : 'filter:grayscale(1);' }}">
+    @else
     <div class="{{ $achieved ? 'tp-tile' : 'tp-inset' }}" style="width:62px; height:62px; border-radius:50%; font-size:28px; display:grid; place-items:center; {{ $achieved ? '' : 'filter:grayscale(1);' }}" aria-hidden="true">
         @if($isFa)
             <i class="{{ $icon }}"></i>
@@ -19,6 +22,7 @@
             {{ $icon !== '' ? $icon : '🏆' }}
         @endif
     </div>
+    @endif
     <div style="font-weight:800; font-size:13.5px;">{{ $name }}</div>
     <x-seller-kit.pill :tone="$tone">{{ $trophy->tier_name_th }} · {{ number_format((int) $trophy->points) }} แต้ม</x-seller-kit.pill>
     @if($desc)

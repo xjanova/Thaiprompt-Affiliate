@@ -1,0 +1,123 @@
+/* ตู้ของขวัญ / ของแต่ง (gifts.wardrobe) — คลาส gcb-* ใช้คู่กับ nova-member.css */
+
+/* ── หัวหน้า: ตัวอย่างหน้าตาที่คนอื่นเห็น ─────────────── */
+.gcb-hero { justify-content: space-between; }
+.gcb-me { flex: none; width: 250px; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 18px 16px; border-radius: 22px; text-align: center; background: rgba(4, 8, 22, .55); box-shadow: inset 0 0 0 1px rgba(245, 210, 127, .3); }
+.gcb-me > small { font-size: 12px; color: var(--nv-on-night-2); }
+.gcb-me__frame.tp-cos-frame { padding: 5px; }
+.gcb-me__av { position: relative; width: 84px; height: 84px; border-radius: 50%; overflow: hidden; display: grid; place-items: center; font-family: var(--nvm-font-display); font-size: 34px; font-weight: 700; color: #1a1405; background: var(--nv-btn-gold); }
+.gcb-me__av img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.gcb-me__name { max-width: 100%; font-size: 18px; font-weight: 700; color: var(--nv-on-night); }
+.gcb-me__rank { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--nv-gold-200); }
+
+/* ── ช่องสวม (ใช้เป็นตัวกรองด้วย) ───────────────────────── */
+.gcb-slots { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-bottom: 18px; }
+.gcb-slot { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 60px; padding: 10px 14px; border: 0; border-radius: 16px; font: inherit; text-align: left; color: var(--nvm-ink); background: var(--nvm-paper-2); box-shadow: inset 0 0 0 1px var(--nvm-line); cursor: pointer; transition: background .2s, box-shadow .2s; }
+.gcb-slot:hover { box-shadow: inset 0 0 0 1px var(--nvm-line-2); }
+.gcb-slot.is-on { background: color-mix(in srgb, var(--nv-gold-400) 16%, var(--nvm-paper)); box-shadow: inset 0 0 0 2px var(--nvm-gold-ink); }
+.gcb-slot__t { min-width: 0; }
+.gcb-slot__t b { display: block; font-size: 14.5px; }
+.gcb-slot__t small { display: block; font-size: 12.5px; color: var(--nvm-ink-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gcb-slot.is-worn .nvm-chip { color: var(--nvm-good); background: var(--nvm-good-bg); }
+.gcb-slot:focus-visible, .gcb-item .nvm-btn:focus-visible, .gcb-old summary:focus-visible, .gcb-case__h a:focus-visible { outline: 3px solid var(--nv-gold-400); outline-offset: 2px; }
+
+/* ── ของแต่ง 1 ชิ้น ────────────────────────────────────── */
+.gcb-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: 14px; }
+.gcb-item { position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 12px 12px 14px; border-radius: 20px; text-align: center; background: var(--nvm-paper-2); box-shadow: inset 0 0 0 1px var(--nvm-line); }
+.gcb-item.is-worn { box-shadow: inset 0 0 0 2px var(--nv-gold-500); }
+.gcb-item > b { max-width: 100%; font-size: 14.5px; line-height: 1.35; }
+.gcb-item > small { max-width: 100%; font-size: 12.5px; color: var(--nvm-ink-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gcb-item .nvm-chip { margin: 4px 0 8px; }
+.gcb-item .nvm-btn { width: 100%; margin-top: auto; }
+.gcb-item .nvm-btn:disabled { opacity: .55; cursor: default; }
+.gcb-item__on { position: absolute; top: 18px; left: 18px; z-index: 1; display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 999px; font-size: 11.5px; font-weight: 700; color: #1a1405; background: var(--nv-btn-gold); }
+.gcb-item__on .nvm-ico { width: 12px; height: 12px; stroke-width: 3; }
+
+/* พื้นหลังชิ้นงาน = กรมท่าเสมอ: สีชื่อ/ป้าย/กรอบเห็นชัดทั้งโหมดสว่างและมืด */
+.gcb-art { width: 100%; height: 112px; margin-bottom: 8px; display: grid; place-items: center; overflow: hidden; border-radius: 14px; background: radial-gradient(80% 90% at 50% 15%, var(--nv-navy-600), var(--nv-navy-900)); }
+.gcb-art__name { max-width: 90%; font-size: 26px; font-weight: 700; line-height: 1.5; overflow: hidden; white-space: nowrap; }
+.gcb-art__badge.tp-cos-badge { font-size: 34px; }
+.gcb-art__frame.tp-cos-frame { padding: 5px; }
+.gcb-art__in.tp-cos-frame-inner { width: 60px; height: 60px; align-items: center; justify-content: center; font-size: 28px; background: var(--nv-navy-800); }
+.gcb-art--sm { width: 60px; height: 60px; flex: none; margin: 0; border-radius: 14px; }
+.gcb-art--sm .gcb-art__name { font-size: 18px; }
+.gcb-art--sm .gcb-art__badge.tp-cos-badge { font-size: 22px; }
+.gcb-art--sm .gcb-art__frame.tp-cos-frame { padding: 3px; }
+.gcb-art--sm .gcb-art__in.tp-cos-frame-inner { width: 36px; height: 36px; font-size: 17px; }
+
+.gcb-none { margin: 0; padding: 22px 0; text-align: center; font-size: 14px; color: var(--nvm-ink-3); }
+.gcb-old { margin-top: 16px; font-size: 13.5px; color: var(--nvm-ink-2); }
+.gcb-old summary { min-height: 44px; display: flex; align-items: center; gap: 5px; cursor: pointer; font-weight: 600; }
+.gcb-old summary::before { content: "+"; width: 16px; font-weight: 700; color: var(--nvm-gold-ink); }
+.gcb-old[open] summary::before { content: "\2212"; }
+.gcb-old ul { list-style: none; margin: 0; padding: 0; }
+.gcb-old li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; padding: 8px 0; border-top: 1px solid var(--nvm-line); }
+.gcb-old li small { color: var(--nvm-ink-3); font-size: 12.5px; }
+
+/* ── ตู้โชว์: ชั้นกระจกกรอบทอง ──────────────────────────
+   แถวสูงคงที่ (--row) → เส้นชั้นวาดด้วยพื้นหลังของรายการ จึงยาวเต็มตู้แม้แถวสุดท้ายวางของไม่เต็ม */
+.gcb-case { position: relative; padding: 22px 22px 14px; border-radius: 26px; overflow: hidden; isolation: isolate; color: var(--nv-on-night); background: radial-gradient(60% 50% at 50% 0, rgba(245, 210, 127, .2), transparent 70%), linear-gradient(180deg, var(--nv-navy-700), var(--nv-navy-900)); box-shadow: var(--nvm-shadow-lg), inset 0 0 0 2px var(--nv-gold-600), inset 0 0 0 7px var(--nv-navy-950), inset 0 0 0 8px rgba(245, 210, 127, .3); }
+.gcb-case__h { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 14px; padding: 0 6px; }
+.gcb-shelf + .gcb-case__h { margin-top: 26px; }
+.gcb-case__h h2 { margin: 0; font-family: var(--nvm-font-display); font-size: 20px; color: var(--nv-gold-200); }
+.gcb-case__h a { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; font-size: 13.5px; font-weight: 600; color: var(--nv-gold-300); text-decoration: none; }
+.gcb-case__h a:hover { text-decoration: underline; }
+.gcb-case__h .nvm-ico { width: 15px; height: 15px; }
+.gcb-shelf { --row: 188px; --stand: 122px; list-style: none; margin: 0; padding: 0; display: grid; grid-auto-rows: var(--row); background: repeating-linear-gradient(180deg, transparent 0 calc(var(--stand) - 2px), #fbe3a8 calc(var(--stand) - 2px) var(--stand), #b8862b var(--stand) calc(var(--stand) + 5px), rgba(0, 0, 0, .38) calc(var(--stand) + 5px), transparent calc(var(--stand) + 20px) var(--row)); }
+.gcb-shelf--rank { --row: 180px; grid-template-columns: repeat(8, minmax(0, 1fr)); }
+.gcb-shelf--trophy { grid-template-columns: repeat(auto-fill, minmax(126px, 1fr)); }
+.gcb-shelf > li { position: relative; min-width: 0; padding: 0 6px; display: grid; grid-template-rows: var(--stand) auto auto; align-content: start; justify-items: center; text-align: center; }
+.gcb-shelf > li > img, .gcb-shelf > li > .nvm-rk-badge { align-self: end; width: 98px; height: 98px; object-fit: contain; }
+.gcb-shelf > li > .nvm-rk-badge { font-size: 44px; }
+.gcb-shelf__alt { align-self: end; font-size: 64px; line-height: 1.3; }
+.gcb-shelf > li > b { margin-top: 12px; max-width: 100%; font-size: 13.5px; line-height: 1.3; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gcb-shelf > li > small { font-size: 12px; line-height: 1.35; color: var(--nv-on-night-2); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.gcb-shelf > .is-lock > img, .gcb-shelf > .is-lock > .nvm-rk-badge, .gcb-shelf > .is-lock > .gcb-shelf__alt { filter: grayscale(1) brightness(.8); opacity: .7; }
+.gcb-shelf > .is-now::before { content: ""; position: absolute; z-index: -1; left: 50%; top: 0; width: 130px; height: var(--stand); transform: translateX(-50%); background: radial-gradient(50% 60% at 50% 60%, rgba(251, 227, 168, .5), transparent); }
+.gcb-shelf > .is-now > b, .gcb-shelf > .is-now > small { color: var(--nv-gold-200); font-weight: 700; }
+
+/* ── ของแต่งที่ยังไม่มี ────────────────────────────────── */
+.gcb-lead { margin: -4px 0 0; font-size: 14px; color: var(--nvm-ink-2); }
+.gcb-kind { margin: 20px 0 10px; font-size: 15px; font-weight: 700; color: var(--nvm-ink); }
+.gcb-wish { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 12px 16px; }
+.gcb-wish li { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.gcb-wish li > span:last-child { min-width: 0; }
+.gcb-wish b { display: block; font-size: 14px; font-weight: 600; }
+.gcb-wish small { display: block; font-size: 12.5px; color: var(--nvm-ink-3); }
+
+/* ── ทิปและของขวัญที่ได้รับ ────────────────────────────── */
+.gcb-rec { list-style: none; margin: 0; padding: 0; }
+.gcb-rec li { display: flex; align-items: center; gap: 14px; padding: 12px 0; border-top: 1px solid var(--nvm-line); }
+.gcb-rec li:first-child { border-top: 0; }
+.gcb-rec li > span { width: 40px; font-size: 28px; line-height: 1; text-align: center; }
+.gcb-rec li > div { flex: 1; min-width: 0; }
+.gcb-rec li b { display: block; font-size: 14.5px; }
+.gcb-rec li small { font-size: 12.5px; color: var(--nvm-ink-3); }
+.gcb-rec li p { margin: 2px 0 0; font-size: 13.5px; color: var(--nvm-ink-2); overflow-wrap: anywhere; }
+.gcb-rec li .gcb-rec__amt { flex: none; color: var(--nvm-good); }
+.gcb-toast--bad { color: #ffd9d6; box-shadow: 0 14px 30px -10px rgba(0, 0, 0, .6), inset 0 0 0 1px var(--nvm-bad); }
+
+@media (max-width: 1180px) {
+    .gcb-shelf--rank { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+@media (max-width: 767px) {
+    .nvm-ph .gcb-hero { display: flex; flex-direction: column; align-items: stretch; gap: 20px; }
+    .gcb-hero .nvm-ph__txt h1, .gcb-hero .nvm-ph__txt .nvm-eyebrow { padding-right: 0; }
+    .gcb-me { width: auto; }
+    .gcb-slots { grid-template-columns: 1fr; gap: 8px; }
+    .gcb-slot { min-height: 52px; }
+    .gcb-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+    .gcb-grid .gcb-art__name { font-size: 20px; }
+    .gcb-case { padding: 18px 12px 10px; }
+    .gcb-shelf { --row: 158px; --stand: 92px; }
+    .gcb-shelf--rank { --row: 146px; }
+    .gcb-shelf--trophy { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .gcb-shelf > li { padding: 0 3px; }
+    .gcb-shelf > li > img, .gcb-shelf > li > .nvm-rk-badge { width: 74px; height: 74px; }
+    .gcb-shelf > li > b { font-size: 12.5px; }
+    .gcb-shelf > li > small { font-size: 11.5px; }
+    .gcb-wish { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px 8px; }
+    .gcb-wish li { flex-direction: column; gap: 6px; text-align: center; }
+    .gcb-wish b { font-size: 12.5px; line-height: 1.3; }
+    .gcb-wish small { font-size: 11.5px; }
+}
