@@ -120,7 +120,7 @@ return new class extends Migration
             return;
         }
 
-        ClassroomCurriculumSeeder::addSellerRules($course);
+        ClassroomCurriculumSeeder::addGateLessons($course);
 
         $seed = ClassroomSeeder::courses()[ClassroomCourse::ROLE_SELLER];
         $questions = $seed['questions'];

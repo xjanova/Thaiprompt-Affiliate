@@ -52,6 +52,9 @@ class ClassroomCourse extends Model
     /** บทบาทที่มีป้าย "ผ่านการอบรม" (ลำดับที่แสดง) — ไม่รวม general */
     public const ROLES = [self::ROLE_SELLER, self::ROLE_RIDER, self::ROLE_BUYER, self::ROLE_PARTNER];
 
+    /** บทบาทที่ต้องสอบผ่านก่อนเปิดร้าน / รับงาน (TrainingGate) */
+    public const GATE_ROLES = [self::ROLE_SELLER, self::ROLE_RIDER];
+
     public const LEVELS = [
         'beginner' => 'เริ่มต้น',
         'intermediate' => 'กลาง',

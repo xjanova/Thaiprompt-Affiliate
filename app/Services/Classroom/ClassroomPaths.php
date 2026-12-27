@@ -35,7 +35,7 @@ class ClassroomPaths
             'label' => 'ร้าน e-commerce',
             'goal' => 'เปิดร้านออนไลน์เต็มรูปแบบ ตั้งราคาแล้วยังมีกำไร ใช้ POS ไลฟ์สด และเครื่องมือเพิ่มยอด',
             'icon' => 'phone',
-            'courses' => ['path-heart', 'seller-start', 'seller-orders-money', 'seller-growth', 'seller-tools', 'member-tools'],
+            'courses' => ['path-heart', 'seller-start', 'seller-orders-money', 'seller-rules', 'seller-growth', 'seller-tools', 'member-tools'],
         ],
         ClassroomCourse::ROLE_RIDER => [
             'label' => 'ไรเดอร์',
