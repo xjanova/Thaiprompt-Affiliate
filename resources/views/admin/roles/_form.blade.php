@@ -5,9 +5,9 @@
     <div class="grid md:grid-cols-2 gap-4">
         <div>
             <label for="name" class="tr-label">ชื่อบทบาท (ภาษาอังกฤษ) <span class="req">*</span></label>
-            <input type="text" id="name" name="name" value="{{ old('name', $role->name ?? '') }}" required @readonly($system)
+            <input type="text" id="name" name="name" value="{{ old('name', $role->name ?? '') }}" required @readonly($system) maxlength="50" @if(! $system) autocapitalize="none" spellcheck="false" @endif
                    placeholder="เช่น manager, supervisor" class="tr-input" @error('name') aria-invalid="true" @enderror>
-            <p class="tr-help">{{ $system ? 'ชื่อของบทบาทระบบเปลี่ยนไม่ได้' : 'ใช้ตัวพิมพ์เล็ก ไม่มีช่องว่าง สำหรับระบบภายใน' }}</p>
+            <p class="tr-help">{{ $system ? 'ชื่อของบทบาทระบบเปลี่ยนไม่ได้' : 'ใช้ a-z ตัวเล็ก ตัวเลข และ _ เท่านั้น' }}</p>
             @error('name')<p class="tr-error">{{ $message }}</p>@enderror
         </div>
         <div>

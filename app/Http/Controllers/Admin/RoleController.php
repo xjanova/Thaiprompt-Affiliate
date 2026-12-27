@@ -5,6 +5,9 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Permission;
 use App\Models\Role;
+use App\Models\User;
+use App\Support\AdminPermissionCatalog;
+use App\Support\MemberDirectory;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
@@ -15,14 +18,25 @@ use Illuminate\Support\Facades\DB;
  */
 class RoleController extends Controller
 {
+    /** ชื่อบทบาทถูกใช้เทียบตรงตัวในโค้ดและใน route middleware (คั่นด้วยจุลภาค) */
+    private const NAME_FORMAT = 'regex:/^[a-z][a-z0-9_]*$/';
+
+    private const NAME_MESSAGES = [
+        'name.regex' => 'ชื่อบทบาทใช้ได้เฉพาะ a-z ตัวเล็ก ตัวเลข และ _ โดยขึ้นต้นด้วยตัวอักษร',
+        'name.unique' => 'มีบทบาทชื่อนี้อยู่แล้ว',
+    ];
+
     /**
      * Display a listing of roles
      */
-    public function index()
+    public function index(MemberDirectory $directory)
     {
-        $roles = Role::withCount('users', 'permissions')->get();
-
-        return view('admin.roles.index', compact('roles'));
+        return view('admin.roles.index', [
+            'roles' => Role::withCount(['users', 'permissions', 'permissions as enforced_count' => fn ($q) => $q->whereIn('name', array_keys(AdminPermissionCatalog::ENFORCED))])
+                ->orderBy('id')->get()->sortBy(fn (Role $role) => $role->isLegacy())->values(),
+            'superAdmins' => User::where('is_super_admin', true)->count(),
+            'typeCounts' => $directory->typeCounts(),
+        ]);
     }
 
     /**
@@ -45,12 +59,12 @@ class RoleController extends Controller
         $this->authorize('create', Role::class);
 
         $validated = $request->validate([
-            'name' => 'required|string|max:255|unique:roles,name',
+            'name' => ['required', 'string', 'max:50', self::NAME_FORMAT, 'unique:roles,name'],
             'display_name' => 'required|string|max:255',
             'description' => 'nullable|string',
             'permissions' => 'nullable|array',
             'permissions.*' => 'exists:permissions,id',
-        ]);
+        ], self::NAME_MESSAGES);
 
         DB::beginTransaction();
         try {
@@ -113,12 +127,14 @@ class RoleController extends Controller
         $this->authorize('update', $role);
 
         $validated = $request->validate([
-            'name' => 'required|string|max:255|unique:roles,name,'.$role->id,
+            // ชื่อเดิมที่ผิดรูปแบบต้องบันทึกต่อได้ → ตรวจรูปแบบเฉพาะตอนเปลี่ยนชื่อ
+            'name' => ['required', 'string', 'max:255', 'unique:roles,name,'.$role->id,
+                ...($request->input('name') === $role->name ? [] : [self::NAME_FORMAT])],
             'display_name' => 'required|string|max:255',
             'description' => 'nullable|string',
             'permissions' => 'nullable|array',
             'permissions.*' => 'exists:permissions,id',
-        ]);
+        ], self::NAME_MESSAGES);
 
         // บทบาทระบบถูกอ้างอิงด้วยชื่อในโค้ดหลายจุด → ห้ามเปลี่ยนชื่อ
         if ($role->is_system_role && $validated['name'] !== $role->name) {
@@ -127,6 +143,11 @@ class RoleController extends Controller
 
         DB::beginTransaction();
         try {
+            // users.role เก็บชื่อบทบาทไว้ตรง ๆ → เปลี่ยนชื่อแล้วต้องเปลี่ยนตามทุกบัญชี ไม่งั้นบัญชีหลุดจากบทบาท
+            if ($validated['name'] !== $role->name) {
+                User::withTrashed()->where('role', $role->name)->update(['role' => $validated['name']]);
+            }
+
             $role->update([
                 'name' => $validated['name'],
                 'display_name' => $validated['display_name'],
@@ -139,7 +160,7 @@ class RoleController extends Controller
 
             return redirect()
                 ->route('admin.roles.index')
-                ->with('success', 'อัพเดทบทบาทสำเร็จ');
+                ->with('success', 'บันทึกบทบาทแล้ว');
         } catch (\Exception $e) {
             DB::rollBack();
             report($e);
@@ -163,7 +184,7 @@ class RoleController extends Controller
         }
 
         // Check if role has users
-        if ($role->users()->count() > 0) {
+        if (User::withTrashed()->where(fn ($q) => $q->where('role', $role->name)->orWhere('role_id', $role->id))->exists()) {
             return back()->with('error', 'ไม่สามารถลบบทบาทที่มีผู้ใช้งานอยู่ได้');
         }
 

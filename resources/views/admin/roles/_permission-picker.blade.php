@@ -6,6 +6,10 @@
     // ชื่อหมวดจาก model ขึ้นต้นด้วยอีโมจิ → ตัดออก
     $plain = fn ($c) => preg_replace('/^[^\p{Thai}A-Za-z0-9]+/u', '', \App\Models\Permission::getCategoryDisplayName($c));
     $total = $permissions->flatten()->count();
+    $catalog = \App\Support\AdminPermissionCatalog::ENFORCED;
+    // สิทธิ์ที่ระบบตรวจจริงขึ้นก่อน ที่เหลือพับไว้ (ยังบันทึกได้ครบ)
+    $enforced = $permissions->flatten()->filter(fn ($p) => isset($catalog[$p->name]))->sortBy(fn ($p) => array_search($p->name, array_keys($catalog), true));
+    $rest = $permissions->map(fn ($group) => $group->reject(fn ($p) => isset($catalog[$p->name])))->filter(fn ($group) => $group->isNotEmpty());
 @endphp
 <div x-data="rolePerms()" class="space-y-4">
     <div class="tr-card tr-card-body flex flex-wrap items-center gap-3">
@@ -24,8 +28,32 @@
         <div class="tr-card"><x-royal.empty title="ยังไม่มีสิทธิ์ในระบบ" icon="fa-shield-halved" /></div>
     @endif
 
-    <div class="grid lg:grid-cols-2 2xl:grid-cols-3 gap-4 items-start">
-        @foreach($permissions as $category => $categoryPermissions)
+    @if($enforced->isNotEmpty())
+        <section class="tr-card" x-show="anyMatch($el)">
+            <div class="tr-card-h">
+                <i class="fas fa-shield-halved" aria-hidden="true"></i>
+                <h2>สิทธิ์ที่มีผลจริง <span class="tr-hint font-normal">ไม่ติ๊ก = ทำไม่ได้</span></h2>
+            </div>
+            <div class="tr-card-body grid md:grid-cols-2 gap-2">
+                @foreach($enforced as $permission)
+                    <label class="tr-option" data-search="{{ mb_strtolower($permission->name . ' ' . $catalog[$permission->name][0] . ' ' . $permission->display_name) }}"
+                           x-show="!q || $el.dataset.search.includes(q.toLowerCase())">
+                        <input type="checkbox" name="permissions[]" value="{{ $permission->id }}" data-name="{{ $permission->name }}"
+                               class="tr-check" @checked(in_array($permission->id, $selected)) @change="recount()">
+                        <span class="min-w-0">
+                            <span class="block font-semibold">{{ $catalog[$permission->name][0] }}</span>
+                            <span class="tr-hint block">{{ $catalog[$permission->name][1] }}</span>
+                        </span>
+                    </label>
+                @endforeach
+            </div>
+        </section>
+    @endif
+
+    <details :open="q !== '' || $el.open">
+    <summary class="tr-card tr-card-body cursor-pointer font-semibold">สิทธิ์อื่นอีก {{ number_format($rest->flatten()->count()) }} รายการ <span class="tr-hint">ยังไม่มีหน้าไหนใช้ตรวจ ติ๊กหรือไม่ติ๊กผลเท่ากัน</span></summary>
+    <div class="grid lg:grid-cols-2 2xl:grid-cols-3 gap-4 items-start mt-4">
+        @foreach($rest as $category => $categoryPermissions)
             <section class="tr-card" x-show="anyMatch($el)">
                 <div class="tr-card-h">
                     <i class="fas fa-folder-open" aria-hidden="true"></i>
@@ -49,6 +77,7 @@
             </section>
         @endforeach
     </div>
+    </details>
     @error('permissions')<p class="tr-error">{{ $message }}</p>@enderror
 </div>
 

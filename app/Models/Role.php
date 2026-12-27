@@ -39,11 +39,41 @@ class Role extends Model
     }
 
     /**
-     * Get the users with this role.
+     * ผู้ใช้ที่ถือบทบาทนี้
+     *
+     * เทียบจากคอลัมน์ users.role เพราะด่านเข้าระบบทุกด่าน (CheckRole, AdminMiddleware) ใช้คอลัมน์นี้
+     * ส่วน role_id ว่างอยู่เกือบทุกบัญชี (สมัครผ่านแอป LINE และบอทไม่เคยตั้ง) นับจาก role_id จึงได้ 0
      */
     public function users(): HasMany
     {
-        return $this->hasMany(User::class, 'role_id');
+        return $this->hasMany(User::class, 'role', 'name');
+    }
+
+    /** บทบาทรุ่นเก่าที่ยังมีบัญชีถืออยู่ แต่ไม่ให้กำหนดเพิ่ม */
+    public const LEGACY = ['affiliate', 'provider', 'manager', 'instructor'];
+
+    public function isLegacy(): bool
+    {
+        return in_array($this->name, self::LEGACY, true);
+    }
+
+    /** บทบาทนี้เข้าหลังบ้าน (/admin) ได้หรือไม่ — ตรงกับ role:admin,super_admin ใน routes/web.php */
+    public function opensBackOffice(): bool
+    {
+        return in_array($this->name, ['admin', 'super_admin'], true);
+    }
+
+    /**
+     * บทบาทนี้เข้าใช้งานส่วนไหนได้ (ข้อความให้แอดมินอ่าน)
+     */
+    public function accessSummary(): string
+    {
+        return match (true) {
+            $this->name === 'super_admin' => 'หลังบ้านทุกส่วน รวมบทบาท สิทธิ์ และค่าความปลอดภัย',
+            $this->name === 'admin' => 'หลังบ้านทั่วไป ส่วนเรื่องเงินและคีย์ระบบขึ้นกับสิทธิ์',
+            $this->name === 'seller' => 'พื้นที่สมาชิก และหลังร้าน e-commerce',
+            default => 'พื้นที่สมาชิกเท่านั้น เข้าหลังบ้านไม่ได้',
+        };
     }
 
     /**

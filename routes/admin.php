@@ -242,6 +242,9 @@ Route::get('/csrf-token', function () {
 })->name('csrf-token');
 
 // User Management
+// ทางลัดในเมนู (ต้องมาก่อน resource กันชนกับ users/{user})
+Route::get('users/staff', [UserController::class, 'staff'])->name('users.staff');
+Route::get('users/review', [UserController::class, 'review'])->name('users.review');
 Route::resource('users', UserController::class);
 Route::get('users/{user}/permissions', [UserController::class, 'permissions'])->name('users.permissions');
 Route::put('users/{user}/permissions', [UserController::class, 'updatePermissions'])->name('users.permissions.update');

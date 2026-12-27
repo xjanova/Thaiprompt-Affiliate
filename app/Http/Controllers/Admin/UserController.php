@@ -4,49 +4,101 @@ namespace App\Http\Controllers\Admin;
 
 use App\Exceptions\AccountDeletionBlockedException;
 use App\Http\Controllers\Controller;
+use App\Models\Permission;
 use App\Models\Role;
 use App\Models\User;
 use App\Rules\NotReservedEmailDomain;
 use App\Services\AccountDeletionService;
 use App\Services\UserSuspensionService;
+use App\Support\AdminPermissionCatalog;
+use App\Support\MemberDirectory;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Password;
+use Illuminate\Validation\ValidationException;
 
 class UserController extends Controller
 {
+    public function __construct(private readonly MemberDirectory $directory) {}
+
     /**
-     * Display a listing of users
+     * รายชื่อผู้ใช้ทั้งหมด
      */
     public function index(Request $request)
     {
-        $query = User::with(['mlmMembers', 'roleModel']);
+        $view = $request->query('view');
 
-        // Search filter
-        if ($request->filled('search')) {
-            $search = $request->get('search');
-            $query->where(function ($q) use ($search) {
-                $q->where('name', 'like', '%'.$search.'%')
-                    ->orWhere('email', 'like', '%'.$search.'%')
-                    ->orWhere('member_number', 'like', '%'.$search.'%');
-            });
+        return $this->listing($request, is_string($view) && isset(MemberDirectory::VIEWS[$view]) ? $view : 'all');
+    }
+
+    /**
+     * ทางลัดจากเมนู: ทีมงานหลังบ้าน
+     */
+    public function staff(Request $request)
+    {
+        return $this->listing($request, 'staff');
+    }
+
+    /**
+     * ทางลัดจากเมนู: บัญชีที่ข้อมูลไม่สอดคล้องกัน
+     */
+    public function review(Request $request)
+    {
+        return $this->listing($request, 'review');
+    }
+
+    /**
+     * หน้ารายชื่อ (ใช้ร่วมทุกแท็บ)
+     */
+    private function listing(Request $request, string $view)
+    {
+        $text = fn (string $key) => is_scalar($request->query($key)) ? trim((string) $request->query($key)) : '';
+        $roles = Role::orderBy('id')->get()->sortBy(fn (Role $role) => $role->isLegacy())->values();
+
+        $query = $this->directory->applyView(User::with('roleModel'), $view);
+
+        $search = mb_substr($text('search'), 0, 100);
+        if ($search !== '') {
+            $this->directory->applySearch($query, $search);
         }
 
-        // Role filter
-        if ($request->filled('role')) {
-            $query->where('role_id', $request->get('role'));
+        $type = isset(MemberDirectory::TYPES[$text('type')]) ? $text('type') : '';
+        if ($type !== '') {
+            $this->directory->applyType($query, $type);
         }
 
-        // Pagination
+        // รับทั้งชื่อบทบาทและไอดี (ลิงก์เก่าส่งไอดี) · เทียบกับ users.role ซึ่งเป็นค่าที่ด่านเข้าระบบใช้จริง
+        $roleParam = $text('role');
+        $role = $roleParam === '' ? null : ($roles->firstWhere('name', $roleParam) ?? $roles->firstWhere('id', (int) $roleParam));
+        if ($roleParam !== '') {
+            $query->where('users.role', $role?->name ?? $roleParam);
+        }
+
+        match ($text('sort')) {
+            'oldest' => $query->oldest()->orderBy('id'),
+            'name' => $query->orderBy('name')->orderBy('id'),
+            default => $query->latest()->orderByDesc('id'),
+        };
+
         // กันค่า per_page เพี้ยน (ตัวอักษร/ติดลบ/ใหญ่เกิน) จาก URL
-        $perPage = min(max((int) $request->get('per_page', 10), 1), 100);
-        $users = $query->latest()->paginate($perPage)->withQueryString();
+        $perPage = min(max((int) ($text('per_page') ?: 25), 1), 100);
+        $users = $query->paginate($perPage)->withQueryString();
 
-        // Get all roles for filter dropdown
-        $roles = Role::all();
-
-        return view('admin.users.index', compact('users', 'roles'));
+        return view('admin.users.index', [
+            'users' => $users,
+            'roles' => $roles,
+            'view' => $view,
+            'search' => $search,
+            'type' => $type,
+            'role' => $role?->name ?? $roleParam,
+            'perPage' => $perPage,
+            'badges' => $this->directory->badges($users->getCollection()),
+            'directory' => $this->directory,
+            'viewCounts' => $this->directory->viewCounts(),
+            'typeCounts' => $this->directory->typeCounts(),
+        ]);
     }
 
     /**
@@ -54,9 +106,30 @@ class UserController extends Controller
      */
     public function create()
     {
-        $roles = Role::all();
+        return view('admin.users.create', ['roles' => $this->assignableRoles()]);
+    }
 
-        return view('admin.users.create', compact('roles'));
+    /**
+     * บทบาทที่เลือกได้ในฟอร์ม: ตัดบทบาทรุ่นเก่าออก ยกเว้นคนที่ถืออยู่แล้ว
+     */
+    private function assignableRoles(?User $user = null)
+    {
+        return Role::orderBy('id')->get()
+            ->reject(fn (Role $role) => $role->isLegacy() && $role->name !== $user?->role)
+            ->values();
+    }
+
+    /**
+     * ห้ามตั้งบทบาท super_admin จากฟอร์มนี้: สิทธิ์สูงสุดจริงมาจากธง is_super_admin
+     * ตั้งแค่บทบาทได้บัญชีครึ่ง ๆ กลาง ๆ ที่เข้าหลังบ้านได้แต่จัดการอะไรไม่ได้
+     */
+    private function rejectSuperAdminRole(Role $role): void
+    {
+        if ($role->name === 'super_admin') {
+            throw ValidationException::withMessages([
+                'role_id' => 'แต่งตั้งผู้ดูแลระบบสูงสุดจากหน้านี้ไม่ได้ ให้เลือกผู้ดูแลระบบแล้วกำหนดสิทธิ์รายคนแทน',
+            ]);
+        }
     }
 
     /**
@@ -76,6 +149,7 @@ class UserController extends Controller
 
         // ⚠️ SECURITY: กำหนดบทบาทที่สูงกว่าผู้ใช้ทั่วไปได้เฉพาะ Super Admin
         abort_if($role->name !== 'user' && ! auth()->user()->is_super_admin, 403, 'เฉพาะ Super Admin เท่านั้นที่กำหนดบทบาทนี้ได้');
+        $this->rejectSuperAdminRole($role);
 
         $user = new User([
             'name' => $validated['name'],
@@ -87,7 +161,7 @@ class UserController extends Controller
         $user->role = $role->name; // Backward compatibility
         $user->save();
 
-        return redirect()->route('admin.users.index')
+        return redirect()->route('admin.users.show', $user)
             ->with('success', 'สร้างผู้ใช้สำเร็จ');
     }
 
@@ -96,9 +170,19 @@ class UserController extends Controller
      */
     public function show(User $user)
     {
-        $user->load(['mlmMembers', 'mlmCommissions']);
+        $user->load(['roleModel', 'latestKycVerification', 'currentRank']);
+        $badges = $this->directory->badges(collect([$user]))[$user->id] ?? [];
 
-        return view('admin.users.show', compact('user'));
+        return view('admin.users.show', [
+            'user' => $user,
+            'badges' => $badges,
+            'issues' => $this->directory->issuesFor($user, $badges),
+            'mlmMember' => $user->mlmMembers()->with('originalSponsor.user')->first(),
+            'commissionCount' => $user->mlmCommissions()->count(),
+            'latestCommissions' => $user->mlmCommissions()->latest()->limit(10)->get(),
+            'blockedBy' => $user->blocked_by ? User::withTrashed()->find($user->blocked_by) : null,
+            'effectivePermissions' => $user->isStaffAccount() ? AdminPermissionCatalog::effectiveFor($user) : [],
+        ]);
     }
 
     /**
@@ -111,9 +195,13 @@ class UserController extends Controller
         // ✅ ตรวจสอบสิทธิ์ก่อนแก้ไข
         $this->authorize('update', $user);
 
-        $roles = Role::all();
+        $badges = $this->directory->badges(collect([$user]))[$user->id] ?? [];
 
-        return view('admin.users.edit', compact('user', 'roles'));
+        return view('admin.users.edit', [
+            'user' => $user,
+            'roles' => $this->assignableRoles($user),
+            'issues' => $this->directory->issuesFor($user, $badges),
+        ]);
     }
 
     /**
@@ -128,7 +216,9 @@ class UserController extends Controller
 
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
-            'email' => ['required', 'string', 'email', 'max:255', 'unique:users,email,'.$user->id, new NotReservedEmailDomain],
+            'email' => ['required', 'string', 'email', 'max:255', 'unique:users,email,'.$user->id,
+                // บัญชีที่ระบบสร้างให้ (บอท/LINE) ใช้อีเมล @thaiprompt.local อยู่แล้ว → ไม่ได้เปลี่ยนอีเมลก็ต้องบันทึกชื่อได้
+                ...($request->input('email') === $user->email ? [] : [new NotReservedEmailDomain])],
             // ว่าง = คงบทบาทเดิม (ผู้ใช้เก่าที่ role ไม่ตรงกับตาราง roles)
             'role_id' => ['nullable', 'exists:roles,id'],
         ]);
@@ -141,23 +231,26 @@ class UserController extends Controller
         }
 
         // ⚠️ CRITICAL: การเปลี่ยน role ต้องมีสิทธิ์พิเศษ
-        // ผู้ใช้เก่าที่ role_id ว่าง → เทียบจากชื่อ role เพื่อไม่ให้การแก้ชื่อเฉยๆ ถูกนับเป็นการเปลี่ยนบทบาท
-        $currentRoleId = $user->role_id ?? Role::where('name', $user->role)->value('id');
-        $newRoleId = $validated['role_id'] ?? null;
+        // เทียบจากคอลัมน์ role (ค่าที่ด่านเข้าระบบใช้) เพื่อไม่ให้การแก้ชื่อเฉยๆ ถูกนับเป็นการเปลี่ยนบทบาท
+        $newRole = isset($validated['role_id']) ? Role::find($validated['role_id']) : null;
         unset($validated['role_id']);
 
-        if ($newRoleId && (int) $newRoleId !== (int) $currentRoleId) {
+        if ($newRole && $newRole->name !== $user->role) {
             $this->authorize('changeRole', $user);
+            $this->rejectSuperAdminRole($newRole);
 
             // role/role_id อยู่ใน $guarded → กำหนดตรง (update() จะทิ้งเงียบๆ)
-            $user->role_id = (int) $newRoleId;
-            $user->role = Role::find($newRoleId)->name; // Backward compatibility
+            $user->role_id = $newRole->id;
+            $user->role = $newRole->name;
+        } elseif ($newRole && $user->role_id !== null && (int) $user->role_id !== (int) $newRole->id && $request->user()->can('changeRole', $user)) {
+            // บทบาทสองช่องไม่ตรงกัน → ผูกใหม่ให้ตรงกับบทบาทที่ใช้จริง
+            $user->role_id = $newRole->id;
         }
 
         $user->update($validated);
 
-        return redirect()->route('admin.users.index')
-            ->with('success', 'อัพเดทผู้ใช้สำเร็จ');
+        return redirect()->route('admin.users.show', $user)
+            ->with('success', 'บันทึกข้อมูลผู้ใช้แล้ว');
     }
 
     /**
@@ -244,9 +337,27 @@ class UserController extends Controller
         // ✅ ตรวจสอบสิทธิ์การเปลี่ยน permissions
         $this->authorize('changePermissions', $user);
 
-        $availablePermissions = User::availablePermissions();
+        $role = Role::with('permissions:id,name')->where('name', $user->role)->first();
 
-        return view('admin.users.permissions', compact('user', 'availablePermissions'));
+        return view('admin.users.permissions', [
+            'user' => $user,
+            'role' => $role,
+            'roleLinked' => $role !== null && (int) $user->role_id === (int) $role->id,
+            'rolePermissions' => $role?->permissions->pluck('name')->all() ?? [],
+            'availablePermissions' => $this->selectablePermissions($user),
+            'permissionLabels' => Permission::pluck('display_name', 'name')->all(),
+        ]);
+    }
+
+    /**
+     * สิทธิ์ที่ติ๊กได้ในหน้ารายคน = รายการมาตรฐาน + สิทธิ์ที่คนนี้มีอยู่แล้ว
+     * (บันทึกเป็นการเขียนทับทั้งชุด สิทธิ์เดิมที่ไม่มีช่องติ๊กจะหายไปเงียบ ๆ)
+     *
+     * @return array<int, string>
+     */
+    private function selectablePermissions(User $user): array
+    {
+        return array_values(array_unique(array_merge(User::availablePermissions(), array_filter($user->permissions ?? [], 'is_string'))));
     }
 
     /**
@@ -261,14 +372,22 @@ class UserController extends Controller
 
         $validated = $request->validate([
             'permissions' => ['nullable', 'array'],
-            'permissions.*' => ['string', 'in:'.implode(',', User::availablePermissions())],
+            'permissions.*' => ['string', Rule::in($this->selectablePermissions($user))],
+            'use_role_permissions' => ['sometimes', 'boolean'],
         ]);
 
-        $user->permissions = $validated['permissions'] ?? [];
+        $user->permissions = array_values(array_unique($validated['permissions'] ?? []));
+
+        // สิทธิ์ของบทบาทมีผลเมื่อผูก role_id เท่านั้น (User::hasPermission) — บัญชีเก่ายังไม่ผูก จึงให้เลือกเองอย่างชัดเจน
+        if (array_key_exists('use_role_permissions', $validated)) {
+            $user->role_id = $request->boolean('use_role_permissions')
+                ? Role::where('name', $user->role)->value('id')
+                : null;
+        }
         $user->save();
 
-        return redirect()->route('admin.users.index')
-            ->with('success', 'อัพเดท permissions สำเร็จ');
+        return redirect()->route('admin.users.show', $user)
+            ->with('success', 'บันทึกสิทธิ์แล้ว');
     }
 
     /**
@@ -276,9 +395,6 @@ class UserController extends Controller
      */
     public function viewDashboard(User $user)
     {
-        // Load user relationships for dashboard
-        $user->load(['mlmMembers', 'mlmCommissions']);
-
         // Get user statistics (MLM Commissions)
         $stats = [
             'total_commissions' => $user->mlmCommissions()->count(),

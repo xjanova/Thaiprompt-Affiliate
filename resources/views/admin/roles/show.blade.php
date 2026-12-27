@@ -8,7 +8,7 @@
 
 @section('content')
 <div class="space-y-5">
-    <x-royal.page-header :title="$role->display_name" icon="fa-user-shield" sub="รายละเอียดบทบาทและสิทธิ์การเข้าถึง" :back="route('admin.roles.index')">
+    <x-royal.page-header :title="$role->display_name" icon="fa-user-shield" :sub="$role->accessSummary()" :back="route('admin.roles.index')">
         @can('update', $role)
             <a href="{{ route('admin.roles.permissions', $role) }}" class="tr-btn"><i class="fas fa-key"></i> จัดการสิทธิ์</a>
             <a href="{{ route('admin.roles.edit', $role) }}" class="tr-btn tr-btn-primary"><i class="fas fa-pen"></i> แก้ไข</a>
@@ -20,10 +20,12 @@
     @endcannot
 
     <x-royal.stats :items="[
-        ['label' => 'สิทธิ์ทั้งหมด', 'value' => number_format($role->permissions->count()), 'icon' => 'fa-shield-halved'],
-        ['label' => 'ผู้ใช้ที่มีบทบาทนี้', 'value' => number_format($users->total()), 'icon' => 'fa-users', 'tone' => 'success'],
-        ['label' => 'ประเภทบทบาท', 'value' => $role->is_system_role ? 'ระบบ' : 'กำหนดเอง', 'icon' => 'fa-gear', 'tone' => 'warning'],
+        ['label' => 'สิทธิ์ที่มีผลจริง', 'value' => $role->name === 'super_admin' ? 'ทั้งหมด' : number_format($role->opensBackOffice() ? $role->permissions->filter(fn ($p) => \App\Support\AdminPermissionCatalog::isEnforced($p->name))->count() : 0), 'icon' => 'fa-shield-halved'],
+        ['label' => 'ผู้ใช้ที่มีบทบาทนี้', 'value' => number_format($users->total()), 'icon' => 'fa-users', 'tone' => 'success', 'href' => route('admin.users.index', ['role' => $role->name])],
+        ['label' => 'ชนิดบทบาท', 'value' => $role->isLegacy() ? 'รุ่นเก่า' : ($role->is_system_role ? 'ระบบ' : 'สร้างเอง'), 'icon' => 'fa-gear', 'tone' => 'warning'],
     ]" />
+
+    @include('admin.roles._scope-note')
 
     <div class="grid xl:grid-cols-3 gap-4 items-start">
         <x-royal.card title="ข้อมูลพื้นฐาน" icon="fa-circle-info">

@@ -3,13 +3,16 @@
 @section('title', 'แก้ไขผู้ใช้ - ' . $user->name)
 
 @php
-    // ผู้ใช้เก่าหลายรายมีแค่คอลัมน์ role (role_id ว่าง) → เทียบชื่อบทบาทให้
-    $currentRoleId = $user->role_id ?? $roles->firstWhere('name', $user->role)?->id;
+    // ยึดคอลัมน์ role ซึ่งเป็นค่าที่ด่านเข้าระบบใช้จริง (role_id ว่างอยู่เกือบทุกบัญชี)
+    $currentRoleId = $roles->firstWhere('name', $user->role)?->id;
+    $emailReal = \App\Support\AccountEmail::isDeliverable($user->email);
 @endphp
 
 @section('content')
 <div class="space-y-5">
-    <x-royal.page-header title="แก้ไขผู้ใช้" icon="fa-user-pen" sub="อัพเดทข้อมูลผู้ใช้งาน" :back="route('admin.users.show', $user)" />
+    <x-royal.page-header title="แก้ไขผู้ใช้" icon="fa-user-pen" :sub="$user->name" :back="route('admin.users.show', $user)" />
+
+    @include('admin.users._issues')
 
     <div class="grid xl:grid-cols-3 gap-4 items-start">
         <form action="{{ route('admin.users.update', $user) }}" method="POST" class="xl:col-span-2 min-w-0" data-once>
@@ -26,11 +29,12 @@
                     <div>
                         <label for="email" class="tr-label">อีเมล <span class="req">*</span></label>
                         <input type="email" id="email" name="email" value="{{ old('email', $user->email) }}" required class="tr-input" @error('email') aria-invalid="true" @enderror>
+                        @unless($emailReal)<p class="tr-help">ระบบตั้งอีเมลนี้ให้ ใช้รับจดหมายไม่ได้ เปลี่ยนเป็นอีเมลจริงได้</p>@endunless
                         @error('email')<p class="tr-error">{{ $message }}</p>@enderror
                     </div>
                     @include('admin.users._role-field', [
                         'current' => $currentRoleId,
-                        'keepLabel' => $currentRoleId ? null : $user->getRoleDisplayName(),
+                        'keepLabel' => $currentRoleId ? null : ($user->role ?: 'ไม่ระบุ'),
                         'locked' => $user->is_super_admin || Gate::denies('changeRole', $user),
                     ])
                 </div>
@@ -67,9 +71,9 @@
             @if(! $user->is_super_admin && Gate::allows('delete', $user))
                 <x-royal.card title="โซนอันตราย" icon="fa-triangle-exclamation">
                     <p class="font-semibold text-tr-danger">ลบผู้ใช้</p>
-                    <p class="text-tr-muted mt-1">การลบผู้ใช้จะไม่สามารถกู้คืนได้ โปรดใช้ความระมัดระวัง</p>
+                    <p class="text-tr-muted mt-1">ข้อมูลส่วนบุคคลจะถูกปกปิดถาวร ประวัติออเดอร์และการเงินยังเก็บไว้ ถ้าแค่ต้องการหยุดการใช้งาน ให้ระงับบัญชีแทน</p>
                     @if($user->mlmMembers()->exists())
-                        <p class="text-tr-danger font-medium mt-2"><i class="fas fa-triangle-exclamation"></i> ผู้ใช้นี้เป็นสมาชิกสายงาน - การลบจะส่งผลต่อ downline</p>
+                        <p class="text-tr-danger font-medium mt-2"><i class="fas fa-triangle-exclamation"></i> ผู้ใช้นี้เป็นสมาชิกสายงาน การลบมีผลกับคนในสายงานใต้เขา</p>
                     @endif
                     <form action="{{ route('admin.users.destroy', $user) }}" method="POST" class="mt-4"
                           data-confirm="คุณแน่ใจหรือไม่ที่จะลบผู้ใช้นี้? การกระทำนี้ไม่สามารถย้อนกลับได้!"

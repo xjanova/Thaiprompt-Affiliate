@@ -44,12 +44,12 @@
                 <x-royal.savebar label="สร้างผู้ใช้" :cancel="route('admin.users.index')" />
             </form>
 
-        <x-royal.card title="เคล็ดลับ" icon="fa-lightbulb">
+        <x-royal.card title="ก่อนสร้าง" icon="fa-lightbulb">
             <ul class="space-y-3 text-tr-muted">
-                <li class="flex gap-2"><i class="fas fa-circle-check text-tr-gold-ink mt-1" aria-hidden="true"></i><span>ใช้อีเมลที่ถูกต้องเพื่อให้ผู้ใช้สามารถรับอีเมลยืนยันได้</span></li>
+                <li class="flex gap-2"><i class="fas fa-circle-check text-tr-gold-ink mt-1" aria-hidden="true"></i><span>ถ้าต้องการให้อยู่ในสายงานของใคร ให้เพิ่มที่ <a href="{{ route('admin.mlm.members.create') }}" class="tr-link">เพิ่มสมาชิกสายงาน</a> ต่อ</span></li>
                 <li class="flex gap-2"><i class="fas fa-circle-check text-tr-gold-ink mt-1" aria-hidden="true"></i><span>รหัสผ่านที่แข็งแกร่งควรมีตัวพิมพ์เล็ก พิมพ์ใหญ่ ตัวเลข และอักขระพิเศษ</span></li>
-                <li class="flex gap-2"><i class="fas fa-circle-check text-tr-gold-ink mt-1" aria-hidden="true"></i><span>ให้บทบาทที่เหมาะสมกับหน้าที่ของผู้ใช้</span></li>
-                <li class="flex gap-2"><i class="fas fa-circle-check text-tr-gold-ink mt-1" aria-hidden="true"></i><span>Super Admin ควรมีเพียงไม่กี่คนเพื่อความปลอดภัย</span></li>
+                <li class="flex gap-2"><i class="fas fa-circle-check text-tr-gold-ink mt-1" aria-hidden="true"></i><span>ร้านและไรเดอร์ให้เจ้าตัวสมัครเอง ไม่ต้องตั้งบทบาทล่วงหน้า</span></li>
+                <li class="flex gap-2"><i class="fas fa-circle-check text-tr-gold-ink mt-1" aria-hidden="true"></i><span>เพิ่มผู้ดูแลระบบแล้ว ให้กำหนดสิทธิ์เรื่องเงินและคีย์ระบบเป็นรายคนต่อ</span></li>
             </ul>
         </x-royal.card>
     </div>

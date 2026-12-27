@@ -115,13 +115,13 @@ class AdminAccountPermissionsTest extends TestCase
 
         $this->get(route('admin.users.edit', $member))->assertOk();
         $this->put(route('admin.users.update', $member), $this->accountForm('member@mailbox-check.co'))
-            ->assertSessionHasNoErrors()->assertRedirect(route('admin.users.index'));
+            ->assertSessionHasNoErrors()->assertRedirect(route('admin.users.show', $member));
         $this->assertSame('member@mailbox-check.co', $member->fresh()->email);
         $this->assertTrue(Hash::check(self::NEW_PASSWORD, $member->fresh()->password));
 
         $this->get(route('admin.users.edit', $this->plain))->assertOk();
         $this->put(route('admin.users.update', $this->plain), $this->accountForm('me@mailbox-check.co'))
-            ->assertSessionHasNoErrors()->assertRedirect(route('admin.users.index'));
+            ->assertSessionHasNoErrors()->assertRedirect(route('admin.users.show', $this->plain));
         $this->assertSame('me@mailbox-check.co', $this->plain->fresh()->email);
     }
 
@@ -153,7 +153,7 @@ class AdminAccountPermissionsTest extends TestCase
 
         $this->get(route('admin.users.edit', $admin))->assertOk();
         $this->put(route('admin.users.update', $admin), $this->accountForm('by-super@mailbox-check.co') + ['role_id' => $this->role('moderator')->id])
-            ->assertSessionHasNoErrors()->assertRedirect(route('admin.users.index'));
+            ->assertSessionHasNoErrors()->assertRedirect(route('admin.users.show', $admin));
 
         $admin->refresh();
         $this->assertSame(['by-super@mailbox-check.co', 'moderator'], [$admin->email, $admin->role]);
