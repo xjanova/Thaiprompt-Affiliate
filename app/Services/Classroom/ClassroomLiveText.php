@@ -2,7 +2,15 @@
 
 namespace App\Services\Classroom;
 
+use App\Models\Wallet;
 use App\Services\IncomePlanRates;
+use App\Services\Marketplace\MarketTimeouts;
+use App\Services\ProductSafety\ProductContentGuard;
+use App\Services\Refunds\RefundPolicy;
+use App\Services\SellerPayoutService;
+use App\Services\Shop\ShopOrderCaseService;
+use App\Support\Seller\SellerAgreement;
+use App\Support\Wallet\PayoutRound;
 use Illuminate\Support\Facades\Route;
 use Throwable;
 
@@ -30,6 +38,11 @@ class ClassroomLiveText
 
     public function fill(string $markdown): string
     {
+        // บทเรียน "ข้อตกลงผู้ขาย" = เนื้อหาเดียวกับหน้าเว็บเสมอ (ใส่ก่อน แล้วเติมตัวเลขพร้อมกันด้านล่าง)
+        if (str_contains($markdown, SellerAgreement::TOKEN)) {
+            $markdown = str_replace(SellerAgreement::TOKEN, SellerAgreement::markdown(), $markdown);
+        }
+
         if (str_contains($markdown, '](page:')) {
             $markdown = (string) preg_replace_callback(
                 '/\[([^\]\n]+)\]\(page:([a-z0-9._-]+)(\?[a-z0-9=&_-]*)?\)/i',
@@ -77,6 +90,7 @@ class ClassroomLiveText
                     'service.share' => $this->pct($all['service']['percent']),
                 ],
                 $this->withdraw($all['withdraw']),
+                $this->shopRules($all['withdraw']),
             );
         } catch (Throwable $e) {
             report($e);
@@ -121,6 +135,39 @@ class ClassroomLiveText
             'shop.vat' => $this->pct($shop['buyer_vat']),
             'shop.packages' => "| แพ็กเกจ | ค่าแพ็กเกจต่อเดือน | ค่า GP หลังเดือนฟรี |\n| --- | --- | --- |\n".implode("\n", $rows),
             'shop.compare' => $this->shopCompare($this->num($shop['free_months']), $this->pct($shop['fresh_rate']), $this->pct($low), $this->pct($high)),
+        ];
+    }
+
+    /**
+     * กติกาออเดอร์และเงินของร้าน e-commerce (ข้อตกลงผู้ขาย + คอร์สอบรมผู้ขาย) — อ่านจากบริการที่บังคับใช้จริง
+     *
+     * @param  array<string, mixed>  $withdraw
+     * @return array<string, string>
+     */
+    private function shopRules(array $withdraw): array
+    {
+        $payout = app(SellerPayoutService::class);
+        $timeouts = app(MarketTimeouts::class);
+        $hold = $payout->holdingDays();
+        $parcel = $hold > 0
+            ? 'เข้าหลังของถึงมือลูกค้า '.$this->num($hold).' วัน'
+            : 'เข้าเมื่อของถึงมือลูกค้า';
+
+        return [
+            'order.accept_minutes' => $this->num(app(ShopOrderCaseService::class)->notAcceptedMinutes()).' นาที',
+            'order.reason_hours' => $this->num(ShopOrderCaseService::REASON_HOURS).' ชั่วโมง',
+            'order.no_rider_auto' => $this->num($timeouts->noRiderAutoCancelMinutes()).' นาที',
+            'order.refund_days' => $this->num(app(RefundPolicy::class)->buyerRequestDays()).' วัน',
+            'shop.release' => implode("\n", [
+                '- **ลูกค้ามารับที่ร้าน** เข้าทันทีเมื่อยืนยันรหัสรับของถูกต้อง',
+                '- **ไรเดอร์** เข้าเมื่อส่งมอบให้ลูกค้าสำเร็จ',
+                '- **พัสดุ** '.$parcel.' ถ้าลูกค้าไม่กดยืนยันรับของ จะเข้าเมื่อครบ '
+                    .$this->num($payout->shippedAutoReleaseDays() + $hold).' วันนับจากวันที่ส่ง',
+            ]),
+            'shop.payout_days' => PayoutRound::text(Wallet::TYPE_SHOP),
+            'shop.tax_vat' => $this->pct($withdraw['tax']['shop']),
+            'shop.tax_no_vat' => $this->pct($withdraw['tax']['shop_no_vat']),
+            'shop.prohibited' => '- '.implode("\n- ", ProductContentGuard::prohibitedLabels()),
         ];
     }
 

@@ -102,9 +102,27 @@ class ClassroomCurriculumSeeder extends Seeder
                 continue;
             }
 
-            DB::transaction(fn () => self::addModules($roleCourse, $source['modules'] ?? [], false));
+            DB::transaction(function () use ($roleCourse, $source, $role) {
+                self::addModules($roleCourse, $source['modules'] ?? [], false);
+                if ($role === ClassroomCourse::ROLE_SELLER) {
+                    self::addSellerRules($roleCourse);
+                }
+            });
             $this->command?->info('  ✅ ใส่บทเรียนอ่านให้คอร์สอบรม'.ClassroomCourse::ROLE_LABELS[$role]);
         }
+    }
+
+    /**
+     * ต่อท้ายคอร์สอบรมผู้ขายด้วยบทกติกา + ข้อตกลงผู้ขาย (ข้อสอบถามจากบทเหล่านี้) — มีบทชื่อนั้นแล้ว = ข้าม รันซ้ำได้
+     */
+    public static function addSellerRules(ClassroomCourse $course): int
+    {
+        $data = (require __DIR__.'/data/ClassroomSellerTraining.php')['module'];
+        $have = $course->lessons()->pluck('title')->all();
+        $data['lessons'] = array_values(array_filter($data['lessons'], fn (array $l): bool => ! in_array($l['title'], $have, true)));
+        self::addModules($course, [$data], false);
+
+        return count($data['lessons']);
     }
 
     /**
@@ -294,7 +312,7 @@ class ClassroomCurriculumSeeder extends Seeder
     /**
      * @param  array{0: string, 1: array<int, string>, 2: int|array<int, int>, 3?: string, 4?: string}  $row
      */
-    private static function addQuestion(ClassroomCourse $course, ?ClassroomLesson $lesson, array $row): void
+    public static function addQuestion(ClassroomCourse $course, ?ClassroomLesson $lesson, array $row): void
     {
         [$text, $choices, $correct] = $row;
         $type = $row[4] ?? (is_array($correct) ? ClassroomQuestion::TYPE_MULTIPLE : ClassroomQuestion::TYPE_SINGLE);

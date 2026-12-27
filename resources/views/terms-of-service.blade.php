@@ -35,7 +35,7 @@
     <div style="text-align:center; margin-bottom:28px;">
         <div class="tp-tile" style="width:64px; height:64px; border-radius:20px; font-size:30px; margin:0 auto 16px;">📜</div>
         <h1 style="font-size:clamp(26px,4vw,34px); font-weight:800; color:var(--ink); margin:0;">ข้อกำหนดการใช้งาน</h1>
-        <p class="tp-muted" style="margin:8px 0 0; font-size:13px;">อัปเดตล่าสุด: 23 กุมภาพันธ์ 2026</p>
+        <p class="tp-muted" style="margin:8px 0 0; font-size:13px;">อัปเดตล่าสุด: 27 ธันวาคม 2026</p>
     </div>
 
     {{-- เนื้อหากฎหมาย (คงเดิม ห่อด้วยกรอบ V4) --}}
@@ -80,7 +80,7 @@
         <ul>
             <li><strong>บริการดูดวงออนไลน์</strong> — ดูดวงผ่าน Facebook Messenger ด้วยระบบ AI รองรับดวงพื้นฐาน (ฟรี) และดวงเชิงลึก (พรีเมียม)</li>
             <li><strong>ระบบ Affiliate Marketing</strong> — สร้างรายได้จากการแนะนำผู้ใช้ใหม่เข้าสู่ระบบด้วยโครงสร้างการตลาดแบบสายงาน (Network Marketing)</li>
-            <li><strong>ร้าน e-commerce</strong> — จำหน่ายสินค้าที่เกี่ยวข้อง</li>
+            <li><strong>ร้าน e-commerce</strong> — สมาชิกเปิดร้านขายสินค้าบนแพลตฟอร์ม ผู้ขายใช้ <a href="/seller-agreement">ข้อตกลงผู้ขาย</a> ร่วมกับข้อกำหนดนี้</li>
             <li><strong>เนื้อหาความรู้</strong> — บทความ วิดีโอ และเนื้อหาที่เกี่ยวข้องกับโหราศาสตร์และดวงชะตา</li>
         </ul>
     </div>

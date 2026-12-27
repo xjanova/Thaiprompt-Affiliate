@@ -1,0 +1,35 @@
+{
+  "id": "site.seller-agreement",
+  "group": "site",
+  "title": "ข้อตกลงผู้ขาย",
+  "summary": "อ่านข้อตกลงของร้าน e-commerce ก่อนเปิดร้าน และดูช่องทางสอบถาม",
+  "pages": {
+    "web": [
+      "seller-agreement"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "หน้าข้อตกลงผู้ขาย",
+      "body": "หน้านี้รวมข้อตกลงของร้าน e-commerce เช่น สินค้าที่ห้ามขาย การรับออเดอร์ เงินของร้าน และการคืนเงิน ข้อสอบเปิดร้านถามจากเรื่องเดียวกันนี้ค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "contact",
+      "title": "สอบถามเพิ่มเติม",
+      "body": "อ่านแล้วไม่แน่ใจข้อไหน ถามทีมงานได้จากช่องทางในหัวข้อสุดท้ายนี้",
+      "target": {
+        "web": "site.seller-agreement.contact"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    }
+  ]
+}

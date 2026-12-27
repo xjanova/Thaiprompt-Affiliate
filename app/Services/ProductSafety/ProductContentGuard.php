@@ -59,6 +59,16 @@ class ProductContentGuard
 
     public function __construct(private readonly AiApiKeyPoolService $keys) {}
 
+    /**
+     * รายการสินค้าต้องห้ามเป็นข้อความ (ข้อตกลงผู้ขายและบทเรียนใช้ชุดเดียวกับที่ระบบตรวจจริง)
+     *
+     * @return array<int, string>
+     */
+    public static function prohibitedLabels(): array
+    {
+        return array_values(array_filter(self::CATEGORIES));
+    }
+
     public function enabled(): bool
     {
         return (bool) Setting::get('product_ai_check.enabled', config('product_ai_check.enabled'));

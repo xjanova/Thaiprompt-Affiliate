@@ -7,6 +7,7 @@ use App\Models\ClassroomCourse;
 use App\Models\User;
 use App\Services\Classroom\TrainingGate;
 use App\Services\Seller\SellerApplicationService;
+use App\Support\Seller\SellerAgreement;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
@@ -54,7 +55,31 @@ class SellerApplicationController extends Controller
             'mustStudy' => $store !== null && $training->blocks($store, ClassroomCourse::ROLE_SELLER),
             'requiredCourse' => $training->requirementFor($user, ClassroomCourse::ROLE_SELLER),
             'autoApprove' => $this->applications->autoApproveEnabled(),
+            // 📜 ยื่นคำขอไว้แล้วแต่ยังไม่เคยกดยอมรับข้อตกลงฉบับนี้ (ยื่นจากแอป / ยื่นก่อนมีข้อตกลง / ข้อตกลงมีฉบับใหม่)
+            'mustAcceptTerms' => $store !== null && $store->status !== 'closed' && ! SellerAgreement::acceptedBy($store),
         ]);
+    }
+
+    /**
+     * ยอมรับข้อตกลงผู้ขายฉบับปัจจุบัน (ร้านที่ยื่นคำขอไว้แล้ว)
+     *
+     * POST /user/seller-apply/accept-terms  (route: user.seller-apply.accept-terms)
+     */
+    public function acceptTerms(Request $request)
+    {
+        $request->validate(
+            ['accept_terms' => ['accepted'], 'seller_terms_version' => ['required', 'in:'.SellerAgreement::VERSION]],
+            $this->applications->messages() + ['seller_terms_version.required' => 'กรุณาเปิดอ่านข้อตกลงผู้ขายอีกครั้ง']
+        );
+
+        $store = $this->applications->latestStore(Auth::user());
+        if ($store === null) {
+            return redirect()->route('user.seller-apply.index');
+        }
+
+        SellerAgreement::recordAcceptance($store);
+
+        return redirect()->route('user.seller-apply.index')->with('success', 'บันทึกการยอมรับข้อตกลงผู้ขายแล้ว');
     }
 
     /**

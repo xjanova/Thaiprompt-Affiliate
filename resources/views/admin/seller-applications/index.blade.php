@@ -136,6 +136,7 @@
                                 <div><dt>รายละเอียด</dt><dd>{{ \Illuminate\Support\Str::limit($store->store_description, 200) }}</dd></div>
                             @endif
                             <div><dt>ยื่นเมื่อ</dt><dd>{{ $store->updated_at?->format('d/m/Y H:i') }}</dd></div>
+                            <div><dt>ข้อตกลงผู้ขาย</dt><dd>{{ \App\Support\Seller\SellerAgreement::acceptedBy($store) ? 'ยอมรับแล้ว '.$store->seller_terms_accepted_at?->format('d/m/Y H:i') : 'ยังไม่ได้ยอมรับฉบับปัจจุบัน' }}</dd></div>
                         </dl>
 
                         <dl class="tr-dl border-t border-tr-gold-line">

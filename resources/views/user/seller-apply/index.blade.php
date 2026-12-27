@@ -1,7 +1,8 @@
 {{--
  | สมัครเปิดร้าน e-commerce (สมาชิกทั่วไป) — SELLER-07 · ธีมโนวาเต็ม
  | ตัวแปร: $user, $store (VendorStore|null), $state (can_apply|pending|rejected|approved|seller|role_not_eligible), $kycApproved (bool),
- |          $mustStudy (bool — ติดด่านสอบ), $requiredCourse (array|null — คอร์สที่บังคับ), $autoApprove (bool)
+ |          $mustStudy (bool — ติดด่านสอบ), $requiredCourse (array|null — คอร์สที่บังคับ), $autoApprove (bool),
+ |          $mustAcceptTerms (bool — ยังไม่ได้ยอมรับข้อตกลงผู้ขายฉบับปัจจุบัน)
  | ฟอร์ม POST → route('user.seller-apply.store') — ชื่อช่องต้องตรงกับ SellerApplicationService::rules()
  --}}
 @extends('layouts.user-nova')
@@ -49,6 +50,25 @@
 </section>
 
 {{-- ข้อผิดพลาดตอนส่ง (session error) แสดงเป็น toast จาก layouts.user-nova อยู่แล้ว — ไม่ซ้ำในหน้า --}}
+
+{{-- ── ข้อตกลงผู้ขาย: ยื่นคำขอแล้วแต่ยังไม่เคยกดยอมรับฉบับนี้ ── --}}
+@if($mustAcceptTerms)
+    <section class="nvm-card nvm-box" aria-labelledby="nvm-um-sa-terms">
+        <h2 id="nvm-um-sa-terms">อ่านและยอมรับข้อตกลงผู้ขาย</h2>
+        <form method="POST" action="{{ route('user.seller-apply.accept-terms') }}" class="nvm-form nvm-gap-t">
+            @csrf
+            <input type="hidden" name="seller_terms_version" value="{{ \App\Support\Seller\SellerAgreement::VERSION }}">
+            <label class="nvm-check nvm-um-terms">
+                <input type="checkbox" name="accept_terms" value="1" required>
+                <span>ฉันอ่านและยอมรับ <a class="nvm-link" href="{{ route('seller-agreement') }}" target="_blank" rel="noopener">ข้อตกลงผู้ขาย</a> แล้ว</span>
+            </label>
+            @if($errors->hasAny(['accept_terms', 'seller_terms_version']))
+                <span class="nvm-err">{{ $errors->first('accept_terms') ?: $errors->first('seller_terms_version') }}</span>
+            @endif
+            <div><button type="submit" class="nvm-btn nvm-btn--gold"><svg class="nvm-ico"><use href="#nvm-i-check"/></svg>บันทึกการยอมรับ</button></div>
+        </form>
+    </section>
+@endif
 
 {{-- ── สถานะคำขอ ─────────────────────────────────────── --}}
 @if(in_array($state, ['seller', 'approved'], true))
@@ -204,9 +224,11 @@
                     </div>
                 </div>
 
+                <input type="hidden" name="seller_terms_version" value="{{ \App\Support\Seller\SellerAgreement::VERSION }}">
                 <label class="nvm-check nvm-um-terms" data-tour="signup.seller-apply.terms">
                     <input type="checkbox" name="accept_terms" value="1" {{ old('accept_terms') ? 'checked' : '' }} required>
-                    <span>ฉันยืนยันว่าข้อมูลถูกต้อง และยอมรับ
+                    <span>ฉันยืนยันว่าข้อมูลถูกต้อง อ่านและยอมรับ
+                        <a class="nvm-link" href="{{ route('seller-agreement') }}" target="_blank" rel="noopener">ข้อตกลงผู้ขาย</a>
                         <a class="nvm-link" href="{{ route('terms-of-service') }}" target="_blank" rel="noopener">ข้อกำหนดการใช้บริการ</a>
                         และ <a class="nvm-link" href="{{ route('privacy-policy') }}" target="_blank" rel="noopener">นโยบายความเป็นส่วนตัว</a>
                     </span>

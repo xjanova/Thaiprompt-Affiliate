@@ -109,7 +109,7 @@ class VendorStore extends Model
     /**
      * ไม่ส่งออก API/JSON: เขตที่ระบบคิดจากที่อยู่ร้าน (ไม่อยู่ใน $fillable โดยตั้งใจ — ร้านตั้งเองไม่ได้)
      */
-    protected $hidden = ['zone_amp_code', 'gp_free_until'];
+    protected $hidden = ['zone_amp_code', 'gp_free_until', 'seller_terms_version', 'seller_terms_accepted_at'];
 
     protected $casts = [
         'accepting_orders' => 'boolean',
@@ -131,6 +131,8 @@ class VendorStore extends Model
         'pickup_longitude' => 'float',
         'store_pickup_enabled' => 'boolean',
         'vat_registered' => 'boolean',
+        // การยอมรับข้อตกลงผู้ขาย — ไม่อยู่ใน $fillable โดยตั้งใจ (เขียนผ่าน SellerAgreement เท่านั้น)
+        'seller_terms_accepted_at' => 'datetime',
         'enable_reviews' => 'boolean',
         'auto_approve_orders' => 'boolean',
         'total_products' => 'integer',

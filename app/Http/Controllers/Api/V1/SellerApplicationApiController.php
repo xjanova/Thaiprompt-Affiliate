@@ -6,10 +6,11 @@ use App\Http\Controllers\Api\V1\Concerns\SellerAppResponses;
 use App\Http\Controllers\Controller;
 use App\Models\ClassroomCourse;
 use App\Models\User;
-use App\Services\Classroom\TrainingGate;
 use App\Models\VendorStore;
+use App\Services\Classroom\TrainingGate;
 use App\Services\Seller\SellerApplicationService;
 use App\Services\Seller\SellerPanelGate;
+use App\Support\Seller\SellerAgreement;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
@@ -102,6 +103,12 @@ class SellerApplicationApiController extends Controller
             'rejection_reason' => $state === 'rejected' ? $store?->suspension_reason : null,
             'application' => $store ? $this->presentStore($store) : null,
             'contact_email' => $user->email,
+            // แอปเปิด url ให้อ่าน แล้วส่ง version กลับมาในช่อง seller_terms_version ตอนยื่นคำขอ
+            'seller_terms' => [
+                'version' => SellerAgreement::VERSION,
+                'url' => route('seller-agreement'),
+                'accepted' => SellerAgreement::acceptedBy($store),
+            ],
         ];
     }
 
