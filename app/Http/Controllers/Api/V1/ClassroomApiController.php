@@ -222,7 +222,7 @@ class ClassroomApiController extends Controller
      */
     public function guides(): JsonResponse
     {
-        return $this->run(fn () => $this->ok($this->guides->all()));
+        return $this->run(fn () => $this->ok($this->guides->allForApp()));
     }
 
     /**
@@ -230,7 +230,7 @@ class ClassroomApiController extends Controller
      */
     public function guide(string $slug): JsonResponse
     {
-        $guide = $this->guides->find($slug);
+        $guide = $this->guides->findForApp($slug);
 
         return $guide === null
             ? $this->fail('GUIDE_NOT_FOUND', 'ไม่พบคู่มือนี้', 404)

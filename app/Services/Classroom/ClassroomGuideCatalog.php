@@ -2,15 +2,26 @@
 
 namespace App\Services\Classroom;
 
+use App\Services\Eve\EveTourCatalog;
 use App\Services\Marketplace\MarketTimeouts;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Route;
+use Throwable;
 
 /**
  * 📖 คู่มือใช้งานทีละขั้นจากหน้าจอจริง (ห้องเรียน) — อ่านจาก resources/classroom-guides/
  *
  * - {slug}.json        เนื้อหา: บท → ขั้นตอน → หน้าจอที่ถ่าย + จุดชี้ (marks) พร้อมคำอธิบาย
  * - {slug}.shots.json  ผลจากสคริปต์ถ่ายภาพ (scripts/classroom-guides/capture.cjs): ไฟล์ภาพ + ตำแหน่งจุดชี้เป็น % ของภาพ
+ *
+ * เขียนเนื้อหาได้ 2 แบบ:
+ * - chapters  เล่าเป็นขั้นตอนข้ามหลายหน้า (seller-shop) — เขียนจุดชี้และคำอธิบายเองทุกจุด
+ * - topics    1 หน้าจอ = 1 บท (ครบทุกฟังก์ชัน) — เขียนแค่ ใช้เพื่ออะไร/ใช้อย่างไร/ข้อควรระวัง
+ *             "คืออะไร" มาจาก config/eve_pages.php และคำอธิบายหมายเลขมาจากบทสอนของน้อง Eve (resources/eve-tours)
+ *             ข้อความจึงมีที่แก้ที่เดียว ถ่ายภาพด้วย scripts/classroom-guides/capture-topics.cjs
+ *
+ * web_only: true (ทั้งเล่มหรือเฉพาะบท) = ไม่ส่งไปแอปมือถือ (เรื่องสายงานและเงินดิจิทัลไม่อยู่ในแอปตามกติกาของร้านแอป)
  *
  * ภาพเก็บที่ public/images/classroom/guides/{slug}/{step}.webp — หน้าจอเปลี่ยน = รันสคริปต์ถ่ายใหม่ ไม่ต้องแก้โค้ด
  * ตัวเลขกติกาในข้อความ ({no_rider_buyer_cancel_minutes} ฯลฯ) แทนค่าจากค่าตั้งระบบตอนแสดงผล → ตรงกับกติกาจริงเสมอ
@@ -21,20 +32,60 @@ class ClassroomGuideCatalog
     /** slug ที่ใช้ได้ (กันอ่านไฟล์นอกโฟลเดอร์) */
     public const SLUG_PATTERN = '/^[a-z0-9][a-z0-9-]{1,40}$/';
 
+    /** หมวดที่ผู้เรียนเลือกตามงานที่ทำ (ลำดับนี้ = ลำดับปุ่มในหน้าห้องเรียน) */
+    public const CATEGORIES = [
+        'start' => 'เริ่มต้นและบัญชี',
+        'buy' => 'ซื้อของ',
+        'seller' => 'ร้าน e-commerce',
+        'market' => 'ตลาดไทยพร้อม',
+        'rider' => 'ไรเดอร์',
+        'wallet' => 'กระเป๋าเงินและยืนยันตัวตน',
+        'team' => 'แนะนำเพื่อนและทีม',
+        'learn' => 'ห้องเรียนและรางวัล',
+        'service' => 'บอทและบริการอื่น',
+        'help' => 'แจ้งปัญหา',
+    ];
+
+    /** ขั้นทักทาย/ปิดท้ายของบทสอน Eve ที่ไม่ใช่จุดบนหน้าจอ */
+    private const TOUR_CHATTER = ['intro', 'done', 'finish', 'end', 'outro', 'welcome'];
+
     /** @var array<string, array<string, mixed>|null> */
     private array $memo = [];
 
-    public function __construct(private readonly MarketTimeouts $timeouts) {}
+    /** @var array<string, array{title: string, body: string, target: string|null}>|null */
+    private ?array $tourSteps = null;
+
+    public function __construct(
+        private readonly MarketTimeouts $timeouts,
+        private readonly EveTourCatalog $tours,
+    ) {}
 
     /**
-     * คู่มือทั้งหมด (สรุป) — เรียงตาม role ผู้ขาย → ไรเดอร์ → ผู้ซื้อ
+     * คู่มือทั้งหมด (สรุป) — เรียงตามหมวด แล้วตามลำดับในหมวด
      *
      * @return array<int, array<string, mixed>>
      */
     public function all(): array
     {
+        $files = glob($this->dir().'/*.json') ?: [];
+        // ไฟล์เปลี่ยน / โดเมนเปลี่ยน = สรุปชุดใหม่ (อ่านครบทุกเล่มครั้งเดียวต่อรุ่น)
+        $stamp = md5(url('/').'|'.implode('|', array_map(fn ($f) => basename($f).':'.@filemtime($f), $files)));
+
+        try {
+            return Cache::remember('classroom:guides:'.$stamp, 3600, fn () => $this->summaries($files));
+        } catch (Throwable $e) {
+            return $this->summaries($files);   // แคชล่ม → อ่านไฟล์ตรง
+        }
+    }
+
+    /**
+     * @param  array<int, string>  $files
+     * @return array<int, array<string, mixed>>
+     */
+    private function summaries(array $files): array
+    {
         $out = [];
-        foreach (glob($this->dir().'/*.json') ?: [] as $file) {
+        foreach ($files as $file) {
             $slug = basename($file, '.json');
             if (str_ends_with($slug, '.shots') || ! preg_match(self::SLUG_PATTERN, $slug)) {
                 continue;
@@ -45,10 +96,86 @@ class ClassroomGuideCatalog
             }
         }
 
-        $order = ['seller' => 1, 'rider' => 2, 'buyer' => 3];
-        usort($out, fn ($a, $b) => [($order[$a['role']] ?? 9), $a['slug']] <=> [($order[$b['role']] ?? 9), $b['slug']]);
+        $category = array_flip(array_keys(self::CATEGORIES));
+        usort($out, fn ($a, $b) => [($category[$a['category']] ?? 99), $a['order'], $a['slug']] <=> [($category[$b['category']] ?? 99), $b['order'], $b['slug']]);
 
         return $out;
+    }
+
+    /**
+     * คู่มือที่แอปมือถือแสดงได้ (ตัดเล่ม web_only)
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    public function allForApp(): array
+    {
+        return array_values(array_filter($this->all(), fn ($g) => ! $g['web_only']));
+    }
+
+    /**
+     * คู่มือเต็ม 1 เล่มสำหรับแอป — ตัดบท web_only และรวม "คืออะไร/ใช้เพื่ออะไร/ใช้อย่างไร" ไว้ในขั้นแรกของบท
+     * (แอปทุกรุ่นรู้จักแค่ body/warn ของขั้น จึงอ่านได้ครบโดยไม่ต้องอัปเดตแอป)
+     *
+     * @return array<string, mixed>|null
+     */
+    public function findForApp(string $slug): ?array
+    {
+        $guide = $this->find($slug);
+        if ($guide === null || $guide['web_only']) {
+            return null;
+        }
+
+        $chapters = [];
+        $number = 0;
+        foreach ($guide['chapters'] as $chapter) {
+            if ($chapter['web_only']) {
+                continue;
+            }
+            foreach ($chapter['steps'] as $i => $step) {
+                $step['number'] = ++$number;
+                if ($i === 0 && $chapter['why'] !== '') {
+                    $how = implode("\n", array_map(fn ($n, $t) => ($n + 1).'. '.$t, array_keys($chapter['how']), $chapter['how']));
+                    $step['body'] = trim("ใช้เพื่ออะไร\n{$chapter['why']}\n\nใช้อย่างไร\n{$how}");
+                    $step['warn'] = $chapter['warn'] !== '' ? $chapter['warn'] : null;
+                }
+                $step['marks'] = array_map(fn ($m) => ['n' => $m['n'], 'text' => ($m['title'] !== '' ? $m['title']."\n" : '').$m['text'], 'box' => $m['box']], $step['marks']);
+                $chapter['steps'][$i] = $step;
+            }
+            $chapters[] = $chapter;
+        }
+        $guide['chapters'] = $chapters;
+
+        return $chapters === [] ? null : $guide;
+    }
+
+    /**
+     * บทของคู่มือที่สอนหน้านี้ (ตามชื่อ route) — บทเรียนใช้โชว์ภาพที่มีเลขกำกับและลิงก์ไปคู่มือ
+     *
+     * @return array{guide: string, guide_title: string, chapter: array<string, mixed>, url: string}|null
+     */
+    public function topicForRoute(?string $route): ?array
+    {
+        if (! $route) {
+            return null;
+        }
+        foreach ($this->all() as $summary) {
+            if (! in_array($route, $summary['pages'], true)) {
+                continue;
+            }
+            $guide = $this->find($summary['slug']);
+            foreach ($guide['chapters'] ?? [] as $chapter) {
+                if ($chapter['page'] === $route && $chapter['steps'] !== []) {
+                    return [
+                        'guide' => $guide['slug'],
+                        'guide_title' => $guide['title'],
+                        'chapter' => $chapter,
+                        'url' => route('user.classroom.guide', $guide['slug']).'#cg-'.$chapter['slug'],
+                    ];
+                }
+            }
+        }
+
+        return null;
     }
 
     /**
@@ -102,6 +229,11 @@ class ClassroomGuideCatalog
         return [
             'slug' => $guide['slug'],
             'role' => $guide['role'],
+            'category' => $guide['category'],
+            'category_label' => self::CATEGORIES[$guide['category']] ?? '',
+            'order' => $guide['order'],
+            'web_only' => $guide['web_only'],
+            'pages' => array_values(array_filter(array_column($guide['chapters'], 'page'))),
             'title' => $guide['title'],
             'summary' => $guide['summary'],
             'chapter_count' => count($guide['chapters']),
@@ -117,6 +249,9 @@ class ClassroomGuideCatalog
     private function load(string $slug): ?array
     {
         $raw = $this->readJson($this->dir()."/{$slug}.json");
+        if (is_array($raw) && ! empty($raw['topics']) && is_array($raw['topics'])) {
+            return $this->loadTopics($slug, $raw);
+        }
         if (! is_array($raw) || empty($raw['chapters']) || ! is_array($raw['chapters'])) {
             return null;
         }
@@ -139,6 +274,7 @@ class ClassroomGuideCatalog
                     $box = $image !== null && is_array($boxes[$i] ?? null) ? $boxes[$i] : null;
                     $marks[] = [
                         'n' => $i + 1,
+                        'title' => '',
                         'text' => $this->fill((string) ($mark['text'] ?? ''), $vars),
                         'box' => $box ? [
                             'x' => (float) $box['x'], 'y' => (float) $box['y'],
@@ -169,17 +305,154 @@ class ClassroomGuideCatalog
                 'title' => (string) ($chapter['title'] ?? ''),
                 'summary' => (string) ($chapter['summary'] ?? ''),
                 'steps' => $steps,
-            ];
+            ] + self::PLAIN_CHAPTER;
         }
 
+        return $this->head($slug, $raw) + ['chapters' => $chapters];
+    }
+
+    /** ส่วนที่มีเฉพาะบทแบบ "1 หน้าจอ = 1 บท" — บทแบบเล่าเป็นขั้นตอนเป็นค่าว่าง */
+    private const PLAIN_CHAPTER = ['group' => '', 'page' => '', 'web_only' => false, 'what' => '', 'why' => '', 'how' => [], 'warn' => '', 'more' => [], 'open_url' => null];
+
+    /**
+     * @param  array<string, mixed>  $raw
+     * @return array<string, mixed>
+     */
+    private function head(string $slug, array $raw): array
+    {
         return [
             'slug' => $slug,
             'role' => (string) ($raw['role'] ?? ''),
+            'category' => (string) ($raw['category'] ?? 'seller'),
+            'order' => (int) ($raw['order'] ?? 50),
+            'web_only' => (bool) ($raw['web_only'] ?? false),
             'title' => (string) ($raw['title'] ?? ''),
             'summary' => (string) ($raw['summary'] ?? ''),
             'captured_note' => (string) ($raw['captured_note'] ?? ''),
-            'chapters' => $chapters,
         ];
+    }
+
+    /**
+     * คู่มือแบบ "1 หน้าจอ = 1 บท": ภาพ 1 ใบ = 1 ขั้น · หมายเลขบนภาพ = จุดของบทสอน Eve
+     *
+     * @param  array<string, mixed>  $raw
+     * @return array<string, mixed>
+     */
+    private function loadTopics(string $slug, array $raw): array
+    {
+        $shots = $this->readJson($this->dir()."/{$slug}.shots.json") ?? [];
+        $vars = $this->ruleValues();
+        $pages = (array) config('eve_pages.pages', []);
+
+        $chapters = [];
+        $number = 0;
+        foreach ($raw['topics'] as $topic) {
+            $id = (string) ($topic['slug'] ?? '');
+            $page = (string) ($topic['page'] ?? '');
+            $title = (string) ($topic['title'] ?? $pages[$page]['title'] ?? '');
+            $own = [];
+            foreach ((array) ($topic['marks'] ?? []) as $i => $mark) {
+                $own["mark#{$i}"] = ['title' => (string) ($mark['title'] ?? ''), 'body' => (string) ($mark['text'] ?? ''), 'target' => (string) ($mark['sel'] ?? '')];
+            }
+            $texts = $own + $this->tourSteps();
+
+            $steps = [];
+            $shown = [];
+            $panels = array_values(array_filter((array) ($shots[$id]['panels'] ?? []), fn ($p) => ! empty($p['image']) && is_file(public_path($p['image']))));
+            foreach ($panels as $i => $panel) {
+                $marks = [];
+                foreach ((array) ($panel['marks'] ?? []) as $box) {
+                    $text = $texts[$box['id'] ?? ''] ?? null;
+                    if ($text === null) {
+                        continue;
+                    }
+                    $shown[$text['target'] ?? $box['id']] = true;
+                    $marks[] = [
+                        'n' => count($marks) + 1,
+                        'title' => $this->fill($text['title'], $vars),
+                        'text' => $this->fill($text['body'], $vars),
+                        'box' => ['x' => (float) $box['x'], 'y' => (float) $box['y'], 'w' => (float) $box['w'], 'h' => (float) $box['h']],
+                    ];
+                }
+                $steps[] = [
+                    'id' => $id.'-'.($i + 1),
+                    'number' => ++$number,
+                    'title' => count($panels) > 1 ? $title.' (ภาพที่ '.($i + 1).' จาก '.count($panels).')' : $title,
+                    'body' => '',
+                    'tip' => null,
+                    'warn' => null,
+                    'image_url' => asset($panel['image']).'?v='.filemtime(public_path($panel['image'])),
+                    'image_width' => (int) ($panel['width'] ?? 0),
+                    'image_height' => (int) ($panel['height'] ?? 0),
+                    'marks' => $marks,
+                    'open_url' => null,
+                ];
+            }
+
+            // จุดที่ภาพนี้ไม่มี เพราะจะขึ้นเฉพาะบางสถานะ — บอกเป็นข้อความ ไม่ให้หายเงียบ
+            $more = [];
+            // skip: ["*"] = บทสอนนี้ครอบหลายหน้า จุดที่เหลืออยู่ในบทของหน้าอื่นแล้ว
+            foreach (in_array('*', (array) ($topic['skip'] ?? []), true) ? [] : (array) ($topic['tours'] ?? []) as $tour) {
+                foreach ($this->tourSteps() as $key => $step) {
+                    if (! str_starts_with($key, $tour.'#') || in_array(substr($key, strlen($tour) + 1), self::TOUR_CHATTER, true)
+                        || isset($shown[$step['target'] ?? $key]) || in_array(substr($key, strlen($tour) + 1), (array) ($topic['skip'] ?? []), true)) {
+                        continue;
+                    }
+                    $shown[$step['target'] ?? $key] = true;
+                    $more[] = ['title' => $this->fill($step['title'], $vars), 'text' => $this->fill($step['body'], $vars)];
+                }
+            }
+
+            $chapters[] = [
+                'slug' => $id,
+                'icon' => (string) ($topic['icon'] ?? ''),   // ว่าง = ใช้เลขบทแทนไอคอน
+                'title' => $title,
+                'summary' => $this->fill((string) ($topic['what'] ?? $pages[$page]['desc'] ?? ''), $vars),
+                'group' => (string) ($topic['group'] ?? ''),
+                'page' => $page,
+                'web_only' => (bool) ($topic['web_only'] ?? false),
+                'what' => $this->fill((string) ($topic['what'] ?? $pages[$page]['desc'] ?? ''), $vars),
+                'why' => $this->fill((string) ($topic['why'] ?? ''), $vars),
+                'how' => array_map(fn ($t) => $this->fill((string) $t, $vars), array_values((array) ($topic['how'] ?? []))),
+                'warn' => $this->fill((string) ($topic['warn'] ?? ''), $vars),
+                'more' => $more,
+                'open_url' => $this->openUrl($page),
+                'steps' => $steps,
+            ];
+        }
+
+        return $this->head($slug, $raw) + ['chapters' => $chapters];
+    }
+
+    /** ลิงก์เปิดหน้าจริง — หน้าที่ต้องมีเลขรายการเปิดตรงๆ ไม่ได้ = null */
+    private function openUrl(string $route): ?string
+    {
+        if ($route === '' || ! Route::has($route)) {
+            return null;
+        }
+        $target = Route::getRoutes()->getByName($route);
+
+        return $target !== null && $target->parameterNames() === [] && in_array('GET', $target->methods(), true) ? route($route) : null;
+    }
+
+    /**
+     * ทุกจุดของบทสอนบนเว็บ (คีย์ "tour#step") — ข้อความเดียวกับที่น้อง Eve พูดบนหน้านั้น
+     *
+     * @return array<string, array{title: string, body: string, target: string|null}>
+     */
+    private function tourSteps(): array
+    {
+        if ($this->tourSteps !== null) {
+            return $this->tourSteps;
+        }
+        $out = [];
+        foreach ($this->tours->forPlatform('web') as $tour) {
+            foreach ($tour['steps'] as $step) {
+                $out[$tour['id'].'#'.$step['id']] = ['title' => (string) $step['title'], 'body' => (string) $step['body'], 'target' => $step['target'] ?? null];
+            }
+        }
+
+        return $this->tourSteps = $out;
     }
 
     /**

@@ -1,0 +1,861 @@
+{
+ "landing-rider": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/rider-work/landing-rider-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "rider.landing#cta",
+      "x": 7.44,
+      "y": 34.71,
+      "w": 85.13,
+      "h": 16.11
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/rider-work/landing-rider-2.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "rider.landing#earn",
+      "x": 2.82,
+      "y": 9.87,
+      "w": 94.36,
+      "h": 42.54
+     },
+     {
+      "id": "rider.landing#needs",
+      "x": 2.82,
+      "y": 52.88,
+      "w": 94.36,
+      "h": 34.74
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/rider-work/landing-rider-3.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "rider.landing#steps",
+      "x": 7.69,
+      "y": 9.84,
+      "w": 84.62,
+      "h": 35.66
+     }
+    ]
+   }
+  ]
+ },
+ "rider-card": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/rider-work/rider-card-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "rider.card#card",
+      "x": 6.41,
+      "y": 32.64,
+      "w": 87.18,
+      "h": 34.69
+     },
+     {
+      "id": "rider.card#buttons",
+      "x": 6.41,
+      "y": 74.38,
+      "w": 87.18,
+      "h": 16.38
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/rider-work/rider-card-2.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "rider.card#print",
+      "x": 6.41,
+      "y": 59.07,
+      "w": 87.18,
+      "h": 26.37
+     }
+    ]
+   }
+  ]
+ },
+ "rider-dashboard": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/rider-work/rider-dashboard-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "rider.dashboard#profile",
+      "x": 6.41,
+      "y": 10.78,
+      "w": 87.18,
+      "h": 8.77
+     },
+     {
+      "id": "rider.dashboard#availability",
+      "x": 6.41,
+      "y": 20.02,
+      "w": 87.18,
+      "h": 10.63
+     },
+     {
+      "id": "rider.dashboard#today",
+      "x": 18.46,
+      "y": 38.47,
+      "w": 63.08,
+      "h": 27.08
+     },
+     {
+      "id": "rider.dashboard#lamps",
+      "x": 6.41,
+      "y": 66.5,
+      "w": 87.18,
+      "h": 24.26
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/rider-work/rider-dashboard-2.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "rider.dashboard#current-job",
+      "x": 2.31,
+      "y": 9.82,
+      "w": 95.38,
+      "h": 53.61
+     },
+     {
+      "id": "rider.dashboard#app-banner",
+      "x": 2.31,
+      "y": 68.88,
+      "w": 95.38,
+      "h": 20.38
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/rider-work/rider-dashboard-3.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "rider.dashboard#kpis",
+      "x": 2.31,
+      "y": 9.88,
+      "w": 95.38,
+      "h": 32.79
+     },
+     {
+      "id": "rider.dashboard#recent",
+      "x": 2.31,
+      "y": 43.38,
+      "w": 95.38,
+      "h": 41.68
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/rider-work/rider-dashboard-4.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "rider.dashboard#week",
+      "x": 2.31,
+      "y": 9.82,
+      "w": 95.38,
+      "h": 39.31
+     },
+     {
+      "id": "rider.dashboard#deposit",
+      "x": 2.31,
+      "y": 49.84,
+      "w": 95.38,
+      "h": 40.92
+     },
+     {
+      "id": "rider.dashboard#deposit-plan",
+      "x": 6.41,
+      "y": 73.65,
+      "w": 87.18,
+      "h": 9.98
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/rider-work/rider-dashboard-5.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "rider.dashboard#deposit-topup",
+      "x": 6.41,
+      "y": 9.82,
+      "w": 87.18,
+      "h": 12.38
+     }
+    ]
+   }
+  ]
+ },
+ "rider-documents": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/rider-work/rider-documents-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "rider.documents#summary",
+      "x": 6.92,
+      "y": 25.09,
+      "w": 86.15,
+      "h": 8.77
+     },
+     {
+      "id": "rider.documents#progress",
+      "x": 2.31,
+      "y": 37.41,
+      "w": 95.38,
+      "h": 12.26
+     },
+     {
+      "id": "rider.documents#missing",
+      "x": 2.31,
+      "y": 50.39,
+      "w": 95.38,
+      "h": 12.38
+     },
+     {
+      "id": "rider.documents#approved-note",
+      "x": 2.31,
+      "y": 65.14,
+      "w": 95.38,
+      "h": 7.85
+     },
+     {
+      "id": "rider.documents#cards",
+      "x": 2.31,
+      "y": 73.7,
+      "w": 95.38,
+      "h": 17.06
+     },
+     {
+      "id": "rider.documents#card-head",
+      "x": 6.41,
+      "y": 75.83,
+      "w": 87.18,
+      "h": 6.4
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/rider-work/rider-documents-2.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "rider.documents#file",
+      "x": 6.41,
+      "y": 9.77,
+      "w": 87.18,
+      "h": 13.3
+     },
+     {
+      "id": "rider.documents#upload",
+      "x": 6.41,
+      "y": 23.79,
+      "w": 87.18,
+      "h": 6.4
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/rider-work/rider-documents-3.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "rider.documents#tips",
+      "x": 2.31,
+      "y": 33.18,
+      "w": 95.38,
+      "h": 29
+     },
+     {
+      "id": "rider.documents#next",
+      "x": 2.31,
+      "y": 62.89,
+      "w": 95.38,
+      "h": 24.64
+     }
+    ]
+   }
+  ]
+ },
+ "rider-earnings": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/rider-work/rider-earnings-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "rider.earnings#total",
+      "x": 6.92,
+      "y": 22.51,
+      "w": 86.15,
+      "h": 8.18
+     },
+     {
+      "id": "rider.earnings#tips",
+      "x": 2.31,
+      "y": 39.46,
+      "w": 95.38,
+      "h": 22.75
+     },
+     {
+      "id": "rider.earnings#period",
+      "x": 2.31,
+      "y": 62.92,
+      "w": 79.07,
+      "h": 6.4
+     },
+     {
+      "id": "rider.earnings#wallet",
+      "x": 2.31,
+      "y": 70.03,
+      "w": 95.38,
+      "h": 20.73
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/rider-work/rider-earnings-2.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "rider.earnings#wallet-actions",
+      "x": 6.41,
+      "y": 9.84,
+      "w": 87.18,
+      "h": 5.45
+     },
+     {
+      "id": "rider.earnings#kpis",
+      "x": 2.31,
+      "y": 17.66,
+      "w": 95.38,
+      "h": 30.57
+     },
+     {
+      "id": "rider.earnings#unsettled",
+      "x": 2.31,
+      "y": 48.94,
+      "w": 95.38,
+      "h": 12.03
+     },
+     {
+      "id": "rider.earnings#daily",
+      "x": 2.31,
+      "y": 61.68,
+      "w": 95.38,
+      "h": 29.08
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/rider-work/rider-earnings-3.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "rider.earnings#jobs",
+      "x": 2.31,
+      "y": 49.56,
+      "w": 95.38,
+      "h": 37.97
+     }
+    ]
+   }
+  ]
+ },
+ "rider-jobs": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/rider-work/rider-jobs-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "rider.jobs#app-banner",
+      "x": 2.31,
+      "y": 8.18,
+      "w": 95.38,
+      "h": 20.38
+     },
+     {
+      "id": "rider.jobs#availability",
+      "x": 6.92,
+      "y": 46.18,
+      "w": 30.9,
+      "h": 4.5
+     },
+     {
+      "id": "rider.jobs#tabs",
+      "x": 2.31,
+      "y": 54.24,
+      "w": 93.73,
+      "h": 6.4
+     },
+     {
+      "id": "rider.jobs-history#open-current",
+      "x": 31.9,
+      "y": 54.71,
+      "w": 38.81,
+      "h": 5.45
+     },
+     {
+      "id": "rider.jobs-history#open-history",
+      "x": 69.17,
+      "y": 54.71,
+      "w": 25.85,
+      "h": 5.45
+     },
+     {
+      "id": "rider.jobs#available",
+      "x": 2.31,
+      "y": 61.34,
+      "w": 95.38,
+      "h": 25.18
+     }
+    ]
+   }
+  ]
+ },
+ "rider-jobs-show": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/rider-work/rider-jobs-show-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "rider.job-detail#back",
+      "x": 6.92,
+      "y": 10.87,
+      "w": 28.67,
+      "h": 3.5
+     },
+     {
+      "id": "rider.job-detail#summary",
+      "x": 6.92,
+      "y": 31.96,
+      "w": 86.15,
+      "h": 8.18
+     },
+     {
+      "id": "rider.job-detail#status",
+      "x": 6.92,
+      "y": 40.85,
+      "w": 86.15,
+      "h": 4.5
+     },
+     {
+      "id": "rider.job-detail#app-banner",
+      "x": 2.31,
+      "y": 48.91,
+      "w": 95.38,
+      "h": 20.38
+     },
+     {
+      "id": "rider.job-detail#progress",
+      "x": 2.31,
+      "y": 70,
+      "w": 95.38,
+      "h": 18.22
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/rider-work/rider-jobs-show-2.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "rider.job-detail#pickup",
+      "x": 2.31,
+      "y": 9.79,
+      "w": 95.38,
+      "h": 25.65
+     },
+     {
+      "id": "rider.job-detail#dropoff",
+      "x": 2.31,
+      "y": 36.15,
+      "w": 95.38,
+      "h": 29.53
+     },
+     {
+      "id": "rider.job-detail#fees",
+      "x": 2.31,
+      "y": 66.39,
+      "w": 95.38,
+      "h": 24.37
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/rider-work/rider-jobs-show-3.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "rider.job-detail#timeline",
+      "x": 2.31,
+      "y": 60.85,
+      "w": 95.38,
+      "h": 26.75
+     }
+    ]
+   }
+  ]
+ },
+ "rider-register": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/rider-work/rider-register-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "signup.rider-apply#steps",
+      "x": 2.31,
+      "y": 36.37,
+      "w": 95.38,
+      "h": 10.71
+     },
+     {
+      "id": "signup.rider-apply#full-name",
+      "x": 6.41,
+      "y": 60,
+      "w": 87.18,
+      "h": 6.87
+     },
+     {
+      "id": "signup.rider-apply#phone",
+      "x": 6.41,
+      "y": 70.45,
+      "w": 87.18,
+      "h": 6.87
+     },
+     {
+      "id": "signup.rider-apply#submit",
+      "x": 5.38,
+      "y": 82.82,
+      "w": 89.23,
+      "h": 6.4
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/rider-work/rider-register-2.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "signup.rider-apply#id-card",
+      "x": 6.41,
+      "y": 9.82,
+      "w": 87.18,
+      "h": 6.87
+     },
+     {
+      "id": "signup.rider-apply#birth-date",
+      "x": 6.41,
+      "y": 23.12,
+      "w": 87.18,
+      "h": 6.87
+     },
+     {
+      "id": "signup.rider-apply#address",
+      "x": 6.41,
+      "y": 47.88,
+      "w": 87.18,
+      "h": 12.56
+     },
+     {
+      "id": "signup.rider-apply#district",
+      "x": 6.41,
+      "y": 64.03,
+      "w": 87.18,
+      "h": 6.87
+     },
+     {
+      "id": "signup.rider-apply#province",
+      "x": 6.41,
+      "y": 74.48,
+      "w": 87.18,
+      "h": 6.87
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/rider-work/rider-register-3.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "signup.rider-apply#vehicle",
+      "x": 6.41,
+      "y": 9.88,
+      "w": 87.18,
+      "h": 17.06
+     },
+     {
+      "id": "signup.rider-apply#plate",
+      "x": 6.41,
+      "y": 27.65,
+      "w": 87.18,
+      "h": 9.98
+     },
+     {
+      "id": "signup.rider-apply#brand",
+      "x": 6.41,
+      "y": 41.22,
+      "w": 87.18,
+      "h": 6.87
+     },
+     {
+      "id": "signup.rider-apply#color",
+      "x": 6.41,
+      "y": 51.67,
+      "w": 87.18,
+      "h": 6.87
+     },
+     {
+      "id": "signup.rider-apply#docs",
+      "x": 2.31,
+      "y": 61.39,
+      "w": 95.38,
+      "h": 29.37
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/rider-work/rider-register-4.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "signup.rider-apply#pdpa",
+      "x": 2.31,
+      "y": 47.1,
+      "w": 95.38,
+      "h": 30.55
+     }
+    ]
+   }
+  ]
+ },
+ "rider-settings": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/rider-work/rider-settings-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "rider.settings#phone",
+      "x": 6.41,
+      "y": 37.03,
+      "w": 87.18,
+      "h": 9.98
+     },
+     {
+      "id": "rider.settings#vehicle",
+      "x": 6.41,
+      "y": 47.72,
+      "w": 87.18,
+      "h": 23.02
+     },
+     {
+      "id": "rider.settings#vehicle-info",
+      "x": 6.41,
+      "y": 71.45,
+      "w": 87.18,
+      "h": 19.31
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/rider-work/rider-settings-2.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "rider.settings#radius",
+      "x": 6.41,
+      "y": 49.73,
+      "w": 87.18,
+      "h": 3.58
+     },
+     {
+      "id": "rider.settings#min-fee",
+      "x": 6.41,
+      "y": 54.02,
+      "w": 87.18,
+      "h": 9.98
+     },
+     {
+      "id": "rider.settings#job-types",
+      "x": 6.41,
+      "y": 64.71,
+      "w": 87.18,
+      "h": 26.04
+     },
+     {
+      "id": "rider.settings#save",
+      "x": 2.31,
+      "y": 81.4,
+      "w": 95.38,
+      "h": 9.24
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/rider-work/rider-settings-3.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "rider.settings#consent",
+      "x": 2.31,
+      "y": 9.89,
+      "w": 95.38,
+      "h": 35.61
+     },
+     {
+      "id": "rider.settings#notify",
+      "x": 2.31,
+      "y": 46.2,
+      "w": 95.38,
+      "h": 44.55
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/rider-work/rider-settings-4.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "rider.settings#profile",
+      "x": 2.31,
+      "y": 55.89,
+      "w": 95.38,
+      "h": 31.66
+     }
+    ]
+   }
+  ]
+ },
+ "rider-status": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/rider-work/rider-status-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "signup.rider-status#pill",
+      "x": 6.92,
+      "y": 22.51,
+      "w": 86.15,
+      "h": 4.5
+     },
+     {
+      "id": "signup.rider-status#current",
+      "x": 2.31,
+      "y": 30.57,
+      "w": 95.38,
+      "h": 22.06
+     },
+     {
+      "id": "signup.rider-status#actions",
+      "x": 6.41,
+      "y": 44.1,
+      "w": 87.18,
+      "h": 6.4
+     },
+     {
+      "id": "signup.rider-status#steps",
+      "x": 2.31,
+      "y": 53.34,
+      "w": 95.38,
+      "h": 21.9
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/rider-work/rider-status-2.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "signup.rider-status#docs",
+      "x": 2.31,
+      "y": 9.83,
+      "w": 95.38,
+      "h": 49.5
+     },
+     {
+      "id": "signup.rider-status#manage-docs",
+      "x": 65.47,
+      "y": 14.87,
+      "w": 28.12,
+      "h": 3.58
+     },
+     {
+      "id": "signup.rider-status#application",
+      "x": 2.31,
+      "y": 60.04,
+      "w": 95.38,
+      "h": 25.56
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/rider-work/rider-status-3.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "signup.rider-status#help",
+      "x": 2.31,
+      "y": 75.53,
+      "w": 95.38,
+      "h": 12.03
+     }
+    ]
+   }
+  ]
+ }
+}

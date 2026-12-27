@@ -1,0 +1,819 @@
+{
+ "seller-agreement": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/shop-start-money/seller-agreement-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "site.seller-agreement#contact",
+      "x": 8.21,
+      "y": 9.82,
+      "w": 83.59,
+      "h": 5.46
+     }
+    ]
+   }
+  ]
+ },
+ "seller-apply-index": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/shop-start-money/seller-apply-index-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "signup.seller-apply#status",
+      "x": 6.92,
+      "y": 35.78,
+      "w": 86.15,
+      "h": 4.5
+     },
+     {
+      "id": "signup.seller-apply#store-name",
+      "x": 6.41,
+      "y": 57.94,
+      "w": 87.18,
+      "h": 6.87
+     },
+     {
+      "id": "signup.seller-apply#business-type",
+      "x": 6.41,
+      "y": 68.63,
+      "w": 87.18,
+      "h": 19.19
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/shop-start-money/seller-apply-index-2.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "signup.seller-apply#phone",
+      "x": 6.41,
+      "y": 9.77,
+      "w": 87.18,
+      "h": 6.87
+     },
+     {
+      "id": "signup.seller-apply#description",
+      "x": 6.41,
+      "y": 20.47,
+      "w": 87.18,
+      "h": 12.56
+     },
+     {
+      "id": "signup.seller-apply#address",
+      "x": 6.41,
+      "y": 47.6,
+      "w": 87.18,
+      "h": 12.56
+     },
+     {
+      "id": "signup.seller-apply#area",
+      "x": 6.41,
+      "y": 60.87,
+      "w": 87.18,
+      "h": 29.89
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/shop-start-money/seller-apply-index-3.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "signup.seller-apply#terms",
+      "x": 6.41,
+      "y": 33.83,
+      "w": 87.18,
+      "h": 8.62
+     },
+     {
+      "id": "signup.seller-apply#submit",
+      "x": 6.41,
+      "y": 43.16,
+      "w": 45.36,
+      "h": 6.4
+     },
+     {
+      "id": "signup.seller-apply#how",
+      "x": 2.31,
+      "y": 52.4,
+      "w": 95.38,
+      "h": 35.1
+     }
+    ]
+   }
+  ]
+ },
+ "seller-commissions": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/shop-start-money/seller-commissions-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "shop.commissions#withdraw",
+      "x": 35.27,
+      "y": 22.69,
+      "w": 23.95,
+      "h": 5.21
+     },
+     {
+      "id": "shop.commissions#stats",
+      "x": 2.31,
+      "y": 31.34,
+      "w": 95.38,
+      "h": 30.75
+     },
+     {
+      "id": "shop.commissions#note",
+      "x": 2.31,
+      "y": 63.03,
+      "w": 95.38,
+      "h": 9.24
+     },
+     {
+      "id": "shop.commissions#tabs",
+      "x": 2.31,
+      "y": 73.22,
+      "w": 95.38,
+      "h": 6.96
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/shop-start-money/seller-commissions-2.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "shop.commissions#table",
+      "x": 2.31,
+      "y": 54,
+      "w": 95.38,
+      "h": 33.59
+     }
+    ]
+   }
+  ]
+ },
+ "seller-dashboard": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/shop-start-money/seller-dashboard-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "shop.dashboard#head",
+      "x": 2.31,
+      "y": 8.18,
+      "w": 95.38,
+      "h": 28.67
+     },
+     {
+      "id": "shop.dashboard#tags",
+      "x": 24.87,
+      "y": 13.63,
+      "w": 69.23,
+      "h": 4.03
+     },
+     {
+      "id": "shop.dashboard#actions",
+      "x": 5.9,
+      "y": 18.13,
+      "w": 88.21,
+      "h": 17.06
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/shop-start-money/seller-dashboard-2.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "shop.dashboard#kpis",
+      "x": 2.31,
+      "y": 9.88,
+      "w": 95.38,
+      "h": 33.5
+     },
+     {
+      "id": "shop.dashboard#todo",
+      "x": 2.31,
+      "y": 43.86,
+      "w": 95.38,
+      "h": 33.62
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/shop-start-money/seller-dashboard-3.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "shop.dashboard#shortcuts",
+      "x": 2.31,
+      "y": 9.83,
+      "w": 95.38,
+      "h": 32.08
+     },
+     {
+      "id": "shop.dashboard#chart",
+      "x": 2.31,
+      "y": 42.38,
+      "w": 95.38,
+      "h": 40.82
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/shop-start-money/seller-dashboard-4.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "shop.dashboard#orders",
+      "x": 2.31,
+      "y": 9.84,
+      "w": 95.38,
+      "h": 80.92
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/shop-start-money/seller-dashboard-5.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "shop.dashboard#top",
+      "x": 2.31,
+      "y": 9.81,
+      "w": 95.38,
+      "h": 39.18
+     },
+     {
+      "id": "shop.dashboard#stats",
+      "x": 2.31,
+      "y": 49.46,
+      "w": 95.38,
+      "h": 14.03
+     },
+     {
+      "id": "shop.dashboard#gifts",
+      "x": 2.31,
+      "y": 63.96,
+      "w": 95.38,
+      "h": 9.83
+     },
+     {
+      "id": "shop.dashboard#morning",
+      "x": 2.31,
+      "y": 74.27,
+      "w": 95.38,
+      "h": 16.49
+     }
+    ]
+   }
+  ]
+ },
+ "seller-notifications-index": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/shop-start-money/seller-notifications-index-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "shop.notifications#read-all",
+      "x": 8.72,
+      "y": 18.48,
+      "w": 32.32,
+      "h": 5.21
+     },
+     {
+      "id": "shop.notifications#stats",
+      "x": 2.31,
+      "y": 27.13,
+      "w": 95.38,
+      "h": 21.92
+     },
+     {
+      "id": "shop.notifications#select",
+      "x": 8.72,
+      "y": 56.69,
+      "w": 36.04,
+      "h": 3.5
+     },
+     {
+      "id": "shop.notifications#item",
+      "x": 2.56,
+      "y": 61.64,
+      "w": 94.87,
+      "h": 13.66
+     }
+    ]
+   }
+  ]
+ },
+ "seller-onboarding-index": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/shop-start-money/seller-onboarding-index-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "signup.seller-onboarding#progress",
+      "x": 2.31,
+      "y": 23.43,
+      "w": 95.38,
+      "h": 13.66
+     },
+     {
+      "id": "signup.seller-onboarding#ready",
+      "x": 2.31,
+      "y": 38.03,
+      "w": 95.38,
+      "h": 35.13
+     },
+     {
+      "id": "signup.seller-onboarding#help",
+      "x": 2.31,
+      "y": 74.11,
+      "w": 95.38,
+      "h": 13.8
+     }
+    ]
+   }
+  ]
+ },
+ "seller-packages": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/shop-start-money/seller-packages-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "shop.packages#promo",
+      "x": 2.31,
+      "y": 25.65,
+      "w": 95.38,
+      "h": 12.37
+     },
+     {
+      "id": "shop.packages#current",
+      "x": 2.31,
+      "y": 38.97,
+      "w": 95.38,
+      "h": 13.48
+     },
+     {
+      "id": "shop.packages#cancel",
+      "x": 64.47,
+      "y": 43.1,
+      "w": 27.84,
+      "h": 5.21
+     },
+     {
+      "id": "shop.packages#list",
+      "x": 2.31,
+      "y": 53.39,
+      "w": 95.38,
+      "h": 37.36
+     },
+     {
+      "id": "shop.packages#gp",
+      "x": 7.69,
+      "y": 73.65,
+      "w": 84.62,
+      "h": 6.52
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/shop-start-money/seller-packages-2.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "shop.packages#features",
+      "x": 7.69,
+      "y": 9.79,
+      "w": 84.62,
+      "h": 12.91
+     },
+     {
+      "id": "shop.packages#buttons",
+      "x": 7.69,
+      "y": 22.94,
+      "w": 84.62,
+      "h": 6.16
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/shop-start-money/seller-packages-3.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "shop.packages#payment-note",
+      "x": 2.31,
+      "y": 74.78,
+      "w": 95.38,
+      "h": 12.77
+     }
+    ]
+   }
+  ]
+ },
+ "seller-packages-payment": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/shop-start-money/seller-packages-payment-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "shop.package-payment#summary",
+      "x": 2.31,
+      "y": 27.87,
+      "w": 95.38,
+      "h": 28.73
+     },
+     {
+      "id": "shop.package-payment#wallet",
+      "x": 7.69,
+      "y": 64.37,
+      "w": 84.62,
+      "h": 12.77
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/shop-start-money/seller-packages-payment-2.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "shop.package-payment#pin",
+      "x": 7.69,
+      "y": 42.09,
+      "w": 84.62,
+      "h": 9.57
+     },
+     {
+      "id": "shop.package-payment#terms",
+      "x": 7.69,
+      "y": 52.13,
+      "w": 84.62,
+      "h": 5.92
+     },
+     {
+      "id": "shop.package-payment#submit",
+      "x": 7.69,
+      "y": 58.53,
+      "w": 84.62,
+      "h": 12.8
+     }
+    ]
+   }
+  ]
+ },
+ "seller-reports-sales": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/shop-start-money/seller-reports-sales-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "shop.sales-report#analytics",
+      "x": 8.21,
+      "y": 20.47,
+      "w": 29.87,
+      "h": 6.16
+     },
+     {
+      "id": "shop.sales-report#stats",
+      "x": 2.31,
+      "y": 30.07,
+      "w": 95.38,
+      "h": 48.7
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/shop-start-money/seller-reports-sales-2.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "shop.sales-report#table",
+      "x": 2.31,
+      "y": 10.75,
+      "w": 95.38,
+      "h": 76.75
+     },
+     {
+      "id": "shop.sales-report#earning",
+      "x": 97.56,
+      "y": 22.54,
+      "w": 1.67,
+      "h": 9.75
+     }
+    ]
+   }
+  ]
+ },
+ "seller-sms-gateway-bank-accounts": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/shop-start-money/seller-sms-gateway-bank-accounts-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "shop.sms-gateway-banks#add",
+      "x": 2.31,
+      "y": 25.65,
+      "w": 95.38,
+      "h": 11.14
+     },
+     {
+      "id": "shop.sms-gateway-banks#list",
+      "x": 2.31,
+      "y": 37.74,
+      "w": 95.38,
+      "h": 16.94
+     },
+     {
+      "id": "shop.sms-gateway-banks#warn",
+      "x": 2.31,
+      "y": 55.63,
+      "w": 95.38,
+      "h": 9.54
+     }
+    ]
+   }
+  ]
+ },
+ "seller-sms-gateway-devices": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/shop-start-money/seller-sms-gateway-devices-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "shop.sms-gateway-devices#app",
+      "x": 2.31,
+      "y": 23.43,
+      "w": 95.38,
+      "h": 16.56
+     },
+     {
+      "id": "shop.sms-gateway-devices#add",
+      "x": 2.31,
+      "y": 40.94,
+      "w": 95.38,
+      "h": 22.22
+     },
+     {
+      "id": "shop.sms-gateway-devices#list",
+      "x": 2.31,
+      "y": 64.1,
+      "w": 95.38,
+      "h": 22.93
+     }
+    ]
+   }
+  ]
+ },
+ "seller-sms-gateway-index": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/shop-start-money/seller-sms-gateway-index-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "shop.sms-gateway#stats",
+      "x": 2.31,
+      "y": 40.46,
+      "w": 95.38,
+      "h": 44.76
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/shop-start-money/seller-sms-gateway-index-2.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "shop.sms-gateway#steps",
+      "x": 2.31,
+      "y": 9.86,
+      "w": 95.38,
+      "h": 62.8
+     },
+     {
+      "id": "shop.sms-gateway#how",
+      "x": 2.31,
+      "y": 73.61,
+      "w": 95.38,
+      "h": 17.15
+     }
+    ]
+   }
+  ]
+ },
+ "seller-tax-invoices-index": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/shop-start-money/seller-tax-invoices-index-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "shop.tax-invoices#notice",
+      "x": 6.41,
+      "y": 29.98,
+      "w": 87.18,
+      "h": 14.69
+     },
+     {
+      "id": "shop.tax-invoices#history",
+      "x": 6.41,
+      "y": 64.34,
+      "w": 87.18,
+      "h": 24.05
+     }
+    ]
+   }
+  ]
+ },
+ "seller-tax-invoices-show": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/shop-start-money/seller-tax-invoices-show-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "shop.tax-invoice-detail#actions",
+      "x": 6.41,
+      "y": 11.02,
+      "w": 87.18,
+      "h": 5.92
+     },
+     {
+      "id": "shop.tax-invoice-detail#head",
+      "x": 12.56,
+      "y": 20.97,
+      "w": 74.87,
+      "h": 14.93
+     },
+     {
+      "id": "shop.tax-invoice-detail#taxpayer",
+      "x": 12.56,
+      "y": 36.61,
+      "w": 74.87,
+      "h": 15.88
+     },
+     {
+      "id": "shop.tax-invoice-detail#table",
+      "x": 12.56,
+      "y": 53.2,
+      "w": 74.87,
+      "h": 14.57
+     }
+    ]
+   }
+  ]
+ },
+ "seller-wallet-index": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/shop-start-money/seller-wallet-index-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "shop.wallet#withdraw-btn",
+      "x": 9.23,
+      "y": 19.19,
+      "w": 27.28,
+      "h": 6.16
+     },
+     {
+      "id": "shop.wallet#balance",
+      "x": 9.23,
+      "y": 31.99,
+      "w": 81.54,
+      "h": 19.6
+     },
+     {
+      "id": "shop.wallet#earnings",
+      "x": 2.31,
+      "y": 55.5,
+      "w": 95.38,
+      "h": 16.29
+     },
+     {
+      "id": "shop.wallet#release",
+      "x": 2.31,
+      "y": 72.74,
+      "w": 95.38,
+      "h": 9.24
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/shop-start-money/seller-wallet-index-2.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "shop.wallet#quick",
+      "x": 2.31,
+      "y": 25.34,
+      "w": 95.38,
+      "h": 28.55
+     },
+     {
+      "id": "shop.wallet#transactions",
+      "x": 2.31,
+      "y": 54.84,
+      "w": 95.38,
+      "h": 32.7
+     }
+    ]
+   }
+  ]
+ },
+ "seller-wallet-withdraw": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/shop-start-money/seller-wallet-withdraw-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "shop.wallet-withdraw#balance",
+      "x": 8.72,
+      "y": 21.03,
+      "w": 82.56,
+      "h": 13.03
+     },
+     {
+      "id": "shop.wallet-withdraw#no-method",
+      "x": 8.72,
+      "y": 45.91,
+      "w": 82.56,
+      "h": 32.02
+     }
+    ]
+   }
+  ]
+ },
+ "seller-wallet-withdrawals": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/shop-start-money/seller-wallet-withdrawals-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "shop.wallet-withdrawals#new",
+      "x": 2.31,
+      "y": 21.68,
+      "w": 95.38,
+      "h": 6.22
+     },
+     {
+      "id": "shop.wallet-withdrawals#list",
+      "x": 2.31,
+      "y": 28.85,
+      "w": 95.38,
+      "h": 41.23
+     }
+    ]
+   }
+  ]
+ }
+}

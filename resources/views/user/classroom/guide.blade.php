@@ -38,7 +38,7 @@
                 <h1 id="nvm-cg-h">{{ $guide['title'] }}</h1>
                 <p class="nvm-ph__lead">{{ $guide['summary'] }}</p>
                 <div class="nvm-pills">
-                    <span class="nvm-pill nvm-pill--glass"><svg class="nvm-ico"><use href="#nvm-i-grid"/></svg>{{ count($guide['chapters']) }} บท · {{ $stepCount }} ขั้นตอน</span>
+                    <span class="nvm-pill nvm-pill--glass"><svg class="nvm-ico"><use href="#nvm-i-grid"/></svg>{{ count($guide['chapters']) }} บท · {{ $stepCount }} ภาพหน้าจอจริง</span>
                     <span class="nvm-pill nvm-pill--glass"><svg class="nvm-ico"><use href="#nvm-i-info"/></svg>ไม่ต้องสอบ อ่านทบทวนได้ทุกเมื่อ</span>
                 </div>
             </div>
@@ -57,9 +57,12 @@
         </div>
         <ol class="nvm-cg-toc__list" data-tour="learn.guide.contents">
             @foreach($guide['chapters'] as $ci => $chapter)
+                @if($chapter['group'] !== '' && $chapter['group'] !== ($guide['chapters'][$ci - 1]['group'] ?? ''))
+                    <li class="nvm-cg-toc__group">{{ $chapter['group'] }}</li>
+                @endif
                 <li>
                     <a href="#cg-{{ $chapter['slug'] }}" class="nvm-cg-toc__item" :class="{ 'is-done': isDone('{{ $chapter['slug'] }}') }">
-                        <span class="nvm-cg-toc__ic" aria-hidden="true">{{ $chapter['icon'] }}</span>
+                        <span class="nvm-cg-toc__ic" aria-hidden="true">{{ $chapter['icon'] !== '' ? $chapter['icon'] : $ci + 1 }}</span>
                         <span class="nvm-cg-toc__t"><small>บทที่ {{ $ci + 1 }}</small>{{ $chapter['title'] }}</span>
                         <span class="nvm-cv-check" :class="{ 'is-ok': isDone('{{ $chapter['slug'] }}') }" aria-hidden="true"><svg class="nvm-ico"><use href="#nvm-i-check"/></svg></span>
                     </a>
@@ -74,69 +77,54 @@
     @foreach($guide['chapters'] as $ci => $chapter)
         <section class="nvm-cg-chapter" id="cg-{{ $chapter['slug'] }}" aria-labelledby="cg-{{ $chapter['slug'] }}-h">
             <header class="nvm-cg-chapter__head">
-                <span class="nvm-cg-chapter__ic" aria-hidden="true">{{ $chapter['icon'] }}</span>
+                <span class="nvm-cg-chapter__ic" aria-hidden="true">{{ $chapter['icon'] !== '' ? $chapter['icon'] : $ci + 1 }}</span>
                 <div>
                     <small class="nvm-cg-chapter__no">บทที่ {{ $ci + 1 }} จาก {{ count($guide['chapters']) }}</small>
                     <h2 id="cg-{{ $chapter['slug'] }}-h">{{ $chapter['title'] }}</h2>
-                    @if($chapter['summary'] !== '')
+                    @if($chapter['summary'] !== '' && $chapter['why'] === '')
                         <p>{{ $chapter['summary'] }}</p>
                     @endif
                 </div>
             </header>
 
-            @foreach($chapter['steps'] as $step)
-                <article class="nvm-card nvm-cg-step" id="cg-step-{{ $step['id'] }}" x-data="{ active: null }" aria-labelledby="cg-step-{{ $step['id'] }}-h">
-                    @if($step['image_url'])
-                        <figure class="nvm-cg-shot">
-                            <a href="{{ $step['image_url'] }}" target="_blank" rel="noopener" class="nvm-cg-shot__frame" aria-label="ดูภาพหน้าจอขนาดเต็ม: {{ $step['title'] }}">
-                                <img src="{{ $step['image_url'] }}" alt="ภาพหน้าจอจริง: {{ $step['title'] }}" width="{{ $step['image_width'] ?: 585 }}" height="{{ $step['image_height'] ?: 1266 }}" loading="lazy" decoding="async">
-                                @foreach($step['marks'] as $mark)
-                                    @if($mark['box'])
-                                        <span class="nvm-cg-mark" :class="{ 'is-on': active === {{ $mark['n'] }} }"
-                                              style="--x: {{ $mark['box']['x'] }}%; --y: {{ $mark['box']['y'] }}%; --w: {{ $mark['box']['w'] }}%; --h: {{ $mark['box']['h'] }}%;"
-                                              aria-hidden="true"><b>{{ $mark['n'] }}</b></span>
-                                    @endif
-                                @endforeach
-                            </a>
-                            <figcaption class="nvm-cv-muted nvm-cv-small">แตะภาพเพื่อดูขนาดเต็ม</figcaption>
-                        </figure>
-                    @endif
-
-                    <div class="nvm-cg-step__txt" data-tour="learn.guide.step">
-                        <div class="nvm-cv-row">
-                            <span class="nvm-chip nvm-chip--gold">ขั้นที่ {{ $step['number'] }}</span>
-                        </div>
-                        <h3 id="cg-step-{{ $step['id'] }}-h">{{ $step['title'] }}</h3>
-                        <p class="nvm-cv-lead">{{ $step['body'] }}</p>
-
-                        @if(! empty($step['marks']))
-                            <ol class="nvm-cg-legend" aria-label="ปุ่มและช่องในภาพ">
-                                @foreach($step['marks'] as $mark)
-                                    <li @mouseenter="active = {{ $mark['n'] }}" @mouseleave="active = null"
-                                        @click="active = active === {{ $mark['n'] }} ? null : {{ $mark['n'] }}"
-                                        :class="{ 'is-on': active === {{ $mark['n'] }} }">
-                                        <b class="nvm-cg-legend__n" aria-hidden="true">{{ $mark['n'] }}</b>
-                                        <span><span class="nvm-sr">หมายเลข {{ $mark['n'] }}: </span>{{ $mark['text'] }}</span>
-                                    </li>
-                                @endforeach
-                            </ol>
-                        @endif
-
-                        @if($step['tip'])
-                            <div class="nvm-cg-note nvm-cg-note--tip"><svg class="nvm-ico"><use href="#nvm-i-info"/></svg><span><b>เคล็ดลับ</b> {{ $step['tip'] }}</span></div>
-                        @endif
-                        @if($step['warn'])
-                            <div class="nvm-cg-note nvm-cg-note--warn" role="note"><svg class="nvm-ico"><use href="#nvm-i-info"/></svg><span><b>ระวัง</b> {{ $step['warn'] }}</span></div>
-                        @endif
-
-                        @if($step['open_url'])
-                            <a href="{{ $step['open_url'] }}" class="nvm-btn nvm-btn--line nvm-btn--sm nvm-cg-open" target="_blank" rel="noopener">
-                                เปิดหน้านี้จริง<svg class="nvm-ico"><use href="#nvm-i-chev"/></svg>
-                            </a>
-                        @endif
+            @if($chapter['why'] !== '')
+                {{-- บทแบบ "1 หน้าจอ = 1 บท": คืออะไร → ใช้เพื่ออะไร → ใช้อย่างไร → ข้อควรระวัง แล้วค่อยดูภาพทีละใบ --}}
+                <div class="nvm-card nvm-cg-about">
+                    <div class="nvm-cg-about__qa">
+                        <div><h3>คืออะไร</h3><p>{{ $chapter['what'] }}</p></div>
+                        <div><h3>ใช้เพื่ออะไร</h3><p>{{ $chapter['why'] }}</p></div>
                     </div>
-                </article>
+                    <div>
+                        <h3>ใช้อย่างไร ทีละขั้น</h3>
+                        <ol class="nvm-cg-how">
+                            @foreach($chapter['how'] as $line)
+                                <li>{{ $line }}</li>
+                            @endforeach
+                        </ol>
+                    </div>
+                    @if($chapter['warn'] !== '')
+                        <div class="nvm-cg-note nvm-cg-note--warn" role="note"><svg class="nvm-ico"><use href="#nvm-i-info"/></svg><span><b>ข้อควรระวัง</b> {{ $chapter['warn'] }}</span></div>
+                    @endif
+                    @if($chapter['open_url'])
+                        <a href="{{ $chapter['open_url'] }}" class="nvm-btn nvm-btn--line nvm-btn--sm nvm-cg-open" target="_blank" rel="noopener">เปิดหน้านี้จริง<svg class="nvm-ico"><use href="#nvm-i-chev"/></svg></a>
+                    @endif
+                </div>
+            @endif
+
+            @foreach($chapter['steps'] as $step)
+                @include('user.classroom.partials.guide-step', ['step' => $step, 'label' => $chapter['why'] !== '' ? 'ภาพที่' : 'ขั้นที่'])
             @endforeach
+
+            @if($chapter['more'] !== [])
+                <details class="nvm-card nvm-cg-more">
+                    <summary>จุดอื่นในหน้านี้ที่จะเห็นเมื่อถึงสถานะนั้น ({{ count($chapter['more']) }})<svg class="nvm-ico"><use href="#nvm-i-chev"/></svg></summary>
+                    <dl>
+                        @foreach($chapter['more'] as $item)
+                            <div><dt>{{ $item['title'] }}</dt><dd>{{ $item['text'] }}</dd></div>
+                        @endforeach
+                    </dl>
+                </details>
+            @endif
 
             <div class="nvm-cg-chapter__end" data-tour="learn.guide.done">
                 <button type="button" class="nvm-btn" :class="isDone('{{ $chapter['slug'] }}') ? 'nvm-btn--line' : 'nvm-btn--gold'" @click="toggle('{{ $chapter['slug'] }}')">

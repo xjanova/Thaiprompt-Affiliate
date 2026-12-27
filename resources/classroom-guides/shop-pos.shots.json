@@ -1,0 +1,1045 @@
+{
+ "pos-session-open": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/shop-pos/pos-session-open-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "mark#0",
+      "x": 8.97,
+      "y": 46.8,
+      "w": 82.05,
+      "h": 7.58
+     },
+     {
+      "id": "mark#1",
+      "x": 8.97,
+      "y": 75.47,
+      "w": 82.05,
+      "h": 12.8
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/shop-pos/pos-session-open-2.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "mark#2",
+      "x": 50.26,
+      "y": 56.75,
+      "w": 40.77,
+      "h": 7.35
+     }
+    ]
+   }
+  ]
+ },
+ "seller-pos-advertisements": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/shop-pos/seller-pos-advertisements-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "shop.pos-advertisements#add",
+      "x": 2.31,
+      "y": 20.7,
+      "w": 30.72,
+      "h": 6.16
+     },
+     {
+      "id": "shop.pos-advertisements#list",
+      "x": 2.31,
+      "y": 35.96,
+      "w": 95.38,
+      "h": 46.95
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/shop-pos/seller-pos-advertisements-2.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "shop.pos-advertisements#title",
+      "x": 8.72,
+      "y": 16,
+      "w": 82.56,
+      "h": 10.19
+     },
+     {
+      "id": "shop.pos-advertisements#type",
+      "x": 8.72,
+      "y": 43.72,
+      "w": 82.56,
+      "h": 20.62
+     },
+     {
+      "id": "shop.pos-advertisements#image",
+      "x": 8.72,
+      "y": 64.81,
+      "w": 82.56,
+      "h": 12.97
+     },
+     {
+      "id": "shop.pos-advertisements#save",
+      "x": 43.55,
+      "y": 82.7,
+      "w": 47.73,
+      "h": 6.16
+     }
+    ]
+   }
+  ]
+ },
+ "seller-pos-analytics": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/shop-pos/seller-pos-analytics-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "shop.pos-analytics#filter",
+      "x": 2.31,
+      "y": 26.95,
+      "w": 95.38,
+      "h": 31.52
+     },
+     {
+      "id": "shop.pos-analytics#stats",
+      "x": 2.31,
+      "y": 59.42,
+      "w": 95.38,
+      "h": 31.34
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/shop-pos/seller-pos-analytics-2.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "shop.pos-analytics#methods",
+      "x": 2.31,
+      "y": 9.83,
+      "w": 95.38,
+      "h": 28.14
+     },
+     {
+      "id": "shop.pos-analytics#hourly",
+      "x": 2.31,
+      "y": 38.68,
+      "w": 95.38,
+      "h": 33.41
+     },
+     {
+      "id": "shop.pos-analytics#devices",
+      "x": 2.31,
+      "y": 73.05,
+      "w": 95.38,
+      "h": 17.71
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/shop-pos/seller-pos-analytics-3.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "shop.pos-analytics#top",
+      "x": 2.31,
+      "y": 56.61,
+      "w": 95.38,
+      "h": 30.95
+     }
+    ]
+   }
+  ]
+ },
+ "seller-pos-api-keys-show": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/shop-pos/seller-pos-api-keys-show-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "shop.pos-api-key-detail#info",
+      "x": 2.31,
+      "y": 29.68,
+      "w": 95.38,
+      "h": 36.59
+     },
+     {
+      "id": "shop.pos-api-key-detail#manage",
+      "x": 2.31,
+      "y": 66.98,
+      "w": 95.38,
+      "h": 23.78
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/shop-pos/seller-pos-api-keys-show-2.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "shop.pos-api-key-detail#terminals",
+      "x": 2.56,
+      "y": 71.98,
+      "w": 94.87,
+      "h": 8
+     }
+    ]
+   }
+  ]
+ },
+ "seller-pos-categories": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/shop-pos/seller-pos-categories-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "shop.pos-categories#add",
+      "x": 2.31,
+      "y": 18.34,
+      "w": 32.53,
+      "h": 6.16
+     },
+     {
+      "id": "shop.pos-categories#list",
+      "x": 2.31,
+      "y": 33.59,
+      "w": 95.38,
+      "h": 40.76
+     },
+     {
+      "id": "shop.pos-categories#actions",
+      "x": 7.18,
+      "y": 46.15,
+      "w": 85.64,
+      "h": 5.21
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/shop-pos/seller-pos-categories-2.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "shop.pos-categories#name",
+      "x": 8.72,
+      "y": 29.59,
+      "w": 82.56,
+      "h": 10.19
+     },
+     {
+      "id": "shop.pos-categories#desc",
+      "x": 8.72,
+      "y": 40.25,
+      "w": 82.56,
+      "h": 13.74
+     },
+     {
+      "id": "shop.pos-categories#look",
+      "x": 8.72,
+      "y": 54.47,
+      "w": 82.56,
+      "h": 10.19
+     },
+     {
+      "id": "shop.pos-categories#flags",
+      "x": 8.72,
+      "y": 65.14,
+      "w": 82.56,
+      "h": 3.5
+     },
+     {
+      "id": "shop.pos-categories#save",
+      "x": 43.55,
+      "y": 69.11,
+      "w": 47.73,
+      "h": 6.16
+     }
+    ]
+   }
+  ]
+ },
+ "seller-pos-devices": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/shop-pos/seller-pos-devices-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "shop.pos-devices#card",
+      "x": 2.31,
+      "y": 29.32,
+      "w": 95.38,
+      "h": 38.15
+     },
+     {
+      "id": "shop.pos-devices#cashier",
+      "x": 7.18,
+      "y": 54.56,
+      "w": 85.64,
+      "h": 5.21
+     },
+     {
+      "id": "shop.pos-devices#detail",
+      "x": 7.18,
+      "y": 60.01,
+      "w": 85.64,
+      "h": 5.21
+     }
+    ]
+   }
+  ]
+ },
+ "seller-pos-devices-show": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/shop-pos/seller-pos-devices-show-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "shop.pos-device-detail#stats",
+      "x": 2.31,
+      "y": 32.64,
+      "w": 95.38,
+      "h": 54.03
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/shop-pos/seller-pos-devices-show-2.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "shop.pos-device-detail#info",
+      "x": 2.31,
+      "y": 9.77,
+      "w": 95.38,
+      "h": 26.18
+     },
+     {
+      "id": "shop.pos-device-detail#plan",
+      "x": 2.31,
+      "y": 36.67,
+      "w": 95.38,
+      "h": 26.13
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/shop-pos/seller-pos-devices-show-3.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "shop.pos-device-detail#session",
+      "x": 2.31,
+      "y": 40.94,
+      "w": 95.38,
+      "h": 16.97
+     },
+     {
+      "id": "shop.pos-device-detail#recent",
+      "x": 2.56,
+      "y": 58.98,
+      "w": 94.87,
+      "h": 8
+     }
+    ]
+   }
+  ]
+ },
+ "seller-pos-index": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/shop-pos/seller-pos-index-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "shop.pos#open",
+      "x": 2.31,
+      "y": 18.34,
+      "w": 32.62,
+      "h": 6.16
+     },
+     {
+      "id": "shop.pos#nav",
+      "x": 2.31,
+      "y": 25.44,
+      "w": 95.38,
+      "h": 7.2
+     },
+     {
+      "id": "shop.pos#stats",
+      "x": 2.31,
+      "y": 33.59,
+      "w": 95.38,
+      "h": 57.17
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/shop-pos/seller-pos-index-2.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "shop.pos#quick",
+      "x": 2.31,
+      "y": 9.77,
+      "w": 95.38,
+      "h": 48.79
+     },
+     {
+      "id": "shop.pos#sessions",
+      "x": 2.31,
+      "y": 59.51,
+      "w": 95.38,
+      "h": 29.83
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/shop-pos/seller-pos-index-3.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "shop.pos#recent",
+      "x": 2.31,
+      "y": 28.67,
+      "w": 95.38,
+      "h": 34.39
+     }
+    ]
+   }
+  ]
+ },
+ "seller-pos-labels-history": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/shop-pos/seller-pos-labels-history-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "shop.label-history#filter",
+      "x": 2.31,
+      "y": 29.68,
+      "w": 95.38,
+      "h": 52.37
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/shop-pos/seller-pos-labels-history-2.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "shop.label-history#list",
+      "x": 2.31,
+      "y": 74.7,
+      "w": 95.38,
+      "h": 12.89
+     }
+    ]
+   }
+  ]
+ },
+ "seller-pos-labels-index": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/shop-pos/seller-pos-labels-index-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "shop.labels#history",
+      "x": 2.31,
+      "y": 18.34,
+      "w": 33.61,
+      "h": 5.21
+     },
+     {
+      "id": "shop.labels#stats",
+      "x": 2.31,
+      "y": 32.64,
+      "w": 95.38,
+      "h": 54.03
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/shop-pos/seller-pos-labels-index-2.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "shop.labels#choose",
+      "x": 2.31,
+      "y": 9.77,
+      "w": 95.38,
+      "h": 27.73
+     },
+     {
+      "id": "shop.labels#recent",
+      "x": 2.31,
+      "y": 38.45,
+      "w": 95.38,
+      "h": 16.47
+     },
+     {
+      "id": "shop.labels#templates",
+      "x": 2.31,
+      "y": 55.63,
+      "w": 95.38,
+      "h": 35.13
+     }
+    ]
+   }
+  ]
+ },
+ "seller-pos-labels-print-product": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/shop-pos/seller-pos-labels-print-product-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "shop.label-print#search",
+      "x": 2.56,
+      "y": 35.13,
+      "w": 94.87,
+      "h": 16.59
+     },
+     {
+      "id": "shop.label-print#products",
+      "x": 2.56,
+      "y": 50.53,
+      "w": 94.87,
+      "h": 40.23
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/shop-pos/seller-pos-labels-print-product-2.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "shop.label-print#selected",
+      "x": 7.18,
+      "y": 43.84,
+      "w": 85.64,
+      "h": 8.71
+     },
+     {
+      "id": "shop.label-print#template",
+      "x": 7.18,
+      "y": 52.78,
+      "w": 85.64,
+      "h": 12.94
+     },
+     {
+      "id": "shop.label-print#print",
+      "x": 7.18,
+      "y": 72.07,
+      "w": 85.64,
+      "h": 6.87
+     }
+    ]
+   }
+  ]
+ },
+ "seller-pos-labels-print-shipping": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/shop-pos/seller-pos-labels-print-shipping-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "shop.label-shipping#how",
+      "x": 2.31,
+      "y": 26.95,
+      "w": 95.38,
+      "h": 39.96
+     }
+    ]
+   }
+  ]
+ },
+ "seller-pos-labels-show": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/shop-pos/seller-pos-labels-show-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "shop.label-history-detail#info",
+      "x": 2.31,
+      "y": 32.64,
+      "w": 95.38,
+      "h": 33.18
+     },
+     {
+      "id": "shop.label-history-detail#manage",
+      "x": 2.31,
+      "y": 66.53,
+      "w": 95.38,
+      "h": 20.32
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/shop-pos/seller-pos-labels-show-2.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "shop.label-history-detail#items",
+      "x": 2.31,
+      "y": 64.34,
+      "w": 95.38,
+      "h": 23.25
+     }
+    ]
+   }
+  ]
+ },
+ "seller-pos-sessions": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/shop-pos/seller-pos-sessions-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "shop.pos-sessions#filter",
+      "x": 2.31,
+      "y": 26.95,
+      "w": 95.38,
+      "h": 31.52
+     },
+     {
+      "id": "shop.pos-sessions#table",
+      "x": 2.31,
+      "y": 59.42,
+      "w": 95.38,
+      "h": 31.34
+     }
+    ]
+   }
+  ]
+ },
+ "seller-pos-sessions-show": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/shop-pos/seller-pos-sessions-show-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "shop.pos-session-detail#stats",
+      "x": 2.31,
+      "y": 32.64,
+      "w": 95.38,
+      "h": 40.4
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/shop-pos/seller-pos-sessions-show-2.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "shop.pos-session-detail#cash",
+      "x": 2.31,
+      "y": 9.83,
+      "w": 95.38,
+      "h": 22.69
+     },
+     {
+      "id": "shop.pos-session-detail#methods",
+      "x": 2.31,
+      "y": 33.23,
+      "w": 95.38,
+      "h": 15.7
+     },
+     {
+      "id": "shop.pos-session-detail#staff",
+      "x": 2.31,
+      "y": 49.64,
+      "w": 95.38,
+      "h": 12.2
+     },
+     {
+      "id": "shop.pos-session-detail#bills",
+      "x": 2.56,
+      "y": 62.91,
+      "w": 94.87,
+      "h": 8
+     }
+    ]
+   }
+  ]
+ },
+ "seller-pos-settings": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/shop-pos/seller-pos-settings-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "shop.pos-settings#receipt",
+      "x": 2.31,
+      "y": 26.95,
+      "w": 95.38,
+      "h": 55.33
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/shop-pos/seller-pos-settings-2.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "shop.pos-settings#tax",
+      "x": 2.31,
+      "y": 9.77,
+      "w": 95.38,
+      "h": 46.09
+     },
+     {
+      "id": "shop.pos-settings#discount",
+      "x": 2.31,
+      "y": 56.58,
+      "w": 95.38,
+      "h": 34.18
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/shop-pos/seller-pos-settings-3.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "shop.pos-settings#payments",
+      "x": 7.18,
+      "y": 9.77,
+      "w": 85.64,
+      "h": 20.05
+     },
+     {
+      "id": "shop.pos-settings#features",
+      "x": 2.31,
+      "y": 32.79,
+      "w": 95.38,
+      "h": 49.87
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/shop-pos/seller-pos-settings-4.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "shop.pos-settings#submit",
+      "x": 55.15,
+      "y": 79.1,
+      "w": 37.67,
+      "h": 6.16
+     }
+    ]
+   }
+  ]
+ },
+ "seller-pos-terminal": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/shop-pos/seller-pos-terminal-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "shop.pos-terminal#staff",
+      "x": 41.95,
+      "y": 18.34,
+      "w": 34.47,
+      "h": 5.21
+     },
+     {
+      "id": "shop.pos-terminal#session",
+      "x": 2.31,
+      "y": 19.22,
+      "w": 40.15,
+      "h": 3.44
+     },
+     {
+      "id": "shop.pos-terminal#bills",
+      "x": 2.31,
+      "y": 23.31,
+      "w": 33.81,
+      "h": 5.21
+     },
+     {
+      "id": "shop.pos-terminal#close",
+      "x": 64.44,
+      "y": 23.31,
+      "w": 20.66,
+      "h": 5.21
+     },
+     {
+      "id": "shop.pos-terminal#search",
+      "x": 6.67,
+      "y": 31.25,
+      "w": 86.67,
+      "h": 6.64
+     },
+     {
+      "id": "shop.pos-terminal#categories",
+      "x": 6.67,
+      "y": 36.7,
+      "w": 86.67,
+      "h": 7.11
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/shop-pos/seller-pos-terminal-2.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "shop.pos-terminal#products",
+      "x": 6.67,
+      "y": 9.8,
+      "w": 86.67,
+      "h": 56.22
+     },
+     {
+      "id": "shop.pos-terminal#cart",
+      "x": 6.67,
+      "y": 75.21,
+      "w": 86.67,
+      "h": 15.55
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/shop-pos/seller-pos-terminal-3.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "shop.pos-terminal#totals",
+      "x": 6.67,
+      "y": 60.57,
+      "w": 86.67,
+      "h": 15.23
+     },
+     {
+      "id": "shop.pos-terminal#pay",
+      "x": 6.67,
+      "y": 76.27,
+      "w": 86.67,
+      "h": 7.35
+     }
+    ]
+   }
+  ]
+ },
+ "seller-pos-terminals": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/shop-pos/seller-pos-terminals-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "shop.pos-terminals#stats",
+      "x": 2.31,
+      "y": 26.95,
+      "w": 95.38,
+      "h": 42.83
+     },
+     {
+      "id": "shop.pos-terminals#notice",
+      "x": 2.31,
+      "y": 70.73,
+      "w": 95.38,
+      "h": 20.02
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/shop-pos/seller-pos-terminals-2.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "shop.pos-terminals#keys",
+      "x": 2.31,
+      "y": 46.92,
+      "w": 95.38,
+      "h": 19.7
+     },
+     {
+      "id": "shop.pos-terminals#machines",
+      "x": 2.31,
+      "y": 67.57,
+      "w": 95.38,
+      "h": 19.93
+     }
+    ]
+   }
+  ]
+ },
+ "seller-pos-terminals-show": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/shop-pos/seller-pos-terminals-show-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "shop.pos-terminal-detail#info",
+      "x": 2.31,
+      "y": 32.64,
+      "w": 95.38,
+      "h": 36.67
+     },
+     {
+      "id": "shop.pos-terminal-detail#manage",
+      "x": 2.31,
+      "y": 70.02,
+      "w": 95.38,
+      "h": 20.73
+     }
+    ]
+   }
+  ]
+ },
+ "seller-pos-transactions": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/shop-pos/seller-pos-transactions-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "shop.pos-transactions#filter",
+      "x": 2.31,
+      "y": 32.64,
+      "w": 95.38,
+      "h": 41.94
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/shop-pos/seller-pos-transactions-2.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "shop.pos-transactions#summary",
+      "x": 2.31,
+      "y": 9.77,
+      "w": 95.38,
+      "h": 61.32
+     },
+     {
+      "id": "shop.pos-transactions#vat",
+      "x": 2.31,
+      "y": 72.04,
+      "w": 95.38,
+      "h": 18.72
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/shop-pos/seller-pos-transactions-3.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "shop.pos-transactions#table",
+      "x": 2.31,
+      "y": 59.95,
+      "w": 95.38,
+      "h": 27.58
+     }
+    ]
+   }
+  ]
+ },
+ "seller-pos-transactions-show": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/shop-pos/seller-pos-transactions-show-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "shop.pos-bill-detail#payment",
+      "x": 2.31,
+      "y": 9.77,
+      "w": 95.38,
+      "h": 22.69
+     },
+     {
+      "id": "shop.pos-bill-detail#items",
+      "x": 2.56,
+      "y": 33.53,
+      "w": 94.87,
+      "h": 8
+     },
+     {
+      "id": "shop.pos-bill-detail#total",
+      "x": 7.18,
+      "y": 54.06,
+      "w": 85.64,
+      "h": 12.2
+     },
+     {
+      "id": "shop.pos-bill-detail#refund",
+      "x": 2.31,
+      "y": 69.22,
+      "w": 95.38,
+      "h": 20.2
+     }
+    ]
+   }
+  ]
+ }
+}

@@ -1,0 +1,192 @@
+{
+ "chatbot-analytics": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/shop-chatbot/chatbot-analytics-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": []
+   }
+  ]
+ },
+ "chatbot-auto-content": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/shop-chatbot/chatbot-auto-content-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": []
+   }
+  ]
+ },
+ "chatbot-create": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/shop-chatbot/chatbot-create-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": []
+   }
+  ]
+ },
+ "chatbot-edit": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/shop-chatbot/chatbot-edit-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": []
+   }
+  ]
+ },
+ "chatbot-index": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/shop-chatbot/chatbot-index-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": []
+   }
+  ]
+ },
+ "chatbot-integrations": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/shop-chatbot/chatbot-integrations-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": []
+   }
+  ]
+ },
+ "chatbot-keywords": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/shop-chatbot/chatbot-keywords-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": []
+   }
+  ]
+ },
+ "chatbot-marketplace-index": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/shop-chatbot/chatbot-marketplace-index-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": []
+   }
+  ]
+ },
+ "chatbot-playground": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/shop-chatbot/chatbot-playground-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": []
+   }
+  ]
+ },
+ "chatbot-show": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/shop-chatbot/chatbot-show-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": []
+   }
+  ]
+ },
+ "marketplace-rent-success": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/shop-chatbot/marketplace-rent-success-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": []
+   }
+  ]
+ },
+ "marketplace-show": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/shop-chatbot/marketplace-show-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": []
+   }
+  ]
+ },
+ "my-rentals-index": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/shop-chatbot/my-rentals-index-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": []
+   }
+  ]
+ },
+ "my-rentals-show": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/shop-chatbot/my-rentals-show-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": []
+   }
+  ]
+ },
+ "my-rentals-transactions": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/shop-chatbot/my-rentals-transactions-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": []
+   }
+  ]
+ },
+ "owner-dashboard-earnings": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/shop-chatbot/owner-dashboard-earnings-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": []
+   }
+  ]
+ },
+ "owner-dashboard-index": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/shop-chatbot/owner-dashboard-index-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": []
+   }
+  ]
+ },
+ "owner-dashboard-payouts": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/shop-chatbot/owner-dashboard-payouts-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": []
+   }
+  ]
+ },
+ "owner-dashboard-rentals": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/shop-chatbot/owner-dashboard-rentals-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": []
+   }
+  ]
+ }
+}

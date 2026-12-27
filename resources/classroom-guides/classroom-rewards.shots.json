@@ -1,0 +1,554 @@
+{
+ "classroom-achievements": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/classroom-rewards/classroom-achievements-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "learn.achievements#stats",
+      "x": 2.31,
+      "y": 40.28,
+      "w": 95.38,
+      "h": 25.73
+     },
+     {
+      "id": "learn.achievements#level",
+      "x": 2.31,
+      "y": 66.73,
+      "w": 95.38,
+      "h": 17.33
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/classroom-rewards/classroom-achievements-2.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "learn.achievements#badges",
+      "x": 6.41,
+      "y": 9.8,
+      "w": 87.18,
+      "h": 6.49
+     },
+     {
+      "id": "learn.achievements#badge",
+      "x": 6.41,
+      "y": 16.99,
+      "w": 87.18,
+      "h": 19.08
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/classroom-rewards/classroom-achievements-3.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "learn.achievements#board",
+      "x": 6.41,
+      "y": 57.19,
+      "w": 87.18,
+      "h": 6.49
+     }
+    ]
+   }
+  ]
+ },
+ "classroom-certificates": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/classroom-rewards/classroom-certificates-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "learn.certificates#item",
+      "x": 6.41,
+      "y": 38.86,
+      "w": 87.18,
+      "h": 23.7
+     }
+    ]
+   }
+  ]
+ },
+ "classroom-course": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/classroom-rewards/classroom-course-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "learn.course#summary",
+      "x": 7.44,
+      "y": 66.97,
+      "w": 85.13,
+      "h": 6.93
+     },
+     {
+      "id": "learn.course#start",
+      "x": 7.44,
+      "y": 82.61,
+      "w": 85.13,
+      "h": 6.4
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/classroom-rewards/classroom-course-2.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "learn.course#lessons",
+      "x": 6.41,
+      "y": 26.65,
+      "w": 19.94,
+      "h": 4.62
+     },
+     {
+      "id": "learn.course#lesson-row",
+      "x": 6.41,
+      "y": 35.47,
+      "w": 87.18,
+      "h": 9.48
+     },
+     {
+      "id": "learn.course#quiz",
+      "x": 2.31,
+      "y": 57.28,
+      "w": 95.38,
+      "h": 30.33
+     }
+    ]
+   }
+  ]
+ },
+ "classroom-guide": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/classroom-rewards/classroom-guide-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "learn.guide#progress",
+      "x": 6.41,
+      "y": 57.97,
+      "w": 87.18,
+      "h": 6.1
+     },
+     {
+      "id": "learn.guide#contents",
+      "x": 6.41,
+      "y": 64.54,
+      "w": 87.18,
+      "h": 26.21
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/classroom-rewards/classroom-guide-2.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "learn.guide#step",
+      "x": 5.9,
+      "y": 9.82,
+      "w": 88.21,
+      "h": 44.63
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/classroom-rewards/classroom-guide-3.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "learn.guide#done",
+      "x": 2.31,
+      "y": 9.86,
+      "w": 95.38,
+      "h": 12.8
+     }
+    ]
+   }
+  ]
+ },
+ "classroom-index": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/classroom-rewards/classroom-index-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "learn.classroom#stats",
+      "x": 2.31,
+      "y": 9.85,
+      "w": 95.38,
+      "h": 25.73
+     },
+     {
+      "id": "learn.classroom#goals",
+      "x": 2.31,
+      "y": 48.75,
+      "w": 95.38,
+      "h": 42.01
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/classroom-rewards/classroom-index-2.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "learn.classroom#mine",
+      "x": 2.31,
+      "y": 8.05,
+      "w": 44.8,
+      "h": 4.38
+     },
+     {
+      "id": "learn.classroom#card",
+      "x": 2.31,
+      "y": 13.15,
+      "w": 95.38,
+      "h": 54.4
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/classroom-rewards/classroom-index-3.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "learn.classroom#search",
+      "x": 2.31,
+      "y": 9.78,
+      "w": 95.38,
+      "h": 6.87
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/classroom-rewards/classroom-index-4.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "learn.classroom#role",
+      "x": 2.31,
+      "y": 7.98,
+      "w": 95.38,
+      "h": 4.38
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/classroom-rewards/classroom-index-5.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "learn.classroom#guides",
+      "x": 2.31,
+      "y": 8,
+      "w": 95.38,
+      "h": 4.38
+     }
+    ]
+   }
+  ]
+ },
+ "classroom-lesson": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/classroom-rewards/classroom-lesson-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "learn.lesson#content",
+      "x": 7.44,
+      "y": 39.2,
+      "w": 85.13,
+      "h": 4.78
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/classroom-rewards/classroom-lesson-2.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "learn.lesson#read",
+      "x": 2.31,
+      "y": 69.52,
+      "w": 95.38,
+      "h": 18.01
+     },
+     {
+      "id": "learn.lesson#nav",
+      "x": 6.41,
+      "y": 79,
+      "w": 87.18,
+      "h": 6.4
+     }
+    ]
+   }
+  ]
+ },
+ "classroom-my": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/classroom-rewards/classroom-my-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "learn.my-courses#stats",
+      "x": 2.31,
+      "y": 36.73,
+      "w": 95.38,
+      "h": 25.73
+     },
+     {
+      "id": "learn.my-courses#progress",
+      "x": 2.31,
+      "y": 63.17,
+      "w": 95.38,
+      "h": 4.45
+     },
+     {
+      "id": "learn.my-courses#card",
+      "x": 2.31,
+      "y": 68.33,
+      "w": 95.38,
+      "h": 22.43
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/classroom-rewards/classroom-my-2.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "learn.my-courses#finished",
+      "x": 2.31,
+      "y": 9.81,
+      "w": 95.38,
+      "h": 4.45
+     },
+     {
+      "id": "learn.my-courses#certificates",
+      "x": 6.41,
+      "y": 72.21,
+      "w": 87.18,
+      "h": 6.49
+     }
+    ]
+   }
+  ]
+ },
+ "classroom-result": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/classroom-rewards/classroom-result-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "learn.quiz-result#summary",
+      "x": 2.31,
+      "y": 41.53,
+      "w": 95.38,
+      "h": 24.51
+     },
+     {
+      "id": "learn.quiz-result#certificate",
+      "x": 8.75,
+      "y": 57.51,
+      "w": 82.51,
+      "h": 6.4
+     },
+     {
+      "id": "learn.quiz-result#answers",
+      "x": 2.31,
+      "y": 66.75,
+      "w": 95.38,
+      "h": 6.49
+     }
+    ]
+   }
+  ]
+ },
+ "gifts-wardrobe": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/classroom-rewards/gifts-wardrobe-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "member.wardrobe#preview",
+      "x": 6.92,
+      "y": 34.36,
+      "w": 86.15,
+      "h": 23.26
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/classroom-rewards/gifts-wardrobe-2.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "member.wardrobe#item",
+      "x": 6.41,
+      "y": 9.78,
+      "w": 43.59,
+      "h": 31.84
+     },
+     {
+      "id": "member.wardrobe#toggle",
+      "x": 9.49,
+      "y": 33.57,
+      "w": 37.44,
+      "h": 6.4
+     },
+     {
+      "id": "member.wardrobe#ranks",
+      "x": 2.31,
+      "y": 44.47,
+      "w": 95.38,
+      "h": 44.31
+     }
+    ]
+   }
+  ]
+ },
+ "video-coins-exchange": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/classroom-rewards/video-coins-exchange-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "wallet.video-coins-exchange#balance",
+      "x": 6.92,
+      "y": 28.67,
+      "w": 86.15,
+      "h": 8.18
+     },
+     {
+      "id": "wallet.video-coins-exchange#packages",
+      "x": 2.31,
+      "y": 40.41,
+      "w": 95.38,
+      "h": 37.52
+     }
+    ]
+   }
+  ]
+ },
+ "video-coins-index": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/classroom-rewards/video-coins-index-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "wallet.video-coins#balance",
+      "x": 6.92,
+      "y": 22.78,
+      "w": 86.15,
+      "h": 8.18
+     },
+     {
+      "id": "wallet.video-coins#buttons",
+      "x": 6.92,
+      "y": 31.67,
+      "w": 86.15,
+      "h": 4.5
+     },
+     {
+      "id": "wallet.video-coins#stats",
+      "x": 2.31,
+      "y": 39.73,
+      "w": 95.38,
+      "h": 30.57
+     },
+     {
+      "id": "wallet.video-coins#recent",
+      "x": 2.31,
+      "y": 71.01,
+      "w": 95.38,
+      "h": 19.75
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/classroom-rewards/video-coins-index-2.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "wallet.video-coins#rates",
+      "x": 2.31,
+      "y": 50.01,
+      "w": 95.38,
+      "h": 37.52
+     }
+    ]
+   }
+  ]
+ },
+ "video-coins-transactions": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/classroom-rewards/video-coins-transactions-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "wallet.video-coins-history#filter",
+      "x": 2.31,
+      "y": 34.15,
+      "w": 95.38,
+      "h": 48.76
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/classroom-rewards/video-coins-transactions-2.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "wallet.video-coins-history#list",
+      "x": 2.31,
+      "y": 65.73,
+      "w": 95.38,
+      "h": 21.77
+     }
+    ]
+   }
+  ]
+ }
+}

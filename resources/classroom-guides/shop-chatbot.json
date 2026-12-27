@@ -1,0 +1,379 @@
+{
+ "slug": "shop-chatbot",
+ "role": "seller",
+ "category": "service",
+ "order": 2,
+ "web_only": true,
+ "title": "บอทตอบแชทของร้าน",
+ "summary": "สร้างบอท สอนให้ตอบ เชื่อมช่องทางแชท ทดสอบ เช่าบอท และปล่อยเช่า",
+ "captured_note": "ภาพทั้งหมดถ่ายจากหน้าจอจริงของระบบบนมือถือ ชื่อคน ร้าน ยอดเงิน และเลขบัญชีในภาพเป็นข้อมูลสมมติ",
+ "topics": [
+  {
+   "slug": "chatbot-index",
+   "group": "สร้างและสอนบอท",
+   "page": "chatbot.index",
+   "why": "ดูบอททุกตัวของร้าน และเข้าไปตั้งค่าได้",
+   "how": [
+    "ตรวจว่าแพ็กเกจแชทบอทยังไม่หมด",
+    "กดสร้างบอทใหม่",
+    "ดูป้ายใช้งานหรือปิด",
+    "กดจัดการเพื่อแก้ไข"
+   ],
+   "warn": "แพ็กเกจหมดอายุบอทจะหยุดตอบ แต่ข้อมูลบอทไม่ถูกลบ",
+   "tours": [
+    "marketing.bot-list"
+   ],
+   "shot": {
+    "account": "seller",
+    "url": "/chatbot"
+   }
+  },
+  {
+   "slug": "chatbot-create",
+   "group": "สร้างและสอนบอท",
+   "page": "chatbot.create",
+   "why": "สร้างผู้ช่วยตอบแชทที่รู้เรื่องร้านของคุณ",
+   "how": [
+    "ตั้งชื่อที่ลูกค้าเห็น",
+    "เลือกผู้ให้บริการและโมเดล",
+    "เขียนคำสั่งประจำตัวบอท บอกสินค้า เวลาเปิด และเรื่องที่ห้ามตอบ",
+    "กรอกค่า LINE ถ้าจะเชื่อม",
+    "กดบันทึก"
+   ],
+   "warn": "ค่าลับของ LINE คือกุญแจร้าน อย่าส่งให้ใคร และอย่าใส่ข้อมูลลูกค้าลงในคำสั่งบอท",
+   "tours": [
+    "marketing.bot-form"
+   ],
+   "shot": {
+    "account": "seller",
+    "url": "/chatbot/create"
+   }
+  },
+  {
+   "slug": "chatbot-show",
+   "group": "สร้างและสอนบอท",
+   "page": "chatbot.show",
+   "why": "ดูสรุปของบอทหนึ่งตัว และเป็นทางไปทุกส่วน",
+   "how": [
+    "ตรวจว่าบอทเปิดอยู่",
+    "อ่านคำสั่งประจำตัวว่ายังถูกต้อง",
+    "กดแก้ไขเมื่อข้อมูลร้านเปลี่ยน",
+    "เปิดหน้าเชื่อมต่อเพื่อดูสถานะ"
+   ],
+   "warn": "เปลี่ยนราคาหรือเวลาเปิดร้านแล้วต้องแก้คำสั่งบอทด้วย ไม่เช่นนั้นบอทจะตอบข้อมูลเก่า",
+   "tours": [
+    "marketing.bot-detail"
+   ],
+   "shot": {
+    "account": "seller",
+    "url": "/chatbot/{bot}"
+   }
+  },
+  {
+   "slug": "chatbot-edit",
+   "group": "สร้างและสอนบอท",
+   "page": "chatbot.edit",
+   "why": "ปรับคำตอบของบอทให้ดีขึ้นจากคำถามจริงของลูกค้า",
+   "how": [
+    "เพิ่มคำถามที่เจอบ่อยพร้อมคำตอบ",
+    "แก้เรื่องที่ตอบผิด",
+    "ตรวจค่า LINE",
+    "กดบันทึก",
+    "ทักทดสอบจากบัญชีอื่น"
+   ],
+   "warn": "บันทึกไม่ผ่านต้องกรอกค่าลับของ LINE ใหม่ก่อนกดอีกครั้ง",
+   "tours": [
+    "marketing.bot-form"
+   ],
+   "shot": {
+    "account": "seller",
+    "url": "/chatbot/{bot}/edit"
+   }
+  },
+  {
+   "slug": "chatbot-keywords",
+   "group": "สร้างและสอนบอท",
+   "page": "chatbot.keywords",
+   "why": "ดูรายการคำตอบสำเร็จรูปที่มีอยู่",
+   "how": [
+    "อ่านรายการและแบบการจับคู่",
+    "เรื่องที่ถามบ่อยให้เขียนไว้ในคำสั่งประจำตัวบอทแทน"
+   ],
+   "warn": "ส่วนนี้กำลังพัฒนา ตอนนี้ยังเพิ่มหรือแก้เองไม่ได้",
+   "tours": [
+    "marketing.bot-keywords"
+   ],
+   "shot": {
+    "account": "seller",
+    "url": "/chatbot/{bot}/keywords"
+   }
+  },
+  {
+   "slug": "chatbot-playground",
+   "group": "สร้างและสอนบอท",
+   "page": "chatbot.playground",
+   "why": "ลองหน้าตาห้องแชทและดูค่าที่บอทใช้",
+   "how": [
+    "พิมพ์ข้อความลองส่ง",
+    "ดูค่าของบอทด้านข้าง",
+    "ทดสอบคำตอบจริงด้วยการทัก LINE ของร้าน"
+   ],
+   "warn": "คำตอบในหน้านี้เป็นข้อความจำลอง อย่าใช้ตัดสินว่าบอทตอบดีหรือไม่",
+   "tours": [
+    "marketing.bot-playground"
+   ],
+   "shot": {
+    "account": "seller",
+    "url": "/chatbot/{bot}/playground"
+   }
+  },
+  {
+   "slug": "chatbot-integrations",
+   "group": "สร้างและสอนบอท",
+   "page": "chatbot.integrations",
+   "why": "ตรวจว่าบอทเชื่อมกับ LINE ของร้านแล้วหรือยัง",
+   "how": [
+    "ดูสถานะ LINE",
+    "กรอกค่าที่หน้าแก้ไขบอท",
+    "คัดลอก Webhook URL ไปวางใน LINE Developers",
+    "ทักทดสอบจากบัญชีอื่น"
+   ],
+   "warn": "ตอนนี้เชื่อมได้เฉพาะ LINE และบอทตอบเฉพาะข้อความตัวอักษรในแชทส่วนตัว",
+   "tours": [
+    "marketing.bot-integrations"
+   ],
+   "shot": {
+    "account": "seller",
+    "url": "/chatbot/{bot}/integrations"
+   }
+  },
+  {
+   "slug": "chatbot-auto-content",
+   "group": "สร้างและสอนบอท",
+   "page": "chatbot.auto-content",
+   "why": "รู้ว่าส่วนนี้ยังไม่พร้อม และใช้วิธีไหนแทนได้",
+   "how": [
+    "อ่านข้อความแจ้งในหน้า",
+    "ตั้งข้อความทักทายใน LINE Official Account Manager แทน"
+   ],
+   "warn": "ยังบันทึกไม่ได้ อย่าเพิ่งเสียเวลากรอก",
+   "tours": [
+    "marketing.bot-auto-content"
+   ],
+   "shot": {
+    "account": "seller",
+    "url": "/chatbot/{bot}/auto-content"
+   }
+  },
+  {
+   "slug": "chatbot-analytics",
+   "group": "สร้างและสอนบอท",
+   "page": "chatbot.analytics",
+   "why": "รู้ว่าบอทตอบไปเท่าไรและสำเร็จแค่ไหน",
+   "how": [
+    "ดูจำนวนบทสนทนา",
+    "ดูอัตราความสำเร็จ",
+    "ต่ำลงมากให้ตรวจคำสั่งและค่าเชื่อมต่อ"
+   ],
+   "warn": "ตัวเลขเป็นยอดรวมตั้งแต่สร้างบอท ตัวเลือกช่วงเวลายังไม่ทำงาน",
+   "tours": [
+    "marketing.bot-analytics"
+   ],
+   "shot": {
+    "account": "seller",
+    "url": "/chatbot/{bot}/analytics"
+   }
+  },
+  {
+   "slug": "chatbot-marketplace-index",
+   "group": "เช่าบอท",
+   "page": "chatbot.marketplace.index",
+   "why": "ดูตัวอย่างว่าร้านอื่นทำบอทแบบไหน",
+   "how": [
+    "ค้นหาบอทตามงาน",
+    "เปิดดูรายละเอียด",
+    "นำแนวคิดไปเขียนคำสั่งบอทของตัวเอง"
+   ],
+   "warn": "ตอนนี้ยังไม่เปิดให้เช่า ใครชวนเช่าแล้วให้โอนตรงให้ปฏิเสธ",
+   "tours": [
+    "marketing.bot-market"
+   ],
+   "shot": {
+    "account": "seller",
+    "url": "/chatbot/marketplace"
+   }
+  },
+  {
+   "slug": "marketplace-show",
+   "group": "เช่าบอท",
+   "page": "marketplace.show",
+   "why": "อ่านว่าบอทตัวหนึ่งทำอะไรได้และใครเป็นเจ้าของ",
+   "how": [
+    "อ่านคำอธิบายและความสามารถ",
+    "ดูราคาอ้างอิง",
+    "ติดต่อเจ้าของเมื่อมีคำถาม"
+   ],
+   "warn": "ปุ่มเช่ายังกดไม่ได้ อย่าโอนค่าเช่ากันเองนอกระบบ",
+   "tours": [
+    "marketing.bot-market-detail"
+   ],
+   "shot": {
+    "account": "seller",
+    "url": "/marketplace/{bot_market}"
+   }
+  },
+  {
+   "slug": "marketplace-rent-success",
+   "group": "เช่าบอท",
+   "page": "marketplace.rent-success",
+   "why": "ตรวจสรุปการเช่าที่เคยทำไว้",
+   "how": [
+    "ตรวจชื่อบอท ราคา และวันหมดอายุ",
+    "กดดูรายละเอียดการเช่า",
+    "ข้อมูลไม่ตรงให้แจ้งทีมงาน"
+   ],
+   "warn": "หน้านี้มีไว้ดูย้อนหลัง ตอนนี้ยังไม่เปิดให้เช่าใหม่",
+   "tours": [
+    "marketing.bot-rent-success"
+   ],
+   "shot": {
+    "account": "seller",
+    "url": "/marketplace/rent-success/{rental}"
+   }
+  },
+  {
+   "slug": "my-rentals-index",
+   "group": "เช่าบอท",
+   "page": "my-rentals.index",
+   "why": "ดูแลการเช่าเดิมว่าหมดเมื่อไร และหยุดได้",
+   "how": [
+    "เลือกสถานะ",
+    "ดูวันที่เหลือ",
+    "ปิดต่ออายุอัตโนมัติถ้าไม่ใช้ต่อ"
+   ],
+   "warn": "ยกเลิกแล้วใช้ไม่ได้ทันทีและไม่คืนเงินวันที่เหลือ รอให้หมดอายุจะคุ้มกว่า",
+   "tours": [
+    "marketing.bot-rentals"
+   ],
+   "shot": {
+    "account": "seller",
+    "url": "/my-rentals"
+   }
+  },
+  {
+   "slug": "my-rentals-show",
+   "group": "เช่าบอท",
+   "page": "my-rentals.show",
+   "why": "ดูเงินที่จ่ายและวันหมดอายุของการเช่าหนึ่งรายการ",
+   "how": [
+    "ตรวจประเภทและวันหมดอายุ",
+    "ดูประวัติธุรกรรม",
+    "ปิดต่ออายุหรือยกเลิกตามต้องการ"
+   ],
+   "warn": "อ่านคำเตือนให้จบก่อนยืนยันยกเลิก",
+   "tours": [
+    "marketing.bot-rental-detail"
+   ],
+   "shot": {
+    "account": "seller",
+    "url": "/my-rentals/{rental}"
+   }
+  },
+  {
+   "slug": "my-rentals-transactions",
+   "group": "เช่าบอท",
+   "page": "my-rentals.transactions",
+   "why": "ตรวจค่าเช่าบอทที่จ่ายและได้คืนทั้งหมด",
+   "how": [
+    "ดูสรุปเดือนนี้",
+    "กรองประเภทและวันที่",
+    "เทียบกับรายการในกระเป๋าเงิน"
+   ],
+   "warn": "ยอดไม่ตรงให้จดวันที่และจำนวนเงิน แล้วเปิดตั๋วช่วยเหลือ",
+   "tours": [
+    "marketing.bot-transactions"
+   ],
+   "shot": {
+    "account": "seller",
+    "url": "/my-rentals/transactions/all"
+   }
+  },
+  {
+   "slug": "owner-dashboard-index",
+   "group": "ปล่อยเช่าบอท",
+   "page": "owner-dashboard.index",
+   "why": "เจ้าของบอทเห็นรายได้และผู้เช่าเดิมในหน้าเดียว",
+   "how": [
+    "ดูตัวเลขเดือนนี้",
+    "ดูยอดก่อนและหลังหักค่าบริการ",
+    "ใช้เมนูด่วนไปหน้าที่ต้องการ"
+   ],
+   "warn": "ตอนนี้ยังไม่เปิดให้เช่าใหม่ ตัวเลขจึงอาจเป็น 0",
+   "tours": [
+    "marketing.bot-owner"
+   ],
+   "shot": {
+    "account": "seller",
+    "url": "/owner-dashboard"
+   }
+  },
+  {
+   "slug": "owner-dashboard-rentals",
+   "group": "ปล่อยเช่าบอท",
+   "page": "owner-dashboard.rentals",
+   "why": "ดูว่าใครเช่าบอทของคุณอยู่และเหลือกี่วัน",
+   "how": [
+    "กรองตามสถานะหรือบอท",
+    "อ่านวันที่เริ่มและวันที่เหลือ",
+    "ดูแลบอทให้ทำงานจนครบสัญญา"
+   ],
+   "warn": "ข้อมูลผู้เช่าเป็นความลับ ใช้เพื่อดูแลการเช่าเท่านั้น",
+   "tours": [
+    "marketing.bot-owner-rentals"
+   ],
+   "shot": {
+    "account": "seller",
+    "url": "/owner-dashboard/rentals"
+   }
+  },
+  {
+   "slug": "owner-dashboard-earnings",
+   "group": "ปล่อยเช่าบอท",
+   "page": "owner-dashboard.earnings",
+   "why": "ตรวจรายได้ค่าเช่าทีละรายการและขอถอน",
+   "how": [
+    "เลือกเดือน",
+    "ดูยอดสุทธิ",
+    "ยอดถึงเกณฑ์แล้วกดขอถอนเงิน",
+    "อ่านยอดในข้อความหลังส่ง"
+   ],
+   "warn": "ตรวจเลขบัญชีก่อนส่ง และยอดที่ส่งจริงอาจน้อยกว่าที่กรอก",
+   "tours": [
+    "marketing.bot-owner-earnings"
+   ],
+   "shot": {
+    "account": "seller",
+    "url": "/owner-dashboard/earnings"
+   }
+  },
+  {
+   "slug": "owner-dashboard-payouts",
+   "group": "ปล่อยเช่าบอท",
+   "page": "owner-dashboard.payouts",
+   "why": "ตามว่าคำขอถอนรายได้บอทถึงไหนแล้ว",
+   "how": [
+    "ดูยอดแยกสถานะ",
+    "ดูเลขอ้างอิงเพื่อจับคู่คำขอ",
+    "เกินกำหนดให้เปิดตั๋วช่วยเหลือ"
+   ],
+   "warn": "แถวหลายแถวที่เลขอ้างอิงเดียวกันคือคำขอครั้งเดียว",
+   "tours": [
+    "marketing.bot-owner-payouts"
+   ],
+   "shot": {
+    "account": "seller",
+    "url": "/owner-dashboard/payouts"
+   }
+  }
+ ]
+}

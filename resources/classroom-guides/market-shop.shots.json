@@ -1,0 +1,785 @@
+{
+ "landing-seller": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/market-shop/landing-seller-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "market-shop.landing#cta",
+      "x": 7.44,
+      "y": 35.36,
+      "w": 85.13,
+      "h": 16.11
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/market-shop/landing-seller-2.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "market-shop.landing#features",
+      "x": 2.82,
+      "y": 9.89,
+      "w": 94.36,
+      "h": 80.87
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/market-shop/landing-seller-3.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "market-shop.landing#steps",
+      "x": 7.69,
+      "y": 9.82,
+      "w": 84.62,
+      "h": 41.42
+     },
+     {
+      "id": "market-shop.landing#fee",
+      "x": 2.82,
+      "y": 56.57,
+      "w": 94.36,
+      "h": 34.19
+     }
+    ]
+   }
+  ]
+ },
+ "listing-create": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/market-shop/listing-create-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "market-shop.listing-create#title",
+      "x": 6.41,
+      "y": 71.65,
+      "w": 87.18,
+      "h": 9.98
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/market-shop/listing-create-2.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "market-shop.listing-create#desc",
+      "x": 6.41,
+      "y": 10.31,
+      "w": 87.18,
+      "h": 15.67
+     },
+     {
+      "id": "market-shop.listing-create#category",
+      "x": 6.41,
+      "y": 26.69,
+      "w": 87.18,
+      "h": 9.98
+     },
+     {
+      "id": "market-shop.listing-create#price",
+      "x": 6.41,
+      "y": 64.28,
+      "w": 87.18,
+      "h": 12.83
+     },
+     {
+      "id": "market-shop.listing-create#save",
+      "x": 2.31,
+      "y": 81.87,
+      "w": 95.38,
+      "h": 8.77
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/market-shop/listing-create-3.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "market-shop.listing-create#unit",
+      "x": 6.41,
+      "y": 9.83,
+      "w": 87.18,
+      "h": 9.98
+     },
+     {
+      "id": "market-shop.listing-create#stock",
+      "x": 6.41,
+      "y": 20.53,
+      "w": 87.18,
+      "h": 18.48
+     },
+     {
+      "id": "market-shop.listing-create#images",
+      "x": 2.31,
+      "y": 55.39,
+      "w": 95.38,
+      "h": 35.37
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/market-shop/listing-create-4.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "market-shop.listing-create#options",
+      "x": 6.41,
+      "y": 61.21,
+      "w": 87.18,
+      "h": 10.66
+     }
+    ]
+   }
+  ]
+ },
+ "listing-edit": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/market-shop/listing-edit-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "market-shop.listing-edit#title",
+      "x": 6.41,
+      "y": 56.75,
+      "w": 87.18,
+      "h": 9.98
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/market-shop/listing-edit-2.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "market-shop.listing-edit#price",
+      "x": 6.41,
+      "y": 49.38,
+      "w": 87.18,
+      "h": 12.83
+     },
+     {
+      "id": "market-shop.listing-edit#save",
+      "x": 2.31,
+      "y": 81.87,
+      "w": 95.38,
+      "h": 8.77
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/market-shop/listing-edit-3.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "market-shop.listing-edit#calc",
+      "x": 6.41,
+      "y": 9.77,
+      "w": 87.18,
+      "h": 45.06
+     },
+     {
+      "id": "market-shop.listing-edit#stock",
+      "x": 6.41,
+      "y": 55.55,
+      "w": 87.18,
+      "h": 18.48
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/market-shop/listing-edit-4.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "market-shop.listing-edit#available",
+      "x": 6.41,
+      "y": 9.85,
+      "w": 87.18,
+      "h": 4.74
+     },
+     {
+      "id": "market-shop.listing-edit#images",
+      "x": 2.31,
+      "y": 30.96,
+      "w": 95.38,
+      "h": 59.79
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/market-shop/listing-edit-5.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "market-shop.listing-edit#options",
+      "x": 6.41,
+      "y": 61.31,
+      "w": 87.18,
+      "h": 10.66
+     }
+    ]
+   }
+  ]
+ },
+ "register-seller": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/market-shop/register-seller-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "market-shop.register#offer",
+      "x": 6.92,
+      "y": 32.23,
+      "w": 86.15,
+      "h": 4.5
+     },
+     {
+      "id": "market-shop.register#name",
+      "x": 6.41,
+      "y": 49.38,
+      "w": 87.18,
+      "h": 9.98
+     },
+     {
+      "id": "market-shop.register#desc",
+      "x": 6.41,
+      "y": 60.07,
+      "w": 87.18,
+      "h": 15.67
+     },
+     {
+      "id": "market-shop.register#phone",
+      "x": 6.41,
+      "y": 76.45,
+      "w": 87.18,
+      "h": 12.83
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/market-shop/register-seller-2.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "market-shop.register#address",
+      "x": 6.41,
+      "y": 9.86,
+      "w": 87.18,
+      "h": 15.67
+     },
+     {
+      "id": "market-shop.register#area",
+      "x": 6.41,
+      "y": 26.24,
+      "w": 87.18,
+      "h": 30.42
+     },
+     {
+      "id": "market-shop.register#pin",
+      "x": 6.41,
+      "y": 57.38,
+      "w": 87.18,
+      "h": 33.38
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/market-shop/register-seller-3.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "market-shop.register#agree",
+      "x": 6.41,
+      "y": 55.12,
+      "w": 87.18,
+      "h": 17.01
+     },
+     {
+      "id": "market-shop.register#submit",
+      "x": 6.41,
+      "y": 72.85,
+      "w": 87.18,
+      "h": 6.4
+     }
+    ]
+   }
+  ]
+ },
+ "seller-dashboard": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/market-shop/seller-dashboard-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "market-shop.dashboard#nav",
+      "x": 2.31,
+      "y": 43.1,
+      "w": 95.38,
+      "h": 6.4
+     },
+     {
+      "id": "market-shop.dashboard#presence",
+      "x": 6.41,
+      "y": 68.69,
+      "w": 87.18,
+      "h": 12.74
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/market-shop/seller-dashboard-2.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "market-shop.dashboard#open",
+      "x": 6.41,
+      "y": 9.86,
+      "w": 87.18,
+      "h": 50.71
+     },
+     {
+      "id": "market-shop.dashboard#kpis",
+      "x": 2.31,
+      "y": 63.42,
+      "w": 95.38,
+      "h": 26.72
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/market-shop/seller-dashboard-3.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "market-shop.dashboard#orders",
+      "x": 2.31,
+      "y": 9.86,
+      "w": 95.38,
+      "h": 46.53
+     },
+     {
+      "id": "market-shop.dashboard#gp",
+      "x": 2.31,
+      "y": 57.11,
+      "w": 95.38,
+      "h": 28.58
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/market-shop/seller-dashboard-4.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "market-shop.dashboard#menu",
+      "x": 6.41,
+      "y": 9.8,
+      "w": 87.18,
+      "h": 6.49
+     },
+     {
+      "id": "market-shop.dashboard#morning",
+      "x": 2.31,
+      "y": 67.48,
+      "w": 95.38,
+      "h": 22.84
+     }
+    ]
+   }
+  ]
+ },
+ "seller-earnings": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/market-shop/seller-earnings-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "market-shop.earnings#wallet",
+      "x": 6.92,
+      "y": 27.9,
+      "w": 86.15,
+      "h": 6.4
+     },
+     {
+      "id": "market-shop.earnings#kpis",
+      "x": 2.31,
+      "y": 44.96,
+      "w": 95.38,
+      "h": 26.72
+     },
+     {
+      "id": "market-shop.earnings#chart",
+      "x": 2.31,
+      "y": 72.39,
+      "w": 95.38,
+      "h": 18.36
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/market-shop/seller-earnings-2.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "market-shop.earnings#pending",
+      "x": 2.31,
+      "y": 9.8,
+      "w": 95.38,
+      "h": 31.66
+     },
+     {
+      "id": "market-shop.earnings#orders",
+      "x": 2.31,
+      "y": 42.18,
+      "w": 95.38,
+      "h": 20.2
+     },
+     {
+      "id": "market-shop.earnings#payouts",
+      "x": 2.31,
+      "y": 63.09,
+      "w": 95.38,
+      "h": 27.67
+     }
+    ]
+   }
+  ]
+ },
+ "seller-listings": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/market-shop/seller-listings-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "market-shop.listings#add",
+      "x": 6.92,
+      "y": 27.9,
+      "w": 86.15,
+      "h": 6.4
+     },
+     {
+      "id": "market-shop.listings#filters",
+      "x": 2.31,
+      "y": 44.96,
+      "w": 95.38,
+      "h": 6.4
+     },
+     {
+      "id": "market-shop.listings#card",
+      "x": 5.9,
+      "y": 53.73,
+      "w": 88.21,
+      "h": 11.11
+     },
+     {
+      "id": "market-shop.listings#actions",
+      "x": 5.9,
+      "y": 68.64,
+      "w": 88.21,
+      "h": 5.69
+     }
+    ]
+   }
+  ]
+ },
+ "seller-order-cases": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/market-shop/seller-order-cases-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "shop.order-cases#summary",
+      "x": 2.31,
+      "y": 35.04,
+      "w": 95.38,
+      "h": 14.34
+     },
+     {
+      "id": "shop.order-cases#filters",
+      "x": 2.31,
+      "y": 50.09,
+      "w": 95.38,
+      "h": 6.4
+     },
+     {
+      "id": "shop.order-cases#detail",
+      "x": 5.9,
+      "y": 69.16,
+      "w": 88.21,
+      "h": 16.56
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/market-shop/seller-order-cases-2.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "shop.order-cases#form",
+      "x": 5.9,
+      "y": 48.66,
+      "w": 88.21,
+      "h": 37.2
+     }
+    ]
+   }
+  ]
+ },
+ "seller-orders": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/market-shop/seller-orders-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "market-shop.orders#filters",
+      "x": 2.31,
+      "y": 38.86,
+      "w": 95.38,
+      "h": 6.4
+     },
+     {
+      "id": "market-shop.orders#card",
+      "x": 5.9,
+      "y": 47.63,
+      "w": 88.21,
+      "h": 10.07
+     },
+     {
+      "id": "market-shop.orders#items",
+      "x": 5.9,
+      "y": 61.97,
+      "w": 88.21,
+      "h": 7.35
+     },
+     {
+      "id": "market-shop.orders#actions",
+      "x": 5.9,
+      "y": 69.55,
+      "w": 88.21,
+      "h": 9.66
+     }
+    ]
+   }
+  ]
+ },
+ "seller-orders-show": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/market-shop/seller-orders-show-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "market-shop.order-detail#actions",
+      "x": 6.41,
+      "y": 9.8,
+      "w": 87.18,
+      "h": 53.09
+     },
+     {
+      "id": "market-shop.order-detail#timeline",
+      "x": 6.41,
+      "y": 68.28,
+      "w": 87.18,
+      "h": 22.47
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/market-shop/seller-orders-show-2.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "market-shop.order-detail#items",
+      "x": 2.31,
+      "y": 9.87,
+      "w": 95.38,
+      "h": 21.89
+     },
+     {
+      "id": "market-shop.order-detail#money",
+      "x": 2.31,
+      "y": 32.47,
+      "w": 95.38,
+      "h": 37.71
+     },
+     {
+      "id": "market-shop.order-detail#buyer",
+      "x": 2.31,
+      "y": 70.89,
+      "w": 95.38,
+      "h": 19.87
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/market-shop/seller-orders-show-3.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "market-shop.order-detail#rider",
+      "x": 2.31,
+      "y": 49.83,
+      "w": 95.38,
+      "h": 14.97
+     }
+    ]
+   }
+  ]
+ },
+ "seller-profile": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/market-shop/seller-profile-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "market-shop.profile#status",
+      "x": 6.92,
+      "y": 25.09,
+      "w": 86.15,
+      "h": 4.5
+     },
+     {
+      "id": "market-shop.profile#mode",
+      "x": 6.41,
+      "y": 55.75,
+      "w": 87.18,
+      "h": 19.67
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/market-shop/seller-profile-2.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "market-shop.profile#image",
+      "x": 2.31,
+      "y": 9.77,
+      "w": 95.38,
+      "h": 24.26
+     },
+     {
+      "id": "market-shop.profile#hours",
+      "x": 2.31,
+      "y": 34.75,
+      "w": 95.38,
+      "h": 26.16
+     },
+     {
+      "id": "market-shop.profile#name",
+      "x": 6.41,
+      "y": 70.7,
+      "w": 87.18,
+      "h": 9.98
+     },
+     {
+      "id": "market-shop.profile#save",
+      "x": 2.31,
+      "y": 81.87,
+      "w": 95.38,
+      "h": 8.77
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/market-shop/seller-profile-3.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "market-shop.profile#address",
+      "x": 6.41,
+      "y": 9.86,
+      "w": 87.18,
+      "h": 15.67
+     },
+     {
+      "id": "market-shop.profile#pin",
+      "x": 6.41,
+      "y": 57.38,
+      "w": 87.18,
+      "h": 33.38
+     }
+    ]
+   }
+  ]
+ },
+ "seller-riders": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/market-shop/seller-riders-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "market-shop.riders#head",
+      "x": 2.31,
+      "y": 8.18,
+      "w": 95.38,
+      "h": 10.19
+     },
+     {
+      "id": "market-shop.riders#favorites",
+      "x": 2.31,
+      "y": 19.55,
+      "w": 95.38,
+      "h": 35.71
+     },
+     {
+      "id": "market-shop.riders#banned",
+      "x": 2.31,
+      "y": 56.45,
+      "w": 95.38,
+      "h": 24.41
+     }
+    ]
+   }
+  ]
+ }
+}
