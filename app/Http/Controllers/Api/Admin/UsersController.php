@@ -7,6 +7,7 @@ use App\Http\Resources\Admin\AdminUserListResource;
 use App\Models\FortuneReading;
 use App\Models\User;
 use App\Services\AdminApp\MemberProfilePresenter;
+use App\Support\Wallet\AdminWalletAccess;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -26,7 +27,7 @@ class UsersController extends Controller
      */
     public function index(Request $request): JsonResponse
     {
-        $query = User::query()->with(['wallet', 'currentRank']);
+        $query = User::query()->with($this->visibleRelations($request));
 
         if ($request->filled('search')) {
             $s = $request->input('search');
@@ -72,7 +73,7 @@ class UsersController extends Controller
      */
     public function show(User $user, Request $request, MemberProfilePresenter $presenter): JsonResponse
     {
-        $user->load(['wallet', 'currentRank']);
+        $user->load($this->visibleRelations($request));
 
         return response()->json([
             'success' => true,
@@ -252,5 +253,15 @@ class UsersController extends Controller
         }
 
         return mb_strtoupper(mb_substr($name, 0, 2));
+    }
+
+    /**
+     * ยอดเงินและเลขกระเป๋าไปถึงเฉพาะแอดมินที่เปิดกระเป๋าสมาชิกได้ (กติกาเดียวกับ finance/wallets)
+     *
+     * @return array<int, string>
+     */
+    private function visibleRelations(Request $request): array
+    {
+        return AdminWalletAccess::allows($request->user()) ? ['wallet', 'currentRank'] : ['currentRank'];
     }
 }

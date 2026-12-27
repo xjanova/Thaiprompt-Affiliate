@@ -34,7 +34,7 @@ class MemberAccessController extends Controller
     ) {}
 
     /**
-     * GET users/directory?view=&type=&role=&search=&sort=newest|oldest|name&page=&per_page=
+     * GET users/directory?view=&type=&role=&rank_id=&search=&sort=newest|oldest|name&page=&per_page=
      */
     public function index(Request $request): JsonResponse
     {
@@ -42,6 +42,7 @@ class MemberAccessController extends Controller
             'view' => 'nullable|in:'.implode(',', array_keys(MemberDirectory::VIEWS)),
             'type' => 'nullable|in:'.implode(',', array_keys(MemberDirectory::TYPES)),
             'role' => 'nullable|string|max:50',
+            'rank_id' => 'nullable|integer|min:1',
             'search' => 'nullable|string|max:100',
             'sort' => 'nullable|in:'.implode(',', array_keys(self::SORTS)),
         ] + $this->pagingRules());
@@ -55,6 +56,9 @@ class MemberAccessController extends Controller
         }
         if (filled($data['role'] ?? null)) {
             $query->where('users.role', $data['role']);
+        }
+        if (filled($data['rank_id'] ?? null)) {
+            $query->where('users.current_rank_id', (int) $data['rank_id']);
         }
         match ($data['sort'] ?? 'newest') {
             'oldest' => $query->oldest()->orderBy('id'),
@@ -170,6 +174,8 @@ class MemberAccessController extends Controller
                 'opens_back_office' => $role->opensBackOffice(),
                 'gives' => $this->enforcedOf($role),
             ])->all(),
+            // บทบาทที่ใช้เข้าระบบกับบทบาทที่ใช้คิดสิทธิ์ไม่ตรงกัน → ส่งบทบาทเดิมซ้ำเพื่อผูกให้ตรง
+            'needs_relink' => $current !== null && $user->role_id !== null && (int) $user->role_id !== (int) $current->id,
             'follows_role' => $this->access->followsRole($user, $current),
             'permissions' => array_map(fn (array $p) => $p + ['direct' => in_array($p['name'], $direct, true)], $this->catalog()),
             'fingerprint' => $this->access->fingerprint($user),

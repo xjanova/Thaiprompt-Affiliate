@@ -73,12 +73,15 @@ class AdminAppMemberAccessTest extends TestCase
         $data = $this->getJson('/api/admin/users/'.$member->id)->assertOk()->json('data');
         $this->assertSame(['กานดา', 'user'], [$data['name'], $data['role']]);
         $this->assertNull($data['wallets']);
+        $this->assertArrayNotHasKey('wallet', $data);
+        $this->assertArrayNotHasKey('wallet', $this->getJson('/api/admin/users?search='.urlencode('กานดา'))->assertOk()->json('data.data.0'));
         $this->assertNull($data['staff']);
         $this->assertSame(['open_wallet' => false, 'change_access' => false], $data['can']);
 
         $staff = $this->makeAdmin(['permissions' => ['view_all_wallets']]);
         $this->actAs($staff);
         $this->getJson('/api/admin/users/'.$member->id)->assertOk()
+            ->assertJsonPath('data.wallet.balance', 10)
             ->assertJsonPath('data.wallets.total', 100)
             ->assertJsonPath('data.wallets.items.1.type', 'shop');
         $granted = collect($this->getJson('/api/admin/users/'.$staff->id)->assertOk()->json('data.staff.permissions'))->where('has', true)->pluck('name')->all();
@@ -116,6 +119,12 @@ class AdminAppMemberAccessTest extends TestCase
         $old = $this->makeAdmin();
         $change($old, 'admin', $this->access($old)['fingerprint'])->assertStatus(409);
         $this->assertNull($old->fresh()->role_id);
+
+        // บทบาทสองช่องไม่ตรงกัน: ส่งบทบาทเดิมซ้ำ = ผูกให้ตรง
+        $mixed = $this->makeAdmin(['role_id' => $this->role('user')->id]);
+        $data = $this->access($mixed);
+        $this->assertTrue($data['needs_relink']);
+        $change($mixed, 'admin', $data['fingerprint'])->assertOk()->assertJsonPath('data.needs_relink', false);
 
         // หน้าจอเก่า (ข้อมูลเปลี่ยนไปแล้ว) บันทึกทับไม่ได้
         $change($member, 'seller', $access['fingerprint'])->assertStatus(409)->assertJsonPath('error_code', 'STALE');

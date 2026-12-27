@@ -1715,7 +1715,8 @@ body `{"delay_seconds": 0–15}` → ส่งเสียงเตือนท�
 
 ### 14.2 สมาชิก — `users/*`
 
-- `GET users/directory?view=all|self|bot|staff|suspended|review&type=&role=&search=&sort=newest|oldest|name` — แถว = AdminUserListResource เดิม + `member_number` `role_label` `is_bot` `types[]` (`key`,`label`,`name`,`note`) `issues[]` (`title`,`fix`) · หน้า 1 เพิ่ม `views[]` `types[]` `sorts[]`
+- `GET users/directory?view=all|self|bot|staff|suspended|review&type=&role=&rank_id=&search=&sort=newest|oldest|name` — แถว = AdminUserListResource เดิม + `member_number` `role_label` `is_bot` `types[]` (`key`,`label`,`name`,`note`) `issues[]` (`title`,`fix`) · หน้า 1 เพิ่ม `views[]` `types[]` `sorts[]`
+- **(เปลี่ยน)** `GET users` และ `GET users/{id}` ส่งก้อน `wallet` เฉพาะแอดมินที่เปิดกระเป๋าได้ (ข้อ 14.1)
 - `GET users/{id}` ฟิลด์เดิมครบ + ข้างบน + `kyc` `email_deliverable` `line_connected` `blocked_reason` `blocked_by_name` `network` `staff.permissions[]` (null = ไม่ใช่ทีมงาน) `wallets` (null = ผู้เปิดไม่มีสิทธิ์ดูกระเป๋า) `can{open_wallet, change_access}`
 
 ### 14.3 บทบาทและสิทธิ์ — แก้ได้เฉพาะ Super Admin
@@ -1724,7 +1725,7 @@ body `{"delay_seconds": 0–15}` → ส่งเสียงเตือนท�
 |---|---|
 | `GET roles` | แอดมินทุกคนดูได้ · `roles[]` (`access`, `users`, `gives[]`, `editable`, `is_legacy`, `fingerprint`), `permissions[]`, `types[]`, `super_admins`, `can_edit` |
 | `PUT roles/{id}/permissions` `{permissions[], fingerprint}` | มีผลกับทีมงานทุกคนที่ใช้สิทธิ์ตามบทบาทนั้น |
-| `GET users/{id}/access` | `roles[]` ที่เลือกได้, `follows_role`, `permissions[].direct`, `locked_reason`, `fingerprint` |
+| `GET users/{id}/access` | `roles[]` ที่เลือกได้, `needs_relink`, `follows_role`, `permissions[].direct`, `locked_reason`, `fingerprint` |
 | `PUT users/{id}/access/role` `{role, fingerprint}` | ผูก `role_id` ให้ตรงเสมอ → ได้สิทธิ์ของบทบาทนั้นด้วย (`roles[].gives`) |
 | `PUT users/{id}/access/permissions` `{permissions[], use_role_permissions, fingerprint}` | ส่งเฉพาะสิทธิ์ที่มีผลจริง 8 ข้อ · สิทธิ์อื่นที่ถืออยู่คงไว้ตามเดิม |
 
