@@ -2,6 +2,7 @@
 
 namespace App\Services\Classroom;
 
+use App\Models\ClassroomAttempt;
 use App\Models\ClassroomCertification;
 use App\Models\ClassroomCourse;
 use App\Models\FreshMarketSeller;
@@ -37,11 +38,64 @@ class TrainingGate
 
         $userId = (int) $record->getAttribute('user_id');
 
-        if ($userId > 0 && ClassroomCertification::query()->where('user_id', $userId)->where('role', $role)->exists()) {
+        if ($userId > 0 && $this->hasCertificate($userId, $role)) {
             return false;
         }
 
         return $this->passableCourse($role) !== null;
+    }
+
+    /**
+     * กฎที่บังคับใช้อยู่ตอนนี้ของบทบาทนี้ สำหรับอธิบายให้คนที่ยังไม่สมัครฟัง (ไม่ผูกกับผู้ใช้คนไหน)
+     *
+     * @return array{course_id: int, title: string, lessons: int, questions: int, pass: int, minutes: int, cooldown: int}|null null = ไม่บังคับ
+     */
+    public function rule(string $role): ?array
+    {
+        $course = config('classroom.gate.enabled') ? $this->passableCourse($role) : null;
+        if ($course === null) {
+            return null;
+        }
+
+        // คลังข้อสอบมีน้อยกว่าที่ตั้งไว้ = เกณฑ์ผ่านลดตามสัดส่วน (ตัวเดียวกับตอนสอบจริง)
+        $questions = min(max(1, (int) $course->question_count), $course->examQuestions()->where('is_active', true)->count());
+
+        return [
+            'course_id' => (int) $course->id,
+            'title' => (string) $course->title,
+            'lessons' => $course->activeLessons()->count(),
+            'questions' => $questions,
+            'pass' => ClassroomQuizService::requiredScore($course, $questions),
+            'minutes' => ClassroomAttempt::TTL_MINUTES,
+            'cooldown' => max(0, (int) $course->retry_cooldown_seconds),
+        ];
+    }
+
+    /**
+     * ถ้าคนนี้จะเริ่มบทบาทนี้ ต้องสอบไหม (ยังไม่ล็อกอิน / ยังไม่สมัคร = ต้องสอบ · สอบผ่านแล้วหรือได้รับยกเว้น = ไม่ต้อง)
+     */
+    public function appliesTo(?User $user, string $role): bool
+    {
+        if ($user === null) {
+            return config('classroom.gate.enabled') && $this->passableCourse($role) !== null;
+        }
+        if ($this->certified($user, $role)) {
+            return false;
+        }
+
+        $records = $role === ClassroomCourse::ROLE_RIDER
+            ? Rider::query()->where('user_id', $user->id)->get()
+            : VendorStore::query()->where('user_id', $user->id)->get()
+                ->concat(FreshMarketSeller::query()->where('user_id', $user->id)->get());
+
+        return $records->isEmpty()
+            ? $this->appliesTo(null, $role)
+            : $records->contains(fn (Model $record) => $this->blocks($record, $role));
+    }
+
+    public function certified(User $user, string $role): bool
+    {
+        return $this->hasCertificate((int) $user->id, $role);
     }
 
     /**
@@ -96,6 +150,11 @@ class TrainingGate
         }
 
         return $roles;
+    }
+
+    private function hasCertificate(int $userId, string $role): bool
+    {
+        return ClassroomCertification::query()->where('user_id', $userId)->where('role', $role)->exists();
     }
 
     private function isRequired(Model $record): bool

@@ -69,7 +69,10 @@ class EveClassroomGuide
     /** เนื้อหาบทเรียนที่ส่งให้โมเดลต่อหนึ่งคำถาม */
     public const MAX_CHARS = 1100;
 
-    public function __construct(private readonly ClassroomLiveText $live) {}
+    public function __construct(
+        private readonly ClassroomLiveText $live,
+        private readonly EveTrainingRule $training,
+    ) {}
 
     public function wantsToLearn(string $message): bool
     {
@@ -90,6 +93,15 @@ class EveClassroomGuide
         }
 
         try {
+            // 🎓 คอร์สบังคับก่อนเปิดร้าน/รับงาน มาก่อนหลักสูตรทั่วไป ไม่งั้นคนใหม่ไปเรียนผิดคอร์ส
+            $askedExam = in_array('training', $topics, true);
+            if ($askedExam || preg_match(self::START_INTENT, $message) === 1) {
+                $required = $this->requiredCourse($actor, $message, $topics, $askedExam);
+                if ($required !== null || $askedExam) {
+                    return $required;   // ถามเรื่องสอบแต่ไม่รู้ว่าบทบาทไหน → ไม่เดาบทเรียนอื่น (มีปุ่มห้องเรียนจากเมนูอยู่แล้ว)
+                }
+            }
+
             $course = $this->topicCourse($topics);
             if ($course !== null && preg_match(self::START_INTENT, $message) === 1) {
                 return $course;
@@ -233,6 +245,36 @@ class EveClassroomGuide
         }
 
         return $scores;
+    }
+
+    /**
+     * คอร์สที่คนใหม่ของบทบาทที่ถามถึงต้องสอบผ่าน — ถามรวมทั้งสองบทบาท ไม่บังคับ หรือสอบผ่านแล้ว = null
+     *
+     * @param  array<int, string>  $topics
+     * @return array{title: string, course: string, url: string, excerpt: string}|null
+     */
+    private function requiredCourse(EveActor $actor, string $message, array $topics, bool $askedExam): ?array
+    {
+        if (! $askedExam && ! in_array('shop', $topics, true) && ! in_array('rider', $topics, true)) {
+            return null;
+        }
+
+        $user = $actor->isGuest() ? null : $actor->user;
+        $courses = array_values(array_filter(array_map(
+            fn (string $role) => $this->training->courseFor($user, $role),
+            $this->training->rolesIn($message, $topics)
+        )));
+        if (count($courses) !== 1) {
+            return null;
+        }
+        $title = $this->safeText($courses[0]['title'], 120);
+
+        return [
+            'title' => $title,
+            'course' => $title,
+            'url' => $courses[0]['url'],
+            'excerpt' => 'คอร์สบังคับ ต้องเรียนครบและสอบผ่านคอร์สนี้ก่อน จึงจะ'.$courses[0]['goal'].'ได้',
+        ];
     }
 
     /** บทที่เปิดให้เรียนและมีเนื้อหาให้อ่าน (แบบฝึกหัดไม่นับ) */

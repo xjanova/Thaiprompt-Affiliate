@@ -2,12 +2,14 @@
 
 namespace App\Services\Eve;
 
+use App\Models\ClassroomCourse;
 use App\Models\FreshMarketOrder;
 use App\Models\FreshMarketSeller;
 use App\Models\KycVerification;
 use App\Models\Rider;
 use App\Models\User;
 use App\Models\WithdrawalRequest;
+use App\Services\Classroom\TrainingGate;
 use App\Services\DebtCollectionService;
 use App\Services\Ekyc\EkycService;
 use App\Services\Eve\Concerns\FormatsForPrompt;
@@ -44,6 +46,8 @@ class EveRoleBrain
         private readonly SellerApplicationService $applications,
         private readonly SellerPanelGate $gate,
         private readonly PricingEngine $pricing,
+        private readonly TrainingGate $trainingGate,
+        private readonly EveTrainingRule $training,
     ) {}
 
     // =====================================================================
@@ -217,13 +221,16 @@ class EveRoleBrain
         $lines = [sprintf('ไรเดอร์: สถานะ %s · ยานพาหนะ %s', $this->riderStatus($rider), $vehicle)];
 
         if (in_array($rider->status, ['pending', 'rejected', 'inactive'], true)) {
-            return array_merge($lines, $this->riderApplicationLines($rider));
+            return array_merge($lines, $this->riderApplicationLines($rider, $user));
         }
 
         $block = $rider->onlineBlockReason();
         $lines[] = $block
             ? 'ตอนนี้ยังเปิดรับงานไม่ได้: '.$this->safeText($block['message'], 200)
             : 'บัญชีพร้อมเปิดรับงาน (กดเปิดรับงานและรับงานในแอปเท่านั้น หน้าเว็บใช้ดูข้อมูล)';
+        if ($this->trainingGate->blocks($rider, ClassroomCourse::ROLE_RIDER)) {
+            $lines = [...$lines, ...$this->training->progressLines($user, ClassroomCourse::ROLE_RIDER)];
+        }
 
         $job = $rider->activeJob();
         $lines[] = $job ? 'กำลังมีงานค้างอยู่ 1 งาน → ดูได้ที่หน้างานไรเดอร์' : 'ตอนนี้ไม่มีงานค้าง';
@@ -260,7 +267,7 @@ class EveRoleBrain
      *
      * @return array<int,string>
      */
-    private function riderApplicationLines(Rider $rider): array
+    private function riderApplicationLines(Rider $rider, User $user): array
     {
         $lines = [];
         if ($rider->status === 'rejected') {
@@ -280,8 +287,13 @@ class EveRoleBrain
         if (isset($blockers['PDPA_REQUIRED'])) {
             $lines[] = 'ยังไม่ได้ยินยอมให้ใช้ข้อมูลส่วนบุคคล (PDPA) → ส่งใบสมัครอีกครั้งแล้วติ๊กยินยอม';
         }
+        // 🎓 เรียนและสอบระหว่างรอทีมงานได้เลย (ไม่ขวางการอนุมัติ แต่ขวางการเปิดรับงาน)
+        $exam = $rider->status === 'pending' && $this->trainingGate->blocks($rider, ClassroomCourse::ROLE_RIDER);
         if ($rider->status === 'pending' && $missing === [] && $blockers === []) {
-            $lines[] = 'ส่งครบทุกอย่างแล้ว รอทีมงานตรวจอย่างเดียว';
+            $lines[] = $exam ? 'ใบสมัครส่งครบแล้ว รอทีมงานตรวจ ระหว่างนี้เรียนและสอบได้เลย' : 'ส่งครบทุกอย่างแล้ว รอทีมงานตรวจอย่างเดียว';
+        }
+        if ($exam) {
+            $lines = [...$lines, ...$this->training->progressLines($user, ClassroomCourse::ROLE_RIDER)];
         }
 
         return $lines;
@@ -292,13 +304,23 @@ class EveRoleBrain
     // =====================================================================
 
     /**
+     * 🎓 ผลสอบคอร์สบังคับของเจ้าตัว
+     *
+     * @return array<int,string>
+     */
+    public function trainingLines(User $user): array
+    {
+        return $this->training->statusLines($user);
+    }
+
+    /**
      * สถานะการเปิดร้าน (ร้าน e-commerce + ร้านตลาดไทยพร้อม) และค่า GP ที่ใช้อยู่จริง
      *
      * @return array<int,string>
      */
     public function shopLines(User $user): array
     {
-        $lines = array_merge($this->onlineShopLines($user), $this->freshShopLines($user));
+        $lines = array_values(array_unique(array_merge($this->onlineShopLines($user), $this->freshShopLines($user))));
 
         return $lines ?: ['ร้านค้า: ลูกค้ายังไม่มีร้าน → เปิดได้ 2 แบบ คือร้าน e-commerce (หน้าสมัครเปิดร้าน) และร้านตลาดไทยพร้อม (หน้าสมัครผู้ขายตลาดไทยพร้อม)'];
     }
@@ -330,6 +352,12 @@ class EveRoleBrain
         }
 
         $reason = $this->safeText($store?->suspension_reason, 200);
+        if ($state === 'pending' && $this->trainingGate->blocks($store, ClassroomCourse::ROLE_SELLER)) {
+            return [
+                'ร้าน e-commerce'.$name.': ส่งคำขอเปิดร้านแล้ว แต่ยังอนุมัติไม่ได้จนกว่าเจ้าของร้านจะสอบผ่านคอร์สผู้ขาย',
+                ...$this->training->progressLines($user, ClassroomCourse::ROLE_SELLER),
+            ];
+        }
 
         return match ($state) {
             'pending' => ['ร้าน e-commerce'.$name.': คำขอเปิดร้านรอทีมงานตรวจ (ส่งเมื่อ '.$this->thaiDate($store->created_at).')'],
@@ -356,15 +384,18 @@ class EveRoleBrain
             return [];
         }
 
+        $exam = $this->trainingGate->blocks($shop, ClassroomCourse::ROLE_SELLER);
         $status = match (true) {
             (bool) $shop->is_suspended => 'ถูกระงับ → เปิดตั๋วช่วยเหลือเพื่อคุยกับทีมงาน',
             ! $shop->is_verified => 'รอทีมงานยืนยันร้าน',
             ! $shop->is_active => 'ปิดร้านอยู่',
+            $exam => 'ลงเมนูเตรียมไว้ได้ แต่ยังกดเปิดร้านไม่ได้จนกว่าเจ้าของร้านจะสอบผ่านคอร์สผู้ขาย',
             default => 'เปิดใช้งานได้ปกติ',
         };
 
         return [
             'ร้านตลาดไทยพร้อม "'.($this->safeText($shop->shop_name) ?: 'ยังไม่ตั้งชื่อ').'": '.$status,
+            ...($exam ? $this->training->progressLines($user, ClassroomCourse::ROLE_SELLER) : []),
             'ค่า GP ร้านตลาดไทยพร้อมตอนนี้: '.$this->safeText($this->pricing->gpStateForFreshSeller($shop)['note'], 260),
         ];
     }
