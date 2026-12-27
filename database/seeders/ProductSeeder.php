@@ -19,6 +19,13 @@ class ProductSeeder extends Seeder
      */
     public function run(): void
     {
+        // สินค้าตัวอย่างไม่มีของขายจริง — ห้ามใส่บนเว็บจริง
+        if (app()->environment('production')) {
+            $this->command->info('ข้ามสินค้าตัวอย่าง (เว็บจริง)');
+
+            return;
+        }
+
         // Get first admin user as seller
         $seller = User::where('role', 'admin')->first() ?? User::first();
 

@@ -708,6 +708,17 @@ class Product extends Model
         return $query->where('seller_id', '!=', self::findOfficialSellerId() ?? 0);
     }
 
+    /**
+     * ร้านค้าทางการเปิดให้ลูกค้าเห็นไหม — เปิดเมื่อมีสินค้าจริงพร้อมขายอย่างน้อย 1 ชิ้น
+     *
+     * ยังไม่มีสินค้า = ซ่อนลิงก์ การ์ดร้าน แท็บ และเมนูทุกจุด ใส่สินค้าจริงเมื่อไรกลับมาแสดงเอง
+     */
+    public static function officialShopOpen(): bool
+    {
+        // ท้ายเว็บใช้ทุกหน้า: ฐานข้อมูลสะดุดต้องไม่ทำให้ทั้งหน้าล้ม
+        return (bool) rescue(fn () => self::query()->publicVisible()->inStock()->officialShop()->exists(), false, false);
+    }
+
     /** ช่องจำ id ผู้ขายของ Official Shop ใน container (อายุเท่ากับแอปรอบนั้น) */
     private const OFFICIAL_SELLER_BINDING = 'shop.official_seller_id';
 

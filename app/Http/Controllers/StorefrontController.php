@@ -323,17 +323,6 @@ class StorefrontController extends Controller
                         'cta_text' => 'ดูสินค้าใหม่',
                         'cta_url' => route('storefront.index', ['sort_by' => 'newest']),
                     ],
-                    [
-                        'image' => null,
-                        'gradient' => 'from-blue-600 via-indigo-500 to-purple-600',
-                        'badge' => 'Official Store',
-                        'title' => 'สินค้าจากทางการ',
-                        'subtitle' => 'รับประกันคุณภาพ 100% พร้อมบริการหลังการขาย',
-                        'highlight' => '100%',
-                        'highlight_label' => 'ของแท้',
-                        'cta_text' => 'เข้าชม Official Store',
-                        'cta_url' => route('official-shop.index'),
-                    ],
                 ]);
             }
 
@@ -606,7 +595,7 @@ class StorefrontController extends Controller
                     ->where('rating_average', '>=', 4.5)
                     ->where('rating_count', '>', 0)
                     ->count(),
-                'stores' => VendorStore::where('is_active', true)->count() + 1, // +1 for official
+                'stores' => VendorStore::where('is_active', true)->count() + (Product::officialShopOpen() ? 1 : 0), // นับร้านทางการเฉพาะตอนมีสินค้าจริง
             ];
         });
     }

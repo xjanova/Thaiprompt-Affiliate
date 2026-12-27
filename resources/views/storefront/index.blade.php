@@ -62,6 +62,11 @@
         'official' => ['label' => 'ร้านทางการ', 'icon' => 'fa-circle-check', 'count' => $stats['official'] ?? 0],
         'premium' => ['label' => 'เรตติ้งสูง', 'icon' => 'fa-star', 'count' => $stats['premium'] ?? 0],
     ];
+    // ยังไม่มีสินค้าของร้านทางการ = ไม่แสดงแท็บและการ์ดร้านทางการ
+    $sfOfficialOpen = \App\Models\Product::officialShopOpen();
+    if (! $sfOfficialOpen) {
+        unset($sfTabs['official']);
+    }
     $sfTabUrl = fn (string $type) => route('storefront.index', array_filter(array_merge(request()->except(['page', 'shop_type']), $type === 'all' ? [] : ['shop_type' => $type]), fn ($v) => $v !== null && $v !== ''));
     $sfCoverService = app(\App\Services\CategoryImageService::class);
 
@@ -166,7 +171,9 @@
             <a href="{{ route('storefront.stores') }}" class="tp-btn" style="text-decoration:none;">ดูร้านทั้งหมด <i class="fas fa-arrow-right"></i></a>
         </div>
         <div style="display:grid; grid-template-columns:repeat(auto-fill, minmax(230px, 1fr)); gap:14px;">
-            <x-theme-v4.store-card :official="true" :count="$stats['official'] ?? null" />
+            @if($sfOfficialOpen)
+                <x-theme-v4.store-card :official="true" :count="$stats['official'] ?? null" />
+            @endif
             @foreach(($featuredStores ?? collect())->take(6) as $fStore)
                 <x-theme-v4.store-card :store="$fStore" :products="$fStore->products" />
             @endforeach

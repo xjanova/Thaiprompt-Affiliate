@@ -6,7 +6,7 @@
 <div style="display:flex; flex-direction:column; gap:18px;">
 
     <x-seller-kit.header title="คะแนนและรีวิวร้าน" icon="⭐" crumb="ร้านค้า · การตลาด"
-                         subtitle="รีวิวจากลูกค้าที่ซื้อจริง — ตอบกลับทุกรีวิวช่วยให้ร้านน่าเชื่อถือและได้คะแนน Official Shop เพิ่ม">
+                         subtitle="รีวิวจากลูกค้าที่ซื้อจริง — ตอบกลับทุกรีวิวช่วยให้ร้านน่าเชื่อถือ">
         <a href="{{ route('seller.store-rating.statistics') }}" class="tp-btn tp-btn-sm" data-tour="shop.rating.stats-link">📈 สถิติ</a>
         <a href="{{ route('seller.store-rating.all') }}" class="tp-btn tp-btn-sm" data-tour="shop.rating.all-link">ดูรีวิวทั้งหมด</a>
     </x-seller-kit.header>
