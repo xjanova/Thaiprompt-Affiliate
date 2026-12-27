@@ -940,6 +940,23 @@ class PosDeliveryRequestService
     }
 
     /**
+     * บิลหน้าร้านใบนี้มีออเดอร์ส่งไรเดอร์ที่ลูกค้าจ่ายแล้วหรือยัง (กันนับยอดขายซ้ำ)
+     *
+     * ดูจากคำขอส่งไรเดอร์เป็นหลัก เพราะตาราง orders บนเว็บจริงไม่มีคอลัมน์อ้างอิง POS
+     */
+    public static function hasOrderForSale(int $terminalId, string $localId): bool
+    {
+        $paidByRequest = PosDeliveryRequest::where('pos_terminal_id', $terminalId)
+            ->whereNotNull('order_id')
+            ->where(fn ($q) => $q->where('order_local_id', $localId)
+                ->orWhere(fn ($own) => $own->whereNull('order_local_id')->where('local_id', $localId)))
+            ->exists();
+
+        return $paidByRequest || (self::ordersHavePosColumns()
+            && Order::where('pos_terminal_id', $terminalId)->where('pos_local_id', mb_substr($localId, 0, 50))->exists());
+    }
+
+    /**
      * ตาราง orders มีคอลัมน์อ้างอิง POS หรือไม่ (migration 2025_12_11_000001) — จำผลไว้ต่อ process
      */
     private static function ordersHavePosColumns(): bool
