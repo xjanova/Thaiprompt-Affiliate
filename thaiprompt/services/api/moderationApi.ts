@@ -21,10 +21,10 @@ import { apiGet, apiPost, num, type ApiResult } from './client';
 // Types
 // =====================================================
 
-export type PartyRole = 'buyer' | 'store' | 'rider';
+export type PartyRole = 'buyer' | 'store' | 'rider' | 'provider';
 
 /** ธุรกรรมที่รองรับ (ชื่อย่อเดียวกับ server) */
-export type ModerationSource = 'shop' | 'fresh-market' | 'rider-job';
+export type ModerationSource = 'shop' | 'fresh-market' | 'rider-job' | 'service';
 
 export type ReputationLevel = 'good' | 'watch' | 'risk';
 

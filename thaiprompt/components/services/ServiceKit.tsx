@@ -13,6 +13,7 @@ import { FocusInput } from '@/components/rider/RiderVisuals';
 import { useTheme, spacing, radii, typography, toneColors } from '@/theme';
 import { APP_INFO } from '@/config/appConfig';
 import { serviceArtFor } from '@/constants/serviceArt';
+import { withProviderWord } from '@/utils/serviceTrades';
 import {
   BOOKING_STEPS,
   bookingStatusInfo,
@@ -110,16 +111,17 @@ export const CategoryCard: React.FC<{
 // ป้ายสถานะการจอง
 // =====================================================
 
-export const BookingStatusPill: React.FC<{ status: string | null | undefined; label?: string | null }> = ({ status, label }) => {
+export const BookingStatusPill: React.FC<{ status: string | null | undefined; label?: string | null; word?: string | null }> = ({ status, label, word }) => {
   const info = bookingStatusInfo(status);
-  return <Pill label={label || info.label} tone={info.tone} icon={info.icon} />;
+  return <Pill label={label || withProviderWord(info.label, word)} tone={info.tone} icon={info.icon} />;
 };
 
 // =====================================================
 // timeline ขั้นตอนการจอง
 // =====================================================
 
-export const BookingTimeline: React.FC<{ status: string | null | undefined }> = ({ status }) => {
+/** word = คำเรียกผู้ให้บริการ · online = ไม่มีขั้นเดินทาง */
+export const BookingTimeline: React.FC<{ status: string | null | undefined; word?: string | null; online?: boolean }> = ({ status, word, online }) => {
   const { colors } = useTheme();
   const current = bookingStepIndex(status);
   if (current < 0) {
@@ -134,6 +136,7 @@ export const BookingTimeline: React.FC<{ status: string | null | undefined }> = 
   return (
     <View style={styles.timeline}>
       {BOOKING_STEPS.map((step, i) => {
+        if (online && step.key === 'on_way') return null;
         const done = i < current;
         const active = i === current;
         const fg = done || active ? colors.goldDeep : colors.textFaint;
@@ -160,7 +163,7 @@ export const BookingTimeline: React.FC<{ status: string | null | undefined }> = 
                 { color: active ? colors.textStrong : done ? colors.text : colors.textFaint },
               ]}
             >
-              {step.label}
+              {withProviderWord(step.label, word)}
             </Text>
           </View>
         );

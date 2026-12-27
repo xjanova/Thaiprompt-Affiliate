@@ -65,7 +65,7 @@ export const SERVICE_ART: Record<ServiceArtKey, ImageSourcePropType> = {
   other: require('@/assets/images/services/other.webp'),
 };
 
-/** กฎจับคู่ชื่อหมวด → ภาพ (ตรวจตามลำดับ) */
+/** กฎจับคู่ชื่อหมวด → ภาพ (ตรวจตามลำดับ · อาชีพที่ยังไม่มีภาพของตัวเองใช้ภาพที่ใกล้ที่สุด) */
 export const SERVICE_ART_RULES: ReadonlyArray<readonly [RegExp, ServiceArtKey]> = [
   [/นวด|สปา|massage|spa/i, 'massage'],
   [/ตัดผม|ทำผม|ช่างผม|hair|barber/i, 'hair'],
@@ -75,17 +75,23 @@ export const SERVICE_ART_RULES: ReadonlyArray<readonly [RegExp, ServiceArtKey]> 
   [/ไฟฟ้า|ช่างไฟ|electric/i, 'electric'],
   [/ประปา|plumb/i, 'plumbing'],
   [/ทำความสะอาด|แม่บ้าน|clean|maid|housekeep/i, 'cleaning'],
+  [/กำจัด|ปลวก|แมลง|pest/i, 'cleaning'],
+  [/ส้วม|ลอกท่อ|septic/i, 'plumbing'],
   [/ล้างรถ|car\s*wash/i, 'carwash'],
+  [/รถเสีย|ซ่อมรถ|ซ่อมมอเตอร์ไซค์|roadside/i, 'handyman'],
+  [/รถยก|รถสไลด์|คนขับรถ|tow/i, 'ride'],
+  [/กล้องวงจรปิด|ต่อเติม|ทาสี|cctv/i, 'handyman'],
+  [/เย็บ|เสื้อผ้า|tailor/i, 'laundry'],
   [/ซัก|รีด|laundry|iron/i, 'laundry'],
-  [/ส่งอาหาร|อาหาร|food/i, 'food-delivery'],
+  [/ส่งอาหาร|อาหาร|พ่อครัว|จัดเลี้ยง|food|chef/i, 'food-delivery'],
   [/พัสดุ|parcel|courier/i, 'parcel'],
   [/ขนย้าย|ย้ายบ้าน|moving/i, 'moving'],
   [/ฟิตเนส|ออกกำลัง|fitness|gym|yoga/i, 'fitness'],
-  [/สอน|ติว|tutor|lesson/i, 'tutor'],
+  [/สอน|ติว|ล่าม|แปล|tutor|lesson/i, 'tutor'],
   [/สัตว์|pet/i, 'pet'],
-  [/พยาบาล|ผู้ป่วย|ผู้สูงอายุ|nurs|caregiver/i, 'nursing'],
+  [/พยาบาล|ผู้ป่วย|ผู้สูงอายุ|พี่เลี้ยง|nurs|caregiver/i, 'nursing'],
   [/ช่างภาพ|ถ่ายภาพ|ถ่ายรูป|photo/i, 'photo'],
-  [/สวน|ต้นไม้|garden/i, 'garden'],
+  [/สวน|ต้นไม้|ไร่นา|เกษตร|garden/i, 'garden'],
   [/เรียกรถ|แท็กซี่|รถรับ|taxi|ride/i, 'ride'],
   [/ช่าง|ซ่อม|handyman|repair/i, 'handyman'],
 ];

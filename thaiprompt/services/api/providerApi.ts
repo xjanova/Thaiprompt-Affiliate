@@ -7,7 +7,9 @@
  * - ปุ่มในหน้างานตัดสินจาก job.actions เท่านั้น (ห้ามเดาจาก status เอง)
  */
 
+import { normalizeTradeJob, type TradeJob } from '@/utils/serviceTrades';
 import { apiGet, apiPost, apiUpload, fileFromUri, type ApiResult } from './client';
+import type { AgreementInput } from './serviceBookingApi';
 
 // =====================================================
 // Types
@@ -101,6 +103,8 @@ export interface ProviderJob {
     landmark: string | null;
   } | null;
   actions: ProviderJobActions;
+  /** สรุปงานตามอาชีพ (null = งานรุ่นเก่าที่จ่ายผ่านระบบ) */
+  job: TradeJob | null;
   // ---- รายละเอียด (GET /provider/bookings/{id}) ----
   customer_notes?: string | null;
   provider_notes?: string | null;
@@ -224,6 +228,7 @@ export const normalizeProviderJob = (raw: any): ProviderJob => {
       can_start_service: bool(a.can_start_service),
       can_complete: bool(a.can_complete),
     },
+    job: normalizeTradeJob(raw?.job),
     customer_notes: str(raw?.customer_notes),
     provider_notes: str(raw?.provider_notes),
     items: Array.isArray(raw?.items)
@@ -396,6 +401,18 @@ export const acceptProviderJob = (id: number, notes?: string): Promise<ApiResult
 /** POST /provider/bookings/{id}/reject {reason} */
 export const rejectProviderJob = (id: number, reason: string): Promise<ApiResult<any>> =>
   apiPost<any>(`/provider/bookings/${id}/reject`, { reason: reason.trim().slice(0, 500) }, { fallbackMessage: 'ปฏิเสธงานไม่สำเร็จ ลองใหม่นะ' });
+
+/** POST /provider/bookings/{id}/withdraw {reason} — คืนงานที่รับไว้ ระบบหาคนใหม่ให้ลูกค้า */
+export const withdrawProviderJob = (id: number, reason: string): Promise<ApiResult<any>> =>
+  apiPost<any>(`/provider/bookings/${id}/withdraw`, { reason: reason.trim().slice(0, 500) }, { fallbackMessage: 'คืนงานไม่สำเร็จ ลองใหม่นะ' });
+
+/** POST /provider/bookings/{id}/agreement */
+export const proposeProviderAgreement = (id: number, input: AgreementInput): Promise<ApiResult<any>> =>
+  apiPost<any>(`/provider/bookings/${id}/agreement`, input, { fallbackMessage: 'ส่งสรุปไม่สำเร็จ ลองใหม่นะ' });
+
+/** POST /provider/bookings/{id}/agreement/respond */
+export const respondProviderAgreement = (id: number, accept: boolean, proposedAt: string | null): Promise<ApiResult<any>> =>
+  apiPost<any>(`/provider/bookings/${id}/agreement/respond`, { accept, proposed_at: proposedAt }, { fallbackMessage: 'ตอบไม่สำเร็จ ลองใหม่นะ' });
 
 export type ProviderJobStep = 'start-journey' | 'start-service' | 'complete';
 

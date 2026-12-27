@@ -52,9 +52,9 @@ export const PartyModerationPanel: React.FC<PartyModerationPanelProps> = ({ sour
     if (!mounted.current) return;
     if (result.success) {
       setParties(result.data.parties);
-      // ลำดับเดียวกับ server: ไรเดอร์ → ร้าน → ผู้ซื้อ
+      // ลำดับเดียวกับ server: ไรเดอร์ → ผู้ให้บริการ → ร้าน → ผู้ซื้อ
       const roles = result.data.my_roles;
-      setMyRole((['rider', 'store', 'buyer'] as PartyRole[]).find((r) => roles.includes(r)));
+      setMyRole((['rider', 'provider', 'store', 'buyer'] as PartyRole[]).find((r) => roles.includes(r)));
     } else {
       setParties([]);
     }

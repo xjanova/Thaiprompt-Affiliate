@@ -1,6 +1,7 @@
 /**
  * รายละเอียดงานของช่าง — GET /provider/bookings/{id}
  *
+ * - งานตามอาชีพ (job.job): สรุปที่ลูกค้าแจ้ง · แชต/โทรในระบบ · ส่งสรุปราคาและเวลา · คืนงาน · คำบนปุ่มตามอาชีพ
  * - ปุ่มทั้งหมดขึ้นกับ job.actions เท่านั้น (can_accept / can_reject / can_start_journey / can_start_service / can_complete)
  * - งานใหม่: นับถอยหลังถึง response_deadline · รับงาน (ยืนยัน) · ปฏิเสธต้องใส่เหตุผล (ยืนยันอีกชั้น)
  * - ข้อมูลลูกค้า (เบอร์/ที่อยู่ละเอียด) มาหลังรับงานแล้ว — ไม่มีเบอร์ = ไม่แสดงปุ่มโทร
@@ -13,6 +14,8 @@ import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { Text } from '@/components/ui/Text';
 import { Button3D, Card3D, Chip, EmptyState, Icon, Pill, PriceText, Screen, SectionHeader, resultHaptic } from '@/components/ui';
 import { CategoryBadge, FormField, InfoRow, NoticeBar, StarRow } from '@/components/services/ServiceKit';
+import { AgreementCard, DestinationRow, TradeChecklist, TradeJobSummary } from '@/components/services/TradeJobKit';
+import { OrderChatButton } from '@/components/order-chat/OrderChatButton';
 import { useCountdown } from '@/components/services/ProviderJobCard';
 import { callPhone } from '@/components/rider/riderHelpers';
 import { useTheme, spacing, typography } from '@/theme';
@@ -20,12 +23,16 @@ import {
   acceptProviderJob,
   advanceProviderJob,
   getProviderJob,
+  proposeProviderAgreement,
   rejectProviderJob,
+  respondProviderAgreement,
+  withdrawProviderJob,
   type ProviderJob,
   type ProviderJobStep,
 } from '@/services/api/providerApi';
 import { formatDurationMinutes, formatThaiDateTimeShort, providerJobLabel, providerJobTone } from '@/utils/serviceBooking';
 
+const WITHDRAW_REASONS = ['ป่วยหรือมีเหตุด่วน', 'รถหรืออุปกรณ์เสีย', 'ตกลงราคากันไม่ได้', 'งานไม่ตรงกับที่ทำได้'];
 const REJECT_REASONS = ['ไม่สะดวกช่วงเวลานี้', 'อยู่ไกลเกินไป', 'ไม่มีอุปกรณ์สำหรับงานนี้', 'ติดงานอื่นอยู่'];
 
 /** เปิดแผนที่นำทางไปพิกัด */
@@ -63,6 +70,7 @@ export default function ProviderJobDetailScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [rejectOpen, setRejectOpen] = useState(false);
+  const [withdrawOpen, setWithdrawOpen] = useState(false);
   const [reason, setReason] = useState('');
   const [reasonOther, setReasonOther] = useState('');
 
@@ -130,9 +138,9 @@ export default function ProviderJobDetailScreen() {
 
   const accept = () =>
     new Promise<void>((resolve) => {
-      Alert.alert('รับงานนี้?', 'เมื่อรับแล้ว ลูกค้าจะเห็นข้อมูลของคุณและรอคุณตามเวลานัด', [
+      Alert.alert('รับงานนี้?', job?.job ? 'รับแล้วโทรหรือแชตคุยราคาและเวลากับลูกค้าได้ทันที' : 'เมื่อรับแล้ว ลูกค้าจะเห็นข้อมูลของคุณและรอคุณตามเวลานัด', [
         { text: 'ยังไม่รับ', style: 'cancel', onPress: () => resolve() },
-        { text: 'รับงาน', onPress: () => run(() => acceptProviderJob(jobId), 'รับงานแล้ว', 'อย่าลืมไปตามเวลานัดนะ').finally(resolve) },
+        { text: 'รับงาน', onPress: () => run(() => acceptProviderJob(jobId), 'รับงานแล้ว', job?.job ? 'โทรหาลูกค้าเพื่อคุยราคาและเวลาได้เลย' : 'อย่าลืมไปตามเวลานัดนะ').finally(resolve) },
       ], { cancelable: true, onDismiss: () => resolve() });
     });
 
@@ -143,13 +151,13 @@ export default function ProviderJobDetailScreen() {
       return;
     }
     return new Promise<void>((resolve) => {
-      Alert.alert('ปฏิเสธงานนี้?', `เหตุผล: ${finalReason}\nระบบจะส่งงานให้ช่างคนอื่น`, [
+      Alert.alert('ปฏิเสธงานนี้?', `เหตุผล: ${finalReason}\nระบบจะส่งงานให้คนอื่น`, [
         { text: 'กลับไป', style: 'cancel', onPress: () => resolve() },
         {
           text: 'ปฏิเสธงาน',
           style: 'destructive',
           onPress: () =>
-            run(() => rejectProviderJob(jobId, finalReason), 'ปฏิเสธงานแล้ว', 'ระบบจะส่งงานให้ช่างคนอื่น')
+            run(() => rejectProviderJob(jobId, finalReason), 'ปฏิเสธงานแล้ว', 'ระบบจะส่งงานให้คนอื่น')
               .then(() => mountedRef.current && setRejectOpen(false))
               .finally(resolve),
         },
@@ -157,8 +165,43 @@ export default function ProviderJobDetailScreen() {
     });
   };
 
+  const withdraw = () => {
+    const finalReason = reason === 'other' ? reasonOther.trim() : reason;
+    if (!finalReason) {
+      Alert.alert('เลือกเหตุผลก่อนนะ', 'ลูกค้าจะได้รู้ว่าทำไมต้องเปลี่ยนคน');
+      return;
+    }
+    return new Promise<void>((resolve) => {
+      Alert.alert('คืนงานนี้?', `เหตุผล: ${finalReason}\nระบบจะหาคนใหม่ให้ลูกค้า งานนี้จะไม่กลับมาที่คุณ`, [
+        { text: 'กลับไป', style: 'cancel', onPress: () => resolve() },
+        {
+          text: 'คืนงาน',
+          style: 'destructive',
+          onPress: async () => {
+            if (busyRef.current) return resolve();
+            busyRef.current = true;
+            const res = await withdrawProviderJob(jobId, finalReason);
+            busyRef.current = false;
+            resolve();
+            if (!mountedRef.current) return;
+            resultHaptic(res.success ? 'success' : 'error');
+            Alert.alert(res.success ? 'คืนงานแล้ว' : 'คืนงานไม่สำเร็จ', res.message || 'ระบบกำลังหาคนใหม่ให้ลูกค้า');
+            // คืนแล้วงานไม่ใช่ของคุณ เปิดหน้านี้ต่อไม่ได้
+            if (res.success) router.replace('/provider' as never);
+          },
+        },
+      ], { cancelable: true, onDismiss: () => resolve() });
+    });
+  };
+
   const advance = (step: ProviderJobStep) => {
-    const copy = STEP_COPY[step];
+    const copy = job?.job
+      ? {
+          'start-journey': { title: job.job.steps[0], done: 'แจ้งลูกค้าแล้ว', confirm: undefined },
+          'start-service': { title: job.job.steps[1], done: 'แจ้งลูกค้าแล้ว', confirm: undefined },
+          complete: { title: job.job.steps[2], done: 'ปิดงานแล้ว', confirm: 'ปิดงานเมื่อทำเสร็จและรับค่างานจากลูกค้าเรียบร้อยแล้ว' },
+        }[step]
+      : STEP_COPY[step];
     const go = () => run(() => advanceProviderJob(jobId, step), copy.title, copy.done);
     if (!copy.confirm) return go();
     return new Promise<void>((resolve) => {
@@ -187,6 +230,7 @@ export default function ProviderJobDetailScreen() {
   }
 
   const a = job.actions;
+  const trade = job.job;
   const loc = job.location;
   const hasCoords = loc?.latitude != null && loc?.longitude != null && !(loc.latitude === 0 && loc.longitude === 0);
   const placeDetail = [loc?.building_name, loc?.floor_number && `ชั้น ${loc.floor_number}`, loc?.room_number && `ห้อง ${loc.room_number}`]
@@ -203,53 +247,80 @@ export default function ProviderJobDetailScreen() {
         <View style={styles.row}>
           <CategoryBadge name={job.service?.category?.name || job.service?.name || ''} icon={job.service?.category?.icon} color={job.service?.category?.color} size={52} />
           <View style={styles.flex}>
-            <Text style={[typography.h2, { color: colors.textStrong }]}>{job.service?.name || 'งานบริการ'}</Text>
-            {!!job.service?.category?.name && (
-              <Text style={[typography.caption, { color: colors.textMuted }]}>{job.service.category.name}</Text>
+            <Text style={[typography.h2, { color: colors.textStrong }]}>{trade?.headline || job.service?.name || 'งานบริการ'}</Text>
+            {!!(trade?.name || job.service?.category?.name) && (
+              <Text style={[typography.caption, { color: colors.textMuted }]}>{trade?.name || job.service?.category?.name}</Text>
             )}
             <Pill label={providerJobLabel(job.status, job.status_text)} tone={providerJobTone(job.status)} style={styles.statusPill} />
           </View>
         </View>
-        <View style={[styles.earnRow, { borderTopColor: colors.divider }]}>
-          <View>
-            <Text style={[typography.caption, { color: colors.textMuted }]}>{job.status === 'cancelled' || job.status === 'provider_rejected' ? 'รายได้ (งานไม่สำเร็จ)' : 'รายได้ของคุณ'}</Text>
-            <PriceText amount={job.provider_earnings} size="xl" tone="gold" bold />
+        {trade ? (
+          <View style={[styles.earnRow, { borderTopColor: colors.divider }]}>
+            <View style={styles.flex}>
+              <Text style={[typography.bodyStrong, { color: colors.textStrong }]}>{trade.agreed_price != null ? 'ค่างานที่ตกลงกัน' : 'ค่างานตกลงกับลูกค้า'}</Text>
+              <Text style={[typography.caption, { color: colors.textMuted }]}>ลูกค้าจ่ายให้คุณโดยตรง ระบบไม่หักส่วนแบ่ง</Text>
+            </View>
+            {trade.agreed_price != null && <PriceText amount={trade.agreed_price} size="xl" tone="gold" bold />}
           </View>
-          <View style={styles.alignEnd}>
-            <Text style={[typography.caption, { color: colors.textMuted }]}>ลูกค้าจ่าย</Text>
-            <PriceText amount={job.total_amount} size="md" />
+        ) : (
+          <View style={[styles.earnRow, { borderTopColor: colors.divider }]}>
+            <View>
+              <Text style={[typography.caption, { color: colors.textMuted }]}>{job.status === 'cancelled' || job.status === 'provider_rejected' ? 'รายได้ (งานไม่สำเร็จ)' : 'รายได้ของคุณ'}</Text>
+              <PriceText amount={job.provider_earnings} size="xl" tone="gold" bold />
+            </View>
+            <View style={styles.alignEnd}>
+              <Text style={[typography.caption, { color: colors.textMuted }]}>ลูกค้าจ่าย</Text>
+              <PriceText amount={job.total_amount} size="md" />
+            </View>
           </View>
-        </View>
-        {!!countdown && <NoticeBar tone="warning" icon="timer" text={`ตอบรับภายใน ${countdown} ไม่งั้นงานจะส่งให้ช่างคนอื่น`} style={styles.gapTop} />}
+        )}
+        {!!countdown && <NoticeBar tone="warning" icon="timer" text={`ตอบรับภายใน ${countdown} ไม่งั้นงานจะส่งให้คนอื่น`} style={styles.gapTop} />}
         {a.can_accept && !countdown && !!job.response_deadline && (
-          <NoticeBar tone="danger" icon="warning" text="เลยเวลาตอบรับแล้ว งานอาจถูกส่งให้ช่างคนอื่น" style={styles.gapTop} />
+          <NoticeBar tone="danger" icon="warning" text="เลยเวลาตอบรับแล้ว งานอาจถูกส่งให้คนอื่น" style={styles.gapTop} />
         )}
       </Card3D>
+
+      {trade?.safety && !closed && <NoticeBar tone="danger" icon="warning" text={trade.safety} style={styles.block} />}
+
+      {/* ---------- คุยและตกลงกัน ---------- */}
+      {trade?.can_chat && <OrderChatButton type="service" orderId={job.id} />}
+      {trade && (
+        <AgreementCard
+          job={trade}
+          other="ลูกค้า"
+          propose={(input) => proposeProviderAgreement(job.id, input)}
+          respond={(ok, at) => respondProviderAgreement(job.id, ok, at)}
+          onChanged={() => load('silent')}
+        />
+      )}
+      {trade && <TradeJobSummary job={trade} title="ลูกค้าแจ้งมาว่า" />}
+      {trade && !closed && <TradeChecklist items={trade.checklist} title="ควรถามและเตรียม" />}
 
       {/* ---------- นัดหมาย / สถานที่ ---------- */}
       <SectionHeader title="นัดหมาย" />
       <Card3D padding={spacing.md} style={styles.block}>
-        <InfoRow icon="calendar" label="วันเวลานัด" value={formatThaiDateTimeShort(job.scheduled_at)} />
+        <InfoRow icon="calendar" label="วันเวลานัด" value={trade?.when_text ?? formatThaiDateTimeShort(job.scheduled_at)} />
         {!!duration && <InfoRow icon="clock" label="ใช้เวลาประมาณ" value={duration} />}
         <InfoRow
           icon="map-pin"
           label="สถานที่"
           value={
             <View>
-              <Text style={[typography.body, { color: colors.textStrong }]}>{loc?.address || 'จะแสดงที่อยู่เต็มหลังรับงาน'}</Text>
+              <Text style={[typography.body, { color: colors.textStrong }]}>{loc?.address || (trade?.online ? 'ออนไลน์' : 'จะแสดงที่อยู่เต็มหลังรับงาน')}</Text>
               {!!placeDetail && <Text style={[typography.caption, { color: colors.textMuted }]}>{placeDetail}</Text>}
               {job.distance_km != null && <Text style={[typography.caption, { color: colors.textMuted }]}>ห่างประมาณ {job.distance_km.toFixed(1)} กม.</Text>}
             </View>
           }
         />
+        {trade && <DestinationRow job={trade} />}
         {!!loc?.landmark && <InfoRow icon="flag" label="จุดสังเกต" value={loc.landmark} />}
         <InfoRow
           icon="user"
           label="ลูกค้า"
           value={a.can_accept ? 'แสดงชื่อและเบอร์หลังรับงาน' : job.customer?.name || '-'}
-          last={!job.customer_notes}
+          last={!!trade || !job.customer_notes}
         />
-        {!!job.customer_notes && <InfoRow icon="note-pencil" label="ลูกค้าฝากบอก" value={job.customer_notes} last />}
+        {!trade && !!job.customer_notes && <InfoRow icon="note-pencil" label="ลูกค้าฝากบอก" value={job.customer_notes} last />}
         {/* ก่อนรับงาน/งานจบแล้ว ยังไม่ต้องนำทางหรือโทร */}
         {!a.can_accept && !closed && (hasCoords || !!phone) && (
           <View style={[styles.row, styles.gapTop]}>
@@ -296,13 +367,13 @@ export default function ProviderJobDetailScreen() {
       {/* ---------- ปุ่มตาม actions ---------- */}
       {a.can_accept && !rejectOpen && <Button3D title="รับงานนี้" icon="handshake" size="lg" fullWidth onPress={accept} loadingText="กำลังรับงาน..." style={styles.block} />}
       {a.can_start_journey && (
-        <Button3D title="เริ่มเดินทาง" icon="navigation-arrow" size="lg" fullWidth onPress={() => advance('start-journey')} loadingText="กำลังอัปเดต..." style={styles.block} />
+        <Button3D title={trade?.steps[0] ?? 'เริ่มเดินทาง'} icon="navigation-arrow" size="lg" fullWidth onPress={() => advance('start-journey')} loadingText="กำลังอัปเดต..." style={styles.block} />
       )}
       {a.can_start_service && (
-        <Button3D title="ถึงแล้ว เริ่มให้บริการ" icon="gear-six" size="lg" fullWidth onPress={() => advance('start-service')} loadingText="กำลังอัปเดต..." style={styles.block} />
+        <Button3D title={trade?.steps[1] ?? 'ถึงแล้ว เริ่มให้บริการ'} icon="gear-six" size="lg" fullWidth onPress={() => advance('start-service')} loadingText="กำลังอัปเดต..." style={styles.block} />
       )}
       {a.can_complete && (
-        <Button3D title="งานเสร็จสิ้น" icon="check-circle" size="lg" fullWidth onPress={() => advance('complete')} loadingText="กำลังปิดงาน..." style={styles.block} />
+        <Button3D title={trade?.steps[2] ?? 'งานเสร็จสิ้น'} icon="check-circle" size="lg" fullWidth onPress={() => advance('complete')} loadingText="กำลังปิดงาน..." style={styles.block} />
       )}
       {a.can_reject && !rejectOpen && (
         <Button3D title="ไม่รับงานนี้" icon="x-circle" variant="secondary" fullWidth onPress={() => setRejectOpen(true)} style={styles.block} />
@@ -320,6 +391,27 @@ export default function ProviderJobDetailScreen() {
           <View style={[styles.row, styles.gapTopLg]}>
             <Button3D title="กลับไป" variant="secondary" onPress={() => setRejectOpen(false)} style={styles.flex} />
             <Button3D title="ยืนยันไม่รับ" variant="danger" onPress={reject} loadingText="กำลังส่ง..." style={styles.flex} />
+          </View>
+        </Card3D>
+      )}
+
+      {/* ---------- คืนงานที่รับไว้ ---------- */}
+      {trade?.can_withdraw && !withdrawOpen && (
+        <Button3D title="ไปไม่ได้แล้ว คืนงาน" icon="x-circle" variant="ghost" fullWidth onPress={() => setWithdrawOpen(true)} style={styles.block} />
+      )}
+      {trade?.can_withdraw && withdrawOpen && (
+        <Card3D padding={spacing.lg} style={styles.block}>
+          <Text style={[typography.h3, { color: colors.textStrong }]}>เหตุผลที่คืนงาน</Text>
+          <View style={[styles.chips, styles.gapTop]}>
+            {WITHDRAW_REASONS.map((r) => (
+              <Chip key={r} label={r} size="sm" selected={reason === r} onPress={() => setReason(r)} />
+            ))}
+            <Chip label="อื่นๆ" size="sm" selected={reason === 'other'} onPress={() => setReason('other')} />
+          </View>
+          {reason === 'other' && <FormField label="ระบุเหตุผล" required value={reasonOther} onChangeText={setReasonOther} maxLength={300} />}
+          <View style={[styles.row, styles.gapTopLg]}>
+            <Button3D title="กลับไป" variant="secondary" onPress={() => setWithdrawOpen(false)} style={styles.flex} />
+            <Button3D title="ยืนยันคืนงาน" variant="danger" onPress={withdraw} loadingText="กำลังคืนงาน..." style={styles.flex} />
           </View>
         </Card3D>
       )}

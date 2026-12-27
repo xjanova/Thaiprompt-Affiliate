@@ -437,7 +437,7 @@ export default function HomeScreen() {
         isFeatureEnabled('SERVICES_ENABLED') && {
           id: 'services',
           title: 'เรียกช่าง/บริการ',
-          caption: 'ช่างแอร์ ไฟ ประปา แม่บ้าน นวด',
+          caption: 'รถเสีย ช่างซ่อม แม่บ้าน นวด สอนพิเศษ',
           image: HUB_ART.service,
           route: '/services',
           requiresLogin: true,

@@ -33,17 +33,20 @@ export const ProviderJobCard: React.FC<{ job: ProviderJob; onPress: () => void }
         <CategoryBadge name={job.service?.category?.name || job.service?.name || ''} icon={job.service?.category?.icon} color={job.service?.category?.color} size={44} />
         <View style={styles.flex}>
           <Text numberOfLines={1} style={[typography.bodyStrong, { color: colors.textStrong }]}>
-            {job.service?.name || 'งานบริการ'}
+            {job.job?.headline || job.service?.name || 'งานบริการ'}
           </Text>
           <Text style={[typography.caption, { color: colors.textMuted }]}>
-            {formatThaiDateTimeShort(job.scheduled_at)}
-            {duration ? ` · ${duration}` : ''}
+            {job.job ? `${job.job.name} · ${job.job.when_text}` : `${formatThaiDateTimeShort(job.scheduled_at)}${duration ? ` · ${duration}` : ''}`}
           </Text>
         </View>
-        <View style={styles.money}>
-          <PriceText amount={job.provider_earnings || job.total_amount} size="md" tone="gold" bold />
-          <Text style={[typography.micro, { color: colors.textMuted }]}>รายได้ของคุณ</Text>
-        </View>
+        {job.job ? (
+          job.job.urgent ? <Pill label="ด่วน" tone="danger" icon="lightning" /> : null
+        ) : (
+          <View style={styles.money}>
+            <PriceText amount={job.provider_earnings || job.total_amount} size="md" tone="gold" bold />
+            <Text style={[typography.micro, { color: colors.textMuted }]}>รายได้ของคุณ</Text>
+          </View>
+        )}
       </View>
       {!!area && (
         <View style={[styles.row, styles.gapTop]}>
