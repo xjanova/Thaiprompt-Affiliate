@@ -489,6 +489,11 @@ class BrandErrandService
                 throw FreshMarketException::make('INVALID_STATUS', 'รายการนี้ตัดสินไปแล้วหรือยังไม่ถึงขั้นตัดสิน', 409);
             }
 
+            // 🛡️ (2026-12-27) ต้องตัดสินหลักฐานค่าวิ่งก่อน ไม่งั้นคืนเงินไปแล้วหักจากลูกค้าไม่ได้อีก
+            if ($hold = app(\App\Services\Rider\FailureReviewService::class)->refundHoldMessage($locked)) {
+                throw FreshMarketException::make('FAILURE_REVIEW_PENDING', $hold, 409);
+            }
+
             $itemPaid = $decision === 'pay_rider' ? $locked->goodsTotal() : 0.0;
             $refundable = round($locked->paid_amount - $itemPaid, 2);
             // งานล้มเพราะฝั่งลูกค้า → ค่าวิ่งครึ่งหนึ่งที่ระบบจ่ายไรเดอร์ไปแล้ว หักจากเงินคืน (กติกาเดียวกับออเดอร์อื่น)

@@ -10,6 +10,7 @@ use App\Models\RiderLocation;
 use App\Models\Setting;
 use App\Models\User;
 use App\Models\WalletTransaction;
+use App\Services\Rider\FailureReviewService;
 use App\Services\RiderEarningService;
 use Illuminate\Http\UploadedFile;
 use Laravel\Sanctum\Sanctum;
@@ -17,7 +18,7 @@ use Laravel\Sanctum\Sanctum;
 /**
  * 🛡️ (2026-12-22) ค่าวิ่งครึ่งหนึ่งที่หักจากลูกค้า: รวมกันไม่เกินค่าส่งหนึ่งเที่ยว และไม่หักเมื่อ GPS ขัดกับที่ไรเดอร์แจ้ง
  *
- * ไรเดอร์ได้เงินเท่าเดิมทุกกรณี ส่วนที่ไม่หักจากลูกค้าแพลตฟอร์มออกเอง
+ * (2026-12-27) งานที่จ่ายไปก่อนมีการตรวจหลักฐาน = approved ที่ failure_customer_fault ยังว่าง → ใช้กติกาเดิมนี้ต่อ
  */
 class RiderHalfFeeCustomerCapTest extends HandoverTestCase
 {
@@ -43,6 +44,10 @@ class RiderHalfFeeCustomerCapTest extends HandoverTestCase
         }
         Sanctum::actingAs($rider->user);
         $this->postJson('/api/v1/rider/jobs/'.$job->id.'/fail', ['reason_code' => $reason] + $extra)->assertOk();
+
+        // จำลองงานยุคก่อนตรวจหลักฐาน (migration ตั้ง approved ให้)
+        RiderJob::whereKey($job->id)->update(['failure_review_status' => FailureReviewService::APPROVED]);
+        app(RiderEarningService::class)->settleFailed($job->fresh());
 
         return $job->fresh();
     }

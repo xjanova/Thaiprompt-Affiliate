@@ -98,6 +98,8 @@
     </section>
 @endforeach
 
+<x-rider.return-confirm :order="$order" :action="route('taladsod.seller.orders.rider-return', $order->id)" />
+
 {{-- ════════ ปุ่มจัดการ + ไทม์ไลน์ ════════ --}}
 <section class="nvm-card nvm-box" aria-labelledby="sod-flow-h">
     <div class="nvm-sec-h"><div><small class="nvm-latin">Progress</small><h2 id="sod-flow-h">ขั้นตอนออเดอร์</h2></div></div>
@@ -246,6 +248,7 @@
                         @endif
                     </dl>
                     @if($job->rider)
+                        <div x-data="{ s: @js(app(\App\Services\Rider\RiderDeliveryStats::class)->for((int) $job->rider->id)) }"><x-rider.delivery-stats expr="s" full /></div>
                         @if($job->isTrackable() && $job->rider->phone)
                             <a href="tel:{{ preg_replace('/[^0-9+]/', '', $job->rider->phone) }}" class="nvm-btn nvm-btn--line nvm-gap-t">โทรหาไรเดอร์</a>
                         @endif

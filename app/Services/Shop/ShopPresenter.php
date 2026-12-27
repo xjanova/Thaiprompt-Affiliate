@@ -406,6 +406,8 @@ class ShopPresenter
                 'vehicle_type' => $rider->vehicle_type,
                 'vehicle_plate' => $rider->vehicle_plate,
                 'phone' => $rider->phone ?? null,
+                // 📊 (2026-12-27) อัตรานำส่งสำเร็จ 6 เดือน
+                'delivery_stats' => app(\App\Services\Rider\RiderDeliveryStats::class)->for((int) $rider->id),
                 // 🪪 ป้ายทอง "ยืนยันตัวตนแล้ว"
                 'verified' => \App\Services\Ekyc\EkycService::badge($rider->user),
                 // 🎓 ป้าย "ผ่านการอบรมไรเดอร์" (ยังไม่ผ่าน = null)

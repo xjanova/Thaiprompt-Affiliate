@@ -191,6 +191,7 @@
                             <div class="ts-star-view ts-small" style="margin-top:2px;">★ <span style="color:var(--ink);">{{ number_format((float) $rider->rating, 1) }}</span></div>
                         </div>
                     </div>
+                    <div x-data="{ s: @js(app(\App\Services\Rider\RiderDeliveryStats::class)->for((int) $rider->id)) }"><x-rider.delivery-stats expr="s" full /></div>
                     @if($riderPhone)
                         <a href="tel:{{ preg_replace('/[^0-9+]/', '', $riderPhone) }}" class="ts-btn3d ts-tone-ok block"><i class="fas fa-phone" aria-hidden="true"></i> โทรหาไรเดอร์</a>
                     @endif

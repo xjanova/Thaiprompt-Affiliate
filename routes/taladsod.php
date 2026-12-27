@@ -144,6 +144,9 @@ Route::prefix('taladsod')->name('taladsod.')->group(function () {
         // 🛵 (2026-12-20) ร้านตลาดไทยพร้อมเลือกไรเดอร์ตอนเรียก + ไรเดอร์คนโปรด/ที่แบนของร้าน (ใช้ StoreRiderController ร่วมกับร้านค้า)
         Route::get('/seller/orders/{orderId}/rider-candidates', [\App\Http\Controllers\Seller\StoreRiderController::class, 'freshMarketCandidates'])
             ->whereNumber('orderId')->middleware('throttle:60,1')->name('seller.orders.rider-candidates');
+        // 📦 (2026-12-27) ยืนยันเรื่องของคืนหลังไรเดอร์ส่งไม่สำเร็จ
+        Route::post('/seller/orders/{orderId}/rider-return', [\App\Http\Controllers\Seller\RiderReturnController::class, 'freshMarket'])
+            ->whereNumber('orderId')->middleware('throttle:20,1')->name('seller.orders.rider-return');
         Route::get('/seller/riders', [\App\Http\Controllers\Seller\StoreRiderController::class, 'freshMarketIndex'])->name('seller.riders');
         Route::post('/seller/riders/{riderId}/favorite', [\App\Http\Controllers\Seller\StoreRiderController::class, 'favorite'])
             ->whereNumber('riderId')->middleware('throttle:30,1')->name('seller.riders.favorite');

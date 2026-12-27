@@ -8,6 +8,7 @@ use App\Models\RiderJob;
 use App\Models\Setting;
 use App\Models\User;
 use App\Models\WalletTransaction;
+use App\Services\Rider\FailureReviewService;
 use App\Services\RiderEarningService;
 use Laravel\Sanctum\Sanctum;
 
@@ -49,14 +50,20 @@ class RiderFailedHalfFeeTest extends HandoverTestCase
         $payload = ['reason_code' => $reason] + ($reason === 'other' ? ['note' => 'รถเสีย'] : []);
         $this->postJson('/api/v1/rider/jobs/'.$job->id.'/fail', $payload)->assertOk();
 
-        return [$order, $buyer, $rider, $job->fresh()];
+        // 🛡️ (2026-12-27) ไม่มีหลักฐาน → ยังไม่จ่าย รอแอดมินอนุมัติ
+        $job = $job->fresh();
+        $this->assertSame(FailureReviewService::PENDING, $job->failure_review_status);
+        $this->assertSame(0.0, $this->halfFeeCredits($job));
+        $job = app(FailureReviewService::class)->decide($job, User::factory()->create(['role' => 'admin']), true, 'ตรวจแล้ว', $job->failedByCustomer());
+
+        return [$order, $buyer, $rider, $job];
     }
 
     public function test_customer_fault_pays_rider_half_and_withholds_it_from_refund(): void
     {
         [$order, $buyer, , $job] = $this->failedJob('customer_unreachable');
 
-        // ค่าวิ่ง 32 → ไรเดอร์ได้ 16 ทันที
+        // ค่าวิ่ง 32 → อนุมัติแล้วไรเดอร์ได้ 16
         $this->assertSame(16.0, $this->halfFeeCredits($job));
         $admin = User::factory()->create(['role' => 'admin']);
         $order->fresh()->cancel('ลูกค้าขอยกเลิก', (int) $admin->id, 'admin');

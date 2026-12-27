@@ -329,6 +329,8 @@ class HandoverFixesTest extends HandoverTestCase
         $this->buyerGet($buyer2, $order2)->assertOk();
         Sanctum::actingAs($rider2->user);
         $this->postJson('/api/v1/rider/jobs/'.$job2->id.'/fail', ['reason_code' => 'customer_unreachable'])->assertOk();
+        // กติกา 2026-12-27: ต้องให้แอดมินตัดสินก่อน ถึงยกเลิก/คืนเงินได้
+        app(\App\Services\Rider\FailureReviewService::class)->decide($job2->fresh(), $admin, true, 'หลักฐานชัดเจน', true);
         $order2->fresh()->cancel('ลูกค้าขอยกเลิก', (int) $admin->id, 'admin');
         // 🛵 (2026-12-19 ข้อ 9) ล้มหลังรับของเพราะติดต่อลูกค้าไม่ได้ → หักค่าวิ่งครึ่งหนึ่ง (32 / 2 = 16) จากเงินคืน
         $this->assertEqualsWithDelta(124.0, $this->walletOf($buyer2), 0.001);

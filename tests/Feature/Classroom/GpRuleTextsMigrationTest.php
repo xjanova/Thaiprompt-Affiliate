@@ -119,6 +119,40 @@ class GpRuleTextsMigrationTest extends TestCase
         $this->assertSame($seeded, $texts());
     }
 
+    /** (2026-12-27) เว็บที่ลงหลักสูตรไรเดอร์ไปแล้วต้องได้บทเรียนส่งไม่สำเร็จเหมือนติดตั้งใหม่ และรันซ้ำแล้วไม่เพิ่มซ้ำ */
+    public function test_failed_delivery_lessons_reach_an_existing_rider_course(): void
+    {
+        $file = '2026_12_27_200100_update_rider_failed_delivery_lessons.php';
+        ClassroomCourse::query()->delete();
+        (new ClassroomCurriculumSeeder)->run();
+        $course = ClassroomCourse::where('seed_key', 'rider-delivery')->firstOrFail();
+        $state = fn () => [
+            $course->lessons()->orderBy('sort_order')->get()->map(fn (ClassroomLesson $l) => [$l->sort_order, $l->module_id, $l->title, $l->content])->all(),
+            ClassroomQuestion::where('course_id', $course->id)->get()->map(fn (ClassroomQuestion $q) => [$q->lesson_id, $q->question, $q->choices, $q->correctIndexes()])->sortBy(1)->values()->all(),
+        ];
+        $seeded = $state();
+        $this->runDataMigration($file);
+        $this->assertSame($seeded, $state());
+
+        // ย้อนเป็นฉบับก่อนอัปเดต
+        $new = $course->lessons()->where('title', 'like', 'ส่งไม่สำเร็จ:%')->firstOrFail();
+        $course->lessons()->where('sort_order', '>', $new->sort_order)->decrement('sort_order');
+        $new->delete();
+        $this->assertSame(4, ClassroomQuestion::where('course_id', $course->id)->where(fn ($q) => $q->where('question', 'like', '%ส่งไม่สำเร็จ%'))->delete());
+        $migration = require database_path('migrations/'.$file);
+        foreach ((fn () => $this->lessons())->call($migration) as $title => [$old, $text]) {
+            $lesson = $course->lessons()->where('title', $title)->firstOrFail();
+            $this->assertStringContainsString($text, $lesson->content);
+            $this->assertStringNotContainsString($old, $text);
+            $lesson->update(['content' => str_replace($text, $old, $lesson->content)]);
+        }
+        $this->assertNotSame($seeded, $state());
+
+        $this->runDataMigration($file);
+        $this->runDataMigration($file);
+        $this->assertSame($seeded, $state());
+    }
+
     private function lesson(ClassroomCourse $course, string $title, string $content): ClassroomLesson
     {
         return ClassroomLesson::create([

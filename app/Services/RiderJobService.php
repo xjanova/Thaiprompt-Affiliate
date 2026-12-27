@@ -1217,6 +1217,9 @@ class RiderJobService
                 $locked->failure_gps_far = $actor !== null && $locked->failedByCustomer()
                     ? app(RiderEarningService::class)->customerFaultContradictedByGps($locked)
                     : null;
+
+                // 🛡️ (2026-12-27) ตรวจหลักฐานทันที → จ่ายได้เมื่อหลักฐานครบหรือแอดมินอนุมัติเท่านั้น
+                app(\App\Services\Rider\FailureReviewService::class)->assess($locked, $actor !== null);
             },
             null,
             $notifySource,
@@ -1288,21 +1291,17 @@ class RiderJobService
     {
         Log::warning('RiderJob: failed', ['job_id' => $job->id, 'reason' => $job->failure_reason]);
 
-        // 🛵 (2026-12-19 ข้อ 9) ล้มหลังรับของ → ไรเดอร์ได้ค่าวิ่งครึ่งหนึ่ง (ล้ม = sweep ตามจ่าย)
-        try {
-            app(RiderEarningService::class)->settleFailed($job);
-        } catch (\Throwable $e) {
-            Log::warning('RiderJob: failed-job half fee not paid yet', ['job_id' => $job->id, 'error' => $e->getMessage()]);
-        }
-
         $this->notifier->notifyParties($job->partyUserIds(), $job, 'failed');
 
         $this->notifier->notifyAdmins(
-            'งานส่งไม่สำเร็จ ต้องประสานคืนของ',
+            $job->failure_review_status === \App\Services\Rider\FailureReviewService::PENDING
+                ? 'งานส่งไม่สำเร็จ รอตัดสินค่าวิ่ง + ประสานคืนของ'
+                : 'งานส่งไม่สำเร็จ ต้องประสานคืนของ',
             "งาน #{$job->job_number}: ".(RiderJob::FAILURE_REASONS[$job->failure_reason] ?? $job->failure_reason)
                 .($job->failure_note ? " — {$job->failure_note}" : '')
                 .($rider ? " (ไรเดอร์ {$rider->full_name})" : ''),
-            ['job_id' => (int) $job->id, 'rider_id' => $rider?->id]
+            ['job_id' => (int) $job->id, 'rider_id' => $rider?->id],
+            route('admin.rider-jobs.show', $job),
         );
     }
 

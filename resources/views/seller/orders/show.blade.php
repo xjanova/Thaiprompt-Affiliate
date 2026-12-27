@@ -189,6 +189,8 @@
                 </div>
             @endif
 
+            <x-rider.return-confirm :order="$order" :action="route('seller.orders.rider-return', $order->id)" />
+
             {{-- ส่งด้วยไรเดอร์ --}}
             @if($riderSummary)
                 <div class="tp-card" style="padding:20px;" data-tour="shop.order.rider">
@@ -234,6 +236,9 @@
                                 <a href="tel:{{ $riderSummary['rider']['phone'] }}" class="tp-btn tp-btn-sm">📞 โทร</a>
                             @endif
                         </div>
+                    @endif
+                    @if(! empty($riderSummary['rider']['delivery_stats']))
+                        <div x-data="{ s: @js($riderSummary['rider']['delivery_stats']) }"><x-rider.delivery-stats expr="s" full /></div>
                     @endif
                     @if(! empty($riderSummary['tracking_url']))
                         <a href="{{ $riderSummary['tracking_url'] }}" target="_blank" rel="noopener" class="tp-btn tp-btn-sm" style="margin-top:12px;">🗺️ ติดตามไรเดอร์แบบสด</a>
