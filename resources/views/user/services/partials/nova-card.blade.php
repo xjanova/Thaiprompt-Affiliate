@@ -36,16 +36,10 @@
             @endif
         </div>
         <div class="nvm-sn-svc__foot">
-            <div class="nvm-sn-price nvm-num"><small>เริ่มต้น</small>฿{{ number_format((float) $service->base_price, 0) }}<x-tpix-price :thb="$service->base_price" /></div>
+            <div class="nvm-sn-price nvm-num"><small>ราคาอ้างอิง</small>฿{{ number_format((float) $service->base_price, 0) }}<x-tpix-price :thb="$service->base_price" /></div>
             <span class="nvm-sn-stars" aria-label="คะแนน {{ number_format($snRating, 1) }} จาก 5">
                 <span class="is-on" aria-hidden="true">★</span><b class="nvm-num">{{ number_format($snRating, 1) }}</b>
             </span>
         </div>
-        @if(($service->pv_value ?? 0) > 0 || ($service->cashback_percentage ?? 0) > 0)
-            <div class="nvm-sn-chips">
-                @if(($service->pv_value ?? 0) > 0)<span class="nvm-chip nvm-chip--warn">{{ number_format((float) $service->pv_value) }} PV</span>@endif
-                @if(($service->cashback_percentage ?? 0) > 0)<span class="nvm-chip nvm-chip--ok">เงินคืน {{ rtrim(rtrim(number_format((float) $service->cashback_percentage, 2), '0'), '.') }}%</span>@endif
-            </div>
-        @endif
     </div>
 </a>

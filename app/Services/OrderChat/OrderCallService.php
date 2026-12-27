@@ -7,7 +7,6 @@ use App\Models\OrderCallCandidate;
 use App\Models\OrderConversation;
 use App\Models\OrderConversationMessage;
 use App\Models\User;
-use App\Services\Moderation\PartyCatalog;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -67,7 +66,7 @@ class OrderCallService
         }
         // โทรได้เฉพาะตอนออเดอร์ยังเปิดอยู่ (แชทยังพิมพ์ต่อได้อีกระยะหลังจบ แต่โทรไม่ได้แล้ว)
         if (! $context->callable()) {
-            throw OrderChatException::make(OrderChatException::CALL_ORDER_CLOSED, 'ออเดอร์นี้จบแล้ว โทรผ่านระบบไม่ได้ ส่งข้อความในแชทแทนได้นะ', 409);
+            throw OrderChatException::make(OrderChatException::CALL_ORDER_CLOSED, $context->noun().'นี้จบแล้ว โทรผ่านระบบไม่ได้ ส่งข้อความในแชทแทนได้นะ', 409);
         }
         if ($calleeUserId === $callerId || ! $context->isParticipant($calleeUserId)) {
             throw OrderChatException::make(OrderChatException::INVALID_CALLEE, 'เลือกคนที่จะโทรหาไม่ถูกต้อง', 422);
@@ -92,7 +91,7 @@ class OrderCallService
             OrderConversation::query()->whereKey($context->conversation->id)->lockForUpdate()->first();
 
             if (OrderCall::query()->where('conversation_id', $context->conversation->id)->whereIn('status', OrderCall::ACTIVE_STATUSES)->exists()) {
-                throw OrderChatException::make(OrderChatException::CALL_BUSY, 'มีสายของออเดอร์นี้กำลังคุยอยู่', 409);
+                throw OrderChatException::make(OrderChatException::CALL_BUSY, 'มีสายของ'.$context->noun().'นี้กำลังคุยอยู่', 409);
             }
 
             $busy = OrderCall::query()
@@ -208,7 +207,7 @@ class OrderCallService
         }
         // ออเดอร์จบระหว่างที่สายเรียกเข้า — load() วางสายให้แล้ว แจ้งเหตุผลให้ชัด
         if (! $context->callable()) {
-            throw OrderChatException::make(OrderChatException::CALL_ORDER_CLOSED, 'ออเดอร์นี้จบแล้ว รับสายผ่านระบบไม่ได้ ส่งข้อความในแชทแทนได้นะ', 409);
+            throw OrderChatException::make(OrderChatException::CALL_ORDER_CLOSED, $context->noun().'นี้จบแล้ว รับสายผ่านระบบไม่ได้ ส่งข้อความในแชทแทนได้นะ', 409);
         }
 
         $answerSdp = $this->cleanSdp($answerSdp);
@@ -333,8 +332,8 @@ class OrderCallService
             'peer' => [
                 'user_id' => $otherId,
                 'role' => $isCaller ? $call->callee_role : $call->caller_role,
-                'role_label' => PartyCatalog::roleLabel($isCaller ? $call->callee_role : $call->caller_role),
-                'name' => $context->nameOf($otherId) ?? PartyCatalog::roleLabel($isCaller ? $call->callee_role : $call->caller_role),
+                'role_label' => $context->roleLabel($isCaller ? $call->callee_role : $call->caller_role),
+                'name' => $context->nameOf($otherId) ?? $context->roleLabel($isCaller ? $call->callee_role : $call->caller_role),
             ],
             // ผู้รับได้ offer · ผู้โทรได้ answer หลังรับสาย — SDP ไม่ถูกส่งหลังสายจบ
             'offer_sdp' => ! $isCaller && $call->isActive() ? $call->offer_sdp : null,

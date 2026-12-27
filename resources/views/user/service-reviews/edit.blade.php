@@ -27,7 +27,7 @@
             <a class="nvm-ph__back" href="{{ route('user.service-reviews.index') }}"><svg class="nvm-ico"><use href="#nvm-i-arrow"/></svg>รีวิวของฉัน</a>
             <div class="nvm-eyebrow nvm-latin">Edit review</div>
             <h1 id="nvm-sne-h">{{ $pageTitle ?? 'แก้ไขรีวิว' }}</h1>
-            <p class="nvm-ph__lead">ปรับคะแนนและความคิดเห็นสำหรับ {{ $booking->service->name ?? 'บริการนี้' }}</p>
+            <p class="nvm-ph__lead">ปรับคะแนนและความคิดเห็นสำหรับ {{ $booking->display_name }}</p>
         </div>
         <img class="nvm-ph__art" src="{{ asset('images/nova/account/chat.webp') }}" alt="" width="200" height="200">
     </div>
@@ -71,7 +71,7 @@
     <aside class="nvm-card nvm-box" data-tour="service.review-edit.booking" aria-labelledby="nvm-sne-b-h">
         <div class="nvm-sec-h"><div><small class="nvm-latin">Booking</small><h2 id="nvm-sne-b-h">ข้อมูลการจอง</h2></div></div>
         <dl class="nvm-kv">
-            <dt>บริการ</dt><dd>{{ $booking->service->name ?? '-' }}</dd>
+            <dt>บริการ</dt><dd>{{ $booking->display_name }}</dd>
             <dt>ผู้ให้บริการ</dt><dd>{{ $providerName ?? '-' }}</dd>
             <dt>เลขที่จอง</dt><dd class="nvm-num">{{ $booking->booking_number }}</dd>
             <dt>ใช้บริการเสร็จ</dt><dd class="nvm-num">{{ $booking->completed_at ? $booking->completed_at->copy()->locale('th')->translatedFormat('j M Y') : '-' }}</dd>

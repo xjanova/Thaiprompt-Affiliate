@@ -13,6 +13,7 @@
 
 @php
     $bk = $booking;
+    $who = $bk->provider_word;
     $hasHome = $serviceLocation && $serviceLocation->latitude && $serviceLocation->longitude;
     $trackCfg = [
         'url' => route('user.bookings.track', $bk),
@@ -34,8 +35,8 @@
         <div class="nvm-ph__txt">
             <a class="nvm-ph__back" href="{{ route('user.bookings.show', $bk) }}"><svg class="nvm-ico"><use href="#nvm-i-arrow"/></svg>รายละเอียดการจอง</a>
             <div class="nvm-eyebrow nvm-latin">Live tracking</div>
-            <h1 id="nvm-os-bt-h">ติดตามผู้ให้บริการ</h1>
-            <p class="nvm-ph__lead"><span>{{ $bk->service?->name ?? 'บริการ' }}</span> · <span class="nvm-num">#{{ $bk->booking_number }}</span></p>
+            <h1 id="nvm-os-bt-h">ติดตาม{{ $who }}</h1>
+            <p class="nvm-ph__lead"><span>{{ $bk->display_name }}</span> · <span class="nvm-num">#{{ $bk->booking_number }}</span></p>
             <div class="nvm-pills">
                 <span class="nvm-pill nvm-pill--glass" x-text="statusText">{{ $bk->status_text }}</span>
                 <span class="nvm-pill nvm-pill--ok nvm-os-live" x-show="trackable" @if(! $trackable) x-cloak @endif><span class="nvm-os-dot is-on" aria-hidden="true"></span>อัปเดตสด</span>
@@ -50,7 +51,7 @@
     <span class="nvm-alert__ic"><svg class="nvm-ico"><use href="#nvm-i-info"/></svg></span>
     <div class="nvm-alert__txt">
         <b>ยังติดตามตำแหน่งไม่ได้ตอนนี้</b>
-        <p>ติดตามได้ตั้งแต่ผู้ให้บริการรับงานจนถึงระหว่างให้บริการ — สถานะตอนนี้: <span x-text="statusText">{{ $bk->status_text }}</span></p>
+        <p>ติดตามได้ตั้งแต่{{ $who }}รับงานจนถึงระหว่างให้บริการ — สถานะตอนนี้: <span x-text="statusText">{{ $bk->status_text }}</span></p>
     </div>
 </section>
 
@@ -73,7 +74,7 @@
 
     <aside class="nvm-stack">
         <section class="nvm-card nvm-box" data-tour="service.track.provider" aria-labelledby="nvm-os-bt-pv-h">
-            <div class="nvm-sec-h"><div><small class="nvm-latin">Provider</small><h2 id="nvm-os-bt-pv-h">ผู้ให้บริการ</h2></div></div>
+            <div class="nvm-sec-h"><div><small class="nvm-latin">Provider</small><h2 id="nvm-os-bt-pv-h">{{ $who }}</h2></div></div>
             <div class="nvm-os-who">
                 <span class="nvm-os-who__av"><svg class="nvm-ico"><use href="#nvm-i-user"/></svg></span>
                 <div class="nvm-os-who__t">
@@ -87,7 +88,7 @@
 
         <section class="nvm-card nvm-box" data-tour="service.track.share" aria-labelledby="nvm-os-bt-sh-h" x-show="trackable" @if(! $trackable) x-cloak @endif>
             <div class="nvm-sec-h"><div><small class="nvm-latin">Share location</small><h2 id="nvm-os-bt-sh-h">แชร์ตำแหน่งของฉัน</h2></div></div>
-            <p class="nvm-desc">ช่วยให้ผู้ให้บริการหาคุณเจอง่ายขึ้น ส่งเฉพาะตอนที่หน้านี้เปิดอยู่ ปิดได้ทุกเมื่อ</p>
+            <p class="nvm-desc">ช่วยให้{{ $who }}หาคุณเจอง่ายขึ้น ส่งเฉพาะตอนที่หน้านี้เปิดอยู่ ปิดได้ทุกเมื่อ</p>
             <label class="nvm-check nvm-os-share nvm-gap-t">
                 <input type="checkbox" :checked="sharing" @change="toggleShare($event.target.checked)" :disabled="! canGeo">
                 <span x-text="sharing ? 'กำลังแชร์ตำแหน่ง' : 'แชร์ตำแหน่งให้ผู้ให้บริการ'">แชร์ตำแหน่งให้ผู้ให้บริการ</span>

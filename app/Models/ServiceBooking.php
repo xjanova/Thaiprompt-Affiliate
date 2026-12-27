@@ -59,6 +59,12 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  * @property float $system_revenue รายได้รวมของระบบ
  * @property int|null $mlm_member_id สมาชิก MLM
  * @property array|null $metadata ข้อมูลเพิ่มเติม
+ * @property int|null $category_id หมวดอาชีพที่เรียก
+ * @property string|null $fee_model null = ราคาเต็มผ่านระบบ (รุ่นเดิม) · call_fee = ค่าธรรมเนียมเรียกอย่างเดียว
+ * @property array|null $intake คำตอบตามอาชีพ (ดู TradeCatalog::buildIntake)
+ * @property array|null $agreement ข้อเสนอราคา/เวลาล่าสุด
+ * @property float|null $agreed_price ค่างานที่ตกลงกัน (จ่ายกันเอง ไม่ผ่านระบบ)
+ * @property \Carbon\Carbon|null $search_started_at เริ่มหาผู้ให้บริการรอบล่าสุด
  */
 class ServiceBooking extends Model
 {
@@ -70,6 +76,8 @@ class ServiceBooking extends Model
         'booking_number',
         'user_id',
         'service_id',
+        'category_id',
+        'fee_model',
         'package_id',
         'provider_id',
         'scheduled_at',
@@ -111,6 +119,11 @@ class ServiceBooking extends Model
         'system_revenue',
         'mlm_member_id',
         'metadata',
+        // เรียกบริการตามอาชีพ (คำตอบของลูกค้า · ข้อตกลงราคา/เวลา · เริ่มหาผู้ให้บริการรอบล่าสุด)
+        'intake',
+        'agreement',
+        'agreed_price',
+        'search_started_at',
         // User Live Location (สำหรับ real-time tracking)
         'user_live_latitude',
         'user_live_longitude',
@@ -122,7 +135,16 @@ class ServiceBooking extends Model
         'rated_at',
     ];
 
+    /**
+     * คำตอบดิบมีข้อมูลที่ผู้ให้บริการเห็นได้หลังรับงานเท่านั้น (+ ที่เก็บรูป) → ส่งออกผ่าน BookingIntakePresenter ทางเดียว
+     */
+    protected $hidden = ['intake'];
+
     protected $casts = [
+        'intake' => 'array',
+        'agreement' => 'array',
+        'agreed_price' => 'decimal:2',
+        'search_started_at' => 'datetime',
         'scheduled_at' => 'datetime',
         'service_duration_minutes' => 'integer',
         'base_price' => 'decimal:2',
@@ -193,6 +215,14 @@ class ServiceBooking extends Model
     public function service(): BelongsTo
     {
         return $this->belongsTo(Service::class, 'service_id');
+    }
+
+    /**
+     * หมวดอาชีพที่เรียก (การจองรุ่นเดิมไม่มี → ใช้หมวดของบริการ)
+     */
+    public function category(): BelongsTo
+    {
+        return $this->belongsTo(ServiceCategory::class, 'category_id');
     }
 
     /**
@@ -405,6 +435,93 @@ class ServiceBooking extends Model
             && in_array($this->status, self::COMPLETABLE_STATUSES, true);
     }
 
+    /** จ่ายแค่ค่าธรรมเนียมเรียกบริการ ค่างานสองฝ่ายตกลงและจ่ายกันเอง */
+    public const FEE_MODEL_CALL = 'call_fee';
+
+    /** สถานะที่ผู้ให้บริการรับงานแล้วและยังไม่จบ (โทร แชต ตกลงราคาได้) */
+    public const ACCEPTED_STATUSES = ['provider_accepted', 'provider_on_way', 'in_progress'];
+
+    public function isCallFee(): bool
+    {
+        return $this->fee_model === self::FEE_MODEL_CALL;
+    }
+
+    /** ลูกค้าเลือก "เร็วที่สุด" (เวลานัดคือเวลาที่กดเรียก ไม่ใช่กำหนดที่เลยแล้ว) */
+    public function isUrgentNow(): bool
+    {
+        return ($this->intake['urgency'] ?? null) === 'now';
+    }
+
+    public function isAccepted(): bool
+    {
+        return in_array($this->status, self::ACCEPTED_STATUSES, true);
+    }
+
+    /** หมวดของงาน (รุ่นใหม่เก็บเอง · รุ่นเดิมตามบริการ) */
+    public function jobCategoryId(): ?int
+    {
+        return $this->category_id ? (int) $this->category_id : ($this->service?->category_id ? (int) $this->service->category_id : null);
+    }
+
+    /** แถวตำแหน่งที่ลูกค้าให้ไปทำงาน */
+    public function customerSpot(): ?ServiceBookingLocation
+    {
+        return $this->locations->firstWhere('type', 'service_location');
+    }
+
+    // ที่อยู่/ผู้ติดต่อเก็บในตาราง locations — เดิมหน้าเว็บอ่านชื่อพวกนี้จากการจองตรง ๆ แล้วได้ค่าว่างตลอด
+    public function getCustomerAddressAttribute(): ?string
+    {
+        return $this->customerSpot()?->address;
+    }
+
+    public function getCustomerLatitudeAttribute(): ?float
+    {
+        $lat = $this->customerSpot()?->latitude;
+
+        return $lat !== null ? (float) $lat : null;
+    }
+
+    public function getCustomerLongitudeAttribute(): ?float
+    {
+        $lng = $this->customerSpot()?->longitude;
+
+        return $lng !== null ? (float) $lng : null;
+    }
+
+    public function getContactNameAttribute(): ?string
+    {
+        return $this->customerSpot()?->contact_name;
+    }
+
+    public function getContactPhoneAttribute(): ?string
+    {
+        return $this->customerSpot()?->contact_phone;
+    }
+
+    /** ชื่อเรียกงานที่แสดงได้เสมอ (งานที่เรียกจากหมวดไม่มี service) */
+    public function getDisplayNameAttribute(): string
+    {
+        return $this->service?->name ?? $this->category?->name ?? $this->package?->name ?? 'บริการ';
+    }
+
+    /** คำเรียกผู้ให้บริการของงานนี้ เช่น หมอนวด ครู ช่างแอร์ */
+    public function getProviderWordAttribute(): string
+    {
+        return (string) ($this->intake['provider_word'] ?? 'ผู้ให้บริการ');
+    }
+
+    /**
+     * ยกเลิกแล้วไม่คืนค่าธรรมเนียมไหม: ลูกค้าเป็นฝ่ายยกเลิกหลังมีคนรับงานแล้วเท่านั้น
+     * (ยังไม่มีคนรับ / อีกฝ่ายไปไม่ได้ / ระบบหรือแอดมินยกเลิก = คืนเต็ม)
+     */
+    public function keepsCallFeeWhenCancelledBy(string $cancelledBy): bool
+    {
+        return $this->isCallFee()
+            && in_array($cancelledBy, ['customer', 'user'], true)
+            && $this->isAccepted();
+    }
+
     /**
      * สถานะที่รอช่างตอบรับ (รับ/ปฏิเสธได้)
      */
@@ -417,6 +534,11 @@ class ServiceBooking extends Model
 
     public function canCancel(): bool
     {
+        // งานแบบค่าธรรมเนียมเรียก: อีกฝ่ายออกเดินทางแล้วก็ยังยกเลิกได้ (ไม่ได้ค่าธรรมเนียมคืน)
+        if ($this->isCallFee() && $this->status === 'provider_on_way') {
+            return true;
+        }
+
         // 🐛 เดิมไม่มี provider_rejected → ช่างปฏิเสธแล้วลูกค้ายกเลิกเองไม่ได้ เงินค้างในระบบ
         return in_array($this->status, [
             'pending',
@@ -471,6 +593,9 @@ class ServiceBooking extends Model
             'provider_id' => $provider->id,
             'provider_notified_at' => now(),
             'provider_response_deadline' => now()->addMinutes($responseMinutes),
+            // เริ่มนับของคนใหม่ (เดิมค้างเวลาดู/รับของคนก่อนหน้า)
+            'provider_viewed_at' => null,
+            'provider_accepted_at' => null,
             'status' => 'notifying_provider',
         ]);
 
@@ -758,6 +883,7 @@ class ServiceBooking extends Model
             'provider_viewed' => 'viewed',
             'provider_accepted' => 'accepted',
             'provider_rejected' => 'rejected',
+            'provider_withdrew' => 'rejected',
             'journey_started' => 'on_way',
             'service_started' => 'started',
             'service_completed' => 'completed',
@@ -796,6 +922,22 @@ class ServiceBooking extends Model
      */
     public function getStatusTextAttribute(): string
     {
+        if ($this->isCallFee()) {
+            $who = $this->provider_word;
+            $text = match ($this->status) {
+                'pending' => 'รอจ่ายค่าธรรมเนียม',
+                'paid', 'provider_rejected' => "กำลังหา{$who}",
+                'notifying_provider', 'waiting_provider' => "รอ{$who}ตอบรับ",
+                'provider_accepted' => "{$who}รับงานแล้ว",
+                'provider_on_way' => "{$who}กำลังเดินทาง",
+                'in_progress' => 'กำลังทำงาน',
+                default => null,
+            };
+            if ($text !== null) {
+                return $text;
+            }
+        }
+
         return match ($this->status) {
             'pending' => 'รอชำระเงิน',
             'paid' => 'ชำระเงินแล้ว',
@@ -824,6 +966,6 @@ class ServiceBooking extends Model
      */
     public function getScheduledAtFormattedAttribute(): string
     {
-        return $this->scheduled_at->format('d/m/Y H:i');
+        return $this->isUrgentNow() ? 'เร็วที่สุด' : $this->scheduled_at->format('d/m/Y H:i');
     }
 }

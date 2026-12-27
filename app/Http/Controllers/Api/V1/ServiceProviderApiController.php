@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Http\Controllers\Concerns\HandlesServiceCalls;
 use App\Http\Controllers\Controller;
 use App\Models\Rider;
 use App\Models\ServiceArea;
@@ -9,6 +10,8 @@ use App\Models\ServiceBooking;
 use App\Models\ServiceCategory;
 use App\Models\ServiceProvider;
 use App\Services\ServiceBookingService;
+use App\Services\ServiceTrades\BookingIntakePresenter;
+use App\Services\ServiceTrades\TradeCatalog;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -26,8 +29,11 @@ use Illuminate\Support\Facades\Storage;
  */
 class ServiceProviderApiController extends Controller
 {
+    use HandlesServiceCalls;
+
     public function __construct(
-        protected ServiceBookingService $bookingService
+        protected ServiceBookingService $bookingService,
+        protected BookingIntakePresenter $intakePresenter
     ) {}
 
     /**
@@ -41,7 +47,8 @@ class ServiceProviderApiController extends Controller
             'success' => true,
             'data' => [
                 'categories' => ServiceCategory::active()->ordered()
-                    ->get(['id', 'name', 'slug', 'description', 'icon', 'image', 'color']),
+                    ->get(['id', 'name', 'slug', 'description', 'icon', 'image', 'color'])
+                    ->each(fn (ServiceCategory $c) => $c->setAttribute('provider_word', app(TradeCatalog::class)->forCategory($c)['provider'])),
                 'areas' => ServiceArea::active()->orderBy('province')->orderBy('sort_order')
                     ->get(['id', 'name', 'province', 'district', 'center_latitude', 'center_longitude']),
                 'banks' => self::BANKS,
@@ -407,7 +414,7 @@ class ServiceProviderApiController extends Controller
 
         $query = ServiceBooking::where('provider_id', $provider->id)
             ->whereIn('status', $statuses)
-            ->with(['service:id,name,category_id,duration_minutes,images', 'service.category:id,name,icon,color', 'locations']);
+            ->with(['service:id,name,category_id,duration_minutes,images', 'service.category:id,name,icon,color', 'category:id,name,icon,color', 'locations']);
 
         $query = $tab === 'history' ? $query->latest('updated_at') : $query->orderBy('scheduled_at');
 
@@ -443,7 +450,7 @@ class ServiceProviderApiController extends Controller
         }
 
         $booking->markAsViewed();
-        $booking->load(['service.category', 'locations', 'items', 'user:id,name']);
+        $booking->load(['service.category', 'category', 'locations', 'items', 'user:id,name']);
 
         return response()->json(['success' => true, 'data' => $this->presentBooking($booking, true)]);
     }
@@ -469,7 +476,7 @@ class ServiceProviderApiController extends Controller
      */
     public function complete(Request $request, ServiceBooking $booking): JsonResponse
     {
-        return $this->lifecycle($request, $booking, fn () => $this->bookingService->completeService($booking), 'จบงานแล้ว รายได้เข้ากระเป๋าเงินของคุณ');
+        return $this->lifecycle($request, $booking, fn () => $this->bookingService->completeService($booking), $booking->isCallFee() ? 'จบงานแล้ว รับค่างานจากลูกค้าโดยตรงได้เลย' : 'จบงานแล้ว รายได้เข้ากระเป๋าเงินของคุณ');
     }
 
     /**
@@ -498,11 +505,12 @@ class ServiceProviderApiController extends Controller
             ->get()
             ->map(fn ($r) => ['date' => (string) $r->date, 'total' => round((float) $r->total, 2), 'jobs' => (int) $r->jobs]);
 
-        $recent = (clone $base)->with('service:id,name')->latest('completed_at')->limit(20)->get()
+        $recent = (clone $base)->with(['service:id,name', 'category:id,name'])->latest('completed_at')->limit(20)->get()
             ->map(fn ($b) => [
                 'id' => $b->id,
                 'booking_number' => $b->booking_number,
-                'service_name' => $b->service->name ?? 'บริการ',
+                'service_name' => $b->display_name,
+                'agreed_price' => $b->agreed_price !== null ? round((float) $b->agreed_price, 2) : null,
                 'completed_at' => optional($b->completed_at)->toIso8601String(),
                 'earnings' => round((float) $b->provider_earnings, 2),
             ]);
@@ -513,6 +521,8 @@ class ServiceProviderApiController extends Controller
                 'days' => $days,
                 'total' => round((float) (clone $base)->sum('provider_earnings'), 2),
                 'jobs' => (clone $base)->count(),
+                // ค่างานที่ตกลงกับลูกค้าเอง (รับเงินโดยตรง ไม่ผ่านระบบ)
+                'agreed_total' => round((float) (clone $base)->sum('agreed_price'), 2),
                 'today' => round((float) ServiceBooking::where('provider_id', $provider->id)
                     ->where('status', 'completed')->whereDate('completed_at', today())->sum('provider_earnings'), 2),
                 'lifetime' => round((float) ($provider->total_earnings ?? 0), 2),
@@ -525,6 +535,57 @@ class ServiceProviderApiController extends Controller
     // ===========================================
     // ภายใน
     // ===========================================
+
+    /**
+     * รับไปแล้วแต่ไปไม่ได้ → คืนงานให้ระบบหาคนใหม่
+     *
+     * POST /api/v1/provider/bookings/{booking}/withdraw {reason}
+     */
+    public function withdraw(Request $request, ServiceBooking $booking): JsonResponse
+    {
+        $provider = $this->provider($request);
+        if (! $provider || (int) $booking->provider_id !== (int) $provider->id) {
+            return $this->forbidden();
+        }
+        $validated = $request->validate(['reason' => 'required|string|max:500'], ['reason.required' => 'กรุณาบอกเหตุผลสั้น ๆ']);
+
+        try {
+            $this->bookingService->withdrawBooking($booking, $validated['reason'], (int) $provider->id);
+        } catch (\DomainException $e) {
+            return response()->json(['success' => false, 'message' => $e->getMessage()], 422);
+        }
+
+        return response()->json(['success' => true, 'message' => 'คืนงานแล้ว ระบบกำลังหาคนใหม่ให้ลูกค้า']);
+    }
+
+    /**
+     * ส่งสรุปราคา/เวลาที่คุยกันได้ ให้ลูกค้ายืนยัน
+     *
+     * POST /api/v1/provider/bookings/{booking}/agreement {price?, scheduled_at?, note?}
+     */
+    public function proposeAgreement(Request $request, ServiceBooking $booking): JsonResponse
+    {
+        $terms = $this->validateAgreement($request);
+
+        return $this->lifecycle($request, $booking, fn () => $this->bookingService->proposeAgreement($booking, BookingIntakePresenter::PROVIDER, $terms), 'ส่งให้ลูกค้ายืนยันแล้ว');
+    }
+
+    /**
+     * ตอบข้อเสนอของลูกค้า
+     *
+     * POST /api/v1/provider/bookings/{booking}/agreement/respond {accept, proposed_at?}
+     */
+    public function respondAgreement(Request $request, ServiceBooking $booking): JsonResponse
+    {
+        $validated = $request->validate(['accept' => 'required|boolean', 'proposed_at' => 'nullable|string|max:40']);
+
+        return $this->lifecycle(
+            $request,
+            $booking,
+            fn () => $this->bookingService->respondAgreement($booking, BookingIntakePresenter::PROVIDER, (bool) $validated['accept'], $validated['proposed_at'] ?? null),
+            $validated['accept'] ? 'ตกลงแล้ว' : 'บอกลูกค้าแล้วว่าขอคุยเพิ่ม'
+        );
+    }
 
     /**
      * รันขั้นตอนงาน (เดินทาง/เริ่ม/จบ) ของช่างเจ้าของงาน — ข้อผิดพลาดจาก state guard ตอบ 422 ภาษาไทย
@@ -540,7 +601,7 @@ class ServiceProviderApiController extends Controller
             $action();
         } catch (\Throwable $e) {
             // state guard ของระบบโยน \Exception ข้อความไทย — อย่างอื่นไม่ส่งข้อความดิบให้แอป
-            $domain = get_class($e) === \Exception::class;
+            $domain = in_array(get_class($e), [\Exception::class, \DomainException::class], true);
             if (! $domain) {
                 report($e);
             }
@@ -637,6 +698,7 @@ class ServiceProviderApiController extends Controller
     {
         $location = $booking->locations->firstWhere('type', 'service_location') ?? $booking->locations->first();
         $accepted = in_array($booking->status, ServiceBooking::COMPLETABLE_STATUSES, true) || $booking->status === 'completed';
+        $category = $booking->category ?? $booking->service?->category;
 
         $data = [
             'id' => $booking->id,
@@ -650,15 +712,18 @@ class ServiceProviderApiController extends Controller
             'total_amount' => round((float) $booking->total_amount, 2),
             'provider_earnings' => round((float) $booking->provider_earnings, 2),
             'payment_status' => $booking->payment_status,
-            'service' => $booking->service ? [
-                'id' => $booking->service->id,
-                'name' => $booking->service->name,
-                'category' => $booking->service->category ? [
-                    'name' => $booking->service->category->name,
-                    'icon' => $booking->service->category->icon,
-                    'color' => $booking->service->category->color,
+            'call_fee_model' => $booking->isCallFee(),
+            // งานที่เรียกจากหมวดอาชีพไม่มี service → ใช้ชื่อหมวดแทน (แอปทุกรุ่นอ่านช่องนี้เป็นชื่องาน)
+            'service' => $booking->service || $category ? [
+                'id' => $booking->service?->id,
+                'name' => $booking->display_name,
+                'category' => $category ? [
+                    'name' => $category->name,
+                    'icon' => $category->icon,
+                    'color' => $category->color,
                 ] : null,
             ] : null,
+            'job' => $this->intakePresenter->present($booking, BookingIntakePresenter::PROVIDER),
             'location' => $location ? [
                 // ก่อนรับงาน ปัดพิกัดเหลือ 2 ตำแหน่ง (~1 กม.) พอให้รู้ย่าน ไม่ชี้บ้านลูกค้า
                 'latitude' => $accepted ? (float) $location->latitude : round((float) $location->latitude, 2),
@@ -703,12 +768,7 @@ class ServiceProviderApiController extends Controller
      */
     protected function roughArea(string $address): ?string
     {
-        $parts = array_values(array_filter(array_map('trim', preg_split('/[,\s]{2,}|,/u', $address) ?: [])));
-        if ($parts === []) {
-            return null;
-        }
-
-        return implode(' ', array_slice($parts, -2));
+        return BookingIntakePresenter::roughArea($address);
     }
 
     /**

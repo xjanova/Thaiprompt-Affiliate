@@ -91,7 +91,7 @@ class GpsMonitoringController extends Controller
                 'booking_number' => $booking->booking_number,
                 'status' => $booking->status,
                 'status_label' => $booking->status_text ?? $booking->status,
-                'service_name' => $booking->service->name ?? 'ไม่ระบุ',
+                'service_name' => $booking->display_name,
                 'user_id' => $booking->user_id,
                 'user_name' => $booking->user->name ?? 'ไม่ระบุ',
                 'provider_id' => $booking->provider_id,

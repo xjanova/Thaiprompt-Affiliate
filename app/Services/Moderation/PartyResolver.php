@@ -7,6 +7,8 @@ use App\Models\FreshMarketSeller;
 use App\Models\Order;
 use App\Models\Rider;
 use App\Models\RiderJob;
+use App\Models\ServiceBooking;
+use App\Models\ServiceProvider;
 use App\Models\User;
 use App\Models\VendorStore;
 use Illuminate\Database\Eloquent\Model;
@@ -14,7 +16,7 @@ use Illuminate\Database\Eloquent\Model;
 /**
  * หาว่า "ใครเป็นฝ่ายไหน" ในธุรกรรมหนึ่ง และผู้ใช้มีบทบาทนั้นจริงหรือไม่
  *
- * ธุรกรรมที่รองรับ: Order (ร้านค้า) · FreshMarketOrder (ตลาดไทยพร้อม) · RiderJob (งานไรเดอร์)
+ * ธุรกรรมที่รองรับ: Order (ร้านค้า) · FreshMarketOrder (ตลาดไทยพร้อม) · RiderJob (งานไรเดอร์) · ServiceBooking (เรียกบริการ)
  *   - Order          : ผู้ซื้อ = orders.user_id · ร้าน = order_items.seller_id · ไรเดอร์ = งานของออเดอร์นี้
  *   - FreshMarketOrder: ผู้ซื้อ = buyer_id · ร้าน = fresh_market_sellers.user_id · ไรเดอร์ = rider_job_id + งานของออเดอร์นี้
  *   - RiderJob       : ไรเดอร์ = riders.user_id · ผู้ซื้อ = customer_id · ฝ่ายของออเดอร์ต้นทาง (ผู้ซื้อ/ร้าน)
@@ -71,6 +73,12 @@ class PartyResolver
                     $add(Rider::withTrashed()->whereKey($riderId)->value('user_id'), PartyCatalog::ROLE_RIDER);
                 }
             }
+        } elseif ($source instanceof ServiceBooking) {
+            $add($source->user_id, PartyCatalog::ROLE_BUYER);
+            // นับเป็นคู่กรณีเมื่อรับงานแล้วเท่านั้น (แค่ถูกเสนองานยังไม่ได้เจอกัน)
+            if ($source->provider_accepted_at) {
+                $add($source->provider?->user_id, PartyCatalog::ROLE_PROVIDER);
+            }
         } elseif ($source instanceof RiderJob) {
             if ($source->rider_id) {
                 $add(Rider::withTrashed()->whereKey($source->rider_id)->value('user_id'), PartyCatalog::ROLE_RIDER);
@@ -118,6 +126,7 @@ class PartyResolver
             PartyCatalog::ROLE_STORE => VendorStore::where('user_id', $userId)->exists()
                 || FreshMarketSeller::where('user_id', $userId)->exists(),
             PartyCatalog::ROLE_RIDER => Rider::withTrashed()->where('user_id', $userId)->exists(),
+            PartyCatalog::ROLE_PROVIDER => ServiceProvider::where('user_id', $userId)->exists(),
             default => false,
         };
     }
@@ -145,6 +154,12 @@ class PartyResolver
         } elseif ($role === PartyCatalog::ROLE_RIDER) {
             foreach (Rider::withTrashed()->whereIn('user_id', $userIds)->get(['user_id', 'full_name']) as $rider) {
                 $names[(int) $rider->user_id] = self::shortName((string) $rider->full_name);
+            }
+        }
+
+        if ($role === PartyCatalog::ROLE_PROVIDER) {
+            foreach (ServiceProvider::whereIn('user_id', $userIds)->get(['user_id', 'name']) as $provider) {
+                $names[(int) $provider->user_id] = self::shortName((string) $provider->name);
             }
         }
 

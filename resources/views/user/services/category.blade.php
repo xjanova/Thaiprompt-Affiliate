@@ -1,5 +1,6 @@
 {{--
-    บริการในหมวดหมู่ (ธีมโนวาเต็ม) — ServiceBookingController::category
+    หน้าเรียกบริการของอาชีพหนึ่ง (ธีมโนวาเต็ม) — ServiceBookingController::category
+    - ฟอร์มเรียกอยู่บนสุด (คำถามต่างกันตามอาชีพ) · บริการที่มีราคาอ้างอิงอยู่ด้านล่าง
     - เรียงลำดับส่ง ?sort= ไปให้เซิร์ฟเวอร์ (เดิม dropdown ไม่มีผลอะไร)
     - ช่องค้นหากรองการ์ดในหน้านี้ทันทีฝั่งเบราว์เซอร์ (เฉพาะบริการที่โหลดอยู่ในหน้าปัจจุบัน)
 --}}
@@ -7,7 +8,7 @@
 
 @section('title', $category->name.' · บริการ')
 
-@push('styles')<link rel="stylesheet" href="{{ asset('theme-nova/member/services-nfc.css') }}?v={{ filemtime(public_path('theme-nova/member/services-nfc.css')) }}">@endpush
+@push('styles')<link rel="stylesheet" href="{{ asset('theme-nova/member/orders-shipping.css') }}?v={{ filemtime(public_path('theme-nova/member/orders-shipping.css')) }}"><link rel="stylesheet" href="{{ asset('theme-nova/member/services-nfc.css') }}?v={{ filemtime(public_path('theme-nova/member/services-nfc.css')) }}">@endpush
 
 @php
     $sort = $sort ?? 'popular';
@@ -34,13 +35,21 @@
                 <p class="nvm-ph__lead">{{ $category->description }}</p>
             @endif
             <div class="nvm-pills">
-                <span class="nvm-pill nvm-pill--glass"><svg class="nvm-ico"><use href="#nvm-i-grid"/></svg><span class="nvm-num">{{ number_format($services->total()) }}</span>&nbsp;บริการ</span>
+                <span class="nvm-pill nvm-pill--gold nvm-num">ค่าธรรมเนียม {{ number_format((float) $trade['fee'], 0) }} บาทต่อบิล</span>
+                <span class="nvm-pill nvm-pill--glass">ค่างานตกลงกันเอง</span>
             </div>
         </div>
         <img class="nvm-ph__art" src="{{ asset('images/nova/svc/store.webp') }}" alt="" width="200" height="200">
     </div>
 </section>
 
+<section class="nvm-card nvm-box nvm-sn-callbox" id="nvm-sn-book" aria-labelledby="nvm-snc-call-h">
+    <div class="nvm-sec-h"><div><small class="nvm-latin">Request</small><h2 id="nvm-snc-call-h">{{ $trade['call'] }}</h2></div></div>
+    @include('user.services.partials.call-form', ['category' => $category, 'trade' => $trade, 'service' => null])
+</section>
+
+@if($services->count() > 0)
+<div class="nvm-sec-h"><div><small class="nvm-latin">Price guide</small><h2>บริการพร้อมราคาอ้างอิง</h2></div></div>
 <section class="nvm-card nvm-box" aria-label="ค้นหาและเรียงลำดับ">
     <form class="nvm-filter" action="{{ route('user.services.category', $category) }}" method="GET" @submit.prevent>
         <div class="nvm-field" data-tour="service.category.search">
@@ -58,7 +67,6 @@
     </form>
 </section>
 
-@if($services->count() > 0)
     <div class="nvm-sn-grid">
         @foreach($services as $service)
             <div class="nvm-sn-cell" x-show="match(@js(mb_strtolower($service->name)))">
@@ -69,15 +77,6 @@
     @if($services->hasPages())
         <div class="nvm-pager">{{ $services->links() }}</div>
     @endif
-@else
-    <div class="nvm-card nvm-box">
-        <div class="nvm-empty">
-            <img src="{{ asset('images/nova/deco/lantern.webp') }}" alt="" width="86" height="86" loading="lazy">
-            <b>ยังไม่มีบริการในหมวดนี้</b>
-            ยังไม่มีบริการในหมวด “{{ $category->name }}” ในขณะนี้ ลองดูหมวดอื่นก่อนได้
-            <div><a class="nvm-btn nvm-btn--gold" href="{{ route('user.services.index') }}">ดูบริการทั้งหมด</a></div>
-        </div>
-    </div>
 @endif
 
 @if(isset($relatedCategories) && $relatedCategories->isNotEmpty())
@@ -94,7 +93,6 @@
                         @endif
                     </span>
                     <b>{{ $related->name }}</b>
-                    <small class="nvm-num">{{ number_format($related->services_count ?? 0) }}</small>
                 </a>
             @endforeach
         </nav>

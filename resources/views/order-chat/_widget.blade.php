@@ -1,7 +1,7 @@
 {{--
  | 💬📞 แชท + โทรในระบบระหว่างออเดอร์ (2026-12-20) — ปุ่มบนหน้าออเดอร์ + แผงแชท/โทร
  |
- | ใช้: @include('order-chat._widget', ['chatType' => 'shop'|'fresh-market', 'chatOrderId' => $order->id])
+ | ใช้: @include('order-chat._widget', ['chatType' => 'shop'|'fresh-market'|'service', 'chatOrderId' => $order->id])
  | วางได้ที่หน้าออเดอร์ของผู้ซื้อ · ร้าน · ไรเดอร์ — ไม่ใช่ผู้ร่วมห้อง / ออเดอร์ไม่มีห้อง / ปิดระบบ = ไม่แสดงอะไรเลย
  | ?chat=1 ในลิงก์ (มาจากการแจ้งเตือน) = เปิดแผงแชทให้ทันที
  |
@@ -10,8 +10,11 @@
 --}}
 @php
     $chatUser = auth()->user();
+    // คำเรียกในห้อง: งานบริการไม่ใช่ "ออเดอร์"
+    $chatIsJob = ($chatType ?? null) === 'service';
+    $chatNoun = $chatIsJob ? 'งาน' : 'ออเดอร์';
     $chatBadge = null;
-    if ($chatUser && isset($chatType, $chatOrderId) && in_array($chatType, ['shop', 'fresh-market'], true)) {
+    if ($chatUser && isset($chatType, $chatOrderId) && in_array($chatType, ['shop', 'fresh-market', 'service'], true)) {
         try {
             $chatBadge = app(\App\Services\OrderChat\OrderChatService::class)->badge($chatUser, $chatType, (int) $chatOrderId);
         } catch (\Throwable $e) {
@@ -37,8 +40,8 @@
         <div class="flex-1 min-w-0">
             <div class="font-semibold text-gray-900 dark:text-gray-100">💬 แชท &amp; โทรในระบบ</div>
             <div class="text-sm text-gray-600 dark:text-gray-300">
-                <span x-show="writable">คุยกับผู้ซื้อ · ร้าน · ไรเดอร์ของออเดอร์นี้ ส่งรูป ข้อความเสียง หรือโทรผ่านเน็ต ไม่เสียค่าโทร</span>
-                <span x-show="!writable" x-cloak>ออเดอร์นี้จบแล้ว เปิดดูข้อความเก่าได้อย่างเดียว</span>
+                <span x-show="writable">{{ $chatIsJob ? 'คุยราคาและนัดเวลากับอีกฝ่ายของงานนี้' : 'คุยกับผู้ซื้อ · ร้าน · ไรเดอร์ของออเดอร์นี้' }} ส่งรูป ข้อความเสียง หรือโทรผ่านเน็ต ไม่เสียค่าโทร</span>
+                <span x-show="!writable" x-cloak>{{ $chatNoun }}นี้จบแล้ว เปิดดูข้อความเก่าได้อย่างเดียว</span>
             </div>
         </div>
         <button type="button" @click="openPanel()"
@@ -55,7 +58,7 @@
             <div x-show="call && callPhase === 'incoming'" x-cloak class="fixed inset-0 z-[120] flex items-end sm:items-center justify-center bg-black/60 p-4">
                 <div class="w-full max-w-sm rounded-3xl bg-white dark:bg-gray-900 p-6 text-center shadow-2xl">
                     <div class="text-5xl mb-2 animate-pulse">📞</div>
-                    <div class="text-sm text-gray-500 dark:text-gray-400">สายเรียกเข้าผ่านระบบ · ออเดอร์ <span x-text="call && call.order ? call.order.number : ''"></span></div>
+                    <div class="text-sm text-gray-500 dark:text-gray-400">สายเรียกเข้าผ่านระบบ · {{ $chatNoun }} <span x-text="call && call.order ? call.order.number : ''"></span></div>
                     <div class="mt-1 text-xl font-bold text-gray-900 dark:text-gray-100" x-text="call ? call.peer.name : ''"></div>
                     <div class="text-sm text-emerald-600 dark:text-emerald-400" x-text="call ? call.peer.role_label : ''"></div>
                     <p x-show="!rtcOk" class="mt-3 text-sm text-amber-600 dark:text-amber-400">เบราว์เซอร์นี้รับสายไม่ได้ เปิดในแอปหรือ Chrome/Safari รุ่นใหม่</p>
@@ -69,7 +72,7 @@
             {{-- ===== หน้าจอระหว่างโทร ===== --}}
             <div x-show="call && ['outgoing','connecting','active','ended'].includes(callPhase)" x-cloak class="fixed inset-0 z-[120] flex items-center justify-center bg-gradient-to-b from-emerald-900 to-gray-950 p-6">
                 <div class="w-full max-w-sm text-center text-white">
-                    <div class="text-sm text-emerald-200">โทรผ่านระบบ · ออเดอร์ <span x-text="call && call.order ? call.order.number : ''"></span></div>
+                    <div class="text-sm text-emerald-200">โทรผ่านระบบ · {{ $chatNoun }} <span x-text="call && call.order ? call.order.number : ''"></span></div>
                     <div class="mt-6 mx-auto w-24 h-24 rounded-full bg-white/10 flex items-center justify-center text-5xl" :class="callPhase === 'outgoing' ? 'animate-pulse' : ''">📞</div>
                     <div class="mt-4 text-2xl font-bold" x-text="call ? call.peer.name : ''"></div>
                     <div class="text-emerald-200" x-text="call ? call.peer.role_label : ''"></div>
@@ -92,7 +95,7 @@
                     <div class="flex items-center gap-3 px-4 py-3 border-b border-gray-200 dark:border-gray-700">
                         <button type="button" @click="close()" class="w-10 h-10 rounded-full hover:bg-gray-100 dark:hover:bg-gray-800 text-gray-700 dark:text-gray-200" aria-label="ปิดแชท">←</button>
                         <div class="flex-1 min-w-0">
-                            <div class="font-semibold text-gray-900 dark:text-gray-100 truncate">แชทออเดอร์ <span x-text="room ? room.order.number : ''"></span></div>
+                            <div class="font-semibold text-gray-900 dark:text-gray-100 truncate">แชท{{ $chatNoun }} <span x-text="room ? room.order.number : ''"></span></div>
                             <div class="text-xs text-gray-500 dark:text-gray-400 truncate" x-text="participantLine()"></div>
                         </div>
                     </div>
@@ -187,7 +190,7 @@
 
                     {{-- ห้องปิดแล้ว --}}
                     <div x-show="room && !room.writable" x-cloak class="px-4 py-3 text-sm text-center bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300 border-t border-gray-200 dark:border-gray-700">
-                        ออเดอร์นี้จบแล้ว ห้องแชทเป็นแบบอ่านอย่างเดียว
+                        {{ $chatNoun }}นี้จบแล้ว ห้องแชทเป็นแบบอ่านอย่างเดียว
                     </div>
 
                     {{-- ช่องพิมพ์ --}}

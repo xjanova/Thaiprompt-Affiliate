@@ -667,6 +667,8 @@ Route::prefix('team-transfer')->name('team-transfer.')->group(function () {
 Route::prefix('services')->name('services.')->group(function () {
     Route::get('/', [\App\Http\Controllers\User\ServiceBookingController::class, 'index'])->name('index');
     Route::get('/category/{category}', [\App\Http\Controllers\User\ServiceBookingController::class, 'category'])->name('category');
+    // เรียกบริการตามอาชีพ (ค่าธรรมเนียมต่อบิล ค่างานตกลงกันเอง)
+    Route::post('/category/{category}/call', [\App\Http\Controllers\User\ServiceBookingController::class, 'storeCall'])->middleware('throttle:20,1,web-service-call')->name('call');
     Route::get('/{service}', [\App\Http\Controllers\User\ServiceBookingController::class, 'show'])->name('show');
     Route::get('/{service}/book', [\App\Http\Controllers\User\ServiceBookingController::class, 'book'])->name('book');
     Route::post('/{service}/book', [\App\Http\Controllers\User\ServiceBookingController::class, 'storeBooking'])->name('store-booking');
@@ -681,6 +683,9 @@ Route::prefix('bookings')->name('bookings.')->group(function () {
     // ลูกค้าแชร์ตำแหน่งตัวเองจากหน้าติดตาม (หน้าส่งทุก ~30 วินาทีระหว่างเปิดแชร์)
     Route::post('/{booking}/location', [\App\Http\Controllers\User\ServiceBookingController::class, 'shareLocation'])->middleware('throttle:20,1')->name('location');
     Route::post('/{booking}/cancel', [\App\Http\Controllers\User\ServiceBookingController::class, 'cancelBooking'])->name('cancel');
+    // ข้อตกลงราคา/เวลาหลังคุยกัน
+    Route::post('/{booking}/agreement', [\App\Http\Controllers\User\ServiceBookingController::class, 'proposeAgreement'])->middleware('throttle:20,1,web-booking-agreement')->name('agreement');
+    Route::post('/{booking}/agreement/respond', [\App\Http\Controllers\User\ServiceBookingController::class, 'respondAgreement'])->middleware('throttle:20,1,web-booking-agreement')->name('agreement.respond');
 });
 
 // Service Reviews (User's reviews)
@@ -717,9 +722,9 @@ Route::prefix('moderation')->name('moderation.')->group(function () {
     Route::get('/', [\App\Http\Controllers\User\ModerationController::class, 'index'])->name('index');
 
     Route::controller(\App\Http\Controllers\Moderation\PartyActionController::class)->group(function () {
-        Route::get('/categories/{role}', 'categories')->where('role', 'buyer|store|rider')->name('categories');
-        Route::get('/reputation/{role}/{userId}', 'reputation')->where('role', 'buyer|store|rider')->whereNumber('userId')->name('reputation');
-        Route::get('/parties/{source}/{id}', 'parties')->where('source', 'shop|fresh-market|rider-job')->whereNumber('id')->name('parties');
+        Route::get('/categories/{role}', 'categories')->where('role', 'buyer|store|rider|provider')->name('categories');
+        Route::get('/reputation/{role}/{userId}', 'reputation')->where('role', 'buyer|store|rider|provider')->whereNumber('userId')->name('reputation');
+        Route::get('/parties/{source}/{id}', 'parties')->where('source', 'shop|fresh-market|rider-job|service')->whereNumber('id')->name('parties');
         Route::get('/reports', 'myReports')->name('reports.index');
         Route::post('/reports', 'storeReport')->middleware('throttle:10,1,web-moderation-report')->name('reports.store');
         Route::get('/blocks', 'myBlocks')->name('blocks.index');

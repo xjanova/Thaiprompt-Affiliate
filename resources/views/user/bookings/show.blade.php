@@ -9,12 +9,14 @@
 
 @section('title', 'รายละเอียดการจอง #'.$booking->booking_number)
 
-@push('styles')<link rel="stylesheet" href="{{ asset('theme-nova/member/orders-shipping.css') }}?v={{ filemtime(public_path('theme-nova/member/orders-shipping.css')) }}">@endpush
+@push('styles')<link rel="stylesheet" href="{{ asset('theme-nova/member/orders-shipping.css') }}?v={{ filemtime(public_path('theme-nova/member/orders-shipping.css')) }}"><link rel="stylesheet" href="{{ asset('theme-nova/member/services-nfc.css') }}?v={{ filemtime(public_path('theme-nova/member/services-nfc.css')) }}">@endpush
 
 @php
     use Illuminate\Support\Facades\Route as RouteFacade;
 
     $bk = $booking;
+    $job = $job ?? null;               // null = การจองรุ่นเก่า (จ่ายค่างานผ่านระบบ)
+    $who = $bk->provider_word;
     $provider = $bk->provider;
     $fmt = fn ($d) => $d ? $d->copy()->timezone('Asia/Bangkok')->format('d/m/Y H:i') : null;
     $serviceLocation = $bk->locations->firstWhere('type', 'service_location');
@@ -33,13 +35,16 @@
     $flow = [
         'pending' => ['รอชำระเงิน', 'clock', $bk->created_at],
         'paid' => ['ชำระเงินแล้ว', 'wallet', null],
-        'waiting_provider' => ['กำลังหาผู้ให้บริการ', 'search', $bk->provider_notified_at],
-        'provider_accepted' => ['ผู้ให้บริการรับงาน', 'user', $bk->provider_accepted_at],
+        'waiting_provider' => ['กำลังหา'.$who, 'search', $bk->provider_notified_at],
+        'provider_accepted' => [$who.'รับงาน', 'user', $bk->provider_accepted_at],
         'provider_on_way' => ['กำลังเดินทาง', 'scooter', null],
         'in_progress' => ['กำลังให้บริการ', 'gear', $bk->started_at],
         'completed' => ['เสร็จสิ้น', 'award', $bk->completed_at],
     ];
-    $alias = ['notifying_provider' => 'waiting_provider'];
+    if ($job && $job['online']) {
+        unset($flow['provider_on_way']);
+    }
+    $alias = ['notifying_provider' => 'waiting_provider', 'provider_on_way' => $job && $job['online'] ? 'provider_accepted' : 'provider_on_way'];
     $order = array_keys($flow);
     $current = array_search($alias[$bk->status] ?? $bk->status, $order, true);
     if ($cancelled || $current === false) {
@@ -64,12 +69,12 @@
         <div class="nvm-ph__txt">
             <a class="nvm-ph__back" href="{{ route('user.bookings.index') }}"><svg class="nvm-ico"><use href="#nvm-i-arrow"/></svg>การจองของฉัน</a>
             <div class="nvm-eyebrow nvm-latin">Booking detail</div>
-            <h1 id="nvm-os-bs-h">{{ $bk->service?->name ?? 'บริการ' }}</h1>
-            <p class="nvm-ph__lead nvm-num">#{{ $bk->booking_number }}@if($bk->service?->category) · {{ $bk->service->category->name }}@endif</p>
+            <h1 id="nvm-os-bs-h">{{ $job['headline'] ?? $bk->display_name }}</h1>
+            <p class="nvm-ph__lead nvm-num">#{{ $bk->booking_number }}@if($bk->category ?: $bk->service?->category) · {{ ($bk->category ?: $bk->service->category)->name }}@endif</p>
             <div class="nvm-pills" data-tour="service.booking.status">
                 <span class="nvm-pill nvm-pill--{{ $pill }}">{{ $bk->status_text }}</span>
                 @if($bk->scheduled_at)
-                    <span class="nvm-pill nvm-pill--glass nvm-num"><svg class="nvm-ico"><use href="#nvm-i-clock"/></svg>{{ $fmt($bk->scheduled_at) }} น.</span>
+                    <span class="nvm-pill nvm-pill--glass nvm-num"><svg class="nvm-ico"><use href="#nvm-i-clock"/></svg>{{ $job ? $job['when_text'] : $fmt($bk->scheduled_at).' น.' }}</span>
                 @endif
                 @if($bk->payment_status === 'paid')
                     <span class="nvm-pill nvm-pill--ok"><svg class="nvm-ico"><use href="#nvm-i-check"/></svg>ชำระเงินแล้ว</span>
@@ -78,12 +83,12 @@
                 @endif
             </div>
             <div class="nvm-os-ph-amt">
-                <small>ราคารวม</small>
+                <small>{{ $job ? 'ค่าธรรมเนียม' : 'ราคารวม' }}</small>
                 <b class="nvm-foil nvm-num">฿{{ number_format((float) $bk->total_amount, 2) }}</b>
             </div>
             @if($trackable || $bk->canCancel() || $canReview)
                 <div class="nvm-os-acts nvm-os-acts--ph" data-tour="service.booking.actions">
-                    @if($trackable)
+                    @if($trackable && ! ($job['online'] ?? false))
                         <a class="nvm-btn nvm-btn--gold" href="{{ route('user.bookings.track', $bk) }}"><svg class="nvm-ico"><use href="#nvm-i-pin"/></svg>ติดตามตำแหน่ง</a>
                     @endif
                     @if($canReview)
@@ -101,13 +106,21 @@
 
 {{-- ข้อความสำเร็จ/ผิดพลาด (session flash) แสดงเป็น toast จาก layouts.user-nova ที่เดียว ไม่ซ้ำในหน้า --}}
 
+@if($job && $job['can_chat'])
+    {{-- แชตและโทรในระบบ เปิดเมื่อมีคนรับงานแล้ว --}}
+    @include('order-chat._widget', ['chatType' => 'service', 'chatOrderId' => $bk->id])
+@endif
+
 <div class="nvm-split">
     <div class="nvm-stack">
+        @if($job)
+            @include('user.bookings._job', ['bk' => $bk, 'job' => $job])
+        @endif
 
         {{-- ── ผู้ให้บริการ ── --}}
         @if($provider)
             <section class="nvm-card nvm-box" data-tour="service.booking.provider" aria-labelledby="nvm-os-bs-pv-h">
-                <div class="nvm-sec-h"><div><small class="nvm-latin">Provider</small><h2 id="nvm-os-bs-pv-h">ผู้ให้บริการ</h2></div></div>
+                <div class="nvm-sec-h"><div><small class="nvm-latin">Provider</small><h2 id="nvm-os-bs-pv-h">{{ $who }}</h2></div></div>
                 <div class="nvm-os-who">
                     <span class="nvm-os-who__av">@if($photoUrl)<img src="{{ $photoUrl }}" alt="" loading="lazy">@else<svg class="nvm-ico"><use href="#nvm-i-user"/></svg>@endif</span>
                     <div class="nvm-os-who__t">
@@ -119,7 +132,8 @@
                         @if($provider->bio)<p>{{ $provider->bio }}</p>@endif
                     </div>
                 </div>
-                @if($trackable && $provider->phone)
+                {{-- งานที่คุยกันในระบบได้แล้วไม่ต้องใช้เบอร์ตรง เหลือไว้เฉพาะตอนปิดระบบโทร --}}
+                @if($trackable && $provider->phone && (! $job || ! app(\App\Services\OrderChat\OrderChatSettings::class)->callsEnabled()))
                     <div class="nvm-os-acts nvm-gap-t">
                         <a class="nvm-btn nvm-btn--line nvm-btn--sm" href="tel:{{ preg_replace('/[^0-9+]/', '', (string) $provider->phone) }}"><svg class="nvm-ico"><use href="#nvm-i-id"/></svg>โทรติดต่อ</a>
                     </div>
@@ -150,7 +164,7 @@
                     <li class="is-bad">
                         <span class="nvm-os-tl__dot"><svg class="nvm-ico"><use href="#nvm-i-x"/></svg></span>
                         <div class="nvm-os-tl__b">
-                            <b>{{ $bk->status === 'provider_rejected' ? 'ผู้ให้บริการปฏิเสธงาน' : 'ยกเลิกแล้ว' }}</b>
+                            <b>{{ $bk->status === 'provider_rejected' ? $who.'ปฏิเสธงาน' : 'ยกเลิกแล้ว' }}</b>
                             @if($bk->cancellation_reason)<small>เหตุผล: {{ $bk->cancellation_reason }}</small>@endif
                             @if($bk->status === 'provider_rejected' && $bk->provider_rejected_reason)<small>เหตุผล: {{ $bk->provider_rejected_reason }}</small>@endif
                             @if($bk->cancelled_at)<small class="nvm-num">{{ $fmt($bk->cancelled_at) }}</small>@endif
@@ -222,7 +236,14 @@
     <aside class="nvm-stack">
         {{-- ── รายละเอียดราคา ── --}}
         <section class="nvm-card nvm-box" data-tour="service.booking.price" aria-labelledby="nvm-os-bs-pr-h">
-            <div class="nvm-sec-h"><div><small class="nvm-latin">Price</small><h2 id="nvm-os-bs-pr-h">รายละเอียดราคา</h2></div></div>
+            <div class="nvm-sec-h"><div><small class="nvm-latin">Price</small><h2 id="nvm-os-bs-pr-h">{{ $job ? 'ค่าใช้จ่าย' : 'รายละเอียดราคา' }}</h2></div></div>
+            @if($job)
+            <dl class="nvm-kv">
+                <dt>ค่าธรรมเนียมเรียกบริการ</dt><dd class="nvm-num">฿{{ number_format($job['fee'], 2) }}</dd>
+                <dt>ค่างาน</dt><dd class="nvm-num">{{ $job['agreed_price'] !== null ? '฿'.number_format($job['agreed_price'], 2) : 'ตกลงกันเอง' }}</dd>
+            </dl>
+            <p class="nvm-note"><svg class="nvm-ico"><use href="#nvm-i-info"/></svg>ระบบเก็บเฉพาะค่าธรรมเนียม ค่างานจ่ายให้{{ $who }}โดยตรง</p>
+            @else
             <dl class="nvm-kv">
                 <dt>ค่าบริการ</dt><dd class="nvm-num">฿{{ number_format((float) $bk->base_price, 2) }}</dd>
                 @if((float) $bk->distance_price > 0)
@@ -240,9 +261,10 @@
                 @endif
                 <dt class="nvm-kv__total">ราคารวมทั้งหมด</dt><dd class="nvm-kv__total nvm-num">฿{{ number_format((float) $bk->total_amount, 2) }}</dd>
             </dl>
+            @endif
         </section>
 
-        @if($bk->items->count())
+        @if(! $job && $bk->items->count())
             <section class="nvm-card nvm-box" aria-labelledby="nvm-os-bs-it-h">
                 <div class="nvm-sec-h"><div><small class="nvm-latin">Items</small><h2 id="nvm-os-bs-it-h">รายการ</h2></div></div>
                 <ul class="nvm-txs">
@@ -257,14 +279,14 @@
             </section>
         @endif
 
-        @if($bk->customer_notes)
+        @if(! $job && $bk->customer_notes)
             <section class="nvm-card nvm-box" aria-labelledby="nvm-os-bs-nt-h">
                 <div class="nvm-sec-h"><div><small class="nvm-latin">Notes</small><h2 id="nvm-os-bs-nt-h">หมายเหตุ</h2></div></div>
                 <p class="nvm-desc">{{ $bk->customer_notes }}</p>
             </section>
         @endif
 
-        @if($bk->service && (float) $bk->service->pv_value > 0)
+        @if(! $job && $bk->service && (float) $bk->service->pv_value > 0)
             <section class="nvm-card nvm-box" aria-labelledby="nvm-os-bs-pv2-h">
                 <div class="nvm-sec-h"><div><small class="nvm-latin">Point value</small><h2 id="nvm-os-bs-pv2-h">PV ของบริการนี้</h2></div></div>
                 <div class="nvm-minis"><div class="nvm-mini nvm-mini--wide"><small>Point Value</small><b class="nvm-num">{{ number_format((float) $bk->service->pv_value) }} PV</b></div></div>
@@ -288,7 +310,9 @@
         <div class="nvm-card nvm-modal__box">
             <h2 id="nvm-os-bs-cc-h"><svg class="nvm-ico"><use href="#nvm-i-info"/></svg>ยกเลิกการจองนี้?</h2>
             <p class="nvm-desc nvm-gap-t">การยกเลิกย้อนกลับไม่ได้ ถ้าต้องการเปลี่ยนวันนัด ให้ยกเลิกแล้วจองใหม่</p>
-            @if($bk->payment_status === 'paid')
+            @if($job && $job['cancel_keeps_fee'])
+                <p class="nvm-note is-bad"><svg class="nvm-ico"><use href="#nvm-i-info"/></svg>{{ $who }}รับงานแล้ว ยกเลิกตอนนี้ไม่คืนค่าธรรมเนียม {{ number_format($job['fee'], 0) }} บาท ถ้า{{ $who }}ไม่มา ให้แจ้งฝ่ายช่วยเหลือแทน</p>
+            @elseif($bk->payment_status === 'paid')
                 <p class="nvm-note"><svg class="nvm-ico"><use href="#nvm-i-info"/></svg>ชำระเงินแล้ว — ระบบคืนเงินเข้ากระเป๋าเงินของคุณอัตโนมัติ</p>
             @endif
             <form method="POST" action="{{ route('user.bookings.cancel', $bk) }}" class="nvm-form" @submit="if (busy || reason.trim() === '') { $event.preventDefault(); return; } busy = true">
