@@ -132,6 +132,8 @@ class ClassroomPresenter
 
         $payload = $this->lessonPayload($lesson, $progress);
         $payload['content_html'] = $lesson->isArticle() ? $lesson->contentHtml() : null;
+        $payload['image_url'] = $lesson->isArticle() ? $lesson->artUrl() : null;
+        $payload['screen'] = $lesson->isArticle() ? $lesson->screen() : null;
         $payload['read_started_at'] = $lesson->isArticle() ? $progress?->last_heartbeat_at?->toIso8601String() : null;
         $payload['read_wait_seconds'] = 0;
         if ($lesson->isArticle() && $progress?->completed_at === null) {

@@ -117,7 +117,17 @@ class ClassroomApiController extends Controller
             $lesson = $this->activeLesson($id);
             $this->progress->open($user, $lesson);
 
-            return $this->ok($this->presenter->lessonDetail($user, $lesson));
+            $data = $this->presenter->lessonDetail($user, $lesson);
+            // แอปแสดง content_html ใน WebView — ใส่ภาพประจำบทไว้ต้นเนื้อหา แอปรุ่นเดิมจึงเห็นภาพโดยไม่ต้องอัปเดต
+            $content = (string) $data['content_html'];
+            if ($content !== '' && $data['image_url'] !== null) {
+                $data['content_html'] = '<p><img src="'.e($data['image_url']).'" alt="" width="960" height="540" style="display:block;width:100%;height:auto;border-radius:14px"></p>'."\n".$content;
+            } elseif ($content !== '' && $data['screen'] !== null) {
+                $label = e($data['screen']['label']);
+                $data['content_html'] = '<p style="text-align:center"><img src="'.e($data['screen']['image_url']).'" alt="'.$label.'" width="585" height="1080" style="display:block;width:100%;max-width:280px;height:auto;margin:0 auto 8px;border-radius:22px;border:1px solid rgba(128,128,128,.35)"><small>หน้าจอจริง: '.$label.' (ข้อมูลตัวอย่าง)</small></p>'."\n".$content;
+            }
+
+            return $this->ok($data);
         });
     }
 

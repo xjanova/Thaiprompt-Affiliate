@@ -138,6 +138,42 @@ class ClassroomLesson extends Model
     }
 
     /**
+     * ภาพประกอบประจำบท (config/classroom_art.php จับคู่จากชื่อบท) — ไม่มีภาพหรือแอดมินเปลี่ยนชื่อบท = null
+     */
+    public function artUrl(): ?string
+    {
+        $file = (string) (((array) config('classroom_art.images', []))[(string) $this->title] ?? '');
+        if ($file === '' || ! is_file(public_path("images/classroom/lessons/{$file}.webp"))) {
+            return null;
+        }
+
+        return asset("images/classroom/lessons/{$file}.webp");
+    }
+
+    /**
+     * ภาพหน้าจอจริงของระบบประจำบท (config/classroom_art.php) — บทที่สอนใช้เว็บหรือแอป
+     *
+     * @return array{image_url: string, label: string, open_url: string|null}|null ไม่มีภาพ = null
+     */
+    public function screen(): ?array
+    {
+        $key = (string) (((array) config('classroom_art.lesson_screens', []))[(string) $this->title] ?? '');
+        $file = "images/classroom/screens/{$key}.webp";
+        if ($key === '' || ! is_file(public_path($file))) {
+            return null;
+        }
+
+        [$label, $route] = array_pad((array) config("classroom_art.screens.{$key}", []), 2, null);
+
+        return [
+            // เวลาแก้ไฟล์ต่อท้าย — ถ่ายหน้าจอใหม่แล้วผู้เรียนเห็นภาพใหม่ทันที
+            'image_url' => asset($file).'?v='.filemtime(public_path($file)),
+            'label' => (string) $label,
+            'open_url' => $route && \Illuminate\Support\Facades\Route::has($route) ? route($route) : null,
+        ];
+    }
+
+    /**
      * เวลาโดยประมาณของบทนี้ (วินาที) — วิดีโอ = ความยาว · บทความ = เวลาอ่านขั้นต่ำ · แบบฝึกหัด = 0
      */
     public function estimatedSeconds(): int

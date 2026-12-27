@@ -1,0 +1,541 @@
+[
+ {
+  "id": "kyc",
+  "account": "newshop",
+  "url": "/user/kyc",
+  "focus": "h1",
+  "top": 135
+ },
+ {
+  "id": "shop-apply",
+  "account": "newshop",
+  "url": "/user/seller-apply",
+  "focus": "input[name=store_name]",
+  "top": 212
+ },
+ {
+  "id": "shop-settings-money",
+  "account": "seller",
+  "url": "/seller/store/settings",
+  "focus": "#minimum_order_amount",
+  "top": 260
+ },
+ {
+  "id": "shop-settings-rider",
+  "account": "seller",
+  "url": "/seller/store/settings",
+  "focus": "input[type=checkbox][name=rider_delivery_enabled]",
+  "top": 200
+ },
+ {
+  "id": "shop-settings",
+  "account": "seller",
+  "url": "/seller/store/settings",
+  "focus": "#store_name",
+  "top": 300
+ },
+ {
+  "id": "shop-products",
+  "account": "seller",
+  "url": "/seller/products",
+  "focus": "h1",
+  "top": 135
+ },
+ {
+  "id": "shop-product-create",
+  "account": "seller",
+  "url": "/seller/products/create",
+  "focus": "input[name=name]",
+  "top": 300
+ },
+ {
+  "id": "shop-product-photo",
+  "account": "seller",
+  "url": "/seller/products/create",
+  "focus": "text=รูปภาพสินค้า",
+  "top": 120
+ },
+ {
+  "id": "shop-pricing",
+  "account": "seller",
+  "url": "/seller/pricing/planner",
+  "focus": "h1",
+  "top": 135
+ },
+ {
+  "id": "shop-orders",
+  "account": "seller",
+  "url": "/seller/orders",
+  "focus": "h1",
+  "top": 135
+ },
+ {
+  "id": "shop-order-cases",
+  "account": "seller",
+  "url": "/seller/order-cases",
+  "focus": "h1",
+  "top": 135
+ },
+ {
+  "id": "shop-order-new",
+  "account": "seller",
+  "url": "/seller/orders/{order.new}",
+  "focus": "h1",
+  "top": 135
+ },
+ {
+  "id": "shop-order-cancel",
+  "account": "seller",
+  "url": "/seller/orders/{order.new}",
+  "focus": "[name=reason]",
+  "top": 420
+ },
+ {
+  "id": "shop-rider-call",
+  "account": "seller",
+  "url": "/seller/orders/{order.ready}",
+  "focus": "[name=package_size]",
+  "top": 300
+ },
+ {
+  "id": "shop-pickup-code",
+  "account": "seller",
+  "url": "/seller/orders/{order.pickup}",
+  "focus": "input[name=code]",
+  "top": 330
+ },
+ {
+  "id": "shop-order-parcel",
+  "account": "seller",
+  "url": "/seller/orders/{order.parcel}",
+  "focus": "input[name=tracking_number]",
+  "top": 330
+ },
+ {
+  "id": "shop-wallet",
+  "account": "seller",
+  "url": "/seller/wallet",
+  "focus": "h1",
+  "top": 135
+ },
+ {
+  "id": "shop-tax-invoices",
+  "account": "seller",
+  "url": "/seller/tax-invoices",
+  "focus": "h1",
+  "top": 135
+ },
+ {
+  "id": "shop-rating",
+  "account": "seller",
+  "url": "/seller/store-rating",
+  "focus": "h1",
+  "top": 135
+ },
+ {
+  "id": "shop-packages",
+  "account": "seller",
+  "url": "/seller/packages",
+  "focus": "h1",
+  "top": 135
+ },
+ {
+  "id": "shop-coupons",
+  "account": "seller",
+  "url": "/seller/coupons/create",
+  "focus": "h1",
+  "top": 135
+ },
+ {
+  "id": "shop-promote",
+  "account": "seller",
+  "url": "/seller/marketing/select-product",
+  "focus": "h1",
+  "top": 135
+ },
+ {
+  "id": "shop-segments",
+  "account": "seller",
+  "url": "/seller/analytics/segmentation",
+  "focus": "h1",
+  "top": 135
+ },
+ {
+  "id": "shop-analytics",
+  "account": "seller",
+  "url": "/seller/analytics",
+  "focus": "h1",
+  "top": 135
+ },
+ {
+  "id": "shop-dashboard",
+  "account": "seller",
+  "url": "/seller/dashboard",
+  "focus": "h1",
+  "top": 135
+ },
+ {
+  "id": "shop-layout",
+  "account": "seller",
+  "url": "/seller/store/layout",
+  "focus": "h1",
+  "top": 135
+ },
+ {
+  "id": "shop-riders",
+  "account": "seller",
+  "url": "/seller/riders",
+  "focus": "h1",
+  "top": 135
+ },
+ {
+  "id": "shop-pos",
+  "account": "seller",
+  "url": "/seller/pos/terminal",
+  "focus": "body",
+  "top": 0
+ },
+ {
+  "id": "shop-labels",
+  "account": "seller",
+  "url": "/seller/pos/labels",
+  "focus": "h1",
+  "top": 135
+ },
+ {
+  "id": "shop-live",
+  "account": "seller",
+  "url": "/seller/live",
+  "focus": "h1",
+  "top": 135
+ },
+ {
+  "id": "shop-staff",
+  "account": "seller",
+  "url": "/seller/staff",
+  "focus": "h1",
+  "top": 135
+ },
+ {
+  "id": "rider-home",
+  "account": "rider",
+  "url": "/rider",
+  "focus": "h1",
+  "top": 135
+ },
+ {
+  "id": "rider-register",
+  "account": "buyer",
+  "url": "/rider/register",
+  "focus": "h1",
+  "top": 135
+ },
+ {
+  "id": "rider-settings",
+  "account": "rider",
+  "url": "/rider/settings",
+  "focus": "h1",
+  "top": 135
+ },
+ {
+  "id": "rider-jobs",
+  "account": "rider",
+  "url": "/rider/jobs",
+  "focus": "h1",
+  "top": 135
+ },
+ {
+  "id": "rider-job",
+  "account": "rider",
+  "url": "/rider/jobs/{order.job}",
+  "focus": "h1",
+  "top": 135
+ },
+ {
+  "id": "rider-earnings",
+  "account": "rider",
+  "url": "/rider/earnings",
+  "focus": "h1",
+  "top": 135
+ },
+ {
+  "id": "buyer-market",
+  "account": "buyer",
+  "url": "/taladsod",
+  "focus": "body",
+  "top": 0
+ },
+ {
+  "id": "buyer-address",
+  "account": "buyer",
+  "url": "/shipping-addresses",
+  "focus": "h1",
+  "top": 135
+ },
+ {
+  "id": "buyer-cart",
+  "account": "buyer",
+  "url": "/cart",
+  "focus": "h1",
+  "top": 135
+ },
+ {
+  "id": "buyer-checkout",
+  "account": "buyer",
+  "url": "/checkout",
+  "focus": "h1",
+  "top": 135
+ },
+ {
+  "id": "buyer-orders",
+  "account": "buyer",
+  "url": "/orders",
+  "focus": "h1",
+  "top": 135
+ },
+ {
+  "id": "buyer-order",
+  "account": "buyer4",
+  "url": "/orders/{order.riding}",
+  "focus": "h1",
+  "top": 135
+ },
+ {
+  "id": "buyer-order-done",
+  "account": "buyer4",
+  "url": "/orders/{order.done}",
+  "focus": "h1",
+  "top": 135
+ },
+ {
+  "id": "buyer-order-cancel",
+  "account": "buyer",
+  "url": "/orders/{order.new}",
+  "focus": "text=ยกเลิก",
+  "top": 420
+ },
+ {
+  "id": "buyer-reports",
+  "account": "buyer",
+  "url": "/user/moderation",
+  "focus": "h1",
+  "top": 135
+ },
+ {
+  "id": "tickets-create",
+  "account": "buyer",
+  "url": "/user/tickets/create",
+  "focus": "h1",
+  "top": 135
+ },
+ {
+  "id": "partner-home",
+  "account": "partner",
+  "url": "/user/mlm/dashboard",
+  "focus": "h1",
+  "top": 135
+ },
+ {
+  "id": "partner-tree",
+  "account": "partner",
+  "url": "/user/mlm/genealogy",
+  "focus": "h1",
+  "top": 135
+ },
+ {
+  "id": "partner-management",
+  "account": "partner",
+  "url": "/user/mlm/management",
+  "focus": "h1",
+  "top": 135
+ },
+ {
+  "id": "partner-commissions",
+  "account": "partner",
+  "url": "/user/mlm/commissions",
+  "focus": "h1",
+  "top": 135
+ },
+ {
+  "id": "partner-referral",
+  "account": "partner",
+  "url": "/user/mlm/referral",
+  "focus": "h1",
+  "top": 135
+ },
+ {
+  "id": "partner-prospect",
+  "account": "partner",
+  "url": "/user/prospects/create",
+  "focus": "h1",
+  "top": 135
+ },
+ {
+  "id": "partner-transfer",
+  "account": "partner",
+  "url": "/user/team-transfer",
+  "focus": "h1",
+  "top": 135
+ },
+ {
+  "id": "partner-team",
+  "account": "partner",
+  "url": "/user/mlm/team",
+  "focus": "h1",
+  "top": 135
+ },
+ {
+  "id": "partner-ranks",
+  "account": "partner",
+  "url": "/user/ranks/dashboard",
+  "focus": "h1",
+  "top": 135
+ },
+ {
+  "id": "partner-zone",
+  "account": "partner",
+  "url": "/user/zone-map",
+  "focus": "h1",
+  "top": 135
+ },
+ {
+  "id": "partner-recruit",
+  "account": "partner",
+  "url": "/user/marketing/recruit",
+  "focus": "h1",
+  "top": 135
+ },
+ {
+  "id": "partner-card",
+  "account": "partner",
+  "url": "/user/business-card",
+  "focus": "h1",
+  "top": 135
+ },
+ {
+  "id": "partner-simulator",
+  "account": "partner",
+  "url": "/user/mlm/dividend-simulator",
+  "focus": "h1",
+  "top": 135
+ },
+ {
+  "id": "partner-income",
+  "account": "partner",
+  "url": "/user/mlm/income-simulator",
+  "focus": "h1",
+  "top": 135
+ },
+ {
+  "id": "partner-library",
+  "account": "partner",
+  "url": "/user/marketing/library",
+  "focus": "#nvm-mk-c",
+  "top": 135
+ },
+ {
+  "id": "qr-studio",
+  "account": "partner",
+  "url": "/qr-barcode",
+  "focus": "h1",
+  "top": 135
+ },
+ {
+  "id": "market-register",
+  "account": "newshop",
+  "url": "/taladsod/register-seller",
+  "focus": "h1",
+  "top": 135
+ },
+ {
+  "id": "market-listing",
+  "account": "market",
+  "url": "/taladsod/create-listing",
+  "focus": "h1",
+  "top": 135
+ },
+ {
+  "id": "market-home",
+  "account": "market",
+  "url": "/taladsod/seller-dashboard",
+  "focus": "h1",
+  "top": 135
+ },
+ {
+  "id": "market-orders",
+  "account": "market",
+  "url": "/taladsod/seller/orders",
+  "focus": "h1",
+  "top": 135
+ },
+ {
+  "id": "market-earnings",
+  "account": "market",
+  "url": "/taladsod/seller/earnings",
+  "focus": "h1",
+  "top": 135
+ },
+ {
+  "id": "wallet-home",
+  "account": "market",
+  "url": "/user/wallet",
+  "focus": "h1",
+  "top": 135
+ },
+ {
+  "id": "wallet-deposit",
+  "account": "buyer",
+  "url": "/user/wallet/deposit",
+  "focus": "h1",
+  "top": 135
+ },
+ {
+  "id": "wallet-withdraw",
+  "account": "partner",
+  "url": "/user/wallet/withdraw",
+  "focus": "h1",
+  "top": 135
+ },
+ {
+  "id": "wallet-accounts",
+  "account": "partner",
+  "url": "/user/wallet/payment-methods",
+  "focus": "h1",
+  "top": 135
+ },
+ {
+  "id": "wallet-withdrawals",
+  "account": "partner",
+  "url": "/user/wallet/withdrawals",
+  "focus": "h1",
+  "top": 135
+ },
+ {
+  "id": "wallet-history",
+  "account": "partner",
+  "url": "/user/wallet/transactions",
+  "focus": "h1",
+  "top": 135
+ },
+ {
+  "id": "security-2fa",
+  "account": "buyer",
+  "url": "/user/two-factor/setup",
+  "focus": "h1",
+  "top": 135
+ },
+ {
+  "id": "member-services",
+  "account": "buyer",
+  "url": "/user/services",
+  "focus": "h1",
+  "top": 135
+ },
+ {
+  "id": "member-home",
+  "account": "partner",
+  "url": "/user/dashboard",
+  "focus": "h1",
+  "top": 135
+ }
+]
