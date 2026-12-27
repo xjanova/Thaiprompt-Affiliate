@@ -153,7 +153,7 @@
                     @endif
 
                     <div class="st-grid">
-                        @if($key === 'ecommerce' && $stPlain && $shops->onFirstPage())
+                        @if($key === 'ecommerce' && $stPlain && $shops->onFirstPage() && \App\Models\Product::officialShopOpen())
                             <div class="st-item"><x-theme-v4.store-card :official="true" :kind="true" /></div>
                         @endif
                         @foreach($shops as $shop)

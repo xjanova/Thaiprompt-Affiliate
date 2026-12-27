@@ -24,10 +24,15 @@ class OfficialShopController extends Controller
     /**
      * แสดงหน้าร้านของระบบ
      *
-     * @return \Illuminate\View\View
+     * @return \Illuminate\View\View|\Illuminate\Http\RedirectResponse
      */
     public function index(Request $request)
     {
+        if (! Product::officialShopOpen()) {
+            // ยังไม่มีสินค้าของร้านทางการ — พาไปหน้าร้านค้ารวมแทนหน้าว่าง
+            return redirect()->route('storefront.index');
+        }
+
         // Query สินค้าของระบบเท่านั้น (Official Shop)
         $query = Product::with(['category'])
             ->active()
@@ -198,10 +203,15 @@ class OfficialShopController extends Controller
      * แสดงสินค้าตามหมวดหมู่ (ของระบบ)
      *
      * @param  string  $slug
-     * @return \Illuminate\View\View
+     * @return \Illuminate\View\View|\Illuminate\Http\RedirectResponse
      */
     public function category($slug, Request $request)
     {
+        if (! Product::officialShopOpen()) {
+            // ยังไม่มีสินค้าของร้านทางการ — พาไปหน้าร้านค้ารวมแทนหน้าว่าง
+            return redirect()->route('storefront.index');
+        }
+
         $category = ProductCategory::where('slug', $slug)
             ->active()
             ->firstOrFail();
@@ -282,10 +292,15 @@ class OfficialShopController extends Controller
     /**
      * แสดงสินค้าแนะนำของระบบ
      *
-     * @return \Illuminate\View\View
+     * @return \Illuminate\View\View|\Illuminate\Http\RedirectResponse
      */
     public function featured()
     {
+        if (! Product::officialShopOpen()) {
+            // ยังไม่มีสินค้าของร้านทางการ — พาไปหน้าร้านค้ารวมแทนหน้าว่าง
+            return redirect()->route('storefront.index');
+        }
+
         $products = Product::with(['category'])
             ->active()
             ->featured()

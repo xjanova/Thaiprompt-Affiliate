@@ -111,6 +111,24 @@ class EvePageContext
         return $pages[$routeName] ?? null;
     }
 
+    /**
+     * หน้าที่แนะนำได้ตอนนี้ — ร้านทางการยังไม่มีสินค้าจริง = ไม่แนะนำหน้าร้านทางการและหน้าที่ผูกกับมัน
+     *
+     * @return array<string,array<string,mixed>>
+     */
+    private function openPages(): array
+    {
+        $pages = (array) config('eve_pages.pages', []);
+        if (\App\Models\Product::officialShopOpen()) {
+            return $pages;
+        }
+
+        return array_filter($pages, fn (string $route) => ! str_starts_with($route, 'official-shop.') && ! in_array($route, [
+            'seller.marketing.select-product', 'seller.marketing.promotion-history',
+            'seller.marketing.official-products', 'seller.marketing.warnings',
+        ], true), ARRAY_FILTER_USE_KEY);
+    }
+
     /** ถามหาเมนู/หน้า (รวมขอดูเมนูทั้งหมด) → ห้ามเอาไปค้นเป็นสินค้า */
     public function isMenuQuestion(string $message): bool
     {
@@ -133,7 +151,7 @@ class EvePageContext
     public function match(EveActor $actor, string $message, array $topics = [], int $limit = 3): array
     {
         $candidates = [];
-        foreach ((array) config('eve_pages.pages', []) as $route => $page) {
+        foreach ($this->openPages() as $route => $page) {
             $hits = $this->keywordHits($page, $message);
             if ($hits === [] || ! $this->canSee($actor, $page)) {
                 continue;
@@ -198,7 +216,7 @@ class EvePageContext
     public function overview(EveActor $actor): string
     {
         $groups = [];
-        foreach ((array) config('eve_pages.pages', []) as $route => $page) {
+        foreach ($this->openPages() as $route => $page) {
             if (($page['link'] ?? true) === false || ! empty($page['closed']) || ! $this->canSee($actor, $page)) {
                 continue;
             }
