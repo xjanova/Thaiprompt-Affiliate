@@ -186,24 +186,6 @@
    }
   ]
  },
- "live-index": {
-  "panels": [
-   {
-    "image": "images/classroom/guides/buy-online/live-index-1.webp",
-    "width": 488,
-    "height": 1055,
-    "marks": [
-     {
-      "id": "order.live#closed",
-      "x": 4.1,
-      "y": 29.15,
-      "w": 91.79,
-      "h": 19.43
-     }
-    ]
-   }
-  ]
- },
  "orders-index": {
   "panels": [
    {

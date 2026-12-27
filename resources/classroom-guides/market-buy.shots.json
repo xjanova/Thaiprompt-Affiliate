@@ -123,63 +123,6 @@
    }
   ]
  },
- "errands-index": {
-  "panels": [
-   {
-    "image": "images/classroom/guides/market-buy/errands-index-1.webp",
-    "width": 488,
-    "height": 1055,
-    "marks": [
-     {
-      "id": "market.errands#card",
-      "x": 4.1,
-      "y": 20.32,
-      "w": 91.79,
-      "h": 12.35
-     }
-    ]
-   }
-  ]
- },
- "errands-show": {
-  "panels": [
-   {
-    "image": "images/classroom/guides/market-buy/errands-show-1.webp",
-    "width": 488,
-    "height": 1055,
-    "marks": [
-     {
-      "id": "market.errand-detail#status",
-      "x": 4.1,
-      "y": 15.4,
-      "w": 91.79,
-      "h": 10.31
-     },
-     {
-      "id": "market.errand-detail#items",
-      "x": 4.1,
-      "y": 27.37,
-      "w": 91.79,
-      "h": 20.2
-     },
-     {
-      "id": "market.errand-detail#money",
-      "x": 4.1,
-      "y": 49.23,
-      "w": 91.79,
-      "h": 17.48
-     },
-     {
-      "id": "market.errand-detail#cancel",
-      "x": 4.1,
-      "y": 68.36,
-      "w": 91.79,
-      "h": 5.21
-     }
-    ]
-   }
-  ]
- },
  "home": {
   "panels": [
    {
