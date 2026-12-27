@@ -208,7 +208,7 @@ class ClassroomPresenter
     }
 
     /**
-     * ผลสอบ (หลังส่งแล้วเท่านั้น) — เฉลย + คำอธิบายรายข้อ + ใบรับรอง + เวลาที่สอบใหม่ได้
+     * ผลสอบ (หลังส่งแล้วเท่านั้น) — ถูก/ผิดรายข้อ + บทที่ต้องทบทวน (ไม่มีเฉลย) + ใบรับรอง + เวลาที่สอบใหม่ได้
      *
      * @param  array{certification: ClassroomCertification|null, newly_certified: bool, refreshed: bool, points_awarded: int}|null  $outcome  ผลจากการส่งครั้งนี้ (null = เปิดดูทีหลัง)
      * @param  array<string, mixed>|null  $completion  ผลจาก ClassroomCompletionService (XP / ตรา / ใบประกาศ) ของการส่งครั้งนี้
@@ -220,16 +220,17 @@ class ClassroomPresenter
         $orders = is_array($attempt->choice_order) ? $attempt->choice_order : [];
         $key = is_array($attempt->answer_key) ? $attempt->answer_key : [];
         $answers = is_array($attempt->answers) ? $attempt->answers : [];
+        $lessonIds = ClassroomLesson::query()->where('course_id', $attempt->course_id)->where('is_active', true)->pluck('id', 'title')->all();
 
         $results = [];
         foreach ($attempt->questionIds() as $id) {
             $question = $questions->get($id);
             $expected = $key[(string) $id] ?? null;
             $multiple = is_array($expected);
-            $correctIndexes = $multiple ? array_values(array_map('intval', $expected)) : ($expected !== null ? [(int) $expected] : []);
             $rawChosen = $answers[(string) $id] ?? null;
             $chosenList = $rawChosen === null ? [] : array_values(array_map('intval', (array) $rawChosen));
             $chosen = $multiple ? ($chosenList === [] ? null : $chosenList) : ($chosenList[0] ?? null);
+            $isRight = QuestionGrader::isCorrect($chosen, $expected);
 
             $results[] = [
                 'question_id' => $id,
@@ -239,10 +240,13 @@ class ClassroomPresenter
                 // แอปรุ่นเก่าอ่าน chosen_index / correct_index (ตัวเลขตัวเดียว) — ข้อหลายคำตอบส่งตัวแรกไว้ให้
                 'chosen_index' => $chosenList[0] ?? null,
                 'chosen_indexes' => $chosenList,
-                'correct' => QuestionGrader::isCorrect($chosen, $expected),
-                'correct_index' => $correctIndexes[0] ?? null,
-                'correct_indexes' => $correctIndexes,
-                'explanation' => $question?->explanation,
+                'correct' => $isRight,
+                // 🛡️ ข้อสอบไม่บอกคำตอบที่ถูก (กันส่งเฉลยต่อกัน) — บอกบทที่ต้องกลับไปอ่านแทน · เฉลยเต็มมีเฉพาะแบบฝึกหัด
+                'correct_index' => null,
+                'correct_indexes' => [],
+                'explanation' => ! $isRight && $question?->topic ? 'ทบทวนบท: '.$question->topic : null,
+                'topic' => $question?->topic,
+                'lesson_id' => $question?->topic ? ($lessonIds[$question->topic] ?? null) : null,
             ];
         }
 
@@ -273,8 +277,8 @@ class ClassroomPresenter
 
         $retryAt = null;
         if (! $attempt->passed && $attempt->submitted_at !== null && $course !== null) {
-            $at = $attempt->submitted_at->copy()->addSeconds(max(0, (int) $course->retry_cooldown_seconds));
-            $retryAt = $at->isFuture() ? $at->toIso8601String() : null;
+            $user = $attempt->user;
+            $retryAt = $user !== null ? $this->quiz->retryAvailableAt($user, $course)?->toIso8601String() : null;
         }
 
         return [
@@ -369,6 +373,7 @@ class ClassroomPresenter
             'certificate_enabled' => (bool) ($course->certificate_enabled ?? true),
             'estimated_seconds' => (int) $lessons->sum(fn (ClassroomLesson $l) => $l->estimatedSeconds()),
             'lesson_types' => $lessons->countBy(fn (ClassroomLesson $l) => $l->lessonType())->all(),
+            'exam_minutes' => ExamIntegrity::minutesFor((int) $course->question_count),
         ];
     }
 

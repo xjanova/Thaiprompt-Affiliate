@@ -181,7 +181,7 @@ class NovaServicesNfcPagesTest extends TestCase
         $this->actingAs($member)->get(route('user.services.category', $category))->assertNotFound();
     }
 
-    public function test_service_show_renders_booking_form_with_named_options_and_vat_total(): void
+    public function test_service_show_renders_call_form_with_named_options_and_flat_fee(): void
     {
         $member = $this->member();
         $service = $this->service($this->category(), $member, ['cashback_percentage' => 5, 'pv_value' => 50]);
@@ -193,9 +193,11 @@ class NovaServicesNfcPagesTest extends TestCase
         // ออปชันต้องอยู่ในฟอร์มและมีชื่อช่อง (เดิมไม่เคยถูกส่ง)
         $this->assertMatchesRegularExpression('/name="selected_options\[\]"\s+value="น้ำมันอโรมา"/u', $html);
         $this->assertStringContainsString('name="payment_method" value="wallet"', $html);
-        // ยอดรวมต้องรวม VAT ตามสูตรของระบบ (500 + 7%)
-        $this->assertStringContainsString('฿535.00', $html);
-        $this->assertStringContainsString('ภาษีมูลค่าเพิ่ม', $html);
+        // จ่ายผ่านระบบเฉพาะค่าธรรมเนียม 30 บาท ราคาบริการเป็นราคาอ้างอิง
+        $this->assertStringContainsString('30 บาท', $html);
+        $this->assertStringContainsString('ราคาอ้างอิง', $html);
+        $this->assertStringNotContainsString('ภาษีมูลค่าเพิ่ม', $html);
+        $this->assertStringNotContainsString('เงินคืน (Cashback)', $html);
     }
 
     public function test_inactive_service_cannot_be_viewed_or_booked(): void
@@ -233,8 +235,7 @@ class NovaServicesNfcPagesTest extends TestCase
             'selected_options' => ['น้ำมันอโรมา'],
         ])->assertOk()
             ->assertJsonPath('success', true)
-            ->assertJsonPath('pricing.options_price', 100)
-            ->assertJsonPath('pricing.total_amount', 642);
+            ->assertJsonPath('pricing.total_amount', 30);
     }
 
     // ───────────────────────── รีวิวบริการ ─────────────────────────

@@ -340,6 +340,13 @@ export default function SellerProductsScreen() {
               {stockPill}
               {item.is_blocked && <Pill label="ถูกระงับ" tone="danger" icon="prohibit" />}
               {!item.is_blocked && item.has_variants && <Pill label="มีตัวเลือกย่อย" tone="info" icon="list" />}
+              {!item.is_blocked && !!item.photo_review_status && (
+                <Pill
+                  label={item.photo_review_status === 'rejected' ? 'รูปไม่ผ่าน' : 'รออนุมัติรูป'}
+                  tone={item.photo_review_status === 'rejected' ? 'danger' : 'warning'}
+                  icon="image"
+                />
+              )}
               {!item.is_blocked && item.is_hidden && <Pill label="ทีมงานซ่อนไว้" tone="warning" icon="eye-slash" />}
             </View>
           </View>

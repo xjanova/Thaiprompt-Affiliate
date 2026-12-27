@@ -38,12 +38,12 @@
             $providerName = $review->provider?->display_name ?: ($review->provider?->name ?? null);
             $stars = (int) ($review->rating ?? 0);
         @endphp
-        <article class="nvm-card nvm-box nvm-sn-review" x-data="{ ask: false }" aria-label="รีวิว {{ $review->service->name ?? 'บริการ' }}">
+        <article class="nvm-card nvm-box nvm-sn-review" x-data="{ ask: false }" aria-label="รีวิว {{ $review->display_name }}">
             <div class="nvm-sn-review__head" data-tour="service.reviews.item">
                 <div class="nvm-sn-review__who">
-                    <span class="nvm-sn-review__av" aria-hidden="true">{{ mb_substr($review->service->name ?? 'บ', 0, 1) }}</span>
+                    <span class="nvm-sn-review__av" aria-hidden="true">{{ mb_substr($review->display_name, 0, 1) }}</span>
                     <div>
-                        <b>{{ $review->service->name ?? 'บริการที่ถูกลบแล้ว' }}</b>
+                        <b>{{ $review->display_name }}</b>
                         <small>{{ $providerName ? 'ผู้ให้บริการ: '.$providerName : 'ไม่ระบุผู้ให้บริการ' }}</small>
                         <small class="nvm-num">เลขที่จอง {{ $review->booking_number }}</small>
                     </div>

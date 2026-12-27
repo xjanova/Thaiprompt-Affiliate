@@ -68,6 +68,7 @@ import {
 } from '@/components/merchant/ListingDetailsForm';
 import { stockChangedText, stockChangedTo, withExpectedStock } from '@/components/seller/stockEdit';
 import { SkeletonBlock, SkeletonCard } from '@/components/merchant/SkeletonBlock';
+import { PHOTO_CHECK_HINT, PHOTO_NOT_CONFIRMED, sendWithPhotoConfirm } from '@/components/merchant/photoConfirm';
 import { chooseListingPhotos } from '@/components/merchant/listingPhotos';
 import { FM_LIMITS } from '@/services/api/fmLimits';
 import { useTheme, radii, spacing, typography } from '@/theme';
@@ -221,7 +222,10 @@ export default function TaladsodListingEditorScreen() {
     setDetailsSaving(true);
     setDetailsError(null);
     // แนบจำนวนที่เห็นตอนเปิดหน้า — มีคนสั่งไประหว่างแก้ server จะไม่เขียนทับ (409 STOCK_CHANGED)
-    const res = await updateFmListingDetails(listing.id, withExpectedStock(patch, baseDraft));
+    const res = await sendWithPhotoConfirm(
+      (confirm) => updateFmListingDetails(listing.id, withExpectedStock(patch, baseDraft), confirm),
+      () => mountedRef.current
+    );
     if (!mountedRef.current) return;
     if (!res.success) {
       setDetailsSaving(false);
@@ -253,7 +257,8 @@ export default function TaladsodListingEditorScreen() {
       setListing((prev) => (prev ? { ...prev, ...res.data, category_id: prev.category_id, cashback_percentage: prev.cashback_percentage } : prev));
       setBaseDraft(draft);
     }
-    flash('บันทึกข้อมูลสินค้าแล้ว ลูกค้าเห็นทันที');
+    const held = (fresh.success ? fresh.data : res.data).photo_review_status;
+    flash(held ? 'บันทึกข้อมูลสินค้าแล้ว' : 'บันทึกข้อมูลสินค้าแล้ว ลูกค้าเห็นทันที');
   };
 
   // ---------- บันทึกตัวเลือก ----------
@@ -284,22 +289,40 @@ export default function TaladsodListingEditorScreen() {
 
   // ---------- รูป ----------
   /** อัปเดตเฉพาะรูปจากผลของ server (ไม่ทับฟอร์ม/ตัวเลือกที่กำลังแก้) */
-  const applyImages = (fresh: FmOwnerListing) =>
-    setListing((prev) => (prev ? { ...prev, images: fresh.images, main_image_url: fresh.main_image_url } : prev));
+  const applyImages = (fresh: FmOwnerListing) => {
+    setListing((prev) =>
+      prev
+        ? {
+            ...prev,
+            images: fresh.images,
+            main_image_url: fresh.main_image_url,
+            is_available: fresh.is_available,
+            photo_review_status: fresh.photo_review_status,
+            photo_review_message: fresh.photo_review_message,
+          }
+        : prev
+    );
+    // เปลี่ยนรูปหลักอาจทำให้สินค้าพักขาย (รอแอดมิน) หรือกลับมาขายได้ → สวิตช์ต้องตรงกับ server
+    if (listing && listing.is_available !== fresh.is_available) {
+      const sync = (prev: ListingDraft | null) => (prev ? { ...prev, isAvailable: fresh.is_available } : prev);
+      setDraft(sync);
+      setBaseDraft(sync);
+    }
+  };
 
   const addImages = async () => {
     if (!listing || imageBusy) return;
     const uris = await chooseListingPhotos(FM_LIMITS.MAX_IMAGES - listing.images.length);
     if (uris.length === 0 || !mountedRef.current) return;
     setImageBusy(true);
-    const res = await addFmListingImages(listing.id, uris);
+    const res = await sendWithPhotoConfirm((confirm) => addFmListingImages(listing.id, uris, confirm), () => mountedRef.current);
     if (!mountedRef.current) return;
     setImageBusy(false);
     if (res.success) {
       resultHaptic('success');
       applyImages(res.data);
-      flash('อัปโหลดรูปแล้ว');
-    } else {
+      if (!res.data.photo_review_status) flash('อัปโหลดรูปแล้ว');
+    } else if (res.code !== PHOTO_NOT_CONFIRMED) {
       resultHaptic('error');
       Alert.alert('อัปโหลดรูปไม่สำเร็จ', res.message);
     }
@@ -308,14 +331,18 @@ export default function TaladsodListingEditorScreen() {
   const doImageAction = async (kind: 'main' | 'remove', url: string) => {
     if (!listing || imageBusy) return;
     setImageBusy(true);
-    const res = kind === 'main' ? await setFmListingMainImage(listing.id, url) : await removeFmListingImage(listing.id, url);
+    const res = await sendWithPhotoConfirm(
+      (confirm) =>
+        kind === 'main' ? setFmListingMainImage(listing.id, url, confirm) : removeFmListingImage(listing.id, url, confirm),
+      () => mountedRef.current
+    );
     if (!mountedRef.current) return;
     setImageBusy(false);
     if (res.success) {
       resultHaptic('success');
       applyImages(res.data);
-      flash(kind === 'main' ? 'ตั้งรูปหลักแล้ว' : 'ลบรูปแล้ว');
-    } else {
+      if (!res.data.photo_review_status) flash(kind === 'main' ? 'ตั้งรูปหลักแล้ว' : 'ลบรูปแล้ว');
+    } else if (res.code !== PHOTO_NOT_CONFIRMED) {
       Alert.alert('ทำรายการไม่สำเร็จ', res.message);
     }
   };
@@ -454,6 +481,14 @@ export default function TaladsodListingEditorScreen() {
           </View>
         )}
 
+        {!!listing.photo_review_message && (
+          <NoticeBanner
+            tone={listing.photo_review_status === 'rejected' ? 'danger' : 'warning'}
+            text={listing.photo_review_message}
+            style={styles.block}
+          />
+        )}
+
         {/* ---------- รูป ---------- */}
         <SectionHeader
           title="รูปสินค้า"
@@ -510,6 +545,8 @@ export default function TaladsodListingEditorScreen() {
             </Pressable>
           )}
         </ScrollView>
+
+        <Text style={[typography.caption, { color: colors.textMuted }]}>{PHOTO_CHECK_HINT}</Text>
 
         {/* ---------- ข้อมูลสินค้า ---------- */}
         <View style={styles.section}>

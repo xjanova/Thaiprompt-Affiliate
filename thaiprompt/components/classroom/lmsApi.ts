@@ -791,8 +791,15 @@ export const startLmsQuiz = async (courseId: number): Promise<ApiResult<LmsQuizS
   mapResult(await apiPost<any>(`${BASE}/courses/${courseId}/quiz/start`, {}), normalizeLmsQuizStart);
 
 /** POST /classroom/attempts/{id}/submit {answers: {"<qid>": index | [index, ...]}} */
-export const submitLmsQuiz = async (attemptId: number, answers: Record<string, LmsAnswerValue>): Promise<ApiResult<LmsQuizResult>> =>
-  mapResult(await apiPost<any>(`${BASE}/attempts/${attemptId}/submit`, { answers }), normalizeLmsQuizResult);
+export const submitLmsQuiz = async (
+  attemptId: number,
+  answers: Record<string, LmsAnswerValue>,
+  integrity?: { leaves: number; away_seconds: number }
+): Promise<ApiResult<LmsQuizResult>> =>
+  mapResult(
+    await apiPost<any>(`${BASE}/attempts/${attemptId}/submit`, integrity ? { answers, integrity } : { answers }),
+    normalizeLmsQuizResult
+  );
 
 /** GET /classroom/achievements */
 export const getLmsAchievements = async (): Promise<ApiResult<LmsAchievements>> =>

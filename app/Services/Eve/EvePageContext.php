@@ -198,7 +198,7 @@ class EvePageContext
             return '';
         }
 
-        $lines = ['[🧭 เมนูที่ตรงกับคำถามนี้ — ระบบแสดงปุ่มให้กดใต้ข้อความของคุณแล้ว]'];
+        $lines = ['[🧭 เมนูที่ตรงกับคำถามนี้]'];
         foreach ($matches as $m) {
             $path = $this->menuPath($actor, $m['route']);
             $lines[] = '- "'.$m['title'].'": '.$m['desc'].'. ทำได้: '.$m['can']
@@ -245,48 +245,52 @@ class EvePageContext
      * @param  array<int,array<string,mixed>>  $matches  ผลจาก match()
      * @param  array{label:string,url:string}|null  $learn  ปุ่มเข้าห้องเรียน (EveClassroomGuide::action)
      * @param  bool  $learnFirst  Eve ไม่รู้คำตอบ → บทเรียนมาก่อนเมนู
-     * @return array<int,array{label:string,url:string}>
+     * @param  array<string,string>|null  $offer  ปุ่มพิเศษที่ต้องอยู่หน้าสุด (EveBusinessUpgrade::offer)
+     * @return array<int,array<string,string>>
      */
-    public function actionsFor(EveActor $actor, array $matches, ?string $currentRoute = null, bool $offerTicket = false, ?array $learn = null, bool $learnFirst = false): array
+    public function actionsFor(EveActor $actor, array $matches, ?string $currentRoute = null, bool $offerTicket = false, ?array $learn = null, bool $learnFirst = false, ?array $offer = null): array
     {
-        $actions = [];
-        foreach ($matches as $m) {
-            if ($m['url'] !== null && $m['route'] !== $currentRoute) {
-                $actions[] = ['label' => $m['title'], 'url' => $m['url']];
-            }
+        $actions = $this->topicActions($actor, $matches, $currentRoute, $offerTicket, $learn, $learnFirst, $offer);
+        if (count($actions) === count(array_filter([$offer]))) {
+            $actions = [...$actions, ...$this->shortcutsFor($actor, $currentRoute)];
         }
 
-        // 🎓 ปุ่มบทเรียนต้องไม่ถูกเมนูเบียดตกเวลาตัดจำนวนปุ่ม
-        if ($learn !== null) {
-            $actions = array_values(array_filter($actions, fn ($a) => $a['url'] !== $learn['url']));
-            $actions = array_slice($actions, 0, self::MAX_ACTIONS - 1 - (int) $offerTicket - (int) $actor->isGuest());
-            $actions = $learnFirst ? [$learn, ...$actions] : [...$actions, $learn];
-        }
+        return array_slice($actions, 0, self::MAX_ACTIONS);
+    }
 
+    /**
+     * เฉพาะปุ่มของเรื่องที่ถาม (ว่าง = ไม่มีปุ่มตรงเรื่อง) — ใช้บอกโมเดลก่อนตอบด้วยว่าจะมีปุ่มอะไร
+     *
+     * ปุ่มเข้าสู่ระบบ บทเรียน และแจ้งทีมงาน ถูกพูดถึงในคำตอบเสมอ จึงกันที่ไว้ก่อน ที่เหลือค่อยให้เมนู
+     *
+     * @return array<int,array<string,string>>
+     */
+    public function topicActions(EveActor $actor, array $matches, ?string $currentRoute = null, bool $offerTicket = false, ?array $learn = null, bool $learnFirst = false, ?array $offer = null): array
+    {
         // 🔑 คนที่ยังไม่ล็อกอินเปิดหน้าสมาชิกไม่ได้ → ให้ปุ่มเข้าสู่ระบบแทนปุ่มที่กดแล้วเด้ง
         $needsLogin = $actor->isGuest() && ($offerTicket || $learn !== null || collect($matches)->contains('login', true));
-        if ($needsLogin && RouteFacade::has('login')) {
-            array_unshift($actions, ['label' => 'เข้าสู่ระบบ', 'url' => route('login')]);
-        }
+        $login = $needsLogin && RouteFacade::has('login') ? ['label' => 'เข้าสู่ระบบ', 'url' => route('login')] : null;
 
+        $ticket = null;
         if ($offerTicket) {
             $support = $actor->isGuest()
                 ? ['route' => 'contact', 'label' => 'ติดต่อทีมงาน']
                 : ['route' => 'user.tickets.create', 'label' => self::TICKET_LABEL];
-            if (RouteFacade::has($support['route'])) {
-                $url = route($support['route']);
-                // หน้าเดียวกันถูกจับคู่มาแล้ว → ใช้ชื่อปุ่มแจ้งทีมงานอันเดียว ไม่ให้มีปุ่มซ้ำ
-                $actions = array_values(array_filter($actions, fn ($a) => $a['url'] !== $url));
-                $actions = array_slice($actions, 0, self::MAX_ACTIONS - 1);
-                $actions[] = ['label' => $support['label'], 'url' => $url];
+            $ticket = RouteFacade::has($support['route']) ? ['label' => $support['label'], 'url' => route($support['route'])] : null;
+        }
+
+        // หน้าเดียวกับปุ่มที่กันที่ไว้แล้ว → ใช้ชื่อปุ่มนั้นอันเดียว ไม่ให้มีปุ่มซ้ำ
+        $used = array_column(array_filter([$login, $learn, $ticket]), 'url');
+        $pages = [];
+        foreach ($matches as $m) {
+            if ($m['url'] !== null && $m['route'] !== $currentRoute && ! in_array($m['url'], $used, true)) {
+                $pages[] = ['label' => $m['title'], 'url' => $m['url']];
+                $used[] = $m['url'];
             }
         }
+        $pages = array_slice($pages, 0, self::MAX_ACTIONS - count(array_filter([$offer, $login, $learn, $ticket])));
 
-        if ($actions === []) {
-            $actions = $this->shortcutsFor($actor, $currentRoute);
-        }
-
-        return collect($actions)->unique('url')->take(self::MAX_ACTIONS)->values()->all();
+        return array_values(array_filter([$offer, $login, ...($learnFirst ? [$learn, ...$pages] : [...$pages, $learn]), $ticket]));
     }
 
     /**

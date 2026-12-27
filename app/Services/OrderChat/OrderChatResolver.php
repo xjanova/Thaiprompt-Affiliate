@@ -8,6 +8,7 @@ use App\Models\Order;
 use App\Models\OrderConversation;
 use App\Models\Rider;
 use App\Models\RiderJob;
+use App\Models\ServiceBooking;
 use App\Services\Moderation\PartyCatalog;
 use App\Services\Moderation\PartyResolver;
 use Illuminate\Database\Eloquent\Model;
@@ -21,6 +22,7 @@ use Illuminate\Support\Carbon;
  *   - ร้านค้า (shop)        : เฉพาะออเดอร์ส่งด้วยไรเดอร์ (delivery_method = rider) หรือมีงานไรเดอร์แล้ว
  *                             ออเดอร์พัสดุ/รับเองที่ร้านใช้แชทผู้ซื้อ↔ร้านแบบเดิม (order_messages) — ไม่ทำห้องซ้อนสองห้อง
  *   - ตลาดไทยพร้อม (fresh-market) : ทุกออเดอร์ (เดิมไม่มีแชทเลย)
+ *   - เรียกบริการ (service)  : หลังมีผู้ให้บริการรับงานแล้ว (คืนงาน = ห้องหายจนกว่าจะมีคนใหม่รับ)
  *
  * ไรเดอร์ = ไรเดอร์ของงานล่าสุดของออเดอร์ที่ไม่ถูกยกเลิกและมีคนรับ — คืนงาน (rider_id = null) = ออกจากห้องทันที
  * ห้องอ่านอย่างเดียวหลังออเดอร์ส่งถึง/ยกเลิกเกิน read_only_after_hours ชั่วโมง
@@ -44,6 +46,7 @@ class OrderChatResolver
         return match ($orderType) {
             OrderConversation::TYPE_SHOP => Order::query()->find($orderId),
             OrderConversation::TYPE_FRESH_MARKET => FreshMarketOrder::query()->find($orderId),
+            OrderConversation::TYPE_SERVICE => ServiceBooking::query()->find($orderId),
             default => null,
         };
     }
@@ -68,6 +71,8 @@ class OrderChatResolver
             $this->endedAt($order),
             $this->settings->readOnlyAfterHours(),
             OrderConversation::query()->where('order_type', $orderType)->where('order_id', $order->getKey())->first(),
+            // ผู้ให้บริการเห็นแชตตั้งแต่ตัวเองรับงาน (ไม่เห็นที่ลูกค้าคุยกับคนก่อนหน้าที่คืนงานไป)
+            $order instanceof ServiceBooking && $order->provider_accepted_at ? Carbon::instance($order->provider_accepted_at) : null,
         );
     }
 
@@ -104,6 +109,7 @@ class OrderChatResolver
         return match (true) {
             $order instanceof Order => OrderConversation::TYPE_SHOP,
             $order instanceof FreshMarketOrder => OrderConversation::TYPE_FRESH_MARKET,
+            $order instanceof ServiceBooking => OrderConversation::TYPE_SERVICE,
             default => null,
         };
     }
@@ -115,6 +121,10 @@ class OrderChatResolver
     {
         if ($order instanceof FreshMarketOrder) {
             return true;
+        }
+
+        if ($order instanceof ServiceBooking) {
+            return $order->provider_id !== null && $order->provider_accepted_at !== null;
         }
 
         if ($order instanceof Order) {
@@ -130,6 +140,10 @@ class OrderChatResolver
      */
     public function currentRiderJob(Model $order): ?RiderJob
     {
+        if ($order instanceof ServiceBooking) {
+            return null;
+        }
+
         $query = RiderJob::query()->forSource($order);
 
         if ($order instanceof FreshMarketOrder && $order->rider_job_id) {
@@ -154,17 +168,26 @@ class OrderChatResolver
     {
         $roles = []; // user_id => role (ไรเดอร์ > ร้าน > ผู้ซื้อ)
 
-        $buyerId = $order instanceof Order ? (int) $order->user_id : (int) $order->getAttribute('buyer_id');
+        $buyerId = $order instanceof FreshMarketOrder ? (int) $order->getAttribute('buyer_id') : (int) $order->getAttribute('user_id');
         if ($buyerId > 0) {
             $roles[$buyerId] = PartyCatalog::ROLE_BUYER;
         }
 
-        $storeIds = $order instanceof Order
-            ? $order->sellerIds()
-            : [(int) FreshMarketSeller::query()->whereKey($order->getAttribute('seller_id'))->value('user_id')];
+        $storeIds = match (true) {
+            $order instanceof Order => $order->sellerIds(),
+            $order instanceof FreshMarketOrder => [(int) FreshMarketSeller::query()->whereKey($order->getAttribute('seller_id'))->value('user_id')],
+            default => [],
+        };
         foreach ($storeIds as $storeId) {
             if ((int) $storeId > 0) {
                 $roles[(int) $storeId] = PartyCatalog::ROLE_STORE;
+            }
+        }
+
+        if ($order instanceof ServiceBooking) {
+            $providerUserId = (int) $order->provider?->user_id;
+            if ($providerUserId > 0) {
+                $roles[$providerUserId] = PartyCatalog::ROLE_PROVIDER;
             }
         }
 
@@ -220,6 +243,14 @@ class OrderChatResolver
             return match ((string) $order->status) {
                 'delivered', 'completed' => $at('delivered_at', 'store_picked_up_at'),
                 'cancelled', 'refunded' => $at('cancelled_at', 'refunded_at'),
+                default => null,
+            };
+        }
+
+        if ($order instanceof ServiceBooking) {
+            return match ((string) $order->status) {
+                'completed' => $at('completed_at'),
+                'cancelled' => $at('cancelled_at'),
                 default => null,
             };
         }

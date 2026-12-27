@@ -24,7 +24,7 @@ import { usePreventRemove } from 'expo-router/react-navigation';
 import { Text } from '@/components/ui/Text';
 import { TourTarget } from '@/components/eve/tour/EveTour';
 import { useAuthStore } from '@/stores/authStore';
-import { newIdempotencyKey, type ApiFailure } from '@/services/api/client';
+import { newIdempotencyKey, type ApiFailure, type ApiResult } from '@/services/api/client';
 import {
   addSellerProductImages,
   createSellerProduct,
@@ -46,6 +46,7 @@ import {
 import { Button3D, Card3D, Chip, EmptyState, Icon, Pill, PriceText, Screen, WebsiteButton, resultHaptic } from '@/components/ui';
 import { Field, FormSheet, SearchField, StickyBar } from '@/components/shop';
 import { GpStateNote, IconTile, NoticeBanner } from '@/components/merchant';
+import { PHOTO_CHECK_HINT, PHOTO_NOT_CONFIRMED, sendWithPhotoConfirm } from '@/components/merchant/photoConfirm';
 import {
   EMPTY_PRODUCT_FORM,
   ErrorNote,
@@ -306,7 +307,20 @@ export default function SellerProductEditorScreen() {
 
   /** อัปเดตเฉพาะรูปจากผลของ server (ไม่ทับฟอร์มที่กำลังแก้) */
   const applyImages = (fresh: SellerProductDetail) =>
-    setProduct((prev) => (prev ? { ...prev, images: fresh.images, main_image: fresh.main_image, image_count: fresh.image_count } : fresh));
+    setProduct((prev) => (
+      prev
+        ? {
+            ...prev,
+            images: fresh.images,
+            main_image: fresh.main_image,
+            image_count: fresh.image_count,
+            // เปลี่ยนรูปหลักอาจทำให้สินค้าพักขาย (รอแอดมิน) หรือกลับมาขายได้
+            is_active: fresh.is_active,
+            photo_review_status: fresh.photo_review_status,
+            photo_review_message: fresh.photo_review_message,
+          }
+        : fresh
+    ));
 
   const addImages = async () => {
     if (imageBusy || readOnly) return;
@@ -330,32 +344,38 @@ export default function SellerProductEditorScreen() {
     const controller = new AbortController();
     uploadAbortRef.current = controller;
     setImageBusy(true);
-    const res = await addSellerProductImages(product.id, picked.uris, controller.signal);
+    const res = await sendWithPhotoConfirm(
+      (confirm) => addSellerProductImages(product.id, picked.uris, controller.signal, confirm),
+      () => mountedRef.current && !controller.signal.aborted
+    );
     uploadAbortRef.current = null;
     if (!mountedRef.current || controller.signal.aborted) return;
     setImageBusy(false);
     if (res.success) {
       resultHaptic('success');
       applyImages(res.data);
-      flash('อัปโหลดรูปแล้ว');
-    } else {
+      if (!res.data.photo_review_status) flash('อัปโหลดรูปแล้ว');
+    } else if (res.code !== PHOTO_NOT_CONFIRMED) {
       resultHaptic('error');
       Alert.alert('อัปโหลดรูปไม่สำเร็จ', res.message);
     }
   };
 
   /** ทำงานกับรูปบน server (ตั้งหลัก/เรียง/ลบ) แล้วอัปเดตแถบรูป */
-  const runImageAction = async (action: () => Promise<{ success: boolean; data?: any; message?: string }>, done: string) => {
+  const runImageAction = async (
+    action: (confirmPhoto: boolean) => Promise<ApiResult<SellerProductDetail>>,
+    done: string
+  ) => {
     if (imageBusy || !product) return;
     setImageBusy(true);
-    const res = await action();
+    const res = await sendWithPhotoConfirm(action, () => mountedRef.current);
     if (!mountedRef.current) return;
     setImageBusy(false);
-    if (res.success && res.data) {
+    if (res.success) {
       resultHaptic('success');
-      applyImages(res.data as SellerProductDetail);
-      flash(done);
-    } else {
+      applyImages(res.data);
+      if (!res.data.photo_review_status) flash(done);
+    } else if (res.code !== PHOTO_NOT_CONFIRMED) {
       resultHaptic('error');
       Alert.alert('ทำรายการไม่สำเร็จ', res.message || 'ลองใหม่อีกครั้งนะ');
       // ข้อมูลรูปอาจเปลี่ยนจากที่อื่น → ดึงใหม่
@@ -372,7 +392,7 @@ export default function SellerProductEditorScreen() {
       return;
     }
     if (!product) return;
-    runImageAction(() => setSellerProductMainImage(product.id, Number(image.key)), 'ตั้งรูปหลักแล้ว');
+    runImageAction((confirm) => setSellerProductMainImage(product.id, Number(image.key), confirm), 'ตั้งรูปหลักแล้ว');
   };
 
   const onMove = (image: StripImage, direction: -1 | 1) => {
@@ -403,7 +423,7 @@ export default function SellerProductEditorScreen() {
       return;
     }
     if (!product) return;
-    runImageAction(() => deleteSellerProductImage(product.id, image.isMain ? 0 : Number(image.key)), 'ลบรูปแล้ว');
+    runImageAction((confirm) => deleteSellerProductImage(product.id, image.isMain ? 0 : Number(image.key), confirm), 'ลบรูปแล้ว');
   };
 
   // ---------- บันทึก ----------
@@ -476,11 +496,16 @@ export default function SellerProductEditorScreen() {
     if (isCreate) {
       const controller = new AbortController();
       uploadAbortRef.current = controller;
-      const res = await createSellerProduct(
-        input,
-        { mainUri: localImages[0] ?? null, galleryUris: localImages.slice(1) },
-        idempotencyKeyRef.current,
-        controller.signal
+      const res = await sendWithPhotoConfirm(
+        (confirm) =>
+          createSellerProduct(
+            input,
+            { mainUri: localImages[0] ?? null, galleryUris: localImages.slice(1) },
+            idempotencyKeyRef.current,
+            controller.signal,
+            confirm
+          ),
+        () => mountedRef.current && !controller.signal.aborted
       );
       uploadAbortRef.current = null;
       savingRef.current = false;
@@ -488,7 +513,7 @@ export default function SellerProductEditorScreen() {
       setSaving(false);
       if (res.success) {
         resultHaptic('success');
-        Alert.alert('เพิ่มสินค้าแล้ว', 'สินค้าเปิดขายทันที ลูกค้าเห็นในหน้าร้านแล้ว');
+        Alert.alert('เพิ่มสินค้าแล้ว', res.data.photo_review_message || 'สินค้าเปิดขายทันที ลูกค้าเห็นในหน้าร้านแล้ว');
         setExiting(true);
         return;
       }
@@ -504,7 +529,10 @@ export default function SellerProductEditorScreen() {
       return;
     }
     // กันเขียนทับสต็อก: ส่งสต็อกที่เห็นตอนเปิดหน้า (ไม่ได้แก้สต็อก = server ไม่แตะยอดที่ขายไประหว่างนั้น)
-    const res = await updateSellerProduct(product.id, { ...input, expected_stock_quantity: product.stock_quantity });
+    const res = await sendWithPhotoConfirm(
+      (confirm) => updateSellerProduct(product.id, { ...input, expected_stock_quantity: product.stock_quantity }, confirm),
+      () => mountedRef.current
+    );
     savingRef.current = false;
     if (!mountedRef.current) return;
     setSaving(false);
@@ -696,6 +724,14 @@ export default function SellerProductEditorScreen() {
           </TourTarget>
         )}
 
+        {!!product?.photo_review_message && (
+          <NoticeBanner
+            tone={product.photo_review_status === 'rejected' ? 'danger' : 'warning'}
+            text={product.photo_review_message}
+            style={styles.block}
+          />
+        )}
+
         {/* ---------- รูป ---------- */}
         <TourTarget id="shop.product-app.images">
         <View style={styles.sectionHead}>
@@ -714,6 +750,7 @@ export default function SellerProductEditorScreen() {
           onMove={onMove}
           onRemove={onRemove}
         />
+        {!readOnly && <Text style={[typography.caption, styles.gapXs, { color: colors.textMuted }]}>{PHOTO_CHECK_HINT}</Text>}
         {!!errors.images && <Text style={[typography.caption, styles.gapXs, { color: colors.danger }]}>{errors.images}</Text>}
         </TourTarget>
 
@@ -1082,7 +1119,7 @@ export default function SellerProductEditorScreen() {
             <ToggleRow
               icon="storefront"
               title="เปิดขาย"
-              description={product.is_blocked ? 'ถูกระงับโดยทีมงาน' : product.is_active ? 'ลูกค้าเห็นและสั่งซื้อได้' : 'ซ่อนจากลูกค้าชั่วคราว'}
+              description={product.is_blocked ? 'ถูกระงับโดยทีมงาน' : product.is_active ? 'ลูกค้าเห็นและสั่งซื้อได้' : product.photo_review_status ? 'ติดเรื่องรูปหลัก ยังเปิดขายไม่ได้' : 'ซ่อนจากลูกค้าชั่วคราว'}
               value={product.is_active}
               disabled={product.is_blocked || activeBusy}
               onValueChange={toggleActive}

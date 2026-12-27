@@ -208,11 +208,11 @@
             @else
                 <div x-show="left > 0" x-cloak class="nvm-status is-warn">
                     <svg class="nvm-ico"><use href="#nvm-i-clock"/></svg>
-                    <span>สอบไม่ผ่านรอบที่แล้ว สอบใหม่ได้ในอีก <b class="nvm-num" x-text="left"></b> วินาที<small>ระหว่างนี้ลองทบทวนบทเรียนก่อน</small></span>
+                    <span>สอบไม่ผ่านรอบที่แล้ว สอบใหม่ได้ในอีก <b class="nvm-num" x-text="Math.floor(left / 3600) ? Math.floor(left / 3600) + ' ชั่วโมง ' + Math.ceil(left % 3600 / 60) + ' นาที' : (left >= 60 ? Math.ceil(left / 60) + ' นาที' : left + ' วินาที')"></b><small>ยิ่งสอบไม่ผ่านหลายครั้งติดกันยิ่งต้องพักนานขึ้น ระหว่างนี้กลับไปอ่านบทเรียนก่อน</small></span>
                 </div>
                 <form method="POST" action="{{ route('user.classroom.quiz.start', $course['id']) }}" class="nvm-cv-form" x-data="{ busy: false }" x-on:submit="busy = true">
                     @csrf
-                    <p class="nvm-help">สุ่ม {{ $course['question_count'] }} ข้อ มีเวลา 30 นาที ต้องตอบถูกอย่างน้อย {{ $course['pass_score'] }} ข้อ</p>
+                    <p class="nvm-help">สุ่ม {{ $course['question_count'] }} ข้อ มีเวลา {{ $course['exam_minutes'] }} นาที ต้องตอบถูกอย่างน้อย {{ $course['pass_score'] }} ข้อ แต่ละคนได้ข้อไม่เหมือนกัน</p>
                     <button type="submit" class="nvm-btn nvm-btn--gold nvm-gap-t" :disabled="busy || left > 0">
                         <svg class="nvm-ico"><use href="#nvm-i-send"/></svg>
                         <span x-text="busy ? 'กำลังเตรียมข้อสอบ...' : @js($startLabel)">{{ $startLabel }}</span>

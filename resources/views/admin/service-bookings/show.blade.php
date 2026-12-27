@@ -4,7 +4,7 @@
 
 @section('content')
 @php($place = $booking->locations->firstWhere('type', 'service_location'))
-<x-royal.page-header :title="$booking->service->name ?? 'บริการถูกลบ'" icon="fa-calendar-check" :sub="$booking->booking_number" :back="route('admin.service-bookings.index')">
+<x-royal.page-header :title="$booking->display_name" icon="fa-calendar-check" :sub="$booking->booking_number" :back="route('admin.service-bookings.index')">
     @include('admin.service-bookings._status')
 </x-royal.page-header>
 
@@ -45,6 +45,19 @@
             </x-royal.card>
         @endif
 
+        @if($job)
+            <x-royal.card title="สิ่งที่ลูกค้าแจ้งตอนเรียก" icon="fa-clipboard-question">
+                <dl class="tr-dl">
+                    <div><dt>เรื่อง</dt><dd>{{ $job['headline'] }}</dd></div>
+                    <div><dt>เวลา</dt><dd>{{ $job['when_text'] }}</dd></div>
+                    @foreach($job['answers'] as $a)<div><dt>{{ $a['label'] }}</dt><dd>{{ $a['text'] }}</dd></div>@endforeach
+                    @if($job['destination'])<div><dt>{{ $job['destination']['label'] }}</dt><dd>{{ $job['destination']['address'] }}</dd></div>@endif
+                    <div><dt>ค่างานที่ตกลงกัน</dt><dd>{{ $job['agreed_price'] !== null ? '฿'.number_format($job['agreed_price'], 2) : 'ยังไม่ได้สรุปในระบบ' }}</dd></div>
+                </dl>
+                @include('admin.order-chat._order-link', ['chatType' => 'service', 'chatOrderId' => $booking->id])
+            </x-royal.card>
+        @endif
+
         @if($booking->customer_notes)
             <div class="tr-alert is-info">
                 <i class="fas fa-comment" aria-hidden="true"></i>
@@ -65,17 +78,17 @@
             <dl class="tr-dl">
                 <div><dt>วันที่นัดหมาย</dt><dd>{{ $booking->scheduled_at?->format('d/m/Y') ?? '-' }}</dd></div>
                 <div><dt>เวลา</dt><dd>{{ $booking->scheduled_at ? $booking->scheduled_at->format('H:i').' น.' : '-' }}</dd></div>
-                <div><dt>ระยะเวลา</dt><dd>{{ $booking->service_duration_minutes ?? $booking->service->duration_minutes ?? '-' }} นาที</dd></div>
+                <div><dt>ระยะเวลา</dt><dd>{{ $booking->service_duration_minutes ?? $booking->service?->duration_minutes ?? '-' }} นาที</dd></div>
             </dl>
         </x-royal.card>
 
         <x-royal.card title="ราคา" icon="fa-receipt">
             <dl class="tr-dl mb-3">
-                <div><dt>ค่าบริการ</dt><dd class="tr-num">฿{{ number_format($booking->base_price ?? 0, 2) }}</dd></div>
+                <div><dt>{{ $job ? 'ค่าธรรมเนียมเรียกบริการ' : 'ค่าบริการ' }}</dt><dd class="tr-num">฿{{ number_format($booking->base_price ?? 0, 2) }}</dd></div>
                 @if($booking->distance_price > 0)
                     <div><dt>ค่าระยะทาง</dt><dd class="tr-num">฿{{ number_format($booking->distance_price, 2) }}</dd></div>
                 @endif
-                @if($booking->platform_fee_amount > 0)
+                @if(! $job && $booking->platform_fee_amount > 0)
                     <div><dt>ค่าแพลตฟอร์ม</dt><dd class="tr-num">฿{{ number_format($booking->platform_fee_amount, 2) }}</dd></div>
                 @endif
             </dl>

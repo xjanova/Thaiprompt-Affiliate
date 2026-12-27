@@ -139,6 +139,65 @@ fieldset.nvm-field > legend { padding: 0; margin-bottom: 6px; }
 .nvm-sn-review blockquote { margin: 0; padding: 12px 14px; border-radius: 14px; font-size: 14px; line-height: 1.6; color: var(--nvm-ink-2); background: var(--nvm-paper-2); white-space: pre-line; overflow-wrap: anywhere; }
 .nvm-sn-review__acts { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
 
+/* ── เรียกบริการตามอาชีพ (ฟอร์ม · สรุปงาน · ข้อตกลง) ───────────── */
+.nvm-sn-call { gap: 22px; }
+.nvm-sn-call [hidden] { display: none; }
+.nvm-sn-step { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: 16px; font-weight: 700; color: var(--nvm-ink); line-height: 1.4; }
+.nvm-sn-step > i { width: 24px; height: 24px; flex: none; display: grid; place-items: center; border-radius: 50%; font-style: normal; font-size: 13px; color: #1a1405; background: var(--nv-btn-gold); }
+.nvm-sn-step em { font-style: normal; color: var(--nvm-bad); }
+.nvm-sn-step small, .nvm-sn-prv { font-size: 12px; font-weight: 500; color: var(--nvm-ink-3); }
+.nvm-sn-topics { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 8px; }
+.nvm-sn-topics .nvm-opt { padding: 12px 14px; min-height: 48px; }
+.nvm-sn-hint, .nvm-sn-safe { display: flex; gap: 8px; align-items: flex-start; margin: 0; padding: 10px 12px; border-radius: 12px; font-size: 13.5px; line-height: 1.5; color: var(--nvm-ink); background: var(--nvm-warn-bg); }
+.nvm-sn-safe { background: var(--nvm-bad-bg); }
+.nvm-sn-hint .nvm-ico, .nvm-sn-safe .nvm-ico { width: 18px; height: 18px; flex: none; margin-top: 1px; color: var(--nvm-warn); }
+.nvm-sn-safe .nvm-ico { color: var(--nvm-bad); }
+.nvm-sn-picks { display: flex; flex-wrap: wrap; gap: 8px; }
+.nvm-sn-pick { position: relative; cursor: pointer; }
+.nvm-sn-pick input { position: absolute; opacity: 0; pointer-events: none; }
+.nvm-sn-pick > span, .nvm-sn-pick--btn { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 8px 14px; border: 0; border-radius: 13px; font: inherit; font-size: 14px; line-height: 1.35; color: var(--nvm-ink); background: var(--nvm-paper-2); box-shadow: inset 0 0 0 1px var(--nvm-line-2); transition: box-shadow .15s, background .15s; }
+.nvm-sn-pick:has(input:checked) > span, .nvm-sn-pick--btn.is-on { font-weight: 700; background: var(--nvm-paper); box-shadow: inset 0 0 0 2px var(--nv-gold-500); }
+.nvm-sn-pick:has(input:focus-visible) > span { outline: 2px solid var(--nv-gold-500); outline-offset: 2px; }
+.nvm-sn-unit { display: flex; align-items: center; gap: 10px; }
+.nvm-sn-unit .nvm-input { max-width: 140px; }
+.nvm-sn-unit b { font-size: 14px; font-weight: 600; color: var(--nvm-ink-2); }
+.nvm-sn-pinbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.nvm-sn-more { border-radius: 14px; box-shadow: inset 0 0 0 1px var(--nvm-line); }
+.nvm-sn-more > summary { min-height: 44px; display: flex; align-items: center; gap: 4px; padding: 10px 14px; cursor: pointer; font-size: 14px; font-weight: 600; color: var(--nvm-ink-2); }
+.nvm-sn-more > .nvm-sn-2col { padding: 4px 14px 14px; }
+.nvm-sn-photos { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 8px; max-width: 420px; }
+.nvm-sn-photos figure, .nvm-sn-photos a, .nvm-sn-photos__add { position: relative; aspect-ratio: 1; margin: 0; border-radius: 14px; overflow: hidden; background: var(--nvm-paper-2); }
+.nvm-sn-photos img { width: 100%; height: 100%; object-fit: cover; }
+.nvm-sn-photos button { position: absolute; top: 4px; right: 4px; width: 28px; height: 28px; display: grid; place-items: center; border: 0; border-radius: 50%; cursor: pointer; color: #fff; background: rgba(0, 0, 0, .6); }
+.nvm-sn-photos button .nvm-ico { width: 14px; height: 14px; }
+.nvm-sn-photos__add { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; cursor: pointer; font-size: 12.5px; font-weight: 600; color: var(--nvm-gold-ink); box-shadow: inset 0 0 0 1.5px var(--nvm-line-2); }
+.nvm-sn-photos__add .nvm-ico { width: 22px; height: 22px; }
+.nvm-sn-photos__add input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.nvm-sn-fee { padding: 14px 16px; border-radius: 16px; background: var(--nvm-good-bg); }
+.nvm-sn-fee > div { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; font-weight: 600; }
+.nvm-sn-fee > div b { font-family: var(--nvm-font-display); font-size: 22px; color: var(--nvm-good); white-space: nowrap; }
+.nvm-sn-fee p { margin: 6px 0 0; font-size: 13px; line-height: 1.55; color: var(--nvm-ink-2); }
+/* หมวดอาชีพแบบตารางบนหน้าแรก (เห็นครบโดยไม่ต้องปัดข้าง) */
+.nvm-sn-cats--grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); overflow: visible; }
+.nvm-sn-cats--grid .nvm-sn-cat { width: auto; }
+.nvm-sn-group + .nvm-sn-group { margin-top: 20px; }
+.nvm-sn-group > h3 { margin: 0 0 10px; font-size: 14px; font-weight: 700; color: var(--nvm-ink-2); }
+/* สรุปงานและข้อตกลงบนหน้ารายละเอียดการเรียก */
+.nvm-sn-qa { display: grid; gap: 10px; margin: 0; }
+.nvm-sn-qa > div { display: grid; grid-template-columns: minmax(110px, 38%) minmax(0, 1fr); gap: 4px 12px; font-size: 14px; }
+.nvm-sn-qa dt { color: var(--nvm-ink-3); }
+.nvm-sn-qa dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
+.nvm-sn-deal { padding: 14px 16px; border-radius: 16px; background: var(--nvm-paper-2); box-shadow: inset 0 0 0 1px var(--nvm-line-2); }
+.nvm-sn-deal b { display: block; font-size: 15px; }
+.nvm-sn-deal strong { display: block; margin-top: 4px; font-family: var(--nvm-font-display); font-size: 22px; color: var(--nvm-gold-ink); }
+.nvm-sn-deal p { margin: 4px 0 0; font-size: 13.5px; color: var(--nvm-ink-2); overflow-wrap: anywhere; }
+.nvm-sn-deal.is-ok { background: var(--nvm-good-bg); }
+.nvm-sn-deal__acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.nvm-sn-deal__acts form { margin: 0; }
+.nvm-sn-checks { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; font-size: 14px; }
+.nvm-sn-checks li { display: flex; gap: 8px; align-items: flex-start; line-height: 1.5; }
+.nvm-sn-checks .nvm-ico { width: 17px; height: 17px; flex: none; margin-top: 2px; color: var(--nvm-good); }
+
 /* ── จอแคบ ────────────────────────────────────────────── */
 @media (max-width: 1099px) {
     .nvm-sn-sticky { position: static; }

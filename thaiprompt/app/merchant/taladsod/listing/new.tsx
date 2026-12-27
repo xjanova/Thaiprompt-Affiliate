@@ -51,6 +51,7 @@ import {
   type ListingDraftErrors,
 } from '@/components/merchant/ListingDetailsForm';
 import { SkeletonBlock, SkeletonCard } from '@/components/merchant/SkeletonBlock';
+import { PHOTO_CHECK_HINT, PHOTO_WAITING, sendWithPhotoConfirm } from '@/components/merchant/photoConfirm';
 import { chooseListingPhotos } from '@/components/merchant/listingPhotos';
 import { useTheme, radii, spacing, typography } from '@/theme';
 
@@ -206,20 +207,25 @@ export default function TaladsodNewListingScreen() {
     cancelledRef.current = false;
     setSubmitting(true);
 
-    const res = await createFmListing(
-      {
-        ...body,
-        title,
-        category_id: body.category_id as number,
-        price: parseMoney(draft.priceText) as number,
-        unit: body.unit as string,
-        compare_at_price: body.compare_at_price ?? undefined,
-        cashback_percentage: body.cashback_percentage ? body.cashback_percentage : undefined,
-        freshness_level: body.freshness_level ?? undefined,
-        imageUris: images,
-        optionGroups,
+    const input = {
+      ...body,
+      title,
+      category_id: body.category_id as number,
+      price: parseMoney(draft.priceText) as number,
+      unit: body.unit as string,
+      compare_at_price: body.compare_at_price ?? undefined,
+      cashback_percentage: body.cashback_percentage ? body.cashback_percentage : undefined,
+      freshness_level: body.freshness_level ?? undefined,
+      imageUris: images,
+      optionGroups,
+    };
+    let photoConfirmed = false;
+    const res = await sendWithPhotoConfirm(
+      (confirmPhoto) => {
+        photoConfirmed = confirmPhoto;
+        return createFmListing(input, { signal: controller.signal, confirmPhoto });
       },
-      { signal: controller.signal }
+      () => mountedRef.current && !controller.signal.aborted
     );
     abortRef.current = null;
     if (!mountedRef.current) return;
@@ -228,7 +234,9 @@ export default function TaladsodNewListingScreen() {
     if (res.success) {
       savedRef.current = true;
       resultHaptic('success');
-      Alert.alert('ลงขายสำเร็จ', `"${res.data.title}" ขึ้นร้านแล้ว${res.data.is_available ? '' : ' (ยังปิดขายอยู่)'}`, [
+      const waiting = res.data.photo_review_message || (photoConfirmed && !res.data.is_available ? PHOTO_WAITING : null);
+      const saved = `"${res.data.title}" ขึ้นร้านแล้ว${res.data.is_available ? '' : ' (ยังปิดขายอยู่)'}`;
+      Alert.alert(waiting ? 'บันทึกแล้ว รออนุมัติรูป' : 'ลงขายสำเร็จ', waiting || saved, [
         { text: 'แก้รายละเอียดต่อ', onPress: () => router.replace(`/merchant/taladsod/listing/${res.data.id}` as never) },
         { text: 'เสร็จแล้ว', onPress: () => router.back() },
       ]);
@@ -364,6 +372,8 @@ export default function TaladsodNewListingScreen() {
                 ไม่บังคับ แต่สินค้าที่มีรูปขายได้ดีกว่า (รูปละไม่เกิน 5MB)
               </Text>
             )}
+
+            <Text style={[typography.caption, styles.hint, { color: colors.textMuted }]}>{PHOTO_CHECK_HINT}</Text>
 
             {/* ---------- ข้อมูล ---------- */}
             <View style={styles.section}>

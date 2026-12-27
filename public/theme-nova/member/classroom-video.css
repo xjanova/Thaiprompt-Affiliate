@@ -62,7 +62,8 @@
 
 /* ── ข้อสอบ / เฉลย ───────────────────────────────────── */
 .nvm-cv-q { margin: 0; border: 0; min-width: 0; }
-.nvm-cv-q__t { padding: 0; margin: 0 0 12px; font-size: 15px; font-weight: 700; line-height: 1.55; color: var(--nvm-ink); overflow-wrap: anywhere; }
+.nvm-cv-q__t { float: left; width: 100%; padding: 0; margin: 0 0 12px; font-size: 15px; font-weight: 700; line-height: 1.55; color: var(--nvm-ink); overflow-wrap: anywhere; }
+.nvm-cv-q__t + * { clear: both; }
 .nvm-cv-q__n { font-family: var(--nvm-font-display); color: var(--nvm-gold-ink); }
 .nvm-cv-choice { display: flex; align-items: flex-start; gap: 10px; padding: 12px 14px; border-radius: 14px; cursor: pointer; font-size: 14px; line-height: 1.55; background: var(--nvm-paper-2); box-shadow: inset 0 0 0 1px var(--nvm-line); transition: background .2s, box-shadow .2s; overflow-wrap: anywhere; }
 .nvm-cv-choice + .nvm-cv-choice { margin-top: 8px; }
@@ -96,6 +97,22 @@
 .nvm-cv-cup li a { flex: 1; padding: 8px 0; color: inherit; overflow-wrap: anywhere; }
 .nvm-cv-cup li .nvm-ico { flex: none; width: 16px; height: 16px; opacity: .55; }
 .nvm-cv-cup li.is-ok .nvm-ico { color: var(--nv-gold-200); opacity: 1; }
+/* 🛡️ หน้าสอบ: ผังข้อ + ลายน้ำ + กันลากคัดลอก */
+.nvm-cv-exam { position: relative; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+body:has(.nvm-cv-exam) .eve-w { display: none !important; } /* ระหว่างสอบน้อง Eve ไม่ตอบ และจะได้ไม่บังตัวเลือก */
+.nvm-cv-mark { position: absolute; inset: 0; z-index: 4; overflow: hidden; pointer-events: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 70px 20px; align-content: space-around; opacity: .07; }
+.nvm-cv-mark span { transform: rotate(-24deg); font-size: 13px; font-weight: 700; white-space: nowrap; color: var(--nvm-ink); }
+@media print { .nvm-cv-exam { display: none !important; } }
+.nvm-cv-map { display: flex; flex-wrap: wrap; gap: 8px; }
+.nvm-cv-map button { min-width: 44px; height: 44px; border: 0; border-radius: 12px; font-weight: 700; font-size: 14px; cursor: pointer; color: var(--nvm-ink-3); background: var(--nvm-paper-2); box-shadow: inset 0 0 0 1px var(--nvm-line); }
+.nvm-cv-map button.is-done { color: var(--nvm-good); background: var(--nvm-good-bg); }
+.nvm-cv-map button.is-now { color: var(--nvm-ink); box-shadow: inset 0 0 0 2px var(--nv-gold-500); }
+.nvm-cv-topics { display: grid; gap: 10px; }
+.nvm-cv-topic { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px; border-radius: 14px; background: var(--nvm-paper-2); box-shadow: inset 3px 0 0 var(--nvm-good); }
+.nvm-cv-topic.is-miss { box-shadow: inset 3px 0 0 var(--nvm-bad); }
+.nvm-cv-topic > div { min-width: 0; overflow-wrap: anywhere; font-size: 14px; }
+.nvm-cv-topic small { display: block; color: var(--nvm-ink-3); font-size: 12.5px; }
+.nvm-cv-topic .nvm-btn { flex: none; }
 
 /* ผลสอบ */
 .nvm-cv-result { display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center; }

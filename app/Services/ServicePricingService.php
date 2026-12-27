@@ -55,6 +55,25 @@ class ServicePricingService
     }
 
     /**
+     * ยอดที่จ่ายผ่านระบบตอนเรียกบริการ = ค่าธรรมเนียมต่อบิลอย่างเดียว (โครงเดียวกับ calculateTotalPrice ให้แอปรุ่นเก่าอ่านได้)
+     */
+    public function callFeePricing(float $fee): array
+    {
+        return [
+            'fee_model' => 'call_fee',
+            'base_price' => $fee,
+            'distance_km' => 0,
+            'distance_price' => 0,
+            'options_price' => 0,
+            'subtotal' => $fee,
+            'tax_rate' => 0,
+            'tax_amount' => 0,
+            'discount_amount' => 0,
+            'total_amount' => $fee,
+        ];
+    }
+
+    /**
      * คำนวณราคารวมทั้งหมดของการจอง
      *
      * @param  array  $data  ข้อมูลการจอง

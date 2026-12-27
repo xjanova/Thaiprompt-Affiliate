@@ -18,7 +18,7 @@ use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
 
 /**
- * 💬 แชทออเดอร์ 3 ฝ่าย (ผู้ซื้อ · ร้าน · ไรเดอร์) — จุดเดียวของการอ่าน/ส่ง/อ่านแล้ว/รายงานข้อความ
+ * 💬 แชทออเดอร์ (ผู้ซื้อ · ร้าน · ไรเดอร์) และงานเรียกบริการ (ลูกค้า · ผู้ให้บริการ) — จุดเดียวของการอ่าน/ส่ง/อ่านแล้ว/รายงานข้อความ
  *
  * สิทธิ์: เฉพาะผู้ร่วมห้อง (คำนวณสดจากออเดอร์) — คนอื่นได้ 404 เหมือนไม่มีห้อง (กัน IDOR)
  * ห้องอ่านอย่างเดียวหลังออเดอร์ส่งถึง/ยกเลิกเกิน N ชั่วโมง (ตั้งได้ในหน้าแอดมิน)
@@ -57,6 +57,25 @@ class OrderChatService
             'ฝากไว้หน้าบ้านได้เลย',
             'ถึงแล้วโทรหาได้เลย',
         ],
+        PartyCatalog::ROLE_PROVIDER => [
+            'สวัสดีครับ/ค่ะ รับงานแล้วนะ',
+            'ขอโทรคุยรายละเอียดหน่อยได้ไหม',
+            'ช่วยส่งรูปเพิ่มให้หน่อย',
+            'กำลังออกเดินทาง',
+            'อีก 10 นาทีถึงนะครับ/ค่ะ',
+            'ถึงแล้วนะครับ/ค่ะ',
+            'ส่งสรุปราคาและเวลาให้แล้ว ดูในหน้างานได้เลย',
+        ],
+    ];
+
+    /** ลูกค้าของงานเรียกบริการ (คนละเรื่องกับผู้ซื้อที่รอของมาส่ง) */
+    public const SERVICE_CUSTOMER_REPLIES = [
+        'สะดวกคุยตอนนี้ โทรมาได้เลย',
+        'ค่างานประมาณเท่าไร',
+        'มาถึงได้กี่โมง',
+        'ส่งรูปเพิ่มให้นะ',
+        'มีที่จอดรถหน้าบ้าน',
+        'ถึงแล้วโทรหาได้เลย',
     ];
 
     /** ชนิดไฟล์รูปที่รับ → นามสกุล */
@@ -109,7 +128,7 @@ class OrderChatService
 
         $context = $this->resolver->context($orderType, $orderId);
         if (! $context || ! $context->isParticipant((int) $user->id)) {
-            throw OrderChatException::make(OrderChatException::NOT_FOUND, 'ไม่พบห้องแชทของออเดอร์นี้', 404);
+            throw OrderChatException::make(OrderChatException::NOT_FOUND, 'ยังไม่มีห้องแชทนี้ หรือคุณไม่ได้อยู่ในห้องแล้ว', 404);
         }
 
         $this->resolver->ensureConversation($context);
@@ -136,7 +155,7 @@ class OrderChatService
 
         return [
             'available' => true,
-            'unread' => $context->conversation ? $this->unreadCount($context->conversation, (int) $user->id) : 0,
+            'unread' => $context->conversation ? $this->unreadCount($context->conversation, (int) $user->id, $context->visibleSince((int) $user->id)) : 0,
             'writable' => $context->writable(),
             'calls_enabled' => $this->callsOpen($context),
         ];
@@ -165,8 +184,8 @@ class OrderChatService
         $viewerId = (int) $viewer->id;
         $role = (string) $context->roleOf($viewerId);
 
-        $messages = $conversation->messages()
-            ->whereNull('hidden_at')
+        $visible = $this->visibleMessages($context, $viewerId);
+        $messages = (clone $visible)
             ->orderByDesc('id')
             ->limit(self::PAGE_SIZE)
             ->get()
@@ -178,7 +197,7 @@ class OrderChatService
             $participants[] = [
                 'user_id' => $p['user_id'],
                 'role' => $p['role'],
-                'role_label' => PartyCatalog::roleLabel($p['role']),
+                'role_label' => $context->roleLabel($p['role']),
                 'name' => $p['name'],
                 'is_me' => $p['user_id'] === $viewerId,
                 'can_call' => $p['user_id'] !== $viewerId && $this->callsOpen($context) && $this->canCallBetween($context, $viewerId, $p['user_id']),
@@ -192,13 +211,15 @@ class OrderChatService
                 'id' => $context->orderId(),
                 'number' => $context->orderNumber(),
             ],
-            'me' => ['user_id' => $viewerId, 'role' => $role, 'role_label' => PartyCatalog::roleLabel($role)],
+            'me' => ['user_id' => $viewerId, 'role' => $role, 'role_label' => $context->roleLabel($role)],
             'participants' => $participants,
             'writable' => $context->writable(),
             'closes_at' => $context->closesAt()?->toIso8601String(),
             'calls_enabled' => $this->callsOpen($context),
             'max_call_minutes' => $this->settings->maxCallMinutes(),
-            'quick_replies' => self::QUICK_REPLIES[$role] ?? [],
+            'quick_replies' => $context->isService() && $role === PartyCatalog::ROLE_BUYER
+                ? self::SERVICE_CUSTOMER_REPLIES
+                : (self::QUICK_REPLIES[$role] ?? []),
             'limits' => [
                 'max_text_length' => (int) config('order_chat.limits.max_text_length', 1000),
                 'max_voice_seconds' => (int) config('order_chat.limits.max_voice_seconds', 60),
@@ -207,9 +228,9 @@ class OrderChatService
             'poll_ms' => (int) config('order_chat.poll.chat_ms', 3000),
             'call_poll_ms' => (int) config('order_chat.poll.call_ms', 1500),
             'messages' => $this->presentMessages($context, $messages, $viewerId),
-            'has_more' => $conversation->messages()->whereNull('hidden_at')->count() > $messages->count(),
+            'has_more' => $visible->count() > $messages->count(),
             'reads' => $this->reads($context, $viewerId),
-            'unread' => $this->unreadCount($conversation, $viewerId),
+            'unread' => $this->unreadCount($conversation, $viewerId, $context->visibleSince($viewerId)),
             'active_call' => $activeCall,
         ];
     }
@@ -221,8 +242,7 @@ class OrderChatService
      */
     public function older(OrderChatContext $context, User $viewer, int $beforeId): array
     {
-        $rows = $context->conversation->messages()
-            ->whereNull('hidden_at')
+        $rows = $this->visibleMessages($context, (int) $viewer->id)
             ->when($beforeId > 0, fn ($q) => $q->where('id', '<', $beforeId))
             ->orderByDesc('id')
             ->limit(self::PAGE_SIZE + 1)
@@ -246,8 +266,7 @@ class OrderChatService
         $viewerId = (int) $viewer->id;
         OrderChatNotifier::markViewing((int) $context->conversation->id, $viewerId);
 
-        $messages = $context->conversation->messages()
-            ->whereNull('hidden_at')
+        $messages = $this->visibleMessages($context, $viewerId)
             ->where('id', '>', max(0, $afterId))
             ->orderBy('id')
             ->limit(100)
@@ -256,11 +275,60 @@ class OrderChatService
         return [
             'messages' => $this->presentMessages($context, $messages, $viewerId),
             'reads' => $this->reads($context, $viewerId),
-            'unread' => $this->unreadCount($context->conversation, $viewerId),
+            'unread' => $this->unreadCount($context->conversation, $viewerId, $context->visibleSince($viewerId)),
             'writable' => $context->writable(),
             'closes_at' => $context->closesAt()?->toIso8601String(),
             'calls_enabled' => $this->callsOpen($context),
         ];
+    }
+
+    /**
+     * ข้อความที่ผู้ใช้คนนี้เห็นได้ (ไม่ซ่อน + ไม่เก่ากว่าตอนที่ตัวเองเข้ามาในห้อง)
+     */
+    private function visibleMessages(OrderChatContext $context, int $viewerId): \Illuminate\Database\Eloquent\Relations\HasMany
+    {
+        $since = $context->visibleSince($viewerId);
+
+        return $context->conversation->messages()
+            ->whereNull('hidden_at')
+            ->when($since, fn ($q) => $q->where('created_at', '>=', $since));
+    }
+
+    /**
+     * ลงข้อความระบบในแชตของงานเมื่อมีข้อเสนอ/ตกลงราคาและเวลา (ยังไม่มีใครรับงาน = ไม่ทำอะไร)
+     */
+    public function postBookingAgreement(\App\Models\ServiceBooking $booking, string $event): void
+    {
+        $context = $this->resolver->context(OrderConversation::TYPE_SERVICE, (int) $booking->id);
+        $agreement = $booking->agreement;
+        if (! $context || ! is_array($agreement)) {
+            return;
+        }
+
+        $terms = [];
+        if (($agreement['price'] ?? null) !== null) {
+            $terms[] = 'ค่างาน '.number_format((float) $agreement['price'], 0).' บาท';
+        }
+        if (! empty($agreement['scheduled_at'])) {
+            $terms[] = 'นัด '.\Illuminate\Support\Carbon::parse($agreement['scheduled_at'])->setTimezone(config('app.timezone'))->format('d/m/Y H:i').' น.';
+        }
+        $who = $context->roleLabel(($agreement['by'] ?? '') === 'provider' ? PartyCatalog::ROLE_PROVIDER : PartyCatalog::ROLE_BUYER);
+        $other = $context->roleLabel(($agreement['by'] ?? '') === 'provider' ? PartyCatalog::ROLE_BUYER : PartyCatalog::ROLE_PROVIDER);
+        $detail = implode(' · ', $terms);
+
+        $body = match ($event) {
+            'agreement_accepted' => "ตกลงกันแล้ว: {$detail}",
+            'agreement_declined' => "{$other}ขอคุยเพิ่มเรื่อง: {$detail}",
+            default => "{$who}ส่งสรุปให้ยืนยัน: {$detail}",
+        };
+
+        $this->postLog(
+            $this->resolver->ensureConversation($context),
+            OrderConversationMessage::TYPE_SYSTEM,
+            null,
+            'system',
+            $body
+        );
     }
 
     /**
@@ -301,7 +369,7 @@ class OrderChatService
         $type = (string) ($input['type'] ?? OrderConversationMessage::TYPE_TEXT);
 
         if (! $context->writable()) {
-            throw OrderChatException::make(OrderChatException::READ_ONLY, 'ห้องแชทนี้ปิดแล้ว (ออเดอร์จบไปแล้ว) ดูข้อความเก่าได้อย่างเดียว', 409);
+            throw OrderChatException::make(OrderChatException::READ_ONLY, 'ห้องแชทนี้ปิดแล้ว ('.$context->noun().'จบไปแล้ว) ดูข้อความเก่าได้อย่างเดียว', 409);
         }
 
         if (! in_array($type, OrderConversationMessage::USER_TYPES, true)) {
@@ -405,7 +473,7 @@ class OrderChatService
     /**
      * จำนวนข้อความของคนอื่นที่ยังไม่อ่าน (ไม่นับข้อความระบบ)
      */
-    public function unreadCount(OrderConversation $conversation, int $userId): int
+    public function unreadCount(OrderConversation $conversation, int $userId, ?\Illuminate\Support\Carbon $since = null): int
     {
         $lastRead = (int) OrderConversationRead::query()
             ->where('conversation_id', $conversation->id)
@@ -420,6 +488,7 @@ class OrderChatService
             ->where('conversation_id', $conversation->id)
             ->where('id', '>', $lastRead)
             ->whereNull('hidden_at')
+            ->when($since, fn ($q) => $q->where('created_at', '>=', $since))
             ->where('type', '!=', OrderConversationMessage::TYPE_SYSTEM)
             ->where(fn ($q) => $q->whereNull('sender_user_id')->orWhere('sender_user_id', '!=', $userId))
             ->count();
@@ -458,7 +527,7 @@ class OrderChatService
             $detail,
             $context->orderType,
             $context->orderId(),
-            ['แชทออเดอร์ ข้อความ #'.$message->id.' ('.$message->created_at?->format('d/m/Y H:i').'): '.Str::limit($quote, 400)],
+            ['แชท'.$context->noun().' ข้อความ #'.$message->id.' ('.$message->created_at?->format('d/m/Y H:i').'): '.Str::limit($quote, 400)],
             $alsoBlock,
         );
     }
@@ -553,7 +622,7 @@ class OrderChatService
     {
         $senderId = $message->sender_user_id ? (int) $message->sender_user_id : null;
         $mine = $senderId !== null && $senderId === $viewerId;
-        $name = $senderId ? ($context->nameOf($senderId) ?? PartyCatalog::roleLabel($message->sender_role)) : 'ระบบ';
+        $name = $senderId ? ($context->nameOf($senderId) ?? $context->roleLabel($message->sender_role)) : 'ระบบ';
 
         $media = null;
         if (in_array($message->type, [OrderConversationMessage::TYPE_IMAGE, OrderConversationMessage::TYPE_VOICE], true)) {
@@ -587,7 +656,7 @@ class OrderChatService
             'sender' => [
                 'user_id' => $senderId,
                 'role' => $message->sender_role,
-                'role_label' => $senderId ? PartyCatalog::roleLabel($message->sender_role) : 'ระบบ',
+                'role_label' => $senderId ? $context->roleLabel($message->sender_role) : 'ระบบ',
                 'name' => $name,
                 'in_room' => $senderId ? $context->isParticipant($senderId) : true,
             ],

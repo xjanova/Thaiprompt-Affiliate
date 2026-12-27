@@ -137,6 +137,7 @@
     {{-- Bookings List --}}
     <div class="space-y-4">
         @forelse($bookings as $booking)
+        @php $seesAll = app(\App\Services\ServiceTrades\BookingIntakePresenter::class)->providerSeesAll($booking); @endphp
         <div class="backdrop-blur-xl bg-white/90 dark:bg-gray-800/90 border border-white/20 dark:border-gray-700/50 rounded-2xl shadow-lg hover:shadow-xl transition-all duration-300 overflow-hidden">
             <div class="p-6">
                 <div class="flex flex-col md:flex-row md:items-start md:justify-between gap-4">
@@ -145,14 +146,15 @@
                         <div class="flex items-start gap-4">
                             {{-- Service Icon --}}
                             <div class="flex-shrink-0 w-16 h-16 rounded-xl bg-gradient-to-br from-purple-400 to-pink-400 flex items-center justify-center text-3xl shadow-lg">
-                                {{ $booking->service->category->icon ?? '🔧' }}
+                                @php $jobIcon = ($booking->category ?: $booking->service?->category)?->icon; @endphp
+                    @if($jobIcon && str_ends_with($jobIcon, '.svg'))<img src="{{ asset($jobIcon) }}" alt="" class="w-full h-full object-cover rounded-xl">@else<i class="fas fa-wrench text-white"></i>@endif
                             </div>
 
                             {{-- Booking Details --}}
                             <div class="flex-1">
                                 <div class="flex items-center gap-3 mb-2">
                                     <h3 class="text-lg font-bold text-gray-900 dark:text-white">
-                                        {{ $booking->service->name }}
+                                        {{ $booking->isCallFee() ? (implode(', ', array_column((array) ($booking->intake['topics'] ?? []), 'label')) ?: $booking->display_name) : $booking->display_name }}
                                     </h3>
                                     <x-booking-status-badge :status="$booking->status" />
                                 </div>
@@ -164,22 +166,22 @@
                                     </div>
                                     <div class="flex items-center gap-2">
                                         <i class="fas fa-calendar text-purple-600 dark:text-purple-400"></i>
-                                        <span>{{ $booking->scheduled_at?->format('d/m/Y H:i') ?? '-' }}</span>
+                                        <span>{{ $booking->isCallFee() ? $booking->scheduled_at_formatted : ($booking->scheduled_at?->format('d/m/Y H:i') ?? '-') }}</span>
                                     </div>
                                     <div class="flex items-center gap-2">
                                         <i class="fas fa-user text-purple-600 dark:text-purple-400"></i>
-                                        <span>{{ $booking->user->name ?? 'N/A' }}</span>
+                                        <span>{{ $seesAll ? ($booking->user->name ?? '-') : 'ดูชื่อได้หลังรับงาน' }}</span>
                                     </div>
                                     <div class="flex items-center gap-2">
                                         <i class="fas fa-phone text-purple-600 dark:text-purple-400"></i>
-                                        <span>{{ $booking->contact_phone ?? $booking->user->phone ?? 'N/A' }}</span>
+                                        <span>{{ $booking->isAccepted() ? ($booking->contact_phone ?? $booking->user->phone ?? '-') : '-' }}</span>
                                     </div>
                                 </div>
 
                                 @if($booking->customer_address)
                                     <div class="mt-2 flex items-start gap-2 text-sm text-gray-600 dark:text-gray-400">
                                         <i class="fas fa-map-marker-alt text-purple-600 dark:text-purple-400 mt-0.5"></i>
-                                        <span class="line-clamp-1">{{ $booking->customer_address }}</span>
+                                        <span class="line-clamp-1">{{ $seesAll ? $booking->customer_address : (\App\Services\ServiceTrades\BookingIntakePresenter::roughArea((string) $booking->customer_address) ?? 'ดูที่อยู่ได้หลังรับงาน') }}</span>
                                     </div>
                                 @endif
 
@@ -196,15 +198,22 @@
                     {{-- Right: Price & Actions --}}
                     <div class="flex flex-col items-end gap-3 md:min-w-[200px]">
                         {{-- Price --}}
+                        @if($booking->isCallFee())
+                        <div class="text-right">
+                            <p class="text-xs text-gray-500 dark:text-gray-400">ค่างาน</p>
+                            <p class="text-lg font-bold text-gray-900 dark:text-white">{{ $booking->agreed_price !== null ? '฿'.number_format((float) $booking->agreed_price, 2) : 'ตกลงกับลูกค้า' }}</p>
+                        </div>
+                        @else
                         <div class="text-right">
                             <p class="text-xs text-gray-500 dark:text-gray-400">ราคารวม</p>
                             <p class="text-2xl font-bold bg-gradient-to-r from-purple-600 to-pink-600 dark:from-purple-400 dark:to-pink-400 bg-clip-text text-transparent">
-                                ฿{{ number_format($booking->total_price, 2) }}
+                                ฿{{ number_format((float) $booking->total_amount, 2) }}
                             </p>
                             <p class="text-xs text-gray-500 dark:text-gray-400">
-                                (คุณได้: ฿{{ number_format($booking->provider_fee, 2) }})
+                                (คุณได้: ฿{{ number_format((float) $booking->provider_earnings, 2) }})
                             </p>
                         </div>
+                        @endif
 
                         {{-- Action Buttons --}}
                         <div class="flex flex-wrap gap-2 justify-end">
@@ -291,19 +300,19 @@
     <x-nova.tools-banner area="provider" class="mt-8 mb-16" />
 
     {{-- Reject Modal --}}
-    <div x-show="showRejectModal"
+    <div x-show="rejectOpen"
          x-cloak
          class="fixed inset-0 z-50 overflow-y-auto"
          style="display: none;">
         <div class="flex items-center justify-center min-h-screen px-4">
-            <div x-show="showRejectModal"
+            <div x-show="rejectOpen"
                  x-transition:enter="ease-out duration-300"
                  x-transition:enter-start="opacity-0"
                  x-transition:enter-end="opacity-100"
                  class="fixed inset-0 bg-black/50 backdrop-blur-sm"
-                 @click="showRejectModal = false"></div>
+                 @click="rejectOpen = false"></div>
 
-            <div x-show="showRejectModal"
+            <div x-show="rejectOpen"
                  x-transition:enter="ease-out duration-300"
                  x-transition:enter-start="opacity-0 scale-95"
                  x-transition:enter-end="opacity-100 scale-100"
@@ -332,7 +341,7 @@
                             ยืนยันการปฏิเสธ
                         </button>
                         <button type="button"
-                                @click="showRejectModal = false"
+                                @click="rejectOpen = false"
                                 class="flex-1 px-4 py-3 bg-gray-200 dark:bg-gray-600 text-gray-700 dark:text-gray-300 rounded-xl font-semibold transition-all duration-200">
                             ยกเลิก
                         </button>
@@ -350,7 +359,7 @@ function providerDashboard() {
     return {
         provider: @json($provider),
         toggling: false,
-        showRejectModal: false,
+        rejectOpen: false,
         rejectBookingId: null,
 
         async toggleAvailability() {
@@ -402,7 +411,7 @@ function providerDashboard() {
 
         showRejectModal(bookingId) {
             this.rejectBookingId = bookingId;
-            this.showRejectModal = true;
+            this.rejectOpen = true;
         }
     }
 }

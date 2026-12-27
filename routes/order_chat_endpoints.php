@@ -5,7 +5,7 @@
  *   - routes/api_v1/order_chat.php  → /api/v1/order-chat/*  (แอป · Sanctum)
  *   - routes/order_chat_web.php     → /order-chat/*         (หน้าเว็บ · session + CSRF)
  *
- * {type} = shop | fresh-market · throttle ทุกเส้นมี prefix ของตัวเอง
+ * {type} = shop | fresh-market | service · throttle ทุกเส้นมี prefix ของตัวเอง
  * (ความถี่ส่งข้อความ/โทรจริงคุมใน OrderChatService — throttle ตรงนี้เป็นเพดานกันยิงรัว)
  * โพลห้อง 3 วิ + โพลสาย 1.5 วิ ⇒ เพดาน 120/นาที ต่อเส้น
  */
@@ -25,7 +25,7 @@ Route::controller(OrderChatController::class)->group(function () {
 
     // ---- ห้องของออเดอร์ ----
     Route::prefix('{type}/{order}')
-        ->where(['type' => 'shop|fresh-market', 'order' => '[0-9]+'])
+        ->where(['type' => 'shop|fresh-market|service', 'order' => '[0-9]+'])
         ->group(function () {
             Route::get('/', 'show')->middleware('throttle:60,1,order-chat-read')->name('show');
             Route::get('/badge', 'badge')->middleware('throttle:60,1,order-chat-badge')->name('badge');

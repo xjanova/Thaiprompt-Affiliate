@@ -362,8 +362,8 @@ class ClassroomLmsWebTest extends TestCase
 
         $result = $this->actingAs($user)->get(route('user.classroom.result', $attempt->id))->assertOk()
             ->assertSee('สอบผ่านแล้ว')
-            ->assertSee('คำอธิบายข้อสอบหลายคำตอบ')
-            ->assertSee('ข้อนี้มีคำตอบที่ถูกมากกว่า 1 ข้อ')
+            ->assertSee('ตอบถูกทุกข้อ')
+            ->assertDontSee('คำอธิบายข้อสอบหลายคำตอบ')
             ->assertSee(route('user.classroom.certificate', $cert->code), false)
             ->assertSee('ยินดีด้วย! คุณเรียนจบหลักสูตรนี้แล้ว');
         $this->assertNovaPage($result->getContent());

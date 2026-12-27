@@ -169,6 +169,8 @@ export default function TaladsodListingsScreen() {
     if (res.success) {
       resultHaptic('success');
       replaceListing(res.data);
+      // ติดเรื่องรูปหลัก → server ไม่เปิดขายให้ ต้องบอกเหตุผล
+      if (next && !res.data.is_available && res.data.photo_review_message) Alert.alert('ยังเปิดขายไม่ได้', res.data.photo_review_message);
     } else {
       replaceListing(listing);
       resultHaptic('error');
@@ -291,6 +293,13 @@ export default function TaladsodListingsScreen() {
                 <Pill label={`เหลือ ${item.quantity_available.toLocaleString('th-TH')}`} tone={item.quantity_available > 0 ? 'neutral' : 'danger'} />
               ) : (
                 <Pill label="ทำตามสั่ง" tone="info" icon="cooking-pot" />
+              )}
+              {!!item.photo_review_status && (
+                <Pill
+                  label={item.photo_review_status === 'rejected' ? 'รูปไม่ผ่าน' : 'รออนุมัติรูป'}
+                  tone={item.photo_review_status === 'rejected' ? 'danger' : 'warning'}
+                  icon="image"
+                />
               )}
             </View>
           </View>

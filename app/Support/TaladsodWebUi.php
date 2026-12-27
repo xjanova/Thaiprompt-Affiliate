@@ -275,6 +275,8 @@ class TaladsodWebUi
     {
         return match (true) {
             $listing->status === 'suspended' => ['label' => 'ถูกระงับโดยแอดมิน', 'tone' => 'bad'],
+            $listing->photoReviewStatus() === 'pending' => ['label' => 'รออนุมัติรูป', 'tone' => 'warn'],
+            $listing->photoReviewStatus() === 'rejected' => ['label' => 'รูปไม่ผ่านอนุมัติ', 'tone' => 'bad'],
             $listing->status === 'sold_out' => ['label' => 'ของหมด', 'tone' => 'warn'],
             $listing->status === 'active' && $listing->is_available => ['label' => 'เปิดขาย', 'tone' => 'ok'],
             $listing->status === 'active' => ['label' => 'ซ่อนไว้', 'tone' => 'muted'],

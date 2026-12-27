@@ -1281,6 +1281,8 @@ Route::prefix('v1')->middleware(['auth:sanctum', 'throttle:api'])->group(functio
     // Service Categories & Services (Public with auth)
     Route::get('/service-categories', [\App\Http\Controllers\Api\V1\ServiceBookingController::class, 'categories']);
     Route::get('/service-categories/{category}/services', [\App\Http\Controllers\Api\V1\ServiceBookingController::class, 'categoryServices']);
+    // คำถามของแต่ละอาชีพ (แอปสร้างหน้าเรียกบริการจากข้อมูลนี้)
+    Route::get('/service-categories/{category}/form', [\App\Http\Controllers\Api\V1\ServiceBookingController::class, 'categoryForm']);
     Route::get('/services/{service}', [\App\Http\Controllers\Api\V1\ServiceBookingController::class, 'showService']);
     Route::post('/services/calculate-price', [\App\Http\Controllers\Api\V1\ServiceBookingController::class, 'calculatePrice']);
 
@@ -1291,6 +1293,11 @@ Route::prefix('v1')->middleware(['auth:sanctum', 'throttle:api'])->group(functio
         Route::get('/{booking}', [\App\Http\Controllers\Api\V1\ServiceBookingController::class, 'showBooking']);
         Route::get('/{booking}/track', [\App\Http\Controllers\Api\V1\ServiceBookingController::class, 'trackBooking']);
         Route::post('/{booking}/cancel', [\App\Http\Controllers\Api\V1\ServiceBookingController::class, 'cancelBooking']);
+        // ข้อตกลงราคา/เวลาหลังคุยกัน
+        Route::post('/{booking}/agreement', [\App\Http\Controllers\Api\V1\ServiceBookingController::class, 'proposeAgreement'])
+            ->middleware('throttle:20,1,api-booking-agreement');
+        Route::post('/{booking}/agreement/respond', [\App\Http\Controllers\Api\V1\ServiceBookingController::class, 'respondAgreement'])
+            ->middleware('throttle:20,1,api-booking-agreement');
         // Live Tracking - User อัพเดทตำแหน่งตัวเอง
         Route::post('/{booking}/update-location', [\App\Http\Controllers\Api\V1\ServiceBookingController::class, 'userUpdateLocation']);
         // Live Tracking - ดึงตำแหน่งทั้งสองฝ่าย
@@ -1330,6 +1337,9 @@ Route::prefix('v1')->middleware(['auth:sanctum', 'throttle:api'])->group(functio
         Route::post('/bookings/{booking}/start-journey', 'startJourney');
         Route::post('/bookings/{booking}/start-service', 'startService');
         Route::post('/bookings/{booking}/complete', 'complete');
+        Route::post('/bookings/{booking}/withdraw', 'withdraw')->middleware('throttle:10,1,api-provider-withdraw');
+        Route::post('/bookings/{booking}/agreement', 'proposeAgreement')->middleware('throttle:20,1,api-provider-agreement');
+        Route::post('/bookings/{booking}/agreement/respond', 'respondAgreement')->middleware('throttle:20,1,api-provider-agreement');
     });
 
     // Provider APIs
@@ -1733,9 +1743,9 @@ Route::prefix('v1/moderation')
     ->name('api.v1.moderation.')
     ->controller(\App\Http\Controllers\Moderation\PartyActionController::class)
     ->group(function () {
-        Route::get('/categories/{role}', 'categories')->where('role', 'buyer|store|rider')->name('categories');
-        Route::get('/reputation/{role}/{userId}', 'reputation')->where('role', 'buyer|store|rider')->whereNumber('userId')->name('reputation');
-        Route::get('/parties/{source}/{id}', 'parties')->where('source', 'shop|fresh-market|rider-job')->whereNumber('id')->name('parties');
+        Route::get('/categories/{role}', 'categories')->where('role', 'buyer|store|rider|provider')->name('categories');
+        Route::get('/reputation/{role}/{userId}', 'reputation')->where('role', 'buyer|store|rider|provider')->whereNumber('userId')->name('reputation');
+        Route::get('/parties/{source}/{id}', 'parties')->where('source', 'shop|fresh-market|rider-job|service')->whereNumber('id')->name('parties');
         Route::get('/reports', 'myReports')->name('reports.index');
         Route::post('/reports', 'storeReport')->middleware('throttle:10,1,api-moderation-report')->name('reports.store');
         Route::get('/blocks', 'myBlocks')->name('blocks.index');

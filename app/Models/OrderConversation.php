@@ -12,7 +12,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * ไรเดอร์คืนงาน = ออกจากห้องทันที · ไรเดอร์คนใหม่รับงาน = เห็นประวัติแชททั้งห้อง
  *
  * @property int $id
- * @property string $order_type shop | fresh-market
+ * @property string $order_type shop | fresh-market | service
  * @property int $order_id
  * @property int|null $last_message_id
  * @property \Illuminate\Support\Carbon|null $last_message_at
@@ -24,7 +24,10 @@ class OrderConversation extends Model
 
     public const TYPE_FRESH_MARKET = 'fresh-market';
 
-    public const ORDER_TYPES = [self::TYPE_SHOP, self::TYPE_FRESH_MARKET];
+    /** งานเรียกบริการ (ลูกค้า ↔ ผู้ให้บริการที่รับงาน) */
+    public const TYPE_SERVICE = 'service';
+
+    public const ORDER_TYPES = [self::TYPE_SHOP, self::TYPE_FRESH_MARKET, self::TYPE_SERVICE];
 
     protected $table = 'order_conversations';
 
