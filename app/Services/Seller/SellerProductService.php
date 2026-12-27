@@ -14,6 +14,7 @@ use App\Services\ImageUploadService;
 use App\Services\Pricing\OnlinePriceSync;
 use App\Services\Pricing\PricingEngine;
 use App\Services\ProductSafety\ProductContentGuard;
+use App\Services\ProductSafety\ProductPhotoReviewService;
 use App\Services\Shop\ShopPresenter;
 use App\Support\Shop\ShopVatNote;
 use Illuminate\Database\Eloquent\Builder;
@@ -663,19 +664,20 @@ class SellerProductService
     }
 
     /**
-     * 🛡️ ด่าน AI ก่อนบันทึก (เว็บ + แอป): รูปตรงกับสินค้าไหม / ผิดกฎหมายไหม — null = บันทึกได้
+     * 🛡️ ด่าน AI ก่อนบันทึก (เว็บ + แอป): ข้อความ + รูปหลักรูปเดียว — null = บันทึกได้
+     *
+     * ได้ can_confirm = true และผู้ขายยืนยันใช้รูปนี้ → บันทึกได้ แต่ต้องส่งผลนี้ให้ ProductPhotoReviewService::settle()
      *
      * แก้สินค้าเดิมโดยไม่เปลี่ยนชื่อ/รายละเอียด/ตัวเลือก/รูป (เช่น แก้ราคา สต็อก) = ไม่เรียก AI
      * เรียกก่อนเปิด transaction เสมอ (รอ AI หลายวินาที)
      *
      * @param  array<string, mixed>  $data
-     * @param  array<int, UploadedFile|null>  $newImages
+     * @param  UploadedFile|string|null  $newMain  รูปที่จะขึ้นเป็นรูปหลัก (null = รูปหลักไม่เปลี่ยน)
      * @param  array<string, mixed>|null  $variants  ผลจาก parsePayload (null = ไม่แตะตัวเลือก)
-     * @return array{code: string, message: string, status: int}|null
+     * @return array{code: string, message: string, status: int, can_confirm: bool, photo_issue: string|null}|null
      */
-    public function contentDenied(int $userId, string $channel, array $data, array $newImages, ?Product $existing = null, ?array $variants = null): ?array
+    public function contentDenied(int $userId, string $channel, array $data, UploadedFile|string|null $newMain, ?Product $existing = null, ?array $variants = null): ?array
     {
-        $newImages = array_values(array_filter($newImages));
         $optionText = fn (mixed $options) => collect(is_array($options) ? $options : [])
             ->map(fn ($g) => ($g['name'] ?? '').': '.implode(', ', (array) ($g['values'] ?? [])))
             ->implode(' | ');
@@ -690,26 +692,46 @@ class SellerProductService
         $before['options'] = $clean($optionText($existing?->variant_options));
         $after['options'] = $variants === null ? $before['options'] : $clean($optionText($variants['options'] ?? []));
 
-        if ($existing !== null && $newImages === [] && $before === $after) {
+        if ($existing !== null && $newMain === null && $before === $after) {
             return null;
         }
 
-        // แก้แค่ข้อความ → เทียบกับรูปเดิมทุกรูป (กันเปลี่ยนชื่อเป็นสินค้าอื่นหลังผ่านการตรวจ)
-        $images = $newImages;
-        if ($existing !== null && $before !== $after) {
-            // เปลี่ยนรูปหลักพร้อมกัน → รูปหลักเดิมกำลังจะถูกแทนที่ ไม่ต้องเทียบ
-            if (! (($data['main_image'] ?? null) instanceof UploadedFile)) {
-                $images[] = $existing->getRawOriginal('main_image_url');
-            }
-            $removed = array_filter(explode(',', (string) ($data['deleted_images'] ?? '')));
-            $images = array_merge($images, ProductImage::where('product_id', $existing->id)
-                ->when($removed !== [], fn ($q) => $q->whereNotIn('id', $removed))
-                ->pluck('image_url')->all());
-        }
+        // แก้แค่ข้อความ → เทียบกับรูปหลักเดิมด้วย (กันเปลี่ยนชื่อเป็นสินค้าอื่นหลังผ่านการตรวจ)
+        $image = $newMain ?? $existing?->getRawOriginal('main_image_url');
 
         $after['category'] = ProductCategory::whereKey($data['category_id'] ?? $existing?->category_id)->value('name');
 
-        return app(ProductContentGuard::class)->inspect($userId, $channel, $after, $images);
+        $denied = app(ProductContentGuard::class)->inspect($userId, $channel, $after, $image, $newMain !== null || $existing === null || $existing->photoHeld());
+
+        // รูปนี้กับชื่อนี้แอดมินอนุมัติไปแล้ว
+        if ($existing !== null && is_string($image) && ($denied['can_confirm'] ?? false)
+            && app(ProductPhotoReviewService::class)->isApproved($existing, $image, $after['name'])) {
+            return null;
+        }
+
+        return $denied;
+    }
+
+    /**
+     * รูปที่จะขึ้นเป็นรูปหลักหลังบันทึก: ไฟล์รูปหลักใหม่ หรือรูปเพิ่มเติมรูปแรกเมื่อสินค้ายังไม่มีรูปหลัก (null = ไม่เปลี่ยน)
+     *
+     * @param  array<int, UploadedFile>  $gallery
+     */
+    public static function incomingMain(mixed $main, array $gallery, ?Product $existing = null): ?UploadedFile
+    {
+        if ($main instanceof UploadedFile) {
+            return $main;
+        }
+
+        return filled($existing?->getRawOriginal('main_image_url')) ? null : ($gallery[0] ?? null);
+    }
+
+    /** รูปที่จะขึ้นแทนเมื่อลบรูปหลัก (image_id 0) หรือเมื่อตั้งรูปเพิ่มเติมเป็นรูปหลัก */
+    public function galleryPath(Product $product, ?int $imageId = null): ?string
+    {
+        return ProductImage::where('product_id', $product->id)
+            ->when($imageId !== null, fn ($q) => $q->whereKey($imageId))
+            ->orderBy('sort_order')->orderBy('id')->first()?->image_url;
     }
 
     /**
@@ -1094,6 +1116,9 @@ class SellerProductService
             'is_hidden' => (bool) $product->is_hidden,
             'is_blocked' => (bool) $product->is_blocked,
             'block_reason' => $product->is_blocked ? $product->block_reason : null,
+            // 📷 รูปหลักรอแอดมินอนุมัติ / ไม่อนุมัติ (null = ปกติ)
+            'photo_review_status' => $product->photoReviewStatus(),
+            'photo_review_message' => $product->photoReviewMessage(),
             'is_public_approved' => (bool) $product->is_public_approved,
             'has_variants' => (bool) $product->has_variants || (bool) $product->parent_product_id,
             'read_only' => $readOnly !== null,

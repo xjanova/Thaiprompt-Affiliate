@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Models\Concerns\CalculatesEarnings;
+use App\Models\Concerns\HeldByPhotoReview;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -12,7 +13,7 @@ use Illuminate\Support\Str;
 
 class Product extends Model
 {
-    use CalculatesEarnings, SoftDeletes;
+    use CalculatesEarnings, HeldByPhotoReview, SoftDeletes;
 
     protected $fillable = [
         'seller_id',
@@ -184,6 +185,11 @@ class Product extends Model
         return Storage::url($value);
     }
 
+    public function sellingColumn(): string
+    {
+        return 'is_active';
+    }
+
     /**
      * Boot the model
      */
@@ -327,6 +333,9 @@ class Product extends Model
      */
     protected function ownPurchaseBlockReason(): ?string
     {
+        if ($this->photoHeld()) {
+            return 'สินค้านี้ยังไม่เปิดขาย';
+        }
         if (! $this->is_active) {
             return 'สินค้านี้ปิดการขายแล้ว';
         }

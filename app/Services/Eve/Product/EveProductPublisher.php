@@ -43,13 +43,15 @@ class EveProductPublisher
     /**
      * ด่านตรวจสินค้าเดิมของระบบ (รูปตรงกับสินค้า / ของผิดกฎหมาย) — ต้องเรียกก่อนเปิด transaction
      *
-     * @param  array<int, string>  $photoPaths  รูปบนดิสก์ส่วนตัวที่จะตรวจ
+     * แสง/ความชัดไม่ตัดสินที่นี่ (Eve แต่งรูปให้เอง) ยกเว้นตอนร้านเลือกรูปต้นฉบับเป็นรูปหลัก
+     *
+     * @param  string  $photoPath  รูปบนดิสก์ส่วนตัวที่จะตรวจ
      *
      * @throws EveProductException
      */
-    public function assertAllowed(EveProductDraft $draft, array $photoPaths): void
+    public function assertAllowed(EveProductDraft $draft, string $photoPath, bool $judgeQuality = false): void
     {
-        $photos = array_map(fn ($path) => $this->studio->asUpload($path), $photoPaths);
+        $photo = $this->studio->asUpload($photoPath);
 
         if ($draft->isFresh()) {
             $denied = app(ProductContentGuard::class)->inspect((int) $draft->user_id, 'eve', [
@@ -57,17 +59,24 @@ class EveProductPublisher
                 'description' => $this->description($draft),
                 'options' => ProductContentGuard::optionText($this->planner->freshGroups($this->addons($draft))),
                 'category' => \App\Models\FreshMarketCategory::whereKey($draft->field('category_id'))->value('name'),
-            ], $photos);
+            ], $photo, $judgeQuality);
         } else {
             $denied = $this->products->contentDenied((int) $draft->user_id, 'eve', [
                 'name' => $draft->field('name'),
                 'description' => $this->description($draft),
                 'category_id' => $draft->field('category_id'),
-            ], $photos, null, $this->shopVariants($draft, 1)['payload'] ?? null);
+            ], $photo, null, $this->shopVariants($draft, 1)['payload'] ?? null);
+        }
+
+        if ($denied !== null && ! $judgeQuality && $denied['code'] === ProductContentGuard::CODE_IMAGE_LOW_QUALITY) {
+            return;
         }
 
         if ($denied !== null) {
-            throw new EveProductException($denied['code'], $denied['message'], $denied['status']);
+            // ใน Eve ไม่มีปุ่มยืนยันใช้รูปที่ไม่ผ่าน → บอกปัญหาของรูปอย่างเดียว
+            $message = $denied['can_confirm'] ? $denied['photo_issue'].' กรุณาใช้รูปอื่นค่ะ' : $denied['message'];
+
+            throw new EveProductException($denied['code'], $message, $denied['status']);
         }
     }
 
@@ -180,6 +189,9 @@ class EveProductPublisher
         $data = $draft->data ?? [];
         if (($data['main_photo'] ?? 'studio') === $kind) {
             return;
+        }
+        if ($kind === 'original') {
+            $this->assertAllowed($draft, (string) $draft->photo_path, true);
         }
 
         if ($draft->isFresh()) {
