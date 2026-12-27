@@ -194,6 +194,14 @@ Route::prefix('wallet')->name('wallet.')->middleware('require.line.uid:soft')->g
     Route::get('/withdrawals', [WalletController::class, 'withdrawals'])->name('withdrawals');
     Route::delete('/withdrawal/{id}/cancel', [WalletController::class, 'cancelWithdrawal'])->name('withdrawal.cancel');
 
+    // 🧾 (2026-12-27) หนังสือรับรอง 50 ทวิ ของผู้รับเงิน
+    Route::prefix('tax-certificates')->name('tax-certificates.')->controller(\App\Http\Controllers\User\TaxCertificateController::class)->group(function () {
+        Route::get('/', 'index')->name('index');
+        Route::post('/profile', 'saveProfile')->middleware('throttle:10,1,user-tax-profile')->name('profile');
+        Route::get('/year/{year}', 'year')->where('year', '20[0-9]{2}')->name('year');
+        Route::get('/{certificate}', 'show')->whereNumber('certificate')->name('show');
+    });
+
     // Transfer Routes
     Route::get('/transfer', [WalletController::class, 'transfer'])->name('transfer');
     Route::post('/transfer', [WalletController::class, 'submitTransfer'])

@@ -66,6 +66,7 @@ storage/app/bank-transfer-slips
 storage/app/brand_errands
 storage/app/providers
 storage/app/order-chat
+storage/app/tax-signatures
 
 # Uploaded files (ป้องกันไฟล์อัปโหลดถูก track ใน git)
 storage/app/public/*

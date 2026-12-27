@@ -1700,6 +1700,15 @@ Route::prefix('tax-invoices')->name('tax-invoices.')->group(function () {
     Route::post('/{taxInvoice}/reject', [\App\Http\Controllers\Admin\TaxInvoiceRequestController::class, 'reject'])->name('reject');
 });
 
+// 🧾 (2026-12-27) หนังสือรับรอง 50 ทวิ + ไฟล์ ภ.ง.ด.3/53 (สิทธิ์ approve_withdrawals ตรวจใน controller)
+Route::prefix('withholding-certificates')->name('withholding-certificates.')->controller(\App\Http\Controllers\Admin\WithholdingCertificateController::class)->group(function () {
+    Route::get('/', 'index')->name('index');
+    Route::post('/payer', 'savePayer')->name('payer');
+    Route::get('/export/{kind}', 'export')->whereIn('kind', ['individual', 'company'])->middleware('throttle:20,1')->name('export');
+    Route::get('/{certificate}', 'show')->whereNumber('certificate')->name('show');
+    Route::post('/{certificate}/reissue', 'reissue')->whereNumber('certificate')->name('reissue');
+});
+
 Route::prefix('pricing')->name('pricing.')->group(function () {
     Route::get('/settings', [\App\Http\Controllers\Admin\PricingSettingsController::class, 'index'])->name('settings');
     Route::post('/settings', [\App\Http\Controllers\Admin\PricingSettingsController::class, 'update'])->name('settings.update');

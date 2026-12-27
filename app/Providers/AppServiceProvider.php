@@ -287,6 +287,10 @@ class AppServiceProvider extends ServiceProvider
         // KYC ผ่าน → คำขอเปิดร้านที่ค้างอยู่ได้รับอนุมัติทันที
         \App\Models\User::observe(\App\Observers\SellerStoreKycObserver::class);
 
+        // โอนเงินถอนสำเร็จ → ออกหนังสือรับรอง 50 ทวิ
+        \App\Models\WithdrawalRequest::observe(\App\Observers\WithholdingCertificateObserver::class);
+        \App\Models\OwnerPayout::observe(\App\Observers\WithholdingCertificateObserver::class);
+
         // Register Ticket Observer for Admin Notifications
         \App\Models\Ticket::observe(\App\Observers\TicketObserver::class);
 

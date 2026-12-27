@@ -38,6 +38,7 @@
         <a href="{{ route('seller.wallet.withdraw') }}" class="tp-btn" style="display:inline-flex; align-items:center; gap:8px; padding:11px 20px; border-radius:14px; background:linear-gradient(135deg, var(--accent1), var(--accent2)); color:#fff; font-weight:700; font-size:14px; box-shadow:var(--raise);">
             💸 ถอนเงินใหม่
         </a>
+        <a href="{{ route('user.wallet.tax-certificates.index') }}" class="tp-btn inline-flex items-center gap-2 rounded-xl px-5 py-3 text-sm font-bold">🧾 หนังสือรับรอง 50 ทวิ</a>
     </div>
 
     {{-- ── ตารางประวัติ ─────────────────────────────────────── --}}
