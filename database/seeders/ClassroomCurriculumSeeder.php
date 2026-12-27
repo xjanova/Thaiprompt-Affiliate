@@ -19,13 +19,13 @@ use Illuminate\Support\Facades\Schema;
  * ตัวเลขของแผนเขียนเป็น [[...]] และลิงก์เป็น (page:ชื่อ route) เติมค่าจริงตอนเปิดอ่าน (ClassroomLiveText)
  *
  * - idempotent: คอร์สที่มี seed_key อยู่แล้ว = ข้ามทั้งคอร์ส (ไม่ทับที่แอดมินแก้)
- * - คอร์สอบรมตามบทบาทที่ยังไม่มีบทเรียนเลย → ใส่บทความจากหลักสูตรแรกของกลุ่มนั้นให้ เรียนจบแล้วสอบได้ทันที
+ * - คอร์สอบรมตามบทบาทที่ยังไม่มีบทเรียนเลย → ผู้ขาย/ไรเดอร์ใส่ 2 บทบังคับ (ClassroomGateCourses) บทบาทอื่นใส่บทความจากหลักสูตรแรกของกลุ่ม
  *   (มีบทเรียนอยู่แล้ว เช่น แอดมินวางวิดีโอไว้ = ไม่แตะ)
  */
 class ClassroomCurriculumSeeder extends Seeder
 {
     /** ชุดเส้นทางเศรษฐี + เครื่องมือ เรียงตามลำดับที่อยากให้เรียน (ต่อท้ายชุดพื้นฐานเสมอ) */
-    public const PATH_COURSES = ['path-heart', 'business-pro', 'partner-tools', 'market-shop', 'seller-growth', 'seller-tools', 'member-tools'];
+    public const PATH_COURSES = ['path-heart', 'business-pro', 'partner-tools', 'market-shop', 'seller-growth', 'seller-tools', 'member-tools', 'seller-rules'];
 
     /**
      * หลักสูตรตั้งต้นทั้งหมดตามลำดับ
@@ -102,22 +102,19 @@ class ClassroomCurriculumSeeder extends Seeder
                 continue;
             }
 
-            DB::transaction(function () use ($roleCourse, $source, $role) {
-                self::addModules($roleCourse, $source['modules'] ?? [], false);
-                if ($role === ClassroomCourse::ROLE_SELLER) {
-                    self::addSellerRules($roleCourse);
-                }
-            });
+            DB::transaction(fn () => in_array($role, ClassroomCourse::GATE_ROLES, true)
+                ? self::addGateLessons($roleCourse)
+                : self::addModules($roleCourse, $source['modules'] ?? [], false));
             $this->command?->info('  ✅ ใส่บทเรียนอ่านให้คอร์สอบรม'.ClassroomCourse::ROLE_LABELS[$role]);
         }
     }
 
     /**
-     * ต่อท้ายคอร์สอบรมผู้ขายด้วยบทกติกา + ข้อตกลงผู้ขาย (ข้อสอบถามจากบทเหล่านี้) — มีบทชื่อนั้นแล้ว = ข้าม รันซ้ำได้
+     * ใส่บทบังคับ (จรรยาบรรณ + ข้อตกลง) ของคอร์สผู้ขาย/ไรเดอร์ — มีบทชื่อนั้นแล้ว = ข้าม รันซ้ำได้
      */
-    public static function addSellerRules(ClassroomCourse $course): int
+    public static function addGateLessons(ClassroomCourse $course): int
     {
-        $data = (require __DIR__.'/data/ClassroomSellerTraining.php')['module'];
+        $data = ClassroomSeeder::gate((string) $course->role)['module'];
         $have = $course->lessons()->pluck('title')->all();
         $data['lessons'] = array_values(array_filter($data['lessons'], fn (array $l): bool => ! in_array($l['title'], $have, true)));
         self::addModules($course, [$data], false);
