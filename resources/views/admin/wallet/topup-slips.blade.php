@@ -128,7 +128,7 @@
                             </x-royal.alert>
 
                             <dl class="tr-dl">
-                                <div><dt>ลูกค้า</dt><dd>{{ $txn->user->name ?? 'ผู้ใช้ #'.$txn->user_id }}<span class="block tr-hint">{{ $txn->user->email ?? '' }}</span></dd></div>
+                                <div><dt>ลูกค้า</dt><dd><a href="{{ route('admin.wallet.member', $txn->user_id) }}" class="tr-link">{{ $txn->user->name ?? 'ผู้ใช้ #'.$txn->user_id }}</a><span class="block tr-hint">{{ $txn->user->email ?? '' }}</span></dd></div>
                                 @isset($check['slip_amount'])
                                     <div><dt>ยอดในสลิป</dt><dd class="tr-num font-bold {{ abs((float) $check['slip_amount'] - $requested) >= 0.01 ? 'text-tr-danger' : '' }}">฿{{ number_format((float) $check['slip_amount'], 2) }}</dd></div>
                                 @endisset

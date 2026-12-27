@@ -5,6 +5,7 @@
 @section('content')
 <div class="space-y-4 md:space-y-5">
     <x-royal.page-header :title="'หนี้ของ '.$user->name" icon="fa-user" :sub="$user->email" :back="route('admin.platform-revenue.debts.index')">
+        <a href="{{ route('admin.wallet.member', $user->id) }}" class="tr-btn"><i class="fas fa-wallet" aria-hidden="true"></i>การเงินของสมาชิก</a>
         <a href="{{ route('admin.platform-revenue.debts.create') }}" class="tr-btn tr-btn-primary"><i class="fas fa-plus" aria-hidden="true"></i>สร้างหนี้ใหม่</a>
     </x-royal.page-header>
 

@@ -295,6 +295,11 @@ class Wallet extends Model
     public function unlock(bool $keepPinLock = false): void
     {
         $this->update(['status' => 'active'] + ($keepPinLock ? [] : ['locked_until' => null, 'failed_attempts' => 0]));
+
+        // ล็อกจาก PIN ผิดอยู่ที่กระเป๋าส่วนตัว — ปลดที่กระเป๋าร้าน/ไรเดอร์ต้องล้างใบนั้นด้วย ไม่งั้นยังใช้ไม่ได้
+        if (! $keepPinLock && ($owner = $this->pinWallet()) !== $this) {
+            $owner->update(['locked_until' => null, 'failed_attempts' => 0]);
+        }
     }
 
     /** ใส่ PIN ผิดได้กี่ครั้งก่อนล็อกชั่วคราว */

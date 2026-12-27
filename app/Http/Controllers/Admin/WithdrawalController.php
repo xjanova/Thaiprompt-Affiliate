@@ -11,6 +11,7 @@ use App\Services\Payout\WithdrawalPayoutService;
 use App\Services\PayoutAccountVerificationService;
 use App\Services\WithdrawalService;
 use App\Support\AdminErrorText;
+use App\Support\TableSort;
 use Exception;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
@@ -40,7 +41,14 @@ class WithdrawalController extends Controller
             'due' => $request->boolean('due') ? 1 : null,
         ];
 
-        $withdrawals = $this->withdrawalService->getAllWithdrawals($filters, 20);
+        $sort = TableSort::from($request, [
+            'created' => ['วันที่ขอ', 'created_at', 'date'],
+            'amount' => ['ยอดถอน', 'amount', 'number'],
+            'net' => ['ยอดสุทธิ', 'net_amount', 'number'],
+            'payout' => ['รอบโอน', 'payout_date', 'date'],
+        ], '-created');
+
+        $withdrawals = $this->withdrawalService->getAllWithdrawals($filters, 20, $sort);
 
         $stats = [
             'pending_count' => WithdrawalRequest::pending()->count(),
@@ -51,7 +59,7 @@ class WithdrawalController extends Controller
 
         $statusCounts = $this->statusCounts();
 
-        return view('admin.withdrawals.index', compact('withdrawals', 'filters', 'stats', 'statusCounts'));
+        return view('admin.withdrawals.index', compact('withdrawals', 'filters', 'sort', 'stats', 'statusCounts'));
     }
 
     /**

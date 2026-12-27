@@ -10,10 +10,25 @@
     ];
 @endphp
 
+@php
+    // เปิดแผงจากลิงก์ (?panel=credit|debit|refund|transfer) หรือกลับมาหลังกรอกไม่ผ่าน
+    $askedPanel = is_string(request('panel')) ? request('panel') : null;
+    $openPanel = old('_panel', in_array($askedPanel, ['credit', 'debit'], true) ? 'adjust' : $askedPanel);
+    $openDirection = old('direction', $askedPanel === 'debit' ? 'debit' : 'credit');
+    // ร้าน/ไรเดอร์ใช้ไม่ได้เพราะกระเป๋าส่วนตัวถูกระงับ → ต้องไปปลดที่ใบนั้น
+    $personalWallet = $siblings->firstWhere('type', \App\Models\Wallet::TYPE_PERSONAL);
+    $blockedByPersonal = ! $wallet->isPersonal() && $wallet->status === 'active' && $personalWallet && $personalWallet->status !== 'active';
+    $isOwnWallet = (int) $wallet->user_id === (int) auth()->id();
+    $ownerDeleted = (bool) $wallet->user?->deleted_at;
+    $ownerName = $wallet->user->name ?? 'ผู้ใช้ #'.$wallet->user_id;
+@endphp
+
 @section('content')
-<x-royal.page-header :title="$wallet->user->name" icon="fa-wallet" :sub="$wallet->type_label" :back="route('admin.wallet.all')">
+<x-royal.page-header :title="$ownerName" icon="fa-wallet" :sub="$wallet->type_label" :back="route('admin.wallet.member', $wallet->user_id)">
     @if($wallet->isActive())
         <x-royal.status tone="success" icon="fa-circle-check" label="ใช้งานได้" />
+    @elseif($blockedByPersonal)
+        <x-royal.status tone="danger" icon="fa-pause" label="ใช้ไม่ได้ตามกระเป๋าส่วนตัว" />
     @elseif($wallet->isLocked())
         <x-royal.status tone="danger" icon="fa-lock" label="ถูกล็อก" />
     @elseif($wallet->status == 'suspended')
@@ -21,11 +36,20 @@
     @else
         <x-royal.status tone="neutral" icon="fa-circle-question" :label="$wallet->status" />
     @endif
-    <a href="{{ route('admin.users.show', $wallet->user->id) }}" class="tr-btn"><i class="fas fa-user" aria-hidden="true"></i> ดูโปรไฟล์ผู้ใช้</a>
+    <a href="{{ route('admin.wallet.member', $wallet->user_id) }}" class="tr-btn"><i class="fas fa-users-viewfinder" aria-hidden="true"></i> การเงินทั้งหมดของสมาชิก</a>
+    @if($ownerDeleted)
+        <x-royal.status tone="danger" icon="fa-user-slash" label="บัญชีถูกลบแล้ว" />
+    @else
+        <a href="{{ route('admin.users.show', $wallet->user_id) }}" class="tr-btn"><i class="fas fa-user" aria-hidden="true"></i> โปรไฟล์</a>
+    @endif
 </x-royal.page-header>
+
+@include('admin.wallet._nav', ['current' => 'members'])
 
 {{-- ผลการทำรายการเงิน (success/info/error และ validation) แสดงค้างไว้ที่ layout --}}
 <div class="space-y-4 md:space-y-5">
+    @include('admin.wallet._wallet-cards', ['wallets' => $siblings, 'activeId' => $wallet->id])
+
     <div class="grid grid-cols-1 xl:grid-cols-3 gap-4 md:gap-5 items-start">
         {{-- ประวัติ (ซ้าย) --}}
         <div class="xl:col-span-2 space-y-4 md:space-y-5 min-w-0">
@@ -42,9 +66,9 @@
                                         <span><i class="fas {{ $typeIcons[$transaction->type] ?? 'fa-receipt' }} w-5 text-center text-tr-gold-ink" aria-hidden="true"></i> {{ $transaction->type_label }}</span>
                                     </td>
                                     <td data-label="จำนวน" class="num">
-                                        <b class="{{ in_array($transaction->type, ['deposit', 'transfer_in', 'commission', 'bonus', 'refund', 'cashback']) ? 'text-tr-success' : 'text-tr-danger' }}">{{ $transaction->formatted_amount }}</b>
+                                        <b class="{{ $transaction->isIncoming() ? 'text-tr-success' : 'text-tr-danger' }}">{{ $transaction->formatted_amount }}</b>
                                     </td>
-                                    <td data-label="รายละเอียด">{{ Str::limit($transaction->description, 30) }}</td>
+                                    <td data-label="รายละเอียด"><span title="{{ $transaction->description }}">{{ Str::limit($transaction->description, 60) }}@include('admin.wallet._tx-link')</span></td>
                                     <td data-label="วันที่" class="whitespace-nowrap">{{ $transaction->created_at->format('d/m/Y H:i') }}</td>
                                     <td class="act">
                                         {{-- ย้อนได้เฉพาะรายการที่แอดมินเติม/หักเอง (คำนวณใน controller ด้วยกติกาเดียวกับ service) --}}
@@ -119,7 +143,7 @@
                     <b>฿{{ number_format($wallet->balance, 2) }}</b>
                 </div>
                 <dl class="tr-dl">
-                    <div><dt>อีเมลเจ้าของ</dt><dd>{{ $wallet->user->email }}</dd></div>
+                    <div><dt>อีเมลเจ้าของ</dt><dd>{{ $wallet->user->email ?? '—' }}</dd></div>
                     <div><dt>Wallet Address</dt><dd class="tr-code">{{ $wallet->wallet_address }}</dd></div>
                     <div><dt>รายรับทั้งหมด</dt><dd class="tr-num text-tr-success">฿{{ number_format($statistics['total_income'] ?? 0, 2) }}</dd></div>
                     <div><dt>รายรับ 30 วัน</dt><dd class="tr-num">฿{{ number_format($statistics['last_30_days_income'] ?? 0, 2) }}</dd></div>
@@ -198,7 +222,7 @@
                                 if (!data.to) { this.errors.transfer = 'กรุณาเลือกกระเป๋าปลายทาง'; return; }
                                 isCredit = false;
                                 title = 'ยืนยันโอนเงินโดยแอดมิน';
-                                target = data.to.user_name + ' (' + data.to.wallet_address + ')';
+                                target = data.to.user_name + ' · ' + data.to.type_label + ' (' + data.to.wallet_address + ')';
                             }
                             const after = Math.round((isCredit ? this.balance + a.v : this.balance - a.v) * 100) / 100;
                             if (after < 0) { this.errors[form] = 'ยอดเงินไม่พอ (คงเหลือ ฿' + this.fmt(this.balance) + ')'; return; }
@@ -262,8 +286,8 @@
                     maxAmount: {{ (int) \App\Services\WalletService::ADMIN_MAX_AMOUNT }},
                     walletId: {{ (int) $wallet->id }},
                     searchUrl: @js(route('admin.wallet.wallets-dropdown')),
-                    oldPanel: @js(old('_panel')),
-                    old: { direction: @js(old('direction', 'credit')), amount: @js((string) old('amount', '')), reason: @js((string) old('reason', '')), transaction_id: @js((string) old('transaction_id', '')) },
+                    oldPanel: @js($openPanel),
+                    old: { direction: @js($openDirection), amount: @js((string) old('amount', '')), reason: @js((string) old('reason', '')), transaction_id: @js((string) old('transaction_id', '')) },
                     refundables: @js($refundableDebits->map(fn ($d) => ['id' => (int) $d->id, 'txid' => $d->transaction_id, 'remaining' => round((float) $d->refundable_remaining, 2)])->values()),
                 })"
                 @wallet-rollback.window="openRollback($event.detail)"
@@ -275,9 +299,13 @@
                 <div class="tr-card-body">
                     <p class="tr-help mt-0 mb-3">ทุกรายการถูกบันทึกชื่อแอดมิน เวลา ยอดก่อน/หลัง และเหตุผล</p>
 
+                    @if($isOwnWallet)
+                        <x-royal.alert tone="warning" class="mb-3">นี่คือกระเป๋าของคุณเอง — ปรับยอดเองไม่ได้ ต้องให้แอดมินคนอื่นทำแทน</x-royal.alert>
+                    @endif
+
                     @if(! $wallet->isActive())
                         <x-royal.alert tone="warning" class="mb-3">
-                            กระเป๋านี้ไม่ได้อยู่ในสถานะใช้งาน ({{ $wallet->status }}) — แอดมินยังปรับยอดได้ แต่เจ้าของใช้เงินไม่ได้จนกว่าจะปลดล็อก
+                            {{ $wallet->lockMessage() }} — แอดมินยังปรับยอดได้ แต่เจ้าของใช้เงินไม่ได้จนกว่าจะปลดล็อก
                         </x-royal.alert>
                     @endif
 
@@ -376,21 +404,21 @@
                                 <template x-if="transfer.to">
                                     <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl border border-tr-border bg-tr-sunken">
                                         <div class="min-w-0">
-                                            <p class="m-0 font-semibold truncate" x-text="transfer.to.user_name"></p>
+                                            <p class="m-0 font-semibold truncate" x-text="transfer.to.user_name + ' · ' + transfer.to.type_label"></p>
                                             <p class="m-0 tr-code text-tr-muted truncate" x-text="transfer.to.wallet_address"></p>
                                         </div>
                                         <button type="button" @click="transfer.to = null" class="tr-btn tr-btn-sm shrink-0">เปลี่ยน</button>
                                     </div>
                                 </template>
                                 <div x-show="!transfer.to" class="relative">
-                                    <input id="transfer_q" type="search" x-model="transfer.q" @input.debounce.350ms="searchWallets()" autocomplete="off" class="tr-input" placeholder="พิมพ์ชื่อ อีเมล หรือ Wallet Address">
+                                    <input id="transfer_q" type="search" x-model="transfer.q" @input.debounce.350ms="searchWallets()" autocomplete="off" class="tr-input" placeholder="ชื่อ อีเมล เบอร์โทร เลขสมาชิก หรือ Wallet Address">
                                     <p x-show="transfer.loading" class="tr-help">กำลังค้นหา...</p>
                                     <p x-show="transfer.searched && !transfer.loading && transfer.results.length === 0" class="tr-help">ไม่พบกระเป๋าที่ตรงกับคำค้น</p>
                                     <ul x-show="transfer.results.length" class="mt-1 max-h-56 overflow-y-auto rounded-xl border border-tr-border bg-tr-surface" style="list-style:none; padding:0;">
                                         <template x-for="w in transfer.results" :key="w.id">
                                             <li class="border-b border-tr-border">
                                                 <button type="button" @click="transfer.to = w; transfer.results = []" class="tr-btn tr-btn-ghost tr-btn-block" style="display:block; text-align:left; white-space:normal;">
-                                                    <span class="block text-tr-ink" x-text="w.user_name"></span>
+                                                    <span class="block text-tr-ink" x-text="w.user_name + ' · ' + w.type_label"></span>
                                                     <span class="block tr-code text-tr-muted" x-text="w.wallet_address + ' · ฿' + w.balance + (w.status !== 'active' ? ' · ' + w.status : '')"></span>
                                                 </button>
                                             </li>
@@ -405,6 +433,7 @@
                                     <input id="transfer_amount" type="text" inputmode="decimal" name="amount" x-model.trim="transfer.amount" autocomplete="off" class="tr-input tr-num" placeholder="0.00">
                                 </div>
                                 <p class="tr-help">ยอดคงเหลือ: ฿<span x-text="fmt(balance)"></span></p>
+                                <p x-show="transfer.to && transfer.to.user_id === {{ (int) $wallet->user_id }}" class="tr-help !text-tr-danger">ปลายทางเป็นกระเป๋าอีกใบของคนเดียวกัน — สมาชิกย้ายเงินข้ามใบเองไม่ได้ ใช้เฉพาะตอนแก้เงินที่เข้าผิดกระเป๋า</p>
                             </div>
                             <div>
                                 <label for="transfer_reason" class="tr-label">เหตุผล <span class="req">*</span></label>
@@ -443,7 +472,7 @@
                                 <dl class="tr-dl">
                                     <div>
                                         <dt>เจ้าของกระเป๋า</dt>
-                                        <dd>{{ $wallet->user->name }}</dd>
+                                        <dd>{{ $ownerName }} · {{ $wallet->type_label }}</dd>
                                     </div>
                                     <template x-if="confirm.target">
                                         <div>
@@ -495,7 +524,10 @@
             {{-- ล็อก / ระงับ / รีเซ็ต PIN --}}
             <x-royal.card title="ความปลอดภัยกระเป๋า" icon="fa-shield-halved" x-data="{ showSuspend: false }">
                 <div class="space-y-3">
-                    @if($wallet->isActive())
+                    @if($blockedByPersonal)
+                        <p class="tr-help m-0">ใบนี้ไม่ได้ถูกล็อกเอง แต่กระเป๋าส่วนตัวของเจ้าของถูกระงับหรือล็อกอยู่ ทุกใบจึงใช้ไม่ได้</p>
+                        <a href="{{ route('admin.wallet.show', $personalWallet->id) }}" class="tr-btn tr-btn-block"><i class="fas fa-arrow-right" aria-hidden="true"></i> ไปปลดที่กระเป๋าส่วนตัว</a>
+                    @elseif($wallet->isActive())
                         <form action="{{ route('admin.wallet.lock-user', $wallet->id) }}" method="POST"
                               data-confirm="คุณแน่ใจหรือไม่ว่าต้องการล็อกกระเป๋าเงินนี้?" data-confirm-tone="danger">
                             @csrf
@@ -537,7 +569,7 @@
                     @if(auth()->user()->isSuperAdmin() && $wallet->hasPIN())
                         <hr class="tr-divider">
                         <form action="{{ route('admin.wallet.reset-pin', $wallet->id) }}" method="POST"
-                              data-confirm="คุณแน่ใจหรือไม่ว่าต้องการรีเซ็ต PIN? ผู้ใช้จะต้องตั้ง PIN ใหม่" data-confirm-tone="danger">
+                              data-confirm="คุณแน่ใจหรือไม่ว่าต้องการรีเซ็ต PIN? PIN นี้ใช้ร่วมกันทุกกระเป๋าของสมาชิก ผู้ใช้จะต้องตั้ง PIN ใหม่" data-confirm-tone="danger">
                             @csrf
                             <button type="submit" class="tr-btn tr-btn-danger-outline tr-btn-block"><i class="fas fa-key" aria-hidden="true"></i> รีเซ็ต PIN</button>
                         </form>
@@ -549,6 +581,8 @@
                 <div class="space-y-2">
                     <a href="{{ route('admin.wallet.all-transactions', ['wallet_id' => $wallet->id]) }}" class="tr-btn tr-btn-block"><i class="fas fa-list" aria-hidden="true"></i> ดูธุรกรรมทั้งหมด</a>
                     <a href="{{ route('admin.wallet.all-logs', ['wallet_id' => $wallet->id]) }}" class="tr-btn tr-btn-block"><i class="fas fa-clipboard-list" aria-hidden="true"></i> ดู Activity Logs</a>
+                    <a href="{{ route('admin.withdrawals.index', ['user_id' => $wallet->user_id, 'wallet_type' => $wallet->type]) }}" class="tr-btn tr-btn-block"><i class="fas fa-money-bill-transfer" aria-hidden="true"></i> คำขอถอนจากกระเป๋านี้</a>
+                    <a href="{{ route('admin.platform-revenue.debts.index', ['user_id' => $wallet->user_id]) }}" class="tr-btn tr-btn-block"><i class="fas fa-file-invoice-dollar" aria-hidden="true"></i> หนี้ของสมาชิก</a>
                     <a href="{{ route('admin.wallet.all') }}" class="tr-btn tr-btn-block"><i class="fas fa-wallet" aria-hidden="true"></i> กระเป๋าทั้งหมด</a>
                 </div>
             </x-royal.card>
