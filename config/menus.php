@@ -179,9 +179,10 @@ return [
             'order' => 200,
             'permissions' => [],
             'submenu' => [
-                ['label' => 'จัดการกระเป๋าผู้ใช้', 'route' => 'admin.wallet.all', 'icon' => 'fas fa-users-cog', 'description' => 'ค้นหากระเป๋า · เติม/หัก/คืนเงิน/ย้อนรายการ/โอนโดยแอดมิน'],
-                ['label' => 'ประวัติธุรกรรม', 'route' => 'admin.wallet.transactions', 'icon' => 'fas fa-history'],
+                ['label' => 'กระเป๋าสมาชิกทั้งหมด', 'route' => 'admin.wallet.all', 'covers' => ['admin.wallet.member', 'admin.wallet.show'], 'icon' => 'fas fa-users-cog', 'description' => 'รวมทุกกระเป๋าต่อสมาชิก · เรียงตามยอด/เคลื่อนไหว · เติม/หัก/คืนเงิน/ย้อนรายการ/โอนโดยแอดมิน'],
+                ['label' => 'ธุรกรรมทั้งหมด', 'route' => 'admin.wallet.all-transactions', 'icon' => 'fas fa-history', 'description' => 'ธุรกรรมกระเป๋าเงินของสมาชิกทุกคน · กรองและส่งออก CSV'],
                 ['label' => 'ประวัติปรับยอดโดยแอดมิน', 'route' => 'admin.wallet.adjustments', 'icon' => 'fas fa-clipboard-list', 'description' => 'ใครทำ · เมื่อไร · ยอดก่อน/หลัง · เหตุผล'],
+                ['label' => 'บันทึกความปลอดภัยกระเป๋า', 'route' => 'admin.wallet.all-logs', 'icon' => 'fas fa-shield-halved', 'description' => 'ล็อก/ปลดล็อก · PIN ผิด · รีเซ็ต PIN'],
                 ['label' => 'ประวัติการถอน', 'route' => 'admin.withdrawals.index', 'icon' => 'fas fa-clock-rotate-left'],
                 ['label' => 'กระเป๋าของฉัน (แอดมิน)', 'route' => 'admin.wallet.index', 'icon' => 'fas fa-wallet'],
                 ['label' => '---', 'route' => null],

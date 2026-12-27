@@ -11,6 +11,7 @@ use App\Models\WithdrawalRequest;
 use App\Services\Wallet\WalletFeeLedger;
 use App\Services\Wallet\WithdrawalTaxService;
 use App\Support\AccountEmail;
+use App\Support\TableSort;
 use App\Support\Wallet\PayoutRound;
 use Exception;
 use Illuminate\Support\Facades\DB;
@@ -782,7 +783,7 @@ class WithdrawalService
     /**
      * Get all withdrawal requests for admin
      */
-    public function getAllWithdrawals(array $filters = [], int $perPage = 20)
+    public function getAllWithdrawals(array $filters = [], int $perPage = 20, ?TableSort $sort = null)
     {
         $query = WithdrawalRequest::with(['user', 'wallet', 'paymentMethod', 'approvedBy', 'rejectedBy']);
 
@@ -816,7 +817,7 @@ class WithdrawalService
             $query->open()->due();
         }
 
-        return $query->orderBy('created_at', 'desc')->paginate($perPage)->withQueryString();
+        return ($sort ? $sort->apply($query, 'id') : $query->orderBy('created_at', 'desc'))->paginate($perPage)->withQueryString();
     }
 
     /**

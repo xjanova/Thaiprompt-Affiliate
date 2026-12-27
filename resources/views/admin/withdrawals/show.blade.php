@@ -106,9 +106,9 @@
 
             <x-royal.card title="ข้อมูลผู้ขอถอน" icon="fa-user">
                 <dl class="tr-dl">
-                    <div><dt>ชื่อ</dt><dd>{{ $withdrawal->user->name }}</dd></div>
-                    <div><dt>อีเมล</dt><dd>{{ $withdrawal->user->email }}</dd></div>
-                    <div><dt>กระเป๋าเงิน</dt><dd class="tr-code">{{ $withdrawal->wallet->wallet_address }}</dd></div>
+                    <div><dt>ชื่อ</dt><dd><a href="{{ route('admin.wallet.member', $withdrawal->user_id) }}" class="tr-link">{{ $withdrawal->user->name ?? 'ผู้ใช้ #'.$withdrawal->user_id }}</a></dd></div>
+                    <div><dt>อีเมล</dt><dd>{{ $withdrawal->user->email ?? '—' }}</dd></div>
+                    <div><dt>กระเป๋าเงิน</dt><dd><a href="{{ route('admin.wallet.show', $withdrawal->wallet_id) }}" class="tr-link tr-code">{{ $withdrawal->wallet->wallet_address ?? '#'.$withdrawal->wallet_id }}</a></dd></div>
                 </dl>
             </x-royal.card>
 

@@ -275,6 +275,12 @@ class WithdrawalRequest extends Model
         return $query->whereIn('status', self::OPEN_STATUSES);
     }
 
+    /** ยังไม่จบ (กติกาเดียวกับ scopeOpen) — หน้าประวัติการถอนใช้ตัดสินป้าย "ถึงรอบ" */
+    public function isOpen(): bool
+    {
+        return in_array($this->status, self::OPEN_STATUSES, true);
+    }
+
     /**
      * คำขอที่นับรวมในรอบโอนเดียวกันของกระเป๋านี้ (ไม่นับที่ยกเลิก/ปฏิเสธ)
      */

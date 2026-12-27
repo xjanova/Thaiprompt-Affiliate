@@ -374,6 +374,8 @@ Route::prefix('wallet')->name('wallet.')->group(function () {
     Route::post('/admin-transfer', [WalletController::class, 'adminTransfer'])->name('admin-transfer');
     // ประวัติการปรับยอดโดยแอดมิน (audit trail) — ต้องอยู่ก่อน /{id}/show
     Route::get('/adjustments', [WalletController::class, 'adjustments'])->name('adjustments');
+    // ทุกเรื่องเงินของสมาชิกหนึ่งคน (รวมบัญชีที่ลบแล้ว)
+    Route::get('/member/{userId}', [WalletController::class, 'member'])->whereNumber('userId')->name('member');
     Route::get('/{id}/show', [WalletController::class, 'showWallet'])->name('show');
     Route::post('/{id}/adjust-balance', [WalletController::class, 'adjustBalance'])->name('adjust-balance');
     Route::post('/{id}/refund', [WalletController::class, 'refund'])->name('refund');

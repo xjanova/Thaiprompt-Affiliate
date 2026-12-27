@@ -7,6 +7,8 @@
     <a href="{{ route('admin.withdrawals.index') }}" class="tr-btn"><i class="fas fa-clock-rotate-left" aria-hidden="true"></i> ประวัติการถอน</a>
 </x-royal.page-header>
 
+@include('admin.wallet._nav', ['current' => 'withdrawals'])
+
 @php
     // จุดที่ต้องระวังต่อรายการ: ใช้เตือนในหน้าต่างยืนยันตอนอนุมัติหลายรายการ (บัญชีไม่ยืนยัน = เลือกไม่ได้อยู่แล้ว ดู $blocked)
     $risks = $withdrawals->mapWithKeys(function ($w) {
@@ -124,7 +126,7 @@
                         </dl>
 
                         <dl class="tr-dl border-t border-tr-gold-line">
-                            <div><dt>ผู้ขอ</dt><dd>{{ $withdrawal->user->name ?? '—' }}<span class="block tr-hint">{{ $withdrawal->user->email ?? '' }}</span></dd></div>
+                            <div><dt>ผู้ขอ</dt><dd><a href="{{ route('admin.wallet.member', $withdrawal->user_id) }}" class="tr-link">{{ $withdrawal->user->name ?? '—' }}</a><span class="block tr-hint">{{ $withdrawal->user->email ?? '' }}</span></dd></div>
                             @if($pm)
                                 <div><dt>ช่องทาง</dt><dd>{{ $pm->type_label }}@if($pm->bank_name) · {{ $pm->bank_name }}@endif</dd></div>
                                 @if($pm->account_number)<div><dt>เลขที่บัญชี</dt><dd class="tr-num">{{ $pm->masked_account_number }}</dd></div>@endif

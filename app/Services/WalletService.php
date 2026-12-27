@@ -17,6 +17,7 @@ use App\Services\Rider\RiderDepositService;
 use App\Services\Wallet\WalletFeeLedger;
 use App\Services\Wallet\WalletIncomeSource;
 use App\Services\Wallet\WithdrawalTaxService;
+use App\Support\TableSort;
 use Exception;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
@@ -959,7 +960,8 @@ class WalletService
      */
     public function adminResetPin(Wallet $wallet, User $admin): void
     {
-        $wallet->update([
+        // กระเป๋าร้าน/ไรเดอร์ใช้ PIN ของกระเป๋าส่วนตัว — ล้างที่ใบนั้น (เดิมล้างใบที่เปิดอยู่ = PIN ไม่ถูกรีเซ็ตจริง)
+        $wallet->pinWallet()->update([
             'pin_hash' => null,
             'failed_attempts' => 0,
             'locked_until' => null,
@@ -2032,9 +2034,21 @@ class WalletService
      * @param  int  $perPage  จำนวนต่อหน้า
      * @return \Illuminate\Pagination\LengthAwarePaginator
      */
-    public function getAllTransactions(array $filters = [], int $perPage = 20)
+    public function getAllTransactions(array $filters = [], int $perPage = 20, ?TableSort $sort = null)
     {
-        $query = WalletTransaction::with(['wallet.user', 'relatedWallet.user']);
+        $query = $this->transactionsQuery($filters);
+
+        return ($sort ? $sort->apply($query, 'id') : $query->orderBy('created_at', 'desc'))->paginate($perPage);
+    }
+
+    /**
+     * query ธุรกรรมตามตัวกรอง (ยังไม่เรียง) — หน้าเว็บและไฟล์ส่งออกใช้ชุดเดียวกัน
+     */
+    public function transactionsQuery(array $filters = [])
+    {
+        // เจ้าของที่ลบบัญชีแล้วยังต้องเห็นชื่อในประวัติเงิน
+        $owner = fn ($q) => $q->withTrashed();
+        $query = WalletTransaction::with(['wallet.user' => $owner, 'relatedWallet.user' => $owner]);
 
         // กรองตาม wallet_id
         if (! empty($filters['wallet_id'])) {
@@ -2045,6 +2059,18 @@ class WalletService
         if (! empty($filters['user_id'])) {
             $query->where('user_id', $filters['user_id']);
         }
+
+        // กรองตามชนิดกระเป๋า
+        if (in_array($filters['wallet_type'] ?? null, Wallet::TYPES, true)) {
+            $query->whereHas('wallet', fn ($q) => $q->where('type', $filters['wallet_type']));
+        }
+
+        // กรองตามทิศทางเงิน
+        match ($filters['direction'] ?? null) {
+            'in' => $query->incoming(),
+            'out' => $query->outgoing(),
+            default => null,
+        };
 
         // กรองตามประเภท
         if (! empty($filters['type'])) {
@@ -2087,7 +2113,7 @@ class WalletService
             });
         }
 
-        return $query->orderBy('created_at', 'desc')->paginate($perPage);
+        return $query;
     }
 
     /**
@@ -2097,9 +2123,14 @@ class WalletService
      * @param  int  $perPage  จำนวนต่อหน้า
      * @return \Illuminate\Pagination\LengthAwarePaginator
      */
-    public function getAllLogs(array $filters = [], int $perPage = 20)
+    public function getAllLogs(array $filters = [], int $perPage = 20, ?TableSort $sort = null)
     {
-        $query = WalletLog::with(['wallet.user']);
+        $query = WalletLog::with(['wallet.user' => fn ($q) => $q->withTrashed()]);
+
+        // กรองตาม user_id
+        if (! empty($filters['user_id'])) {
+            $query->where('user_id', $filters['user_id']);
+        }
 
         // กรองตาม wallet_id
         if (! empty($filters['wallet_id'])) {
@@ -2137,7 +2168,7 @@ class WalletService
             });
         }
 
-        return $query->orderBy('created_at', 'desc')->paginate($perPage);
+        return ($sort ? $sort->apply($query, 'id') : $query->orderBy('created_at', 'desc'))->paginate($perPage);
     }
 
     /**

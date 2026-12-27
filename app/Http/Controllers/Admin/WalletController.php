@@ -10,8 +10,10 @@ use App\Models\WalletAdminAdjustment;
 use App\Models\WalletTransaction;
 use App\Services\Pos\PosCurrentStaffService;
 use App\Services\Security\AccountSecurityNotice;
+use App\Services\Wallet\AdminWalletDirectory;
 use App\Services\WalletService;
 use App\Support\AdminErrorText;
+use App\Support\TableSort;
 use Exception;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
@@ -20,7 +22,7 @@ class WalletController extends Controller
 {
     protected $walletService;
 
-    public function __construct(WalletService $walletService)
+    public function __construct(WalletService $walletService, private readonly AdminWalletDirectory $directory)
     {
         $this->walletService = $walletService;
     }
@@ -57,21 +59,84 @@ class WalletController extends Controller
             return redirect()->back()->with('error', 'คุณไม่มีสิทธิ์เข้าถึงหน้านี้');
         }
 
-        $filters = [
-            'user_id' => $request->input('user_id'),
-            'status' => $request->input('status'),
-            'min_balance' => $request->input('min_balance'),
-            'max_balance' => $request->input('max_balance'),
-            'search' => $request->input('search'),
-        ];
+        $filters = $this->plainFilters($request, ['search', 'type', 'status', 'attention', 'min_balance', 'max_balance']);
+        // ลิงก์เจาะจงคนเดียว (หน้าโปรไฟล์ผู้ใช้) → หน้ารวมการเงินของคนนั้น
+        if (ctype_digit((string) $this->plainFilters($request, ['user_id'])['user_id'])) {
+            return redirect()->route('admin.wallet.member', (int) $request->query('user_id'));
+        }
 
-        $wallets = $this->walletService->getAllWallets($filters, 20);
-        $systemStats = $this->walletService->getSystemStatistics();
+        $byMember = $request->query('view') !== 'wallets';
+        $sort = TableSort::from($request, $byMember ? AdminWalletDirectory::MEMBER_SORTS : AdminWalletDirectory::WALLET_SORTS, '-balance');
+        $rows = $byMember ? $this->directory->members($filters, $sort) : $this->directory->wallets($filters, $sort);
 
-        // จำนวนต่อแท็บสถานะ
-        $statusCounts = Wallet::query()->selectRaw('status, COUNT(*) as total')->groupBy('status')->pluck('total', 'status');
+        if ($request->query('export') === 'csv') {
+            return $this->exportDirectory($rows, $byMember);
+        }
 
-        return view('admin.wallet.all', compact('wallets', 'systemStats', 'filters', 'statusCounts'));
+        return view('admin.wallet.all', [
+            'rows' => $rows->paginate($this->perPage($request))->withQueryString(),
+            'byMember' => $byMember,
+            'filters' => $filters,
+            'sort' => $sort,
+            'typeTotals' => $this->directory->totalsByType(),
+            'statusCounts' => $this->directory->statusCounts($byMember, $filters['type']),
+        ]);
+    }
+
+    /**
+     * เรื่องเงินทั้งหมดของสมาชิกหนึ่งคนในหน้าเดียว (ทุกกระเป๋า คำขอถอน บัญชีรับเงิน หนี้ ธุรกรรมรวม)
+     */
+    public function member(int $userId)
+    {
+        $this->authorize('viewAny', Wallet::class);
+        $member = User::withTrashed()->findOrFail($userId);
+
+        return view('admin.wallet.member', ['member' => $member] + $this->directory->overview($member));
+    }
+
+    /**
+     * ตัวกรองจาก URL เฉพาะค่าเดี่ยว (?type[]=x ทำให้ query พัง) — ค่าว่าง = null
+     *
+     * @param  array<int, string>  $keys
+     * @return array<string, string|null>
+     */
+    private function plainFilters(Request $request, array $keys): array
+    {
+        return collect($keys)->mapWithKeys(function (string $key) use ($request) {
+            $value = $request->query($key);
+
+            return [$key => is_scalar($value) && $value !== '' ? (string) $value : null];
+        })->all();
+    }
+
+    /** จำนวนแถวต่อหน้าที่เลือกได้ */
+    private function perPage(Request $request): int
+    {
+        return in_array((int) $request->query('per_page'), [50, 100], true) ? (int) $request->query('per_page') : 20;
+    }
+
+    /**
+     * ส่งออกรายชื่อกระเป๋าตามตัวกรองและการเรียงที่เปิดอยู่
+     */
+    private function exportDirectory($rows, bool $byMember)
+    {
+        $csv = fn (array $cells) => array_map([TpixPayAdminController::class, 'csvSafe'], $cells);
+
+        return response()->streamDownload(function () use ($rows, $byMember, $csv) {
+            $file = fopen('php://output', 'w');
+            fwrite($file, "\xEF\xBB\xBF");
+            fputcsv($file, $byMember
+                ? ['เลขสมาชิก', 'ชื่อ', 'อีเมล', ...array_values(Wallet::TYPE_LABELS), 'ยอดรวม', 'ยอดรอถอน', 'หนี้ค้าง', 'รายรับสะสม', 'รายจ่ายสะสม', 'เคลื่อนไหวล่าสุด']
+                : ['ชื่อ', 'อีเมล', 'ชนิดกระเป๋า', 'Wallet Address', 'ยอดคงเหลือ', 'ยอดรอถอน', 'รายรับสะสม', 'รายจ่ายสะสม', 'สถานะ', 'เคลื่อนไหวล่าสุด']);
+
+            // ใช้ limit/offset ของ lazy() — การเรียงมี id ปิดท้าย แถวจึงไม่ซ้ำ/ไม่ตกระหว่างชุด
+            foreach ($rows->lazy(500) as $row) {
+                fputcsv($file, $csv($byMember
+                    ? [$row->member_number, $row->name, $row->email, ...array_map(fn ($type) => $row->{'w_'.$type}, array_keys(Wallet::TYPE_LABELS)), $row->w_total, $row->pending_withdrawal, $row->active_debt, $row->w_income, $row->w_expense, $row->w_moved_at]
+                    : [$row->user?->name, $row->user?->email, $row->type_label, $row->wallet_address, $row->balance, $row->pending_withdrawal, $row->total_income, $row->total_expense, $row->status, $row->last_transaction_at]));
+            }
+            fclose($file);
+        }, ($byMember ? 'wallet_members_' : 'wallets_').date('Y-m-d_His').'.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
     }
 
     /**
@@ -81,7 +146,7 @@ class WalletController extends Controller
      */
     public function showWallet($id)
     {
-        $wallet = Wallet::with(['user', 'transactions', 'logs'])->findOrFail($id);
+        $wallet = Wallet::with(['user' => fn ($q) => $q->withTrashed()])->findOrFail($id);
 
         // ✅ ใช้ Policy แทน manual check
         $this->authorize('view', $wallet);
@@ -89,7 +154,7 @@ class WalletController extends Controller
         $statistics = $this->walletService->getWalletStatistics($wallet);
 
         $recentTransactions = $wallet->transactions()
-            ->with('relatedWallet.user')
+            ->with(['relatedWallet.user' => fn ($q) => $q->withTrashed()])
             ->latest()
             ->take(20)
             ->get();
@@ -132,7 +197,11 @@ class WalletController extends Controller
         // รายการหักที่คืนเงินอ้างอิงได้ (พร้อมยอดที่ยังคืนได้)
         $refundableDebits = $this->walletService->adminRefundableDebits($wallet);
 
+        // กระเป๋าทุกใบของเจ้าของ (แถบสลับใบ)
+        $siblings = $this->directory->walletsOf((int) $wallet->user_id);
+
         return view('admin.wallet.show', compact(
+            'siblings',
             'wallet', 'statistics', 'recentTransactions', 'recentLogs', 'adminAdjustments',
             'rolledBackIds', 'rollbackableIds', 'refundableDebits'
         ));
@@ -189,10 +258,18 @@ class WalletController extends Controller
     {
         $this->authorize('viewAny', Wallet::class);
 
-        $filters = $request->only(['wallet_id', 'admin_id', 'action', 'search', 'date_from', 'date_to']);
+        $filters = $this->plainFilters($request, ['wallet_id', 'user_id', 'admin_id', 'action', 'search', 'date_from', 'date_to']);
+        $sort = TableSort::from($request, [
+            'created' => ['เวลา', 'created_at', 'date'],
+            'amount' => ['จำนวนเงิน', 'amount', 'number'],
+            'admin' => ['ชื่อแอดมิน', 'admin_name', 'text'],
+        ], '-created');
 
-        $query = WalletAdminAdjustment::with(['wallet:id,wallet_address', 'user:id,name,email', 'walletTransaction:id,transaction_id'])
-            ->latest('id');
+        $query = WalletAdminAdjustment::with(['wallet:id,type,wallet_address', 'user' => fn ($q) => $q->withTrashed()->select(['id', 'name', 'email']), 'walletTransaction:id,transaction_id']);
+
+        if (! empty($filters['user_id'])) {
+            $query->where('user_id', (int) $filters['user_id']);
+        }
 
         if (! empty($filters['wallet_id'])) {
             $query->where('wallet_id', (int) $filters['wallet_id']);
@@ -226,11 +303,12 @@ class WalletController extends Controller
             ->selectRaw('COUNT(*) as total_count')
             ->first();
 
-        $adjustments = $query->paginate(30)->withQueryString();
+        $adjustments = $sort->apply($query, 'id')->paginate(30)->withQueryString();
 
         return view('admin.wallet.adjustments', [
             'adjustments' => $adjustments,
             'filters' => $filters,
+            'sort' => $sort,
             'summary' => $summary,
             'actionLabels' => WalletAdminAdjustment::ACTION_LABELS,
         ]);
@@ -798,6 +876,18 @@ class WalletController extends Controller
         }
     }
 
+    /** ตัวกรองธุรกรรม (หน้าจอและไฟล์ส่งออกใช้ชุดเดียวกัน) */
+    private const TRANSACTION_FILTERS = ['wallet_id', 'user_id', 'wallet_type', 'direction', 'type', 'status', 'date_from', 'date_to', 'min_amount', 'max_amount', 'search'];
+
+    private function transactionSort(Request $request): TableSort
+    {
+        return TableSort::from($request, [
+            'created' => ['เวลา', 'created_at', 'date'],
+            'amount' => ['จำนวนเงิน', 'amount', 'number'],
+            'balance' => ['ยอดหลังรายการ', 'balance_after', 'number'],
+        ], '-created');
+    }
+
     /**
      * แสดงธุรกรรมทั้งหมดในระบบ
      *
@@ -809,19 +899,10 @@ class WalletController extends Controller
             return redirect()->back()->with('error', 'คุณไม่มีสิทธิ์เข้าถึงหน้านี้');
         }
 
-        $filters = [
-            'wallet_id' => $request->input('wallet_id'),
-            'user_id' => $request->input('user_id'),
-            'type' => $request->input('type'),
-            'status' => $request->input('status'),
-            'date_from' => $request->input('date_from'),
-            'date_to' => $request->input('date_to'),
-            'min_amount' => $request->input('min_amount'),
-            'max_amount' => $request->input('max_amount'),
-            'search' => $request->input('search'),
-        ];
+        $filters = $this->plainFilters($request, self::TRANSACTION_FILTERS);
+        $sort = $this->transactionSort($request);
 
-        $transactions = $this->walletService->getAllTransactions($filters, 25);
+        $transactions = $this->walletService->getAllTransactions($filters, $this->perPage($request), $sort);
 
         // สถิติธุรกรรม
         $stats = [
@@ -849,7 +930,7 @@ class WalletController extends Controller
             ->when($filters['user_id'], fn ($q, $id) => $q->where('user_id', $id))
             ->selectRaw('status, COUNT(*) as total')->groupBy('status')->pluck('total', 'status');
 
-        return view('admin.wallet.all-transactions', compact('transactions', 'filters', 'stats', 'transactionTypes', 'statusCounts'));
+        return view('admin.wallet.all-transactions', compact('transactions', 'sort', 'filters', 'stats', 'transactionTypes', 'statusCounts'));
     }
 
     /**
@@ -863,16 +944,13 @@ class WalletController extends Controller
             return redirect()->back()->with('error', 'คุณไม่มีสิทธิ์เข้าถึงหน้านี้');
         }
 
-        $filters = [
-            'wallet_id' => $request->input('wallet_id'),
-            'action' => $request->input('action'),
-            'severity' => $request->input('severity'),
-            'date_from' => $request->input('date_from'),
-            'date_to' => $request->input('date_to'),
-            'search' => $request->input('search'),
-        ];
+        $filters = $this->plainFilters($request, ['wallet_id', 'user_id', 'action', 'severity', 'date_from', 'date_to', 'search']);
+        $sort = TableSort::from($request, [
+            'created' => ['เวลา', 'created_at', 'date'],
+            'severity' => ['ความรุนแรง', 'severity', 'number'],
+        ], '-created');
 
-        $logs = $this->walletService->getAllLogs($filters, 25);
+        $logs = $this->walletService->getAllLogs($filters, $this->perPage($request), $sort);
 
         // ประเภท action สำหรับ dropdown
         $actionTypes = [
@@ -901,9 +979,10 @@ class WalletController extends Controller
         // จำนวนต่อแท็บระดับความสำคัญ
         $severityCounts = \App\Models\WalletLog::query()
             ->when($filters['wallet_id'], fn ($q, $id) => $q->where('wallet_id', $id))
+            ->when($filters['user_id'], fn ($q, $id) => $q->where('user_id', $id))
             ->selectRaw('severity, COUNT(*) as total')->groupBy('severity')->pluck('total', 'severity');
 
-        return view('admin.wallet.all-logs', compact('logs', 'filters', 'actionTypes', 'stats', 'severityCounts'));
+        return view('admin.wallet.all-logs', compact('logs', 'sort', 'filters', 'actionTypes', 'stats', 'severityCounts'));
     }
 
     /**
@@ -919,11 +998,12 @@ class WalletController extends Controller
         if ($request->filled('q')) {
             $term = '%'.addcslashes(mb_substr((string) $request->input('q'), 0, 100), '%_\\').'%';
             $wallets = Wallet::with('user:id,name,email')
-                ->select(['id', 'user_id', 'wallet_address', 'balance', 'currency', 'status'])
+                ->select(['id', 'user_id', 'type', 'wallet_address', 'balance', 'currency', 'status'])
                 ->when($excludeId, fn ($q) => $q->where('id', '!=', $excludeId))
                 ->where(function ($q) use ($term) {
                     $q->where('wallet_address', 'like', $term)
-                        ->orWhereHas('user', fn ($u) => $u->where('name', 'like', $term)->orWhere('email', 'like', $term));
+                        ->orWhereHas('user', fn ($u) => $u->where('name', 'like', $term)->orWhere('email', 'like', $term)
+                            ->orWhere('phone', 'like', $term)->orWhere('member_number', 'like', $term));
                 })
                 ->orderBy('id', 'desc')
                 ->limit(20)
@@ -938,11 +1018,13 @@ class WalletController extends Controller
                 return [
                     'id' => $wallet->id,
                     'wallet_address' => $wallet->wallet_address,
+                    'user_id' => (int) $wallet->user_id,
+                    'type_label' => $wallet->type_label,
                     'user_name' => $wallet->user->name ?? 'N/A',
                     'user_email' => $wallet->user->email ?? 'N/A',
                     'balance' => number_format($wallet->balance, 2),
                     'status' => $wallet->status ?? 'active',
-                    'label' => ($wallet->user->name ?? 'N/A').' ('.$wallet->wallet_address.') - '.number_format($wallet->balance, 2).' THB',
+                    'label' => ($wallet->user->name ?? 'N/A').' · '.$wallet->type_label.' ('.$wallet->wallet_address.') - '.number_format($wallet->balance, 2).' THB',
                 ];
             }),
         ]);
@@ -983,13 +1065,9 @@ class WalletController extends Controller
             return redirect()->back()->with('error', 'คุณไม่มีสิทธิ์เข้าถึงฟีเจอร์นี้');
         }
 
-        $filters = [
-            'wallet_id' => $request->input('wallet_id'),
-            'type' => $request->input('type'),
-            'status' => $request->input('status'),
-            'date_from' => $request->input('date_from'),
-            'date_to' => $request->input('date_to'),
-        ];
+        // ตัวกรองและการเรียงชุดเดียวกับหน้าจอ — ไฟล์ที่ได้ต้องตรงกับที่เห็น
+        $query = $this->transactionSort($request)
+            ->apply($this->walletService->transactionsQuery($this->plainFilters($request, self::TRANSACTION_FILTERS)), 'id');
 
         $filename = 'wallet_transactions_'.date('Y-m-d_His').'.csv';
 
@@ -998,7 +1076,7 @@ class WalletController extends Controller
             'Content-Disposition' => "attachment; filename=\"{$filename}\"",
         ];
 
-        $callback = function () use ($filters) {
+        $callback = function () use ($query) {
             $file = fopen('php://output', 'w');
 
             // BOM for UTF-8
@@ -1009,6 +1087,7 @@ class WalletController extends Controller
                 'รหัสธุรกรรม',
                 'ผู้ใช้',
                 'อีเมล',
+                'กระเป๋า',
                 'Wallet Address',
                 'ประเภท',
                 'จำนวนเงิน',
@@ -1019,43 +1098,24 @@ class WalletController extends Controller
                 'วันที่',
             ]);
 
-            // Query transactions
-            $query = WalletTransaction::with(['wallet.user']);
-
-            if (! empty($filters['wallet_id'])) {
-                $query->where('wallet_id', $filters['wallet_id']);
-            }
-            if (! empty($filters['type'])) {
-                $query->where('type', $filters['type']);
-            }
-            if (! empty($filters['status'])) {
-                $query->where('status', $filters['status']);
-            }
-            if (! empty($filters['date_from'])) {
-                $query->whereDate('created_at', '>=', $filters['date_from']);
-            }
-            if (! empty($filters['date_to'])) {
-                $query->whereDate('created_at', '<=', $filters['date_to']);
-            }
-
-            $query->orderBy('created_at', 'desc')
-                ->chunk(500, function ($transactions) use ($file) {
-                    foreach ($transactions as $tx) {
-                        fputcsv($file, [
-                            $tx->transaction_id,
-                            $tx->wallet->user->name ?? 'N/A',
-                            $tx->wallet->user->email ?? 'N/A',
-                            $tx->wallet->wallet_address ?? 'N/A',
-                            $tx->type_label ?? $tx->type,
-                            number_format($tx->amount, 2),
-                            number_format($tx->balance_before, 2),
-                            number_format($tx->balance_after, 2),
-                            $tx->status_label ?? $tx->status,
-                            $tx->description,
-                            $tx->created_at->format('Y-m-d H:i:s'),
-                        ]);
-                    }
-                });
+            $query->chunk(500, function ($transactions) use ($file) {
+                foreach ($transactions as $tx) {
+                    fputcsv($file, array_map([TpixPayAdminController::class, 'csvSafe'], [
+                        $tx->transaction_id,
+                        $tx->wallet->user->name ?? 'N/A',
+                        $tx->wallet->user->email ?? 'N/A',
+                        $tx->wallet->type_label ?? 'N/A',
+                        $tx->wallet->wallet_address ?? 'N/A',
+                        $tx->type_label ?? $tx->type,
+                        number_format($tx->amount, 2),
+                        number_format($tx->balance_before, 2),
+                        number_format($tx->balance_after, 2),
+                        $tx->status_label ?? $tx->status,
+                        $tx->description,
+                        $tx->created_at->format('Y-m-d H:i:s'),
+                    ]));
+                }
+            });
 
             fclose($file);
         };
