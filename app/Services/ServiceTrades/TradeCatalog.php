@@ -50,6 +50,14 @@ class TradeCatalog
         return $this->forSlug($category ? $this->slugFor($category->slug, $category->name) : null);
     }
 
+    /** คำที่ใช้ค้นหาอาชีพนี้ได้ (คำเรียกผู้ให้บริการ + อาการ/เรื่องที่เรียกได้ เช่น "ยางแตก") */
+    public function keywordsFor(ServiceCategory $category): string
+    {
+        $trade = $this->forCategory($category);
+
+        return implode(' ', [$trade['provider'], ...array_column($trade['topic']['options'], 'label')]);
+    }
+
     /** ชื่อกลุ่มของหมวดบนหน้าเลือกบริการ */
     public function groupFor(ServiceCategory $category): string
     {

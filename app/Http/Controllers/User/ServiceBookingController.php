@@ -143,11 +143,9 @@ class ServiceBookingController extends Controller
 
         // คำค้นที่ตรงกับชื่อหมวด ("รถเสีย" "หมอนวด") → พาไปฟอร์มเรียกของอาชีพนั้นได้เลย ไม่ต้องมีบริการที่ตั้งราคาไว้
         $term = trim((string) $request->q);
-        $matchedCategories = $term === '' ? collect() : $categories->filter(function (ServiceCategory $c) use ($term) {
-            $trade = $this->trades->forCategory($c);
-
-            return mb_stripos($c->name.' '.$c->description.' '.$trade['provider'].' '.implode(' ', array_column($trade['topic']['options'], 'label')), $term) !== false;
-        })->take(6)->values();
+        $matchedCategories = $term === '' ? collect() : $categories->filter(
+            fn (ServiceCategory $c) => mb_stripos($c->name.' '.$c->description.' '.$this->trades->keywordsFor($c), $term) !== false
+        )->take(6)->values();
 
         return view('user.services.index', [
             'categories' => $categories,

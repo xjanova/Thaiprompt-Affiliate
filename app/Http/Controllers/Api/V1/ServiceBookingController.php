@@ -49,6 +49,7 @@ class ServiceBookingController extends Controller
                 $trade = $this->trades->forCategory($category);
                 $category->setAttribute('provider_word', $trade['provider']);
                 $category->setAttribute('call_label', $trade['call']);
+                $category->setAttribute('keywords', $this->trades->keywordsFor($category));
                 $category->setAttribute('group', $this->trades->groupFor($category));
                 $category->setAttribute('urgent_ready', $trade['now']);
             });

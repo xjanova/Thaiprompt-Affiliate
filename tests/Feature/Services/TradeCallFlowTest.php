@@ -343,6 +343,11 @@ class TradeCallFlowTest extends MoneyTestCase
         $category = $this->category('hair-salon');
         Sanctum::actingAs($this->buyer);
 
+        // แอปค้นด้วยอาการได้: รายการหมวดมีคำค้นและกลุ่มมาด้วย
+        $row = collect($this->getJson('/api/v1/service-categories')->assertOk()->json('data'))->firstWhere('slug', 'roadside-assist');
+        $this->assertStringContainsString('ยาง', $row['keywords']);
+        $this->assertNotEmpty($row['group']);
+
         $this->getJson("/api/v1/service-categories/{$category->id}/form")->assertOk()
             ->assertJsonPath('data.slug', 'hair-salon')
             ->assertJsonPath('data.fee', 30)
