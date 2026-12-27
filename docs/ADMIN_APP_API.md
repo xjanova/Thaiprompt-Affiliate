@@ -1690,3 +1690,44 @@ body `{"delay_seconds": 0–15}` → ส่งเสียงเตือนท�
 - ไม่รับไฟล์ที่ส่งเข้ามาตรง ๆ: จากเครื่องของ GitHub ผ่าน Cloudflare ได้แค่ ~120 KB/วินาที แล้วสายหลุดก่อนครบ · ลิงก์มีลายเซ็นในตัว ห้ามเขียนลง log
 - publish: `{"version": "0.5.1", "files": {"arm64-v8a": "<sha256>"}, "notes": ["..."]}` → เปิดให้โหลดเมื่อไฟล์ครบทุกตัวในรายการ · ไฟล์ไม่ครบ/รุ่นต่ำกว่าที่มี = **422** `RELEASE_REJECTED`
 - เก็บรุ่นล่าสุดกับรุ่นก่อนหน้า ที่เหลือลบเอง
+
+## 14. ศูนย์รวมกระเป๋าเงิน · ประเภทสมาชิก · บทบาทและสิทธิ์ (2026-12-27)
+
+> ข้อมูลและกติกาชุดเดียวกับหน้าเว็บ `/admin/wallet/all`, `/admin/users`, `/admin/roles`
+> (`AdminWalletDirectory`, `MemberDirectory`, `AdminPermissionCatalog`) · list ทุกตัวแบ่งหน้าแบบแบน ตัวเลขบนแท็บส่งมากับหน้า 1 เท่านั้น
+
+### 14.1 กระเป๋าเงิน — `finance/wallets/*`
+
+ทุก endpoint ใต้ `finance/wallets` ยกเว้น `system-stats` ต้องมีสิทธิ์ `view_all_wallets` หรือ `manage_wallets` (ไม่มี = 403 `PERMISSION_DENIED`)
+· **(เปลี่ยน)** เดิม `GET /`, `/transactions`, `/{id}` เปิดได้ทุกแอดมิน ทั้งที่เว็บกันไว้
+
+| Endpoint | หมายเหตุ |
+|---|---|
+| `GET /directory?view=members\|wallets` | `members` = หนึ่งแถวต่อคน (`total`, `wallets[]`, `pending_withdrawal`, `active_debt`, `restricted`) · `wallets` = หนึ่งแถวต่อใบ (รูป WalletResource + `pending_withdrawal`) |
+| ↳ ตัวกรอง | `search` `type=personal\|market\|shop\|rider` `status=active\|locked\|suspended` `attention=withdrawal\|debt\|restricted` `min_balance` `max_balance` `sort` (`-balance` = มากไปน้อย ใช้ค่าจาก `sorts[]`) |
+| ↳ หน้า 1 เพิ่ม | `sort`, `sorts[]`, `attentions[]`, `status_counts` (คีย์ว่าง = ทั้งหมด), `by_type[]` |
+| `GET /members/{user}` | `member`, `stats`, `wallets[]`, `transactions[]` (15), `withdrawals[]` (5), `payout_accounts[]` (เลขบัญชีปิดบัง), `debts[]`, `can{adjust, review_withdrawals, reset_pin}` · เปิดบัญชีที่ลบแล้วได้ |
+| `GET /adjustments?user_id=&wallet_id=&action=&search=` | แอดมินคนไหนเติม/หักเงินใคร เพราะอะไร |
+| `GET /logs?user_id=&wallet_id=&severity=&search=` | ล็อก ปลดล็อก PIN ผิด (ไม่ส่ง IP/อุปกรณ์) |
+| `GET /transactions` | **เพิ่มตัวกรอง** `user_id` `wallet_type` `direction=in\|out` · แถวเพิ่ม `type_label` `status_label` `is_incoming` `wallet_type` `wallet_label` `user_name` `link_label` `related_user_id` |
+
+- `POST /{id}/adjust` ต้องส่ง header `Idempotency-Key` (คีย์ใหม่ต่อการกดยืนยัน 1 ครั้ง ใช้คีย์เดิมตอนส่งซ้ำ) และควรส่ง `expected_balance` = ยอดที่แอดมินเห็น
+
+### 14.2 สมาชิก — `users/*`
+
+- `GET users/directory?view=all|self|bot|staff|suspended|review&type=&role=&rank_id=&search=&sort=newest|oldest|name` — แถว = AdminUserListResource เดิม + `member_number` `role_label` `is_bot` `types[]` (`key`,`label`,`name`,`note`) `issues[]` (`title`,`fix`) · หน้า 1 เพิ่ม `views[]` `types[]` `sorts[]`
+- **(เปลี่ยน)** `GET users` และ `GET users/{id}` ส่งก้อน `wallet` เฉพาะแอดมินที่เปิดกระเป๋าได้ (ข้อ 14.1)
+- `GET users/{id}` ฟิลด์เดิมครบ + ข้างบน + `kyc` `email_deliverable` `line_connected` `blocked_reason` `blocked_by_name` `network` `staff.permissions[]` (null = ไม่ใช่ทีมงาน) `wallets` (null = ผู้เปิดไม่มีสิทธิ์ดูกระเป๋า) `can{open_wallet, change_access}`
+
+### 14.3 บทบาทและสิทธิ์ — แก้ได้เฉพาะ Super Admin
+
+| Endpoint | หมายเหตุ |
+|---|---|
+| `GET roles` | แอดมินทุกคนดูได้ · `roles[]` (`access`, `users`, `gives[]`, `editable`, `is_legacy`, `fingerprint`), `permissions[]`, `types[]`, `super_admins`, `can_edit` |
+| `PUT roles/{id}/permissions` `{permissions[], fingerprint}` | มีผลกับทีมงานทุกคนที่ใช้สิทธิ์ตามบทบาทนั้น |
+| `GET users/{id}/access` | `roles[]` ที่เลือกได้, `needs_relink`, `follows_role`, `permissions[].direct`, `locked_reason`, `fingerprint` |
+| `PUT users/{id}/access/role` `{role, fingerprint}` | ผูก `role_id` ให้ตรงเสมอ → ได้สิทธิ์ของบทบาทนั้นด้วย (`roles[].gives`) |
+| `PUT users/{id}/access/permissions` `{permissions[], use_role_permissions, fingerprint}` | ส่งเฉพาะสิทธิ์ที่มีผลจริง 8 ข้อ · สิทธิ์อื่นที่ถืออยู่คงไว้ตามเดิม |
+
+- `fingerprint` ไม่ตรง = มีคนแก้ระหว่างเปิดดู → 409 `STALE` ให้โหลดใหม่ · ผิดกติกา = 409 `NOT_ALLOWED`
+- แก้ของตัวเองหรือของ Super Admin ไม่ได้ · ตั้ง `super_admin` และบทบาทรุ่นเก่าไม่ได้

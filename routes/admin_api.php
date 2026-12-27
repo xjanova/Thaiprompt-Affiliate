@@ -13,6 +13,7 @@ use App\Http\Controllers\Api\Admin\DevicesController;
 use App\Http\Controllers\Api\Admin\EveController;
 use App\Http\Controllers\Api\Admin\Finance\PaymentReconController;
 use App\Http\Controllers\Api\Admin\Finance\WalletController;
+use App\Http\Controllers\Api\Admin\Finance\WalletHubController;
 use App\Http\Controllers\Api\Admin\Finance\WithdrawalController;
 use App\Http\Controllers\Api\Admin\Fortune\ActiveReadingsController;
 use App\Http\Controllers\Api\Admin\Fortune\AiPoolController;
@@ -24,6 +25,7 @@ use App\Http\Controllers\Api\Admin\Fortune\TakeoverInboxController;
 use App\Http\Controllers\Api\Admin\LiveOps\LiveOpsController;
 use App\Http\Controllers\Api\Admin\Marketplace\MarketplaceDashboardController;
 use App\Http\Controllers\Api\Admin\Marketplace\MarketplaceOrdersController;
+use App\Http\Controllers\Api\Admin\MemberAccessController;
 use App\Http\Controllers\Api\Admin\ModerationController;
 use App\Http\Controllers\Api\Admin\OpsSummaryController;
 use App\Http\Controllers\Api\Admin\PairingController;
@@ -129,6 +131,11 @@ Route::middleware(['auth:sanctum', 'admin.api', 'admin.counts'])->group(function
         Route::get('/', [WalletController::class, 'index'])->name('index');
         Route::get('/system-stats', [WalletController::class, 'systemStats'])->name('system-stats');
         Route::get('/transactions', [WalletController::class, 'transactions'])->name('transactions');
+        // 👛 ศูนย์รวมกระเป๋า (ต้องมาก่อน /{wallet})
+        Route::get('/directory', [WalletHubController::class, 'index'])->name('directory');
+        Route::get('/members/{user}', [WalletHubController::class, 'member'])->whereNumber('user')->name('member');
+        Route::get('/adjustments', [WalletHubController::class, 'adjustments'])->name('adjustments');
+        Route::get('/logs', [WalletHubController::class, 'logs'])->name('logs');
         Route::get('/{wallet}', [WalletController::class, 'show'])->name('show');
         Route::post('/{wallet}/adjust', [WalletController::class, 'adjustBalance'])->name('adjust');
         Route::post('/{wallet}/lock', [WalletController::class, 'lock'])->name('lock');
@@ -292,8 +299,19 @@ Route::middleware(['auth:sanctum', 'admin.api', 'admin.counts'])->group(function
         Route::get('/stats', [UsersController::class, 'stats'])->name('stats');
         // Live presence — must come BEFORE /{user} to avoid matching "admins" as a user id.
         Route::get('/admins/online', [UsersController::class, 'adminsOnline'])->name('admins.online');
+        // 👥 รายชื่อตามประเภทจริง (ต้องมาก่อน /{user}) + บทบาทและสิทธิ์รายคน (แก้ได้เฉพาะ super admin)
+        Route::get('/directory', [MemberAccessController::class, 'index'])->name('directory');
+        Route::get('/{user}/access', [MemberAccessController::class, 'access'])->whereNumber('user')->name('access');
+        Route::put('/{user}/access/role', [MemberAccessController::class, 'updateRole'])->whereNumber('user')->middleware('throttle:30,1,admin-access')->name('access.role');
+        Route::put('/{user}/access/permissions', [MemberAccessController::class, 'updatePermissions'])->whereNumber('user')->middleware('throttle:30,1,admin-access')->name('access.permissions');
         Route::get('/{user}', [UsersController::class, 'show'])->name('show');
         Route::get('/{user}/readings', [UsersController::class, 'readings'])->name('readings');
+    });
+
+    // ── 🛡️ บทบาทและสิทธิ์ที่มีผลจริง ──
+    Route::prefix('roles')->name('api.admin.roles.')->group(function () {
+        Route::get('/', [MemberAccessController::class, 'roles'])->name('index');
+        Route::put('/{role}/permissions', [MemberAccessController::class, 'updateRolePermissions'])->whereNumber('role')->middleware('throttle:30,1,admin-access')->name('permissions');
     });
 
     Route::prefix('ranks')->name('api.admin.ranks.')->group(function () {
