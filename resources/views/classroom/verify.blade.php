@@ -15,10 +15,16 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="robots" content="noindex, nofollow">
     <title>{{ $certificate ? 'ตรวจสอบใบประกาศ '.$certificate['code'] : 'ไม่พบใบประกาศ' }} · Thai Prompt</title>
+    @if($certificate)
+        <meta property="og:title" content="ใบประกาศนียบัตร: {{ $certificate['course_title'] }}">
+        <meta property="og:description" content="ตรวจสอบได้ว่าออกโดยห้องเรียนไทยพร้อมจริง · รหัส {{ $certificate['code'] }}">
+        <meta property="og:image" content="{{ $certificate['design_url'] }}">
+        <meta name="twitter:card" content="summary_large_image">
+    @endif
     <link rel="icon" href="{{ asset('images/brand/favicon-32.png') }}">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Anuphan:wght@400;600;700&family=Cinzel:wght@600&family=Trirong:wght@600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Anuphan:wght@400;600;700&family=Charm:wght@700&family=Cinzel:wght@600&family=Trirong:wght@500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="{{ asset('theme-nova/member/classroom-certificate.css') }}?v={{ filemtime(public_path('theme-nova/member/classroom-certificate.css')) }}">
 </head>
 <body class="crt-body">
@@ -33,7 +39,9 @@
             <div><b>ตรวจสอบแล้ว · ใบประกาศนี้ออกโดย Thai Prompt จริง</b><span>ข้อมูลด้านล่างเป็นสำเนา ณ วันที่ออกใบประกาศ</span></div>
         </div>
 
-        <section class="crt-panel" aria-labelledby="crt-h">
+        @include('classroom.partials.certificate-sheet', ['showScore' => false])
+
+        <section class="crt-panel crt-noprint" aria-labelledby="crt-h">
             <h1 id="crt-h">ใบประกาศเรียนจบหลักสูตร</h1>
             <dl class="crt-kv">
                 <dt>ผู้รับ</dt><dd>{{ $certificate['recipient_name'] }}</dd>

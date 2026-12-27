@@ -4,10 +4,6 @@
     ตัวแปร: certificate (ClassroomPresenter::certificatePayload), pageTitle
     หน้าเดี่ยว ไม่ผูก layout ของเว็บ (พิมพ์ได้สะอาด ไม่มีเมนู) · สไตล์ theme-nova/member/classroom-certificate.css
 --}}
-@php
-    $issued = $certificate['issued_at'] ? \Illuminate\Support\Carbon::parse($certificate['issued_at'])->timezone(config('app.timezone'))->locale('th') : null;
-    $issuedText = $issued ? $issued->translatedFormat('j F').' พ.ศ. '.($issued->year + 543) : '-';
-@endphp
 <!DOCTYPE html>
 <html lang="th">
 <head>
@@ -18,7 +14,7 @@
     <link rel="icon" href="{{ asset('images/brand/favicon-32.png') }}">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Anuphan:wght@400;600;700&family=Cinzel:wght@600&family=Trirong:wght@600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Anuphan:wght@400;600;700&family=Charm:wght@700&family=Cinzel:wght@600&family=Trirong:wght@500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="{{ asset('theme-nova/member/classroom-certificate.css') }}?v={{ filemtime(public_path('theme-nova/member/classroom-certificate.css')) }}">
 </head>
 <body class="crt-body">
@@ -28,24 +24,7 @@
         <button type="button" class="crt-btn crt-btn--gold" id="crt-print">🖨️ พิมพ์ / บันทึกเป็น PDF</button>
     </div>
 
-    <main class="crt-sheet" aria-label="ใบประกาศ">
-        <div class="crt-brand">Thai Prompt Classroom</div>
-        <h1 class="crt-title">ใบประกาศนียบัตร</h1>
-        <p class="crt-sub">ขอมอบใบประกาศฉบับนี้ไว้เพื่อแสดงว่า</p>
-        <p class="crt-name">{{ $certificate['recipient_name'] }}</p>
-        <p class="crt-sub">ได้เรียนจบหลักสูตร</p>
-        <p class="crt-course">{{ $certificate['course_title'] }}</p>
-        @if($certificate['score'] !== null && $certificate['total'])
-            <p class="crt-sub">ผลสอบท้ายหลักสูตร {{ $certificate['score'] }}/{{ $certificate['total'] }} คะแนน</p>
-        @endif
-        <div class="crt-foot">
-            <div>ออกให้เมื่อ<b>{{ $issuedText }}</b></div>
-            <div>รหัสใบประกาศ<b class="crt-code">{{ $certificate['code'] }}</b></div>
-        </div>
-        @if($certificate['verify_url'])
-            <div class="crt-verify">ตรวจสอบความถูกต้องได้ที่ {{ $certificate['verify_url'] }}</div>
-        @endif
-    </main>
+    @include('classroom.partials.certificate-sheet', ['showScore' => true])
 
     <p class="crt-note crt-noprint">ตั้งค่าเครื่องพิมพ์เป็นกระดาษ A4 แนวนอน และเปิด "พิมพ์ภาพพื้นหลัง" เพื่อให้สีกรอบครบ · ส่งลิงก์ตรวจสอบให้ผู้อื่นยืนยันได้ว่าใบนี้ออกโดย Thai Prompt จริง</p>
 </div>
