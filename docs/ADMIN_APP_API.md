@@ -1662,3 +1662,30 @@ body `{"delay_seconds": 0–15}` → ส่งเสียงเตือนท�
 
 - `GET finance/withdrawals` รับ `wallet_type=personal|market|shop|rider` และ `due=1` (ถึงวันโอนแล้วยังไม่โอน) · แต่ละแถวมี `wallet_type`, `wallet_label`, `payout_date`, `payout_date_text`, `is_due`
 - `GET finance/wallets/system-stats` มี `by_type[]` = `type`, `label`, `count`, `balance`, `payout_days`, `next_payout_date` · แถวใน `GET finance/wallets` มี `type`, `type_label`
+
+## 13. รุ่นของแอป — เช็กอัปเดตและส่งไฟล์รุ่นใหม่ (2026-12-27)
+
+แอปเช็กรุ่นจากเว็บเรา ไม่ใช่ GitHub Releases (repo แอปเป็นส่วนตัว แอปจึงได้ 404 แล้วไม่เคยเสนออัปเดต)
+
+### `GET app/update` (admin token)
+
+```json
+{ "data": { "latest": {
+  "version": "0.5.1", "build": 9, "published_at": "2026-12-27T09:00:00+07:00",
+  "notes": ["..."],
+  "files": [ { "abi": "arm64-v8a", "name": "thaipromptadmin-0.5.1-9-arm64-v8a.apk", "size": 45600000, "sha256": "...", "url": "https://..." } ],
+  "page_url": "https://.../admin/mobile-pair#app-download"
+} } }
+```
+
+- `latest: null` = ยังไม่มีรุ่นบนเว็บ · แอปเทียบรุ่นเอง แล้วเลือกไฟล์ตาม ABI ของเครื่อง
+- ไฟล์อยู่ในโฟลเดอร์ชื่อสุ่ม บอกเฉพาะแอดมิน · ห้ามเอาลิงก์ไปใส่หน้าสาธารณะหรือ log
+- หน้าโหลดสำหรับเครื่องที่ยังไม่มีแอป: หลังบ้าน → แอปมือถือ → จับคู่แอปแอดมิน
+
+### `PUT app/releases/{build}/files/{abi}` · `POST app/releases/{build}/publish` (GitHub Actions เท่านั้น)
+
+- `Authorization: Bearer <OIDC token ของ GitHub Actions>` audience `thaiprompt-admin-app-release` — ไม่มีรหัสลับ ดู `config/services.php` → `admin_app_release`
+- รับเฉพาะ `release.yml` / `publish-website.yml` ของ repo แอป จาก `main` หรือ tag รุ่น · ไม่ผ่าน = **401** `IDENTITY_REJECTED`
+- PUT: body = ไฟล์ APK ดิบ (≤ 62 MB) + `X-Apk-Sha256` · ABI: `arm64-v8a` (ต้องมี) `armeabi-v7a` `x86_64`
+- publish: `{"version": "0.5.1", "files": {"arm64-v8a": "<sha256>"}, "notes": ["..."]}` → เปิดให้โหลดเมื่อไฟล์ครบทุกตัวในรายการ · ไฟล์ไม่ครบ/รุ่นต่ำกว่าที่มี = **422** `RELEASE_REJECTED`
+- เก็บรุ่นล่าสุดกับรุ่นก่อนหน้า ที่เหลือลบเอง

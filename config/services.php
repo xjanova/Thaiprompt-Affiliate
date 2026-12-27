@@ -387,4 +387,21 @@ return [
         'chat_id' => env('TELEGRAM_ALERT_CHAT_ID', ''),
     ],
 
+    /*
+    |--------------------------------------------------------------------------
+    | แอปไทยพร้อม แอดมิน — ใครส่งไฟล์รุ่นใหม่ขึ้นเว็บได้
+    |--------------------------------------------------------------------------
+    |
+    | ตรวจด้วยใบรับรอง OIDC ของ GitHub Actions (App\Services\AdminApp\Release\GithubActionsIdentity)
+    | ไม่มีรหัสลับ จึงไม่ต้องตั้ง .env · ย้าย repo ต้องแก้ทั้งชื่อและ repository_id
+    |
+    */
+
+    'admin_app_release' => [
+        'repository' => 'xjanova/thaipromptadminapp',
+        'repository_id' => '1226199914',
+        'audience' => 'thaiprompt-admin-app-release',
+        'workflows' => ['release.yml', 'publish-website.yml'],
+    ],
+
 ];

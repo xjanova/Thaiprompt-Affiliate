@@ -5,6 +5,7 @@ use App\Http\Controllers\Api\Admin\Ai\AiDashboardController;
 use App\Http\Controllers\Api\Admin\Ai\AiPlaygroundController;
 use App\Http\Controllers\Api\Admin\Ai\AiProvidersController;
 use App\Http\Controllers\Api\Admin\AnalyticsController;
+use App\Http\Controllers\Api\Admin\AppReleaseController;
 use App\Http\Controllers\Api\Admin\AuthController;
 use App\Http\Controllers\Api\Admin\ChatController;
 use App\Http\Controllers\Api\Admin\DashboardController;
@@ -29,6 +30,7 @@ use App\Http\Controllers\Api\Admin\PairingController;
 use App\Http\Controllers\Api\Admin\RanksController;
 use App\Http\Controllers\Api\Admin\UsersController;
 use App\Http\Controllers\Api\Admin\WorkAlertsController;
+use App\Services\AdminApp\Release\AdminAppReleaseStore;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -68,6 +70,14 @@ Route::prefix('auth')->name('api.admin.auth.')->group(function () {
 });
 
 // ────────────────────────────────────────────────────────────
+// 📲 รับแอปแอดมินรุ่นใหม่จาก GitHub Actions — ยืนยันตัวด้วยใบรับรอง OIDC ของ GitHub (ไม่ใช่ token แอดมิน)
+// ────────────────────────────────────────────────────────────
+Route::prefix('app/releases/{build}')->where(['build' => '[1-9][0-9]{0,5}'])->middleware('throttle:30,1,admin-app-release')->name('api.admin.app.releases.')->group(function () {
+    Route::put('/files/{abi}', [AppReleaseController::class, 'upload'])->whereIn('abi', AdminAppReleaseStore::ABIS)->name('upload');
+    Route::post('/publish', [AppReleaseController::class, 'publish'])->name('publish');
+});
+
+// ────────────────────────────────────────────────────────────
 // Authenticated endpoints (ต้อง admin token)
 // ────────────────────────────────────────────────────────────
 Route::middleware(['auth:sanctum', 'admin.api', 'admin.counts'])->group(function () {
@@ -82,6 +92,9 @@ Route::middleware(['auth:sanctum', 'admin.api', 'admin.counts'])->group(function
         Route::post('/pair/init', [PairingController::class, 'init'])->name('pair.init');
         Route::post('/pair/cancel', [PairingController::class, 'cancel'])->name('pair.cancel');
     });
+
+    // ── 📲 รุ่นล่าสุดของแอปแอดมิน (แอปเช็กอัปเดตเอง — แทน GitHub Releases ที่ repo เป็นส่วนตัว) ──
+    Route::get('app/update', [AppReleaseController::class, 'latest'])->name('api.admin.app.update');
 
     // ── หน้าแรกแอปแอดมิน: งานที่ต้องทำตอนนี้ + สุขภาพระบบ + รายได้วันนี้ (docs/ADMIN_APP_API.md) ──
     Route::get('ops/summary', [OpsSummaryController::class, 'index'])->name('api.admin.ops.summary');
