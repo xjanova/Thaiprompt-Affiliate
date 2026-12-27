@@ -344,6 +344,7 @@ describe('routeForNotification — แชท/โทรระหว่างอ�
   it('ข้อความใหม่ / โทรไม่ได้รับ → ห้องแชทของออเดอร์', () => {
     expect(routeForNotification({ type: 'order_chat_message', order_type: 'fresh-market', order_id: 15 })).toBe('/order-chat/fresh-market/15');
     expect(routeForNotification({ type: 'order_call_missed', order_type: 'shop', order_id: '9', call_id: 3 })).toBe('/order-chat/shop/9');
+    expect(routeForNotification({ type: 'order_chat_message', order_type: 'service', order_id: 21 })).toBe('/order-chat/service/21');
   });
 
   it('สายเข้า → ห้องแชทพร้อมจอรับสาย', () => {

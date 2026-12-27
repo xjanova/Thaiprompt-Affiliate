@@ -12,6 +12,7 @@ use App\Services\Fortune\SlipQrReader;
 use App\Services\Payment\CompanyBankAccount;
 use App\Services\PaymentGatewayService;
 use App\Services\Wallet\WalletSlipAutoApprover;
+use App\Support\Wallet\TopupSlips;
 use Carbon\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
@@ -164,10 +165,11 @@ class EveSlipCheck
             return $this->slip(true, (string) $row->trans_ref, $row->amount, data_get($row->raw, 'trans_timestamp'), true);
         }
         foreach ($bills as $bill) {
-            $check = (array) data_get($bill->metadata, 'slip_check', []);
-            if (isset($check['slip_amount']) && in_array($check['trans_ref'] ?? null, $refs, true)) {
-                return $this->slip(true, $check['trans_ref'], $check['slip_amount'], $check['trans_timestamp'] ?? null,
-                    $this->isOurs($check['receiver_account'] ?? null));
+            foreach (TopupSlips::all($bill->metadata) as ['check' => $check]) {
+                if (isset($check['slip_amount']) && in_array($check['trans_ref'] ?? null, $refs, true)) {
+                    return $this->slip(true, $check['trans_ref'], $check['slip_amount'], $check['trans_timestamp'] ?? null,
+                        $this->isOurs($check['receiver_account'] ?? null));
+                }
             }
         }
 
@@ -284,7 +286,7 @@ class EveSlipCheck
                 : null;
         }
 
-        return $bills->first(fn ($b) => data_get($b->metadata, 'slip_check.trans_ref') === $ref);
+        return $bills->first(fn ($b) => in_array($ref, array_map(TopupSlips::ref(...), TopupSlips::all($b->metadata)), true));
     }
 
     /** ยอดใกล้ที่สุดก่อน แล้วค่อยเวลาใกล้ที่สุด */

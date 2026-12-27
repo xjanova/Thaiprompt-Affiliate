@@ -1,0 +1,59 @@
+{
+  "id": "wallet.tax-certificates",
+  "group": "wallet",
+  "title": "หนังสือรับรอง 50 ทวิ",
+  "summary": "กรอกข้อมูลผู้รับเงิน เปิดและพิมพ์หนังสือรับรองภาษีหัก ณ ที่จ่าย",
+  "pages": {
+    "web": [
+      "user.wallet.tax-certificates.index"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "หนังสือรับรอง 50 ทวิ",
+      "body": "หลักฐานว่าถูกหักภาษีตอนถอนเงินไปเท่าไร ใช้ตอนยื่นภาษีประจำปีค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "profile",
+      "title": "ข้อมูลผู้รับเงิน",
+      "body": "กรอกเลขผู้เสียภาษี 13 หลักและที่อยู่ แล้วกด บันทึกข้อมูล ทำครั้งเดียวใช้ได้ทุกใบ",
+      "target": {
+        "web": "wallet.tax-certificates.profile"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "stats",
+      "title": "ยอดรวมของปี",
+      "body": "เงินได้ที่ถูกหักภาษี ภาษีที่หักและนำส่ง และจำนวนใบที่ออกแล้ว",
+      "target": {
+        "web": "wallet.tax-certificates.stats"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "list",
+      "title": "รายการหนังสือรับรอง",
+      "body": "ใบที่ขึ้นว่า ออกแล้ว กด เปิดเอกสาร เพื่อพิมพ์หรือบันทึกเป็น PDF\nใบที่ขึ้นว่า รอข้อมูล จะออกให้เองเมื่อข้อมูลครบ\nกด ใบสรุปทั้งปี เพื่อดูยอดรวม",
+      "target": {
+        "web": "wallet.tax-certificates.list"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    }
+  ]
+}

@@ -375,6 +375,7 @@ class ClassroomRewardService
         $rows = $query->get();
         $names = User::query()->whereIn('id', $rows->pluck('user_id'))->pluck('name', 'id');
 
+        CourseHonours::prime($rows->pluck('user_id'));
         $rank = 0;
 
         return $rows->map(function ($row) use (&$rank, $names, $viewer) {
@@ -386,6 +387,7 @@ class ClassroomRewardService
                 'name' => self::shortName((string) ($names[$row->user_id] ?? 'สมาชิก')),
                 'xp' => (int) $row->total_xp,
                 'is_me' => $viewer !== null && (int) $viewer->id === (int) $row->user_id,
+                'honours' => CourseHonours::for((int) $row->user_id),
             ];
         })->values()->all();
     }

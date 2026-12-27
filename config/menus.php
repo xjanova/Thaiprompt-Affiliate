@@ -262,6 +262,7 @@ return [
                 ['label' => 'แบ่ง GP · CEO · คีย์แมน', 'route' => 'admin.pricing.gp-split', 'icon' => 'fas fa-sitemap', 'description' => 'ตั้งสัดส่วนแบ่ง GP ค่าเที่ยว และค่าหิ้วของแพลตฟอร์ม · CEO · คีย์แมน · ผังผู้บริหาร · ประวัติส่วนแบ่ง · กระเป๋ากลาง'],
                 ['label' => 'ประวัติแบ่ง GP', 'route' => 'admin.pricing.gp-split.payouts', 'icon' => 'fas fa-list-check'],
                 ['label' => 'คำขอใบกำกับภาษี', 'route' => 'admin.tax-invoices.index', 'icon' => 'fas fa-file-invoice', 'description' => 'ร้านที่จด VAT ขอเอกสาร VAT ที่แพลตฟอร์มชำระแทนแล้ว · ตรวจ/ออกเลขที่เอกสาร'],
+                ['label' => 'หนังสือรับรอง 50 ทวิ', 'route' => 'admin.withholding-certificates.index', 'icon' => 'fas fa-file-signature', 'description' => 'ภาษีหัก ณ ที่จ่ายตอนถอนเงิน · ข้อมูลบริษัท · ไฟล์ ภ.ง.ด.3 / ภ.ง.ด.53'],
             ],
         ],
 
@@ -1078,6 +1079,7 @@ return [
             'submenu' => [
                 ['label' => 'กระเป๋าของฉัน', 'route' => 'seller.wallet.index'],
                 ['label' => 'ถอนเงิน', 'route' => 'seller.wallet.withdraw'],
+                ['label' => 'หนังสือรับรอง 50 ทวิ', 'route' => 'user.wallet.tax-certificates.index'],
             ],
         ],
 
@@ -1186,12 +1188,12 @@ return [
             ],
         ],
 
-        // 📘 (2026-09-25) คู่มือผู้ขาย (V4) — เดิมไม่มีทางเข้าจากเมนู
+        // 🎓 (2026-12-26) ห้องเรียนแทนคู่มือผู้ขาย (เจ้าของสั่งปิดคู่มือ)
         [
-            'id' => 'user-guide',
-            'label' => 'คู่มือผู้ขาย',
-            'icon' => '📘',
-            'route' => 'seller.user-guide.index',
+            'id' => 'classroom',
+            'label' => 'ห้องเรียน',
+            'icon' => '🎓',
+            'route' => 'user.classroom.index',
             'order' => 9,
             'permissions' => [],
         ],
@@ -1296,6 +1298,7 @@ return [
                 ['label' => 'ถอนเงิน', 'route' => 'user.wallet.withdraw'],
                 ['label' => 'โอนเงิน', 'route' => 'user.wallet.transfer'],
                 ['label' => 'ประวัติธุรกรรม', 'route' => 'user.wallet.transactions'],
+                ['label' => 'หนังสือรับรอง 50 ทวิ', 'route' => 'user.wallet.tax-certificates.index'],
                 ['label' => '⚠️ หนี้ค้างชำระ', 'route' => 'user.wallet.debts'],
             ],
         ],

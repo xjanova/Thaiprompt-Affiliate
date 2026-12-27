@@ -12,6 +12,7 @@ use App\Http\Controllers\EveAssistantController;
  *
  *   1. describe()  คิดปุ่มก่อนเรียกโมเดล แล้วส่งชื่อปุ่มจริงไปใน prompt
  *   2. reconcile() โมเดลยังเรียกปุ่มที่ไม่มี → แก้ประโยคก่อนถึงลูกค้า
+ *   3. signInFirst() ทุกหน้าที่ถามถึงต้องล็อกอิน แต่คำตอบไม่ได้บอก → เติมให้
  */
 class EveReplyButtons
 {
@@ -30,19 +31,36 @@ class EveReplyButtons
      * ปุ่มที่จะขึ้นใต้คำตอบนี้ ส่งให้โมเดลก่อนตอบ
      *
      * @param  array<int,array<string,mixed>>  $actions  ปุ่มของเรื่องที่ถาม (ไม่รวมปุ่มลัดพื้นฐาน)
-     * @param  array<int,array<string,mixed>>  $menus  หน้าที่ตรงคำถาม (EvePageContext::match)
      */
-    public function describe(array $actions, array $menus = []): string
+    public function describe(array $actions): string
     {
         $labels = array_map(fn (array $a) => '"'.$this->plain((string) $a['label']).'"', $actions);
         if ($labels === []) {
             return '[ใต้คำตอบนี้ไม่มีปุ่มของเรื่องนี้ ห้ามบอกให้กดปุ่มใต้ข้อความ]';
         }
 
-        $locked = array_filter($menus, fn (array $m) => $m['login'] && $m['closed'] === null) !== [];
+        return '[ปุ่มใต้คำตอบนี้มีแค่ '.implode(', ', $labels).'] ชวนกดได้เฉพาะชื่อเหล่านี้ ปุ่มอื่นต้องบอกว่าอยู่หน้าไหน.';
+    }
 
-        return '[ปุ่มใต้คำตอบนี้มีแค่ '.implode(', ', $labels).'] ชวนกดได้เฉพาะชื่อเหล่านี้ ปุ่มอื่นต้องบอกว่าอยู่หน้าไหน.'
-            .($locked ? ' หน้าที่ต้องเข้าสู่ระบบยังไม่มีปุ่ม ให้บอกว่ากด "เข้าสู่ระบบ" ก่อน แล้วถามอีกครั้งจะมีปุ่มพาไปต่อ.' : '');
+    /**
+     * ผู้เยี่ยมชมถามถึงหน้าสมาชิก แต่คำตอบไม่ได้บอกให้เข้าสู่ระบบก่อน → เติมประโยคเดียวพร้อมทางไปต่อ
+     *
+     * สั่งใน prompt อย่างเดียวไม่พอ: ลองบนเว็บจริง 2026-12-27 โมเดลไม่พูดถึงการเข้าสู่ระบบเลยทั้ง 3 คำถาม
+     * มีหน้าที่เปิดได้เลยอยู่ด้วย (เช่นหน้าแนะนำการเปิดร้าน) = ไม่ต้องเติม เริ่มจากหน้านั้นได้
+     *
+     * @param  array<int,array<string,mixed>>  $actions  ปุ่มที่ส่งไปแสดงจริง
+     * @param  array<int,array<string,mixed>>  $menus  หน้าที่ตรงคำถาม
+     */
+    public function signInFirst(string $reply, array $actions, array $menus, EveActor $actor): string
+    {
+        $locked = array_filter($menus, fn (array $m) => $m['login'] && $m['closed'] === null);
+        $open = array_filter($menus, fn (array $m) => $m['url'] !== null);
+        $loginShown = in_array('เข้าสู่ระบบ', array_map(fn (array $a) => $this->plain((string) $a['label']), $actions), true);
+        if (! $actor->isGuest() || $locked === [] || $open !== [] || ! $loginShown || preg_match('/เข้าสู่ระบบ|ล็อกอิน|ล็อคอิน|login/iu', $reply) === 1) {
+            return $reply;
+        }
+
+        return $reply."\n\n".'ขั้นตอนนี้ต้องเข้าสู่ระบบก่อนค่ะ กดปุ่ม "เข้าสู่ระบบ" ด้านล่าง แล้วถามอีกครั้ง Eve จะพาไปต่อ';
     }
 
     /**

@@ -15,7 +15,6 @@
 
     $payAmount = (float) $transaction->amount;
     $creditAmount = (float) data_get($transaction->metadata, 'original_amount', $payAmount);
-    [$pInt, $pDec] = explode('.', number_format($payAmount, 2));
     $explain = config('smschecker.customer_explanation', []);
     $ref = $refNo ?? $transaction->transaction_id;
 @endphp
@@ -38,11 +37,11 @@
             <div class="nvm-eyebrow nvm-latin">PromptPay</div>
             <h1 id="nvm-pp-h">สแกนจ่ายพร้อมเพย์</h1>
             <p class="nvm-ph__lead">เปิดแอปธนาคาร สแกน QR แล้วโอนตามยอดนี้ทุกสตางค์</p>
-            <div class="nvm-bal">
+            <div class="nvm-bal nvm-bal--pay">
                 <small>ยอดที่ต้องโอน</small>
-                <b class="nvm-foil nvm-num">฿{{ $pInt }}<span>.{{ $pDec }}</span></b>
+                <b class="nvm-foil nvm-num">฿{{ number_format($payAmount, 2) }}</b>
                 @if(abs($creditAmount - $payAmount) >= 0.005)
-                    <em>เข้ากระเป๋า ฿{{ number_format($creditAmount, 2) }}</em>
+                    <p>เข้ากระเป๋า ฿{{ number_format($creditAmount, 2) }} · เศษสตางค์ใช้บอกว่าเป็นยอดของคุณ ไม่เข้ากระเป๋า</p>
                 @endif
             </div>
         </div>
@@ -100,7 +99,7 @@
             <ol class="nvm-steps">
                 <li>เปิดแอปธนาคาร เลือก "สแกน QR"</li>
                 <li>สแกน QR ด้านซ้าย (หรือบันทึกภาพหน้าจอแล้วเลือกรูปในแอป)</li>
-                <li>ตรวจยอดให้ตรง <b class="nvm-num">฿{{ number_format($payAmount, 2) }}</b> แล้วยืนยัน</li>
+                <li><div class="min-w-0 flex-1">ตรวจยอดให้ตรง <b class="nvm-num">฿{{ number_format($payAmount, 2) }}</b> แล้วยืนยัน</div></li>
                 <li>อยู่หน้านี้ต่อได้ ระบบเช็คให้ทุก 5 วินาที เงินเข้าแล้วจะพาไปกระเป๋าเงินเอง</li>
             </ol>
             <p class="nvm-note"><svg class="nvm-ico"><use href="#nvm-i-info"/></svg><span>โอนแล้วยอดยังไม่เข้าภายใน 10 นาที แจ้งฝ่ายสนับสนุนพร้อมเลขอ้างอิง <b class="nvm-num">{{ $ref }}</b></span></p>

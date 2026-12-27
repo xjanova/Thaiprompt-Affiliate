@@ -2,6 +2,7 @@
 
 @section('title', 'สลิปเติมเงินรอตรวจ')
 
+@use('App\Support\Wallet\TopupSlips')
 @php
     // ป้ายผลตรวจ SlipOK ล่าสุดของแต่ละบิล [ข้อความ, โทนสี, ไอคอน]
     $decisionLabel = [
@@ -61,11 +62,12 @@
                                 @php
                                     $check = (array) data_get($txn->metadata, 'slip_check', []);
                                     [$dLabel, $dTone, $dIcon] = $decisionLabel[$check['decision'] ?? ''] ?? ['ยังไม่ได้ตรวจ', 'neutral', 'fa-circle'];
+                                    $slipCount = count(TopupSlips::all($txn->metadata));
                                 @endphp
                                 <tr data-row="{{ $txn->id }}">
                                     <td data-label="รหัส / ลูกค้า"><span><button type="button" class="tr-rowlink break-all" data-open="{{ $txn->id }}">{{ $txn->transaction_id }}</button><span class="sub">{{ $txn->user->name ?? 'ผู้ใช้ #'.$txn->user_id }}</span></span></td>
                                     <td data-label="ยอดที่แจ้ง" class="num"><b>฿{{ number_format((float) data_get($txn->metadata, 'original_amount', $txn->amount), 2) }}</b></td>
-                                    <td data-label="ผลตรวจ"><x-royal.status :tone="$dTone" :icon="$dIcon" :label="$dLabel" /></td>
+                                    <td data-label="ผลตรวจ"><span><x-royal.status :tone="$dTone" :icon="$dIcon" :label="$dLabel" />@if($slipCount > 1)<span class="sub font-bold">แนบสลิป {{ $slipCount }} ใบ</span>@endif</span></td>
                                     <td data-label="ส่งเมื่อ" class="whitespace-nowrap"><span>{{ $txn->created_at->format('d/m/Y') }}<span class="sub">{{ $txn->created_at->format('H:i') }} น.</span></span></td>
                                 </tr>
                             @endforeach
@@ -78,12 +80,15 @@
             <x-slot:panel>
                 @foreach($pending as $txn)
                     @php
+                        $slips = TopupSlips::all($txn->metadata);
+                        $slipCount = count($slips);
                         $check = (array) data_get($txn->metadata, 'slip_check', []);
                         $requested = (float) data_get($txn->metadata, 'original_amount', $txn->amount);
+                        $creditCap = TopupSlips::creditCap($txn->metadata, $requested);
                         [$dLabel, $dTone, $dIcon] = $decisionLabel[$check['decision'] ?? ''] ?? ['ยังไม่ได้ตรวจ', 'neutral', 'fa-circle'];
-                        $slipUrl = route('admin.wallet-topup-slips.slip', $txn->id);
                     @endphp
-                    <div data-detail="{{ $txn->id }}" hidden x-data="{ mode: '', credit: '' }">
+                    {{-- open(): x-show แสดงช่องกรอกช้ากว่า $nextTick — ต้องรอให้ขึ้นก่อนจึงเลื่อนไปหาและโฟกัสได้ --}}
+                    <div data-detail="{{ $txn->id }}" hidden x-data="{ mode: '', credit: '', open(mode, el) { this.mode = mode; setTimeout(() => { el.scrollIntoView({ block: 'center' }); el.focus({ preventScroll: true }); }, 50); } }">
                         <div class="tr-desk-b space-y-4">
                             <div class="flex items-center justify-between gap-3">
                                 <b class="tr-code">{{ $txn->transaction_id }}</b>
@@ -102,55 +107,86 @@
                                   data-confirm-amount="฿{{ number_format($requested, 2) }}"
                                   :data-confirm-amount="'฿' + Number(credit || {{ round($requested, 2) }}).toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })">
                                 @csrf
+                                <input type="hidden" name="slips_seen" value="{{ $slipCount }}">
                                 <label class="tr-label" for="credit-{{ $txn->id }}">ยอดที่จะเติม (ว่าง = ยอดที่แจ้ง ฿{{ number_format($requested, 2) }})</label>
                                 <div class="tr-affix"><span>฿</span><input id="credit-{{ $txn->id }}" type="number" name="credit_amount" step="0.01" min="1" inputmode="decimal" x-model="credit" x-ref="credit"
                                        placeholder="{{ number_format($requested, 2, '.', '') }}" class="tr-input tr-num"></div>
+                                @if($slipCount > 1)
+                                    <p class="tr-hint m-0">บิลนี้มีสลิป {{ $slipCount }} ใบ ตรวจเงินเข้าบัญชีทุกใบก่อน แล้วใส่ยอดรวมที่เข้าจริง · เติมได้ไม่เกิน ฿{{ number_format($creditCap, 2) }}</p>
+                                @endif
                             </form>
 
                             <form id="reject-{{ $txn->id }}" method="POST" action="{{ route('admin.wallet-topup-slips.reject', $txn->id) }}" x-show="mode === 'reject'" x-cloak
                                   class="space-y-2 rounded-xl border border-tr-danger p-3" data-once>
                                 @csrf
+                                <input type="hidden" name="slips_seen" value="{{ $slipCount }}">
                                 <label class="tr-label" for="reason-{{ $txn->id }}">เหตุผล (ลูกค้าเห็นข้อความนี้)</label>
                                 <textarea id="reason-{{ $txn->id }}" name="reason" rows="3" required minlength="3" maxlength="500" x-ref="reason" placeholder="เช่น ไม่พบยอดเข้าบัญชีบริษัท" class="tr-textarea"></textarea>
                             </form>
 
-                            {{-- รูปสลิป --}}
-                            <div>
-                                <button type="button" class="block w-full min-h-[120px] rounded-lg overflow-hidden border border-tr-border bg-tr-sunken cursor-zoom-in" @click="$dispatch('desk-zoom', @js($slipUrl))" aria-label="ขยายรูปสลิป">
-                                    <img src="{{ $slipUrl }}" alt="สลิปของ {{ $txn->transaction_id }}" loading="lazy" class="w-full object-contain" style="max-height:460px;">
-                                </button>
-                                <a href="{{ $slipUrl }}" target="_blank" rel="noopener" class="tr-link"><i class="fas fa-up-right-from-square" aria-hidden="true"></i> เปิดรูปเต็ม</a>
-                            </div>
-
-                            <x-royal.alert>
-                                <strong>ผลตรวจ SlipOK:</strong> {{ $check['reason'] ?? 'ยังไม่มีผลตรวจ (ระบบอาจยังตรวจไม่เสร็จ หรือหยุดกลางทาง — กด "ตรวจซ้ำ")' }}
-                                @if(! empty($check['checked_at']))<span class="block tr-hint">ตรวจเมื่อ {{ \Illuminate\Support\Carbon::parse($check['checked_at'])->format('d/m/Y H:i') }}</span>@endif
-                            </x-royal.alert>
+                            @if($slipCount > 1)
+                                <x-royal.alert tone="warning" title="ลูกค้าแนบสลิป {{ $slipCount }} ใบ">
+                                    อาจเป็นการโอนคนละครั้ง หรือรูปของการโอนครั้งเดียวกัน ดูยอด เวลา และเลขอ้างอิงให้ครบทุกใบก่อนกำหนดยอดที่เติม
+                                </x-royal.alert>
+                            @endif
 
                             <dl class="tr-dl">
                                 <div><dt>ลูกค้า</dt><dd><a href="{{ route('admin.wallet.member', $txn->user_id) }}" class="tr-link">{{ $txn->user->name ?? 'ผู้ใช้ #'.$txn->user_id }}</a><span class="block tr-hint">{{ $txn->user->email ?? '' }}</span></dd></div>
-                                @isset($check['slip_amount'])
-                                    <div><dt>ยอดในสลิป</dt><dd class="tr-num font-bold {{ abs((float) $check['slip_amount'] - $requested) >= 0.01 ? 'text-tr-danger' : '' }}">฿{{ number_format((float) $check['slip_amount'], 2) }}</dd></div>
-                                @endisset
-                                @if(! empty($check['sender_name']))<div><dt>ผู้โอน</dt><dd>{{ $check['sender_name'] }}</dd></div>@endif
-                                @if(! empty($check['receiver_account']))<div><dt>บัญชีปลายทาง</dt><dd class="tr-num">{{ $check['receiver_account'] }} {{ $check['receiver_name'] ?? '' }}</dd></div>@endif
-                                @if(! empty($check['trans_ref']))<div><dt>เลขอ้างอิง</dt><dd class="tr-code break-all">{{ $check['trans_ref'] }}</dd></div>@endif
-                                @if(! empty($check['trans_timestamp']))<div><dt>เวลาในสลิป</dt><dd>{{ \Illuminate\Support\Carbon::parse($check['trans_timestamp'])->setTimezone('Asia/Bangkok')->format('d/m/Y H:i') }}</dd></div>@endif
                                 <div><dt>ส่งเมื่อ</dt><dd>{{ $txn->created_at->format('d/m/Y H:i') }} <span class="text-tr-muted">({{ $txn->created_at->diffForHumans() }})</span></dd></div>
                                 @if(! empty(data_get($txn->metadata, 'note')))<div><dt>หมายเหตุลูกค้า</dt><dd>{{ data_get($txn->metadata, 'note') }}</dd></div>@endif
                             </dl>
 
-                            <form method="POST" action="{{ route('admin.wallet-topup-slips.recheck', $txn->id) }}" x-data="{ busy: false }" @submit="busy = true" @pageshow.window="busy = false" data-once>
-                                @csrf
-                                <button type="submit" :disabled="busy" class="tr-btn tr-btn-block">
-                                    <i class="fas fa-rotate" aria-hidden="true"></i>
-                                    <span x-text="busy ? 'กำลังตรวจกับ SlipOK…' : 'ตรวจซ้ำด้วย SlipOK'">ตรวจซ้ำด้วย SlipOK</span>
-                                </button>
-                            </form>
+                            {{-- สลิปทุกใบ ใหม่สุดก่อน — แต่ละใบมีรูป ผลตรวจ และปุ่มตรวจซ้ำของตัวเอง --}}
+                            @foreach(array_reverse($slips) as $slip)
+                                @php
+                                    $slipUrl = route('admin.wallet-topup-slips.slip', [$txn->id, $slip['no']]);
+                                    $slipCheck = $slip['check'];
+                                    $slipAmount = TopupSlips::amount($slip);
+                                @endphp
+                                <section class="space-y-3 {{ $slipCount > 1 ? 'rounded-xl border border-tr-border p-3' : '' }}" aria-label="สลิปใบที่ {{ $slip['no'] }}">
+                                    @if($slipCount > 1)
+                                        <div class="flex items-center justify-between gap-3">
+                                            <b>สลิปใบที่ {{ $slip['no'] }} จาก {{ $slipCount }}</b>
+                                            @if($slip['latest'])<x-royal.status tone="info" icon="fa-clock" label="ล่าสุด" />@endif
+                                        </div>
+                                    @endif
+                                    <div>
+                                        <button type="button" class="block w-full min-h-[120px] rounded-lg overflow-hidden border border-tr-border bg-tr-sunken cursor-zoom-in" @click="$dispatch('desk-zoom', @js($slipUrl))" aria-label="ขยายรูปสลิปใบที่ {{ $slip['no'] }}">
+                                            <img src="{{ $slipUrl }}" alt="สลิปใบที่ {{ $slip['no'] }} ของ {{ $txn->transaction_id }}" loading="lazy" class="w-full object-contain" style="max-height:460px;">
+                                        </button>
+                                        <a href="{{ $slipUrl }}" target="_blank" rel="noopener" class="tr-link"><i class="fas fa-up-right-from-square" aria-hidden="true"></i> เปิดรูปเต็ม</a>
+                                    </div>
+
+                                    <x-royal.alert>
+                                        <strong>ผลตรวจ SlipOK:</strong> {{ $slipCheck['reason'] ?? 'ยังไม่มีผลตรวจ (ระบบอาจยังตรวจไม่เสร็จ หรือหยุดกลางทาง — กด "ตรวจซ้ำ")' }}
+                                        @if(! empty($slipCheck['checked_at']))<span class="block tr-hint">ตรวจเมื่อ {{ \Illuminate\Support\Carbon::parse($slipCheck['checked_at'])->format('d/m/Y H:i') }}</span>@endif
+                                    </x-royal.alert>
+
+                                    <dl class="tr-dl">
+                                        @if($slipAmount !== null)
+                                            <div><dt>ยอดในสลิป</dt><dd class="tr-num font-bold {{ abs($slipAmount - $requested) >= 0.01 ? 'text-tr-danger' : '' }}">฿{{ number_format($slipAmount, 2) }}</dd></div>
+                                        @endif
+                                        @if(! empty($slipCheck['sender_name']))<div><dt>ผู้โอน</dt><dd>{{ $slipCheck['sender_name'] }}</dd></div>@endif
+                                        @if(! empty($slipCheck['receiver_account']))<div><dt>บัญชีปลายทาง</dt><dd class="tr-num">{{ $slipCheck['receiver_account'] }} {{ $slipCheck['receiver_name'] ?? '' }}</dd></div>@endif
+                                        @if(TopupSlips::ref($slip) !== '')<div><dt>เลขอ้างอิง</dt><dd class="tr-code break-all">{{ TopupSlips::ref($slip) }}</dd></div>@endif
+                                        @if(! empty($slipCheck['trans_timestamp']))<div><dt>เวลาในสลิป</dt><dd>{{ \Illuminate\Support\Carbon::parse($slipCheck['trans_timestamp'])->setTimezone('Asia/Bangkok')->format('d/m/Y H:i') }}</dd></div>@endif
+                                        @if($slip['attached_at'])<div><dt>แนบเมื่อ</dt><dd>{{ \Illuminate\Support\Carbon::parse($slip['attached_at'])->setTimezone('Asia/Bangkok')->format('d/m/Y H:i') }}</dd></div>@endif
+                                    </dl>
+
+                                    <form method="POST" action="{{ route('admin.wallet-topup-slips.recheck', $txn->id) }}" x-data="{ busy: false }" @submit="busy = true" @pageshow.window="busy = false" data-once>
+                                        @csrf
+                                        <input type="hidden" name="slip" value="{{ $slip['no'] }}">
+                                        <button type="submit" :disabled="busy" class="tr-btn tr-btn-block">
+                                            <i class="fas fa-rotate" aria-hidden="true"></i>
+                                            <span x-text="busy ? 'กำลังตรวจกับ SlipOK…' : 'ตรวจซ้ำด้วย SlipOK'">ตรวจซ้ำด้วย SlipOK</span>
+                                        </button>
+                                    </form>
+                                </section>
+                            @endforeach
                         </div>
                         <div class="tr-desk-f" x-show="mode === ''">
-                            <button type="button" class="tr-btn tr-btn-danger-outline" @click="mode = 'reject'; $nextTick(() => { $refs.reason.focus(); $refs.reason.scrollIntoView({ block: 'center' }); })"><i class="fas fa-ban" aria-hidden="true"></i> ปฏิเสธ</button>
-                            <button type="button" class="tr-btn tr-btn-success" @click="mode = 'approve'; $nextTick(() => { $refs.credit.focus(); $refs.credit.scrollIntoView({ block: 'center' }); })"><i class="fas fa-check" aria-hidden="true"></i> อนุมัติ (เติมเงิน)</button>
+                            <button type="button" class="tr-btn tr-btn-danger-outline" @click="open('reject', $refs.reason)"><i class="fas fa-ban" aria-hidden="true"></i> ปฏิเสธ</button>
+                            <button type="button" class="tr-btn tr-btn-success" @click="open('approve', $refs.credit)"><i class="fas fa-check" aria-hidden="true"></i> อนุมัติ (เติมเงิน)</button>
                         </div>
                         <div class="tr-desk-f" x-show="mode === 'approve'" x-cloak>
                             <button type="button" class="tr-btn" @click="mode = ''">ยกเลิก</button>
@@ -176,7 +212,7 @@
                 @if($overpaid->isEmpty())
                     <x-royal.empty icon="fa-circle-check" title="ไม่มียอดโอนเกินรอจัดการ" />
                 @else
-                    <p class="text-tr-muted px-4 md:px-[22px] my-3">ระบบเติมตามยอดที่ลูกค้าแจ้งแล้ว ส่วนเกินให้ติดต่อลูกค้าเพื่อเติมเพิ่ม (หน้าจัดการกระเป๋า) หรือคืนเงิน แล้วกดบันทึก</p>
+                    <p class="text-tr-muted px-4 md:px-[22px] my-3">เติมเงินตามบิลไปแล้ว แต่ยังมียอดเกินหรือสลิปใบอื่นในบิลเดียวกัน ตรวจเงินเข้าบัญชีก่อน แล้วเติมเพิ่ม (หน้าจัดการกระเป๋า) หรือคืนเงิน จากนั้นกดบันทึก</p>
                     <div class="tr-table-wrap">
                         <table class="tr-table">
                             <thead>
@@ -184,11 +220,20 @@
                             </thead>
                             <tbody>
                                 @foreach($overpaid as $txn)
+                                    @php
+                                        $otherSlips = (int) data_get($txn->metadata, 'overpay.other_slips', 0);
+                                        $overAmount = (float) data_get($txn->metadata, 'overpay.amount', 0);
+                                        $slips = TopupSlips::all($txn->metadata);
+                                    @endphp
                                     <tr>
                                         <td data-label="รหัส / ลูกค้า"><span><span class="tr-code">{{ $txn->transaction_id }}</span><span class="sub">{{ $txn->user->name ?? 'ผู้ใช้ #'.$txn->user_id }}</span></span></td>
                                         <td data-label="เติมแล้ว" class="num">฿{{ number_format((float) data_get($txn->metadata, 'original_amount', $txn->amount), 2) }}</td>
-                                        <td data-label="ยอดในสลิป" class="num">฿{{ number_format((float) data_get($txn->metadata, 'slip_check.slip_amount', 0), 2) }}</td>
-                                        <td data-label="ส่วนเกิน" class="num"><b class="text-tr-gold-ink">฿{{ number_format((float) data_get($txn->metadata, 'overpay.amount', 0), 2) }}</b></td>
+                                        <td data-label="ยอดในสลิป" class="num"><span>
+                                            @foreach($slips as $slip)
+                                                <a class="tr-link whitespace-nowrap" href="{{ route('admin.wallet-topup-slips.slip', [$txn->id, $slip['no']]) }}" target="_blank" rel="noopener">@if(count($slips) > 1)ใบที่ {{ $slip['no'] }} · @endif{{ TopupSlips::amount($slip) === null ? 'อ่านยอดไม่ได้' : '฿'.number_format(TopupSlips::amount($slip), 2) }}</a>@if(! $loop->last)<br>@endif
+                                            @endforeach
+                                        </span></td>
+                                        <td data-label="ส่วนเกิน" class="num"><span><b class="text-tr-gold-ink">{{ $overAmount > 0 ? '฿'.number_format($overAmount, 2) : 'ดูยอดในสลิป' }}</b>@if($otherSlips > 0)<span class="sub">สลิปอีก {{ $otherSlips }} ใบยังไม่ได้จัดการ</span>@endif</span></td>
                                         <td class="act">
                                             <form method="POST" action="{{ route('admin.wallet-topup-slips.resolve-overpay', $txn->id) }}" class="flex flex-col sm:flex-row sm:justify-end gap-2"
                                                   data-confirm="บันทึกว่าจัดการส่วนเกินเรียบร้อยแล้ว?">

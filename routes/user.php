@@ -12,7 +12,6 @@ use App\Http\Controllers\User\RankController;
 use App\Http\Controllers\User\SettingsController;
 use App\Http\Controllers\User\TicketController;
 use App\Http\Controllers\User\TwoFactorController;
-use App\Http\Controllers\User\UserGuideController;
 use App\Http\Controllers\User\WalletController;
 use Illuminate\Support\Facades\Route;
 
@@ -73,8 +72,8 @@ Route::put('/settings', [SettingsController::class, 'update'])->name('settings.u
 Route::delete('/settings/sessions/{sessionId}', [SettingsController::class, 'deleteSession'])->name('settings.sessions.delete');
 Route::delete('/settings/sessions', [SettingsController::class, 'deleteOtherSessions'])->name('settings.sessions.delete-others');
 
-// User Guide (คู่มือการใช้งาน)
-Route::get('/user-guide', [UserGuideController::class, 'index'])->name('user-guide.index');
+// คู่มือสมาชิกแบบเก่าถูกลบแล้ว — ลิงก์เก่าพาไปห้องเรียน
+Route::redirect('/user-guide', '/user/classroom')->name('user-guide.index');
 
 // MLM Prospects (ผู้มุ่งหวัง)
 Route::prefix('prospects')->name('prospects.')->group(function () {
@@ -193,6 +192,14 @@ Route::prefix('wallet')->name('wallet.')->middleware('require.line.uid:soft')->g
         ->name('withdraw.submit');
     Route::get('/withdrawals', [WalletController::class, 'withdrawals'])->name('withdrawals');
     Route::delete('/withdrawal/{id}/cancel', [WalletController::class, 'cancelWithdrawal'])->name('withdrawal.cancel');
+
+    // 🧾 (2026-12-27) หนังสือรับรอง 50 ทวิ ของผู้รับเงิน
+    Route::prefix('tax-certificates')->name('tax-certificates.')->controller(\App\Http\Controllers\User\TaxCertificateController::class)->group(function () {
+        Route::get('/', 'index')->name('index');
+        Route::post('/profile', 'saveProfile')->middleware('throttle:10,1,user-tax-profile')->name('profile');
+        Route::get('/year/{year}', 'year')->where('year', '20[0-9]{2}')->name('year');
+        Route::get('/{certificate}', 'show')->whereNumber('certificate')->name('show');
+    });
 
     // Transfer Routes
     Route::get('/transfer', [WalletController::class, 'transfer'])->name('transfer');

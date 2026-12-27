@@ -91,19 +91,19 @@ export default function MyServiceBookingsScreen() {
         accessibilityLabel={`การจอง ${item.booking_number}`}
       >
         <View style={styles.row}>
-          <CategoryBadge name={item.service?.category?.name || item.service?.name || ''} icon={item.service?.category?.icon} size={44} />
+          <CategoryBadge name={item.category?.name || item.service?.category?.name || item.service?.name || ''} size={44} />
           <View style={styles.flex}>
             <Text numberOfLines={1} style={[typography.bodyStrong, { color: colors.textStrong }]}>
-              {item.service?.name || 'บริการ'}
+              {item.job?.headline || item.service?.name || 'บริการ'}
             </Text>
             <Text style={[typography.caption, { color: colors.textMuted }]}>
-              {formatThaiDateTimeShort(item.scheduled_at)} · {item.booking_number}
+              {item.job ? `${item.job.name} · ${item.job.when_text}` : `${formatThaiDateTimeShort(item.scheduled_at)} · ${item.booking_number}`}
             </Text>
           </View>
           <PriceText amount={toNum(item.total_amount)} size="sm" tone="gold" bold />
         </View>
         <View style={[styles.row, styles.gapTop]}>
-          <BookingStatusPill status={item.status} />
+          <BookingStatusPill status={item.status} word={item.job?.provider_word} />
           <View style={styles.flex} />
           {!!providerName && (
             <View style={styles.provider}>
@@ -153,7 +153,7 @@ export default function MyServiceBookingsScreen() {
             <EmptyState
               icon="calendar"
               title={tab === 'active' ? 'ยังไม่มีการจองที่กำลังดำเนินการ' : 'ยังไม่มีประวัติการจอง'}
-              message="เรียกช่างมืออาชีพถึงบ้านได้ง่ายๆ"
+              message="เลือกอาชีพ บอกอาการหรือสิ่งที่ต้องการ แล้วรอคนรับงาน"
               actionLabel="เรียกช่าง/บริการ"
               onAction={() => router.push('/services' as never)}
             />

@@ -45,6 +45,8 @@
     </section>
 @endif
 
+@include('user.wallet.partials.open-topups')
+
 <div class="nvm-split">
     <div class="nvm-stack">
         <section class="nvm-card nvm-box" aria-labelledby="nvm-tua-h">
@@ -92,9 +94,9 @@
             <div class="nvm-sec-h"><div><small class="nvm-latin">How it works</small><h2 id="nvm-tus-h">ขั้นตอนเติมเงิน</h2></div></div>
             <ol class="nvm-steps">
                 <li>เลือกยอดแล้วกด "ต่อไป"</li>
-                <li>เลือกช่องทางชำระ เช่น พร้อมเพย์ — รายการมีอายุ 30 นาที</li>
-                <li>ชำระเงินตามยอดที่แสดง (รวมสตางค์)</li>
-                <li>ระบบตรวจเจอแล้ว เงินเข้ากระเป๋าอัตโนมัติ</li>
+                <li>เลือกช่องทางชำระภายใน 30 นาที</li>
+                <li>โอนตามยอดที่หน้าสุดท้ายแสดง รวมสตางค์</li>
+                <li>โอนธนาคาร แนบสลิปในหน้านั้น ระบบตรวจแล้วเงินเข้ากระเป๋า</li>
             </ol>
         </section>
         <section data-tour="wallet.topup.use" class="nvm-card nvm-box" aria-labelledby="nvm-tuu-h">
@@ -107,7 +109,7 @@
                 <span class="nvm-chip nvm-chip--gold">โอน/สแกนจ่ายให้สมาชิก</span>
             </div>
             @if($nvR('user.wallet.deposit'))
-                <p class="nvm-note"><svg class="nvm-ico"><use href="#nvm-i-info"/></svg><span>มีสลิปโอนธนาคารอยู่แล้ว? แนบสลิปได้ที่ <a class="nvm-link" href="{{ route('user.wallet.deposit') }}">หน้าฝากเงิน</a></span></p>
+                <p class="nvm-note"><svg class="nvm-ico"><use href="#nvm-i-info"/></svg><span>โอนธนาคารไปแล้ว? เปิดบิลเดิมเพื่อแนบสลิปได้ที่ <a class="nvm-link" href="{{ route('user.wallet.deposit') }}">หน้าฝากเงิน</a> ไม่ต้องสร้างรายการใหม่</span></p>
             @endif
         </section>
     </aside>

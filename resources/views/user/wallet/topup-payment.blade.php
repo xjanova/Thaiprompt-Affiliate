@@ -49,7 +49,7 @@
             <h1 id="nvm-tp-h">เลือกช่องทางชำระ</h1>
             <p class="nvm-ph__lead">รหัสรายการ <span class="nvm-num">{{ $transaction->transaction_id }}</span></p>
             <div data-tour="wallet.topup-payment.amount" class="nvm-bal">
-                <small>ยอดเติมเงิน</small>
+                <small>ยอดที่จะเข้ากระเป๋า</small>
                 @php [$aInt, $aDec] = explode('.', number_format((float) $transaction->amount, 2)); @endphp
                 <b class="nvm-foil nvm-num">฿{{ $aInt }}<span>.{{ $aDec }}</span></b>
             </div>
@@ -101,8 +101,12 @@
             </div>
             <button data-tour="wallet.topup-payment.submit" type="submit" class="nvm-btn nvm-btn--gold" :disabled="! method || busy || left === 0">
                 <svg class="nvm-ico"><use href="#nvm-i-lock"/></svg>
-                <span x-text="busy ? 'กำลังดำเนินการ…' : (left === 0 ? 'รายการหมดอายุ' : (method ? 'ชำระเงิน ฿{{ number_format((float) $transaction->amount, 2) }}' : 'เลือกช่องทางก่อน'))">ชำระเงิน</span>
+                <span x-text="busy ? 'กำลังดำเนินการ…' : (left === 0 ? 'รายการหมดอายุ' : (method ? 'ดูยอดที่ต้องจ่าย' : 'เลือกช่องทางก่อน'))">ดูยอดที่ต้องจ่าย</span>
             </button>
+            <p class="nvm-note" x-show="['bank_transfer', 'promptpay'].includes(method) && left !== 0" x-cloak>
+                <svg class="nvm-ico"><use href="#nvm-i-info"/></svg>
+                <span><b>ยังไม่ต้องโอนตอนนี้</b> ยอดที่ต้องโอนจะมีเศษสตางค์ ดูยอดจริงในหน้าถัดไปก่อนโอน</span>
+            </p>
             <p class="nvm-note is-bad" x-show="left === 0" x-cloak>
                 <svg class="nvm-ico"><use href="#nvm-i-info"/></svg>
                 <span>รายการนี้หมดอายุแล้ว @if($nvR('user.wallet.topup'))<a class="nvm-link" href="{{ route('user.wallet.topup') }}">สร้างรายการใหม่</a>@endif</span>
@@ -115,7 +119,7 @@
         <ol class="nvm-steps">
             <li>ชำระผ่านช่องทางของธนาคาร/ผู้ให้บริการโดยตรง เว็บไม่เก็บข้อมูลบัตร</li>
             <li>ยอดเข้ากระเป๋าอัตโนมัติเมื่อระบบยืนยันการชำระ</li>
-            <li>มีปัญหา แจ้งฝ่ายสนับสนุนพร้อมรหัส <span class="nvm-num">{{ $transaction->transaction_id }}</span></li>
+            <li><div class="min-w-0 flex-1">มีปัญหา แจ้งฝ่ายสนับสนุนพร้อมรหัส <span class="nvm-num">{{ $transaction->transaction_id }}</span></div></li>
         </ol>
     </aside>
 </div>

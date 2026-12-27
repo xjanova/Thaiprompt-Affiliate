@@ -42,7 +42,6 @@ const SCREENS: Record<string, string> = {
   'storefront.index': '/(tabs)/shop',
   'storefront.stores': '/stores',
   'live.index': '/live',
-  'wiki.index': '/wiki',
   'taladsod.home': '/taladsod',
   'taladsod.search': '/taladsod',
   'taladsod.cart': '/taladsod/cart',

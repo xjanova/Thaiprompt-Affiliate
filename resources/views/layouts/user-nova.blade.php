@@ -177,18 +177,23 @@
         window.showNotification = function (message, type) {
             window.dispatchEvent(new CustomEvent('notify', { detail: { message: message, type: type || 'info' } }));
         };
-        // คัดลอกข้อความ + แจ้งผล — หน้า http/เบราว์เซอร์เก่าไม่มี navigator.clipboard จึงมีทางสำรอง execCommand
+        // คัดลอกข้อความ + แจ้งผล — หน้า http/เบราว์เซอร์เก่าไม่มี navigator.clipboard และเบราว์เซอร์ในแอป
+        // (LINE/Facebook) อาจมีแต่ไม่ให้สิทธิ์ → ทั้งสองกรณีใช้ทางสำรอง execCommand
         window.nvmCopy = function (text, okMessage) {
             var done = function () { window.showNotification(okMessage || 'คัดลอกแล้ว', 'success'); };
-            var fail = function () { window.showNotification('คัดลอกไม่สำเร็จ', 'error'); };
-            if (navigator.clipboard && window.isSecureContext) { navigator.clipboard.writeText(text).then(done, fail); return; }
-            try {
-                var t = document.createElement('textarea');
-                t.value = text; t.setAttribute('readonly', ''); t.className = 'nvm-sr';
-                document.body.appendChild(t); t.select();
-                document.execCommand('copy') ? done() : fail();
-                t.remove();
-            } catch (e) { fail(); }
+            var fail = function () { window.showNotification('คัดลอกไม่สำเร็จ กดค้างที่ตัวเลขหรือข้อความเพื่อคัดลอกเอง', 'error'); };
+            var fallback = function () {
+                try {
+                    var t = document.createElement('textarea');
+                    t.value = text; t.setAttribute('readonly', ''); t.className = 'nvm-sr';
+                    document.body.appendChild(t); t.select(); t.setSelectionRange(0, t.value.length);
+                    var ok = document.execCommand('copy');
+                    t.remove();
+                    ok ? done() : fail();
+                } catch (e) { fail(); }
+            };
+            if (navigator.clipboard && window.isSecureContext) { navigator.clipboard.writeText(text).then(done, fallback); return; }
+            fallback();
         };
         // เผยการ์ดตอนเลื่อนถึง — เบราว์เซอร์ไม่มี IntersectionObserver ก็โชว์ทั้งหมดทันที
         (function () {

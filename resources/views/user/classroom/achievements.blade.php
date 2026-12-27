@@ -17,6 +17,8 @@
     $level = $summary['level'] ?? ['level' => 1, 'xp' => 0, 'level_floor' => 0, 'next_level_xp' => 100, 'progress_pct' => 0];
     $earned = array_values(array_filter($badges, fn ($b) => $b['earned']));
     $locked = array_values(array_filter($badges, fn ($b) => ! $b['earned']));
+    \App\Services\Classroom\CourseHonours::prime(array_column($leaderboard, 'user_id'));
+    $cabinet = \App\Services\Classroom\CourseHonours::cabinet((int) auth()->id());
     $meInBoard = collect($leaderboard)->contains(fn ($r) => $r['is_me']);
 @endphp
 
@@ -51,6 +53,32 @@
         <div class="nvm-meter__bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ (int) $level['progress_pct'] }}" aria-label="ความคืบหน้าสู่เลเวลถัดไป"><i style="--w: {{ (int) $level['progress_pct'] }}%"></i></div>
     </div>
 </section>
+
+@if($cabinet)
+<section class="nvm-card nvm-box" aria-labelledby="nvm-cv-cup-h">
+    <div class="nvm-sec-h">
+        <div><small class="nvm-latin">Trophies</small><h2 id="nvm-cv-cup-h">ตู้ถ้วยเกียรติยศ</h2></div>
+        <span class="nvm-chip nvm-chip--gold nvm-num">ผ่านแล้ว {{ array_sum(array_column($cabinet, 'count')) }}/{{ array_sum(array_column($cabinet, 'total')) }} คอร์ส</span>
+    </div>
+    <p class="nvm-help">สอบผ่านคอร์สไหน ได้ถ้วยของสายนั้นติดท้ายชื่อคุณบนทุกทำเนียบ</p>
+    <div class="nvm-cv-cups nvm-gap-t">
+        @foreach($cabinet as $cup)
+            <details class="nvm-cv-cup {{ $cup['count'] > 0 ? 'is-won' : '' }}">
+                <summary>
+                    <img src="{{ $cup['image'] }}" alt="" width="256" height="256" loading="lazy">
+                    <b>{{ $cup['label'] }}</b>
+                    <span class="nvm-num">{{ $cup['count'] }}/{{ $cup['total'] }} คอร์ส</span>
+                </summary>
+                <ul>
+                    @foreach($cup['courses'] as $c)
+                        <li class="{{ $c['passed'] ? 'is-ok' : '' }}"><svg class="nvm-ico"><use href="#nvm-i-{{ $c['passed'] ? 'check' : 'arrow' }}"/></svg><a href="{{ route('user.classroom.course', $c['id']) }}">{{ $c['title'] }}</a></li>
+                    @endforeach
+                </ul>
+            </details>
+        @endforeach
+    </div>
+</section>
+@endif
 
 <section class="nvm-card nvm-box" aria-labelledby="nvm-cv-bd-h">
     <div class="nvm-sec-h" data-tour="learn.achievements.badges">
@@ -114,7 +142,7 @@
                     @foreach($leaderboard as $row)
                         <tr class="{{ $row['is_me'] ? 'is-me' : '' }}">
                             <td class="c"><span class="nvm-cv-rank {{ $row['rank'] <= 3 ? 'is-top' : '' }} nvm-num">{{ $row['rank'] }}</span></td>
-                            <td>{{ $row['name'] }}@if($row['is_me']) <span class="nvm-chip nvm-chip--gold">คุณ</span>@endif</td>
+                            <td>{{ $row['name'] }} <x-course-honours :user="$row['user_id']" />@if($row['is_me']) <span class="nvm-chip nvm-chip--gold">คุณ</span>@endif</td>
                             <td class="r nvm-num">{{ number_format($row['xp']) }}</td>
                         </tr>
                     @endforeach

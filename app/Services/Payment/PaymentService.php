@@ -696,6 +696,8 @@ class PaymentService
         // Link wallet transaction
         $transaction->update(['wallet_transaction_id' => $walletTransaction->id]);
 
+        $this->flagLeftoverSlips($transaction);
+
         Log::info('completeWalletTopup: เติมเงินสำเร็จ', [
             'transaction_id' => $transaction->id,
             'wallet_transaction_id' => $walletTransaction->id,
@@ -716,6 +718,31 @@ class PaymentService
                 'error' => $e->getMessage(),
             ]);
         }
+    }
+
+    /**
+     * 🧾 (2026-12-26) บิลที่แนบสลิปหลายใบเติมเงินได้ครั้งเดียว — ใบที่เหลืออาจเป็นเงินอีกก้อนของลูกค้า
+     * ตั้งธงให้โผล่ในแท็บ "โอนเกินยอด" ของแอดมิน ไม่ให้หายไปพร้อมบิลที่ปิด
+     */
+    private function flagLeftoverSlips(PaymentTransaction $transaction): void
+    {
+        if ($transaction->payment_method !== \App\Services\PaymentGatewayService::BANK_SLIP_METHOD) {
+            return;
+        }
+
+        $sms = \App\Models\SmsPaymentNotification::where('matched_transaction_id', $transaction->id)->value('amount');
+        $leftover = \App\Support\Wallet\TopupSlips::leftover($transaction->metadata, $sms === null ? null : (float) $sms);
+        if ($leftover === null) {
+            return;
+        }
+
+        $metadata = $transaction->metadata ?? [];
+        $metadata['overpay'] = [
+            'amount' => round((float) data_get($metadata, 'overpay.amount', 0) + $leftover['amount'], 2),
+            'other_slips' => $leftover['slips'],
+            'resolved_at' => null,
+        ];
+        $transaction->update(['metadata' => $metadata]);
     }
 
     /**

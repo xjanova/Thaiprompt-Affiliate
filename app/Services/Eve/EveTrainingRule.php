@@ -31,6 +31,9 @@ class EveTrainingRule
 
     private const ABOUT_SELLER = '/(ร้าน|ผู้ขาย|คนขาย|แม่ค้า|พ่อค้า|ขายของ|ลงขาย|(อยาก|จะ|เริ่ม)ขาย|(?<![a-z])seller)/iu';
 
+    /** ถามว่าจะเริ่มเปิดร้านหรือเป็นไรเดอร์ยังไง (ถามแค่ค่าใช้จ่าย ไม่ต้องพูดเรื่องสอบ) */
+    private const STARTING = '/^(?!.*(เสียตัง|เสียเงิน|ค่าใช้จ่าย|ค่าธรรมเนียม|กี่บาท|เท่าไ|ฟรี|(?<![a-z])gp(?![a-z]))).*(เปิดร้าน|(สมัคร|ลงทะเบียน).{0,12}(ร้าน|ขาย|ไรเดอร์|(?<![a-z])rider)|(อยาก|เริ่ม|วิธี|จะ)(มี|เปิด|ลง)?(ร้าน|ขาย|วิ่งงาน|รับงาน)|เป็นไรเดอร์)/iu';
+
     public function __construct(private readonly TrainingGate $gate) {}
 
     /**
@@ -147,6 +150,33 @@ class EveTrainingRule
         }
 
         return ['title' => $rule['title'], 'url' => route('user.classroom.course', $rule['course_id']), 'goal' => $this->goal($role)];
+    }
+
+    /**
+     * อธิบายวิธีเริ่มงานแล้วลืมบอกว่าต้องสอบก่อน → เติมให้หนึ่งประโยค
+     *
+     * สั่งใน prompt แล้วโมเดลยังลืมได้: เว็บจริง 2026-12-27 ถามที่กดเปิดร้านตลาดไทยพร้อม ได้คำตอบว่าไม่ต้องรออนุมัติ โดยไม่พูดเรื่องสอบ
+     * คนที่สอบผ่านแล้วหรือได้รับยกเว้น ไม่ต้องได้ยินเรื่องนี้ (courseFor คืน null)
+     */
+    public function mention(string $reply, string $message, EveIntent $intent, ?User $user): string
+    {
+        if (! $intent->is(EveIntent::HOWTO, EveIntent::MENU) || preg_match(self::STARTING, $message) !== 1
+            || preg_match('/(?<!ตรวจ|ทด)สอบ(?!ถาม)/u', $reply) === 1) {
+            return $reply;
+        }
+
+        try {
+            foreach ($this->rolesIn($message, $intent->topics) as $role) {
+                if ($course = $this->courseFor($user, $role)) {
+                    $reply .= "\n\n".($role === ClassroomCourse::ROLE_RIDER ? 'ไรเดอร์ใหม่' : 'ร้านใหม่')
+                        .'ต้องเรียนและสอบผ่านคอร์ส "'.$course['title'].'" ในห้องเรียนก่อน จึงจะ'.$course['goal'].'ได้ค่ะ';
+                }
+            }
+        } catch (Throwable $e) {
+            report($e);   // อ่านกฎไม่ได้ ต้องไม่ทำให้คำตอบหาย
+        }
+
+        return $reply;
     }
 
     /**

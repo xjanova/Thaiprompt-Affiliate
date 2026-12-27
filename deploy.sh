@@ -949,7 +949,7 @@ print_info "Removing untracked files and directories..."
 #                                    ของจริงย้ายออกนอก git tree ที่ STEP 4.5.2 (บรรทัดนี้กันรอบแรกที่ยังเป็นโฟลเดอร์จริง)
 #   ⚠️ โฟลเดอร์ private ใหม่ใต้ storage/app ต้องใส่ 3 ที่: -e บรรทัดนี้ · persist_private_storage_dir (STEP 4.5.2) · .gitignore
 #      tests/Unit/DeployPrivateStorageTest.php เช็คให้ครบทั้ง 3 ที่
-git clean -fdx -e 'storage/framework/down' -e 'storage/framework/maintenance.php' -e '.env*' -e 'storage/app/public/*' -e 'public/storage' -e 'storage/app/fortune' -e 'storage/app/ekyc' -e 'storage/app/profile-photos' -e 'storage/app/kyc-private' -e 'storage/app/riders' -e 'storage/app/rider_jobs' -e 'storage/app/zone-appointments' -e 'storage/app/business-cards' -e 'storage/app/marketing-library' -e 'storage/app/bank-transfer-slips' -e 'storage/app/brand_errands' -e 'storage/app/providers' -e 'storage/app/order-chat' -e 'storage/app/firebase-credentials.json' -e 'storage/app/google-credentials.json' -e 'storage/oauth-private.key' -e 'storage/oauth-public.key' -e 'backups/' -e 'vendor/' -e '.composer.lock.checksum' -e 'storage/logs/laravel-*.log' -e 'storage/logs/deployment.log' -e '.seeder_checksums' || print_warning "Git clean failed (continuing anyway)"
+git clean -fdx -e 'storage/framework/down' -e 'storage/framework/maintenance.php' -e '.env*' -e 'storage/app/public/*' -e 'public/storage' -e 'storage/app/fortune' -e 'storage/app/ekyc' -e 'storage/app/profile-photos' -e 'storage/app/kyc-private' -e 'storage/app/riders' -e 'storage/app/rider_jobs' -e 'storage/app/zone-appointments' -e 'storage/app/business-cards' -e 'storage/app/marketing-library' -e 'storage/app/bank-transfer-slips' -e 'storage/app/brand_errands' -e 'storage/app/providers' -e 'storage/app/order-chat' -e 'storage/app/tax-signatures' -e 'storage/app/firebase-credentials.json' -e 'storage/app/google-credentials.json' -e 'storage/oauth-private.key' -e 'storage/oauth-public.key' -e 'backups/' -e 'vendor/' -e '.composer.lock.checksum' -e 'storage/logs/laravel-*.log' -e 'storage/logs/deployment.log' -e '.seeder_checksums' || print_warning "Git clean failed (continuing anyway)"
 
 # Step 4.5: Restore Critical Files (PREVENT DATA LOSS!)
 print_info "Restoring critical files (.env, uploads)..."
@@ -1041,6 +1041,8 @@ persist_private_storage_dir "storage/app/brand_errands" "$(dirname "$SCRIPT_DIR"
 persist_private_storage_dir "storage/app/providers" "$(dirname "$SCRIPT_DIR")/provider_data"
 #   รูป/เสียงในแชทออเดอร์เมื่อยังไม่ได้ตั้ง bucket R2 — App\Services\OrderChat\OrderChatMediaStorage
 persist_private_storage_dir "storage/app/order-chat" "$(dirname "$SCRIPT_DIR")/order_chat_data"
+# 🧾 (2026-12-27) รูปลายเซ็นผู้ลงนามหนังสือรับรอง 50 ทวิ
+persist_private_storage_dir "storage/app/tax-signatures" "$(dirname "$SCRIPT_DIR")/tax_signature_data"
 
 # Step 4.6: Smart ENV Sync - Auto-update .env with new variables
 print_substep "4.6" "Syncing .env with .env.example..."

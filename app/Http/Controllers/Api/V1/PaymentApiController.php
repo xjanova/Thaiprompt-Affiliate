@@ -473,17 +473,9 @@ class PaymentApiController extends Controller
     /**
      * บิลโอนธนาคารที่ยังไม่จบของผู้ใช้ — ปิดแอปไปโอนเงินแล้วกลับมาเปิดบิลเดิมต่อได้ (ใหม่สุดก่อน ไม่เกิน 3 ใบ)
      */
-    public function pendingBankTopups(): JsonResponse
+    public function pendingBankTopups(PaymentGatewayService $gateway): JsonResponse
     {
-        $bills = PaymentTransaction::where('user_id', Auth::id())
-            ->where('type', 'wallet_topup')
-            ->whereIn('status', ['pending', 'processing'])
-            ->where(fn ($q) => $q
-                ->where(fn ($open) => $open->where('payment_method', 'bank_transfer')->where('expired_at', '>', now()))
-                ->orWhere(fn ($slip) => $slip->where('payment_method', PaymentGatewayService::BANK_SLIP_METHOD)->where('created_at', '>', now()->subDays(7))))
-            ->latest('id')
-            ->limit(3)
-            ->get()
+        $bills = $gateway->openBankTopups(Auth::user())
             ->map(fn (PaymentTransaction $bill) => $this->buildPaymentResponse($bill, [
                 'response' => is_array($bill->gateway_response) ? $bill->gateway_response : [],
             ]))

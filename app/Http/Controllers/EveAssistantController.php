@@ -25,6 +25,7 @@ use App\Services\Eve\EveSlipCheck;
 use App\Services\Eve\EveStepGuide;
 use App\Services\Eve\EveTicketHandoff;
 use App\Services\Eve\EveTourCatalog;
+use App\Services\Eve\EveTrainingRule;
 use App\Services\Eve\EveZoneGuide;
 use App\Services\Eve\PersonaIdentityResolver;
 use App\Services\Fortune\FortuneVoiceTranscribeService;
@@ -171,7 +172,8 @@ class EveAssistantController extends Controller
         EveProductHelper $productHelper,
         EveStepGuide $stepGuide,
         EveAppMode $app,
-        EveReplyButtons $buttons
+        EveReplyButtons $buttons,
+        EveTrainingRule $training
     ): JsonResponse {
         $data = $request->validate([
             'message' => 'required|string|min:1|max:500',
@@ -338,7 +340,7 @@ class EveAssistantController extends Controller
                 $lesson !== null ? $classroom->action($lesson) : null,
                 offer: $offer
             );
-            $systemPrompt .= "\n\n".$buttons->describe($inApp ? $app->actions($planned) : $planned, $menus);
+            $systemPrompt .= "\n\n".$buttons->describe($inApp ? $app->actions($planned) : $planned);
         }
         $userMessage = $this->buildUserMessage($history, $data['message'], $memorySummary, $intent);
 
@@ -431,6 +433,7 @@ class EveAssistantController extends Controller
                 $unknown = $products === [] && $handoff->admitsUnknown($reply);
                 $lesson ??= $unknown ? $findLesson() : null;
                 [$reply, $offerTicket] = $handoff->finish($reply, $data['message'], $actor, $products !== [], $lesson);
+                $reply = $training->mention($reply, $data['message'], $intent, $user);
                 // คนที่กำลังเจอปัญหาต้องมีทางไปหาทีมงานเสมอ แม้คำตอบจะไม่ได้พูดถึงตั๋ว
                 $offerTicket = $offerTicket || $intent->is(EveIntent::SUPPORT);
                 // ค้นสินค้าอยู่ไม่ต้องชวนเรียน · ไม่รู้คำตอบและไม่มีบทที่ตรง → พาไปหน้ารวมห้องเรียน
@@ -447,7 +450,9 @@ class EveAssistantController extends Controller
             $actions = $pages->actionsFor($actor, $menus, $routeName, $offerTicket, $learn, $unknown && $lesson !== null, $offer);
             // 🔘 โมเดลยังเรียกปุ่มที่ไม่ได้ขึ้นจริง → แก้เป็นทางที่ทำได้ ก่อนส่งและก่อนจำ
             if ($intent !== null) {
-                $reply = $buttons->reconcile($reply, $inApp ? $app->actions($actions) : $actions, $menus, $actor, $routeName);
+                $shown = $inApp ? $app->actions($actions) : $actions;
+                $reply = $buttons->reconcile($reply, $shown, $menus, $actor, $routeName);
+                $reply = $search === null ? $buttons->signInFirst($reply, $shown, $menus, $actor) : $reply;
             }
 
             // 💾 บันทึกเทิร์นล่าสุดลงความจำของสมาชิก (เก็บเฉพาะข้อความที่ผ่านการล้างแล้ว)

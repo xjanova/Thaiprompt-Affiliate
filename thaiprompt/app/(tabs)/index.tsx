@@ -108,6 +108,7 @@ interface QuickLink {
   title: string;
   icon: IconName;
   route: string;
+  requiresLogin?: boolean;
 }
 
 const getGreeting = (): string => {
@@ -437,7 +438,7 @@ export default function HomeScreen() {
         isFeatureEnabled('SERVICES_ENABLED') && {
           id: 'services',
           title: 'เรียกช่าง/บริการ',
-          caption: 'ช่างแอร์ ไฟ ประปา แม่บ้าน นวด',
+          caption: 'รถเสีย ช่างซ่อม แม่บ้าน นวด สอนพิเศษ',
           image: HUB_ART.service,
           route: '/services',
           requiresLogin: true,
@@ -803,7 +804,7 @@ export default function HomeScreen() {
               {quickLinks.map((q) => (
                 <Pressable
                   key={q.id}
-                  onPress={() => go(q.route, false)}
+                  onPress={() => go(q.route, q.requiresLogin ?? false)}
                   accessibilityRole="button"
                   accessibilityLabel={q.title}
                   style={({ pressed }) => [

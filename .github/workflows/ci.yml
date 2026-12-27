@@ -13,32 +13,17 @@ on:
       - develop
 
 jobs:
-  tests:
-    name: Tests & Build (PHP 8.3)
+  gate:
+    name: Merge gate
     runs-on: ubuntu-latest  # public repo: GitHub-hosted (back to [self-hosted, linux, cluadex] if made private again)
-
-    services:
-      mysql:
-        image: mysql:8.0
-        env:
-          MYSQL_ROOT_PASSWORD: password
-          MYSQL_DATABASE: testing
-        # 🐳 (2026-12-16) ไม่ผูกพอร์ต host ตายตัว — runner cluadex ทุก repo ใช้ Docker ตัวเดียวกัน
-        #    `3306:3306` ชนกับ MySQL ของ repo อื่น (run 46166152609: Connection refused 2,767 เคส
-        #    เพราะ container ถูกอีก job ลบกลางทาง) ⇒ ให้ Docker สุ่มพอร์ต host แล้วทุกสเต็ปอ่าน
-        #    `job.services.mysql.ports['3306']` (ใช้ได้เฉพาะ env ระดับสเต็ป ห้ามย้ายไป jobs.<id>.env)
-        ports:
-          - 3306
-        options: --health-cmd="mysqladmin ping" --health-interval=10s --health-timeout=5s --health-retries=3
+    outputs:
+      skip: ${{ steps.gate.outputs.skip }}
 
     steps:
-      - name: Checkout code
-        uses: actions/checkout@v4.2.2
-
       # ⏩ (2026-12-20) ด่านข้ามเทสต์ซ้ำตอน merge
       #   เดิม: PR ผ่านเทสต์ทั้งชุด (~20 นาที) แล้วพอ merge เข้า claude/Main ต้องรันทั้งชุดอีกรอบ
       #   ก่อน auto-release/auto-deploy ⇒ merge → prod ใช้ ~25 นาที ทั้งที่ deploy จริงใช้ 3 นาที
-      #   ตอนนี้: ตอน PR ผ่าน สเต็ป "Record tested tree" ท้าย job แปะ commit status
+      #   ตอนนี้: ตอน PR ผ่าน สเต็ป "Record tested tree" ท้าย job `tests` แปะ commit status
       #   `ci/tested-tree` บน head ของ PR โดยใส่ tree SHA ของโค้ดที่ทดสอบจริง (refs/pull/N/merge)
       #   ตอน push เข้า branch หลัก ด่านนี้หา PR ที่ merge commit นี้มาจาก แล้วเทียบ tree:
       #   - tree ตรงกัน = โค้ดเหมือนที่เทสต์ผ่านมาทุกไฟล์ ⇒ ข้ามสเต็ปหนักทั้งหมด job ยังเขียว
@@ -78,8 +63,43 @@ jobs:
               core.warning(`Merge gate check failed (${e.message}): running the full suite.`);
             }
 
+  # 🧩 (2026-12-27) เทสต์ทั้งชุดแบ่ง 6 ก้อนรันพร้อมกัน — เดิมรันเรียงบนเครื่องเดียว ~36 นาทีต่อรอบ
+  #   ก้อนแบ่งโดย scripts/ci/shard-tests.php (ทุกไฟล์อยู่ก้อนใดก้อนหนึ่งเสมอ) จำนวนก้อน = จำนวนเลขใน matrix
+  #   concurrency: push ใหม่บน PR เดิม หรือ merge ใหม่เข้า branch หลัก ⇒ ยกเลิกเทสต์รอบเก่าที่ยังไม่จบ
+  #   เพราะรอบใหม่มีโค้ดของรอบเก่าครบอยู่แล้ว · รอบเก่าที่ถูกยกเลิกจะไม่ release/deploy
+  #   ⚠️ ห้ามย้าย concurrency นี้ไประดับ workflow: จะไปฆ่า deploy ที่กำลังรันอยู่ (prod ค้าง maintenance)
+  test-shards:
+    name: Tests ${{ matrix.shard }}/${{ strategy.job-total }}
+    needs: [gate]
+    if: needs.gate.outputs.skip != 'true'
+    runs-on: ubuntu-latest  # public repo: GitHub-hosted (back to [self-hosted, linux, cluadex] if made private again)
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6]
+    concurrency:
+      group: tests-${{ github.event.pull_request.number || github.ref }}-${{ matrix.shard }}
+      cancel-in-progress: true
+
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: password
+          MYSQL_DATABASE: testing
+        # 🐳 (2026-12-16) ไม่ผูกพอร์ต host ตายตัว — runner cluadex ทุก repo ใช้ Docker ตัวเดียวกัน
+        #    `3306:3306` ชนกับ MySQL ของ repo อื่น (run 46166152609: Connection refused 2,767 เคส
+        #    เพราะ container ถูกอีก job ลบกลางทาง) ⇒ ให้ Docker สุ่มพอร์ต host แล้วทุกสเต็ปอ่าน
+        #    `job.services.mysql.ports['3306']` (ใช้ได้เฉพาะ env ระดับสเต็ป ห้ามย้ายไป jobs.<id>.env)
+        ports:
+          - 3306
+        options: --health-cmd="mysqladmin ping" --health-interval=10s --health-timeout=5s --health-retries=3
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4.2.2
+
       - name: Setup PHP
-        if: steps.gate.outputs.skip != 'true'
         uses: shivammathur/setup-php@2.37.1
         with:
           php-version: '8.3'
@@ -87,12 +107,10 @@ jobs:
           coverage: none
 
       - name: Get Composer cache directory
-        if: steps.gate.outputs.skip != 'true'
         id: composer-cache
         run: echo "dir=$(composer config cache-files-dir)" >> $GITHUB_OUTPUT
 
       - name: Cache Composer dependencies
-        if: steps.gate.outputs.skip != 'true'
         uses: actions/cache@v4.2.4
         with:
           path: ${{ steps.composer-cache.outputs.dir }}
@@ -100,26 +118,21 @@ jobs:
           restore-keys: ${{ runner.os }}-composer-
 
       - name: Install Composer dependencies
-        if: steps.gate.outputs.skip != 'true'
         run: composer install --prefer-dist --no-interaction --no-progress
 
       - name: Setup Node.js
-        if: steps.gate.outputs.skip != 'true'
         uses: actions/setup-node@v4.4.0
         with:
           node-version: '20'
           cache: 'npm'
 
       - name: Install NPM dependencies
-        if: steps.gate.outputs.skip != 'true'
         run: npm install --no-audit
 
       - name: Build assets
-        if: steps.gate.outputs.skip != 'true'
         run: npm run build
 
       - name: Check build output
-        if: steps.gate.outputs.skip != 'true'
         run: |
           if [ ! -f public/build/manifest.json ]; then
             echo "Build manifest not found!"
@@ -128,7 +141,6 @@ jobs:
           echo "✓ Build completed successfully"
 
       - name: Prepare Laravel application
-        if: steps.gate.outputs.skip != 'true'
         env:
           DB_CONNECTION: mysql
           DB_HOST: 127.0.0.1
@@ -149,7 +161,6 @@ jobs:
       #    ทำให้เทสต์ทั้งชุดรันบนฐานข้อมูลที่ไม่ครบ แล้วพ่น error หลายร้อยเคสที่อ่านไม่รู้เรื่อง
       #    ล้มตรงนี้เลยชัดกว่า และ migration ที่พังใน CI ก็มีแนวโน้มพังบน prod เหมือนกัน
       - name: Run database migrations
-        if: steps.gate.outputs.skip != 'true'
         env:
           DB_CONNECTION: mysql
           DB_HOST: 127.0.0.1
@@ -170,7 +181,6 @@ jobs:
       #   ⚠️ phpunit (RefreshDatabase → migrate:fresh) ในสเต็ปถัดไปจะโหลดไฟล์ที่เพิ่งสร้างนี้ทันที
       #      ⇒ ถ้า dump โหลดไม่ขึ้นบน MySQL 8.0 เทสต์จะแดงตั้งแต่ run นี้ ก่อนไฟล์จะถูก commit
       - name: Dump database schema (artifact)
-        if: steps.gate.outputs.skip != 'true'
         env:
           DB_CONNECTION: mysql
           DB_HOST: 127.0.0.1
@@ -187,7 +197,7 @@ jobs:
       #    โควตา artifact ของบัญชีเต็ม ("Artifact storage quota has been hit") ⇒ สเต็ปเทสถูกข้ามทุก PR
       #    continue-on-error เฉพาะสเต็ปนี้ — "Run all tests" ข้างล่างยังเป็นประตูจริงเหมือนเดิม
       - name: Upload schema dump
-        if: steps.gate.outputs.skip != 'true'
+        if: matrix.shard == 1
         continue-on-error: true
         uses: actions/upload-artifact@v4.6.2
         with:
@@ -208,8 +218,7 @@ jobs:
       #   ตอนนี้สวีทเขียวหมดแล้ว (456 เทสต์ / 6,147 assertions / 0 ล้ม) จึงปิดประตูได้จริง
       #   ⚠️ ผลที่ตามมา: ตั้งแต่นี้ไป **เทสต์แดง = ไม่ deploy** ต้องซ่อมก่อนถึงจะขึ้น prod ได้
       #   ถ้าต้อง deploy ด่วนจริง ๆ ใช้ workflow_dispatch ของ deploy.yml (bypass ทางการ)
-      - name: Run all tests
-        if: steps.gate.outputs.skip != 'true'
+      - name: Run this share of the tests
         env:
           APP_ENV: testing
           APP_KEY: base64:YWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWE=
@@ -219,7 +228,37 @@ jobs:
           DB_DATABASE: testing
           DB_USERNAME: root
           DB_PASSWORD: password
-        run: vendor/bin/phpunit --testdox
+        run: |
+          php scripts/ci/shard-tests.php ${{ matrix.shard }} ${{ strategy.job-total }}
+          vendor/bin/phpunit -c phpunit.shard.xml --testdox
+
+  # ✅ ประตูเดียวที่ release/deploy รอ: เขียวเมื่อเทสต์ครบทุกก้อน หรือด่านบนยืนยันว่าโค้ดนี้เทสต์ผ่านมาแล้ว
+  tests:
+    name: Tests & Build (PHP 8.3)
+    needs: [gate, test-shards]
+    if: always()
+    runs-on: ubuntu-latest  # public repo: GitHub-hosted (back to [self-hosted, linux, cluadex] if made private again)
+
+    steps:
+      - name: Check every share of the tests
+        env:
+          GATE: ${{ needs.gate.result }}
+          SKIP: ${{ needs.gate.outputs.skip }}
+          SHARDS: ${{ needs.test-shards.result }}
+        run: |
+          echo "gate=$GATE skip=$SKIP shards=$SHARDS"
+          if [ "$GATE" = "success" ] && [ "$SKIP" = "true" ] && [ "$SHARDS" = "skipped" ]; then
+            echo "This exact code already passed on its PR."
+            exit 0
+          fi
+          if [ "$SHARDS" = "success" ]; then
+            echo "Every share of the tests passed."
+            exit 0
+          fi
+          if [ "$SHARDS" = "cancelled" ]; then
+            echo "::notice::A newer push replaced this run. Look at the newest run instead."
+          fi
+          exit 1
 
       # ⏩ คู่กับด่าน "Skip re-test" ด้านบน: จำ tree ของโค้ดที่เพิ่งเทสต์ผ่าน (refs/pull/N/merge)
       #   ไว้บน head ของ PR ให้ตอน merge เทียบได้ — PR จาก fork แปะไม่ได้ (token อ่านอย่างเดียว)
@@ -300,7 +339,8 @@ jobs:
     name: Auto Release
     runs-on: ubuntu-latest  # public repo: GitHub-hosted (back to [self-hosted, linux, cluadex] if made private again)
     needs: [tests, code-quality]
-    if: (github.ref == 'refs/heads/claude/Main' || github.ref == 'refs/heads/main') && github.event_name == 'push'
+    # !cancelled() + เช็ก result เอง: ตอนด่านบนสั่งข้ามเทสต์ job test-shards จะเป็น skipped แล้ว GitHub จะข้ามงานนี้ตามไปด้วย
+    if: ${{ !cancelled() && needs.tests.result == 'success' && needs.code-quality.result == 'success' && (github.ref == 'refs/heads/claude/Main' || github.ref == 'refs/heads/main') && github.event_name == 'push' }}
     # Prevent race conditions - only one release at a time
     concurrency:
       group: auto-release
@@ -451,6 +491,7 @@ jobs:
   auto-deploy:
     name: Auto Deploy
     needs: [auto-release]
-    if: (github.ref == 'refs/heads/claude/Main' || github.ref == 'refs/heads/main') && github.event_name == 'push'
+    # !cancelled() + เช็ก result เอง: ตอนด่านบนสั่งข้ามเทสต์ job test-shards จะเป็น skipped แล้ว GitHub จะข้ามงานนี้ตามไปด้วย
+    if: ${{ !cancelled() && needs.auto-release.result == 'success' && (github.ref == 'refs/heads/claude/Main' || github.ref == 'refs/heads/main') && github.event_name == 'push' }}
     uses: ./.github/workflows/deploy.yml
     secrets: inherit

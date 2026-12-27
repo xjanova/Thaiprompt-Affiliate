@@ -267,6 +267,8 @@
         <span>📊</span> Performance Analytics & Insights
     </h2>
 
+    <x-wiki.sample-note />
+
     <div class="wiki-grid wiki-grid-4">
         <div class="bg-gradient-to-br from-primary-50 to-primary-100 dark:from-primary-900/30 dark:to-primary-800/20 p-8 rounded-2xl border-l-4 border-primary-500">
             <div class="text-5xl mb-2">💰</div>
@@ -483,29 +485,10 @@
     </table>
 
     <h3 class="text-accent-600 dark:text-accent-400 text-xl md:text-2xl font-bold mt-8 mb-6">
-        📊 Marketplace-Wide Analytics
+        📊 ตัวเลขของแพลตฟอร์มตอนนี้
     </h3>
 
-    <div class="bg-gray-100 dark:bg-gray-700 p-8 rounded-xl mb-8">
-        <div class="wiki-grid wiki-grid-4">
-            <div class="bg-white dark:bg-gray-800 p-6 rounded-xl shadow-md text-center">
-                <div class="text-3xl mb-2 text-primary-600 dark:text-primary-400">847</div>
-                <div class="text-sm text-gray-500 dark:text-gray-400">Active Vendors</div>
-            </div>
-            <div class="bg-white dark:bg-gray-800 p-6 rounded-xl shadow-md text-center">
-                <div class="text-3xl mb-2 text-secondary-600 dark:text-secondary-400">฿12.4M</div>
-                <div class="text-sm text-gray-500 dark:text-gray-400">GMV This Month</div>
-            </div>
-            <div class="bg-white dark:bg-gray-800 p-6 rounded-xl shadow-md text-center">
-                <div class="text-3xl mb-2 text-accent-600 dark:text-accent-400">18,542</div>
-                <div class="text-sm text-gray-500 dark:text-gray-400">Total Orders</div>
-            </div>
-            <div class="bg-white dark:bg-gray-800 p-6 rounded-xl shadow-md text-center">
-                <div class="text-3xl mb-2 text-primary-600 dark:text-primary-400">4.6/5</div>
-                <div class="text-sm text-gray-500 dark:text-gray-400">Platform Avg Rating</div>
-            </div>
-        </div>
-    </div>
+    <x-wiki.real-stats />
 
     <div class="bg-gradient-to-br from-primary-50 to-secondary-50 dark:from-primary-900/20 dark:to-secondary-900/20 p-8 rounded-xl border-l-4 border-primary-500">
         <h4 class="font-bold mb-4 text-primary-600 dark:text-primary-400">💡 Marketplace Management Best Practices</h4>

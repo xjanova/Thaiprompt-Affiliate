@@ -525,6 +525,28 @@ html.dark { --nvm-info: #8fb4dc; --nvm-info-bg: rgba(143, 180, 220, .13); }
 .nvm-bal b span { font-size: .55em; }
 .nvm-bal b i { font-style: normal; }
 .nvm-bal em { margin-left: 8px; font-style: normal; font-size: 13px; color: var(--nv-on-night-3); }
+/* ยอดที่ต้องโอนในหน้าบิล: ใหญ่สุดของหน้า สตางค์ตัวเท่ากับบาท + ปุ่มคัดลอกติดกัน */
+.nvm-bal--pay { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; }
+.nvm-bal--pay small, .nvm-bal--pay p { flex: 1 0 100%; }
+.nvm-bal--pay b { font-size: clamp(44px, 7vw, 68px); }
+.nvm-bal--pay p { margin: 0; font-size: 13.5px; color: var(--nv-on-night-2); }
+
+.nvm-bal > p { margin: 6px 0 0; font-size: 13px; color: var(--nv-on-night-2); }
+
+/* หน้าถอน: ยอดสุทธิที่จะเข้าบัญชีใหญ่สุดในกล่องสรุปและหน้าต่างยืนยัน */
+.nvm-net { margin-bottom: 12px; padding-bottom: 12px; border-bottom: 1px dashed var(--nvm-line-2); }
+.nvm-net small, .nvm-mini .nvm-net small { display: block; font-size: 12.5px; font-weight: 600; color: var(--nvm-ink-3); }
+.nvm-net b, .nvm-mini .nvm-net b { display: block; font-family: var(--nvm-font-display); font-weight: 700; font-size: clamp(32px, 6vw, 42px); line-height: 1.15; color: var(--nvm-good); overflow-wrap: anywhere; }
+.nvm-modal__box .nvm-net { margin-top: 12px; }
+.nvm-modal__box .nvm-note { text-align: left; }
+.nvm-modal__box h2:focus { outline: none; }
+
+/* รายการสลิปที่แนบแล้วในบิลเติมเงิน */
+.nvm-slips { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.nvm-slips li { padding: 12px 14px; border-radius: 14px; background: var(--nvm-paper-2); box-shadow: inset 0 0 0 1px var(--nvm-line); }
+.nvm-slips b { display: block; font-size: 14px; }
+.nvm-slips b small { margin-left: 6px; font-size: 12px; font-weight: 500; color: var(--nvm-ink-3); }
+.nvm-slips span { font-size: 13px; color: var(--nvm-ink-2); }
 
 /* ช่องคัดลอก (บนพื้นกรมท่า) */
 .nvm-copy { display: inline-flex; align-items: center; gap: 8px; max-width: 100%; margin-top: 14px; padding: 4px 4px 4px 12px; border-radius: 12px; background: rgba(255, 255, 255, .05); box-shadow: inset 0 0 0 1px rgba(245, 210, 127, .3); }

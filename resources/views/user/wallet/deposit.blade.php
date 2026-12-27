@@ -9,6 +9,9 @@
     $gateways = array_filter($availableGateways ?? [], fn ($g) => ! empty($g['enabled']));
     $gwArt = ['promptpay' => 'qr', 'bank_transfer' => 'bank', 'stripe' => 'card', 'paypal' => 'transfer'];
     $bankMin = 100;
+    $hasPromptpay = isset($gateways['promptpay']);
+    $bankLowHint = $hasPromptpay ? 'ยอดน้อยกว่านี้ใช้พร้อมเพย์' : 'กรุณาเพิ่มยอด';
+    $hasBank = isset($gateways['bank_transfer']);
 
     // เปิดฟอร์มเดิมค้างไว้เมื่อส่งไม่ผ่าน validation · มีช่องทางเดียวเลือกให้เลย
     $initMethod = null;
@@ -31,7 +34,7 @@
             @endif
             <div class="nvm-eyebrow nvm-latin">Top up</div>
             <h1 id="nvm-dep-h">ฝากเงินเข้ากระเป๋า</h1>
-            <p class="nvm-ph__lead">เลือกช่องทางที่สะดวก พร้อมเพย์เข้าทันที · โอนธนาคารตามยอดที่ระบบแจ้ง เงินเข้าอัตโนมัติ</p>
+            <p class="nvm-ph__lead">กรอกยอดก่อน แล้วค่อยโอนตามยอดที่หน้าถัดไปแจ้ง ยังไม่ต้องโอนตอนนี้</p>
             <div class="nvm-bal">
                 <small>ยอดเงินปัจจุบัน</small>
                 <b class="nvm-foil nvm-num">฿{{ $balInt }}<span>.{{ $balDec }}</span></b>
@@ -62,7 +65,9 @@
     </section>
 @endif
 
-<div class="nvm-split" x-data="nvmDeposit({ method: @js($initMethod), amount: @js((string) old('amount', '')), min: {{ $bankMin }}, scroll: @js($errors->any()) })" @pageshow.window="busy = false">
+@include('user.wallet.partials.open-topups')
+
+<div class="nvm-split" x-data="nvmDeposit({ method: @js($initMethod), amount: @js((string) old('amount', '')), min: {{ $bankMin }}, lowHint: @js($bankLowHint), scroll: @js($errors->any()) })" @pageshow.window="busy = false">
     <div class="nvm-stack">
         {{-- ── 1) เลือกช่องทาง ─────────────────────────────── --}}
         <section class="nvm-card nvm-box" aria-labelledby="nvm-gw-h">
@@ -70,7 +75,7 @@
             @if(count($gateways))
                 <div data-tour="wallet.deposit.method" class="nvm-opts" role="radiogroup" aria-labelledby="nvm-gw-h">
                     @foreach($gateways as $key => $gateway)
-                        <label class="nvm-opt" @if($key === 'bank_transfer') :class="{ 'is-off': low }" :title="low ? 'ยอดต่ำกว่า ฿{{ $bankMin }} กรุณาใช้พร้อมเพย์' : ''" @endif>
+                        <label class="nvm-opt" @if($key === 'bank_transfer') :class="{ 'is-off': low }" :title="low ? 'โอนผ่านธนาคารขั้นต่ำ ฿{{ $bankMin }}' : ''" @endif>
                             <input type="radio" name="nvm_method" value="{{ $key }}" x-model="method" @change="reveal()" @if($key === 'bank_transfer') :disabled="low" @endif>
                             <img src="{{ asset('images/nova/wallet/'.($gwArt[$key] ?? 'deposit').'.webp') }}" alt="" width="44" height="44" loading="lazy">
                             <span>
@@ -79,7 +84,7 @@
                                 @if($key === 'promptpay')
                                     <span class="nvm-chip nvm-chip--ok">เข้าทันที</span>
                                 @elseif($key === 'bank_transfer')
-                                    <span class="nvm-chip nvm-chip--info">จับคู่ยอดอัตโนมัติ</span> <span class="nvm-chip nvm-chip--bad">ขั้นต่ำ ฿{{ $bankMin }}</span>
+                                    <span class="nvm-chip nvm-chip--info">แนบสลิปหลังโอน</span> <span class="nvm-chip nvm-chip--bad">ขั้นต่ำ ฿{{ $bankMin }}</span>
                                 @endif
                             </span>
                         </label>
@@ -87,7 +92,7 @@
                 </div>
                 <p class="nvm-note is-bad" x-show="low" x-cloak>
                     <svg class="nvm-ico"><use href="#nvm-i-info"/></svg>
-                    <span><b>ยอดต่ำกว่า ฿{{ $bankMin }}</b> — ใช้ได้เฉพาะพร้อมเพย์ (ระบบแจ้งเตือน SMS ธนาคารไม่รองรับยอดต่ำกว่านี้)</span>
+                    <span><b>โอนผ่านธนาคารขั้นต่ำ ฿{{ $bankMin }}</b> {{ $bankLowHint }}</span>
                 </p>
             @else
                 <div class="nvm-empty">
@@ -133,9 +138,14 @@
                     <div data-tour="wallet.deposit.bank-amount" class="nvm-field">
                         <label class="nvm-label" for="bt-amount">จำนวนเงิน (บาท) <em>*</em></label>
                         <div class="nvm-amount"><span>฿</span><input id="bt-amount" type="number" name="amount" step="0.01" min="{{ $bankMin }}" inputmode="decimal" required class="nvm-input @error('amount') is-bad @enderror" placeholder="ขั้นต่ำ {{ $bankMin }}" x-model="amount"></div>
+                        <div class="nvm-picks">
+                            @foreach([100, 300, 500, 1000, 2000] as $preset)
+                                <button type="button" :class="{ 'is-on': Number(amount) === {{ $preset }} }" @click="amount = '{{ $preset }}'">฿{{ number_format($preset) }}</button>
+                            @endforeach
+                        </div>
                         <span class="nvm-help">ขั้นต่ำ ฿{{ $bankMin }}@isset($gateways['promptpay']) — ยอดน้อยกว่านี้ใช้<button type="button" class="nvm-link" @click="method = 'promptpay'; reveal()">พร้อมเพย์</button>แทน@endisset</span>
                     </div>
-                    <p class="nvm-note"><svg class="nvm-ico"><use href="#nvm-i-info"/></svg><span>หน้าถัดไปจะบอกเลขบัญชีบริษัทและยอดที่ต้องโอน ซึ่งมีเศษสตางค์เฉพาะของคุณ เช่น ฿100.37 — <b>โอนให้ตรงทุกสตางค์</b> ระบบจะรู้ทันทีว่าเป็นของคุณ เศษสตางค์ใช้จับคู่เท่านั้น ไม่เข้ากระเป๋า</span></p>
+                    <p class="nvm-note"><svg class="nvm-ico"><use href="#nvm-i-info"/></svg><span><b>ยังไม่ต้องโอนตอนนี้</b> หน้าถัดไปจะบอกเลขบัญชีและยอดที่ต้องโอน ซึ่งมีเศษสตางค์ เช่น เติม ฿100 ให้โอน ฿100.37 เศษสตางค์ใช้บอกว่าเป็นยอดของคุณ ไม่เข้ากระเป๋า</span></p>
                     <div data-tour="wallet.deposit.bank-submit" class="nvm-filter__btns">
                         <button type="button" class="nvm-btn nvm-btn--line" @click="method = null">ยกเลิก</button>
                         <button type="submit" class="nvm-btn nvm-btn--gold" :disabled="busy"><svg class="nvm-ico"><use href="#nvm-i-send"/></svg><span x-text="busy ? 'กำลังสร้างรายการ…' : 'ดูยอดที่ต้องโอน'">ดูยอดที่ต้องโอน</span></button>
@@ -164,8 +174,13 @@
         <div class="nvm-sec-h"><div><small class="nvm-latin">Tips</small><h2 id="nvm-tip-h">ก่อนฝากเงิน</h2></div></div>
         <ol class="nvm-steps">
             <li>ตรวจจำนวนเงินให้ถูกต้องก่อนกดยืนยัน</li>
-            <li>พร้อมเพย์: สแกน QR จากแอปธนาคาร ยอดเข้ากระเป๋าอัตโนมัติ</li>
-            <li>โอนธนาคาร: โอนเข้าบัญชีบริษัทที่แสดงในหน้าถัดไปเท่านั้น และโอนให้ตรงทุกสตางค์ เก็บสลิปไว้เผื่อต้องแนบ</li>
+            @if($hasPromptpay)
+                <li>พร้อมเพย์: สแกน QR จากแอปธนาคาร ยอดเข้ากระเป๋าอัตโนมัติ</li>
+            @endif
+            @if($hasBank)
+                <li>โอนธนาคาร: โอนเข้าบัญชีบริษัทที่แสดงในหน้าถัดไปเท่านั้น ให้ตรงทุกสตางค์ แล้วแนบสลิปในหน้านั้น</li>
+                <li>โอนยอดไม่ตรง ไม่ต้องโอนใหม่ แนบสลิปใบที่โอนไปแล้วในบิลเดิม</li>
+            @endif
             <li>ทุกรายการถูกบันทึกในประวัติธุรกรรม มีปัญหาติดต่อฝ่ายสนับสนุนได้เลย</li>
         </ol>
         @if($nvR('user.wallet.transactions'))
@@ -192,7 +207,7 @@
                 submitBank(e) {
                     if ((parseFloat(this.amount) || 0) < this.min) {
                         e.preventDefault();
-                        window.showNotification('ยอดขั้นต่ำโอนผ่านธนาคาร ฿' + this.min + ' — ยอดน้อยกว่านี้ใช้พร้อมเพย์', 'error');
+                        window.showNotification('โอนผ่านธนาคารขั้นต่ำ ฿' + this.min + ' ' + o.lowHint, 'error');
                         return;
                     }
                     this.busy = true;

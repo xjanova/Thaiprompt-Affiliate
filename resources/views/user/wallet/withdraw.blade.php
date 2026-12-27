@@ -5,10 +5,10 @@
 @php
     // ถอนเงิน — ธีมโนวาเต็ม · ค่าธรรมเนียม/ภาษี/ยอดสุทธิมาจากเซิร์ฟเวอร์ (user.wallet.withdraw.preview) หน้าเว็บไม่คิดเลขเอง
     $nvR = fn ($name) => \Illuminate\Support\Facades\Route::has($name);
-    [$balInt, $balDec] = explode('.', number_format((float) $wallet->balance, 2));
     $minAmount = max(1, (float) $feePolicy['min_amount']);
-    $maxAmount = min((float) $wallet->balance, (float) $feePolicy['max_amount']);
-    // ยอดคงเหลือไม่ถึงขั้นต่ำ → ฟอร์มยังโชว์แต่กดส่งไม่ได้ พร้อมบอกเหตุผล
+    // ถอนได้จริง = ยอดในกระเป๋า − เงินเก็บปลายทางที่ไรเดอร์ต้องนำส่ง (คิดจากเซิร์ฟเวอร์)
+    $maxAmount = min($withdrawable, (float) $feePolicy['max_amount']);
+    // ยอดที่ถอนได้ไม่ถึงขั้นต่ำ → ฟอร์มยังโชว์แต่กดส่งไม่ได้ พร้อมบอกเหตุผล
     $canWithdraw = $maxAmount >= $minAmount;
     // 🧾 มียอดค้างชำระ → ถอนไม่ได้จนกว่าจะหักครบ บอกตั้งแต่ก่อนกรอกฟอร์ม
     $debtMessage = $debtMessage ?? null;
@@ -21,6 +21,21 @@
     $hasUsable = $usableMethods->isNotEmpty();
     // ส่งไม่ผ่านแล้วกลับมา → เลือกบัญชีเดิม ไม่งั้นใช้บัญชีค่าเริ่มต้น (เฉพาะบัญชีที่เลือกได้)
     $pickedMethod = (string) old('payment_method_id', optional($usableMethods->firstWhere('is_default', true) ?? $usableMethods->first())->id);
+    // 💰 (2026-12-26) ตัวเลขใหญ่บนสุดต้องไม่บอกว่า "ถอนได้" ถ้าตอนนี้ยังถอนไม่ได้จริง
+    $canSubmit = $canWithdraw && $hasUsable && ! $debtMessage;
+    $heroLabel = match (true) {
+        ! $canSubmit => 'ยอดใน'.$wallet->type_label.' (ยังถอนไม่ได้)',
+        $maxAmount < $withdrawable => 'ถอนได้สูงสุดต่อครั้ง',
+        default => 'ถอนได้ตอนนี้',
+    };
+    [$balInt, $balDec] = explode('.', number_format($canSubmit ? $maxAmount : (float) $wallet->balance, 2));
+    // ชื่อบัญชีในหน้าต่างยืนยัน
+    $accountText = fn ($m) => match ($m->type) {
+        'bank_transfer' => $m->bank_name.' •••• '.$last4($m->account_number).' · '.$m->account_name,
+        'promptpay' => 'พร้อมเพย์ •••• '.$last4($m->account_number).' · '.$m->account_name,
+        'paypal' => 'PayPal · '.$m->paypal_email,
+        default => (string) $m->name,
+    };
     $vChip = [
         'verified' => ['nvm-chip--ok', 'ยืนยันแล้ว'],
         'pending' => ['nvm-chip--warn', 'รอตรวจสอบ'],
@@ -45,10 +60,16 @@
             @endif
             <div class="nvm-eyebrow nvm-latin">Withdraw</div>
             <h1 id="nvm-wd-h">ถอนเงินจาก{{ $wallet->type_label }}</h1>
-            <p class="nvm-ph__lead">โอนเป็นรอบ {{ $payout['text'] }} · ขอวันนี้จะได้รับ{{ $payout['next'] }} · ชื่อบัญชีต้องตรงกับชื่อที่ยืนยันตัวตน</p>
+            <p class="nvm-ph__lead">แอดมินตรวจแล้วโอนเป็นรอบ ไม่ใช่โอนทันที · ขอวันนี้ ได้รอบ{{ $payout['next'] }}</p>
             <div data-tour="wallet.withdraw.balance" class="nvm-bal">
-                <small>ยอดที่ถอนได้ใน{{ $wallet->type_label }}</small>
+                <small>{{ $heroLabel }}</small>
                 <b class="nvm-foil nvm-num">฿{{ $balInt }}<span>.{{ $balDec }}</span></b>
+                @if($heldForCod > 0)
+                    <p>ยอดในกระเป๋า ฿{{ number_format((float) $wallet->balance, 2) }} · กันไว้นำส่งเงินเก็บปลายทาง ฿{{ number_format($heldForCod, 2) }}</p>
+                @endif
+                @if($pendingAmount > 0)
+                    <p>คำขอถอนที่ยังไม่โอน ฿{{ number_format($pendingAmount, 2) }} หักจากกระเป๋าไปแล้ว</p>
+                @endif
             </div>
         </div>
         <img class="nvm-ph__art" src="{{ asset('images/nova/wallet/withdraw.webp') }}" alt="" width="200" height="200">
@@ -72,8 +93,8 @@
     <section data-tour="wallet.withdraw.blocked" class="nvm-card nvm-alert" role="status">
         <img class="nvm-alert__img" src="{{ asset('images/nova/wallet/scale.webp') }}" alt="" width="58" height="58" loading="lazy">
         <div class="nvm-alert__txt">
-            <b>ยอดคงเหลือยังไม่ถึงขั้นต่ำ</b>
-            <p>ถอนได้ตั้งแต่ ฿{{ number_format($minAmount, 2) }} ขึ้นไป ตอนนี้มี ฿{{ number_format((float) $wallet->balance, 2) }}</p>
+            <b>ยอดที่ถอนได้ยังไม่ถึงขั้นต่ำ</b>
+            <p>ถอนได้ตั้งแต่ ฿{{ number_format($minAmount, 2) }} ขึ้นไป ตอนนี้ถอนได้ ฿{{ number_format($withdrawable, 2) }}</p>
         </div>
     </section>
 @endif
@@ -118,8 +139,8 @@
             </div>
         @else
             <form method="POST" action="{{ route('user.wallet.withdraw.submit') }}" class="nvm-form" x-ref="form"
-                  x-data="nvmWithdraw({ url: @js(route('user.wallet.withdraw.preview')), wallet: @js($wallet->type), amount: @js((string) old('amount', '')), max: {{ $maxAmount }}, can: @js($canWithdraw && $hasUsable && ! $debtMessage) })"
-                  @submit.prevent="send()" @pageshow.window="busy = false">
+                  x-data="nvmWithdraw({ url: @js(route('user.wallet.withdraw.preview')), wallet: @js($wallet->type), amount: @js((string) old('amount', '')), max: {{ $maxAmount }}, can: @js($canSubmit), method: @js($pickedMethod), accounts: @js($usableMethods->mapWithKeys(fn ($m) => [(string) $m->id => $accountText($m)])) })"
+                  @submit.prevent="review()" @pageshow.window="busy = false; asking = false">
                 @csrf
                 <input type="hidden" name="wallet" value="{{ $wallet->type }}">
                 {{-- ยอดที่ลูกค้าเห็นตอนกดยืนยัน — ถ้าเงินในกระเป๋าหรืออัตราเปลี่ยนไปแล้ว ระบบจะให้ดูยอดใหม่ก่อน --}}
@@ -134,7 +155,7 @@
                                 [$vCls, $vTxt] = $vChip[$method->verification_state] ?? $vChip['pending'];
                             @endphp
                             <label class="nvm-opt {{ $canPick ? '' : 'opacity-60 cursor-not-allowed' }}" @if(! $canPick) aria-disabled="true" @endif>
-                                <input type="radio" name="payment_method_id" value="{{ $method->id }}" required @checked($canPick && $pickedMethod === (string) $method->id) @disabled(! $canPick)>
+                                <input type="radio" name="payment_method_id" value="{{ $method->id }}" x-model="method" required @checked($canPick && $pickedMethod === (string) $method->id) @disabled(! $canPick)>
                                 <img src="{{ asset('images/nova/wallet/'.($method->type === 'promptpay' ? 'qr' : ($method->type === 'paypal' ? 'transfer' : 'bank')).'.webp') }}" alt="" width="44" height="44" loading="lazy">
                                 <span>
                                     @if($method->type === 'bank_transfer')
@@ -174,20 +195,26 @@
                 <div data-tour="wallet.withdraw.amount" class="nvm-field">
                     <label class="nvm-label" for="wd-amount">จำนวนเงินที่ถอน (บาท) <em>*</em></label>
                     <div class="nvm-amount"><span>฿</span><input id="wd-amount" type="number" name="amount" step="0.01" min="{{ $minAmount }}" max="{{ $maxAmount }}" inputmode="decimal" required class="nvm-input @error('amount') is-bad @enderror" placeholder="0.00" x-model="amount" @input="queue()"></div>
-                    <div class="nvm-picks">
-                        <button type="button" @click="amount = String(max); load()">ถอนทั้งหมด ฿{{ number_format($maxAmount, 2) }}</button>
-                    </div>
-                    <span class="nvm-help">ขั้นต่ำ ฿{{ number_format($minAmount, 2) }} · สูงสุด ฿{{ number_format($maxAmount, 2) }}</span>
-                    <span class="nvm-err" x-show="amt > max" x-cloak>ยอดเกินกว่าที่ถอนได้</span>
+                    @if($canWithdraw)
+                        <div class="nvm-picks">
+                            <button type="button" @click="amount = String(max); load()">{{ $maxAmount < $withdrawable ? 'ถอนสูงสุด' : 'ถอนทั้งหมด' }} ฿{{ number_format($maxAmount, 2) }}</button>
+                        </div>
+                        <span class="nvm-help">ขั้นต่ำ ฿{{ number_format($minAmount, 2) }} · สูงสุด ฿{{ number_format($maxAmount, 2) }}</span>
+                        <span class="nvm-err" x-show="amt > max" x-cloak>เกินยอดที่ถอนได้ ถอนได้สูงสุด ฿{{ number_format($maxAmount, 2) }}</span>
+                    @endif
                 </div>
 
                 {{-- สรุปยอดสุทธิ — ตัวเลขจากเซิร์ฟเวอร์ (สูตรเดียวกับตอนสร้างคำขอ) --}}
                 <div data-tour="wallet.withdraw.summary" class="nvm-mini" x-show="amt > 0" x-cloak aria-live="polite">
+                    <div class="nvm-net" :class="loading ? 'opacity-50' : ''" x-show="result">
+                        <small>เงินที่จะเข้าบัญชี</small>
+                        <b class="nvm-num" x-text="'฿' + fmt(result?.net_amount)"></b>
+                    </div>
                     <dl class="nvm-kv" :class="loading ? 'opacity-50' : ''" x-show="result">
-                        <dt>ยอดถอน</dt><dd class="nvm-num" x-text="'฿' + fmt(result?.amount)"></dd>
-                        <dt>ค่าธรรมเนียม</dt><dd class="nvm-num" x-text="'-฿' + fmt(result?.fee)"></dd>
-                        <dt x-show="lines.length">ภาษีหัก ณ ที่จ่าย</dt><dd class="nvm-num" x-show="lines.length" x-text="'-฿' + fmt(result?.tax)"></dd>
-                        <dt class="nvm-kv__total">ยอดที่จะได้รับ</dt><dd class="nvm-num nvm-kv__total" x-text="'฿' + fmt(result?.net_amount)"></dd>
+                        <dt>หักจากกระเป๋า</dt><dd class="nvm-num" x-text="'฿' + fmt(result?.amount)"></dd>
+                        <dt>ค่าธรรมเนียม</dt><dd class="nvm-num" x-text="cut(result?.fee)"></dd>
+                        <dt x-show="lines.length">ภาษีหัก ณ ที่จ่าย</dt><dd class="nvm-num" x-show="lines.length" x-text="cut(result?.tax)"></dd>
+                        <dt>เหลือในกระเป๋า</dt><dd class="nvm-num" x-text="'฿' + fmt(result?.balance_after)"></dd>
                         <dt>รอบโอน</dt><dd x-text="result?.payout_date_text"></dd>
                     </dl>
                     <div x-show="result && lines.length" :class="loading ? 'opacity-50' : ''">
@@ -222,7 +249,30 @@
 
                 <div data-tour="wallet.withdraw.submit" class="nvm-filter__btns">
                     <a href="{{ route('user.wallet.index') }}" class="nvm-btn nvm-btn--line">ยกเลิก</a>
-                    <button type="submit" class="nvm-btn nvm-btn--gold" :disabled="! can || busy || loading || amt > max"><svg class="nvm-ico"><use href="#nvm-i-cash"/></svg><span x-text="busy ? 'กำลังส่งคำขอ…' : 'ยืนยันการถอนเงิน'">ยืนยันการถอนเงิน</span></button>
+                    <button type="submit" class="nvm-btn nvm-btn--gold" :disabled="! can || busy || loading || amt > max"><svg class="nvm-ico"><use href="#nvm-i-cash"/></svg><span x-text="! can ? 'ยังถอนไม่ได้' : (busy ? 'กำลังส่งคำขอ…' : 'ตรวจยอดและยืนยัน')">ตรวจยอดและยืนยัน</span></button>
+                </div>
+
+                {{-- ทวนก่อนส่ง: เงินออกจากกระเป๋าเท่าไร เข้าบัญชีไหน เท่าไร เมื่อไร --}}
+                <div class="nvm-modal" :class="{ 'is-open': asking }" x-show="asking" x-cloak x-transition.opacity role="dialog" aria-modal="true" aria-labelledby="nvm-wdc-h" @click.self="if (! busy) asking = false" @keydown.escape.window="if (! busy) asking = false">
+                    <div class="nvm-card nvm-modal__box">
+                        <h2 id="nvm-wdc-h" tabindex="-1" x-ref="ask">ยืนยันถอนเงิน?</h2>
+                        <div class="nvm-net">
+                            <small>เงินที่จะเข้าบัญชี</small>
+                            <b class="nvm-num" x-text="'฿' + fmt(result?.net_amount)"></b>
+                        </div>
+                        <dl class="nvm-kv">
+                            <dt>เข้าบัญชี</dt><dd x-text="accounts[method] || ''"></dd>
+                            <dt>รอบโอน</dt><dd x-text="result?.payout_date_text"></dd>
+                            <dt>หักจากกระเป๋า</dt><dd class="nvm-num" x-text="'฿' + fmt(result?.amount)"></dd>
+                            <dt>ค่าธรรมเนียม</dt><dd class="nvm-num" x-text="cut(result?.fee)"></dd>
+                            <dt x-show="lines.length">ภาษีหัก ณ ที่จ่าย</dt><dd class="nvm-num" x-show="lines.length" x-text="cut(result?.tax)"></dd>
+                        </dl>
+                        <p class="nvm-note nvm-gap-t"><svg class="nvm-ico"><use href="#nvm-i-info"/></svg><span>ส่งแล้วเงินออกจากกระเป๋าทันที แอดมินตรวจก่อนโอนตามรอบ ระหว่างรอตรวจยกเลิกได้ เงินคืนเข้ากระเป๋าเต็มยอด</span></p>
+                        <div class="nvm-filter__btns">
+                            <button type="button" class="nvm-btn nvm-btn--line" :disabled="busy" @click="asking = false">แก้ไข</button>
+                            <button type="button" class="nvm-btn nvm-btn--gold" :disabled="busy" @click="send()"><span x-text="busy ? 'กำลังส่งคำขอ…' : 'ยืนยันถอนเงิน'">ยืนยันถอนเงิน</span></button>
+                        </div>
+                    </div>
                 </div>
             </form>
         @endif
@@ -233,6 +283,7 @@
             <div class="nvm-sec-h"><div><small class="nvm-latin">Conditions</small><h2 id="nvm-rule-h">เงื่อนไขการถอนเงิน</h2></div></div>
             <ol class="nvm-steps">
                 <li>ถอนขั้นต่ำ ฿{{ number_format($minAmount) }}</li>
+                <li>ส่งคำขอแล้วเงินออกจากกระเป๋าทันที ระหว่างรอตรวจยกเลิกได้ เงินคืนเข้ากระเป๋าเต็มยอด</li>
                 <li><div class="min-w-0 flex-1">{{ $feePolicy['fee_text'] }}</div></li>
                 @if($taxPolicy)
                     {{-- ภาษีตามที่มาของเงิน — ที่มาที่มีเงินอยู่ในกระเป๋าขึ้นก่อน --}}
@@ -276,7 +327,10 @@
                 amount: o.amount,
                 max: o.max,
                 can: o.can,
+                method: o.method,
+                accounts: o.accounts,
                 busy: false,
+                asking: false,
                 result: null,
                 error: '',
                 loading: false,
@@ -286,6 +340,7 @@
                 get amt() { var a = parseFloat(this.amount); return isNaN(a) || a <= 0 ? 0 : a; },
                 get lines() { return (this.result && this.result.tax_breakdown) || []; },
                 fmt(n) { return Number(n || 0).toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); },
+                cut(n) { return Number(n) > 0 ? '-฿' + this.fmt(n) : 'ไม่มี'; },
                 lineText(l) {
                     return l.label + ' ฿' + this.fmt(l.amount)
                         + (l.rate > 0 ? ' หักภาษี ' + l.rate + '% = ฿' + this.fmt(l.tax) : ' ไม่หักภาษี')
@@ -321,16 +376,17 @@
                         if (seq === this.seq) this.loading = false;
                     }
                 },
-                async send() {
-                    if (this.busy || ! this.can) return;
+                // กดปุ่มหลัก = เปิดหน้าต่างทวนยอดก่อนเสมอ (กด Enter ตอนยอดใหม่ยังไม่มา → รอยอดจริงจากเซิร์ฟเวอร์ก่อน)
+                async review() {
+                    if (this.busy || this.asking || ! this.can) return;
+                    if (! this.result || this.loading) await this.load();
+                    if (! this.result || this.loading || ! this.result.can_submit) return;
+                    this.asking = true;
+                    setTimeout(() => this.$refs.ask.focus(), 60); // x-show แสดงกล่องช้ากว่า $nextTick
+                },
+                send() {
+                    if (this.busy || ! this.asking || ! this.result || ! this.result.can_submit) return;
                     this.busy = true;
-                    // กด Enter ตอนยอดใหม่ยังไม่มา → รอยอดจริงก่อน ลูกค้าต้องเห็นยอดที่จะได้รับก่อนส่งเสมอ
-                    if (! this.result || this.loading) {
-                        await this.load();
-                        this.busy = false;
-                        return;
-                    }
-                    if (! this.result.can_submit) { this.busy = false; return; }
                     this.$nextTick(() => this.$refs.form.submit());
                 },
             };

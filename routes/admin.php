@@ -430,7 +430,7 @@ Route::prefix('bank-payout')->name('bank-payout.')->controller(\App\Http\Control
 // 🧾 สลิปเติมเงินรอตรวจ (2026-12-21) — บิลโอนธนาคาร + แนบสลิป ที่ SlipOK ตัดสินเองไม่ได้
 Route::prefix('wallet-topup-slips')->name('wallet-topup-slips.')->controller(\App\Http\Controllers\Admin\WalletTopupSlipController::class)->group(function () {
     Route::get('/', 'index')->name('index');
-    Route::get('/{id}/slip', 'slip')->whereNumber('id')->name('slip');
+    Route::get('/{id}/slip/{no?}', 'slip')->whereNumber('id')->whereNumber('no')->name('slip');
     Route::post('/{id}/approve', 'approve')->whereNumber('id')->name('approve');
     Route::post('/{id}/reject', 'reject')->whereNumber('id')->name('reject');
     Route::post('/{id}/recheck', 'recheck')->whereNumber('id')->middleware('throttle:20,1')->name('recheck');
@@ -1698,6 +1698,15 @@ Route::prefix('tax-invoices')->name('tax-invoices.')->group(function () {
     Route::get('/{taxInvoice}', [\App\Http\Controllers\Admin\TaxInvoiceRequestController::class, 'show'])->name('show');
     Route::post('/{taxInvoice}/issue', [\App\Http\Controllers\Admin\TaxInvoiceRequestController::class, 'issue'])->name('issue');
     Route::post('/{taxInvoice}/reject', [\App\Http\Controllers\Admin\TaxInvoiceRequestController::class, 'reject'])->name('reject');
+});
+
+// 🧾 (2026-12-27) หนังสือรับรอง 50 ทวิ + ไฟล์ ภ.ง.ด.3/53 (สิทธิ์ approve_withdrawals ตรวจใน controller)
+Route::prefix('withholding-certificates')->name('withholding-certificates.')->controller(\App\Http\Controllers\Admin\WithholdingCertificateController::class)->group(function () {
+    Route::get('/', 'index')->name('index');
+    Route::post('/payer', 'savePayer')->name('payer');
+    Route::get('/export/{kind}', 'export')->whereIn('kind', ['individual', 'company'])->middleware('throttle:20,1')->name('export');
+    Route::get('/{certificate}', 'show')->whereNumber('certificate')->name('show');
+    Route::post('/{certificate}/reissue', 'reissue')->whereNumber('certificate')->name('reissue');
 });
 
 Route::prefix('pricing')->name('pricing.')->group(function () {

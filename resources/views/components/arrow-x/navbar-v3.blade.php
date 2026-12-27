@@ -93,13 +93,12 @@
 
     {{-- Right Section: Search, Notifications, Dark Mode, Profile --}}
     <div class="flex items-center gap-1 sm:gap-2 md:gap-4">
-        {{-- 🇹🇭 Wiki Button - ลิงก์ไปหน้า Wiki หลัก --}}
-        <a href="{{ route('wiki.index') }}"
-           class="hidden sm:inline-flex items-center gap-1.5 sm:gap-2 px-2 sm:px-3 py-1.5 sm:py-2 text-xs sm:text-sm font-bold rounded-lg sm:rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white shadow-lg relative"
-           title="🇹🇭 เรื่องราว ThaiPrompt - ทำไมต้องมีระบบของคนไทย">
-            <span class="text-sm sm:text-base">🇹🇭</span>
-            <span class="hidden xs:inline">wiki</span>
-            <span class="absolute -top-1 -right-1 w-2 h-2 sm:w-2.5 sm:h-2.5 bg-red-500 rounded-full"></span>
+        {{-- 🎓 ห้องเรียน (2026-12-26 แทนปุ่ม wiki ที่เจ้าของสั่งปิด) --}}
+        <a href="{{ route('user.classroom.index') }}"
+           class="hidden sm:inline-flex items-center gap-1.5 sm:gap-2 px-2 sm:px-3 py-1.5 sm:py-2 text-xs sm:text-sm font-bold rounded-lg sm:rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white shadow-lg"
+           title="ห้องเรียน เรียนวิธีใช้งานฟรี">
+            <span class="text-sm sm:text-base">🎓</span>
+            <span class="hidden xs:inline">ห้องเรียน</span>
         </a>
 
         {{-- Search Bar (Hidden on Mobile) --}}
@@ -191,11 +190,11 @@
                  x-transition:leave-end="opacity-0 scale-95"
                  class="absolute top-full right-0 mt-2 w-56 glass-dropdown rounded-xl shadow-2xl border border-white/30 overflow-hidden z-[9999]">
 
-                {{-- Wiki --}}
-                <a href="{{ route('wiki.index') }}"
+                {{-- ห้องเรียน --}}
+                <a href="{{ route('user.classroom.index') }}"
                    class="flex items-center gap-3 px-4 py-3 hover:bg-white/10 transition-all text-white text-sm">
-                    <span class="text-lg">🇹🇭</span>
-                    <span>Wiki ThaiPrompt</span>
+                    <span class="text-lg">🎓</span>
+                    <span>ห้องเรียน</span>
                 </a>
 
                 {{-- Video Coins (ซ่อนบน sm) --}}
@@ -393,18 +392,13 @@
                         <span class="text-white text-sm drop-shadow">ตั้งค่า</span>
                     </a>
 
-                    {{-- คู่มือการใช้งาน - ใช้ route ตาม dashboard ที่กำลังใช้งาน --}}
-                    @php
-                        $userGuideRoute = $isAdmin ? 'admin.user-guide.index' :
-                                         ($isSeller ? 'seller.user-guide.index' :
-                                         'user.user-guide.index');
-                    @endphp
-                    <a href="{{ route($userGuideRoute) }}"
+                    {{-- แอดมินใช้คู่มือผู้ดูแลระบบ · คนอื่นเรียนในห้องเรียน (คู่มือแบบเก่าปิดแล้ว 2026-12-26) --}}
+                    <a href="{{ route($isAdmin ? 'admin.user-guide.index' : 'user.classroom.index') }}"
                        class="flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-white/10 transition-all group">
                         <div class="w-9 h-9 rounded-lg bg-white/10 flex items-center justify-center text-white/80 group-hover:bg-indigo-500/30 group-hover:text-white transition-all">
-                            <i class="fas fa-book-open"></i>
+                            <i class="fas {{ $isAdmin ? 'fa-book-open' : 'fa-graduation-cap' }}"></i>
                         </div>
-                        <span class="text-white text-sm drop-shadow">คู่มือการใช้งาน</span>
+                        <span class="text-white text-sm drop-shadow">{{ $isAdmin ? 'คู่มือผู้ดูแลระบบ' : 'ห้องเรียน' }}</span>
                     </a>
                 </div>
 

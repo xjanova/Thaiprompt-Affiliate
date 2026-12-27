@@ -23,25 +23,53 @@
     $methodLabels = ['promptpay' => 'พร้อมเพย์', 'bank_transfer' => 'โอนธนาคาร', 'bank_transfer_slip' => 'โอนธนาคาร (แนบสลิป)', 'credit_card' => 'บัตรเครดิต', 'pending' => 'ยังไม่เลือก'];
     $payAmount = (float) $transaction->amount;
     $creditAmount = (float) data_get($transaction->metadata, 'original_amount', $payAmount);
-    $live = in_array($st, ['pending', 'processing'], true) && ! $expired;
+    $satang = round($payAmount - $creditAmount, 2);
+    $walletLabel = \App\Models\Wallet::typeLabel(\App\Support\Wallet\TopupWallet::of($transaction));
+    $isOpen = in_array($st, ['pending', 'processing'], true);
+    $live = $isOpen && ! $expired;
+    $isBank = $transaction->payment_method === 'bank_transfer';
+    $isSlip = $transaction->payment_method === 'bank_transfer_slip';
 
-    // 🏦 (2026-12-25) บิลโอนธนาคารยอดเฉพาะ — บอกให้โอนก่อน ไม่ใช่ "กำลังตรวจสอบ" · แนบสลิปได้ตลอดที่บิลยังเปิด
-    $canAttachSlip = $transaction->payment_method === 'bank_transfer' && in_array($st, ['pending', 'processing'], true)
-        && $nvR('user.wallet.topup.slip');
-    if ($canAttachSlip && ! $expired) {
-        [$label, $tone, $art, $lead] = ['รอรับยอดโอน', 'warn', 'hourglass', 'โอนตามยอดด้านล่างให้ตรงทุกสตางค์ เงินเข้าแล้วหน้านี้อัปเดตเอง'];
+    // 🏦 (2026-12-25) บิลที่ยังรอเงินเข้า — บอกให้โอนก่อน ไม่ใช่ "กำลังตรวจสอบ"
+    if ($live && ($isBank || $transaction->payment_method === 'promptpay')) {
+        [$label, $tone, $art, $lead] = ['รอรับยอดโอน', 'warn', 'hourglass', $satang > 0
+            ? 'โอนตามยอดนี้ให้ตรงทุกสตางค์ อย่าปัดเศษ'
+            : 'โอนตามยอดนี้ เงินเข้าแล้วหน้านี้อัปเดตเอง'];
+    }
+    if ($expired && $isBank && $isOpen) {
+        $lead = 'เลยเวลาชำระแล้ว ถ้าโอนไปแล้ว แนบสลิปด้านล่างได้เลย ไม่ต้องโอนซ้ำ';
     }
 
+    // 💸 (2026-12-26) ตัวเลขใหญ่สุด = เงินที่ต้องโอนจริง · เดิมโชว์ยอดเข้ากระเป๋า ลูกค้าจึงโอนไม่ครบเศษสตางค์
+    $toPay = $live && ! $isSlip && $transaction->payment_method !== 'pending';
+    [$heroLabel, $heroAmount] = match (true) {
+        $toPay => [$isBank || $transaction->payment_method === 'promptpay' ? 'ยอดที่ต้องโอน' : 'ยอดที่ต้องชำระ', $payAmount],
+        $st === 'completed' => ['ยอดเข้า'.$walletLabel, $creditAmount],
+        default => ['ยอดที่ขอเติม', $creditAmount],
+    };
+
+    // 🧾 สลิปของบิลนี้ — แนบเพิ่มในบิลเดิมได้ตลอดที่บิลยังเปิด (โอนเพิ่ม/แนบผิดใบ)
+    $slips = $slips ?? [];
+    $maxSlips = \App\Support\Wallet\TopupSlips::MAX;
+    $slipsFull = count($slips) >= $maxSlips;
+    $canAttachSlip = ($isBank || $isSlip) && $isOpen && ! $slipsFull && $nvR('user.wallet.topup.slip');
+
     // 🧾 (2026-12-21) บิลโอนธนาคาร + แนบสลิป — ระบบตรวจ SlipOK เอง ไม่หมดอายุ
-    $isSlip = $transaction->payment_method === 'bank_transfer_slip';
     $slipDecision = $slipCheck['decision'] ?? null;
-    if ($isSlip && in_array($st, ['pending', 'processing'], true)) {
-        [$label, $tone, $art, $lead] = $slipDecision
-            ? ['รอแอดมินตรวจสลิป', 'warn', 'hourglass', $slipMessage ?? 'แอดมินจะตรวจสอบและเติมเงินให้ภายใน 24 ชั่วโมง']
-            : ['กำลังตรวจสลิปอัตโนมัติ', 'info', 'hourglass', 'ระบบกำลังตรวจสลิปกับธนาคาร หน้านี้อัปเดตเองเมื่อเสร็จ'];
+    $needsNewSlip = $isSlip && $isOpen && $slipDecision === 'duplicate';
+    if ($isSlip && $isOpen) {
+        [$label, $tone, $art, $lead] = match (true) {
+            $needsNewSlip => ['สลิปนี้ใช้ไปแล้ว', 'bad', 'empty', $slipMessage],
+            (bool) $slipDecision => ['รอแอดมินตรวจสลิป', 'warn', 'hourglass', ($slipMessage ?? 'แอดมินจะตรวจสอบและเติมเงินให้ภายใน 24 ชั่วโมง').' ระหว่างนี้ไม่ต้องโอนซ้ำ'],
+            default => ['กำลังตรวจสลิปอัตโนมัติ', 'info', 'hourglass', 'ได้รับสลิปแล้ว ระบบกำลังตรวจกับธนาคาร หน้านี้อัปเดตเองเมื่อเสร็จ ไม่ต้องโอนซ้ำ'],
+        };
         // เช็คซ้ำเฉพาะระหว่างรอผลตรวจอัตโนมัติ — ส่งให้แอดมินแล้วไม่ต้องเช็คถี่
         $live = ! $slipDecision;
     }
+
+    // 💰 เติมเงินไปแล้วแต่ยังมีสลิปใบอื่น/ยอดเกินที่แอดมินยังไม่ได้จัดการ
+    $overpay = (array) data_get($transaction->metadata, 'overpay', []);
+    $otherSlips = $st === 'completed' && empty($overpay['resolved_at']) ? (int) ($overpay['other_slips'] ?? 0) : 0;
     if ($isSlip && $st === 'failed') {
         $lead = 'แอดมินปฏิเสธรายการนี้'.($transaction->notes ? ': '.$transaction->notes : '').' — หากมีข้อสงสัยติดต่อฝ่ายสนับสนุน';
     }
@@ -58,17 +86,84 @@
             <div class="nvm-eyebrow nvm-latin">Top up status</div>
             <h1 id="nvm-ts-h">{{ $label }}</h1>
             <p class="nvm-ph__lead">{{ $lead }}</p>
-            <div class="nvm-bal">
-                <small>ยอดเข้ากระเป๋า</small>
-                @php [$cInt, $cDec] = explode('.', number_format($creditAmount, 2)); @endphp
-                <b class="nvm-foil nvm-num">฿{{ $cInt }}<span>.{{ $cDec }}</span></b>
-            </div>
+            @if($toPay)
+                {{-- สตางค์ตัวเท่ากันกับบาท — เศษคือส่วนที่ลูกค้าพลาดบ่อยที่สุด --}}
+                <div class="nvm-bal nvm-bal--pay" x-data>
+                    <small>{{ $heroLabel }}</small>
+                    <b class="nvm-foil nvm-num">฿{{ number_format($heroAmount, 2) }}</b>
+                    <button type="button" class="nvm-btn nvm-btn--gold" @click="nvmCopy(@js(number_format($heroAmount, 2, '.', '')), 'คัดลอกยอดแล้ว')"><svg class="nvm-ico"><use href="#nvm-i-copy"/></svg>คัดลอกยอด</button>
+                    <p>เข้า{{ $walletLabel }} ฿{{ number_format($creditAmount, 2) }}@if($satang > 0) · เศษ ฿{{ number_format($satang, 2) }} ใช้บอกว่าเป็นยอดของคุณ ไม่เข้ากระเป๋า@endif</p>
+                </div>
+            @else
+                <div class="nvm-bal">
+                    <small>{{ $heroLabel }}</small>
+                    @php [$cInt, $cDec] = explode('.', number_format($heroAmount, 2)); @endphp
+                    <b class="nvm-foil nvm-num">฿{{ $cInt }}<span>.{{ $cDec }}</span></b>
+                </div>
+            @endif
         </div>
         <img class="nvm-ph__art" src="{{ asset('images/nova/wallet/'.$art.'.webp') }}" alt="" width="200" height="200">
     </div>
 </section>
 
 <div class="nvm-split" @if($live) x-data="nvmTopupWatch(@js(route('user.wallet.topup.check', $transaction->transaction_id)), @js(optional($transaction->expired_at)->toIso8601String()), @js($isSlip))" @endif>
+    <div class="nvm-stack">
+    @if($otherSlips > 0)
+        <section class="nvm-card nvm-alert nvm-alert--info" role="status">
+            <span class="nvm-alert__ic"><svg class="nvm-ico"><use href="#nvm-i-info"/></svg></span>
+            <div class="nvm-alert__txt">
+                <b>ยังมีสลิปอีก {{ $otherSlips }} ใบที่แอดมินกำลังตรวจ</b>
+                <p>ไม่ต้องแนบสลิปเดิมในรายการใหม่ ถ้าเป็นเงินที่โอนเพิ่ม แอดมินจะจัดการให้</p>
+            </div>
+        </section>
+    @endif
+
+    @if(! empty($companyAccount) || $canAttachSlip || $slips)
+    <section class="nvm-card nvm-box" aria-labelledby="nvm-tsb-h">
+        <div class="nvm-sec-h">
+            <div><small class="nvm-latin">Bank transfer</small><h2 id="nvm-tsb-h">{{ $slips ? 'สลิปที่แนบแล้ว '.count($slips).' ใบ' : (empty($companyAccount) ? 'แนบสลิปการโอน' : 'โอนเข้าบัญชีนี้') }}</h2></div>
+        </div>
+        @if(! empty($companyAccount))
+            {{-- 🏦 บิลโอนธนาคาร — บัญชีบริษัท + ยอดตรงทุกสตางค์ --}}
+            <div data-tour="wallet.topup-status.bank">
+                @include('user.wallet.partials.company-account', ['account' => $companyAccount, 'amount' => $payAmount, 'qr' => $companyQr ?? null])
+            </div>
+        @endif
+        @if($slips)
+            <ul class="nvm-slips">
+                @foreach(array_reverse($slips) as $slip)
+                    <li>
+                        <b>ใบที่ {{ $slip['no'] }} <small class="nvm-num">แนบ {{ $slip['at']->format('d/m/Y H:i') }}</small></b>
+                        {{-- บิลปิดแล้ว: ข้อความ "แอดมินจะตรวจ…" ไม่จริงอีกต่อไป เหลือเฉพาะใบที่ตรวจผ่าน --}}
+                        @if($isOpen || $slip['approved'])<span>{{ $slip['message'] }}</span>@endif
+                    </li>
+                @endforeach
+            </ul>
+        @endif
+        @if($canAttachSlip)
+            {{-- 🧾 โอนยอดไม่ตรง โอนเพิ่ม หรือแนบผิดใบ → แนบสลิปกับบิลใบเดิม ไม่ต้องสร้างรายการใหม่ --}}
+            <form method="POST" action="{{ route('user.wallet.topup.slip', $transaction->transaction_id) }}" enctype="multipart/form-data" class="nvm-form nvm-gap-t" x-data="{ sending: false }" @submit="if (sending) { $event.preventDefault(); return; } sending = true" @pageshow.window="sending = false">
+                @csrf
+                <div class="nvm-field">
+                    <label class="nvm-label" for="ts-slip">{{ $slips ? 'โอนเพิ่ม หรือแนบผิดใบ? แนบสลิปเพิ่ม' : 'โอนแล้ว แนบสลิป' }}</label>
+                    <input id="ts-slip" type="file" name="slip" accept="image/jpeg,image/png" required class="nvm-input nvm-file @error('slip') is-bad @enderror">
+                    @error('slip')<span class="nvm-err" role="alert">{{ $message }}</span>@enderror
+                    @if($slips)
+                        <span class="nvm-help">แนบได้อีก {{ $maxSlips - count($slips) }} ใบ · ยังไม่ได้โอนเพิ่ม ไม่ต้องแนบ และไม่ต้องโอนซ้ำ</span>
+                    @else
+                        <span class="nvm-help">โอนยอดไม่ตรงก็แนบได้ <b>ไม่ต้องโอนใหม่</b> · ให้เห็นยอด เวลาโอน และ QR ในสลิป ถ้าสลิปไม่มี QR แอดมินจะตรวจให้</span>
+                    @endif
+                </div>
+                <div class="nvm-filter__btns">
+                    <button type="submit" class="nvm-btn {{ $slips && ! $needsNewSlip ? 'nvm-btn--line' : 'nvm-btn--gold' }}" :disabled="sending"><svg class="nvm-ico"><use href="#nvm-i-send"/></svg><span x-text="sending ? 'กำลังส่ง…' : '{{ $slips ? 'ส่งสลิปเพิ่ม' : 'ส่งสลิป' }}'">{{ $slips ? 'ส่งสลิปเพิ่ม' : 'ส่งสลิป' }}</span></button>
+                </div>
+            </form>
+        @elseif($isSlip && $isOpen && $slipsFull)
+            <p class="nvm-note"><svg class="nvm-ico"><use href="#nvm-i-info"/></svg><span>แนบครบ {{ $maxSlips }} ใบแล้ว ถ้ามีข้อมูลเพิ่ม แจ้งฝ่ายสนับสนุนพร้อมรหัสรายการ</span></p>
+        @endif
+    </section>
+    @endif
+
     <section class="nvm-card nvm-box" aria-labelledby="nvm-tsd-h">
         <div class="nvm-sec-h">
             <div><small class="nvm-latin">Details</small><h2 id="nvm-tsd-h">รายละเอียดรายการ</h2></div>
@@ -76,10 +171,10 @@
         </div>
         <dl data-tour="wallet.topup-status.detail" class="nvm-kv">
             <dt>รหัสรายการ</dt><dd class="nvm-num">{{ $transaction->transaction_id }}</dd>
-            <dt>ยอดที่ชำระ</dt><dd class="nvm-num">฿{{ number_format($payAmount, 2) }}</dd>
-            @if(abs($creditAmount - $payAmount) >= 0.005)
+            <dt>{{ $toPay ? $heroLabel : ($st === 'completed' && ! $isSlip ? 'ยอดที่ชำระ' : 'ยอดในบิล') }}</dt><dd class="nvm-num">฿{{ number_format($payAmount, 2) }}</dd>
+            @if($satang > 0 && $satang < 1)
                 {{-- 🐛 (2026-10-29) เดิมโชว์แค่ยอดที่มีสตางค์จับคู่ (เช่น 500.37) แต่เข้ากระเป๋าจริง 500 ลูกค้าเข้าใจว่าเงินหาย --}}
-                <dt>สตางค์จับคู่อัตโนมัติ</dt><dd class="nvm-num">฿{{ number_format($payAmount - $creditAmount, 2) }}</dd>
+                <dt>เศษสตางค์จับคู่ (ไม่เข้ากระเป๋า)</dt><dd class="nvm-num">฿{{ number_format($satang, 2) }}</dd>
             @endif
             <dt>ช่องทาง</dt><dd>{{ $methodLabels[$transaction->payment_method] ?? $transaction->payment_method }}</dd>
             <dt>สร้างเมื่อ</dt><dd class="nvm-num">{{ $transaction->created_at->format('d/m/Y H:i') }}</dd>
@@ -88,32 +183,8 @@
             @elseif($transaction->expired_at)
                 <dt>หมดอายุ</dt><dd class="nvm-num">{{ $transaction->expired_at->format('d/m/Y H:i') }}</dd>
             @endif
-            @if($isSlip && ! empty($slipMessage))
-                <dt>ผลตรวจสลิป</dt><dd>{{ $slipMessage }}</dd>
-            @endif
-            <dt class="nvm-kv__total">เข้า{{ \App\Models\Wallet::typeLabel(\App\Support\Wallet\TopupWallet::of($transaction)) }}</dt><dd class="nvm-num nvm-kv__total">฿{{ number_format($creditAmount, 2) }}</dd>
+            <dt class="nvm-kv__total">{{ $st === 'completed' ? 'เข้า' : 'จะเข้า' }}{{ $walletLabel }}</dt><dd class="nvm-num nvm-kv__total">฿{{ number_format($creditAmount, 2) }}</dd>
         </dl>
-        @if(! empty($companyAccount))
-            {{-- 🏦 บิลโอนธนาคาร (จับคู่ด้วย SMS) — บัญชีบริษัท + ยอดตรงทุกสตางค์ --}}
-            <div data-tour="wallet.topup-status.bank" class="nvm-gap-t">
-                @include('user.wallet.partials.company-account', ['account' => $companyAccount, 'amount' => $payAmount, 'qr' => $companyQr ?? null])
-            </div>
-        @endif
-        @if($canAttachSlip)
-            {{-- 🧾 ทางสำรอง: ระบบยังไม่เห็นเงินเข้า / โอนยอดไม่ตรง → แนบสลิปกับบิลใบเดิม --}}
-            <form method="POST" action="{{ route('user.wallet.topup.slip', $transaction->transaction_id) }}" enctype="multipart/form-data" class="nvm-form nvm-gap-t" x-data="{ sending: false }" @submit="sending = true">
-                @csrf
-                <div class="nvm-field">
-                    <label class="nvm-label" for="ts-slip">โอนแล้วแต่เงินยังไม่เข้า? แนบสลิป</label>
-                    <input id="ts-slip" type="file" name="slip" accept="image/jpeg,image/png" required class="nvm-input nvm-file @error('slip') is-bad @enderror">
-                    @error('slip')<span class="nvm-help">{{ $message }}</span>@enderror
-                    <span class="nvm-help">รอ 1–5 นาทีก่อน ถ้ายังไม่เข้าหรือโอนยอดไม่ตรง ให้แนบสลิปที่เห็น QR ยอด และเวลาโอน</span>
-                </div>
-                <div class="nvm-filter__btns">
-                    <button type="submit" class="nvm-btn nvm-btn--line" :disabled="sending"><svg class="nvm-ico"><use href="#nvm-i-send"/></svg><span x-text="sending ? 'กำลังส่ง…' : 'ส่งสลิป'">ส่งสลิป</span></button>
-                </div>
-            </form>
-        @endif
         @if($live)
             <p class="nvm-note"><svg class="nvm-ico"><use href="#nvm-i-clock"/></svg><span x-text="left !== null ? 'เช็คสถานะอัตโนมัติ · เหลือเวลา ' + clock : 'เช็คสถานะอัตโนมัติทุก 5 วินาที'">เช็คสถานะอัตโนมัติทุก 5 วินาที</span></p>
         @endif
@@ -121,24 +192,40 @@
             @if($st === 'pending' && ! $expired && ! $isSlip && $nvR('user.wallet.topup.payment'))
                 <a class="nvm-btn nvm-btn--gold" href="{{ route('user.wallet.topup.payment', $transaction->transaction_id) }}"><svg class="nvm-ico"><use href="#nvm-i-card"/></svg>ชำระเงินต่อ</a>
             @elseif(($expired || in_array($st, ['failed', 'cancelled'], true)) && $nvR('user.wallet.topup'))
-                <a class="nvm-btn nvm-btn--gold" href="{{ route('user.wallet.topup') }}"><svg class="nvm-ico"><use href="#nvm-i-plus"/></svg>สร้างรายการใหม่</a>
+                <a class="nvm-btn {{ $canAttachSlip ? 'nvm-btn--line' : 'nvm-btn--gold' }}" href="{{ route('user.wallet.topup') }}"><svg class="nvm-ico"><use href="#nvm-i-plus"/></svg>{{ $canAttachSlip ? 'ยังไม่ได้โอน สร้างใหม่' : 'สร้างรายการใหม่' }}</a>
             @endif
             @if($nvR('user.wallet.index'))
                 <a class="nvm-btn nvm-btn--line" href="{{ route('user.wallet.index') }}"><svg class="nvm-ico"><use href="#nvm-i-wallet"/></svg>กระเป๋าเงิน</a>
             @endif
         </div>
     </section>
+    </div>
 
     <aside data-tour="wallet.topup-status.help" class="nvm-card nvm-box" aria-labelledby="nvm-tsh-h">
-        <div class="nvm-sec-h"><div><small class="nvm-latin">Need help?</small><h2 id="nvm-tsh-h">ยอดยังไม่เข้า?</h2></div></div>
+        <div class="nvm-sec-h"><div><small class="nvm-latin">Need help?</small><h2 id="nvm-tsh-h">{{ $isOpen ? 'ยอดยังไม่เข้า?' : 'รายการนี้ปิดแล้ว' }}</h2></div></div>
         <ol class="nvm-steps">
-            @if($isSlip)
+            @if($transaction->isCompleted())
+                <li>ดูยอดเงินเข้าได้ที่ประวัติธุรกรรมในกระเป๋าเงิน</li>
+                <li><div class="min-w-0 flex-1">โอนเกินหรือโอนซ้ำ แจ้งฝ่ายสนับสนุนพร้อมสลิปและรหัส <span class="nvm-num">{{ $transaction->transaction_id }}</span></div></li>
+            @elseif(! $isOpen)
+                <li><div class="min-w-0 flex-1">โอนเงินไปแล้ว ไม่ต้องโอนซ้ำ แจ้งฝ่ายสนับสนุนพร้อมสลิปและรหัส <span class="nvm-num">{{ $transaction->transaction_id }}</span></div></li>
+                <li>ยังไม่ได้โอน สร้างรายการใหม่ได้ที่หน้าฝากเงิน</li>
+            @elseif($isSlip)
                 <li>ระบบตรวจสลิปกับธนาคารอัตโนมัติ ผ่านแล้วเงินเข้าทันที</li>
                 <li>ถ้าตรวจอัตโนมัติไม่ได้ แอดมินตรวจและอนุมัติภายใน 24 ชั่วโมง</li>
+                <li>ระหว่างรอ ไม่ต้องโอนซ้ำและไม่ต้องสร้างรายการใหม่ ถ้าโอนเพิ่มไปแล้ว แนบสลิปเพิ่มในรายการนี้</li>
+            @elseif($isBank)
+                <li>โอนแล้ว แนบสลิปในหน้านี้ ระบบตรวจกับธนาคารให้อัตโนมัติ</li>
+                <li>โอนยอดไม่ตรง ไม่ต้องโอนซ้ำ แนบสลิปใบที่โอนไปแล้วได้เลย</li>
+                @if($expired)
+                    <li>ยังไม่ได้โอน สร้างรายการใหม่ได้ที่หน้าฝากเงิน</li>
+                @else
+                    <li><div class="min-w-0 flex-1">ปิดหน้านี้ได้ กลับมาเปิดต่อจากหน้าฝากเงิน รหัสรายการ <span class="nvm-num">{{ $transaction->transaction_id }}</span></div></li>
+                @endif
             @else
             <li>ตรวจว่าโอนยอดตรงทุกสตางค์ตามที่หน้าชำระแสดง</li>
             <li>ระบบธนาคารอาจช้า 1–5 นาที หน้านี้อัปเดตเอง</li>
-            <li>เกิน 10 นาที แจ้งฝ่ายสนับสนุนพร้อมรหัส <span class="nvm-num">{{ $transaction->transaction_id }}</span> และสลิป</li>
+            <li><div class="min-w-0 flex-1">เกิน 10 นาที แจ้งฝ่ายสนับสนุนพร้อมรหัส <span class="nvm-num">{{ $transaction->transaction_id }}</span> และสลิป</div></li>
             @endif
         </ol>
     </aside>

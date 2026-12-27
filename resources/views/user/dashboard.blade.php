@@ -171,6 +171,7 @@
                 @endif
                 {{-- 🎓 ป้ายผ่านการอบรม (ห้องเรียน) ข้างป้ายยืนยันตัวตน --}}
                 <x-training-badge :user="$user" :size="20" />
+                <x-course-honours :user="$user->id" :size="30" />
                 @if($rtOn && $rtStatus === 'active')
                     <span class="nvm-pill nvm-pill--glass">รักษายอดแล้ว</span>
                 @endif

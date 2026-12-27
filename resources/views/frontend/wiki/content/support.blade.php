@@ -296,6 +296,8 @@
 
         <h2 class="text-xl font-bold mb-6 text-gray-900 dark:text-white">📈 Key Performance Metrics</h2>
 
+        <x-wiki.sample-note />
+
         <div class="grid grid-cols-2 md:grid-cols-3 gap-6 mb-8">
             <div class="bg-gradient-to-br from-primary-50 to-primary-100 dark:from-primary-900/30 dark:to-primary-900/10 border-2 border-primary-500 rounded-xl p-6 text-center">
                 <div class="text-4xl font-extrabold text-primary-600 dark:text-primary-400 mb-2">4.2 min</div>
@@ -335,6 +337,8 @@
         </div>
 
         <h2 class="text-xl font-bold mb-6 text-gray-900 dark:text-white">👨‍💼 Agent Performance Dashboard</h2>
+
+        <x-wiki.sample-note />
 
         <div class="overflow-x-auto mb-8">
             <table class="w-full border-collapse bg-white dark:bg-gray-800 rounded-xl overflow-hidden shadow">
@@ -386,6 +390,8 @@
         </div>
 
         <h2 class="text-xl font-bold mb-6 text-gray-900 dark:text-white">📊 Ticket Trends & Categories</h2>
+
+        <x-wiki.sample-note />
 
         <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
             <div class="bg-white dark:bg-gray-800 border-2 border-gray-200 dark:border-gray-700 rounded-xl p-6">
@@ -467,6 +473,7 @@
 
         <div class="bg-gray-50 dark:bg-gray-900 p-6 rounded-xl mb-8">
             <h4 class="font-bold mb-4 text-gray-900 dark:text-white">💰 ROI Example: Support Ticket System</h4>
+            <x-wiki.sample-note />
             <div class="font-mono text-sm leading-loose text-gray-700 dark:text-gray-300">
                 <strong>E-commerce Company - 2,000 tickets/month</strong><br><br>
 
@@ -551,6 +558,8 @@
         </div>
 
         <h2 class="text-xl font-bold mb-6 text-gray-900 dark:text-white">💬 AI Chatbot Integration</h2>
+
+        <x-wiki.sample-note />
 
         <div class="overflow-x-auto mb-8">
             <table class="w-full border-collapse bg-white dark:bg-gray-800 rounded-xl overflow-hidden shadow">
@@ -674,6 +683,7 @@
 
         <div class="bg-gradient-to-r from-primary-50 to-secondary-50 dark:from-primary-900/20 dark:to-secondary-900/20 p-6 rounded-xl border-l-4 border-primary-500">
             <h4 class="font-bold mb-4 text-primary-600 dark:text-primary-400">🚀 Automation Impact Statistics</h4>
+            <x-wiki.sample-note />
             <div class="grid grid-cols-2 md:grid-cols-4 gap-6 text-center">
                 <div>
                     <div class="text-3xl font-extrabold text-primary-600 dark:text-primary-400">38%</div>

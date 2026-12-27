@@ -11,7 +11,9 @@ use App\Models\WalletSetting;
 use App\Services\Payment\CompanyBankAccount;
 use App\Services\Payment\PaymentService;
 use App\Services\Payment\PromptPayProvider;
+use App\Support\Wallet\TopupSlips;
 use Exception;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
@@ -222,10 +224,7 @@ class PaymentGatewayService
         $slipKey = 'slip:'.$slipHash;
 
         // สลิปใบเดิมถูกใช้ไปแล้ว (ยังรอตรวจ/อนุมัติแล้ว) → ไม่สร้างบิลซ้ำ · บิลที่ถูกปฏิเสธ/ยกเลิกส่งใหม่ได้
-        $duplicate = PaymentTransaction::where('payment_method', self::BANK_SLIP_METHOD)
-            ->where('gateway_transaction_id', $slipKey)
-            ->whereIn('status', ['pending', 'processing', 'completed'])
-            ->first();
+        $duplicate = $this->billUsingSlip($slipHash);
         if ($duplicate) {
             throw new Exception('สลิปนี้ถูกส่งไปแล้ว (รหัสอ้างอิง '.$duplicate->transaction_id.') กรุณารอแอดมินตรวจสอบ');
         }
@@ -297,10 +296,24 @@ class PaymentGatewayService
     }
 
     /**
-     * แนบสลิปกับบิลโอนธนาคารที่มียอดเฉพาะอยู่แล้ว (เช่น ฿100.37) — ทางสำรองเมื่อ SMS ไม่มา/โอนยอดไม่ตรง
+     * บิลที่ใช้รูปสลิปไฟล์นี้อยู่ (รอตรวจ/เติมเงินแล้ว) ไม่ว่าจะเป็นใบล่าสุดหรือใบก่อนหน้าของบิลนั้น
+     */
+    private function billUsingSlip(string $slipHash): ?PaymentTransaction
+    {
+        return PaymentTransaction::where('type', 'wallet_topup')
+            ->where('payment_method', self::BANK_SLIP_METHOD)
+            ->whereIn('status', ['pending', 'processing', 'completed'])
+            // sha256 ยาว 64 ตัว ค้นเป็นข้อความใน metadata ได้โดยไม่ชนค่าอื่น (ใบก่อนหน้าอยู่ใน slip_history)
+            ->where(fn ($q) => $q->where('gateway_transaction_id', 'slip:'.$slipHash)->orWhere('metadata', 'like', '%'.$slipHash.'%'))
+            ->first();
+    }
+
+    /**
+     * แนบสลิปกับบิลโอนธนาคาร — ใบแรก (บิลยอดเฉพาะ เช่น ฿100.37 ที่ SMS ไม่มา/โอนยอดไม่ตรง) หรือใบเพิ่มบนบิลที่รอตรวจ
      *
      * ใช้บิลใบเดิม ไม่สร้างใหม่: ยอดจองยังผูกกับบิลนี้ → SMS ที่มาทีหลังจับคู่ได้ และเติมเงินครั้งเดียว
      * (completePayment ล็อกบิล) · แนบแล้วบิลไม่หมดอายุ รอผล SlipOK หรือแอดมิน
+     * แนบเพิ่ม (2026-12-26): ใบเดิมไม่ถูกทับ เก็บไว้ให้แอดมินดูครบ (TopupSlips) แล้วระบบตรวจใบใหม่ให้อีกรอบ
      *
      * @param  PaymentTransaction  $bill  บิลของลูกค้าคนนี้ (ผู้เรียกต้องตรวจเจ้าของแล้ว)
      * @param  \Illuminate\Http\UploadedFile  $slipFile  รูปสลิป
@@ -320,22 +333,24 @@ class PaymentGatewayService
         try {
             $transaction = DB::transaction(function () use ($bill, $slipFile, $slipHash, $slipKey, $slipPath) {
                 $locked = PaymentTransaction::whereKey($bill->id)->lockForUpdate()->first();
-                if (! $locked || $locked->type !== 'wallet_topup' || $locked->payment_method !== 'bank_transfer') {
-                    throw new Exception('รายการนี้แนบสลิปไม่ได้ หรือแนบไปแล้ว');
+                if (! $locked || $locked->type !== 'wallet_topup' || ! in_array($locked->payment_method, ['bank_transfer', self::BANK_SLIP_METHOD], true)) {
+                    throw new Exception('รายการนี้แนบสลิปไม่ได้');
                 }
                 if ($locked->isCompleted()) {
-                    throw new Exception('รายการนี้เงินเข้ากระเป๋าแล้ว ไม่ต้องแนบสลิป');
+                    throw new Exception('รายการนี้เงินเข้ากระเป๋าแล้ว ถ้าโอนเพิ่มอีกครั้ง กรุณาแจ้งฝ่ายสนับสนุนพร้อมรหัสรายการและสลิป');
                 }
                 if (! in_array($locked->status, ['pending', 'processing'], true)) {
                     throw new Exception('รายการนี้ปิดไปแล้ว กรุณาติดต่อฝ่ายสนับสนุนพร้อมรหัสรายการและสลิป');
                 }
 
-                $duplicate = PaymentTransaction::where('payment_method', self::BANK_SLIP_METHOD)
-                    ->where('gateway_transaction_id', $slipKey)
-                    ->whereIn('status', ['pending', 'processing', 'completed'])
-                    ->first();
+                $duplicate = $this->billUsingSlip($slipHash);
                 if ($duplicate) {
-                    throw new Exception('สลิปนี้ถูกส่งไปแล้ว (รหัสอ้างอิง '.$duplicate->transaction_id.') กรุณารอแอดมินตรวจสอบ');
+                    throw new Exception($duplicate->is($locked)
+                        ? 'แนบสลิปใบนี้ในรายการนี้ไปแล้ว ถ้าโอนเพิ่ม กรุณาแนบสลิปใบใหม่'
+                        : 'สลิปนี้ถูกส่งไปแล้ว (รหัสอ้างอิง '.$duplicate->transaction_id.') กรุณารอแอดมินตรวจสอบ');
+                }
+                if (count(TopupSlips::all($locked->metadata)) >= TopupSlips::MAX) {
+                    throw new Exception('รายการนี้แนบสลิปครบ '.TopupSlips::MAX.' ใบแล้ว ถ้ามีข้อมูลเพิ่ม กรุณาแจ้งฝ่ายสนับสนุนพร้อมรหัสรายการ');
                 }
 
                 $locked->update([
@@ -344,14 +359,11 @@ class PaymentGatewayService
                     'gateway' => 'manual_slip',
                     'gateway_transaction_id' => $slipKey,
                     'expired_at' => null,
-                    'metadata' => array_merge($locked->metadata ?? [], [
-                        'slip_path' => $slipPath,
-                        'slip_disk' => 'local',
-                        'slip_sha256' => $slipHash,
-                        'slip_original_name' => mb_substr((string) $slipFile->getClientOriginalName(), 0, 120),
-                        'slip_attached_at' => now()->toIso8601String(),
-                        'requires_admin_review' => true,
-                    ]),
+                    'metadata' => array_merge(TopupSlips::push($locked->metadata, [
+                        'path' => $slipPath,
+                        'sha256' => $slipHash,
+                        'original_name' => mb_substr((string) $slipFile->getClientOriginalName(), 0, 120),
+                    ]), ['requires_admin_review' => true]),
                 ]);
 
                 return $locked;
@@ -369,6 +381,25 @@ class PaymentGatewayService
         $this->announceSlipBill($transaction);
 
         return $transaction;
+    }
+
+    /**
+     * บิลโอนธนาคารที่ยังไม่จบของผู้ใช้ (ใหม่สุดก่อน) — ปิดหน้าไปโอนเงินแล้วกลับมาเปิดบิลเดิมต่อได้ ไม่ต้องสร้างใหม่แล้วโอนซ้ำ
+     * บิลที่ยังไม่แนบสลิปนับถึงหมดอายุ · บิลที่แนบสลิปแล้วไม่มีวันหมดอายุ จึงนับ 7 วัน
+     *
+     * @return Collection<int, PaymentTransaction>
+     */
+    public function openBankTopups(User $user, int $limit = 3): Collection
+    {
+        return PaymentTransaction::where('user_id', $user->id)
+            ->where('type', 'wallet_topup')
+            ->whereIn('status', ['pending', 'processing'])
+            ->where(fn ($q) => $q
+                ->where(fn ($open) => $open->where('payment_method', 'bank_transfer')->where('expired_at', '>', now()))
+                ->orWhere(fn ($slip) => $slip->where('payment_method', self::BANK_SLIP_METHOD)->where('created_at', '>', now()->subDays(7))))
+            ->latest('id')
+            ->limit($limit)
+            ->get();
     }
 
     /**
@@ -426,7 +457,7 @@ class PaymentGatewayService
                 return true;
             }
 
-            if (app(\App\Services\Wallet\WalletSlipAutoApprover::class)->claimFromLastCheck($locked) === 'taken') {
+            if (app(\App\Services\Wallet\WalletSlipAutoApprover::class)->claimSlipReferences($locked) === 'taken') {
                 throw new Exception('เลขอ้างอิงในสลิปนี้ถูกใช้กับรายการอื่นไปแล้ว — ไม่อนุมัติ');
             }
 

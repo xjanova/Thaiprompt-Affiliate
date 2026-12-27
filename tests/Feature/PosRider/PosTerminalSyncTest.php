@@ -3,6 +3,7 @@
 namespace Tests\Feature\PosRider;
 
 use App\Models\Order;
+use App\Models\PosDeliveryRequest;
 use App\Models\PosTerminalSale;
 use PHPUnit\Framework\Attributes\Group;
 
@@ -134,5 +135,44 @@ class PosTerminalSyncTest extends PosRiderTestCase
             ->assertJsonPath('data.errors', []);
 
         $this->assertSame(0, PosTerminalSale::count());
+    }
+
+    /**
+     * ฐานข้อมูลจริงไม่มีคอลัมน์อ้างอิง POS ในตาราง orders → ต้องรู้จากคำขอส่งไรเดอร์ได้เอง และไม่ล้ม
+     */
+    public function test_upload_orders_finds_paid_rider_request_without_pos_columns_on_orders(): void
+    {
+        [$seller, $store] = $this->makeRiderStore();
+        [$terminal, $headers] = $this->makeTerminal($store);
+        $product = $this->makeStoreProduct($seller, $store);
+        $order = $this->makeOrder($this->makeCustomer(0), [['product' => $product, 'qty' => 1]]);
+
+        foreach ([['REQ-1', 'POS-0200', $order->id], ['POS-0201', null, $order->id], ['REQ-2', 'POS-0202', null]] as $i => [$localId, $orderLocalId, $orderId]) {
+            PosDeliveryRequest::create([
+                'token' => 'test-token-'.$i,
+                'pos_terminal_id' => $terminal->id,
+                'store_id' => $store->id,
+                'local_id' => $localId,
+                'order_local_id' => $orderLocalId,
+                'items' => [],
+                'status' => $orderId ? PosDeliveryRequest::STATUS_PAID : PosDeliveryRequest::STATUS_EXPIRED,
+                'order_id' => $orderId,
+            ]);
+        }
+
+        $bill = fn (string $localId) => [
+            'local_id' => $localId,
+            'total' => 60,
+            'created_at' => now()->toIso8601String(),
+            'items' => [['product_id' => $product->id, 'name' => 'ข้าว', 'quantity' => 1, 'price' => 60]],
+        ];
+
+        $this->postJson('/api/pos/sync/orders', ['orders' => [$bill('POS-0200'), $bill('POS-0201'), $bill('POS-0202')]], $headers)
+            ->assertOk()
+            ->assertJsonPath('data.uploaded', ['POS-0200', 'POS-0201', 'POS-0202'])
+            ->assertJsonPath('data.errors', []);
+
+        // ลูกค้าไม่ได้จ่ายผ่านแอปเฉพาะใบสุดท้าย → เป็นยอดหน้าร้านใบเดียว
+        $this->assertSame(['POS-0202'], PosTerminalSale::pluck('local_id')->all());
     }
 }

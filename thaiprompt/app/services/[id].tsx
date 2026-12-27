@@ -101,7 +101,7 @@ export default function ServiceDetailScreen() {
               )}
             </View>
           </View>
-          <InfoRow icon="coins" label="ราคาเริ่มต้น" value={toNum(service.base_price) > 0 ? <PriceText amount={toNum(service.base_price)} size="lg" tone="gold" bold /> : 'สอบถามราคา'} />
+          <InfoRow icon="coins" label="ราคาอ้างอิง" value={toNum(service.base_price) > 0 ? <PriceText amount={toNum(service.base_price)} size="lg" tone="gold" bold /> : 'สอบถามราคา'} />
           {!!duration && <InfoRow icon="clock" label="ใช้เวลาประมาณ" value={duration} />}
           {typeof service.reviews_count === 'number' && (
             <InfoRow icon="star" label="รีวิว" value={service.reviews_count > 0 ? `${service.reviews_count} รีวิว` : 'ยังไม่มีรีวิว'} last />
@@ -118,16 +118,16 @@ export default function ServiceDetailScreen() {
         )}
 
         <Card3D variant="inset" padding={spacing.lg} style={styles.block}>
-          <Text style={[typography.bodyStrong, { color: colors.textStrong }]}>จองอย่างไร</Text>
+          <Text style={[typography.bodyStrong, { color: colors.textStrong }]}>เรียกแล้วเป็นอย่างไร</Text>
           <Text style={[typography.bodySm, { color: colors.textMuted }]}>
-            เลือกวันเวลาและที่อยู่ ชำระเงินผ่านแอป ระบบจะหาช่างใกล้คุณให้ ถ้าไม่มีผู้รับงาน ระบบคืนเงินให้อัตโนมัติ
+            บอกรายละเอียดงาน จ่ายค่าธรรมเนียมต่อบิล แล้วระบบหาคนใกล้คุณให้ ค่างานคุยและจ่ายกันเองหลังรับงาน ไม่มีคนรับงานคืนค่าธรรมเนียมเต็มจำนวน
           </Text>
         </Card3D>
       </Screen>
 
       <View style={[styles.footer, { backgroundColor: colors.card, borderTopColor: colors.divider, paddingBottom: insets.bottom + spacing.md }]}>
         <Button3D
-          title="จองบริการ"
+          title="เรียกบริการนี้"
           icon="calendar"
           size="lg"
           fullWidth

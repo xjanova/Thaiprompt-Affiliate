@@ -2,7 +2,7 @@
  * 💬📞 แชท + โทรในระบบระหว่างออเดอร์ (ผู้ซื้อ · ร้าน · ไรเดอร์) — /api/v1/order-chat/*
  * (OrderChatController ฝั่ง server · routes/order_chat_endpoints.php)
  *
- * - {type} = shop | fresh-market · ไม่ใช่ผู้ร่วมห้อง = 404 ORDER_CHAT_NOT_FOUND (ไม่บอกว่ามีออเดอร์)
+ * - {type} = shop | fresh-market | service · ไม่ใช่ผู้ร่วมห้อง = 404 ORDER_CHAT_NOT_FOUND (ไม่บอกว่ามีออเดอร์)
  * - ห้องปิด (ออเดอร์จบเกิน N ชม.) = 409 ORDER_CHAT_READ_ONLY · ส่งถี่ = 429 RATE_LIMITED (data.retry_after)
  * - client_uuid กันส่งซ้ำ (ส่งรหัสเดิม = ได้ข้อความเดิม)
  * - ลิงก์รูป/เสียง (media.url) มีอายุสั้น — โหลดห้องใหม่เพื่อได้ลิงก์ใหม่ · ห้าม log/เก็บลิงก์
@@ -11,11 +11,15 @@
 
 import { apiGet, apiPost, apiUpload, type ApiResult } from './client';
 
-export type OrderChatType = 'shop' | 'fresh-market';
-export type OrderChatRole = 'buyer' | 'store' | 'rider';
+export type OrderChatType = 'shop' | 'fresh-market' | 'service';
+export type OrderChatRole = 'buyer' | 'store' | 'rider' | 'provider';
 export type OrderChatMessageType = 'text' | 'quick' | 'image' | 'voice' | 'location' | 'call' | 'system';
 
-export const isOrderChatType = (value: unknown): value is OrderChatType => value === 'shop' || value === 'fresh-market';
+export const isOrderChatType = (value: unknown): value is OrderChatType =>
+  value === 'shop' || value === 'fresh-market' || value === 'service';
+
+/** คำเรียกในห้อง: งานบริการไม่ใช่ "ออเดอร์" */
+export const orderChatNoun = (type: OrderChatType | null | undefined): string => (type === 'service' ? 'งาน' : 'ออเดอร์');
 
 export interface OrderChatParticipant {
   user_id: number;

@@ -342,6 +342,7 @@
         </div>
 
         <h3 class="text-xl font-bold mt-8 mb-4 text-gray-900 dark:text-white">📊 Sales Reports & Analytics</h3>
+        <x-wiki.sample-note />
         <div class="wiki-grid wiki-grid-4">
             <div class="bg-gradient-to-br from-primary-50 to-primary-100 dark:from-primary-900/30 dark:to-primary-800/20 border-l-4 border-primary-500 p-6 rounded-lg">
                 <div class="text-sm text-gray-500 dark:text-gray-400 mb-2">Today's Sales</div>
@@ -620,6 +621,7 @@
 
         <div class="bg-gray-100 dark:bg-gray-700 p-8 rounded-xl mb-8">
             <h4 class="font-bold mb-6">📊 ROI Calculation Example</h4>
+            <x-wiki.sample-note />
             <div class="font-mono text-sm leading-loose">
                 <strong>ร้านค้าปลีก ขนาดกลาง (2 สาขา)</strong><br><br>
 

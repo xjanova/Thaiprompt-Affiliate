@@ -2,6 +2,7 @@
  * รายละเอียดการจองบริการ (ลูกค้า)
  *
  * - สถานะ + timeline · การ์ดช่าง (คะแนน) · แผนที่ติดตามช่างตอนเดินทาง/กำลังทำ (โพลทุก 20 วินาทีเฉพาะตอนเปิดหน้านี้)
+ * - งานตามอาชีพ (booking.job): สรุปที่แจ้งไว้ · แชต/โทรในระบบ · ข้อตกลงราคาและเวลา · ค่าธรรมเนียมแยกจากค่างาน
  * - ยกเลิก: ดูค่ายกเลิกก่อน (GET cancellation-fee) → เลือกเหตุผล → ยืนยันอีกชั้น
  * - รีวิว 5 ดาวเมื่อ completed และยังไม่เคยให้คะแนน
  */
@@ -22,6 +23,7 @@ import {
   PriceText,
   Screen,
   SectionHeader,
+  formatBaht,
   resultHaptic,
   type LiveMapMarker,
 } from '@/components/ui';
@@ -34,12 +36,16 @@ import {
   StarRow,
   firstImage,
 } from '@/components/services/ServiceKit';
+import { AgreementCard, DestinationRow, TradeChecklist, TradeJobSummary } from '@/components/services/TradeJobKit';
+import { OrderChatButton } from '@/components/order-chat/OrderChatButton';
 import { useTheme, spacing, radii, typography } from '@/theme';
 import {
   cancelServiceBooking,
   getBooking,
   getBookingLiveTracking,
   getCancellationFee,
+  proposeBookingAgreement,
+  respondBookingAgreement,
   reviewServiceBooking,
   toLivePoint,
   type CancellationFee,
@@ -55,11 +61,12 @@ import {
   isTrackableBooking,
   toNum,
 } from '@/utils/serviceBooking';
+import { withProviderWord } from '@/utils/serviceTrades';
 import { callPhone } from '@/components/rider/riderHelpers';
 
 const TRACK_POLL_MS = 20_000;
 const ACTIVE_POLL_MS = 30_000;
-const CANCEL_REASONS = ['เปลี่ยนแผน ไม่สะดวกแล้ว', 'จองผิดวัน/เวลา', 'รอช่างนานเกินไป', 'หาช่างที่อื่นได้แล้ว'];
+const CANCEL_REASONS = ['เปลี่ยนแผน ไม่สะดวกแล้ว', 'เลือกวันหรือรายละเอียดผิด', 'รอนานเกินไป', 'ตกลงราคากันไม่ได้', 'หาคนอื่นได้แล้ว'];
 
 export default function ServiceBookingDetailScreen() {
   const { colors } = useTheme();
@@ -204,8 +211,11 @@ export default function ServiceBookingDetailScreen() {
       Alert.alert('เลือกเหตุผลก่อนนะ', 'บอกเหตุผลที่ยกเลิกเพื่อให้ทีมงานปรับปรุงบริการ');
       return;
     }
-    const feeText =
-      fee && fee.fee > 0
+    const feeText = booking?.job
+      ? booking.job.cancel_keeps_fee
+        ? `ค่าธรรมเนียม ${formatBaht(booking.job.fee)} ไม่คืน เพราะมีคนรับงานแล้ว`
+        : `คืนค่าธรรมเนียม ${formatBaht(booking.job.fee)} เต็มจำนวน`
+      : fee && fee.fee > 0
         ? `มีค่ายกเลิก ฿${fee.fee.toLocaleString('th-TH', { maximumFractionDigits: 2 })}${fee.reason ? ` (${fee.reason})` : ''}`
         : 'ไม่มีค่ายกเลิก';
     return new Promise<void>((resolve) => {
@@ -259,6 +269,9 @@ export default function ServiceBookingDetailScreen() {
   }
 
   const info = bookingStatusInfo(booking.status);
+  const job = booking.job ?? null;
+  const word = job?.provider_word ?? null;
+  const say = (text: string) => withProviderWord(text, word);
   const p = booking.provider;
   const providerName = p?.display_name || p?.name;
   const providerPhoto = firstImage(p?.profile_photo_url || p?.profile_photo);
@@ -266,21 +279,21 @@ export default function ServiceBookingDetailScreen() {
   const location = (booking.locations || []).find((l) => l.type === 'service') || (booking.locations || [])[0] || null;
   const servicePoint = tracking?.service || toLivePoint(location);
   const markers: LiveMapMarker[] = [];
-  if (servicePoint) markers.push({ id: 'home', kind: 'home', latitude: servicePoint.latitude, longitude: servicePoint.longitude, label: 'จุดให้บริการ' });
+  if (servicePoint) markers.push({ id: 'home', kind: 'home', latitude: servicePoint.latitude, longitude: servicePoint.longitude, label: say('จุดให้บริการ') });
   if (tracking?.provider) {
     markers.push({
       id: 'provider',
       kind: 'rider',
       latitude: tracking.provider.latitude,
       longitude: tracking.provider.longitude,
-      label: providerName || 'ช่าง',
+      label: providerName || say('ช่าง'),
       photoUrl: providerPhoto,
     });
   }
   const showReview = canReviewBooking(booking) && !reviewed;
-  const cancellable = isCancellableBooking(booking.status);
+  const cancellable = booking.can_cancel ?? isCancellableBooking(booking.status);
   // ให้คะแนนไปแล้ว → ไม่ชวนให้คะแนนซ้ำ
-  const hint = booking.status === 'completed' && !showReview ? 'ขอบคุณที่ใช้บริการ' : info.hint;
+  const hint = booking.status === 'completed' && !showReview ? 'ขอบคุณที่ใช้บริการ' : job?.can_chat && booking.status === 'provider_accepted' ? `โทรหรือแชตคุยราคาและเวลากับ${job.provider_word}ได้เลย` : say(info.hint);
 
   return (
     <Screen title="รายละเอียดการจอง" subtitle={booking.booking_number} onRefresh={() => load('refresh')} refreshing={refreshing}>
@@ -288,30 +301,44 @@ export default function ServiceBookingDetailScreen() {
       <Card3D padding={spacing.lg} style={styles.block}>
         <View style={styles.row}>
           <View style={styles.flex}>
-            <Text style={[typography.h2, { color: colors.textStrong }]}>{booking.service?.name || 'บริการ'}</Text>
-            <Text style={[typography.caption, { color: colors.textMuted }]}>{formatThaiDateTimeShort(booking.scheduled_at)}</Text>
+            <Text style={[typography.h2, { color: colors.textStrong }]}>{job?.headline || booking.service?.name || 'บริการ'}</Text>
+            <Text style={[typography.caption, { color: colors.textMuted }]}>{job ? `${job.name} · ${job.when_text}` : formatThaiDateTimeShort(booking.scheduled_at)}</Text>
           </View>
-          <BookingStatusPill status={booking.status} />
+          <BookingStatusPill status={booking.status} word={word} />
         </View>
         {!!hint && <NoticeBar tone={info.tone === 'danger' ? 'danger' : 'info'} icon="info" text={hint} style={styles.gapTop} />}
         {booking.status === 'cancelled' && !!booking.cancellation_reason && (
           <Text style={[typography.bodySm, styles.gapTop, { color: colors.textMuted }]}>เหตุผล: {booking.cancellation_reason}</Text>
         )}
         <View style={styles.gapTopLg}>
-          <BookingTimeline status={booking.status} />
+          <BookingTimeline status={booking.status} word={word} online={job?.online} />
         </View>
       </Card3D>
 
+      {job?.safety && isActiveBooking(booking.status) && <NoticeBar tone="danger" icon="warning" text={job.safety} style={styles.block} />}
+
+      {/* ---------- คุยและตกลงกัน ---------- */}
+      {job && !!providerName && <OrderChatButton type="service" orderId={booking.id} />}
+      {job && (
+        <AgreementCard
+          job={job}
+          other={job.provider_word}
+          propose={(input) => proposeBookingAgreement(booking.id, input)}
+          respond={(accept, at) => respondBookingAgreement(booking.id, accept, at)}
+          onChanged={() => load('silent')}
+        />
+      )}
+
       {/* ---------- แผนที่ติดตาม ---------- */}
-      {isTrackableBooking(booking.status) && markers.length > 0 && (
+      {!job?.online && isTrackableBooking(booking.status) && markers.length > 0 && (
         <View style={styles.block}>
-          <SectionHeader title="ติดตามช่าง" subtitle={tracking?.provider ? 'อัปเดตทุก 20 วินาที' : 'รอตำแหน่งจากช่าง'} />
-          <LiveMap markers={markers} height={240} followId={tracking?.provider ? 'provider' : undefined} accessibilityLabel="แผนที่ตำแหน่งช่าง" />
+          <SectionHeader title={say('ติดตามช่าง')} subtitle={tracking?.provider ? 'อัปเดตทุก 20 วินาที' : say('รอตำแหน่งจากช่าง')} />
+          <LiveMap markers={markers} height={240} followId={tracking?.provider ? 'provider' : undefined} accessibilityLabel={say('แผนที่ตำแหน่งช่าง')} />
         </View>
       )}
 
       {/* ---------- ช่าง ---------- */}
-      <SectionHeader title="ผู้ให้บริการ" />
+      <SectionHeader title={word ?? 'ผู้ให้บริการ'} />
       <Card3D padding={spacing.lg} style={styles.block}>
         {p && providerName ? (
           <View style={styles.row}>
@@ -327,7 +354,7 @@ export default function ServiceBookingDetailScreen() {
               <View style={styles.ratingRow}>
                 <Icon name="star" size={14} color={colors.gold} weight="fill" />
                 <Text style={[typography.caption, { color: colors.textMuted }]}>
-                  {providerRating > 0 ? `${providerRating.toFixed(1)} (${toNum(p.total_reviews)} รีวิว)` : 'ช่างใหม่ ยังไม่มีรีวิว'}
+                  {providerRating > 0 ? `${providerRating.toFixed(1)} (${toNum(p.total_reviews)} รีวิว)` : 'ยังไม่มีรีวิว'}
                 </Text>
               </View>
             </View>
@@ -339,30 +366,34 @@ export default function ServiceBookingDetailScreen() {
           <View style={styles.row}>
             <Icon name="magnifying-glass" size={22} color={colors.textMuted} />
             <Text style={[typography.bodySm, styles.flex, { color: colors.textMuted }]}>
-              {booking.status === 'cancelled' ? 'ไม่มีผู้ให้บริการ' : booking.status === 'pending' ? 'ระบบจะเริ่มหาช่างหลังชำระเงินแล้ว' : 'ระบบกำลังหาช่างให้คุณ จะแจ้งเตือนทันทีเมื่อมีช่างรับงาน'}
+              {booking.status === 'cancelled' ? 'ไม่มีผู้ให้บริการ' : booking.status === 'pending' ? say('ระบบจะเริ่มหาช่างหลังชำระเงินแล้ว') : say('ระบบกำลังหาช่างให้คุณ จะแจ้งเตือนทันทีเมื่อมีช่างรับงาน')}
             </Text>
           </View>
         )}
       </Card3D>
 
+      {job && <TradeJobSummary job={job} title={`ที่แจ้ง${job.provider_word}ไว้`} />}
+      {job && isActiveBooking(booking.status) && <TradeChecklist items={job.checklist} title="เตรียมไว้ก่อน" />}
+
       {/* ---------- รายละเอียด ---------- */}
       <SectionHeader title="รายละเอียด" />
       <Card3D padding={spacing.md} style={styles.block}>
-        <InfoRow icon="calendar" label="วันเวลานัด" value={formatThaiDateTimeShort(booking.scheduled_at)} />
+        <InfoRow icon="calendar" label="วันเวลานัด" value={job?.when_text ?? formatThaiDateTimeShort(booking.scheduled_at)} />
         <InfoRow
           icon="map-pin"
           label="สถานที่"
           value={
             [location?.address, location?.building_name, location?.floor_number && `ชั้น ${location.floor_number}`, location?.room_number && `ห้อง ${location.room_number}`]
               .filter(Boolean)
-              .join(' · ') || '-'
+              .join(' · ') || (job?.online ? 'ออนไลน์' : '-')
           }
         />
         {!!location?.landmark && <InfoRow icon="flag" label="จุดสังเกต" value={location.landmark} />}
-        {!!booking.customer_notes && <InfoRow icon="note-pencil" label="ฝากบอกช่าง" value={booking.customer_notes} />}
+        {job && <DestinationRow job={job} />}
+        {!job && !!booking.customer_notes && <InfoRow icon="note-pencil" label="ฝากบอกช่าง" value={booking.customer_notes} />}
         <InfoRow
           icon="credit-card"
-          label="ชำระเงิน"
+          label={job ? 'จ่ายค่าธรรมเนียมด้วย' : 'ชำระเงิน'}
           value={`${booking.payment_method === 'tpix' ? (IS_PLAY_BUILD ? 'ชำระทางเว็บไซต์' : 'เหรียญ TPIX') : booking.payment_method === 'promptpay' ? 'พร้อมเพย์' : booking.payment_method === 'wallet' ? 'กระเป๋าเงิน' : booking.payment_method || '-'}${
             booking.payment_status === 'paid' ? ' · ชำระแล้ว' : booking.payment_status === 'refunded' ? ' · คืนเงินแล้ว' : booking.status === 'pending' ? ' · ยังไม่ชำระ' : ''
           }`}
@@ -371,19 +402,32 @@ export default function ServiceBookingDetailScreen() {
       </Card3D>
 
       <Card3D variant="inset" padding={spacing.lg} style={styles.block}>
-        {toNum(booking.base_price) > 0 && <Line label="ค่าบริการ" amount={toNum(booking.base_price)} />}
-        {toNum(booking.options_price) > 0 && <Line label="ตัวเลือกเพิ่มเติม" amount={toNum(booking.options_price)} />}
-        {toNum(booking.distance_price) > 0 && <Line label="ค่าเดินทาง" amount={toNum(booking.distance_price)} />}
-        {toNum(booking.tax_amount) > 0 && <Line label="ภาษี" amount={toNum(booking.tax_amount)} />}
-        {toNum(booking.discount_amount) > 0 && <Line label="ส่วนลด" amount={-toNum(booking.discount_amount)} />}
-        <View style={[styles.divider, { backgroundColor: colors.divider }]} />
-        <Line label="ยอดรวม" amount={toNum(booking.total_amount)} strong />
+        {job ? (
+          <>
+            <Line label="ค่าธรรมเนียมต่อบิล" amount={job.fee} strong />
+            {job.agreed_price != null && <Line label="ค่างานที่ตกลงกัน" amount={job.agreed_price} />}
+            <Text style={[typography.caption, styles.gapTop, { color: colors.textMuted }]}>
+              ค่างานจ่ายกับ{job.provider_word}โดยตรง ไม่รวมในยอดนี้
+              {isActiveBooking(booking.status) ? (job.cancel_keeps_fee ? ' ถ้าคุณยกเลิกตอนนี้ ไม่คืนค่าธรรมเนียม' : ' ไม่มีคนรับงานหรือยกเลิกก่อนมีคนรับ คืนเต็มจำนวน') : ''}
+            </Text>
+          </>
+        ) : (
+          <>
+            {toNum(booking.base_price) > 0 && <Line label="ค่าบริการ" amount={toNum(booking.base_price)} />}
+            {toNum(booking.options_price) > 0 && <Line label="ตัวเลือกเพิ่มเติม" amount={toNum(booking.options_price)} />}
+            {toNum(booking.distance_price) > 0 && <Line label="ค่าเดินทาง" amount={toNum(booking.distance_price)} />}
+            {toNum(booking.tax_amount) > 0 && <Line label="ภาษี" amount={toNum(booking.tax_amount)} />}
+            {toNum(booking.discount_amount) > 0 && <Line label="ส่วนลด" amount={-toNum(booking.discount_amount)} />}
+            <View style={[styles.divider, { backgroundColor: colors.divider }]} />
+            <Line label="ยอดรวม" amount={toNum(booking.total_amount)} strong />
+          </>
+        )}
       </Card3D>
 
       {/* ---------- รีวิว ---------- */}
       {showReview && (
         <>
-          <SectionHeader title="ให้คะแนนช่าง" />
+          <SectionHeader title={say('ให้คะแนนช่าง')} />
           <Card3D padding={spacing.lg} style={styles.block}>
             <View style={styles.centerRow}>
               <StarRow value={rating} onChange={setRating} size={36} />
@@ -420,10 +464,14 @@ export default function ServiceBookingDetailScreen() {
         <Card3D padding={spacing.lg} style={styles.block}>
           <Text style={[typography.h3, { color: colors.textStrong }]}>ยกเลิกการจอง</Text>
           <NoticeBar
-            tone={fee && fee.fee > 0 ? 'warning' : 'success'}
-            icon={fee && fee.fee > 0 ? 'warning' : 'check-circle'}
+            tone={(job ? job.cancel_keeps_fee : fee && fee.fee > 0) ? 'warning' : 'success'}
+            icon={(job ? job.cancel_keeps_fee : fee && fee.fee > 0) ? 'warning' : 'check-circle'}
             text={
-              fee && fee.fee > 0
+              job
+                ? job.cancel_keeps_fee
+                  ? `มีคนรับงานแล้ว ถ้ายกเลิกจะไม่คืนค่าธรรมเนียม ${formatBaht(job.fee)}`
+                  : `ยกเลิกตอนนี้ คืนค่าธรรมเนียม ${formatBaht(job.fee)} เต็มจำนวน`
+                : fee && fee.fee > 0
                 ? `มีค่ายกเลิก ฿${fee.fee.toLocaleString('th-TH', { maximumFractionDigits: 2 })}${fee.percentage ? ` (${fee.percentage}%)` : ''}${fee.reason ? ` — ${fee.reason}` : ''}`
                 : 'ยกเลิกตอนนี้ไม่มีค่าใช้จ่าย'
             }
