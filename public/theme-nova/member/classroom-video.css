@@ -248,3 +248,13 @@ button.nvm-cv-rate:disabled { opacity: .55; cursor: not-allowed; }
 @media (max-width: 380px) {
     .nvm-cv-ltype { display: none; }
 }
+
+/* รายการใบประกาศ: ภาพย่อใบจริงตามสาย + ถ้วยกลางใบ */
+.nvm-cv-cert { position: relative; display: grid; place-items: center; width: 132px; aspect-ratio: 297 / 210; border-radius: 8px; overflow: hidden; box-shadow: 0 8px 18px -10px rgba(0, 0, 0, .6); }
+.nvm-cv-cert img:first-child { position: absolute; inset: 0; width: 100%; height: 100%; }
+.nvm-cv-cert img:last-child { position: relative; width: 46%; height: auto; }
+@media (max-width: 640px) {
+    .nvm-cv-lesson--cert { grid-template-columns: 96px minmax(0, 1fr); }
+    .nvm-cv-lesson--cert .nvm-cv-cert { width: 96px; align-self: start; }
+    .nvm-cv-lesson--cert .nvm-cv-check { display: none; }
+}

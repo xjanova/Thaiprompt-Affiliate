@@ -458,7 +458,7 @@ class ClassroomPresenter
             ->filter(fn (ClassroomEnrollment $e) => $e->course !== null && $e->course->is_active);
 
         $progress = $this->progressFor($user, $enrollments->flatMap(fn (ClassroomEnrollment $e) => $e->course->activeLessons->pluck('id'))->all());
-        $certificates = ClassroomCertificate::query()->where('user_id', $user->id)->get()->keyBy('course_id');
+        $certificates = ClassroomCertificate::query()->with('course')->where('user_id', $user->id)->get()->keyBy('course_id');
 
         return $enrollments->map(function (ClassroomEnrollment $e) use ($progress, $certificates) {
             $course = $e->course;
@@ -484,6 +484,7 @@ class ClassroomPresenter
     public function certificates(User $user): array
     {
         return ClassroomCertificate::query()
+            ->with('course')
             ->where('user_id', $user->id)
             ->orderByDesc('issued_at')
             ->orderByDesc('id')
@@ -498,6 +499,8 @@ class ClassroomPresenter
      */
     public static function certificatePayload(ClassroomCertificate $cert): array
     {
+        $field = $cert->field();
+
         return [
             'id' => (int) $cert->id,
             'code' => (string) $cert->code,
@@ -508,6 +511,12 @@ class ClassroomPresenter
             'total' => $cert->total,
             'issued_at' => $cert->issued_at?->toIso8601String(),
             'verify_url' => \Illuminate\Support\Facades\Route::has('classroom.verify') ? route('classroom.verify', $cert->code) : null,
+            'field' => $field,
+            'field_label' => $field === ClassroomCourse::AUDIENCE_ALL ? 'ความรู้สำหรับทุกคน' : 'สาย'.ClassroomCourse::AUDIENCES[$field],
+            'is_core' => $cert->isCoreCourse(),
+            'design_url' => asset('images/classroom/certificates/'.$field.'.jpg'),
+            'thumb_url' => asset('images/classroom/certificates/'.$field.'-thumb.webp'),
+            'trophy_url' => CourseHonours::image($field),
         ];
     }
 

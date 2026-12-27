@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\Classroom\CourseHonours;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Str;
@@ -46,6 +47,22 @@ class ClassroomCertificate extends Model
     public function course(): BelongsTo
     {
         return $this->belongsTo(ClassroomCourse::class, 'course_id');
+    }
+
+    /**
+     * สายของใบ (ร้าน ตลาด ไรเดอร์ ผู้ซื้อ พาร์ทเนอร์ ทุกคน) = แบบพื้นหลังและถ้วยบนใบ — คอร์สถูกลบแล้วใช้แบบ "ทุกคน"
+     */
+    public function field(): string
+    {
+        return CourseHonours::fieldOf($this->course?->audience, $this->course?->role);
+    }
+
+    /**
+     * หลักสูตรหลักประจำบทบาท (ไม่ใช่คอร์สเสริม)
+     */
+    public function isCoreCourse(): bool
+    {
+        return in_array($this->course?->role, ClassroomCourse::ROLES, true);
     }
 
     /**

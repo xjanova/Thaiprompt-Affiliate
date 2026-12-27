@@ -104,7 +104,8 @@ final class CourseHonours
         return $out;
     }
 
-    private static function fieldOf(?string $audience, ?string $role): string
+    /** สายของคอร์ส — ใช้เลือกถ้วยและแบบใบประกาศให้เข้าชุดกัน */
+    public static function fieldOf(?string $audience, ?string $role): string
     {
         foreach ([$audience, $role] as $key) {
             if ($key !== null && isset(self::FIELDS[$key])) {
