@@ -1,0 +1,716 @@
+{
+ "address-form": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/app-start/address-form-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "member.address-form-app#pin",
+      "x": 3.21,
+      "y": 10.49,
+      "w": 93.59,
+      "h": 23.58
+     },
+     {
+      "id": "member.address-form-app#person",
+      "x": 2.82,
+      "y": 34.48,
+      "w": 94.36,
+      "h": 28.67
+     },
+     {
+      "id": "member.address-form-app#address",
+      "x": 2.82,
+      "y": 63.39,
+      "w": 94.36,
+      "h": 36.14
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/app-start/address-form-2.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "member.address-form-app#main",
+      "x": 6.92,
+      "y": 78.55,
+      "w": 86.15,
+      "h": 8.89
+     },
+     {
+      "id": "member.address-form-app#save",
+      "x": 2.82,
+      "y": 89.57,
+      "w": 94.36,
+      "h": 8.18
+     }
+    ]
+   }
+  ]
+ },
+ "addresses": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/app-start/addresses-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "member.addresses-app#card",
+      "x": 3.21,
+      "y": 10.49,
+      "w": 93.59,
+      "h": 28.44
+     },
+     {
+      "id": "member.addresses-app#buttons",
+      "x": 7.31,
+      "y": 29.56,
+      "w": 85.38,
+      "h": 7.46
+     },
+     {
+      "id": "member.addresses-app#add",
+      "x": 2.82,
+      "y": 40.28,
+      "w": 94.36,
+      "h": 8.18
+     }
+    ]
+   }
+  ]
+ },
+ "blocked": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/app-start/blocked-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "member.blocked-app#unblock",
+      "x": 2.82,
+      "y": 10.31,
+      "w": 94.36,
+      "h": 20.38
+     },
+     {
+      "id": "member.blocked-app#reports",
+      "x": 2.82,
+      "y": 31.4,
+      "w": 94.36,
+      "h": 35.07
+     }
+    ]
+   }
+  ]
+ },
+ "edit-profile": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/app-start/edit-profile-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "member.edit-profile-app#photo",
+      "x": 33.85,
+      "y": 10.31,
+      "w": 32.31,
+      "h": 14.93
+     },
+     {
+      "id": "member.edit-profile-app#name",
+      "x": 2.82,
+      "y": 46.45,
+      "w": 94.36,
+      "h": 53.08
+     },
+     {
+      "id": "member.edit-profile-app#more",
+      "x": 2.82,
+      "y": 46.45,
+      "w": 94.36,
+      "h": 53.08
+     },
+     {
+      "id": "member.edit-profile-app#email",
+      "x": 6.92,
+      "y": 68.6,
+      "w": 86.15,
+      "h": 5.92
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/app-start/edit-profile-2.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "member.edit-profile-app#bank",
+      "x": 2.82,
+      "y": 55.57,
+      "w": 94.36,
+      "h": 32.35
+     },
+     {
+      "id": "member.edit-profile-app#save",
+      "x": 2.82,
+      "y": 89.57,
+      "w": 94.36,
+      "h": 8.18
+     }
+    ]
+   }
+  ]
+ },
+ "home": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/app-start/home-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "mark#0",
+      "x": 2.82,
+      "y": 0.83,
+      "w": 57.65,
+      "h": 6.4
+     },
+     {
+      "id": "mark#1",
+      "x": 2.82,
+      "y": 16.94,
+      "w": 94.36,
+      "h": 25.71
+     },
+     {
+      "id": "mark#2",
+      "x": 2.82,
+      "y": 41.71,
+      "w": 94.36,
+      "h": 7.82
+     },
+     {
+      "id": "mark#3",
+      "x": 2.82,
+      "y": 56.4,
+      "w": 47.08,
+      "h": 19.43
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/app-start/home-2.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "mark#4",
+      "x": 2.82,
+      "y": 2.01,
+      "w": 94.36,
+      "h": 13.03
+     },
+     {
+      "id": "mark#5",
+      "x": 2.82,
+      "y": 23.58,
+      "w": 68.56,
+      "h": 37.9
+     }
+    ]
+   }
+  ]
+ },
+ "kyc": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/app-start/kyc-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "signup.kyc-app#steps",
+      "x": 2.82,
+      "y": 10.31,
+      "w": 94.36,
+      "h": 9.36
+     },
+     {
+      "id": "signup.kyc-app#safe",
+      "x": 2.82,
+      "y": 18.48,
+      "w": 94.36,
+      "h": 13.03
+     },
+     {
+      "id": "signup.kyc-app#id-card",
+      "x": 2.82,
+      "y": 30.33,
+      "w": 94.36,
+      "h": 41.94
+     },
+     {
+      "id": "signup.kyc-app#selfie",
+      "x": 2.82,
+      "y": 71.09,
+      "w": 94.36,
+      "h": 28.44
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/app-start/kyc-2.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "signup.kyc-app#submit",
+      "x": 2.82,
+      "y": 84.24,
+      "w": 94.36,
+      "h": 10.07
+     }
+    ]
+   }
+  ]
+ },
+ "login": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/app-start/login-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "member.login-app#email",
+      "x": 2.82,
+      "y": 32.46,
+      "w": 94.36,
+      "h": 38.51
+     },
+     {
+      "id": "member.login-app#submit",
+      "x": 7.95,
+      "y": 60.43,
+      "w": 84.1,
+      "h": 8.18
+     },
+     {
+      "id": "member.login-app#help",
+      "x": 2.82,
+      "y": 72.16,
+      "w": 94.36,
+      "h": 5.69
+     }
+    ]
+   }
+  ]
+ },
+ "mode": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/app-start/mode-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "member.mode-app#list",
+      "x": 2.82,
+      "y": 10.31,
+      "w": 94.36,
+      "h": 76.07
+     }
+    ]
+   }
+  ]
+ },
+ "notification-settings": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/app-start/notification-settings-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "member.notification-settings-app#status",
+      "x": 3.21,
+      "y": 10.49,
+      "w": 93.59,
+      "h": 21.45
+     },
+     {
+      "id": "member.notification-settings-app#important",
+      "x": 2.82,
+      "y": 39.1,
+      "w": 94.36,
+      "h": 9.24
+     },
+     {
+      "id": "member.notification-settings-app#voice",
+      "x": 2.82,
+      "y": 57.35,
+      "w": 94.36,
+      "h": 9.24
+     }
+    ]
+   }
+  ]
+ },
+ "notifications": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/app-start/notifications-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "member.notifications-app#all",
+      "x": 56.9,
+      "y": 1.42,
+      "w": 26.95,
+      "h": 5.69
+     },
+     {
+      "id": "member.notifications-app#filter",
+      "x": 2.82,
+      "y": 10.31,
+      "w": 94.36,
+      "h": 5.21
+     },
+     {
+      "id": "member.notifications-app#open",
+      "x": 3.21,
+      "y": 15.94,
+      "w": 93.59,
+      "h": 11.14
+     }
+    ]
+   }
+  ]
+ },
+ "profile": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/app-start/profile-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "member.profile-app#head",
+      "x": 2.82,
+      "y": 20.02,
+      "w": 94.36,
+      "h": 23.1
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/app-start/profile-2.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "member.profile-app#account",
+      "x": 2.82,
+      "y": 2.01,
+      "w": 94.36,
+      "h": 34.12
+     },
+     {
+      "id": "member.profile-app#password",
+      "x": 2.82,
+      "y": 18.6,
+      "w": 94.36,
+      "h": 9.24
+     },
+     {
+      "id": "member.profile-app#services",
+      "x": 2.82,
+      "y": 41.11,
+      "w": 94.36,
+      "h": 50.24
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/app-start/profile-3.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "member.profile-app#website",
+      "x": 2.82,
+      "y": 2.01,
+      "w": 94.36,
+      "h": 27.37
+     },
+     {
+      "id": "member.profile-app#settings",
+      "x": 2.82,
+      "y": 34.36,
+      "w": 94.36,
+      "h": 34.12
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/app-start/profile-4.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "member.profile-app#logout",
+      "x": 2.82,
+      "y": 70.85,
+      "w": 94.36,
+      "h": 7.58
+     }
+    ]
+   }
+  ]
+ },
+ "profile-photo": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/app-start/profile-photo-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "member.profile-photo-app#choose",
+      "x": 2.82,
+      "y": 33.06,
+      "w": 94.36,
+      "h": 11.73
+     },
+     {
+      "id": "member.profile-photo-app#preview",
+      "x": 2.82,
+      "y": 45.5,
+      "w": 94.36,
+      "h": 17.65
+     },
+     {
+      "id": "member.profile-photo-app#verify",
+      "x": 2.82,
+      "y": 63.86,
+      "w": 94.36,
+      "h": 15.88
+     }
+    ]
+   }
+  ]
+ },
+ "register": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/app-start/register-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "signup.register-app#have-account",
+      "x": 58.98,
+      "y": 0.95,
+      "w": 25.89,
+      "h": 5.69
+     },
+     {
+      "id": "signup.register-app#progress",
+      "x": 3.85,
+      "y": 27.73,
+      "w": 92.31,
+      "h": 6.4
+     },
+     {
+      "id": "signup.register-app#name",
+      "x": 7.95,
+      "y": 40.76,
+      "w": 84.1,
+      "h": 11.26
+     },
+     {
+      "id": "signup.register-app#email",
+      "x": 7.95,
+      "y": 50.83,
+      "w": 84.1,
+      "h": 11.26
+     },
+     {
+      "id": "signup.register-app#phone",
+      "x": 7.95,
+      "y": 60.9,
+      "w": 84.1,
+      "h": 11.26
+     },
+     {
+      "id": "signup.register-app#next1",
+      "x": 7.95,
+      "y": 70.97,
+      "w": 84.1,
+      "h": 10.55
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/app-start/register-2.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "signup.register-app#password",
+      "x": 7.95,
+      "y": 40.76,
+      "w": 84.1,
+      "h": 11.26
+     },
+     {
+      "id": "signup.register-app#confirm",
+      "x": 7.95,
+      "y": 50.83,
+      "w": 84.1,
+      "h": 11.26
+     },
+     {
+      "id": "signup.register-app#next2",
+      "x": 49.74,
+      "y": 63.27,
+      "w": 42.31,
+      "h": 8.18
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/app-start/register-3.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "signup.register-app#summary",
+      "x": 7.95,
+      "y": 40.76,
+      "w": 84.1,
+      "h": 10.9
+     },
+     {
+      "id": "signup.register-app#referral",
+      "x": 7.95,
+      "y": 50.47,
+      "w": 84.1,
+      "h": 11.26
+     },
+     {
+      "id": "signup.register-app#member-type",
+      "x": 7.95,
+      "y": 60.55,
+      "w": 84.1,
+      "h": 25
+     },
+     {
+      "id": "signup.register-app#terms",
+      "x": 7.95,
+      "y": 84.36,
+      "w": 84.1,
+      "h": 7.58
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/app-start/register-4.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "signup.register-app#submit",
+      "x": 7.95,
+      "y": 86.26,
+      "w": 84.1,
+      "h": 8.18
+     }
+    ]
+   }
+  ]
+ },
+ "settings": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/app-start/settings-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "member.settings-app#theme",
+      "x": 5.9,
+      "y": 30.21,
+      "w": 29.74,
+      "h": 15.88
+     },
+     {
+      "id": "member.settings-app#start",
+      "x": 2.82,
+      "y": 61.02,
+      "w": 94.36,
+      "h": 9.24
+     },
+     {
+      "id": "member.settings-app#eve",
+      "x": 2.82,
+      "y": 77.25,
+      "w": 94.36,
+      "h": 22.27
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/app-start/settings-2.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "member.settings-app#account",
+      "x": 2.82,
+      "y": 8.65,
+      "w": 94.36,
+      "h": 53.79
+     },
+     {
+      "id": "member.settings-app#about",
+      "x": 2.82,
+      "y": 67.42,
+      "w": 94.36,
+      "h": 32.11
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/app-start/settings-3.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "member.settings-app#logout",
+      "x": 2.82,
+      "y": 77.37,
+      "w": 94.36,
+      "h": 9.24
+     },
+     {
+      "id": "member.settings-app#delete",
+      "x": 2.82,
+      "y": 85.66,
+      "w": 94.36,
+      "h": 9.24
+     }
+    ]
+   }
+  ]
+ }
+}
