@@ -1320,4 +1320,5 @@ Schedule::command('tax:sync-certificates')
     ->withoutOverlapping(30)
     ->onOneServer()
     ->name('tax-sync-certificates')
+    ->evenInMaintenanceMode()
     ->runInBackground();

@@ -33,6 +33,7 @@ class DeployPrivateStorageTest extends TestCase
         'storage/app/brand_errands' => 'App\Services\BrandErrandService::PHOTO_DISK',
         'storage/app/providers' => 'ServiceProviderApiController + Provider\RegistrationController (providers/id-cards)',
         'storage/app/order-chat' => 'config/order_chat.php media.prefix (ตอนยังไม่ตั้ง bucket R2)',
+        'storage/app/tax-signatures' => 'Admin\WithholdingCertificateController (ลายเซ็นผู้ลงนาม 50 ทวิ)',
     ];
 
     public function test_every_runtime_private_dir_is_persisted_by_deploy(): void
