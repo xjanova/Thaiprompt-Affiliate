@@ -66,7 +66,7 @@
             </p>
             <div class="nvm-pills" data-tour="network.ranks.points">
                 <span class="nvm-pill nvm-pill--glass"><svg class="nvm-ico"><use href="#nvm-i-award"/></svg><span class="nvm-num">{{ number_format($points) }}</span> คะแนน</span>
-                @if($currentRank)
+                @if($currentRank && $leaderboardPosition)
                     <span class="nvm-pill nvm-pill--glass"><svg class="nvm-ico"><use href="#nvm-i-users"/></svg>อันดับ <span class="nvm-num">#{{ number_format($leaderboardPosition) }}</span></span>
                 @endif
                 @if($rate > 0)

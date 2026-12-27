@@ -450,7 +450,7 @@
 
             // Update leaderboard position
             const leaderboardPosition = document.getElementById('leaderboardPosition');
-            leaderboardPosition.textContent = `#${data.leaderboard_position}`;
+            leaderboardPosition.textContent = data.leaderboard_position ? `#${data.leaderboard_position}` : '-';
 
             // Update points
             document.getElementById('currentPoints').textContent = this.formatNumber(data.current_points);

@@ -7,6 +7,7 @@ use App\Models\MlmGlobalSetting;
 use App\Models\MlmMember;
 use App\Models\MlmTeamTransferRequest;
 use App\Services\MlmTeamTransferService;
+use App\Support\BoardVisibility;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -315,7 +316,8 @@ class TeamTransferController extends Controller
             ->get();
 
         // Top sponsors (แม่ทีมที่มีลูกทีมย้ายออกมากที่สุด) — นับคำขอทุกสถานะ
-        $topLosing = MlmTeamTransferRequest::selectRaw('old_unilevel_sponsor_id, COUNT(*) as count')
+        $topLosing = BoardVisibility::excludeMembers(MlmTeamTransferRequest::query(), 'old_unilevel_sponsor_id')
+            ->selectRaw('old_unilevel_sponsor_id, COUNT(*) as count')
             ->whereNotNull('old_unilevel_sponsor_id')
             ->whereBetween('created_at', $range)
             ->groupBy('old_unilevel_sponsor_id')
@@ -325,7 +327,8 @@ class TeamTransferController extends Controller
             ->get();
 
         // Top sponsors (แม่ทีมที่มีลูกทีมย้ายเข้ามากที่สุด) — นับเฉพาะที่ย้ายสำเร็จ
-        $topGaining = MlmTeamTransferRequest::selectRaw('new_unilevel_sponsor_id, COUNT(*) as count')
+        $topGaining = BoardVisibility::excludeMembers(MlmTeamTransferRequest::query(), 'new_unilevel_sponsor_id')
+            ->selectRaw('new_unilevel_sponsor_id, COUNT(*) as count')
             ->where('status', MlmTeamTransferRequest::STATUS_COMPLETED)
             ->whereNotNull('new_unilevel_sponsor_id')
             ->whereBetween('created_at', $range)

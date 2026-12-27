@@ -121,7 +121,7 @@
                 </tbody>
             </table>
         </div>
-        @unless($meInBoard)
+        @unless($meInBoard || \App\Support\BoardVisibility::isHidden(auth()->user()))
             <p class="nvm-note"><svg class="nvm-ico"><use href="#nvm-i-info"/></svg><span>คุณยังไม่อยู่ในตาราง เรียนจบบทหรือทำแบบฝึกหัดผ่านเพื่อสะสม XP</span></p>
         @endunless
     @endif

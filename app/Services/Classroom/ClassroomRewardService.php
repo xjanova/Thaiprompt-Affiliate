@@ -10,6 +10,7 @@ use App\Models\ClassroomLessonProgress;
 use App\Models\ClassroomUserBadge;
 use App\Models\ClassroomXpEvent;
 use App\Models\User;
+use App\Support\BoardVisibility;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
@@ -359,7 +360,7 @@ class ClassroomRewardService
      */
     public function leaderboard(?User $viewer = null, ?int $days = 30, int $limit = 20): array
     {
-        $query = ClassroomXpEvent::query()
+        $query = BoardVisibility::exclude(ClassroomXpEvent::query())
             ->select('user_id', DB::raw('SUM(xp) as total_xp'))
             ->groupBy('user_id')
             ->orderByDesc('total_xp')

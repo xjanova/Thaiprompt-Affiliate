@@ -12,6 +12,7 @@ use App\Models\User;
 use App\Models\Wallet;
 use App\Models\ZoneClaim;
 use App\Services\Pricing\PricingEngine;
+use App\Support\BoardVisibility;
 use App\Support\GpPayoutLedger;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -312,7 +313,7 @@ class MlmAdminOverviewService
             ->all();
 
         // ผู้แนะนำที่มีลูกทีมตรง (ชั้น 1 ในผังผู้บริโภค) มากที่สุด
-        $topCounts = MlmMember::query()
+        $topCounts = BoardVisibility::excludeMembers(MlmMember::query(), 'unilevel_sponsor_id')
             ->whereNotNull('unilevel_sponsor_id')
             ->selectRaw('unilevel_sponsor_id as sid, COUNT(*) as c')
             ->groupBy('unilevel_sponsor_id')

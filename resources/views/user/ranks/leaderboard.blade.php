@@ -30,6 +30,8 @@
             <div class="nvm-pills" data-tour="network.leaderboard.me">
                 @if($myPosition)
                     <span class="nvm-pill nvm-pill--gold"><svg class="nvm-ico"><use href="#nvm-i-award"/></svg>อันดับของคุณ <span class="nvm-num">#{{ number_format($myPosition) }}</span></span>
+                @elseif($hiddenFromBoard)
+                    <span class="nvm-pill nvm-pill--glass">บัญชีผู้บริหารไม่แสดงบนกระดาน</span>
                 @else
                     <span class="nvm-pill nvm-pill--glass">รับยศแรกเพื่อขึ้นกระดาน</span>
                 @endif

@@ -7,6 +7,7 @@ use App\Models\TPIXToken;
 use App\Models\TPIXTokenBalance;
 use App\Services\TPIX\TokenFactoryService;
 use App\Services\TPIX\TokenWalletIntegrationService;
+use App\Support\BoardVisibility;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
@@ -107,14 +108,17 @@ class TokenController extends Controller
             ->where('user_id', $user->id)
             ->first();
 
-        // Recent transfers
+        // Recent transfers — ซ่อนรายการของ CEO/superadmin ยกเว้นรายการที่ผู้ดูเป็นคู่โอนเอง
         $recentTransfers = $token->transfers()
+            ->where(fn ($q) => $q->where('from_user_id', $user->id)
+                ->orWhere('to_user_id', $user->id)
+                ->orWhere(fn ($other) => BoardVisibility::exclude(BoardVisibility::exclude($other, 'from_user_id'), 'to_user_id')))
             ->orderBy('created_at', 'desc')
             ->limit(20)
             ->get();
 
         // Top holders
-        $topHolders = $token->balances()
+        $topHolders = BoardVisibility::exclude($token->balances())
             ->where('balance', '>', 0)
             ->orderBy('balance', 'desc')
             ->limit(10)

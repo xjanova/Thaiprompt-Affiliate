@@ -7,6 +7,7 @@ use App\Models\TPIXStake;
 use App\Models\TPIXStakingPool;
 use App\Models\TPIXTokenBalance;
 use App\Models\User;
+use App\Support\BoardVisibility;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -500,7 +501,7 @@ class StakingApiController extends Controller
     public function getRecentStakes(Request $request, int $poolId): JsonResponse
     {
         try {
-            $stakes = TPIXStake::with('user')
+            $stakes = BoardVisibility::exclude(TPIXStake::with('user'))
                 ->where('pool_id', $poolId)
                 ->latest()
                 ->limit(20)

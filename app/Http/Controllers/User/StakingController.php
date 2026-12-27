@@ -5,6 +5,7 @@ namespace App\Http\Controllers\User;
 use App\Http\Controllers\Controller;
 use App\Models\TPIXStake;
 use App\Models\TPIXStakingPool;
+use App\Support\BoardVisibility;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
@@ -58,7 +59,7 @@ class StakingController extends Controller
             ->first();
 
         // ความเคลื่อนไหวล่าสุดในพูล: ส่งเฉพาะจำนวน/สถานะ/เวลา ไม่ส่งตัวตนของสมาชิกคนอื่น
-        $recentStakes = TPIXStake::where('pool_id', $poolId)
+        $recentStakes = BoardVisibility::exclude(TPIXStake::where('pool_id', $poolId))
             ->latest()
             ->limit(10)
             ->get(['id', 'amount', 'status', 'created_at']);

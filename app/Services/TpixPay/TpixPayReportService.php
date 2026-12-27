@@ -4,6 +4,7 @@ namespace App\Services\TpixPay;
 
 use App\Models\TpixPayment;
 use App\Models\User;
+use App\Support\BoardVisibility;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -264,7 +265,7 @@ class TpixPayReportService
      */
     private function topPayers(Carbon $now): array
     {
-        $rows = DB::table('tpix_payments')
+        $rows = BoardVisibility::exclude(DB::table('tpix_payments'))
             ->whereIn('status', TpixPayment::SETTLED_STATUSES)
             ->where('paid_at', '>=', $now->copy()->subDays(self::DAILY_DAYS))
             ->whereNotNull('user_id')

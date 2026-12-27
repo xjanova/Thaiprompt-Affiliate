@@ -18,6 +18,7 @@ use App\Services\Rider\HandoverService;
 use App\Services\Rider\PickupScanService;
 use App\Services\RiderDispatchService;
 use App\Services\RiderJobService;
+use App\Support\BoardVisibility;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -514,7 +515,7 @@ class RiderJobController extends Controller
             ->orderBy($groupAlias)
             ->get();
 
-        $topRiders = Rider::query()
+        $topRiders = BoardVisibility::exclude(Rider::query(), 'riders.user_id')
             ->select('riders.*')
             ->withCount(['jobs as completed_jobs_count' => function ($q) use ($startDate, $endDate) {
                 $q->where('status', 'completed')

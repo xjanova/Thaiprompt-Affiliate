@@ -8,6 +8,7 @@ use App\Services\TPIX\CMCIntegrationService;
 use App\Services\TPIX\CoinControlService;
 use App\Services\TPIX\TokenFactoryService;
 use App\Support\AdminErrorText;
+use App\Support\BoardVisibility;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 
@@ -89,7 +90,7 @@ class TokenManagementController extends Controller
             ->findOrFail($id);
 
         // Get top holders
-        $topHolders = $token->balances()
+        $topHolders = BoardVisibility::exclude($token->balances())
             ->with('user')
             ->where('balance', '>', 0)
             ->orderBy('balance', 'desc')

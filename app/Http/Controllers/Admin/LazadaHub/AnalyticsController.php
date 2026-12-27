@@ -7,6 +7,7 @@ use App\Models\MarketplaceLinkClick;
 use App\Models\MarketplaceOrder;
 use App\Models\MarketplacePlatform;
 use App\Services\Marketplace\LazadaConversionSyncService;
+use App\Support\BoardVisibility;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -764,7 +765,7 @@ class AnalyticsController extends Controller
      */
     protected function topAffiliates(int $platformId, Carbon $from, Carbon $to)
     {
-        return $this->ordersBaseQuery($platformId, $from, $to)
+        return BoardVisibility::exclude($this->ordersBaseQuery($platformId, $from, $to), 'o.affiliate_user_id')
             ->join('users as u', 'u.id', '=', 'o.affiliate_user_id')
             ->whereIn('o.commission_status', self::SETTLED_COMMISSION_STATUSES)
             ->groupBy('u.id', 'u.name')

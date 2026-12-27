@@ -13,6 +13,7 @@ use App\Services\Kyc\KycImageTooLargeException;
 use App\Services\ReferralShareService;
 use App\Services\Security\AccountPassword;
 use App\Services\Security\OwnerConfirmationService;
+use App\Support\BoardVisibility;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -2032,6 +2033,7 @@ class MobileApiController extends Controller
         $query = \App\Models\User::query()
             ->select('users.id', 'users.name', 'users.avatar', 'users.rank_id')
             ->with('currentRank:id,name,name_th,icon,color');
+        BoardVisibility::exclude($query, 'users.id');
 
         // กรองตามช่วงเวลา
         if ($period === 'month') {

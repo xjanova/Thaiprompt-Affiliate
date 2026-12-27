@@ -9,6 +9,7 @@ use App\Models\VideoChannel;
 use App\Models\VideoCoin;
 use App\Models\VideoContent;
 use App\Models\VideoLevel;
+use App\Support\BoardVisibility;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
@@ -166,7 +167,7 @@ class VideoRewardController extends Controller
     {
         $type = $request->input('type', 'level'); // level, coins, videos
 
-        $query = UserVideoLevel::with(['user', 'currentLevel']);
+        $query = BoardVisibility::exclude(UserVideoLevel::with(['user', 'currentLevel']), 'user_video_levels.user_id');
 
         switch ($type) {
             case 'coins':
@@ -186,7 +187,10 @@ class VideoRewardController extends Controller
                 break;
         }
 
-        $leaderboard = $query->limit(100)->get();
+        $leaderboard = $query->limit(100)->get()->map(fn (UserVideoLevel $row) => array_merge(
+            $row->toArray(),
+            ['user' => BoardVisibility::publicProfile($row->user)]
+        ));
 
         return response()->json([
             'success' => true,
