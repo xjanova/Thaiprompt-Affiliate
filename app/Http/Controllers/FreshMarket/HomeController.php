@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\FreshMarket;
 
 use App\Exceptions\FreshMarketException;
+use App\Http\Controllers\Concerns\ChecksProductPhoto;
 use App\Http\Controllers\Controller;
 use App\Models\FreshMarketCategory;
 use App\Models\FreshMarketListing;
@@ -35,6 +36,8 @@ use Illuminate\Support\Facades\Log;
  */
 class HomeController extends Controller
 {
+    use ChecksProductPhoto;
+
     protected FreshMarketService $marketService;
 
     public function __construct()
@@ -1279,9 +1282,12 @@ class HomeController extends Controller
 
         // 🛡️ AI ตรวจรูป/สินค้าผิดกฎหมาย ก่อนเก็บไฟล์
         try {
-            $this->marketService->assertListingContent($seller, 'web', $validated, \App\Services\ProductSafety\ProductContentGuard::uploadedFiles($request->file('images')), (array) $optionGroups, \App\Services\ProductSafety\ProductContentGuard::uploadedFiles($request->file('option_groups')));
+            $photoFlag = $this->marketService->assertListingContent($seller, 'web', $validated, \App\Services\ProductSafety\ProductContentGuard::uploadedFiles($request->file('images'))[0] ?? null, (array) $optionGroups, null, $this->photoConfirmed($request));
         } catch (FreshMarketException $e) {
-            return back()->withInput()->with('error', $e->getMessage());
+            return $this->photoBlocked($request, $e);
+        }
+        if ($this->photoCheckOnly($request)) {
+            return $this->photoCheckReply(null);
         }
 
         $imageUrls = [];
@@ -1298,12 +1304,13 @@ class HomeController extends Controller
 
         try {
             // สินค้า + กลุ่มตัวเลือกบันทึกพร้อมกัน
-            $listing = \Illuminate\Support\Facades\DB::transaction(function () use ($seller, $validated, $optionGroups, $request) {
+            $listing = \Illuminate\Support\Facades\DB::transaction(function () use ($seller, $validated, $optionGroups, $request, $photoFlag) {
                 $listing = $this->marketService->createListing($seller, $validated);
 
                 if (! empty($optionGroups)) {
                     app(\App\Services\FreshMarketOptionService::class)->syncGroups($listing, $optionGroups, $request);
                 }
+                app(\App\Services\ProductSafety\ProductPhotoReviewService::class)->settle($listing, $photoFlag, (int) auth()->id());
 
                 return $listing;
             });
@@ -1316,7 +1323,9 @@ class HomeController extends Controller
         }
 
         return redirect()->route('taladsod.seller.dashboard')
-            ->with('success', "ลงขาย \"{$listing->title}\" สำเร็จ! 🎉");
+            ->with('success', $listing->photoHeld()
+                ? "บันทึก \"{$listing->title}\" แล้ว รอแอดมินอนุมัติรูปหลักก่อนขึ้นขาย"
+                : "ลงขาย \"{$listing->title}\" สำเร็จ! 🎉");
     }
 
     /**
@@ -1429,7 +1438,16 @@ class HomeController extends Controller
 
         try {
             // 🛡️ AI ตรวจเฉพาะเมื่อชื่อ/รายละเอียด/ตัวเลือก/รูปเปลี่ยน (ก่อนเก็บไฟล์)
-            $this->marketService->assertListingContent($seller, 'web', $validated, $newFiles, $syncGroups ? (array) $optionGroups : null, \App\Services\ProductSafety\ProductContentGuard::uploadedFiles($request->file('option_groups')), $listing, $keptImages);
+            // รูปหลักหลังบันทึก (กติกาเดียวกับ main_image_url ด้านล่าง) — ไม่เปลี่ยน = ไม่ตรวจรูปซ้ำ
+            $nextMain = match (true) {
+                $mainChoice !== null && in_array($mainChoice, $keptImages, true) => $mainChoice,
+                in_array($listing->main_image_url, $keptImages, true) => $listing->main_image_url,
+                default => $keptImages[0] ?? $newFiles[0] ?? null,
+            };
+            $photoFlag = $this->marketService->assertListingContent($seller, 'web', $validated, $nextMain !== $listing->main_image_url ? $nextMain : null, $syncGroups ? (array) $optionGroups : null, $listing, $this->photoConfirmed($request));
+            if ($this->photoCheckOnly($request)) {
+                return $this->photoCheckReply(null);
+            }
 
             foreach ($newFiles as $file) {
                 $uploaded[] = '/storage/'.app(\App\Services\ImageUploadService::class)->storeCompressed($file, 'fresh-market', format: 'jpg');
@@ -1444,7 +1462,7 @@ class HomeController extends Controller
                 default => $finalImages[0] ?? null,
             };
 
-            DB::transaction(function () use ($listing, $validated, $syncGroups, $optionGroups, $request, $expectedStock) {
+            DB::transaction(function () use ($listing, $validated, $syncGroups, $optionGroups, $request, $expectedStock, $photoFlag) {
                 $validated = FreshMarketService::guardListingStock($listing, $validated, $expectedStock);
 
                 // ราคาที่ร้านกรอก = ราคาร้าน → store_price แล้วซิงก์ราคาออนไลน์ (ราคาร้าน + GP)
@@ -1455,6 +1473,7 @@ class HomeController extends Controller
                 if ($syncGroups) {
                     app(\App\Services\FreshMarketOptionService::class)->syncGroups($listing, $optionGroups, $request);
                 }
+                app(\App\Services\ProductSafety\ProductPhotoReviewService::class)->settle($listing, $photoFlag, (int) auth()->id());
             });
         } catch (FreshMarketException $e) {
             $this->deletePublicImages($uploaded);
@@ -1468,7 +1487,7 @@ class HomeController extends Controller
                     ->with('error', 'สต็อกเปลี่ยนไปแล้ว (ตอนนี้เหลือ '.number_format((int) $listing->fresh()?->quantity_available).') จำนวนที่กรอกไว้ยังไม่ได้บันทึก กรุณากรอกจำนวนใหม่');
             }
 
-            return back()->withInput()->with('error', $e->getMessage());
+            return $this->photoBlocked($request, $e);
         } catch (\Throwable $e) {
             $this->deletePublicImages($uploaded);
             Log::error('FreshMarket web: แก้ไขสินค้าล้มเหลว', ['listing_id' => $listing->id, 'error' => $e->getMessage()]);
@@ -1480,7 +1499,17 @@ class HomeController extends Controller
         $this->deletePublicImages($removeImages);
 
         return redirect()->route('taladsod.seller.listings')
-            ->with('success', 'บันทึกสินค้า "'.$listing->title.'" สำเร็จ');
+            ->with('success', 'บันทึกสินค้า "'.$listing->title.'" สำเร็จ'.($listing->photoHeld() ? ' · '.$listing->photoReviewMessage() : ''));
+    }
+
+    /** ด่าน AI ไม่ให้บันทึก — ตอบ JSON เมื่อเป็นคำขอตรวจรูปอย่างเดียว */
+    private function photoBlocked(Request $request, FreshMarketException $e): \Illuminate\Http\JsonResponse|RedirectResponse
+    {
+        if ($this->photoCheckOnly($request)) {
+            return $this->photoCheckReply($e->data() + ['code' => $e->errorCode(), 'message' => $e->getMessage(), 'status' => $e->httpStatus()]);
+        }
+
+        return back()->withInput()->with('error', $e->getMessage())->with('photo_can_confirm', (bool) ($e->data()['can_confirm'] ?? false));
     }
 
     /**

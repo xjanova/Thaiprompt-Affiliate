@@ -96,6 +96,9 @@
                                             @if($product->is_blocked)
                                                 <span class="sv4-pill" style="{{ SellerUi::pill(SellerUi::BAD) }} margin-top:4px;">⛔ ถูกระงับโดยแอดมิน</span>
                                             @endif
+                                            @if($product->photoHeld())
+                                                <span class="sv4-pill" style="{{ SellerUi::pill($product->photoReviewStatus() === 'rejected' ? SellerUi::BAD : SellerUi::WARN) }} margin-top:4px;">📷 {{ $product->photoReviewStatus() === 'rejected' ? 'รูปหลักไม่ผ่านอนุมัติ' : 'รอแอดมินอนุมัติรูปหลัก' }}</span>
+                                            @endif
                                         </div>
                                     </div>
                                 </td>

@@ -26,6 +26,7 @@ use App\Models\WalletTransaction;
 use App\Services\Marketplace\MarketTimeouts;
 use App\Services\Pricing\PricingEngine;
 use App\Services\ProductSafety\ProductContentGuard;
+use App\Services\ProductSafety\ProductPhotoReviewService;
 use App\Services\Rider\HandoverService;
 use App\Services\Rider\RiderSenderBoostService;
 use App\Services\Shop\ShopOrderCaseService;
@@ -287,29 +288,28 @@ class FreshMarketService
     }
 
     /**
-     * 🛡️ ด่าน AI ก่อนบันทึกสินค้าตลาดไทยพร้อม (เว็บ / แอป / LINE): รูปตรงกับสินค้าไหม / ผิดกฎหมายไหม
+     * 🛡️ ด่าน AI ก่อนบันทึกสินค้าตลาดไทยพร้อม (เว็บ / แอป / LINE): ข้อความ + รูปหลักรูปเดียว
      *
      * แก้สินค้าเดิมโดยไม่เปลี่ยนข้อความหรือรูป (เช่น แก้ราคา สต็อก) = ไม่เรียก AI
      * เรียกก่อนเปิด transaction และก่อนเก็บไฟล์รูปเสมอ
      *
      * @param  array<string, mixed>  $data  ฟิลด์ที่ส่งมา (ไม่ส่ง = ใช้ค่าเดิมของสินค้า)
-     * @param  array<int, mixed>  $newImages  ไฟล์ใหม่ (หรือ URL ในระบบ — ช่องทาง LINE)
+     * @param  \Illuminate\Http\UploadedFile|string|null  $newMain  รูปที่จะขึ้นเป็นรูปหลัก (null = รูปหลักไม่เปลี่ยน)
      * @param  array<int, mixed>|null  $optionGroups  ตัวเลือกทั้งชุดที่จะบันทึก (null = ไม่แตะ)
-     * @param  array<int, mixed>  $optionImages  ไฟล์รูปตัวเลือกใหม่
-     * @param  array<int, string>|null  $keptImages  รูปเดิมที่ยังอยู่หลังบันทึก (null = ทุกรูปเดิม)
+     * @param  bool  $confirmed  ร้านยืนยันใช้รูปที่ AI ไม่ให้ผ่าน (รอแอดมินอนุมัติ)
+     * @return array<string, mixed>|null ปัญหาของรูปที่ร้านยืนยันแล้ว → ส่งต่อให้ ProductPhotoReviewService::settle() หลังบันทึก
      *
-     * @throws FreshMarketException
+     * @throws FreshMarketException data.can_confirm = true: ส่งซ้ำพร้อมยืนยันได้
      */
     public function assertListingContent(
         FreshMarketSeller $seller,
         string $channel,
         array $data,
-        array $newImages = [],
+        \Illuminate\Http\UploadedFile|string|null $newMain = null,
         ?array $optionGroups = null,
-        array $optionImages = [],
         ?FreshMarketListing $existing = null,
-        ?array $keptImages = null,
-    ): void {
+        bool $confirmed = false,
+    ): ?array {
         $clean = fn (mixed $v) => trim((string) preg_replace('/\s+/u', ' ', is_array($v) ? implode(', ', array_filter($v, 'is_scalar')) : (string) $v));
         $before = [];
         $after = [];
@@ -322,23 +322,39 @@ class FreshMarketService
         $before['options'] = ProductContentGuard::optionText($currentGroups);
         $after['options'] = $optionGroups === null ? $before['options'] : ProductContentGuard::optionText($optionGroups);
 
-        $newImages = array_values(array_filter($newImages));
-        if ($existing !== null && $newImages === [] && $optionImages === [] && $before === $after) {
-            return;
+        if ($existing !== null && $newMain === null && $before === $after) {
+            return null;
         }
 
-        // ข้อความเปลี่ยน → เทียบกับรูปเดิมด้วย (กันเปลี่ยนชื่อเป็นสินค้าอื่นหลังผ่านการตรวจ)
-        if ($existing !== null && $before !== $after) {
-            $newImages = array_merge($newImages, $keptImages ?? (array) ($existing->images ?: [$existing->main_image_url]));
-        }
+        // ข้อความเปลี่ยน → เทียบกับรูปหลักเดิมด้วย (กันเปลี่ยนชื่อเป็นสินค้าอื่นหลังผ่านการตรวจ)
+        $image = $newMain ?? $existing?->main_image_url;
 
-        app(ProductContentGuard::class)->assertFreshMarket((int) $seller->user_id ?: null, $channel, [
+        $denied = app(ProductContentGuard::class)->inspect((int) $seller->user_id ?: null, $channel, [
             'name' => $after['title'],
             'description' => $after['description'],
             'tags' => $after['tags'],
             'options' => $after['options'],
             'category' => FreshMarketCategory::whereKey($data['category_id'] ?? $existing?->category_id)->value('name'),
-        ], $newImages, $optionImages);
+        ], $image, $newMain !== null || $existing === null || $existing->photoHeld());
+
+        if ($denied === null) {
+            return null;
+        }
+
+        if ($denied['can_confirm']) {
+            // รูปนี้กับชื่อนี้แอดมินอนุมัติไปแล้ว
+            if ($existing !== null && is_string($image) && app(ProductPhotoReviewService::class)->isApproved($existing, $image, $after['title'])) {
+                return null;
+            }
+            if ($confirmed) {
+                return $denied;
+            }
+        }
+
+        throw FreshMarketException::make($denied['code'], $denied['message'], $denied['status'], [
+            'can_confirm' => $denied['can_confirm'],
+            'photo_issue' => $denied['photo_issue'],
+        ]);
     }
 
     /**

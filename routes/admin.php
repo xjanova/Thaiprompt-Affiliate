@@ -1123,6 +1123,13 @@ Route::prefix('ecommerce')->name('ecommerce.')->group(function () {
         Route::delete('/{category}', [ECommerceController::class, 'deleteCategory'])->name('delete');
     });
 
+    // 📷 (2026-12-27) รูปหลักที่ AI ไม่ให้ผ่านแต่ร้านยืนยันใช้ — รออนุมัติก่อนขึ้นขาย
+    Route::prefix('photo-reviews')->name('photo-reviews.')->group(function () {
+        Route::get('/', [\App\Http\Controllers\Admin\ProductPhotoReviewController::class, 'index'])->name('index');
+        Route::post('/{review}/approve', [\App\Http\Controllers\Admin\ProductPhotoReviewController::class, 'approve'])->name('approve');
+        Route::post('/{review}/reject', [\App\Http\Controllers\Admin\ProductPhotoReviewController::class, 'reject'])->name('reject');
+    });
+
     // Reviews Management
     Route::prefix('reviews')->name('reviews.')->group(function () {
         Route::get('/', [ECommerceController::class, 'reviews'])->name('index');
