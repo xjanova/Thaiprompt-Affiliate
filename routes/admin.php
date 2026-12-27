@@ -1999,7 +1999,7 @@ Route::prefix('moderation')->name('moderation.')->controller(\App\Http\Controlle
     Route::post('/bans/lift', 'unban')->name('bans.lift');
     Route::get('/blocks', 'blocks')->name('blocks.index');
     Route::delete('/blocks/{block}', 'destroyBlock')->whereNumber('block')->name('blocks.destroy');
-    Route::get('/parties/{role}/{user}', 'party')->where('role', 'buyer|store|rider')->whereNumber('user')->name('party');
+    Route::get('/parties/{role}/{user}', 'party')->where('role', 'buyer|store|rider|provider')->whereNumber('user')->name('party');
 });
 
 // ⚖️ (2026-12-23) ร้านปฏิเสธ/ไม่รับออเดอร์ที่จ่ายเงินแล้ว: ตรวจเหตุผล · ตักเตือน · ลดดาวร้าน · ยกเลิกผล

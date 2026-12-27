@@ -93,9 +93,9 @@ class OrderChatAdminController extends Controller
             ? OrderCall::query()->where('conversation_id', $conversation->id)->latest('id')->limit(50)->get()
             : collect();
 
-        $orderUrl = $type === 'shop'
+        $orderUrl = $type === 'service' ? route('admin.service-bookings.show', $order) : ($type === 'shop'
             ? route('admin.ecommerce.orders.show', $order)
-            : route('admin.fresh-market.orders.show', $order);
+            : route('admin.fresh-market.orders.show', $order));
 
         return view('admin.order-chat.thread', [
             'pageTitle' => 'แชทออเดอร์',

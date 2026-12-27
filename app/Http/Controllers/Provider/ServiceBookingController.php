@@ -2,10 +2,12 @@
 
 namespace App\Http\Controllers\Provider;
 
+use App\Http\Controllers\Concerns\HandlesServiceCalls;
 use App\Http\Controllers\Controller;
 use App\Models\ServiceBooking;
 use App\Models\ServiceProvider;
 use App\Services\ServiceBookingService;
+use App\Services\ServiceTrades\BookingIntakePresenter;
 use Illuminate\Http\Request;
 
 /**
@@ -15,8 +17,11 @@ use Illuminate\Http\Request;
  */
 class ServiceBookingController extends Controller
 {
+    use HandlesServiceCalls;
+
     public function __construct(
-        protected ServiceBookingService $bookingService
+        protected ServiceBookingService $bookingService,
+        protected BookingIntakePresenter $intakePresenter
     ) {}
 
     /**
@@ -34,7 +39,7 @@ class ServiceBookingController extends Controller
         }
 
         $query = ServiceBooking::where('provider_id', $provider->id)
-            ->with(['service', 'user']);
+            ->with(['service', 'category', 'user', 'locations']);
 
         // กรองตามสถานะ
         if ($request->filled('status')) {
@@ -84,12 +89,13 @@ class ServiceBookingController extends Controller
 
         $pendingBookings = ServiceBooking::where('provider_id', $provider->id)
             ->whereIn('status', ['notifying_provider', 'waiting_provider'])
-            ->with(['service', 'user', 'locations'])
+            ->with(['service', 'category', 'user', 'locations'])
             ->latest('provider_notified_at')
             ->get();
 
         return view('provider.bookings.pending', [
             'bookings' => $pendingBookings,
+            'jobs' => $pendingBookings->mapWithKeys(fn (ServiceBooking $b) => [$b->id => $this->intakePresenter->present($b, BookingIntakePresenter::PROVIDER)]),
             'provider' => $provider,
             'pageTitle' => 'งานใหม่',
         ]);
@@ -121,6 +127,7 @@ class ServiceBookingController extends Controller
 
         $booking->load([
             'service',
+            'category',
             'user',
             'items',
             'locations',
@@ -128,6 +135,9 @@ class ServiceBookingController extends Controller
 
         return view('provider.bookings.show', [
             'booking' => $booking,
+            'job' => $this->intakePresenter->present($booking, BookingIntakePresenter::PROVIDER),
+            // ก่อนรับงานเห็นแค่ย่าน ชื่อ/เบอร์/ที่อยู่เต็มเปิดหลังรับงาน (กติกาเดียวกับแอป)
+            'opened' => $this->intakePresenter->providerSeesAll($booking),
             'provider' => $provider,
             'pageTitle' => 'งาน #'.$booking->booking_number,
         ]);
@@ -161,7 +171,7 @@ class ServiceBookingController extends Controller
 
             return redirect()
                 ->route('provider.bookings.show', $booking)
-                ->with('success', 'รับงานสำเร็จ! กรุณาเดินทางไปยังสถานที่ให้บริการ');
+                ->with('success', $booking->isCallFee() ? 'รับงานแล้ว โทรคุยรายละเอียด ราคา และเวลากับลูกค้าได้เลย' : 'รับงานสำเร็จ! กรุณาเดินทางไปยังสถานที่ให้บริการ');
         } catch (\Exception $e) {
             return redirect()
                 ->back()
@@ -203,6 +213,72 @@ class ServiceBookingController extends Controller
                 ->back()
                 ->with('error', $e->getMessage());
         }
+    }
+
+    /**
+     * คืนงานที่รับไว้ (ไปไม่ได้) → ระบบหาคนใหม่ให้ลูกค้า
+     *
+     * @return \Illuminate\Http\RedirectResponse
+     */
+    public function withdraw(Request $request, ServiceBooking $booking)
+    {
+        $provider = $this->ownerOrFail($booking);
+        $validated = $request->validate(['reason' => 'required|string|max:500'], ['reason.required' => 'กรุณาบอกเหตุผลสั้น ๆ']);
+
+        try {
+            $this->bookingService->withdrawBooking($booking, $validated['reason'], (int) $provider->id);
+        } catch (\DomainException $e) {
+            return redirect()->back()->with('error', $e->getMessage());
+        }
+
+        return redirect()->route('provider.bookings.index')->with('success', 'คืนงานแล้ว ระบบกำลังหาคนใหม่ให้ลูกค้า');
+    }
+
+    /**
+     * ส่งสรุปราคา/เวลาที่คุยกันได้ ให้ลูกค้ายืนยัน
+     *
+     * @return \Illuminate\Http\RedirectResponse
+     */
+    public function proposeAgreement(Request $request, ServiceBooking $booking)
+    {
+        $this->ownerOrFail($booking);
+        $terms = $this->validateAgreement($request);
+
+        try {
+            $this->bookingService->proposeAgreement($booking, BookingIntakePresenter::PROVIDER, $terms);
+        } catch (\DomainException $e) {
+            return redirect()->back()->with('error', $e->getMessage());
+        }
+
+        return redirect()->back()->with('success', 'ส่งให้ลูกค้ายืนยันแล้ว');
+    }
+
+    /**
+     * ตอบข้อเสนอราคา/เวลาของลูกค้า
+     *
+     * @return \Illuminate\Http\RedirectResponse
+     */
+    public function respondAgreement(Request $request, ServiceBooking $booking)
+    {
+        $this->ownerOrFail($booking);
+        $validated = $request->validate(['accept' => 'required|boolean', 'proposed_at' => 'nullable|string|max:40']);
+
+        try {
+            $this->bookingService->respondAgreement($booking, BookingIntakePresenter::PROVIDER, (bool) $validated['accept'], $validated['proposed_at'] ?? null);
+        } catch (\DomainException $e) {
+            return redirect()->back()->with('error', $e->getMessage());
+        }
+
+        return redirect()->back()->with('success', $validated['accept'] ? 'ตกลงแล้ว' : 'บอกลูกค้าแล้วว่าขอคุยเพิ่ม โทรหรือแชตต่อได้เลย');
+    }
+
+    /** งานของผู้ให้บริการที่ล็อกอินอยู่เท่านั้น */
+    private function ownerOrFail(ServiceBooking $booking): ServiceProvider
+    {
+        $provider = $this->getCurrentProvider();
+        abort_unless($provider && (int) $booking->provider_id === (int) $provider->id, 403);
+
+        return $provider;
     }
 
     /**
@@ -290,7 +366,7 @@ class ServiceBookingController extends Controller
 
             return redirect()
                 ->route('provider.bookings.show', $booking)
-                ->with('success', 'เสร็จสิ้นบริการ! เงินจะเข้าบัญชีของคุณในไม่ช้า');
+                ->with('success', $booking->isCallFee() ? 'จบงานแล้ว รับค่างานจากลูกค้าโดยตรงได้เลย' : 'เสร็จสิ้นบริการ! เงินจะเข้าบัญชีของคุณในไม่ช้า');
         } catch (\Exception $e) {
             return redirect()
                 ->back()
@@ -549,7 +625,7 @@ class ServiceBookingController extends Controller
 
         // หาตำแหน่งให้บริการ
         $serviceLocation = $booking->locations()
-            ->where('location_type', 'service_location')
+            ->where('type', 'service_location')
             ->first();
 
         // ถ้าไม่มี ใช้ customer_latitude/longitude

@@ -14,7 +14,7 @@
 
 @section('content')
 <div x-data="gpsPlayback()">
-    <x-royal.page-header :title="'เล่นย้อนเส้นทาง #'.$booking->booking_number" icon="fa-clock-rotate-left" :sub="$booking->service->name ?? 'ไม่ระบุบริการ'" :back="route('admin.gps-monitoring.index')">
+    <x-royal.page-header :title="'เล่นย้อนเส้นทาง #'.$booking->booking_number" icon="fa-clock-rotate-left" :sub="$booking->display_name" :back="route('admin.gps-monitoring.index')">
         <span class="tr-pill"><i class="fas fa-location-dot" aria-hidden="true"></i>{{ number_format($logs->count()) }} จุด</span>
         <span class="tr-pill"><i class="fas fa-clock" aria-hidden="true"></i><span x-text="formatDuration(totalDuration)">-</span></span>
     </x-royal.page-header>

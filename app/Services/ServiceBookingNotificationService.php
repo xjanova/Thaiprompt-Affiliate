@@ -61,7 +61,7 @@ class ServiceBookingNotificationService
         ];
 
         $messages = [
-            'new_booking' => "งานจอง #{$booking->booking_number} - {$booking->service->name}",
+            'new_booking' => "งาน #{$booking->booking_number} - {$booking->display_name}",
             'booking_accepted' => "เลขที่จอง: {$booking->booking_number}",
             'booking_rejected' => "เลขที่จอง: {$booking->booking_number}",
             'provider_on_way' => "เลขที่จอง: {$booking->booking_number}",
@@ -164,14 +164,19 @@ class ServiceBookingNotificationService
         }
 
         $number = $booking->booking_number;
-        $serviceName = $booking->service->name ?? 'บริการ';
-        $providerName = $booking->provider->name ?? 'ผู้ให้บริการ';
+        $serviceName = $booking->display_name;
+        $who = $booking->provider_word;
+        $providerName = $booking->provider->name ?? $who;
 
         [$title, $message, $priority] = match ($event) {
-            'booking_accepted' => ['✅ ผู้ให้บริการรับงานแล้ว', "{$providerName} รับงาน {$serviceName} แล้ว · เลขที่จอง {$number}", 'high'],
-            'booking_rejected' => ['ผู้ให้บริการไม่สะดวกรับงาน', "การจอง {$number} กำลังหาผู้ให้บริการใหม่ให้ หรือยกเลิกได้ในแอป", 'high'],
-            'provider_on_way' => ['🚗 ผู้ให้บริการกำลังเดินทาง', "{$providerName} กำลังไปหาคุณ · เลขที่จอง {$number}", 'high'],
-            'service_completed' => ['✨ บริการเสร็จสิ้น', "ขอบคุณที่ใช้บริการ {$serviceName} · ให้คะแนนผู้ให้บริการได้ในแอป", 'normal'],
+            'booking_accepted' => ["✅ {$who}รับงานแล้ว", "{$providerName} รับงาน {$serviceName} แล้ว".($booking->isCallFee() ? ' · โทรคุยราคาและเวลาในระบบได้เลย' : " · เลขที่จอง {$number}"), 'high'],
+            'booking_rejected' => ["{$who}ไม่สะดวกรับงาน", "การจอง {$number} กำลังหา{$who}คนใหม่ให้ หรือยกเลิกได้ในแอป", 'high'],
+            'provider_withdrew' => ["{$who}ไปไม่ได้แล้ว", "กำลังหา{$who}คนใหม่ให้ ถ้าหาไม่ได้จะคืนค่าธรรมเนียมเต็มจำนวน", 'high'],
+            'agreement_proposed' => ["{$who}ส่งสรุปให้ยืนยัน", $this->agreementText($booking).' · เปิดดูแล้วกดตกลงหรือขอคุยเพิ่ม', 'high'],
+            'agreement_accepted' => ["{$who}ตกลงแล้ว", $this->agreementText($booking), 'high'],
+            'agreement_declined' => ["{$who}ขอคุยเพิ่ม", $this->agreementText($booking), 'high'],
+            'provider_on_way' => ["🚗 {$who}กำลังเดินทาง", "{$providerName} กำลังไปหาคุณ · เลขที่จอง {$number}", 'high'],
+            'service_completed' => ['✨ บริการเสร็จสิ้น', "ขอบคุณที่ใช้บริการ {$serviceName} · ให้คะแนน{$who}ได้ในแอป", 'normal'],
             'booking_cancelled' => ['❌ การจองถูกยกเลิก', $booking->payment_status === 'refunded'
                 ? "การจอง {$number} ถูกยกเลิก · คืนเงินเข้ากระเป๋าแล้ว"
                 : "การจอง {$number} ถูกยกเลิก", 'high'],
@@ -194,15 +199,43 @@ class ServiceBookingNotificationService
         }
 
         $number = $booking->booking_number;
-        $serviceName = $booking->service->name ?? 'บริการ';
+        $serviceName = $booking->display_name;
 
         [$title, $message, $priority] = match ($event) {
-            'new_booking' => ['🔔 มีงานจองใหม่!', "{$serviceName} · ".number_format((float) $booking->total_amount, 0).' บาท · กดรับงานในแอป', 'urgent'],
+            'new_booking' => $booking->isCallFee()
+                ? [$booking->isUrgentNow() ? '🔔 มีงานด่วนใกล้คุณ' : '🔔 มีงานใหม่', $this->jobHeadline($booking).' · กดรับงานในแอป', 'urgent']
+                : ['🔔 มีงานจองใหม่!', "{$serviceName} · ".number_format((float) $booking->total_amount, 0).' บาท · กดรับงานในแอป', 'urgent'],
+            'agreement_proposed' => ['ลูกค้าส่งสรุปให้ยืนยัน', $this->agreementText($booking).' · เปิดดูแล้วกดตกลงหรือขอคุยเพิ่ม', 'high'],
+            'agreement_accepted' => ['ลูกค้าตกลงแล้ว', $this->agreementText($booking), 'high'],
+            'agreement_declined' => ['ลูกค้าขอคุยเพิ่ม', $this->agreementText($booking), 'high'],
             'booking_cancelled' => ['❌ ลูกค้ายกเลิกการจอง', "การจอง {$number} ({$serviceName}) ถูกยกเลิกแล้ว", 'high'],
             default => ['แจ้งเตือนงานบริการ', "เลขที่จอง {$number}", 'normal'],
         };
 
         return $this->pushTo($user, 'service_booking_provider_'.$event, $title, $message, $priority, $booking, 'provider.bookings.show');
+    }
+
+    /** บรรทัดเดียวที่บอกว่าเป็นงานอะไร เมื่อไร (ไม่มีข้อมูลส่วนตัวของลูกค้า) */
+    protected function jobHeadline(ServiceBooking $booking): string
+    {
+        $topics = implode(', ', array_column($booking->intake['topics'] ?? [], 'label'));
+
+        return $booking->display_name.($topics !== '' ? ': '.$topics : '').' · '.$booking->scheduled_at_formatted;
+    }
+
+    /** ข้อเสนอราคา/เวลาล่าสุดเป็นข้อความสั้น */
+    protected function agreementText(ServiceBooking $booking): string
+    {
+        $agreement = $booking->agreement ?? [];
+        $parts = [];
+        if (($agreement['price'] ?? null) !== null) {
+            $parts[] = 'ค่างาน '.number_format((float) $agreement['price'], 0).' บาท';
+        }
+        if (! empty($agreement['scheduled_at'])) {
+            $parts[] = 'นัด '.\Carbon\Carbon::parse($agreement['scheduled_at'])->setTimezone(config('app.timezone'))->format('d/m/Y H:i').' น.';
+        }
+
+        return $parts === [] ? "งาน {$booking->booking_number}" : implode(' · ', $parts);
     }
 
     /**

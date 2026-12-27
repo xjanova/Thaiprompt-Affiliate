@@ -41,7 +41,7 @@
                     @foreach($bookings as $booking)
                         <tr>
                             <td data-label="เลขที่"><span class="tr-code">{{ $booking->booking_number }}</span></td>
-                            <td data-label="บริการ"><b>{{ $booking->service->name ?? 'บริการถูกลบ' }}</b></td>
+                            <td data-label="บริการ"><b>{{ $booking->display_name }}</b></td>
                             <td data-label="ลูกค้า">{{ $booking->user->name ?? '-' }}</td>
                             <td data-label="ผู้ให้บริการ">{{ $booking->provider->name ?? 'ยังไม่มี' }}</td>
                             <td class="num" data-label="ราคา">฿{{ number_format($booking->total_amount ?? 0, 2) }}</td>

@@ -4,13 +4,15 @@ namespace App\Services\OrderChat;
 
 use App\Models\OrderConversation;
 use App\Models\RiderJob;
+use App\Models\ServiceBooking;
+use App\Services\Moderation\PartyCatalog;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Carbon;
 
 /**
  * สภาพห้องแชทของออเดอร์หนึ่ง ณ ตอนนี้ (สร้างโดย OrderChatResolver — ห้ามสร้างเอง)
  *
- * participants = user_id => ['user_id', 'role' (buyer|store|rider), 'name']
+ * participants = user_id => ['user_id', 'role' (buyer|store|rider|provider), 'name']
  * ผู้ใช้คนเดียวมีได้บทบาทเดียวในห้อง (ลำดับ: ไรเดอร์ > ร้าน > ผู้ซื้อ)
  */
 final class OrderChatContext
@@ -26,7 +28,40 @@ final class OrderChatContext
         public readonly ?Carbon $endedAt,
         public readonly int $readOnlyAfterHours,
         public ?OrderConversation $conversation = null,
+        private readonly ?Carbon $providerSees = null,
     ) {}
+
+    public function isService(): bool
+    {
+        return $this->orderType === OrderConversation::TYPE_SERVICE;
+    }
+
+    /** คำเรียกธุรกรรมในข้อความถึงผู้ใช้ */
+    public function noun(): string
+    {
+        return $this->isService() ? 'งาน' : 'ออเดอร์';
+    }
+
+    /** ป้ายบทบาท — งานเรียกบริการใช้คำของอาชีพ (ลูกค้า ↔ หมอนวด / ครู / ช่างแอร์) */
+    public function roleLabel(?string $role): string
+    {
+        if ($this->order instanceof ServiceBooking) {
+            if ($role === PartyCatalog::ROLE_BUYER) {
+                return 'ลูกค้า';
+            }
+            if ($role === PartyCatalog::ROLE_PROVIDER) {
+                return $this->order->provider_word;
+            }
+        }
+
+        return PartyCatalog::roleLabel((string) $role);
+    }
+
+    /** ข้อความเก่าสุดที่ผู้ใช้คนนี้เห็นได้ (null = เห็นทั้งห้อง) */
+    public function visibleSince(int $userId): ?Carbon
+    {
+        return $this->roleOf($userId) === PartyCatalog::ROLE_PROVIDER ? $this->providerSees : null;
+    }
 
     public function orderId(): int
     {
@@ -38,7 +73,9 @@ final class OrderChatContext
      */
     public function orderNumber(): string
     {
-        return (string) ($this->order->getAttribute('order_number') ?: '#'.$this->orderId());
+        $number = $this->order->getAttribute($this->isService() ? 'booking_number' : 'order_number');
+
+        return (string) ($number ?: '#'.$this->orderId());
     }
 
     public function isParticipant(int $userId): bool

@@ -2,16 +2,22 @@
 
 namespace App\Services;
 
+use App\Models\PartyBlock;
 use App\Models\Service;
 use App\Models\ServiceBooking;
 use App\Models\ServiceBookingItem;
 use App\Models\ServiceBookingLocation;
 use App\Models\ServiceBookingTracking;
+use App\Models\ServiceCategory;
 use App\Models\ServiceProvider;
+use App\Models\User;
 use App\Models\Wallet;
 use App\Models\WalletTransaction;
+use App\Services\Moderation\PartyCatalog;
+use App\Services\ServiceTrades\TradeCatalog;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Validation\ValidationException;
 
 /**
  * ServiceBookingService
@@ -27,15 +33,123 @@ class ServiceBookingService
     /** ส่วน PV ที่หักจากผู้ให้บริการเมื่อบริการไม่ได้ตั้งอัตราเอง (%) */
     public const DEFAULT_PROVIDER_PV_PERCENT = 5.0;
 
+    /** งานนัดที่เหลือเวลาน้อยกว่านี้ (ชั่วโมง) = ถือว่าไม่ว่างรับงานอื่น */
+    public const BUSY_BEFORE_HOURS = 2;
+
     public function __construct(
         protected ServicePricingService $pricingService,
         protected ServiceBookingNotificationService $notificationService,
         protected GoogleMapsService $mapsService,
-        protected WalletService $walletService
+        protected WalletService $walletService,
+        protected TradeCatalog $trades
     ) {}
 
     /**
-     * สร้างการจองบริการ
+     * เรียกบริการตามอาชีพ — จ่ายค่าธรรมเนียมต่อบิลอย่างเดียว ค่างานสองฝ่ายคุยและจ่ายกันเอง
+     *
+     * @param  array  $data  scheduled_at?, topics[], answers{}, urgency, mode, destination{}, customer_* (ที่อยู่/พิกัด),
+     *                       customer_notes, selected_options[] (หน้ารายละเอียดบริการ/แอปรุ่นเก่า), photo_paths[], payment_method
+     * @param  Service|null  $service  เรียกจากหน้าบริการที่มีราคาอ้างอิงอยู่แล้ว
+     * @param  bool  $strict  false = แอปรุ่นเก่าที่ยังไม่ส่งคำตอบของอาชีพ
+     *
+     * @throws \Illuminate\Validation\ValidationException
+     */
+    public function createCallBooking(User $user, ServiceCategory $category, array $data, ?Service $service = null, bool $strict = true): ServiceBooking
+    {
+        $trade = $this->trades->forCategory($category);
+        $intake = $this->trades->buildIntake($trade, $data, $strict);
+        $urgentNow = $intake['urgency'] === 'now';
+
+        $lat = is_numeric($data['customer_latitude'] ?? null) ? (float) $data['customer_latitude'] : null;
+        $lng = is_numeric($data['customer_longitude'] ?? null) ? (float) $data['customer_longitude'] : null;
+        $hasPin = $lat !== null && $lng !== null && ($lat != 0.0 || $lng != 0.0);
+
+        $errors = [];
+        if ($intake['mode'] !== 'online' && ! $hasPin) {
+            $errors['customer_latitude'] = 'กรุณาปักหมุดตำแหน่งบนแผนที่';
+        }
+        if ($strict && $trade['place'] === 'roadside' && trim((string) ($data['landmark'] ?? '')) === '') {
+            $errors['landmark'] = 'กรุณาบอกจุดสังเกตใกล้รถ เช่น หลัก กม. ปั๊ม หรือร้านค้า';
+        }
+        if (! $urgentNow && empty($data['scheduled_at'])) {
+            $errors['scheduled_at'] = 'กรุณาเลือกวันและเวลานัด';
+        }
+        if ($errors !== []) {
+            throw ValidationException::withMessages($errors);
+        }
+
+        // ตัวเลือกของบริการที่มีราคาอ้างอิง → ส่งให้ผู้ให้บริการเห็นเป็นคำตอบหนึ่งข้อ (ไม่คิดเงินผ่านระบบ)
+        $options = array_values(array_filter(array_map(
+            fn ($o) => is_string($o) ? mb_substr(trim(strip_tags($o)), 0, 100) : null,
+            (array) ($data['selected_options'] ?? [])
+        )));
+        if ($options !== []) {
+            $intake['answers'][] = ['key' => 'service_options', 'label' => 'ตัวเลือกเพิ่มเติม', 'value' => $options, 'text' => implode(', ', $options), 'private' => false];
+        }
+        if ($service) {
+            $intake['reference_price'] = round((float) $service->base_price, 2);
+        }
+        $intake['photos'] = array_slice(array_values(array_filter((array) ($data['photo_paths'] ?? []), 'is_string')), 0, $this->trades->maxPhotos());
+
+        $fee = $this->trades->fee();
+
+        return DB::transaction(function () use ($user, $category, $service, $data, $intake, $trade, $fee, $urgentNow, $hasPin) {
+            $booking = ServiceBooking::create([
+                'user_id' => $user->id,
+                'service_id' => $service?->id,
+                'category_id' => $category->id,
+                'fee_model' => ServiceBooking::FEE_MODEL_CALL,
+                // เวลาที่ส่งมาพร้อมโซน (แอป) แปลงเป็นเวลาไทยก่อนเก็บ
+                'scheduled_at' => $urgentNow ? now() : \Carbon\Carbon::parse($data['scheduled_at'])->setTimezone(config('app.timezone')),
+                'service_duration_minutes' => $service?->duration_minutes ?: 60,
+                'base_price' => $fee,
+                'distance_km' => 0,
+                'distance_price' => 0,
+                'options_price' => 0,
+                'subtotal' => $fee,
+                'tax_amount' => 0,
+                'discount_amount' => 0,
+                'total_amount' => $fee,
+                // ค่าธรรมเนียมเป็นของแพลตฟอร์มทั้งหมด ผู้ให้บริการรับค่างานจากลูกค้าโดยตรง
+                'platform_fee_percentage' => 100,
+                'platform_fee_amount' => $fee,
+                'provider_pv_percentage' => 0,
+                'provider_pv_amount' => 0,
+                'provider_earnings' => 0,
+                'system_revenue' => $fee,
+                'payment_method' => $data['payment_method'] ?? 'wallet',
+                'payment_status' => 'pending',
+                'status' => 'pending',
+                'customer_notes' => $data['customer_notes'] ?? null,
+                'metadata' => ['selected_options' => $data['selected_options'] ?? []],
+                'intake' => $intake,
+            ]);
+
+            ServiceBookingItem::create([
+                'booking_id' => $booking->id,
+                'item_type' => 'service',
+                'item_id' => $service?->id,
+                'name' => 'ค่าธรรมเนียม'.$trade['call'],
+                'quantity' => 1,
+                'unit_price' => $fee,
+                'subtotal' => $fee,
+            ]);
+
+            if ($hasPin) {
+                $this->saveCustomerLocation($booking, $data);
+            }
+
+            $booking->logAction('created', [
+                'ip_address' => request()->ip(),
+                'user_agent' => request()->userAgent(),
+            ]);
+
+            return $booking;
+        });
+    }
+
+    /**
+     * สร้างการจองบริการแบบเดิม (ราคาเต็มผ่านระบบ) — หน้าจองทั้งหมดใช้ createCallBooking() แล้ว
      *
      * @param  array  $data  ข้อมูลการจอง
      *
@@ -263,7 +377,7 @@ class ServiceBookingService
                 $walletTransaction = $this->walletService->deductForService(
                     $wallet,
                     $amount,
-                    "ชำระค่าบริการ #{$locked->booking_number}",
+                    ($locked->isCallFee() ? 'ค่าธรรมเนียมเรียกบริการ' : 'ชำระค่าบริการ')." #{$locked->booking_number}",
                     'service_booking',
                     $locked->id,
                     [
@@ -276,6 +390,7 @@ class ServiceBookingService
             $locked->forceFill([
                 'payment_method' => 'wallet',
                 'payment_status' => 'paid',
+                'search_started_at' => now(),
                 'metadata' => array_merge($locked->metadata ?? [], [
                     'wallet_transaction_id' => $walletTransaction?->id,
                     'paid_amount' => $amount,
@@ -308,7 +423,7 @@ class ServiceBookingService
     public function assignProvider(
         ServiceBooking $booking,
         ?ServiceProvider $provider = null,
-        int $responseMinutes = 15
+        ?int $responseMinutes = null
     ): bool {
         $manual = $provider !== null;
 
@@ -343,7 +458,7 @@ class ServiceBookingService
                 $locked->provider?->setAvailable();
             }
 
-            $locked->notifyProvider($provider, $responseMinutes);
+            $locked->notifyProvider($provider, $responseMinutes ?? ($locked->isCallFee() ? $this->trades->responseMinutes($locked) : 15));
             $provider->setBusy();
 
             Log::info('Provider assigned', [
@@ -441,7 +556,7 @@ class ServiceBookingService
                         return false;
                     }
                     $locked->rejectByProvider('ไม่ตอบรับงานภายในเวลาที่กำหนด');
-                    $locked->provider?->setAvailable();
+                    $this->freeProvider($locked->provider, (int) $locked->id);
 
                     return true;
                 });
@@ -465,9 +580,11 @@ class ServiceBookingService
             }
 
             // นัดล่วงหน้าหลายชั่วโมง → หาต่อไปจนใกล้เวลานัด (ช่างอาจออนไลน์ทีหลัง) · นัดใกล้/ทันที → เลิกหาเมื่อครบ $giveUpMinutes
+            // นับจากรอบหาล่าสุด (ผู้ให้บริการคืนงาน = เริ่มหาใหม่) · งาน "เร็วที่สุด" ไม่มีเวลานัดให้เลย
+            $searchingSince = $booking->search_started_at ?? $booking->created_at;
             $soon = ! $booking->scheduled_at || $booking->scheduled_at->lt(now()->addMinutes(60));
-            $tooLong = $soon && $booking->created_at && $booking->created_at->lt(now()->subMinutes($giveUpMinutes));
-            $pastSchedule = $booking->scheduled_at && $booking->scheduled_at->lt(now());
+            $tooLong = $soon && $searchingSince && $searchingSince->lt(now()->subMinutes($giveUpMinutes));
+            $pastSchedule = ! $booking->isUrgentNow() && $booking->scheduled_at && $booking->scheduled_at->lt(now());
 
             if ($tooLong || $pastSchedule) {
                 try {
@@ -528,7 +645,7 @@ class ServiceBookingService
     protected function rankProviders(ServiceBooking $booking, int $limit = 10, array $excludeIds = []): \Illuminate\Support\Collection
     {
         $customerLocation = $booking->locations()->where('type', 'service_location')->first();
-        $service = $booking->service;
+        $categoryId = $booking->jobCategoryId();
         $custLat = $customerLocation ? (float) $customerLocation->latitude : null;
         $custLng = $customerLocation ? (float) $customerLocation->longitude : null;
         $hasCustomer = $customerLocation && ($custLat != 0.0 || $custLng != 0.0);
@@ -537,16 +654,17 @@ class ServiceBookingService
             ->where('status', 'available')
             ->where('is_active', true)
             ->where('verification_status', 'approved')
-            // ลูกค้าจองงานกับตัวเองไม่ได้
+            // ลูกค้าจองงานกับตัวเองไม่ได้ · คู่ที่บล็อกกันไว้ไม่ต้องเจอกันอีก
             ->where('user_id', '!=', $booking->user_id)
+            ->whereNotIn('user_id', $this->blockedProviderUserIds((int) $booking->user_id))
             ->with('areas');
 
         if ($excludeIds !== []) {
             $query->whereNotIn('id', $excludeIds);
         }
 
-        if ($service && $service->category_id) {
-            $query->whereHas('categories', fn ($q) => $q->where('service_categories.id', $service->category_id));
+        if ($categoryId) {
+            $query->whereHas('categories', fn ($q) => $q->where('service_categories.id', $categoryId));
         }
 
         // ดึงมาเผื่อกรองพื้นที่ใน PHP (ช่างต่อหมวดมีไม่มาก)
@@ -582,6 +700,25 @@ class ServiceBookingService
             ->sortByDesc('score')
             ->take($limit)
             ->values();
+    }
+
+    /**
+     * user_id ของผู้ให้บริการที่บล็อกกับลูกค้าคนนี้ (ทางใดทางหนึ่ง)
+     *
+     * @return array<int, int>
+     */
+    protected function blockedProviderUserIds(int $customerId): array
+    {
+        $buyer = PartyCatalog::ROLE_BUYER;
+        $provider = PartyCatalog::ROLE_PROVIDER;
+
+        return PartyBlock::query()
+            ->where(['blocker_user_id' => $customerId, 'blocker_role' => $buyer, 'blocked_role' => $provider])
+            ->pluck('blocked_user_id')
+            ->merge(PartyBlock::query()
+                ->where(['blocked_user_id' => $customerId, 'blocked_role' => $buyer, 'blocker_role' => $provider])
+                ->pluck('blocker_user_id'))
+            ->map(fn ($id) => (int) $id)->unique()->values()->all();
     }
 
     /**
@@ -631,6 +768,11 @@ class ServiceBookingService
             $locked = ServiceBooking::whereKey($booking->id)->lockForUpdate()->firstOrFail();
             $this->assertOwnedBy($locked, $providerId);
             $locked->acceptByProvider($notes);
+
+            // นัดล่วงหน้าอีกนาน → รับงานอื่นต่อได้ (เดิมครู/ช่างภาพรับนัดสัปดาห์หน้าแล้วไม่ได้งานอื่นเลยจนกว่าจะจบ)
+            if ($locked->isCallFee() && ! $locked->isUrgentNow() && $locked->scheduled_at?->gt(now()->addHours(self::BUSY_BEFORE_HOURS))) {
+                $this->freeProvider($locked->provider, (int) $locked->id);
+            }
         });
 
         $booking->refresh();
@@ -652,7 +794,7 @@ class ServiceBookingService
             $locked->rejectByProvider($reason);
 
             // ปลดล็อค provider
-            $locked->provider?->setAvailable();
+            $this->freeProvider($locked->provider, (int) $locked->id);
         });
 
         $booking->refresh();
@@ -663,6 +805,171 @@ class ServiceBookingService
         $this->tryAssignProvider($booking);
 
         return true;
+    }
+
+    /**
+     * ผู้ให้บริการรับไปแล้วแต่ไปไม่ได้ → คืนงาน ระบบหาคนใหม่ให้ทันที (หาไม่ได้ในเวลาที่กำหนด = คืนค่าธรรมเนียมเต็ม)
+     *
+     * เฉพาะงานแบบค่าธรรมเนียมเรียก และก่อนเริ่มงานเท่านั้น
+     */
+    public function withdrawBooking(ServiceBooking $booking, string $reason, int $providerId): void
+    {
+        $provider = DB::transaction(function () use ($booking, $reason, $providerId) {
+            $locked = ServiceBooking::whereKey($booking->id)->lockForUpdate()->firstOrFail();
+            $this->assertOwnedBy($locked, $providerId);
+
+            if (! $locked->isCallFee() || ! in_array($locked->status, ['provider_accepted', 'provider_on_way'], true)) {
+                throw new \DomainException('คืนงานได้เฉพาะงานที่รับแล้วและยังไม่ได้เริ่มทำ');
+            }
+
+            $locked->update([
+                'status' => 'provider_rejected',
+                'provider_rejected_at' => now(),
+                'provider_rejected_reason' => $reason,
+                'provider_accepted_at' => null,
+                'agreement' => null,
+                'agreed_price' => null,
+                'search_started_at' => now(),
+            ]);
+            $locked->logAction('provider_withdrew', ['reason' => $reason, 'provider_id' => $providerId]);
+
+            $locked->provider?->incrementRejected();
+            $this->freeProvider($locked->provider, (int) $locked->id);
+
+            return $locked->provider;
+        });
+
+        $booking->refresh();
+
+        // ห้องแชต/สายของงานปิดเองทันที (OrderChatResolver ไม่ให้ห้องกับงานที่ยังไม่มีคนรับ)
+        $this->notificationService->pushToCustomer($booking, 'provider_withdrew');
+        Log::info('Service booking: provider withdrew', ['booking_id' => $booking->id, 'provider_id' => $provider?->id]);
+        $this->tryAssignProvider($booking);
+    }
+
+    /**
+     * เสนอราคา/เวลานัดที่คุยกันได้ → รออีกฝ่ายกดตกลง (เสนอใหม่ได้ ทับข้อเสนอเดิมที่ยังไม่ตกลง)
+     *
+     * @param  string  $by  provider | customer
+     * @param  array{price?: float|int|string|null, scheduled_at?: string|null, note?: string|null}  $terms
+     */
+    public function proposeAgreement(ServiceBooking $booking, string $by, array $terms): ServiceBooking
+    {
+        $price = isset($terms['price']) && $terms['price'] !== '' ? round((float) $terms['price'], 2) : null;
+        $at = ! empty($terms['scheduled_at']) ? \Carbon\Carbon::parse($terms['scheduled_at']) : null;
+        $note = trim((string) ($terms['note'] ?? '')) ?: null;
+
+        if ($price === null && $at === null) {
+            throw new \DomainException('กรุณาใส่ราคาหรือเวลานัดอย่างน้อยหนึ่งอย่าง');
+        }
+
+        DB::transaction(function () use ($booking, $by, $price, $at, $note) {
+            $locked = ServiceBooking::whereKey($booking->id)->lockForUpdate()->firstOrFail();
+            if (! $locked->isCallFee() || ! $locked->isAccepted()) {
+                throw new \DomainException('ส่งสรุปได้ตอนที่มีคนรับงานแล้วและงานยังไม่จบ');
+            }
+
+            $locked->update(['agreement' => [
+                'status' => 'proposed',
+                'by' => $by,
+                'price' => $price,
+                'scheduled_at' => $at?->toIso8601String(),
+                'note' => $note,
+                'proposed_at' => now()->toIso8601String(),
+            ]]);
+            $locked->logAction('agreement_proposed', ['by' => $by, 'price' => $price]);
+        });
+
+        $booking->refresh();
+        $this->notifyAgreement($booking, $by, 'agreement_proposed');
+
+        return $booking;
+    }
+
+    /**
+     * ตอบข้อเสนอ: ตกลง = ใช้ราคา/เวลานั้น · ขอแก้ = คุยกันต่อแล้วเสนอใหม่ (ตอบข้อเสนอของตัวเองไม่ได้)
+     *
+     * @param  string|null  $proposedAt  รอบข้อเสนอที่ผู้ใช้เห็นอยู่ (มีข้อเสนอใหม่กว่า = ไม่ตกลงแทนของที่ยังไม่ได้อ่าน)
+     */
+    public function respondAgreement(ServiceBooking $booking, string $by, bool $accept, ?string $proposedAt = null): ServiceBooking
+    {
+        DB::transaction(function () use ($booking, $by, $accept, $proposedAt) {
+            $locked = ServiceBooking::whereKey($booking->id)->lockForUpdate()->firstOrFail();
+            $agreement = $locked->agreement;
+
+            if (! $locked->isAccepted() || ($agreement['status'] ?? null) !== 'proposed') {
+                throw new \DomainException('ไม่มีข้อเสนอที่รอตอบแล้ว');
+            }
+            if (($agreement['by'] ?? null) === $by) {
+                throw new \DomainException('รออีกฝ่ายตอบข้อเสนอนี้ก่อน');
+            }
+            if ($proposedAt !== null && $proposedAt !== ($agreement['proposed_at'] ?? null)) {
+                throw new \DomainException('มีข้อเสนอใหม่กว่านี้ กรุณาดูอีกครั้งก่อนตอบ');
+            }
+
+            $changes = ['agreement' => array_merge($agreement, [
+                'status' => $accept ? 'accepted' : 'declined',
+                'responded_at' => now()->toIso8601String(),
+            ])];
+
+            if ($accept) {
+                if (($agreement['price'] ?? null) !== null) {
+                    $changes['agreed_price'] = $agreement['price'];
+                }
+                if (! empty($agreement['scheduled_at'])) {
+                    $changes['scheduled_at'] = \Carbon\Carbon::parse($agreement['scheduled_at'])->setTimezone(config('app.timezone'));
+                    // ตกลงเวลาแน่นอนแล้ว → ไม่ใช่ "เร็วที่สุด" อีกต่อไป
+                    $changes['intake'] = array_merge($locked->intake ?? [], ['urgency' => 'schedule']);
+                }
+            }
+
+            $locked->update($changes);
+            $locked->logAction($accept ? 'agreement_accepted' : 'agreement_declined', ['by' => $by]);
+        });
+
+        $booking->refresh();
+        $this->notifyAgreement($booking, $by, $accept ? 'agreement_accepted' : 'agreement_declined');
+
+        return $booking;
+    }
+
+    /** แจ้งอีกฝ่าย + ลงข้อความระบบในแชตของงาน (ส่งไม่ออกต้องไม่ย้อนข้อตกลง) */
+    protected function notifyAgreement(ServiceBooking $booking, string $by, string $event): void
+    {
+        if ($by === 'provider') {
+            $this->notificationService->pushToCustomer($booking, $event);
+        } elseif ($booking->provider) {
+            $this->notificationService->pushToProvider($booking, $booking->provider, $event);
+        }
+
+        try {
+            app(OrderChat\OrderChatService::class)->postBookingAgreement($booking, $event);
+        } catch (\Throwable $e) {
+            Log::warning('Service booking: agreement chat line failed', ['booking_id' => $booking->id, 'error' => $e->getMessage()]);
+        }
+    }
+
+    /**
+     * ปล่อยผู้ให้บริการให้ว่างรับงานต่อ — ยกเว้นยังติดงานอื่นอยู่ (งานที่รอตอบ กำลังทำ หรือใกล้ถึงเวลานัด)
+     */
+    protected function freeProvider(?ServiceProvider $provider, int $exceptBookingId): void
+    {
+        if (! $provider) {
+            return;
+        }
+
+        $stillBusy = ServiceBooking::where('provider_id', $provider->id)
+            ->whereKeyNot($exceptBookingId)
+            ->where(fn ($q) => $q
+                ->whereIn('status', array_merge(ServiceBooking::AWAITING_PROVIDER_STATUSES, ['provider_on_way', 'in_progress']))
+                ->orWhere(fn ($q2) => $q2
+                    ->where('status', 'provider_accepted')
+                    ->where('scheduled_at', '<', now()->addHours(self::BUSY_BEFORE_HOURS))))
+            ->exists();
+
+        if (! $stillBusy) {
+            $provider->setAvailable();
+        }
     }
 
     /**
@@ -681,7 +988,9 @@ class ServiceBookingService
     public function startJourney(ServiceBooking $booking): bool
     {
         DB::transaction(function () use ($booking) {
-            ServiceBooking::whereKey($booking->id)->lockForUpdate()->firstOrFail()->startJourney();
+            $locked = ServiceBooking::whereKey($booking->id)->lockForUpdate()->firstOrFail();
+            $locked->startJourney();
+            $locked->provider?->setBusy();
         });
 
         $booking->refresh();
@@ -698,7 +1007,9 @@ class ServiceBookingService
     public function startService(ServiceBooking $booking): bool
     {
         DB::transaction(function () use ($booking) {
-            ServiceBooking::whereKey($booking->id)->lockForUpdate()->firstOrFail()->startService();
+            $locked = ServiceBooking::whereKey($booking->id)->lockForUpdate()->firstOrFail();
+            $locked->startService();
+            $locked->provider?->setBusy();
         });
 
         $booking->refresh();
@@ -743,9 +1054,7 @@ class ServiceBookingService
             $commissionResults = $this->processCommissions($booking);
 
             // ปลดล็อค provider
-            if ($booking->provider) {
-                $booking->provider->setAvailable();
-            }
+            $this->freeProvider($booking->provider, (int) $booking->id);
 
             // ส่ง notification ให้ลูกค้า
             // 🔔 แจ้งลูกค้า + push (เดิมเรียก sendInAppNotification ที่เป็น protected + รับ ServiceProvider → Error ทุกครั้ง)
@@ -777,6 +1086,8 @@ class ServiceBookingService
             // ล็อกแถวการจอง → ยกเลิกซ้ำ/พร้อมกันคืนเงินครั้งเดียว
             $locked = ServiceBooking::whereKey($booking->id)->lockForUpdate()->first() ?? $booking;
 
+            $keepsFee = $locked->keepsCallFeeWhenCancelledBy($cancelledBy);
+
             // จำสถานะก่อนยกเลิก: ปลดช่างเฉพาะตอนที่ช่างยังผูกกับงานนี้อยู่จริง
             // (provider_rejected = ช่างปฏิเสธไปแล้ว อาจกำลังทำงานอื่น ห้ามตั้งว่าง)
             $holdsProvider = in_array($locked->status, array_merge(
@@ -787,14 +1098,16 @@ class ServiceBookingService
             // ยกเลิก
             $locked->cancel($reason, $cancelledBy);
 
-            // คืนเงิน (ถ้าชำระแล้ว)
-            if ($locked->payment_status === 'paid') {
+            // คืนเงิน (ถ้าชำระแล้ว) · ลูกค้ายกเลิกหลังมีคนรับงาน = ไม่คืนค่าธรรมเนียมเรียก
+            if ($keepsFee) {
+                $this->settleCallFee($locked, 'cancelled_after_accept');
+            } elseif ($locked->payment_status === 'paid') {
                 $this->refundPayment($locked);
             }
 
             // ปลดล็อค provider
-            if ($holdsProvider && $locked->provider) {
-                $locked->provider->setAvailable();
+            if ($holdsProvider) {
+                $this->freeProvider($locked->provider, (int) $locked->id);
             }
 
             return true;
@@ -806,6 +1119,36 @@ class ServiceBookingService
         $this->notifyCancellation($booking, $cancelledBy);
 
         return $result;
+    }
+
+    /**
+     * ปิดบัญชีค่าธรรมเนียมเรียกเป็นรายได้ของแพลตฟอร์ม (ตอนงานจบ หรือยกเลิกโดยไม่คืน) — ครั้งเดียวต่อการจอง
+     *
+     * เรียกภายในธุรกรรมที่ล็อกแถวการจองแล้ว · ยังไม่รับรู้รายได้ตอนจ่าย เพราะยังต้องคืนได้จนกว่าจะมีคนรับงาน
+     */
+    public function settleCallFee(ServiceBooking $booking, string $reason): void
+    {
+        $metadata = is_array($booking->metadata) ? $booking->metadata : [];
+        if (! $booking->isCallFee() || $booking->payment_status !== 'paid' || isset($metadata['call_fee_settled'])) {
+            return;
+        }
+
+        $amount = round((float) ($metadata['paid_amount'] ?? $booking->total_amount), 2);
+        if ($amount > 0) {
+            app(PlatformRevenueService::class)->recordIncome(
+                'admin_services',
+                $amount,
+                'service_call_fee',
+                "ค่าธรรมเนียมเรียกบริการ #{$booking->booking_number}",
+                ServiceCommissionService::POOL_SOURCE_TYPE,
+                (int) $booking->id,
+                (int) $booking->user_id,
+                ['reason' => $reason]
+            );
+        }
+
+        $metadata['call_fee_settled'] = ['amount' => $amount, 'reason' => $reason, 'at' => now()->toIso8601String()];
+        $booking->forceFill(['metadata' => $metadata])->save();
     }
 
     /**
@@ -931,6 +1274,13 @@ class ServiceBookingService
      */
     protected function processCommissions(ServiceBooking $booking): array
     {
+        // จ่ายแค่ค่าธรรมเนียมเรียก: ค่างานจ่ายกันเองนอกระบบ → ไม่มีเงินผู้ให้บริการ/เงินคืน/PV/คอมให้แจก
+        if ($booking->isCallFee()) {
+            $this->settleCallFee($booking, 'completed');
+
+            return ['call_fee' => (float) $booking->total_amount];
+        }
+
         /** @var ServiceCommissionService $commissionService */
         $commissionService = app(ServiceCommissionService::class);
 

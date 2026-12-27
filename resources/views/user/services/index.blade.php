@@ -31,8 +31,8 @@
     <div class="nvm-ph__in">
         <div class="nvm-ph__txt">
             <div class="nvm-eyebrow nvm-latin">Services</div>
-            <h1 id="nvm-sn-h">บริการถึงที่ ง่าย ครบ จบในแอปเดียว</h1>
-            <p class="nvm-ph__lead">นวด ตัดผม ซ่อมแอร์ ทำความสะอาด สอนพิเศษ และอีกมากมาย จากผู้ให้บริการมืออาชีพ</p>
+            <h1 id="nvm-sn-h">เรียกช่างและบริการถึงที่</h1>
+            <p class="nvm-ph__lead">รถเสีย แอร์ไม่เย็น นวด สอนพิเศษ ดูแลผู้สูงอายุ เลือกอาชีพ บอกอาการ แล้วคุยราคากันเอง ค่าธรรมเนียม {{ number_format($callFee, 0) }} บาทต่อบิล</p>
             <form class="nvm-sn-search" data-tour="service.services.search" action="{{ route('user.services.index') }}" method="GET" role="search">
                 @foreach(['category', 'min_price', 'max_price', 'min_rating', 'sort'] as $keep)
                     @if(($f[$keep] ?? '') !== '' && ($f[$keep] ?? null) !== null)
@@ -40,7 +40,7 @@
                     @endif
                 @endforeach
                 <label class="nvm-sr" for="nvm-sn-q">ค้นหาบริการ</label>
-                <input id="nvm-sn-q" class="nvm-input" type="search" name="q" value="{{ $f['q'] ?? '' }}" placeholder="ค้นหาบริการ เช่น นวด ตัดผม ล้างแอร์" maxlength="100" autocomplete="off">
+                <input id="nvm-sn-q" class="nvm-input" type="search" name="q" value="{{ $f['q'] ?? '' }}" placeholder="เช่น รถเสีย หมอนวด ล้างแอร์" maxlength="100" autocomplete="off">
                 <button type="submit" class="nvm-btn nvm-btn--gold"><svg class="nvm-ico"><use href="#nvm-i-search"/></svg>ค้นหา</button>
             </form>
             <div class="nvm-pills">
@@ -53,31 +53,50 @@
     </div>
 </section>
 
+@if($matchedCategories->isNotEmpty())
+    <section aria-labelledby="nvm-sn-hit-h">
+        <div class="nvm-sec-h"><div><small class="nvm-latin">Match</small><h2 id="nvm-sn-hit-h">เรียกได้เลย</h2></div></div>
+        <nav class="nvm-sn-cats nvm-sn-cats--grid" aria-label="หมวดที่ตรงกับคำค้น">
+            @foreach($matchedCategories as $hit)
+                    <a class="nvm-sn-cat" href="{{ route('user.services.category', $hit) }}" @if($hex($hit->color)) style="--c: {{ $hex($hit->color) }}" @endif>
+                        <span class="nvm-sn-cat__ic">
+                            @if($hit->icon && str_ends_with($hit->icon, '.svg'))
+                                <img src="{{ asset($hit->icon) }}" alt="" loading="lazy">
+                            @else
+                                <svg class="nvm-ico"><use href="#nvm-i-store"/></svg>
+                            @endif
+                        </span>
+                        <b>{{ $hit->name }}</b>
+                    </a>
+            @endforeach
+        </nav>
+    </section>
+@endif
+
 @if($categories->isNotEmpty())
     <section aria-labelledby="nvm-sn-cat-h">
         <div class="nvm-sec-h">
-            <div><small class="nvm-latin">Categories</small><h2 id="nvm-sn-cat-h">หมวดหมู่บริการ</h2></div>
+            <div><small class="nvm-latin">Categories</small><h2 id="nvm-sn-cat-h">ต้องการใคร</h2></div>
         </div>
-        <nav class="nvm-sn-cats" data-tour="service.services.categories" aria-label="หมวดหมู่บริการ">
-            <a class="nvm-sn-cat {{ empty($f['category']) ? 'is-on' : '' }}" href="{{ route('user.services.index', array_filter(['q' => $f['q'] ?? null])) }}">
-                <span class="nvm-sn-cat__ic"><svg class="nvm-ico"><use href="#nvm-i-grid"/></svg></span>
-                <b>ทั้งหมด</b>
-                <small class="nvm-num">{{ number_format($stats['total_services'] ?? 0) }}</small>
-            </a>
-            @foreach($categories as $category)
-                <a class="nvm-sn-cat {{ (string) ($f['category'] ?? '') === (string) $category->id ? 'is-on' : '' }}"
-                   href="{{ route('user.services.index', array_filter(['q' => $f['q'] ?? null, 'category' => $category->id])) }}"
-                   @if($hex($category->color)) style="--c: {{ $hex($category->color) }}" @endif>
-                    <span class="nvm-sn-cat__ic">
-                        @if($category->icon && str_ends_with($category->icon, '.svg'))
-                            <img src="{{ asset($category->icon) }}" alt="" loading="lazy">
-                        @else
-                            <svg class="nvm-ico"><use href="#nvm-i-store"/></svg>
-                        @endif
-                    </span>
-                    <b>{{ $category->name }}</b>
-                    <small class="nvm-num">{{ number_format($category->services_count ?? 0) }}</small>
-                </a>
+        <nav data-tour="service.services.categories" aria-label="หมวดหมู่บริการ">
+            @foreach($categoryGroups as $groupName => $groupCategories)
+                <div class="nvm-sn-group">
+                    <h3>{{ $groupName }}</h3>
+                    <div class="nvm-sn-cats nvm-sn-cats--grid">
+                    @foreach($groupCategories as $category)
+                    <a class="nvm-sn-cat" href="{{ route('user.services.category', $category) }}" @if($hex($category->color)) style="--c: {{ $hex($category->color) }}" @endif>
+                        <span class="nvm-sn-cat__ic">
+                            @if($category->icon && str_ends_with($category->icon, '.svg'))
+                                <img src="{{ asset($category->icon) }}" alt="" loading="lazy">
+                            @else
+                                <svg class="nvm-ico"><use href="#nvm-i-store"/></svg>
+                            @endif
+                        </span>
+                        <b>{{ $category->name }}</b>
+                    </a>
+                    @endforeach
+                    </div>
+                </div>
             @endforeach
         </nav>
     </section>
@@ -86,7 +105,7 @@
 @if($featuredServices->isNotEmpty() && ! $hasFilter)
     <section aria-labelledby="nvm-sn-ft-h">
         <div class="nvm-sec-h">
-            <div><small class="nvm-latin">Featured</small><h2 id="nvm-sn-ft-h">บริการแนะนำ</h2></div>
+            <div><small class="nvm-latin">Featured</small><h2 id="nvm-sn-ft-h">บริการแนะนำพร้อมราคาอ้างอิง</h2></div>
         </div>
         <div class="nvm-svc">
             @foreach($featuredServices as $service)
@@ -204,10 +223,10 @@
         <div class="nvm-status"><svg class="nvm-ico"><use href="#nvm-i-lock"/></svg><span>ปลอดภัย มั่นใจ<small>ผู้ให้บริการผ่านการตรวจสอบก่อนรับงาน</small></span></div>
     </div>
     <div class="nvm-card nvm-box">
-        <div class="nvm-status"><svg class="nvm-ico"><use href="#nvm-i-pin"/></svg><span>ติดตามสถานะได้<small>ดูความคืบหน้าการจองได้จากหน้าการจองของฉัน</small></span></div>
+        <div class="nvm-status"><svg class="nvm-ico"><use href="#nvm-i-pin"/></svg><span>โทรและแชตในระบบ<small>คุยราคาและนัดเวลากันได้ทันทีที่มีคนรับงาน</small></span></div>
     </div>
     <div class="nvm-card nvm-box">
-        <div class="nvm-status"><svg class="nvm-ico"><use href="#nvm-i-gift"/></svg><span>รับ PV และเงินคืน<small>บริการที่ร่วมรายการได้ PV และ Cashback เข้ากระเป๋า</small></span></div>
+        <div class="nvm-status"><svg class="nvm-ico"><use href="#nvm-i-gift"/></svg><span>ไม่มีคนรับ คืนเต็มจำนวน<small>ค่าธรรมเนียมคืนเข้ากระเป๋าเงินให้เอง</small></span></div>
     </div>
 </section>
 

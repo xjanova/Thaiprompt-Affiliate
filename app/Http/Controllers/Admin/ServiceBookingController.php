@@ -28,7 +28,7 @@ class ServiceBookingController extends Controller
      */
     public function index(Request $request)
     {
-        $query = ServiceBooking::with(['user', 'service', 'provider']);
+        $query = ServiceBooking::with(['user', 'service', 'category', 'provider']);
 
         // กรองตามสถานะ
         if ($request->filled('status')) {
@@ -101,6 +101,7 @@ class ServiceBookingController extends Controller
         return view('admin.service-bookings.show', [
             'availableProviders' => $availableProviders,
             'booking' => $serviceBooking,
+            'job' => app(\App\Services\ServiceTrades\BookingIntakePresenter::class)->present($serviceBooking, 'customer'),
             'pageTitle' => 'การจอง #'.$serviceBooking->booking_number,
         ]);
     }

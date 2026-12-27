@@ -25,7 +25,7 @@ Route::prefix('order-chat')->name('order-chat.')->group(function () {
 
     Route::middleware('auth')->group(function () {
         Route::get('/{type}/{order}/open', [OrderChatPageController::class, 'open'])
-            ->where(['type' => 'shop|fresh-market', 'order' => '[0-9]+'])
+            ->where(['type' => 'shop|fresh-market|service', 'order' => '[0-9]+'])
             ->name('open');
 
         require __DIR__.'/order_chat_endpoints.php';
@@ -36,6 +36,6 @@ Route::middleware(['auth', 'role:admin,super_admin'])->prefix('admin/order-chat'
     Route::get('/settings', [OrderChatAdminController::class, 'settings'])->name('settings');
     Route::post('/settings', [OrderChatAdminController::class, 'saveSettings'])->name('settings.save');
     Route::get('/{type}/{order}', [OrderChatAdminController::class, 'thread'])
-        ->where(['type' => 'shop|fresh-market', 'order' => '[0-9]+'])
+        ->where(['type' => 'shop|fresh-market|service', 'order' => '[0-9]+'])
         ->name('thread');
 });

@@ -85,7 +85,7 @@ class OrderChatNotifier
     {
         try {
             $callerName = $context->nameOf($call->caller_user_id) ?? 'ผู้ติดต่อ';
-            $roleLabel = PartyCatalog::roleLabel($call->caller_role);
+            $roleLabel = $context->roleLabel($call->caller_role);
 
             $data = [
                 'type' => self::TYPE_CALL,
@@ -104,7 +104,7 @@ class OrderChatNotifier
                 (int) $call->id,
                 (int) $call->callee_user_id,
                 "📞 {$roleLabel} {$callerName} กำลังโทรหาคุณ",
-                'ออเดอร์ '.$context->orderNumber().' · แตะเพื่อรับสาย (โทรฟรีผ่านแอป)',
+                $context->noun().' '.$context->orderNumber().' · แตะเพื่อรับสาย (โทรฟรีผ่านแอป)',
                 $data,
             );
 
@@ -135,8 +135,8 @@ class OrderChatNotifier
             $this->notifications->create(
                 $callee,
                 self::TYPE_MISSED_CALL,
-                '📞 โทรไม่ได้รับจาก '.PartyCatalog::roleLabel($call->caller_role).' '.$callerName,
-                'ออเดอร์ '.$context->orderNumber().' · แตะเพื่อเปิดแชทแล้วโทรกลับ',
+                '📞 โทรไม่ได้รับจาก '.$context->roleLabel($call->caller_role).' '.$callerName,
+                $context->noun().' '.$context->orderNumber().' · แตะเพื่อเปิดแชทแล้วโทรกลับ',
                 $this->payload($context, self::TYPE_MISSED_CALL, $call->callee_role) + ['call_id' => (int) $call->id],
                 $this->webUrl($context),
                 'เปิดแชท',
@@ -155,7 +155,7 @@ class OrderChatNotifier
 
         $senderId = (int) $message->sender_user_id;
         $senderRole = (string) $message->sender_role;
-        $senderName = $context->nameOf($senderId) ?? PartyCatalog::roleLabel($senderRole);
+        $senderName = $context->nameOf($senderId) ?? $context->roleLabel($senderRole);
         $conversationId = (int) $context->conversation->id;
 
         $recipients = User::query()->whereIn('id', $context->otherUserIds($senderId))->get();
@@ -177,8 +177,8 @@ class OrderChatNotifier
             $this->notifications->create(
                 $user,
                 self::TYPE_MESSAGE,
-                '💬 '.PartyCatalog::roleLabel($senderRole).' '.$senderName,
-                'ออเดอร์ '.$context->orderNumber().': '.$this->preview($message),
+                '💬 '.$context->roleLabel($senderRole).' '.$senderName,
+                $context->noun().' '.$context->orderNumber().': '.$this->preview($message),
                 $this->payload($context, self::TYPE_MESSAGE, $recipientRole) + ['message_id' => (int) $message->id],
                 $this->webUrl($context),
                 'เปิดแชท',

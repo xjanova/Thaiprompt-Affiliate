@@ -2,13 +2,18 @@
 
 namespace App\Http\Controllers\User;
 
+use App\Http\Controllers\Concerns\HandlesServiceCalls;
 use App\Http\Controllers\Controller;
 use App\Models\Service;
 use App\Models\ServiceBooking;
 use App\Models\ServiceCategory;
 use App\Services\ServiceBookingService;
 use App\Services\ServicePricingService;
+use App\Services\ServiceTrades\BookingIntakePresenter;
+use App\Services\ServiceTrades\TradeCatalog;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Validation\ValidationException;
 
 /**
  * ServiceBookingController - จองบริการ (User/Customer)
@@ -17,6 +22,8 @@ use Illuminate\Http\Request;
  */
 class ServiceBookingController extends Controller
 {
+    use HandlesServiceCalls;
+
     /**
      * กลุ่มสถานะการจองสำหรับแท็บกรองในหน้ารายการจองของสมาชิก
      */
@@ -34,7 +41,9 @@ class ServiceBookingController extends Controller
 
     public function __construct(
         protected ServiceBookingService $bookingService,
-        protected ServicePricingService $pricingService
+        protected ServicePricingService $pricingService,
+        protected TradeCatalog $trades,
+        protected BookingIntakePresenter $intakePresenter
     ) {}
 
     /**
@@ -132,8 +141,19 @@ class ServiceBookingController extends Controller
             'total_bookings' => \App\Models\ServiceBooking::count(),
         ];
 
+        // คำค้นที่ตรงกับชื่อหมวด ("รถเสีย" "หมอนวด") → พาไปฟอร์มเรียกของอาชีพนั้นได้เลย ไม่ต้องมีบริการที่ตั้งราคาไว้
+        $term = trim((string) $request->q);
+        $matchedCategories = $term === '' ? collect() : $categories->filter(function (ServiceCategory $c) use ($term) {
+            $trade = $this->trades->forCategory($c);
+
+            return mb_stripos($c->name.' '.$c->description.' '.$trade['provider'].' '.implode(' ', array_column($trade['topic']['options'], 'label')), $term) !== false;
+        })->take(6)->values();
+
         return view('user.services.index', [
             'categories' => $categories,
+            'categoryGroups' => $this->trades->grouped($categories),
+            'matchedCategories' => $matchedCategories,
+            'callFee' => $this->trades->fee(),
             'services' => $services,
             'featuredServices' => $featuredServices,
             'popularServices' => $popularServices,
@@ -190,6 +210,7 @@ class ServiceBookingController extends Controller
             'category' => $category,
             'services' => $services,
             'relatedCategories' => $relatedCategories,
+            'trade' => $this->trades->publicForm($category),
             'sort' => $sort,
             'pageTitle' => $category->name,
         ]);
@@ -205,27 +226,14 @@ class ServiceBookingController extends Controller
         // บริการที่ปิดอยู่จองไม่ได้ — ไม่เปิดหน้าฟอร์มจองให้
         abort_unless($service->isBookable(), 404);
 
-        $service->load(['category', 'pricingRules']);
+        $service->load(['category']);
         $service->loadCount(['reviews']);
         $service->incrementViewCount();
-
-        // คำนวณ PV และ Cashback ที่ลูกค้าจะได้รับ
-        $earningsSummary = $this->calculateEarningsPreview($service);
-
-        // ราคาเริ่มต้นจากสูตรเดียวกับตอนสร้างการจอง (ค่าเดินทาง 0 กม. + VAT) — หน้าเดิมโชว์ยอดไม่รวม VAT
-        $pricing = $this->pricingService->calculateTotalPrice([
-            'base_price' => $service->base_price,
-            'distance_km' => 0,
-            'service_id' => $service->id,
-            'options_price' => 0,
-            'discount_amount' => 0,
-        ]);
 
         return view('user.services.show', [
             'service' => $service,
             'pageTitle' => $service->name,
-            'earningsSummary' => $earningsSummary,
-            'pricing' => $pricing,
+            'trade' => $this->trades->publicForm($service->category),
         ]);
     }
 
@@ -245,38 +253,54 @@ class ServiceBookingController extends Controller
     }
 
     /**
-     * บันทึกการจอง
+     * เรียกบริการจากหน้าหมวดอาชีพ
+     *
+     * @return \Illuminate\Http\RedirectResponse
+     */
+    public function storeCall(Request $request, ServiceCategory $category)
+    {
+        abort_unless($category->is_active, 404);
+
+        return $this->placeCall($request, $category);
+    }
+
+    /**
+     * เรียกบริการจากหน้าบริการที่มีราคาอ้างอิง (ฟอร์มเดียวกับหน้าหมวด)
      *
      * @return \Illuminate\Http\RedirectResponse
      */
     public function storeBooking(Request $request, Service $service)
     {
         // บริการที่ปิดอยู่ห้ามสร้างการจองใหม่
-        abort_unless($service->isBookable(), 404);
+        abort_unless($service->isBookable() && $service->category, 404);
 
-        $validated = $request->validate([
-            'scheduled_at' => 'required|date|after:now',
-            'customer_latitude' => $service->requires_location ? 'required|numeric' : 'nullable|numeric',
-            'customer_longitude' => $service->requires_location ? 'required|numeric' : 'nullable|numeric',
-            'customer_address' => 'nullable|string|max:500',
-            'building_name' => 'nullable|string|max:255',
-            'floor_number' => 'nullable|string|max:50',
-            'room_number' => 'nullable|string|max:50',
-            'landmark' => 'nullable|string|max:255',
-            'contact_name' => 'nullable|string|max:255',
-            'contact_phone' => 'nullable|string|max:20',
-            'selected_options' => 'nullable|array',
-            'customer_notes' => 'nullable|string|max:1000',
-            // 🪙 tpix = จ่ายด้วยเหรียญ TPIX (เหรียญเข้ากระเป๋าก่อน แล้วชำระการจองจากกระเป๋าให้อัตโนมัติ)
-            'payment_method' => 'required|string|in:wallet,promptpay,card,tpix',
-        ]);
+        return $this->placeCall($request, $service->category, $service);
+    }
 
-        $validated['service_id'] = $service->id;
-        $validated['user'] = auth()->user();
+    /**
+     * สร้างการเรียก → จ่ายค่าธรรมเนียม → หาผู้ให้บริการ
+     */
+    private function placeCall(Request $request, ServiceCategory $category, ?Service $service = null)
+    {
+        $validated = $request->validate($this->serviceCallRules(), $this->serviceCallMessages());
+        $photos = $this->storeServiceCallPhotos($request);
+
+        // กันกดซ้ำ/สองแท็บพร้อมกัน จ่ายค่าธรรมเนียมสองบิล
+        $lock = Cache::lock('service-booking-create:'.auth()->id(), 30);
+        if (! $lock->get()) {
+            $this->discardServiceCallPhotos($photos);
+
+            return redirect()->back()->withInput($request->except('photos'))->with('error', 'กำลังส่งรายการก่อนหน้าอยู่ รอสักครู่นะ');
+        }
 
         try {
-            // สร้างการจอง
-            $booking = $this->bookingService->createBooking($validated);
+            $booking = $this->bookingService->createCallBooking(
+                auth()->user(),
+                $category,
+                array_merge($validated, ['answers' => $request->input('answers', []), 'photo_paths' => $photos]),
+                $service
+            );
+            $photos = [];
 
             // 🪙 เหรียญ TPIX: การจองรอชำระ → หน้าจ่าย (ได้เหรียญแล้วระบบชำระ + หาผู้ให้บริการให้)
             if ($validated['payment_method'] === 'tpix') {
@@ -285,13 +309,13 @@ class ServiceBookingController extends Controller
                 } catch (\App\Services\TpixPay\TpixPayException $e) {
                     return redirect()
                         ->route('user.bookings.show', $booking)
-                        ->with('error', 'สร้างการจองแล้ว แต่ออกยอดชำระด้วย TPIX ไม่สำเร็จ: '.$e->getMessage());
+                        ->with('error', 'สร้างรายการแล้ว แต่ออกยอดชำระด้วย TPIX ไม่สำเร็จ: '.$e->getMessage());
                 }
 
                 return redirect()->route('tpix-pay.show', $quote->reference);
             }
 
-            // ชำระเงิน — ไม่ผ่าน = ปิดการจองที่ยังไม่จ่ายทิ้ง (ไม่ให้ค้างทุกครั้งที่ลูกค้าลองใหม่)
+            // จ่ายไม่ผ่าน = ปิดรายการที่ยังไม่จ่ายทิ้ง (ไม่ให้ค้างทุกครั้งที่ลูกค้าลองใหม่)
             try {
                 $this->bookingService->processPayment($booking, $validated['payment_method']);
             } catch (\Exception $e) {
@@ -303,20 +327,64 @@ class ServiceBookingController extends Controller
                 throw $e;
             }
 
-            // มอบหมาย provider อัตโนมัติ — ตัดเงินแล้ว ห้ามตอบว่าผิดพลาด (เดิมหาช่างไม่เจอ = error → ลูกค้าจองซ้ำ จ่ายซ้ำ)
+            // จ่ายแล้ว ห้ามตอบว่าผิดพลาดแม้ยังหาคนไม่ได้ (ลูกค้าจะเรียกซ้ำ จ่ายซ้ำ) — ระบบหาต่อให้ทุกนาที
             $assigned = $this->bookingService->tryAssignProvider($booking);
 
             return redirect()
                 ->route('user.bookings.show', $booking)
-                ->with('success', $assigned
-                    ? 'จองบริการสำเร็จ! กำลังแจ้งเตือนผู้ให้บริการ'
-                    : 'จองบริการสำเร็จ! กำลังหาผู้ให้บริการที่ว่างใกล้คุณ ถ้าไม่มีผู้รับงาน ระบบคืนเงินให้อัตโนมัติ');
+                ->with('success', $this->serviceCallPlacedMessage($booking, $assigned));
+        } catch (ValidationException $e) {
+            $this->discardServiceCallPhotos($photos);
+
+            throw $e->redirectTo(url()->previous().'#nvm-sn-book');
         } catch (\Exception $e) {
+            $this->discardServiceCallPhotos($photos);
+
             return redirect()
                 ->back()
-                ->withInput()
-                ->with('error', 'เกิดข้อผิดพลาด: '.$e->getMessage());
+                ->withInput($request->except('photos'))
+                ->with('error', $e->getMessage());
+        } finally {
+            $lock->release();
         }
+    }
+
+    /**
+     * ลูกค้าส่งสรุปราคา/เวลาที่คุยกันได้ ให้อีกฝ่ายยืนยัน
+     *
+     * @return \Illuminate\Http\RedirectResponse
+     */
+    public function proposeAgreement(Request $request, ServiceBooking $booking)
+    {
+        abort_unless((int) $booking->user_id === (int) auth()->id(), 403);
+        $terms = $this->validateAgreement($request);
+
+        try {
+            $this->bookingService->proposeAgreement($booking, BookingIntakePresenter::CUSTOMER, $terms);
+        } catch (\DomainException $e) {
+            return redirect()->back()->with('error', $e->getMessage());
+        }
+
+        return redirect()->back()->with('success', "ส่งให้{$booking->provider_word}ยืนยันแล้ว");
+    }
+
+    /**
+     * ลูกค้าตอบข้อเสนอราคา/เวลา
+     *
+     * @return \Illuminate\Http\RedirectResponse
+     */
+    public function respondAgreement(Request $request, ServiceBooking $booking)
+    {
+        abort_unless((int) $booking->user_id === (int) auth()->id(), 403);
+        $validated = $request->validate(['accept' => 'required|boolean', 'proposed_at' => 'nullable|string|max:40']);
+
+        try {
+            $this->bookingService->respondAgreement($booking, BookingIntakePresenter::CUSTOMER, (bool) $validated['accept'], $validated['proposed_at'] ?? null);
+        } catch (\DomainException $e) {
+            return redirect()->back()->with('error', $e->getMessage());
+        }
+
+        return redirect()->back()->with('success', $validated['accept'] ? 'ตกลงแล้ว' : "บอก{$booking->provider_word}แล้วว่าขอคุยเพิ่ม โทรหรือแชตต่อได้เลย");
     }
 
     /**
@@ -328,7 +396,7 @@ class ServiceBookingController extends Controller
     {
         $userId = auth()->id();
         $query = ServiceBooking::where('user_id', $userId)
-            ->with(['service.category', 'provider']);
+            ->with(['service.category', 'category', 'provider']);
 
         // กรองตามกลุ่มสถานะ (แท็บ) หรือสถานะเดี่ยว (ลิงก์เดิม ?status=pending)
         // 🐛 เดิมส่ง ?status[]=x แล้ว scopeStatus(string) โยน TypeError = 500 · แท็บ "กำลังทำ" เห็นแค่ in_progress
@@ -374,6 +442,7 @@ class ServiceBookingController extends Controller
 
         $booking->load([
             'service.category',
+            'category',
             'provider',
             'items',
             'locations',
@@ -382,6 +451,7 @@ class ServiceBookingController extends Controller
 
         return view('user.bookings.show', [
             'booking' => $booking,
+            'job' => $this->intakePresenter->present($booking, BookingIntakePresenter::CUSTOMER),
             'pageTitle' => 'การจอง #'.$booking->booking_number,
         ]);
     }
@@ -411,7 +481,7 @@ class ServiceBookingController extends Controller
 
             return redirect()
                 ->route('user.bookings.show', $booking)
-                ->with('success', 'ยกเลิกการจองสำเร็จ');
+                ->with('success', 'ยกเลิกแล้ว'.($booking->isCallFee() && $booking->payment_status === 'paid' ? ' ไม่คืนค่าธรรมเนียมเพราะมีคนรับงานแล้ว' : ''));
         } catch (\Exception $e) {
             return redirect()
                 ->back()
@@ -432,27 +502,12 @@ class ServiceBookingController extends Controller
             'selected_options' => 'nullable|array',
         ]);
 
-        $service = Service::findOrFail($validated['service_id']);
-
-        // คำนวณค่าออฟชั่น
-        $optionsPricing = $this->pricingService->calculateOptionsPrice(
-            $service,
-            $validated['selected_options'] ?? []
-        );
-
-        // คำนวณราคารวม
-        $pricing = $this->pricingService->calculateTotalPrice([
-            'base_price' => $service->base_price,
-            'distance_km' => $validated['distance_km'],
-            'service_id' => $service->id,
-            'options_price' => $optionsPricing['total_price'],
-            'discount_amount' => 0,
-        ]);
+        $pricing = $this->pricingService->callFeePricing($this->trades->fee());
 
         return response()->json([
             'success' => true,
             'pricing' => $pricing,
-            'options' => $optionsPricing['options'],
+            'options' => [],
         ]);
     }
 
@@ -473,7 +528,7 @@ class ServiceBookingController extends Controller
             abort(403);
         }
 
-        $booking->loadMissing(['service.category', 'provider', 'locations']);
+        $booking->loadMissing(['service.category', 'category', 'provider', 'locations']);
         $trackable = in_array($booking->status, self::TRACKABLE_STATUSES, true);
 
         if (! $request->expectsJson()) {
@@ -571,36 +626,6 @@ class ServiceBookingController extends Controller
         ]);
 
         return response()->json(['success' => true]);
-    }
-
-    /**
-     * คำนวณ PV และ Cashback ที่ลูกค้าจะได้รับจากบริการ
-     */
-    private function calculateEarningsPreview(Service $service): array
-    {
-        // คำนวณ PV (ใช้ pv_value ถ้ามี ไม่งั้นใช้ base_price)
-        $pvValue = $service->pv_value && $service->pv_value > 0
-            ? (float) $service->pv_value
-            : (float) $service->base_price;
-
-        // คำนวณ Cashback (ถ้ามี)
-        $cashbackPercentage = $service->cashback_percentage ?? 0;
-        $cashbackAmount = ($cashbackPercentage > 0)
-            ? ($service->base_price * $cashbackPercentage / 100)
-            : 0;
-
-        return [
-            'pv_total' => $pvValue,
-            'pv_breakdown' => [
-                [
-                    'service_name' => $service->name,
-                    'pv_value' => $pvValue,
-                    'base_price' => $service->base_price,
-                ],
-            ],
-            'cashback_total' => $cashbackAmount,
-            'cashback_percentage' => $cashbackPercentage,
-        ];
     }
 
     /**
