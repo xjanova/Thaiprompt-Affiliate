@@ -8,6 +8,7 @@ use App\Models\Rider;
 use App\Models\VendorStore;
 use App\Services\MenuService;
 use App\Services\ZoneAppointmentService;
+use App\Support\ProviderPanel;
 use App\Support\UserManual;
 use Illuminate\Support\Facades\Route as RouteFacade;
 use Throwable;
@@ -507,7 +508,7 @@ class EvePageContext
         $user = $actor->user;
         if (! $user || $actor->isGuest()) {
             // ยังไม่ล็อกอิน: พูดถึงได้แค่หน้าที่ "ยังไม่มีก็สมัครได้"
-            return in_array($need, ['guest_only', 'rider_apply', 'fresh_apply', 'not_seller', 'kyc_open', 'mlm'], true);
+            return in_array($need, ['guest_only', 'rider_apply', 'provider_apply', 'fresh_apply', 'not_seller', 'kyc_open', 'mlm'], true);
         }
 
         return $this->meets[$user->id.':'.$need] ??= (function () use ($user, $need): bool {
@@ -523,6 +524,11 @@ class EvePageContext
                     'rider_ready' => in_array($this->riderStatus($user->id), ['approved', 'suspended'], true),
                     'rider_waiting' => in_array($this->riderStatus($user->id), ['pending', 'rejected', 'inactive'], true),
                     'rider_apply' => in_array($this->riderStatus($user->id), [null, 'rejected', 'inactive'], true),
+                    'provider' => ProviderPanel::stage($user) !== ProviderPanel::STAGE_NONE,
+                    'provider_ready' => in_array(ProviderPanel::stage($user), [ProviderPanel::STAGE_APPROVED, ProviderPanel::STAGE_SUSPENDED], true),
+                    'provider_waiting' => ProviderPanel::stage($user) === ProviderPanel::STAGE_APPLYING,
+                    'provider_apply' => ProviderPanel::stage($user) === ProviderPanel::STAGE_NONE
+                        || ProviderPanel::providerOf($user)?->verification_status === 'rejected',
                     'fresh_seller' => FreshMarketSeller::where('user_id', $user->id)->exists(),
                     'fresh_apply' => ! FreshMarketSeller::where('user_id', $user->id)->exists(),
                     default => false,

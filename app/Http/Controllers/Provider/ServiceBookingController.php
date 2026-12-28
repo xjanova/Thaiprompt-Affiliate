@@ -3,11 +3,14 @@
 namespace App\Http\Controllers\Provider;
 
 use App\Http\Controllers\Concerns\HandlesServiceCalls;
+use App\Http\Controllers\Concerns\ResolvesServiceProvider;
 use App\Http\Controllers\Controller;
 use App\Models\ServiceBooking;
 use App\Models\ServiceProvider;
 use App\Services\ServiceBookingService;
 use App\Services\ServiceTrades\BookingIntakePresenter;
+use App\Services\ServiceTrades\ProviderAvailability;
+use App\Services\ServiceTrades\ProviderIncome;
 use Illuminate\Http\Request;
 
 /**
@@ -18,6 +21,7 @@ use Illuminate\Http\Request;
 class ServiceBookingController extends Controller
 {
     use HandlesServiceCalls;
+    use ResolvesServiceProvider;
 
     public function __construct(
         protected ServiceBookingService $bookingService,
@@ -25,49 +29,33 @@ class ServiceBookingController extends Controller
     ) {}
 
     /**
-     * รายการงานทั้งหมด
+     * งานของฉัน — ?tab=active|history (ประวัติกรองด้วย ?status=completed|cancelled)
      *
-     * @return \Illuminate\View\View
+     * @return \Illuminate\View\View|\Illuminate\Http\RedirectResponse
      */
     public function index(Request $request)
     {
-        $provider = $this->getCurrentProvider();
-
-        if (! $provider) {
-            return redirect()->route('provider.register')
-                ->with('error', 'กรุณาลงทะเบียนเป็นผู้ให้บริการก่อน');
+        $provider = $this->approvedProvider();
+        if (! $provider instanceof ServiceProvider) {
+            return $provider;
         }
 
-        $query = ServiceBooking::where('provider_id', $provider->id)
-            ->with(['service', 'category', 'user', 'locations']);
+        $tab = $request->query('tab') === 'history' ? 'history' : 'active';
+        $filter = in_array($request->query('status'), ['completed', 'cancelled'], true) ? (string) $request->query('status') : null;
 
-        // กรองตามสถานะ
-        if ($request->filled('status')) {
-            $query->status($request->status);
-        }
-
-        $bookings = $query->latest()->paginate(15);
-
-        // สถิติ
-        $stats = [
-            'total' => $provider->total_bookings,
-            'waiting' => ServiceBooking::where('provider_id', $provider->id)
-                ->where('status', 'waiting_provider')
-                ->count(),
-            'accepted' => ServiceBooking::where('provider_id', $provider->id)
-                ->where('status', 'provider_accepted')
-                ->count(),
-            'in_progress' => ServiceBooking::where('provider_id', $provider->id)
-                ->whereIn('status', ['provider_on_way', 'in_progress'])
-                ->count(),
-            'completed' => ServiceBooking::where('provider_id', $provider->id)
-                ->where('status', 'completed')
-                ->count(),
-        ];
+        $query = ServiceBooking::where('provider_id', $provider->id)->with(['service.category', 'category', 'user']);
+        $tab === 'history'
+            ? $query->whereIn('status', $filter ? [$filter] : ['completed', 'cancelled', 'provider_rejected'])->latest('updated_at')
+            : $query->whereIn('status', ServiceBooking::COMPLETABLE_STATUSES)->orderBy('scheduled_at');
 
         return view('provider.bookings.index', [
-            'bookings' => $bookings,
-            'stats' => $stats,
+            'bookings' => $query->paginate(15)->withQueryString(),
+            'tab' => $tab,
+            'filter' => $filter,
+            'counts' => [
+                'new' => ServiceBooking::where('provider_id', $provider->id)->whereIn('status', ServiceBooking::AWAITING_PROVIDER_STATUSES)->count(),
+                'active' => ServiceBooking::where('provider_id', $provider->id)->whereIn('status', ServiceBooking::COMPLETABLE_STATUSES)->count(),
+            ],
             'provider' => $provider,
             'pageTitle' => 'งานของฉัน',
         ]);
@@ -80,22 +68,20 @@ class ServiceBookingController extends Controller
      */
     public function pending()
     {
-        $provider = $this->getCurrentProvider();
-
-        if (! $provider) {
-            return redirect()->route('provider.register')
-                ->with('error', 'กรุณาลงทะเบียนเป็นผู้ให้บริการก่อน');
+        $provider = $this->approvedProvider();
+        if (! $provider instanceof ServiceProvider) {
+            return $provider;
         }
 
-        $pendingBookings = ServiceBooking::where('provider_id', $provider->id)
-            ->whereIn('status', ['notifying_provider', 'waiting_provider'])
-            ->with(['service', 'category', 'user', 'locations'])
+        $bookings = ServiceBooking::where('provider_id', $provider->id)
+            ->whereIn('status', ServiceBooking::AWAITING_PROVIDER_STATUSES)
+            ->with(['service.category', 'category', 'items'])
             ->latest('provider_notified_at')
             ->get();
 
         return view('provider.bookings.pending', [
-            'bookings' => $pendingBookings,
-            'jobs' => $pendingBookings->mapWithKeys(fn (ServiceBooking $b) => [$b->id => $this->intakePresenter->present($b, BookingIntakePresenter::PROVIDER)]),
+            'bookings' => $bookings,
+            'jobs' => $bookings->mapWithKeys(fn (ServiceBooking $b) => [$b->id => $this->intakePresenter->present($b, BookingIntakePresenter::PROVIDER)]),
             'provider' => $provider,
             'pageTitle' => 'งานใหม่',
         ]);
@@ -108,7 +94,7 @@ class ServiceBookingController extends Controller
      */
     public function show(ServiceBooking $booking)
     {
-        $provider = $this->getCurrentProvider();
+        $provider = $this->currentProvider();
 
         if (! $provider) {
             return redirect()->route('provider.register')
@@ -150,7 +136,7 @@ class ServiceBookingController extends Controller
      */
     public function accept(Request $request, ServiceBooking $booking)
     {
-        $provider = $this->getCurrentProvider();
+        $provider = $this->currentProvider();
 
         if (! $provider) {
             return redirect()->route('provider.register')
@@ -172,10 +158,10 @@ class ServiceBookingController extends Controller
             return redirect()
                 ->route('provider.bookings.show', $booking)
                 ->with('success', $booking->isCallFee() ? 'รับงานแล้ว โทรคุยรายละเอียด ราคา และเวลากับลูกค้าได้เลย' : 'รับงานสำเร็จ! กรุณาเดินทางไปยังสถานที่ให้บริการ');
-        } catch (\Exception $e) {
+        } catch (\Throwable $e) {
             return redirect()
                 ->back()
-                ->with('error', $e->getMessage());
+                ->with('error', $this->friendlyError($e));
         }
     }
 
@@ -186,7 +172,7 @@ class ServiceBookingController extends Controller
      */
     public function reject(Request $request, ServiceBooking $booking)
     {
-        $provider = $this->getCurrentProvider();
+        $provider = $this->currentProvider();
 
         if (! $provider) {
             return redirect()->route('provider.register')
@@ -208,10 +194,10 @@ class ServiceBookingController extends Controller
             return redirect()
                 ->route('provider.bookings.index')
                 ->with('info', 'ปฏิเสธงานแล้ว');
-        } catch (\Exception $e) {
+        } catch (\Throwable $e) {
             return redirect()
                 ->back()
-                ->with('error', $e->getMessage());
+                ->with('error', $this->friendlyError($e));
         }
     }
 
@@ -275,7 +261,7 @@ class ServiceBookingController extends Controller
     /** งานของผู้ให้บริการที่ล็อกอินอยู่เท่านั้น */
     private function ownerOrFail(ServiceBooking $booking): ServiceProvider
     {
-        $provider = $this->getCurrentProvider();
+        $provider = $this->currentProvider();
         abort_unless($provider && (int) $booking->provider_id === (int) $provider->id, 403);
 
         return $provider;
@@ -288,7 +274,7 @@ class ServiceBookingController extends Controller
      */
     public function startJourney(ServiceBooking $booking)
     {
-        $provider = $this->getCurrentProvider();
+        $provider = $this->currentProvider();
 
         if (! $provider) {
             return redirect()->route('provider.register')
@@ -305,10 +291,10 @@ class ServiceBookingController extends Controller
             return redirect()
                 ->back()
                 ->with('success', 'เริ่มเดินทางแล้ว ลูกค้าได้รับแจ้งเตือนแล้ว');
-        } catch (\Exception $e) {
+        } catch (\Throwable $e) {
             return redirect()
                 ->back()
-                ->with('error', $e->getMessage());
+                ->with('error', $this->friendlyError($e));
         }
     }
 
@@ -319,7 +305,7 @@ class ServiceBookingController extends Controller
      */
     public function startService(ServiceBooking $booking)
     {
-        $provider = $this->getCurrentProvider();
+        $provider = $this->currentProvider();
 
         if (! $provider) {
             return redirect()->route('provider.register')
@@ -336,10 +322,10 @@ class ServiceBookingController extends Controller
             return redirect()
                 ->back()
                 ->with('success', 'เริ่มให้บริการแล้ว');
-        } catch (\Exception $e) {
+        } catch (\Throwable $e) {
             return redirect()
                 ->back()
-                ->with('error', $e->getMessage());
+                ->with('error', $this->friendlyError($e));
         }
     }
 
@@ -350,7 +336,7 @@ class ServiceBookingController extends Controller
      */
     public function complete(ServiceBooking $booking)
     {
-        $provider = $this->getCurrentProvider();
+        $provider = $this->currentProvider();
 
         if (! $provider) {
             return redirect()->route('provider.register')
@@ -367,10 +353,10 @@ class ServiceBookingController extends Controller
             return redirect()
                 ->route('provider.bookings.show', $booking)
                 ->with('success', $booking->isCallFee() ? 'จบงานแล้ว รับค่างานจากลูกค้าโดยตรงได้เลย' : 'เสร็จสิ้นบริการ! เงินจะเข้าบัญชีของคุณในไม่ช้า');
-        } catch (\Exception $e) {
+        } catch (\Throwable $e) {
             return redirect()
                 ->back()
-                ->with('error', $e->getMessage());
+                ->with('error', $this->friendlyError($e));
         }
     }
 
@@ -383,7 +369,7 @@ class ServiceBookingController extends Controller
      */
     public function updateLocation(Request $request, ServiceBooking $booking)
     {
-        $provider = $this->getCurrentProvider();
+        $provider = $this->currentProvider();
 
         if (! $provider) {
             return response()->json([
@@ -436,162 +422,139 @@ class ServiceBookingController extends Controller
     }
 
     /**
-     * เปลี่ยนสถานะพร้อมรับงาน
+     * เปิด/ปิดรับงาน {online: bool, latitude?, longitude?} — กติกาเดียวกับแอป (ProviderAvailability)
      *
      * @return \Illuminate\Http\JsonResponse
      */
-    public function toggleAvailability(Request $request)
+    public function toggleAvailability(Request $request, ProviderAvailability $availability)
     {
-        $provider = $this->getCurrentProvider();
+        $provider = $this->currentProvider();
 
         if (! $provider) {
             return response()->json([
                 'success' => false,
-                'message' => 'กรุณาลงทะเบียนเป็นผู้ให้บริการก่อน',
+                'code' => 'NOT_REGISTERED',
+                'message' => 'กรุณาสมัครรับงานก่อน',
             ], 403);
         }
 
-        if ($provider->isAvailable()) {
-            $provider->setOffline();
-            $message = 'ตั้งสถานะเป็นออฟไลน์แล้ว';
-        } else {
-            $provider->setAvailable();
-            $message = 'ตั้งสถานะเป็นพร้อมรับงานแล้ว';
-        }
+        $validated = $request->validate([
+            'online' => 'nullable|boolean',
+            'latitude' => 'nullable|numeric|between:-90,90',
+            'longitude' => 'nullable|numeric|between:-180,180',
+        ]);
+
+        // ไม่บอกมา = สลับจากที่เป็นอยู่
+        $result = $availability->set(
+            $provider,
+            isset($validated['online']) ? (bool) $validated['online'] : $provider->status === 'offline',
+            isset($validated['latitude']) ? (float) $validated['latitude'] : null,
+            isset($validated['longitude']) ? (float) $validated['longitude'] : null,
+        );
 
         return response()->json([
-            'success' => true,
-            'status' => $provider->status,
-            'message' => $message,
-        ]);
+            'success' => $result['ok'],
+            'code' => $result['code'],
+            'status' => $result['status'],
+            'message' => $result['message'],
+        ], $result['http']);
     }
 
     /**
-     * แสดงรายได้ของ Provider
+     * รายได้ — ?period=today|week|month|all (ค่าเริ่มต้น month)
      *
-     * @return \Illuminate\View\View
+     * @return \Illuminate\View\View|\Illuminate\Http\RedirectResponse
      */
-    public function earnings(Request $request)
+    public function earnings(Request $request, ProviderIncome $income)
     {
-        $provider = $this->getCurrentProvider();
-
-        if (! $provider) {
-            return redirect()->route('provider.register')
-                ->with('error', 'กรุณาลงทะเบียนเป็นผู้ให้บริการก่อน');
+        $provider = $this->approvedProvider();
+        if (! $provider instanceof ServiceProvider) {
+            return $provider;
         }
 
-        // ช่วงเวลาเริ่มต้น: 30 วันย้อนหลัง
-        $startDate = $request->get('start_date', now()->subDays(30)->format('Y-m-d'));
-        $endDate = $request->get('end_date', now()->format('Y-m-d'));
-
-        // รายได้รวม
-        $totalEarnings = ServiceBooking::where('provider_id', $provider->id)
-            ->where('status', 'completed')
-            ->whereBetween('completed_at', [$startDate, $endDate.' 23:59:59'])
-            ->sum('provider_earnings');
-
-        // รายได้รายวัน
-        $dailyEarnings = ServiceBooking::selectRaw('DATE(completed_at) as date, SUM(provider_earnings) as total, COUNT(*) as jobs')
-            ->where('provider_id', $provider->id)
-            ->where('status', 'completed')
-            ->whereBetween('completed_at', [$startDate, $endDate.' 23:59:59'])
-            ->groupBy('date')
-            ->orderBy('date', 'desc')
-            ->get();
-
-        // รายการงานที่เสร็จสิ้น
-        $completedBookings = ServiceBooking::where('provider_id', $provider->id)
-            ->where('status', 'completed')
-            ->whereBetween('completed_at', [$startDate, $endDate.' 23:59:59'])
-            ->with('service')
-            ->latest('completed_at')
-            ->paginate(20);
-
-        // สถิติรายเดือน
-        $monthlyStats = ServiceBooking::selectRaw('YEAR(completed_at) as year, MONTH(completed_at) as month, SUM(provider_earnings) as total, COUNT(*) as jobs')
-            ->where('provider_id', $provider->id)
-            ->where('status', 'completed')
-            ->whereYear('completed_at', now()->year)
-            ->groupBy('year', 'month')
-            ->orderBy('month')
-            ->get();
+        $period = $this->incomePeriod($request);
 
         return view('provider.earnings.index', [
             'provider' => $provider,
-            'totalEarnings' => $totalEarnings,
-            'dailyEarnings' => $dailyEarnings,
-            'completedBookings' => $completedBookings,
-            'monthlyStats' => $monthlyStats,
-            'startDate' => $startDate,
-            'endDate' => $endDate,
-            'pageTitle' => 'รายได้ของฉัน',
+            'period' => $period,
+            'summary' => $income->summary($provider, $period),
+            'allTime' => $period === 'all' ? null : $income->summary($provider, 'all'),
+            'completedBookings' => $income->completed($provider, $period)
+                ->with(['service.category', 'category'])
+                ->latest('completed_at')
+                ->paginate(20)->withQueryString(),
+            'walletBalance' => (float) (auth()->user()->wallet?->balance ?? 0),
+            'pageTitle' => 'รายได้',
         ]);
     }
 
     /**
-     * Export รายได้
+     * ดาวน์โหลดรายการรายได้ (CSV เปิดด้วย Excel ได้)
      *
-     * @return \Illuminate\Http\Response
+     * @return \Symfony\Component\HttpFoundation\StreamedResponse|\Illuminate\Http\RedirectResponse
      */
-    public function exportEarnings(Request $request)
+    public function exportEarnings(Request $request, ProviderIncome $income)
     {
-        // TODO: Implement export to Excel/PDF
-        return redirect()->back()->with('info', 'ฟีเจอร์ export กำลังพัฒนา');
+        $provider = $this->approvedProvider();
+        if (! $provider instanceof ServiceProvider) {
+            return $provider;
+        }
+
+        $period = $this->incomePeriod($request);
+        $query = $income->completed($provider, $period)->with(['service', 'category']);
+
+        return response()->streamDownload(function () use ($query) {
+            $out = fopen('php://output', 'w');
+            fwrite($out, "\xEF\xBB\xBF"); // Excel อ่านภาษาไทยถูกต้อง
+            fputcsv($out, ['วันที่จบงาน', 'เลขที่งาน', 'งาน', 'เก็บจากลูกค้าเอง (บาท)', 'เข้ากระเป๋า (บาท)']);
+            foreach ($query->lazyById(200) as $booking) {
+                fputcsv($out, [
+                    $booking->completed_at?->format('Y-m-d H:i'),
+                    $booking->booking_number,
+                    // กันสูตรใน Excel: ชื่อที่ขึ้นต้นด้วย = + - @
+                    preg_replace('/^(?=[=+\-@])/', "'", (string) $booking->display_name),
+                    number_format((float) $booking->agreed_price, 2, '.', ''),
+                    number_format((float) $booking->provider_earnings, 2, '.', ''),
+                ]);
+            }
+            fclose($out);
+        }, 'provider-income-'.$period.'-'.now()->format('Ymd').'.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
+    }
+
+    private function incomePeriod(Request $request): string
+    {
+        $period = $request->query('period');
+
+        return is_string($period) && isset(ProviderIncome::PERIODS[$period]) ? $period : 'month';
     }
 
     /**
-     * แสดงสถิติและรีวิวของ Provider
+     * คะแนนและรีวิว
      *
-     * @return \Illuminate\View\View
+     * @return \Illuminate\View\View|\Illuminate\Http\RedirectResponse
      */
-    public function stats(Request $request)
+    public function stats()
     {
-        $provider = $this->getCurrentProvider();
-
-        if (! $provider) {
-            return redirect()->route('provider.register')
-                ->with('error', 'กรุณาลงทะเบียนเป็นผู้ให้บริการก่อน');
+        $provider = $this->approvedProvider();
+        if (! $provider instanceof ServiceProvider) {
+            return $provider;
         }
 
-        // สถิติภาพรวม
-        $stats = [
-            'total_bookings' => $provider->total_bookings,
-            'completed_bookings' => ServiceBooking::where('provider_id', $provider->id)
-                ->where('status', 'completed')
-                ->count(),
-            'cancelled_bookings' => ServiceBooking::where('provider_id', $provider->id)
-                ->where('status', 'cancelled')
-                ->count(),
-            'total_earnings' => $provider->total_earnings ?? 0,
-            'average_rating' => $provider->average_rating ?? 0,
-            'total_reviews' => $provider->total_reviews ?? 0,
-            'acceptance_rate' => $provider->acceptance_rate ?? 0,
-            'completion_rate' => $provider->completion_rate ?? 0,
-        ];
-
-        // รีวิวล่าสุด
-        $reviews = ServiceBooking::where('provider_id', $provider->id)
-            ->whereNotNull('rating')
-            ->with(['user', 'service'])
-            ->latest('rated_at')
-            ->paginate(10);
-
-        // การกระจายคะแนน
-        $ratingDistribution = ServiceBooking::selectRaw('rating, COUNT(*) as count')
-            ->where('provider_id', $provider->id)
-            ->whereNotNull('rating')
-            ->groupBy('rating')
-            ->orderBy('rating', 'desc')
-            ->get()
-            ->pluck('count', 'rating')
-            ->toArray();
+        $mine = fn () => ServiceBooking::where('provider_id', $provider->id);
+        $distribution = $mine()->whereNotNull('rating')
+            ->selectRaw('rating, COUNT(*) as total')->groupBy('rating')
+            ->toBase()->pluck('total', 'rating')->map(fn ($n) => (int) $n)->all();
+        $reviewCount = array_sum($distribution);
 
         return view('provider.stats.index', [
             'provider' => $provider,
-            'stats' => $stats,
-            'reviews' => $reviews,
-            'ratingDistribution' => $ratingDistribution,
-            'pageTitle' => 'สถิติและรีวิว',
+            'reviews' => $mine()->whereNotNull('rating')->with(['user', 'service', 'category'])->latest('rated_at')->paginate(10),
+            'distribution' => $distribution,
+            'reviewCount' => $reviewCount,
+            'average' => $reviewCount > 0 ? round((float) $mine()->avg('rating'), 1) : null,
+            'completed' => $mine()->where('status', 'completed')->count(),
+            'cancelled' => $mine()->where('status', 'cancelled')->count(),
+            'pageTitle' => 'คะแนนและรีวิว',
         ]);
     }
 
@@ -602,7 +565,7 @@ class ServiceBookingController extends Controller
      */
     public function track(ServiceBooking $booking)
     {
-        $provider = $this->getCurrentProvider();
+        $provider = $this->currentProvider();
 
         if (! $provider) {
             return redirect()->route('provider.register')
@@ -643,13 +606,5 @@ class ServiceBookingController extends Controller
             'serviceLocation' => $serviceLocation,
             'pageTitle' => 'ติดตามตำแหน่ง - #'.$booking->booking_number,
         ]);
-    }
-
-    /**
-     * หา Provider ปัจจุบัน
-     */
-    protected function getCurrentProvider(): ?ServiceProvider
-    {
-        return ServiceProvider::where('user_id', auth()->id())->first();
     }
 }

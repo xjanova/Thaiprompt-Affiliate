@@ -1,0 +1,35 @@
+{
+  "id": "provider.jobs-new",
+  "group": "provider",
+  "title": "งานใหม่",
+  "summary": "ดูงานที่ระบบส่งมา แล้วรับหรือไม่รับก่อนหมดเวลา",
+  "pages": {
+    "web": [
+      "provider.bookings.pending"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "งานใหม่",
+      "body": "หน้านี้แสดงงานที่ระบบเลือกส่งให้คุณและยังรอคำตอบ ถ้าไม่ตอบในเวลา ระบบจะส่งต่อให้คนอื่น",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "list",
+      "title": "ดูงานแล้วตอบ",
+      "body": "การ์ดบอกงานที่ลูกค้าต้องการ เวลานัด และย่านคร่าวๆ ชื่อ เบอร์ และที่อยู่เต็มเปิดให้ดูหลังรับงาน\nกด รับงานนี้ เพื่อรับ หรือ ไม่รับ แล้วเลือกเหตุผล",
+      "target": {
+        "web": "provider.pending.list"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    }
+  ]
+}

@@ -1,145 +1,96 @@
 {{--
-    หน้ารายได้ของผู้ให้บริการ
-    แสดงยอดรายได้, สถิติ, และรายการงานที่เสร็จสิ้น
+    รายได้ (provider.earnings.index) — ?period=today|week|month|all
+    ตัวแปร: provider, period, summary, allTime (null เมื่อดูทั้งหมดอยู่), completedBookings (paginator), walletBalance, pageTitle
+    เงินสองทาง: direct = เก็บจากลูกค้าเอง (ไม่ผ่านระบบ) · wallet = งานรุ่นเดิมที่เข้ากระเป๋า — แยกให้เห็นเสมอ
 --}}
-@extends('layouts.app')
+@extends('layouts.provider-nova')
 
-@section('title', $pageTitle ?? 'รายได้ของฉัน')
+@section('title', $pageTitle)
+
+@php
+    $ui = \App\Support\RiderWebUi::class;
+    $periods = \App\Services\ServiceTrades\ProviderIncome::PERIODS;
+    $bars = $ui::dailyBars($summary['daily'], $period, $summary['from']);
+    $all = $allTime ?? $summary;
+    $kpis = [
+        ['เก็บจากลูกค้าเอง', 'Paid directly', '฿'.$ui::money($summary['direct']), 'deco/coins', $periods[$period].' · ไม่ผ่านระบบ'],
+        ['เข้ากระเป๋าเงิน', 'To wallet', '฿'.$ui::money($summary['wallet']), 'icons/wallet', 'งานที่ลูกค้าจ่ายผ่านระบบ'],
+        ['ค่างานสะสมทั้งหมด', 'All time', '฿'.$ui::money($all['total']), 'deco/garland', number_format($all['jobs']).' งานตั้งแต่เริ่มรับงาน'],
+    ];
+@endphp
 
 @section('content')
-<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-    {{-- Header --}}
-    <div class="mb-6 p-6 rounded-2xl backdrop-blur-xl bg-white/80 dark:bg-gray-800/80 border border-white/20 dark:border-gray-700/50 shadow-xl">
-        <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
-            <div>
-                <h1 class="text-3xl font-bold bg-gradient-to-r from-green-600 to-emerald-600 dark:from-green-400 dark:to-emerald-400 bg-clip-text text-transparent">
-                    <i class="fas fa-wallet mr-3"></i>{{ $pageTitle ?? 'รายได้ของฉัน' }}
-                </h1>
-                <p class="text-gray-600 dark:text-gray-400 mt-1">ติดตามรายได้และสถิติการทำงานของคุณ</p>
+<div class="nvm-stack">
+    <section class="nvm-ph" aria-labelledby="pv-inc-h">
+        <div class="nvm-ph__in">
+            <div class="nvm-ph__txt">
+                <div class="nvm-eyebrow nvm-latin">Income</div>
+                <h1 id="pv-inc-h">รายได้ของคุณ</h1>
+                <div class="nvm-bal" data-tour="provider.earnings.total"><small>ค่างาน{{ $periods[$period] }}</small><b class="nvm-foil nvm-num">฿{{ $ui::money($summary['total']) }}</b></div>
+                <div class="nvm-pills"><span class="nvm-pill nvm-pill--ok"><svg class="nvm-ico"><use href="#nvm-i-check"/></svg>จบแล้ว {{ number_format($summary['jobs']) }} งาน</span></div>
             </div>
-            @if(isset($completedBookings) && $completedBookings->count() > 0)
-                <a href="{{ route('provider.earnings.export', ['start_date' => $startDate, 'end_date' => $endDate]) }}" class="px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition">
-                    <i class="fas fa-download mr-2"></i>ดาวน์โหลดรายงาน
-                </a>
-            @endif
+            <img class="nvm-ph__art" src="{{ asset('images/nova/deco/coins.webp') }}" alt="" width="200" height="200">
         </div>
-    </div>
+    </section>
 
-    {{-- Date Filter --}}
-    <div class="mb-6 p-4 rounded-2xl backdrop-blur-xl bg-white/80 dark:bg-gray-800/80 border border-white/20 dark:border-gray-700/50 shadow-xl">
-        <form action="{{ route('provider.earnings.index') }}" method="GET" class="flex flex-wrap gap-4 items-end">
-            <div>
-                <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">วันที่เริ่มต้น</label>
-                <input type="date" name="start_date" value="{{ $startDate }}" class="px-4 py-2 rounded-lg border border-gray-300 dark:border-gray-600 dark:bg-gray-700 text-gray-900 dark:text-white">
-            </div>
-            <div>
-                <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">วันที่สิ้นสุด</label>
-                <input type="date" name="end_date" value="{{ $endDate }}" class="px-4 py-2 rounded-lg border border-gray-300 dark:border-gray-600 dark:bg-gray-700 text-gray-900 dark:text-white">
-            </div>
-            <button type="submit" class="px-6 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition">
-                <i class="fas fa-filter mr-2"></i>กรอง
-            </button>
-        </form>
-    </div>
+    <nav class="nvm-tabs" aria-label="เลือกช่วงเวลา" data-tour="provider.earnings.period">
+        @foreach($periods as $key => $label)
+            <a href="{{ route('provider.earnings.index', ['period' => $key]) }}" class="{{ $period === $key ? 'is-on' : '' }}" @if($period === $key) aria-current="page" @endif>{{ $label }}</a>
+        @endforeach
+    </nav>
 
-    {{-- Total Earnings --}}
-    <div class="mb-6 p-8 rounded-2xl bg-gradient-to-br from-green-500 to-emerald-600 text-white shadow-xl">
-        <div class="text-center">
-            <p class="text-lg opacity-80 mb-2">รายได้รวมในช่วงเวลาที่เลือก</p>
-            <p class="text-5xl font-bold">฿{{ number_format($totalEarnings ?? 0, 2) }}</p>
-            <p class="mt-2 opacity-70">{{ $startDate }} - {{ $endDate }}</p>
+    @if($summary['unpriced'] > 0)
+        <section class="nvm-card nvm-alert nvm-alert--info" role="status">
+            <span class="nvm-alert__ic"><svg class="nvm-ico"><use href="#nvm-i-info"/></svg></span>
+            <div class="nvm-alert__txt"><b>มี {{ number_format($summary['unpriced']) }} งานที่ไม่ได้ใส่ราคา</b><p>ยอดรวมจึงน้อยกว่าที่คุณได้จริง ครั้งหน้าใส่ราคาที่ตกลงกันในหน้างานก่อนจบงาน</p></div>
+        </section>
+    @endif
+
+    <section class="nvm-kpis nvm-kpis--3" aria-label="สรุปรายได้" data-tour="provider.earnings.kpis">
+        @foreach($kpis as [$label, $en, $value, $img, $foot])
+            <div class="nvm-card nvm-kpi">
+                <img class="nvm-kpi__img" src="{{ asset('images/nova/'.$img.'.webp') }}" alt="" width="78" height="78" loading="lazy">
+                <div class="nvm-kpi__lbl">{{ $label }}</div><div class="nvm-kpi__en nvm-latin">{{ $en }}</div>
+                <div class="nvm-kpi__val nvm-num">{{ $value }}</div><div class="nvm-kpi__foot"><small>{{ $foot }}</small></div>
+            </div>
+        @endforeach
+    </section>
+
+    <section class="nvm-card nvm-alert nvm-alert--ok" aria-label="กระเป๋าเงิน" data-tour="provider.earnings.wallet">
+        <img class="nvm-alert__img" src="{{ asset('images/nova/icons/wallet.webp') }}" alt="" width="58" height="58" loading="lazy">
+        <div class="nvm-alert__txt"><b>ยอดในกระเป๋าเงิน</b><p>รวมเงินทุกอย่างในบัญชีสมาชิกของคุณ ไม่ใช่เฉพาะค่างานช่าง</p></div>
+        <div class="nvm-alert__side"><b class="nvm-num">฿{{ $ui::money($walletBalance) }}</b></div>
+        <div class="nvm-rd-acts"><a href="{{ route('user.wallet.index') }}" class="nvm-btn nvm-btn--gold nvm-btn--sm"><svg class="nvm-ico"><use href="#nvm-i-wallet"/></svg>ไปที่กระเป๋า</a></div>
+    </section>
+
+    @if($bars !== [])
+        <section class="nvm-card nvm-box" aria-labelledby="pv-day-h">
+            <div class="nvm-sec-h"><div><small class="nvm-latin">Daily</small><h2 id="pv-day-h">ค่างานรายวัน</h2></div></div>
+            <div class="nvm-rd-scroll" style="--n: {{ count($bars) }}">
+                <div class="nvm-bars" role="img" aria-label="กราฟค่างานรายวัน{{ $periods[$period] }}">
+                    @foreach($bars as $i => $bar)
+                        <div class="nvm-bar {{ $bar['is_today'] ? 'is-now' : '' }}" style="--h: {{ $bar['pct'] }}%; --d: {{ $i * 30 }}ms" title="{{ $bar['sub'] }}: ฿{{ $ui::money($bar['earnings']) }} ({{ $bar['jobs'] }} งาน)"><em class="nvm-num">฿{{ $ui::money($bar['earnings']) }}</em><i></i><span>{{ $bar['label'] }}</span></div>
+                    @endforeach
+                </div>
+            </div>
+        </section>
+    @endif
+
+    <section class="nvm-card nvm-box" aria-labelledby="pv-paid-h" data-tour="provider.earnings.jobs">
+        <div class="nvm-sec-h">
+            <div><small class="nvm-latin">Completed jobs</small><h2 id="pv-paid-h">งานที่จบแล้ว</h2></div>
+            @if($completedBookings->total() > 0)<a href="{{ route('provider.earnings.export', ['period' => $period]) }}" data-tour="provider.earnings.export">ดาวน์โหลด CSV<svg class="nvm-ico"><use href="#nvm-i-load"/></svg></a>@endif
         </div>
-    </div>
-
-    {{-- Monthly Stats --}}
-    @if(isset($monthlyStats) && count($monthlyStats) > 0)
-        <div class="mb-6 p-6 rounded-2xl backdrop-blur-xl bg-white/80 dark:bg-gray-800/80 border border-white/20 dark:border-gray-700/50 shadow-xl">
-            <h2 class="text-xl font-bold mb-4 text-gray-900 dark:text-white">
-                <i class="fas fa-chart-bar mr-2 text-blue-500"></i>สถิติรายเดือน (ปีนี้)
-            </h2>
-            <div class="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-4">
-                @php
-                    $thaiMonths = ['', 'ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
-                @endphp
-                @foreach($monthlyStats as $month)
-                    <div class="p-4 rounded-xl bg-gray-50 dark:bg-gray-700/50 text-center">
-                        <p class="text-sm text-gray-600 dark:text-gray-400">{{ $thaiMonths[$month->month] ?? $month->month }}</p>
-                        <p class="text-lg font-bold text-green-600 dark:text-green-400">฿{{ number_format($month->total ?? 0) }}</p>
-                        <p class="text-xs text-gray-500">{{ $month->jobs ?? 0 }} งาน</p>
-                    </div>
+        @if($completedBookings->isEmpty())
+            <div class="nvm-empty"><img src="{{ asset('images/nova/wallet/empty.webp') }}" alt="" width="86" height="86" loading="lazy"><b>ยังไม่มีงานที่จบในช่วงนี้</b>จบงานแล้วค่างานจะแสดงที่นี่</div>
+        @else
+            <div class="nvm-txs nvm-tks">
+                @foreach($completedBookings as $booking)
+                    @include('provider.partials.job-row', ['booking' => $booking])
                 @endforeach
             </div>
-        </div>
-    @endif
-
-    {{-- Daily Earnings --}}
-    @if(isset($dailyEarnings) && count($dailyEarnings) > 0)
-        <div class="mb-6 p-6 rounded-2xl backdrop-blur-xl bg-white/80 dark:bg-gray-800/80 border border-white/20 dark:border-gray-700/50 shadow-xl">
-            <h2 class="text-xl font-bold mb-4 text-gray-900 dark:text-white">
-                <i class="fas fa-calendar-day mr-2 text-green-500"></i>รายได้รายวัน
-            </h2>
-            <div class="overflow-x-auto">
-                <table class="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
-                    <thead>
-                        <tr>
-                            <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">วันที่</th>
-                            <th class="px-4 py-3 text-center text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">จำนวนงาน</th>
-                            <th class="px-4 py-3 text-right text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">รายได้</th>
-                        </tr>
-                    </thead>
-                    <tbody class="divide-y divide-gray-200 dark:divide-gray-700">
-                        @foreach($dailyEarnings as $day)
-                            <tr class="hover:bg-gray-50 dark:hover:bg-gray-700/50">
-                                <td class="px-4 py-3 text-sm text-gray-900 dark:text-white">{{ \Carbon\Carbon::parse($day->date)->format('d/m/Y') }}</td>
-                                <td class="px-4 py-3 text-sm text-center text-gray-600 dark:text-gray-400">{{ $day->jobs }} งาน</td>
-                                <td class="px-4 py-3 text-sm text-right font-semibold text-green-600 dark:text-green-400">฿{{ number_format($day->total ?? 0, 2) }}</td>
-                            </tr>
-                        @endforeach
-                    </tbody>
-                </table>
-            </div>
-        </div>
-    @endif
-
-    {{-- Completed Bookings --}}
-    <div class="p-6 rounded-2xl backdrop-blur-xl bg-white/80 dark:bg-gray-800/80 border border-white/20 dark:border-gray-700/50 shadow-xl">
-        <h2 class="text-xl font-bold mb-4 text-gray-900 dark:text-white">
-            <i class="fas fa-list-check mr-2 text-blue-500"></i>รายการงานที่เสร็จสิ้น
-        </h2>
-        @if(isset($completedBookings) && $completedBookings->count() > 0)
-            <div class="overflow-x-auto">
-                <table class="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
-                    <thead>
-                        <tr>
-                            <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">เลขที่จอง</th>
-                            <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">บริการ</th>
-                            <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">วันที่เสร็จ</th>
-                            <th class="px-4 py-3 text-right text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">รายได้</th>
-                        </tr>
-                    </thead>
-                    <tbody class="divide-y divide-gray-200 dark:divide-gray-700">
-                        @foreach($completedBookings as $booking)
-                            <tr class="hover:bg-gray-50 dark:hover:bg-gray-700/50">
-                                <td class="px-4 py-3">
-                                    <span class="font-mono text-sm text-gray-900 dark:text-white">{{ $booking->booking_number }}</span>
-                                </td>
-                                <td class="px-4 py-3 text-sm text-gray-600 dark:text-gray-400">{{ $booking->display_name }}</td>
-                                <td class="px-4 py-3 text-sm text-gray-600 dark:text-gray-400">{{ $booking->completed_at ? $booking->completed_at->format('d/m/Y H:i') : '-' }}</td>
-                                <td class="px-4 py-3 text-sm text-right font-semibold text-green-600 dark:text-green-400">฿{{ number_format($booking->provider_earnings ?? 0, 2) }}</td>
-                            </tr>
-                        @endforeach
-                    </tbody>
-                </table>
-            </div>
-            <div class="mt-4">
-                {{ $completedBookings->withQueryString()->links() }}
-            </div>
-        @else
-            <div class="text-center py-12 text-gray-500 dark:text-gray-400">
-                <i class="fas fa-inbox text-4xl mb-3"></i>
-                <p>ไม่มีงานที่เสร็จสิ้นในช่วงเวลานี้</p>
-            </div>
+            @if($completedBookings->hasPages())<div class="nvm-pager nvm-gap-t">{{ $completedBookings->links() }}</div>@endif
         @endif
-    </div>
+    </section>
 </div>
 @endsection

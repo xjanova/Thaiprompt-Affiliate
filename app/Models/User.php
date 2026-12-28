@@ -1314,7 +1314,8 @@ class User extends Authenticatable
      */
     public function isApprovedProvider(): bool
     {
-        return $this->serviceProvider && $this->serviceProvider->status === 'approved';
+        // ⚠️ คอลัมน์ status คือว่าง/ติดงาน/ปิดรับงาน — ผลการตรวจใบสมัครอยู่ที่ verification_status
+        return $this->serviceProvider?->verification_status === 'approved';
     }
 
     /**

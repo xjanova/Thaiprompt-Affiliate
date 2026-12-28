@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Provider\DashboardController;
 use App\Http\Controllers\Provider\RegistrationController;
 use App\Http\Controllers\Provider\ServiceBookingController;
 use Illuminate\Support\Facades\Route;
@@ -31,27 +32,21 @@ Route::middleware(['auth', 'verified'])->prefix('provider')->name('provider.')->
     // ลงทะเบียนเป็นผู้ให้บริการ (บังคับเชื่อมต่อ LINE ก่อน)
     Route::middleware(['provider.line.required'])->group(function () {
         Route::get('/register', [RegistrationController::class, 'showForm'])->name('register');
-        Route::post('/register', [RegistrationController::class, 'store'])->name('register.store');
+        Route::post('/register', [RegistrationController::class, 'store'])->middleware('throttle:6,1,web-provider-register')->name('register.store');
     });
     Route::get('/register/status', [RegistrationController::class, 'status'])->name('register.status');
 
-    // Dashboard
-    Route::get('/dashboard', [RegistrationController::class, 'dashboard'])->name('dashboard');
+    // แดชบอร์ด + ส่วนที่อัปเดตเองทุก 30 วินาที
+    Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
+    Route::get('/live', [DashboardController::class, 'live'])->middleware('throttle:30,1,web-provider-live')->name('live');
 
     // Profile Management
     Route::get('/profile/edit', [RegistrationController::class, 'editProfile'])->name('profile.edit');
     Route::put('/profile', [RegistrationController::class, 'updateProfile'])->name('profile.update');
     Route::put('/bank-info', [RegistrationController::class, 'updateBankInfo'])->name('bank-info.update');
 
-    // Redirect root /provider to /provider/bookings or register
-    Route::get('/', function () {
-        $provider = \App\Models\ServiceProvider::where('user_id', auth()->id())->first();
-        if ($provider && $provider->verification_status === 'approved') {
-            return redirect()->route('provider.bookings.index');
-        }
-
-        return redirect()->route('provider.register');
-    });
+    // /provider → แดชบอร์ด (หน้านั้นพาคนที่ยังไม่สมัคร/รอตรวจไปหน้าที่ถูกเอง)
+    Route::get('/', fn () => redirect()->route('provider.dashboard'));
 
     // Provider Dashboard & Bookings
     Route::prefix('bookings')->name('bookings.')->group(function () {
@@ -92,7 +87,7 @@ Route::middleware(['auth', 'verified'])->prefix('provider')->name('provider.')->
     });
 
     // Provider Status Management
-    Route::post('/toggle-availability', [ServiceBookingController::class, 'toggleAvailability'])->name('toggle-availability');
+    Route::post('/toggle-availability', [ServiceBookingController::class, 'toggleAvailability'])->middleware('throttle:20,1,web-provider-availability')->name('toggle-availability');
 
     // Provider Earnings
     Route::prefix('earnings')->name('earnings.')->group(function () {

@@ -181,6 +181,7 @@ class ServiceProviderController extends Controller
         $serviceProvider->update([
             'verification_status' => 'approved',
             'verified_at' => now(),
+            'rejection_reason' => null,
             'is_active' => true,
         ]);
 

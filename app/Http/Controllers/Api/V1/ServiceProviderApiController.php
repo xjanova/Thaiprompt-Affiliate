@@ -11,6 +11,7 @@ use App\Models\ServiceCategory;
 use App\Models\ServiceProvider;
 use App\Services\ServiceBookingService;
 use App\Services\ServiceTrades\BookingIntakePresenter;
+use App\Services\ServiceTrades\ProviderAvailability;
 use App\Services\ServiceTrades\TradeCatalog;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -322,48 +323,21 @@ class ServiceProviderApiController extends Controller
             'longitude' => 'nullable|numeric|between:-180,180',
         ]);
 
-        if ($provider->verification_status !== 'approved' || ! $provider->is_active) {
-            return response()->json([
-                'success' => false,
-                'code' => 'NOT_APPROVED',
-                'message' => $provider->verification_status === 'rejected'
-                    ? 'ใบสมัครไม่ผ่านการอนุมัติ ติดต่อทีมงานเพื่อสมัครใหม่'
-                    : 'บัญชีช่างของคุณยังรอการอนุมัติ',
-            ], 403);
-        }
+        $result = app(ProviderAvailability::class)->set(
+            $provider,
+            (bool) $validated['online'],
+            isset($validated['latitude']) ? (float) $validated['latitude'] : null,
+            isset($validated['longitude']) ? (float) $validated['longitude'] : null,
+        );
 
-        if (isset($validated['latitude'], $validated['longitude'])) {
-            $provider->update([
-                'current_latitude' => $validated['latitude'],
-                'current_longitude' => $validated['longitude'],
-                'last_location_update' => now(),
-            ]);
-        }
-
-        $hasActive = $provider->bookings()
-            ->whereIn('status', array_merge(ServiceBooking::AWAITING_PROVIDER_STATUSES, ServiceBooking::COMPLETABLE_STATUSES))
-            ->exists();
-
-        if ($validated['online']) {
-            // มีงานค้างอยู่ = ยังไม่ว่าง (ระบบจะคืนสถานะว่างเองเมื่อจบงาน)
-            $hasActive ? $provider->setBusy() : $provider->setAvailable();
-            $message = $hasActive ? 'เปิดรับงานแล้ว (มีงานที่ทำอยู่ จะได้งานใหม่หลังจบงานนี้)' : 'เปิดรับงานแล้ว';
-        } else {
-            if ($hasActive) {
-                return response()->json([
-                    'success' => false,
-                    'code' => 'HAS_ACTIVE_JOB',
-                    'message' => 'มีงานที่ยังไม่เสร็จ ปิดรับงานได้หลังจบงานนี้',
-                ], 422);
-            }
-            $provider->setOffline();
-            $message = 'ปิดรับงานแล้ว';
+        if (! $result['ok']) {
+            return response()->json(['success' => false, 'code' => $result['code'], 'message' => $result['message']], $result['http']);
         }
 
         return response()->json([
             'success' => true,
-            'message' => $message,
-            'data' => ['status' => $provider->fresh()->status],
+            'message' => $result['message'],
+            'data' => ['status' => $result['status']],
         ]);
     }
 

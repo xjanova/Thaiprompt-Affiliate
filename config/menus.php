@@ -1480,6 +1480,16 @@ return [
             'permissions' => [],
         ],
 
+        // 🧰 ทางเข้าแผงผู้รับงานช่างและบริการ /provider (เมนูของแผงอยู่ที่กลุ่ม 'provider' ด้านล่าง) — ยังไม่สมัครไปหน้าสมัคร / รอตรวจไปหน้าสถานะเอง
+        [
+            'id' => 'provider',
+            'label' => 'รับงานช่างและบริการ',
+            'icon' => '🧰',
+            'route' => 'provider.dashboard',
+            'order' => 7.52,
+            'permissions' => [],
+        ],
+
         // 🚩 (2026-12-19) รายชื่อที่บล็อก + รายงานที่ส่ง/ที่โดน (ผู้ซื้อ · ร้าน · ไรเดอร์)
         [
             'id' => 'moderation',
@@ -1637,14 +1647,11 @@ return [
 
     /*
     |--------------------------------------------------------------------------
-    | Provider Menu Items
+    | แผงผู้รับงานช่างและบริการ (/provider) — แยกจากเมนูสมาชิก
     |--------------------------------------------------------------------------
-    |
-    | เมนูสำหรับ Provider Dashboard (ผู้ให้บริการ)
-    | แสดงเมื่อ user มี role = 'provider' หรือเป็นผู้ให้บริการ
-    |
+    | เมนูเปลี่ยนตามขั้นของใบสมัคร (condition provider* ใน MenuService) · strict_condition = แอดมินก็เห็นตามขั้นจริงของตัวเอง
+    | แถบล่างมือถือของแผงนี้อยู่ที่ App\Support\ProviderPanel::tabs()
     */
-
     'provider' => [
         // 🎓 (2026-12-28) ห้องเรียนเศรษฐี — อยู่บนสุดเสมอ เหนือเมนูปักหมุด (featured = วาดด้วย x-classroom.menu-link)
         [
@@ -1661,45 +1668,104 @@ return [
         [
             'id' => 'dashboard',
             'label' => 'แดชบอร์ด',
-            'icon' => '📊',
+            'icon' => 'fas fa-gauge-high',
             'route' => 'provider.dashboard',
-            'order' => 0,
-            'permissions' => [],
-        ],
-
-        [
-            'id' => 'bookings',
-            'label' => 'รายการจอง',
-            'icon' => '📅',
-            'route' => null,
             'order' => 1,
             'permissions' => [],
-            'submenu' => [
-                ['label' => '📋 งานทั้งหมด', 'route' => 'provider.bookings.index', 'description' => 'รายการงานทั้งหมด'],
-                ['label' => '⏳ งานรอรับ', 'route' => 'provider.bookings.pending', 'description' => 'งานที่รอการตอบรับ'],
-            ],
+            'condition' => 'providerWorking',
+            'strict_condition' => true,
         ],
-
         [
-            'id' => 'profile',
-            'label' => 'โปรไฟล์',
-            'icon' => '👤',
-            'route' => null,
+            'id' => 'new-jobs',
+            'label' => 'งานใหม่',
+            'icon' => 'fas fa-bell-concierge',
+            'route' => 'provider.bookings.pending',
             'order' => 2,
             'permissions' => [],
-            'submenu' => [
-                ['label' => '✏️ แก้ไขโปรไฟล์', 'route' => 'provider.profile.edit', 'description' => 'อัพเดทข้อมูล'],
-                ['label' => '🏦 ข้อมูลธนาคาร', 'route' => 'provider.bank-info.update', 'description' => 'บัญชีรับเงิน'],
-            ],
+            'condition' => 'providerWorking',
+            'strict_condition' => true,
         ],
-
         [
-            'id' => 'register',
-            'label' => 'สมัครเป็นผู้ให้บริการ',
-            'icon' => '📝',
-            'route' => 'provider.register',
+            'id' => 'jobs',
+            'label' => 'งานของฉัน',
+            'icon' => 'fas fa-screwdriver-wrench',
+            'route' => 'provider.bookings.index',
             'order' => 3,
             'permissions' => [],
+            'condition' => 'providerWorking',
+            'strict_condition' => true,
+        ],
+        [
+            'id' => 'earnings',
+            'label' => 'รายได้',
+            'icon' => 'fas fa-sack-dollar',
+            'route' => 'provider.earnings.index',
+            'order' => 4,
+            'permissions' => [],
+            'condition' => 'providerWorking',
+            'strict_condition' => true,
+        ],
+        [
+            'id' => 'reviews',
+            'label' => 'คะแนนและรีวิว',
+            'icon' => 'fas fa-star',
+            'route' => 'provider.stats.index',
+            'order' => 5,
+            'permissions' => [],
+            'condition' => 'providerWorking',
+            'strict_condition' => true,
+        ],
+        [
+            'id' => 'status',
+            'label' => 'สถานะใบสมัคร',
+            'icon' => 'fas fa-hourglass-half',
+            'route' => 'provider.register.status',
+            'order' => 1,
+            'permissions' => [],
+            'condition' => 'providerApplying',
+            'strict_condition' => true,
+        ],
+        [
+            'id' => 'apply',
+            'label' => 'สมัครรับงานช่างและบริการ',
+            'icon' => 'fas fa-user-plus',
+            'route' => 'provider.register',
+            'order' => 2,
+            'permissions' => [],
+            'condition' => 'providerNone',
+            'strict_condition' => true,
+        ],
+        [
+            'id' => 'profile',
+            'label' => 'โปรไฟล์และบัญชีรับเงิน',
+            'icon' => 'fas fa-id-badge',
+            'route' => 'provider.profile.edit',
+            'order' => 6,
+            'permissions' => [],
+            'condition' => 'providerAny',
+            'strict_condition' => true,
+        ],
+        [
+            'id' => 'settings',
+            'label' => 'ตั้งค่ารับงาน',
+            'icon' => 'fas fa-sliders',
+            'route' => 'provider.settings.index',
+            'order' => 7,
+            'permissions' => [],
+            'condition' => 'providerAny',
+            'strict_condition' => true,
+        ],
+        [
+            'id' => 'help',
+            'label' => 'ช่วยเหลือ',
+            'icon' => 'fas fa-life-ring',
+            'route' => null,
+            'order' => 9,
+            'permissions' => [],
+            'submenu' => [
+                ['label' => 'แจ้งปัญหาถึงทีมงาน', 'route' => 'user.tickets.create'],
+                ['label' => 'บล็อกและรายงาน', 'route' => 'user.moderation.index'],
+            ],
         ],
     ],
 

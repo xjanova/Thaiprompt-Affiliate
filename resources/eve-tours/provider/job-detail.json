@@ -1,0 +1,83 @@
+{
+  "id": "provider.job-detail",
+  "group": "provider",
+  "title": "รายละเอียดงาน",
+  "summary": "รับงาน ตกลงราคา อัปเดตขั้นงาน และจบงาน",
+  "pages": {
+    "web": [
+      "provider.bookings.show"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "รายละเอียดงาน",
+      "body": "หน้านี้รวมทุกอย่างของงานเดียว ตั้งแต่สิ่งที่ลูกค้าแจ้งจนถึงปุ่มจบงาน",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "actions",
+      "title": "ปุ่มของงานนี้",
+      "body": "ปุ่มเปลี่ยนตามขั้นของงาน เริ่มจากรับงาน เดินทาง ทำงาน แล้วจบงาน ถ้าไปไม่ได้หลังรับงาน กด ไปไม่ได้ คืนงาน เพื่อให้ระบบหาคนใหม่ก่อนเริ่มทำงาน",
+      "target": {
+        "web": "provider.job.actions"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "intake",
+      "title": "สิ่งที่ลูกค้าแจ้ง",
+      "body": "คำตอบ รูป และหมายเหตุจากลูกค้า ก่อนรับงานบางส่วนถูกซ่อนไว้",
+      "target": {
+        "web": "provider.job.intake"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "deal",
+      "title": "ตกลงราคาและเวลา",
+      "body": "คุยกับลูกค้าก่อน แล้วใส่ค่างานหรือเวลานัด กด ส่งให้ลูกค้ายืนยัน ราคาที่ลูกค้ายืนยันแล้วจะนับในหน้ารายได้",
+      "target": {
+        "web": "provider.job.deal"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "customer",
+      "title": "ลูกค้าและสถานที่",
+      "body": "หลังรับงานจะเห็นชื่อและที่อยู่เต็ม กด เปิด Google Maps เพื่อนำทางเมื่อลูกค้าปักหมุดไว้",
+      "target": {
+        "web": "provider.job.customer"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "money",
+      "title": "ค่างาน",
+      "body": "บอกว่างานนี้เก็บเงินจากลูกค้าโดยตรง หรือเข้ากระเป๋าหลังจบงาน",
+      "target": {
+        "web": "provider.job.money"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    }
+  ]
+}

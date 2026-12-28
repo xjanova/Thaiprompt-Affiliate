@@ -36,6 +36,8 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  * @property string $status available|busy|offline
  * @property bool $is_verified
  * @property string $verification_status pending|approved|rejected
+ * @property string|null $rejection_reason เหตุผลที่ไม่อนุมัติ (ผู้สมัครเห็นข้อความนี้)
+ * @property \Carbon\Carbon|null $verified_at วันที่อนุมัติ
  * @property bool $is_active
  * @property string|null $line_user_id LINE User ID
  * @property string|null $line_notify_token
@@ -87,6 +89,8 @@ class ServiceProvider extends Model
         'status',
         'is_verified',
         'verification_status',
+        'rejection_reason',
+        'verified_at',
         'is_active',
         'line_user_id',
         'line_notify_token',
@@ -155,6 +159,7 @@ class ServiceProvider extends Model
         'average_response_minutes' => 'integer',
         'auto_accept_max_daily_bookings' => 'integer',
         'is_verified' => 'boolean',
+        'verified_at' => 'datetime',
         'is_active' => 'boolean',
         'auto_accept_bookings' => 'boolean',
         'notification_email' => 'boolean',
