@@ -83,6 +83,7 @@
 .evt-ring.evt-flash{animation:evt-flash .5s ease-in-out 2}
 @keyframes evt-flash{50%{box-shadow:0 0 0 3px #fff,0 0 0 9px rgba(255,90,90,.9),0 0 34px 10px rgba(255,90,90,.6)}}
 html.evt-locked .evt-cancel,html.evt-locked .evt-exit{display:none}
+html.evt-locked .tp-pwa,html.evt-locked .nvm-tabbar{visibility:hidden!important}
 .evt-arrow{position:fixed;width:58px;height:58px;pointer-events:none;color:#ffc400;filter:drop-shadow(0 4px 10px rgba(0,0,0,.55));transform:rotate(var(--r,0deg))}
 .evt-arrow svg{display:block;width:100%;height:100%;fill:currentColor;stroke:#fff;stroke-width:1.4;stroke-linejoin:round;animation:evt-arrow .85s ease-in-out infinite}
 @keyframes evt-arrow{0%,100%{transform:translateX(9px)}50%{transform:translateX(-5px)}}

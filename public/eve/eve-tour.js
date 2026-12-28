@@ -632,8 +632,9 @@
             var m = /[?&]eve_tour=([\w.\-]+)/.exec(window.location.search);
             if (m && this.find(m[1])) { this.start(m[1], 0); return; }
             // หน้าที่ตั้งให้สอนเอง (หน้าสมัครจากลิงก์แนะนำ) — ข้ามถ้าเคยยกเลิก/เรียนจบในรอบนี้
-            var auto = data().autostart, seen = null;
-            try { seen = auto && sessionStorage.getItem(AUTO_KEY + auto); } catch (e) {}
+            var auto = data().autostart, first = data().first, seen = null;
+            // เข้าห้องเรียนครั้งแรก: เซิร์ฟเวอร์เป็นคนบอกว่ายังไม่เคยเข้า → รีเฟรช/เปิดหน้าใหม่แล้วต้องพาไปอีก
+            try { seen = auto && !(first && first.id === auto) && sessionStorage.getItem(AUTO_KEY + auto); } catch (e) {}
             if (auto && !seen && this.find(auto)) {
                 var self = this;
                 setTimeout(function () { if (!self.tour) self.start(auto, 0); }, 700);
