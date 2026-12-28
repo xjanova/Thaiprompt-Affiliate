@@ -41,8 +41,8 @@
         // ===== ต้นทุนเที่ยววิ่งจาก GPS (2026-12-28) =====
         'trip_cost' => ['title' => 'ต้นทุนเที่ยววิ่งจาก GPS (ยังไม่จ่ายจริง)', 'icon' => 'fa-gas-pump', 'hint' => 'ระบบคิดระยะ GPS จริง เชื้อเพลิงตามเครื่องยนต์ และเวลารถติด แล้วแสดงให้ไรเดอร์กับแอดมินดู ไม่เปลี่ยนรายได้ · วิ่งออกนอกเส้นทางที่คำนวณ = ไม่คิดส่วนเพิ่ม',
             'fields' => ['trip_cost_enabled', 'trip_traffic_free_minutes', 'trip_traffic_rate', 'trip_route_tolerance_m', 'trip_off_route_max_m']],
-        'fuel_price' => ['title' => 'ราคาเชื้อเพลิงที่ใช้คำนวณ', 'icon' => 'fa-oil-can', 'hint' => 'ค่าเริ่มต้นเป็นราคาโดยประมาณ ปรับให้ตรงหน้าปั๊มเมื่อราคาเปลี่ยน',
-            'fields' => ['fuel_price_gasohol_95', 'fuel_price_gasohol_91', 'fuel_price_gasoline_95', 'fuel_price_e20', 'fuel_price_e85', 'fuel_price_diesel', 'fuel_price_diesel_b20', 'fuel_price_lpg', 'fuel_price_ngv', 'fuel_price_electricity']],
+        'fuel_price' => ['title' => 'ราคาเชื้อเพลิงที่ใช้คำนวณ', 'icon' => 'fa-oil-can', 'hint' => 'ราคาน้ำมันดึงจาก ปตท. (OR) และบางจากทุกวัน (ราคา กทม.) · แก๊ส LPG, NGV และไฟฟ้า กรอกเอง',
+            'fields' => ['fuel_price_auto', 'fuel_price_gasohol_95', 'fuel_price_gasohol_91', 'fuel_price_gasoline_95', 'fuel_price_e20', 'fuel_price_e85', 'fuel_price_diesel', 'fuel_price_diesel_b20', 'fuel_price_lpg', 'fuel_price_ngv', 'fuel_price_electricity']],
         // ===== ฝากซื้อจากสาขาแบรนด์ (2026-12-22) =====
         'errand' => ['title' => 'ฝากซื้อจากสาขาแบรนด์', 'icon' => 'fa-bag-shopping', 'hint' => 'ผู้ซื้อจ่ายเต็มก่อน ไรเดอร์ออกเงินซื้อแล้วได้คืนเมื่อส่งถึง — เปิดหลังไรเดอร์อัปเดตแอปรุ่นที่แจ้งราคาได้แล้วเท่านั้น · ค่าเสียเวลาจ่ายเฉพาะเมื่อ GPS ยืนยันว่าไรเดอร์เดินทางจริง',
             'fields' => ['errand_enabled', 'errand_min_fee', 'errand_detour_free_km', 'errand_detour_per_km', 'errand_max_budget', 'errand_max_km', 'errand_far_min_tip', 'errand_approve_minutes', 'errand_cancel_percent']],
@@ -84,6 +84,7 @@
         'weight_fee_per_kg' => 'เช่น ฿5 → ของ 3.2 กก. เกิน 1 กก. = 3 กิโล = ฿15 · 0 = ไม่คิด (ยังแสดงน้ำหนักให้ไรเดอร์)',
         'weight_max_kg' => 'เกินนี้เตือนร้านว่าควรแยกส่ง และไรเดอร์เห็นป้าย "หนักมาก" ก่อนกดรับ (ไม่บล็อกการเรียก)',
     ];
+    $autoFuelFields = array_map(fn ($fuel) => 'fuel_price_'.$fuel, \App\Services\Rider\FuelPriceService::AUTO_FUELS);
     $initial = [];
     foreach ($spec as $field => $item) {
         $value = old("settings.{$field}", $settings[$field] ?? null);
@@ -143,6 +144,7 @@
                                            @isset($item['min']) min="{{ $item['min'] }}" @endisset
                                            @isset($item['max']) max="{{ $item['max'] }}" @endisset
                                            inputmode="decimal"
+                                           @if (in_array($field, $autoFuelFields, true)) :readonly="s.fuel_price_auto" :class="s.fuel_price_auto && 'opacity-70'" @endif
                                            @if ($hasError) aria-invalid="true" data-invalid @endif>
                                     @isset($item['min'], $item['max'])
                                         <span class="text-xs text-tr-muted mt-1">ตั้งได้ {{ $item['min'] }} – {{ number_format((float) $item['max']) }}</span>
@@ -157,6 +159,24 @@
                             </div>
                         @endforeach
                     </div>
+
+                    @if ($groupKey === 'fuel_price')
+                        <div class="border border-tr-border bg-tr-sunken min-w-0 p-4 rounded-xl text-sm" style="flex:2 1 300px">
+                            <div class="font-semibold mb-1.5"><i class="fas fa-rotate" aria-hidden="true"></i> การอัปเดตราคา</div>
+                            @if ($fuelStatus['synced_at'])
+                                <p>อัปเดตล่าสุด <b class="tr-num">{{ $fuelStatus['synced_at']->timezone(config('app.timezone'))->format('d/m/Y H:i') }}</b> น. จาก {{ implode(' และ ', $fuelStatus['sources']) }}</p>
+                            @else
+                                <p>ยังไม่เคยดึงราคา ระบบจะดึงให้ในรอบถัดไป</p>
+                            @endif
+                            @if ($fuelStatus['held'] !== [])
+                                <p class="text-tr-danger mt-1.5">คงราคาเดิมไว้เพราะข้อมูลที่ได้ผิดปกติ: {{ implode(', ', $fuelStatus['held']) }}</p>
+                            @endif
+                            @if ($fuelStatus['stale'])
+                                <p class="text-tr-danger mt-1.5" x-show="s.fuel_price_auto">ดึงราคาไม่สำเร็จเกิน 2 วันแล้ว ปิดการดึงอัตโนมัติแล้วกรอกราคาเองได้</p>
+                            @endif
+                            <p class="text-tr-muted text-xs mt-1.5">ดึงเวลา 05:20, 09:20, 13:20 และ 17:20 น. · ถ้าต้องการกรอกราคาน้ำมันเอง ให้ปิดการดึงอัตโนมัติก่อน</p>
+                        </div>
+                    @endif
 
                     @if ($groupKey === 'fees')
                         {{-- ===== ตัวคำนวณค่าส่งสด (ใช้ค่าที่กำลังแก้ ยังไม่บันทึก) ===== --}}

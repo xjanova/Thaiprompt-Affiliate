@@ -149,7 +149,9 @@ class DeliveryFeeCalculator
         'rider.trip_traffic_rate' => 1.0,
         'rider.trip_route_tolerance_m' => 80,
         'rider.trip_off_route_max_m' => 300,
-        // ราคาเชื้อเพลิงโดยประมาณ (บาท/ลิตร · NGV บาท/กก. · ไฟฟ้า บาท/หน่วย) — แอดมินปรับให้ตรงหน้าปั๊ม
+        // ราคาเชื้อเพลิง (บาท/ลิตร · NGV บาท/กก. · ไฟฟ้า บาท/หน่วย) — น้ำมันดึงจาก ปตท./บางจากทุกวัน (FuelPriceService)
+        // ตัวเลขข้างล่างใช้เฉพาะก่อนดึงครั้งแรก · LPG NGV ไฟฟ้า แอดมินกรอกเอง
+        'rider.fuel_price_auto' => true,
         'rider.fuel_price_gasohol_95' => 32.0,
         'rider.fuel_price_gasohol_91' => 31.5,
         'rider.fuel_price_gasoline_95' => 40.0,
