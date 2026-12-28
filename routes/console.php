@@ -1081,6 +1081,14 @@ Schedule::command('rider:trip-cost --limit=50')
     ->name('rider-trip-cost')
     ->runInBackground();
 
+// 🚲 (2026-12-28) จักรยาน/เดินเท้า: อนุมัติใบสมัครที่เพิ่งผ่าน KYC และคำขอเปลี่ยนรถที่รองานค้างจบ
+Schedule::command('rider:auto-approve')
+    ->everyFiveMinutes()
+    ->withoutOverlapping(5)
+    ->onOneServer()
+    ->name('rider-auto-approve')
+    ->runInBackground();
+
 // ⛽ (2026-12-28) ราคาน้ำมันจาก ปตท. (OR) + บางจาก — ราคาใหม่มีผลตี 5 · รอบหลังเก็บตกเมื่อแหล่งข้อมูลล่ม
 Schedule::command('rider:sync-fuel-prices')
     ->cron('20 5,9,13,17 * * *')

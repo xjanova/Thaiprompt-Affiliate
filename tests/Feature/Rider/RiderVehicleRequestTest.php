@@ -187,6 +187,66 @@ class RiderVehicleRequestTest extends TestCase
         $this->assertNotNull($job);
     }
 
+    public function test_change_to_walk_is_approved_at_once_or_after_the_active_job(): void
+    {
+        Http::fake();
+        $rider = $this->makeRider();
+        Sanctum::actingAs($rider->user);
+        $this->putJson('/api/v1/rider/profile', ['phone' => '0812345678', 'vehicle_type' => 'walk'])->assertOk()
+            ->assertJsonPath('data.vehicle_requested', false)
+            ->assertJsonPath('data.rider.vehicle_type', 'walk')
+            ->assertJsonPath('data.rider.vehicle_request', null)
+            ->assertJsonPath('data.rider.documents_missing', []);
+
+        // มีงานค้าง → รอส่งงานเสร็จก่อน แล้วระบบอนุมัติให้เอง
+        $busy = $this->makeRider();
+        $job = $this->job($busy, ['status' => 'delivering', 'delivered_at' => null]);
+        Sanctum::actingAs($busy->user);
+        $this->putJson('/api/v1/rider/profile', ['phone' => '0812345678', 'vehicle_type' => 'bicycle'])->assertOk()
+            ->assertJsonPath('data.vehicle_requested', true);
+        $this->artisan('rider:auto-approve')->assertSuccessful();
+        $this->assertSame('motorcycle', $busy->fresh()->vehicle_type);
+        $job->forceFill(['status' => 'completed', 'delivered_at' => now()])->save();
+        $this->artisan('rider:auto-approve')->assertSuccessful();
+        $this->assertSame('bicycle', $busy->fresh()->vehicle_type);
+
+        // ถูกระงับอยู่ → ไม่อนุมัติเอง
+        $suspended = $this->makeRider(['status' => 'suspended', 'suspended_at' => now()]);
+        Sanctum::actingAs($suspended->user);
+        $this->putJson('/api/v1/rider/profile', ['phone' => '0812345678', 'vehicle_type' => 'walk'])->assertOk();
+        $this->assertSame('motorcycle', $suspended->fresh()->vehicle_type);
+    }
+
+    public function test_pending_walk_application_is_approved_after_kyc_but_not_after_rejection(): void
+    {
+        Http::fake();
+        $pending = ['status' => 'pending', 'approved_at' => null, 'vehicle_type' => 'walk', 'vehicle_plate' => null,
+            'vehicle_registration_image' => null, 'driver_license_image' => null, 'pdpa_consent_at' => now()];
+        $rider = $this->makeRider($pending);
+        $rejectedBefore = $this->makeRider(array_merge($pending, ['rejected_at' => now()]));
+        $motor = $this->makeRider(array_merge($pending, ['vehicle_type' => 'motorcycle']));
+        foreach ([$rejectedBefore, $motor] as $other) {
+            $other->user->forceFill(['kyc_status' => 'approved'])->save();
+        }
+        $rider->user->forceFill(['kyc_status' => 'pending'])->save();
+
+        $this->artisan('rider:auto-approve')->assertSuccessful();
+        $this->assertSame('pending', $rider->fresh()->status, 'ยังไม่ผ่าน KYC');
+
+        $rider->user->forceFill(['kyc_status' => 'approved'])->save();
+        $this->actingAs($rider->user)->get(route('user.rider.status'))->assertOk()->assertSee('ระบบอนุมัติอัตโนมัติ');
+        $this->actingAs($rider->user)->get(route('user.rider.documents'))->assertOk()->assertSee('ไม่ต้องอัปโหลดเอกสาร');
+        $this->artisan('rider:auto-approve')->assertSuccessful();
+        $this->assertSame('approved', $rider->fresh()->status);
+        $this->assertNull($rider->fresh()->approved_by);
+        $this->assertSame('pending', $rejectedBefore->fresh()->status);
+        $this->assertSame('pending', $motor->fresh()->status);
+
+        // แอดมินยังกดอนุมัติเองได้โดยไม่ต้องมีเอกสาร
+        $this->actingAs($this->admin())->postJson(route('admin.riders.approve', $rejectedBefore))->assertOk();
+        $this->assertSame('approved', $rejectedBefore->fresh()->status);
+    }
+
     private function job(Rider $rider, array $overrides = []): RiderJob
     {
         $job = new RiderJob;

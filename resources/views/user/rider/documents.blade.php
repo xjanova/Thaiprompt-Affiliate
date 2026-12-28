@@ -17,7 +17,7 @@
     $requiredDocs = array_values(array_filter($documents, fn ($d) => $d['required']));
     $requiredUploaded = count(array_filter($requiredDocs, fn ($d) => $d['uploaded']));
     $requiredTotal = max(1, count($requiredDocs));
-    $percent = (int) round($requiredUploaded / $requiredTotal * 100);
+    $percent = $requiredDocs === [] ? 100 : (int) round($requiredUploaded / $requiredTotal * 100);
     $isApproved = in_array($rider->status, ['approved', 'suspended'], true);
     $docHints = [
         'id_card' => 'ถ่ายด้านหน้าบัตรให้เห็นชื่อ เลขบัตร และรูปชัดเจน',
@@ -52,9 +52,10 @@
                 <div class="nvm-eyebrow nvm-latin">Rider documents</div>
                 <h1 id="nvm-rd-doc-h">เอกสารไรเดอร์</h1>
                 <p class="nvm-ph__lead">
-                    ต้องมี: {{ collect($requiredDocs)->pluck('label')->implode(' · ') }}
-                    @if(!in_array($rider->vehicle_type, ['motorcycle', 'car'], true))
-                        — ใช้{{ $rider->vehicle_type_text }} ไม่ต้องใช้ใบขับขี่และทะเบียนรถ
+                    @if($requiredDocs === [])
+                        ใช้{{ $rider->vehicle_type_text }} ไม่ต้องอัปโหลดเอกสาร ถ้าอยากให้ลูกค้าเห็นรูปคุณ เพิ่มรูปถ่ายหน้าตรงได้
+                    @else
+                        ต้องมี: {{ collect($requiredDocs)->pluck('label')->implode(' · ') }}
                     @endif
                 </p>
                 <div class="nvm-pills" data-tour="rider.documents.summary">
@@ -104,7 +105,7 @@
     <template x-if="complete && {{ $rider->status === 'pending' ? 'true' : 'false' }}">
         <section class="nvm-card nvm-alert nvm-alert--ok" role="status" data-tour="rider.documents.complete">
             <img class="nvm-alert__img" src="{{ asset('images/nova/mascot/present.webp') }}" alt="" width="58" height="58">
-            <div class="nvm-alert__txt"><b>เอกสารครบแล้ว!</b><p>ทีมงานกำลังตรวจสอบใบสมัครของคุณ จะแจ้งผลผ่านการแจ้งเตือนโดยเร็ว</p></div>
+            <div class="nvm-alert__txt"><b>{{ $requiredDocs === [] ? 'ไม่ต้องอัปโหลดเอกสาร' : 'เอกสารครบแล้ว!' }}</b><p>{{ $requiredDocs === [] ? 'ดูขั้นตอนที่เหลือได้ในหน้าสถานะใบสมัคร' : 'ทีมงานกำลังตรวจสอบใบสมัครของคุณ จะแจ้งผลผ่านการแจ้งเตือนโดยเร็ว' }}</p></div>
             <a :href="cfg.statusUrl" class="nvm-btn nvm-btn--gold nvm-btn--sm"><svg class="nvm-ico"><use href="#nvm-i-clock"/></svg>ดูสถานะใบสมัคร</a>
         </section>
     </template>

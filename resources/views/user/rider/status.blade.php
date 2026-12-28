@@ -15,6 +15,8 @@
     $readyForReview = $docsComplete && ! $needsKyc && ! $needsPdpa;
     $pendingDesc = match (true) {
         ! $docsComplete => 'อัปโหลดเอกสารให้ครบ ทีมงานจึงจะเริ่มตรวจใบสมัครได้',
+        $autoApproves && $needsKyc => 'เหลือยืนยันตัวตน ผ่านแล้วระบบอนุมัติให้อัตโนมัติ ไม่ต้องอัปโหลดเอกสารเพิ่ม',
+        $autoApproves && ! $needsPdpa => 'เงื่อนไขครบแล้ว ระบบจะอนุมัติให้อัตโนมัติภายในไม่กี่นาที',
         $needsPdpa => 'ใบสมัครนี้ยังไม่มีความยินยอม PDPA กดส่งใบสมัครอีกครั้ง ทีมงานจึงจะอนุมัติได้',
         $needsKyc && $kycPending => 'ทีมงานกำลังตรวจการยืนยันตัวตนของคุณ เมื่อผ่านแล้วจึงจะอนุมัติใบสมัครได้',
         $needsKyc => 'เหลือยืนยันตัวตน ทีมงานจึงจะอนุมัติใบสมัครได้',
@@ -39,13 +41,13 @@
     // ขั้นตอนการสมัคร
     $steps = [
         ['label' => 'ส่งใบสมัคร', 'state' => 'done', 'sub' => $ui::date($rider->created_at, false)],
-        ['label' => 'อัปโหลดเอกสาร', 'state' => $docsComplete ? 'done' : 'current', 'sub' => $docsComplete ? 'ครบแล้ว' : 'ยังขาด '.count($missingDocuments).' รายการ'],
+        ['label' => 'อัปโหลดเอกสาร', 'state' => $docsComplete ? 'done' : 'current', 'sub' => $docsComplete ? ($autoApproves ? 'ไม่ต้องใช้' : 'ครบแล้ว') : 'ยังขาด '.count($missingDocuments).' รายการ'],
         ['label' => 'ยืนยันตัวตน', 'state' => match (true) {
             $kycVerified => 'done',
             $needsKyc && $docsComplete => 'current',
             default => 'todo',
         }, 'sub' => $kycVerified ? 'ผ่านแล้ว' : ($kycPending ? 'รอทีมงานตรวจ' : 'ยังไม่ยืนยัน')],
-        ['label' => 'ทีมงานตรวจสอบ', 'state' => match ($rider->status) {
+        ['label' => $autoApproves ? 'ระบบอนุมัติอัตโนมัติ' : 'ทีมงานตรวจสอบ', 'state' => match ($rider->status) {
             'approved' => 'done',
             'rejected', 'suspended', 'inactive' => 'stopped',
             default => $readyForReview ? 'current' : 'todo',
@@ -101,7 +103,7 @@
     @if($mustStudy)
         <x-classroom.start-checklist role="rider" :user="$rider->user"
             :steps="[
-                ['label' => 'ส่งเอกสารให้ครบ', 'sub' => $docsComplete ? 'ครบแล้ว' : 'ยังขาด '.$missingDocumentLabels, 'done' => $docsComplete, 'href' => route('user.rider.documents'), 'cta' => 'อัปโหลด'],
+                ['label' => 'ส่งเอกสารให้ครบ', 'sub' => $docsComplete ? ($autoApproves ? 'ไม่ต้องใช้' : 'ครบแล้ว') : 'ยังขาด '.$missingDocumentLabels, 'done' => $docsComplete, 'href' => route('user.rider.documents'), 'cta' => 'อัปโหลด'],
                 ...($kycVerified || $needsKyc ? [['label' => 'ยืนยันตัวตน (KYC)', 'sub' => $kycVerified ? 'ผ่านแล้ว' : ($kycPending ? 'ทีมงานกำลังตรวจ' : 'ยังไม่ยืนยัน'), 'done' => $kycVerified, 'wait' => $kycPending, 'href' => route('user.kyc.index'), 'cta' => $kycPending ? 'ดูสถานะ' : 'ยืนยันตัวตน']] : []),
                 ...($needsPdpa ? [['label' => 'ยินยอม PDPA', 'sub' => 'เปิดใบสมัคร ติ๊กยินยอม แล้วส่งอีกครั้ง ข้อมูลเดิมยังอยู่', 'done' => false, 'href' => route('user.rider.register'), 'cta' => 'เปิดใบสมัคร']] : []),
             ]"

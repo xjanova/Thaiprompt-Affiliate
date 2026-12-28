@@ -18,6 +18,9 @@ class RiderVehicleLessonsMigrationTest extends TestCase
 
     private const FILE = '2026_12_28_150100_update_rider_vehicle_lessons.php';
 
+    /** 🚲 จักรยาน/เดินเท้าไม่ต้องอัปโหลดเอกสาร — แก้ต่อจาก FILE */
+    private const NO_DOCUMENT_FILE = '2026_12_28_235000_update_rider_no_document_lessons.php';
+
     public function test_published_lessons_and_question_become_the_same_as_the_source_file(): void
     {
         ClassroomCourse::query()->delete();
@@ -30,7 +33,19 @@ class RiderVehicleLessonsMigrationTest extends TestCase
         $question = $start->questions()->where('question', 'เปลี่ยนรถคันใหม่ ต้องทำอะไร (เลือกได้หลายข้อ)')->firstOrFail();
         $fresh = [$settings->content, $earnings->content, $question->choices, $question->correctIndexes(), $question->explanation];
 
-        // ย้อนให้เป็นฉบับก่อนแก้ ด้วยข้อความเดิมจากตัว migration เอง
+        $documentQuestion = $start->questions()->where('question', 'like', 'ไรเดอร์ที่ใช้มอเตอร์ไซค์หรือรถยนต์ ต้องอัปโหลด%')->firstOrFail();
+        $freshDocument = [$documentQuestion->question, $documentQuestion->explanation];
+        $freshLessons = $start->lessons()->orderBy('id')->pluck('content', 'title')->all();
+
+        // ย้อนให้เป็นฉบับก่อนแก้ ด้วยข้อความเดิมจากตัว migration เอง (ตัวหลังสุดก่อน)
+        foreach ((fn () => $this->lessons())->call(require database_path('migrations/'.self::NO_DOCUMENT_FILE)) as [, $title, $old, $new]) {
+            $lesson = $start->lessons()->where('title', $title)->firstOrFail();
+            $this->assertStringContainsString($new, $lesson->content);
+            $lesson->update(['content' => str_replace($new, $old, $lesson->content)]);
+        }
+        $documentQuestion->update(['question' => 'เอกสารใดต้องอัปโหลดตอนสมัครไรเดอร์ (เลือกได้หลายข้อ)', 'explanation' => 'เดิม']);
+        $settings->refresh();
+
         $migration = require database_path('migrations/'.self::FILE);
         $lessons = (fn () => $this->lessons())->call($migration);
         foreach ($lessons as [, $title, $old, $new]) {
@@ -43,11 +58,14 @@ class RiderVehicleLessonsMigrationTest extends TestCase
             'explanation' => 'เดิม',
         ]);
 
-        $this->runDataMigration(self::FILE);
-        $this->runDataMigration(self::FILE);
+        foreach ([self::FILE, self::NO_DOCUMENT_FILE, self::FILE, self::NO_DOCUMENT_FILE] as $file) {
+            $this->runDataMigration($file);
+        }
 
         $question->refresh();
         $this->assertSame($fresh, [$settings->fresh()->content, $earnings->fresh()->content, $question->choices, $question->correctIndexes(), $question->explanation]);
+        $this->assertSame($freshDocument, [$documentQuestion->fresh()->question, $documentQuestion->fresh()->explanation]);
+        $this->assertSame($freshLessons, $start->lessons()->orderBy('id')->pluck('content', 'title')->all());
     }
 
     public function test_lesson_rewritten_by_admin_is_left_alone(): void

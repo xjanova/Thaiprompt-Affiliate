@@ -742,12 +742,12 @@ class Rider extends Model
     /**
      * อนุมัติไรเดอร์ + แจ้งในแอป
      */
-    public function approve(User $admin): void
+    public function approve(?User $admin): void
     {
         $this->forceFill([
             'status' => 'approved',
             'approved_at' => now(),
-            'approved_by' => $admin->id,
+            'approved_by' => $admin?->id, // null = ระบบอนุมัติอัตโนมัติ
             'rejection_reason' => null,
             'rejected_at' => null,
             'rejected_by' => null,

@@ -417,7 +417,7 @@ export const RiderRegisterForm: React.FC<RiderRegisterFormProps> = ({
       {vehicleNeedsPlate(form.vehicle_type) && (
         <>
           <Text style={[typography.caption, styles.vehicleNote, { color: colors.textMuted }]}>
-            เลือกให้ตรงกับเล่มทะเบียนรถ หลังอนุมัติแล้วถ้าจะเปลี่ยนรถ ต้องให้แอดมินอนุมัติทุกครั้ง
+            เลือกให้ตรงกับเล่มทะเบียนรถ หลังอนุมัติแล้วถ้าจะเปลี่ยนรถ ต้องให้แอดมินอนุมัติ ยกเว้นจักรยานหรือเดินเท้า ระบบอนุมัติให้เอง
           </Text>
           <TourTarget id="signup.rider-apply.plate" filled={form.vehicle_plate.trim().length >= 2}>
             <VehiclePlateField {...vehicleFields} />

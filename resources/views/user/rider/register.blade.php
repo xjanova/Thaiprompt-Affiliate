@@ -187,7 +187,7 @@
 
             <div class="nvm-status is-warn nvm-gap-t">
                 <svg class="nvm-ico"><use href="#nvm-i-info"/></svg>
-                <span>เลือกให้ตรงกับเล่มทะเบียนรถตั้งแต่แรก<small>หลังได้รับอนุมัติแล้ว การเปลี่ยนรถต้องให้แอดมินอนุมัติทุกครั้ง</small></span>
+                <span>เลือกให้ตรงกับเล่มทะเบียนรถตั้งแต่แรก<small>หลังได้รับอนุมัติแล้ว การเปลี่ยนรถต้องให้แอดมินอนุมัติ ยกเว้นจักรยานหรือเดินเท้า ระบบอนุมัติให้เอง</small></span>
             </div>
 
             @include('user.rider.partials.vehicle-fields')
@@ -197,7 +197,8 @@
         <section class="nvm-card nvm-box" aria-labelledby="nvm-rd-prep-h" data-tour="signup.rider-apply.docs">
             <div class="nvm-sec-h"><div><small class="nvm-latin">Documents</small><h2 id="nvm-rd-prep-h">เอกสารที่ต้องเตรียม</h2></div></div>
             <p class="nvm-desc">หลังส่งใบสมัคร คุณจะอัปโหลดรูปเอกสารเหล่านี้ (ถ่ายจากมือถือได้เลย) — รายการเปลี่ยนตามยานพาหนะที่เลือก</p>
-            <ul class="nvm-rd-list nvm-gap-t">
+            <p class="nvm-note" x-show="requiredDocs.length === 0" x-cloak><svg class="nvm-ico"><use href="#nvm-i-check"/></svg>จักรยานและเดินเท้าไม่ต้องอัปโหลดเอกสาร ยืนยันตัวตนผ่านแล้วระบบอนุมัติให้อัตโนมัติ</p>
+            <ul class="nvm-rd-list nvm-gap-t" x-show="requiredDocs.length > 0">
                 @foreach($documentTypes as $type => $meta)
                     @php $tj = \Illuminate\Support\Js::from($type); @endphp
                     <li x-show="requiredDocs.indexOf({{ $tj }}) !== -1" x-transition.opacity>

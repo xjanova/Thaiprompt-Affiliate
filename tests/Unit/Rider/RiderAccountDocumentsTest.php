@@ -26,8 +26,9 @@ class RiderAccountDocumentsTest extends TestCase
 
         $this->assertSame(['id_card', 'profile', 'driver_license', 'vehicle_registration'], $service->requiredDocumentTypes('motorcycle'));
         $this->assertSame(['id_card', 'profile', 'driver_license', 'vehicle_registration'], $service->requiredDocumentTypes('car'));
-        $this->assertSame(['id_card', 'profile'], $service->requiredDocumentTypes('bicycle'));
-        $this->assertSame(['id_card', 'profile'], $service->requiredDocumentTypes('walk'));
+        // จักรยาน/เดินเท้า ตรวจตัวตนด้วย eKYC แล้ว ไม่ต้องอัปโหลดซ้ำ (เจ้าของตัดสิน 2026-12-28)
+        $this->assertSame([], $service->requiredDocumentTypes('bicycle'));
+        $this->assertSame([], $service->requiredDocumentTypes('walk'));
     }
 
     public function test_missing_documents_and_flags(): void
@@ -60,7 +61,7 @@ class RiderAccountDocumentsTest extends TestCase
         $service = $this->service();
 
         $rider = new Rider;
-        $rider->forceFill(['vehicle_type' => 'bicycle', 'id_card_image' => 'riders/1/id_card/a.jpg']);
+        $rider->forceFill(['vehicle_type' => 'motorcycle', 'id_card_image' => 'riders/1/id_card/a.jpg']);
 
         $list = collect($service->documentList($rider, fn (Rider $r, string $type) => "https://example.test/{$type}"))
             ->keyBy('type');
@@ -69,7 +70,7 @@ class RiderAccountDocumentsTest extends TestCase
         $this->assertTrue($list['id_card']['required']);
         $this->assertNull($list['profile']['url']);
         $this->assertTrue($list['profile']['required']);
-        $this->assertFalse($list['driver_license']['required']);
+        $this->assertTrue($list['driver_license']['required']);
         $this->assertFalse($list['driver_license']['uploaded']);
     }
 

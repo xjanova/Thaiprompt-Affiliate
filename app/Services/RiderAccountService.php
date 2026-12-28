@@ -67,6 +67,12 @@ class RiderAccountService
     ];
 
     /**
+     * 🚲 (เจ้าของตัดสิน 2026-12-28) ไม่ใช้เครื่องยนต์ = ไม่ต้องอัปโหลดเอกสารไรเดอร์ และระบบอนุมัติให้เอง
+     * (บัตรประชาชนกับใบหน้าตรวจไปแล้วตอน eKYC ซึ่งยังบังคับทุกคน)
+     */
+    public const NO_DOCUMENT_VEHICLES = ['bicycle', 'walk'];
+
+    /**
      * ประเภทงานที่ไรเดอร์เลือกรับได้ (value => ชื่อไทย) — ว่าง = รับทุกงาน
      *
      * @var array<string, string>
@@ -226,8 +232,7 @@ class RiderAccountService
             'status' => 'pending',
             'availability' => 'offline',
             'rejection_reason' => null,
-            'rejected_at' => null,
-            'rejected_by' => null,
+            // คง rejected_at/rejected_by ไว้: คนที่แอดมินเคยปฏิเสธ ต้องให้แอดมินตัดสินเอง ไม่อนุมัติอัตโนมัติ
             'approved_at' => null,
             'approved_by' => null,
         ];
@@ -239,21 +244,22 @@ class RiderAccountService
     private function afterApplicationSubmitted(Rider $rider, string $outcome): void
     {
         $missing = $this->missingDocuments($rider);
+        $auto = $this->autoApproves($rider);
 
         $this->notifier->notifyUser(
             (int) $rider->user_id,
             'rider_account',
             'ส่งใบสมัครไรเดอร์แล้ว',
             ($missing === []
-                ? 'ทีมงานกำลังตรวจสอบใบสมัครของคุณ จะแจ้งผลให้ทราบโดยเร็ว'
+                ? ($auto ? 'ไม่ต้องอัปโหลดเอกสารเพิ่ม ระบบอนุมัติให้อัตโนมัติ' : 'ทีมงานกำลังตรวจสอบใบสมัครของคุณ จะแจ้งผลให้ทราบโดยเร็ว')
                 : 'กรุณาอัปโหลดเอกสารให้ครบ ('.$this->documentLabels($missing).') เพื่อให้ทีมงานตรวจสอบได้')
-                .(isset($this->approvalBlockers($rider)['KYC_REQUIRED']) ? ' และยืนยันตัวตน (KYC) ให้เรียบร้อยก่อนอนุมัติ' : ''),
+                .(isset($this->approvalBlockers($rider)['KYC_REQUIRED']) ? ($auto ? ' เมื่อยืนยันตัวตน (KYC) ผ่านแล้ว' : ' และยืนยันตัวตน (KYC) ให้เรียบร้อยก่อนอนุมัติ') : ''),
             ['type' => 'rider_account', 'event' => 'application_'.$outcome, 'screen' => 'rider'],
         );
 
         $this->notifier->notifyAdmins(
             $outcome === 'reapplied' ? 'ไรเดอร์ส่งใบสมัครใหม่' : 'มีใบสมัครไรเดอร์ใหม่',
-            "{$rider->full_name} ({$rider->vehicle_type_text}) ".($missing === [] ? 'เอกสารครบ รอตรวจ' : 'ยังขาดเอกสาร '.count($missing).' รายการ'),
+            "{$rider->full_name} ({$rider->vehicle_type_text}) ".($missing === [] ? ($auto ? 'ระบบอนุมัติให้อัตโนมัติ' : 'เอกสารครบ รอตรวจ') : 'ยังขาดเอกสาร '.count($missing).' รายการ'),
             ['rider_id' => (int) $rider->id, 'event' => 'rider_application'],
             $this->adminRiderUrl($rider),
         );
@@ -264,13 +270,17 @@ class RiderAccountService
     // =====================================================
 
     /**
-     * เอกสารที่ต้องมีก่อนอนุมัติ: บัตรประชาชน + รูปหน้าตรงเสมอ, ใบขับขี่ + ทะเบียนรถ เมื่อใช้รถ
+     * เอกสารที่ต้องมีก่อนอนุมัติ: ใช้รถ = บัตรประชาชน + รูปหน้าตรง + ใบขับขี่ + ทะเบียนรถ · จักรยาน/เดินเท้า = ไม่ต้องอัปโหลด
      *
      * @return array<int, string>
      */
     public function requiredDocumentTypes(Rider|string|null $riderOrVehicle): array
     {
         $vehicle = $riderOrVehicle instanceof Rider ? $riderOrVehicle->vehicle_type : $riderOrVehicle;
+
+        if (in_array($vehicle, self::NO_DOCUMENT_VEHICLES, true)) {
+            return [];
+        }
 
         $required = ['id_card', 'profile'];
 
@@ -339,6 +349,49 @@ class RiderAccountService
         }
 
         return $blockers;
+    }
+
+    /**
+     * ใบสมัครนี้ระบบอนุมัติให้เองได้ไหม (ยังไม่นับ KYC/PDPA ที่ผู้สมัครต้องทำเอง)
+     *
+     * คนที่แอดมินเคยปฏิเสธ หรือเคยถูกระงับ ต้องให้แอดมินตัดสินเสมอ
+     */
+    public function autoApproves(Rider $rider): bool
+    {
+        return $rider->status === 'pending'
+            && in_array($rider->vehicle_type, self::NO_DOCUMENT_VEHICLES, true)
+            && $rider->rejected_at === null
+            && $rider->suspended_at === null;
+    }
+
+    /**
+     * 🚲 อนุมัติใบสมัครจักรยาน/เดินเท้าอัตโนมัติเมื่อผ่าน KYC และยินยอม PDPA แล้ว — เงื่อนไขไม่ครบ = ไม่ทำอะไร (เรียกซ้ำได้)
+     *
+     * @return Rider ข้อมูลล่าสุดของไรเดอร์
+     */
+    public function autoApprove(Rider $rider): Rider
+    {
+        if (! $this->autoApproves($rider)) {
+            return $rider;
+        }
+
+        $approved = DB::transaction(function () use ($rider) {
+            // ล็อกแล้วตรวจซ้ำ: แอดมินอาจเพิ่งกดปฏิเสธ หรือผู้สมัครเพิ่งเปลี่ยนเป็นมอเตอร์ไซค์
+            $locked = Rider::whereKey($rider->id)->lockForUpdate()->first();
+            if (! $locked || ! $this->autoApproves($locked) || $locked->user?->blocked_at || $this->approvalBlockers($locked) !== []) {
+                return false;
+            }
+
+            $locked->approve(null);
+
+            return true;
+        });
+
+        if ($approved) {
+            Log::info('Rider: auto approved', ['rider_id' => $rider->id, 'vehicle_type' => $rider->vehicle_type]);
+        }
+
+        return $rider->fresh() ?? $rider;
     }
 
     /**
@@ -573,11 +626,12 @@ class RiderAccountService
      *
      * เปลี่ยนรถ (ประเภท ทะเบียน เครื่องยนต์ ซีซี เชื้อเพลิง):
      *   - ไรเดอร์ที่อนุมัติแล้ว → ส่งเป็นคำขอให้แอดมินอนุมัติ ระหว่างนี้ใช้คันเดิมรับงานต่อได้ (เจ้าของตัดสิน 2026-12-28)
+     *   - เปลี่ยนเป็นจักรยาน/เดินเท้า → ระบบอนุมัติคำขอให้ทันที (มีงานค้าง = หลังส่งงานเสร็จ)
      *   - ใบสมัครที่ยังไม่อนุมัติ → บันทึกทันที (แอดมินตรวจพร้อมใบสมัคร)
      * ยี่ห้อ/สีอย่างเดียว เบอร์โทร และความชอบงาน บันทึกทันทีเสมอ
      *
      * @param  array<string, mixed>  $data
-     * @return array{rider: Rider, vehicle_changed: bool, vehicle_requested: bool, missing: array<int, string>}
+     * @return array{rider: Rider, vehicle_changed: bool, vehicle_requested: bool, vehicle_approved: bool, missing: array<int, string>}
      */
     public function updateProfile(Rider $rider, array $data): array
     {
@@ -605,10 +659,20 @@ class RiderAccountService
 
         if ($requested) {
             $request = $this->vehicleRequests->submit($rider, $vehicle);
+        } else {
+            $rider = $this->autoApprove($rider);
+        }
+
+        // ระบบอนุมัติคำขอให้ทันที → รถใหม่มีผลแล้ว ไม่มีคำขอค้าง
+        $approved = $requested && ! $request->isPending();
+        if ($approved) {
+            $rider->refresh();
+            $requested = false;
         }
 
         return [
             'rider' => $rider,
+            'vehicle_approved' => $approved,
             'vehicle_changed' => ! $requested && in_array('vehicle_type', $changes, true),
             'vehicle_requested' => $requested,
             // บันทึกอย่างอื่น แต่คำขอเปลี่ยนรถเดิมยังรออยู่
@@ -622,10 +686,14 @@ class RiderAccountService
     /**
      * ข้อความหลังบันทึกโปรไฟล์ (ใช้ร่วมกันเว็บ/แอป)
      *
-     * @param  array{vehicle_changed: bool, vehicle_requested: bool, vehicle_waiting?: bool, missing: array<int, string>}  $result
+     * @param  array{rider: Rider, vehicle_changed: bool, vehicle_requested: bool, vehicle_approved?: bool, vehicle_waiting?: bool, missing: array<int, string>}  $result
      */
     public function profileSavedMessage(array $result, string $default): string
     {
+        if ($result['vehicle_approved'] ?? false) {
+            return "เปลี่ยนเป็น{$result['rider']->vehicle_type_text}แล้ว ไม่ต้องใช้เอกสารเพิ่ม";
+        }
+
         if ($result['vehicle_requested']) {
             return $result['missing'] === []
                 ? 'ส่งคำขอเปลี่ยนรถแล้ว รอแอดมินอนุมัติ ระหว่างนี้ใช้คันเดิมรับงานต่อได้'

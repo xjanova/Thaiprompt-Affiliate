@@ -99,7 +99,14 @@ class RiderApiController extends Controller
                 $this->accounts->recordPdpaConsent($rider);
             }
 
-            $message = match ($outcome) {
+            // 🚲 จักรยาน/เดินเท้า ผ่าน KYC + PDPA แล้ว → อนุมัติทันที
+            $rider = $this->accounts->autoApprove($rider);
+
+            $message = match (true) {
+                $rider->status === 'approved' => 'สมัครเป็นไรเดอร์สำเร็จ อนุมัติแล้ว ไม่ต้องอัปโหลดเอกสารเพิ่ม',
+                $this->accounts->autoApproves($rider) => 'ส่งใบสมัครแล้ว ไม่ต้องอัปโหลดเอกสาร ระบบอนุมัติให้อัตโนมัติเมื่อยืนยันตัวตนและยินยอม PDPA ครบ',
+                default => null,
+            } ?? match ($outcome) {
                 'created' => 'สมัครเป็นไรเดอร์สำเร็จ กรุณาอัปโหลดเอกสารให้ครบเพื่อรอการอนุมัติ',
                 'reapplied' => 'ส่งใบสมัครใหม่แล้ว ทีมงานจะตรวจสอบอีกครั้ง',
                 default => 'อัปเดตใบสมัครแล้ว',
