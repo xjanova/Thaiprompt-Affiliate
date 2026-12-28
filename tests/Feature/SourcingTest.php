@@ -136,6 +136,83 @@ class SourcingTest extends TestCase
         $this->assertEqualsWithDelta(1846, (float) $children()['23924846229']->price, 0.001);
     }
 
+    public function test_the_full_shipping_is_charged_and_goods_with_an_unknown_fee_are_not_sold(): void
+    {
+        $page = $this->pdp();
+        $delivery = fn (array $row) => [['dataType' => 'delivery', 'type' => 'standard'] + $row, ['dataType' => 'service', 'type' => 'sfo', 'feeValue' => 0]];
+        $ids = array_keys($page['fields']['deliveryOptions']);
+        $page['fields']['deliveryOptions'][$ids[0]] = $delivery(['title' => 'แบบธรรมดา', 'feeValue' => 0, 'duringTime' => 'จะได้รับภายใน 31 ธ.ค.']);
+        $page['fields']['deliveryOptions'][$ids[1]] = $delivery(['title' => 'แบบธรรมดา', 'feeValue' => 8]);
+        $page['fields']['deliveryOptions'][$ids[2]] = $delivery(['title' => 'แบบธรรมดา', 'feeValue' => 104]);
+        $page['fields']['deliveryOptions'][$ids[3]] = $delivery(['title' => 'บริการจัดส่งสินค้าโดยร้านค้า', 'feeValue' => 0]);
+        $item = (new LazadaSource)->product($page);
+        $this->assertSame([38.0, 38.0, 104.0], array_slice(array_column($item['skus'], 'shipping'), 0, 3), 'ส่งฟรีและส่วนลดค่าส่งเป็นของ Lazada ทุนต้องคิดเต็ม');
+        $this->assertSame(0, $item['skus'][3]['stock'], 'ไม่รู้ค่าส่งต้องไม่ขาย');
+        $this->assertNull($item['problem']);
+
+        // ทั้งสินค้าไม่บอกค่าส่ง: ของใหม่ไม่รับ ของที่ขายอยู่หยุดขาย
+        $source = $this->publish();
+        foreach ($ids as $id) {
+            $page['fields']['deliveryOptions'][$id] = $delivery(['feeValue' => 0]);
+        }
+        $item = (new LazadaSource)->product($page);
+        app(SourcingPublisher::class)->refresh($source, $item);
+        $this->assertSame(SourcedProduct::UNAVAILABLE, $source->fresh()->status);
+        $this->assertSame(0, (int) $source->product->fresh()->stock_quantity);
+        $this->expectException(\App\Services\Sourcing\SourcingException::class);
+        app(SourcingPublisher::class)->publish('lazada', ['item_id' => '999999'] + $item, ['origin' => 'manual', 'category_id' => $this->category->id, 'keyword_id' => null, 'markup' => null, 'sold' => 0]);
+    }
+
+    public function test_every_option_of_the_source_is_sold_under_its_own_name_picture_and_price(): void
+    {
+        $page = $this->pdp();
+        $f = &$page['fields'];
+        $long = str_repeat('กล้องวงจรปิด ', 8);
+        $names = ['Black', 'black', $long.'32GB', $long.'64GB'];
+        for ($i = 0; $i < 36; $i++) {
+            $id = (string) (77000 + $i);
+            $f['skuInfos'][$id] = ['skuId' => $id, 'image' => "//th-test-11.slatic.net/p/v{$i}.jpg", 'price' => ['salePrice' => ['value' => 100 + $i]]] + $f['skuInfos']['23924846227'];
+            $f['deliveryOptions'][$id] = $f['deliveryOptions']['23924846227'];
+            $f['productOption']['skuBase']['properties'][0]['values'][] = ['vid' => "v{$i}", 'name' => $names[$i] ?? "เคส-{$i}"];
+            $f['productOption']['skuBase']['skus'][] = ['skuId' => $id, 'propPath' => "30097:v{$i}"];
+        }
+        // ตัวที่หน้า Lazada ไม่มีชื่อให้เลือก
+        $f['skuInfos']['88000'] = ['skuId' => '88000'] + $f['skuInfos']['23924846227'];
+        $f['productOption']['skuBase']['properties'][0]['name'] = 'p-40333';
+        $f['product']['title'] = '[12.25-12.31 | ลดสูงสุด 15%*] HUAWEI FreeBuds 【ของแท้ 100 %】';
+        $source = app(SourcingPublisher::class)->publish('lazada', (new LazadaSource)->product($page),
+            ['origin' => 'manual', 'category_id' => $this->category->id, 'keyword_id' => null, 'markup' => null, 'sold' => 0]);
+
+        $parent = $source->product->fresh();
+        $this->assertSame('HUAWEI FreeBuds', $parent->name);
+        $this->assertSame('ตัวเลือก', $parent->variant_options[0]['name']);
+        $children = Product::where('parent_product_id', $parent->id)->get()->keyBy('external_product_id');
+        $this->assertCount(42, $children);
+        $this->assertFalse($children->has('88000'));
+        foreach (range(0, 35) as $i) {
+            $this->assertEqualsWithDelta(ceil(round((138 + $i) * 1.2, 2)), (float) $children[(string) (77000 + $i)]->price, 0.001);
+        }
+        $this->assertSame('black (2)', $children['77001']->variant_label);
+        $this->assertStringEndsWith('32GB', $children['77002']->variant_label);
+        $this->assertStringEndsWith('64GB', $children['77003']->variant_label);
+
+        $shown = collect(app(\App\Services\Seller\ProductVariantService::class)->buyerPayload($parent)['variants'])->firstWhere('id', $children['77005']->id);
+        $this->assertStringEndsWith('/p/v5.jpg', $shown['image']);
+    }
+
+    public function test_a_source_name_loses_only_what_is_not_ours_to_claim(): void
+    {
+        foreach ([
+            ['【1แถม1】NEW หูฟัง TWS 【ของแท้ 100 %】หูฟังไร้สาย', true, 'NEW หูฟัง TWS หูฟังไร้สาย'],
+            ['ซื้อ 1 แถม 1 พัดลมพกพา', false, 'ซื้อ 1 แถม 1 พัดลมพกพา'],
+            ['กระเป๋าหนังแท้ 100% ลดเสียงรบกวน', true, 'กระเป๋าหนังแท้ 100% ลดเสียงรบกวน'],
+            ['Hatari CycloneMax พัดลม 8 นิ้ว 360° (PS8M1)', true, 'Hatari CycloneMax พัดลม 8 นิ้ว 360° (PS8M1)'],
+            ['💯หูฟังที่ขายดีที่สุด💯หูฟังเบสหนัก', true, 'หูฟัง หูฟังเบสหนัก'],
+        ] as [$from, $options, $to]) {
+            $this->assertSame($to, \App\Services\Sourcing\SourcingTitle::clean($from, $options));
+        }
+    }
+
     public function test_goods_gone_at_the_source_stop_selling_and_come_back(): void
     {
         $source = $this->publish();

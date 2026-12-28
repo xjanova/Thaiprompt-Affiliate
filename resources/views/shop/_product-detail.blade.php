@@ -74,11 +74,11 @@
         <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap:clamp(16px, 3vw, 32px); align-items:start;">
 
             {{-- ── แกลเลอรี ── --}}
-            <div x-data="{ imgs: {{ \Illuminate\Support\Js::from(array_values(array_slice($pdImages, 0, 10))) }}, i: 0, zoom: false }" style="min-width:0;" data-tour="order.product.gallery">
+            <div x-data="{ imgs: {{ \Illuminate\Support\Js::from(array_values(array_slice($pdImages, 0, 10))) }}, i: 0, over: null, zoom: false }" @pd-variant-image.window="over = $event.detail" style="min-width:0;" data-tour="order.product.gallery">
                 <div style="position:relative; aspect-ratio:1/1; border-radius:22px; overflow:hidden; background:var(--surf); box-shadow:var(--inset); display:grid; place-items:center;">
                     <template x-if="imgs.length > 0">
                         <button type="button" @click="zoom = true" aria-label="ขยายรูป" style="all:unset; cursor:zoom-in; width:100%; height:100%; display:block;">
-                            <img :src="imgs[i]" alt="{{ $product->name }}" style="width:100%; height:100%; object-fit:cover;">
+                            <img :src="over || imgs[i]" alt="{{ $product->name }}" style="width:100%; height:100%; object-fit:cover;">
                         </button>
                     </template>
                     <template x-if="imgs.length === 0">
@@ -110,8 +110,8 @@
                 <template x-if="imgs.length > 1">
                     <div class="sf-scroll" style="margin-top:12px;">
                         <template x-for="(src, k) in imgs" :key="k">
-                            <button type="button" @click="i = k" :aria-label="'รูปที่ ' + (k + 1)"
-                                    :style="i === k ? 'box-shadow:var(--inset-sm); outline:2px solid var(--accent1);' : 'box-shadow:var(--raise);'"
+                            <button type="button" @click="i = k; over = null" :aria-label="'รูปที่ ' + (k + 1)"
+                                    :style="i === k && !over ? 'box-shadow:var(--inset-sm); outline:2px solid var(--accent1);' : 'box-shadow:var(--raise);'"
                                     style="flex:none; width:68px; height:68px; padding:0; border:0; border-radius:14px; overflow:hidden; cursor:pointer; background:var(--surf);">
                                 <img :src="src" alt="" loading="lazy" style="width:100%; height:100%; object-fit:cover;">
                             </button>
@@ -122,12 +122,12 @@
                 <div x-show="zoom" x-cloak x-transition.opacity @click.self="zoom = false" @keydown.escape.window="zoom = false"
                      role="dialog" aria-modal="true" aria-label="รูปสินค้าแบบเต็มจอ" class="grid"
                      style="position:fixed; inset:0; z-index:90; place-items:center; padding:16px; background:rgba(0,0,0,.82);">
-                    <img :src="imgs[i]" alt="{{ $product->name }}" style="max-width:min(960px, 100%); max-height:86vh; border-radius:18px; object-fit:contain;">
+                    <img :src="over || imgs[i]" alt="{{ $product->name }}" style="max-width:min(960px, 100%); max-height:86vh; border-radius:18px; object-fit:contain;">
                     <button type="button" @click="zoom = false" class="tp-icon-btn" aria-label="ปิด" style="position:absolute; top:16px; right:16px;"><i class="fas fa-xmark"></i></button>
                     <template x-if="imgs.length > 1">
                         <div>
-                            <button type="button" @click="i = (i - 1 + imgs.length) % imgs.length" class="tp-icon-btn" aria-label="รูปก่อนหน้า" style="position:absolute; left:16px; top:50%;"><i class="fas fa-chevron-left"></i></button>
-                            <button type="button" @click="i = (i + 1) % imgs.length" class="tp-icon-btn" aria-label="รูปถัดไป" style="position:absolute; right:16px; top:50%;"><i class="fas fa-chevron-right"></i></button>
+                            <button type="button" @click="over = null; i = (i - 1 + imgs.length) % imgs.length" class="tp-icon-btn" aria-label="รูปก่อนหน้า" style="position:absolute; left:16px; top:50%;"><i class="fas fa-chevron-left"></i></button>
+                            <button type="button" @click="over = null; i = (i + 1) % imgs.length" class="tp-icon-btn" aria-label="รูปถัดไป" style="position:absolute; right:16px; top:50%;"><i class="fas fa-chevron-right"></i></button>
                         </div>
                     </template>
                 </div>
@@ -150,12 +150,20 @@
                     can(gi, value) {
                         return this.vv.some((v) => v.buyable && v.values[gi] === value && v.values.every((x, i) => i === gi || this.pick[i] === undefined || this.pick[i] === null || x === this.pick[i]));
                     },
+                    {{-- รูปเล็กบนปุ่ม: เฉพาะเมื่อค่านี้มีรูปเดียวจริง (ขนาดที่มีหลายสีจะไม่มีรูป) --}}
+                    thumb(gi, value) {
+                        const all = this.vv.filter((v) => v.values[gi] === value && v.image).map((v) => v.image);
+                        return all.length && all.every((x) => x === all[0]) ? all[0] : null;
+                    },
                     choose(gi, value) {
                         const next = this.pick.slice();
                         next[gi] = next[gi] === value ? null : value;
                         this.pick = next;
                         this.vWarn = false;
                         const v = this.variant;
+                        {{-- รูปใหญ่ตามแบบที่เลือก --}}
+                        const seen = next.some((x) => x) ? this.vv.find((o) => o.image && o.values.every((x, i) => !next[i] || x === next[i])) : null;
+                        this.$dispatch('pd-variant-image', seen ? seen.image : null);
                         this.max = v ? (v.track_inventory ? Math.max(1, v.stock || 0) : 99) : {{ (int) $pdMaxQty }};
                         this.qty = Math.min(this.qty, this.max);
                     },
@@ -279,8 +287,10 @@
                                                         ? 'color:var(--on-accent, #fff); background:linear-gradient(135deg, var(--accent1), var(--accent2));'
                                                         : 'color:var(--ink); background:var(--surf); box-shadow:var(--raise);')
                                                         + 'padding:9px 14px; border:0; cursor:pointer; font-weight:700;'
-                                                        + (can(gi, value) ? '' : 'opacity:.45; text-decoration:line-through;')"
-                                                    x-text="value"></button>
+                                                        + (can(gi, value) ? '' : 'opacity:.45; text-decoration:line-through;')">
+                                                <template x-if="thumb(gi, value)"><img :src="thumb(gi, value)" alt="" loading="lazy" style="width:36px; height:36px; object-fit:cover; border-radius:9px; margin-right:6px;"></template>
+                                                <span x-text="value"></span>
+                                            </button>
                                         </template>
                                     </div>
                                 </div>
