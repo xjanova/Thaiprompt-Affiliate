@@ -293,6 +293,9 @@ Route::post('/eve/chat', [\App\Http\Controllers\EveAssistantController::class, '
 // 🖼️ ส่งรูปให้น้อง Eve ดู · 🎙️ ถอดเสียงไมค์ (ใช้เมื่อเบราว์เซอร์ถอดเองไม่ได้) — นับ throttle แยกจากการพิมพ์คุย
 Route::post('/eve/photo', [\App\Http\Controllers\EveAssistantController::class, 'photo'])
     ->middleware('throttle:8,1,eve-photo')->name('eve.photo');
+// 🔎 ผลการหาต่อที่ร้านพันธมิตรของ Eve (วิดเจ็ตถามซ้ำทุก 3 วินาทีระหว่างรอ)
+Route::get('/eve/sourcing/{id}', [\App\Http\Controllers\EveAssistantController::class, 'sourcing'])->whereUuid('id')
+    ->middleware('throttle:60,1,eve-sourcing')->name('eve.sourcing');
 Route::post('/eve/voice', [\App\Http\Controllers\EveAssistantController::class, 'voice'])
     ->middleware('throttle:15,1,eve-voice')->name('eve.voice');
 

@@ -1,0 +1,105 @@
+<?php
+
+namespace App\Http\Controllers\Api\Sourcing;
+
+use App\Http\Controllers\Controller;
+use App\Models\Sourcing\SourcingWorker;
+use App\Services\Sourcing\SourcingQueue;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+
+/**
+ * ช่องทางของส่วนขยาย Chrome (Thaiprompt Sourcing) — ยืนยันตัวด้วยโทเคนของเครื่อง
+ */
+class SourcingWorkerController extends Controller
+{
+    /** รองานได้นานสุดต่อคำขอ (ส่วนขยายตัดที่ 24 วินาที) */
+    private const MAX_WAIT = 15;
+
+    public function __construct(private readonly SourcingQueue $queue) {}
+
+    public function hello(Request $request): JsonResponse
+    {
+        $data = $request->validate(['version' => 'nullable|string|max:30', 'browser' => 'nullable|string|max:300']);
+        $worker = $this->worker($request);
+        if (! $worker) {
+            return $this->denied();
+        }
+        $this->seen($request, $worker, $data['version'] ?? null);
+
+        return response()->json(['ok' => true, 'worker' => ['name' => $worker->name], 'config' => SourcingQueue::config()]);
+    }
+
+    public function claim(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'wait' => 'nullable|integer|min:0|max:60',
+            'version' => 'nullable|string|max:30',
+            'state' => 'nullable|array',
+            'state.captcha' => 'nullable|boolean',
+            'state.captcha_url' => 'nullable|string|max:2000',
+        ]);
+        $worker = $this->worker($request);
+        if (! $worker) {
+            return $this->denied();
+        }
+
+        $captcha = (bool) ($data['state']['captcha'] ?? false);
+        $this->queue->markCaptcha($worker, $captcha, $data['state']['captcha_url'] ?? null);
+        $this->seen($request, $worker, $data['version'] ?? null);
+
+        $job = null;
+        if (! $captcha) {
+            $this->queue->releaseExpired();
+            $until = microtime(true) + min(self::MAX_WAIT, (int) ($data['wait'] ?? 0));
+            while (! ($job = $this->queue->claim($worker)) && microtime(true) < $until) {
+                usleep(1_000_000);
+            }
+        }
+
+        return response()->json([
+            'job' => $job ? [
+                'id' => $job->public_id, 'type' => $job->type, 'platform' => $job->platform, 'payload' => $job->payload,
+                'lease' => $job->lease, 'lease_seconds' => SourcingQueue::LEASE_SECONDS,
+            ] : null,
+            'config' => SourcingQueue::config(),
+        ]);
+    }
+
+    public function result(Request $request, string $id): JsonResponse
+    {
+        $data = $request->validate([
+            'lease' => 'required|string|max:60',
+            'ok' => 'required|boolean',
+            'data' => 'nullable|array',
+            'error_code' => 'nullable|string|max:40',
+            'error_message' => 'nullable|string|max:2000',
+        ]);
+        $worker = $this->worker($request);
+        if (! $worker) {
+            return $this->denied();
+        }
+        $this->seen($request, $worker, null);
+        // รหัสยืมไม่ตรง = ส่งซ้ำหรือช้าเกิน ตอบ ok ให้ส่วนขยายไปทำงานต่อไป ไม่ส่งซ้ำวนไป
+        $this->queue->finish($worker, $id, $data['lease'], (bool) $data['ok'], $data['data'] ?? null, $data['error_code'] ?? null, $data['error_message'] ?? null);
+
+        return response()->json(['ok' => true]);
+    }
+
+    private function worker(Request $request): ?SourcingWorker
+    {
+        return SourcingWorker::findByToken($request->bearerToken());
+    }
+
+    private function seen(Request $request, SourcingWorker $worker, ?string $version): void
+    {
+        $worker->fill([
+            'last_seen_at' => now(), 'last_ip' => $request->ip(), 'alerted_at' => null,
+        ] + ($version ? ['version' => $version] : []))->save();
+    }
+
+    private function denied(): JsonResponse
+    {
+        return response()->json(['ok' => false, 'message' => 'โทเคนไม่ถูกต้องหรือถูกยกเลิกแล้ว'], 401);
+    }
+}

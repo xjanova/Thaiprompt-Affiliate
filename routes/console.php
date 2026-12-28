@@ -51,6 +51,14 @@ Schedule::command('fortune:bill-reminder')
 // ════════════════════════════════════════════════════════════════
 // อ่านคิว lazada_auto_import_queue → scrape ทีละ 5 รายการทุก 5 นาที จนครบ
 // เปิด/ปิดด้วย setting lazada_auto_sync_enabled (command เช็คเอง + return ถ้าปิด/คิวว่าง = ถูกมาก)
+// 🔎 (2026-12-28) หาสินค้าเข้าร้านทางการผ่าน Chrome — เติมงานค้น/ตรวจราคา และเก็บออเดอร์เข้าคิวสั่งซื้อ
+Schedule::command('sourcing:plan')
+    ->everyTenMinutes()
+    ->withoutOverlapping(10)
+    ->onOneServer()
+    ->name('sourcing-plan')
+    ->runInBackground();
+
 Schedule::command('lazada-hub:auto-import --limit=5')
     ->everyFiveMinutes()
     ->withoutOverlapping(10)

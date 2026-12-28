@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="th">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ตั้งค่า Thaiprompt Sourcing</title>
+  <link rel="icon" href="../icons/icon32.png">
+  <link rel="stylesheet" href="ui.css">
+</head>
+<body>
+  <main class="options">
+    <header class="top">
+      <img src="../icons/icon128.png" alt="">
+      <div>
+        <h1>ตั้งค่าผู้ช่วยหาสินค้า</h1>
+        <p class="muted">เชื่อมต่อ Chrome เครื่องนี้กับเว็บ Thaiprompt เพื่อรับงานหาสินค้า</p>
+      </div>
+    </header>
+
+    <form class="card" id="form" novalidate>
+      <div>
+        <label for="site">ที่อยู่เว็บ</label>
+        <input id="site" type="url" inputmode="url" autocomplete="off" spellcheck="false" aria-describedby="site-hint">
+        <p class="hint" id="site-hint">ปกติใช้ https://main.thaiprompt.online ถ้าใช้เว็บอื่น Chrome จะถามขออนุญาตก่อน</p>
+      </div>
+      <div>
+        <label for="token">โทเคน</label>
+        <input id="token" type="password" autocomplete="off" spellcheck="false" aria-describedby="token-hint">
+        <p class="hint" id="token-hint"></p>
+      </div>
+      <div class="actions">
+        <button type="submit" class="primary" id="save">บันทึก</button>
+        <button type="button" id="test">ทดสอบการเชื่อมต่อ</button>
+      </div>
+      <p class="message" id="message" role="status"></p>
+    </form>
+
+    <p class="muted">โทเคนเก็บไว้ใน Chrome เครื่องนี้ และส่งไปที่เว็บที่บันทึกไว้เท่านั้น <a id="admin" target="_blank" rel="noopener">เปิดหน้าจัดการในเว็บเพื่อออกโทเคน</a></p>
+  </main>
+  <script type="module" src="options.js"></script>
+</body>
+</html>

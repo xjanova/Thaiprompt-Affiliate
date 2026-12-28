@@ -916,9 +916,7 @@ class CheckoutController extends Controller
      * @param  \Illuminate\Support\Collection  $cartItems
      */
     /**
-     * แก้ Bug PV-3: ใช้สูตรเดียวกับ OrderDistributionService.calculateTotalPvFromOrder()
-     * pv_value เป็น percentage (เช่น 10 = 10% ของราคาสินค้า)
-     * ไม่ fallback ใช้ price เพราะสินค้าที่ไม่มี PV = ไม่มี commission
+     * PV ที่จะได้จากตะกร้านี้ — ใช้ตัวอ่าน PV เดียวกับตอนสร้างออเดอร์ (คะแนนต่อชิ้น ไม่ใช่ % ของราคา)
      */
     private function calculatePvPreview($cartItems): array
     {
@@ -929,20 +927,16 @@ class CheckoutController extends Controller
             $product = $item->product;
             $quantity = $item->quantity;
 
-            // ดึง PV percentage จาก product (เช่น 10 หมายถึง 10%)
-            $pvPercentage = (float) ($product->pv_value ?? 0);
+            $perUnit = (float) (app(\App\Services\Pricing\PricingEngine::class)->pvInfoForProduct($product)['pv'] ?? 0);
 
-            if ($pvPercentage > 0) {
-                // คำนวณ PV = (ราคาสินค้า × จำนวน / 100) × PV%
-                // ตรงกับสูตร OrderDistributionService: ($item->total / 100) * $pvPercentage
+            if ($perUnit > 0) {
                 $itemTotal = $product->price * $quantity;
-                $itemPv = ($itemTotal / 100) * $pvPercentage;
+                $itemPv = $perUnit * $quantity;
                 $totalPv += $itemPv;
 
                 $breakdown[] = [
                     'product_id' => $product->id,
                     'product_name' => $product->name,
-                    'pv_percentage' => $pvPercentage,
                     'item_total' => $itemTotal,
                     'quantity' => $quantity,
                     'total_pv' => round($itemPv, 2),

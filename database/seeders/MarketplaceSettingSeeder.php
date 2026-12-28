@@ -209,7 +209,7 @@ class MarketplaceSettingSeeder extends Seeder
             // ── Lazada Hub Settings ──
             [
                 'setting_key' => 'lazada_default_markup_percent',
-                'setting_value' => '30',
+                'setting_value' => '20',
                 'setting_type' => 'decimal',
                 'description' => 'เปอร์เซ็นต์บวกกำไรเริ่มต้น (โหมดขายเอง) (%)',
                 'is_public' => false,

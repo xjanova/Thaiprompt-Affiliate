@@ -1417,6 +1417,9 @@ class EveAssistantController extends Controller
 
             if (empty($products)) {
                 $this->recordWish($query, $budget, $userId);
+                if ($search['sourcing'] = $this->startSourcing($query, $budget, $userId)) {
+                    return [trim($reply."\n\n".$this->sourcingReply($query)), [], 'thinking', $search];
+                }
                 $reply = trim($reply."\n\nค้นให้แล้วนะคะ แต่ยังไม่เจอ \"{$query}\" ในร้านค่ะ Eve จดไว้ให้ทีมงานหามาเพิ่มแล้วนะคะ");
             }
 
@@ -1479,7 +1482,8 @@ class EveAssistantController extends Controller
                 $this->recordWish($query, $budget, $userId);
                 // 🙏 จริงใจ + บอกชัดว่า "จดให้ทีมงานแล้ว" (wish มีผลจริง — แอดมินเห็นในเมนูของที่ลูกค้าอยากได้)
                 //    แต่ไม่สัญญากรอบเวลา เพราะยังไม่มีระบบแจ้งกลับอัตโนมัติเมื่อของเข้า
-                $reply = trim($reply."\n\nค้นให้แล้วนะคะ แต่ตอนนี้ยังไม่เจอ \"{$query}\" ในร้านค่ะ Eve จดรายการนี้ส่งให้ทีมงานหามาเพิ่มแล้วนะคะ ระหว่างนี้ลองบอกยี่ห้อ/รุ่น หรือพิมพ์คำค้นอื่นดูได้ค่ะ");
+                $search['sourcing'] = $this->startSourcing($query, $budget, $userId);
+                $reply = trim($reply."\n\n".($search['sourcing'] ? $this->sourcingReply($query) : "ค้นให้แล้วนะคะ แต่ตอนนี้ยังไม่เจอ \"{$query}\" ในร้านค่ะ Eve จดรายการนี้ส่งให้ทีมงานหามาเพิ่มแล้วนะคะ ระหว่างนี้ลองบอกยี่ห้อ/รุ่น หรือพิมพ์คำค้นอื่นดูได้ค่ะ"));
                 $mood = 'thinking';
             } else {
                 $reply = trim($reply."\n\nเจอ ".count($products).' รายการที่น่าจะใช่ค่ะ ลองดูเลยนะคะ — ถ้าใช่กด "ดูสินค้า" ได้เลย หรืออยากให้หาแบบอื่นก็บอกได้ค่ะ');
@@ -1969,6 +1973,31 @@ class EveAssistantController extends Controller
             'external' => $isExternal,
             'platform' => $isExternal ? ($p->external_platform ?: 'affiliate') : null,
         ];
+    }
+
+    /** หาต่อที่ร้านพันธมิตร — คืนรหัสไว้ถามผล หรือ null เมื่อหาต่อไม่ได้ตอนนี้ (ล้ม = คุยต่อได้ตามปกติ) */
+    private function startSourcing(string $query, ?float $budget, ?int $userId): ?string
+    {
+        return rescue(fn () => app(\App\Services\Sourcing\EveSourcing::class)
+            ->start($query, $budget, $userId ? 'u'.$userId : 'ip'.request()->ip()), null);
+    }
+
+    private function sourcingReply(string $query): string
+    {
+        return "ในร้านยังไม่มี \"{$query}\" ค่ะ Eve กำลังหาต่อจากร้านพันธมิตรให้ ใช้เวลาไม่เกินนาทีครึ่ง ถ้าเจอจะขึ้นในร้านทางการของ Thaiprompt ให้สั่งซื้อได้เลยค่ะ";
+    }
+
+    /**
+     * GET /eve/sourcing/{id} — ผลการหาต่อที่ร้านพันธมิตร
+     */
+    public function sourcing(string $id): JsonResponse
+    {
+        $result = app(\App\Services\Sourcing\EveSourcing::class)->status($id);
+
+        return response()->json(['success' => true, 'data' => [
+            'state' => $result['state'],
+            'products' => $result['products']->map(fn (Product $p) => $this->toProductCard($p))->values(),
+        ]]);
     }
 
     /**

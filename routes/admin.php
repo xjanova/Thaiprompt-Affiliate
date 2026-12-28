@@ -2470,6 +2470,23 @@ Route::prefix('lazada-hub')->name('lazada-hub.')->group(function () {
         Route::put('/', [\App\Http\Controllers\Admin\LazadaHub\MuOfferController::class, 'update'])->name('update');
     });
 
+    // 🔎 หาสินค้าเข้าร้านทางการ (ส่วนขยาย Chrome) + คิวสั่งซื้อที่ต้นทาง
+    Route::prefix('sourcing')->name('sourcing.')->controller(\App\Http\Controllers\Admin\LazadaHub\SourcingController::class)->group(function () {
+        Route::get('/', 'index')->name('index');
+        Route::put('/settings', 'updateSettings')->name('settings');
+        Route::post('/import', 'import')->name('import');
+        Route::post('/run', 'run')->name('run');
+        Route::get('/extension', 'extension')->name('extension');
+        Route::post('/workers', 'storeWorker')->name('workers.store');
+        Route::delete('/workers/{worker}', 'destroyWorker')->name('workers.destroy');
+        Route::get('/keywords', 'keywords')->name('keywords');
+        Route::post('/keywords', 'storeKeyword')->name('keywords.store');
+        Route::put('/keywords/{keyword}/toggle', 'toggleKeyword')->name('keywords.toggle');
+        Route::delete('/keywords/{keyword}', 'destroyKeyword')->name('keywords.destroy');
+        Route::get('/purchases', 'purchases')->name('purchases');
+        Route::put('/purchases/{purchase}', 'updatePurchase')->name('purchases.update');
+    });
+
     // อนาไลติกสายเงิน affiliate (อ่านอย่างเดียว — ไม่แตะเงิน ไม่อนุมัติอะไร)
     // กรวยการแปลง · KPI · สาเหตุที่ยังไม่อนุมัติ · สุขภาพการ sync · บันทึกการคลิก
     Route::prefix('analytics')->name('analytics.')->group(function () {

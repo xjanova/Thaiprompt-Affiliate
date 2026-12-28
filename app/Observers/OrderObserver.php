@@ -61,6 +61,7 @@ class OrderObserver
         }
 
         $becamePaid = $order->wasChanged('payment_status') && $order->payment_status === 'paid';
+        $this->syncSourcingPurchases($order, $becamePaid);
         $becameDelivered = $order->wasChanged('status')
             && in_array($order->status, SellerPayoutService::DELIVERED_STATUSES, true);
 
@@ -113,6 +114,29 @@ class OrderObserver
             //    ชนล็อกครั้งเดียว = จ่ายส่วนแบ่งครึ่งเดียวแบบแก้คืนไม่ได้ · ถูกย้อน = ไม่แบ่ง
             DB::afterCommit(fn () => $this->processGpSplit($order));
         }
+    }
+
+    /**
+     * ของที่ต้องสั่งต่อจากแพลตฟอร์มอื่น: จ่ายแล้ว → เข้าคิวสั่งซื้อ · ยกเลิก/คืนเงิน → ถอนออกจากคิว
+     *
+     * ทำหลัง commit และล้มได้โดยไม่กระทบออเดอร์ (sourcing:plan ตามเก็บออเดอร์ที่หลุดทุก 10 นาที)
+     */
+    protected function syncSourcingPurchases(Order $order, bool $becamePaid): void
+    {
+        $cancelled = in_array($order->status, ['cancelled', 'refunded'], true)
+            && ($order->wasChanged('status') || $order->wasChanged('payment_status'));
+        if (! $becamePaid && ! $cancelled) {
+            return;
+        }
+
+        DB::afterCommit(function () use ($order, $cancelled) {
+            try {
+                $purchases = app(\App\Services\Sourcing\SourcingPurchases::class);
+                $cancelled ? $purchases->orderCancelled($order) : $purchases->createForOrder($order);
+            } catch (\Throwable $e) {
+                Log::error('Sourcing: อัปเดตคิวสั่งซื้อไม่สำเร็จ', ['order_id' => $order->id, 'error' => $e->getMessage()]);
+            }
+        });
     }
 
     /**
