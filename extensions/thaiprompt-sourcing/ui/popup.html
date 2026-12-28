@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="th">
+<head>
+  <meta charset="utf-8">
+  <title>Thaiprompt Sourcing</title>
+  <link rel="stylesheet" href="ui.css">
+</head>
+<body class="popup">
+  <header class="top">
+    <img src="../icons/icon48.png" alt="">
+    <div>
+      <h1>ผู้ช่วยหาสินค้า</h1>
+      <p class="muted" id="worker"></p>
+    </div>
+    <button type="button" class="switch" id="power" role="switch" aria-checked="false" aria-label="เปิดรับงาน"></button>
+  </header>
+
+  <section class="card warning" id="captcha" role="alert" hidden>
+    <h2>ต้องให้คนช่วยยืนยันตัวตน</h2>
+    <p>Lazada ขอให้ยืนยันว่าเป็นคนจริง งานหยุดรออยู่ เปิดหน้าแล้วทำตามที่ Lazada บอก เสร็จแล้วกดทำงานต่อ</p>
+    <div class="actions">
+      <button type="button" class="primary" id="captcha-open">เปิดหน้ายืนยัน</button>
+      <button type="button" id="captcha-solved">แก้แล้ว ทำงานต่อ</button>
+    </div>
+  </section>
+
+  <main class="card">
+    <p class="status" id="status" role="status"></p>
+    <p class="job muted" id="job"></p>
+    <dl class="counts">
+      <div><dt>เสร็จวันนี้</dt><dd id="done">0</dd></div>
+      <div><dt>ไม่สำเร็จวันนี้</dt><dd id="failed">0</dd></div>
+    </dl>
+    <dl class="facts">
+      <div><dt>ติดต่อเว็บล่าสุด</dt><dd id="contact"></dd></div>
+      <div id="error-row"><dt>ปัญหาล่าสุด</dt><dd id="error"></dd></div>
+    </dl>
+  </main>
+
+  <nav class="links">
+    <a id="admin" target="_blank" rel="noopener">เปิดหน้าจัดการในเว็บ</a>
+    <a id="settings" href="options.html" target="_blank">ตั้งค่า</a>
+  </nav>
+  <script type="module" src="popup.js"></script>
+</body>
+</html>
