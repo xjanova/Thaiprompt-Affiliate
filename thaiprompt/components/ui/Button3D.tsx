@@ -13,6 +13,8 @@
  * มิติ: ไล่เฉด + ประกายครึ่งบน + เส้นไฮไลต์ 1px + ขอบล่างบาง 2px + เงาเรืองสีปุ่ม
  * ตอนกด: ย่อ 0.97 + จมลงบนขอบ + เงาหด (reanimated) + สั่นเบา
  * ข้อความยาวเกินปุ่ม (จอแคบ / ปุ่มคู่ / ตัวอักษรใหญ่) ขึ้นบรรทัดที่สอง ไม่ตัดคำทิ้ง
+ * ปิดกดไม่ได้ (disabled) = พื้นเรียบ ตัวอักษรเทาเข้มอ่านออก — ไม่ใช้ opacity ทั้งปุ่ม
+ *   (Android: ปุ่ม "บันทึกแล้ว" หน้าตั้งค่าไรเดอร์ขึ้นเป็นปุ่มว่าง ไม่มีไอคอนและข้อความ)
  * กันกดซ้ำในตัว: ถ้า onPress คืน Promise ปุ่มจะหมุนโหลดและล็อกจนเสร็จเอง
  *
  * icon / iconRight: ชื่อไอคอน (เช่น "plus") · อีโมจิเดิม (แปลงเป็นไอคอนให้) · หรือ element
@@ -113,6 +115,9 @@ export const Button3D: React.FC<Button3DProps> = ({
   const isGhost = variant === 'ghost' && !glass;
   const isSecondary = variant === 'secondary' && !glass;
 
+  // กดไม่ได้ (ไม่ใช่กำลังโหลด) → วาดแบบเรียบ ไม่มีไล่เฉด/เงา
+  const flat = (disabled || !onPress) && !isBusy;
+
   const pressed = useSharedValue(0);
 
   // ---------- สีตาม variant ----------
@@ -127,11 +132,14 @@ export const Button3D: React.FC<Button3DProps> = ({
       facebook: { gradient: ['#3B8BFF', '#1877F2'], edge: '#0F5BC4', glow: '#1877F2', glowAlpha: 0.7, text: '#FFFFFF' },
       ghost: { gradient: ['transparent', 'transparent'], edge: 'transparent', glow: 'transparent', glowAlpha: 0, text: colors.goldDeep },
     };
+    if (flat) {
+      return { gradient: ['transparent', 'transparent'] as GradientTuple, edge: 'transparent', glow: 'transparent', glowAlpha: 0, text: glass ? colors.onHeaderMuted : colors.textMuted };
+    }
     if (glass) {
       return { gradient: ['transparent', 'transparent'] as GradientTuple, edge: 'transparent', glow: 'transparent', glowAlpha: 0, text: colors.onHeader };
     }
     return byVariant[variant];
-  }, [variant, gradients, buttonEdges, colors, isDark, glass]);
+  }, [variant, gradients, buttonEdges, colors, isDark, glass, flat]);
 
   // ---------- แอนิเมชันตอนกด ----------
   const wrapperAnim = useAnimatedStyle(() => ({
@@ -175,14 +183,12 @@ export const Button3D: React.FC<Button3DProps> = ({
       testID={testID}
       style={[fullWidth && styles.fullWidth, style]}
     >
+      {/* key: สลับ กดได้ ↔ กดไม่ได้ หรือเปลี่ยน variant แล้วสร้างชั้นใหม่ทั้งชุด ชั้นพื้นไม่มีทางค้างทับข้อความ */}
       <Animated.View
-        style={[
-          { paddingBottom: isGhost || glass ? 0 : spec.edge },
-          wrapperAnim,
-          (disabled || !onPress) && !isBusy && styles.disabled,
-        ]}
+        key={flat ? 'flat' : variant}
+        style={[{ paddingBottom: isGhost || glass ? 0 : spec.edge }, wrapperAnim]}
       >
-        {!isGhost && !glass && (
+        {!isGhost && !glass && !flat && (
           <>
             {/* 1) เงาเรืองสีปุ่ม */}
             <Animated.View
@@ -223,10 +229,12 @@ export const Button3D: React.FC<Button3DProps> = ({
               borderColor: withAlpha(colors.gold.startsWith('#') ? colors.gold : '#CFA349', 0.45),
               backgroundColor: 'transparent',
             },
+            flat && !glass && { borderColor: colors.border },
+            flat && !glass && !isGhost && { borderWidth: 1, backgroundColor: colors.inset },
             bodyAnim,
           ]}
         >
-          {!isGhost && !glass && (
+          {!isGhost && !glass && !flat && (
             <>
               <LinearGradient
                 colors={look.gradient}
@@ -283,9 +291,6 @@ export const Button3D: React.FC<Button3DProps> = ({
 const styles = StyleSheet.create({
   fullWidth: {
     width: '100%',
-  },
-  disabled: {
-    opacity: 0.45,
   },
   edgeLayer: {
     position: 'absolute',
