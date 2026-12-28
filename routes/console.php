@@ -1065,6 +1065,14 @@ Schedule::command('rider:trip-cost --limit=50')
     ->name('rider-trip-cost')
     ->runInBackground();
 
+// ⛽ (2026-12-28) ราคาน้ำมันจาก ปตท. (OR) + บางจาก — ราคาใหม่มีผลตี 5 · รอบหลังเก็บตกเมื่อแหล่งข้อมูลล่ม
+Schedule::command('rider:sync-fuel-prices')
+    ->cron('20 5,9,13,17 * * *')
+    ->withoutOverlapping(10)
+    ->onOneServer()
+    ->name('rider-sync-fuel-prices')
+    ->runInBackground();
+
 // 🛍️ ฝากซื้อจากสาขาแบรนด์ (2026-12-22): ลูกค้าไม่ตอบราคา → ยกเลิกคืนเงิน · จ่ายเงินที่ค้าง · แจ้งงานค้างนาน
 Schedule::command('brand-errand:sweep')
     ->everyMinute()

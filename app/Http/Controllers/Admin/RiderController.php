@@ -11,6 +11,7 @@ use App\Models\RiderVehicleRequest;
 use App\Models\ServiceCategory;
 use App\Models\Setting;
 use App\Services\DeliveryFeeCalculator;
+use App\Services\Rider\FuelPriceService;
 use App\Services\Rider\RiderDepositService;
 use App\Services\Rider\TripCostService;
 use App\Services\Rider\VehicleRequestService;
@@ -111,6 +112,7 @@ class RiderController extends Controller
         'trip_traffic_rate' => ['key' => 'rider.trip_traffic_rate', 'type' => 'float', 'min' => 0, 'max' => 20, 'label' => 'ค่ารถติดหลังจากนั้น', 'unit' => 'บาท/นาที'],
         'trip_route_tolerance_m' => ['key' => 'rider.trip_route_tolerance_m', 'type' => 'integer', 'min' => 30, 'max' => 500, 'label' => 'ห่างจากเส้นทางได้ไม่เกิน', 'unit' => 'เมตร'],
         'trip_off_route_max_m' => ['key' => 'rider.trip_off_route_max_m', 'type' => 'integer', 'min' => 50, 'max' => 5000, 'label' => 'วิ่งนอกเส้นทางรวมเกินนี้ ไม่คิดส่วนเพิ่มทั้งเที่ยว', 'unit' => 'เมตร'],
+        'fuel_price_auto' => ['key' => FuelPriceService::AUTO_KEY, 'type' => 'boolean', 'label' => 'ดึงราคาน้ำมันอัตโนมัติทุกวัน'],
         'fuel_price_gasohol_95' => ['key' => 'rider.fuel_price_gasohol_95', 'type' => 'float', 'min' => 1, 'max' => 200, 'label' => 'แก๊สโซฮอล์ 95', 'unit' => 'บาท/ลิตร'],
         'fuel_price_gasohol_91' => ['key' => 'rider.fuel_price_gasohol_91', 'type' => 'float', 'min' => 1, 'max' => 200, 'label' => 'แก๊สโซฮอล์ 91', 'unit' => 'บาท/ลิตร'],
         'fuel_price_gasoline_95' => ['key' => 'rider.fuel_price_gasoline_95', 'type' => 'float', 'min' => 1, 'max' => 200, 'label' => 'เบนซิน 95', 'unit' => 'บาท/ลิตร'],
@@ -1005,6 +1007,7 @@ class RiderController extends Controller
             'spec' => self::SETTINGS_SPEC,
             'feeExamples' => $this->feeExamples(),
             'tripSummary' => app(TripCostService::class)->summary(),
+            'fuelStatus' => app(FuelPriceService::class)->status(),
             'updateUrl' => route('admin.riders.settings.update'),
             'pageTitle' => 'ตั้งค่าระบบไรเดอร์',
         ]);
@@ -1098,6 +1101,13 @@ class RiderController extends Controller
         try {
             DB::transaction(function () use ($input, &$changed) {
                 $current = $this->currentSettings();
+
+                // ดึงราคาอัตโนมัติอยู่ → ไม่ให้ฟอร์มที่เปิดค้างไว้ทับราคาที่เพิ่งดึงมา
+                if (filter_var($input['fuel_price_auto'] ?? $current['fuel_price_auto'], FILTER_VALIDATE_BOOLEAN)) {
+                    foreach (FuelPriceService::AUTO_FUELS as $fuel) {
+                        unset($input['fuel_price_'.$fuel]);
+                    }
+                }
 
                 foreach (self::SETTINGS_SPEC as $field => $spec) {
                     if (! array_key_exists($field, $input) || $input[$field] === null || $input[$field] === '') {
