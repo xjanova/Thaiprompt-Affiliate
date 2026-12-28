@@ -1,9 +1,10 @@
 /**
- * งานของ Lazada ประเทศไทย: ค้นหาสินค้า (search) และอ่านหน้าสินค้า (product)
+ * งานของ Lazada ประเทศไทย: ค้นหาสินค้า (search) อ่านหน้าสินค้า (product) และสั่งซื้อ (order อยู่ใน lazada-order.js)
  * เจอหน้ายืนยันตัวตนเมื่อไรจะหยุดพัก ไม่พยายามแก้หรือหลบเอง
  */
 import { JobError, pick, sleep } from '../lib/util.js';
 import { clearWorkerTab, openInWorkerTab, replaceWorkerTab } from '../lib/tab.js';
+import { createOrderJob } from './lazada-order.js';
 
 const ORIGIN = 'https://www.lazada.co.th';
 const SEARCH_TIMEOUT_MS = 24_000;
@@ -359,12 +360,13 @@ async function product(payload, { timeoutMs }) {
 
 export const lazada = {
   id: 'lazada',
-  jobs: { search, product },
+  jobs: { search, product, order: createOrderJob({ classifyUrl, isLazadaUrl, checkProductUrl }) },
   describe(type, payload) {
     if (type === 'search') {
       return `กำลังค้นหา “${payload?.keyword ?? ''}” หน้า ${payload?.page ?? 1} ใน Lazada`;
     }
     if (type === 'product') return `กำลังอ่านหน้าสินค้ารหัส ${payload?.item_id ?? '-'} ใน Lazada`;
+    if (type === 'order') return payload?.place ? 'กำลังสั่งซื้อสินค้าใน Lazada' : 'กำลังเตรียมคำสั่งซื้อใน Lazada (ยังไม่จ่าย)';
     return 'ได้รับงานชนิดที่ยังไม่รองรับ';
   },
   shrink(type, data, step) {

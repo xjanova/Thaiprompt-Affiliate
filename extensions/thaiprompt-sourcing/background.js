@@ -12,7 +12,7 @@ import {
 } from './lib/store.js';
 import {
   JobError, MAX_BODY_BYTES, backoffMs, byteLength, captchaRetryAt, captchaWaitMs, cleanConfig, encodeBody,
-  gapWithJitter, nextCaptchaTries, normalizeSite, remainingWait, sleep,
+  gapWithJitter, nextCaptchaTries, normalizeSite, pick, remainingWait, sleep,
 } from './lib/util.js';
 import { findHandler, findPlatform } from './platforms/registry.js';
 
@@ -184,7 +184,12 @@ async function runJob(auth, job, state, claimedAt, trial) {
     if (!handler) throw new JobError('unsupported', `ส่วนขยายรุ่น ${VERSION} ยังไม่รองรับงานชนิดนี้`);
     // เผื่อเวลา 15 วินาทีไว้ส่งผลก่อนงานหมดอายุ
     const timeoutMs = Math.max(5_000, Math.min(state.config.page_timeout_ms, leaseMs - 15_000));
-    result = { ok: true, data: await handler(job.payload, { timeoutMs }) };
+    result = { ok: true, data: await handler(job.payload, {
+      timeoutMs,
+      leaseMs,
+      // ขออนุญาตเว็บก่อนกดจ่ายเงิน ถามไม่สำเร็จ = ไม่กด
+      allow: (seen) => callApi(auth, `/jobs/${encodeURIComponent(job.id)}/confirm`, { lease: job.lease, ...pick(seen, ['total', 'balance', 'payment', 'quantity']) }),
+    }) };
   } catch (error) {
     const known = error instanceof JobError;
     if (!known) console.error('งานผิดพลาดโดยไม่คาดคิด', error);

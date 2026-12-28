@@ -5,6 +5,7 @@ namespace App\Console\Commands;
 use App\Models\Sourcing\SourcingJob;
 use App\Models\Sourcing\SourcingWorker;
 use App\Services\RiderNotificationService;
+use App\Services\Sourcing\SourcingBuyer;
 use App\Services\Sourcing\SourcingPlanner;
 use App\Services\Sourcing\SourcingPurchases;
 use Illuminate\Console\Command;
@@ -18,7 +19,7 @@ class SourcingPlan extends Command
 
     protected $description = 'เติมงานค้นสินค้าให้ครบจำนวนต่อวัน ตรวจราคาตามรอบ และเก็บออเดอร์ที่ยังไม่เข้าคิวสั่งซื้อ';
 
-    public function handle(SourcingPlanner $planner, SourcingPurchases $purchases): int
+    public function handle(SourcingPlanner $planner, SourcingPurchases $purchases, SourcingBuyer $buyer): int
     {
         $missed = $purchases->reconcile();
 
@@ -30,6 +31,7 @@ class SourcingPlan extends Command
         $this->alertOffline();
         $purchases->recheckOpen();
         $done = $planner->run();
+        $buyer->plan();
 
         // ประวัติงานที่จบแล้วไม่ต้องเก็บนาน
         SourcingJob::whereNotNull('finished_at')->where('finished_at', '<', now()->subDays(14))->limit(5000)->delete();

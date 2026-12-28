@@ -2,6 +2,7 @@
 
 namespace App\Models\Sourcing;
 
+use App\Services\Sourcing\SourcingBuyer;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
 
@@ -61,6 +62,12 @@ class SourcingWorker extends Model
     {
         return $this->is_active && $this->last_seen_at !== null
             && $this->last_seen_at->gt(now()->subSeconds(self::ONLINE_SECONDS));
+    }
+
+    /** ส่วนขยายรุ่นที่สั่งซื้อเป็น */
+    public function canBuy(): bool
+    {
+        return version_compare((string) $this->version, SourcingBuyer::MIN_VERSION, '>=');
     }
 
     /** มีเครื่องที่พร้อมรับงานตอนนี้ไหม (ออนไลน์และไม่ติดหน้ายืนยันตัวตน) */

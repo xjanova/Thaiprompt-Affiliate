@@ -26,6 +26,37 @@
         ]" />
     </div>
 
+    <div class="tr-card tr-card-body">
+        <div class="flex flex-wrap items-start justify-between gap-3">
+            <div class="min-w-0 flex-1 basis-[280px]">
+                <strong>ให้เครื่องสั่งซื้อแทน</strong>
+                <p class="tr-hint">
+                    จ่ายด้วยวอลเลต Lazada เท่านั้น · วันนี้จ่ายไปแล้ว <span class="tr-num">{{ number_format($spent, 2) }}</span> จาก <span class="tr-num">{{ number_format($buying['buy_max_day'], 0) }}</span> บาท
+                    @if($buying['buy_mode'] !== 'off' && ! $machine) · เครื่อง Chrome ยังไม่พร้อม (ออฟไลน์ พักอยู่ หรือส่วนขยายต่ำกว่ารุ่น {{ \App\Services\Sourcing\SourcingBuyer::MIN_VERSION }})@endif
+                </p>
+            </div>
+            @if($buying['buy_mode'] !== 'off')
+                <form method="POST" action="{{ route('admin.lazada-hub.sourcing.buying') }}">
+                    @csrf @method('PUT') <input type="hidden" name="buy_mode" value="off">
+                    <button class="tr-btn tr-btn-danger"><i class="fas fa-hand" aria-hidden="true"></i> หยุดสั่งซื้อทันที</button>
+                </form>
+            @endif
+        </div>
+        <form method="POST" action="{{ route('admin.lazada-hub.sourcing.buying') }}" class="flex flex-wrap items-end gap-3 mt-3">
+            @csrf @method('PUT')
+            <label class="flex-1 min-w-[220px]"><span class="tr-label">โหมด</span>
+                <select name="buy_mode" class="tr-select w-full">
+                    <option value="off" @selected($buying['buy_mode'] === 'off')>ปิด คนสั่งเอง</option>
+                    <option value="confirm" @selected($buying['buy_mode'] === 'confirm')>เครื่องเตรียมให้ แอดมินกดอนุมัติจ่าย</option>
+                    <option value="auto" @selected($buying['buy_mode'] === 'auto') @disabled(! $proven)>เครื่องจ่ายเองภายในเพดาน{{ $proven ? '' : ' (เปิดได้หลังสั่งสำเร็จ 1 รายการ)' }}</option>
+                </select>
+            </label>
+            <label class="w-[150px]"><span class="tr-label">สูงสุดต่อรายการ (บาท)</span><input name="buy_max_order" type="number" min="0" max="50000" step="1" required class="tr-input tr-num w-full" value="{{ $buying['buy_max_order'] }}"></label>
+            <label class="w-[150px]"><span class="tr-label">สูงสุดต่อวัน (บาท)</span><input name="buy_max_day" type="number" min="0" max="500000" step="1" required class="tr-input tr-num w-full" value="{{ $buying['buy_max_day'] }}"></label>
+            <button class="tr-btn tr-btn-primary">บันทึก</button>
+        </form>
+    </div>
+
     @forelse($purchases as $p)
         @php
             $address = implode("\n", array_filter(P::recipient($p->order)));
@@ -66,6 +97,33 @@
                 </div>
             </div>
 
+            @if($open && $buying['buy_mode'] !== 'off' && ! $p->placing_at)
+                <hr class="tr-divider">
+                @if($p->buy_note)
+                    <x-royal.alert tone="warning">เครื่องสั่งไม่สำเร็จ: {{ $p->buy_note }}</x-royal.alert>
+                @elseif($p->approved_at)
+                    <x-royal.alert tone="info">อนุมัติจ่ายแล้ว เครื่องกำลังจะสั่งซื้อ อย่าสั่งเองซ้ำ</x-royal.alert>
+                @elseif($p->prepared_at)
+                    @php $problem = $buyer->blocker($p); @endphp
+                    <p class="text-sm">เครื่องเตรียมไว้แล้ว ยอดที่ Lazada <strong class="tr-num">{{ number_format($p->prepared_total, 2) }}</strong> บาทรวมค่าส่ง · วอลเลตมี <span class="tr-num">{{ number_format((float) $p->wallet_balance, 2) }}</span> บาท</p>
+                    @if($problem)
+                        <x-royal.alert tone="warning" class="mt-2">{{ $problem }}</x-royal.alert>
+                    @else
+                        <form method="POST" action="{{ route('admin.lazada-hub.sourcing.purchases.update', $p) }}" class="mt-2" data-confirm="ให้เครื่องจ่าย {{ number_format($p->prepared_total, 2) }} บาทจากวอลเลต Lazada?">
+                            @csrf @method('PUT') <input type="hidden" name="action" value="approve">
+                            <button class="tr-btn tr-btn-gold"><i class="fas fa-check" aria-hidden="true"></i> อนุมัติจ่าย {{ number_format($p->prepared_total, 2) }} บาท</button>
+                        </form>
+                    @endif
+                @else
+                    <p class="tr-hint">เครื่องกำลังเตรียมคำสั่งซื้อ ปกติไม่เกิน 15 นาที</p>
+                @endif
+                @if($p->buy_note || ($p->prepared_at && ! $p->approved_at))
+                    <form method="POST" action="{{ route('admin.lazada-hub.sourcing.purchases.update', $p) }}" class="mt-2">
+                        @csrf @method('PUT') <input type="hidden" name="action" value="retry">
+                        <button class="tr-btn tr-btn-sm"><i class="fas fa-rotate" aria-hidden="true"></i> ให้เครื่องเตรียมใหม่</button>
+                    </form>
+                @endif
+            @endif
             @if($open)
                 <hr class="tr-divider">
                 <p class="tr-hint mb-2">ก่อนกดสั่งที่ Lazada ตรวจให้ตรง: ตัวเลือก {{ $p->variant_label ?: 'มีแบบเดียว' }} · จำนวน {{ $p->quantity }} ชิ้น · ชื่อและที่อยู่ลูกค้า · ยอดไม่เกิน {{ number_format($cost * $p->quantity, 2) }} บาทรวมค่าส่ง</p>

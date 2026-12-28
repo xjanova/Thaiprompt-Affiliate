@@ -128,11 +128,14 @@ class SourcingPurchases
     public function orderCancelled(Order $order): void
     {
         SourcingPurchase::where('order_id', $order->id)
-            ->where(fn ($q) => $q->where('status', SourcingPurchase::WAITING)
-                ->orWhere(fn ($w) => $w->where('status', SourcingPurchase::ATTENTION)->whereNull('external_order_no')))
+            ->whereNull('placing_at')->where(fn ($q) => $q->where('status', SourcingPurchase::WAITING)
+            ->orWhere(fn ($w) => $w->where('status', SourcingPurchase::ATTENTION)->whereNull('external_order_no')))
             ->update(['status' => SourcingPurchase::CANCELLED, 'note' => 'ลูกค้ายกเลิกหรือได้เงินคืนก่อนสั่งซื้อ']);
 
-        $ordered = SourcingPurchase::where('order_id', $order->id)->where('status', SourcingPurchase::ORDERED)
+        $ordered = SourcingPurchase::where('order_id', $order->id)
+            // เครื่องกดสั่งไปแล้วแต่ยังไม่รู้ผล ก็ต้องให้คนไปดูที่ต้นทางเหมือนกัน
+            ->where(fn ($q) => $q->where('status', SourcingPurchase::ORDERED)
+                ->orWhere(fn ($w) => $w->where('status', SourcingPurchase::ATTENTION)->whereNotNull('placing_at')))
             ->update(['status' => SourcingPurchase::ATTENTION, 'note' => 'ออเดอร์ของลูกค้าถูกยกเลิกแล้ว กรุณายกเลิกคำสั่งซื้อที่ Lazada ด้วย']);
         if ($ordered > 0) {
             app(RiderNotificationService::class)->notifyAdmins('ต้องยกเลิกคำสั่งซื้อที่ Lazada',
@@ -177,7 +180,7 @@ class SourcingPurchases
      *
      * @throws ValidationException สถานะเปลี่ยนไปแล้ว / เลขคำสั่งซื้อเป็นของลูกค้าคนอื่น
      */
-    public function markOrdered(SourcingPurchase $purchase, string $orderNo, ?float $cost, int $adminId): void
+    public function markOrdered(SourcingPurchase $purchase, string $orderNo, ?float $cost, ?int $adminId): void
     {
         $orderNo = trim($orderNo);
         // คำสั่งซื้อหนึ่งส่งได้ที่อยู่เดียว เลขเดียวกันคนละออเดอร์ = คัดลอกเลขผิด
@@ -251,7 +254,7 @@ class SourcingPurchases
     private function mark(SourcingPurchase $purchase, ?string $problem, ?float $cost): void
     {
         $isNew = $problem !== null && $purchase->status !== SourcingPurchase::ATTENTION;
-        SourcingPurchase::whereKey($purchase->id)->whereIn('status', [SourcingPurchase::WAITING, SourcingPurchase::ATTENTION])->update([
+        SourcingPurchase::whereKey($purchase->id)->whereNull('placing_at')->whereIn('status', [SourcingPurchase::WAITING, SourcingPurchase::ATTENTION])->update([
             'status' => $problem ? SourcingPurchase::ATTENTION : SourcingPurchase::WAITING,
             'note' => $problem,
             'current_cost' => $cost,

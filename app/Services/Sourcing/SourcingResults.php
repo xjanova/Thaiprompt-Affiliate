@@ -29,7 +29,11 @@ class SourcingResults
      */
     public function handle(SourcingJob $job, array $data): array
     {
-        return $job->type === SourcingJob::SEARCH ? $this->search($job, $data) : $this->product($job, $data);
+        return match ($job->type) {
+            SourcingJob::SEARCH => $this->search($job, $data),
+            SourcingJob::ORDER => app(SourcingBuyer::class)->finished($job, $data),
+            default => $this->product($job, $data),
+        };
     }
 
     /**
