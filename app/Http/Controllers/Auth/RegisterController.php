@@ -209,6 +209,7 @@ class RegisterController extends Controller
         // ใช้ basicId จริงจาก Messaging token — ไม่ใช่ OA ที่ผูกกับ Login channel (ซึ่งตอนนี้เป็นของจันทรา)
         // 🧭 เลือกร้านค้า/ไรเดอร์ไว้ → พาไปหน้ายื่นขอเปิดร้าน / ใบสมัครไรเดอร์ต่อเลย ไม่ต้องหาเมนูเอง
         $intent = $validated['signup_intent'] ?? null;
+        app(\App\Services\Classroom\ClassroomFirstVisit::class)->rememberIntent($user, $intent);
         $nextStep = SignupIntent::nextStepPath($intent);
         $redirect = ($nextStep ? redirect($nextStep) : redirect()->route('user.home'))
             ->with('success', SignupIntent::welcomeMessage($intent) ?? 'ลงทะเบียนสำเร็จ! ยินดีต้อนรับสู่ระบบสายงาน');

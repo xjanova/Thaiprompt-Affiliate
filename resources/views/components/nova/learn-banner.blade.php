@@ -34,13 +34,13 @@
     @push('styles')<link rel="stylesheet" href="{{ asset('theme-nova/member/promo-banners.css') }}?v={{ filemtime(public_path('theme-nova/member/promo-banners.css')) }}">@endpush
 @endonce
 <div {{ $attributes->merge(['class' => 'nvm-pb']) }}>
-    <section data-tour="member.dashboard.learn" class="nvm-pb-learn" aria-label="ห้องเรียนไทยพร้อม" data-learn-banner="{{ $invite['state'] }}">
+    <section data-tour="member.dashboard.learn" class="nvm-pb-learn" aria-label="ห้องเรียนเศรษฐี" data-learn-banner="{{ $invite['state'] }}">
         <span class="nvm-pb__bg" aria-hidden="true">
             <img src="{{ asset('images/classroom/hero.webp') }}" alt="" width="1600" height="900" loading="lazy">
             <i class="nvm-pb__shine"></i>
         </span>
         <div class="nvm-pb__txt">
-            <span class="nvm-pb__eyebrow">ห้องเรียนไทยพร้อม<em>เรียนฟรี</em></span>
+            <span class="nvm-pb__eyebrow">ห้องเรียนเศรษฐี<em>เรียนฟรี</em></span>
             <h2>{{ $title }}</h2>
             <p>{{ $text }}</p>
             @if($showBar)

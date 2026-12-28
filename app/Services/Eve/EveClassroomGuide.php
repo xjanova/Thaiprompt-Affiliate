@@ -128,7 +128,7 @@ class EveClassroomGuide
         }
 
         return Route::has('user.classroom.index')
-            ? ['label' => 'เข้าห้องเรียน', 'url' => route('user.classroom.index')]
+            ? ['label' => 'เข้าห้องเรียนเศรษฐี', 'url' => route('user.classroom.index')]
             : null;
     }
 

@@ -27,7 +27,7 @@
      x-init="boot()">
 
     <div class="nvm-cv-row nvm-cv-row--between">
-        <a href="{{ route('user.classroom.index') }}" class="nvm-btn nvm-btn--line nvm-btn--sm nvm-cv-back"><svg class="nvm-ico"><use href="#nvm-i-arrow"/></svg>ห้องเรียน</a>
+        <a href="{{ route('user.classroom.index') }}" class="nvm-btn nvm-btn--line nvm-btn--sm nvm-cv-back"><svg class="nvm-ico"><use href="#nvm-i-arrow"/></svg>ห้องเรียนเศรษฐี</a>
         <span class="nvm-chip nvm-chip--gold">คู่มือใช้งาน</span>
     </div>
 
@@ -136,7 +136,7 @@
                         บทถัดไป: {{ \Illuminate\Support\Str::limit($guide['chapters'][$ci + 1]['title'], 30) }}<svg class="nvm-ico"><use href="#nvm-i-chev"/></svg>
                     </a>
                 @else
-                    <a href="{{ route('user.classroom.index') }}" class="nvm-btn nvm-btn--line">กลับห้องเรียน<svg class="nvm-ico"><use href="#nvm-i-chev"/></svg></a>
+                    <a href="{{ route('user.classroom.index') }}" class="nvm-btn nvm-btn--line">กลับห้องเรียนเศรษฐี<svg class="nvm-ico"><use href="#nvm-i-chev"/></svg></a>
                 @endif
             </div>
         </section>

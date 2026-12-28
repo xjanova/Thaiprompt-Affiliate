@@ -124,6 +124,10 @@
                     init() {
                         var self = this;
                         window.addEventListener('resize', function () { if (window.innerWidth >= 1100 && self.menuOpen) self.closeMenu(); });
+                        // น้อง Eve พาเข้าห้องเรียนครั้งแรก: จอแคบเมนูซ่อนอยู่ในลิ้นชัก ต้องกางให้ก่อนจึงชี้ได้
+                        window.addEventListener('eve-tour:start', function (e) {
+                            if (e.detail && e.detail.tour === 'learn.first' && window.innerWidth < 1100) self.openMenu();
+                        });
                     }
                 };
             });

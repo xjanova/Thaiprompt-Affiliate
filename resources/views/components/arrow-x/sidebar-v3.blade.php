@@ -108,11 +108,19 @@
          x-data="{ mlmOpen: {{ request()->routeIs('admin.mlm.*') || request()->routeIs('admin.mlm-prospects.*') ? 'true' : 'false' }} }"
          x-init="$nextTick(() => { $store.sidebar.setNavElement($refs.sidebarNav); $store.sidebar.scrollToActiveMenu(); })">
 
+        {{-- เมนูเด่น (featured ใน config/menus.php) อยู่บนสุดเสมอ เหนือเมนูปักหมุด --}}
+        @foreach($menus as $menu)
+            @if(! empty($menu['featured']))
+                <x-classroom.menu-link :menu="$menu" expand="$store.sidebar.shouldExpand" />
+            @endif
+        @endforeach
+
         {{-- Pinned Menus Section --}}
         <x-menu.pinned-section :dashboardType="$type" />
 
             {{-- Dynamic Menu for User/Seller (from MenuService) --}}
             @foreach($menus as $menu)
+                @continue(! empty($menu['featured']))
                 @if(isset($menu['submenu']) && count($menu['submenu']) > 0)
                     {{-- Menu with Submenu (Pinnable Group) --}}
                     @php

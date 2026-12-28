@@ -137,7 +137,7 @@ export default function ClassroomGuideScreen() {
           icon="book-open"
           title="ไม่พบคู่มือนี้"
           message="คู่มือเล่มนี้อาจถูกย้ายหรือยังไม่เปิดให้ใช้งาน"
-          actionLabel="กลับไปห้องเรียน"
+          actionLabel="กลับไปห้องเรียนเศรษฐี"
           onAction={() => router.replace('/classroom' as never)}
         />
       );

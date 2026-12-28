@@ -266,7 +266,7 @@ export default function ClassroomCourseScreen() {
             icon={state.notFound ? 'graduation-cap' : undefined}
             title={state.notFound ? 'ไม่พบหลักสูตรนี้' : undefined}
             message={state.notFound ? 'หลักสูตรอาจปิดไปแล้ว กลับไปเลือกหลักสูตรอื่นนะ' : state.message}
-            actionLabel={state.notFound ? 'กลับห้องเรียน' : 'ลองใหม่'}
+            actionLabel={state.notFound ? 'กลับห้องเรียนเศรษฐี' : 'ลองใหม่'}
             onAction={state.notFound ? () => router.back() : load}
           />
         ) : (
@@ -300,7 +300,7 @@ export default function ClassroomCourseScreen() {
     const quizWaiting = c.has_exam && !c.quiz_unlocked;
 
     return (
-      <Screen title="หลักสูตร" subtitle={c.category?.name ?? 'ห้องเรียน'} refreshing={refreshing} onRefresh={onRefresh}>
+      <Screen title="หลักสูตร" subtitle={c.category?.name ?? 'ห้องเรียนเศรษฐี'} refreshing={refreshing} onRefresh={onRefresh}>
         {/* ---------- หัวหลักสูตร ---------- */}
         <LinearGradient colors={gradients.navy} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.hero}>
           <View style={styles.heroRow}>
@@ -509,7 +509,7 @@ export default function ClassroomCourseScreen() {
   }
 
   return (
-    <Screen title={roleName ? `หลักสูตร${roleName}` : 'หลักสูตร'} subtitle="ห้องเรียน" refreshing={refreshing} onRefresh={onRefresh}>
+    <Screen title={roleName ? `หลักสูตร${roleName}` : 'หลักสูตร'} subtitle="ห้องเรียนเศรษฐี" refreshing={refreshing} onRefresh={onRefresh}>
       {/* ---------- หัวหลักสูตร (การ์ดน้ำเงิน) ---------- */}
       <LinearGradient colors={gradients.navy} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.hero}>
         <View style={styles.heroRow}>

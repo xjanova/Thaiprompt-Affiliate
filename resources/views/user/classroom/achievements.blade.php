@@ -6,7 +6,7 @@
 --}}
 @extends('layouts.user-nova')
 
-@section('title', $pageTitle ?? 'ความสำเร็จในห้องเรียน')
+@section('title', $pageTitle ?? 'ความสำเร็จในห้องเรียนเศรษฐี')
 
 @push('styles')
     <link rel="stylesheet" href="{{ asset('theme-nova/member/classroom-video.css') }}?v={{ filemtime(public_path('theme-nova/member/classroom-video.css')) }}">
@@ -28,7 +28,7 @@
 <section class="nvm-ph" aria-labelledby="nvm-cv-h">
     <div class="nvm-ph__in">
         <div class="nvm-ph__txt">
-            <a class="nvm-ph__back" href="{{ route('user.classroom.index') }}"><svg class="nvm-ico"><use href="#nvm-i-arrow"/></svg>ห้องเรียน</a>
+            <a class="nvm-ph__back" href="{{ route('user.classroom.index') }}"><svg class="nvm-ico"><use href="#nvm-i-arrow"/></svg>ห้องเรียนเศรษฐี</a>
             <div class="nvm-eyebrow nvm-latin">Achievements</div>
             <h1 id="nvm-cv-h">ตราสัญลักษณ์และอันดับ</h1>
             <p class="nvm-ph__lead">เรียนจบบท ทำแบบฝึกหัด และเรียนจบหลักสูตรเพื่อสะสม XP เลื่อนเลเวล และปลดล็อกตราสัญลักษณ์</p>

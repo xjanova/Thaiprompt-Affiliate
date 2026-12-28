@@ -3,6 +3,7 @@
 namespace App\Services\Classroom;
 
 use App\Models\ClassroomCourse;
+use App\Models\ClassroomStart;
 use App\Models\FreshMarketSeller;
 use App\Models\Rider;
 use App\Models\User;
@@ -100,7 +101,7 @@ class ClassroomPaths
     }
 
     /**
-     * เส้นทางที่เปิดให้ก่อนตามสิ่งที่ผู้ใช้ทำอยู่ (เปลี่ยนเองได้) — ร้าน e-commerce → ร้าน e-commerce, ร้านตลาดไทยพร้อม → ร้านตลาดไทยพร้อม, เป็นไรเดอร์ → ไรเดอร์, ที่เหลือ → นักธุรกิจ
+     * เส้นทางที่เปิดให้ก่อนตามสิ่งที่ผู้ใช้ทำอยู่ (เปลี่ยนเองได้) — ร้าน e-commerce → ร้าน e-commerce, ร้านตลาดไทยพร้อม → ร้านตลาดไทยพร้อม, เป็นไรเดอร์ → ไรเดอร์, ที่เหลือ → ตามประเภทที่เลือกตอนสมัคร ไม่มี = นักธุรกิจ
      */
     public function suggest(User $user): string
     {
@@ -113,7 +114,8 @@ class ClassroomPaths
         if ($user->role === 'rider' || Rider::query()->where('user_id', $user->id)->exists()) {
             return ClassroomCourse::ROLE_RIDER;
         }
+        $chosen = (string) ClassroomStart::query()->where('user_id', $user->id)->value('audience');
 
-        return ClassroomCourse::ROLE_PARTNER;
+        return isset(self::PATHS[$chosen]) ? $chosen : ClassroomCourse::ROLE_PARTNER;
     }
 }

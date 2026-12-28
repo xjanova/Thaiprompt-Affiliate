@@ -31,7 +31,7 @@ class ClassroomInvite
 
     /**
      * @param  string|null  $audience  เส้นทางของหน้านั้น (seller / rider / ...) — ไม่ส่ง = ดูจากสิ่งที่ผู้ใช้ทำอยู่
-     * @return array{state: string, audience: string, courses: int, lessons: int, course: string|null, done: int, total: int, progress_pct: int, url: string, map_url: string}|null
+     * @return array{state: string, audience: string, courses: int, lessons: int, course: string|null, course_id: int|null, done: int, total: int, progress_pct: int, url: string, map_url: string}|null
      */
     public function for(User $user, ?string $audience = null): ?array
     {
@@ -102,6 +102,7 @@ class ClassroomInvite
             'courses' => $courses->count(),
             'lessons' => (int) $courses->sum('active_lessons_count'),
             'course' => null,
+            'course_id' => null,
             'done' => 0,
             'total' => 0,
             'progress_pct' => 0,
@@ -123,6 +124,7 @@ class ClassroomInvite
         return [
             'state' => $enrollments->isEmpty() ? self::STATE_NEW : self::STATE_NEXT,
             'course' => $next->title,
+            'course_id' => (int) $next->id,
             'total' => (int) $next->active_lessons_count,
             'url' => route('user.classroom.course', $next->id),
         ] + $base;
@@ -148,6 +150,7 @@ class ClassroomInvite
         return [
             'state' => $nextLesson === null ? self::STATE_EXAM : self::STATE_RESUME,
             'course' => $course->title,
+            'course_id' => (int) $course->id,
             'done' => $done->count(),
             'total' => $total,
             'progress_pct' => $total > 0 ? (int) floor($done->count() * 100 / $total) : 0,

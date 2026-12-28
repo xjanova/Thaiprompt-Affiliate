@@ -12,6 +12,15 @@ use App\Http\Controllers\Api\V1\ClassroomApiController;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('classroom')->name('api.v1.classroom.')->controller(ClassroomApiController::class)->group(function () {
+    // 🎒 (2026-12-28) เข้าห้องเรียนเศรษฐีครั้งแรก
+    Route::get('/start', 'start')
+        ->middleware('throttle:60,1,api-classroom-read')
+        ->name('start.show');
+
+    Route::post('/start', 'markStarted')
+        ->middleware('throttle:20,1,api-classroom-start')
+        ->name('start.store');
+
     Route::get('/courses', 'courses')
         ->middleware('throttle:60,1,api-classroom-read')
         ->name('courses.index');

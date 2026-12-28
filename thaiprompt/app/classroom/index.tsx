@@ -30,6 +30,16 @@ import { loadClassroomCourses, peekClassroomCourses } from '@/components/classro
 import { audienceIconName, categoryIconName, lessonHref, orderCourses } from '@/components/classroom/classroomLogic';
 import { LevelSummaryCard, LmsCourseCard, MyCourseRow } from '@/components/classroom/LmsKit';
 import { getLmsCatalog, getLmsMy, type LmsCatalog, type LmsCourseSummary, type LmsMy } from '@/components/classroom/lmsApi';
+import { ClassroomFeatureCard } from '@/components/classroom/ClassroomFeatureCard';
+import { TourTarget, useEveTour } from '@/components/eve/tour/EveTour';
+import {
+  CLASSROOM_NAME,
+  FIRST_COURSE_TARGET,
+  firstCourseTour,
+  getClassroomStart,
+  markClassroomEntered,
+  type ClassroomStartPlan,
+} from '@/services/api/classroomStartApi';
 import { useAuthStore } from '@/stores/authStore';
 import { useEkycStore } from '@/stores/ekycStore';
 import { checkIsSeller } from '@/services/api/merchantApi';
@@ -72,6 +82,9 @@ export default function ClassroomHomeScreen() {
   const [debouncedQuery, setDebouncedQuery] = useState('');
   const catalogSeqRef = useRef(0);
   const mountedRef = useRef(true);
+  /** เข้าครั้งแรก → น้อง Eve ชี้คอร์สแรกที่ตรงกับประเภทที่สมัครมา */
+  const [firstPlan, setFirstPlan] = useState<ClassroomStartPlan | null>(null);
+  const startTour = useEveTour()?.startTour;
   // 📖 คู่มือใช้งานทีละขั้น (อ่านอย่างเดียว) — ว่าง/server รุ่นเก่า = ซ่อนทั้งส่วน
   const [guides, setGuides] = useState<GuideSummary[]>([]);
   const [guideProgress, setGuideProgress] = useState<Record<string, number>>({});
@@ -138,6 +151,29 @@ export default function ClassroomHomeScreen() {
       loadGuides().catch(() => {});
     }, [load, loadMy, loadGuides])
   );
+
+  // เข้าห้องเรียนครั้งแรก: ถามก่อนว่าเริ่มคอร์สไหน แล้วค่อยบันทึกว่าเข้าแล้ว
+  useFocusEffect(
+    useCallback(() => {
+      if (!userId) return undefined;
+      let alive = true;
+      getClassroomStart(userId)
+        .then((plan) => {
+          if (alive && plan.needed && plan.course) setFirstPlan(plan);
+          return markClassroomEntered(userId);
+        })
+        .catch(() => undefined);
+      return () => {
+        alive = false;
+        setFirstPlan(null);
+      };
+    }, [userId])
+  );
+
+  // การ์ดคอร์สแรกขึ้นจอแล้วค่อยเริ่มชี้
+  useEffect(() => {
+    if (firstPlan?.lock) startTour?.(firstCourseTour(firstPlan)).catch(() => undefined);
+  }, [firstPlan, startTour]);
 
   // แคตตาล็อก: โหลดเมื่อเปิดหน้า และเมื่อเปลี่ยนหมวด/คำค้น
   useFocusEffect(
@@ -219,7 +255,7 @@ export default function ClassroomHomeScreen() {
           <EmptyState
             compact
             icon="graduation-cap"
-            title="ห้องเรียนยังไม่เปิดให้บริการ"
+            title="ห้องเรียนเศรษฐียังไม่เปิดให้บริการ"
             message="ทีมงานกำลังเตรียมหลักสูตร เปิดเมื่อไหร่จะแจ้งให้ทราบนะ"
           />
         );
@@ -301,7 +337,19 @@ export default function ClassroomHomeScreen() {
   };
 
   return (
-    <Screen title="ห้องเรียน" subtitle="อบรมสั้นๆ รับตราความน่าเชื่อถือ" refreshing={refreshing} onRefresh={onRefresh}>
+    <Screen title={CLASSROOM_NAME} subtitle="อบรมสั้นๆ รับตราความน่าเชื่อถือ" refreshing={refreshing} onRefresh={onRefresh}>
+      {/* ---------- เข้าครั้งแรก: เริ่มที่คอร์สนี้ ---------- */}
+      {!!firstPlan?.course && (
+        <TourTarget id={FIRST_COURSE_TARGET} style={styles.firstCourse}>
+          <ClassroomFeatureCard
+            first
+            title="เริ่มที่นี่"
+            subtitle={firstPlan.course.title}
+            onPress={() => router.push(`/classroom/${firstPlan.course?.id}` as never)}
+          />
+        </TourTarget>
+      )}
+
       {/* ---------- เลเวล / XP / ตรา / ใบประกาศ ---------- */}
       {my.kind === 'ready' && (
         <>
@@ -445,6 +493,7 @@ export default function ClassroomHomeScreen() {
 }
 
 const styles = StyleSheet.create({
+  firstCourse: { marginBottom: spacing.lg },
   hero: {
     borderRadius: radii.xl,
     padding: spacing.xl,

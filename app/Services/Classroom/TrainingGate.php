@@ -105,7 +105,7 @@ class TrainingGate
         $title = $this->passableCourse($role)?->title ?? 'อบรม'.(ClassroomCourse::ROLE_LABELS[$role] ?? '');
         $then = $role === ClassroomCourse::ROLE_RIDER ? 'เปิดรับงาน' : 'เปิดร้าน';
 
-        return 'กรุณาเข้าห้องเรียน เรียนและสอบผ่านคอร์ส "'.$title.'" ก่อน จึงจะ'.$then.'ได้';
+        return 'กรุณาเข้าห้องเรียนเศรษฐี เรียนและสอบผ่านคอร์ส "'.$title.'" ก่อน จึงจะ'.$then.'ได้';
     }
 
     /**

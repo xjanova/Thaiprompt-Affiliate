@@ -96,9 +96,9 @@
         {{-- 🎓 ห้องเรียน (2026-12-26 แทนปุ่ม wiki ที่เจ้าของสั่งปิด) --}}
         <a href="{{ route('user.classroom.index') }}"
            class="hidden sm:inline-flex items-center gap-1.5 sm:gap-2 px-2 sm:px-3 py-1.5 sm:py-2 text-xs sm:text-sm font-bold rounded-lg sm:rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white shadow-lg"
-           title="ห้องเรียน เรียนวิธีใช้งานฟรี">
+           title="ห้องเรียนเศรษฐี เรียนวิธีใช้งานฟรี">
             <span class="text-sm sm:text-base">🎓</span>
-            <span class="hidden xs:inline">ห้องเรียน</span>
+            <span class="hidden xs:inline">ห้องเรียนเศรษฐี</span>
         </a>
 
         {{-- Search Bar (Hidden on Mobile) --}}
@@ -194,7 +194,7 @@
                 <a href="{{ route('user.classroom.index') }}"
                    class="flex items-center gap-3 px-4 py-3 hover:bg-white/10 transition-all text-white text-sm">
                     <span class="text-lg">🎓</span>
-                    <span>ห้องเรียน</span>
+                    <span>ห้องเรียนเศรษฐี</span>
                 </a>
 
                 {{-- Video Coins (ซ่อนบน sm) --}}
@@ -398,7 +398,7 @@
                         <div class="w-9 h-9 rounded-lg bg-white/10 flex items-center justify-center text-white/80 group-hover:bg-indigo-500/30 group-hover:text-white transition-all">
                             <i class="fas {{ $isAdmin ? 'fa-book-open' : 'fa-graduation-cap' }}"></i>
                         </div>
-                        <span class="text-white text-sm drop-shadow">{{ $isAdmin ? 'คู่มือผู้ดูแลระบบ' : 'ห้องเรียน' }}</span>
+                        <span class="text-white text-sm drop-shadow">{{ $isAdmin ? 'คู่มือผู้ดูแลระบบ' : 'ห้องเรียนเศรษฐี' }}</span>
                     </a>
                 </div>
 

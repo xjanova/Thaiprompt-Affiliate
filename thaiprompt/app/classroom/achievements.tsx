@@ -113,7 +113,7 @@ export default function ClassroomAchievementsScreen() {
             icon="medal"
             title="ยังไม่เปิดให้บริการ"
             message="ระบบตราและอันดับกำลังจะมาเร็วๆ นี้"
-            actionLabel="กลับห้องเรียน"
+            actionLabel="กลับห้องเรียนเศรษฐี"
             onAction={() => router.back()}
           />
         ) : (
@@ -130,7 +130,7 @@ export default function ClassroomAchievementsScreen() {
   const meInBoard = leaderboard.some((r) => r.is_me);
 
   return (
-    <Screen title="ตราและอันดับ" subtitle="ห้องเรียน" refreshing={refreshing} onRefresh={onRefresh}>
+    <Screen title="ตราและอันดับ" subtitle="ห้องเรียนเศรษฐี" refreshing={refreshing} onRefresh={onRefresh}>
       <LevelSummaryCard summary={summary} onPressCertificates={() => router.push('/classroom/certificates' as never)} />
 
       {/* ---------- ตรา ---------- */}

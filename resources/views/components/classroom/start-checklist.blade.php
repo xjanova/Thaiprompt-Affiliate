@@ -95,7 +95,7 @@
             <a href="{{ $scUrl }}">{{ $scCourse['title'] }}</a>
             <p>{{ $scTotal }} บท ใช้เวลาประมาณ {{ \App\Models\ClassroomLesson::minutesText($scCourse['estimated_seconds']) }} เรียนฟรี</p>
         </div>
-        <a class="nvm-btn nvm-btn--gold" href="{{ $scHref }}"><svg class="nvm-ico"><use href="#nvm-i-send"/></svg>{{ $scCta }}</a>
+        <a class="nvm-btn nvm-btn--gold" data-tour="learn.first.start" href="{{ $scHref }}"><svg class="nvm-ico"><use href="#nvm-i-send"/></svg>{{ $scCta }}</a>
     </div>
     <p class="nvm-sc__foot">คอร์สอื่นในห้องเรียนไม่บังคับ เลือกเรียนเพิ่มทีหลังได้</p>
 </section>
