@@ -2,6 +2,7 @@
 
 namespace App\Services\Sourcing;
 
+use App\Models\Product;
 use App\Models\Sourcing\SourcedProduct;
 use App\Models\Sourcing\SourcingJob;
 use App\Models\Sourcing\SourcingKeyword;
@@ -18,6 +19,12 @@ class SourcingPlanner
     private const SEARCHES_PER_DAY = 15;
 
     private const REFRESH_BATCH = 60;
+
+    /** ราคาที่ตรวจภายในกี่ชั่วโมงถือว่าใหม่พอสำหรับคนที่กำลังจะซื้อ */
+    private const CART_FRESH_HOURS = 3;
+
+    /** งานเร่งค้างคิวได้ไม่เกินนี้ กันคนกดใส่ตะกร้ารัว ๆ จนเปิดหน้าไม่ทัน */
+    private const SOON_LIMIT = 30;
 
     public function __construct(private readonly SourcingQueue $queue) {}
 
@@ -70,7 +77,8 @@ class SourcingPlanner
 
         $due = SourcedProduct::where('next_check_at', '<=', now())->whereHas('product')->orderBy('next_check_at')->limit($room)->get();
         foreach ($due as $source) {
-            $this->refresh($source, SourcingJob::PRIORITY_REFRESH);
+            // Flash Sale จบแล้ว ราคาน่าจะขึ้น ตรวจก่อนงานอื่น
+            $this->refresh($source, $source->price_until?->isPast() ? SourcingJob::PRIORITY_SOON : SourcingJob::PRIORITY_REFRESH);
         }
 
         // เครื่องปิดไปนาน: ราคาที่ไม่ได้ตรวจเกินกำหนดห้ามขายต่อ (ทุนอาจขึ้นไปแล้ว)
@@ -78,6 +86,46 @@ class SourcingPlanner
             ->limit(500)->get()->each(fn ($s) => app(SourcingPublisher::class)->stopSelling($s, SourcedProduct::STALE, 'ตรวจราคาไม่ได้นานเกินกำหนด'));
 
         return $due->count();
+    }
+
+    /**
+     * ลูกค้าหยิบใส่ตะกร้า → ตรวจราคาและสต็อกจริงให้ทันก่อนจ่ายเงิน
+     *
+     * @return bool ส่งตรวจไหม (เพิ่งตรวจไป / ไม่ใช่ของจากต้นทาง = ไม่ส่ง)
+     */
+    public function checkBeforeBuying(int $productId): bool
+    {
+        $product = Product::whereKey($productId)->whereNotNull('external_platform')->where('is_affiliate', false)->first(['id', 'parent_product_id']);
+        $source = $product ? SourcedProduct::where('product_id', $product->parent_product_id ?: $product->id)->where('status', SourcedProduct::ACTIVE)->first() : null;
+        $fresh = $source?->checked_at?->gt(now()->subHours(self::CART_FRESH_HOURS)) && ! $source->price_until?->isPast();
+        if (! $source || $fresh || $this->askedSince($source, now()->subMinutes(30))
+            || SourcingJob::where('status', 'queued')->where('priority', SourcingJob::PRIORITY_SOON)->count() >= self::SOON_LIMIT) {
+            return false;
+        }
+        $this->refresh($source, SourcingJob::PRIORITY_SOON);
+
+        return true;
+    }
+
+    /**
+     * หน้าสรุปยอดก่อนจ่าย (เว็บและแอป): ของที่ค้างตะกร้ามานานได้ตรวจราคาอีกรอบ · ล้มได้โดยไม่กระทบการสั่งซื้อ
+     *
+     * @param  iterable<Product|null>  $products
+     */
+    public static function checkCart(iterable $products): void
+    {
+        foreach ($products as $product) {
+            if ($product && filled($product->external_platform) && ! $product->is_affiliate) {
+                rescue(fn () => app(self::class)->checkBeforeBuying((int) $product->id));
+            }
+        }
+    }
+
+    /** มีงานเปิดหน้าสินค้านี้ตั้งแต่เวลานี้แล้วไหม */
+    public function askedSince(SourcedProduct $source, \DateTimeInterface $since): bool
+    {
+        return SourcingJob::where('type', SourcingJob::PRODUCT)->where('query_key', $source->platform.':'.$source->item_id)
+            ->where('created_at', '>', $since)->exists();
     }
 
     public function refresh(SourcedProduct $source, int $priority): SourcingJob

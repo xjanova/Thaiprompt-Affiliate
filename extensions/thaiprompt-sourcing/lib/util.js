@@ -26,6 +26,25 @@ export function backoffMs(attempt, random = Math.random) {
   return Math.min(60_000, Math.round(base * (1 + random() * 0.2)));
 }
 
+const HOUR_MS = 3_600_000;
+
+/** พักกี่มิลลิวินาทีหลังถูกขอยืนยันตัวตนครั้งที่ tries: 2, 4, 8, 12, 12... ชั่วโมง บวกสุ่มไม่เกิน 20% */
+export function captchaWaitMs(tries, random = Math.random) {
+  const hours = Math.min(12, 2 * 2 ** (Math.min(Math.max(1, tries), 10) - 1));
+  return Math.round(hours * HOUR_MS * (1 + random() * 0.2));
+}
+
+/** ถูกถามครั้งที่เท่าไร: นับต่อถ้ายังติดอยู่ หรือเพิ่งผ่านไปไม่ถึง 24 ชั่วโมง */
+export function nextCaptchaTries(captcha, last, now) {
+  const recent = last && now - last.clearedAt < 24 * HOUR_MS ? last.tries : 0;
+  return Math.min(10, (captcha ? captcha.tries ?? 1 : recent) + 1);
+}
+
+/** เวลาที่จะลองเปิดหน้าใหม่เอง (สถานะจากรุ่น 1.0.0 ไม่มี retryAt) */
+export function captchaRetryAt(captcha) {
+  return captcha.retryAt ?? captcha.at + 2 * HOUR_MS;
+}
+
 /** ระยะพักระหว่างงาน: ไม่ต่ำกว่าค่าที่เซิร์ฟเวอร์กำหนด บวกสุ่มไม่เกิน 30% */
 export function gapWithJitter(minGapMs, random = Math.random) {
   return Math.round(minGapMs * (1 + random() * 0.3));

@@ -3,7 +3,7 @@
  * ข้อมูลทุกอย่างใส่ด้วย textContent เท่านั้น
  */
 import { getSettings, getState } from '../lib/store.js';
-import { dayKey } from '../lib/util.js';
+import { captchaRetryAt, dayKey } from '../lib/util.js';
 
 const STALE_MS = 5 * 60_000;
 const $ = (id) => document.getElementById(id);
@@ -31,7 +31,7 @@ function describeStatus(settings, state, job) {
   if (state.conn === 'retrying') return ['wait', 'ติดต่อเว็บไม่ได้ กำลังลองใหม่', 'ระบบจะเชื่อมต่อให้เองเมื่อเว็บกลับมา'];
   if (state.conn !== 'online') return ['wait', 'กำลังเชื่อมต่อ', ''];
   if (Date.now() - state.lastContactAt > STALE_MS) return ['wait', 'ขาดการติดต่อไปนาน', 'กำลังเริ่มทำงานใหม่'];
-  if (state.captcha) return ['wait', 'เชื่อมต่อแล้ว รอคนยืนยันตัวตน', 'ยังไม่รับงานใหม่'];
+  if (state.captcha) return ['wait', 'พักงาน Lazada ขอยืนยันตัวตน', 'ยังไม่รับงานใหม่'];
   if (state.config.paused) return ['wait', 'เชื่อมต่อแล้ว เว็บสั่งพักงาน', 'จะเริ่มเองเมื่อเปิดรับงานในเว็บ'];
   return ['good', 'เชื่อมต่อแล้ว', 'ว่าง รองานใหม่จากเว็บ'];
 }
@@ -51,6 +51,11 @@ async function render() {
   setText('worker', state.workerName ?? new URL(settings.siteUrl).host);
   $('power').setAttribute('aria-checked', String(settings.enabled));
   $('captcha').hidden = !state.captcha;
+  if (state.captcha) {
+    const at = captchaRetryAt(state.captcha);
+    setText('captcha-retry', at > Date.now()
+      ? new Date(at).toLocaleString('th-TH', { dateStyle: 'medium', timeStyle: 'short' }) : 'เมื่อมีงานในคิว');
+  }
   $('status').dataset.tone = tone;
   setText('status', title);
   setText('job', currentJob?.text ?? note);

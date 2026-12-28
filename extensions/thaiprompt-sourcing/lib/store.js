@@ -17,7 +17,8 @@ const EMPTY_STATE = {
   conn: 'setup', // setup | stopped | connecting | online | unauthorized | retrying
   workerName: null,
   config: cleanConfig(null),
-  captcha: null, // {url, at}
+  captcha: null, // {url, at, tries, retryAt}
+  lastCaptcha: null, // {tries, clearedAt} ใช้พักนานขึ้นเมื่อถูกถามซ้ำในวันเดียวกัน
   lastNotifyAt: 0,
   lastContactAt: 0,
   lastError: null, // {text, at}

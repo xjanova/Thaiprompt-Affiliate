@@ -17,7 +17,7 @@ class SourcingWorker extends Model
 
     protected $fillable = [
         'name', 'token_hash', 'token_prefix', 'is_active', 'version', 'captcha', 'captcha_url',
-        'last_seen_at', 'alerted_at', 'last_ip',
+        'captcha_tries', 'captcha_since', 'captcha_retry_at', 'slow_until', 'last_seen_at', 'alerted_at', 'last_ip',
     ];
 
     protected $hidden = ['token_hash'];
@@ -25,6 +25,10 @@ class SourcingWorker extends Model
     protected $casts = [
         'is_active' => 'boolean',
         'captcha' => 'boolean',
+        'captcha_tries' => 'integer',
+        'captcha_since' => 'datetime',
+        'captcha_retry_at' => 'datetime',
+        'slow_until' => 'datetime',
         'last_seen_at' => 'datetime',
         'alerted_at' => 'datetime',
     ];

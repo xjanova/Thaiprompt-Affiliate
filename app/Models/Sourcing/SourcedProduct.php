@@ -22,6 +22,7 @@ class SourcedProduct extends Model
     protected $fillable = [
         'product_id', 'platform', 'item_id', 'url', 'seller_name', 'origin', 'keyword_id', 'markup_percent', 'cost',
         'shipping_cost', 'profit', 'sold_count', 'status', 'status_note', 'fail_count', 'checked_at', 'next_check_at',
+        'price_until', 'feed_price', 'feed_checked_at',
     ];
 
     protected $casts = [
@@ -31,6 +32,9 @@ class SourcedProduct extends Model
         'profit' => 'float',
         'checked_at' => 'datetime',
         'next_check_at' => 'datetime',
+        'price_until' => 'datetime', // ราคา Flash Sale จบเมื่อไร
+        'feed_price' => 'float',
+        'feed_checked_at' => 'datetime',
     ];
 
     public function product(): BelongsTo

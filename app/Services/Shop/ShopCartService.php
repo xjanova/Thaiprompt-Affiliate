@@ -687,6 +687,7 @@ class ShopCartService
      */
     public function quoteLines(User $user, Collection $lines, array $opts = []): array
     {
+        \App\Services\Sourcing\SourcingPlanner::checkCart($lines->pluck('product'));
         $deliveryMethod = Order::normalizeDeliveryMethod($opts['delivery_method'] ?? null);
 
         $address = null;

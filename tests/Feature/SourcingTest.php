@@ -244,6 +244,112 @@ class SourcingTest extends TestCase
         $this->assertSame('TH1', $order->fresh()->tracking_number);
     }
 
+    public function test_a_machine_asked_to_verify_rests_and_gets_one_page_to_try_when_the_rest_is_over(): void
+    {
+        app(SourcingQueue::class)->push('lazada', SourcingJob::SEARCH, SourcingJob::ORIGIN_AUTO, ['keyword' => 'ก', 'page' => 1], SourcingJob::PRIORITY_AUTO);
+        $admin = $this->admin();
+        $alerts = fn () => \Illuminate\Support\Facades\DB::table('notifications')->where('notifiable_id', $admin->id)->count()
+            + (\Illuminate\Support\Facades\Schema::hasColumn('notifications', 'user_id') ? \Illuminate\Support\Facades\DB::table('notifications')->where('user_id', $admin->id)->count() : 0);
+        $state = ['captcha' => true, 'captcha_url' => 'https://www.lazada.co.th/x', 'captcha_tries' => 1, 'captcha_retry_in' => 7200];
+
+        $this->api('claim', ['wait' => 0, 'state' => $state])->assertOk()->assertJsonPath('job', null);
+        $worker = $this->worker->fresh();
+        $this->assertTrue($worker->captcha);
+        $this->assertTrue($worker->captcha_retry_at->isFuture());
+        $this->assertSame(0, $alerts(), 'พักรอบแรกและไม่มีลูกค้ารอ ต้องไม่กวนใคร');
+
+        $job = $this->api('claim', ['wait' => 0, 'state' => ['captcha_trial' => true, 'captcha_retry_in' => 0] + $state])->assertOk()->json('job');
+        $this->assertNotNull($job);
+        $this->assertTrue($this->worker->fresh()->captcha, 'ยังไม่รู้ผลต้องยังถือว่าติดอยู่');
+        $this->finish($job, null, 'captcha');
+        $this->assertSame('queued', SourcingJob::sole()->status);
+
+        $this->api('claim', ['wait' => 0, 'state' => ['captcha_tries' => 3] + $state])->assertOk();
+        $this->assertGreaterThan(0, $alerts(), 'ลองเองไม่ผ่านหลายรอบต้องขอให้คนช่วย');
+        $this->actingAs($admin)->get(route('admin.lazada-hub.sourcing.index'))->assertOk()->assertSee('จะลองใหม่เอง');
+
+        $this->api('claim', ['wait' => 0, 'state' => ['captcha' => false]])->assertOk()->assertJsonPath('job.id', $job['id']);
+        $this->assertFalse($this->worker->fresh()->captcha);
+        $this->assertTrue($this->worker->fresh()->slow_until->isFuture());
+    }
+
+    public function test_a_price_is_checked_again_when_the_flash_sale_ends_or_a_customer_takes_an_old_one(): void
+    {
+        $page = $this->pdp();
+        $page['fields']['flashSale'] = ['23924846227' => ['start' => -1000, 'end' => 7200000], '23924846228' => ['start' => 5000, 'end' => 60000]];
+        $source = $this->publish();
+        app(SourcingPublisher::class)->refresh($source, (new LazadaSource)->product($page));
+        $this->assertEqualsWithDelta(121, now()->diffInMinutes($source->fresh()->next_check_at), 1);
+
+        $child = Product::where('parent_product_id', $source->product_id)->where('external_product_id', '23924846227')->firstOrFail();
+        $planner = app(SourcingPlanner::class);
+        $this->assertFalse($planner->checkBeforeBuying($child->id), 'เพิ่งตรวจไปไม่ต้องตรวจซ้ำ');
+
+        $this->travel(3)->hours();
+        \App\Models\ShoppingCart::create(['user_id' => User::factory()->create()->id, 'product_id' => $child->id, 'quantity' => 1]);
+        $this->assertSame(SourcingJob::PRIORITY_SOON, SourcingJob::sole()->priority);
+        SourcingPlanner::checkCart([$child, null]);
+        $this->assertSame(1, SourcingJob::count(), 'คนถัดไปใช้ผลรอบเดียวกัน');
+    }
+
+    public function test_the_official_api_only_signals_which_page_to_read_again(): void
+    {
+        $source = $this->publish();
+        $platform = \App\Models\MarketplacePlatform::query()->first() ?? \App\Models\MarketplacePlatform::forceCreate(['name' => 'Lazada', 'slug' => 'lazada']);
+        \App\Models\MarketplaceAccount::forceCreate(['user_id' => User::factory()->create()->id, 'platform_id' => $platform->id, 'account_name' => 'ทดสอบ',
+            'app_key' => 'k', 'app_secret' => 's', 'status' => 'active', 'additional_credentials' => ['user_token' => 't']]);
+        $price = 265;
+        \Illuminate\Support\Facades\Http::fake(function () use (&$price) {
+            return \Illuminate\Support\Facades\Http::response($price === null ? ['code' => 'ApiCallLimit', 'message' => 'x'] : ['code' => '0', 'result' => ['data' => [
+                ['productId' => self::ITEM, 'productName' => 'พัดลม', 'discountPrice' => $price, 'stock' => 40, 'outOfStock' => false],
+            ]]]);
+        });
+        $watch = app(\App\Services\Sourcing\SourcingWatch::class);
+
+        $this->assertSame(['asked' => 1, 'seen' => 1, 'changed' => 0, 'error' => null], $watch->run());
+        $this->assertSame(0, $watch->run()['changed']);
+        $price = 299;
+        $this->assertSame(1, $watch->run()['changed']);
+        $this->assertSame(SourcingJob::PRIORITY_SOON, SourcingJob::sole()->priority);
+        $this->assertEqualsWithDelta(265, $source->fresh()->cost, 0.001, 'ตัวเลขจาก API ห้ามใช้เป็นทุนโดยตรง');
+        $price = null;
+        $this->assertNotNull($watch->run()['error']);
+    }
+
+    public function test_a_purchase_that_would_go_wrong_is_stopped_and_checked_again(): void
+    {
+        $source = $this->publish();
+        $order = $this->order($source, '23924846227', 1);
+        $order->update(['shipping_address_snapshot' => ['recipient_name' => 'ก', 'phone_number' => '', 'address_line_1' => '9 ซอยเก่า', 'province' => 'เชียงใหม่']]);
+        $order->update(['payment_status' => 'paid', 'status' => 'paid']);
+        $purchase = SourcingPurchase::sole();
+        $this->assertSame(SourcingPurchase::ATTENTION, $purchase->status);
+        $this->assertStringContainsString('เบอร์โทร', $purchase->note);
+        $this->assertStringEndsWith('-i'.self::ITEM.'-s23924846227.html', $purchase->buyUrl());
+
+        // ราคาปกติแต่ที่อยู่ยังขาด ต้องไม่กลับไปเป็น "พร้อมสั่ง"
+        $this->finish($this->claim('product'), $this->pdp());
+        $this->assertSame(SourcingPurchase::ATTENTION, $purchase->fresh()->status);
+
+        $order->fresh()->update(['shipping_address_snapshot' => ['phone_number' => '0811111111'] + $order->fresh()->shipping_address_snapshot]);
+        $purchases = app(SourcingPurchases::class);
+        $this->assertSame(0, $purchases->recheckOpen(), 'เพิ่งตรวจไปไม่ถี่');
+        $this->travel(3)->hours();
+        $this->assertSame(1, $purchases->recheckOpen());
+        $this->finish($this->claim('product'), $this->pdp());
+        $this->assertSame(SourcingPurchase::WAITING, $purchase->fresh()->status);
+
+        $admin = $this->admin();
+        $this->actingAs($admin)->get(route('admin.lazada-hub.sourcing.purchases'))->assertOk()->assertSee('9 ซอยเก่า เชียงใหม่')->assertSee('กำไรหลังหัก VAT');
+        $this->actingAs($admin)->put(route('admin.lazada-hub.sourcing.purchases.update', $purchase), ['action' => 'recheck'])->assertSessionHas('success');
+
+        $other = $this->order($source, '23924846229', 1);
+        $other->update(['payment_status' => 'paid', 'status' => 'paid']);
+        $purchases->markOrdered(SourcingPurchase::where('order_id', $other->id)->sole(), 'LZ-9', null, $admin->id);
+        $this->actingAs($admin)->put(route('admin.lazada-hub.sourcing.purchases.update', $purchase), ['action' => 'ordered', 'external_order_no' => ' LZ-9 '])->assertSessionHasErrors('external_order_no');
+        $this->assertSame(SourcingPurchase::WAITING, $purchase->fresh()->status);
+    }
+
     public function test_eve_searches_only_while_a_machine_is_ready_and_returns_what_was_added(): void
     {
         $eve = app(EveSourcing::class);

@@ -38,18 +38,23 @@ class SourcingWorkerController extends Controller
             'state' => 'nullable|array',
             'state.captcha' => 'nullable|boolean',
             'state.captcha_url' => 'nullable|string|max:2000',
+            'state.captcha_trial' => 'nullable|boolean',
+            'state.captcha_tries' => 'nullable|integer|min:0|max:100',
+            'state.captcha_retry_in' => 'nullable|integer|min:0|max:172800',
         ]);
         $worker = $this->worker($request);
         if (! $worker) {
             return $this->denied();
         }
 
-        $captcha = (bool) ($data['state']['captcha'] ?? false);
-        $this->queue->markCaptcha($worker, $captcha, $data['state']['captcha_url'] ?? null);
+        $state = $data['state'] ?? [];
+        $captcha = (bool) ($state['captcha'] ?? false);
+        $this->queue->markCaptcha($worker, $captcha, $state['captcha_url'] ?? null, $state['captcha_tries'] ?? null, $state['captcha_retry_in'] ?? null);
         $this->seen($request, $worker, $data['version'] ?? null);
 
         $job = null;
-        if (! $captcha) {
+        // ติดหน้ายืนยันอยู่ แต่พักครบเวลาแล้ว: ให้งานเดียวไปลองดูว่าเปิดหน้าได้หรือยัง
+        if (! $captcha || ($state['captcha_trial'] ?? false)) {
             $this->queue->releaseExpired();
             $until = microtime(true) + min(self::MAX_WAIT, (int) ($data['wait'] ?? 0));
             while (! ($job = $this->queue->claim($worker)) && microtime(true) < $until) {
