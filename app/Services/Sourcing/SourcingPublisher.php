@@ -40,6 +40,9 @@ class SourcingPublisher
         if ($word = SourcingSelector::blockedWord($item['name'], SourcingSettings::blockedWords($s['blocked_words']))) {
             throw new SourcingException("ชื่อสินค้ามีคำต้องห้าม: {$word}");
         }
+        if ($item['problem'] ?? null) {
+            throw new SourcingException($item['problem']);
+        }
         $cheapest = $this->cheapest($item['skus']);
         if ($cheapest === null) {
             throw new SourcingException('สินค้าหมดที่ต้นทาง');
@@ -58,7 +61,7 @@ class SourcingPublisher
             $product = Product::create([
                 'seller_id' => Product::getOfficialSellerId(),
                 'category_id' => $categoryId,
-                'name' => $item['name'],
+                'name' => SourcingTitle::clean($item['name'], count($item['skus']) > 1),
                 'sku' => 'SRC-'.strtoupper($platform).'-'.$item['item_id'],
                 // ลูกค้าต้องรู้ก่อนซื้อว่าใครส่งของและใครได้ข้อมูลจัดส่ง
                 'short_description' => 'ส่งตรงจากร้านพันธมิตรถึงบ้าน เราส่งชื่อ ที่อยู่ และเบอร์โทรผู้รับให้ร้านพันธมิตรเพื่อจัดส่งเท่านั้น',
@@ -111,11 +114,22 @@ class SourcingPublisher
      */
     public function refresh(SourcedProduct $source, array $item): void
     {
+        // ต้นทางเปลี่ยนเป็นของที่เราไม่รับ (เช่น ขึ้นป้าย coming soon) หรือคิดราคาให้แม่นไม่ได้ = หยุดขาย
+        $word = SourcingSelector::blockedWord($item['name'], SourcingSettings::blockedWords());
+        if ($word || ($item['problem'] ?? null)) {
+            $this->stopSelling($source, SourcedProduct::UNAVAILABLE, $word ? "ชื่อสินค้ามีคำต้องห้าม: {$word}" : $item['problem']);
+
+            return;
+        }
         DB::transaction(function () use ($source, $item) {
             // ล็อกก่อนอ่านราคา ราคาที่แอดมินกำลังบันทึกพร้อมกันจะได้ไม่ถูกเขียนทับ
             Product::where('parent_product_id', $source->product_id)->lockForUpdate()->get(['id']);
             $product = Product::whereKey($source->product_id)->lockForUpdate()->first();
             if ($product) { // null = แอดมินลบออกจากร้านแล้ว
+                // ของที่ลงไว้ก่อนมีตัวล้างชื่อ · ชื่อที่แอดมินแก้เองไม่ตรงกับต้นทาง จึงไม่ถูกแตะ
+                if ($product->name === $item['name']) {
+                    $product->name = SourcingTitle::clean($item['name'], count($item['skus']) > 1);
+                }
                 $this->apply($source, $product, $item);
             }
         });
@@ -218,7 +232,7 @@ class SourcingPublisher
         $out = [];
         $cards = [];
         foreach (Product::where('parent_product_id', $parent->id)->get() as $child) {
-            $fields = $patch[$child->variant_signature] ?? ['store_price' => null, 'external_product_id' => null];
+            $fields = $patch[$child->variant_signature] ?? ['price' => $highest, 'store_price' => null, 'external_product_id' => null];
             $child->forceFill($fields + ['external_platform' => $parent->external_platform, 'compare_at_price' => null])->saveQuietly();
             if (isset($patch[$child->variant_signature])) {
                 $out[] = ['sku' => $bySignature[$child->variant_signature], 'price' => (float) $fields['price']];
@@ -271,10 +285,10 @@ class SourcingPublisher
     }
 
     /**
-     * จัดตัวเลือกให้พอดีกับระบบของเรา (ไม่เกิน 2 กลุ่ม กลุ่มละ 20 ค่า) — เกินกว่านั้นรวมเป็นกลุ่มเดียว
+     * จัดตัวเลือกให้พอดีกับระบบของเรา (ไม่เกิน 2 กลุ่ม รวมกันไม่เกิน 100 แบบ) — เกินกว่านั้นรวมเป็นกลุ่มเดียว
      *
      * @param  array<string, mixed>  $item
-     * @param  array<int, string>  $keep  sku เดิมที่ขายอยู่ (เก็บไว้ก่อนเมื่อต้องตัดให้เหลือ 20)
+     * @param  array<int, string>  $keep  sku เดิมที่ขายอยู่ (เก็บไว้ก่อนเมื่อต้องตัดให้เหลือ 100)
      * @return array{0: array<int, array{name: string, values: array<int, string>}>, 1: array<string, array<string, mixed>>}
      */
     private function options(array $item, array $keep): array
@@ -300,8 +314,10 @@ class SourcingPublisher
         if (! $fits || $combos > ProductVariantService::MAX_COMBINATIONS) {
             usort($skus, fn ($a, $b) => [! in_array($a['sku_id'], $keep, true), $a['stock'] <= 0, $a['sku_id']]
                 <=> [! in_array($b['sku_id'], $keep, true), $b['stock'] <= 0, $b['sku_id']]);
+            $kept = array_flip(array_column(array_slice($skus, 0, ProductVariantService::MAX_VALUES), 'sku_id'));
             $flat = [];
-            foreach (array_slice($skus, 0, ProductVariantService::MAX_VALUES) as $sku) {
+            // เรียงเหมือนหน้าต้นทาง ลูกค้าจะได้ไล่ดูตามลำดับเดิม
+            foreach (array_filter($item['skus'], fn ($s) => isset($kept[$s['sku_id']])) as $sku) {
                 $label = implode(' ', array_filter($sku['values'], fn ($v) => $v !== '')) ?: 'แบบ '.substr($sku['sku_id'], -4);
                 $flat[] = ['values' => [$label]] + $sku;
             }
@@ -328,13 +344,13 @@ class SourcingPublisher
         return [$options, $bySignature];
     }
 
-    /** ย่อค่าตัวเลือกให้ไม่เกินที่ระบบรับ โดยชื่อยาวที่ขึ้นต้นเหมือนกันยังไม่ชนกัน */
+    /** ย่อค่าตัวเลือกให้ไม่เกินที่ระบบรับ — ตัดตรงกลาง เพราะส่วนท้ายมักเป็นความจุหรือขนาดที่ทำให้ต่างกัน */
     private static function short(string $value): string
     {
         $value = trim($value);
 
         return mb_strlen($value) <= ProductVariantService::MAX_VALUE ? $value
-            : trim(mb_substr($value, 0, ProductVariantService::MAX_VALUE - 5)).' '.substr(md5(mb_strtolower($value)), 0, 4);
+            : trim(mb_substr($value, 0, ProductVariantService::MAX_VALUE - 31)).'…'.trim(mb_substr($value, -30));
     }
 
     /**

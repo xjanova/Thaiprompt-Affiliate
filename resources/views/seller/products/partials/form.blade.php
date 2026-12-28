@@ -281,7 +281,7 @@
                                 </template>
                             </div>
                             <div style="display:flex; gap:8px; margin-top:10px;">
-                                <input type="text" class="tp-input" maxlength="40" x-model="drafts[gi]" @keydown.enter.prevent="addValue(gi)"
+                                <input type="text" class="tp-input" maxlength="80" x-model="drafts[gi]" @keydown.enter.prevent="addValue(gi)"
                                        placeholder="พิมพ์ตัวเลือก แล้วกดเพิ่ม เช่น แดง" aria-label="ตัวเลือกใหม่" data-tour="shop.product.variant-value">
                                 <button type="button" class="tp-btn" @click="addValue(gi)">เพิ่ม</button>
                             </div>
@@ -677,8 +677,8 @@ function productVariantsV4(cfg) {
             if (!raw) return;
             const group = this.options[gi];
             raw.split(',').map((v) => v.trim()).filter(Boolean).forEach((v) => {
-                if (group.values.length >= 20) return;
-                if (!group.values.some((x) => x.toLowerCase() === v.toLowerCase())) group.values.push(v.slice(0, 40));
+                if (group.values.length >= 100) return;
+                if (!group.values.some((x) => x.toLowerCase() === v.toLowerCase())) group.values.push(v.slice(0, 80));
             });
             this.drafts[gi] = '';
             this.changed();

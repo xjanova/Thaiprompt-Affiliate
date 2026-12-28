@@ -11,6 +11,12 @@ class LazadaSource implements SourcingPlatform
 {
     private const IMAGE_HOSTS = ['lazcdn.com', 'slatic.net', 'lazada.co.th', 'alicdn.com'];
 
+    /**
+     * ค่าส่งเต็มขั้นต่ำของ Lazada (บาท) — หน้าสินค้าแสดงค่าส่ง "หลังหักส่วนลด" เช่น ฟรี หรือ 8 บาท
+     * แต่หน้าสั่งซื้อคิด 38 แล้วค่อยลดให้ (ตรวจจริง 2026-12-28) เจ้าของให้คิดทุนแบบไม่หักส่วนลดใด ๆ
+     */
+    private const FULL_SHIPPING = 38.0;
+
     public function key(): string
     {
         return 'lazada';
@@ -120,12 +126,18 @@ class LazadaSource implements SourcingPlatform
                 continue;
             }
             $values = [];
+            $used = [];
             foreach ((array) ($p['values'] ?? []) as $v) {
                 if (is_array($v)) {
-                    $values[(string) $this->scalar($v['vid'] ?? '')] = [$this->text($v['name'] ?? '', 200), $this->imageUrl($v['image'] ?? null)];
+                    $label = $this->text($v['name'] ?? '', 200);
+                    // คนละตัวเลือกแต่ชื่อซ้ำกัน ("Black" / "black") ต้องแยกให้เห็น ไม่งั้นตัวหลังหายไปเงียบ ๆ
+                    $same = $used[mb_strtolower($label)] = ($used[mb_strtolower($label)] ?? 0) + 1;
+                    $values[(string) $this->scalar($v['vid'] ?? '')] = [$label !== '' && $same > 1 ? "{$label} ({$same})" : $label, $this->imageUrl($v['image'] ?? null)];
                 }
             }
-            $props[(string) $this->scalar($p['pid'] ?? '')] = ['name' => $this->text($p['name'] ?? '', 100) ?: 'แบบ', 'values' => $values];
+            $group = self::groupName($this->text($p['name'] ?? '', 100));
+            $taken = count(array_filter($props, fn ($other) => str_starts_with($other['name'], $group)));
+            $props[(string) $this->scalar($p['pid'] ?? '')] = ['name' => $taken ? $group.' '.($taken + 1) : $group, 'values' => $values];
         }
 
         $paths = [];
@@ -159,6 +171,11 @@ class LazadaSource implements SourcingPlatform
                 }
             }
 
+            // ต้นทางมีชื่อตัวเลือกให้คนอื่นแต่ตัวนี้ไม่มี = เลือกซื้อที่หน้า Lazada ไม่ได้ และเราบอกลูกค้าไม่ได้ว่าคืออะไร
+            if ($props !== [] && array_filter($values, fn ($v) => $v !== '') === [] && count(array_diff(array_map('strval', array_keys($info)), ['0'])) > 1) {
+                continue;
+            }
+
             $blocked = filter_var($row['operation']['disable'] ?? false, FILTER_VALIDATE_BOOLEAN);
             $max = $row['quantity']['limit']['max'] ?? null;
             $skus[$id] = [
@@ -175,6 +192,18 @@ class LazadaSource implements SourcingPlatform
         if ($skus === [] || ! preg_match('/^\d{5,20}$/', $itemId)) {
             throw new SourcingException('หน้าสินค้าไม่มีราคาที่ใช้ได้');
         }
+
+        // ค่าส่งไม่รู้ = ราคาไม่แม่น ห้ามเดาเป็น 0 (เคยทำให้ขาย 38 บาททั้งที่ทุนจริง 79)
+        $known = array_filter(array_column($skus, 'shipping'), fn ($fee) => $fee !== null);
+        $problem = null;
+        foreach ($skus as &$sku) {
+            if ($sku['shipping'] === null) {
+                $problem = $sku['stock'] > 0 && $known === [] ? 'ร้านต้นทางส่งเอง ค่าส่งจริงไม่อยู่ในหน้าสินค้า จึงคิดราคาไม่ได้' : $problem;
+                $sku['stock'] = 0;
+                $sku['shipping'] = $known === [] ? self::FULL_SHIPPING : max($known);
+            }
+        }
+        unset($sku);
 
         $images = [];
         foreach ((array) ($f['skuGalleries'] ?? []) as $gallery) {
@@ -205,6 +234,7 @@ class LazadaSource implements SourcingPlatform
             'images' => $images,
             'groups' => array_column($props, 'name'),
             'skus' => array_values($skus),
+            'problem' => $problem,
             'price_seconds' => $this->flashSeconds($f['flashSale'] ?? null),
         ];
     }
@@ -224,17 +254,36 @@ class LazadaSource implements SourcingPlatform
         return $left === [] ? null : min($left);
     }
 
-    /** ค่าส่งแบบถูกสุดที่เลือกได้ (แถวที่เป็นบริการเสริม เช่น เก็บเงินปลายทาง ไม่ใช่ค่าส่ง) */
-    private function shipping(mixed $options): float
+    /**
+     * ชื่อกลุ่มที่ลูกค้าอ่านรู้เรื่อง (บางร้านใส่รหัสภายใน เช่น "p-40333" หรือ "Variation")
+     */
+    private static function groupName(string $name): string
+    {
+        return match (true) {
+            preg_match('/^(colou?r( family)?|โทนสี)$/iu', $name) === 1 => 'สี',
+            preg_match('/^sizes?$/i', $name) === 1 => 'ขนาด',
+            preg_match('/\p{Thai}/u', $name) === 1 => $name,
+            default => 'ตัวเลือก',
+        };
+    }
+
+    /**
+     * ค่าส่งเต็มของแบบที่ถูกสุด (แถวที่เป็นบริการเสริม เช่น เก็บเงินปลายทาง ไม่ใช่ค่าส่ง)
+     *
+     * @return float|null null = หน้าสินค้าไม่ได้บอกค่าส่งจริง
+     */
+    private function shipping(mixed $options): ?float
     {
         $fees = [];
         foreach ((array) $options as $o) {
-            if (is_array($o) && ($o['dataType'] ?? 'delivery') === 'delivery' && is_numeric($o['feeValue'] ?? null)) {
-                $fees[] = max(0.0, (float) $o['feeValue']);
+            if (is_array($o) && ($o['dataType'] ?? 'delivery') === 'delivery' && is_numeric($o['feeValue'] ?? null)
+                // ร้านส่งเอง (มักมาจากต่างประเทศ): ขึ้น 0 โดยไม่มีวันส่ง แต่หน้าสั่งซื้อคิดค่าส่งจริง 48-54 บาท · ส่งฟรีจริงมีวันส่งบอกเสมอ
+                && ((float) $o['feeValue'] > 0 || $this->text($o['duringTime'] ?? '', 60) !== '')) {
+                $fees[] = max(self::FULL_SHIPPING, (float) $o['feeValue']);
             }
         }
 
-        return $fees === [] ? 0.0 : round(min($fees), 2);
+        return $fees === [] ? null : round(min($fees), 2);
     }
 
     private function money(mixed $v): float

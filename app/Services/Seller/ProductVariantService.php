@@ -30,13 +30,13 @@ class ProductVariantService
 {
     public const MAX_GROUPS = 2;
 
-    public const MAX_VALUES = 20;
+    public const MAX_VALUES = 100;
 
     public const MAX_COMBINATIONS = 100;
 
     public const MAX_NAME = 30;
 
-    public const MAX_VALUE = 40;
+    public const MAX_VALUE = 80;
 
     public const MAX_STOCK = 1000000;
 
@@ -471,11 +471,12 @@ class ProductVariantService
         }
 
         $parentReason = $parent->purchaseBlockReasonForVariant();
+        $parentImage = $parent->main_image_url;
         $variants = Product::where('parent_product_id', $parent->id)
             ->orderBy('variant_sort')
             ->orderBy('id')
             ->get()
-            ->map(function (Product $c) use ($parent, $parentReason) {
+            ->map(function (Product $c) use ($parent, $parentReason, $parentImage) {
                 $c->setRelation('parentProduct', $parent);
                 $reason = ! $c->is_active ? 'ตัวเลือกนี้ปิดการขาย' : $parentReason;
                 $inStock = $c->isInStock();
@@ -485,6 +486,8 @@ class ProductVariantService
                     'id' => (int) $c->id,
                     'values' => array_values((array) $c->variant_values),
                     'label' => (string) $c->variant_label,
+                    // รูปเฉพาะของตัวเลือก (null = ใช้รูปเดียวกับสินค้าหลัก)
+                    'image' => $c->main_image_url && $c->main_image_url !== $parentImage ? $c->main_image_url : null,
                     'price' => round((float) $c->price, 2),
                     'compare_at_price' => $c->shown_compare_at_price,
                     'sku' => $c->sku,
