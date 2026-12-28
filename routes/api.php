@@ -1442,6 +1442,14 @@ Route::prefix('pos')->name('api.pos.')->group(function () {
     });
 });
 
+// 🔎 ส่วนขยาย Chrome หาสินค้าจากแพลตฟอร์มอื่น (โทเคนของเครื่อง ตรวจในคอนโทรลเลอร์)
+Route::prefix('sourcing/v1')->name('api.sourcing.')->middleware('throttle:120,1,sourcing-worker')
+    ->controller(\App\Http\Controllers\Api\Sourcing\SourcingWorkerController::class)->group(function () {
+        Route::post('/hello', 'hello')->name('hello');
+        Route::post('/claim', 'claim')->name('claim');
+        Route::post('/jobs/{id}/result', 'result')->whereUuid('id')->name('result');
+    });
+
 // SMS Payment Checker Routes
 require __DIR__.'/sms_payment_api.php';
 

@@ -1,0 +1,226 @@
+<?php
+
+namespace App\Services\Sourcing;
+
+use App\Models\Order;
+use App\Models\OrderItem;
+use App\Models\Product;
+use App\Models\Sourcing\SourcedProduct;
+use App\Models\Sourcing\SourcingJob;
+use App\Models\Sourcing\SourcingPurchase;
+use App\Models\User;
+use App\Services\RiderNotificationService;
+use App\Services\Shop\SellerOrderService;
+use App\Support\SourcingSettings;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Validation\ValidationException;
+
+/**
+ * ลูกค้าจ่ายแล้ว → เข้าคิวสั่งซื้อที่ต้นทาง
+ *
+ * เงินของลูกค้าเข้าก่อนเสมอ คิวนี้จึงมีเฉพาะออเดอร์ที่จ่ายแล้ว · ตรวจราคาต้นทางซ้ำทันทีที่มีออเดอร์
+ * ทุนขึ้นเกินที่ยอมรับหรือของหมด = ให้คนตัดสินใจก่อนสั่ง
+ */
+class SourcingPurchases
+{
+    /** สร้างคิวให้ออเดอร์ที่จ่ายแล้ว (เรียกซ้ำได้ ไม่เกิดรายการซ้ำ) */
+    public function createForOrder(Order $order): int
+    {
+        $order = Order::with('items')->find($order->id);
+        if (! $order || $order->payment_status !== 'paid' || in_array($order->status, ['cancelled', 'refunded'], true)) {
+            return 0;
+        }
+
+        $made = 0;
+        foreach ($order->items as $item) {
+            $product = Product::withTrashed()->find($item->product_id);
+            if (! $product || blank($product->external_platform) || $product->is_affiliate) {
+                continue;
+            }
+            $source = SourcedProduct::where('product_id', $product->parent_product_id ?: $product->id)->first();
+            if (! $source || SourcingPurchase::where('order_item_id', $item->id)->exists()) {
+                continue;
+            }
+            $attributes = is_array($stored = $product->getAttribute('attributes')) ? $stored : [];
+            SourcingPurchase::firstOrCreate(['order_item_id' => $item->id], [
+                'order_id' => $order->id,
+                'product_id' => $source->product_id,
+                'platform' => $source->platform,
+                'item_id' => $source->item_id,
+                'sku_id' => $attributes['source_sku'] ?? null,
+                'variant_label' => $product->variant_label,
+                'url' => $source->url,
+                'quantity' => (int) $item->quantity,
+                'expected_cost' => (float) ($product->cost_price ?? $source->cost),
+            ]);
+            $made++;
+            app(SourcingPlanner::class)->refresh($source, SourcingJob::PRIORITY_PURCHASE);
+        }
+
+        if ($made > 0) {
+            app(RiderNotificationService::class)->notifyAdmins(
+                'มีออเดอร์ที่ต้องสั่งซื้อจาก Lazada',
+                "ออเดอร์ {$order->order_number} จ่ายเงินแล้ว รอสั่งซื้อ {$made} รายการ",
+                ['order_id' => $order->id], route('admin.lazada-hub.sourcing.purchases'), 'sourcing_alert'
+            );
+        }
+
+        return $made;
+    }
+
+    /** ตาข่ายกันหลุด: ออเดอร์จ่ายแล้วที่ยังไม่มีคิว (เช่นตอนสร้างคิวฐานข้อมูลสะดุด) */
+    public function reconcile(): int
+    {
+        $ids = OrderItem::query()->join('orders', 'orders.id', '=', 'order_items.order_id')
+            ->join('products', 'products.id', '=', 'order_items.product_id')
+            ->join('sourced_products as s', fn ($j) => $j->on('s.product_id', '=', DB::raw('COALESCE(products.parent_product_id, products.id)')))
+            ->leftJoin('sourcing_purchases as p', 'p.order_item_id', '=', 'order_items.id')
+            ->whereNull('p.id')->where('orders.payment_status', 'paid')->whereNotIn('orders.status', ['cancelled', 'refunded', 'delivered', 'completed'])
+            ->where('orders.created_at', '>', now()->subDays(30))
+            ->distinct()->limit(50)->pluck('orders.id');
+
+        return (int) Order::whereIn('id', $ids)->get()->sum(fn (Order $o) => $this->createForOrder($o));
+    }
+
+    public function orderCancelled(Order $order): void
+    {
+        SourcingPurchase::where('order_id', $order->id)
+            ->where(fn ($q) => $q->where('status', SourcingPurchase::WAITING)
+                ->orWhere(fn ($w) => $w->where('status', SourcingPurchase::ATTENTION)->whereNull('external_order_no')))
+            ->update(['status' => SourcingPurchase::CANCELLED, 'note' => 'ลูกค้ายกเลิกหรือได้เงินคืนก่อนสั่งซื้อ']);
+
+        $ordered = SourcingPurchase::where('order_id', $order->id)->where('status', SourcingPurchase::ORDERED)
+            ->update(['status' => SourcingPurchase::ATTENTION, 'note' => 'ออเดอร์ของลูกค้าถูกยกเลิกแล้ว กรุณายกเลิกคำสั่งซื้อที่ Lazada ด้วย']);
+        if ($ordered > 0) {
+            app(RiderNotificationService::class)->notifyAdmins('ต้องยกเลิกคำสั่งซื้อที่ Lazada',
+                "ออเดอร์ {$order->order_number} ถูกยกเลิกหลังสั่งซื้อที่ต้นทางไปแล้ว",
+                ['order_id' => $order->id], route('admin.lazada-hub.sourcing.purchases'), 'sourcing_alert');
+        }
+    }
+
+    /**
+     * ได้ราคาล่าสุดของต้นทางแล้ว → เทียบกับทุนตอนขาย
+     *
+     * @param  array<string, mixed>  $item
+     */
+    public function priceChecked(SourcedProduct $source, array $item): void
+    {
+        $skus = collect($item['skus'])->keyBy('sku_id');
+        $tolerance = 1 + SourcingSettings::get('cost_tolerance_percent') / 100;
+        $pricing = app(SourcingPricing::class);
+
+        foreach ($this->openFor($source) as $purchase) {
+            $sku = $skus->get($purchase->sku_id);
+            $cost = $sku ? $pricing->base($sku['price'], $sku['shipping']) : null;
+            $problem = match (true) {
+                $sku === null => 'ไม่พบตัวเลือกนี้ที่ต้นทางแล้ว',
+                $sku['stock'] < $purchase->quantity => 'ต้นทางมีของไม่พอ (สั่งได้ '.$sku['stock'].' ชิ้นต่อครั้ง)',
+                $cost > $purchase->expected_cost * $tolerance => 'ทุนขึ้นจาก '.number_format($purchase->expected_cost, 2).' เป็น '.number_format($cost, 2).' บาทต่อชิ้น',
+                default => null,
+            };
+            $this->mark($purchase, $problem, $cost);
+        }
+    }
+
+    public function sourceGone(SourcedProduct $source): void
+    {
+        foreach ($this->openFor($source) as $purchase) {
+            $this->mark($purchase, 'หน้าสินค้าที่ต้นทางเปิดไม่ได้แล้ว', null);
+        }
+    }
+
+    /**
+     * แอดมินสั่งซื้อที่ต้นทางแล้ว
+     *
+     * @throws ValidationException สถานะเปลี่ยนไปแล้ว
+     */
+    public function markOrdered(SourcingPurchase $purchase, string $orderNo, ?float $cost, int $adminId): void
+    {
+        $this->transition($purchase, [SourcingPurchase::WAITING, SourcingPurchase::ATTENTION], [
+            'status' => SourcingPurchase::ORDERED, 'external_order_no' => $orderNo, 'actual_cost' => $cost,
+            'ordered_at' => now(), 'handled_by' => $adminId, 'note' => null,
+        ]);
+    }
+
+    /**
+     * ได้เลขพัสดุแล้ว — ส่งครบทุกรายการของออเดอร์เมื่อไร แจ้งส่งให้ลูกค้าเมื่อนั้น
+     *
+     * @return bool แจ้งส่งออเดอร์ของลูกค้าให้แล้วหรือยัง
+     *
+     * @throws ValidationException
+     */
+    public function markShipped(SourcingPurchase $purchase, string $tracking, string $carrier, int $adminId): bool
+    {
+        $this->transition($purchase, [SourcingPurchase::ORDERED], [
+            'status' => SourcingPurchase::SHIPPED, 'tracking_number' => $tracking, 'carrier' => $carrier,
+            'shipped_at' => now(), 'handled_by' => $adminId,
+        ]);
+
+        $order = Order::with('items')->find($purchase->order_id);
+        $seller = User::find(Product::findOfficialSellerId());
+        if (! $order || ! $seller) {
+            return false;
+        }
+        $official = $order->items->where('seller_id', $seller->id)->pluck('id');
+        $shipped = SourcingPurchase::whereIn('order_item_id', $official)->where('status', SourcingPurchase::SHIPPED)->count();
+        if ($shipped < $official->count()) {
+            return false; // ยังมีของชิ้นอื่นในออเดอร์ที่ไม่ได้ส่ง
+        }
+
+        try {
+            app(SellerOrderService::class)->perform($order, $seller, 'ship', ['tracking_number' => $tracking, 'provider' => $carrier]);
+
+            return true;
+        } catch (\Throwable $e) {
+            Log::warning('Sourcing: แจ้งส่งออเดอร์ไม่สำเร็จ', ['order_id' => $order->id, 'error' => $e->getMessage()]);
+
+            return false;
+        }
+    }
+
+    /**
+     * แอดมินปิดรายการเอง (จัดการคืนเงินหรือแก้ปัญหาทางอื่นแล้ว)
+     *
+     * @throws ValidationException
+     */
+    public function close(SourcingPurchase $purchase, int $adminId): void
+    {
+        $this->transition($purchase, [SourcingPurchase::ATTENTION], [
+            'status' => SourcingPurchase::CANCELLED, 'handled_by' => $adminId,
+        ]);
+    }
+
+    /** @return \Illuminate\Support\Collection<int, SourcingPurchase> */
+    private function openFor(SourcedProduct $source)
+    {
+        return SourcingPurchase::where('product_id', $source->product_id)->whereNull('external_order_no')
+            ->whereIn('status', [SourcingPurchase::WAITING, SourcingPurchase::ATTENTION])->get();
+    }
+
+    private function mark(SourcingPurchase $purchase, ?string $problem, ?float $cost): void
+    {
+        $isNew = $problem !== null && $purchase->status !== SourcingPurchase::ATTENTION;
+        SourcingPurchase::whereKey($purchase->id)->whereIn('status', [SourcingPurchase::WAITING, SourcingPurchase::ATTENTION])->update([
+            'status' => $problem ? SourcingPurchase::ATTENTION : SourcingPurchase::WAITING,
+            'note' => $problem,
+            'current_cost' => $cost,
+        ]);
+        if ($isNew) {
+            app(RiderNotificationService::class)->notifyAdmins('ออเดอร์ที่ต้องสั่งจาก Lazada มีปัญหา', $problem,
+                ['order_id' => $purchase->order_id], route('admin.lazada-hub.sourcing.purchases'), 'sourcing_alert');
+        }
+    }
+
+    /**
+     * @param  array<int, string>  $from
+     * @param  array<string, mixed>  $values
+     */
+    private function transition(SourcingPurchase $purchase, array $from, array $values): void
+    {
+        // เงื่อนไขสถานะอยู่ในคำสั่งเดียวกัน กดซ้ำหรือสองคนกดพร้อมกันจึงสำเร็จคนเดียว
+        if (SourcingPurchase::whereKey($purchase->id)->whereIn('status', $from)->update($values) !== 1) {
+            throw ValidationException::withMessages(['purchase' => 'รายการนี้เปลี่ยนสถานะไปแล้ว กรุณารีเฟรชหน้า']);
+        }
+    }
+}

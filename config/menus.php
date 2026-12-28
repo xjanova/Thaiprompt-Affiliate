@@ -460,6 +460,9 @@ return [
             'permissions' => [],
             'submenu' => [
                 ['label' => 'ภาพรวม', 'route' => 'admin.lazada-hub.dashboard', 'icon' => 'fas fa-gauge-high'],
+                ['label' => 'หาสินค้าเข้าร้านทางการ', 'route' => 'admin.lazada-hub.sourcing.index', 'icon' => 'fas fa-magnifying-glass'],
+                ['label' => 'คำค้นและแคมเปญ', 'route' => 'admin.lazada-hub.sourcing.keywords', 'icon' => 'fas fa-tags'],
+                ['label' => 'รอสั่งซื้อที่ Lazada', 'route' => 'admin.lazada-hub.sourcing.purchases', 'icon' => 'fas fa-cart-shopping'],
                 ['label' => 'แคตตาล็อก', 'route' => 'admin.lazada-hub.catalog.index', 'icon' => 'fas fa-layer-group'],
                 ['label' => 'นำเข้าสินค้าเข้าแคตตาล็อก', 'route' => 'admin.lazada-hub.catalog.import', 'icon' => 'fas fa-cloud-download-alt'],
                 ['label' => 'นำเข้าอัตโนมัติ', 'route' => 'admin.lazada-hub.auto-import.index', 'icon' => 'fas fa-robot'],

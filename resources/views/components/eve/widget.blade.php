@@ -250,7 +250,7 @@ html.dark .eve-pm .eve-foot .eve-tool:not(.on){background:#2f2650;color:#d9ceff}
                         <div class="eve-qchip"
                              x-text="'ค้นหา: ' + m.search.query
                                      + (m.search.budget ? ' · งบ ฿' + Number(m.search.budget).toLocaleString('th-TH') : '')
-                                     + ' · ' + (m.search.count ? 'เจอ ' + m.search.count + ' รายการ' : 'ยังไม่เจอในร้าน')"></div>
+                                     + ' · ' + (m.search.count ? 'เจอ ' + m.search.count + ' รายการ' : m.search.sourcing ? 'กำลังหาจากร้านพันธมิตร…' : 'ยังไม่เจอในร้าน')"></div>
                     </template>
 
                     <template x-if="m.products && m.products.length">
@@ -789,6 +789,29 @@ function eveWidget() {
             return detail.handled;
         },
 
+        // หาต่อที่ร้านพันธมิตร: ถามผลทุก 3 วินาที การ์ดขึ้นในข้อความเดิมทันทีที่เจอ ลูกค้าคุยเรื่องอื่นต่อได้ระหว่างรอ
+        async waitSourcing(m) {
+            const id = m.search.sourcing, until = Date.now() + 100000;
+            let state = 'searching';
+            while (state === 'searching' && Date.now() < until) {
+                await new Promise(r => setTimeout(r, 3000));
+                try {
+                    const res = await fetch('{{ url('/eve/sourcing') }}/' + encodeURIComponent(id), { headers: { 'Accept': 'application/json' } });
+                    if (!res.ok) continue;
+                    const d = (await res.json()).data;
+                    state = d.state;
+                    if (d.products.length > (m.products || []).length) { m.products = d.products; m.search.count = d.products.length; this.scroll(); }
+                } catch (e) { /* เน็ตสะดุด ถามใหม่รอบหน้า */ }
+            }
+            m.search.sourcing = null;
+            const found = (m.products || []).length;
+            this.messages.push({ role: 'assistant', content: found
+                ? 'หามาให้แล้วค่ะ ' + found + ' รายการ เพิ่มเข้าร้านทางการของ Thaiprompt แล้ว กด "ดูสินค้า" เพื่อสั่งซื้อได้เลยค่ะ'
+                : 'หาจากร้านพันธมิตรแล้วยังไม่เจอที่เหมาะค่ะ Eve จดไว้ให้ทีมงานแล้ว ลองบอกยี่ห้อหรือรุ่นเพิ่มได้นะคะ' });
+            this.pop(found ? '💡' : '🙏', found ? 'idea' : undefined);
+            this.scroll();
+        },
+
         async send() {
             const text = this.input.trim(), photo = this.photo;
             if ((!text && !photo) || this.busy || this.mic) return;
@@ -864,6 +887,7 @@ function eveWidget() {
                 // choices = ตัวเลือกให้กดเมื่อ Eve ต้องถามกลับก่อนว่าหมายถึงเรื่องไหน
                 const choices = data?.data?.choices || [];
                 this.messages.push({ role: 'assistant', content: reply, products: prods, actions: acts, search: srch, tours, choices });
+                if (srch?.sourcing) this.waitSourcing(this.messages[this.messages.length - 1]);
                 this.emotion = this.moodToEmotion(data?.data?.mood);
                 if (data?.data?.product_draft) window.dispatchEvent(new CustomEvent('eve-product:draft', { detail: data.data.product_draft }));
                 // Eve อัปเกรดเป็นนักธุรกิจให้แล้ว → การ์ดอัปเกรดบนแดชบอร์ดหายทันที ไม่ต้องรีเฟรช

@@ -1,0 +1,385 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Jobs\StoreSourcedImagesJob;
+use App\Models\Order;
+use App\Models\OrderItem;
+use App\Models\Product;
+use App\Models\ProductCategory;
+use App\Models\Sourcing\SourcedProduct;
+use App\Models\Sourcing\SourcingJob;
+use App\Models\Sourcing\SourcingKeyword;
+use App\Models\Sourcing\SourcingPurchase;
+use App\Models\Sourcing\SourcingWorker;
+use App\Models\User;
+use App\Services\Sourcing\EveSourcing;
+use App\Services\Sourcing\LazadaSource;
+use App\Services\Sourcing\SourcingPlanner;
+use App\Services\Sourcing\SourcingPricing;
+use App\Services\Sourcing\SourcingPublisher;
+use App\Services\Sourcing\SourcingPurchases;
+use App\Services\Sourcing\SourcingSelector;
+use App\Support\SourcingSettings;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Queue;
+use Tests\TestCase;
+
+/**
+ * หาสินค้าจาก Lazada เข้าร้านทางการ: คิวงาน คัดของ ราคา ลงขาย และคิวสั่งซื้อ
+ *
+ * ข้อมูลสินค้าใช้รูปแบบและตัวเลขจริงของสินค้า 5622408493 ที่อ่านจากหน้า Lazada วันที่ 2026-12-28
+ */
+class SourcingTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private const ITEM = '5622408493';
+
+    private ProductCategory $category;
+
+    private SourcingWorker $worker;
+
+    private string $token;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        Queue::fake([StoreSourcedImagesJob::class]);
+        SourcingKeyword::query()->delete();
+        $this->category = ProductCategory::create(['name' => 'หมวดทดสอบหาของ', 'slug' => 'sourcing-test', 'is_active' => true]);
+        [$this->worker, $this->token] = SourcingWorker::issue('เครื่องทดสอบ');
+    }
+
+    public function test_the_worker_needs_a_valid_token_and_a_revoked_one_stops_working(): void
+    {
+        $this->postJson('/api/sourcing/v1/hello')->assertStatus(401);
+        $this->api('hello', ['version' => '1.0.0'])->assertOk()->assertJsonPath('worker.name', 'เครื่องทดสอบ');
+        $this->assertTrue($this->worker->fresh()->isOnline());
+
+        $this->worker->delete();
+        $this->api('claim', ['wait' => 0])->assertStatus(401);
+    }
+
+    public function test_a_day_of_imports_finds_the_goods_publishes_them_in_the_official_shop_and_stops_at_the_quota(): void
+    {
+        SourcingSettings::save(['daily_per_category' => 1]);
+        $keyword = $this->keyword();
+        $planner = app(SourcingPlanner::class);
+        $this->assertSame(1, $planner->run()['searches']);
+        $this->assertSame(0, $planner->run()['searches'], 'มีการค้นค้างอยู่ต้องไม่สร้างซ้ำ');
+
+        $search = $this->claim('search');
+        $this->assertSame('พัดลมพกพา', $search['payload']['keyword']);
+        $this->finish($search, ['items' => [$this->row(), $this->row(['itemId' => '111111', 'itemSoldCntShow' => '100 sold'])]]);
+
+        $product = $this->claim('product');
+        $this->assertSame(self::ITEM, $product['payload']['item_id']);
+        $this->finish($product, $this->pdp());
+        // ส่งผลซ้ำต้องไม่เกิดสินค้าซ้ำ
+        $this->finish($product, $this->pdp());
+
+        $source = SourcedProduct::sole();
+        $parent = $source->product;
+        $this->assertSame(Product::getOfficialSellerId(), (int) $parent->seller_id);
+        $this->assertSame($this->category->id, (int) $parent->category_id);
+        $this->assertTrue(Product::officialShopOpen(), 'ร้านทางการต้องกลับมาแสดงเองเมื่อมีของ');
+        $this->assertTrue($parent->hasVariantOptions());
+        $this->assertNull($parent->store_price);
+        $this->assertStringNotContainsString('onerror', $parent->description);
+        $this->assertStringNotContainsString('evil', $parent->description);
+
+        // ทุน 265 + ส่ง 38 = 303 × 1.2 = 363.6 → 364 · ทุน 312 + 38 = 350 × 1.2 = 420
+        $children = Product::where('parent_product_id', $parent->id)->get()->keyBy('external_product_id');
+        $this->assertCount(6, $children);
+        $this->assertEqualsWithDelta(364, (float) $children['23924846227']->price, 0.001);
+        $this->assertEqualsWithDelta(420, (float) $children['24968497533']->price, 0.001);
+        $this->assertSame(3, $children['23924846227']->stock_quantity);
+        $this->assertEqualsWithDelta(303, (float) $children['23924846227']->cost_price, 0.001);
+        $this->assertEqualsWithDelta(364, (float) $parent->price, 0.001);
+        $this->assertNull($children['23924846227']->purchaseBlockReason());
+
+        $this->assertSame(0, $planner->remaining($keyword));
+        $this->assertSame(0, $planner->run()['searches'], 'ครบจำนวนต่อวันแล้วต้องหยุดค้น');
+    }
+
+    public function test_the_payout_never_exceeds_the_real_profit(): void
+    {
+        foreach ([[20, 0], [265, 38], [9000, 120]] as [$cost, $ship]) {
+            $q = app(SourcingPricing::class)->quote($cost, $ship);
+            $this->assertEqualsWithDelta($q['price'] - $q['vat'] - $cost - $ship, $q['profit'], 0.011);
+            $this->assertGreaterThan(0, $q['profit']);
+            $this->assertLessThanOrEqual($q['profit'], $q['pv'] * app(\App\Services\Pricing\PricingEngine::class)->commissionPerPv());
+        }
+    }
+
+    public function test_a_recheck_follows_the_cost_but_keeps_what_the_admin_decided(): void
+    {
+        $source = $this->publish();
+        $children = fn () => Product::where('parent_product_id', $source->product_id)->get()->keyBy('external_product_id');
+        $children()['23924846229']->update(['price' => 999]);
+        $children()['23924846230']->update(['is_active' => false]);
+
+        app(SourcingPublisher::class)->refresh($source->fresh(), (new LazadaSource)->product($this->pdp(['23924846227' => ['price' => 300], '23924846228' => ['max' => 0]])));
+
+        $now = $children();
+        $this->assertEqualsWithDelta(406, (float) $now['23924846227']->price, 0.001);
+        $this->assertSame(0, $now['23924846228']->stock_quantity);
+        $this->assertEqualsWithDelta(999, (float) $now['23924846229']->price, 0.001);
+        $this->assertFalse($now['23924846230']->is_active);
+
+        // ทุนแซงราคาที่แอดมินตั้งไว้ → กลับไปใช้ราคาที่คิดจากทุน
+        app(SourcingPublisher::class)->refresh($source->fresh(), (new LazadaSource)->product($this->pdp(['23924846229' => ['price' => 1500]])));
+        $this->assertEqualsWithDelta(1846, (float) $children()['23924846229']->price, 0.001);
+    }
+
+    public function test_goods_gone_at_the_source_stop_selling_and_come_back(): void
+    {
+        $source = $this->publish();
+        app(SourcingPlanner::class)->refresh($source, SourcingJob::PRIORITY_REFRESH);
+        $this->finish($this->claim('product'), null, 'not_found');
+
+        $this->assertSame(SourcedProduct::UNAVAILABLE, $source->fresh()->status);
+        $this->assertFalse(Product::officialShopOpen());
+
+        app(SourcingPlanner::class)->refresh($source->fresh(), SourcingJob::PRIORITY_REFRESH);
+        $this->finish($this->claim('product'), $this->pdp());
+        $this->assertSame(SourcedProduct::ACTIVE, $source->fresh()->status);
+        $this->assertTrue(Product::officialShopOpen());
+    }
+
+    public function test_the_cheapest_of_the_same_kind_wins_and_unsellable_goods_are_left_out(): void
+    {
+        $items = (new LazadaSource)->listing(['items' => [
+            $this->row(['itemId' => '100001', 'name' => 'พัดลมพกพา มินิ รุ่นใหม่ ชาร์จได้', 'price' => '199']),
+            $this->row(['itemId' => '100002', 'name' => 'พัดลมพกพา มินิ รุ่นใหม่ ชาร์จ USB', 'price' => '149']),
+            $this->row(['itemId' => '100003', 'name' => 'กระเป๋าสะพายข้างผ้าแคนวาส', 'price' => '99', 'icons' => [['text' => 'Selected by Lazada']]]),
+            $this->row(['itemId' => '100004', 'name' => 'ไฟแช็กรูปปืน', 'price' => '99']),
+            $this->row(['itemId' => '100005', 'name' => 'tripod ขาตั้งกล้องมือถือ', 'price' => '99', 'itemSoldCntShow' => '1.2K sold']),
+        ]]);
+        $this->assertSame(['100002', '100005'], collect(app(SourcingSelector::class)->pick('lazada', $items, 10))->pluck('item_id')->sort()->values()->all());
+        $this->assertSame(408200, LazadaSource::soldCount('408.2K sold*'));
+        $this->assertSame(15000, LazadaSource::soldCount('ขายแล้ว 1.5 หมื่น ชิ้น'));
+    }
+
+    public function test_links_outside_lazada_are_never_opened_or_downloaded(): void
+    {
+        $source = new LazadaSource;
+        $this->assertSame('123456789', $source->parseUrl('https://www.lazada.co.th/products/x-i123456789-s99.html?spm=1')['item_id']);
+        $this->assertNull($source->parseUrl('https://www.lazada.co.th.evil.com/products/x-i123456789.html'));
+        $this->assertNull($source->imageUrl('https://evillazcdn.com/a.jpg'));
+        $this->assertNull($source->imageUrl('http://169.254.169.254/a.jpg'));
+        $this->assertNotNull($source->imageUrl('//th-test-11.slatic.net/p/a.jpg'));
+    }
+
+    public function test_an_expired_lease_goes_back_to_the_queue_and_a_late_result_is_ignored(): void
+    {
+        $this->keyword();
+        app(SourcingPlanner::class)->run();
+        $first = $this->claim('search');
+        $this->travel(5)->minutes();
+        $second = $this->claim('search');
+        $this->assertSame($first['id'], $second['id']);
+
+        $this->finish($first, ['items' => [$this->row()]]);
+        $this->assertSame('leased', SourcingJob::where('public_id', $first['id'])->value('status'));
+    }
+
+    public function test_a_paid_order_is_queued_to_buy_and_a_cost_rise_needs_a_person(): void
+    {
+        $source = $this->publish();
+        $order = $this->order($source, '23924846227', 2);
+        $this->assertSame(0, SourcingPurchase::count(), 'ยังไม่จ่ายต้องไม่เข้าคิว');
+
+        $order->update(['payment_status' => 'paid', 'status' => 'paid']);
+        app(SourcingPurchases::class)->reconcile();
+        $purchase = SourcingPurchase::sole();
+        $this->assertSame('23924846227', $purchase->sku_id);
+        $this->assertEqualsWithDelta(303, $purchase->expected_cost, 0.001);
+
+        $job = $this->claim('product');
+        $this->finish($job, $this->pdp(['23924846227' => ['price' => 350]]));
+        $this->assertSame(SourcingPurchase::ATTENTION, $purchase->fresh()->status);
+
+        $order->fresh()->update(['status' => 'cancelled']);
+        $this->assertSame(SourcingPurchase::CANCELLED, $purchase->fresh()->status);
+    }
+
+    public function test_the_admin_buys_and_ships_and_the_customer_order_becomes_shipped(): void
+    {
+        $source = $this->publish();
+        $order = $this->order($source, '23924846227', 1);
+        $order->update(['payment_status' => 'paid', 'status' => 'paid']);
+        $purchase = SourcingPurchase::sole();
+        $admin = $this->admin();
+        $url = route('admin.lazada-hub.sourcing.purchases.update', $purchase);
+
+        $this->actingAs($admin)->get(route('admin.lazada-hub.sourcing.purchases'))->assertOk()->assertSee('ผู้รับทดสอบ');
+        $this->actingAs($admin)->put($url, ['action' => 'shipped', 'tracking_number' => 'TH1', 'carrier' => 'Flash'])->assertSessionHasErrors('purchase');
+        $this->actingAs($admin)->put($url, ['action' => 'ordered', 'external_order_no' => 'LZ-1', 'actual_cost' => 303])->assertSessionHasNoErrors();
+        $this->actingAs($admin)->put($url, ['action' => 'shipped', 'tracking_number' => 'TH1', 'carrier' => 'Flash'])->assertSessionHasNoErrors();
+
+        $this->assertSame(SourcingPurchase::SHIPPED, $purchase->fresh()->status);
+        $this->assertSame('shipped', $order->fresh()->status);
+        $this->assertSame('TH1', $order->fresh()->tracking_number);
+    }
+
+    public function test_eve_searches_only_while_a_machine_is_ready_and_returns_what_was_added(): void
+    {
+        $eve = app(EveSourcing::class);
+        $this->assertNull($eve->start('พัดลมพกพา', null, 'u1'), 'ไม่มีเครื่องออนไลน์ต้องไม่รับปาก');
+
+        $this->api('hello');
+        ProductCategory::create(['name' => 'ของใช้ในบ้าน', 'slug' => 'home-appliances', 'is_active' => true]);
+        $this->assertNull($eve->start('ปืนอัดลม', null, 'u1'));
+        $id = $eve->start('พัดลมพกพา', null, 'u1');
+        $this->assertSame($id, $eve->start('พัดลมพกพา', null, 'u2'), 'คำเดิมใช้ผลเดิม');
+        $this->getJson("/eve/sourcing/{$id}")->assertOk()->assertJsonPath('data.state', 'searching');
+
+        $this->finish($this->claim('search'), ['items' => [$this->row()]]);
+        $this->finish($this->claim('product'), $this->pdp());
+        $this->getJson("/eve/sourcing/{$id}")->assertOk()->assertJsonPath('data.state', 'found')
+            ->assertJsonPath('data.products.0.price', 364)->assertJsonPath('data.products.0.external', false);
+    }
+
+    public function test_the_eve_chat_hands_the_customer_a_search_to_wait_for(): void
+    {
+        $this->mock(\App\Services\FortuneAIService::class)->shouldReceive('chatWithCustomSystemPrompt')
+            ->andReturn(['response' => 'เดี๋ยวหาให้นะคะ [FIND: เครื่องทำไอติมหลอด | 500]']);
+        $ask = fn () => $this->postJson('/eve/chat', ['message' => 'อยากได้เครื่องทำไอติมหลอด งบ 500'])->assertOk()->json('data');
+
+        $this->assertNull($ask()['search']['sourcing'] ?? null);
+
+        $this->api('hello');
+        $data = $ask();
+        $this->assertSame(SourcingJob::sole()->public_id, $data['search']['sourcing']);
+        $this->assertStringContainsString('ร้านพันธมิตร', $data['reply']);
+        $this->assertEquals(500, SourcingJob::sole()->payload['budget']);
+    }
+
+    public function test_admin_pages_open_settings_save_and_customers_are_kept_out(): void
+    {
+        $this->publish();
+        $this->keyword();
+        $admin = $this->admin();
+        $this->actingAs($admin)->get(route('admin.lazada-hub.sourcing.index'))->assertOk()->assertSee('กำไรและราคาขาย');
+        $this->actingAs($admin)->get(route('admin.lazada-hub.sourcing.keywords'))->assertOk()->assertSee('พัดลมพกพา');
+        $this->actingAs($admin)->get(route('admin.lazada-hub.sourcing.extension'))->assertOk()->assertDownload('thaiprompt-sourcing.zip');
+
+        $form = ['markup_percent' => 25, 'blocked_words' => 'ก'] + array_map(fn ($v) => is_bool($v) ? (int) $v : $v, SourcingSettings::all());
+        $this->actingAs($admin)->put(route('admin.lazada-hub.sourcing.settings'), $form)->assertSessionHasNoErrors();
+        $this->assertEquals(25, SourcingSettings::get('markup_percent'));
+        $this->actingAs($admin)->put(route('admin.lazada-hub.sourcing.settings'), ['max_price' => 1] + $form)->assertSessionHasErrors('max_price');
+
+        $this->actingAs($admin)->post(route('admin.lazada-hub.sourcing.workers.store'), ['name' => 'เครื่อง 250'])->assertSessionHas('sourcing_token');
+        $this->actingAs($admin)->post(route('admin.lazada-hub.sourcing.import'), ['urls' => 'https://www.lazada.co.th/products/a-i777777.html https://example.com/x'])->assertSessionHas('success');
+        $this->assertSame(1, SourcingJob::where('origin', 'manual')->count());
+
+        $status = $this->actingAs(User::factory()->create(['role' => 'user']))->get(route('admin.lazada-hub.sourcing.index'))->status();
+        $this->assertNotSame(200, $status);
+    }
+
+    // ---------------------------------------------------------------- ตัวช่วย
+
+    private function admin(): User
+    {
+        $user = User::factory()->create();
+        $user->forceFill(['role' => 'super_admin', 'is_super_admin' => true])->save();
+
+        return $user;
+    }
+
+    private function api(string $path, array $body = [])
+    {
+        return $this->withHeaders(['Authorization' => 'Bearer '.$this->token])->postJson('/api/sourcing/v1/'.$path, $body);
+    }
+
+    private function claim(string $type): array
+    {
+        $job = $this->api('claim', ['wait' => 0])->assertOk()->json('job');
+        $this->assertNotNull($job, 'ไม่มีงานในคิว');
+        $this->assertSame($type, $job['type']);
+
+        return $job;
+    }
+
+    private function finish(array $job, ?array $data, ?string $error = null): void
+    {
+        $this->api("jobs/{$job['id']}/result", ['lease' => $job['lease'], 'ok' => $error === null] + ($error ? ['error_code' => $error, 'error_message' => 'ทดสอบ'] : ['data' => $data]))->assertOk();
+    }
+
+    private function keyword(): SourcingKeyword
+    {
+        return SourcingKeyword::create(['category_id' => $this->category->id, 'keyword' => 'พัดลมพกพา'])->fresh();
+    }
+
+    private function publish(): SourcedProduct
+    {
+        return app(SourcingPublisher::class)->publish('lazada', (new LazadaSource)->product($this->pdp()),
+            ['origin' => 'manual', 'category_id' => $this->category->id, 'keyword_id' => null, 'markup' => null, 'sold' => 500]);
+    }
+
+    private function order(SourcedProduct $source, string $sku, int $quantity): Order
+    {
+        $product = Product::where('parent_product_id', $source->product_id)->where('external_product_id', $sku)->firstOrFail();
+        $total = (float) $product->price * $quantity;
+        $order = Order::create([
+            'user_id' => User::factory()->create()->id, 'status' => 'pending', 'payment_status' => 'pending', 'payment_method' => 'wallet',
+            'subtotal' => $total, 'total' => $total, 'grand_total' => $total, 'total_amount' => $total,
+            'shipping_address_snapshot' => ['recipient_name' => 'ผู้รับทดสอบ', 'phone_number' => '0800000000', 'full_address' => '1 ถนนทดสอบ'],
+        ]);
+        OrderItem::create([
+            'order_id' => $order->id, 'product_id' => $product->id, 'seller_id' => $product->seller_id, 'product_name' => $product->name,
+            'product_sku' => $product->sku, 'unit_price' => $product->price, 'quantity' => $quantity, 'subtotal' => $total, 'total' => $total, 'status' => 'pending',
+            'commission_rate' => 0, 'commission_amount' => 0, 'seller_earning' => $total,
+        ]);
+
+        return $order->fresh();
+    }
+
+    private function row(array $over = []): array
+    {
+        return $over + [
+            'itemId' => self::ITEM, 'name' => 'GOOJODOQ GFS007 พัดลมพกพา', 'price' => '284', 'inStock' => true, 'itemSoldCntShow' => '408.2K sold*',
+            'ratingScore' => '4.9', 'image' => 'https://th-live-02.slatic.net/p/main.jpg', 'sellerName' => 'GOOJODOQ Thailand Store', 'icons' => [],
+        ];
+    }
+
+    /** @param array<string, array{price?: int, max?: int}> $over */
+    private function pdp(array $over = []): array
+    {
+        $skus = [
+            '23924846227' => ['95080', 'สีม่วง', 265, 3], '23924846228' => ['142418', 'สีชมพู', 265, 3], '23924846229' => ['4660', 'สีดำ', 284, 50],
+            '23924846230' => ['95204', 'สีขาว', 265, 3], '24968497533' => ['4864', 'เงิน', 312, 50], '128111034248' => ['Burgundy', 'Burgundy', 284, 50],
+        ];
+        $infos = $delivery = $values = $paths = [];
+        foreach ($skus as $id => [$vid, $name, $price, $max]) {
+            $id = (string) $id;
+            $infos[$id] = [
+                'skuId' => $id, 'itemId' => self::ITEM, 'image' => "//th-test-11.slatic.net/p/{$vid}.jpg", 'categoryId' => '10100387',
+                'price' => ['salePrice' => ['value' => $over[$id]['price'] ?? $price], 'originalPrice' => ['value' => 400]],
+                'operation' => ['disable' => false], 'quantity' => ['limit' => ['max' => $over[$id]['max'] ?? $max, 'min' => 1]],
+            ];
+            $delivery[$id] = [
+                ['dataType' => 'delivery', 'type' => 'standard', 'feeValue' => 38], ['dataType' => 'service', 'type' => 'cod', 'feeValue' => 0],
+            ];
+            $values[] = ['vid' => $vid, 'name' => $name, 'image' => ''];
+            $paths[] = ['skuId' => $id, 'propPath' => "30097:{$vid}"];
+        }
+        $infos['0'] = $infos['24968497533'];
+
+        return ['url' => 'https://www.lazada.co.th/products/x-i'.self::ITEM.'.html', 'fields' => [
+            'product' => [
+                'title' => 'GOOJODOQ GFS007 พัดลมพกพา', 'brand' => ['name' => 'GOOJODOQ'], 'rating' => ['score' => 4.9, 'total' => 11694],
+                'desc' => '<article style="x"><p onclick="a()">ลมแรง</p><img src="//th-test-11.slatic.net/p/d.jpg" onerror="b()"><img src="https://evil.com/x.png"><script>evil()</script></article>',
+            ],
+            'skuInfos' => $infos,
+            'productOption' => ['skuBase' => ['properties' => [['pid' => '30097', 'name' => 'โทนสี', 'values' => $values]], 'skus' => $paths]],
+            'skuGalleries' => ['0' => [['type' => 'img', 'src' => '//th-test-11.slatic.net/p/main.jpg'], ['type' => 'img', 'src' => '//th-test-11.slatic.net/p/two.jpg']]],
+            'deliveryOptions' => $delivery,
+            'seller' => ['name' => 'GOOJODOQ Thailand Store'],
+            'tracking' => ['pdt_category' => ['เครื่องใช้ไฟฟ้าขนาดเล็ก', 'พัดลม']],
+            'primaryKey' => ['itemId' => self::ITEM],
+        ]];
+    }
+}
