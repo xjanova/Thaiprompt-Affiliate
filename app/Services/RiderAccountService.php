@@ -611,6 +611,8 @@ class RiderAccountService
             'rider' => $rider,
             'vehicle_changed' => ! $requested && in_array('vehicle_type', $changes, true),
             'vehicle_requested' => $requested,
+            // บันทึกอย่างอื่น แต่คำขอเปลี่ยนรถเดิมยังรออยู่
+            'vehicle_waiting' => ! $requested && $this->vehicleRequests->pendingFor($rider) !== null,
             'missing' => $requested
                 ? $this->vehicleRequests->missingDocuments($request, $rider)
                 : $this->missingDocuments($rider),
@@ -620,7 +622,7 @@ class RiderAccountService
     /**
      * ข้อความหลังบันทึกโปรไฟล์ (ใช้ร่วมกันเว็บ/แอป)
      *
-     * @param  array{vehicle_changed: bool, vehicle_requested: bool, missing: array<int, string>}  $result
+     * @param  array{vehicle_changed: bool, vehicle_requested: bool, vehicle_waiting?: bool, missing: array<int, string>}  $result
      */
     public function profileSavedMessage(array $result, string $default): string
     {
@@ -628,6 +630,10 @@ class RiderAccountService
             return $result['missing'] === []
                 ? 'ส่งคำขอเปลี่ยนรถแล้ว รอแอดมินอนุมัติ ระหว่างนี้ใช้คันเดิมรับงานต่อได้'
                 : 'ส่งคำขอเปลี่ยนรถแล้ว กรุณาอัปโหลด'.$this->documentLabels($result['missing']).'ของรถคันใหม่ ระหว่างนี้ใช้คันเดิมรับงานต่อได้';
+        }
+
+        if ($result['vehicle_waiting'] ?? false) {
+            return $default.' — คำขอเปลี่ยนรถยังรอแอดมินอนุมัติ ถ้าไม่เปลี่ยนแล้วให้กดยกเลิกคำขอ';
         }
 
         return $result['vehicle_changed'] && $result['missing'] !== []

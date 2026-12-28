@@ -17,7 +17,10 @@
     $isApproved = in_array($rider->status, ['approved', 'suspended'], true);
     $hasActiveJob = !empty($rd['active_job_id']);
     $hasConsent = (bool) ($rd['permissions']['location_consent'] ?? false);
-    $selectedVehicle = old('vehicle_type', $rider->vehicle_type ?: 'motorcycle');
+    // มีคำขอรออนุมัติ → ฟอร์มแสดงค่าที่ส่งไว้ ไม่ใช่คันเดิม (สำเนาไว้แสดงผลเท่านั้น ห้าม save)
+    $pendingVehicle = ($rd['vehicle_request']['status'] ?? null) === 'pending' ? $rd['vehicle_request']['requested'] : null;
+    $formRider = $pendingVehicle ? $rider->replicate()->forceFill(\Illuminate\Support\Arr::only($pendingVehicle, \App\Services\Rider\VehicleSpec::FIELDS)) : $rider;
+    $selectedVehicle = old('vehicle_type', $formRider->vehicle_type ?: 'motorcycle');
     $radius = old('preferred_radius_km', $preferences['radius_km']);
     $selectedJobTypes = (array) old('preferred_job_types', $preferences['job_types'] ?? []);
     $settingsCfg = [
@@ -80,6 +83,15 @@
                     @error('vehicle_type')<span class="nvm-err">{{ $message }}</span>@enderror
                 </div>
 
+                @if($pendingVehicle)
+                    <div class="nvm-status is-warn">
+                        <svg class="nvm-ico"><use href="#nvm-i-info"/></svg>
+                        <span>ข้อมูลรถด้านล่างคือค่าใหม่ที่ส่งไว้ กำลังรอแอดมินอนุมัติ
+                            <small>ระหว่างนี้ยังรับงานด้วยรถคันเดิม ถ้าไม่เปลี่ยนแล้วให้กด "ยกเลิกคำขอ" ในการ์ดด้านบน</small>
+                        </span>
+                    </div>
+                @endif
+
                 <div class="nvm-status is-warn" data-tour="rider.settings.vehicle-warn">
                     <svg class="nvm-ico"><use href="#nvm-i-info"/></svg>
                     <span>เลือกให้ตรงกับเล่มทะเบียนรถ
@@ -88,7 +100,7 @@
                 </div>
 
                 <div data-tour="rider.settings.vehicle-info">
-                    @include('user.rider.partials.vehicle-fields')
+                    @include('user.rider.partials.vehicle-fields', ['rider' => $formRider])
                 </div>
             </div>
         </section>
