@@ -16,6 +16,7 @@ use Illuminate\Support\Facades\Storage;
  * 🛵 คำขอเปลี่ยนรถของไรเดอร์ที่อนุมัติแล้ว (2026-12-28)
  *
  * ระหว่างรอ: ข้อมูลรถเดิมไม่เปลี่ยน ไรเดอร์รับงานด้วยคันเดิมต่อได้ · มีคำขอที่รออยู่ได้ครั้งละ 1 รายการต่อคน
+ * เปลี่ยนเป็นจักรยาน/เดินเท้า ไม่ต้องใช้เอกสาร → ระบบอนุมัติเอง (autoApprove)
  * อนุมัติได้เมื่อเอกสารที่ต้องใช้ครบ และไรเดอร์ไม่มีงานค้าง (ร้านกับลูกค้าต้องเห็นรถคันที่มาจริง)
  */
 class VehicleRequestService
@@ -68,6 +69,10 @@ class VehicleRequestService
         });
 
         $this->deleteFiles($orphans);
+
+        if ($this->autoApprove($row)) {
+            return $row->fresh();
+        }
 
         if ($changed) {
             $missing = $this->missingDocuments($row, $rider);
@@ -146,6 +151,27 @@ class VehicleRequestService
         }
 
         return true;
+    }
+
+    /**
+     * 🚲 (เจ้าของตัดสิน 2026-12-28) อนุมัติคำขอเปลี่ยนเป็นจักรยาน/เดินเท้าอัตโนมัติ
+     *
+     * false = ต้องรอ (ใช้รถเครื่องยนต์ · ถูกระงับอยู่ · มีงานค้าง — rider:auto-approve เก็บให้หลังส่งงานเสร็จ)
+     */
+    public function autoApprove(RiderVehicleRequest $row): bool
+    {
+        if (! in_array($row->requested['vehicle_type'] ?? null, RiderAccountService::NO_DOCUMENT_VEHICLES, true)
+            || Rider::whereKey($row->rider_id)->value('status') !== 'approved') {
+            return false;
+        }
+
+        try {
+            $this->approve($row, null);
+
+            return true;
+        } catch (RiderJobException) {
+            return false;
+        }
     }
 
     /**

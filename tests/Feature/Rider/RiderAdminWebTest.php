@@ -101,7 +101,8 @@ class RiderAdminWebTest extends TestCase
         $again = $rider->fresh();
         $this->assertSame('pending', $again->status);
         $this->assertNull($again->rejection_reason);
-        $this->assertNull($again->rejected_at);
+        // คงประวัติการปฏิเสธไว้ → ใบสมัครนี้ต้องให้แอดมินตัดสิน ไม่อนุมัติอัตโนมัติ (2026-12-28)
+        $this->assertNotNull($again->rejected_at);
     }
 
     public function test_web_registration_enforces_thai_id_and_age(): void

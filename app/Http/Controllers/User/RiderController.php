@@ -188,6 +188,15 @@ class RiderController extends Controller
             return redirect()->route('user.rider.dashboard')->with('warning', 'คุณเป็นไรเดอร์อยู่แล้ว');
         }
 
+        // 🚲 จักรยาน/เดินเท้า ไม่ต้องอัปโหลดเอกสาร · ผ่าน KYC แล้ว → อนุมัติทันที
+        $rider = $this->accounts->autoApprove($rider);
+        if ($rider->status === 'approved') {
+            return redirect()->route('user.rider.dashboard')->with('success', 'สมัครเป็นไรเดอร์สำเร็จ อนุมัติแล้ว ไม่ต้องอัปโหลดเอกสารเพิ่ม');
+        }
+        if ($this->accounts->requiredDocumentTypes($rider) === []) {
+            return redirect()->route('user.rider.status')->with('success', 'ส่งใบสมัครแล้ว ไม่ต้องอัปโหลดเอกสารเพิ่ม');
+        }
+
         $message = match ($outcome) {
             'created' => 'ส่งใบสมัครสำเร็จ กรุณาอัปโหลดเอกสารให้ครบเพื่อรอการอนุมัติ',
             'reapplied' => 'ส่งใบสมัครใหม่แล้ว กรุณาตรวจสอบเอกสารให้ครบ',
@@ -225,6 +234,7 @@ class RiderController extends Controller
             'kycPending' => (bool) $rider->user?->isKycPending(),
             'documents' => $this->accounts->documentList($rider, fn (Rider $r, string $t) => $this->documentUrl($t)),
             'missingDocuments' => $missing,
+            'autoApproves' => $this->accounts->autoApproves($rider),
             'missingDocumentLabels' => $this->accounts->documentLabels($missing),
             'canReapply' => in_array($rider->status, ['rejected', 'inactive'], true),
             // 🎓 ยังติดด่านสอบ → เรียนระหว่างรอทีมงานได้เลย

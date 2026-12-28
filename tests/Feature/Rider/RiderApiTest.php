@@ -171,6 +171,17 @@ class RiderApiTest extends TestCase
         $this->assertNotNull(Rider::where('user_id', $user->id)->firstOrFail()->getAttribute('pdpa_consent_at'));
     }
 
+    public function test_walk_and_bicycle_register_without_documents_and_are_approved_at_once(): void
+    {
+        $user = User::factory()->create(['kyc_status' => 'approved']);
+        Sanctum::actingAs($user);
+
+        $this->postJson('/api/v1/rider/register', array_merge($this->registration(), ['vehicle_type' => 'walk', 'vehicle_plate' => null, 'pdpa_consent' => true]))
+            ->assertCreated()
+            ->assertJsonPath('data.rider.status', 'approved')
+            ->assertJsonPath('data.rider.documents_missing', []);
+    }
+
     public function test_old_app_register_without_pdpa_field_still_works(): void
     {
         $user = User::factory()->create(['kyc_status' => 'approved']);
