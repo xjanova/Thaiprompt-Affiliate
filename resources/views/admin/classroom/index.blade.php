@@ -1,6 +1,6 @@
 @extends('layouts.admin-royal')
 
-@section('title', 'ห้องเรียน')
+@section('title', 'ห้องเรียนเศรษฐี')
 
 @section('content')
 {{-- ════════════════════════════════════════════════════════════
@@ -15,7 +15,7 @@
     $acIcons = ['seller' => 'fa-store', 'rider' => 'fa-motorcycle', 'buyer' => 'fa-basket-shopping', 'partner' => 'fa-users'];
 @endphp
 <div class="min-w-0 space-y-4 md:space-y-5">
-    <x-royal.page-header icon="fa-graduation-cap" class="!mb-0" title="ห้องเรียน">
+    <x-royal.page-header icon="fa-graduation-cap" class="!mb-0" title="ห้องเรียนเศรษฐี">
         <x-slot:sub>อบรมตามบทบาท: ดูวิดีโอครบ + สอบผ่าน → ป้าย "ผ่านการอบรม" ข้างป้ายยืนยันตัวตน และคะแนนความประพฤติ · ไม่บังคับ (ไม่ใช่ด่านเปิดร้าน/รับงาน/สั่งของ) · หลักสูตรทั่วไป: เรียนจบได้ใบประกาศ + XP</x-slot:sub>
             @component('admin.users._row-menu', ['small' => false])
                 <a href="{{ route('admin.classroom.categories.index') }}" class="tr-btn tr-btn-sm tr-btn-ghost"><i class="fas fa-folder-tree"></i> หมวด</a>

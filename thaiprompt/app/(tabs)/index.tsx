@@ -71,6 +71,9 @@ import {
   useBuyerLocation,
 } from '@/components/taladsod';
 import { BackToWorkCard } from '@/components/work/BackToWorkCard';
+import { ClassroomFeatureCard } from '@/components/classroom/ClassroomFeatureCard';
+import { TourTarget, useEveTour } from '@/components/eve/tour/EveTour';
+import { CLASSROOM_CARD_TARGET, enterTour, getClassroomStart, type ClassroomStartPlan } from '@/services/api/classroomStartApi';
 import { useTheme, spacing, radii, typography, shadowStyle } from '@/theme';
 import { getAvatarUrl, getAvatarInitial } from '@/utils/user';
 import { KANOK_CREST_CLEARANCE } from '@/components/ui/KanokTabBar';
@@ -233,6 +236,9 @@ export default function HomeScreen() {
   const [popular, setPopular] = useState<FmListingSummary[]>([]);
   const [refreshing, setRefreshing] = useState(false);
   const [bannerKey, setBannerKey] = useState(0);
+  /** ยังไม่เคยเข้าห้องเรียน → ลูกศรชี้ที่การ์ด และน้อง Eve พาเข้าเรียนก่อน */
+  const [classroomStart, setClassroomStart] = useState<ClassroomStartPlan | null>(null);
+  const startTour = useEveTour()?.startTour;
   const mountedRef = useRef(true);
 
   const merchantTitle = merchantRoute === '/merchant' ? 'ร้าน e-commerce' : 'จัดการร้านตลาดไทยพร้อม';
@@ -374,6 +380,25 @@ export default function HomeScreen() {
     }, [loadWallet, loadSeller, loadAddress, loadFollowed])
   );
 
+  const userId = isAuthenticated ? user?.id ?? 0 : 0;
+  useFocusEffect(
+    useCallback(() => {
+      let alive = true;
+      setClassroomStart(null);
+      if (!userId) return undefined;
+      getClassroomStart(userId)
+        .then((plan) => {
+          if (!alive || !plan.needed) return;
+          setClassroomStart(plan);
+          if (plan.lock) startTour?.(enterTour(plan)).catch(() => undefined);
+        })
+        .catch(() => undefined);
+      return () => {
+        alive = false;
+      };
+    }, [userId, startTour])
+  );
+
   const onRefresh = async () => {
     setRefreshing(true);
     setBannerKey((k) => k + 1);
@@ -453,7 +478,6 @@ export default function HomeScreen() {
   const quickLinks: QuickLink[] = [
     ...(isAuthenticated ? [{ id: 'mode', title: 'โหมด', icon: 'squares-four' as const, route: '/mode' }] : []),
     { id: 'support', title: 'ช่วยเหลือ', icon: 'headset', route: '/support' },
-    { id: 'classroom', title: 'วิธีใช้', icon: 'book-open', route: '/classroom' },
     { id: 'settings', title: 'ตั้งค่า', icon: 'gear-six', route: '/settings' },
   ];
 
@@ -676,6 +700,11 @@ export default function HomeScreen() {
                 <Icon name="sliders-horizontal" size={18} color={colors.navy} />
               </View>
             </Pressable>
+
+            {/* ห้องเรียนเศรษฐี — อยู่บนสุดเสมอ (เจ้าของสั่ง 2026-12-28) */}
+            <TourTarget id={CLASSROOM_CARD_TARGET} style={styles.backToWork}>
+              <ClassroomFeatureCard first={!!classroomStart} onPress={() => go('/classroom', false)} />
+            </TourTarget>
 
             {/* ใช้โหมดทำงานอยู่ → ทางกลับหน้างาน */}
             <BackToWorkCard style={styles.backToWork} />

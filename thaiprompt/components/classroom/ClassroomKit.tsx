@@ -274,7 +274,7 @@ export const TrainingInviteCard: React.FC<TrainingInviteCardProps> = ({ role, va
         shadow="sm"
         style={style}
         accessibilityLabel={`${title} ${points}`}
-        accessibilityHint="เปิดห้องเรียน"
+        accessibilityHint="เปิดห้องเรียนเศรษฐี"
       >
         <View style={styles.bannerRow}>
           <View style={[styles.sealTileSm, { backgroundColor: colors.navyFill }]}>
@@ -302,7 +302,7 @@ export const TrainingInviteCard: React.FC<TrainingInviteCardProps> = ({ role, va
       shadow="md"
       style={style}
       accessibilityLabel={`${title} ${caption} ${points}`}
-      accessibilityHint="เปิดห้องเรียน"
+      accessibilityHint="เปิดห้องเรียนเศรษฐี"
     >
       <LinearGradient colors={gradients.navy} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.inviteInner}>
         <View style={styles.inviteRow}>
@@ -310,7 +310,7 @@ export const TrainingInviteCard: React.FC<TrainingInviteCardProps> = ({ role, va
             <TrainingSeal size={44} needsRefresh={status === 'needs_refresh'} compact />
           </View>
           <View style={styles.flex}>
-            <Text style={[typography.overline, { color: colors.goldLight }]}>ห้องเรียน</Text>
+            <Text style={[typography.overline, { color: colors.goldLight }]}>ห้องเรียนเศรษฐี</Text>
             <Text numberOfLines={2} style={[typography.h3, { color: colors.onHeader }]}>
               {title}
             </Text>

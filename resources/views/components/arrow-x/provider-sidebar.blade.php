@@ -53,6 +53,13 @@
 
     {{-- Menu Items --}}
     <nav class="flex-1 overflow-y-auto p-4 space-y-2">
+        {{-- เมนูเด่น (featured ใน config/menus.php) อยู่บนสุดเสมอ --}}
+        @foreach(app(\App\Services\MenuService::class)->getMenuForRole('provider', auth()->user()) as $menu)
+            @if(! empty($menu['featured']))
+                <x-classroom.menu-link :menu="$menu" expand="!collapsed" />
+            @endif
+        @endforeach
+
         {{-- Dashboard --}}
         <a href="{{ route('provider.dashboard') }}"
            class="flex items-center gap-3 px-4 py-3 rounded-xl transition-all group {{ request()->routeIs('provider.dashboard') ? 'bg-white/20 text-white' : 'text-white/80 hover:bg-white/10 hover:text-white' }}">

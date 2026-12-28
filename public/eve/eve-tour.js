@@ -15,6 +15,8 @@
  *  - ไม่ทำตามสักพัก / กดนอกกรอบ → น้อง Eve เตือนว่าต้องทำอะไร
  *  - ปุ่ม "ยกเลิกการสอน" อยู่มุมจอและในการ์ดตลอด · กด Esc ก็ออกได้
  *
+ *  - locked=true   : ไม่มีปุ่มยกเลิก (พาเข้าห้องเรียนครั้งแรก) มีลูกศรชี้เป้า · หาเป้าไม่เจอ = เลิกเอง ไม่ขังผู้ใช้
+ *
  * ⚠️ ห้ามมีอีโมจิในข้อความใดๆ ของโหมดนี้ (เจ้าของสั่ง)
  */
 (function () {
@@ -123,7 +125,8 @@
         get active() { return !!this.tour; },
 
         find: function (id) {
-            var t = this.topics();
+            var t = this.topics(), first = data().first;
+            if (first && first.id === id) return first;
             for (var i = 0; i < t.length; i++) if (t[i].id === id) return t[i];
             return null;
         },
@@ -148,13 +151,13 @@
             // เริ่มเองไปแล้ว + ผู้ใช้ยกเลิกหรือเรียนจบ → ไม่เริ่มเองซ้ำในรอบเบราว์เซอร์นี้
             try { sessionStorage.setItem(AUTO_KEY + id, '1'); } catch (e) {}
             cancelAnimationFrame(this.raf); this.raf = 0;
-            clearTimeout(this.idle); clearTimeout(this.waitTimer);
+            clearTimeout(this.idle); clearTimeout(this.waitTimer); clearTimeout(this.lost); this.lost = 0;
             this.unbind();
             if (this.root) this.root.remove();
             if (this.exitBtn) this.exitBtn.remove();
-            this.root = this.panes = this.ring = this.shield = this.card = this.exitBtn = null;
+            this.root = this.panes = this.ring = this.shield = this.card = this.exitBtn = this.arrow = null;
             this.tour = null; this.el = null; this.rect = null; this.done = false;
-            document.documentElement.classList.remove('eve-touring');
+            document.documentElement.classList.remove('eve-touring', 'evt-locked');
             if (!silent) {
                 try { sessionStorage.removeItem(PENDING_KEY); } catch (e) {}
                 this.emit('end', { tour: id, finished: finished });
@@ -233,6 +236,14 @@
                 if (pass) self.pass(pass); else self.outside(true);
             });
 
+            if (this.tour.locked) {
+                document.documentElement.classList.add('evt-locked');
+                this.arrow = $('div', 'evt-arrow');
+                this.arrow.setAttribute('aria-hidden', 'true');
+                this.arrow.innerHTML = '<svg viewBox="0 0 24 24"><path d="M2.5 12 11 4v4.6h10.5v6.8H11V20z"/></svg>';
+                root.appendChild(this.arrow);
+            }
+
             this.root = root; this.panes = panes; this.ring = ring; this.shield = shield; this.card = card; this.exitBtn = exit;
         },
 
@@ -240,7 +251,11 @@
             var self = this;
             this._key = function (e) {
                 if (!self.tour) return;
-                if (e.key === 'Escape') { e.preventDefault(); self.stop(); }
+                if (e.key !== 'Escape') return;
+                e.preventDefault();
+                // ล็อกอยู่ = Esc ต้องไม่ไปปิดลิ้นชักเมนูที่กำลังชี้ด้วย
+                if (self.tour.locked) { e.stopImmediatePropagation(); self.outside(); return; }
+                self.stop();
             };
             // คลิก/เปลี่ยนค่า "ในกรอบ" = ผู้ใช้ทำตามแล้ว (ใช้ capture เพื่อเห็นก่อนหน้าเว็บจะเปลี่ยนหน้า)
             this._click = function (e) {
@@ -260,7 +275,8 @@
                 if (!self.tour) return;
                 var t = e.target;
                 if (self.card.contains(t) || t === self.exitBtn || (self.el && self.el.contains(t) && self.step().action !== 'info')) return;
-                var btn = self.card.querySelector('.evt-next:not([disabled])') || self.card.querySelector('.evt-cancel');
+                var btn = self.tour.locked && self.step().action === 'click' && self.el ? self.el
+                    : self.card.querySelector('.evt-next:not([disabled])') || self.card.querySelector('.evt-cancel');
                 if (btn) btn.focus({ preventScroll: true });
             };
             this._resize = function () { self.scrollTo(false); };
@@ -373,6 +389,7 @@
                 }
                 if (++tries < most) { self.waitTimer = setTimeout(look, 100); return; }
                 // ไม่เจอเป้าบนหน้านี้
+                if (self.tour.locked) { self.stop(); return; }
                 if (s.optional) { self.go(self.i + (self._dir < 0 ? -1 : 1), true); return; }
                 self.place();
                 self.hint('จุดนี้ไม่ได้แสดงอยู่บนหน้าจอตอนนี้ค่ะ อ่านคำอธิบายแล้วกด ถัดไป ได้เลย');
@@ -401,6 +418,9 @@
             var next = c.querySelector('.evt-next');
             next.textContent = this.i === n - 1 ? 'เสร็จสิ้น' : (action === 'click' ? 'ข้ามขั้นนี้' : 'ถัดไป');
             next.classList.toggle('evt-ghost', action === 'click');
+            next.style.display = this.tour.locked && action === 'click' ? 'none' : '';
+            c.querySelector('.evt-count').style.display = this.tour.locked && n === 1 ? 'none' : '';
+            c.querySelector('.evt-bar').style.display = this.tour.locked && n === 1 ? 'none' : '';
             c.classList.remove('evt-in'); void c.offsetWidth; c.classList.add('evt-in');
         },
 
@@ -515,6 +535,13 @@
                         // เป้าหายไปจากหน้า (เช่นกดแล้วแผงปิด) → ลองหาตัวใหม่
                         var again = findTarget(self.step() && self.step().target);
                         if (again) self.el = again;
+                        // โหมดล็อกแล้วเป้าหายไปจริง (ลิ้นชักถูกปิด/หน้าเปลี่ยน) → ปล่อยผู้ใช้ ไม่ขังไว้หลังฉากมืด
+                        else if (self.tour.locked && !self.lost) {
+                            self.lost = setTimeout(function () {
+                                self.lost = 0;
+                                if (self.tour && self.tour.locked && !findTarget(self.step() && self.step().target)) self.stop();
+                            }, 1500);
+                        }
                     }
                     var r = self.el.getBoundingClientRect(), o = self.rect;
                     if (!o || Math.abs(o.top - r.top) > 0.5 || Math.abs(o.left - r.left) > 0.5 || Math.abs(o.width - r.width) > 0.5 || Math.abs(o.height - r.height) > 0.5) self.place();
@@ -534,6 +561,7 @@
                 // ไม่มีเป้า → หรี่ทั้งจอ การ์ดกลางจอ
                 this.setPane(0, 0, 0, vw, vh); this.setPane(1, 0, 0, 0, 0); this.setPane(2, 0, 0, 0, 0); this.setPane(3, 0, 0, 0, 0);
                 this.ring.style.display = 'none'; this.shield.style.display = 'none';
+                if (this.arrow) this.arrow.style.display = 'none';
                 var cw = Math.min(card.offsetWidth || 360, vw - 20), ch = card.offsetHeight || 200;
                 card.style.left = Math.round((vw - cw) / 2) + 'px';
                 card.style.top = Math.round(Math.max(10, (vh - ch) / 2)) + 'px';
@@ -558,8 +586,16 @@
             sh.style.left = x + 'px'; sh.style.top = y + 'px';
             sh.style.width = (x2 - x) + 'px'; sh.style.height = (y2 - y) + 'px';
 
+            // ลูกศร: ชี้จากด้านขวาของเป้า ไม่มีที่ค่อยชี้ขึ้นจากข้างใต้ (เป้าอยู่ล่างจอ = ชี้ลงจากข้างบน)
+            if (this.arrow) {
+                var a = this.arrow.style, size = 58, below = y2 + size + 6 < vh * 0.62;
+                a.display = 'block';
+                if (vw - x2 > size + 14) { a.left = (x2 + 8) + 'px'; a.top = ((y + y2) / 2 - size / 2) + 'px'; a.setProperty('--r', '0deg'); }
+                else { a.left = ((x + x2) / 2 - size / 2) + 'px'; a.top = (below ? y2 + 6 : y - size - 6) + 'px'; a.setProperty('--r', below ? '90deg' : '-90deg'); }
+            }
+
             // วางการ์ด
-            var cw2 = Math.min(card.offsetWidth || 360, vw - 20), ch2 = card.offsetHeight || 200, gap = 14, left, top;
+            var cw2 = Math.min(card.offsetWidth || 360, vw - 20), ch2 = card.offsetHeight || 200, gap = this.arrow && vw - x2 <= 72 ? 70 : 14, left, top;
             if (small) {
                 // จอเล็ก: การ์ดชิดขอบล่าง ถ้าเป้าอยู่ครึ่งล่างจริงๆ ค่อยย้ายขึ้นบน
                 left = 10;
@@ -596,8 +632,9 @@
             var m = /[?&]eve_tour=([\w.\-]+)/.exec(window.location.search);
             if (m && this.find(m[1])) { this.start(m[1], 0); return; }
             // หน้าที่ตั้งให้สอนเอง (หน้าสมัครจากลิงก์แนะนำ) — ข้ามถ้าเคยยกเลิก/เรียนจบในรอบนี้
-            var auto = data().autostart, seen = null;
-            try { seen = auto && sessionStorage.getItem(AUTO_KEY + auto); } catch (e) {}
+            var auto = data().autostart, first = data().first, seen = null;
+            // เข้าห้องเรียนครั้งแรก: เซิร์ฟเวอร์เป็นคนบอกว่ายังไม่เคยเข้า → รีเฟรช/เปิดหน้าใหม่แล้วต้องพาไปอีก
+            try { seen = auto && !(first && first.id === auto) && sessionStorage.getItem(AUTO_KEY + auto); } catch (e) {}
             if (auto && !seen && this.find(auto)) {
                 var self = this;
                 setTimeout(function () { if (!self.tour) self.start(auto, 0); }, 700);

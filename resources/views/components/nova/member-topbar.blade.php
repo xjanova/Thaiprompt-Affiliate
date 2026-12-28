@@ -81,7 +81,8 @@
 
 <header class="nvm-top">
     <div class="nvm-top__in">
-        <button class="nvm-ibtn nvm-top__burger" type="button" @if($nvmIsSeller) data-tour="shop.nav.burger" @elseif($nvmIsRider) data-tour="rider.nav" @endif @click="openMenu()" aria-label="เปิดเมนู" aria-controls="nvm-side" :aria-expanded="menuOpen">
+        @php $nvmLearnFirst = app(\App\Services\Classroom\ClassroomFirstVisit::class)->pending($nvmUser); @endphp
+        <button class="nvm-ibtn nvm-top__burger {{ $nvmLearnFirst ? 'is-learn-first' : '' }}" type="button" @if($nvmIsSeller) data-tour="shop.nav.burger" @elseif($nvmIsRider) data-tour="rider.nav" @endif @click="openMenu()" aria-label="เปิดเมนู" aria-controls="nvm-side" :aria-expanded="menuOpen">
             <svg class="nvm-ico"><use href="#nvm-i-menu"/></svg>
         </button>
 

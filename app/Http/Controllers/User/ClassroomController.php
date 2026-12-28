@@ -12,6 +12,7 @@ use App\Models\User;
 use App\Services\Classroom\ClassroomEnrollmentService;
 use App\Services\Classroom\ClassroomException;
 use App\Services\Classroom\ClassroomExerciseService;
+use App\Services\Classroom\ClassroomFirstVisit;
 use App\Services\Classroom\ClassroomGuideCatalog;
 use App\Services\Classroom\ClassroomPaths;
 use App\Services\Classroom\ClassroomPresenter;
@@ -49,12 +50,17 @@ class ClassroomController extends Controller
         private readonly ClassroomExerciseService $exercises,
         private readonly ClassroomRewardService $rewards,
         private readonly ClassroomPaths $paths,
+        private readonly ClassroomFirstVisit $firstVisit,
     ) {}
 
     public function index(Request $request): View
     {
         /** @var User $user */
         $user = $request->user();
+
+        // 🎒 เข้าครั้งแรก: น้อง Eve ชี้คอร์สที่ตรงกับประเภทที่สมัครมา (x-eve.tour อ่านค่านี้)
+        $isFirst = $this->firstVisit->enter($user);
+        $request->attributes->set('classroom.first', $isFirst);
 
         $filters = [
             'category' => is_string($request->query('category')) ? mb_substr(trim($request->query('category')), 0, 120) : '',
@@ -87,7 +93,8 @@ class ClassroomController extends Controller
             'hasGeneral' => ClassroomCourse::query()->active()->general()->exists(),
             // 🎓 คอร์สที่บังคับสอบก่อนเปิดร้าน/รับงาน ขึ้นบนสุด แยกจากคอร์สที่เลือกเรียนเอง
             'requiredRoles' => app(\App\Services\Classroom\TrainingGate::class)->pendingRoles($user),
-            'pageTitle' => 'ห้องเรียน',
+            'firstPlan' => $isFirst ? $this->firstVisit->plan($user) : null,
+            'pageTitle' => 'ห้องเรียนเศรษฐี',
         ]);
     }
 
@@ -96,6 +103,7 @@ class ClassroomController extends Controller
         /** @var User $user */
         $user = $request->user();
         $model = $this->activeCourseOr404($course);
+        $this->firstVisit->enter($user);
 
         return view('user.classroom.course', [
             'course' => $this->presenter->courseDetail($user, $model),
@@ -143,6 +151,7 @@ class ClassroomController extends Controller
 
         // ทุกชนิด: สร้างแถวความคืบหน้า + ลงทะเบียน + (บทความ) เริ่มนับเวลาอ่าน — เหมือน GET /api/v1/classroom/lessons/{id}
         $this->progress->open($user, $model);
+        $this->firstVisit->enter($user);
 
         if (! $model->isVideo()) {
             $detail = $this->presenter->lessonDetail($user, $model);
@@ -379,7 +388,7 @@ class ClassroomController extends Controller
             'summary' => $this->rewards->summary($user),
             'badges' => $this->rewards->badgeBoard($user),
             'leaderboard' => $this->rewards->leaderboard($user, 30),
-            'pageTitle' => 'ความสำเร็จในห้องเรียน',
+            'pageTitle' => 'ความสำเร็จในห้องเรียนเศรษฐี',
         ]);
     }
 

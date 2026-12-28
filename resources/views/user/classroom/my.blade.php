@@ -24,7 +24,7 @@
 <section class="nvm-ph" aria-labelledby="nvm-cv-h">
     <div class="nvm-ph__in">
         <div class="nvm-ph__txt">
-            <a class="nvm-ph__back" href="{{ route('user.classroom.index') }}"><svg class="nvm-ico"><use href="#nvm-i-arrow"/></svg>ห้องเรียน</a>
+            <a class="nvm-ph__back" href="{{ route('user.classroom.index') }}"><svg class="nvm-ico"><use href="#nvm-i-arrow"/></svg>ห้องเรียนเศรษฐี</a>
             <div class="nvm-eyebrow nvm-latin">My courses</div>
             <h1 id="nvm-cv-h">คอร์สของฉัน</h1>
             <p class="nvm-ph__lead">คอร์สที่ลงทะเบียนไว้ เรียงตามที่เรียนล่าสุด กดเพื่อเรียนต่อจากบทที่ค้างไว้</p>

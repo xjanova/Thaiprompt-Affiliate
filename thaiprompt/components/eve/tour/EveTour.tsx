@@ -143,6 +143,8 @@ interface Ctx {
   /** แตะตามที่สอนแล้วแต่จอยังไม่ไปต่อ (นับครั้ง) */
   blockedTaps: number;
   start: (tourId: string) => boolean;
+  /** เริ่มบทที่สร้างในแอปเอง (เข้าห้องเรียนครั้งแรก) — ผู้ใช้ปิดระบบสอนไว้ = ไม่เริ่ม */
+  startTour: (tour: Tour) => Promise<boolean>;
   /** เริ่มสอนเองครั้งเดียว (เช่นหน้าสมัครจากลิงก์แนะนำ) — ผู้ใช้เคยยกเลิก/เรียนจบแล้วจะไม่เริ่มซ้ำ */
   autoStart: (tourId: string) => Promise<void>;
   stop: (finished?: boolean) => void;
@@ -229,6 +231,8 @@ export function EveTourProvider({ children }: { children: React.ReactNode }) {
     stopSpeaking();
     activeRef.current = null;
     setActive(null);
+    // บทที่ล็อก: หาจุดชี้ไม่เจอก็ปล่อยให้ใช้แอปต่อเงียบๆ
+    if (cur.tour.locked) return;
     const stepTitle = cur.tour.steps[cur.index]?.title ?? '';
     setNotice({ reason, stepTitle });
     if (useEveTourPrefs.getState().sound) {
@@ -237,8 +241,7 @@ export function EveTourProvider({ children }: { children: React.ReactNode }) {
     }
   }, [endTap]);
 
-  const start = useCallback((tourId: string) => {
-    const tour = tours.find((t) => t.id === tourId);
+  const begin = useCallback((tour: Tour | undefined) => {
     // เปิดผิดจอ (เช่นกดแล้วจอเปลี่ยนก่อน) = ไม่เริ่ม
     if (!tour || !isTourScreen(tour, screenRef.current)) return false;
     const index = nextIndex(tour.steps, -1, has);
@@ -249,7 +252,16 @@ export function EveTourProvider({ children }: { children: React.ReactNode }) {
     setBlockedTaps(0);
     setActive({ tour, index, path: pathRef.current, afterClick: false });
     return true;
-  }, [tours, has, endTap]);
+  }, [has, endTap]);
+
+  const start = useCallback((tourId: string) => begin(tours.find((t) => t.id === tourId)), [tours, begin]);
+
+  const startTour = useCallback(async (tour: Tour) => {
+    const prefs = useEveTourPrefs.getState();
+    if (!prefs.loaded) await prefs.load().catch(() => undefined);
+    if (!useEveTourPrefs.getState().enabled || activeRef.current) return false;
+    return begin(tour);
+  }, [begin]);
 
   const autoStart = useCallback(async (tourId: string) => {
     // ผู้ใช้ปิดระบบสอนไว้ = ไม่เริ่มสอนเอง (ค่าตั้งอาจยังโหลดไม่เสร็จตอนเปิดแอป → รอโหลดก่อน)
@@ -343,9 +355,9 @@ export function EveTourProvider({ children }: { children: React.ReactNode }) {
   const clearNotice = useCallback(() => { setNotice(null); if (!activeRef.current) stopSpeaking(); }, []);
 
   const value = useMemo<Ctx>(() => ({
-    tours, screen, active, notice, clearNotice, blockedTaps, start, autoStart, stop, autoStop, move, has, register, update, pressed, version, targets,
+    tours, screen, active, notice, clearNotice, blockedTaps, start, startTour, autoStart, stop, autoStop, move, has, register, update, pressed, version, targets,
     sheetOpen, setSheetOpen, docks, registerDock,
-  }), [tours, screen, active, notice, clearNotice, blockedTaps, start, autoStart, stop, autoStop, move, has, register, update, pressed, version, sheetOpen, docks, registerDock]);
+  }), [tours, screen, active, notice, clearNotice, blockedTaps, start, startTour, autoStart, stop, autoStop, move, has, register, update, pressed, version, sheetOpen, docks, registerDock]);
 
   return <TourCtx.Provider value={value}>{children}</TourCtx.Provider>;
 }
@@ -812,7 +824,8 @@ function TourOverlay() {
   // แตะปุ่มแล้วแต่จอไม่ไปต่อ (ฟอร์มยังไม่ผ่าน) — อยู่ขั้นเดิม บอกวิธีแก้
   useEffect(() => {
     if (!ctx.blockedTaps) return;
-    setHint(prevIndex(tour.steps, index, ctx.has) >= 0
+    setHint(tour.locked ? 'หน้ายังไม่เปิดค่ะ ลองแตะตรงที่ลูกศรชี้อีกครั้งนะคะ'
+      : prevIndex(tour.steps, index, ctx.has) >= 0
       ? 'หน้ายังไม่ไปต่อค่ะ ถ้ามีข้อความสีแดง กด ย้อนกลับ ในการ์ดนี้เพื่อกลับไปแก้ช่องนั้น แล้วแตะปุ่มนี้อีกครั้ง'
       : 'หน้ายังไม่ไปต่อค่ะ ลองแตะปุ่มที่ไฮไลต์อีกครั้ง หรือกด ยกเลิกการสอน เพื่อแก้ข้อมูลก่อน');
     shake();
@@ -852,11 +865,15 @@ function TourOverlay() {
     return () => { if (idleTimer.current) clearTimeout(idleTimer.current); };
   }, [armIdle, index]);
 
-  // ปุ่มย้อนกลับของ Android = ออกจากโหมดสอน
+  // ปุ่มย้อนกลับของ Android = ออกจากโหมดสอน (บทที่ล็อก = ย้อนกลับ/ออกจากแอปตามปกติ ไม่ปิดบท)
   useEffect(() => {
-    const sub = BackHandler.addEventListener('hardwareBackPress', () => { ctx.stop(false); return true; });
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (tour.locked) return false;
+      ctx.stop(false);
+      return true;
+    });
     return () => sub.remove();
-  }, [ctx]);
+  }, [ctx, tour.locked]);
 
   function advance() {
     if (!onSpot) {
@@ -936,6 +953,7 @@ function TourOverlay() {
               opacity: blink,
             }]}
           />
+          {tour.locked && <PointArrow x={(hole.x + hole.x2) / 2} y={cardAtTop ? hole.y - 62 : hole.y2 + 6} down={cardAtTop} />}
         </>
       ) : offscreen ? (
         // ไม่บังการแตะ ให้เลื่อนจอได้ จนกว่าเป้าจะโผล่บนจอ
@@ -944,9 +962,11 @@ function TourOverlay() {
         <Pressable style={[s.pane, StyleSheet.absoluteFill]} onPress={() => outside()} />
       )}
 
-      <Pressable style={[s.exit, { top: insets.top + 8 }]} onPress={() => ctx.stop(false)} accessibilityRole="button">
-        <Text style={s.exitTxt}>ยกเลิกการสอน</Text>
-      </Pressable>
+      {!tour.locked && (
+        <Pressable style={[s.exit, { top: insets.top + 8 }]} onPress={() => ctx.stop(false)} accessibilityRole="button">
+          <Text style={s.exitTxt}>ยกเลิกการสอน</Text>
+        </Pressable>
+      )}
 
       <Animated.View
         onLayout={(e) => setCardH(e.nativeEvent.layout.height)}
@@ -960,7 +980,7 @@ function TourOverlay() {
           {avatar && <EveAvatar size={60} crop emotion={emotion} />}
           <View style={{ flex: 1 }}>
             <Text style={s.tourName} numberOfLines={1}>{tour.title}</Text>
-            <Text style={s.count}>{`ขั้นที่ ${index + 1} จาก ${n}`}</Text>
+            {n > 1 && <Text style={s.count}>{`ขั้นที่ ${index + 1} จาก ${n}`}</Text>}
           </View>
           <Pressable
             style={s.sound}
@@ -987,7 +1007,7 @@ function TourOverlay() {
         )}
         {!!hint && <Text style={s.hint}>{hint}</Text>}
         <View style={s.foot}>
-          <Pressable onPress={() => ctx.stop(false)} hitSlop={8}><Text style={s.cancel}>ยกเลิกการสอน</Text></Pressable>
+          {!tour.locked && <Pressable onPress={() => ctx.stop(false)} hitSlop={8}><Text style={s.cancel}>ยกเลิกการสอน</Text></Pressable>}
           <View style={{ flex: 1 }} />
           {canPrev && (
             <Pressable style={[s.btn, s.btnSoft]} onPress={() => { Keyboard.dismiss(); move(-1); }}>
@@ -1011,7 +1031,45 @@ function TourOverlay() {
   );
 }
 
+/** ลูกศรขยับชี้จุดที่ต้องแตะ (บทที่ล็อก) — ปิดการเคลื่อนไหวในเครื่องไว้ = ลูกศรนิ่ง */
+function PointArrow({ x, y, down }: { x: number; y: number; down: boolean }) {
+  const hop = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    let loop: Animated.CompositeAnimation | null = null;
+    let alive = true;
+    AccessibilityInfo.isReduceMotionEnabled().catch(() => false).then((still) => {
+      if (!alive || still) return;
+      loop = Animated.loop(Animated.sequence([
+        Animated.timing(hop, { toValue: 1, duration: 420, easing: Easing.inOut(Easing.ease), useNativeDriver: true }),
+        Animated.timing(hop, { toValue: 0, duration: 420, easing: Easing.inOut(Easing.ease), useNativeDriver: true }),
+      ]));
+      loop.start();
+    });
+    return () => { alive = false; loop?.stop(); };
+  }, [hop]);
+  return (
+    <Animated.View
+      pointerEvents="none"
+      style={[s.arrow, { left: x - 28, top: y, transform: [{ translateY: hop.interpolate({ inputRange: [0, 1], outputRange: [0, down ? -12 : 12] }) }] }]}
+    >
+      <View style={{ alignItems: 'center', transform: [{ rotate: down ? '180deg' : '0deg' }] }}>
+        <View style={s.arrowHead} />
+        <View style={s.arrowStem} />
+      </View>
+    </Animated.View>
+  );
+}
+
 const s = StyleSheet.create({
+  arrow: {
+    position: 'absolute', width: 56, height: 56, borderRadius: 28, backgroundColor: C.gold, borderWidth: 3, borderColor: '#fff',
+    alignItems: 'center', justifyContent: 'center', elevation: 13,
+  },
+  arrowHead: {
+    width: 0, height: 0, borderLeftWidth: 13, borderRightWidth: 13, borderBottomWidth: 15,
+    borderLeftColor: 'transparent', borderRightColor: 'transparent', borderBottomColor: '#1b1503',
+  },
+  arrowStem: { width: 9, height: 12, backgroundColor: '#1b1503', borderBottomLeftRadius: 3, borderBottomRightRadius: 3 },
   pane: { position: 'absolute', backgroundColor: C.dim },
   ring: { position: 'absolute', borderWidth: 3, borderRadius: 12 },
   exit: {

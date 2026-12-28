@@ -63,6 +63,12 @@
                 'here' => $eveTourHere,
             ];
         }
+        // 🎒 เข้าห้องเรียนครั้งแรก — มาก่อนการสอนเองแบบอื่น และไม่อยู่ในรายการให้เลือกสอนซ้ำ
+        $eveTourFirst = app(\App\Services\Classroom\ClassroomFirstVisit::class)->tour(auth()->user(), $eveTourRoute);
+        if ($eveTourFirst !== null) {
+            $eveTourData['first'] = $eveTourFirst;
+            $eveTourData['autostart'] = $eveTourFirst['id'];
+        }
     } catch (\Throwable $e) {
         // บทสอนเสีย ห้ามทำให้หน้าเว็บพัง — แค่ไม่มีบทสอน
     }
@@ -76,6 +82,11 @@
 @keyframes evt-blink{0%,100%{box-shadow:0 0 0 2px #fff,0 0 0 5px rgba(255,196,0,.95),0 0 30px 8px rgba(255,196,0,.6)}50%{box-shadow:0 0 0 2px rgba(255,255,255,.35),0 0 0 3px rgba(255,196,0,.25),0 0 6px 1px rgba(255,196,0,.15)}}
 .evt-ring.evt-flash{animation:evt-flash .5s ease-in-out 2}
 @keyframes evt-flash{50%{box-shadow:0 0 0 3px #fff,0 0 0 9px rgba(255,90,90,.9),0 0 34px 10px rgba(255,90,90,.6)}}
+html.evt-locked .evt-cancel,html.evt-locked .evt-exit{display:none}
+html.evt-locked .tp-pwa,html.evt-locked .nvm-tabbar{visibility:hidden!important}
+.evt-arrow{position:fixed;width:58px;height:58px;pointer-events:none;color:#ffc400;filter:drop-shadow(0 4px 10px rgba(0,0,0,.55));transform:rotate(var(--r,0deg))}
+.evt-arrow svg{display:block;width:100%;height:100%;fill:currentColor;stroke:#fff;stroke-width:1.4;stroke-linejoin:round;animation:evt-arrow .85s ease-in-out infinite}
+@keyframes evt-arrow{0%,100%{transform:translateX(9px)}50%{transform:translateX(-5px)}}
 .evt-shield{position:fixed;pointer-events:auto;cursor:not-allowed;background:transparent}
 .evt-card{position:fixed;width:380px;max-width:calc(100vw - 20px);max-height:calc(100vh - 20px);overflow:auto;pointer-events:auto;background:#fffdf9;color:#2f2450;border-radius:18px;box-shadow:0 22px 60px rgba(20,10,60,.45);border:1px solid #ece2fb;padding:14px 14px 12px;transition:left .22s ease,top .22s ease}
 .evt-card.evt-in{animation:evt-in .28s ease}
@@ -107,7 +118,7 @@
 .evt-exit:hover{background:#d13b3b;border-color:#d13b3b}
 html.eve-touring .eve-w{display:none!important}
 @media (max-width:639px){.evt-card{border-radius:16px;padding:12px}.evt-title{font-size:15px}.evt-exit{top:8px;right:8px}}
-@media (prefers-reduced-motion:reduce){.evt-ring.evt-blink,.evt-ring.evt-flash,.evt-card.evt-in,.evt-card.evt-shake{animation:none}.evt-pane,.evt-ring,.evt-card{transition:none}}
+@media (prefers-reduced-motion:reduce){.evt-arrow svg,.evt-ring.evt-blink,.evt-ring.evt-flash,.evt-card.evt-in,.evt-card.evt-shake{animation:none}.evt-pane,.evt-ring,.evt-card{transition:none}}
 </style>
 <template id="eve-tour-ava"><x-eve.avatar :size="46" crop /></template>
 <script>window.__EVE_TOURS__ = {{ Js::from($eveTourData) }};</script>

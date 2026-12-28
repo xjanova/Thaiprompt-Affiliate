@@ -12,7 +12,7 @@
 --}}
 @extends('layouts.user-nova')
 
-@section('title', $pageTitle ?? 'ห้องเรียน')
+@section('title', $pageTitle ?? 'ห้องเรียนเศรษฐี')
 
 @push('styles')
     @foreach(['classroom-video.css', 'classroom-home.css', 'classroom-guide.css'] as $css)
@@ -39,7 +39,7 @@
     <span class="nvm-cr-sparks" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></span>
     <div class="nvm-cr-hero__in">
         <div class="nvm-cr-hero__txt">
-            <div class="nvm-eyebrow">ห้องเรียนไทยพร้อม</div>
+            <div class="nvm-eyebrow">ห้องเรียนเศรษฐี</div>
             <h1 id="nvm-cv-h">เรียนให้เห็นทาง <span>แล้วลงมือทำได้จริง</span></h1>
             <p>หัวใจธุรกิจ เส้นทางเศรษฐี และเครื่องมือทุกตัวในระบบ สอนทีละขั้น ตัวเลขในบทเรียนมาจากอัตราที่ใช้อยู่จริงวันนี้</p>
             <div class="nvm-cr-hero__cta">
@@ -71,6 +71,18 @@
     <section class="nvm-card nvm-alert nvm-alert--bad" role="alert">
         <span class="nvm-alert__ic"><svg class="nvm-ico"><use href="#nvm-i-info"/></svg></span>
         <div class="nvm-alert__txt"><b>ทำรายการไม่สำเร็จ</b><p>{{ session('error') }}</p></div>
+    </section>
+@endif
+
+{{-- 🎒 เข้าครั้งแรก: คอร์สแรกตามประเภทที่สมัครมา (คอร์สบังคับสอบมีการ์ดของตัวเองด้านล่างแล้ว) --}}
+@if($firstPlan && $firstPlan['known'] && empty($requiredRoles))
+    <section class="nvm-card nvm-cr-first" aria-labelledby="nvm-cr-first-h">
+        <img src="{{ asset('images/classroom/icons/millionaire.webp') }}" alt="" width="96" height="96">
+        <div>
+            <small>เริ่มที่นี่ สำหรับ{{ $firstPlan['label'] }}</small>
+            <h2 id="nvm-cr-first-h">{{ $firstPlan['course'] }}</h2>
+        </div>
+        <a class="nvm-btn nvm-btn--gold" data-tour="learn.first.start" href="{{ $firstPlan['url'] }}"><svg class="nvm-ico"><use href="#nvm-i-send"/></svg>เริ่มเรียน</a>
     </section>
 @endif
 
@@ -117,7 +129,7 @@
                             $stepNow = ! $stepDone && ($path['next']['id'] ?? null) === $step['id'];
                         @endphp
                         <li class="{{ $stepDone ? 'is-done' : ($stepNow ? 'is-now' : '') }}">
-                            <a href="{{ route('user.classroom.course', $step['id']) }}">
+                            <a href="{{ route('user.classroom.course', $step['id']) }}" @if($stepNow) data-tour="learn.first.path" @endif>
                                 <span class="nvm-cr-steps__img">
                                     @if($step['cover_url'])<img src="{{ $step['cover_url'] }}" alt="" width="320" height="180" loading="lazy">@endif
                                     <i class="nvm-num">@if($stepDone)<svg class="nvm-ico"><use href="#nvm-i-check"/></svg>@else{{ $n + 1 }}@endif</i>

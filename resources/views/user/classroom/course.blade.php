@@ -10,7 +10,7 @@
 --}}
 @extends('layouts.user-nova')
 
-@section('title', $pageTitle ?? 'ห้องเรียน')
+@section('title', $pageTitle ?? 'ห้องเรียนเศรษฐี')
 
 @push('styles')
     <link rel="stylesheet" href="{{ asset('theme-nova/member/classroom-video.css') }}?v={{ filemtime(public_path('theme-nova/member/classroom-video.css')) }}">
@@ -48,7 +48,7 @@
 <section class="nvm-cr-course" aria-labelledby="nvm-cv-h">
     <div class="nvm-cr-course__in">
         <div>
-            <a class="nvm-ph__back" href="{{ route('user.classroom.index') }}"><svg class="nvm-ico"><use href="#nvm-i-arrow"/></svg>ห้องเรียน</a>
+            <a class="nvm-ph__back" href="{{ route('user.classroom.index') }}"><svg class="nvm-ico"><use href="#nvm-i-arrow"/></svg>ห้องเรียนเศรษฐี</a>
             <h1 id="nvm-cv-h">{!! str_replace('e-commerce', '<span class="whitespace-nowrap">e-commerce</span>', e($course['title'])) !!}</h1>
             @if($course['description'])
                 <p class="nvm-cr-course__lead">{{ $course['description'] }}</p>

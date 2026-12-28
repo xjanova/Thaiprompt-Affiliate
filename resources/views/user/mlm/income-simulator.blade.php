@@ -53,7 +53,7 @@
         <a href="#" @click.prevent="reset()">เริ่มใหม่</a>
     </div>
     @if(! $seesZone && request()->query('role') === 'zone')
-        <p class="nvm-pl-note" role="status">แบบจำลองของผู้จัดการเขตเปิดให้ผู้ที่บริษัทอนุมัติแล้ว ระหว่างนี้เรียนรู้หน้าที่และเงื่อนไขได้ใน <a class="nvm-pl-link" href="{{ route('user.classroom.index') }}">ห้องเรียน</a> หรือลองคิดบทบาทอื่นด้านล่าง</p>
+        <p class="nvm-pl-note" role="status">แบบจำลองของผู้จัดการเขตเปิดให้ผู้ที่บริษัทอนุมัติแล้ว ระหว่างนี้เรียนรู้หน้าที่และเงื่อนไขได้ใน <a class="nvm-pl-link" href="{{ route('user.classroom.index') }}">ห้องเรียนเศรษฐี</a> หรือลองคิดบทบาทอื่นด้านล่าง</p>
     @endif
     <div class="nvm-pl-roles" data-tour="marketing.income-sim.roles">
         @foreach($roles as $key => [$name, $note, $img])

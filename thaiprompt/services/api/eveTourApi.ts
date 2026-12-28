@@ -35,6 +35,8 @@ export interface Tour {
   /** ชื่อจอในแอปที่บทสอนนี้ใช้ได้ */
   pages: string[];
   steps: TourStep[];
+  /** ไม่มีปุ่มยกเลิก ต้องแตะจุดที่ชี้ก่อน (เข้าห้องเรียนครั้งแรกเท่านั้น) */
+  locked?: boolean;
 }
 
 const CACHE_KEY = 'eve_tours_v1';

@@ -159,7 +159,7 @@ export default function ClassroomCertificatesScreen() {
             icon="certificate"
             title="ยังไม่เปิดให้บริการ"
             message="ระบบใบประกาศกำลังจะมาเร็วๆ นี้"
-            actionLabel="กลับห้องเรียน"
+            actionLabel="กลับห้องเรียนเศรษฐี"
             onAction={() => router.back()}
           />
         ) : (
@@ -170,7 +170,7 @@ export default function ClassroomCertificatesScreen() {
   }
 
   return (
-    <Screen title="ใบประกาศของฉัน" subtitle="ห้องเรียน" refreshing={refreshing} onRefresh={onRefresh}>
+    <Screen title="ใบประกาศของฉัน" subtitle="ห้องเรียนเศรษฐี" refreshing={refreshing} onRefresh={onRefresh}>
       {state.items.length === 0 ? (
         <EmptyState
           compact

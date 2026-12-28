@@ -11,6 +11,7 @@ use App\Models\User;
 use App\Services\Classroom\ClassroomEnrollmentService;
 use App\Services\Classroom\ClassroomException;
 use App\Services\Classroom\ClassroomExerciseService;
+use App\Services\Classroom\ClassroomFirstVisit;
 use App\Services\Classroom\ClassroomGuideCatalog;
 use App\Services\Classroom\ClassroomPresenter;
 use App\Services\Classroom\ClassroomProgressService;
@@ -25,6 +26,8 @@ use Illuminate\Support\Facades\Log;
 /**
  * 🎓 ห้องเรียน (แอป) — คำตอบ {success, data, message, code?} ข้อความไทยทั้งหมด
  *
+ * - GET  /classroom/start                      → ยังไม่เคยเข้าห้องเรียนไหม + คอร์สแรกตามประเภทที่สมัคร (การ์ดเด่นและโฟกัสของน้อง Eve)
+ * - POST /classroom/start                      → บันทึกว่าเข้าห้องเรียนแล้ว
  * - GET  /classroom/courses                    → คอร์สที่เปิดอยู่ (1 ต่อบทบาท) + ความคืบหน้า + สถานะใบรับรอง
  * - GET  /classroom/courses/{id}               → บทเรียน + quiz_unlocked + ผลสอบล่าสุด + เวลาที่สอบใหม่ได้
  * - POST /classroom/lessons/{id}/progress      {position_seconds, playing} → heartbeat ทุก 10 วิ (กันกดข้ามฝั่งเซิร์ฟเวอร์)
@@ -57,7 +60,42 @@ class ClassroomApiController extends Controller
         private readonly ClassroomEnrollmentService $enrollments,
         private readonly ClassroomExerciseService $exercises,
         private readonly ClassroomRewardService $rewards,
+        private readonly ClassroomFirstVisit $firstVisit,
     ) {}
+
+    /**
+     * GET /classroom/start
+     */
+    public function start(Request $request): JsonResponse
+    {
+        /** @var User $user */
+        $user = $request->user();
+
+        return $this->run(function () use ($user) {
+            $plan = $this->firstVisit->pending($user) ? $this->firstVisit->plan($user) : null;
+
+            return $this->ok([
+                'needed' => $plan !== null,   // ไม่มีหลักสูตรเปิดอยู่ = ไม่พาไปหน้าว่าง
+                'lock' => $plan !== null && ! $this->firstVisit->busy($user),
+                'known' => $plan['known'] ?? false,
+                'audience' => $plan['audience'] ?? null,
+                'label' => $plan['label'] ?? null,
+                'reason' => $plan['reason'] ?? null,
+                'course' => $plan ? ['id' => $plan['course_id'], 'title' => $plan['course']] : null,
+            ]);
+        });
+    }
+
+    /**
+     * POST /classroom/start
+     */
+    public function markStarted(Request $request): JsonResponse
+    {
+        /** @var User $user */
+        $user = $request->user();
+
+        return $this->run(fn () => $this->ok(['first' => $this->firstVisit->enter($user)]));
+    }
 
     /**
      * GET /classroom/catalog
@@ -116,6 +154,7 @@ class ClassroomApiController extends Controller
         return $this->run(function () use ($user, $id) {
             $lesson = $this->activeLesson($id);
             $this->progress->open($user, $lesson);
+            $this->firstVisit->enter($user);
 
             $data = $this->presenter->lessonDetail($user, $lesson);
             // แอปแสดง content_html ใน WebView — ใส่ภาพประจำบทไว้ต้นเนื้อหา แอปรุ่นเดิมจึงเห็นภาพโดยไม่ต้องอัปเดต

@@ -39,7 +39,7 @@
             <a class="nv-ccard" href="{{ $ctR('user.classroom.index') }}">
                 <span class="nv-ccard__ic"><i class="fas fa-graduation-cap" aria-hidden="true"></i></span>
                 <span class="nv-ccard__en">CLASSROOM</span>
-                <b class="nv-ccard__title">ห้องเรียน</b>
+                <b class="nv-ccard__title">ห้องเรียนเศรษฐี</b>
                 <span class="nv-ccard__text">เรียนวิธีใช้ร้านค้า ตลาดไทยพร้อม และไรเดอร์ ฟรีสำหรับสมาชิก</span>
             </a>
             <a class="nv-ccard" href="{{ $ctR('faq') }}">

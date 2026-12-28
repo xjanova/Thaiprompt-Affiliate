@@ -394,7 +394,7 @@ return [
         [
             'id' => 'classroom',
             'section' => 'members',
-            'label' => 'ห้องเรียน',
+            'label' => 'ห้องเรียนเศรษฐี',
             'icon' => 'fas fa-graduation-cap',
             'route' => null,
             'order' => 303,
@@ -929,6 +929,18 @@ return [
     */
 
     'seller' => [
+        // 🎓 (2026-12-28) ห้องเรียนเศรษฐี — อยู่บนสุดเสมอ เหนือเมนูปักหมุด (featured = วาดด้วย x-classroom.menu-link)
+        [
+            'id' => 'classroom',
+            'label' => 'ห้องเรียนเศรษฐี',
+            'icon' => '🎓',
+            'image' => 'images/classroom/icons/millionaire.webp',
+            'featured' => true,
+            'route' => 'user.classroom.index',
+            'order' => -100,
+            'permissions' => [],
+        ],
+
         [
             'id' => 'dashboard',
             'label' => 'แดชบอร์ด',
@@ -1187,16 +1199,6 @@ return [
                 ['label' => 'กะการทำงาน', 'route' => 'seller.staff.shifts'],
             ],
         ],
-
-        // 🎓 (2026-12-26) ห้องเรียนแทนคู่มือผู้ขาย (เจ้าของสั่งปิดคู่มือ)
-        [
-            'id' => 'classroom',
-            'label' => 'ห้องเรียน',
-            'icon' => '🎓',
-            'route' => 'user.classroom.index',
-            'order' => 9,
-            'permissions' => [],
-        ],
     ],
 
     /*
@@ -1210,6 +1212,18 @@ return [
     */
 
     'user' => [
+        // 🎓 (2026-12-28) ห้องเรียนเศรษฐี — อยู่บนสุดเสมอ เหนือเมนูปักหมุด (featured = วาดด้วย x-classroom.menu-link)
+        [
+            'id' => 'classroom',
+            'label' => 'ห้องเรียนเศรษฐี',
+            'icon' => '🎓',
+            'image' => 'images/classroom/icons/millionaire.webp',
+            'featured' => true,
+            'route' => 'user.classroom.index',
+            'order' => -100,
+            'permissions' => [],
+        ],
+
         [
             'id' => 'dashboard',
             'label' => 'แดชบอร์ด',
@@ -1492,16 +1506,6 @@ return [
             'order' => 7.6,
             'permissions' => [],
         ],
-
-        // 🎓 (2026-10-13) ห้องเรียน — อบรมผู้ขาย/ไรเดอร์/ผู้ซื้อ (ไม่บังคับ) ผ่านแล้วได้ป้าย "ผ่านการอบรม"
-        [
-            'id' => 'classroom',
-            'label' => 'ห้องเรียน',
-            'icon' => '🎓',
-            'route' => 'user.classroom.index',
-            'order' => 7.65,
-            'permissions' => [],
-        ],
     ],
 
     /*
@@ -1512,6 +1516,18 @@ return [
     | แถบล่างมือถือของแผงนี้อยู่ที่ App\Support\RiderPanel::tabs()
     */
     'rider' => [
+        // 🎓 (2026-12-28) ห้องเรียนเศรษฐี — อยู่บนสุดเสมอ เหนือเมนูปักหมุด (featured = วาดด้วย x-classroom.menu-link)
+        [
+            'id' => 'classroom',
+            'label' => 'ห้องเรียนเศรษฐี',
+            'icon' => '🎓',
+            'image' => 'images/classroom/icons/millionaire.webp',
+            'featured' => true,
+            'route' => 'user.classroom.index',
+            'order' => -100,
+            'permissions' => [],
+        ],
+
         [
             'id' => 'dashboard',
             'label' => 'แดชบอร์ด',
@@ -1610,7 +1626,6 @@ return [
             'order' => 9,
             'permissions' => [],
             'submenu' => [
-                ['label' => 'ห้องเรียนไรเดอร์', 'route' => 'user.classroom.index'],
                 ['label' => 'แจ้งปัญหาถึงทีมงาน', 'route' => 'user.tickets.create'],
                 ['label' => 'บล็อกและรายงาน', 'route' => 'user.moderation.index'],
             ],
@@ -1628,6 +1643,18 @@ return [
     */
 
     'provider' => [
+        // 🎓 (2026-12-28) ห้องเรียนเศรษฐี — อยู่บนสุดเสมอ เหนือเมนูปักหมุด (featured = วาดด้วย x-classroom.menu-link)
+        [
+            'id' => 'classroom',
+            'label' => 'ห้องเรียนเศรษฐี',
+            'icon' => '🎓',
+            'image' => 'images/classroom/icons/millionaire.webp',
+            'featured' => true,
+            'route' => 'user.classroom.index',
+            'order' => -100,
+            'permissions' => [],
+        ],
+
         [
             'id' => 'dashboard',
             'label' => 'แดชบอร์ด',

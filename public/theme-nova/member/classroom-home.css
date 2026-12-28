@@ -283,3 +283,11 @@ a.nvm-cr-stat:hover img { transform: translateY(-3px) rotate(-4deg); }
     .nvm-cr-article .nvm-cv-prose { font-size: 15.5px; }
     .nvm-cr-article .nvm-cr-screen { float: none; width: min(270px, 78%); margin: 0 auto 26px; }
 }
+
+/* เข้าห้องเรียนครั้งแรก: คอร์สแรกตามประเภทที่สมัครมา */
+.nvm-cr-first { display: flex; align-items: center; gap: 18px; padding: 16px 20px; box-shadow: inset 0 0 0 2px var(--nv-gold-400), 0 16px 34px -20px rgba(232, 178, 71, .8); }
+.nvm-cr-first img { width: 84px; height: 84px; flex: none; object-fit: contain; }
+.nvm-cr-first > div { flex: 1; min-width: 0; }
+.nvm-cr-first small { font-size: 13.5px; font-weight: 700; color: var(--nvm-gold-ink); }
+.nvm-cr-first h2 { margin: 2px 0 0; font-size: 20px; line-height: 1.4; }
+@media (max-width: 640px) { .nvm-cr-first { flex-wrap: wrap; gap: 12px; } .nvm-cr-first img { width: 62px; height: 62px; } .nvm-cr-first > div { flex: 1 1 60%; } .nvm-cr-first .nvm-btn { width: 100%; justify-content: center; } }

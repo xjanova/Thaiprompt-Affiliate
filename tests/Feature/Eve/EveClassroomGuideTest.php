@@ -94,7 +94,7 @@ class EveClassroomGuideTest extends TestCase
         $data = $this->chat($this->eveUser(), 'สำนักงานเปิดวันหยุดไหม', 'ไม่ทราบค่ะ');
 
         $this->assertStringContainsString('ห้องเรียน', $data['reply']);
-        $this->assertContains(['label' => 'เข้าห้องเรียน', 'url' => route('user.classroom.index')], $data['actions']);
+        $this->assertContains(['label' => 'เข้าห้องเรียนเศรษฐี', 'url' => route('user.classroom.index')], $data['actions']);
         $this->assertContains(route('user.tickets.create'), array_column($data['actions'], 'url'));
     }
 

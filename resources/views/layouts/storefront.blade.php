@@ -410,7 +410,7 @@
                         <li><a href="{{ route('about') }}" class="hover:text-indigo-600 transition">เกี่ยวกับเรา</a></li>
                         <li><a href="{{ route('contact') }}" class="hover:text-indigo-600 transition">ติดต่อเรา</a></li>
                         <li><a href="{{ route('faq') }}" class="hover:text-indigo-600 transition">คำถามที่พบบ่อย</a></li>
-                        <li><a href="{{ route('user.classroom.index') }}" class="hover:text-indigo-600 transition">ห้องเรียน</a></li>
+                        <li><a href="{{ route('user.classroom.index') }}" class="hover:text-indigo-600 transition">ห้องเรียนเศรษฐี</a></li>
                     </ul>
                 </div>
                 <div>

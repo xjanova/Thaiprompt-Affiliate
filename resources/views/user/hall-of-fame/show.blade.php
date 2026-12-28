@@ -137,7 +137,7 @@
     <div>
         <h2>นับอันดับอย่างไร</h2>
         <p>{{ $info['rule'] }} อันดับอัปเดตทุก 10 นาที</p>
-        <p>ถ้วยข้างชื่อคือคอร์สที่เจ้าของชื่อเรียนและสอบผ่านใน<a href="{{ route('user.classroom.achievements') }}">ห้องเรียน</a> เลขที่มุมถ้วยคือจำนวนคอร์ส</p>
+        <p>ถ้วยข้างชื่อคือคอร์สที่เจ้าของชื่อเรียนและสอบผ่านใน<a href="{{ route('user.classroom.achievements') }}">ห้องเรียนเศรษฐี</a> เลขที่มุมถ้วยคือจำนวนคอร์ส</p>
     </div>
     @if($info['cta'] && \Illuminate\Support\Facades\Route::has($info['cta'][1]))
         <a class="nvm-btn nvm-btn--gold" href="{{ route($info['cta'][1]) }}">{{ $info['cta'][0] }}</a>

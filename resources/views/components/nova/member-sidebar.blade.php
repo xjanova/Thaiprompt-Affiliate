@@ -117,6 +117,13 @@
         </div>
     @endif
 
+    {{-- เมนูเด่น (featured ใน config/menus.php) อยู่บนสุดเสมอ เหนือเมนูปักหมุด --}}
+    @foreach($menus as $gi => $group)
+        @if(! empty($group['featured']))
+            <x-classroom.menu-link :menu="$group" :active="$nvmActiveKey === 'g'.$gi" @click="closeMenu()" />
+        @endif
+    @endforeach
+
     {{-- เมนูปักหมุด --}}
     <template x-if="$store.pinnedMenus && $store.pinnedMenus.getPinnedMenus(@js($nvmArea)).length > 0">
         <div>
@@ -134,6 +141,7 @@
     <div class="nvm-side__label">{{ match ($nvmArea) { 'seller' => 'Shop · ร้านค้าของฉัน', 'rider' => 'Rider · แผงไรเดอร์', default => 'Member · เมนูของฉัน' } }}</div>
 
     @foreach($menus as $gi => $group)
+        @continue(! empty($group['featured']))
         @php
             $gid = $group['id'] ?? \Illuminate\Support\Str::slug($group['label'] ?? 'g');
             $subs = is_array($group['submenu'] ?? null) ? $group['submenu'] : [];

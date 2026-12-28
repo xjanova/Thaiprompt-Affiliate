@@ -130,7 +130,7 @@ class EveTrainingRule
 
         $minutes = $rules[0]['minutes'];
         $wait = max(array_column($rules, 'cooldown'));
-        $lines[] = 'วิธีสอบ: เข้าสู่ระบบ เปิดหน้าห้องเรียน เลือกคอร์สนั้น เรียนให้ครบทุกบท แล้วปุ่มสอบจึงกดได้ มีเวลาทำ '.$minutes.' นาที เรียนฟรี ทำได้ทั้งเว็บและแอป';
+        $lines[] = 'วิธีสอบ: เข้าสู่ระบบ เปิดหน้าห้องเรียนเศรษฐี เลือกคอร์สนั้น เรียนให้ครบทุกบท แล้วปุ่มสอบจึงกดได้ มีเวลาทำ '.$minutes.' นาที เรียนฟรี ทำได้ทั้งเว็บและแอป';
         $lines[] = 'สอบไม่ผ่านหรือหมดเวลา: ทบทวนแล้วสอบใหม่ได้ ไม่จำกัดจำนวนครั้ง'.($wait > 0 ? ' เว้นระหว่างครั้ง '.$this->duration($wait).' ไม่ผ่านซ้ำจะเว้นนานขึ้น' : '');
         $lines[] = 'ไม่ต้องสอบ: ร้านและไรเดอร์ที่เริ่มงานอยู่ก่อนมีกฎนี้ และคนที่เคยสอบผ่านคอร์สนั้นแล้ว · คอร์สอื่นในห้องเรียนไม่บังคับ';
 
@@ -140,7 +140,7 @@ class EveTrainingRule
     /**
      * คอร์สบังคับที่คนคนนี้ควรไปเรียน (null = ไม่บังคับ สอบผ่านแล้ว หรือได้รับยกเว้น)
      *
-     * @return array{title: string, url: string, goal: string}|null
+     * @return array{course_id: int, title: string, url: string, goal: string}|null
      */
     public function courseFor(?User $user, string $role): ?array
     {
@@ -149,7 +149,7 @@ class EveTrainingRule
             return null;
         }
 
-        return ['title' => $rule['title'], 'url' => route('user.classroom.course', $rule['course_id']), 'goal' => $this->goal($role)];
+        return ['course_id' => $rule['course_id'], 'title' => $rule['title'], 'url' => route('user.classroom.course', $rule['course_id']), 'goal' => $this->goal($role)];
     }
 
     /**

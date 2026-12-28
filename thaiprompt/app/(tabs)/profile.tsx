@@ -41,7 +41,7 @@ import {
   parseTrainingBadges,
   pickProfileBadge,
 } from '@/components/badges/trainingBadge';
-import { TrainingInviteCard } from '@/components/classroom/ClassroomKit';
+import { ClassroomFeatureCard } from '@/components/classroom/ClassroomFeatureCard';
 import { uploadAvatar, changePassword } from '@/services/api';
 import { APP_INFO, isFeatureEnabled } from '@/config/appConfig';
 import { openWebsite } from '@/components/ui/WebsiteButton';
@@ -586,8 +586,8 @@ export default function ProfileScreen() {
 
         {/* ---------- แผ่นงาช้าง: เมนู ---------- */}
         <View style={[styles.sheet, { backgroundColor: colors.background }]}>
-          {/* แบนเนอร์ชวนผู้ซื้ออบรม (ซ่อนเองเมื่อผ่านแล้ว / server ยังไม่มีห้องเรียน) */}
-          <TrainingInviteCard role="buyer" variant="banner" style={styles.trainingBanner} />
+          {/* ห้องเรียนเศรษฐี — อยู่บนสุดเสมอ (เจ้าของสั่ง 2026-12-28) */}
+          <ClassroomFeatureCard subtitle={classroomSubtitle} style={styles.trainingBanner} />
 
           <ModeMenuGroup />
 
@@ -637,14 +637,6 @@ export default function ProfileScreen() {
               title="ที่อยู่จัดส่ง"
               subtitle="ปักหมุดให้ไรเดอร์ส่งถึงหน้าบ้าน"
               onPress={() => router.push('/addresses' as never)}
-            />
-            {/* ห้องเรียน — อบรมตามบทบาท (ร้าน / ไรเดอร์ / ผู้ซื้อ) ไม่บังคับ */}
-            <MenuRow
-              icon="graduation-cap"
-              tone={passedRoles.length > 0 ? 'gold' : 'navy'}
-              title="ห้องเรียน"
-              subtitle={classroomSubtitle}
-              onPress={() => router.push('/classroom' as never)}
             />
             {isFeatureEnabled('RIDER_ENABLED') && (
               <MenuRow
@@ -784,7 +776,7 @@ export default function ProfileScreen() {
             <MenuRow
               icon="book-open"
               title="วิธีใช้งาน"
-              subtitle="บทเรียนและคู่มือในห้องเรียน"
+              subtitle="บทเรียนและคู่มือในห้องเรียนเศรษฐี"
               onPress={() => router.push('/classroom' as never)}
             />
             <MenuRow
