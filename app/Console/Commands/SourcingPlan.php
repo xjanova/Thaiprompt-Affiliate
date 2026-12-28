@@ -28,6 +28,7 @@ class SourcingPlan extends Command
             return self::SUCCESS;
         }
         $this->alertOffline();
+        $purchases->recheckOpen();
         $done = $planner->run();
 
         // ประวัติงานที่จบแล้วไม่ต้องเก็บนาน

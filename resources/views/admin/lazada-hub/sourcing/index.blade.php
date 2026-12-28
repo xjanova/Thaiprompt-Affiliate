@@ -38,7 +38,13 @@
     @endif
 
     @if($captcha)
-        <x-royal.alert tone="warning">Lazada ขอให้ยืนยันตัวตนที่เครื่อง {{ $captcha->name }} เปิด Chrome บนเครื่องนั้น กดไอคอนส่วนขยาย กด "เปิดหน้ายืนยัน" ทำให้ผ่าน แล้วกด "แก้แล้ว ทำงานต่อ"</x-royal.alert>
+        <x-royal.alert tone="warning">
+            Lazada ขอให้ยืนยันตัวตนที่เครื่อง {{ $captcha->name }}
+            @if($captcha->captcha_retry_at)
+                ระบบพักอยู่และจะลองใหม่เอง{{ $captcha->captcha_retry_at->isFuture() ? 'เวลา '.$captcha->captcha_retry_at->timezone('Asia/Bangkok')->format('H:i').' น.' : 'กับงานถัดไป' }} ไม่ต้องทำอะไร
+            @endif
+            ถ้าอยากให้ทำต่อทันที เปิด Chrome บนเครื่องนั้น กดไอคอนส่วนขยาย กด "เปิดหน้ายืนยัน" ทำให้ผ่าน แล้วกด "แก้แล้ว ทำงานต่อ"
+        </x-royal.alert>
     @elseif($workers->isNotEmpty() && ! $online)
         <x-royal.alert tone="warning">ยังไม่มีเครื่องออนไลน์ ระบบจึงยังหาของและตรวจราคาไม่ได้ ตรวจว่า Chrome บนเครื่องยังเปิดอยู่</x-royal.alert>
     @endif
@@ -59,7 +65,7 @@
                         <div class="tr-hint">{{ $w->token_prefix }}… · {{ $w->last_seen_at ? 'ติดต่อล่าสุด '.$w->last_seen_at->diffForHumans() : 'ยังไม่เคยเชื่อมต่อ' }}{{ $w->version ? ' · รุ่น '.$w->version : '' }}</div>
                     </div>
                     @if($w->captcha && $w->isOnline())
-                        <x-royal.status tone="warning" icon="fa-user-shield" label="รอยืนยันตัวตน" />
+                        <x-royal.status tone="warning" icon="fa-user-shield" :label="$w->captcha_retry_at ? 'พัก จะลองใหม่เอง' : 'รอยืนยันตัวตน'" />
                     @elseif($w->isOnline())
                         <x-royal.status tone="success" icon="fa-circle-check" label="ออนไลน์" />
                     @else

@@ -1,6 +1,6 @@
 /**
  * งานของ Lazada ประเทศไทย: ค้นหาสินค้า (search) และอ่านหน้าสินค้า (product)
- * เจอหน้ายืนยันตัวตนเมื่อไรจะหยุดและแจ้งคน ไม่พยายามแก้หรือหลบเอง
+ * เจอหน้ายืนยันตัวตนเมื่อไรจะหยุดพัก ไม่พยายามแก้หรือหลบเอง
  */
 import { JobError, pick, sleep } from '../lib/util.js';
 import { clearWorkerTab, openInWorkerTab, replaceWorkerTab } from '../lib/tab.js';
@@ -164,6 +164,8 @@ export function probeProductPage(itemId, descLimit) {
           // ห้าช่องนี้เท่านั้น ข้อมูลที่อยู่ของผู้ใช้ต้องไม่ติดไปด้วย
           deliveryOptions: mapValues(fields.deliveryOptions, (v) =>
             list(v, ['dataType', 'type', 'title', 'feeValue', 'duringTime'])),
+          // เวลาที่เหลือของราคา Flash Sale (มิลลิวินาที) หมดแล้วราคาจะขึ้น
+          flashSale: mapValues(fields.flashSale, (v) => take(v, ['start', 'end'])),
           specifications: mapValues(fields.specifications, (v) => take(v, ['features'])),
           seller: take(seller, ['name', 'sellerId']),
           tracking: take(tracking, ['pdt_category']),

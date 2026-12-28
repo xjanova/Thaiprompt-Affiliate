@@ -210,7 +210,7 @@ class SourcingController extends Controller
         return back()->with('success', 'ลบแล้ว สินค้าที่นำเข้ามายังขายต่อตามปกติ');
     }
 
-    public function purchases(Request $request): View
+    public function purchases(Request $request, SourcingPricing $pricing): View
     {
         $tab = array_key_exists((string) $request->query('status'), SourcingPurchase::LABELS) ? (string) $request->query('status') : 'todo';
         $counts = SourcingPurchase::groupBy('status')->selectRaw('status, COUNT(*) as n')->pluck('n', 'status');
@@ -218,6 +218,7 @@ class SourcingController extends Controller
         return view('admin.lazada-hub.sourcing.purchases', [
             'pageTitle' => 'รอสั่งซื้อที่ Lazada',
             'tab' => $tab,
+            'pricing' => $pricing,
             'counts' => $counts,
             'purchases' => SourcingPurchase::with(['order.items', 'item'])
                 ->when($tab === 'todo', fn ($q) => $q->whereIn('status', [SourcingPurchase::WAITING, SourcingPurchase::ATTENTION]), fn ($q) => $q->where('status', $tab))
@@ -227,7 +228,7 @@ class SourcingController extends Controller
 
     public function updatePurchase(Request $request, SourcingPurchase $purchase, SourcingPurchases $purchases): RedirectResponse
     {
-        $action = $request->validate(['action' => ['required', Rule::in(['ordered', 'shipped', 'closed'])]])['action'];
+        $action = $request->validate(['action' => ['required', Rule::in(['ordered', 'shipped', 'closed', 'recheck'])]])['action'];
         $adminId = (int) $request->user()->id;
 
         if ($action === 'ordered') {
@@ -238,6 +239,11 @@ class SourcingController extends Controller
             $purchases->markOrdered($purchase, $data['external_order_no'], isset($data['actual_cost']) ? (float) $data['actual_cost'] : null, $adminId);
 
             return back()->with('success', 'บันทึกเลขคำสั่งซื้อแล้ว');
+        }
+        if ($action === 'recheck') {
+            $queued = $purchases->recheck($purchase);
+
+            return back()->with($queued ? 'success' : 'error', $queued ? 'ส่งตรวจราคาแล้ว ปกติรู้ผลใน 1 นาที กรุณารีเฟรชหน้า' : 'สินค้านี้ไม่อยู่ในระบบแล้ว กรุณาเปิดดูที่ Lazada');
         }
         if ($action === 'closed') {
             $purchases->close($purchase, $adminId);

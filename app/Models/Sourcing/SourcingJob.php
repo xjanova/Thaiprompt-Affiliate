@@ -31,6 +31,9 @@ class SourcingJob extends Model
 
     public const PRIORITY_MANUAL = 30;
 
+    /** ราคาน่าจะขยับหรือลูกค้ากำลังจะซื้อ: แซงงานเบื้องหลัง แต่ยังเว้นจังหวะเปิดหน้าเหมือนกัน */
+    public const PRIORITY_SOON = 40;
+
     public const PRIORITY_AUTO = 50;
 
     public const PRIORITY_REFRESH = 70;

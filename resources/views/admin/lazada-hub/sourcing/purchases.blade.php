@@ -28,9 +28,10 @@
 
     @forelse($purchases as $p)
         @php
-            $a = is_array($p->order?->shipping_address_snapshot) ? $p->order->shipping_address_snapshot : [];
-            $address = trim(implode("\n", array_filter([$a['recipient_name'] ?? $a['name'] ?? null, $a['phone_number'] ?? $a['phone'] ?? null, $a['full_address'] ?? $a['address'] ?? null, $a['notes'] ?? null])));
+            $address = implode("\n", array_filter(P::recipient($p->order)));
             $cost = $p->current_cost ?? $p->expected_cost;
+            $open = in_array($p->status, [P::WAITING, P::ATTENTION], true) && ! $p->external_order_no;
+            $profit = $p->item && $pricing->shippingIncluded() ? $pricing->profitAt((float) $p->item->total / max(1, $p->quantity), $cost) * $p->quantity : null;
         @endphp
         <article class="tr-card tr-card-body">
             <div class="flex flex-wrap items-start justify-between gap-3">
@@ -57,20 +58,27 @@
                     <div class="tr-label">เงิน</div>
                     <div>ลูกค้าจ่าย <span class="tr-num">{{ number_format((float) ($p->item?->total ?? 0), 2) }}</span> บาท</div>
                     <div>ทุน{{ $p->current_cost !== null ? 'ล่าสุด' : 'ตอนขาย' }} <span class="tr-num">{{ number_format($cost * $p->quantity, 2) }}</span> บาท</div>
+                    @if($open && $profit !== null)<div @class(['text-tr-danger' => $profit < 0])>{{ $profit < 0 ? 'ขาดทุน' : 'กำไรหลังหัก VAT' }} <span class="tr-num">{{ number_format(abs($profit), 2) }}</span> บาท</div>@endif
+                    @if($open)<div class="tr-hint">{{ $p->cost_checked_at ? 'ตรวจราคาเมื่อ '.$p->cost_checked_at->diffForHumans() : 'ยังไม่ได้ตรวจราคาหลังลูกค้าจ่าย' }}</div>@endif
                     @if($p->actual_cost !== null)<div>จ่ายจริง <span class="tr-num">{{ number_format($p->actual_cost, 2) }}</span> บาท</div>@endif
                     @if($p->external_order_no)<div>เลขคำสั่งซื้อ Lazada <span class="tr-code">{{ $p->external_order_no }}</span></div>@endif
                     @if($p->tracking_number)<div>พัสดุ {{ $p->carrier }} <span class="tr-code">{{ $p->tracking_number }}</span></div>@endif
                 </div>
             </div>
 
-            @if(in_array($p->status, [P::WAITING, P::ATTENTION], true) && ! $p->external_order_no)
+            @if($open)
                 <hr class="tr-divider">
+                <p class="tr-hint mb-2">ก่อนกดสั่งที่ Lazada ตรวจให้ตรง: ตัวเลือก {{ $p->variant_label ?: 'มีแบบเดียว' }} · จำนวน {{ $p->quantity }} ชิ้น · ชื่อและที่อยู่ลูกค้า · ยอดไม่เกิน {{ number_format($cost * $p->quantity, 2) }} บาทรวมค่าส่ง</p>
                 <form method="POST" action="{{ route('admin.lazada-hub.sourcing.purchases.update', $p) }}" class="flex flex-wrap items-end gap-2">
                     @csrf @method('PUT') <input type="hidden" name="action" value="ordered">
-                    <a class="tr-btn tr-btn-gold" href="{{ $p->url }}" target="_blank" rel="noopener noreferrer"><i class="fas fa-up-right-from-square" aria-hidden="true"></i> เปิดหน้าสั่งซื้อ</a>
+                    <a class="tr-btn tr-btn-gold" href="{{ $p->buyUrl() }}" target="_blank" rel="noopener noreferrer"><i class="fas fa-up-right-from-square" aria-hidden="true"></i> เปิดหน้าสั่งซื้อ</a>
                     <input name="external_order_no" class="tr-input flex-1 min-w-[180px]" maxlength="100" required placeholder="เลขคำสั่งซื้อของ Lazada" aria-label="เลขคำสั่งซื้อของ Lazada">
                     <input name="actual_cost" type="number" step="0.01" min="0" class="tr-input tr-num w-[150px]" placeholder="จ่ายจริง (บาท)" aria-label="ยอดที่จ่ายจริง">
                     <button class="tr-btn tr-btn-primary">สั่งแล้ว</button>
+                </form>
+                <form method="POST" action="{{ route('admin.lazada-hub.sourcing.purchases.update', $p) }}" class="mt-2">
+                    @csrf @method('PUT') <input type="hidden" name="action" value="recheck">
+                    <button class="tr-btn tr-btn-sm"><i class="fas fa-rotate" aria-hidden="true"></i> ตรวจราคาตอนนี้</button>
                 </form>
             @elseif($p->status === P::ORDERED)
                 <hr class="tr-divider">

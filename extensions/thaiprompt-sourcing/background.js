@@ -11,8 +11,8 @@ import {
   addToStats, getSettings, getState, getToken, setCurrentJob, updateSettings, updateState,
 } from './lib/store.js';
 import {
-  JobError, MAX_BODY_BYTES, backoffMs, byteLength, cleanConfig, encodeBody, gapWithJitter,
-  normalizeSite, remainingWait, sleep,
+  JobError, MAX_BODY_BYTES, backoffMs, byteLength, captchaRetryAt, captchaWaitMs, cleanConfig, encodeBody,
+  gapWithJitter, nextCaptchaTries, normalizeSite, remainingWait, sleep,
 } from './lib/util.js';
 import { findHandler, findPlatform } from './platforms/registry.js';
 
@@ -20,7 +20,8 @@ const VERSION = chrome.runtime.getManifest().version;
 const ALARM = 'revive';
 const NOTIFICATION = 'captcha';
 const NOTIFY_EVERY_MS = 30 * 60_000;
-const SLOW_RETRY_MS = 60_000; // โทเคนผิด และสัญญาณชีพระหว่างรอคนยืนยันตัวตน
+const SLOW_RETRY_MS = 60_000; // โทเคนผิด และสัญญาณชีพระหว่างพักเพราะถูกขอยืนยันตัวตน
+const TRIAL_RETRY_MS = 10 * 60_000; // ลองแล้วเน็ตหรือเว็บมีปัญหา ยังไม่รู้ผล
 const PAUSED_POLL_MS = 30_000;
 const MIN_POLL_MS = 3_000; // กันวนถี่เมื่อเซิร์ฟเวอร์ตอบทันทีโดยไม่รอ
 const UPLOAD_WAITS_MS = [5_000, 10_000, 20_000]; // ส่งซ้ำได้อีก 3 ครั้ง
@@ -86,6 +87,8 @@ async function turn() {
 
   const auth = { siteUrl: settings.siteUrl, token };
   const startedAt = Date.now();
+  // พักครบเวลาแล้ว ขอรับงานเดียวไปลองเปิดหน้าตามปกติ ถ้ายังถูกถามก็พักต่อให้นานขึ้น
+  const trial = Boolean(state.captcha) && startedAt >= captchaRetryAt(state.captcha);
   let answer;
   try {
     if (greetedSite !== auth.siteUrl) await hello(auth, signal);
@@ -95,6 +98,10 @@ async function turn() {
       state: {
         captcha: Boolean(state.captcha),
         captcha_url: state.captcha?.url ?? null,
+        captcha_trial: trial,
+        captcha_tries: state.captcha ? state.captcha.tries ?? 1 : 0,
+        captcha_retry_in: state.captcha
+          ? Math.max(0, Math.round((captchaRetryAt(state.captcha) - startedAt) / 1000)) : null,
         // ยังไม่มีคุกกี้ที่ยืนยันได้ว่าหมายถึงล็อกอินแล้ว จึงไม่เดา
         logged_in: null,
       },
@@ -116,7 +123,7 @@ async function turn() {
   });
   await refreshBadge();
 
-  if (answer.job) await runJob(auth, answer.job, next, startedAt);
+  if (answer.job) await runJob(auth, answer.job, next, startedAt, trial);
   return true;
 }
 
@@ -160,7 +167,7 @@ async function noteApiFailure(error) {
 
 // ---------------------------------------------------------------- ทำงานหนึ่งชิ้น
 
-async function runJob(auth, job, state, claimedAt) {
+async function runJob(auth, job, state, claimedAt, trial) {
   const platform = findPlatform(job.platform);
   const leaseMs = (Number(job.lease_seconds) || 120) * 1000;
   const leaseEndsAt = claimedAt + leaseMs;
@@ -172,7 +179,7 @@ async function runJob(auth, job, state, claimedAt) {
 
   let result;
   try {
-    if (state.captcha) throw new JobError('captcha', 'กำลังรอคนยืนยันตัวตน', state.captcha.url);
+    if (state.captcha && !trial) throw new JobError('captcha', 'กำลังพักเพราะ Lazada ขอยืนยันตัวตน', state.captcha.url);
     const handler = findHandler(platform, job.type);
     if (!handler) throw new JobError('unsupported', `ส่วนขยายรุ่น ${VERSION} ยังไม่รองรับงานชนิดนี้`);
     // เผื่อเวลา 15 วินาทีไว้ส่งผลก่อนงานหมดอายุ
@@ -186,7 +193,12 @@ async function runJob(auth, job, state, claimedAt) {
       error_code: known ? error.code : 'parse',
       error_message: String(error?.message ?? 'ไม่ทราบสาเหตุ').slice(0, 500),
     };
-    if (result.error_code === 'captcha' && !state.captcha) await enterCaptcha(error.captchaUrl);
+    if (result.error_code === 'captcha' && (trial || !state.captcha)) await enterCaptcha(error.captchaUrl);
+  }
+  if (trial && result.error_code !== 'captcha') {
+    // เปิดหน้าของ Lazada ได้จริงเท่านั้นจึงถือว่าผ่าน เน็ตล่มหรืออ่านไม่ทันยังไม่ใช่คำตอบ
+    if (result.ok || ['not_found', 'app_only'].includes(result.error_code)) await leaveCaptcha();
+    else await postponeTrial();
   }
 
   const body = buildResultBody(platform, job, result);
@@ -243,9 +255,11 @@ async function uploadResult(auth, jobId, text, leaseEndsAt) {
 async function enterCaptcha(url) {
   let notify = false;
   await updateState((state) => {
-    notify = remainingWait(state.lastNotifyAt + NOTIFY_EVERY_MS, Date.now(), NOTIFY_EVERY_MS) === 0;
+    const now = Date.now();
+    const tries = nextCaptchaTries(state.captcha, state.lastCaptcha, now);
+    notify = remainingWait(state.lastNotifyAt + NOTIFY_EVERY_MS, now, NOTIFY_EVERY_MS) === 0;
     return {
-      captcha: { url, at: Date.now() },
+      captcha: { url, at: now, tries, retryAt: now + captchaWaitMs(tries) },
       ...(notify ? { lastNotifyAt: Date.now() } : {}),
     };
   });
@@ -254,10 +268,25 @@ async function enterCaptcha(url) {
   await chrome.notifications.create(NOTIFICATION, {
     type: 'basic',
     iconUrl: chrome.runtime.getURL('icons/icon128.png'),
-    title: 'ต้องให้คนช่วยยืนยันตัวตน',
-    message: 'Lazada ขอให้ยืนยันว่าเป็นคนจริง งานหยุดรออยู่ กดที่นี่เพื่อเปิดหน้า',
+    title: 'พักงานเพราะ Lazada ขอยืนยันตัวตน',
+    message: 'ระบบจะพักแล้วลองใหม่เอง ถ้าอยากให้ทำต่อทันที กดที่นี่เพื่อเปิดหน้ายืนยัน',
     requireInteraction: true,
   }).catch(() => {});
+}
+
+/** @param {boolean} byPerson คนยืนยันให้แล้ว เริ่มนับจำนวนครั้งใหม่ */
+async function leaveCaptcha(byPerson = false) {
+  await updateState((state) => ({
+    captcha: null,
+    lastCaptcha: byPerson ? null : { tries: state.captcha?.tries ?? 1, clearedAt: Date.now() },
+  }));
+  await refreshBadge();
+  await chrome.notifications.clear(NOTIFICATION);
+}
+
+async function postponeTrial() {
+  await updateState((state) => (state.captcha
+    ? { captcha: { ...state.captcha, retryAt: Date.now() + TRIAL_RETRY_MS } } : {}));
 }
 
 async function openCaptchaPage() {
@@ -323,9 +352,8 @@ const commands = {
   openCaptchaPage,
 
   async captchaSolved() {
-    await updateState({ captcha: null, nextAttemptAt: 0 });
-    await refreshBadge();
-    await chrome.notifications.clear(NOTIFICATION);
+    await leaveCaptcha(true);
+    await updateState({ nextAttemptAt: 0 });
     interrupt();
   },
 };

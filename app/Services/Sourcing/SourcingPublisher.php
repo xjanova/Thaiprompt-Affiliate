@@ -163,6 +163,9 @@ class SourcingPublisher
             $rows[] = ['sku' => $sku, 'price' => $row['price']];
         }
 
+        $priceUntil = isset($item['price_seconds']) ? now()->addSeconds($item['price_seconds']) : null;
+        // กระจายเวลาตรวจ ไม่ให้ของที่เข้าพร้อมกันมากองตรวจพร้อมกัน · Flash Sale จบก่อนรอบปกติ = ตรวจตอนนั้นเลย
+        $next = now()->addMinutes((int) (SourcingSettings::get('recheck_hours') * 60 * (0.8 + mt_rand(0, 20) / 100)));
         $best = $this->cheapest($item['skus']) ?? $item['skus'][0];
         $price = collect($rows)->firstWhere('sku.sku_id', $best['sku_id'])['price'] ?? (float) $product->price;
         $inStock = $this->cheapest($item['skus']) !== null;
@@ -176,8 +179,8 @@ class SourcingPublisher
             'status_note' => $inStock ? null : 'สินค้าหมดที่ต้นทาง',
             'fail_count' => 0,
             'checked_at' => now(),
-            // กระจายเวลาตรวจ ไม่ให้ของที่เข้าพร้อมกันมากองตรวจพร้อมกัน
-            'next_check_at' => now()->addMinutes((int) (SourcingSettings::get('recheck_hours') * 60 * (0.8 + mt_rand(0, 20) / 100))),
+            'price_until' => $priceUntil,
+            'next_check_at' => $priceUntil ? $next->min($priceUntil->copy()->addMinute()) : $next,
         ])->save();
     }
 

@@ -205,7 +205,23 @@ class LazadaSource implements SourcingPlatform
             'images' => $images,
             'groups' => array_column($props, 'name'),
             'skus' => array_values($skus),
+            'price_seconds' => $this->flashSeconds($f['flashSale'] ?? null),
         ];
+    }
+
+    /** อีกกี่วินาทีราคา Flash Sale จะจบ (ตัวเลือกที่จบก่อน) · null = ไม่มี Flash Sale ที่กำลังขาย */
+    private function flashSeconds(mixed $sales): ?int
+    {
+        $left = [];
+        foreach ((array) $sales as $sale) {
+            $end = is_array($sale) ? $this->scalar($sale['end'] ?? null) : null;
+            $start = is_array($sale) ? $this->scalar($sale['start'] ?? 0) : 0;
+            if (is_numeric($end) && $end > 0 && $end < 60 * 86400 * 1000 && (float) $start <= 0) {
+                $left[] = (int) ceil($end / 1000);
+            }
+        }
+
+        return $left === [] ? null : min($left);
     }
 
     /** ค่าส่งแบบถูกสุดที่เลือกได้ (แถวที่เป็นบริการเสริม เช่น เก็บเงินปลายทาง ไม่ใช่ค่าส่ง) */

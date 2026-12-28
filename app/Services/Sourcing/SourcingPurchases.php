@@ -8,6 +8,7 @@ use App\Models\Product;
 use App\Models\Sourcing\SourcedProduct;
 use App\Models\Sourcing\SourcingJob;
 use App\Models\Sourcing\SourcingPurchase;
+use App\Models\Sourcing\SourcingWorker;
 use App\Models\User;
 use App\Services\RiderNotificationService;
 use App\Services\Shop\SellerOrderService;
@@ -43,7 +44,7 @@ class SourcingPurchases
                 continue;
             }
             $attributes = is_array($stored = $product->getAttribute('attributes')) ? $stored : [];
-            SourcingPurchase::firstOrCreate(['order_item_id' => $item->id], [
+            $purchase = SourcingPurchase::firstOrCreate(['order_item_id' => $item->id], [
                 'order_id' => $order->id,
                 'product_id' => $source->product_id,
                 'platform' => $source->platform,
@@ -55,13 +56,17 @@ class SourcingPurchases
                 'expected_cost' => (float) ($product->cost_price ?? $source->cost),
             ]);
             $made++;
+            if ($problem = self::addressProblem($order)) {
+                $this->mark($purchase->refresh(), $problem, null);
+            }
             app(SourcingPlanner::class)->refresh($source, SourcingJob::PRIORITY_PURCHASE);
         }
 
         if ($made > 0) {
+            $blocked = SourcingWorker::where('is_active', true)->exists() && ! SourcingWorker::anyReady();
             app(RiderNotificationService::class)->notifyAdmins(
                 'มีออเดอร์ที่ต้องสั่งซื้อจาก Lazada',
-                "ออเดอร์ {$order->order_number} จ่ายเงินแล้ว รอสั่งซื้อ {$made} รายการ",
+                "ออเดอร์ {$order->order_number} จ่ายเงินแล้ว รอสั่งซื้อ {$made} รายการ".($blocked ? ' (เครื่องตรวจราคาพักหรือออฟไลน์อยู่ กรุณาดูราคาที่ Lazada เอง)' : ''),
                 ['order_id' => $order->id], route('admin.lazada-hub.sourcing.purchases'), 'sourcing_alert'
             );
         }
@@ -81,6 +86,43 @@ class SourcingPurchases
             ->distinct()->limit(50)->pluck('orders.id');
 
         return (int) Order::whereIn('id', $ids)->get()->sum(fn (Order $o) => $this->createForOrder($o));
+    }
+
+    /** รายการที่รอสั่งซื้อตรวจราคาซ้ำทุก 2 ชั่วโมงจนกว่าจะสั่ง ราคากลับมาปกติ = พร้อมสั่งเอง */
+    public function recheckOpen(): int
+    {
+        $productIds = SourcingPurchase::open()->where(fn ($q) => $q->whereNull('cost_checked_at')->orWhere('cost_checked_at', '<', now()->subHours(2)))
+            ->groupBy('product_id')->orderByRaw('MIN(id)')->limit(20)->pluck('product_id');
+        $planner = app(SourcingPlanner::class);
+        $sources = SourcedProduct::whereIn('product_id', $productIds)->get()->reject(fn ($s) => $planner->askedSince($s, now()->subHours(2)));
+        $sources->each(fn (SourcedProduct $s) => $planner->refresh($s, SourcingJob::PRIORITY_PURCHASE));
+
+        return $sources->count();
+    }
+
+    /** แอดมินกดตรวจราคาตอนนี้ · false = สินค้าต้นทางไม่อยู่ในระบบแล้ว */
+    public function recheck(SourcingPurchase $purchase): bool
+    {
+        $source = SourcedProduct::where('product_id', $purchase->product_id)->first();
+        if (! $source) {
+            return false;
+        }
+        app(SourcingPlanner::class)->refresh($source, SourcingJob::PRIORITY_PURCHASE);
+
+        return true;
+    }
+
+    /** ที่อยู่ขาดส่วนไหน = สั่งไปก็ส่งไม่ถึง · null = ครบ */
+    private static function addressProblem(?Order $order): ?string
+    {
+        $to = SourcingPurchase::recipient($order);
+        $missing = array_keys(array_filter([
+            'ชื่อผู้รับ' => $to['name'] === '',
+            'เบอร์โทร' => strlen((string) preg_replace('/\D/', '', $to['phone'])) < 9,
+            'ที่อยู่' => $to['address'] === '',
+        ]));
+
+        return $missing === [] ? null : 'ข้อมูลจัดส่งไม่ครบ ขาด'.implode(' ', $missing).' กรุณาถามลูกค้าก่อนสั่ง';
     }
 
     public function orderCancelled(Order $order): void
@@ -113,7 +155,7 @@ class SourcingPurchases
         foreach ($this->openFor($source) as $purchase) {
             $sku = $skus->get($purchase->sku_id);
             $cost = $sku ? $pricing->base($sku['price'], $sku['shipping']) : null;
-            $problem = match (true) {
+            $problem = self::addressProblem($purchase->order) ?? match (true) {
                 $sku === null => 'ไม่พบตัวเลือกนี้ที่ต้นทางแล้ว',
                 $sku['stock'] < $purchase->quantity => 'ต้นทางมีของไม่พอ (สั่งได้ '.$sku['stock'].' ชิ้นต่อครั้ง)',
                 $cost > $purchase->expected_cost * $tolerance => 'ทุนขึ้นจาก '.number_format($purchase->expected_cost, 2).' เป็น '.number_format($cost, 2).' บาทต่อชิ้น',
@@ -133,10 +175,17 @@ class SourcingPurchases
     /**
      * แอดมินสั่งซื้อที่ต้นทางแล้ว
      *
-     * @throws ValidationException สถานะเปลี่ยนไปแล้ว
+     * @throws ValidationException สถานะเปลี่ยนไปแล้ว / เลขคำสั่งซื้อเป็นของลูกค้าคนอื่น
      */
     public function markOrdered(SourcingPurchase $purchase, string $orderNo, ?float $cost, int $adminId): void
     {
+        $orderNo = trim($orderNo);
+        // คำสั่งซื้อหนึ่งส่งได้ที่อยู่เดียว เลขเดียวกันคนละออเดอร์ = คัดลอกเลขผิด
+        $other = SourcingPurchase::with('order')->where('platform', $purchase->platform)->where('external_order_no', $orderNo)
+            ->where('order_id', '!=', $purchase->order_id)->first();
+        if ($other) {
+            throw ValidationException::withMessages(['external_order_no' => 'เลขคำสั่งซื้อนี้บันทึกไว้กับออเดอร์ '.($other->order?->order_number ?? '#'.$other->order_id).' แล้ว กรุณาตรวจเลขอีกครั้ง']);
+        }
         $this->transition($purchase, [SourcingPurchase::WAITING, SourcingPurchase::ATTENTION], [
             'status' => SourcingPurchase::ORDERED, 'external_order_no' => $orderNo, 'actual_cost' => $cost,
             'ordered_at' => now(), 'handled_by' => $adminId, 'note' => null,
@@ -196,8 +245,7 @@ class SourcingPurchases
     /** @return \Illuminate\Support\Collection<int, SourcingPurchase> */
     private function openFor(SourcedProduct $source)
     {
-        return SourcingPurchase::where('product_id', $source->product_id)->whereNull('external_order_no')
-            ->whereIn('status', [SourcingPurchase::WAITING, SourcingPurchase::ATTENTION])->get();
+        return SourcingPurchase::open()->with('order')->where('product_id', $source->product_id)->get();
     }
 
     private function mark(SourcingPurchase $purchase, ?string $problem, ?float $cost): void
@@ -207,6 +255,7 @@ class SourcingPurchases
             'status' => $problem ? SourcingPurchase::ATTENTION : SourcingPurchase::WAITING,
             'note' => $problem,
             'current_cost' => $cost,
+            'cost_checked_at' => $cost === null ? $purchase->cost_checked_at : now(),
         ]);
         if ($isNew) {
             app(RiderNotificationService::class)->notifyAdmins('ออเดอร์ที่ต้องสั่งจาก Lazada มีปัญหา', $problem,

@@ -59,6 +59,14 @@ Schedule::command('sourcing:plan')
     ->name('sourcing-plan')
     ->runInBackground();
 
+// เฝ้าราคาต้นทางผ่าน API ทางการของ Lazada (ไม่เปิดหน้าเว็บ) ชิ้นที่ขยับส่งให้ Chrome ตรวจราคาจริงก่อน
+Schedule::command('sourcing:watch')
+    ->hourlyAt(7)
+    ->withoutOverlapping(30)
+    ->onOneServer()
+    ->name('sourcing-watch')
+    ->runInBackground();
+
 Schedule::command('lazada-hub:auto-import --limit=5')
     ->everyFiveMinutes()
     ->withoutOverlapping(10)

@@ -300,6 +300,14 @@ class AppServiceProvider extends ServiceProvider
         // Register Order Observer for MLM System
         \App\Models\Order::observe(\App\Observers\OrderObserver::class);
 
+        // ใส่ตะกร้าของที่มาจาก Lazada (เว็บและแอป) → ตรวจราคาต้นทางให้ทันก่อนจ่ายเงิน
+        foreach ([\App\Models\ShoppingCart::class, \App\Models\CartItem::class] as $cartModel) {
+            $cartModel::created(fn ($row) => \Illuminate\Support\Facades\DB::afterCommit(function () use ($row) {
+                // ตรวจไม่ได้ต้องไม่ทำให้ลูกค้าใส่ตะกร้าไม่ได้
+                rescue(fn () => app(\App\Services\Sourcing\SourcingPlanner::class)->checkBeforeBuying((int) $row->product_id));
+            }));
+        }
+
         // Register Product Observer for Image Cleanup
         \App\Models\Product::observe(\App\Observers\ProductObserver::class);
 

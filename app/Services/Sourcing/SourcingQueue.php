@@ -3,6 +3,7 @@
 namespace App\Services\Sourcing;
 
 use App\Models\Sourcing\SourcingJob;
+use App\Models\Sourcing\SourcingPurchase;
 use App\Models\Sourcing\SourcingWorker;
 use App\Services\RiderNotificationService;
 use App\Support\SourcingSettings;
@@ -21,6 +22,9 @@ class SourcingQueue
     public const LEASE_SECONDS = 120;
 
     private const MAX_ATTEMPTS = 3;
+
+    /** ลองเองไม่ผ่านถึงครั้งนี้ (ราว 6 ชั่วโมง) จึงขอให้คนช่วย */
+    private const ALERT_TRIES = 3;
 
     /**
      * @param  array<string, mixed>  $payload
@@ -47,7 +51,7 @@ class SourcingQueue
 
         $job = DB::transaction(function () use ($worker, $resting) {
             $job = SourcingJob::where('status', 'queued')
-                ->when($resting, fn ($q) => $q->where('priority', '<', SourcingJob::PRIORITY_AUTO))
+                ->when($resting, fn ($q) => $q->where('priority', '<', SourcingJob::PRIORITY_SOON))
                 ->orderBy('priority')->orderBy('id')->lockForUpdate()->first();
             $job?->forceFill([
                 'status' => 'leased',
@@ -60,7 +64,9 @@ class SourcingQueue
             return $job;
         });
 
-        if ($job && $job->priority >= SourcingJob::PRIORITY_AUTO && ($gap = SourcingSettings::get('page_gap_seconds')) > 0) {
+        if ($job && $job->priority >= SourcingJob::PRIORITY_SOON && ($gap = SourcingSettings::get('page_gap_seconds')) > 0) {
+            // เพิ่งถูกขอยืนยันตัวตนใน 24 ชั่วโมง เดินช้าลงเท่าตัว
+            $gap *= $worker->slow_until?->isFuture() ? 2 : 1;
             // บวกเวลาสุ่มเล็กน้อย ไม่ให้เปิดหน้าตรงจังหวะเดิมทุกครั้ง
             Cache::put($key, true, $gap + random_int(0, intdiv($gap, 4)));
         }
@@ -114,18 +120,44 @@ class SourcingQueue
         return $jobs->count();
     }
 
-    /** ติด captcha: งานกลับเข้าคิวโดยไม่นับครั้ง และแจ้งแอดมิน (เราไม่แก้ captcha เอง) */
-    public function markCaptcha(SourcingWorker $worker, bool $captcha, ?string $url): void
+    /**
+     * สถานะหน้ายืนยันตัวตนของเครื่อง — เครื่องพักแล้วลองใหม่เอง เราไม่แก้หรือหลบหน้านี้
+     *
+     * แจ้งแอดมินเฉพาะเมื่อจำเป็น: มีลูกค้าจ่ายเงินรออยู่ หรือลองเองแล้วยังไม่ผ่านหลายรอบ
+     *
+     * @param  int|null  $tries  ถูกถามครั้งที่เท่าไร (null = ส่วนขยายรุ่นเก่าที่ลองเองไม่เป็น ต้องให้คนช่วยเสมอ)
+     * @param  int|null  $retryIn  อีกกี่วินาทีจะลองเอง
+     */
+    public function markCaptcha(SourcingWorker $worker, bool $captcha, ?string $url, ?int $tries = null, ?int $retryIn = null): void
     {
-        if ($captcha && ! $worker->captcha) {
+        if (! $captcha) {
+            $worker->fill(['captcha' => false, 'captcha_url' => null, 'captcha_tries' => 0, 'captcha_since' => null, 'captcha_retry_at' => null]);
+
+            return;
+        }
+
+        $entered = ! $worker->captcha;
+        $again = $tries !== null && $tries > $worker->captcha_tries;
+        $retryAt = $retryIn === null ? null : now()->addSeconds($retryIn);
+        $waiting = $entered || $again ? SourcingPurchase::open()->count() : 0;
+        if (($entered && ($tries === null || $waiting > 0)) || ($again && $tries >= self::ALERT_TRIES)) {
             app(RiderNotificationService::class)->notifyAdmins(
                 'Lazada ขอให้ยืนยันตัวตน',
-                "เครื่อง {$worker->name} หยุดรับงานแล้ว เปิด Chrome บนเครื่องนั้นแล้วเลื่อนยืนยันให้ผ่าน แล้วกด \"แก้แล้ว ทำงานต่อ\" ที่ไอคอนส่วนขยาย",
+                "เครื่อง {$worker->name} พักงานอยู่".($waiting > 0 ? " และมีของที่ลูกค้าจ่ายแล้วรอสั่ง {$waiting} รายการ" : '')
+                .($retryAt ? ' จะลองใหม่เองเวลา '.$retryAt->copy()->timezone('Asia/Bangkok')->format('H:i').' น.' : '')
+                .' ถ้าอยากให้ทำต่อทันที เปิด Chrome บนเครื่องนั้น ยืนยันให้ผ่าน แล้วกด "แก้แล้ว ทำงานต่อ" ที่ไอคอนส่วนขยาย',
                 [], route('admin.lazada-hub.sourcing.index'), 'sourcing_alert'
             );
         }
-        $worker->captcha = $captcha;
-        $worker->captcha_url = $captcha ? mb_substr((string) $url, 0, 500) : null;
+
+        $worker->fill([
+            'captcha' => true,
+            'captcha_url' => mb_substr((string) $url, 0, 500),
+            'captcha_tries' => $tries ?? 0,
+            'captcha_since' => $worker->captcha_since ?? now(),
+            'captcha_retry_at' => $retryAt,
+            'slow_until' => $entered || $again ? now()->addDay() : $worker->slow_until,
+        ]);
     }
 
     /**
