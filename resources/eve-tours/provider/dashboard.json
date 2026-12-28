@@ -1,0 +1,107 @@
+{
+  "id": "provider.dashboard",
+  "group": "provider",
+  "title": "แดชบอร์ดผู้รับงานช่าง",
+  "summary": "เปิดปิดรับงาน ตอบงานใหม่ ดูค่างานวันนี้ และดูว่าต้องดูแลอะไรเพิ่ม",
+  "pages": {
+    "web": [
+      "provider.dashboard"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "แดชบอร์ดผู้รับงาน",
+      "body": "หน้าแรกของแผงช่างและบริการ รวมสถานะรับงาน งานใหม่ งานที่รับไว้ และผลงานของคุณ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "availability",
+      "title": "เปิดและปิดรับงาน",
+      "body": "กด เปิดรับงาน เมื่อพร้อม เบราว์เซอร์จะขอตำแหน่งเพื่อหางานใกล้คุณ ไม่อนุญาตก็ยังเปิดได้\nกด ปิดรับงาน เมื่ออยากพัก ระหว่างมีงานที่รับไว้ปุ่มปิดจะไม่แสดง",
+      "target": {
+        "web": "provider.dashboard.availability"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "today",
+      "title": "ค่างานวันนี้",
+      "body": "หน้าปัดเทียบค่างานวันนี้กับเป้าที่ตั้งเอง กดบรรทัดเป้าใต้หน้าปัดเพื่อเปลี่ยน เป้าจำไว้ในเครื่องที่ใช้อยู่เท่านั้น",
+      "target": {
+        "web": "provider.dashboard.today"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "lamps",
+      "title": "ความพร้อม",
+      "body": "ไฟแต่ละดวงบอกเรื่องบัญชี การยืนยันตัวตน งานที่รับ พื้นที่ และรูปโปรไฟล์ ข้อไหนยังไม่ครบ แตะเพื่อไปแก้",
+      "target": {
+        "web": "provider.dashboard.lamps"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "jobs",
+      "title": "งานใหม่และงานที่รับไว้",
+      "body": "งานใหม่มีเวลาที่เหลือให้ตอบ กด รับงานนี้ หรือ ไม่รับ แล้วบอกเหตุผล ส่วนนี้อัปเดตเอง ไม่ต้องรีเฟรชหน้า",
+      "target": {
+        "web": "provider.dashboard.jobs"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "kpis",
+      "title": "สรุปผลงาน",
+      "body": "ค่างานเดือนนี้ งานสำเร็จ คะแนน และอัตรารับงาน ขีดหมายถึงยังไม่มีข้อมูล แตะการ์ดเพื่อดูรายละเอียด",
+      "target": {
+        "web": "provider.dashboard.kpis"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "recent",
+      "title": "งานล่าสุด",
+      "body": "งานที่จบหรือถูกยกเลิกล่าสุด แตะเพื่อเปิดดูงานนั้น",
+      "target": {
+        "web": "provider.dashboard.recent"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "week",
+      "title": "ค่างานสัปดาห์นี้",
+      "body": "กราฟค่างานรายวันของสัปดาห์นี้ กด รายละเอียด เพื่อไปหน้ารายได้",
+      "target": {
+        "web": "provider.dashboard.week"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    }
+  ]
+}

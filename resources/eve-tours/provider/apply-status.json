@@ -1,0 +1,47 @@
+{
+  "id": "provider.apply-status",
+  "group": "provider",
+  "title": "สถานะใบสมัครรับงานช่าง",
+  "summary": "ดูผลตรวจใบสมัคร และแก้แล้วส่งใหม่เมื่อไม่ผ่าน",
+  "pages": {
+    "web": [
+      "provider.register.status"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "สถานะใบสมัคร",
+      "body": "หน้านี้บอกว่าใบสมัครรับงานช่างและบริการอยู่ขั้นไหน",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "current",
+      "title": "ผลตรวจตอนนี้",
+      "body": "ถ้ารอตรวจ ไม่ต้องทำอะไรเพิ่ม ถ้ายังไม่ผ่าน อ่านเหตุผลแล้วกด แก้ใบสมัครแล้วส่งใหม่",
+      "target": {
+        "web": "provider.status.current"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "summary",
+      "title": "ข้อมูลที่ส่งไว้",
+      "body": "ตรวจชื่อ เบอร์ งานที่รับ และพื้นที่ กด แก้ไข เพื่อเปลี่ยนระหว่างรอได้",
+      "target": {
+        "web": "provider.status.summary"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    }
+  ]
+}

@@ -118,7 +118,7 @@ class DashboardBannersTest extends TestCase
         }
     }
 
-    public function test_provider_dashboard_leads_to_the_jobs_page_with_banners(): void
+    public function test_provider_dashboard_and_jobs_page_show_banners(): void
     {
         $this->course('path-heart', 'หัวใจธุรกิจ', 1);
         $this->actingAs($this->user)->get(route('provider.dashboard'))->assertRedirect(route('provider.register'));
@@ -127,10 +127,11 @@ class DashboardBannersTest extends TestCase
             'user_id' => $this->user->id, 'owner_id' => $this->user->id, 'name' => 'ช่างทดสอบ', 'display_name' => 'ช่างทดสอบ',
             'phone' => '0812345678', 'status' => 'available', 'verification_status' => 'approved', 'is_active' => true,
         ]);
-        $this->actingAs($this->user)->get(route('provider.dashboard'))->assertRedirect(route('provider.bookings.index'));
-        $this->actingAs($this->user)->get(route('provider.bookings.index'))->assertOk()
-            ->assertSee('data-learn-banner', false)
-            ->assertSee('data-tools-banner="provider"', false);
+        foreach (['provider.dashboard', 'provider.bookings.index'] as $page) {
+            $this->actingAs($this->user)->get(route($page))->assertOk()
+                ->assertSee('data-learn-banner', false)
+                ->assertSee('data-tools-banner="provider"', false);
+        }
     }
 
     private function course(string $seed, string $title, int $lessons): ClassroomCourse

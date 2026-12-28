@@ -7,11 +7,13 @@
  | props: menus  array   เมนูที่ MenuService คืนมา (layout ส่งให้)
  |        area   string  'user' (สมาชิก) | 'seller' (ร้านค้า — เมนู config/menus.php['seller'], ปักหมุด namespace 'seller')
  |                       | 'rider' (แผงไรเดอร์ — เมนู config/menus.php['rider'] + ป้ายชื่อไรเดอร์ด้านบน)
+ |                       | 'provider' (แผงงานช่างและบริการ — เมนู config/menus.php['provider'] + ป้ายชื่อผู้รับงานด้านบน)
  --}}
 @props(['menus' => [], 'area' => 'user'])
 @php
-    $nvmArea = in_array($area, ['seller', 'rider'], true) ? $area : 'user';
+    $nvmArea = in_array($area, ['seller', 'rider', 'provider'], true) ? $area : 'user';
     $nvmSideRider = $nvmArea === 'rider' ? \App\Support\RiderPanel::riderOf(auth()->user()) : null;
+    $nvmSideProvider = $nvmArea === 'provider' ? \App\Support\ProviderPanel::providerOf(auth()->user()) : null;
 
     $nvmCurRoute = request()->route()?->getName();
     $nvmCurPath = rtrim(parse_url(url()->current(), PHP_URL_PATH) ?? '', '/');
@@ -85,7 +87,7 @@
         : e($icon ?: '•');
 @endphp
 
-<nav id="nvm-side" class="nvm-side" :class="menuOpen ? 'is-open' : ''" aria-label="{{ match ($nvmArea) { 'seller' => 'เมนูร้านค้า', 'rider' => 'เมนูไรเดอร์', default => 'เมนูสมาชิก' } }}" @if($nvmArea === 'seller') data-tour="shop.nav.menu" @elseif($nvmArea === 'rider') data-tour="rider.nav" @endif
+<nav id="nvm-side" class="nvm-side" :class="menuOpen ? 'is-open' : ''" aria-label="{{ match ($nvmArea) { 'seller' => 'เมนูร้านค้า', 'rider' => 'เมนูไรเดอร์', 'provider' => 'เมนูงานช่างและบริการ', default => 'เมนูสมาชิก' } }}" @if($nvmArea === 'seller') data-tour="shop.nav.menu" @elseif($nvmArea === 'rider') data-tour="rider.nav" @elseif($nvmArea === 'provider') data-tour="provider.nav" @endif
      x-data="{ openId: @js($nvmActiveGroup) }"
      x-init="$nextTick(() => {
          {{-- เลื่อนเฉพาะในเมนู (ไม่ใช้ scrollIntoView เพราะจะลากทั้งหน้าเลื่อนตาม) และเลื่อนเมื่อเมนูที่เปิดอยู่ตกขอบล่างเท่านั้น --}}
@@ -117,6 +119,23 @@
         </div>
     @endif
 
+    {{-- ป้ายชื่อผู้รับงาน: รู้ทันทีว่าอยู่ในแผงงานช่าง และตอนนี้เปิดรับงานอยู่หรือไม่ --}}
+    @if($nvmSideProvider)
+        <div class="nvm-side__rider is-{{ \App\Support\ProviderPanel::lampOf($nvmSideProvider) }}">
+            <span class="nvm-side__rider-pic">
+                @if($nvmSideProvider->profile_photo)
+                    <img src="{{ \App\Support\ProviderPanel::photoUrl($nvmSideProvider) }}" alt="" width="44" height="44" onerror="this.remove()">
+                @else
+                    <svg class="nvm-ico"><use href="#nvm-i-user"/></svg>
+                @endif
+            </span>
+            <span class="nvm-side__rider-txt">
+                <b>{{ $nvmSideProvider->display_name ?: $nvmSideProvider->name }}</b>
+                <small>{{ \App\Support\ProviderPanel::statusText($nvmSideProvider) }}</small>
+            </span>
+        </div>
+    @endif
+
     {{-- เมนูเด่น (featured ใน config/menus.php) อยู่บนสุดเสมอ เหนือเมนูปักหมุด --}}
     @foreach($menus as $gi => $group)
         @if(! empty($group['featured']))
@@ -138,7 +157,7 @@
         </div>
     </template>
 
-    <div class="nvm-side__label">{{ match ($nvmArea) { 'seller' => 'Shop · ร้านค้าของฉัน', 'rider' => 'Rider · แผงไรเดอร์', default => 'Member · เมนูของฉัน' } }}</div>
+    <div class="nvm-side__label">{{ match ($nvmArea) { 'seller' => 'Shop · ร้านค้าของฉัน', 'rider' => 'Rider · แผงไรเดอร์', 'provider' => 'Service · งานช่างและบริการ', default => 'Member · เมนูของฉัน' } }}</div>
 
     @foreach($menus as $gi => $group)
         @continue(! empty($group['featured']))

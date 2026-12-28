@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Support\ProviderPanel;
 use App\Support\RiderPanel;
 use Illuminate\Support\Facades\Route;
 
@@ -214,6 +215,19 @@ class MenuService
             case 'riderAny':
                 return RiderPanel::stage($user) !== RiderPanel::STAGE_NONE;
 
+                // แผงผู้รับงานช่างและบริการ: เมนูตามขั้นของใบสมัคร (App\Support\ProviderPanel)
+            case 'providerNone':
+                return ProviderPanel::stage($user) === ProviderPanel::STAGE_NONE;
+
+            case 'providerApplying':
+                return ProviderPanel::stage($user) === ProviderPanel::STAGE_APPLYING;
+
+            case 'providerWorking':
+                return in_array(ProviderPanel::stage($user), [ProviderPanel::STAGE_APPROVED, ProviderPanel::STAGE_SUSPENDED], true);
+
+            case 'providerAny':
+                return ProviderPanel::stage($user) !== ProviderPanel::STAGE_NONE;
+
             case 'hasBotPackage':
                 // ระบบบอทแชท/ตลาดบอท: เฉพาะร้านที่ซื้อแพ็กเกจหรือฟีเจอร์เสริมที่มีแชทบอท AI
                 return \App\Models\VendorStore::userHasBotPackage($user);
@@ -244,8 +258,8 @@ class MenuService
         if (method_exists($user, 'serviceProvider')) {
             $provider = $user->serviceProvider;
 
-            // ต้องมี provider และสถานะต้องเป็น approved
-            return $provider && $provider->status === 'approved';
+            // ต้องมี provider และใบสมัครอนุมัติแล้ว
+            return $provider && $provider->verification_status === 'approved';
         }
 
         // ตรวจสอบ is_provider flag

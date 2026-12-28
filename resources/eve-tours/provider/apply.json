@@ -1,0 +1,143 @@
+{
+  "id": "provider.apply",
+  "group": "provider",
+  "title": "สมัครรับงานช่างและบริการ",
+  "summary": "กรอกใบสมัคร เลือกงานและพื้นที่ แล้วส่งให้ทีมงานตรวจ",
+  "pages": {
+    "web": [
+      "provider.register"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "สมัครรับงาน",
+      "body": "กรอกข้อมูลห้าส่วนแล้วส่งให้ทีมงานตรวจ ถ้าครั้งก่อนไม่ผ่าน เหตุผลจะอยู่ด้านบนของหน้า",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "kyc",
+      "title": "ยืนยันตัวตนก่อน",
+      "body": "ถ้าเห็นกล่องนี้ ต้องยืนยันตัวตนให้ผ่านก่อน แล้วใบสมัครจะเปิดให้กรอก",
+      "target": {
+        "web": "provider.apply.kyc"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "photo",
+      "title": "รูปโปรไฟล์",
+      "body": "รูปหน้าชัดที่ลูกค้าจะเห็น ไม่ใส่ตอนนี้ก็เพิ่มทีหลังได้",
+      "target": {
+        "web": "provider.person.photo"
+      },
+      "action": "input",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "name",
+      "title": "ชื่อที่ลูกค้าเห็น",
+      "body": "ใส่ชื่อจริงหรือชื่อร้านที่เรียกง่าย",
+      "target": {
+        "web": "provider.person.name"
+      },
+      "action": "input",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "phone",
+      "title": "เบอร์โทรศัพท์",
+      "body": "เบอร์ที่ใช้งานอยู่ ทีมงานและลูกค้าใช้ติดต่อ",
+      "target": {
+        "web": "provider.person.phone"
+      },
+      "action": "input",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "id-card",
+      "title": "บัตรประชาชน",
+      "body": "ใส่เลขบัตรและรูปหน้าบัตรที่อ่านชัด ทีมงานใช้ตรวจใบสมัคร ลูกค้าไม่เห็น",
+      "target": {
+        "web": "provider.apply.id-card"
+      },
+      "action": "input",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "trades",
+      "title": "งานที่รับ",
+      "body": "ติ๊กประเภทงานที่ทำได้จริง เปลี่ยนภายหลังได้",
+      "target": {
+        "web": "provider.apply.trades"
+      },
+      "action": "select",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "areas",
+      "title": "พื้นที่รับงาน",
+      "body": "เลือกว่าจะรับทุกที่ใกล้ตัวหรือเฉพาะพื้นที่ที่ติ๊ก และตั้งระยะที่ไปได้",
+      "target": {
+        "web": "provider.apply.areas"
+      },
+      "action": "select",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "bank",
+      "title": "บัญชีธนาคาร",
+      "body": "ใส่บัญชีของคุณเอง ชื่อบัญชีควรตรงกับบัตรประชาชน",
+      "target": {
+        "web": "provider.apply.bank"
+      },
+      "action": "input",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "terms",
+      "title": "ยอมรับข้อกำหนด",
+      "body": "อ่านข้อกำหนดและนโยบายความเป็นส่วนตัว แล้วติ๊กยอมรับ",
+      "target": {
+        "web": "provider.apply.terms"
+      },
+      "action": "select",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "submit",
+      "title": "ส่งใบสมัคร",
+      "body": "ตรวจข้อมูลอีกครั้งแล้วกดส่ง ผลตรวจดูได้ที่หน้าสถานะใบสมัคร และจะมีแจ้งเตือน",
+      "target": {
+        "web": "provider.apply.submit"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    }
+  ]
+}

@@ -1,0 +1,107 @@
+{
+  "id": "provider.profile",
+  "group": "provider",
+  "title": "โปรไฟล์ผู้รับงาน",
+  "summary": "แก้ข้อมูลที่ลูกค้าเห็น งานที่รับ และบัญชีธนาคาร",
+  "pages": {
+    "web": [
+      "provider.profile.edit"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "โปรไฟล์และบัญชีรับเงิน",
+      "body": "หน้านี้มีสองส่วนที่บันทึกแยกกัน คือโปรไฟล์กับบัญชีธนาคาร",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "photo",
+      "title": "รูปโปรไฟล์",
+      "body": "เลือกรูปที่เห็นหน้าชัด ลูกค้าจะเห็นรูปนี้ก่อนเรียกคุณ",
+      "target": {
+        "web": "provider.person.photo"
+      },
+      "action": "input",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "name",
+      "title": "ชื่อที่ลูกค้าเห็น",
+      "body": "ใส่ชื่อจริงหรือชื่อร้านที่ลูกค้าเรียกได้ง่าย",
+      "target": {
+        "web": "provider.person.name"
+      },
+      "action": "input",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "phone",
+      "title": "เบอร์โทรศัพท์",
+      "body": "เบอร์ที่ลูกค้าและทีมงานใช้ติดต่อ",
+      "target": {
+        "web": "provider.person.phone"
+      },
+      "action": "input",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "about",
+      "title": "แนะนำตัว",
+      "body": "บอกประสบการณ์และงานที่ถนัดสั้นๆ",
+      "target": {
+        "web": "provider.person.about"
+      },
+      "action": "input",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "trades",
+      "title": "งานที่รับ",
+      "body": "ติ๊กประเภทงานที่ทำได้ ระบบส่งเฉพาะงานที่ตรงกับที่เลือก",
+      "target": {
+        "web": "provider.profile.trades"
+      },
+      "action": "select",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "save",
+      "title": "บันทึกโปรไฟล์",
+      "body": "แก้เสร็จกด บันทึกโปรไฟล์ ข้อมูลใหม่ใช้ทันที",
+      "target": {
+        "web": "provider.profile.save"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "bank",
+      "title": "บัญชีธนาคาร",
+      "body": "เลือกธนาคาร ใส่เลขบัญชีและชื่อบัญชี แล้วกด บันทึกบัญชีธนาคาร ชื่อบัญชีควรตรงกับบัตรประชาชน",
+      "target": {
+        "web": "provider.profile.bank"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    }
+  ]
+}

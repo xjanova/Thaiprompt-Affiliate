@@ -1,0 +1,59 @@
+{
+  "id": "provider.settings",
+  "group": "provider",
+  "title": "ตั้งค่ารับงาน",
+  "summary": "เลือกพื้นที่ ระยะทาง และการรับงานอัตโนมัติ",
+  "pages": {
+    "web": [
+      "provider.settings.index"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "ตั้งค่ารับงาน",
+      "body": "ค่าที่ตั้งในหน้านี้ใช้ตอนระบบเลือกส่งงานให้คุณ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "areas",
+      "title": "พื้นที่รับงาน",
+      "body": "รับทุกที่ใกล้ตัว ใช้ตำแหน่งตอนกดเปิดรับงานกับระยะที่เลื่อนไว้\nเลือกพื้นที่เอง รับเฉพาะพื้นที่ที่ติ๊ก",
+      "target": {
+        "web": "provider.settings.areas"
+      },
+      "action": "select",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "auto",
+      "title": "รับงานอัตโนมัติ",
+      "body": "เปิดไว้ ระบบจะรับงานแทนคุณทันทีที่งานเข้า เปิดเฉพาะเมื่อพร้อมออกงานจริง",
+      "target": {
+        "web": "provider.settings.auto"
+      },
+      "action": "select",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "save",
+      "title": "บันทึก",
+      "body": "กด บันทึกการตั้งค่า ค่าใหม่ใช้กับงานถัดไป",
+      "target": {
+        "web": "provider.settings.save"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    }
+  ]
+}

@@ -1,0 +1,58 @@
+/* ==========================================================================
+   แผงผู้รับงานช่างและบริการ (/provider/*) — ส่วนเสริมบน rider.css (คลาส nvm-pv-*)
+   สีอ่านจากตัวแปร --nvm-* จึงสลับโหมดสว่าง/มืดได้เอง
+   ========================================================================== */
+.nvm-pv-ic img { width: 28px; height: 28px; object-fit: contain; }
+.nvm-pv-facts { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; margin: 0; }
+@media (min-width: 560px) { .nvm-pv-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.nvm-pv-facts div { padding: 10px 12px; border-radius: 13px; background: var(--nvm-paper-2); min-width: 0; }
+.nvm-pv-facts dt { font-size: 12px; color: var(--nvm-ink-3); }
+.nvm-pv-facts dd { margin: 2px 0 0; font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
+.nvm-pv-line { display: flex; align-items: flex-start; gap: 8px; margin: 0; font-size: 13.5px; line-height: 1.55; color: var(--nvm-ink-2); overflow-wrap: anywhere; }
+.nvm-pv-line .nvm-ico { width: 16px; height: 16px; flex: none; margin-top: 3px; color: var(--nvm-gold-ink); }
+.nvm-pv-lines { display: flex; flex-direction: column; gap: 6px; }
+.nvm-pv-photos { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 8px; }
+.nvm-pv-photos a { display: block; aspect-ratio: 1; border-radius: 13px; overflow: hidden; background: var(--nvm-paper-2); }
+.nvm-pv-photos img { width: 100%; height: 100%; object-fit: cover; }
+.nvm-pv-stack { display: flex; flex-direction: column; gap: 14px; }
+
+.nvm-rd-head h1 { margin: 0; font-family: var(--nvm-font-display); font-size: 22px; }
+
+/* เวลาที่เหลือให้ตอบรับ */
+.nvm-pv-count { display: inline-flex; align-items: center; gap: 7px; font-size: 13px; font-weight: 700; color: var(--nvm-warn); }
+.nvm-pv-count .nvm-ico { width: 15px; height: 15px; }
+.nvm-pv-count.is-late { color: var(--nvm-bad); }
+
+/* ปุ่มหลักของงานใหม่: รับงานกว้างกว่าไม่รับ */
+.nvm-pv-answer { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 8px; }
+.nvm-pv-answer form, .nvm-pv-answer .nvm-btn { width: 100%; }
+.nvm-pv-answer .nvm-btn { min-height: 48px; }
+
+/* เลือกอาชีพ / พื้นที่ */
+.nvm-pv-trades { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+@media (min-width: 760px) { .nvm-pv-trades { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (min-width: 1200px) { .nvm-pv-trades { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.nvm-pv-trades .nvm-opt { padding: 11px; gap: 10px; min-width: 0; }
+.nvm-pv-trades .nvm-opt img { width: 34px; height: 34px; }
+.nvm-pv-trades .nvm-opt b { font-size: 13.5px; line-height: 1.35; overflow-wrap: anywhere; }
+.nvm-pv-pick { max-height: 420px; overflow-y: auto; overscroll-behavior: contain; padding: 2px; }
+.nvm-pv-photo { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; }
+.nvm-pv-photo input[type="file"] { max-width: 100%; font-size: 13px; }
+.nvm-pv-idcard { width: 100%; max-width: 320px; aspect-ratio: 1.586; object-fit: cover; border-radius: 14px; box-shadow: inset 0 0 0 1px var(--nvm-line); }
+
+/* คะแนน */
+.nvm-pv-stars { --p: 0%; display: inline-block; font-size: 18px; line-height: 1; letter-spacing: 2px; background: linear-gradient(90deg, var(--nv-gold-500) var(--p), var(--nvm-line-2) var(--p)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.nvm-pv-score { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 22px; }
+.nvm-pv-score__n { text-align: center; }
+.nvm-pv-score__n b { display: block; font-family: var(--nvm-font-display); font-size: 48px; line-height: 1.1; }
+.nvm-pv-dist { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.nvm-pv-dist li { display: grid; grid-template-columns: 52px minmax(0, 1fr) 34px; align-items: center; gap: 10px; font-size: 13px; }
+.nvm-pv-dist .nvm-meter__bar { height: 9px; }
+.nvm-pv-review { padding: 14px 0; border-top: 1px solid var(--nvm-line); }
+.nvm-pv-review:first-child { border-top: 0; padding-top: 0; }
+.nvm-pv-review p { margin: 6px 0 0; font-size: 14px; line-height: 1.6; white-space: pre-line; overflow-wrap: anywhere; }
+.nvm-pv-review small { color: var(--nvm-ink-3); font-size: 12.5px; }
+@media (max-width: 480px) { .nvm-pv-score { grid-template-columns: minmax(0, 1fr); } }
+
+/* มือถือ: รูปหัวหน้าอยู่มุมขวาบน เว้นที่ให้ข้อความนำไม่ถูกบัง */
+@media (max-width: 767px) { .nvm-ph__lead { padding-right: 96px; } }

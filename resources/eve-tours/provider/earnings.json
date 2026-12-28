@@ -1,0 +1,83 @@
+{
+  "id": "provider.earnings",
+  "group": "provider",
+  "title": "รายได้งานช่าง",
+  "summary": "ดูค่างานตามช่วงเวลา แยกเงินที่เก็บเองกับเงินเข้ากระเป๋า",
+  "pages": {
+    "web": [
+      "provider.earnings.index"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "รายได้ของคุณ",
+      "body": "รวมค่างานของงานที่จบแล้ว แยกให้เห็นว่าเงินมาทางไหน",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "period",
+      "title": "เลือกช่วงเวลา",
+      "body": "เลือกวันนี้ สัปดาห์นี้ เดือนนี้ หรือทั้งหมด ยอดและรายการด้านล่างเปลี่ยนตาม",
+      "target": {
+        "web": "provider.earnings.period"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "total",
+      "title": "ค่างานรวม",
+      "body": "ยอดรวมของช่วงที่เลือก งานที่ไม่ได้ใส่ราคาที่ตกลงกันจะไม่ถูกนับ",
+      "target": {
+        "web": "provider.earnings.total"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "kpis",
+      "title": "เงินมาทางไหน",
+      "body": "เก็บจากลูกค้าเอง คือเงินที่คุณรับตรงและไม่ผ่านระบบ\nเข้ากระเป๋าเงิน คืองานที่ลูกค้าจ่ายผ่านระบบ",
+      "target": {
+        "web": "provider.earnings.kpis"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "wallet",
+      "title": "ยอดในกระเป๋าเงิน",
+      "body": "ยอดทั้งหมดในบัญชีสมาชิกของคุณ กด ไปที่กระเป๋า เพื่อดูรายการหรือถอนเงิน",
+      "target": {
+        "web": "provider.earnings.wallet"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "jobs",
+      "title": "งานที่จบแล้ว",
+      "body": "รายการงานในช่วงที่เลือก แตะเพื่อดูรายละเอียด ถ้ามีรายการจะมีปุ่ม ดาวน์โหลด CSV ให้เก็บไว้ทำบัญชี",
+      "target": {
+        "web": "provider.earnings.jobs"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    }
+  ]
+}

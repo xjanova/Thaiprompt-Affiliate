@@ -15,11 +15,11 @@ use Tests\TestCase;
 class EvePageMapTest extends TestCase
 {
     /** หมวด route ที่ Eve ต้องรู้จักครบ */
-    private const AREAS = ['user.', 'seller.', 'taladsod.', 'orders.', 'cart.', 'shipping-addresses.', 'gifts.', 'chatbot.', 'qr-barcode.'];
+    private const AREAS = ['user.', 'seller.', 'taladsod.', 'orders.', 'cart.', 'shipping-addresses.', 'gifts.', 'chatbot.', 'qr-barcode.', 'provider.'];
 
     /** ไม่ใช่หน้าที่คนเปิด (ข้อมูล JSON / ทางผ่าน / เฉพาะผู้ดูแล / เปิดแล้วไม่มีหน้า) */
     private const NOT_PAGES = [
-        'user.', 'seller.', 'user.line-required', 'user.user-guide.index',
+        'user.', 'seller.', 'provider.', 'user.line-required', 'user.user-guide.index',
         'gifts.catalog', 'gifts.targets', 'gifts.received', 'gifts.sent', 'gifts.cosmetics',
         'user.zone-map.chat.threads', 'user.zone-map.admin.members', 'user.zone-map.suggest', 'user.zone-map.report.print', 'user.zone-map.report.csv',
         'user.mlm.settings', 'user.mlm.plan-team', 'user.mlm.management.level', 'user.mlm.management.search', 'user.mlm.consumer.children', 'user.mlm.consumer.search',
@@ -34,6 +34,7 @@ class EvePageMapTest extends TestCase
         'user.fortune-referral.tree-data', 'user.video-coins.balance-ajax', 'user.rider.card.photo', 'user.rider.live', 'user.rider-moved', 'user.favorite-riders.data',
         'seller.marketing.cooldown-status', 'seller.wallet.withdraw.preview', 'seller.store.layout.preview',
         'seller.notifications.unread', 'seller.notifications.immediate', 'seller.pos.labels.preview',
+        'provider.live', 'provider.earnings.export', 'provider.line-required',
         'taladsod.cart.data', 'taladsod.cart.quote', 'taladsod.seller.orders.poll', 'qr-barcode.products',
         // หน้าย่อยของฟีเจอร์ที่ยังไม่เปิด — บอกไว้ที่หน้าหลักของฟีเจอร์แล้ว
         'user.tpix.deposit', 'user.tpix.withdrawal', 'user.tpix.transactions', 'user.tpix.send',

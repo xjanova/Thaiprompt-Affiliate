@@ -1,0 +1,47 @@
+{
+  "id": "provider.jobs",
+  "group": "provider",
+  "title": "งานของฉัน",
+  "summary": "ดูงานที่รับไว้ตามเวลานัด และประวัติงานทั้งหมด",
+  "pages": {
+    "web": [
+      "provider.bookings.index"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "งานของฉัน",
+      "body": "งานทุกงานที่คุณรับไว้อยู่ที่นี่ งานใหม่ที่ยังไม่ตอบอยู่ในเมนู งานใหม่",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "tabs",
+      "title": "เลือกประเภทงาน",
+      "body": "งานที่รับไว้ คืองานที่ยังไม่จบ เรียงตามเวลานัด\nประวัติ คืองานที่จบแล้วหรือถูกยกเลิก กรองได้",
+      "target": {
+        "web": "provider.jobs.tabs"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "list",
+      "title": "รายการงาน",
+      "body": "แตะงานเพื่อเปิดรายละเอียด แชตกับลูกค้า และอัปเดตขั้นงาน งานที่จบแล้วบอกค่างานและวิธีที่ได้รับเงิน",
+      "target": {
+        "web": "provider.jobs.list"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    }
+  ]
+}

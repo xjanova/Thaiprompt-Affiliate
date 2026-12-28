@@ -4,11 +4,12 @@
  | ลิงก์ไหนไม่มี route ในระบบ จะไม่แสดงปุ่มนั้น
  | area = 'seller' → ปุ่มชุดร้านค้า (ชุดเดียวกับแถบล่างมือถือเดิมของร้าน: แดชบอร์ด/สินค้า/เพิ่มสินค้า/ออเดอร์ + กระเป๋า)
  | area = 'rider' → ปุ่มตามขั้นของการเป็นไรเดอร์ (App\Support\RiderPanel::tabs)
+ | area = 'provider' → ปุ่มตามขั้นของใบสมัครผู้รับงาน (App\Support\ProviderPanel::tabs)
  --}}
 @props(['area' => 'user'])
 @php
     $nvmTabRoute = request()->route()?->getName() ?? '';
-    $nvmTabs = collect($area === 'rider' ? \App\Support\RiderPanel::tabs(auth()->user()) : ($area === 'seller' ? [
+    $nvmTabs = collect(in_array($area, ['rider', 'provider'], true) ? ($area === 'rider' ? \App\Support\RiderPanel::tabs(auth()->user()) : \App\Support\ProviderPanel::tabs(auth()->user())) : ($area === 'seller' ? [
         ['route' => 'seller.dashboard', 'label' => 'แดชบอร์ด', 'icon' => 'grid', 'match' => ['seller.dashboard']],
         // ปุ่มกลางคือเพิ่มสินค้า จึงไม่ติด active ที่ปุ่มสินค้าตอนอยู่หน้าเพิ่มสินค้า
         ['route' => 'seller.products.index', 'label' => 'สินค้า', 'icon' => 'bag', 'match' => ['seller.products.index', 'seller.products.edit']],
