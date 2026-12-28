@@ -105,7 +105,7 @@ class SourcingQueue
         if ($captcha && ! $worker->captcha) {
             app(RiderNotificationService::class)->notifyAdmins(
                 'Lazada ขอให้ยืนยันตัวตน',
-                "เครื่อง {$worker->name} หยุดรับงานแล้ว เปิด Chrome บนเครื่องนั้นแล้วเลื่อนยืนยันให้ผ่าน ระบบจะทำงานต่อเอง",
+                "เครื่อง {$worker->name} หยุดรับงานแล้ว เปิด Chrome บนเครื่องนั้นแล้วเลื่อนยืนยันให้ผ่าน แล้วกด \"แก้แล้ว ทำงานต่อ\" ที่ไอคอนส่วนขยาย",
                 [], route('admin.lazada-hub.sourcing.index'), 'sourcing_alert'
             );
         }
@@ -130,11 +130,14 @@ class SourcingQueue
     {
         $final = ! $retry || in_array($code, ['app_only', 'not_found', 'unsupported'], true)
             || ($code !== 'captcha' && $job->attempts >= self::MAX_ATTEMPTS)
+            // หน้าที่ขอยืนยันตัวตนทุกครั้งต้องไม่วนไม่รู้จบ
+            || ($code === 'captcha' && $job->created_at->lt(now()->subDay()))
             // งานที่ลูกค้ารออยู่ ค้างนานแล้วไม่ต้องทำต่อ
             || ($job->origin === SourcingJob::ORIGIN_EVE && $job->created_at->lt(now()->subMinutes(5)));
 
         $job->update([
             'status' => $final ? 'failed' : 'queued',
+            'priority' => $code === 'captcha' ? min(90, $job->priority + 10) : $job->priority,
             'attempts' => $code === 'captcha' ? max(0, $job->attempts - 1) : $job->attempts,
             'lease' => null,
             'leased_until' => null,

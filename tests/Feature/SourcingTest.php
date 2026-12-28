@@ -105,10 +105,10 @@ class SourcingTest extends TestCase
 
     public function test_the_payout_never_exceeds_the_real_profit(): void
     {
-        foreach ([[20, 0], [265, 38], [9000, 120]] as [$cost, $ship]) {
-            $q = app(SourcingPricing::class)->quote($cost, $ship);
+        foreach ([[20, 0, null], [265, 38, null], [9000, 120, null], [100, 0, 0.0], [100, 0, 5.0]] as [$cost, $ship, $markup]) {
+            $q = app(SourcingPricing::class)->quote($cost, $ship, $markup);
             $this->assertEqualsWithDelta($q['price'] - $q['vat'] - $cost - $ship, $q['profit'], 0.011);
-            $this->assertGreaterThan(0, $q['profit']);
+            $this->assertGreaterThanOrEqual(0, $q['profit'], 'กำไรต่ำแค่ไหนก็ต้องไม่ขาดทุนหลัง VAT');
             $this->assertLessThanOrEqual($q['profit'], $q['pv'] * app(\App\Services\Pricing\PricingEngine::class)->commissionPerPv());
         }
     }
@@ -200,6 +200,7 @@ class SourcingTest extends TestCase
         $job = $this->claim('product');
         $this->finish($job, $this->pdp(['23924846227' => ['price' => 350]]));
         $this->assertSame(SourcingPurchase::ATTENTION, $purchase->fresh()->status);
+        $this->assertSame(1, Product::where('external_product_id', '23924846227')->value('stock_quantity'), 'ที่ขายไปแล้ว 2 จาก 3 ต้องไม่กลับมาขายซ้ำ');
 
         $order->fresh()->update(['status' => 'cancelled']);
         $this->assertSame(SourcingPurchase::CANCELLED, $purchase->fresh()->status);

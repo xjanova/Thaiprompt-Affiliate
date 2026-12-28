@@ -30,9 +30,12 @@ class SourcingPricing
         $s = $this->settings ??= SourcingSettings::all();
         $base = $this->base($cost, $shipping);
 
-        $price = max($base * (1 + ($markup ?? $s['markup_percent']) / 100), $base + $s['min_profit']);
+        // กำไรขั้นต่ำคิดหลังหัก VAT แล้ว: ตั้งกำไรไว้ต่ำแค่ไหนก็ต้องไม่ขายขาดทุน
+        $vatFactor = 1 + $this->vatRate() / 100;
+        $floor = $s['vat_claimable'] ? $base + $s['min_profit'] * $vatFactor : ($base + $s['min_profit']) * $vatFactor;
+        $price = max($base * (1 + ($markup ?? $s['markup_percent']) / 100), $s['vat_add'] ? $floor / $vatFactor : $floor);
         if ($s['vat_add']) {
-            $price *= 1 + $this->vatRate() / 100;
+            $price *= $vatFactor;
         }
         // ปัดเศษทศนิยมสะสมก่อนปัดขึ้น (120.00000001 ต้องไม่กลายเป็น 121)
         $price = round(MarketplaceProduct::applyRounding(round($price, 2), $s['rounding']), 2);

@@ -38,7 +38,7 @@
     @endif
 
     @if($captcha)
-        <x-royal.alert tone="warning">Lazada ขอให้ยืนยันตัวตนที่เครื่อง {{ $captcha->name }} เปิด Chrome บนเครื่องนั้น กดไอคอนส่วนขยาย แล้วกด "เปิดหน้ายืนยัน" งานจะเดินต่อเองหลังยืนยัน</x-royal.alert>
+        <x-royal.alert tone="warning">Lazada ขอให้ยืนยันตัวตนที่เครื่อง {{ $captcha->name }} เปิด Chrome บนเครื่องนั้น กดไอคอนส่วนขยาย กด "เปิดหน้ายืนยัน" ทำให้ผ่าน แล้วกด "แก้แล้ว ทำงานต่อ"</x-royal.alert>
     @elseif($workers->isNotEmpty() && ! $online)
         <x-royal.alert tone="warning">ยังไม่มีเครื่องออนไลน์ ระบบจึงยังหาของและตรวจราคาไม่ได้ ตรวจว่า Chrome บนเครื่องยังเปิดอยู่</x-royal.alert>
     @endif
@@ -113,7 +113,7 @@
                 @foreach($campaigns->map(fn ($c) => ['name' => 'แคมเปญ '.$c['name']] + $c)->concat($categories->map(fn ($c) => $c + ['quota' => $settings['daily_per_category']])) as $row)
                     <div>
                         <div class="flex justify-between gap-2 text-sm"><span class="truncate">{{ $row['name'] }}</span><span class="tr-num">{{ $row['done'] }}/{{ $row['quota'] }}</span></div>
-                        <progress class="w-full h-2 [accent-color:var(--tr-success)]" max="{{ max(1, $row['quota']) }}" value="{{ min($row['done'], $row['quota']) }}" aria-label="{{ $row['name'] }}"></progress>
+                        <div class="h-2 mt-1 rounded-full overflow-hidden [background:var(--tr-line)]" role="progressbar" aria-valuemin="0" aria-valuemax="{{ $row['quota'] }}" aria-valuenow="{{ $row['done'] }}" aria-label="{{ $row['name'] }}"><div class="h-full rounded-full [background:var(--tr-success)]" style="width:{{ round(min(1, $row['done'] / max(1, $row['quota'])) * 100) }}%"></div></div>
                     </div>
                 @endforeach
             </div>

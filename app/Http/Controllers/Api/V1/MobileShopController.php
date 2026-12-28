@@ -145,7 +145,8 @@ class MobileShopController extends Controller
 
         $data = ShopPresenter::product($product, $store) + [
             'description_full' => $product->description,
-            'attributes' => $product->getAttribute('attributes'),
+            // ข้อมูลภายในของสินค้าที่มาจากต้นทางอื่นไม่ต้องส่งให้แอป
+            'attributes' => is_array($attributes = $product->getAttribute('attributes')) ? (array_diff_key($attributes, ['source_price' => 1, 'source_sku' => 1]) ?: null) : $attributes,
             'weight' => $product->weight !== null ? (float) $product->weight : null,
             'reviews' => $reviews,
             'store_detail' => $store ? ShopPresenter::store($store) : null,

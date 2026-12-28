@@ -7,6 +7,7 @@ use App\Models\Product;
 use App\Models\ProductImage;
 use App\Models\Sourcing\SourcedProduct;
 use App\Models\Sourcing\SourcingJob;
+use App\Models\Sourcing\SourcingPurchase;
 use App\Services\Seller\ProductVariantService;
 use App\Support\Shop\SafeHtml;
 use App\Support\SourcingSettings;
@@ -110,11 +111,14 @@ class SourcingPublisher
      */
     public function refresh(SourcedProduct $source, array $item): void
     {
-        $product = Product::find($source->product_id);
-        if (! $product) {
-            return; // แอดมินลบออกจากร้านแล้ว
-        }
-        DB::transaction(fn () => $this->apply($source, $product, $item));
+        DB::transaction(function () use ($source, $item) {
+            // ล็อกก่อนอ่านราคา ราคาที่แอดมินกำลังบันทึกพร้อมกันจะได้ไม่ถูกเขียนทับ
+            Product::where('parent_product_id', $source->product_id)->lockForUpdate()->get(['id']);
+            $product = Product::whereKey($source->product_id)->lockForUpdate()->first();
+            if ($product) { // null = แอดมินลบออกจากร้านแล้ว
+                $this->apply($source, $product, $item);
+            }
+        });
     }
 
     /** หยุดขายโดยตั้งสต็อกเป็น 0 — พอตรวจเจอว่ามีของอีก สต็อกกลับมาเอง */
@@ -133,6 +137,14 @@ class SourcingPublisher
     private function apply(SourcedProduct $source, Product $product, array $item): void
     {
         $markup = $source->markup_percent;
+        // ของที่ลูกค้าจ่ายแล้วแต่เรายังไม่ได้สั่งซื้อ ต้องไม่เอากลับมาขายซ้ำ
+        $reserved = SourcingPurchase::where('product_id', $product->id)->whereNull('external_order_no')
+            ->whereIn('status', [SourcingPurchase::WAITING, SourcingPurchase::ATTENTION])
+            ->groupBy('sku_id')->selectRaw('sku_id, SUM(quantity) as n')->pluck('n', 'sku_id');
+        foreach ($item['skus'] as &$row) {
+            $row['stock'] = max(0, $row['stock'] - (int) ($reserved[$row['sku_id']] ?? 0));
+        }
+        unset($row);
         $shipping = max(array_column($item['skus'], 'shipping') ?: [0]);
         $included = $this->pricing->shippingIncluded();
         $product->forceFill([
@@ -179,6 +191,8 @@ class SourcingPublisher
         [$options, $bySignature] = $this->options($item, $old->pluck('external_product_id')->filter()->all());
         $oldBySignature = $old->keyBy('variant_signature');
 
+        // คู่ที่ต้นทางไม่มีขายปิดไว้เสมอ แต่ยังต้องมีราคา: ใช้ราคาสูงสุดของสินค้า เผื่อมีคนเปิดขายเองโดยไม่ตั้งราคา
+        $highest = max(array_map(fn ($s) => $this->pricing->quote($s['price'], $s['shipping'], $markup)['price'], $item['skus']));
         $rows = [];
         $patch = [];
         foreach ($this->variants->combinations($options) as $i => $values) {
@@ -190,7 +204,7 @@ class SourcingPublisher
             $active = $sku !== null && (! $child?->external_product_id || $child->is_active);
             $rows[$signature] = [
                 'values' => $values, 'label' => ProductVariantService::label($values), 'sort' => $i,
-                'price' => $fields['price'] ?? 1, 'stock' => $sku['stock'] ?? 0, 'orig_stock' => null, 'sku' => '', 'active' => $active,
+                'price' => $fields['price'] ?? $highest, 'stock' => $sku['stock'] ?? 0, 'orig_stock' => null, 'sku' => '', 'active' => $active,
             ];
             if ($sku) {
                 $patch[$signature] = $fields + ['external_product_id' => $sku['sku_id']] + ($sku['image'] ? ['main_image_url' => $sku['image']] : []);

@@ -163,8 +163,10 @@ class SourcingPurchases
             return false;
         }
         $official = $order->items->where('seller_id', $seller->id)->pluck('id');
-        $shipped = SourcingPurchase::whereIn('order_item_id', $official)->where('status', SourcingPurchase::SHIPPED)->count();
-        if ($shipped < $official->count()) {
+        // รายการที่แอดมินปิดเอง (คืนเงินแล้ว) ไม่ต้องรอ
+        $settled = SourcingPurchase::whereIn('order_item_id', $official)
+            ->whereIn('status', [SourcingPurchase::SHIPPED, SourcingPurchase::CANCELLED])->count();
+        if ($settled < $official->count()) {
             return false; // ยังมีของชิ้นอื่นในออเดอร์ที่ไม่ได้ส่ง
         }
 
