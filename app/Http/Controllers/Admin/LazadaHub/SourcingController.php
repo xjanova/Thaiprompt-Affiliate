@@ -73,6 +73,7 @@ class SourcingController extends Controller
             'min_rating' => 'required|numeric|min:0|max:5',
             'min_price' => 'required|numeric|min:0|max:1000000',
             'max_price' => 'required|numeric|gt:min_price|max:1000000',
+            'page_gap_seconds' => 'required|integer|min:0|max:3600',
             'recheck_hours' => 'required|integer|min:6|max:168',
             'stale_hours' => 'required|integer|gt:recheck_hours|max:720',
             'max_products' => 'required|integer|min:0|max:100000',
