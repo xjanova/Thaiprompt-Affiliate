@@ -5,6 +5,7 @@
  *   - อ่านค่ากลับจากหน้าจริงแล้วเทียบทุกขั้น ไม่ตรงหรืออ่านไม่ได้ = หยุด ไม่เดา
  *   - จ่ายด้วยวอลเลตเท่านั้น Lazada เลือกเก็บเงินปลายทางไว้ให้ก่อนเสมอ ถ้าเผลอใช้ลูกค้าจะถูกเก็บเงินซ้ำ
  *   - กดปุ่มสั่งซื้อครั้งเดียว และหลังเว็บอนุญาตแล้วเท่านั้น
+ *   - ปุ่มไหน Lazada รับเฉพาะคลิกจากคน ห้ามหาทางหลบ ให้คนทำต่อ
  *   - ไม่กรอกรหัสผ่าน PIN หรือ OTP เจอเมื่อไรให้คนทำต่อ
  */
 import { JobError, sleep } from '../lib/util.js';
@@ -231,12 +232,6 @@ function pageSavePickedAddress() {
   return Boolean(button);
 }
 
-function pageShowAllPayments() {
-  const link = document.querySelector('.payment-card-header-action');
-  link?.click();
-  return Boolean(link);
-}
-
 function pagePickWallet() {
   const card = [...document.querySelectorAll('.payment-card-container .card-container')]
     .find((entry) => /^(วอลเล็ต|วอลเลต)\s*lazada$|^lazada wallet$/i.test(entry.querySelector('.card-title')?.innerText.trim() ?? ''));
@@ -395,15 +390,13 @@ export function createOrderJob({ classifyUrl, isLazadaUrl, checkProductUrl }) {
   const isWallet = (card) => /^(วอลเล็ต|วอลเลต)\s*lazada$|^lazada wallet$/i.test(card.title);
 
   async function chooseWallet(web) {
-    const failure = new JobError('payment', 'ไม่พบวอลเลต Lazada ในวิธีจ่ายเงิน');
     const paidByWallet = (now) => {
       const selected = now.cards.filter((card) => card.selected);
       return selected.length === 1 && isWallet(selected[0]);
     };
-    if (!(await web.run(pageCheckout))?.cards.some(isWallet)) {
-      await web.run(pageShowAllPayments);
-      await web.until(pageCheckout, [], (now) => now.cards.some(isWallet), failure, 10_000);
-    }
+    // หน้านี้โชว์วิธีจ่ายแค่บางแบบ ปุ่ม "ดูทั้งหมด" Lazada ตั้งใจรับเฉพาะคลิกจากคน เราไม่หลบ ให้คนเลือกเอง
+    await web.until(pageCheckout, [], (now) => now.cards.some(isWallet),
+      new JobError('payment', 'Lazada ไม่แสดงวอลเลตให้เลือกในรายการนี้ กรุณาสั่งเอง ที่อยู่ลูกค้าเพิ่มไว้ในบัญชี Lazada ให้แล้ว'), 6_000);
     if (!paidByWallet(await web.run(pageCheckout) ?? { cards: [] })) await web.run(pagePickWallet);
     await web.until(pageCheckout, [], paidByWallet, new JobError('payment', 'เลือกจ่ายด้วยวอลเลต Lazada ไม่ได้'), 10_000);
   }
