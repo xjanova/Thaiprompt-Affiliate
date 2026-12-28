@@ -35,6 +35,7 @@ class SourcingPurchase extends Model
         'order_id', 'order_item_id', 'product_id', 'platform', 'item_id', 'sku_id', 'variant_label', 'url', 'quantity',
         'expected_cost', 'current_cost', 'actual_cost', 'status', 'external_order_no', 'tracking_number', 'carrier', 'note',
         'handled_by', 'cost_checked_at', 'ordered_at', 'shipped_at',
+        'prepared_at', 'prepared_total', 'wallet_balance', 'approved_by', 'approved_at', 'placing_at', 'buy_tries', 'buy_note',
     ];
 
     protected $casts = [
@@ -45,12 +46,18 @@ class SourcingPurchase extends Model
         'cost_checked_at' => 'datetime',
         'ordered_at' => 'datetime',
         'shipped_at' => 'datetime',
+        'prepared_total' => 'float',
+        'wallet_balance' => 'float',
+        'buy_tries' => 'integer',
+        'prepared_at' => 'datetime',
+        'approved_at' => 'datetime',
+        'placing_at' => 'datetime',
     ];
 
-    /** รายการที่ยังไม่ได้สั่งที่ต้นทาง */
+    /** รายการที่ยังไม่ได้สั่งที่ต้นทาง (เครื่องกดสั่งไปแล้วแต่ยังไม่รู้ผล = ไม่นับ กันสั่งซ้ำ) */
     public function scopeOpen(Builder $query): Builder
     {
-        return $query->whereNull('external_order_no')->whereIn('status', [self::WAITING, self::ATTENTION]);
+        return $query->whereNull('external_order_no')->whereNull('placing_at')->whereIn('status', [self::WAITING, self::ATTENTION]);
     }
 
     /** ลิงก์ที่เปิดมาเป็นตัวเลือกที่ลูกค้าซื้อเลย กันสั่งผิดสีผิดขนาด */
@@ -77,6 +84,34 @@ class SourcingPurchase extends Model
             'address' => trim((string) ($a['full_address'] ?? '')) ?: (implode(' ', $parts) ?: trim((string) ($a['address'] ?? ''))),
             'notes' => trim((string) ($a['notes'] ?? '')),
         ];
+    }
+
+    /**
+     * ที่อยู่แยกช่องสำหรับกรอกฟอร์มของต้นทาง (ช่องไหนไม่มีเป็นข้อความว่าง ส่วนขยายจะไม่เดาให้)
+     *
+     * @return array{name: string, phone: string, line: string, sub_district: string, district: string, province: string, postal_code: string}
+     */
+    public function shipTo(): array
+    {
+        $a = is_array($this->order?->shipping_address_snapshot) ? $this->order->shipping_address_snapshot : [];
+        $get = fn (string ...$keys) => trim((string) collect($keys)->map(fn ($k) => $a[$k] ?? null)->first(fn ($v) => filled($v)));
+        $phone = (string) preg_replace('/\D/', '', $get('phone_number', 'phone'));
+
+        return [
+            'name' => $get('recipient_name', 'name'),
+            'phone' => (string) preg_replace('/^66(?=\d{9}$)/', '0', $phone),
+            'line' => trim($get('address_line_1').' '.$get('address_line_2')),
+            'sub_district' => $get('sub_district', 'subdistrict'),
+            'district' => $get('district'),
+            'province' => $get('province'),
+            'postal_code' => $get('postal_code'),
+        ];
+    }
+
+    /** ลูกค้าจ่ายแล้วและยังไม่ยกเลิก */
+    public function isPayable(): bool
+    {
+        return $this->order?->payment_status === 'paid' && ! in_array($this->order->status, ['cancelled', 'refunded'], true);
     }
 
     public function order(): BelongsTo

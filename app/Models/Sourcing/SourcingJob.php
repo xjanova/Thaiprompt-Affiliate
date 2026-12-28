@@ -14,6 +14,9 @@ class SourcingJob extends Model
 
     public const PRODUCT = 'product';
 
+    /** สั่งซื้อที่ต้นทาง (payload: purchase_id, place) */
+    public const ORDER = 'order';
+
     public const ORIGIN_AUTO = 'auto';
 
     public const ORIGIN_EVE = 'eve';
@@ -21,6 +24,8 @@ class SourcingJob extends Model
     public const ORIGIN_MANUAL = 'manual';
 
     public const ORIGIN_REFRESH = 'refresh';
+
+    public const ORIGIN_BUY = 'buy';
 
     public const OPEN = ['queued', 'leased', 'processing'];
 

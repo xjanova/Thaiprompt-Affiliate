@@ -8,7 +8,7 @@
     $captcha = $workers->first(fn ($w) => $w->captcha && $w->isOnline());
     $target = $categories->count() * $settings['daily_per_category'];
     $originText = ['auto' => 'อัตโนมัติ', 'eve' => 'Eve หาให้ลูกค้า', 'manual' => 'เพิ่มเอง'];
-    $jobText = ['search' => 'ค้นหา', 'product' => 'เปิดหน้าสินค้า'];
+    $jobText = ['search' => 'ค้นหา', 'product' => 'เปิดหน้าสินค้า', 'order' => 'สั่งซื้อ'];
 @endphp
 
 @section('content')

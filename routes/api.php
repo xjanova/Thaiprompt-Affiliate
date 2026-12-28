@@ -1448,6 +1448,8 @@ Route::prefix('sourcing/v1')->name('api.sourcing.')->middleware('throttle:120,1,
         Route::post('/hello', 'hello')->name('hello');
         Route::post('/claim', 'claim')->name('claim');
         Route::post('/jobs/{id}/result', 'result')->whereUuid('id')->name('result');
+        // ขออนุญาตก่อนกดจ่ายเงินที่ต้นทาง
+        Route::post('/jobs/{id}/confirm', 'confirm')->whereUuid('id')->name('confirm');
     });
 
 // SMS Payment Checker Routes

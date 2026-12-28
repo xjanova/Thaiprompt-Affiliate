@@ -9,6 +9,7 @@ use App\Models\Sourcing\SourcingJob;
 use App\Models\Sourcing\SourcingKeyword;
 use App\Models\Sourcing\SourcingPurchase;
 use App\Models\Sourcing\SourcingWorker;
+use App\Services\Sourcing\SourcingBuyer;
 use App\Services\Sourcing\SourcingPlanner;
 use App\Services\Sourcing\SourcingPlatforms;
 use App\Services\Sourcing\SourcingPricing;
@@ -210,7 +211,7 @@ class SourcingController extends Controller
         return back()->with('success', 'ลบแล้ว สินค้าที่นำเข้ามายังขายต่อตามปกติ');
     }
 
-    public function purchases(Request $request, SourcingPricing $pricing): View
+    public function purchases(Request $request, SourcingPricing $pricing, SourcingBuyer $buyer): View
     {
         $tab = array_key_exists((string) $request->query('status'), SourcingPurchase::LABELS) ? (string) $request->query('status') : 'todo';
         $counts = SourcingPurchase::groupBy('status')->selectRaw('status, COUNT(*) as n')->pluck('n', 'status');
@@ -219,6 +220,11 @@ class SourcingController extends Controller
             'pageTitle' => 'รอสั่งซื้อที่ Lazada',
             'tab' => $tab,
             'pricing' => $pricing,
+            'buyer' => $buyer,
+            'buying' => SourcingSettings::all(),
+            'spent' => SourcingBuyer::spentToday(),
+            'proven' => SourcingBuyer::proven(),
+            'machine' => SourcingBuyer::machineReady(),
             'counts' => $counts,
             'purchases' => SourcingPurchase::with(['order.items', 'item'])
                 ->when($tab === 'todo', fn ($q) => $q->whereIn('status', [SourcingPurchase::WAITING, SourcingPurchase::ATTENTION]), fn ($q) => $q->where('status', $tab))
@@ -226,9 +232,26 @@ class SourcingController extends Controller
         ]);
     }
 
-    public function updatePurchase(Request $request, SourcingPurchase $purchase, SourcingPurchases $purchases): RedirectResponse
+    /** โหมดและเพดานเงินของการสั่งซื้อโดยเครื่อง · ส่งแค่ buy_mode=off = หยุดฉุกเฉิน */
+    public function updateBuying(Request $request): RedirectResponse
     {
-        $action = $request->validate(['action' => ['required', Rule::in(['ordered', 'shipped', 'closed', 'recheck'])]])['action'];
+        $data = $request->validate([
+            'buy_mode' => ['required', Rule::in([SourcingBuyer::OFF, SourcingBuyer::CONFIRM, SourcingBuyer::AUTO])],
+            'buy_max_order' => 'sometimes|required|numeric|min:0|max:50000',
+            'buy_max_day' => 'sometimes|required|numeric|min:0|max:500000',
+        ]);
+        if ($data['buy_mode'] === SourcingBuyer::AUTO && ! SourcingBuyer::proven()) {
+            throw ValidationException::withMessages(['buy_mode' => 'ต้องมีรายการที่อนุมัติแล้วเครื่องสั่งสำเร็จอย่างน้อย 1 รายการก่อน จึงเปิดโหมดจ่ายเองได้']);
+        }
+        SourcingSettings::save($data);
+
+        return back()->with('success', $data['buy_mode'] === SourcingBuyer::OFF
+            ? 'หยุดแล้ว เครื่องจะไม่กดสั่งซื้ออีกจนกว่าจะเปิดใหม่' : 'บันทึกการสั่งซื้อโดยเครื่องแล้ว');
+    }
+
+    public function updatePurchase(Request $request, SourcingPurchase $purchase, SourcingPurchases $purchases, SourcingBuyer $buyer): RedirectResponse
+    {
+        $action = $request->validate(['action' => ['required', Rule::in(['ordered', 'shipped', 'closed', 'recheck', 'approve', 'retry'])]])['action'];
         $adminId = (int) $request->user()->id;
 
         if ($action === 'ordered') {
@@ -239,6 +262,16 @@ class SourcingController extends Controller
             $purchases->markOrdered($purchase, $data['external_order_no'], isset($data['actual_cost']) ? (float) $data['actual_cost'] : null, $adminId);
 
             return back()->with('success', 'บันทึกเลขคำสั่งซื้อแล้ว');
+        }
+        if ($action === 'approve') {
+            $buyer->approve($purchase, $adminId);
+
+            return back()->with('success', 'อนุมัติแล้ว เครื่องจะสั่งซื้อและจ่ายภายใน 15 นาที ผลจะขึ้นที่หน้านี้และแจ้งเตือน');
+        }
+        if ($action === 'retry') {
+            $buyer->retry($purchase);
+
+            return back()->with('success', 'ให้เครื่องเตรียมคำสั่งซื้อใหม่แล้ว');
         }
         if ($action === 'recheck') {
             $queued = $purchases->recheck($purchase);

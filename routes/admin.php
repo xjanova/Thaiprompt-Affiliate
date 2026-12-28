@@ -2484,6 +2484,7 @@ Route::prefix('lazada-hub')->name('lazada-hub.')->group(function () {
         Route::put('/keywords/{keyword}/toggle', 'toggleKeyword')->name('keywords.toggle');
         Route::delete('/keywords/{keyword}', 'destroyKeyword')->name('keywords.destroy');
         Route::get('/purchases', 'purchases')->name('purchases');
+        Route::put('/buying', 'updateBuying')->name('buying');
         Route::put('/purchases/{purchase}', 'updatePurchase')->name('purchases.update');
     });
 

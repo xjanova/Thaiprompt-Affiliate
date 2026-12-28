@@ -15,6 +15,7 @@ use App\Models\Sourcing\SourcingWorker;
 use App\Models\User;
 use App\Services\Sourcing\EveSourcing;
 use App\Services\Sourcing\LazadaSource;
+use App\Services\Sourcing\SourcingBuyer;
 use App\Services\Sourcing\SourcingPlanner;
 use App\Services\Sourcing\SourcingPricing;
 use App\Services\Sourcing\SourcingPublisher;
@@ -350,6 +351,105 @@ class SourcingTest extends TestCase
         $this->assertSame(SourcingPurchase::WAITING, $purchase->fresh()->status);
     }
 
+    public function test_the_machine_prepares_an_order_and_pays_only_after_the_admin_approves(): void
+    {
+        [$order, $purchase, $admin, $url] = $this->paidOrderReadyToBuy();
+        $buyer = app(SourcingBuyer::class);
+
+        $this->api('claim', ['wait' => 0, 'version' => '1.1.0'])->assertJsonPath('job', null);
+        $this->assertNull($buyer->plan(), 'ส่วนขยายรุ่นเก่าสั่งซื้อไม่เป็น');
+        $this->api('claim', ['wait' => 0, 'version' => '1.2.0']);
+
+        $this->assertFalse($buyer->plan()->payload['place']);
+        $this->assertNull($buyer->plan(), 'ทำทีละรายการ');
+        $this->api('claim', ['wait' => 0, 'state' => ['captcha' => true, 'captcha_trial' => true]])->assertJsonPath('job', null);
+        $job = $this->claim('order');
+        $this->assertStringNotContainsString('0812345678', json_encode(SourcingJob::where('type', 'order')->sole()->payload), 'ที่อยู่ลูกค้าต้องไม่ค้างในตารางงาน');
+        $this->assertSame(['0812345678', 'สีลม', '10500'], [$job['payload']['recipient']['phone'], $job['payload']['recipient']['sub_district'], $job['payload']['recipient']['postal_code']]);
+        $this->assertStringContainsString('-s23924846227.html', $job['payload']['url']);
+        $this->assertSame(300, $job['lease_seconds']);
+        $this->allow($job)->assertJsonPath('go', false);
+        $this->finish($job, ['placed' => false, 'total' => 303, 'balance' => 0]);
+
+        $this->actingAs($admin)->put($url, ['action' => 'approve'])->assertSessionHasErrors('purchase');
+        $purchase->refresh()->update(['wallet_balance' => 1000]);
+        $this->actingAs($admin)->get(route('admin.lazada-hub.sourcing.purchases'))->assertOk()->assertSee('อนุมัติจ่าย 303.00 บาท');
+        $this->travel(6)->minutes();
+        $this->api('claim', ['wait' => 0]);
+        $this->actingAs($admin)->put($url, ['action' => 'approve'])->assertSessionHasNoErrors();
+
+        $job = $this->claim('order');
+        $this->assertTrue($job['payload']['place']);
+        $this->assertEqualsWithDelta(303, $job['payload']['max_total'], 0.001);
+        $this->allow($job, ['payment' => 'cod'])->assertJsonPath('go', false);
+        $this->allow($job, ['total' => 304])->assertJsonPath('go', false);
+        $this->allow($job, ['balance' => 302])->assertJsonPath('go', false);
+        $this->allow($job, ['quantity' => 2])->assertJsonPath('go', false);
+        $this->allow($job)->assertJsonPath('go', true);
+        $this->allow($job)->assertJsonPath('go', false);
+        $this->finish($job, ['placed' => true, 'paid' => true, 'total' => 303, 'balance' => 1000, 'order_no' => '1234567890123']);
+
+        $purchase->refresh();
+        $this->assertSame([SourcingPurchase::ORDERED, '1234567890123', 303.0], [$purchase->status, $purchase->external_order_no, $purchase->actual_cost]);
+        $this->assertEqualsWithDelta(303, SourcingBuyer::spentToday(), 0.001);
+        $this->assertNull($buyer->plan());
+    }
+
+    public function test_a_machine_lost_after_pressing_buy_never_buys_again(): void
+    {
+        [$order, $purchase, $admin, $url] = $this->paidOrderReadyToBuy();
+        $purchase->update(['prepared_at' => now(), 'prepared_total' => 303, 'wallet_balance' => 1000, 'approved_at' => now(), 'approved_by' => $admin->id]);
+        $this->api('claim', ['wait' => 0, 'version' => '1.2.0']);
+        app(SourcingBuyer::class)->plan();
+        $job = $this->claim('order');
+        $this->allow($job)->assertJsonPath('go', true);
+
+        $this->travel(6)->minutes();
+        $this->api('claim', ['wait' => 0]);
+        $this->assertSame('failed', SourcingJob::where('type', 'order')->sole()->status);
+        app(SourcingPurchases::class)->priceChecked(SourcedProduct::sole(), (new LazadaSource)->product($this->pdp()));
+        $purchase->refresh();
+        $this->assertSame(SourcingPurchase::ATTENTION, $purchase->status, 'ตรวจราคาผ่านต้องไม่ปลดล็อกรายการที่อาจจ่ายไปแล้ว');
+        $this->assertStringContainsString('ห้ามสั่งซ้ำ', $purchase->note);
+        $this->actingAs($admin)->put($url, ['action' => 'retry']);
+        $this->assertNull(app(SourcingBuyer::class)->plan());
+
+        $order->fresh()->update(['status' => 'cancelled']);
+        $this->assertSame(SourcingPurchase::ATTENTION, $purchase->fresh()->status, 'ลูกค้ายกเลิกแล้วแต่เงินอาจออกไปแล้ว ต้องให้คนดู');
+        $this->actingAs($admin)->put($url, ['action' => 'ordered', 'external_order_no' => '99887766'])->assertSessionHasNoErrors();
+    }
+
+    public function test_spending_caps_the_stop_button_and_failures_keep_the_money_safe(): void
+    {
+        [$order, $purchase, $admin, $url] = $this->paidOrderReadyToBuy();
+        $buying = route('admin.lazada-hub.sourcing.buying');
+        $this->actingAs($admin)->put($buying, ['buy_mode' => 'auto'])->assertSessionHasErrors('buy_mode');
+        $this->api('claim', ['wait' => 0, 'version' => '1.2.0']);
+        $buyer = app(SourcingBuyer::class);
+        $buyer->plan();
+        $this->finish($this->claim('order'), null, 'address');
+        $this->assertNotNull($purchase->fresh()->buy_note);
+        $this->travel(6)->minutes();
+        $this->api('claim', ['wait' => 0]);
+        $this->assertNull($buyer->plan(), 'ปัญหาที่ต้องให้คนแก้ ห้ามวนเปิดหน้าสั่งซื้อ');
+
+        $purchase->refresh()->update(['buy_note' => null]);
+        SourcingSettings::save(['buy_mode' => 'auto', 'buy_max_day' => 300]);
+        $buyer->plan();
+        $job = $this->claim('order');
+        $this->allow($job)->assertJsonPath('go', false);
+        SourcingSettings::save(['buy_max_day' => 5000, 'buy_max_order' => 300]);
+        $this->allow($job)->assertJsonPath('go', false);
+        SourcingSettings::save(['buy_max_order' => 1000]);
+        $this->actingAs($admin)->put($buying, ['buy_mode' => 'off'])->assertSessionHasNoErrors();
+        $this->allow($job)->assertJsonPath('go', false);
+        SourcingSettings::save(['buy_mode' => 'auto']);
+        $order->fresh()->update(['status' => 'cancelled']);
+        $this->allow($job)->assertJsonPath('go', false);
+        $this->assertNull($purchase->fresh()->placing_at);
+        $this->assertSame(SourcingPurchase::CANCELLED, $purchase->fresh()->status);
+    }
+
     public function test_eve_searches_only_while_a_machine_is_ready_and_returns_what_was_added(): void
     {
         $eve = app(EveSourcing::class);
@@ -406,6 +506,27 @@ class SourcingTest extends TestCase
     }
 
     // ---------------------------------------------------------------- ตัวช่วย
+
+    /** @return array{0: Order, 1: SourcingPurchase, 2: User, 3: string} */
+    private function paidOrderReadyToBuy(): array
+    {
+        $order = $this->order($this->publish(), '23924846227', 1);
+        $order->update(['shipping_address_snapshot' => [
+            'recipient_name' => 'ผู้รับทดสอบ', 'phone_number' => '+66 81-234-5678', 'address_line_1' => '99/1 ถนนสีลม', 'address_line_2' => null,
+            'sub_district' => 'สีลม', 'district' => 'บางรัก', 'province' => 'กรุงเทพมหานคร', 'postal_code' => '10500', 'full_address' => '99/1 ถนนสีลม สีลม บางรัก กรุงเทพมหานคร 10500',
+        ], 'payment_status' => 'paid', 'status' => 'paid']);
+        $this->finish($this->claim('product'), $this->pdp());
+        $purchase = SourcingPurchase::sole();
+        $this->assertSame(SourcingPurchase::WAITING, $purchase->status);
+
+        return [$order, $purchase, $this->admin(), route('admin.lazada-hub.sourcing.purchases.update', $purchase)];
+    }
+
+    /** @param array<string, mixed> $over */
+    private function allow(array $job, array $over = [])
+    {
+        return $this->api("jobs/{$job['id']}/confirm", $over + ['lease' => $job['lease'], 'total' => 303, 'balance' => 1000, 'payment' => 'wallet', 'quantity' => 1])->assertOk();
+    }
 
     private function admin(): User
     {

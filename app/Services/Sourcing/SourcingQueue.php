@@ -21,6 +21,9 @@ class SourcingQueue
 {
     public const LEASE_SECONDS = 120;
 
+    /** สั่งซื้อผ่านหลายหน้า: สมุดที่อยู่ สินค้า สรุปยอด */
+    public const ORDER_LEASE_SECONDS = 300;
+
     private const MAX_ATTEMPTS = 3;
 
     /** ลองเองไม่ผ่านถึงครั้งนี้ (ราว 6 ชั่วโมง) จึงขอให้คนช่วย */
@@ -43,21 +46,33 @@ class SourcingQueue
         ]);
     }
 
-    public function claim(SourcingWorker $worker): ?SourcingJob
+    public static function leaseSeconds(SourcingJob $job): int
+    {
+        return $job->type === SourcingJob::ORDER ? self::ORDER_LEASE_SECONDS : self::LEASE_SECONDS;
+    }
+
+    /**
+     * @param  bool  $trial  ลองหลังพักเพราะถูกขอยืนยันตัวตน: ห้ามใช้หน้าสั่งซื้อเป็นตัวลอง
+     */
+    public function claim(SourcingWorker $worker, bool $trial = false): ?SourcingJob
     {
         // งานเบื้องหลังเดินช้า ๆ ไม่เปิดหน้าต้นทางถี่ — งานที่ลูกค้าหรือแอดมินรออยู่ไม่ต้องรอจังหวะนี้
         $key = 'sourcing:background:'.$worker->id;
         $resting = Cache::has($key);
 
-        $job = DB::transaction(function () use ($worker, $resting) {
+        $job = DB::transaction(function () use ($worker, $resting, $trial) {
             $job = SourcingJob::where('status', 'queued')
                 ->when($resting, fn ($q) => $q->where('priority', '<', SourcingJob::PRIORITY_SOON))
+                ->when($trial || ! $worker->canBuy(), fn ($q) => $q->where('type', '!=', SourcingJob::ORDER))
                 ->orderBy('priority')->orderBy('id')->lockForUpdate()->first();
-            $job?->forceFill([
+            if (! $job) {
+                return null;
+            }
+            $job->forceFill([
                 'status' => 'leased',
                 'worker_id' => $worker->id,
                 'lease' => Str::random(40),
-                'leased_until' => now()->addSeconds(self::LEASE_SECONDS),
+                'leased_until' => now()->addSeconds(self::leaseSeconds($job)),
                 'attempts' => $job->attempts + 1,
             ])->save();
 
@@ -173,12 +188,14 @@ class SourcingQueue
         ];
     }
 
-    private function fail(SourcingJob $job, string $code, ?string $message, bool $retry = true): void
+    public function fail(SourcingJob $job, string $code, ?string $message, bool $retry = true): void
     {
         $final = ! $retry || in_array($code, ['app_only', 'not_found', 'unsupported'], true)
             || ($code !== 'captcha' && $job->attempts >= self::MAX_ATTEMPTS)
             // หน้าที่ขอยืนยันตัวตนทุกครั้งต้องไม่วนไม่รู้จบ
             || ($code === 'captcha' && $job->created_at->lt(now()->subDay()))
+            // งานสั่งซื้อห้ามวนเอง SourcingBuyer ตัดสินว่าลองใหม่ได้ไหม
+            || $job->type === SourcingJob::ORDER
             // งานที่ลูกค้ารออยู่ ค้างนานแล้วไม่ต้องทำต่อ
             || ($job->origin === SourcingJob::ORIGIN_EVE && $job->created_at->lt(now()->subMinutes(5)));
 
@@ -195,6 +212,9 @@ class SourcingQueue
 
         if ($final && $job->type === SourcingJob::PRODUCT) {
             app(SourcingResults::class)->productFailed($job, $code);
+        }
+        if ($job->type === SourcingJob::ORDER) {
+            app(SourcingBuyer::class)->failed($job, $code, $message);
         }
     }
 }

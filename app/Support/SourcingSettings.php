@@ -30,11 +30,14 @@ class SourcingSettings
         'stale_hours' => ['int', 24, 720],
         'max_products' => ['int', 0, 100000],
         'cost_tolerance_percent' => ['float', 0, 50],
+        'buy_max_order' => ['float', 0, 50000],
+        'buy_max_day' => ['float', 0, 500000],
     ];
 
     private const CHOICES = [
         'shipping_mode' => ['included', 'separate'],
         'image_mode' => ['link', 'main', 'all'],
+        'buy_mode' => ['off', 'confirm', 'auto'],
     ];
 
     private const FLAGS = ['enabled', 'eve_search', 'vat_add', 'vat_claimable'];

@@ -3,7 +3,10 @@
 namespace App\Http\Controllers\Api\Sourcing;
 
 use App\Http\Controllers\Controller;
+use App\Models\Sourcing\SourcingJob;
 use App\Models\Sourcing\SourcingWorker;
+use App\Services\Sourcing\SourcingBuyer;
+use App\Services\Sourcing\SourcingException;
 use App\Services\Sourcing\SourcingQueue;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -57,7 +60,7 @@ class SourcingWorkerController extends Controller
         if (! $captcha || ($state['captcha_trial'] ?? false)) {
             $this->queue->releaseExpired();
             $until = microtime(true) + min(self::MAX_WAIT, (int) ($data['wait'] ?? 0));
-            while (! ($job = $this->queue->claim($worker)) && microtime(true) < $until) {
+            while (! ($job = $this->next($worker, $captcha)) && microtime(true) < $until) {
                 usleep(1_000_000);
             }
         }
@@ -65,7 +68,7 @@ class SourcingWorkerController extends Controller
         return response()->json([
             'job' => $job ? [
                 'id' => $job->public_id, 'type' => $job->type, 'platform' => $job->platform, 'payload' => $job->payload,
-                'lease' => $job->lease, 'lease_seconds' => SourcingQueue::LEASE_SECONDS,
+                'lease' => $job->lease, 'lease_seconds' => SourcingQueue::leaseSeconds($job),
             ] : null,
             'config' => SourcingQueue::config(),
         ]);
@@ -89,6 +92,45 @@ class SourcingWorkerController extends Controller
         $this->queue->finish($worker, $id, $data['lease'], (bool) $data['ok'], $data['data'] ?? null, $data['error_code'] ?? null, $data['error_message'] ?? null);
 
         return response()->json(['ok' => true]);
+    }
+
+    /** ก่อนกดสั่งซื้อจริง: เว็บตรวจเพดานเงินและการอนุมัติเป็นด่านสุดท้าย */
+    public function confirm(Request $request, string $id, SourcingBuyer $buyer): JsonResponse
+    {
+        $data = $request->validate([
+            'lease' => 'required|string|max:60',
+            'total' => 'required|numeric|min:0|max:10000000',
+            'balance' => 'required|numeric|min:0|max:100000000',
+            'payment' => 'required|string|max:30',
+            'quantity' => 'required|integer|min:1|max:100000',
+        ]);
+        $worker = $this->worker($request);
+        if (! $worker) {
+            return $this->denied();
+        }
+        $reason = $buyer->allow($worker, $id, $data['lease'], [
+            'total' => (float) $data['total'], 'balance' => (float) $data['balance'], 'payment' => $data['payment'], 'quantity' => (int) $data['quantity'],
+        ]);
+
+        return response()->json(['go' => $reason === null, 'reason' => $reason]);
+    }
+
+    /** งานถัดไป · งานสั่งซื้อเติมที่อยู่ลูกค้าให้ตรงนี้ ไม่บันทึกลงตารางงาน */
+    private function next(SourcingWorker $worker, bool $trial): ?SourcingJob
+    {
+        $job = $this->queue->claim($worker, $trial);
+        if ($job?->type !== SourcingJob::ORDER) {
+            return $job;
+        }
+        try {
+            $job->payload = app(SourcingBuyer::class)->payload($job);
+
+            return $job;
+        } catch (SourcingException $e) {
+            $job->update(['status' => 'failed', 'error_code' => 'stale', 'error_message' => $e->getMessage(), 'finished_at' => now()]);
+
+            return null;
+        }
     }
 
     private function worker(Request $request): ?SourcingWorker
