@@ -54,13 +54,23 @@ function hasWhole(text, part) {
   return false;
 }
 
-/** ที่อยู่ที่แสดงบนหน้าเป็นของผู้รับคนนี้หรือไม่ ต้องตรงทั้งชื่อ เบอร์ บ้านเลขที่ และรหัสไปรษณีย์ */
+/** ส่วนของที่อยู่บนหน้าที่ไม่ตรงกับผู้รับ (ชื่อส่วนเท่านั้น ไม่มีข้อมูลลูกค้า) */
+export function addressDiff(shown, to) {
+  const text = squash(shown?.text);
+  const checks = {
+    ชื่อ: squash(shown?.name) === squash(to.name),
+    เบอร์โทร: String(shown?.phone ?? '').replace(/\D/g, '').replace(/^66(?=\d{9}$)/, '0') === to.phone,
+    บ้านเลขที่: hasWhole(text, squash(to.line)),
+    รหัสไปรษณีย์: hasWhole(text, to.postal_code),
+    ตำบล: text.includes(plainRegion(to.sub_district)),
+    อำเภอ: text.includes(plainRegion(to.district)),
+    จังหวัด: text.includes(plainRegion(to.province)),
+  };
+  return Object.keys(checks).filter((name) => !checks[name]);
+}
+
 export function sameAddress(shown, to) {
-  return squash(shown.name) === squash(to.name)
-    && String(shown.phone ?? '').replace(/\D/g, '').replace(/^66(?=\d{9}$)/, '0') === to.phone
-    && hasWhole(squash(shown.text), squash(to.line))
-    && squash(shown.text).includes(to.postal_code)
-    && squash(shown.text).includes(plainRegion(to.province));
+  return addressDiff(shown, to).length === 0;
 }
 
 /** ข้อมูลที่ขาดของผู้รับ */
@@ -178,11 +188,9 @@ function pageCheckout() {
   const text = (selector, root = document) => root.querySelector(selector)?.innerText.trim() ?? '';
   const total = text('.checkout-order-total-fee');
   if (!total || !document.querySelector('.payment-card-container .card-container')) return null;
-  const address = document.querySelector('.v2-address-title')?.closest('[class*="address-wrapper"], [class*="v2-address-info"], [class*="v2-address-c"]')
-    ?? document.querySelector('.v2-address-title')?.parentElement?.parentElement;
   return {
     total,
-    address: { name: text('.v2-address-title'), phone: text('.v2-mobile'), text: address?.innerText ?? '' },
+    address: { name: text('.v2-address-title'), phone: text('.v2-mobile'), text: text('.v2-checkout-address-inner') },
     items: [...document.querySelectorAll('[id^="automation-link-from-title-to-prod-item"]')].map((entry) => entry.innerText.trim()),
     quantities: [...document.querySelectorAll('.item-quantity-value')].map((entry) => entry.innerText.trim()),
     cards: [...document.querySelectorAll('.payment-card-container .card-container')].map((card) => ({
@@ -376,8 +384,12 @@ export function createOrderJob({ classifyUrl, isLazadaUrl, checkProductUrl }) {
     if (!list[index].checked) await web.run(pagePickAddress, index);
     await web.until(pageAddressList, [], (items) => items[index]?.checked && items.filter((item) => item.checked).length === 1, failure, 6_000);
     if (!(await web.run(pageSavePickedAddress))) throw failure;
-    await web.until(pageCheckout, [], (now) => sameAddress(now.address, to),
-      new JobError('address', 'หน้าสรุปยอดยังไม่ใช่ที่อยู่ของลูกค้า'), 15_000);
+    const wrong = new JobError('address', 'หน้าสรุปยอดยังไม่ใช่ที่อยู่ของลูกค้า');
+    await web.until(pageCheckout, [], (now) => {
+      const diff = addressDiff(now.address, to);
+      wrong.message = `ที่อยู่ในหน้าสรุปยอดไม่ตรงกับลูกค้า (${diff.join(' ')})`;
+      return diff.length === 0;
+    }, wrong, 15_000);
   }
 
   const isWallet = (card) => /^(วอลเล็ต|วอลเลต)\s*lazada$|^lazada wallet$/i.test(card.title);
