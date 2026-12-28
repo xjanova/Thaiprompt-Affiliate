@@ -12,6 +12,7 @@ use App\Models\PartyReport;
 use App\Models\RankPromotion;
 use App\Models\Rider;
 use App\Models\RiderJob;
+use App\Models\RiderVehicleRequest;
 use App\Models\ShopOrderCase;
 use App\Models\Ticket;
 use App\Models\User;
@@ -141,6 +142,7 @@ class AdminNotificationSettler
                 'handover' => $this->gone($items, fn ($n) => $this->ref($n, 'job_id'), DeliveryHandover::query()->where('status', DeliveryHandover::STATUS_DISPUTED), 'rider_job_id'),
                 'rider_application' => $this->gone($items, fn ($n) => $this->ref($n, 'rider_id'), Rider::query()->where('status', 'pending')),
                 'rider_recheck' => $this->gone($items, fn ($n) => $this->ref($n, 'rider_id'), Rider::query()->whereNotNull('documents_changed_at')),
+                'rider_vehicle' => $this->gone($items, fn ($n) => $this->ref($n, 'request_id'), RiderVehicleRequest::pending()),
                 'rider_cod' => $this->gone($items, fn ($n) => $this->ref($n, 'job_id'), RiderJob::query()->whereNull('cod_settled_at')),
                 'ticket' => $this->answeredTickets($items),
                 'shop_case_batch' => $this->finishedCaseBatches($items),
@@ -177,6 +179,7 @@ class AdminNotificationSettler
             return match (true) {
                 in_array($data['event'] ?? null, ['rider_application', 'rider_documents_complete'], true) => 'rider_application',
                 in_array($data['event'] ?? null, ['rider_document_changed', 'rider_vehicle_changed'], true) => 'rider_recheck',
+                ($data['event'] ?? null) === 'rider_vehicle_request' => 'rider_vehicle',
                 isset($data['shortfall']) => 'rider_cod',
                 // แจ้งผลที่ระบบ/แอดมินทำไปแล้ว ไม่มีงานให้ทำต่อ
                 isset($data['resolution']), ($data['event'] ?? null) === 'no_rider_auto_cancelled' => '',

@@ -10,6 +10,7 @@ use App\Models\MlmCommission;
 use App\Models\OrderRefundRequest;
 use App\Models\Rider;
 use App\Models\RiderJob;
+use App\Models\RiderVehicleRequest;
 use App\Models\ShopOrderCase;
 use App\Models\User;
 use App\Models\VendorStore;
@@ -119,6 +120,10 @@ class WorkAlertCatalog
             'label' => 'เอกสารไรเดอร์ที่ส่งใหม่', 'hint' => 'ไรเดอร์เปลี่ยนเอกสาร รอตรวจซ้ำ',
             'level' => self::LEVEL_NOTICE, 'route' => '/approvals/riders?status=documents_changed', 'legacy_route' => '/approvals/riders', 'emoji' => '📄',
         ],
+        'rider_vehicle_requests' => [
+            'label' => 'ไรเดอร์ขอเปลี่ยนรถ', 'hint' => 'เทียบคันเดิมกับคันใหม่แล้วอนุมัติที่เว็บแอดมิน หน้าไรเดอร์',
+            'level' => self::LEVEL_NOTICE, 'route' => '/approvals/riders', 'legacy_route' => '/approvals/riders', 'emoji' => '🛵',
+        ],
         'ekyc' => [
             'label' => 'ยืนยันตัวตนรอตรวจ', 'hint' => 'ระบบอ่านบัตรแล้วไม่มั่นใจ รอคนดู',
             'level' => self::LEVEL_NOTICE, 'route' => '/approvals/ekyc', 'legacy_route' => '/approvals/ekyc', 'emoji' => '🪪',
@@ -175,6 +180,7 @@ class WorkAlertCatalog
             'seller_applications' => $this->fromQuery(VendorStore::query()->where('status', 'pending'), null, 'updated_at'),
             'rider_applications' => $this->fromQuery(Rider::query()->where('status', 'pending')),
             'rider_documents' => $this->fromQuery(Rider::query()->whereNotNull('documents_changed_at'), null, 'documents_changed_at'),
+            'rider_vehicle_requests' => $this->fromQuery(RiderVehicleRequest::pending()),
             'ekyc' => $this->fromQuery(KycVerification::query()->ekyc()->where('status', 'pending'), null, 'COALESCE(processed_at, submitted_at, created_at)'),
             // ชุดเดียวกับตัวเลขบนแดชบอร์ดเว็บ
             'topup_slips', 'store_vat_requests' => $this->fromQuery($this->queues->queries()[$type]),
@@ -232,6 +238,7 @@ class WorkAlertCatalog
             'seller_applications' => "รออนุมัติ {$count} ร้าน",
             'rider_applications' => "รออนุมัติ {$count} คน",
             'rider_documents' => "รอตรวจเอกสาร {$count} คน",
+            'rider_vehicle_requests' => "รออนุมัติรถคันใหม่ {$count} คน เปิดเว็บแอดมินเพื่อตรวจ",
             'ekyc' => "รอตรวจ {$count} ราย",
             default => "มีงานรอ {$count} รายการ",
         };

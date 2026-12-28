@@ -38,6 +38,11 @@
         // ===== น้ำหนักของ (2026-12-20) =====
         'weight' => ['title' => 'น้ำหนักของและค่าของหนัก', 'icon' => 'fa-weight-hanging', 'hint' => 'ของหนักเกินน้ำหนักที่ไม่คิดเงิน ร้านต้องเพิ่มโบนัสให้ไรเดอร์อย่างน้อย "ค่าของหนัก" (นับเศษเป็นกิโลเต็ม · ขั้นต่ำ ฿10) — ไรเดอร์ได้เต็ม หักจากรายได้ร้าน · เกินน้ำหนักสูงสุด = เตือนร้านแรง ๆ และไรเดอร์เห็นป้ายหนักมาก',
             'fields' => ['weight_free_kg', 'weight_fee_per_kg', 'weight_max_kg']],
+        // ===== ต้นทุนเที่ยววิ่งจาก GPS (2026-12-28) =====
+        'trip_cost' => ['title' => 'ต้นทุนเที่ยววิ่งจาก GPS (ยังไม่จ่ายจริง)', 'icon' => 'fa-gas-pump', 'hint' => 'ระบบคิดระยะ GPS จริง เชื้อเพลิงตามเครื่องยนต์ และเวลารถติด แล้วแสดงให้ไรเดอร์กับแอดมินดู ไม่เปลี่ยนรายได้ · วิ่งออกนอกเส้นทางที่คำนวณ = ไม่คิดส่วนเพิ่ม',
+            'fields' => ['trip_cost_enabled', 'trip_traffic_free_minutes', 'trip_traffic_rate', 'trip_route_tolerance_m', 'trip_off_route_max_m']],
+        'fuel_price' => ['title' => 'ราคาเชื้อเพลิงที่ใช้คำนวณ', 'icon' => 'fa-oil-can', 'hint' => 'ค่าเริ่มต้นเป็นราคาโดยประมาณ ปรับให้ตรงหน้าปั๊มเมื่อราคาเปลี่ยน',
+            'fields' => ['fuel_price_gasohol_95', 'fuel_price_gasohol_91', 'fuel_price_gasoline_95', 'fuel_price_e20', 'fuel_price_e85', 'fuel_price_diesel', 'fuel_price_diesel_b20', 'fuel_price_lpg', 'fuel_price_ngv', 'fuel_price_electricity']],
         // ===== ฝากซื้อจากสาขาแบรนด์ (2026-12-22) =====
         'errand' => ['title' => 'ฝากซื้อจากสาขาแบรนด์', 'icon' => 'fa-bag-shopping', 'hint' => 'ผู้ซื้อจ่ายเต็มก่อน ไรเดอร์ออกเงินซื้อแล้วได้คืนเมื่อส่งถึง — เปิดหลังไรเดอร์อัปเดตแอปรุ่นที่แจ้งราคาได้แล้วเท่านั้น · ค่าเสียเวลาจ่ายเฉพาะเมื่อ GPS ยืนยันว่าไรเดอร์เดินทางจริง',
             'fields' => ['errand_enabled', 'errand_min_fee', 'errand_detour_free_km', 'errand_detour_per_km', 'errand_max_budget', 'errand_max_km', 'errand_far_min_tip', 'errand_approve_minutes', 'errand_cancel_percent']],
@@ -231,6 +236,23 @@
             </div>
         </div>
     </form>
+
+    {{-- ===== ต้นทุนเที่ยวจาก GPS 30 วัน: ใช้ตัดสินใจก่อนเปิดจ่ายจริง ===== --}}
+    <section class="tr-card p-4">
+        <div class="text-base font-semibold"><i class="fas fa-gas-pump"></i> ต้นทุนเที่ยวจาก GPS ย้อนหลัง {{ $tripSummary['days'] }} วัน</div>
+        <div class="text-xs text-tr-muted mt-0.5 mb-3">เทียบค่าวิ่งที่จ่ายจริงกับต้นทุนที่คำนวณได้ ยังไม่มีการจ่ายส่วนเพิ่ม</div>
+        @if ($tripSummary['trips'] === 0)
+            <div class="text-sm text-tr-muted">ยังไม่มีเที่ยววิ่งให้คำนวณ</div>
+        @else
+            <div class="grid grid-cols-2 md:grid-cols-4 gap-3 text-sm">
+                <div><div class="text-xs text-tr-muted">เที่ยวทั้งหมด (GPS ครบ)</div><b class="tr-num">{{ number_format($tripSummary['trips']) }} ({{ number_format($tripSummary['good_trips']) }})</b></div>
+                <div><div class="text-xs text-tr-muted">ออกนอกเส้นทาง</div><b class="tr-num">{{ number_format($tripSummary['off_route_trips']) }} เที่ยว</b></div>
+                <div><div class="text-xs text-tr-muted">ค่าวิ่งที่แจ้งไว้รวม</div><b class="tr-num">฿{{ number_format($tripSummary['quoted'], 2) }}</b></div>
+                <div><div class="text-xs text-tr-muted">ถ้าจ่ายส่วนเพิ่มจะเป็น</div><b class="tr-num">฿{{ number_format($tripSummary['suggested'], 2) }} (+{{ number_format($tripSummary['extra'], 2) }})</b></div>
+                <div class="col-span-2 md:col-span-4 text-xs text-tr-muted">ส่วนเพิ่มแยกตามเหตุ: ระยะ ฿{{ number_format($tripSummary['distance_extra'], 2) }} · เชื้อเพลิง ฿{{ number_format($tripSummary['fuel_extra'], 2) }} · รถติด ฿{{ number_format($tripSummary['traffic_extra'], 2) }}</div>
+            </div>
+        @endif
+    </section>
 
     {{-- ===== ค่าส่งจริงตอนนี้ (ค่าที่บันทึกแล้ว — คำนวณฝั่งเซิร์ฟเวอร์) ===== --}}
     <section class="tr-card !p-0 overflow-hidden">

@@ -7,10 +7,14 @@ use App\Http\Controllers\Controller;
 use App\Models\Rider;
 use App\Models\RiderJob;
 use App\Models\RiderLocation;
+use App\Models\RiderVehicleRequest;
 use App\Models\ServiceCategory;
 use App\Models\Setting;
 use App\Services\DeliveryFeeCalculator;
 use App\Services\Rider\RiderDepositService;
+use App\Services\Rider\TripCostService;
+use App\Services\Rider\VehicleRequestService;
+use App\Services\Rider\VehicleSpec;
 use App\Services\RiderAccountService;
 use App\Services\RiderJobService;
 use Illuminate\Http\JsonResponse;
@@ -101,6 +105,22 @@ class RiderController extends Controller
         'weight_free_kg' => ['key' => 'rider.weight_free_kg', 'type' => 'float', 'min' => 0, 'max' => 50, 'label' => 'น้ำหนักที่ไม่คิดค่าของหนัก', 'unit' => 'กก.'],
         'weight_fee_per_kg' => ['key' => 'rider.weight_fee_per_kg', 'type' => 'float', 'min' => 0, 'max' => 500, 'label' => 'ค่าของหนักต่อกิโลที่เกิน', 'unit' => 'บาท/กก.'],
         'weight_max_kg' => ['key' => 'rider.weight_max_kg', 'type' => 'float', 'min' => 1, 'max' => 500, 'label' => 'น้ำหนักสูงสุดที่มอเตอร์ไซค์รับได้', 'unit' => 'กก.'],
+        // ===== ต้นทุนเที่ยววิ่งจาก GPS (2026-12-28) — แสดงผลอย่างเดียว =====
+        'trip_cost_enabled' => ['key' => 'rider.trip_cost_enabled', 'type' => 'boolean', 'label' => 'คำนวณต้นทุนเที่ยววิ่งจาก GPS (แสดงผล ยังไม่จ่ายจริง)'],
+        'trip_traffic_free_minutes' => ['key' => 'rider.trip_traffic_free_minutes', 'type' => 'float', 'min' => 0, 'max' => 60, 'label' => 'รถติดช่วงแรกที่ไม่คิดเพิ่ม', 'unit' => 'นาที'],
+        'trip_traffic_rate' => ['key' => 'rider.trip_traffic_rate', 'type' => 'float', 'min' => 0, 'max' => 20, 'label' => 'ค่ารถติดหลังจากนั้น', 'unit' => 'บาท/นาที'],
+        'trip_route_tolerance_m' => ['key' => 'rider.trip_route_tolerance_m', 'type' => 'integer', 'min' => 30, 'max' => 500, 'label' => 'ห่างจากเส้นทางได้ไม่เกิน', 'unit' => 'เมตร'],
+        'trip_off_route_max_m' => ['key' => 'rider.trip_off_route_max_m', 'type' => 'integer', 'min' => 50, 'max' => 5000, 'label' => 'วิ่งนอกเส้นทางรวมเกินนี้ ไม่คิดส่วนเพิ่มทั้งเที่ยว', 'unit' => 'เมตร'],
+        'fuel_price_gasohol_95' => ['key' => 'rider.fuel_price_gasohol_95', 'type' => 'float', 'min' => 1, 'max' => 200, 'label' => 'แก๊สโซฮอล์ 95', 'unit' => 'บาท/ลิตร'],
+        'fuel_price_gasohol_91' => ['key' => 'rider.fuel_price_gasohol_91', 'type' => 'float', 'min' => 1, 'max' => 200, 'label' => 'แก๊สโซฮอล์ 91', 'unit' => 'บาท/ลิตร'],
+        'fuel_price_gasoline_95' => ['key' => 'rider.fuel_price_gasoline_95', 'type' => 'float', 'min' => 1, 'max' => 200, 'label' => 'เบนซิน 95', 'unit' => 'บาท/ลิตร'],
+        'fuel_price_e20' => ['key' => 'rider.fuel_price_e20', 'type' => 'float', 'min' => 1, 'max' => 200, 'label' => 'แก๊สโซฮอล์ E20', 'unit' => 'บาท/ลิตร'],
+        'fuel_price_e85' => ['key' => 'rider.fuel_price_e85', 'type' => 'float', 'min' => 1, 'max' => 200, 'label' => 'แก๊สโซฮอล์ E85', 'unit' => 'บาท/ลิตร'],
+        'fuel_price_diesel' => ['key' => 'rider.fuel_price_diesel', 'type' => 'float', 'min' => 1, 'max' => 200, 'label' => 'ดีเซล', 'unit' => 'บาท/ลิตร'],
+        'fuel_price_diesel_b20' => ['key' => 'rider.fuel_price_diesel_b20', 'type' => 'float', 'min' => 1, 'max' => 200, 'label' => 'ดีเซล B20', 'unit' => 'บาท/ลิตร'],
+        'fuel_price_lpg' => ['key' => 'rider.fuel_price_lpg', 'type' => 'float', 'min' => 1, 'max' => 200, 'label' => 'แก๊ส LPG', 'unit' => 'บาท/ลิตร'],
+        'fuel_price_ngv' => ['key' => 'rider.fuel_price_ngv', 'type' => 'float', 'min' => 1, 'max' => 200, 'label' => 'แก๊ส NGV', 'unit' => 'บาท/กก.'],
+        'fuel_price_electricity' => ['key' => 'rider.fuel_price_electricity', 'type' => 'float', 'min' => 1, 'max' => 50, 'label' => 'ไฟฟ้า', 'unit' => 'บาท/หน่วย'],
         // ===== ฝากซื้อจากสาขาแบรนด์ (2026-12-22) =====
         'errand_enabled' => ['key' => 'rider.errand_enabled', 'type' => 'boolean', 'label' => 'เปิดให้ฝากไรเดอร์ซื้อจากสาขาแบรนด์'],
         'errand_min_fee' => ['key' => 'rider.errand_min_fee', 'type' => 'float', 'min' => 0, 'max' => 1000, 'label' => 'ค่าส่งขั้นต่ำของงานฝากซื้อ', 'unit' => 'บาท'],
@@ -116,6 +136,7 @@ class RiderController extends Controller
     public function __construct(
         private readonly RiderAccountService $accounts,
         private readonly RiderJobService $jobs,
+        private readonly VehicleRequestService $vehicleRequests,
     ) {}
 
     // =====================================================
@@ -156,7 +177,7 @@ class RiderController extends Controller
         }
 
         if ($request->boolean('needs_review')) {
-            $query->whereNotNull('documents_changed_at');
+            $this->whereNeedsReview($query);
         }
 
         $stats = [
@@ -167,12 +188,15 @@ class RiderController extends Controller
             'suspended' => Rider::where('status', 'suspended')->count(),
             'online' => Rider::where('availability', 'online')->count(),
             'busy' => Rider::where('availability', 'busy')->count(),
-            'needs_review' => Rider::whereNotNull('documents_changed_at')->count(),
+            'needs_review' => $this->whereNeedsReview(Rider::query())->count(),
         ];
 
         $riders = $query->latest()->paginate(15)->withQueryString();
 
+        $vehicleRequestRiderIds = RiderVehicleRequest::pending()->whereIn('rider_id', $riders->pluck('id'))->pluck('rider_id')->all();
+
         return view('admin.riders.index', [
+            'vehicleRequestRiderIds' => $vehicleRequestRiderIds,
             'riders' => $riders,
             'stats' => $stats,
             'pageTitle' => 'จัดการไรเดอร์',
@@ -251,7 +275,12 @@ class RiderController extends Controller
         $missing = $this->accounts->missingDocuments($rider);
         $approvalBlockers = in_array($rider->status, ['pending', 'rejected', 'inactive'], true) ? $this->accounts->approvalBlockers($rider) : [];
 
+        $vehicleRequest = $this->vehicleRequests->pendingFor($rider);
+
         return view('admin.riders.show', [
+            'vehicleRequest' => $vehicleRequest,
+            'vehicleRequestMissing' => $vehicleRequest ? $this->accounts->documentLabels($this->vehicleRequests->missingDocuments($vehicleRequest, $rider)) : '',
+            'vehicleEngineText' => VehicleSpec::engineText(VehicleSpec::fromRider($rider)),
             'rider' => $rider,
             'jobStats' => $jobStats,
             'recentJobs' => $recentJobs,
@@ -554,6 +583,63 @@ class RiderController extends Controller
         Log::info('Admin: rider documents reviewed', ['rider_id' => $rider->id, 'admin_id' => Auth::id()]);
 
         return $this->respond($request, true, 'บันทึกว่าตรวจเอกสารแล้ว');
+    }
+
+    // =====================================================
+    // คำขอเปลี่ยนรถ (2026-12-28)
+    // =====================================================
+
+    /** ไรเดอร์ที่มีงานตรวจค้าง: เอกสารเปลี่ยนหลังอนุมัติ หรือขอเปลี่ยนรถ */
+    private function whereNeedsReview(\Illuminate\Database\Eloquent\Builder $query): \Illuminate\Database\Eloquent\Builder
+    {
+        return $query->where(fn ($q) => $q->whereNotNull('documents_changed_at')
+            ->orWhereIn('id', RiderVehicleRequest::pending()->select('rider_id')));
+    }
+
+    /**
+     * เปิดรูปที่แนบกับคำขอเปลี่ยนรถ (admin.riders.vehicle-request.document) — แอดมินเท่านั้น
+     */
+    public function vehicleRequestDocument(RiderVehicleRequest $vehicleRequest, string $type): StreamedResponse
+    {
+        Log::info('Admin: view vehicle request document', ['admin_id' => Auth::id(), 'request_id' => $vehicleRequest->id, 'type' => $type]);
+
+        return $this->accounts->vehicleRequestDocumentResponse($vehicleRequest, $type);
+    }
+
+    /**
+     * อนุมัติรถคันใหม่ (admin.riders.vehicle-request.approve)
+     */
+    public function approveVehicleRequest(Request $request, RiderVehicleRequest $vehicleRequest): JsonResponse|RedirectResponse
+    {
+        try {
+            $this->vehicleRequests->approve($vehicleRequest, Auth::user());
+        } catch (\Throwable $e) {
+            return $this->failure($request, 'approve_vehicle_request', $e, $vehicleRequest->rider);
+        }
+
+        return $this->respond($request, true, 'อนุมัติรถคันใหม่แล้ว');
+    }
+
+    /**
+     * ไม่อนุมัติรถคันใหม่ (admin.riders.vehicle-request.reject) — reason บังคับ ไรเดอร์ใช้คันเดิมต่อ
+     */
+    public function rejectVehicleRequest(Request $request, RiderVehicleRequest $vehicleRequest): JsonResponse|RedirectResponse
+    {
+        $validator = Validator::make($request->all(), ['reason' => ['required', 'string', 'max:500']], [
+            'reason.required' => 'กรุณาระบุเหตุผลที่ไม่อนุมัติ',
+            'reason.max' => 'เหตุผลยาวเกิน 500 ตัวอักษร',
+        ]);
+        if ($validator->fails()) {
+            return $this->respond($request, false, $validator->errors()->first(), 422, 'VALIDATION_ERROR');
+        }
+
+        try {
+            $this->vehicleRequests->reject($vehicleRequest, Auth::user(), trim((string) $request->input('reason')));
+        } catch (\Throwable $e) {
+            return $this->failure($request, 'reject_vehicle_request', $e, $vehicleRequest->rider);
+        }
+
+        return $this->respond($request, true, 'แจ้งไรเดอร์แล้วว่าคำขอไม่ผ่าน');
     }
 
     // =====================================================
@@ -918,6 +1004,7 @@ class RiderController extends Controller
             'settings' => $this->currentSettings(),
             'spec' => self::SETTINGS_SPEC,
             'feeExamples' => $this->feeExamples(),
+            'tripSummary' => app(TripCostService::class)->summary(),
             'updateUrl' => route('admin.riders.settings.update'),
             'pageTitle' => 'ตั้งค่าระบบไรเดอร์',
         ]);

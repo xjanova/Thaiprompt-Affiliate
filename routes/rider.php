@@ -58,6 +58,8 @@ Route::controller(RiderController::class)->group(function () {
     // ตั้งค่า
     Route::get('/settings', 'settings')->name('settings');
     Route::post('/settings', 'updateSettings')->name('settings.update');
+    // 🛵 ยกเลิกคำขอเปลี่ยนรถที่รอแอดมินอนุมัติ
+    Route::post('/settings/vehicle-request/cancel', 'cancelVehicleRequest')->middleware('throttle:20,1,web-rider-vehicle-request')->name('vehicle-request.cancel');
 
     // 🛡️ เงินประกันไรเดอร์ (2026-12-17): เลือกยอดหักต่อบิล + เติมเงินประกันเองจากกระเป๋า
     Route::post('/deposit-plan', 'depositPlan')->middleware('throttle:20,1,web-rider-deposit-plan')->name('deposit-plan');

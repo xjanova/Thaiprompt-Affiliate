@@ -630,37 +630,58 @@
       "h": 17.06
      },
      {
+      "id": "signup.rider-apply#model",
+      "x": 6.41,
+      "y": 39.14,
+      "w": 87.18,
+      "h": 12.83
+     },
+     {
       "id": "signup.rider-apply#plate",
       "x": 6.41,
-      "y": 27.65,
+      "y": 52.68,
       "w": 87.18,
       "h": 9.98
      },
      {
       "id": "signup.rider-apply#brand",
       "x": 6.41,
-      "y": 41.22,
+      "y": 63.14,
       "w": 87.18,
-      "h": 6.87
+      "h": 9.98
      },
      {
       "id": "signup.rider-apply#color",
       "x": 6.41,
-      "y": 51.67,
+      "y": 73.59,
       "w": 87.18,
-      "h": 6.87
-     },
-     {
-      "id": "signup.rider-apply#docs",
-      "x": 2.31,
-      "y": 61.39,
-      "w": 95.38,
-      "h": 29.37
+      "h": 9.98
      }
     ]
    },
    {
     "image": "images/classroom/guides/rider-work/rider-register-4.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "signup.rider-apply#engine",
+      "x": 6.41,
+      "y": 9.88,
+      "w": 87.18,
+      "h": 30.89
+     },
+     {
+      "id": "signup.rider-apply#docs",
+      "x": 2.31,
+      "y": 43.62,
+      "w": 95.38,
+      "h": 47.14
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/rider-work/rider-register-5.webp",
     "width": 488,
     "height": 1055,
     "marks": [
@@ -694,14 +715,14 @@
       "x": 6.41,
       "y": 47.72,
       "w": 87.18,
-      "h": 23.02
+      "h": 20.17
      },
      {
-      "id": "rider.settings#vehicle-info",
+      "id": "rider.settings#vehicle-warn",
       "x": 6.41,
-      "y": 71.45,
+      "y": 68.6,
       "w": 87.18,
-      "h": 19.31
+      "h": 10.78
      }
     ]
    },
@@ -711,25 +732,11 @@
     "height": 1055,
     "marks": [
      {
-      "id": "rider.settings#radius",
+      "id": "rider.settings#vehicle-info",
       "x": 6.41,
-      "y": 49.73,
+      "y": 9.83,
       "w": 87.18,
-      "h": 3.58
-     },
-     {
-      "id": "rider.settings#min-fee",
-      "x": 6.41,
-      "y": 54.02,
-      "w": 87.18,
-      "h": 9.98
-     },
-     {
-      "id": "rider.settings#job-types",
-      "x": 6.41,
-      "y": 64.71,
-      "w": 87.18,
-      "h": 26.04
+      "h": 77.93
      },
      {
       "id": "rider.settings#save",
@@ -746,18 +753,32 @@
     "height": 1055,
     "marks": [
      {
-      "id": "rider.settings#consent",
-      "x": 2.31,
-      "y": 9.89,
-      "w": 95.38,
-      "h": 35.61
+      "id": "rider.settings#radius",
+      "x": 6.41,
+      "y": 9.8,
+      "w": 87.18,
+      "h": 3.58
      },
      {
-      "id": "rider.settings#notify",
+      "id": "rider.settings#min-fee",
+      "x": 6.41,
+      "y": 14.09,
+      "w": 87.18,
+      "h": 9.98
+     },
+     {
+      "id": "rider.settings#job-types",
+      "x": 6.41,
+      "y": 24.79,
+      "w": 87.18,
+      "h": 32.61
+     },
+     {
+      "id": "rider.settings#consent",
       "x": 2.31,
-      "y": 46.2,
+      "y": 70.19,
       "w": 95.38,
-      "h": 44.55
+      "h": 20.56
      }
     ]
    },
@@ -767,11 +788,18 @@
     "height": 1055,
     "marks": [
      {
+      "id": "rider.settings#notify",
+      "x": 2.31,
+      "y": 9.83,
+      "w": 95.38,
+      "h": 50.21
+     },
+     {
       "id": "rider.settings#profile",
       "x": 2.31,
-      "y": 55.89,
+      "y": 60.75,
       "w": 95.38,
-      "h": 31.66
+      "h": 30.01
      }
     ]
    }

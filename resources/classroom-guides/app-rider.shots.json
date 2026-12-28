@@ -299,16 +299,16 @@
      {
       "id": "rider.settings-app#plate",
       "x": 6.92,
-      "y": 67.77,
+      "y": 64.81,
       "w": 86.15,
       "h": 10.78
      },
      {
       "id": "rider.settings-app#brand-color",
       "x": 6.92,
-      "y": 77.37,
+      "y": 74.41,
       "w": 86.15,
-      "h": 10.78
+      "h": 15.52
      },
      {
       "id": "rider.settings-app#save",
@@ -325,19 +325,33 @@
     "height": 1055,
     "marks": [
      {
+      "id": "rider.settings-app#engine",
+      "x": 6.92,
+      "y": 9.6,
+      "w": 86.15,
+      "h": 41.59
+     },
+     {
       "id": "rider.settings-app#radius",
       "x": 6.92,
-      "y": 37.56,
+      "y": 62.44,
       "w": 86.15,
       "h": 9.72
      },
      {
       "id": "rider.settings-app#min-fee",
       "x": 6.92,
-      "y": 46.09,
+      "y": 70.97,
       "w": 86.15,
       "h": 10.78
-     },
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/app-rider/rider-settings-3.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
      {
       "id": "rider.settings-app#job-types",
       "x": 6.92,

@@ -1057,6 +1057,14 @@ Schedule::command('rider:handover-release --limit=100')
     ->name('rider-handover-release')
     ->runInBackground();
 
+// 🧮 (2026-12-28) ต้นทุนเที่ยววิ่งจาก GPS จริง — คำนวณเก็บไว้แสดงผลอย่างเดียว ไม่จ่ายเงิน
+Schedule::command('rider:trip-cost --limit=50')
+    ->everyMinute()
+    ->withoutOverlapping(5)
+    ->onOneServer()
+    ->name('rider-trip-cost')
+    ->runInBackground();
+
 // 🛍️ ฝากซื้อจากสาขาแบรนด์ (2026-12-22): ลูกค้าไม่ตอบราคา → ยกเลิกคืนเงิน · จ่ายเงินที่ค้าง · แจ้งงานค้างนาน
 Schedule::command('brand-errand:sweep')
     ->everyMinute()

@@ -192,7 +192,7 @@ class RiderApiTest extends TestCase
             ->assertJsonPath('code', 'ALREADY_REGISTERED');
     }
 
-    public function test_profile_update_flags_review_when_vehicle_changes_after_approval(): void
+    public function test_vehicle_change_after_approval_waits_for_admin_and_keeps_old_vehicle_working(): void
     {
         $rider = $this->makeRider(['vehicle_type' => 'bicycle']);
         Sanctum::actingAs($rider->user);
@@ -208,33 +208,21 @@ class RiderApiTest extends TestCase
             'preferred_radius_km' => 7,
             'preferred_job_types' => ['fresh_market'],
         ])->assertOk()
-            ->assertJsonPath('data.vehicle_changed', true)
-            ->assertJsonPath('data.rider.vehicle_type', 'motorcycle')
-            ->assertJsonPath('data.rider.documents_pending_review', true);
+            ->assertJsonPath('data.vehicle_changed', false)
+            ->assertJsonPath('data.vehicle_requested', true)
+            ->assertJsonPath('data.rider.vehicle_type', 'bicycle')
+            ->assertJsonPath('data.rider.vehicle_request.status', 'pending')
+            ->assertJsonPath('data.rider.vehicle_request.documents_missing', ['vehicle_registration', 'driver_license'])
+            ->assertJsonPath('data.rider.documents_pending_review', false);
 
+        // เบอร์และความชอบงานบันทึกทันที · รถเดิมไม่เปลี่ยน และยังรับงานต่อได้ (เจ้าของตัดสิน 2026-12-28)
         $fresh = $rider->fresh();
         $this->assertSame('0812345678', $fresh->phone);
         $this->assertSame(['fresh_market'], $fresh->preferred_job_types);
         $this->assertEqualsWithDelta(7.0, (float) $fresh->preferred_radius_km, 0.001);
-
-        // เปลี่ยนยานพาหนะหลังอนุมัติ → ปิดรับงานทันที และเปิดใหม่ไม่ได้จนกว่าแอดมินตรวจเอกสาร
-        // (เดิมเปลี่ยนเป็นมอเตอร์ไซค์โดยไม่มีใบขับขี่แล้ววิ่งงานต่อได้เลย)
-        $this->assertSame('offline', $fresh->availability);
-        $this->assertSame('DOCUMENTS_REVIEW_PENDING', $fresh->onlineBlockReason()['code'] ?? null);
-
-        $this->postJson('/api/v1/rider/availability', ['availability' => 'online', 'latitude' => self::PICKUP_LAT, 'longitude' => self::PICKUP_LNG])
-            ->assertStatus(403)
-            ->assertJsonPath('data.block_code', 'DOCUMENTS_REVIEW_PENDING');
-
-        // แอดมินตรวจแล้ว → เปิดรับงานได้อีกครั้ง
-        $fresh->forceFill([
-            'documents_changed_at' => null,
-            'id_card_image' => 'riders/'.$fresh->id.'/id_card/a.jpg',
-            'profile_image' => 'riders/'.$fresh->id.'/profile/a.jpg',
-            'driver_license_image' => 'riders/'.$fresh->id.'/driver_license/a.jpg',
-            'vehicle_registration_image' => 'riders/'.$fresh->id.'/vehicle_registration/a.jpg',
-        ])->save();
-        $this->assertNull($fresh->fresh()->onlineBlockReason());
+        $this->assertSame('bicycle', $fresh->vehicle_type);
+        $this->assertSame($rider->availability, $fresh->availability);
+        $this->assertNull($fresh->onlineBlockReason());
     }
 
     public function test_non_rider_gets_403_on_rider_endpoints(): void

@@ -419,6 +419,9 @@ Route::prefix('v1')->middleware('throttle:api')->group(function () {
             // (2026-09-26) ยินยอมให้ลูกค้าเห็นตำแหน่งระหว่างส่งงาน — ต้องทำ 1 ครั้งก่อนรับงานแรก
             Route::post('/consent', 'consent')->middleware('throttle:20,1,api-rider-consent')->name('consent');
             Route::put('/profile', 'updateProfile')->middleware('throttle:20,1,api-rider-profile')->name('profile');
+            // 🛵 (2026-12-28) ตัวเลือกข้อมูลรถ + ยกเลิกคำขอเปลี่ยนรถที่รอแอดมินอนุมัติ
+            Route::get('/vehicle-options', 'vehicleOptions')->name('vehicle-options');
+            Route::delete('/vehicle-request', 'cancelVehicleRequest')->middleware('throttle:20,1,api-rider-profile')->name('vehicle-request.cancel');
             // 🛡️ เงินประกันไรเดอร์ (2026-12-17): เลือกยอดหักต่อบิล + เติมเงินประกันเองจากกระเป๋า
             Route::post('/deposit-plan', 'depositPlan')->middleware('throttle:20,1,api-rider-deposit-plan')->name('deposit-plan');
             Route::post('/deposit-topup', 'depositTopUp')->middleware('throttle:10,1,api-rider-deposit-topup')->name('deposit-topup');

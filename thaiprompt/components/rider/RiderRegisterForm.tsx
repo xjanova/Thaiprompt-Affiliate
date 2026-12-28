@@ -3,7 +3,7 @@
  *
  * ตรวจในเครื่องก่อนส่ง (ข้อความไทย) ให้ตรงกับกฎของ server:
  *   ชื่อ-นามสกุล · เบอร์ 0 + 8-9 หลัก · เลขบัตร 13 หลัก (checksum) · อายุ 18+ · ที่อยู่ ≥ 10 ตัวอักษร
- *   · ทะเบียนรถบังคับเมื่อใช้มอเตอร์ไซค์/รถยนต์
+ *   · รถมีเครื่องยนต์: ทะเบียน เครื่องยนต์ ขนาด และเชื้อเพลิงต้องครบ (riderVehicle.ts — เปลี่ยนทีหลังต้องให้แอดมินอนุมัติ)
  *   · ติ๊กยินยอม PDPA ทุกครั้งที่ส่งใบสมัคร (เหมือนหน้าเว็บ — server บันทึก riders.pdpa_consent_at)
  * error ราย field จาก server (422 errors) แสดงใต้ช่องนั้นๆ
  */
@@ -20,7 +20,6 @@ import {
   type RiderRegisterBody,
   type RiderRegisterResponse,
   type RiderStatus,
-  type RiderVehicleType,
 } from '@/services/api/riderApi';
 import { guardKycRequired } from '@/services/ekyc/kycGate';
 import { TourTarget } from '@/components/eve/tour/EveTour';
@@ -35,6 +34,9 @@ import {
   isoToThaiBirthInput,
   parseBirthDate,
 } from './riderHelpers';
+import { changeVehicleType, validateVehicle, vehicleBody, vehicleDraftFrom, vehicleNeedsPlate, type VehicleDraft } from './riderVehicle';
+import { useRiderVehicleOptions } from './useRiderVehicleOptions';
+import { VehicleBrandField, VehicleColorField, VehicleEngineFields, VehiclePlateField } from './RiderVehicleFields';
 
 type FieldKey =
   | 'full_name'
@@ -44,12 +46,10 @@ type FieldKey =
   | 'address'
   | 'province'
   | 'district'
-  | 'vehicle_plate'
-  | 'vehicle_brand'
-  | 'vehicle_color'
+  | keyof VehicleDraft
   | 'pdpa_consent';
 
-interface FormState {
+interface FormState extends VehicleDraft {
   full_name: string;
   phone: string;
   id_card_number: string;
@@ -57,10 +57,6 @@ interface FormState {
   address: string;
   province: string;
   district: string;
-  vehicle_type: RiderVehicleType;
-  vehicle_plate: string;
-  vehicle_brand: string;
-  vehicle_color: string;
 }
 
 export interface RiderRegisterFormProps {
@@ -182,10 +178,7 @@ export const RiderRegisterForm: React.FC<RiderRegisterFormProps> = ({
     address: rider?.address || '',
     province: rider?.province || '',
     district: rider?.district || '',
-    vehicle_type: rider?.vehicle_type || 'motorcycle',
-    vehicle_plate: rider?.vehicle_plate || '',
-    vehicle_brand: rider?.vehicle_brand || '',
-    vehicle_color: rider?.vehicle_color || '',
+    ...vehicleDraftFrom(rider),
   }));
   const [errors, setErrors] = useState<Partial<Record<FieldKey, string>>>({});
   /** ยินยอม PDPA — เริ่มที่ยังไม่ติ๊กทุกครั้ง (รวมส่งใบสมัครใหม่) */
@@ -193,12 +186,19 @@ export const RiderRegisterForm: React.FC<RiderRegisterFormProps> = ({
   const [pdpaOpen, setPdpaOpen] = useState(false);
   const submittingRef = useRef(false);
 
-  const vehicle = useMemo(() => VEHICLES.find((v) => v.value === form.vehicle_type) || VEHICLES[0], [form.vehicle_type]);
+  const vehicleOptions = useRiderVehicleOptions();
+  const originalVehicle = useMemo(() => (rider ? vehicleDraftFrom(rider) : undefined), [rider]);
 
   const set = useCallback(<K extends keyof FormState>(key: K, value: FormState[K]) => {
     setForm((prev) => ({ ...prev, [key]: value }));
     setErrors((prev) => (prev[key as FieldKey] ? { ...prev, [key]: undefined } : prev));
   }, []);
+
+  const updateVehicle = useCallback((patch: Partial<VehicleDraft>) => {
+    setForm((prev) => ({ ...prev, ...patch }));
+    setErrors((prev) => ({ ...prev, ...Object.fromEntries(Object.keys(patch).map((key) => [key, undefined])) }));
+  }, []);
+  const vehicleFields = { value: form as VehicleDraft, options: vehicleOptions.options, errors, onChange: updateVehicle };
 
   const validate = (): { body: RiderRegisterBody | null; errors: Partial<Record<FieldKey, string>> } => {
     const e: Partial<Record<FieldKey, string>> = {};
@@ -219,7 +219,7 @@ export const RiderRegisterForm: React.FC<RiderRegisterFormProps> = ({
       else if (age > 80) e.birth_date = 'ตรวจวันเกิดอีกครั้งนะ';
     }
     if (form.address.trim().length < 10) e.address = 'กรอกที่อยู่ให้ละเอียด (อย่างน้อย 10 ตัวอักษร)';
-    if (vehicle.needsPlate && form.vehicle_plate.trim().length < 2) e.vehicle_plate = 'กรอกทะเบียนรถ';
+    Object.assign(e, validateVehicle(form, vehicleOptions.options));
     if (!pdpaConsent) e.pdpa_consent = 'กรุณาอ่านและยอมรับการเก็บและใช้ข้อมูลส่วนบุคคล (PDPA) ก่อนส่งใบสมัคร';
 
     if (Object.keys(e).length > 0 || !birthIso) return { body: null, errors: e };
@@ -230,19 +230,22 @@ export const RiderRegisterForm: React.FC<RiderRegisterFormProps> = ({
       id_card_number: digitsOnly(form.id_card_number),
       birth_date: birthIso,
       address: form.address.trim(),
-      vehicle_type: form.vehicle_type,
+      ...vehicleBody(form, vehicleOptions.options),
       pdpa_consent: true,
     };
     if (form.province.trim()) body.province = form.province.trim();
     if (form.district.trim()) body.district = form.district.trim();
-    if (vehicle.needsPlate) body.vehicle_plate = form.vehicle_plate.trim();
-    if (form.vehicle_brand.trim()) body.vehicle_brand = form.vehicle_brand.trim();
-    if (form.vehicle_color.trim()) body.vehicle_color = form.vehicle_color.trim();
     return { body, errors: {} };
   };
 
   const submit = async () => {
     if (submittingRef.current) return;
+    // รถมีเครื่องยนต์ต้องกรอกให้ครบตั้งแต่แรก — ยังไม่มีตัวเลือกให้เลือก = ยังส่งไม่ได้
+    if (vehicleNeedsPlate(form.vehicle_type) && ['loading', 'error'].includes(vehicleOptions.state)) {
+      if (vehicleOptions.state === 'error') vehicleOptions.reload();
+      Alert.alert('รอสักครู่นะ', 'กำลังโหลดตัวเลือกเครื่องยนต์และเชื้อเพลิง เลือกให้ครบแล้วค่อยกดส่งใบสมัครอีกครั้ง');
+      return;
+    }
     const { body, errors: localErrors } = validate();
     if (!body) {
       setErrors(localErrors);
@@ -402,49 +405,39 @@ export const RiderRegisterForm: React.FC<RiderRegisterFormProps> = ({
               label={v.label}
               icon={v.icon}
               selected={form.vehicle_type === v.value}
-              onPress={() => set('vehicle_type', v.value)}
+              onPress={() => {
+                if (v.value !== form.vehicle_type) updateVehicle(changeVehicleType(v.value, originalVehicle));
+              }}
               tone="gold"
             />
           ))}
         </View>
       </TourTarget>
 
-      {vehicle.needsPlate && (
-        <TourTarget id="signup.rider-apply.plate" filled={form.vehicle_plate.trim().length >= 2}>
-          <Field
-            label="ทะเบียนรถ"
-            required
-            value={form.vehicle_plate}
-            onChangeText={(t) => set('vehicle_plate', t)}
-            placeholder="เช่น 1กข 1234"
-            maxLength={20}
-            error={errors.vehicle_plate}
-          />
-        </TourTarget>
+      {vehicleNeedsPlate(form.vehicle_type) && (
+        <>
+          <Text style={[typography.caption, styles.vehicleNote, { color: colors.textMuted }]}>
+            เลือกให้ตรงกับเล่มทะเบียนรถ หลังอนุมัติแล้วถ้าจะเปลี่ยนรถ ต้องให้แอดมินอนุมัติทุกครั้ง
+          </Text>
+          <TourTarget id="signup.rider-apply.plate" filled={form.vehicle_plate.trim().length >= 2}>
+            <VehiclePlateField {...vehicleFields} />
+          </TourTarget>
+        </>
       )}
       {form.vehicle_type !== 'walk' && (
-        <View style={styles.row}>
-          <TourTarget id="signup.rider-apply.brand" style={styles.flex}>
-            <Field
-              label="ยี่ห้อ/รุ่น"
-              value={form.vehicle_brand}
-              onChangeText={(t) => set('vehicle_brand', t)}
-              placeholder="เช่น Honda Wave"
-              maxLength={50}
-              error={errors.vehicle_brand}
-            />
+        <>
+          <TourTarget id="signup.rider-apply.brand">
+            <VehicleBrandField key={form.vehicle_type} {...vehicleFields} />
           </TourTarget>
-          <TourTarget id="signup.rider-apply.color" style={styles.flex}>
-            <Field
-              label="สี"
-              value={form.vehicle_color}
-              onChangeText={(t) => set('vehicle_color', t)}
-              placeholder="เช่น แดง"
-              maxLength={30}
-              error={errors.vehicle_color}
-            />
+          <TourTarget id="signup.rider-apply.color">
+            <VehicleColorField {...vehicleFields} />
           </TourTarget>
-        </View>
+        </>
+      )}
+      {vehicleNeedsPlate(form.vehicle_type) && vehicleOptions.state !== 'unsupported' && (
+        <TourTarget id="signup.rider-apply.engine" filled={!!form.vehicle_engine_type && !!form.vehicle_fuel_type}>
+          <VehicleEngineFields {...vehicleFields} state={vehicleOptions.state} onRetry={vehicleOptions.reload} />
+        </TourTarget>
       )}
 
       <FormSection icon="shield-check" title="การเก็บและใช้ข้อมูลส่วนบุคคล (PDPA)" />
@@ -607,6 +600,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: spacing.sm,
+  },
+  vehicleNote: {
+    marginTop: spacing.sm,
   },
   submit: {
     marginTop: spacing.lg,

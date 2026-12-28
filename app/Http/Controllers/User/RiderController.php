@@ -9,6 +9,8 @@ use App\Http\Requests\Rider\RiderRegistrationRequest;
 use App\Models\Rider;
 use App\Models\RiderJob;
 use App\Services\Rider\RiderDepositService;
+use App\Services\Rider\VehicleRequestService;
+use App\Services\Rider\VehicleSpec;
 use App\Services\RiderAccountService;
 use App\Services\RiderDispatchService;
 use App\Services\RiderEarningService;
@@ -45,6 +47,7 @@ class RiderController extends Controller
         private readonly RiderAccountService $accounts,
         private readonly RiderDispatchService $dispatch,
         private readonly RiderEarningService $earnings,
+        private readonly VehicleRequestService $vehicleRequests,
     ) {}
 
     /**
@@ -147,6 +150,7 @@ class RiderController extends Controller
             'requiredDocumentsByVehicle' => collect(array_keys(self::VEHICLE_TYPES))
                 ->mapWithKeys(fn ($v) => [$v => $this->accounts->requiredDocumentTypes($v)])
                 ->all(),
+            'vehicleOptions' => VehicleSpec::options(),
             'documentTypes' => RiderAccountService::DOCUMENT_TYPES,
             'documentFlags' => $rider ? $this->accounts->documentFlags($rider) : [],
             'minBirthDate' => now()->subYears(100)->toDateString(),
@@ -247,6 +251,7 @@ class RiderController extends Controller
         $missing = $this->accounts->missingDocuments($rider);
 
         return view('user.rider.documents', [
+            'vehicleRequest' => $this->vehicleRequests->payload($rider),
             'rider' => $rider,
             'documents' => $this->accounts->documentList($rider, fn (Rider $r, string $t) => $this->documentUrl($t)),
             'documentTypes' => RiderAccountService::DOCUMENT_TYPES,
@@ -283,6 +288,7 @@ class RiderController extends Controller
                     'documents' => $this->accounts->documentFlags($rider),
                     'documents_missing' => $this->accounts->missingDocuments($rider),
                     'documents_complete' => $this->accounts->documentsComplete($rider),
+                    'vehicle_request' => $this->vehicleRequests->payload($rider),
                 ],
             ];
         });
@@ -585,6 +591,7 @@ class RiderController extends Controller
             ],
             'updateUrl' => route('user.rider.settings.update'),
             'consentUrl' => route('user.rider.consent'),
+            'vehicleOptions' => VehicleSpec::options(),
             'pageTitle' => 'ตั้งค่าไรเดอร์',
         ]);
     }
@@ -592,7 +599,7 @@ class RiderController extends Controller
     /**
      * บันทึกตั้งค่า (user.rider.settings.update)
      *
-     * เปลี่ยนเป็นยานพาหนะที่ต้องมีเอกสารเพิ่ม (ใบขับขี่/ทะเบียนรถ) หลังอนุมัติ → แจ้งให้อัปโหลด + แอดมินตรวจซ้ำ
+     * เปลี่ยนรถหลังอนุมัติ → เป็นคำขอรอแอดมินอนุมัติ ระหว่างนี้ใช้คันเดิมรับงานต่อได้
      */
     public function updateSettings(Request $request): JsonResponse|RedirectResponse
     {
@@ -603,16 +610,30 @@ class RiderController extends Controller
                 'phone' => preg_replace('/[\s\-().]+/', '', (string) $request->input('phone')),
             ]);
 
-            $data = $this->validateRiderInput($request, RiderAccountService::profileRules(), RiderAccountService::profileMessages());
+            $data = $this->validateRiderInput($request, RiderAccountService::profileRules($request->all()), RiderAccountService::profileMessages());
 
-            ['rider' => $rider, 'vehicle_changed' => $vehicleChanged, 'missing' => $missing] = $this->accounts->updateProfile($rider, $data);
+            $result = $this->accounts->updateProfile($rider, $data);
 
-            $message = 'บันทึกการตั้งค่าสำเร็จ';
-            if ($vehicleChanged && $missing !== []) {
-                $message .= ' — กรุณาอัปโหลด'.$this->accounts->documentLabels($missing).'เพิ่มเติม';
-            }
+            return [
+                $this->accounts->profileSavedMessage($result, 'บันทึกการตั้งค่าสำเร็จ'),
+                ['vehicle_requested' => $result['vehicle_requested'], 'missing' => $result['missing'], 'rider' => $this->riderPayload($result['rider'])],
+            ];
+        });
+    }
 
-            return [$message, ['rider' => $this->riderPayload($rider)]];
+    /**
+     * ยกเลิกคำขอเปลี่ยนรถที่รออนุมัติ (user.rider.vehicle-request.cancel)
+     */
+    public function cancelVehicleRequest(Request $request): JsonResponse|RedirectResponse
+    {
+        return $this->handle($request, 'cancel_vehicle_request', function () {
+            $rider = $this->riderOrFail();
+            $cancelled = $this->vehicleRequests->cancelFor($rider);
+
+            return [
+                $cancelled ? 'ยกเลิกคำขอเปลี่ยนรถแล้ว' : 'ไม่มีคำขอเปลี่ยนรถที่รออยู่',
+                ['rider' => $this->riderPayload($rider->fresh())],
+            ];
         });
     }
 

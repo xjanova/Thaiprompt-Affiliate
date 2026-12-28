@@ -115,7 +115,7 @@
 
                         <dl class="tr-dl">
                             <div><dt>เลขบัตร</dt><dd class="tr-num">{{ app(\App\Services\RiderAccountService::class)->maskIdCard($rider->id_card_number) ?? '-' }}</dd></div>
-                            <div><dt>ยานพาหนะ</dt><dd>{{ $rider->vehicle_type_text }}@if($rider->vehicle_plate) · {{ $rider->vehicle_plate }}@endif</dd></div>
+                            <div><dt>ยานพาหนะ</dt><dd>{{ $rider->vehicle_type_text }}@if($rider->vehicle_plate) · {{ $rider->vehicle_plate }}@endif @if($engineText = \App\Services\Rider\VehicleSpec::engineText(\App\Services\Rider\VehicleSpec::fromRider($rider)))<br>{{ $engineText }}@endif</dd></div>
                             <div><dt>พื้นที่</dt><dd>{{ collect([$rider->district, $rider->province])->filter()->implode(', ') ?: '-' }}</dd></div>
                             <div><dt>สมัครเมื่อ</dt><dd>{{ $rider->created_at?->thaidate('j M Y H:i') }}</dd></div>
                         </dl>

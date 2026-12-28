@@ -7,6 +7,7 @@
  *
  * หน้าตา: การ์ดน้ำเงินลายกนก + วงแหวนความคืบหน้าเอกสารจำเป็น
  *         → การ์ดเช็กลิสต์รายเอกสาร (รูปย่อ + ป้ายสถานะ + จุดสถานะมุมรูป)
+ * - มีคำขอเปลี่ยนรถรออยู่ → ใบขับขี่/ทะเบียนรถที่อัปเข้าคำขอนั้น (ของคันเดิมไม่ถูกแทนจนกว่าแอดมินอนุมัติ)
  * - กันแคปหน้าจอ (เอกสารยืนยันตัวตน) — ไรเดอร์รอบ 2
  */
 
@@ -19,12 +20,15 @@ import { useTheme, spacing, radii, typography } from '@/theme';
 import { Button3D, Card3D, EmptyState, Icon, Pill, Screen, resultHaptic, type IconName } from '@/components/ui';
 import {
   getRiderDocuments,
+  getRiderStatus,
   uploadRiderDocument,
   type RiderDocumentType,
   type RiderDocumentsResponse,
+  type RiderVehicleRequest,
 } from '@/services/api/riderApi';
 import { pickFromGallery, takePhoto } from '@/components/rider/photo';
 import { NavyCard, ProgressRing, useRiderTones } from '@/components/rider/RiderVisuals';
+import { RiderVehicleRequestCard } from '@/components/rider/RiderVehicleRequestCard';
 import { useSensitiveScreen } from '@/hooks/useSensitiveScreen';
 import { TourTarget } from '@/components/eve/tour/EveTour';
 
@@ -47,6 +51,7 @@ export default function RiderDocumentsScreen() {
 
   const [data, setData] = useState<RiderDocumentsResponse | null>(null);
   const [uploads, setUploads] = useState<Partial<Record<RiderDocumentType, UploadState>>>({});
+  const [vehicleRequest, setVehicleRequest] = useState<RiderVehicleRequest | null>(null);
   const [initialLoading, setInitialLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<{ code: string; message: string } | null>(null);
@@ -67,8 +72,10 @@ export default function RiderDocumentsScreen() {
     if (mode === 'initial') setInitialLoading(true);
     if (mode === 'refresh') setRefreshing(true);
 
-    const result = await getRiderDocuments();
+    const [result, status] = await Promise.all([getRiderDocuments(), getRiderStatus()]);
     if (!mountedRef.current || requestId !== requestIdRef.current) return;
+
+    if (status.success) setVehicleRequest(status.data.rider?.vehicle_request ?? null);
 
     if (result.success) {
       setData(result.data);
@@ -105,6 +112,7 @@ export default function RiderDocumentsScreen() {
           resultHaptic('success');
           setUploads((prev) => ({ ...prev, [type]: { status: 'idle', localUri: uri } }));
           const r = result.data;
+          if (r?.vehicle_request !== undefined) setVehicleRequest(r.vehicle_request);
           setData((prev) =>
             prev
               ? {
@@ -208,6 +216,10 @@ export default function RiderDocumentsScreen() {
           </View>
         </NavyCard>
       </TourTarget>
+
+      {vehicleRequest?.status === 'pending' && (
+        <RiderVehicleRequestCard request={vehicleRequest} hideDocumentsButton style={styles.block} />
+      )}
 
       {/* ---------- เช็กลิสต์เอกสาร ---------- */}
       {docs.map((doc, index) => {

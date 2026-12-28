@@ -28,7 +28,9 @@
     $docCfg = [
         'uploadUrl' => $uploadUrl,
         'isApproved' => $isApproved,
-        'sensitive' => ['id_card', 'driver_license', 'vehicle_registration'],
+        // มีคำขอเปลี่ยนรถค้าง → เอกสารรถแนบกับคำขอ ไม่ปิดรับงาน จึงไม่ต้องเตือน
+        'vehicleRequestPending' => $vehicleRequestPending = ($vehicleRequest['status'] ?? null) === 'pending',
+        'sensitive' => $vehicleRequestPending ? ['id_card'] : ['id_card', 'driver_license', 'vehicle_registration'],
         'docs' => collect($documents)->mapWithKeys(fn ($d) => [$d['type'] => [
             'uploaded' => (bool) $d['uploaded'],
             'required' => (bool) $d['required'],
@@ -75,6 +77,11 @@
             </div>
         </div>
     </div>
+
+    @include('user.rider.partials.vehicle-request', ['vehicleRequest' => $vehicleRequest])
+    @if($vehicleRequestPending)
+        <p class="nvm-note"><svg class="nvm-ico"><use href="#nvm-i-info"/></svg>รูปทะเบียนรถและใบขับขี่ที่อัปโหลดตอนนี้จะเป็นของรถคันใหม่ เอกสารคันเดิมยังใช้ได้จนกว่าแอดมินอนุมัติ</p>
+    @endif
 
     {{-- ── สถานะ ──────────────────────────────────────────────── --}}
     @if($rider->status === 'rejected')
@@ -305,6 +312,13 @@
 
                 if (!res.ok) {
                     window.rdApi.toast(res.message, 'error');
+                    return;
+                }
+
+                // รูปเข้าไปอยู่กับคำขอเปลี่ยนรถ → โหลดหน้าใหม่ให้การ์ดคำขอตรงกับความจริง
+                if (cfg.vehicleRequestPending && type !== 'id_card' && type !== 'profile') {
+                    window.rdApi.toast('แนบเอกสารกับคำขอเปลี่ยนรถแล้ว', 'success');
+                    window.location.reload();
                     return;
                 }
 

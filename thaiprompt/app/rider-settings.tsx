@@ -4,9 +4,9 @@
  * - GET /rider/status → เติมฟอร์ม · PUT /rider/profile ส่ง "ทุกช่อง" ทุกครั้ง
  *   (server ล้างความชอบงานที่ไม่ได้ส่งมา เหมือนฟอร์มเว็บ — server รุ่นเก่าที่ยังไม่ส่งค่าความชอบงานกลับมา
  *    → ไม่ให้บันทึกจากแอป กันค่าบนเว็บถูกล้างโดยไม่ตั้งใจ)
- * - กฎเดียวกับ server: เบอร์ 0 + 8–9 หลัก · ทะเบียนบังคับเมื่อมอเตอร์ไซค์/รถยนต์ · รัศมี 1–50 กม. · ค่าส่งขั้นต่ำ 0–1,000
- * - มีงานค้างอยู่ → เปลี่ยนยานพาหนะไม่ได้ (409 HAS_ACTIVE_JOB)
- * - ไรเดอร์ที่อนุมัติแล้วเปลี่ยนยานพาหนะ → ถามยืนยันก่อน (ต้องรอทีมงานตรวจเอกสารใหม่ ระหว่างนั้นรับงานไม่ได้)
+ * - กฎเดียวกับ server: เบอร์ 0 + 8–9 หลัก · รัศมี 1–50 กม. · ค่าส่งขั้นต่ำ 0–1,000 · ข้อมูลรถ → riderVehicle.ts
+ * - ไรเดอร์ที่อนุมัติแล้วเปลี่ยนรถ (ประเภท ทะเบียน เครื่องยนต์ ขนาด เชื้อเพลิง) → ถามยืนยัน แล้วส่งเป็นคำขอให้แอดมินอนุมัติ
+ *   ระหว่างรอ ข้อมูลรถยังเป็นคันเดิมและรับงานต่อได้ · ไม่แตะข้อมูลรถเลย = ไม่บังคับกรอกเครื่องยนต์
  * - ยังไม่บันทึกแล้วจะออก → ถามก่อนทิ้งการแก้ไข · ดึงลงเพื่อรีเฟรชไม่ทับสิ่งที่กำลังแก้
  * - ไรเดอร์รอบ 2: สวิตช์ "ให้ลูกค้าเห็นฉันบนแผนที่ไรเดอร์ใกล้ฉัน" (show_on_nearby — ส่งไปกับ PUT /rider/profile
  *   เฉพาะเมื่อ server ส่งค่านี้มา) + จำนวนหัวใจจากลูกค้า (hearts_count) · หน้านี้กันแคปหน้าจอ
@@ -24,7 +24,7 @@ import {
   type RiderJobType,
   type RiderProfileBody,
   type RiderStatus,
-  type RiderVehicleType,
+  type RiderVehicleOptions,
 } from '@/services/api/riderApi';
 import {
   Button3D,
@@ -44,6 +44,21 @@ import { Field, StickyBar } from '@/components/shop';
 import { IconTile, NoticeBanner } from '@/components/merchant';
 import { SkeletonCard } from '@/components/merchant/SkeletonBlock';
 import { VEHICLES, digitsOnly, isValidThaiPhone } from '@/components/rider/riderHelpers';
+import {
+  changeVehicleType,
+  isSameVehicle,
+  needsVehicleApproval,
+  validateVehicle,
+  vehicleBody,
+  vehicleDraftFrom,
+  vehicleErrorsFrom,
+  vehicleNeedsPlate,
+  type VehicleDraft,
+  type VehicleErrors,
+} from '@/components/rider/riderVehicle';
+import { useRiderVehicleOptions } from '@/components/rider/useRiderVehicleOptions';
+import { VehicleBrandField, VehicleColorField, VehicleEngineFields, VehiclePlateField } from '@/components/rider/RiderVehicleFields';
+import { RiderVehicleRequestCard } from '@/components/rider/RiderVehicleRequestCard';
 import { useSensitiveScreen } from '@/hooks/useSensitiveScreen';
 import { useTheme, radii, spacing, typography } from '@/theme';
 
@@ -61,10 +76,7 @@ const RADIUS_QUICK = [3, 5, 10, 20];
 
 interface SettingsDraft {
   phone: string;
-  vehicle_type: RiderVehicleType;
-  vehicle_plate: string;
-  vehicle_brand: string;
-  vehicle_color: string;
+  vehicle: VehicleDraft;
   useRadius: boolean;
   radius: number;
   minFeeText: string;
@@ -73,14 +85,11 @@ interface SettingsDraft {
   showOnNearby: boolean | null;
 }
 
-type DraftErrors = Partial<Record<'phone' | 'vehicle_plate' | 'vehicle_brand' | 'vehicle_color' | 'radius' | 'minFeeText' | 'jobTypes', string>>;
+type DraftErrors = VehicleErrors & Partial<Record<'phone' | 'radius' | 'minFeeText' | 'jobTypes', string>>;
 
 const draftFrom = (r: RiderStatus): SettingsDraft => ({
   phone: r.phone || '',
-  vehicle_type: r.vehicle_type || 'motorcycle',
-  vehicle_plate: r.vehicle_plate || '',
-  vehicle_brand: r.vehicle_brand || '',
-  vehicle_color: r.vehicle_color || '',
+  vehicle: vehicleDraftFrom(r),
   useRadius: typeof r.preferred_radius_km === 'number' && r.preferred_radius_km > 0,
   radius:
     typeof r.preferred_radius_km === 'number' && r.preferred_radius_km > 0
@@ -99,25 +108,17 @@ const draftFrom = (r: RiderStatus): SettingsDraft => ({
 const serialize = (d: SettingsDraft): string =>
   JSON.stringify([
     digitsOnly(d.phone),
-    d.vehicle_type,
-    d.vehicle_plate.trim(),
-    d.vehicle_brand.trim(),
-    d.vehicle_color.trim(),
+    Object.values(d.vehicle).map((v) => v.trim()),
     d.useRadius ? d.radius : null,
     d.minFeeText.trim(),
     [...d.jobTypes].sort(),
     d.showOnNearby,
   ]);
 
-const needsPlate = (type: RiderVehicleType) => VEHICLES.find((v) => v.value === type)?.needsPlate ?? false;
-
-const validate = (d: SettingsDraft): DraftErrors => {
-  const e: DraftErrors = {};
+/** vehicleTouched = false → ไม่ตรวจข้อมูลรถ (แก้แค่เบอร์/รัศมี ไม่ต้องกรอกเครื่องยนต์ก่อน) */
+const validate = (d: SettingsDraft, options: RiderVehicleOptions | null, vehicleTouched: boolean): DraftErrors => {
+  const e: DraftErrors = vehicleTouched ? validateVehicle(d.vehicle, options) : {};
   if (!isValidThaiPhone(d.phone)) e.phone = 'เบอร์โทรศัพท์ไม่ถูกต้อง (ตัวเลข 9-10 หลัก ขึ้นต้นด้วย 0)';
-  if (needsPlate(d.vehicle_type) && !d.vehicle_plate.trim()) e.vehicle_plate = 'กรุณากรอกทะเบียนรถ';
-  if (d.vehicle_plate.trim().length > 20) e.vehicle_plate = 'ทะเบียนรถยาวได้ไม่เกิน 20 ตัวอักษร';
-  if (d.vehicle_brand.trim().length > 100) e.vehicle_brand = 'ยาวได้ไม่เกิน 100 ตัวอักษร';
-  if (d.vehicle_color.trim().length > 50) e.vehicle_color = 'ยาวได้ไม่เกิน 50 ตัวอักษร';
   if (d.useRadius && (d.radius < RADIUS_MIN || d.radius > RADIUS_MAX)) e.radius = `รัศมีต้องอยู่ระหว่าง ${RADIUS_MIN}–${RADIUS_MAX} กม.`;
   if (d.minFeeText.trim() !== '') {
     const fee = Number(d.minFeeText.trim());
@@ -128,15 +129,11 @@ const validate = (d: SettingsDraft): DraftErrors => {
   return e;
 };
 
-const toBody = (d: SettingsDraft): RiderProfileBody => {
-  const clean = (v: string) => v.trim();
+const toBody = (d: SettingsDraft, options: RiderVehicleOptions | null, vehicleTouched: boolean): RiderProfileBody => {
   const body: RiderProfileBody = {
+    // ส่งข้อมูลรถเสมอ (ว่าง = ลบค่าเดิม) · ช่องเครื่องยนต์ส่งเฉพาะเมื่อแก้ข้อมูลรถ
+    ...vehicleBody(d.vehicle, options, vehicleTouched),
     phone: digitsOnly(d.phone),
-    vehicle_type: d.vehicle_type,
-    // ส่งทุกช่องเสมอ (ว่าง = ลบค่าเดิม) — ตรงกับฟอร์มเว็บ
-    vehicle_plate: needsPlate(d.vehicle_type) ? clean(d.vehicle_plate) : clean(d.vehicle_plate) || undefined,
-    vehicle_brand: d.vehicle_type === 'walk' ? undefined : clean(d.vehicle_brand) || undefined,
-    vehicle_color: d.vehicle_type === 'walk' ? undefined : clean(d.vehicle_color) || undefined,
     preferred_job_types: d.jobTypes,
     preferred_radius_km: d.useRadius ? d.radius : null,
     preferred_min_fee: d.minFeeText.trim() !== '' ? Number(d.minFeeText.trim()) : null,
@@ -164,6 +161,7 @@ export default function RiderSettingsScreen() {
   const [notice, setNotice] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [saving, setSaving] = useState(false);
+  const vehicleOptions = useRiderVehicleOptions(isAuthenticated);
 
   const mountedRef = useRef(true);
   const dirtyRef = useRef(false);
@@ -245,21 +243,34 @@ export default function RiderSettingsScreen() {
   // server รุ่นเก่าไม่ส่งค่าความชอบงานมา → บันทึกจากแอปจะล้างค่าที่ตั้งบนเว็บ
   const prefsSupported = !!rider && Array.isArray(rider.preferred_job_types);
   const isApproved = !!rider && (rider.status === 'approved' || rider.status === 'suspended');
-  const hasActiveJob = !!rider?.active_job_id;
-  const vehicleChanged = !!rider && !!draft && draft.vehicle_type !== rider.vehicle_type;
+  const originalVehicle = vehicleDraftFrom(rider);
+  const vehicleTouched = !!draft && !isSameVehicle(originalVehicle, draft.vehicle);
+  /** แก้รอบนี้ต้องส่งให้แอดมินอนุมัติ (ใบสมัครที่ยังไม่อนุมัติแก้ได้เลย) */
+  const needsApproval = isApproved && vehicleTouched && !!draft && needsVehicleApproval(originalVehicle, draft.vehicle);
+
+  const updateVehicle = (patch: Partial<VehicleDraft>) => {
+    setDraft((prev) => (prev ? { ...prev, vehicle: { ...prev.vehicle, ...patch } } : prev));
+    setFormError(null);
+    setErrors((prev) => ({ ...prev, ...Object.fromEntries(Object.keys(patch).map((key) => [key, undefined])) }));
+  };
 
   const doSave = async () => {
     if (!draft || saving) return;
     setSaving(true);
-    const res = await updateRiderProfile(toBody(draft));
+    const res = await updateRiderProfile(toBody(draft, vehicleOptions.options, vehicleTouched));
     if (!mountedRef.current) return;
     setSaving(false);
     if (res.success) {
       resultHaptic('success');
       apply(res.data.rider);
       flash(res.message || 'บันทึกการตั้งค่าแล้ว');
-      if (res.data.vehicle_changed && res.data.rider.documents_missing.length > 0) {
-        Alert.alert('อัปโหลดเอกสารของคันใหม่', res.message || 'เปลี่ยนยานพาหนะแล้ว กรุณาอัปโหลดเอกสารเพิ่มเติม', [
+      const missing = res.data.vehicle_requested
+        ? (res.data.rider.vehicle_request?.documents_missing ?? [])
+        : res.data.vehicle_changed
+          ? res.data.rider.documents_missing
+          : [];
+      if (missing.length > 0) {
+        Alert.alert('อัปโหลดเอกสารของรถคันใหม่', res.message || 'กรุณาอัปโหลดเอกสารของรถคันใหม่', [
           { text: 'ไว้ก่อน', style: 'cancel' },
           { text: 'อัปโหลดเอกสาร', onPress: () => router.push('/rider-documents' as never) },
         ]);
@@ -267,37 +278,37 @@ export default function RiderSettingsScreen() {
       return;
     }
     resultHaptic('error');
-    const fieldErrors: DraftErrors = {};
+    const fieldErrors: DraftErrors = vehicleErrorsFrom(res.errors);
     const e = res.errors || {};
     if (e.phone?.[0]) fieldErrors.phone = e.phone[0];
-    if (e.vehicle_plate?.[0]) fieldErrors.vehicle_plate = e.vehicle_plate[0];
-    if (e.vehicle_brand?.[0]) fieldErrors.vehicle_brand = e.vehicle_brand[0];
-    if (e.vehicle_color?.[0]) fieldErrors.vehicle_color = e.vehicle_color[0];
     if (e.preferred_radius_km?.[0]) fieldErrors.radius = e.preferred_radius_km[0];
     if (e.preferred_min_fee?.[0]) fieldErrors.minFeeText = e.preferred_min_fee[0];
     const jobErr = Object.keys(e).find((k) => k.startsWith('preferred_job_types'));
     if (jobErr) fieldErrors.jobTypes = e[jobErr]?.[0];
     setErrors(fieldErrors);
     setFormError(res.message);
-    if (res.code === 'HAS_ACTIVE_JOB') load('refresh');
   };
 
   const save = () => {
     if (!draft || saving || !dirty || !prefsSupported) return;
-    const found = validate(draft);
+    if (vehicleTouched && ['loading', 'error'].includes(vehicleOptions.state)) {
+      setFormError('ยังโหลดตัวเลือกเครื่องยนต์และเชื้อเพลิงไม่เสร็จ ลองใหม่อีกครั้งนะ');
+      return;
+    }
+    const found = validate(draft, vehicleOptions.options, vehicleTouched);
     setErrors(found);
     if (Object.keys(found).length > 0) {
       resultHaptic('warning');
       setFormError('ตรวจช่องที่มีข้อความสีแดงก่อนนะ');
       return;
     }
-    if (vehicleChanged && isApproved) {
+    if (needsApproval) {
       Alert.alert(
-        'เปลี่ยนยานพาหนะ?',
-        `ต้องรอทีมงานตรวจเอกสารใหม่ ระหว่างนั้นรับงานไม่ได้${needsPlate(draft.vehicle_type) ? ' และต้องอัปโหลดใบขับขี่ + ทะเบียนรถของคันใหม่' : ''}`,
+        'ส่งคำขอเปลี่ยนข้อมูลรถ?',
+        'แอดมินต้องอนุมัติก่อน ข้อมูลรถจึงจะเปลี่ยน ระหว่างรอใช้รถคันเดิมรับงานต่อได้ ตรวจให้ตรงกับเล่มทะเบียนรถก่อนส่งนะ',
         [
-          { text: 'ยกเลิก', style: 'cancel' },
-          { text: 'เปลี่ยนยานพาหนะ', style: 'destructive', onPress: () => doSave() },
+          { text: 'กลับไปตรวจ', style: 'cancel' },
+          { text: 'ส่งคำขอ', onPress: () => doSave() },
         ]
       );
       return;
@@ -362,7 +373,9 @@ export default function RiderSettingsScreen() {
 
   const hearts = typeof rider?.hearts_count === 'number' ? Math.max(0, Math.round(rider.hearts_count)) : null;
 
-  const renderForm = (d: SettingsDraft, r: RiderStatus) => (
+  const renderForm = (d: SettingsDraft, r: RiderStatus) => {
+    const vehicleFields = { value: d.vehicle, options: vehicleOptions.options, errors, onChange: updateVehicle, disabled: saving };
+    return (
     <>
       {!!notice && <NoticeBanner tone="success" text={notice} style={styles.block} />}
 
@@ -413,6 +426,22 @@ export default function RiderSettingsScreen() {
         </TourTarget>
       )}
 
+      {!!r.vehicle_request && (
+        <TourTarget id="rider.app.settings.vehicle-request">
+          <RiderVehicleRequestCard
+            key={r.vehicle_request.id}
+            request={r.vehicle_request}
+            onCancelled={(next) => {
+              // ไม่ทับสิ่งที่กำลังแก้อยู่
+              if (dirtyRef.current) setRider(next);
+              else apply(next);
+              flash('ยกเลิกคำขอเปลี่ยนรถแล้ว');
+            }}
+            style={styles.sectionBottom}
+          />
+        </TourTarget>
+      )}
+
       {/* ---------- ยานพาหนะและการติดต่อ ---------- */}
       <Card3D padding={spacing.lg}>
         <View style={styles.head}>
@@ -438,75 +467,52 @@ export default function RiderSettingsScreen() {
             ประเภทยานพาหนะ<Text style={{ color: colors.danger }}> *</Text>
           </Text>
           <View style={styles.chips}>
-            {VEHICLES.map((v) => {
-              const locked = hasActiveJob && v.value !== r.vehicle_type;
-              return (
-                <Chip
-                  key={v.value}
-                  label={v.label}
-                  icon={v.icon}
-                  tone="gold"
-                  selected={d.vehicle_type === v.value}
-                  disabled={saving || locked}
-                  onPress={() => {
-                    selectionHaptic();
-                    update({ vehicle_type: v.value }, 'vehicle_plate');
-                  }}
-                />
-              );
-            })}
+            {VEHICLES.map((v) => (
+              <Chip
+                key={v.value}
+                label={v.label}
+                icon={v.icon}
+                tone="gold"
+                selected={d.vehicle.vehicle_type === v.value}
+                disabled={saving}
+                onPress={() => {
+                  if (v.value === d.vehicle.vehicle_type) return;
+                  selectionHaptic();
+                  updateVehicle(changeVehicleType(v.value, originalVehicle));
+                }}
+              />
+            ))}
           </View>
         </TourTarget>
-        {hasActiveJob && (
-          <View style={styles.inlineNote}>
-            <Icon name="lock" size={14} color={colors.textMuted} />
-            <Text style={[typography.caption, styles.flex, { color: colors.textMuted }]}>เปลี่ยนยานพาหนะได้หลังส่งงานปัจจุบันเสร็จ</Text>
-          </View>
-        )}
-        {isApproved && vehicleChanged && (
+        {needsApproval && (
           <NoticeBanner
             tone="warning"
-            text={`เปลี่ยนยานพาหนะแล้วต้องรอทีมงานตรวจเอกสารใหม่ ระหว่างนั้นรับงานไม่ได้${needsPlate(d.vehicle_type) ? ' และต้องอัปโหลดใบขับขี่ + ทะเบียนรถของคันใหม่' : ''}`}
+            text="เปลี่ยนข้อมูลรถต้องให้แอดมินอนุมัติก่อน ระหว่างรอใช้รถคันเดิมรับงานต่อได้"
+            style={styles.block}
+          />
+        )}
+        {r.vehicle_specs_complete === false && !vehicleTouched && !r.vehicle_request && (
+          <NoticeBanner
+            tone="warning"
+            text="ยังไม่มีข้อมูลเครื่องยนต์และเชื้อเพลิงของรถคุณ กรอกให้ครบเพื่อให้ระบบคำนวณต้นทุนเที่ยววิ่งได้ถูกต้อง"
             style={styles.block}
           />
         )}
 
-        {needsPlate(d.vehicle_type) && (
+        {vehicleNeedsPlate(d.vehicle.vehicle_type) && (
           <TourTarget id="rider.app.settings.plate">
-            <Field
-              label="ทะเบียนรถ"
-              required
-              value={d.vehicle_plate}
-              onChangeText={(t) => update({ vehicle_plate: t }, 'vehicle_plate')}
-              placeholder="เช่น 1กข 1234"
-              maxLength={20}
-              editable={!saving}
-              error={errors.vehicle_plate}
-            />
+            <VehiclePlateField {...vehicleFields} />
           </TourTarget>
         )}
-        {d.vehicle_type !== 'walk' && (
-          <TourTarget id="rider.app.settings.brand-color" style={styles.row}>
-            <Field
-              label="ยี่ห้อ/รุ่น"
-              value={d.vehicle_brand}
-              onChangeText={(t) => update({ vehicle_brand: t }, 'vehicle_brand')}
-              placeholder="เช่น Honda Wave"
-              maxLength={100}
-              editable={!saving}
-              error={errors.vehicle_brand}
-              containerStyle={styles.flex}
-            />
-            <Field
-              label="สีรถ"
-              value={d.vehicle_color}
-              onChangeText={(t) => update({ vehicle_color: t }, 'vehicle_color')}
-              placeholder="เช่น แดง"
-              maxLength={50}
-              editable={!saving}
-              error={errors.vehicle_color}
-              containerStyle={styles.flex}
-            />
+        {d.vehicle.vehicle_type !== 'walk' && (
+          <TourTarget id="rider.app.settings.brand-color">
+            <VehicleBrandField key={d.vehicle.vehicle_type} {...vehicleFields} />
+            <VehicleColorField {...vehicleFields} />
+          </TourTarget>
+        )}
+        {vehicleNeedsPlate(d.vehicle.vehicle_type) && vehicleOptions.state !== 'unsupported' && (
+          <TourTarget id="rider.app.settings.engine">
+            <VehicleEngineFields {...vehicleFields} state={vehicleOptions.state} onRetry={vehicleOptions.reload} />
           </TourTarget>
         )}
       </Card3D>
@@ -629,7 +635,8 @@ export default function RiderSettingsScreen() {
         </View>
       </TourTarget>
     </>
-  );
+    );
+  };
 
   const ready = state.kind === 'ready' && !!draft && prefsSupported;
 
@@ -697,10 +704,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: spacing.md,
   },
-  row: {
-    flexDirection: 'row',
-    gap: spacing.sm,
-  },
   label: {
     marginTop: spacing.lg,
     marginBottom: spacing.xs,
@@ -713,12 +716,6 @@ const styles = StyleSheet.create({
   },
   centerChips: {
     justifyContent: 'center',
-    marginTop: spacing.sm,
-  },
-  inlineNote: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.xs,
     marginTop: spacing.sm,
   },
   switchRow: {

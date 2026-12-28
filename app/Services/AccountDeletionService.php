@@ -711,6 +711,13 @@ class AccountDeletionService
                 'availability' => 'offline',
                 'updated_at' => now(),
             ]);
+
+            // คำขอเปลี่ยนรถมีทะเบียนและรูปเอกสารของเจ้าของบัญชี (ไฟล์เก็บรายชื่อไว้ลบใน collectRiderFiles แล้ว)
+            if ($this->hasTable('rider_vehicle_requests')) {
+                DB::table('rider_vehicle_requests')
+                    ->whereIn('rider_id', DB::table('riders')->where('user_id', $userId)->select('id'))
+                    ->delete();
+            }
         }
     }
 
@@ -807,6 +814,15 @@ class AccountDeletionService
                 if ($value !== '' && ! preg_match('#^https?://#i', $value)) {
                     $files[] = $value;
                 }
+            }
+        }
+
+        if ($this->hasTable('rider_vehicle_requests')) {
+            $requests = DB::table('rider_vehicle_requests')
+                ->whereIn('rider_id', DB::table('riders')->where('user_id', $userId)->select('id'))
+                ->get(['vehicle_registration_image', 'driver_license_image']);
+            foreach ($requests as $row) {
+                $files = array_merge($files, array_values(array_filter([$row->vehicle_registration_image, $row->driver_license_image])));
             }
         }
 

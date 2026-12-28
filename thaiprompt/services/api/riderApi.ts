@@ -11,6 +11,7 @@
  */
 
 import {
+  apiDelete,
   apiGet,
   apiPost,
   apiPut,
@@ -101,6 +102,15 @@ export interface RiderStatus {
   vehicle_plate: string | null;
   vehicle_brand: string | null;
   vehicle_color: string | null;
+  /** ข้อมูลเครื่องยนต์ (2026-12-28) — server รุ่นเก่าไม่ส่งมา */
+  vehicle_engine_type?: string | null;
+  vehicle_engine_cc?: number | null;
+  vehicle_motor_kw?: number | null;
+  vehicle_fuel_type?: string | null;
+  vehicle_engine_text?: string | null;
+  vehicle_specs_complete?: boolean;
+  /** คำขอเปลี่ยนรถที่รออนุมัติ หรือเพิ่งไม่ผ่าน (null = ไม่มี) */
+  vehicle_request?: RiderVehicleRequest | null;
   /** ให้ลูกค้าเห็นบนแผนที่ "ไรเดอร์ใกล้ฉัน" (ตำแหน่งโดยประมาณ) — server รุ่นเก่าไม่ส่งมา */
   show_on_nearby?: boolean;
   /** หัวใจที่ได้จากลูกค้าทั้งหมด — server รุ่นเก่าไม่ส่งมา */
@@ -174,7 +184,80 @@ export interface RiderStatusResponse {
   rider: RiderStatus | null;
 }
 
-export interface RiderRegisterBody {
+/** ตัวเลือกข้อมูลรถ (GET /rider/vehicle-options) — แหล่งเดียวกับเว็บ */
+export interface RiderVehicleModel {
+  name: string;
+  engine_type: string;
+  engine_cc: number;
+  fuel_type: string;
+}
+
+export interface RiderVehicleTypeOptions {
+  label: string;
+  motor: boolean;
+  engines: Array<{ value: string; label: string; fuels: Array<{ value: string; label: string }> }>;
+  cc_range: [number, number] | null;
+  kw_range: [number, number] | null;
+  cc_choices: number[];
+  models: RiderVehicleModel[];
+}
+
+export interface RiderVehicleOptions {
+  types: Record<RiderVehicleType, RiderVehicleTypeOptions>;
+  colors: string[];
+}
+
+/** ข้อมูลรถที่ส่งไปกับใบสมัคร/โปรไฟล์ · vehicle_specs = 1 → server บังคับข้อมูลเครื่องยนต์ให้ครบ */
+export interface RiderVehicleSpecBody {
+  vehicle_type: RiderVehicleType;
+  /** บังคับเมื่อ motorcycle / car */
+  vehicle_plate?: string;
+  vehicle_brand?: string;
+  vehicle_color?: string;
+  vehicle_specs?: 1;
+  vehicle_engine_type?: string;
+  vehicle_engine_cc?: number;
+  vehicle_motor_kw?: number;
+  vehicle_fuel_type?: string;
+}
+
+/** คำขอเปลี่ยนรถ — แอดมินอนุมัติแล้วข้อมูลรถจึงเปลี่ยน ระหว่างรอใช้คันเดิมรับงานได้ */
+export interface RiderVehicleRequest {
+  id: number;
+  status: 'pending' | 'rejected';
+  status_text: string;
+  requested_text: string;
+  comparison: Array<{ field: string; label: string; from: string | null; to: string | null; changed: boolean }>;
+  documents_required: RiderDocumentType[];
+  documents_missing: RiderDocumentType[];
+  documents_missing_text: string | null;
+  reject_reason: string | null;
+  submitted_at: string | null;
+}
+
+/** ระยะจริงจาก GPS และต้นทุนเที่ยว — paid = false: แสดงให้เห็นเท่านั้น ยังไม่จ่ายจริง */
+export interface RiderTripCost {
+  paid: boolean;
+  notice: string;
+  quality: string;
+  on_route: boolean;
+  verdict_text: string;
+  gps_km: number;
+  planned_km: number;
+  approach_km: number;
+  duration_minutes: number;
+  traffic_minutes: number;
+  fuel_cost: number;
+  distance_extra: number;
+  fuel_extra: number;
+  traffic_extra: number;
+  extra_total: number;
+  quoted_earnings: number;
+  suggested_earnings: number;
+  vehicle_text: string | null;
+}
+
+export interface RiderRegisterBody extends RiderVehicleSpecBody {
   full_name: string;
   /** 0 + 8-9 หลัก (มีขีดได้) */
   phone: string;
@@ -186,11 +269,6 @@ export interface RiderRegisterBody {
   address: string;
   province?: string;
   district?: string;
-  vehicle_type: RiderVehicleType;
-  /** บังคับเมื่อ motorcycle / car */
-  vehicle_plate?: string;
-  vehicle_brand?: string;
-  vehicle_color?: string;
   /** ติ๊กยินยอม PDPA แล้ว (2026-12-19) — server บันทึก riders.pdpa_consent_at · ส่ง false = 422 */
   pdpa_consent?: boolean;
 }
@@ -208,6 +286,8 @@ export interface RiderDocumentUploadResponse {
   documents_missing: RiderDocumentType[];
   documents_complete: boolean;
   documents_pending_review: boolean;
+  /** อัปเอกสารรถระหว่างมีคำขอเปลี่ยนรถ → รูปเข้าคำขอ (server รุ่นเก่าไม่ส่ง) */
+  vehicle_request?: RiderVehicleRequest | null;
 }
 
 export interface RiderDocumentsResponse {
@@ -235,12 +315,8 @@ export interface RiderPermissionsResponse {
   block_reason: RiderBlockReason | null;
 }
 
-export interface RiderProfileBody {
+export interface RiderProfileBody extends RiderVehicleSpecBody {
   phone: string;
-  vehicle_type: RiderVehicleType;
-  vehicle_plate?: string;
-  vehicle_brand?: string;
-  vehicle_color?: string;
   /** null = ไม่กำหนด (ล้างค่าเดิม) */
   preferred_radius_km?: number | null;
   preferred_min_fee?: number | null;
@@ -445,6 +521,8 @@ export interface RiderErrand {
 
 export interface RiderJobDetail extends RiderJobSummary {
   description: string | null;
+  /** เฉพาะงานของฉันที่ส่งเสร็จและคำนวณแล้ว · server รุ่นเก่าไม่ส่ง */
+  trip_cost?: RiderTripCost | null;
   /** มีเฉพาะงานฝากซื้อ · server รุ่นเก่าไม่ส่ง */
   errand?: RiderErrand | null;
   /**
@@ -677,9 +755,24 @@ export const grantLocationConsent = async (): Promise<ApiResult<RiderConsentResp
   };
 };
 
-/** PUT /rider/profile — เปลี่ยนยานพาหนะระหว่างมีงานได้ 409 HAS_ACTIVE_JOB */
-export const updateRiderProfile = (body: RiderProfileBody): Promise<ApiResult<{ vehicle_changed: boolean; rider: RiderStatus }>> =>
-  apiPut<{ vehicle_changed: boolean; rider: RiderStatus }>('/rider/profile', body);
+export interface RiderProfileResponse {
+  vehicle_changed: boolean;
+  /** ส่งเป็นคำขอให้แอดมินอนุมัติแล้ว (ข้อมูลรถยังเป็นคันเดิม) — server รุ่นเก่าไม่ส่ง */
+  vehicle_requested?: boolean;
+  rider: RiderStatus;
+}
+
+/** PUT /rider/profile — ไรเดอร์ที่อนุมัติแล้วเปลี่ยนข้อมูลรถ = ส่งคำขอให้แอดมินอนุมัติ */
+export const updateRiderProfile = (body: RiderProfileBody): Promise<ApiResult<RiderProfileResponse>> =>
+  apiPut<RiderProfileResponse>('/rider/profile', body);
+
+/** GET /rider/vehicle-options — server รุ่นเก่า = 404 */
+export const getRiderVehicleOptions = (): Promise<ApiResult<RiderVehicleOptions>> =>
+  apiGet<RiderVehicleOptions>('/rider/vehicle-options');
+
+/** DELETE /rider/vehicle-request — ยกเลิกคำขอเปลี่ยนรถที่รออยู่ */
+export const cancelRiderVehicleRequest = (): Promise<ApiResult<{ rider: RiderStatus }>> =>
+  apiDelete<{ rider: RiderStatus }>('/rider/vehicle-request');
 
 /**
  * POST /rider/deposit-plan {per_bill} — 🛡️ เลือกยอดหักเงินประกันต่อบิล (เปลี่ยนได้ ยกเลิกไม่ได้)

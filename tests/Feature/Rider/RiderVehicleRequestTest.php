@@ -1,0 +1,294 @@
+<?php
+
+namespace Tests\Feature\Rider;
+
+use App\Models\Rider;
+use App\Models\RiderJob;
+use App\Models\RiderLocation;
+use App\Models\RiderTripCost;
+use App\Models\RiderVehicleRequest;
+use App\Models\Setting;
+use App\Models\User;
+use App\Services\Rider\TripCostService;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Storage;
+use Laravel\Sanctum\Sanctum;
+use PHPUnit\Framework\Attributes\Group;
+use Tests\TestCase;
+
+/**
+ * คำขอเปลี่ยนรถ (แอดมินอนุมัติ) + ต้นทุนเที่ยววิ่งจาก GPS ที่แสดงผลอย่างเดียว — ต้องใช้ MySQL
+ */
+#[Group('rider')]
+class RiderVehicleRequestTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private const FROM = [13.7000, 100.5000];
+
+    private const TO = [13.7000, 100.5300];
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        Storage::fake('local');
+        Storage::fake('public');
+        Cache::flush();
+        config(['services.valhalla.enabled' => true, 'services.valhalla.url' => 'http://valhalla.test']);
+        Setting::set('rider.require_deposit', '0', 'boolean', 'rider');
+    }
+
+    private function makeRider(array $overrides = []): Rider
+    {
+        $user = User::factory()->create();
+        $rider = new Rider;
+        $rider->forceFill(array_merge([
+            'user_id' => $user->id,
+            'full_name' => 'ไรเดอร์ '.$user->id,
+            'phone' => '0812345678',
+            'status' => 'approved',
+            'availability' => 'offline',
+            'rider_type' => 'delivery',
+            'vehicle_type' => 'motorcycle',
+            'vehicle_plate' => '1กข 1234',
+            'vehicle_registration_image' => 'riders/old/reg.jpg',
+            'driver_license_image' => 'riders/old/lic.jpg',
+            'approved_at' => now(),
+        ], $overrides))->save();
+
+        return $rider->fresh();
+    }
+
+    private function newBike(array $overrides = []): array
+    {
+        return array_merge([
+            'phone' => '0812345678',
+            'vehicle_specs' => 1,
+            'vehicle_type' => 'motorcycle',
+            'vehicle_plate' => '2กค 5678',
+            'vehicle_brand' => 'Yamaha XMAX',
+            'vehicle_color' => 'ดำ',
+            'vehicle_engine_type' => 'injection',
+            'vehicle_engine_cc' => 300,
+            'vehicle_fuel_type' => 'gasohol_95',
+        ], $overrides);
+    }
+
+    private function admin(): User
+    {
+        $admin = User::factory()->create();
+        $admin->forceFill(['role' => 'super_admin', 'is_super_admin' => true])->save();
+
+        return $admin;
+    }
+
+    public function test_new_form_rejects_incomplete_or_impossible_specs(): void
+    {
+        Http::fake();
+        Sanctum::actingAs($this->makeRider()->user);
+
+        $this->putJson('/api/v1/rider/profile', $this->newBike(['vehicle_engine_type' => null, 'vehicle_engine_cc' => null, 'vehicle_fuel_type' => null, 'vehicle_plate' => 'abc']))
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['vehicle_engine_type', 'vehicle_engine_cc', 'vehicle_fuel_type', 'vehicle_plate']);
+
+        // มอเตอร์ไซค์หัวฉีดเติมดีเซลไม่ได้ · 5 ซีซีไม่มีจริง
+        $this->putJson('/api/v1/rider/profile', $this->newBike(['vehicle_fuel_type' => 'diesel', 'vehicle_engine_cc' => 5]))
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['vehicle_fuel_type', 'vehicle_engine_cc']);
+
+        $this->getJson('/api/v1/rider/vehicle-options')->assertOk()
+            ->assertJsonPath('data.types.motorcycle.engines.0.value', 'injection')
+            ->assertJsonPath('data.types.walk.motor', false);
+    }
+
+    public function test_request_needs_new_registration_then_admin_approves(): void
+    {
+        Http::fake();
+        $rider = $this->makeRider();
+        Storage::disk('local')->put('riders/old/reg.jpg', 'old');
+        Sanctum::actingAs($rider->user);
+
+        $this->putJson('/api/v1/rider/profile', $this->newBike())->assertOk()
+            ->assertJsonPath('data.vehicle_requested', true)
+            ->assertJsonPath('data.rider.vehicle_request.documents_missing', ['vehicle_registration']);
+        // กดซ้ำ = คำขอเดิม
+        $this->putJson('/api/v1/rider/profile', $this->newBike())->assertOk();
+        $this->assertSame(1, RiderVehicleRequest::count());
+
+        $request = RiderVehicleRequest::first();
+        $admin = $this->admin();
+        $this->actingAs($admin)->postJson(route('admin.riders.vehicle-request.approve', $request))
+            ->assertStatus(422)->assertJsonPath('code', 'DOCUMENTS_INCOMPLETE');
+
+        // รูปทะเบียนของคันใหม่เข้าไปอยู่กับคำขอ ไม่ทับของคันเดิม และไม่ปิดรับงาน
+        Sanctum::actingAs($rider->user);
+        $this->postJson('/api/v1/rider/document', ['type' => 'vehicle_registration', 'image' => UploadedFile::fake()->image('new.jpg')])
+            ->assertOk()->assertJsonPath('data.vehicle_request.documents_missing', []);
+        $this->assertSame('riders/old/reg.jpg', $rider->fresh()->vehicle_registration_image);
+        $this->assertNull($rider->fresh()->onlineBlockReason());
+        $newPath = $request->fresh()->vehicle_registration_image;
+
+        $this->actingAs($admin)->get(route('admin.riders.show', $rider))->assertOk()->assertSee('ขอเปลี่ยนรถ รออนุมัติ')->assertSee('2กค 5678');
+        $this->actingAs($admin)->get(route('admin.riders.index', ['needs_review' => 1]))->assertOk()->assertSee('ขอเปลี่ยนรถ รออนุมัติ');
+        $this->actingAs($admin)->get(route('admin.riders.vehicle-request.document', [$request, 'vehicle_registration']))->assertOk();
+
+        $this->actingAs($admin)->postJson(route('admin.riders.vehicle-request.approve', $request))->assertOk();
+
+        $fresh = $rider->fresh();
+        $this->assertSame('2กค 5678', $fresh->vehicle_plate);
+        $this->assertSame(300, $fresh->vehicle_engine_cc);
+        $this->assertSame($newPath, $fresh->vehicle_registration_image);
+        Storage::disk('local')->assertExists($newPath);
+        Storage::disk('local')->assertMissing('riders/old/reg.jpg');
+        $this->actingAs($admin)->postJson(route('admin.riders.vehicle-request.approve', $request))->assertStatus(409);
+    }
+
+    public function test_reject_keeps_old_vehicle_and_rider_sees_reason(): void
+    {
+        Http::fake();
+        $rider = $this->makeRider();
+        $this->actingAs($rider->user)->post(route('user.rider.settings.update'), $this->newBike())->assertSessionHasNoErrors();
+        $request = RiderVehicleRequest::firstOrFail();
+        $this->actingAs($rider->user)->get(route('user.rider.settings'))->assertOk()->assertSee('คำขอเปลี่ยนรถ')->assertSee('name="vehicle_engine_cc"', false);
+        $this->actingAs($rider->user)->get(route('user.rider.documents'))->assertOk()->assertSee('คำขอเปลี่ยนรถ');
+
+        $admin = $this->admin();
+        $this->actingAs($admin)->postJson(route('admin.riders.vehicle-request.reject', $request), [])->assertStatus(422);
+        $this->actingAs($admin)->postJson(route('admin.riders.vehicle-request.reject', $request), ['reason' => 'รูปไม่ชัด'])->assertOk();
+
+        $this->assertSame('1กข 1234', $rider->fresh()->vehicle_plate);
+        $this->actingAs($rider->user)->get(route('user.rider.settings'))->assertOk()->assertSee('รูปไม่ชัด');
+    }
+
+    public function test_approval_waits_until_active_job_is_done_and_rider_can_cancel(): void
+    {
+        Http::fake();
+        $rider = $this->makeRider();
+        $job = $this->job($rider, ['status' => 'delivering', 'delivered_at' => null]);
+        Sanctum::actingAs($rider->user);
+        // เปลี่ยนแค่เชื้อเพลิงของคันเดิม → ไม่ต้องแนบเอกสาร
+        $this->putJson('/api/v1/rider/profile', $this->newBike(['vehicle_plate' => '1กข1234']))->assertOk()
+            ->assertJsonPath('data.rider.vehicle_request.documents_missing', []);
+
+        $request = RiderVehicleRequest::firstOrFail();
+        $this->actingAs($this->admin())->postJson(route('admin.riders.vehicle-request.approve', $request))
+            ->assertStatus(409)->assertJsonPath('code', 'HAS_ACTIVE_JOB');
+
+        Sanctum::actingAs($rider->user);
+        $this->deleteJson('/api/v1/rider/vehicle-request')->assertOk()->assertJsonPath('data.rider.vehicle_request', null);
+        $this->assertSame('cancelled', $request->fresh()->status);
+        $this->assertNotNull($job);
+    }
+
+    private function job(Rider $rider, array $overrides = []): RiderJob
+    {
+        $job = new RiderJob;
+        $job->forceFill(array_merge([
+            'job_number' => 'T'.uniqid(),
+            'rider_id' => $rider->id,
+            'customer_id' => User::factory()->create()->id,
+            'job_type' => 'delivery',
+            'title' => 'ทดสอบ',
+            'status' => 'completed',
+            'pickup_address' => 'ร้าน',
+            'pickup_latitude' => self::FROM[0],
+            'pickup_longitude' => self::FROM[1],
+            'delivery_address' => 'บ้าน',
+            'delivery_latitude' => self::TO[0],
+            'delivery_longitude' => self::TO[1],
+            'distance_km' => 3.24,
+            'total_fee' => 33,
+            'platform_fee' => 6.6,
+            'rider_earnings' => 26.4,
+            'accepted_at' => now()->subMinutes(40),
+            'picked_up_at' => now()->subMinutes(30),
+            'delivered_at' => now()->subMinutes(2),
+        ], $overrides))->save();
+
+        return $job->fresh();
+    }
+
+    /** วิ่งเส้นตรงจากร้านไปบ้าน · $offsetLat = เบี่ยงกลางทาง · $stopSeconds = จอดติดกลางทาง */
+    private function drive(RiderJob $job, float $offsetLat = 0.0, int $stopSeconds = 0): void
+    {
+        $time = $job->picked_up_at->copy()->addSeconds(5);
+        for ($i = 0; $i <= 30; $i++) {
+            $middle = $i > 8 && $i < 22;
+            RiderLocation::create([
+                'rider_id' => $job->rider_id, 'job_id' => $job->id,
+                'latitude' => self::FROM[0] + ($middle ? $offsetLat : 0),
+                'longitude' => self::FROM[1] + $i * 0.001,
+                'accuracy' => 10, 'recorded_at' => $time,
+            ]);
+            $time = $time->copy()->addSeconds(15 + ($i === 15 ? $stopSeconds : 0));
+        }
+    }
+
+    private function fakeRoute(): void
+    {
+        $shape = \App\Services\Routing\Polyline::encode([self::FROM, self::TO], 6);
+        Http::fake(['*/route' => Http::response(['trip' => ['summary' => ['length' => 3.24, 'time' => 400], 'legs' => [['shape' => $shape]]]])]);
+    }
+
+    public function test_trip_cost_is_shown_but_never_paid(): void
+    {
+        $this->fakeRoute();
+        $rider = $this->makeRider(['vehicle_engine_type' => 'injection', 'vehicle_engine_cc' => 300, 'vehicle_fuel_type' => 'gasohol_95']);
+        $job = $this->job($rider);
+        $this->drive($job, 0.0, 285);
+
+        $this->artisan('rider:trip-cost')->assertSuccessful();
+
+        $cost = RiderTripCost::where('job_id', $job->id)->firstOrFail();
+        $this->assertSame('good', $cost->quality);
+        $this->assertTrue($cost->on_route);
+        $this->assertEqualsWithDelta(3.24, $cost->gps_km, 0.05);
+        // ติด ~4.7 นาที ฟรี 3 นาที · รถ 300 ซีซีกินน้ำมันกว่ารถอ้างอิง
+        $this->assertGreaterThan(1.0, $cost->traffic_extra);
+        $this->assertGreaterThan(0.5, $cost->fuel_extra);
+        $this->assertSame(0.0, $cost->distance_extra);
+        $this->assertSame('26.40', number_format((float) $job->fresh()->rider_earnings, 2));
+        $this->assertDatabaseCount('wallet_transactions', 0);
+
+        Sanctum::actingAs($rider->user);
+        $this->getJson('/api/v1/rider/jobs/'.$job->id)->assertOk()
+            ->assertJsonPath('data.job.trip_cost.paid', false);
+        $this->assertNull($job->toApiDetail(null)['trip_cost'], 'หน้าติดตามของลูกค้าต้องไม่เห็น');
+        $this->actingAs($rider->user)->get(route('user.rider.jobs.show', $job->id))->assertOk()->assertSee('ระยะวิ่งจริงและต้นทุนเที่ยว');
+        $admin = $this->admin();
+        $this->actingAs($admin)->get(route('admin.rider-jobs.show', $job))->assertOk()->assertSee('ต้นทุนเที่ยวจาก GPS');
+        $this->actingAs($admin)->get(route('admin.riders.settings'))->assertOk()->assertSee('ราคาเชื้อเพลิงที่ใช้คำนวณ');
+    }
+
+    public function test_leaving_the_route_removes_every_extra(): void
+    {
+        $this->fakeRoute();
+        $rider = $this->makeRider(['vehicle_engine_type' => 'injection', 'vehicle_engine_cc' => 300, 'vehicle_fuel_type' => 'gasohol_95']);
+        $job = $this->job($rider);
+        // ห่างเส้นทาง ~330 ม. ตลอดช่วงกลาง
+        $this->drive($job, 0.003, 285);
+
+        $cost = app(TripCostService::class)->calculate($job);
+
+        $this->assertFalse($cost->on_route);
+        $this->assertSame(0.0, $cost->extra_total);
+        $this->assertSame(26.4, $cost->suggested_earnings);
+    }
+
+    public function test_missing_gps_gives_no_extra_and_route_outage_is_retried(): void
+    {
+        $rider = $this->makeRider();
+        $job = $this->job($rider);
+
+        Http::fake(['*/route' => Http::sequence()->push('', 503)->push(['trip' => null], 200)]);
+        $this->assertNull(app(TripCostService::class)->calculate($job));
+
+        $cost = app(TripCostService::class)->calculate($job);
+        $this->assertSame('none', $cost->quality);
+        $this->assertSame(0.0, $cost->extra_total);
+    }
+}

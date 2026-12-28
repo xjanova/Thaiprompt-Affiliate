@@ -83,6 +83,9 @@
                                     <div class="min-w-0">
                                         <a href="{{ route('admin.riders.show', $rider) }}" class="tr-link">{{ $rider->full_name }}</a>
                                         <div class="text-xs text-tr-muted">#{{ $rider->id }} · สมัคร {{ $rider->created_at?->thaidate('j M Y') }}</div>
+                                        @if (in_array($rider->id, $vehicleRequestRiderIds, false))
+                                            <div class="mt-1">@include('admin.riders.partials.pill', ['pillTone' => 'warn', 'pillText' => 'ขอเปลี่ยนรถ รออนุมัติ', 'pillIcon' => 'fa-motorcycle', 'pillTitle' => null])</div>
+                                        @endif
                                         @if ($rider->documents_changed_at)
                                             <div class="mt-1">@include('admin.riders.partials.pill', ['pillTone' => 'info', 'pillText' => 'เอกสารเปลี่ยน รอตรวจ', 'pillIcon' => 'fa-file-circle-exclamation', 'pillTitle' => null])</div>
                                         @endif

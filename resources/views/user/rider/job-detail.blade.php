@@ -244,6 +244,11 @@
         @include('user.rider.partials.job-cargo', ['cargo' => $jobData['cargo'] ?? [], 'compact' => false])
     </section>
 
+    {{-- 🧮 ระยะ GPS จริง + ต้นทุนเที่ยว (แสดงผลอย่างเดียว) --}}
+    @if(!empty($jobData['trip_cost']))
+        @include('user.rider.partials.trip-cost', ['trip' => $jobData['trip_cost']])
+    @endif
+
     {{-- ── ผลงาน: ส่งไม่สำเร็จ / ยกเลิก ─────────────────────────── --}}
     @if(!empty($jobData['failure']))
         <section class="nvm-card nvm-alert nvm-alert--bad" role="status" data-tour="rider.job.result">

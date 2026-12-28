@@ -12,6 +12,7 @@ use App\Models\FreshMarketOrder;
 use App\Models\Order;
 use App\Models\Rider;
 use App\Models\RiderJob;
+use App\Models\RiderTripCost;
 use App\Services\DeliveryFeeCalculator;
 use App\Services\FreshMarketService;
 use App\Services\Rider\FailureReviewService;
@@ -177,6 +178,7 @@ class RiderJobController extends Controller
             'dispatchAttempts' => $job->dispatch_attempts ?? [],
             'handover' => $this->handoverPanel($job),
             'failureReview' => $this->failureReviewPanel($job),
+            'tripCost' => RiderTripCost::where('job_id', $job->id)->first(),
             'pageTitle' => 'รายละเอียดงาน: #'.$job->job_number,
         ]);
     }
