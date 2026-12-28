@@ -77,6 +77,18 @@ class CategoryIconsTest extends TestCase
         $this->assertSame($expected, CategoryIcons::key($slug, $name));
     }
 
+    public function test_standard_categories_have_their_own_icon_file(): void
+    {
+        foreach (CategoryIcons::OWN_ICON_SLUGS as $slug) {
+            $this->assertFileExists(public_path("images/store-templates/icons/category/{$slug}.webp"));
+            $this->assertStringEndsWith("icons/category/{$slug}.webp", CategoryIcons::forCategory(['slug' => $slug, 'name' => 'x'], 'royal_night'));
+        }
+
+        // ชุดลายเส้นและหมวดที่ผู้ขายตั้งเองยังใช้การจับคำแบบเดิม
+        $this->assertStringEndsWith('icons/gallery_minimal/cat-food.webp', CategoryIcons::forCategory(['slug' => 'food-noodles', 'name' => 'ก๋วยเตี๋ยว เส้น'], 'gallery_minimal'));
+        $this->assertStringEndsWith('icons/royal_night/cat-food.webp', CategoryIcons::forCategory(['slug' => 'my-noodles', 'name' => 'อาหารเส้น'], 'royal_night'));
+    }
+
     public function test_unknown_set_and_key_fall_back_safely(): void
     {
         $this->assertStringEndsWith('icons/fresh_cream/cat-all.webp', CategoryIcons::url('../../etc/passwd', 'nope'));

@@ -62,6 +62,32 @@ class CategoryIcons
     public const SETS = ['royal_night', 'fresh_cream', 'gallery_minimal'];
 
     /**
+     * หมวดมาตรฐานของระบบที่มีไอคอนของตัวเอง (จับด้วย slug ตรงตัว — ชื่อไฟล์ = slug)
+     *
+     * ไฟล์อยู่ที่ public/images/store-templates/icons/category/{slug}.webp (192×192 พื้นโปร่งใส)
+     * หมวดที่ผู้ขายตั้งเอง (slug อื่น) ยังใช้การจับคำแบบเดิม
+     *
+     * @var list<string>
+     */
+    public const OWN_ICON_SLUGS = [
+        'fresh-meat', 'fresh-seafood', 'fresh-eggs', 'fresh-herbs',
+        'fresh-rice-grains', 'fresh-processed-meat', 'fresh-dried-goods', 'fresh-chili-paste',
+        'fresh-flowers-offerings', 'sai-mu-pixiu', 'sai-mu-pyramid', 'sai-mu-pichong',
+        'sai-mu-zodiac', 'wallet-topup', 'lazada-affiliate', 'food-and-beverages',
+        'food-made-to-order', 'food-rice-curry', 'food-noodles', 'food-rice-dishes',
+        'food-isan', 'food-northern', 'food-southern', 'food-grill-bbq',
+        'food-cooked-seafood', 'food-street-snacks', 'food-japanese', 'food-korean',
+        'food-chinese', 'food-western', 'food-fast-food', 'food-healthy',
+        'food-vegetarian', 'food-halal', 'food-catering-box', 'dessert-thai',
+        'dessert-bakery', 'dessert-ice-cream', 'dessert-sweets', 'drink-coffee',
+        'drink-tea', 'drink-juice-smoothie', 'packaged-instant-food', 'packaged-snacks',
+        'packaged-drinks', 'packaged-sauces', 'packaged-coffee-tea', 'packaged-otop',
+    ];
+
+    /** ชุดที่ใช้ไอคอนเฉพาะหมวดได้ (ภาพ 3D สี) — gallery_minimal เป็นลายเส้น จึงใช้ชุดเดิมของตัวเอง */
+    private const OWN_ICON_SETS = ['royal_night', 'fresh_cream'];
+
+    /**
      * คีย์ทั้งหมดที่มีไฟล์ (25 ตัวต่อชุด)
      *
      * @return list<string>
@@ -141,6 +167,13 @@ class CategoryIcons
     {
         $slug = is_array($category) ? ($category['slug'] ?? null) : ($category->slug ?? null);
         $name = is_array($category) ? ($category['name'] ?? null) : ($category->name ?? null);
+
+        $set = in_array($set, self::SETS, true) ? $set : StorefrontTemplates::resolve($set);
+
+        // หมวดมาตรฐานมีไอคอนของตัวเอง — ไม่ให้อาหารทุกประเภทใช้ชามเดียวกันหมด
+        if (in_array($slug, self::OWN_ICON_SLUGS, true) && in_array($set, self::OWN_ICON_SETS, true)) {
+            return asset("images/store-templates/icons/category/{$slug}.webp");
+        }
 
         return self::url(self::key($slug, $name), $set);
     }
