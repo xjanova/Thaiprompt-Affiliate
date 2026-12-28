@@ -222,10 +222,24 @@ export interface RiderVehicleSpecBody {
 }
 
 /** คำขอเปลี่ยนรถ — แอดมินอนุมัติแล้วข้อมูลรถจึงเปลี่ยน ระหว่างรอใช้คันเดิมรับงานได้ */
+export type RequestedVehicle = Pick<
+  RiderStatus,
+  | 'vehicle_type'
+  | 'vehicle_plate'
+  | 'vehicle_brand'
+  | 'vehicle_color'
+  | 'vehicle_engine_type'
+  | 'vehicle_engine_cc'
+  | 'vehicle_motor_kw'
+  | 'vehicle_fuel_type'
+>;
+
 export interface RiderVehicleRequest {
   id: number;
   status: 'pending' | 'rejected';
   status_text: string;
+  /** ข้อมูลรถที่ขอเปลี่ยน — ฟอร์มตั้งค่าแสดงค่านี้ระหว่างรออนุมัติ */
+  requested?: RequestedVehicle | null;
   requested_text: string;
   comparison: Array<{ field: string; label: string; from: string | null; to: string | null; changed: boolean }>;
   documents_required: RiderDocumentType[];

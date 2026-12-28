@@ -153,7 +153,10 @@ class RiderVehicleRequestTest extends TestCase
         $rider = $this->makeRider();
         $this->actingAs($rider->user)->post(route('user.rider.settings.update'), $this->newBike())->assertSessionHasNoErrors();
         $request = RiderVehicleRequest::firstOrFail();
-        $this->actingAs($rider->user)->get(route('user.rider.settings'))->assertOk()->assertSee('คำขอเปลี่ยนรถ')->assertSee('name="vehicle_engine_cc"', false);
+        $this->actingAs($rider->user)->get(route('user.rider.settings'))->assertOk()->assertSee('คำขอเปลี่ยนรถ')->assertSee('name="vehicle_engine_cc"', false)
+            // ฟอร์มแสดงค่าใหม่ที่ส่งไว้ ไม่ใช่คันเดิม
+            ->assertSee('value="2กค 5678"', false)->assertDontSee('value="1กข 1234"', false);
+        $this->assertSame('1กข 1234', $rider->fresh()->vehicle_plate);
         $this->actingAs($rider->user)->get(route('user.rider.documents'))->assertOk()->assertSee('คำขอเปลี่ยนรถ');
 
         $admin = $this->admin();

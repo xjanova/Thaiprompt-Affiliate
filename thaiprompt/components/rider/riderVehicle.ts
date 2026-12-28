@@ -6,6 +6,7 @@
  */
 
 import type {
+  RequestedVehicle,
   RiderStatus,
   RiderVehicleModel,
   RiderVehicleOptions,
@@ -33,7 +34,7 @@ const PLATE_REGEX = /^(\d{0,2}[ก-ฮ]{1,3}|\d{2,3})[\s-]?\d{1,4}(\s*[ก-๙][
 
 export const vehicleNeedsPlate = (type: RiderVehicleType): boolean => VEHICLES.find((v) => v.value === type)?.needsPlate ?? false;
 
-export const vehicleDraftFrom = (r?: RiderStatus | null): VehicleDraft => ({
+export const vehicleDraftFrom = (r?: RequestedVehicle | null): VehicleDraft => ({
   vehicle_type: r?.vehicle_type || 'motorcycle',
   vehicle_plate: r?.vehicle_plate || '',
   vehicle_brand: r?.vehicle_brand || '',
@@ -43,6 +44,13 @@ export const vehicleDraftFrom = (r?: RiderStatus | null): VehicleDraft => ({
   vehicle_motor_kw: r?.vehicle_motor_kw ? String(r.vehicle_motor_kw) : '',
   vehicle_fuel_type: r?.vehicle_fuel_type || '',
 });
+
+/** ข้อมูลรถที่ส่งขอเปลี่ยนไว้และยังรอแอดมินอนุมัติ (ไม่มีคำขอรออยู่ = null) */
+export const pendingVehicle = (r?: RiderStatus | null): RequestedVehicle | null =>
+  r?.vehicle_request?.status === 'pending' ? (r.vehicle_request.requested ?? null) : null;
+
+/** ค่าที่แสดงในฟอร์มตั้งค่า: มีคำขอรออนุมัติ → ค่าที่ส่งไว้ ไม่ใช่คันเดิม (ไม่งั้นดูเหมือนบันทึกไม่ติด) */
+export const formVehicleFrom = (r?: RiderStatus | null): VehicleDraft => vehicleDraftFrom(pendingVehicle(r) ?? r);
 
 /** ค่าที่ต่างกันจริง (ไม่นับช่องว่างหัวท้าย) */
 export const isSameVehicle = (a: VehicleDraft, b: VehicleDraft): boolean =>

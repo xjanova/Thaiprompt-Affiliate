@@ -7,6 +7,7 @@
  * - กฎเดียวกับ server: เบอร์ 0 + 8–9 หลัก · รัศมี 1–50 กม. · ค่าส่งขั้นต่ำ 0–1,000 · ข้อมูลรถ → riderVehicle.ts
  * - ไรเดอร์ที่อนุมัติแล้วเปลี่ยนรถ (ประเภท ทะเบียน เครื่องยนต์ ขนาด เชื้อเพลิง) → ถามยืนยัน แล้วส่งเป็นคำขอให้แอดมินอนุมัติ
  *   ระหว่างรอ ข้อมูลรถยังเป็นคันเดิมและรับงานต่อได้ · ไม่แตะข้อมูลรถเลย = ไม่บังคับกรอกเครื่องยนต์
+ * - มีคำขอรออนุมัติ → ฟอร์มแสดงค่าที่ส่งไว้ (ไม่ใช่คันเดิม) พร้อมป้ายบอกว่ารออนุมัติ
  * - ยังไม่บันทึกแล้วจะออก → ถามก่อนทิ้งการแก้ไข · ดึงลงเพื่อรีเฟรชไม่ทับสิ่งที่กำลังแก้
  * - ไรเดอร์รอบ 2: สวิตช์ "ให้ลูกค้าเห็นฉันบนแผนที่ไรเดอร์ใกล้ฉัน" (show_on_nearby — ส่งไปกับ PUT /rider/profile
  *   เฉพาะเมื่อ server ส่งค่านี้มา) + จำนวนหัวใจจากลูกค้า (hearts_count) · หน้านี้กันแคปหน้าจอ
@@ -46,8 +47,10 @@ import { SkeletonCard } from '@/components/merchant/SkeletonBlock';
 import { VEHICLES, digitsOnly, isValidThaiPhone } from '@/components/rider/riderHelpers';
 import {
   changeVehicleType,
+  formVehicleFrom,
   isSameVehicle,
   needsVehicleApproval,
+  pendingVehicle,
   validateVehicle,
   vehicleBody,
   vehicleDraftFrom,
@@ -89,7 +92,7 @@ type DraftErrors = VehicleErrors & Partial<Record<'phone' | 'radius' | 'minFeeTe
 
 const draftFrom = (r: RiderStatus): SettingsDraft => ({
   phone: r.phone || '',
-  vehicle: vehicleDraftFrom(r),
+  vehicle: formVehicleFrom(r),
   useRadius: typeof r.preferred_radius_km === 'number' && r.preferred_radius_km > 0,
   radius:
     typeof r.preferred_radius_km === 'number' && r.preferred_radius_km > 0
@@ -129,10 +132,10 @@ const validate = (d: SettingsDraft, options: RiderVehicleOptions | null, vehicle
   return e;
 };
 
-const toBody = (d: SettingsDraft, options: RiderVehicleOptions | null, vehicleTouched: boolean): RiderProfileBody => {
+const toBody = (d: SettingsDraft, options: RiderVehicleOptions | null, sendSpecs: boolean): RiderProfileBody => {
   const body: RiderProfileBody = {
-    // ส่งข้อมูลรถเสมอ (ว่าง = ลบค่าเดิม) · ช่องเครื่องยนต์ส่งเฉพาะเมื่อแก้ข้อมูลรถ
-    ...vehicleBody(d.vehicle, options, vehicleTouched),
+    // ส่งข้อมูลรถเสมอ (ว่าง = ลบค่าเดิม) · ช่องเครื่องยนต์ส่งเมื่อแก้ข้อมูลรถ หรือมีคำขอรออนุมัติ
+    ...vehicleBody(d.vehicle, options, sendSpecs),
     phone: digitsOnly(d.phone),
     preferred_job_types: d.jobTypes,
     preferred_radius_km: d.useRadius ? d.radius : null,
@@ -243,8 +246,11 @@ export default function RiderSettingsScreen() {
   // server รุ่นเก่าไม่ส่งค่าความชอบงานมา → บันทึกจากแอปจะล้างค่าที่ตั้งบนเว็บ
   const prefsSupported = !!rider && Array.isArray(rider.preferred_job_types);
   const isApproved = !!rider && (rider.status === 'approved' || rider.status === 'suspended');
-  const originalVehicle = vehicleDraftFrom(rider);
+  const originalVehicle = formVehicleFrom(rider);
+  const hasPendingVehicle = !!pendingVehicle(rider);
   const vehicleTouched = !!draft && !isSameVehicle(originalVehicle, draft.vehicle);
+  /** มีคำขอรออยู่ → ส่งเครื่องยนต์ไปด้วยเสมอ ไม่งั้น server เอาค่าของคันเดิมไปทับคำขอ */
+  const sendSpecs = vehicleTouched || (hasPendingVehicle && !!originalVehicle.vehicle_engine_type);
   /** แก้รอบนี้ต้องส่งให้แอดมินอนุมัติ (ใบสมัครที่ยังไม่อนุมัติแก้ได้เลย) */
   const needsApproval = isApproved && vehicleTouched && !!draft && needsVehicleApproval(originalVehicle, draft.vehicle);
 
@@ -257,7 +263,7 @@ export default function RiderSettingsScreen() {
   const doSave = async () => {
     if (!draft || saving) return;
     setSaving(true);
-    const res = await updateRiderProfile(toBody(draft, vehicleOptions.options, vehicleTouched));
+    const res = await updateRiderProfile(toBody(draft, vehicleOptions.options, sendSpecs));
     if (!mountedRef.current) return;
     setSaving(false);
     if (res.success) {
@@ -291,7 +297,7 @@ export default function RiderSettingsScreen() {
 
   const save = () => {
     if (!draft || saving || !dirty || !prefsSupported) return;
-    if (vehicleTouched && ['loading', 'error'].includes(vehicleOptions.state)) {
+    if (sendSpecs && ['loading', 'error'].includes(vehicleOptions.state)) {
       setFormError('ยังโหลดตัวเลือกเครื่องยนต์และเชื้อเพลิงไม่เสร็จ ลองใหม่อีกครั้งนะ');
       return;
     }
@@ -300,6 +306,12 @@ export default function RiderSettingsScreen() {
     if (Object.keys(found).length > 0) {
       resultHaptic('warning');
       setFormError('ตรวจช่องที่มีข้อความสีแดงก่อนนะ');
+      return;
+    }
+    // แก้กลับเป็นคันเดิม = ต้องยกเลิกคำขอ (บันทึกเฉยๆ คำขอยังค้างอยู่)
+    if (hasPendingVehicle && vehicleTouched && !needsVehicleApproval(vehicleDraftFrom(rider), draft.vehicle)) {
+      resultHaptic('warning');
+      setFormError('ข้อมูลนี้ตรงกับรถคันเดิมแล้ว ถ้าไม่เปลี่ยนรถ ให้กด "ยกเลิกคำขอ" ในการ์ดคำขอเปลี่ยนรถด้านบน');
       return;
     }
     if (needsApproval) {
@@ -484,6 +496,13 @@ export default function RiderSettingsScreen() {
             ))}
           </View>
         </TourTarget>
+        {hasPendingVehicle && !vehicleTouched && (
+          <NoticeBanner
+            tone="warning"
+            text="ข้อมูลรถด้านล่างคือค่าใหม่ที่ส่งไว้ กำลังรอแอดมินอนุมัติ ระหว่างนี้ยังรับงานด้วยรถคันเดิม"
+            style={styles.block}
+          />
+        )}
         {needsApproval && (
           <NoticeBanner
             tone="warning"
