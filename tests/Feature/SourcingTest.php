@@ -19,6 +19,7 @@ use App\Services\Sourcing\SourcingPlanner;
 use App\Services\Sourcing\SourcingPricing;
 use App\Services\Sourcing\SourcingPublisher;
 use App\Services\Sourcing\SourcingPurchases;
+use App\Services\Sourcing\SourcingQueue;
 use App\Services\Sourcing\SourcingSelector;
 use App\Support\SourcingSettings;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -49,6 +50,7 @@ class SourcingTest extends TestCase
         SourcingKeyword::query()->delete();
         $this->category = ProductCategory::create(['name' => 'หมวดทดสอบหาของ', 'slug' => 'sourcing-test', 'is_active' => true]);
         [$this->worker, $this->token] = SourcingWorker::issue('เครื่องทดสอบ');
+        SourcingSettings::save(['page_gap_seconds' => 0]);
     }
 
     public function test_the_worker_needs_a_valid_token_and_a_revoked_one_stops_working(): void
@@ -183,6 +185,23 @@ class SourcingTest extends TestCase
 
         $this->finish($first, ['items' => [$this->row()]]);
         $this->assertSame('leased', SourcingJob::where('public_id', $first['id'])->value('status'));
+    }
+
+    public function test_background_pages_are_spaced_out_but_waiting_people_are_served_at_once(): void
+    {
+        SourcingSettings::save(['page_gap_seconds' => 60]);
+        $queue = app(SourcingQueue::class);
+        foreach (['ก', 'ข'] as $word) {
+            $queue->push('lazada', SourcingJob::SEARCH, SourcingJob::ORIGIN_AUTO, ['keyword' => $word, 'page' => 1], SourcingJob::PRIORITY_AUTO);
+        }
+        $this->assertSame('ก', $this->claim('search')['payload']['keyword']);
+        $this->api('claim', ['wait' => 0])->assertOk()->assertJsonPath('job', null);
+
+        $queue->push('lazada', SourcingJob::SEARCH, SourcingJob::ORIGIN_EVE, ['keyword' => 'ลูกค้ารอ', 'page' => 1], SourcingJob::PRIORITY_CUSTOMER);
+        $this->assertSame('ลูกค้ารอ', $this->claim('search')['payload']['keyword']);
+
+        $this->travel(80)->seconds();
+        $this->assertSame('ข', $this->claim('search')['payload']['keyword']);
     }
 
     public function test_a_paid_order_is_queued_to_buy_and_a_cost_rise_needs_a_person(): void

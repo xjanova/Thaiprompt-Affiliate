@@ -5,6 +5,8 @@ namespace App\Services\Sourcing;
 use App\Models\Sourcing\SourcingJob;
 use App\Models\Sourcing\SourcingWorker;
 use App\Services\RiderNotificationService;
+use App\Support\SourcingSettings;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
@@ -39,8 +41,14 @@ class SourcingQueue
 
     public function claim(SourcingWorker $worker): ?SourcingJob
     {
-        return DB::transaction(function () use ($worker) {
-            $job = SourcingJob::where('status', 'queued')->orderBy('priority')->orderBy('id')->lockForUpdate()->first();
+        // งานเบื้องหลังเดินช้า ๆ ไม่เปิดหน้าต้นทางถี่ — งานที่ลูกค้าหรือแอดมินรออยู่ไม่ต้องรอจังหวะนี้
+        $key = 'sourcing:background:'.$worker->id;
+        $resting = Cache::has($key);
+
+        $job = DB::transaction(function () use ($worker, $resting) {
+            $job = SourcingJob::where('status', 'queued')
+                ->when($resting, fn ($q) => $q->where('priority', '<', SourcingJob::PRIORITY_AUTO))
+                ->orderBy('priority')->orderBy('id')->lockForUpdate()->first();
             $job?->forceFill([
                 'status' => 'leased',
                 'worker_id' => $worker->id,
@@ -51,6 +59,13 @@ class SourcingQueue
 
             return $job;
         });
+
+        if ($job && $job->priority >= SourcingJob::PRIORITY_AUTO && ($gap = SourcingSettings::get('page_gap_seconds')) > 0) {
+            // บวกเวลาสุ่มเล็กน้อย ไม่ให้เปิดหน้าตรงจังหวะเดิมทุกครั้ง
+            Cache::put($key, true, $gap + random_int(0, intdiv($gap, 4)));
+        }
+
+        return $job;
     }
 
     /**

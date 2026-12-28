@@ -25,6 +25,7 @@ class SourcingSettings
         'min_price' => ['float', 0, 1000000],
         'max_price' => ['float', 1, 1000000],
         'min_profit' => ['float', 0, 100000],
+        'page_gap_seconds' => ['int', 0, 3600],
         'recheck_hours' => ['int', 6, 168],
         'stale_hours' => ['int', 24, 720],
         'max_products' => ['int', 0, 100000],
