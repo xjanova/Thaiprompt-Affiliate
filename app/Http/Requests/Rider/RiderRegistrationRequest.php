@@ -4,6 +4,7 @@ namespace App\Http\Requests\Rider;
 
 use App\Models\Rider;
 use App\Rules\ThaiNationalId;
+use App\Services\Rider\VehicleSpec;
 use Illuminate\Contracts\Validation\Validator;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Http\Exceptions\HttpResponseException;
@@ -64,7 +65,7 @@ class RiderRegistrationRequest extends FormRequest
         // ไรเดอร์เดิมของผู้ใช้คนนี้ (สมัครใหม่หลังถูกปฏิเสธ / แก้ใบสมัคร) → ไม่นับว่าเลขบัตรซ้ำกับตัวเอง
         $ownRiderId = Rider::withTrashed()->where('user_id', (int) $this->user()?->id)->value('id');
 
-        return [
+        return array_merge([
             'full_name' => ['required', 'string', 'min:4', 'max:255'],
             'phone' => ['required', 'string', 'regex:/^0\d{8,9}$/'],
             'id_card_number' => [
@@ -86,7 +87,7 @@ class RiderRegistrationRequest extends FormRequest
             'vehicle_plate' => ['nullable', 'required_if:vehicle_type,motorcycle,car', 'string', 'max:20'],
             'vehicle_brand' => ['nullable', 'string', 'max:100'],
             'vehicle_color' => ['nullable', 'string', 'max:50'],
-        ];
+        ], VehicleSpec::rules($this->all()));
     }
 
     /**
@@ -120,7 +121,7 @@ class RiderRegistrationRequest extends FormRequest
             'vehicle_brand.max' => 'ยี่ห้อรถยาวเกินไป',
             'vehicle_color.max' => 'สีรถยาวเกินไป',
             'string' => 'ข้อมูลไม่ถูกต้อง',
-        ];
+        ] + VehicleSpec::messages();
     }
 
     /**
@@ -158,10 +159,8 @@ class RiderRegistrationRequest extends FormRequest
             'address' => $data['address'],
             'province' => $data['province'] ?? null,
             'district' => $data['district'] ?? null,
-            'vehicle_type' => $data['vehicle_type'],
-            'vehicle_plate' => ($data['vehicle_plate'] ?? '') !== '' ? $data['vehicle_plate'] : null,
-            'vehicle_brand' => ($data['vehicle_brand'] ?? '') !== '' ? $data['vehicle_brand'] : null,
-            'vehicle_color' => ($data['vehicle_color'] ?? '') !== '' ? $data['vehicle_color'] : null,
+            // แอปรุ่นเก่าไม่ส่งข้อมูลเครื่องยนต์ → ใบสมัครเดิมคงค่าที่เคยกรอก
+            ...VehicleSpec::normalize($data, Rider::withTrashed()->where('user_id', (int) $this->user()?->id)->first()),
         ];
     }
 }

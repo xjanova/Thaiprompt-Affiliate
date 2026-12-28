@@ -142,6 +142,24 @@ class DeliveryFeeCalculator
         'rider.weight_free_kg' => 1.0,
         'rider.weight_fee_per_kg' => 5.0,
         'rider.weight_max_kg' => 20.0,
+        // ===== ต้นทุนเที่ยววิ่งจาก GPS (2026-12-28) — คำนวณและแสดงผลอย่างเดียว ยังไม่จ่ายจริง (TripCostService) =====
+        // รถติด: นาทีแรกที่ไม่คิด · บาทต่อนาทีหลังจากนั้น · เส้นทาง: ห่างเส้นได้กี่เมตร · ออกนอกเส้นรวมเกินนี้ (ม.) = ไม่คิดส่วนเพิ่ม
+        'rider.trip_cost_enabled' => true,
+        'rider.trip_traffic_free_minutes' => 3.0,
+        'rider.trip_traffic_rate' => 1.0,
+        'rider.trip_route_tolerance_m' => 80,
+        'rider.trip_off_route_max_m' => 300,
+        // ราคาเชื้อเพลิงโดยประมาณ (บาท/ลิตร · NGV บาท/กก. · ไฟฟ้า บาท/หน่วย) — แอดมินปรับให้ตรงหน้าปั๊ม
+        'rider.fuel_price_gasohol_95' => 32.0,
+        'rider.fuel_price_gasohol_91' => 31.5,
+        'rider.fuel_price_gasoline_95' => 40.0,
+        'rider.fuel_price_e20' => 29.5,
+        'rider.fuel_price_e85' => 27.0,
+        'rider.fuel_price_diesel' => 31.5,
+        'rider.fuel_price_diesel_b20' => 31.5,
+        'rider.fuel_price_lpg' => 15.0,
+        'rider.fuel_price_ngv' => 19.5,
+        'rider.fuel_price_electricity' => 4.5,
         // ===== ฝากซื้อจากสาขาแบรนด์ (2026-12-22) — ปิดไว้จนกว่าแอปไรเดอร์รุ่นที่แจ้งราคาได้จะขึ้นสโตร์ =====
         'rider.errand_enabled' => false,
         'rider.errand_min_fee' => 20.0,

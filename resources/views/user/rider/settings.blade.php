@@ -1,8 +1,9 @@
 {{--
     ตั้งค่าไรเดอร์ (user.rider.settings) — ยานพาหนะ, ความชอบงาน, ความยินยอมแชร์ตำแหน่ง, การแจ้งเตือน · ธีมโนวาเต็ม
     Controller: User\RiderController@settings
-    ตัวแปร: rider, riderData, vehicleTypes, jobTypeOptions, preferences{job_types, radius_km, min_fee}, updateUrl, consentUrl, pageTitle
+    ตัวแปร: rider, riderData, vehicleTypes, jobTypeOptions, vehicleOptions, preferences{job_types, radius_km, min_fee}, updateUrl, consentUrl, pageTitle
     ฟอร์ม POST user.rider.settings.update: phone, vehicle_type, vehicle_plate, vehicle_brand, vehicle_color,
+          vehicle_engine_type, vehicle_engine_cc, vehicle_motor_kw, vehicle_fuel_type (partials/vehicle-fields),
           preferred_radius_km, preferred_min_fee, preferred_job_types[]
     ความยินยอม POST user.rider.consent {location_consent=1|0} (ถอนไม่ได้ระหว่างมีงาน)
 --}}
@@ -21,7 +22,6 @@
     $selectedJobTypes = (array) old('preferred_job_types', $preferences['job_types'] ?? []);
     $settingsCfg = [
         'vehicle' => $selectedVehicle,
-        'initialVehicle' => (string) $rider->vehicle_type,
         'useRadius' => $radius !== null && $radius !== '',
         'radius' => $radius !== null && $radius !== '' ? (float) $radius : 5,
     ];
@@ -49,6 +49,8 @@
         </section>
     @endif
 
+    @include('user.rider.partials.vehicle-request', ['vehicleRequest' => $rd['vehicle_request'] ?? null])
+
     {{-- ── ฟอร์มหลัก ─────────────────────────────────────────── --}}
     <form method="POST" action="{{ $updateUrl }}" class="nvm-form" x-data="rdSettings({{ \Illuminate\Support\Js::from($settingsCfg) }})"
           x-on:submit="guard($event)">
@@ -69,45 +71,24 @@
                     <div class="nvm-opts nvm-rd-opts" role="radiogroup" aria-labelledby="nvm-rd-vt">
                         @foreach($vehicleTypes as $value => $label)
                             <label class="nvm-opt">
-                                <input type="radio" name="vehicle_type" value="{{ $value }}" x-model="vehicle" @checked($selectedVehicle === $value) @disabled($hasActiveJob && $value !== $rider->vehicle_type)>
+                                <input type="radio" name="vehicle_type" value="{{ $value }}" x-model="vehicle" @checked($selectedVehicle === $value)>
                                 <span class="nvm-opt__ic"><svg class="nvm-ico"><use href="#nvm-i-{{ $ui::novaVehicleIcon($value) }}"/></svg></span>
                                 <b>{{ $label }}</b>
                             </label>
                         @endforeach
                     </div>
                     @error('vehicle_type')<span class="nvm-err">{{ $message }}</span>@enderror
-                    @if($hasActiveJob)
-                        <span class="nvm-help">เปลี่ยนยานพาหนะได้หลังส่งงานปัจจุบันเสร็จ</span>
-                    @endif
                 </div>
 
-                @if($isApproved)
-                    <div class="nvm-status is-warn" x-show="vehicle !== initialVehicle" x-cloak data-tour="rider.settings.vehicle-warn">
-                        <svg class="nvm-ico"><use href="#nvm-i-info"/></svg>
-                        <span>เปลี่ยนยานพาหนะแล้วต้องรอทีมงานตรวจเอกสารใหม่ ระหว่างนั้นรับงานไม่ได้
-                            <small x-show="vehicle === 'motorcycle' || vehicle === 'car'">และต้องอัปโหลดใบขับขี่ + ทะเบียนรถของคันใหม่</small>
-                        </span>
-                    </div>
-                @endif
+                <div class="nvm-status is-warn" data-tour="rider.settings.vehicle-warn">
+                    <svg class="nvm-ico"><use href="#nvm-i-info"/></svg>
+                    <span>เลือกให้ตรงกับเล่มทะเบียนรถ
+                        <small>{{ $isApproved ? 'เปลี่ยนรถแล้วต้องให้แอดมินอนุมัติ ระหว่างรอใช้คันเดิมรับงานต่อได้' : 'หลังได้รับอนุมัติแล้ว การเปลี่ยนรถต้องให้แอดมินอนุมัติทุกครั้ง' }}</small>
+                    </span>
+                </div>
 
-                <div class="nvm-rd-grid nvm-rd-grid--3" data-tour="rider.settings.vehicle-info">
-                    <div class="nvm-field">
-                        <label for="vehicle_plate" class="nvm-label">ทะเบียนรถ <em x-show="vehicle === 'motorcycle' || vehicle === 'car'">*</em></label>
-                        <input id="vehicle_plate" type="text" name="vehicle_plate" maxlength="20" class="nvm-input {{ $errors->has('vehicle_plate') ? 'is-bad' : '' }}"
-                               value="{{ old('vehicle_plate', $rider->vehicle_plate) }}" placeholder="เช่น 1กข 1234 กรุงเทพฯ"
-                               :required="vehicle === 'motorcycle' || vehicle === 'car'">
-                        @error('vehicle_plate')<span class="nvm-err">{{ $message }}</span>@enderror
-                    </div>
-                    <div class="nvm-field">
-                        <label for="vehicle_brand" class="nvm-label">ยี่ห้อ/รุ่น</label>
-                        <input id="vehicle_brand" type="text" name="vehicle_brand" maxlength="100" class="nvm-input" value="{{ old('vehicle_brand', $rider->vehicle_brand) }}" placeholder="เช่น Honda Wave">
-                        @error('vehicle_brand')<span class="nvm-err">{{ $message }}</span>@enderror
-                    </div>
-                    <div class="nvm-field">
-                        <label for="vehicle_color" class="nvm-label">สีรถ</label>
-                        <input id="vehicle_color" type="text" name="vehicle_color" maxlength="50" class="nvm-input" value="{{ old('vehicle_color', $rider->vehicle_color) }}" placeholder="เช่น แดง">
-                        @error('vehicle_color')<span class="nvm-err">{{ $message }}</span>@enderror
-                    </div>
+                <div data-tour="rider.settings.vehicle-info">
+                    @include('user.rider.partials.vehicle-fields')
                 </div>
             </div>
         </section>
@@ -263,7 +244,6 @@
     window.rdSettings = function (cfg) {
         return {
             vehicle: cfg.vehicle,
-            initialVehicle: cfg.initialVehicle,
             useRadius: !!cfg.useRadius,
             radius: cfg.radius,
             saving: false,

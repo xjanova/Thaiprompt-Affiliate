@@ -9,6 +9,8 @@ use App\Http\Requests\Rider\RiderRegistrationRequest;
 use App\Models\Rider;
 use App\Models\RiderJob;
 use App\Services\Rider\RiderDepositService;
+use App\Services\Rider\VehicleRequestService;
+use App\Services\Rider\VehicleSpec;
 use App\Services\RiderAccountService;
 use App\Services\RiderDispatchService;
 use App\Services\RiderEarningService;
@@ -47,6 +49,7 @@ class RiderApiController extends Controller
         private readonly RiderAccountService $accounts,
         private readonly RiderDispatchService $dispatch,
         private readonly RiderEarningService $earnings,
+        private readonly VehicleRequestService $vehicleRequests,
     ) {}
 
     // =====================================================
@@ -136,6 +139,7 @@ class RiderApiController extends Controller
                 'documents_missing' => $this->accounts->missingDocuments($rider),
                 'documents_complete' => $this->accounts->documentsComplete($rider),
                 'documents_pending_review' => $this->accounts->documentsChangedAt($rider) !== null,
+                'vehicle_request' => $this->vehicleRequests->payload($rider),
             ], 'อัปโหลดเอกสารสำเร็จ');
         });
     }
@@ -237,7 +241,8 @@ class RiderApiController extends Controller
     /**
      * PUT /rider/profile — แก้เบอร์/ยานพาหนะ/ความชอบงาน
      *
-     * เปลี่ยนยานพาหนะหลังอนุมัติ → แอดมินต้องตรวจซ้ำ (documents_pending_review = true) + อาจต้องอัปโหลดเอกสารเพิ่ม
+     * เปลี่ยนรถหลังอนุมัติ → เป็นคำขอรอแอดมินอนุมัติ (vehicle_requested = true, rider.vehicle_request) ข้อมูลรถเดิมไม่เปลี่ยน รับงานต่อได้
+     * vehicle_specs=1 = ฟอร์มรุ่นใหม่ บังคับกรอกเครื่องยนต์/ซีซี/เชื้อเพลิงให้ครบ (แอปรุ่นเก่าไม่ส่ง = ใช้ค่าเดิม)
      */
     public function updateProfile(Request $request): JsonResponse
     {
@@ -256,19 +261,39 @@ class RiderApiController extends Controller
                 'phone' => preg_replace('/[\s\-().]+/', '', (string) $request->input('phone')),
             ]);
 
-            $data = $this->validateRiderInput($request, RiderAccountService::profileRules(), RiderAccountService::profileMessages());
+            $data = $this->validateRiderInput($request, RiderAccountService::profileRules($request->all()), RiderAccountService::profileMessages());
 
-            ['rider' => $rider, 'vehicle_changed' => $vehicleChanged, 'missing' => $missing] = $this->accounts->updateProfile($rider, $data);
-
-            $message = 'บันทึกข้อมูลไรเดอร์แล้ว';
-            if ($vehicleChanged && $missing !== []) {
-                $message .= ' — กรุณาอัปโหลด'.$this->accounts->documentLabels($missing).'เพิ่มเติม';
-            }
+            $result = $this->accounts->updateProfile($rider, $data);
 
             return $this->ok([
-                'vehicle_changed' => $vehicleChanged,
-                'rider' => $this->riderPayload($rider),
-            ], $message);
+                'vehicle_changed' => $result['vehicle_changed'],
+                'vehicle_requested' => $result['vehicle_requested'],
+                'rider' => $this->riderPayload($result['rider']),
+            ], $this->accounts->profileSavedMessage($result, 'บันทึกข้อมูลไรเดอร์แล้ว'));
+        });
+    }
+
+    /**
+     * GET /rider/vehicle-options — ตัวเลือกเครื่องยนต์ เชื้อเพลิง ซีซี รุ่นยอดนิยม และสี (ใช้ในฟอร์มสมัครและตั้งค่า)
+     */
+    public function vehicleOptions(): JsonResponse
+    {
+        return $this->guard('vehicle_options', fn () => $this->ok(VehicleSpec::options(), 'ดึงตัวเลือกรถสำเร็จ'));
+    }
+
+    /**
+     * DELETE /rider/vehicle-request — ยกเลิกคำขอเปลี่ยนรถที่รออนุมัติ
+     */
+    public function cancelVehicleRequest(Request $request): JsonResponse
+    {
+        return $this->guard('cancel_vehicle_request', function () use ($request) {
+            $rider = $this->riderOrFail($request);
+            $cancelled = $this->vehicleRequests->cancelFor($rider);
+
+            return $this->ok(
+                ['rider' => $this->riderPayload($rider->fresh())],
+                $cancelled ? 'ยกเลิกคำขอเปลี่ยนรถแล้ว' : 'ไม่มีคำขอเปลี่ยนรถที่รออยู่'
+            );
         });
     }
 

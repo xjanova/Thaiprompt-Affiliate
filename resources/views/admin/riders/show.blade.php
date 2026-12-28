@@ -3,6 +3,7 @@
  | ตัวแปรจาก Admin\RiderController@show:
  |   $rider (with user), $jobStats{total,completed,cancelled,failed,earnings}, $recentJobs, $services,
  |   $documents[{type,label,uploaded,required,url}] (url = admin.riders.document — private disk), $missingDocuments, $missingDocumentLabels,
+ |   $vehicleRequest, $vehicleRequestMissing, $vehicleEngineText (คำขอเปลี่ยนรถ),
  |   $canApprove, $documentsChangedAt, $activeJob, $walletBalance, $lastLocation{latitude,longitude,updated_at,updated_ago,is_stale}|null,
  |   $riderData (RiderAccountService::statusPayload), $pageTitle
  |   $depositRecords, $depositRefundBlock, $depositCollected, $codOwed (เงินประกัน)
@@ -34,6 +35,7 @@
         ['พื้นที่', collect([$rider->district, $rider->province])->filter()->implode(', ') ?: '-'],
         ['ยานพาหนะ', $rider->vehicle_type_text.($rider->vehicle_brand ? ' · '.$rider->vehicle_brand : '').($rider->vehicle_color ? ' · สี'.$rider->vehicle_color : '')],
         ['ทะเบียนรถ', $rider->vehicle_plate ?: '-'],
+        ['เครื่องยนต์และเชื้อเพลิง', $vehicleEngineText ?? (\App\Services\Rider\VehicleSpec::isMotor($rider->vehicle_type) ? 'ยังไม่ได้กรอก' : '-')],
         ['ประเภท', $rider->rider_type_text],
         ['สมัครเมื่อ', $rider->created_at?->thaidate('j M Y H:i') ?? '-'],
         ['อนุมัติเมื่อ', $rider->approved_at ? $rider->approved_at->thaidate('j M Y H:i').($rider->approved_by ? ' โดย '.($actorNames[$rider->approved_by] ?? '#'.$rider->approved_by) : '') : '-'],
@@ -100,6 +102,9 @@
                 @if ($rider->suspended_by) · โดย {{ $actorNames[$rider->suspended_by] ?? '#'.$rider->suspended_by }} @endif
             </div>
         </div>
+    @endif
+    @if ($vehicleRequest)
+        @include('admin.riders.partials.vehicle-request')
     @endif
     @if ($documentsChangedAt)
         <div class="border-l-4 border-l-tr-info tr-card py-3.5 px-4 flex flex-wrap gap-3 items-center justify-between">

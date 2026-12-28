@@ -127,7 +127,8 @@ $ru = $user('rider-demo@example.test', 'ชาติ ส่งไว');
 $rider = Rider::query()->where('user_id', $ru->id)->first() ?? new Rider;
 $rider->forceFill($only('riders', [
     'user_id' => $ru->id, 'full_name' => 'ชาติ ส่งไว', 'phone' => '0800000000', 'status' => 'approved', 'availability' => 'online',
-    'rider_type' => 'delivery', 'vehicle_type' => 'motorcycle', 'vehicle_plate' => '1กข 0000', 'province' => 'กรุงเทพมหานคร',
+    'rider_type' => 'delivery', 'vehicle_type' => 'motorcycle', 'vehicle_plate' => '1กข 0000', 'vehicle_brand' => 'Honda Wave125i',
+    'vehicle_color' => 'แดง', 'vehicle_engine_type' => 'injection', 'vehicle_engine_cc' => 125, 'vehicle_fuel_type' => 'gasohol_95', 'province' => 'กรุงเทพมหานคร',
     'approved_at' => now()->subDays(20), 'pdpa_consent_at' => now(), 'share_location_consent_at' => now(), 'rating' => 4.9, 'rating_count' => 12,
     'total_jobs' => 14, 'completed_jobs' => 14, 'last_latitude' => 13.7300, 'last_longitude' => 100.5220, 'last_location_update' => now(),
 ]))->save();

@@ -2114,6 +2114,13 @@ Route::prefix('riders')->name('riders.')->group(function () {
     // ตรวจเอกสารที่ไรเดอร์เปลี่ยนหลังอนุมัติแล้ว
     Route::post('/{rider}/documents-reviewed', [RiderController::class, 'markDocumentsReviewed'])->name('documents-reviewed');
 
+    // 🛵 คำขอเปลี่ยนรถของไรเดอร์ที่อนุมัติแล้ว: ดูรูปที่แนบ / อนุมัติ / ไม่อนุมัติ
+    Route::get('/vehicle-requests/{vehicleRequest}/document/{type}', [RiderController::class, 'vehicleRequestDocument'])
+        ->where('type', 'driver_license|vehicle_registration')
+        ->name('vehicle-request.document');
+    Route::post('/vehicle-requests/{vehicleRequest}/approve', [RiderController::class, 'approveVehicleRequest'])->name('vehicle-request.approve');
+    Route::post('/vehicle-requests/{vehicleRequest}/reject', [RiderController::class, 'rejectVehicleRequest'])->name('vehicle-request.reject');
+
     // 🛡️ เงินประกันไรเดอร์: บันทึกเงินก้อนที่รับนอกระบบ / คืนเงินประกันตอนเลิก
     Route::post('/{rider}/deposit/record', [RiderController::class, 'recordDeposit'])->name('deposit.record');
     Route::post('/{rider}/deposit/refund', [RiderController::class, 'refundDeposit'])->name('deposit.refund');

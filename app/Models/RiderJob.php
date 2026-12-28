@@ -1456,6 +1456,8 @@ class RiderJob extends Model
                 'review_text' => ($viewer === null || $isMine) ? \App\Services\Rider\FailureReviewService::riderNotice($this) : null,
                 'evidence' => ($viewer === null || $isMine) ? ($this->failure_evidence ?? []) : [],
             ] : null,
+            // 🧮 (2026-12-28) ต้นทุนเที่ยวจาก GPS — ตัวเลขแสดงผล ยังไม่จ่ายจริง · เห็นเฉพาะไรเดอร์เจ้าของงาน
+            'trip_cost' => ($viewer !== null && $isMine) ? app(\App\Services\Rider\TripCostService::class)->payloadFor($this) : null,
             'cancellation' => $this->status === 'cancelled' ? [
                 'by' => $this->cancelled_by,
                 'reason' => $this->cancellation_reason,

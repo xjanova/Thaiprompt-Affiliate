@@ -77,6 +77,10 @@ class Rider extends Model
         'vehicle_plate',
         'vehicle_brand',
         'vehicle_color',
+        'vehicle_engine_type',
+        'vehicle_engine_cc',
+        'vehicle_motor_kw',
+        'vehicle_fuel_type',
         'id_card_image',
         'driver_license_image',
         'vehicle_registration_image',
@@ -129,6 +133,8 @@ class Rider extends Model
         'hearts_count' => 'integer',  // ไรเดอร์รอบ 2
         'show_on_nearby' => 'boolean',  // ไรเดอร์รอบ 2
         'birth_date' => 'date',
+        'vehicle_engine_cc' => 'integer',
+        'vehicle_motor_kw' => 'float',
         'gps_permission_granted' => 'boolean',
         'camera_permission_granted' => 'boolean',
         'microphone_permission_granted' => 'boolean',

@@ -5,8 +5,11 @@ namespace App\Services;
 use App\Exceptions\RiderJobException;
 use App\Models\Rider;
 use App\Models\RiderJob;
+use App\Models\RiderVehicleRequest;
 use App\Models\User;
 use App\Services\Rider\RiderDepositService;
+use App\Services\Rider\VehicleRequestService;
+use App\Services\Rider\VehicleSpec;
 use Carbon\Carbon;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\UploadedFile;
@@ -77,7 +80,10 @@ class RiderAccountService
         'brand_errand' => 'ฝากซื้อของจากร้านแบรนด์',
     ];
 
-    public function __construct(private readonly RiderNotificationService $notifier) {}
+    public function __construct(
+        private readonly RiderNotificationService $notifier,
+        private readonly VehicleRequestService $vehicleRequests,
+    ) {}
 
     // =====================================================
     // ค้นหา
@@ -161,6 +167,8 @@ class RiderAccountService
         }
 
         if ($outcome === 'reapplied') {
+            // สมัครใหม่ = ตรวจรถจากใบสมัครอยู่แล้ว คำขอเปลี่ยนรถที่ค้างไว้ใช้ไม่ได้
+            $this->vehicleRequests->cancelFor($rider);
             Log::info('Rider: re-applied', ['rider_id' => $rider->id]);
             $this->afterApplicationSubmitted($rider, 'reapplied');
         }
@@ -372,6 +380,7 @@ class RiderAccountService
      * บันทึกเอกสาร 1 รายการ (ทับไฟล์เดิม) บน private disk
      *
      * - ไรเดอร์ที่อนุมัติแล้วเปลี่ยนเอกสารสำคัญ → ตั้ง documents_changed_at + แจ้งแอดมินตรวจซ้ำ
+     * - มีคำขอเปลี่ยนรถรออนุมัติ → ทะเบียนรถ/ใบขับขี่แนบกับคำขอ ไม่ทับของคันที่ใช้อยู่ และยังรับงานต่อได้
      * - ใบสมัครที่รอตรวจ เอกสารครบเป็นครั้งแรก → แจ้งแอดมินว่าพร้อมตรวจ
      *
      * @throws RiderJobException INVALID_DOCUMENT_TYPE|UPLOAD_FAILED
@@ -395,6 +404,22 @@ class RiderAccountService
         if (! $path) {
             Log::error('Rider: cannot store document', ['rider_id' => $rider->id, 'type' => $type]);
             throw new RiderJobException('UPLOAD_FAILED', 'บันทึกไฟล์ไม่สำเร็จ กรุณาลองใหม่', 500);
+        }
+
+        // 🛵 (2026-12-28) เอกสารของรถคันใหม่ → เก็บไว้กับคำขอจนกว่าแอดมินอนุมัติ
+        if ($request = $this->pendingVehicleRequestFor($rider, $type)) {
+            try {
+                $attached = $this->vehicleRequests->attach($request, $rider, $type, $path);
+            } catch (\Throwable $e) {
+                $this->deleteDocumentFile($path);
+                throw $e;
+            }
+
+            if ($attached) {
+                Log::info('Rider: document attached to vehicle request', ['rider_id' => $rider->id, 'type' => $type]);
+
+                return $rider->fresh();
+            }
         }
 
         $needsReview = $this->wasEverApproved($rider) && in_array($type, self::REVIEW_SENSITIVE_TYPES, true);
@@ -445,8 +470,22 @@ class RiderAccountService
     public function documentResponse(Rider $rider, string $type): StreamedResponse
     {
         $meta = self::DOCUMENT_TYPES[$type] ?? null;
-        $path = $meta ? $rider->getAttribute($meta['column']) : null;
 
+        return $this->streamDocument($meta ? $rider->getAttribute($meta['column']) : null, "rider-{$rider->id}-{$type}");
+    }
+
+    /**
+     * เอกสารของรถคันใหม่ที่แนบกับคำขอ (ผู้เรียกต้องตรวจสิทธิ์ก่อนเสมอ)
+     */
+    public function vehicleRequestDocumentResponse(RiderVehicleRequest $request, string $type): StreamedResponse
+    {
+        $column = RiderVehicleRequest::DOCUMENT_COLUMNS[$type] ?? null;
+
+        return $this->streamDocument($column ? $request->getAttribute($column) : null, "vehicle-request-{$request->id}-{$type}");
+    }
+
+    private function streamDocument(?string $path, string $name): StreamedResponse
+    {
         if (! $path || str_contains($path, '..')) {
             abort(404, 'ไม่พบเอกสาร');
         }
@@ -457,7 +496,7 @@ class RiderAccountService
             if ($storage->exists($path)) {
                 $extension = pathinfo($path, PATHINFO_EXTENSION) ?: 'jpg';
 
-                return $storage->response($path, "rider-{$rider->id}-{$type}.{$extension}", [
+                return $storage->response($path, "{$name}.{$extension}", [
                     'Cache-Control' => 'private, no-store, max-age=0',
                     'X-Content-Type-Options' => 'nosniff',
                     'Content-Security-Policy' => "default-src 'none'",
@@ -495,11 +534,12 @@ class RiderAccountService
     /**
      * กฎตรวจข้อมูลโปรไฟล์ไรเดอร์ (ใช้ทั้งแอป PUT /rider/profile และเว็บ user.rider.settings.update)
      *
+     * @param  array<string, mixed>  $input  ค่าที่ส่งมา (กฎข้อมูลเครื่องยนต์ขึ้นกับประเภทรถ)
      * @return array<string, mixed>
      */
-    public static function profileRules(): array
+    public static function profileRules(array $input = []): array
     {
-        return [
+        return array_merge([
             'phone' => ['required', 'string', 'regex:/^0\d{8,9}$/'],
             'vehicle_type' => ['required', \Illuminate\Validation\Rule::in(array_keys(self::VEHICLE_TYPES))],
             'vehicle_plate' => ['nullable', 'required_if:vehicle_type,motorcycle,car', 'string', 'max:20'],
@@ -511,7 +551,7 @@ class RiderAccountService
             'preferred_job_types.*' => [\Illuminate\Validation\Rule::in(array_keys(self::JOB_TYPE_OPTIONS))],
             // ไรเดอร์รอบ 2 (social): แสดงบนแผนที่ "ไรเดอร์ใกล้ฉัน" (ตำแหน่งเบลอ) — ไม่ส่ง = ค่าเดิม
             'show_on_nearby' => ['nullable', 'boolean'],
-        ];
+        ], VehicleSpec::rules($input));
     }
 
     /**
@@ -525,68 +565,82 @@ class RiderAccountService
             'phone.regex' => 'เบอร์โทรศัพท์ไม่ถูกต้อง (ตัวเลข 9-10 หลัก ขึ้นต้นด้วย 0)',
             'vehicle_plate.required_if' => 'กรุณากรอกทะเบียนรถ',
             'preferred_job_types.*.in' => 'ประเภทงานที่เลือกไม่ถูกต้อง',
-        ];
+        ] + VehicleSpec::messages();
     }
 
     /**
      * บันทึกโปรไฟล์ + ความชอบงาน (ข้อมูลต้องผ่าน profileRules() แล้ว)
      *
-     * เปลี่ยนยานพาหนะ:
-     *   - ระหว่างมีงานไม่ได้ (ยานพาหนะผูกกับงานที่รับไปแล้ว)
-     *   - ไรเดอร์ที่อนุมัติแล้ว → ตั้ง documents_changed_at + แจ้งแอดมินตรวจซ้ำ
+     * เปลี่ยนรถ (ประเภท ทะเบียน เครื่องยนต์ ซีซี เชื้อเพลิง):
+     *   - ไรเดอร์ที่อนุมัติแล้ว → ส่งเป็นคำขอให้แอดมินอนุมัติ ระหว่างนี้ใช้คันเดิมรับงานต่อได้ (เจ้าของตัดสิน 2026-12-28)
+     *   - ใบสมัครที่ยังไม่อนุมัติ → บันทึกทันที (แอดมินตรวจพร้อมใบสมัคร)
+     * ยี่ห้อ/สีอย่างเดียว เบอร์โทร และความชอบงาน บันทึกทันทีเสมอ
      *
      * @param  array<string, mixed>  $data
-     * @return array{rider: Rider, vehicle_changed: bool, missing: array<int, string>}
-     *
-     * @throws RiderJobException HAS_ACTIVE_JOB
+     * @return array{rider: Rider, vehicle_changed: bool, vehicle_requested: bool, missing: array<int, string>}
      */
     public function updateProfile(Rider $rider, array $data): array
     {
-        $vehicleChanged = ($data['vehicle_type'] ?? $rider->vehicle_type) !== $rider->vehicle_type;
-
-        if ($vehicleChanged && ($active = $rider->activeJob())) {
-            throw RiderJobException::hasActiveJob((int) $active->id);
-        }
-
-        $clean = fn ($value) => is_string($value) && trim($value) !== '' ? trim($value) : null;
+        $vehicle = VehicleSpec::normalize($data, $rider);
+        $changes = VehicleSpec::gatedChanges(VehicleSpec::fromRider($rider), $vehicle);
+        $requested = $changes !== [] && $this->wasEverApproved($rider);
 
         $rider->forceFill([
             'phone' => preg_replace('/[\s\-().]+/', '', (string) ($data['phone'] ?? $rider->phone)),
-            'vehicle_type' => $data['vehicle_type'] ?? $rider->vehicle_type,
-            'vehicle_plate' => $clean($data['vehicle_plate'] ?? null),
-            'vehicle_brand' => $clean($data['vehicle_brand'] ?? null),
-            'vehicle_color' => $clean($data['vehicle_color'] ?? null),
             'preferred_job_types' => array_values(array_unique(array_filter((array) ($data['preferred_job_types'] ?? []), 'is_string'))) ?: null,
             'preferred_radius_km' => isset($data['preferred_radius_km']) && $data['preferred_radius_km'] !== '' ? round((float) $data['preferred_radius_km'], 2) : null,
             'preferred_min_fee' => isset($data['preferred_min_fee']) && $data['preferred_min_fee'] !== '' ? round((float) $data['preferred_min_fee'], 2) : null,
         ]);
 
-        if (isset($data['show_on_nearby'])) { // ไรเดอร์รอบ 2 (social)
-            $rider->forceFill(['show_on_nearby' => filter_var($data['show_on_nearby'], FILTER_VALIDATE_BOOLEAN)]);
+        if (! $requested) {
+            $rider->forceFill($vehicle);
         }
 
-        if ($vehicleChanged && $this->wasEverApproved($rider)) {
-            // รอแอดมินตรวจเอกสารชุดใหม่ → ปิดรับงานทันที (Rider::onlineBlockReason = DOCUMENTS_REVIEW_PENDING)
-            $rider->forceFill(['documents_changed_at' => now(), 'availability' => 'offline']);
+        if (isset($data['show_on_nearby'])) { // ไรเดอร์รอบ 2 (social)
+            $rider->forceFill(['show_on_nearby' => filter_var($data['show_on_nearby'], FILTER_VALIDATE_BOOLEAN)]);
         }
 
         $rider->save();
         $rider->refresh();
 
-        $missing = $this->missingDocuments($rider);
-
-        if ($vehicleChanged && $this->wasEverApproved($rider)) {
-            Log::info('Rider: vehicle changed after approval', ['rider_id' => $rider->id, 'vehicle_type' => $rider->vehicle_type]);
-
-            $this->notifier->notifyAdmins(
-                'ไรเดอร์เปลี่ยนยานพาหนะ ต้องตรวจซ้ำ',
-                "{$rider->full_name} เปลี่ยนเป็น{$rider->vehicle_type_text}".($missing ? ' (ยังขาด '.$this->documentLabels($missing).')' : ''),
-                ['rider_id' => (int) $rider->id, 'event' => 'rider_vehicle_changed'],
-                $this->adminRiderUrl($rider),
-            );
+        if ($requested) {
+            $request = $this->vehicleRequests->submit($rider, $vehicle);
         }
 
-        return ['rider' => $rider, 'vehicle_changed' => $vehicleChanged, 'missing' => $missing];
+        return [
+            'rider' => $rider,
+            'vehicle_changed' => ! $requested && in_array('vehicle_type', $changes, true),
+            'vehicle_requested' => $requested,
+            'missing' => $requested
+                ? $this->vehicleRequests->missingDocuments($request, $rider)
+                : $this->missingDocuments($rider),
+        ];
+    }
+
+    /**
+     * ข้อความหลังบันทึกโปรไฟล์ (ใช้ร่วมกันเว็บ/แอป)
+     *
+     * @param  array{vehicle_changed: bool, vehicle_requested: bool, missing: array<int, string>}  $result
+     */
+    public function profileSavedMessage(array $result, string $default): string
+    {
+        if ($result['vehicle_requested']) {
+            return $result['missing'] === []
+                ? 'ส่งคำขอเปลี่ยนรถแล้ว รอแอดมินอนุมัติ ระหว่างนี้ใช้คันเดิมรับงานต่อได้'
+                : 'ส่งคำขอเปลี่ยนรถแล้ว กรุณาอัปโหลด'.$this->documentLabels($result['missing']).'ของรถคันใหม่ ระหว่างนี้ใช้คันเดิมรับงานต่อได้';
+        }
+
+        return $result['vehicle_changed'] && $result['missing'] !== []
+            ? $default.' — กรุณาอัปโหลด'.$this->documentLabels($result['missing']).'เพิ่มเติม'
+            : $default;
+    }
+
+    /** คำขอเปลี่ยนรถที่รออยู่ ถ้าเอกสารประเภทนี้เป็นของรถ */
+    private function pendingVehicleRequestFor(Rider $rider, string $type): ?RiderVehicleRequest
+    {
+        return isset(RiderVehicleRequest::DOCUMENT_COLUMNS[$type]) && $this->wasEverApproved($rider)
+            ? $this->vehicleRequests->pendingFor($rider)
+            : null;
     }
 
     /**
@@ -731,6 +785,14 @@ class RiderAccountService
             'vehicle_plate' => $rider->vehicle_plate,
             'vehicle_brand' => $rider->vehicle_brand,
             'vehicle_color' => $rider->vehicle_color,
+            'vehicle_engine_type' => $rider->vehicle_engine_type,
+            'vehicle_engine_cc' => $rider->vehicle_engine_cc,
+            'vehicle_motor_kw' => $rider->vehicle_motor_kw,
+            'vehicle_fuel_type' => $rider->vehicle_fuel_type,
+            'vehicle_engine_text' => VehicleSpec::engineText(VehicleSpec::fromRider($rider)),
+            // 🛵 (2026-12-28) false = ยังไม่กรอกเครื่องยนต์/เชื้อเพลิง · vehicle_request = คำขอเปลี่ยนรถที่รออยู่หรือเพิ่งไม่ผ่าน
+            'vehicle_specs_complete' => VehicleSpec::isComplete(VehicleSpec::fromRider($rider)),
+            'vehicle_request' => $this->vehicleRequests->payload($rider),
             // ความชอบงาน — แอปต้องส่งกลับครบทุกครั้งที่ PUT /rider/profile (ไม่ส่ง = ล้างค่า เหมือนฟอร์มเว็บ)
             'preferred_job_types' => array_values(array_filter((array) ($rider->preferred_job_types ?? []), 'is_string')),
             'preferred_radius_km' => $rider->preferred_radius_km !== null ? (float) $rider->preferred_radius_km : null,

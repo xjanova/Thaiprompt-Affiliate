@@ -49,7 +49,7 @@ class RiderSuspendedChangeAuditTest extends TestCase
         return $rider->fresh();
     }
 
-    public function test_suspended_rider_vehicle_change_is_flagged_for_review_and_survives_unsuspend(): void
+    public function test_suspended_rider_vehicle_change_waits_for_admin_and_survives_unsuspend(): void
     {
         $rider = $this->makeSuspendedRider();
         Sanctum::actingAs($rider->user);
@@ -58,16 +58,17 @@ class RiderSuspendedChangeAuditTest extends TestCase
             'phone' => $rider->phone,
             'vehicle_type' => 'motorcycle',
             'vehicle_plate' => '1กข 999',
-        ])->assertOk()->assertJsonPath('data.vehicle_changed', true);
+        ])->assertOk()->assertJsonPath('data.vehicle_requested', true);
 
-        $fresh = $rider->fresh();
-        $this->assertNotNull($fresh->documents_changed_at, 'ต้องถูกตั้งธงให้แอดมินตรวจเอกสารใหม่');
+        $before = $rider->vehicle_type;
+        $this->assertSame($before, $rider->fresh()->vehicle_type, 'รถใหม่ต้องไม่ถูกใช้ก่อนแอดมินอนุมัติ');
 
-        // แอดมินยกเลิกการระงับ → ยังออนไลน์ไม่ได้จนกว่าจะตรวจเอกสาร
-        $fresh->unsuspend(User::factory()->create());
-        $after = $fresh->fresh();
+        // ยกเลิกการระงับไม่ได้ทำให้รถคันใหม่ผ่านไปด้วย
+        $rider->fresh()->unsuspend(User::factory()->create());
+        $after = $rider->fresh();
         $this->assertSame('approved', $after->status);
-        $this->assertSame('DOCUMENTS_REVIEW_PENDING', $after->onlineBlockReason()['code'] ?? null);
+        $this->assertSame($before, $after->vehicle_type);
+        $this->assertTrue(\App\Models\RiderVehicleRequest::pending()->where('rider_id', $rider->id)->exists());
     }
 
     public function test_never_approved_rider_is_not_flagged(): void

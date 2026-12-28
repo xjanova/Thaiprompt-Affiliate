@@ -185,24 +185,12 @@
             </div>
             @error('vehicle_type')<span class="nvm-err">{{ $message }}</span>@enderror
 
-            <div class="nvm-rd-grid nvm-rd-grid--3 nvm-gap-t">
-                <div class="nvm-field" x-show="needPlate" x-cloak data-tour="signup.rider-apply.plate">
-                    <label for="vehicle_plate" class="nvm-label">ทะเบียนรถ <em>*</em></label>
-                    <input id="vehicle_plate" type="text" name="vehicle_plate" maxlength="20" class="nvm-input {{ $errors->has('vehicle_plate') ? 'is-bad' : '' }}"
-                           :required="needPlate" value="{{ old('vehicle_plate', $rider?->vehicle_plate) }}" placeholder="เช่น 1กข 1234 กรุงเทพฯ">
-                    @error('vehicle_plate')<span class="nvm-err">{{ $message }}</span>@enderror
-                </div>
-                <div class="nvm-field">
-                    <label for="vehicle_brand" class="nvm-label">ยี่ห้อ/รุ่น</label>
-                    <input id="vehicle_brand" data-tour="signup.rider-apply.brand" type="text" name="vehicle_brand" maxlength="100" class="nvm-input" value="{{ old('vehicle_brand', $rider?->vehicle_brand) }}" placeholder="เช่น Honda Wave">
-                    @error('vehicle_brand')<span class="nvm-err">{{ $message }}</span>@enderror
-                </div>
-                <div class="nvm-field">
-                    <label for="vehicle_color" class="nvm-label">สีรถ</label>
-                    <input id="vehicle_color" data-tour="signup.rider-apply.color" type="text" name="vehicle_color" maxlength="50" class="nvm-input" value="{{ old('vehicle_color', $rider?->vehicle_color) }}" placeholder="เช่น แดง">
-                    @error('vehicle_color')<span class="nvm-err">{{ $message }}</span>@enderror
-                </div>
+            <div class="nvm-status is-warn nvm-gap-t">
+                <svg class="nvm-ico"><use href="#nvm-i-info"/></svg>
+                <span>เลือกให้ตรงกับเล่มทะเบียนรถตั้งแต่แรก<small>หลังได้รับอนุมัติแล้ว การเปลี่ยนรถต้องให้แอดมินอนุมัติทุกครั้ง</small></span>
             </div>
+
+            @include('user.rider.partials.vehicle-fields')
         </section>
 
         {{-- ── เอกสารที่ต้องเตรียม (อัปโหลดในขั้นถัดไป) ─────────────── --}}
@@ -308,7 +296,6 @@
                 if (this.age < 18) { return 'อายุ ' + this.age + ' ปี — ต้องอายุ 18 ปีบริบูรณ์ขึ้นไปจึงสมัครได้'; }
                 return 'เกิดปี พ.ศ. ' + be + ' · อายุ ' + this.age + ' ปี';
             },
-            get needPlate() { return this.vehicle === 'motorcycle' || this.vehicle === 'car'; },
             get requiredDocs() { return (cfg.requiredDocs && cfg.requiredDocs[this.vehicle]) ? cfg.requiredDocs[this.vehicle] : []; },
             formatId() {
                 // จัดรูปแบบ 1-2345-67890-12-3 ระหว่างพิมพ์ (เซิร์ฟเวอร์ตัดขีดออกเองก่อนตรวจ)

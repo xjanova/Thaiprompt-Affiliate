@@ -3,6 +3,7 @@
 namespace Tests\Unit\Rider;
 
 use App\Models\Rider;
+use App\Services\Rider\VehicleRequestService;
 use App\Services\RiderAccountService;
 use App\Services\RiderNotificationService;
 use PHPUnit\Framework\TestCase;
@@ -16,7 +17,7 @@ class RiderAccountDocumentsTest extends TestCase
 {
     private function service(): RiderAccountService
     {
-        return new RiderAccountService($this->createMock(RiderNotificationService::class));
+        return new RiderAccountService($this->createMock(RiderNotificationService::class), $this->createMock(VehicleRequestService::class));
     }
 
     public function test_required_documents_depend_on_vehicle(): void

@@ -99,7 +99,13 @@ $applicant = User::query()->where('email', 'newrider-demo@example.test')->first(
 $applicant->forceFill(['name' => 'เอก รอผล', 'email' => 'newrider-demo@example.test', 'password' => Hash::make('demo-pass-1234'), 'email_verified_at' => now(),
     'role' => 'user', 'phone' => '0800000000', 'kyc_status' => 'approved', 'kyc_verified_at' => now()->subDays(3)])->save();
 $put('riders', ['user_id' => $applicant->id], ['full_name' => 'เอก รอผล', 'phone' => '0800000000', 'status' => 'pending', 'rider_type' => 'delivery',
-    'vehicle_type' => 'motorcycle', 'vehicle_plate' => '2ขค 0000', 'province' => 'กรุงเทพมหานคร', 'pdpa_consent_at' => now()]);
+    'vehicle_type' => 'motorcycle', 'vehicle_plate' => '2ขค 0000', 'vehicle_engine_type' => 'injection', 'vehicle_engine_cc' => 110,
+    'vehicle_fuel_type' => 'gasohol_95', 'province' => 'กรุงเทพมหานคร', 'pdpa_consent_at' => now()]);
+
+// 🎓 ทุกบัญชีเคยเข้าห้องเรียนแล้ว — ไม่งั้นน้อง Eve พาเข้าห้องเรียนครั้งแรกทับหน้าที่จะถ่าย
+foreach (User::query()->where('email', 'like', '%-demo@example.%')->pluck('id') as $demoId) {
+    $put('classroom_starts', ['user_id' => $demoId], ['entered_at' => now()]);
+}
 
 // 🏪 แพ็กเกจร้านที่ใช้บอทได้ + สถิติร้าน
 $premium = (int) DB::table('vendor_packages')->where('package_slug', 'premium')->value('id');

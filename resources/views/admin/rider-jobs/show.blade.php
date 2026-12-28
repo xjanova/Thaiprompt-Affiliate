@@ -104,6 +104,9 @@
 
         {{-- ================= คอลัมน์หลัก ================= --}}
         <div class="xl:col-span-2 min-w-0 space-y-4 md:space-y-5">
+            @if ($tripCost)
+                @include('admin.rider-jobs.partials.trip-cost')
+            @endif
 
 
             {{-- แผนที่ --}}

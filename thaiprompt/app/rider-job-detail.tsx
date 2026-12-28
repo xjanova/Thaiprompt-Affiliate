@@ -74,6 +74,7 @@ import { takeNotificationAccept } from '@/components/alerts/notificationActions'
 import { RiderSheet } from '@/components/rider/RiderSheet';
 import { JobCompleteCelebration } from '@/components/rider/JobCompleteCelebration';
 import { RiderHandoverPanel, type HandoverBusyKind } from '@/components/rider/RiderHandoverPanel';
+import { RiderTripCostCard } from '@/components/rider/RiderTripCostCard';
 import { RiderErrandCard } from '@/components/rider/RiderErrandCard';
 import { RiderPickupScanSheet } from '@/components/rider/RiderPickupScanSheet';
 import { NearestJobOffer } from '@/components/rider/NearestJobOffer';
@@ -1523,6 +1524,13 @@ export default function RiderJobDetailScreen() {
             )}
           </NavyCard>
         </TourTarget>
+
+        {/* ---------- ระยะจริงจาก GPS + ต้นทุนเที่ยว (แสดงให้เห็น ยังไม่จ่ายจริง) ---------- */}
+        {isMine && !!job.trip_cost && (
+          <TourTarget id="rider.app.job.trip-cost">
+            <RiderTripCostCard trip={job.trip_cost} style={styles.block} />
+          </TourTarget>
+        )}
 
         {/* ---------- ตำแหน่งสดของลูกค้า (เฉพาะเมื่อแชร์มา) ---------- */}
         {!!live && (
