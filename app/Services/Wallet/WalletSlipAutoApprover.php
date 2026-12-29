@@ -5,6 +5,8 @@ namespace App\Services\Wallet;
 use App\Models\FortuneTellingSetting;
 use App\Models\PaymentTransaction;
 use App\Models\SlipVerification;
+use App\Models\SmsPaymentNotification;
+use App\Models\UniquePaymentAmount;
 use App\Models\User;
 use App\Models\WalletSetting;
 use App\Services\Fortune\SlipOkService;
@@ -15,6 +17,7 @@ use App\Services\PaymentGatewayService;
 use App\Support\Wallet\TopupSlips;
 use Illuminate\Database\QueryException;
 use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
@@ -34,6 +37,7 @@ use Illuminate\Support\Facades\Storage;
  *   4. สลิปอายุไม่เกิน SlipOkService::MAX_SLIP_AGE_DAYS วัน (เวลาไทย)
  *   5. ยอด: ≥ ยอดที่แจ้ง → เติมตามยอดที่แจ้ง (เกิน ≥ ฿1 ตั้งธงให้แอดมินจัดการส่วนเกิน)
  *           ขาดไม่ถึง ฿1 → เติมตามยอดในสลิป · ขาดตั้งแต่ ฿1 → รอแอดมิน
+ *   5.6 ยอดในสลิปไม่ใช่ยอดเฉพาะของบิลอื่น — บิลนั้น SMS ตัดให้เองแล้ว/กำลังจะตัด (โอนครั้งเดียวได้เงินครั้งเดียว)
  *   6. จองเลขอ้างอิงในทะเบียนกลาง (unique) + เติมเงินผ่าน PaymentService::completePayment
  *      ในทรานแซกชันเดียวกัน ล็อกแถวบิล แล้วเช็คซ้ำว่ายังรออยู่ (แอดมิน/แอป SMS Checker อาจอนุมัติไปก่อน)
  * ไม่ผ่านด่านใด / ตรวจไม่ได้ / หมดเวลา = บิลค้าง pending ให้แอดมิน พร้อมเหตุผลใน metadata.slip_check
@@ -196,6 +200,13 @@ class WalletSlipAutoApprover
             return $this->review($txn, $path, 'possible_manual_duplicate', 'ยอดตรงกับบิล '.$other->transaction_id.' ที่แอดมินอนุมัติไปโดยไม่มีเลขอ้างอิงสลิป — ตรวจว่าเป็นการโอนคนละครั้งก่อนอนุมัติ', $slip);
         }
 
+        // ── ด่าน 5.6 (2026-12-29): เงินก้อนนี้เป็นของบิลอื่นที่ SMS ตัดให้เอง ─────────────────
+        //    โอนตามยอดบิล ก แล้วเอาสลิปมาแนบบิล ข ก่อน SMS มาถึง = บิล ข ได้จากสลิป บิล ก ได้จาก SMS
+        //    ด่าน 1 จับได้เฉพาะ SMS ที่มาแล้วและเวลาห่างกันไม่เกิน 2 นาที
+        if ($owner = $this->otherBillOwningTransfer($txn, $slip)) {
+            return $this->review($txn, $path, 'other_bill_amount', 'ยอดในสลิปตรงกับ'.$owner.' — ตรวจว่าเป็นการโอนคนละครั้งก่อนอนุมัติ ไม่งั้นจะได้เงินซ้ำ', $slip);
+        }
+
         // ── ด่าน 6: จองเลขอ้างอิง + เติมเงิน (ล็อกบิล) ────────────────────────────────
         return $this->claimAndCredit($txn, $path, $slip, $credit, $overpaid, $trigger, $admin, $slipok, $userKey);
     }
@@ -215,6 +226,7 @@ class WalletSlipAutoApprover
             default => match ($check['code'] ?? '') {
                 'amount_short' => 'ยอดในสลิปน้อยกว่ายอดที่แจ้ง แอดมินจะตรวจสอบให้ภายใน 24 ชั่วโมง',
                 'receiver_mismatch', 'slipok_1014' => 'สลิปนี้ไม่ได้โอนเข้าบัญชีของบริษัท แอดมินจะตรวจสอบให้ภายใน 24 ชั่วโมง',
+                'other_bill_amount' => 'ยอดในสลิปตรงกับบิลอีกใบ แอดมินจะตรวจสอบให้ภายใน 24 ชั่วโมง',
                 'stale' => 'สลิปนี้เก่าเกินกว่าที่ระบบตรวจอัตโนมัติได้ แอดมินจะตรวจสอบให้ภายใน 24 ชั่วโมง',
                 default => 'ได้รับสลิปแล้ว แอดมินจะตรวจสอบและเติมเงินให้ภายใน 24 ชั่วโมง',
             },
@@ -426,6 +438,46 @@ class WalletSlipAutoApprover
 
                 return false;
             });
+    }
+
+    /**
+     * เงินที่โอนตามสลิปนี้เป็นของบิลอื่นหรือไม่ (ทุกบิลมียอดเฉพาะเป็นเศษสตางค์ ยอดตรงเป๊ะ = เงินของบิลนั้น)
+     *
+     * ลำดับสำคัญ: ดูยอดที่ยังจองอยู่ก่อน แล้วค่อยดู SMS ที่ตัดไปแล้ว — SMS ที่เข้ามาระหว่างสองคำถามจึงไม่หลุด
+     *
+     * @param  array<string, mixed>  $slip  ผลจาก slipFacts()
+     * @return string|null ข้อความให้แอดมินรู้ว่าเป็นของบิลไหน · null = ไม่ใช่ของบิลอื่น
+     */
+    private function otherBillOwningTransfer(PaymentTransaction $txn, array $slip): ?string
+    {
+        $paid = round((float) ($slip['amount'] ?? 0), 2);
+        // เวลาใน SMS และยอดจองเก็บเป็นเวลาไทย · สลิปไม่มีเวลา = ถอยไปเท่าอายุสลิปที่รับ
+        $at = empty($slip['trans_timestamp']) ? null : Carbon::parse($slip['trans_timestamp'])->setTimezone('Asia/Bangkok');
+        $from = $at?->copy()->subMinutes(2) ?? now()->subDays(SlipOkService::MAX_SLIP_AGE_DAYS);
+
+        // ยอดที่เพิ่งหมดเวลายังตัดด้วย SMS ที่มาช้าได้ (ช่วงผ่อนผันเดียวกับ SmsPaymentNotification)
+        $grace = (int) config('smschecker.orphan.match_window_minutes', 60);
+        $reserved = UniquePaymentAmount::whereBetween('unique_amount', [$paid - 0.001, $paid + 0.001])
+            ->whereIn('status', ['reserved', 'expired'])
+            ->where('expires_at', '>', $from->copy()->subMinutes($grace)->toDateTimeString())
+            ->where('created_at', '<=', ($at?->copy()->addMinutes(2) ?? now())->toDateTimeString())
+            ->get()
+            ->first(fn (UniquePaymentAmount $row) => ! ($row->transaction_type === 'wallet_topup' && (int) $row->transaction_id === (int) $txn->id));
+        if ($reserved) {
+            $bill = $reserved->transaction_type === 'wallet_topup' ? PaymentTransaction::find($reserved->transaction_id) : null;
+
+            return $bill ? 'ยอดเฉพาะของบิลเติมเงิน '.$bill->transaction_id.' ที่ยังรอเงินเข้า' : 'ยอดเฉพาะของบิลอื่นที่ยังรอเงินเข้า';
+        }
+
+        $sms = SmsPaymentNotification::where('type', 'credit')
+            ->whereBetween('amount', [$paid - 0.001, $paid + 0.001])
+            ->whereBetween('sms_timestamp', [$from->toDateTimeString(), ($at?->copy()->addDay() ?? now())->toDateTimeString()])
+            ->where(fn ($q) => $q
+                ->where(fn ($m) => $m->whereNotNull('matched_transaction_id')->where('matched_transaction_id', '!=', $txn->id))
+                ->orWhere('status', 'external'))
+            ->first();
+
+        return $sms ? 'เงินที่ SMS ธนาคาร #'.$sms->id.' ตัดให้บิลอื่นไปแล้ว' : null;
     }
 
     /** เลขอ้างอิงนี้ถูกจองให้บิลนี้เอง (ตรวจซ้ำบิลเดิม ไม่ใช่การใช้ซ้ำ) */

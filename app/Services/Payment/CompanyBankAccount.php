@@ -4,6 +4,8 @@ namespace App\Services\Payment;
 
 use App\Models\PaymentBankAccount;
 use App\Models\PaymentGateway;
+use App\Models\SmsCheckerDevice;
+use App\Models\SmsPaymentNotification;
 use App\Models\WalletSetting;
 use Illuminate\Support\Facades\Log;
 
@@ -24,6 +26,9 @@ class CompanyBankAccount
 {
     /** ค่าตัวอย่างที่ระบบเก่าเคยใส่แทนเลขบัญชีจริง — เจอแล้วถือว่า "ยังไม่ได้ตั้งค่า" */
     private const PLACEHOLDERS = ['ไม่ได้ระบุเลขบัญชี', 'ไม่ได้ระบุธนาคาร', '-', 'xxx', 'XXX'];
+
+    /** มือถือ SMS Checker เงียบเกินกี่นาที = ถือว่าไม่ได้ฟังอยู่ */
+    private const PHONE_OFFLINE_MINUTES = 30;
 
     /** @var array<string, mixed>|null|false false = ยังไม่ได้หา (memo ต่อ instance) */
     private array|null|false $resolved = false;
@@ -155,6 +160,38 @@ class CompanyBankAccount
             Log::warning('CompanyBankAccount: สร้าง QR พร้อมเพย์ไม่สำเร็จ', ['error' => $e->getMessage()]);
 
             return '';
+        }
+    }
+
+    /**
+     * 📲 (2026-12-29) โอนยอดตรงแล้วเงินเข้าเองได้ตอนนี้ไหม (ไม่ต้องแนบสลิป)
+     *
+     * = มือถือ SMS Checker ของแพลตฟอร์มที่เคยส่งแจ้งเงินของธนาคารนี้ยังติดต่อกับเว็บอยู่
+     * มือถือดับ/เน็ตหลุด/ปิดการยืนยันอัตโนมัติ = false → หน้าบิลต้องกลับไปขอสลิป ห้ามบอกให้ลูกค้ารอเงินที่ไม่มีใครเห็น
+     */
+    public function smsListening(): bool
+    {
+        $bank = $this->resolve()['bank_code'] ?? null;
+        if (! $bank || ! config('smschecker.enabled', true) || ! config('smschecker.auto_confirm_matched', true)) {
+            return false;
+        }
+
+        try {
+            // แอปซิงก์ทุก ~5 นาที เผื่อมือถือพักหน้าจอ
+            $online = SmsCheckerDevice::active()
+                ->where('last_active_at', '>=', now()->subMinutes(self::PHONE_OFFLINE_MINUTES))
+                ->get()
+                ->filter(fn (SmsCheckerDevice $device) => $device->isAdminDevice())
+                ->pluck('device_id');
+
+            return $online->isNotEmpty() && SmsPaymentNotification::whereIn('device_id', $online)
+                ->where('bank', $bank)
+                ->where('created_at', '>=', now()->subDays(30))
+                ->exists();
+        } catch (\Throwable $e) {
+            Log::debug('CompanyBankAccount: เช็คมือถือ SMS ไม่ได้ - '.$e->getMessage());
+
+            return false;
         }
     }
 

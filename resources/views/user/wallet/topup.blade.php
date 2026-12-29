@@ -96,7 +96,7 @@
                 <li>เลือกยอดแล้วกด "ต่อไป"</li>
                 <li>เลือกช่องทางชำระภายใน 30 นาที</li>
                 <li>โอนตามยอดที่หน้าสุดท้ายแสดง รวมสตางค์</li>
-                <li>โอนธนาคาร แนบสลิปในหน้านั้น ระบบตรวจแล้วเงินเข้ากระเป๋า</li>
+                <li>โอนยอดตรง เงินเข้ากระเป๋าเอง ถ้าไม่เข้าค่อยแนบสลิปในหน้านั้น</li>
             </ol>
         </section>
         <section data-tour="wallet.topup.use" class="nvm-card nvm-box" aria-labelledby="nvm-tuu-h">
@@ -109,7 +109,7 @@
                 <span class="nvm-chip nvm-chip--gold">โอน/สแกนจ่ายให้สมาชิก</span>
             </div>
             @if($nvR('user.wallet.deposit'))
-                <p class="nvm-note"><svg class="nvm-ico"><use href="#nvm-i-info"/></svg><span>โอนธนาคารไปแล้ว? เปิดบิลเดิมเพื่อแนบสลิปได้ที่ <a class="nvm-link" href="{{ route('user.wallet.deposit') }}">หน้าฝากเงิน</a> ไม่ต้องสร้างรายการใหม่</span></p>
+                <p class="nvm-note"><svg class="nvm-ico"><use href="#nvm-i-info"/></svg><span>โอนธนาคารไปแล้วเงินยังไม่เข้า? เปิดบิลเดิมเพื่อแนบสลิปได้ที่ <a class="nvm-link" href="{{ route('user.wallet.deposit') }}">หน้าฝากเงิน</a> ไม่ต้องสร้างรายการใหม่</span></p>
             @endif
         </section>
     </aside>

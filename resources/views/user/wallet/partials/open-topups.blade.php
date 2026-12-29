@@ -12,7 +12,7 @@
                 <p>ไม่ต้องโอนซ้ำ · ส่งเมื่อ <span class="nvm-num">{{ $bill->created_at->format('d/m/Y H:i') }}</span></p>
             @else
                 <b>มีบิลที่ยังรอยอดโอน</b>
-                <p>โอนแล้ว กดเปิดบิลนี้เพื่อแนบสลิป อย่าโอนซ้ำ · ยังไม่ได้โอน ใช้บิลนี้ต่อได้ถึง <span class="nvm-num">{{ $bill->expired_at->format('d/m/Y H:i') }}</span></p>
+                <p>โอนแล้วเงินยังไม่เข้า เปิดบิลนี้เพื่อแนบสลิป อย่าโอนซ้ำ · ยังไม่ได้โอน ใช้บิลนี้ต่อได้ถึง <span class="nvm-num">{{ $bill->expired_at->format('d/m/Y H:i') }}</span></p>
             @endif
         </div>
         <div class="nvm-alert__side">
