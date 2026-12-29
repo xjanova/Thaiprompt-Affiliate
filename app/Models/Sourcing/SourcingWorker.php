@@ -19,6 +19,7 @@ class SourcingWorker extends Model
     protected $fillable = [
         'name', 'token_hash', 'token_prefix', 'is_active', 'version', 'captcha', 'captcha_url',
         'captcha_tries', 'captcha_since', 'captcha_retry_at', 'slow_until', 'last_seen_at', 'alerted_at', 'last_ip',
+        'payment', 'addresses_left',
     ];
 
     protected $hidden = ['token_hash'];
@@ -32,6 +33,7 @@ class SourcingWorker extends Model
         'slow_until' => 'datetime',
         'last_seen_at' => 'datetime',
         'alerted_at' => 'datetime',
+        'addresses_left' => 'integer',
     ];
 
     /**
@@ -70,7 +72,13 @@ class SourcingWorker extends Model
         return $this->last_seen_at === null && $this->version !== null;
     }
 
-    /** ส่วนขยายรุ่นที่สั่งซื้อเป็น */
+    /** วิธีจ่ายที่ตั้งไว้ในส่วนขยายของเครื่องนี้ */
+    public function paymentMethod(): string
+    {
+        return array_key_exists((string) $this->payment, SourcingBuyer::PAYMENTS) ? $this->payment : SourcingBuyer::WALLET;
+    }
+
+    /** ส่วนขยายรุ่นที่สั่งซื้อและเช็กพัสดุเป็น */
     public function canBuy(): bool
     {
         return version_compare((string) $this->version, SourcingBuyer::MIN_VERSION, '>=');

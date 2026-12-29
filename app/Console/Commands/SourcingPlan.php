@@ -8,6 +8,7 @@ use App\Services\RiderNotificationService;
 use App\Services\Sourcing\SourcingBuyer;
 use App\Services\Sourcing\SourcingPlanner;
 use App\Services\Sourcing\SourcingPurchases;
+use App\Services\Sourcing\SourcingTracking;
 use Illuminate\Console\Command;
 
 /**
@@ -17,9 +18,9 @@ class SourcingPlan extends Command
 {
     protected $signature = 'sourcing:plan';
 
-    protected $description = 'เติมงานค้นสินค้าให้ครบจำนวนต่อวัน ตรวจราคาตามรอบ และเก็บออเดอร์ที่ยังไม่เข้าคิวสั่งซื้อ';
+    protected $description = 'เติมงานค้นสินค้าให้ครบจำนวนต่อวัน ตรวจราคาตามรอบ เช็กพัสดุ และเก็บออเดอร์ที่ยังไม่เข้าคิวสั่งซื้อ';
 
-    public function handle(SourcingPlanner $planner, SourcingPurchases $purchases, SourcingBuyer $buyer): int
+    public function handle(SourcingPlanner $planner, SourcingPurchases $purchases, SourcingBuyer $buyer, SourcingTracking $tracking): int
     {
         $missed = $purchases->reconcile();
 
@@ -32,11 +33,12 @@ class SourcingPlan extends Command
         $purchases->recheckOpen();
         $done = $planner->run();
         $buyer->plan();
+        $tracked = $tracking->plan();
 
         // ประวัติงานที่จบแล้วไม่ต้องเก็บนาน
         SourcingJob::whereNotNull('finished_at')->where('finished_at', '<', now()->subDays(14))->limit(5000)->delete();
 
-        $this->info("ค้น {$done['searches']} · ตรวจราคา {$done['refreshes']} · เก็บออเดอร์ {$missed}");
+        $this->info("ค้น {$done['searches']} · ตรวจราคา {$done['refreshes']} · เช็กพัสดุ {$tracked} · เก็บออเดอร์ {$missed}");
 
         return self::SUCCESS;
     }

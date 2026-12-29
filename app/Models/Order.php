@@ -9,6 +9,7 @@ use App\Services\Marketplace\MarketTimeouts;
 use App\Services\OrderZoneService;
 use App\Services\Shop\CouponService;
 use App\Services\Shop\ShopOrderNotifier;
+use App\Support\Carriers;
 use App\Support\Shop\PaymentMethod;
 use App\Support\TransactionGuard;
 use Illuminate\Database\Eloquent\Model;
@@ -608,20 +609,7 @@ class Order extends Model implements RiderDeliverable
             return $this->shippingProviderRelation->getTrackingLink($this->tracking_number);
         }
 
-        // Default tracking URLs by provider name
-        $trackingUrls = [
-            'thaipost' => "https://track.thailandpost.co.th/?trackNumber={$this->tracking_number}",
-            'kerry' => "https://th.kerryexpress.com/th/track/?track={$this->tracking_number}",
-            'flash' => "https://www.flashexpress.co.th/tracking/?se={$this->tracking_number}",
-            'j&t' => "https://www.jtexpress.co.th/service/track?bills={$this->tracking_number}",
-            'ninja' => "https://www.ninjavan.co/th-th/tracking?id={$this->tracking_number}",
-            'scg' => "https://www.scgexpress.co.th/tracking/?refNo={$this->tracking_number}",
-            'best' => "https://www.best-inc.co.th/track?bills={$this->tracking_number}",
-        ];
-
-        $provider = strtolower($this->shipping_provider ?? '');
-
-        return $trackingUrls[$provider] ?? null;
+        return Carriers::link($this->shipping_provider, $this->tracking_number);
     }
 
     /**

@@ -3,41 +3,15 @@
  *
  * หลักที่ห้ามแก้
  *   - อ่านค่ากลับจากหน้าจริงแล้วเทียบทุกขั้น ไม่ตรงหรืออ่านไม่ได้ = หยุด ไม่เดา
- *   - จ่ายด้วยวอลเลตเท่านั้น Lazada เลือกเก็บเงินปลายทางไว้ให้ก่อนเสมอ ถ้าเผลอใช้ลูกค้าจะถูกเก็บเงินซ้ำ
+ *   - จ่ายด้วยวิธีที่ตั้งไว้ในหน้าตั้งค่าเท่านั้น Lazada เลือกเก็บเงินปลายทางไว้ให้ก่อนเสมอ ถ้าเผลอใช้ลูกค้าจะถูกเก็บเงินซ้ำ
  *   - กดปุ่มสั่งซื้อครั้งเดียว และหลังเว็บอนุญาตแล้วเท่านั้น
  *   - ปุ่มไหน Lazada รับเฉพาะคลิกจากคน ห้ามหาทางหลบ ให้คนทำต่อ
  *   - ไม่กรอกรหัสผ่าน PIN หรือ OTP เจอเมื่อไรให้คนทำต่อ
  */
 import { JobError, sleep } from '../lib/util.js';
-import { clearWorkerTab, openInWorkerTab } from '../lib/tab.js';
-
-const BOOK_URL = 'https://member.lazada.co.th/address#/book';
-const CREATE_URL = 'https://member.lazada.co.th/address#/create';
-const POLL_MS = 500;
-
-// ---------------------------------------------------------------- ฟังก์ชันล้วน
-
-/** ตัดคำนำหน้าและช่องว่างของชื่อจังหวัด อำเภอ ตำบล เพื่อใช้เทียบ */
-export function plainRegion(value) {
-  return String(value ?? '').normalize('NFC').replace(/\s+/g, '').toLowerCase()
-    .replace(/^(จังหวัด|อำเภอ|เขต|ตำบล|แขวง|จ\.|อ\.|ต\.|ข\.)/, '')
-    .replace(/^กรุงเทพ(ฯ|มหานคร|มหานครฯ)?$/, 'กรุงเทพมหานคร');
-}
-
-/**
- * หาตัวเลือกที่ตรงกับชื่อที่ลูกค้ากรอก ตัวเลือกของ Lazada เป็น "ไทย/ English"
- * @returns {number} ลำดับ หรือ -1 เมื่อไม่พบหรือกำกวม
- */
-export function matchRegion(options, wanted) {
-  const name = plainRegion(wanted);
-  if (!name) return -1;
-  const sides = options.map((option) => String(option).split('/').map(plainRegion));
-  const exact = sides.flatMap((side, i) => (side.includes(name) ? [i] : []));
-  if (exact.length) return exact.length === 1 ? exact[0] : -1;
-  // ลูกค้ากรอก "เมือง" แต่ Lazada ใช้ "เมืองเชียงใหม่"
-  const loose = name === 'เมือง' ? sides.flatMap((side, i) => (side[0].startsWith('เมือง') ? [i] : [])) : [];
-  return loose.length === 1 ? loose[0] : -1;
-}
+import { clearWorkerTab, releaseWorkerTab } from '../lib/tab.js';
+import { addressDiff, ensureAddress, findAddress, missingFields, sameAddress, squash } from './lazada-address.js';
+import { PAYMENTS, paymentKind } from './lazada-payment.js';
 
 /** "฿1,234.50" → 1234.5 · อ่านไม่ออก = null */
 export function readBaht(text) {
@@ -45,110 +19,7 @@ export function readBaht(text) {
   return found ? Number(found[1].replace(/,/g, '')) : null;
 }
 
-const squash = (text) => String(text ?? '').normalize('NFC').replace(/\s+/g, '').toLowerCase();
-
-/** มีข้อความนี้อยู่จริงโดยไม่ใช่ส่วนหนึ่งของ เลขอื่น ("9/1" ต้องไม่ตรงกับ "99/1") */
-function hasWhole(text, part) {
-  for (let at = text.indexOf(part); part && at >= 0; at = text.indexOf(part, at + 1)) {
-    if (!/[\d/]/.test(text[at - 1] ?? '') && !/[\d/]/.test(text[at + part.length] ?? '')) return true;
-  }
-  return false;
-}
-
-/** ส่วนของที่อยู่บนหน้าที่ไม่ตรงกับผู้รับ (ชื่อส่วนเท่านั้น ไม่มีข้อมูลลูกค้า) */
-export function addressDiff(shown, to) {
-  const text = squash(shown?.text);
-  const checks = {
-    ชื่อ: squash(shown?.name) === squash(to.name),
-    เบอร์โทร: String(shown?.phone ?? '').replace(/\D/g, '').replace(/^66(?=\d{9}$)/, '0') === to.phone,
-    บ้านเลขที่: hasWhole(text, squash(to.line)),
-    รหัสไปรษณีย์: hasWhole(text, to.postal_code),
-    ตำบล: text.includes(plainRegion(to.sub_district)),
-    อำเภอ: text.includes(plainRegion(to.district)),
-    จังหวัด: text.includes(plainRegion(to.province)),
-  };
-  return Object.keys(checks).filter((name) => !checks[name]);
-}
-
-export function sameAddress(shown, to) {
-  return addressDiff(shown, to).length === 0;
-}
-
-/** ข้อมูลที่ขาดของผู้รับ */
-export function missingFields(to) {
-  const names = {
-    name: 'ชื่อผู้รับ', phone: 'เบอร์โทร', line: 'บ้านเลขที่', sub_district: 'ตำบล', district: 'อำเภอ', province: 'จังหวัด', postal_code: 'รหัสไปรษณีย์',
-  };
-  return Object.keys(names)
-    .filter((key) => !String(to?.[key] ?? '').trim()
-      || (key === 'phone' && !/^0\d{8,9}$/.test(to.phone)) || (key === 'postal_code' && !/^\d{5}$/.test(to.postal_code)))
-    .map((key) => names[key]);
-}
-
 // ---------------------------------------------------------------- ฟังก์ชันที่ฉีดเข้าหน้าเว็บ (ห้ามอ้างตัวแปรข้างนอก)
-
-function pageBook() {
-  const rows = document.querySelectorAll('.next-table-body tr');
-  if (!rows.length && !document.querySelector('.mod-address-book, .next-table')) return null;
-  return [...rows].map((row) => {
-    const cells = [...row.querySelectorAll('td')].map((cell) => cell.innerText.trim());
-    return { name: cells[0], text: `${cells[1]} ${cells[2]}`, phone: cells[3] };
-  });
-}
-
-function pageFormReady() {
-  return Boolean(document.querySelector('.mod-address-form .mod-select-location-tree-1 .next-select'));
-}
-
-function pageFillText(values) {
-  const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
-  for (const [field, value] of Object.entries(values)) {
-    const input = document.querySelector(`.mod-address-form .mod-input-${field} input`);
-    if (!input) return `ไม่พบช่อง ${field}`;
-    input.focus();
-    set.call(input, value);
-    input.dispatchEvent(new Event('input', { bubbles: true }));
-    input.dispatchEvent(new Event('change', { bubbles: true }));
-    input.blur();
-    if (input.value !== value) return `กรอกช่อง ${field} ไม่ได้`;
-  }
-  return null;
-}
-
-function pageOpenSelect(level) {
-  const box = document.querySelector(`.mod-address-form .mod-select-location-tree-${level} .next-select`);
-  if (!box) return false;
-  if (!box.classList.contains('opened')) box.click();
-  return true;
-}
-
-function pageOptions() {
-  return [...document.querySelectorAll('.next-overlay-wrapper .next-menu-item, .next-select-menu .next-menu-item')].map((item) => item.innerText.trim());
-}
-
-function pageChoose(text) {
-  const item = [...document.querySelectorAll('.next-overlay-wrapper .next-menu-item, .next-select-menu .next-menu-item')]
-    .find((entry) => entry.innerText.trim() === text);
-  item?.click();
-  return Boolean(item);
-}
-
-function pageSelected(level) {
-  return document.querySelector(`.mod-address-form .mod-select-location-tree-${level} .next-select-inner`)?.innerText.trim() ?? '';
-}
-
-function pageSaveAddress() {
-  document.querySelector('.mod-address-form .mod-address-tag-home')?.click();
-  const button = document.querySelector('.mod-address-form .mod-address-form-btn');
-  if (!button || button.disabled) return false;
-  button.click();
-  return true;
-}
-
-function pageFormErrors() {
-  return [...document.querySelectorAll('.mod-address-form .mod-input span, .mod-address-form .mod-select > span:not(.next-select), .next-feedback-content')]
-    .map((entry) => entry.innerText.trim()).filter(Boolean).join(' ').slice(0, 200);
-}
 
 function pageProduct() {
   let fields = null;
@@ -196,6 +67,7 @@ function pageCheckout() {
     quantities: [...document.querySelectorAll('.item-quantity-value')].map((entry) => entry.innerText.trim()),
     cards: [...document.querySelectorAll('.payment-card-container .card-container')].map((card) => ({
       title: text('.card-title', card),
+      note: text('.card-complex-description-head-text', card),
       selected: card.classList.contains('selected'),
       money: [...card.querySelectorAll('.card-complex-description-tail-text')].map((entry) => entry.innerText.trim()),
     })),
@@ -232,11 +104,13 @@ function pageSavePickedAddress() {
   return Boolean(button);
 }
 
-function pagePickWallet() {
-  const card = [...document.querySelectorAll('.payment-card-container .card-container')]
-    .find((entry) => /^(วอลเล็ต|วอลเลต)\s*lazada$|^lazada wallet$/i.test(entry.querySelector('.card-title')?.innerText.trim() ?? ''));
-  card?.click();
-  return Boolean(card);
+function pagePickPayment(title, note) {
+  const text = (card, selector) => card.querySelector(selector)?.innerText.trim() ?? '';
+  const cards = [...document.querySelectorAll('.payment-card-container .card-container')]
+    .filter((card) => text(card, '.card-title') === title && text(card, '.card-complex-description-head-text') === note);
+  if (cards.length !== 1) return false;
+  cards[0].click();
+  return true;
 }
 
 /** ปุ่มจ่ายเงินจริง เรียกจากที่เดียวคือหลังเว็บอนุญาต */
@@ -255,96 +129,13 @@ function pageAfterOrder() {
   return {
     paid,
     orderNo: number?.[1] ?? null,
-    needsPerson: Boolean(document.querySelector('input[type=password]')) || /\bOTP\b|รหัส PIN|รหัสยืนยัน/i.test(text),
+    needsPerson: Boolean(document.querySelector('input[type=password]')) || /\b(OTP|CVV)\b|รหัส PIN|รหัสยืนยัน/i.test(text),
   };
 }
 
-// ---------------------------------------------------------------- ตัวช่วยเดินหน้า
+// ---------------------------------------------------------------- ขั้นตอน
 
-export function createOrderJob({ classifyUrl, isLazadaUrl, checkProductUrl }) {
-  /** @param {number} deadline เวลาที่ต้องจบก่อนกดสั่ง */
-  function walker(deadline) {
-    let tabId = null;
-
-    async function guard() {
-      let tab;
-      try {
-        tab = await chrome.tabs.get(tabId);
-      } catch {
-        throw new JobError('network', 'แท็บทำงานถูกปิดระหว่างสั่งซื้อ');
-      }
-      if (classifyUrl(tab.url) === 'captcha') {
-        throw new JobError('captcha', 'Lazada ขอให้ยืนยันตัวตนตอนสั่งซื้อ', 'https://www.lazada.co.th/');
-      }
-      if (/\/user\/login|\/login/.test(new URL(tab.url || 'about:blank').pathname)) {
-        throw new JobError('login', 'Lazada บนเครื่องนี้หลุดออกจากระบบ กรุณาล็อกอินใหม่');
-      }
-      return tab;
-    }
-
-    async function run(func, ...args) {
-      const job = chrome.scripting.executeScript({ target: { tabId }, world: 'MAIN', func, args }).catch(() => null);
-      return (await Promise.race([job, sleep(8_000)]))?.[0]?.result ?? null;
-    }
-
-    return {
-      async open(url) {
-        tabId = await openInWorkerTab(url, isLazadaUrl);
-        // หน้าที่ซ่อนอยู่ถูก Chrome หน่วงจนเมนูเลือกไม่เปิด
-        await chrome.tabs.update(tabId, { active: true });
-      },
-      guard,
-      run,
-      /** รอจนฟังก์ชันคืนค่าที่ผ่านเงื่อนไข */
-      async until(func, args, accept, failure, timeoutMs = 20_000) {
-        const end = Math.min(deadline, Date.now() + timeoutMs);
-        while (Date.now() < end) {
-          await guard();
-          const value = await run(func, ...args);
-          if (value !== null && accept(value)) return value;
-          await sleep(POLL_MS);
-        }
-        throw failure;
-      },
-    };
-  }
-
-  const inBook = (list, to) => list.findIndex((entry) => sameAddress(entry, to));
-
-  /** ให้ที่อยู่ลูกค้ามีในสมุดที่อยู่ ไม่แก้หรือลบของเดิม และไม่ตั้งเป็นค่าเริ่มต้น */
-  async function ensureAddress(web, to) {
-    await web.open(BOOK_URL);
-    const book = await web.until(pageBook, [], () => true, new JobError('timeout', 'เปิดสมุดที่อยู่ของ Lazada ไม่ทันเวลา'));
-    if (inBook(book, to) >= 0) return;
-    await sleep(1_500); // ตารางอาจขึ้นก่อนข้อมูล
-    if (inBook((await web.run(pageBook)) ?? [], to) >= 0) return;
-
-    await web.open(CREATE_URL);
-    await web.until(pageFormReady, [], Boolean, new JobError('timeout', 'เปิดฟอร์มที่อยู่ของ Lazada ไม่ทันเวลา'));
-    const levels = [['จังหวัด', to.province], ['อำเภอ', to.district], ['รหัสไปรษณีย์', to.postal_code], ['ตำบล', to.sub_district]];
-    for (const [i, [label, wanted]] of levels.entries()) {
-      const level = i + 1;
-      const missing = new JobError('address', `ที่ Lazada ไม่มี${label} "${wanted}" ตามที่ลูกค้ากรอก กรุณาสั่งเอง`);
-      await web.until(pageOpenSelect, [level], Boolean, missing, 8_000);
-      const options = await web.until(pageOptions, [], (list) => matchRegion(list, wanted) >= 0, missing, 10_000);
-      const text = options[matchRegion(options, wanted)];
-      await web.run(pageChoose, text);
-      await web.until(pageSelected, [level], (shown) => shown === text, new JobError('address', `เลือก${label}ที่ Lazada ไม่ได้`), 6_000);
-      await sleep(800); // รอช่องถัดไปโหลดรายการของตัวเอง
-    }
-    // กรอกข้อความหลังสุด เพราะการเลือกจังหวัดวาดฟอร์มใหม่
-    const failed = await web.run(pageFillText, { name: to.name, phone: to.phone, detailAddress: to.line });
-    if (failed) throw new JobError('address', `กรอกที่อยู่ที่ Lazada ไม่ได้: ${failed}`);
-    await sleep(500);
-    if (!(await web.run(pageSaveAddress))) throw new JobError('address', 'กดบันทึกที่อยู่ที่ Lazada ไม่ได้');
-    await sleep(3_000);
-    const errors = await web.run(pageFormErrors);
-    if (errors) throw new JobError('address', `Lazada ไม่รับที่อยู่นี้: ${errors}`);
-    await web.open(BOOK_URL);
-    await web.until(pageBook, [], (list) => inBook(list, to) >= 0,
-      new JobError('address', 'บันทึกที่อยู่แล้วแต่ไม่พบในสมุดที่อยู่ของ Lazada'));
-  }
-
+export function createOrderJob({ walker, isLazadaUrl, checkProductUrl }) {
   async function openCheckout(web, job) {
     await web.open(checkProductUrl(job.url));
     const wrong = new JobError('mismatch', 'หน้าสินค้าที่เปิดได้ไม่ใช่ตัวเลือกที่ลูกค้าซื้อ');
@@ -374,8 +165,8 @@ export function createOrderJob({ classifyUrl, isLazadaUrl, checkProductUrl }) {
     if (shown && sameAddress(shown.address, to)) return;
     if (!(await web.run(pageOpenAddresses))) throw new JobError('address', 'เปลี่ยนที่อยู่ในหน้าสรุปยอดไม่ได้');
     const failure = new JobError('address', 'ไม่พบที่อยู่ลูกค้าในหน้าสรุปยอด');
-    const list = await web.until(pageAddressList, [], (items) => inBook(items, to) >= 0, failure, 12_000);
-    const index = inBook(list, to);
+    const list = await web.until(pageAddressList, [], (items) => findAddress(items, to) >= 0, failure, 12_000);
+    const index = findAddress(list, to);
     if (!list[index].checked) await web.run(pagePickAddress, index);
     await web.until(pageAddressList, [], (items) => items[index]?.checked && items.filter((item) => item.checked).length === 1, failure, 6_000);
     if (!(await web.run(pageSavePickedAddress))) throw failure;
@@ -387,22 +178,26 @@ export function createOrderJob({ classifyUrl, isLazadaUrl, checkProductUrl }) {
     }, wrong, 15_000);
   }
 
-  const isWallet = (card) => /^(วอลเล็ต|วอลเลต)\s*lazada$|^lazada wallet$/i.test(card.title);
-
-  async function chooseWallet(web) {
-    const paidByWallet = (now) => {
-      const selected = now.cards.filter((card) => card.selected);
-      return selected.length === 1 && isWallet(selected[0]);
+  /** เลือกวิธีจ่ายที่ตั้งไว้ ไม่มีให้เลือกหรือกำกวม = หยุด ไม่เปลี่ยนไปใช้วิธีอื่นเอง */
+  async function choosePayment(web, payment) {
+    const label = PAYMENTS[payment];
+    const fits = (card) => paymentKind(card) === payment;
+    const chosen = ({ cards }) => {
+      const selected = cards.filter((card) => card.selected);
+      return selected.length === 1 && fits(selected[0]);
     };
     // หน้านี้โชว์วิธีจ่ายแค่บางแบบ ปุ่ม "ดูทั้งหมด" Lazada ตั้งใจรับเฉพาะคลิกจากคน เราไม่หลบ ให้คนเลือกเอง
-    await web.until(pageCheckout, [], (now) => now.cards.some(isWallet),
-      new JobError('payment', 'Lazada ไม่แสดงวอลเลตให้เลือกในรายการนี้ กรุณาสั่งเอง ที่อยู่ลูกค้าเพิ่มไว้ในบัญชี Lazada ให้แล้ว'), 6_000);
-    if (!paidByWallet(await web.run(pageCheckout) ?? { cards: [] })) await web.run(pagePickWallet);
-    await web.until(pageCheckout, [], paidByWallet, new JobError('payment', 'เลือกจ่ายด้วยวอลเลต Lazada ไม่ได้'), 10_000);
+    const now = await web.until(pageCheckout, [], ({ cards }) => cards.some(fits),
+      new JobError('payment', `Lazada ไม่แสดง${label}ให้เลือกในรายการนี้ กรุณาสั่งเอง`), 6_000);
+    if (chosen(now)) return;
+    const options = now.cards.filter(fits);
+    if (options.length > 1) throw new JobError('payment', `มี${label}มากกว่าหนึ่งรายการ กรุณาสั่งเอง หรือเหลือไว้รายการเดียวใน Lazada`);
+    await web.run(pagePickPayment, options[0].title, options[0].note);
+    await web.until(pageCheckout, [], chosen, new JobError('payment', `เลือกจ่ายด้วย${label}ไม่ได้`), 10_000);
   }
 
   /** อ่านหน้าสรุปยอดรอบสุดท้าย ทุกค่าต้องตรงและนิ่งสองรอบติดกัน */
-  async function review(web, job, to) {
+  async function review(web, job, to, payment) {
     let previous = '';
     const now = await web.until(pageCheckout, [], (value) => {
       const text = JSON.stringify(value);
@@ -411,18 +206,19 @@ export function createOrderJob({ classifyUrl, isLazadaUrl, checkProductUrl }) {
       return same;
     }, new JobError('timeout', 'ยอดในหน้าสรุปยังเปลี่ยนไม่หยุด'), 15_000);
 
-    const wallet = now.cards.find((card) => card.selected);
-    const total = readBaht(now.total);
-    const balance = readBaht(wallet?.money.find((text) => readBaht(text) !== null));
-    if (!wallet || !isWallet(wallet) || now.cards.filter((card) => card.selected).length !== 1) {
-      throw new JobError('payment', 'วิธีจ่ายที่เลือกอยู่ไม่ใช่วอลเลต Lazada');
+    const selected = now.cards.filter((card) => card.selected);
+    if (selected.length !== 1 || paymentKind(selected[0]) !== payment) {
+      throw new JobError('payment', `วิธีจ่ายที่เลือกอยู่ไม่ใช่${PAYMENTS[payment]}`);
     }
+    const total = readBaht(now.total);
+    // บัตรและทรูมันนี่ไม่บอกยอดเงินคงเหลือในหน้านี้
+    const balance = payment === 'wallet' ? readBaht(selected[0].money.find((text) => readBaht(text) !== null)) : null;
     if (!sameAddress(now.address, to)) throw new JobError('address', 'ที่อยู่ในหน้าสรุปยอดไม่ใช่ของลูกค้า');
     if (now.quantities.length !== 1 || Number(now.quantities[0]) !== job.quantity) throw new JobError('mismatch', 'จำนวนในหน้าสรุปยอดไม่ตรง');
     if (total === null || total <= 0) throw new JobError('parse', 'อ่านยอดรวมในหน้าสรุปไม่ได้');
-    if (balance === null) throw new JobError('parse', 'อ่านยอดเงินในวอลเลตไม่ได้');
+    if (payment === 'wallet' && balance === null) throw new JobError('parse', 'อ่านยอดเงินในวอลเลตไม่ได้');
     if (now.buttons !== 1) throw new JobError('parse', 'ไม่พบปุ่มสั่งซื้อในหน้าสรุปยอด');
-    return { total, balance, quantity: job.quantity, payment: 'wallet' };
+    return { total, balance, quantity: job.quantity, payment };
   }
 
   /** รอผลหลังกดสั่ง ไม่โยนข้อผิดพลาด เพราะเงินอาจออกไปแล้ว */
@@ -439,18 +235,23 @@ export function createOrderJob({ classifyUrl, isLazadaUrl, checkProductUrl }) {
         break;
       }
     }
-    return { placed: true, paid: last.paid, order_no: last.orderNo };
+    if (!last.paid && !last.needsPerson) {
+      // ค้างอยู่ที่หน้าธนาคารหรือผู้ให้บริการจ่ายเงิน
+      last.needsPerson = await web.guard().then((tab) => !isLazadaUrl(tab.url), () => false);
+    }
+    return { placed: true, paid: last.paid, order_no: last.orderNo, needs_person: !last.paid && last.needsPerson };
   }
 
   /**
    * @param {object} job payload จากเว็บ
-   * @param {{leaseMs:number, allow:(seen:object)=>Promise<{go:boolean, reason:string|null}>}} context
+   * @param {{leaseMs:number, payment:string, allow:(seen:object)=>Promise<{go:boolean, reason:string|null}>}} context
    */
-  return async function order(job, { leaseMs, allow }) {
+  return async function order(job, { leaseMs, payment, allow }) {
     const to = job?.recipient;
     const missing = missingFields(to);
     if (missing.length) throw new JobError('address', `ที่อยู่ลูกค้าขาด${missing.join(' ')} กรุณาถามลูกค้าหรือสั่งเอง`);
     if (!Number.isInteger(job.quantity) || job.quantity < 1) throw new JobError('parse', 'งานสั่งซื้อไม่มีจำนวนที่ถูกต้อง');
+    if (!Object.hasOwn(PAYMENTS, payment)) throw new JobError('payment', 'ยังไม่ได้เลือกวิธีจ่ายเงินในหน้าตั้งค่าของส่วนขยาย');
 
     // เหลือ 90 วินาทีไว้รอผลหลังกดสั่งและส่งกลับเว็บ
     const web = walker(Date.now() + leaseMs - 90_000);
@@ -458,8 +259,8 @@ export function createOrderJob({ classifyUrl, isLazadaUrl, checkProductUrl }) {
       await ensureAddress(web, to);
       await openCheckout(web, job);
       await chooseAddress(web, to);
-      await chooseWallet(web);
-      const seen = await review(web, job, to);
+      await choosePayment(web, payment);
+      const seen = await review(web, job, to, payment);
       if (!job.place) return { ...seen, placed: false };
       if (seen.total > job.max_total) throw new JobError('price', `ยอด ${seen.total} บาท เกินที่อนุมัติไว้ ${job.max_total} บาท`);
 
@@ -467,7 +268,10 @@ export function createOrderJob({ classifyUrl, isLazadaUrl, checkProductUrl }) {
       if (answer?.go !== true) throw new JobError('refused', answer?.reason || 'เว็บไม่อนุญาตให้สั่งซื้อ');
       // ตั้งแต่บรรทัดนี้ห้ามลองซ้ำ
       if (!(await web.run(pagePlaceOrder))) return { ...seen, placed: true, paid: false, order_no: null };
-      return { ...seen, ...(await afterOrder(web)) };
+      const placed = await afterOrder(web);
+      // หน้ากรอกรหัสยืนยันต้องค้างไว้ให้คนทำต่อ
+      if (placed.needs_person) await releaseWorkerTab();
+      return { ...seen, ...placed };
     } finally {
       await clearWorkerTab();
     }

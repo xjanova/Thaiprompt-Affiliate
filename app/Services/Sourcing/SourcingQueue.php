@@ -52,7 +52,7 @@ class SourcingQueue
     }
 
     /**
-     * @param  bool  $trial  ลองหลังพักเพราะถูกขอยืนยันตัวตน: ห้ามใช้หน้าสั่งซื้อเป็นตัวลอง
+     * @param  bool  $trial  ลองหลังพักเพราะถูกขอยืนยันตัวตน: ห้ามใช้หน้าสั่งซื้อหรือหน้าคำสั่งซื้อเป็นตัวลอง
      */
     public function claim(SourcingWorker $worker, bool $trial = false): ?SourcingJob
     {
@@ -63,7 +63,7 @@ class SourcingQueue
         $job = DB::transaction(function () use ($worker, $resting, $trial) {
             $job = SourcingJob::where('status', 'queued')
                 ->when($resting, fn ($q) => $q->where('priority', '<', SourcingJob::PRIORITY_SOON))
-                ->when($trial || ! $worker->canBuy(), fn ($q) => $q->where('type', '!=', SourcingJob::ORDER))
+                ->when($trial || ! $worker->canBuy(), fn ($q) => $q->whereNotIn('type', [SourcingJob::ORDER, SourcingJob::TRACK]))
                 ->orderBy('priority')->orderBy('id')->lockForUpdate()->first();
             if (! $job) {
                 return null;
@@ -201,7 +201,7 @@ class SourcingQueue
 
     public function fail(SourcingJob $job, string $code, ?string $message, bool $retry = true): void
     {
-        $final = ! $retry || in_array($code, ['app_only', 'not_found', 'unsupported'], true)
+        $final = ! $retry || in_array($code, ['app_only', 'not_found', 'unsupported', 'login'], true)
             || ($code !== 'captcha' && $job->attempts >= self::MAX_ATTEMPTS)
             // หน้าที่ขอยืนยันตัวตนทุกครั้งต้องไม่วนไม่รู้จบ
             || ($code === 'captcha' && $job->created_at->lt(now()->subDay()))
@@ -223,6 +223,9 @@ class SourcingQueue
 
         if ($final && $job->type === SourcingJob::PRODUCT) {
             app(SourcingResults::class)->productFailed($job, $code);
+        }
+        if ($final && $job->type === SourcingJob::TRACK) {
+            app(SourcingTracking::class)->failed($job, $message);
         }
         if ($job->type === SourcingJob::ORDER) {
             app(SourcingBuyer::class)->failed($job, $code, $message);

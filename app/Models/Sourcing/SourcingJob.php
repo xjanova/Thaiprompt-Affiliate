@@ -17,6 +17,9 @@ class SourcingJob extends Model
     /** สั่งซื้อที่ต้นทาง (payload: purchase_id, place) */
     public const ORDER = 'order';
 
+    /** เช็กสถานะและเลขพัสดุของที่สั่งไปแล้ว (payload: order_no) */
+    public const TRACK = 'track';
+
     public const ORIGIN_AUTO = 'auto';
 
     public const ORIGIN_EVE = 'eve';
