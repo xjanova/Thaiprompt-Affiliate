@@ -34,8 +34,7 @@ class VerifySmsGatewayAccess
         }
 
         // Seller devices → เช็ค subscription (cache 5 นาที เพื่อลด DB queries)
-        $cacheKey = 'sms_gateway_access:' . $device->store_id;
-        $hasAccess = Cache::remember($cacheKey, 300, function () use ($device) {
+        $hasAccess = Cache::remember(self::cacheKey((int) $device->store_id), 300, function () use ($device) {
             return SmsGatewaySubscription::storeHasAccess($device->store_id);
         });
 
@@ -48,5 +47,18 @@ class VerifySmsGatewayAccess
         }
 
         return $next($request);
+    }
+
+    /**
+     * ล้างผลเช็คสิทธิ์ที่จำไว้ — เรียกหลังร้านจ่ายเงิน/เริ่มทดลองใช้ ไม่ให้ถูกปฏิเสธค้างอีก 5 นาที
+     */
+    public static function forgetStore(int $storeId): void
+    {
+        Cache::forget(self::cacheKey($storeId));
+    }
+
+    private static function cacheKey(int $storeId): string
+    {
+        return 'sms_gateway_access:'.$storeId;
     }
 }
