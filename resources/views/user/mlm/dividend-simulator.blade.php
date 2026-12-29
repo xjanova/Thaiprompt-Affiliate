@@ -356,7 +356,7 @@
             <dt class="is-total">โอนเข้าบัญชี</dt><dd class="is-total" x-text="baht(out.net)"></dd>
         </dl>
         <p class="nvm-pl-fine" x-show="out.belowMin" x-cloak>ถอนได้ขั้นต่ำครั้งละ {{ $n($rates['withdraw']['min']) }} บาท เก็บยอดให้ถึงก่อนแล้วค่อยถอน</p>
-        <p class="nvm-pl-fine">ภาษี {{ $n($rates['withdraw']['tax']['general']) }}% ส่วนเงินวิ่งงานไรเดอร์ {{ $n($rates['withdraw']['tax']['rider']) }}% ไม่มีค่าหัวจากการชวนคน รายได้เกิดเมื่อมีออเดอร์จริงเท่านั้น ตัวเลขนี้เป็นตัวอย่างวิธีคิด ไม่ใช่การรับประกันรายได้</p>
+        <p class="nvm-pl-fine">ภาษี {{ $n($rates['withdraw']['tax']['general']) }}%@if($rates['withdraw']['tax']['rider'] !== $rates['withdraw']['tax']['general']) ส่วนเงินวิ่งงานไรเดอร์ {{ $n($rates['withdraw']['tax']['rider']) }}%@endif ไม่มีค่าหัวจากการชวนคน รายได้เกิดเมื่อมีออเดอร์จริงเท่านั้น ตัวเลขนี้เป็นตัวอย่างวิธีคิด ไม่ใช่การรับประกันรายได้</p>
     </div>
 </aside>
 </div>

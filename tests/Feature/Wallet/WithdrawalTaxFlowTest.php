@@ -380,7 +380,7 @@ class WithdrawalTaxFlowTest extends WithdrawalTaxTestCase
         $this->actingAs($this->admin())->post(route('admin.wallet-settings.reset-defaults'))->assertSessionHas('success');
         Cache::flush();
 
-        $this->assertEquals(['general' => 3.0, 'fresh' => 3.0, 'own' => 0.0, 'rider' => 1.5, 'shop' => 0.0, 'shop_no_vat' => 3.0], app(\App\Services\Wallet\WithdrawalTaxService::class)->rates());
+        $this->assertEquals(['general' => 3.0, 'fresh' => 3.0, 'own' => 0.0, 'rider' => 3.0, 'shop' => 0.0, 'shop_no_vat' => 3.0], app(\App\Services\Wallet\WithdrawalTaxService::class)->rates());
         $floor = WalletSetting::where('key', 'tax_threshold')->first();
         $this->assertSame(['0', false], [$floor->value, $floor->is_active]);
     }
@@ -436,6 +436,38 @@ class WithdrawalTaxFlowTest extends WithdrawalTaxTestCase
         }
     }
 
+    public function test_rider_rate_migration_uses_the_base_rate_and_corrects_the_lessons(): void
+    {
+        $old = $this->migrationLessonTexts('2026_12_29_100000_set_rider_withdraw_tax_to_base_rate.php');
+        $courseId = DB::table('classroom_courses')->insertGetId(['role' => 'rider', 'title' => 'ทดสอบ', 'created_at' => now(), 'updated_at' => now()]);
+        $ids = array_map(fn (array $pair) => DB::table('classroom_lessons')->insertGetId([
+            'course_id' => $courseId, 'title' => 'ทดสอบ', 'youtube_id' => 'aaaaaaaaaaa', 'content' => "ก่อน\n\n{$pair[0]}\n\nหลัง", 'created_at' => now(), 'updated_at' => now(),
+        ]), $old);
+        $request = $this->withdrawRequest($this->fillMixed($this->member()), 1000);
+        $taxBefore = (float) $request->fresh()->tax;
+
+        foreach (range(1, 2) as $run) {
+            $this->runDataMigration('2026_12_29_100000_set_rider_withdraw_tax_to_base_rate.php');
+            $this->assertSame(3.0, app(\App\Services\Wallet\WithdrawalTaxService::class)->rates()['rider'], "รอบที่ {$run}");
+            foreach ($old as $i => $pair) {
+                $this->assertSame("ก่อน\n\n{$pair[1]}\n\nหลัง", DB::table('classroom_lessons')->where('id', $ids[$i])->value('content'), "รอบที่ {$run}");
+            }
+        }
+        $this->assertSame($taxBefore, (float) $request->fresh()->tax, 'คำขอที่สร้างไว้ก่อนเปลี่ยนอัตราต้องไม่ถูกคิดใหม่');
+    }
+
+    /**
+     * ประโยค [เดิม, ใหม่] ในตัว migration
+     *
+     * @return array<int, array{0: string, 1: string}>
+     */
+    private function migrationLessonTexts(string $file): array
+    {
+        $migration = require database_path('migrations/'.$file);
+
+        return (new \ReflectionMethod($migration, 'lessonTexts'))->invoke($migration);
+    }
+
     /** ชื่อร้านชุดใหม่ที่ migration 2026_12_25_220000 เปลี่ยนให้ในฐานข้อมูล */
     private function newShopNames(string $text): string
     {
@@ -473,6 +505,11 @@ class WithdrawalTaxFlowTest extends WithdrawalTaxTestCase
             $this->assertSame('แอดมินเขียนใหม่แล้ว', $content[$edited]);
             $this->assertSame($old, $content[$other]);
         }
+
+        // 2026-12-29 ไรเดอร์จ่ายอัตราหลักเหมือนรายได้อื่น ต่อจากข้อความสองชุดแรก
+        $this->runDataMigration('2026_12_29_100000_set_rider_withdraw_tax_to_base_rate.php');
+        $content = DB::table('classroom_lessons')->pluck('content', 'id');
+        $this->assertStringNotContainsString('คุณจ่ายเพียงส่วนหนึ่ง', $content[$rider]);
 
         // ข้อความใหม่ใน migration ต้องตรงกับหลักสูตรตั้งต้น — ติดตั้งใหม่กับเครื่องเดิมได้บทเรียนเดียวกัน
         $curriculum = file_get_contents(database_path('seeders/data/ClassroomCurriculum.php'));

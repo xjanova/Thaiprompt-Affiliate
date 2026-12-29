@@ -24,7 +24,7 @@
         'fortune' => ['แนะนำดูดวง', 'ได้ทุกบิลของเพื่อน', 'images/nova/icons/tarot.webp'],
         'team' => ['สายงานนักธุรกิจ', 'ส่วนแบ่ง GP '.count($rates['gp']['levels']).' ชั้น', 'images/nova/deco/coins.webp'],
         'zone' => $seesZone ? ['ผู้จัดการเขต', 'ดูแลร้านในอำเภอ', 'images/nova/deco/scroll.webp'] : null,
-        'live' => ['ไลฟ์และบริการ', 'ของขวัญ ทิป และงานจอง', 'images/nova/deco/lantern.webp'],
+        'live' => ['ไลฟ์และบริการ', 'ของขวัญ ทิป และงานช่าง', 'images/nova/deco/lantern.webp'],
     ]);
     $preset = array_key_exists((string) request()->query('role'), $roles) ? (string) request()->query('role') : '';
 
@@ -240,14 +240,15 @@
     <section class="nvm-card nvm-pl-card" x-show="on.live" x-cloak x-transition.opacity.duration.300ms aria-labelledby="nvm-pl-lv-h">
         <div class="nvm-pl-card__h">
             <img src="{{ asset($roles['live'][2]) }}" alt="" width="52" height="52">
-            <div class="nvm-pl-card__t"><h2 id="nvm-pl-lv-h">{{ $roles['live'][0] }}</h2><p>แฟนคลับส่งของขวัญ ลูกค้าให้ทิปและจองงาน</p></div>
-            <div class="nvm-pl-card__sum"><b x-text="baht(result.live.in)"></b><small>บาทต่อเดือน</small></div>
+            <div class="nvm-pl-card__t"><h2 id="nvm-pl-lv-h">{{ $roles['live'][0] }}</h2><p>แฟนคลับส่งของขวัญ ลูกค้าให้ทิปและเรียกใช้บริการ</p></div>
+            <div class="nvm-pl-card__sum"><b x-text="baht(result.live.in + direct)"></b><small>บาทต่อเดือน</small></div>
         </div>
         <div class="nvm-pl-fields">
             <x-nova.plan-slider model="live.gift" label="ของขวัญในไลฟ์ต่อเดือน" :max="50000" :step="100" unit="บาท" :hint="'คุณได้ '.$n($rates['gifts']['gift']).'%'"/>
             <x-nova.plan-slider model="live.tip" label="ทิปจากลูกค้าต่อเดือน" :max="20000" :step="50" unit="บาท" :hint="'คุณได้ '.$n($rates['gifts']['tip']).'%'"/>
-            <x-nova.plan-slider model="live.service" label="ค่าจองงานบริการต่อเดือน" :max="50000" :step="100" unit="บาท" :hint="'ผู้ให้บริการได้ '.$n($rates['service']['percent']).'% ต้องสมัครเป็นผู้ให้บริการก่อน'"/>
+            <x-nova.plan-slider model="live.service" label="ค่างานช่างหรือบริการต่อเดือน" :max="50000" :step="100" unit="บาท" hint="ได้เต็มจำนวน ต้องสมัครเป็นผู้ให้บริการก่อน"/>
         </div>
+        <p class="nvm-pl-note">ค่างานคุณตกลงราคากับลูกค้าและรับเงินเอง ไม่ผ่านกระเป๋า ลูกค้าจ่ายค่าเรียก {{ $n($rates['service']['call_fee']) }} บาทต่อครั้งให้ระบบ</p>
     </section>
 </div>
 
@@ -265,10 +266,12 @@
             <dt>ค่าธรรมเนียมถอน</dt><dd x-text="(out.fee > 0 ? '-' : '') + baht(out.fee)"></dd>
             <dt>ภาษีหัก ณ ที่จ่าย</dt><dd x-text="(out.tax > 0 ? '-' : '') + baht(out.tax)"></dd>
             <dt class="is-total">โอนเข้าบัญชี</dt><dd class="is-total" x-text="baht(out.net)"></dd>
+            <template x-if="direct > 0"><dt>ค่างานที่ลูกค้าจ่ายคุณเอง</dt></template>
+            <template x-if="direct > 0"><dd x-text="'+' + baht(direct)"></dd></template>
             <template x-if="cost > 0"><dt>ต้นทุนและค่าน้ำมัน</dt></template>
             <template x-if="cost > 0"><dd x-text="'-' + baht(cost)"></dd></template>
-            <template x-if="cost > 0"><dt class="is-total">เหลือในมือ</dt></template>
-            <template x-if="cost > 0"><dd class="is-total" x-text="baht(left)"></dd></template>
+            <template x-if="cost > 0 || direct > 0"><dt class="is-total">เหลือในมือ</dt></template>
+            <template x-if="cost > 0 || direct > 0"><dd class="is-total" x-text="baht(left)"></dd></template>
         </dl>
         <div class="nvm-pl-times">
             <span>ถอนเดือนละ</span>

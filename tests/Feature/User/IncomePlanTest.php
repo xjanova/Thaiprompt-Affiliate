@@ -108,9 +108,9 @@ class IncomePlanTest extends TestCase
     {
         $before = $this->rates();
         $this->assertSame([5.0, 3.0, 2.0, 1.0, 1.0], array_column($before['pv']['levels'], 'percentage'));
-        $this->assertSame(['general' => 3.0, 'fresh' => 3.0, 'rider' => 1.5, 'shop' => 0.0, 'shop_no_vat' => 3.0], $before['withdraw']['tax']);
+        $this->assertSame(['general' => 3.0, 'fresh' => 3.0, 'rider' => 3.0, 'shop' => 0.0, 'shop_no_vat' => 3.0], $before['withdraw']['tax']);
         $this->assertSame(PricingEngine::FRESH_MARKET_GP_RATE, $before['shop']['fresh_rate']);
-        $this->assertSame(85.0, $before['service']['percent']);
+        $this->assertSame(['call_fee' => 30.0], $before['service']);
 
         Setting::set('rider.rider_share_percent', 75);
         Setting::set(GpSplitService::KEY_PLATFORM_PERCENT, 30);
