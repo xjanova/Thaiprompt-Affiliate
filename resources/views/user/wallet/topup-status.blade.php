@@ -145,14 +145,13 @@
             </div>
         @endif
         @if($askSlipLater)
-            {{-- 📲 ไม่มี JS ก็ยังอ่านรู้เรื่อง: ข้อความตั้งต้นคือสถานะ "ยังไม่ได้กด" --}}
-            <div class="nvm-wait" :class="'is-' + phase">
+            {{-- 📲 เฝ้าเงินตั้งแต่เปิดหน้า ไม่มีปุ่มให้กด · ไม่มี JS ก็ยังอ่านรู้เรื่อง: ข้อความตั้งต้นคือสถานะกำลังรอ --}}
+            <div class="nvm-wait" :class="{ 'is-late': phase === 'late' }">
                 <span class="nvm-wait__ic" aria-hidden="true"><svg class="nvm-ico"><use href="#nvm-i-clock"/></svg></span>
                 <div class="nvm-wait__txt" role="status">
-                    <b x-text="{ idle: 'โอนแล้วไม่ต้องแนบสลิป', checking: 'กำลังเช็คยอดเข้า…', late: 'ยังไม่เห็นยอดเข้า' }[phase]">โอนแล้วไม่ต้องแนบสลิป</b>
-                    <p x-text="{ idle: 'เปิดหน้านี้ไว้ เงินเข้าแล้วหน้านี้เปลี่ยนเอง', checking: 'เปิดหน้านี้ไว้ เงินเข้าแล้วหน้านี้เปลี่ยนเอง ไม่ต้องโอนซ้ำ', late: 'ถ้าโอนแล้ว แนบสลิปด้านล่างได้เลย ไม่ต้องโอนซ้ำ ระบบยังเช็คยอดให้อยู่' }[phase]">เปิดหน้านี้ไว้ เงินเข้าแล้วหน้านี้เปลี่ยนเอง</p>
+                    <b x-text="phase === 'late' ? 'ยังไม่เห็นยอดเข้า' : 'กำลังรอยอดเข้า ไม่ต้องกดอะไร'">กำลังรอยอดเข้า ไม่ต้องกดอะไร</b>
+                    <p x-text="phase === 'late' ? 'ถ้าโอนแล้ว แนบสลิปด้านล่างได้เลย ไม่ต้องโอนซ้ำ ถ้ายังไม่ได้โอน โอนตามยอดเดิมได้ ระบบยังรอให้อยู่' : 'โอนเสร็จแล้วกลับมาหน้านี้ เงินเข้าแล้วหน้านี้เปลี่ยนเอง ไม่ต้องแนบสลิป'">โอนเสร็จแล้วกลับมาหน้านี้ เงินเข้าแล้วหน้านี้เปลี่ยนเอง ไม่ต้องแนบสลิป</p>
                 </div>
-                <button type="button" class="nvm-btn nvm-btn--gold" x-show="phase === 'idle'" x-cloak @click="sent()"><svg class="nvm-ico"><use href="#nvm-i-check"/></svg>โอนแล้ว</button>
             </div>
         @endif
         @if($slips)
@@ -204,7 +203,7 @@
             <dt class="nvm-kv__total">{{ $st === 'completed' ? 'เข้า' : 'จะเข้า' }}{{ $walletLabel }}</dt><dd class="nvm-num nvm-kv__total">฿{{ number_format($creditAmount, 2) }}</dd>
         </dl>
         @if($live)
-            <p class="nvm-note"><svg class="nvm-ico"><use href="#nvm-i-clock"/></svg><span x-text="left !== null ? 'เช็คสถานะอัตโนมัติ · เหลือเวลา ' + clock : 'เช็คสถานะอัตโนมัติทุก 5 วินาที'">เช็คสถานะอัตโนมัติทุก 5 วินาที</span></p>
+            <p class="nvm-note"><svg class="nvm-ico"><use href="#nvm-i-clock"/></svg><span x-text="left !== null ? 'เช็คสถานะอัตโนมัติ · เหลือเวลา ' + clock : 'เช็คสถานะอัตโนมัติ'">เช็คสถานะอัตโนมัติ</span></p>
         @endif
         <div data-tour="wallet.topup-status.actions" class="nvm-filter__btns nvm-gap-t">
             @if($st === 'pending' && ! $expired && ! $isSlip && $nvR('user.wallet.topup.payment'))

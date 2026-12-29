@@ -790,7 +790,7 @@ input[type="file"].nvm-input::file-selector-button { margin-right: 12px; height:
 .nvm-wait { --w: var(--nvm-good); --w-bg: var(--nvm-good-bg); display: flex; flex-wrap: wrap; align-items: center; gap: 12px 14px; margin-top: 24px; padding: 14px 16px; border-radius: 16px; background: var(--w-bg); }
 .nvm-wait.is-late { --w: var(--nvm-warn); --w-bg: var(--nvm-warn-bg); }
 .nvm-wait__ic { position: relative; flex: none; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; color: var(--w); background: var(--nvm-paper); }
-.nvm-wait.is-checking .nvm-wait__ic::after { content: ''; position: absolute; inset: 0; border-radius: 50%; border: 2px solid transparent; border-top-color: var(--w); animation: nvm-wait 1s linear infinite; }
+.nvm-wait:not(.is-late) .nvm-wait__ic::after { content: ''; position: absolute; inset: 0; border-radius: 50%; border: 2px solid transparent; border-top-color: var(--w); animation: nvm-wait 1s linear infinite; }
 @keyframes nvm-wait { to { transform: rotate(1turn); } }
 .nvm-wait__txt { flex: 1 1 200px; min-width: 0; }
 .nvm-wait__txt b { display: block; font-size: 15px; color: var(--nvm-ink); }
@@ -801,8 +801,7 @@ input[type="file"].nvm-input::file-selector-button { margin-right: 12px; height:
 .nvm-slipmore > summary .nvm-ico { flex: none; width: 16px; height: 16px; transform: rotate(90deg); transition: transform .2s; }
 .nvm-slipmore[open] > summary .nvm-ico { transform: rotate(-90deg); }
 .nvm-slipmore > .nvm-form { margin: 0; padding: 4px 16px 16px; }
-@media (max-width: 480px) { .nvm-wait > .nvm-btn { width: 100%; } }
-@media (prefers-reduced-motion: reduce) { .nvm-wait.is-checking .nvm-wait__ic::after { animation-duration: 3s; } }
+@media (prefers-reduced-motion: reduce) { .nvm-wait .nvm-wait__ic::after { animation-duration: 3s; } }
 .nvm-pay-ready .nvm-modal__box > .nvm-bc-ready { width: 100%; height: auto; max-height: 52vh; margin: 0; object-fit: contain; -webkit-touch-callout: default; }
 .nvm-pay-ready .nvm-bc-wrap { flex-wrap: wrap; }
 .nvm-pay-ready .nvm-filter__btns.nvm-bc-wrap > * { flex: 1 1 140px; }
