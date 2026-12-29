@@ -11,6 +11,7 @@ use App\Services\Gifts\GiftSettings;
 use App\Services\Pricing\NewShopGpFree;
 use App\Services\Pricing\PricingEngine;
 use App\Services\Seller\SellerProductService;
+use App\Services\ServiceTrades\TradeCatalog;
 use App\Services\Wallet\WalletIncomeSource;
 use App\Services\Wallet\WithdrawalTaxService;
 
@@ -33,6 +34,7 @@ class IncomePlanRates
         private readonly ConsumerTreeReadService $consumerTree,
         private readonly GiftSettings $gifts,
         private readonly WithdrawalTaxService $tax,
+        private readonly TradeCatalog $trades,
     ) {}
 
     /**
@@ -239,13 +241,14 @@ class IncomePlanRates
     }
 
     /**
-     * งานบริการที่ลูกค้าจอง — ผู้ให้บริการได้กี่ % (อัตราเริ่มต้นของบริการใหม่)
+     * เรียกช่าง/บริการ — ลูกค้าจ่ายค่าเรียกให้ระบบต่อบิล ส่วนค่างานสองฝ่ายตกลงและจ่ายกันเอง ผู้ให้บริการได้เต็มจำนวน
+     * เงินค่างานไม่ผ่านกระเป๋า จึงไม่มีค่าธรรมเนียมหรือภาษีตอนถอน
      *
-     * @return array{percent: float}
+     * @return array{call_fee: float}
      */
     public function service(): array
     {
-        return ['percent' => round(100 - ServiceBookingService::DEFAULT_PLATFORM_FEE_PERCENT - ServiceBookingService::DEFAULT_PROVIDER_PV_PERCENT, 2)];
+        return ['call_fee' => $this->trades->fee()];
     }
 
     /**

@@ -418,6 +418,22 @@ class WithdrawalTaxServiceTest extends WithdrawalTaxTestCase
         $this->assertSame('หักภาษี ณ ที่จ่าย 5% ทุกครั้งที่ถอน ไม่มียอดขั้นต่ำ', $bySource['general']);
     }
 
+    public function test_rider_at_the_base_rate_pays_like_everyone_else_with_no_platform_share(): void
+    {
+        $this->settings(['tax_rate_rider' => '3']);
+        $user = $this->member();
+        $this->credit($user, 1000, 'rider_job');
+
+        $quote = $this->quote($user, 1000);
+        $this->assertSame([30.0, 0.0], [$quote->tax, $quote->platformShare]);
+        $this->assertSame('หักภาษี ณ ที่จ่าย 3% ทุกครั้งที่ถอน ไม่มียอดขั้นต่ำ', $quote->lines[0]['reason']);
+
+        // ไม่มีค่าตั้งของไรเดอร์ในระบบ → ใช้อัตราหลัก ไม่ใช่ครึ่งหนึ่งแบบเดิม
+        WalletSetting::where('key', 'tax_rate_rider')->delete();
+        Cache::flush();
+        $this->assertSame(3.0, app(WithdrawalTaxService::class)->rates()['rider']);
+    }
+
     public function test_seeder_gives_a_fresh_install_the_same_rates_as_the_migration(): void
     {
         WalletSetting::query()->delete();
@@ -426,7 +442,7 @@ class WithdrawalTaxServiceTest extends WithdrawalTaxTestCase
         Cache::flush();
 
         $this->assertSame(
-            ['general' => 3.0, 'fresh' => 3.0, 'own' => 0.0, 'rider' => 1.5, 'shop' => 0.0, 'shop_no_vat' => 3.0],
+            ['general' => 3.0, 'fresh' => 3.0, 'own' => 0.0, 'rider' => 3.0, 'shop' => 0.0, 'shop_no_vat' => 3.0],
             app(WithdrawalTaxService::class)->rates()
         );
         $this->assertFalse(WalletSetting::where('key', 'tax_threshold')->exists());

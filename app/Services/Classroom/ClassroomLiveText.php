@@ -88,7 +88,8 @@ class ClassroomLiveText
                 [
                     'gift.share' => $this->pct($all['gifts']['gift']),
                     'tip.share' => $this->pct($all['gifts']['tip']),
-                    'service.share' => $this->pct($all['service']['percent']),
+                    'service.fee' => $this->num($all['service']['call_fee']).' บาท',
+                    'service.share' => '100%', // บทที่แอดมินเคยแก้เองยังใช้ชื่อนี้ได้: ค่างานจ่ายตรงถึงผู้ให้บริการเต็มจำนวน
                 ],
                 $this->withdraw($all['withdraw']),
                 $this->shopRules($all['withdraw']),

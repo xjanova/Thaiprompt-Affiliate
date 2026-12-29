@@ -14,8 +14,10 @@ use Illuminate\Support\Facades\DB;
  *
  * กติกา (เจ้าของสั่ง 2026-12-23):
  *  - หักทุกครั้งที่ถอน ไม่มียอดขั้นต่ำ (ซอยถอนทีละน้อยก็เสียเท่าถอนก้อนเดียว)
- *  - อัตราตามที่มาของเงิน: อัตราหลัก (tax_percentage) · ไรเดอร์ (tax_rate_rider) ส่วนต่างแพลตฟอร์มออกให้
+ *  - อัตราตามที่มาของเงิน: อัตราหลัก (tax_percentage) · ไรเดอร์ (tax_rate_rider)
  *    · ยอดขายร้าน e-commerce (tax_rate_shop) · เงินที่เติมเอง/ได้คืน (tax_rate_own)
+ *  - รายได้ไรเดอร์ = อัตราหลัก 3% เท่ารายได้อื่น (เจ้าของสั่ง 2026-12-29 แทน 1.5% ที่แพลตฟอร์มออกให้ครึ่งหนึ่ง)
+ *    ถ้าแอดมินตั้งต่ำกว่าอัตราหลัก ส่วนต่างแพลตฟอร์มยังออกให้และข้อความทุกหน้าบอกตามจริง
  *  - ยอดขายของร้านที่ไม่จด VAT = อัตราหลัก (เจ้าของสั่ง 2026-12-25: ไม่คิด VAT กับลูกค้า แต่หัก ณ ที่จ่าย 3% ของร้าน)
  *
  * วิธีหาที่มา: ไล่รายการในกระเป๋าตั้งแต่แรกจนถึงปัจจุบัน เงินเข้าเติมถังของที่มานั้น
@@ -157,7 +159,7 @@ class WithdrawalTaxService
             WalletIncomeSource::GENERAL => $base,
             WalletIncomeSource::FRESH => $base,
             WalletIncomeSource::OWN => $this->clamp((float) WalletSetting::get('tax_rate_own', $base), $base),
-            WalletIncomeSource::RIDER => $this->clamp((float) WalletSetting::get('tax_rate_rider', $base / 2), $base),
+            WalletIncomeSource::RIDER => $this->clamp((float) WalletSetting::get('tax_rate_rider', $base), $base),
             WalletIncomeSource::SHOP => $this->clamp((float) WalletSetting::get('tax_rate_shop', 0), $base),
             WalletIncomeSource::SHOP_NO_VAT => $base,
         ];

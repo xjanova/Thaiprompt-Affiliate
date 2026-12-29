@@ -284,7 +284,7 @@ class WalletSettingsController extends Controller
             WalletSetting::set('withdrawal_fee_max', 10);
             WalletSetting::set('tax_enabled', 1);
             WalletSetting::set('tax_percentage', 3);
-            WalletSetting::set('tax_rate_rider', 1.5);
+            WalletSetting::set('tax_rate_rider', 3);
             WalletSetting::set('tax_rate_shop', 0);
             WalletSetting::set('tax_rate_own', 0);
             WalletSetting::set('transfer_fee_amount', 5);
