@@ -4,6 +4,7 @@ namespace App\Services\Classroom;
 
 use App\Services\Eve\EveTourCatalog;
 use App\Services\Marketplace\MarketTimeouts;
+use App\Support\DirectPayment;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Route;
@@ -72,8 +73,8 @@ class ClassroomGuideCatalog
     public function all(): array
     {
         $files = glob($this->dir().'/*.json') ?: [];
-        // ไฟล์เปลี่ยน / โดเมนเปลี่ยน = สรุปชุดใหม่ (อ่านครบทุกเล่มครั้งเดียวต่อรุ่น)
-        $stamp = md5(url('/').'|'.implode('|', array_map(fn ($f) => basename($f).':'.@filemtime($f), $files)));
+        // ไฟล์เปลี่ยน / โดเมนเปลี่ยน / หน้าที่ซ่อนเปลี่ยน = สรุปชุดใหม่ (อ่านครบทุกเล่มครั้งเดียวต่อรุ่น)
+        $stamp = md5(url('/').'|'.implode(',', DirectPayment::hiddenPages()).'|'.implode('|', array_map(fn ($f) => basename($f).':'.@filemtime($f), $files)));
 
         try {
             return Cache::remember('classroom:guides:'.$stamp, 3600, fn () => $this->summaries($files));
@@ -362,12 +363,16 @@ class ClassroomGuideCatalog
         $shots = $this->readJson($this->dir()."/{$slug}.shots.json") ?? [];
         $vars = $this->ruleValues();
         $pages = (array) config('eve_pages.pages', []);
+        $closed = DirectPayment::hiddenPages();
 
         $chapters = [];
         $number = 0;
         foreach ($raw['topics'] as $topic) {
             $id = (string) ($topic['slug'] ?? '');
             $page = (string) ($topic['page'] ?? '');
+            if (in_array($page, $closed, true)) {
+                continue;   // รับชำระเงินตรงยังไม่เปิด ไม่สอนเรื่องที่ร้านยังใช้ไม่ได้
+            }
             $screen = (string) ($topic['screen'] ?? '');
             $tourSteps = $this->tourSteps($screen !== '' ? 'app' : 'web');
             $title = (string) ($topic['title'] ?? $pages[$page]['title'] ?? '');

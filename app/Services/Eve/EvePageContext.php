@@ -8,6 +8,7 @@ use App\Models\Rider;
 use App\Models\VendorStore;
 use App\Services\MenuService;
 use App\Services\ZoneAppointmentService;
+use App\Support\DirectPayment;
 use App\Support\ProviderPanel;
 use App\Support\UserManual;
 use Illuminate\Support\Facades\Route as RouteFacade;
@@ -70,6 +71,9 @@ class EvePageContext
     /** @var array<string,bool> ผลเช็คเงื่อนไขของเจ้าตัว (ถาม DB ครั้งเดียวต่อคำขอ) */
     private array $meets = [];
 
+    /** @var array<int,string>|null หน้ารับชำระเงินตรงที่ซ่อนอยู่ (ถาม DB ครั้งเดียวต่อคำขอ) */
+    private ?array $hidden = null;
+
     public function __construct(private readonly MenuService $menus) {}
 
     /**
@@ -115,14 +119,16 @@ class EvePageContext
     }
 
     /**
-     * ทุกหน้าในสมุดแผนที่ ยกเว้นคู่มือแบบเก่าที่ปิดอยู่ (UserManual)
+     * ทุกหน้าในสมุดแผนที่ ยกเว้นคู่มือแบบเก่าที่ปิดอยู่ (UserManual) และรับชำระเงินตรงที่ยังไม่เปิด (DirectPayment)
      *
      * @return array<string,array<string,mixed>>
      */
     private function pages(): array
     {
+        $this->hidden ??= DirectPayment::hiddenPages();
+
         return array_filter(
-            (array) config('eve_pages.pages', []),
+            array_diff_key((array) config('eve_pages.pages', []), array_flip($this->hidden)),
             fn (string $route) => ! UserManual::hides($route),
             ARRAY_FILTER_USE_KEY
         );

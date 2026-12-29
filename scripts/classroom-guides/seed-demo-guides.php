@@ -354,6 +354,7 @@ DB::table('service_bookings')->where('id', $ids['booking_done'])->update(['ratin
 $web = App\Models\PosDevice::query()->firstOrCreate(['store_id' => $store->id, 'device_type' => 'web', 'device_name' => 'Web POS - '.$seller->name], ['is_active' => true, 'is_online' => true, 'subscription_status' => 'active']);
 app(App\Services\Pos\PosShiftService::class)->open($web, $seller, 500);
 $put('pos_devices', ['device_code' => 'POS-DEMO-2'], ['store_id' => $store->id, 'device_name' => 'เครื่องสำรอง', 'device_type' => 'tablet', 'license_key' => 'DEMO-0000-0000-0002', 'subscription_status' => 'active', 'is_active' => true]);
+// ร้านนี้ใช้ถ่ายบทรับชำระเงินตรง ถ่ายได้เฉพาะตอนที่แพ็กเกจองค์กรเปิดสิทธิ์ allow_direct_payment (ปิดอยู่ = ถูกพากลับแดชบอร์ดร้าน และบทนั้นซ่อนอยู่)
 $big = User::query()->where('email', 'bigshop-demo@example.test')->first() ?? new User;
 $big->forceFill(['name' => 'ร้านใหญ่ ตัวอย่าง', 'email' => 'bigshop-demo@example.test', 'password' => Hash::make('demo-pass-1234'), 'email_verified_at' => now(), 'role' => 'seller', 'phone' => '0800000000', 'kyc_status' => 'approved', 'kyc_verified_at' => now()->subDays(9)])->save();
 $bigStore = VendorStore::query()->where('user_id', $big->id)->first() ?? $store->replicate();

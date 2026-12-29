@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Eve;
 
+use App\Models\VendorPackage;
 use App\Services\Eve\EveStepGuide;
 use App\Services\Eve\EveTourCatalog;
 use App\Support\UserManual;
@@ -49,6 +50,11 @@ class EveTourCoverageTest extends TestCase
     {
         parent::setUp();
         Cache::flush();
+        // บทรับชำระเงินตรงซ่อนอยู่จนกว่าจะมีแพ็กเกจที่เปิดสิทธิ์ (DirectPayment) — เปิดไว้ในเทสต์เพื่อตรวจบทนั้นด้วย
+        VendorPackage::create([
+            'package_name' => 'ทดสอบ', 'package_slug' => 'direct-payment-test', 'display_name' => 'แพ็กเกจทดสอบ',
+            'price' => 0, 'commission_rate' => 5, 'is_active' => true, 'allow_direct_payment' => true,
+        ]);
     }
 
     /** @return array<string,true> ชื่อหน้าหรือจอที่มีบทสอน */
