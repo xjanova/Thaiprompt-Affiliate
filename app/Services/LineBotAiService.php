@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\LineBotAiSetting;
 use App\Models\LineBotConversation;
+use App\Support\GeminiAnswer;
 use Exception;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
@@ -454,7 +455,7 @@ class LineBotAiService
         $data = $response->json();
 
         return [
-            'message' => $data['candidates'][0]['content']['parts'][0]['text'] ?? '',
+            'message' => GeminiAnswer::text($data),
             'tokens_used' => null, // Gemini doesn't return token count in same format
         ];
     }

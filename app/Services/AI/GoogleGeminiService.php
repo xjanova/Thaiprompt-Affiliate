@@ -2,6 +2,7 @@
 
 namespace App\Services\AI;
 
+use App\Support\GeminiAnswer;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 
@@ -53,7 +54,7 @@ class GoogleGeminiService implements AiServiceInterface
 
             $data = $response->json();
 
-            $content = $data['candidates'][0]['content']['parts'][0]['text'] ?? '';
+            $content = GeminiAnswer::text($data);
 
             return [
                 'content' => $content,
