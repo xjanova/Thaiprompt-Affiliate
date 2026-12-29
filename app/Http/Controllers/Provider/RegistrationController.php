@@ -11,6 +11,8 @@ use App\Models\ServiceCategory;
 use App\Models\ServiceProvider;
 use App\Services\Ekyc\EkycGate;
 use App\Services\ImageUploadService;
+use App\Services\ServiceTrades\ProviderSkills;
+use App\Services\ServiceTrades\TradeCatalog;
 use App\Support\ProviderPanel;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -25,6 +27,8 @@ use Illuminate\Support\Facades\Storage;
 class RegistrationController extends Controller
 {
     use ResolvesServiceProvider;
+
+    public function __construct(private ProviderSkills $skills) {}
 
     private const PHONE = 'regex:/^0[0-9]{8,9}$/';
 
@@ -107,6 +111,10 @@ class RegistrationController extends Controller
             'profile_photo' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:3072',
             'categories' => 'required|array|min:1|max:10',
             'categories.*' => 'integer|exists:service_categories,id',
+            'gender' => 'nullable|in:female,male',
+            // ความถนัดต่อประเภทงาน: skills[หมวด][topics|match|years] — ตัวเลือกที่ไม่มีในสมุดถูกตัดทิ้งใน ProviderSkills
+            'skills' => 'nullable|array|max:100',
+            'skills.*' => 'nullable|array',
             'service_all_areas' => 'nullable|boolean',
             'service_areas' => 'required_without:service_all_areas|array|max:20',
             'service_areas.*' => 'integer|exists:service_areas,id',
@@ -129,6 +137,7 @@ class RegistrationController extends Controller
                     'display_name' => $validated['display_name'],
                     'description' => $validated['description'] ?? null,
                     'phone' => $validated['phone'],
+                    'gender' => $validated['gender'] ?? null,
                     'id_card_number' => $validated['id_card_number'],
                     'bank_name' => $validated['bank_name'],
                     'bank_account_number' => preg_replace('/\D/', '', $validated['bank_account_number']),
@@ -179,7 +188,7 @@ class RegistrationController extends Controller
                     ]);
                 }
 
-                $saved->categories()->sync(array_unique($validated['categories']));
+                $saved->categories()->sync($this->skills->syncPayload($validated['categories'], $validated['skills'] ?? null));
                 $saved->areas()->sync(array_unique($validated['service_areas'] ?? []));
             });
         } catch (\Throwable $e) {
@@ -253,6 +262,10 @@ class RegistrationController extends Controller
             'profile_photo' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:3072',
             'categories' => 'required|array|min:1|max:10',
             'categories.*' => 'integer|exists:service_categories,id',
+            'gender' => 'nullable|in:female,male',
+            // ความถนัดต่อประเภทงาน: skills[หมวด][topics|match|years] — ตัวเลือกที่ไม่มีในสมุดถูกตัดทิ้งใน ProviderSkills
+            'skills' => 'nullable|array|max:100',
+            'skills.*' => 'nullable|array',
         ], self::MESSAGES);
 
         $newPhoto = null;
@@ -265,13 +278,14 @@ class RegistrationController extends Controller
                     'display_name' => $validated['display_name'],
                     'description' => $validated['description'] ?? null,
                     'phone' => $validated['phone'],
+                    'gender' => $validated['gender'] ?? null,
                 ];
                 if ($request->hasFile('profile_photo')) {
                     $newPhoto = app(ImageUploadService::class)->storeCompressed($request->file('profile_photo'), 'providers/profiles');
                     $fields['profile_photo'] = $newPhoto;
                 }
                 $provider->update($fields);
-                $provider->categories()->sync(array_unique($validated['categories']));
+                $provider->categories()->sync($this->skills->syncPayload($validated['categories'], $validated['skills'] ?? null));
             });
         } catch (\Throwable $e) {
             $this->deleteFiles([['public', $newPhoto]]);
@@ -387,8 +401,17 @@ class RegistrationController extends Controller
      */
     private function options(?ServiceProvider $provider): array
     {
+        $categories = ServiceCategory::active()->ordered()->get();
+        $oldSkills = old('skills');
+
         return [
-            'categories' => ServiceCategory::active()->ordered()->get(),
+            'categories' => $categories,
+            'tradeGroups' => app(TradeCatalog::class)->grouped($categories),
+            // ฟอร์มความถนัดของแต่ละประเภท + ที่เลือกไว้แล้ว
+            'skillForms' => $categories->mapWithKeys(fn ($c) => [$c->id => $this->skills->form($c)])->all(),
+            'pickedSkills' => is_array($oldSkills)
+                ? $oldSkills
+                : ($provider?->categories->mapWithKeys(fn ($c) => [$c->id => $this->skills->saved($c)])->all() ?? []),
             'areas' => ServiceArea::active()->orderBy('province')->orderBy('sort_order')->get(),
             'banks' => ServiceProviderApiController::BANKS,
             'pickedCategories' => array_map('intval', (array) old('categories', $provider?->categories->modelKeys() ?? [])),

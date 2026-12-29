@@ -15,7 +15,7 @@
         @if($snImgUrl)
             <img src="{{ $snImgUrl }}" alt="{{ $service->name }}" loading="lazy">
         @else
-            <img class="is-art" src="{{ asset('images/nova/deco/lotus.webp') }}" alt="" loading="lazy">
+            <img class="is-art" src="{{ \App\Support\TradeArt::large($service->category) ?? asset('images/nova/deco/lotus.webp') }}" alt="" loading="lazy">
         @endif
         @if($service->category)
             <span class="nvm-sn-svc__tag">{{ $service->category->name }}</span>

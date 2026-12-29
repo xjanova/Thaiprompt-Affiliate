@@ -100,7 +100,7 @@
                 </div>
             @endif
         </div>
-        <img class="nvm-ph__art" src="{{ asset('images/nova/deco/scooter.webp') }}" alt="" width="200" height="200">
+        <img class="nvm-ph__art" src="{{ \App\Support\TradeArt::large(\App\Support\ProviderPanel::categoryOf($bk)) ?? asset('images/nova/deco/scooter.webp') }}" alt="" width="200" height="200">
     </div>
 </section>
 
@@ -129,7 +129,9 @@
                         @if((float) $provider->rating > 0)
                             <span class="nvm-os-rate"><i aria-hidden="true">{{ str_repeat('★', (int) round((float) $provider->rating)) }}</i><span class="nvm-num">{{ number_format((float) $provider->rating, 1) }} ({{ number_format((int) $provider->total_reviews) }} รีวิว)</span></span>
                         @endif
-                        @if($provider->bio)<p>{{ $provider->bio }}</p>@endif
+                        @if($providerYears)<span class="nvm-chip nvm-chip--ok">ประสบการณ์ {{ $providerYears }} ปี</span>@endif
+                        {{-- หน้าโปรไฟล์บันทึกคำแนะนำตัวลง description (bio เป็นช่องรุ่นเก่า) --}}
+                        @if($provider->description ?: $provider->bio)<p>{{ $provider->description ?: $provider->bio }}</p>@endif
                     </div>
                 </div>
                 {{-- งานที่คุยกันในระบบได้แล้วไม่ต้องใช้เบอร์ตรง เหลือไว้เฉพาะตอนปิดระบบโทร --}}

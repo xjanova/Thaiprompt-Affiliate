@@ -19,7 +19,6 @@
         'price_desc' => 'ราคาสูง → ต่ำ',
         'rating' => 'คะแนนสูงสุด',
     ];
-    $hex = fn ($c) => preg_match('/^#[0-9a-fA-F]{3,8}$/', (string) $c) ? $c : null;
 @endphp
 
 @section('content')
@@ -39,7 +38,7 @@
                 <span class="nvm-pill nvm-pill--glass">ค่างานตกลงกันเอง</span>
             </div>
         </div>
-        <img class="nvm-ph__art" src="{{ asset('images/nova/svc/store.webp') }}" alt="" width="200" height="200">
+        <img class="nvm-ph__art" src="{{ \App\Support\TradeArt::large($category) ?? asset('images/nova/svc/store.webp') }}" alt="" width="200" height="200">
     </div>
 </section>
 
@@ -84,16 +83,7 @@
         <div class="nvm-sec-h"><div><small class="nvm-latin">More categories</small><h2 id="nvm-snc-rel-h">หมวดหมู่อื่น</h2></div></div>
         <nav class="nvm-sn-cats" data-tour="service.category.others" aria-label="หมวดหมู่อื่น">
             @foreach($relatedCategories as $related)
-                <a class="nvm-sn-cat" href="{{ route('user.services.category', $related) }}" @if($hex($related->color)) style="--c: {{ $hex($related->color) }}" @endif>
-                    <span class="nvm-sn-cat__ic">
-                        @if($related->icon && str_ends_with($related->icon, '.svg'))
-                            <img src="{{ asset($related->icon) }}" alt="" loading="lazy">
-                        @else
-                            <svg class="nvm-ico"><use href="#nvm-i-store"/></svg>
-                        @endif
-                    </span>
-                    <b>{{ $related->name }}</b>
-                </a>
+                @include('user.services.partials.cat-tile', ['cat' => $related])
             @endforeach
         </nav>
     </section>

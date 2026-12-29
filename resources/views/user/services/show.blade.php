@@ -58,7 +58,7 @@
                 @if($imgUrl)
                     <img src="{{ $imgUrl }}" alt="{{ $service->name }}">
                 @else
-                    <img class="is-art" src="{{ asset('images/nova/deco/lotus.webp') }}" alt="">
+                    <img class="is-art" src="{{ \App\Support\TradeArt::large($service->category) ?? asset('images/nova/deco/lotus.webp') }}" alt="">
                 @endif
                 @if($service->category)<span class="nvm-sn-svc__tag">{{ $service->category->name }}</span>@endif
                 @if($service->is_featured)<span class="nvm-sn-svc__hot">แนะนำ</span>@endif

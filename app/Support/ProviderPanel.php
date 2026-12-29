@@ -129,9 +129,7 @@ final class ProviderPanel
     /** รูปอาชีพ (.svg ใน public) — ค่าอื่นเช่นอีโมจิหรือคลาสไอคอนไม่ใช่ไฟล์รูป = null */
     public static function categoryIcon(?ServiceCategory $category): ?string
     {
-        $icon = (string) ($category?->icon ?? '');
-
-        return str_ends_with($icon, '.svg') ? asset($icon) : null;
+        return TradeArt::small($category);
     }
 
     /**

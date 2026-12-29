@@ -14,6 +14,7 @@ use App\Models\User;
 use App\Models\Wallet;
 use App\Models\WalletTransaction;
 use App\Services\Moderation\PartyCatalog;
+use App\Services\ServiceTrades\ProviderSkills;
 use App\Services\ServiceTrades\TradeCatalog;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -41,7 +42,8 @@ class ServiceBookingService
         protected ServiceBookingNotificationService $notificationService,
         protected GoogleMapsService $mapsService,
         protected WalletService $walletService,
-        protected TradeCatalog $trades
+        protected TradeCatalog $trades,
+        protected ProviderSkills $skills
     ) {}
 
     /**
@@ -479,8 +481,9 @@ class ServiceBookingService
             Log::warning('Service booking: notify provider failed', ['booking_id' => $locked->id, 'error' => $e->getMessage()]);
         }
 
-        // ช่างเปิดรับงานอัตโนมัติ → รับเลย
-        if ($provider->auto_accept_bookings) {
+        // ช่างเปิดรับงานอัตโนมัติ → รับเลย (ลูกค้าขอเพศไว้แต่ช่างไม่ได้ระบุเพศ = ให้ช่างอ่านแล้วกดรับเอง)
+        $mustRead = $this->skills->requestedGender($locked->intake) !== null && $this->skills->genderOf($provider) === null;
+        if ($provider->auto_accept_bookings && ! $mustRead) {
             try {
                 $this->acceptBooking($booking, 'รับงานอัตโนมัติ');
                 $booking->refresh();
@@ -637,7 +640,8 @@ class ServiceBookingService
      * 1. active + available + อนุมัติแล้ว + ให้บริการหมวดของงาน
      * 2. อยู่ในพื้นที่: พื้นที่ที่ช่างเลือก (จุดศูนย์กลาง + radius_km) หรือ service_all_areas
      *    (นับจากตำแหน่งล่าสุดของช่างภายใน max_distance_km) — ช่างที่ไม่มีพิกัดเลยแต่เลือกพื้นที่ไว้ ถือว่าผ่านตามพื้นที่
-     * 3. คะแนน: ระยะทาง 40% · คะแนนรีวิว 30% · อัตรารับงาน 20% · รับงานอัตโนมัติ 10%
+     * 3. ความถนัดและเพศตรงกับที่ลูกค้าขอ (ไม่ได้บอกความถนัดไว้ = รับทุกแบบ)
+     * 4. คะแนน: ระยะทาง 40% · คะแนนรีวิว 30% · อัตรารับงาน 20% · รับงานอัตโนมัติ 10% + เสริมเมื่อถนัดตรงงาน
      *
      * @param  array<int>  $excludeIds
      * @return \Illuminate\Support\Collection<int, array{provider: ServiceProvider, score: float, distance: float|null}>
@@ -657,21 +661,32 @@ class ServiceBookingService
             // ลูกค้าจองงานกับตัวเองไม่ได้ · คู่ที่บล็อกกันไว้ไม่ต้องเจอกันอีก
             ->where('user_id', '!=', $booking->user_id)
             ->whereNotIn('user_id', $this->blockedProviderUserIds((int) $booking->user_id))
-            ->with('areas');
+            ->with(['areas', 'user:id,gender']);
 
         if ($excludeIds !== []) {
             $query->whereNotIn('id', $excludeIds);
         }
 
         if ($categoryId) {
-            $query->whereHas('categories', fn ($q) => $q->where('service_categories.id', $categoryId));
+            $query->whereHas('categories', fn ($q) => $q->where('service_categories.id', $categoryId))
+                ->with(['categories' => fn ($q) => $q->where('service_categories.id', $categoryId)]);
         }
 
         // ดึงมาเผื่อกรองพื้นที่ใน PHP (ช่างต่อหมวดมีไม่มาก)
         $providers = $query->limit(max($limit * 20, 200))->get();
 
         return $providers
-            ->map(function (ServiceProvider $provider) use ($hasCustomer, $custLat, $custLng) {
+            ->map(function (ServiceProvider $provider) use ($hasCustomer, $custLat, $custLng, $booking, $categoryId) {
+                // ความถนัด/เพศไม่ตรงกับที่ลูกค้าขอ → ไม่ส่งงานให้
+                $fit = $this->skills->fit(
+                    $booking->intake,
+                    $categoryId ? $provider->categories->first()?->pivot?->skills : null,
+                    $this->skills->genderOf($provider),
+                );
+                if ($fit === null) {
+                    return null;
+                }
+
                 $distance = null;
                 if ($hasCustomer && $provider->current_latitude && $provider->current_longitude) {
                     $distance = $this->calculateDistanceHaversine(
@@ -686,7 +701,8 @@ class ServiceBookingService
                     return null;
                 }
 
-                $score = $distance !== null ? max(0, 100 - ($distance * 10)) * 0.4 : 50 * 0.4;
+                $score = $fit;
+                $score += $distance !== null ? max(0, 100 - ($distance * 10)) * 0.4 : 50 * 0.4;
                 $rating = (float) ($provider->rating ?: 3.0);
                 $score += (($rating / 5) * 100) * 0.3;
                 $score += (float) ($provider->acceptance_rate ?? 50) * 0.2;

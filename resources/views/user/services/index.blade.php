@@ -21,7 +21,6 @@
         'price_high' => 'ราคาสูง → ต่ำ',
         'newest' => 'ใหม่ล่าสุด',
     ];
-    $hex = fn ($c) => preg_match('/^#[0-9a-fA-F]{3,8}$/', (string) $c) ? $c : null;
 @endphp
 
 @section('content')
@@ -58,16 +57,7 @@
         <div class="nvm-sec-h"><div><small class="nvm-latin">Match</small><h2 id="nvm-sn-hit-h">เรียกได้เลย</h2></div></div>
         <nav class="nvm-sn-cats nvm-sn-cats--grid" aria-label="หมวดที่ตรงกับคำค้น">
             @foreach($matchedCategories as $hit)
-                    <a class="nvm-sn-cat" href="{{ route('user.services.category', $hit) }}" @if($hex($hit->color)) style="--c: {{ $hex($hit->color) }}" @endif>
-                        <span class="nvm-sn-cat__ic">
-                            @if($hit->icon && str_ends_with($hit->icon, '.svg'))
-                                <img src="{{ asset($hit->icon) }}" alt="" loading="lazy">
-                            @else
-                                <svg class="nvm-ico"><use href="#nvm-i-store"/></svg>
-                            @endif
-                        </span>
-                        <b>{{ $hit->name }}</b>
-                    </a>
+                @include('user.services.partials.cat-tile', ['cat' => $hit])
             @endforeach
         </nav>
     </section>
@@ -84,16 +74,7 @@
                     <h3>{{ $groupName }}</h3>
                     <div class="nvm-sn-cats nvm-sn-cats--grid">
                     @foreach($groupCategories as $category)
-                    <a class="nvm-sn-cat" href="{{ route('user.services.category', $category) }}" @if($hex($category->color)) style="--c: {{ $hex($category->color) }}" @endif>
-                        <span class="nvm-sn-cat__ic">
-                            @if($category->icon && str_ends_with($category->icon, '.svg'))
-                                <img src="{{ asset($category->icon) }}" alt="" loading="lazy">
-                            @else
-                                <svg class="nvm-ico"><use href="#nvm-i-store"/></svg>
-                            @endif
-                        </span>
-                        <b>{{ $category->name }}</b>
-                    </a>
+                @include('user.services.partials.cat-tile', ['cat' => $category])
                     @endforeach
                     </div>
                 </div>
@@ -111,11 +92,12 @@
             @foreach($featuredServices as $service)
                 @php
                     $ftImg = $service->main_image;
-                    $ftUrl = $ftImg ? (preg_match('#^(https?:)?//#', $ftImg) ? $ftImg : asset(str_starts_with($ftImg, '/') ? ltrim($ftImg, '/') : 'storage/'.$ftImg)) : asset('images/nova/svc/store.webp');
+                    $ftUrl = $ftImg ? (preg_match('#^(https?:)?//#', $ftImg) ? $ftImg : asset(str_starts_with($ftImg, '/') ? ltrim($ftImg, '/') : 'storage/'.$ftImg)) : null;
+                    $ftArt = $ftUrl ? null : (\App\Support\TradeArt::large($service->category) ?? asset('images/nova/svc/store.webp'));
                 @endphp
                 <a href="{{ route('user.services.show', $service) }}">
                     <span class="nvm-svc__tag">แนะนำ</span>
-                    <div class="nvm-svc__img"><img src="{{ $ftUrl }}" alt="" loading="lazy"></div>
+                    <div class="nvm-svc__img"><img @class(['is-art' => ! $ftUrl]) src="{{ $ftUrl ?? $ftArt }}" alt="" loading="lazy"></div>
                     <div class="nvm-svc__body">
                         <span class="nvm-svc__ic"><svg class="nvm-ico"><use href="#nvm-i-store"/></svg></span>
                         <b>{{ $service->name }}</b>

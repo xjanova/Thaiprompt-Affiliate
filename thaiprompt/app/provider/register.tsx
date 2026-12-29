@@ -13,7 +13,8 @@ import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Text } from '@/components/ui/Text';
 import { Button3D, Card3D, Chip, EmptyState, Icon, Screen, resultHaptic } from '@/components/ui';
-import { CategoryBadge, FormField, NoticeBar, categoryIconName } from '@/components/services/ServiceKit';
+import { FormField, NoticeBar } from '@/components/services/ServiceKit';
+import { GenderPicker, SkillPicker } from '@/components/services/SkillPicker';
 import { useAuthStore } from '@/stores/authStore';
 import { useTheme, spacing, radii, typography } from '@/theme';
 import {
@@ -24,6 +25,7 @@ import {
 } from '@/services/api/providerApi';
 import { guardKycRequired } from '@/services/ekyc/kycGate';
 import { groupAreasByProvince, isValidHHmm } from '@/utils/serviceBooking';
+import { skillsBody, type Gender, type SkillMap } from '@/utils/providerSkills';
 import { formatThaiIdCard, isValidBankAccount, isValidThaiMobile, onlyDigits, thaiIdCardError } from '@/utils/thaiId';
 
 const STEPS = ['ข้อมูลส่วนตัว', 'งานที่รับ', 'พื้นที่รับงาน', 'บัญชีรับเงิน', 'เวลาทำงาน'];
@@ -35,10 +37,12 @@ const FIELD_STEP: Record<string, number> = {
   display_name: 0,
   description: 0,
   phone: 0,
+  gender: 0,
   id_card_number: 0,
   id_card_photo: 0,
   profile_photo: 0,
   categories: 1,
+  skills: 1,
   service_areas: 2,
   service_all_areas: 2,
   max_distance_km: 2,
@@ -59,6 +63,8 @@ interface FormState {
   id_card_photo: PickedImage | null;
   profile_photo: PickedImage | null;
   categories: number[];
+  gender: Gender | null;
+  skills: SkillMap;
   service_areas: number[];
   service_all_areas: boolean;
   max_distance_km: string;
@@ -88,6 +94,8 @@ export default function ProviderRegisterScreen() {
     id_card_photo: null,
     profile_photo: null,
     categories: [],
+    gender: null,
+    skills: {},
     service_areas: [],
     service_all_areas: false,
     max_distance_km: '10',
@@ -151,7 +159,7 @@ export default function ProviderRegisterScreen() {
     if (s === 2) {
       if (form.service_all_areas) {
         const km = Number(form.max_distance_km);
-        if (!Number.isFinite(km) || km < 1 || km > 200) e.max_distance_km = 'กรอกรัศมี 1-200 กม.';
+        if (!Number.isFinite(km) || km < 1 || km > 100) e.max_distance_km = 'กรอกรัศมี 1-100 กม.';
       } else if (form.service_areas.length === 0) {
         e.service_areas = 'เลือกพื้นที่รับงานอย่างน้อย 1 แห่ง หรือเปิด "รับทุกพื้นที่ในรัศมี"';
       }
@@ -207,6 +215,8 @@ export default function ProviderRegisterScreen() {
         id_card_photo: form.id_card_photo,
         profile_photo: form.profile_photo,
         categories: form.categories,
+        gender: form.gender,
+        ...(options?.categories.some((c) => c.skill_form) ? { skills: skillsBody(form.categories, form.skills) } : {}),
         service_areas: form.service_areas,
         service_all_areas: form.service_all_areas,
         max_distance_km: form.service_all_areas ? Number(form.max_distance_km) : null,
@@ -299,6 +309,7 @@ export default function ProviderRegisterScreen() {
               error={err('id_card_number')}
             />
             <FormField label="แนะนำตัว (ไม่บังคับ)" value={form.description} onChangeText={(t) => set('description', t)} multiline maxLength={1000} placeholder="เช่น ประสบการณ์ซ่อมแอร์ 10 ปี" error={err('description')} />
+            <GenderPicker value={form.gender} onChange={(g) => set('gender', g)} />
 
             <Text style={[typography.bodySm, styles.label, { color: colors.textStrong }]}>
               รูปบัตรประชาชน<Text style={{ color: colors.danger }}> *</Text>
@@ -328,24 +339,18 @@ export default function ProviderRegisterScreen() {
         {step === 1 && (
           <Card3D padding={spacing.lg} style={styles.block}>
             <Text style={[typography.h3, { color: colors.textStrong }]}>คุณรับงานแบบไหนบ้าง</Text>
-            <Text style={[typography.caption, { color: colors.textMuted }]}>เลือกได้หลายประเภท ลูกค้าที่จองงานประเภทนี้จะเห็นคุณ</Text>
             {options.categories.length === 0 ? (
               <NoticeBar tone="warning" text="ยังไม่มีประเภทงานเปิดรับ ลองใหม่ภายหลังนะ" style={styles.gapTop} />
             ) : (
-              <View style={[styles.chips, styles.gapTop]}>
-                {options.categories.map((c) => (
-                  <Chip
-                    key={c.id}
-                    label={c.name}
-                    icon={categoryIconName(c.name, c.icon)}
-                    selected={form.categories.includes(c.id)}
-                    onPress={() => toggleIn('categories', c.id)}
-                    tone="gold"
-                  />
-                ))}
-              </View>
+              <SkillPicker
+                categories={options.categories}
+                picked={form.categories}
+                onToggle={(id) => toggleIn('categories', id)}
+                skills={form.skills}
+                onSkills={(id, next) => setForm((prev) => ({ ...prev, skills: { ...prev.skills, [id]: next } }))}
+                error={err('categories')}
+              />
             )}
-            {!!err('categories') && <Text style={[typography.caption, styles.gapTop, { color: colors.danger }]}>{err('categories')}</Text>}
           </Card3D>
         )}
 

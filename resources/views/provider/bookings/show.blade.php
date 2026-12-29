@@ -10,7 +10,7 @@
     $ui = \App\Support\RiderWebUi::class;
     $panel = \App\Support\ProviderPanel::class;
     $state = $panel::jobStatus($booking);
-    $icon = $panel::categoryIcon($panel::categoryOf($booking));
+    $icon = \App\Support\TradeArt::large($panel::categoryOf($booking));
     $steps = $job['steps'] ?? ['เริ่มเดินทาง', 'เริ่มบริการ', 'เสร็จสิ้น'];
     $phone = $booking->contact_phone ?: $booking->user?->phone;
     $waiting = in_array($booking->status, \App\Models\ServiceBooking::AWAITING_PROVIDER_STATUSES, true);

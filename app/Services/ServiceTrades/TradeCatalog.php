@@ -140,6 +140,8 @@ class TradeCatalog
                 'type' => (string) $q['type'],
                 'required' => (bool) ($q['required'] ?? false),
                 'private' => (bool) ($q['private'] ?? false),
+                // ใช้จับคู่คน (ProviderSkills): 'gender' หรือคำถามที่ถามผู้รับงาน · null = ไม่ใช้
+                'match' => $q['match'] ?? null,
                 'for' => array_map('strval', (array) ($q['for'] ?? [])),
                 'options' => $options,
                 'min' => $q['min'] ?? null,
@@ -177,6 +179,7 @@ class TradeCatalog
     {
         $trade = $this->forCategory($category);
         unset($trade['check']);
+        $trade['questions'] = array_map(fn ($q) => array_diff_key($q, ['match' => 1]), $trade['questions']);
 
         return array_merge($trade, [
             'fee' => $this->fee(),

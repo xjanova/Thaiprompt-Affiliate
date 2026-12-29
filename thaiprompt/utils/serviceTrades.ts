@@ -145,6 +145,14 @@ export const toggleKey = (selected: string[], key: string, multi: boolean): stri
   return selected.includes(key) ? selected.filter((k) => k !== key) : [...selected, key];
 };
 
+/** ปุ่ม − + ของช่องตัวเลข: ว่างอยู่ = เริ่มที่ค่าต่ำสุด และไม่ออกนอกช่วง */
+export const stepNumber = (value: string, by: number, min?: number | null, max?: number | null): string => {
+  const low = min ?? 0;
+  const high = max ?? 999999;
+  const next = value.trim() === '' ? low : (Number(value) || 0) + by;
+  return String(Math.min(high, Math.max(low, next)));
+};
+
 const answered = (value: TradeAnswer | undefined): boolean =>
   Array.isArray(value) ? value.length > 0 : typeof value === 'string' && value.trim() !== '';
 

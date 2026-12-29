@@ -23,6 +23,20 @@
             @error('phone')<span class="nvm-err">{{ $message }}</span>@enderror
         </div>
     </div>
+    @php
+        $pvGender = old('gender', $provider?->gender ?: ($provider ? null : $fallback->gender));
+    @endphp
+    <fieldset class="nvm-field" data-tour="provider.person.gender">
+        <legend class="nvm-label">เพศ</legend>
+        <div class="nvm-pv-chips">
+            @foreach(\App\Services\ServiceTrades\ProviderSkills::GENDERS as $genderKey => $genderLabel)
+                <label class="nvm-pv-chip"><input type="radio" name="gender" value="{{ $genderKey }}" @checked($pvGender === $genderKey)><span>{{ $genderLabel }}</span></label>
+            @endforeach
+            <label class="nvm-pv-chip"><input type="radio" name="gender" value="" @checked(! in_array($pvGender, ['female', 'male'], true))><span>ไม่ระบุ</span></label>
+        </div>
+        <span class="nvm-help">ใช้เมื่อลูกค้าขอผู้ให้บริการหญิงหรือชาย เช่น งานนวด ดูแลผู้ป่วย พี่เลี้ยงเด็ก</span>
+        @error('gender')<span class="nvm-err">{{ $message }}</span>@enderror
+    </fieldset>
     <div class="nvm-field" data-tour="provider.person.about">
         <label class="nvm-label" for="description">แนะนำตัวและประสบการณ์</label>
         <textarea id="description" class="nvm-input" name="description" rows="3" maxlength="1000" placeholder="เช่น ช่างแอร์ 8 ปี ล้าง ซ่อม ย้าย มีเครื่องมือครบ">{{ old('description', $provider?->description) }}</textarea>

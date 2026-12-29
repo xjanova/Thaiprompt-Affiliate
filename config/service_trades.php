@@ -18,6 +18,7 @@
  *   questions คำถามเพิ่ม · type: choice | multi | number | text
  *             for = ถามเฉพาะเมื่อเลือกเรื่องเหล่านี้ · required = ต้องตอบ
  *             private = ผู้ให้บริการเห็นหลังรับงานแล้วเท่านั้น (เช่น ข้อควรระวังด้านสุขภาพ ทะเบียนรถ)
+ *             match = ใช้จับคู่คน: คำถามเดียวกันที่ถามผู้รับงาน (เลือกไว้ = ได้เฉพาะงานที่ตรง) · 'gender' = ลูกค้าขอเพศของผู้ให้บริการ (ดู ProviderSkills)
  *   photo     คำชวนแนบรูป (ไม่ใส่ = อาชีพนี้ไม่ต้องใช้รูป)
  *   ready     สิ่งที่ลูกค้าควรเตรียมก่อนอีกฝ่ายมาถึง
  *   check     สิ่งที่ผู้ให้บริการควรถาม/เตรียมก่อนออกเดินทาง
@@ -53,6 +54,10 @@ return [
         '/ล้างรถ|คาร์แคร์|car\s*wash/iu' => 'car-wash',
         '/ซ่อมมอเตอร์ไซ|ช่างมอเตอร์ไซ|motorcycle/iu' => 'motorcycle-mechanic',
         '/ซ่อมรถ|ช่างยนต์|ช่างรถ|mechanic/iu' => 'car-mechanic',
+        '/ตรวจบ้าน|ตรวจรับบ้าน|ตรวจคอนโด|home\s*inspect/iu' => 'home-inspection',
+        '/ส่งแก๊ส|ถังแก๊ส|ส่งน้ำดื่ม|น้ำถัง/iu' => 'gas-water',
+        '/ของเก่า|ซาเล้ง|scrap/iu' => 'scrap-buyer',
+        '/ทำบัญชี|นักบัญชี|บัญชีและภาษี|ยื่นภาษี|accounting/iu' => 'accounting-tax',
         '/กุญแจ|locksmith/iu' => 'locksmith',
         '/แอร์|air\s*con/iu' => 'air-conditioner',
         '/เครื่องใช้ไฟฟ้า|appliance/iu' => 'appliance-repair',
@@ -87,17 +92,18 @@ return [
         '/เรียกรถ|แท็กซี่|รถรับส่ง|taxi|ride/iu' => 'ride-hailing',
         '/ไร่|ไถนา|ทำนา|เกษตร|farm/iu' => 'farm-work',
         '/สวน|ต้นไม้|garden/iu' => 'gardening',
+        '/กราฟิก|ออกแบบ|ตัดต่อ|graphic|design/iu' => 'design-media',
         '/ช่าง|ซ่อม|handyman|repair/iu' => 'handyman',
     ],
 
     /** กลุ่มบนหน้าเลือกบริการ (อาชีพที่ไม่อยู่ในกลุ่มใด = กลุ่มสุดท้าย) */
     'groups' => [
         'รถและการเดินทาง' => ['roadside-assist', 'tow-truck', 'car-mechanic', 'motorcycle-mechanic', 'car-wash', 'driver', 'ride-hailing'],
-        'บ้านและงานช่าง' => ['air-conditioner', 'electrician', 'plumber', 'appliance-repair', 'locksmith', 'handyman', 'computer-it', 'cctv-internet', 'renovation', 'welding-glass', 'pest-control', 'septic-tank'],
-        'งานบ้าน สวน และไร่นา' => ['house-cleaning', 'laundry', 'gardening', 'farm-work', 'tailor'],
+        'บ้านและงานช่าง' => ['air-conditioner', 'electrician', 'plumber', 'appliance-repair', 'locksmith', 'handyman', 'computer-it', 'cctv-internet', 'renovation', 'welding-glass', 'pest-control', 'septic-tank', 'home-inspection'],
+        'งานบ้าน สวน และไร่นา' => ['house-cleaning', 'laundry', 'gardening', 'farm-work', 'tailor', 'gas-water', 'scrap-buyer'],
         'สุขภาพและความงาม' => ['massage-spa', 'hair-salon', 'beauty', 'makeup-artist', 'fitness-training'],
         'ดูแลคนและสัตว์เลี้ยง' => ['nursing-care', 'babysitter', 'pet-services'],
-        'สอน งานอีเวนต์ และงานเฉพาะทาง' => ['tutoring', 'translator', 'photography', 'event-staff', 'chef-catering'],
+        'สอน งานอีเวนต์ และงานเฉพาะทาง' => ['tutoring', 'translator', 'photography', 'event-staff', 'chef-catering', 'design-media', 'accounting-tax'],
         'ขนส่งและอื่น ๆ' => ['moving', 'parcel-delivery', 'food-delivery', 'others'],
     ],
 

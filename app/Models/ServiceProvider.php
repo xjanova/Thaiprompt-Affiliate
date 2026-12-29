@@ -20,6 +20,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  * @property string $name ชื่อ-นามสกุล
  * @property string|null $display_name ชื่อที่ใช้แสดง
  * @property string $phone
+ * @property string|null $gender female|male (null = ไม่ระบุ) ใช้จับคู่งานที่ลูกค้าขอผู้ให้บริการหญิงหรือชาย
  * @property string|null $email
  * @property string|null $avatar
  * @property string|null $profile_photo รูปโปรไฟล์
@@ -73,6 +74,7 @@ class ServiceProvider extends Model
         'name',
         'display_name',
         'phone',
+        'gender',
         'email',
         'avatar',
         'profile_photo',
@@ -141,6 +143,7 @@ class ServiceProvider extends Model
         'notification_settings',
         // อีเมลช่างไม่ต้องไปถึงลูกค้า (การจองคืน relation provider ทั้งก้อน)
         'email',
+        'gender',
         'deleted_at',
     ];
 
@@ -231,7 +234,15 @@ class ServiceProvider extends Model
             'service_provider_categories',
             'provider_id',
             'category_id'
-        )->withTimestamps();
+        )->using(ServiceProviderCategory::class)->withPivot('skills', 'experience_years')->withTimestamps();
+    }
+
+    /** ปีประสบการณ์ในประเภทงานนี้ (null = ไม่ได้กรอก) */
+    public function yearsIn(?int $categoryId): ?int
+    {
+        $years = $categoryId ? $this->categories()->where('service_categories.id', $categoryId)->first()?->pivot?->experience_years : null;
+
+        return $years ? (int) $years : null;
     }
 
     /**

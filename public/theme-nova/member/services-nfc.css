@@ -21,6 +21,9 @@ html.dark .nvm-sn-search .nvm-input { background: rgba(13, 25, 52, .92); color: 
 .nvm-sn-cat__ic { width: 46px; height: 46px; border-radius: 14px; display: grid; place-items: center; overflow: hidden; color: var(--c, var(--nvm-gold-ink)); background: color-mix(in srgb, var(--c, #d4a64a) 16%, transparent); }
 .nvm-sn-cat__ic img { width: 100%; height: 100%; object-fit: cover; }
 .nvm-sn-cat__ic .nvm-ico { width: 22px; height: 22px; }
+/* รูปโปร่งประจำอาชีพ: ใหญ่ขึ้นและไม่ตัดขอบ */
+.nvm-sn-cat__ic.is-art { width: 64px; height: 64px; border-radius: 20px; }
+.nvm-sn-cat__ic.is-art img { width: 56px; height: 56px; object-fit: contain; }
 
 /* ── การ์ดบริการ (กริด / รายการ) ───────────────────────── */
 .nvm-sn-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 16px; }
@@ -146,7 +149,7 @@ fieldset.nvm-field > legend { padding: 0; margin-bottom: 6px; }
 .nvm-sn-step > i { width: 24px; height: 24px; flex: none; display: grid; place-items: center; border-radius: 50%; font-style: normal; font-size: 13px; color: #1a1405; background: var(--nv-btn-gold); }
 .nvm-sn-step em { font-style: normal; color: var(--nvm-bad); }
 .nvm-sn-step small, .nvm-sn-prv { font-size: 12px; font-weight: 500; color: var(--nvm-ink-3); }
-.nvm-sn-topics { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 8px; }
+.nvm-sn-topics { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; }
 .nvm-sn-topics .nvm-opt { padding: 12px 14px; min-height: 48px; }
 .nvm-sn-hint, .nvm-sn-safe { display: flex; gap: 8px; align-items: flex-start; margin: 0; padding: 10px 12px; border-radius: 12px; font-size: 13.5px; line-height: 1.5; color: var(--nvm-ink); background: var(--nvm-warn-bg); }
 .nvm-sn-safe { background: var(--nvm-bad-bg); }
@@ -160,6 +163,15 @@ fieldset.nvm-field > legend { padding: 0; margin-bottom: 6px; }
 .nvm-sn-pick:has(input:focus-visible) > span { outline: 2px solid var(--nv-gold-500); outline-offset: 2px; }
 .nvm-sn-unit { display: flex; align-items: center; gap: 10px; }
 .nvm-sn-unit .nvm-input { max-width: 140px; }
+.nvm-sn-qty { display: inline-flex; align-items: center; border-radius: 14px; background: var(--nvm-paper-2); box-shadow: inset 0 0 0 1px var(--nvm-line-2); }
+.nvm-sn-qty button { width: 46px; height: 46px; flex: none; border: 0; border-radius: 14px; font-size: 22px; line-height: 1; cursor: pointer; color: var(--nvm-ink); background: transparent; }
+.nvm-sn-qty button:focus-visible { outline: 2px solid var(--nv-gold-500); outline-offset: -2px; }
+.nvm-sn-qty .nvm-input { width: 76px; padding-left: 4px; padding-right: 4px; text-align: center; background: transparent; box-shadow: none; border: 0; appearance: textfield; -moz-appearance: textfield; }
+.nvm-sn-qty .nvm-input::-webkit-inner-spin-button { appearance: none; margin: 0; }
+.nvm-sn-addrs { display: flex; gap: 8px; overflow-x: auto; padding: 2px; scrollbar-width: none; }
+.nvm-sn-addrs button { flex: none; max-width: 240px; text-align: left; }
+.nvm-sn-addrs small { display: block; font-size: 12px; font-weight: 500; color: var(--nvm-ink-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nvm-sn-addrs button > span { min-width: 0; }
 .nvm-sn-unit b { font-size: 14px; font-weight: 600; color: var(--nvm-ink-2); }
 .nvm-sn-pinbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .nvm-sn-more { border-radius: 14px; box-shadow: inset 0 0 0 1px var(--nvm-line); }
