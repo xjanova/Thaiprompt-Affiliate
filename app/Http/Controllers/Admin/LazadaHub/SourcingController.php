@@ -211,10 +211,10 @@ class SourcingController extends Controller
             'buying' => SourcingSettings::all(),
             'spent' => SourcingBuyer::spentToday(),
             'proven' => SourcingBuyer::proven(),
-            'machine' => SourcingBuyer::readyMachine(),
+            'machines' => SourcingBuyer::readyMachines(),
             'carriers' => ShippingProvider::active()->ordered()->where('code', '!=', 'OTHER')->pluck('name'),
             'counts' => $counts,
-            'purchases' => SourcingPurchase::with(['order.items', 'item'])
+            'purchases' => SourcingPurchase::with(['order.items', 'item', 'worker'])
                 ->when($tab === 'todo', fn ($q) => $q->whereIn('status', [SourcingPurchase::WAITING, SourcingPurchase::ATTENTION]), fn ($q) => $q->where('status', $tab))
                 ->orderBy('id', in_array($tab, ['todo', SourcingPurchase::ORDERED], true) ? 'asc' : 'desc')->paginate(20)->withQueryString(),
         ]);
@@ -254,7 +254,9 @@ class SourcingController extends Controller
         if ($action === 'approve') {
             $buyer->approve($purchase, $adminId);
 
-            return back()->with('success', 'อนุมัติแล้ว เครื่องจะสั่งซื้อและจ่ายภายใน 15 นาที ผลจะขึ้นที่หน้านี้และแจ้งเตือน');
+            return back()->with('success', $buyer->waitsForMachine($purchase->refresh())
+                ? "อนุมัติแล้ว เครื่อง {$purchase->worker?->name} ยังไม่พร้อม จะสั่งซื้อและจ่ายเมื่อเครื่องนี้กลับมา"
+                : 'อนุมัติแล้ว เครื่องจะสั่งซื้อและจ่ายภายใน 15 นาที ผลจะขึ้นที่หน้านี้และแจ้งเตือน');
         }
         if ($action === 'retry') {
             $buyer->retry($purchase);
@@ -268,10 +270,12 @@ class SourcingController extends Controller
         }
         if ($action === 'track') {
             $tracking->check($purchase);
-            $ready = SourcingBuyer::readyMachine() !== null;
+            $machine = SourcingWorker::serving()->find($purchase->worker_id);
+            $machines = SourcingBuyer::readyMachines();
+            $ready = $machine ? $machines->contains('id', $machine->id) : $machines->isNotEmpty();
 
             return back()->with($ready ? 'success' : 'error', $ready ? 'ส่งเครื่องไปเช็กที่ Lazada แล้ว ปกติรู้ผลใน 1 นาที กรุณารีเฟรชหน้า'
-                : 'รับคำสั่งแล้ว แต่ยังไม่มีเครื่องพร้อมเช็ก จะเช็กให้เมื่อเครื่อง Chrome ออนไลน์และใช้ส่วนขยายรุ่น '.SourcingBuyer::MIN_VERSION.' ขึ้นไป');
+                : 'รับคำสั่งแล้ว แต่'.($machine ? "เครื่อง {$machine->name} ที่สั่งซื้อรายการนี้ยังไม่พร้อม" : 'ยังไม่มีเครื่องพร้อมเช็ก').' จะเช็กให้เมื่อเครื่อง Chrome ออนไลน์และใช้ส่วนขยายรุ่น '.SourcingBuyer::MIN_VERSION.' ขึ้นไป');
         }
         if ($action === 'closed') {
             $purchases->close($purchase, $adminId);

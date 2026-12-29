@@ -5,6 +5,7 @@ namespace App\Services\Sourcing;
 use App\Models\Order;
 use App\Models\Sourcing\SourcingJob;
 use App\Models\Sourcing\SourcingPurchase;
+use App\Models\Sourcing\SourcingWorker;
 use App\Services\RiderNotificationService;
 use App\Support\Carriers;
 use Illuminate\Support\Collection;
@@ -14,6 +15,7 @@ use Illuminate\Validation\ValidationException;
  * เช็กของที่สั่งไปแล้วที่ Lazada: ถูกยกเลิกไหม ได้เลขพัสดุหรือยัง ขนส่งเจ้าไหน ถึงไหนแล้ว
  *
  * ได้เลขพัสดุ = บันทึกและแจ้งส่งให้ลูกค้าเอง · อะไรที่ไม่ชัด (หลายกล่อง ไม่รู้ขนส่ง) ให้คนกรอก ไม่เดา
+ * คำสั่งซื้อเปิดดูได้เฉพาะบัญชีที่สั่ง จึงให้เครื่องที่สั่งเป็นคนเช็ก
  */
 class SourcingTracking
 {
@@ -32,12 +34,15 @@ class SourcingTracking
     /** เช็กตามรอบ คืนจำนวนที่ส่งให้เครื่อง */
     public function plan(): int
     {
-        if (! SourcingBuyer::machineReady()) {
+        $ready = SourcingBuyer::readyMachines()->modelKeys();
+        if ($ready === []) {
             return 0;
         }
         $due = SourcingPurchase::whereIn('status', [SourcingPurchase::ORDERED, SourcingPurchase::SHIPPED])
             ->where('platform', 'lazada')->whereRaw("external_order_no REGEXP '^[0-9]{8,25}$'")->whereNull('parcel_delivered_at')
             ->whereBetween('ordered_at', [now()->subDays(self::MAX_DAYS), now()->subHour()])
+            // เครื่องที่สั่งยังรับงานอยู่แต่ตอนนี้ไม่พร้อม = รอเครื่องนั้น ไม่ให้กินโควตาของรายการอื่น
+            ->where(fn ($q) => $q->whereNull('worker_id')->orWhereNotIn('worker_id', SourcingWorker::serving()->whereKeyNot($ready)->select('id')))
             ->where(fn ($q) => $q->whereNull('tracking_checked_at')
                 ->orWhere('tracking_checked_at', '<', now()->subHours(self::MOVING_HOURS))
                 ->orWhere(fn ($w) => $w->where('status', SourcingPurchase::ORDERED)->where('tracking_checked_at', '<', now()->subHours(self::WAITING_HOURS))))
@@ -76,7 +81,7 @@ class SourcingTracking
 
         $purchases = $this->purchases($job);
         foreach ($purchases as $purchase) {
-            $this->apply($purchase, $items, $parcels, $purchases->count() === 1);
+            $this->apply($purchase, $items, $parcels, $purchases->count() === 1, $job->worker_id);
         }
 
         return ['orders' => $purchases->count(), 'parcels' => $parcels->count()];
@@ -95,7 +100,7 @@ class SourcingTracking
      * @param  Collection<int, array<string, mixed>>  $parcels
      * @param  bool  $alone  คำสั่งซื้อนี้มีของเราบรรทัดเดียว ทุกกล่องจึงเป็นของบรรทัดนี้
      */
-    private function apply(SourcingPurchase $purchase, Collection $items, Collection $parcels, bool $alone): void
+    private function apply(SourcingPurchase $purchase, Collection $items, Collection $parcels, bool $alone, ?int $workerId): void
     {
         $purchase->update(['tracking_checked_at' => now()]);
         $mine = $items->filter(fn (array $i) => (string) ($i['item_id'] ?? '') === (string) $purchase->item_id
@@ -105,6 +110,8 @@ class SourcingTracking
 
             return;
         }
+        // เปิดเจอจากบัญชีของเครื่องนี้ รอบหน้าให้เครื่องนี้เช็กต่อ
+        $purchase->update(['worker_id' => $workerId]);
         if ($mine->every(fn (array $i) => preg_match('/cancel|ยกเลิก/iu', (string) ($i['status'] ?? '')) === 1)) {
             $this->cancelled($purchase);
 
@@ -179,13 +186,16 @@ class SourcingTracking
     {
         $key = 'track:'.$purchase->external_order_no;
         $open = SourcingJob::where('type', SourcingJob::TRACK)->where('query_key', $key)->whereIn('status', SourcingJob::OPEN);
+        // เครื่องที่สั่งเลิกรับงานแล้ว = ให้เครื่องอื่นลอง เผื่อใช้บัญชีเดียวกัน
+        $machine = $purchase->worker_id && SourcingWorker::serving()->whereKey($purchase->worker_id)->exists() ? $purchase->worker_id : null;
         if ((clone $open)->exists()) {
+            (clone $open)->where('status', 'queued')->update(['for_worker_id' => $machine]);
             $open->where('status', 'queued')->where('priority', '>', $priority)->update(['priority' => $priority]);
 
             return;
         }
         $this->queue->push($purchase->platform, SourcingJob::TRACK, SourcingJob::ORIGIN_BUY,
-            ['order_no' => $purchase->external_order_no], $priority, ['query_key' => $key]);
+            ['order_no' => $purchase->external_order_no], $priority, ['query_key' => $key, 'for_worker_id' => $machine]);
     }
 
     /** @return Collection<int, SourcingPurchase> */

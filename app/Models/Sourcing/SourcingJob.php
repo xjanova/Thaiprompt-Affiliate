@@ -51,13 +51,15 @@ class SourcingJob extends Model
 
     protected $fillable = [
         'public_id', 'platform', 'type', 'origin', 'status', 'priority', 'payload', 'result', 'parent_id', 'keyword_id',
-        'category_id', 'worker_id', 'query_key', 'lease', 'leased_until', 'attempts', 'error_code', 'error_message', 'finished_at',
+        'category_id', 'worker_id', 'for_worker_id', 'query_key', 'lease', 'leased_until', 'attempts', 'error_code', 'error_message', 'finished_at',
     ];
 
     protected $casts = [
         'payload' => 'array',
         'result' => 'array',
         'attempts' => 'integer',
+        'worker_id' => 'integer',
+        'for_worker_id' => 'integer',
         'leased_until' => 'datetime',
         'finished_at' => 'datetime',
     ];

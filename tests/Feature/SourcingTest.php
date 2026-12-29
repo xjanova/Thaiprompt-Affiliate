@@ -623,6 +623,133 @@ class SourcingTest extends TestCase
         $this->assertStringContainsString('ไม่ตรงกับเลขที่บันทึกไว้', $purchase->fresh()->tracking_note);
     }
 
+    public function test_the_machine_that_prepared_an_order_is_the_only_one_that_pays_and_follows_it(): void
+    {
+        [, $purchase, $admin, $url] = $this->paidOrderReadyToBuy();
+        [$second, $secondToken] = SourcingWorker::issue('เครื่องที่สอง');
+        $first = $this->token;
+        $buyer = app(SourcingBuyer::class);
+        $tracking = app(SourcingTracking::class);
+        // แค่ทักทาย ไม่รับงาน แล้วกลับมาพูดในนามเครื่องแรก
+        $online = function (string ...$tokens) use ($first, $secondToken) {
+            foreach ($tokens as $token) {
+                $this->token = $token;
+                $this->api('hello', ['version' => '1.4.0', 'works' => true, 'payment' => $token === $secondToken ? 'card' : 'wallet'])->assertOk();
+            }
+            $this->token = $first;
+        };
+
+        $online($first, $secondToken);
+        $buyer->plan();
+        $this->finish($this->claim('order'), ['placed' => false, 'total' => 303, 'balance' => 1000, 'payment' => 'wallet']);
+        $this->assertSame($this->worker->id, $purchase->fresh()->worker_id);
+        $this->actingAs($admin)->get(route('admin.lazada-hub.sourcing.purchases'))->assertOk()
+            ->assertSee('เครื่อง เครื่องทดสอบ เตรียมไว้แล้ว')->assertSee('เครื่อง เครื่องที่สอง จ่ายด้วยบัตร')->assertSee('เครื่องนั้นจ่ายและเช็กพัสดุ');
+
+        $this->travel(6)->minutes();
+        $online($first, $secondToken);
+        $this->actingAs($admin)->put($url, ['action' => 'approve'])->assertSessionHasNoErrors();
+        $this->assertNull($this->pollAs($secondToken, 'card'), 'เครื่องอื่นรับงานจ่ายแทนไม่ได้');
+        $this->token = $first;
+        $job = $this->claim('order');
+        // เครื่องที่กำลังสั่งซื้อเงียบได้หลายนาที ต้องไม่ถูกมองว่าหาย
+        $this->travel(3)->minutes();
+        $online($secondToken);
+        $this->assertFalse($buyer->waitsForMachine($purchase->fresh()));
+        $this->allow($job)->assertJsonPath('go', true);
+        $this->finish($job, ['placed' => true, 'paid' => true, 'total' => 303, 'balance' => 1000, 'order_no' => '1234567890123']);
+        $this->assertSame([SourcingPurchase::ORDERED, $this->worker->id], [$purchase->fresh()->status, $purchase->fresh()->worker_id]);
+
+        $this->travel(2)->hours();
+        $online($secondToken);
+        $this->assertSame(0, $tracking->plan(), 'รอเครื่องที่สั่ง ไม่เปิดจากบัญชีอื่น');
+        $this->actingAs($admin)->get(route('admin.lazada-hub.sourcing.purchases', ['status' => 'ordered']))->assertOk()
+            ->assertSee('บัญชีในเครื่อง เครื่องทดสอบ')->assertSee('จะเช็กพัสดุต่อเมื่อเครื่องนี้กลับมา');
+        $this->actingAs($admin)->put($url, ['action' => 'track'])->assertSessionHas('error', fn ($text) => str_contains($text, 'เครื่องทดสอบ'));
+        $this->assertNull($this->pollAs($secondToken, 'card'));
+        $online($first);
+        $this->finish($this->claim('track'), $this->lazadaOrder([]));
+
+        // ยกเลิกโทเคนของเครื่องที่สั่ง: ให้เครื่องที่เหลือลอง และจำเครื่องที่เปิดเจอ
+        $this->travel(4)->hours();
+        $online($first, $secondToken);
+        $tracking->plan();
+        $this->worker->delete();
+        $this->assertNull($this->pollAs($secondToken, 'card'));
+        $tracking->plan();
+        $job = $this->pollAs($secondToken, 'card');
+        $this->assertSame('track', $job['type'] ?? null);
+        $this->finish($job, $this->lazadaOrder([$this->parcel()]));
+        $this->assertSame([SourcingPurchase::SHIPPED, $second->id], [$purchase->fresh()->status, $purchase->fresh()->worker_id]);
+    }
+
+    public function test_an_approved_order_waits_for_its_machine_without_blocking_others_and_can_be_moved(): void
+    {
+        [, $purchase, $admin, $url] = $this->paidOrderReadyToBuy();
+        [$second, $secondToken] = SourcingWorker::issue('เครื่องที่สอง');
+        $first = $this->token;
+        $buyer = app(SourcingBuyer::class);
+        $this->pollAs($first, 'wallet');
+        $buyer->plan();
+        $this->finish($this->claim('order'), ['placed' => false, 'total' => 303, 'balance' => 1000, 'payment' => 'wallet']);
+        $this->travel(6)->minutes();
+        $this->pollAs($first, 'wallet');
+        $this->actingAs($admin)->put($url, ['action' => 'approve'])->assertSessionHasNoErrors();
+        $this->assertSame($this->worker->id, SourcingJob::where('type', 'order')->where('status', 'queued')->sole()->for_worker_id);
+
+        // เครื่องแรกดับก่อนรับงาน · รายการของลูกค้าคนอื่นยังเดินต่อที่เครื่องที่สอง
+        $this->travel(6)->minutes();
+        $other = $purchase->replicate(['prepared_at', 'prepared_total', 'approved_at', 'approved_by', 'worker_id', 'payment_method', 'wallet_balance'])
+            ->fill(['cost_checked_at' => now()]);
+        $other->order_item_id = $this->order(SourcedProduct::sole(), '23924846228', 1)->items()->value('id');
+        $other->save();
+        $this->pollAs($secondToken, 'card');
+        $this->assertSame($other->id, $buyer->plan()->payload['purchase_id']);
+        $this->finish($this->pollAs($secondToken, 'card'), ['placed' => false, 'total' => 303, 'balance' => null, 'payment' => 'card']);
+        $this->assertSame([$this->worker->id, $second->id], [$purchase->fresh()->worker_id, $other->fresh()->worker_id]);
+        $this->assertNotNull($purchase->fresh()->approved_at);
+
+        $this->travel(6)->minutes();
+        $this->pollAs($secondToken, 'card');
+        $this->assertNull($buyer->plan());
+        $page = $this->actingAs($admin)->get(route('admin.lazada-hub.sourcing.purchases'))->assertOk();
+        $page->assertSee('แต่เครื่อง เครื่องทดสอบ ยังไม่พร้อม')->assertDontSee('กำลังจะสั่งซื้อ อย่าสั่งเองซ้ำ');
+
+        // แอดมินไม่รอ: ย้ายไปเครื่องที่พร้อม ต้องเห็นยอดและอนุมัติใหม่
+        $this->actingAs($admin)->put($url, ['action' => 'retry'])->assertSessionHasNoErrors();
+        $this->assertSame([null, null], [$purchase->fresh()->worker_id, $purchase->fresh()->approved_at]);
+        $job = $this->pollAs($secondToken, 'card');
+        $this->assertSame([$purchase->id, false], [$job['payload']['purchase_id'], $job['payload']['place']]);
+        $this->finish($job, ['placed' => false, 'total' => 303, 'balance' => null, 'payment' => 'card']);
+        $this->assertSame($second->id, $purchase->fresh()->worker_id);
+    }
+
+    public function test_a_removed_machine_gives_its_unpaid_orders_back_and_a_hand_made_order_belongs_to_no_machine(): void
+    {
+        [, $purchase, $admin, $url] = $this->paidOrderReadyToBuy();
+        [$second, $secondToken] = SourcingWorker::issue('เครื่องที่สอง');
+        $first = $this->token;
+        $buyer = app(SourcingBuyer::class);
+        $this->pollAs($first, 'wallet');
+        $buyer->plan();
+        $this->finish($this->claim('order'), ['placed' => false, 'total' => 303, 'balance' => 1000, 'payment' => 'wallet']);
+        // เปลี่ยนเครื่องแรกไปเลือกสินค้าอย่างเดียว = เลิกรับงาน
+        $this->api('hello', ['version' => '1.4.0', 'works' => false])->assertOk();
+        $this->actingAs($admin)->put($url, ['action' => 'approve'])->assertSessionHasErrors('purchase');
+
+        $this->travel(6)->minutes();
+        $this->pollAs($secondToken, 'card');
+        $this->assertFalse($buyer->plan()->payload['place']);
+        $this->finish($this->pollAs($secondToken, 'card'), ['placed' => false, 'total' => 303, 'balance' => null, 'payment' => 'card']);
+        $this->assertSame($second->id, $purchase->fresh()->worker_id);
+
+        app(SourcingPurchases::class)->markOrdered($purchase->fresh(), '1234567890123', 303, $admin->id);
+        $this->assertNull($purchase->fresh()->worker_id, 'คนสั่งเอง ไม่รู้ว่าใช้บัญชีไหน');
+        $this->actingAs($admin)->put($url, ['action' => 'track'])->assertSessionHas('success');
+        $this->finish($this->pollAs($secondToken, 'card'), $this->lazadaOrder([]));
+        $this->assertSame($second->id, $purchase->fresh()->worker_id);
+    }
+
     public function test_spending_caps_the_stop_button_and_failures_keep_the_money_safe(): void
     {
         [$order, $purchase, $admin, $url] = $this->paidOrderReadyToBuy();
@@ -874,6 +1001,14 @@ class SourcingTest extends TestCase
     private function pickPage()
     {
         return $this->api('picks/add', ['platform' => 'lazada', 'data' => $this->pdp(), 'category_id' => $this->category->id])->assertOk();
+    }
+
+    /** เครื่องหนึ่งติดต่อเข้ามา (จากนี้ตัวช่วยอื่นพูดในนามเครื่องนี้) คืนงานที่ได้ */
+    private function pollAs(string $token, string $payment): ?array
+    {
+        $this->token = $token;
+
+        return $this->api('claim', ['wait' => 0, 'version' => '1.4.0', 'state' => ['payment' => $payment]])->assertOk()->json('job');
     }
 
     private function claim(string $type): array

@@ -36,7 +36,7 @@ class SourcingPurchase extends Model
         'expected_cost', 'current_cost', 'actual_cost', 'status', 'external_order_no', 'tracking_number', 'carrier', 'note',
         'handled_by', 'cost_checked_at', 'ordered_at', 'shipped_at',
         'prepared_at', 'prepared_total', 'wallet_balance', 'approved_by', 'approved_at', 'placing_at', 'buy_tries', 'buy_note',
-        'payment_method', 'tracking_status', 'tracking_note', 'tracking_checked_at', 'parcel_delivered_at',
+        'payment_method', 'worker_id', 'tracking_status', 'tracking_note', 'tracking_checked_at', 'parcel_delivered_at',
     ];
 
     protected $casts = [
@@ -50,6 +50,7 @@ class SourcingPurchase extends Model
         'prepared_total' => 'float',
         'wallet_balance' => 'float',
         'buy_tries' => 'integer',
+        'worker_id' => 'integer',
         'prepared_at' => 'datetime',
         'approved_at' => 'datetime',
         'placing_at' => 'datetime',
@@ -127,6 +128,12 @@ class SourcingPurchase extends Model
     public function order(): BelongsTo
     {
         return $this->belongsTo(Order::class);
+    }
+
+    /** เครื่องที่เตรียมหรือสั่งรายการนี้ (null = คนสั่งเอง หรือยังไม่มีเครื่องไหนเตรียม) */
+    public function worker(): BelongsTo
+    {
+        return $this->belongsTo(SourcingWorker::class, 'worker_id');
     }
 
     public function item(): BelongsTo
