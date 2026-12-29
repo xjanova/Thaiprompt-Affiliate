@@ -646,21 +646,21 @@
      {
       "id": "wallet.topup-status#detail",
       "x": 6.41,
-      "y": 20.99,
+      "y": 21.01,
       "w": 87.18,
       "h": 23.96
      },
      {
       "id": "wallet.topup-status#actions",
       "x": 6.41,
-      "y": 49.54,
+      "y": 49.56,
       "w": 87.18,
       "h": 6.87
      },
      {
       "id": "wallet.topup-status#help",
       "x": 2.31,
-      "y": 59.26,
+      "y": 59.28,
       "w": 95.38,
       "h": 28.25
      }

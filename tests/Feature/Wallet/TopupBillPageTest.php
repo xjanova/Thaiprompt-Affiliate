@@ -12,6 +12,7 @@ use App\Models\User;
 use App\Models\Wallet;
 use App\Models\WalletSetting;
 use App\Models\WalletTransaction;
+use App\Services\PaymentGatewayService;
 use App\Services\SmsPaymentService;
 use App\Services\Wallet\WalletSlipAutoApprover;
 use App\Support\Wallet\TopupSlips;
@@ -407,7 +408,8 @@ class TopupBillPageTest extends TestCase
 
         $html = $this->statusPage($user, $bill)
             ->assertSee('เงินเข้ากระเป๋าเอง ไม่ต้องแนบสลิป')
-            ->assertSee('โอนแล้วไม่ต้องแนบสลิป')
+            ->assertSee('กำลังรอยอดเข้า ไม่ต้องกดอะไร')
+            ->assertDontSee('sent()', false) // เฝ้าเองตั้งแต่เปิด ไม่มีปุ่ม "โอนแล้ว" ให้กด
             ->assertSee('member/topup-watch.js', false)
             ->assertSee('id="ts-slip"', false)
             ->getContent();
@@ -429,6 +431,24 @@ class TopupBillPageTest extends TestCase
         $this->assertSame([], TopupSlips::all($bill->fresh()->metadata));
         $this->bankAlert($phone, (float) $bill->amount);
         $this->assertEquals(100.0, (float) $wallet->fresh()->balance);
+    }
+
+    /** 🐛 (2026-12-29) แอปตัด "BANK_TRANSFER" เหลือ "BAN" เจ้าของเข้าใจว่าถูกแบน → ส่งธนาคารของบัญชีรับโอนแทน */
+    public function test_the_phone_app_gets_the_receiving_bank_not_the_method_name(): void
+    {
+        $this->ready();
+        $phone = $this->phone();
+        [$user] = $this->member();
+        $bill = $this->bankBill($user);
+        $banks = fn () => collect($this->withHeaders(['X-Api-Key' => $phone->api_key, 'X-Device-Id' => $phone->device_id])
+            ->getJson('/api/v1/sms-payment/orders')->assertOk()->json('data.data'))
+            ->firstWhere('order_details_json.order_number', $bill->transaction_id)['notification']['bank'] ?? null;
+
+        $this->assertSame('KBANK', $banks());
+        $bill->update(['payment_method' => PaymentGatewayService::BANK_SLIP_METHOD]);
+        $this->assertSame('KBANK', $banks());
+        $bill->update(['payment_method' => 'promptpay']);
+        $this->assertSame('PROMPTPAY', $banks());
     }
 
     public function test_the_page_asks_for_the_slip_when_no_phone_hears_this_bank(): void

@@ -14,7 +14,9 @@ use App\Models\UniquePaymentAmount;
 use App\Models\VendorStore;
 use App\Services\FcmNotificationService;
 use App\Services\FortuneChannelManager;
+use App\Services\Payment\CompanyBankAccount;
 use App\Services\Payment\PaymentService;
+use App\Services\PaymentGatewayService;
 use App\Services\SmsPaymentService;
 use App\Support\TransactionGuard;
 use Illuminate\Http\JsonResponse;
@@ -193,7 +195,7 @@ class SmsPaymentController extends Controller
             // ไม่มี notification match → สร้าง dummy notification จาก transaction data
             $notification = [
                 'id' => $txn->id,
-                'bank' => $txn->payment_method === 'promptpay' ? 'PROMPTPAY' : strtoupper($txn->payment_method ?? 'UNKNOWN'),
+                'bank' => $this->receivingBankCode($txn),
                 'type' => 'credit',
                 // ส่งเป็น String แต่ format ให้ได้ทศนิยม 2 ตำแหน่งเสมอ (เช่น "10.79")
                 'amount' => sprintf('%.2f', (float) $txn->amount),
@@ -222,6 +224,21 @@ class SmsPaymentController extends Controller
             'updated_at' => $txn->updated_at?->toIso8601String(),
             'notification' => $notification,
         ];
+    }
+
+    /**
+     * รหัสธนาคารที่แอปเอาไปแสดงบนบิลที่ยังไม่มีแจ้งเตือนเงินเข้า
+     *
+     * 🐛 (2026-12-29) เดิมบิลโอนธนาคารส่งชื่อช่องทาง "BANK_TRANSFER" → แอปตัดเหลือ 3 ตัวอักษรเป็น "BAN" เจ้าของเข้าใจว่าถูกแบน
+     *   บิลโอนเข้าบัญชีบริษัทจึงส่งธนาคารของบัญชีนั้นแทน (ไม่รู้ธนาคาร = PROMPTPAY ซึ่งแอปมีป้ายให้)
+     */
+    private function receivingBankCode(PaymentTransaction $txn): string
+    {
+        return match ($txn->payment_method) {
+            'promptpay' => 'PROMPTPAY',
+            'bank_transfer', PaymentGatewayService::BANK_SLIP_METHOD => strtoupper((string) (app(CompanyBankAccount::class)->resolve()['bank_code'] ?? '')) ?: 'PROMPTPAY',
+            default => strtoupper($txn->payment_method ?? 'UNKNOWN'),
+        };
     }
 
     /**
