@@ -1,7 +1,7 @@
 {{--
  | รอการชำระเงิน (QR พร้อมเพย์ / โอนธนาคาร) — ธีม V4 (frontend-v4)
  | ข้อมูลจาก CheckoutController@paymentProcessing: $order, $transaction, $paymentData (qr_code, qr_code_image, ref_no), $promptpayInfo
- | ⚠️ ห้ามรีโหลดหน้าเอง (ยอดทศนิยมเฉพาะตัวต้องคงเดิม) — ตรวจสถานะด้วย AJAX GET orders.show (JSON) ทุก 10 วินาที
+ | ⚠️ ห้ามรีโหลดหน้าเอง (หมดเวลาแล้วรีโหลด = ระบบออกยอดใหม่ ลูกค้าโอนซ้ำ) — ตรวจสถานะด้วย AJAX GET orders.show (JSON) ทุก 10 วินาที
  --}}
 @extends('layouts.frontend-v4')
 
@@ -43,27 +43,22 @@
     $ppOriginal = isset($transaction->metadata['original_amount']) ? (float) $transaction->metadata['original_amount'] : null;
     $ppQr = $paymentData['qr_code_image'] ?? ($paymentData['qr_code'] ?? null);
     $ppQrIsImage = is_string($ppQr) && (str_starts_with($ppQr, 'data:image/') || preg_match('#^https?://#i', $ppQr));
-    $ppExplain = (array) config('smschecker.customer_explanation', []);
 
-    // บัญชีธนาคาร (โอนธนาคาร): ร้าน Enterprise ที่รับเงินตรง → บัญชีร้าน · อื่นๆ → บัญชีแพลตฟอร์ม
-    $ppSellerStore = null;
-    $ppBankAccounts = collect();
-    if ($ppMethod === 'bank_transfer') {
-        if ($transaction->store_id) {
-            $ppStore = \App\Models\VendorStore::with('package')->find($transaction->store_id);
-            if ($ppStore && $ppStore->allowsDirectPayment()) {
-                $ppBankAccounts = \App\Models\SmsGatewayBankAccount::where('store_id', $transaction->store_id)
-                    ->where('is_active', true)->orderByDesc('is_primary')->orderBy('sort_order')->get();
-                if ($ppBankAccounts->isNotEmpty()) {
-                    $ppSellerStore = $ppStore->store_name;
-                }
-            }
-        }
-        if ($ppBankAccounts->isEmpty()) {
-            $ppBankAccounts = \App\Models\PaymentBankAccount::where('is_active', true)->orderByDesc('is_default')->orderBy('sort_order')->get();
-        }
+    // บัญชีรับโอน: ร้าน Enterprise ที่รับเงินตรง → บัญชีร้าน · อื่นๆ → บัญชีบริษัทบัญชีเดียวกับหน้าเติมเงิน
+    // (2026-12-29) เดิมโชว์ทุกบัญชีที่เปิดไว้ ลูกค้าโอนเข้าบัญชีที่ระบบไม่ได้รับแจ้งเตือน ออเดอร์จึงค้างรอชำระ
+    $ppCompany = app(\App\Services\Payment\CompanyBankAccount::class);
+    $ppBankAccounts = \App\Models\VendorStore::directBankAccounts($transaction->store_id);
+    $ppSellerStore = $ppBankAccounts->isNotEmpty() ? \App\Models\VendorStore::whereKey($transaction->store_id)->value('store_name') : null;
+    $ppGoesThroughWallet = \App\Services\Payment\DirectPaymentWallet::appliesTo((string) $ppMethod, $transaction->store_id);
+    if ($ppBankAccounts->isEmpty() && ($ppCompanyAccount = $ppCompany->resolve())) {
+        $ppBankAccounts = collect([(object) $ppCompanyAccount]);
     }
-    $ppDefaultAccount = $ppBankAccounts->firstWhere('is_primary', true) ?? $ppBankAccounts->firstWhere('is_default', true) ?? $ppBankAccounts->first();
+    $ppDefaultAccount = $ppBankAccounts->first();
+    // มือถือที่ฟังแจ้งเตือนธนาคารออนไลน์อยู่ = โอนตรงยอดแล้วตัดเอง · ไม่อยู่ = ขอสลิปตั้งแต่แรก ห้ามให้ลูกค้ารอเก้อ
+    $ppAutoIn = ! $ppGoesThroughWallet || $ppCompany->smsListening();
+    $ppCanSlip = $ppGoesThroughWallet && in_array($ppMethod, ['promptpay', 'bank_transfer'], true);
+    $ppWallet = round((float) \App\Models\Wallet::personal()->where('user_id', $order->user_id)->value('balance'), 2);
+    $ppCanUseWallet = $ppWallet + 0.0001 >= (float) $order->total_amount;
 
     // คำสั่งซื้ออื่นจากการกดสั่งครั้งเดียวกัน (สินค้าหลายร้าน = แยกออเดอร์ละร้าน แต่ละออเดอร์มี QR ของตัวเอง)
     $ppSiblings = $order->checkout_group
@@ -96,13 +91,25 @@
 
     <section class="sf-wrap" style="padding-top:22px; max-width:760px; text-align:center;">
         <span class="tp-tile" style="width:64px; height:64px; border-radius:20px; font-size:28px; margin:0 auto;"><i class="fas fa-hourglass-half" style="animation:tpPulse 1.8s ease-in-out infinite;"></i></span>
-        <h1 class="sf-h1" style="margin-top:12px;">รอการชำระเงิน</h1>
-        <p class="tp-muted" style="margin:6px 0 0;">คำสั่งซื้อ #{{ $order->order_number }}</p>
+        <h1 class="sf-h1" style="margin-top:12px;" x-text="expired ? 'หมดเวลาโอนยอดนี้แล้ว' : 'รอการชำระเงิน'">รอการชำระเงิน</h1>
+        <p class="tp-muted" style="margin:6px 0 0;">คำสั่งซื้อ #{{ $order->order_number }}<span x-show="left && !expired" x-cloak> · โอนภายใน <strong class="tp-num" style="color:var(--deep2);" x-text="left"></strong> นาที</span></p>
+    </section>
+
+    @if(session('error'))
+        <section class="sf-wrap" style="padding-top:14px; max-width:760px;"><div class="sf-note sf-note-err" role="alert">{{ session('error') }}</div></section>
+    @endif
+
+    {{-- หมดเวลา: ซ่อน QR/เลขบัญชีเดิม ไม่ออกยอดใหม่ให้เงียบๆ (ลูกค้าอาจเพิ่งโอนยอดเดิมไป) --}}
+    <section class="sf-wrap sf-stack" style="padding-top:18px; max-width:760px;" x-show="expired" x-cloak>
+        <div class="tp-card sf-stack" style="gap:12px;">
+            <p style="margin:0; color:var(--ink); line-height:1.65;">อย่าโอนตามยอดเดิม <strong class="tp-num">฿{{ number_format($ppAmount, 2) }}</strong> แล้ว{{ $ppCanSlip ? ' ถ้าโอนไปก่อนหมดเวลา แนบสลิปได้เลย ไม่ต้องโอนซ้ำ' : ' ถ้าโอนไปก่อนหมดเวลา รอระบบยืนยันสักครู่ ไม่ต้องโอนซ้ำ' }}</p>
+            <a href="{{ route('checkout.payment', $order->id) }}" class="sf-btn3d is-block" style="min-height:52px;"><i class="fas fa-rotate-right"></i> ยังไม่ได้โอน ขอยอดใหม่</a>
+        </div>
     </section>
 
     <section class="sf-wrap sf-stack" style="padding-top:18px; max-width:760px;">
         @if($ppMethod === 'promptpay')
-            <div data-tour="order.processing.promptpay" class="tp-card" style="text-align:center; padding:clamp(18px, 4vw, 30px);">
+            <div x-show="!expired" data-tour="order.processing.promptpay" class="tp-card" style="text-align:center; padding:clamp(18px, 4vw, 30px);">
                 <div class="tp-section-h" style="margin-bottom:4px;"><i class="fas fa-qrcode" style="color:var(--deep1);"></i> สแกน QR พร้อมเพย์</div>
                 <p class="tp-muted" style="margin:0 0 16px; font-size:13px;">เปิดแอปธนาคาร แล้วสแกน QR ด้านล่าง</p>
                 <div style="display:inline-block; padding:16px; border-radius:22px; background:var(--on-accent, #fff); box-shadow:var(--card-shadow);">
@@ -133,7 +140,7 @@
                 @endif
             </div>
         @elseif($ppMethod === 'bank_transfer')
-            <div data-tour="order.processing.bank" class="tp-card sf-stack" style="gap:12px;">
+            <div x-show="!expired" data-tour="order.processing.bank" class="tp-card sf-stack" style="gap:12px;">
                 <div class="tp-section-h"><i class="fas fa-building-columns" style="color:var(--deep1);"></i> โอนเงินผ่านธนาคาร</div>
                 <div style="text-align:center;">
                     <div class="tp-muted" style="font-size:12.5px;">ยอดที่ต้องโอน (ตรงทุกหลัก)</div>
@@ -152,7 +159,7 @@
                                 <button type="button" class="tp-btn tp-btn-sm" @click="copy(@js((string) $ppDefaultAccount->account_number))" aria-label="คัดลอกเลขบัญชี"><i class="fas fa-copy"></i></button>
                             </span>
                         </div>
-                        @if($ppDefaultAccount->branch)
+                        @if($ppDefaultAccount->branch ?? null)
                             <div class="sf-row" style="margin-top:6px;"><span>สาขา</span><strong>{{ $ppDefaultAccount->branch }}</strong></div>
                         @endif
                     </div>
@@ -176,21 +183,43 @@
             <div class="tp-card sf-note sf-note-info">คำสั่งซื้อนี้ชำระด้วย {{ \App\Support\Shop\PaymentMethod::labelTh($ppMethod) }} — ระบบกำลังตรวจสอบสถานะให้อัตโนมัติ</div>
         @endif
 
-        <div class="sf-note sf-note-info" style="font-size:12.5px;">
-            <strong>💡 {{ $ppExplain['title'] ?? 'ทำไมยอดโอนมีจุดทศนิยม?' }}</strong><br>
-            {{ $ppExplain['note'] ?? 'กรุณาโอนตามยอดที่แสดงทุกประการ (รวมจุดทศนิยม) เพื่อให้ระบบยืนยันอัตโนมัติ ไม่ต้องรอแอดมิน' }}
+        <div x-show="!expired" class="sf-note sf-note-info">
+            <strong>โอนให้ตรงทุกสตางค์</strong> เศษสตางค์บอกระบบว่าเป็นเงินของคุณ
+            @if($ppGoesThroughWallet)
+                <br><i class="fas fa-wallet"></i> เงินเข้ากระเป๋าของคุณก่อน แล้วระบบหัก ฿{{ number_format((float) $order->total_amount, 2) }} จ่ายคำสั่งซื้อนี้ให้ทันที{{ $ppOriginal !== null && $ppAmount - $ppOriginal > 0.001 ? ' เศษ ฿'.number_format($ppAmount - $ppOriginal, 2).' อยู่ในกระเป๋าของคุณ' : '' }}
+            @endif
         </div>
 
-        <div data-tour="order.processing.status" class="tp-card" style="display:flex; align-items:center; gap:14px; flex-wrap:wrap;">
-            <span class="tp-tile" style="width:46px; height:46px; font-size:18px;"><i class="fas fa-rotate" :class="checking && 'fa-spin'"></i></span>
-            <div style="flex:1; min-width:200px;">
-                <div style="font-weight:800; color:var(--ink);">ระบบตรวจสถานะอัตโนมัติทุก 10 วินาที</div>
-                <div class="tp-muted" style="font-size:12.5px;">เมื่อเงินเข้า หน้านี้จะพาไปหน้าสั่งซื้อสำเร็จเอง ไม่ต้องรีเฟรช</div>
+        <div data-tour="order.processing.status" class="tp-card" style="display:flex; align-items:center; gap:14px;">
+            <span class="tp-tile" style="width:46px; height:46px; flex:none; font-size:18px;"><i class="fas fa-rotate" :class="checking && 'fa-spin'"></i></span>
+            <div style="flex:1; min-width:0;">
+                @if($ppAutoIn)
+                    <div style="font-weight:800; color:var(--ink);">โอนแล้วเปิดหน้านี้ไว้ ระบบยืนยันให้เอง</div>
+                    <div class="tp-muted" style="font-size:12.5px;">เงินเข้าแล้วหน้านี้ไปหน้าสั่งซื้อสำเร็จเอง ไม่ต้องรีเฟรช</div>
+                @else
+                    <div style="font-weight:800; color:var(--ink);">โอนแล้วแนบสลิปด้านล่าง</div>
+                    <div class="tp-muted" style="font-size:12.5px;">ตอนนี้ระบบแจ้งเงินเข้าอัตโนมัติขัดข้อง สลิปช่วยให้ยืนยันได้เร็วขึ้น</div>
+                @endif
             </div>
-            <div x-show="left" x-cloak style="text-align:right;">
-                <div class="tp-muted" style="font-size:11.5px;">หมดอายุใน</div>
-                <div class="tp-num" style="font-weight:800; font-size:18px; color:var(--deep2);" x-text="left"></div>
-            </div>
+        </div>
+
+        @if($ppCanSlip)
+            <details data-tour="order.processing.slip" class="tp-card" x-ref="slip" @if(! $ppAutoIn) open @endif>
+                <summary style="cursor:pointer; font-weight:700; color:var(--ink);">{{ $ppAutoIn ? 'โอนไปแล้วแต่หน้านี้ยังไม่เปลี่ยน? แนบสลิป' : 'แนบสลิปการโอน' }}</summary>
+                <div style="padding-top:14px;">@include('shop.partials.order-slip-form', ['slipBills' => collect([$transaction])])</div>
+            </details>
+        @endif
+
+        <div class="tp-card sf-stack" style="gap:10px;" data-tour="order.processing.change">
+            <div style="font-weight:700; color:var(--ink);">ยังไม่ได้โอน? เปลี่ยนวิธีจ่ายได้</div>
+            @if($ppCanUseWallet)
+                <form method="POST" action="{{ route('checkout.payment.process', $order->id) }}" x-data="{ busy: false }" @submit="if (busy) { $event.preventDefault(); return; } busy = true" @pageshow.window="busy = false">
+                    @csrf
+                    <input type="hidden" name="payment_method" value="wallet">
+                    <button type="submit" class="sf-btn3d is-alt is-block" :disabled="busy"><i class="fas fa-wallet"></i> จ่าย ฿{{ number_format((float) $order->total_amount, 2) }} จากกระเป๋า (มี ฿{{ number_format($ppWallet, 2) }})</button>
+                </form>
+            @endif
+            <a href="{{ route('checkout.payment', $order->id) }}" class="tp-btn" style="text-decoration:none; height:46px;"><i class="fas fa-arrows-rotate"></i> เลือกวิธีจ่ายอื่น</a>
         </div>
 
         @if($ppSiblings->isNotEmpty())
@@ -226,12 +255,13 @@
 @push('scripts')
 <script>
     /**
-     * รอเงินเข้า: โพลสถานะออเดอร์ทุก 10 วิ (ห้ามรีโหลดหน้า — ยอดทศนิยมต้องคงเดิม) + นับถอยหลังหมดอายุ
+     * รอเงินเข้า: โพลสถานะออเดอร์ทุก 10 วิ (ห้ามรีโหลดหน้า — หมดเวลาแล้วรีโหลดจะได้ยอดใหม่) + นับถอยหลังหมดอายุ
      */
     function tpPaymentWait(cfg) {
         return {
             checking: false,
             left: '',
+            expired: false,
             init() {
                 setInterval(() => this.check(), 10000);
                 if (cfg.expiresAt) {
@@ -240,13 +270,15 @@
                         const d = Math.max(0, end - Date.now());
                         const m = Math.floor(d / 60000);
                         const s = Math.floor(d % 60000 / 1000);
-                        this.left = d > 0 ? (String(m).padStart(2, '0') + ':' + String(s).padStart(2, '0')) : 'หมดเวลา';
+                        this.left = String(m).padStart(2, '0') + ':' + String(s).padStart(2, '0');
+                        if (d === 0 && !this.expired) {
+                            this.expired = true;
+                            if (this.$refs.slip) { this.$refs.slip.open = true; }
+                        }
                     };
                     tick();
                     setInterval(tick, 1000);
                 }
-                // สำรอง: ถ้าโพลไม่ทำงาน รีเฟรชหน้าหลัง 5 นาที (ระบบไม่สร้างยอดใหม่ถ้ารายการยังไม่หมดอายุ)
-                setTimeout(() => window.location.reload(), 300000);
             },
             async check() {
                 if (this.checking) { return; }

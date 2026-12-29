@@ -188,7 +188,7 @@ class ShopCheckoutService
      *
      * @return array{0: float|int|null, 1: float|int|null}
      */
-    private function paymentAmountLimits(string $paymentMethod): array
+    public function paymentAmountLimits(string $paymentMethod): array
     {
         return match ($paymentMethod) {
             PaymentMethod::CREDIT_CARD => [\App\Services\Payment\OrderStripeService::MIN_ORDER_BAHT, null],

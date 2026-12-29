@@ -146,7 +146,9 @@ class EveSlipCheck
 
         [$text, $done] = $this->billState($nearest);
         $lines[] = 'ยอดตรงกับ'.$this->billName($nearest).' ของคุณ '.$text;
-        if (! $done && $verified && $slip['ours'] !== false && $nearest->payment_method !== PaymentGatewayService::BANK_SLIP_METHOD) {
+        if (! $done && $slip['ours'] !== false && $this->takesOrderSlip($nearest)) {
+            $lines[] = 'กดปุ่ม แนบสลิปนี้ แล้วเลือกรูปเดิมได้เลยค่ะ ตรวจผ่านแล้วเงินเข้ากระเป๋า และระบบหักจ่ายคำสั่งซื้อให้เอง ไม่ต้องโอนซ้ำนะคะ';
+        } elseif (! $done && $verified && $slip['ours'] !== false && $nearest->payment_method !== PaymentGatewayService::BANK_SLIP_METHOD) {
             $lines[] = 'ถ้าโอนมาเกิน 10 นาทีแล้วบิลยังไม่เปลี่ยน แจ้งทีมงานพร้อมสลิปนี้ได้เลย ไม่ต้องโอนซ้ำนะคะ';
         }
 
@@ -377,6 +379,13 @@ class EveSlipCheck
         return $name.' ยอด '.$this->baht((float) $bill->amount);
     }
 
+    /** บิลคำสั่งซื้อใบนี้ยังแนบสลิปได้ไหม */
+    private function takesOrderSlip(PaymentTransaction $bill): bool
+    {
+        return $bill->type === 'order_payment' && $bill->order
+            && app(PaymentGatewayService::class)->orderBillsForSlip($bill->order)->contains('id', $bill->id);
+    }
+
     private function baht(float $amount): string
     {
         return number_format($amount, 2).' บาท';
@@ -393,6 +402,9 @@ class EveSlipCheck
         if ($bill?->type === 'wallet_topup' && Route::has('user.wallet.topup.status')) {
             $actions[] = ['label' => 'ดูบิลเติมเงิน', 'url' => route('user.wallet.topup.status', $bill->transaction_id)];
         } elseif ($bill?->order && Route::has('orders.show')) {
+            if ($this->takesOrderSlip($bill)) {
+                $actions[] = ['label' => 'แนบสลิปนี้', 'url' => route('checkout.slip', $bill->order_id)];
+            }
             $actions[] = ['label' => 'ดูคำสั่งซื้อ', 'url' => route('orders.show', $bill->order_id)];
         }
         if ($ticket && Route::has('user.tickets.create')) {

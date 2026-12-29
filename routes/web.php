@@ -526,6 +526,9 @@ Route::middleware('auth')->prefix('checkout')->name('checkout.')->group(function
     Route::post('/payment/{orderId}/process', [\App\Http\Controllers\CheckoutController::class, 'processPayment'])->name('payment.process');
     Route::get('/processing/{orderId}', [\App\Http\Controllers\CheckoutController::class, 'paymentProcessing'])->name('processing');
     Route::get('/success/{orderId}', [\App\Http\Controllers\CheckoutController::class, 'success'])->name('success');
+    // 🧾 (2026-12-29) โอนแล้วระบบยังไม่เห็นเงิน → แนบสลิปกับออเดอร์ (ตรวจผ่าน = เข้ากระเป๋าแล้วตัดจ่ายออเดอร์ให้)
+    Route::get('/slip/{orderId}', [\App\Http\Controllers\CheckoutController::class, 'slip'])->name('slip');
+    Route::post('/slip/{orderId}', [\App\Http\Controllers\CheckoutController::class, 'attachSlip'])->middleware('throttle:10,1,order-slip')->name('slip.store');
     // 💳 Stripe (บัตรเครดิต/เดบิต) — กลับมาจากหน้าจ่ายของ Stripe
     Route::get('/stripe/{orderId}/return', [\App\Http\Controllers\CheckoutController::class, 'stripeReturn'])->name('stripe.return');
     Route::get('/stripe/{orderId}/cancel', [\App\Http\Controllers\CheckoutController::class, 'stripeCancel'])->name('stripe.cancel');

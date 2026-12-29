@@ -4,11 +4,16 @@ namespace App\Services;
 
 use App\Events\NewTransactionCreated;
 use App\Jobs\VerifyWalletTopupSlipJob;
+use App\Models\Order;
 use App\Models\PaymentTransaction;
+use App\Models\SmsPaymentNotification;
+use App\Models\UniquePaymentAmount;
 use App\Models\User;
 use App\Models\VendorStore;
+use App\Models\Wallet;
 use App\Models\WalletSetting;
 use App\Services\Payment\CompanyBankAccount;
+use App\Services\Payment\DirectPaymentWallet;
 use App\Services\Payment\PaymentService;
 use App\Services\Payment\PromptPayProvider;
 use App\Support\Wallet\TopupSlips;
@@ -253,7 +258,7 @@ class PaymentGatewayService
                 'metadata' => [
                     'source' => 'deposit_bank_transfer',
                     'original_amount' => $amount,
-                    'wallet_type' => \App\Models\Wallet::normalizeType($metadata['wallet_type'] ?? null),
+                    'wallet_type' => Wallet::normalizeType($metadata['wallet_type'] ?? null),
                     'slip_path' => $slipPath,
                     'slip_disk' => 'local',
                     'slip_sha256' => $slipHash,
@@ -322,6 +327,139 @@ class PaymentGatewayService
      */
     public function attachSlipToBankBill(PaymentTransaction $bill, $slipFile): PaymentTransaction
     {
+        return $this->attachSlip($bill, $slipFile);
+    }
+
+    /**
+     * 🧾 (2026-12-29) แนบสลิปของออเดอร์: โอนแล้วแต่ระบบยังไม่เห็นเงินเข้า (ธนาคารไม่ส่งแจ้งเตือน/โอนยอดไม่ตรง)
+     *
+     * บิลของออเดอร์กลายเป็นบิลเติมกระเป๋าที่ "ผูกว่าจะจ่ายออเดอร์นี้" ใช้ด่านตรวจและหน้าแอดมินชุดเดียวกับสลิปเติมเงิน
+     * ตรวจผ่าน = เงินเข้ากระเป๋าก่อน แล้วระบบตัดจ่ายออเดอร์ให้ (PaymentService::payOrderFromTopup)
+     * ออเดอร์หมดเวลาไปแล้วก็แนบได้ เงินจะอยู่ในกระเป๋าลูกค้า ไม่ต้องรอแอดมินคืน
+     *
+     * @param  Order  $order  ออเดอร์ของลูกค้าคนนี้ (ผู้เรียกต้องตรวจเจ้าของแล้ว)
+     * @param  \Illuminate\Http\UploadedFile  $slipFile  รูปสลิป
+     * @param  string|null  $transactionId  รหัสบิลที่ลูกค้าโอนตามยอดนั้น (null = ใบล่าสุด)
+     *
+     * @throws Exception ข้อความภาษาไทยที่แสดงให้ลูกค้าได้
+     */
+    public function attachSlipToOrder(Order $order, $slipFile, ?string $transactionId = null): PaymentTransaction
+    {
+        $bill = $this->orderSlipBill($order, true);
+        if (! $bill) {
+            $bills = $this->orderBillsForSlip($order);
+            $bill = $transactionId ? $bills->firstWhere('transaction_id', $transactionId) : $bills->first();
+        }
+        if (! $bill) {
+            throw new Exception('คำสั่งซื้อนี้ไม่มีรายการโอนที่แนบสลิปได้ กรุณาแจ้งฝ่ายสนับสนุนพร้อมสลิปและเลขคำสั่งซื้อ');
+        }
+
+        return $this->attachSlip($bill, $slipFile, $order);
+    }
+
+    /**
+     * บิลสลิปของออเดอร์นี้ (ใบล่าสุด) — null = ยังไม่เคยแนบสลิป
+     *
+     * @param  bool  $openOnly  true = เฉพาะที่ยังรอตรวจ
+     */
+    public function orderSlipBill(Order $order, bool $openOnly = false): ?PaymentTransaction
+    {
+        return PaymentTransaction::where('user_id', $order->user_id)
+            ->where('type', 'wallet_topup')
+            ->where('payment_method', self::BANK_SLIP_METHOD)
+            ->where('metadata->'.PaymentService::TOPUP_PAYS_ORDER, $order->id)
+            ->when($openOnly, fn ($q) => $q->whereIn('status', ['pending', 'processing']))
+            ->latest('id')
+            ->first();
+    }
+
+    /** แนบสลิปได้ภายในกี่วันหลังออกบิล (สลิปเก่าเกิน 3 วันระบบไม่ตัดสินเอง แอดมินตรวจ) */
+    private const ORDER_SLIP_DAYS = 7;
+
+    /**
+     * บิลโอน/พร้อมเพย์ของออเดอร์ที่แนบสลิปได้ (ใหม่สุดก่อน) — ว่าง = ไม่มี (จ่ายแล้ว / วิธีอื่น / เกินเวลา / โอนเข้าบัญชีร้านเอง)
+     *
+     * มีได้หลายใบ: บิลหมดเวลาแล้วระบบออกยอดใหม่ ลูกค้าอาจโอนตามยอดเก่าไปแล้ว จึงต้องให้เลือกยอดที่โอนจริง
+     *
+     * @return Collection<int, PaymentTransaction>
+     */
+    public function orderBillsForSlip(Order $order): Collection
+    {
+        if (in_array($order->payment_status, ['paid', 'refunded'], true)) {
+            return collect();
+        }
+
+        return PaymentTransaction::where('order_id', $order->id)
+            ->where('user_id', $order->user_id)
+            ->where('type', 'order_payment')
+            ->whereIn('payment_method', PaymentService::QR_PAYMENT_METHODS)
+            ->whereIn('status', ['pending', 'processing', 'failed', 'cancelled'])
+            ->whereNotNull('metadata->unique_amount_id') // ออกยอดให้ลูกค้าเห็นแล้ว
+            ->where('created_at', '>', now()->subDays(self::ORDER_SLIP_DAYS))
+            ->latest('id')
+            ->limit(5)
+            ->get()
+            ->filter(fn (PaymentTransaction $bill) => DirectPaymentWallet::appliesTo((string) $bill->payment_method, $bill->store_id))
+            ->values();
+    }
+
+    /**
+     * เปลี่ยนบิลออเดอร์ (ล็อกแถวแล้ว) เป็นบิลเติมกระเป๋าที่จะจ่ายออเดอร์นี้
+     *
+     * ยอดจองยังเป็นของบิลเดิม → แจ้งเตือนธนาคารที่มาช้าจับคู่บิลนี้ได้ และเงินเข้าครั้งเดียว (completePayment ล็อกบิล)
+     *
+     * @throws Exception ข้อความภาษาไทยที่แสดงให้ลูกค้าได้
+     */
+    private function turnOrderBillIntoTopup(PaymentTransaction $bill, Order $order): void
+    {
+        if ($bill->type === 'wallet_topup') {
+            return; // แนบใบที่สองขึ้นไป
+        }
+        if ($bill->type !== 'order_payment' || (int) $bill->order_id !== (int) $order->id
+            || ! in_array($bill->payment_method, PaymentService::QR_PAYMENT_METHODS, true)
+            || ! in_array($bill->status, ['pending', 'processing', 'failed', 'cancelled'], true)) {
+            throw new Exception($bill->isCompleted() ? 'คำสั่งซื้อนี้ได้รับเงินแล้ว ไม่ต้องแนบสลิป' : 'รายการนี้แนบสลิปไม่ได้');
+        }
+
+        // ธนาคารแจ้งเงินก้อนนี้มาแล้ว (ตัดบิลไปแล้ว หรือรอแอดมินคืนเพราะออเดอร์ปิด) → รับสลิปอีก = เงินก้อนเดียวได้สองรอบ
+        $amount = round((float) $bill->amount, 2);
+        $seen = SmsPaymentNotification::where('type', 'credit')
+            ->whereBetween('amount', [$amount - 0.001, $amount + 0.001])
+            ->where('created_at', '>=', $bill->created_at)
+            ->where(fn ($q) => $q->where('matched_transaction_id', $bill->id)->orWhere('status', 'requires_admin_review'))
+            ->exists();
+        if ($seen) {
+            throw new Exception('ระบบเห็นเงินก้อนนี้เข้าแล้ว เจ้าหน้าที่กำลังตรวจสอบให้ ไม่ต้องโอนซ้ำและไม่ต้องแนบสลิป');
+        }
+
+        $bill->fill([
+            'type' => 'wallet_topup',
+            'payment_method' => self::BANK_SLIP_METHOD,
+            'status' => 'pending',
+            'order_id' => null,
+            'store_id' => VendorStore::getPlatformStoreId(),
+            'metadata' => array_merge($bill->metadata ?? [], [
+                'source' => 'order_slip',
+                PaymentService::TOPUP_PAYS_ORDER => (int) $order->id,
+                'pay_order_number' => $order->order_number,
+                'wallet_type' => Wallet::TYPE_PERSONAL,
+                // โอนตามยอดบิล = ได้ครบทั้งเศษสตางค์ (เหมือนตอนธนาคารแจ้งเงินเข้าเอง)
+                'original_amount' => $amount,
+            ]),
+        ]);
+
+        // ยอดจองต้องเป็นของบิลเติมเงินด้วย ไม่งั้นด่านกันเงินซ้ำมองว่าเป็นเงินของบิลอื่น
+        UniquePaymentAmount::where('transaction_id', $bill->id)
+            ->where(fn ($q) => $q->whereNull('transaction_type')
+                ->orWhereNotIn('transaction_type', ['fortune_reading', UniquePaymentAmount::TYPE_JUNTRAWEB_TOPUP]))
+            ->update(['transaction_type' => 'wallet_topup']);
+    }
+
+    /**
+     * @throws Exception ข้อความภาษาไทยที่แสดงให้ลูกค้าได้
+     */
+    private function attachSlip(PaymentTransaction $bill, $slipFile, ?Order $order = null): PaymentTransaction
+    {
         $slipHash = hash_file('sha256', $slipFile->getRealPath());
         $slipKey = 'slip:'.$slipHash;
 
@@ -331,8 +469,11 @@ class PaymentGatewayService
         }
 
         try {
-            $transaction = DB::transaction(function () use ($bill, $slipFile, $slipHash, $slipKey, $slipPath) {
+            $transaction = DB::transaction(function () use ($bill, $slipFile, $slipHash, $slipKey, $slipPath, $order) {
                 $locked = PaymentTransaction::whereKey($bill->id)->lockForUpdate()->first();
+                if ($locked && $order) {
+                    $this->turnOrderBillIntoTopup($locked, $order);
+                }
                 if (! $locked || $locked->type !== 'wallet_topup' || ! in_array($locked->payment_method, ['bank_transfer', self::BANK_SLIP_METHOD], true)) {
                     throw new Exception('รายการนี้แนบสลิปไม่ได้');
                 }

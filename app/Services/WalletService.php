@@ -433,6 +433,74 @@ class WalletService
     }
 
     /**
+     * 💰 (2026-12-29) เงินที่ลูกค้าจ่ายตรงเพื่อซื้อของ: เข้ากระเป๋าก่อน แล้วตัดชำระทันที (เจ้าของสั่ง)
+     *
+     * เขียนสองรายการภายใต้การล็อกกระเป๋าครั้งเดียว — ไม่มีจังหวะให้หนี้หรือรายการอื่นมาตัดเงินก้อนนี้ไปก่อน
+     * และไม่สนว่ากระเป๋าถูกระงับ/ล็อก PIN อยู่ เพราะเงินก้อนนี้ลูกค้าจ่ายมาเพื่อของชิ้นนี้ ยอดเดิมในกระเป๋าไม่ถูกแตะ
+     *
+     * @param  float  $received  เงินที่ได้รับจริง (รวมเศษสตางค์ยืนยันยอด)
+     * @param  float  $charge  ค่าสินค้า — ต้องไม่เกินเงินที่ได้รับ ส่วนต่างเหลือเป็นเงินของลูกค้า
+     * @param  array{description:string, reference_type:string, reference_id:int, metadata?:array}  $in  รายการเงินเข้า
+     * @param  array{description:string, reference_type:string, reference_id:int, metadata?:array}  $out  รายการตัดชำระ
+     * @return array{in: WalletTransaction, out: WalletTransaction}
+     *
+     * @throws Exception ยอดไม่ถูกต้อง
+     */
+    public function depositAndCharge(Wallet $wallet, float $received, float $charge, array $in, array $out): array
+    {
+        $received = round($received, 2);
+        $charge = round($charge, 2);
+
+        if ($charge <= 0 || $received < $charge) {
+            throw new Exception('Charge must be positive and not exceed the received amount');
+        }
+
+        return DB::transaction(function () use ($wallet, $received, $charge, $in, $out) {
+            $wallet = Wallet::whereKey($wallet->id)->lockForUpdate()->firstOrFail();
+            $before = round((float) $wallet->balance, 2);
+            $credited = round($before + $received, 2);
+            $after = round($credited - $charge, 2);
+
+            $write = fn (string $type, float $amount, float $from, float $to, array $entry) => WalletTransaction::create([
+                'wallet_id' => $wallet->id,
+                'user_id' => $wallet->user_id,
+                'type' => $type,
+                'amount' => $amount,
+                'balance_before' => $from,
+                'balance_after' => $to,
+                'currency' => $wallet->currency,
+                'description' => $entry['description'],
+                'reference_type' => $entry['reference_type'],
+                'reference_id' => $entry['reference_id'],
+                'status' => 'completed',
+                'metadata' => $entry['metadata'] ?? [],
+                'completed_at' => now(),
+            ]);
+
+            $credit = $write('deposit', $received, $before, $credited, $in);
+            // type เดียวกับการจ่ายออเดอร์ด้วยกระเป๋า (WalletPaymentProvider) — แอดมินคืนเงินซ้ำจากหน้ากระเป๋าไม่ได้
+            $debit = $write('withdrawal', $charge, $credited, $after, $out);
+
+            $wallet->update([
+                'balance' => $after,
+                'total_income' => round((float) ($wallet->total_income ?? 0) + $received, 2),
+                'total_expense' => round((float) ($wallet->total_expense ?? 0) + $charge, 2),
+                'last_transaction_at' => now(),
+            ]);
+
+            $this->logAction(
+                $wallet,
+                'transaction_success',
+                "Direct payment passed through wallet: in {$received}, out {$charge} {$wallet->currency}",
+                'info',
+                ['deposit_id' => $credit->id, 'charge_id' => $debit->id]
+            );
+
+            return ['in' => $credit, 'out' => $debit];
+        });
+    }
+
+    /**
      * ยอดสะสมที่ต้องอัปเดตหลังมีเงินเข้า 1 รายการ (กระเป๋าต้องถูกล็อกแล้ว · รายการถูกสร้างแล้ว)
      *
      * - เงินเข้าทั่วไป → total_income เพิ่ม

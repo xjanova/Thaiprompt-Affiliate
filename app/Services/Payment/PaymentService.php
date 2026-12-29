@@ -387,6 +387,9 @@ class PaymentService
             // type='order_payment' (single flow) และ type='tarot_reading' (cart flow)
             // เงินเข้าจริงแล้วค่อย: mark reading paid + จ่ายคอมมิชชั่น + นับ limit
             if (($transaction->metadata['type'] ?? null) === 'tarot_reading') {
+                // 💰 (2026-12-29) เงินที่จ่ายตรงเข้ากระเป๋าก่อนแล้วตัดชำระ (ผู้เยี่ยมชมไม่มีกระเป๋า = ข้าม)
+                app(DirectPaymentWallet::class)->passTarot($transaction);
+
                 try {
                     app(\App\Services\TarotPaymentService::class)->finalizePaidTransaction($transaction);
                 } catch (\Throwable $tarotErr) {
@@ -473,6 +476,9 @@ class PaymentService
             if (! $transaction->isCompleted()) {
                 $transaction->update(['status' => 'completed', 'paid_at' => now()]);
             }
+
+            // 💰 (2026-12-29) ทุกการซื้อผ่านกระเป๋า: เงินที่โอน/สแกน/รูดบัตรเข้ากระเป๋าผู้ซื้อก่อน แล้วตัดชำระออเดอร์นี้
+            app(DirectPaymentWallet::class)->passOrder($order, $transaction, $verifiedAmount);
 
             // ข้อ 8 (เจ้าของตัดสิน 2026-12-19): จ่ายผ่านพร้อมเพย์/บัตร/ช่องทางอื่นแล้ว → "รอยืนยัน" (status paid)
             //    ให้ร้านกดรับออเดอร์ก่อน เหมือนออเดอร์ที่จ่ายด้วยกระเป๋า (Order::markAsPaid) — เดิมข้ามไป processing
@@ -658,6 +664,12 @@ class PaymentService
             'transaction_amount' => $transaction->amount,
         ]);
 
+        // 🧾 (2026-12-29) เงินก้อนนี้โอนมาเพื่อจ่ายออเดอร์ (แนบสลิป) → ล็อกออเดอร์ก่อนกระเป๋า ลำดับเดียวกับทางจ่ายปกติ
+        $payOrderId = (int) ($metadata[self::TOPUP_PAYS_ORDER] ?? 0);
+        if ($payOrderId > 0) {
+            Order::whereKey($payOrderId)->lockForUpdate()->value('id');
+        }
+
         // Get or create wallet แล้ว lock แถว
         // 🐛 (2026-11-09) เดิมอ่าน balance จาก object ที่ไม่ได้ lock แล้วเขียนทับ balance+ยอด
         //    ถ้ามีการตัดเงิน/โอนเงินของกระเป๋าเดียวกันพร้อมกัน ยอดของอีกฝั่งจะหายหรือถูกเขียนทับ
@@ -718,6 +730,69 @@ class PaymentService
                 'error' => $e->getMessage(),
             ]);
         }
+
+        if ($payOrderId > 0) {
+            $this->payOrderFromTopup($transaction, $payOrderId, round($depositAmount, 2));
+        }
+    }
+
+    /** metadata ของบิลเติมเงินที่ลูกค้าโอนมาเพื่อจ่ายออเดอร์ (ค่า = เลขออเดอร์) — ดู PaymentGatewayService::attachSlipToOrder */
+    public const TOPUP_PAYS_ORDER = 'pay_order_id';
+
+    /**
+     * 🧾 (2026-12-29) เงินจากสลิปของออเดอร์เข้ากระเป๋าแล้ว → ตัดจ่ายออเดอร์นั้นต่อทันที
+     *
+     * ตัดเฉพาะเมื่อเงินก้อนนี้พอจ่ายทั้งออเดอร์ (ไม่เอาเงินเดิมในกระเป๋ามาโปะโดยลูกค้าไม่ได้สั่ง)
+     * ออเดอร์ยกเลิก/จ่ายแล้ว/ของหมด หรือโอนมาไม่ครบ = เงินอยู่ในกระเป๋าลูกค้า ใช้หรือถอนได้ ไม่ต้องรอแอดมินคืน
+     */
+    private function payOrderFromTopup(PaymentTransaction $topup, int $orderId, float $credited): void
+    {
+        try {
+            $outcome = DB::transaction(function () use ($topup, $orderId, $credited) {
+                $order = Order::whereKey($orderId)->where('user_id', $topup->user_id)->lockForUpdate()->first();
+                if (! $order || ! $order->canRetryPayment()) {
+                    return 'order_closed';
+                }
+                if ($credited + 0.005 < (float) $order->total_amount) {
+                    return 'not_enough';
+                }
+                if ($order->paymentStockProblem() !== null) {
+                    return 'out_of_stock';
+                }
+
+                $order->suppressStatusNotification = true;
+                $order->update(['payment_method' => 'wallet']);
+
+                $bill = $this->createOrderPayment($order, 'wallet', ['metadata' => [
+                    'source' => 'order_slip',
+                    'funded_by' => \App\Services\Wallet\WalletIncomeSource::ORDER_PAYMENT_IN,
+                    'topup_transaction_id' => $topup->id,
+                    'wallet_flow' => [
+                        'received' => $credited,
+                        'charged' => round((float) $order->total_amount, 2),
+                        'kept' => round($credited - (float) $order->total_amount, 2),
+                    ],
+                ]]);
+                $result = $this->processPayment($bill, []);
+                if (! $result['success']) {
+                    throw new Exception((string) ($result['message'] ?? 'wallet payment failed'));
+                }
+
+                return 'paid';
+            });
+        } catch (\Throwable $e) {
+            TransactionGuard::rethrowIfAborted($e);
+
+            // เงินอยู่ในกระเป๋าแล้ว ลูกค้ากดจ่ายเองจากหน้าออเดอร์ได้
+            Log::error('PaymentService: ตัดกระเป๋าจ่ายออเดอร์หลังตรวจสลิปไม่สำเร็จ', [
+                'transaction_id' => $topup->id,
+                'order_id' => $orderId,
+                'error' => $e->getMessage(),
+            ]);
+            $outcome = 'failed';
+        }
+
+        $topup->update(['metadata' => array_merge($topup->metadata ?? [], ['pay_order_outcome' => $outcome])]);
     }
 
     /**

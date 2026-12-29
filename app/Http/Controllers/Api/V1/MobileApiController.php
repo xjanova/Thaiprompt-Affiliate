@@ -989,6 +989,11 @@ class MobileApiController extends Controller
      */
     private function getTransactionTitle($transaction): string
     {
+        // ซื้อของไม่ใช่ "ถอนเงิน"/"เติมเงิน"
+        if ($label = \App\Models\WalletTransaction::PURCHASE_LABELS[$transaction->reference_type] ?? null) {
+            return $label;
+        }
+
         $types = [
             'commission' => 'คอมมิชชัน',
             'bonus' => 'โบนัส',

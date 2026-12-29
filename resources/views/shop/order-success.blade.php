@@ -43,6 +43,17 @@
         @elseif(! $osPaid)
             <div class="sf-note sf-note-warn" style="margin:14px auto 0; max-width:560px;">คำสั่งซื้อจะเริ่มดำเนินการหลังชำระเงินเรียบร้อย</div>
         @endif
+        @if($osPaid && ! empty($walletFlow))
+            <div class="tp-card" style="margin:16px auto 0; max-width:480px; text-align:left;" data-tour="order.payment.wallet-flow">
+                <div class="tp-section-h" style="margin-bottom:8px;"><i class="fas fa-wallet" style="color:var(--deep1);"></i> ผ่านกระเป๋าเงินของคุณ</div>
+                <div class="sf-row"><span>เงินเข้ากระเป๋า</span><strong class="tp-num" style="color:var(--sf-ok, #4f9e7e);">+฿{{ number_format((float) ($walletFlow['received'] ?? 0), 2) }}</strong></div>
+                <div class="sf-row" style="margin-top:6px;"><span>หักจ่ายคำสั่งซื้อนี้</span><strong class="tp-num">-฿{{ number_format((float) ($walletFlow['charged'] ?? 0), 2) }}</strong></div>
+                @if((float) ($walletFlow['kept'] ?? 0) > 0)
+                    <div class="sf-row" style="margin-top:6px;"><span>เหลือไว้ในกระเป๋า</span><strong class="tp-num">฿{{ number_format((float) $walletFlow['kept'], 2) }}</strong></div>
+                @endif
+                <a href="{{ route('user.wallet.index') }}" style="display:inline-block; margin-top:8px; font-size:13px; font-weight:700; color:var(--deep1);">ดูกระเป๋าเงิน</a>
+            </div>
+        @endif
     </section>
 
     <section class="sf-wrap sf-stack" style="padding-top:20px; max-width:860px;">

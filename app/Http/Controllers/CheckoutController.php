@@ -12,6 +12,7 @@ use App\Models\User;
 use App\Models\Wallet;
 use App\Services\CashbackService;
 use App\Services\Live\LiveOfferService;
+use App\Services\Payment\DirectPaymentWallet;
 use App\Services\Payment\OrderStripeService;
 use App\Services\Payment\PaymentService;
 use App\Services\Payment\PromptPayProvider;
@@ -494,6 +495,11 @@ class CheckoutController extends Controller
             return $this->redirectClosedOrder($order);
         }
 
+        // 🧾 แนบสลิปไว้แล้วรอตรวจ → หน้าผลตรวจ (ห้ามออกยอดใหม่ให้โอนซ้ำ)
+        if ($this->paymentGateways()->orderSlipBill($order, true)) {
+            return redirect()->route('checkout.slip', $order->id);
+        }
+
         // 🪙 TPIX → หน้าจ่ายเหรียญ (ใช้ใบที่ยังเปิดอยู่ หรือออกใบใหม่ตามราคาปัจจุบัน)
         if (PaymentMethod::normalize((string) $order->payment_method) === PaymentMethod::TPIX) {
             return $this->redirectToTpix($order);
@@ -541,14 +547,60 @@ class CheckoutController extends Controller
             }
         }
 
-        // Get wallet balance if payment method is wallet
-        $walletBalance = 0;
-        if ($order->payment_method === 'wallet') {
-            $wallet = Wallet::personal()->where('user_id', auth()->id())->first();
-            $walletBalance = $wallet ? $wallet->balance : 0;
-        }
+        $walletBalance = $this->personalBalance();
+        $payMethods = $this->payableMethods($order);
+        // โอนเข้าบัญชีของร้านโดยตรง = เงินไม่ผ่านกระเป๋า
+        $throughWallet = array_values(array_filter($payMethods, fn (string $method) => DirectPaymentWallet::appliesTo($method, $transaction->store_id)));
+        $lastSlipBill = $this->paymentGateways()->orderSlipBill($order);
 
-        return view('shop.payment', compact('order', 'transaction', 'walletBalance'));
+        return view('shop.payment', compact('order', 'transaction', 'walletBalance', 'payMethods', 'throughWallet', 'lastSlipBill'));
+    }
+
+    /** ยอดในกระเป๋าส่วนตัว (ใบเดียวที่ใช้ซื้อของได้) */
+    private function personalBalance(): float
+    {
+        return round((float) Wallet::personal()->where('user_id', auth()->id())->value('balance'), 2);
+    }
+
+    private function paymentGateways(): \App\Services\PaymentGatewayService
+    {
+        return app(\App\Services\PaymentGatewayService::class);
+    }
+
+    /**
+     * ยอดนี้อยู่ในช่วงที่วิธีจ่ายรับไหม — ไม่ให้เลือกวิธีที่กดแล้วขึ้นว่า "ขั้นต่ำ 100 บาท"
+     */
+    private function withinAmountLimits(string $method, float $amount): bool
+    {
+        [$min, $max] = app(\App\Services\Shop\ShopCheckoutService::class)->paymentAmountLimits($method);
+
+        return ($min === null || $amount >= $min) && ($max === null || $amount <= $max);
+    }
+
+    /**
+     * วิธีจ่ายที่เปลี่ยนมาใช้กับออเดอร์นี้ได้ (กฎเดียวกับหน้าสั่งซื้อ) — กระเป๋าเงินขึ้นก่อนเสมอ
+     *
+     * บัตร/โอนธนาคาร = ส่งพัสดุเท่านั้น ไม่ร่วมคูปอง · วิธีที่ออเดอร์เลือกไว้เดิมอยู่ในรายการเสมอ
+     *
+     * @return array<int, string>
+     */
+    private function payableMethods(Order $order): array
+    {
+        $open = collect($this->paymentService->getAvailablePaymentMethods())
+            ->filter(fn ($m) => $m['enabled'] ?? false)
+            ->map(fn ($m) => PaymentMethod::normalize((string) ($m['id'] ?? '')))
+            ->all();
+        $parcelWithoutCoupon = ! $order->isRiderDelivery() && ! $order->isStorePickup()
+            && $order->shipping_address_id && (float) $order->discount_amount <= 0;
+
+        $methods = array_filter(
+            [PaymentMethod::WALLET, PaymentMethod::PROMPTPAY, PaymentMethod::BANK_TRANSFER, PaymentMethod::CREDIT_CARD],
+            fn (string $method) => in_array($method, $open, true)
+                && ($parcelWithoutCoupon || ! in_array($method, PaymentMethod::WEB_CHECKOUT_VALUES, true))
+                && $this->withinAmountLimits($method, (float) $order->total_amount)
+        );
+
+        return array_values(array_unique([...$methods, PaymentMethod::normalize((string) $order->payment_method)]));
     }
 
     /**
@@ -571,6 +623,11 @@ class CheckoutController extends Controller
             return $this->redirectClosedOrder($order);
         }
 
+        // 🧾 แนบสลิปไว้แล้วรอตรวจ → ไม่ให้จ่ายซ้ำจากแท็บเก่า
+        if ($this->paymentGateways()->orderSlipBill($order, true)) {
+            return redirect()->route('checkout.slip', $order->id);
+        }
+
         $transaction = $order->paymentTransaction;
 
         if (! $transaction) {
@@ -580,6 +637,22 @@ class CheckoutController extends Controller
         // 📦 ของหมดระหว่างที่ยังไม่จ่าย → ไม่พาไปจ่ายเงินซื้อของที่ไม่มี
         if ($order->canRetryPayment() && ($soldOut = $order->paymentStockProblem())) {
             return redirect()->route('orders.show', $order->id)->with('error', $soldOut);
+        }
+
+        // 🔁 (2026-12-29) เปลี่ยนวิธีจ่ายจากหน้านี้ได้เลย ไม่ต้องยกเลิกแล้วสั่งใหม่
+        $chosen = PaymentMethod::normalize((string) $request->input('payment_method', ''));
+        if ($chosen && $chosen !== PaymentMethod::normalize((string) $order->payment_method)) {
+            if (! $order->canRetryPayment() || ! in_array($chosen, $this->payableMethods($order), true)) {
+                return redirect()->route('checkout.payment', $order->id)->with('error', 'วิธีชำระเงินนี้ใช้กับคำสั่งซื้อนี้ไม่ได้ กรุณาเลือกวิธีอื่น');
+            }
+            // เงินไม่พอ = ยังไม่แตะบิลเดิม (QR ที่เปิดค้างอยู่ยังจ่ายได้)
+            if ($chosen === PaymentMethod::WALLET && $this->personalBalance() + 0.0001 < (float) $order->total_amount) {
+                return redirect()->route('checkout.payment', $order->id)->with('error', 'ยอดเงินในกระเป๋าไม่พอ กรุณาเติมเงินก่อนชำระ');
+            }
+
+            $order->suppressStatusNotification = true;
+            $order->update(['payment_method' => $chosen]);
+            $transaction = $this->paymentService->createOrderPayment($order, PaymentMethod::providerKey($chosen));
         }
 
         // 💳 บัตรเครดิต/เดบิต → ใช้ Stripe Checkout (บัญชีเดียวกับดูดวง)
@@ -688,6 +761,11 @@ class CheckoutController extends Controller
         // 🔒 (2026-12-22) ยกเลิกไปแล้ว → ห้ามแสดง QR/ยอดโอนค้างไว้ให้จ่ายต่อ
         if (in_array($order->status, ['cancelled', 'refunded'], true)) {
             return $this->redirectClosedOrder($order);
+        }
+
+        // 🧾 แนบสลิปไว้แล้วรอตรวจ → หน้าผลตรวจ (ห้ามออกยอดใหม่ให้โอนซ้ำ)
+        if ($this->paymentGateways()->orderSlipBill($order, true)) {
+            return redirect()->route('checkout.slip', $order->id);
         }
 
         // 🪙 TPIX มีหน้าจ่ายของตัวเอง
@@ -907,7 +985,71 @@ class CheckoutController extends Controller
             return redirect()->route('orders.show', $order->id)->with('info', 'คำสั่งซื้อนี้ถูกยกเลิกไปแล้ว');
         }
 
-        return view('shop.order-success', compact('order'));
+        // 👛 เงินเข้ากระเป๋าก่อนแล้วค่อยหัก → บอกให้เห็นว่าเข้าเท่าไร หักเท่าไร เหลือเท่าไร
+        $walletFlow = PaymentTransaction::where('order_id', $order->id)
+            ->where('type', 'order_payment')
+            ->where('status', 'completed')
+            ->latest('id')
+            ->first()?->metadata['wallet_flow'] ?? null;
+
+        return view('shop.order-success', compact('order', 'walletFlow'));
+    }
+
+    /**
+     * 🧾 (2026-12-29) หน้าแนบสลิปของออเดอร์ และผลตรวจ
+     *
+     * ใช้เมื่อโอนแล้วระบบยังไม่เห็นเงินเข้า · ออเดอร์ที่หมดเวลา/ถูกยกเลิกไปแล้วก็แนบได้ เงินเข้ากระเป๋าลูกค้า
+     */
+    public function slip($orderId)
+    {
+        $order = Order::where('id', $orderId)->where('user_id', auth()->id())->firstOrFail();
+        if ($order->payment_status === 'paid') {
+            return redirect()->route('checkout.success', $order->id);
+        }
+
+        $slipBill = $this->paymentGateways()->orderSlipBill($order);
+        $reviewing = $slipBill && in_array($slipBill->status, ['pending', 'processing'], true);
+        $bills = $reviewing ? collect() : $this->paymentGateways()->orderBillsForSlip($order);
+
+        if (! $slipBill && $bills->isEmpty()) {
+            return redirect()->route('orders.show', $order->id)
+                ->with('error', 'คำสั่งซื้อนี้ไม่มีรายการโอนที่แนบสลิปได้ ถ้าโอนแล้ว กรุณาแจ้งฝ่ายสนับสนุนพร้อมสลิป');
+        }
+
+        return view('shop.payment-slip', compact('order', 'slipBill', 'reviewing', 'bills'));
+    }
+
+    /**
+     * รับสลิปของออเดอร์ → เข้าคิวตรวจชุดเดียวกับสลิปเติมเงิน
+     */
+    public function attachSlip(Request $request, $orderId)
+    {
+        $order = Order::where('id', $orderId)->where('user_id', auth()->id())->firstOrFail();
+
+        $validator = \Illuminate\Support\Facades\Validator::make($request->all(), [
+            'slip' => ['required', 'image', 'mimes:jpeg,png,jpg', 'max:5120'],
+            'bill' => ['nullable', 'string', 'max:100'],
+        ], [
+            'slip.required' => 'กรุณาเลือกรูปสลิป',
+            'slip.uploaded' => 'อัปโหลดรูปไม่สำเร็จ รูปต้องไม่เกิน 5MB',
+            'slip.image' => 'ไฟล์สลิปต้องเป็นรูปภาพ',
+            'slip.mimes' => 'รองรับเฉพาะรูป JPG หรือ PNG',
+            'slip.max' => 'รูปสลิปต้องไม่เกิน 5MB',
+        ]);
+        if ($validator->fails()) {
+            return redirect()->route('checkout.slip', $order->id)->withErrors($validator)->withInput($request->only('bill'));
+        }
+
+        try {
+            $this->paymentGateways()->attachSlipToOrder($order, $request->file('slip'), $request->input('bill'));
+        } catch (\Exception $e) {
+            // เงินเข้าเองระหว่างที่ลูกค้ากำลังเลือกรูป = ข่าวดี ไม่ใช่ข้อผิดพลาด
+            return $order->fresh()->payment_status === 'paid'
+                ? redirect()->route('checkout.success', $order->id)->with('success', 'ได้รับเงินแล้ว ไม่ต้องแนบสลิป')
+                : redirect()->route('checkout.slip', $order->id)->with('error', $e->getMessage());
+        }
+
+        return redirect()->route('checkout.slip', $order->id);
     }
 
     /**

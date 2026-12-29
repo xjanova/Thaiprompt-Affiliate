@@ -19,6 +19,14 @@ class WalletTransaction extends Model
      */
     public const INCOMING_TYPES = ['deposit', 'transfer_in', 'commission', 'refund', 'bonus', 'cashback', 'carbon_credit_sale'];
 
+    /** ป้ายของรายการซื้อสินค้า (reference_type → ป้าย) — ใช้ก่อนป้ายตามประเภท */
+    public const PURCHASE_LABELS = [
+        'order' => 'ชำระค่าสินค้า',
+        'order_payment_topup' => 'เงินเข้าเพื่อชำระค่าสินค้า',
+        'tarot_payment' => 'ชำระค่าบริการ',
+        'tarot_payment_topup' => 'เงินเข้าเพื่อชำระค่าบริการ',
+    ];
+
     /** ประเภท "เงินออก" — คู่กับ INCOMING_TYPES */
     public const OUTGOING_TYPES = ['withdrawal', 'transfer_out', 'fee', 'carbon_credit_purchase'];
 
@@ -228,6 +236,11 @@ class WalletTransaction extends Model
      */
     public function getTypeLabelAttribute(): string
     {
+        // ซื้อของไม่ใช่ "ถอนเงิน" หรือ "ค่าธรรมเนียม" — ป้ายตามเรื่องที่เกิดจริง
+        if ($label = self::PURCHASE_LABELS[$this->reference_type] ?? null) {
+            return $label;
+        }
+
         return match ($this->type) {
             'deposit' => 'ฝากเงิน',
             'withdrawal' => 'ถอนเงิน',

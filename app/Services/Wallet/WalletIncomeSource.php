@@ -42,6 +42,12 @@ final class WalletIncomeSource
     /** ลำดับคงที่ — ใช้ตัดสินเศษสตางค์ด้วย (เศษเท่ากันให้ตัวหน้าก่อน) ห้ามสลับ */
     public const ALL = [self::GENERAL, self::FRESH, self::OWN, self::RIDER, self::SHOP, self::SHOP_NO_VAT];
 
+    /** เงินที่ลูกค้าจ่ายตรงเพื่อซื้อของ เข้ากระเป๋าก่อนตัดชำระ (reference_id = ออเดอร์) — ดู DirectPaymentWallet */
+    public const ORDER_PAYMENT_IN = 'order_payment_topup';
+
+    /** แบบเดียวกันของบิลทำนายไพ่ (reference_id = บิลชำระเงิน) */
+    public const TAROT_PAYMENT_IN = 'tarot_payment_topup';
+
     private const LABELS = [
         self::GENERAL => 'รายได้อื่นและเงินรับโอน',
         self::FRESH => 'ยอดขายตลาดไทยพร้อม',
@@ -61,6 +67,8 @@ final class WalletIncomeSource
         'brand_errand_item' => self::RIDER, // คืนค่าสินค้าที่ไรเดอร์ออกไปก่อน — ไม่ใช่รายได้ แต่ถ้าย้ายเป็น OWN จะโดนอัตราสูงกว่า
         'brand_errand_service_fee' => self::RIDER,
         'order_wallet_topup' => self::OWN,
+        self::ORDER_PAYMENT_IN => self::OWN,
+        self::TAROT_PAYMENT_IN => self::OWN,
         'stripe_payment' => self::OWN,
         'paypal_payment' => self::OWN,
         'tpix_payment' => self::OWN,
@@ -78,6 +86,7 @@ final class WalletIncomeSource
 
     /** เงินออกที่ผูกกับรายได้แบบใดแบบหนึ่ง → หักจากที่มานั้นก่อน */
     private const DEBIT_SOURCES = [
+        'tarot_payment' => self::OWN, // ตัดจากเงินที่เพิ่งโอนมาจ่ายบิลนี้เสมอ (TAROT_PAYMENT_IN)
         'rider_job_cod' => self::RIDER,
         'rider_deposit' => self::RIDER,
         'rider_deposit_topup' => self::RIDER,
@@ -165,6 +174,12 @@ final class WalletIncomeSource
             return is_string($income) && $income !== '' ? self::forCredit('deposit', $income) : null;
         }
 
+        // ออเดอร์ที่จ่ายด้วยเงินโอน/สแกน/บัตร: ตัดจากเงินก้อนที่เพิ่งเข้ามา ห้ามเฉลี่ยจากรายได้ที่ค้างในกระเป๋า
+        // (ไม่งั้นซื้อของด้วยเงินนอกแล้วรายได้กลายเป็น "เงินเติมเอง" ภาษีตอนถอนหายไป)
+        if ($referenceType === 'order') {
+            return ($metadata['funded_by'] ?? null) === self::ORDER_PAYMENT_IN ? self::OWN : null;
+        }
+
         $source = self::DEBIT_SOURCES[$referenceType] ?? null;
 
         return $source === null ? null : self::shopSource($source, $metadata);
@@ -189,6 +204,7 @@ final class WalletIncomeSource
         self::DEBT_COLLECTION,
         self::RIDER_DEPOSIT_REFUND,
         self::OWN_TRANSFER,
+        'order',
         'EarningsLedger',
         'EarningsLedgerClawback',
         'OrderRiderCostClawback',

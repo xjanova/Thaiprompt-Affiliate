@@ -10,6 +10,7 @@ use App\Models\PaymentTransaction;
 use App\Models\SmsCheckerDevice;
 use App\Models\SmsPaymentNotification;
 use App\Models\UniquePaymentAmount;
+use App\Services\Payment\PaymentService;
 use App\Support\TransactionGuard;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -781,6 +782,15 @@ class SmsPaymentService
                     ->whereIn('payment_transactions.status', ['pending', 'processing'])
                     ->where(fn ($q2) => $q2->whereNull('payment_transactions.expired_at')->orWhere('payment_transactions.expired_at', '>', now()));
             })
+            // 🧾 (2026-12-29) ลูกค้าโอนแล้วแนบสลิปกับออเดอร์นี้ รอตรวจอยู่ — ห้ามยกเลิก
+            ->whereNotExists(function ($q) {
+                $q->select(DB::raw(1))->from('payment_transactions')
+                    ->whereColumn('payment_transactions.user_id', 'orders.user_id')
+                    ->where('payment_transactions.type', 'wallet_topup')
+                    ->where('payment_transactions.payment_method', PaymentGatewayService::BANK_SLIP_METHOD)
+                    ->whereIn('payment_transactions.status', ['pending', 'processing'])
+                    ->whereColumn('payment_transactions.metadata->'.PaymentService::TOPUP_PAYS_ORDER, 'orders.id');
+            })
             ->orderBy('id')
             ->limit(200)
             ->pluck('id');
@@ -841,7 +851,9 @@ class SmsPaymentService
                     });
                 });
             })
-            ->exists();
+            ->exists()
+            // ลูกค้าโอนแล้วแนบสลิปรอตรวจ (บิลสลิปเป็นบิลเติมกระเป๋าที่จะจ่ายออเดอร์นี้)
+            || app(PaymentGatewayService::class)->orderSlipBill($order, true) !== null;
     }
 
     /**
