@@ -13,7 +13,7 @@
       <img src="../icons/icon128.png" alt="">
       <div>
         <h1>ตั้งค่าผู้ช่วยหาสินค้า</h1>
-        <p class="muted">เชื่อมต่อ Chrome เครื่องนี้กับเว็บ Thaiprompt เพื่อรับงานหาสินค้า</p>
+        <p class="muted">เชื่อมต่อ Chrome เครื่องนี้กับเว็บ Thaiprompt</p>
       </div>
     </header>
 
@@ -28,6 +28,17 @@
         <input id="token" type="password" autocomplete="off" spellcheck="false" aria-describedby="token-hint">
         <p class="hint" id="token-hint"></p>
       </div>
+      <fieldset>
+        <legend>ใช้ Chrome เครื่องนี้ทำอะไร</legend>
+        <label class="choice">
+          <input type="radio" name="mode" value="pick" aria-describedby="pick-hint">
+          <span>เลือกสินค้าเอง<span class="hint" id="pick-hint">มีปุ่มเพิ่มสินค้าบนหน้า Lazada ไม่รับงานจากเว็บ เหมาะกับเครื่องที่ใช้ทำงานประจำวัน</span></span>
+        </label>
+        <label class="choice">
+          <input type="radio" name="mode" value="work" aria-describedby="work-hint">
+          <span>เลือกสินค้าเอง และรับงานอัตโนมัติ<span class="hint" id="work-hint">ค้นหา ตรวจราคา และสั่งซื้อแทนคนด้วยบัญชี Lazada ในเครื่องนี้ เหมาะกับเครื่องที่เปิดทิ้งไว้</span></span>
+        </label>
+      </fieldset>
       <div class="actions">
         <button type="submit" class="primary" id="save">บันทึก</button>
         <button type="button" id="test">ทดสอบการเชื่อมต่อ</button>

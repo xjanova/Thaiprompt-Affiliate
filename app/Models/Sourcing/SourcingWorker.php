@@ -64,6 +64,12 @@ class SourcingWorker extends Model
             && $this->last_seen_at->gt(now()->subSeconds(self::ONLINE_SECONDS));
     }
 
+    /** Chrome ที่ใช้เลือกสินค้าเองอย่างเดียว: เคยทักทายแล้ว แต่ไม่เคยรับงาน */
+    public function picksOnly(): bool
+    {
+        return $this->last_seen_at === null && $this->version !== null;
+    }
+
     /** ส่วนขยายรุ่นที่สั่งซื้อเป็น */
     public function canBuy(): bool
     {

@@ -10,11 +10,10 @@ use App\Models\Sourcing\SourcingKeyword;
 use App\Models\Sourcing\SourcingPurchase;
 use App\Models\Sourcing\SourcingWorker;
 use App\Services\Sourcing\SourcingBuyer;
+use App\Services\Sourcing\SourcingPicker;
 use App\Services\Sourcing\SourcingPlanner;
-use App\Services\Sourcing\SourcingPlatforms;
 use App\Services\Sourcing\SourcingPricing;
 use App\Services\Sourcing\SourcingPurchases;
-use App\Services\Sourcing\SourcingQueue;
 use App\Support\SourcingSettings;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -91,28 +90,14 @@ class SourcingController extends Controller
     }
 
     /** นำเข้าจากลิงก์ที่แอดมินเลือกเอง */
-    public function import(Request $request, SourcingQueue $queue): RedirectResponse
+    public function import(Request $request, SourcingPicker $picker): RedirectResponse
     {
         $data = $request->validate([
             'urls' => 'required|string|max:20000',
             'category_id' => 'nullable|integer|exists:product_categories,id',
         ], ['urls.required' => 'กรุณาวางลิงก์สินค้า']);
 
-        $added = $skipped = 0;
-        foreach (array_slice(array_unique(array_filter(preg_split('/\s+/', $data['urls']) ?: [])), 0, 50) as $url) {
-            $found = SourcingPlatforms::fromUrl($url);
-            $key = $found ? $found['platform'].':'.$found['item_id'] : null;
-            if (! $found || SourcedProduct::where('platform', $found['platform'])->where('item_id', $found['item_id'])->exists()
-                || SourcingJob::where('query_key', $key)->whereIn('status', SourcingJob::OPEN)->exists()) {
-                $skipped++;
-
-                continue;
-            }
-            $queue->push($found['platform'], SourcingJob::PRODUCT, SourcingJob::ORIGIN_MANUAL,
-                ['url' => $found['url'], 'item_id' => $found['item_id']], SourcingJob::PRIORITY_MANUAL,
-                ['category_id' => $data['category_id'] ?? null, 'query_key' => $key]);
-            $added++;
-        }
+        ['added' => $added, 'skipped' => $skipped] = $picker->queue(preg_split('/\s+/', $data['urls']) ?: [], $data['category_id'] ?? null);
         $note = $skipped > 0 ? " ข้าม {$skipped} ลิงก์ (ไม่ใช่ลิงก์สินค้า Lazada หรือมีในร้านแล้ว)" : '';
 
         return back()->with($added > 0 ? 'success' : 'error', $added > 0 ? "เข้าคิวแล้ว {$added} รายการ".$note : 'ไม่มีลิงก์ที่นำเข้าได้'.$note);

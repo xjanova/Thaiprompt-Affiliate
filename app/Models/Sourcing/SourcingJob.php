@@ -39,6 +39,9 @@ class SourcingJob extends Model
     /** ราคาน่าจะขยับหรือลูกค้ากำลังจะซื้อ: แซงงานเบื้องหลัง แต่ยังเว้นจังหวะเปิดหน้าเหมือนกัน */
     public const PRIORITY_SOON = 40;
 
+    /** คนติ๊กเลือกมาทีละหลายชิ้น: มาก่อนของที่ระบบหาเอง แต่เว้นจังหวะเปิดหน้าเหมือนกัน */
+    public const PRIORITY_PICK = 45;
+
     public const PRIORITY_AUTO = 50;
 
     public const PRIORITY_REFRESH = 70;

@@ -213,6 +213,12 @@ export function probeProductPage(itemId, descLimit) {
   };
 }
 
+/** คิดราคาให้ดูก่อน ไม่ต้องส่งคำบรรยายและรูปทั้งหมด */
+export function trimForQuote(data) {
+  const { product, ...fields } = data.fields;
+  return { url: data.url, fields: { ...fields, product: pick(product, ['title', 'brand']), skuGalleries: {}, specifications: {}, review: {} } };
+}
+
 /** ย่อข้อมูลสินค้าทีละขั้นเมื่อใหญ่เกินกว่าที่เซิร์ฟเวอร์รับ */
 export function shrinkProduct(data, step) {
   const fields = { ...data.fields };
@@ -296,7 +302,8 @@ function productFailure(code, url) {
   return new JobError(code, messages[code], code === 'captcha' ? url : null);
 }
 
-async function readProduct(tabId, url, itemId, timeoutMs) {
+/** อ่านหน้าสินค้าที่เปิดอยู่ในแท็บนั้น (แท็บทำงาน หรือแท็บที่คนกำลังดูอยู่) */
+export async function readProduct(tabId, url, itemId, timeoutMs) {
   const startedAt = Date.now();
   let previous = null;
   let reason = 'หน้าเว็บโหลดไม่เสร็จ';
@@ -306,7 +313,7 @@ async function readProduct(tabId, url, itemId, timeoutMs) {
     try {
       tab = await chrome.tabs.get(tabId);
     } catch {
-      throw new JobError('network', 'แท็บทำงานถูกปิดระหว่างอ่านหน้าสินค้า');
+      throw new JobError('network', 'แท็บถูกปิดระหว่างอ่านหน้าสินค้า');
     }
 
     const special = classifyUrl(tab.url);

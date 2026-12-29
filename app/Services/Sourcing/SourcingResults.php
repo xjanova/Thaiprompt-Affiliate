@@ -89,7 +89,8 @@ class SourcingResults
         }
 
         $source = SourcedProduct::where('platform', $job->platform)->where('item_id', $item['item_id'])->first();
-        if ($source) {
+        // แอดมินลบออกจากร้านแล้วเลือกเองอีกครั้ง = อยากได้กลับมา (ของที่ระบบหาเองไม่เอากลับมา)
+        if ($source && ($source->product || $job->origin !== SourcingJob::ORIGIN_MANUAL)) {
             $this->publisher->refresh($source, $item);
         } else {
             if ($job->origin === SourcingJob::ORIGIN_REFRESH) {

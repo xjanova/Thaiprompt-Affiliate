@@ -23,12 +23,17 @@ class SourcingWorkerController extends Controller
 
     public function hello(Request $request): JsonResponse
     {
-        $data = $request->validate(['version' => 'nullable|string|max:30', 'browser' => 'nullable|string|max:300']);
+        $data = $request->validate(['version' => 'nullable|string|max:30', 'browser' => 'nullable|string|max:300', 'works' => 'nullable|boolean']);
         $worker = $this->worker($request);
         if (! $worker) {
             return $this->denied();
         }
-        $this->seen($request, $worker, $data['version'] ?? null);
+        if ($data['works'] ?? true) {
+            $this->seen($request, $worker, $data['version'] ?? null);
+        } else {
+            // ใช้เลือกสินค้าอย่างเดียว ไม่รับงาน: ต้องไม่นับว่าออนไลน์ และไม่แจ้งเตือนว่าเครื่องเงียบ
+            $worker->update(['version' => $data['version'] ?? $worker->version, 'last_seen_at' => null, 'alerted_at' => null]);
+        }
 
         return response()->json(['ok' => true, 'worker' => ['name' => $worker->name], 'config' => SourcingQueue::config()]);
     }

@@ -3,6 +3,7 @@
 namespace App\Services\Sourcing;
 
 use App\Jobs\StoreSourcedImagesJob;
+use App\Models\OrderItem;
 use App\Models\Product;
 use App\Models\ProductImage;
 use App\Models\Sourcing\SourcedProduct;
@@ -37,16 +38,10 @@ class SourcingPublisher
     public function publish(string $platform, array $item, array $meta): SourcedProduct
     {
         $s = SourcingSettings::all();
-        if ($word = SourcingSelector::blockedWord($item['name'], SourcingSettings::blockedWords($s['blocked_words']))) {
-            throw new SourcingException("ชื่อสินค้ามีคำต้องห้าม: {$word}");
-        }
-        if ($item['problem'] ?? null) {
-            throw new SourcingException($item['problem']);
+        if ($reason = $this->refusal($item)) {
+            throw new SourcingException($reason);
         }
         $cheapest = $this->cheapest($item['skus']);
-        if ($cheapest === null) {
-            throw new SourcingException('สินค้าหมดที่ต้นทาง');
-        }
         // แอดมินเลือกเองไม่ต้องผ่านช่วงราคา (หน้ารายการอาจบอกราคาหลังคูปอง จึงตรวจซ้ำด้วยราคาจริง)
         if ($meta['origin'] !== SourcingJob::ORIGIN_MANUAL && ($cheapest['price'] < $s['min_price'] || $cheapest['price'] > $s['max_price'])) {
             throw new SourcingException('ราคาจริงอยู่นอกช่วงที่ตั้งไว้');
@@ -57,12 +52,21 @@ class SourcingPublisher
         }
 
         return DB::transaction(function () use ($platform, $item, $meta, $categoryId) {
+            // แอดมินเคยลบออกจากร้านแล้วเลือกกลับมาใหม่: ลงเป็นสินค้าใหม่ ต้นทางย้ายมาผูกกับตัวใหม่
+            $removed = SourcedProduct::where('platform', $platform)->where('item_id', $item['item_id'])->whereDoesntHave('product')->first();
+            if ($removed && $this->hasOpenOrders($removed->product_id)) {
+                throw new SourcingException('สินค้านี้เคยลบออกจากร้านและยังมีออเดอร์ค้างอยู่ เลือกใหม่ได้เมื่อออเดอร์นั้นจบแล้ว');
+            }
+            $removed?->delete();
+            $sku = 'SRC-'.strtoupper($platform).'-'.$item['item_id'];
+            $used = Product::withTrashed()->where('sku', $sku)->exists();
+
             $image = $item['images'][0] ?? null;
             $product = Product::create([
                 'seller_id' => Product::getOfficialSellerId(),
                 'category_id' => $categoryId,
                 'name' => SourcingTitle::clean($item['name'], count($item['skus']) > 1),
-                'sku' => 'SRC-'.strtoupper($platform).'-'.$item['item_id'],
+                'sku' => $used ? $sku.'-'.now()->format('ymdHis') : $sku,
                 // ลูกค้าต้องรู้ก่อนซื้อว่าใครส่งของและใครได้ข้อมูลจัดส่ง
                 'short_description' => 'ส่งตรงจากร้านพันธมิตรถึงบ้าน เราส่งชื่อ ที่อยู่ และเบอร์โทรผู้รับให้ร้านพันธมิตรเพื่อจัดส่งเท่านั้น',
                 'description' => self::description($item['description'], $platform),
@@ -107,6 +111,32 @@ class SourcingPublisher
 
             return $source;
         });
+    }
+
+    /** ออเดอร์ที่ยังไม่จบหาต้นทางจากสินค้าตัวเดิม ย้ายต้นทางออกตอนนี้ = ออเดอร์นั้นไม่เข้าคิวสั่งซื้อ */
+    private function hasOpenOrders(int $productId): bool
+    {
+        $ids = Product::withTrashed()->where(fn ($q) => $q->whereKey($productId)->orWhere('parent_product_id', $productId))->pluck('id');
+
+        return OrderItem::whereIn('product_id', $ids)
+            ->whereHas('order', fn ($q) => $q->whereNotIn('status', ['cancelled', 'refunded', 'delivered', 'completed']))->exists();
+    }
+
+    /**
+     * เหตุผลที่ลงขายไม่ได้ · null = ลงได้
+     *
+     * @param  array<string, mixed>  $item
+     */
+    public function refusal(array $item): ?string
+    {
+        $word = SourcingSelector::blockedWord($item['name'], SourcingSettings::blockedWords());
+
+        return match (true) {
+            $word !== null => "ชื่อสินค้ามีคำต้องห้าม: {$word}",
+            ($item['problem'] ?? null) !== null => $item['problem'],
+            $this->cheapest($item['skus']) === null => 'สินค้าหมดที่ต้นทาง',
+            default => null,
+        };
     }
 
     /**
