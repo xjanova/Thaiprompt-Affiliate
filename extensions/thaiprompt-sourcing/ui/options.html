@@ -36,8 +36,24 @@
         </label>
         <label class="choice">
           <input type="radio" name="mode" value="work" aria-describedby="work-hint">
-          <span>เลือกสินค้าเอง และรับงานอัตโนมัติ<span class="hint" id="work-hint">ค้นหา ตรวจราคา และสั่งซื้อแทนคนด้วยบัญชี Lazada ในเครื่องนี้ เหมาะกับเครื่องที่เปิดทิ้งไว้</span></span>
+          <span>เลือกสินค้าเอง และรับงานอัตโนมัติ<span class="hint" id="work-hint">ค้นหา ตรวจราคา สั่งซื้อ และเช็กพัสดุแทนคนด้วยบัญชี Lazada ในเครื่องนี้ เหมาะกับเครื่องที่เปิดทิ้งไว้</span></span>
         </label>
+      </fieldset>
+      <fieldset id="payment" hidden>
+        <legend>จ่ายเงินที่ Lazada ด้วยอะไร</legend>
+        <label class="choice">
+          <input type="radio" name="payment" value="wallet" aria-describedby="wallet-hint">
+          <span>วอลเลต Lazada<span class="hint" id="wallet-hint">แนะนำ เติมเงินไว้ล่วงหน้า ระบบเช็กยอดคงเหลือก่อนสั่งทุกครั้ง</span></span>
+        </label>
+        <label class="choice">
+          <input type="radio" name="payment" value="card" aria-describedby="card-hint">
+          <span>บัตรเครดิตหรือเดบิตที่บันทึกไว้<span class="hint" id="card-hint">เพิ่มบัตรในบัญชี Lazada เองก่อนหนึ่งใบ ส่วนขยายไม่เห็นและไม่กรอกเลขบัตร ถ้าธนาคารขอรหัสยืนยันต้องมีคนกรอก</span></span>
+        </label>
+        <label class="choice">
+          <input type="radio" name="payment" value="truemoney" aria-describedby="truemoney-hint">
+          <span>ทรูมันนี่ที่ผูกไว้<span class="hint" id="truemoney-hint">ใช้บัญชีทรูมันนี่ที่ผูกกับ Lazada แล้ว ถ้าถูกขอรหัสต้องมีคนกรอก</span></span>
+        </label>
+        <p class="hint">ถ้า Lazada ไม่แสดงวิธีที่เลือกไว้ ระบบจะหยุดให้คนสั่งเอง ไม่เปลี่ยนไปใช้วิธีอื่น เพดานเงินและการอนุมัติตั้งที่หน้าจัดการในเว็บ</p>
       </fieldset>
       <div class="actions">
         <button type="submit" class="primary" id="save">บันทึก</button>

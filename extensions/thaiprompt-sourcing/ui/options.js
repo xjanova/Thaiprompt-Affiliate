@@ -1,5 +1,5 @@
 /**
- * หน้าตั้งค่า: ที่อยู่เว็บ โทเคน และเครื่องนี้รับงานอัตโนมัติไหม
+ * หน้าตั้งค่า: ที่อยู่เว็บ โทเคน เครื่องนี้รับงานอัตโนมัติไหม และจ่ายเงินที่ Lazada ด้วยอะไร
  * โทเคนที่บันทึกแล้วไม่ถูกอ่านกลับมาแสดง บอกเพียงว่ามีอยู่แล้ว
  */
 import { getSettings } from '../lib/store.js';
@@ -14,9 +14,23 @@ function showMessage(text, tone = '') {
 }
 
 const modeInput = (value) => document.querySelector(`input[name="mode"][value="${value}"]`);
+const paymentInput = (value) => document.querySelector(`input[name="payment"][value="${value}"]`);
+
+/** ค่าที่เลือกในฟอร์มตอนนี้ */
+const chosen = () => ({
+  enabled: modeInput('work').checked,
+  payment: document.querySelector('input[name="payment"]:checked')?.value,
+});
+
+/** เครื่องที่ไม่สั่งซื้อแทนคนไม่ต้องเลือกวิธีจ่าย */
+function showPayment() {
+  $('payment').hidden = !modeInput('work').checked;
+}
 
 function showSaved() {
   modeInput(saved.enabled ? 'work' : 'pick').checked = true;
+  paymentInput(saved.payment).checked = true;
+  showPayment();
   $('site').value = saved.siteUrl;
   $('token').value = '';
   $('token').placeholder = saved.hasToken ? '••••••••••••' : '';
@@ -37,7 +51,7 @@ async function save() {
   const siteUrl = normalizeSite($('site').value);
   const granted = await chrome.permissions.request({ origins: [originPattern(siteUrl)] });
   if (!granted) throw new Error('ยังไม่ได้บันทึก เพราะ Chrome ไม่ได้รับอนุญาตให้ติดต่อเว็บนี้');
-  await send('saveSettings', { siteUrl, token: $('token').value, enabled: modeInput('work').checked });
+  await send('saveSettings', { siteUrl, token: $('token').value, ...chosen() });
   saved = await getSettings();
   showSaved();
 }
@@ -58,6 +72,8 @@ async function run(progress, task) {
   }
 }
 
+document.querySelectorAll('input[name="mode"]').forEach((input) => input.addEventListener('change', showPayment));
+
 $('form').addEventListener('submit', (event) => {
   event.preventDefault();
   run('กำลังบันทึก', async () => {
@@ -69,7 +85,9 @@ $('form').addEventListener('submit', (event) => {
 $('test').addEventListener('click', () => {
   run('กำลังทดสอบ', async () => {
     // โทเคนส่งไปได้เฉพาะเว็บที่บันทึกแล้ว ถ้าฟอร์มมีการแก้จึงบันทึกก่อนทดสอบ
-    const changed = $('token').value !== '' || $('site').value.trim() !== saved.siteUrl || modeInput('work').checked !== saved.enabled;
+    const { enabled, payment } = chosen();
+    const changed = $('token').value !== '' || $('site').value.trim() !== saved.siteUrl
+      || enabled !== saved.enabled || payment !== saved.payment;
     if (changed) await save();
     const { workerName } = await send('testConnection');
     const name = workerName ? ` ในชื่อ “${workerName}”` : '';

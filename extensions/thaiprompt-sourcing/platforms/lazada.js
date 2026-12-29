@@ -4,7 +4,10 @@
  */
 import { JobError, pick, sleep } from '../lib/util.js';
 import { clearWorkerTab, openInWorkerTab, replaceWorkerTab } from '../lib/tab.js';
+import { removeAdded } from './lazada-address.js';
 import { createOrderJob } from './lazada-order.js';
+import { createTrackJob } from './lazada-track.js';
+import { createWalker } from './lazada-walker.js';
 
 const ORIGIN = 'https://www.lazada.co.th';
 const SEARCH_TIMEOUT_MS = 24_000;
@@ -365,15 +368,24 @@ async function product(payload, { timeoutMs }) {
   }
 }
 
+const walker = createWalker({ classifyUrl, isLazadaUrl });
+
 export const lazada = {
   id: 'lazada',
-  jobs: { search, product, order: createOrderJob({ classifyUrl, isLazadaUrl, checkProductUrl }) },
+  jobs: {
+    search,
+    product,
+    order: createOrderJob({ walker, isLazadaUrl, checkProductUrl }),
+    track: createTrackJob({ walker }),
+  },
+  tidy: () => removeAdded(walker),
   describe(type, payload) {
     if (type === 'search') {
       return `กำลังค้นหา “${payload?.keyword ?? ''}” หน้า ${payload?.page ?? 1} ใน Lazada`;
     }
     if (type === 'product') return `กำลังอ่านหน้าสินค้ารหัส ${payload?.item_id ?? '-'} ใน Lazada`;
     if (type === 'order') return payload?.place ? 'กำลังสั่งซื้อสินค้าใน Lazada' : 'กำลังเตรียมคำสั่งซื้อใน Lazada (ยังไม่จ่าย)';
+    if (type === 'track') return `กำลังเช็กพัสดุของคำสั่งซื้อ ${payload?.order_no ?? '-'} ใน Lazada`;
     return 'ได้รับงานชนิดที่ยังไม่รองรับ';
   },
   shrink(type, data, step) {

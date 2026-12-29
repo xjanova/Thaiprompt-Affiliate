@@ -63,6 +63,8 @@
                     <div class="flex-1 min-w-[160px]">
                         <strong>{{ $w->name }}</strong>
                         <div class="tr-hint">{{ $w->token_prefix }}… · {{ $w->last_seen_at ? 'ติดต่อล่าสุด '.$w->last_seen_at->diffForHumans() : ($w->picksOnly() ? 'ไม่รับงานอัตโนมัติ' : 'ยังไม่เคยเชื่อมต่อ') }}{{ $w->version ? ' · รุ่น '.$w->version : '' }}</div>
+                        @if($w->canBuy())<div class="tr-hint">จ่ายที่ Lazada ด้วย{{ \App\Services\Sourcing\SourcingBuyer::PAYMENTS[$w->paymentMethod()] }} เปลี่ยนได้ในหน้าตั้งค่าของส่วนขยาย</div>@endif
+                        @if($w->addresses_left > 0)<div class="tr-hint text-tr-danger">ที่อยู่ลูกค้าค้างในสมุดที่อยู่ Lazada {{ $w->addresses_left }} รายการ ระบบจะลองลบใหม่เอง</div>@endif
                     </div>
                     @if($w->captcha && $w->isOnline())
                         <x-royal.status tone="warning" icon="fa-user-shield" :label="$w->captcha_retry_at ? 'พัก จะลองใหม่เอง' : 'รอยืนยันตัวตน'" />

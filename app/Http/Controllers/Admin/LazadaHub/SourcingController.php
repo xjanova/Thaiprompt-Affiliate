@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin\LazadaHub;
 
 use App\Http\Controllers\Controller;
 use App\Models\ProductCategory;
+use App\Models\ShippingProvider;
 use App\Models\Sourcing\SourcedProduct;
 use App\Models\Sourcing\SourcingJob;
 use App\Models\Sourcing\SourcingKeyword;
@@ -14,6 +15,7 @@ use App\Services\Sourcing\SourcingPicker;
 use App\Services\Sourcing\SourcingPlanner;
 use App\Services\Sourcing\SourcingPricing;
 use App\Services\Sourcing\SourcingPurchases;
+use App\Services\Sourcing\SourcingTracking;
 use App\Support\SourcingSettings;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -209,7 +211,8 @@ class SourcingController extends Controller
             'buying' => SourcingSettings::all(),
             'spent' => SourcingBuyer::spentToday(),
             'proven' => SourcingBuyer::proven(),
-            'machine' => SourcingBuyer::machineReady(),
+            'machine' => SourcingBuyer::readyMachine(),
+            'carriers' => ShippingProvider::active()->ordered()->where('code', '!=', 'OTHER')->pluck('name'),
             'counts' => $counts,
             'purchases' => SourcingPurchase::with(['order.items', 'item'])
                 ->when($tab === 'todo', fn ($q) => $q->whereIn('status', [SourcingPurchase::WAITING, SourcingPurchase::ATTENTION]), fn ($q) => $q->where('status', $tab))
@@ -234,9 +237,9 @@ class SourcingController extends Controller
             ? 'หยุดแล้ว เครื่องจะไม่กดสั่งซื้ออีกจนกว่าจะเปิดใหม่' : 'บันทึกการสั่งซื้อโดยเครื่องแล้ว');
     }
 
-    public function updatePurchase(Request $request, SourcingPurchase $purchase, SourcingPurchases $purchases, SourcingBuyer $buyer): RedirectResponse
+    public function updatePurchase(Request $request, SourcingPurchase $purchase, SourcingPurchases $purchases, SourcingBuyer $buyer, SourcingTracking $tracking): RedirectResponse
     {
-        $action = $request->validate(['action' => ['required', Rule::in(['ordered', 'shipped', 'closed', 'recheck', 'approve', 'retry'])]])['action'];
+        $action = $request->validate(['action' => ['required', Rule::in(['ordered', 'shipped', 'closed', 'recheck', 'approve', 'retry', 'track'])]])['action'];
         $adminId = (int) $request->user()->id;
 
         if ($action === 'ordered') {
@@ -262,6 +265,13 @@ class SourcingController extends Controller
             $queued = $purchases->recheck($purchase);
 
             return back()->with($queued ? 'success' : 'error', $queued ? 'ส่งตรวจราคาแล้ว ปกติรู้ผลใน 1 นาที กรุณารีเฟรชหน้า' : 'สินค้านี้ไม่อยู่ในระบบแล้ว กรุณาเปิดดูที่ Lazada');
+        }
+        if ($action === 'track') {
+            $tracking->check($purchase);
+            $ready = SourcingBuyer::readyMachine() !== null;
+
+            return back()->with($ready ? 'success' : 'error', $ready ? 'ส่งเครื่องไปเช็กที่ Lazada แล้ว ปกติรู้ผลใน 1 นาที กรุณารีเฟรชหน้า'
+                : 'รับคำสั่งแล้ว แต่ยังไม่มีเครื่องพร้อมเช็ก จะเช็กให้เมื่อเครื่อง Chrome ออนไลน์และใช้ส่วนขยายรุ่น '.SourcingBuyer::MIN_VERSION.' ขึ้นไป');
         }
         if ($action === 'closed') {
             $purchases->close($purchase, $adminId);

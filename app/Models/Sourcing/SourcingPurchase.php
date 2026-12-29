@@ -36,6 +36,7 @@ class SourcingPurchase extends Model
         'expected_cost', 'current_cost', 'actual_cost', 'status', 'external_order_no', 'tracking_number', 'carrier', 'note',
         'handled_by', 'cost_checked_at', 'ordered_at', 'shipped_at',
         'prepared_at', 'prepared_total', 'wallet_balance', 'approved_by', 'approved_at', 'placing_at', 'buy_tries', 'buy_note',
+        'payment_method', 'tracking_status', 'tracking_note', 'tracking_checked_at', 'parcel_delivered_at',
     ];
 
     protected $casts = [
@@ -52,6 +53,8 @@ class SourcingPurchase extends Model
         'prepared_at' => 'datetime',
         'approved_at' => 'datetime',
         'placing_at' => 'datetime',
+        'tracking_checked_at' => 'datetime',
+        'parcel_delivered_at' => 'datetime',
     ];
 
     /** รายการที่ยังไม่ได้สั่งที่ต้นทาง (เครื่องกดสั่งไปแล้วแต่ยังไม่รู้ผล = ไม่นับ กันสั่งซ้ำ) */
@@ -106,6 +109,13 @@ class SourcingPurchase extends Model
             'province' => $get('province'),
             'postal_code' => $get('postal_code'),
         ];
+    }
+
+    /** สั่งแล้วและรู้เลขคำสั่งซื้อที่ใช้เปิดดูที่ Lazada ได้ */
+    public function canTrack(): bool
+    {
+        return $this->platform === 'lazada' && in_array($this->status, [self::ORDERED, self::SHIPPED], true)
+            && preg_match('/^\d{8,25}$/', (string) $this->external_order_no) === 1;
     }
 
     /** ลูกค้าจ่ายแล้วและยังไม่ยกเลิก */

@@ -23,12 +23,13 @@ class SourcingWorkerController extends Controller
 
     public function hello(Request $request): JsonResponse
     {
-        $data = $request->validate(['version' => 'nullable|string|max:30', 'browser' => 'nullable|string|max:300', 'works' => 'nullable|boolean']);
+        $data = $request->validate(['version' => 'nullable|string|max:30', 'browser' => 'nullable|string|max:300', 'works' => 'nullable|boolean', 'payment' => 'nullable|string|max:20']);
         $worker = $this->worker($request);
         if (! $worker) {
             return $this->denied();
         }
         if ($data['works'] ?? true) {
+            $worker->payment = $data['payment'] ?? $worker->payment;
             $this->seen($request, $worker, $data['version'] ?? null);
         } else {
             // ใช้เลือกสินค้าอย่างเดียว ไม่รับงาน: ต้องไม่นับว่าออนไลน์ และไม่แจ้งเตือนว่าเครื่องเงียบ
@@ -49,6 +50,8 @@ class SourcingWorkerController extends Controller
             'state.captcha_trial' => 'nullable|boolean',
             'state.captcha_tries' => 'nullable|integer|min:0|max:100',
             'state.captcha_retry_in' => 'nullable|integer|min:0|max:172800',
+            'state.payment' => 'nullable|string|max:20',
+            'state.addresses' => 'nullable|integer|min:0|max:255',
         ]);
         $worker = $this->worker($request);
         if (! $worker) {
@@ -58,6 +61,7 @@ class SourcingWorkerController extends Controller
         $state = $data['state'] ?? [];
         $captcha = (bool) ($state['captcha'] ?? false);
         $this->queue->markCaptcha($worker, $captcha, $state['captcha_url'] ?? null, $state['captcha_tries'] ?? null, $state['captcha_retry_in'] ?? null);
+        $worker->fill(['payment' => $state['payment'] ?? $worker->payment, 'addresses_left' => $state['addresses'] ?? 0]);
         $this->seen($request, $worker, $data['version'] ?? null);
 
         $job = null;
@@ -105,7 +109,7 @@ class SourcingWorkerController extends Controller
         $data = $request->validate([
             'lease' => 'required|string|max:60',
             'total' => 'required|numeric|min:0|max:10000000',
-            'balance' => 'required|numeric|min:0|max:100000000',
+            'balance' => 'nullable|numeric|min:0|max:100000000',
             'payment' => 'required|string|max:30',
             'quantity' => 'required|integer|min:1|max:100000',
         ]);
@@ -114,7 +118,8 @@ class SourcingWorkerController extends Controller
             return $this->denied();
         }
         $reason = $buyer->allow($worker, $id, $data['lease'], [
-            'total' => (float) $data['total'], 'balance' => (float) $data['balance'], 'payment' => $data['payment'], 'quantity' => (int) $data['quantity'],
+            'total' => (float) $data['total'], 'balance' => isset($data['balance']) ? (float) $data['balance'] : null,
+            'payment' => $data['payment'], 'quantity' => (int) $data['quantity'],
         ]);
 
         return response()->json(['go' => $reason === null, 'reason' => $reason]);

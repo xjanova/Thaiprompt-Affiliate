@@ -2,10 +2,11 @@
  * ที่เก็บข้อมูลของส่วนขยาย
  *
  * chrome.storage.local
- *   settings  {siteUrl, enabled, hasToken}  หน้า popup อ่านได้ ไม่มีโทเคนอยู่ในนี้
+ *   settings  {siteUrl, enabled, payment, hasToken}  หน้า popup อ่านได้ ไม่มีโทเคนอยู่ในนี้
  *   token     ข้อความโทเคน แยกไว้ต่างหาก อ่านเฉพาะตอนเรียกเซิร์ฟเวอร์
  *   state     สถานะการทำงาน (ดู EMPTY_STATE)
  *   pickerUi  {small} ย่อแผงบนหน้า Lazada ไว้หรือไม่
+ *   addedAddresses  ที่อยู่ลูกค้าที่เพิ่มไว้ใน Lazada และรอลบ มีแค่รหัสกับค่าแฮช
  * chrome.storage.session (หายเมื่อปิดเบราว์เซอร์)
  *   currentJob    งานที่กำลังทำ
  *   workerTabId   แท็บทำงานของส่วนขยาย
@@ -13,6 +14,7 @@
  *
  * การเขียนทั้งหมดทำใน service worker ที่เดียว และเข้าคิวกันเพื่อไม่ให้เขียนทับกัน
  */
+import { DEFAULT_PAYMENT } from '../platforms/lazada-payment.js';
 import { DEFAULT_SITE, cleanConfig, dayKey } from './util.js';
 
 const EMPTY_STATE = {
@@ -33,7 +35,7 @@ const EMPTY_STATE = {
 export async function getSettings() {
   const { settings } = await chrome.storage.local.get('settings');
   // ติดตั้งใหม่ = เลือกสินค้าอย่างเดียว ต้องเลือกเองว่าให้เครื่องนี้รับงานและสั่งซื้อแทนคน
-  return { siteUrl: DEFAULT_SITE, enabled: false, hasToken: false, ...settings };
+  return { siteUrl: DEFAULT_SITE, enabled: false, payment: DEFAULT_PAYMENT, hasToken: false, ...settings };
 }
 
 export async function getToken() {
@@ -113,4 +115,14 @@ export async function getPickerUi() {
 
 export function savePickerUi(pickerUi) {
   return enqueue(() => chrome.storage.local.set({ pickerUi }));
+}
+
+export async function getAddedAddresses() {
+  const { addedAddresses } = await chrome.storage.local.get('addedAddresses');
+  return Array.isArray(addedAddresses) ? addedAddresses : [];
+}
+
+/** @param {(list:Array<object>)=>Array<object>} change */
+export function saveAddedAddresses(change) {
+  return enqueue(async () => chrome.storage.local.set({ addedAddresses: change(await getAddedAddresses()) }));
 }

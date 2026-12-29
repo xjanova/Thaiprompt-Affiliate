@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\Order;
 use App\Models\OrderTrackingHistory;
 use App\Models\ShippingProvider;
+use App\Support\Carriers;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
@@ -44,7 +45,7 @@ class TrackingService
         'thaipost' => [
             'name' => 'ไปรษณีย์ไทย',
             'name_en' => 'Thailand Post',
-            'tracking_url' => 'https://track.thailandpost.co.th/?trackNumber={tracking_number}',
+            'tracking_url' => Carriers::URLS['thaipost'],
             'api_url' => 'https://track.thailandpost.co.th/post/api/v1/track',
             'logo' => '/images/carriers/thaipost.png',
             'hotline' => '1545',
@@ -53,16 +54,16 @@ class TrackingService
         'kerry' => [
             'name' => 'Kerry Express',
             'name_en' => 'Kerry Express',
-            'tracking_url' => 'https://th.kerryexpress.com/th/track/?track={tracking_number}',
+            'tracking_url' => Carriers::URLS['kerry'],
             'api_url' => 'https://th.kerryexpress.com/api/shipment/tracking',
             'logo' => '/images/carriers/kerry.png',
             'hotline' => '1217',
-            'website' => 'https://th.kerryexpress.com',
+            'website' => 'https://th.kex-express.com',
         ],
         'flash' => [
             'name' => 'Flash Express',
             'name_en' => 'Flash Express',
-            'tracking_url' => 'https://www.flashexpress.co.th/tracking/?se={tracking_number}',
+            'tracking_url' => Carriers::URLS['flash'],
             'api_url' => 'https://flashexpress.com/fle/tracking/all',
             'logo' => '/images/carriers/flash.png',
             'hotline' => '1247',
@@ -71,7 +72,7 @@ class TrackingService
         'jt' => [
             'name' => 'J&T Express',
             'name_en' => 'J&T Express',
-            'tracking_url' => 'https://www.jtexpress.co.th/service/track?bills={tracking_number}',
+            'tracking_url' => Carriers::URLS['jt'],
             'api_url' => 'https://www.jtexpress.co.th/api/tracker/track',
             'logo' => '/images/carriers/jt.png',
             'hotline' => '021-017-017',
@@ -80,7 +81,7 @@ class TrackingService
         'ninja' => [
             'name' => 'Ninja Van',
             'name_en' => 'Ninja Van',
-            'tracking_url' => 'https://www.ninjavan.co/th-th/tracking?id={tracking_number}',
+            'tracking_url' => Carriers::URLS['ninja'],
             'api_url' => 'https://api.ninjavan.co/th/v2/tracking',
             'logo' => '/images/carriers/ninja.png',
             'hotline' => '02-092-9000',
@@ -89,7 +90,7 @@ class TrackingService
         'scg' => [
             'name' => 'SCG Express',
             'name_en' => 'SCG Express',
-            'tracking_url' => 'https://www.scgexpress.co.th/tracking/?refNo={tracking_number}',
+            'tracking_url' => Carriers::URLS['scg'],
             'api_url' => 'https://www.scgexpress.co.th/api/tracking',
             'logo' => '/images/carriers/scg.png',
             'hotline' => '02-271-0999',
@@ -98,7 +99,7 @@ class TrackingService
         'best' => [
             'name' => 'Best Express',
             'name_en' => 'Best Express',
-            'tracking_url' => 'https://www.best-inc.co.th/track?bills={tracking_number}',
+            'tracking_url' => Carriers::URLS['best'],
             'api_url' => 'https://www.best-inc.co.th/api/tracking',
             'logo' => '/images/carriers/best.png',
             'hotline' => '02-106-8900',
@@ -107,7 +108,7 @@ class TrackingService
         'dhl' => [
             'name' => 'DHL Express',
             'name_en' => 'DHL Express',
-            'tracking_url' => 'https://www.dhl.com/th-th/home/tracking.html?tracking-id={tracking_number}',
+            'tracking_url' => Carriers::URLS['dhl'],
             'api_url' => 'https://api-eu.dhl.com/track/shipments',
             'logo' => '/images/carriers/dhl.png',
             'hotline' => '02-345-5000',
@@ -327,7 +328,7 @@ class TrackingService
                 currentStatus: 'in_transit',
                 currentStatusLabel: 'อยู่ระหว่างขนส่ง',
                 timeline: [],
-                trackingUrl: str_replace('{tracking_number}', $trackingNumber, self::SUPPORTED_CARRIERS['thaipost']['tracking_url']),
+                trackingUrl: Carriers::link('thaipost', $trackingNumber),
             );
         } catch (\Exception $e) {
             Log::warning('TrackingService: ThaiPost API error', ['error' => $e->getMessage()]);
@@ -852,34 +853,7 @@ class TrackingService
      */
     protected function normalizeProviderCode(string $code): string
     {
-        $code = strtolower(trim($code));
-
-        // Mapping aliases
-        $aliases = [
-            'thailand_post' => 'thaipost',
-            'thai_post' => 'thaipost',
-            'thailandpost' => 'thaipost',
-            'ไปรษณีย์ไทย' => 'thaipost',
-            'kerry_express' => 'kerry',
-            'kerryexpress' => 'kerry',
-            'flash_express' => 'flash',
-            'flashexpress' => 'flash',
-            'j&t' => 'jt',
-            'j_t' => 'jt',
-            'jt_express' => 'jt',
-            'jtexpress' => 'jt',
-            'j&t express' => 'jt',
-            'ninja_van' => 'ninja',
-            'ninjavan' => 'ninja',
-            'scg_express' => 'scg',
-            'scgexpress' => 'scg',
-            'best_express' => 'best',
-            'bestexpress' => 'best',
-            'dhl_express' => 'dhl',
-            'dhlexpress' => 'dhl',
-        ];
-
-        return $aliases[$code] ?? $code;
+        return Carriers::code($code) ?? strtolower(trim($code));
     }
 
     /**
@@ -951,14 +925,7 @@ class TrackingService
      */
     public function getTrackingUrl(string $trackingNumber, string $providerCode): ?string
     {
-        $providerCode = $this->normalizeProviderCode($providerCode);
-        $carrier = self::SUPPORTED_CARRIERS[$providerCode] ?? null;
-
-        if (! $carrier || ! isset($carrier['tracking_url'])) {
-            return null;
-        }
-
-        return str_replace('{tracking_number}', $trackingNumber, $carrier['tracking_url']);
+        return Carriers::link($providerCode, $trackingNumber);
     }
 
     /**

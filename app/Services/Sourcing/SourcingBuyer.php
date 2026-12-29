@@ -27,8 +27,17 @@ class SourcingBuyer
 
     public const AUTO = 'auto';
 
-    /** รุ่นส่วนขยายแรกที่สั่งซื้อเป็น */
-    public const MIN_VERSION = '1.2.0';
+    /** รุ่นส่วนขยายแรกที่ลบที่อยู่ลูกค้าหลังสั่งซื้อและเช็กพัสดุเป็น */
+    public const MIN_VERSION = '1.4.0';
+
+    public const WALLET = 'wallet';
+
+    /** วิธีจ่ายที่เลือกได้ในส่วนขยาย · ไม่มีเก็บเงินปลายทาง เพราะลูกค้าจ่ายให้เราแล้ว */
+    public const PAYMENTS = [
+        self::WALLET => 'วอลเลต Lazada',
+        'card' => 'บัตรที่บันทึกไว้ใน Lazada',
+        'truemoney' => 'ทรูมันนี่ที่ผูกไว้กับ Lazada',
+    ];
 
     private const MAX_TRIES = 3;
 
@@ -95,7 +104,7 @@ class SourcingBuyer
     /**
      * ด่านสุดท้ายก่อนกดสั่ง · ผ่าน = เงินกำลังจะออก รายการถูกล็อกไม่ให้สั่งซ้ำ
      *
-     * @param  array{total: float, balance: float, payment: string, quantity: int}  $seen  สิ่งที่เครื่องอ่านได้จากหน้าสั่งซื้อ
+     * @param  array{total: float, balance: float|null, payment: string, quantity: int}  $seen  สิ่งที่เครื่องอ่านได้จากหน้าสั่งซื้อ
      * @return string|null null = อนุญาต · ข้อความ = เหตุผลที่ห้าม
      */
     public function allow(SourcingWorker $worker, string $publicId, string $lease, array $seen): ?string
@@ -116,11 +125,15 @@ class SourcingBuyer
                 $purchase->status !== SourcingPurchase::WAITING || $purchase->placing_at !== null || $purchase->external_order_no !== null => 'รายการนี้สั่งไปแล้วหรือเปลี่ยนสถานะ',
                 ! $purchase->isPayable() => 'ออเดอร์ของลูกค้าถูกยกเลิกหรือยังไม่จ่าย',
                 $mode !== self::AUTO && $purchase->approved_at === null => 'ยังไม่ได้อนุมัติให้จ่าย',
-                $seen['payment'] !== 'wallet' => 'วิธีจ่ายไม่ใช่วอลเลต Lazada',
+                $seen['payment'] !== $worker->paymentMethod() => 'วิธีจ่ายไม่ใช่'.self::PAYMENTS[$worker->paymentMethod()].'ที่ตั้งไว้ในส่วนขยาย',
+                $purchase->approved_at !== null && $seen['payment'] !== ($purchase->payment_method ?? self::WALLET) => 'วิธีจ่ายเปลี่ยนไปจากที่อนุมัติไว้ กรุณาเตรียมและอนุมัติใหม่',
                 $seen['quantity'] !== $purchase->quantity => 'จำนวนไม่ตรงกับที่ลูกค้าซื้อ',
                 $total <= 0 => 'อ่านยอดเงินไม่ได้',
                 $total > $this->limitFor($purchase) => 'ยอด '.number_format($total, 2).' บาท เกินเพดาน '.number_format($this->limitFor($purchase), 2).' บาทของรายการนี้',
-                $seen['balance'] < $total => 'เงินในวอลเลต Lazada ไม่พอ มี '.number_format($seen['balance'], 2).' บาท ต้องใช้ '.number_format($total, 2).' บาท',
+                $seen['payment'] === self::WALLET && $seen['balance'] === null => 'อ่านยอดเงินในวอลเลต Lazada ไม่ได้',
+                default => self::shortOf($seen['payment'], $seen['balance'], $total),
+            };
+            $no ??= match (true) {
                 self::spentToday() + $total > SourcingSettings::get('buy_max_day') => 'เกินเพดานต่อวัน วันนี้ใช้ไปแล้ว '.number_format(self::spentToday(), 2).' บาท',
                 default => null,
             };
@@ -129,7 +142,8 @@ class SourcingBuyer
             }
 
             $purchase->update([
-                'status' => SourcingPurchase::ATTENTION, 'placing_at' => now(), 'prepared_total' => $total, 'wallet_balance' => $seen['balance'],
+                'status' => SourcingPurchase::ATTENTION, 'placing_at' => now(), 'prepared_total' => $total,
+                'payment_method' => $seen['payment'], 'wallet_balance' => $seen['balance'],
                 'note' => 'เครื่องกดสั่งซื้อไปแล้ว แต่ยังไม่ได้รับผล กรุณาดูรายการสั่งซื้อที่ Lazada ก่อน ห้ามสั่งซ้ำ',
             ]);
 
@@ -156,7 +170,8 @@ class SourcingBuyer
             if ($total === null || $total <= 0) {
                 throw new SourcingException('เครื่องอ่านยอดสั่งซื้อไม่ได้');
             }
-            $purchase->update(['prepared_at' => now(), 'prepared_total' => $total, 'wallet_balance' => $balance, 'buy_tries' => 0]);
+            $payment = array_key_exists((string) ($data['payment'] ?? ''), self::PAYMENTS) ? $data['payment'] : self::WALLET;
+            $purchase->update(['prepared_at' => now(), 'prepared_total' => $total, 'payment_method' => $payment, 'wallet_balance' => $balance, 'buy_tries' => 0]);
             $problem = $this->blocker($purchase);
             $this->tell($purchase, $problem ? 'เตรียมสั่งซื้อแล้วแต่ยังจ่ายไม่ได้' : 'รออนุมัติจ่ายที่ Lazada',
                 $problem ?? 'ยอด '.number_format($total, 2).' บาท ตรวจของ จำนวน และที่อยู่แล้ว กดอนุมัติให้เครื่องจ่ายได้เลย');
@@ -166,9 +181,11 @@ class SourcingBuyer
 
         $orderNo = trim((string) ($data['order_no'] ?? ''));
         if (! ($data['paid'] ?? false) || ! preg_match('/^\d{8,25}$/', $orderNo)) {
-            $this->unsure($purchase, ($data['paid'] ?? false)
-                ? 'จ่ายเงินแล้วแต่อ่านเลขคำสั่งซื้อไม่ได้ กรุณาเปิดรายการสั่งซื้อที่ Lazada แล้วใส่เลขที่นี่'
-                : 'กดสั่งแล้วแต่ยังไม่เห็นว่าจ่ายสำเร็จ อาจต้องยืนยันรหัสวอลเลตเอง กรุณาดูที่ Lazada ก่อน ห้ามสั่งซ้ำ');
+            $this->unsure($purchase, match (true) {
+                (bool) ($data['paid'] ?? false) => 'จ่ายเงินแล้วแต่อ่านเลขคำสั่งซื้อไม่ได้ กรุณาเปิดรายการสั่งซื้อที่ Lazada แล้วใส่เลขที่นี่',
+                (bool) ($data['needs_person'] ?? false) => 'กดสั่งแล้ว รอคนยืนยันรหัสจ่ายเงิน หน้านั้นเปิดค้างไว้ที่เครื่อง Chrome กรุณายืนยันแล้วใส่เลขคำสั่งซื้อที่นี่ ห้ามสั่งซ้ำ',
+                default => 'กดสั่งแล้วแต่ยังไม่เห็นว่าจ่ายสำเร็จ กรุณาดูที่ Lazada ก่อน ห้ามสั่งซ้ำ',
+            });
 
             return ['placed' => true, 'paid' => (bool) ($data['paid'] ?? false)];
         }
@@ -243,10 +260,18 @@ class SourcingBuyer
             SourcingSettings::get('buy_mode') === self::OFF => 'ปิดการสั่งซื้ออัตโนมัติไว้',
             $purchase->prepared_at === null => 'เครื่องยังเตรียมคำสั่งซื้อไม่เสร็จ',
             $total > $limit => 'ยอด '.number_format($total, 2).' บาท เกินเพดาน '.number_format($limit, 2).' บาทของรายการนี้',
-            (float) $purchase->wallet_balance < $total => 'เงินในวอลเลต Lazada ไม่พอ มี '.number_format((float) $purchase->wallet_balance, 2).' บาท ต้องใช้ '.number_format($total, 2).' บาท',
+            default => self::shortOf($purchase->payment_method, (float) $purchase->wallet_balance, $total),
+        } ?? match (true) {
             self::spentToday() + $total > SourcingSettings::get('buy_max_day') => 'เกินเพดานต่อวัน วันนี้ใช้ไปแล้ว '.number_format(self::spentToday(), 2).' บาท',
             default => null,
         };
+    }
+
+    /** เงินในวอลเลตไม่พอ (null = พอ หรือวิธีจ่ายนี้ Lazada ไม่บอกยอดคงเหลือ) */
+    private static function shortOf(?string $payment, ?float $balance, float $total): ?string
+    {
+        return ($payment ?? self::WALLET) === self::WALLET && (float) $balance < $total
+            ? 'เงินในวอลเลต Lazada ไม่พอ มี '.number_format((float) $balance, 2).' บาท ต้องใช้ '.number_format($total, 2).' บาท' : null;
     }
 
     /** เงินที่เครื่องกดจ่ายวันนี้ (นับรายการที่ยังไม่รู้ผลด้วย) */
@@ -264,9 +289,14 @@ class SourcingBuyer
 
     public static function machineReady(): bool
     {
+        return self::readyMachine() !== null;
+    }
+
+    public static function readyMachine(): ?SourcingWorker
+    {
         return SourcingWorker::where('is_active', true)->where('captcha', false)
             ->where('last_seen_at', '>', now()->subSeconds(SourcingWorker::ONLINE_SECONDS))->get()
-            ->contains(fn (SourcingWorker $w) => $w->canBuy());
+            ->first(fn (SourcingWorker $w) => $w->canBuy());
     }
 
     /** ยอดสูงสุดของรายการนี้: เพดานต่อออเดอร์ และทุนตอนขายบวกส่วนที่ยอมรับ */
