@@ -7,6 +7,7 @@ use App\Models\Sourcing\SourcingPurchase;
 use App\Models\Sourcing\SourcingWorker;
 use App\Services\RiderNotificationService;
 use App\Support\SourcingSettings;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -18,6 +19,8 @@ use Illuminate\Validation\ValidationException;
  *
  * กฎกันเงินหาย: ก่อนกดสั่ง ส่วนขยายต้องขออนุญาตที่ allow() ทุกครั้ง พออนุญาตแล้วรายการจะเป็น "ต้องตรวจสอบ" ทันที
  * ไม่ว่าเครื่องดับหรือเน็ตหลุดหลังจากนั้น ระบบจะไม่สั่งซ้ำเอง ต้องให้คนดูที่ต้นทางก่อน
+ *
+ * แต่ละเครื่องใช้บัญชีและวิธีจ่ายคนละชุดได้: อนุมัติแล้วต้องจ่ายที่เครื่องที่เตรียมไว้เท่านั้น เครื่องนั้นไม่พร้อม = รอ ไม่ให้เครื่องอื่นจ่ายแทน
  */
 class SourcingBuyer
 {
@@ -47,13 +50,21 @@ class SourcingBuyer
     /** สาเหตุที่ลองใหม่เองได้ นอกนั้นต้องให้คนแก้ก่อน */
     private const TEMPORARY = ['timeout', 'network', 'captcha', 'server', 'unsupported'];
 
+    /** กลับไปเริ่มที่การเตรียมใหม่ เครื่องไหนเตรียมก็ได้ */
+    private const UNPREPARED = ['prepared_at' => null, 'approved_at' => null, 'approved_by' => null, 'worker_id' => null];
+
     public function __construct(private readonly SourcingQueue $queue) {}
 
     /** ส่งรายการถัดไปให้เครื่องทำ ทีละรายการเท่านั้น */
     public function plan(): ?SourcingJob
     {
         $mode = SourcingSettings::get('buy_mode');
-        if ($mode === self::OFF || ! self::machineReady() || Cache::has('sourcing:checkout')
+        if ($mode === self::OFF) {
+            return null;
+        }
+        $ready = self::readyMachines()->modelKeys();
+        $this->letGo($ready);
+        if ($ready === [] || Cache::has('sourcing:checkout')
             || SourcingJob::where('type', SourcingJob::ORDER)->whereIn('status', SourcingJob::OPEN)->exists()) {
             return null;
         }
@@ -63,6 +74,8 @@ class SourcingBuyer
             ->where('cost_checked_at', '>', now()->subHours(3))
             // เตรียมแล้วรออนุมัติ = ไม่เปิดหน้าสั่งซื้อซ้ำ
             ->when($mode === self::CONFIRM, fn ($q) => $q->where(fn ($w) => $w->whereNull('prepared_at')->orWhereNotNull('approved_at')))
+            // เครื่องที่ต้องจ่ายยังไม่พร้อม = ข้ามไปก่อน ไม่ให้ขวางรายการอื่น
+            ->where(fn ($q) => $q->whereNull('approved_at')->orWhereNull('worker_id')->orWhereIn('worker_id', $ready))
             ->orderByRaw('approved_at IS NULL')->orderBy('id')->limit(50)->get()
             ->first(fn (SourcingPurchase $p) => $p->isPayable());
         if (! $purchase) {
@@ -71,7 +84,24 @@ class SourcingBuyer
 
         return $this->queue->push($purchase->platform, SourcingJob::ORDER, SourcingJob::ORIGIN_BUY,
             ['purchase_id' => $purchase->id, 'place' => $mode === self::AUTO || $purchase->approved_at !== null],
-            SourcingJob::PRIORITY_PURCHASE, ['query_key' => 'buy:'.$purchase->id]);
+            SourcingJob::PRIORITY_PURCHASE, ['query_key' => 'buy:'.$purchase->id, 'for_worker_id' => $purchase->approved_at ? $purchase->worker_id : null]);
+    }
+
+    /**
+     * ปล่อยรายการที่เครื่องของมันรับไม่ได้แล้ว
+     *
+     * @param  array<int, int>  $ready  เครื่องที่พร้อมตอนนี้
+     */
+    private function letGo(array $ready): void
+    {
+        // ยังไม่มีใครรับงานนี้ไป ถอนออกก่อน คิวจะได้ไม่ติด เครื่องกลับมาเมื่อไรค่อยส่งใหม่
+        SourcingJob::where('type', SourcingJob::ORDER)->where('status', 'queued')
+            ->whereNotNull('for_worker_id')->whereNotIn('for_worker_id', $ready)->delete();
+
+        // เครื่องถูกยกเลิกหรือเลิกรับงานแล้ว: การอนุมัติเดิมใช้กับเครื่องอื่นไม่ได้ ให้เครื่องที่เหลือเตรียมใหม่
+        SourcingPurchase::where('status', SourcingPurchase::WAITING)->whereNull('placing_at')->whereNull('external_order_no')
+            ->whereNotNull('worker_id')->whereNotIn('worker_id', SourcingWorker::serving()->select('id'))
+            ->update(self::UNPREPARED);
     }
 
     /**
@@ -125,6 +155,7 @@ class SourcingBuyer
                 $purchase->status !== SourcingPurchase::WAITING || $purchase->placing_at !== null || $purchase->external_order_no !== null => 'รายการนี้สั่งไปแล้วหรือเปลี่ยนสถานะ',
                 ! $purchase->isPayable() => 'ออเดอร์ของลูกค้าถูกยกเลิกหรือยังไม่จ่าย',
                 $mode !== self::AUTO && $purchase->approved_at === null => 'ยังไม่ได้อนุมัติให้จ่าย',
+                $purchase->approved_at !== null && ! in_array($purchase->worker_id, [null, $worker->id], true) => 'อนุมัติไว้ให้เครื่องอื่นจ่าย',
                 $seen['payment'] !== $worker->paymentMethod() => 'วิธีจ่ายไม่ใช่'.self::PAYMENTS[$worker->paymentMethod()].'ที่ตั้งไว้ในส่วนขยาย',
                 $purchase->approved_at !== null && $seen['payment'] !== ($purchase->payment_method ?? self::WALLET) => 'วิธีจ่ายเปลี่ยนไปจากที่อนุมัติไว้ กรุณาเตรียมและอนุมัติใหม่',
                 $seen['quantity'] !== $purchase->quantity => 'จำนวนไม่ตรงกับที่ลูกค้าซื้อ',
@@ -143,7 +174,7 @@ class SourcingBuyer
 
             $purchase->update([
                 'status' => SourcingPurchase::ATTENTION, 'placing_at' => now(), 'prepared_total' => $total,
-                'payment_method' => $seen['payment'], 'wallet_balance' => $seen['balance'],
+                'payment_method' => $seen['payment'], 'wallet_balance' => $seen['balance'], 'worker_id' => $worker->id,
                 'note' => 'เครื่องกดสั่งซื้อไปแล้ว แต่ยังไม่ได้รับผล กรุณาดูรายการสั่งซื้อที่ Lazada ก่อน ห้ามสั่งซ้ำ',
             ]);
 
@@ -171,7 +202,8 @@ class SourcingBuyer
                 throw new SourcingException('เครื่องอ่านยอดสั่งซื้อไม่ได้');
             }
             $payment = array_key_exists((string) ($data['payment'] ?? ''), self::PAYMENTS) ? $data['payment'] : self::WALLET;
-            $purchase->update(['prepared_at' => now(), 'prepared_total' => $total, 'payment_method' => $payment, 'wallet_balance' => $balance, 'buy_tries' => 0]);
+            $purchase->update(['prepared_at' => now(), 'prepared_total' => $total, 'payment_method' => $payment, 'wallet_balance' => $balance,
+                'worker_id' => $job->worker_id, 'buy_tries' => 0]);
             $problem = $this->blocker($purchase);
             $this->tell($purchase, $problem ? 'เตรียมสั่งซื้อแล้วแต่ยังจ่ายไม่ได้' : 'รออนุมัติจ่ายที่ Lazada',
                 $problem ?? 'ยอด '.number_format($total, 2).' บาท ตรวจของ จำนวน และที่อยู่แล้ว กดอนุมัติให้เครื่องจ่ายได้เลย');
@@ -215,8 +247,8 @@ class SourcingBuyer
         // อนุมัติไว้กับยอดเดิม ถ้าไม่ผ่านต้องเตรียมและอนุมัติใหม่ · หลุดชั่วคราวยังใช้การอนุมัติเดิมได้
         $stop = ! in_array($code, self::TEMPORARY, true) || $tries >= self::MAX_TRIES;
         $purchase->update(['buy_tries' => $tries] + ($stop ? [
-            'buy_note' => mb_substr($message ?: 'เครื่องสั่งซื้อไม่สำเร็จ', 0, 300), 'approved_at' => null, 'approved_by' => null, 'prepared_at' => null,
-        ] : []));
+            'buy_note' => mb_substr($message ?: 'เครื่องสั่งซื้อไม่สำเร็จ', 0, 300),
+        ] + self::UNPREPARED : []));
         if ($stop) {
             $this->tell($purchase, 'เครื่องสั่งซื้อที่ Lazada ไม่สำเร็จ', (string) $purchase->buy_note);
         }
@@ -241,11 +273,12 @@ class SourcingBuyer
         $this->plan();
     }
 
-    /** ให้เครื่องเตรียมใหม่ (แก้ปัญหาแล้ว เช่น เติมวอลเลต) */
+    /** ให้เครื่องเตรียมใหม่ (แก้ปัญหาแล้ว เช่น เติมวอลเลต หรือเครื่องที่เตรียมไว้ออฟไลน์นาน) */
     public function retry(SourcingPurchase $purchase): void
     {
+        SourcingJob::where('type', SourcingJob::ORDER)->where('status', 'queued')->where('query_key', 'buy:'.$purchase->id)->delete();
         SourcingPurchase::whereKey($purchase->id)->whereNull('placing_at')->whereNull('external_order_no')
-            ->update(['buy_note' => null, 'buy_tries' => 0, 'prepared_at' => null, 'approved_at' => null, 'approved_by' => null]);
+            ->update(['buy_note' => null, 'buy_tries' => 0] + self::UNPREPARED);
         $this->plan();
     }
 
@@ -259,6 +292,7 @@ class SourcingBuyer
         return match (true) {
             SourcingSettings::get('buy_mode') === self::OFF => 'ปิดการสั่งซื้ออัตโนมัติไว้',
             $purchase->prepared_at === null => 'เครื่องยังเตรียมคำสั่งซื้อไม่เสร็จ',
+            $purchase->worker_id && ! SourcingWorker::serving()->whereKey($purchase->worker_id)->exists() => 'เครื่องที่เตรียมไว้ไม่รับงานแล้ว กรุณากดให้เครื่องเตรียมใหม่',
             $total > $limit => 'ยอด '.number_format($total, 2).' บาท เกินเพดาน '.number_format($limit, 2).' บาทของรายการนี้',
             default => self::shortOf($purchase->payment_method, (float) $purchase->wallet_balance, $total),
         } ?? match (true) {
@@ -289,14 +323,21 @@ class SourcingBuyer
 
     public static function machineReady(): bool
     {
-        return self::readyMachine() !== null;
+        return self::readyMachines()->isNotEmpty();
     }
 
-    public static function readyMachine(): ?SourcingWorker
+    /** @return Collection<int, SourcingWorker> เครื่องที่สั่งซื้อและเช็กพัสดุได้ตอนนี้ */
+    public static function readyMachines(): Collection
     {
-        return SourcingWorker::where('is_active', true)->where('captcha', false)
-            ->where('last_seen_at', '>', now()->subSeconds(SourcingWorker::ONLINE_SECONDS))->get()
-            ->first(fn (SourcingWorker $w) => $w->canBuy());
+        return SourcingWorker::ready()->orderBy('id')->get()->filter(fn (SourcingWorker $w) => $w->canBuy())->values();
+    }
+
+    /** อนุมัติแล้ว แต่ต้องรอเครื่องที่เตรียมไว้กลับมา (เครื่องที่กำลังทำงานสั่งซื้ออยู่จะเงียบไปหลายนาที ไม่นับว่าหาย) */
+    public function waitsForMachine(SourcingPurchase $purchase): bool
+    {
+        return $purchase->approved_at !== null && $purchase->placing_at === null && $purchase->worker_id !== null
+            && ! self::readyMachines()->contains('id', $purchase->worker_id)
+            && ! SourcingJob::where('type', SourcingJob::ORDER)->where('worker_id', $purchase->worker_id)->whereIn('status', ['leased', 'processing'])->exists();
     }
 
     /** ยอดสูงสุดของรายการนี้: เพดานต่อออเดอร์ และทุนตอนขายบวกส่วนที่ยอมรับ */

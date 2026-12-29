@@ -1244,7 +1244,8 @@ class AiApiKey extends Model
             $isRateLimit = str_contains($errorMessage, '413')
                 || str_contains($msgLower, 'request too large')
                 || str_contains($msgLower, 'rate_limit_exceeded')
-                || str_contains($msgLower, 'tokens per minute');
+                || str_contains($msgLower, 'tokens per minute')
+                || $this->isGeminiQuotaPause($msgLower);
         }
 
         if ($isRateLimit) {
@@ -1284,6 +1285,7 @@ class AiApiKey extends Model
             || str_contains($msgLower, 'gateway timeout')
             || str_contains($msgLower, 'internal server error')
             || str_contains($msgLower, 'overloaded')
+            || str_contains($msgLower, 'high demand')     // Gemini: รุ่นนั้นคนใช้เยอะ ไม่ใช่คีย์เสีย
             || str_contains($msgLower, 'temporarily unavailable');
 
         if ($isTransient) {
@@ -1507,6 +1509,21 @@ class AiApiKey extends Model
     }
 
     /**
+     * โควตาฟรีของ Gemini เต็มชั่วคราว (ไม่ใช่เครดิตหมด)
+     *
+     * ข้อความของ Google มีคำว่า "check your plan and billing details" จึงเคยถูกนับเป็นเครดิตหมด
+     * → ปิดคีย์จนถึงรอบตรวจรายชั่วโมง + เตือนแอดมินผิดเรื่อง (เจอจริง 2026-12-27)
+     *
+     * ⚠️ เฉพาะ Gemini — OpenAI ใช้ประโยคเดียวกันตอนเงินหมดจริง (insufficient_quota) ต้องปิดคีย์เหมือนเดิม
+     * ส่วน Gemini แบบเติมเงินที่เครดิตหมด ใช้ข้อความอื่น ("prepayment credits are depleted")
+     */
+    private function isGeminiQuotaPause(string $msgLower): bool
+    {
+        return $this->provider === 'gemini'
+            && str_contains($msgLower, 'exceeded your current quota');
+    }
+
+    /**
      * บันทึก error
      */
     public function recordError(string $errorMessage, ?string $model = null, ?array $context = null): void
@@ -1537,7 +1554,9 @@ class AiApiKey extends Model
             || str_contains($msgLower, 'service unavailable')
             || str_contains($msgLower, 'insufficient credit')
             || str_contains($msgLower, 'requires more credits')
-            || str_contains($msgLower, 'out of credits');
+            || str_contains($msgLower, 'out of credits')
+            || str_contains($msgLower, 'high demand')
+            || $this->isGeminiQuotaPause($msgLower);
 
         if ($needsSmartRouting) {
             // recordSmartError จะแยกเอง: rate-limit / transient / payment / regular

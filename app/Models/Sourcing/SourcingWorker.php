@@ -3,6 +3,7 @@
 namespace App\Models\Sourcing;
 
 use App\Services\Sourcing\SourcingBuyer;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
 
@@ -84,10 +85,21 @@ class SourcingWorker extends Model
         return version_compare((string) $this->version, SourcingBuyer::MIN_VERSION, '>=');
     }
 
-    /** มีเครื่องที่พร้อมรับงานตอนนี้ไหม (ออนไลน์และไม่ติดหน้ายืนยันตัวตน) */
+    /** พร้อมรับงานตอนนี้ (ออนไลน์และไม่ติดหน้ายืนยันตัวตน) */
+    public function scopeReady(Builder $query): Builder
+    {
+        return $query->where('is_active', true)->where('captcha', false)
+            ->where('last_seen_at', '>', now()->subSeconds(self::ONLINE_SECONDS));
+    }
+
+    /** ยังเป็นเครื่องรับงานอยู่ แม้ตอนนี้จะออฟไลน์ · ไม่นับเครื่องที่ยกเลิกแล้วหรือเปลี่ยนไปเลือกสินค้าอย่างเดียว */
+    public function scopeServing(Builder $query): Builder
+    {
+        return $query->where('is_active', true)->whereNotNull('last_seen_at');
+    }
+
     public static function anyReady(): bool
     {
-        return self::where('is_active', true)->where('captcha', false)
-            ->where('last_seen_at', '>', now()->subSeconds(self::ONLINE_SECONDS))->exists();
+        return self::ready()->exists();
     }
 }

@@ -30,6 +30,17 @@ final class CourseHonours
         ClassroomCourse::AUDIENCE_ALL => 'ถ้วยรอบรู้ไทยพร้อม',
     ];
 
+    /**
+     * คอร์สที่มีแบบใบประกาศของตัวเอง (seed_key => แบบ, ระดับที่พิมพ์บนใบ) — คอร์สอื่นใช้แบบตามสาย
+     *
+     * ภาพอยู่ที่ public/images/classroom/certificates/{แบบ}.jpg และ {แบบ}-thumb.webp สีตัวหนังสืออยู่ใน classroom-certificate.css
+     */
+    public const SPECIAL_CERTIFICATES = [
+        'ai-video-basic' => ['design' => 'ai-basic', 'level' => 'ระดับเบสิก'],
+        'ai-video-pro' => ['design' => 'ai-pro', 'level' => 'ระดับโปร'],
+        'ai-video-advanced' => ['design' => 'ai-advanced', 'level' => 'ระดับแอดวานซ์'],
+    ];
+
     /** @var array<int, array<int, array<string, mixed>>> user_id → ถ้วย (มี key = โหลดแล้ว) */
     private array $loaded = [];
 

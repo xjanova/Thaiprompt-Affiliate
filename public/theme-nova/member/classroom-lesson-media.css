@@ -1,0 +1,30 @@
+/* ภาพประกอบและกล่องพรอมต์ในบทเรียน — ใช้ทั้งหน้าเว็บและ WebView ของแอป (ClassroomLessonMedia::forApp)
+   สีอ้าง --nvm-* แล้วมีค่าสำรอง เพราะในแอปไม่มีตัวแปรของธีม (พื้นใส อ่านได้ทั้งโหมดสว่างและมืด) */
+.nvm-cr-shot { margin: 0 0 1.4em; text-align: center; }
+.nvm-cr-shot a { display: block; border-radius: 16px; }
+.nvm-cr-shot img { display: block; max-width: 100%; height: auto; margin: 0 auto; border-radius: 16px; box-shadow: 0 0 0 1px var(--nvm-line-2, rgba(128, 128, 128, .32)); }
+.nvm-cr-shot.is-tall img { max-width: min(100%, 380px) !important; }
+.nvm-cr-shot figcaption { margin: 9px auto 0; max-width: 620px; font-size: 13.5px; line-height: 1.6; color: var(--nvm-ink-3, inherit); opacity: .92; }
+
+.nvm-cr-prompt { margin: 0 0 1.4em; border-radius: 16px; overflow: hidden; background: var(--nvm-paper-2, rgba(128, 128, 128, .1)); box-shadow: inset 0 0 0 1px var(--nvm-line-2, rgba(128, 128, 128, .32)); }
+.nvm-cr-prompt__h { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 8px 8px 16px; border-bottom: 1px solid var(--nvm-line-2, rgba(128, 128, 128, .32)); }
+.nvm-cr-prompt__h b { font-size: 13.5px; }
+.nvm-cr-prompt__h button { min-height: 44px; padding: 0 20px; border: 0; border-radius: 999px; font: inherit; font-size: 14px; font-weight: 700; color: #1a1405; background: #e8b247; cursor: pointer; }
+.nvm-cr-prompt__h button:hover { background: #f5d27f; }
+.nvm-cr-prompt__h button:focus-visible, .nvm-cr-shot a:focus-visible { outline: 3px solid #e8b247; outline-offset: 2px; }
+.nvm-cr-prompt__f { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr)); gap: 10px 14px; padding: 12px 16px 14px; border-bottom: 1px solid var(--nvm-line-2, rgba(128, 128, 128, .32)); }
+.nvm-cr-prompt__f p { grid-column: 1 / -1; margin: 0 !important; font-size: 13px; }
+.nvm-cr-prompt__f label { display: grid; gap: 4px; min-width: 0; font-size: 13px; font-weight: 700; }
+.nvm-cr-prompt__f input { width: 100%; min-height: 44px; box-sizing: border-box; padding: 8px 12px; border: 1px solid var(--nvm-line-2, rgba(128, 128, 128, .5)); border-radius: 10px; font: inherit; font-size: 16px; font-weight: 400; color: inherit; background: var(--nvm-paper, rgba(128, 128, 128, .12)); }
+.nvm-cr-prompt__f input::placeholder { color: inherit; opacity: .58; }
+.nvm-cr-prompt pre { margin: 0 !important; padding: 14px 16px !important; border-radius: 0 !important; background: none !important; white-space: pre-wrap; overflow-wrap: anywhere; overflow-x: visible; }
+.nvm-cr-prompt code { padding: 0; font-family: inherit !important; font-size: 1em; line-height: 1.8; background: none !important; -webkit-user-select: text; user-select: text; }
+.nvm-cr-prompt [data-slot] { padding: 0 3px; border-radius: 5px; background: rgba(232, 178, 71, .28); }
+.nvm-cr-prompt__clip { position: fixed; top: 0; left: 0; width: 1px; height: 1px; opacity: 0; }
+
+@media (max-width: 640px) {
+    /* หลายเฟรมเรียงกัน: เลื่อนข้างดู ไม่ย่อจนมองหน้าไม่ออก */
+    .nvm-cr-shot.is-wide a { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+    .nvm-cr-shot.is-wide img { width: 760px; max-width: none !important; }
+    .nvm-cr-shot.is-wide figcaption::after { content: 'เลื่อนภาพไปทางซ้ายเพื่อดูต่อ'; display: block; margin-top: 2px; font-weight: 700; }
+}

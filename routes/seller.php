@@ -525,13 +525,8 @@ Route::middleware(['kyc.verified', 'has.vendor.store'])->group(function () {
     // SMS GATEWAY - ระบบ SMS Payment Gateway
     // ========================================
     Route::prefix('sms-gateway')->name('sms-gateway.')->group(function () {
-        // หน้าหลัก (สถานะ + pricing)
+        // หน้าหลัก (สถานะระบบ)
         Route::get('/', [\App\Http\Controllers\Seller\SmsGatewaySellerController::class, 'index'])->name('index');
-
-        // สมัคร / ทดลองใช้ / ยกเลิก
-        Route::post('/subscribe', [\App\Http\Controllers\Seller\SmsGatewaySellerController::class, 'subscribe'])->name('subscribe');
-        Route::post('/trial', [\App\Http\Controllers\Seller\SmsGatewaySellerController::class, 'startTrial'])->name('trial');
-        Route::post('/cancel', [\App\Http\Controllers\Seller\SmsGatewaySellerController::class, 'cancel'])->name('cancel');
 
         // จัดการอุปกรณ์
         Route::get('/devices', [\App\Http\Controllers\Seller\SmsGatewaySellerController::class, 'devices'])->name('devices');

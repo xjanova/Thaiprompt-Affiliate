@@ -13,6 +13,7 @@ use App\Services\Classroom\ClassroomException;
 use App\Services\Classroom\ClassroomExerciseService;
 use App\Services\Classroom\ClassroomFirstVisit;
 use App\Services\Classroom\ClassroomGuideCatalog;
+use App\Services\Classroom\ClassroomLessonMedia;
 use App\Services\Classroom\ClassroomPresenter;
 use App\Services\Classroom\ClassroomProgressService;
 use App\Services\Classroom\ClassroomQuizService;
@@ -158,12 +159,14 @@ class ClassroomApiController extends Controller
 
             $data = $this->presenter->lessonDetail($user, $lesson);
             // แอปแสดง content_html ใน WebView — ใส่ภาพประจำบทไว้ต้นเนื้อหา แอปรุ่นเดิมจึงเห็นภาพโดยไม่ต้องอัปเดต
-            $content = (string) $data['content_html'];
+            $content = app(ClassroomLessonMedia::class)->forApp((string) $data['content_html']);
             if ($content !== '' && $data['image_url'] !== null) {
                 $data['content_html'] = '<p><img src="'.e($data['image_url']).'" alt="" width="960" height="540" style="display:block;width:100%;height:auto;border-radius:14px"></p>'."\n".$content;
             } elseif ($content !== '' && $data['screen'] !== null) {
                 $label = e($data['screen']['label']);
                 $data['content_html'] = '<p style="text-align:center"><img src="'.e($data['screen']['image_url']).'" alt="'.$label.'" width="585" height="1080" style="display:block;width:100%;max-width:280px;height:auto;margin:0 auto 8px;border-radius:22px;border:1px solid rgba(128,128,128,.35)"><small>หน้าจอจริง: '.$label.' (ข้อมูลตัวอย่าง)</small></p>'."\n".$content;
+            } elseif ($content !== '') {
+                $data['content_html'] = $content;
             }
 
             return $this->ok($data);

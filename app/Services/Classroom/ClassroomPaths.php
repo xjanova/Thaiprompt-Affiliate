@@ -24,31 +24,31 @@ class ClassroomPaths
             'label' => 'นักธุรกิจ',
             'goal' => 'เข้าใจเส้นทางรายได้ สร้างทีมที่ซื้อขายจริง และใช้เครื่องมือชวนคนเป็น',
             'icon' => 'chart',
-            'courses' => ['path-heart', 'partner-basics', 'partner-team', 'business-pro', 'partner-tools', 'member-tools', 'sales-craft', 'ethics-pro', 'system-pro'],
+            'courses' => ['path-heart', 'partner-basics', 'partner-team', 'business-pro', 'partner-tools', 'member-tools', 'sales-craft', 'ai-video-basic', 'ai-video-pro', 'ai-video-advanced', 'ethics-pro', 'system-pro'],
         ],
         ClassroomCourse::AUDIENCE_MARKET => [
             'label' => 'ร้านตลาดไทยพร้อม',
             'goal' => 'ขายอาหารและของสดใกล้บ้าน สอบผ่านแล้วขายได้เลย เปิดปิดร้านรายวัน และใช้ร้านเคลื่อนที่เป็น',
             'icon' => 'shop',
-            'courses' => ['market-shop', 'path-heart', 'member-tools', 'sales-craft', 'ethics-pro', 'system-pro'],
+            'courses' => ['market-shop', 'path-heart', 'member-tools', 'sales-craft', 'ai-video-basic', 'ai-video-pro', 'ai-video-advanced', 'ethics-pro', 'system-pro'],
         ],
         ClassroomCourse::ROLE_SELLER => [
             'label' => 'ร้าน e-commerce',
             'goal' => 'เปิดร้านออนไลน์เต็มรูปแบบ ตั้งราคาแล้วยังมีกำไร ใช้ POS ไลฟ์สด และเครื่องมือเพิ่มยอด',
             'icon' => 'phone',
-            'courses' => ['path-heart', 'seller-start', 'seller-orders-money', 'seller-rules', 'seller-growth', 'seller-tools', 'member-tools', 'sales-craft', 'ethics-pro', 'system-pro'],
+            'courses' => ['path-heart', 'seller-start', 'seller-orders-money', 'seller-rules', 'seller-growth', 'seller-tools', 'member-tools', 'sales-craft', 'ai-video-basic', 'ai-video-pro', 'ai-video-advanced', 'ethics-pro', 'system-pro'],
         ],
         ClassroomCourse::ROLE_RIDER => [
             'label' => 'ไรเดอร์',
             'goal' => 'สมัครให้ผ่าน รับงานอย่างปลอดภัย และรู้ที่มาของค่าส่งทุกบาท',
             'icon' => 'compass',
-            'courses' => ['rider-start', 'rider-delivery', 'path-heart', 'member-tools', 'ethics-pro', 'system-pro'],
+            'courses' => ['rider-start', 'rider-delivery', 'path-heart', 'member-tools', 'ai-video-basic', 'ai-video-pro', 'ai-video-advanced', 'ethics-pro', 'system-pro'],
         ],
         ClassroomCourse::ROLE_BUYER => [
             'label' => 'ผู้ซื้อ',
             'goal' => 'สั่งของครั้งแรกได้มั่นใจ รู้สิทธิ์ของตัวเอง และใช้กระเป๋าเงินเป็น',
             'icon' => 'gift',
-            'courses' => ['buyer-first-order', 'buyer-rights', 'member-tools', 'path-heart', 'ethics-pro', 'system-pro'],
+            'courses' => ['buyer-first-order', 'buyer-rights', 'member-tools', 'path-heart', 'ai-video-basic', 'ai-video-pro', 'ai-video-advanced', 'ethics-pro', 'system-pro'],
         ],
     ];
 

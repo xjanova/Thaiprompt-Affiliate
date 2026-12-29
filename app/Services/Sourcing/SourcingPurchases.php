@@ -193,6 +193,8 @@ class SourcingPurchases
         $this->transition($purchase, [SourcingPurchase::WAITING, SourcingPurchase::ATTENTION], [
             'status' => SourcingPurchase::ORDERED, 'external_order_no' => $orderNo, 'actual_cost' => $cost,
             'ordered_at' => now(), 'handled_by' => $adminId, 'note' => null,
+            // เครื่องไม่ได้เป็นคนกดสั่ง = ไม่รู้ว่าสั่งจากบัญชีไหน
+            'worker_id' => DB::raw('CASE WHEN placing_at IS NULL THEN NULL ELSE worker_id END'),
         ]);
     }
 

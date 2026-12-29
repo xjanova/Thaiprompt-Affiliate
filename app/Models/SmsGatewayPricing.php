@@ -8,8 +8,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 /**
  * SMS Gateway Pricing Model
  *
- * แพ็กเกจราคาค่าเช่า SMS Payment Gateway
- * แอดมินกำหนดราคาและจำนวนอุปกรณ์สูงสุดต่อแพ็กเกจ
+ * แพ็กเกจราคาค่าเช่า SMS Payment Gateway — เลิกขายแล้ว (เจ้าของสั่ง 2026-12-29) เก็บตารางไว้เท่านั้น
  */
 class SmsGatewayPricing extends Model
 {

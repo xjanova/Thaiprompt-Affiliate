@@ -63,6 +63,8 @@ class SourcingQueue
         $job = DB::transaction(function () use ($worker, $resting, $trial) {
             $job = SourcingJob::where('status', 'queued')
                 ->when($resting, fn ($q) => $q->where('priority', '<', SourcingJob::PRIORITY_SOON))
+                // งานที่ผูกกับเครื่องหนึ่ง เครื่องอื่นรับแทนไม่ได้
+                ->where(fn ($q) => $q->whereNull('for_worker_id')->orWhere('for_worker_id', $worker->id))
                 ->when($trial || ! $worker->canBuy(), fn ($q) => $q->whereNotIn('type', [SourcingJob::ORDER, SourcingJob::TRACK]))
                 ->orderBy('priority')->orderBy('id')->lockForUpdate()->first();
             if (! $job) {

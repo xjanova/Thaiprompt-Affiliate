@@ -8,9 +8,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 /**
  * SMS Gateway Subscription Model
  *
- * จัดการการสมัครสมาชิก SMS Payment Gateway สำหรับร้านค้า
- * ร้านค้าต้องมี subscription ที่ active จึงจะใช้ระบบ SMS Payment Gateway ได้
- * ยกเว้นร้านพรีเมียม (PremiumStore) และ Official Shop ที่ได้ฟรี
+ * แพ็กเกจแยกขายของ SMS Payment Gateway — เลิกขายแล้ว (เจ้าของสั่ง 2026-12-29) ไม่มีทางสร้างแถวใหม่
+ * ร้านที่ใช้ระบบได้คือร้าน Enterprise, ร้านพรีเมียม (PremiumStore) และ Official Shop
  */
 class SmsGatewaySubscription extends Model
 {
@@ -129,21 +128,6 @@ class SmsGatewaySubscription extends Model
     public function getFormattedPriceAttribute(): string
     {
         return '฿'.number_format($this->price, 0);
-    }
-
-    /**
-     * ยกเลิก subscription — ร้านจ่ายรอบนี้แล้ว จึงคง status ไว้ให้ใช้ต่อได้จนหมดอายุ (เหมือนแพ็กเกจร้าน)
-     */
-    public function cancel(?string $reason = null): bool
-    {
-        $this->cancelled_at = now();
-        $this->auto_renew = false;
-
-        if ($reason) {
-            $this->notes = $reason;
-        }
-
-        return $this->save();
     }
 
     // ========================================

@@ -25,7 +25,15 @@ use Illuminate\Support\Facades\Schema;
 class ClassroomCurriculumSeeder extends Seeder
 {
     /** ชุดเส้นทางเศรษฐี + เครื่องมือ เรียงตามลำดับที่อยากให้เรียน (ต่อท้ายชุดพื้นฐานเสมอ) */
-    public const PATH_COURSES = ['path-heart', 'business-pro', 'partner-tools', 'market-shop', 'seller-growth', 'seller-tools', 'member-tools', 'seller-rules', 'ethics-pro', 'sales-craft', 'system-pro'];
+    public const PATH_COURSES = ['path-heart', 'business-pro', 'partner-tools', 'market-shop', 'seller-growth', 'seller-tools', 'member-tools', 'seller-rules', 'ethics-pro', 'sales-craft', 'system-pro', 'ai-video-basic', 'ai-video-pro', 'ai-video-advanced'];
+
+    /**
+     * หมวดที่มากับหลักสูตรชุดหลัง: slug => ค่าเริ่มต้น สร้างตอนเพิ่มหลักสูตรแรกของหมวด
+     * (หมวดพื้นฐานมากับ migration extend_classroom_lms)
+     */
+    private const NEW_CATEGORIES = [
+        'ai-video' => ['name' => 'สร้างคอนเทนต์วิดีโอด้วย AI', 'icon' => '🎬', 'sort_order' => 5, 'is_active' => true],
+    ];
 
     /**
      * หลักสูตรตั้งต้นทั้งหมดตามลำดับ
@@ -63,12 +71,17 @@ class ClassroomCurriculumSeeder extends Seeder
             }
 
             DB::transaction(function () use ($data, $categories, &$sort) {
+                $slug = $data['category'];
+                if (! isset($categories[$slug]) && isset(self::NEW_CATEGORIES[$slug])) {
+                    $categories[$slug] = ClassroomCategory::query()->firstOrCreate(['slug' => $slug], self::NEW_CATEGORIES[$slug])->id;
+                }
+
                 $hasExam = ! empty($data['exam']);
                 $course = ClassroomCourse::create([
                     'role' => ClassroomCourse::ROLE_GENERAL,
                     'audience' => $data['audience'],
                     'seed_key' => $data['seed_key'],
-                    'category_id' => $categories[$data['category']] ?? null,
+                    'category_id' => $categories[$slug] ?? null,
                     'title' => $data['title'],
                     'description' => $data['description'] ?? null,
                     'level' => $data['level'] ?? 'beginner',
