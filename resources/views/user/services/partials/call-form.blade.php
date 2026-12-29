@@ -38,6 +38,17 @@
     $cfTo = $trade['route_labels'][1] ?? 'ปลายทาง';
     $cfMapsKey = config('services.google_maps.api_key');
 
+    // ที่อยู่ที่บันทึกไว้ → แตะเลือกได้ ไม่ต้องพิมพ์ซ้ำ (งานรถเสียใช้ตำแหน่งที่รถจอด ไม่ใช่ที่บ้าน)
+    $cfAddresses = $cfPlace === 'roadside' || ! $cfUser
+        ? collect()
+        : \App\Models\ShippingAddress::where('user_id', $cfUser->id)->orderByDesc('is_default')->latest('id')->limit(6)->get()
+            ->map(fn ($a) => [
+                'title' => $a->recipient_name ?: 'ที่อยู่ที่บันทึกไว้',
+                'address' => trim(implode(' ', array_filter([$a->address_line_1, $a->address_line_2, $a->sub_district, $a->district, $a->province, $a->postal_code]))),
+                'lat' => $a->hasLocation() ? (float) $a->latitude : null,
+                'lng' => $a->hasLocation() ? (float) $a->longitude : null,
+            ])->filter(fn ($a) => $a['address'] !== '')->values();
+
     $cfg = [
         'topics' => array_values(array_map('strval', (array) old('topics', []))),
         'multi' => (bool) $trade['topic']['multi'],
@@ -52,14 +63,20 @@
         'maxPhotos' => (int) $trade['max_photos'],
         'pay' => $cfPay,
         'walletOk' => ! $cfShort,
+        'addresses' => $cfAddresses->all(),
+        // เก็บคำตอบไว้ในแท็บนี้ (ไปเติมเงินแล้วกลับมาไม่ต้องกรอกใหม่) · มีค่าจากเซิร์ฟเวอร์แล้ว = ไม่เอาของเก่ามาทับ
+        'draftKey' => 'nvm-sn-draft:'.$cfUser?->id.':'.($service ? 's'.$service->id : 'c'.$category->id),
+        'fresh' => ! session()->hasOldInput(),
     ];
     $cfStep = 0;
 @endphp
 
 <form class="nvm-form nvm-sn-call" method="POST" enctype="multipart/form-data" novalidate
       action="{{ $service ? route('user.services.store-booking', $service) : route('user.services.call', $category) }}"
-      x-data="nvmServiceCall(@js($cfg))" x-ref="form" @submit="submit($event)" @pageshow.window="busy = false">
+      x-data="nvmServiceCall(@js($cfg))" x-ref="form" @submit="submit($event)" @input.debounce.400ms="keep()" @change="keep()" @pageshow.window="busy = false">
     @csrf
+
+    <p class="nvm-note" x-show="restored" x-cloak><svg class="nvm-ico"><use href="#nvm-i-check"/></svg><span>ใส่คำตอบที่กรอกค้างไว้ให้แล้ว <button type="button" class="nvm-link" @click="forget()">เริ่มกรอกใหม่</button></span></p>
 
     @if($trade['safety'])
         <p class="nvm-sn-safe" role="note"><svg class="nvm-ico"><use href="#nvm-i-info"/></svg><span>{{ $trade['safety'] }}</span></p>
@@ -94,7 +111,7 @@
             $qOld = old("answers.{$qk}");
             $qOldList = array_map('strval', array_filter((array) $qOld, 'is_scalar'));
         @endphp
-        <fieldset class="nvm-field" @if($q['for'] !== []) x-show="rel(@js($q['for']))" :disabled="! rel(@js($q['for']))" x-cloak @endif
+        <fieldset class="nvm-field" @if($q['private']) data-private @endif @if($q['for'] !== []) x-show="rel(@js($q['for']))" :disabled="! rel(@js($q['for']))" x-cloak @endif
                   @if($q['required']) data-need="{{ $qk }}" data-msg="กรุณาตอบ: {{ $q['label'] }}" @endif>
             <legend class="nvm-label"><span id="{{ $qId }}-l">{{ $q['label'] }}</span>@if($q['required']) <em>*</em>@endif @if($q['private'])<small class="nvm-sn-prv">เห็นหลังรับงานเท่านั้น</small>@endif</legend>
             @if(in_array($q['type'], ['choice', 'multi'], true))
@@ -108,7 +125,11 @@
                 </div>
             @elseif($q['type'] === 'number')
                 <span class="nvm-sn-unit">
-                    <input id="{{ $qId }}" aria-labelledby="{{ $qId }}-l" class="nvm-input nvm-num" type="number" inputmode="numeric" name="{{ $qName }}" min="{{ $q['min'] }}" max="{{ $q['max'] }}" value="{{ is_scalar($qOld) ? $qOld : '' }}" placeholder="{{ $q['placeholder'] }}">
+                    <span class="nvm-sn-qty">
+                    <button type="button" @click="bump($el, -1)" aria-label="ลด">−</button>
+                    <input id="{{ $qId }}" aria-labelledby="{{ $qId }}-l" class="nvm-input nvm-num" type="number" inputmode="numeric" name="{{ $qName }}" min="{{ $q['min'] }}" max="{{ $q['max'] }}" value="{{ is_scalar($qOld) ? $qOld : '' }}" placeholder="{{ $q['placeholder'] ?? $q['min'] }}">
+                    <button type="button" @click="bump($el, 1)" aria-label="เพิ่ม">+</button>
+                    </span>
                     @if($q['unit'])<b>{{ $q['unit'] }}</b>@endif
                 </span>
             @else
@@ -164,6 +185,13 @@
             </div>
         @endif
         <div class="nvm-sn-loc" x-show="mode !== 'online'">
+            @if($cfAddresses->isNotEmpty())
+                <div class="nvm-sn-addrs" role="group" aria-label="ที่อยู่ที่บันทึกไว้">
+                    <template x-for="(a, i) in addresses" :key="i">
+                        <button type="button" class="nvm-sn-pick nvm-sn-pick--btn" :class="address === a.address && 'is-on'" @click="useAddress(a)"><span><b x-text="a.title"></b><small x-text="a.address"></small></span></button>
+                    </template>
+                </div>
+            @endif
             <div class="nvm-sn-pinbar">
                 <button type="button" class="nvm-btn nvm-btn--gold nvm-btn--sm" @click="locate()" :disabled="locating"><svg class="nvm-ico"><use href="#nvm-i-pin"/></svg><span x-text="locating ? 'กำลังหาตำแหน่ง' : 'ใช้ตำแหน่งที่อยู่ตอนนี้'">ใช้ตำแหน่งที่อยู่ตอนนี้</span></button>
                 @if($cfPlace === 'route')
@@ -304,6 +332,7 @@ function nvmServiceCall(cfg) {
         topics: cfg.topics, when: cfg.when, at: cfg.at, mode: cfg.mode, address: cfg.address, pay: cfg.pay, walletOk: cfg.walletOk,
         from: { lat: num(cfg.from.lat), lng: num(cfg.from.lng) },
         to: { lat: num(cfg.to.lat), lng: num(cfg.to.lng) },
+        addresses: cfg.addresses, restored: false,
         target: 'from', minAt: '', quick: [], previews: [], locating: false, locError: '', miss: '', missText: '', busy: false,
 
         init() {
@@ -311,7 +340,58 @@ function nvmServiceCall(cfg) {
             const at = (days, h) => { const d = new Date(); d.setDate(d.getDate() + days); d.setHours(h, 0, 0, 0); return d; };
             this.quick = [['วันนี้ 18:00', at(0, 18)], ['พรุ่งนี้ 09:00', at(1, 9)], ['พรุ่งนี้ 13:00', at(1, 13)], ['พรุ่งนี้ 18:00', at(1, 18)]]
                 .filter((q) => q[1].getTime() > Date.now() + 3600000).map((q) => ({ l: q[0], v: stamp(q[1]) }));
+            if (cfg.fresh) { this.restore(); }
             this.$nextTick(() => this.mount());
+        },
+
+        // ── จำคำตอบไว้ในแท็บนี้ ──
+        keep() {
+            try {
+                const skip = ['_token', 'topics[]', 'urgency', 'scheduled_at', 'mode', 'customer_address', 'customer_latitude', 'customer_longitude', 'destination[latitude]', 'destination[longitude]', 'payment_method', 'photos[]'];
+                const hidden = new Set(Array.from(this.$root.querySelectorAll('[data-private] [name]')).map((i) => i.name));
+                const fields = Array.from(new FormData(this.$root).entries()).filter((e) => typeof e[1] === 'string' && e[1] !== '' && ! skip.includes(e[0]) && ! hidden.has(e[0]));
+                sessionStorage.setItem(cfg.draftKey, JSON.stringify({ f: fields, topics: this.topics, when: this.when, at: this.at, mode: this.mode, address: this.address, from: this.from, to: this.to }));
+            } catch (e) { /* เบราว์เซอร์ปิดที่เก็บข้อมูล → กรอกตามปกติ */ }
+        },
+        restore() {
+            let d = null;
+            try { d = JSON.parse(sessionStorage.getItem(cfg.draftKey)); } catch (e) { return; }
+            if (! d || ! Array.isArray(d.f) || ! Array.isArray(d.topics)) { return; }
+            const inputs = Array.from(this.$root.elements);
+            this.topics = d.topics.filter((k) => inputs.some((i) => i.name === 'topics[]' && i.value === k));
+            inputs.filter((i) => i.name === 'topics[]').forEach((i) => { i.checked = this.topics.includes(i.value); });
+            d.f.forEach(([name, value]) => inputs.filter((i) => i.name === name).forEach((i) => {
+                if (i.type === 'radio' || i.type === 'checkbox') { i.checked = i.checked || i.value === value; } else if (i.type !== 'hidden') { i.value = value; }
+            }));
+            if (inputs.some((i) => i.name === 'urgency' && i.value === d.when)) { this.when = d.when; }
+            if (d.at && d.at > this.minAt) { this.at = d.at; }
+            if (['onsite', 'online'].includes(d.mode)) { this.mode = d.mode; }
+            this.address = String(d.address || this.address);
+            ['from', 'to'].forEach((w) => { if (d[w] && num(d[w].lat)) { this[w] = { lat: num(d[w].lat), lng: num(d[w].lng) }; } });
+            this.restored = this.topics.length > 0 || this.address !== cfg.address;
+        },
+        forget() {
+            this.drop();
+            location.reload();
+        },
+        drop() { try { sessionStorage.removeItem(cfg.draftKey); } catch (e) { /* ไม่มีที่เก็บก็ไม่มีอะไรให้ล้าง */ } },
+
+        /** ปุ่ม − + ของช่องตัวเลข (อยู่ในช่วงที่กำหนดเสมอ) */
+        bump(button, step) {
+            const i = button.parentElement.querySelector('input');
+            const min = i.min === '' ? 0 : Number(i.min), max = i.max === '' ? 999999 : Number(i.max);
+            const next = i.value === '' ? min : Number(i.value) + step;
+            i.value = Math.min(max, Math.max(min, next));
+            i.dispatchEvent(new Event('change', { bubbles: true }));
+        },
+        useAddress(a) {
+            this.address = a.address;
+            if (a.lat) {
+                this.setPin('from', a.lat, a.lng);
+                const m = this.$refs.map._m;
+                if (m) { m.setView([a.lat, a.lng], 17); }
+            }
+            this.keep();
         },
 
         readTopics() {
@@ -338,12 +418,13 @@ function nvmServiceCall(cfg) {
             if (el._pins[which]) { el._pins[which].setLatLng([p.lat, p.lng]); return; }
             const pin = el._pins[which] = window.nvmOsMap.pin(el._m, p.lat, p.lng, which === 'to' ? 'shop' : 'home');
             pin.dragging && pin.dragging.enable();
-            pin.on('dragend', () => { const ll = pin.getLatLng(); this[which] = { lat: ll.lat, lng: ll.lng }; });
+            pin.on('dragend', () => { const ll = pin.getLatLng(); this[which] = { lat: ll.lat, lng: ll.lng }; this.keep(); });
         },
         setPin(which, lat, lng) {
             this[which] = { lat: lat, lng: lng };
             if (this.miss === 'pin') { this.miss = ''; this.missText = ''; }
             this.draw(which);
+            this.keep();
         },
         locate() {
             this.locError = '';
@@ -421,6 +502,7 @@ function nvmServiceCall(cfg) {
                 return;
             }
             this.busy = true;
+            this.drop();
         },
     };
 }

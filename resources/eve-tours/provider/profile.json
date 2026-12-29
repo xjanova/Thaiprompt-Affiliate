@@ -80,6 +80,18 @@
       "optional": false
     },
     {
+      "id": "skills",
+      "title": "บอกความถนัด",
+      "body": "เลือกเฉพาะที่ทำได้ เช่น ภาษา ประเภทรถ หรือระดับชั้น งานที่ไม่ตรงจะไม่ส่งมา ไม่เลือกเลยคือรับทุกแบบ",
+      "target": {
+        "web": "provider.trades.skills"
+      },
+      "action": "select",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
       "id": "save",
       "title": "บันทึกโปรไฟล์",
       "body": "แก้เสร็จกด บันทึกโปรไฟล์ ข้อมูลใหม่ใช้ทันที",

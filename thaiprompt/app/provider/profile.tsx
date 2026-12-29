@@ -11,7 +11,8 @@ import { Image } from 'expo-image';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Text } from '@/components/ui/Text';
 import { Button3D, Card3D, Chip, EmptyState, Screen, SectionHeader, resultHaptic } from '@/components/ui';
-import { FormField, categoryIconName, firstImage } from '@/components/services/ServiceKit';
+import { FormField, firstImage } from '@/components/services/ServiceKit';
+import { GenderPicker, SkillPicker } from '@/components/services/SkillPicker';
 import { PhotoBox, pickPhoto } from '@/components/services/ProviderPhoto';
 import { useTheme, spacing, typography } from '@/theme';
 import {
@@ -25,6 +26,7 @@ import {
   type ProviderRegistrationOptions,
 } from '@/services/api/providerApi';
 import { groupAreasByProvince, isValidHHmm } from '@/utils/serviceBooking';
+import { skillsBody, type Gender, type SkillMap } from '@/utils/providerSkills';
 import { isValidBankAccount, isValidThaiMobile, onlyDigits } from '@/utils/thaiId';
 
 const PHOTO_MAX = 3 * 1024 * 1024;
@@ -44,6 +46,8 @@ export default function ProviderProfileScreen() {
   const [phone, setPhone] = useState('');
   const [photo, setPhoto] = useState<PickedImage | null>(null);
   const [categories, setCategories] = useState<number[]>([]);
+  const [gender, setGender] = useState<Gender | null>(null);
+  const [skills, setSkills] = useState<SkillMap>({});
   const [areas, setAreas] = useState<number[]>([]);
   const [allAreas, setAllAreas] = useState(false);
   const [maxKm, setMaxKm] = useState('');
@@ -76,6 +80,8 @@ export default function ProviderProfileScreen() {
       setDescription(p.description || '');
       setPhone(p.phone || '');
       setCategories(p.categories.map((c) => c.id));
+      setGender(p.gender);
+      setSkills(Object.fromEntries(p.categories.map((c) => [c.id, c.skills])));
       setAreas(p.areas.map((a) => a.id));
       setAllAreas(p.service_all_areas);
       setMaxKm(p.max_distance_km != null ? String(p.max_distance_km) : '');
@@ -109,7 +115,7 @@ export default function ProviderProfileScreen() {
     if (!allAreas && areas.length === 0) e.service_areas = 'เลือกพื้นที่อย่างน้อย 1 แห่ง หรือเปิดรับทุกพื้นที่ในรัศมี';
     if (allAreas) {
       const km = Number(maxKm);
-      if (!Number.isFinite(km) || km < 1 || km > 200) e.max_distance_km = 'กรอกรัศมี 1-200 กม.';
+      if (!Number.isFinite(km) || km < 1 || km > 100) e.max_distance_km = 'กรอกรัศมี 1-100 กม.';
     }
     if (start && !isValidHHmm(start)) e.working_hours_start = 'รูปแบบเวลา HH:mm';
     if (end && !isValidHHmm(end)) e.working_hours_end = 'รูปแบบเวลา HH:mm';
@@ -131,6 +137,9 @@ export default function ProviderProfileScreen() {
       phone: onlyDigits(phone),
       profile_photo: photo,
       categories,
+      gender,
+      // server รุ่นเก่า/โหลดตัวเลือกไม่ได้ → ไม่ส่ง ความถนัดเดิมจึงไม่ถูกล้าง
+      ...(options?.categories.some((c) => c.skill_form) ? { skills: skillsBody(categories, skills) } : {}),
       service_areas: areas,
       service_all_areas: allAreas,
       max_distance_km: allAreas ? Number(maxKm) : null,
@@ -211,16 +220,19 @@ export default function ProviderProfileScreen() {
           <FormField label="ชื่อที่แสดง" required value={displayName} onChangeText={setDisplayName} maxLength={100} error={err('display_name')} />
           <FormField label="แนะนำตัว" value={description} onChangeText={setDescription} multiline maxLength={1000} error={err('description')} />
           <FormField label="เบอร์มือถือ" required value={phone} onChangeText={(t) => setPhone(t.replace(/[^\d-]/g, '').slice(0, 12))} keyboardType="phone-pad" error={err('phone')} />
+          <GenderPicker value={gender} onChange={setGender} />
         </Card3D>
 
         <SectionHeader title="งานที่รับ" />
         <Card3D padding={spacing.lg} style={styles.block}>
-          <View style={styles.chips}>
-            {(options?.categories || profile.categories).map((c) => (
-              <Chip key={c.id} label={c.name} icon={categoryIconName(c.name, c.icon)} tone="gold" selected={categories.includes(c.id)} onPress={() => setCategories((l) => toggle(l, c.id))} />
-            ))}
-          </View>
-          {!!err('categories') && <Text style={[typography.caption, styles.gapTop, { color: colors.danger }]}>{err('categories')}</Text>}
+          <SkillPicker
+            categories={options?.categories || profile.categories.map((c) => ({ id: c.id, name: c.name, icon: c.icon }))}
+            picked={categories}
+            onToggle={(id) => setCategories((l) => toggle(l, id))}
+            skills={skills}
+            onSkills={(id, next) => setSkills((s) => ({ ...s, [id]: next }))}
+            error={err('categories')}
+          />
         </Card3D>
 
         <SectionHeader title="พื้นที่รับงาน" />

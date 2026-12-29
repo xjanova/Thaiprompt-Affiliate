@@ -450,6 +450,7 @@ class ServiceBookingController extends Controller
         return view('user.bookings.show', [
             'booking' => $booking,
             'job' => $this->intakePresenter->present($booking, BookingIntakePresenter::CUSTOMER),
+            'providerYears' => $booking->provider?->yearsIn($booking->jobCategoryId()),
             'pageTitle' => 'การจอง #'.$booking->booking_number,
         ]);
     }

@@ -2,7 +2,7 @@
    แผงผู้รับงานช่างและบริการ (/provider/*) — ส่วนเสริมบน rider.css (คลาส nvm-pv-*)
    สีอ่านจากตัวแปร --nvm-* จึงสลับโหมดสว่าง/มืดได้เอง
    ========================================================================== */
-.nvm-pv-ic img { width: 28px; height: 28px; object-fit: contain; }
+.nvm-pv-ic img { width: 34px; height: 34px; object-fit: contain; }
 .nvm-pv-facts { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; margin: 0; }
 @media (min-width: 560px) { .nvm-pv-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .nvm-pv-facts div { padding: 10px 12px; border-radius: 13px; background: var(--nvm-paper-2); min-width: 0; }
@@ -30,12 +30,39 @@
 
 /* เลือกอาชีพ / พื้นที่ */
 .nvm-pv-trades { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+@media (max-width: 380px) { .nvm-pv-trades { grid-template-columns: minmax(0, 1fr); } }
 @media (min-width: 760px) { .nvm-pv-trades { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @media (min-width: 1200px) { .nvm-pv-trades { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
-.nvm-pv-trades .nvm-opt { padding: 11px; gap: 10px; min-width: 0; }
-.nvm-pv-trades .nvm-opt img { width: 34px; height: 34px; }
+.nvm-pv-trades .nvm-opt { padding: 9px 11px; gap: 10px; min-width: 0; }
+.nvm-pv-trades .nvm-opt img { width: 40px; height: 40px; }
 .nvm-pv-trades .nvm-opt b { font-size: 13.5px; line-height: 1.35; overflow-wrap: anywhere; }
-.nvm-pv-pick { max-height: 420px; overflow-y: auto; overscroll-behavior: contain; padding: 2px; }
+.nvm-pv-pick { max-height: 480px; overflow-y: auto; padding: 2px; }
+.nvm-pv-group + .nvm-pv-group { margin-top: 16px; }
+.nvm-pv-group > h3 { margin: 0 0 8px; font-size: 13.5px; font-weight: 700; color: var(--nvm-ink-2); }
+
+/* ความถนัดของแต่ละอาชีพ + เพศ */
+.nvm-pv-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.nvm-pv-chip { position: relative; cursor: pointer; }
+.nvm-pv-chip input { position: absolute; opacity: 0; pointer-events: none; }
+.nvm-pv-chip > span { display: inline-flex; align-items: center; min-height: 40px; padding: 7px 13px; border-radius: 12px; font-size: 13.5px; line-height: 1.35; color: var(--nvm-ink); background: var(--nvm-paper); box-shadow: inset 0 0 0 1px var(--nvm-line-2); }
+.nvm-pv-chip:has(input:checked) > span { font-weight: 700; box-shadow: inset 0 0 0 2px var(--nv-gold-500); background: var(--nvm-warn-bg); }
+.nvm-pv-chip:has(input:focus-visible) > span { outline: 2px solid var(--nv-gold-500); outline-offset: 2px; }
+.nvm-pv-skills { display: flex; flex-direction: column; gap: 10px; }
+.nvm-pv-skill { border-radius: 16px; background: var(--nvm-paper-2); box-shadow: inset 0 0 0 1px var(--nvm-line-2); }
+.nvm-pv-skill > summary { display: flex; align-items: center; gap: 10px; min-height: 56px; padding: 8px 14px; cursor: pointer; list-style: none; }
+.nvm-pv-skill > summary::-webkit-details-marker { display: none; }
+.nvm-pv-skill > summary img { width: 36px; height: 36px; object-fit: contain; }
+.nvm-pv-skill > summary span { flex: 1; min-width: 0; }
+.nvm-pv-skill > summary b { display: block; font-size: 14.5px; }
+.nvm-pv-skill > summary small { display: block; font-size: 12.5px; color: var(--nvm-ink-3); }
+.nvm-pv-skill > summary .nvm-ico { width: 18px; height: 18px; transition: transform .2s; }
+.nvm-pv-skill[open] > summary .nvm-ico { transform: rotate(90deg); }
+.nvm-pv-skill__in { display: flex; flex-direction: column; gap: 14px; padding: 4px 14px 16px; }
+.nvm-pv-skill__in fieldset, fieldset.nvm-field { margin: 0; padding: 0; border: 0; min-width: 0; }
+.nvm-pv-skill__in legend, fieldset.nvm-field > legend { padding: 0; margin-bottom: 6px; }
+.nvm-pv-years span { display: flex; align-items: center; gap: 10px; }
+.nvm-pv-years .nvm-input { max-width: 110px; }
+.nvm-pv-years small { font-weight: 500; color: var(--nvm-ink-3); }
 .nvm-pv-photo { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; }
 .nvm-pv-photo input[type="file"] { max-width: 100%; font-size: 13px; }
 .nvm-pv-idcard { width: 100%; max-width: 320px; aspect-ratio: 1.586; object-fit: cover; border-radius: 14px; box-shadow: inset 0 0 0 1px var(--nvm-line); }

@@ -15,7 +15,7 @@ import * as ImagePicker from 'expo-image-picker';
 import * as Location from 'expo-location';
 import { Text } from '@/components/ui/Text';
 import { Button3D, Card3D, Chip, Icon, LiveMap, Pill, SectionHeader, formatBaht, resultHaptic, type LiveMapMarker } from '@/components/ui';
-import { FormField, NoticeBar } from './ServiceKit';
+import { FormField, NoticeBar, NumberStepper } from './ServiceKit';
 import { useTheme, spacing, radii, typography } from '@/theme';
 import { useAuthStore } from '@/stores/authStore';
 import { useTpixSpot } from '@/stores/tpixPriceStore';
@@ -348,14 +348,28 @@ export const CallForm: React.FC<Props> = ({ form, categoryId, serviceId }) => {
                   </View>
                 );
               }
+              if (q.type === 'number') {
+                return (
+                  <NumberStepper
+                    key={q.key}
+                    label={q.unit ? `${q.label} (${q.unit})` : q.label}
+                    required={q.required}
+                    value={typeof value === 'string' ? value : ''}
+                    onChange={(t) => answer(q, t)}
+                    min={q.min}
+                    max={q.max}
+                    note={note}
+                    error={errors[`answers.${q.key}`]}
+                  />
+                );
+              }
               return (
                 <FormField
                   key={q.key}
-                  label={q.unit ? `${q.label} (${q.unit})` : q.label}
+                  label={q.label}
                   required={q.required}
                   value={typeof value === 'string' ? value : ''}
-                  onChangeText={(t) => answer(q, q.type === 'number' ? t.replace(/\D/g, '').slice(0, 6) : t)}
-                  keyboardType={q.type === 'number' ? 'number-pad' : undefined}
+                  onChangeText={(t) => answer(q, t)}
                   placeholder={q.placeholder ?? undefined}
                   maxLength={200}
                   hint={note}

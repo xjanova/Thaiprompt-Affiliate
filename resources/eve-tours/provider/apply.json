@@ -92,6 +92,18 @@
       "optional": true
     },
     {
+      "id": "skills",
+      "title": "บอกความถนัด",
+      "body": "เลือกเฉพาะที่ทำได้ เช่น ภาษา ประเภทรถ หรือระดับชั้น งานที่ไม่ตรงจะไม่ส่งมา ไม่เลือกเลยคือรับทุกแบบ",
+      "target": {
+        "web": "provider.trades.skills"
+      },
+      "action": "select",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
       "id": "areas",
       "title": "พื้นที่รับงาน",
       "body": "เลือกว่าจะรับทุกที่ใกล้ตัวหรือเฉพาะพื้นที่ที่ติ๊ก และตั้งระยะที่ไปได้",

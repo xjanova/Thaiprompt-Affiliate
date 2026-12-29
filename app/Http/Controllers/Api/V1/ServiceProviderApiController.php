@@ -12,6 +12,7 @@ use App\Models\ServiceProvider;
 use App\Services\ServiceBookingService;
 use App\Services\ServiceTrades\BookingIntakePresenter;
 use App\Services\ServiceTrades\ProviderAvailability;
+use App\Services\ServiceTrades\ProviderSkills;
 use App\Services\ServiceTrades\TradeCatalog;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -34,7 +35,8 @@ class ServiceProviderApiController extends Controller
 
     public function __construct(
         protected ServiceBookingService $bookingService,
-        protected BookingIntakePresenter $intakePresenter
+        protected BookingIntakePresenter $intakePresenter,
+        protected ProviderSkills $skills
     ) {}
 
     /**
@@ -49,7 +51,12 @@ class ServiceProviderApiController extends Controller
             'data' => [
                 'categories' => ServiceCategory::active()->ordered()
                     ->get(['id', 'name', 'slug', 'description', 'icon', 'image', 'color'])
-                    ->each(fn (ServiceCategory $c) => $c->setAttribute('provider_word', app(TradeCatalog::class)->forCategory($c)['provider'])),
+                    ->each(function (ServiceCategory $c) {
+                        $c->setAttribute('provider_word', app(TradeCatalog::class)->forCategory($c)['provider']);
+                        $c->setAttribute('group', app(TradeCatalog::class)->groupFor($c));
+                        $c->setAttribute('keywords', app(TradeCatalog::class)->keywordsFor($c));
+                        $c->setAttribute('skill_form', $this->skills->form($c));
+                    }),
                 'areas' => ServiceArea::active()->orderBy('province')->orderBy('sort_order')
                     ->get(['id', 'name', 'province', 'district', 'center_latitude', 'center_longitude']),
                 'banks' => self::BANKS,
@@ -111,6 +118,10 @@ class ServiceProviderApiController extends Controller
             'profile_photo' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:3072',
             'categories' => 'required|array|min:1|max:10',
             'categories.*' => 'integer|exists:service_categories,id',
+            'gender' => 'nullable|in:female,male',
+            // ความถนัดต่อประเภทงาน: skills[หมวด][topics|match|years] — ตัวเลือกที่ไม่มีในสมุดถูกตัดทิ้งใน ProviderSkills
+            'skills' => 'nullable|array|max:100',
+            'skills.*' => 'nullable|array',
             'service_areas' => 'required_without:service_all_areas|array|max:20',
             'service_areas.*' => 'integer|exists:service_areas,id',
             'service_all_areas' => 'nullable|boolean',
@@ -165,6 +176,7 @@ class ServiceProviderApiController extends Controller
                     'display_name' => $validated['display_name'],
                     'description' => $validated['description'] ?? null,
                     'phone' => $validated['phone'],
+                    'gender' => $validated['gender'] ?? null,
                     'email' => $user->email,
                     'profile_photo' => $profilePath,
                     'id_card_number' => $validated['id_card_number'],
@@ -184,7 +196,7 @@ class ServiceProviderApiController extends Controller
                     'is_active' => false,
                 ]);
 
-                $provider->categories()->sync(array_unique($validated['categories']));
+                $provider->categories()->sync($this->skills->syncPayload($validated['categories'], $validated['skills'] ?? null));
                 $provider->areas()->sync(array_unique($validated['service_areas'] ?? []));
 
                 if ($rider) {
@@ -236,6 +248,10 @@ class ServiceProviderApiController extends Controller
             'profile_photo' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:3072',
             'categories' => 'sometimes|array|min:1|max:10',
             'categories.*' => 'integer|exists:service_categories,id',
+            'gender' => 'nullable|in:female,male',
+            // ความถนัดต่อประเภทงาน: skills[หมวด][topics|match|years] — ตัวเลือกที่ไม่มีในสมุดถูกตัดทิ้งใน ProviderSkills
+            'skills' => 'nullable|array|max:100',
+            'skills.*' => 'nullable|array',
             // nullable: แอปส่ง '' (→ null) เพื่อล้างพื้นที่ทั้งหมดผ่าน multipart
             'service_areas' => 'sometimes|nullable|array|max:20',
             'service_areas.*' => 'integer|exists:service_areas,id',
@@ -259,7 +275,7 @@ class ServiceProviderApiController extends Controller
         try {
             DB::transaction(function () use ($request, $validated, $provider, &$newPhoto) {
                 $fields = collect($validated)->only([
-                    'display_name', 'description', 'phone', 'service_all_areas', 'max_distance_km',
+                    'display_name', 'description', 'phone', 'gender', 'service_all_areas', 'max_distance_km',
                     'working_hours_start', 'working_hours_end', 'bank_name', 'bank_account_name',
                 ])->all();
 
@@ -280,7 +296,7 @@ class ServiceProviderApiController extends Controller
                 $provider->update($fields);
 
                 if (isset($validated['categories'])) {
-                    $provider->categories()->sync(array_unique($validated['categories']));
+                    $provider->categories()->sync($this->skills->syncPayload($validated['categories'], $validated['skills'] ?? null));
                 }
                 if (array_key_exists('service_areas', $validated)) {
                     $provider->areas()->sync(array_unique($validated['service_areas'] ?? []));
@@ -627,6 +643,7 @@ class ServiceProviderApiController extends Controller
             'display_name' => $provider->display_name ?: $provider->name,
             'description' => $provider->description,
             'phone' => $provider->phone,
+            'gender' => $provider->gender,
             'profile_photo_url' => $provider->profile_photo ? Storage::disk('public')->url($provider->profile_photo) : null,
             'verification_status' => $provider->verification_status,
             // เหตุผลที่ทีมงานไม่อนุมัติ — แอปแสดงให้ช่างแก้แล้วสมัครใหม่
@@ -643,7 +660,7 @@ class ServiceProviderApiController extends Controller
             'working_hours_start' => $provider->working_hours_start ? substr((string) $provider->working_hours_start, 0, 5) : null,
             'working_hours_end' => $provider->working_hours_end ? substr((string) $provider->working_hours_end, 0, 5) : null,
             'is_rider' => $provider->rider_id !== null,
-            'categories' => $provider->categories->map(fn ($c) => ['id' => $c->id, 'name' => $c->name, 'icon' => $c->icon, 'color' => $c->color])->values(),
+            'categories' => $provider->categories->map(fn ($c) => ['id' => $c->id, 'name' => $c->name, 'icon' => $c->icon, 'color' => $c->color, 'skills' => $this->skills->saved($c)])->values(),
             'areas' => $provider->areas->map(fn ($a) => ['id' => $a->id, 'name' => $a->name, 'province' => $a->province])->values(),
             'bank' => [
                 'name' => $provider->bank_name,

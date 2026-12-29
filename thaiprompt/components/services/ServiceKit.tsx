@@ -8,12 +8,12 @@ import React from 'react';
 import { Pressable, StyleSheet, View, type KeyboardTypeOptions, type StyleProp, type ViewStyle } from 'react-native';
 import { Image } from 'expo-image';
 import { Text } from '@/components/ui/Text';
-import { Card3D, Icon, Pill, isIconName, type IconName } from '@/components/ui';
+import { Card3D, Icon, Pill, isIconName, selectionHaptic, type IconName } from '@/components/ui';
 import { FocusInput } from '@/components/rider/RiderVisuals';
 import { useTheme, spacing, radii, typography, toneColors } from '@/theme';
 import { APP_INFO } from '@/config/appConfig';
 import { serviceArtFor } from '@/constants/serviceArt';
-import { withProviderWord } from '@/utils/serviceTrades';
+import { stepNumber, withProviderWord } from '@/utils/serviceTrades';
 import {
   BOOKING_STEPS,
   bookingStatusInfo,
@@ -282,6 +282,46 @@ export const FormField: React.FC<{
   );
 };
 
+/** ช่องตัวเลขมีปุ่ม − + (พิมพ์เองก็ได้) */
+export const NumberStepper: React.FC<{
+  label: string;
+  value: string;
+  onChange: (t: string) => void;
+  min?: number | null;
+  max?: number | null;
+  required?: boolean;
+  note?: string;
+  error?: string | null;
+}> = ({ label, value, onChange, min, max, required, note, error }) => {
+  const { colors } = useTheme();
+  const step = (by: number) => {
+    selectionHaptic();
+    onChange(stepNumber(value, by, min, max));
+  };
+  const button = (by: number, icon: IconName, name: string) => (
+    <Pressable onPress={() => step(by)} accessibilityRole="button" accessibilityLabel={`${name}${label}`} style={[styles.center, styles.qtyBtn, { backgroundColor: colors.goldSoft }]}>
+      <Icon name={icon} size={18} color={colors.goldDeep} weight="bold" />
+    </Pressable>
+  );
+  return (
+    <View style={styles.field}>
+      <Text style={[typography.bodySm, styles.label, { color: colors.textStrong }]}>
+        {label}
+        {required ? <Text style={{ color: colors.danger }}> *</Text> : null}
+      </Text>
+      <View style={styles.qtyRow}>
+        {button(-1, 'minus', 'ลด')}
+        <View style={styles.qtyInput}>
+          <FocusInput value={value} onChangeText={(t) => onChange(t.replace(/\D/g, '').slice(0, 6))} placeholder={min != null ? String(min) : '0'} keyboardType="number-pad" maxLength={6} accessibilityLabel={label} invalid={!!error} />
+        </View>
+        {button(1, 'plus', 'เพิ่ม')}
+      </View>
+      {!!error && <Text style={[typography.caption, { color: colors.danger }]}>{error}</Text>}
+      {!error && !!note && <Text style={[typography.caption, { color: colors.textMuted }]}>{note}</Text>}
+    </View>
+  );
+};
+
 /** แถบข้อความแจ้ง (สถานะ/คำเตือน) */
 export const NoticeBar: React.FC<{ tone?: 'info' | 'warning' | 'danger' | 'success' | 'gold'; icon?: IconName; text: string; style?: StyleProp<ViewStyle> }> = ({
   tone = 'info',
@@ -300,6 +340,9 @@ export const NoticeBar: React.FC<{ tone?: 'info' | 'warning' | 'danger' | 'succe
 };
 
 const styles = StyleSheet.create({
+  qtyRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  qtyBtn: { width: 48, height: 48, borderRadius: 14 },
+  qtyInput: { width: 96 },
   flex: { flex: 1 },
   center: { alignItems: 'center', justifyContent: 'center' },
   gapTop: { marginTop: spacing.sm },

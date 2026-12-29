@@ -8,6 +8,7 @@
  */
 
 import { normalizeTradeJob, type TradeJob } from '@/utils/serviceTrades';
+import { normalizeSkillForm, normalizeSkills, skillsFormEntries, toGender, type Gender, type SkillForm, type TradeSkills, type skillsBody } from '@/utils/providerSkills';
 import { apiGet, apiPost, apiUpload, fileFromUri, type ApiResult } from './client';
 import type { AgreementInput } from './serviceBookingApi';
 
@@ -23,6 +24,11 @@ export interface ProviderCategoryOption {
   icon?: string | null;
   image?: string | null;
   color?: string | null;
+  /** กลุ่มอาชีพ + คำค้น (server รุ่นเก่าไม่ส่ง) */
+  group?: string | null;
+  keywords?: string | null;
+  /** ตัวเลือกความถนัด (null = server รุ่นเก่า ไม่แสดงส่วนนี้) */
+  skill_form?: SkillForm | null;
 }
 
 export interface ProviderAreaOption {
@@ -46,6 +52,7 @@ export interface ProviderProfile {
   display_name: string;
   description: string | null;
   phone: string | null;
+  gender: Gender | null;
   profile_photo_url: string | null;
   verification_status: string | null;
   is_active: boolean;
@@ -60,7 +67,7 @@ export interface ProviderProfile {
   working_hours_start: string | null;
   working_hours_end: string | null;
   is_rider: boolean;
-  categories: Array<{ id: number; name: string; icon?: string | null; color?: string | null }>;
+  categories: Array<{ id: number; name: string; icon?: string | null; color?: string | null; skills: TradeSkills }>;
   areas: Array<{ id: number; name: string; province?: string | null }>;
   bank: { name: string | null; account_name: string | null; account_masked: string | null } | null;
   rejection_reason?: string | null;
@@ -143,6 +150,8 @@ export interface ProviderRegisterInput {
   id_card_photo: PickedImage;
   profile_photo?: PickedImage | null;
   categories: number[];
+  gender?: Gender | null;
+  skills?: ReturnType<typeof skillsBody>;
   service_areas: number[];
   service_all_areas: boolean;
   max_distance_km?: number | null;
@@ -160,6 +169,8 @@ export interface ProviderProfileInput {
   phone?: string;
   profile_photo?: PickedImage | null;
   categories?: number[];
+  gender?: Gender | null;
+  skills?: ReturnType<typeof skillsBody>;
   service_areas?: number[];
   service_all_areas?: boolean;
   max_distance_km?: number | null;
@@ -254,6 +265,7 @@ const normalizeMe = (raw: any): ProviderMe => {
           display_name: String(p.display_name ?? ''),
           description: str(p.description),
           phone: str(p.phone),
+          gender: toGender(p.gender),
           profile_photo_url: str(p.profile_photo_url),
           verification_status: str(p.verification_status),
           is_active: bool(p.is_active),
@@ -268,7 +280,7 @@ const normalizeMe = (raw: any): ProviderMe => {
           working_hours_start: str(p.working_hours_start),
           working_hours_end: str(p.working_hours_end),
           is_rider: bool(p.is_rider),
-          categories: Array.isArray(p.categories) ? p.categories.map((c: any) => ({ id: num(c.id), name: String(c.name ?? ''), icon: str(c.icon), color: str(c.color) })) : [],
+          categories: Array.isArray(p.categories) ? p.categories.map((c: any) => ({ id: num(c.id), name: String(c.name ?? ''), icon: str(c.icon), color: str(c.color), skills: normalizeSkills(c.skills) })) : [],
           areas: Array.isArray(p.areas) ? p.areas.map((x: any) => ({ id: num(x.id), name: String(x.name ?? ''), province: str(x.province) })) : [],
           bank: p.bank ? { name: str(p.bank.name), account_name: str(p.bank.account_name), account_masked: str(p.bank.account_masked) } : null,
           rejection_reason: str(p.rejection_reason ?? raw?.rejection_reason),
@@ -296,7 +308,7 @@ export const getProviderRegistrationOptions = async (): Promise<ApiResult<Provid
   return {
     ...res,
     data: {
-      categories: Array.isArray(d.categories) ? d.categories.filter((c: any) => c && c.id) : [],
+      categories: Array.isArray(d.categories) ? d.categories.filter((c: any) => c && c.id).map((c: any) => ({ ...c, skill_form: normalizeSkillForm(c.skill_form) })) : [],
       areas: Array.isArray(d.areas) ? d.areas.filter((a: any) => a && a.id) : [],
       banks: Array.isArray(d.banks) ? d.banks.filter((b: unknown) => typeof b === 'string' && b.trim()) : [],
     },
@@ -315,6 +327,9 @@ const appendCommon = (form: FormData, input: ProviderProfileInput) => {
   if (input.phone !== undefined) form.append('phone', input.phone.replace(/\D/g, ''));
   if (input.profile_photo?.uri) form.append('profile_photo', fileFromUri(input.profile_photo.uri, 'profile') as unknown as Blob);
   if (input.categories) input.categories.forEach((id) => form.append('categories[]', String(id)));
+  if (input.skills) skillsFormEntries(input.skills).forEach(([k, v]) => form.append(k, v));
+  // '' = ไม่ระบุ (server แปลงเป็น null)
+  if (input.gender !== undefined) form.append('gender', input.gender ?? '');
   if (input.service_all_areas !== undefined) form.append('service_all_areas', input.service_all_areas ? '1' : '0');
   if (input.service_areas && !input.service_all_areas) {
     // รายการว่าง: ส่ง service_areas='' (server แปลงเป็น null → ล้างพื้นที่) ไม่งั้น multipart ไม่ส่ง key เลย = ไม่บันทึก
