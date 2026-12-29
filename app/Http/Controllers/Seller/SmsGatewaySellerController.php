@@ -11,15 +11,13 @@ use App\Models\VendorStore;
 use App\Services\SmsGatewaySubscriptionService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Validator;
 
 /**
  * SMS Gateway Seller Controller
  *
  * จัดการ SMS Payment Gateway สำหรับ Seller Dashboard
- * - ดูสถานะ subscription + pricing
- * - สมัคร/ยกเลิก subscription
+ * - ดูสถานะระบบ
  * - จัดการอุปกรณ์ SMS Checker (เพิ่ม/ลบ/ดู QR)
  * - จัดการบัญชีธนาคาร
  *
@@ -72,11 +70,11 @@ class SmsGatewaySellerController extends Controller
     }
 
     // ========================================
-    // MAIN PAGE + SUBSCRIPTION
+    // MAIN PAGE
     // ========================================
 
     /**
-     * หน้าหลัก SMS Gateway — สถานะ + pricing plans
+     * หน้าหลัก SMS Gateway — สถานะระบบ
      * Enterprise → แสดง dashboard / Non-Enterprise → แสดงโฆษณาอัพเกรด
      *
      * GET /seller/sms-gateway
@@ -98,121 +96,9 @@ class SmsGatewaySellerController extends Controller
         }
 
         $status = $this->subscriptionService->getStoreDashboardStatus($store->id);
-        $plans = $this->subscriptionService->getAvailablePlans();
         $downloadUrl = $this->getAppDownloadUrl();
 
-        return view('seller.sms-gateway.index', compact('store', 'status', 'plans', 'downloadUrl'));
-    }
-
-    /**
-     * สมัคร/ต่ออายุแพ็กเกจ — หักเงินจากกระเป๋าร้านก่อนเปิดใช้ (ร้านที่ตั้ง PIN ไว้ต้องส่ง pin มาด้วย)
-     *
-     * POST /seller/sms-gateway/subscribe
-     */
-    public function subscribe(Request $request)
-    {
-        $store = $this->getStore();
-        if (! $store) {
-            return back()->with('error', 'ไม่พบร้านค้า');
-        }
-
-        $validator = Validator::make($request->all(), [
-            'pricing_id' => 'required|integer|exists:sms_gateway_pricing,id',
-            'pin' => 'nullable|string|max:20',
-        ]);
-
-        if ($validator->fails()) {
-            return back()->withErrors($validator);
-        }
-
-        try {
-            // เช็คว่าร้านได้รับยกเว้นหรือไม่
-            if ($this->subscriptionService->isExemptFromPayment($store->id)) {
-                return back()->with('info', 'ร้านค้าของคุณได้รับสิทธิ์ใช้ SMS Gateway ฟรีแล้ว');
-            }
-
-            $subscription = $this->subscriptionService->subscribe(
-                $store->id,
-                (int) Auth::id(),
-                (int) $request->input('pricing_id'),
-                $request->input('pin')
-            );
-
-            // กดซ้ำ / ยังไม่ถึงช่วงต่ออายุ → ได้แถวเดิมกลับมา ไม่มีการหักเงิน
-            if (! $subscription->wasRecentlyCreated) {
-                return back()->with('info', 'ร้านใช้แพ็กเกจนี้อยู่แล้วถึง '.$subscription->expires_at->format('d/m/Y')
-                    .' ไม่มีการหักเงินเพิ่ม ต่ออายุได้เมื่อเหลือไม่เกิน '.SmsGatewaySubscriptionService::RENEW_WINDOW_DAYS.' วัน');
-            }
-
-            return back()->with('success', 'ชำระเงินสำเร็จ! หักจากกระเป๋าร้าน '.number_format((float) $subscription->price, 2)
-                .' บาท ใช้งาน SMS Payment Gateway ได้ถึง '.$subscription->expires_at->format('d/m/Y'));
-        } catch (\DomainException $e) {
-            return back()->with('error', $e->getMessage());
-        } catch (\Throwable $e) {
-            Log::error('SMS Gateway subscribe failed', ['store_id' => $store->id, 'error' => $e->getMessage()]);
-
-            return back()->with('error', 'สมัครแพ็กเกจไม่สำเร็จ กรุณาลองใหม่อีกครั้ง');
-        }
-    }
-
-    /**
-     * เริ่มทดลองใช้ฟรี
-     *
-     * POST /seller/sms-gateway/trial
-     */
-    public function startTrial(Request $request)
-    {
-        $store = $this->getStore();
-        if (! $store) {
-            return back()->with('error', 'ไม่พบร้านค้า');
-        }
-
-        $validator = Validator::make($request->all(), [
-            'pricing_id' => 'required|integer|exists:sms_gateway_pricing,id',
-        ]);
-
-        if ($validator->fails()) {
-            return back()->withErrors($validator);
-        }
-
-        try {
-            $this->subscriptionService->startTrial(
-                $store->id,
-                (int) Auth::id(),
-                (int) $request->input('pricing_id')
-            );
-
-            return back()->with('success', 'เริ่มทดลองใช้ฟรีสำเร็จ!');
-        } catch (\DomainException $e) {
-            return back()->with('error', $e->getMessage());
-        } catch (\Throwable $e) {
-            Log::error('SMS Gateway trial failed', ['store_id' => $store->id, 'error' => $e->getMessage()]);
-
-            return back()->with('error', 'เริ่มทดลองใช้ไม่สำเร็จ กรุณาลองใหม่อีกครั้ง');
-        }
-    }
-
-    /**
-     * ยกเลิก subscription
-     *
-     * POST /seller/sms-gateway/cancel
-     */
-    public function cancel(Request $request)
-    {
-        $store = $this->getStore();
-        if (! $store) {
-            return back()->with('error', 'ไม่พบร้านค้า');
-        }
-
-        $subscription = $this->subscriptionService->getActiveSubscription($store->id);
-        if (! $subscription) {
-            return back()->with('error', 'ไม่พบ subscription ที่ active');
-        }
-
-        $reason = $request->input('reason', 'Cancelled by seller');
-        $this->subscriptionService->cancel($subscription->id, $reason);
-
-        return back()->with('success', 'ยกเลิก subscription สำเร็จ ยังใช้งานได้จนกว่าจะหมดอายุ');
+        return view('seller.sms-gateway.index', compact('store', 'status', 'downloadUrl'));
     }
 
     // ========================================
@@ -266,12 +152,12 @@ class SmsGatewaySellerController extends Controller
 
         // เช็คสิทธิ์ SMS Gateway
         if (! $this->subscriptionService->hasAccess($store->id)) {
-            return back()->with('error', 'กรุณาสมัคร SMS Gateway ก่อน');
+            return back()->with('error', 'ร้านนี้ยังไม่มีสิทธิ์ใช้ SMS Gateway');
         }
 
         // เช็คจำนวนอุปกรณ์
         if (! $this->subscriptionService->canAddDevice($store->id)) {
-            return back()->with('error', 'จำนวนอุปกรณ์เต็มตามแพ็กเกจแล้ว กรุณาอัพเกรดแพ็กเกจ');
+            return back()->with('error', 'จำนวนอุปกรณ์เต็มแล้ว');
         }
 
         $validator = Validator::make($request->all(), [
