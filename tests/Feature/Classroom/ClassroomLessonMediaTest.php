@@ -77,9 +77,12 @@ class ClassroomLessonMediaTest extends TestCase
 
     public function test_three_levels_are_seeded_in_their_own_category_and_in_order(): void
     {
-        $category = ClassroomCategory::query()->where('slug', 'ai-video')->firstOrFail();
+        // ฐานที่ยังไม่มีหมวดนี้ (เครื่องใหม่ที่ใช้ schema dump) ตัว seed ต้องสร้างให้เอง และรันซ้ำไม่ได้หมวดเพิ่ม
+        ClassroomCategory::query()->where('slug', 'ai-video')->delete();
         (new ClassroomSeeder)->run();
         (new ClassroomCurriculumSeeder)->run();
+        (new ClassroomCurriculumSeeder)->run();
+        $category = ClassroomCategory::query()->where('slug', 'ai-video')->sole();
 
         $courses = ClassroomCourse::query()->whereIn('seed_key', self::KEYS)->orderBy('sort_order')->get();
         $this->assertSame(self::KEYS, $courses->pluck('seed_key')->all());
