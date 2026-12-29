@@ -1,5 +1,5 @@
 {{-- กล่อง "ไฟล์พร้อมแล้ว" บนมือถือ ใช้คู่กับ card-export.js (ต้องโหลด business-card.css) --}}
-<div class="nvm-modal" x-show="ready" x-cloak x-transition.opacity role="dialog" aria-modal="true" aria-labelledby="nvm-bc-r-h" @click.self="ready = null" @keydown.escape.window="ready = null">
+<div class="nvm-modal" :class="{ 'is-open': ready }" x-show="ready" x-cloak x-transition.opacity role="dialog" aria-modal="true" aria-labelledby="nvm-bc-r-h" @click.self="ready = null" @keydown.escape.window="ready = null">
     <div class="nvm-card nvm-modal__box">
         <h2 id="nvm-bc-r-h" x-text="ready ? ready.label + ' พร้อมแล้ว' : ''"></h2>
         <p x-text="ready && ready.image ? 'กดค้างที่รูปเพื่อบันทึกลงเครื่อง หรือใช้ปุ่มด้านล่าง' : 'กดปุ่มด้านล่างเพื่อเก็บไฟล์'"></p>

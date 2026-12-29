@@ -767,7 +767,28 @@ input[type="file"].nvm-input::file-selector-button { margin-right: 12px; height:
 .nvm-qr__who b { font-size: 17px; margin-top: 6px; }
 .nvm-qr__who small { font-size: 12px; color: var(--nvm-ink-3); overflow-wrap: anywhere; }
 .nvm-qr__box.is-dim > :not(.nvm-qr__tag) { opacity: .18; filter: grayscale(1); }
-.nvm-qr__box > img { display: block; width: 232px; height: 232px; max-width: 62vw; max-height: 62vw; }
+.nvm-qr__box > img { display: block; width: 232px; height: 232px; max-width: 62vw; max-height: 62vw; object-fit: contain; }
+/* รูป QR ที่แอดมินอัปโหลด (โปสเตอร์ Thai QR แนวตั้ง) — กว้างเต็มกรอบ สูงตามสัดส่วนรูปจริง */
+.nvm-qr__box.nvm-qr__box--photo { box-sizing: border-box; width: min(320px, 100%); padding: 12px; }
+.nvm-qr__box.nvm-qr__box--photo > img { width: 100%; height: auto; max-width: none; max-height: 560px; border-radius: 12px; }
+/* บัญชี + QR ในบิลเติมเงิน: การ์ดกว้างวางคู่กัน การ์ดแคบเรียงลง (ดูความกว้างการ์ด ไม่ใช่จอ) */
+.nvm-pay { container-type: inline-size; }
+.nvm-pay__grid { display: grid; grid-template-columns: minmax(0, 1fr); }
+.nvm-pay__qr { margin-top: 4px; }
+.nvm-pay__act { display: flex; flex-direction: column; align-items: stretch; gap: 10px; margin-top: 22px; text-align: center; }
+.nvm-pay__say { margin: 0; font-size: 14px; line-height: 1.6; color: var(--nvm-ink-2); }
+.nvm-pay__act p > span { display: block; }
+.nvm-pay__say b { font-size: 17px; color: var(--nvm-ink); white-space: nowrap; }
+.nvm-pay__act .nvm-help { margin: 0; font-size: 13px; line-height: 1.55; }
+@container (min-width: 600px) {
+    .nvm-pay__grid.has-qr { grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto 1fr; column-gap: 32px; }
+    .has-qr > .nvm-pay__info { grid-area: 1 / 1; }
+    .has-qr > .nvm-pay__qr { grid-area: 1 / 2 / span 2; width: 272px; margin-top: -10px; }
+    .has-qr > .nvm-pay__act { grid-area: 2 / 1; align-items: flex-start; text-align: left; }
+}
+.nvm-pay-ready .nvm-modal__box > .nvm-bc-ready { width: 100%; height: auto; max-height: 52vh; margin: 0; object-fit: contain; -webkit-touch-callout: default; }
+.nvm-pay-ready .nvm-bc-wrap { flex-wrap: wrap; }
+.nvm-pay-ready .nvm-filter__btns.nvm-bc-wrap > * { flex: 1 1 140px; }
 .nvm-qr__miss { width: 232px; max-width: 62vw; aspect-ratio: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 16px; text-align: center; color: #3c4356; }
 .nvm-qr__miss .nvm-ico { width: 34px; height: 34px; color: #b8862b; }
 .nvm-qr__miss small { font-size: 11.5px; color: #6b7280; }

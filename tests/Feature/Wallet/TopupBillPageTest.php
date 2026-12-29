@@ -190,6 +190,52 @@ class TopupBillPageTest extends TestCase
             ->assertDontSee('ยอดเข้ากระเป๋า');
     }
 
+    /** 🐛 (2026-12-29) รูป QR ที่แอดมินอัปโหลดเป็นโปสเตอร์แนวตั้ง แต่ถูกล็อก 232x232 จนแบน และไม่บอกยอดตรงที่สแกน */
+    public function test_an_uploaded_qr_poster_keeps_its_shape_and_says_the_amount_to_type(): void
+    {
+        $this->ready();
+        PaymentBankAccount::query()->update(['promptpay_id' => null, 'promptpay_type' => null, 'qr_image' => 'payment-qr/poster.jpg']);
+        [$user] = $this->member();
+        $bill = $this->bankBill($user);
+        $pay = number_format((float) $bill->amount, 2, '.', '');
+
+        $html = $this->statusPage($user, $bill)
+            ->assertSee('QR นี้ไม่ได้ใส่ยอดไว้')
+            ->assertSee('<b class="nvm-num">'.$pay.'</b> บาท ให้ตรงทุกสตางค์', false)
+            ->assertSee('บันทึกรูป QR')
+            ->assertSee('member/pay-qr.js', false)
+            ->getContent();
+
+        $this->assertSame(1, preg_match('/<img src="[^"]*payment-qr\/poster\.jpg"[^>]*>/', $html, $img));
+        $this->assertDoesNotMatchRegularExpression('/\s(width|height)=/', $img[0], 'ห้ามล็อกขนาด รูปต้องสูงตามสัดส่วนจริง');
+        $this->assertStringContainsString('nvm-qr__box--photo', $html);
+    }
+
+    public function test_a_promptpay_qr_says_the_amount_is_already_inside(): void
+    {
+        $this->ready();
+        [$user] = $this->member();
+        $bill = $this->bankBill($user);
+
+        $this->statusPage($user, $bill)
+            ->assertSee('อยู่ใน QR แล้ว')
+            ->assertSee('บันทึกรูป QR')
+            ->assertDontSee('QR นี้ไม่ได้ใส่ยอดไว้')
+            ->assertDontSee('nvm-qr__box--photo', false);
+    }
+
+    public function test_an_account_without_any_qr_shows_no_qr_block(): void
+    {
+        $this->ready();
+        PaymentBankAccount::query()->update(['promptpay_id' => null, 'promptpay_type' => null, 'qr_image' => null]);
+        [$user] = $this->member();
+
+        $this->statusPage($user, $this->bankBill($user))
+            ->assertSee('123-4-55514-6')
+            ->assertDontSee('บันทึกรูป QR')
+            ->assertDontSee('member/pay-qr.js', false);
+    }
+
     public function test_an_expired_bill_asks_for_the_slip_instead_of_another_transfer(): void
     {
         $this->ready();
