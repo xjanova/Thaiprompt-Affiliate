@@ -33,9 +33,11 @@
             <div class="min-w-0 flex-1 basis-[280px]">
                 <strong>ให้เครื่องสั่งซื้อแทน</strong>
                 <p class="tr-hint">
-                    {{ $machine ? 'จ่ายด้วย'.SourcingBuyer::PAYMENTS[$machine->paymentMethod()] : 'วิธีจ่ายตั้งในส่วนขยายของเครื่องที่รับงาน' }} · วันนี้จ่ายไปแล้ว <span class="tr-num">{{ number_format($spent, 2) }}</span> จาก <span class="tr-num">{{ number_format($buying['buy_max_day'], 0) }}</span> บาท
-                    @if($buying['buy_mode'] !== 'off' && ! $machine) · เครื่อง Chrome ยังไม่พร้อม (ออฟไลน์ พักอยู่ หรือส่วนขยายต่ำกว่ารุ่น {{ SourcingBuyer::MIN_VERSION }})@endif
+                    @forelse($machines as $m)เครื่อง {{ $m->name }} จ่ายด้วย{{ SourcingBuyer::PAYMENTS[$m->paymentMethod()] }} · @empty วิธีจ่ายตั้งในส่วนขยายของเครื่องที่รับงาน · @endforelse
+                    วันนี้จ่ายไปแล้ว <span class="tr-num">{{ number_format($spent, 2) }}</span> จาก <span class="tr-num">{{ number_format($buying['buy_max_day'], 0) }}</span> บาท
+                    @if($buying['buy_mode'] !== 'off' && $machines->isEmpty()) · เครื่อง Chrome ยังไม่พร้อม (ออฟไลน์ พักอยู่ หรือส่วนขยายต่ำกว่ารุ่น {{ SourcingBuyer::MIN_VERSION }})@endif
                 </p>
+                @if($machines->count() > 1)<p class="tr-hint">เครื่องไหนเตรียมรายการไหน เครื่องนั้นจ่ายและเช็กพัสดุของรายการนั้นจนจบ</p>@endif
             </div>
             @if($buying['buy_mode'] !== 'off')
                 <form method="POST" action="{{ route('admin.lazada-hub.sourcing.buying') }}">
@@ -94,7 +96,7 @@
                     @if($open && $profit !== null)<div @class(['text-tr-danger' => $profit < 0])>{{ $profit < 0 ? 'ขาดทุน' : 'กำไรหลังหัก VAT' }} <span class="tr-num">{{ number_format(abs($profit), 2) }}</span> บาท</div>@endif
                     @if($open)<div class="tr-hint">{{ $p->cost_checked_at ? 'ตรวจราคาเมื่อ '.$p->cost_checked_at->diffForHumans() : 'ยังไม่ได้ตรวจราคาหลังลูกค้าจ่าย' }}</div>@endif
                     @if($p->actual_cost !== null)<div>จ่ายจริง <span class="tr-num">{{ number_format($p->actual_cost, 2) }}</span> บาท</div>@endif
-                    @if($p->external_order_no)<div>เลขคำสั่งซื้อ Lazada <span class="tr-code">{{ $p->external_order_no }}</span></div>@endif
+                    @if($p->external_order_no)<div>เลขคำสั่งซื้อ Lazada <span class="tr-code">{{ $p->external_order_no }}</span>@if($p->worker) · บัญชีในเครื่อง {{ $p->worker->name }}@endif</div>@endif
                     @if($p->tracking_number)
                         @php $track = Carriers::link($p->carrier, $p->tracking_number); @endphp
                         <div>พัสดุ {{ $p->carrier }} <span class="tr-code">{{ $p->tracking_number }}</span>
@@ -105,21 +107,25 @@
                     @elseif($p->tracking_status)<div>สถานะที่ Lazada {{ $p->tracking_status }}</div>@endif
                     @if($p->tracking_note)<div class="tr-hint">{{ $p->tracking_note }}</div>@endif
                     @if($p->tracking_checked_at)<div class="tr-hint">เช็กที่ Lazada เมื่อ {{ $p->tracking_checked_at->diffForHumans() }}</div>@endif
+                    @if($p->canTrack() && ! $p->parcel_delivered_at && $p->worker?->is_active && $p->worker->last_seen_at && ! $machines->contains('id', $p->worker_id))<div class="tr-hint">เครื่อง {{ $p->worker->name }} ยังไม่พร้อม จะเช็กพัสดุต่อเมื่อเครื่องนี้กลับมา</div>@endif
                 </div>
             </div>
 
             @if($open && $buying['buy_mode'] !== 'off' && ! $p->placing_at)
+                @php $away = $buyer->waitsForMachine($p); @endphp
                 <hr class="tr-divider">
                 @if($p->buy_note)
                     <x-royal.alert tone="warning">เครื่องสั่งไม่สำเร็จ: {{ $p->buy_note }}</x-royal.alert>
+                @elseif($away)
+                    <x-royal.alert tone="warning">อนุมัติจ่ายแล้ว แต่{{ $p->worker ? 'เครื่อง '.$p->worker->name.' ' : 'เครื่องที่เตรียมไว้' }}ยังไม่พร้อม (ออฟไลน์หรือพักอยู่) พอกลับมาจะสั่งซื้อให้เอง ถ้ารอไม่ได้ ให้เครื่องที่พร้อมเตรียมใหม่ แล้วอนุมัติอีกครั้ง</x-royal.alert>
                 @elseif($p->approved_at)
-                    <x-royal.alert tone="info">อนุมัติจ่ายแล้ว เครื่องกำลังจะสั่งซื้อ อย่าสั่งเองซ้ำ</x-royal.alert>
+                    <x-royal.alert tone="info">อนุมัติจ่ายแล้ว {{ $p->worker ? 'เครื่อง '.$p->worker->name.' ' : 'เครื่อง' }}กำลังจะสั่งซื้อ อย่าสั่งเองซ้ำ</x-royal.alert>
                 @elseif($p->prepared_at)
                     @php
                         $problem = $buyer->blocker($p);
                         $method = SourcingBuyer::PAYMENTS[$p->payment_method] ?? SourcingBuyer::PAYMENTS[SourcingBuyer::WALLET];
                     @endphp
-                    <p class="text-sm">เครื่องเตรียมไว้แล้ว ยอดที่ Lazada <strong class="tr-num">{{ number_format($p->prepared_total, 2) }}</strong> บาทรวมค่าส่ง · จ่ายด้วย{{ $method }}@if($p->wallet_balance !== null) มี <span class="tr-num">{{ number_format((float) $p->wallet_balance, 2) }}</span> บาท@endif</p>
+                    <p class="text-sm">{{ $p->worker ? 'เครื่อง '.$p->worker->name.' ' : 'เครื่อง' }}เตรียมไว้แล้ว ยอดที่ Lazada <strong class="tr-num">{{ number_format($p->prepared_total, 2) }}</strong> บาทรวมค่าส่ง · จ่ายด้วย{{ $method }}@if($p->wallet_balance !== null) มี <span class="tr-num">{{ number_format((float) $p->wallet_balance, 2) }}</span> บาท@endif</p>
                     @if($problem)
                         <x-royal.alert tone="warning" class="mt-2">{{ $problem }}</x-royal.alert>
                     @else
@@ -131,7 +137,7 @@
                 @else
                     <p class="tr-hint">เครื่องกำลังเตรียมคำสั่งซื้อ ปกติไม่เกิน 15 นาที</p>
                 @endif
-                @if($p->buy_note || ($p->prepared_at && ! $p->approved_at))
+                @if($p->buy_note || $away || ($p->prepared_at && ! $p->approved_at))
                     <form method="POST" action="{{ route('admin.lazada-hub.sourcing.purchases.update', $p) }}" class="mt-2">
                         @csrf @method('PUT') <input type="hidden" name="action" value="retry">
                         <button class="tr-btn tr-btn-sm"><i class="fas fa-rotate" aria-hidden="true"></i> ให้เครื่องเตรียมใหม่</button>
