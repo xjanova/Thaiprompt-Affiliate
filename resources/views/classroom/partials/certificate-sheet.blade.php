@@ -1,6 +1,7 @@
 {{--
     ตัวใบประกาศเรียนจบหลักสูตร (A4 แนวนอน) — ใช้ร่วมกันทั้งหน้าพิมพ์ของเจ้าของและหน้าตรวจสอบสาธารณะ
     พื้นหลังวาดด้วย ChatGPT แยก 6 สาย (public/images/classroom/certificates/{field}.jpg) ไม่มีตัวหนังสือในภาพ
+    คอร์สสร้างคลิปด้วย AI มีแบบของตัวเอง 3 ระดับ พื้นเข้ม (ลายจาก Meta AI ไม่มีโลโก้ของ Meta) — CourseHonours::SPECIAL_CERTIFICATES
     ชื่อ คอร์ส วันที่ รหัส QR พิมพ์ทับด้วยระบบ · ขนาดทุกอย่างเป็น cqw = สัดส่วนกับความกว้างใบ จอเล็กกับกระดาษจึงเหมือนกัน
     ตัวแปร: certificate (ClassroomPresenter::certificatePayload), showScore (bool — หน้าสาธารณะไม่แสดงคะแนน)
 --}}
@@ -10,12 +11,13 @@
     $crtLen = fn (string $t): int => mb_strlen((string) preg_replace('/[\x{0E31}\x{0E34}-\x{0E3A}\x{0E47}-\x{0E4E}]/u', '', $t));
     $crtNameLen = $crtLen($certificate['recipient_name']);
     $crtCourseLen = $crtLen($certificate['course_title']);
+    $crtAi = str_starts_with($certificate['design'], 'ai-');
 @endphp
-<main class="crt-sheet crt-sheet--{{ $certificate['field'] }}" aria-label="ใบประกาศนียบัตรของ {{ $certificate['recipient_name'] }}">
+<main class="crt-sheet crt-sheet--{{ $certificate['design'] }}{{ $crtAi ? ' crt-sheet--ai' : '' }}" aria-label="ใบประกาศนียบัตรของ {{ $certificate['recipient_name'] }}">
     <img class="crt-bg" src="{{ $certificate['design_url'] }}" alt="">
 
     <header class="crt-head">
-        <img class="crt-logo" src="{{ asset('images/brand/thaiprompt-logo-light.png') }}" alt="Thai Prompt">
+        <img class="crt-logo" src="{{ asset($crtAi ? 'images/brand/thaiprompt-logo-dark.png' : 'images/brand/thaiprompt-logo-light.png') }}" alt="Thai Prompt">
         <h1 class="crt-title">ใบประกาศนียบัตร</h1>
         <div class="crt-en">Certificate of Completion</div>
     </header>
@@ -25,7 +27,7 @@
         <p class="crt-name {{ $crtNameLen > 30 ? 'crt-name--xs' : ($crtNameLen > 20 ? 'crt-name--sm' : '') }}" data-crt-fit="width"><span>{{ $certificate['recipient_name'] }}</span></p>
         <p class="crt-sub">ได้เรียนจบหลักสูตร</p>
         <p class="crt-course {{ $crtCourseLen > 90 ? 'crt-course--xs' : ($crtCourseLen > 45 ? 'crt-course--sm' : '') }}" data-crt-fit="height"><span>{{ $certificate['course_title'] }}</span></p>
-        <p class="crt-tier">{{ $certificate['is_core'] ? 'หลักสูตรหลัก' : 'หลักสูตรเสริม' }} · {{ $certificate['field_label'] }}</p>
+        <p class="crt-tier">{{ $certificate['level_label'] ?? ($certificate['is_core'] ? 'หลักสูตรหลัก' : 'หลักสูตรเสริม') }} · {{ $crtAi ? 'สร้างคอนเทนต์วิดีโอด้วย AI' : $certificate['field_label'] }}</p>
         @if($showScore && $certificate['score'] !== null && $certificate['total'])
             <p class="crt-score">ผลสอบท้ายหลักสูตร <b>{{ $certificate['score'] }}/{{ $certificate['total'] }}</b> คะแนน</p>
         @endif
@@ -37,6 +39,9 @@
             <b>{{ $crtIssued ? \App\Models\ZoneManagerAppointment::thaiDate($crtIssued) : '-' }}</b>
             <i></i>
             <small>ออกโดย ห้องเรียนไทยพร้อม · Thaiprompt Platform</small>
+            @if($crtAi)
+                <small class="crt-url">หลักสูตรของไทยพร้อม ไม่ใช่ใบรับรองของ Meta</small>
+            @endif
         </div>
         <img class="crt-trophy" src="{{ $certificate['trophy_url'] }}" alt="">
         <div class="crt-cell">

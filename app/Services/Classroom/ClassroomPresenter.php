@@ -502,6 +502,8 @@ class ClassroomPresenter
     public static function certificatePayload(ClassroomCertificate $cert): array
     {
         $field = $cert->field();
+        $special = CourseHonours::SPECIAL_CERTIFICATES[(string) $cert->course?->seed_key] ?? null;
+        $design = $special['design'] ?? $field;
 
         return [
             'id' => (int) $cert->id,
@@ -516,8 +518,10 @@ class ClassroomPresenter
             'field' => $field,
             'field_label' => $field === ClassroomCourse::AUDIENCE_ALL ? 'ความรู้สำหรับทุกคน' : 'สาย'.ClassroomCourse::AUDIENCES[$field],
             'is_core' => $cert->isCoreCourse(),
-            'design_url' => asset('images/classroom/certificates/'.$field.'.jpg'),
-            'thumb_url' => asset('images/classroom/certificates/'.$field.'-thumb.webp'),
+            'design' => $design,
+            'level_label' => $special['level'] ?? null,
+            'design_url' => asset('images/classroom/certificates/'.$design.'.jpg'),
+            'thumb_url' => asset('images/classroom/certificates/'.$design.'-thumb.webp'),
             'trophy_url' => CourseHonours::image($field),
         ];
     }

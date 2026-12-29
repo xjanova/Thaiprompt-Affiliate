@@ -14,6 +14,7 @@
 @push('styles')
     <link rel="stylesheet" href="{{ asset('theme-nova/member/classroom-video.css') }}?v={{ filemtime(public_path('theme-nova/member/classroom-video.css')) }}">
     <link rel="stylesheet" href="{{ asset('theme-nova/member/classroom-home.css') }}?v={{ filemtime(public_path('theme-nova/member/classroom-home.css')) }}">
+    <link rel="stylesheet" href="{{ asset('theme-nova/member/classroom-lesson-media.css') }}?v={{ filemtime(public_path('theme-nova/member/classroom-lesson-media.css')) }}">
     @if($topic)
         <link rel="stylesheet" href="{{ asset('theme-nova/member/classroom-guide.css') }}?v={{ filemtime(public_path('theme-nova/member/classroom-guide.css')) }}">
     @endif
@@ -122,6 +123,7 @@
 @endsection
 
 @push('scripts')
+<script src="{{ asset('theme-nova/member/classroom-lesson-media.js') }}?v={{ filemtime(public_path('theme-nova/member/classroom-lesson-media.js')) }}" defer></script>
 <script>
     // ── บทความ: นับถอยหลังเวลาอ่าน + ปุ่ม "อ่านจบแล้ว" (เซิร์ฟเวอร์เป็นคนตัดสินเวลาจริง) ──
     window.crArticle = function (cfg) {
@@ -168,7 +170,13 @@
                     wrap.appendChild(table);
                 });
                 box.querySelectorAll('a[href]').forEach((a) => {
-                    if (a.host !== window.location.host || a.querySelector('img')) return;
+                    if (a.querySelector('img')) return;
+                    if (a.host !== window.location.host) {
+                        // เว็บนอก (เช่น meta.ai) เปิดแท็บใหม่ บทเรียนยังอยู่ที่เดิม
+                        a.target = '_blank';
+                        a.rel = 'noopener';
+                        return;
+                    }
                     a.classList.add('nvm-cr-open');
                     a.insertAdjacentHTML('beforeend', '<svg class="nvm-ico" aria-hidden="true"><use href="#nvm-i-chev"/></svg>');
                 });

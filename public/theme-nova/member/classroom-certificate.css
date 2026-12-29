@@ -66,6 +66,37 @@ body.crt-body {
 .crt-code { letter-spacing: .08em; }
 dd.crt-code { font-family: ui-monospace, 'SFMono-Regular', Menlo, monospace; }
 
+/* แบบเฉพาะคอร์สสร้างคลิปด้วย AI — พื้นเข้ม ริบบิ้นแสง 3 ระดับ (ไม่มีโลโก้ของ Meta) · ตัวหนังสือสว่างทั้งใบ
+   ช่องข้อความแคบและสูงกว่าแบบอื่น เพราะริบบิ้นกินมุมล่างทั้งสองข้าง */
+.crt-sheet--ai {
+    --crt-ac: #eaf3ff; --crt-a: #4cc3ff; --crt-b: #6f7bff; --crt-c: #c79bff; --crt-glow: rgba(76, 150, 255, .55);
+    font-family: 'Anuphan', 'Sarabun', sans-serif; color: #dfe6fb; background: #020420;
+}
+.crt-sheet--ai-pro { --crt-ac: #fbeeff; --crt-a: #ff8fd8; --crt-b: #b06bff; --crt-c: #7cc4ff; --crt-glow: rgba(190, 90, 255, .6); background: #12022b; }
+.crt-sheet--ai-advanced { --crt-ac: #fff6df; --crt-a: #ffd98a; --crt-b: #ff9fc4; --crt-c: #c58bff; --crt-glow: rgba(255, 176, 92, .55); background: #02031d; }
+.crt-sheet--ai .crt-head { inset: 5.4cqw 20cqw auto; }
+.crt-sheet--ai .crt-logo { height: 4.2cqw; }
+.crt-sheet--ai .crt-title {
+    padding: .3cqw 0 0; font-size: 4.1cqw; letter-spacing: .01em;
+    color: transparent; background: linear-gradient(95deg, var(--crt-a) 18%, #fff 50%, var(--crt-c) 82%); -webkit-background-clip: text; background-clip: text;
+}
+.crt-sheet--ai .crt-en { font-family: inherit; letter-spacing: .42em; text-indent: .42em; color: var(--crt-a); }
+.crt-sheet--ai .crt-mid { inset: 18.6cqw 14cqw 25.4cqw; gap: .2cqw; }
+.crt-sheet--ai .crt-sub, .crt-sheet--ai .crt-score { color: #c3cdee; }
+.crt-sheet--ai .crt-name {
+    font-family: inherit; line-height: 1.5; padding-top: .16em; font-size: 4.6cqw; text-shadow: 0 0 1.6cqw var(--crt-glow);
+    border-image: linear-gradient(90deg, transparent 10%, var(--crt-a) 32%, #fff 50%, var(--crt-c) 68%, transparent 90%) 1;
+}
+.crt-sheet--ai .crt-name--sm { font-size: 4cqw; }
+.crt-sheet--ai .crt-name--xs { font-size: 3cqw; }
+.crt-sheet--ai .crt-course, .crt-sheet--ai .crt-score b, .crt-sheet--ai .crt-cell b { color: #fff; }
+.crt-sheet--ai .crt-tier { color: #0b0630; font-weight: 700; background: linear-gradient(95deg, var(--crt-a), var(--crt-c)); box-shadow: 0 0 1.8cqw var(--crt-glow); }
+.crt-sheet--ai .crt-foot { inset: auto 15.5cqw 12cqw; grid-template-columns: 1fr 11cqw 1fr; }
+.crt-sheet--ai .crt-cell small { color: #b9c4ea; }
+.crt-sheet--ai .crt-cell i { border-top-color: var(--crt-b); }
+.crt-sheet--ai .crt-trophy { width: 11cqw; height: 11cqw; filter: drop-shadow(0 0 1.2cqw var(--crt-glow)); }
+.crt-sheet--ai .crt-qr { box-shadow: 0 0 0 .14cqw var(--crt-b), 0 0 1.6cqw var(--crt-glow); }
+
 /* หน้าตรวจสอบสาธารณะ */
 .crt-status { display: flex; align-items: center; gap: 14px; padding: 14px 18px; margin-bottom: 18px; border-radius: 16px; }
 .crt-status__ic { flex: none; width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; font-weight: 800; font-size: 22px; color: #fff; }
@@ -93,4 +124,6 @@ dd.crt-code { font-family: ui-monospace, 'SFMono-Regular', Menlo, monospace; }
     .crt-wrap { max-width: none; padding: 0; }
     .crt-noprint, .crt-status, .crt-bar, .crt-note { display: none !important; }
     .crt-sheet { width: 297mm; height: 210mm; aspect-ratio: auto; border-radius: 0; box-shadow: none; -webkit-print-color-adjust: exact; print-color-adjust: exact; page-break-inside: avoid; }
+    /* ตัวหนังสือไล่สีทิ้งเส้นกรอบบาง ๆ ในไฟล์ PDF จึงพิมพ์เป็นสีเดียว */
+    .crt-sheet--ai .crt-title { color: var(--crt-ac); background: none; }
 }

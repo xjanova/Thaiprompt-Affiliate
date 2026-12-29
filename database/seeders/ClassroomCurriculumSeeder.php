@@ -25,7 +25,7 @@ use Illuminate\Support\Facades\Schema;
 class ClassroomCurriculumSeeder extends Seeder
 {
     /** ชุดเส้นทางเศรษฐี + เครื่องมือ เรียงตามลำดับที่อยากให้เรียน (ต่อท้ายชุดพื้นฐานเสมอ) */
-    public const PATH_COURSES = ['path-heart', 'business-pro', 'partner-tools', 'market-shop', 'seller-growth', 'seller-tools', 'member-tools', 'seller-rules', 'ethics-pro', 'sales-craft', 'system-pro'];
+    public const PATH_COURSES = ['path-heart', 'business-pro', 'partner-tools', 'market-shop', 'seller-growth', 'seller-tools', 'member-tools', 'seller-rules', 'ethics-pro', 'sales-craft', 'system-pro', 'ai-video-basic', 'ai-video-pro', 'ai-video-advanced'];
 
     /**
      * หลักสูตรตั้งต้นทั้งหมดตามลำดับ

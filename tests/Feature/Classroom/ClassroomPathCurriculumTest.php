@@ -75,6 +75,15 @@ class ClassroomPathCurriculumTest extends TestCase
 
                 preg_match_all('/\]\((.*?)\)/', $content, $m);
                 foreach ($m[1] as $target) {
+                    // ภาพประกอบต้องมีไฟล์จริง (ไม่มีไฟล์ = ภาพหายเงียบ ๆ) · เว็บภายนอกมีได้เฉพาะเครื่องมือที่สอน
+                    if (str_starts_with($target, 'shot:')) {
+                        $this->assertFileExists(public_path('images/classroom/'.substr($target, 5).'.webp'), "{$key} · {$title}");
+
+                        continue;
+                    }
+                    if ($target === 'https://www.meta.ai/') {
+                        continue;
+                    }
                     $this->assertMatchesRegularExpression('/^page:[a-z0-9._-]+(\?[a-z0-9=&_-]*)?$/', $target, "{$key} · {$title}");
                     $route = explode('?', substr($target, 5))[0];
                     $this->assertTrue(Route::has($route), "{$key} · {$title} ลิงก์ไปหน้าที่ไม่มี: {$route}");
@@ -87,6 +96,7 @@ class ClassroomPathCurriculumTest extends TestCase
                 $this->assertStringNotContainsString('[[', $html, "{$key} · {$title}");
                 $this->assertStringNotContainsString('page:', $html, "{$key} · {$title}");
                 $this->assertStringNotContainsString('| ---', $html, "{$key} · {$title} ตารางไม่ขึ้น");
+                $this->assertStringNotContainsString('shot:', $html, "{$key} · {$title}");
             }
         }
 
