@@ -9,14 +9,15 @@
 import { ApiError, callApi } from './lib/api.js';
 import { pickCommands } from './lib/picks.js';
 import {
-  addToStats, getSettings, getState, getToken, setCurrentJob, updateSettings, updateState,
+  addToStats, getAddedAddresses, getSettings, getState, getToken, setCurrentJob, updateSettings, updateState,
 } from './lib/store.js';
 import {
   JobError, MAX_BODY_BYTES, backoffMs, byteLength, captchaRetryAt, captchaWaitMs, cleanConfig, encodeBody,
   gapWithJitter, nextCaptchaTries, normalizeSite, pick, remainingWait, sleep,
 } from './lib/util.js';
 import { isLazadaUrl } from './platforms/lazada.js';
-import { findHandler, findPlatform } from './platforms/registry.js';
+import { PAYMENTS } from './platforms/lazada-payment.js';
+import { allPlatforms, findHandler, findPlatform } from './platforms/registry.js';
 
 const VERSION = chrome.runtime.getManifest().version;
 const ALARM = 'revive';
@@ -68,6 +69,7 @@ async function safeTurn() {
 
 /** ทำงานหนึ่งรอบ คืน false เมื่อควรหยุดวน */
 async function turn() {
+  await tidyUp();
   const { signal } = interrupter;
   const settings = await getSettings();
   const token = await getToken();
@@ -104,6 +106,8 @@ async function turn() {
         captcha_tries: state.captcha ? state.captcha.tries ?? 1 : 0,
         captcha_retry_in: state.captcha
           ? Math.max(0, Math.round((captchaRetryAt(state.captcha) - startedAt) / 1000)) : null,
+        payment: settings.payment,
+        addresses: Math.min(255, (await getAddedAddresses()).length),
         // ยังไม่มีคุกกี้ที่ยืนยันได้ว่าหมายถึงล็อกอินแล้ว จึงไม่เดา
         logged_in: null,
       },
@@ -125,14 +129,30 @@ async function turn() {
   });
   await refreshBadge();
 
-  if (answer.job) await runJob(auth, answer.job, next, startedAt, trial);
+  if (answer.job) await runJob(auth, answer.job, next, startedAt, trial, settings.payment);
   return true;
 }
 
+/** ลบที่อยู่ลูกค้าที่งานสั่งซื้อเพิ่มไว้ ทำแม้ปิดรับงานแล้ว และทำต่อได้หลังเครื่องดับ */
+async function tidyUp() {
+  if ((await getState()).captcha) return;
+  for (const platform of allPlatforms()) {
+    try {
+      const kept = await platform.tidy();
+      if (kept.length) {
+        await updateState({ lastError: { text: `ไม่ได้ลบที่อยู่ลูกค้าใน Lazada ${kept.length} รายการ (${kept[0]}) กรุณาดูในสมุดที่อยู่`, at: Date.now() } });
+      }
+    } catch (error) {
+      if (error.code === 'captcha') await enterCaptcha(error.captchaUrl);
+      await updateState({ lastError: { text: `${error.message || 'ลบที่อยู่ลูกค้าใน Lazada ไม่สำเร็จ'} จะลองลบที่อยู่ลูกค้าใหม่เอง`, at: Date.now() } });
+    }
+  }
+}
+
 async function hello(auth, signal) {
-  const { enabled } = await getSettings();
+  const { enabled, payment } = await getSettings();
   // works = false: ใช้เลือกสินค้าอย่างเดียว เว็บจะไม่นับว่าเป็นเครื่องที่พร้อมรับงาน
-  const answer = await callApi(auth, '/hello', { version: VERSION, browser: browserName(), works: enabled }, signal);
+  const answer = await callApi(auth, '/hello', { version: VERSION, browser: browserName(), works: enabled, payment }, signal);
   greetedSite = auth.siteUrl;
   await updateState((state) => ({
     conn: 'online',
@@ -171,7 +191,7 @@ async function noteApiFailure(error) {
 
 // ---------------------------------------------------------------- ทำงานหนึ่งชิ้น
 
-async function runJob(auth, job, state, claimedAt, trial) {
+async function runJob(auth, job, state, claimedAt, trial, payment) {
   const platform = findPlatform(job.platform);
   const leaseMs = (Number(job.lease_seconds) || 120) * 1000;
   const leaseEndsAt = claimedAt + leaseMs;
@@ -191,6 +211,7 @@ async function runJob(auth, job, state, claimedAt, trial) {
     result = { ok: true, data: await handler(job.payload, {
       timeoutMs,
       leaseMs,
+      payment,
       // ขออนุญาตเว็บก่อนกดจ่ายเงิน ถามไม่สำเร็จ = ไม่กด
       allow: (seen) => callApi(auth, `/jobs/${encodeURIComponent(job.id)}/confirm`, { lease: job.lease, ...pick(seen, ['total', 'balance', 'payment', 'quantity']) }),
     }) };
@@ -331,7 +352,7 @@ const commands = {
     interrupt();
   },
 
-  async saveSettings({ siteUrl, token, enabled }) {
+  async saveSettings({ siteUrl, token, enabled, payment }) {
     const site = normalizeSite(siteUrl);
     const newToken = String(token ?? '').trim();
     const old = await getSettings();
@@ -340,7 +361,8 @@ const commands = {
     // ไม่ส่งโทเคนของเว็บเดิมไปให้เว็บใหม่
     if (!newToken && site !== old.siteUrl) throw new Error('เปลี่ยนเว็บแล้ว กรุณาใส่โทเคนของเว็บใหม่');
     const works = Boolean(enabled ?? old.enabled);
-    await updateSettings({ siteUrl: site, enabled: works }, newToken);
+    if (payment !== undefined && !Object.hasOwn(PAYMENTS, payment)) throw new Error('กรุณาเลือกวิธีจ่ายเงิน');
+    await updateSettings({ siteUrl: site, enabled: works, payment: payment ?? old.payment }, newToken);
     greetedSite = null;
     await updateState({ conn: works ? 'connecting' : 'stopped', workerName: null, failures: 0, nextAttemptAt: 0 });
     interrupt();

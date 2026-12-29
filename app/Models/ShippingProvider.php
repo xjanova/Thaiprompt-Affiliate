@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\Carriers;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
@@ -86,11 +87,7 @@ class ShippingProvider extends Model
      */
     public function getTrackingLink(string $trackingNumber): ?string
     {
-        if (! $this->tracking_url || ! $trackingNumber) {
-            return null;
-        }
-
-        return str_replace('{tracking_number}', $trackingNumber, $this->tracking_url);
+        return Carriers::fill($this->tracking_url, $trackingNumber);
     }
 
     /**

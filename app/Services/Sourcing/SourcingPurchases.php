@@ -12,6 +12,7 @@ use App\Models\Sourcing\SourcingWorker;
 use App\Models\User;
 use App\Services\RiderNotificationService;
 use App\Services\Shop\SellerOrderService;
+use App\Support\Carriers;
 use App\Support\SourcingSettings;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -198,16 +199,17 @@ class SourcingPurchases
     /**
      * ได้เลขพัสดุแล้ว — ส่งครบทุกรายการของออเดอร์เมื่อไร แจ้งส่งให้ลูกค้าเมื่อนั้น
      *
+     * @param  int|null  $adminId  null = เครื่องเช็กเจอเลขพัสดุเอง
      * @return bool แจ้งส่งออเดอร์ของลูกค้าให้แล้วหรือยัง
      *
      * @throws ValidationException
      */
-    public function markShipped(SourcingPurchase $purchase, string $tracking, string $carrier, int $adminId): bool
+    public function markShipped(SourcingPurchase $purchase, string $tracking, string $carrier, ?int $adminId): bool
     {
         $this->transition($purchase, [SourcingPurchase::ORDERED], [
             'status' => SourcingPurchase::SHIPPED, 'tracking_number' => $tracking, 'carrier' => $carrier,
-            'shipped_at' => now(), 'handled_by' => $adminId,
-        ]);
+            'shipped_at' => now(),
+        ] + ($adminId ? ['handled_by' => $adminId] : []));
 
         $order = Order::with('items')->find($purchase->order_id);
         $seller = User::find(Product::findOfficialSellerId());
@@ -223,11 +225,17 @@ class SourcingPurchases
         }
 
         try {
-            app(SellerOrderService::class)->perform($order, $seller, 'ship', ['tracking_number' => $tracking, 'provider' => $carrier]);
+            app(SellerOrderService::class)->perform($order, $seller, 'ship',
+                ['tracking_number' => $tracking, 'provider' => $carrier, 'shipping_provider_id' => Carriers::provider($carrier)?->id]);
 
             return true;
         } catch (\Throwable $e) {
             Log::warning('Sourcing: แจ้งส่งออเดอร์ไม่สำเร็จ', ['order_id' => $order->id, 'error' => $e->getMessage()]);
+            if ($adminId === null) {
+                app(RiderNotificationService::class)->notifyAdmins('มีเลขพัสดุแล้ว แต่แจ้งส่งให้ลูกค้าไม่ได้',
+                    "ออเดอร์ {$order->order_number} ได้เลขพัสดุ {$tracking} ({$carrier}) กรุณาตรวจสถานะออเดอร์แล้วแจ้งส่งเอง",
+                    ['order_id' => $order->id], route('admin.lazada-hub.sourcing.purchases', ['status' => SourcingPurchase::SHIPPED]), 'sourcing_alert');
+            }
 
             return false;
         }

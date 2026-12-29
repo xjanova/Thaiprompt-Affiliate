@@ -22,6 +22,10 @@
     $odIsCod = $order->isCod();
     $odCanPay = $order->canRetryPayment() && ! $odIsCod;
     $odCancelled = in_array($order->status, ['cancelled', 'refunded'], true);
+    // 🧾 โอนแล้วระบบไม่เห็นเงิน: สลิปที่รอตรวจ / บิลที่ยังแนบสลิปได้
+    $odGateways = app(\App\Services\PaymentGatewayService::class);
+    $odSlipBill = $order->payment_status === 'paid' ? null : $odGateways->orderSlipBill($order, true);
+    $odCanSlip = ! $odSlipBill && $odGateways->orderBillsForSlip($order)->isNotEmpty();
 
     // งานไรเดอร์ที่ยังวิ่งอยู่ → แผนที่สด
     $odJob = $order->isRiderDelivery() ? \App\Models\RiderJob::forSource($order)->latest('id')->first() : null;
@@ -127,11 +131,54 @@
     </div>
 </section>
 
+{{-- ข้อความสำเร็จ/ผิดพลาด (session flash) แสดงเป็น toast จาก layouts.user-nova ที่เดียว ไม่ซ้ำในหน้า --}}
+
+{{-- ── ชำระเงิน: อยู่บนสุดของหน้า (2026-12-29 เดิมอยู่คอลัมน์ข้าง บนมือถือเลยไปอยู่ท้ายหน้า) ── --}}
+@if($odSlipBill)
+    <section class="nvm-card nvm-alert" aria-labelledby="nvm-os-od-pay-h" data-tour="order.order-detail.pay">
+        <img class="nvm-alert__img" src="{{ asset('images/nova/wallet/hourglass.webp') }}" alt="" width="56" height="56" loading="lazy">
+        <div class="nvm-alert__txt">
+            <b id="nvm-os-od-pay-h">ได้รับสลิปแล้ว กำลังตรวจสอบ</b>
+            <p>ไม่ต้องโอนซ้ำ ตรวจผ่านแล้วเงินเข้ากระเป๋า{{ $odCanPay ? ' และระบบหักจ่ายคำสั่งซื้อนี้ให้เอง' : 'ของคุณ' }}</p>
+        </div>
+        <a class="nvm-btn nvm-btn--gold" href="{{ route('checkout.slip', $order->id) }}">ดูผลตรวจสลิป</a>
+    </section>
+@elseif($odCanPay)
+    <section class="nvm-card nvm-alert" aria-labelledby="nvm-os-od-pay-h" data-tour="order.order-detail.pay">
+        <img class="nvm-alert__img" src="{{ asset('images/nova/wallet/hourglass.webp') }}" alt="" width="56" height="56" loading="lazy">
+        <div class="nvm-alert__txt">
+            <b id="nvm-os-od-pay-h">รอชำระเงิน <span class="nvm-num">฿{{ number_format((float) $order->total_amount, 2) }}</span></b>
+            <p>เลือกจ่ายจากกระเป๋าเงิน พร้อมเพย์ หรือวิธีอื่นได้ในหน้าถัดไป</p>
+        </div>
+        <form method="POST" action="{{ route('orders.retry-payment', $order->id) }}" class="nvm-w-full" x-data="{ busy: false }" @submit="if (busy) { $event.preventDefault(); } busy = true">
+            @csrf
+            <button type="submit" class="nvm-btn nvm-btn--gold nvm-btn--block" :disabled="busy"><svg class="nvm-ico"><use href="#nvm-i-card"/></svg>ชำระเงินตอนนี้</button>
+        </form>
+        {{-- 🪙 จ่ายด้วยเหรียญ TPIX (แสดงเมื่อแอดมินเปิดรับ) — ยอดคิดตามราคาจริงจากพูล TPIX DEX --}}
+        @if(RouteFacade::has('tpix-pay.order') && app(\App\Services\TpixPay\TpixPaySettings::class)->paymentsEnabled())
+            <form class="nvm-w-full" method="POST" action="{{ route('tpix-pay.order', $order->id) }}" x-data="{ busy: false }" @submit="if (busy) { $event.preventDefault(); } busy = true">
+                @csrf
+                <button type="submit" class="nvm-btn nvm-btn--line nvm-btn--block" :disabled="busy"><svg class="nvm-ico"><use href="#nvm-i-wallet"/></svg>จ่ายด้วยเหรียญ TPIX</button>
+            </form>
+            <x-tpix-price :thb="$order->total_amount" size="lg" />
+        @endif
+        @if($odCanSlip)
+            <a class="nvm-btn nvm-btn--line nvm-btn--block nvm-w-full" href="{{ route('checkout.slip', $order->id) }}">โอนแล้วแต่ยังรอชำระ? แนบสลิป</a>
+        @endif
+    </section>
+@elseif($odCanSlip)
+    <section class="nvm-card nvm-alert nvm-alert--info">
+        <span class="nvm-alert__ic"><svg class="nvm-ico"><use href="#nvm-i-info"/></svg></span>
+        <div class="nvm-alert__txt">
+            <b>โอนเงินไปแล้วแต่คำสั่งซื้อถูกยกเลิก?</b>
+            <p>แนบสลิปได้ ตรวจผ่านแล้วเงินเข้ากระเป๋าของคุณ</p>
+        </div>
+        <a class="nvm-btn nvm-btn--line" href="{{ route('checkout.slip', $order->id) }}">แนบสลิป</a>
+    </section>
+@endif
+
 {{-- 💬📞 แชท + โทรในระบบระหว่างออเดอร์ (2026-12-20) — ไม่ใช่ผู้ร่วมห้อง/ออเดอร์ไม่มีห้อง = ไม่แสดง --}}
 @include('order-chat._widget', ['chatType' => 'shop', 'chatOrderId' => $order->id])
-
-
-{{-- ข้อความสำเร็จ/ผิดพลาด (session flash) แสดงเป็น toast จาก layouts.user-nova ที่เดียว ไม่ซ้ำในหน้า --}}
 
 <div class="nvm-split">
     <div class="nvm-stack">
@@ -382,28 +429,6 @@
                 <p class="nvm-note"><svg class="nvm-ico"><use href="#nvm-i-send"/></svg><span><b>หมายเหตุถึงร้าน:</b> {{ $order->customer_notes }}</span></p>
             @endif
         </section>
-
-        @if($odCanPay)
-            <section class="nvm-card nvm-alert" aria-labelledby="nvm-os-od-pay-h" data-tour="order.order-detail.pay">
-                <img class="nvm-alert__img" src="{{ asset('images/nova/wallet/hourglass.webp') }}" alt="" width="56" height="56" loading="lazy">
-                <div class="nvm-alert__txt">
-                    <b id="nvm-os-od-pay-h">รอชำระเงิน</b>
-                    <p>คำสั่งซื้อนี้ยังไม่ได้ชำระ กดเพื่อชำระเงินต่อ</p>
-                </div>
-                <form class="nvm-w-full" method="POST" action="{{ route('orders.retry-payment', $order->id) }}" x-data="{ busy: false }" @submit="if (busy) { $event.preventDefault(); } busy = true">
-                    @csrf
-                    <button type="submit" class="nvm-btn nvm-btn--gold nvm-btn--block" :disabled="busy"><svg class="nvm-ico"><use href="#nvm-i-card"/></svg>ชำระเงินตอนนี้</button>
-                </form>
-                {{-- 🪙 จ่ายด้วยเหรียญ TPIX (แสดงเมื่อแอดมินเปิดรับ) — ยอดคิดตามราคาจริงจากพูล TPIX DEX --}}
-                @if(! $odIsCod && RouteFacade::has('tpix-pay.order') && app(\App\Services\TpixPay\TpixPaySettings::class)->paymentsEnabled())
-                    <form class="nvm-w-full" method="POST" action="{{ route('tpix-pay.order', $order->id) }}" x-data="{ busy: false }" @submit="if (busy) { $event.preventDefault(); } busy = true">
-                        @csrf
-                        <button type="submit" class="nvm-btn nvm-btn--line nvm-btn--block" :disabled="busy"><svg class="nvm-ico"><use href="#nvm-i-wallet"/></svg>จ่ายด้วยเหรียญ TPIX</button>
-                    </form>
-                    <x-tpix-price :thb="$order->total_amount" size="lg" />
-                @endif
-            </section>
-        @endif
 
         @if($order->canBeCancelled())
             <section class="nvm-card nvm-box" id="cancel" aria-labelledby="nvm-os-od-cc-h" data-tour="order.order-detail.cancel" x-data="{ reason: @js((string) old('reason', '')), busy: false }">

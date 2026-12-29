@@ -32,6 +32,7 @@ class SourcingResults
         return match ($job->type) {
             SourcingJob::SEARCH => $this->search($job, $data),
             SourcingJob::ORDER => app(SourcingBuyer::class)->finished($job, $data),
+            SourcingJob::TRACK => app(SourcingTracking::class)->finished($job, $data),
             default => $this->product($job, $data),
         };
     }

@@ -648,6 +648,18 @@ class SmsCheckerAdminController extends Controller
             }
             $order->setRawAttributes($locked->getAttributes(), true);
 
+            // 🧾 ลูกค้าแนบสลิปของออเดอร์นี้ไว้แล้ว → ยืนยันตรงนี้แล้วไปอนุมัติสลิปอีก = เงินเข้ากระเป๋าสองรอบ
+            if (app(\App\Services\PaymentGatewayService::class)->orderSlipBill($order, true)) {
+                DB::rollBack();
+
+                return redirect()
+                    ->back()
+                    ->with('error', "คำสั่งซื้อ #{$order->id} มีสลิปรอตรวจอยู่ กรุณาอนุมัติที่หน้าสลิปเติมเงิน ระบบจะจ่ายคำสั่งซื้อนี้ให้เอง");
+            }
+
+            // 💰 (2026-12-29) เงินเข้ากระเป๋าผู้ซื้อก่อนแล้วตัดชำระ เหมือนทางจ่ายอัตโนมัติ (completeOrderPayment)
+            app(\App\Services\Payment\DirectPaymentWallet::class)->passOrder($order, $order->paymentTransaction);
+
             // อัปเดตสถานะ order
             $order->update([
                 'payment_status' => 'paid',

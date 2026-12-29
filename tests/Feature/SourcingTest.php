@@ -22,6 +22,7 @@ use App\Services\Sourcing\SourcingPublisher;
 use App\Services\Sourcing\SourcingPurchases;
 use App\Services\Sourcing\SourcingQueue;
 use App\Services\Sourcing\SourcingSelector;
+use App\Services\Sourcing\SourcingTracking;
 use App\Support\SourcingSettings;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Queue;
@@ -433,9 +434,9 @@ class SourcingTest extends TestCase
         [$order, $purchase, $admin, $url] = $this->paidOrderReadyToBuy();
         $buyer = app(SourcingBuyer::class);
 
-        $this->api('claim', ['wait' => 0, 'version' => '1.1.0'])->assertJsonPath('job', null);
+        $this->api('claim', ['wait' => 0, 'version' => '1.3.0'])->assertJsonPath('job', null);
         $this->assertNull($buyer->plan(), 'ส่วนขยายรุ่นเก่าสั่งซื้อไม่เป็น');
-        $this->api('claim', ['wait' => 0, 'version' => '1.2.0']);
+        $this->api('claim', ['wait' => 0, 'version' => '1.4.0']);
 
         $this->assertFalse($buyer->plan()->payload['place']);
         $this->assertNull($buyer->plan(), 'ทำทีละรายการ');
@@ -446,7 +447,7 @@ class SourcingTest extends TestCase
         $this->assertStringContainsString('-s23924846227.html', $job['payload']['url']);
         $this->assertSame(300, $job['lease_seconds']);
         $this->allow($job)->assertJsonPath('go', false);
-        $this->finish($job, ['placed' => false, 'total' => 303, 'balance' => 0]);
+        $this->finish($job, ['placed' => false, 'total' => 303, 'balance' => 0, 'payment' => 'wallet']);
 
         $this->actingAs($admin)->put($url, ['action' => 'approve'])->assertSessionHasErrors('purchase');
         $purchase->refresh()->update(['wallet_balance' => 1000]);
@@ -476,7 +477,7 @@ class SourcingTest extends TestCase
     {
         [$order, $purchase, $admin, $url] = $this->paidOrderReadyToBuy();
         $purchase->update(['prepared_at' => now(), 'prepared_total' => 303, 'wallet_balance' => 1000, 'approved_at' => now(), 'approved_by' => $admin->id]);
-        $this->api('claim', ['wait' => 0, 'version' => '1.2.0']);
+        $this->api('claim', ['wait' => 0, 'version' => '1.4.0']);
         app(SourcingBuyer::class)->plan();
         $job = $this->claim('order');
         $this->allow($job)->assertJsonPath('go', true);
@@ -496,12 +497,138 @@ class SourcingTest extends TestCase
         $this->actingAs($admin)->put($url, ['action' => 'ordered', 'external_order_no' => '99887766'])->assertSessionHasNoErrors();
     }
 
+    public function test_the_payment_chosen_in_the_extension_is_the_only_one_that_may_pay(): void
+    {
+        [, $purchase, $admin, $url] = $this->paidOrderReadyToBuy();
+        $claim = fn (array $state = []) => $this->api('claim', ['wait' => 0, 'version' => '1.4.0', 'state' => $state])->assertOk();
+        $claim(['payment' => 'card', 'addresses' => 2]);
+        $this->assertSame(['card', 2], [$this->worker->fresh()->payment, $this->worker->fresh()->addresses_left]);
+        $this->actingAs($admin)->get(route('admin.lazada-hub.sourcing.index'))->assertOk()->assertSee('จ่ายที่ Lazada ด้วยบัตรที่บันทึกไว้ใน Lazada')->assertSee('ที่อยู่ลูกค้าค้างในสมุดที่อยู่ Lazada 2 รายการ');
+
+        $buyer = app(SourcingBuyer::class);
+        $buyer->plan();
+        // บัตรไม่บอกยอดคงเหลือ ต้องไม่ถูกมองว่าเงินไม่พอ
+        $this->finish($this->claim('order'), ['placed' => false, 'total' => 303, 'balance' => null, 'payment' => 'card']);
+        $this->assertNull($buyer->blocker($purchase->fresh()));
+        $this->actingAs($admin)->get(route('admin.lazada-hub.sourcing.purchases'))->assertOk()->assertSee('จ่ายด้วยบัตรที่บันทึกไว้ใน Lazada')->assertDontSee('จากวอลเลต');
+        $this->travel(6)->minutes();
+        $claim(['payment' => 'card']);
+        $this->actingAs($admin)->put($url, ['action' => 'approve'])->assertSessionHasNoErrors();
+
+        $job = $this->claim('order');
+        $card = ['payment' => 'card', 'balance' => null];
+        $this->allow($job)->assertJsonPath('go', false);
+        $this->allow($job, ['payment' => 'cod', 'balance' => null])->assertJsonPath('go', false);
+        $this->worker->fresh()->update(['payment' => 'truemoney']);
+        $this->allow($job, ['payment' => 'truemoney', 'balance' => null])->assertJsonPath('go', false)->assertJsonPath('reason', 'วิธีจ่ายเปลี่ยนไปจากที่อนุมัติไว้ กรุณาเตรียมและอนุมัติใหม่');
+        $this->worker->fresh()->update(['payment' => 'card']);
+        $this->allow($job, $card)->assertJsonPath('go', true);
+        $this->finish($job, ['placed' => true, 'paid' => false, 'needs_person' => true, 'total' => 303, 'balance' => null, 'payment' => 'card', 'order_no' => null]);
+        $this->assertSame([SourcingPurchase::ATTENTION, 'card'], [$purchase->fresh()->status, $purchase->fresh()->payment_method]);
+        $this->assertStringContainsString('รอคนยืนยันรหัส', $purchase->fresh()->note);
+    }
+
+    public function test_an_unknown_payment_falls_back_to_the_wallet_and_the_wallet_must_show_its_balance(): void
+    {
+        [, $purchase, $admin] = $this->paidOrderReadyToBuy();
+        $purchase->update(['prepared_at' => now(), 'prepared_total' => 303, 'wallet_balance' => 1000, 'approved_at' => now(), 'approved_by' => $admin->id]);
+        $this->api('claim', ['wait' => 0, 'version' => '1.4.0', 'state' => ['payment' => 'cod']])->assertOk();
+        app(SourcingBuyer::class)->plan();
+        $job = $this->claim('order');
+        $this->allow($job, ['payment' => 'cod'])->assertJsonPath('go', false);
+        $this->allow($job, ['balance' => null])->assertJsonPath('go', false);
+        $this->allow($job)->assertJsonPath('go', true);
+    }
+
+    public function test_the_parcel_number_found_at_lazada_ships_the_customer_order_with_the_right_carrier_link(): void
+    {
+        [$order, $purchase, $admin] = $this->orderedAtLazada();
+        $tracking = app(SourcingTracking::class);
+
+        $this->assertSame(0, $tracking->plan(), 'เพิ่งสั่งไม่ต้องรีบเช็ก');
+        $this->travel(2)->hours();
+        $this->api('claim', ['wait' => 0, 'version' => '1.3.0']);
+        $this->assertSame(0, $tracking->plan(), 'ส่วนขยายรุ่นเก่าเช็กพัสดุไม่เป็น');
+        $this->api('claim', ['wait' => 0, 'version' => '1.4.0']);
+        $this->assertSame(1, $tracking->plan());
+        $tracking->plan();
+        $this->assertSame(1, SourcingJob::where('type', 'track')->count(), 'งานเดิมยังค้างต้องไม่ซ้ำ');
+        $this->api('claim', ['wait' => 0, 'state' => ['captcha' => true, 'captcha_trial' => true]])->assertJsonPath('job', null);
+
+        $job = $this->claim('track');
+        $this->assertSame(['order_no' => '1234567890123'], $job['payload']);
+        $this->finish($job, $this->lazadaOrder([]));
+        $this->assertSame([SourcingPurchase::ORDERED, 'ร้านยังไม่ส่งของ'], [$purchase->fresh()->status, $purchase->fresh()->tracking_status]);
+        $this->assertSame(0, $tracking->plan(), 'เพิ่งเช็กไป');
+
+        $this->travel(4)->hours();
+        $this->api('claim', ['wait' => 0]);
+        $this->assertSame(1, $tracking->plan());
+        $this->finish($this->claim('track'), $this->lazadaOrder([$this->parcel()]));
+        $purchase->refresh();
+        $order->refresh();
+        $this->assertSame([SourcingPurchase::SHIPPED, 'TH0123456789A', 'Flash TH TAP', 'อยู่กับบริษัทขนส่ง'], [$purchase->status, $purchase->tracking_number, $purchase->carrier, $purchase->tracking_status]);
+        $this->assertSame(['shipped', 'TH0123456789A'], [$order->status, $order->tracking_number]);
+        $this->assertSame('https://www.flashexpress.co.th/fle/tracking?se=TH0123456789A', $order->tracking_url);
+        $this->actingAs($admin)->get(route('admin.lazada-hub.sourcing.purchases', ['status' => 'shipped']))->assertOk()
+            ->assertSee('https://www.flashexpress.co.th/fle/tracking?se=TH0123456789A', false)->assertSee('เช็กพัสดุตอนนี้');
+
+        $this->travel(13)->hours();
+        $this->api('claim', ['wait' => 0]);
+        $this->assertSame(1, $tracking->plan());
+        $this->finish($this->claim('track'), $this->lazadaOrder([$this->parcel(['delivered' => true, 'status' => 'สินค้าส่งแล้ว'])]));
+        $this->assertNotNull($purchase->fresh()->parcel_delivered_at);
+        $this->assertSame('shipped', $order->fresh()->status, 'ลูกค้าเป็นคนยืนยันรับของ');
+        $this->travel(13)->hours();
+        $this->api('claim', ['wait' => 0]);
+        $this->assertSame(0, $tracking->plan(), 'ถึงแล้วเลิกตาม');
+    }
+
+    public function test_an_order_lazada_cancelled_or_that_is_not_ours_goes_to_a_person(): void
+    {
+        [$order, $purchase, $admin, $url] = $this->orderedAtLazada();
+        $this->actingAs($admin)->put($url, ['action' => 'track'])->assertSessionHas('success');
+        $this->finish($this->claim('track'), $this->lazadaOrder([$this->parcel()], ['item_id' => '999']));
+        $this->assertSame(SourcingPurchase::ORDERED, $purchase->fresh()->status);
+        $this->assertStringContainsString('ไม่มีสินค้าที่ลูกค้าซื้อ', $purchase->fresh()->tracking_note);
+
+        $this->actingAs($admin)->put($url, ['action' => 'track'])->assertSessionHas('success');
+        $this->finish($this->claim('track'), $this->lazadaOrder([$this->parcel(['provider' => ''])]));
+        $this->assertSame(SourcingPurchase::ORDERED, $purchase->fresh()->status, 'ไม่รู้ขนส่งห้ามเดา');
+
+        $this->actingAs($admin)->put($url, ['action' => 'track'])->assertSessionHas('success');
+        $this->finish($this->claim('track'), null, 'login');
+        $this->assertStringContainsString('ไม่สำเร็จ', $purchase->fresh()->tracking_note);
+
+        $this->actingAs($admin)->put($url, ['action' => 'track'])->assertSessionHas('success');
+        $this->finish($this->claim('track'), $this->lazadaOrder([], ['status' => 'cancel']));
+        $this->assertSame([SourcingPurchase::ATTENTION, 'ยกเลิก'], [$purchase->fresh()->status, $purchase->fresh()->tracking_status]);
+        $this->assertSame('paid', $order->fresh()->status);
+        $this->actingAs($admin)->put($url, ['action' => 'track'])->assertSessionHasErrors('purchase');
+    }
+
+    public function test_a_carrier_typed_wrong_by_hand_is_corrected_from_lazada(): void
+    {
+        [$order, $purchase, $admin, $url] = $this->orderedAtLazada();
+        $this->actingAs($admin)->put($url, ['action' => 'shipped', 'tracking_number' => 'TH0123456789A', 'carrier' => 'Kerry'])->assertSessionHasNoErrors();
+        $this->assertStringContainsString('kex-express', $order->fresh()->tracking_url);
+
+        $this->actingAs($admin)->put($url, ['action' => 'track'])->assertSessionHas('success');
+        $this->finish($this->claim('track'), $this->lazadaOrder([$this->parcel()]));
+        $this->assertStringContainsString('flashexpress', $order->fresh()->tracking_url);
+
+        $this->actingAs($admin)->put($url, ['action' => 'track']);
+        $this->finish($this->claim('track'), $this->lazadaOrder([$this->parcel(['number' => 'TH9999999999B'])]));
+        $this->assertSame('TH0123456789A', $order->fresh()->tracking_number, 'เลขไม่ตรงให้คนตรวจ ไม่ทับเอง');
+        $this->assertStringContainsString('ไม่ตรงกับเลขที่บันทึกไว้', $purchase->fresh()->tracking_note);
+    }
+
     public function test_spending_caps_the_stop_button_and_failures_keep_the_money_safe(): void
     {
         [$order, $purchase, $admin, $url] = $this->paidOrderReadyToBuy();
         $buying = route('admin.lazada-hub.sourcing.buying');
         $this->actingAs($admin)->put($buying, ['buy_mode' => 'auto'])->assertSessionHasErrors('buy_mode');
-        $this->api('claim', ['wait' => 0, 'version' => '1.2.0']);
+        $this->api('claim', ['wait' => 0, 'version' => '1.4.0']);
         $buyer = app(SourcingBuyer::class);
         $buyer->plan();
         $this->finish($this->claim('order'), null, 'address');
@@ -700,6 +827,28 @@ class SourcingTest extends TestCase
         $this->assertSame(SourcingPurchase::WAITING, $purchase->status);
 
         return [$order, $purchase, $this->admin(), route('admin.lazada-hub.sourcing.purchases.update', $purchase)];
+    }
+
+    /** แอดมินสั่งที่ Lazada แล้ว รอเลขพัสดุ */
+    private function orderedAtLazada(): array
+    {
+        [$order, $purchase, $admin, $url] = $this->paidOrderReadyToBuy();
+        $this->seed(\Database\Seeders\ShippingProviderSeeder::class);
+        $this->api('claim', ['wait' => 0, 'version' => '1.4.0']);
+        app(SourcingPurchases::class)->markOrdered($purchase, '1234567890123', 303, $admin->id);
+
+        return [$order, $purchase->fresh(), $admin, $url];
+    }
+
+    /** หน้าคำสั่งซื้อที่ Lazada ตามรูปแบบที่ส่วนขยายส่งมา */
+    private function lazadaOrder(array $parcels, array $item = []): array
+    {
+        return ['items' => [$item + ['item_id' => self::ITEM, 'sku_id' => '23924846227', 'status' => '']], 'parcels' => $parcels];
+    }
+
+    private function parcel(array $over = []): array
+    {
+        return $over + ['provider' => 'Flash TH TAP', 'number' => 'TH0123456789A', 'status' => 'อยู่กับบริษัทขนส่ง', 'event' => 'พัสดุถึงศูนย์คัดแยก', 'event_at' => '29 ธ.ค. 10:00', 'delivered' => false];
     }
 
     /** @param array<string, mixed> $over */

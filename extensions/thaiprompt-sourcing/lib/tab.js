@@ -66,6 +66,11 @@ export async function clearWorkerTab() {
   await chrome.tabs.update(workerTabId, { url: BLANK }).catch(() => {});
 }
 
+/** ยกแท็บที่เปิดอยู่ให้คนทำต่อ งานถัดไปจะเปิดแท็บใหม่ */
+export async function releaseWorkerTab() {
+  await chrome.storage.session.remove('workerTabId');
+}
+
 /**
  * เปลี่ยนแท็บทำงานที่ค้าง
  * เปิดแท็บใหม่ก่อนปิดแท็บเก่าเสมอ เพราะถ้าปิดแท็บสุดท้าย Chrome จะปิดตัวไปด้วย

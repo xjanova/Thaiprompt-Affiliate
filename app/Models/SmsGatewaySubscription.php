@@ -132,34 +132,16 @@ class SmsGatewaySubscription extends Model
     }
 
     /**
-     * ยกเลิก subscription (ปิด auto_renew, ยังใช้ได้จนหมดอายุ)
+     * ยกเลิก subscription — ร้านจ่ายรอบนี้แล้ว จึงคง status ไว้ให้ใช้ต่อได้จนหมดอายุ (เหมือนแพ็กเกจร้าน)
      */
     public function cancel(?string $reason = null): bool
     {
-        $this->status = 'cancelled';
         $this->cancelled_at = now();
         $this->auto_renew = false;
 
         if ($reason) {
             $this->notes = $reason;
         }
-
-        return $this->save();
-    }
-
-    /**
-     * ต่ออายุ subscription
-     */
-    public function renew(): bool
-    {
-        if ($this->plan_type === 'monthly') {
-            $this->expires_at = ($this->expires_at ?? now())->addMonth();
-        } elseif ($this->plan_type === 'yearly') {
-            $this->expires_at = ($this->expires_at ?? now())->addYear();
-        }
-
-        $this->status = 'active';
-        $this->next_billing_date = $this->expires_at->toDateString();
 
         return $this->save();
     }
