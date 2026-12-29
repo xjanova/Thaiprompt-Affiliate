@@ -52,7 +52,7 @@
         <section class="nvm-card nvm-box" aria-labelledby="nvm-tua-h">
             <div class="nvm-sec-h"><div><small class="nvm-latin">Step 1 of 2</small><h2 id="nvm-tua-h">เลือกยอดที่ต้องการเติม</h2></div></div>
             <form method="POST" action="{{ route('user.wallet.topup.process') }}" class="nvm-form"
-                  x-data="{ amount: @js((string) old('amount', '')), busy: false, get amt() { var a = parseFloat(this.amount); return isNaN(a) ? 0 : a; }, get ok() { return this.amt >= {{ $min }} && this.amt <= {{ $max }}; } }"
+                  x-data="{ amount: @js((string) old('amount', request()->integer('amount') ?: '')), busy: false, get amt() { var a = parseFloat(this.amount); return isNaN(a) ? 0 : a; }, get ok() { return this.amt >= {{ $min }} && this.amt <= {{ $max }}; } }"
                   @submit="if (! ok) { $event.preventDefault(); return; } busy = true" @pageshow.window="busy = false">
                 @csrf
                 @include('user.wallet.partials.topup-wallet', ['fieldId' => 'tu-wallet'])

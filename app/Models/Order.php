@@ -289,7 +289,8 @@ class Order extends Model implements RiderDeliverable
     {
         return $this->hasOne(PaymentTransaction::class, 'order_id')
             ->where('type', 'order_payment')
-            ->latest();
+            ->latest()
+            ->latest('id'); // ออกบิลใหม่ในวินาทีเดียวกับที่ปิดบิลเดิม → ต้องได้ใบใหม่เสมอ
     }
 
     /**

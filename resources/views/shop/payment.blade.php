@@ -1,7 +1,8 @@
 {{--
- | ชำระเงินของคำสั่งซื้อ (เลือกวิธีไว้แล้ว) — ธีม V4 (frontend-v4)
- | ข้อมูลจาก CheckoutController@payment: $order (items.product, shippingAddress, paymentTransaction), $transaction, $walletBalance
- | ฟอร์ม POST checkout.payment.process (ไม่มีฟิลด์อื่น — วิธีจ่ายอ่านจากออเดอร์)
+ | ชำระเงินของคำสั่งซื้อ — ธีม V4 (frontend-v4)
+ | ข้อมูลจาก CheckoutController@payment: $order (items.product, shippingAddress, paymentTransaction), $transaction, $walletBalance,
+ |   $payMethods (วิธีที่เปลี่ยนมาใช้ได้), $throughWallet (วิธีที่เงินเข้ากระเป๋าก่อนแล้วค่อยหัก), $lastSlipBill (บิลสลิปใบล่าสุด)
+ | ฟอร์ม POST checkout.payment.process {payment_method} — เปลี่ยนวิธีจ่ายได้จากหน้านี้
  --}}
 @extends('layouts.frontend-v4')
 
@@ -10,18 +11,26 @@
 @php
     $pmMethod = \App\Support\Shop\PaymentMethod::normalize((string) $order->payment_method);
     $pmTotal = (float) $order->total_amount;
-    $pmWallet = (float) ($walletBalance ?? 0);
-    $pmShort = $pmMethod === 'wallet' && $pmWallet + 0.0001 < $pmTotal;
+    $pmWallet = (float) $walletBalance;
+    $pmLack = round(max(0, $pmTotal - $pmWallet), 2);
+    // เติมเงินขั้นต่ำ 100 บาท · ปัดขึ้นเป็นบาทเต็ม
+    $pmTopupUrl = route('user.wallet.topup', ['amount' => max(100, (int) ceil($pmLack))]);
     $pmShipping = \App\Services\Shop\ShopPresenter::shipping($order);
-    $pmExplain = (array) config('smschecker.customer_explanation', []);
-    $pmLabels = [
-        'wallet' => ['กระเป๋าเงินไทยพร้อม', 'fa-wallet'],
-        'promptpay' => ['พร้อมเพย์ (สแกน QR)', 'fa-qrcode'],
-        'credit_card' => ['บัตรเครดิต / เดบิต', 'fa-credit-card'],
-        'bank_transfer' => ['โอนผ่านธนาคาร', 'fa-building-columns'],
-        'cod' => ['เก็บเงินปลายทาง', 'fa-money-bill-wave'],
-        'paysolutions' => ['PaySolutions', 'fa-credit-card'],
-    ];
+    // [ชื่อ, ไอคอน, คำอธิบาย, ข้อความปุ่ม]
+    $pmBaht = '฿'.number_format($pmTotal, 2);
+    $pmOptions = collect([
+        'wallet' => ['กระเป๋าเงินไทยพร้อม', 'fa-wallet', '', 'ยืนยันจ่าย '.$pmBaht],
+        'promptpay' => ['พร้อมเพย์ (สแกน QR)', 'fa-qrcode', 'สแกนด้วยแอปธนาคารไหนก็ได้', 'แสดง QR ให้สแกน'],
+        'bank_transfer' => ['โอนผ่านธนาคาร', 'fa-building-columns', 'โอนเข้าเลขบัญชีตามยอดที่แสดง', 'ดูเลขบัญชีและยอดโอน'],
+        'credit_card' => ['บัตรเครดิต / เดบิต', 'fa-credit-card', 'จ่ายในหน้าที่ปลอดภัยของ Stripe เราไม่เก็บเลขบัตร', 'ไปหน้าจ่ายด้วยบัตร'],
+        'paysolutions' => ['PaySolutions', 'fa-credit-card', '', 'ดำเนินการชำระเงิน'],
+    ])->only($payMethods);
+    $pmSlipNote = match (true) {
+        ! $lastSlipBill => null,
+        $lastSlipBill->status === 'completed' => 'เงินที่โอนมา ฿'.number_format((float) data_get($lastSlipBill->metadata, 'original_amount', $lastSlipBill->amount), 2).' เข้ากระเป๋าแล้ว '.($pmLack > 0 ? 'แต่ยอดในกระเป๋ายังไม่พอจ่ายคำสั่งซื้อนี้' : 'กดจ่ายด้วยกระเป๋าเงินได้เลย ไม่ต้องโอนใหม่'),
+        $lastSlipBill->status === 'failed' => 'สลิปที่แนบไว้ตรวจไม่ผ่าน'.($lastSlipBill->notes ? ': '.$lastSlipBill->notes : '').' ถ้าโอนแล้วจริง กรุณาแจ้งฝ่ายสนับสนุนก่อนโอนใหม่',
+        default => null,
+    };
     // คำสั่งซื้ออื่นจากการกดสั่งครั้งเดียวกัน (หลายร้าน = แยกออเดอร์ละร้าน แต่ละออเดอร์จ่ายแยก)
     $pmSiblings = $order->checkout_group
         ? \App\Models\Order::where('user_id', $order->user_id)
@@ -30,7 +39,6 @@
             ->orderBy('id')
             ->get(['id', 'order_number', 'total_amount', 'payment_status', 'status'])
         : collect();
-    [$pmLabel, $pmIcon] = $pmLabels[$pmMethod] ?? [\App\Support\Shop\PaymentMethod::labelTh($pmMethod), 'fa-money-check'];
 @endphp
 
 @section('content')
@@ -47,7 +55,7 @@
             <span style="color:var(--ink); font-weight:600;">ชำระเงิน</span>
         </nav>
         <h1 class="sf-h1" style="margin-top:8px;">ชำระเงิน</h1>
-        <p class="tp-muted" style="margin:6px 0 0;">คำสั่งซื้อ #{{ $order->order_number }} · ยอดชำระ <strong class="tp-num" style="color:var(--ink);">฿{{ number_format($pmTotal, 2) }}</strong></p>
+        <p class="tp-muted" style="margin:6px 0 0;">คำสั่งซื้อ #{{ $order->order_number }}</p>
     </section>
 
     @if(session('success'))
@@ -65,61 +73,65 @@
     <section class="sf-wrap" style="padding-top:16px; max-width:980px;">
         <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap:16px; align-items:start;">
             <div class="tp-card sf-stack" style="gap:14px;">
-                <div style="display:flex; align-items:center; gap:12px;" data-tour="order.payment.method">
-                    <span class="tp-tile" style="width:48px; height:48px; border-radius:16px; font-size:20px;"><i class="fas {{ $pmIcon }}"></i></span>
-                    <div>
-                        <div class="tp-muted" style="font-size:12px;">วิธีชำระเงิน</div>
-                        <div style="font-weight:800; color:var(--ink);">{{ $pmLabel }}</div>
-                    </div>
+                <div style="text-align:center; padding:16px; border-radius:16px; background:var(--surf); box-shadow:var(--inset-sm);">
+                    <div class="tp-muted" style="font-size:13px;">{{ $pmMethod === 'cod' ? 'ยอดที่ต้องจ่ายปลายทาง' : 'ยอดที่ต้องชำระ' }}</div>
+                    <div class="tp-num" style="font-size:clamp(32px, 8vw, 42px); line-height:1.2; font-weight:800; color:var(--deep1);">{{ $pmBaht }}</div>
                 </div>
+
+                @if($pmSlipNote)
+                    <div class="sf-note sf-note-warn" role="status">{{ $pmSlipNote }}</div>
+                @endif
 
                 @if($pmMethod === 'cod')
                     <div class="sf-note sf-note-info" data-tour="order.payment.action">
                         <strong>ชำระเงินสดเมื่อได้รับสินค้า</strong><br>
-                        ยอดที่ต้องจ่ายปลายทาง <strong class="tp-num">฿{{ number_format($pmTotal, 2) }}</strong> — ไม่ต้องทำรายการเพิ่มที่หน้านี้
+                        ไม่ต้องทำรายการเพิ่มที่หน้านี้
                     </div>
                     <a href="{{ route('orders.show', $order->id) }}" class="sf-btn3d is-block">ดูสถานะคำสั่งซื้อ</a>
                 @else
-                    <form method="POST" action="{{ route('checkout.payment.process', $order->id) }}" class="sf-stack" style="gap:12px;" data-tour="order.payment.action"
-                          x-data="{ busy: false }" @submit="if (busy) { $event.preventDefault(); } busy = true">
+                    <form method="POST" action="{{ route('checkout.payment.process', $order->id) }}" class="sf-stack" style="gap:14px;"
+                          x-data="{ busy: false, method: @js($pmOptions->has($pmMethod) ? $pmMethod : $pmOptions->keys()->first()), lack: @js($pmLack > 0), labels: @js($pmOptions->map(fn ($o) => $o[3])) }"
+                          @submit="if (busy) { $event.preventDefault(); return; } busy = true" @pageshow.window="busy = false">
                         @csrf
+                        <input type="hidden" name="payment_method" value="{{ $pmMethod }}" :value="method">
 
-                        @if($pmMethod === 'wallet')
-                            <div style="padding:14px; border-radius:16px; background:var(--surf); box-shadow:var(--inset-sm);">
-                                <div class="sf-row"><span>ยอดคงเหลือในกระเป๋า</span><strong class="tp-num">฿{{ number_format($pmWallet, 2) }}</strong></div>
-                                <div class="sf-row" style="margin-top:6px;"><span>ยอดที่ต้องชำระ</span><strong class="tp-num">฿{{ number_format($pmTotal, 2) }}</strong></div>
-                                <div class="sf-row" style="margin-top:6px;"><span>คงเหลือหลังชำระ</span><strong class="tp-num" style="color:{{ $pmShort ? 'var(--sf-sale, #e0564f)' : 'var(--sf-ok, #4f9e7e)' }};">฿{{ number_format($pmWallet - $pmTotal, 2) }}</strong></div>
+                        <div class="sf-stack" style="gap:10px;" role="radiogroup" aria-label="วิธีชำระเงิน" data-tour="order.payment.method">
+                            <div class="tp-section-h">เลือกวิธีชำระเงิน</div>
+                            @foreach($pmOptions as $id => [$label, $icon, $hint])
+                                <button type="button" class="sf-opt @if($id === $pmMethod) is-on @endif" role="radio" :aria-checked="(method === @js($id)).toString()" :class="{ 'is-on': method === @js($id) }" @click="method = @js($id)">
+                                    <span class="sf-radio"></span>
+                                    <span class="tp-tile" style="width:40px; height:40px; font-size:17px;"><i class="fas {{ $icon }}"></i></span>
+                                    <span style="flex:1; min-width:0;">
+                                        <strong style="display:block;">{{ $label }}</strong>
+                                        <span class="tp-muted" style="display:block; font-size:12.5px;">
+                                            @if($id === 'wallet')
+                                                มีอยู่ <span class="tp-num" style="font-weight:800; color:var(--ink);">฿{{ number_format($pmWallet, 2) }}</span>
+                                                @if($pmLack > 0) · <span style="color:var(--sf-sale, #e0564f); font-weight:700;">ขาดอีก ฿{{ number_format($pmLack, 2) }}</span> @else · จ่ายได้ทันที @endif
+                                            @else
+                                                {{ $hint }}
+                                            @endif
+                                        </span>
+                                    </span>
+                                </button>
+                            @endforeach
+                        </div>
+
+                        <div class="sf-stack" style="gap:10px;" data-tour="order.payment.action">
+                            <div x-show="method === 'wallet' && !lack" x-cloak style="padding:14px; border-radius:16px; background:var(--surf); box-shadow:var(--inset-sm);">
+                                <div class="sf-row"><span>เหลือในกระเป๋าหลังจ่าย</span><strong class="tp-num" style="color:var(--sf-ok, #4f9e7e);">฿{{ number_format(max(0, $pmWallet - $pmTotal), 2) }}</strong></div>
                             </div>
-                            @if($pmShort)
-                                <div class="sf-note sf-note-err">ยอดเงินในกระเป๋าไม่เพียงพอ กรุณาเติมเงินก่อนชำระ</div>
-                                <a href="{{ route('user.wallet.topup') }}" class="sf-btn3d is-alt is-block"><i class="fas fa-plus"></i> เติมเงินกระเป๋า</a>
-                                <button type="submit" class="sf-btn3d is-block is-disabled" disabled>ยอดเงินไม่เพียงพอ</button>
-                            @else
-                                <button type="submit" class="sf-btn3d is-block" style="min-height:54px;" :disabled="busy"><i class="fas" :class="busy ? 'fa-spinner fa-spin' : 'fa-lock'"></i> ยืนยันชำระ ฿{{ number_format($pmTotal, 2) }}</button>
+                            @if($throughWallet)
+                                <div x-show="@js($throughWallet).includes(method)" x-cloak class="sf-note sf-note-info" style="font-size:12.5px;">
+                                    <i class="fas fa-wallet"></i> เงินเข้ากระเป๋าของคุณก่อน แล้วระบบหักจ่ายคำสั่งซื้อนี้ให้ทันที
+                                    <span x-show="method === 'promptpay' || method === 'bank_transfer'">· เศษสตางค์ที่โอนเพิ่มอยู่ในกระเป๋าของคุณ</span>
+                                </div>
                             @endif
-                        @elseif($pmMethod === 'promptpay')
-                            <div style="text-align:center; padding:16px; border-radius:16px; background:var(--surf); box-shadow:var(--inset-sm);">
-                                <div class="tp-muted" style="font-size:12.5px;">ยอดที่ต้องชำระ</div>
-                                <div class="tp-num" style="font-size:32px; font-weight:800; color:var(--deep1);">฿{{ number_format($pmTotal, 2) }}</div>
-                            </div>
-                            <div class="sf-note sf-note-info" style="font-size:12.5px;">
-                                <strong>💡 {{ $pmExplain['title'] ?? 'ทำไมยอดโอนมีจุดทศนิยม?' }}</strong><br>
-                                {{ $pmExplain['note'] ?? 'กรุณาโอนตามยอดที่แสดงทุกประการ (รวมจุดทศนิยม) เพื่อให้ระบบยืนยันอัตโนมัติ ไม่ต้องรอแอดมิน' }}
-                            </div>
-                            <button type="submit" class="sf-btn3d is-block" style="min-height:54px;" :disabled="busy"><i class="fas" :class="busy ? 'fa-spinner fa-spin' : 'fa-qrcode'"></i> สร้าง QR พร้อมเพย์</button>
-                        @elseif($pmMethod === 'credit_card')
-                            <div class="sf-row" style="padding:14px; border-radius:16px; background:var(--surf); box-shadow:var(--inset-sm);"><span>ยอดที่ต้องชำระ</span><strong class="tp-num" style="font-size:22px; color:var(--deep1);">฿{{ number_format($pmTotal, 2) }}</strong></div>
-                            <p class="tp-muted" style="margin:0; font-size:12.5px;"><i class="fas fa-shield-halved" style="color:var(--sf-ok, #4f9e7e);"></i> ชำระผ่านหน้าที่ปลอดภัยของ Stripe — เราไม่เก็บเลขบัตรของคุณ · Visa / Mastercard / JCB</p>
-                            <button type="submit" class="sf-btn3d is-block" style="min-height:54px;" :disabled="busy"><i class="fas" :class="busy ? 'fa-spinner fa-spin' : 'fa-credit-card'"></i> ไปชำระด้วยบัตรอย่างปลอดภัย</button>
-                        @elseif($pmMethod === 'bank_transfer')
-                            <div class="sf-note sf-note-info" style="font-size:12.5px;">
-                                <strong>💡 {{ $pmExplain['title'] ?? 'ทำไมยอดโอนมีจุดทศนิยม?' }}</strong><br>
-                                {{ $pmExplain['note'] ?? 'กรุณาโอนตามยอดที่แสดงทุกประการ (รวมจุดทศนิยม) เพื่อให้ระบบยืนยันอัตโนมัติ ไม่ต้องรอแอดมิน' }}
-                            </div>
-                            <button type="submit" class="sf-btn3d is-block" style="min-height:54px;" :disabled="busy"><i class="fas" :class="busy ? 'fa-spinner fa-spin' : 'fa-building-columns'"></i> ดูเลขบัญชีและยอดโอน</button>
-                        @else
-                            <button type="submit" class="sf-btn3d is-block" style="min-height:54px;" :disabled="busy"><i class="fas fa-lock"></i> ดำเนินการชำระเงิน</button>
-                        @endif
+
+                            <a x-show="method === 'wallet' && lack" x-cloak href="{{ $pmTopupUrl }}" class="sf-btn3d is-alt is-block" style="min-height:54px;"><i class="fas fa-plus"></i> เติมเงินเข้ากระเป๋า</a>
+                            <button type="submit" x-show="!(method === 'wallet' && lack)" class="sf-btn3d is-block" style="min-height:54px;" :disabled="busy || (method === 'wallet' && lack)">
+                                <i class="fas" :class="busy ? 'fa-spinner fa-spin' : 'fa-lock'"></i> <span x-text="busy ? 'กำลังดำเนินการ…' : labels[method]">{{ $pmOptions[$pmMethod][3] ?? 'ดำเนินการชำระเงิน' }}</span>
+                            </button>
+                        </div>
                     </form>
                 @endif
 

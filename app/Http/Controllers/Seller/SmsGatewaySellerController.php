@@ -105,7 +105,7 @@ class SmsGatewaySellerController extends Controller
     }
 
     /**
-     * สมัคร subscription
+     * สมัคร/ต่ออายุแพ็กเกจ — หักเงินจากกระเป๋าร้านก่อนเปิดใช้ (ร้านที่ตั้ง PIN ไว้ต้องส่ง pin มาด้วย)
      *
      * POST /seller/sms-gateway/subscribe
      */
@@ -117,7 +117,8 @@ class SmsGatewaySellerController extends Controller
         }
 
         $validator = Validator::make($request->all(), [
-            'pricing_id' => 'required|exists:sms_gateway_pricing,id',
+            'pricing_id' => 'required|integer|exists:sms_gateway_pricing,id',
+            'pin' => 'nullable|string|max:20',
         ]);
 
         if ($validator->fails()) {
@@ -132,15 +133,25 @@ class SmsGatewaySellerController extends Controller
 
             $subscription = $this->subscriptionService->subscribe(
                 $store->id,
-                Auth::id(),
-                $request->input('pricing_id')
+                (int) Auth::id(),
+                (int) $request->input('pricing_id'),
+                $request->input('pin')
             );
 
-            return back()->with('success', 'สมัครใช้งาน SMS Payment Gateway สำเร็จ!');
-        } catch (\Exception $e) {
-            Log::error('SMS Gateway subscribe failed: '.$e->getMessage());
+            // กดซ้ำ / ยังไม่ถึงช่วงต่ออายุ → ได้แถวเดิมกลับมา ไม่มีการหักเงิน
+            if (! $subscription->wasRecentlyCreated) {
+                return back()->with('info', 'ร้านใช้แพ็กเกจนี้อยู่แล้วถึง '.$subscription->expires_at->format('d/m/Y')
+                    .' ไม่มีการหักเงินเพิ่ม ต่ออายุได้เมื่อเหลือไม่เกิน '.SmsGatewaySubscriptionService::RENEW_WINDOW_DAYS.' วัน');
+            }
 
-            return back()->with('error', 'เกิดข้อผิดพลาด: '.$e->getMessage());
+            return back()->with('success', 'ชำระเงินสำเร็จ! หักจากกระเป๋าร้าน '.number_format((float) $subscription->price, 2)
+                .' บาท ใช้งาน SMS Payment Gateway ได้ถึง '.$subscription->expires_at->format('d/m/Y'));
+        } catch (\DomainException $e) {
+            return back()->with('error', $e->getMessage());
+        } catch (\Throwable $e) {
+            Log::error('SMS Gateway subscribe failed', ['store_id' => $store->id, 'error' => $e->getMessage()]);
+
+            return back()->with('error', 'สมัครแพ็กเกจไม่สำเร็จ กรุณาลองใหม่อีกครั้ง');
         }
     }
 
@@ -157,7 +168,7 @@ class SmsGatewaySellerController extends Controller
         }
 
         $validator = Validator::make($request->all(), [
-            'pricing_id' => 'required|exists:sms_gateway_pricing,id',
+            'pricing_id' => 'required|integer|exists:sms_gateway_pricing,id',
         ]);
 
         if ($validator->fails()) {
@@ -165,15 +176,19 @@ class SmsGatewaySellerController extends Controller
         }
 
         try {
-            $subscription = $this->subscriptionService->startTrial(
+            $this->subscriptionService->startTrial(
                 $store->id,
-                Auth::id(),
-                $request->input('pricing_id')
+                (int) Auth::id(),
+                (int) $request->input('pricing_id')
             );
 
             return back()->with('success', 'เริ่มทดลองใช้ฟรีสำเร็จ!');
-        } catch (\Exception $e) {
+        } catch (\DomainException $e) {
             return back()->with('error', $e->getMessage());
+        } catch (\Throwable $e) {
+            Log::error('SMS Gateway trial failed', ['store_id' => $store->id, 'error' => $e->getMessage()]);
+
+            return back()->with('error', 'เริ่มทดลองใช้ไม่สำเร็จ กรุณาลองใหม่อีกครั้ง');
         }
     }
 

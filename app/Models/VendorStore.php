@@ -739,6 +739,34 @@ class VendorStore extends Model
     }
 
     /**
+     * บัญชีธนาคารของร้านเองที่ลูกค้าต้องโอนเข้า (ว่าง = เงินโอนของร้านนี้เข้าบัญชีบริษัท)
+     *
+     * แหล่งเดียวของคำถาม "ออเดอร์นี้โอนเข้าบัญชีใคร" — หน้าจ่ายเงินใช้แสดงบัญชี และกระเป๋าเงินใช้ตัดสินว่า
+     * เงินเข้าบริษัทจริงไหม (DirectPaymentWallet)
+     *
+     * @return \Illuminate\Support\Collection<int, SmsGatewayBankAccount>
+     */
+    public static function directBankAccounts(?int $storeId): \Illuminate\Support\Collection
+    {
+        $store = $storeId ? static::with('package')->find($storeId) : null;
+        if (! $store || ! $store->allowsDirectPayment()) {
+            return collect();
+        }
+
+        return SmsGatewayBankAccount::where('store_id', $storeId)
+            ->where('is_active', true)
+            ->orderByDesc('is_primary')
+            ->orderBy('sort_order')
+            ->get();
+    }
+
+    /** ลูกค้าโอนเงินเข้าบัญชีของร้านนี้โดยตรง (ไม่ผ่านบริษัท) */
+    public static function receivesTransfersDirectly(?int $storeId): bool
+    {
+        return static::directBankAccounts($storeId)->isNotEmpty();
+    }
+
+    /**
      * ตรวจสอบว่าร้านค้ามีสิทธิ์ใช้ SMS Payment Gateway หรือไม่
      * เช็ค: 1) Official Shop 2) Premium Store 3) Active Subscription
      */

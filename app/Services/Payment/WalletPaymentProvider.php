@@ -95,10 +95,12 @@ class WalletPaymentProvider implements PaymentProviderInterface
                 'reference_id' => $transaction->order_id ?: null,
                 'status' => 'completed',
                 'completed_at' => now(),
-                'metadata' => [
+                'metadata' => array_filter([
                     'payment_transaction_id' => $transaction->id,
                     'order_id' => $transaction->order_id,
-                ],
+                    // เงินที่ลูกค้าเพิ่งโอนมาเพื่อออเดอร์นี้ (แนบสลิป) → ภาษีตอนถอนตัดจากเงินก้อนนั้น ไม่ใช่รายได้
+                    'funded_by' => data_get($transaction->metadata, 'funded_by'),
+                ], fn ($value) => $value !== null),
             ]);
 
             return [
@@ -234,9 +236,9 @@ class WalletPaymentProvider implements PaymentProviderInterface
     protected function getTransactionDescription(PaymentTransaction $transaction): string
     {
         if ($transaction->type === 'order_payment' && $transaction->order) {
-            return 'Payment for Order #'.$transaction->order->order_number;
+            return 'ชำระคำสั่งซื้อ #'.$transaction->order->order_number;
         }
 
-        return 'Payment via Wallet';
+        return 'ชำระด้วยกระเป๋าเงิน';
     }
 }

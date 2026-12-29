@@ -157,30 +157,37 @@
      {
       "id": "order.payment#method",
       "x": 7.69,
-      "y": 22.93,
+      "y": 35.24,
       "w": 84.62,
-      "h": 6.87
+      "h": 33.98
      },
      {
       "id": "order.payment#action",
       "x": 7.69,
-      "y": 30.28,
+      "y": 69.69,
       "w": 84.62,
-      "h": 21.62
-     },
+      "h": 16.5
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/buy-online/checkout-payment-2.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
      {
       "id": "order.payment#back",
       "x": 7.69,
-      "y": 52.38,
+      "y": 9.89,
       "w": 84.62,
       "h": 6.64
      },
      {
       "id": "order.payment#summary",
       "x": 2.82,
-      "y": 61.97,
+      "y": 19.48,
       "w": 94.36,
-      "h": 28.79
+      "h": 55.82
      }
     ]
    }
