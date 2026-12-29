@@ -149,7 +149,7 @@ fieldset.nvm-field > legend { padding: 0; margin-bottom: 6px; }
 .nvm-sn-step > i { width: 24px; height: 24px; flex: none; display: grid; place-items: center; border-radius: 50%; font-style: normal; font-size: 13px; color: #1a1405; background: var(--nv-btn-gold); }
 .nvm-sn-step em { font-style: normal; color: var(--nvm-bad); }
 .nvm-sn-step small, .nvm-sn-prv { font-size: 12px; font-weight: 500; color: var(--nvm-ink-3); }
-.nvm-sn-topics { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 8px; }
+.nvm-sn-topics { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; }
 .nvm-sn-topics .nvm-opt { padding: 12px 14px; min-height: 48px; }
 .nvm-sn-hint, .nvm-sn-safe { display: flex; gap: 8px; align-items: flex-start; margin: 0; padding: 10px 12px; border-radius: 12px; font-size: 13.5px; line-height: 1.5; color: var(--nvm-ink); background: var(--nvm-warn-bg); }
 .nvm-sn-safe { background: var(--nvm-bad-bg); }
