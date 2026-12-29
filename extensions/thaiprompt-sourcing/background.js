@@ -7,6 +7,7 @@
  * งานที่ค้างตอนถูกปิดจะหมดอายุเองที่เซิร์ฟเวอร์ (lease)
  */
 import { ApiError, callApi } from './lib/api.js';
+import { pickCommands } from './lib/picks.js';
 import {
   addToStats, getSettings, getState, getToken, setCurrentJob, updateSettings, updateState,
 } from './lib/store.js';
@@ -14,6 +15,7 @@ import {
   JobError, MAX_BODY_BYTES, backoffMs, byteLength, captchaRetryAt, captchaWaitMs, cleanConfig, encodeBody,
   gapWithJitter, nextCaptchaTries, normalizeSite, pick, remainingWait, sleep,
 } from './lib/util.js';
+import { isLazadaUrl } from './platforms/lazada.js';
 import { findHandler, findPlatform } from './platforms/registry.js';
 
 const VERSION = chrome.runtime.getManifest().version;
@@ -128,7 +130,9 @@ async function turn() {
 }
 
 async function hello(auth, signal) {
-  const answer = await callApi(auth, '/hello', { version: VERSION, browser: browserName() }, signal);
+  const { enabled } = await getSettings();
+  // works = false: ใช้เลือกสินค้าอย่างเดียว เว็บจะไม่นับว่าเป็นเครื่องที่พร้อมรับงาน
+  const answer = await callApi(auth, '/hello', { version: VERSION, browser: browserName(), works: enabled }, signal);
   greetedSite = auth.siteUrl;
   await updateState((state) => ({
     conn: 'online',
@@ -327,7 +331,7 @@ const commands = {
     interrupt();
   },
 
-  async saveSettings({ siteUrl, token }) {
+  async saveSettings({ siteUrl, token, enabled }) {
     const site = normalizeSite(siteUrl);
     const newToken = String(token ?? '').trim();
     const old = await getSettings();
@@ -335,9 +339,10 @@ const commands = {
     if (!newToken && !old.hasToken) throw new Error('กรุณาใส่โทเคน');
     // ไม่ส่งโทเคนของเว็บเดิมไปให้เว็บใหม่
     if (!newToken && site !== old.siteUrl) throw new Error('เปลี่ยนเว็บแล้ว กรุณาใส่โทเคนของเว็บใหม่');
-    await updateSettings({ siteUrl: site }, newToken);
+    const works = Boolean(enabled ?? old.enabled);
+    await updateSettings({ siteUrl: site, enabled: works }, newToken);
     greetedSite = null;
-    await updateState({ conn: 'connecting', workerName: null, failures: 0, nextAttemptAt: 0 });
+    await updateState({ conn: works ? 'connecting' : 'stopped', workerName: null, failures: 0, nextAttemptAt: 0 });
     interrupt();
   },
 
@@ -363,9 +368,19 @@ const commands = {
   },
 };
 
+const OWN_PAGES = chrome.runtime.getURL('');
+
+/** หน้าของส่วนขยายสั่งได้ทุกอย่างของมัน ส่วนหน้า Lazada สั่งได้แค่เรื่องเลือกสินค้า */
+function allowedCommands(sender) {
+  if (sender.id !== chrome.runtime.id) return {};
+  if (sender.url?.startsWith(OWN_PAGES)) return commands;
+  return sender.tab && sender.frameId === 0 && isLazadaUrl(sender.url) ? pickCommands : {};
+}
+
 chrome.runtime.onMessage.addListener((message, sender, reply) => {
-  if (sender.id !== chrome.runtime.id || !Object.hasOwn(commands, message?.command)) return false;
-  commands[message.command](message).then(
+  const allowed = allowedCommands(sender);
+  if (!Object.hasOwn(allowed, message?.command)) return false;
+  allowed[message.command](message, sender.tab).then(
     (value) => reply({ ok: true, value: value ?? null }),
     (error) => reply({ ok: false, error: error?.message || 'เกิดข้อผิดพลาด' }),
   ).finally(startLoop);

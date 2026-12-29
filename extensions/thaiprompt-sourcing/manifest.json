@@ -2,8 +2,8 @@
   "manifest_version": 3,
   "name": "Thaiprompt Sourcing",
   "short_name": "TP Sourcing",
-  "description": "ผู้ช่วยหาสินค้าของ Thaiprompt รับงานจากเว็บแล้วอ่านข้อมูลสินค้าและสั่งซื้อจาก Lazada ให้ตลอดเวลา",
-  "version": "1.2.0",
+  "description": "เลือกสินค้าเข้าร้าน Thaiprompt ได้จากหน้า Lazada และรับงานหาสินค้ากับสั่งซื้อจากเว็บให้ตลอดเวลา",
+  "version": "1.3.0",
   "minimum_chrome_version": "120",
   "permissions": ["storage", "alarms", "scripting", "tabs", "notifications"],
   "host_permissions": [
@@ -17,6 +17,13 @@
     "service_worker": "background.js",
     "type": "module"
   },
+  "content_scripts": [
+    {
+      "matches": ["https://www.lazada.co.th/*", "https://pages.lazada.co.th/*"],
+      "js": ["picker/picker.js"],
+      "run_at": "document_idle"
+    }
+  ],
   "action": {
     "default_title": "Thaiprompt Sourcing",
     "default_popup": "ui/popup.html",

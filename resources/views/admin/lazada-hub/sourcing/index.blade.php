@@ -62,12 +62,14 @@
                 <div class="flex flex-wrap items-center gap-3 py-2">
                     <div class="flex-1 min-w-[160px]">
                         <strong>{{ $w->name }}</strong>
-                        <div class="tr-hint">{{ $w->token_prefix }}… · {{ $w->last_seen_at ? 'ติดต่อล่าสุด '.$w->last_seen_at->diffForHumans() : 'ยังไม่เคยเชื่อมต่อ' }}{{ $w->version ? ' · รุ่น '.$w->version : '' }}</div>
+                        <div class="tr-hint">{{ $w->token_prefix }}… · {{ $w->last_seen_at ? 'ติดต่อล่าสุด '.$w->last_seen_at->diffForHumans() : ($w->picksOnly() ? 'ไม่รับงานอัตโนมัติ' : 'ยังไม่เคยเชื่อมต่อ') }}{{ $w->version ? ' · รุ่น '.$w->version : '' }}</div>
                     </div>
                     @if($w->captcha && $w->isOnline())
                         <x-royal.status tone="warning" icon="fa-user-shield" :label="$w->captcha_retry_at ? 'พัก จะลองใหม่เอง' : 'รอยืนยันตัวตน'" />
                     @elseif($w->isOnline())
                         <x-royal.status tone="success" icon="fa-circle-check" label="ออนไลน์" />
+                    @elseif($w->picksOnly())
+                        <x-royal.status tone="info" icon="fa-hand-pointer" label="เลือกสินค้าเอง" />
                     @else
                         <x-royal.status tone="neutral" icon="fa-circle-minus" label="ออฟไลน์" />
                     @endif
@@ -92,7 +94,8 @@
             </form>
         </x-royal.card>
 
-        <x-royal.card title="เพิ่มจากลิงก์" icon="fa-link">
+        <x-royal.card title="เพิ่มสินค้าเอง" icon="fa-hand-pointer">
+            <p class="tr-help !mt-0 mb-3">Chrome ที่ติดตั้งส่วนขยายรุ่น 1.3 ขึ้นไป เปิดหน้าสินค้าใน Lazada แล้วกด "เพิ่มสินค้าชนิดนี้" หรือติ๊กหลายชิ้นจากหน้าค้นหาแล้วเพิ่มพร้อมกันได้เลย ใช้ราคาตอนกดสั่งซื้อรวมค่าส่งเต็ม ไม่หักคูปอง</p>
             <form method="POST" action="{{ route('admin.lazada-hub.sourcing.import') }}" class="space-y-3">
                 @csrf
                 <div>

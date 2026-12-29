@@ -1,5 +1,5 @@
 /**
- * หน้าตั้งค่า: ที่อยู่เว็บและโทเคน
+ * หน้าตั้งค่า: ที่อยู่เว็บ โทเคน และเครื่องนี้รับงานอัตโนมัติไหม
  * โทเคนที่บันทึกแล้วไม่ถูกอ่านกลับมาแสดง บอกเพียงว่ามีอยู่แล้ว
  */
 import { getSettings } from '../lib/store.js';
@@ -13,7 +13,10 @@ function showMessage(text, tone = '') {
   $('message').dataset.tone = tone;
 }
 
+const modeInput = (value) => document.querySelector(`input[name="mode"][value="${value}"]`);
+
 function showSaved() {
+  modeInput(saved.enabled ? 'work' : 'pick').checked = true;
   $('site').value = saved.siteUrl;
   $('token').value = '';
   $('token').placeholder = saved.hasToken ? '••••••••••••' : '';
@@ -34,7 +37,7 @@ async function save() {
   const siteUrl = normalizeSite($('site').value);
   const granted = await chrome.permissions.request({ origins: [originPattern(siteUrl)] });
   if (!granted) throw new Error('ยังไม่ได้บันทึก เพราะ Chrome ไม่ได้รับอนุญาตให้ติดต่อเว็บนี้');
-  await send('saveSettings', { siteUrl, token: $('token').value });
+  await send('saveSettings', { siteUrl, token: $('token').value, enabled: modeInput('work').checked });
   saved = await getSettings();
   showSaved();
 }
@@ -66,7 +69,7 @@ $('form').addEventListener('submit', (event) => {
 $('test').addEventListener('click', () => {
   run('กำลังทดสอบ', async () => {
     // โทเคนส่งไปได้เฉพาะเว็บที่บันทึกแล้ว ถ้าฟอร์มมีการแก้จึงบันทึกก่อนทดสอบ
-    const changed = $('token').value !== '' || $('site').value.trim() !== saved.siteUrl;
+    const changed = $('token').value !== '' || $('site').value.trim() !== saved.siteUrl || modeInput('work').checked !== saved.enabled;
     if (changed) await save();
     const { workerName } = await send('testConnection');
     const name = workerName ? ` ในชื่อ “${workerName}”` : '';

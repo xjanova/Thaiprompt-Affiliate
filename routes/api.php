@@ -1450,6 +1450,13 @@ Route::prefix('sourcing/v1')->name('api.sourcing.')->middleware('throttle:120,1,
         Route::post('/jobs/{id}/result', 'result')->whereUuid('id')->name('result');
         // ขออนุญาตก่อนกดจ่ายเงินที่ต้นทาง
         Route::post('/jobs/{id}/confirm', 'confirm')->whereUuid('id')->name('confirm');
+        // คนเลือกสินค้าจากหน้าเว็บต้นทาง
+        Route::prefix('picks')->name('picks.')->controller(\App\Http\Controllers\Api\Sourcing\SourcingPickController::class)->group(function () {
+            Route::post('/check', 'check')->name('check');
+            Route::post('/preview', 'preview')->name('preview');
+            Route::post('/add', 'add')->name('add');
+            Route::post('/queue', 'queue')->name('queue');
+        });
     });
 
 // SMS Payment Checker Routes

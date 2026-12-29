@@ -5,9 +5,11 @@
  *   settings  {siteUrl, enabled, hasToken}  หน้า popup อ่านได้ ไม่มีโทเคนอยู่ในนี้
  *   token     ข้อความโทเคน แยกไว้ต่างหาก อ่านเฉพาะตอนเรียกเซิร์ฟเวอร์
  *   state     สถานะการทำงาน (ดู EMPTY_STATE)
+ *   pickerUi  {small} ย่อแผงบนหน้า Lazada ไว้หรือไม่
  * chrome.storage.session (หายเมื่อปิดเบราว์เซอร์)
  *   currentJob    งานที่กำลังทำ
  *   workerTabId   แท็บทำงานของส่วนขยาย
+ *   picked        รหัสสินค้าที่ติ๊กไว้บนหน้า Lazada
  *
  * การเขียนทั้งหมดทำใน service worker ที่เดียว และเข้าคิวกันเพื่อไม่ให้เขียนทับกัน
  */
@@ -30,7 +32,8 @@ const EMPTY_STATE = {
 
 export async function getSettings() {
   const { settings } = await chrome.storage.local.get('settings');
-  return { siteUrl: DEFAULT_SITE, enabled: true, hasToken: false, ...settings };
+  // ติดตั้งใหม่ = เลือกสินค้าอย่างเดียว ต้องเลือกเองว่าให้เครื่องนี้รับงานและสั่งซื้อแทนคน
+  return { siteUrl: DEFAULT_SITE, enabled: false, hasToken: false, ...settings };
 }
 
 export async function getToken() {
@@ -85,4 +88,29 @@ export function addToStats(stats, ok) {
 export async function setCurrentJob(job) {
   if (job) await chrome.storage.session.set({ currentJob: job });
   else await chrome.storage.session.remove('currentJob');
+}
+
+export async function getPicked() {
+  const { picked } = await chrome.storage.session.get('picked');
+  return Array.isArray(picked) ? picked : [];
+}
+
+/** แก้รายการที่ติ๊กไว้ คืนรายการล่าสุด (หลายแท็บติ๊กพร้อมกันได้ ไม่ทับกัน) */
+export function changePicked({ add = [], remove = [], clear = false, max = Infinity }) {
+  return enqueue(async () => {
+    const picked = new Set(clear ? [] : await getPicked());
+    for (const id of remove) picked.delete(id);
+    for (const id of add) if (picked.size < max) picked.add(id);
+    await chrome.storage.session.set({ picked: [...picked] });
+    return [...picked];
+  });
+}
+
+export async function getPickerUi() {
+  const { pickerUi } = await chrome.storage.local.get('pickerUi');
+  return pickerUi ?? {};
+}
+
+export function savePickerUi(pickerUi) {
+  return enqueue(() => chrome.storage.local.set({ pickerUi }));
 }

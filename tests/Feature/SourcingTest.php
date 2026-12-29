@@ -582,6 +582,109 @@ class SourcingTest extends TestCase
         $this->assertNotSame(200, $status);
     }
 
+    // ---------------------------------------------------------------- คนเลือกจากหน้า Lazada
+
+    public function test_picking_on_a_product_page_uses_the_checkout_price_without_any_coupon(): void
+    {
+        $data = $this->pdp();
+        // ราคาที่หน้าเว็บโชว์หลังหักคูปองต้องไม่ถูกหยิบมาใช้
+        foreach ($data['fields']['skuInfos'] as &$sku) {
+            $sku['price'] += ['coupon' => ['priceNumber' => 99], 'finalPrice' => ['value' => 99]];
+        }
+        unset($sku);
+
+        $quote = $this->api('picks/preview', ['platform' => 'lazada', 'data' => $data])->assertOk()->assertJsonPath('ok', true)->json('quote');
+        $this->assertEquals([265, 312], $quote['cost']);
+        $this->assertEquals([38, 38], $quote['shipping']);
+        $this->assertNull($quote['problem']);
+        $this->assertSame(0, SourcedProduct::count(), 'ดูราคาอย่างเดียวต้องไม่ลงขาย');
+
+        $item = $this->api('picks/add', ['platform' => 'lazada', 'data' => $data, 'category_id' => $this->category->id])->assertOk()->json('item');
+        $source = SourcedProduct::sole();
+        $this->assertSame('selling', $item['state']);
+        $this->assertEquals([265, 38, 'manual'], [$source->cost, $source->shipping_cost, $source->origin]);
+        $this->assertEquals($quote['price'][0], $source->product->price, 'ราคาที่ให้ดูก่อนกับราคาที่ลงขายต้องตรงกัน');
+        $this->assertSame($this->category->id, $source->product->category_id);
+
+        // เครื่องที่ใช้ซื้อจริงต้องเปิดยืนยันราคาอีกรอบ เผื่อคนเลือกเห็นราคาเฉพาะตัว
+        $job = $this->claim('product');
+        $this->assertSame('refresh', SourcingJob::where('public_id', $job['id'])->value('origin'));
+        $this->finish($job, $this->pdp(['23924846227' => ['price' => 280], '23924846228' => ['price' => 280], '23924846230' => ['price' => 280]]));
+        $this->assertEquals(280, $source->fresh()->cost);
+    }
+
+    public function test_pressing_add_again_updates_the_same_product_and_a_refused_one_says_why(): void
+    {
+        $this->pickPage()->assertJsonPath('ok', true);
+        $this->pickPage()->assertJsonPath('ok', true);
+        $this->assertSame(1, SourcedProduct::count());
+        $this->assertSame(1, Product::whereNotNull('external_product_id')->whereNull('parent_product_id')->count());
+
+        SourcingSettings::save(['blocked_words' => 'พัดลม']);
+        $answer = $this->api('picks/preview', ['platform' => 'lazada', 'data' => $this->pdp()])->assertOk();
+        $this->assertStringContainsString('พัดลม', $answer->json('quote.problem'));
+        $this->api('picks/add', ['platform' => 'lazada', 'data' => ['fields' => []]])->assertOk()->assertJsonPath('ok', false)
+            ->assertJsonPath('message', 'หน้าสินค้าไม่มีชื่อหรือราคา อ่านข้อมูลไม่ครบ');
+    }
+
+    public function test_ticked_products_are_opened_one_by_one_and_their_listing_price_is_never_used(): void
+    {
+        SourcingSettings::save(['page_gap_seconds' => 60]);
+        $this->publish();
+        $url = fn (int $id) => "https://www.lazada.co.th/products/pdp-i{$id}.html";
+        $urls = [$url((int) self::ITEM), ...array_map($url, range(700001, 700008)), $url(700001), 'https://evil.example/x-i700009.html'];
+        $answer = $this->api('picks/queue', ['urls' => $urls, 'category_id' => $this->category->id])->assertOk();
+        $this->assertSame([8, 2], [$answer->json('added'), $answer->json('skipped')]);
+        $this->assertFalse($answer->json('machine'), 'ยังไม่มีเครื่องรับงานออนไลน์ต้องบอก');
+        $this->assertSame(5, $answer->json('minutes'), '5 ชิ้นแรกชิ้นละ 15 วินาที อีก 3 ชิ้นเว้น 1 นาที');
+        $this->assertSame([5, 3], [
+            SourcingJob::where('priority', SourcingJob::PRIORITY_MANUAL)->count(), SourcingJob::where('priority', SourcingJob::PRIORITY_PICK)->count(),
+        ], 'ชิ้นแรก ๆ ทำทันที ที่เหลือเว้นจังหวะ');
+        $this->assertNull(SourcingJob::where('origin', 'manual')->first()->payload['price'] ?? null);
+
+        // กดซ้ำไม่ซ้อนคิว
+        $this->assertSame(0, $this->api('picks/queue', ['urls' => $urls])->json('added'));
+
+        $this->finish($this->claim('product'), null, 'not_found');
+        $items = $this->api('picks/check', ['platform' => 'lazada', 'item_ids' => [self::ITEM, '700001', '700002', '799999']])->assertOk()->json('items');
+        $this->assertSame(['selling', 'failed', 'queued'], [$items[self::ITEM]['state'], $items['700001']['state'], $items['700002']['state']]);
+        $this->assertArrayNotHasKey('799999', $items);
+
+        // ที่ไม่สำเร็จเลือกใหม่ได้
+        $this->assertSame(1, $this->api('picks/queue', ['urls' => [$url(700001)]])->json('added'));
+    }
+
+    public function test_a_browser_that_only_picks_never_counts_as_a_working_machine(): void
+    {
+        $this->api('hello', ['version' => '1.3.0', 'works' => false])->assertOk();
+        $this->api('picks/check', ['platform' => 'lazada', 'item_ids' => []])->assertOk();
+        $this->pickPage()->assertJsonPath('ok', true);
+        $this->assertNull($this->worker->fresh()->last_seen_at);
+        $this->assertFalse(SourcingWorker::anyReady());
+        $this->actingAs($this->admin())->get(route('admin.lazada-hub.sourcing.index'))->assertOk()->assertSee('เลือกสินค้าเอง')->assertSee('เพิ่มสินค้าชนิดนี้');
+
+        $this->worker->delete();
+        foreach (['check', 'preview', 'add', 'queue'] as $path) {
+            $this->api('picks/'.$path)->assertStatus(401);
+        }
+    }
+
+    public function test_a_product_removed_from_the_shop_can_be_picked_again_unless_an_order_still_needs_it(): void
+    {
+        $source = $this->publish();
+        $order = $this->order($source, '23924846227', 1);
+        $source->product->delete();
+
+        $this->assertStringContainsString('ออเดอร์ค้าง', $this->pickPage()->assertJsonPath('ok', false)->json('message'));
+        $this->assertSame($source->id, SourcedProduct::sole()->id, 'ออเดอร์ที่ค้างยังต้องหาต้นทางเจอ');
+
+        $order->update(['status' => 'cancelled']);
+        $this->pickPage()->assertJsonPath('ok', true);
+        $again = SourcedProduct::sole();
+        $this->assertNotSame($source->product_id, $again->product_id);
+        $this->assertTrue($again->product->is_active);
+    }
+
     // ---------------------------------------------------------------- ตัวช่วย
 
     /** @return array{0: Order, 1: SourcingPurchase, 2: User, 3: string} */
@@ -616,6 +719,12 @@ class SourcingTest extends TestCase
     private function api(string $path, array $body = [])
     {
         return $this->withHeaders(['Authorization' => 'Bearer '.$this->token])->postJson('/api/sourcing/v1/'.$path, $body);
+    }
+
+    /** กด "เพิ่มสินค้าชนิดนี้" บนหน้าสินค้า */
+    private function pickPage()
+    {
+        return $this->api('picks/add', ['platform' => 'lazada', 'data' => $this->pdp(), 'category_id' => $this->category->id])->assertOk();
     }
 
     private function claim(string $type): array

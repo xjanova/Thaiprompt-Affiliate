@@ -111,17 +111,28 @@ class SourcingQueue
             return true;
         }
 
+        $this->process($job, $data ?? []);
+
+        return true;
+    }
+
+    /**
+     * ใช้ข้อมูลที่อ่านมาแล้ว ผลอยู่ใน $job->status (done หรือ failed/queued)
+     *
+     * @param  array<string, mixed>  $data
+     * @param  bool  $retry  เว็บสะดุดเองให้กลับเข้าคิวลองใหม่ไหม
+     */
+    public function process(SourcingJob $job, array $data, bool $retry = true): void
+    {
         try {
-            $summary = app(SourcingResults::class)->handle($job, $data ?? []);
+            $summary = app(SourcingResults::class)->handle($job, $data);
             $job->update(['status' => 'done', 'result' => $summary, 'finished_at' => now(), 'error_code' => null, 'error_message' => null]);
         } catch (SourcingException $e) {
             $this->fail($job, 'rejected', $e->getMessage(), false);
         } catch (\Throwable $e) {
             Log::error('Sourcing: ประมวลผลงานไม่สำเร็จ', ['job' => $job->id, 'type' => $job->type, 'error' => $e->getMessage()]);
-            $this->fail($job, 'server', 'เว็บประมวลผลไม่สำเร็จ รายละเอียดอยู่ใน log');
+            $this->fail($job, 'server', 'เว็บประมวลผลไม่สำเร็จ รายละเอียดอยู่ใน log', $retry);
         }
-
-        return true;
     }
 
     /** งานที่เครื่องรับไปแล้วเงียบ → กลับเข้าคิว · ครบจำนวนครั้ง → ล้มเหลว */
