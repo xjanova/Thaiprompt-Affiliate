@@ -337,7 +337,7 @@ class PaymentGatewayService
                     throw new Exception('รายการนี้แนบสลิปไม่ได้');
                 }
                 if ($locked->isCompleted()) {
-                    throw new Exception('รายการนี้เงินเข้ากระเป๋าแล้ว ถ้าโอนเพิ่มอีกครั้ง กรุณาแจ้งฝ่ายสนับสนุนพร้อมรหัสรายการและสลิป');
+                    throw new Exception('รายการนี้เงินเข้ากระเป๋าแล้ว ไม่ต้องแนบสลิป ถ้าโอนเพิ่มอีกครั้ง กรุณาแจ้งฝ่ายสนับสนุนพร้อมรหัสรายการและสลิป');
                 }
                 if (! in_array($locked->status, ['pending', 'processing'], true)) {
                     throw new Exception('รายการนี้ปิดไปแล้ว กรุณาติดต่อฝ่ายสนับสนุนพร้อมรหัสรายการและสลิป');
@@ -523,7 +523,9 @@ class PaymentGatewayService
                 'enabled' => $company->bankTransferAvailable(),
                 'name' => 'โอนผ่านธนาคาร',
                 'icon' => '🏦',
-                'description' => 'โอนเข้าบัญชีบริษัทแล้วแนบสลิป ระบบตรวจสลิปอัตโนมัติ',
+                'description' => $company->bankTransferAvailable() && $company->smsListening()
+                    ? 'โอนยอดตรงทุกสตางค์ เงินเข้าเอง ถ้าไม่เข้าค่อยแนบสลิป'
+                    : 'โอนเข้าบัญชีบริษัทแล้วแนบสลิป ระบบตรวจสลิปอัตโนมัติ',
             ],
             'stripe' => [
                 'enabled' => WalletSetting::isPaymentMethodEnabled('stripe'),

@@ -5,10 +5,14 @@ namespace Tests\Feature\Wallet;
 use App\Models\FortuneTellingSetting;
 use App\Models\PaymentBankAccount;
 use App\Models\PaymentTransaction;
+use App\Models\SmsCheckerDevice;
+use App\Models\SmsPaymentNotification;
+use App\Models\UniquePaymentAmount;
 use App\Models\User;
 use App\Models\Wallet;
 use App\Models\WalletSetting;
 use App\Models\WalletTransaction;
+use App\Services\SmsPaymentService;
 use App\Services\Wallet\WalletSlipAutoApprover;
 use App\Support\Wallet\TopupSlips;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -16,6 +20,8 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Laravel\Sanctum\Sanctum;
@@ -31,6 +37,7 @@ use Tests\TestCase;
  * - ผลตรวจลงใบที่ตรวจจริง · เติมเงินครั้งเดียว · ใบที่เหลือโผล่ในแท็บโอนเกินยอดของแอดมิน
  * - แอดมินเห็นครบทุกใบ และอนุมัติ/ปฏิเสธไม่ได้ถ้าลูกค้าเพิ่งแนบใบใหม่ที่ยังไม่ได้ดู
  * - หน้าฝากเงินเตือนบิลที่ค้าง ไม่ให้สร้างใหม่แล้วโอนซ้ำ
+ * - (2026-12-29) โอนยอดตรงแล้ว SMS Checker เห็น = เงินเข้าทันที ไม่ต้องแนบสลิป · โอนครั้งเดียวได้เงินครั้งเดียว
  *
  * @group wallet
  */
@@ -190,6 +197,52 @@ class TopupBillPageTest extends TestCase
             ->assertDontSee('ยอดเข้ากระเป๋า');
     }
 
+    /** 🐛 (2026-12-29) รูป QR ที่แอดมินอัปโหลดเป็นโปสเตอร์แนวตั้ง แต่ถูกล็อก 232x232 จนแบน และไม่บอกยอดตรงที่สแกน */
+    public function test_an_uploaded_qr_poster_keeps_its_shape_and_says_the_amount_to_type(): void
+    {
+        $this->ready();
+        PaymentBankAccount::query()->update(['promptpay_id' => null, 'promptpay_type' => null, 'qr_image' => 'payment-qr/poster.jpg']);
+        [$user] = $this->member();
+        $bill = $this->bankBill($user);
+        $pay = number_format((float) $bill->amount, 2, '.', '');
+
+        $html = $this->statusPage($user, $bill)
+            ->assertSee('QR นี้ไม่ได้ใส่ยอดไว้')
+            ->assertSee('<b class="nvm-num">'.$pay.'</b> บาท ให้ตรงทุกสตางค์', false)
+            ->assertSee('บันทึกรูป QR')
+            ->assertSee('member/pay-qr.js', false)
+            ->getContent();
+
+        $this->assertSame(1, preg_match('/<img src="[^"]*payment-qr\/poster\.jpg"[^>]*>/', $html, $img));
+        $this->assertDoesNotMatchRegularExpression('/\s(width|height)=/', $img[0], 'ห้ามล็อกขนาด รูปต้องสูงตามสัดส่วนจริง');
+        $this->assertStringContainsString('nvm-qr__box--photo', $html);
+    }
+
+    public function test_a_promptpay_qr_says_the_amount_is_already_inside(): void
+    {
+        $this->ready();
+        [$user] = $this->member();
+        $bill = $this->bankBill($user);
+
+        $this->statusPage($user, $bill)
+            ->assertSee('อยู่ใน QR แล้ว')
+            ->assertSee('บันทึกรูป QR')
+            ->assertDontSee('QR นี้ไม่ได้ใส่ยอดไว้')
+            ->assertDontSee('nvm-qr__box--photo', false);
+    }
+
+    public function test_an_account_without_any_qr_shows_no_qr_block(): void
+    {
+        $this->ready();
+        PaymentBankAccount::query()->update(['promptpay_id' => null, 'promptpay_type' => null, 'qr_image' => null]);
+        [$user] = $this->member();
+
+        $this->statusPage($user, $this->bankBill($user))
+            ->assertSee('123-4-55514-6')
+            ->assertDontSee('บันทึกรูป QR')
+            ->assertDontSee('member/pay-qr.js', false);
+    }
+
     public function test_an_expired_bill_asks_for_the_slip_instead_of_another_transfer(): void
     {
         $this->ready();
@@ -280,7 +333,7 @@ class TopupBillPageTest extends TestCase
         $bill->update(['status' => 'failed']);
         $this->attach($user, $bill)->assertSessionHas('error', fn ($m) => str_contains($m, 'ปิดไปแล้ว'));
         $bill->update(['status' => 'completed']);
-        $this->attach($user, $bill)->assertSessionHas('error', fn ($m) => str_contains($m, 'เงินเข้ากระเป๋าแล้ว'));
+        $this->attach($user, $bill)->assertSessionHas('success', fn ($m) => str_contains($m, 'เงินเข้ากระเป๋าแล้ว ไม่ต้องแนบสลิป'))->assertSessionMissing('error');
         $this->assertSame([], TopupSlips::all($bill->fresh()->metadata));
         $this->assertSame([], Storage::disk('local')->allFiles('bank-transfer-slips'));
     }
@@ -310,6 +363,168 @@ class TopupBillPageTest extends TestCase
         $this->statusPage($user, $bill)->assertDontSee('ยอดยังไม่เข้า?')->assertSee('ยังมีสลิปอีก 1 ใบ')->assertSee('฿100<span>.00</span>', false);
         $this->withoutVite()->actingAs($this->superAdmin())->get(route('admin.wallet-topup-slips.index', ['tab' => 'overpaid']))
             ->assertOk()->assertSee($bill->transaction_id)->assertSee('สลิปอีก 1 ใบยังไม่ได้จัดการ');
+    }
+
+    // ───────────────────────────── SMS Checker เห็นเงิน = ไม่ต้องแนบสลิป ─────────────────────────────
+
+    /** มือถือ SMS Checker ของแพลตฟอร์ม ที่เคยส่งแจ้งเงินของธนาคารนี้ */
+    private function phone(string $bank = 'KBANK', int $quietMinutes = 1): SmsCheckerDevice
+    {
+        config(['smschecker.enabled' => true, 'smschecker.auto_confirm_matched' => true]);
+        $device = SmsCheckerDevice::create([
+            'device_id' => 'SMSCHK-'.Str::random(8), 'device_name' => 'มือถือรับเงินแพลตฟอร์ม', 'platform' => 'android', 'status' => 'active',
+            'api_key' => SmsCheckerDevice::generateApiKey(), 'secret_key' => SmsCheckerDevice::generateSecretKey(),
+        ]);
+        $device->forceFill(['last_active_at' => now()->subMinutes($quietMinutes)])->save();
+        SmsPaymentNotification::create([
+            'bank' => $bank, 'type' => 'credit', 'amount' => 7.77, 'sms_timestamp' => now()->subDay(),
+            'device_id' => $device->device_id, 'nonce' => Str::random(16), 'status' => 'pending',
+        ]);
+
+        return $device;
+    }
+
+    /** ธนาคารแจ้งเงินเข้า → มือถือส่งเข้าเว็บ */
+    private function bankAlert(SmsCheckerDevice $device, float $amount): array
+    {
+        Http::fake();
+        Queue::fake();
+        Notification::fake();
+
+        return app(SmsPaymentService::class)->processNotification([
+            'bank' => 'KBANK', 'type' => 'credit', 'amount' => $amount, 'account_number' => '',
+            'sender_or_receiver' => '', 'reference_number' => '',
+            'sms_timestamp' => now()->getTimestampMs(), 'nonce' => Str::random(16),
+        ], $device, '127.0.0.1');
+    }
+
+    public function test_a_matching_bank_alert_credits_at_once_and_skips_the_slip(): void
+    {
+        $this->ready();
+        $phone = $this->phone();
+        [$user, $wallet] = $this->member();
+        $bill = $this->bankBill($user);
+
+        $html = $this->statusPage($user, $bill)
+            ->assertSee('เงินเข้ากระเป๋าเอง ไม่ต้องแนบสลิป')
+            ->assertSee('โอนแล้วไม่ต้องแนบสลิป')
+            ->assertSee('member/topup-watch.js', false)
+            ->assertSee('id="ts-slip"', false)
+            ->getContent();
+        $this->assertSame(1, preg_match('/<details class="nvm-slipmore"[^>]*>/', $html, $more));
+        $this->assertStringNotContainsString(' open', $more[0], 'ช่องสลิปพับไว้ก่อน');
+
+        $this->assertTrue($this->bankAlert($phone, (float) $bill->amount)['data']['matched']);
+
+        // เงินเข้าในคำขอเดียวกับที่มือถือส่งมา ไม่มีคิว ไม่รอแอดมิน
+        $this->assertSame('completed', $bill->fresh()->status);
+        $this->assertEquals(100.0, (float) $wallet->fresh()->balance);
+        $this->actingAs($user)->getJson(route('user.wallet.topup.check', $bill->transaction_id))
+            ->assertOk()->assertJsonPath('data.is_completed', true);
+        $this->statusPage($user, $bill)->assertDontSee('id="ts-slip"', false)->assertDontSee('member/topup-watch.js', false);
+        $this->get(route('user.wallet.deposit'))->assertOk()->assertSee('ยอดตรง เงินเข้าเอง')->assertDontSee('แนบสลิปหลังโอน');
+
+        // กดส่งสลิปสวนกับเงินที่เพิ่งเข้า → ข้ามให้ ไม่ขึ้นเป็นข้อผิดพลาด
+        $this->attach($user, $bill)->assertSessionHas('success', fn ($m) => str_contains($m, 'ไม่ต้องแนบสลิป'));
+        $this->assertSame([], TopupSlips::all($bill->fresh()->metadata));
+        $this->bankAlert($phone, (float) $bill->amount);
+        $this->assertEquals(100.0, (float) $wallet->fresh()->balance);
+    }
+
+    public function test_the_page_asks_for_the_slip_when_no_phone_hears_this_bank(): void
+    {
+        $this->ready();
+        [$user] = $this->member();
+        $bill = $this->bankBill($user);
+        $asks = fn () => $this->statusPage($user, $bill)
+            ->assertSee('โอนแล้ว แนบสลิป')
+            ->assertDontSee('nvm-slipmore', false)
+            ->assertDontSee('ไม่ต้องแนบสลิป');
+
+        $asks();
+        $this->phone('KBANK', 45); // มือถือเงียบไปแล้ว
+        $asks();
+        $this->phone('SCB'); // ฟังอยู่ แต่คนละธนาคาร
+        $asks();
+        $online = $this->phone();
+        config(['smschecker.auto_confirm_matched' => false]); // จับคู่ได้แต่ไม่เติมเงินให้เอง
+        $asks();
+        config(['smschecker.auto_confirm_matched' => true]);
+        $online->update(['status' => 'blocked']);
+        $asks();
+        $this->get(route('user.wallet.deposit'))->assertOk()->assertSee('แนบสลิปหลังโอน')->assertDontSee('ยอดตรง เงินเข้าเอง');
+    }
+
+    public function test_a_late_bank_alert_still_closes_a_bill_waiting_for_an_admin(): void
+    {
+        $this->ready();
+        $phone = $this->phone();
+        $this->slipOk([], false, 1007); // อ่าน QR ไม่ได้ → รอแอดมิน
+        [$user, $wallet] = $this->member();
+        $bill = $this->bankBill($user);
+        $this->attach($user, $bill);
+
+        // หน้าบิลยังเฝ้าต่อ เงินเข้าเมื่อไรเปลี่ยนเอง
+        $this->statusPage($user, $bill)->assertSee('รอแอดมินตรวจสลิป')->assertSee('member/topup-watch.js', false);
+
+        $this->bankAlert($phone, (float) $bill->amount);
+        $this->assertSame('completed', $bill->fresh()->status);
+        $this->assertEquals(100.0, (float) $wallet->fresh()->balance);
+    }
+
+    /** โอนตามยอดบิล ก แล้วเอาสลิปไปแนบบิล ข ก่อนธนาคารแจ้ง → เดิมได้เงินทั้งสองบิล */
+    public function test_a_slip_for_the_amount_of_another_open_bill_waits_for_an_admin(): void
+    {
+        $this->ready();
+        $phone = $this->phone();
+        [$user, $wallet] = $this->member();
+        $paidBill = $this->bankBill($user);
+        [$friend, $friendWallet] = $this->member();
+        $friendBill = $this->bankBill($friend);
+        $this->slipOk(['amount' => (float) $paidBill->amount]);
+
+        $this->attach($friend, $friendBill);
+        $this->assertSame('other_bill_amount', data_get($friendBill->fresh()->metadata, 'slip_check.code'));
+        $this->assertEquals(0.0, (float) $friendWallet->fresh()->balance);
+
+        $this->bankAlert($phone, (float) $paidBill->amount);
+        $this->assertEquals(100.0, (float) $wallet->fresh()->balance, 'เงินเข้าเจ้าของยอดคนเดียว');
+        $this->assertEquals(0.0, (float) $friendWallet->fresh()->balance);
+    }
+
+    public function test_an_amount_that_just_expired_still_belongs_to_its_bill(): void
+    {
+        $this->ready();
+        [$user] = $this->member();
+        $oldBill = $this->bankBill($user);
+        UniquePaymentAmount::where('transaction_id', $oldBill->id)->where('transaction_type', 'wallet_topup')
+            ->update(['status' => 'expired', 'expires_at' => now()->subMinutes(10)]);
+        [$friend, $friendWallet] = $this->member();
+        $friendBill = $this->bankBill($friend);
+        $this->slipOk(['amount' => (float) $oldBill->amount]);
+
+        $this->attach($friend, $friendBill);
+        $this->assertSame('other_bill_amount', data_get($friendBill->fresh()->metadata, 'slip_check.code'));
+        $this->assertEquals(0.0, (float) $friendWallet->fresh()->balance);
+    }
+
+    /** ธนาคารแจ้งช้ากว่าเวลาในสลิปเกิน 2 นาที ด่านเดิมมองไม่เห็นว่าเป็นเงินก้อนเดียวกัน */
+    public function test_a_slip_of_money_the_bank_alert_already_used_waits_for_an_admin(): void
+    {
+        $this->ready();
+        $phone = $this->phone();
+        [$user, $wallet] = $this->member();
+        $paidBill = $this->bankBill($user);
+        [$friend, $friendWallet] = $this->member();
+        $friendBill = $this->bankBill($friend);
+        $this->slipOk(['amount' => (float) $paidBill->amount, 'transTimestamp' => now()->subMinutes(10)->utc()->format('Y-m-d\TH:i:s.v\Z')]);
+
+        $this->bankAlert($phone, (float) $paidBill->amount);
+        $this->assertEquals(100.0, (float) $wallet->fresh()->balance);
+
+        $this->attach($friend, $friendBill);
+        $this->assertSame('other_bill_amount', data_get($friendBill->fresh()->metadata, 'slip_check.code'));
+        $this->assertEquals(0.0, (float) $friendWallet->fresh()->balance);
     }
 
     // ───────────────────────────── แอดมิน ─────────────────────────────

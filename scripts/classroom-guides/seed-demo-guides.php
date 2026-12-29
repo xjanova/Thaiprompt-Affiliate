@@ -346,7 +346,10 @@ foreach (DB::table('classroom_badges')->orderBy('id')->limit(3)->pluck('id') as 
 }
 
 // เติมเงินที่รอจ่าย · รีวิวบริการแก้ได้ · กะของ POS บนเว็บ · ร้านแพ็กเกจองค์กร (รับชำระเงินตรง)
-$put('payment_transactions', ['transaction_id' => 'TOPUP-DEMO-1'], ['user_id' => $b[0]->id, 'type' => 'wallet_topup', 'amount' => 300.37, 'net_amount' => 300.37, 'currency' => 'THB', 'payment_method' => 'bank_transfer', 'status' => 'pending', 'expires_at' => now()->addDays(2), 'description' => 'เติมเงินเข้ากระเป๋า']);
+// มือถือ SMS Checker ของแพลตฟอร์มฟังธนาคารของบัญชีบริษัทอยู่ → หน้าบิลบอกว่าเงินเข้าเอง ไม่ต้องแนบสลิป
+$put('sms_checker_devices', ['device_id' => 'DEMO-PHONE-1'], ['device_name' => 'มือถือรับเงินแพลตฟอร์ม', 'status' => 'active', 'platform' => 'android', 'app_version' => '2.1', 'store_id' => null, 'user_id' => null, 'last_active_at' => now()]);
+$put('sms_payment_notifications', ['nonce' => 'demo-platform-phone'], ['bank' => (string) DB::table('payment_bank_accounts')->where('account_number', '000-0-00000-0')->value('bank_code'), 'type' => 'credit', 'amount' => 7.77, 'sms_timestamp' => now()->subHour(), 'device_id' => 'DEMO-PHONE-1', 'status' => 'pending']);
+$put('payment_transactions', ['transaction_id' => 'TOPUP-DEMO-1'], ['user_id' => $b[0]->id, 'type' => 'wallet_topup', 'amount' => 300.37, 'net_amount' => 300.37, 'currency' => 'THB', 'payment_method' => 'bank_transfer', 'status' => 'pending', 'expires_at' => now()->addDays(2), 'metadata' => ['original_amount' => 300], 'description' => 'เติมเงินเข้ากระเป๋า']);
 DB::table('service_bookings')->where('id', $ids['booking_done'])->update(['rating' => 5, 'review' => 'มาตรงเวลา อธิบายอาการเครื่องเข้าใจง่าย', 'rated_at' => now()->subHours(3)]);
 $web = App\Models\PosDevice::query()->firstOrCreate(['store_id' => $store->id, 'device_type' => 'web', 'device_name' => 'Web POS - '.$seller->name], ['is_active' => true, 'is_online' => true, 'subscription_status' => 'active']);
 app(App\Services\Pos\PosShiftService::class)->open($web, $seller, 500);

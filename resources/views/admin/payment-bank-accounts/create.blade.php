@@ -75,10 +75,10 @@
                     <div>
                         <label class="tr-label" for="qr_image">QR Code สำหรับชำระเงิน</label>
                         @if(isset($account) && $account->qr_image)
-                            <img src="{{ $account->qr_image_url }}" alt="QR Code" class="w-32 h-32 mb-2 rounded-lg border border-tr-border">
+                            <img src="{{ $account->qr_image_url }}" alt="QR Code" class="w-32 h-auto mb-2 rounded-lg border border-tr-border">
                         @endif
                         <input type="file" id="qr_image" name="qr_image" accept="image/*" class="tr-input">
-                        <p class="tr-help">อัพโหลดรูป QR Code ของบัญชีนี้ (PromptPay QR หรือ QR อื่น) - ไม่บังคับ</p>
+                        <p class="tr-help">อัพโหลดรูป QR Code ของบัญชีนี้ ใช้รูปโปสเตอร์ทั้งใบได้ หน้าชำระเงินแสดงตามสัดส่วนรูปจริง - ไม่บังคับ</p>
                     </div>
 
                     <div class="flex items-center justify-between gap-4 p-3 rounded-xl border border-tr-border">

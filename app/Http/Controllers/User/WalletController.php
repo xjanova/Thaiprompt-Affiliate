@@ -395,12 +395,15 @@ class WalletController extends Controller
         // 🏦 (2026-12-21) บิลโอนธนาคาร (จับคู่ด้วย SMS) ที่ยังรอจ่าย → โชว์บัญชีบริษัท + QR ยอดตรงทุกสตางค์
         $companyAccount = null;
         $companyQr = '';
+        $autoIn = false;
         if ($transaction->payment_method === 'bank_transfer'
             && in_array($transaction->status, ['pending', 'processing'], true)
             && ! $transaction->isExpired()) {
             $company = app(CompanyBankAccount::class);
             $companyAccount = $company->resolve();
             $companyQr = $companyAccount ? $company->promptPayQr((float) $transaction->amount) : '';
+            // 📲 (2026-12-29) มือถือ SMS ฟังอยู่ = ยอดตรงเงินเข้าเอง ไม่ต้องแนบสลิป (สลิปเป็นทางสำรอง)
+            $autoIn = $company->smsListening();
         }
 
         // 🧾 บิลแนบสลิป: ผลตรวจ SlipOK ในภาษาที่ลูกค้าเข้าใจ (ไม่โชว์เหตุผลภายใน) — แนบหลายใบ บอกผลทีละใบ
@@ -413,7 +416,7 @@ class WalletController extends Controller
         ], TopupSlips::all($transaction->metadata));
         $slipMessage = \App\Services\Wallet\WalletSlipAutoApprover::customerMessage(is_array($slipCheck) ? $slipCheck : null);
 
-        return view('user.wallet.topup-status', compact('transaction', 'companyAccount', 'companyQr', 'slipCheck', 'slipMessage', 'slips'));
+        return view('user.wallet.topup-status', compact('transaction', 'companyAccount', 'companyQr', 'autoIn', 'slipCheck', 'slipMessage', 'slips'));
     }
 
     /**
@@ -471,8 +474,9 @@ class WalletController extends Controller
             && $user->hasRole(['admin', 'super_admin']);
 
         $openTopups = $this->paymentGatewayService->openBankTopups($user);
+        $autoIn = $companyAccount && $company->smsListening();
 
-        return view('user.wallet.deposit', compact('wallet', 'walletOptions', 'availableGateways', 'companyAccount', 'bankAccountMissing', 'openTopups'));
+        return view('user.wallet.deposit', compact('wallet', 'walletOptions', 'availableGateways', 'companyAccount', 'bankAccountMissing', 'openTopups', 'autoIn'));
     }
 
     /**
@@ -1163,7 +1167,9 @@ class WalletController extends Controller
         try {
             $bill = $this->paymentGatewayService->attachSlipToBankBill($transaction, $request->file('slip'));
         } catch (Exception $e) {
-            return redirect()->route('user.wallet.topup.status', $transactionId)->with('error', $e->getMessage());
+            // เงินเข้าเองระหว่างที่ลูกค้ากำลังเลือกรูป = ข่าวดี ไม่ใช่ข้อผิดพลาด
+            return redirect()->route('user.wallet.topup.status', $transactionId)
+                ->with($transaction->fresh()?->isCompleted() ? 'success' : 'error', $e->getMessage());
         }
 
         $slips = count(TopupSlips::all($bill->metadata));

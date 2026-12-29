@@ -35,6 +35,9 @@
         [$label, $tone, $art, $lead] = ['รอรับยอดโอน', 'warn', 'hourglass', $satang > 0
             ? 'โอนตามยอดนี้ให้ตรงทุกสตางค์ อย่าปัดเศษ'
             : 'โอนตามยอดนี้ เงินเข้าแล้วหน้านี้อัปเดตเอง'];
+        if ($autoIn ?? false) {
+            $lead = 'โอนให้ตรงทุกสตางค์ เงินเข้ากระเป๋าเอง ไม่ต้องแนบสลิป';
+        }
     }
     if ($expired && $isBank && $isOpen) {
         $lead = 'เลยเวลาชำระแล้ว ถ้าโอนไปแล้ว แนบสลิปด้านล่างได้เลย ไม่ต้องโอนซ้ำ';
@@ -66,6 +69,12 @@
         // เช็คซ้ำเฉพาะระหว่างรอผลตรวจอัตโนมัติ — ส่งให้แอดมินแล้วไม่ต้องเช็คถี่
         $live = ! $slipDecision;
     }
+
+    // 📲 (2026-12-29) โอนยอดตรง = เงินเข้าเองจากแจ้งเตือนธนาคาร · สลิปเหลือไว้เป็นทางสำรอง (มือถือ SMS ไม่อยู่ = ขอสลิปเหมือนเดิม)
+    $autoIn = ($autoIn ?? false) && $live && $isBank;
+    $askSlipLater = $autoIn && ! $slips;
+    // บิลที่รอแอดมินดูสลิปก็ยังเฝ้าต่อ ธนาคารแจ้งช้าเงินก็เข้าเองได้
+    $watching = $live || ($isSlip && $isOpen);
 
     // 💰 เติมเงินไปแล้วแต่ยังมีสลิปใบอื่น/ยอดเกินที่แอดมินยังไม่ได้จัดการ
     $overpay = (array) data_get($transaction->metadata, 'overpay', []);
@@ -106,7 +115,13 @@
     </div>
 </section>
 
-<div class="nvm-split" @if($live) x-data="nvmTopupWatch(@js(route('user.wallet.topup.check', $transaction->transaction_id)), @js(optional($transaction->expired_at)->toIso8601String()), @js($isSlip))" @endif>
+<div class="nvm-split" @if($watching) x-data="nvmTopupWatch(@js([
+    'url' => route('user.wallet.topup.check', $transaction->transaction_id),
+    'id' => $transaction->transaction_id,
+    'expires' => optional($transaction->expired_at)->toIso8601String(),
+    'slip' => $isSlip,
+    'decided' => $isSlip && ! $live,
+]))" @endif>
     <div class="nvm-stack">
     @if($otherSlips > 0)
         <section class="nvm-card nvm-alert nvm-alert--info" role="status">
@@ -129,6 +144,17 @@
                 @include('user.wallet.partials.company-account', ['account' => $companyAccount, 'amount' => $payAmount, 'qr' => $companyQr ?? null])
             </div>
         @endif
+        @if($askSlipLater)
+            {{-- 📲 ไม่มี JS ก็ยังอ่านรู้เรื่อง: ข้อความตั้งต้นคือสถานะ "ยังไม่ได้กด" --}}
+            <div class="nvm-wait" :class="'is-' + phase">
+                <span class="nvm-wait__ic" aria-hidden="true"><svg class="nvm-ico"><use href="#nvm-i-clock"/></svg></span>
+                <div class="nvm-wait__txt" role="status">
+                    <b x-text="{ idle: 'โอนแล้วไม่ต้องแนบสลิป', checking: 'กำลังเช็คยอดเข้า…', late: 'ยังไม่เห็นยอดเข้า' }[phase]">โอนแล้วไม่ต้องแนบสลิป</b>
+                    <p x-text="{ idle: 'เปิดหน้านี้ไว้ เงินเข้าแล้วหน้านี้เปลี่ยนเอง', checking: 'เปิดหน้านี้ไว้ เงินเข้าแล้วหน้านี้เปลี่ยนเอง ไม่ต้องโอนซ้ำ', late: 'ถ้าโอนแล้ว แนบสลิปด้านล่างได้เลย ไม่ต้องโอนซ้ำ ระบบยังเช็คยอดให้อยู่' }[phase]">เปิดหน้านี้ไว้ เงินเข้าแล้วหน้านี้เปลี่ยนเอง</p>
+                </div>
+                <button type="button" class="nvm-btn nvm-btn--gold" x-show="phase === 'idle'" x-cloak @click="sent()"><svg class="nvm-ico"><use href="#nvm-i-check"/></svg>โอนแล้ว</button>
+            </div>
+        @endif
         @if($slips)
             <ul class="nvm-slips">
                 @foreach(array_reverse($slips) as $slip)
@@ -141,23 +167,15 @@
             </ul>
         @endif
         @if($canAttachSlip)
-            {{-- 🧾 โอนยอดไม่ตรง โอนเพิ่ม หรือแนบผิดใบ → แนบสลิปกับบิลใบเดิม ไม่ต้องสร้างรายการใหม่ --}}
-            <form method="POST" action="{{ route('user.wallet.topup.slip', $transaction->transaction_id) }}" enctype="multipart/form-data" class="nvm-form nvm-gap-t" x-data="{ sending: false }" @submit="if (sending) { $event.preventDefault(); return; } sending = true" @pageshow.window="sending = false">
-                @csrf
-                <div class="nvm-field">
-                    <label class="nvm-label" for="ts-slip">{{ $slips ? 'โอนเพิ่ม หรือแนบผิดใบ? แนบสลิปเพิ่ม' : 'โอนแล้ว แนบสลิป' }}</label>
-                    <input id="ts-slip" type="file" name="slip" accept="image/jpeg,image/png" required class="nvm-input nvm-file @error('slip') is-bad @enderror">
-                    @error('slip')<span class="nvm-err" role="alert">{{ $message }}</span>@enderror
-                    @if($slips)
-                        <span class="nvm-help">แนบได้อีก {{ $maxSlips - count($slips) }} ใบ · ยังไม่ได้โอนเพิ่ม ไม่ต้องแนบ และไม่ต้องโอนซ้ำ</span>
-                    @else
-                        <span class="nvm-help">โอนยอดไม่ตรงก็แนบได้ <b>ไม่ต้องโอนใหม่</b> · ให้เห็นยอด เวลาโอน และ QR ในสลิป ถ้าสลิปไม่มี QR แอดมินจะตรวจให้</span>
-                    @endif
-                </div>
-                <div class="nvm-filter__btns">
-                    <button type="submit" class="nvm-btn {{ $slips && ! $needsNewSlip ? 'nvm-btn--line' : 'nvm-btn--gold' }}" :disabled="sending"><svg class="nvm-ico"><use href="#nvm-i-send"/></svg><span x-text="sending ? 'กำลังส่ง…' : '{{ $slips ? 'ส่งสลิปเพิ่ม' : 'ส่งสลิป' }}'">{{ $slips ? 'ส่งสลิปเพิ่ม' : 'ส่งสลิป' }}</span></button>
-                </div>
-            </form>
+            @if($askSlipLater)
+                {{-- ยอดตรงเงินเข้าเอง → สลิปเป็นทางสำรอง พับไว้ก่อน · ครบเวลาแล้วเงินยังไม่เข้า topup-watch.js เปิดให้เอง --}}
+                <details class="nvm-slipmore" x-ref="slip" @if($errors->has('slip')) open @endif>
+                    <summary><span>โอนยอดไม่ตรง หรือเงินยังไม่เข้า? แนบสลิป</span><svg class="nvm-ico"><use href="#nvm-i-arrow"/></svg></summary>
+                    @include('user.wallet.partials.topup-slip-form')
+                </details>
+            @else
+                @include('user.wallet.partials.topup-slip-form')
+            @endif
         @elseif($isSlip && $isOpen && $slipsFull)
             <p class="nvm-note"><svg class="nvm-ico"><use href="#nvm-i-info"/></svg><span>แนบครบ {{ $maxSlips }} ใบแล้ว ถ้ามีข้อมูลเพิ่ม แจ้งฝ่ายสนับสนุนพร้อมรหัสรายการ</span></p>
         @endif
@@ -215,8 +233,13 @@
                 <li>ถ้าตรวจอัตโนมัติไม่ได้ แอดมินตรวจและอนุมัติภายใน 24 ชั่วโมง</li>
                 <li>ระหว่างรอ ไม่ต้องโอนซ้ำและไม่ต้องสร้างรายการใหม่ ถ้าโอนเพิ่มไปแล้ว แนบสลิปเพิ่มในรายการนี้</li>
             @elseif($isBank)
-                <li>โอนแล้ว แนบสลิปในหน้านี้ ระบบตรวจกับธนาคารให้อัตโนมัติ</li>
-                <li>โอนยอดไม่ตรง ไม่ต้องโอนซ้ำ แนบสลิปใบที่โอนไปแล้วได้เลย</li>
+                @if($autoIn)
+                    <li>โอนยอดตรงทุกสตางค์ เงินเข้าเอง ไม่ต้องแนบสลิป</li>
+                    <li>เกิน 2 นาทียังไม่เข้า หรือโอนยอดไม่ตรง ให้แนบสลิปในหน้านี้ ไม่ต้องโอนซ้ำ</li>
+                @else
+                    <li>โอนแล้ว แนบสลิปในหน้านี้ ระบบตรวจกับธนาคารให้อัตโนมัติ</li>
+                    <li>โอนยอดไม่ตรง ไม่ต้องโอนซ้ำ แนบสลิปใบที่โอนไปแล้วได้เลย</li>
+                @endif
                 @if($expired)
                     <li>ยังไม่ได้โอน สร้างรายการใหม่ได้ที่หน้าฝากเงิน</li>
                 @else
@@ -231,41 +254,9 @@
     </aside>
 </div>
 
-@if($live)
+@if($watching)
     @push('scripts')
-    <script>
-        // เช็คซ้ำทุก 5 วินาที → สำเร็จหรือหมดอายุแล้วรีโหลดให้เห็นผล (หยุดเช็คทันที)
-        document.addEventListener('alpine:init', function () {
-            window.Alpine.data('nvmTopupWatch', function (url, expires, slip) {
-                return {
-                    left: null, poll: null, timer: null, busy: false, rounds: 0,
-                    get clock() { var m = Math.floor(this.left / 60), s = this.left % 60; if (m >= 60) return Math.floor(m / 60) + ' ชม. ' + (m % 60) + ' นาที'; return m + ':' + String(s).padStart(2, '0') + ' นาที'; },
-                    init() {
-                        var self = this;
-                        if (expires) {
-                            var end = new Date(expires).getTime();
-                            var tick = function () { self.left = Math.max(0, Math.round((end - Date.now()) / 1000)); };
-                            tick(); this.timer = setInterval(tick, 1000);
-                        }
-                        this.poll = setInterval(function () {
-                            // กำลังเลือกรูปสลิปอยู่ → ไม่รีโหลดทับ
-                            var file = document.getElementById('ts-slip');
-                            if (self.busy || document.hidden || (file && file.files.length)) return;
-                            // บิลสลิป: ตรวจอัตโนมัติไม่ควรเกิน ~3 นาที — เลยนั้นหยุดเช็ค (แอดมินรับช่วงต่อ)
-                            if (slip && ++self.rounds > 36) { self.destroy(); return; }
-                            self.busy = true;
-                            fetch(url, { headers: { 'Accept': 'application/json' } })
-                                .then(function (r) { return r.json(); })
-                                .then(function (j) { if (j.success && j.data && (j.data.is_completed || j.data.is_expired || (slip && j.data.slip_check) || ['failed', 'cancelled'].indexOf(j.data.status) !== -1)) { self.destroy(); window.location.reload(); } })
-                                .catch(function () {})
-                                .finally(function () { self.busy = false; });
-                        }, 5000);
-                    },
-                    destroy() { clearInterval(this.poll); clearInterval(this.timer); },
-                };
-            });
-        });
-    </script>
+        <script src="{{ asset('theme-nova/member/topup-watch.js') }}?v={{ filemtime(public_path('theme-nova/member/topup-watch.js')) }}"></script>
     @endpush
 @endif
 @endsection
