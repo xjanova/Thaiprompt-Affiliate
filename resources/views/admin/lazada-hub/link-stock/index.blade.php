@@ -16,7 +16,7 @@
 @endphp
 
 @section('content')
-<x-royal.page-header :title="$pageTitle" icon="fa-boxes-stacked" :back="route('admin.lazada-hub.dashboard')" sub="ถาม Lazada วันละครั้งว่าสินค้าลิงก์แต่ละชิ้นยังมีของไหม ชิ้นที่ซื้อไม่ได้แล้วจะพักขาย และกลับมาเองเมื่อมีของ" />
+<x-royal.page-header :title="$pageTitle" icon="fa-boxes-stacked" :back="route('admin.lazada-hub.dashboard')" sub="ถาม Lazada วันละครั้งว่าสินค้าลิงก์แต่ละชิ้นยังมีของไหม และราคาเท่าไร" />
 
 <div class="space-y-4">
     @if($errors->any())
@@ -35,10 +35,10 @@
         <x-royal.kpi label="ซ่อนอยู่" :value="number_format($summary['hidden'])" unit="ชิ้น" icon="fa-eye-slash" :note="$hiding ? 'เปิดซ่อนอัตโนมัติ' : 'ปิดซ่อนอัตโนมัติ'" />
     </div>
 
-    <x-royal.card title="ซ่อนอัตโนมัติ" icon="fa-eye-slash">
+    <x-royal.card title="การซ่อนและราคา" icon="fa-sliders">
         <form method="POST" action="{{ route('admin.lazada-hub.link-stock.update') }}" class="flex flex-wrap items-end gap-3"
-              data-confirm="{{ "เลือกซ่อน: สินค้าที่ครบกำหนดจะหายจากหน้าร้าน แอป และแชททันที\nเลือกแสดงต่อ: สินค้าที่ระบบซ่อนไว้จะกลับมาทุกชิ้น" }}"
-              data-confirm-title="บันทึกการซ่อนอัตโนมัติ" data-confirm-ok="บันทึก">
+              data-confirm="{{ "เลือกซ่อน: สินค้าที่ครบกำหนดจะหายจากหน้าร้าน แอป และแชททันที\nเลือกแสดงต่อ: สินค้าที่ระบบซ่อนไว้จะกลับมาทุกชิ้น\nเลือกปรับราคาตาม Lazada: ราคาบนหน้าร้าน แอป และแชทจะทยอยเปลี่ยนจนครบในหนึ่งวัน ราคาเดิมไม่ถูกเก็บไว้" }}"
+              data-confirm-title="บันทึกการซ่อนและราคา" data-confirm-ok="บันทึก">
             @csrf @method('PUT')
             <label class="flex-1 min-w-[220px]"><span class="tr-label">สินค้าที่ซื้อที่ Lazada ไม่ได้แล้ว</span>
                 <select name="hiding" class="tr-select w-full">
@@ -49,11 +49,17 @@
             <label class="w-[190px]"><span class="tr-label">ไม่ทราบติดกันกี่วันจึงซ่อน</span>
                 <input name="days" type="number" min="{{ S::MIN_DAYS }}" max="{{ S::MAX_DAYS }}" step="1" required class="tr-input tr-num w-full" value="{{ old('days', $days) }}">
             </label>
+            <label class="flex-1 min-w-[220px]"><span class="tr-label">ราคาที่ไม่ตรงกับ Lazada</span>
+                <select name="prices" class="tr-select w-full">
+                    <option value="0" @selected(! $followPrices)>คงราคาเดิม นับจำนวนอย่างเดียว</option>
+                    <option value="1" @selected($followPrices)>ปรับตาม Lazada ทุกวัน</option>
+                </select>
+            </label>
             <button class="tr-btn tr-btn-primary">บันทึก</button>
         </form>
         <p class="tr-hint mt-3">
             ชิ้นที่ Lazada ตอบว่าหมดซ่อนทันที ชิ้นที่ไม่ทราบรอจนครบวัน
-            @if($lastRun) · ถามล่าสุด {{ $when(\Illuminate\Support\Carbon::parse($lastRun['at'])) }} น. {{ number_format($lastRun['asked']) }} ชิ้น ได้คำตอบ {{ number_format($lastRun['seen']) }}@else · ยังไม่เคยถาม @endif
+            @if($lastRun) · ถามล่าสุด {{ $when(\Illuminate\Support\Carbon::parse($lastRun['at'])) }} น. {{ number_format($lastRun['asked']) }} ชิ้น ได้คำตอบ {{ number_format($lastRun['seen']) }} ราคาไม่ตรง {{ number_format($lastRun['repriced'] ?? 0) }}@if($followPrices) (ปรับแล้ว)@endif @else · ยังไม่เคยถาม @endif
         </p>
     </x-royal.card>
 
