@@ -1,0 +1,47 @@
+{
+  "id": "network.zone-qualification",
+  "group": "network",
+  "title": "คุณสมบัติผู้จัดการเขต",
+  "summary": "ดูว่าต้องทำอะไรให้ครบก่อนเป็นผู้จัดการเขต และตอนนี้ขาดข้อไหน",
+  "pages": {
+    "web": [
+      "user.zone-map.qualification"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "คุณสมบัติผู้จัดการเขต",
+      "body": "หน้านี้บอกว่าต้องทำอะไรให้ครบก่อนเป็นผู้จัดการเขต และคุณผ่านข้อไหนแล้ว ครบทุกข้อแล้วทีมงานเป็นคนพิจารณาอนุมัติค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "courses",
+      "title": "หลักสูตรที่ต้องรู้",
+      "body": "ต้องเรียนจบและสอบผ่านทุกหลักสูตรในรายการนี้ หลักสูตรที่ยังไม่ครบจะมีปุ่ม ไปเรียน หรือ ไปสอบ กดแล้วเข้าหลักสูตรนั้นได้เลย",
+      "target": {
+        "web": "network.zone-qualification.courses"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "bills",
+      "title": "บิลในเขตที่จอง",
+      "body": "ตัวเลขนี้คือบิลในอำเภอที่คุณจองอยู่ ที่เสร็จสิ้นจนแบ่งปันผลแล้ว นับตั้งแต่วันที่จอง บิลที่คืนเงินไม่นับ และถ้าปล่อยอำเภอ บิลของอำเภอนั้นจะไม่ถูกนับ",
+      "target": {
+        "web": "network.zone-qualification.bills"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    }
+  ]
+}

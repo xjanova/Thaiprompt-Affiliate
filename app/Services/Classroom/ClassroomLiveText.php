@@ -12,6 +12,7 @@ use App\Services\Refunds\RefundPolicy;
 use App\Services\SellerPayoutService;
 use App\Services\Shop\ExpressDeliveryService;
 use App\Services\Shop\ShopOrderCaseService;
+use App\Services\ZoneManagerQualification;
 use App\Support\Seller\SellerAgreement;
 use App\Support\Wallet\PayoutRound;
 use Illuminate\Support\Facades\Route;
@@ -94,12 +95,31 @@ class ClassroomLiveText
                 $this->service($all['service']),
                 $this->withdraw($all['withdraw']),
                 $this->shopRules($all['withdraw']),
+                ['zone.rules' => $this->zoneRules()],
             );
         } catch (Throwable $e) {
             report($e);
 
             return $this->values = [];
         }
+    }
+
+    /**
+     * คุณสมบัติก่อนเป็นผู้จัดการเขต ตามเกณฑ์ที่แอดมินตั้งอยู่
+     */
+    private function zoneRules(): string
+    {
+        if (! ZoneManagerQualification::enabled()) {
+            return '- ตอนนี้ทีมงานพิจารณาเป็นรายคน';
+        }
+
+        $titles = app(ZoneManagerQualification::class)->requiredCourses()->map(fn ($c) => '**'.$this->clean($c->title).'**')->implode(', ');
+
+        return implode("\n", array_filter([
+            $titles !== '' ? '- **เรียนจบ** ทุกบทของหลักสูตรเหล่านี้: '.$titles : null,
+            $titles !== '' ? '- **สอบผ่าน** ครบทุกหลักสูตรข้างบน' : null,
+            '- มี **บิลที่เสร็จสิ้นและแบ่งปันผลแล้ว** ในอำเภอที่คุณจองไว้ อย่างน้อย '.$this->num(ZoneManagerQualification::minBills()).' บิล นับตั้งแต่วันที่จอง บิลที่คืนเงินไม่นับ',
+        ]));
     }
 
     private function pageUrl(string $route): ?string

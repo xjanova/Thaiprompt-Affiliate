@@ -12,6 +12,7 @@ use App\Services\GpSplitService;
 use App\Services\KeymanZoneReport;
 use App\Services\ZoneAppointmentService;
 use App\Services\ZoneComplaintService;
+use App\Services\ZoneManagerQualification;
 use App\Services\ZoneMapService;
 use App\Services\ZoneNearbyService;
 use App\Services\ZoneSuggestionService;
@@ -77,6 +78,22 @@ class ZoneMapController extends Controller
             'topoUrl' => $topoUrl,
             // CEO และซูเปอร์แอดมิน: ปุ่มไปรายงานเขต
             'canReport' => app(ZoneAppointmentService::class)->canManage($request->user()),
+        ]);
+    }
+
+    /**
+     * คุณสมบัติผู้จัดการเขตของฉัน: เรียนจบ สอบผ่าน และบิลในเขต ขาดข้อไหน (2026-12-30)
+     */
+    public function qualification(Request $request, ZoneManagerQualification $qualification)
+    {
+        $user = $request->user();
+
+        return view('user.zone-map.qualification', [
+            'enabled' => ZoneManagerQualification::enabled(),
+            'check' => $qualification->for((int) $user->id),
+            'approved' => $this->zones->isKeyman($user),
+            'canBook' => $this->zones->canManage($user),
+            'claimCount' => ZoneClaim::query()->where('user_id', $user->id)->count(),
         ]);
     }
 

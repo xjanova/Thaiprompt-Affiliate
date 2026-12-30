@@ -211,12 +211,12 @@
                  x-data="zaIssue({ prefillUrl: @js(route('user.zone-appointments.prefill', ['user' => '__ID__'])), oldUserId: @js(old('user_id')), oldName: @js(old('appointee_name')) })">
             <h2 class="text-lg font-bold text-gray-900 dark:text-white">🏅 ออกหนังสือแต่งตั้ง</h2>
             <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
-                เลือกได้เฉพาะผู้จัดการเขตที่ลงทะเบียนและจองอำเภอบนแผนที่แล้ว · เขตรับผิดชอบดึงจากอำเภอที่จองไว้ ณ วันออก
+                เลือกได้เฉพาะผู้จัดการเขตที่ลงทะเบียน จองอำเภอบนแผนที่ และคุณสมบัติครบตามเกณฑ์แล้ว · เขตรับผิดชอบดึงจากอำเภอที่จองไว้ ณ วันออก
             </p>
 
             <div class="mt-4 grid gap-3 sm:grid-cols-2" data-tour="network.zone-appointments.candidates">
                 @forelse ($candidates as $c)
-                    @php($ready = $c['registered'] && $c['amphoe_count'] > 0)
+                    @php($ready = $c['registered'] && $c['amphoe_count'] > 0 && ($c['qualification']['passed'] ?? true))
                     <button type="button" @if ($ready) @click="pick({{ $c['user_id'] }})" @else disabled @endif
                             :class="userId == {{ $c['user_id'] }} ? 'ring-2 ring-amber-500 bg-amber-50 dark:bg-amber-900/20' : 'ring-1 ring-gray-200 dark:ring-gray-700'"
                             class="flex items-center gap-3 rounded-xl p-3 text-left transition hover:shadow-md disabled:cursor-not-allowed disabled:opacity-60">
@@ -235,7 +235,13 @@
                                 @if ($c['current'])
                                     <span class="rounded-full bg-emerald-50 px-2 py-0.5 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-200">มีหนังสือ {{ $c['current']->appointment_no }}</span>
                                 @endif
+                                @if ($c['qualification']['passed'] ?? false)
+                                    <span class="rounded-full bg-emerald-50 px-2 py-0.5 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-200">คุณสมบัติครบ</span>
+                                @endif
                             </span>
+                            @foreach ($c['qualification']['missing'] ?? [] as $missing)
+                                <span class="mt-1 block break-words text-xs leading-relaxed text-amber-700 dark:text-amber-300">• {{ $missing }}</span>
+                            @endforeach
                         </span>
                     </button>
                 @empty

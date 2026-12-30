@@ -39,6 +39,8 @@ class ZoneClaimApprovalTest extends TestCase
         parent::setUp();
 
         $this->setUpZoneSplit();
+        // ชุดนี้ไม่ได้ทดสอบเกณฑ์คุณสมบัติผู้จัดการเขต
+        Setting::set(\App\Services\ZoneManagerQualification::KEY_ENABLED, '0', 'boolean', 'zone_map');
     }
 
     private function openToAll(bool $open): void

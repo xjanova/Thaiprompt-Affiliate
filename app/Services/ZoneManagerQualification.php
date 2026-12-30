@@ -1,0 +1,242 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\ClassroomAttempt;
+use App\Models\ClassroomCourse;
+use App\Models\ClassroomEnrollment;
+use App\Models\ClassroomLesson;
+use App\Models\ClassroomLessonProgress;
+use App\Models\Setting;
+use App\Models\ZoneClaim;
+use Illuminate\Database\Query\Builder;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * ✅ คุณสมบัติของผู้จัดการเขต (เจ้าของสั่ง 2026-12-30)
+ *
+ * 1. เรียนจบทุกบทของหลักสูตรที่ต้องรู้
+ * 2. สอบผ่านทุกหลักสูตรที่ต้องรู้
+ * 3. มีบิลที่เสร็จสิ้นจนแบ่งปันผลแล้วครบจำนวน ในอำเภอที่ตัวเองจองไว้
+ *
+ * บังคับตอนเพิ่มผู้จัดการเขตคนใหม่ (หน้าแบ่ง GP) และตอนออกหนังสือแต่งตั้ง
+ * คนที่อยู่ในรายชื่ออยู่แล้วไม่หลุด และหนังสือที่ออกไปแล้วไม่ถูกแตะ
+ */
+class ZoneManagerQualification
+{
+    public const KEY_ENABLED = 'zone_map.qualification_enabled';
+
+    public const KEY_COURSE_IDS = 'zone_map.qualification_course_ids';
+
+    public const KEY_MIN_BILLS = 'zone_map.qualification_min_bills';
+
+    public const DEFAULT_MIN_BILLS = 10;
+
+    /**
+     * หลักสูตรที่ต้องรู้เมื่อแอดมินยังไม่เคยเลือกเอง (seed_key):
+     * ภาพรวมธุรกิจและที่มาของเงิน · ระบบพาร์ทเนอร์ · งานนักธุรกิจและผู้จัดการเขต · กติการ้านค้า · จริยธรรม · แก้ปัญหาหน้างาน
+     */
+    public const DEFAULT_COURSES = ['path-heart', 'partner-basics', 'business-pro', 'seller-rules', 'ethics-pro', 'system-pro'];
+
+    public static function enabled(): bool
+    {
+        return filter_var(Setting::get(self::KEY_ENABLED, true), FILTER_VALIDATE_BOOLEAN);
+    }
+
+    public static function minBills(): int
+    {
+        return max(0, (int) Setting::get(self::KEY_MIN_BILLS, self::DEFAULT_MIN_BILLS));
+    }
+
+    /**
+     * หลักสูตรที่เลือกเป็นเกณฑ์ได้: เปิดอยู่ มีบทเรียน และมีข้อสอบท้ายหลักสูตร
+     *
+     * @return Collection<int, ClassroomCourse>
+     */
+    public function selectableCourses(): Collection
+    {
+        return ClassroomCourse::query()->active()
+            ->whereHas('lessons', fn ($q) => $q->where('is_active', true))
+            ->whereHas('examQuestions', fn ($q) => $q->where('is_active', true))
+            ->ordered()->get();
+    }
+
+    /**
+     * หลักสูตรที่ต้องผ่านตอนนี้ — หลักสูตรที่ถูกปิดหรือสอบไม่ได้แล้วไม่นับ (ไม่งั้นไม่มีใครผ่านได้)
+     *
+     * @return Collection<int, ClassroomCourse>
+     */
+    public function requiredCourses(): Collection
+    {
+        $ids = Setting::get(self::KEY_COURSE_IDS);
+        $courses = $this->selectableCourses();
+
+        if (is_array($ids)) {
+            return $courses->whereIn('id', array_map('intval', $ids))->values();
+        }
+
+        return $courses->whereIn('seed_key', self::DEFAULT_COURSES)
+            ->sortBy(fn (ClassroomCourse $c) => array_search($c->seed_key, self::DEFAULT_COURSES, true))->values();
+    }
+
+    /**
+     * ผลตรวจของคนเดียว
+     *
+     * @return array{passed: bool, courses: list<array{id: int, title: string, learned: bool, examined: bool}>, learned: int, examined: int, bills: int, min_bills: int, missing: list<string>}
+     */
+    public function for(int $userId): array
+    {
+        return $this->evaluate([$userId])[$userId];
+    }
+
+    /**
+     * ผลตรวจหลายคนในครั้งเดียว (จำนวน query คงที่ ไม่ขึ้นกับจำนวนคน)
+     *
+     * @param  array<int, int>  $userIds
+     * @return array<int, array{passed: bool, courses: list<array{id: int, title: string, learned: bool, examined: bool}>, learned: int, examined: int, bills: int, min_bills: int, missing: list<string>}>
+     */
+    public function evaluate(array $userIds): array
+    {
+        if ($userIds === []) {
+            return [];
+        }
+
+        $courses = $this->requiredCourses();
+        $learned = $this->learned($userIds, $courses->modelKeys());
+        $examined = $this->examined($userIds, $courses->modelKeys());
+        $bills = $this->billCounts($userIds);
+        $minBills = self::minBills();
+
+        $out = [];
+        foreach ($userIds as $userId) {
+            $rows = $courses->map(fn (ClassroomCourse $c) => [
+                'id' => (int) $c->id,
+                'title' => (string) $c->title,
+                'learned' => isset($learned[$userId.':'.$c->id]),
+                'examined' => isset($examined[$userId.':'.$c->id]),
+            ])->values()->all();
+
+            $unlearned = array_column(array_filter($rows, fn (array $r) => ! $r['learned']), 'title');
+            $unexamined = array_column(array_filter($rows, fn (array $r) => ! $r['examined']), 'title');
+            $count = $bills[$userId] ?? 0;
+
+            $missing = [];
+            if ($unlearned !== []) {
+                $missing[] = 'ยังเรียนไม่จบ '.count($unlearned).' หลักสูตร ('.implode(', ', $unlearned).')';
+            }
+            if ($unexamined !== []) {
+                $missing[] = 'ยังสอบไม่ผ่าน '.count($unexamined).' หลักสูตร ('.implode(', ', $unexamined).')';
+            }
+            if ($count < $minBills) {
+                $missing[] = 'บิลที่แบ่งปันผลแล้วในเขต '.number_format($count).' จาก '.number_format($minBills).' บิล';
+            }
+
+            $out[$userId] = [
+                'passed' => $missing === [],
+                'courses' => $rows,
+                'learned' => count($rows) - count($unlearned),
+                'examined' => count($rows) - count($unexamined),
+                'bills' => $count,
+                'min_bills' => $minBills,
+                'missing' => $missing,
+            ];
+        }
+
+        return $out;
+    }
+
+    /**
+     * เรียนจบทุกบทที่เปิดอยู่ หรือเคยจบหลักสูตรแล้ว (แอดมินเพิ่มบทใหม่ทีหลังไม่ทำให้คนเก่ากลายเป็นไม่จบ)
+     *
+     * @param  array<int, int>  $userIds
+     * @param  array<int, int>  $courseIds
+     * @return array<string, true> "user:course" => true
+     */
+    private function learned(array $userIds, array $courseIds): array
+    {
+        $out = [];
+        foreach (ClassroomEnrollment::query()->whereIn('user_id', $userIds)->whereIn('course_id', $courseIds)
+            ->whereNotNull('completed_at')->get(['user_id', 'course_id']) as $row) {
+            $out[$row->user_id.':'.$row->course_id] = true;
+        }
+
+        $courseOf = ClassroomLesson::query()->whereIn('course_id', $courseIds)->where('is_active', true)->pluck('course_id', 'id');
+        $total = $courseOf->countBy();
+        $done = [];
+        foreach (ClassroomLessonProgress::query()->whereIn('user_id', $userIds)->whereIn('lesson_id', $courseOf->keys())
+            ->whereNotNull('completed_at')->distinct()->get(['user_id', 'lesson_id']) as $row) {
+            $key = $row->user_id.':'.$courseOf[$row->lesson_id];
+            $done[$key] = ($done[$key] ?? 0) + 1;
+            if ($done[$key] >= $total[$courseOf[$row->lesson_id]]) {
+                $out[$key] = true;
+            }
+        }
+
+        return $out;
+    }
+
+    /**
+     * เคยสอบท้ายหลักสูตรผ่าน
+     *
+     * @param  array<int, int>  $userIds
+     * @param  array<int, int>  $courseIds
+     * @return array<string, true> "user:course" => true
+     */
+    private function examined(array $userIds, array $courseIds): array
+    {
+        $out = [];
+        foreach (ClassroomAttempt::query()->whereIn('user_id', $userIds)->whereIn('course_id', $courseIds)
+            ->where('passed', true)->whereNotNull('submitted_at')->distinct()->get(['user_id', 'course_id']) as $row) {
+            $out[$row->user_id.':'.$row->course_id] = true;
+        }
+
+        return $out;
+    }
+
+    /**
+     * จำนวนบิลที่แบ่งปันผลแล้ว ในอำเภอที่แต่ละคนจองอยู่ และสั่งตั้งแต่วันที่จองเป็นต้นมา
+     *
+     * - ใช้แถวหัวของการแบ่งเงิน (ตัวเดียวกับ KeymanZoneReport) — บิลที่คืนเงินแล้วไม่นับ
+     * - นับได้ก่อนได้รับอนุมัติ: แถวหัวจำอำเภอไว้เสมอ แม้ตอนนั้นส่วนแบ่งเข้ากระเป๋ากลาง
+     * - ออเดอร์ที่ไรเดอร์ส่งมี 2 แถว (GP + ค่าเที่ยว) เลขออเดอร์เดียวกัน = 1 บิล
+     *
+     * @param  array<int, int>  $userIds
+     * @return array<int, int> user_id => จำนวนบิล
+     */
+    public function billCounts(array $userIds): array
+    {
+        $bills = $this->bills($userIds, 'gp_split_orders', 'orders', 'order_id')->selectRaw('c.user_id, o.order_number as bill')
+            ->union($this->bills($userIds, 'fresh_market_gp_split_orders', 'fresh_market_orders', 'fresh_market_order_id')->selectRaw('c.user_id, o.order_number as bill'));
+
+        // ค่าเที่ยว ค่าหิ้ว งานบริการ: เลขบิลจำไว้ในแถวจ่ายเงิน · วันที่สั่งอยู่ที่ตารางงานของแต่ละแบบ
+        foreach (['trip' => 'rider_jobs', 'errand' => 'brand_errands', 'service' => 'escrow_payments'] as $type => $table) {
+            $bills->union(
+                $this->bills($userIds, 'rider_fee_splits', $table, 'source_id')
+                    ->where('g.source_type', $type)
+                    ->join('rider_fee_split_payouts as p', fn ($j) => $j->on('p.source_id', '=', 'g.source_id')->on('p.source_type', '=', 'g.source_type'))
+                    ->selectRaw('c.user_id, p.order_number as bill')
+            );
+        }
+
+        return DB::query()->fromSub($bills, 'b')->groupBy('user_id')
+            ->selectRaw('user_id, COUNT(DISTINCT bill) as n')->pluck('n', 'user_id')
+            ->map(fn ($n) => (int) $n)->all();
+    }
+
+    /**
+     * การจองของคนกลุ่มนี้ × บิลที่แบ่งเงินแล้วในอำเภอนั้น
+     *
+     * @param  array<int, int>  $userIds
+     */
+    private function bills(array $userIds, string $header, string $source, string $key): Builder
+    {
+        return DB::table((new ZoneClaim)->getTable().' as c')
+            ->join($header.' as g', 'g.zone_amp_code', '=', 'c.amp_code')
+            ->join($source.' as o', 'o.id', '=', 'g.'.$key)
+            ->whereIn('c.user_id', $userIds)
+            ->whereNotNull('g.zone_amount')
+            ->whereNull('g.zone_reversed_at')
+            ->whereColumn('o.created_at', '>=', 'c.created_at');
+    }
+}

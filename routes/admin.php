@@ -1723,6 +1723,10 @@ Route::prefix('pricing')->name('pricing.')->group(function () {
     Route::post('/gp-split/zones', [\App\Http\Controllers\Admin\GpSplitSettingsController::class, 'reassignZones'])
         ->middleware('throttle:60,1,admin-gp-split-zones')
         ->name('gp-split.zones');
+    // (2026-12-30) เกณฑ์คุณสมบัติผู้จัดการเขต
+    Route::post('/gp-split/zone-rules', [\App\Http\Controllers\Admin\GpSplitSettingsController::class, 'saveZoneRules'])
+        ->middleware('throttle:30,1,admin-gp-split-zone-rules')
+        ->name('gp-split.zone-rules');
     // (2026-12-18) ประวัติส่วนแบ่ง GP ทั้งหมด — กรอง/แบ่งหน้า · ?export=csv = ส่งออก CSV
     Route::get('/gp-split/payouts', [\App\Http\Controllers\Admin\GpSplitSettingsController::class, 'payouts'])->name('gp-split.payouts');
     // (2026-12-23) กองคีย์แมนรายอำเภอ — ออเดอร์ในเขต GP และใครได้ รวมกันเท่ากองพอดี

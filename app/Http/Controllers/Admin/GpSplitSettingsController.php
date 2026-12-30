@@ -15,6 +15,7 @@ use App\Services\GpSplitService;
 use App\Services\KeymanZoneReport;
 use App\Services\ManagementTreeService;
 use App\Services\SettingAuditService;
+use App\Services\ZoneManagerQualification;
 use App\Services\ZoneMapService;
 use App\Support\GpPayoutLedger;
 use App\Support\TransactionGuard;
@@ -59,6 +60,7 @@ class GpSplitSettingsController extends Controller
         private readonly GpSplitService $service,
         private readonly SettingAuditService $audit,
         private readonly ManagementTreeService $tree,
+        private readonly ZoneManagerQualification $qualification,
     ) {}
 
     /**
@@ -152,11 +154,61 @@ class GpSplitSettingsController extends Controller
             'unapprovedZones' => $unapprovedZones,
             'zoneRecipients' => $unapprovedZones === [] ? collect()
                 : User::query()->whereIn('id', $zoneMap->approvedIds())->whereNull('blocked_at')->orderBy('name')->get(['id', 'name']),
+            // เกณฑ์คุณสมบัติผู้จัดการเขต (2026-12-30)
+            'zoneRules' => [
+                'enabled' => ZoneManagerQualification::enabled(),
+                'min_bills' => ZoneManagerQualification::minBills(),
+                'course_ids' => $this->qualification->requiredCourses()->modelKeys(),
+                'courses' => $this->qualification->selectableCourses(),
+            ],
             'maxLevels' => GpSplitService::MAX_LEVELS,
             // % ของค่าเที่ยว/ค่าหิ้วเต็มจำนวนที่นำมาแบ่งด้วยสัดส่วนเดียวกัน (ไรเดอร์ได้ 80% → 10%)
             'riderFeePool' => GpSplitService::riderFeePercent(),
             'pageTitle' => 'แบ่งค่า GP',
         ]);
+    }
+
+    /**
+     * บันทึกเกณฑ์คุณสมบัติผู้จัดการเขต (admin.pricing.gp-split.zone-rules)
+     *
+     * มีผลกับคนที่จะเพิ่มและหนังสือแต่งตั้งที่จะออกหลังจากนี้ — คนที่อยู่ในรายชื่อแล้วไม่ถูกถอด
+     */
+    public function saveZoneRules(Request $request): RedirectResponse
+    {
+        $back = redirect()->to(route('admin.pricing.gp-split').'#zone-rules');
+
+        $validator = Validator::make($request->all(), [
+            'enabled' => ['nullable', 'boolean'],
+            'min_bills' => ['required', 'integer', 'between:0,100000'],
+            'course_ids' => ['required_if:enabled,1', 'nullable', 'array', 'max:50'],
+            'course_ids.*' => ['integer', Rule::in($this->qualification->selectableCourses()->modelKeys())],
+        ], [
+            'min_bills.*' => 'จำนวนบิลขั้นต่ำต้องเป็นตัวเลข 0 ถึง 100,000',
+            'course_ids.required_if' => 'กรุณาเลือกหลักสูตรที่ต้องรู้อย่างน้อย 1 หลักสูตร',
+            '*' => 'มีหลักสูตรที่ปิดไปแล้วหรือไม่มีข้อสอบ กรุณารีเฟรชหน้าแล้วเลือกใหม่',
+        ]);
+        if ($validator->fails()) {
+            return $back->with('error', $validator->errors()->first());
+        }
+
+        $courseIds = array_values(array_unique(array_map('intval', (array) $request->input('course_ids', []))));
+        sort($courseIds);
+        $current = $this->qualification->requiredCourses()->modelKeys();
+        sort($current);
+
+        $changes = array_filter([
+            [ZoneManagerQualification::KEY_ENABLED, 'boolean', 'ใช้เกณฑ์คุณสมบัติผู้จัดการเขต', ZoneManagerQualification::enabled() ? '1' : '0', $request->boolean('enabled') ? '1' : '0'],
+            [ZoneManagerQualification::KEY_MIN_BILLS, 'integer', 'บิลขั้นต่ำของผู้จัดการเขต', (string) ZoneManagerQualification::minBills(), (string) (int) $request->input('min_bills')],
+            [ZoneManagerQualification::KEY_COURSE_IDS, 'json', 'หลักสูตรที่ผู้จัดการเขตต้องผ่าน', json_encode($current), json_encode($courseIds)],
+        ], fn (array $c) => $c[3] !== $c[4]);
+
+        DB::transaction(function () use ($changes, $request) {
+            foreach ($changes as [$key, $type, $label, $old, $new]) {
+                $this->audit->record($request->user(), Setting::set($key, $new, $type, 'zone_map'), $old, $new, $label, $request->ip());
+            }
+        });
+
+        return $back->with('success', $changes === [] ? 'ไม่มีค่าที่เปลี่ยนแปลง' : 'บันทึกเกณฑ์ผู้จัดการเขตแล้ว');
     }
 
     /**
@@ -543,6 +595,8 @@ class GpSplitSettingsController extends Controller
             ->groupBy('user_id')
             ->pluck('total', 'user_id');
 
+        $checks = ZoneManagerQualification::enabled() ? $this->qualification->evaluate($ids) : [];
+
         $rows = [];
         foreach ($users as $user) {
             $member = $members->get($user->id);
@@ -563,6 +617,8 @@ class GpSplitSettingsController extends Controller
                 'zone_profile' => $profiles->has((int) $user->id),
                 'appointment' => $letter ? ['no' => $letter->appointment_no, 'active' => $letter->status === ZoneManagerAppointment::STATUS_ACTIVE] : null,
                 'paid_total' => round((float) ($paid[$user->id] ?? 0), 2),
+                // ขาดคุณสมบัติผู้จัดการเขตข้อไหน (ว่าง = ครบ · null = ไม่ได้เปิดใช้เกณฑ์)
+                'zone_missing' => $checks[(int) $user->id]['missing'] ?? null,
             ];
         }
 
@@ -590,6 +646,7 @@ class GpSplitSettingsController extends Controller
             'zone_profile' => false,
             'appointment' => null,
             'paid_total' => 0.0,
+            'zone_missing' => null,
         ];
     }
 
@@ -663,6 +720,17 @@ class GpSplitSettingsController extends Controller
         $zoneBlocked = $zoneFound->filter(fn (User $u) => $u->blocked_at !== null)->pluck('id')->map(fn ($id) => (int) $id)->sort()->values()->all();
         if ($zoneBlocked !== []) {
             return back()->withErrors(['zone_manager_user_ids' => 'ผู้ใช้ไอดี '.implode(', ', $zoneBlocked).' ถูกระงับบัญชี ตั้งเป็นผู้จัดการเขตไม่ได้ — กด × เอาออกก่อนบันทึก'])->withInput();
+        }
+
+        // ✅ (2026-12-30) คนที่เพิ่มใหม่ต้องผ่านเกณฑ์คุณสมบัติ · คนที่อยู่ในรายชื่ออยู่แล้วไม่ตรวจซ้ำ
+        $added = array_values(array_diff($zoneManagers, ZoneMapService::configuredManagerIds()));
+        if ($added !== [] && ZoneManagerQualification::enabled()) {
+            $failed = array_filter($this->qualification->evaluate($added), fn (array $c) => ! $c['passed']);
+            if ($failed !== []) {
+                $text = implode(' / ', array_map(fn (int $id, array $c) => 'ไอดี '.$id.' — '.implode(' · ', $c['missing']), array_keys($failed), $failed));
+
+                return back()->withErrors(['zone_manager_user_ids' => 'คุณสมบัติผู้จัดการเขตยังไม่ครบ: '.$text])->withInput();
+            }
         }
 
         // ตารางชั้น: ตัดชั้นท้ายที่เป็น 0/ว่างออก (ชั้นกลางที่เป็น 0 = ข้ามชั้นนั้น เงินเข้ากระเป๋ากลาง)

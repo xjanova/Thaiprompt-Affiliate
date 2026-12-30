@@ -175,7 +175,12 @@
                         <h2 class="font-bold text-slate-900 dark:text-white">อยากเป็นผู้จัดการเขต?</h2>
                         <p class="mt-0.5 text-sm text-slate-600 dark:text-slate-300">ตอนนี้เปิดให้สมาชิกจองเขตที่ยังว่างได้ ดูแผนที่แล้วเลือกเขตของคุณ</p>
                     </div>
-                    <a href="{{ route('user.zone-map.index', ['view' => 'book']) }}" class="{{ $soft }} shrink-0"><i class="fa-solid fa-map text-amber-600 dark:text-amber-300"></i> เปิดแผนที่จองเขต</a>
+                    <div class="flex shrink-0 flex-col gap-2 sm:flex-row">
+                        @if (\App\Services\ZoneManagerQualification::enabled())
+                            <a href="{{ route('user.zone-map.qualification') }}" class="{{ $soft }}"><i class="fa-solid fa-list-check text-amber-600 dark:text-amber-300"></i> ดูคุณสมบัติ</a>
+                        @endif
+                        <a href="{{ route('user.zone-map.index', ['view' => 'book']) }}" class="{{ $soft }}"><i class="fa-solid fa-map text-amber-600 dark:text-amber-300"></i> เปิดแผนที่จองเขต</a>
+                    </div>
                 </section>
             @endif
         </div>
