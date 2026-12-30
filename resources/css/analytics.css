@@ -88,6 +88,13 @@ html.an-plain {
   .an-kpis.is-three { grid-template-columns: minmax(0, 1.5fr) repeat(2, minmax(0, 1fr)); }
   .an-kpis.is-three .is-hero { grid-column: auto; grid-row: auto; justify-content: center; }
   .an-kpis.is-four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  /* ตัวใหญ่หนึ่ง + เล็กสี่ (สองแถวพอดี ไม่เหลือช่องว่าง) */
+  .an-kpis.is-five { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .an-kpis.is-five .is-hero { grid-column: span 2; }
+}
+@media (min-width: 1280px) {
+  .an-kpis.is-five { grid-template-columns: minmax(0, 1.3fr) repeat(2, minmax(0, 1fr)); }
+  .an-kpis.is-five .is-hero { grid-column: auto; }
 }
 
 /* สามใบเท่ากัน (อันดับ 1-3) */

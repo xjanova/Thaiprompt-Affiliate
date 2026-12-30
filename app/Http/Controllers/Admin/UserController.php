@@ -8,6 +8,7 @@ use App\Models\Permission;
 use App\Models\Role;
 use App\Models\User;
 use App\Rules\NotReservedEmailDomain;
+use App\Services\Analytics\MemberIncome;
 use App\Services\AccountDeletionService;
 use App\Services\UserSuspensionService;
 use App\Support\AdminPermissionCatalog;
@@ -411,13 +412,13 @@ class UserController extends Controller
             ->limit(10)
             ->get();
 
-        // Get commission chart data (last 6 months)
-        $chartData = $user->mlmCommissions()
-            ->selectRaw('DATE_FORMAT(created_at, "%Y-%m") as month, COUNT(*) as count, SUM(commission_amount) as total')
-            ->where('created_at', '>=', now()->subMonths(6))
-            ->groupBy('month')
-            ->orderBy('month')
-            ->get();
+        // 6 เดือนเต็มรวมเดือนนี้ เฉพาะที่อนุมัติหรือจ่ายแล้ว หักส่วนที่ดึงคืน (เดือนที่ไม่มีเป็นศูนย์)
+        $first = now()->startOfMonth()->subMonthsNoOverflow(5);
+        $earned = $user->mlmCommissions()->whereIn('status', ['approved', 'paid'])->where('created_at', '>=', $first)
+            ->selectRaw('DATE_FORMAT(created_at, "%Y-%m") as month, COUNT(*) as count, SUM('.MemberIncome::NETWORK_NET.') as total')
+            ->groupBy('month')->get()->keyBy('month');
+        $chartData = collect(range(0, 5))->map(fn ($i) => $first->copy()->addMonthsNoOverflow($i)->format('Y-m'))
+            ->map(fn ($month) => (object) ['month' => $month, 'count' => (int) ($earned[$month]->count ?? 0), 'total' => (float) ($earned[$month]->total ?? 0)]);
 
         return view('admin.users.dashboard', compact('user', 'stats', 'recentCommissions', 'chartData'));
     }

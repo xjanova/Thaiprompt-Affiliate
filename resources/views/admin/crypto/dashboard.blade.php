@@ -33,10 +33,10 @@
         <x-royal.kpi label="ถอนรอดำเนินการ" :value="number_format($stats['pending_withdrawals'])" icon="fa-circle-up" tone="warning"
                      :href="route('admin.crypto.withdrawals', ['status' => 'pending'])"
                      :note="'ยืนยันใน 24 ชม. '.number_format($stats['withdrawals_24h']).' รายการ · รีวิว '.number_format($stats['reviewing_withdrawals'])" />
-        <x-royal.kpi label="ปริมาณ 24 ชั่วโมง" :value="'฿'.number_format($stats['total_volume_24h'], 0)" icon="fa-chart-line" note="เฉพาะรายการที่ยืนยันแล้ว" />
+        <x-royal.kpi label="ปริมาณ 24 ชั่วโมง" :value="'฿'.number_format($stats['total_volume_24h'], 0)" icon="fa-chart-line" note="เฉพาะรายการที่สำเร็จและมีมูลค่าเป็นบาท" />
     </div>
 
-    <x-royal.card title="ปริมาณธุรกรรมรายวัน" icon="fa-chart-column" hint="30 วันย้อนหลัง · เฉพาะที่ยืนยันแล้ว">
+    <x-royal.card title="ปริมาณธุรกรรมรายวัน" icon="fa-chart-column" hint="30 วันย้อนหลัง · เฉพาะรายการที่สำเร็จ">
         {{-- จอเล็กเลื่อนดูกราฟแนวนอนได้ --}}
         <div class="overflow-x-auto"><div class="min-w-[560px] pt-3">
         <div class="tr-bars">
@@ -45,7 +45,7 @@
             @foreach($volumeData as $day)
                 <div class="tr-bar" tabindex="0">
                     <i style="height: {{ $day['total'] > 0 ? round($day['total'] / $volumeMax * 100, 2) : 0 }}%"></i>
-                    <span class="tip"><b>{{ \Carbon\Carbon::parse($day['date'])->format('d/m') }}</b> ฝาก ฿{{ number_format($day['deposits'], 2) }} · ถอน ฿{{ number_format($day['withdrawals'], 2) }}</span>
+                    <span class="tip"><b>{{ \Carbon\Carbon::parse($day['date'])->format('d/m') }}</b> ฝากและซื้อ ฿{{ number_format($day['deposits'], 2) }} · ถอนและขาย ฿{{ number_format($day['withdrawals'], 2) }}</span>
                 </div>
             @endforeach
         </div>
