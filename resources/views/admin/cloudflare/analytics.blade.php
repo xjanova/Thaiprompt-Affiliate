@@ -37,7 +37,7 @@
     </x-royal.card>
     @else
     <x-royal.card>
-        <x-royal.empty icon="fa-chart-column" title="ไม่สามารถดึงข้อมูล Analytics ได้" text="อาจเป็นเพราะ API Token ไม่มีสิทธิ์ดูข้อมูล Analytics หรือยังไม่มีข้อมูล" />
+        <x-royal.empty icon="fa-chart-column" title="ยังดึงสถิติจาก Cloudflare ไม่ได้" text="ตรวจว่าโทเคนมีสิทธิ์ Zone → Analytics → Read แล้วเปิดหน้านี้ใหม่" />
     </x-royal.card>
     @endif
 </div>

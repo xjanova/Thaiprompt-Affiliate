@@ -36,11 +36,11 @@ class HotelAnalytics
     ];
 
     /**
-     * เงินของช่วงเวลา
+     * เงินของช่วงเวลา (ไม่ระบุโรงแรม = ทุกโรงแรม ใช้กับหลังบ้าน)
      *
      * @return array{net: float, guest: float, refunded: float, gp: float, tax: float, bookings: int, buckets: array<string, array{net: float, guest: float, bookings: int}>}
      */
-    public function money(Hotel $hotel, Period $period, bool $previous = false): array
+    public function money(?Hotel $hotel, Period $period, bool $previous = false): array
     {
         [$from, $to] = $previous ? [$period->previousFrom, $period->previousTo] : [$period->from, $period->to];
         $out = ['net' => 0.0, 'guest' => 0.0, 'refunded' => 0.0, 'gp' => 0.0, 'tax' => 0.0, 'bookings' => 0, 'buckets' => array_map(fn () => ['net' => 0.0, 'guest' => 0.0, 'bookings' => 0], $period->buckets($previous))];
@@ -60,6 +60,20 @@ class HotelAnalytics
         }
 
         return $out;
+    }
+
+    /**
+     * เงินของแต่ละโรงแรมในช่วงเวลา เรียงจากที่ลูกค้าจ่ายมากสุด (นิยามเดียวกับ money)
+     *
+     * @param  array<int, int>|null  $only  เฉพาะโรงแรมเหล่านี้
+     * @return Collection<int, object{hotel_id: int, guest: float, net: float, gp: float, bookings: int}>
+     */
+    public function byHotel(CarbonInterface $from, CarbonInterface $to, ?array $only = null, ?int $limit = null): Collection
+    {
+        return DB::query()->fromSub($this->paid(null, $from, $to)->when($only !== null, fn ($q) => $q->whereIn('hotel_id', $only)), 's')
+            ->selectRaw('hotel_id, SUM(gross - refunded) as guest, SUM(net) as net, SUM(gp) as gp, SUM(CASE WHEN gross > refunded THEN 1 ELSE 0 END) as bookings')
+            ->groupBy('hotel_id')->orderByDesc('guest')->when($limit, fn ($q) => $q->limit($limit))->get()
+            ->map(fn ($row) => (object) ['hotel_id' => (int) $row->hotel_id, 'guest' => round((float) $row->guest, 2), 'net' => round((float) $row->net, 2), 'gp' => round((float) $row->gp, 2), 'bookings' => (int) $row->bookings]);
     }
 
     /**
@@ -139,9 +153,9 @@ class HotelAnalytics
      *
      * @return array{all: int, cancelled: int, cancel_rate: float|null, lead_days: float|null}
      */
-    public function demand(Hotel $hotel, CarbonInterface $from, CarbonInterface $to): array
+    public function demand(?Hotel $hotel, CarbonInterface $from, CarbonInterface $to): array
     {
-        $row = HotelBooking::where('hotel_id', $hotel->id)->whereBetween('created_at', [$from, $to])->toBase()
+        $row = HotelBooking::when($hotel, fn ($q) => $q->where('hotel_id', $hotel->id))->whereBetween('created_at', [$from, $to])->toBase()
             ->selectRaw("COUNT(*) as bookings, COALESCE(SUM(status = 'cancelled'), 0) as cancelled, AVG(GREATEST(DATEDIFF(check_in_date, created_at), 0)) as lead_days")->first();
 
         return [
@@ -180,12 +194,12 @@ class HotelAnalytics
     private const NET = "(CASE WHEN payment_status = 'refunded' OR status = 'cancelled' THEN 0 WHEN total_amount > 0 THEN COALESCE(hotel_net_amount, subtotal - discount_amount - COALESCE(platform_gp_amount, 0)) * (1 - LEAST(COALESCE(refund_amount, 0), total_amount) / total_amount) ELSE 0 END)";
 
     /** แถวการจองที่จ่ายแล้วในรูป at, gross, refunded, net, gp, tax */
-    private function paid(Hotel $hotel, CarbonInterface $from, CarbonInterface $to): Builder
+    private function paid(?Hotel $hotel, CarbonInterface $from, CarbonInterface $to): Builder
     {
         $kept = "(CASE WHEN payment_status = 'refunded' OR status = 'cancelled' OR total_amount <= 0 THEN 0 ELSE 1 - LEAST(COALESCE(refund_amount, 0), total_amount) / total_amount END)";
 
-        return DB::table('hotel_bookings')->whereNull('deleted_at')->where('hotel_id', $hotel->id)->whereIn('payment_status', ['paid', 'refunded'])
+        return DB::table('hotel_bookings')->whereNull('deleted_at')->when($hotel, fn ($q) => $q->where('hotel_id', $hotel->id))->whereIn('payment_status', ['paid', 'refunded'])
             ->where(fn ($q) => $q->whereBetween('payment_date', [$from, $to])->orWhere(fn ($old) => $old->whereNull('payment_date')->whereBetween('created_at', [$from, $to])))
-            ->selectRaw("COALESCE(payment_date, created_at) as at, total_amount as gross, total_amount * (1 - {$kept}) as refunded, ".self::NET." as net, COALESCE(platform_gp_amount, 0) * {$kept} as gp, tax_amount * {$kept} as tax");
+            ->selectRaw("hotel_id, COALESCE(payment_date, created_at) as at, total_amount as gross, total_amount * (1 - {$kept}) as refunded, ".self::NET." as net, COALESCE(platform_gp_amount, 0) * {$kept} as gp, tax_amount * {$kept} as tax");
     }
 }

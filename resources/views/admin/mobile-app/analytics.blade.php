@@ -1,9 +1,9 @@
 @extends('layouts.admin-royal')
 
-@section('title', 'Device Analytics')
+@section('title', 'สถิติเครื่องที่ใช้แอป')
 
 @section('content')
-<x-royal.page-header title="Device Analytics" icon="fa-chart-line" sub="สถิติเครื่องที่ลงทะเบียนแอปมือถือ" :back="route('admin.mobile-app.index')">
+<x-royal.page-header title="สถิติเครื่องที่ใช้แอป" icon="fa-chart-line" sub="สถิติเครื่องที่ลงทะเบียนแอปมือถือ" :back="route('admin.mobile-app.index')">
     <a href="{{ route('admin.mobile-app.analytics.export') }}" class="tr-btn tr-btn-primary"><i class="fas fa-file-export" aria-hidden="true"></i> ส่งออก CSV</a>
 </x-royal.page-header>
 
@@ -16,9 +16,9 @@
     ]" />
 
     <div class="grid grid-cols-1 xl:grid-cols-2 gap-4 md:gap-5">
-        <x-royal.card title="ผู้ใช้งานรายวัน (30 วัน)" icon="fa-calendar">
-            {{-- Alpine เรียก init() ให้เอง — ห้ามใส่ x-init ซ้ำ (กราฟจะสร้างสองรอบแล้ว error) --}}
-            <div class="h-64" x-data="dauChart()"><canvas x-ref="chart" aria-label="กราฟผู้ใช้งานรายวัน"></canvas></div>
+        <x-royal.card title="เปิดแอปล่าสุดเมื่อไร" icon="fa-calendar" flush>
+            <x-analytics.bars :items="collect($lastSeen)->map(fn ($n, $label) => ['label' => $label, 'value' => number_format($n).' เครื่อง', 'share' => $n / max(1, $totalDevices) * 100, 'href' => null])->values()->all()" />
+            <p class="an-foot pt-3">ระบบจดเฉพาะครั้งล่าสุดของแต่ละเครื่อง จึงยังดูจำนวนผู้ใช้ย้อนหลังรายวันไม่ได้</p>
         </x-royal.card>
         <x-royal.card title="เครื่องใหม่ต่อวัน (30 วัน)" icon="fa-plus">
             <div class="h-64" x-data="newDevicesChart()"><canvas x-ref="chart" aria-label="กราฟเครื่องใหม่ต่อวัน"></canvas></div>
@@ -86,9 +86,6 @@
                 scales: { x: { ticks: { color: ink }, grid: { color: grid } }, y: { beginAtZero: true, ticks: { color: ink, precision: 0 }, grid: { color: grid } } },
             },
         });
-    }
-    function dauChart() {
-        return { init() { trChart(this.$refs.chart, 'line', @json($dailyActiveUsers), 'ผู้ใช้งาน'); } };
     }
     function newDevicesChart() {
         return { init() { trChart(this.$refs.chart, 'bar', @json($newDevicesPerDay), 'เครื่องใหม่'); } };

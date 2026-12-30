@@ -65,7 +65,7 @@ class TPIXController extends Controller
 
                 'volume_24h' => CryptoTransaction::where('crypto_currency_id', $tpixCurrency->id)
                     ->where('created_at', '>=', now()->subHours(24))
-                    ->where('status', 'confirmed')
+                    ->whereIn('status', CryptoTransaction::DONE)->where('type', '!=', 'transfer_in')
                     ->sum('amount'),
 
                 'deposits_pending' => CryptoTransaction::where('crypto_currency_id', $tpixCurrency->id)
@@ -400,8 +400,9 @@ class TPIXController extends Controller
     protected function getDailyVolumeData($currencyId, $days = 30)
     {
         $data = CryptoTransaction::where('crypto_currency_id', $currencyId)
-            ->where('status', 'confirmed')
-            ->where('created_at', '>=', now()->subDays($days))
+            // โอนระหว่างสมาชิกมีสองแถว นับขาออกขาเดียว
+            ->whereIn('status', CryptoTransaction::DONE)->where('type', '!=', 'transfer_in')
+            ->where('created_at', '>=', today()->subDays($days - 1))
             ->select(
                 DB::raw('DATE(created_at) as date'),
                 DB::raw('SUM(amount) as volume'),

@@ -7,8 +7,12 @@ use App\Models\Hotel;
 use App\Models\HotelBooking;
 use App\Models\RoomType;
 use App\Models\User;
+use App\Services\Analytics\HotelAnalytics;
 use App\Services\HotelBookingService;
 use App\Support\AdminErrorText;
+use App\Support\Analytics\Csv;
+use App\Support\Analytics\Metric;
+use App\Support\Analytics\Period;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 
@@ -296,55 +300,39 @@ class HotelBookingManagementController extends Controller
         ]);
     }
 
-    public function analytics(Request $request)
+    /**
+     * สถิติการจองของทุกโรงแรม หรือโรงแรมเดียวที่เลือก (นิยามตัวเลขอยู่ที่ HotelAnalytics)
+     */
+    public function analytics(Request $request, HotelAnalytics $analytics)
     {
-        // ค่าจากฟอร์มเป็นข้อความ — แปลงเป็น Carbon และนับวันสุดท้ายทั้งวัน
-        $startDate = $request->filled('start_date') ? Carbon::parse($request->start_date)->startOfDay() : Carbon::now()->startOfMonth();
-        $endDate = $request->filled('end_date') ? Carbon::parse($request->end_date)->endOfDay() : Carbon::now()->endOfMonth();
-        $hotelId = $request->get('hotel_id');
+        $period = Period::fromRequest($request, 'this_month');
+        $hotel = is_numeric($request->query('hotel_id')) ? Hotel::find((int) $request->query('hotel_id')) : null;
+        $now = $analytics->money($hotel, $period);
+        $before = $analytics->money($hotel, $period, true);
+        $demand = $analytics->demand($hotel, $period->from, $period->to);
+        $demandBefore = $analytics->demand($hotel, $period->previousFrom, $period->previousTo);
+        $average = fn (array $sum) => $sum['bookings'] > 0 ? round($sum['guest'] / $sum['bookings'], 2) : 0.0;
 
-        $query = HotelBooking::whereBetween('created_at', [$startDate, $endDate]);
-
-        if ($hotelId) {
-            $query->where('hotel_id', $hotelId);
+        if ($request->query('export') === 'csv') {
+            return Csv::download('hotel-bookings', $period, [Csv::bucketTitle($period), 'ลูกค้าจ่าย (บาท)', 'โรงแรมได้ (บาท)', 'การจองที่จ่ายแล้ว'],
+                array_map(fn ($key, $sum) => [$key, $sum['guest'], $sum['net'], $sum['bookings']], array_keys($now['buckets']), $now['buckets']));
         }
 
-        $stats = [
-            'total_bookings' => $query->count(),
-            'confirmed_bookings' => (clone $query)->where('status', 'confirmed')->count(),
-            'cancelled_bookings' => (clone $query)->where('status', 'cancelled')->count(),
-            'pending' => (clone $query)->where('status', 'pending')->count(),
-            'completed' => (clone $query)->whereIn('status', ['completed', 'checked_out'])->count(),
-            'total_revenue' => (clone $query)->where('payment_status', 'paid')->sum('total_amount'),
-            'average_booking_value' => (clone $query)->where('payment_status', 'paid')->avg('total_amount'),
-        ];
+        $statuses = HotelBooking::when($hotel, fn ($q) => $q->where('hotel_id', $hotel->id))->whereBetween('created_at', [$period->from, $period->to])
+            ->toBase()->selectRaw('status, COUNT(*) as bookings')->groupBy('status')->orderByDesc('bookings')->pluck('bookings', 'status')->all();
+        $top = $analytics->byHotel($period->from, $period->to, $hotel ? [$hotel->id] : null, 10);
 
-        // Bookings by day
-        $bookingsByDay = (clone $query)
-            ->selectRaw('DATE(created_at) as date, COUNT(*) as count, SUM(total_amount) as revenue')
-            ->groupBy('date')
-            ->orderBy('date')
-            ->get();
-
-        // Top hotels
-        $topHotels = HotelBooking::whereBetween('created_at', [$startDate, $endDate])
-            ->when($hotelId, fn ($q) => $q->where('hotel_id', $hotelId))
-            ->with('hotel')
-            ->selectRaw('hotel_id, COUNT(*) as bookings, SUM(total_amount) as revenue')
-            ->groupBy('hotel_id')
-            ->orderBy('revenue', 'DESC')
-            ->limit(10)
-            ->get();
-
-        $hotels = Hotel::active()->get();
-
-        return view('admin.hotels.bookings.analytics', compact(
-            'stats',
-            'bookingsByDay',
-            'topHotels',
-            'hotels',
-            'startDate',
-            'endDate'
-        ));
+        return view('admin.hotels.bookings.analytics', [
+            'period' => $period, 'hotel' => $hotel, 'now' => $now, 'before' => $before, 'demand' => $demand, 'statuses' => $statuses, 'top' => $top,
+            'names' => Hotel::withTrashed()->whereIn('id', $top->pluck('hotel_id'))->pluck('name', 'id'),
+            'hotels' => Hotel::orderBy('name')->get(['id', 'name']),
+            'metrics' => [
+                Metric::make('ลูกค้าจ่ายค่าห้อง', $now['guest'], $before['guest'], 'baht', note: $now['refunded'] > 0 ? 'หักเงินคืนและใบที่ยกเลิก ฿'.number_format($now['refunded']).' แล้ว' : null),
+                Metric::make('รายได้ไทยพร้อม (GP)', $now['gp'], $before['gp'], 'baht'),
+                Metric::make('การจองที่จ่ายแล้ว', $now['bookings'], $before['bookings'], 'count', note: 'เฉลี่ยใบละ ฿'.number_format($average($now))),
+                Metric::make('จองเข้ามา', $demand['all'], $demandBefore['all'], 'count', note: 'นับทุกสถานะ'),
+                Metric::make('ยกเลิก', $demand['cancel_rate'] ?? 0.0, $demandBefore['cancel_rate'], 'percent', false, number_format($demand['cancelled']).' ใบ'),
+            ],
+        ]);
     }
 }

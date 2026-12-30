@@ -28,7 +28,7 @@ class MemberIncome
     ];
 
     /** ส่วนที่ยังเป็นของสมาชิกหลังถูกเรียกคืนบางส่วน (จำนวนที่เรียกคืนจดไว้ใน calculation_details แถวยังเป็น paid) */
-    private const NETWORK_NET = "GREATEST(commission_amount - COALESCE(CAST(JSON_UNQUOTE(JSON_EXTRACT(calculation_details, '$.clawback_amount')) AS DECIMAL(15,2)), 0), 0)";
+    public const NETWORK_NET = "GREATEST(commission_amount - COALESCE(CAST(JSON_UNQUOTE(JSON_EXTRACT(calculation_details, '$.clawback_amount')) AS DECIMAL(15,2)), 0), 0)";
 
     /**
      * ยอดในช่วงเวลา แยกตามแหล่ง (ไม่ใส่วันที่ = ตั้งแต่สมัคร)

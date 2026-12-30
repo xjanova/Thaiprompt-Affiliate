@@ -15,7 +15,7 @@
         <x-royal.kpi label="บัตรถูกบล็อก" :value="number_format($blockedCards)" icon="fa-ban" tone="danger" />
         <x-royal.kpi label="ยอดเงินรวม" :value="'฿'.number_format($totalBalance, 2)" icon="fa-wallet" />
         <x-royal.kpi label="ธุรกรรมวันนี้" :value="number_format($todayTransactions)" icon="fa-right-left" />
-        <x-royal.kpi label="ยอดเงินวันนี้" :value="'฿'.number_format($todayVolume, 2)" icon="fa-chart-line" />
+        <x-royal.kpi label="จ่ายด้วยบัตรวันนี้" :value="'฿'.number_format($todayVolume, 2)" icon="fa-chart-line" />
     </div>
 
     <x-royal.card title="แนวโน้ม 7 วันล่าสุด" icon="fa-chart-line">
@@ -87,7 +87,7 @@ document.addEventListener('DOMContentLoaded', () => {
             labels: data.map(i => new Date(i.date).toLocaleDateString('th-TH', { month: 'short', day: 'numeric' })),
             datasets: [
                 { type: 'line', label: 'จำนวนธุรกรรม', data: data.map(i => i.count), borderColor: ink, backgroundColor: ink, borderWidth: 2, tension: 0.3, yAxisID: 'y' },
-                { type: 'bar', label: 'ยอดเงิน (฿)', data: data.map(i => parseFloat(i.volume)), backgroundColor: gold, maxBarThickness: 48, yAxisID: 'y1' },
+                { type: 'bar', label: 'จ่ายด้วยบัตร (฿)', data: data.map(i => parseFloat(i.volume)), backgroundColor: gold, maxBarThickness: 48, yAxisID: 'y1' },
             ],
         },
         options: {
