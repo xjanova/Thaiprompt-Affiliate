@@ -964,5 +964,58 @@
     ]
    }
   ]
+ },
+ "seller-vinyl-banner": {
+  "panels": [
+   {
+    "image": "images/classroom/guides/shop-marketing/seller-vinyl-banner-1.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "marketing.vinyl#preview",
+      "x": 2.31,
+      "y": 26.36,
+      "w": 95.38,
+      "h": 27.4
+     },
+     {
+      "id": "marketing.vinyl#size",
+      "x": 7.44,
+      "y": 61.3,
+      "w": 85.13,
+      "h": 24.14
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/shop-marketing/seller-vinyl-banner-2.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
+     {
+      "id": "marketing.vinyl#pdf",
+      "x": 7.44,
+      "y": 55.34,
+      "w": 85.13,
+      "h": 6.4
+     },
+     {
+      "id": "marketing.vinyl#jpg",
+      "x": 7.44,
+      "y": 62.21,
+      "w": 85.13,
+      "h": 6.4
+     },
+     {
+      "id": "marketing.vinyl#tips",
+      "x": 7.44,
+      "y": 69.09,
+      "w": 85.13,
+      "h": 12.06
+     }
+    ]
+   }
+  ]
  }
 }
