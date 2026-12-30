@@ -75,7 +75,8 @@ def page(key, name, url):
     # น้องพร้อมอยู่ซ้าย ยกขึ้นให้โคมพ้นแถบทอง (ปลายภาพยังซ่อนใต้แถบ) · ไรเดอร์อยู่ขวา
     lift = s["foot"] * .9
     np_h = h - lift - h * .025
-    np_w = np_h * 962 / 1530
+    with Image.open(ART / "nongprom-clean.png") as im:
+        np_w = np_h * im.width / im.height
     # แสงนุ่มหลังน้องพร้อม: ผมและชุดสีเข้มจะได้ไม่กลืนกับพื้นกรมท่า
     people = (f'<div class="glow" style="left:{s["edge"] - np_w * .3:.0f}mm;bottom:{lift:.0f}mm;width:{np_w * 1.6:.0f}mm;height:{np_h:.0f}mm"></div>'
               f'<img class="who" src="{uri(ART / "nongprom-clean.png")}" '

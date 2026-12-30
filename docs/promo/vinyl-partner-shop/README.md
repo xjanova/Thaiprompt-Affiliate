@@ -32,7 +32,7 @@ python docs/promo/vinyl-partner-shop/build.py --name "ชื่อร้าน" 
 
 ## ที่มาของภาพ
 
-- ซ้ายคือน้องพร้อม (เจ้าของสั่ง 30 ธ.ค. 2569) `art/nongprom.png` สร้างด้วย ChatGPT โดยใช้ `public/images/nova/mascot/present.webp` + `welcome.webp` เป็นแบบ
+- ซ้ายคือน้องพร้อมแบบคนจริง (เจ้าของสั่ง 30 ธ.ค. 2569) `art/nongprom.png` สร้างด้วย ChatGPT ใช้หน้าเดียวกับใน MV ไทยพร้อม (ภาพ AI ไม่ใช่คนจริง) · ท่าและชุดอิงมาสคอตในเว็บ `public/images/nova/mascot/present.webp`
 - `art/rider.png` สร้างด้วย ChatGPT (ใช้ `docs/rider-uniform/originals/turnaround.png` เป็นแบบชุด)
 - `assets.py` ตัดขอบสีหลุดของไรเดอร์ออก · น้องพร้อมไม่แต่งขอบ เพราะผมเส้นบางจะกลายเป็นเหลี่ยม
 - `art/logo-*.svg` แปลงจาก `public/images/brand/thaiprompt-logo-light.png` — เปลี่ยนโลโก้เมื่อไรให้รัน `python docs/promo/vinyl-partner-shop/assets.py` ใหม่
