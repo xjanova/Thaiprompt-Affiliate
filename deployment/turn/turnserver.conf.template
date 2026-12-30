@@ -1,0 +1,45 @@
+# TURN ของเราเองสำหรับสายโทรในออเดอร์ (coturn) — แม่แบบ ค่าในรูป __ชื่อ__ ถูกแทนโดย install.sh
+# เสียงอย่างเดียว · บัตรผ่านอายุสั้นจาก Laravel (use-auth-secret) · ห้ามใช้เป็นทางเข้าวงใน
+
+listening-port=__TURN_PORT__
+listening-ip=__VM_IP__
+relay-ip=__VM_IP__
+# ที่อยู่ที่บอกให้คู่สายเห็น / ที่อยู่จริงใน VM (coturn แปลงกลับเองเมื่อทั้งสองฝั่งใช้รีเลย์เครื่องนี้)
+external-ip=__PUBLIC_IP__/__VM_IP__
+# ช่วงพอร์ตรีเลย์ อยู่นอกช่วงพอร์ตชั่วคราวของ Linux และไม่ต้องเปิดให้อินเทอร์เน็ต
+min-port=__RELAY_MIN__
+max-port=__RELAY_MAX__
+
+# บัตรผ่าน = "เวลาหมดอายุ:ผู้ใช้" เซ็นด้วยความลับร่วม (ดู TurnCredentialService)
+fingerprint
+use-auth-secret
+static-auth-secret=__SECRET__
+realm=__REALM__
+stale-nonce=600
+
+# เพดานต่อผู้ใช้ / ทั้งเครื่อง (ไบต์ต่อวินาที) พอสำหรับเสียง ไม่พอให้เอาไปใช้เป็น VPN
+user-quota=24
+total-quota=1200
+max-bps=40000
+bps-capacity=12500000
+
+# ปิดของที่ไม่ใช้
+no-tls
+no-dtls
+no-tcp-relay
+no-cli
+no-multicast-peers
+no-rfc5780
+no-stun-backward-compatibility
+response-origin-only-with-rfc5780
+no-software-attribute
+syslog
+simple-log
+
+# รีเลย์ได้แค่ถึงรีเลย์ด้วยกันในเครื่องนี้ (ทั้งสองฝั่งของสายใช้รีเลย์เรา) ปลายทางอื่นปฏิเสธหมด ทั้งวงในและอินเทอร์เน็ต
+#   ถ้าปล่อยให้ออกอินเทอร์เน็ต เบราว์เซอร์จะจับคู่รีเลย์เรากับรีเลย์ Cloudflare เสียงเดินอ้อมสองทอด หน่วงขึ้นหลายเท่า
+#   turn-guard.nft จำกัดซ้ำอีกชั้นไว้แค่ช่วงพอร์ตรีเลย์
+allowed-peer-ip=__VM_IP__
+denied-peer-ip=0.0.0.0-255.255.255.255
+# IPv6 ต้องเริ่มที่ ::1 (เริ่มที่ :: แล้ว coturn จะปฏิเสธ IPv4 ทุกที่อยู่ รวมถึงที่อนุญาตไว้)
+denied-peer-ip=::1-ffff:ffff:ffff:ffff:ffff:ffff:ffff:ffff

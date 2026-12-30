@@ -20,12 +20,14 @@
 > จะใช้กุญแจ R2 ชุดเดิมของเสียงดูดวง (`FORTUNE_VOICE_R2_*`) ก็ได้ ถ้าเว้น `ORDER_CHAT_R2_ACCESS_KEY_ID/SECRET` ไว้
 > แต่ token ชุดนั้นต้องมีสิทธิ์เขียน bucket ใหม่ด้วย — แนะนำให้แยก token ใหม่ตามข้อ 2 จะปลอดภัยกว่า
 
-## 2. TURN — ช่วยให้โทรติดบนเน็ตมือถือ
+## 2. TURN — ช่วยให้โทรติดบนเน็ตมือถือ (ทางสำรอง)
+
+> ทางหลักคือรีเลย์ของเราเอง ดู [order-call-relay-setup.md](order-call-relay-setup.md) · Cloudflare รับช่วงเมื่อรีเลย์ของเราหยุด
 
 1. Cloudflare Dashboard → **Realtime** (เดิมชื่อ Calls) → **TURN Server** → **Create**
    (ชื่อเมนูอาจเปลี่ยนไปจากนี้เล็กน้อย — หาคำว่า "TURN")
 2. ตั้งชื่อเช่น `thaiprompt-order-call` แล้วเก็บ **Turn Token ID** และ **API Token**
-3. เซิร์ฟเวอร์จะขอ credential อายุสั้นจาก Cloudflare ทุกครั้งที่เริ่มสาย — token จริงไม่ถูกส่งไปที่แอป/เบราว์เซอร์
+3. เซิร์ฟเวอร์จะขอ credential อายุสั้นจาก Cloudflare (จำไว้ใช้ซ้ำครึ่งหนึ่งของอายุ) — token จริงไม่ถูกส่งไปที่แอป/เบราว์เซอร์
 
 ## 3. ใส่ค่าใน `.env` บน prod
 
@@ -37,7 +39,7 @@ ORDER_CHAT_R2_ACCOUNT_ID=
 ORDER_CHAT_R2_ACCESS_KEY_ID=
 ORDER_CHAT_R2_SECRET_ACCESS_KEY=
 
-# TURN (เว้นว่าง = STUN อย่างเดียว)
+# TURN ของ Cloudflare (เว้นว่าง = ไม่มีทางสำรอง)
 CLOUDFLARE_TURN_KEY_ID=
 CLOUDFLARE_TURN_KEY_API_TOKEN=
 

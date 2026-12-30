@@ -44,7 +44,8 @@ class OrderChatAdminController extends Controller
             'pageTitle' => 'แชท & โทรระหว่างออเดอร์',
             'values' => $settings->all(),
             'mediaDisk' => $media->preferredDisk(),
-            'turnConfigured' => $turn->turnConfigured(),
+            'ownRelay' => $turn->ownRelayConfigured(),
+            'cloudflareTurn' => $turn->cloudflareConfigured(),
             'stats' => $stats,
         ]);
     }
