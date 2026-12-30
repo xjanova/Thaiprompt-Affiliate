@@ -154,6 +154,20 @@ class JobPaymentTest extends ServiceCallTestCase
         $this->assertSame('auto_release', $this->escrow($booking)->settled_reason);
     }
 
+    public function test_money_that_already_left_the_hold_is_never_paid_a_second_time(): void
+    {
+        $booking = $this->finished($this->paidJob());
+        $escrow = $this->escrow($booking);
+        app(\App\Services\Wallet\WalletHoldService::class)->release($escrow->hold, 'คืนทางอื่น', 'service_job_refund');
+        $this->travel(25)->hours();
+
+        $this->artisan('escrow:release-due')->assertSuccessful();
+
+        $this->assertSame(EscrowPayment::HELD, $escrow->fresh()->status);
+        $this->assertSame(0, WalletTransaction::where('reference_type', 'service_job_income')->count());
+        $this->assertSame(0.0, $this->gpIncome());
+    }
+
     public function test_paying_directly_still_works_and_nothing_is_taken(): void
     {
         $booking = $this->finished($this->agreedJob());

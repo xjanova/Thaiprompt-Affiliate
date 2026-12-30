@@ -170,10 +170,12 @@ class EscrowService
             $share = self::split($paid, (float) $locked->gp_percent);
             $hold = $locked->hold()->lockForUpdate()->firstOrFail();
 
-            if ($paid <= 0) {
-                $this->holds->release($hold, "คืน{$config['label']} #{$locked->number}", $config['refund_reference']);
-            } else {
-                $this->holds->captureWithRefund($hold, $refund, "คืน{$config['label']}บางส่วน #{$locked->number}", $config['refund_reference']);
+            $moved = $paid <= 0
+                ? $this->holds->release($hold, "คืน{$config['label']} #{$locked->number}", $config['refund_reference']) !== null
+                : $this->holds->captureWithRefund($hold, $refund, "คืน{$config['label']}บางส่วน #{$locked->number}", $config['refund_reference']);
+            if (! $moved) {
+                // เงินที่ล็อกไว้เดินไปแล้วทางอื่น → ห้ามจ่ายผู้รับซ้ำ (ย้อนทั้งธุรกรรม ให้คนตรวจ)
+                throw new \RuntimeException("Escrow {$locked->id}: wallet hold {$hold->id} is {$hold->status}");
             }
 
             $transaction = $share['payee'] > 0 ? $this->payPayee($locked, $share, $config) : null;
