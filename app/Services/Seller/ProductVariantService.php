@@ -589,7 +589,11 @@ class ProductVariantService
             return array_merge($variant, [
                 'image' => $ownImages ? $child->main_image_url : null,
                 'buyable' => $open,
-                'reason' => $open ? null : ($listed ? 'แบบนี้หมดที่ร้านต้นทาง' : 'แบบนี้ไม่มีขายที่ร้านต้นทางแล้ว'),
+                'reason' => $open ? null : match (true) {
+                    ! $listed => 'แบบนี้ไม่มีขายที่ร้านต้นทางแล้ว',
+                    $child->stock_status === 'out_of_stock' => 'แบบนี้หมดที่ร้านต้นทาง',
+                    default => 'ร้านต้นทางไม่ยืนยันว่าแบบนี้ยังมีของ',
+                },
                 'url' => $open ? ($links[$child->id] ?? (string) $child->affiliate_url) : null,
                 'points' => round((float) $child->pv_value, 2),
             ]);

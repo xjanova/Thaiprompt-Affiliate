@@ -312,6 +312,8 @@ class LazadaScanDeals extends Command
         }
 
         if (! $dry && $published > 0) {
+            // ของที่เคยพักขายเพราะหมด เพิ่งยืนยันว่ากลับมาขาย → ขึ้นแถบดีลได้ทันที
+            app(\App\Services\Shop\OutsideStockWatch::class)->learn($eligible);
             $store->update(['total_products' => Product::where('store_id', $store->id)->count()]);
             Cache::forget(StorefrontController::FLASH_DEALS_CACHE_KEY);
         }

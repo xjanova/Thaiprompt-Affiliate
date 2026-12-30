@@ -121,7 +121,7 @@
             </div>
 
             @if(! $pcInStock)
-                <span class="sf-ribbon" style="background:color-mix(in srgb, var(--ink) 80%, transparent);">สินค้าหมด</span>
+                <span class="sf-ribbon" style="background:color-mix(in srgb, var(--ink) 80%, transparent);">{{ $pcModel && $product->source_hidden_at ? 'พักขาย' : 'สินค้าหมด' }}</span>
             @elseif($pcRibbon)
                 <span class="sf-ribbon {{ $pcRibbonWarm ? 'is-warm' : '' }}">{{ $pcRibbon }}</span>
             @endif
