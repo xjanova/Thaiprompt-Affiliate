@@ -44,7 +44,10 @@ class ZoneAppointmentService
     /** ตัวอักษรของรหัสตรวจสอบ — ตัดตัวที่สับสนง่าย (0 O 1 I L) */
     private const CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 
-    public function __construct(private readonly ZoneMapService $zones) {}
+    public function __construct(
+        private readonly ZoneMapService $zones,
+        private readonly ZoneManagerQualification $qualification,
+    ) {}
 
     /**
      * ไอดี CEO ที่ตั้งไว้ในหน้าแบ่ง GP (null = ยังไม่ตั้ง)
@@ -183,6 +186,8 @@ class ZoneAppointmentService
             ->latest('id')->get()->groupBy('user_id');
         $users = User::whereIn('id', $ids)->get()->keyBy('id');
 
+        $checks = ZoneManagerQualification::enabled() ? $this->qualification->evaluate($ids) : [];
+
         $rows = [];
         foreach ($ids as $id) {
             $user = $users->get($id);
@@ -200,6 +205,8 @@ class ZoneAppointmentService
                 'registered' => $profile !== null,
                 'amphoe_count' => (int) ($counts[$id] ?? 0),
                 'current' => $current,
+                // null = ไม่ได้เปิดใช้เกณฑ์
+                'qualification' => $checks[$id] ?? null,
             ];
         }
 
@@ -211,7 +218,7 @@ class ZoneAppointmentService
      *
      * @param  array{appointee_name: string, position_title?: ?string, effective_date: string, end_date?: ?string, responsibilities: array<int, string>}  $data
      *
-     * @throws \RuntimeException เมื่อผู้รับไม่ใช่คีย์แมน ยังไม่ลงทะเบียน หรือยังไม่มีเขต
+     * @throws \RuntimeException เมื่อผู้รับไม่ใช่คีย์แมน ยังไม่ลงทะเบียน ยังไม่มีเขต หรือคุณสมบัติยังไม่ครบ
      */
     public function issue(User $issuer, User $appointee, array $data): ZoneManagerAppointment
     {
@@ -226,6 +233,13 @@ class ZoneAppointmentService
         $terr = $this->territoryFor((int) $appointee->id);
         if ($terr['count'] === 0) {
             throw new \RuntimeException('ผู้ใช้นี้ยังไม่ได้จองอำเภอบนแผนที่ จึงยังไม่มีเขตรับผิดชอบ');
+        }
+
+        if (ZoneManagerQualification::enabled()) {
+            $check = $this->qualification->for((int) $appointee->id);
+            if (! $check['passed']) {
+                throw new \RuntimeException('คุณสมบัติยังไม่ครบ จึงออกหนังสือแต่งตั้งไม่ได้: '.implode(' · ', $check['missing']));
+            }
         }
 
         $signer = $this->signer();

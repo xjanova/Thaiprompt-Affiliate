@@ -22,7 +22,11 @@
     </div>
 
     @unless ($incomeApproved)
-        <p class="mt-3 rounded-xl bg-amber-400/10 px-3 py-2 text-sm text-amber-200 ring-1 ring-amber-300/40">บริษัทยังไม่ได้อนุมัติคุณเป็นคีย์แมนหรือผู้จัดการเขต จองเขตไว้อย่างเดียวจึงยังไม่ได้ส่วนแบ่ง เริ่มนับออเดอร์ตั้งแต่วันที่อนุมัติ</p>
+        <p class="mt-3 rounded-xl bg-amber-400/10 px-3 py-2 text-sm text-amber-200 ring-1 ring-amber-300/40">บริษัทยังไม่ได้อนุมัติคุณเป็นคีย์แมนหรือผู้จัดการเขต จองเขตไว้อย่างเดียวจึงยังไม่ได้ส่วนแบ่ง เริ่มนับออเดอร์ตั้งแต่วันที่อนุมัติ
+            @if (\App\Services\ZoneManagerQualification::enabled())
+                <a href="{{ route('user.zone-map.qualification') }}" class="inline-flex min-h-[44px] items-center font-bold text-amber-300 underline">ดูว่าขาดคุณสมบัติข้อไหน</a>
+            @endif
+        </p>
     @endunless
 
     <div class="mt-4 grid grid-cols-2 gap-2 lg:grid-cols-4" data-tour="network.zone-map.income">

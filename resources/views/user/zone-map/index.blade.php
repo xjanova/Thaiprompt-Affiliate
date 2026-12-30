@@ -102,6 +102,11 @@
                 <span>📋</span> รายงานเขต
             </a>
             @endif
+            @if ($isKeyman && \App\Services\ZoneManagerQualification::enabled())
+            <a href="{{ route('user.zone-map.qualification') }}" class="inline-flex min-h-[48px] items-center gap-2 rounded-xl bg-white/10 px-4 font-semibold ring-1 ring-amber-300/40 transition hover:bg-white/15">
+                <span>✅</span> คุณสมบัติของฉัน
+            </a>
+            @endif
             @if ($isVisitor)
             <a href="{{ route('user.zone-map.index') }}" class="inline-flex min-h-[48px] items-center gap-2 rounded-xl bg-white/10 px-4 font-semibold ring-1 ring-amber-300/40 transition hover:bg-white/15">
                 <span>📍</span> เขตใกล้ฉัน

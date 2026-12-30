@@ -36,6 +36,8 @@ class ZoneAppointmentTest extends TestCase
         parent::setUp();
 
         Storage::fake('local');
+        // ชุดนี้ไม่ได้ทดสอบเกณฑ์คุณสมบัติผู้จัดการเขต
+        Setting::set(\App\Services\ZoneManagerQualification::KEY_ENABLED, '0', 'boolean', 'zone_map');
 
         $this->ceo = User::factory()->create(['role' => 'user', 'name' => 'ดร.ซีอีโอ ทดสอบ']);
         $this->keyman = User::factory()->create(['role' => 'user', 'name' => 'นายผู้จัดการ เขตทดสอบ']);

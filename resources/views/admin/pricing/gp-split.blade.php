@@ -172,6 +172,9 @@
         </div>
     </form>
 
+    {{-- เกณฑ์คุณสมบัติผู้จัดการเขต (2026-12-30) --}}
+    @include('admin.pricing.partials.gp-zone-rules')
+
     {{-- เขตที่คนยังไม่ได้รับอนุมัติถืออยู่ (ฟอร์มแยก — ซ้อนในฟอร์มตั้งค่าไม่ได้) --}}
     @if($unapprovedZones !== [])
         @include('admin.pricing.partials.gp-unapproved-zones')
@@ -525,6 +528,11 @@
                     out.push(this.zoneOpen
                         ? { icon: 'fa-map-location-dot', text: 'จองเขตได้เพราะเปิดให้ทุกคน · จองอยู่ ' + r.zone_claims + ' อำเภอ · ออกหนังสือแต่งตั้งไม่ได้', tone: 'warn' }
                         : { icon: 'fa-eye-slash', text: 'มีเขตที่จองไว้ ' + r.zone_claims + ' อำเภอ แต่ซ่อนจากแผนที่ (ไม่ได้ติ๊กคีย์แมนหรือผู้จัดการเขต)', tone: 'warn' });
+                }
+                // คุณสมบัติผู้จัดการเขต: แสดงกับคนที่มีเขตหรือถูกติ๊กผู้จัดการเขต · ติ๊กใหม่ทั้งที่ยังไม่ครบ = บันทึกไม่ผ่าน
+                if (Array.isArray(r.zone_missing) && (r.roles.zone || r.zone_claims > 0)) {
+                    if (r.zone_missing.length === 0) out.push({ icon: 'fa-list-check', text: 'คุณสมบัติผู้จัดการเขตครบ', tone: 'ok' });
+                    else out.push({ icon: 'fa-list-check', text: (r.roles.zone && !r.saved.zone ? 'บันทึกเป็นผู้จัดการเขตยังไม่ได้ — ' : 'คุณสมบัติผู้จัดการเขตยังไม่ครบ — ') + r.zone_missing.join(' · '), tone: r.roles.zone && !r.saved.zone ? 'bad' : 'warn' });
                 }
                 if (r.paid_total > 0) out.push({ icon: 'fa-wallet', text: 'ได้รับแล้วรวม ฿' + Number(r.paid_total).toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 }), tone: '' });
                 if (!r.roles.ceo && !r.roles.keyman && !r.roles.zone && r.found !== false && !(r.zone_claims > 0 || r.zone_profile)) {
