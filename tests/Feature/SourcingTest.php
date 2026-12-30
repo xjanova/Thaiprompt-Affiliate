@@ -1129,7 +1129,7 @@ class SourcingTest extends TestCase
         $table = \Illuminate\Support\Facades\DB::table('classroom_lessons');
         foreach ((fn () => $this->lessons())->call($migration) as $key => $rows) {
             $course = \Illuminate\Support\Facades\DB::table('classroom_courses')->where('seed_key', $key)->value('id')
-                ?? \App\Models\ClassroomCourse::forceCreate(['title' => $key, 'slug' => $key, 'seed_key' => $key])->id;
+                ?? \App\Models\ClassroomCourse::forceCreate(['role' => 'seller', 'title' => $key, 'seed_key' => $key])->id;
             $module = \App\Models\ClassroomModule::forceCreate(['course_id' => $course, 'title' => 'ทดสอบ']);
             foreach ($rows as [$old, $new]) {
                 $this->assertStringContainsString($new, $source);
