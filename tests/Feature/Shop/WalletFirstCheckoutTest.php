@@ -439,6 +439,28 @@ class WalletFirstCheckoutTest extends TestCase
             ->assertSee('ระบบยืนยันให้เอง')->assertSee('โอนไปแล้วแต่หน้านี้ยังไม่เปลี่ยน? แนบสลิป');
     }
 
+    public function test_the_waiting_page_asks_about_the_account_the_qr_really_pays(): void
+    {
+        // บัญชีหลักไม่มีพร้อมเพย์ → QR ออเดอร์เป็นของอีกบัญชี ซึ่งไม่มีมือถือได้ยิน
+        PaymentBankAccount::where('bank_code', 'KBANK')->update(['promptpay_id' => null, 'promptpay_type' => null]);
+        PaymentBankAccount::where('bank_code', 'SCB')->update(['promptpay_id' => '0899999999', 'promptpay_type' => 'phone']);
+        $hears = fn (string $bank, string $account) => SmsPaymentNotification::create([
+            'device_id' => $this->device->device_id, 'bank' => $bank, 'type' => 'credit', 'amount' => 5, 'account_number' => $account,
+            'sms_timestamp' => now(), 'nonce' => Str::random(12), 'status' => 'pending',
+        ]);
+        $hears('KBANK', '5514');
+        $hears('SCB', '1111');
+        [$buyer, $order] = $this->order('promptpay');
+        $this->openBill($order);
+
+        $this->actingAs($buyer)->get(route('checkout.processing', $order->id))->assertOk()
+            ->assertSee('โอนแล้วแนบสลิปด้านล่าง')->assertDontSee('ระบบยืนยันให้เอง');
+
+        $hears('SCB', '4769');
+        $this->get(route('checkout.processing', $order->id))->assertOk()
+            ->assertSee('ระบบยืนยันให้เอง')->assertSee('ยังไม่เห็นยอดเข้า');
+    }
+
     // ───────────────────────────── ห้องเรียนและน้อง Eve ─────────────────────────────
 
     public function test_live_lessons_are_corrected_to_match_the_seeder(): void

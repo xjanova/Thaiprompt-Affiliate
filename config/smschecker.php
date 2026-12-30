@@ -72,6 +72,9 @@ return [
         'LINEPAY' => 'LINE Pay',
     ],
 
+    // บัญชีรับเงินไม่มีแจ้งเตือนเข้ามานานกี่วัน = เตือนแอดมินว่าเงียบผิดปกติ
+    'quiet_account_days' => env('SMSCHECKER_QUIET_ACCOUNT_DAYS', 7),
+
     // เวลาหมดอายุของ nonces (ชั่วโมง) - nonces เก่ากว่านี้จะถูกลบ
     'nonce_expiry_hours' => env('SMSCHECKER_NONCE_EXPIRY', 24),
 
