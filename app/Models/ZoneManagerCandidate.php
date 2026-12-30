@@ -12,19 +12,21 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property \Carbon\Carbon $applied_at
  * @property \Carbon\Carbon|null $trial_started_at เริ่มจับเวลาทำผลงาน (null = ยังไม่เริ่ม)
  * @property \Carbon\Carbon|null $trial_ends_at
+ * @property \Carbon\Carbon|null $passed_at เคยครบทุกข้อในรอบนี้แล้ว (ระบบไม่ปล่อยเขตคืน)
  * @property int $round รอบที่เท่าไร
  */
 class ZoneManagerCandidate extends Model
 {
     protected $table = 'zone_manager_candidates';
 
-    protected $fillable = ['user_id', 'applied_at', 'trial_started_at', 'trial_ends_at', 'round'];
+    protected $fillable = ['user_id', 'applied_at', 'trial_started_at', 'trial_ends_at', 'passed_at', 'round'];
 
     protected $casts = [
         'user_id' => 'integer',
         'applied_at' => 'datetime',
         'trial_started_at' => 'datetime',
         'trial_ends_at' => 'datetime',
+        'passed_at' => 'datetime',
         'round' => 'integer',
     ];
 

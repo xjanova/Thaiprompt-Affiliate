@@ -840,6 +840,13 @@ Schedule::command('gp:split-fresh-market --limit=100')
     ->name('gp-split-fresh-market')
     ->runInBackground();
 
+// 15b2.1) 🗺️ (2026-12-30) ผู้จัดการเขตที่ผ่านเกณฑ์ไม่ทันกำหนด → ปล่อยเขตคืน (คนที่อนุมัติแล้ว/ครบทุกข้อแล้วไม่ถูกแตะ)
+Schedule::command('zones:release-unqualified')
+    ->hourly()
+    ->withoutOverlapping(30)
+    ->onOneServer()
+    ->name('zones-release-unqualified');
+
 // 15b3) 🛵 (2026-12-25) ค่าเที่ยวไรเดอร์/ค่าหิ้ว — งานที่เงินเข้าแพลตฟอร์มแล้วแต่การแบ่งตอนปิดงานล้ม ทุก 30 นาที
 Schedule::command('gp:split-rider-fees --limit=100')
     ->everyThirtyMinutes()

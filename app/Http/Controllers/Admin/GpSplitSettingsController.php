@@ -160,6 +160,7 @@ class GpSplitSettingsController extends Controller
                 'enabled' => ZoneManagerQualification::enabled(),
                 'min_bills' => ZoneManagerQualification::minBills(),
                 'trial_days' => ZoneManagerQualification::trialDays(),
+                'deadline' => ZoneManagerQualification::deadline()?->format('Y-m-d') ?? '',
                 'candidates' => $this->zoneCandidates($zoneMap),
                 'course_ids' => $this->qualification->requiredCourses()->modelKeys(),
                 'courses' => $this->qualification->selectableCourses(),
@@ -195,15 +196,19 @@ class GpSplitSettingsController extends Controller
     {
         $back = redirect()->to(route('admin.pricing.gp-split').'#zone-rules');
 
+        $deadline = ZoneManagerQualification::deadline()?->format('Y-m-d') ?? '';
         $validator = Validator::make($request->all(), [
             'enabled' => ['nullable', 'boolean'],
             'min_bills' => ['required', 'integer', 'between:0,100000'],
             'trial_days' => ['required', 'integer', 'between:1,3650'],
+            // ค่าเดิมที่พ้นไปแล้วส่งกลับมาได้ (แก้ช่องอื่นอยู่) แต่วันใหม่ต้องเป็นอนาคต ไม่งั้นเขตถูกปล่อยทันที
+            'deadline' => ['nullable', 'date_format:Y-m-d', $request->input('deadline') === $deadline ? 'string' : 'after:today'],
             'course_ids' => ['required_if:enabled,1', 'nullable', 'array', 'max:50'],
             'course_ids.*' => ['integer', Rule::in($this->qualification->selectableCourses()->modelKeys())],
         ], [
             'min_bills.*' => 'จำนวนบิลขั้นต่ำต้องเป็นตัวเลข 0 ถึง 100,000',
             'trial_days.*' => 'เวลาทำผลงานต้องเป็นตัวเลข 1 ถึง 3,650 วัน',
+            'deadline.*' => 'วันกำหนดต้องเป็นวันหลังจากวันนี้ หรือเว้นว่าง',
             'course_ids.required_if' => 'กรุณาเลือกหลักสูตรที่ต้องรู้อย่างน้อย 1 หลักสูตร',
             '*' => 'มีหลักสูตรที่ปิดไปแล้วหรือไม่มีข้อสอบ กรุณารีเฟรชหน้าแล้วเลือกใหม่',
         ]);
@@ -220,12 +225,17 @@ class GpSplitSettingsController extends Controller
             [ZoneManagerQualification::KEY_ENABLED, 'boolean', 'ใช้เกณฑ์คุณสมบัติผู้จัดการเขต', ZoneManagerQualification::enabled() ? '1' : '0', $request->boolean('enabled') ? '1' : '0'],
             [ZoneManagerQualification::KEY_MIN_BILLS, 'integer', 'บิลขั้นต่ำของผู้จัดการเขต', (string) ZoneManagerQualification::minBills(), (string) (int) $request->input('min_bills')],
             [ZoneManagerQualification::KEY_TRIAL_DAYS, 'integer', 'เวลาทำผลงานของผู้จัดการเขต (วัน)', (string) ZoneManagerQualification::trialDays(), (string) (int) $request->input('trial_days')],
+            // ฟอร์มเก่าที่เปิดค้างไว้ไม่มีช่องนี้ → คงค่าเดิม
+            [ZoneManagerQualification::KEY_DEADLINE, 'string', 'ผู้จัดการเขตต้องผ่านก่อนวันที่', $deadline, $request->exists('deadline') ? (string) $request->input('deadline') : $deadline],
             [ZoneManagerQualification::KEY_COURSE_IDS, 'json', 'หลักสูตรที่ผู้จัดการเขตต้องผ่าน', json_encode($current), json_encode($courseIds)],
         ], fn (array $c) => $c[3] !== $c[4]);
 
         DB::transaction(function () use ($changes, $request) {
             foreach ($changes as [$key, $type, $label, $old, $new]) {
                 $this->audit->record($request->user(), Setting::set($key, $new, $type, 'zone_map'), $old, $new, $label, $request->ip());
+            }
+            if (in_array(ZoneManagerQualification::KEY_DEADLINE, array_column($changes, 0), true)) {
+                $this->qualification->applyDeadlineToRunningTrials();
             }
         });
 

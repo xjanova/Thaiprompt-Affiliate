@@ -9,8 +9,10 @@ use App\Models\ClassroomLesson;
 use App\Models\ClassroomLessonProgress;
 use App\Models\Setting;
 use App\Models\ZoneClaim;
+use App\Models\ZoneManagerAppointment;
 use App\Models\ZoneManagerCandidate;
 use Illuminate\Database\Query\Builder;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
@@ -21,6 +23,7 @@ use Illuminate\Support\Facades\DB;
  * 1. เรียนจบทุกบทของหลักสูตรที่ต้องรู้
  * 2. สอบผ่านทุกหลักสูตรที่ต้องรู้ → ได้สิทธิ์จองเขต
  * 3. จองเขตแรกแล้วเริ่มจับเวลา: บิลที่สั่งภายในเวลา ในอำเภอที่จองไว้ และแบ่งปันผลแล้ว ต้องครบจำนวน
+ * 4. ต้องครบก่อนวันกำหนด (deadline) ไม่ทัน = ระบบปล่อยเขตคืนเอง (ZoneMapService::releaseOverdue)
  *
  * บังคับตอนเพิ่มผู้จัดการเขตคนใหม่ (หน้าแบ่ง GP) และตอนออกหนังสือแต่งตั้ง
  * คนที่อยู่ในรายชื่ออยู่แล้วไม่หลุด และหนังสือที่ออกไปแล้วไม่ถูกแตะ
@@ -37,7 +40,13 @@ class ZoneManagerQualification
 
     public const DEFAULT_MIN_BILLS = 10;
 
-    /** เวลาทำผลงาน (วัน) นับจากวันที่จองเขตแรกหลังสอบผ่าน */
+    /** ต้องผ่านก่อนวันนี้ (Y-m-d, เริ่มวัน 00:00) — ค่าว่าง = ไม่มีวันกำหนด ใช้จำนวนวันต่อคน */
+    public const KEY_DEADLINE = 'zone_map.qualification_deadline';
+
+    /** เจ้าของสั่ง 2026-12-30: ต้องผ่านก่อนวันที่ 18 มกราคม 2570 */
+    public const DEFAULT_DEADLINE = '2027-01-18';
+
+    /** เวลาทำผลงาน (วัน) นับจากวันที่จองเขตแรกหลังสอบผ่าน — ใช้เมื่อไม่มีวันกำหนด หรือพ้นวันกำหนดแล้ว */
     public const DEFAULT_TRIAL_DAYS = 60;
 
     /** ยังไม่กดเข้ารับการสอบ */
@@ -80,6 +89,105 @@ class ZoneManagerQualification
     }
 
     /**
+     * วันกำหนดที่ตั้งไว้ (อาจผ่านไปแล้ว) · null = ไม่มีวันกำหนด
+     */
+    public static function deadline(): ?Carbon
+    {
+        $date = (string) Setting::get(self::KEY_DEADLINE, self::DEFAULT_DEADLINE);
+
+        return preg_match('/^\d{4}-\d{2}-\d{2}$/', $date) === 1 ? Carbon::parse($date)->startOfDay() : null;
+    }
+
+    /**
+     * วันกำหนดที่ยังมาไม่ถึง · null = ไม่มี หรือพ้นไปแล้ว
+     */
+    public static function upcomingDeadline(): ?Carbon
+    {
+        $deadline = self::deadline();
+
+        return $deadline?->isFuture() ? $deadline : null;
+    }
+
+    /**
+     * เวลาทำผลงานเป็นข้อความ เช่น "ก่อนวันที่ 18 มกราคม พ.ศ. 2570" หรือ "ภายใน 60 วัน นับจากวันที่จองเขตแรกหลังสอบผ่าน"
+     */
+    public static function periodText(): string
+    {
+        $deadline = self::upcomingDeadline();
+
+        return $deadline ? 'ก่อนวันที่ '.ZoneManagerAppointment::thaiDate($deadline)
+            : 'ภายใน '.number_format(self::trialDays()).' วัน นับจากวันที่จองเขตแรกหลังสอบผ่าน';
+    }
+
+    /**
+     * เวลาหมดรอบของคนที่เริ่มจับเวลาตอน $start
+     */
+    private static function trialEnd(Carbon $start): Carbon
+    {
+        return self::upcomingDeadline()?->subSecond() ?? $start->copy()->addDays(self::trialDays());
+    }
+
+    /**
+     * แอดมินเปลี่ยนวันกำหนด → รอบที่จับเวลาอยู่ใช้วันใหม่ด้วย (รอบที่หมดเวลาไปแล้วไม่แตะ)
+     */
+    public function applyDeadlineToRunningTrials(): void
+    {
+        foreach (ZoneManagerCandidate::query()->whereNotNull('trial_started_at')->where('trial_ends_at', '>', now())->get() as $candidate) {
+            $end = self::trialEnd($candidate->trial_started_at);
+            // ยกเลิกวันกำหนดแล้วจำนวนวันของคนนี้หมดไปก่อน → คงวันเดิม ไม่ตัดเวลาทันที
+            if ($end->isFuture()) {
+                $candidate->update(['trial_ends_at' => $end]);
+            }
+        }
+    }
+
+    /**
+     * จำไว้ว่าใครครบทุกข้อแล้ว — ระหว่างรออนุมัติ ถ้าเกณฑ์เข้มขึ้นหรือมีบิลคืนเงิน เขตยังไม่ถูกปล่อย
+     */
+    public function markPassed(): void
+    {
+        if (! self::enabled()) {
+            return;
+        }
+
+        ZoneManagerCandidate::query()->whereNotNull('trial_started_at')->whereNull('passed_at')
+            ->chunkById(200, function ($candidates) {
+                $passed = array_keys(array_filter($this->evaluate($candidates->pluck('user_id')->all()), fn (array $c) => $c['passed']));
+                ZoneManagerCandidate::query()->whereIn('user_id', $passed)->whereNull('passed_at')->update(['passed_at' => now()]);
+            });
+    }
+
+    /**
+     * ในกลุ่มคนที่ยังไม่ได้รับอนุมัตินี้ ใครหมดเวลาแล้วยังไม่ผ่าน
+     *
+     * เริ่มจับเวลาแล้ว = ดูวันหมดเวลาของรอบ · ยังไม่เริ่ม (ไม่ได้กดเข้าสอบ / สอบไม่ครบ) = ดูวันกำหนด
+     *
+     * @param  array<int, int>  $userIds
+     * @return array<int, Carbon> user_id => ปล่อยเฉพาะเขตที่จองก่อนเวลานี้
+     */
+    public function overdue(array $userIds): array
+    {
+        if (! self::enabled() || $userIds === []) {
+            return [];
+        }
+
+        $deadline = self::deadline();
+        $candidates = ZoneManagerCandidate::query()->whereIn('user_id', $userIds)->get()->keyBy('user_id');
+        $out = [];
+        foreach ($userIds as $userId) {
+            $candidate = $candidates->get($userId);
+            $cutoff = $candidate?->trial_started_at !== null ? $candidate->trial_ends_at : $deadline;
+            if ($cutoff !== null && $cutoff->lte(now()) && $candidate?->passed_at === null) {
+                $out[$userId] = $cutoff;
+            }
+        }
+
+        $checks = $this->evaluate(array_keys($out));
+
+        return array_filter($out, fn (int $userId) => ! $checks[$userId]['passed'], ARRAY_FILTER_USE_KEY);
+    }
+
+    /**
      * กดเข้ารับการสอบเป็นผู้จัดการเขต (กดซ้ำได้ ไม่เริ่มใหม่)
      */
     public function apply(int $userId): ZoneManagerCandidate
@@ -99,15 +207,19 @@ class ZoneManagerQualification
     public function startTrialIfReady(int $userId): void
     {
         if (! self::enabled()
-            || ! ZoneManagerCandidate::query()->where('user_id', $userId)->whereNull('trial_started_at')->exists()
-            || ! ZoneClaim::query()->where('user_id', $userId)->exists()
-            || $this->for($userId)['status'] !== self::BOOKING) {
+            || ! ZoneManagerCandidate::query()->where('user_id', $userId)->whereNull('trial_started_at')->exists()) {
+            return;
+        }
+
+        // เขตที่ค้างมาจากก่อนวันกำหนดถูกปล่อยก่อน ไม่ใช่ได้เวลาเพิ่ม
+        app(ZoneMapService::class)->releaseOverdue([$userId]);
+        if (! ZoneClaim::query()->where('user_id', $userId)->exists() || $this->for($userId)['status'] !== self::BOOKING) {
             return;
         }
 
         // whereNull ซ้ำ: สองคำขอพร้อมกันไม่ทำให้เวลาเลื่อน
         ZoneManagerCandidate::query()->where('user_id', $userId)->whereNull('trial_started_at')
-            ->update(['trial_started_at' => now(), 'trial_ends_at' => now()->addDays(self::trialDays())]);
+            ->update(['trial_started_at' => now(), 'trial_ends_at' => self::trialEnd(now())]);
     }
 
     /**
@@ -121,8 +233,11 @@ class ZoneManagerQualification
             return false;
         }
 
+        // เขตของรอบที่ไม่ผ่านถูกปล่อยก่อนเสมอ (กดเริ่มใหม่ก่อนงานรายชั่วโมงทำงานก็ไม่ได้เก็บเขตไว้)
+        app(ZoneMapService::class)->releaseOverdue([$userId]);
+
         $restarted = ZoneManagerCandidate::query()->where('user_id', $userId)->where('trial_ends_at', '<', now())
-            ->update(['trial_started_at' => null, 'trial_ends_at' => null, 'round' => DB::raw('round + 1')]) === 1;
+            ->update(['trial_started_at' => null, 'trial_ends_at' => null, 'passed_at' => null, 'round' => DB::raw('round + 1')]) === 1;
         $this->startTrialIfReady($userId);
 
         return $restarted;
@@ -320,7 +435,7 @@ class ZoneManagerQualification
     /**
      * จำนวนบิลที่แบ่งปันผลแล้ว ในอำเภอที่แต่ละคนจองอยู่ และสั่งภายในช่วงทำผลงาน (ยังไม่เริ่มจับเวลา = 0)
      *
-     * - ดูเวลาที่สั่งซื้อ: บิลที่สั่งทันเวลาแต่แบ่งปันผลทีหลัง (ต้องรอพ้นช่วงคืนสินค้า) ยังนับให้
+     * - ดูเวลาที่สั่งซื้อ แต่ต้องแบ่งปันผลแล้วก่อนหมดเวลาด้วย: หมดเวลาแล้วไม่ครบ เขตถูกปล่อย บิลจึงไม่นับ
      * - ใช้แถวหัวของการแบ่งเงิน (ตัวเดียวกับ KeymanZoneReport) — บิลที่คืนเงินแล้วไม่นับ
      * - นับได้ก่อนได้รับอนุมัติ: แถวหัวจำอำเภอไว้เสมอ แม้ตอนนั้นส่วนแบ่งเข้ากระเป๋ากลาง
      * - ออเดอร์ที่ไรเดอร์ส่งมี 2 แถว (GP + ค่าเที่ยว) เลขออเดอร์เดียวกัน = 1 บิล

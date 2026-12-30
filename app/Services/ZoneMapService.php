@@ -464,6 +464,57 @@ class ZoneMapService
         });
     }
 
+    /**
+     * ปล่อยเขตคืนจากคนที่ผ่านเกณฑ์ผู้จัดการเขตไม่ทันกำหนด (เจ้าของสั่ง 2026-12-30)
+     *
+     * คนที่อนุมัติแล้วและคนที่ครบทุกข้อแล้วไม่ถูกแตะ · หมุดออฟฟิศเอาออกด้วยเมื่อไม่เหลือเขต
+     *
+     * @param  array<int, int>|null  $userIds  null = ทุกคนที่ถือเขต
+     * @return array<int, array<int, string>> user_id => รหัสอำเภอที่ปล่อย (dry-run = ที่จะปล่อย)
+     */
+    public function releaseOverdue(?array $userIds = null, bool $dryRun = false): array
+    {
+        if (! ZoneManagerQualification::enabled()) {
+            return [];
+        }
+
+        $holders = ZoneClaim::query()->whereNotIn('user_id', $this->approvedIds())
+            ->when($userIds !== null, fn ($q) => $q->whereIn('user_id', $userIds))
+            ->distinct()->pluck('user_id')->map(fn ($id) => (int) $id)->all();
+
+        $released = [];
+        foreach (app(ZoneManagerQualification::class)->overdue($holders) as $userId => $cutoff) {
+            $codes = DB::transaction(function () use ($userId, $cutoff, $dryRun) {
+                $claims = ZoneClaim::query()->where('user_id', $userId)
+                    ->where(fn ($q) => $q->whereNull('created_at')->orWhere('created_at', '<=', $cutoff))
+                    ->lockForUpdate()->get();
+                if ($dryRun || $claims->isEmpty()) {
+                    return $claims->pluck('amp_code')->all();
+                }
+
+                $this->closePeriods($claims);
+                ZoneClaim::query()->whereKey($claims->modelKeys())->delete();
+                if (! ZoneClaim::query()->where('user_id', $userId)->exists()) {
+                    ZoneManagerProfile::query()->where('user_id', $userId)->update(['office_lat' => null, 'office_lng' => null]);
+                }
+
+                return $claims->pluck('amp_code')->all();
+            });
+            if ($codes === []) {
+                continue;
+            }
+
+            $released[$userId] = $codes;
+            if (! $dryRun) {
+                Log::info('ZoneMap: released overdue zones', ['user_id' => $userId, 'amp_codes' => $codes]);
+                $this->notifyOwner($userId, '🗺️ เขตของคุณถูกปล่อยคืนแล้ว', 'หมดเวลาแล้วยังไม่ผ่านเกณฑ์ผู้จัดการเขต ระบบจึงปล่อย '.$this->amphoeSummary($codes)
+                    .' ให้คนอื่นจองได้ ผลเรียนและผลสอบของคุณยังอยู่ ถ้ายังอยากเป็นผู้จัดการเขต เริ่มใหม่ได้ที่หน้าคุณสมบัติผู้จัดการเขต', 'user.zone-map.qualification', 'ดูคุณสมบัติ');
+            }
+        }
+
+        return $released;
+    }
+
     // ------------------------------------------------------------------------------------------------
     // ซูเปอร์แอดมินจอง/ยกเลิกแทนสมาชิก (เจ้าของสั่ง 2026-12-23)
     // ------------------------------------------------------------------------------------------------
@@ -650,10 +701,16 @@ class ZoneMapService
      */
     private function notifyClaimChange(User $actor, int $ownerId, string $title, string $body): void
     {
-        if ($ownerId === (int) $actor->id) {
-            return;
+        if ($ownerId !== (int) $actor->id) {
+            $this->notifyOwner($ownerId, $title, $body);
         }
+    }
 
+    /**
+     * แจ้งเจ้าของเขต (กระดิ่งเว็บ + แอป · ไม่ใช้ LINE push) — แจ้งไม่ได้ต้องไม่ทำให้งานหลักล้ม
+     */
+    private function notifyOwner(int $ownerId, string $title, string $body, string $route = 'user.zone-map.index', string $button = 'เปิดแผนที่เขต'): void
+    {
         try {
             if (! $owner = User::query()->find($ownerId)) {
                 return;
@@ -664,8 +721,8 @@ class ZoneMapService
                 $title,
                 $body,
                 [],
-                route('user.zone-map.index'),
-                'เปิดแผนที่เขต',
+                route($route),
+                $button,
                 'normal',
                 false,
                 false,
