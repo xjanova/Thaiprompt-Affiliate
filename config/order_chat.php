@@ -57,7 +57,15 @@ return [
             'ORDER_CALL_STUN_URLS',
             'stun:stun.cloudflare.com:3478,stun:stun.l.google.com:19302'
         ))))),
-        // Cloudflare Realtime TURN — สร้าง credential อายุสั้นฝั่งเซิร์ฟเวอร์ (ไม่ตั้ง = ใช้ STUN อย่างเดียว)
+        // รีเลย์ของเราเอง (coturn) — ทางหลัก เสนอให้เบราว์เซอร์ก่อน Cloudflare เสมอ (ตั้งไม่ครบ = ข้าม)
+        // ติดตั้งและเปิดใช้: docs/order-call-relay-setup.md
+        'own_turn' => [
+            // คั่นด้วยจุลภาค เช่น turn:relay.example.com:3478?transport=udp,turn:relay.example.com:3478?transport=tcp
+            'urls' => array_values(array_filter(array_map('trim', explode(',', (string) env('ORDER_CALL_TURN_URLS', ''))))),
+            // ความลับร่วมกับ static-auth-secret ของ coturn (ไม่เคยออกไปถึงเครื่องผู้ใช้)
+            'secret' => env('ORDER_CALL_TURN_SECRET'),
+        ],
+        // Cloudflare Realtime TURN — ทางสำรองเมื่อรีเลย์ของเราหยุด (ไม่ตั้ง = ไม่มีทางสำรอง)
         'cloudflare_turn' => [
             'key_id' => env('CLOUDFLARE_TURN_KEY_ID'),
             'api_token' => env('CLOUDFLARE_TURN_KEY_API_TOKEN'),

@@ -1,0 +1,12 @@
+[Unit]
+Description=Kernel guard: coturn may not reach private addresses
+Before=coturn.service
+After=network-pre.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/sbin/nft -f /etc/turn/turn-guard.nft
+
+[Install]
+WantedBy=multi-user.target

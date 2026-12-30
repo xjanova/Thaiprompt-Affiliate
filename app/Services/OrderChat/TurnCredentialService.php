@@ -7,23 +7,32 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 
 /**
- * ICE servers สำหรับสายโทรในระบบ
+ * ICE servers สำหรับสายโทรในระบบ — เรียงตามลำดับที่อยากให้ใช้
  *
- * - STUN ทุกครั้ง (ฟรี — พอสำหรับเน็ตบ้าน/Wi-Fi ส่วนใหญ่)
- * - TURN ของ Cloudflare Realtime เมื่อตั้ง CLOUDFLARE_TURN_KEY_ID + CLOUDFLARE_TURN_KEY_API_TOKEN
- *   สร้าง credential อายุสั้นฝั่งเซิร์ฟเวอร์ (โทเคนจริงไม่เคยออกไปถึงเครื่องผู้ใช้):
+ * 1. รีเลย์ของเราเอง (coturn) เมื่อตั้ง ORDER_CALL_TURN_URLS + ORDER_CALL_TURN_SECRET
+ *    บัตรผ่านอายุสั้นเซ็นในเครื่องนี้ ไม่ต้องเรียกใคร: username = "เวลาหมดอายุ:ผู้ใช้"
+ *    credential = base64(HMAC-SHA1(username, ความลับร่วม)) ตามแบบ use-auth-secret ของ coturn
+ * 2. TURN ของ Cloudflare Realtime (สำรองเมื่อรีเลย์เราหยุด) เมื่อตั้ง CLOUDFLARE_TURN_KEY_ID + CLOUDFLARE_TURN_KEY_API_TOKEN
+ *    สร้าง credential อายุสั้นฝั่งเซิร์ฟเวอร์ (โทเคนจริงไม่เคยออกไปถึงเครื่องผู้ใช้):
  *     POST https://rtc.live.cloudflare.com/v1/turn/keys/{key_id}/credentials/generate-ice-servers
  *     Authorization: Bearer {api_token} · body {"ttl": วินาที, "customIdentifier": "..."} → 201 {"iceServers": [...]}
  *   (ตรวจกับเอกสาร developers.cloudflare.com/realtime/turn/generate-credentials เมื่อ 2026-12-20)
- * - เรียก Cloudflare ไม่สำเร็จ/ไม่ได้ตั้งค่า = STUN อย่างเดียว (โทรบนเน็ตมือถือบางค่ายอาจต่อไม่ติด)
+ *    จำ credential ต่อผู้ใช้ไว้ครึ่งหนึ่งของอายุ (ไม่ยิง Cloudflare ทุกสาย)
+ * 3. STUN ทุกครั้ง (ฟรี — พอสำหรับเน็ตบ้าน/Wi-Fi ส่วนใหญ่)
  *
- * จำ credential ต่อผู้ใช้ไว้ครึ่งหนึ่งของอายุ (ไม่ยิง Cloudflare ทุกสาย)
+ * เบราว์เซอร์ลองทุกตัวพร้อมกันและให้ตัวที่มาก่อนมีลำดับสูงกว่า ตัวไหนล่มก็ข้ามไปเอง
+ * ไม่มี TURN เลย = โทรบนเน็ตมือถือบางค่ายอาจต่อไม่ติด
  */
 class TurnCredentialService
 {
     public function __construct(private readonly OrderChatSettings $settings) {}
 
-    public function turnConfigured(): bool
+    public function ownRelayConfigured(): bool
+    {
+        return $this->ownRelayUrls() !== [] && ! empty(config('order_chat.calls.own_turn.secret'));
+    }
+
+    public function cloudflareConfigured(): bool
     {
         return ! empty(config('order_chat.calls.cloudflare_turn.key_id'))
             && ! empty(config('order_chat.calls.cloudflare_turn.api_token'));
@@ -37,25 +46,70 @@ class TurnCredentialService
         $stun = array_values(array_filter((array) config('order_chat.calls.stun_urls', []), 'is_string'));
         $stunServers = $stun === [] ? [] : [['urls' => $stun]];
 
-        if (! $this->turnConfigured()) {
-            return ['ice_servers' => $stunServers, 'turn' => false];
-        }
-
         $ttl = max(600, $this->settings->maxCallMinutes() * 60 + 900);
 
+        $relays = array_merge(
+            $this->ownRelayConfigured() ? [$this->ownRelayServer($userId, $ttl)] : [],
+            $this->cloudflareServers($userId, $ttl)
+        );
+
+        return ['ice_servers' => array_merge($relays, $stunServers), 'turn' => $relays !== []];
+    }
+
+    /**
+     * รีเลย์ของเรา + บัตรผ่านอายุสั้นของผู้ใช้คนนี้
+     *
+     * @return array{urls: array<int, string>, username: string, credential: string}
+     */
+    protected function ownRelayServer(int $userId, int $ttl): array
+    {
+        $username = (now()->getTimestamp() + $ttl).':u'.$userId;
+
+        return [
+            'urls' => $this->ownRelayUrls(),
+            'username' => $username,
+            'credential' => base64_encode(hash_hmac('sha1', $username, (string) config('order_chat.calls.own_turn.secret'), true)),
+        ];
+    }
+
+    /**
+     * ที่อยู่รีเลย์ของเราที่รูปแบบถูกต้อง (ที่อยู่ผิดตัวเดียวทำให้เบราว์เซอร์ไม่ยอมสร้างสายเลย จึงตัดทิ้งตรงนี้)
+     *
+     * @return array<int, string>
+     */
+    protected function ownRelayUrls(): array
+    {
+        return array_values(array_filter(
+            (array) config('order_chat.calls.own_turn.urls', []),
+            fn ($u) => is_string($u) && preg_match('/^turns?:[a-z0-9.\-]+(:\d{1,5})?(\?transport=(udp|tcp))?$/i', $u) === 1
+        ));
+    }
+
+    /**
+     * TURN ของ Cloudflare — ไม่ได้ตั้งค่า/เรียกไม่สำเร็จ = [] (สายยังใช้รีเลย์เราหรือ STUN ต่อได้)
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    protected function cloudflareServers(int $userId, int $ttl): array
+    {
+        if (! $this->cloudflareConfigured()) {
+            return [];
+        }
+
         try {
-            $servers = Cache::remember(
+            return Cache::remember(
                 'order_chat:turn:'.$userId,
                 (int) floor($ttl / 2),
                 fn () => $this->fetchFromCloudflare($ttl)
             );
         } catch (\Throwable $e) {
-            Log::warning('OrderCall: TURN credential fetch failed — STUN only', ['error' => $e->getMessage()]);
+            Log::warning('OrderCall: Cloudflare TURN credential fetch failed', [
+                'error' => $e->getMessage(),
+                'own_relay' => $this->ownRelayConfigured(),
+            ]);
 
-            return ['ice_servers' => $stunServers, 'turn' => false];
+            return [];
         }
-
-        return ['ice_servers' => array_merge($servers, $stunServers), 'turn' => true];
     }
 
     /**
@@ -70,7 +124,8 @@ class TurnCredentialService
 
         $response = Http::withToken((string) config('order_chat.calls.cloudflare_turn.api_token'))
             ->acceptJson()
-            ->timeout(8)
+            // มีรีเลย์เราอยู่แล้ว ไม่ให้ผู้ใช้รอทางสำรองนาน
+            ->timeout($this->ownRelayConfigured() ? 3 : 8)
             ->post($url, ['ttl' => $ttl, 'customIdentifier' => 'order-call']);
 
         if (! $response->successful()) {

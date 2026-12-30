@@ -1,0 +1,57 @@
+# TURN ของเราเองสำหรับสายโทรในออเดอร์ (coturn) — แม่แบบ ค่าในรูป __ชื่อ__ ถูกแทนโดย install.sh
+# เสียงอย่างเดียว · บัตรผ่านอายุสั้นจาก Laravel (use-auth-secret) · ห้ามใช้เป็นทางเข้าวงใน
+
+listening-port=__TURN_PORT__
+listening-ip=__VM_IP__
+relay-ip=__VM_IP__
+# ที่อยู่ที่บอกให้คู่สายเห็น / ที่อยู่จริงใน VM (coturn แปลงกลับเองเมื่อทั้งสองฝั่งใช้รีเลย์เครื่องนี้)
+external-ip=__PUBLIC_IP__/__VM_IP__
+# ช่วงพอร์ตรีเลย์ อยู่นอกช่วงพอร์ตชั่วคราวของ Linux และไม่ต้องเปิดให้อินเทอร์เน็ต
+min-port=__RELAY_MIN__
+max-port=__RELAY_MAX__
+
+# บัตรผ่าน = "เวลาหมดอายุ:ผู้ใช้" เซ็นด้วยความลับร่วม (ดู TurnCredentialService)
+fingerprint
+use-auth-secret
+static-auth-secret=__SECRET__
+realm=__REALM__
+stale-nonce=600
+
+# เพดานต่อผู้ใช้ / ทั้งเครื่อง (ไบต์ต่อวินาที) พอสำหรับเสียง ไม่พอให้เอาไปใช้เป็น VPN
+user-quota=24
+total-quota=1200
+max-bps=40000
+bps-capacity=12500000
+
+# ปิดของที่ไม่ใช้
+no-tls
+no-dtls
+no-tcp-relay
+no-cli
+no-multicast-peers
+no-rfc5780
+no-stun-backward-compatibility
+response-origin-only-with-rfc5780
+no-software-attribute
+syslog
+simple-log
+
+# ห้ามรีเลย์ไปที่อยู่วงใน — ยกเว้นตัวเอง (รีเลย์ถึงรีเลย์) ซึ่ง turn-guard.nft จำกัดไว้แค่ช่วงพอร์ตรีเลย์
+allowed-peer-ip=__VM_IP__
+denied-peer-ip=0.0.0.0-0.255.255.255
+denied-peer-ip=10.0.0.0-10.255.255.255
+denied-peer-ip=100.64.0.0-100.127.255.255
+denied-peer-ip=127.0.0.0-127.255.255.255
+denied-peer-ip=169.254.0.0-169.254.255.255
+denied-peer-ip=172.16.0.0-172.31.255.255
+denied-peer-ip=192.0.0.0-192.0.0.255
+denied-peer-ip=192.0.2.0-192.0.2.255
+denied-peer-ip=192.88.99.0-192.88.99.255
+denied-peer-ip=192.168.0.0-192.168.255.255
+denied-peer-ip=198.18.0.0-198.19.255.255
+denied-peer-ip=198.51.100.0-198.51.100.255
+denied-peer-ip=203.0.113.0-203.0.113.255
+denied-peer-ip=224.0.0.0-255.255.255.255
+denied-peer-ip=__OWN_NET_FIRST__-__OWN_NET_LAST__
+# IPv6 ทั้งหมด — ต้องเริ่มที่ ::1 (เริ่มที่ :: แล้ว coturn จะปฏิเสธ IPv4 ทุกที่อยู่ไปด้วย)
+denied-peer-ip=::1-ffff:ffff:ffff:ffff:ffff:ffff:ffff:ffff
