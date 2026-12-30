@@ -1,6 +1,6 @@
 {{--
     หน้าหลักแบบแอป (Hub) ของสมาชิก — ธีมโนวาเต็ม
-    DashboardController::home ส่งมา: $user, $walletBalance, $walletGrowth, $pendingCommission,
+    DashboardController::home ส่งมา: $user, $walletBalance, $incomeMonth, $pendingCommission,
     $totalReferrals, $unreadNotifications, $hubs (การ์ดบริการ), $recentActivities (คอมมิชชั่นล่าสุด 5 รายการ)
 --}}
 @extends('layouts.user-nova')
@@ -76,10 +76,9 @@
                 <b class="nvm-foil nvm-num">฿{{ $balInt }}<span>.{{ $balDec }}</span></b>
             </div>
             <div class="nvm-pills">
-                @if($walletGrowth > 0)
-                    <span class="nvm-pill nvm-pill--ok"><svg class="nvm-ico"><use href="#nvm-i-up"/></svg>รายได้เดือนนี้ +{{ number_format(abs($walletGrowth), 0) }}%</span>
-                @elseif($walletGrowth < 0)
-                    <span class="nvm-pill nvm-pill--bad"><svg class="nvm-ico"><use href="#nvm-i-down"/></svg>รายได้เดือนนี้ -{{ number_format(abs($walletGrowth), 0) }}%</span>
+                @if($incomeMonth['now']['earned'] > 0 || $incomeMonth['before'] > 0)
+                    @php $up = ($incomeMonth['change'] ?? 0) >= 0; @endphp
+                    <a class="nvm-pill {{ $up ? 'nvm-pill--ok' : 'nvm-pill--bad' }}" href="{{ route('user.commissions') }}"><svg class="nvm-ico"><use href="#nvm-i-{{ $up ? 'up' : 'down' }}"/></svg>รายได้เดือนนี้ {{ $baht($incomeMonth['now']['earned']) }}@if($incomeMonth['change'] !== null && abs($incomeMonth['change']) >= 0.5) {{ $up ? 'มากกว่า' : 'น้อยกว่า' }}เดือนก่อนถึงวันเดียวกัน {{ number_format(abs($incomeMonth['change']), 0) }}%@endif</a>
                 @endif
                 @if($unreadNotifications > 0 && $nvR('user.notifications.index'))
                     <a class="nvm-pill nvm-pill--glass" href="{{ route('user.notifications.index') }}"><svg class="nvm-ico"><use href="#nvm-i-bell"/></svg>แจ้งเตือนใหม่ {{ $unreadNotifications > 99 ? '99+' : number_format($unreadNotifications) }}</a>

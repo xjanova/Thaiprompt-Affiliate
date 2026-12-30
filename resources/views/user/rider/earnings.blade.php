@@ -35,7 +35,7 @@
             <div class="nvm-ph__txt">
                 <div class="nvm-eyebrow nvm-latin">Rider earnings</div>
                 <h1 id="nvm-rd-earn-h">รายได้ของคุณ</h1>
-                <p class="nvm-ph__lead">รายได้ค่าส่งจากงานที่ส่งสำเร็จ · {{ $periodLabel }}</p>
+                <p class="nvm-ph__lead">ค่าส่ง โบนัสจากร้าน และค่าหิ้วจากงานที่ส่งสำเร็จ · {{ $periodLabel }}</p>
                 <div class="nvm-bal" data-tour="rider.earnings.total">
                     <small>รายได้{{ $periodLabel }}</small>
                     <b class="nvm-foil nvm-num">฿{{ $ui::money($gross) }}</b>
@@ -111,6 +111,17 @@
         </section>
     @endif
 
+    @if((int) ($summary['pending_release_jobs'] ?? 0) > 0)
+        <section class="nvm-card nvm-alert nvm-alert--info" role="status">
+            <span class="nvm-alert__ic"><svg class="nvm-ico"><use href="#nvm-i-clock"/></svg></span>
+            <div class="nvm-alert__txt">
+                <b>รอปลดเงิน {{ number_format((int) $summary['pending_release_jobs']) }} งาน</b>
+                <p>ส่งแล้วแต่ลูกค้ายังไม่ยืนยันรับของ เงินจะเข้ากระเป๋าเมื่อยืนยันหรือครบเวลา ยังไม่รวมในรายได้ด้านบน</p>
+            </div>
+            <div class="nvm-alert__side"><b class="nvm-num">฿{{ $ui::money($summary['pending_release_amount']) }}</b></div>
+        </section>
+    @endif
+
     @if((int) ($summary['unsettled_jobs'] ?? 0) > 0)
         <section class="nvm-card nvm-alert" role="status" data-tour="rider.earnings.unsettled">
             <span class="nvm-alert__ic"><svg class="nvm-ico"><use href="#nvm-i-clock"/></svg></span>
@@ -160,16 +171,23 @@
         @else
             <div class="nvm-txs nvm-tks">
                 @foreach($recentJobs as $j)
-                    @php $settled = $j->earnings_settled_at && ((float) $j->cod_amount <= 0 || $j->cod_settled_at); @endphp
+                    @php
+                        $settled = $j->earnings_settled_at && ((float) $j->cod_amount <= 0 || $j->cod_settled_at);
+                        // แต่ละงานต้องบวกกันได้เท่ายอดด้านบน = ส่วนแบ่งค่าส่ง + โบนัสจากร้าน + ค่าหิ้ว
+                        $bonus = \App\Services\RiderEarningService::storedBonus($j);
+                        $carry = (float) $j->carry_fee;
+                        $isCod = (float) $j->cod_amount > 0;
+                    @endphp
                     <a class="nvm-tx" href="{{ route('user.rider.jobs.show', $j->id) }}">
                         <span class="nvm-tx__ic is-in"><svg class="nvm-ico"><use href="#nvm-i-{{ $ui::novaJobIcon($j->job_type) }}"/></svg></span>
                         <div class="nvm-tx__t">
                             <b>{{ $j->job_type_text }} · <span class="nvm-num">#{{ $j->job_number }}</span></b>
-                            <small class="nvm-num">{{ $ui::date($j->completed_at) }} · ค่าส่ง ฿{{ $ui::money($j->total_fee) }}@if((float) $j->cod_amount > 0) · COD ฿{{ $ui::money($j->cod_amount) }}@endif</small>
+                            <small class="nvm-num">{{ $ui::date($j->completed_at) }} · ค่าส่ง ฿{{ $ui::money($j->total_fee) }}@if($isCod) · เก็บเงินปลายทาง ฿{{ $ui::money($j->cod_amount) }}@endif</small>
+                            @if($bonus > 0 || $carry > 0)<small class="nvm-num">ค่าส่งส่วนของคุณ ฿{{ $ui::money($j->rider_earnings) }}@if($bonus > 0) · โบนัสจากร้าน ฿{{ $ui::money($bonus) }}@endif @if($carry > 0) · ค่าหิ้ว ฿{{ $ui::money($carry) }}@endif</small>@endif
                         </div>
                         <div class="nvm-tx__r">
-                            <span class="nvm-tx__amt nvm-num is-in">+฿{{ $ui::money($j->rider_earnings) }}</span>
-                            <span class="nvm-chip {{ $settled ? 'nvm-chip--ok' : 'nvm-chip--warn' }}">{{ $settled ? 'เข้ากระเป๋าแล้ว' : 'กำลังเคลียร์เงิน' }}</span>
+                            <span class="nvm-tx__amt nvm-num is-in">+฿{{ $ui::money((float) $j->rider_earnings + $bonus + $carry) }}</span>
+                            <span class="nvm-chip {{ $settled ? 'nvm-chip--ok' : 'nvm-chip--warn' }}">{{ ! $settled ? 'กำลังเคลียร์เงิน' : ($isCod ? 'หักจากเงินสดที่เก็บ' : 'เข้ากระเป๋าแล้ว') }}</span>
                         </div>
                     </a>
                 @endforeach

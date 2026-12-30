@@ -7,13 +7,17 @@ use App\Http\Controllers\Controller;
 use App\Models\VendorStore;
 use App\Rules\NotReservedEmailDomain;
 use App\Services\AccountEmailChangeService;
+use App\Services\Analytics\MemberIncome;
 use App\Services\IdCardService;
 use App\Services\ImageUploadService;
 use App\Services\RiderAccountService;
 use App\Services\Security\AccountPassword;
 use App\Support\AccountEmail;
+use App\Support\GpPayoutLedger;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rules\Password;
 
@@ -45,60 +49,26 @@ class DashboardController extends Controller
         $walletBalance = (float) ($user->wallet?->balance ?? 0);
 
         // ===============================================
-        // 3. สถิติ Commission (MLM)
+        // 3. รายได้จากการแนะนำและดูแลทีม (ทุกแหล่ง — นิยามอยู่ที่ MemberIncome)
         // ===============================================
 
-        $pendingCommission = $user->mlmCommissions()
-            ->where('status', 'pending')
-            ->sum('commission_amount') ?? 0;
+        $income = app(MemberIncome::class);
+        $incomeMonth = $income->month($user);
+        $lifetime = $income->totals($user);
 
-        $approvedCommission = $user->mlmCommissions()
-            ->where('status', 'approved')
-            ->sum('commission_amount') ?? 0;
+        $pendingCommission = $lifetime['pending'];
+        $totalEarnings = $lifetime['earned'];
+        $thisMonthCommission = $incomeMonth['now']['earned'];
 
-        $paidCommission = $user->mlmCommissions()
-            ->where('status', 'paid')
-            ->sum('commission_amount') ?? 0;
-
-        $totalEarnings = $approvedCommission + $paidCommission;
-
-        // คอมมิชชั่นเดือนนี้
-        $thisMonthCommission = $user->mlmCommissions()
-            ->whereYear('created_at', now()->year)
-            ->whereMonth('created_at', now()->month)
-            ->whereIn('status', ['approved', 'paid'])
-            ->sum('commission_amount') ?? 0;
-
-        // คอมมิชชั่นเดือนที่แล้ว
-        // ⚠️ ต้อง subMonthNoOverflow — วันที่ 31 (หรือ 29-31 มี.ค.) subMonth ธรรมดาจะล้นกลับมาเป็นเดือนนี้
-        //    แล้ว % เติบโตจะเทียบเดือนนี้กับตัวเอง
-        $lastMonthCommission = $user->mlmCommissions()
-            ->whereYear('created_at', now()->subMonthNoOverflow()->year)
-            ->whereMonth('created_at', now()->subMonthNoOverflow()->month)
-            ->whereIn('status', ['approved', 'paid'])
-            ->sum('commission_amount') ?? 0;
-
-        // คำนวณอัตราการเติบโต
-        $commissionGrowth = 0;
-        if ($lastMonthCommission > 0) {
-            $commissionGrowth = (($thisMonthCommission - $lastMonthCommission) / $lastMonthCommission) * 100;
-        } elseif ($thisMonthCommission > 0) {
-            $commissionGrowth = 100;
-        }
+        // null = เดือนก่อนยังไม่มีรายได้ให้เทียบ (เดิมขึ้น +100% เสมอ)
+        $commissionGrowth = $incomeMonth['change'];
 
         // ===============================================
         // 4. สถิติ Referrals / Team
         // ===============================================
 
-        $totalReferrals = 0;
-        $activeReferrals = 0;
-
-        if ($mlmMember) {
-            $totalReferrals = $mlmMember->total_direct_referrals ?? 0;
-            $activeReferrals = $mlmMember->directReferrals()
-                ->where('is_qualified', true)
-                ->count();
-        }
+        // คนที่แนะนำตรง (ไม่ใช่ทั้งทีม) · "ใช้งานอยู่" เดิมนับทุกคนเพราะธงที่ใช้เป็นจริงตั้งแต่สมัคร จึงเอาออก
+        $totalReferrals = $mlmMember ? ($mlmMember->total_direct_referrals ?? 0) : 0;
 
         // Referrals เดือนนี้
         $thisMonthReferrals = 0;
@@ -202,28 +172,9 @@ class DashboardController extends Controller
         // 7. ข้อมูลกราฟ - รายได้ 12 เดือนย้อนหลัง
         // ===============================================
 
-        $chartLabels = [];
-        $chartValues = [];
-
-        // ดึงข้อมูลคอมมิชชัน 12 เดือนในคำสั่งเดียว (แทน 12 queries)
-        $startDate = now()->startOfMonth()->subMonths(11);
-        $monthlyCommissions = $user->mlmCommissions()
-            ->where('created_at', '>=', $startDate)
-            ->whereIn('status', ['approved', 'paid'])
-            ->selectRaw('YEAR(created_at) as year, MONTH(created_at) as month, SUM(commission_amount) as total')
-            ->groupByRaw('YEAR(created_at), MONTH(created_at)')
-            ->get()
-            ->keyBy(fn ($item) => $item->year.'-'.$item->month);
-
-        for ($i = 11; $i >= 0; $i--) {
-            // ⚠️ ต้องถอยจากวันที่ 1 — วันที่ 29-31 ถ้า subMonths ตรงๆ เดือนสั้นจะล้นไปเดือนถัดไป (ก.พ. หาย มี.ค. ซ้ำ)
-            $date = now()->startOfMonth()->subMonths($i);
-            $key = $date->year.'-'.$date->month;
-            $monthName = $date->locale('th')->translatedFormat('M Y');
-
-            $chartLabels[] = $monthName;
-            $chartValues[] = (float) ($monthlyCommissions[$key]->total ?? 0);
-        }
+        $monthlyIncome = $income->monthly($user);
+        $chartValues = array_values($monthlyIncome);
+        $chartLabels = array_map(fn (string $month) => Carbon::parse($month.'-01')->locale('th')->translatedFormat('M Y'), array_keys($monthlyIncome));
 
         // ===============================================
         // 8. สถิติสำหรับการ์ด (Stats Cards)
@@ -231,10 +182,8 @@ class DashboardController extends Controller
 
         $stats = [
             'wallet_balance' => (float) $walletBalance,
-            'wallet_change' => round($commissionGrowth, 1),
 
             'pending_commission' => (float) $pendingCommission,
-            'commission_change' => round($commissionGrowth, 1),
 
             'total_referrals' => (int) $totalReferrals,
             'referrals_change' => round($referralsGrowth, 1),
@@ -243,7 +192,6 @@ class DashboardController extends Controller
             'points_change' => 0, // TODO: คำนวณจากประวัติ
 
             'total_earnings' => (float) $totalEarnings,
-            'active_referrals' => (int) $activeReferrals,
         ];
 
         // ===============================================
@@ -345,15 +293,13 @@ class DashboardController extends Controller
 
             // Commission
             'pendingCommission',
-            'approvedCommission',
-            'paidCommission',
+            'incomeMonth',
             'totalEarnings',
             'thisMonthCommission',
             'commissionGrowth',
 
             // Referrals
             'totalReferrals',
-            'activeReferrals',
             'referralsGrowth',
             'thisMonthReferrals',
             'referralUrl',
@@ -406,32 +352,14 @@ class DashboardController extends Controller
         //    ไม่สร้างกระเป๋าให้ตอนเปิดหน้า — ยังไม่มีก็แสดง 0 ไปก่อน
         $walletBalance = (float) ($user->wallet?->balance ?? 0);
 
-        // คำนวณ wallet growth (เทียบกับเดือนที่แล้ว)
-        $thisMonthEarnings = $user->mlmCommissions()
-            ->whereYear('created_at', now()->year)
-            ->whereMonth('created_at', now()->month)
-            ->whereIn('status', ['approved', 'paid'])
-            ->sum('commission_amount') ?? 0;
-
-        $lastMonthEarnings = $user->mlmCommissions()
-            ->whereYear('created_at', now()->subMonthNoOverflow()->year)
-            ->whereMonth('created_at', now()->subMonthNoOverflow()->month)
-            ->whereIn('status', ['approved', 'paid'])
-            ->sum('commission_amount') ?? 0;
-
-        $walletGrowth = 0;
-        if ($lastMonthEarnings > 0) {
-            $walletGrowth = (($thisMonthEarnings - $lastMonthEarnings) / $lastMonthEarnings) * 100;
-        } elseif ($thisMonthEarnings > 0) {
-            $walletGrowth = 100;
-        }
+        // รายได้เดือนนี้เทียบเดือนก่อนถึงวันเดียวกัน (null = เดือนก่อนยังไม่มีรายได้ให้เทียบ)
+        $income = app(MemberIncome::class);
+        $incomeMonth = $income->month($user);
 
         // ===============================================
         // 2. ข้อมูล Commission & Referrals
         // ===============================================
-        $pendingCommission = $user->mlmCommissions()
-            ->where('status', 'pending')
-            ->sum('commission_amount') ?? 0;
+        $pendingCommission = $income->totals($user)['pending'];
 
         $mlmMember = $user->mlmMembers()->first();
         $totalReferrals = $mlmMember ? ($mlmMember->total_direct_referrals ?? 0) : 0;
@@ -471,7 +399,7 @@ class DashboardController extends Controller
             'user',
             'mlmMember',
             'walletBalance',
-            'walletGrowth',
+            'incomeMonth',
             'pendingCommission',
             'totalReferrals',
             'unreadNotifications',
@@ -770,76 +698,40 @@ class DashboardController extends Controller
     /**
      * แสดงรายการ Commissions ของ User
      *
-     * รวมคอมมิชชั่นจากทุกระบบ:
-     * - MLM Commissions
-     * - Marketplace Commissions
+     * ยอดรวมมาจาก MemberIncome (ทุกแหล่ง) · รายการด้านล่างแสดงแหล่งที่เลือก
      *
      * @return \Illuminate\View\View
      */
-    public function commissions()
+    public function commissions(Request $request, MemberIncome $income)
     {
         $user = Auth::user();
+        $lifetime = $income->totals($user);
+        $source = $request->query('source');
+        $source = is_string($source) && isset(MemberIncome::SOURCES[$source]) ? $source : null;
 
-        // ดึงคอมมิชชั่นจาก MLM
-        $mlmCommissions = $user->mlmCommissions()
-            ->select([
-                'id',
-                'user_id',
-                'source_id as order_id',
-                'type',
-                'commission_amount as amount',
-                'percentage',
-                'status',
-                'notes',
-                'created_at',
-                'updated_at',
-            ])
-            ->selectRaw("'mlm' as source");
-
-        // ดึงคอมมิชชั่นจาก Marketplace
-        $marketplaceCommissions = $user->marketplaceCommissions()
-            ->select([
-                'id',
-                'user_id',
-                'order_id',
-                'commission_type as type',
-                'net_commission as amount',
-                'commission_rate as percentage',
-                'status',
-                'notes',
-                'created_at',
-                'updated_at',
-            ])
-            ->selectRaw("'marketplace' as source");
-
-        // รวมและ paginate
-        $commissions = $mlmCommissions
-            ->union($marketplaceCommissions)
-            ->orderBy('created_at', 'desc')
-            ->paginate(20);
-
-        // คำนวณสถิติ
-        $mlmStats = $user->mlmCommissions();
-        $marketplaceStats = $user->marketplaceCommissions();
-
-        $stats = [
-            'total' => $mlmStats->count() + $marketplaceStats->count(),
-            'pending' => $mlmStats->clone()->where('status', 'pending')->count()
-                + $marketplaceStats->clone()->where('status', 'pending')->count(),
-            'approved' => $mlmStats->clone()->where('status', 'approved')->count()
-                + $marketplaceStats->clone()->where('status', 'approved')->count(),
-            'paid' => $mlmStats->clone()->where('status', 'paid')->count()
-                + $marketplaceStats->clone()->where('status', 'paid')->count(),
-            // ยอดเงิน (เดิมมีแค่จำนวนรายการ ลูกค้าไม่รู้ว่าได้เท่าไร)
-            'amount_earned' => (float) $mlmStats->clone()->whereIn('status', ['approved', 'paid'])->sum('commission_amount')
-                + (float) $marketplaceStats->clone()->whereIn('status', ['approved', 'paid'])->sum('net_commission'),
-            'amount_pending' => (float) $mlmStats->clone()->where('status', 'pending')->sum('commission_amount')
-                + (float) $marketplaceStats->clone()->where('status', 'pending')->sum('net_commission'),
-            'amount_paid' => (float) $mlmStats->clone()->where('status', 'paid')->sum('commission_amount')
-                + (float) $marketplaceStats->clone()->where('status', 'paid')->sum('net_commission'),
+        // ทุกแหล่งต้องมีคอลัมน์เท่ากันและเรียงเหมือนกัน เพราะเอาไป UNION
+        $parts = [
+            'network' => fn () => DB::table('mlm_commissions')->whereNull('deleted_at')->where('user_id', $user->id)
+                ->selectRaw("'network' as source, id, type, commission_amount as amount, COALESCE(CAST(JSON_UNQUOTE(JSON_EXTRACT(calculation_details, '$.clawback_amount')) AS DECIMAL(15,2)), 0) as taken_back, percentage, status, notes, created_at"),
+            'fortune' => fn () => DB::table('fortune_commissions')->whereNull('deleted_at')->where('user_id', $user->id)
+                ->selectRaw("'fortune' as source, id, CASE WHEN level = 1 THEN 'fortune_1' ELSE 'fortune_2' END as type, amount, 0 as taken_back, CASE WHEN commission_type = 'percent' THEN commission_rate END as percentage, status, NULL as notes, created_at"),
+            'management' => fn () => GpPayoutLedger::query(fn ($q) => $q->where('user_id', $user->id))->toBase()
+                ->selectRaw("'management' as source, id, CONCAT('gp_', source) as type, amount, 0 as taken_back, percentage, status, NULL as notes, created_at"),
+            'marketplace' => fn () => DB::table('marketplace_commissions')->where('user_id', $user->id)
+                ->selectRaw("'marketplace' as source, id, commission_type as type, net_commission as amount, 0 as taken_back, commission_rate as percentage, status, notes, created_at"),
         ];
+        $union = null;
+        foreach ($source ? [$source] : array_keys($parts) as $key) {
+            $union = $union ? $union->unionAll($parts[$key]()) : $parts[$key]();
+        }
+        $commissions = DB::query()->fromSub($union, 'c')->orderByDesc('created_at')->orderByDesc('id')->paginate(20)->withQueryString();
 
-        return view('user.commissions', compact('commissions', 'stats'));
+        return view('user.commissions', [
+            'commissions' => $commissions,
+            'lifetime' => $lifetime,
+            'month' => $income->month($user),
+            'source' => $source,
+        ]);
     }
 
     /**
