@@ -149,7 +149,9 @@ export default function ProductDetailScreen() {
     ? (product.images && product.images.length > 0 ? product.images : product.image ? [product.image] : [])
     : [];
   // ---------- ตัวเลือกสินค้า (สี/ขนาด) ----------
-  const options = product?.options && product.options.groups.length > 0 ? product.options : null;
+  // สินค้าร้านต้นทางที่รวมหลายขนาด/สี: เลือกแบบแล้วปุ่มซื้อเปิดหน้าของแบบนั้น (ไม่ผ่านตะกร้า)
+  const optionSource = product?.options ?? product?.outside_options;
+  const options = optionSource && optionSource.groups.length > 0 ? optionSource : null;
   const variant = useMemo(() => {
     if (!options) return null;
     if (options.groups.some((_, gi) => !pick[gi])) return null;
@@ -372,7 +374,15 @@ export default function ProductDetailScreen() {
   };
 
   const openAffiliate = async () => {
-    const url = product?.affiliate_url;
+    if (options && !variant) {
+      Alert.alert('เลือกตัวเลือกก่อน', `กรุณาเลือก ${missingGroups.join(' และ ')} ก่อนไปร้านต้นทาง`);
+      return;
+    }
+    if (variant && !variant.buyable) {
+      Alert.alert('ไปซื้อไม่ได้', variant.reason || 'แบบนี้ไม่มีขายที่ร้านต้นทางแล้ว');
+      return;
+    }
+    const url = variant ? variant.url : product?.affiliate_url;
     if (!url || !/^https:\/\//i.test(url)) {
       Alert.alert('ซื้อที่ร้านต้นทาง', 'ลิงก์ร้านต้นทางไม่พร้อมใช้งาน');
       return;
@@ -559,7 +569,7 @@ export default function ProductDetailScreen() {
             </View>
             </TourTarget>
 
-            {options && canBuy && (
+            {options && (canBuy || product.is_affiliate) && (
               <TourTarget id="order.product.options" filled={!!variant?.buyable}>
                 <View style={styles.options}>
                   {options.groups.map((group, gi) => (
@@ -613,7 +623,7 @@ export default function ProductDetailScreen() {
               </TourTarget>
             )}
 
-            {options && canBuy && variant?.buyable && variant.stock !== null && (
+            {options && (canBuy || product.is_affiliate) && variant?.buyable && variant.stock !== null && (
               <MetaItem
                 icon="package"
                 text={variant.stock <= 5 ? `เหลือเพียง ${variant.stock} ชิ้น` : `มีสินค้า ${variant.stock} ชิ้น`}

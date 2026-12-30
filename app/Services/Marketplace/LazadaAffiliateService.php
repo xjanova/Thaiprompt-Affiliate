@@ -53,6 +53,17 @@ class LazadaAffiliateService
     public function __construct(protected MarketplaceAccount $account) {}
 
     /**
+     * ใช้บัญชี affiliate ที่เปิดอยู่และมี User Token (null = ยังไม่ได้ตั้งค่า)
+     */
+    public static function forActiveAccount(): ?self
+    {
+        $account = MarketplaceAccount::where('status', 'active')->orderBy('id')->get()
+            ->first(fn (MarketplaceAccount $a) => filled($a->cred('user_token', '')));
+
+        return $account ? new self($account) : null;
+    }
+
+    /**
      * สร้างลายเซ็น GOP (เหมือน Lazada Open Platform)
      *
      * @param  string  $path  API path เช่น /marketing/getlink

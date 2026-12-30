@@ -15,6 +15,9 @@ class ProductCategory extends Model
 {
     use SoftDeletes;
 
+    /** หมวดของสินค้าที่มาจาก Lazada ขึ้นต้น slug ด้วยคำนี้ทุกหมวด */
+    public const LAZADA_SLUG_PREFIX = 'lazada-';
+
     protected $fillable = [
         'name',
         'slug',
@@ -92,6 +95,14 @@ class ProductCategory extends Model
     public function scopeActive($query)
     {
         return $query->where('is_active', true);
+    }
+
+    /**
+     * Scope: หมวดที่ร้านเลือกลงสินค้าของตัวเองได้ — ไม่รวมหมวดหลัก "สินค้าจาก Lazada" และหมวดที่สร้างตาม Lazada
+     */
+    public function scopeForSellers($query)
+    {
+        return $query->active()->where('slug', 'not like', self::LAZADA_SLUG_PREFIX.'%');
     }
 
     /**

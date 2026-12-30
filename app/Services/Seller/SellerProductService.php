@@ -351,7 +351,7 @@ class SellerProductService
             $gpInfo = ['rate' => null, 'source' => 'unknown', 'label_th' => 'อัตรา GP ตามที่แพลตฟอร์มกำหนด', 'clamped' => false];
         }
 
-        $categories = ProductCategory::active()
+        $categories = ProductCategory::forSellers()
             ->orderBy('sort_order')
             ->orderBy('name')
             ->get(['id', 'name', 'parent_id'])

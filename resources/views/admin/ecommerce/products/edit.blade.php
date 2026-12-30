@@ -32,6 +32,9 @@
     </x-royal.page-header>
 
 <div class="space-y-4 md:space-y-5">
+    @if($product->hasVariantOptions())
+        <div class="tr-card ![padding:14px_18px] text-[13px]"><i class="fas fa-palette [color:var(--accent1)]" aria-hidden="true"></i> สินค้านี้มีหลายแบบ ราคาและสต็อกที่ใช้ขายจริงคือของแต่ละแบบ <a class="tr-link" href="{{ route('admin.ecommerce.products.show', $product) }}">ดูและแก้ทีละแบบ</a></div>
+    @endif
 
     <div class="flex flex-wrap gap-[16px] items-start">
 

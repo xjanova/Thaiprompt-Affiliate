@@ -206,6 +206,25 @@ class Product extends Model
                 $product->sku = 'PRD-'.strtoupper(Str::random(8));
             }
         });
+
+        // 🎨 แถวตัวเลือก (สี/ขนาด) ต้องซ่อนจากรายการเสมอ — ตัวนำเข้า Lazada ตั้ง is_hidden=false ให้ทุกชิ้นที่มันแตะ
+        static::saving(function ($product) {
+            if ($product->parent_product_id) {
+                $product->is_hidden = true;
+            }
+        });
+    }
+
+    /**
+     * สินค้าหลักของแถวตัวเลือกที่ลิงก์นี้ชี้ไป (null = ลิงก์นี้ไม่ใช่ตัวเลือก)
+     *
+     * ต้องเรียกก่อนกรองการมองเห็น เพราะแถวตัวเลือกซ่อนอยู่เสมอ ไม่งั้นลิงก์เก่าของสินค้าที่ถูกรวมจะเป็น 404
+     */
+    public static function optionParentFor(string $slugOrId): ?Product
+    {
+        return static::whereNotNull('parent_product_id')
+            ->where(fn ($q) => $q->where('slug', $slugOrId)->when(is_numeric($slugOrId), fn ($id) => $id->orWhere('id', $slugOrId)))
+            ->first()?->variantParent();
     }
 
     /**
@@ -632,6 +651,16 @@ class Product extends Model
             ->whereHas('parentProduct', fn ($parent) => $parent->where('is_active', true))
             ->orWhere(fn ($own) => $own->whereNull('parent_product_id')
                 ->where(fn ($options) => $options->whereNull('variant_options')->orWhereJsonLength('variant_options', 0))));
+    }
+
+    /**
+     * Scope: สินค้าหนึ่งชิ้น = หนึ่งแถว — ตัดแถวตัวเลือก (สี/ขนาด) ออก ให้ไปเลือกในหน้าสินค้าหลัก
+     *
+     * ใช้กับทุกหน้าที่ "แสดงหรือนับสินค้า" โดยไม่ได้กรอง visible() ไม่งั้นสินค้า 1 ชิ้นที่มี 10 สีจะขึ้นเป็น 10 ชิ้น
+     */
+    public function scopeMainRows($query)
+    {
+        return $query->whereNull($query->qualifyColumn('parent_product_id'));
     }
 
     /**

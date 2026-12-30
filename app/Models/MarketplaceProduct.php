@@ -36,6 +36,8 @@ class MarketplaceProduct extends Model
         'price_is_manual',
         'currency',
         'stock_quantity',
+        // ถามสต็อกจาก Lazada ครั้งล่าสุด (ดู OutsideStockWatch)
+        'stock_checked_at',
         'is_available',
         'main_image_url',
         'images',
@@ -95,6 +97,7 @@ class MarketplaceProduct extends Model
         'can_get_link' => 'boolean',
         'affiliate_link_fetched_at' => 'datetime',
         'is_available' => 'boolean',
+        'stock_checked_at' => 'datetime',
         'is_active' => 'boolean',
         'images' => 'array',
         'attributes' => 'array',

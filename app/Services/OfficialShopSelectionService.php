@@ -97,7 +97,7 @@ class OfficialShopSelectionService
             $totalScore += $followersScore * $weights['followers'];
 
             // 5. Products Score (0-100)
-            $productsCount = $store->products()->where('is_active', true)->count();
+            $productsCount = $store->products()->mainRows()->where('is_active', true)->count();
             $productsScore = min(100, ($productsCount / 50) * 100); // 50+ products = 100%
             $breakdown['products'] = [
                 'raw' => $productsCount,
@@ -224,7 +224,8 @@ class OfficialShopSelectionService
 
             if ($slotsAvailable > 0) {
                 // ดึงสินค้าที่มีคุณสมบัติ
-                $candidates = Product::where('is_active', true)
+                $candidates = Product::mainRows()
+                    ->where('is_active', true)
                     ->whereNotNull('store_id')
                     ->where('stock_status', '!=', 'out_of_stock')
                     ->whereDoesntHave('officialShopProducts', function ($q) {

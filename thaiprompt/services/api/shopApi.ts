@@ -88,6 +88,8 @@ export interface ShopProductDetail extends ShopProduct {
   purchase_block_reason: string | null;
   /** ตัวเลือกสินค้า (สี/ขนาด) — null/ไม่มี = สินค้าไม่มีตัวเลือก */
   options?: ShopProductOptions | null;
+  /** ตัวเลือกของสินค้าร้านต้นทาง (is_affiliate) — แต่ละแบบมีลิงก์ซื้อของตัวเองที่ variants[].url */
+  outside_options?: ShopProductOptions | null;
 }
 
 export interface ShopProductOptionGroup {
@@ -108,6 +110,8 @@ export interface ShopProductVariant {
   stock: number | null;
   buyable: boolean;
   reason: string | null;
+  /** เฉพาะ outside_options: ลิงก์หน้าร้านต้นทางของแบบนี้ */
+  url?: string | null;
 }
 
 export interface ShopProductOptions {
