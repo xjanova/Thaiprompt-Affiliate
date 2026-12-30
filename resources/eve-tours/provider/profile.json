@@ -92,6 +92,18 @@
       "optional": true
     },
     {
+      "id": "scope",
+      "title": "ขอบเขตงาน",
+      "body": "เขียนสั้นๆ ว่าทำได้แค่ไหนและไม่รับอะไร ลูกค้าอ่านก่อนกดเรียก จะได้ไม่ต้องคุยแล้วค่อยรู้ว่าทำไม่ได้",
+      "target": {
+        "web": "provider.trades.scope"
+      },
+      "action": "input",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
       "id": "save",
       "title": "บันทึกโปรไฟล์",
       "body": "แก้เสร็จกด บันทึกโปรไฟล์ ข้อมูลใหม่ใช้ทันที",

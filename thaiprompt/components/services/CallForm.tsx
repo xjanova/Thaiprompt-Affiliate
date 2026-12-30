@@ -16,6 +16,7 @@ import * as Location from 'expo-location';
 import { Text } from '@/components/ui/Text';
 import { Button3D, Card3D, Chip, Icon, LiveMap, Pill, SectionHeader, formatBaht, resultHaptic, type LiveMapMarker } from '@/components/ui';
 import { FormField, NoticeBar, NumberStepper } from './ServiceKit';
+import { ScopeLines } from './ScopeLines';
 import { useTheme, spacing, radii, typography } from '@/theme';
 import { useAuthStore } from '@/stores/authStore';
 import { useTpixSpot } from '@/stores/tpixPriceStore';
@@ -95,6 +96,8 @@ export const CallForm: React.FC<Props> = ({ form, categoryId, serviceId }) => {
 
   // เวลาที่เลือกไม่มีคนทำงาน → บอกก่อนกดเรียก
   const [off, setOff] = useState<CallHours | null>(null);
+  // คนที่อาจได้งานนี้ + ขอบเขตงานของเขา
+  const [people, setPeople] = useState<CallHours['people']>([]);
 
   const mountedRef = useRef(true);
   const submittingRef = useRef(false);
@@ -142,24 +145,28 @@ export const CallForm: React.FC<Props> = ({ form, categoryId, serviceId }) => {
     set({ scheduledAt: day && time ? combineDayTime(day.date, time) : null });
   }, [day, time, set]);
 
-  // ถามเวลาทำงานทุกครั้งที่เปลี่ยนเวลาหรือหมุด (หน่วงกันถามรัว)
+  const topicKey = draft.topics.join(',');
+  // ถามเวลาทำงานและคนรับงานทุกครั้งที่เปลี่ยนเวลา เรื่อง หรือหมุด (หน่วงกันถามรัว)
   const lat = online ? null : draft.point?.latitude ?? null;
   const lng = online ? null : draft.point?.longitude ?? null;
   useEffect(() => {
     if (!isAuthenticated || (!now && !draft.scheduledAt)) {
       setOff(null);
+      setPeople([]);
       return undefined;
     }
     let alive = true;
     const t = setTimeout(async () => {
-      const res = await getCallHours(categoryId, { urgency: now ? 'now' : 'schedule', at: now ? null : draft.scheduledAt, latitude: lat, longitude: lng });
-      if (alive && mountedRef.current) setOff(res?.off_hours ? res : null);
+      const res = await getCallHours(categoryId, { urgency: now ? 'now' : 'schedule', at: now ? null : draft.scheduledAt, latitude: lat, longitude: lng, online, topics: topicKey ? topicKey.split(',') : [] });
+      if (!alive || !mountedRef.current) return;
+      setOff(res?.off_hours ? res : null);
+      setPeople(res?.people ?? []);
     }, 500);
     return () => {
       alive = false;
       clearTimeout(t);
     };
-  }, [isAuthenticated, categoryId, now, draft.scheduledAt, lat, lng]);
+  }, [isAuthenticated, categoryId, now, draft.scheduledAt, lat, lng, online, topicKey]);
 
   /** วันและช่องเวลาถัดไปที่มีคนทำงาน (null = ไม่มีช่องให้เลือก เช่น ดึกหลัง 22:00) */
   const nextSlot = useMemo(() => {
@@ -525,6 +532,31 @@ export const CallForm: React.FC<Props> = ({ form, categoryId, serviceId }) => {
         </Card3D>
       )}
 
+      {/* ---------- ใครอาจได้งานนี้ ---------- */}
+      {people.length > 0 && (
+        <>
+          <SectionHeader title={`${who}ที่รับงานแบบนี้แถวนี้`} subtitle="ดูขอบเขตงานก่อนเรียก" />
+          <Card3D padding={spacing.lg} style={styles.block}>
+            {people.map((p, i) => (
+              <View key={`${p.name}-${i}`} style={i > 0 ? styles.gapTop : undefined}>
+                <View style={styles.row}>
+                  {p.photo ? <Image source={{ uri: p.photo }} style={styles.personPhoto} contentFit="cover" /> : <Icon name="user-circle" size={40} color={colors.goldDeep} />}
+                  <View style={styles.flex}>
+                    <Text style={[typography.bodyStrong, { color: colors.textStrong }]}>{p.name}</Text>
+                    <Text style={[typography.caption, { color: colors.textMuted }]}>
+                      {[p.rating > 0 && p.reviews > 0 ? `${p.rating.toFixed(1)} ดาว (${p.reviews} รีวิว)` : 'ยังไม่มีรีวิว', p.years ? `ประสบการณ์ ${p.years} ปี` : ''].filter(Boolean).join(' · ')}
+                    </Text>
+                  </View>
+                  {p.ready && <Pill label="พร้อมรับงาน" tone="success" />}
+                </View>
+                <ScopeLines scope={p} />
+              </View>
+            ))}
+            <Text style={[typography.caption, styles.gapTop, { color: colors.textMuted }]}>ระบบส่งให้คนที่ตรงและใกล้ที่สุดก่อน รับงานแล้วโทรและแชตคุยรายละเอียดกันได้ทันที</Text>
+          </Card3D>
+        </>
+      )}
+
       {/* ---------- รูป + ข้อความ + ผู้ติดต่อ ---------- */}
       <SectionHeader title={`รูปและข้อความถึง${who}`} subtitle="ไม่บังคับ" />
       <Card3D padding={spacing.lg} style={styles.block}>
@@ -582,6 +614,7 @@ export const CallForm: React.FC<Props> = ({ form, categoryId, serviceId }) => {
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
+  personPhoto: { width: 40, height: 40, borderRadius: 14 },
   center: { alignItems: 'center', justifyContent: 'center' },
   block: { marginBottom: spacing.lg },
   gapTop: { marginTop: spacing.sm },

@@ -114,8 +114,7 @@ class RegistrationController extends Controller
             'categories.*' => 'integer|exists:service_categories,id',
             'gender' => 'nullable|in:female,male',
             // ความถนัดต่อประเภทงาน: skills[หมวด][topics|match|years] — ตัวเลือกที่ไม่มีในสมุดถูกตัดทิ้งใน ProviderSkills
-            'skills' => 'nullable|array|max:100',
-            'skills.*' => 'nullable|array',
+            ...ProviderSkills::rules(),
             'service_all_areas' => 'nullable|boolean',
             'service_areas' => 'required_without:service_all_areas|array|max:20',
             'service_areas.*' => 'integer|exists:service_areas,id',
@@ -268,8 +267,7 @@ class RegistrationController extends Controller
             'categories.*' => 'integer|exists:service_categories,id',
             'gender' => 'nullable|in:female,male',
             // ความถนัดต่อประเภทงาน: skills[หมวด][topics|match|years] — ตัวเลือกที่ไม่มีในสมุดถูกตัดทิ้งใน ProviderSkills
-            'skills' => 'nullable|array|max:100',
-            'skills.*' => 'nullable|array',
+            ...ProviderSkills::rules(),
         ], self::MESSAGES);
 
         $newPhoto = null;

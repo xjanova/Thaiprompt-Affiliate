@@ -766,19 +766,7 @@ class ServiceBookingService
     public function offHoursAt(ServiceCategory $category, bool $urgent, ?\Carbon\CarbonInterface $at, ?float $lat, ?float $lng, ?int $customerId = null): ?array
     {
         $at = $urgent || ! $at ? now() : $at;
-        $hasPin = $lat !== null && $lng !== null && ($lat != 0.0 || $lng != 0.0);
-
-        $providers = ServiceProvider::query()
-            ->where('is_active', true)
-            ->where('verification_status', 'approved')
-            ->whereHas('categories', fn ($q) => $q->where('service_categories.id', $category->id))
-            ->when($customerId, fn ($q) => $q->where('user_id', '!=', $customerId)
-                ->whereNotIn('user_id', $this->blockedProviderUserIds($customerId)))
-            ->with('areas')->limit(500)->get()
-            ->filter(fn (ServiceProvider $p) => ! $hasPin || $this->providerCoversLocation($p, $lat, $lng,
-                $p->current_latitude && $p->current_longitude
-                    ? $this->calculateDistanceHaversine((float) $p->current_latitude, (float) $p->current_longitude, $lat, $lng)
-                    : null));
+        $providers = $this->providersCovering($category, $lat, $lng, $customerId);
 
         $next = null;
         foreach ($providers as $provider) {
@@ -794,6 +782,66 @@ class ServiceBookingService
             'next_at' => $next?->toIso8601String(),
             'next_text' => $next ? $this->hours->whenText($next) : null,
         ];
+    }
+
+    /** คนที่ทำอาชีพนี้และรับงานถึงจุดนี้ (ไม่ดูว่าว่างหรืออยู่ในเวลาไหม) · ไม่มีพิกัด = ทุกพื้นที่ */
+    private function providersCovering(ServiceCategory $category, ?float $lat, ?float $lng, ?int $customerId): \Illuminate\Support\Collection
+    {
+        $hasPin = $lat !== null && $lng !== null && ($lat != 0.0 || $lng != 0.0);
+
+        return ServiceProvider::query()
+            ->where('is_active', true)
+            ->where('verification_status', 'approved')
+            ->whereHas('categories', fn ($q) => $q->where('service_categories.id', $category->id))
+            ->when($customerId, fn ($q) => $q->where('user_id', '!=', $customerId)
+                ->whereNotIn('user_id', $this->blockedProviderUserIds($customerId)))
+            ->with(['areas', 'categories' => fn ($q) => $q->where('service_categories.id', $category->id)])
+            ->limit(500)->get()
+            ->filter(fn (ServiceProvider $p) => ! $hasPin || $this->providerCoversLocation($p, $lat, $lng,
+                $p->current_latitude && $p->current_longitude
+                    ? $this->calculateDistanceHaversine((float) $p->current_latitude, (float) $p->current_longitude, $lat, $lng)
+                    : null))
+            ->values();
+    }
+
+    /**
+     * คนที่อาจได้รับงานนี้ พร้อมขอบเขตงานที่เขาบอกไว้ — ลูกค้าดูก่อนกดเรียก
+     *
+     * ready = เปิดรับงานอยู่และทำงานในเวลาที่เลือก · ไม่ส่งเบอร์ พิกัด หรือตารางเวลา
+     *
+     * @param  array<int, string>  $topics
+     * @return array<int, array<string, mixed>>
+     */
+    public function peopleFor(ServiceCategory $category, array $topics, bool $urgent, ?\Carbon\CarbonInterface $at, ?float $lat, ?float $lng, ?int $customerId = null, int $limit = 6): array
+    {
+        $at = $urgent || ! $at ? now() : $at;
+        $intake = ['trade' => $category->slug, 'topics' => array_map(fn ($key) => ['key' => $key], $topics)];
+
+        return $this->providersCovering($category, $lat, $lng, $customerId)
+            ->filter(fn (ServiceProvider $p) => $this->skills->fit($intake, $p->categories->first()?->pivot?->skills, null) !== null)
+            ->map(function (ServiceProvider $p) use ($at, $urgent) {
+                $schedule = $this->hours->of($p);
+
+                return [
+                    'provider' => $p,
+                    'ready' => $p->status === 'available'
+                        && ($schedule === null || $this->hours->covers($schedule, $at) || ($urgent && $schedule['urgent_anytime'])),
+                ];
+            })
+            ->sortBy([
+                fn ($a, $b) => $b['ready'] <=> $a['ready'],
+                fn ($a, $b) => (float) $b['provider']->rating <=> (float) $a['provider']->rating,
+                fn ($a, $b) => $a['provider']->id <=> $b['provider']->id,
+            ])
+            ->take($limit)
+            ->map(fn ($row) => [
+                'name' => $row['provider']->display_name ?: $row['provider']->name,
+                'photo' => \App\Support\ProviderPanel::photoUrl($row['provider']),
+                'rating' => (float) $row['provider']->rating,
+                'reviews' => (int) $row['provider']->total_reviews,
+                'ready' => $row['ready'],
+            ] + $this->skills->describe($row['provider']->categories->first()))
+            ->values()->all();
     }
 
     /** แบบเดียวกันสำหรับการจองที่กำลังหาคนอยู่ @return array{next_at: ?string, next_text: ?string}|null */

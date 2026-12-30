@@ -24,7 +24,7 @@ abstract class ServiceCallTestCase extends MoneyTestCase
 
     protected User $buyer;
 
-    protected ServiceCategory $category;
+    protected ServiceCategory $trade;
 
     protected function setUp(): void
     {
@@ -37,7 +37,7 @@ abstract class ServiceCallTestCase extends MoneyTestCase
         app(OrderChatSettings::class)->forget();
 
         $this->buyer = $this->makeUser('ลูกค้าทดสอบ', 5000);
-        $this->category = ServiceCategory::firstOrCreate(['slug' => 'locksmith'], ['name' => 'ช่างกุญแจ', 'is_active' => true]);
+        $this->trade = ServiceCategory::firstOrCreate(['slug' => 'locksmith'], ['name' => 'ช่างกุญแจ', 'is_active' => true]);
     }
 
     protected function provider(string $name = 'ช่างกุญแจ', array $fields = [], array $pivot = []): ServiceProvider
@@ -51,7 +51,7 @@ abstract class ServiceCallTestCase extends MoneyTestCase
             'user_id' => $user->id, 'owner_id' => $user->id, 'name' => $name, 'display_name' => $name,
             'phone' => '0812345678', 'status' => 'available', 'verification_status' => 'approved', 'is_active' => true,
         ]);
-        $provider->categories()->attach($this->category->id, $pivot);
+        $provider->categories()->attach($this->trade->id, $pivot);
         $provider->areas()->attach($area->id);
 
         return $provider->fresh();
@@ -75,7 +75,7 @@ abstract class ServiceCallTestCase extends MoneyTestCase
     protected function placeCall(?string $at = null, array $extra = []): ServiceBooking
     {
         $this->actingAs($this->buyer)
-            ->post(route('user.services.call', $this->category), $this->callData($at, $extra))
+            ->post(route('user.services.call', $this->trade), $this->callData($at, $extra))
             ->assertSessionHasNoErrors()
             ->assertRedirect();
 

@@ -6,6 +6,7 @@ use App\Models\ServiceBooking;
 use App\Models\ServiceCategory;
 use App\Services\ImageUploadService;
 use App\Services\ServiceBookingService;
+use App\Services\ServiceTrades\ProviderSkills;
 use App\Services\ServiceTrades\TradeCatalog;
 use App\Services\ServiceTrades\WorkHours;
 use Illuminate\Http\JsonResponse;
@@ -119,6 +120,14 @@ trait HandlesServiceCalls
             : "เรียกแล้ว กำลังหา{$who}ใกล้คุณ ถ้าไม่มีคนรับ คืนค่าธรรมเนียมให้เต็มจำนวน");
     }
 
+    /** ขอบเขตงานของคนที่ได้งานนี้ (null = ยังไม่มีคน) @return array{skills: array, does: ?string, not: ?string, years: ?int}|null */
+    protected function providerScope(ServiceBooking $booking): ?array
+    {
+        $category = $booking->provider?->categories()->where('service_categories.id', $booking->jobCategoryId())->first();
+
+        return $category ? app(ProviderSkills::class)->describe($category) : null;
+    }
+
     /** กำลังหาคนอยู่แต่ทุกคนอยู่นอกเวลาทำงาน → บอกลูกค้าตรง ๆ ว่าเริ่มมีคนเมื่อไร (null = ไม่มีอะไรต้องบอก) */
     protected function offHoursNote(ServiceBooking $booking): ?string
     {
@@ -135,9 +144,10 @@ trait HandlesServiceCalls
     }
 
     /**
-     * ก่อนกดเรียก: เวลาที่เลือกมีคนทำงานไหม (เว็บและแอปถามเส้นเดียวกัน)
+     * ก่อนกดเรียก: เวลาที่เลือกมีคนทำงานไหม และใครบ้างที่อาจได้งานนี้ พร้อมขอบเขตงาน (เว็บและแอปถามเส้นเดียวกัน)
      *
-     * GET ?urgency=now|schedule&at=&latitude=&longitude=
+     * GET ?urgency=now|schedule&at=&latitude=&longitude=&mode=online&topics[]=
+     * รายชื่อคนส่งเมื่อปักหมุดแล้วหรือเป็นงานออนไลน์ (ไม่งั้นจะเห็นคนที่มาไม่ถึง)
      */
     public function callHours(Request $request, ServiceCategory $category): JsonResponse
     {
@@ -147,16 +157,20 @@ trait HandlesServiceCalls
             'at' => 'nullable|required_unless:urgency,now|date',
             'latitude' => 'nullable|numeric|between:-90,90',
             'longitude' => 'nullable|numeric|between:-180,180',
+            'mode' => 'nullable|in:onsite,online',
+            'topics' => 'nullable|array|max:20',
+            'topics.*' => 'string|max:50',
         ]);
         $urgent = ($data['urgency'] ?? null) === 'now';
-        $off = app(ServiceBookingService::class)->offHoursAt(
-            $category,
-            $urgent,
-            $urgent ? null : Carbon::parse($data['at']),
-            isset($data['latitude']) ? (float) $data['latitude'] : null,
-            isset($data['longitude']) ? (float) $data['longitude'] : null,
-            (int) $request->user()->id
-        );
+        $at = $urgent ? null : Carbon::parse($data['at']);
+        $lat = isset($data['latitude']) ? (float) $data['latitude'] : null;
+        $lng = isset($data['longitude']) ? (float) $data['longitude'] : null;
+        $userId = (int) $request->user()->id;
+        $service = app(ServiceBookingService::class);
+        $off = $service->offHoursAt($category, $urgent, $at, $lat, $lng, $userId);
+        $people = ($lat !== null && $lng !== null) || ($data['mode'] ?? null) === 'online'
+            ? $service->peopleFor($category, $data['topics'] ?? [], $urgent, $at, $lat, $lng, $userId)
+            : [];
         $who = app(TradeCatalog::class)->forCategory($category)['provider'];
 
         return response()->json(['success' => true, 'data' => [
@@ -167,6 +181,7 @@ trait HandlesServiceCalls
             'next_text' => $off['next_text'] ?? null,
             'message' => $off === null ? null : ($urgent ? "ตอนนี้ยังไม่มี{$who}อยู่ในเวลาทำงาน" : "เวลานี้ยังไม่มี{$who}ทำงาน")
                 .(isset($off['next_text']) ? " เริ่มมีคนอีกครั้ง{$off['next_text']}" : ''),
+            'people' => $people,
         ]]);
     }
 }

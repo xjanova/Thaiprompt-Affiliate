@@ -122,8 +122,7 @@ class ServiceProviderApiController extends Controller
             'categories.*' => 'integer|exists:service_categories,id',
             'gender' => 'nullable|in:female,male',
             // ความถนัดต่อประเภทงาน: skills[หมวด][topics|match|years] — ตัวเลือกที่ไม่มีในสมุดถูกตัดทิ้งใน ProviderSkills
-            'skills' => 'nullable|array|max:100',
-            'skills.*' => 'nullable|array',
+            ...ProviderSkills::rules(),
             'service_areas' => 'required_without:service_all_areas|array|max:20',
             'service_areas.*' => 'integer|exists:service_areas,id',
             'service_all_areas' => 'nullable|boolean',
@@ -255,8 +254,7 @@ class ServiceProviderApiController extends Controller
             'categories.*' => 'integer|exists:service_categories,id',
             'gender' => 'nullable|in:female,male',
             // ความถนัดต่อประเภทงาน: skills[หมวด][topics|match|years] — ตัวเลือกที่ไม่มีในสมุดถูกตัดทิ้งใน ProviderSkills
-            'skills' => 'nullable|array|max:100',
-            'skills.*' => 'nullable|array',
+            ...ProviderSkills::rules(),
             // nullable: แอปส่ง '' (→ null) เพื่อล้างพื้นที่ทั้งหมดผ่าน multipart
             'service_areas' => 'sometimes|nullable|array|max:20',
             'service_areas.*' => 'integer|exists:service_areas,id',

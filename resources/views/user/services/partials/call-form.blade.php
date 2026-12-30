@@ -255,6 +255,27 @@
         </div>
     </div>
 
+    {{-- ── ใครอาจได้งานนี้ + ขอบเขตงานที่เขาบอกไว้ ── --}}
+    <section class="nvm-field" data-tour="service.detail.people" x-show="people.length" x-cloak aria-live="polite">
+        <div class="nvm-sn-step">{{ $cfWho }}ที่รับงานแบบนี้แถวนี้ <small>ดูขอบเขตงานก่อนเรียก</small></div>
+        <ul class="nvm-sn-people">
+            <template x-for="(p, i) in people" :key="i">
+                <li>
+                    <span class="nvm-sn-people__av"><img x-show="p.photo" :src="p.photo" alt="" loading="lazy"><svg class="nvm-ico" x-show="! p.photo"><use href="#nvm-i-user"/></svg></span>
+                    <div>
+                        <b x-text="p.name"></b>
+                        <small class="nvm-num" x-text="[p.rating > 0 && p.reviews > 0 ? '★ ' + Number(p.rating).toFixed(1) + ' (' + p.reviews + ' รีวิว)' : 'ยังไม่มีรีวิว', p.years ? 'ประสบการณ์ ' + p.years + ' ปี' : ''].filter(Boolean).join(' · ')"></small>
+                        <span class="nvm-chip nvm-chip--ok" x-show="p.ready">พร้อมรับงาน</span>
+                        <p x-show="p.skills.length" x-text="'รับ: ' + p.skills.join(' · ')"></p>
+                        <p x-show="p.does" x-text="'ทำได้: ' + p.does"></p>
+                        <p x-show="p.not" x-text="'ไม่รับ: ' + p.not"></p>
+                    </div>
+                </li>
+            </template>
+        </ul>
+        <small class="nvm-sn-sub">ระบบส่งให้คนที่ตรงและใกล้ที่สุดก่อน รับงานแล้วโทรและแชตคุยรายละเอียดกันได้ทันที</small>
+    </section>
+
     {{-- ── 5. รูปและข้อความ ── --}}
     <div class="nvm-field">
         <div class="nvm-sn-step"><i class="nvm-num">{{ ++$cfStep }}</i>รูปและข้อความถึง{{ $cfWho }} <small>ไม่บังคับ</small></div>
@@ -340,7 +361,7 @@ function nvmServiceCall(cfg) {
         to: { lat: num(cfg.to.lat), lng: num(cfg.to.lng) },
         addresses: cfg.addresses, restored: false,
         target: 'from', minAt: '', quick: [], previews: [], locating: false, locError: '', miss: '', missText: '', busy: false,
-        off: { message: '', text: '', local: '' }, offTimer: null, offSeq: 0,
+        off: { message: '', text: '', local: '' }, people: [], offTimer: null, offSeq: 0,
 
         init() {
             this.minAt = stamp(new Date(Date.now() + 15 * 60000));
@@ -349,23 +370,27 @@ function nvmServiceCall(cfg) {
                 .filter((q) => q[1].getTime() > Date.now() + 3600000).map((q) => ({ l: q[0], v: stamp(q[1]) }));
             if (cfg.fresh) { this.restore(); }
             this.$nextTick(() => this.mount());
-            ['when', 'at', 'from', 'mode'].forEach((k) => this.$watch(k, () => this.askHours()));
+            ['when', 'at', 'from', 'mode', 'topics'].forEach((k) => this.$watch(k, () => this.askHours()));
             this.askHours();
         },
 
-        /** เวลาที่เลือกมีคนทำงานไหม — ถามเซิร์ฟเวอร์หลังหยุดเปลี่ยนค่าครู่หนึ่ง ถามไม่ได้ = ไม่แสดงอะไร */
+        /** เวลาที่เลือกมีคนทำงานไหม และใครอาจได้งานนี้ — ถามเซิร์ฟเวอร์หลังหยุดเปลี่ยนค่าครู่หนึ่ง ถามไม่ได้ = ไม่แสดงอะไร */
         askHours() {
             clearTimeout(this.offTimer);
             const seq = ++this.offSeq;
             this.off = { message: '', text: '', local: '' };
-            if (! cfg.hoursUrl || (this.when !== 'now' && ! this.at)) { return; }
+            if (! cfg.hoursUrl || (this.when !== 'now' && ! this.at)) { this.people = []; return; }
             this.offTimer = setTimeout(async () => {
                 const q = new URLSearchParams(this.when === 'now' ? { urgency: 'now' } : { urgency: 'schedule', at: this.at });
+                this.topics.forEach((t) => q.append('topics[]', t));
+                if (this.mode === 'online') { q.set('mode', 'online'); }
                 if (this.mode !== 'online' && this.from.lat) { q.set('latitude', this.from.lat); q.set('longitude', this.from.lng); }
                 try {
                     const res = await fetch(cfg.hoursUrl + '?' + q, { headers: { Accept: 'application/json' }, credentials: 'same-origin' });
                     const body = res.ok ? await res.json() : null;
-                    if (seq !== this.offSeq || ! body || ! body.data || ! body.data.off_hours) { return; }
+                    if (seq !== this.offSeq || ! body || ! body.data) { return; }
+                    this.people = body.data.people || [];
+                    if (! body.data.off_hours) { return; }
                     this.off = { message: body.data.message || '', text: body.data.next_text || '', local: body.data.next_local || '' };
                 } catch (e) { /* ออฟไลน์อยู่ → เรียกได้ตามปกติ */ }
             }, 500);

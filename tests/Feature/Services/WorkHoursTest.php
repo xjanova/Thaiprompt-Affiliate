@@ -125,7 +125,7 @@ class WorkHoursTest extends ServiceCallTestCase
         $this->at('23:30');
         $never = $this->provider('ไม่เคยตั้ง');
         $this->assertSame($never->id, $this->placeCall()->provider_id);
-        $this->assertNull($this->bookings()->offHoursAt($this->category, true, null, self::LAT, self::LNG));
+        $this->assertNull($this->bookings()->offHoursAt($this->trade, true, null, self::LAT, self::LNG));
     }
 
     public function test_the_prefilled_hours_are_not_a_choice_but_step_back_outside_them(): void
@@ -197,19 +197,19 @@ class WorkHoursTest extends ServiceCallTestCase
         $this->provider('กะกลางวัน', $this->schedule($this->everyDay(self::DAY)));
         $this->actingAs($this->buyer);
 
-        $this->getJson(route('user.services.call-hours', $this->category).'?urgency=now')->assertOk()
+        $this->getJson(route('user.services.call-hours', $this->trade).'?urgency=now')->assertOk()
             ->assertJsonPath('data.off_hours', true)
             ->assertJsonPath('data.next_local', '2027-01-05T08:00')
             ->assertJsonPath('data.next_text', 'พรุ่งนี้ 08:00 น.');
-        $this->getJson(route('user.services.call-hours', $this->category).'?urgency=schedule&at=2027-01-05T10:00')->assertOk()
+        $this->getJson(route('user.services.call-hours', $this->trade).'?urgency=schedule&at=2027-01-05T10:00')->assertOk()
             ->assertJsonPath('data.off_hours', false);
         // นอกพื้นที่ไม่มีช่างเลย = ไม่พูดเรื่องเวลา
-        $this->getJson(route('user.services.call-hours', $this->category).'?urgency=now&latitude=18.79&longitude=98.98')->assertOk()
+        $this->getJson(route('user.services.call-hours', $this->trade).'?urgency=now&latitude=18.79&longitude=98.98')->assertOk()
             ->assertJsonPath('data.off_hours', false);
 
         Sanctum::actingAs($this->buyer);
-        $this->getJson("/api/v1/service-categories/{$this->category->id}/hours?urgency=now")->assertOk()->assertJsonPath('data.off_hours', true);
-        $this->get(route('user.services.category', $this->category))->assertOk()->assertSee('call-hours', false);
+        $this->getJson("/api/v1/service-categories/{$this->trade->id}/hours?urgency=now")->assertOk()->assertJsonPath('data.off_hours', true);
+        $this->get(route('user.services.category', $this->trade))->assertOk()->assertSee('call-hours', false);
     }
 
     // ── การตั้งค่า ──

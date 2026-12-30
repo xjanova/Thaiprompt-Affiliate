@@ -52,8 +52,8 @@
         $current = -1;
     }
 
-    $photo = $provider ? ($provider->profile_photo ?: $provider->avatar) : null;
-    $photoUrl = $photo ? (str_starts_with($photo, 'http') ? $photo : asset('storage/'.ltrim($photo, '/'))) : null;
+    $photoUrl = $provider ? \App\Support\ProviderPanel::photoUrl($provider) : null;
+    $scope = $providerScope ?? null;
     $canReview = $bk->status === 'completed' && ! $bk->rating && RouteFacade::has('user.service-reviews.store');
 @endphp
 
@@ -130,11 +130,18 @@
                         @if((float) $provider->rating > 0)
                             <span class="nvm-os-rate"><i aria-hidden="true">{{ str_repeat('★', (int) round((float) $provider->rating)) }}</i><span class="nvm-num">{{ number_format((float) $provider->rating, 1) }} ({{ number_format((int) $provider->total_reviews) }} รีวิว)</span></span>
                         @endif
-                        @if($providerYears)<span class="nvm-chip nvm-chip--ok">ประสบการณ์ {{ $providerYears }} ปี</span>@endif
+                        @if($scope['years'] ?? null)<span class="nvm-chip nvm-chip--ok">ประสบการณ์ {{ $scope['years'] }} ปี</span>@endif
                         {{-- หน้าโปรไฟล์บันทึกคำแนะนำตัวลง description (bio เป็นช่องรุ่นเก่า) --}}
                         @if($provider->description ?: $provider->bio)<p>{{ $provider->description ?: $provider->bio }}</p>@endif
                     </div>
                 </div>
+                @if($scope && ($scope['skills'] !== [] || $scope['does'] || $scope['not']))
+                    <dl class="nvm-sn-scope" data-tour="service.booking.scope">
+                        @if($scope['skills'] !== [])<div><dt>งานที่รับ</dt><dd>{{ implode(' · ', $scope['skills']) }}</dd></div>@endif
+                        @if($scope['does'])<div><dt>ทำได้</dt><dd>{{ $scope['does'] }}</dd></div>@endif
+                        @if($scope['not'])<div><dt>ไม่รับ</dt><dd>{{ $scope['not'] }}</dd></div>@endif
+                    </dl>
+                @endif
                 {{-- งานที่คุยกันในระบบได้แล้วไม่ต้องใช้เบอร์ตรง เหลือไว้เฉพาะตอนปิดระบบโทร --}}
                 @if($trackable && $provider->phone && (! $job || ! app(\App\Services\OrderChat\OrderChatSettings::class)->callsEnabled()))
                     <div class="nvm-os-acts nvm-gap-t">

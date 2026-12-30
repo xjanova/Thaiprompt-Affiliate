@@ -241,15 +241,7 @@ class ServiceProvider extends Model
             'service_provider_categories',
             'provider_id',
             'category_id'
-        )->using(ServiceProviderCategory::class)->withPivot('skills', 'experience_years')->withTimestamps();
-    }
-
-    /** ปีประสบการณ์ในประเภทงานนี้ (null = ไม่ได้กรอก) */
-    public function yearsIn(?int $categoryId): ?int
-    {
-        $years = $categoryId ? $this->categories()->where('service_categories.id', $categoryId)->first()?->pivot?->experience_years : null;
-
-        return $years ? (int) $years : null;
+        )->using(ServiceProviderCategory::class)->withPivot('skills', 'scope', 'experience_years')->withTimestamps();
     }
 
     /**
