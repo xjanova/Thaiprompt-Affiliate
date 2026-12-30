@@ -22,6 +22,7 @@ Route::middleware('auth')->prefix('meeting')->name('meeting.')->controller(Meeti
         Route::middleware('throttle:240,1,meeting-host')->group(function () {
             Route::get('/waiting', 'waiting')->name('waiting');
             Route::post('/update', 'update')->name('update');
+            Route::post('/record', 'record')->name('record');
             Route::post('/admit', 'admit')->name('admit');
             Route::post('/mute-all', 'muteAll')->name('mute-all');
             Route::post('/person/{participant}', 'person')->whereNumber('participant')->name('person');

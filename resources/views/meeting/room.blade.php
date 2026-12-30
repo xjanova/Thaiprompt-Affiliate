@@ -58,9 +58,20 @@
         <template x-if="phase === 'room'">
             <div class="flex items-center gap-2">
                 <span class="mt-chip" x-show="link === 'wait'" x-cloak><span class="mt-dot"></span>กำลังต่อใหม่</span>
-                <span class="mt-chip mt-hide-m"><span class="mt-dot"></span><span x-text="clock || '00:00'"></span></span>
+                <span class="mt-chip mt-hide-m"><span x-text="clock || '00:00'"></span></span>
+                {{-- ป้ายบันทึก: ทุกคนในห้องเห็น · ปุ่มพักกับหยุดมีเฉพาะคนที่สั่งได้ --}}
+                <template x-if="rec">
+                    <div class="mt-rec" :class="rec.state === 'paused' && 'is-paused'" role="group" aria-label="การบันทึก">
+                        <span class="mt-dot"></span>
+                        {{-- มือถือของคนที่บันทึก: มีปุ่มสองปุ่มแล้ว เหลือที่ให้แค่เวลา --}}
+                        <span><span :class="rec.me && 'mt-hide-m'" x-text="(rec.state === 'paused' ? 'พักบันทึก' : 'กำลังบันทึก') + ' '"></span><span x-show="rec.me" x-text="recTime"></span></span>
+                        <button type="button" x-show="recMine" @click="pauseRec()" :disabled="recBusy" :aria-label="rec.state === 'paused' ? 'บันทึกต่อ' : 'พักการบันทึก'" :title="rec.state === 'paused' ? 'บันทึกต่อ' : 'พักการบันทึก'">
+                            <span x-show="rec.state !== 'paused'">@include('meeting._icon', ['name' => 'pause'])</span><span x-show="rec.state === 'paused'">@include('meeting._icon', ['name' => 'rec'])</span></button>
+                        <button type="button" x-show="recMine" @click="stopRec()" :disabled="recBusy" aria-label="หยุดบันทึก" title="หยุดบันทึก"><span>@include('meeting._icon', ['name' => 'stop'])</span></button>
+                    </div>
+                </template>
                 <span class="mt-chip mt-hide-m" x-show="state.locked">@include('meeting._icon', ['name' => 'lock'])</span>
-                <button type="button" class="mt-act small" @click="invite()" x-show="moderator"><span class="w-4 h-4 inline-block">@include('meeting._icon', ['name' => 'link'])</span><span>เชิญ</span></button>
+                <button type="button" class="mt-act small" @click="invite()" x-show="moderator" aria-label="เชิญ"><span class="w-4 h-4 inline-block">@include('meeting._icon', ['name' => 'link'])</span><span class="mt-hide-m">เชิญ</span></button>
                 <button type="button" class="mt-act small" @click="modal = 'settings'" aria-label="ตั้งค่า"><span class="w-4 h-4 inline-block">@include('meeting._icon', ['name' => 'gear'])</span><span class="mt-hide-m">ตั้งค่า</span></button>
             </div>
         </template>
@@ -104,6 +115,7 @@
                         </select>
                     </div>
                 </div>
+                <p class="mt-sub text-sm" x-show="phase === 'lobby'">การประชุมอาจถูกบันทึกภาพและเสียง เมื่อบันทึกจะมีป้ายบอกทุกคนในห้อง</p>
                 <template x-if="!boot.ready"><p class="text-red-400">ระบบประชุมยังไม่พร้อมใช้งาน</p></template>
                 <p class="text-red-400" x-show="lobbyError" x-text="lobbyError" role="alert"></p>
                 <template x-if="phase === 'lobby'">
@@ -117,6 +129,7 @@
                         <button type="button" class="mt-act" @click="cancelWait()">ยกเลิก</button>
                     </div>
                 </template>
+                @include('meeting._recordings', ['list' => 'unsaved'])
             </div>
         </div>
     </section>
@@ -126,6 +139,7 @@
         <div class="mt-panel p-8 text-center w-full max-w-md space-y-4">
             <h2 class="mt-title !text-2xl !whitespace-normal" x-text="gone.title"></h2>
             <p class="mt-sub text-base" x-text="gone.text"></p>
+            @include('meeting._recordings', ['list' => 'unsaved'])
             <div class="flex flex-wrap justify-center gap-3">
                 <button type="button" class="mt-act primary" x-show="gone.retry" @click="back()">กลับเข้าห้อง</button>
                 <a class="mt-act" :href="boot.back" x-text="boot.back === '/' ? 'ไปหน้าแรก' : 'ห้องประชุมของฉัน'"></a>
@@ -160,8 +174,17 @@
                             </div>
                         </div>
                     </template>
-                    <template x-if="focus === 'pin'">
-                        <video autoplay playsinline muted x-effect="bind($el, pinnedCard?.src, 'camera', people)"></video>
+                    {{-- คนบนจอใหญ่: ขยายเอง (pin) หรือสปอตไลต์ตามคนที่กำลังพูด --}}
+                    <template x-if="focus === 'pin' || focus === 'spot'">
+                        <div class="mt-big" data-part="big" :class="{ 'is-me': big?.me, 'is-speaking': big?.speaking }">
+                            <video autoplay playsinline muted x-show="big?.cam" x-effect="bind($el, big?.src, 'camera', people)"></video>
+                            <div class="mt-face" x-show="!big?.cam"><img :src="big?.avatar || letter(big?.name)" alt="" referrerpolicy="no-referrer" x-on:error="$el.src = letter(big?.name)"></div>
+                            <span class="mt-hand" x-show="big?.hand">✋</span>
+                            <div class="mt-name">
+                                <i class="not-italic off" x-show="!big?.mic">@include('meeting._icon', ['name' => 'mic-off'])</i>
+                                <span x-text="(big?.name || '') + (big?.me ? ' (คุณ)' : '')"></span>
+                            </div>
+                        </div>
                     </template>
                     <template x-if="focus === 'slides'"><canvas data-part="slide" x-init="$nextTick(() => drawSlide())"></canvas></template>
                     <p x-show="focus === 'slides' && deckState === 'loading'" class="absolute">กำลังเปิดสไลด์…</p>
@@ -175,7 +198,7 @@
                         <button type="button" x-show="moderator" @click="turn(1)" :disabled="page >= pages" aria-label="หน้าถัดไป"><span class="w-6 h-6">@include('meeting._icon', ['name' => 'right'])</span></button>
                         <button type="button" x-show="canFull" @click="fullscreen()" aria-label="เต็มจอ"><span class="w-5 h-5">@include('meeting._icon', ['name' => 'full'])</span></button>
                     </div>
-                    <div class="mt-slidebar mt-onhover" x-show="focus === 'pin' && canFull || focus === 'share' && !sharer?.me && (canFull || sharer?.sound)">
+                    <div class="mt-slidebar mt-onhover" x-show="focus === 'pin' || focus === 'spot' && canFull || focus === 'share' && !sharer?.me && (canFull || sharer?.sound)">
                         <label class="mt-volume" x-show="focus === 'share' && sharer?.sound"><span class="w-5 h-5">@include('meeting._icon', ['name' => 'sound'])</span><input type="range" min="0" max="1" step="0.05" x-model="clipVolume" @input="setClipVolume()" aria-label="ความดังของเสียงจากจอ"></label>
                         <button type="button" x-show="canFull" @click="fullscreen()" aria-label="เต็มจอ"><span class="w-5 h-5">@include('meeting._icon', ['name' => 'full'])</span></button>
                         <button type="button" x-show="focus === 'pin'" @click="pin(pinned)" aria-label="เลิกขยาย"><span class="w-5 h-5">@include('meeting._icon', ['name' => 'close'])</span></button>
@@ -281,6 +304,8 @@
                 </button>
                 <button type="button" class="mt-btn" :class="sharing && 'on'" x-show="moderator || can.share" @click="modal = 'share'">@include('meeting._icon', ['name' => 'share'])<span>แชร์</span></button>
                 <button type="button" class="mt-btn" :class="hand && 'on'" x-show="!moderator" @click="toggleHand()" :aria-pressed="hand">@include('meeting._icon', ['name' => 'hand'])<span x-text="hand ? 'เอามือลง' : 'ยกมือ'"></span></button>
+                <button type="button" class="mt-btn mt-hide-m" :class="spotOn && 'on'" @click="toggleSpot()" :aria-pressed="spotOn">@include('meeting._icon', ['name' => 'spot'])<span>สปอตไลต์</span></button>
+                <button type="button" class="mt-btn mt-hide-m" :class="rec && 'rec'" x-show="canRecord" @click="modal = 'record'">@include('meeting._icon', ['name' => 'rec'])<span>บันทึก</span></button>
                 <button type="button" class="mt-btn mt-hide-m" x-show="can.chat" @click="modal = 'react'">@include('meeting._icon', ['name' => 'smile'])<span>ส่งใจ</span></button>
                 <button type="button" class="mt-btn" :class="panel === 'people' && 'on'" @click="openPanel('people')">@include('meeting._icon', ['name' => 'people'])<span>คน</span>
                     <span class="mt-badge" x-show="moderator && (waiting.length || hands.length)" x-text="waiting.length + hands.length"></span></button>
@@ -338,9 +363,52 @@
                 <button type="button" class="mt-act w-full" @click="modal = ''">ยกเลิก</button>
             </div>
 
+            {{-- บันทึกการประชุม --}}
+            <div x-show="modal === 'record'" class="space-y-3">
+                <h2 class="mt-title">บันทึกการประชุม</h2>
+                <template x-if="!rec">
+                    <div class="space-y-3">
+                        <p>เก็บเป็นไฟล์วิดีโอในเครื่องนี้ ทุกคนในห้องจะเห็นป้ายกำลังบันทึก</p>
+                        <label class="mt-switch"><span>คมชัดสูง 1080p<br><small class="mt-sub">ไฟล์ใหญ่ขึ้นราว 2 เท่า เหมาะกับการแชร์จอที่มีตัวหนังสือเล็ก</small></span>
+                            <input type="checkbox" x-model="sharp"></label>
+                        <div class="mt-soundrow" x-show="canPickFolder">
+                            <div class="who"><b>เก็บไฟล์ไว้ที่</b><div class="truncate" x-text="folderName ? 'โฟลเดอร์ ' + folderName : 'โฟลเดอร์ดาวน์โหลด'"></div></div>
+                            <button type="button" class="mt-act small" x-show="folderName" @click="clearFolder()">ใช้ดาวน์โหลด</button>
+                            <button type="button" class="mt-act small" @click="chooseFolder()">เลือกโฟลเดอร์</button>
+                        </div>
+                        <button type="button" class="mt-act danger w-full min-h-[48px]" @click="startRec()" :disabled="recBusy"><span class="w-5 h-5 inline-block">@include('meeting._icon', ['name' => 'rec'])</span><span x-text="recBusy ? 'กำลังเริ่ม…' : 'เริ่มบันทึก'"></span></button>
+                        <p class="mt-sub">เปิดแท็บนี้ค้างไว้จนบันทึกเสร็จ สลับไปแท็บหรือโปรแกรมอื่นได้ ใช้คอมพิวเตอร์จะได้ไฟล์ดีที่สุด</p>
+                    </div>
+                </template>
+                <template x-if="rec">
+                    <div class="space-y-3">
+                        <p class="font-semibold" x-text="rec.me ? (rec.state === 'paused' ? 'พักไว้ที่ ' : 'บันทึกมาแล้ว ') + recTime : rec.name + (rec.state === 'paused' ? ' พักการบันทึกอยู่' : ' กำลังบันทึกอยู่')"></p>
+                        <div class="grid grid-cols-2 gap-3" x-show="recMine">
+                            <button type="button" class="mt-act min-h-[48px]" @click="pauseRec()" :disabled="recBusy" x-text="rec.state === 'paused' ? 'บันทึกต่อ' : 'พักบันทึก'"></button>
+                            <button type="button" class="mt-act danger min-h-[48px]" @click="stopRec()" :disabled="recBusy">หยุดและเก็บไฟล์</button>
+                        </div>
+                        <p class="mt-sub" x-show="recMine && !rec.me" x-text="'ไฟล์อยู่ในเครื่องของ ' + rec.name"></p>
+                    </div>
+                </template>
+                @include('meeting._recordings', ['list' => 'files'])
+                <button type="button" class="mt-act w-full" @click="modal = ''">ปิด</button>
+            </div>
+
+            {{-- บันทึกเสร็จแล้ว --}}
+            <div x-show="modal === 'recorded'" class="space-y-3">
+                <h2 class="mt-title">บันทึกเสร็จแล้ว</h2>
+                <p x-text="saving ? 'กำลังเก็บไฟล์ อย่าเพิ่งปิดหน้านี้' : 'ถ้าหาไฟล์ไม่เจอ กดเซฟอีกครั้งได้'"></p>
+                @include('meeting._recordings', ['list' => 'recent'])
+                <button type="button" class="mt-act primary w-full" @click="modal = ''">กลับเข้าห้อง</button>
+            </div>
+
             {{-- ตั้งค่า --}}
             <div x-show="modal === 'settings'">
                 <h2 class="mt-title mb-1">ตั้งค่า</h2>
+                {{-- มือถือ: แถบล่างเต็มแล้ว ปุ่มบันทึกจึงอยู่ตรงนี้ --}}
+                <button type="button" class="mt-act w-full mt-2 mt-only-m min-h-[48px]" x-show="canRecord" @click="modal = 'record'"><span class="w-5 h-5 inline-block">@include('meeting._icon', ['name' => 'rec'])</span><span x-text="rec ? 'กำลังบันทึกอยู่ พักหรือหยุด' : 'บันทึกการประชุม'"></span></button>
+                <label class="mt-switch" x-show="!moderator"><span>สปอตไลต์คนกำลังพูด<br><small class="mt-sub">จอใหญ่ตามคนที่พูด เฉพาะจอของคุณ</small></span>
+                    <input type="checkbox" :checked="spotOn" @change="toggleSpot()"></label>
                 <div x-show="moderator">
                     <p class="font-semibold mt-3">ธีมห้อง ทุกคนเห็นเหมือนกัน</p>
                     <div class="mt-themes">
@@ -349,6 +417,7 @@
                         @endforeach
                     </div>
                     @foreach ([
+                        'spotlight' => ['สปอตไลต์คนกำลังพูด', 'จอใหญ่ตามคนที่พูด ทุกคนเห็นเหมือนกัน'],
                         'mute_on_join' => ['ปิดไมค์ทุกคนตอนเข้าห้อง', null],
                         'allow_unmute' => ['สมาชิกเปิดไมค์เองได้', 'ปิดสวิตช์นี้ = ไมค์ทุกคนปิดทันที ต้องยกมือขอพูด'],
                         'allow_camera' => ['สมาชิกเปิดกล้องได้', null],
