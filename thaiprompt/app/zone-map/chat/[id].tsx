@@ -24,6 +24,7 @@ import { resultHaptic } from '@/components/ui/haptics';
 import { useFocusedInterval } from '@/components/taladsod';
 import { formatChatTime } from '@/components/zoneMap/chatTime';
 import { getZoneMessages, sendZoneMessage, type ZoneMessage, type ZonePeer } from '@/services/api/zoneMapApi';
+import { ReportContentButton } from '@/components/moderation/ReportContentButton';
 import { palette, radii, spacing, typography, useTheme } from '@/theme';
 
 const MAX_LEN = 1000;
@@ -144,7 +145,18 @@ export default function ZoneChatRoomScreen() {
   const canSend = peer?.canSend ?? false;
 
   return (
-    <Screen title={peer?.name || 'แชทผู้จัดการเขต'} subtitle={ampParam && !ampSentRef.current ? 'คุยเรื่องพื้นที่ที่เลือกจากแผนที่' : undefined} scroll={false}>
+    <Screen title={peer?.name || 'แชทผู้จัดการเขต'} subtitle={ampParam && !ampSentRef.current ? 'คุยเรื่องพื้นที่ที่เลือกจากแผนที่' : undefined} scroll={false} right={
+      messages.some((m) => !m.mine) ? (
+        <ReportContentButton
+          variant="icon"
+          iconColor={colors.onHeader}
+          target={{ type: 'zone_chat', id: peerId, name: peer?.name }}
+          onReported={(r) => {
+            if (r.blocked) fetchNew(); // server ปิดช่องส่งของห้องนี้แล้ว
+          }}
+        />
+      ) : undefined
+    }>
       <KeyboardAvoidingView style={styles.flex} behavior="padding" keyboardVerticalOffset={insets.top + 60}>
         {!loaded ? (
           <View style={styles.center}>

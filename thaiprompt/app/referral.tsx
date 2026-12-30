@@ -16,8 +16,8 @@ import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuthStore } from '@/stores/authStore';
 import { getReferralInfo } from '@/services/api/accountApi';
-import { APP_INFO } from '@/config/appConfig';
-import { INVITE_NOTE } from '@/constants/memberTexts';
+import { APP_INFO, isFeatureEnabled } from '@/config/appConfig';
+import { INVITE_NOTE, INVITE_NOTE_PLAIN } from '@/constants/memberTexts';
 import { isTrustedWebUrl } from '@/utils/linking';
 import {
   BrandArt,
@@ -201,10 +201,12 @@ export default function ReferralScreen() {
               <View style={styles.infoRow}>
                 <IconTile icon="users-three" tone="gold" />
                 <Text style={[typography.bodyStrong, styles.flex, { color: colors.textStrong }]}>
-                  {INVITE_NOTE}
+                  {isFeatureEnabled('NETWORK_CONTENT_ENABLED') ? INVITE_NOTE : INVITE_NOTE_PLAIN}
                 </Text>
               </View>
-              <WebsiteButton path="/user" size="sm" icon="globe" style={styles.webButton} />
+              {isFeatureEnabled('NETWORK_CONTENT_ENABLED') && (
+                <WebsiteButton path="/user" size="sm" icon="globe" style={styles.webButton} />
+              )}
             </Card3D>
           </ScrollView>
 

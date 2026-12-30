@@ -890,17 +890,17 @@ export default function RiderScreen() {
             icon="broadcast"
             title="ติดตามต่อแม้ปิดหน้าจอ"
             description={
-              bgGranted
-                ? 'ทำงานเฉพาะช่วงมีงาน และหยุดเองเมื่อจบงาน'
-                : Platform.OS === 'android'
-                  ? 'ไม่บังคับ — ช่วงมีงาน แอปส่งตำแหน่งต่อให้เองผ่านแจ้งเตือนที่ค้างบนเครื่อง (อย่าปัดแอปทิ้ง)'
+              Platform.OS === 'android'
+                ? 'ช่วงมีงาน แอปส่งตำแหน่งต่อให้เองผ่านแจ้งเตือนที่ค้างบนเครื่อง และหยุดเมื่อจบงาน (อย่าปัดแอปทิ้ง)'
+                : bgGranted
+                  ? 'ทำงานเฉพาะช่วงมีงาน และหยุดเองเมื่อจบงาน'
                   : 'ไม่บังคับ — ถ้าไม่เปิด ตำแหน่งจะหยุดส่งเมื่อปิดหน้าจอหรือสลับแอป และระบบอาจคืนงานให้คนอื่น'
             }
-            granted={bgGranted}
+            granted={Platform.OS === 'android' ? fgGranted : bgGranted}
             optional
             actionLabel="ตั้งค่า"
             onPress={
-              fgGranted
+              fgGranted && Platform.OS === 'ios' // Android ไม่มีสิทธิ์เพิ่มให้ขอ
                 ? () => flow.offerBackground({ force: true }).then(() => load('silent')) // มีงานอยู่ → สลับไปติดตามแบบเบื้องหลัง
                 : undefined
             }

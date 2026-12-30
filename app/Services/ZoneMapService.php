@@ -9,6 +9,8 @@ use App\Models\ZoneClaim;
 use App\Models\ZoneClaimPeriod;
 use App\Models\ZoneManagerProfile;
 use App\Models\ZoneMessage;
+use App\Services\Moderation\PartyBlockService;
+use App\Services\Moderation\PartyCatalog;
 use App\Support\SafeLog;
 use App\Support\TransactionGuard;
 use Illuminate\Support\Facades\Cache;
@@ -830,6 +832,11 @@ class ZoneMapService
     {
         if ($otherId === (int) $me->id) {
             return 'ส่งข้อความหาตัวเองไม่ได้';
+        }
+
+        // ฝ่ายใดฝ่ายหนึ่งบล็อกไว้ = คุยกันไม่ได้ (ไม่บอกว่าใครบล็อก)
+        if (app(PartyBlockService::class)->isBlockedEitherWay((int) $me->id, PartyCatalog::ROLE_BUYER, $otherId, PartyCatalog::ROLE_BUYER)) {
+            return 'ส่งข้อความหาคนนี้ไม่ได้';
         }
 
         if ($this->canManage($otherId) && ZoneManagerProfile::query()->where('user_id', $otherId)->exists()) {

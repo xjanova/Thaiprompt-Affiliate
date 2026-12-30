@@ -28,6 +28,7 @@ import { SectionHeader } from '@/components/ui/SectionHeader';
 import { resultHaptic, selectionHaptic } from '@/components/ui/haptics';
 import { ProductCard } from './ProductCard';
 import type { StorefrontPayload } from '@/services/api/shopApi';
+import { ReportContentButton } from '@/components/moderation/ReportContentButton';
 import { DARK_THEME, LIGHT_THEME, spacing, typography, useTheme, type AppTheme } from '@/theme';
 
 // =====================================================
@@ -475,6 +476,7 @@ export const StorefrontReviews: React.FC<{ reviews: StorefrontPayload['reviews']
               {r.name}
             </Text>
             <Stars value={r.rating} />
+            <ReportContentButton variant="icon" target={{ type: 'product_review', id: r.id, name: r.name }} />
           </View>
           {r.verified && (
             <View style={styles.revVerified}>

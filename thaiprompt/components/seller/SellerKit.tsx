@@ -18,6 +18,7 @@ import { BrandArt, Button3D, Card3D, Icon, WebsiteButton, type IconName } from '
 import { IconTile, type IconTileTone } from '@/components/merchant';
 import type { ApiFailure } from '@/services/api/client';
 import { isSellerGateCode } from '@/services/api/sellerProductApi';
+import { isFeatureEnabled } from '@/config/appConfig';
 import { useTheme, radii, spacing, typography } from '@/theme';
 
 // =====================================================
@@ -163,6 +164,13 @@ export const SellerGateNotice: React.FC<SellerGateNoticeProps> = ({ failure, sty
       );
       break;
     case 'PACKAGE_REQUIRED':
+      if (!isFeatureEnabled('DIGITAL_GIFTS_ENABLED')) {
+        // build Play: ห้ามชวนไปจ่ายค่าบริการดิจิทัลนอกแอป → ให้คุยกับทีมงานแทน ไม่พาไปหน้าแพ็กเกจ
+        title = 'ร้านนี้ยังใช้ส่วนนี้ไม่ได้';
+        body = 'ติดต่อทีมงานเพื่อเปิดใช้งาน';
+        action = <Button3D title="ติดต่อทีมงาน" icon="headset" variant="secondary" fullWidth onPress={() => router.push('/support')} />;
+        break;
+      }
       title = 'เลือกแพ็กเกจร้านก่อน';
       icon = 'crown-simple';
       action = <WebsiteButton path={webPath || '/seller/onboarding'} label="เลือกแพ็กเกจบนเว็บไซต์" icon="crown-simple" variant="primary" fullWidth />;

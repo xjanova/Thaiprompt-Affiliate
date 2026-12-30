@@ -13,6 +13,7 @@ import { router, useFocusEffect } from 'expo-router';
 import { Text } from '@/components/ui/Text';
 import { Button3D, Card3D, Icon, PriceText, formatBaht } from '@/components/ui';
 import { describeGiftSend, getReceivedGifts, type GiftHistory, type GiftSend } from '@/services/api/giftsApi';
+import { isFeatureEnabled } from '@/config/appConfig';
 import { useTheme, radii, spacing, typography } from '@/theme';
 
 export interface ReceivedGiftsCardProps {
@@ -179,14 +180,16 @@ export const ReceivedGiftsCard: React.FC<ReceivedGiftsCardProps> = ({
           )}
 
           {/* 🏅 ของแต่งเกียรติยศที่ได้รับ → เลือกสวมที่ตู้ของแต่ง */}
-          <Button3D
-            title="ตู้ของขวัญ / ของแต่ง"
-            icon="medal"
-            variant="ghost"
-            size="sm"
-            onPress={() => router.push('/gift-wardrobe' as never)}
-            style={styles.more}
-          />
+          {isFeatureEnabled('DIGITAL_GIFTS_ENABLED') && (
+            <Button3D
+              title="ตู้ของขวัญ / ของแต่ง"
+              icon="medal"
+              variant="ghost"
+              size="sm"
+              onPress={() => router.push('/gift-wardrobe' as never)}
+              style={styles.more}
+            />
+          )}
 
           {hasMore && (
             <Button3D

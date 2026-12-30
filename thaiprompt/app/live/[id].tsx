@@ -58,6 +58,10 @@ import {
   type LiveProduct,
   type LiveState,
 } from '@/services/api/liveApi';
+import { isFeatureEnabled } from '@/config/appConfig';
+import { ContentReportSheet, type ContentReportTarget } from '@/components/moderation/ContentReportSheet';
+import { ReportContentButton, ensureSignedInToReport } from '@/components/moderation/ReportContentButton';
+import { useBlockedUsersStore, withoutBlocked } from '@/stores/blockedUsersStore';
 import { useTheme, radii, spacing, typography } from '@/theme';
 
 /** เก็บคอมเมนต์ไว้แสดงไม่เกินนี้ (ไลฟ์ยาวๆ ไม่ให้หน่วยความจำบวม) */
@@ -107,6 +111,16 @@ export default function LiveWatchScreen() {
   const [addingId, setAddingId] = useState<number | null>(null);
   const [notifyBusy, setNotifyBusy] = useState(false);
   const [giftOpen, setGiftOpen] = useState(false);
+  // แจ้งคอมเมนต์ / ไลฟ์นี้ + ซ่อนคอมเมนต์ของคนที่บล็อก
+  const [reportTarget, setReportTarget] = useState<ContentReportTarget | null>(null);
+  const blockedIds = useBlockedUsersStore((s) => s.ids);
+  useEffect(() => {
+    useBlockedUsersStore.getState().load(myUserId);
+  }, [myUserId]);
+  const shownComments = useMemo(() => withoutBlocked(comments, blockedIds), [comments, blockedIds]);
+  const reportComment = useCallback((c: LiveComment) => {
+    if (ensureSignedInToReport()) setReportTarget({ type: 'live_comment', id: c.id, name: c.name });
+  }, []);
 
   const mountedRef = useRef(true);
   const lastIdRef = useRef(0);
@@ -500,7 +514,7 @@ export default function LiveWatchScreen() {
           <Icon name="heart" size={16} color={colors.danger} weight="fill" />
           <Text style={[typography.caption, { color: colors.danger }]}>{compactCount(likes)}</Text>
         </Pressable>
-        {isLive && !viewer.is_host && (
+        {isLive && !viewer.is_host && isFeatureEnabled('DIGITAL_GIFTS_ENABLED') && (
           <Pressable
             onPress={() => {
               tapHaptic();
@@ -549,14 +563,30 @@ export default function LiveWatchScreen() {
   );
 
   return (
-    <Screen title="ไลฟ์สด" subtitle={session?.store?.name} scroll={false} right={<CartButton />}>
+    <Screen title="ไลฟ์สด" subtitle={session?.store?.name} scroll={false} right={
+      <>
+        {!viewer.is_host && (
+          <ReportContentButton
+            variant="icon"
+            iconColor={colors.onHeader}
+            target={{ type: 'live', id: liveId, name: session?.title }}
+            onReported={(r) => {
+              if (r.blocked) router.replace('/live' as never); // บล็อกร้านนี้แล้ว ไม่ต้องดูต่อ
+            }}
+          />
+        )}
+        <CartButton />
+      </>
+    }>
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={80}>
         <FlatList
           ref={listRef}
-          data={comments}
+          data={shownComments}
           keyExtractor={(c) => String(c.id)}
           ListHeaderComponent={header}
-          renderItem={({ item }) => <CommentRow comment={item} />}
+          renderItem={({ item }) => (
+            <CommentRow comment={item} onReport={item.id > 0 && item.user_id !== null && item.user_id !== myUserId ? reportComment : undefined} />
+          )}
           ListEmptyComponent={
             <Text style={[typography.caption, styles.emptyComments, { color: colors.textMuted }]}>
               {isLive ? 'ยังไม่มีคอมเมนต์ ทักร้านได้เลย' : 'ยังไม่มีคอมเมนต์'}
@@ -633,6 +663,7 @@ export default function LiveWatchScreen() {
         onSent={onGiftSent}
       />
       <GiftAnimationOverlay ref={overlayRef} />
+      <ContentReportSheet target={reportTarget} onClose={() => setReportTarget(null)} />
     </Screen>
   );
 }
@@ -641,8 +672,19 @@ export default function LiveWatchScreen() {
 // ชิ้นส่วนย่อย
 // =====================================================
 
-const CommentRow: React.FC<{ comment: LiveComment }> = React.memo(({ comment }) => {
+const CommentRow: React.FC<{ comment: LiveComment; onReport?: (c: LiveComment) => void }> = React.memo(({ comment, onReport }) => {
   const { colors } = useTheme();
+  const flag = onReport ? (
+    <Pressable
+      onPress={() => onReport(comment)}
+      hitSlop={10}
+      accessibilityRole="button"
+      accessibilityLabel={`แจ้งปัญหาคอมเมนต์ของ ${comment.name}`}
+      style={styles.commentFlag}
+    >
+      <Icon name="flag" size={14} color={colors.textFaint} />
+    </Pressable>
+  ) : null;
   if (comment.gift) {
     // บรรทัดของขวัญ: อีโมจิ + "ส่ง {ชื่อ} x{จำนวน}"
     return (
@@ -664,12 +706,13 @@ const CommentRow: React.FC<{ comment: LiveComment }> = React.memo(({ comment }) 
           {/* ข้อความแนบ (ข้ามถ้า server ใส่ชื่อของขวัญไว้ใน body ซ้ำ) */}
           {comment.body && !comment.body.includes(comment.gift.name_th) ? `  ${comment.body}` : ''}
         </Text>
+        {flag}
       </View>
     );
   }
   return (
-    <View style={styles.comment}>
-      <Text style={[typography.bodySm, { color: colors.text }]}>
+    <View style={[styles.comment, styles.commentRow]}>
+      <Text style={[typography.bodySm, styles.flex, { color: colors.text }]}>
         {/* 🏅 สีชื่อ + ป้ายเกียรติยศ (inline = span ล้วน ไม่มีแอนิเมชัน เบาสำหรับรายการยาว) */}
         <DecoratedName
           inline
@@ -683,6 +726,7 @@ const CommentRow: React.FC<{ comment: LiveComment }> = React.memo(({ comment }) 
         {'  '}
         {comment.body}
       </Text>
+      {flag}
     </View>
   );
 });
@@ -854,6 +898,14 @@ const styles = StyleSheet.create({
   },
   commentName: {
     fontWeight: '700',
+  },
+  commentRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: spacing.sm,
+  },
+  commentFlag: {
+    paddingTop: 2,
   },
   giftComment: {
     flexDirection: 'row',

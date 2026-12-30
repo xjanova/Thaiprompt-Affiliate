@@ -19,6 +19,7 @@
  * XP ไม่ใช่เงิน — ห้ามแสดงเป็นเหรียญ/บาท
  */
 
+import { isFeatureEnabled } from '@/config/appConfig';
 import { apiGet, apiPost, num, type ApiResult } from '@/services/api/client';
 import { isTruthyFlag } from '@/components/badges/trainingBadge';
 import {
@@ -689,6 +690,13 @@ export const normalizeCatalog = (raw: any): LmsCatalog => ({
   courses: courseSummaryList(raw?.courses),
 });
 
+/** ตัดกลุ่มและหลักสูตรพาร์ทเนอร์ (เรื่องเครือข่าย) ออก — ใช้กับ build Play */
+export const withoutPartnerCourses = (catalog: LmsCatalog): LmsCatalog => ({
+  ...catalog,
+  audiences: catalog.audiences.filter((a) => a.key !== 'partner'),
+  courses: catalog.courses.filter((c) => c.audience !== 'partner'),
+});
+
 export const normalizeAchievements = (raw: any): LmsAchievements => ({
   summary: normalizeSummary(raw?.summary),
   badges: (Array.isArray(raw?.badges) ? raw.badges : [])
@@ -740,7 +748,10 @@ export const getLmsCatalog = async (
   const q = filters.q?.trim();
   if (q) params.q = q.slice(0, 100);
   if (filters.mine) params.mine = 1;
-  return mapResult(await apiGet<any>(`${BASE}/catalog`, params), normalizeCatalog);
+  return mapResult(await apiGet<any>(`${BASE}/catalog`, params), (raw) => {
+    const catalog = normalizeCatalog(raw);
+    return isFeatureEnabled('NETWORK_CONTENT_ENABLED') ? catalog : withoutPartnerCourses(catalog);
+  });
 };
 
 /** GET /classroom/my */

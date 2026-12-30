@@ -39,6 +39,7 @@ import {
   type RegionKey,
   type ZoneMapModel,
 } from '@/utils/zoneMapGeo';
+import { isFeatureEnabled } from '@/config/appConfig';
 import { useTheme, radii, spacing, typography } from '@/theme';
 
 type LoadState = { kind: 'loading' } | { kind: 'ready' } | { kind: 'error'; message: string };
@@ -608,7 +609,7 @@ export default function ZoneMapScreen() {
         </TourTarget>
       ) : null}
 
-      {me?.keyman && data?.income ? <ZoneIncomeCard income={data.income} /> : null}
+      {isFeatureEnabled('NETWORK_CONTENT_ENABLED') && me?.keyman && data?.income ? <ZoneIncomeCard income={data.income} /> : null}
 
       {/* รายชื่อผู้จัดการเขต */}
       <TourTarget id="network.zone-map.managers">
