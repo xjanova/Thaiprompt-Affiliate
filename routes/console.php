@@ -888,6 +888,18 @@ Schedule::command('earnings:release-pending --limit=100')
 // ────────────────────────────────────────────────────────────────
 
 // 18) Analytics Collect — system metrics ทุก 5 นาที
+Schedule::call(function () {
+    $cutoff = intdiv(now()->timestamp, 60) - 1500;
+    for ($i = 0; $i < 30; $i++) {
+        $query = \Illuminate\Support\Facades\DB::table('checkout_samples');
+        $ids = $query->where('minute', '<', $cutoff)->limit(2000)->pluck('id');
+        if ($ids->isEmpty()) {
+            break;
+        }
+        $query->whereIn('id', $ids)->delete();
+    }
+})->name('checkout-samples-prune')->everyFiveMinutes()->withoutOverlapping(10)->onOneServer();
+
 Schedule::command('analytics:collect')
     ->everyFiveMinutes()
     ->withoutOverlapping(10)
