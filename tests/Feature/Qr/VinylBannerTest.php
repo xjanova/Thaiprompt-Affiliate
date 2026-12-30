@@ -114,7 +114,7 @@ class VinylBannerTest extends TestCase
     public function test_live_courses_get_the_new_lesson_once(): void
     {
         $this->seed(ClassroomCurriculumSeeder::class);
-        $titles = ['ป้ายไวนิลหน้าร้าน: ดาวน์โหลดแล้วส่งร้านพิมพ์', 'ป้ายหน้าร้าน: ให้ลูกค้าสแกนเข้าร้านออนไลน์'];
+        $titles = ['ป้ายไวนิลหน้าร้าน: ดาวน์โหลดแล้วส่งร้านพิมพ์', 'ป้ายหน้าร้าน: ให้ลูกค้าสแกนเข้าร้าน e-commerce'];
         $count = fn () => DB::table('classroom_lessons')->whereIn('title', $titles)->count();
         $this->assertSame(2, $count());
 

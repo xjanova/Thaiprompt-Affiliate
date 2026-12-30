@@ -19,7 +19,7 @@ return new class extends Migration
         }
 
         ClassroomCurriculumSeeder::addMissingLessons('market-shop', ['ป้ายไวนิลหน้าร้าน: ดาวน์โหลดแล้วส่งร้านพิมพ์']);
-        ClassroomCurriculumSeeder::addMissingLessons('seller-tools', ['ป้ายหน้าร้าน: ให้ลูกค้าสแกนเข้าร้านออนไลน์']);
+        ClassroomCurriculumSeeder::addMissingLessons('seller-tools', ['ป้ายหน้าร้าน: ให้ลูกค้าสแกนเข้าร้าน e-commerce']);
     }
 
     /**

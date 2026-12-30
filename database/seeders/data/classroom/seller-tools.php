@@ -77,7 +77,7 @@ MD],
 [แต่งหน้าร้าน](page:seller.store.layout.index)
 MD],
                 // source: resources/views/frontend/qr-barcode/vinyl.blade.php (เลือกขนาด ดาวน์โหลด PDF/JPG) · QrBarcodeController::shopSign (ลิงก์ /s/{เลขร้าน} ใช้ได้แม้เปลี่ยนชื่อร้าน)
-                ['type' => 'article', 'title' => 'ป้ายหน้าร้าน: ให้ลูกค้าสแกนเข้าร้านออนไลน์', 'summary' => 'ดาวน์โหลดป้ายไวนิลที่มีชื่อร้านและ QR แล้วติดหน้าร้าน ลูกค้าเดินผ่านสแกนสั่งได้', 'min_read_seconds' => 60, 'content' => <<<'MD'
+                ['type' => 'article', 'title' => 'ป้ายหน้าร้าน: ให้ลูกค้าสแกนเข้าร้าน e-commerce', 'summary' => 'ดาวน์โหลดป้ายไวนิลที่มีชื่อร้านและคิวอาร์ แล้วติดหน้าร้าน ลูกค้าเดินผ่านสแกนสั่งได้', 'min_read_seconds' => 60, 'content' => <<<'MD'
 ## ใช้เมื่อไร
 
 มีหน้าร้านจริง หรือออกบูท อยากให้คนที่เดินผ่านกลับมาสั่งออนไลน์ได้
