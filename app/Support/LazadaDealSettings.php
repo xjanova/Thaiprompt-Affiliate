@@ -2,7 +2,9 @@
 
 namespace App\Support;
 
+use App\Models\MarketplaceProduct;
 use App\Models\MarketplaceSetting;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Schema;
 
 /**
@@ -37,6 +39,12 @@ class LazadaDealSettings
 
     /** สรุปผลการรันครั้งล่าสุด (JSON) — ไว้โชว์ในหลังบ้าน */
     public const KEY_LAST_RUN = self::PREFIX.'last_run';
+
+    /** ไม่มีของใหม่ขึ้นหน้าแรกนานเกินนี้ = แอดมินต้องรู้ (ปกติได้ของทุกรอบ รอบละ 3 ชม.) */
+    public const SILENT_HOURS = 48;
+
+    /** ยังเงียบอยู่ แจ้งซ้ำทุกกี่วัน */
+    private const ALERT_AGAIN_DAYS = 3;
 
     /** @var array<string,mixed>|null memo ต่อ 1 request */
     private static ?array $cache = null;
@@ -88,10 +96,10 @@ class LazadaDealSettings
     /**
      * เพดานการยิง (ผ่านการ clamp แล้ว)
      *
-     * 🔒 เพดานบนของแต่ละตัวคือ "กันแอดมินยิง Lazada รัวจนโดนบล็อก" ไม่ใช่ค่าที่ปรับได้ตามใจ
-     *    หน่วงเวลา (sleep) จงใจไม่เปิดให้แก้จากหลังบ้าน — ปรับผิดทีเดียวโดนกันบอททั้งเซิร์ฟเวอร์
+     * 🔒 เพดานบนของแต่ละตัวกันไม่ให้ใช้ Lazada หนักเกินไป ไม่ใช่ค่าที่ปรับได้ตามใจ
+     *    หน่วงเวลา (sleep) จงใจไม่เปิดให้แก้จากหลังบ้าน · จังหวะเปิดหน้าค้นคุมที่คิวของ Chrome (SourcingQueue)
      *
-     * @return array{pages_per_keyword:int,publish_limit:int,max_per_seed:int,link_budget:int,listing_sleep_us:int,link_sleep_us:int}
+     * @return array{pages_per_keyword:int,publish_limit:int,max_per_seed:int,link_budget:int,link_sleep_us:int}
      */
     public static function limits(): array
     {
@@ -103,7 +111,6 @@ class LazadaDealSettings
             'max_per_seed' => self::clampInt('max_per_seed', $defaults['max_per_seed'] ?? 2, 1, 20),
             'link_budget' => self::clampInt('link_budget', $defaults['link_budget'] ?? 40, 1, 120),
             // ไม่เปิดให้แก้จากหลังบ้าน — อ่านจาก config อย่างเดียว
-            'listing_sleep_us' => (int) ($defaults['listing_sleep_us'] ?? 500000),
             'link_sleep_us' => (int) ($defaults['link_sleep_us'] ?? 200000),
         ];
     }
@@ -181,12 +188,20 @@ class LazadaDealSettings
     }
 
     /**
-     * บันทึกสรุปผลการรัน
+     * บันทึกสรุปผลการรัน (จำต่อให้ด้วยว่าได้ของครั้งสุดท้ายเมื่อไร และแจ้งแอดมินไปแล้วเมื่อไร)
      *
      * @param  array<string,mixed>  $summary
      */
     public static function recordRun(array $summary): void
     {
+        $before = self::lastRun() ?? [];
+        if (($summary['published'] ?? 0) > 0) {
+            $summary['last_found_at'] = $summary['at'] ?? now()->toIso8601String();
+        } else {
+            $summary['last_found_at'] = $before['last_found_at'] ?? self::lastFoundAt()?->toIso8601String();
+            $summary['alerted_at'] ??= $before['alerted_at'] ?? null;
+        }
+
         MarketplaceSetting::set(
             self::KEY_LAST_RUN,
             json_encode($summary, JSON_UNESCAPED_UNICODE),
@@ -194,6 +209,36 @@ class LazadaDealSettings
             'สรุปผลการกวาดดีล Lazada ครั้งล่าสุด'
         );
         self::flush();
+    }
+
+    /**
+     * มีของขึ้นหน้าแรกครั้งสุดท้ายเมื่อไร (null = ยังไม่เคยมีเลย)
+     *
+     * สรุปรุ่นก่อน 30 ธ.ค. 2569 ไม่ได้จดเวลานี้ไว้ จึงถอยไปดูเวลายืนยันดีลในแคตตาล็อก
+     */
+    public static function lastFoundAt(): ?Carbon
+    {
+        $at = self::lastRun()['last_found_at'] ?? MarketplaceProduct::max('deal_verified_at');
+
+        return $at ? Carbon::parse($at) : null;
+    }
+
+    /**
+     * ไม่มีของใหม่มาหลายวันแล้ว → คืนเวลาที่ได้ของครั้งสุดท้าย (null = ปกติดี ปิดการกวาดไว้เอง หรือยังไม่เคยใช้)
+     */
+    public static function silentSince(): ?Carbon
+    {
+        $last = self::enabled() ? self::lastFoundAt() : null;
+
+        return $last?->lt(now()->subHours(self::SILENT_HOURS)) ? $last : null;
+    }
+
+    /** ยังไม่เคยแจ้งแอดมินเรื่องนี้ หรือแจ้งไปนานแล้ว */
+    public static function alertDue(): bool
+    {
+        $at = self::lastRun()['alerted_at'] ?? null;
+
+        return ! $at || Carbon::parse($at)->lt(now()->subDays(self::ALERT_AGAIN_DAYS));
     }
 
     /**

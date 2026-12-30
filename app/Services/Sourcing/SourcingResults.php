@@ -7,6 +7,7 @@ use App\Models\Sourcing\SourcedProduct;
 use App\Models\Sourcing\SourcingJob;
 use App\Models\Sourcing\SourcingKeyword;
 use App\Models\Sourcing\SourcingPurchase;
+use App\Services\Marketplace\LazadaDealFinds;
 use App\Support\SourcingSettings;
 
 /**
@@ -43,6 +44,10 @@ class SourcingResults
      */
     private function search(SourcingJob $job, array $data): array
     {
+        if ($job->origin === SourcingJob::ORIGIN_DEAL) {
+            return app(LazadaDealFinds::class)->keep($job, $data);
+        }
+
         $items = SourcingPlatforms::get($job->platform)->listing($data);
         $eve = $job->origin === SourcingJob::ORIGIN_EVE;
 

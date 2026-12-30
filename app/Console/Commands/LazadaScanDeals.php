@@ -12,7 +12,9 @@ use App\Models\ProductCategory;
 use App\Models\User;
 use App\Models\VendorStore;
 use App\Services\Marketplace\LazadaAffiliateService;
+use App\Services\Marketplace\LazadaDealFinds;
 use App\Services\Marketplace\LazadaDealScanner;
+use App\Services\RiderNotificationService;
 use App\Services\Seller\ProductVariantService;
 use App\Services\Sourcing\SourcingCategories;
 use App\Support\LazadaDealSettings;
@@ -31,12 +33,11 @@ use Illuminate\Support\Str;
  *   เพราะฟีด affiliate ทางการคืนแค่ `discountPrice` — ไม่มีราคาก่อนลด
  *
  * เส้นทางข้อมูล 3 ทอด (แต่ละทอดตัดของที่เชื่อไม่ได้ทิ้ง):
- *   1) หน้ารายการ Lazada  → ได้ราคาก่อนลด + ราคาโปร + % ส่วนลด  (LazadaDealScanner)
- *   2) ฟีด affiliate      → ยืนยันว่า "กินค่าคอมได้" + ได้เรตค่าคอมจริง
+ *   1) Chrome ค้นหน้ารายการ Lazada → ได้ราคาก่อนลด  (LazadaDealFinds)
+ *      เซิร์ฟเวอร์ค้นเองไม่ได้: เจอหน้ายืนยันตัวตนทุกครั้งตั้งแต่ 9 ก.ย. 2569 และเราไม่แก้หรือหลบหน้านั้น
+ *      คำสั่งนี้จึงแค่ฝากคำค้นไว้ในคิว แล้วใช้ผลที่ค้นเสร็จแล้ว (รอบเดียวกันไม่ต้องรอผล)
+ *   2) ฟีด affiliate ทางการ → ราคาที่จ่ายจริงตอนนี้ + "กินค่าคอมได้" + เรตค่าคอมจริง + ยังมีของ
  *   3) API สร้างลิงก์      → ได้ลิงก์ที่ track ค่าคอมของเรา (ไม่ได้ลิงก์ = ไม่เอาขึ้นหน้าแรก)
- *
- * ✅ วัดจริงบนพร็อด 2026-09-09: ของบนหน้ารายการ ~90% ลดราคาจริง · 36/40 กินค่าคอมได้
- *    และราคาจากหน้ารายการ **ตรงกับราคาในฟีดเป๊ะ** ⇒ สองแหล่งไม่ขัดกัน
  *
  * Usage:
  *   php artisan lazada:scan-deals --dry
@@ -48,20 +49,22 @@ class LazadaScanDeals extends Command
     protected $signature = 'lazada:scan-deals
         {--account=2 : id ของ MarketplaceAccount (program_type=affiliate_native)}
         {--keyword= : ทำเฉพาะคำค้นนี้คำเดียว (ว่าง = ใช้ทุกคำที่ตั้งไว้ในหลังบ้าน)}
-        {--pages= : กวาดกี่หน้าต่อคำค้น (ว่าง = ตามที่ตั้งไว้ในหลังบ้าน)}
         {--limit= : เอาขึ้นหน้าแรกสูงสุดกี่ชิ้น (ว่าง = ตามที่ตั้งไว้ในหลังบ้าน)}
         {--min-discount= : ส่วนลดขั้นต่ำ % (ว่าง = ตามที่ตั้งไว้ในหลังบ้าน)}
         {--min-commission= : ค่าคอมขั้นต่ำ % (ว่าง = ตามที่ตั้งไว้ในหลังบ้าน)}
         {--max-price= : ราคาสูงสุด (ว่าง = ตามที่ตั้งไว้ในหลังบ้าน)}
         {--scheduled : ถูกเรียกจาก cron — เคารพสวิตช์เปิด/ปิดในหลังบ้าน}
-        {--dry : กวาดและรายงานอย่างเดียว ไม่เขียนฐานข้อมูล}';
+        {--dry : รายงานจากผลค้นที่มีอยู่ ไม่ฝากค้นเพิ่มและไม่เขียนฐานข้อมูล}';
 
     protected $description = '⚡ กวาดสินค้าที่ Lazada จัดโปรจริง (มีราคาก่อนลด + กินค่าคอมได้) ขึ้นแถบ Flash Deals';
 
-    /** ยิงฟีดยืนยันค่าคอมทีละกี่ id (ฟีดรับ limit สูงสุด 100) */
-    private const FEED_CHUNK = 20;
+    /** ถามฟีดทีละกี่ชิ้น (ฟีดรับสูงสุด 100) */
+    private const FEED_CHUNK = 100;
 
-    public function handle(LazadaDealScanner $scanner): int
+    /** ถามฟีดไม่เกินกี่ชิ้นต่อรอบ */
+    private const FEED_MAX = 600;
+
+    public function handle(LazadaDealFinds $finds): int
     {
         // 🎚️ สวิตช์ใหญ่ในหลังบ้าน — มีผลเฉพาะรอบที่ cron เรียก
         //    การกดปุ่ม "กวาดเดี๋ยวนี้" หรือรันมือจาก CLI ต้องทำงานได้เสมอ
@@ -93,7 +96,7 @@ class LazadaScanDeals extends Command
         $minRating = (float) ($filters['min_rating'] ?? 0);
         $minReviews = (int) ($filters['min_reviews'] ?? 0);
         $minSold = (int) ($filters['min_sold'] ?? 0);
-        $pages = max(1, (int) ($this->option('pages') ?: $limits['pages_per_keyword']));
+        $pages = $limits['pages_per_keyword'];
         $publishLimit = max(1, (int) ($this->option('limit') ?: $limits['publish_limit']));
         $maxPerSeed = max(1, (int) ($limits['max_per_seed'] ?? 99));
         $linkBudget = max(1, (int) $limits['link_budget']);
@@ -114,100 +117,40 @@ class LazadaScanDeals extends Command
             $minRating, $minReviews, $minSold));
         $this->newLine();
 
-        // ── 1) กวาดหน้ารายการ → ได้ผู้เข้าชิงพร้อมราคาก่อนลด ──────────────────
-        $candidates = [];
-        $seenTotal = 0;
+        $isDeal = fn (array $row) => $row['discount_percent'] >= $minDiscount && $row['discount_percent'] <= $maxDiscount
+            && $row['price'] >= $minPrice && $row['price'] <= $maxPrice;
 
-        foreach ($seeds as $seedIndex => $seed) {
-            $keptForSeed = 0;
+        // ── 1) ผลค้นจาก Chrome → ผู้เข้าชิงพร้อมราคาก่อนลด ──────────────────
+        $asked = $dry ? 0 : $finds->ask($seeds, $pages);
+        $found = $finds->recent($seeds, $pages);
+        $summary = ['asked' => $asked, 'searched' => $found['searched'], 'seen' => $found['seen'], 'candidates' => 0, 'published' => 0];
+        $this->line(sprintf('  ฝาก Chrome ค้นเพิ่ม %d หน้า · ผลค้นที่ใช้ได้ %d หน้า (%d ชิ้น)', $asked, $found['searched'], $found['seen']));
 
-            for ($page = 1; $page <= $pages; $page++) {
-                $rows = $scanner->search($seed['keyword'], $page);
-                $seenTotal += count($rows);
-
-                foreach ($rows as $row) {
-                    if (! $row['in_stock'] || $row['original_price'] === null) {
-                        continue;
-                    }
-                    if ($row['discount_percent'] < $minDiscount || $row['discount_percent'] > $maxDiscount) {
-                        continue;
-                    }
-                    if ($row['price'] < $minPrice || $row['price'] > $maxPrice) {
-                        continue;
-                    }
-
-                    // ด่านคุณภาพ — ส่วนลดอย่างเดียวเชื่อไม่ได้ (ผู้ขายตั้งราคาก่อนลดเองได้)
-                    // ต้องมีร่องรอยว่ามีคนซื้อจริงและพอใจจริงประกอบด้วย
-                    if ($row['rating'] < $minRating || $row['review_count'] < $minReviews || $row['sold_count'] < $minSold) {
-                        continue;
-                    }
-
-                    // ชิ้นเดียวกันอาจโผล่หลายคำค้น — เก็บครั้งแรก (คำค้นแรกให้หมวดที่ตรงกว่า)
-                    if (isset($candidates[$row['item_id']])) {
-                        continue;
-                    }
-
-                    $row['category_slug'] = $seed['category'];
-                    $row['seed_index'] = $seedIndex;
-                    $candidates[$row['item_id']] = $row;
-                    $keptForSeed++;
-                }
-
-                if (empty($rows)) {
-                    break;
-                }
-                usleep((int) $limits['listing_sleep_us']);
-            }
-
-            $this->line(sprintf('  %-28s → เข้าเกณฑ์ %d ชิ้น', mb_substr($seed['keyword'], 0, 28), $keptForSeed));
+        if ($found['searched'] === 0) {
+            return $this->nothing($dry, $summary, $finds->whyNothing());
         }
 
-        if (empty($candidates)) {
-            $this->warn('⚠️  ไม่พบสินค้าที่เข้าเกณฑ์เลย (ดูจากหน้ารายการ '.$seenTotal.' ชิ้น)');
-            $expired = $this->expireStaleDeals($dry);
-            $this->recordRun($dry, ['seen' => $seenTotal, 'candidates' => 0, 'published' => 0, 'expired' => $expired,
-                'note' => 'ไม่พบสินค้าที่เข้าเกณฑ์ — ลองผ่อนเกณฑ์ หรือเพิ่มคำค้น']);
+        // ด่านคุณภาพ — ส่วนลดอย่างเดียวเชื่อไม่ได้ (ผู้ขายตั้งราคาก่อนลดเองได้)
+        // ต้องมีร่องรอยว่ามีคนซื้อจริงและพอใจจริงประกอบด้วย
+        $candidates = collect($found['rows'])
+            ->filter(fn (array $row) => $isDeal($row) && $row['rating'] >= $minRating && $row['review_count'] >= $minReviews && $row['sold_count'] >= $minSold)
+            ->sortByDesc('discount_percent')->take(self::FEED_MAX)->keyBy('item_id');
+        $summary['candidates'] = $candidates->count();
 
-            return self::SUCCESS;
+        if ($candidates->isEmpty()) {
+            return $this->nothing($dry, $summary, 'Chrome อ่านหน้า Lazada ได้ '.number_format($found['seen']).' ชิ้น แต่ไม่มีชิ้นไหนผ่านเกณฑ์ ลองผ่อนเกณฑ์หรือเพิ่มคำค้น');
         }
 
-        // ลดมากอยู่หน้าสุด
-        uasort($candidates, fn ($a, $b) => $b['discount_percent'] <=> $a['discount_percent']);
-
-        // 🎯 คัดรายชื่อสั้นโดย "เฉลี่ยตามคำค้น" ก่อนไปยิงฟีด
-        //    ⚠️ ต้องทำก่อนยิง ไม่ใช่ตอนเขียนฐาน — ถ้าเอาท็อปตามส่วนลดล้วนไปยิง
-        //    โควตาฟีดจะถูกหมวดที่ลดหนักกินหมด แล้วพอมาตัดตอนเขียนก็เหลือของไม่พอเติมหน้าแรก
-        $shortlist = [];
-        $perSeedCount = [];
-        $crowdedSeed = 0;
-        foreach ($candidates as $itemId => $row) {
-            $seedIndex = $row['seed_index'] ?? 0;
-            if (($perSeedCount[$seedIndex] ?? 0) >= $maxPerSeed) {
-                $crowdedSeed++;
-
-                continue;
-            }
-            $perSeedCount[$seedIndex] = ($perSeedCount[$seedIndex] ?? 0) + 1;
-            $shortlist[(string) $itemId] = $row;
-
-            if (count($shortlist) >= $linkBudget * 2) {
-                break;
-            }
-        }
-
-        $this->newLine();
-        $this->info(sprintf('📋 ผู้เข้าชิง %d ชิ้น (จากที่เห็นทั้งหมด %d) → คัดเหลือ %d ชิ้น (ข้ามเพราะคำค้นเต็มโควตา %d)',
-            count($candidates), $seenTotal, count($shortlist), $crowdedSeed));
-
-        // ── 2) ยืนยันกับฟีด affiliate ว่า "กินค่าคอมได้" ────────────────────────
+        // ── 2) ถามฟีดทางการ: ราคาจริง + ค่าคอม + ยังมีของไหม ────────────────────
         $service = new LazadaAffiliateService($account);
-        $probeIds = array_keys($shortlist);
         $eligible = [];
+        $feedError = null;
 
-        foreach (array_chunk($probeIds, self::FEED_CHUNK) as $chunk) {
-            $feed = $service->getProductFeed(1, 1, 100, null, $chunk);
+        foreach ($candidates->keys()->chunk(self::FEED_CHUNK) as $chunk) {
+            $feed = $service->getProductFeed(1, 1, self::FEED_CHUNK, null, $chunk->values()->all());
             if (! $feed['ok']) {
-                $this->warn('  ⚠️  ฟีดตอบไม่สำเร็จ: '.($feed['error'] ?? 'ไม่ทราบสาเหตุ'));
+                $feedError = $feed['error'] ?? 'ไม่ทราบสาเหตุ';
+                $this->warn('  ⚠️  ฟีดตอบไม่สำเร็จ: '.$feedError);
 
                 continue;
             }
@@ -216,16 +159,49 @@ class LazadaScanDeals extends Command
             }
             usleep((int) $limits['link_sleep_us']);
         }
-
-        $this->info('🔗 กินค่าคอมได้ '.count($eligible).'/'.count($probeIds).' ชิ้น');
+        $summary['eligible'] = count($eligible);
+        $this->info('🔗 อยู่ในโปรแกรม affiliate '.count($eligible).'/'.$candidates->count().' ชิ้น');
 
         if (empty($eligible)) {
-            $this->warn('⚠️  ไม่มีชิ้นไหนอยู่ในโปรแกรม affiliate — ไม่เอาขึ้นหน้าแรก (ของที่ไม่ได้ค่าคอม ไม่คุ้มพื้นที่)');
-            $expired = $this->expireStaleDeals($dry);
-            $this->recordRun($dry, ['seen' => $seenTotal, 'candidates' => count($candidates), 'published' => 0, 'expired' => $expired,
-                'note' => 'ไม่มีชิ้นไหนกินค่าคอมได้ — ตรวจ User Token ของบัญชี affiliate']);
+            return $this->nothing($dry, $summary, $feedError !== null
+                ? 'ฟีดทางการของ Lazada ตอบไม่สำเร็จ ('.$feedError.') จึงยืนยันราคาไม่ได้'
+                : 'ไม่มีชิ้นไหนอยู่ในโปรแกรม affiliate ตรวจ User Token ของบัญชี affiliate');
+        }
 
-            return self::SUCCESS;
+        $deals = [];
+        $ended = [];
+        $lowCommission = 0;
+        foreach ($candidates as $itemId => $row) {
+            $feedItem = $eligible[(string) $itemId] ?? null;
+            if ($feedItem === null) {
+                continue;
+            }
+            $row = LazadaDealScanner::withFeedPrice($row, (float) $feedItem['price']);
+            if ($row === null || ! $isDeal($row) || $feedItem['out_of_stock']) {
+                $ended[] = (string) $itemId;
+
+                continue;
+            }
+            // ฟีดคืนค่าคอมเป็นเศษส่วน (0.05 = 5%)
+            $row['commission_percent'] = round(((float) $feedItem['commission_rate']) * 100, 2);
+            if ($row['commission_percent'] < $minCommission) {
+                $lowCommission++;
+
+                continue;
+            }
+            $deals[] = $row;
+        }
+        // ลดมากอยู่หน้าสุด (เรียงใหม่ เพราะราคาจริงทำให้ส่วนลดเปลี่ยน)
+        usort($deals, fn (array $a, array $b) => $b['discount_percent'] <=> $a['discount_percent']);
+        $summary += ['confirmed' => count($deals), 'not_a_deal' => count($ended), 'low_commission' => $lowCommission];
+        $this->info(sprintf('📋 เข้าเกณฑ์ %d ชิ้น → ราคาจริงยังลดถึงเกณฑ์ %d · ราคาจริงไม่ถึงเกณฑ์หรือหมด %d · ค่าคอมต่ำ %d',
+            $candidates->count(), count($deals), count($ended), $lowCommission));
+
+        if (! $dry) {
+            $this->endDeals($ended);
+        }
+        if ($deals === []) {
+            return $this->nothing($dry, $summary, 'ตรวจกับฟีดทางการแล้วไม่มีชิ้นไหนลดถึงเกณฑ์จริงและได้ค่าคอมถึงเกณฑ์');
         }
 
         // ── 3) ขอลิงก์ค่าคอม + เขียนลงฐาน ────────────────────────────────────
@@ -237,32 +213,25 @@ class LazadaScanDeals extends Command
 
         $published = 0;
         $noLink = 0;
-        $lowCommission = 0;
         $failed = 0;
+        $linksAsked = 0;
+        $perSeed = [];
         $verifiedAt = now();
 
-        foreach ($shortlist as $itemId => $row) {
-            if ($published >= $publishLimit) {
+        foreach ($deals as $row) {
+            if ($published >= $publishLimit || $linksAsked >= $linkBudget) {
                 break;
             }
-
-            // ⚠️ PHP แปลงคีย์ที่เป็นสตริงตัวเลข ("5223874171") เป็น int ให้อัตโนมัติ
-            //    ต้องแคสต์กลับก่อนใช้ ไม่งั้นเทียบกับคีย์ของ $eligible (สตริง) ไม่ตรง
-            $itemId = (string) $itemId;
-
-            $feedItem = $eligible[$itemId] ?? null;
-            if ($feedItem === null) {
+            // 🎯 เฉลี่ยตามคำค้น ไม่งั้นหมวดที่ลดหนักกินหน้าแรกหมด
+            if (($perSeed[$row['seed_index']] ?? 0) >= $maxPerSeed) {
                 continue;
             }
 
-            // ฟีดคืนค่าคอมเป็นเศษส่วน (0.05 = 5%)
-            $commissionPercent = round(((float) ($feedItem['commission_rate'] ?? 0)) * 100, 2);
-            if ($commissionPercent < $minCommission) {
-                $lowCommission++;
+            $itemId = (string) $row['item_id'];
+            $feedItem = $eligible[$itemId];
+            $commissionPercent = $row['commission_percent'];
 
-                continue;
-            }
-
+            $linksAsked++;
             $affiliateUrl = $service->getProductLink($itemId);
             usleep((int) $limits['link_sleep_us']);
 
@@ -271,6 +240,7 @@ class LazadaScanDeals extends Command
 
                 continue;
             }
+            $perSeed[$row['seed_index']] = ($perSeed[$row['seed_index']] ?? 0) + 1;
 
             if ($dry) {
                 $published++;
@@ -318,22 +288,16 @@ class LazadaScanDeals extends Command
             Cache::forget(StorefrontController::FLASH_DEALS_CACHE_KEY);
         }
 
-        $expired = $this->expireStaleDeals($dry);
+        $summary = ['published' => $published, 'no_link' => $noLink, 'failed' => $failed] + $summary;
+        if ($published === 0) {
+            return $this->nothing($dry, $summary, 'มีของเข้าเกณฑ์ '.count($deals).' ชิ้น แต่ขอลิงก์ค่าคอมไม่ได้หรือบันทึกไม่สำเร็จ รายละเอียดอยู่ใน log');
+        }
 
-        $this->recordRun($dry, [
-            'seen' => $seenTotal,
-            'candidates' => count($candidates),
-            'shortlisted' => count($shortlist),
-            'eligible' => count($eligible),
-            'published' => $published,
-            'no_link' => $noLink,
-            'low_commission' => $lowCommission,
-            'failed' => $failed,
-            'expired' => $expired,
-        ]);
+        $expired = $this->expireStaleDeals($dry);
+        $this->recordRun($dry, $summary + ['expired' => $expired]);
 
         $this->newLine();
-        $this->info(sprintf('✅ ขึ้นหน้าแรก %d ชิ้น | ไม่อยู่ในโปรแกรม/ไม่มีลิงก์ %d | ค่าคอมต่ำกว่าเกณฑ์ %d | ล้มเหลว %d | ดีลเก่าหมดอายุ %d%s',
+        $this->info(sprintf('✅ ขึ้นหน้าแรก %d ชิ้น | ไม่มีลิงก์ %d | ค่าคอมต่ำกว่าเกณฑ์ %d | ล้มเหลว %d | ดีลเก่าหมดอายุ %d%s',
             $published, $noLink, $lowCommission, $failed, $expired, $dry ? ' (dry-run ไม่ได้เขียนฐาน)' : ''));
 
         return self::SUCCESS;
@@ -354,6 +318,39 @@ class LazadaScanDeals extends Command
         }
 
         LazadaDealSettings::recordRun($summary + ['at' => now()->toIso8601String()]);
+    }
+
+    /**
+     * รอบนี้ไม่มีของขึ้นหน้าแรก — จดสาเหตุ และบอกแอดมินเมื่อเป็นแบบนี้มาหลายวัน
+     *
+     * @param  array<string,mixed>  $summary
+     */
+    private function nothing(bool $dry, array $summary, string $why): int
+    {
+        $this->warn('⚠️  '.$why);
+        $expired = $this->expireStaleDeals($dry);
+        $this->recordRun($dry, $summary + ['expired' => $expired, 'note' => $why]);
+
+        if (! $dry && $this->option('scheduled') && ($since = LazadaDealSettings::silentSince()) && LazadaDealSettings::alertDue()) {
+            app(RiderNotificationService::class)->notifyAdmins('Flash Deals ไม่มีของใหม่มา '.(int) abs($since->diffInDays(now())).' วันแล้ว', $why,
+                [], route('admin.lazada-hub.flash-deals.index'), 'sourcing_alert');
+            LazadaDealSettings::recordRun(['alerted_at' => now()->toIso8601String()] + LazadaDealSettings::lastRun());
+        }
+
+        return self::SUCCESS;
+    }
+
+    /**
+     * ฟีดบอกว่าชิ้นนี้ไม่ลดถึงเกณฑ์แล้วหรือหมด → ถือว่าดีลหมดอายุเดี๋ยวนี้ ไม่โชว์ราคาเก่าต่อจนครบชั่วโมง
+     *
+     * ย้อนเวลายืนยันไว้ แล้วให้ expireStaleDeals() ล้างป้ายที่เดียว (อายุความสดตั้งได้สูงสุด 7 วัน)
+     *
+     * @param  array<int,string>  $itemIds
+     */
+    private function endDeals(array $itemIds): void
+    {
+        Product::where('is_affiliate', true)->where('external_platform', 'lazada')->whereNotNull('deal_verified_at')
+            ->whereIn('external_product_id', $itemIds)->toBase()->update(['deal_verified_at' => now()->subDays(8)]);
     }
 
     /**
@@ -443,7 +440,7 @@ class LazadaScanDeals extends Command
         $shared = [
             'name' => $row['name'],
             'brand' => $row['brand'] ?: null,
-            'brand_id' => $row['brand_id'] ?: null,
+            'brand_id' => ($row['brand_id'] ?: ($feedItem['brand_id'] ?? '')) ?: null,
             'seller_id' => $row['seller_id'] ?: null,
             'seller_name' => $row['seller_name'] ?: null,
             'price' => $row['price'],
