@@ -115,6 +115,7 @@ $put('vendor_subscriptions', ['store_id' => $store->id, 'package_id' => $premium
 $ids['subscription'] = $put('vendor_subscriptions', ['store_id' => $store->id, 'package_id' => (int) DB::table('vendor_packages')->where('package_slug', 'basic')->value('id'), 'payment_status' => 'pending'],
     ['subscription_type' => 'monthly', 'amount' => 999, 'status' => 'pending']);
 $ids['store_slug'] = $store->store_slug;
+$ids['store'] = $store->id;
 $ids['product_slug'] = $products[0]->slug;
 $ids['product'] = $products[0]->id;
 
@@ -221,7 +222,7 @@ foreach (['ล้างเครื่องและลงโปรแกรม
     $sid = $put('services', ['slug' => 'demo-service-'.($i + 1)], ['category_id' => $cat->id, 'owner_id' => $b[1]->id, 'name' => $name, 'description' => 'ช่างไปถึงบ้าน ตรวจอาการก่อนแล้วแจ้งราคา ไม่ซ่อมไม่คิดค่าอะไหล่', 'short_description' => 'ช่างไปถึงบ้าน', 'base_price' => 450 + 350 * $i, 'duration_minutes' => 90, 'is_active' => true, 'average_rating' => 4.8, 'booking_count' => 9, 'min_booking_hours' => 2]);
     $ids['service'] ??= $sid;
 }
-$put('service_provider_categories', ['service_provider_id' => $prov, 'service_category_id' => $cat->id], ['provider_id' => $prov, 'category_id' => $cat->id]);
+$put('service_provider_categories', ['provider_id' => $prov, 'category_id' => $cat->id]);
 foreach ([['BK-DEMO-1', 'provider_on_way', 2, 'paid'], ['BK-DEMO-2', 'completed', -72, 'paid']] as $i => [$no, $state, $h, $pay]) {
     $bk = $put('service_bookings', ['booking_number' => $no], ['user_id' => $b[0]->id, 'service_id' => $ids['service'], 'category_id' => $cat->id, 'provider_id' => $prov, 'scheduled_at' => now()->addHours($h), 'service_duration_minutes' => 90, 'base_price' => 450, 'subtotal' => 450, 'total_amount' => 450, 'payment_method' => 'wallet', 'payment_status' => $pay,
         'status' => $state, 'customer_notes' => 'คอมเปิดไม่ติด', 'provider_accepted_at' => now()->subHour(), 'confirmed_at' => now()->subHour(), 'completed_at' => $state === 'completed' ? now()->subDays(3) : null, 'metadata' => ['address' => '99 ถนนพระราม 4 เขตบางรัก กรุงเทพฯ'], 'created_at' => now()->addHours($h)->subDay()]);
@@ -408,9 +409,11 @@ foreach ([['WD-DEMO-1', 500, 'completed', 6], ['WD-DEMO-2', 800, 'pending', 0]] 
     $put('withdrawal_requests', ['request_id' => $no], ['user_id' => $seller->id, 'wallet_id' => $shopWallet->id, 'amount' => $amount, 'fee' => 0, 'tax' => 0, 'net_amount' => $amount, 'currency' => 'THB', 'status' => $state, 'payment_method_id' => $bank, 'payment_type' => 'bank_transfer',
         'payment_details' => ['bank_name' => 'ธนาคารกสิกรไทย', 'account_name' => 'แม่ครัว ตัวอย่าง', 'account_number' => '0000000000'], 'payout_date' => now()->subDays($days)->addDays(3)->toDateString(), 'transfer_completed_at' => $state === 'completed' ? now()->subDays($days - 2) : null, 'created_at' => now()->subDays($days)]);
 }
-foreach ([['paid', 220, -9], ['available', 186, -1], ['pending', 110, null]] as $i => [$state, $amount, $days]) {
-    $put('earnings_ledger', ['user_id' => $seller->id, 'source_type' => 'order', 'source_id' => $orders->values()[$i]], ['earning_type' => 'seller_sale', 'gross_amount' => $amount, 'net_amount' => $amount, 'status' => $state, 'available_at' => $days === null ? null : now()->addDays($days + 2),
-        'paid_at' => $state === 'paid' ? now()->subDays(7) : null, 'description' => 'ขายสินค้า ออเดอร์ '.$orders->keys()[$i], 'created_at' => now()->subDays(3 + $i)]);
+// ยอดรายได้ใช้สูตรจริงของระบบ ตัวเลขในภาพสอนจะตรงกับยอดออเดอร์
+foreach ([['paid', 'DEMO-OLD-2', -9], ['available', 'DEMO-OLD-1', -1], ['pending', 'DEMO-1001', null]] as $i => [$state, $no, $days]) {
+    $pay = app(App\Services\OrderDistributionService::class)->sellerPayoutFor(App\Models\Order::findOrFail($orders[$no]), $seller->id);
+    $put('earnings_ledger', ['user_id' => $seller->id, 'source_type' => 'Order', 'source_id' => $orders[$no]], ['earning_type' => 'seller_sale', 'gross_amount' => $pay['items_gross'], 'platform_fee' => $pay['platform_fee'], 'vat_amount' => $pay['vat_amount'], 'mlm_commission' => $pay['referral_amount'], 'net_amount' => $pay['net_payout'],
+        'status' => $state, 'available_at' => $days === null ? null : now()->addDays($days + 2), 'paid_at' => $state === 'paid' ? now()->subDays(7) : null, 'description' => 'ขายสินค้า ออเดอร์ '.$no, 'created_at' => now()->subDays(3 + $i)]);
 }
 foreach ([[0, 'active', 4, 10, 64, 9], [1, 'expired', 30, -16, 120, 14]] as [$i, $state, $from, $to, $views, $sales]) {
     $put('new_product_promotions', ['product_id' => $products[$i]->id, 'store_id' => $store->id], ['requested_by' => $seller->id, 'status' => $state, 'starts_at' => now()->subDays($from), 'ends_at' => now()->addDays($to), 'views_during_promo' => $views, 'sales_during_promo' => $sales]);

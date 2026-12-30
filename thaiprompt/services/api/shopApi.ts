@@ -18,6 +18,7 @@ import {
   type Pagination,
 } from './client';
 import type { TpixPriceTag } from './tpixApi';
+import type { CartExpressOption } from '@/utils/expressDelivery';
 
 // =====================================================
 // สินค้า / ร้าน
@@ -30,6 +31,8 @@ export interface ProductStoreRef {
   logo: string | null;
   is_verified: boolean;
   rider_delivery: boolean;
+  /** 📦 ร้านส่งของด่วนได้ (server รุ่นเก่าไม่ส่ง) */
+  express_delivery?: boolean;
 }
 
 export interface ShopProduct {
@@ -159,6 +162,8 @@ export interface StoreListItem {
   isFeatured: boolean;
   productCount: number;
   rider_delivery: boolean;
+  /** 📦 ร้านส่งของด่วนได้ (server รุ่นเก่าไม่ส่ง) */
+  express_delivery?: boolean;
   /** ร้านเปิดรับออเดอร์อยู่ไหม (server รุ่นเก่าไม่ส่ง = ถือว่าเปิด) */
   is_open?: boolean;
 }
@@ -183,6 +188,8 @@ export interface StoreDetail {
   follower_count: number;
   joinedAt: string | null;
   rider_delivery: boolean;
+  /** 📦 ร้านส่งของด่วนได้ (server รุ่นเก่าไม่ส่ง) */
+  express_delivery?: boolean;
   cod_available: boolean;
   /** เจ้าของร้านยืนยันตัวตนแล้ว (ป้ายทอง) — คนละเรื่องกับ is_verified ของร้าน */
   owner_verified?: boolean;
@@ -371,8 +378,12 @@ export const getStoreProducts = async (
 // ตะกร้า
 // =====================================================
 
-/** pickup = ลูกค้ามารับที่ร้านเอง (ค่าส่ง 0 ไม่ต้องใช้ที่อยู่) — server รุ่นเก่าไม่รู้จัก */
-export type DeliveryMethod = 'parcel' | 'rider' | 'pickup';
+/**
+ * pickup = ลูกค้ามารับที่ร้านเอง (ค่าส่ง 0 ไม่ต้องใช้ที่อยู่) — server รุ่นเก่าไม่รู้จัก
+ * express = 📦 ส่งของด่วน ผู้ซื้อเรียกคนส่งของเองหลังร้านเตรียมเสร็จ (2026-12-30)
+ * rider = เฉพาะออเดอร์จากเครื่อง POS และออเดอร์เก่า สั่งผ่านแอปไม่ได้แล้ว
+ */
+export type DeliveryMethod = 'parcel' | 'express' | 'rider' | 'pickup';
 
 /** จุดรับของที่ร้าน */
 export interface StorePickupPoint {
@@ -445,6 +456,8 @@ export interface CartStoreGroup {
   rider: CartRiderQuote;
   /** รับที่ร้าน — server รุ่นเก่าไม่ส่ง = ใช้ไม่ได้ */
   pickup: CartPickupOption;
+  /** 📦 ส่งของด่วน — server รุ่นเก่าไม่ส่ง = ใช้ไม่ได้ */
+  express: CartExpressOption;
   cod: { available: boolean; reason: string | null; limit: number | null };
   /** ร้านนี้มีสินค้าที่ต้องจัดส่ง (ไม่ใช่ดิจิทัลล้วน) — server รุ่นเก่าไม่ส่ง */
   has_physical?: boolean;
@@ -511,6 +524,12 @@ export interface Cart {
     free_shipping_threshold: number | null;
     amount_to_free_shipping: number | null;
     rider_available: boolean;
+    /** 📦 ทุกร้านที่มีของต้องส่งเลือกส่งของด่วนได้ */
+    express_available: boolean;
+    /** server รู้จัก "ส่งของด่วน" — false = server รุ่นเก่า ซ่อนตัวเลือก */
+    express_supported: boolean;
+    /** ค่าเรียกคนส่งของต่อหนึ่งร้าน (จ่ายตอนเรียก ไม่รวมในยอดนี้) */
+    express_call_fee: number;
     /** ทุกร้านในตะกร้า (ที่มีของจริง) เปิดรับที่ร้าน — server รุ่นเก่าไม่ส่ง = false */
     pickup_available: boolean;
     /** server รู้จัก "รับที่ร้าน" (ส่งคีย์ pickup_available มา) — false = server รุ่นเก่า ซ่อนตัวเลือก */
@@ -564,8 +583,6 @@ export interface CheckoutBody {
   delivery_method?: DeliveryMethod;
   coupon_code?: string;
   note?: string;
-  /** ล็อกเรียกไรเดอร์คนโปรด (เฉพาะส่งด้วยไรเดอร์) — ไม่มีสิทธิ์ = 422 RIDER_LOCK_NOT_ALLOWED */
-  preferred_rider_id?: number;
   /** ยอดรวมที่ผู้ซื้อเห็นตอนกดยืนยัน — server คิดได้มากกว่านี้ = 409 PRICE_CHANGED (ไม่ตัดเงิน) */
   expected_total?: number;
 }
@@ -822,6 +839,8 @@ export interface ShopOrder {
   rider: ShopOrderRider | null;
   /** รับที่ร้าน (ค่าดิบ — ใช้ normalizeOrderPickup ก่อน) · null/ไม่มี = ไม่ใช่รับที่ร้าน หรือ server รุ่นเก่า */
   pickup?: unknown;
+  /** 📦 ส่งของด่วน (ค่าดิบ — ใช้ normalizeOrderExpress ก่อน) · null/ไม่มี = ไม่ได้เลือกส่งของด่วน หรือ server รุ่นเก่า */
+  express?: unknown;
   can_cancel: boolean;
   /** ร้านเตรียมของช้าเกิน 45 นาที / หาไรเดอร์ไม่ได้เกิน 30 นาที → ผู้ซื้อยกเลิกเองได้ (server เก่าไม่ส่ง) */
   buyer_can_cancel?: boolean;
@@ -880,6 +899,15 @@ export const getMyOrder = (orderId: number): Promise<ApiResult<ShopOrder>> => ap
  */
 export const cancelMyOrder = (orderId: number, reason?: string): Promise<ApiResult<ShopOrder>> =>
   apiPost<ShopOrder>(`/orders/${orderId}/cancel`, reason ? { reason } : {});
+
+/**
+ * 📦 ส่งของด่วน: เรียกคนส่งของให้ออเดอร์นี้ — ล็อกค่าเรียกจากกระเป๋า เรียกซ้ำ = ได้งานเดิม ไม่ตัดเงินซ้ำ
+ * 422 INSUFFICIENT_BALANCE (data.shortfall) · 409 ACTION_NOT_ALLOWED
+ */
+export const callOrderCourier = (
+  orderId: number,
+  input: { weight: string; vehicle: string; note?: string }
+): Promise<ApiResult<ShopOrder>> => apiPost<ShopOrder>(`/orders/${orderId}/courier`, input);
 
 /** delivered → completed */
 export const confirmOrderReceived = (orderId: number): Promise<ApiResult<ShopOrder>> =>

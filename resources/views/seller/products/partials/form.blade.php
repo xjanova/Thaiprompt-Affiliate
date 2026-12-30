@@ -429,7 +429,7 @@
                     </span>
                 </div>
                 @if($ss['rider_enabled'] ?? false)
-                    <div class="sv4-hint" style="margin-top:8px;">🛵 ถ้าลูกค้าเลือกส่งด้วยไรเดอร์ ค่าส่งคิดตามระยะทางจริง แทนค่าส่งพัสดุด้านบน</div>
+                    <div class="sv4-hint" style="margin-top:8px;">📦 ถ้าลูกค้าเลือกส่งของด่วน บิลจะไม่มีค่าส่ง ลูกค้าตกลงค่าวิ่งกับคนส่งเอง</div>
                 @endif
             </div>
 
@@ -585,7 +585,7 @@
                             ค่าส่งที่ลูกค้าจ่ายเข้าร้านเต็มจำนวน (ไม่หัก GP) → ร้านได้รวม <b class="tp-num" x-text="money(sf.seller_receive_one)"></b> ต่อออเดอร์ 1 ชิ้น ก่อนหักค่าขนส่งที่จ่ายจริง
                         </div>
                         <template x-if="sf.rider_enabled">
-                            <div class="sv4-hint" style="margin-top:6px;">🛵 ลูกค้าเลือกไรเดอร์ได้ — ค่าส่งไรเดอร์คิดตามระยะทางตอนสั่ง</div>
+                            <div class="sv4-hint" style="margin-top:6px;">📦 ถ้าลูกค้าเลือกส่งของด่วน บิลจะไม่มีค่าส่ง</div>
                         </template>
                     </div>
                 </template>

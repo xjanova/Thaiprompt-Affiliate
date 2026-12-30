@@ -4,6 +4,8 @@ namespace App\Services\Classroom;
 
 use App\Services\Eve\EveTourCatalog;
 use App\Services\Marketplace\MarketTimeouts;
+use App\Services\SellerPayoutService;
+use App\Services\Shop\ExpressDeliveryService;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Route;
@@ -487,6 +489,8 @@ class ClassroomGuideCatalog
         return [
             '{no_rider_buyer_cancel_minutes}' => (string) $this->timeouts->noRiderBuyerCancelMinutes(),
             '{no_rider_auto_cancel_minutes}' => (string) $this->timeouts->noRiderAutoCancelMinutes(),
+            '{express_fee}' => (string) (float) app(ExpressDeliveryService::class)->callFee(),
+            '{express_confirm_hours}' => (string) app(SellerPayoutService::class)->expressConfirmHours(),
         ];
     }
 

@@ -4,6 +4,7 @@
  * - แสดงปุ่มเฉพาะที่อยู่ใน allowed_actions จาก server เท่านั้น:
  *     confirm (ยืนยันรับออเดอร์) · request_rider (เรียกไรเดอร์) · ship (เลขพัสดุ + ขนส่ง)
  *     deliver (ยืนยันส่งถึง) · cancel (ต้องเลือกเหตุผล — DeclineReasonSheet)
+ * - 📦 ส่งของด่วน (2026-12-30): "ของพร้อมส่ง" → ผู้ซื้อเรียกคนส่งเอง → สแกนรหัสของคนที่มารับ (ปุ่มชุดเดียวกับรับที่ร้าน)
  * - ออเดอร์ที่จ่ายแล้วแต่ร้านยกเลิกหรือไม่กดรับ = มีลิงก์ไปเรื่องที่แอดมินตรวจ
  * - 409 ACTION_NOT_ALLOWED → แจ้งแล้วโหลดใหม่ (มีคนกดไปก่อน/สถานะเปลี่ยน)
  * - รีเฟรชอัตโนมัติ (ไรเดอร์กำลังวิ่ง 15 วินาที, ปกติ 30 วินาที) + ดึงลงเพื่อรีเฟรช
@@ -63,6 +64,7 @@ import { OrderChatPanel } from '@/components/shop/OrderChatPanel';
 import { IconTile, NoticeBanner, RiderBoostSheet, type RiderBoostChoice } from '@/components/merchant';
 import { QrScannerSheet } from '@/components/handover/QrScannerSheet';
 import { looksLikePickupQr, normalizeSellerPickup, pickupLockMinutesLeft } from '@/utils/storePickup';
+import { normalizeSellerExpress } from '@/utils/expressDelivery';
 import { RiderPickupQrCard } from '@/components/merchant/RiderPickupQrCard';
 import { DeclineReasonSheet } from '@/components/merchant/DeclineReasonSheet';
 import { OrderCaseLink } from '@/components/merchant/OrderCaseKit';
@@ -365,7 +367,8 @@ export default function MerchantOrderDetailScreen() {
 
   // ---------- รับที่ร้าน ----------
   const markPickupReady = () => {
-    Alert.alert('ของพร้อมให้รับแล้ว?', 'ระบบจะแจ้งเตือนลูกค้าให้มารับที่ร้าน แพ็กของให้เรียบร้อยก่อนนะ', [
+    const toCourier = detail?.order.delivery_method === 'express';
+    Alert.alert(toCourier ? 'ของพร้อมส่งแล้ว?' : 'ของพร้อมให้รับแล้ว?', toCourier ? 'ระบบจะแจ้งผู้ซื้อให้เรียกคนส่งมารับของที่ร้าน แพ็กของให้เรียบร้อยก่อนนะ' : 'ระบบจะแจ้งเตือนลูกค้าให้มารับที่ร้าน แพ็กของให้เรียบร้อยก่อนนะ', [
       { text: 'ยังก่อน', style: 'cancel' },
       { text: 'แจ้งลูกค้า', onPress: () => perform({ action: 'pickup_ready' }) },
     ]);
@@ -541,7 +544,8 @@ export default function MerchantOrderDetailScreen() {
   const isRider = order.delivery_method === 'rider';
   const pickup = normalizeSellerPickup(detail.pickup);
   const isPickup = order.delivery_method === 'pickup' || !!pickup;
-  const pickupLockMinutes = pickupLockMinutesLeft(pickup?.code_locked_until ?? null);
+  const express = normalizeSellerExpress(detail.express);
+  const pickupLockMinutes = pickupLockMinutesLeft(pickup?.code_locked_until ?? express?.code_locked_until ?? null);
   // ยอดที่ร้านได้รับจริง (server คิดให้) — แถวที่เป็น 0 ไม่แสดง · บวก = เงินเข้า, ลบ = ถูกหัก
   const payout = detail.totals.payout ?? null;
   const payoutRows = payout
@@ -597,6 +601,8 @@ export default function MerchantOrderDetailScreen() {
       ? { icon: 'hourglass', text: 'รอลูกค้าชำระเงิน ชำระแล้วจะยืนยันออเดอร์ได้' }
       : riderActive
         ? { icon: 'moped', text: 'ไรเดอร์กำลังดำเนินการ ติดตามสถานะได้ด้านล่าง' }
+        : express
+          ? { icon: 'moped', text: express.stage_text }
         : { icon: 'hourglass', text: 'รอขั้นตอนถัดไป ระบบจะอัปเดตให้อัตโนมัติ' };
 
   return (
@@ -641,8 +647,8 @@ export default function MerchantOrderDetailScreen() {
           >
             {detail.customer?.name || 'ลูกค้า'}
           </MetaLine>
-          <MetaLine icon={isPickup ? 'storefront' : isRider ? 'moped' : 'package'} color={colors.textMuted}>
-            {isPickup ? 'ลูกค้ารับที่ร้าน' : isRider ? 'ส่งด้วยไรเดอร์' : 'ส่งพัสดุ'} · {order.payment_method_label || order.payment_method} ·{' '}
+          <MetaLine icon={isPickup ? 'storefront' : isRider || express ? 'moped' : 'package'} color={colors.textMuted}>
+            {isPickup ? 'ลูกค้ารับที่ร้าน' : isRider ? 'ส่งด้วยไรเดอร์' : express ? express.name : 'ส่งพัสดุ'} · {order.payment_method_label || order.payment_method} ·{' '}
             {order.payment_status_label || order.payment_status}
           </MetaLine>
           <MetaLine icon="clock" color={colors.textFaint}>
@@ -716,8 +722,8 @@ export default function MerchantOrderDetailScreen() {
             )}
             {allowed.has('pickup_ready') && (
               <Button3D
-                title="พร้อมให้รับแล้ว"
-                icon="storefront"
+                title={express ? 'ของพร้อมส่ง' : 'พร้อมให้รับแล้ว'}
+                icon={express ? 'package' : 'storefront'}
                 size="lg"
                 fullWidth
                 loading={acting === 'pickup_ready'}
@@ -728,7 +734,7 @@ export default function MerchantOrderDetailScreen() {
             {allowed.has('pickup_complete') && (
               <>
                 <Button3D
-                  title="ลูกค้ามารับ — สแกน QR"
+                  title={express ? 'คนส่งมารับ สแกน QR' : 'ลูกค้ามารับ สแกน QR'}
                   icon="scan"
                   variant="primary"
                   size="lg"
@@ -738,7 +744,7 @@ export default function MerchantOrderDetailScreen() {
                   onPress={() => openPickupScan('camera')}
                 />
                 <Button3D
-                  title="กรอกรหัส 6 หลักจากลูกค้า"
+                  title={express ? 'กรอกรหัส 6 หลักจากคนส่ง' : 'กรอกรหัส 6 หลักจากลูกค้า'}
                   icon="key"
                   variant="ghost"
                   size="md"
@@ -811,6 +817,43 @@ export default function MerchantOrderDetailScreen() {
             {!!pickup?.picked_up_at && (
               <MetaLine icon="check-circle" color={colors.success}>
                 ลูกค้ารับของแล้วเมื่อ {formatThaiDateTime(pickup.picked_up_at)}
+              </MetaLine>
+            )}
+            {pickupLockMinutes > 0 && (
+              <MetaLine icon="lock-key" color={colors.danger}>
+                ใส่รหัสผิดหลายครั้ง ล็อกการยืนยันอีกประมาณ {pickupLockMinutes} นาที
+              </MetaLine>
+            )}
+          </View>
+        </Card3D>
+        </TourTarget>
+      )}
+
+      {/* ---------- 📦 ส่งของด่วน ---------- */}
+      {!!express && (
+        <TourTarget id="shop.order-app.express">
+        <Card3D padding={spacing.lg} style={styles.block}>
+          <View style={styles.rowBetween}>
+            <IconTile icon="moped" tone="gold" />
+            <View style={styles.flex}>
+              <Text style={[typography.caption, { color: colors.textMuted }]}>{express.name}</Text>
+              <Text style={[typography.h3, { color: colors.textStrong }]}>{express.stage_text}</Text>
+            </View>
+          </View>
+          <View style={[styles.meta, { borderTopColor: colors.divider }]}>
+            {!!express.courier && (
+              <MetaLine icon="user" color={colors.text}>
+                คนส่ง {express.courier.name}
+              </MetaLine>
+            )}
+            {allowed.has('pickup_complete') && (
+              <MetaLine icon="lock-key" color={colors.textMuted}>
+                สแกนหรือขอรหัสก่อนยื่นของทุกครั้ง ผู้ซื้อมารับเองก็ใช้รหัสเดียวกัน
+              </MetaLine>
+            )}
+            {!['completed', 'cancelled'].includes(express.stage) && (
+              <MetaLine icon="wallet" color={colors.textMuted}>
+                เงินเข้ากระเป๋าร้านเมื่อผู้ซื้อได้ของแล้ว
               </MetaLine>
             )}
             {pickupLockMinutes > 0 && (
@@ -1161,21 +1204,21 @@ export default function MerchantOrderDetailScreen() {
       {/* รับที่ร้าน: สแกน QR ของลูกค้า (ตัวสแกนเดียวกับที่ใช้ส่งมอบกับไรเดอร์) + กรอกรหัส 6 หลักสำรอง */}
       <QrScannerSheet
         visible={pickupScanOpen}
-        title="สแกน QR รับของของลูกค้า"
+        title={express ? 'สแกน QR รับของ' : 'สแกน QR รับของของลูกค้า'}
         onClose={() => {
           if (!pickupBusy) setPickupScanOpen(false);
         }}
         onScanned={onPickupScanned}
         initialMode={pickupScanMode}
         busy={pickupBusy}
-        hint={pickupError || 'ให้ลูกค้าเปิดหน้าคำสั่งซื้อในแอป แล้ววาง QR ให้อยู่ในกรอบ'}
+        hint={pickupError || (express ? 'ให้คนส่งเปิดหน้างาน แล้ววาง QR ให้อยู่ในกรอบ' : 'ให้ลูกค้าเปิดหน้าคำสั่งซื้อในแอป แล้ววาง QR ให้อยู่ในกรอบ')}
         codeError={pickupError}
         scanResetKey={pickupResetKey}
         codeFallback={{
           length: 6,
           onSubmit: submitPickupCode,
-          label: 'สแกนไม่ได้? กรอกรหัส 6 หลักจากลูกค้า',
-          hint: 'ขอให้ลูกค้าอ่านรหัส 6 หลักใต้ QR ในหน้าคำสั่งซื้อ',
+          label: `สแกนไม่ได้? กรอกรหัส 6 หลักจาก${express ? 'คนส่ง' : 'ลูกค้า'}`,
+          hint: express ? 'ขอให้คนส่งอ่านรหัส 6 หลักใต้ QR ในหน้างาน' : 'ขอให้ลูกค้าอ่านรหัส 6 หลักใต้ QR ในหน้าคำสั่งซื้อ',
         }}
       />
     </Screen>

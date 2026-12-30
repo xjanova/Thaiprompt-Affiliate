@@ -24,6 +24,7 @@ use Illuminate\Support\Facades\Http;
 use Laravel\Sanctum\Sanctum;
 use Tests\Feature\RiderR2\Concerns\BuildsRiderSocialFixtures;
 use Tests\Feature\Shop\Concerns\BuildsShopFixtures;
+use Tests\Feature\Shop\Concerns\OrdersFromCounter;
 use Tests\TestCase;
 
 /**
@@ -36,11 +37,13 @@ class RiderPickerEtaTest extends TestCase
 {
     use BuildsRiderSocialFixtures;
     use BuildsShopFixtures;
+    use OrdersFromCounter;
     use RefreshDatabase;
 
     protected function setUp(): void
     {
         parent::setUp();
+        $this->orderFromCounter();
 
         Http::fake();
         Cache::flush();

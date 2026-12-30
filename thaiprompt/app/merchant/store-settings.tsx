@@ -190,7 +190,7 @@ const validate = (f: FormState, systemMaxKm: number): Errors => {
   money('free_shipping_threshold', 'ยอดส่งฟรี');
   money('minimum_order_amount', 'ยอดสั่งซื้อขั้นต่ำ');
   if (f.rider_delivery_enabled && (f.pickup_latitude === null || f.pickup_longitude === null)) {
-    e.pickup_latitude = 'เปิดส่งด้วยไรเดอร์ต้องปักหมุดจุดรับของก่อน';
+    e.pickup_latitude = 'เปิดส่งของด่วนต้องปักหมุดจุดรับของก่อน';
   } else if (f.store_pickup_enabled && (f.pickup_latitude === null || f.pickup_longitude === null)) {
     e.pickup_latitude = 'เปิดให้ลูกค้ามารับที่ร้านต้องปักหมุดจุดรับของก่อน';
   }
@@ -795,13 +795,13 @@ export default function StoreSettingsScreen() {
           </TourTarget>
         </FormCard>
 
-        {/* ---------- ส่งด้วยไรเดอร์ + จุดรับของ ---------- */}
-        <FormCard icon="moped" title="ส่งด้วยไรเดอร์" tone="gold" subtitle="ไรเดอร์ของแพลตฟอร์มมารับของที่ร้านไปส่งลูกค้าใกล้ๆ">
+        {/* ---------- 📦 ส่งของด่วน + จุดรับของ (สวิตช์เดียวกับไรเดอร์ของเครื่อง POS) ---------- */}
+        <FormCard icon="moped" title="ส่งของด่วนและจุดรับของ" tone="gold" subtitle="ผู้ซื้อเรียกคนส่งมารับของที่ร้านและจ่ายค่าส่งเอง">
           <TourTarget id="shop.store-app.rider-switch">
           <ToggleRow
             icon="moped"
-            title="เปิดส่งด้วยไรเดอร์"
-            description={hasPin ? 'ปักหมุดจุดรับของแล้ว' : 'ต้องปักหมุดจุดรับของก่อน'}
+            title="เปิดส่งของด่วน"
+            description={hasPin ? 'ของพร้อมแล้วกด "ของพร้อมส่ง" เงินเข้าร้านเมื่อผู้ซื้อได้ของ ใช้ร่วมกับไรเดอร์ของเครื่อง POS' : 'ต้องปักหมุดจุดรับของก่อน'}
             value={form.rider_delivery_enabled}
             onValueChange={(v) => setFlag('rider_delivery_enabled', v)}
           />
@@ -846,7 +846,7 @@ export default function StoreSettingsScreen() {
               </Text>
             </View>
           ) : (
-            <NoticeBanner tone="warning" text="ยังไม่ได้ปักหมุด ไรเดอร์จะยังรับงานของร้านไม่ได้" style={styles.gapSm} />
+            <NoticeBanner tone="warning" text="ยังไม่ได้ปักหมุด ผู้ซื้อจะยังเลือกส่งของด่วนหรือรับที่ร้านไม่ได้" style={styles.gapSm} />
           )}
           {!!errors.pickup_latitude && <Text style={[typography.caption, styles.gapXs, { color: colors.danger }]}>{errors.pickup_latitude}</Text>}
           <View style={styles.fieldRow}>
@@ -867,7 +867,7 @@ export default function StoreSettingsScreen() {
                 style={styles.gapMd}
                 onPress={() => {
                   if (form.rider_delivery_enabled) {
-                    Alert.alert('ยังเปิดส่งด้วยไรเดอร์อยู่', 'ปิด "เปิดส่งด้วยไรเดอร์" ก่อน แล้วค่อยเอาหมุดออก');
+                    Alert.alert('ยังเปิดส่งของด่วนอยู่', 'ปิด "เปิดส่งของด่วน" ก่อน แล้วค่อยเอาหมุดออก');
                     return;
                   }
                   if (form.store_pickup_enabled) {
@@ -891,16 +891,16 @@ export default function StoreSettingsScreen() {
             maxLength={500}
           />
           </TourTarget>
-          {/* 🛵 (2026-12-19) ร้านกำหนดระยะส่งไกลสุดเอง */}
+          {/* 🛵 (2026-12-19) ระยะส่งไกลสุดของไรเดอร์ — ใช้กับออเดอร์จากเครื่อง POS เท่านั้น */}
           <TourTarget id="shop.store-app.rider-distance">
           <Field
-            label="ส่งได้ไกลสุด (กม.)"
+            label="ไรเดอร์จากเครื่อง POS ส่งไกลสุด (กม.)"
             value={form.rider_max_distance_km}
             onChangeText={setMoneyText('rider_max_distance_km')}
             error={errors.rider_max_distance_km}
             keyboardType="decimal-pad"
             placeholder={`ว่าง = ${store?.rider_max_distance_system_km ?? 15} กม. (เพดานระบบ)`}
-            hint="ลูกค้าที่อยู่ไกลกว่านี้เลือกส่งด้วยไรเดอร์ไม่ได้"
+            hint="ส่งของด่วนไม่ใช้ค่านี้ ผู้ซื้อตกลงระยะกับคนส่งเอง"
           />
           <View style={styles.presetRow}>
             {KM_PRESETS.filter((km) => km <= (store?.rider_max_distance_system_km ?? 15)).map((km) => (
@@ -927,7 +927,7 @@ export default function StoreSettingsScreen() {
             <IconTile icon="moped" tone="gold" size={40} />
             <View style={styles.flex}>
               <Text style={[typography.bodyStrong, { color: colors.textStrong }]}>ไรเดอร์ของร้าน</Text>
-              <Text style={[typography.caption, { color: colors.textMuted }]}>ไรเดอร์คนโปรด และไรเดอร์ที่แบน</Text>
+              <Text style={[typography.caption, { color: colors.textMuted }]}>ใช้ตอนเรียกไรเดอร์ให้ออเดอร์จากเครื่อง POS</Text>
             </View>
             <Icon name="caret-right" size={18} color={colors.textFaint} />
           </Pressable>
@@ -951,7 +951,7 @@ export default function StoreSettingsScreen() {
             <View style={styles.flex}>
               <Text style={[typography.bodyStrong, { color: colors.textStrong }]}>ค่าตอบแทนไรเดอร์</Text>
               <Text style={[typography.caption, { color: colors.textMuted }]}>
-                เติมโบนัสให้ไรเดอร์รับงานไวขึ้น หรือเปิดส่งฟรี · มีผู้ช่วย AI แนะนำ
+                ใช้กับออเดอร์จากเครื่อง POS เติมโบนัสให้ไรเดอร์รับงานไวขึ้น
               </Text>
             </View>
             <Icon name="caret-right" size={18} color={colors.textFaint} />
@@ -1003,7 +1003,7 @@ export default function StoreSettingsScreen() {
         title="ขอใช้ตำแหน่งเพื่อปักหมุดร้าน"
         description="แอปจะอ่านตำแหน่งครั้งเดียวตอนคุณกดปุ่มนี้ เพื่อปักหมุดจุดรับของของร้าน"
         reasons={[
-          { icon: 'moped', text: 'ไรเดอร์ใช้หมุดนี้มารับของที่ร้าน และคำนวณค่าส่งตามระยะทางจริง' },
+          { icon: 'moped', text: 'คนส่งใช้หมุดนี้มารับของที่ร้าน' },
           { icon: 'lock', text: 'ไม่ติดตามตำแหน่งเบื้องหลัง อ่านครั้งเดียวตอนกดเท่านั้น' },
           { icon: 'hand-tap', text: 'ไม่อยากให้สิทธิ์ก็แตะบนแผนที่เพื่อปักหมุดเองได้' },
         ]}

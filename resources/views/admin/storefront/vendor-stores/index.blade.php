@@ -93,7 +93,7 @@
                     <option value="closed" @selected(request('status') === 'closed')>ปิดถาวร (ใบสมัครถูกปฏิเสธ/บัญชีถูกลบ)</option>
                     <option value="verified" @selected(request('status') === 'verified')>ยืนยันแล้ว</option>
                     <option value="featured" @selected(request('status') === 'featured')>ร้านแนะนำ</option>
-                    <option value="rider" @selected(request('status') === 'rider')>ส่งด้วยไรเดอร์</option>
+                    <option value="rider" @selected(request('status') === 'rider')>ส่งของด่วน</option>
                 </select>
             <select aria-label="เรียงตาม" name="sort_by" class="tr-select">
                     <option value="created_at" @selected(request('sort_by', 'created_at') === 'created_at')>สมัครล่าสุด</option>
@@ -134,7 +134,7 @@
                                         <div class="flex gap-[4px] flex-wrap mt-[3px]">
                                             @if($store->is_verified)<span class="tr-pill" style="{{ $pill($c['info']) }}"><i class="fas fa-check" aria-hidden="true"></i> ยืนยันแล้ว</span>@endif
                                             @if($store->vat_registered)<span class="tr-pill">VAT</span>@endif
-                                            @if($store->rider_delivery_enabled)<span class="tr-pill"><i class="fas fa-motorcycle" aria-hidden="true"></i> ไรเดอร์</span>@endif
+                                            @if($store->rider_delivery_enabled)<span class="tr-pill"><i class="fas fa-motorcycle" aria-hidden="true"></i> ส่งของด่วน</span>@endif
                                         </div>
                                     </div>
                                 </div>

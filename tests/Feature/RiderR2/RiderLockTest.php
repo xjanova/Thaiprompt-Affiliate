@@ -23,6 +23,7 @@ use Tests\Feature\Rider\Fixtures\FakeDeliverableSource;
 use Tests\Feature\RiderR2\Concerns\BuildsRiderSocialFixtures;
 use Tests\Feature\RiderR2\Fixtures\LockableFakeSource;
 use Tests\Feature\Shop\Concerns\BuildsShopFixtures;
+use Tests\Feature\Shop\Concerns\OrdersFromCounter;
 use Tests\TestCase;
 
 /**
@@ -38,6 +39,7 @@ class RiderLockTest extends TestCase
 {
     use BuildsRiderSocialFixtures;
     use BuildsShopFixtures;
+    use OrdersFromCounter;
     use RefreshDatabase;
 
     /** (2026-10-13) เส้นรับงาน/ไม่สนใจงานของไรเดอร์ต้องมาจากแอป X-App-Build ≥ rider.min_app_build */
@@ -46,6 +48,7 @@ class RiderLockTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        $this->orderFromCounter();
 
         Http::fake();
         Cache::flush();

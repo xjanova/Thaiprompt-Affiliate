@@ -113,7 +113,7 @@ class CheckoutController extends Controller
         $wallet = Wallet::personal()->where('user_id', auth()->id())->first();
         $walletBalance = $wallet ? $wallet->balance : 0;
 
-        // 🛵 (2026-09-26) ส่งด้วยไรเดอร์ / เก็บเงินปลายทาง / คูปอง — คิดด้วยกฎชุดเดียวกับแอป (ShopCartService)
+        // 📦 (2026-09-26) ส่งของด่วน / รับที่ร้าน / คูปอง — คิดด้วยกฎชุดเดียวกับแอป (ShopCartService)
         //    หน้าเว็บขอยอดใหม่ผ่าน checkout.quote ทุกครั้งที่เปลี่ยนที่อยู่/วิธีส่ง/คูปอง
         $defaultAddress = $addresses->first();
         $quote = $this->webQuote(auth()->user(), [
@@ -151,7 +151,7 @@ class CheckoutController extends Controller
     {
         $validated = $request->validate([
             'address_id' => ['nullable', 'integer'],
-            'delivery_method' => ['nullable', 'in:parcel,rider,pickup'],
+            'delivery_method' => ['nullable', 'in:'.implode(',', Order::DELIVERY_METHODS)],
             'coupon_code' => ['nullable', 'string', 'max:50'],
         ]);
 
@@ -177,7 +177,7 @@ class CheckoutController extends Controller
     }
 
     /**
-     * ปักหมุดตำแหน่งให้ที่อยู่จัดส่ง (JSON) — ต้องมีพิกัดก่อนเลือกส่งด้วยไรเดอร์
+     * ปักหมุดตำแหน่งให้ที่อยู่จัดส่ง (JSON) — ต้องมีพิกัดก่อนเลือกส่งของด่วน
      */
     public function saveAddressLocation(Request $request): JsonResponse
     {
@@ -256,7 +256,7 @@ class CheckoutController extends Controller
     /**
      * สั่งซื้อด้วยกฎเดียวกับแอป (กระเป๋าเงิน / พร้อมเพย์ / TPIX / บัตร / โอนธนาคาร — ไม่มีเก็บเงินปลายทางแล้ว)
      *
-     * - แยกออเดอร์ตามร้าน · ส่งด้วยไรเดอร์ (ต้องปักหมุดที่อยู่) · คูปองตรวจกับตารางจริง
+     * - แยกออเดอร์ตามร้าน · ส่งของด่วน (ต้องปักหมุดที่อยู่) · คูปองตรวจกับตารางจริง
      * - กระเป๋าเงิน = หักเงินทันทีใน transaction เดียวกับการสร้างออเดอร์
      * - idempotency_key จากฟอร์ม (สร้างใหม่ทุกครั้งที่เปิดหน้า) กันกดส่งซ้ำ
      */
@@ -264,7 +264,7 @@ class CheckoutController extends Controller
     {
         $validated = $request->validate([
             'shipping_address_id' => ['nullable', 'integer'],
-            'delivery_method' => ['nullable', 'in:parcel,rider,pickup'],
+            'delivery_method' => ['nullable', 'in:'.implode(',', Order::DELIVERY_METHODS)],
             'coupon_code' => ['nullable', 'string', 'max:50'],
             'customer_notes' => ['nullable', 'string', 'max:500'],
             'idempotency_key' => ['nullable', 'string', 'max:100'],
@@ -424,10 +424,10 @@ class CheckoutController extends Controller
         }
 
         // 💳 บัตร/โอนธนาคาร: ส่งพัสดุเท่านั้น ไม่ร่วมคูปอง
-        if ($webOnlyMethod && (in_array($request->input('delivery_method'), ['rider', 'pickup'], true) || filled($request->input('coupon_code')))) {
+        if ($webOnlyMethod && (in_array($request->input('delivery_method'), [Order::DELIVERY_EXPRESS, Order::DELIVERY_PICKUP], true) || filled($request->input('coupon_code')))) {
             return redirect()->route('checkout.index')
                 ->withInput($request->except(['idempotency_key']))
-                ->with('error', 'ส่งด้วยไรเดอร์ รับที่ร้าน และคูปองส่วนลด ใช้ได้เมื่อชำระด้วยกระเป๋าเงิน พร้อมเพย์ หรือ TPIX');
+                ->with('error', 'ส่งของด่วน รับที่ร้าน และคูปองส่วนลด ใช้ได้เมื่อชำระด้วยกระเป๋าเงิน พร้อมเพย์ หรือ TPIX');
         }
 
         return $this->processWithShopCheckout($request, $normalizedMethod);
@@ -591,7 +591,7 @@ class CheckoutController extends Controller
             ->filter(fn ($m) => $m['enabled'] ?? false)
             ->map(fn ($m) => PaymentMethod::normalize((string) ($m['id'] ?? '')))
             ->all();
-        $parcelWithoutCoupon = ! $order->isRiderDelivery() && ! $order->isStorePickup()
+        $parcelWithoutCoupon = ! $order->isRiderDelivery() && ! Order::usesPickupCode($order->delivery_method)
             && $order->shipping_address_id && (float) $order->discount_amount <= 0;
 
         $methods = array_filter(

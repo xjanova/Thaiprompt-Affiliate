@@ -257,8 +257,8 @@
                     @if($product->sku)
                         <span class="tp-muted" style="font-size:12px;">SKU: <span class="tp-num" style="color:var(--ink); font-weight:700;">{{ $product->sku }}</span></span>
                     @endif
-                    @if($pdStore && $pdStore->canUseRiderDelivery())
-                        <span class="tp-pill tp-pill-soft" style="padding:7px 12px;"><i class="fas fa-motorcycle"></i> ส่งด่วนด้วยไรเดอร์ได้</span>
+                    @if(app(\App\Services\Shop\ExpressDeliveryService::class)->offeredFor($product, $pdStore))
+                        <span class="tp-pill tp-pill-soft" style="padding:7px 12px;"><i class="fas fa-motorcycle"></i> ส่งของด่วนได้</span>
                     @endif
                 </div>
 
@@ -502,8 +502,8 @@
                     <div class="sf-note sf-note-info"><strong><i class="fas fa-store"></i> จัดส่งโดย {{ $pdPlatformLabel }}</strong><br>ติดตามพัสดุได้ที่แอปหรือเว็บ {{ $pdPlatformLabel }}</div>
                 @else
                     <div class="sf-note sf-note-info"><strong><i class="fas fa-truck-fast"></i> ส่งพัสดุทั่วไทย</strong><br>ส่งฟรีเมื่อซื้อครบ ฿{{ number_format(\App\Services\ShippingService::DEFAULT_FREE_SHIPPING_THRESHOLD) }} (ตามเงื่อนไขร้าน)</div>
-                    @if($pdStore && $pdStore->canUseRiderDelivery())
-                        <div class="sf-note sf-note-ok"><strong><i class="fas fa-motorcycle"></i> ส่งด่วนด้วยไรเดอร์</strong><br>เลือกได้ตอนชำระเงิน ค่าส่งตามระยะทางจริง ติดตามไรเดอร์ได้สด</div>
+                    @if(app(\App\Services\Shop\ExpressDeliveryService::class)->offeredFor($product, $pdStore))
+                        <div class="sf-note sf-note-ok"><strong><i class="fas fa-motorcycle"></i> ส่งของด่วน</strong><br>{{ app(\App\Services\Shop\ExpressDeliveryService::class)->priceNote() }}</div>
                     @endif
                     <div class="sf-note sf-note-info"><strong><i class="fas fa-location-crosshairs"></i> ติดตามคำสั่งซื้อ</strong><br>ดูสถานะและเลขพัสดุได้ที่หน้า "คำสั่งซื้อของฉัน"</div>
                 @endif

@@ -14,6 +14,7 @@ use Tests\TestCase;
  *
  * 🚫 (2026-12-17) ยกเลิกเก็บเงินปลายทางทุกช่องทาง → cod_available = false เสมอ (คงคีย์ไว้ให้แอปรุ่นเก่า)
  * แม้ค่าเก่า rider.allow_cod ยังเปิดค้างอยู่ก็ไม่โฆษณา COD
+ * 📦 (2026-12-30) ร้านค้าไม่ส่งด้วยไรเดอร์แล้ว → rider_delivery = false เสมอ · express_delivery = เปิดส่งของด่วนและมีคนส่งในย่านของร้าน
  */
 #[Group('shop')]
 class StoreDetailCodTest extends TestCase
@@ -24,11 +25,13 @@ class StoreDetailCodTest extends TestCase
     public function test_cod_badge_hidden_when_rider_cod_is_off_by_default(): void
     {
         [, $store] = $this->makeSellerWithStore(['rider_delivery_enabled' => true]);
+        $this->makeCourier();
         Sanctum::actingAs($this->makeBuyer());
 
         $this->getJson("/api/v1/mobile/stores/{$store->id}")
             ->assertOk()
-            ->assertJsonPath('data.rider_delivery', true)
+            ->assertJsonPath('data.rider_delivery', false)
+            ->assertJsonPath('data.express_delivery', true)
             ->assertJsonPath('data.cod_available', false);
     }
 
@@ -41,7 +44,8 @@ class StoreDetailCodTest extends TestCase
 
         $this->getJson("/api/v1/mobile/stores/{$store->id}")
             ->assertOk()
-            ->assertJsonPath('data.rider_delivery', true)
+            ->assertJsonPath('data.rider_delivery', false)
+            ->assertJsonPath('data.express_delivery', false)
             ->assertJsonPath('data.cod_available', false);
 
         // ร้านไม่ส่งด้วยไรเดอร์ = ไม่มี COD

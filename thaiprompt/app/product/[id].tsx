@@ -526,11 +526,11 @@ export default function ProductDetailScreen() {
         <View style={[styles.body, { marginTop: -CARD_OVERLAP }]}>
           {/* ---------- ชื่อ + ราคา (การ์ดซ้อนรูป) ---------- */}
           <Card3D padding={spacing.xl} radius={24} shadow="lg">
-            {(!!product.category || (hasDiscount && !!product.discount_percent) || !!product.store?.rider_delivery) && (
+            {(!!product.category || (hasDiscount && !!product.discount_percent) || !!product.store?.express_delivery) && (
               <View style={styles.pills}>
                 {!!product.category && <Pill label={product.category} tone="gold" />}
                 {hasDiscount && product.discount_percent ? <Pill label={`ลด ${product.discount_percent}%`} tone="danger" icon="tag" /> : null}
-                {product.store?.rider_delivery && <Pill label="ส่งด้วยไรเดอร์ได้" tone="success" icon="moped" />}
+                {product.store?.express_delivery && <Pill label="ส่งของด่วนได้" tone="success" icon="moped" />}
               </View>
             )}
             <Text style={[typography.serif, styles.name, { color: colors.textStrong }]}>{product.name}</Text>

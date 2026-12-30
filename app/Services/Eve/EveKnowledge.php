@@ -15,7 +15,9 @@ use App\Services\Pricing\NewShopGpFree;
 use App\Services\Pricing\PricingEngine;
 use App\Services\RiderAccountService;
 use App\Services\Seller\SellerApplicationService;
+use App\Services\SellerPayoutService;
 use App\Services\ServiceTrades\JobPayments;
+use App\Services\Shop\ExpressDeliveryService;
 use App\Services\Wallet\WithdrawalTaxService;
 use App\Services\ZoneMapService;
 use Throwable;
@@ -43,6 +45,9 @@ class EveKnowledge
 
     private const BOT_PATTERN = '/(แชทบอท|บอท ?แชท|แชตบอต|chat ?bot|ai ?bot|บอท ?ai|(ตลาด|เช่า|สร้าง|ตั้งค่า|ระบบ|ใช้)บอท|บอท(ตอบ|ของฉัน))/iu';
 
+    /** วิธีส่งของร้าน e-commerce และส่งของด่วน (ผู้ซื้อเรียกคนส่งเอง) */
+    private const DELIVERY_PATTERN = '/(ส่ง(ของ)?ด่วน|(เรียก|หา|จ้าง)คนส่ง|คนส่งของ|ค่าเรียก(คนส่ง)?(?!ช่าง|แม่บ้าน|บริการ)|วิธี(การ)?(จัด)?ส่ง(?!งาน|เอกสาร|บัตร)|(จัด)?ส่งแบบไหน)/u';
+
     private const ZONE_PATTERN = '/((?:ผู้จัดการ|หัวหน้า|ผู้ดูแล)(?:ประจำ)?(?:เขต|อำเภอ|โซน)|แผนที่เขต|เขต(?:ดูแล|ว่าง|ที่ว่าง|ของฉัน)|(?:จอง|เลือก|ดูแล|สมัคร)(?:ทั้ง)?(?:เขต|อำเภอ|โซน))/u';
 
     /** ถามเรื่องเงินของการเรียกช่าง/งานบริการ (ค่าเรียก ค่างาน จ่ายแบบไหน) — แค่หาช่างให้หน้าเว็บตอบแทน */
@@ -59,6 +64,8 @@ class EveKnowledge
         private readonly SellerApplicationService $applications,
         private readonly RiderAccountService $riders,
         private readonly EveTrainingRule $training,
+        private readonly ExpressDeliveryService $express,
+        private readonly SellerPayoutService $payouts,
     ) {}
 
     /**
@@ -78,6 +85,7 @@ class EveKnowledge
             'bot' => self::BOT_PATTERN,
             'zone' => self::ZONE_PATTERN,
             'service' => self::SERVICE_PATTERN,
+            'delivery' => self::DELIVERY_PATTERN,
             'ticket' => self::SUPPORT_PATTERN,
             'training' => self::TRAINING_PATTERN,
         ];
@@ -115,6 +123,7 @@ class EveKnowledge
                     'bot' => $this->botLines(),
                     'zone' => $this->zoneLines(),
                     'service' => $this->serviceLines(),
+                    'delivery' => $this->deliveryLines(),
                     'ticket' => $this->ticketLines(),
                     default => [],
                 });
@@ -238,7 +247,24 @@ class EveKnowledge
             'ยานพาหนะที่สมัครได้: '.implode(' · ', RiderAccountService::VEHICLE_TYPES),
             'การเปิดรับงาน รับงาน และอัปเดตสถานะส่งของ ทำในแอปเท่านั้น หน้าเว็บใช้ดูงาน รายได้ เอกสาร และตั้งค่า',
             'รายได้เข้ากระเป๋าเงินหลังส่งงานสำเร็จ แล้วถอนได้จากหน้ากระเป๋าเงิน',
+            'ไรเดอร์ที่อนุมัติแล้วกดเปิดรับงานส่งของด่วนของร้าน e-commerce เพิ่มได้จากหน้าแดชบอร์ดไรเดอร์ งานนี้เป็นงานช่าง ค่าวิ่งตกลงกับผู้ซื้อเองและได้เต็มจำนวน',
             ...($withTraining ? $this->training->shortLines(ClassroomCourse::ROLE_RIDER) : []),
+        ];
+    }
+
+    /**
+     * 📦 การส่งของร้าน e-commerce (ส่งของด่วน = งานช่าง ไม่ใช่ไรเดอร์สูตรส่งอาหาร)
+     *
+     * @return array<int,string>
+     */
+    private function deliveryLines(): array
+    {
+        $fee = $this->num($this->express->callFee());
+
+        return [
+            'วิธีส่งของร้าน e-commerce: พัสดุ · ส่งของด่วน · รับที่ร้าน (เห็นเฉพาะวิธีที่ร้านเปิดไว้) ร้าน e-commerce ไม่มีไรเดอร์แบบส่งอาหาร ไรเดอร์ใช้กับร้านตลาดไทยพร้อม',
+            "ส่งของด่วน: ตอนสั่งจ่ายแค่ค่าสินค้า ร้านแจ้งว่าของพร้อมแล้ว ผู้ซื้อกดเรียกคนส่งของที่หน้าคำสั่งซื้อ ค่าเรียก {$fee} บาทตัดจากกระเป๋าเงิน ไม่มีคนรับงานคืนเต็มจำนวน ค่าวิ่งตกลงและจ่ายกับคนส่งโดยตรง หรือจะไปรับที่ร้านเองก็ได้",
+            'เงินค่าสินค้าของส่งของด่วนเข้าร้านเมื่อผู้ซื้อกดได้รับสินค้าแล้ว ถ้าไม่กด จะเข้าเองเมื่อครบ '.$this->num($this->payouts->expressConfirmHours()).' ชั่วโมงหลังของถึง',
         ];
     }
 

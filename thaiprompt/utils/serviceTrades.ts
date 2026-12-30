@@ -5,6 +5,8 @@
  * ไม่ import react-native — ทดสอบด้วย jest ได้ตรงๆ (utils/__tests__/serviceTrades.test.ts)
  */
 
+import { normalizeCourierOrder, type CourierOrder } from '@/utils/expressDelivery';
+
 export type TradePlace = 'onsite' | 'roadside' | 'route' | 'flexible';
 export type TradeQuestionType = 'choice' | 'multi' | 'number' | 'text';
 
@@ -349,7 +351,17 @@ export interface TradeJob {
   can_propose: boolean;
   can_chat: boolean;
   can_withdraw: boolean;
+  /** 📦 งานส่งของด่วนของร้านค้า: คนส่ง = ข้อมูลรับของ (normalizeCourierOrder) · ลูกค้า = ลิงก์กลับคำสั่งซื้อ */
+  order: { courier: CourierOrder | null; id: number | null; order_number: string } | null;
 }
+
+/** คำสั่งซื้อที่ผูกกับงาน — server รุ่นเก่าหรืองานทั่วไป = null */
+const linkedOrder = (raw: any): TradeJob['order'] => {
+  const number = str(raw?.order_number);
+  if (!number) return null;
+  const id = Number(raw.id);
+  return { courier: raw.store_name ? normalizeCourierOrder(raw) : null, id: Number.isInteger(id) && id > 0 ? id : null, order_number: number };
+};
 
 /** null = การจองรุ่นเก่า (จ่ายค่างานผ่านระบบ) → หน้าจอใช้แบบเดิม */
 export const normalizeTradeJob = (raw: any): TradeJob | null => {
@@ -396,6 +408,7 @@ export const normalizeTradeJob = (raw: any): TradeJob | null => {
     can_propose: !!raw.can_propose,
     can_chat: !!raw.can_chat,
     can_withdraw: !!raw.can_withdraw,
+    order: linkedOrder(raw.order),
   };
 };
 

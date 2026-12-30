@@ -11,6 +11,7 @@ export interface DeliveryMethodInfo {
 
 export const deliveryMethodInfo = (method: string | null | undefined): DeliveryMethodInfo => {
   if (method === 'pickup') return { label: 'รับที่ร้าน', icon: 'storefront' };
+  if (method === 'express') return { label: 'ส่งของด่วน', icon: 'moped' };
   if (method === 'rider') return { label: 'ไรเดอร์', icon: 'moped' };
   return { label: 'พัสดุ', icon: 'package' };
 };

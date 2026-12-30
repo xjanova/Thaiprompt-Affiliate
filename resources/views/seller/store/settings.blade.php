@@ -29,7 +29,7 @@
     $bannerY = (int) old('banner_position_y', $store->banner_position_y ?? 0);
     $sections = [
         ['opening', '🕘 เปิด-ปิดร้าน'], ['basic', '🏪 ข้อมูลร้าน'], ['contact', '📞 ติดต่อ'], ['business', '🏢 ธุรกิจ'], ['tax', '🧾 ภาษี'],
-        ['sales', '💳 การขาย'], ['rider', '🛵 ไรเดอร์'], ['social', '📱 โซเชียล'],
+        ['sales', '💳 การขาย'], ['rider', '📦 ส่งของด่วน'], ['social', '📱 โซเชียล'],
     ];
 @endphp
 
@@ -338,7 +338,7 @@
                     @error('weight_extra_kg_fee')<div class="sv4-err">{{ $message }}</div>@enderror
                 </div>
             </div>
-            <div class="sv4-hint" style="margin-top:8px;">ค่าส่งที่ลูกค้าจ่ายโอนเข้าร้านเต็มจำนวน (ไม่หัก GP) เพื่อใช้จ่ายค่าขนส่ง · ส่งด้วยไรเดอร์คิดตามระยะทางแยกต่างหาก</div>
+            <div class="sv4-hint" style="margin-top:8px;">ค่าส่งที่ลูกค้าจ่ายโอนเข้าร้านเต็มจำนวน (ไม่หัก GP) เพื่อใช้จ่ายค่าขนส่ง · ส่งของด่วนไม่มีค่าส่งในบิล ผู้ซื้อตกลงค่าวิ่งกับคนส่งเอง</div>
 
             <div class="sv4-grid" style="margin-top:14px;" data-tour="shop.store.colors">
                 <div x-data="{ c: @js($primaryColor) }">
@@ -372,12 +372,12 @@
             </div>
         </section>
 
-        {{-- ── ส่งด้วยไรเดอร์ + ปักหมุดจุดรับของ ─────────────────── --}}
+        {{-- ── ส่งของด่วน + ปักหมุดจุดรับของ (สวิตช์เดียวกับไรเดอร์ของเครื่อง POS) ── --}}
         <section id="rider" class="tp-card ss-anchor" style="padding:20px;" x-data="pickupMap(@js($mapConfig))">
             <div class="sv4-row" style="flex-wrap:wrap;" data-tour="shop.store.rider-switch">
                 <div>
-                    <div class="sv4-h2">🛵 ส่งด้วยไรเดอร์ของแพลตฟอร์ม</div>
-                    <div class="sv4-sub">ลูกค้าเลือก "ส่งด้วยไรเดอร์" ได้ เมื่อสินค้าพร้อมให้กด "เรียกไรเดอร์" ในหน้าคำสั่งซื้อ</div>
+                    <div class="sv4-h2">📦 ส่งของด่วน</div>
+                    <div class="sv4-sub">ของพร้อมแล้วกด "ของพร้อมส่ง" ผู้ซื้อเรียกคนส่งมารับที่ร้านและจ่ายค่าส่งเอง เงินเข้าร้านเมื่อผู้ซื้อได้ของ</div>
                 </div>
                 <label style="display:flex; align-items:center; gap:10px; cursor:pointer;">
                     <span style="font-size:12.5px; font-weight:700;" x-text="enabled ? 'เปิดอยู่' : 'ปิดอยู่'"></span>
@@ -408,11 +408,11 @@
                 @error('pickup_address')<div class="sv4-err">{{ $message }}</div>@enderror
             </div>
 
-            {{-- 🛵 (2026-12-19) ร้านกำหนดระยะส่งไกลสุดเอง — ลูกค้าที่อยู่ไกลกว่านี้เลือกส่งด้วยไรเดอร์ไม่ได้ --}}
+            {{-- 🛵 (2026-12-19) ระยะส่งไกลสุดของไรเดอร์ — ใช้กับออเดอร์จากเครื่อง POS เท่านั้น (ส่งของด่วนตกลงระยะกับคนส่งเอง) --}}
             @php($riderSystemMaxKm = app(\App\Services\DeliveryFeeCalculator::class)->maxDistanceKm())
             <div class="sv4-grid" style="margin-top:14px;" data-tour="shop.store.rider-distance">
                 <div>
-                    <label for="rider_max_distance_km" class="sv4-label">ส่งได้ไกลสุด (กม.)</label>
+                    <label for="rider_max_distance_km" class="sv4-label">ไรเดอร์จากเครื่อง POS ส่งไกลสุด (กม.)</label>
                     <input type="number" name="rider_max_distance_km" id="rider_max_distance_km" min="1" max="{{ $riderSystemMaxKm }}" step="0.5"
                            class="tp-input tp-num" value="{{ old('rider_max_distance_km', $store->rider_max_distance_km !== null ? (float) $store->rider_max_distance_km : null) }}"
                            placeholder="{{ rtrim(rtrim(number_format($riderSystemMaxKm, 1), '0'), '.') }}">
@@ -424,12 +424,12 @@
                             @endif
                         @endforeach
                     </div>
-                    <div class="sv4-hint">ว่าง = ใช้เพดานระบบ {{ rtrim(rtrim(number_format($riderSystemMaxKm, 1), '0'), '.') }} กม. · ลูกค้าที่อยู่ไกลกว่านี้เลือกส่งด้วยไรเดอร์ไม่ได้</div>
+                    <div class="sv4-hint">ว่าง = ใช้เพดานระบบ {{ rtrim(rtrim(number_format($riderSystemMaxKm, 1), '0'), '.') }} กม. · ใช้เฉพาะออเดอร์ที่ขายผ่านเครื่อง POS</div>
                     @error('rider_max_distance_km')<div class="sv4-err">{{ $message }}</div>@enderror
                 </div>
                 <div class="sv4-well" style="display:flex; flex-direction:column; justify-content:center; gap:6px;">
                     <span style="font-weight:800; font-size:13px;">💛 ไรเดอร์คนโปรด / 🚫 ไรเดอร์ที่แบน</span>
-                    <span class="sv4-hint" style="margin:0;">เลือกไรเดอร์ได้ตอนกด "เรียกไรเดอร์" · จัดการรายชื่อได้ที่หน้าไรเดอร์ของร้าน</span>
+                    <span class="sv4-hint" style="margin:0;">ใช้ตอนเรียกไรเดอร์ให้ออเดอร์จากเครื่อง POS</span>
                     <a href="{{ route('seller.riders.index') }}" class="sv4-link">ไปหน้าไรเดอร์ของร้าน →</a>
                 </div>
             </div>
@@ -445,7 +445,7 @@
                 <div class="ss-map" x-ref="map" role="application" aria-label="แผนที่ปักหมุดจุดรับของ">
                     <div x-show="!ready" class="grid" style="position:absolute; inset:0; place-items:center; color:var(--ink2); font-size:12.5px;" x-text="mapError || 'กำลังโหลดแผนที่…'"></div>
                 </div>
-                <div class="sv4-hint">แตะบนแผนที่หรือลากหมุดไปยังจุดที่ไรเดอร์มารับของ</div>
+                <div class="sv4-hint">แตะบนแผนที่หรือลากหมุดไปยังจุดที่ให้คนส่งหรือลูกค้ามารับของ</div>
                 <div class="sv4-grid" style="margin-top:10px; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr));">
                     <div>
                         <label for="pickup_latitude" class="sv4-label">ละติจูด</label>
@@ -462,7 +462,7 @@
                 </div>
                 <div class="sv4-err" x-show="locError" x-text="locError"></div>
                 <div class="sv4-note" style="margin-top:10px; --c:{{ SellerUi::WARN }};" x-show="enabled && (!lat || !lng)" x-cloak>
-                    ต้องปักหมุดจุดรับของก่อน ลูกค้าจึงจะเลือกส่งด้วยไรเดอร์ได้
+                    ต้องปักหมุดจุดรับของก่อน ลูกค้าจึงจะเลือกส่งของด่วนได้
                 </div>
             </div>
         </section>

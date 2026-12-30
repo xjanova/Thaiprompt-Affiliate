@@ -61,32 +61,35 @@ class WebCheckoutV4Test extends TestCase
         return [$buyer, $product, $address];
     }
 
-    public function test_quote_reports_rider_and_cod_availability_for_web_cart(): void
+    public function test_quote_reports_express_and_cod_availability_for_web_cart(): void
     {
         // 🚫 (2026-12-17) ไม่มีเก็บเงินปลายทางแล้ว — ค่าเก่า rider.allow_cod เปิดค้างไว้ก็ยังรายงาน cod_available = false
         Setting::set('rider.allow_cod', '1', 'boolean', 'rider');
         [$buyer, , $address] = $this->buyerWithWebCart();
+        $this->makeCourier();
 
         $this->actingAs($buyer)
-            ->getJson(route('checkout.quote', ['address_id' => $address->id, 'delivery_method' => 'rider']))
+            ->getJson(route('checkout.quote', ['address_id' => $address->id, 'delivery_method' => 'express']))
             ->assertOk()
             ->assertJsonPath('success', true)
             ->assertJsonPath('data.summary.subtotal', 200)
-            ->assertJsonPath('data.summary.rider_available', true)
+            ->assertJsonPath('data.summary.express_available', true)
+            ->assertJsonPath('data.summary.rider_available', false)
             ->assertJsonPath('data.summary.cod_available', false)
-            ->assertJsonPath('data.delivery_method', 'rider')
-            ->assertJsonStructure(['data' => ['items', 'stores' => [['rider' => ['available', 'fee', 'distance_km'], 'cod' => ['available']]], 'summary' => ['grand_total']]]);
+            ->assertJsonPath('data.delivery_method', 'express')
+            ->assertJsonStructure(['data' => ['items', 'stores' => [['express' => ['available', 'reason', 'call_fee', 'note'], 'cod' => ['available']]], 'summary' => ['grand_total']]]);
     }
 
     public function test_quote_explains_missing_pin_and_pin_endpoint_fixes_it(): void
     {
         [$buyer, , $address] = $this->buyerWithWebCart(1000, true, false);
+        $this->makeCourier();
         $this->actingAs($buyer);
 
-        $this->getJson(route('checkout.quote', ['address_id' => $address->id, 'delivery_method' => 'rider']))
+        $this->getJson(route('checkout.quote', ['address_id' => $address->id, 'delivery_method' => 'express']))
             ->assertOk()
-            ->assertJsonPath('data.summary.rider_available', false)
-            ->assertJsonPath('data.stores.0.rider.reason', 'ที่อยู่นี้ยังไม่ได้ปักหมุดตำแหน่ง');
+            ->assertJsonPath('data.summary.express_available', false)
+            ->assertJsonPath('data.stores.0.express.reason', 'ที่อยู่นี้ยังไม่ได้ปักหมุดตำแหน่ง');
 
         $this->postJson(route('checkout.address-location'), [
             'address_id' => $address->id,
@@ -94,9 +97,9 @@ class WebCheckoutV4Test extends TestCase
             'longitude' => self::STORE_LNG + 0.01,
         ])->assertOk()->assertJsonPath('data.has_location', true);
 
-        $this->getJson(route('checkout.quote', ['address_id' => $address->id, 'delivery_method' => 'rider']))
+        $this->getJson(route('checkout.quote', ['address_id' => $address->id, 'delivery_method' => 'express']))
             ->assertOk()
-            ->assertJsonPath('data.summary.rider_available', true);
+            ->assertJsonPath('data.summary.express_available', true);
     }
 
     public function test_pin_endpoint_rejects_other_users_address_and_null_island(): void

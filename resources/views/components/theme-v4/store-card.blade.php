@@ -30,7 +30,7 @@
     $scRating = $scIsStore ? (float) ($store->rating_average ?? 0) : 0;
     $scRatingCount = $scIsStore ? (int) ($store->rating_count ?? 0) : 0;
     $scCount = $count ?? ($scIsStore ? (int) ($store->products_count ?? 0) : null);
-    $scRider = $scIsStore && $store->canUseRiderDelivery();
+    $scExpress = $scIsStore && app(\App\Services\Shop\ExpressDeliveryService::class)->offeredBy($store);
     $scVerified = $official || ($scIsStore && $store->is_verified);
     $scProducts = collect($products ?? [])->take(4);
     $scBannerY = $scIsStore ? max(0, min(100, (int) ($store->banner_position_y ?? 50))) : 50;
@@ -55,8 +55,8 @@
             @elseif($scVerified)
                 <span class="sf-badge sf-badge-deep"><i class="fas fa-circle-check"></i> ยืนยันแล้ว</span>
             @endif
-            @if($scRider)
-                <span class="sf-badge sf-badge-ok"><i class="fas fa-motorcycle"></i> ส่งไรเดอร์</span>
+            @if($scExpress)
+                <span class="sf-badge sf-badge-ok"><i class="fas fa-motorcycle"></i> ส่งของด่วน</span>
             @endif
         </div>
     </div>

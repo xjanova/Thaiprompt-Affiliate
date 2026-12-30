@@ -153,7 +153,7 @@ class StorefrontV4PagesTest extends TestCase
         $checkout->assertSee('คะแนนสะสม', false)
             ->assertDontSee('PV สำหรับระบบ MLM')
             ->assertDontSee('ค่าคอมมิชชั่น');
-        $checkout->assertSee('ส่งด้วยไรเดอร์');
+        $checkout->assertSee('ส่งของด่วน')->assertDontSee('ส่งด้วยไรเดอร์');
 
         // หน้าร้าน/สินค้า เมื่อล็อกอิน
         $this->assertV4Public($this->get(route('storefront.index')));

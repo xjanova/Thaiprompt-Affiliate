@@ -34,6 +34,8 @@
 
     $shipping = \App\Services\Shop\ShopPresenter::shipping($order);
     $isRider = ($order->delivery_method ?? 'parcel') === 'rider';
+    $express = app(\App\Services\Shop\ExpressDeliveryService::class)->forSeller($order);
+    $courierJobs = $express ? $order->courierBookings()->with('provider')->latest('id')->get() : collect();
     $money = fn ($v) => '฿' . number_format((float) $v, 2);
 
     // สถานะที่แอดมินเลือกได้ (ตรงกับ validation ของ updateOrderStatus)
@@ -66,7 +68,7 @@
     <div class="flex flex-wrap items-center gap-2 mb-4">
                 <span class="tr-pill" style="{{ $pill($statusColor[$order->status] ?? $c['mute']) }}">{{ $order->status_label }}</span>
                 <span class="tr-pill" style="{{ $pill($paymentColor[$order->payment_status] ?? $c['mute']) }}"><i class="fas fa-credit-card" aria-hidden="true"></i> {{ \App\Services\Shop\ShopPresenter::paymentStatusLabel($order->payment_status) }}</span>
-                <span class="tr-pill"><i class="fas {{ $isRider ? 'fa-motorcycle' : 'fa-box' }}" aria-hidden="true"></i> {{ $isRider ? 'ส่งด้วยไรเดอร์' : 'ส่งพัสดุ' }}</span>
+                <span class="tr-pill"><i class="fas {{ $isRider || $express ? 'fa-motorcycle' : ($order->isStorePickup() ? 'fa-store' : 'fa-box') }}" aria-hidden="true"></i> {{ $order->deliveryLabel() }}</span>
                 @if($order->has_unread_messages)
                     <span class="tr-pill" style="{{ $pill($c['bad']) }}"><i class="fas fa-comment-dots"></i> มีข้อความใหม่</span>
                 @endif
@@ -122,6 +124,20 @@
             @endif
         </div>
     </div>
+
+    {{-- ===== 📦 ส่งของด่วน: งานเรียกคนส่งทุกรอบของออเดอร์นี้ ===== --}}
+    @if($express)
+        <div class="tr-card p-5">
+            <div class="text-base font-semibold"><i class="fas fa-motorcycle" aria-hidden="true"></i> {{ $express['name'] }}</div>
+            <div class="text-[12.5px] text-tr-muted mt-[4px]">{{ $express['stage_text'] }}</div>
+            @foreach($courierJobs as $courierJob)
+                <div class="flex justify-between gap-[12px] flex-wrap text-[13px] [padding:7px_0] [border-top:1px_dashed_color-mix(in_srgb,var(--ink2)_16%,transparent)] mt-[8px]">
+                    <span class="tr-num">#{{ $courierJob->booking_number }}</span>
+                    <span>{{ $courierJob->provider?->display_name ?: $courierJob->provider?->name ?: 'ยังไม่มีคนรับ' }} · {{ $courierJob->status_text }}{{ $courierJob->payment_status === 'refunded' ? ' · คืนค่าเรียกแล้ว' : '' }}</span>
+                </div>
+            @endforeach
+        </div>
+    @endif
 
     {{-- ===== ไรเดอร์ ===== --}}
     @if($isRider && $riderSummary)

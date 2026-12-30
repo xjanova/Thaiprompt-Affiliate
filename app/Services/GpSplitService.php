@@ -808,6 +808,7 @@ class GpSplitService
         $autoRelease = $holding + $this->payouts()->shippedAutoReleaseDays();
         $deliveredBefore = now()->subDays($holding);
         $shippedBefore = now()->subDays($autoRelease);
+        $expressBefore = now()->subHours($this->payouts()->expressConfirmHours());
         $since = now()->subDays(max($days, $autoRelease + 30));
 
         $orderIds = PlatformTransaction::query()
@@ -824,7 +825,7 @@ class GpSplitService
             // ⏳ ข้อ 1 (2026-12-19): และพ้นระยะคืนสินค้าแล้ว (ส่งถึงเกินวันพักเงินร้าน) หรือเป็นออเดอร์ที่ปล่อยเงินร้านได้ทันที
             //    (ส่งมอบด้วยไรเดอร์ / รับที่ร้าน) — ออเดอร์ที่ยังอยู่ในระยะคืนสินค้าไม่กินโควตารอบนี้ · ตัดสินจริงใน splitOrder
             // 📦 (2026-12-22) รวมพัสดุที่ส่งแล้วเกินกำหนดปล่อยเงินอัตโนมัติ และสินค้าดิจิทัลล้วน (กลุ่มเดียวกับ SellerPayoutService::eligibleQuery)
-            ->whereExists(function ($q) use ($deliveredBefore, $shippedBefore, $since) {
+            ->whereExists(function ($q) use ($deliveredBefore, $shippedBefore, $expressBefore, $since) {
                 $q->select(DB::raw(1))->from('orders')
                     ->whereColumn('orders.id', 'platform_transactions.source_id')
                     ->where('orders.payment_status', 'paid')
@@ -833,16 +834,19 @@ class GpSplitService
                             ->orWhere('orders.shipped_at', '>=', $since)
                             ->orWhere('orders.delivered_at', '>=', $since);
                     })
-                    ->where(function ($w) use ($deliveredBefore, $shippedBefore) {
-                        $w->where(function ($d) use ($deliveredBefore) {
+                    ->where(function ($w) use ($deliveredBefore, $shippedBefore, $expressBefore) {
+                        $w->where(function ($d) use ($deliveredBefore, $expressBefore) {
                             $d->whereIn('orders.status', SellerPayoutService::DELIVERED_STATUSES)
-                                ->where(function ($x) use ($deliveredBefore) {
+                                ->where(function ($x) use ($deliveredBefore, $expressBefore) {
                                     $x->whereRaw('COALESCE(orders.delivered_at, orders.updated_at) <= ?', [$deliveredBefore])
                                         ->orWhere('orders.settlement_deferred', true)
                                         ->orWhere(function ($p) {
                                             $p->where('orders.delivery_method', Order::DELIVERY_PICKUP)
                                                 ->whereNotNull('orders.store_picked_up_at');
-                                        });
+                                        })
+                                        // 📦 ส่งของด่วน: ปล่อยพร้อมเงินร้าน (ผู้ซื้อยืนยัน หรือครบ 24 ชม. หลังคนส่งแจ้งส่งถึง)
+                                        ->orWhere(fn ($e) => $e->where('orders.delivery_method', Order::DELIVERY_EXPRESS)
+                                            ->where(fn ($c) => $c->where('orders.status', 'completed')->orWhere('orders.delivered_at', '<=', $expressBefore)));
                                 });
                         })->orWhere(function ($s) use ($shippedBefore) {
                             $s->where('orders.status', 'shipped')->where('orders.shipped_at', '<=', $shippedBefore);

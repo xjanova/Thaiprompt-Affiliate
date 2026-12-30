@@ -36,6 +36,7 @@ use Illuminate\Support\Facades\Queue;
 use Laravel\Sanctum\Sanctum;
 use Tests\Concerns\RunsDataMigrations;
 use Tests\Feature\Shop\Concerns\BuildsShopFixtures;
+use Tests\Feature\Shop\Concerns\OrdersFromCounter;
 use Tests\TestCase;
 
 /**
@@ -50,6 +51,7 @@ use Tests\TestCase;
 class ShopVatRuleTest extends TestCase
 {
     use BuildsShopFixtures;
+    use OrdersFromCounter;
     use RefreshDatabase;
     use RunsDataMigrations;
 
@@ -245,6 +247,7 @@ class ShopVatRuleTest extends TestCase
 
     public function test_rider_trip_is_paid_from_the_fee_before_vat(): void
     {
+        $this->orderFromCounter(); // ไรเดอร์ของร้าน e-commerce เหลือเฉพาะบิลจากเครื่อง POS
         $fees = [];
         foreach ([false, true] as $registered) {
             [, , $product] = $this->shop($registered, [], ['rider_delivery_enabled' => true]);

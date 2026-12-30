@@ -37,6 +37,45 @@
       }
     ]
   },
+  "express-handover": {
+    "image": "images/classroom/guides/seller-shop/express-handover.webp",
+    "width": 585,
+    "height": 1266,
+    "marks": [
+      {
+        "x": 8.97,
+        "y": 39.04,
+        "w": 51.28,
+        "h": 5.45
+      }
+    ]
+  },
+  "express-ready": {
+    "image": "images/classroom/guides/seller-shop/express-ready.webp",
+    "width": 585,
+    "height": 1266,
+    "marks": [
+      {
+        "x": 8.97,
+        "y": 24.05,
+        "w": 31.53,
+        "h": 4.98
+      }
+    ]
+  },
+  "express-waiting": {
+    "image": "images/classroom/guides/seller-shop/express-waiting.webp",
+    "width": 585,
+    "height": 1266,
+    "marks": [
+      {
+        "x": 3.59,
+        "y": 23.73,
+        "w": 92.82,
+        "h": 20.2
+      }
+    ]
+  },
   "kyc": {
     "image": "images/classroom/guides/seller-shop/kyc.webp",
     "width": 585,
@@ -183,25 +222,25 @@
     "marks": [
       {
         "x": 8.97,
-        "y": 23.66,
+        "y": 23.64,
         "w": 39.23,
         "h": 5.45
       },
       {
         "x": 8.97,
-        "y": 35,
+        "y": 34.98,
         "w": 82.05,
         "h": 0.95
       },
       {
         "x": 37.01,
-        "y": 56.11,
+        "y": 56.09,
         "w": 25.98,
         "h": 4.03
       },
       {
         "x": 8.97,
-        "y": 81.48,
+        "y": 81.46,
         "w": 82.05,
         "h": 5.45
       }
@@ -389,63 +428,6 @@
       }
     ]
   },
-  "rider-call": {
-    "image": "images/classroom/guides/seller-shop/rider-call.webp",
-    "width": 585,
-    "height": 1266,
-    "marks": [
-      {
-        "x": 8.97,
-        "y": 35.55,
-        "w": 73.57,
-        "h": 5.45
-      },
-      {
-        "x": 8.97,
-        "y": 45.11,
-        "w": 43.59,
-        "h": 4.98
-      }
-    ]
-  },
-  "rider-handover": {
-    "image": "images/classroom/guides/seller-shop/rider-handover.webp",
-    "width": 585,
-    "height": 1266,
-    "marks": [
-      {
-        "x": 39.23,
-        "y": 12.97,
-        "w": 51.28,
-        "h": 3.38
-      },
-      {
-        "x": 13.08,
-        "y": 86.11,
-        "w": 30.41,
-        "h": 3.2
-      }
-    ]
-  },
-  "rider-waiting": {
-    "image": "images/classroom/guides/seller-shop/rider-waiting.webp",
-    "width": 585,
-    "height": 1266,
-    "marks": [
-      {
-        "x": 66.05,
-        "y": 35.6,
-        "w": 24.97,
-        "h": 2.49
-      },
-      {
-        "x": 8.97,
-        "y": 40.08,
-        "w": 10.14,
-        "h": 2.31
-      }
-    ]
-  },
   "sales-report": {
     "image": "images/classroom/guides/seller-shop/sales-report.webp",
     "width": 585,
@@ -522,13 +504,13 @@
     "marks": [
       {
         "x": 57.05,
-        "y": 18.98,
+        "y": 18.94,
         "w": 33.97,
         "h": 4.03
       },
       {
         "x": 8.97,
-        "y": 23.95,
+        "y": 23.92,
         "w": 82.05,
         "h": 35.55
       },
@@ -547,19 +529,19 @@
     "marks": [
       {
         "x": 8.97,
-        "y": 23.69,
+        "y": 23.66,
         "w": 23.75,
         "h": 3.32
       },
       {
         "x": 8.97,
-        "y": 37.37,
+        "y": 37.35,
         "w": 23.75,
         "h": 3.32
       },
       {
         "x": 8.97,
-        "y": 45.28,
+        "y": 45.26,
         "w": 82.05,
         "h": 5.45
       }

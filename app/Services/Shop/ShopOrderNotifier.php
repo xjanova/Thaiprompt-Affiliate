@@ -110,7 +110,8 @@ class ShopOrderNotifier
     /**
      * แจ้งผู้ขายทุกคนในออเดอร์ (ครั้งเดียวต่อเหตุการณ์)
      *
-     * @param  string  $kind  new | paid | cancelled_by_buyer | cancelled_no_rider
+     * @param  string  $kind  new | paid | cancelled_by_buyer | cancelled_no_rider | courier_accepted | courier_left
+     *                        (ต่อท้ายด้วย ":อะไรก็ได้" = นับเป็นคนละครั้ง เช่น courier_accepted:{booking})
      */
     public function notifySellers(Order $order, string $kind): void
     {
@@ -122,6 +123,7 @@ class ShopOrderNotifier
         try {
             // new กับ paid คือเหตุการณ์เดียวกันสำหรับร้าน ("มีออเดอร์ให้ทำ") → ใช้คีย์เดียวกัน
             $dedupeKind = in_array($kind, ['new', 'paid'], true) ? 'actionable' : $kind;
+            $kind = \Illuminate\Support\Str::before($kind, ':');
             if (! Cache::add("shop:order:{$order->id}:sellers:{$dedupeKind}", 1, self::DEDUPE_TTL)) {
                 return;
             }
@@ -141,12 +143,22 @@ class ShopOrderNotifier
                     'ยกเลิกคำสั่งซื้อ: ไม่มีไรเดอร์รับงาน',
                     "คำสั่งซื้อ #{$order->order_number} ถูกระบบยกเลิกเพราะหาไรเดอร์ไม่ได้ตามเวลาที่กำหนด คืนเงินลูกค้าแล้ว กรุณาหยุดเตรียม/จัดส่งสินค้า",
                 ],
+                // 📦 ส่งของด่วน
+                'courier_accepted' => [
+                    'มีคนส่งรับงานแล้ว',
+                    "คนส่งของจะมารับคำสั่งซื้อ #{$order->order_number} ที่ร้าน สแกนรหัสของคนส่งก่อนให้ของทุกครั้ง",
+                ],
+                'courier_left' => [
+                    'คนส่งคนเดิมไม่มารับแล้ว',
+                    "คำสั่งซื้อ #{$order->order_number} กำลังหาคนส่งใหม่หรือรอผู้ซื้อเรียกอีกครั้ง เก็บของไว้ก่อน อย่าให้ของกับคนที่ไม่มีรหัส",
+                ],
                 default => [
                     'มีคำสั่งซื้อใหม่',
                     "คำสั่งซื้อ #{$order->order_number} ยอด ".$this->money($order->total_amount).' บาท'
                         .' · '.PaymentMethod::labelTh($order->payment_method)
                         .($order->isRiderDelivery() ? ' · ส่งด้วยไรเดอร์' : '')
                         .($order->isStorePickup() ? ' · ลูกค้ามารับที่ร้าน' : '')
+                        .($order->isExpressDelivery() ? ' · ส่งของด่วน' : '')
                         .' กรุณายืนยันและเตรียมสินค้า',
                 ],
             };
@@ -191,6 +203,7 @@ class ShopOrderNotifier
      * แจ้งผู้ซื้อตามเหตุการณ์
      *
      * @param  string  $event  paid | processing | shipped | delivered | cancelled | refunded | ready_for_pickup | picked_up
+     *                         | ready_to_call | courier_picked_up | collected_express (ส่งของด่วน)
      */
     public function notifyBuyer(Order $order, string $event): void
     {
@@ -213,10 +226,15 @@ class ShopOrderNotifier
                 'shipped' => ['จัดส่งสินค้าแล้ว', $order->tracking_number
                     ? "คำสั่งซื้อ #{$no} จัดส่งแล้ว เลขพัสดุ {$order->tracking_number}"
                     : "คำสั่งซื้อ #{$no} ออกจากร้านแล้ว กำลังนำส่ง"],
-                'delivered' => ['สินค้าส่งถึงแล้ว', "คำสั่งซื้อ #{$no} ส่งถึงแล้ว กดยืนยันรับสินค้าและรีวิวได้ในแอป"],
+                'delivered' => $order->isExpressDelivery() ? ['คนส่งแจ้งว่าส่งของถึงแล้ว', "คำสั่งซื้อ #{$no} ตรวจของให้ครบแล้วกดยืนยันว่าได้รับสินค้า ถ้ายังไม่ได้ของหรือของเสียหาย กดแจ้งปัญหาได้ในหน้าคำสั่งซื้อ"]
+                    : ['สินค้าส่งถึงแล้ว', "คำสั่งซื้อ #{$no} ส่งถึงแล้ว กดยืนยันรับสินค้าและรีวิวได้ในแอป"],
                 // 🏪 รับที่ร้าน
                 'ready_for_pickup' => ['สินค้าพร้อมให้รับที่ร้านแล้ว', "คำสั่งซื้อ #{$no} พร้อมแล้ว ไปที่ร้านแล้วเปิดรหัสรับของในแอปให้ร้านสแกน"],
                 'picked_up' => ['รับสินค้าที่ร้านเรียบร้อย', "คำสั่งซื้อ #{$no} รับสินค้าแล้ว ขอบคุณที่อุดหนุน รีวิวสินค้าได้ในแอป"],
+                // 📦 ส่งของด่วน
+                'ready_to_call' => ['ของพร้อมส่งแล้ว เรียกคนส่งได้เลย', "คำสั่งซื้อ #{$no} ร้านเตรียมเสร็จแล้ว เปิดหน้าคำสั่งซื้อแล้วกดเรียกคนส่งของ"],
+                'courier_picked_up' => ['คนส่งรับของแล้ว', "คำสั่งซื้อ #{$no} ออกจากร้านแล้ว ได้ของแล้วตรวจให้ครบและกดยืนยันรับสินค้า"],
+                'collected_express' => ['รับของที่ร้านแล้ว', "คำสั่งซื้อ #{$no} ร้านส่งมอบของแล้ว ตรวจของให้ครบแล้วกดยืนยันรับสินค้า"],
                 'cancelled' => ['คำสั่งซื้อถูกยกเลิก', "คำสั่งซื้อ #{$no} ถูกยกเลิก".($order->cancellation_reason ? ": {$order->cancellation_reason}" : '')],
                 'refunded' => ['คืนเงินแล้ว', "คำสั่งซื้อ #{$no} ถูกยกเลิกและคืนเงิน ".$this->money($order->total_amount).' บาทเข้ากระเป๋าเงินแล้ว'.$this->shopDeclineReason($order)],
                 default => [null, null],

@@ -21,6 +21,7 @@ use Laravel\Sanctum\Sanctum;
 use PHPUnit\Framework\Attributes\Group;
 use Tests\Feature\RiderR2\Concerns\BuildsRiderSocialFixtures;
 use Tests\Feature\Shop\Concerns\BuildsShopFixtures;
+use Tests\Feature\Shop\Concerns\OrdersFromCounter;
 use Tests\TestCase;
 
 /**
@@ -37,6 +38,7 @@ class CustomerRiderLockTest extends TestCase
 {
     use BuildsRiderSocialFixtures;
     use BuildsShopFixtures;
+    use OrdersFromCounter;
     use RefreshDatabase;
 
     /** เส้นรับงาน/ปฏิเสธงานของไรเดอร์ต้องมาจากแอป */
@@ -45,6 +47,7 @@ class CustomerRiderLockTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        $this->orderFromCounter();
 
         Http::fake();
         Cache::flush();

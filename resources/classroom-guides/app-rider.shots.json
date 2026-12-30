@@ -131,11 +131,11 @@
       "h": 46.92
      },
      {
-      "id": "rider.dashboard-app#deposit",
+      "id": "rider.dashboard-app#courier",
       "x": 2.82,
       "y": 57.23,
       "w": 94.36,
-      "h": 34.12
+      "h": 23.82
      }
     ]
    },
@@ -145,16 +145,30 @@
     "height": 1055,
     "marks": [
      {
-      "id": "rider.dashboard-app#location",
+      "id": "rider.dashboard-app#deposit",
       "x": 2.82,
       "y": 9.6,
       "w": 94.36,
-      "h": 41.47
+      "h": 49.29
      },
+     {
+      "id": "rider.dashboard-app#location",
+      "x": 2.82,
+      "y": 65.52,
+      "w": 94.36,
+      "h": 25.83
+     }
+    ]
+   },
+   {
+    "image": "images/classroom/guides/app-rider/rider-home-4.webp",
+    "width": 488,
+    "height": 1055,
+    "marks": [
      {
       "id": "rider.dashboard-app#stats",
       "x": 2.82,
-      "y": 55.33,
+      "y": 48.1,
       "w": 94.36,
       "h": 29.15
      }

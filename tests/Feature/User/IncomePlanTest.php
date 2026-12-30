@@ -246,7 +246,8 @@ class IncomePlanTest extends TestCase
         $base = ['pkg' => $rates['shop']['packages'][0]['slug'], 'firstMonth' => false, 'price' => 333.33, 'promo' => 3, 'pv' => 47, 'rider' => true, 'km' => 4.5, 'fee' => 35];
         $flow = fn (array $order) => $this->js('p.orderFlow(r, '.json_encode($order + $base).')', $rates);
 
-        foreach (['online' => ['gp', 'pv', 'trip'], 'fresh' => ['gp', 'trip'], 'errand' => ['errand', 'trip']] as $kind => $expected) {
+        // ร้าน e-commerce ใช้ส่งของด่วน ค่าวิ่งจ่ายกันเอง จึงไม่มีก้อนค่าส่งแม้หน้าเว็บส่ง rider = true มา
+        foreach (['online' => ['gp', 'pv'], 'fresh' => ['gp', 'trip'], 'errand' => ['errand', 'trip']] as $kind => $expected) {
             $out = $flow(['kind' => $kind]);
             $this->assertEqualsCanonicalizing($expected, array_keys(array_filter($out['from'])), $kind);
             $this->assertEqualsWithDelta(array_sum($out['from']), array_sum($out['to']), 0.0001, $kind);

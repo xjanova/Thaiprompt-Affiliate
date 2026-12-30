@@ -76,7 +76,7 @@ class HandoverGatingTest extends TestCase
             $this->postJson('/api/v1/cart/checkout', [
                 'address_id' => $address->id,
                 'payment_method' => 'wallet',
-                'delivery_method' => 'rider',
+                'delivery_method' => 'parcel',
             ], $headers)->assertCreated();
 
             $order = Order::where('user_id', $buyer->id)->firstOrFail();

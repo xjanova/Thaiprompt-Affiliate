@@ -128,7 +128,7 @@
                         <div class="sf-row"><span>ค่าจัดส่ง</span><span>คำนวณตอนชำระเงิน</span></div>
                         <div class="sf-note sf-note-info" style="font-size:12.5px;">
                             <i class="fas fa-truck-fast"></i> ส่งฟรีเมื่อซื้อครบ ฿{{ number_format(\App\Services\ShippingService::DEFAULT_FREE_SHIPPING_THRESHOLD) }} (ตามเงื่อนไขร้าน)
-                            · ร้านใกล้บ้านเลือกส่งด่วนด้วยไรเดอร์ได้
+                            · ร้านใกล้บ้านเลือกส่งของด่วนได้
                         </div>
                         <div class="sf-total"><span style="font-weight:800; color:var(--ink);">ยอดรวม</span><span class="tp-num" x-text="money(subtotal())">฿{{ number_format((float) $total, 2) }}</span></div>
                         {{-- 🪙 ยอดเป็นเหรียญ TPIX (เซิร์ฟเวอร์คำนวณ) — ปรับจำนวนแล้วยอดบาทเปลี่ยน จึงซ่อน (ยอด TPIX จริงคิดตอนชำระเงิน) --}}

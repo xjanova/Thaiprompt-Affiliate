@@ -8,6 +8,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Rider\RiderRegistrationRequest;
 use App\Models\Rider;
 use App\Models\RiderJob;
+use App\Services\Rider\ParcelCourierService;
 use App\Services\Rider\RiderDepositService;
 use App\Services\Rider\VehicleRequestService;
 use App\Services\Rider\VehicleSpec;
@@ -89,6 +90,7 @@ class RiderController extends Controller
             ],
             'weekEarnings' => $this->earnings->summary($rider, 'week'),
             'recentJobs' => RiderJob::where('rider_id', $rider->id)->latest('id')->limit(10)->get(),
+            'courier' => app(ParcelCourierService::class)->state($rider),
             'pageTitle' => 'แดชบอร์ดไรเดอร์',
         ]));
     }
@@ -371,6 +373,25 @@ class RiderController extends Controller
             return [
                 $rider->hasLocationConsent() ? 'บันทึกความยินยอมแล้ว' : 'ยกเลิกความยินยอมแล้ว',
                 ['location_consent' => $rider->hasLocationConsent()],
+            ];
+        });
+    }
+
+    /**
+     * เปิดรับ/เลิกรับงาน "ส่งของด่วน" ของร้าน e-commerce (user.rider.courier)
+     */
+    public function courier(Request $request): JsonResponse|RedirectResponse
+    {
+        return $this->handle($request, 'courier', function () use ($request) {
+            $rider = $this->riderOrFail();
+            $data = $this->validateRiderInput($request, ['join' => ['required', 'boolean']]);
+
+            $service = app(ParcelCourierService::class);
+            $data['join'] ? $service->join($rider) : $service->leave($rider);
+
+            return [
+                $data['join'] ? 'รับงานส่งของด่วนได้แล้ว ไปที่หน้างานช่างแล้วเปิดรับงานได้เลย' : 'เลิกรับงานส่งของด่วนแล้ว',
+                ['courier' => $service->state($rider->fresh())],
             ];
         });
     }

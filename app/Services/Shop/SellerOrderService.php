@@ -80,7 +80,8 @@ class SellerOrderService
             $actions[] = 'boost_rider';
         }
 
-        $parcel = ! $order->isRiderDelivery() && ! $order->isStorePickup();
+        $handsOver = Order::usesPickupCode($order->delivery_method);
+        $parcel = ! $order->isRiderDelivery() && ! $handsOver;
 
         if ($ready && $parcel
             && array_intersect($itemStatuses, ['pending', 'processing']) !== []) {
@@ -93,7 +94,8 @@ class SellerOrderService
 
         // 🏪 รับที่ร้าน: เตรียมของเสร็จ → "พร้อมให้รับ" (แจ้งผู้ซื้อ) · ผู้ซื้อมาถึง → ร้านสแกน QR/กรอกรหัสผู้ซื้อ = ส่งมอบ
         //    ต้องจ่ายเงินแล้วเท่านั้น (ไม่มี COD) · ออเดอร์หลายร้านไม่รองรับ (สร้างได้เฉพาะออเดอร์ร้านเดียวอยู่แล้ว)
-        if ($order->isStorePickup() && $order->isPaid() && ! $order->isMultiSeller()
+        // 📦 ส่งของด่วน: ปุ่มชุดเดียวกัน — "ของพร้อมส่ง" แจ้งผู้ซื้อให้เรียกคนส่ง · สแกนรหัสของคนส่ง = ของออกจากร้าน
+        if ($handsOver && $order->isPaid() && ! $order->isMultiSeller()
             && in_array($order->status, ['paid', 'processing'], true)) {
             if ($order->pickup_ready_at === null) {
                 $actions[] = 'pickup_ready';
@@ -168,6 +170,7 @@ class SellerOrderService
 
     /**
      * 🏪 ร้านเตรียมของเสร็จ → พร้อมให้ผู้ซื้อมารับที่ร้าน (ผู้ซื้อได้แจ้งเตือนจากประวัติ/สถานะ)
+     * 📦 ส่งของด่วน → ผู้ซื้อเรียกคนส่งของได้แล้ว
      */
     private function pickupReady(Order $order, int $sellerId): Order
     {
@@ -191,8 +194,9 @@ class SellerOrderService
             $locked->suppressStatusNotification = true;
             $locked->save();
 
-            OrderTrackingHistory::createEntry($locked, 'ready_for_pickup', 'สินค้าพร้อมให้รับที่ร้านแล้ว', [
-                'description' => 'เปิดรหัสรับของในแอปแล้วยื่นให้ร้านสแกนเมื่อไปถึงร้าน',
+            $express = $locked->isExpressDelivery();
+            OrderTrackingHistory::createEntry($locked, 'ready_for_pickup', $express ? 'ร้านเตรียมของเสร็จแล้ว' : 'สินค้าพร้อมให้รับที่ร้านแล้ว', [
+                'description' => $express ? 'ผู้ซื้อเรียกคนส่งของมารับที่ร้านได้เลย' : 'เปิดรหัสรับของในแอปแล้วยื่นให้ร้านสแกนเมื่อไปถึงร้าน',
                 'created_by' => $sellerId,
                 'created_by_type' => 'seller',
                 'meta_data' => ['seller_id' => $sellerId],
@@ -205,7 +209,7 @@ class SellerOrderService
 
         if ($changed) {
             // กล่องแจ้งเตือนในแอป + Expo push (ไม่ใช้ LINE push) · notifier ไม่โยน exception
-            app(ShopOrderNotifier::class)->notifyBuyer($fresh, 'ready_for_pickup');
+            app(ShopOrderNotifier::class)->notifyBuyer($fresh, $fresh->isExpressDelivery() ? 'ready_to_call' : 'ready_for_pickup');
         }
 
         return $fresh;
@@ -217,6 +221,8 @@ class SellerOrderService
      * - รหัสถูก → สินค้า "ส่งถึงแล้ว" → OrderObserver แบ่ง GP/จ่ายเงินคืน + ตั้งเวลาปล่อยเงินร้าน (รับที่ร้าน = พร้อมทันที)
      *   → ออเดอร์ completed → ปล่อยเงินเข้ากระเป๋าร้านทันทีหลัง commit
      * - รหัสผิด → นับครั้ง ครบ 5 ครั้งล็อก 10 นาที (กันร้านเดารหัสเพื่อปิดออเดอร์เองโดยผู้ซื้อไม่ได้มารับ)
+     * - 📦 ส่งของด่วน: รหัสของคนส่งถูก → ออเดอร์ "จัดส่งแล้ว" (ยังไม่จบ เงินร้านรอผู้ซื้อยืนยัน)
+     *   ไม่มีคนส่งรับงานอยู่ = ผู้ซื้อมารับเอง → "ส่งถึงแล้ว" รอผู้ซื้อยืนยัน
      *
      * @throws ShopException
      */
@@ -231,7 +237,7 @@ class SellerOrderService
         $outcome = DB::transaction(function () use ($order, $sellerId, $code) {
             $locked = Order::whereKey($order->id)->lockForUpdate()->firstOrFail();
 
-            if ($locked->status === 'completed' && $locked->store_picked_up_at !== null) {
+            if ($locked->store_picked_up_at !== null && ($locked->status === 'completed' || $locked->isExpressDelivery())) {
                 return ['done', $locked->fresh(), 0];
             }
 
@@ -253,6 +259,10 @@ class SellerOrderService
                 ]);
 
                 return [$lock ? 'locked' : 'wrong', $locked, max(0, self::PICKUP_CODE_MAX_ATTEMPTS - $attempts)];
+            }
+
+            if ($locked->isExpressDelivery()) {
+                return ['handed_over', ...$this->handToCourier($locked, $sellerId)];
             }
 
             OrderItem::where('order_id', $locked->id)
@@ -284,8 +294,14 @@ class SellerOrderService
 
         [$state, $fresh, $left] = $outcome;
 
+        // ผู้ซื้อมารับเองระหว่างที่ระบบยังหาคนส่งอยู่ → ปิดงานนั้น คืนค่าเรียก (นอกทรานแซกชันของออเดอร์)
+        if ($state === 'handed_over' && $left instanceof \App\Models\ServiceBooking) {
+            app(ExpressDeliveryService::class)->closeUnusedCall($left);
+        }
+
         return match ($state) {
             'completed' => $this->afterStorePickup($fresh),
+            'handed_over' => $fresh,
             'done' => $fresh,
             'locked' => throw ShopException::make(
                 ShopException::PICKUP_CODE_INVALID,
@@ -300,6 +316,45 @@ class SellerOrderService
             ),
             default => throw ShopException::make(ShopException::ACTION_NOT_ALLOWED, 'คำสั่งซื้อนี้ยังส่งมอบที่ร้านไม่ได้', 409),
         };
+    }
+
+    /**
+     * 📦 ส่งของด่วน: รหัสถูกต้อง → ของออกจากร้าน (อยู่ในทรานแซกชันที่ล็อกออเดอร์แล้ว)
+     *
+     * @return array{0: Order, 1: \App\Models\ServiceBooking|null} ออเดอร์ล่าสุด + งานเรียกคนส่งที่ไม่ได้ใช้
+     */
+    private function handToCourier(Order $locked, int $sellerId): array
+    {
+        $locked->forceFill([
+            'pickup_code_attempts' => 0,
+            'pickup_code_locked_until' => null,
+            'store_picked_up_at' => now(),
+            'pickup_ready_at' => $locked->pickup_ready_at ?? now(),
+            'status' => 'shipped',
+            'shipped_at' => now(),
+        ]);
+        $locked->suppressStatusNotification = true;
+        $locked->save();
+        OrderItem::where('order_id', $locked->id)
+            ->whereIn('status', ['pending', 'processing'])
+            ->update(['status' => 'shipped']);
+
+        $unused = app(ExpressDeliveryService::class)->handedOver($locked);
+        $byCourier = $locked->courierBookings()->where('status', 'in_progress')->exists();
+
+        OrderTrackingHistory::createEntry($locked, $byCourier ? 'shipped' : 'picked_up', $byCourier ? 'คนส่งรับของจากร้านแล้ว' : 'รับของที่ร้านแล้ว', [
+            'description' => $byCourier ? 'กำลังนำของไปส่งให้ผู้ซื้อ' : 'ร้านยืนยันรหัสรับของของผู้ซื้อถูกต้อง',
+            'created_by' => $sellerId,
+            'created_by_type' => 'seller',
+            'meta_data' => ['seller_id' => $sellerId],
+        ]);
+
+        if (! $byCourier) {
+            $locked->markAsDelivered();
+        }
+        app(ShopOrderNotifier::class)->notifyBuyer($locked, $byCourier ? 'courier_picked_up' : 'collected_express');
+
+        return [$locked->fresh(), $unused];
     }
 
     /**
@@ -730,15 +785,19 @@ class SellerOrderService
         if ($order->isStorePickup() && in_array($action, ['ship', 'deliver', 'request_rider'], true)) {
             return 'ลูกค้าเลือกมารับสินค้าที่ร้าน ไม่ต้องจัดส่ง เมื่อลูกค้ามาถึงให้สแกน QR หรือกรอกรหัสรับของของลูกค้า';
         }
+        // 📦 ส่งของด่วน
+        if ($order->isExpressDelivery() && in_array($action, ['ship', 'deliver', 'request_rider', 'boost_rider'], true)) {
+            return 'คำสั่งซื้อนี้ส่งของด่วน เตรียมของเสร็จให้กด "ของพร้อมส่ง" ผู้ซื้อจะเรียกคนส่งของมารับ แล้วสแกนรหัสของคนส่งก่อนให้ของ';
+        }
         if (in_array($action, ['pickup_ready', 'pickup_complete'], true)) {
-            if (! $order->isStorePickup()) {
+            if (! Order::usesPickupCode($order->delivery_method)) {
                 return 'คำสั่งซื้อนี้ไม่ได้เลือกรับสินค้าที่ร้าน';
             }
             if (! $order->isPaid()) {
                 return 'คำสั่งซื้อนี้ยังไม่ได้ชำระเงิน รอลูกค้าชำระก่อน';
             }
 
-            return $action === 'pickup_ready' ? 'แจ้งลูกค้าว่าพร้อมให้รับไปแล้ว' : 'คำสั่งซื้อนี้ส่งมอบที่ร้านไม่ได้แล้ว';
+            return $action === 'pickup_ready' ? 'แจ้งลูกค้าว่าของพร้อมไปแล้ว' : 'คำสั่งซื้อนี้ส่งมอบที่ร้านไม่ได้แล้ว';
         }
 
         return match ($action) {

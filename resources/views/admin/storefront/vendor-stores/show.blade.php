@@ -151,7 +151,7 @@
             @if($store->subscription_expires_at)<div class="flex justify-between gap-[12px] text-[13px] [padding:7px_0] [border-top:1px_dashed_color-mix(in_srgb,var(--ink2)_16%,transparent)]"><span class="text-tr-muted">หมดอายุแพ็กเกจ</span><span class="tr-num">{{ $store->subscription_expires_at->format('d/m/Y') }}</span></div>@endif
             <div class="flex justify-between gap-[12px] text-[13px] [padding:7px_0] [border-top:1px_dashed_color-mix(in_srgb,var(--ink2)_16%,transparent)]"><span class="text-tr-muted">ติดต่อ</span><span class="text-right">{{ $store->store_phone ?: '-' }}<div class="text-xs text-tr-muted">{{ $store->store_email }}</div></span></div>
             <div class="flex justify-between gap-[12px] text-[13px] [padding:7px_0] [border-top:1px_dashed_color-mix(in_srgb,var(--ink2)_16%,transparent)]"><span class="text-tr-muted">ที่อยู่</span><span class="text-right max-w-[60%]">{{ trim(implode(' ', array_filter([$store->store_address, $store->store_city, $store->store_state, $store->store_postal_code]))) ?: '-' }}</span></div>
-            <div class="flex justify-between gap-[12px] text-[13px] [padding:7px_0] [border-top:1px_dashed_color-mix(in_srgb,var(--ink2)_16%,transparent)]"><span class="text-tr-muted">ส่งด้วยไรเดอร์</span>
+            <div class="flex justify-between gap-[12px] text-[13px] [padding:7px_0] [border-top:1px_dashed_color-mix(in_srgb,var(--ink2)_16%,transparent)]"><span class="text-tr-muted">ส่งของด่วน / ไรเดอร์ของ POS</span>
                 <span class="text-right">
                     {{ $store->rider_delivery_enabled ? 'เปิด' : 'ปิด' }}
                     <div class="text-xs text-tr-muted">{{ $store->hasPickupLocation() ? 'ตั้งจุดรับของแล้ว' : 'ยังไม่ตั้งจุดรับของ' }}</div>

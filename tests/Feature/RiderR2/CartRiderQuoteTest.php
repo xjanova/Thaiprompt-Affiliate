@@ -25,6 +25,7 @@ use Illuminate\Support\Facades\Queue;
 use Laravel\Sanctum\Sanctum;
 use Tests\Feature\RiderR2\Concerns\PinsLegacyRiderFees;
 use Tests\Feature\Shop\Concerns\BuildsShopFixtures;
+use Tests\Feature\Shop\Concerns\OrdersFromCounter;
 use Tests\TestCase;
 
 /**
@@ -37,12 +38,14 @@ use Tests\TestCase;
 class CartRiderQuoteTest extends TestCase
 {
     use BuildsShopFixtures;
+    use OrdersFromCounter;
     use PinsLegacyRiderFees;
     use RefreshDatabase;
 
     protected function setUp(): void
     {
         parent::setUp();
+        $this->orderFromCounter();
 
         Queue::fake();
         Notification::fake();

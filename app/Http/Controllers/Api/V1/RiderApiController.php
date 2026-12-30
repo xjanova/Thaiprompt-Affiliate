@@ -8,6 +8,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Rider\RiderRegistrationRequest;
 use App\Models\Rider;
 use App\Models\RiderJob;
+use App\Services\Rider\ParcelCourierService;
 use App\Services\Rider\RiderDepositService;
 use App\Services\Rider\VehicleRequestService;
 use App\Services\Rider\VehicleSpec;
@@ -67,6 +68,8 @@ class RiderApiController extends Controller
             return $this->ok([
                 'is_rider' => $rider !== null,
                 'rider' => $rider ? $this->riderPayload($rider) : null,
+                // 📦 รับงาน "ส่งของด่วน" ของร้าน e-commerce ด้วยไหม (งานช่าง คนละส่วนกับงานไรเดอร์) · null = ปิดหมวดนี้
+                'courier' => $rider ? app(ParcelCourierService::class)->state($rider) : null,
             ], $rider ? 'ดึงสถานะไรเดอร์สำเร็จ' : 'คุณยังไม่ได้สมัครเป็นไรเดอร์');
         });
     }
@@ -209,6 +212,34 @@ class RiderApiController extends Controller
                 'can_accept_jobs' => $payload['can_accept_jobs'],
                 'block_reason' => $payload['block_reason'],
             ], 'บันทึกสิทธิ์เรียบร้อย');
+        });
+    }
+
+    /**
+     * POST /rider/courier — เปิดรับ/เลิกรับงาน "ส่งของด่วน" ของร้าน e-commerce
+     *
+     * body: join (bool) · latitude, longitude (ตำแหน่งตอนนี้ ใช้ส่งงานที่อยู่ใกล้)
+     */
+    public function courier(Request $request): JsonResponse
+    {
+        return $this->guard('courier', function () use ($request) {
+            $rider = $this->riderOrFail($request);
+            $data = $this->validateRiderInput($request, [
+                'join' => ['required', 'boolean'],
+                'latitude' => ['nullable', 'numeric', 'between:-90,90', 'required_with:longitude'],
+                'longitude' => ['nullable', 'numeric', 'between:-180,180', 'required_with:latitude'],
+            ]);
+
+            $service = app(ParcelCourierService::class);
+            $join = (bool) $data['join'];
+            $join
+                ? $service->join($rider, isset($data['latitude']) ? (float) $data['latitude'] : null, isset($data['longitude']) ? (float) $data['longitude'] : null)
+                : $service->leave($rider);
+
+            return $this->ok(
+                ['courier' => $service->state($rider->fresh())],
+                $join ? 'รับงานส่งของด่วนได้แล้ว ไปที่หน้างานช่างแล้วเปิดรับงานได้เลย' : 'เลิกรับงานส่งของด่วนแล้ว'
+            );
         });
     }
 

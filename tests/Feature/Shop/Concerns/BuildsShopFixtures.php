@@ -185,4 +185,23 @@ trait BuildsShopFixtures
     {
         return round((float) $user->wallet()->value('balance'), 2);
     }
+
+    /** 📦 คนส่งของ (งานช่าง parcel-delivery) ที่รับงานในย่านร้านทดสอบ */
+    protected function makeCourier(string $name = 'คนส่งหนึ่ง'): \App\Models\ServiceProvider
+    {
+        $user = $this->makeBuyer();
+        $trade = \App\Models\ServiceCategory::firstOrCreate(['slug' => \App\Services\Shop\ExpressDeliveryService::TRADE], ['name' => 'ส่งของ / พัสดุด่วน', 'is_active' => true]);
+        $area = \App\Models\ServiceArea::firstOrCreate(['name' => 'สีลม'], [
+            'owner_id' => $user->id, 'province' => 'กรุงเทพมหานคร',
+            'center_latitude' => self::STORE_LAT, 'center_longitude' => self::STORE_LNG, 'radius_km' => 5, 'is_active' => true,
+        ]);
+        $provider = \App\Models\ServiceProvider::create([
+            'user_id' => $user->id, 'owner_id' => $user->id, 'name' => $name, 'display_name' => $name,
+            'phone' => '0812345678', 'status' => 'available', 'verification_status' => 'approved', 'is_active' => true,
+        ]);
+        $provider->categories()->attach($trade->id);
+        $provider->areas()->attach($area->id);
+
+        return $provider->fresh();
+    }
 }

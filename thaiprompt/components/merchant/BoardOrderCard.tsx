@@ -21,7 +21,7 @@ import { fmActionLook, fmRiderStatusText, sortFmActions, timeAgoTh } from './fmH
 import { PREP_EXTEND_MINUTES, PrepStatus, PrepTimePicker, QueuedNotice } from './PrepTime';
 import { PICKUP_QR_JOB_STATUSES, RiderPickupQrCard } from './RiderPickupQrCard';
 import type { FmActionInput } from './useFmOrderActions';
-import { SHOP_ACTION_LOOK, nextShopAction } from './useShopOrderActions';
+import { shopActionLook, nextShopAction } from './useShopOrderActions';
 
 export interface BoardOrderCardProps {
   card: BoardCard;
@@ -41,6 +41,7 @@ export const shortOrderNo = (orderNumber: string): string => {
 
 const DELIVERY: Record<string, { label: string; icon: IconName }> = {
   rider: { label: 'ไรเดอร์', icon: 'moped' },
+  express: { label: 'ส่งของด่วน', icon: 'moped' },
   pickup: { label: 'มารับเอง', icon: 'storefront' },
   parcel: { label: 'ส่งพัสดุ', icon: 'package' },
 };
@@ -135,7 +136,7 @@ export const BoardOrderCard: React.FC<BoardOrderCardProps> = ({
       return <Button3D title={look.label} icon={look.icon} size="lg" fullWidth onPress={() => onFmAction(fm, fmNext)} />;
     }
     if (card.source === 'shop' && shopNext) {
-      const look = SHOP_ACTION_LOOK[shopNext];
+      const look = shopActionLook(shopNext, card.order.delivery_method);
       return (
         <Button3D title={look?.label ?? 'ทำต่อ'} icon={look?.icon} size="lg" fullWidth onPress={() => onShopAction(card.order, shopNext)} />
       );

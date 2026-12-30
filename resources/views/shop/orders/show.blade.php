@@ -12,13 +12,14 @@
 
 @section('title', 'คำสั่งซื้อ #'.$order->order_number)
 
-@push('styles')<link rel="stylesheet" href="{{ asset('theme-nova/member/orders-shipping.css') }}?v={{ filemtime(public_path('theme-nova/member/orders-shipping.css')) }}">@endpush
+@push('styles')<link rel="stylesheet" href="{{ asset('theme-nova/member/orders-shipping.css') }}?v={{ filemtime(public_path('theme-nova/member/orders-shipping.css')) }}">@if($order->isExpressDelivery())<link rel="stylesheet" href="{{ asset('theme-nova/member/services-nfc.css') }}?v={{ filemtime(public_path('theme-nova/member/services-nfc.css')) }}">@endif @endpush
 
 @php
     use Illuminate\Support\Facades\Route as RouteFacade;
 
     $odShipping = \App\Services\Shop\ShopPresenter::shipping($order);
     $odRider = \App\Services\Shop\ShopPresenter::riderSummary($order);
+    $odExpress = app(\App\Services\Shop\ExpressDeliveryService::class)->forBuyer($order);
     $odIsCod = $order->isCod();
     $odCanPay = $order->canRetryPayment() && ! $odIsCod;
     $odCancelled = in_array($order->status, ['cancelled', 'refunded'], true);
@@ -77,6 +78,10 @@
     if ($odPickup !== null) {
         $odSteps[] = ['icon' => 'store', 'title' => $order->pickup_ready_at ? 'พร้อมให้รับที่ร้านแล้ว' : 'รอร้านแจ้งว่าพร้อมให้รับ', 'time' => $odFmt($order->pickup_ready_at), 'done' => (bool) $order->pickup_ready_at];
         $odSteps[] = ['icon' => 'home', 'title' => 'รับสินค้าที่ร้านแล้ว', 'time' => $odFmt($order->store_picked_up_at), 'done' => (bool) $order->store_picked_up_at];
+    } elseif ($odExpress) {
+        $odSteps[] = ['icon' => 'bag', 'title' => $order->pickup_ready_at ? 'ของพร้อมส่งแล้ว' : 'รอร้านแจ้งว่าของพร้อม', 'time' => $odFmt($order->pickup_ready_at), 'done' => (bool) $order->pickup_ready_at];
+        $odSteps[] = ['icon' => 'scooter', 'title' => $order->store_picked_up_at ? 'รับของจากร้านแล้ว' : 'คนส่งไปรับของที่ร้าน', 'time' => $odFmt($order->store_picked_up_at), 'done' => (bool) $order->store_picked_up_at,
+            'now' => (bool) $odExpress['booking'], 'sub' => $odExpress['booking']['status_text'] ?? null];
     } elseif ($order->isRiderDelivery()) {
         $odRiderStarted = $odJob && in_array($odJob->status, ['picked_up', 'delivering', 'awaiting_release', 'delivered', 'completed'], true);
         $odSteps[] = ['icon' => 'scooter', 'title' => $odRider['status_label'] ?? 'รอร้านเรียกไรเดอร์', 'time' => $odJob ? $odFmt($odJob->accepted_at) : null, 'done' => $odRiderStarted, 'now' => $odLive];
@@ -117,6 +122,9 @@
                 <span class="nvm-pill nvm-pill--{{ $odPill }}">{{ $order->status_label }}</span>
                 @if($order->isRiderDelivery())
                     <span class="nvm-pill nvm-pill--glass"><svg class="nvm-ico"><use href="#nvm-i-scooter"/></svg>ส่งด่วนด้วยไรเดอร์</span>
+                @endif
+                @if($odExpress)
+                    <span class="nvm-pill nvm-pill--glass"><svg class="nvm-ico"><use href="#nvm-i-scooter"/></svg>{{ $odExpress['name'] }}</span>
                 @endif
                 @if($order->isStorePickup())
                     <span class="nvm-pill nvm-pill--glass"><svg class="nvm-ico"><use href="#nvm-i-store"/></svg>รับที่ร้าน</span>
@@ -215,7 +223,13 @@
             </section>
         @endif
 
-        {{-- ── ไรเดอร์ (ส่งด่วน) ── --}}
+        {{-- ── 📦 ส่งของด่วน: เรียกคนส่งของ + รหัสรับของ ── --}}
+        @php $odExpressCard = $odExpress && ! $odCancelled && $odExpress['stage'] !== 'awaiting_payment'; @endphp
+        @if($odExpressCard)
+            @include('shop.orders.partials.express', ['ex' => $odExpress])
+        @endif
+
+        {{-- ── ไรเดอร์ (ออเดอร์จากเครื่อง POS) ── --}}
         @if($odRider)
             <section class="nvm-card nvm-box" aria-labelledby="nvm-os-od-rd-h" data-tour="order.order-detail.rider">
                 <div class="nvm-sec-h"><div><small class="nvm-latin">Rider</small><h2 id="nvm-os-od-rd-h">ไรเดอร์ส่งของ</h2></div></div>
@@ -301,17 +315,14 @@
                 @endforeach
             </ol>
 
-            @if($odTrackingUrl || $order->canConfirmReceived())
+            @php $odConfirmHere = $order->canConfirmReceived() && ! $odExpressCard; /* ส่งของด่วน: ปุ่มอยู่ในการ์ดส่งของด่วน */ @endphp
+            @if($odTrackingUrl || $odConfirmHere)
                 <div class="nvm-os-acts nvm-gap-t">
                     @if($odTrackingUrl)
                         <a class="nvm-btn nvm-btn--line" href="{{ $odTrackingUrl }}" target="_blank" rel="noopener noreferrer" data-tour="order.order-detail.track-link"><svg class="nvm-ico"><use href="#nvm-i-out"/></svg>ติดตามพัสดุที่เว็บขนส่ง</a>
                     @endif
-                    @if($order->canConfirmReceived())
-                        <form method="POST" action="{{ route('orders.confirm-received', $order->id) }}" x-data="{ busy: false }"
-                              @submit="if (busy || ! confirm(@js('ยืนยันว่าได้รับสินค้าครบถ้วนแล้ว?'))) { $event.preventDefault(); return; } busy = true">
-                            @csrf
-                            <button type="submit" class="nvm-btn nvm-btn--gold" :disabled="busy" data-tour="order.order-detail.confirm"><svg class="nvm-ico"><use href="#nvm-i-check"/></svg>ยืนยันว่าได้รับสินค้าแล้ว</button>
-                        </form>
+                    @if($odConfirmHere)
+                        @include('shop.orders.partials.confirm-received')
                     @endif
                 </div>
             @endif
@@ -400,7 +411,7 @@
                 @if((float) $order->discount_amount > 0)
                     <dt>ส่วนลด</dt><dd class="nvm-num">-฿{{ number_format((float) $order->discount_amount, 2) }}</dd>
                 @endif
-                <dt>ค่าจัดส่ง</dt><dd class="nvm-num">{{ (float) $order->shipping_fee > 0 ? '฿'.number_format((float) $order->shipping_fee, 2) : 'ฟรี' }}</dd>
+                <dt>ค่าจัดส่ง</dt><dd class="nvm-num">{{ $odExpress ? 'ตกลงกับคนส่ง' : ((float) $order->shipping_fee > 0 ? '฿'.number_format((float) $order->shipping_fee, 2) : 'ฟรี') }}</dd>
                 @if($order->addedVatAmount() > 0)
                     <dt>ภาษี</dt><dd class="nvm-num">฿{{ number_format((float) $order->tax_amount, 2) }}</dd>
                 @endif
@@ -435,6 +446,9 @@
                 <div class="nvm-sec-h"><div><small class="nvm-latin">Cancel</small><h2 id="nvm-os-od-cc-h">ยกเลิกคำสั่งซื้อ</h2></div></div>
                 @if($order->payment_status === 'paid')
                     <p class="nvm-note"><svg class="nvm-ico"><use href="#nvm-i-info"/></svg>คำสั่งซื้อนี้ชำระเงินแล้ว — หากยกเลิก ระบบจะคืนเงินเข้ากระเป๋าเงินอัตโนมัติ</p>
+                    @if($odExpress && ($odCancelNote = $order->buyerCancelNote()))
+                        <p class="nvm-note is-bad"><svg class="nvm-ico"><use href="#nvm-i-info"/></svg>{{ $odCancelNote }}</p>
+                    @endif
                 @endif
                 <form method="POST" action="{{ route('orders.cancel', $order->id) }}" class="nvm-form nvm-gap-t"
                       @submit="if (busy || ! confirm(@js($order->payment_status === 'paid' ? 'ยืนยันยกเลิกคำสั่งซื้อ? ระบบจะคืนเงินเข้ากระเป๋าให้อัตโนมัติ' : 'ยืนยันยกเลิกคำสั่งซื้อนี้?'))) { $event.preventDefault(); return; } busy = true">

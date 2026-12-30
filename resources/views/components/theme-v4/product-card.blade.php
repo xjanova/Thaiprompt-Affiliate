@@ -83,8 +83,8 @@
         }
     }
 
-    // ส่งด้วยไรเดอร์ได้ (เฉพาะเมื่อโหลดร้านมาแล้ว — ไม่ยิง query เพิ่มต่อการ์ด)
-    $pcRider = $pcModel && $product->relationLoaded('store') && $product->store && $product->store->canUseRiderDelivery();
+    // ส่งของด่วนได้ (เฉพาะเมื่อโหลดร้านมาแล้ว — ร้านที่ไม่เปิดไม่ยิง query เพิ่มต่อการ์ด)
+    $pcExpress = $pcModel && $product->relationLoaded('store') && app(\App\Services\Shop\ExpressDeliveryService::class)->offeredFor($product, $product->store);
 
     $pcHref = $preview ? '#' : ($href ?? (\Illuminate\Support\Facades\Route::has('shop.show') && $pcModel ? route('shop.show', $product->slug ?: $product->id) : '#'));
     $pcRating = (float) ($product->rating_average ?? 0);
@@ -115,8 +115,8 @@
                 @if($pcModel && $product->is_featured)
                     <span class="sf-badge sf-badge-gold">แนะนำ</span>
                 @endif
-                @if($pcRider)
-                    <span class="sf-badge sf-badge-ok"><i class="fas fa-motorcycle"></i> ไรเดอร์</span>
+                @if($pcExpress)
+                    <span class="sf-badge sf-badge-ok"><i class="fas fa-motorcycle"></i> ส่งของด่วน</span>
                 @endif
             </div>
 

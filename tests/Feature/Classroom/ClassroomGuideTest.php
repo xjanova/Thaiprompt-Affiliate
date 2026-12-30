@@ -4,7 +4,8 @@ namespace Tests\Feature\Classroom;
 
 use App\Models\User;
 use App\Services\Classroom\ClassroomGuideCatalog;
-use App\Services\Marketplace\MarketTimeouts;
+use App\Services\SellerPayoutService;
+use App\Services\Shop\ExpressDeliveryService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Route;
@@ -222,11 +223,10 @@ class ClassroomGuideTest extends TestCase
     public function test_rule_numbers_come_from_system_settings(): void
     {
         $guide = app(ClassroomGuideCatalog::class)->find(self::SLUG);
-        $timeouts = app(MarketTimeouts::class);
         $text = json_encode($guide, JSON_UNESCAPED_UNICODE);
 
-        $this->assertStringNotContainsString('{no_rider_', $text);
-        $this->assertStringContainsString((string) $timeouts->noRiderBuyerCancelMinutes(), $text);
-        $this->assertStringContainsString((string) $timeouts->noRiderAutoCancelMinutes(), $text);
+        $this->assertStringNotContainsString('{express_', $text);
+        $this->assertStringContainsString('ค่าเรียก '.(float) app(ExpressDeliveryService::class)->callFee().' บาท', $text);
+        $this->assertStringContainsString('ครบ '.app(SellerPayoutService::class)->expressConfirmHours().' ชั่วโมงหลังของถึง', $text);
     }
 }

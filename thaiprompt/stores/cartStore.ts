@@ -31,6 +31,7 @@ import {
 } from '@/services/api/shopApi';
 import { num, type ApiResult } from '@/services/api/client';
 import { normalizeCartPickup } from '@/utils/storePickup';
+import { normalizeCartExpress } from '@/utils/expressDelivery';
 import { normalizeTpixTag } from '@/services/api/tpixApi';
 
 export type { Cart, CartItem, CartStoreGroup };
@@ -92,7 +93,7 @@ const normalizeItem = (raw: any): CartItem => ({
 
 /** วิธีส่งจาก server — ค่าที่ไม่รู้จักถือเป็นส่งพัสดุ */
 const toDeliveryMethod = (value: unknown): DeliveryMethod =>
-  value === 'rider' || value === 'pickup' ? value : 'parcel';
+  value === 'express' || value === 'rider' || value === 'pickup' ? value : 'parcel';
 
 const nullableNum = (value: unknown): number | null =>
   value === null || value === undefined || value === '' ? null : num(value);
@@ -139,6 +140,7 @@ const normalizeGroup = (raw: any): CartStoreGroup => ({
   total: num(raw?.total),
   rider: normalizeRiderQuote(raw?.rider),
   pickup: normalizeCartPickup(raw?.pickup),
+  express: normalizeCartExpress(raw?.express),
   cod: {
     available: raw?.cod?.available === true,
     reason: typeof raw?.cod?.reason === 'string' ? raw.cod.reason : null,
@@ -192,6 +194,10 @@ export const normalizeCart = (raw: any): Cart => {
       free_shipping_threshold: s.free_shipping_threshold === null || s.free_shipping_threshold === undefined ? null : num(s.free_shipping_threshold),
       amount_to_free_shipping: s.amount_to_free_shipping === null || s.amount_to_free_shipping === undefined ? null : num(s.amount_to_free_shipping),
       rider_available: s.rider_available === true,
+      // server รุ่นเก่าไม่ส่ง = ซ่อนส่งของด่วน
+      express_available: s.express_available === true,
+      express_supported: typeof s.express_available === 'boolean',
+      express_call_fee: num(s.express_call_fee),
       // server รุ่นเก่าไม่ส่ง = รับที่ร้านใช้ไม่ได้
       pickup_available: s.pickup_available === true,
       pickup_supported: typeof s.pickup_available === 'boolean',

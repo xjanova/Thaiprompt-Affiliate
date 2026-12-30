@@ -74,10 +74,10 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product, width, onPres
           </View>
         )}
 
-        {product.store?.rider_delivery && (
+        {product.store?.express_delivery && (
           <View style={[styles.photoPill, { backgroundColor: PHOTO_GLASS }]}>
             <Icon name="moped" size={13} color={colors.textOnAccent} weight="fill" />
-            <Text style={[styles.photoPillText, { color: colors.textOnAccent }]}>ไรเดอร์ส่ง</Text>
+            <Text style={[styles.photoPillText, { color: colors.textOnAccent }]}>ส่งของด่วน</Text>
           </View>
         )}
       </View>

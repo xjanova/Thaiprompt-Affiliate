@@ -100,6 +100,7 @@ function resolveUrl(url) {
       try {
         await page.goto(BASE + resolveUrl(shot.url), { waitUntil: 'networkidle', timeout: 120000 });
         await page.evaluate(() => document.fonts && document.fonts.ready);
+        await page.waitForTimeout(1200); // ป้ายลอยและการคำนวณบางหน้าขึ้นช้ากว่าหน้าเว็บ
 
         for (const [sel, value] of shot.fill || []) {
           await page.locator(sel).first().fill(value);
@@ -108,7 +109,7 @@ function resolveUrl(url) {
         // ซ่อนปุ่มลอยผู้ช่วย (บังปุ่มของหน้า) — หาโหนด fixed ที่ครอบข้อความ "น้อง Eve"
         await page.evaluate(() => {
           document.querySelectorAll('button, a, div').forEach((el) => {
-            if (!/^\s*น้อง Eve/.test(el.innerText || '')) return;
+            if (!/^\s*(🔔\s*)?(น้อง Eve|เปิดเสียงแจ้งเตือน|มีออเดอร์ใหม่)/.test(el.innerText || '')) return;
             let n = el;
             while (n && n !== document.body) {
               if (getComputedStyle(n).position === 'fixed') {

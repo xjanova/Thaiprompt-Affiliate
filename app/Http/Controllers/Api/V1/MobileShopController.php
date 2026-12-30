@@ -4,12 +4,14 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Exceptions\ShopException;
 use App\Http\Controllers\Controller;
+use App\Models\Order;
 use App\Models\Product;
 use App\Models\ProductCategory;
 use App\Models\ProductReview;
 use App\Models\StoreFollower;
 use App\Models\StoreLayoutSetting;
 use App\Models\VendorStore;
+use App\Services\Shop\ExpressDeliveryService;
 use App\Services\Shop\ShopCartService;
 use App\Services\Shop\ShopCheckoutService;
 use App\Services\Shop\ShopPresenter;
@@ -429,7 +431,7 @@ class MobileShopController extends Controller
     // =====================================================
 
     /**
-     * GET /api/v1/cart?address_id=&delivery_method=parcel|rider|pickup&coupon_code=
+     * GET /api/v1/cart?address_id=&delivery_method=parcel|express|pickup&coupon_code=
      */
     public function cart(Request $request): JsonResponse
     {
@@ -523,7 +525,7 @@ class MobileShopController extends Controller
         $validator = Validator::make($request->all(), [
             'code' => 'required|string|max:50',
             'address_id' => 'nullable|integer',
-            'delivery_method' => 'nullable|in:parcel,rider,pickup',
+            'delivery_method' => 'nullable|in:'.implode(',', Order::DELIVERY_METHODS),
         ], [
             'code.required' => 'กรุณาใส่โค้ดส่วนลด',
             'code.max' => 'โค้ดส่วนลดยาวเกินไป',
@@ -559,7 +561,8 @@ class MobileShopController extends Controller
 
     /**
      * POST /api/v1/cart/checkout
-     * body: {address_id, payment_method: wallet|promptpay|tpix, delivery_method?: parcel|rider|pickup, coupon_code?, note?}
+     * body: {address_id, payment_method: wallet|promptpay|tpix, delivery_method?: parcel|express|pickup, coupon_code?, note?}
+     *       (📦 rider จากแอปรุ่นเก่าถูกปฏิเสธ RIDER_NOT_AVAILABLE ตั้งแต่ 2026-12-30 — ใช้ express "ส่งของด่วน" แทน)
      *       (🚫 cod ถูกปฏิเสธ COD_NOT_AVAILABLE ตั้งแต่ 2026-12-17 — ต้องเติมเงินเข้ากระเป๋าก่อน)
      * header (ไม่บังคับ): Idempotency-Key
      */
@@ -569,7 +572,7 @@ class MobileShopController extends Controller
             'address_id' => 'nullable|integer|min:1',
             'shipping_address_id' => 'nullable|integer|min:1',
             'payment_method' => 'required|string|max:30',
-            'delivery_method' => 'nullable|in:parcel,rider,pickup',
+            'delivery_method' => 'nullable|in:'.implode(',', Order::DELIVERY_METHODS),
             'coupon_code' => 'nullable|string|max:50',
             'promo_code' => 'nullable|string|max:50',
             'note' => 'nullable|string|max:500',
@@ -671,7 +674,9 @@ class MobileShopController extends Controller
             'isFeatured' => (bool) $store->is_featured_home,
             'productCount' => (int) ($store->public_products_count ?? 0),
             'is_open' => $store->orderBlockReason() === null,
-            'rider_delivery' => $store->canUseRiderDelivery(),
+            // 📦 (2026-12-30) ร้านค้าไม่ส่งด้วยไรเดอร์แล้ว — คงคีย์ไว้ให้แอปรุ่นเก่า (false เสมอ) · แอปใหม่อ่าน express_delivery
+            'rider_delivery' => false,
+            'express_delivery' => app(ExpressDeliveryService::class)->offeredBy($store),
         ];
     }
 

@@ -40,6 +40,8 @@ class ShopCartService
     /** เหตุผลที่ปิดเก็บเงินปลายทางกับไรเดอร์ (สัญญากลางไรเดอร์รอบ 2 — ข้อความเดียวกันทั้งร้านค้าและตลาดไทยพร้อม) */
     public const COD_PREPAID_REASON = 'ส่งด้วยไรเดอร์ต้องชำระก่อน เงินพักไว้ปลอดภัยจนคุณได้รับของ';
 
+    private ?ExpressDeliveryService $express = null;
+
     public function __construct(
         private readonly ShippingService $shipping,
         private readonly DeliveryFeeCalculator $deliveryFees,
@@ -299,9 +301,10 @@ class ShopCartService
      *
      * @param  Collection<int, CartItem>  $lines  เฉพาะรายการที่สั่งได้
      * @param  User|null  $buyer  ผู้ซื้อ (ใช้นับสิทธิ์ราคาไลฟ์ต่อคน — ไม่ส่ง = ไม่หักที่เคยซื้อ)
+     * @param  bool  $pos  รายการจากเครื่อง POS (ส่งด้วยไรเดอร์ได้ · เว็บและแอปใช้ส่งของด่วนแทน)
      * @return array<int, array<string, mixed>>
      */
-    public function buildGroups(Collection $lines, ?ShippingAddress $address, string $deliveryMethod, ?User $buyer = null): array
+    public function buildGroups(Collection $lines, ?ShippingAddress $address, string $deliveryMethod, ?User $buyer = null, bool $pos = false): array
     {
         $groups = [];
         $groupOfLine = [];
@@ -379,7 +382,7 @@ class ShopCartService
         }
 
         foreach ($groups as $key => $group) {
-            $groups[$key] = $this->applyDelivery($group, $address, $deliveryMethod);
+            $groups[$key] = $this->applyDelivery($group, $address, $deliveryMethod, $pos);
         }
 
         return array_values($groups);
@@ -391,7 +394,7 @@ class ShopCartService
      * @param  array<string, mixed>  $group
      * @return array<string, mixed>
      */
-    private function applyDelivery(array $group, ?ShippingAddress $address, string $deliveryMethod): array
+    private function applyDelivery(array $group, ?ShippingAddress $address, string $deliveryMethod, bool $pos): array
     {
         /** @var VendorStore|null $store */
         $store = $group['store'];
@@ -416,6 +419,9 @@ class ShopCartService
             $rider['reason'] = 'สินค้าดิจิทัลไม่ต้องจัดส่ง';
         } elseif ($fromOutside) {
             $rider['reason'] = 'สินค้าจาก Lazada ส่งเป็นพัสดุถึงบ้านเท่านั้น';
+        } elseif (! $pos) {
+            // 📦 (2026-12-30) ร้าน e-commerce ส่งด่วนด้วยงานเรียกคนส่งของ ไม่ใช้สูตรค่าส่งอาหารของไรเดอร์
+            $rider['reason'] = 'ร้านค้าเปลี่ยนเป็น "ส่งของด่วน" แล้ว';
         } elseif (! $store || ! $store->canUseRiderDelivery()) {
             $rider['reason'] = 'ร้านนี้ยังไม่เปิดส่งด้วยไรเดอร์';
         } elseif (! $address) {
@@ -491,18 +497,30 @@ class ShopCartService
             $pickup['point'] = $store->storePickupPoint();
         }
 
-        $useRider = $deliveryMethod === Order::DELIVERY_RIDER && $group['has_physical'];
-        $usePickup = $deliveryMethod === Order::DELIVERY_PICKUP && $group['has_physical'];
+        // ของดิจิทัลล้วนไม่มีวิธีส่ง = parcel เสมอ
+        $method = $group['has_physical'] ? $deliveryMethod : Order::DELIVERY_PARCEL;
 
-        $group['delivery_method'] = $useRider ? Order::DELIVERY_RIDER : ($usePickup ? Order::DELIVERY_PICKUP : Order::DELIVERY_PARCEL);
-        $group['shipping_fee'] = $this->feeWithVat($group, $useRider ? (float) ($rider['fee'] ?? 0) : ($usePickup ? 0.0 : $parcelFee));
+        $group['delivery_method'] = $method;
+        $group['shipping_fee'] = $this->feeWithVat($group, match ($method) {
+            Order::DELIVERY_RIDER => (float) ($rider['fee'] ?? 0),
+            // 📦 ส่งของด่วน: ออเดอร์ไม่มีค่าส่ง ผู้ซื้อจ่ายค่าเรียกและค่าวิ่งตอนเรียกคนส่ง
+            Order::DELIVERY_PICKUP, Order::DELIVERY_EXPRESS => 0.0,
+            default => $parcelFee,
+        });
         $group['parcel_fee'] = $this->feeWithVat($group, $parcelFee);
         // ยอดใน rider เป็นยอดก่อน VAT (ฐานแบ่งเงินไรเดอร์/ร้าน) — ที่ส่งให้ผู้ซื้อเห็นใช้ riderForBuyer()
         $group['rider'] = $rider;
         $group['pickup'] = $pickup;
+        $group['express'] = $this->express()->quote($store, (bool) $group['has_physical'], $fromOutside, $address);
         $group['cod'] = $this->codFor($group);
 
         return $group;
+    }
+
+    /** ตัวเดียวตลอดคำขอ (จำผลตรวจหมวดและคนส่งในย่านร้านไว้) */
+    private function express(): ExpressDeliveryService
+    {
+        return $this->express ??= app(ExpressDeliveryService::class);
     }
 
     /**
@@ -690,13 +708,18 @@ class ShopCartService
      * check_source = ลูกค้าอยู่หน้าชำระเงิน ให้เริ่มเช็กของที่ Lazada ทันที
      *
      * @param  Collection<int, CartItem>  $lines  รายการ (มี relation product แล้ว)
-     * @param  array{address_id?: int|null, delivery_method?: string|null, coupon_code?: string|null, check_source?: bool}  $opts
+     * @param  array{address_id?: int|null, delivery_method?: string|null, coupon_code?: string|null, check_source?: bool, pos?: bool}  $opts
      * @return array<string, mixed>
      */
     public function quoteLines(User $user, Collection $lines, array $opts = []): array
     {
         \App\Services\Sourcing\SourcingPlanner::checkCart($lines->pluck('product'));
         $deliveryMethod = Order::normalizeDeliveryMethod($opts['delivery_method'] ?? null);
+        $pos = (bool) ($opts['pos'] ?? false);
+        // แอปรุ่นเก่ายังเลือกไรเดอร์มาได้ → คิดยอดแบบพัสดุ (rider.available = false พร้อมเหตุผล · กดสั่งจริงระบบไม่รับ)
+        if ($deliveryMethod === Order::DELIVERY_RIDER && ! $pos) {
+            $deliveryMethod = Order::DELIVERY_PARCEL;
+        }
 
         $address = null;
         if (! empty($opts['address_id'])) {
@@ -722,7 +745,7 @@ class ShopCartService
         }
 
         // 🔴 ไลฟ์สด + 🏪 ราคาตามช่องทาง: ราคาที่แสดงในตะกร้า = ราคาที่ buildGroups คิด (ตัวเดียวกับตอนสั่งซื้อ)
-        $groups = $this->buildGroups($available, $address, $deliveryMethod, $user);
+        $groups = $this->buildGroups($available, $address, $deliveryMethod, $user, $pos);
         $groupLines = [];
         foreach ($groups as $group) {
             foreach ($group['lines'] as $line) {
@@ -838,6 +861,8 @@ class ShopCartService
                 'rider' => $this->riderForBuyer($group),
                 // 🏪 รับที่ร้าน {available, reason, point: {store_name, address, latitude, longitude, phone}} · คีย์ใหม่ แอปรุ่นเก่าไม่อ่าน
                 'pickup' => $group['pickup'],
+                // 📦 (2026-12-30) ส่งของด่วน {available, reason, call_fee, note} · คีย์ใหม่ แอปรุ่นเก่าไม่อ่าน
+                'express' => $group['express'],
                 // 🏪 (2026-12-19) ช่องทางราคาของร้านนี้ + ยอดสินค้าถ้ารับที่ร้าน (ราคาร้าน ก่อนส่วนลด/VAT) · คีย์ใหม่ต่อท้าย
                 'price_channel' => $group['price_channel'],
                 'pickup_subtotal' => round(array_sum(array_map(
@@ -909,6 +934,10 @@ class ShopCartService
                 // 🏪 ทุกร้านที่มีของต้องรับเปิดให้รับที่ร้าน (และมีของต้องรับอย่างน้อย 1 ร้าน)
                 'pickup_available' => collect($groups)->contains(fn ($g) => $g['has_physical'])
                     && collect($groups)->every(fn ($g) => ! $g['has_physical'] || $g['pickup']['available']),
+                // 📦 ทุกร้านที่มีของต้องส่งเลือกส่งของด่วนได้ + ค่าเรียกคนส่งต่อหนึ่งร้าน
+                'express_available' => collect($groups)->contains(fn ($g) => $g['has_physical'])
+                    && collect($groups)->every(fn ($g) => ! $g['has_physical'] || $g['express']['available']),
+                'express_call_fee' => $this->express()->callFee(),
                 // 🚫 ยกเลิกเก็บเงินปลายทาง — คงคีย์ไว้ให้แอปรุ่นเก่า (ค่าเป็น false เสมอ)
                 'cod_available' => false,
             ],

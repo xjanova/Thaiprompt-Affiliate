@@ -43,6 +43,9 @@ class ShopException extends RuntimeException
 
     public const RIDER_NOT_AVAILABLE = 'RIDER_NOT_AVAILABLE';
 
+    /** 📦 ส่งของด่วนไม่ได้ (ร้านไม่เปิด / ไม่มีคนส่งในย่านนั้น) */
+    public const EXPRESS_NOT_AVAILABLE = 'EXPRESS_NOT_AVAILABLE';
+
     /** 🏪 ร้านไม่เปิดให้รับสินค้าที่ร้าน */
     public const STORE_PICKUP_NOT_AVAILABLE = 'STORE_PICKUP_NOT_AVAILABLE';
 

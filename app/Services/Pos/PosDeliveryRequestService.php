@@ -251,6 +251,7 @@ class PosDeliveryRequestService
         $quote = $this->carts->quoteLines($user, $lines, [
             'address_id' => $addressId,
             'delivery_method' => Order::DELIVERY_RIDER,
+            'pos' => true,
         ]);
 
         // ที่อยู่: ระบุมา → ต้องเป็นของผู้ใช้ (quoteLines ถอยไปใช้ที่อยู่หลัก — ที่นี่ต้องบอกว่าไม่พบ) · ไม่ระบุ → ที่อยู่หลัก

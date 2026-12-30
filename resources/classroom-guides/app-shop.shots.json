@@ -279,12 +279,12 @@
       "x": 6.92,
       "y": 59.83,
       "w": 86.15,
-      "h": 9.83
+      "h": 13.74
      },
      {
       "id": "shop.store-delivery-app#pickup-switch",
       "x": 6.92,
-      "y": 68.48,
+      "y": 72.39,
       "w": 86.15,
       "h": 11.73
      },
@@ -386,23 +386,16 @@
      {
       "id": "shop.order-detail-app#status",
       "x": 2.82,
-      "y": 28.79,
+      "y": 17.18,
       "w": 94.36,
       "h": 25.12
      },
      {
       "id": "shop.order-detail-app#actions",
       "x": 2.82,
-      "y": 68.84,
+      "y": 57.23,
       "w": 94.36,
-      "h": 30.69
-     },
-     {
-      "id": "shop.order-detail-app#call-rider",
-      "x": 6.92,
-      "y": 84.83,
-      "w": 86.15,
-      "h": 8.18
+      "h": 42.3
      }
     ]
    },
@@ -412,25 +405,18 @@
     "height": 1055,
     "marks": [
      {
-      "id": "shop.order-detail-app#rider",
+      "id": "shop.order-detail-app#express",
       "x": 2.82,
       "y": 9.6,
       "w": 94.36,
-      "h": 11.61
+      "h": 23.34
      },
      {
       "id": "shop.order-detail-app#address",
       "x": 2.82,
-      "y": 54.98,
+      "y": 66.71,
       "w": 94.36,
-      "h": 23.7
-     },
-     {
-      "id": "shop.order-detail-app#items",
-      "x": 2.82,
-      "y": 77.49,
-      "w": 94.36,
-      "h": 22.04
+      "h": 26.07
      }
     ]
    },
@@ -440,11 +426,18 @@
     "height": 1055,
     "marks": [
      {
+      "id": "shop.order-detail-app#items",
+      "x": 2.82,
+      "y": 43.84,
+      "w": 94.36,
+      "h": 30.92
+     },
+     {
       "id": "shop.order-detail-app#earning",
       "x": 2.82,
-      "y": 77.25,
+      "y": 73.58,
       "w": 94.36,
-      "h": 20.5
+      "h": 24.17
      }
     ]
    }

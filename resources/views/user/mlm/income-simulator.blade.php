@@ -110,7 +110,7 @@
             <x-nova.plan-slider model="shop.orders" label="ออเดอร์ต่อเดือน" :max="2000" :step="10" unit="ออเดอร์"/>
             <x-nova.plan-slider model="shop.cost" label="ต้นทุนต่อออเดอร์" :max="3000" :step="5" unit="บาท" hint="ค่าของ ค่าแพ็ก ค่าแรง ที่ร้านจ่ายเอง"/>
             <x-nova.plan-slider model="shop.pv" label="PV ที่ร้านให้ต่อออเดอร์" :max="300" :step="1" unit="PV" hint="หักจากเงินร้าน แล้วแบ่งเป็นค่าแนะนำให้คนที่พาลูกค้ามา"/>
-            <x-nova.plan-slider model="shop.bonus" label="โบนัสไรเดอร์ต่อออเดอร์" :max="100" :step="5" unit="บาท" hint="ไรเดอร์ได้เต็ม ช่วยให้รับงานเร็วขึ้น"/>
+            <div x-show="shop.kind === 'fresh'"><x-nova.plan-slider model="shop.bonus" label="โบนัสไรเดอร์ต่อออเดอร์" :max="100" :step="5" unit="บาท" hint="ไรเดอร์ได้เต็ม ช่วยให้รับงานเร็วขึ้น"/></div>
         </div>
         <p class="nvm-pl-how">
             ลูกค้าเห็นราคา <b><span x-text="baht(price.online)"></span> บาท</b>
@@ -118,7 +118,7 @@
             · ร้านได้ <b><span x-text="baht(shopNet)"></span> บาท</b> ต่อออเดอร์
             · กำไรหลังต้นทุนเดือนละ <b><span x-text="baht(result.shop.in - result.shop.cost)"></span> บาท</b>
         </p>
-        <p class="nvm-pl-note">ลูกค้ามารับเองหรือขายหน้าร้านผ่าน POS ไม่มี GP เงินเข้ากระเป๋าหลังส่งถึงลูกค้า ส่วนพัสดุเข้าหลังของถึง 7 วัน</p>
+        <p class="nvm-pl-note">ลูกค้ามารับเองหรือขายหน้าร้านผ่าน POS ไม่มี GP เงินเข้ากระเป๋าหลังส่งถึงลูกค้า <span x-show="shop.kind !== 'fresh'">ส่งของด่วนเข้าเมื่อผู้ซื้อยืนยันว่าได้ของ </span>ส่วนพัสดุเข้าหลังของถึง 7 วัน</p>
     </section>
 
     {{-- ═══ ไรเดอร์ ═══ --}}

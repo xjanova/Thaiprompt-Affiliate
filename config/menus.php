@@ -1065,7 +1065,7 @@ return [
                 ['label' => '🚚 จัดส่งแล้ว', 'route' => 'seller.orders.shipped', 'description' => 'คำสั่งซื้อที่จัดส่งแล้ว'],
                 ['label' => '✅ สำเร็จ', 'route' => 'seller.orders.delivered', 'description' => 'คำสั่งซื้อที่ส่งถึงแล้ว'],
                 // 🛵 (2026-12-19) ไรเดอร์คนโปรด + ไรเดอร์ที่แบน (เลือกไรเดอร์ได้ตอนกดเรียก)
-                ['label' => '🛵 ไรเดอร์ของร้าน', 'route' => 'seller.riders.index', 'description' => 'ไรเดอร์คนโปรดและไรเดอร์ที่แบน'],
+                ['label' => '🛵 ไรเดอร์ของร้าน', 'route' => 'seller.riders.index', 'description' => 'ไรเดอร์คนโปรดและที่แบน ใช้กับบิลจากเครื่อง POS'],
             ],
         ],
 
@@ -1153,7 +1153,7 @@ return [
             // (2026-09-25 · GAP-13) เพิ่มหน้าตั้งค่าร้าน/ปรับแต่งหน้าร้าน/พนักงาน ที่มี view แล้วแต่ไม่มีทางเข้าจากเมนู
             'submenu' => [
                 ['label' => '⚙️ ภาพรวมการตั้งค่า', 'route' => 'seller.settings'],
-                ['label' => '🏪 ข้อมูลร้าน ภาษี & ไรเดอร์', 'route' => 'seller.store.settings', 'description' => 'ชื่อร้าน ที่อยู่ VAT และจุดรับของไรเดอร์'],
+                ['label' => '🏪 ข้อมูลร้าน ภาษี & การส่ง', 'route' => 'seller.store.settings', 'description' => 'ชื่อร้าน ที่อยู่ VAT วิธีส่ง และจุดรับของ'],
                 ['label' => '🎨 ปรับแต่งหน้าร้าน', 'route' => 'seller.store.layout.index'],
                 ['label' => '👥 พนักงาน', 'route' => 'seller.staff.index'],
             ],

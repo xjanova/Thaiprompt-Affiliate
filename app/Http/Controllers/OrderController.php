@@ -135,6 +135,24 @@ class OrderController extends Controller
     }
 
     /**
+     * 📦 ส่งของด่วน: ผู้ซื้อเรียกคนส่งของให้คำสั่งซื้อนี้
+     */
+    public function callCourier(Request $request, int $id)
+    {
+        $order = Order::where('id', $id)->where('user_id', auth()->id())->firstOrFail();
+        $express = app(\App\Services\Shop\ExpressDeliveryService::class);
+        $input = $request->validate(...$express->callRules());
+
+        try {
+            $result = $express->call($order, $request->user(), $input);
+        } catch (\App\Exceptions\ShopException $e) {
+            return back()->withInput()->with('error', $e->getMessage())->with('courier_error_code', $e->errorCode);
+        }
+
+        return back()->with('success', $express->calledMessage($result));
+    }
+
+    /**
      * ชำระเงินใหม่สำหรับคำสั่งซื้อที่ยังไม่ได้ชำระ
      * redirect ไปหน้า payment ซึ่งจะสร้าง transaction ใหม่อัตโนมัติ
      */

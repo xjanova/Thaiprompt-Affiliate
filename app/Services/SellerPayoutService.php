@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\DeliveryHandover;
 use App\Models\EarningsLedger;
 use App\Models\Order;
+use App\Models\OrderRefundRequest;
 use App\Models\PayoutSetting;
 use App\Models\PlatformTransaction;
 use App\Models\PlatformWallet;
@@ -52,6 +53,11 @@ class SellerPayoutService
     public const SETTING_SHIPPED_AUTO_RELEASE_DAYS = 'money.shipped_auto_release_days';
 
     public const DEFAULT_SHIPPED_AUTO_RELEASE_DAYS = 14;
+
+    /** 📦 ส่งของด่วน: คนส่งแจ้งส่งถึงแล้วกี่ชั่วโมงจึงถือว่าผู้ซื้อได้ของ (กรณีไม่กดยืนยันและไม่แจ้งปัญหา) */
+    public const SETTING_EXPRESS_CONFIRM_HOURS = 'money.express_confirm_hours';
+
+    public const DEFAULT_EXPRESS_CONFIRM_HOURS = 24;
 
     /** sub_type ของเงินหักหนี้ที่เข้ากองทุนคืนเงิน */
     public const DEBT_COLLECTED_SUB_TYPE = 'debt_collected_from_earnings';
@@ -150,6 +156,13 @@ class SellerPayoutService
         return is_numeric($value) ? max(1, (int) $value) : self::DEFAULT_SHIPPED_AUTO_RELEASE_DAYS;
     }
 
+    public function expressConfirmHours(): int
+    {
+        $value = Setting::get(self::SETTING_EXPRESS_CONFIRM_HOURS, self::DEFAULT_EXPRESS_CONFIRM_HOURS);
+
+        return is_numeric($value) ? max(1, (int) $value) : self::DEFAULT_EXPRESS_CONFIRM_HOURS;
+    }
+
     /**
      * เวลาที่รายได้ของออเดอร์นี้จะพร้อมจ่าย (null = ยังไม่ส่งถึง ยังนับเวลาไม่ได้)
      */
@@ -161,6 +174,13 @@ class SellerPayoutService
         // 🏪 รับที่ร้าน: ร้านยืนยันรหัสผู้ซื้อต่อหน้าแล้ว → พร้อมจ่ายทันทีเช่นกัน
         if ($this->deferredHandoverDone($order) || $order->storePickupDone()) {
             return $order->delivered_at ? Carbon::parse($order->delivered_at) : now();
+        }
+
+        // 📦 ส่งของด่วน: ผู้ซื้อยืนยันว่าได้ของ = พร้อมจ่ายทันที · คนส่งแจ้งส่งถึงแล้วแต่ยังไม่ยืนยัน = รอ 24 ชม.
+        if ($order->isExpressDelivery() && in_array($order->status, self::DELIVERED_STATUSES, true)) {
+            $base = $order->delivered_at ? Carbon::parse($order->delivered_at) : now();
+
+            return $order->status === 'completed' ? now() : $base->copy()->addHours($this->expressConfirmHours());
         }
 
         if (in_array($order->status, self::DELIVERED_STATUSES, true)) {
@@ -204,6 +224,7 @@ class SellerPayoutService
         $holding = $this->holdingDays();
         $deliveredBefore = $now->copy()->subDays($holding);
         $shippedBefore = $now->copy()->subDays($holding + $this->shippedAutoReleaseDays());
+        $expressBefore = $now->copy()->subHours($this->expressConfirmHours());
 
         $orderMorph = (new Order)->getMorphClass();
 
@@ -211,7 +232,7 @@ class SellerPayoutService
             ->where('earning_type', EarningsLedger::TYPE_SELLER_SALE)
             ->where('source_type', 'Order')
             ->whereIn('status', [EarningsLedger::STATUS_PENDING, EarningsLedger::STATUS_AVAILABLE])
-            ->whereExists(function ($q) use ($deliveredBefore, $shippedBefore, $orderMorph) {
+            ->whereExists(function ($q) use ($deliveredBefore, $shippedBefore, $expressBefore, $orderMorph) {
                 $q->selectRaw('1')
                     ->from('orders')
                     ->whereColumn('orders.id', 'earnings_ledger.source_id')
@@ -228,7 +249,7 @@ class SellerPayoutService
                             ->whereNull('rider_jobs.cod_settled_at')
                             ->whereNull('rider_jobs.deleted_at');
                     })
-                    ->where(function ($w) use ($deliveredBefore, $shippedBefore, $orderMorph) {
+                    ->where(function ($w) use ($deliveredBefore, $shippedBefore, $expressBefore, $orderMorph) {
                         // 0) ไรเดอร์รอบ 2: เงินพักที่ส่งมอบสำเร็จแล้ว → จ่ายทันที (ไม่พัก)
                         $w->where(function ($h) use ($orderMorph) {
                             $h->where('orders.settlement_deferred', true)
@@ -248,6 +269,12 @@ class SellerPayoutService
                                 $p->where('orders.delivery_method', Order::DELIVERY_PICKUP)
                                     ->whereNotNull('orders.store_picked_up_at')
                                     ->whereIn('orders.status', self::DELIVERED_STATUSES);
+                            })
+                        // 0c) 📦 ส่งของด่วน: ผู้ซื้อยืนยันแล้ว หรือคนส่งแจ้งส่งถึงครบ 24 ชม. (คำขอคืนเงินค้างอยู่ = isOrderReleasable กันไว้)
+                            ->orWhere(function ($e) use ($expressBefore) {
+                                $e->where('orders.delivery_method', Order::DELIVERY_EXPRESS)
+                                    ->where(fn ($x) => $x->where('orders.status', 'completed')
+                                        ->orWhere(fn ($y) => $y->where('orders.status', 'delivered')->where('orders.delivered_at', '<=', $expressBefore)));
                             })
                         // 1) ส่งถึงแล้ว + ครบระยะพักเงิน
                             ->orWhere(function ($d) use ($deliveredBefore) {
@@ -737,6 +764,22 @@ class SellerPayoutService
             return true;
         }
 
+        // 📦 ส่งของด่วน: ร้านได้เงินเมื่อของถึงมือผู้ซื้อ (เจ้าของสั่ง 2026-12-30)
+        if ($order->isExpressDelivery()) {
+            if ($order->status === 'completed') {
+                return true;
+            }
+            // ผู้ซื้อแจ้งว่าไม่ได้ของ/ของเสีย → พักเงินไว้จนกว่าจะตัดสิน
+            if (OrderRefundRequest::where('channel', \App\Models\OrderRefund::CHANNEL_SHOP)->where('order_id', $order->id)->open()->exists()) {
+                return false;
+            }
+            if ($order->status === 'delivered') {
+                $base = $order->delivered_at ?? $order->updated_at;
+
+                return $base !== null && Carbon::parse($base)->addHours($this->expressConfirmHours())->lte($now);
+            }
+        }
+
         $holding = $this->holdingDays();
 
         if (in_array($order->status, self::DELIVERED_STATUSES, true)) {
@@ -772,28 +815,7 @@ class SellerPayoutService
      */
     public function releaseDeferredOrder(Order $order): array
     {
-        $result = ['credited' => 0, 'total_credited' => 0.0];
-
-        if (! (bool) $order->settlement_deferred) {
-            return $result;
-        }
-
-        $ids = EarningsLedger::where('source_type', 'Order')
-            ->where('source_id', $order->id)
-            ->where('earning_type', EarningsLedger::TYPE_SELLER_SALE)
-            ->whereIn('status', [EarningsLedger::STATUS_PENDING, EarningsLedger::STATUS_AVAILABLE])
-            ->orderBy('id')
-            ->pluck('id');
-
-        foreach ($ids as $id) {
-            $outcome = $this->releaseLedger((int) $id);
-            if ($outcome['status'] === 'credited') {
-                $result['credited']++;
-                $result['total_credited'] = round($result['total_credited'] + $outcome['credited'], 2);
-            }
-        }
-
-        return $result;
+        return (bool) $order->settlement_deferred ? $this->releaseOrderLedgers($order) : ['credited' => 0, 'total_credited' => 0.0];
     }
 
     /**
@@ -805,11 +827,29 @@ class SellerPayoutService
      */
     public function releaseStorePickupOrder(Order $order): array
     {
-        $result = ['credited' => 0, 'total_credited' => 0.0];
+        return $order->storePickupDone() ? $this->releaseOrderLedgers($order) : ['credited' => 0, 'total_credited' => 0.0];
+    }
 
-        if (! $order->storePickupDone()) {
-            return $result;
-        }
+    /**
+     * 📦 ส่งของด่วน: ผู้ซื้อยืนยันว่าได้ของแล้ว → ปล่อยรายได้ร้านทันที (เรียกจาก OrderObserver หลัง commit)
+     *
+     * @return array{credited: int, total_credited: float}
+     */
+    public function releaseExpressOrder(Order $order): array
+    {
+        return $order->isExpressDelivery() && $order->status === 'completed'
+            ? $this->releaseOrderLedgers($order)
+            : ['credited' => 0, 'total_credited' => 0.0];
+    }
+
+    /**
+     * ปล่อยรายได้ร้านทุกรายการของออเดอร์นี้ที่ยังพักอยู่ (releaseLedger ตรวจเงื่อนไขและกันจ่ายซ้ำเอง)
+     *
+     * @return array{credited: int, total_credited: float}
+     */
+    private function releaseOrderLedgers(Order $order): array
+    {
+        $result = ['credited' => 0, 'total_credited' => 0.0];
 
         $ids = EarningsLedger::where('source_type', 'Order')
             ->where('source_id', $order->id)

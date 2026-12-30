@@ -558,6 +558,8 @@ Route::middleware('auth')->prefix('orders')->name('orders.')->group(function () 
     Route::post('/{id}/cancel', [\App\Http\Controllers\OrderController::class, 'cancel'])->name('cancel');
     Route::post('/{id}/retry-payment', [\App\Http\Controllers\OrderController::class, 'retryPayment'])->name('retry-payment');
     Route::post('/{id}/confirm-received', [\App\Http\Controllers\OrderController::class, 'confirmReceived'])->name('confirm-received');
+    // 📦 ส่งของด่วน: ผู้ซื้อเรียกคนส่งของ (ล็อกค่าเรียกจากกระเป๋า)
+    Route::post('/{id}/courier', [\App\Http\Controllers\OrderController::class, 'callCourier'])->whereNumber('id')->middleware('throttle:10,1,order-courier')->name('courier');
 
     // Reviews
     Route::get('/{orderId}/items/{itemId}/review', [\App\Http\Controllers\OrderController::class, 'showReviewForm'])->name('review.form');

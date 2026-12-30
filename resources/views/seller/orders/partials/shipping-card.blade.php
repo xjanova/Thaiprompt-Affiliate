@@ -8,6 +8,8 @@
     $sellerItems = $order->items->where('seller_id', auth()->id());
     $ship = \App\Services\Shop\ShopPresenter::shipping($order);
     $isRider = $order->isRiderDelivery();
+    $express = app(\App\Services\Shop\ExpressDeliveryService::class)->forSeller($order);
+    $handsOver = \App\Models\Order::usesPickupCode($order->delivery_method); // รับที่ร้าน / ส่งของด่วน = ไม่มีเลขพัสดุ
     $rider = $isRider ? \App\Services\Shop\ShopPresenter::riderSummary($order) : null;
     $riderStatus = $rider['status'] ?? null;
     $ui = \App\Support\Seller\SellerUi::class;
@@ -26,7 +28,7 @@
             <div style="display:flex; flex-wrap:wrap; align-items:center; gap:7px;">
                 <a href="{{ route('seller.orders.show', $order) }}" class="sv4-link tp-num" style="font-size:15px;">#{{ $order->order_number }}</a>
                 @if($mode === 'pending')
-                    <span class="sv4-pill" style="{{ $ui::pill($ui::WARN) }}">{{ $isRider ? 'รอเรียกไรเดอร์' : 'รอกรอกเลขพัสดุ' }}</span>
+                    <span class="sv4-pill" style="{{ $ui::pill($ui::WARN) }}">{{ $isRider ? 'รอเรียกไรเดอร์' : ($handsOver ? ($order->pickup_ready_at ? 'รอส่งมอบที่ร้าน' : 'รอเตรียมของ') : 'รอกรอกเลขพัสดุ') }}</span>
                     @if($order->payment_status === 'paid')
                         <span class="sv4-pill" style="{{ $ui::pill($ui::OK) }}">✓ ชำระแล้ว</span>
                     @elseif($order->isCod())
@@ -39,6 +41,8 @@
                 @endif
                 @if($isRider)
                     <span class="sv4-pill" style="{{ $ui::pill($ui::INFO) }}">🛵 ไรเดอร์</span>
+                @elseif($handsOver)
+                    <span class="sv4-pill" style="{{ $ui::pill($ui::INFO) }}">{{ $express ? '📦' : '🏪' }} {{ $order->deliveryLabel() }}</span>
                 @endif
                 @if((int) $order->unread_customer_messages_count > 0)
                     <span class="sv4-pill" style="{{ $ui::pill($ui::BAD) }}">💬 ข้อความใหม่</span>
@@ -57,6 +61,8 @@
                         <a href="{{ $rider['tracking_url'] }}" target="_blank" rel="noopener" class="sv4-link" style="font-size:12.5px;">ติดตามสด →</a>
                     @endif
                 </div>
+            @elseif($express)
+                <div class="sv4-well" style="margin-top:10px; font-size:12.5px;">{{ $express['stage_text'] }}</div>
             @elseif($order->tracking_number)
                 <div class="sv4-well" style="margin-top:10px; display:flex; align-items:center; gap:12px; flex-wrap:wrap;">
                     @if($order->shippingProvider && $order->shippingProvider->logo)
@@ -131,6 +137,8 @@
                             <a href="{{ route('seller.store.settings') }}#rider" class="sv4-link" style="display:block; margin-top:4px;">ไปตั้งค่าไรเดอร์ →</a>
                         </div>
                     @endif
+                @elseif($handsOver)
+                    <a href="{{ route('seller.orders.show', $order) }}" class="tp-btn tp-btn-primary sv4-btn-block">{{ $order->pickup_ready_at ? '🔑 กรอกรหัสรับของ' : ($express ? '📦 แจ้งของพร้อมส่ง' : '🏪 แจ้งพร้อมให้รับ') }}</a>
                 @else
                     <a href="{{ route('seller.orders.tracking', $order->id) }}" class="tp-btn tp-btn-primary sv4-btn-block" data-tour="shop.shipping.tracking">📝 กรอกเลขพัสดุ</a>
                 @endif

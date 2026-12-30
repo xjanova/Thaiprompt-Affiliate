@@ -10,6 +10,7 @@ use App\Services\Marketplace\MarketTimeouts;
 use App\Services\ProductSafety\ProductContentGuard;
 use App\Services\Refunds\RefundPolicy;
 use App\Services\SellerPayoutService;
+use App\Services\Shop\ExpressDeliveryService;
 use App\Services\Shop\ShopOrderCaseService;
 use App\Support\Seller\SellerAgreement;
 use App\Support\Wallet\PayoutRound;
@@ -178,10 +179,12 @@ class ClassroomLiveText
             'order.accept_minutes' => $this->num(app(ShopOrderCaseService::class)->notAcceptedMinutes()).' นาที',
             'order.reason_hours' => $this->num(ShopOrderCaseService::REASON_HOURS).' ชั่วโมง',
             'order.no_rider_auto' => $this->num($timeouts->noRiderAutoCancelMinutes()).' นาที',
+            'express.fee' => $this->num(app(ExpressDeliveryService::class)->callFee()).' บาท',
+            'express.confirm_hours' => $this->num($payout->expressConfirmHours()).' ชั่วโมง',
             'order.refund_days' => $this->num(app(RefundPolicy::class)->buyerRequestDays()).' วัน',
             'shop.release' => implode("\n", [
                 '- **ลูกค้ามารับที่ร้าน** เข้าทันทีเมื่อยืนยันรหัสรับของถูกต้อง',
-                '- **ไรเดอร์** เข้าเมื่อส่งมอบให้ลูกค้าสำเร็จ',
+                '- **ส่งของด่วน** เข้าทันทีเมื่อผู้ซื้อยืนยันว่าได้ของ ถ้าไม่กด จะเข้าเมื่อครบ '.$this->num($payout->expressConfirmHours()).' ชั่วโมงหลังของถึง',
                 '- **พัสดุ** '.$parcel.' ถ้าลูกค้าไม่กดยืนยันรับของ จะเข้าเมื่อครบ '
                     .$this->num($payout->shippedAutoReleaseDays() + $hold).' วันนับจากวันที่ส่ง',
             ]),
@@ -212,7 +215,7 @@ class ClassroomLiveText
             '| **ยืนยันตัวตน** | เฉพาะตอนถอนเงิน | ก่อนลงสินค้า และตอนถอนเงิน |',
             '| **จุดเด่น** | กดเปิดปิดร้านรายวัน ร้านเคลื่อนที่บนแผนที่ แจ้งคนที่ติดตามเมื่อเปิดร้าน | POS ไลฟ์สด แต่งหน้าร้าน คูปอง พนักงาน ฉลากบาร์โค้ด ใบกำกับภาษี รายงาน |',
             '| **ค่า GP** | '.$free.$marketRate.' | '.$free.($low === $high ? $low : 'ตามแพ็กเกจ '.$low.' ถึง '.$high).' |',
-            '| **ไรเดอร์ส่งของ** | มี | มี |',
+            '| **ส่งใกล้บ้าน** | ไรเดอร์ คิดค่าส่งตามระยะทาง | ส่งของด่วน ผู้ซื้อเรียกคนส่งเอง |',
         ]);
     }
 

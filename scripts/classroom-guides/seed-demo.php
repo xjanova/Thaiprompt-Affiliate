@@ -11,7 +11,7 @@
  *   แล้วรัน node scripts/classroom-guides/capture.cjs seller-shop --base=... --ids=/path/ids.json
  *
  * สร้าง: แอดมิน (admin-demo@), ร้าน "ครัวคุณแม่" (seller-demo@), ผู้ใช้ยังไม่เปิดร้าน (newshop-demo@),
- *       ลูกค้า 4 คน, สินค้า 5 รายการ และออเดอร์ 5 สถานะ (ใหม่/ยืนยันแล้ว/เรียกไรเดอร์แล้ว/รับที่ร้าน/ส่งแล้ว)
+ *       ลูกค้า 4 คน, คนส่งของ (courier-demo@), สินค้า 5 รายการ และออเดอร์ 5 สถานะ (ใหม่/ยืนยันแล้ว/ส่งของด่วนมีคนส่งรับแล้ว/รับที่ร้าน/ส่งแล้ว)
  * รหัสผ่านทุกบัญชี: demo-pass-1234 — รันซ้ำได้ (ลบออเดอร์ DEMO-* เก่าก่อนสร้างใหม่)
  */
 
@@ -21,12 +21,20 @@ use App\Models\Product;
 use App\Models\ProductCategory;
 use App\Models\ProductImage;
 use App\Models\RiderJob;
+use App\Models\ServiceArea;
+use App\Models\ServiceBooking;
+use App\Models\ServiceCategory;
+use App\Models\ServiceProvider;
 use App\Models\Setting;
 use App\Models\ShippingAddress;
 use App\Models\User;
 use App\Models\VendorStore;
+use App\Services\ServiceBookingService;
+use App\Services\Shop\ExpressDeliveryService;
 use App\Services\Shop\SellerOrderService;
 use App\Services\WalletService;
+use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Schema;
@@ -79,7 +87,7 @@ function demoOrder(string $no, array $buyer, array $lines, array $over): Order
     foreach ($lines as [$p, $q]) {
         $sub += $p->price * $q;
     }
-    $fee = ($over['delivery_method'] ?? 'rider') === 'rider' ? 25 : 0;
+    $fee = 0; // ส่งของด่วนและรับที่ร้านไม่มีค่าส่งในบิล
     $order = new Order;
     $order->forceFill(array_merge([
         'order_number' => $no,
@@ -87,19 +95,14 @@ function demoOrder(string $no, array $buyer, array $lines, array $over): Order
         'status' => 'paid',
         'payment_status' => 'paid',
         'payment_method' => 'wallet',
-        'delivery_method' => 'rider',
+        'delivery_method' => 'express',
         'subtotal' => $sub,
         'shipping_fee' => $fee,
         'discount_amount' => 0,
         'total_amount' => $sub + $fee,
         'paid_at' => now()->subMinutes(4),
         'shipping_address_id' => $addr->id,
-        'shipping_address_snapshot' => [
-            'recipient_name' => $addr->recipient_name, 'phone_number' => $addr->phone_number,
-            'address_line_1' => $addr->address_line_1, 'district' => $addr->district,
-            'province' => $addr->province, 'postal_code' => $addr->postal_code,
-            'latitude' => $addr->latitude, 'longitude' => $addr->longitude,
-        ],
+        'shipping_address_snapshot' => $addr->toSnapshot(),
         'created_at' => now()->subMinutes(5),
     ], $over));
     // ตัดคีย์ที่ตาราง orders ไม่มี (schema ต่างเวอร์ชัน)
@@ -197,6 +200,24 @@ foreach ($menu as [$name, $sku, $price, $img, $stock]) {
     $products[$sku] = $p->fresh();
 }
 
+// 📦 คนส่งของ 1 คน ดูแลพื้นที่รอบร้าน (ไม่มีคนส่ง = หน้าชำระเงินเลือกส่งของด่วนไม่ได้)
+Artisan::call('db:seed', ['--class' => 'ServiceCategorySeeder', '--force' => true]);
+$trade = ServiceCategory::query()->where('slug', ExpressDeliveryService::TRADE)->firstOrFail();
+$courierUser = demoUser('courier-demo@example.test', 'ก้อง ส่งไว', true);
+app(WalletService::class)->getOrCreateWallet($courierUser);
+$area = ServiceArea::query()->firstOrCreate(['name' => 'สีลม (ตัวอย่าง)'], [
+    'owner_id' => $courierUser->id, 'province' => 'กรุงเทพมหานคร',
+    'center_latitude' => 13.7291, 'center_longitude' => 100.5210, 'radius_km' => 10, 'is_active' => true,
+]);
+$courier = ServiceProvider::query()->firstOrNew(['user_id' => $courierUser->id]);
+$courier->forceFill([
+    'owner_id' => $courierUser->id, 'name' => 'ก้อง ส่งไว', 'display_name' => 'ก้อง ส่งไว', 'phone' => '0811111111',
+    'status' => 'available', 'verification_status' => 'approved', 'is_active' => true,
+])->save();
+$courier->categories()->syncWithoutDetaching([$trade->id]);
+$courier->areas()->syncWithoutDetaching([$area->id]);
+Cache::flush();
+
 $buyers = [];
 foreach ([
     ['buyer1-demo@example.test', 'วิชัย หิวข้าว'],
@@ -216,6 +237,7 @@ foreach ([
 
 // ลบออเดอร์ตัวอย่างเก่า (รันซ้ำได้)
 $old = Order::withTrashed()->where('order_number', 'like', 'DEMO-%')->pluck('id');
+ServiceBooking::withTrashed()->whereIn('order_id', $old)->forceDelete();
 RiderJob::query()->where('source_type', Order::class)->whereIn('source_id', $old)->delete();
 OrderItem::query()->whereIn('order_id', $old)->delete();
 Order::withTrashed()->whereIn('id', $old)->forceDelete();
@@ -231,7 +253,7 @@ $done = demoOrder('DEMO-0999', $buyers[3], [[$P['DEMO-KP-CHICK'], 3, 'delivered'
 
 // เดินออเดอร์ผ่าน service จริง ให้สถานะตรงกับที่ร้านเห็นจริง
 $svc = app(SellerOrderService::class);
-foreach ([[$ready, ['confirm']], [$riding, ['confirm', 'request_rider']], [$pickup, ['confirm']]] as [$o, $acts]) {
+foreach ([[$ready, ['confirm']], [$riding, ['confirm', 'pickup_ready']], [$pickup, ['confirm']]] as [$o, $acts]) {
     foreach ($acts as $a) {
         try {
             $svc->perform($o->fresh(), $seller, $a);
@@ -241,6 +263,10 @@ foreach ([[$ready, ['confirm']], [$riding, ['confirm', 'request_rider']], [$pick
         }
     }
 }
+
+// ผู้ซื้อเรียกคนส่งของ แล้วคนส่งกดรับงาน (ทางเดียวกับหน้าคำสั่งซื้อจริง)
+app(ExpressDeliveryService::class)->call($riding->fresh(), $buyers[3][0], ['weight' => 'k5', 'vehicle' => 'motorcycle']);
+app(ServiceBookingService::class)->acceptBooking(ServiceBooking::query()->where('order_id', $riding->id)->latest('id')->firstOrFail());
 
 // ยอดกระเป๋าร้าน (ให้หน้ากระเป๋า/ถอนเงินมีตัวเลข)
 app(WalletService::class)->getOrCreateWallet($seller)->forceFill(['balance' => 2450.50, 'status' => 'active'])->save();

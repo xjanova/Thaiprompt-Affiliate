@@ -339,7 +339,7 @@ export default function MerchantOrdersScreen() {
   };
 
   return (
-    <Screen title="ออเดอร์ของร้าน" subtitle="ยืนยัน · เรียกไรเดอร์ · จัดส่ง" scroll={false}>
+    <Screen title="ออเดอร์ของร้าน" subtitle="ยืนยัน · เตรียมของ · จัดส่ง" scroll={false}>
       {renderBody()}
     </Screen>
   );

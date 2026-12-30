@@ -44,8 +44,27 @@ class Order extends Model implements RiderDeliverable
     /** 🏪 ผู้ซื้อมารับสินค้าเองที่ร้าน (ไม่มีค่าส่ง ไม่ต้องใช้ที่อยู่) */
     public const DELIVERY_PICKUP = 'pickup';
 
-    /** วิธีรับสินค้าทั้งหมดที่ผู้ซื้อเลือกได้ */
-    public const DELIVERY_METHODS = [self::DELIVERY_PARCEL, self::DELIVERY_RIDER, self::DELIVERY_PICKUP];
+    /**
+     * 📦 ส่งของด่วน (เจ้าของสั่ง 2026-12-30): ผู้ซื้อเรียกคนส่งของเองหลังร้านเตรียมเสร็จ (งานช่าง หมวด parcel-delivery)
+     * ออเดอร์ไม่มีค่าส่ง · ค่าเรียก 30 บาทและค่าวิ่งอยู่ที่งานเรียกคนส่งของ ไม่ผ่านสูตรค่าส่งไรเดอร์
+     */
+    public const DELIVERY_EXPRESS = 'express';
+
+    /** วิธีรับสินค้าทั้งหมดที่ระบบรู้จัก (rider = ออเดอร์จากเครื่อง POS เท่านั้น — หน้าเว็บ/แอปสั่งไม่ได้แล้ว) */
+    public const DELIVERY_METHODS = [self::DELIVERY_PARCEL, self::DELIVERY_RIDER, self::DELIVERY_PICKUP, self::DELIVERY_EXPRESS];
+
+    /**
+     * ชื่อวิธีรับสินค้าแบบสั้น (หน้าร้าน แอดมิน อีเมล)
+     */
+    public function deliveryLabel(): string
+    {
+        return match ($this->delivery_method ?? self::DELIVERY_PARCEL) {
+            self::DELIVERY_RIDER => 'ไรเดอร์',
+            self::DELIVERY_PICKUP => 'รับที่ร้าน',
+            self::DELIVERY_EXPRESS => 'ส่งของด่วน',
+            default => 'พัสดุ',
+        };
+    }
 
     /**
      * 🔒 รหัสรับของของผู้ซื้อ — ห้ามหลุดไปกับ toArray()/JSON (ร้านต้องได้จากผู้ซื้อที่หน้าร้านเท่านั้น)
@@ -442,6 +461,30 @@ class Order extends Model implements RiderDeliverable
     }
 
     /**
+     * 📦 ส่งของด่วน — ผู้ซื้อเรียกคนส่งของ (งานช่าง) มารับที่ร้าน
+     */
+    public function isExpressDelivery(): bool
+    {
+        return ($this->delivery_method ?? self::DELIVERY_PARCEL) === self::DELIVERY_EXPRESS;
+    }
+
+    /**
+     * ออเดอร์ที่ร้านต้องสแกน/กรอกรหัสรับของก่อนปล่อยของ (มารับเองที่ร้าน และส่งของด่วน)
+     */
+    public static function usesPickupCode(?string $deliveryMethod): bool
+    {
+        return in_array($deliveryMethod, [self::DELIVERY_PICKUP, self::DELIVERY_EXPRESS], true);
+    }
+
+    /**
+     * งานเรียกคนส่งของที่ผูกกับออเดอร์นี้ (ส่งของด่วน)
+     */
+    public function courierBookings(): HasMany
+    {
+        return $this->hasMany(ServiceBooking::class, 'order_id');
+    }
+
+    /**
      * 🏪 ผู้ซื้อรับของที่ร้านแล้ว (ร้านยืนยันรหัสของผู้ซื้อถูกต้อง) — ใช้ตัดสินปล่อยเงินร้านทันที
      */
     public function storePickupDone(): bool
@@ -774,6 +817,11 @@ class Order extends Model implements RiderDeliverable
                 throw $e;
             }
 
+            // 1b) 📦 ส่งของด่วน: ปิดงานเรียกคนส่งของที่ค้างอยู่ (คืนค่าเรียกตามกติกางานช่าง) — ล้ม = ไม่ยกเลิกออเดอร์
+            if ($order->isExpressDelivery()) {
+                app(\App\Services\Shop\ExpressDeliveryService::class)->cancelForOrder($order, $cancelledBy);
+            }
+
             // 2) คืนสต็อกเฉพาะที่ตัดไปแล้วจริง
             $order->restoreStockOnce();
 
@@ -873,6 +921,9 @@ class Order extends Model implements RiderDeliverable
      */
     public function buyerCancelNote(?bool $canCancel = null): ?string
     {
+        if ($this->exists && $this->isExpressDelivery() && ($canCancel ?? $this->canBeCancelled())) {
+            return app(\App\Services\Shop\ExpressDeliveryService::class)->cancelNote($this);
+        }
         if (! $this->exists || ! $this->isRiderDelivery() || ! ($canCancel ?? $this->canBeCancelled())) {
             return null;
         }

@@ -195,10 +195,10 @@ export default function NearbyRidersScreen() {
     }
     Alert.alert(
       `เลือก${rider.display_name}แล้ว`,
-      'สั่งครั้งถัดไปที่ส่งด้วยไรเดอร์ ระบบจะเสนองานให้คนนี้ก่อน 60 วินาที ถ้าไม่รับจะหาไรเดอร์คนอื่นให้อัตโนมัติ',
+      'สั่งของตลาดไทยพร้อมครั้งถัดไป ระบบจะเสนองานให้คนนี้ก่อน 60 วินาที ถ้าไม่รับจะหาไรเดอร์คนอื่นให้อัตโนมัติ',
       [
         { text: 'ตกลง', style: 'cancel' },
-        { text: 'ไปช้อปเลย', onPress: () => router.push('/(tabs)/shop' as never) },
+        { text: 'ไปตลาดไทยพร้อม', onPress: () => router.push('/taladsod' as never) },
       ]
     );
   };
@@ -465,7 +465,7 @@ export default function NearbyRidersScreen() {
             <View style={[styles.chosenBanner, { backgroundColor: colors.goldSoft }]}>
               <Icon name="lock" size={16} color={colors.goldDeep} weight="fill" />
               <Text style={[typography.caption, styles.flex, { color: colors.goldDeep }]}>
-                ออเดอร์ถัดไปจะล็อกเรียก {chosen.rider.display_name} ก่อน
+                ออเดอร์ตลาดไทยพร้อมถัดไปจะล็อกเรียก {chosen.rider.display_name} ก่อน
               </Text>
               <Text onPress={unlock} accessibilityRole="button" style={[typography.caption, styles.bold, { color: colors.goldDeep }]}>
                 ยกเลิก
