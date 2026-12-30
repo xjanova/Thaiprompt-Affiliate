@@ -2,7 +2,7 @@
  * หน้าวิเคราะห์ข้อมูล (ใช้ร่วมกันทุกฝั่ง) — คู่กับ <x-analytics.*>
  *
  * สีทั้งหมดอ่านจากตัวแปร --an-* ธีมไหนจะใช้ก็กำหนดชุดนี้ชุดเดียว
- * ผูกแล้ว: หลังบ้าน (--tr-*) และหน้าร้านค้ากับสมาชิกธีมโนวา (--nvm-*) · โหลดผ่าน admin-royal.css และ theme-v4.css
+ * ผูกแล้ว: หลังบ้าน (--tr-*) หน้าร้านค้ากับสมาชิกธีมโนวา (--nvm-*) และโรงแรม (html.an-plain) · โหลดผ่าน admin-royal.css, theme-v4.css หรือโหลดไฟล์นี้ตรง ๆ
  * =========================================================================== */
 
 /* 1) ตัวแปรของแต่ละธีม */
@@ -39,6 +39,19 @@ html.nvm-v4.dark {
   --an-bad: #FF9C92; --an-bad-soft: rgba(255, 156, 146, .14);
   --an-info: #8FBDF2; --an-info-soft: rgba(143, 189, 242, .14);
   --an-on: #241804; --an-primary: #F0C96A; --an-field: #6E6A5C;
+}
+/* โครงที่ไม่ได้ใช้ธีมหลัก (โรงแรม) · มีแต่โหมดสว่าง */
+html.an-plain {
+  --an-surface: #FFFFFF; --an-raised: #F8FAFC; --an-sunken: #EEF2F7;
+  --an-border: #DDE3EC; --an-line: #E8ECF2;
+  --an-ink: #1E293B; --an-muted: #56637A; --an-link: #4338CA;
+  --an-series: #2A67B8; --an-accent: #C99A35; --an-on-series: #FFFFFF;
+  --an-good: #1B7348; --an-good-soft: #E2F1E8;
+  --an-warn: #8A5A00; --an-warn-soft: #FBEED0;
+  --an-bad: #B3261E; --an-bad-soft: #FBE4E1;
+  --an-info: #2A67B8; --an-info-soft: #E3ECF8;
+  --an-on: #FFFFFF; --an-primary: #1E293B; --an-field: #8893A7;
+  --an-num: 'Inter', 'Noto Sans Thai', sans-serif; --an-pop: 0 12px 30px -12px rgba(15, 23, 42, .35);
 }
 
 /* 2) แถบเลือกช่วงเวลา: เลื่อนแนวนอนบนมือถือ ปุ่มสูงพอให้นิ้วกด */
@@ -218,3 +231,7 @@ a.an-bar:hover { background: var(--an-raised); }
 .an-steps b { font-family: var(--an-num); font-variant-numeric: tabular-nums; }
 .an-steps .an-track { height: 12px; }
 .an-steps .is-loss { grid-column: span 2; }
+
+/* 11) ปฏิทินห้องพัก: วันที่อยู่เหนือช่อง จำนวนห้องที่จองอยู่ในช่อง */
+.an-night { display: grid; min-width: 0; gap: 2px; }
+.an-night small { font-size: 12px; text-align: center; white-space: nowrap; color: var(--an-muted); }
