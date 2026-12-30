@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Services\Shop\OutsideStockWatch;
+use App\Support\OutsideStockSettings;
 use Illuminate\Console\Command;
 
 /**
@@ -20,7 +21,7 @@ class ProductsRefreshOptionStock extends Command
         if ($done['error'] !== null) {
             $this->warn("ถามสต็อกได้ไม่ครบ: {$done['error']}");
         }
-        $this->info("ถามสต็อก {$done['asked']} แบบ · ได้คำตอบ {$done['seen']} · หมด {$done['sold_out']}");
+        $this->info("ถามสต็อก {$done['asked']} แบบ · ได้คำตอบ {$done['seen']} · หมด {$done['sold_out']} · ".(OutsideStockSettings::followPrices() ? 'ปรับราคา' : 'ราคาไม่ตรง')." {$done['repriced']}");
 
         return self::SUCCESS;
     }

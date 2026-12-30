@@ -12,7 +12,7 @@ use Illuminate\Http\Request;
 use Illuminate\View\View;
 
 /**
- * สินค้าลิงก์ Lazada ชิ้นไหนยังซื้อได้ ชิ้นไหนถูกซ่อน — เปิด/ปิดการซ่อน และสั่งให้แสดงต่อรายชิ้น
+ * สินค้าลิงก์ Lazada ชิ้นไหนยังซื้อได้ ชิ้นไหนถูกซ่อน — เปิด/ปิดการซ่อนและการปรับราคา และสั่งให้แสดงต่อรายชิ้น
  */
 class LinkStockController extends Controller
 {
@@ -62,6 +62,7 @@ class LinkStockController extends Controller
             'shopOnly' => $shopOnly,
             'hiding' => $hiding,
             'days' => $days,
+            'followPrices' => OutsideStockSettings::followPrices(),
             'lastRun' => OutsideStockSettings::lastRun(),
             'keepDays' => self::KEEP_DAYS,
         ]);
@@ -69,15 +70,20 @@ class LinkStockController extends Controller
 
     /**
      * เปิด/ปิดการซ่อน — มีผลทันที ปิดแล้วสินค้าที่ระบบซ่อนไว้กลับมาทุกชิ้น
+     * เปิดปรับราคา — ราคาเปลี่ยนเมื่อชิ้นนั้นถูกถามรอบถัดไป ครบทุกชิ้นในหนึ่งวัน
      */
     public function update(Request $request, OutsideStockWatch $watch): RedirectResponse
     {
         $data = $request->validate([
             'hiding' => ['required', 'boolean'],
             'days' => ['required', 'integer', 'min:'.OutsideStockSettings::MIN_DAYS, 'max:'.OutsideStockSettings::MAX_DAYS],
-        ], [], ['hiding' => 'การซ่อน', 'days' => 'จำนวนวัน']);
+            'prices' => ['sometimes', 'boolean'],
+        ], [], ['hiding' => 'การซ่อน', 'days' => 'จำนวนวัน', 'prices' => 'การปรับราคา']);
 
         OutsideStockSettings::save((bool) $data['hiding'], (int) $data['days']);
+        if (isset($data['prices'])) {
+            OutsideStockSettings::saveFollowPrices((bool) $data['prices']);
+        }
         $watch->settle();
 
         return back()->with('success', sprintf('บันทึกแล้ว ตอนนี้ซ่อนจากหน้าร้าน %s ชิ้น (รวมที่ใช้ส่งในแชท %s ชิ้น)',
