@@ -283,6 +283,8 @@ export interface TradeJob {
   checklist: string[];
   safety: string | null;
   fee: number;
+  /** held = ล็อกไว้รอคนรับงาน · taken = ตัดแล้ว · returned = คืนแล้ว */
+  fee_state: 'held' | 'taken' | 'returned' | null;
   cancel_keeps_fee: boolean;
   agreement: JobAgreement | null;
   agreed_price: number | null;
@@ -317,6 +319,7 @@ export const normalizeTradeJob = (raw: any): TradeJob | null => {
     checklist: list(raw.checklist).filter((x) => typeof x === 'string'),
     safety: str(raw.safety),
     fee: numOrNull(raw.fee) ?? 0,
+    fee_state: raw.fee_state === 'held' || raw.fee_state === 'taken' || raw.fee_state === 'returned' ? raw.fee_state : null,
     cancel_keeps_fee: !!raw.cancel_keeps_fee,
     agreement:
       a && ['proposed', 'accepted', 'declined'].includes(a.status)

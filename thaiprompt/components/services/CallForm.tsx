@@ -518,7 +518,7 @@ export const CallForm: React.FC<Props> = ({ form, categoryId, serviceId }) => {
         </View>
         <Text style={[typography.bodySm, { color: colors.text }]}>ค่างานคุยและจ่ายกับ{who}โดยตรง หลังรับงานแล้วโทรและแชตกันในแอปได้ฟรี</Text>
         <Text style={[typography.caption, styles.gapTop, { color: colors.textMuted }]}>
-          ไม่มีคนรับงาน หรือ{who}ยกเลิก คืนให้เต็มจำนวน ถ้าคุณยกเลิกหลังมีคนรับงานแล้ว ไม่คืนค่าธรรมเนียม
+          กดเรียกแล้วล็อก {formatBaht(form.fee)} ไว้ในกระเป๋าก่อน ตัดเมื่อมีคนรับงานเท่านั้น ไม่มีคนรับหรือ{who}ยกเลิก คืนให้เต็มจำนวน ถ้าคุณยกเลิกหลังมีคนรับงานแล้ว ไม่คืนค่าธรรมเนียม
         </Text>
         <View style={[styles.chips, styles.gapTop]}>
           <Chip icon="wallet" label={wallet !== null ? `กระเป๋าเงิน ${formatBaht(wallet, { decimals: 2 })}` : 'กระเป๋าเงิน'} selected={draft.payment === 'wallet'} onPress={() => set({ payment: 'wallet' })} />

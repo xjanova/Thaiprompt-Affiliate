@@ -75,6 +75,13 @@ class BookingIntakePresenter
             'checklist' => $isProvider ? $trade['check'] : $trade['ready'],
             'safety' => $trade['safety'],
             'fee' => round((float) $booking->total_amount, 2),
+            // held = ล็อกไว้รอคนรับงาน · taken = ตัดแล้ว · returned = คืนแล้ว · null = ยังไม่จ่าย
+            'fee_state' => match (true) {
+                $booking->payment_status === 'refunded' => 'returned',
+                $booking->payment_status !== 'paid' => null,
+                isset($booking->metadata['call_fee_settled']) || $booking->isAccepted() || $booking->status === 'completed' => 'taken',
+                default => 'held',
+            },
             'fee_refunded' => $booking->payment_status === 'refunded',
             'cancel_keeps_fee' => $booking->keepsCallFeeWhenCancelledBy('customer'),
             'agreement' => $this->agreement($booking, $viewer),

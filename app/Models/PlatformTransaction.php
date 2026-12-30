@@ -210,6 +210,9 @@ class PlatformTransaction extends Model
         return match ($this->sub_type) {
             'order_fee' => 'ค่าธรรมเนียมจากออเดอร์',
             'service_fee' => 'ค่าธรรมเนียมจากบริการ',
+            'service_call_fee' => 'ค่าธรรมเนียมเรียกบริการ',
+            'service_call_fee_return' => 'คืนค่าธรรมเนียมเรียกบริการ',
+            'service_call_fee_return_unfunded' => 'คืนค่าธรรมเนียมเรียกบริการ (ค้างจ่าย)',
             'vat_collection' => 'เก็บภาษี VAT',
             'pos_vat_refund' => 'คืน VAT ขายหน้าร้านให้ร้าน (บิลถูกยกเลิก)',
             'mlm_commission_pool' => 'กองทุนคอมมิชชันสายงาน',

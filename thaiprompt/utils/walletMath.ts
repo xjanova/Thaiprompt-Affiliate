@@ -196,3 +196,9 @@ export const taxRuleReason = (rule: { rate: number; platform_rate: number; reaso
 /** กลับมาที่หน้าแล้วควรโหลดใหม่ไหม (เพิ่งโหลดไม่กี่วินาทีก่อน = ไม่ต้อง) */
 export const shouldReloadOnFocus = (lastLoadedAt: number, now: number, minIntervalMs = 3000): boolean =>
   lastLoadedAt <= 0 || now < lastLoadedAt || now - lastLoadedAt >= minIntervalMs;
+
+/** สถานะที่ใช้แสดง: เงินที่ล็อกไว้บอกว่ายังล็อกหรือคืนแล้ว (ตัดจริงแล้ว = รายการปกติ) */
+export const walletTxStatus = (status: unknown, holdState?: unknown): string => {
+  const base = typeof status === 'string' && status ? status : 'completed';
+  return base === 'completed' && (holdState === 'held' || holdState === 'released') ? holdState : base;
+};

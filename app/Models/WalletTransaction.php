@@ -212,6 +212,12 @@ class WalletTransaction extends Model
             });
     }
 
+    /** สถานะของเงินที่ล็อกไว้ (null = รายการทั่วไป) — ดู WalletHoldService */
+    public function holdState(): ?string
+    {
+        return is_array($this->metadata) && is_string($this->metadata['hold'] ?? null) ? $this->metadata['hold'] : null;
+    }
+
     /**
      * Get transaction type icon
      */
@@ -240,6 +246,12 @@ class WalletTransaction extends Model
         if ($label = self::PURCHASE_LABELS[$this->reference_type] ?? null) {
             return $label;
         }
+        if ($this->holdState() !== null) {
+            return $this->holdState() === WalletHold::CAPTURED ? 'ค่าธรรมเนียม' : 'ล็อกเงินไว้';
+        }
+        if (! empty($this->metadata['hold_release'])) {
+            return 'ปลดล็อกเงิน';
+        }
 
         return match ($this->type) {
             'deposit' => 'ฝากเงิน',
@@ -260,6 +272,10 @@ class WalletTransaction extends Model
      */
     public function getStatusColorAttribute(): string
     {
+        if ($this->holdState() === WalletHold::HELD) {
+            return 'yellow';
+        }
+
         return match ($this->status) {
             'completed' => 'green',
             'processing' => 'yellow',
@@ -275,6 +291,14 @@ class WalletTransaction extends Model
      */
     public function getStatusLabelAttribute(): string
     {
+        if ($this->status === 'completed' && $this->holdState() !== null) {
+            return match ($this->holdState()) {
+                WalletHold::HELD => 'ล็อกไว้',
+                WalletHold::RELEASED => 'คืนแล้ว',
+                default => 'จ่ายแล้ว',
+            };
+        }
+
         return match ($this->status) {
             'completed' => 'สำเร็จ',
             'processing' => 'กำลังดำเนินการ',

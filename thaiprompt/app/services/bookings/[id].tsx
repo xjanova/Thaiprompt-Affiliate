@@ -395,7 +395,7 @@ export default function ServiceBookingDetailScreen() {
           icon="credit-card"
           label={job ? 'จ่ายค่าธรรมเนียมด้วย' : 'ชำระเงิน'}
           value={`${booking.payment_method === 'tpix' ? (IS_PLAY_BUILD ? 'ชำระทางเว็บไซต์' : 'เหรียญ TPIX') : booking.payment_method === 'promptpay' ? 'พร้อมเพย์' : booking.payment_method === 'wallet' ? 'กระเป๋าเงิน' : booking.payment_method || '-'}${
-            booking.payment_status === 'paid' ? ' · ชำระแล้ว' : booking.payment_status === 'refunded' ? ' · คืนเงินแล้ว' : booking.status === 'pending' ? ' · ยังไม่ชำระ' : ''
+            job?.fee_state === 'held' ? ' · ล็อกไว้ ยังไม่ตัด' : booking.payment_status === 'paid' ? ' · ชำระแล้ว' : booking.payment_status === 'refunded' ? ' · คืนเงินแล้ว' : booking.status === 'pending' ? ' · ยังไม่ชำระ' : ''
           }`}
           last
         />
@@ -408,7 +408,7 @@ export default function ServiceBookingDetailScreen() {
             {job.agreed_price != null && <Line label="ค่างานที่ตกลงกัน" amount={job.agreed_price} />}
             <Text style={[typography.caption, styles.gapTop, { color: colors.textMuted }]}>
               ค่างานจ่ายกับ{job.provider_word}โดยตรง ไม่รวมในยอดนี้
-              {isActiveBooking(booking.status) ? (job.cancel_keeps_fee ? ' ถ้าคุณยกเลิกตอนนี้ ไม่คืนค่าธรรมเนียม' : ' ไม่มีคนรับงานหรือยกเลิกก่อนมีคนรับ คืนเต็มจำนวน') : ''}
+              {isActiveBooking(booking.status) ? (job.cancel_keeps_fee ? ' ถ้าคุณยกเลิกตอนนี้ ไม่คืนค่าธรรมเนียม' : ' ค่าธรรมเนียมล็อกไว้ก่อน ตัดเมื่อมีคนรับงาน ไม่มีคนรับหรือยกเลิกก่อนมีคนรับ คืนเต็มจำนวน') : ''}
             </Text>
           </>
         ) : (

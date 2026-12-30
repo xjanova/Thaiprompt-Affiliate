@@ -26,7 +26,7 @@
                     <div><h3>{{ $card['label'] }}</h3><small class="nvm-latin">{{ $look['en'] }}</small></div>
                 </div>
                 <b class="nvm-ow__amt nvm-num">฿{{ number_format($card['balance'], 2) }}</b>
-                <p>{{ $card['description'] }}@if($card['pending'] > 0)<br>รอโอนเข้าบัญชี <span class="nvm-num">฿{{ number_format($card['pending'], 2) }}</span>@endif<br>รอบโอน: {{ \App\Support\Wallet\PayoutRound::text($card['type']) }}</p>
+                <p>{{ $card['description'] }}@if($card['pending'] > 0)<br>รอโอนเข้าบัญชี <span class="nvm-num">฿{{ number_format($card['pending'], 2) }}</span>@endif@if(($card['held'] ?? 0) > 0)<br>ล็อกไว้ <span class="nvm-num">฿{{ number_format($card['held'], 2) }}</span> ยังไม่ตัด@endif<br>รอบโอน: {{ \App\Support\Wallet\PayoutRound::text($card['type']) }}</p>
                 <div class="nvm-ow__acts">
                     @if($card['balance'] > 0)
                         <a class="nvm-btn nvm-btn--gold nvm-btn--sm" href="{{ route('user.wallet.withdraw', $card['type'] === 'personal' ? [] : ['wallet' => $card['type']]) }}" aria-label="ถอนเงินจาก{{ $card['label'] }}"><svg class="nvm-ico"><use href="#nvm-i-cash"/></svg>ถอนเงิน</a>
