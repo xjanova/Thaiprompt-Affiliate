@@ -37,6 +37,13 @@ class SourcedProduct extends Model
         'feed_checked_at' => 'datetime',
     ];
 
+    /** เช็กกับต้นทางตั้งแต่เวลานี้แล้ว และราคา Flash Sale ที่เห็นตอนนั้นยังไม่จบ */
+    public function checkedSince(\DateTimeInterface $since): bool
+    {
+        return $this->checked_at !== null && $this->checked_at->gte($since)
+            && ! ($this->price_until?->isPast() && $this->checked_at->lt($this->price_until));
+    }
+
     public function product(): BelongsTo
     {
         return $this->belongsTo(Product::class);

@@ -67,6 +67,14 @@ Schedule::command('sourcing:watch')
     ->name('sourcing-watch')
     ->runInBackground();
 
+// สต็อกแยกตามสี/ขนาดของสินค้าลิงก์ Lazada ที่รวมเป็นชิ้นเดียว (ถามครั้งละไม่เกิน 100 แบบ = ใช้เวลาไม่กี่วินาที)
+Schedule::command('products:refresh-option-stock')
+    ->hourlyAt(22)
+    ->withoutOverlapping(30)
+    ->onOneServer()
+    ->name('products-refresh-option-stock')
+    ->runInBackground();
+
 Schedule::command('lazada-hub:auto-import --limit=5')
     ->everyFiveMinutes()
     ->withoutOverlapping(10)

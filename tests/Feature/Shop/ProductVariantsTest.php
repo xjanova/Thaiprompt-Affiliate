@@ -258,8 +258,8 @@ class ProductVariantsTest extends TestCase
             ->assertSee('เลือก')
             ->assertSee('ขนาด');
 
-        // ลิงก์ตรงของแถวตัวเลือก → หน้าสินค้าหลัก
-        $this->get(route('shop.show', $redM->id))->assertNotFound();
+        // ลิงก์ตรงของแถวตัวเลือก → หน้าสินค้าหลัก (ลูกค้าก็ต้องไปถึง ไม่ใช่ 404)
+        $this->get(route('shop.show', $redM->id))->assertRedirect(route('shop.show', $parent->slug));
         $this->actingAs($this->seller)->get(route('shop.show', $redM->id))
             ->assertRedirect(route('shop.show', $parent->slug));
 

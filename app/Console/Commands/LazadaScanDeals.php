@@ -13,6 +13,8 @@ use App\Models\User;
 use App\Models\VendorStore;
 use App\Services\Marketplace\LazadaAffiliateService;
 use App\Services\Marketplace\LazadaDealScanner;
+use App\Services\Seller\ProductVariantService;
+use App\Services\Sourcing\SourcingCategories;
 use App\Support\LazadaDealSettings;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Cache;
@@ -548,6 +550,8 @@ class LazadaScanDeals extends Command
                 $existing->restore();
             }
             $existing->update($payload);
+            // เป็นขนาด/สีหนึ่งของสินค้าที่รวมไว้ → ราคาบนการ์ดของสินค้าหลักต้องตามราคาที่เพิ่งยืนยัน
+            app(ProductVariantService::class)->afterImport($existing);
             $product = $existing;
         } else {
             $payload['sku'] = 'LZDAFF-'.$itemId;
@@ -625,18 +629,13 @@ class LazadaScanDeals extends Command
     }
 
     /**
-     * หา/สร้างหมวดสำรอง "สินค้า Lazada"
+     * หา/สร้างหมวดสำรอง "สินค้าจาก Lazada"
      */
     private function ensureLazadaCategory(): ProductCategory
     {
         return ProductCategory::firstOrCreate(
-            ['slug' => 'lazada-affiliate'],
-            [
-                'name' => 'สินค้า Lazada',
-                'description' => 'สินค้าแนะนำจาก Lazada (affiliate)',
-                'is_active' => true,
-                'sort_order' => 50,
-            ]
+            ['slug' => SourcingCategories::MAIN_SLUG],
+            SourcingCategories::MAIN_FIELDS
         );
     }
 }

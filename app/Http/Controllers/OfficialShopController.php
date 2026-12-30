@@ -35,7 +35,7 @@ class OfficialShopController extends Controller
 
         // Query สินค้าของระบบเท่านั้น (Official Shop)
         $query = Product::with(['category'])
-            ->active()
+            ->publicVisible()
             ->inStock()
             ->officialShop(); // เฉพาะสินค้าของระบบ
 
@@ -52,7 +52,7 @@ class OfficialShopController extends Controller
         // กรองตามหมวดหมู่
         if ($request->filled('category')) {
             $query->whereHas('category', function ($q) use ($request) {
-                $q->where('slug', $request->category);
+                $q->where('slug', $request->category)->orWhereRelation('parent', 'slug', $request->category);
             });
         }
 
@@ -94,15 +94,16 @@ class OfficialShopController extends Controller
 
         // Get categories for filter (เฉพาะที่มีสินค้าของระบบ)
         $categories = ProductCategory::active()
-            ->whereHas('products', function ($q) {
-                $q->active()->inStock()->officialShop();
-            })
             ->root()
+            // หมวดที่มีของเฉพาะในหมวดย่อย (เช่น สินค้าจาก Lazada) ต้องกดเลือกได้ด้วย
+            ->where(fn ($q) => $q
+                ->whereHas('products', fn ($p) => $p->publicVisible()->inStock()->officialShop())
+                ->orWhereHas('children.products', fn ($p) => $p->publicVisible()->inStock()->officialShop()))
             ->orderBy('sort_order')
             ->get();
 
         // Get unique brands from official products
-        $brands = Product::active()
+        $brands = Product::publicVisible()
             ->inStock()
             ->officialShop()
             ->whereNotNull('brand')
@@ -112,7 +113,7 @@ class OfficialShopController extends Controller
 
         // สินค้าแนะนำของระบบ
         $featuredProducts = Product::with(['category'])
-            ->active()
+            ->publicVisible()
             ->featured()
             ->inStock()
             ->officialShop()
@@ -121,8 +122,8 @@ class OfficialShopController extends Controller
 
         // สถิติร้านของระบบ
         $stats = [
-            'official' => Product::active()->inStock()->officialShop()->count(),
-            'featured' => Product::active()->featured()->inStock()->officialShop()->count(),
+            'official' => Product::publicVisible()->inStock()->officialShop()->count(),
+            'featured' => Product::publicVisible()->featured()->inStock()->officialShop()->count(),
             'categories' => $categories->count(),
         ];
 
@@ -143,6 +144,12 @@ class OfficialShopController extends Controller
      */
     public function show($slug)
     {
+        // 🎨 แถวตัวเลือก (สี/ขนาด) ไม่มีหน้าของตัวเอง → ไปหน้าสินค้าหลัก · หาก่อนกรองการมองเห็น เพราะแถวตัวเลือกซ่อนอยู่เสมอ
+        $parent = Product::optionParentFor((string) $slug);
+        if ($parent?->slug && $parent->isOfficialShopProduct()) {
+            return redirect()->route('official-shop.show', $parent->slug);
+        }
+
         $product = Product::with([
             'category',
             'images',
@@ -160,7 +167,7 @@ class OfficialShopController extends Controller
 
         // Related products (จากระบบเท่านั้น)
         $relatedProducts = Product::with(['category'])
-            ->active()
+            ->publicVisible()
             ->inStock()
             ->officialShop()
             ->where('category_id', $product->category_id)
@@ -217,10 +224,10 @@ class OfficialShopController extends Controller
             ->firstOrFail();
 
         $query = Product::with(['category'])
-            ->active()
+            ->publicVisible()
             ->inStock()
             ->officialShop() // เฉพาะของระบบ
-            ->where('category_id', $category->id);
+            ->whereIn('category_id', $category->children()->pluck('id')->push($category->id));
 
         // Apply same filters and sorting as index
         if ($request->filled('search')) {
@@ -275,7 +282,7 @@ class OfficialShopController extends Controller
             return response()->json([]);
         }
 
-        $products = Product::active()
+        $products = Product::publicVisible()
             ->inStock()
             ->officialShop() // เฉพาะของระบบ
             ->where(function ($q) use ($search) {
@@ -302,7 +309,7 @@ class OfficialShopController extends Controller
         }
 
         $products = Product::with(['category'])
-            ->active()
+            ->publicVisible()
             ->featured()
             ->inStock()
             ->officialShop()
@@ -310,7 +317,7 @@ class OfficialShopController extends Controller
             ->paginate(24);
 
         $stats = [
-            'official' => Product::active()->inStock()->officialShop()->count(),
+            'official' => Product::publicVisible()->inStock()->officialShop()->count(),
             'featured' => $products->total(),
         ];
 

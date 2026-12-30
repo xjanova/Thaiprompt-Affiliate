@@ -80,9 +80,15 @@ class CashbackSetting extends Model
      */
     public static function getProductSetting(int $productId): ?self
     {
-        return self::active()
-            ->forProduct($productId)
-            ->first();
+        $setting = self::active()->forProduct($productId)->first();
+        if ($setting) {
+            return $setting;
+        }
+
+        // ลูกค้าซื้อเป็นแถวสี/ขนาด แต่แอดมินตั้งที่สินค้าหลัก → ใช้ค่าของสินค้าหลัก
+        $parentId = Product::whereKey($productId)->value('parent_product_id');
+
+        return $parentId ? self::active()->forProduct((int) $parentId)->first() : null;
     }
 
     /**

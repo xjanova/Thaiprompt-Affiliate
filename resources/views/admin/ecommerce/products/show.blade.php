@@ -133,6 +133,8 @@
         </div>
     </div>
 
+    @include('admin.partials.product-options', ['optionEditRoute' => 'admin.ecommerce.products.edit'])
+
     @if($product->is_blocked)
         <div class="tr-card ![border-left:4px_solid_var(--tr-danger)] p-5">
             <div class="text-base font-semibold [color:var(--tr-danger)]"><i class="fas fa-ban" aria-hidden="true"></i> สินค้านี้ถูกบล็อก</div>

@@ -15,6 +15,7 @@ class MarketplaceController extends Controller
     public function products(Request $request)
     {
         $query = Product::query()
+            ->mainRows()
             ->where('is_active', true)
             ->where('is_public_approved', true)
             ->whereNotNull('published_at')

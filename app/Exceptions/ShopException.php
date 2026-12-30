@@ -20,6 +20,9 @@ class ShopException extends RuntimeException
     /** ยอดที่ server คิดได้มากกว่ายอดที่ผู้ซื้อกดยืนยัน (ราคา/ค่าส่งเปลี่ยนระหว่างเปิดหน้าชำระค้าง) — ไม่สร้างออเดอร์ ไม่ตัดเงิน */
     public const PRICE_CHANGED = 'PRICE_CHANGED';
 
+    /** สินค้าจาก Lazada ยังไม่ได้เช็กสต็อกกับต้นทาง — ไม่สร้างออเดอร์ ไม่ตัดเงิน ข้อความบอกว่ากำลังเช็กหรือเช็กไม่ได้ */
+    public const SOURCE_CHECKING = 'SOURCE_CHECKING';
+
     public const CART_ITEM_NOT_FOUND = 'CART_ITEM_NOT_FOUND';
 
     public const PRODUCT_NOT_FOUND = 'PRODUCT_NOT_FOUND';

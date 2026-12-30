@@ -409,8 +409,13 @@ class ShopCartService
             'prep_minutes' => null, 'rider_to_shop_minutes' => null, 'eta_min_minutes' => null, 'eta_max_minutes' => null,
         ];
 
+        // 🏬 ของที่ส่งตรงจาก Lazada ไม่ได้อยู่ที่ร้าน → ไม่มีของให้ไรเดอร์หรือลูกค้ามารับ ส่งเป็นพัสดุอย่างเดียว
+        $fromOutside = collect($group['lines'])->contains(fn ($line) => TpixPriceService::isExternalProduct($line['product']));
+
         if (! $group['has_physical']) {
             $rider['reason'] = 'สินค้าดิจิทัลไม่ต้องจัดส่ง';
+        } elseif ($fromOutside) {
+            $rider['reason'] = 'สินค้าจาก Lazada ส่งเป็นพัสดุถึงบ้านเท่านั้น';
         } elseif (! $store || ! $store->canUseRiderDelivery()) {
             $rider['reason'] = 'ร้านนี้ยังไม่เปิดส่งด้วยไรเดอร์';
         } elseif (! $address) {
@@ -477,6 +482,8 @@ class ShopCartService
         $pickup = ['available' => false, 'reason' => null, 'point' => null];
         if (! $group['has_physical']) {
             $pickup['reason'] = 'สินค้าดิจิทัลไม่ต้องรับที่ร้าน';
+        } elseif ($fromOutside) {
+            $pickup['reason'] = 'สินค้าจาก Lazada ส่งเป็นพัสดุถึงบ้านเท่านั้น';
         } elseif (! $store || ! $store->canOfferStorePickup()) {
             $pickup['reason'] = 'ร้านนี้ยังไม่เปิดให้รับสินค้าที่ร้าน';
         } else {
@@ -680,9 +687,10 @@ class ShopCartService
      * ยอดรวมของรายการชุดใดก็ได้ (ตะกร้าแอป หรือตะกร้าเว็บที่แปลงผ่าน WebCartLines)
      *
      * รูปแบบผลลัพธ์เหมือน quote() ทุกคีย์ ยกเว้นไม่มี cart_id
+     * check_source = ลูกค้าอยู่หน้าชำระเงิน ให้เริ่มเช็กของที่ Lazada ทันที
      *
      * @param  Collection<int, CartItem>  $lines  รายการ (มี relation product แล้ว)
-     * @param  array{address_id?: int|null, delivery_method?: string|null, coupon_code?: string|null}  $opts
+     * @param  array{address_id?: int|null, delivery_method?: string|null, coupon_code?: string|null, check_source?: bool}  $opts
      * @return array<string, mixed>
      */
     public function quoteLines(User $user, Collection $lines, array $opts = []): array
@@ -874,6 +882,11 @@ class ShopCartService
                 'discount' => round((float) $coupon['total_discount'], 2),
             ] : null,
             'coupon_error' => $couponError,
+            // 🏬 ของจาก Lazada เช็กกับต้นทางแล้วหรือยัง {state: ready|checking|offline|failed, message, pending} · คีย์ใหม่ แอปรุ่นเก่าไม่อ่าน
+            'source_check' => rescue(
+                fn () => app(\App\Services\Sourcing\SourcingOrderCheck::class)->status($user, $available->pluck('product'), (bool) ($opts['check_source'] ?? false)),
+                ['state' => 'ready', 'message' => null, 'pending' => 0]
+            ),
             'summary' => [
                 'items_count' => (int) $lines->sum('quantity'),
                 'available_items_count' => (int) $available->sum('quantity'),
