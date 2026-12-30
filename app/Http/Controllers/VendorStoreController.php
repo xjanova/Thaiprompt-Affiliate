@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Product;
 use App\Models\StoreLayoutSetting;
 use App\Models\VendorStore;
+use App\Models\VendorStoreOldSlug;
 use App\Services\CashbackService;
 use App\Services\Shop\StorefrontService;
 use App\Services\ShippingService;
@@ -63,7 +64,11 @@ class VendorStoreController extends Controller
         $store = VendorStore::where('store_slug', $slug)
             ->where('is_active', true)
             ->with(['owner', 'package'])
-            ->firstOrFail();
+            ->first();
+
+        if ($store === null) {
+            return $this->movedTo($request, $slug, 'store.show', fn (string $now) => ['slug' => $now]);
+        }
 
         // ข้อมูลหน้าร้านทั้งหมดมาจาก StorefrontService (ใช้ร่วมกับหน้าตัวอย่างของผู้ขายและ API แอป)
         $storefront = app(StorefrontService::class);
@@ -105,7 +110,11 @@ class VendorStoreController extends Controller
         // ดึงข้อมูลร้านค้า
         $store = VendorStore::where('store_slug', $storeSlug)
             ->where('is_active', true)
-            ->firstOrFail();
+            ->first();
+
+        if ($store === null) {
+            return $this->movedTo(request(), $storeSlug, 'store.product', fn (string $now) => ['storeSlug' => $now, 'productSlug' => $productSlug]);
+        }
 
         // ดึงสินค้า — ต้องเป็นของร้านนี้เท่านั้น
         $product = Product::with([
@@ -171,5 +180,18 @@ class VendorStoreController extends Controller
             'shippingInfo',
             'layoutSettings'
         ));
+    }
+
+    /**
+     * ร้านแก้ชื่อแล้วได้ slug ใหม่ แต่ QR/ลิงก์ที่แจกไปก่อนยังถือของเดิม → พาไปที่อยู่ปัจจุบัน
+     *
+     * ใช้ 302 เพราะร้านเปลี่ยนชื่อกลับไปกลับมาได้ เบราว์เซอร์ที่จำ 301 ไว้จะวนลูป
+     */
+    private function movedTo(Request $request, string $old, string $route, \Closure $params)
+    {
+        $now = VendorStoreOldSlug::currentSlugFor($old);
+        abort_if($now === null, 404);
+
+        return redirect()->route($route, $params($now) + $request->query());
     }
 }

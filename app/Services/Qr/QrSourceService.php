@@ -60,8 +60,6 @@ class QrSourceService
     /**
      * ร้านของสมาชิกที่ทำป้ายไวนิลหน้าร้านได้ — QR บนป้ายต้องใช้ได้ตลอดอายุป้าย
      *
-     * ร้าน e-commerce ชี้ด้วยเลขร้าน (/s/{id}) เพราะ slug เปลี่ยนเมื่อแก้ชื่อร้าน · ร้านตลาดไทยพร้อมใช้เลขร้านอยู่แล้ว
-     *
      * @return array<int, array{key: string, kind: string, name: string, url: string, live: bool, hint: string}>
      */
     public function shopSignsFor(User $user): array
@@ -80,7 +78,7 @@ class QrSourceService
                 'key' => $key,
                 'kind' => $kind,
                 'name' => $row['label'],
-                'url' => $key === self::STORE ? route('qr.shop', $row['id']) : $row['url'],
+                'url' => $row['url'],
                 'live' => $row['live'],
                 'hint' => $row['hint'],
             ];
@@ -165,10 +163,11 @@ class QrSourceService
             default => null,
         };
 
+        // ตอนสแกนรู้ปลายทางปัจจุบันอยู่แล้ว พาไปหน้าจริงเลย ไม่ต้องวนผ่าน /s/{id} อีกทอด
         return [
-            'url' => $row !== null && $row['live'] ? $row['url'] : null,
+            'url' => $row !== null && $row['live'] ? ($row['page'] ?? $row['url']) : null,
             'label' => $row['label'] ?? null,
-            'fallback' => $shop !== null && $shop['live'] ? $shop['url'] : null,
+            'fallback' => $shop !== null && $shop['live'] ? ($shop['page'] ?? $shop['url']) : null,
         ];
     }
 
@@ -260,7 +259,9 @@ class QrSourceService
             'label' => (string) $store->store_name,
             'hint' => $live ? 'หน้าร้าน e-commerce' : 'ร้าน e-commerce ยังไม่เปิดให้ลูกค้าเข้า',
             'image' => $store->logo_url,
-            'url' => route('store.show', $store->store_slug),
+            // url = สิ่งที่ฝังลง QR ต้องใช้ได้ตลอดอายุป้าย: เลขร้านไม่เปลี่ยน ส่วน slug ใน page เปลี่ยนเมื่อแก้ชื่อร้าน
+            'url' => route('qr.shop', $store->id),
+            'page' => route('store.show', $store->store_slug),
             'live' => $live,
         ];
     }
