@@ -97,9 +97,10 @@ class SourcingPlanner
     {
         $product = Product::whereKey($productId)->whereNotNull('external_platform')->where('is_affiliate', false)->first(['id', 'parent_product_id']);
         $source = $product ? SourcedProduct::where('product_id', $product->parent_product_id ?: $product->id)->where('status', SourcedProduct::ACTIVE)->first() : null;
-        $fresh = $source?->checked_at?->gt(now()->subHours(self::CART_FRESH_HOURS)) && ! $source->price_until?->isPast();
-        if (! $source || $fresh || $this->askedSince($source, now()->subMinutes(30))
-            || SourcingJob::where('status', 'queued')->where('priority', SourcingJob::PRIORITY_SOON)->count() >= self::SOON_LIMIT) {
+        // ใกล้จ่ายเงินต้องเพิ่งเช็ก จึงใช้ช่วงเดียวกับตอนสั่งซื้อถ้าตั้งไว้สั้นกว่า
+        $minutes = min(self::CART_FRESH_HOURS * 60, (int) SourcingSettings::get('order_check_minutes') ?: PHP_INT_MAX);
+        if (! $source || $source->checkedSince(now()->subMinutes($minutes)) || $this->askedSince($source, now()->subMinutes(30))
+            || ! $this->hasRoomForSoon()) {
             return false;
         }
         $this->refresh($source, SourcingJob::PRIORITY_SOON);
@@ -119,6 +120,12 @@ class SourcingPlanner
                 rescue(fn () => app(self::class)->checkBeforeBuying((int) $product->id));
             }
         }
+    }
+
+    /** คิวงานเร่งยังรับเพิ่มได้ไหม */
+    public function hasRoomForSoon(): bool
+    {
+        return SourcingJob::where('status', 'queued')->where('priority', SourcingJob::PRIORITY_SOON)->count() < self::SOON_LIMIT;
     }
 
     /** มีงานเปิดหน้าสินค้านี้ตั้งแต่เวลานี้แล้วไหม */

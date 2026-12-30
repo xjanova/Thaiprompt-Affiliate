@@ -680,9 +680,10 @@ class ShopCartService
      * ยอดรวมของรายการชุดใดก็ได้ (ตะกร้าแอป หรือตะกร้าเว็บที่แปลงผ่าน WebCartLines)
      *
      * รูปแบบผลลัพธ์เหมือน quote() ทุกคีย์ ยกเว้นไม่มี cart_id
+     * check_source = ลูกค้าอยู่หน้าชำระเงิน ให้เริ่มเช็กของที่ Lazada ทันที
      *
      * @param  Collection<int, CartItem>  $lines  รายการ (มี relation product แล้ว)
-     * @param  array{address_id?: int|null, delivery_method?: string|null, coupon_code?: string|null}  $opts
+     * @param  array{address_id?: int|null, delivery_method?: string|null, coupon_code?: string|null, check_source?: bool}  $opts
      * @return array<string, mixed>
      */
     public function quoteLines(User $user, Collection $lines, array $opts = []): array
@@ -874,6 +875,11 @@ class ShopCartService
                 'discount' => round((float) $coupon['total_discount'], 2),
             ] : null,
             'coupon_error' => $couponError,
+            // 🏬 ของจาก Lazada เช็กกับต้นทางแล้วหรือยัง {state: ready|checking|offline|failed, message, pending} · คีย์ใหม่ แอปรุ่นเก่าไม่อ่าน
+            'source_check' => rescue(
+                fn () => app(\App\Services\Sourcing\SourcingOrderCheck::class)->status($user, $available->pluck('product'), (bool) ($opts['check_source'] ?? false)),
+                ['state' => 'ready', 'message' => null, 'pending' => 0]
+            ),
             'summary' => [
                 'items_count' => (int) $lines->sum('quantity'),
                 'available_items_count' => (int) $available->sum('quantity'),

@@ -16,6 +16,8 @@ use App\Models\User;
 use App\Services\Sourcing\EveSourcing;
 use App\Services\Sourcing\LazadaSource;
 use App\Services\Sourcing\SourcingBuyer;
+use App\Services\Sourcing\SourcingCategories;
+use App\Services\Sourcing\SourcingOrderCheck;
 use App\Services\Sourcing\SourcingPlanner;
 use App\Services\Sourcing\SourcingPricing;
 use App\Services\Sourcing\SourcingPublisher;
@@ -26,6 +28,7 @@ use App\Services\Sourcing\SourcingTracking;
 use App\Support\SourcingSettings;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Queue;
+use Tests\Feature\Shop\Concerns\BuildsShopFixtures;
 use Tests\TestCase;
 
 /**
@@ -35,6 +38,7 @@ use Tests\TestCase;
  */
 class SourcingTest extends TestCase
 {
+    use BuildsShopFixtures;
     use RefreshDatabase;
 
     private const ITEM = '5622408493';
@@ -939,7 +943,210 @@ class SourcingTest extends TestCase
         $this->assertTrue($again->product->is_active);
     }
 
+    // ---------------------------------------------------------------- หมวดตาม Lazada
+
+    public function test_a_kind_of_goods_we_have_no_category_for_gets_one_under_the_main_lazada_category(): void
+    {
+        $id = fn (string $slug, string $name, ?int $parent = null) => ProductCategory::firstOrCreate(['slug' => $slug], ['name' => $name, 'is_active' => true, 'parent_id' => $parent])->id;
+        $fashion = $id('fashion-and-apparel', 'แฟชั่นและเครื่องแต่งกาย');
+        $food = $id('food-and-beverages', 'อาหารและเครื่องดื่ม');
+        $coffee = $id('drink-coffee', 'กาแฟ', $id('desserts-drinks', 'ขนม ของหวาน เครื่องดื่ม'));
+        $id('home-appliances', 'เครื่องใช้ไฟฟ้าในบ้าน');
+        ProductCategory::withTrashed()->where('slug', 'like', 'lazada-%')->forceDelete();
+        $categories = app(SourcingCategories::class);
+
+        // มีหมวดที่เหมือนอยู่แล้ว ใช้ของเดิม
+        $this->assertSame($fashion, $categories->match('เสื้อยืดคอกลม', ['แฟชั่นผู้ชาย', 'เสื้อ', '3001']));
+        $this->assertSame($food, $categories->match('กาแฟคั่วบด', ['อาหารและเครื่องดื่ม', 'กาแฟ']));
+        $this->assertNotSame($coffee, $categories->match('กาแฟคั่วบด', ['ของกินของใช้', 'กาแฟ']), 'กาแฟซองต้องไม่ไปอยู่กับกาแฟชงของร้านในพื้นที่');
+
+        // ไม่มีหมวดที่เหมือน: ดูราคาอย่างเดียวไม่สร้าง ลงขายจึงสร้าง
+        $data = $this->pdp();
+        $data['fields']['tracking']['pdt_category'] = ['เครื่องครัวและเครื่องใช้บนโต๊ะอาหาร', 'อุปกรณ์ครัว', 'หม้อและกระทะ'];
+        $before = ProductCategory::count();
+        $this->assertNull($this->api('picks/preview', ['platform' => 'lazada', 'data' => $data])->assertOk()->json('quote.category_id'));
+        $this->assertSame($before, ProductCategory::count());
+
+        $this->api('picks/add', ['platform' => 'lazada', 'data' => $data])->assertOk()->assertJsonPath('ok', true);
+        $made = SourcedProduct::sole()->product->category;
+        $this->assertSame(['เครื่องครัวและเครื่องใช้บนโต๊ะอาหาร', 'สินค้าจาก Lazada', null], [$made->name, $made->parent->name, $made->parent->parent_id]);
+        $this->assertSame('lazada-affiliate', $made->parent->slug);
+
+        // ชิ้นต่อไปในหมวดเดียวกันใช้หมวดเดิม แม้แอดมินเปลี่ยนชื่อไปแล้ว
+        $made->update(['name' => 'ของใช้ในครัว']);
+        $this->assertSame($made->id, $categories->resolve('จานเซรามิก', ['เครื่องครัวและเครื่องใช้บนโต๊ะอาหาร', 'จาน']));
+        // แอดมินปิดหมวดนั้น: ไม่สร้างกลับมา ลงหมวดหลักแทน
+        $made->update(['is_active' => false]);
+        $this->assertSame($made->parent_id, $categories->resolve('จานเซรามิก', ['เครื่องครัวและเครื่องใช้บนโต๊ะอาหาร', 'จาน']));
+        $this->assertSame($made->parent_id, $categories->resolve('จานเซรามิก', ['Kitchen', '12345']), 'ชื่อที่ไม่ใช่ภาษาไทยไม่ตั้งเป็นหมวดในร้าน');
+        $made->update(['is_active' => true]);
+
+        // หน้าร้านของหมวดหลักเห็นของในหมวดย่อย · ร้านค้าเลือกหมวดของ Lazada ให้สินค้าตัวเองไม่ได้
+        $this->withoutVite();
+        $this->get(route('official-shop.category', 'lazada-affiliate'))->assertOk()->assertSee('พัดลมพกพา');
+        $this->get(route('official-shop.index', ['category' => 'lazada-affiliate']))->assertOk()->assertSee('พัดลมพกพา');
+        $this->get('/storefront?category=lazada-affiliate')->assertOk()->assertSee('พัดลมพกพา');
+        $this->assertFalse(ProductCategory::forSellers()->whereIn('id', [$made->id, $made->parent_id])->exists());
+    }
+
+    // ---------------------------------------------------------------- หนึ่งสินค้า หลายตัวเลือก
+
+    public function test_options_of_one_product_never_show_as_separate_products(): void
+    {
+        $this->withoutVite();
+        $parent = $this->publish()->product;
+        $child = Product::where('parent_product_id', $parent->id)->where('external_product_id', '23924846227')->firstOrFail();
+
+        $listed = $this->get(route('official-shop.index'))->assertOk()->viewData('products');
+        $this->assertSame([$parent->id], collect($listed->items())->pluck('id')->all());
+        $this->get(route('official-shop.show', $child->slug))->assertRedirect(route('official-shop.show', $parent->slug));
+
+        $admin = $this->admin();
+        $this->actingAs($admin);
+        foreach (['admin.official-shop.products.index', 'admin.ecommerce.products.index'] as $page) {
+            $rows = $this->get(route($page, ['search' => $child->sku]))->assertOk()->assertSee('มี 6 แบบ')->viewData('products');
+            $this->assertSame([$parent->id], collect($rows->items())->pluck('id')->all(), 'ค้นด้วยรหัสของสีหนึ่งต้องเจอสินค้าหลัก');
+        }
+        foreach (['admin.official-shop.products.show', 'admin.ecommerce.products.show'] as $page) {
+            $this->get(route($page, $parent))->assertOk()->assertSee('สีม่วง')->assertSee('สีชมพู');
+            $this->get(route($page, $child))->assertRedirect(route($page, $parent));
+        }
+
+        // แก้ราคาของสีเดียว: ยังซ่อนอยู่ และราคาเริ่มต้นของสินค้าหลักตามทัน
+        $this->put(route('admin.official-shop.products.update', $child), [
+            'name' => $child->name, 'category_id' => $child->category_id, 'price' => 350, 'stock_quantity' => 2, 'is_active' => '1', 'track_inventory' => '1',
+        ])->assertSessionHasNoErrors()->assertSessionMissing('error');
+        $child->refresh();
+        $this->assertEquals([350, 2, true], [(float) $child->price, $child->stock_quantity, (bool) $child->is_hidden]);
+        $this->assertEquals(350, (float) $parent->fresh()->price);
+        // แก้สินค้าหลักแล้วตัวเลือกยังอยู่ครบ ไม่โผล่ในร้าน
+        $this->put(route('admin.official-shop.products.update', $parent), [
+            'name' => 'พัดลมพกพา ชื่อใหม่', 'category_id' => $parent->category_id, 'price' => 1, 'stock_quantity' => 1, 'is_active' => '1', 'track_inventory' => '1',
+        ])->assertSessionHasNoErrors()->assertSessionMissing('error');
+        $this->assertSame(6, Product::where('parent_product_id', $parent->id)->where('is_hidden', true)->count());
+        $this->assertEquals(350, (float) $parent->fresh()->price, 'ราคาสินค้าหลักมาจากตัวเลือกที่ถูกสุดเสมอ');
+    }
+
+    // ---------------------------------------------------------------- เช็กของที่ Lazada ก่อนรับเงิน
+
+    public function test_no_money_is_taken_until_lazada_says_the_goods_are_there(): void
+    {
+        [$buyer, $child, $order] = $this->buyerAtTheCheckout();
+        $stopped = function (string $state, string $words) use ($buyer, $order) {
+            $answer = $order()->assertStatus(409)->assertJsonPath('code', 'SOURCE_CHECKING')->assertJsonPath('data.state', $state);
+            $this->assertStringContainsString($words, $answer->json('message'));
+            $this->assertEquals(5000, $this->walletBalance($buyer), 'ยังไม่ตัดเงิน');
+            $this->assertSame(0, Order::count());
+        };
+
+        // ไม่มีเครื่องออนไลน์: ไม่รับเงิน ไม่กองงานไว้
+        $stopped('offline', 'ยังไม่รับเงิน');
+        $this->assertSame(0, SourcingJob::where('priority', SourcingJob::PRIORITY_CUSTOMER)->count());
+
+        // เปิดหน้าชำระเงิน = เริ่มเช็กทันที ไม่ต้องรอกดสั่ง · ถามซ้ำไม่เพิ่มงาน
+        $this->api('hello', ['version' => '1.4.0'])->assertOk();
+        $this->actingAs($buyer)->getJson(route('checkout.quote'))->assertOk()->assertJsonPath('data.source_check.state', 'checking');
+        $this->actingAs($buyer)->get(route('checkout.index'))->assertOk()->assertSee('sourceWaiting()', false);
+        $stopped('checking', 'กำลังเช็ก');
+        $this->assertSame(1, SourcingJob::where('priority', SourcingJob::PRIORITY_CUSTOMER)->count());
+
+        // เปิดหน้าไม่ได้: บอกตรง ๆ แล้วลองใหม่เองเมื่อครบ 1 นาที
+        $this->finish($this->claim('product'), null, 'login');
+        $stopped('failed', 'ไม่สำเร็จ');
+        $this->travel(61)->seconds();
+        $this->api('hello', ['version' => '1.4.0'])->assertOk();
+        $stopped('checking', 'กำลังเช็ก');
+
+        // มีของ: สั่งได้ และภายในช่วงที่ตั้งไว้ไม่ต้องเช็กซ้ำ
+        $this->finish($this->claim('product'), $this->pdp());
+        $this->actingAs($buyer)->getJson(route('checkout.quote'))->assertOk()->assertJsonPath('data.source_check.state', 'ready');
+        $order()->assertCreated();
+        $this->assertEquals(5000 - (float) $child->fresh()->price, $this->walletBalance($buyer));
+    }
+
+    public function test_goods_sold_out_at_lazada_are_refused_before_paying_and_the_check_can_be_switched_off(): void
+    {
+        [$buyer, $child, $order] = $this->buyerAtTheCheckout();
+        $this->api('hello', ['version' => '1.4.0'])->assertOk();
+        $order()->assertStatus(409)->assertJsonPath('code', 'SOURCE_CHECKING');
+        $this->finish($this->claim('product'), $this->pdp(['23924846227' => ['max' => 0]]));
+
+        $quote = $this->actingAs($buyer)->getJson(route('checkout.quote'))->assertOk();
+        $this->assertSame([false, 'สินค้าหมด', 'ready'], [$quote->json('data.items.0.is_available'), $quote->json('data.items.0.unavailable_reason'), $quote->json('data.source_check.state')]);
+        $order()->assertStatus(409)->assertJsonPath('code', 'OUT_OF_STOCK');
+        $this->assertEquals(5000, $this->walletBalance($buyer));
+
+        $child->fresh()->update(['stock_quantity' => 5, 'stock_status' => 'in_stock']);
+        SourcedProduct::query()->update(['checked_at' => now()->subDay()]);
+        $order()->assertStatus(409)->assertJsonPath('code', 'SOURCE_CHECKING');
+        SourcingSettings::save(['order_check_minutes' => 0]);
+        $order()->assertCreated();
+    }
+
+    public function test_one_customer_cannot_make_the_machine_open_lazada_pages_without_a_rest(): void
+    {
+        $buyer = $this->makeBuyer(0);
+        $this->api('hello', ['version' => '1.4.0'])->assertOk();
+        $products = collect(range(1, 14))->map(function (int $n) {
+            $product = Product::create(['seller_id' => Product::getOfficialSellerId(), 'category_id' => $this->category->id, 'name' => "ของ {$n}", 'slug' => "src-{$n}",
+                'price' => 100, 'stock_quantity' => 5, 'is_active' => true, 'external_platform' => 'lazada', 'external_product_id' => (string) (900000 + $n)]);
+            SourcedProduct::create(['product_id' => $product->id, 'platform' => 'lazada', 'item_id' => (string) (900000 + $n), 'url' => 'https://www.lazada.co.th/products/pdp-i'.(900000 + $n).'.html',
+                'origin' => 'manual', 'cost' => 50, 'status' => 'active', 'checked_at' => now()->subHour()]);
+
+            return $product;
+        });
+        $status = app(SourcingOrderCheck::class)->status($buyer, $products, true);
+        $this->assertSame(['checking', 14], [$status['state'], $status['pending']]);
+        $this->assertSame([12, 2], [
+            SourcingJob::where('priority', SourcingJob::PRIORITY_CUSTOMER)->count(), SourcingJob::where('priority', SourcingJob::PRIORITY_SOON)->count(),
+        ], 'เกินโควตาด่วนยังเช็กให้ แต่ตามจังหวะปกติ');
+    }
+
+    public function test_live_lessons_say_the_same_as_the_seeder(): void
+    {
+        $migration = require database_path('migrations/2026_12_30_151000_update_product_option_lessons.php');
+        $source = str_replace("\r\n", "\n", serialize(\Database\Seeders\ClassroomCurriculumSeeder::curricula()));
+        $table = \Illuminate\Support\Facades\DB::table('classroom_lessons');
+        foreach ((fn () => $this->lessons())->call($migration) as $key => $rows) {
+            $course = \Illuminate\Support\Facades\DB::table('classroom_courses')->where('seed_key', $key)->value('id')
+                ?? \App\Models\ClassroomCourse::forceCreate(['title' => $key, 'slug' => $key, 'seed_key' => $key])->id;
+            $module = \App\Models\ClassroomModule::forceCreate(['course_id' => $course, 'title' => 'ทดสอบ']);
+            foreach ($rows as [$old, $new]) {
+                $this->assertStringContainsString($new, $source);
+                $this->assertStringNotContainsString($old, $source);
+                $lesson = \App\Models\ClassroomLesson::forceCreate(['course_id' => $course, 'module_id' => $module->id, 'title' => 'ทดสอบ', 'type' => 'article', 'youtube_id' => '', 'content' => "ก่อน {$old} หลัง"]);
+                $migration->up();
+                $migration->up();
+                $this->assertSame("ก่อน {$new} หลัง", (clone $table)->where('id', $lesson->id)->value('content'));
+            }
+        }
+    }
+
     // ---------------------------------------------------------------- ตัวช่วย
+
+    /**
+     * ลูกค้ามีเงิน มีที่อยู่ และมีของจาก Lazada ในตะกร้า (เช็กล่าสุดเมื่อชั่วโมงก่อน)
+     *
+     * @return array{0: User, 1: Product, 2: \Closure}
+     */
+    private function buyerAtTheCheckout(): array
+    {
+        $this->withoutVite();
+        $source = $this->publish();
+        $source->update(['checked_at' => now()->subHour()]);
+        $child = Product::where('parent_product_id', $source->product_id)->where('external_product_id', '23924846227')->firstOrFail();
+        $buyer = $this->makeBuyer(5000);
+        $address = $this->makeAddress($buyer);
+        \App\Models\ShoppingCart::create(['user_id' => $buyer->id, 'product_id' => $child->id, 'quantity' => 1]);
+        $cart = \App\Models\Cart::create(['user_id' => $buyer->id]);
+        \App\Models\CartItem::create(['cart_id' => $cart->id, 'product_id' => $child->id, 'quantity' => 1, 'price' => $child->price]);
+
+        return [$buyer, $child, function () use ($buyer, $address) {
+            \Laravel\Sanctum\Sanctum::actingAs($buyer);
+
+            return $this->postJson('/api/v1/cart/checkout', ['address_id' => $address->id, 'payment_method' => 'wallet']);
+        }];
+    }
 
     /** @return array{0: Order, 1: SourcingPurchase, 2: User, 3: string} */
     private function paidOrderReadyToBuy(): array

@@ -280,6 +280,11 @@
                                     </span>
                                 </template>
                             </div>
+                            <div style="display:flex; flex-wrap:wrap; gap:6px; margin-top:10px;" x-show="suggest(gi).length > 0">
+                                <template x-for="word in suggest(gi)" :key="word">
+                                    <button type="button" class="tp-btn tp-btn-sm" @click="pick(gi, word)" x-text="'+ ' + word"></button>
+                                </template>
+                            </div>
                             <div style="display:flex; gap:8px; margin-top:10px;">
                                 <input type="text" class="tp-input" maxlength="80" x-model="drafts[gi]" @keydown.enter.prevent="addValue(gi)"
                                        placeholder="พิมพ์ตัวเลือก แล้วกดเพิ่ม เช่น แดง" aria-label="ตัวเลือกใหม่" data-tour="shop.product.variant-value">
@@ -288,7 +293,12 @@
                         </div>
                     </template>
 
-                    <button type="button" class="tp-btn tp-btn-sm" style="align-self:flex-start;" x-show="options.length < 2" @click="addGroup()" data-tour="shop.product.variant-add-group">+ เพิ่มกลุ่มตัวเลือก</button>
+                    <div style="display:flex; flex-wrap:wrap; gap:6px;" x-show="options.length < 2" data-tour="shop.product.variant-add-group">
+                        <template x-for="name in ['สี', 'ขนาด'].filter((n) => ! hasGroup(n))" :key="name">
+                            <button type="button" class="tp-btn tp-btn-sm" @click="addGroup(name)" x-text="'+ ' + name"></button>
+                        </template>
+                        <button type="button" class="tp-btn tp-btn-sm" @click="addGroup()">+ เพิ่มกลุ่มตัวเลือก</button>
+                    </div>
 
                     <div x-show="rows.length > 0" data-tour="shop.product.variant-table">
                         <div class="sv4-row" style="flex-wrap:wrap; gap:8px; margin-bottom:8px;">
@@ -616,123 +626,11 @@
 </form>
 
 @push('scripts')
+@include('partials.product-variants-script')
 <script>
 /**
  * ฟอร์มสินค้า V4: คำนวณรายได้สดผ่าน API ของระบบ (debounce ~300ms), พรีวิวรูป, สร้าง SKU, เลือกรูปเดิมที่จะลบ
  */
-/**
- * ตัวแก้ไขตัวเลือกสินค้า (ไม่เกิน 2 กลุ่ม · ไม่เกิน 100 แบบ) — ส่งทั้งหมดเป็น JSON ในช่อง variants_json
- */
-function productVariantsV4(cfg) {
-    cfg = cfg || {};
-    const keyOf = (values) => JSON.stringify(values.map((v) => String(v).trim().toLowerCase()));
-    const known = {};
-    (cfg.rows || []).forEach((r) => { if (Array.isArray(r.values)) known[keyOf(r.values)] = r; });
-
-    return {
-        enabled: !!cfg.enabled,
-        options: (cfg.options || []).map((g) => ({ name: g.name || '', values: Array.isArray(g.values) ? g.values.slice() : [] })),
-        drafts: [],
-        rows: [],
-        known: known,
-        tooMany: false,
-
-        init() {
-            if (this.enabled && this.options.length === 0) this.options.push({ name: '', values: [] });
-            this.rebuild();
-            this.$nextTick(() => this.emit());
-        },
-
-        toggle() {
-            if (this.enabled && this.options.length === 0) this.options.push({ name: '', values: [] });
-            this.changed();
-        },
-
-        get json() {
-            if (!this.enabled) return JSON.stringify({ enabled: false });
-            return JSON.stringify({
-                enabled: true,
-                options: this.options,
-                rows: this.rows.map((r) => ({ values: r.values, price: r.price, stock: r.stock, orig_stock: r.orig_stock, sku: r.sku, active: r.active })),
-            });
-        },
-
-        defaultPrice() {
-            const p = parseFloat(this.price);
-            return isFinite(p) && p > 0 ? String(p) : '';
-        },
-
-        addGroup() {
-            if (this.options.length >= 2) return;
-            this.options.push({ name: '', values: [] });
-            this.changed();
-        },
-        removeGroup(gi) {
-            this.options.splice(gi, 1);
-            this.drafts.splice(gi, 1);
-            this.changed();
-        },
-        addValue(gi) {
-            const raw = String(this.drafts[gi] || '').trim();
-            if (!raw) return;
-            const group = this.options[gi];
-            raw.split(',').map((v) => v.trim()).filter(Boolean).forEach((v) => {
-                if (group.values.length >= 100) return;
-                if (!group.values.some((x) => x.toLowerCase() === v.toLowerCase())) group.values.push(v.slice(0, 80));
-            });
-            this.drafts[gi] = '';
-            this.changed();
-        },
-        removeValue(gi, vi) {
-            this.options[gi].values.splice(vi, 1);
-            this.changed();
-        },
-        fillPrice() {
-            const p = this.defaultPrice();
-            if (!p) return;
-            this.rows.forEach((r) => { r.price = p; });
-            this.emit();
-        },
-
-        /** สร้างตารางทุกแบบใหม่ คงค่าที่กรอกไว้ของแบบเดิม */
-        rebuild() {
-            this.rows.forEach((r) => { this.known[r.key] = r; });
-            const groups = this.options.filter((g) => g.values.length > 0);
-            let combos = groups.length ? [[]] : [];
-            groups.forEach((g) => {
-                const next = [];
-                combos.forEach((prefix) => g.values.forEach((v) => next.push(prefix.concat([v]))));
-                combos = next;
-            });
-            this.tooMany = combos.length > 100;
-            this.rows = combos.slice(0, 100).map((values) => {
-                const key = keyOf(values);
-                const old = this.known[key] || {};
-                return {
-                    key: key,
-                    values: values,
-                    price: old.price !== undefined && old.price !== '' ? String(old.price) : this.defaultPrice(),
-                    stock: old.stock !== undefined ? old.stock : 0,
-                    orig_stock: old.orig_stock !== undefined ? old.orig_stock : null,
-                    sku: old.sku || '',
-                    active: old.active !== undefined ? !!old.active : true,
-                };
-            });
-        },
-
-        changed() {
-            this.rebuild();
-            this.emit();
-        },
-
-        /** แจ้งช่องสต็อกรวมของสินค้า */
-        emit() {
-            const total = this.rows.filter((r) => r.active).reduce((sum, r) => sum + Math.max(0, parseInt(r.stock, 10) || 0), 0);
-            window.dispatchEvent(new CustomEvent('variants-changed', { detail: { enabled: this.enabled, total: total } }));
-        },
-    };
-}
-
 function productFormV4(cfg) {
     return {
         price: cfg.price || '',

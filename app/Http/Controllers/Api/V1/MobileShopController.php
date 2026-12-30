@@ -715,6 +715,8 @@ class MobileShopController extends Controller
                 'address_id' => $request->input('address_id'),
                 'delivery_method' => $request->input('delivery_method'),
                 'coupon_code' => $request->input('coupon_code'),
+                // หน้าชำระเงินของแอปส่งวิธีจัดส่งมาเสมอ หน้าตะกร้าไม่ส่ง
+                'check_source' => $request->filled('delivery_method'),
             ]),
         ];
     }

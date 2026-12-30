@@ -28,6 +28,7 @@ class SourcingSettings
         'page_gap_seconds' => ['int', 0, 3600],
         'recheck_hours' => ['int', 6, 168],
         'stale_hours' => ['int', 24, 720],
+        'order_check_minutes' => ['int', 0, 1440],
         'max_products' => ['int', 0, 100000],
         'cost_tolerance_percent' => ['float', 0, 50],
         'buy_max_order' => ['float', 0, 50000],

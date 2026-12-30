@@ -8,6 +8,7 @@ use App\Models\MlmGlobalSetting;
 use App\Models\Product;
 use App\Models\ProductCategory;
 use App\Models\VendorStore;
+use App\Services\Sourcing\SourcingCategories;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -236,13 +237,8 @@ class LazadaPublishStorefront extends Command
     private function ensureLazadaCategory(): ProductCategory
     {
         return ProductCategory::firstOrCreate(
-            ['slug' => 'lazada-affiliate'],
-            [
-                'name' => 'สินค้า Lazada',
-                'description' => 'สินค้าแนะนำจาก Lazada (affiliate)',
-                'is_active' => true,
-                'sort_order' => 50,
-            ]
+            ['slug' => SourcingCategories::MAIN_SLUG],
+            SourcingCategories::MAIN_FIELDS
         );
     }
 }

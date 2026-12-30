@@ -359,6 +359,42 @@ class AdminShopPagesTest extends TestCase
         $this->assertEquals(55.0, (float) $official->price);
     }
 
+    /** ร้านทางการตั้งสีและขนาดได้เหมือนร้านทั่วไป ราคาที่กรอกคือราคาที่ลูกค้าจ่าย */
+    public function test_official_shop_product_can_have_colours_and_sizes(): void
+    {
+        $category = ProductCategory::firstOrCreate(['slug' => 'home-and-garden'], ['name' => 'บ้านและสวน', 'is_active' => true]);
+        $form = fn (array $over = []) => $over + ['name' => 'เสื้อยืดร้านทางการ', 'category_id' => $category->id, 'price' => 100, 'stock_quantity' => 1, 'is_active' => '1', 'track_inventory' => '1'];
+        $options = fn (array $rows, bool $on = true) => json_encode(['enabled' => $on, 'options' => [['name' => 'สี', 'values' => ['แดง', 'ดำ']], ['name' => 'ขนาด', 'values' => ['S']]], 'rows' => $rows], JSON_UNESCAPED_UNICODE);
+        $this->actingAs($this->admin)->get(route('admin.official-shop.products.create'))->assertOk()->assertSee('variants_json', false);
+
+        $this->post(route('admin.official-shop.products.store'), $form(['variants_json' => $options([
+            ['values' => ['แดง', 'S'], 'price' => 250, 'stock' => 3, 'sku' => '', 'active' => true],
+            ['values' => ['ดำ', 'S'], 'price' => 199, 'stock' => 4, 'sku' => '', 'active' => true],
+        ])]))->assertSessionHasNoErrors()->assertSessionMissing('error')->assertRedirect();
+
+        $parent = Product::where('name', 'เสื้อยืดร้านทางการ')->sole();
+        $rows = Product::where('parent_product_id', $parent->id)->orderBy('variant_sort')->get();
+        $this->assertSame(['แดง / S', 'ดำ / S'], $rows->pluck('variant_label')->all());
+        $this->assertSame([250.0, 199.0], $rows->map(fn ($r) => (float) $r->price)->all(), 'ร้านทางการไม่มี GP บวกเพิ่ม');
+        $this->assertSame([null, null], $rows->pluck('store_price')->all());
+        $this->assertEquals([199, 7], [(float) $parent->price, $parent->stock_quantity]);
+        $this->assertTrue($rows->every(fn ($r) => (bool) $r->is_hidden));
+        $this->get(route('admin.official-shop.products.edit', $parent))->assertOk()->assertSee('variants_json', false)->assertSee('แดง');
+        $this->get(route('admin.official-shop.products.show', $parent))->assertOk()->assertSee('แดง / S');
+
+        // กรอกราคาไม่ครบ: ไม่บันทึกอะไร
+        $this->put(route('admin.official-shop.products.update', $parent), $form(['name' => 'ชื่อที่ต้องไม่ถูกบันทึก', 'variants_json' => $options([
+            ['values' => ['แดง', 'S'], 'price' => 0, 'stock' => 3, 'sku' => '', 'active' => true],
+        ])]))->assertSessionHasErrors();
+        $this->assertSame('เสื้อยืดร้านทางการ', $parent->fresh()->name);
+
+        // ปิดตัวเลือก: กลับเป็นสินค้าแบบเดียว ใช้ราคาที่กรอก
+        $this->put(route('admin.official-shop.products.update', $parent), $form(['price' => 150, 'stock_quantity' => 9, 'variants_json' => $options([], false)]))
+            ->assertSessionHasNoErrors()->assertSessionMissing('error');
+        $this->assertSame(0, Product::where('parent_product_id', $parent->id)->count());
+        $this->assertEquals([150, 9, false], [(float) $parent->fresh()->price, $parent->fresh()->stock_quantity, $parent->fresh()->hasVariantOptions()]);
+    }
+
     public function test_admin_menu_links_shop_pages(): void
     {
         $routes = collect(config('menus.admin'))

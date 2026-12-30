@@ -4,6 +4,7 @@ namespace App\Services\Seller;
 
 use App\Models\MlmProductPv;
 use App\Models\Product;
+use App\Models\Sourcing\SourcedProduct;
 use App\Services\Pricing\PricingEngine;
 use App\Support\TransactionGuard;
 use Illuminate\Support\Collection;
@@ -257,6 +258,8 @@ class ProductVariantService
         $this->assertSkusFree($parent, $payload['rows'], $existing);
 
         $products = app(SellerProductService::class);
+        // ร้านทางการ: ราคาที่กรอก = ราคาที่ลูกค้าจ่าย ไม่มีราคาร้านแยก
+        $official = app(PricingEngine::class)->isOfficialProduct($parent);
         $keep = [];
 
         foreach ($payload['rows'] as $signature => $row) {
@@ -275,7 +278,7 @@ class ProductVariantService
                 'variant_label' => mb_substr($row['label'], 0, 191),
                 'variant_signature' => $signature,
                 'variant_sort' => $row['sort'],
-                'store_price' => $row['price'],
+                'store_price' => $official ? null : $row['price'],
                 'price' => $row['price'],
                 'is_active' => $row['active'],
             ];
@@ -365,6 +368,23 @@ class ProductVariantService
     }
 
     /**
+     * หลังแอดมินแก้สินค้าตรง ๆ: ส่งค่าที่ใช้ร่วมไปทุกแบบ แล้วให้ราคาและสต็อกของสินค้าหลักตรงกับแบบที่ขายอยู่
+     *
+     * ของที่นำเข้าจากต้นทางแต่ละแบบมีทุนและรูปของตัวเอง และได้ชื่อ/หมวดใหม่ตอนตรวจรอบถัดไป → ไม่เขียนทับ
+     */
+    public function afterAdminSave(Product $product): void
+    {
+        $parent = $product->isVariant() ? $product->variantParent() : $product;
+        if (! $parent?->hasVariantOptions()) {
+            return;
+        }
+        if (! $product->isVariant() && ! SourcedProduct::where('product_id', $parent->id)->exists()) {
+            $this->propagate($parent);
+        }
+        $this->refreshParent($parent);
+    }
+
+    /**
      * สินค้าหลัก: สต็อก = ผลรวมตัวเลือกที่เปิดขาย · ราคาร้าน = ราคาต่ำสุด (การ์ดสินค้าแสดงราคานี้)
      */
     public function refreshParent(Product $parent): void
@@ -377,12 +397,14 @@ class ProductVariantService
         }
 
         $stock = (int) $pool->sum(fn (Product $c) => max(0, (int) $c->stock_quantity));
-        $minStore = (float) $pool->min(fn (Product $c) => app(PricingEngine::class)->storePriceOf($c));
+        $engine = app(PricingEngine::class);
+        $minStore = round((float) $pool->min(fn (Product $c) => $engine->storePriceOf($c)), 2);
 
         $parent->forceFill([
             'stock_quantity' => $stock,
             'stock_status' => $stock > 0 ? 'in_stock' : 'out_of_stock',
-            'store_price' => round($minStore, 2),
+            // ร้านทางการไม่มีราคาร้านแยก: ราคาบนการ์ด = ราคาต่ำสุดที่ลูกค้าจ่าย
+            ...($engine->isOfficialProduct($parent) ? ['store_price' => null, 'price' => $minStore] : ['store_price' => $minStore]),
             // ตัวเลือกนับสต็อก = สินค้าหลักนับด้วย · ไม่นับเลย = สินค้าหลักไม่นับ
             'track_inventory' => $pool->contains(fn (Product $c) => (bool) $c->track_inventory),
         ])->saveQuietly();
@@ -531,6 +553,7 @@ class ProductVariantService
             'customer_cashback' => $parent->customer_cashback ?? 0,
             'cashback_percentage' => $parent->cashback_percentage ?? 0,
             'commission_rate' => $parent->commission_rate,
+            'admin_gp_rate' => $parent->admin_gp_rate,
             'main_image_url' => $parent->getRawOriginal('main_image_url'),
             'shipping_method' => $parent->shipping_method,
             'shipping_fee' => $parent->shipping_fee ?? 0,
