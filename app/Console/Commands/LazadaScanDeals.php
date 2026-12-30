@@ -380,6 +380,7 @@ class LazadaScanDeals extends Command
             return $query->count();
         }
 
+        $ids = $query->pluck('external_product_id')->filter();
         $expired = $query->update([
             'compare_at_price' => null,
             'deal_discount_percent' => null,
@@ -387,6 +388,8 @@ class LazadaScanDeals extends Command
         ]);
 
         if ($expired > 0) {
+            // ราคาที่ค้างอยู่คือราคาตอนลด → ให้รอบเช็กสต็อกถัดไปถามราคาปกติก่อนชิ้นอื่น
+            app(\App\Services\Shop\OutsideStockWatch::class)->askSoon($ids);
             Cache::forget(StorefrontController::FLASH_DEALS_CACHE_KEY);
         }
 
@@ -586,6 +589,7 @@ class LazadaScanDeals extends Command
 
     /**
      * คำโปรยสั้น — ประกอบจากข้อมูลที่ดึงมาจริงเท่านั้น ห้ามแต่งเพิ่ม
+     * ไม่ใส่ว่าลดกี่เปอร์เซ็นต์ เพราะข้อความนี้อยู่ต่อหลังดีลหมด (ป้ายส่วนลดบนการ์ดบอกอยู่แล้ว)
      *
      * @param  array<string,mixed>  $row
      */
@@ -595,10 +599,9 @@ class LazadaScanDeals extends Command
             $row['brand'] ? 'แบรนด์ '.$row['brand'] : null,
             $row['seller_name'] ? 'ร้าน '.$row['seller_name'] : null,
             $row['sold_count'] > 0 ? 'ขายแล้ว '.number_format($row['sold_count']).' ชิ้น' : null,
-            'ลด '.$row['discount_percent'].'% บน Lazada',
         ]);
 
-        return mb_substr($row['name'].' — '.implode(' · ', $parts), 0, 480);
+        return mb_substr(implode(' — ', array_filter([$row['name'], implode(' · ', $parts)])), 0, 480);
     }
 
     /**

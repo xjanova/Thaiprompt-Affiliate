@@ -5,6 +5,7 @@ namespace Tests\Feature\Shop;
 use App\Models\MarketplaceAccount;
 use App\Models\MarketplacePlatform;
 use App\Models\MarketplaceProduct;
+use App\Models\MlmGlobalSetting;
 use App\Models\Product;
 use App\Models\User;
 use App\Models\VendorStore;
@@ -14,6 +15,7 @@ use App\Services\Shop\OutsideStockWatch;
 use App\Support\OutsideStockSettings;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Laravel\Sanctum\Sanctum;
 use Tests\Feature\Shop\Concerns\BuildsShopFixtures;
@@ -36,6 +38,12 @@ class OutsideStockWatchTest extends TestCase
     /** @var array<string, int> สต็อกที่ Lazada ตอบ · ไม่อยู่ในนี้ = ไม่ตอบ */
     private array $stock = [];
 
+    /** @var array<string, array{float, float}> [ราคา, อัตราค่าคอมแบบเศษส่วน] ที่ Lazada ตอบ */
+    private array $price = [];
+
+    /** สิ่งที่เกิดขึ้นระหว่างรอคำตอบจาก Lazada */
+    private ?\Closure $meanwhile = null;
+
     private bool $apiDown = false;
 
     /** @var array<int, array<int, string>> เลขสินค้าที่ถูกถามในแต่ละครั้ง */
@@ -56,10 +64,12 @@ class OutsideStockWatchTest extends TestCase
             parse_str((string) parse_url($request->url(), PHP_URL_QUERY), $query);
             $ids = array_map('strval', json_decode((string) ($query['productIds'] ?? '[]'), true) ?: []);
             $this->calls[] = $ids;
+            ($this->meanwhile ?? fn () => null)();
 
             return Http::response($this->apiDown ? ['code' => 'ApiCallLimit', 'message' => 'x'] : ['code' => '0', 'result' => ['data' => collect($ids)
                 ->filter(fn (string $id) => array_key_exists($id, $this->stock))
-                ->map(fn (string $id) => ['productId' => $id, 'productName' => 'ของ '.$id, 'discountPrice' => 1, 'stock' => $this->stock[$id], 'outOfStock' => $this->stock[$id] === 0])
+                ->map(fn (string $id) => ['productId' => $id, 'productName' => 'ของ '.$id, 'discountPrice' => $this->price[$id][0] ?? 1,
+                    'totalCommissionRate' => $this->price[$id][1] ?? 0.05, 'stock' => $this->stock[$id], 'outOfStock' => $this->stock[$id] === 0])
                 ->values()->all()]]);
         });
     }
@@ -322,5 +332,124 @@ class OutsideStockWatchTest extends TestCase
         app(OutsideStockWatch::class)->learn(['801' => ['product_id' => '801', 'stock' => 9, 'out_of_stock' => false]]);
 
         $this->assertSame(['801'], $this->shown());
+    }
+
+    /** @return array{float, float, float, ?float} ราคา ค่าคอม% แต้ม และราคาก่อนลดของสินค้าบนหน้าร้าน */
+    private function sold(string $id): array
+    {
+        $p = Product::where('external_product_id', $id)->first();
+
+        return [(float) $p->price, (float) $p->commission_rate, (float) $p->pv_value, $p->compare_at_price === null ? null : (float) $p->compare_at_price];
+    }
+
+    /** ติดดีลให้สินค้า เหมือนที่ lazada:scan-deals เขียน */
+    private function deal(string $id, float $price, float $was, \DateTimeInterface $verifiedAt): void
+    {
+        $deal = ['price' => $price, 'deal_verified_at' => $verifiedAt, 'deal_discount_percent' => 60];
+        Product::where('external_product_id', $id)->update($deal + ['compare_at_price' => $was, 'short_description' => "ของ {$id} — แบรนด์ ก · ลด 60% บน Lazada"]);
+        MarketplaceProduct::where('external_product_id', $id)->update($deal + ['original_price' => $was]);
+    }
+
+    public function test_price_and_points_follow_the_same_answer_only_after_the_owner_turns_it_on(): void
+    {
+        MlmGlobalSetting::updateOrCreate(['key' => 'lazada_affiliate_dividend_percent'], ['value' => '50', 'type' => 'decimal']);
+        MlmGlobalSetting::updateOrCreate(['key' => 'commission_per_pv'], ['value' => '1', 'type' => 'decimal']);
+        Cache::flush();
+        foreach (['801', '802', '803'] as $id) {
+            $this->link($id);
+        }
+        $this->link('804', inShop: false);
+        $resell = $this->link('805', inShop: false);
+        $resell->forceFill(['fulfillment_mode' => 'resell'])->save();
+        $twin = $this->link('805', inShop: false);
+        $this->stock = ['801' => 5, '802' => 5, '803' => 5, '804' => 5, '805' => 5];
+        $this->price = ['801' => [250, 0.08], '802' => [100, 0.05], '803' => [0, 0.05], '804' => [39.5, 0.1], '805' => [70, 0.05]];
+        $before = $this->sold('801');
+
+        $this->artisan('products:check-outside-stock')->expectsOutputToContain('ราคาไม่ตรง 3')->assertSuccessful();
+        $this->assertSame($before, $this->sold('801'), 'ปิดอยู่ = นับอย่างเดียว');
+        $this->travel(1)->days();
+        $calls = count($this->calls);
+
+        $admin = User::factory()->create();
+        $admin->forceFill(['role' => 'admin'])->save();
+        $save = route('admin.lazada-hub.link-stock.update');
+        $this->actingAs($this->makeBuyer())->put($save, ['hiding' => 0, 'days' => 3, 'prices' => 1]);
+        $this->assertFalse(OutsideStockSettings::followPrices(), 'คนที่ไม่ใช่แอดมินเปิดไม่ได้');
+        $this->actingAs($admin)->get(route('admin.lazada-hub.link-stock.index'))->assertOk()->assertSee('ราคาไม่ตรง 3');
+        $this->actingAs($admin)->put($save, ['hiding' => 0, 'days' => 3, 'prices' => 1])->assertSessionHas('success');
+        $this->actingAs($admin)->put($save, ['hiding' => 0, 'days' => 3]);
+        $this->assertTrue(OutsideStockSettings::followPrices(), 'ฟอร์มที่ไม่ส่งช่องราคามาต้องไม่ปิดให้');
+
+        $this->artisan('products:check-outside-stock')->expectsOutputToContain('ปรับราคา 3')->assertSuccessful();
+        $this->assertCount($calls + 1, $this->calls, 'ใช้คำตอบเดิม ไม่เรียก API เพิ่ม');
+        $this->assertSame([250.0, 8.0, 10.0, null], $this->sold('801'));
+        $this->assertSame([100.0, 5.0, 2.5, null], $this->sold('802'), 'ราคาเท่าเดิม แต่แต้มต้องตรงกับค่าคอมตอนนี้');
+        $this->assertSame(100.0, $this->sold('803')[0], 'ไม่บอกราคา = ไม่แก้');
+        $row = MarketplaceProduct::where('external_product_id', '804')->first();
+        $this->assertSame([39.5, 10.0, 3.95], [(float) $row->price, (float) $row->commission_rate, (float) $row->commission_amount]);
+        $this->assertSame([100.0, 70.0], [(float) $resell->fresh()->price, (float) $twin->fresh()->price], 'ของที่เรารับมาขายเองไม่เกี่ยว');
+        $this->get('/shop/link-801')->assertOk()->assertSee('250');
+
+        $this->travel(1)->days();
+        $stamp = Product::where('external_product_id', '801')->value('updated_at');
+        $this->artisan('products:check-outside-stock')->expectsOutputToContain('ปรับราคา 0')->assertSuccessful();
+        $this->assertEquals($stamp, Product::where('external_product_id', '801')->value('updated_at'), 'ไม่มีอะไรต่าง = ไม่เขียน');
+    }
+
+    public function test_a_live_deal_keeps_its_price_and_an_ended_deal_leaves_no_discount_behind(): void
+    {
+        OutsideStockSettings::saveFollowPrices(true);
+        config(['lazada-deals.fresh_hours' => 8]);
+        foreach (['801', '802'] as $id) {
+            $this->link($id);
+        }
+        $this->stock = ['801' => 5, '802' => 5];
+        $this->price = ['801' => [100, 0.05], '802' => [120, 0.05]];
+        $this->deal('801', 40, 100, now()->subHour());
+
+        // ดีลของ 802 ถูกยืนยันระหว่างที่รอบนี้รอคำตอบอยู่
+        $this->meanwhile = fn () => $this->deal('802', 50, 125, now());
+        $this->artisan('products:check-outside-stock')->assertSuccessful();
+        $this->meanwhile = null;
+        $this->assertSame([40.0, 100.0], [$this->sold('801')[0], $this->sold('801')[3]]);
+        $this->assertSame([50.0, 125.0], [$this->sold('802')[0], $this->sold('802')[3]]);
+        app(OutsideStockWatch::class)->learn([['product_id' => '801', 'price' => 100.0, 'stock' => 5, 'out_of_stock' => false]]);
+        $this->assertSame(40.0, $this->sold('801')[0], 'ตัวกวาดดีลส่งคำตอบฟีดมาหลังเขียนราคาดีล');
+
+        // ดีลหมด → รอบชั่วโมงถัดไปได้ราคาปกติทันที ไม่ต้องรอครบวัน
+        $this->travel(10)->hours();
+        $this->artisan('lazada:scan-deals', ['--keyword' => 'x', '--account' => MarketplaceAccount::value('id')])->assertSuccessful();
+        $this->artisan('products:check-outside-stock')->expectsOutputToContain('ปรับราคา 2')->assertSuccessful();
+        $this->assertSame([100.0, null], [$this->sold('801')[0], $this->sold('801')[3]]);
+        $this->assertSame('ของ 801 — แบรนด์ ก', Product::where('external_product_id', '801')->value('short_description'));
+
+        // สั่งนำแคตตาล็อกขึ้นร้านซ้ำ ราคาเก่าและราคาขีดฆ่าต้องไม่กลับมา
+        $this->artisan('lazada:publish-storefront', ['account' => MarketplaceAccount::value('id'), '--visible' => true])->assertSuccessful();
+        $this->assertSame([100.0, null], [$this->sold('801')[0], $this->sold('801')[3]]);
+        $this->assertSame([120.0, null], [$this->sold('802')[0], $this->sold('802')[3]]);
+    }
+
+    public function test_a_product_with_options_shows_the_new_price_of_each_option(): void
+    {
+        OutsideStockSettings::saveFollowPrices(true);
+        foreach (['601', '602'] as $id) {
+            $this->link($id);
+            $this->stock[$id] = 5;
+        }
+        $this->price = ['601' => [180, 0.1], '602' => [150, 0.1]];
+        $parent = app(OutsideProductMerger::class)->merge(['name' => 'กำไล', 'options' => ['ขนาด'], 'items' => ['601' => ['6 มม.'], '602' => ['8 มม.']]]);
+        $options = fn () => array_map('floatval', array_column(app(ProductVariantService::class)->outsidePayload($parent->fresh())['variants'], 'price', 'label'));
+
+        $this->artisan('products:refresh-option-stock')->expectsOutputToContain('ปรับราคา 2')->assertSuccessful();
+        $this->assertSame(['6 มม.' => 180.0, '8 มม.' => 150.0], $options());
+        $this->assertSame([150.0, 10.0], [(float) $parent->fresh()->price, (float) $parent->fresh()->commission_rate]);
+
+        // รอบใหญ่ก็ปรับตัวเลือกและการ์ดของสินค้าหลักให้ด้วย
+        $this->price['602'] = [210, 0.1];
+        $this->travel(1)->days();
+        $this->artisan('products:check-outside-stock')->assertSuccessful();
+        $this->assertSame(['6 มม.' => 180.0, '8 มม.' => 210.0], $options());
+        $this->assertSame(180.0, (float) $parent->fresh()->price);
     }
 }
