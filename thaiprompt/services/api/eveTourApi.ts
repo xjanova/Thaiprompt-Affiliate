@@ -11,6 +11,7 @@
 
 import { apiGet } from './client';
 import { getCache, setCache } from '@/services/cache';
+import { IS_PLAY_BUILD } from '@/config/distribution';
 
 export type TourAction = 'info' | 'input' | 'select' | 'click';
 
@@ -39,7 +40,8 @@ export interface Tour {
   locked?: boolean;
 }
 
-const CACHE_KEY = 'eve_tours_v1';
+// ติดตั้งทับข้ามช่องทาง (APK เว็บ ↔ Play) ต้องไม่ใช้แคชของอีกแบบ
+const CACHE_KEY = IS_PLAY_BUILD ? 'eve_tours_play_v1' : 'eve_tours_v1';
 const CACHE_MS = 6 * 60 * 60 * 1000; // 6 ชม. แล้วค่อยถามใหม่ (ออฟไลน์ยังใช้ของเก่าได้)
 const ACTIONS: TourAction[] = ['info', 'input', 'select', 'click'];
 
@@ -82,6 +84,25 @@ function normalizeTour(raw: unknown): Tour | null {
   };
 }
 
+/** บทสอนของหน้าที่ build Play ปิด */
+const PLAY_HIDDEN_TOURS = ['member.wardrobe-app', 'network.member-tree-app', 'shop.live-restream-app'];
+
+/**
+ * บทสอนสำหรับ build Play: ตัดเรื่องของหน้าที่ปิด และบรรทัดที่พูดถึงการจ่าย/ราคาเป็นเหรียญ (แอปรุ่นนั้นไม่แสดง)
+ * ทั้งขั้นมีแต่เรื่องเหรียญ = ตัดทั้งขั้น
+ */
+export function playSafeTours(tours: Tour[]): Tour[] {
+  return tours
+    .filter((t) => !PLAY_HIDDEN_TOURS.includes(t.id))
+    .map((t) => ({
+      ...t,
+      steps: t.steps
+        .map((s) => ({ ...s, body: s.body.split('\n').filter((line) => !/เหรียญ|TPIX/i.test(line)).join('\n') }))
+        .filter((s) => s.body.trim() !== ''),
+    }))
+    .filter((t) => t.steps.length > 0);
+}
+
 /** อ่านจากแคชก่อน (เร็ว) — ไม่มีหรือหมดอายุค่อยดึงใหม่ · ดึงไม่ได้ใช้ของเก่าที่หมดอายุแล้วแทน */
 export async function loadEveTours(force = false): Promise<Tour[]> {
   if (!force) {
@@ -90,9 +111,10 @@ export async function loadEveTours(force = false): Promise<Tour[]> {
   }
   const res = await apiGet<{ tours?: unknown[] }>('/eve/tours', { platform: 'app' });
   if (res.success) {
-    const tours = (Array.isArray(res.data?.tours) ? res.data.tours : [])
+    const all = (Array.isArray(res.data?.tours) ? res.data.tours : [])
       .map(normalizeTour)
       .filter((x): x is Tour => !!x);
+    const tours = IS_PLAY_BUILD ? playSafeTours(all) : all;
     await setCache(CACHE_KEY, tours, CACHE_MS).catch(() => undefined);
     return tours;
   }

@@ -21,6 +21,7 @@ import { SellerLiveCard, formatMinutes, isLiveFinished } from '@/components/merc
 import { useAuthStore } from '@/stores/authStore';
 import type { ApiFailure } from '@/services/api/client';
 import { getSellerLives, type SellerLiveList } from '@/services/api/sellerLiveApi';
+import { isFeatureEnabled } from '@/config/appConfig';
 import { useTheme, spacing, typography } from '@/theme';
 import { TourTarget } from '@/components/eve/tour/EveTour';
 
@@ -169,7 +170,7 @@ export default function SellerLiveListScreen() {
         </TourTarget>
       )}
 
-      {data.enabled && data.restream.enabled && (
+      {isFeatureEnabled('LIVE_RESTREAM_ENABLED') && data.enabled && data.restream.enabled && (
         <TourTarget id="shop.live-app.restream">
         <Card3D padding={spacing.md} style={styles.block}>
           <Pressable

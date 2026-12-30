@@ -25,7 +25,7 @@ import Animated, { FadeIn, FadeInUp } from 'react-native-reanimated';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { APP_INFO } from '@/config/appConfig';
+import { APP_INFO, isFeatureEnabled } from '@/config/appConfig';
 import { MEMBER_TYPE_TEXTS, type MemberType } from '@/constants/memberTexts';
 import { apiPost, isThaiText } from '@/services/api/client';
 import { useAuthStore } from '@/stores/authStore';
@@ -492,39 +492,42 @@ export default function RegisterScreen() {
                         />
                       </TourTarget>
 
-                      <TourTarget id="signup.app.member-type">
-                      <Text style={[typography.bodyStrong, styles.typeHeading, { color: colors.textStrong }]}>สมัครเป็น</Text>
-                      <View accessibilityRole="radiogroup" style={styles.typeList}>
-                        {MEMBER_TYPES.map((t) => {
-                          const selected = memberType === t.value;
-                          return (
-                            <Pressable
-                              key={t.value}
-                              onPress={() => {
-                                selectionHaptic();
-                                setMemberType(t.value);
-                              }}
-                              accessibilityRole="radio"
-                              accessibilityState={{ selected }}
-                              accessibilityLabel={`${t.title} — ${t.desc}`}
-                              style={[
-                                styles.typeOption,
-                                selected
-                                  ? { borderColor: colors.gold, backgroundColor: colors.goldSoft }
-                                  : { borderColor: colors.border, backgroundColor: colors.inset },
-                              ]}
-                            >
-                              <Icon name={t.icon} size={22} color={selected ? colors.goldDeep : colors.textMuted} />
-                              <View style={styles.flex}>
-                                <Text style={[typography.bodyStrong, { color: colors.textStrong }]}>{t.title}</Text>
-                                <Text style={[typography.caption, { color: colors.textMuted }]}>{t.desc}</Text>
-                              </View>
-                              {selected && <Icon name="check" size={18} color={colors.goldDeep} weight="bold" />}
-                            </Pressable>
-                          );
-                        })}
-                      </View>
-                      </TourTarget>
+                      {/* build Play สมัครเป็นผู้บริโภคอย่างเดียว (ไม่มีเรื่องเครือข่ายในแอปสโตร์) */}
+                      {isFeatureEnabled('NETWORK_CONTENT_ENABLED') && (
+                        <TourTarget id="signup.app.member-type">
+                        <Text style={[typography.bodyStrong, styles.typeHeading, { color: colors.textStrong }]}>สมัครเป็น</Text>
+                        <View accessibilityRole="radiogroup" style={styles.typeList}>
+                          {MEMBER_TYPES.map((t) => {
+                            const selected = memberType === t.value;
+                            return (
+                              <Pressable
+                                key={t.value}
+                                onPress={() => {
+                                  selectionHaptic();
+                                  setMemberType(t.value);
+                                }}
+                                accessibilityRole="radio"
+                                accessibilityState={{ selected }}
+                                accessibilityLabel={`${t.title} — ${t.desc}`}
+                                style={[
+                                  styles.typeOption,
+                                  selected
+                                    ? { borderColor: colors.gold, backgroundColor: colors.goldSoft }
+                                    : { borderColor: colors.border, backgroundColor: colors.inset },
+                                ]}
+                              >
+                                <Icon name={t.icon} size={22} color={selected ? colors.goldDeep : colors.textMuted} />
+                                <View style={styles.flex}>
+                                  <Text style={[typography.bodyStrong, { color: colors.textStrong }]}>{t.title}</Text>
+                                  <Text style={[typography.caption, { color: colors.textMuted }]}>{t.desc}</Text>
+                                </View>
+                                {selected && <Icon name="check" size={18} color={colors.goldDeep} weight="bold" />}
+                              </Pressable>
+                            );
+                          })}
+                        </View>
+                        </TourTarget>
+                      )}
 
                       <TourTarget id="signup.app.terms" filled={accept}>
                       <Pressable
@@ -534,7 +537,7 @@ export default function RegisterScreen() {
                         }}
                         accessibilityRole="checkbox"
                         accessibilityState={{ checked: accept }}
-                        accessibilityLabel="ยอมรับเงื่อนไขการใช้งานและนโยบายความเป็นส่วนตัว"
+                        accessibilityLabel="ฉันอายุ 18 ปีขึ้นไป และยอมรับเงื่อนไขการใช้งานและนโยบายความเป็นส่วนตัว"
                         style={styles.termsRow}
                       >
                         <View
@@ -548,7 +551,7 @@ export default function RegisterScreen() {
                           {accept && <Icon name="check" size={15} color={colors.textOnGold} weight="bold" />}
                         </View>
                         <Text style={[typography.bodySm, styles.flex, { color: colors.text }]}>
-                          ฉันยอมรับ{' '}
+                          ฉันอายุ 18 ปีขึ้นไป และยอมรับ{' '}
                           <Text style={[styles.link, { color: colors.goldDeep }]} onPress={() => openUrl(APP_INFO.TERMS_URL, 'ข้อกำหนดการใช้งาน')}>
                             เงื่อนไขการใช้งาน
                           </Text>{' '}

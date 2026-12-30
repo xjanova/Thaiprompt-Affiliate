@@ -59,6 +59,7 @@ import {
 import type { Coords } from '@/services/location';
 import { VerifiedBadge } from '@/components/people/VerifiedBadge';
 import { TrainingSeal } from '@/components/badges/TrustSeals';
+import { ReportContentButton } from '@/components/moderation/ReportContentButton';
 import { useTheme, spacing, typography, shadowStyle } from '@/theme';
 
 const SHOP_POLL_MS = 15000;
@@ -490,6 +491,9 @@ export default function TaladsodShopScreen() {
               ))}
             </View>
           )}
+          {!shop.is_owner && (
+            <ReportContentButton target={{ type: 'market_shop', id: shop.id, name: shop.shop_name }} style={styles.reportBtn} />
+          )}
         </View>
       </ScrollView>
 
@@ -499,6 +503,10 @@ export default function TaladsodShopScreen() {
 }
 
 const styles = StyleSheet.create({
+  reportBtn: {
+    alignSelf: 'center',
+    marginTop: spacing.lg,
+  },
   root: {
     flex: 1,
   },

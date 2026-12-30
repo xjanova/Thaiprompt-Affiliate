@@ -30,9 +30,9 @@ class LiveApiController extends Controller
     /**
      * รายการไลฟ์ (กำลังไลฟ์ / กำลังจะมา / ย้อนหลัง)
      */
-    public function index(): JsonResponse
+    public function index(Request $request): JsonResponse
     {
-        return $this->ok($this->watch->listing(), 'ดึงรายการไลฟ์สำเร็จ');
+        return $this->ok($this->watch->listing($request->user()), 'ดึงรายการไลฟ์สำเร็จ');
     }
 
     /**

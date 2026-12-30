@@ -18,6 +18,7 @@ import {
   type GiftSend,
   type GiftTarget,
 } from '@/services/api/giftsApi';
+import { isFeatureEnabled } from '@/config/appConfig';
 import { useTheme, radii, spacing, typography } from '@/theme';
 import { GiftSheet, type GiftSheetTab } from './GiftSheet';
 
@@ -29,6 +30,9 @@ export interface GiftTargetsCardProps {
   style?: StyleProp<ViewStyle>;
   onSent?: (gift: GiftSend) => void;
 }
+
+/** build Play เหลือแต่ทิป (สติ๊กเกอร์เป็นของดิจิทัล ต้องจ่ายผ่าน Play Billing) */
+const digitalGifts = isFeatureEnabled('DIGITAL_GIFTS_ENABLED');
 
 export const GiftTargetsCard: React.FC<GiftTargetsCardProps> = ({ contextType, contextId, refreshKey, style, onSent }) => {
   const { colors } = useTheme();
@@ -68,7 +72,7 @@ export const GiftTargetsCard: React.FC<GiftTargetsCardProps> = ({ contextType, c
             <Icon name="gift" size={20} color={colors.goldDeep} weight="fill" />
           </View>
           <View style={styles.flex}>
-            <Text style={[typography.h3, { color: colors.textStrong }]}>ขอบคุณด้วยทิปหรือสติ๊กเกอร์</Text>
+            <Text style={[typography.h3, { color: colors.textStrong }]}>{digitalGifts ? 'ขอบคุณด้วยทิปหรือสติ๊กเกอร์' : 'ขอบคุณด้วยทิป'}</Text>
             <Text style={[typography.caption, { color: colors.textMuted }]}>ส่งกำลังใจให้คนที่ดูแลออเดอร์นี้ (ตัดจากกระเป๋าเงิน)</Text>
           </View>
         </View>
@@ -103,14 +107,16 @@ export const GiftTargetsCard: React.FC<GiftTargetsCardProps> = ({ contextType, c
                 style={styles.flex}
                 accessibilityLabel={`ให้ทิป ${t.name}`}
               />
-              <Button3D
-                title="ส่งสติ๊กเกอร์"
-                icon="gift"
-                size="sm"
-                onPress={() => setOpen({ target: t, tab: 'sticker' })}
-                style={styles.flex}
-                accessibilityLabel={`ส่งสติ๊กเกอร์ให้ ${t.name}`}
-              />
+              {digitalGifts && (
+                <Button3D
+                  title="ส่งสติ๊กเกอร์"
+                  icon="gift"
+                  size="sm"
+                  onPress={() => setOpen({ target: t, tab: 'sticker' })}
+                  style={styles.flex}
+                  accessibilityLabel={`ส่งสติ๊กเกอร์ให้ ${t.name}`}
+                />
+              )}
             </View>
           </View>
         ))}
@@ -124,7 +130,7 @@ export const GiftTargetsCard: React.FC<GiftTargetsCardProps> = ({ contextType, c
         recipientRole={open?.target.recipient_role ?? 'rider'}
         recipientUserId={open?.target.recipient_user_id || undefined}
         recipientName={open?.target.name}
-        initialTab={open?.tab ?? 'sticker'}
+        initialTab={open?.tab ?? 'tip'}
         onSent={onSent}
       />
     </>

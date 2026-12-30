@@ -1783,4 +1783,8 @@ Route::prefix('v1/moderation')
         Route::delete('/blocks', 'destroyBlock')->middleware('throttle:30,1,api-moderation-unblock')->name('blocks.destroy');
         // client ที่ส่ง body กับ DELETE ไม่ได้
         Route::post('/blocks/remove', 'destroyBlock')->middleware('throttle:30,1,api-moderation-unblock')->name('blocks.remove');
+        // 🚩 (2026-12-30) รายงานเนื้อหาที่ผู้ใช้สร้าง (ไลฟ์ · คอมเมนต์ · สินค้า · รีวิว · ร้าน · แชทเขต) — ไม่ต้องมีธุรกรรมร่วมกัน
+        Route::get('/content-reports/reasons', [\App\Http\Controllers\Moderation\ContentReportController::class, 'reasons'])->name('content-reports.reasons');
+        Route::post('/content-reports', [\App\Http\Controllers\Moderation\ContentReportController::class, 'store'])
+            ->middleware('throttle:10,1,api-moderation-content-report')->name('content-reports.store');
     });

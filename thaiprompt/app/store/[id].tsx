@@ -57,6 +57,7 @@ import { TrainingSeal } from '@/components/badges/TrustSeals';
 import { parseTrainingBadge } from '@/components/badges/trainingBadge';
 import { DecoratedName } from '@/components/gifts';
 import { normalizeUserCosmetics } from '@/services/api/giftsApi';
+import { ReportContentButton } from '@/components/moderation/ReportContentButton';
 import { ThemeOverrideProvider, useTheme, shadowStyle, spacing, typography } from '@/theme';
 import { TourTarget } from '@/components/eve/tour/EveTour';
 
@@ -512,7 +513,14 @@ export default function StoreDetailScreen() {
 
   return (
     <ThemeOverrideProvider theme={storeTheme}>
-    <Screen title={store?.name || 'ร้านค้า'} scroll={false} right={<CartButton />}>
+    <Screen title={store?.name || 'ร้านค้า'} scroll={false} right={
+      <>
+        {!!store && !storefront?.is_owner && (
+          <ReportContentButton variant="icon" iconColor={colors.onHeader} target={{ type: 'store', id: Number(store.id), name: store.name }} />
+        )}
+        <CartButton />
+      </>
+    }>
       <FlatList
         data={products}
         keyExtractor={(item) => String(item.id)}

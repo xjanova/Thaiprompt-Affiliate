@@ -12,6 +12,7 @@
 
 import * as Application from 'expo-application';
 import { resolveBuildNumber, resolveRequestBuild, resolveVersionName } from './appBuild';
+import { IS_PLAY_BUILD } from './distribution';
 
 // =====================================================
 // App Info
@@ -80,9 +81,10 @@ export const FEATURES = {
   REFERRAL_ENABLED: true,
   /**
    * ผังสมาชิก (2026-12-18): ดู/ค้นหาผังผู้บริโภค 5 ชั้น · ผังผู้บริหาร 20 ชั้น · อัปเกรดนักธุรกิจ
-   * แสดงแค่โครงสร้างผัง ไม่มีตัวเลขเงิน/อัตรา/คะแนน — false = ซ่อนเมนูและปิดหน้า (เช่น ถ้ารีวิวสโตร์ติด)
+   * แสดงแค่โครงสร้างผัง ไม่มีตัวเลขเงิน/อัตรา/คะแนน — false = ซ่อนเมนูและปิดหน้า
+   * build Play ปิดไว้ (2026-12-30): ผังหลายชั้น + อัปเกรดนักธุรกิจ เสี่ยงโดนมองว่าเป็นแอปเครือข่าย
    */
-  MEMBER_TREE_ENABLED: true,
+  MEMBER_TREE_ENABLED: !IS_PLAY_BUILD,
   /** ดูดวงไพ่ทาโรต์ — ฟรีในแอปเท่านั้น */
   TAROT_ENABLED: true,
   /** เรียกช่าง/บริการ (ลูกค้า) + รับงานช่าง (ผู้ให้บริการ) */
@@ -101,6 +103,14 @@ export const FEATURES = {
   ADMIN_GPS_SHARING_ENABLED: false,
   /** คริปโต / โทเคน / ลงทุน / ดูคลิปได้เงิน */
   CRYPTO_ENABLED: false,
+
+  // ปิดเฉพาะ build Play (2026-12-30) — APK ที่แจกผ่านเว็บยังใช้ได้ครบ
+  /** สติ๊กเกอร์ ของแต่ง ของขวัญในไลฟ์ — ของดิจิทัลต้องจ่ายผ่าน Play Billing เท่านั้น (ทิปที่ถึงผู้รับเต็มจำนวนไม่เข้าข่าย) */
+  DIGITAL_GIFTS_ENABLED: !IS_PLAY_BUILD,
+  /** ส่งไลฟ์ต่อไปแพลตฟอร์มอื่น — ขายเป็นแพ็กในแอป (บริการดิจิทัล) */
+  LIVE_RESTREAM_ENABLED: !IS_PLAY_BUILD,
+  /** เรื่องเครือข่ายที่เหลือ: เลือกสมัครเป็นนักธุรกิจ · คอร์สพาร์ทเนอร์ · ส่วนแบ่งในเขต · ทางเข้าหลังบ้านเว็บแบบล็อกอินให้ */
+  NETWORK_CONTENT_ENABLED: !IS_PLAY_BUILD,
 
   // App Behaviors
   OFFLINE_MODE_ENABLED: true,

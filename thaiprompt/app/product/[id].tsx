@@ -71,6 +71,7 @@ import {
   formatBaht,
   resultHaptic,
 } from '@/components/ui';
+import { ReportContentButton } from '@/components/moderation/ReportContentButton';
 import { useTheme, spacing, typography } from '@/theme';
 import { EveDockButton, TourTarget } from '@/components/eve/tour/EveTour';
 
@@ -715,6 +716,7 @@ export default function ProductDetailScreen() {
                         </View>
                       </View>
                       {r.is_verified_purchase && <Pill label="ซื้อจริง" tone="success" icon="seal-check" />}
+                      <ReportContentButton variant="icon" target={{ type: 'product_review', id: r.id, name: r.reviewer }} />
                     </View>
                     {!!r.comment && <Text style={[typography.bodySm, styles.reviewText, { color: colors.text }]}>{r.comment}</Text>}
                     {!!r.seller_response && (
@@ -738,6 +740,7 @@ export default function ProductDetailScreen() {
               <Button3D title="คัดลอกลิงก์" icon="link" variant="secondary" size="sm" onPress={copyLink} style={styles.flex} />
             </View>
           </TourTarget>
+          <ReportContentButton target={{ type: 'product', id: product.id, name: product.name }} style={styles.reportBtn} />
         </View>
       </Animated.ScrollView>
 
@@ -977,6 +980,10 @@ const styles = StyleSheet.create({
     borderLeftWidth: 3,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
+  },
+  reportBtn: {
+    alignSelf: 'center',
+    marginTop: spacing.md,
   },
   shareRow: {
     flexDirection: 'row',
