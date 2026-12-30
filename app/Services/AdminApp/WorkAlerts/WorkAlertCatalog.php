@@ -19,6 +19,7 @@ use App\Services\AdminApp\CustomerRequestQueue;
 use App\Services\AdminApp\FortuneBillBuckets;
 use App\Services\AdminApp\StuckReadingFinder;
 use App\Services\AdminWorkQueueService;
+use App\Services\Payment\ReceivingAccountWatch;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
@@ -88,6 +89,10 @@ class WorkAlertCatalog
         'sms_unmatched' => [
             'label' => 'เงินเข้ายังไม่ผูกบิล', 'hint' => 'SMS ธนาคารที่จับคู่บิลเองไม่ได้',
             'level' => self::LEVEL_NOTICE, 'route' => '/work?tab=sms', 'legacy_route' => '/work?tab=sms', 'emoji' => '💬',
+        ],
+        'bank_alerts_silent' => [
+            'label' => 'บัญชีรับเงินไม่มีแจ้งเตือน', 'hint' => 'ลูกค้าโอนเข้าแล้วเว็บอาจไม่เห็น ดูที่เว็บแอดมิน หน้าบัญชีธนาคาร',
+            'level' => self::LEVEL_NOTICE, 'route' => '/work?tab=sms', 'legacy_route' => '/work?tab=sms', 'emoji' => '🔕',
         ],
         'withdrawals_approved' => [
             'label' => 'อนุมัติถอนแล้วรอโอน', 'hint' => 'อนุมัติแล้วแต่ยังไม่ได้โอนเงินจริง',
@@ -170,6 +175,7 @@ class WorkAlertCatalog
             'withdrawals_pending' => $this->fromQuery(WithdrawalRequest::query()->pending(), 'amount'),
             'withdrawals_approved' => $this->fromQuery(WithdrawalRequest::query()->approved(), 'net_amount', 'COALESCE(approved_at, created_at)'),
             'sms_unmatched' => $this->fromQuery(OpsSummaryController::smsUnmatchedQuery($now), 'amount'),
+            'bank_alerts_silent' => $this->fromIds(app(ReceivingAccountWatch::class)->needsAttention($now)) + ['oldest' => null],
             'rider_jobs' => $this->fromQuery(RiderJobsController::applyFilter(RiderJob::query(), 'needs_decision'), null, 'rider_jobs.created_at'),
             'refund_requests' => $this->fromQuery(
                 OrderRefundRequest::query()->where('status', OrderRefundRequest::STATUS_ESCALATED),
@@ -232,6 +238,7 @@ class WorkAlertCatalog
             'rider_jobs' => "งานส่งที่ระบบไปต่อเองไม่ได้ {$count} งาน",
             'refund_requests' => "รอแอดมินตัดสิน {$count} คำขอ",
             'sms_unmatched' => "SMS เงินเข้ารอจับคู่ {$count} รายการ{$amount}",
+            'bank_alerts_silent' => "บัญชีรับเงิน {$count} บัญชีไม่ส่งแจ้งเตือนเข้าเว็บ เช็กมือถือที่ลง SMS Checker",
             'payout_accounts' => "รอตรวจหน้าสมุดบัญชี {$count} บัญชี",
             'store_vat_requests' => "รอตรวจทะเบียน VAT {$count} ร้าน",
             'tickets' => "รอทีมงานตอบ {$count} เรื่อง",

@@ -15,6 +15,14 @@
         ['label' => 'PromptPay', 'value' => $stats['promptpay'], 'icon' => 'fa-qrcode'],
     ]" />
 
+    @if($silentIds)
+        <x-royal.alert tone="warning" title="มี {{ count($silentIds) }} บัญชีที่เงินเข้าแล้วเว็บอาจไม่เห็น">
+            หยิบมือถือที่ลง SMS Checker แล้วเช็กว่าเครื่องเปิดอยู่และมีเน็ต ได้รับ SMS หรือแจ้งเตือนแอปธนาคารของบัญชีนั้น
+            และเปิดตรวจจับแจ้งเตือนธนาคารในแอปแล้ว ระหว่างนี้หน้าชำระเงินจะขอสลิปจากลูกค้าถ้าไม่มีเครื่องไหนได้ยินบัญชีนั้น
+            บัญชีที่ไม่ได้ใช้รับเงินแล้วให้ปิด SMS Checker หรือปิดบัญชี
+        </x-royal.alert>
+    @endif
+
     {{-- รายการบัญชีธนาคาร --}}
     <section class="tr-card">
         @include('admin.payment-gateways._tabs')
@@ -70,6 +78,7 @@
                                 @else
                                     <x-royal.status tone="neutral" icon="fa-circle-minus" label="ปิดใช้งาน" />
                                 @endif
+                                @include('admin.payment-bank-accounts._listening', ['watch' => $listening->get($account->id)])
                             </td>
                             <td class="act">
                                 @if(!$account->is_default && $account->is_active)
