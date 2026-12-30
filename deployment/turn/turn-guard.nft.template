@@ -1,20 +1,10 @@
 #!/usr/sbin/nft -f
-# ด่านชั้น kernel ของ coturn: แม้ coturn ตรวจที่อยู่ปลายทางพลาด แพ็กเก็ตก็ออกไปหาวงในไม่ได้
+# ด่านชั้น kernel ของ coturn: แม้ coturn ตรวจที่อยู่ปลายทางพลาด แพ็กเก็ตก็ออกไปไหนไม่ได้
 # ใช้เฉพาะโปรเซสของผู้ใช้ turnserver ไม่แตะบริการอื่นในเครื่อง
 table inet turn_guard
 delete table inet turn_guard
 
 table inet turn_guard {
-    set inside {
-        type ipv4_addr
-        flags interval
-        elements = {
-            0.0.0.0/8, 10.0.0.0/8, 100.64.0.0/10, 127.0.0.0/8, 169.254.0.0/16, 172.16.0.0/12,
-            192.0.0.0/24, 192.0.2.0/24, 192.88.99.0/24, 192.168.0.0/16, 198.18.0.0/15,
-            198.51.100.0/24, 203.0.113.0/24, 224.0.0.0/3, __OWN_NET__
-        }
-    }
-
     chain output {
         type filter hook output priority -10; policy accept;
         # เข้าด่านเฉพาะแพ็กเก็ตของ coturn (แพ็กเก็ตที่ kernel ส่งเองไม่มีเจ้าของ จึงไม่เข้าเงื่อนไขนี้และผ่านตามปกติ)
@@ -29,11 +19,7 @@ table inet turn_guard {
         # รีเลย์ถึงรีเลย์ในเครื่องเดียวกัน (ทั้งสองฝั่งของสายใช้รีเลย์เรา)
         ip saddr __VM_IP__ ip daddr __VM_IP__ udp sport __RELAY_MIN__-__RELAY_MAX__ udp dport __RELAY_MIN__-__RELAY_MAX__ accept
 
-        meta nfproto ipv6 counter drop
-        ip daddr @inside counter drop
-
-        # คู่สายบนอินเทอร์เน็ต เฉพาะ UDP พอร์ตสูง
-        udp sport __RELAY_MIN__-__RELAY_MAX__ udp dport 1024-65535 accept
+        # นอกนั้นทิ้งหมด ทั้งวงใน อินเทอร์เน็ต และ IPv6
         counter drop
     }
 }
