@@ -6,6 +6,7 @@ use App\Models\MlmProductPv;
 use App\Models\Product;
 use App\Models\Sourcing\SourcedProduct;
 use App\Services\Pricing\PricingEngine;
+use App\Services\Shop\OutsideProductMerger;
 use App\Support\TransactionGuard;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -240,6 +241,13 @@ class ProductVariantService
      */
     public function sync(Product $parent, array $payload): void
     {
+        // สินค้าลิงก์ร้านต้นทางที่รวมไว้: แต่ละแบบเป็นหน้าขายของตัวเองบน Lazada แก้จากฟอร์มร้านไม่ได้
+        if ($this->isOutsideGroup($parent)) {
+            $this->refreshParent($parent);
+
+            return;
+        }
+
         if (! $payload['enabled']) {
             $this->disable($parent);
 
@@ -349,7 +357,8 @@ class ProductVariantService
      */
     public function propagate(Product $parent): void
     {
-        if (! $parent->hasVariantOptions()) {
+        // ตัวเลือกของสินค้าลิงก์ร้านต้นทางมีชื่อ/รูป/ลิงก์ของตัวเอง ห้ามทับด้วยของสินค้าหลัก
+        if (! $parent->hasVariantOptions() || $this->isOutsideGroup($parent)) {
             return;
         }
 
@@ -389,6 +398,12 @@ class ProductVariantService
      */
     public function refreshParent(Product $parent): void
     {
+        if ($this->isOutsideGroup($parent)) {
+            app(OutsideProductMerger::class)->refresh($parent);
+
+            return;
+        }
+
         $children = Product::where('parent_product_id', $parent->id)->get();
         $active = $children->where('is_active', true);
         $pool = $active->isNotEmpty() ? $active : $children;
@@ -528,6 +543,60 @@ class ProductVariantService
             // เหตุผลที่ซื้อไม่ได้ทั้งสินค้า (ปิดขาย/ถูกระงับ/ร้านปิด) · null = ดูที่แต่ละตัวเลือก
             'block_reason' => $parentReason,
         ];
+    }
+
+    /**
+     * ตัวนำเข้าจาก Lazada อัปเดตสินค้าชิ้นนี้แล้ว → ถ้าเป็นตัวเลือกของสินค้าที่รวมไว้ ปรับราคา/ลิงก์ของสินค้าหลักตาม
+     */
+    public function afterImport(Product $product): void
+    {
+        $parent = $product->variantParent();
+        if ($parent && $this->isOutsideGroup($parent)) {
+            $this->refreshParent($parent);
+        }
+    }
+
+    /**
+     * สินค้าลิงก์ร้านต้นทาง (Lazada) ที่รวมหลายหน้าเป็นชิ้นเดียว — ดู OutsideProductMerger
+     */
+    public function isOutsideGroup(Product $parent): bool
+    {
+        return (bool) $parent->is_affiliate && $parent->hasVariantOptions();
+    }
+
+    /**
+     * ตัวเลือกของสินค้าลิงก์ร้านต้นทาง: เลือกแบบไหน ปุ่มซื้อพาไปหน้าของแบบนั้น (null = ไม่ใช่สินค้าแบบนี้)
+     *
+     * buyable = "ไปซื้อที่ร้านต้นทางได้" ไม่ใช่ใส่ตะกร้าของเราได้
+     *
+     * @param  array<int, string>  $links  ลิงก์ติดตามผู้แนะนำ [id ตัวเลือก => url] · ไม่มี = ลิงก์ของสินค้า
+     */
+    public function outsidePayload(Product $parent, array $links = []): ?array
+    {
+        $payload = $this->isOutsideGroup($parent) ? $this->buyerPayload($parent) : null;
+        if (! $payload) {
+            return null;
+        }
+
+        $children = Product::where('parent_product_id', $parent->id)->get()->keyBy('id');
+        // ทุกแบบใช้รูปเดียวกัน (เช่น ทีวีรุ่นเดียวต่างขนาด) = ไม่ต้องมีรูปเล็กบนปุ่ม
+        $ownImages = $children->pluck('main_image_url')->filter()->unique()->count() > 1;
+        $payload['variants'] = array_map(function (array $variant) use ($children, $links, $ownImages) {
+            $child = $children[$variant['id']];
+            $listed = $child->is_active && ! $child->is_blocked && filled($child->affiliate_url);
+            $open = $listed && $child->isInStock();
+
+            return array_merge($variant, [
+                'image' => $ownImages ? $child->main_image_url : null,
+                'buyable' => $open,
+                'reason' => $open ? null : ($listed ? 'แบบนี้หมดที่ร้านต้นทาง' : 'แบบนี้ไม่มีขายที่ร้านต้นทางแล้ว'),
+                'url' => $open ? ($links[$child->id] ?? (string) $child->affiliate_url) : null,
+                'points' => round((float) $child->pv_value, 2),
+            ]);
+        }, $payload['variants']);
+        $payload['block_reason'] = null;
+
+        return $payload;
     }
 
     /**

@@ -225,7 +225,9 @@
                         </div>
                         @error('sku')<div class="sv4-err">{{ $message }}</div>@enderror
                     </div>
-                    <div data-tour="shop.product.stock" x-data="{ vOn: {{ ($variantEditor['enabled'] ?? false) ? 'true' : 'false' }}, vTotal: 0 }"
+                    {{-- สินค้าลิงก์ Lazada ที่รวมหลายหน้าไว้: ราคา/ตัวเลือกมาจาก Lazada แก้ในฟอร์มนี้ไม่ได้ (OutsideProductMerger) --}}
+                    @php($outsideGroup = $isEdit && app(\App\Services\Seller\ProductVariantService::class)->isOutsideGroup($product))
+                    <div data-tour="shop.product.stock" x-data="{ vOn: {{ ! $outsideGroup && ($variantEditor['enabled'] ?? false) ? 'true' : 'false' }}, vTotal: 0 }"
                          @variants-changed.window="vOn = $event.detail.enabled; vTotal = $event.detail.total">
                         <label for="stock_quantity" class="sv4-label">จำนวนในสต็อก <span class="req">*</span></label>
                         <input type="number" name="stock_quantity" id="stock_quantity" required min="0" step="1" inputmode="numeric" class="tp-input tp-num"
@@ -249,6 +251,17 @@
             </div>
 
             {{-- 3.5) ตัวเลือกสินค้า (สี / ขนาด) — แต่ละแบบมีราคา สต็อก SKU ของตัวเอง (ProductVariantService) --}}
+            @if($outsideGroup)
+            <div class="tp-card" style="padding:20px;" data-tour="shop.product.variants">
+                <div class="sv4-h2">🎨 ตัวเลือกสินค้า</div>
+                <div class="sv4-sub" style="margin-top:6px;">
+                    @foreach($product->variants as $option)
+                        <div><b>{{ $option->variant_label }}</b>: ฿{{ number_format((float) $option->price, 2) }} · {{ $option->track_inventory ? 'สต็อก '.number_format((int) $option->stock_quantity) : 'ยังไม่ทราบสต็อก' }}</div>
+                    @endforeach
+                </div>
+                <div class="sv4-hint" style="margin-top:8px;">ราคา สต็อก และตัวเลือกของสินค้านี้มาจาก Lazada ระบบปรับให้เอง แก้ที่หน้านี้ไม่ได้</div>
+            </div>
+            @else
             <div class="tp-card" style="padding:20px;" data-tour="shop.product.variants"
                  x-data="productVariantsV4(@js(old('variants_json') ? json_decode(old('variants_json'), true) : ($variantEditor ?? ['enabled' => false, 'options' => [], 'rows' => []])))">
                 <input type="hidden" name="variants_json" :value="json">
@@ -336,6 +349,7 @@
                     <div class="sv4-err" x-show="tooMany" x-cloak>ตัวเลือกรวมกันได้ไม่เกิน 100 แบบ</div>
                 </div>
             </div>
+            @endif
 
             {{-- 4) การจัดส่ง (ร้านกำหนดเอง) — ราคาหน้าร้านรวมค่าส่งดูได้สดที่แผงด้านขวา --}}
             @php($ss = $storeShipping ?? [])

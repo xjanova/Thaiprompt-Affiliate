@@ -124,6 +124,7 @@ class MobileShopController extends Controller
         }
 
         $store = $product->resolveStore();
+        $variants = app(\App\Services\Seller\ProductVariantService::class);
 
         $reviews = ProductReview::where('product_id', $product->id)
             ->where('is_approved', true)
@@ -153,7 +154,9 @@ class MobileShopController extends Controller
             // แอปรุ่นเก่า: สินค้าที่มีตัวเลือกได้ "กรุณาเลือกตัวเลือกสินค้า" (ซื้อในแอปไม่ได้จนกว่าจะอัปเดต)
             'purchase_block_reason' => $product->purchaseBlockReason(),
             // 🎨 ตัวเลือกสินค้า (สี/ขนาด) — null = ไม่มีตัวเลือก · ใส่ตะกร้าด้วย variants[].id
-            'options' => app(\App\Services\Seller\ProductVariantService::class)->buyerPayload($product),
+            //    สินค้าลิงก์ร้านต้นทางส่งแยกที่ outside_options: แอปรุ่นเก่าเปิดลิงก์ได้ลิงก์เดียว ถ้าให้เลือกแบบจะพาไปผิดแบบ
+            'options' => $product->is_affiliate ? null : $variants->buyerPayload($product),
+            'outside_options' => $variants->outsidePayload($product),
         ];
 
         return response()->json(['success' => true, 'data' => $data]);

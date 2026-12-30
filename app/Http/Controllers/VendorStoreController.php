@@ -107,6 +107,12 @@ class VendorStoreController extends Controller
             ->where('is_active', true)
             ->firstOrFail();
 
+        // 🎨 แถวตัวเลือก (สี/ขนาด) ไม่มีหน้าของตัวเอง → ไปหน้าสินค้าหลัก
+        $parent = Product::optionParentFor($productSlug);
+        if ($parent && (int) $parent->seller_id === (int) $store->user_id) {
+            return redirect()->route('store.product', ['storeSlug' => $store->store_slug, 'productSlug' => $parent->slug ?: $parent->id]);
+        }
+
         // ดึงสินค้า — ต้องเป็นของร้านนี้เท่านั้น
         $product = Product::with([
             'category',
@@ -126,6 +132,11 @@ class VendorStoreController extends Controller
             //   บุคคลทั่วไปได้ 404 · เจ้าของสินค้าและแอดมินยังดูตัวอย่างได้
             ->viewableBy(auth()->user())
             ->firstOrFail();
+
+        // สินค้าลิงก์ร้านต้นทาง (Lazada) ใส่ตะกร้าไม่ได้ ปุ่มไปซื้อและตัวเลือกอยู่ที่หน้าสินค้ากลางหน้าเดียว
+        if ($product->is_affiliate && $product->affiliate_url) {
+            return redirect()->route('shop.show', $product->slug ?: $product->id);
+        }
 
         // เพิ่ม view count
         $product->incrementViewCount();

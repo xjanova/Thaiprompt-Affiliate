@@ -13,6 +13,7 @@ use App\Models\User;
 use App\Models\VendorStore;
 use App\Services\Marketplace\LazadaAffiliateService;
 use App\Services\Marketplace\LazadaDealScanner;
+use App\Services\Seller\ProductVariantService;
 use App\Services\Sourcing\SourcingCategories;
 use App\Support\LazadaDealSettings;
 use Illuminate\Console\Command;
@@ -549,6 +550,8 @@ class LazadaScanDeals extends Command
                 $existing->restore();
             }
             $existing->update($payload);
+            // เป็นขนาด/สีหนึ่งของสินค้าที่รวมไว้ → ราคาบนการ์ดของสินค้าหลักต้องตามราคาที่เพิ่งยืนยัน
+            app(ProductVariantService::class)->afterImport($existing);
             $product = $existing;
         } else {
             $payload['sku'] = 'LZDAFF-'.$itemId;

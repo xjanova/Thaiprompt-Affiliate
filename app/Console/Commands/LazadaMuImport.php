@@ -9,6 +9,7 @@ use App\Models\MlmGlobalSetting;
 use App\Models\Product;
 use App\Models\ProductCategory;
 use App\Models\VendorStore;
+use App\Services\Seller\ProductVariantService;
 use Database\Seeders\MuCategorySeeder;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Log;
@@ -387,6 +388,7 @@ class LazadaMuImport extends Command
                 if ($existing) {
                     // เว้น slug เดิมไว้ (กันลิงก์หน้าสินค้าเปลี่ยน)
                     $existing->update($payload);
+                    app(ProductVariantService::class)->afterImport($existing);
                     $updated++;
                 } else {
                     $payload['slug'] = mb_substr(Str::slug($it['name']) ?: 'lazada-mu', 0, 180).'-lzd-'.$pid;

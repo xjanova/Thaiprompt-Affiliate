@@ -145,8 +145,8 @@ class OfficialShopController extends Controller
     public function show($slug)
     {
         // 🎨 แถวตัวเลือก (สี/ขนาด) ไม่มีหน้าของตัวเอง → ไปหน้าสินค้าหลัก · หาก่อนกรองการมองเห็น เพราะแถวตัวเลือกซ่อนอยู่เสมอ
-        $parent = Product::officialShop()->where('slug', $slug)->whereNotNull('parent_product_id')->first()?->variantParent();
-        if ($parent?->slug) {
+        $parent = Product::optionParentFor((string) $slug);
+        if ($parent?->slug && $parent->isOfficialShopProduct()) {
             return redirect()->route('official-shop.show', $parent->slug);
         }
 

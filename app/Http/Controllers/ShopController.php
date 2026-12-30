@@ -20,6 +20,11 @@ class ShopController extends Controller
      */
     public function show($slug)
     {
+        // 🎨 แถวตัวเลือก (สี/ขนาด) ไม่มีหน้าของตัวเอง → ไปหน้าสินค้าหลัก
+        if ($parent = Product::optionParentFor((string) $slug)) {
+            return redirect()->route('shop.show', $parent->slug ?: $parent->id);
+        }
+
         $product = Product::with([
             'category',
             'seller',
@@ -38,14 +43,6 @@ class ShopController extends Controller
             //   ตอนนี้บุคคลทั่วไปได้ 404 · เจ้าของสินค้าและแอดมินยังดูตัวอย่างได้
             ->viewableBy(auth()->user())
             ->firstOrFail();
-
-        // 🎨 แถวตัวเลือก (สี/ขนาด) ไม่มีหน้าของตัวเอง → ไปหน้าสินค้าหลัก
-        if ($product->parent_product_id) {
-            $parent = Product::find($product->parent_product_id);
-            abort_unless($parent, 404);
-
-            return redirect()->route('shop.show', $parent->slug ?: $parent->id);
-        }
 
         // Increment view count
         $product->incrementViewCount();
@@ -90,14 +87,23 @@ class ShopController extends Controller
         // Lazada ไม่รับ subId → click log ของเราคือหลักฐานชิ้นเดียวที่ผูกยอดขายกลับหาผู้แนะนำได้
         // ผู้ที่ไม่ได้ล็อกอิน = ไม่มีใครให้ผูก จึงใช้ลิงก์ดิบตามเดิม
         $outboundUrl = (string) ($product->affiliate_url ?? '');
+        $outsideOptions = null;
         if ($isAffiliate) {
+            $variants = app(\App\Services\Seller\ProductVariantService::class);
+            // สินค้าที่รวมหลายขนาด/สี: แต่ละแบบเป็นคนละหน้าบน Lazada ต้องมีลิงก์ติดตามของตัวเอง
+            $linked = $variants->isOutsideGroup($product) ? $product->variants : collect([$product]);
+            $links = [];
             $authUser = auth()->user();
             if ($authUser instanceof \App\Models\User) {
-                $codes = \App\Models\MarketplaceAffiliateLink::shortCodesForProducts($authUser, [$product]);
-                if (! empty($codes[$product->id])) {
-                    $outboundUrl = route('affiliate.go', $codes[$product->id]);
-                }
+                $links = array_map(
+                    fn (string $code) => route('affiliate.go', $code),
+                    \App\Models\MarketplaceAffiliateLink::shortCodesForProducts($authUser, $linked)
+                );
             }
+            $outsideOptions = $variants->outsidePayload($product, $links);
+            $outboundUrl = $links[$product->id]
+                ?? collect($outsideOptions['variants'] ?? [])->where('buyable', true)->sortBy('price')->first()['url']
+                ?? $outboundUrl;
         }
 
         // คำนวณ cashback ที่เป็นไปได้ (ข้ามสำหรับ affiliate — เงินไม่ได้เข้าระบบเรา)
@@ -125,7 +131,8 @@ class ShopController extends Controller
             'platformLabel',
             'platformAccent',
             'platformAccent2',
-            'outboundUrl'
+            'outboundUrl',
+            'outsideOptions'
         ));
     }
 }

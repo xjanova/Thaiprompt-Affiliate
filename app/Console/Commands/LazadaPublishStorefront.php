@@ -8,6 +8,7 @@ use App\Models\MlmGlobalSetting;
 use App\Models\Product;
 use App\Models\ProductCategory;
 use App\Models\VendorStore;
+use App\Services\Seller\ProductVariantService;
 use App\Services\Sourcing\SourcingCategories;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
@@ -155,6 +156,7 @@ class LazadaPublishStorefront extends Command
                         if ($existing) {
                             // เว้น slug เดิม (กันลิงก์เปลี่ยน) — อัพเดตฟิลด์ที่เหลือ
                             $existing->update($payload);
+                            app(ProductVariantService::class)->afterImport($existing);
                             $updated++;
                         } else {
                             $payload['slug'] = mb_substr(Str::slug($mp->name) ?: 'lazada', 0, 180).'-lzd-'.$mp->external_product_id;
