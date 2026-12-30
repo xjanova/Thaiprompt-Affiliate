@@ -1,0 +1,28 @@
+/* ป้ายไวนิลหน้าร้าน (/qr-barcode/vinyl) — ใช้ตัวแปรและปุ่มจาก nova-member.css (โหมดมืดจึงตามเอง) */
+.vb-grid { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 18px; align-items: start; }
+.vb-view { padding: 16px; position: sticky; top: 88px; }
+.vb-frame { position: relative; border-radius: 12px; overflow: hidden; background: #0c1a33; aspect-ratio: 2 / 1; }
+.vb-frame--200x80 { aspect-ratio: 5 / 2; }
+.vb-frame--300x100 { aspect-ratio: 3 / 1; }
+.vb-frame canvas { display: block; width: 100%; height: 100%; }
+.vb-state { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 16px; text-align: center; color: #f3ecda; font-size: 14.5px; }
+.vb-cap { margin: 10px 2px 0; font-size: 13.5px; color: var(--nvm-ink-3); }
+.vb-side { padding: 20px; display: flex; flex-direction: column; gap: 14px; }
+.vb-side h2 { margin: 0; font-size: 16px; }
+.vb-pick { display: grid; gap: 8px; }
+.vb-pick button { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-height: 52px; padding: 8px 14px; border: 0; border-radius: 14px; text-align: left; color: var(--nvm-ink); background: var(--nvm-paper-2); box-shadow: inset 0 0 0 1px var(--nvm-line-2); cursor: pointer; }
+.vb-pick b { font-size: 15px; font-weight: 600; overflow-wrap: anywhere; }
+.vb-pick small { font-size: 12.5px; color: var(--nvm-ink-3); }
+.vb-pick .is-on { box-shadow: inset 0 0 0 2px var(--nv-gold-500); }
+.vb-warn { margin: 0; padding: 10px 14px; border-radius: 12px; font-size: 14px; line-height: 1.55; color: var(--nvm-warn); background: var(--nvm-warn-bg); }
+.vb-side .nvm-btn { width: 100%; }
+.vb-tips { margin: 0; padding-left: 18px; font-size: 13.5px; line-height: 1.7; color: var(--nvm-ink-2); }
+.vb-link { font-size: 13.5px; color: var(--nvm-ink-3); overflow-wrap: anywhere; margin: 0; }
+.vb-empty { padding: 34px 22px; display: flex; flex-direction: column; align-items: center; gap: 14px; text-align: center; }
+.vb-empty p { margin: 0; color: var(--nvm-ink-2); }
+.vb-empty div { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+
+@media (max-width: 900px) {
+    .vb-grid { grid-template-columns: minmax(0, 1fr); }
+    .vb-view { position: static; padding: 10px; }
+}

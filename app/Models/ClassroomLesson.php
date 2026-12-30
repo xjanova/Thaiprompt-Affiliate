@@ -156,7 +156,7 @@ class ClassroomLesson extends Model
     /**
      * ภาพหน้าจอจริงของระบบประจำบท (config/classroom_art.php) — บทที่สอนใช้เว็บหรือแอป
      *
-     * @return array{image_url: string, label: string, route: string|null, open_url: string|null}|null ไม่มีภาพ = null
+     * @return array{image_url: string, label: string, route: string|null, guide: string|null, open_url: string|null}|null ไม่มีภาพ = null
      */
     public function screen(): ?array
     {
@@ -166,13 +166,14 @@ class ClassroomLesson extends Model
             return null;
         }
 
-        [$label, $route] = array_pad((array) config("classroom_art.screens.{$key}", []), 2, null);
+        [$label, $route, $guide] = array_pad((array) config("classroom_art.screens.{$key}", []), 3, null);
 
         return [
             // เวลาแก้ไฟล์ต่อท้าย — ถ่ายหน้าจอใหม่แล้วผู้เรียนเห็นภาพใหม่ทันที
             'image_url' => asset($file).'?v='.filemtime(public_path($file)),
             'label' => (string) $label,
             'route' => $route,
+            'guide' => $guide,
             'open_url' => $route && \Illuminate\Support\Facades\Route::has($route) ? route($route) : null,
         ];
     }
