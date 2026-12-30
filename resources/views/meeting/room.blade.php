@@ -21,7 +21,7 @@
     @vite(['resources/css/app.css', 'resources/css/meeting.css', 'resources/js/meeting/room.js'])
 </head>
 <body>
-<div class="mt-root" x-data="meetingRoom" :data-theme="theme" data-theme="{{ $room->theme }}" @keydown.window="keys($event)">
+<div class="mt-root" x-data="meetingRoom" :class="calm && phase === 'room' && 'is-calm'" :data-theme="theme" data-theme="{{ $room->theme }}" @keydown.window="keys($event)">
     <div class="mt-bg" data-part="scene"></div>
     <div class="mt-sparks" aria-hidden="true">@for ($i = 0; $i < 14; $i++)<i></i>@endfor</div>
     <div class="mt-wave" data-part="wave" aria-hidden="true"></div>
@@ -72,6 +72,17 @@
                 </div>
                 <p>เข้าห้องในชื่อ <b x-text="boot.me.name"></b></p>
                 <p class="mt-sub text-sm" x-show="!moderator && state.mute_on_join" x-text="state.allow_unmute ? 'เข้าห้องโดยปิดไมค์ก่อน เปิดเองได้เมื่ออยู่ในห้อง' : 'เข้าห้องโดยปิดไมค์ ยกมือเพื่อขอพูด'"></p>
+                <div class="space-y-2" x-show="phase === 'lobby'">
+                    <button type="button" class="mt-act small" @click="testMic()" x-text="testing ? 'หยุดทดสอบไมค์' : 'ทดสอบไมค์'"></button>
+                    <div x-show="testing" class="space-y-2">
+                        <div class="mt-level"><i data-level="mic"></i></div>
+                        <p class="mt-sub text-sm" x-text="micSilent ? 'ยังไม่ได้ยินเสียง ลองเลือกไมค์ตัวอื่น' : 'พูดแล้วแถบสีขยับ แปลว่าไมค์ใช้ได้'"></p>
+                        <select class="mt-input" x-model="picked.audioinput" @change="pick('audioinput')" aria-label="เลือกไมค์">
+                            <option value="">ไมค์เริ่มต้นของเครื่อง</option>
+                            <template x-for="d in devices.audioinput" :key="d.id"><option :value="d.id" x-text="d.label"></option></template>
+                        </select>
+                    </div>
+                </div>
                 <template x-if="!boot.ready"><p class="text-red-400">ระบบประชุมยังไม่พร้อมใช้งาน</p></template>
                 <p class="text-red-400" x-show="lobbyError" x-text="lobbyError" role="alert"></p>
                 <template x-if="phase === 'lobby'">
@@ -110,9 +121,22 @@
                         <video autoplay playsinline muted x-effect="bind($el, sharer.id, 'share')"></video>
                     </template>
                     <template x-if="focus === 'share' && sharer.me">
-                        <div class="text-center p-6 space-y-4">
-                            <p class="mt-title !text-xl !whitespace-normal">คุณกำลังแชร์หน้าจออยู่</p>
-                            <button type="button" class="mt-act danger" @click="stopShare()">หยุดแชร์</button>
+                        <div class="mt-sharecard">
+                            <p class="mt-title !text-xl !whitespace-normal text-center">คุณกำลังแชร์หน้าจออยู่</p>
+                            <div class="mt-soundrow">
+                                <span class="ic">@include('meeting._icon', ['name' => 'sound'])</span>
+                                <div class="who"><b x-text="sharer.sound ? 'กำลังส่งเสียงจากจอ' : 'ไม่มีเสียงจากจอ'"></b><div class="mt-level" x-show="sharer.sound"><i data-level="clip"></i></div></div>
+                                <button type="button" class="mt-act small primary" x-show="!sharer.sound" @click="shareScreen('clip')">แชร์แท็บพร้อมเสียง</button>
+                            </div>
+                            <div class="mt-soundrow">
+                                <span class="ic">@include('meeting._icon', ['name' => 'mic'])</span>
+                                <div class="who"><b x-text="mic ? 'ไมค์ของคุณเปิดอยู่' : 'ไมค์ของคุณปิดอยู่'"></b><div class="mt-level" x-show="mic"><i data-level="mic"></i></div></div>
+                                <button type="button" class="mt-act small" :class="!mic && 'primary'" @click="setMic(!mic)" x-text="mic ? 'ปิดไมค์' : 'เปิดไมค์'"></button>
+                            </div>
+                            <div class="flex flex-wrap justify-center gap-3">
+                                <button type="button" class="mt-act" @click="modal = 'share'">เปลี่ยนจอ</button>
+                                <button type="button" class="mt-act danger" @click="stopShare()">หยุดแชร์</button>
+                            </div>
                         </div>
                     </template>
                     <template x-if="focus === 'pin'">
@@ -123,15 +147,16 @@
                     <div x-show="focus === 'slides' && deckState === 'error'" class="absolute text-center space-y-3">
                         <p>เปิดสไลด์ไม่ได้</p><button type="button" class="mt-act" @click="openDeck()">ลองใหม่</button>
                     </div>
-                    <span class="mt-chip mt-focus-label" x-show="focus === 'share' && !sharer?.me" x-text="(sharer?.name || '') + ' กำลังแชร์จอ'"></span>
+                    <span class="mt-chip mt-focus-label mt-onhover" x-show="focus === 'share' && !sharer?.me" x-text="(sharer?.name || '') + (sharer?.sound ? ' กำลังแชร์จอพร้อมเสียง' : ' กำลังแชร์จอ')"></span>
                     <div class="mt-slidebar" x-show="focus === 'slides' && pages">
                         <button type="button" x-show="moderator" @click="turn(-1)" :disabled="page <= 1" aria-label="หน้าก่อน"><span class="w-6 h-6">@include('meeting._icon', ['name' => 'left'])</span></button>
                         <span class="px-3 text-sm whitespace-nowrap" x-text="'หน้า ' + page + ' / ' + pages"></span>
                         <button type="button" x-show="moderator" @click="turn(1)" :disabled="page >= pages" aria-label="หน้าถัดไป"><span class="w-6 h-6">@include('meeting._icon', ['name' => 'right'])</span></button>
                         <button type="button" x-show="canFull" @click="fullscreen()" aria-label="เต็มจอ"><span class="w-5 h-5">@include('meeting._icon', ['name' => 'full'])</span></button>
                     </div>
-                    <div class="mt-slidebar" x-show="(focus === 'share' && !sharer?.me || focus === 'pin') && canFull">
-                        <button type="button" @click="fullscreen()" aria-label="เต็มจอ"><span class="w-5 h-5">@include('meeting._icon', ['name' => 'full'])</span></button>
+                    <div class="mt-slidebar mt-onhover" x-show="focus === 'pin' && canFull || focus === 'share' && !sharer?.me && (canFull || sharer?.sound)">
+                        <label class="mt-volume" x-show="focus === 'share' && sharer?.sound"><span class="w-5 h-5">@include('meeting._icon', ['name' => 'sound'])</span><input type="range" min="0" max="1" step="0.05" x-model="clipVolume" @input="setClipVolume()" aria-label="ความดังของเสียงจากจอ"></label>
+                        <button type="button" x-show="canFull" @click="fullscreen()" aria-label="เต็มจอ"><span class="w-5 h-5">@include('meeting._icon', ['name' => 'full'])</span></button>
                         <button type="button" x-show="focus === 'pin'" @click="pin(pinned)" aria-label="เลิกขยาย"><span class="w-5 h-5">@include('meeting._icon', ['name' => 'close'])</span></button>
                     </div>
                 </div>
@@ -221,9 +246,11 @@
     {{-- ── แถบปุ่มล่าง ── --}}
     <template x-if="phase === 'room'">
         <nav class="mt-dock-wrap" aria-label="ปุ่มควบคุม">
+            <button type="button" class="mt-act primary mt-micwarn" x-show="micSilent" x-cloak @click="modal = 'settings'">ไมค์เปิดอยู่ แต่ยังไม่มีเสียงเข้า กดเพื่อเลือกไมค์</button>
             <div class="mt-dock mt-panel">
                 <button type="button" class="mt-btn" :class="mic ? 'on' : 'off'" @click="setMic(!mic)" :aria-pressed="mic">
-                    <span x-show="mic">@include('meeting._icon', ['name' => 'mic'])</span><span x-show="!mic">@include('meeting._icon', ['name' => 'mic-off'])</span><span>ไมค์</span>
+                    <span x-show="mic">@include('meeting._icon', ['name' => 'mic'])</span><span x-show="!mic">@include('meeting._icon', ['name' => 'mic-off'])</span><span x-text="mic ? 'ไมค์เปิด' : 'ไมค์ปิด'"></span>
+                    <span class="mt-level in-btn" x-show="mic"><i data-level="mic"></i></span>
                 </button>
                 <button type="button" class="mt-btn" :class="cam ? 'on' : 'off'" @click="setCam(!cam)" :aria-pressed="cam">
                     <span x-show="cam">@include('meeting._icon', ['name' => 'cam'])</span><span x-show="!cam">@include('meeting._icon', ['name' => 'cam-off'])</span><span>กล้อง</span>
@@ -248,9 +275,19 @@
                 <h2 class="mt-title mb-3">แชร์ให้ทุกคนดู</h2>
                 <template x-if="canShareScreen">
                     <div>
-                        <label class="mt-switch"><span>ส่งเสียงจากเครื่องด้วย<br><small class="mt-sub">เลือกจอแล้วเปิดสวิตช์ แชร์เสียง ในหน้าต่างของเบราว์เซอร์ด้วย</small></span><input type="checkbox" x-model="shareAudio"></label>
-                        <label class="mt-switch"><span>เปิดคลิปหรือวิดีโอ<br><small class="mt-sub">ภาพลื่นขึ้น แต่ตัวหนังสือเล็กจะคมน้อยลง</small></span><input type="checkbox" x-model="shareMotion"></label>
-                        <button type="button" class="mt-act primary w-full mt-3" x-show="!sharing" @click="shareScreen()">เลือกหน้าจอที่จะแชร์</button>
+                        <button type="button" class="mt-choice primary" @click="shareScreen('clip')">
+                            <span class="ic">@include('meeting._icon', ['name' => 'play'])</span>
+                            <span><b>เปิดคลิปให้ดู พร้อมเสียง</b><small>เปิดคลิปไว้ในแท็บของ Chrome แล้วเลือกแท็บนั้น</small></span>
+                        </button>
+                        <button type="button" class="mt-choice" @click="shareScreen('screen')">
+                            <span class="ic">@include('meeting._icon', ['name' => 'share'])</span>
+                            <span><b>แชร์หน้าจอหรือโปรแกรม</b><small>ถ้าต้องการเสียง ให้เปิดสวิตช์แชร์เสียงตอนเลือกจอ</small></span>
+                        </button>
+                        <div class="mt-soundrow mt-3" x-show="!mic">
+                            <span class="ic">@include('meeting._icon', ['name' => 'mic-off'])</span>
+                            <div class="who"><b>ไมค์ของคุณปิดอยู่</b></div>
+                            <button type="button" class="mt-act small" @click="setMic(true)">เปิดไมค์</button>
+                        </div>
                         <button type="button" class="mt-act danger w-full mt-3" x-show="sharing" @click="stopShare(); modal = ''">หยุดแชร์หน้าจอ</button>
                     </div>
                 </template>
@@ -266,6 +303,15 @@
                     <label class="mt-act w-full" :class="uploading && 'opacity-60'"><span x-text="uploading ? 'กำลังส่งไฟล์…' : (state.slides ? 'เปลี่ยนไฟล์ PDF' : 'เลือกไฟล์ PDF')"></span><input type="file" accept="application/pdf" class="sr-only" @change="upload($event)" :disabled="uploading"></label>
                     <p class="mt-sub mt-2" x-text="'ไฟล์ PowerPoint ให้บันทึกเป็น PDF ก่อน ขนาดไม่เกิน ' + boot.slidesMaxMb + ' MB'"></p>
                 </div>
+            </div>
+
+            {{-- เลือกแท็บแล้วแต่ไม่มีเสียงติดมา --}}
+            <div x-show="modal === 'nosound'" class="space-y-3">
+                <h2 class="mt-title">ยังไม่มีเสียงคลิป</h2>
+                <p>ตอนเลือกแท็บ ให้เปิดสวิตช์ <b>แชร์เสียงของแท็บ</b> ด้านล่างหน้าต่าง แล้วค่อยกดแชร์</p>
+                <button type="button" class="mt-act primary w-full" @click="shareScreen('clip')">เลือกใหม่พร้อมเสียง</button>
+                <button type="button" class="mt-act w-full" @click="shareSilent()">แชร์ต่อแบบไม่มีเสียง</button>
+                <button type="button" class="mt-act w-full" @click="modal = ''">ยกเลิก</button>
             </div>
 
             {{-- ตั้งค่า --}}
@@ -297,7 +343,12 @@
                         <select class="mt-input" x-model="picked.{{ $kind }}" @change="pick('{{ $kind }}')">
                             <option value="">ค่าเริ่มต้นของเครื่อง</option>
                             <template x-for="d in devices.{{ $kind }}" :key="d.id"><option :value="d.id" x-text="d.label"></option></template>
-                        </select></label>
+                        </select>
+                        @if ($kind === 'audioinput')
+                            <div class="mt-level mt-2" x-show="mic"><i data-level="mic"></i></div>
+                            <span class="mt-sub" x-text="mic ? (micSilent ? 'ยังไม่มีเสียงเข้า ลองเลือกไมค์ตัวอื่น' : 'พูดแล้วแถบสีขยับ แปลว่าไมค์ใช้ได้') : 'เปิดไมค์ก่อน แล้วจะเห็นแถบเสียงตรงนี้'"></span>
+                        @endif
+                    </label>
                 @endforeach
                 <button type="button" class="mt-act primary w-full mt-3" @click="modal = ''">เสร็จแล้ว</button>
             </div>
@@ -320,7 +371,7 @@
         </div>
     </div>
 
-    <button type="button" class="mt-toast" x-show="needTap && phase === 'room'" x-cloak @click="tapAudio()">แตะที่นี่เพื่อเปิดเสียงห้องประชุม</button>
+    <button type="button" class="mt-toast is-key" x-show="needTap && phase === 'room'" x-cloak @click="tapAudio()">แตะที่นี่เพื่อเปิดเสียงห้องประชุม</button>
     <div class="mt-toast" x-show="toastText && !(needTap && phase === 'room')" x-cloak x-text="toastText" role="status"></div>
     <div class="mt-reacts" aria-hidden="true"><template x-for="f in flying" :key="f.id"><span class="mt-react" :style="{ left: f.x + 'px' }"><span x-text="f.e"></span><small x-text="f.name"></small></span></template></div>
 </div>
