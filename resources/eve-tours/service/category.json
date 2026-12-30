@@ -56,6 +56,18 @@
       "optional": false
     },
     {
+      "id": "people",
+      "title": "คนรับงานแถวนี้",
+      "body": "ปักหมุดแล้วจะเห็นว่าใครรับงานแบบนี้ ทำอะไรได้ และไม่รับอะไร ระบบส่งให้คนที่ตรงและใกล้ที่สุดก่อน",
+      "target": {
+        "web": "service.detail.people"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
       "id": "contact",
       "title": "ผู้ติดต่อ",
       "body": "ระบบใส่ชื่อและเบอร์จากบัญชีให้แล้ว แตะเพื่อเปลี่ยนได้ถ้าให้คนอื่นรับแทน",

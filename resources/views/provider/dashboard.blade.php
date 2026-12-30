@@ -25,6 +25,7 @@
         $kycOk ? ['id', 'ยืนยันตัวตน', 'ok', 'ผ่านแล้ว', null] : ['id', 'ยืนยันตัวตน', 'warn', $kycWait ? 'กำลังตรวจ' : 'ยังไม่ยืนยัน', route('user.kyc.index')],
         $trades->isNotEmpty() ? ['gear', 'งานที่รับ', 'ok', $trades->count().' ประเภท', route('provider.profile.edit').'#trades'] : ['gear', 'งานที่รับ', 'warn', 'ยังไม่เลือก', route('provider.profile.edit').'#trades'],
         ['pin', 'พื้นที่รับงาน', $provider->service_all_areas || $provider->areas->isNotEmpty() ? 'ok' : 'warn', $areaText, route('provider.settings.index')],
+        ['clock', 'เวลาทำงาน', $workHours['confirmed'] ? 'ok' : 'warn', $workHours['confirmed'] ? $workHours['summary'] : 'ยังไม่ได้ยืนยัน', route('provider.settings.index').'#hours'],
         ['camera', 'รูปโปรไฟล์', $photo ? 'ok' : 'warn', $photo ? 'มีแล้ว' : 'ยังไม่มี', $photo ? null : route('provider.profile.edit')],
     ];
     $lampsOff = count(array_filter($lamps, fn (array $l) => $l[2] !== 'ok'));

@@ -1286,6 +1286,8 @@ Route::prefix('v1')->middleware(['auth:sanctum', 'throttle:api'])->group(functio
     Route::get('/service-categories/{category}/services', [\App\Http\Controllers\Api\V1\ServiceBookingController::class, 'categoryServices']);
     // คำถามของแต่ละอาชีพ (แอปสร้างหน้าเรียกบริการจากข้อมูลนี้)
     Route::get('/service-categories/{category}/form', [\App\Http\Controllers\Api\V1\ServiceBookingController::class, 'categoryForm']);
+    // เวลาที่เลือกมีคนทำงานไหม (ถามก่อนกดเรียก)
+    Route::get('/service-categories/{category}/hours', [\App\Http\Controllers\Api\V1\ServiceBookingController::class, 'callHours']);
     Route::get('/services/{service}', [\App\Http\Controllers\Api\V1\ServiceBookingController::class, 'showService']);
     Route::post('/services/calculate-price', [\App\Http\Controllers\Api\V1\ServiceBookingController::class, 'calculatePrice']);
 

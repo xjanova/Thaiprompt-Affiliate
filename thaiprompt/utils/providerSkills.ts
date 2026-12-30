@@ -23,6 +23,9 @@ export interface TradeSkills {
   match: Record<string, string[]>;
   /** ปีประสบการณ์แบบที่พิมพ์ ('' = ไม่กรอก) */
   years: string;
+  /** ขอบเขตงานที่เขียนเอง ลูกค้าเห็นก่อนเรียก */
+  does: string;
+  not: string;
 }
 
 /** ความถนัดของทุกประเภทที่เลือก (key = id ประเภทงาน) */
@@ -39,7 +42,10 @@ export const GENDER_CHOICES: ReadonlyArray<{ key: Gender | null; label: string }
 export const MAX_TRADES = 10;
 export const MAX_YEARS = 60;
 
-export const EMPTY_SKILLS: TradeSkills = { topics: [], match: {}, years: '' };
+export const EMPTY_SKILLS: TradeSkills = { topics: [], match: {}, years: '', does: '', not: '' };
+
+/** ขอบเขตงานยาวสุดต่อช่อง (ตรงกับ server) */
+export const MAX_SCOPE = 300;
 
 const list = (v: unknown): any[] => (Array.isArray(v) ? v : []);
 const keys = (v: unknown): string[] => list(v).filter((x) => typeof x === 'string' || typeof x === 'number').map(String);
@@ -47,6 +53,8 @@ const options = (v: unknown): TradeOption[] =>
   list(v)
     .map((o) => ({ key: String(o?.key ?? ''), label: String(o?.label ?? '') }))
     .filter((o) => o.key && o.label);
+
+const text = (v: unknown): string => (typeof v === 'string' ? v : '');
 
 export const toGender = (v: unknown): Gender | null => (v === 'female' || v === 'male' ? v : null);
 
@@ -70,7 +78,7 @@ export const normalizeSkills = (raw: any): TradeSkills => {
     for (const [k, v] of Object.entries(raw.match)) match[k] = keys(v);
   }
   const years = Number(raw?.years);
-  return { topics: keys(raw?.topics), match, years: Number.isFinite(years) && years > 0 ? String(years) : '' };
+  return { topics: keys(raw?.topics), match, years: Number.isFinite(years) && years > 0 ? String(years) : '', does: text(raw?.does), not: text(raw?.not) };
 };
 
 export const toggleTopic = (s: TradeSkills, key: string): TradeSkills => ({ ...s, topics: toggleKey(s.topics, key, true) });
@@ -90,15 +98,23 @@ export const cleanYears = (text: string): string => {
 export const skillSummary = (s: TradeSkills | undefined): string => {
   const picked = s ? s.topics.length + Object.values(s.match).reduce((sum, v) => sum + v.length, 0) : 0;
   const base = picked > 0 ? `เลือกความถนัดไว้ ${picked} ข้อ` : 'รับทุกแบบ';
-  return s?.years ? `${base} · ประสบการณ์ ${s.years} ปี` : base;
+  return [base, s?.years ? `ประสบการณ์ ${s.years} ปี` : '', s?.does.trim() ? 'บอกขอบเขตงานแล้ว' : ''].filter(Boolean).join(' · ');
 };
 
+export interface SkillsBody {
+  topics: string[];
+  match: Record<string, string[]>;
+  years: number | null;
+  does: string;
+  not: string;
+}
+
 /** ข้อมูลที่ส่ง server: เฉพาะประเภทที่เลือกอยู่ */
-export const skillsBody = (categories: number[], skills: SkillMap): Record<string, { topics: string[]; match: Record<string, string[]>; years: number | null }> => {
-  const out: Record<string, { topics: string[]; match: Record<string, string[]>; years: number | null }> = {};
+export const skillsBody = (categories: number[], skills: SkillMap): Record<string, SkillsBody> => {
+  const out: Record<string, SkillsBody> = {};
   for (const id of categories) {
     const s = skills[id] ?? EMPTY_SKILLS;
-    out[String(id)] = { topics: s.topics, match: s.match, years: s.years ? Number(s.years) : null };
+    out[String(id)] = { topics: s.topics, match: s.match, years: s.years ? Number(s.years) : null, does: s.does.trim(), not: s.not.trim() };
   }
   return out;
 };
@@ -108,6 +124,7 @@ export const skillsFormEntries = (body: ReturnType<typeof skillsBody>): Array<[s
   const out: Array<[string, string]> = [];
   for (const [id, s] of Object.entries(body)) {
     out.push([`skills[${id}][years]`, s.years ? String(s.years) : '']);
+    out.push([`skills[${id}][does]`, s.does], [`skills[${id}][not]`, s.not]);
     for (const t of s.topics) out.push([`skills[${id}][topics][]`, t]);
     for (const [q, values] of Object.entries(s.match)) for (const v of values) out.push([`skills[${id}][match][${q}][]`, v]);
   }

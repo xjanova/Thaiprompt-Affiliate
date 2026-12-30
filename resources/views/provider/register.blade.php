@@ -80,8 +80,13 @@
                 @include('provider.partials.auto-accept')
             </section>
 
+            <section class="nvm-card nvm-box" aria-labelledby="pv-r4h" data-tour="provider.apply.hours">
+                <div class="nvm-sec-h"><div><small class="nvm-latin">Step 5</small><h2 id="pv-r4h">เวลาทำงาน</h2></div></div>
+                @include('provider.partials.work-hours')
+            </section>
+
             <section class="nvm-card nvm-box" aria-labelledby="pv-r5" data-tour="provider.apply.bank">
-                <div class="nvm-sec-h"><div><small class="nvm-latin">Step 5</small><h2 id="pv-r5">บัญชีธนาคาร</h2></div></div>
+                <div class="nvm-sec-h"><div><small class="nvm-latin">Step 6</small><h2 id="pv-r5">บัญชีธนาคาร</h2></div></div>
                 @include('provider.partials.bank-fields')
             </section>
 

@@ -128,7 +128,7 @@
                     <select id="assign-provider" name="provider_id" class="tr-select" required>
                         <option value="">-- เลือกผู้ให้บริการ --</option>
                         @foreach($availableProviders as $p)
-                            <option value="{{ $p->id }}">{{ $p->name ?? $p->display_name }} (คะแนน {{ number_format($p->rating ?? 0, 1) }})</option>
+                            <option value="{{ $p->id }}">{{ $p->name ?? $p->display_name }} (คะแนน {{ number_format($p->rating ?? 0, 1) }}){{ in_array($p->id, $offHoursIds, true) ? ' · นอกเวลาทำงาน' : '' }}</option>
                         @endforeach
                     </select>
                     @if($availableProviders->isEmpty())<p class="tr-help">ตอนนี้ไม่มีผู้ให้บริการที่ว่าง</p>@endif

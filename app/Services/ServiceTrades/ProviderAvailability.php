@@ -10,6 +10,8 @@ use App\Models\ServiceProvider;
  */
 class ProviderAvailability
 {
+    public function __construct(private readonly WorkHours $hours) {}
+
     /**
      * @return array{ok: bool, code: ?string, message: string, http: int, status: string}
      */
@@ -42,7 +44,11 @@ class ProviderAvailability
             $message = 'เปิดรับงานแล้ว (มีงานที่ทำอยู่ จะได้งานใหม่หลังจบงานนี้)';
         } else {
             $provider->setAvailable();
-            $message = 'เปิดรับงานแล้ว';
+            // เปิดสวิตช์นอกเวลาที่ตั้งไว้ = งานด่วนยังไม่มา ต้องบอกตรงนี้ ไม่งั้นจะรองานเก้อ
+            $next = $this->hours->present($provider)['next_shift_text'];
+            $message = $next === null
+                ? 'เปิดรับงานแล้ว'
+                : "เปิดรับงานแล้ว แต่ตอนนี้อยู่นอกเวลาทำงานที่ตั้งไว้ งานด่วนจะเริ่มส่งให้{$next}";
         }
 
         return ['ok' => true, 'code' => null, 'message' => $message, 'http' => 200, 'status' => (string) $provider->fresh()->status];

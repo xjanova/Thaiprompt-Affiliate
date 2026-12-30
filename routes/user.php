@@ -681,6 +681,7 @@ Route::prefix('services')->name('services.')->group(function () {
     Route::get('/', [\App\Http\Controllers\User\ServiceBookingController::class, 'index'])->name('index');
     Route::get('/category/{category}', [\App\Http\Controllers\User\ServiceBookingController::class, 'category'])->name('category');
     // เรียกบริการตามอาชีพ (ค่าธรรมเนียมต่อบิล ค่างานตกลงกันเอง)
+    Route::get('/category/{category}/hours', [\App\Http\Controllers\User\ServiceBookingController::class, 'callHours'])->middleware('throttle:60,1,web-service-hours')->name('call-hours');
     Route::post('/category/{category}/call', [\App\Http\Controllers\User\ServiceBookingController::class, 'storeCall'])->middleware('throttle:20,1,web-service-call')->name('call');
     Route::get('/{service}', [\App\Http\Controllers\User\ServiceBookingController::class, 'show'])->name('show');
     Route::get('/{service}/book', [\App\Http\Controllers\User\ServiceBookingController::class, 'book'])->name('book');
