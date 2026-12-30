@@ -1133,7 +1133,7 @@ return [
             'permissions' => [],
             'submenu' => [
                 ['label' => '📊 ภาพรวม', 'route' => 'seller.analytics.index'],
-                ['label' => '🤖 AI วิเคราะห์ร้าน', 'route' => 'seller.analytics.ai-insights'],
+                ['label' => '💡 คำแนะนำร้าน', 'route' => 'seller.analytics.ai-insights'],
                 ['label' => '👥 กลุ่มลูกค้า', 'route' => 'seller.analytics.segmentation'],
                 ['label' => '🔁 ลูกค้ากลับมาซื้อซ้ำ', 'route' => 'seller.analytics.cohort'],
                 ['label' => '🏆 อันดับสินค้า', 'route' => 'seller.analytics.products'],
