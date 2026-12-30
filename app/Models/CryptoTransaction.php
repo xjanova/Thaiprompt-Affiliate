@@ -11,6 +11,9 @@ class CryptoTransaction extends Model
 {
     use HasFactory, SoftDeletes;
 
+    /** สถานะที่ถือว่ารายการสำเร็จแล้ว (บนเชนจบที่ confirmed · ซื้อขายและโอนในระบบจบที่ completed) */
+    public const DONE = ['confirmed', 'completed'];
+
     protected $fillable = [
         'user_id',
         'crypto_wallet_id',

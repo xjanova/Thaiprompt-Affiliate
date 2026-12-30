@@ -525,15 +525,16 @@ class NFCCardController extends Controller
 
         // ธุรกรรมวันนี้
         $todayTransactions = NFCTransaction::whereDate('created_at', today())->count();
-        $todayVolume = NFCTransaction::whereDate('created_at', today())->sum('amount');
+        // ยอดเงิน = จ่ายด้วยบัตรสำเร็จเท่านั้น (เติมเงิน คืนเงิน และรายการที่ไม่สำเร็จไม่ใช่ยอดใช้จ่าย) ตรงกับหน้ารายการธุรกรรม
+        $todayVolume = NFCTransaction::where('type', 'payment')->where('status', 'completed')->whereDate('created_at', today())->sum('amount');
 
         // ธุรกรรม 7 วันล่าสุด
         $weeklyStats = NFCTransaction::select(
             DB::raw('DATE(created_at) as date'),
             DB::raw('COUNT(*) as count'),
-            DB::raw('SUM(amount) as volume')
+            DB::raw("SUM(CASE WHEN type = 'payment' AND status = 'completed' THEN amount ELSE 0 END) as volume")
         )
-            ->where('created_at', '>=', now()->subDays(7))
+            ->where('created_at', '>=', today()->subDays(6))
             ->groupBy('date')
             ->orderBy('date')
             ->get();

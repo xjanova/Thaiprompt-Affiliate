@@ -3,13 +3,15 @@
 namespace App\Http\Controllers\Api\Admin;
 
 use App\Http\Controllers\Controller;
-use App\Models\Affiliate;
 use App\Models\MlmCommission;
+use App\Models\MlmMember;
 use App\Models\Order;
 use App\Models\User;
-use App\Models\Wallet;
 use App\Models\WithdrawalRequest;
-use Carbon\Carbon;
+use App\Services\Analytics\PlatformIncome;
+use App\Services\Analytics\SalesBySource;
+use App\Support\Analytics\Period;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -35,16 +37,14 @@ class DashboardController extends Controller
     {
         // ── Hero stats ──
         $totalUsers = $this->safeCount(User::class);
-        $totalAffiliates = $this->safeCount(Affiliate::class);
+        $totalAffiliates = $this->safeCount(MlmMember::class);
 
-        $monthStart = Carbon::now()->startOfMonth();
-        $lastMonthStart = Carbon::now()->subMonth()->startOfMonth();
-        $lastMonthEnd = Carbon::now()->subMonth()->endOfMonth();
-
-        // รายได้แพลตฟอร์มเดือนนี้ (รวม commission ที่จ่ายแล้ว)
-        $monthlyRevenue = $this->sumCommissionByPeriod($monthStart, Carbon::now());
-        $lastMonthRevenue = $this->sumCommissionByPeriod($lastMonthStart, $lastMonthEnd);
-        $revenueGrowth = $this->growthPct($lastMonthRevenue, $monthlyRevenue);
+        // รายได้ของแพลตฟอร์มจริง (GP ค่าบริการ ดูดวง ฯลฯ) นิยามเดียวกับหน้าภาพรวม — เดิมเป็นค่าคอมมิชชันที่จ่ายออกซึ่งเป็นรายจ่าย
+        // โตขึ้นกี่เปอร์เซ็นต์ เทียบกับเดือนก่อนถึงวันเดียวกัน ไม่เอาครึ่งเดือนไปเทียบเต็มเดือน
+        $month = Period::preset('this_month');
+        $monthlyRevenue = $this->platformRevenue($month->from, $month->to);
+        $lastMonthRevenue = $this->platformRevenue($month->previousFrom, $month->previousFrom->endOfMonth());
+        $revenueGrowth = $this->growthPct($this->platformRevenue($month->previousFrom, $month->previousTo), $monthlyRevenue);
 
         // ── Stat tiles ──
         $newUsersToday = $this->safeWhere(User::class, fn ($q) => $q->whereDate('created_at', today()));
@@ -57,7 +57,7 @@ class DashboardController extends Controller
         // ใช้ count อย่างเดียวพอ ไม่ต้อง sum ตรงนี้
 
         // ── Sparkline (30 วันล่าสุด) ──
-        $sparkline = $this->dailyCommissions(30);
+        $sparkline = $this->dailyRevenue(30);
 
         // ── Quick actions ──
         $quickActions = [
@@ -74,6 +74,7 @@ class DashboardController extends Controller
                     'monthly_revenue' => round($monthlyRevenue, 2),
                     'last_month_revenue' => round($lastMonthRevenue, 2),
                     'revenue_growth_pct' => $revenueGrowth,
+                    'commissions_paid' => $this->sumCommissionByPeriod($month->from, $month->to),
                     'currency' => 'THB',
                 ],
                 'stats' => [
@@ -104,7 +105,7 @@ class DashboardController extends Controller
             'success' => true,
             'data' => [
                 'days' => $days,
-                'series' => $this->dailyCommissions($days),
+                'series' => $this->dailyRevenue($days),
             ],
         ]);
     }
@@ -131,7 +132,18 @@ class DashboardController extends Controller
         }
     }
 
-    private function sumCommissionByPeriod(Carbon $start, Carbon $end): float
+    private function platformRevenue(CarbonImmutable $from, CarbonImmutable $to): float
+    {
+        try {
+            return app(PlatformIncome::class)->between($from, $to)['revenue'];
+        } catch (\Throwable $e) {
+            report($e);
+
+            return 0.0;
+        }
+    }
+
+    private function sumCommissionByPeriod(CarbonImmutable $start, CarbonImmutable $end): float
     {
         try {
             return (float) MlmCommission::where('status', 'paid')
@@ -142,25 +154,24 @@ class DashboardController extends Controller
         }
     }
 
-    private function dailyCommissions(int $days): array
+    /** รายได้แพลตฟอร์มกับจำนวนออเดอร์รายวัน ครบทุกวัน (วันที่ไม่มียอดเป็นศูนย์) */
+    private function dailyRevenue(int $days): array
     {
         try {
-            $rows = MlmCommission::select(
-                DB::raw('DATE(created_at) as date'),
-                DB::raw('COUNT(*) as count'),
-                DB::raw('SUM(commission_amount) as total')
-            )
-                ->where('created_at', '>=', now()->subDays($days))
-                ->groupBy('date')
-                ->orderBy('date')
-                ->get();
+            $period = Period::preset($days === 1 ? 'today' : $days.'d');
+            $from = $period->from;
+            $dates = array_map(fn ($i) => $from->addDays($i)->toDateString(), range(0, $days - 1));
+            $income = app(PlatformIncome::class)->between($from, $period->to, fn (string $column) => "DATE_FORMAT({$column}, '%Y-%m-%d')", $dates)['buckets'];
+            $orders = $days === 1 ? [] : app(SalesBySource::class)->totals($period)['buckets'];
 
-            return $rows->map(fn ($r) => [
-                'date' => (string) $r->date,
-                'count' => (int) $r->count,
-                'total' => round((float) $r->total, 2),
-            ])->toArray();
+            return array_map(fn ($date) => [
+                'date' => $date,
+                'count' => $days === 1 ? app(SalesBySource::class)->totals($period)['orders'] : ($orders[$date]['orders'] ?? 0),
+                'total' => $income[$date]['revenue'] ?? 0.0,
+            ], $dates);
         } catch (\Throwable $e) {
+            report($e);
+
             return [];
         }
     }

@@ -118,22 +118,19 @@ class MobileAppController extends Controller
             ->limit(10)
             ->get();
 
-        // Daily Active Users (30 วันล่าสุด)
-        $dailyActiveUsers = MobileDevice::select(
-            DB::raw('DATE(last_active_at) as date'),
-            DB::raw('count(*) as count')
-        )
-            ->where('last_active_at', '>=', now()->subDays(30))
-            ->groupBy('date')
-            ->orderBy('date')
-            ->get();
+        // เปิดแอปล่าสุดเมื่อไร — ระบบเก็บแค่ครั้งล่าสุดของแต่ละเครื่อง จึงย้อนนับ "ผู้ใช้รายวัน" ไม่ได้
+        $seen = MobileDevice::query()->toBase()->selectRaw(
+            'COALESCE(SUM(last_active_at >= ?), 0) as today, COALESCE(SUM(last_active_at < ? AND last_active_at >= ?), 0) as week, COALESCE(SUM(last_active_at < ? AND last_active_at >= ?), 0) as month, COALESCE(SUM(last_active_at < ? OR last_active_at IS NULL), 0) as longer',
+            [today(), today(), today()->subDays(6), today()->subDays(6), today()->subDays(29), today()->subDays(29)]
+        )->first();
+        $lastSeen = ['วันนี้' => (int) $seen->today, '2 ถึง 7 วันก่อน' => (int) $seen->week, '8 ถึง 30 วันก่อน' => (int) $seen->month, 'นานกว่า 30 วัน' => (int) $seen->longer];
 
         // เครื่องใหม่ต่อวัน (30 วันล่าสุด)
         $newDevicesPerDay = MobileDevice::select(
             DB::raw('DATE(created_at) as date'),
             DB::raw('count(*) as count')
         )
-            ->where('created_at', '>=', now()->subDays(30))
+            ->where('created_at', '>=', today()->subDays(29))
             ->groupBy('date')
             ->orderBy('date')
             ->get();
@@ -152,7 +149,7 @@ class MobileAppController extends Controller
             'activeDevices',
             'byPlatform',
             'byAppVersion',
-            'dailyActiveUsers',
+            'lastSeen',
             'newDevicesPerDay',
             'retentionRate',
             'recentDevices'

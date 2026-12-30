@@ -218,7 +218,7 @@ class RecruitPageController extends Controller
         if (! in_array($days, [7, 30, 90], true)) {
             $days = 30;
         }
-        $startDate = now()->subDays($days)->startOfDay();
+        $startDate = now()->subDays($days - 1)->startOfDay(); // นับรวมวันนี้ (7 วัน = 7 วัน ไม่ใช่ 8)
 
         // Visits per day
         $visitsPerDay = RecruitPageVisit::where('team_leader_id', $user->id)
@@ -229,10 +229,11 @@ class RecruitPageController extends Controller
             ->orderBy('date')
             ->get();
 
-        // Leads per day
-        $leadsPerDay = LeadLock::where('team_leader_id', $user->id)
-            ->where('locked_at', '>=', $startDate)
-            ->selectRaw('DATE(locked_at) as date, COUNT(*) as count')
+        // คนที่กดปุ่มสมัครต่อวัน (นับเฉพาะการเข้าชมไม่ซ้ำ จะได้ไม่เกินจำนวนคนเข้าชม)
+        $clicksPerDay = RecruitPageVisit::where('team_leader_id', $user->id)
+            ->where('visited_at', '>=', $startDate)
+            ->unique()->clickedRegister()
+            ->selectRaw('DATE(visited_at) as date, COUNT(*) as count')
             ->groupBy('date')
             ->orderBy('date')
             ->get();
@@ -263,7 +264,12 @@ class RecruitPageController extends Controller
 
         $clickedRegister = RecruitPageVisit::where('team_leader_id', $user->id)
             ->where('visited_at', '>=', $startDate)
-            ->clickedRegister()
+            ->unique()->clickedRegister()
+            ->count();
+
+        $readToEnd = RecruitPageVisit::where('team_leader_id', $user->id)
+            ->where('visited_at', '>=', $startDate)
+            ->unique()->scrolledToBottom()
             ->count();
 
         $totalLeads = LeadLock::where('team_leader_id', $user->id)
@@ -278,19 +284,20 @@ class RecruitPageController extends Controller
         // ชุดข้อมูลรายวันครบทุกวันในช่วง (วันที่ไม่มีข้อมูล = 0)
         // 🐛 (2026-11-02) เดิมกราฟใช้แกนวันจาก "การเข้าชม" อย่างเดียว → ลีดในวันที่ไม่มีคนเข้าชมหายจากกราฟ
         $visitsByDate = $visitsPerDay->pluck('count', 'date');
-        $leadsByDate = $leadsPerDay->pluck('count', 'date');
+        $clicksByDate = $clicksPerDay->pluck('count', 'date');
         $daily = [];
         for ($d = $startDate->copy(); $d->lte(now()); $d->addDay()) {
             $key = $d->toDateString();
             $daily[] = [
                 'date' => $d->copy(),
                 'visits' => (int) ($visitsByDate[$key] ?? 0),
-                'leads' => (int) ($leadsByDate[$key] ?? 0),
+                'clicks' => (int) ($clicksByDate[$key] ?? 0),
             ];
         }
 
         $funnel = [
             'visits' => $totalVisits,
+            'read_to_end' => $readToEnd,
             'clicked_register' => $clickedRegister,
             'leads' => $totalLeads,
             'conversions' => $totalConversions,
@@ -298,7 +305,6 @@ class RecruitPageController extends Controller
 
         return view('user.recruit.analytics', [
             'visitsPerDay' => $visitsPerDay,
-            'leadsPerDay' => $leadsPerDay,
             'daily' => $daily,
             'deviceBreakdown' => $deviceBreakdown,
             'topReferrers' => $topReferrers,

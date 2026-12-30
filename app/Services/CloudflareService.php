@@ -457,26 +457,52 @@ class CloudflareService
     // ========================================
 
     /**
-     * ดึงข้อมูล Analytics Dashboard
+     * ยอดรวมของเว็บย้อนหลัง (ปกติ 24 ชั่วโมง)
+     *
+     * Cloudflare ปิด /analytics/dashboard แล้ว ใช้ GraphQL Analytics แทน แล้วจัดรูปให้เหมือนเดิม
+     * โทเคนต้องมีสิทธิ์ Zone → Analytics → Read
+     *
+     * @param  string  $since  นาทีย้อนหลัง เช่น -1440
      */
     public function getAnalyticsDashboard(?string $zoneId = null, string $since = '-1440'): array
     {
         $zoneId = $zoneId ?? $this->zoneId;
+        // ข้อมูลรายชั่วโมงดูย้อนได้ไม่เกิน 3 วันในแพ็กเกจฟรี
+        $minutes = max(60, min(4320, abs((int) $since)));
+        $query = <<<'GQL'
+            query ($zone: String!, $from: Time!, $to: Time!) {
+              viewer {
+                zones(filter: { zoneTag: $zone }) {
+                  totals: httpRequests1hGroups(limit: 1, filter: { datetime_geq: $from, datetime_lt: $to }) {
+                    sum { requests cachedRequests bytes cachedBytes threats pageViews }
+                    uniq { uniques }
+                  }
+                }
+              }
+            }
+            GQL;
 
         try {
-            $response = $this->client()->get(
-                self::API_BASE."/zones/{$zoneId}/analytics/dashboard",
-                ['since' => $since, 'continuous' => true]
-            );
+            $response = $this->client()->post(self::API_BASE.'/graphql', [
+                'query' => $query,
+                'variables' => ['zone' => $zoneId, 'from' => now()->utc()->subMinutes($minutes)->format('Y-m-d\TH:i:s\Z'), 'to' => now()->utc()->format('Y-m-d\TH:i:s\Z')],
+            ]);
 
-            if ($response->successful()) {
-                return [
-                    'success' => true,
-                    'data' => $response->json('result'),
-                ];
+            // GraphQL ตอบ 200 แม้คำถามผิดหรือโทเคนไม่มีสิทธิ์ สาเหตุอยู่ใน errors
+            if (! $response->successful() || $response->json('errors')) {
+                return $this->handleError($response);
             }
 
-            return $this->handleError($response);
+            $group = $response->json('data.viewer.zones.0.totals.0', []);
+            $sum = $group['sum'] ?? [];
+
+            return ['success' => true, 'data' => ['totals' => [
+                'requests' => ['all' => (int) ($sum['requests'] ?? 0), 'cached' => (int) ($sum['cachedRequests'] ?? 0)],
+                'bandwidth' => ['all' => (int) ($sum['bytes'] ?? 0), 'cached' => (int) ($sum['cachedBytes'] ?? 0)],
+                'threats' => ['all' => (int) ($sum['threats'] ?? 0)],
+                'pageviews' => ['all' => (int) ($sum['pageViews'] ?? 0)],
+                'uniques' => ['all' => (int) ($group['uniq']['uniques'] ?? 0)],
+            ]]];
         } catch (\Exception $e) {
             return $this->handleException($e);
         }

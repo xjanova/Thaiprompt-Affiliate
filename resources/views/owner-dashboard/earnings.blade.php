@@ -66,7 +66,7 @@
 
                 <x-slot:foot>
                     <tr>
-                        <th scope="row" colspan="3" class="text-right">รวม:</th>
+                        <th scope="row" colspan="3" class="text-right">รวมหน้านี้:</th>
                         <td class="text-right whitespace-nowrap">฿{{ number_format($earnings->sum('gross_amount'), 2) }}</td>
                         <td class="text-right whitespace-nowrap text-red-600 dark:text-red-400">-฿{{ number_format($earnings->sum('commission'), 2) }}</td>
                         <td class="text-right whitespace-nowrap text-green-700 dark:text-green-400">฿{{ number_format($earnings->sum('net_amount'), 2) }}</td>

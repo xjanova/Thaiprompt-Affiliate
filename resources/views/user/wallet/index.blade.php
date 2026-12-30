@@ -28,8 +28,8 @@
 
     // การ์ดตัวเลข 4 ใบ (ยอดคงเหลืออยู่ในฮีโร่แล้ว)
     $kpis = [
-        ['รายรับทั้งหมด', 'Total income', $baht($wallet->total_income), 'images/nova/wallet/deposit.webp', 'รวมทุกช่องทาง'],
-        ['รายจ่ายทั้งหมด', 'Total spent', $baht(max(0, (float) $wallet->total_expense - $held)), 'images/nova/wallet/withdraw.webp', 'ถอน · โอน · ค่าธรรมเนียม'],
+        ['เงินเข้าทั้งหมด', 'Money in', $baht($wallet->total_income), 'images/nova/wallet/deposit.webp', 'รวมเงินที่เติมและรับโอน'],
+        ['เงินออกทั้งหมด', 'Money out', $baht(max(0, (float) $wallet->total_expense - $held)), 'images/nova/wallet/withdraw.webp', 'ถอน · โอน · ค่าธรรมเนียม'],
         ['Cashback ทั้งหมด', 'Cashback', $baht($cashback['total'] ?? 0), 'images/nova/deco/gift.webp', number_format((int) ($cashback['count'] ?? 0)).' ครั้ง'],
         ['ธุรกรรมทั้งหมด', 'Transactions', number_format((int) ($stats['transactions_count'] ?? 0)), 'images/nova/deco/scroll.webp', 'รายการ ตั้งแต่เปิดกระเป๋า'],
     ];
@@ -166,12 +166,13 @@
     <div class="nvm-stack">
         {{-- สรุปตามช่วงเวลา — เลือกคีย์เอง ห้ามวน $statistics ทั้งก้อน (last_transaction เคยพา ip/user_agent มาโผล่หน้าจอ) --}}
         <section class="nvm-card nvm-box nvm-rv" aria-labelledby="nvm-sum-h">
-            <div class="nvm-sec-h"><div><small class="nvm-latin">Summary</small><h2 id="nvm-sum-h">สรุปการเงิน</h2></div></div>
+            <div class="nvm-sec-h"><div><small class="nvm-latin">Summary</small><h2 id="nvm-sum-h">เงินเข้าและเงินออก</h2></div></div>
+            <p class="nvm-help">นับทุกบาทที่ผ่านกระเป๋า รวมเงินที่เติมเองและเงินที่โอนมาจ่ายค่าสินค้า <a href="{{ route('user.commissions') }}">ดูเฉพาะรายได้</a></p>
             <div class="nvm-minis">
-                <div class="nvm-mini"><small>รายรับเดือนนี้</small><b class="nvm-num is-in">{{ $baht($stats['this_month_income'] ?? 0) }}</b></div>
-                <div class="nvm-mini"><small>รายจ่ายเดือนนี้</small><b class="nvm-num is-out">{{ $baht($stats['this_month_expense'] ?? 0) }}</b></div>
-                <div class="nvm-mini"><small>รายรับ 30 วัน</small><b class="nvm-num is-in">{{ $baht($stats['last_30_days_income'] ?? 0) }}</b></div>
-                <div class="nvm-mini"><small>รายจ่าย 30 วัน</small><b class="nvm-num is-out">{{ $baht($stats['last_30_days_expense'] ?? 0) }}</b></div>
+                <div class="nvm-mini"><small>เงินเข้าเดือนนี้</small><b class="nvm-num is-in">{{ $baht($stats['this_month_income'] ?? 0) }}</b></div>
+                <div class="nvm-mini"><small>เงินออกเดือนนี้</small><b class="nvm-num is-out">{{ $baht($stats['this_month_expense'] ?? 0) }}</b></div>
+                <div class="nvm-mini"><small>เงินเข้า 30 วัน</small><b class="nvm-num is-in">{{ $baht($stats['last_30_days_income'] ?? 0) }}</b></div>
+                <div class="nvm-mini"><small>เงินออก 30 วัน</small><b class="nvm-num is-out">{{ $baht($stats['last_30_days_expense'] ?? 0) }}</b></div>
                 @if(! empty($stats['last_transaction']))
                     @php $lastTx = $stats['last_transaction']; @endphp
                     <div class="nvm-mini nvm-mini--wide">

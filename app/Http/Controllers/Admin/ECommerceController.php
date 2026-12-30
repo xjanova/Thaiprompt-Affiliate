@@ -13,9 +13,14 @@ use App\Models\ProductImage;
 use App\Models\ProductReview;
 use App\Models\ShippingProvider;
 use App\Models\User;
+use App\Services\Analytics\EcommerceAnalytics;
+use App\Services\Analytics\SalesBySource;
 use App\Services\ImageUploadService;
 use App\Services\RefundService;
 use App\Support\AdminErrorText;
+use App\Support\Analytics\Metric;
+use App\Support\Analytics\Period;
+use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
@@ -33,10 +38,12 @@ class ECommerceController extends Controller
      */
     public function dashboard()
     {
-        // ช่วงเดือนนี้/เดือนก่อนแบบระบุปีด้วย (whereMonth อย่างเดียวจะรวมเดือนเดียวกันของทุกปี)
-        // ใช้ subMonthNoOverflow กันวันที่ 31 เลื่อนข้ามไปเดือนเดิม
-        $thisMonthRange = [now()->startOfMonth(), now()->endOfMonth()];
-        $lastMonthRange = [now()->subMonthNoOverflow()->startOfMonth(), now()->subMonthNoOverflow()->endOfMonth()];
+        // เดือนนี้เทียบเดือนก่อนถึงวันเดียวกัน · ยอดขาย = เงินที่จ่ายแล้วลบเงินคืน (นิยามเดียวกับหน้ารายงานและภาพรวม)
+        $month = Period::preset('this_month');
+        $sales = app(SalesBySource::class);
+        $thisMonth = $sales->source('shop', $month);
+        $lastMonth = $sales->source('shop', $month, true);
+        $year = $sales->source('shop', Period::custom(now()->startOfMonth()->subMonthsNoOverflow(11)->toDateString(), now()->toDateString()));
 
         // Main statistics
         $stats = [
@@ -52,10 +59,8 @@ class ECommerceController extends Controller
             'completed_orders' => Order::where('status', 'completed')->count(),
             'cancelled_orders' => Order::where('status', 'cancelled')->count(),
 
-            'total_revenue' => Order::where('payment_status', 'paid')->sum('total_amount'),
-            'monthly_revenue' => Order::where('payment_status', 'paid')
-                ->whereBetween('created_at', $thisMonthRange)
-                ->sum('total_amount'),
+            'total_revenue' => (float) DB::query()->fromSub($sales->rows('shop', Carbon::create(2020), now()), 's')->selectRaw('COALESCE(SUM(gross - refunded), 0) as net')->value('net'),
+            'monthly_revenue' => $thisMonth['net'] ?? 0.0,
             'total_customers' => Order::distinct('user_id')->count('user_id'),
 
             'total_categories' => ProductCategory::count(),
@@ -63,38 +68,21 @@ class ECommerceController extends Controller
             'average_rating' => ProductReview::avg('rating'),
         ];
 
-        // Growth statistics
-        $thisMonthOrders = Order::whereBetween('created_at', $thisMonthRange)->count();
-        $lastMonthOrders = Order::whereBetween('created_at', $lastMonthRange)->count();
-        $orderGrowth = $lastMonthOrders > 0 ? (($thisMonthOrders - $lastMonthOrders) / $lastMonthOrders) * 100 : 0;
+        $orderGrowth = Period::change((float) Order::whereBetween('created_at', [$month->from, $month->to])->count(), (float) Order::whereBetween('created_at', [$month->previousFrom, $month->previousTo])->count());
+        $revenueGrowth = $thisMonth && $lastMonth ? Period::change($thisMonth['net'], $lastMonth['net']) : null;
 
-        $thisMonthRevenue = Order::where('payment_status', 'paid')
-            ->whereBetween('created_at', $thisMonthRange)->sum('total_amount');
-        $lastMonthRevenue = Order::where('payment_status', 'paid')
-            ->whereBetween('created_at', $lastMonthRange)->sum('total_amount');
-        $revenueGrowth = $lastMonthRevenue > 0 ? (($thisMonthRevenue - $lastMonthRevenue) / $lastMonthRevenue) * 100 : 0;
+        // 12 เดือนล่าสุด (เดือนที่ไม่มียอดเป็นศูนย์ ไม่หายไปจากกราฟ)
+        $monthlyRevenue = collect($year['buckets'] ?? [])->map(fn ($sum, $key) => (object) ['month' => $key, 'total' => $sum['net'], 'orders' => $sum['orders']])->values();
 
-        // Monthly revenue chart (last 12 months)
-        $monthlyRevenue = Order::where('payment_status', 'paid')
-            ->selectRaw('DATE_FORMAT(created_at, "%Y-%m") as month, SUM(total_amount) as total, COUNT(*) as orders')
-            ->groupBy('month')
-            ->orderBy('month', 'desc')
-            ->limit(12)
-            ->get()
-            ->reverse();
-
-        // Order status breakdown
-        $orderStatusData = [
-            'pending' => Order::where('status', 'pending')->count(),
-            'processing' => Order::where('status', 'processing')->count(),
-            'completed' => Order::where('status', 'completed')->count(),
-            'cancelled' => Order::where('status', 'cancelled')->count(),
-        ];
+        // ครบทุกสถานะ (ส่งแล้วและถึงแล้วคือกลุ่มที่ต้องตามให้ลูกค้ากดรับ)
+        $orderStatusData = Order::selectRaw('status, COUNT(*) as orders')->groupBy('status')->toBase()->pluck('orders', 'status')->map(fn ($n) => (int) $n)->all();
 
         // Top selling products
         $topProducts = Product::with('images')
             ->withCount(['orderItems as total_sales' => function ($query) {
-                $query->select(DB::raw('SUM(quantity)'));
+                // เฉพาะออเดอร์ที่จ่ายแล้ว หักชิ้นที่คืน
+                $query->select(DB::raw('SUM(GREATEST(CAST(quantity AS SIGNED) - CAST(COALESCE(refunded_quantity, 0) AS SIGNED), 0))'))
+                    ->whereHas('order', fn ($order) => $order->where('payment_status', 'paid'));
             }])
             ->orderBy('total_sales', 'desc')
             ->limit(10)
@@ -1323,229 +1311,33 @@ class ECommerceController extends Controller
     }
 
     /**
-     * แสดงหน้ารายงานยอดขาย E-commerce
-     *
-     * รวมข้อมูล:
-     * - สรุปยอดขายรวม
-     * - กราฟแนวโน้มยอดขาย
-     * - สินค้าขายดี
-     * - หมวดหมู่ที่มียอดขายสูงสุด
-     * - สถานะคำสั่งซื้อ
-     * - สถิติลูกค้า
-     *
-     * @return \Illuminate\View\View
+     * รายงานยอดขายของร้านค้าออนไลน์ (ลิงก์เดิมที่มี date_from กับ date_to ยังใช้ได้)
      */
-    public function reports(Request $request)
+    public function reports(Request $request, SalesBySource $sales, EcommerceAnalytics $shop)
     {
-        // รองรับ period presets หรือ custom date range
-        $period = $request->get('period', 'month');
-        $dateFrom = $request->get('date_from');
-        $dateTo = $request->get('date_to');
-
-        // ถ้าไม่ได้กำหนด date range ให้ใช้ period presets
-        if (! $dateFrom || ! $dateTo) {
-            $dates = $this->getDateRangeFromPeriod($period);
-            $dateFrom = $dates['start'];
-            $dateTo = $dates['end'];
+        if ($request->query('date_from') && $request->query('date_to')) {
+            $request->query->add(['period' => 'custom', 'start_date' => $request->query('date_from'), 'end_date' => $request->query('date_to')]);
         }
+        $period = Period::fromRequest($request);
+        $now = $sales->source('shop', $period);
+        $before = $sales->source('shop', $period, true);
+        $customers = $shop->customers($period);
+        $customersBefore = $shop->customers($period, true);
+        $placed = $shop->placed($period);
+        $average = fn (?array $sum) => $sum === null ? null : ($sum['orders'] > 0 ? round($sum['net'] / $sum['orders'], 2) : 0.0);
 
-        // สรุปยอดขายรายวัน สำหรับกราฟ
-        $salesReport = Order::where('payment_status', 'paid')
-            ->whereBetween('created_at', [$dateFrom, $dateTo.' 23:59:59'])
-            ->selectRaw('DATE(created_at) as date, COUNT(*) as orders, SUM(total_amount) as revenue')
-            ->groupBy('date')
-            ->orderBy('date')
-            ->get();
-
-        // สินค้าขายดี Top 10 - ใช้ subquery เพื่อหลีกเลี่ยง GROUP BY issue กับ MySQL ONLY_FULL_GROUP_BY
-        $salesSubquery = OrderItem::query()
-            ->select('order_items.product_id')
-            ->selectRaw('SUM(order_items.quantity) as total_sales')
-            ->selectRaw('SUM(order_items.subtotal) as total_revenue')
-            ->join('orders', 'order_items.order_id', '=', 'orders.id')
-            ->whereBetween('orders.created_at', [$dateFrom, $dateTo.' 23:59:59'])
-            ->groupBy('order_items.product_id');
-
-        $topProducts = Product::query()
-            ->leftJoinSub($salesSubquery, 'sales_data', function ($join) {
-                $join->on('products.id', '=', 'sales_data.product_id');
-            })
-            ->select('products.*')
-            ->selectRaw('COALESCE(sales_data.total_sales, 0) as total_sales')
-            ->selectRaw('COALESCE(sales_data.total_revenue, 0) as total_revenue')
-            ->orderByDesc('total_sales')
-            ->limit(10)
-            ->get();
-
-        // ยอดขายตามหมวดหมู่ - ใช้ subquery เพื่อหลีกเลี่ยง GROUP BY issue กับ MySQL ONLY_FULL_GROUP_BY
-        $categorySalesSubquery = OrderItem::query()
-            ->select('products.category_id')
-            ->selectRaw('SUM(order_items.quantity) as total_sales')
-            ->selectRaw('SUM(order_items.subtotal) as total_revenue')
-            ->join('products', 'order_items.product_id', '=', 'products.id')
-            ->join('orders', 'order_items.order_id', '=', 'orders.id')
-            ->where('orders.payment_status', 'paid')
-            ->whereBetween('orders.created_at', [$dateFrom, $dateTo.' 23:59:59'])
-            ->groupBy('products.category_id');
-
-        $categoryPerformance = ProductCategory::query()
-            ->leftJoinSub($categorySalesSubquery, 'category_sales', function ($join) {
-                $join->on('product_categories.id', '=', 'category_sales.category_id');
-            })
-            ->select('product_categories.*')
-            ->selectRaw('COALESCE(category_sales.total_sales, 0) as total_sales')
-            ->selectRaw('COALESCE(category_sales.total_revenue, 0) as total_revenue')
-            ->orderByDesc('total_revenue')
-            ->get();
-
-        // คำนวณ % สำหรับแต่ละหมวดหมู่
-        $totalCategoryRevenue = $categoryPerformance->sum('total_revenue') ?: 1;
-        $categoryPerformance = $categoryPerformance->map(function ($cat) use ($totalCategoryRevenue) {
-            $cat->percentage = round(($cat->total_revenue / $totalCategoryRevenue) * 100, 1);
-
-            return $cat;
-        });
-
-        // สถานะคำสั่งซื้อ
-        $orderStatusDistribution = Order::whereBetween('created_at', [$dateFrom, $dateTo.' 23:59:59'])
-            ->selectRaw('status, COUNT(*) as count')
-            ->groupBy('status')
-            ->orderByDesc('count')
-            ->get()
-            ->map(function ($item) {
-                $statusLabels = [
-                    'pending' => 'รอดำเนินการ',
-                    'processing' => 'กำลังดำเนินการ',
-                    'shipped' => 'จัดส่งแล้ว',
-                    'delivered' => 'ส่งถึงแล้ว',
-                    'completed' => 'สำเร็จ',
-                    'cancelled' => 'ยกเลิก',
-                    'refunded' => 'คืนเงิน',
-                ];
-                $statusColors = [
-                    'pending' => 'yellow',
-                    'processing' => 'blue',
-                    'shipped' => 'indigo',
-                    'delivered' => 'teal',
-                    'completed' => 'green',
-                    'cancelled' => 'red',
-                    'refunded' => 'gray',
-                ];
-                $item->label = $statusLabels[$item->status] ?? $item->status;
-                $item->color = $statusColors[$item->status] ?? 'gray';
-
-                return $item;
-            });
-
-        // สถิติลูกค้า
-        $customerStats = [
-            'total_customers' => Order::whereBetween('created_at', [$dateFrom, $dateTo.' 23:59:59'])
-                ->distinct('user_id')
-                ->count('user_id'),
-            'returning_customers' => Order::whereBetween('created_at', [$dateFrom, $dateTo.' 23:59:59'])
-                ->select('user_id')
-                ->groupBy('user_id')
-                ->havingRaw('COUNT(*) > 1')
-                ->get()
-                ->count(),
-            'new_customers' => User::whereBetween('created_at', [$dateFrom, $dateTo.' 23:59:59'])
-                ->whereHas('orders')
-                ->count(),
-        ];
-
-        // สรุปสถิติ
-        $summary = [
-            'total_orders' => Order::whereBetween('created_at', [$dateFrom, $dateTo.' 23:59:59'])->count(),
-            'completed_orders' => Order::where('status', 'completed')
-                ->whereBetween('created_at', [$dateFrom, $dateTo.' 23:59:59'])->count(),
-            'pending_orders' => Order::where('status', 'pending')
-                ->whereBetween('created_at', [$dateFrom, $dateTo.' 23:59:59'])->count(),
-            'cancelled_orders' => Order::where('status', 'cancelled')
-                ->whereBetween('created_at', [$dateFrom, $dateTo.' 23:59:59'])->count(),
-            'total_revenue' => Order::where('payment_status', 'paid')
-                ->whereBetween('created_at', [$dateFrom, $dateTo.' 23:59:59'])
-                ->sum('total_amount'),
-            'average_order_value' => Order::where('payment_status', 'paid')
-                ->whereBetween('created_at', [$dateFrom, $dateTo.' 23:59:59'])
-                ->avg('total_amount') ?? 0,
-            'total_items_sold' => DB::table('order_items')
-                ->join('orders', 'order_items.order_id', '=', 'orders.id')
-                ->where('orders.payment_status', 'paid')
-                ->whereBetween('orders.created_at', [$dateFrom, $dateTo.' 23:59:59'])
-                ->sum('order_items.quantity'),
-        ];
-
-        // คำนวณการเติบโตเทียบกับช่วงก่อนหน้า
-        $daysDiff = now()->parse($dateFrom)->diffInDays(now()->parse($dateTo));
-        $prevDateFrom = now()->parse($dateFrom)->subDays($daysDiff + 1)->format('Y-m-d');
-        $prevDateTo = now()->parse($dateFrom)->subDay()->format('Y-m-d');
-
-        $prevRevenue = Order::where('payment_status', 'paid')
-            ->whereBetween('created_at', [$prevDateFrom, $prevDateTo.' 23:59:59'])
-            ->sum('total_amount');
-
-        $prevOrders = Order::whereBetween('created_at', [$prevDateFrom, $prevDateTo.' 23:59:59'])->count();
-
-        $summary['revenue_growth'] = $prevRevenue > 0
-            ? round((($summary['total_revenue'] - $prevRevenue) / $prevRevenue) * 100, 1)
-            : 0;
-
-        $summary['orders_growth'] = $prevOrders > 0
-            ? round((($summary['total_orders'] - $prevOrders) / $prevOrders) * 100, 1)
-            : 0;
-
-        // 💰 GP / VAT / กองทุนผู้แนะนำ ในช่วงวันที่เลือก
-        $moneySplit = $this->orderMoneySplit($dateFrom, $dateTo);
-
-        return view('admin.ecommerce.reports', compact(
-            'moneySplit',
-            'salesReport',
-            'topProducts',
-            'categoryPerformance',
-            'orderStatusDistribution',
-            'customerStats',
-            'summary',
-            'dateFrom',
-            'dateTo',
-            'period'
-        ));
-    }
-
-    /**
-     * แปลง period preset เป็น date range
-     */
-    private function getDateRangeFromPeriod(string $period): array
-    {
-        return match ($period) {
-            'today' => [
-                'start' => now()->format('Y-m-d'),
-                'end' => now()->format('Y-m-d'),
+        return view('admin.ecommerce.reports', [
+            'period' => $period, 'now' => $now, 'before' => $before, 'customers' => $customers, 'placed' => $placed,
+            'topProducts' => $shop->topProducts($period), 'categories' => $shop->byCategory($period),
+            'moneySplit' => $this->orderMoneySplit($period->from->toDateString(), $period->to->toDateString()),
+            'metrics' => [
+                Metric::make('ยอดขาย', $now['net'] ?? null, $before['net'] ?? null, 'baht', note: 'รวมค่าส่ง'.(($now['refunded'] ?? 0) > 0 ? ' หักเงินคืน ฿'.number_format($now['refunded']).' แล้ว' : '')),
+                Metric::make('ออเดอร์ที่จ่ายแล้ว', $now['orders'] ?? null, $before['orders'] ?? null, 'count', note: 'สั่งเข้ามา '.number_format(array_sum($placed)).' ออเดอร์'),
+                Metric::make('เฉลี่ยต่อออเดอร์', $average($now), $average($before), 'baht'),
+                Metric::make('ชิ้นที่ขายได้', $shop->itemsSold($period), $shop->itemsSold($period, true), 'count'),
+                Metric::make('ลูกค้าที่ซื้อ', $customers['all'], $customersBefore['all'], 'count', note: 'ลูกค้าใหม่ '.number_format($customers['new']).' คน'),
             ],
-            'yesterday' => [
-                'start' => now()->subDay()->format('Y-m-d'),
-                'end' => now()->subDay()->format('Y-m-d'),
-            ],
-            'week' => [
-                'start' => now()->subDays(6)->format('Y-m-d'),
-                'end' => now()->format('Y-m-d'),
-            ],
-            'month' => [
-                'start' => now()->subDays(29)->format('Y-m-d'),
-                'end' => now()->format('Y-m-d'),
-            ],
-            'quarter' => [
-                'start' => now()->subDays(89)->format('Y-m-d'),
-                'end' => now()->format('Y-m-d'),
-            ],
-            'year' => [
-                'start' => now()->subYear()->format('Y-m-d'),
-                'end' => now()->format('Y-m-d'),
-            ],
-            default => [
-                'start' => now()->subDays(29)->format('Y-m-d'),
-                'end' => now()->format('Y-m-d'),
-            ],
-        };
+        ]);
     }
 
     /**
