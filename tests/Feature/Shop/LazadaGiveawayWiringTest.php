@@ -185,4 +185,41 @@ class LazadaGiveawayWiringTest extends TestCase
         MarketplaceProduct::query()->update(['mu_group' => 'charm', 'price' => 100]);
         $this->assertSame([$real->id], $sent(MuPickContext::proactive('facebook', 'u1')));
     }
+
+    public function test_pausing_what_is_already_there_can_be_undone_and_leaves_the_rest_alone(): void
+    {
+        $shopRow = fn (string $id, string $name, bool $hidden = false) => $this->makeProduct($this->seller, $this->store, [
+            'name' => $name, 'slug' => 'p-'.$id, 'sku' => 'LZDAFF-'.$id, 'is_affiliate' => true, 'is_hidden' => $hidden, 'external_platform' => 'lazada', 'external_product_id' => $id,
+        ]);
+        $gift = $shopRow(self::GIVEAWAY, self::NAMES[self::GIVEAWAY]);
+        $real = $shopRow(self::REAL, self::NAMES[self::REAL]);
+        $hiddenByAdmin = $shopRow('900004', '(ของแถม) DEWALT แบตเตอรี่ 20V 2.0Ah รุ่น DCB183P', true);
+        $giftRow = $this->row(self::GIVEAWAY, self::NAMES[self::GIVEAWAY]);
+        $realRow = $this->row(self::REAL, self::NAMES[self::REAL]);
+
+        $state = fn () => [
+            Product::whereIn('id', [$gift->id, $real->id, $hiddenByAdmin->id])->orderBy('id')->pluck('is_hidden')->all(),
+            MarketplaceProduct::whereIn('id', [$giftRow->id, $realRow->id])->orderBy('id')->pluck('is_active')->all(),
+        ];
+        $before = [[false, false, true], [true, true]];
+        $paused = [[true, false, true], [false, true]];
+        $this->assertSame($before, $state());
+
+        $this->artisan('lazada:pause-giveaways')->expectsOutputToContain('จะพัก ในร้าน 1 ชิ้น · ในแคตตาล็อก 1 ชิ้น')->assertSuccessful();
+        $this->assertSame($before, $state(), 'ไม่ใส่ --apply ต้องไม่แก้อะไร');
+
+        $this->artisan('lazada:pause-giveaways', ['--apply' => true])->assertSuccessful();
+        $this->assertSame($paused, $state());
+
+        // ทำซ้ำต้องไม่ลืมชิ้นที่พักไปรอบแรก และตัวเอาขึ้นร้านต้องไม่เปิดกลับ
+        $this->artisan('lazada:pause-giveaways', ['--apply' => true])->assertSuccessful();
+        $this->artisan('lazada:publish-storefront', ['account' => $this->account->id, '--visible' => true])->assertSuccessful();
+        $this->artisan('lazada:pause-giveaways', ['--undo' => true])->expectsOutputToContain('จะคืน ในร้าน 1 ชิ้น · ในแคตตาล็อก 1 ชิ้น')->assertSuccessful();
+        $this->assertSame($paused, $state());
+
+        $this->artisan('lazada:pause-giveaways', ['--undo' => true, '--apply' => true])->assertSuccessful();
+        $this->assertSame($before, $state(), 'คืนเฉพาะชิ้นที่คำสั่งนี้พัก ชิ้นที่แอดมินซ่อนเองต้องซ่อนต่อ');
+
+        $this->artisan('lazada:pause-giveaways', ['--undo' => true, '--apply' => true])->expectsOutputToContain('คืนแล้ว ในร้าน 0 ชิ้น')->assertSuccessful();
+    }
 }
