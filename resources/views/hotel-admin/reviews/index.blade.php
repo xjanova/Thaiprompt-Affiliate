@@ -1,126 +1,36 @@
 @extends('layouts.hotel-admin')
 
-@section('title', 'Reviews Management')
-@section('page-title', 'Reviews')
+@section('title', 'รีวิว')
+@section('page-title', 'รีวิว')
 
 @section('content')
-<div class="container-fluid p-4">
-    {{-- Header --}}
-    <div class="row mb-4">
-        <div class="col-12">
-            <div class="card border-0 shadow-sm">
-                <div class="card-body bg-gradient-primary text-white rounded">
-                    <h2 class="mb-2"><i class="fas fa-star me-2"></i>Reviews Management</h2>
-                    <p class="mb-0 opacity-75">View and manage hotel reviews</p>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    {{-- Statistics --}}
-    <div class="row mb-4">
-        <div class="col-md-3">
-            <div class="card border-0 shadow-sm">
-                <div class="card-body text-center">
-                    <i class="fas fa-star fa-3x text-warning mb-3"></i>
-                    <h3 class="mb-0">0.0</h3>
-                    <p class="text-muted mb-0">Average Rating</p>
-                </div>
-            </div>
-        </div>
-        <div class="col-md-3">
-            <div class="card border-0 shadow-sm">
-                <div class="card-body text-center">
-                    <i class="fas fa-comments fa-3x text-primary mb-3"></i>
-                    <h3 class="mb-0">0</h3>
-                    <p class="text-muted mb-0">Total Reviews</p>
-                </div>
-            </div>
-        </div>
-        <div class="col-md-3">
-            <div class="card border-0 shadow-sm">
-                <div class="card-body text-center">
-                    <i class="fas fa-clock fa-3x text-info mb-3"></i>
-                    <h3 class="mb-0">0</h3>
-                    <p class="text-muted mb-0">Pending Approval</p>
-                </div>
-            </div>
-        </div>
-        <div class="col-md-3">
-            <div class="card border-0 shadow-sm">
-                <div class="card-body text-center">
-                    <i class="fas fa-thumbs-up fa-3x text-success mb-3"></i>
-                    <h3 class="mb-0">0%</h3>
-                    <p class="text-muted mb-0">Positive Reviews</p>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    {{-- Filters --}}
-    <div class="row mb-4">
-        <div class="col-12">
-            <div class="card border-0 shadow-sm">
-                <div class="card-body">
-                    <form method="GET" action="{{ route('hotel-admin.reviews.index') }}">
-                        <div class="row g-3">
-                            <div class="col-md-3">
-                                <label class="form-label">Status</label>
-                                <select name="status" class="form-select">
-                                    <option value="">All</option>
-                                    <option value="pending">Pending</option>
-                                    <option value="approved">Approved</option>
-                                    <option value="rejected">Rejected</option>
-                                </select>
-                            </div>
-                            <div class="col-md-3">
-                                <label class="form-label">Rating</label>
-                                <select name="rating" class="form-select">
-                                    <option value="">All Ratings</option>
-                                    <option value="5">5 Stars</option>
-                                    <option value="4">4 Stars</option>
-                                    <option value="3">3 Stars</option>
-                                    <option value="2">2 Stars</option>
-                                    <option value="1">1 Star</option>
-                                </select>
-                            </div>
-                            <div class="col-md-3">
-                                <label class="form-label">Date From</label>
-                                <input type="date" name="date_from" class="form-control">
-                            </div>
-                            <div class="col-md-3">
-                                <label class="form-label">&nbsp;</label>
-                                <button type="submit" class="btn btn-primary w-100">
-                                    <i class="fas fa-filter me-2"></i>Filter
-                                </button>
-                            </div>
-                        </div>
+<div class="hotel-page an-page">
+    @if(session('success'))<div class="an-card" role="status"><div class="an-card-h" style="padding-bottom:16px"><i class="fas fa-circle-check" aria-hidden="true"></i> {{ session('success') }}</div></div>@endif
+    <nav class="an-pills" aria-label="เลือกรีวิวที่จะดู">
+        <a class="an-pill" href="{{ route('hotel-admin.reviews.index') }}" @if(! $unanswered) aria-current="true" @endif>ทั้งหมด {{ number_format($stats['count']) }}</a>
+        <a class="an-pill" href="{{ route('hotel-admin.reviews.index', ['show' => 'unanswered']) }}" @if($unanswered) aria-current="true" @endif>รอตอบ {{ number_format($stats['unanswered']) }}</a>
+    </nav>
+    @forelse($reviews as $review)
+        <section class="an-card">
+            <div class="an-card-h"><h2>{{ $review->guest_name }} ให้ {{ $review->overall_rating }} จาก 5</h2><p>{{ $review->created_at->locale('th')->isoFormat('D MMMM') }} {{ $review->created_at->year + 543 }}</p></div>
+            <div class="an-card-b">
+                @if($review->title)<strong>{{ $review->title }}</strong>@endif
+                <p style="margin:4px 0 12px; white-space:pre-line;">{{ $review->comment ?: 'ให้คะแนนอย่างเดียว ไม่ได้เขียนข้อความ' }}</p>
+                @if($review->hotel_response)<p class="an-note" style="white-space:pre-line; margin-bottom:12px;"><b>โรงแรมตอบ:</b> {{ $review->hotel_response }}</p>@endif
+                <details @if(! $review->hotel_response && $unanswered) open @endif>
+                    <summary class="an-link">{{ $review->hotel_response ? 'แก้คำตอบ' : 'ตอบรีวิวนี้' }}</summary>
+                    <form method="POST" action="{{ route('hotel-admin.reviews.reply', $review->id) }}" style="display:grid; gap:10px; margin-top:8px;">
+                        @csrf
+                        <label class="an-note" for="reply-{{ $review->id }}">คำตอบนี้คนทั่วไปเห็นได้</label>
+                        <textarea id="reply-{{ $review->id }}" name="response" class="an-input" rows="3" maxlength="2000" required>{{ $review->hotel_response }}</textarea>
+                        <button type="submit" class="an-btn" style="justify-self:start">บันทึกคำตอบ</button>
                     </form>
-                </div>
+                </details>
             </div>
-        </div>
-    </div>
-
-    {{-- Reviews List --}}
-    <div class="row">
-        <div class="col-12">
-            <div class="card border-0 shadow-sm">
-                <div class="card-body">
-                    {{-- Sample Review --}}
-                    <div class="text-center py-5">
-                        <i class="fas fa-comment-slash fa-4x text-muted mb-3"></i>
-                        <h4 class="text-muted">No Reviews Found</h4>
-                        <p class="text-muted">Reviews will appear here when guests leave feedback</p>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </div>
+        </section>
+    @empty
+        <section class="an-card"><div class="an-empty"><i class="fas fa-star" aria-hidden="true"></i><strong>{{ $unanswered ? 'ตอบครบทุกรีวิวแล้ว' : 'ยังไม่มีรีวิว' }}</strong>@unless($unanswered)<p>ลูกค้ารีวิวได้หลังเช็กเอาต์</p>@endunless</div></section>
+    @endforelse
+    {{ $reviews->links('pagination::bootstrap-5') }}
 </div>
-
-<style>
-.bg-gradient-primary {
-    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-}
-</style>
 @endsection
