@@ -107,6 +107,8 @@
         </div>
     </div>
 
+    @include('admin.partials.product-options', ['optionEditRoute' => 'admin.official-shop.products.edit'])
+
     @if($product->short_description || $product->description)
         <div class="tr-card p-5">
             <div class="text-base font-semibold mb-[8px]"><i class="fas fa-align-left [color:var(--accent1)]"></i> คำอธิบายสินค้า</div>

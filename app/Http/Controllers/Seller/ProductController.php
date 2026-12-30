@@ -93,7 +93,7 @@ class ProductController extends Controller
      */
     public function create()
     {
-        $categories = ProductCategory::active()->orderBy('name')->get();
+        $categories = ProductCategory::forSellers()->orderBy('name')->get();
 
         return view('seller.products.create', array_merge(
             compact('categories'),
@@ -300,7 +300,7 @@ class ProductController extends Controller
             return redirect()->route('seller.products.edit', $product->parent_product_id);
         }
 
-        $categories = ProductCategory::active()->orderBy('name')->get();
+        $categories = ProductCategory::forSellers()->orderBy('name')->get();
 
         return view('seller.products.edit', array_merge(
             compact('product', 'categories'),

@@ -53,6 +53,7 @@ class ShopCheckoutService
         private readonly WalletService $wallets,
         private readonly PricingEngine $pricing,
         private readonly ShopOrderNotifier $notifier,
+        private readonly \App\Services\Sourcing\SourcingOrderCheck $sourceCheck,
     ) {}
 
     /** ช่องทางที่สั่งซื้อ (บันทึกใน metadata ของรายการเงิน) */
@@ -153,6 +154,14 @@ class ShopCheckoutService
                 }
 
                 return $replay;
+            } catch (ShopException $e) {
+                if ($e->errorCode !== ShopException::SOURCE_CHECKING) {
+                    throw $e;
+                }
+                // สั่งให้เครื่องเริ่มเช็กหลัง transaction ย้อนกลับแล้ว ไม่งั้นงานเช็กหายไปด้วย
+                $check = $this->sourceCheck->status($user, \App\Models\Product::whereKey($e->context['product_ids'])->get(), true);
+
+                throw ShopException::make(ShopException::SOURCE_CHECKING, $check['message'] ?? $e->getMessage(), 409, ['state' => $check['state']]);
             }
 
             $payments = [];
@@ -435,6 +444,14 @@ class ShopCheckoutService
                     'shortfall' => round($grandTotal - $balance, 2),
                 ]);
             }
+        }
+
+        // 🏬 ของจาก Lazada: ต้องเพิ่งเช็กกับ Lazada แล้วว่ามีของ ถึงจะรับเงิน (เจ้าของสั่ง 2026-12-30)
+        $unchecked = $this->sourceCheck->waiting($lines->pluck('product'));
+        if ($unchecked->isNotEmpty()) {
+            throw ShopException::make(ShopException::SOURCE_CHECKING, 'ร้านต้นทางยังมีของ กดสั่งซื้ออีกครั้งได้เลย', 409, [
+                'product_ids' => $unchecked->pluck('product_id')->all(),
+            ]);
         }
 
         // 8) สร้างออเดอร์ทีละร้าน (checkout_group มาจากผู้เรียก — ผูกกับ Idempotency-Key ที่จองไว้)

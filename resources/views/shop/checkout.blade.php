@@ -353,7 +353,7 @@
                                         <span style="display:block; font-size:13px; font-weight:600; color:var(--ink); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">{{ $item->product->name ?? 'สินค้า' }}</span>
                                         <span class="tp-muted" style="font-size:12px;">× {{ (int) $item->quantity }}</span>
                                     </span>
-                                    <span class="tp-num" style="font-weight:700; font-size:13px; color:var(--ink);">฿{{ number_format((float) ($item->product->price ?? 0) * (int) $item->quantity, 2) }}</span>
+                                    <span class="tp-num" style="font-weight:700; font-size:13px; color:var(--ink);" x-text="money(lineTotal({{ (int) $item->id }}, {{ round((float) ($item->product->price ?? 0) * (int) $item->quantity, 2) }}))">฿{{ number_format((float) ($item->product->price ?? 0) * (int) $item->quantity, 2) }}</span>
                                 </div>
                             @endforeach
                         </div>
@@ -403,7 +403,13 @@
 
                         <x-turnstile point="checkout" />
 
-                        <p x-show="blockReason()" x-cloak x-text="blockReason()" class="sf-note sf-note-warn" style="margin:0; font-size:12.5px;"></p>
+                        {{-- ของจาก Lazada: เช็กกับร้านต้นทางก่อนรับเงิน --}}
+                        <div x-show="sourceWaiting()" x-cloak class="sf-note sf-note-info" role="status" style="margin:0; font-size:12.5px;">
+                            <i class="fas" :class="sourceTries < sourceMaxTries && sourceState() === 'checking' ? 'fa-spinner fa-spin' : 'fa-circle-info'"></i>
+                            <span x-text="sourceText()"></span>
+                            <button type="button" class="tp-btn tp-btn-sm" style="margin-top:8px;" x-show="sourceTries >= sourceMaxTries" @click="restartSource()"><i class="fas fa-rotate"></i> เช็กอีกครั้ง</button>
+                        </div>
+                        <p x-show="blockReason() && blockReason() !== sourceText()" x-cloak x-text="blockReason()" class="sf-note sf-note-warn" style="margin:0; font-size:12.5px;"></p>
                         <button type="submit" class="sf-btn3d is-block" style="min-height:56px; font-size:16px;" data-tour="order.checkout.submit" :class="(!canSubmit() || submitting) && 'is-disabled'" :disabled="submitting">
                             <i class="fas" :class="submitting ? 'fa-spinner fa-spin' : 'fa-lock'"></i>
                             <span x-text="submitting ? 'กำลังสร้างคำสั่งซื้อ...' : submitLabel()">ยืนยันคำสั่งซื้อ</span>
@@ -467,12 +473,17 @@
             loading: false,
             submitting: false,
             seq: 0,
+            // ของจาก Lazada: ถามสถานะทุก 4 วินาที ไม่เกิน 5 นาที แล้วให้ลูกค้ากดเช็กเอง
+            sourceTimer: null,
+            sourceTries: 0,
+            sourceMaxTries: 75,
             pin: { open: false, addressId: null, lat: null, lng: null, locating: false, saving: false, error: '' },
             map: null,
             marker: null,
 
             init() {
                 if (!this.quote || this.couponApplied) { this.requote(); }
+                this.watchSource();
                 if (cfg.openPinFor) { this.$nextTick(() => this.openPin(Number(cfg.openPinFor))); }
             },
 
@@ -513,6 +524,44 @@
                 return Number(this.quote.summary[key] || 0);
             },
             grand() { return this.quote && this.quote.summary ? Number(this.quote.summary.grand_total || 0) : Number(cfg.fallbackTotal || 0); },
+            lineTotal(id, fallback) {
+                const line = this.quote && Array.isArray(this.quote.items) ? this.quote.items.find(i => i.id === id) : null;
+                return line ? Number(line.line_total || 0) : fallback;
+            },
+            goneItem() { return this.quote && Array.isArray(this.quote.items) ? this.quote.items.find(i => !i.is_available) : null; },
+
+            // ── ของจาก Lazada ต้องเช็กกับร้านต้นทางก่อนรับเงิน ──
+            sourceState() { return (this.quote && this.quote.source_check && this.quote.source_check.state) || 'ready'; },
+            sourceWaiting() { return this.sourceState() !== 'ready'; },
+            sourceText() {
+                if (!this.sourceWaiting()) { return ''; }
+                if (this.sourceTries >= this.sourceMaxTries) { return 'เช็กกับร้านต้นทางนานกว่าปกติ ยังไม่ตัดเงิน'; }
+                return this.sourceState() === 'checking'
+                    ? 'กำลังเช็กว่าร้านต้นทางยังมีของ รอสักครู่ เช็กเสร็จแล้วปุ่มจะกดได้เอง'
+                    : this.quote.source_check.message;
+            },
+            restartSource() { this.sourceTries = 0; this.watchSource(true); },
+            watchSource(now) {
+                clearTimeout(this.sourceTimer);
+                if (!this.sourceWaiting()) { this.sourceTries = 0; return; }
+                if (this.sourceTries >= this.sourceMaxTries) { return; }
+                this.sourceTimer = setTimeout(async () => {
+                    // กำลังคิดยอดใหม่หรือกำลังส่งอยู่ ไม่แทรก
+                    if (!this.loading && !this.submitting) {
+                        this.sourceTries++;
+                        const before = this.grand();
+                        await this.requote(false, true);
+                        if (!this.sourceWaiting() && !this.loading) {
+                            const gone = this.goneItem();
+                            if (gone) { window.tpShop.notify(gone.name + ' หมดแล้วที่ร้านต้นทาง', 'error'); }
+                            else if (Math.abs(this.grand() - before) > 0.004) { window.tpShop.notify('ราคาล่าสุดจากร้านต้นทางเปลี่ยน ยอดใหม่ ' + this.money(this.grand()), 'info'); }
+                            else { window.tpShop.notify('ร้านต้นทางยังมีของ สั่งซื้อได้เลย', 'success'); }
+                        }
+                    }
+                    this.watchSource();
+                }, now ? 0 : 4000);
+            },
+
             walletShort() { return this.payment === 'wallet' && Number(cfg.walletBalance) + 0.0001 < this.grand(); },
 
             blockReason() {
@@ -522,8 +571,10 @@
                 if (this.delivery === 'pickup' && !this.pickupAvailable()) { return 'รับที่ร้านไม่ได้ กรุณาเลือกวิธีจัดส่งอื่น'; }
                 if (this.payment === 'promptpay' && !cfg.promptpayEnabled) { return 'พร้อมเพย์ยังไม่เปิดให้บริการ'; }
                 if (this.payment === 'tpix' && !cfg.tpixEnabled) { return 'ยังชำระด้วยเหรียญ TPIX ไม่ได้ในขณะนี้'; }
+                const gone = this.goneItem();
+                if (gone) { return gone.name + ': ' + (gone.unavailable_reason || 'สั่งซื้อไม่ได้แล้ว') + ' กรุณากลับไปแก้ที่ตะกร้า'; }
                 if (this.walletShort()) { return 'ยอดเงินในกระเป๋าไม่พอ กรุณาเติมเงินหรือเลือกวิธีอื่น'; }
-                return '';
+                return this.sourceText();
             },
             canSubmit() { return !this.loading && this.blockReason() === ''; },
             submitLabel() {
@@ -580,9 +631,10 @@
             },
             removeCoupon() { this.couponApplied = ''; this.couponInput = ''; this.requote(); },
 
-            async requote(fromCoupon) {
+            // quiet = ถามสถานะเบื้องหลัง ไม่ขึ้น "กำลังคำนวณยอด" และไม่แจ้งเตือนเมื่อเน็ตสะดุด (รอบหน้าถามใหม่เอง)
+            async requote(fromCoupon, quiet) {
                 const mySeq = ++this.seq;
-                this.loading = true;
+                if (!quiet) { this.loading = true; }
                 try {
                     const params = new URLSearchParams();
                     if (this.addressId) { params.set('address_id', this.addressId); }
@@ -592,10 +644,11 @@
                     const data = await res.json().catch(() => null);
                     if (mySeq !== this.seq) { return; }
                     if (!res.ok || !data || !data.success) {
-                        window.tpShop.notify((data && data.message) || 'คำนวณยอดไม่สำเร็จ กรุณาลองใหม่', 'error');
+                        if (!quiet) { window.tpShop.notify((data && data.message) || 'คำนวณยอดไม่สำเร็จ กรุณาลองใหม่', 'error'); }
                         return;
                     }
                     this.quote = data.data;
+                    if (!quiet) { this.watchSource(); }
                     if (this.quote.coupon_error && this.couponApplied) {
                         if (fromCoupon) { window.tpShop.notify(this.quote.coupon_error.message, 'error'); }
                         this.couponApplied = '';
@@ -614,7 +667,7 @@
                         this.requote();
                     }
                 } catch (e) {
-                    if (mySeq === this.seq) { window.tpShop.notify('เชื่อมต่อไม่สำเร็จ กรุณาลองใหม่', 'error'); }
+                    if (mySeq === this.seq && !quiet) { window.tpShop.notify('เชื่อมต่อไม่สำเร็จ กรุณาลองใหม่', 'error'); }
                 } finally {
                     if (mySeq === this.seq) { this.loading = false; }
                 }

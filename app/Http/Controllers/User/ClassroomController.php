@@ -159,7 +159,7 @@ class ClassroomController extends Controller
             return view($model->isArticle() ? 'user.classroom.lesson-article' : 'user.classroom.lesson-exercise', [
                 'lesson' => $detail,
                 // หน้าจอของบทนี้มีภาพที่ใส่เลขกำกับไว้ในคู่มือแล้ว → โชว์ชุดนั้นแทนภาพเปล่า
-                'topic' => $this->guides->topicForRoute($detail['screen']['route'] ?? null),
+                'topic' => $this->guides->topicForRoute($detail['screen']['route'] ?? null, $detail['screen']['guide'] ?? null),
                 'pageTitle' => $model->title,
             ]);
         }

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\QrBarcode;
+use App\Models\VendorStore;
 use App\Services\Qr\QrContent;
 use App\Services\Qr\QrSourceService;
 use App\Services\Qr\QrStudioService;
@@ -75,6 +76,38 @@ class QrBarcodeController extends Controller
 
         // หน้าของคนที่ล็อกอินมีลิงก์ร้านและข้อมูลส่วนตัว ห้ามเบราว์เซอร์หรือแคชกลางเก็บไว้
         return $user ? $response->header('Cache-Control', 'no-store, private') : $response;
+    }
+
+    /**
+     * ป้ายไวนิลหน้าร้าน (1 · 2 · 3 เมตร) — ชื่อร้าน + QR ไปหน้าร้าน วาดและทำไฟล์ในเบราว์เซอร์
+     *
+     * ร้านมาจากบัญชีที่ล็อกอินอยู่เท่านั้น ไม่รับเลขร้านจาก request · ?shop=market เลือกร้านตลาดไทยพร้อมก่อน
+     */
+    public function vinyl(Request $request)
+    {
+        $shops = $this->sources->shopSignsFor($request->user());
+        $pick = (int) array_search($request->query('shop'), array_column($shops, 'key'), true);
+
+        return response()->view('frontend.qr-barcode.vinyl', [
+            'pageType' => 'qr-barcode',
+            'vinyl' => [
+                'shops' => $shops,
+                'pick' => $pick,
+                'assets' => collect(['nongprom' => 'nongprom.webp', 'rider' => 'rider.webp', 'kanok' => 'kanok-gold.webp', 'logo' => 'logo-dark.svg'])
+                    ->map(fn (string $f) => asset('images/vinyl/'.$f).'?v='.filemtime(public_path('images/vinyl/'.$f)))->all(),
+            ],
+        ])->header('Cache-Control', 'no-store, private');
+    }
+
+    /**
+     * คนสแกน QR บนป้ายหน้าร้าน → หน้าร้านปัจจุบันของร้านนั้น
+     */
+    public function shopSign(int $store)
+    {
+        $slug = VendorStore::whereKey($store)->value('store_slug');
+        abort_if(! $slug, 404);
+
+        return redirect()->route('store.show', $slug);
     }
 
     /**

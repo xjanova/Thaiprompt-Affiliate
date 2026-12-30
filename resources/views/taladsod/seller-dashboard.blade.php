@@ -68,6 +68,7 @@
             </div>
             <div class="nvm-hero__actions nvm-td-acts">
                 <a class="nvm-btn nvm-btn--ghost nvm-btn--sm" href="{{ route('taladsod.seller', $seller->id) }}" target="_blank" rel="noopener"><svg class="nvm-ico"><use href="#nvm-i-store"/></svg>ดูหน้าร้านแบบลูกค้า</a>
+                <a data-tour="market-shop.dashboard.vinyl" class="nvm-btn nvm-btn--ghost nvm-btn--sm" href="{{ route('qr-barcode.vinyl', ['shop' => 'market']) }}"><svg class="nvm-ico"><use href="#nvm-i-qr"/></svg>ป้ายไวนิลหน้าร้าน</a>
             </div>
         </div>
         @if($seller->shop_image)

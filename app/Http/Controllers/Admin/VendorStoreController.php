@@ -102,12 +102,12 @@ class VendorStoreController extends Controller
     public function show(VendorStore $store)
     {
         $store->load(['user', 'package', 'products' => function ($query) {
-            $query->with('images')->latest()->limit(10);
+            $query->mainRows()->with('images')->latest()->limit(10);
         }]);
 
         // สถิติร้านค้า
         $stats = [
-            'products_count' => $store->products()->count(),
+            'products_count' => $store->products()->mainRows()->count(),
             'orders_count' => $store->orders()->count(),
             'total_revenue' => $store->orders()
                 ->where('payment_status', 'paid')

@@ -464,6 +464,7 @@ return [
                 ['label' => 'คำค้นและแคมเปญ', 'route' => 'admin.lazada-hub.sourcing.keywords', 'icon' => 'fas fa-tags'],
                 ['label' => 'รอสั่งซื้อที่ Lazada', 'route' => 'admin.lazada-hub.sourcing.purchases', 'icon' => 'fas fa-cart-shopping'],
                 ['label' => 'แคตตาล็อก', 'route' => 'admin.lazada-hub.catalog.index', 'icon' => 'fas fa-layer-group'],
+                ['label' => 'เช็กสต็อกสินค้าลิงก์', 'route' => 'admin.lazada-hub.link-stock.index', 'icon' => 'fas fa-boxes-stacked'],
                 ['label' => 'นำเข้าสินค้าเข้าแคตตาล็อก', 'route' => 'admin.lazada-hub.catalog.import', 'icon' => 'fas fa-cloud-download-alt'],
                 ['label' => 'นำเข้าอัตโนมัติ', 'route' => 'admin.lazada-hub.auto-import.index', 'icon' => 'fas fa-robot'],
                 ['label' => 'นำเข้าเป็นสินค้าขายเอง', 'route' => 'admin.ecommerce.lazada-import.form', 'icon' => 'fas fa-cloud-download-alt'],
@@ -968,6 +969,7 @@ return [
                 ['label' => 'คูปองร้าน', 'route' => 'seller.coupons.index'],
                 ['label' => 'โปรโมทสินค้าใหม่', 'route' => 'seller.marketing.select-product'],
                 ['label' => 'QR และป้ายสินค้า', 'route' => 'qr-barcode.index', 'description' => 'ทำ QR ป้ายราคา และป้ายตั้งโต๊ะจากสินค้าในร้าน'],
+                ['label' => 'ป้ายไวนิลหน้าร้าน', 'route' => 'qr-barcode.vinyl', 'description' => 'ดาวน์โหลดป้าย 1-3 เมตร มีชื่อร้านและ QR พร้อมส่งร้านพิมพ์'],
                 ['label' => 'คะแนนและรีวิวร้าน', 'route' => 'seller.store-rating.index'],
                 ['label' => 'รางวัลร้าน / Premium', 'route' => 'seller.achievements.index'],
             ],
@@ -1105,6 +1107,9 @@ return [
             'route' => null,
             'order' => 4.5,
             'permissions' => [],
+            // ซ่อนไว้จนกว่าจะมีแพ็กเกจร้านที่เปิดสิทธิ์รับชำระเงินตรง (App\Support\DirectPayment)
+            'condition' => 'directPaymentOffered',
+            'strict_condition' => true,
             'badge' => 'Enterprise',
             'badge_color' => 'bg-gradient-to-r from-yellow-500 to-amber-500',
             'submenu' => [
@@ -1387,6 +1392,7 @@ return [
                 ['label' => '📁 คลังเอกสารและคลิป', 'route' => 'user.marketing.library.index', 'description' => 'โหลดแผ่นพับ รูป สไลด์ และคลิปช่องไทยพร้อม'],
                 ['label' => 'สตูดิโอ QR และบาร์โค้ด', 'route' => 'qr-barcode.index', 'description' => 'QR จากสินค้าในร้าน ป้ายตั้งโต๊ะ และป้ายราคา'],
                 ['label' => 'คลัง QR ของฉัน', 'route' => 'qr-barcode.library', 'description' => 'ดูยอดสแกนและเปลี่ยนปลายทาง'],
+                ['label' => 'ป้ายไวนิลหน้าร้าน', 'route' => 'qr-barcode.vinyl', 'description' => 'ป้ายติดหน้าร้าน มีชื่อร้านและ QR ของร้านคุณ'],
                 ['label' => 'จำลองรายได้', 'route' => 'user.mlm.income-simulator', 'description' => 'ลองทุกบทบาทด้วยอัตราจริงของระบบ'],
                 ['label' => 'จำลองปันผล', 'route' => 'user.mlm.dividend-simulator', 'description' => 'หนึ่งออเดอร์แบ่ง GP ค่าส่ง ค่าหิ้ว และ PV ให้ใครเท่าไร'],
             ],

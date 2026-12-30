@@ -60,6 +60,10 @@
     @endphp
     <x-royal.stats :items="$trStats" />
 
+    @if($product->source_hidden_at)
+        <x-royal.alert tone="warning">พักขายตั้งแต่ {{ $product->source_hidden_at->timezone('Asia/Bangkok')->format('d/m/Y H:i') }} น. เพราะ Lazada ไม่ยืนยันว่ายังมีของ จะกลับมาเองเมื่อมีของ <a class="tr-link" href="{{ route('admin.lazada-hub.link-stock.index', ['q' => $product->external_product_id]) }}">ดูหรือสั่งให้แสดงต่อ</a></x-royal.alert>
+    @endif
+
     <div class="grid [grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr))] gap-[16px] items-start">
         {{-- รูปสินค้า --}}
         <div class="tr-card p-5" x-data="{ active: 0 }">
@@ -132,6 +136,8 @@
             </div>
         </div>
     </div>
+
+    @include('admin.partials.product-options', ['optionEditRoute' => 'admin.ecommerce.products.edit'])
 
     @if($product->is_blocked)
         <div class="tr-card ![border-left:4px_solid_var(--tr-danger)] p-5">

@@ -288,7 +288,7 @@ class EveAdminBrain
     private function products(): array
     {
         return [
-            'live' => $this->safeCount('products', fn ($q) => $q->where('is_active', 1)->where('is_hidden', 0)->whereNull('deleted_at')),
+            'live' => $this->safeCount('products', fn ($q) => $q->where('is_active', 1)->where('is_hidden', 0)->whereNull('source_hidden_at')->whereNull('deleted_at')),
             'affiliate' => Schema::hasColumn('products', 'is_affiliate')
                 ? $this->safeCount('products', fn ($q) => $q->where('is_affiliate', 1)->whereNull('deleted_at'))
                 : 0,

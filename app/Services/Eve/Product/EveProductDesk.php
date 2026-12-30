@@ -378,7 +378,7 @@ class EveProductDesk
     {
         return $this->categoryCache[$channel ?? ''] ??= match ($channel) {
             EveProductDraft::CHANNEL_FRESH => FreshMarketCategory::active()->orderBy('sort_order')->pluck('name', 'id')->all(),
-            EveProductDraft::CHANNEL_SHOP => ProductCategory::active()->orderBy('name')->pluck('name', 'id')->all(),
+            EveProductDraft::CHANNEL_SHOP => ProductCategory::forSellers()->orderBy('name')->pluck('name', 'id')->all(),
             default => [],
         };
     }

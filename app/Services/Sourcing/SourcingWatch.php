@@ -2,7 +2,6 @@
 
 namespace App\Services\Sourcing;
 
-use App\Models\MarketplaceAccount;
 use App\Models\Sourcing\SourcedProduct;
 use App\Services\Marketplace\LazadaAffiliateService;
 
@@ -24,12 +23,10 @@ class SourcingWatch
     public function run(): array
     {
         $out = ['asked' => 0, 'seen' => 0, 'changed' => 0, 'error' => null];
-        $account = MarketplaceAccount::where('status', 'active')->orderBy('id')->get()
-            ->first(fn (MarketplaceAccount $a) => filled($a->cred('user_token', '')));
-        if (! $account) {
+        $api = LazadaAffiliateService::forActiveAccount();
+        if (! $api) {
             return ['error' => 'ไม่มีบัญชี Lazada Affiliate ที่มี User Token'] + $out;
         }
-        $api = new LazadaAffiliateService($account);
 
         SourcedProduct::where('platform', 'lazada')->where('status', SourcedProduct::ACTIVE)->whereHas('product')
             ->chunkById(self::BATCH, function ($sources) use ($api, &$out) {

@@ -150,5 +150,5 @@
         return buildPdf(images, pages);
     }
 
-    global.TpBusinessCardPrint = { pdf: pdf, tile: tile };
+    global.TpBusinessCardPrint = { pdf: pdf, tile: tile, build: buildPdf };
 })(window);

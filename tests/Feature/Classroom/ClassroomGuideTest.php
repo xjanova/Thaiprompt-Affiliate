@@ -3,6 +3,7 @@
 namespace Tests\Feature\Classroom;
 
 use App\Models\User;
+use App\Models\VendorPackage;
 use App\Services\Classroom\ClassroomGuideCatalog;
 use App\Services\Marketplace\MarketTimeouts;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -36,6 +37,11 @@ class ClassroomGuideTest extends TestCase
 
         Cache::flush();
         $this->resetClassroom();
+        // บทรับชำระเงินตรงซ่อนอยู่จนกว่าจะมีแพ็กเกจที่เปิดสิทธิ์ (DirectPayment) — เปิดไว้ในเทสต์เพื่อตรวจบทนั้นด้วย
+        VendorPackage::create([
+            'package_name' => 'ทดสอบ', 'package_slug' => 'direct-payment-test', 'display_name' => 'แพ็กเกจทดสอบ',
+            'price' => 0, 'commission_rate' => 5, 'is_active' => true, 'allow_direct_payment' => true,
+        ]);
     }
 
     private function member(): User

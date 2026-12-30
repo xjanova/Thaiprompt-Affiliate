@@ -1889,7 +1889,7 @@ class EveAssistantController extends Controller
             ->get([
                 'id', 'name', 'slug', 'price', 'main_image_url', 'is_affiliate',
                 'affiliate_url', 'external_platform', 'brand', 'short_description',
-                'is_featured', 'sales_count',
+                'is_featured', 'sales_count', 'variant_options', 'parent_product_id',
             ]);
     }
 
@@ -1958,7 +1958,9 @@ class EveAssistantController extends Controller
         $affiliateUrl = trim((string) $p->affiliate_url);
 
         // รับเฉพาะ http/https (กันค่าแปลกปลอมในคอลัมน์กลายเป็นลิงก์อันตราย เช่น javascript:)
+        //    ยกเว้นชิ้นที่มีหลายขนาด/สี: ต้องเลือกแบบก่อนในหน้าสินค้าของเรา (ปุ่มซื้อในหน้านั้นเป็นลิงก์แอฟฟิลิเอต)
         $isExternal = (bool) $p->is_affiliate
+            && ! $p->hasVariantOptions()
             && $affiliateUrl !== ''
             && preg_match('#^https?://#i', $affiliateUrl) === 1;
 

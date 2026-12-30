@@ -47,11 +47,12 @@ class ECommerceController extends Controller
 
         // Main statistics
         $stats = [
-            'total_products' => Product::count(),
-            'active_products' => Product::where('is_active', true)->count(),
-            'out_of_stock' => Product::where('stock_status', 'out_of_stock')->count(),
+            // สินค้า 1 ชิ้นที่มีหลายสี/หลายขนาดนับเป็น 1
+            'total_products' => Product::mainRows()->count(),
+            'active_products' => Product::mainRows()->where('is_active', true)->count(),
+            'out_of_stock' => Product::mainRows()->where('stock_status', 'out_of_stock')->count(),
             // "ใกล้หมด" = สต็อก <= เกณฑ์ (ไม่มีค่า low_stock ใน enum stock_status)
-            'low_stock' => Product::lowStock()->count(),
+            'low_stock' => Product::mainRows()->lowStock()->count(),
 
             'total_orders' => Order::count(),
             'pending_orders' => Order::where('status', 'pending')->count(),
@@ -96,6 +97,7 @@ class ECommerceController extends Controller
 
         // Low stock products
         $lowStockProducts = Product::with('images')
+            ->mainRows()
             ->where('track_inventory', true)
             ->where('stock_quantity', '<=', DB::raw('low_stock_threshold'))
             ->orderBy('stock_quantity', 'asc')
@@ -179,15 +181,17 @@ class ECommerceController extends Controller
      */
     public function products(Request $request)
     {
-        $query = Product::with(['category', 'seller', 'images', 'store']);
+        // สินค้า 1 ชิ้น = 1 แถว · สีและขนาดอยู่ในหน้าของสินค้านั้น
+        $query = Product::with(['category', 'seller', 'images', 'store'])->mainRows()->withCount('variants');
 
-        // Search
+        // Search (รหัส SKU ของสี/ขนาด หาเจอสินค้าหลัก)
         if ($request->filled('search')) {
             $search = $request->search;
             $query->where(function ($q) use ($search) {
                 $q->where('name', 'like', "%{$search}%")
                     ->orWhere('sku', 'like', "%{$search}%")
-                    ->orWhere('description', 'like', "%{$search}%");
+                    ->orWhere('description', 'like', "%{$search}%")
+                    ->orWhereHas('variants', fn ($variant) => $variant->where('sku', $search));
             });
         }
 
@@ -383,6 +387,11 @@ class ECommerceController extends Controller
      */
     public function showProduct(Product $product)
     {
+        if ($product->isVariant() && $product->parent_product_id) {
+            // สี/ขนาดไม่มีหน้าของตัวเอง ดูรวมกันในสินค้าหลัก
+            return redirect()->route('admin.ecommerce.products.show', $product->parent_product_id);
+        }
+
         $product->load(['category', 'seller', 'images', 'reviews.user']);
 
         // Get product statistics
@@ -395,7 +404,9 @@ class ECommerceController extends Controller
 
         $categories = ProductCategory::orderBy('name')->get();
 
-        return view('admin.ecommerce.products.show', compact('product', 'stats', 'categories'));
+        $optionRows = Product::where('parent_product_id', $product->id)->orderBy('variant_sort')->orderBy('id')->get();
+
+        return view('admin.ecommerce.products.show', compact('product', 'stats', 'categories', 'optionRows'));
     }
 
     /**
@@ -510,7 +521,8 @@ class ECommerceController extends Controller
             // Handle checkboxes
             $validated['is_active'] = $request->has('is_active');
             $validated['is_featured'] = $request->has('is_featured');
-            $validated['is_hidden'] = $request->has('is_hidden');
+            // แถวสี/ขนาดต้องซ่อนเสมอ ไม่งั้นจะโผล่เป็นสินค้าอีกชิ้นในร้าน
+            $validated['is_hidden'] = $product->isVariant() || $request->has('is_hidden');
             $validated['track_inventory'] = $request->has('track_inventory');
 
             // Update slug if name changed (with uniqueness check)
@@ -550,6 +562,7 @@ class ECommerceController extends Controller
                 ?? $request->free_shipping_min_amount_weight;
 
             $product->update($validated);
+            app(\App\Services\Seller\ProductVariantService::class)->afterAdminSave($product);
 
             // 🏪 อัตรา GP รายสินค้า/ราคาเปลี่ยน → ราคาออนไลน์ = ราคาร้าน + GP ปัจจุบัน (ทำหลัง commit)
             \App\Jobs\SyncOnlinePricesJob::productAfterCommit((int) $product->id);

@@ -2464,6 +2464,13 @@ Route::prefix('lazada-hub')->name('lazada-hub.')->group(function () {
         Route::post('/clear', [\App\Http\Controllers\Admin\LazadaHub\FlashDealsController::class, 'clear'])->name('clear');
     });
 
+    // 📦 สินค้าลิงก์ยังมีของที่ Lazada ไหม — ซ่อน/คืนอัตโนมัติ
+    Route::prefix('link-stock')->name('link-stock.')->controller(\App\Http\Controllers\Admin\LazadaHub\LinkStockController::class)->group(function () {
+        Route::get('/', 'index')->name('index');
+        Route::put('/', 'update')->name('update');
+        Route::post('/{product}/keep', 'keep')->name('keep')->whereNumber('product');
+    });
+
     // 🛒 แม่หมอเสนอสินค้า — เปิด/ปิดรายจุดยิง + หน่วงเวลาก่อนส่ง (นาที)
     Route::prefix('mu-offer')->name('mu-offer.')->group(function () {
         Route::get('/', [\App\Http\Controllers\Admin\LazadaHub\MuOfferController::class, 'index'])->name('index');

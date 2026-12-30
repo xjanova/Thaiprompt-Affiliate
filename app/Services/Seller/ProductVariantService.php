@@ -4,7 +4,9 @@ namespace App\Services\Seller;
 
 use App\Models\MlmProductPv;
 use App\Models\Product;
+use App\Models\Sourcing\SourcedProduct;
 use App\Services\Pricing\PricingEngine;
+use App\Services\Shop\OutsideProductMerger;
 use App\Support\TransactionGuard;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -239,6 +241,13 @@ class ProductVariantService
      */
     public function sync(Product $parent, array $payload): void
     {
+        // สินค้าลิงก์ร้านต้นทางที่รวมไว้: แต่ละแบบเป็นหน้าขายของตัวเองบน Lazada แก้จากฟอร์มร้านไม่ได้
+        if ($this->isOutsideGroup($parent)) {
+            $this->refreshParent($parent);
+
+            return;
+        }
+
         if (! $payload['enabled']) {
             $this->disable($parent);
 
@@ -257,6 +266,8 @@ class ProductVariantService
         $this->assertSkusFree($parent, $payload['rows'], $existing);
 
         $products = app(SellerProductService::class);
+        // ร้านทางการ: ราคาที่กรอก = ราคาที่ลูกค้าจ่าย ไม่มีราคาร้านแยก
+        $official = app(PricingEngine::class)->isOfficialProduct($parent);
         $keep = [];
 
         foreach ($payload['rows'] as $signature => $row) {
@@ -275,7 +286,7 @@ class ProductVariantService
                 'variant_label' => mb_substr($row['label'], 0, 191),
                 'variant_signature' => $signature,
                 'variant_sort' => $row['sort'],
-                'store_price' => $row['price'],
+                'store_price' => $official ? null : $row['price'],
                 'price' => $row['price'],
                 'is_active' => $row['active'],
             ];
@@ -346,7 +357,8 @@ class ProductVariantService
      */
     public function propagate(Product $parent): void
     {
-        if (! $parent->hasVariantOptions()) {
+        // ตัวเลือกของสินค้าลิงก์ร้านต้นทางมีชื่อ/รูป/ลิงก์ของตัวเอง ห้ามทับด้วยของสินค้าหลัก
+        if (! $parent->hasVariantOptions() || $this->isOutsideGroup($parent)) {
             return;
         }
 
@@ -365,10 +377,33 @@ class ProductVariantService
     }
 
     /**
+     * หลังแอดมินแก้สินค้าตรง ๆ: ส่งค่าที่ใช้ร่วมไปทุกแบบ แล้วให้ราคาและสต็อกของสินค้าหลักตรงกับแบบที่ขายอยู่
+     *
+     * ของที่นำเข้าจากต้นทางแต่ละแบบมีทุนและรูปของตัวเอง และได้ชื่อ/หมวดใหม่ตอนตรวจรอบถัดไป → ไม่เขียนทับ
+     */
+    public function afterAdminSave(Product $product): void
+    {
+        $parent = $product->isVariant() ? $product->variantParent() : $product;
+        if (! $parent?->hasVariantOptions()) {
+            return;
+        }
+        if (! $product->isVariant() && ! SourcedProduct::where('product_id', $parent->id)->exists()) {
+            $this->propagate($parent);
+        }
+        $this->refreshParent($parent);
+    }
+
+    /**
      * สินค้าหลัก: สต็อก = ผลรวมตัวเลือกที่เปิดขาย · ราคาร้าน = ราคาต่ำสุด (การ์ดสินค้าแสดงราคานี้)
      */
     public function refreshParent(Product $parent): void
     {
+        if ($this->isOutsideGroup($parent)) {
+            app(OutsideProductMerger::class)->refresh($parent);
+
+            return;
+        }
+
         $children = Product::where('parent_product_id', $parent->id)->get();
         $active = $children->where('is_active', true);
         $pool = $active->isNotEmpty() ? $active : $children;
@@ -377,12 +412,14 @@ class ProductVariantService
         }
 
         $stock = (int) $pool->sum(fn (Product $c) => max(0, (int) $c->stock_quantity));
-        $minStore = (float) $pool->min(fn (Product $c) => app(PricingEngine::class)->storePriceOf($c));
+        $engine = app(PricingEngine::class);
+        $minStore = round((float) $pool->min(fn (Product $c) => $engine->storePriceOf($c)), 2);
 
         $parent->forceFill([
             'stock_quantity' => $stock,
             'stock_status' => $stock > 0 ? 'in_stock' : 'out_of_stock',
-            'store_price' => round($minStore, 2),
+            // ร้านทางการไม่มีราคาร้านแยก: ราคาบนการ์ด = ราคาต่ำสุดที่ลูกค้าจ่าย
+            ...($engine->isOfficialProduct($parent) ? ['store_price' => null, 'price' => $minStore] : ['store_price' => $minStore]),
             // ตัวเลือกนับสต็อก = สินค้าหลักนับด้วย · ไม่นับเลย = สินค้าหลักไม่นับ
             'track_inventory' => $pool->contains(fn (Product $c) => (bool) $c->track_inventory),
         ])->saveQuietly();
@@ -509,6 +546,64 @@ class ProductVariantService
     }
 
     /**
+     * ตัวนำเข้าจาก Lazada อัปเดตสินค้าชิ้นนี้แล้ว → ถ้าเป็นตัวเลือกของสินค้าที่รวมไว้ ปรับราคา/ลิงก์ของสินค้าหลักตาม
+     */
+    public function afterImport(Product $product): void
+    {
+        $parent = $product->variantParent();
+        if ($parent && $this->isOutsideGroup($parent)) {
+            $this->refreshParent($parent);
+        }
+    }
+
+    /**
+     * สินค้าลิงก์ร้านต้นทาง (Lazada) ที่รวมหลายหน้าเป็นชิ้นเดียว — ดู OutsideProductMerger
+     */
+    public function isOutsideGroup(Product $parent): bool
+    {
+        return (bool) $parent->is_affiliate && $parent->hasVariantOptions();
+    }
+
+    /**
+     * ตัวเลือกของสินค้าลิงก์ร้านต้นทาง: เลือกแบบไหน ปุ่มซื้อพาไปหน้าของแบบนั้น (null = ไม่ใช่สินค้าแบบนี้)
+     *
+     * buyable = "ไปซื้อที่ร้านต้นทางได้" ไม่ใช่ใส่ตะกร้าของเราได้
+     *
+     * @param  array<int, string>  $links  ลิงก์ติดตามผู้แนะนำ [id ตัวเลือก => url] · ไม่มี = ลิงก์ของสินค้า
+     */
+    public function outsidePayload(Product $parent, array $links = []): ?array
+    {
+        $payload = $this->isOutsideGroup($parent) ? $this->buyerPayload($parent) : null;
+        if (! $payload) {
+            return null;
+        }
+
+        $children = Product::where('parent_product_id', $parent->id)->get()->keyBy('id');
+        // ทุกแบบใช้รูปเดียวกัน (เช่น ทีวีรุ่นเดียวต่างขนาด) = ไม่ต้องมีรูปเล็กบนปุ่ม
+        $ownImages = $children->pluck('main_image_url')->filter()->unique()->count() > 1;
+        $payload['variants'] = array_map(function (array $variant) use ($children, $links, $ownImages) {
+            $child = $children[$variant['id']];
+            $listed = $child->is_active && ! $child->is_blocked && filled($child->affiliate_url);
+            $open = $listed && $child->isInStock();
+
+            return array_merge($variant, [
+                'image' => $ownImages ? $child->main_image_url : null,
+                'buyable' => $open,
+                'reason' => $open ? null : match (true) {
+                    ! $listed => 'แบบนี้ไม่มีขายที่ร้านต้นทางแล้ว',
+                    $child->stock_status === 'out_of_stock' => 'แบบนี้หมดที่ร้านต้นทาง',
+                    default => 'ร้านต้นทางไม่ยืนยันว่าแบบนี้ยังมีของ',
+                },
+                'url' => $open ? ($links[$child->id] ?? (string) $child->affiliate_url) : null,
+                'points' => round((float) $child->pv_value, 2),
+            ]);
+        }, $payload['variants']);
+        $payload['block_reason'] = null;
+
+        return $payload;
+    }
+
+    /**
      * ค่าที่ตัวเลือกใช้ร่วมกับสินค้าหลัก
      *
      * @return array<string, mixed>
@@ -531,6 +626,7 @@ class ProductVariantService
             'customer_cashback' => $parent->customer_cashback ?? 0,
             'cashback_percentage' => $parent->cashback_percentage ?? 0,
             'commission_rate' => $parent->commission_rate,
+            'admin_gp_rate' => $parent->admin_gp_rate,
             'main_image_url' => $parent->getRawOriginal('main_image_url'),
             'shipping_method' => $parent->shipping_method,
             'shipping_fee' => $parent->shipping_fee ?? 0,
