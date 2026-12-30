@@ -19,6 +19,8 @@ export default defineConfig({
                 'resources/js/mlm-genealogy-v3.js', // MLM Genealogy V3 - ผังสายงานยกเครื่องใหม่
                 'resources/js/zone-map.js', // แผนที่เขตผู้จัดการสายงาน (D3)
                 'resources/js/zone-nearby.js', // ผู้จัดการเขตใกล้คุณ (ผู้ใช้ทั่วไป)
+                'resources/css/meeting.css', // ห้องประชุมไทยพร้อม (3 ธีม)
+                'resources/js/meeting/room.js', // ห้องประชุมไทยพร้อม (LiveKit)
                 'resources/js/taladsod/app.js', // ตลาดไทยพร้อม - Fresh Market
             ],
             refresh: true,

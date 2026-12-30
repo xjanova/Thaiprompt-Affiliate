@@ -11,6 +11,12 @@
     "file": "assets/zone-shared-P0qYfUbk.js",
     "name": "zone-shared"
   },
+  "node_modules/pdfjs-dist/legacy/build/pdf.mjs": {
+    "file": "assets/pdf-DfaD4CCm.js",
+    "name": "pdf",
+    "src": "node_modules/pdfjs-dist/legacy/build/pdf.mjs",
+    "isDynamicEntry": true
+  },
   "resources/css/admin-royal-skin.css": {
     "file": "assets/admin-royal-skin-C_5Huipe.css",
     "src": "resources/css/admin-royal-skin.css",
@@ -27,8 +33,13 @@
     "isEntry": true
   },
   "resources/css/app.css": {
-    "file": "assets/app-D4uuMPEV.css",
+    "file": "assets/app-D4Xgnh-D.css",
     "src": "resources/css/app.css",
+    "isEntry": true
+  },
+  "resources/css/meeting.css": {
+    "file": "assets/meeting-D4rkYDad.css",
+    "src": "resources/css/meeting.css",
     "isEntry": true
   },
   "resources/css/storefront-aurora.css": {
@@ -66,6 +77,18 @@
     "isEntry": true,
     "imports": [
       "_pusher-BMDC-VYJ.js"
+    ]
+  },
+  "resources/js/meeting/room.js": {
+    "file": "assets/room--xCldxet.js",
+    "name": "room",
+    "src": "resources/js/meeting/room.js",
+    "isEntry": true,
+    "imports": [
+      "_module.esm-iQWME055.js"
+    ],
+    "dynamicImports": [
+      "node_modules/pdfjs-dist/legacy/build/pdf.mjs"
     ]
   },
   "resources/js/mlm-genealogy-v3.js": {

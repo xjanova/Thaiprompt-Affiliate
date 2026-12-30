@@ -668,6 +668,9 @@ Route::middleware(['auth', 'role:seller,super_admin'])->prefix('seller')->name('
 // 💬📞 แชท + โทรในระบบระหว่างออเดอร์ (2026-12-20) — ผู้ซื้อ · ร้าน · ไรเดอร์ + หน้าแอดมิน
 require __DIR__.'/order_chat_web.php';
 
+// ห้องประชุมไทยพร้อม (2026-12-30)
+require __DIR__.'/meeting.php';
+
 // รูปที่ลูกค้าแนบตอนเรียกบริการ (ลิงก์ลงชื่อ อายุสั้น — แอปเปิดได้โดยไม่มี session)
 Route::get('/service-calls/{booking}/photo/{index}', \App\Http\Controllers\ServiceCallPhotoController::class)
     ->whereNumber(['booking', 'index'])

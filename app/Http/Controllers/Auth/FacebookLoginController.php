@@ -95,7 +95,7 @@ class FacebookLoginController extends Controller
         // เก็บ intended URL เพื่อ redirect หลัง login (default: wallet)
         // 🔐 เฉพาะหน้าในเว็บเราเท่านั้น (กัน open redirect ผ่าน ?redirect=https://เว็บอื่น)
         Session::forget('facebook_login_redirect');
-        if ($target = LocalRedirect::sanitize($request->get('redirect'))) {
+        if ($target = LocalRedirect::sanitize($request->get('redirect')) ?? LocalRedirect::meetingInvite()) {
             Session::put('facebook_login_redirect', $target);
         }
 

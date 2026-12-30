@@ -1,0 +1,83 @@
+{
+  "id": "network.meeting-rooms",
+  "group": "network",
+  "title": "ห้องประชุม",
+  "summary": "สร้างห้องประชุมออนไลน์ ส่งลิงก์ให้ทีมงาน แชร์หน้าจอหรือสไลด์ และคุมไมค์ในห้อง",
+  "pages": {
+    "web": [
+      "meeting.index"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "ห้องประชุม",
+      "body": "หน้านี้ใช้สร้างห้องประชุมออนไลน์ เปิดพร้อมกันได้หลายห้อง ผู้ดูแลระบบ CEO และคีย์แมนเป็นคนสร้างห้อง คนอื่นเข้าด้วยลิงก์เชิญค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "name",
+      "title": "ชื่อห้องและเวลานัด",
+      "body": "ใส่ชื่อห้องให้ทีมงานรู้ว่าประชุมเรื่องอะไร วันเวลานัดไม่ใส่ก็ได้ ถ้าไม่ใส่จะเข้าห้องได้ทันที",
+      "target": {
+        "web": "network.meeting-rooms.name"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "theme",
+      "title": "ธีมห้อง",
+      "body": "เลือกฉากของห้อง หัวหน้าห้องเปลี่ยนธีมได้ตลอดระหว่างประชุม ทุกคนจะเห็นธีมเดียวกัน",
+      "target": {
+        "web": "network.meeting-rooms.theme"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "rules",
+      "title": "กติกาในห้อง",
+      "body": "ปิดไมค์ทุกคนตอนเข้าห้อง ช่วยลดเสียงรบกวน\nสมาชิกเปิดไมค์เองได้ ถ้าไม่เลือก สมาชิกต้องยกมือแล้วรอหัวหน้าห้องอนุญาต\nสมาชิกแชร์หน้าจอได้ และ ต้องรออนุมัติก่อนเข้าห้อง เลือกเมื่อต้องการใช้",
+      "target": {
+        "web": "network.meeting-rooms.rules"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "create",
+      "title": "สร้างห้อง",
+      "body": "กด สร้างห้อง แล้วห้องใหม่จะขึ้นด้านบนพร้อมลิงก์เชิญ",
+      "target": {
+        "web": "network.meeting-rooms.create"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "room",
+      "title": "ส่งลิงก์และเข้าห้อง",
+      "body": "คัดลอกลิงก์เชิญ หรือ ส่งใน LINE ให้ทีมงาน ผู้เข้าประชุมต้องเข้าสู่ระบบด้วยบัญชีไทยพร้อมก่อน\nกด เข้าห้อง เพื่อเริ่มประชุม การแชร์หน้าจอทำจากคอมพิวเตอร์\nปิดห้อง คือจบประชุม ลิงก์เดิมจะใช้ไม่ได้อีก",
+      "target": {
+        "web": "network.meeting-rooms.room"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    }
+  ]
+}

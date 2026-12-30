@@ -97,6 +97,8 @@ class LineLoginController extends Controller
         // Store intended URL for redirect after login
         if ($request->has('redirect')) {
             Session::put('line_login_redirect', $request->get('redirect'));
+        } elseif ($meeting = LocalRedirect::meetingInvite()) {
+            Session::put('line_login_redirect', $meeting);
         }
 
         // Store referral code if present

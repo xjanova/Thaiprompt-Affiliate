@@ -67,6 +67,8 @@ storage/app/brand_errands
 storage/app/providers
 storage/app/order-chat
 storage/app/tax-signatures
+# 🎥 (2026-12-30) สไลด์ PDF ของห้องประชุม — เหตุผลเดียวกัน
+storage/app/meetings
 
 # Uploaded files (ป้องกันไฟล์อัปโหลดถูก track ใน git)
 storage/app/public/*

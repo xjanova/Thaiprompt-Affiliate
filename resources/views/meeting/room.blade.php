@@ -1,0 +1,328 @@
+{{--
+ | ห้องประชุมไทยพร้อม (2026-12-30) — หน้าเดียวตั้งแต่เตรียมกล้อง รอหัวห้อง ไปจนอยู่ในห้อง
+ | ตัวทำงาน: resources/js/meeting/room.js · หน้าตา 3 ธีม: resources/css/meeting.css
+--}}
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="robots" content="noindex, nofollow">
+    <meta name="csrf-token" content="{{ csrf_token() }}">
+    <meta name="theme-color" content="#0a1530">
+    <title>{{ $room->title }} · ห้องประชุมไทยพร้อม</title>
+    <meta property="og:title" content="ห้องประชุม {{ $room->title }}">
+    <meta property="og:description" content="กดเพื่อเข้าประชุมออนไลน์กับไทยพร้อม">
+    <link rel="icon" href="{{ asset('images/brand/favicon.ico') }}">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Anuphan:wght@400;500;600;700&family=Trirong:wght@500;600;700&display=swap" rel="stylesheet">
+    <script>window.__meeting = {{ Js::from($boot + ['csrf' => csrf_token()]) }};</script>
+    @vite(['resources/css/app.css', 'resources/css/meeting.css', 'resources/js/meeting/room.js'])
+</head>
+<body>
+<div class="mt-root" x-data="meetingRoom" :data-theme="theme" data-theme="{{ $room->theme }}" @keydown.window="keys($event)">
+    <div class="mt-bg" data-part="scene"></div>
+    <div class="mt-sparks" aria-hidden="true">@for ($i = 0; $i < 14; $i++)<i></i>@endfor</div>
+    <div class="mt-wave" data-part="wave" aria-hidden="true"></div>
+    <div data-part="audio" class="hidden"></div>
+
+    {{-- ── แถบบน ── --}}
+    <header class="mt-top">
+        <div class="mt-brand">
+            <img :src="theme === 'market' ? '/images/brand/thaiprompt-logo-light.webp' : '/images/brand/thaiprompt-logo-dark.webp'" src="/images/brand/thaiprompt-logo-{{ $room->theme === 'market' ? 'light' : 'dark' }}.webp" alt="Thaiprompt">
+            <h1 class="mt-title" x-text="state.title">{{ $room->title }}</h1>
+        </div>
+        <div class="mt-spacer"></div>
+        <template x-if="phase === 'room'">
+            <div class="flex items-center gap-2">
+                <span class="mt-chip" x-show="link === 'wait'" x-cloak><span class="mt-dot"></span>กำลังต่อใหม่</span>
+                <span class="mt-chip mt-hide-m"><span class="mt-dot"></span><span x-text="clock || '00:00'"></span></span>
+                <span class="mt-chip mt-hide-m" x-show="state.locked">@include('meeting._icon', ['name' => 'lock'])</span>
+                <button type="button" class="mt-act small" @click="invite()" x-show="moderator"><span class="w-4 h-4 inline-block">@include('meeting._icon', ['name' => 'link'])</span><span>เชิญ</span></button>
+                <button type="button" class="mt-act small" @click="modal = 'settings'" aria-label="ตั้งค่า"><span class="w-4 h-4 inline-block">@include('meeting._icon', ['name' => 'gear'])</span><span class="mt-hide-m">ตั้งค่า</span></button>
+            </div>
+        </template>
+    </header>
+
+    {{-- ── ก่อนเข้าห้อง ── --}}
+    <section class="mt-lobby" x-show="phase === 'lobby' || phase === 'waiting'" x-cloak>
+        <div class="mt-panel mt-lobby-card">
+            <div>
+                <div class="mt-preview">
+                    <video data-part="preview" autoplay playsinline muted x-show="wantCam"></video>
+                    <div class="mt-face" x-show="!wantCam"><img :src="boot.me.avatar" alt="" referrerpolicy="no-referrer" x-on:error="$el.src = letter(boot.me.name)"></div>
+                    <div class="mt-preview-btns" x-show="phase === 'lobby'">
+                        <button type="button" class="mt-btn" :class="wantMic ? 'on' : 'off'" @click="wantMic = !wantMic" :disabled="!moderator && (state.mute_on_join || !state.allow_unmute)">
+                            <span x-show="wantMic">@include('meeting._icon', ['name' => 'mic'])</span><span x-show="!wantMic">@include('meeting._icon', ['name' => 'mic-off'])</span>
+                            <span x-text="wantMic ? 'ไมค์เปิด' : 'ไมค์ปิด'"></span>
+                        </button>
+                        <button type="button" class="mt-btn" :class="wantCam ? 'on' : 'off'" @click="togglePreview()" :disabled="!moderator && !state.allow_camera">
+                            <span x-show="wantCam">@include('meeting._icon', ['name' => 'cam'])</span><span x-show="!wantCam">@include('meeting._icon', ['name' => 'cam-off'])</span>
+                            <span x-text="wantCam ? 'กล้องเปิด' : 'กล้องปิด'"></span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+            <div class="flex flex-col justify-center gap-3">
+                <div>
+                    <h2 class="mt-title !text-2xl !whitespace-normal" x-text="state.title"></h2>
+                    <p class="mt-sub text-sm" x-show="boot.startsAt" x-text="'นัดประชุม ' + boot.startsAt"></p>
+                    <p class="mt-sub text-sm" x-text="'หัวห้อง ' + boot.host"></p>
+                </div>
+                <p>เข้าห้องในชื่อ <b x-text="boot.me.name"></b></p>
+                <p class="mt-sub text-sm" x-show="!moderator && state.mute_on_join" x-text="state.allow_unmute ? 'เข้าห้องโดยปิดไมค์ก่อน เปิดเองได้เมื่ออยู่ในห้อง' : 'เข้าห้องโดยปิดไมค์ ยกมือเพื่อขอพูด'"></p>
+                <template x-if="!boot.ready"><p class="text-red-400">ระบบประชุมยังไม่พร้อมใช้งาน</p></template>
+                <p class="text-red-400" x-show="lobbyError" x-text="lobbyError" role="alert"></p>
+                <template x-if="phase === 'lobby'">
+                    <button type="button" class="mt-act primary text-base min-h-[52px]" @click="ask()" :disabled="busy || !boot.ready">
+                        <span x-text="busy ? 'กำลังเข้าห้อง…' : (!moderator && (state.waiting_room || state.locked) ? 'ขอเข้าห้อง' : 'เข้าห้องประชุม')"></span>
+                    </button>
+                </template>
+                <template x-if="phase === 'waiting'">
+                    <div class="space-y-3">
+                        <p class="font-semibold" role="status">รอหัวห้องให้เข้าห้อง… เปิดหน้านี้ค้างไว้ได้เลย</p>
+                        <button type="button" class="mt-act" @click="cancelWait()">ยกเลิก</button>
+                    </div>
+                </template>
+            </div>
+        </div>
+    </section>
+
+    {{-- ── ออกจากห้องแล้ว ── --}}
+    <section class="mt-lobby" x-show="phase === 'gone'" x-cloak>
+        <div class="mt-panel p-8 text-center w-full max-w-md space-y-4">
+            <h2 class="mt-title !text-2xl !whitespace-normal" x-text="gone.title"></h2>
+            <p class="mt-sub text-base" x-text="gone.text"></p>
+            <div class="flex flex-wrap justify-center gap-3">
+                <button type="button" class="mt-act primary" x-show="gone.retry" @click="back()">กลับเข้าห้อง</button>
+                <a class="mt-act" :href="boot.back" x-text="boot.back === '/' ? 'ไปหน้าแรก' : 'ห้องประชุมของฉัน'"></a>
+            </div>
+        </div>
+    </section>
+
+    {{-- ── ในห้อง ── --}}
+    <template x-if="phase === 'room'">
+        <main class="mt-main">
+            <div class="mt-stage" :class="focus && 'has-focus'">
+                <div class="mt-focus mt-panel" x-show="focus" data-part="focus" x-init="watchFocus($el)">
+                    <template x-if="focus === 'share' && !sharer.me">
+                        <video autoplay playsinline muted x-effect="bind($el, sharer.id, 'share')"></video>
+                    </template>
+                    <template x-if="focus === 'share' && sharer.me">
+                        <div class="text-center p-6 space-y-4">
+                            <p class="mt-title !text-xl !whitespace-normal">คุณกำลังแชร์หน้าจออยู่</p>
+                            <button type="button" class="mt-act danger" @click="stopShare()">หยุดแชร์</button>
+                        </div>
+                    </template>
+                    <template x-if="focus === 'pin'">
+                        <video autoplay playsinline muted x-effect="bind($el, pinned, 'camera', people)"></video>
+                    </template>
+                    <template x-if="focus === 'slides'"><canvas data-part="slide" x-init="$nextTick(() => drawSlide())"></canvas></template>
+                    <p x-show="focus === 'slides' && deckState === 'loading'" class="absolute">กำลังเปิดสไลด์…</p>
+                    <div x-show="focus === 'slides' && deckState === 'error'" class="absolute text-center space-y-3">
+                        <p>เปิดสไลด์ไม่ได้</p><button type="button" class="mt-act" @click="openDeck()">ลองใหม่</button>
+                    </div>
+                    <span class="mt-chip mt-focus-label" x-show="focus === 'share' && !sharer?.me" x-text="(sharer?.name || '') + ' กำลังแชร์จอ'"></span>
+                    <div class="mt-slidebar" x-show="focus === 'slides' && pages">
+                        <button type="button" x-show="moderator" @click="turn(-1)" :disabled="page <= 1" aria-label="หน้าก่อน"><span class="w-6 h-6">@include('meeting._icon', ['name' => 'left'])</span></button>
+                        <span class="px-3 text-sm whitespace-nowrap" x-text="'หน้า ' + page + ' / ' + pages"></span>
+                        <button type="button" x-show="moderator" @click="turn(1)" :disabled="page >= pages" aria-label="หน้าถัดไป"><span class="w-6 h-6">@include('meeting._icon', ['name' => 'right'])</span></button>
+                        <button type="button" x-show="canFull" @click="fullscreen()" aria-label="เต็มจอ"><span class="w-5 h-5">@include('meeting._icon', ['name' => 'full'])</span></button>
+                    </div>
+                    <div class="mt-slidebar" x-show="(focus === 'share' && !sharer?.me || focus === 'pin') && canFull">
+                        <button type="button" @click="fullscreen()" aria-label="เต็มจอ"><span class="w-5 h-5">@include('meeting._icon', ['name' => 'full'])</span></button>
+                        <button type="button" x-show="focus === 'pin'" @click="pin(pinned)" aria-label="เลิกขยาย"><span class="w-5 h-5">@include('meeting._icon', ['name' => 'close'])</span></button>
+                    </div>
+                </div>
+
+                <div class="mt-grid" :style="gridStyle" x-init="watchGrid($el)">
+                    <template x-for="p in tiles" :key="p.id">
+                        <div class="mt-tile" :class="{ 'is-speaking': p.speaking, 'is-me': p.me }" @dblclick="p.cam && pin(p.id)">
+                            <video autoplay playsinline muted x-show="p.cam" x-effect="bind($el, p.id, 'camera', p.cam, p.camSid)"></video>
+                            <div class="mt-face" x-show="!p.cam"><img :src="p.avatar" alt="" referrerpolicy="no-referrer" loading="lazy" x-on:error="$el.src = letter(p.name)"></div>
+                            <span class="mt-hand" x-show="p.hand">✋</span>
+                            <div class="mt-name">
+                                <i class="not-italic off" x-show="!p.mic">@include('meeting._icon', ['name' => 'mic-off'])</i>
+                                <span x-text="p.name + (p.me ? ' (คุณ)' : '')"></span>
+                            </div>
+                        </div>
+                    </template>
+                    <button type="button" class="mt-tile mt-more" x-show="hidden" @click="openPanel('people')"><span x-text="'อีก ' + hidden + ' คน'"></span></button>
+                </div>
+            </div>
+
+            {{-- แผงข้าง: แชท / คนในห้อง --}}
+            <aside class="mt-side mt-panel" x-show="panel" x-cloak>
+                <div class="mt-side-head">
+                    <span x-text="panel === 'chat' ? 'แชท' : 'คนในห้อง ' + people.length + ' คน'"></span>
+                    <button type="button" class="w-10 h-10 grid place-items-center" @click="openPanel(panel)" aria-label="ปิดแผง"><span class="w-5 h-5">@include('meeting._icon', ['name' => 'close'])</span></button>
+                </div>
+
+                <div class="mt-scroll" data-part="chat" x-show="panel === 'chat'">
+                    <p class="mt-sub text-center py-6" x-show="!messages.length">ยังไม่มีข้อความ</p>
+                    <template x-for="m in messages" :key="m.id">
+                        <div class="mt-msg" :class="m.me && 'me'">
+                            <b x-show="!m.me" x-text="m.name"></b>
+                            <div><p><template x-for="(part, i) in m.parts" :key="i"><span><a x-show="part.url" :href="part.url ? part.s : null" target="_blank" rel="noopener noreferrer nofollow" class="underline" x-text="part.url ? part.s : ''"></a><span x-show="!part.url" x-text="part.url ? '' : part.s"></span></span></template></p></div>
+                        </div>
+                    </template>
+                </div>
+                <form class="p-3 flex gap-2" x-show="panel === 'chat'" @submit.prevent="sendChat()">
+                    <input class="mt-input" type="text" maxlength="1000" x-model="draft" :disabled="!can.chat" :placeholder="can.chat ? 'พิมพ์ข้อความ' : 'หัวห้องปิดแชทอยู่'" aria-label="ข้อความ">
+                    <button class="mt-act primary px-3" :disabled="!can.chat || !draft.trim()" aria-label="ส่ง"><span class="w-5 h-5">@include('meeting._icon', ['name' => 'send'])</span></button>
+                </form>
+
+                <div class="mt-scroll" x-show="panel === 'people'">
+                    <div x-show="moderator && waiting.length" class="mb-4">
+                        <div class="flex items-center justify-between mb-1">
+                            <b x-text="'รอเข้าห้อง ' + waiting.length + ' คน'"></b>
+                            <button type="button" class="mt-act small primary" @click="admit(null, true)">ให้เข้าทุกคน</button>
+                        </div>
+                        <template x-for="w in waiting" :key="w.id">
+                            <div class="mt-person">
+                                <img :src="w.avatar" alt="" referrerpolicy="no-referrer" x-on:error="$el.src = letter(w.name)">
+                                <div class="who"><div x-text="w.name"></div></div>
+                                <button type="button" class="mt-act small primary" @click="admit(w.id, true)">ให้เข้า</button>
+                                <button type="button" class="mt-act small" @click="admit(w.id, false)">ไม่ให้</button>
+                            </div>
+                        </template>
+                    </div>
+                    <button type="button" class="mt-act w-full mb-2" x-show="moderator" @click="muteAll()">ปิดไมค์ทุกคนตอนนี้</button>
+                    <template x-for="p in [...hands, ...people.filter((q) => !q.hand)]" :key="p.id">
+                        <div>
+                            <div class="mt-person">
+                                <img :src="p.avatar" alt="" referrerpolicy="no-referrer" loading="lazy" x-on:error="$el.src = letter(p.name)">
+                                <div class="who">
+                                    <div x-text="p.name + (p.me ? ' (คุณ)' : '')"></div>
+                                    <div class="mt-sub" x-text="(p.hand ? '✋ ยกมือขอพูด · ' : '') + ({ host: 'หัวห้อง', cohost: 'ผู้ช่วยหัวห้อง' }[p.role] || 'สมาชิก') + (p.mic ? ' · เปิดไมค์' : '')"></div>
+                                </div>
+                                <button type="button" class="mt-act small primary" x-show="moderator && p.hand && !p.me" @click="person(p, 'allow_mic')">ให้พูด</button>
+                                <button type="button" class="mt-act small" x-show="moderator && p.mic && !p.me && p.role === 'member' && !p.hand" @click="person(p, 'mute')">ปิดไมค์</button>
+                                <button type="button" class="mt-act small px-2" x-show="moderator && !p.me && p.role !== 'host' && (role === 'host' || p.role === 'member')" @click="menuFor = menuFor === p.id ? null : p.id" :aria-expanded="menuFor === p.id" aria-label="คำสั่งเพิ่มเติม"><span class="w-5 h-5">@include('meeting._icon', ['name' => 'more'])</span></button>
+                            </div>
+                            <div class="flex flex-wrap gap-2 py-2" x-show="menuFor === p.id">
+                                <button type="button" class="mt-act small" @click="person(p, 'allow_mic')">ให้เปิดไมค์ได้</button>
+                                <button type="button" class="mt-act small" @click="person(p, 'deny_mic')">ห้ามเปิดไมค์</button>
+                                <button type="button" class="mt-act small" @click="person(p, 'allow_share')">ให้แชร์จอได้</button>
+                                <button type="button" class="mt-act small" @click="person(p, 'deny_share')">ห้ามแชร์จอ</button>
+                                <button type="button" class="mt-act small" x-show="p.hand" @click="person(p, 'lower_hand')">เอามือลง</button>
+                                <button type="button" class="mt-act small" x-show="role === 'host' && p.role === 'member'" @click="person(p, 'cohost')">ตั้งเป็นผู้ช่วย</button>
+                                <button type="button" class="mt-act small" x-show="role === 'host' && p.role === 'cohost'" @click="person(p, 'uncohost')">ปลดผู้ช่วย</button>
+                                <button type="button" class="mt-act small danger" @click="person(p, 'remove')">เชิญออก</button>
+                            </div>
+                        </div>
+                    </template>
+                </div>
+            </aside>
+        </main>
+    </template>
+
+    {{-- ── แถบปุ่มล่าง ── --}}
+    <template x-if="phase === 'room'">
+        <nav class="mt-dock-wrap" aria-label="ปุ่มควบคุม">
+            <div class="mt-dock mt-panel">
+                <button type="button" class="mt-btn" :class="mic ? 'on' : 'off'" @click="setMic(!mic)" :aria-pressed="mic">
+                    <span x-show="mic">@include('meeting._icon', ['name' => 'mic'])</span><span x-show="!mic">@include('meeting._icon', ['name' => 'mic-off'])</span><span>ไมค์</span>
+                </button>
+                <button type="button" class="mt-btn" :class="cam ? 'on' : 'off'" @click="setCam(!cam)" :aria-pressed="cam">
+                    <span x-show="cam">@include('meeting._icon', ['name' => 'cam'])</span><span x-show="!cam">@include('meeting._icon', ['name' => 'cam-off'])</span><span>กล้อง</span>
+                </button>
+                <button type="button" class="mt-btn" :class="sharing && 'on'" x-show="moderator || can.share" @click="modal = 'share'">@include('meeting._icon', ['name' => 'share'])<span>แชร์</span></button>
+                <button type="button" class="mt-btn" :class="hand && 'on'" x-show="!moderator" @click="toggleHand()" :aria-pressed="hand">@include('meeting._icon', ['name' => 'hand'])<span x-text="hand ? 'เอามือลง' : 'ยกมือ'"></span></button>
+                <button type="button" class="mt-btn mt-hide-m" x-show="can.chat" @click="modal = 'react'">@include('meeting._icon', ['name' => 'smile'])<span>ส่งใจ</span></button>
+                <button type="button" class="mt-btn" :class="panel === 'people' && 'on'" @click="openPanel('people')">@include('meeting._icon', ['name' => 'people'])<span>คน</span>
+                    <span class="mt-badge" x-show="moderator && (waiting.length || hands.length)" x-text="waiting.length + hands.length"></span></button>
+                <button type="button" class="mt-btn" :class="panel === 'chat' && 'on'" @click="openPanel('chat')">@include('meeting._icon', ['name' => 'chat'])<span>แชท</span>
+                    <span class="mt-badge" x-show="unread" x-text="unread > 99 ? '99+' : unread"></span></button>
+                <button type="button" class="mt-btn leave" @click="role === 'host' ? modal = 'leave' : leave()">@include('meeting._icon', ['name' => 'leave'])<span>ออก</span></button>
+            </div>
+        </nav>
+    </template>
+
+    {{-- ── หน้าต่างลอย ── --}}
+    <div class="mt-veil" x-show="modal && phase === 'room'" x-cloak @click.self="modal = ''" @keydown.escape.window="modal = ''">
+        <div class="mt-panel mt-modal" role="dialog" aria-modal="true">
+            {{-- แชร์ --}}
+            <div x-show="modal === 'share'">
+                <h2 class="mt-title mb-3">แชร์ให้ทุกคนดู</h2>
+                <template x-if="canShareScreen">
+                    <div>
+                        <label class="mt-switch"><span>ส่งเสียงจากเครื่องด้วย<br><small class="mt-sub">เลือกจอแล้วเปิดสวิตช์ แชร์เสียง ในหน้าต่างของเบราว์เซอร์ด้วย</small></span><input type="checkbox" x-model="shareAudio"></label>
+                        <label class="mt-switch"><span>เปิดคลิปหรือวิดีโอ<br><small class="mt-sub">ภาพลื่นขึ้น แต่ตัวหนังสือเล็กจะคมน้อยลง</small></span><input type="checkbox" x-model="shareMotion"></label>
+                        <button type="button" class="mt-act primary w-full mt-3" x-show="!sharing" @click="shareScreen()">เลือกหน้าจอที่จะแชร์</button>
+                        <button type="button" class="mt-act danger w-full mt-3" x-show="sharing" @click="stopShare(); modal = ''">หยุดแชร์หน้าจอ</button>
+                    </div>
+                </template>
+                <template x-if="!canShareScreen"><p class="mt-sub">เครื่องนี้แชร์หน้าจอไม่ได้ ใช้คอมพิวเตอร์ หรือเปิดสไลด์ PDF แทน</p></template>
+                <div x-show="moderator" class="mt-4 pt-4 border-t border-current/20">
+                    <h3 class="font-semibold mb-2">สไลด์ PDF</h3>
+                    <template x-if="state.slides">
+                        <div class="mb-2">
+                            <p class="truncate mb-2" x-text="state.slides.name"></p>
+                            <button type="button" class="mt-act w-full" @click="showSlides(!state.slides.showing)" x-text="state.slides.showing ? 'ซ่อนสไลด์' : 'แสดงสไลด์'"></button>
+                        </div>
+                    </template>
+                    <label class="mt-act w-full" :class="uploading && 'opacity-60'"><span x-text="uploading ? 'กำลังส่งไฟล์…' : (state.slides ? 'เปลี่ยนไฟล์ PDF' : 'เลือกไฟล์ PDF')"></span><input type="file" accept="application/pdf" class="sr-only" @change="upload($event)" :disabled="uploading"></label>
+                    <p class="mt-sub mt-2" x-text="'ไฟล์ PowerPoint ให้บันทึกเป็น PDF ก่อน ขนาดไม่เกิน ' + boot.slidesMaxMb + ' MB'"></p>
+                </div>
+            </div>
+
+            {{-- ตั้งค่า --}}
+            <div x-show="modal === 'settings'">
+                <h2 class="mt-title mb-1">ตั้งค่า</h2>
+                <div x-show="moderator">
+                    <p class="font-semibold mt-3">ธีมห้อง ทุกคนเห็นเหมือนกัน</p>
+                    <div class="mt-themes">
+                        @foreach (\App\Models\MeetingRoom::THEMES as $key => $label)
+                            <button type="button" class="mt-theme" :class="theme === '{{ $key }}' && 'on'" :aria-pressed="theme === '{{ $key }}'" @click="save({ theme: '{{ $key }}' })"><i class="{{ $key }}"></i>{{ $label }}</button>
+                        @endforeach
+                    </div>
+                    @foreach ([
+                        'mute_on_join' => ['ปิดไมค์ทุกคนตอนเข้าห้อง', null],
+                        'allow_unmute' => ['สมาชิกเปิดไมค์เองได้', 'ปิดสวิตช์นี้ = ไมค์ทุกคนปิดทันที ต้องยกมือขอพูด'],
+                        'allow_camera' => ['สมาชิกเปิดกล้องได้', null],
+                        'allow_share' => ['สมาชิกแชร์หน้าจอได้', null],
+                        'allow_chat' => ['สมาชิกพิมพ์แชทได้', null],
+                        'waiting_room' => ['ต้องรออนุมัติก่อนเข้าห้อง', null],
+                        'locked' => ['ล็อกห้อง', 'คนที่ยังไม่เคยเข้าต้องรออนุมัติ'],
+                    ] as $key => [$label, $hint])
+                        <label class="mt-switch"><span>{{ $label }}@if ($hint)<br><small class="mt-sub">{{ $hint }}</small>@endif</span>
+                            <input type="checkbox" :checked="state.{{ $key }}" @change="save({ {{ $key }}: $event.target.checked })"></label>
+                    @endforeach
+                </div>
+                <p class="font-semibold mt-4 mb-2">อุปกรณ์ของคุณ</p>
+                @foreach (['audioinput' => 'ไมค์', 'videoinput' => 'กล้อง', 'audiooutput' => 'ลำโพง'] as $kind => $label)
+                    <label class="block mb-2" x-show="devices.{{ $kind }}.length"><span class="mt-sub">{{ $label }}</span>
+                        <select class="mt-input" x-model="picked.{{ $kind }}" @change="pick('{{ $kind }}')">
+                            <option value="">ค่าเริ่มต้นของเครื่อง</option>
+                            <template x-for="d in devices.{{ $kind }}" :key="d.id"><option :value="d.id" x-text="d.label"></option></template>
+                        </select></label>
+                @endforeach
+                <button type="button" class="mt-act primary w-full mt-3" @click="modal = ''">เสร็จแล้ว</button>
+            </div>
+
+            {{-- อีโมจิ --}}
+            <div x-show="modal === 'react'" class="text-center">
+                <h2 class="mt-title mb-3">ส่งกำลังใจ</h2>
+                <div class="flex flex-wrap justify-center gap-3">
+                    <template x-for="e in reactions" :key="e"><button type="button" class="mt-act text-3xl w-16 h-16" @click="react(e)" x-text="e"></button></template>
+                </div>
+            </div>
+
+            {{-- ออก --}}
+            <div x-show="modal === 'leave'" class="space-y-3">
+                <h2 class="mt-title">ออกจากห้องประชุม</h2>
+                <button type="button" class="mt-act w-full" @click="leave()">ออกคนเดียว ให้คนอื่นประชุมต่อ</button>
+                <button type="button" class="mt-act danger w-full" @click="endForAll()">จบประชุมสำหรับทุกคน</button>
+                <button type="button" class="mt-act w-full" @click="modal = ''">อยู่ในห้องต่อ</button>
+            </div>
+        </div>
+    </div>
+
+    <button type="button" class="mt-toast" x-show="needTap && phase === 'room'" x-cloak @click="tapAudio()">แตะที่นี่เพื่อเปิดเสียงห้องประชุม</button>
+    <div class="mt-toast" x-show="toastText && !(needTap && phase === 'room')" x-cloak x-text="toastText" role="status"></div>
+    <div class="mt-reacts" aria-hidden="true"><template x-for="f in flying" :key="f.id"><span class="mt-react" :style="{ left: f.x + 'px' }"><span x-text="f.e"></span><small x-text="f.name"></small></span></template></div>
+</div>
+</body>
+</html>

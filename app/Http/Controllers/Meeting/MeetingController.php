@@ -1,0 +1,272 @@
+<?php
+
+namespace App\Http\Controllers\Meeting;
+
+use App\Http\Controllers\Controller;
+use App\Models\MeetingParticipant;
+use App\Models\MeetingRoom;
+use App\Services\Meeting\LiveKitClient;
+use App\Services\Meeting\MeetingAccess;
+use App\Services\Meeting\MeetingService;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\Rule;
+use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\Response;
+use Throwable;
+
+/**
+ * ห้องประชุมไทยพร้อม: หน้าสร้างห้อง หน้าห้อง และคำสั่งของหัวห้อง
+ */
+class MeetingController extends Controller
+{
+    public function __construct(
+        private readonly MeetingService $meetings,
+        private readonly MeetingAccess $access,
+        private readonly LiveKitClient $relay,
+    ) {}
+
+    /** ห้องของฉัน + ฟอร์มสร้างห้อง (แอดมิน CEO คีย์แมน) */
+    public function index(Request $request): View
+    {
+        abort_unless($this->access->canHost($request->user()), 403, 'เปิดห้องประชุมได้เฉพาะแอดมิน CEO และคีย์แมน');
+
+        $mine = MeetingRoom::where('host_id', $request->user()->id);
+
+        return view('meeting.index', [
+            'open' => (clone $mine)->where('status', '!=', MeetingRoom::STATUS_ENDED)->latest('id')->limit(50)->get(),
+            'ended' => (clone $mine)->where('status', MeetingRoom::STATUS_ENDED)->withCount([
+                'participants as joined_count' => fn ($q) => $q->whereNotNull('joined_at'),
+            ])->latest('ended_at')->limit(10)->get(),
+            'ready' => $this->relay->configured(),
+        ]);
+    }
+
+    /** สร้างห้องใหม่ */
+    public function store(Request $request): RedirectResponse
+    {
+        abort_unless($this->access->canHost($request->user()), 403);
+
+        $data = $request->validate([
+            'title' => ['required', 'string', 'max:120'],
+            'starts_at' => ['nullable', 'date'],
+            'theme' => ['required', Rule::in(array_keys(MeetingRoom::THEMES))],
+        ], [
+            'title.required' => 'ใส่ชื่อห้องประชุมก่อน',
+            'title.max' => 'ชื่อห้องยาวเกิน 120 ตัวอักษร',
+            'starts_at.date' => 'วันเวลานัดไม่ถูกต้อง',
+        ]);
+        foreach (['waiting_room', 'mute_on_join', 'allow_unmute', 'allow_share'] as $key) {
+            $data[$key] = $request->boolean($key);
+        }
+
+        $room = $this->meetings->create($request->user(), $data);
+
+        return redirect()->route('meeting.index')->with('created', $room->code);
+    }
+
+    /** หน้าห้องประชุม (เริ่มที่หน้าเตรียมกล้องและไมค์) */
+    public function show(Request $request, MeetingRoom $room): View
+    {
+        $participant = $this->meetings->participantFor($room, $request->user());
+
+        return view('meeting.room', [
+            'room' => $room,
+            'boot' => [
+                'code' => $room->code,
+                'base' => route('meeting.show', $room, false),
+                'invite' => $room->inviteUrl(),
+                'back' => $this->access->canHost($request->user()) ? route('meeting.index', [], false) : '/',
+                'state' => $room->sharedState(),
+                'ended' => $room->isEnded(),
+                'ready' => $this->relay->configured(),
+                'moderator' => (bool) $participant?->isModerator(),
+                'me' => [
+                    'name' => $this->meetings->displayName($request->user()),
+                    'avatar' => $request->user()->profile_picture_url,
+                ],
+                'host' => $room->host ? $this->meetings->displayName($room->host) : '',
+                'startsAt' => $room->starts_at?->locale('th')->translatedFormat('j M').($room->starts_at ? ' '.$room->starts_at->format('H:i').' น.' : ''),
+                'slidesMaxMb' => (int) round(config('meeting.slides_max_kb') / 1024),
+            ],
+        ]);
+    }
+
+    /** ขอเข้าห้อง — เรียกซ้ำได้ระหว่างรออนุมัติ */
+    public function join(Request $request, MeetingRoom $room): JsonResponse
+    {
+        if ($room->isEnded()) {
+            return response()->json(['state' => 'ended']);
+        }
+        if (! $this->relay->configured()) {
+            return response()->json(['state' => 'error', 'message' => 'ระบบประชุมยังไม่พร้อมใช้งาน'], 503);
+        }
+
+        $participant = $request->boolean('poll')
+            ? $this->meetings->participantFor($room, $request->user())
+            : $this->meetings->ask($room, $request->user());
+        if (! $participant) {
+            return response()->json(['state' => 'denied']);
+        }
+        if ($participant->state !== MeetingParticipant::ADMITTED) {
+            return response()->json(['state' => $participant->state]);
+        }
+
+        try {
+            $pass = $this->meetings->pass($room, $participant, $request->user());
+        } catch (Throwable $e) {
+            report($e);
+
+            return response()->json(['state' => 'error', 'message' => 'ต่อเครื่องประชุมไม่ได้ ลองใหม่อีกครั้ง'], 503);
+        }
+
+        return response()->json(['state' => 'admitted', 'role' => $participant->role, 'room' => $room->fresh()->sharedState()] + $pass);
+    }
+
+    /** ยกมือ / เอามือลง */
+    public function hand(Request $request, MeetingRoom $room): JsonResponse
+    {
+        $participant = $this->meetings->participantFor($room, $request->user());
+        abort_unless($participant && $participant->state === MeetingParticipant::ADMITTED && ! $room->isEnded(), 403);
+        $this->meetings->hand($room, $participant, $request->boolean('up'));
+
+        return response()->json(['ok' => true]);
+    }
+
+    /** ไฟล์สไลด์ — เฉพาะคนที่ได้เข้าห้องนี้ */
+    public function slides(Request $request, MeetingRoom $room): Response
+    {
+        $participant = $this->meetings->participantFor($room, $request->user());
+        abort_unless($participant && $participant->state === MeetingParticipant::ADMITTED, 403);
+        abort_unless($room->slides_path && Storage::disk('local')->exists($room->slides_path), 404);
+
+        return response()->file(Storage::disk('local')->path($room->slides_path), [
+            'Content-Type' => 'application/pdf',
+            'Cache-Control' => 'private, max-age=3600',
+            'X-Content-Type-Options' => 'nosniff',
+        ]);
+    }
+
+    // ── คำสั่งของหัวห้องและผู้ช่วย ──────────────────────────────
+
+    /** คนที่รออนุมัติอยู่ */
+    public function waiting(Request $request, MeetingRoom $room): JsonResponse
+    {
+        $this->moderatorOf($request, $room);
+        $rows = $room->participants()->with('user')->where('state', MeetingParticipant::WAITING)
+            ->where('asked_at', '>', now()->subHours(3))->oldest('asked_at')->limit(100)->get();
+
+        return response()->json(['waiting' => $rows->map(fn (MeetingParticipant $p) => [
+            'id' => $p->id,
+            'name' => $p->user ? $this->meetings->displayName($p->user) : 'สมาชิก',
+            'avatar' => $p->user?->profile_picture_url,
+        ])->values()]);
+    }
+
+    /** ปรับธีม สวิตช์ หรือหน้าสไลด์ */
+    public function update(Request $request, MeetingRoom $room): JsonResponse
+    {
+        $this->moderatorOf($request, $room);
+        $rules = [
+            'title' => ['sometimes', 'required', 'string', 'max:120'],
+            'theme' => ['sometimes', Rule::in(array_keys(MeetingRoom::THEMES))],
+            'slides_page' => ['sometimes', 'integer', 'between:1,2000'],
+            'slides_showing' => ['sometimes', 'boolean'],
+        ];
+        foreach (MeetingRoom::SWITCHES as $key) {
+            $rules[$key] = ['sometimes', 'boolean'];
+        }
+        $changes = $request->validate($rules);
+        if ($changes !== []) {
+            $this->meetings->updateRoom($room, $changes);
+        }
+
+        return response()->json(['room' => $room->sharedState()]);
+    }
+
+    /** ให้เข้า/ไม่ให้เข้า (ไม่ระบุคน = ทุกคนที่รออยู่) */
+    public function admit(Request $request, MeetingRoom $room): JsonResponse
+    {
+        $this->moderatorOf($request, $room);
+        $data = $request->validate(['id' => ['nullable', 'integer'], 'allow' => ['required', 'boolean']]);
+        $count = $room->participants()->where('state', MeetingParticipant::WAITING)
+            ->when($data['id'] ?? null, fn ($q, $id) => $q->whereKey($id))
+            ->update(['state' => $data['allow'] ? MeetingParticipant::ADMITTED : MeetingParticipant::DENIED]);
+
+        return response()->json(['count' => $count]);
+    }
+
+    /** ปิดไมค์ทุกคนตอนนี้ */
+    public function muteAll(Request $request, MeetingRoom $room): JsonResponse
+    {
+        $this->moderatorOf($request, $room);
+
+        return response()->json(['count' => $this->meetings->muteAll($room)]);
+    }
+
+    /** คำสั่งกับคนเดียว: ปิดไมค์ · ให้/ยกเลิกสิทธิ์พูดหรือแชร์ · เอามือลง · ผู้ช่วย · เชิญออก */
+    public function person(Request $request, MeetingRoom $room, int $participant): JsonResponse
+    {
+        $me = $this->moderatorOf($request, $room);
+        $action = $request->validate(['action' => ['required', Rule::in([
+            'mute', 'allow_mic', 'deny_mic', 'allow_share', 'deny_share', 'lower_hand', 'cohost', 'uncohost', 'remove',
+        ])]])['action'];
+        /** @var MeetingParticipant $target */
+        $target = $room->participants()->findOrFail($participant);
+
+        // หัวห้องถูกสั่งไม่ได้ และเรื่องผู้ช่วยตัดสินโดยหัวห้องเท่านั้น
+        abort_if($target->role === 'host', 403, 'สั่งหัวห้องไม่ได้');
+        abort_if($me->role !== 'host' && ($target->role === 'cohost' || in_array($action, ['cohost', 'uncohost'], true)), 403, 'เฉพาะหัวห้องเท่านั้น');
+
+        match ($action) {
+            'mute' => $this->meetings->mute($room, $target),
+            'allow_mic' => $this->meetings->permit($room, $target, 'mic', true),
+            'deny_mic' => $this->meetings->permit($room, $target, 'mic', false),
+            'allow_share' => $this->meetings->permit($room, $target, 'share', true),
+            'deny_share' => $this->meetings->permit($room, $target, 'share', false),
+            'lower_hand' => $this->meetings->hand($room, $target, false),
+            'cohost' => $this->meetings->setCohost($room, $target, true),
+            'uncohost' => $this->meetings->setCohost($room, $target, false),
+            'remove' => $this->meetings->remove($room, $target),
+        };
+
+        return response()->json(['ok' => true]);
+    }
+
+    /** เปิดสไลด์ PDF ขึ้นจอทุกคน */
+    public function uploadSlides(Request $request, MeetingRoom $room): JsonResponse
+    {
+        $this->moderatorOf($request, $room);
+        $request->validate(['file' => ['required', 'file', 'mimetypes:application/pdf', 'max:'.config('meeting.slides_max_kb')]], [
+            'file.required' => 'เลือกไฟล์ PDF ก่อน',
+            'file.uploaded' => 'ไฟล์ใหญ่เกินไป อัปโหลดไม่สำเร็จ',
+            'file.mimetypes' => 'ใช้ไฟล์ PDF เท่านั้น (จาก PowerPoint เลือก บันทึกเป็น PDF)',
+            'file.max' => 'ไฟล์ใหญ่เกินไป',
+        ]);
+        $this->meetings->storeSlides($room, $request->file('file'));
+
+        return response()->json(['room' => $room->sharedState()]);
+    }
+
+    /** จบประชุม */
+    public function end(Request $request, MeetingRoom $room): JsonResponse|RedirectResponse
+    {
+        abort_unless($this->moderatorOf($request, $room, true)->role === 'host', 403, 'เฉพาะหัวห้องจบประชุมได้');
+        if (! $room->isEnded()) {
+            $this->meetings->end($room);
+        }
+
+        return $request->expectsJson() ? response()->json(['ok' => true]) : redirect()->route('meeting.index');
+    }
+
+    private function moderatorOf(Request $request, MeetingRoom $room, bool $evenEnded = false): MeetingParticipant
+    {
+        $participant = $this->meetings->participantFor($room, $request->user());
+        abort_unless($participant?->isModerator() && $participant->state === MeetingParticipant::ADMITTED, 403, 'เฉพาะหัวห้องเท่านั้น');
+        abort_if(! $evenEnded && $room->isEnded(), 409, 'ห้องนี้จบไปแล้ว');
+
+        return $participant;
+    }
+}

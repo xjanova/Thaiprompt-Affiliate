@@ -6,6 +6,7 @@ use App\Models\FreshMarketSeller;
 use App\Models\MlmMember;
 use App\Models\Rider;
 use App\Models\VendorStore;
+use App\Services\Meeting\MeetingAccess;
 use App\Services\MenuService;
 use App\Services\ZoneAppointmentService;
 use App\Support\DirectPayment;
@@ -526,6 +527,7 @@ class EvePageContext
                     'mlm' => MlmMember::where('user_id', $user->id)->exists(),
                     'kyc_open' => ! $user->isKycVerified() && ! $user->isKycPending(),
                     'zone_issuer' => app(ZoneAppointmentService::class)->canManage($user),
+                    'meeting_host' => app(MeetingAccess::class)->canHost($user),
                     'not_seller' => $user->role !== 'seller',
                     'bot_package' => VendorStore::userHasBotPackage($user),
                     'rider' => $this->riderStatus($user->id) !== null,
