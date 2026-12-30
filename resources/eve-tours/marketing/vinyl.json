@@ -1,0 +1,95 @@
+{
+  "id": "marketing.vinyl",
+  "group": "marketing",
+  "title": "ป้ายไวนิลหน้าร้าน",
+  "summary": "ดาวน์โหลดป้ายติดหน้าร้านที่มีชื่อร้านและ QR แล้วส่งร้านพิมพ์",
+  "pages": {
+    "web": [
+      "qr-barcode.vinyl"
+    ],
+    "app": []
+  },
+  "steps": [
+    {
+      "id": "intro",
+      "title": "ป้ายไวนิลหน้าร้าน",
+      "body": "หน้านี้ทำป้ายติดหน้าร้านให้ มีชื่อร้านและ QR ของคุณอยู่บนป้ายแล้ว เลือกขนาด ดาวน์โหลด แล้วส่งร้านพิมพ์ได้เลยค่ะ",
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": false
+    },
+    {
+      "id": "shop",
+      "title": "เลือกร้าน",
+      "body": "ถ้าคุณมีทั้งร้านตลาดไทยพร้อมและร้าน e-commerce กดเลือกร้านที่จะทำป้ายก่อน",
+      "target": {
+        "web": "marketing.vinyl.shop"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "preview",
+      "title": "ดูตัวอย่าง",
+      "body": "ตรวจชื่อร้านบนป้ายว่าถูกต้อง ชื่อยาวระบบย่อตัวอักษรให้เอง ชื่อผิดให้แก้ที่ตั้งค่าร้านก่อน",
+      "target": {
+        "web": "marketing.vinyl.preview"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "size",
+      "title": "เลือกขนาด",
+      "body": "ตัวเลขคือกว้างคูณสูง ป้ายเล็กเหมาะกับรถเข็นและแผง ป้ายกลางเหมาะกับหน้าร้านทั่วไป ป้ายใหญ่เหมาะกับหน้าร้านกว้างที่มองจากถนน",
+      "target": {
+        "web": "marketing.vinyl.size"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "pdf",
+      "title": "ดาวน์โหลด PDF",
+      "body": "ไฟล์ PDF เป็นขนาดจริง ใช้ส่งร้านพิมพ์ บนมือถือจะมีกล่องแจ้งว่าไฟล์พร้อมแล้ว ให้กดแชร์หรือบันทึก",
+      "target": {
+        "web": "marketing.vinyl.pdf"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "jpg",
+      "title": "รูป JPG",
+      "body": "ใช้เมื่อร้านพิมพ์ขอเป็นรูปภาพ หรืออยากส่งให้ดูในแชตก่อนพิมพ์",
+      "target": {
+        "web": "marketing.vinyl.jpg"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    },
+    {
+      "id": "tips",
+      "title": "ก่อนสั่งพิมพ์",
+      "body": "บอกร้านพิมพ์ว่าพิมพ์ขนาดจริง ห้ามยืด ได้ป้ายแล้วลองสแกนด้วยมือถืออีกเครื่องก่อนแขวน",
+      "target": {
+        "web": "marketing.vinyl.tips"
+      },
+      "action": "info",
+      "require": false,
+      "navigates": false,
+      "optional": true
+    }
+  ]
+}

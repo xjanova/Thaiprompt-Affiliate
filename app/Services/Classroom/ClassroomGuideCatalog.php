@@ -171,14 +171,20 @@ class ClassroomGuideCatalog
     /**
      * บทของคู่มือที่สอนหน้านี้ (ตามชื่อ route) — บทเรียนใช้โชว์ภาพที่มีเลขกำกับและลิงก์ไปคู่มือ
      *
+     * @param  string|null  $prefer  เล่มที่ให้หยิบก่อน เมื่อหน้าจอเดียวกันมีบทอยู่หลายเล่ม
      * @return array{guide: string, guide_title: string, chapter: array<string, mixed>, url: string}|null
      */
-    public function topicForRoute(?string $route): ?array
+    public function topicForRoute(?string $route, ?string $prefer = null): ?array
     {
         if (! $route) {
             return null;
         }
-        foreach ($this->all() as $summary) {
+        $books = $this->all();
+        if ($prefer !== null) {
+            // usort ของ PHP รักษาลำดับเดิมของเล่มที่เหลือ
+            usort($books, fn (array $a, array $b) => ($b['slug'] === $prefer) <=> ($a['slug'] === $prefer));
+        }
+        foreach ($books as $summary) {
             if (! in_array($route, $summary['pages'], true)) {
                 continue;
             }
