@@ -95,10 +95,16 @@ class EveReplyButtonsTest extends TestCase
 
     public function test_guest_is_sent_to_sign_in_instead_of_a_button_that_is_not_there(): void
     {
+        $this->seedClassroomLessons();   // ไม่ใส่เอง ผลจะต่างกันตามเครื่อง: ฐานบน CI ไม่มีบทเรียน เครื่อง dev มี
         $data = $this->chat(null, 'เปิดร้าน e-commerce ยังไง', 'กดปุ่ม "เปิดร้าน e-commerce" ด้านล่างเพื่อสมัครได้เลยค่ะ');
 
-        $this->assertSame(['เข้าสู่ระบบ'], array_column($data['actions'], 'label'));
-        $this->assertSame(['เข้าสู่ระบบ'], $this->promised());
+        // หน้าสมาชิกถูกแทนด้วยปุ่มเข้าสู่ระบบ ส่วนบทเรียนที่ตรงเรื่องยังชวนได้ เพราะระบบจำบทนั้นไว้พาไปต่อหลังล็อกอิน
+        $this->assertCount(2, $data['actions']);
+        [$login, $lesson] = $data['actions'];
+        $this->assertSame('เข้าสู่ระบบ', $login['label']);
+        $this->assertStringStartsWith('เรียน: ', $lesson['label']);
+        $this->assertSame([$login['label'], $lesson['label']], $this->promised());
+        $this->get($lesson['url'])->assertRedirect(route('login'))->assertSessionHas('url.intended', $lesson['url']);
         $this->assertSame('กดปุ่ม "เข้าสู่ระบบ" ด้านล่างก่อน แล้วเปิดหน้า "เปิดร้าน e-commerce" เพื่อสมัครได้เลยค่ะ', $data['reply']);
 
         $data = $this->chat(null, 'สมัครไรเดอร์ยังไง', 'เข้าสู่ระบบก่อน แล้วกดปุ่มสมัครเป็นไรเดอร์ได้เลยค่ะ');
