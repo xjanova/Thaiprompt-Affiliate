@@ -1,69 +1,48 @@
 @extends('layouts.seller-v4')
 
-@section('title', 'ลูกค้ากลับมาซื้อซ้ำ (Cohort)')
+@section('title', 'ลูกค้ากลับมาซื้อซ้ำ')
 
-@php
-    $cohortRows = collect($cohorts ?? []);
-    $maxMonths = (int) $cohortRows->map(fn ($c) => count($c['retention'] ?? []))->max();
-    $maxMonths = max(1, min(7, $maxMonths));
-    $th = 'padding:10px 12px; text-align:center; font-size:10.5px; font-weight:700; color:var(--ink2); letter-spacing:.3px; white-space:nowrap;';
-    $td = 'padding:8px 10px; font-size:12.5px; color:var(--ink); text-align:center; white-space:nowrap;';
-@endphp
+@php($columns = (int) collect($cohorts)->max(fn ($c) => count($c['months'])))
 
 @section('content')
-<div style="display:flex; flex-direction:column; gap:18px;">
-
-    <x-seller-kit.header title="ลูกค้ากลับมาซื้อซ้ำ" icon="🔁" crumb="ร้านค้า · วิเคราะห์"
-                         subtitle="ติดตามว่าลูกค้าที่เริ่มซื้อในแต่ละเดือน กลับมาซื้ออีกกี่เปอร์เซ็นต์ในเดือนถัด ๆ ไป (6 เดือนล่าสุด)" />
+<div class="an-page">
+    <x-seller-kit.header title="ลูกค้ากลับมาซื้อซ้ำ" crumb="ร้านค้า · วิเคราะห์" subtitle="คนที่เริ่มซื้อเดือนเดียวกัน กลับมาซื้ออีกกี่คนในเดือนถัดไป" />
 
     @include('seller.analytics.partials.nav')
 
-    @if($cohortRows->isNotEmpty())
-        <div class="tp-card" style="padding:0; overflow:hidden;" data-tour="shop.an-cohort.table">
-            <div style="overflow-x:auto;">
-                <table style="width:100%; border-collapse:separate; border-spacing:4px; min-width:620px; padding:8px;">
-                    <thead>
-                        <tr>
-                            <th style="{{ $th }} text-align:left;">เดือนที่เริ่มซื้อ</th>
-                            <th style="{{ $th }}">จำนวนออเดอร์</th>
-                            @for($m = 0; $m < $maxMonths; $m++)
-                                <th style="{{ $th }}">{{ $m === 0 ? 'เดือนแรก' : 'เดือนที่ '.($m + 1) }}</th>
-                            @endfor
-                        </tr>
-                    </thead>
-                    <tbody>
-                        @foreach($cohortRows as $cohort)
-                            <tr>
-                                <td style="{{ $td }} text-align:left; font-weight:700;" class="tp-num">{{ \Carbon\Carbon::createFromFormat('Y-m', $cohort['cohort'])->locale('th')->translatedFormat('M Y') }}</td>
-                                <td style="{{ $td }} font-weight:800; color:var(--deep1);" class="tp-num">{{ number_format((int) $cohort['size']) }}</td>
-                                @for($m = 0; $m < $maxMonths; $m++)
-                                    @php
-                                        $cell = $cohort['retention'][$m] ?? null;
-                                        $rate = $cell ? (float) $cell['rate'] : null;
-                                    @endphp
-                                    <td class="tp-num" style="{{ $td }} border-radius:10px; font-weight:700; {{ is_null($rate) ? 'color:var(--ink2);' : 'background:color-mix(in srgb, var(--accent1) '.round(8 + min(100, $rate) * 0.8).'%, transparent);' }}">
-                                        {{ is_null($rate) ? '—' : number_format($rate, 0).'%' }}
-                                    </td>
-                                @endfor
-                            </tr>
-                        @endforeach
-                    </tbody>
-                </table>
-            </div>
-        </div>
-
-        <div class="tp-card" style="background:linear-gradient(120deg, color-mix(in srgb, var(--accent1) 14%, transparent), transparent 70%);" data-tour="shop.an-cohort.howto">
-            <div class="tp-section-h">📖 วิธีอ่านตาราง</div>
-            <ul style="margin:8px 0 0; padding-left:18px; font-size:13px; line-height:1.8;">
-                <li>แต่ละแถว = กลุ่มออเดอร์ที่เริ่มซื้อในเดือนนั้น</li>
-                <li>“เดือนแรก” = เดือนที่เริ่มซื้อ (ปกติ 100%)</li>
-                <li>ช่องถัดไป = สัดส่วนที่กลับมาซื้ออีกในเดือนนั้น ยิ่งสีเข้ม ยิ่งกลับมาซื้อมาก</li>
-            </ul>
-        </div>
+    @if($cohorts === [])
+        <div class="tp-card an-card"><div class="an-empty"><i class="fas fa-repeat" aria-hidden="true"></i><strong>ยังมีข้อมูลไม่พอ</strong><p>เมื่อมีลูกค้าใหม่ที่จ่ายเงินแล้ว ตารางจะเริ่มแสดงที่นี่</p></div></div>
     @else
-        <div class="tp-card">
-            <x-seller-kit.empty icon="🔁" title="ยังมีข้อมูลไม่พอ" text="เมื่อร้านมีออเดอร์ที่ชำระเงินแล้วหลายเดือน ตารางการกลับมาซื้อซ้ำจะแสดงที่นี่" />
-        </div>
+        <section class="tp-card an-card" aria-labelledby="an-cohort" data-tour="shop.an-cohort.table">
+            <div class="an-card-h"><h2 id="an-cohort">6 เดือนล่าสุด</h2><p>แถวคือเดือนที่ซื้อครั้งแรก ตัวเลขในช่องคือจำนวนคนที่กลับมาซื้อ</p></div>
+            <div class="an-card-b" style="overflow-x:auto;">
+                <div class="an-heat" style="grid-template-columns: auto auto repeat({{ max(1, $columns - 1) }}, minmax(68px, 1fr));">
+                    <span class="is-day">เริ่มซื้อ</span><span>คนใหม่</span>
+                    @for($m = 1; $m < max(2, $columns); $m++)<span>+{{ $m }} เดือน</span>@endfor
+                    @foreach($cohorts as $row)
+                        <span class="is-day" style="color:var(--an-ink);">{{ $row['month']->locale('th')->isoFormat('MMM') }} {{ substr((string) ($row['month']->year + 543), -2) }}</span>
+                        <span style="padding:0 8px; font-family:var(--an-num); color:var(--an-ink);">{{ number_format($row['size']) }}</span>
+                        @for($m = 1; $m < max(2, $columns); $m++)
+                            @if(isset($row['months'][$m]))
+                                <x-analytics.heat :share="$row['months'][$m]['rate'] * 2" :title="$row['months'][$m]['people'].' จาก '.$row['size'].' คน'">{{ number_format($row['months'][$m]['people']) }}@if($row['months'][$m]['people'] > 0) <small>({{ number_format($row['months'][$m]['rate'], 0) }}%)</small>@endif</x-analytics.heat>
+                            @else
+                                <span></span>
+                            @endif
+                        @endfor
+                    @endforeach
+                </div>
+                <p class="an-note">ช่องสุดท้ายของแต่ละแถวคือเดือนนี้ซึ่งยังไม่จบ จึงยังเพิ่มได้</p>
+            </div>
+        </section>
+
+        <section class="tp-card an-card" aria-labelledby="an-how" data-tour="shop.an-cohort.howto">
+            <div class="an-card-h"><h2 id="an-how">อ่านอย่างไร</h2></div>
+            <ul class="an-card-b" style="margin:0; padding-left:36px; list-style:disc; font-size:14px; line-height:1.7;">
+                <li>เดือนที่สองน้อยทุกแถว แปลว่าคนลองแล้วไม่กลับมา ให้ดูที่การซื้อครั้งแรก เช่น การห่อ เวลาส่ง ของตรงรูปไหม</li>
+                <li>แถวใหม่ดีกว่าแถวเก่า แปลว่าสิ่งที่เพิ่งปรับได้ผล</li>
+                <li>อยากรู้ว่าใครกำลังจะหาย ดูที่ <a class="an-link" style="min-height:0;" href="{{ route('seller.analytics.segmentation') }}">กลุ่มลูกค้า</a></li>
+            </ul>
+        </section>
     @endif
 </div>
 @endsection

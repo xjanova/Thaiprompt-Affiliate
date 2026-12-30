@@ -371,13 +371,13 @@
         <section class="nvm-card nvm-sd-stats nvm-sd-o7" aria-label="สถิติร้าน" data-tour="shop.dashboard.stats">
             <div class="nvm-sd-stat">
                 <svg class="nvm-ico" aria-hidden="true"><use href="#nvm-i-users"/></svg>
-                <small>ผู้เยี่ยมชม 30 วัน</small>
+                <small>คนเข้าร้าน 30 วัน</small>
                 <b class="nvm-num">{{ number_format((int) ($totalVisitors ?? 0)) }}</b>
             </div>
             <div class="nvm-sd-stat">
                 <svg class="nvm-ico" aria-hidden="true"><use href="#nvm-sd-i-funnel"/></svg>
-                <small>อัตราการแปลง</small>
-                <b class="nvm-num">{{ number_format((float) ($conversionRate ?? 0), 1) }}%</b>
+                <small>ซื้อต่อคนเข้าร้าน 100 คน</small>
+                <b class="nvm-num">{{ $conversionRate === null ? '-' : number_format((float) $conversionRate, 1) }}</b>
             </div>
             <a class="nvm-sd-stat" href="{{ route('seller.store-rating.index') }}">
                 <svg class="nvm-ico" aria-hidden="true"><use href="#nvm-sd-i-star"/></svg>

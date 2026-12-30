@@ -48,7 +48,8 @@ final class Period
 
     public static function fromRequest(Request $request, string $default = self::DEFAULT): self
     {
-        $key = $request->query('period', $default);
+        // ลิงก์เดิมบางหน้ามีแค่วันที่เริ่มกับวันที่จบ
+        $key = $request->query('period', $request->query('start_date') ? 'custom' : $default);
         $key = is_string($key) ? (self::LEGACY[$key] ?? $key) : $default;
 
         if ($key === 'custom') {

@@ -146,25 +146,6 @@ class VendorAnalyticsService
     }
 
     /**
-     * Get daily analytics chart data
-     */
-    public function getDailyChartData(VendorStore $store, $startDate, $endDate): array
-    {
-        $analytics = VendorAnalytics::where('store_id', $store->id)
-            ->whereBetween('date', [$startDate, $endDate])
-            ->orderBy('date')
-            ->get();
-
-        return [
-            'dates' => $analytics->pluck('date')->map(fn ($d) => Carbon::parse($d)->format('M d'))->toArray(),
-            'page_views' => $analytics->pluck('page_views')->toArray(),
-            'unique_visitors' => $analytics->pluck('unique_visitors')->toArray(),
-            'orders' => $analytics->pluck('orders_count')->toArray(),
-            'revenue' => $analytics->pluck('total_sales')->map(fn ($v) => (float) $v)->toArray(),
-        ];
-    }
-
-    /**
      * Get real-time stats (today)
      */
     public function getRealTimeStats(VendorStore $store): array
