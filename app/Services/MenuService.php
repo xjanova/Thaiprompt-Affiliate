@@ -233,6 +233,10 @@ class MenuService
                 // ระบบบอทแชท/ตลาดบอท: เฉพาะร้านที่ซื้อแพ็กเกจหรือฟีเจอร์เสริมที่มีแชทบอท AI
                 return \App\Models\VendorStore::userHasBotPackage($user);
 
+            case 'canHostMeetings':
+                // เปิดห้องประชุมได้: แอดมิน · CEO · คีย์แมน
+                return app(\App\Services\Meeting\MeetingAccess::class)->canHost($user);
+
             case 'directPaymentOffered':
                 // รับชำระเงินตรง: ซ่อนจนกว่าจะมีแพ็กเกจร้านที่เปิดสิทธิ์นี้
                 return DirectPayment::offered();

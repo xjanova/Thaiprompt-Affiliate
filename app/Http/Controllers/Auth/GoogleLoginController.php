@@ -104,7 +104,7 @@ class GoogleLoginController extends Controller
 
         // ปลายทางหลังล็อกอิน (เฉพาะหน้าในเว็บเรา)
         Session::forget('google_login_redirect');
-        if ($target = LocalRedirect::sanitize($request->query('redirect'))) {
+        if ($target = LocalRedirect::sanitize($request->query('redirect')) ?? LocalRedirect::meetingInvite()) {
             Session::put('google_login_redirect', $target);
         }
 

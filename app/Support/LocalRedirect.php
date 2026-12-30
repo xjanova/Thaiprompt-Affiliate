@@ -65,6 +65,18 @@ final class LocalRedirect
     }
 
     /**
+     * ลิงก์เชิญประชุมที่ผู้ใช้กดมาก่อนถูกพาไปหน้าเข้าสู่ระบบ (ปุ่ม LINE / Facebook / Google ไม่ได้ส่ง ?redirect มา)
+     *
+     * รับเฉพาะหน้าห้องประชุม ปลายทางหลังล็อกอินของหน้าอื่นจึงเหมือนเดิมทุกอย่าง
+     */
+    public static function meetingInvite(): ?string
+    {
+        $target = self::sanitize(session('url.intended'));
+
+        return $target !== null && preg_match('#^/meeting/[a-z0-9]+(\?|$)#', $target) ? $target : null;
+    }
+
+    /**
      * host ของเว็บเรา (APP_URL + host ที่เบราว์เซอร์กำลังเปิดอยู่)
      *
      * @return array<int, string>

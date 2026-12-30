@@ -53,6 +53,18 @@ return [
             'accent' => '#1877F2',
         ],
 
+        // 🎥 ห้องประชุมออนไลน์ (2026-12-30)
+        [
+            'id' => 'meeting-rooms',
+            'label' => 'ห้องประชุม',
+            'icon' => 'fas fa-video',
+            'route' => 'meeting.index',
+            'order' => 1,
+            'permissions' => [],
+            'condition' => 'canHostMeetings',
+            'strict_condition' => true,
+        ],
+
         [
             'id' => 'dashboard',
             'label' => 'แดชบอร์ด',
@@ -1354,6 +1366,18 @@ return [
             'route' => 'user.zone-map.index',
             'order' => 12,
             'permissions' => [],
+        ],
+
+        // 🎥 ห้องประชุม (2026-12-30) — เปิดห้องได้เฉพาะแอดมิน CEO และคีย์แมน คนอื่นเข้าด้วยลิงก์เชิญ
+        [
+            'id' => 'meeting-rooms',
+            'label' => 'ห้องประชุม',
+            'icon' => '🎥',
+            'route' => 'meeting.index',
+            'order' => 12,
+            'permissions' => [],
+            'condition' => 'canHostMeetings',
+            'strict_condition' => true,
         ],
 
         // 📜 แต่งตั้งผู้จัดการเขต (2026-12-18) — เห็นเฉพาะไอดี CEO และซูเปอร์แอดมิน (strict: แอดมินทั่วไปไม่เห็น)

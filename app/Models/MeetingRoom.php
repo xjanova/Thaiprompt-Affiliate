@@ -1,0 +1,120 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+
+/**
+ * ห้องประชุมไทยพร้อม
+ *
+ * @property int $id
+ * @property string $code รหัสในลิงก์เชิญ
+ * @property int $host_id หัวห้อง
+ * @property string $title ชื่อห้อง
+ * @property \Carbon\Carbon|null $starts_at เวลานัด
+ * @property string $status open · live · ended
+ * @property string $theme royal · pavilion · market
+ * @property bool $waiting_room ต้องรอหัวห้องอนุมัติก่อนเข้า
+ * @property bool $mute_on_join ปิดไมค์ทุกคนตอนเข้าห้อง
+ * @property bool $allow_unmute สมาชิกเปิดไมค์เองได้
+ * @property bool $allow_camera สมาชิกเปิดกล้องได้
+ * @property bool $allow_share สมาชิกแชร์หน้าจอได้
+ * @property bool $allow_chat สมาชิกพิมพ์แชทได้
+ * @property bool $locked ปิดรับคนใหม่
+ */
+class MeetingRoom extends Model
+{
+    public const STATUS_OPEN = 'open';
+
+    public const STATUS_LIVE = 'live';
+
+    public const STATUS_ENDED = 'ended';
+
+    /** ธีมที่หัวห้องเลือกได้ */
+    public const THEMES = [
+        'royal' => 'คืนทองหรู',
+        'pavilion' => 'ศาลากลางน้ำ',
+        'market' => 'ตลาดยามเช้า',
+    ];
+
+    /** สวิตช์ที่หัวห้องปรับได้ */
+    public const SWITCHES = [
+        'waiting_room', 'mute_on_join', 'allow_unmute', 'allow_camera', 'allow_share', 'allow_chat', 'locked',
+    ];
+
+    protected $fillable = [
+        'code', 'host_id', 'title', 'starts_at', 'status', 'theme',
+        'waiting_room', 'mute_on_join', 'allow_unmute', 'allow_camera', 'allow_share', 'allow_chat', 'locked',
+        'slides_path', 'slides_name', 'slides_page', 'slides_showing', 'started_at', 'ended_at',
+    ];
+
+    protected $casts = [
+        'starts_at' => 'datetime',
+        'started_at' => 'datetime',
+        'ended_at' => 'datetime',
+        'waiting_room' => 'boolean',
+        'mute_on_join' => 'boolean',
+        'allow_unmute' => 'boolean',
+        'allow_camera' => 'boolean',
+        'allow_share' => 'boolean',
+        'allow_chat' => 'boolean',
+        'locked' => 'boolean',
+        'slides_showing' => 'boolean',
+        'slides_page' => 'integer',
+    ];
+
+    public function getRouteKeyName(): string
+    {
+        return 'code';
+    }
+
+    public function host(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'host_id');
+    }
+
+    public function participants(): HasMany
+    {
+        return $this->hasMany(MeetingParticipant::class);
+    }
+
+    public function isEnded(): bool
+    {
+        return $this->status === self::STATUS_ENDED;
+    }
+
+    /** ชื่อห้องบนรีเลย์ */
+    public function relayName(): string
+    {
+        return 'meet-'.$this->code;
+    }
+
+    /** ลิงก์เชิญ — LINE เปิดในเบราว์เซอร์ของเครื่อง เพราะเบราว์เซอร์ใน LINE มักไม่ให้ใช้กล้องและไมค์ */
+    public function inviteUrl(): string
+    {
+        return route('meeting.show', ['room' => $this->code, 'openExternalBrowser' => 1]);
+    }
+
+    /**
+     * สถานะห้องที่ทุกคนในห้องเห็นตรงกัน (ส่งไปกับ metadata ของห้องบนรีเลย์)
+     *
+     * @return array<string, mixed>
+     */
+    public function sharedState(): array
+    {
+        $state = ['title' => $this->title, 'theme' => $this->theme];
+        foreach (self::SWITCHES as $key) {
+            $state[$key] = (bool) $this->{$key};
+        }
+        $state['slides'] = $this->slides_path ? [
+            'url' => route('meeting.slides', ['room' => $this->code, 'v' => substr(md5($this->slides_path), 0, 10)], false),
+            'name' => $this->slides_name,
+            'page' => max(1, (int) $this->slides_page),
+            'showing' => (bool) $this->slides_showing,
+        ] : null;
+
+        return $state;
+    }
+}
